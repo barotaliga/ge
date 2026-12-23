@@ -8,13 +8,18 @@
 
 const kGroundRadius = 6360.0;  // km
 const kTopRadius = 6460.0;     // km
-const kRayleighScattering = vec3f(5.802e-3, 13.558e-3, 33.1e-3);  // per km at the ground
+// The air's three channels stand for whole bands of the spectrum. They are fitted, as one set, to a
+// spectral march of the same air (34 wavelengths, the sun's 5778 K, the ozone's visible band) seen
+// by the display's primaries, over sun heights from 40 to -9 degrees: the sky's colour and the
+// direct sun's both land within a few per cent of it. Three single wavelengths instead leave the
+// ozone too clear in red, and every twilight lilac.
+const kRayleighScattering = vec3f(5.904e-3, 12.338e-3, 28.215e-3);  // per km at the ground
 const kRayleighHeight = 8.0;                                        // km
 const kMieScattering = 3.996e-3;
 const kMieAbsorption = 4.40e-3;
 const kMieHeight = 1.2;
 const kMieG = 0.8;
-const kOzoneAbsorption = vec3f(0.650e-3, 1.881e-3, 0.085e-3);
+const kOzoneAbsorption = vec3f(2.597e-3, 1.598e-3, 0.0);
 const kOzoneCentre = 25.0;  // km, a tent 30 km wide
 const kOzoneHalfWidth = 15.0;
 // The ground's albedo the multiple scattering sees: snow country.

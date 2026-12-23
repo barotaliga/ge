@@ -16,8 +16,6 @@
 // stop less the row at its bottom, the rest at the top; a stop measured cheaper than the one under
 // it is set level, the noise), and the lines to paste into ladder.cpp's table. It shoots the view
 // at every preset. Times are measured, and a software adapter's say nothing of a GPU's.
-// `--spread=0` prices the cloud's quarter march taken whole every frame (FrameOptions::
-// cloud_spread off), the before of a change to the spread.
 //
 // THE LIVE CHANGE (`--live`, on the same stage): a frame made at the top picture is lowered to each
 // preset in place (frame.hpp's set_picture) and drawn on, against a frame made fresh with the
@@ -151,7 +149,7 @@ struct Stage {
   ge::gpu::Target target;
   int width = 0, height = 0, warm = 0;
   double seed = 0, lift = 0;
-  bool chase = false, spread = true;
+  bool chase = false;
   std::string view_name, camera;
 };
 
@@ -188,7 +186,6 @@ std::unique_ptr<Stage> make_stage(ge::lab::Lab& lab, const char* why) {
              "vista).");
     return nullptr;
   }
-  st->spread = lab.arg_bool("spread");
   st->target = ge::gpu::create_target(*st->device, "ladder.final", static_cast<uint32_t>(st->width),
                                       static_cast<uint32_t>(st->height));
   fall_line::sim::Driver racing(st->level, 1);
@@ -246,7 +243,6 @@ void price(ge::lab::Lab& lab) {
   // The median GPU frame of a picture, and its last frame's picture when `shot` names one.
   auto time = [&](const gr::LadderPick& pick, const std::string& shot) {
     fa::FrameOptions options = fa::apply_picture(pick);
-    options.cloud_spread = st.spread;
     auto frame =
         fa::create_frame(*device, level, static_cast<uint32_t>(width),
                          static_cast<uint32_t>(height), wgpu::TextureFormat::RGBA8Unorm, options);
@@ -365,14 +361,12 @@ void live(ge::lab::Lab& lab) {
   for (const Case& c : cases) {
     const std::string& name = c.name;
     fa::FrameOptions top = fa::apply_picture(fa::preset_pick(fa::Preset::top));
-    top.cloud_spread = st.spread;
     device.loading = true;
     auto changed = fa::create_frame(device, *st.level, w, h, wgpu::TextureFormat::RGBA8Unorm, top);
     if (!changed) return;
     fa::cut(*changed);
     draw_moments(st, *changed, 0, half);
     fa::FrameOptions next = fa::apply_picture(c.pick);
-    next.cloud_spread = st.spread;
     const uint32_t before = device.pipelines_after_load;
     const fa::PictureChange change = fa::set_picture(device, *changed, next);
     fa::cut(*changed);
@@ -464,7 +458,6 @@ const ge::lab::LabSpec kSpec{
         {"fall", "0.6", "the flurry's fall, 0..1 (with --price)"},
         {"view", "start", "the camera: chase, or a named view of app/views.hpp (with --price)"},
         {"lift", "15", "degrees added to a named view's pitch, to show more sky (with --price)"},
-        {"spread", "1", "the cloud's quarter march spread over frames (0: whole every frame)"},
     },
     "",
     run,

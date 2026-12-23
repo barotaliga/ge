@@ -185,10 +185,9 @@ call it):
 The ground is not shadowed from a flash. A strike behind a ridge lights the near slope too, which
 the eye forgives in a flash this short.
 
-**The cloud's spread march.** The cloud is marched at a quarter of the pixels, a quarter of them
-each frame, with the rest reprojected. A flash lasts a frame or two, so a reprojected pixel would
-carry it into the dark frames after it. A frame with a lamp, and the four after it, march the
-quarter whole (`FrameHistory::flash_frame`).
+**The flash in the cloud.** The cloud's domes hold what a cloud does with light, not its colour
+(docs/rendering.md § The clouds' domes), so a flash lights it from within in the frame it strikes
+and is gone from it in the next: nothing of it is carried over.
 
 **The channel** (`render/bolts.hpp`, the `bolts` pass after the fall and before the resolve and
 the bloom). Each segment is a camera-facing ribbon eight drawn widths across: a Gaussian core a
