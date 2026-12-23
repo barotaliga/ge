@@ -25,6 +25,8 @@
 
 namespace ge::gen3 {
 
+struct BotWallRule;
+
 struct BotSetting {
   std::string name, text;
   bool changed = false;
@@ -35,6 +37,9 @@ struct BotSettings {
   // The body the bot map is built for (the server's `sv_body`, shooter/body_boxes.hpp): another
   // game's boxes; null the game's own.
   const ge::shooter::BodyBoxes* body = nullptr;
+  // Which brush entities of a map may go in a match, so the bot map has ground where they stand
+  // (bot_walls.hpp); null: doors alone.
+  const BotWallRule* walls = nullptr;
 };
 
 // The settings as the library ships them.

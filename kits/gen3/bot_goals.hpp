@@ -156,6 +156,20 @@ bool bot_choose_near_goal(BotGoalState& gs, const BotItems& items, BotLib& lib, 
                           std::span<const int32_t> inventory, int32_t allowed,
                           const BotGoal* long_goal, float max_time);
 
+// THE PARTS OF THE CHOICE, for a brain that weighs more than items and open ways (a wall to open
+// first): every item the bot wants for `inventory`, with how much before the way there counts;
+// whether item `number` will still be gone `time` hundredths from now; that item made the goal as
+// the choice above makes it; and the area the ways are counted from (0: none).
+struct BotWantedItem {
+  int32_t number = 0, area = 0;
+  float want = 0;
+};
+std::vector<BotWantedItem> bot_wanted_items(BotGoalState& gs, const BotItems& items, BotLib& lib,
+                                            std::span<const int32_t> inventory);
+bool bot_item_gone_by(const BotGoalState& gs, const BotLib& lib, int32_t number, int32_t time);
+bool bot_go_for_item(BotGoalState& gs, const BotItems& items, const BotLib& lib, int32_t number);
+int32_t bot_goals_area(BotGoalState& gs, const BotLib& lib, sh::Vec3f origin);
+
 // Whether a standing body at `origin` touches `goal`'s box.
 bool bot_touching_goal(sh::Vec3f origin, const BotGoal& goal);
 // Whether an item goal's middle is in sight of `eye` but its entity has not been handed over for

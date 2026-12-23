@@ -343,7 +343,7 @@ struct MainLate {
   // Declared before the surface, which lets go of its presenter first.
   std::unique_ptr<ge::gpu::VulkanSide> side;
   ge::gpu::Surface surface;  // vid_hdr on an HDR display: a 16-bit float swap chain
-  // vid_framegen: MetalFX's frames made between the drawn ones (null: off or not here).
+  // vid_framegen: frames made between the drawn ones (null: off or not here).
   std::unique_ptr<shooters_edge::client::WindowFrameGen> frame_gen;
   double frame_gpu_ms = 0;
   ge::ui::DrawList overlay;

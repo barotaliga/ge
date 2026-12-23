@@ -58,6 +58,8 @@ class BrushTracer;
 
 namespace shooters_edge::client {
 
+struct FiguresLiving;  // figures_living.hpp
+
 // A blow the world took: a round into a body or an explosion, world m.
 struct LimpBlow {
   double at[3] = {0, 0, 0};
@@ -310,9 +312,11 @@ bool ragdoll_pose(ge::gpu::Device* device, const ge::render::Morph* morph, Ragdo
 // How `entity`'s body was drawn this frame (its light, tint and skin), kept for its torn pieces.
 void note_ragdoll_look(Ragdolls& r, int entity, const ge::render::MorphDraw& look);
 // r_gore: every torn piece (ragdoll_gore.hpp) stepped to `t`, its pose and caps written, and drawn
-// into `draws` with the look of the body it was torn from.
+// into `draws` with the look of the body it was torn from; under the living light (`living` with a
+// world, r_living) each piece is a figure of its own, lit and shading where it lies.
 void step_gore(ge::gpu::Device* device, const ge::render::Morph* morph, Ragdolls& r,
-               const RagdollWorld& world, double t, std::vector<ge::render::MorphDraw>& draws);
+               const RagdollWorld& world, double t, std::vector<ge::render::MorphDraw>& draws,
+               FiguresLiving* living = nullptr);
 
 // A figure whose mesh is worked out on the CPU each frame (Quake III's legs, torso and head
 // together), as it stands this frame.

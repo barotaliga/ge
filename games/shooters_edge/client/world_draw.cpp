@@ -585,7 +585,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       if (metalfx) gr::reset_metalfx(f.metalfx);
     }
   }
-  gr::fill_uniforms(f.staged, view, f.w, f.h, o.reflections > 0 || upscale ? &f.history : nullptr,
+  gr::fill_uniforms(f.staged, view, f.w, f.h,
+                    o.reflections > 0 || o.motion_read ? &f.history : nullptr,
                     smooth ? jitter : nullptr);
   o.unlit = fx.unlit && f.materials ? static_cast<double>(frame_brightening(f)) : 0;
   prepare_area_fog(d, f, view, o.mode == ba::Mode::v2 && o.unlit <= 0);
