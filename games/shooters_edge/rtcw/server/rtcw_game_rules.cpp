@@ -13,7 +13,6 @@
 #include <cstdlib>
 #include <utility>
 
-#include "brush/read.hpp"
 #include "gen3/oob.hpp"
 #include "gen3/push.hpp"
 #include "gen3/server_message.hpp"
@@ -631,20 +630,17 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
   r.entity_count = set.max_clients;
   r.texts[size_t(kRtcwTextLevelStart)] = std::to_string(time);
 
-  std::vector<ge::brush::Entity> blocks;
+  std::vector<RtcwSpawnPairs> blocks;
   std::string why;
-  if (!ge::brush::parse_entities(entities, &blocks, &why)) {
+  if (!rtcw_read_blocks(entities, blocks, why)) {
     r.fault = "the map's entities do not read: " + why;
     return false;
   }
-  std::vector<RtcwSpawnPairs> pairs;
-  pairs.reserve(blocks.size());
-  for (const ge::brush::Entity& b : blocks) pairs.push_back(b.pairs);
   // Multiplayer: the first eight numbers after the players' are the fallen's.
   const bool multi = !r.game.single();
   const int32_t first = kRtcwSpFirstEntity + (multi ? kRtcwMatchBodies : 0);
   r.entity_count = std::max(r.entity_count, first);
-  r.level = rtcw_sp_spawn_level(pairs, set.game_type, first, multi);
+  r.level = rtcw_sp_spawn_level(blocks, set.game_type, first, multi);
   if (!r.level.fault.empty()) {
     r.fault = r.level.fault;
     return false;

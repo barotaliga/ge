@@ -1,5 +1,6 @@
 // RETURN TO CASTLE WOLFENSTEIN'S SINGLE PLAYER SPAWN: a map's entity blocks turned into the
-// game's things as a level starts.
+// game's things as a level starts. The kit reads the text and applies the rules every game on it
+// shares (gen3/spawn_text.hpp); this game hands in its fields, its classes and its limits.
 //
 // The first block must be the world: its `music`, `message` and `gravity` (800 when unset) are the
 // level's. Each later block is read into an `RtcwSpEntity`: every key the game knows sets its
@@ -29,13 +30,19 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
+
+#include "gen3/spawn_text.hpp"
 
 namespace shooters_edge::server {
 
 // One block's keys and values, in the map's order.
-using RtcwSpawnPairs = std::vector<std::pair<std::string, std::string>>;
+using RtcwSpawnPairs = ge::gen3::SpawnVars;
+
+// A map's entity text as its blocks, the world's first: false when it is damaged, `fault` why.
+// A brace needs a space or a line's end after it, as the game reads one.
+bool rtcw_read_blocks(std::string_view text, std::vector<RtcwSpawnPairs>& blocks,
+                      std::string& fault);
 
 // Every class the single player game spawns by name, in the game's table order.
 enum RtcwSpawnClass : uint8_t {
@@ -249,9 +256,6 @@ RtcwSpEntity rtcw_sp_read_entity(const RtcwSpawnPairs& pairs);
 // The first value of `key` (any case) in `pairs`, or `fallback`.
 std::string_view rtcw_sp_spawn_value(const RtcwSpawnPairs& pairs, std::string_view key,
                                      std::string_view fallback = "");
-// A map text with `\n` turned into a line break (a backslash before anything else stays a
-// backslash, and the letter after it is lost).
-std::string rtcw_sp_spawn_text(std::string_view value);
 // Whether a block is left out of `game_type` (RtcwGameType's numbers).
 bool rtcw_sp_spawn_left_out(const RtcwSpawnPairs& pairs, int32_t game_type);
 

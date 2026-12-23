@@ -40,8 +40,8 @@ class Yard {
     const float deck[2][3] = {{-120, -80, -8}, {120, 80, 8}};
     world.models[2].push_back(br::box_brush(deck[0], deck[1]));
     std::string text =
-        R"({"classname" "worldspawn"} {"classname" "info_player_start" "origin" "0 0 24"})";
-    for (const std::string& thing : things) text += "{" + thing + "}";
+        R"({ "classname" "worldspawn"} { "classname" "info_player_start" "origin" "0 0 24"})";
+    for (const std::string& thing : things) text += " { " + thing + "}";
     std::string why;
     std::vector<uint8_t> bytes;
     CHECK_MSG(br::write_brush_world(world, &bytes, &why, br::Family::v46), why);

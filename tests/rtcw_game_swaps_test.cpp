@@ -37,10 +37,10 @@ TEST(no_more_than_a_hundred_and_twenty_eight_stand) {
 
 TEST(what_a_map_names_is_swapped_as_it_uses_its_targets) {
   rtcw_test::RtcwMatchField f(
-      R"({"classname" "worldspawn"}
-         {"classname" "team_CTF_redspawn" "origin" "0 0 24"}
-         {"classname" "team_CTF_bluespawn" "origin" "0 100 24"}
-         {"classname" "target_relay" "targetname" "go" "targetShaderName" "walls/lamp_on"
+      R"({ "classname" "worldspawn"}
+         { "classname" "team_CTF_redspawn" "origin" "0 0 24"}
+         { "classname" "team_CTF_bluespawn" "origin" "0 100 24"}
+         { "classname" "target_relay" "targetname" "go" "targetShaderName" "walls/lamp_on"
           "targetShaderNewName" "walls/lamp_off"})",
       "red", "blue");
   const auto text = [&] { return f.rules->texts[size_t(gc::rtcw_mp_text(24))]; };

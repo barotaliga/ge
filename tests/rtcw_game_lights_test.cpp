@@ -33,8 +33,8 @@ class Hall {
     const float box[2][3] = {{60, -20, 1}, {70, 20, 100}};
     world.models = {{br::box_brush(floor[0], floor[1])}, {br::box_brush(box[0], box[1])}};
     std::string text =
-        R"({"classname" "worldspawn"} {"classname" "info_player_start" "origin" "0 0 24"})";
-    for (const std::string& t : things) text += "{" + t + "}";
+        R"({ "classname" "worldspawn"} { "classname" "info_player_start" "origin" "0 0 24"})";
+    for (const std::string& t : things) text += " { " + t + "}";
     std::string why;
     std::vector<uint8_t> bytes;
     CHECK_MSG(br::write_brush_world(world, &bytes, &why, br::Family::v46), why);

@@ -66,7 +66,7 @@ class Floor {
     tracer_ = std::make_unique<br::BrushTracer>(map_);
     r->set.max_clients = 2;
     const std::string text =
-        R"({"classname" "worldspawn"} {"classname" "info_player_start" "origin" "0 0 24"})" +
+        R"({ "classname" "worldspawn"} { "classname" "info_player_start" "origin" "0 0 24"} )" +
         things;
     CHECK_MSG(sv::rtcw_rules_start(*r, text, sv::rtcw_brush_collide(*tracer_), now_, 5), r->fault);
     const std::string info = std::string("\\name\\BJ\\cg_autoactivate\\") + (asks ? "1" : "0");
@@ -106,8 +106,8 @@ class Floor {
 };
 
 std::string thing(std::string_view name, std::string_view more = "", int x = 200, int z = 40) {
-  return "{\"classname\" \"" + std::string(name) + "\" \"origin\" \"" + std::to_string(x) + " 0 " +
-         std::to_string(z) + "\" " + std::string(more) + "}";
+  return "{ \"classname\" \"" + std::string(name) + "\" \"origin\" \"" + std::to_string(x) + " 0 " +
+         std::to_string(z) + "\" " + std::string(more) + "} ";
 }
 
 }  // namespace
