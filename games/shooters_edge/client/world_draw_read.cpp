@@ -358,6 +358,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     const ge::classic::content::Profile* from =
         map.from_game.empty() ? nullptr : ge::classic::content::find_profile(map.from_game);
     if (look::read_for_gl(picture)) source.box_gamma = (from != nullptr ? *from : content).gl_gamma;
+    source.box_stretch = (from != nullptr ? *from : content).gl_stretch;
     source.warp_grid = (from != nullptr ? *from : content).gl_warp_grid;
     source.warp_centre = (from != nullptr ? *from : content).gl_warp_centre;
     source.warp_reach = (from != nullptr ? *from : content).gl_warp_reach;
