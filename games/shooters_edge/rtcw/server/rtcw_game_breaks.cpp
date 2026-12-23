@@ -229,7 +229,7 @@ bool rtcw_break_frail(const RtcwGameRules& r, int32_t entity) {
 bool rtcw_break_harm(RtcwGameRules& r, int32_t entity, int32_t attacker, int32_t damage,
                      int32_t cause, int32_t with) {
   RtcwBreakable* b = find(r.breaks, entity);
-  // What eases an explosive for the player eases it for the furniture.
+  // What eases an explosive for the campaign's player eases it for the furniture; a match has none.
   const int32_t eased =
       std::max(r.game.single() ? gc::rtcw_sp_eased(damage, cause, r.game.skill) : damage, 1);
   if (!b)

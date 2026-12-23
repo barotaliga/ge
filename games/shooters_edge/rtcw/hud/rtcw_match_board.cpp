@@ -217,6 +217,9 @@ float rtcw_match_board_solid(const RtcwHudInput& in) {
 void rtcw_match_board(const RtcwHudInput& in, float solid, RtcwHudOps& out) {
   const RtcwMatchTold& told = *in.match->told;
   const Board b{in, told, *told.texts, in.player->persistant[kKeptSide], solid, out};
+  // A death while the board is up is told on it, until it is let go.
+  if (!told.killed_by.empty() && told.killed_at >= in.match->board_since && in.match->board)
+    put_centred(out, 320, 40, kRtcwBigShaded, "Killed by " + told.killed_by, b.white());
   float top = kPanelTop;
   int rows = kPanelRows;
   if (!b.over()) {

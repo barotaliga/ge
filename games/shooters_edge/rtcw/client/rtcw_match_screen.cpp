@@ -21,7 +21,7 @@ namespace sh = ge::shooter;
 namespace {
 
 constexpr float kFar = 8192;
-constexpr int32_t kKeptAttacker = 7, kClients = 64;
+constexpr int32_t kKeptAttacker = 7, kClients = 64, kKeptSide = 3;
 constexpr int32_t kBrush = 0xffffff;  // a solid that is a model of the map, no box
 
 struct Box {
@@ -102,10 +102,14 @@ bool RtcwMatchScreen::see(const RtcwDemoView& view, const DemoState& ds, const R
     now.looked_since = time;
     if (joined) rtcw_own_hands().looked_at = who;
   }
-  if (now.board && !scores_key) now.board_let_go = time;
-  now.board = scores_key;
+  // One who only watches reads the scores on the page of sides too.
+  const bool asked =
+      scores_key || (now.side_menu && view.player.persistant[kKeptSide] == hud::kRtcwWatchers);
+  if (now.board && !asked) now.board_let_go = time;
+  if (!now.board && asked) now.board_since = time;
+  now.board = asked;
   const bool over = view.match.texts && view.match.texts->stage == hud::RtcwMatchStage::shown;
-  if (!joined || !(scores_key || over)) return false;
+  if (!joined || !(asked || over)) return false;
   if (asked_ms_ != 0 && time - asked_ms_ < kAskEveryMs) return false;
   asked_ms_ = time;
   return true;

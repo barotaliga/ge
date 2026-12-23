@@ -12,6 +12,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_log.hpp"
 
 namespace shooters_edge::server {
 
@@ -118,6 +119,9 @@ void rtcw_told_frame(RtcwGameRules& r) {
 
 void rtcw_set_text(RtcwGameRules& r, int32_t n, std::string text) {
   if (r.texts[size_t(n)] == text) return;
+  const int32_t player = n - rtcw_player_text(r.set.release);
+  if (player >= 0 && size_t(player) < r.seats.size() && !text.empty())
+    rtcw_match_logs(r, "ClientUserinfoChanged: " + std::to_string(player) + " " + text);
   r.texts[size_t(n)] = std::move(text);
   r.texts_changed.push_back(n);
 }

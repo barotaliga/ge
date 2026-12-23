@@ -31,9 +31,11 @@
 #include "shooters_edge/rtcw/server/rtcw_game_mounted.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_movers.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_flags.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_gate.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_grounds.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_log.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_mounted.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
@@ -324,16 +326,19 @@ gc::RtcwMove move_body(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd,
     m.gun = rtcw_match_gun_hold(r, slot);
     const std::string& told = r.seats[size_t(slot)].info;
     m.auto_reload = std::atoi(g3::info_get(told, "cg_autoReload").c_str()) != 0;
+    m.no_footsteps = (r.set.play_flags & kRtcwPlaySilent) != 0;
+    m.no_weapon_clips = (r.set.play_flags & kRtcwPlayNoClips) != 0;
+    m.fixed_msec = rtcw_step_of(r.set);
   }
   m.cmd = cmd;
   m.old_cmd = last;
   m.dice = {&r.dice, roll};
   m.voice = &r.voice;
   m.anim = rtcw_anims_for_move(r.game.anims);
-  // Every move runs at the server's gravity (the map's, in single player) and walking speed.
+  // Every move runs at the map's gravity, or a match's own, and the server's running speed.
   gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
-  ps.gravity = single ? int32_t(r.level.gravity) : gc::kRtcwDefaultGravity;
-  ps.speed = gc::kRtcwDefaultSpeed;
+  ps.gravity = !single && r.set.own_gravity != 0 ? r.set.own_gravity : int32_t(r.level.gravity);
+  ps.speed = single ? gc::kRtcwDefaultSpeed : r.set.run_speed;
   g3::space_unlink(r.space, r.game.ents[size_t(slot)]);
   gc::rtcw_move(ps, keep, m, world, rules);
   touched.assign(m.touch, m.touch + m.touch_count);
@@ -422,6 +427,12 @@ void use_ahead(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
   const RtcwTrace ahead = reach_of(r, slot);
   if ((ahead.surface_flags & kSurfaceNoImpact) != 0) return;
   if (rtcw_furniture_ahead(r, ahead, slot)) return;
+  if (!r.game.single() && rtcw_flag_used(r, ahead.entity, slot)) return;
+  if (size_t(ahead.entity) < r.game.sp.size() &&
+      r.game.sp[size_t(ahead.entity)].spawn == kRtcwSpawnScriptMover) {
+    r.campaign.things.push_back({ahead.entity, RtcwEntityEvent::kActivate, "player"});
+    return;
+  }
   if (rtcw_is_body(r, ahead.entity) && ahead.entity != slot) {
     if (r.game.single()) rtcw_campaign_used(r.game, r.campaign, ahead.entity, slot);
     return;
@@ -661,6 +672,8 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
 }
 
 void rtcw_rules_end(RtcwGameRules& r) {
+  rtcw_match_logs(r, "ShutdownGame:");
+  rtcw_match_logs(r, kRtcwLogRule);
   for (int slot = 0; slot < int(r.seats.size()); ++slot)
     if (r.game.ents.size() > size_t(slot) && r.game.ents[size_t(slot)].r.linked)
       g3::space_unlink(r.space, r.game.ents[size_t(slot)]);
@@ -867,13 +880,20 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& asked) {
   // A client's clock may run a little off the level's, never further.
   cmd.server_time = std::clamp(cmd.server_time, r.game.level_time - kClockBehindMs,
                                r.game.level_time + kClockAheadMs);
+  r.match.players[size_t(slot)].aimed_ms = cmd.server_time;
+  if (const int32_t step = rtcw_step_of(r.set); step > 0)
+    cmd.server_time = (cmd.server_time + step - 1) / step * step;
   const int32_t pressed = cmd.buttons & ~seat.last.buttons;
   if (rtcw_match_at_end(r)) {
     seat.last = cmd;
     return;
   }
-  if (seat.state == RtcwSeatState::kPlaying &&
-      (r.game.single() || !rtcw_match_watch(r, slot, pressed, cmd.server_time))) {
+  const bool playing = seat.state == RtcwSeatState::kPlaying;
+  const bool looks_on =
+      playing && !r.game.single() && rtcw_match_watch(r, slot, pressed, cmd.server_time);
+  const bool fights = !r.game.single() && !looks_on && seat.team != kRtcwTeamSpectator;
+  if (playing && fights && !rtcw_match_awake(r, slot, cmd)) return;
+  if (playing && !looks_on) {
     std::vector<int32_t> touched;
     const int32_t events = r.game.clients[size_t(slot)].event_sequence;
     r.aim_was[size_t(slot)] = r.game.clients[size_t(slot)].aim_spread;
@@ -888,6 +908,7 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& asked) {
     rtcw_fire_events(r, slot, events);
     if (!r.game.single()) {
       rtcw_match_down(r, slot, cmd.up_move > 0);
+      rtcw_match_look_for_medic(r, slot);
       rtcw_match_drop_button(r, slot, (cmd.weapon_buttons & gc::kRtcwWeaponDrop) != 0);
     }
     if (r.game.single()) {
