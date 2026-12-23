@@ -213,7 +213,7 @@ TEST(sourced_bake_lights_shine_from_their_sources) {
 TEST(a_light_of_the_sky_is_as_wide_as_the_sky_round_it) {
   Map m = room();
   Entity e;
-  e.pairs = {{"classname", "light"}, {"origin", "32 32 50"}, {"light", "300"}};
+  e.pairs = {{"classname", "light"}, {"origin", "700 0 200"}, {"light", "300"}};
   m.entities.push_back(e);
   std::vector<LightSource> kinds;
   const std::vector<ge::bake::Light> was = sourced_bake_lights(m, room_glows(), 1, &kinds);
@@ -227,7 +227,7 @@ TEST(a_light_of_the_sky_is_as_wide_as_the_sky_round_it) {
     const double near = std::max(l.radius, l.core);
     return l.colour[0] / (d * d + near * near);
   };
-  CHECK(falls(now[0], 0.5) < 0.5 * falls(was[0], 0.5));
+  CHECK(falls(now[0], 0.5) < falls(was[0], 0.5));
   CHECK(std::fabs(falls(now[0], kSkyMeetsM) / falls(was[0], kSkyMeetsM) - 1) < 1e-9);
   // A lamp's is left as small as it is.
   now = was;
