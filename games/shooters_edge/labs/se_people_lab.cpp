@@ -208,6 +208,10 @@ struct ItemControl {
   double waited = 0;                 // from showing to going, summed over the times it went
 };
 
+// Whether slot `i` is no player of the match: empty, or a spectator's (`*spectator`), who stands
+// still wherever he watches from and would water every measure down.
+bool no_player(const cl::DemoState& s, size_t i) { return s.names[i].empty() || s.spectator[i]; }
+
 // One sample alive, for `--samples`.
 struct Sample {
   double t = 0;
@@ -446,7 +450,7 @@ void read_one(std::vector<uint8_t> bytes, const la::StudyMap& m, double every, f
     for (int i = 0; i < 32; i++) {
       const cl::DemoEntity& p = s.players[static_cast<size_t>(i)];
       la::BlastPlayer& bp = blast_players[static_cast<size_t>(i)];
-      bp.sent = p.present && !s.names[static_cast<size_t>(i)].empty();
+      bp.sent = p.present && !no_player(s, static_cast<size_t>(i));
       bp.live = bp.sent && !p.dead;
       bp.at = p.origin;
       bp.ground = bp.live && sh::point_contents(world, {p.origin.x, p.origin.y, p.origin.z - 26}) ==
@@ -463,7 +467,7 @@ void read_one(std::vector<uint8_t> bytes, const la::StudyMap& m, double every, f
     for (int i = 0; i < 32; i++) {
       const cl::DemoEntity& p = s.players[static_cast<size_t>(i)];
       la::KeysState& k = keys[static_cast<size_t>(i)];
-      const bool live = p.present && !p.dead && !s.names[static_cast<size_t>(i)].empty();
+      const bool live = p.present && !p.dead && !no_player(s, static_cast<size_t>(i));
       if (!live) {
         la::bumps_reset(bumps[static_cast<size_t>(i)]);
         if (k.n > 0) {
@@ -496,7 +500,7 @@ void read_one(std::vector<uint8_t> bytes, const la::StudyMap& m, double every, f
         bool near_other = false;
         for (int j = 0; j < 32 && !near_other; j++) {
           const cl::DemoEntity& e = s.players[static_cast<size_t>(j)];
-          if (j == i || !e.present || e.dead || s.names[static_cast<size_t>(j)].empty()) continue;
+          if (j == i || !e.present || e.dead || no_player(s, static_cast<size_t>(j))) continue;
           near_other = std::fabs(e.origin.x - p.origin.x) < la::kBumpTouch &&
                        std::fabs(e.origin.y - p.origin.y) < la::kBumpTouch &&
                        std::fabs(e.origin.z - p.origin.z) < 64;
@@ -522,7 +526,7 @@ void read_one(std::vector<uint8_t> bytes, const la::StudyMap& m, double every, f
         la::HandState& hh = hops[static_cast<size_t>(i)];
         la::HandState& hf = fights[static_cast<size_t>(i)];
         la::HandState& hc = calms[static_cast<size_t>(i)];
-        const bool live = p.present && !p.dead && !s.names[static_cast<size_t>(i)].empty();
+        const bool live = p.present && !p.dead && !no_player(s, static_cast<size_t>(i));
         const sh::Vec3f was_at = hand_was[static_cast<size_t>(i)];
         hand_was[static_cast<size_t>(i)] = p.origin;
         auto& mine = glance_mine[static_cast<size_t>(i)];
@@ -655,7 +659,7 @@ void read_one(std::vector<uint8_t> bytes, const la::StudyMap& m, double every, f
     splayers.clear();
     for (int i = 0; i < 32; i++) {
       const cl::DemoEntity& p = s.players[static_cast<size_t>(i)];
-      const bool live = p.present && !p.dead && !s.names[static_cast<size_t>(i)].empty();
+      const bool live = p.present && !p.dead && !no_player(s, static_cast<size_t>(i));
       const auto k = static_cast<size_t>(i);
       if (live) {
         area_last[k] = {p.origin, team_of(s, i)};
@@ -673,7 +677,7 @@ void read_one(std::vector<uint8_t> bytes, const la::StudyMap& m, double every, f
         if (keep_events) out.events.push_back({s.time - t0, 'd', i, -1, 0, area_last[k].at});
       }
       area_alive[k] = live ? 1 : 0;
-      if (p.present && !s.names[k].empty() && s.frags[k] > was_frags[k])
+      if (p.present && !no_player(s, k) && s.frags[k] > was_frags[k])
         flog.frags.push_back({s.time, {i, team_of(s, i), had_rl[k] != 0, was_armour[k]}});
       was_frags[k] = s.frags[k];
     }
@@ -687,7 +691,7 @@ void read_one(std::vector<uint8_t> bytes, const la::StudyMap& m, double every, f
       float best = la::kTakerNear;
       for (int i = 0; i < 32; i++) {
         const cl::DemoEntity& p = s.players[static_cast<size_t>(i)];
-        if (!p.present || p.dead || s.names[static_cast<size_t>(i)].empty()) continue;
+        if (!p.present || p.dead || no_player(s, static_cast<size_t>(i))) continue;
         const float dd = la::area_dist(p.origin, sp.at);
         if (dd < best) best = dd, taker = i;
       }
@@ -763,7 +767,7 @@ void read_one(std::vector<uint8_t> bytes, const la::StudyMap& m, double every, f
     area_at = s.time;
     for (int i = 0; i < 32; i++) {
       const cl::DemoEntity& p = s.players[static_cast<size_t>(i)];
-      const bool live = p.present && !p.dead && !s.names[static_cast<size_t>(i)].empty();
+      const bool live = p.present && !p.dead && !no_player(s, static_cast<size_t>(i));
       if (!live) {
         was_alive[static_cast<size_t>(i)] = 0;
         continue;
@@ -795,7 +799,7 @@ void read_one(std::vector<uint8_t> bytes, const la::StudyMap& m, double every, f
       const sh::ViewAxes ax = sh::angle_vectors(p.angles);
       for (int j = 0; j < 32; j++) {
         const cl::DemoEntity& e = s.players[static_cast<size_t>(j)];
-        if (j == i || !e.present || e.dead || s.names[static_cast<size_t>(j)].empty() ||
+        if (j == i || !e.present || e.dead || no_player(s, static_cast<size_t>(j)) ||
             team_of(s, j) == pl.team)
           continue;
         const sh::Vec3f to = e.origin - p.origin;
@@ -817,7 +821,7 @@ void read_one(std::vector<uint8_t> bytes, const la::StudyMap& m, double every, f
       for (int j = 0; j < 32; j++) {
         const cl::DemoEntity& e = s.players[static_cast<size_t>(j)];
         uint8_t& was_clear = clear_was[static_cast<size_t>(i) * 32 + static_cast<size_t>(j)];
-        if (j == i || !e.present || e.dead || s.names[static_cast<size_t>(j)].empty() ||
+        if (j == i || !e.present || e.dead || no_player(s, static_cast<size_t>(j)) ||
             team_of(s, j) == pl.team) {
           was_clear = 0;
           continue;
@@ -890,7 +894,7 @@ void read_one(std::vector<uint8_t> bytes, const la::StudyMap& m, double every, f
           const sh::Vec3f back = burst - ax.forward * 8.f;  // off the wall it bursts on
           for (int j = 0; j < 32; j++) {
             const cl::DemoEntity& e = s.players[static_cast<size_t>(j)];
-            if (j == i || !e.present || e.dead || s.names[static_cast<size_t>(j)].empty() ||
+            if (j == i || !e.present || e.dead || no_player(s, static_cast<size_t>(j)) ||
                 team_of(s, j) == pl.team)
               continue;
             const sh::Vec3f h = e.origin - burst;
