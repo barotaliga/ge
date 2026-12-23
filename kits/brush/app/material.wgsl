@@ -142,6 +142,12 @@ struct Record {
 // out to each slice (1 x 1 x 1 and unread when there is none).
 @group(0) @binding(5) var fog_volume: texture_3d<f32>;
 @group(0) @binding(6) var fog_sampler: sampler;
+// The noise's tables (lattice_noise.hpp's LatticeNoise), four numbers a row.
+struct Noise {
+  value: array<vec4f, 64>,
+  order: array<vec4u, 64>,
+};
+@group(0) @binding(7) var<uniform> noise: Noise;
 
 @group(1) @binding(0) var first_picture: texture_2d<f32>;
 @group(1) @binding(1) var first_sampler: sampler;
@@ -204,25 +210,25 @@ fn table_value(cycle: u32, place: f32) -> f32 {
   return 0.0;
 }
 
-// A value at every whole point of space and time, -1 .. 1, the same wherever it is asked.
-fn drift_point(p: vec4i) -> f32 {
-  let q = bitcast<vec4u>(p) * vec4u(0x9e3779b1u, 0x85ebca77u, 0xc2b2ae3du, 0x27d4eb2fu);
-  var h = q.x ^ q.y ^ q.z ^ q.w;
-  h = (h ^ (h >> 15u)) * 0x2c1b3c6du;
-  h = (h ^ (h >> 12u)) * 0x297a2d39u;
-  h = h ^ (h >> 15u);
-  return f32(h >> 8u) * (2.0 / 16777215.0) - 1.0;
+// The noise at a whole point of (x, y, z, t), -1 .. 1: lattice_noise.hpp's walk, the time first.
+fn noise_order(at: i32) -> i32 {
+  let i = u32(at) & 255u;
+  return i32(noise.order[i >> 2u][i & 3u]);
+}
+fn noise_point(p: vec4i) -> f32 {
+  let i = u32(noise_order(p.x + noise_order(p.y + noise_order(p.z + noise_order(p.w)))));
+  return noise.value[i >> 2u][i & 3u];
 }
 
 // The same between the whole points: each of the sixteen round `at` by how near it is.
-fn drift(at: vec4f) -> f32 {
+fn noise_at(at: vec4f) -> f32 {
   let low = floor(at);
   let part = at - low;
   var sum = 0.0;
   for (var corner = 0u; corner < 16u; corner++) {
     let step = vec4u(corner, corner >> 1u, corner >> 2u, corner >> 3u) & vec4u(1u);
     let near = mix(1.0 - part, part, vec4f(step));
-    sum += drift_point(vec4i(low) + vec4i(step)) * near.x * near.y * near.z * near.w;
+    sum += noise_point(vec4i(low) + vec4i(step)) * near.x * near.y * near.z * near.w;
   }
   return sum;
 }
@@ -297,9 +303,10 @@ fn deformed(record: u32, v: VertexIn) -> Moved {
     } else if (kind == 4u) {
       // The normal alone, leaned by d.x a different way along each axis, drifting at d.y.
       let at = pos * 0.98;
-      let lean = vec3f(drift(vec4f(at, d.y)), drift(vec4f(at.x + 100.0, at.yz, d.y)),
-                       drift(vec4f(at.x + 200.0, at.yz, d.y)));
-      nrm = normalize(nrm + lean * d.x);
+      let lean = vec3f(noise_at(vec4f(at, d.y)), noise_at(vec4f(at.x + 100.0, at.yz, d.y)),
+                       noise_at(vec4f(at.x + 200.0, at.yz, d.y)));
+      let leant = nrm + lean * d.x;
+      nrm = leant * quick_inverse_root(dot(leant, leant));
     } else if (kind == 5u) {
       // Flames licking up: the wave along the way the fire rises, never back against it. Fire
       // swept aside by a run reaches less far: 0.4 of it lying flat, squared since the shortened
