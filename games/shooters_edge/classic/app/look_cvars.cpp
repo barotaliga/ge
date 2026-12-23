@@ -500,8 +500,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                     "the map's maker painted it. A change is worked out over the next seconds.",
             .min = -1,
             .max = 1,
-            .values = "-1: what suits the game's maps (the default): 0 in Quake, 0.5 in Quake II, "
-                      "1 in Quake III Arena; 0: the lamps alone decide; 1: as bright as painted",
+            .values = "-1: what suits the game's maps (the default): 0 in Quake, 1 in Quake II and "
+                      "Quake III Arena; 0: the lamps alone decide; 1: as bright as painted",
             .related = "r_living"},
            &picture.living_mood));
   ge::classic::classic_mode(

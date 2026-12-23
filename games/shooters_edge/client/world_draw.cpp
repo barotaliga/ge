@@ -886,7 +886,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     begin_living_figures(f.models.in_living, o.living ? f.bsp.living.get() : nullptr, view.time_s);
     std::span<const Placed> stood = drawn;
     if (o.living) {
-      seat_guests(f.models.in_living.guests, moving, o.dynamic_strength, view.eye);
+      seat_guests(f.models.in_living.guests, moving, o.dynamic_strength, o.software_brightest,
+                  view.eye);
       if (fx.has_self && f.picture->draw_entities &&
           std::ranges::none_of(drawn,
                                [&](const Placed& it) { return it.entity == fx.self.entity; })) {

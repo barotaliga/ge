@@ -1537,6 +1537,10 @@ as the shader does, for the tests. A world's shader takes group 3 (`kRelightGrou
 - **A game's own lights** (a Quake III Arena gun's flash, its rockets, a quad's glow) are told as a
   share of what the wall holds; as guests they are light of their own, that share of an ordinarily lit
   wall (`guest_of`).
+- **A game's light becomes light** (`guest_of`). Its colour was told in the display's values and
+  multiplied there, so as light it is deeper than told; a pure one is eased at the same luminance (no
+  flame is without blue, and an even yellow turned a violet wall olive); Quake II's are also raised
+  to look as bright as their brightest channel, as its renderer showed them.
 - **Curved walls** have a sheet a triangle, which a shared vertex cannot say, so they are drawn after
   the flat ones from vertices of their own.
 - **What it replaces.** While it lights the map the lightmaps, the rebake, the figures' own shadow
@@ -1545,7 +1549,7 @@ as the shader does, for the tests. A world's shader takes group 3 (`kRelightGrou
 - **Until it is ready** the painted light shows; a map seen before is read from the cache.
 - **What suits a family** (`living_look`). A version 29 map's lights say how bright they are: the
   lamps alone decide (`r_living_mood` 0) at `r_living_bright` 2. In 38 and 46 maps they learn it from
-  the painted light (`Spec::learn` 0.03), with a mood of 0.5 at 3 in 38 maps and 1 at 2.6 in 46
+  the painted light (`Spec::learn` 0.03), with a mood of 1, at 3 in 38 maps and at 2.6 in 46
   maps. More light alone burns out the lit walls before it reaches the corners, so there the eye
   opens too (`r_living_dark` 2 and 0.7). All three settings are -1, "what suits",
   until the player types a number.

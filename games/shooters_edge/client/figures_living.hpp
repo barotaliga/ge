@@ -26,8 +26,11 @@
 namespace shooters_edge::client {
 
 // A light of the moment as the living light's guest: the same fall-off and brightness the modern
-// look gives it (bsp.wgsl's modern_dynamic_light), its shadows as soft as a flame's size.
-ge::bake::Light guest_of(const ge::brush::app::DynamicLight& light, double strength);
+// look gives it (bsp.wgsl's modern_dynamic_light), its shadows as soft as a flame's size. Its
+// colour is told in the display's values and turned into light: deeper than told, and a pure one
+// eased (no flame is without blue). `as_grey`: the map's game shows a coloured light as bright as
+// its brightest channel (Options::software_brightest).
+ge::bake::Light guest_of(const ge::brush::app::DynamicLight& light, double strength, bool as_grey);
 
 // THE GUESTS IN THEIR SEATS: the brightest of the moment's lights at the eye, each kept at the
 // number it had the frame before (the entity it rides on, or the nearest place), so what is lit by
@@ -37,7 +40,7 @@ struct GuestSeats {
   std::vector<int> entity;  // whom each rides on, 0 none
 };
 void seat_guests(GuestSeats& seats, std::span<const ge::brush::app::DynamicLight> lights,
-                 double strength, const double eye[3]);
+                 double strength, bool as_grey, const double eye[3]);
 
 struct FiguresLiving {
   struct Kept {

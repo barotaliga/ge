@@ -43,7 +43,7 @@ DynamicLight light_at(double x, double bright, int entity = 0) {
 // At 3 m the guest lights a face as the classic's straight line does (radius 6: half), short of
 // the edge's easing, and nothing at its reach.
 TEST(guest_falls_as_the_modern_look) {
-  const ge::bake::Light g = guest_of(light_at(0, 2), 1.5);
+  const ge::bake::Light g = guest_of(light_at(0, 2), 1.5, false);
   const double at3 = g.colour[0] * ge::relight::lamp_fall(g, 3);
   const double eased = std::pow(1 - std::pow(0.5, 4), 2);
   CHECK(std::fabs(at3 - 2 * 1.5 * 0.5 * eased) < 1e-9);
@@ -54,7 +54,7 @@ TEST(guests_keep_their_seats) {
   GuestSeats seats;
   const double eye[3] = {0, 0, 0};
   const std::vector<DynamicLight> first = {light_at(1, 1, 7), light_at(3, 2, 9)};
-  seat_guests(seats, first, 1, eye);
+  seat_guests(seats, first, 1, false, eye);
   CHECK(seats.lights.size() == 2);
   const auto seat_of = [&](int entity) {
     return std::find(seats.entity.begin(), seats.entity.end(), entity) - seats.entity.begin();
@@ -62,7 +62,7 @@ TEST(guests_keep_their_seats) {
   const auto seven = seat_of(7);
   // A brighter light comes and 9 goes: 7 stays where it was, moved on.
   const std::vector<DynamicLight> second = {light_at(2, 9, 11), light_at(1.5, 1, 7)};
-  seat_guests(seats, second, 1, eye);
+  seat_guests(seats, second, 1, false, eye);
   CHECK(seat_of(7) == seven);
   CHECK(seats.lights[size_t(seven)].pos[0] == 1.5);
   CHECK(seat_of(11) != seven);
@@ -70,21 +70,43 @@ TEST(guests_keep_their_seats) {
   std::vector<DynamicLight> many;
   many.reserve(40);
   for (int i = 0; i < 40; i++) many.push_back(light_at(i * 0.1, 1 + i, 100 + i));
-  seat_guests(seats, many, 1, eye);
+  seat_guests(seats, many, 1, false, eye);
   CHECK(seats.lights.size() == ge::render::kRelightGuests);
   CHECK(size_t(seat_of(139)) < seats.lights.size());
   CHECK(size_t(seat_of(100)) == seats.lights.size());
   // A bright detail of a wall is no guest.
   DynamicLight accent = light_at(1, 5);
   accent.accent = true;
-  seat_guests(seats, std::vector<DynamicLight>{accent}, 1, eye);
+  seat_guests(seats, std::vector<DynamicLight>{accent}, 1, false, eye);
   CHECK(seats.lights.empty());
   // A light told as a share of the wall's own (a Quake III Arena gun's flash) is one, fainter.
   DynamicLight flash = light_at(1, 5);
   flash.of_wall = true;
-  seat_guests(seats, std::vector<DynamicLight>{flash}, 1, eye);
+  seat_guests(seats, std::vector<DynamicLight>{flash}, 1, false, eye);
   CHECK(seats.lights.size() == 1 && seats.lights[0].colour[0] > 0);
-  CHECK(seats.lights[0].colour[0] < guest_of(light_at(1, 5), 1).colour[0]);
+  CHECK(seats.lights[0].colour[0] < guest_of(light_at(1, 5), 1, false).colour[0]);
+}
+
+// The colours a game tells its flashes in: a pure yellow gets its blue and leans to red at the same
+// luminance, an orange one deepens, white stays white, and the brightest channel's rule raises it.
+TEST(guest_colours_are_light) {
+  const auto of = [](double r, double g, double b, bool as_grey) {
+    DynamicLight l = light_at(0, 1);
+    l.colour[0] = r, l.colour[1] = g, l.colour[2] = b;
+    return guest_of(l, 1, as_grey);
+  };
+  const auto luma = [](const ge::bake::Light& l) {
+    return 0.2126 * l.colour[0] + 0.7152 * l.colour[1] + 0.0722 * l.colour[2];
+  };
+  const ge::bake::Light white = of(1, 1, 1, false), yellow = of(1, 1, 0, false);
+  CHECK(white.colour[0] == white.colour[1] && white.colour[1] == white.colour[2]);
+  CHECK(std::fabs(yellow.colour[1] / yellow.colour[0] - 0.8) < 1e-9);
+  CHECK(std::fabs(yellow.colour[2] / yellow.colour[0] - 0.32) < 1e-9);
+  CHECK(std::fabs(luma(yellow) / luma(white) - (0.2126 + 0.7152)) < 1e-9);
+  const ge::bake::Light gun = of(1, 0.7, 0.35, false), raised = of(1, 0.7, 0.35, true);
+  CHECK(gun.colour[1] / gun.colour[0] < 0.6);
+  CHECK(luma(raised) > 1.4 * luma(gun) && luma(raised) <= luma(white) + 1e-9);
+  CHECK(of(1, 1, 1, true).colour[0] == white.colour[0]);
 }
 
 TEST(pose_box_holds_the_model) {

@@ -115,7 +115,7 @@ gb::MaterialLights living_skies(const gb::Map& map, std::span<const gb::MapPictu
 
 LivingLook living_look(gb::Family family, const ge::classic::look::Picture& picture) {
   LivingLook look;
-  if (family == gb::Family::v38) look = {.learn = 0.03, .mood = 0.5, .bright = 3, .dark = 2};
+  if (family == gb::Family::v38) look = {.learn = 0.03, .mood = 1, .bright = 3, .dark = 2};
   if (family == gb::Family::v46) look = {.learn = 0.03, .mood = 1, .bright = 2.6, .dark = 0.7};
   if (picture.living_mood >= 0) look.mood = picture.living_mood;
   if (picture.living_bright > 0) look.bright = picture.living_bright;
