@@ -95,3 +95,15 @@ TEST(a_map_on_its_own_game_is_left_as_it_is) {
   CHECK(ge::classic::hosted_movers(kDoors, five_doors(), "q1", "q1", out, error) && out == kDoors);
   CHECK(ge::classic::hosted_movers(kDoors, five_doors(), "q2", "q3", out, error) && out == kDoors);
 }
+
+TEST(quakes_walls_stand_as_drawn_and_the_ones_walked_through_are_walls_to_the_host) {
+  const char* text =
+      "{ \"classname\" \"func_wall\" \"model\" \"*1\" \"angle\" \"90\" \"spawnflags\" \"3\" }\n"
+      "{ \"classname\" \"func_illusionary\" \"model\" \"*2\" \"spawnflags\" \"2048\" }\n";
+  for (const char* host : {"q2", "q3"}) {
+    const std::vector<gb::Entity> e = hosted(text, five_doors(), host);
+    CHECK(e[0].get("classname") == "func_wall" && e[1].get("classname") == "func_wall");
+    CHECK(e[0].get("angle") == "0" && e[0].get("spawnflags") == "0");
+    CHECK(e[1].get("model") == "*2" && e[1].get("spawnflags") == "2048");
+  }
+}

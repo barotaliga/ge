@@ -122,6 +122,11 @@ bool hosted_movers(std::string_view text, const ge::brush::Map& map, std::string
       if (unset(e, "wait")) set(e, "wait", "1");
     } else if (kind == "func_plat") {
       if (unset(e, "speed")) set(e, "speed", "150");
+    } else if (kind == "func_wall" || kind == "func_illusionary") {
+      // The second is walked through: its model has no brushes (brush/cells.hpp).
+      set(e, "classname", "func_wall");
+      set(e, "spawnflags", std::to_string(flags & kWhen));
+      set(e, "angle", "0");
     } else if ((kind == "trigger_multiple" || kind == "trigger_once") && (flags & kNoTouch) != 0) {
       set(e, "classname", host == "q3" ? "target_relay" : "trigger_relay");
       set(e, "spawnflags", std::to_string(flags & kWhen));

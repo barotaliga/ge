@@ -32,6 +32,12 @@ void known_and_unset(const char* game, std::initializer_list<const char*> names)
     CHECK((v->flags & ge::console::kCreated) == 0);
     CHECK(v->value.empty());  // the rules' own default, a mod's too
   }
+  // What empty means is said once, and a setting that holds words does not ask for a number.
+  for (int i = 0; i < served.rule_count; i++) {
+    const std::string values = served.rules[i].values != nullptr ? served.rules[i].values : "";
+    CHECK_MSG(values.find("empty:") == values.rfind("empty:"), served.rules[i].name);
+    CHECK_MSG(values.find("N: any text") == std::string::npos, served.rules[i].name);
+  }
   cvars.set(*names.begin(), "7", ge::console::Source::local);
   CHECK(config.rules[*names.begin()] == "7");
 }
