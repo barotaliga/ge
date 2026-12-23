@@ -167,7 +167,10 @@ bool flown_from(const FxState& s, const sh::Vec3f& at, sh::Vec3f& from) {
 
 // Where the round of `e` came from (map units; see the file's head).
 sh::Vec3f shot_from(const FxScene& l, const FxState& s, const Effect& e, const sh::Vec3f& eye_map) {
-  if (e.end.x != 0 || e.end.y != 0 || e.end.z != 0) return e.end;
+  // The message's own other end, if it has one: Quake II's hits name their point as both.
+  const sh::Vec3f line = e.at - e.end;
+  const bool ended = e.end.x != 0 || e.end.y != 0 || e.end.z != 0;
+  if (ended && (line.x != 0 || line.y != 0 || line.z != 0)) return e.end;
   sh::Vec3f from = eye_map;
   const gr::StrikeRound& r = struck_round(e);
   if ((r.nail_m > 0 || r.melt > 0) && flown_from(s, e.at, from)) return from;

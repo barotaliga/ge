@@ -108,6 +108,18 @@ TEST(a_nail_came_the_way_its_missile_flew_not_from_the_eye) {
   if (s.out.strikes.size() == 1) CHECK(s.out.strikes[0].strike.dir[2] > 0.999);
 }
 
+TEST(a_hit_told_as_a_point_twice_came_from_who_aimed_at_it) {
+  Stage s;
+  if (!s.map) return;
+  cl::Effect e = hit_at(cl::EffectKind::impact, {300, 382, 30});
+  e.end = e.at;  // Quake II's messages of a hit: no line of their own
+  cl::strike_effect(s.scene, s.state, e, kEye, 1.0, s.out);
+  CHECK(s.out.strikes.size() == 1);
+  if (s.out.strikes.size() != 1) return;
+  const auto& dir = s.out.strikes[0].strike.dir;
+  CHECK(dir[0] > 0.5 && dir[1] < 0 && dir[2] > 0.5);  // out of the eye and down, never straight up
+}
+
 TEST(a_shots_pellets_each_strike_the_wall_they_reach) {
   Stage s;
   if (!s.map) return;
