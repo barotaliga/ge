@@ -65,6 +65,7 @@
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/gpu_busy.hpp"
+#include "shooters_edge/client/held_light.hpp"
 #include "shooters_edge/client/picture_files.hpp"
 #include "shooters_edge/client/room_ear.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
@@ -1066,7 +1067,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     draw.material = lk != look::Look::classic;
     if (draw.material && f.weapons[draw.model].skin.has_material() && draw.light.most > 0) {
       draw.light.knee = std::min(draw.light.knee, kMaterialKnee);
-      draw.light.most = std::min(draw.light.most, kMaterialMost);
+      draw.light.most = std::min(
+          draw.light.most, f.has_map && ba::living_now(f.bsp, o) ? kHeldLivingMost : kMaterialMost);
     }
     if (f.extras) {
       // Wading: the part of the gun under the water is seen through its surface, lit as the gun is.
