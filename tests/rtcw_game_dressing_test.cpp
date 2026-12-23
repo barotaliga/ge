@@ -112,8 +112,8 @@ TEST(a_radio_breaks_into_metal_uses_what_it_names_and_is_gone) {
   CHECK(room.hit(15));
   CHECK(!room.thing().r.linked && !room.lit());
   const sv::RtcwEnt* pieces = room.told(sv::kRtcwSpEventShards);
-  CHECK(pieces != nullptr && pieces->s.density == int32_t(sv::RtcwStuff::kMetal));
-  CHECK(pieces->s.frame == 7);
+  CHECK(pieces != nullptr && pieces->s.density == int32_t(sv::RtcwStuff::kMetal) &&
+        pieces->s.frame == 7);
   CHECK(!room.hit(15));
 }
 
