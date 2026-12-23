@@ -223,6 +223,7 @@ TEST(our_grenade_flies_and_goes_off_by_our_row) {
   };
   const sv::Q3Ent* e = flying();
   CHECK(e != nullptr && e->other_bounce == nullptr);
+  if (e == nullptr) return;
   const float* v = e->s.pos.delta;
   const float speed = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
   const gc::OwnArm& row = *gc::own_arm("grenade_launcher");

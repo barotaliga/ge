@@ -25,7 +25,8 @@
 //
 // ge:summary Another game's armour, health, ammunition and looks in Quake III Arena's item places
 // ge:keywords q3 remix cr_items sv_wear worn-items armour-tier armour-rule quake-armour
-// ge:keywords own-arsenal kq3wornown quake2-armour health-amount ammo-amount item-looks q3_worn_item
+// ge:keywords own-arsenal kq3wornown quake2-armour health-amount ammo-amount
+// ge:keywords item-looks q3_worn_item
 // ge:skill classic shooter
 // ge:test tests/shooters_edge_q3_worn_items_test.cpp
 #pragma once

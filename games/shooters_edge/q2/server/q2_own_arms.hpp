@@ -56,10 +56,10 @@ constexpr float sq_own_blast_reach(const gc::OwnArm& a) { return a.splash + 40; 
 
 // Weapon `w`'s runs of frames: the game's, or (`ours` worn) with a fire run as long as our clock:
 // the hand stands one frame ready between two runs, so the run is a frame shorter than the clock.
-constexpr gc::Q2ArmFrames sq_worn_runs(int w, bool ours) {
+inline gc::Q2ArmFrames sq_worn_runs(int w, bool ours) {
   gc::Q2ArmFrames f = sq_runs(kSqWeapons[w]);
   if (const gc::OwnArm* a = ours ? sq_own_arm(w) : nullptr)
-    f.last_fire = f.last_activate + static_cast<int>(a->refire_s * 10 + 0.5f) - 1;
+    f.last_fire = f.last_activate + static_cast<int>(std::lround(a->refire_s * 10)) - 1;
   return f;
 }
 
