@@ -99,30 +99,6 @@ OwnItem item_of(const assets::Mesh& mesh) {
   return out;
 }
 
-// How many of a `width` by `height` picture's texels a metre of the item's skin takes.
-double texels_over(const mo::Model& m, int width, int height) {
-  const std::vector<float>& at = m.frames[0].positions;
-  double texels = 0, area = 0;
-  for (size_t t = 0; t + 2 < m.indices.size(); t += 3) {
-    std::array<std::array<double, 3>, 2> side{};
-    std::array<std::array<double, 2>, 2> flat{};
-    const size_t o = m.indices[t];
-    for (size_t e = 0; e < 2; e++) {
-      const size_t v = m.indices[t + e + 1];
-      for (size_t c = 0; c < 3; c++)
-        side[e][c] = double(at[v * 3 + c] - at[o * 3 + c]) / kOwnItemUnitsAMetre;
-      flat[e][0] = double(m.st[v * 2] - m.st[o * 2]) * width;
-      flat[e][1] = double(m.st[v * 2 + 1] - m.st[o * 2 + 1]) * height;
-    }
-    const double x = side[0][1] * side[1][2] - side[0][2] * side[1][1];
-    const double y = side[0][2] * side[1][0] - side[0][0] * side[1][2];
-    const double z = side[0][0] * side[1][1] - side[0][1] * side[1][0];
-    area += std::sqrt(x * x + y * y + z * z);
-    texels += std::abs(flat[0][0] * flat[1][1] - flat[0][1] * flat[1][0]);
-  }
-  return area > 0 ? std::sqrt(texels / area) : 0;
-}
-
 // The colour with what the glow picture lights laid over it and marked as glowing
 // (own_picture.hpp's alpha), so the renderer shows it in the dark. No glow picture of the colour's
 // size: all plain.
@@ -204,7 +180,7 @@ bool make_own_items(const assets::Model& model, std::string_view name, OwnItems*
         made.surface.rgba[i] = uint8_t(made.surface.rgba[i] * kMetalShare);
     }
     item.picture = at->second;
-    item.texels_a_metre = texels_over(item.body, colour.width, colour.height);
+    item.texels_a_metre = texels_over(item.body, 0, colour, kOwnItemUnitsAMetre);
     out->items.push_back(std::move(item));
   }
   for (const OwnItemRow& row : kOwnItemRows)

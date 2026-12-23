@@ -16,25 +16,30 @@ namespace shooters_edge::view {
 
 namespace {
 
-// The fires, at the true size (a real gun's: a few milliseconds of glowing gas, small and dim).
+// The fires, at the true size: a burst of burning gas at the mouth, over in a few frames (long
+// enough to be seen at any frame rate, short enough that the next shot of a fast gun starts clean).
 constexpr std::string_view kShotgunFire =
-    "life=0.02,length=0.26,width=0.15,glow=0.02,flash=0.22,sparks=3,light_range=4,"
-    "smoke.smoke=0.3,smoke.radius=0.07";
+    "life=0.045,length=0.46,width=0.26,heat=2500,glow=0.16,billows=0.4,fray=0.35,flash=0.3,"
+    "sparks=7,light_range=5,smoke.smoke=0.3,smoke.radius=0.07";
 constexpr std::string_view kDoubleFire =
-    "life=0.024,length=0.3,width=0.2,glow=0.022,flash=0.28,prongs=6,sparks=4,light_range=5,"
-    "smoke.smoke=0.35,smoke.radius=0.08";
-constexpr std::string_view kMinigunFire =
-    "life=0.016,length=0.14,width=0.08,glow=0.02,flash=0.16,sparks=1,light_range=3,"
+    "life=0.048,length=0.56,width=0.36,heat=2500,glow=0.16,billows=0.45,fray=0.35,flash=0.36,"
+    "prongs=6,sparks=10,light_range=6,smoke.smoke=0.35,smoke.radius=0.08";
+constexpr std::string_view kNailgunFire =
+    "life=0.04,length=0.24,width=0.12,heat=2600,glow=0.14,flash=0.2,sparks=2,light_range=3.5,"
     "smoke.smoke=0.18,smoke_speed=1.5";
+constexpr std::string_view kHeavyNailgunFire =
+    "life=0.04,length=0.36,width=0.23,heat=2600,glow=0.16,flash=0.22,prongs=4,sparks=3,"
+    "light_range=4,smoke.smoke=0.16,smoke_speed=1.5";
+constexpr std::string_view kGrenadeFire =
+    "life=0.045,length=0.24,width=0.2,heat=2200,glow=0.16,billows=0.5,flash=0.2,sparks=3,"
+    "light_range=3.5,smoke.smoke=0.35";
+constexpr std::string_view kRocketFire =
+    "life=0.048,length=0.7,width=0.24,heat=2600,glow=0.14,flash=0.3,sparks=8,light_range=6,"
+    "smoke.smoke=0.4";
+// The railgun: nothing burns in it, its rail is its flash.
 constexpr std::string_view kRailgunFire =
     "length=0.03,width=0.03,glow=0,flash=0,sparks=0,light_range=0,smoke.smoke=0.16,"
     "smoke_speed=1.5";
-constexpr std::string_view kGrenadeFire =
-    "life=0.022,length=0.14,width=0.11,glow=0.018,flash=0.13,sparks=0,light_range=2.5,"
-    "smoke.smoke=0.35";
-constexpr std::string_view kRocketFire =
-    "life=0.036,length=0.54,width=0.12,glow=0.03,flash=0.22,sparks=3,light_range=5.5,"
-    "smoke.smoke=0.4";
 
 // clang-format off
 constexpr WeaponLook kLooks[kWeapons] = {
@@ -43,8 +48,8 @@ constexpr WeaponLook kLooks[kWeapons] = {
     {"axe",               0.38, {0.11, -0.12, 0.18}, 0.4, 0.5, 0.0, {0, 0, 0}, 0.0f, 0.0f, Weapon::melee, true, "", ""},
     {"shotgun",           0.46, {0.09, -0.12, 0.09}, 1.0, 0.5, 0.1, {1.0f, 0.78f, 0.42f}, 0.35f, 6.0f, Weapon::shotgun, false, "muzzle.shotgun", kShotgunFire},
     {"double_shotgun",    0.46, {0.09, -0.12, 0.11}, 1.6, 0.7, 0.12, {1.0f, 0.78f, 0.42f}, 0.55f, 7.0f, Weapon::double_shotgun, false, "muzzle.shotgun", kDoubleFire},
-    {"minigun",           0.44, {0.10, -0.13, 0.08}, 0.25, 0.1, 0.06, {1.0f, 0.66f, 0.32f}, 0.2f, 4.0f, Weapon::nailgun, false, "muzzle.nailgun", kMinigunFire},
-    {"railgun",           0.52, {0.09, -0.12, 0.09}, 0.35, 0.1, 0.06, {1.0f, 0.66f, 0.32f}, 0.25f, 5.0f, Weapon::heavy_nailgun, false, "muzzle.nailgun", kRailgunFire},
+    {"nailgun",           0.44, {0.10, -0.13, 0.08}, 0.25, 0.1, 0.06, {1.0f, 0.66f, 0.32f}, 0.2f, 4.0f, Weapon::nailgun, false, "muzzle.nailgun", kNailgunFire},
+    {"heavy_nailgun",     0.52, {0.09, -0.12, 0.09}, 0.35, 0.1, 0.06, {1.0f, 0.66f, 0.32f}, 0.25f, 5.0f, Weapon::heavy_nailgun, false, "muzzle.nailgun", kHeavyNailgunFire},
     {"grenade_launcher",  0.50, {0.09, -0.13, 0.09}, 1.2, 0.6, 0.1, {1.0f, 0.78f, 0.42f}, 0.3f, 5.0f, Weapon::grenade_launcher, false, "muzzle.grenade", kGrenadeFire},
     {"rocket_launcher",   0.62, {0.10, -0.14, 0.08}, 1.5, 0.8, 0.14, {1.0f, 0.72f, 0.38f}, 0.45f, 7.0f, Weapon::rocket_launcher, false, "muzzle.rocket", kRocketFire},
     {"lightning_gun",     0.52, {0.10, -0.14, 0.08}, 0.15, 0.1, 0.1, {0.62f, 0.76f, 1.0f}, 0.3f, 6.0f, Weapon::beam_gun, false, "", ""},
@@ -76,6 +81,15 @@ constexpr WeaponLook kQ2Looks[] = {
 // clang-format on
 
 std::span<const WeaponLook> weapon_looks() { return kLooks; }
+
+// clang-format off
+constexpr WeaponLook kSpareLooks[] = {
+    {"minigun",           0.44, {0.10, -0.13, 0.08}, 0.25, 0.1, 0.06, {1.0f, 0.66f, 0.32f}, 0.2f, 4.0f, Weapon::nailgun, false, "muzzle.nailgun", kNailgunFire},
+    {"railgun",           0.52, {0.09, -0.12, 0.09}, 0.35, 0.1, 0.06, {1.0f, 0.66f, 0.32f}, 0.25f, 5.0f, Weapon::heavy_nailgun, false, "muzzle.nailgun", kRailgunFire},
+};
+// clang-format on
+
+std::span<const WeaponLook> spare_looks() { return kSpareLooks; }
 
 const WeaponLook& q2_weapon_look(int w) {
   return kQ2Looks[w >= 0 && w < static_cast<int>(std::size(kQ2Looks)) ? w : 0];
@@ -128,7 +142,24 @@ bool load_weapon_model(const std::string& path, const WeaponLook& look, vm::Held
     *error = path + ": " + r.error;
     return false;
   }
+  // The reload is slow and long: baked at its own rate, it holds a third of the frames, and the
+  // set's vertices fit one GPU buffer (every frame holds every vertex).
+  std::vector<ge::assets::Clip> clips = std::move(r.model.clips), slow;
+  r.model.clips.clear();
+  for (ge::assets::Clip& c : clips)
+    (c.name == "reload" ? slow : r.model.clips).push_back(std::move(c));
   out = vm::held_with_clips(r.model, kClipFps);
+  if (!slow.empty()) {
+    r.model.clips = std::move(slow);
+    vm::HeldModel again = vm::held_with_clips(r.model, kReloadFps);
+    const int shift = static_cast<int>(out.frames.size()) - 1;  // its rest frame is left out
+    for (vm::HeldClip& c : again.clips) {
+      c.first += shift;
+      out.clips.push_back(std::move(c));
+    }
+    out.frames.insert(out.frames.end(), std::make_move_iterator(again.frames.begin() + 1),
+                      std::make_move_iterator(again.frames.end()));
+  }
   // The weapon alone, for the mount's box: the hands and arms holding it (nodes named
   // `<name>.hand...`) reach back toward the eye and are not its length.
   ge::assets::Model bare = r.model;

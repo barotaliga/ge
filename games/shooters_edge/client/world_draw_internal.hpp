@@ -117,8 +117,9 @@ struct WorldDraw {
   // reads the grown list the same way.
   std::filesystem::path models_cache;
   const ge::classic::OwnFigure* own_figure = nullptr;  // r_player_model's, as the models were read
-  const ge::classic::OwnItems* own_items = nullptr;    // r_item_models', the same
-  std::unique_ptr<ModelMemo> models_memo;              // the files the models were read from, kept
+  const ge::classic::OwnWeapons* own_weapons = nullptr;  // r_weapon_models's, the same
+  const ge::classic::OwnItems* own_items = nullptr;      // r_item_models', the same
+  std::unique_ptr<ModelMemo> models_memo;  // the files the models were read from, kept
   size_t listed = 0;  // the server's model list's length the models were read for
   ba::BspDraw bsp;
   gr::FarLand far;  // the land round the map, seen through its sky faces (r_farland)
@@ -238,6 +239,7 @@ struct WorldDraw {
   ge::audio::Synth* liquid_synth = nullptr;  // hear_liquids's (null: the rooms' own)
   bool has_held = false;
   bool held_fresh = true;
+  bool held_room = false;   // whether the held weapon reflects the room's cube (`room`)
   bool own_sky = false;     // the view's sky as the caller dressed it (the title's)
   bool from_above = false;  // the level seen from above (the live map's fly-down)
   // MetalFX's side device was asked for (the first targets that want it), and came up; the targets
@@ -261,6 +263,7 @@ struct WorldDraw {
   int warm_cubes = -1;  // a warm-up frame's cube budget (warm_world); -1: a frame shown
   wgpu::TextureFormat format = wgpu::TextureFormat::Undefined;
   std::span<const ge::viewmodel::HeldModel> weapons;
+  std::span<const ge::viewmodel::HeldModel> held_set;  // as given (world_held_set)
   // The held weapons with their skins raised to the 3D-card renderer's gamma (the classic look
   // under vid_ref gl), `weapons` then pointing here.
   std::vector<ge::viewmodel::HeldModel> gl_weapons;
@@ -285,8 +288,9 @@ struct WorldRead {
   MaterialsReadPtr materials;   // a 46 map's (world_materials.hpp)
   ModelsRead models;
   std::filesystem::path models_cache;  // the models' enhanced cache (ModelLoad::cache), or empty
-  const ge::classic::OwnFigure* own_figure = nullptr;  // ModelLoad::own_figure
-  const ge::classic::OwnItems* own_items = nullptr;    // ModelLoad::own_items
+  const ge::classic::OwnFigure* own_figure = nullptr;    // ModelLoad::own_figure
+  const ge::classic::OwnItems* own_items = nullptr;      // ModelLoad::own_items
+  const ge::classic::OwnWeapons* own_weapons = nullptr;  // ModelLoad::own_weapons
   std::unique_ptr<ModelMemo> models_memo;  // what the models' read opened (ModelLoad::memo)
   size_t listed = 0;  // the server's model list's length its models were read for
   // The far land (r_farland: render/far_land.hpp), its mesh built on a thread of its own beside
