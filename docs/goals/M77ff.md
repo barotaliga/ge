@@ -16,8 +16,9 @@ always the cast kind. 3 draws none, as there.
 
 **Checked beside the original** (its world paused, one capture at 0 and one at 2, `r_stencilbits 8`):
 the guard by `xlabs`' grating (eye 6 -486 56, pitch 20, yaw 46) and one in `escape1` (-270 752 -352, 20,
-0) throw their helmet's and their gun's shadow, and nothing of the body. Ours at the same eye throws the
-same two, the same way, onto the same wall; the guard's pose is not the original's, as ours has seen
+0) throw their helmet's and their gun's shadow, and nothing of the body. Ours on
+`xlabs`, at the same eye, throws the same two onto the same wall (`escape1`'s guard does not stand
+there in our run, so that one was not compared); the guard's pose is not the original's, as ours has seen
 the player, so the shapes are not laid over each other here. Model for model that is `gen3-shadows`.
 
 **A storm's light.** `RtcwTrailLight::times` is the light's `MovingLight::times`, so the charged loper's

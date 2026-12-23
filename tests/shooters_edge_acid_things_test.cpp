@@ -7,6 +7,7 @@
 // packs' models are made of.
 //
 // ge:summary Tests for the things in a slime told to the acid: bodies, items, shots and blasts
+// ge:keywords test figure-memo
 // ge:keywords test acid slime contact figure_box watch_acid resident splash strike held-bolt blast
 // ge:skill shooter water testing
 #include <cmath>
@@ -66,6 +67,55 @@ TEST(a_lying_body_is_cut_along_its_length_and_a_standing_one_is_not) {
   CHECK(std::hypot(a.part[3].x - a.part[0].x, a.part[3].z - a.part[0].z) > 1.2f);
   CHECK(a.part[0].radius > 0.15f && a.part[0].radius < 0.35f);
   CHECK(std::fabs(b.part[0].hi - 1.8f) < 1e-4f);
+}
+
+TEST(a_figure_measured_off_its_points_is_the_one_measured_off_its_corners) {
+  // A lying strip of quads: its points once with the corners that name them, and the corners spelt
+  // out. A point no triangle names (far off) counts for nothing.
+  std::vector<float> points, spelt;
+  std::vector<uint32_t> corners;
+  for (int i = 0; i <= 12; ++i)
+    for (const float side : {-0.25f, 0.15f})
+      points.insert(points.end(), {0.15f * float(i) + side, 0.02f * float(i % 3), side - 1});
+  for (uint32_t i = 0; i < 24; i += 2)
+    corners.insert(corners.end(), {i, i + 1, i + 2, i + 1, i + 3, i + 2});
+  points.insert(points.end(), {50, 50, 50});
+  for (const uint32_t c : corners)
+    for (uint32_t k = 0; k < 3; ++k) spelt.push_back(points[c * 3 + k]);
+  cl::FigureBox a, b;
+  CHECK(cl::measure_figure(points, a, corners) && cl::measure_figure(spelt, b));
+  CHECK_MSG(a.parts == b.parts && a.parts > 1, std::to_string(a.parts));
+  for (size_t k = 0; k < 3; ++k) CHECK(a.lo[k] == b.lo[k] && a.hi[k] == b.hi[k]);
+  for (size_t i = 0; i < size_t(a.parts); ++i) {
+    CHECK(std::fabs(a.part[i].x - b.part[i].x) < 1e-5f);
+    CHECK(std::fabs(a.part[i].z - b.part[i].z) < 1e-5f);
+    CHECK(std::fabs(a.part[i].radius - b.part[i].radius) < 1e-5f);
+    CHECK(a.part[i].lo == b.part[i].lo && a.part[i].hi == b.part[i].hi);
+  }
+}
+
+TEST(a_figure_keeps_its_box_only_while_it_stands_as_it_stood) {
+  const float frame[3] = {0, 0, 0}, next[3] = {0, 0, 0};
+  cl::FigureMemo memo;
+  const auto stand = [&](int entity) {
+    return cl::FigureMemo::Stand{.entity = entity, .a = frame, .b = frame, .at = {1, 2, 3}};
+  };
+  for (const int e : {7, 8, 9}) {
+    cl::FigureBox b;
+    b.entity = e;
+    memo.was.push_back({stand(e), b});
+  }
+  for (const int e : {8, 9, 7}) {  // whatever order they come in
+    const cl::FigureBox* kept = memo.find(stand(e));
+    CHECK(kept != nullptr && kept->entity == e);
+  }
+  cl::FigureMemo::Stand moved = stand(8), turned = stand(8), posed = stand(8), between = stand(8);
+  moved.at[1] += 0.125f;
+  turned.angles[1] = 90;
+  posed.a = next;
+  between.f = 0.5f;
+  for (const cl::FigureMemo::Stand& s : {moved, turned, posed, between, stand(10)})
+    CHECK(memo.find(s) == nullptr);
 }
 
 TEST(a_thing_falling_in_splashes_once_and_is_eaten_on) {
