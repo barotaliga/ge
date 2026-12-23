@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "shooter/trace.hpp"
 #include "shooter_loop_bench.hpp"
 
 namespace sb = ge::shooterbots;
@@ -35,8 +36,13 @@ struct Floor {
   sb::NavGraph g;
   std::unique_ptr<sb::Fighter> f = std::make_unique<sb::Fighter>();
   int mover = 0;
-  explicit Floor(float dmg = 35) {
-    bench.start({lb::box({-1024, -1024, -64}, {1024, 1024, 0})});
+  explicit Floor(float dmg = 35) : Floor(std::vector<sh::Vec3f>{}, dmg) {}
+  // With `walls`: pairs of corners.
+  explicit Floor(const std::vector<sh::Vec3f>& walls, float dmg = 35) {
+    std::vector<sh::Brush> solids{lb::box({-1024, -1024, -64}, {1024, 1024, 0})};
+    for (size_t i = 0; i + 1 < walls.size(); i += 2)
+      solids.push_back(lb::box(walls[i], walls[i + 1]));
+    bench.start(solids);
     mover = sh::spawn_edict(bench.sv);
     view = std::make_unique<View>(bench.sv);
     sh::Edict& me = bench.sv.edicts[1];
@@ -53,7 +59,7 @@ struct Floor {
     e.absmin = at - sh::Vec3f{32, 32, 32};
     e.absmax = at + sh::Vec3f{32, 32, 32};
     e.velocity = v;
-    return sb::mover_dodge(*f, sb::BotView(*view), 1, cmd);
+    return sb::mover_dodge(*f, sb::BotView(*view), 1, 0, cmd);
   }
 };
 
@@ -68,6 +74,37 @@ TEST(a_train_coming_at_him_is_stepped_out_of_the_way_of) {
   ahead.forward = 400;  // he runs at it
   CHECK(x.step({300, 0, 32}, {-300, 0, 0}, ahead));
   CHECK(ahead.side != 0);
+}
+
+TEST(what_fills_a_hall_is_run_ahead_of_and_left_by_the_passage) {
+  // mine4: a hall 200 wide east, the driller 150 wide up it behind him at 230 a second, and the
+  // one way out of its lane a passage to the left 100 on.
+  Floor x({{-1024, -164, 0},
+           {1024, -100, 128},
+           {-1024, 100, 0},
+           {60, 164, 128},
+           {180, 100, 0},
+           {1024, 164, 128}});
+  sh::Edict& me = x.bench.sv.edicts[1];
+  sh::Vec3f train{-250, 0, 64};
+  const sh::Vec3f half{75, 90, 60};
+  for (int tick = 0; tick < 150; tick++) {
+    sh::Edict& e = x.bench.sv.edicts[static_cast<size_t>(x.mover)];
+    e.absmin = train - half;
+    e.absmax = train + half;
+    e.velocity = {230, 0, 0};
+    sh::MoveCmd cmd;
+    sb::mover_dodge(*x.f, sb::BotView(*x.view), 1, tick / 72.0, cmd);
+    const float dx = static_cast<float>(cmd.forward) * (320.f / 400 / 72);
+    const float dy = static_cast<float>(-cmd.side) * (320.f / 400 / 72);
+    const sh::HullTrace go = sh::trace_move(x.bench.sv, me.origin, sh::kPlayerMins, sh::kPlayerMaxs,
+                                            me.origin + sh::Vec3f{dx, dy, 0}, sh::kTraceNormal, 1);
+    me.origin = go.endpos;
+    train.x += 230.f / 72;
+    CHECK(train.x + half.x < me.origin.x - 16 || train.x - half.x > me.origin.x + 16 ||
+          me.origin.y - 16 > half.y);
+  }
+  CHECK(me.origin.y > 100);  // in the passage
 }
 
 TEST(a_crusher_coming_down_is_left) {

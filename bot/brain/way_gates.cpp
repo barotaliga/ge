@@ -254,6 +254,19 @@ int way_brief_step(WayThrough& w, const Fighter& f, const MapNav& nav, const Bot
   way_parts::reach_past(nav.graph, from, without, w.node_door, f.bot.pilot.pilot.set.jumper, kept,
                         &w);
   way_parts::shut_crossings(w, w.barred, nav.graph.links.size());  // the plan's own again
+  // Inside, past the door: what he went in for comes first, and the side he came from is no place
+  // to go back to in haste (biggun's door, open for good: each step past it made the other side the
+  // one to hurry to, and he walked to and fro through it for three minutes).
+  if (w.brief_to >= 0 && kept.reached(w.brief_to)) {
+    for (size_t k = 0; k < w.steps.size(); k++) {
+      const WayStep& st = w.steps[k];
+      if (st.node == w.brief_to && !st.done && !st.ever && t >= st.left_until)
+        return static_cast<int>(k);
+    }
+    if (!w.seen[static_cast<size_t>(w.brief_to)] && !no_place(static_cast<size_t>(w.brief_to)))
+      look = w.brief_to;
+    return -1;
+  }
   int best = -1;
   for (size_t k = 0; k < w.steps.size(); k++) {
     const WayStep& st = w.steps[k];
@@ -262,7 +275,10 @@ int way_brief_step(WayThrough& w, const Fighter& f, const MapNav& nav, const Bot
     if (best < 0 || w.search.cost(st.node) < w.search.cost(w.steps[static_cast<size_t>(best)].node))
       best = static_cast<int>(k);
   }
-  if (best >= 0) return best;
+  if (best >= 0) {
+    w.brief_to = w.steps[static_cast<size_t>(best)].node;
+    return best;
+  }
   const auto unseen = [&](int32_t n) {
     const auto i = static_cast<size_t>(n);
     return !w.seen[i] && w.search.reached(n) && !kept.reached(n) && !no_place(i);
@@ -275,6 +291,7 @@ int way_brief_step(WayThrough& w, const Fighter& f, const MapNav& nav, const Bot
     const auto n = static_cast<int32_t>(i);
     if (unseen(n) && (look < 0 || w.search.cost(n) < w.search.cost(look))) look = n;
   }
+  w.brief_to = look;
   return -1;
 }
 
@@ -405,6 +422,36 @@ bool way_prey_trapped(const std::vector<uint8_t>& trap, const std::vector<uint8_
     return (i < trap.size() && trap[i] != 0) || (i < held.size() && held[i] != 0);
   };
   return at(n) && !at(from);
+}
+
+void way_raised_walls(WayThrough& w, Fighter& f, const NavGraph& g, const BotView& s) {
+  std::erase_if(w.raised, [&](const WayThrough::RaisedWall& r) {
+    const int e = way_parts::edict_of(s, r.model.c_str());
+    if (e < 0) return false;
+    const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
+    w.locked.push_back(e);
+    w.locked_at.push_back(d.origin);
+    w.locked_turns.push_back(kLockedShown);
+    w.locked_back.push_back(0);
+    w.walls.push_back(e);
+    // A player's box overlapping the wall's, a hair inside (as `way_init`'s gates).
+    const sh::Vec3f lo = d.absmin + sh::Vec3f{-15, -15, -31}, hi = d.absmax + sh::Vec3f{15, 15, 23};
+    for (size_t a = 0; a < g.nodes.size(); a++) {
+      const sb::NavNode& n = g.nodes[a];
+      for (int32_t li = n.first_link; li < n.first_link + n.links; li++) {
+        const sh::Vec3f to =
+            g.nodes[static_cast<size_t>(g.links[static_cast<size_t>(li)].to)].origin;
+        if (way_link_in_box(n.origin, to, lo, hi, false))
+          w.crossings.push_back({li, static_cast<int32_t>(a), e});
+      }
+    }
+    for (const int k : r.steps) {
+      WayStep& st = w.steps[static_cast<size_t>(k)];
+      st.doors.push_back(e);
+      if (st.button >= 0) f.button_spots[static_cast<size_t>(st.button)].doors.push_back(e);
+    }
+    return true;
+  });
 }
 
 }  // namespace ge::shooterbots

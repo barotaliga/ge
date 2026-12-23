@@ -305,6 +305,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     if (!h.trap && dist(s.sv.edicts[static_cast<size_t>(h.door)].origin, h.rest) < 1)
       w.hatch_shut.push_back(h.link);
   way_car_shut(w, f.bot.pilot.pilot);  // and an elevator's, away
+  way_raised_walls(w, f, g, s);
   const bool closed_now = way_closed_floors(w, nav, s);
   // The doors shut now that only something else opens.
   w.barred.clear();
@@ -547,8 +548,15 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
         strict_work || (!doomed && !st.done && !st.ever && st.kind != WayKind::exit &&
                         !(w.complete && carries(st)) && t >= st.left_until && !no_key(st) &&
                         st.node >= 0 && w.search.reached(st.node) && round_trip(st.node));
+  // (`complete`) With a way out open, nothing is worth a drop he does not come back to it from:
+  // with all 36 of mintro's monsters down he stood at its exit, went back for a trigger on a shelf
+  // in the lava, and never got off it.
+  bool way_out = false;
+  for (const WayStep& st : w.steps)
+    way_out = way_out || (w.complete && way_exit(st) && !st.revisit && t >= st.left_until &&
+                          st.node >= 0 && w.search.reached(st.node));
   const auto reach = [&](int32_t n) {
-    return w.search.reached(n) && (!strict_work || round_trip(n));
+    return w.search.reached(n) && (!(strict_work || way_out) || round_trip(n));
   };
 
   // A car's button to press before the exit it carries him to.
@@ -832,7 +840,10 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       first = static_cast<int>(k);
   }
   int32_t brief_look = -1;
-  const int brief = way_brief_step(w, f, nav, s, from, t, reach, no_place, brief_look);
+  // (`doomed`) Not with the place about to blow up: biggun's last door, open for good, was looked
+  // into again from every step past it, seven seconds from the way out.
+  const int brief =
+      doomed ? -1 : way_brief_step(w, f, nav, s, from, t, reach, no_place, brief_look);
   if (brief >= 0) first = brief;
   // The map's chart: its next stop before anything else.
   if (const int stop = brief < 0 && brief_look < 0 ? way_chart_step(w, f, t) : -1; stop >= 0)

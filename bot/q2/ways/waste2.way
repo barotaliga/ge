@@ -1,0 +1,4 @@
+# waste2: the buttons, keys and triggers that open the way, in order, and the way out.
+button -1280 306 32  # blows the wall open at -984 434 -4
+trigger -664 96 -77  # opens the door at -674 96 -75
+exit -2308 520 -434  # to waste1

@@ -1,0 +1,7 @@
+# city3: the buttons, keys and triggers that open the way, in order, and the way out.
+trigger -432 -692 -708  # opens the door at -332 -1143 -848
+trigger 236 -312 233    # opens the door at 168 -302 -200
+trigger 168 -304 -558   # opens the door at 168 -302 -200
+trigger 92 -296 233     # opens the door at 168 -302 -200
+trigger -496 -356 -968  # blows the wall open at -383 -298 -894
+exit -32 -1234 -852     # to city2

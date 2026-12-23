@@ -32,7 +32,7 @@
 namespace ge::shooterbots {
 
 // Whether the player's box swept from `from` toward `to` (stopped by a wall) stands over lava or
-// slime: the floor under where it stops, looked for down to 400 units, is in either, or (with
+// slime: the floor under where it stops, looked for down to 1024 units, is in either, or (with
 // `g`) in one of its `hurt_boxes` (a pit a killing trigger fills, `nav_hurt_at`).
 bool over_harm(const Server& sv, Vec3f from, Vec3f to, int me, const NavGraph* g = nullptr);
 

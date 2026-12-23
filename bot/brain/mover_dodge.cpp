@@ -30,6 +30,14 @@ float at_step(int i) { return static_cast<float>(i) * kStep_s; }
 // taken to end within the second (e1m4's crusher, called and then walked in under: 2 s to come).
 constexpr float kAheadUpright_s = 3;
 constexpr float kRunFor_s = 1;
+// One coming along the floor whose lane he stands in, and who is not running out of it, is seen
+// coming this far off, and two legs are looked for that leave its lane (mine4's driller fills its
+// hall from wall to wall: up the hall ahead of it, then out by the passage at the side).
+constexpr int kLaneSteps = 40;       // of kStep_s
+constexpr int kTurns = 8;            // the first leg may turn after each of these,
+constexpr float kTurn_s = 0.125f;    // this far apart, s
+constexpr float kKeepWay_s = 0.15f;  // another way must be out this much sooner, s
+constexpr double kOnIt_s = 0.25;     // the way he took last is his this long
 constexpr float kNever = 1000;
 constexpr float kRun = 320;       // his run on the keys, units/s
 constexpr float kUnderfoot = 18;  // a top this far over his feet lifts him
@@ -83,9 +91,153 @@ sh::Vec3f along(double degrees) {
           static_cast<float>(ge::core::libm::sin(r)) * kRun, 0};
 }
 
+// Two legs at a run: `a` until `turn_s`, then `b`; each stopped after its own seconds.
+struct Legs {
+  sh::Vec3f a{}, b{};
+  float a_s = 0, turn_s = 0, b_s = 0;
+  sh::Vec3f at(float t) const {
+    return a * std::min({t, turn_s, a_s}) + b * std::clamp(t - turn_s, 0.f, b_s);
+  }
+};
+
+// Whether the course of `e` along the floor, carried on for ever, meets his box at `at`.
+bool in_lane(const sh::Edict& e, sh::Vec3f at) {
+  if (!on_axis(e, 2, at.z, 0)) return false;
+  // The overlap in time on each axis, and in common.
+  float from = 0, to = kNever;
+  for (int k = 0; k < 2; k++) {
+    const float near = at[k] + sh::kPlayerMins[k] - kRoom - e.absmax[k];
+    const float far = at[k] + sh::kPlayerMaxs[k] + kRoom - e.absmin[k];
+    const float v = e.velocity[k];
+    if (v == 0) {
+      if (near > 0 || far < 0) return false;
+      continue;
+    }
+    from = std::max(from, std::min(near / v, far / v));
+    to = std::min(to, std::max(near / v, far / v));
+  }
+  return from <= to;
+}
+
+// Whether `e` meets him on the way of `legs` from `at` within kLaneSteps.
+bool meets_on(const sh::Edict& e, sh::Vec3f at, const Legs& legs) {
+  for (int i = kFirst; i < kLaneSteps; i++) {
+    const float t = at_step(i);
+    const sh::Vec3f there = at + legs.at(t);
+    bool met = true;
+    for (int k = 0; k < 3; k++) met = met && on_axis(e, k, there[k], e.velocity[k] * t);
+    if (met) return true;
+  }
+  return false;
+}
+
+// Whether `e` goes along the floor: its climb is slight beside its way across.
+bool along_floor(const sh::Edict& e) {
+  constexpr float kSlight = 1.f / 64;  // the square of 1 in 8
+  const sh::Vec3f& v = e.velocity;
+  return v.z * v.z < (v.x * v.x + v.y * v.y) * kSlight;
+}
+
+constexpr int8_t kForward[8] = {1, 1, 0, -1, -1, -1, 0, 1};
+constexpr int8_t kSide[8] = {0, -1, -1, -1, 0, 1, 1, 1};
+
+void press(sh::MoveCmd& cmd, int k) {
+  cmd.forward = static_cast<int16_t>(kForward[k] * 400);
+  cmd.side = static_cast<int16_t>(kSide[k] * 400);
+}
+
+// Out of the lane of what comes along the floor at him (`e`): the first of the two legs that leave
+// it soonest before it is there, on `cmd`: along the map's own axes, as halls run. The way he took
+// last is kept while it still leaves it and no other does so clearly sooner. False when he is not
+// in its way, or nothing leaves it.
+bool leave_lane(Fighter& f, const BotView& s, const sh::Edict& self, int me, const sh::Edict& e,
+                double t, sh::MoveCmd& cmd) {
+  constexpr float kAll_s = kStep_s * kLaneSteps;
+  const auto runs = [&](sh::Vec3f from, sh::Vec3f run, float for_s) {
+    const sh::Vec3f up{from.x, from.y, from.z + kUnderfoot};
+    return for_s * sh::trace_move(s.sv, up, sh::kPlayerMins, sh::kPlayerMaxs, up + run * for_s,
+                                  sh::kTraceNormal, me)
+                       .fraction;
+  };
+  if (!in_lane(e, self.origin)) return false;
+  const bool on_it = t < f.lane_until;
+  if (!on_it) {
+    Legs own;  // what he presses now
+    if (cmd.forward != 0 || cmd.side != 0) {
+      own.a = along(cmd.angles.y +
+                    ge::core::libm::atan2(-static_cast<double>(cmd.side), cmd.forward) * kDeg);
+      own.a_s = runs(self.origin, own.a, kAll_s);
+      own.turn_s = kAll_s;
+    }
+    if (!meets_on(e, self.origin, own)) return false;
+  }
+  // How soon the best second leg (`turn_s`, `next`) after a first along `way` is out of the lane
+  // for good; kNever: none is before `under_s`.
+  float turn_s = 0;
+  double next = 0;
+  const auto out_by = [&](double way, float under_s) {
+    float best_s = kNever;
+    if (!dodge_clear(s.sv, self.origin, static_cast<float>(way + 90), 1, me)) return best_s;
+    Legs legs;
+    legs.a = along(way);
+    legs.a_s = runs(self.origin, legs.a, kAll_s);
+    for (int turn = 1; turn <= kTurns; turn++) {
+      legs.turn_s = kTurn_s * static_cast<float>(turn);
+      if (legs.turn_s >= std::min(best_s, under_s)) break;
+      const sh::Vec3f corner = self.origin + legs.at(legs.turn_s);
+      for (int j = 0; j < 8; j++) {
+        legs.b = along(45.0 * j);
+        legs.b_s = runs(corner, legs.b, kAll_s - legs.turn_s);
+        float out_s = kNever;
+        for (int i = 1; i < kLaneSteps && out_s >= kNever; i++)
+          if (!in_lane(e, self.origin + legs.at(at_step(i)))) out_s = at_step(i);
+        if (out_s < std::min(best_s, under_s) && !in_lane(e, self.origin + legs.at(kAll_s)) &&
+            !meets_on(e, self.origin, legs)) {
+          best_s = out_s;
+          turn_s = legs.turn_s;
+          next = 45.0 * j;
+        }
+      }
+      if (legs.a_s < legs.turn_s) break;  // stopped before this turn: a later one is the same
+    }
+    return best_s;
+  };
+  // The corner of the way he is on is turned when he said he would, not put off.
+  if (on_it && t >= f.lane_turn_at) {
+    f.lane_way = f.lane_next;
+    f.lane_turn_at = t + kAll_s;
+  }
+  float best_s = on_it ? out_by(f.lane_way, kNever) : kNever;
+  bool found = best_s < kNever;
+  if (found) {
+    best_s -= kKeepWay_s;
+    if (t + turn_s < f.lane_turn_at) {
+      f.lane_turn_at = t + turn_s;
+      f.lane_next = next;
+    }
+  }
+  for (int k = 0; k < 8; k++) {
+    const double way = 45.0 * k;
+    const float out_s = out_by(way, best_s);
+    if (out_s >= best_s) continue;
+    best_s = out_s;
+    f.lane_way = way;
+    f.lane_next = next;
+    f.lane_turn_at = t + turn_s;
+    found = true;
+  }
+  if (!found) return false;
+  f.lane_until = t + kOnIt_s;
+  // Along it under whatever view he has: the fingers steer (keyboard.hpp).
+  const double off = (f.lane_way - cmd.angles.y) / kDeg;
+  cmd.forward = static_cast<int16_t>(400 * ge::core::libm::cos(off));
+  cmd.side = static_cast<int16_t>(-400 * ge::core::libm::sin(off));
+  return true;
+}
+
 }  // namespace
 
-bool mover_dodge(const Fighter& f, const BotView& s, int me, sh::MoveCmd& cmd) {
+bool mover_dodge(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd) {
   const Pilot& p = f.bot.pilot.pilot;
   if (!f.features[Feature::moverdodge] || p.g == nullptr || p.crushing) return false;
   const sh::Edict& self = s.sv.edicts[static_cast<size_t>(me)];
@@ -119,6 +271,13 @@ bool mover_dodge(const Fighter& f, const BotView& s, int me, sh::MoveCmd& cmd) {
   // The side key is to his right, the angles turn to his left.
   const double wish =
       cmd.angles.y + ge::core::libm::atan2(-static_cast<double>(cmd.side), cmd.forward) * kDeg;
+  for (const int32_t ent : p.g->crushers) {
+    if (ent <= 0 || ent >= s.sv.num_edicts || ent == self.groundentity) continue;
+    const sh::Edict& e = s.sv.edicts[static_cast<size_t>(ent)];
+    if (!e.free && along_floor(e) && e.absmax.z >= self.origin.z + sh::kPlayerMins.z + kUnderfoot &&
+        leave_lane(f, s, self, me, e, t, cmd))
+      return true;
+  }
   float best = first(pressed ? along(wish) : sh::Vec3f{});
   if (best >= kNever) return false;
   bool took = false;
@@ -138,9 +297,7 @@ bool mover_dodge(const Fighter& f, const BotView& s, int me, sh::MoveCmd& cmd) {
     best = at;
     best_off = off;
     took = true;
-    constexpr int8_t kF[8] = {1, 1, 0, -1, -1, -1, 0, 1}, kS[8] = {0, -1, -1, -1, 0, 1, 1, 1};
-    cmd.forward = static_cast<int16_t>(kF[k] * 400);
-    cmd.side = static_cast<int16_t>(kS[k] * 400);
+    press(cmd, k);
   }
   return took;
 }
@@ -205,9 +362,7 @@ bool crusher_back(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& c
   const double away = on_x ? (self.origin.x < e.absmin.x ? 180.0 : 0.0)
                            : (self.origin.y < e.absmin.y ? -90.0 : 90.0);
   const int k = static_cast<int>(std::lround(std::remainder(away - cmd.angles.y, 360.0) / 45)) & 7;
-  constexpr int8_t kF[8] = {1, 1, 0, -1, -1, -1, 0, 1}, kS[8] = {0, -1, -1, -1, 0, 1, 1, 1};
-  cmd.forward = static_cast<int16_t>(kF[k] * 400);
-  cmd.side = static_cast<int16_t>(kS[k] * 400);
+  press(cmd, k);
   return true;
 }
 
