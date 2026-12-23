@@ -56,7 +56,7 @@ RTCW_SAVED(RtcwHold, still_until, back_until, goes_back, at);
 RTCW_SAVED(RtcwCover, place, watch, spot, spot_until, spot_look_at, hunted_at, mark, stop_until,
            turn_at, has_place, ducks, settled);
 RTCW_SAVED(RtcwDanger, at, keep_away, entity, until, sidestep_at);
-RTCW_SAVED(RtcwLife, died_at, rises_at, rising_till, sinks_at, last, over);
+RTCW_SAVED(RtcwLife, died_at, rises_at, rising_till, sinks_at, last, over, rests);
 RTCW_SAVED(RtcwToss, flushed_at, throws, grenade, bursts, foot_back, kicked);
 RTCW_SAVED(RtcwPain, free_at, sum, sum_at);
 RTCW_SAVED(RtcwActing, clip_until, clip, view_until, view_held_until, view, pain);

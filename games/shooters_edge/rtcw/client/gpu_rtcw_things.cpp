@@ -35,7 +35,6 @@
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_debris.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
-#include "shooters_edge/rtcw/client/rtcw_figure_motion.hpp"
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_night.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
@@ -43,6 +42,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_armour.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_figure_motion.hpp"
 
 namespace shooters_edge::client {
 
@@ -158,7 +158,7 @@ class RtcwThings final : public WorldThings {
   void read_brush_pictures(const ThingsRead& r);
   bool body_of(int32_t entity, RtcwHitBody* out) const;
   void add_pieces(const ThingsFrame& f, int32_t now);
-  void hold(const RtcwSceneFigure& told, const RtcwFigureMotion& motion, const Figure& fig,
+  void hold(const RtcwSceneFigure& told, const gc::RtcwFigureMotion& motion, const Figure& fig,
             const gc::RtcwFigurePose& pose, RtcwWispBody& body);
   bool in_sight(const RtcwScene& scene, const float (&eye)[3], const float (&at)[3]) const;
   void trace_on(const ge::brush::Map& map);
@@ -188,14 +188,14 @@ class RtcwThings final : public WorldThings {
   std::vector<std::pair<std::string, Model>> piece_models_;
   std::array<Model, kRtcwDebrisModels.size()> debris_;
   RtcwFading fading_;
-  std::unordered_map<int32_t, int32_t> brush_fading_;      // `brush_pictures_`, thinning out
-  std::unordered_map<int32_t, int32_t> brush_pictures_;    // by brush model: what its debris wears
-  std::unordered_map<int32_t, RtcwFigureMotion> motions_;  // by entity
-  std::unordered_map<int32_t, Stood> stood_;               // by entity
-  std::unordered_map<int32_t, RtcwFindFade> item_fades_;   // by entity: looked at or not
-  std::unordered_map<int32_t, float> item_light_;          // by entity: the frame's even light
-  std::unique_ptr<ge::brush::BrushTracer> tracer_;         // what stands before a glow
-  const ge::brush::Map* traced_ = nullptr;                 // the map it traces
+  std::unordered_map<int32_t, int32_t> brush_fading_;    // `brush_pictures_`, thinning out
+  std::unordered_map<int32_t, int32_t> brush_pictures_;  // by brush model: what its debris wears
+  std::unordered_map<int32_t, gc::RtcwFigureMotion> motions_;  // by entity
+  std::unordered_map<int32_t, Stood> stood_;                   // by entity
+  std::unordered_map<int32_t, RtcwFindFade> item_fades_;       // by entity: looked at or not
+  std::unordered_map<int32_t, float> item_light_;              // by entity: the frame's even light
+  std::unique_ptr<ge::brush::BrushTracer> tracer_;             // what stands before a glow
+  const ge::brush::Map* traced_ = nullptr;                     // the map it traces
   uint32_t glow_material_ = g3::kNoMaterial;
   std::array<uint32_t, 2> alight_{}, shocked_{};  // drawn over a body: burning, struck by lightning
   RtcwHitsDrawn hits_;
@@ -462,10 +462,10 @@ void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
   }
   const Figure& fig = figures_[static_cast<size_t>(told.look)];
   gc::RtcwFigurePose pose;
-  RtcwFigureMotion& motion = motions_[told.entity];
+  gc::RtcwFigureMotion& motion = motions_[told.entity];
   motion.shuts_ms = effects_.blink_ms;
   motion.turn_rate = effects_.turn_rate;
-  step_rtcw_motion(
+  gc::step_rtcw_motion(
       motion, told, fig.figure, now, [this] { return ge::core::int_in(dice_, 0, 32767); }, &pose);
   const std::vector<gc::RtcwHeldWeapon>& guns = fig.figure.files.skeletal ? skeletal_ : held_;
   // A gunner at a mounted gun has both hands on it.
@@ -528,7 +528,7 @@ void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
 }
 
 // What a body has in its hands besides its weapon, and what rises from it.
-void RtcwThings::hold(const RtcwSceneFigure& told, const RtcwFigureMotion& motion,
+void RtcwThings::hold(const RtcwSceneFigure& told, const gc::RtcwFigureMotion& motion,
                       const Figure& fig, const gc::RtcwFigurePose& pose, RtcwWispBody& body) {
   const bool smokes = release_ == gc::RtcwRelease::kSingle && (told.flags & kSmoking) != 0;
   const bool looks = (told.flags & kLooking) != 0;

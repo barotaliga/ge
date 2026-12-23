@@ -77,10 +77,12 @@ bool finds_head(const RtcwGameRules& r, const RtcwBlow& blow) {
   const gc::RtcwPlayerState& ps = r.game.clients[size_t(blow.target)];
   const sh::Vec3f far = body.r.origin - r.game.ents[size_t(blow.attacker)].r.origin;
   if (sh::length(far) > gc::kRtcwHeadRange) return false;
-  constexpr float kCrouchedLift = 8;
+  constexpr float kCrouchedLift = 8, kUpFromNeck = 6;
   const bool down = (ps.move_flags & gc::kRtcwFlagDucked) != 0;
   const float up = down ? ps.crouch_view_height + kCrouchedLift : float(ps.view_height);
-  const sh::Vec3f head = body.r.origin + sh::Vec3f{0, 0, up};
+  const gc::RtcwJointAt* neck = rtcw_joint(r.game, blow.target, RtcwJoint::kHead);
+  const sh::Vec3f head =
+      neck != nullptr ? rtcw_joint_up(*neck, kUpFromNeck) : body.r.origin + sh::Vec3f{0, 0, up};
   const sh::Vec3f end = blow.at + blow.way * gc::kRtcwHeadReach;
   constexpr float kH = gc::kRtcwHeadHalf;
   const RtcwTrace in = g3::sweep_box<RtcwSpaceGame>(nullptr, blow.at, end, {}, {}, {-kH, -kH, -kH},
@@ -155,10 +157,7 @@ int32_t left_with(int32_t health, C who, const RtcwBlow& blow) {
 
 RtcwHurt told_of(const RtcwGameRules& r, const RtcwBlow& blow, int32_t take) {
   const bool struck = sh::length(blow.way) > 0;
-  const int32_t part =
-      struck ? rtcw_part_struck(r.game.ents[size_t(blow.target)].r.origin,
-                                r.game.clients[size_t(blow.target)].view_angles[1], blow.at)
-             : 0;
+  const int32_t part = struck ? rtcw_joint_struck(r.game, blow.target, blow.at) : 0;
   return {.slot = blow.target,
           .attacker = blow.attacker,
           .take = take,
@@ -189,25 +188,6 @@ bool rtcw_is_body(const RtcwGameRules& r, int32_t entity) {
   if (entity < 0 || entity >= kRtcwGameClients) return false;
   const RtcwEnt& e = r.game.ents[size_t(entity)];
   return e.r.linked && e.s.type == gc::kRtcwTypePlayer;
-}
-
-int32_t rtcw_part_struck(sh::Vec3f origin, float yaw, sh::Vec3f at) {
-  // Ahead, to the right and up from the origin, which stands 24 above the soles.
-  constexpr sh::Vec3f kParts[] = {{0, 0, 38}, {0, 0, 24},  {0, 0, 10},  {0, 0, -2},
-                                  {0, 9, 26}, {0, -9, 26}, {2, 5, -12}, {2, -5, -12}};
-  const auto turned = sh::angle_vectors({0, yaw, 0});
-  size_t nearest = 0;
-  float best = 0;
-  for (size_t i = 0; i < std::size(kParts); ++i) {
-    const sh::Vec3f& p = kParts[i];
-    const sh::Vec3f place =
-        origin + turned.forward * p.x + turned.right * p.y + sh::Vec3f{0, 0, p.z};
-    const float far = sh::length(at - place);
-    if (i != 0 && far >= best) continue;
-    nearest = i;
-    best = far;
-  }
-  return int32_t(nearest) + 1;
 }
 
 namespace {
