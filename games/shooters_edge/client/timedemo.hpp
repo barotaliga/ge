@@ -176,6 +176,12 @@ struct DemoFolder {
 const SearchPath& demo_folder(DemoFolder& f, const std::string& basedir, const std::string& opened,
                               const DemoState& s, const SearchPath& window,
                               std::vector<std::string>& say);
+// The same before a level is read, for a reader that opens sounds and pictures first (a video): the
+// packs of the program that made `d`, which a copy of it read to its first level says. The mod
+// folder it names is not followed.
+const SearchPath& demo_program(DemoFolder& f, const std::string& basedir, const std::string& opened,
+                               const Demo& d, const SearchPath& window,
+                               std::vector<std::string>& say);
 
 // THE TIMELINE: the seconds a play bar, a seek and a highlight are placed on. The demo's own
 // clock starts over at each level and may stall (a long pause in a recording), so the timeline
