@@ -168,7 +168,7 @@ the row when the file moves.
 | `games/shooters_edge/rtcw/client/rtcw_zoom.cpp` | `rtcw/RTCW-SP/src/cgame/cg_view.c`, `cg_weapons.c` | CG_Zoom CG_CalcFov CG_ZoomIn_f CG_ZoomOut_f CG_AdjustZoomVal CG_SetSniperZoom CG_ZoomSway zoomTable |
 | `games/shooters_edge/rtcw/defs/rtcw_camera_path.cpp` | `rtcw/RTCW-SP/src/splines/splines.cpp`, `splines.h`, `q_parse.cpp` | idCameraDef idCameraPosition idInterpolatedPosition idSplinePosition idSplineList idCameraFOV idCameraEvent getCameraInfo buildCamera |
 | `games/shooters_edge/rtcw/defs/rtcw_cast_table.cpp` | `rtcw/RTCW-SP/src/game/ai_cast_characters.c`, `ai_cast.h`, `bg_public.h` | aiDefaults AICharacters_t castAttributes_t AIEventSounds_t AITeam_t bbmins bbmaxs SP_ai_* |
-| `games/shooters_edge/rtcw/defs/rtcw_fire.cpp` | `rtcw/RTCW-SP/src/cgame/cg_flamethrower.c` | the chunks moved and merged: CG_FireFlameChunks CG_MoveFlameChunk |
+| `games/shooters_edge/rtcw/defs/rtcw_fire.cpp` | `rtcw/RTCW-SP/src/cgame/cg_flamethrower.c` | the stream's numbers, handed to `genres/shooter/flame_stream.hpp`: CG_FireFlameChunks CG_MoveFlameChunk |
 | `games/shooters_edge/rtcw/defs/rtcw_scene_watch.cpp` | `rtcw/RTCW-SP/src/cgame/cg_consolecmds.c`, `cg_view.c`, `cg_servercmds.c` | CG_StartCamera CG_StopCamera CG_CalcViewValues CG_Fade |
 | `games/shooters_edge/rtcw/defs/rtcw_sp_hints.cpp` | `rtcw/RTCW-SP/src/game/g_mover.c`, `bg_public.h` | hintStrings hintType_t |
 | `games/shooters_edge/rtcw/defs/rtcw_sp_items.cpp` | `rtcw/RTCW-SP/src/game/bg_misc.c`, `bg_public.h` | bg_itemlist gitem_t itemType_t powerup_t holdable_t wkey_t BG_FindItem BG_FindItem2 BG_FindItemForWeapon BG_FindItemForPowerup BG_FindItemForHoldable BG_FindItemForKey BG_FindItemForAmmo |

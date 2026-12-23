@@ -93,18 +93,20 @@ fn surface_shares(s: Surface, n: vec3f, v: vec3f, l: vec3f) -> SurfaceShares {
   if (max(f0.r, max(f0.g, f0.b)) <= 0.0) {
     return SurfaceShares(vec3f(1.0 - s.metal), vec3f(0.0));
   }
-  let h = normalize(l + v);
-  let f = surface_fresnel(f0, dot(v, h));
+  // The half way h, never made: (l + v) is 2 v.h long, and v.h squared is (1 + l.v) / 2.
+  let vh2 = max(0.5 + 0.5 * dot(l, v), 1e-6);
+  let f = surface_fresnel(f0, sqrt(vh2));
   let diffuse = (1.0 - f) * (1.0 - s.metal);
   let nl = dot(n, l);
   if (nl <= 0.0) {
     return SurfaceShares(diffuse, vec3f(0.0));
   }
-  let nv = max(dot(n, v), 1e-4);
-  let nh = max(dot(n, h), 0.0);
+  let turned = dot(n, v);
+  let nv = max(turned, 1e-4);
+  let along = max(nl + turned, 0.0);
   let a = ggx_alpha(s.rough);
   let a2 = a * a;
-  let dd = nh * nh * (a2 - 1.0) + 1.0;
+  let dd = along * along / (4.0 * vh2) * (a2 - 1.0) + 1.0;
   let vis = nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2);
   return SurfaceShares(diffuse, f * (0.5 * a2 * nl / (PI * dd * dd * vis)));
 }

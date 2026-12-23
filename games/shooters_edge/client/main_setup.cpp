@@ -171,7 +171,11 @@ void add_view_settings(MainEarly& early) {
   shooters_edge::look::add_picture_cvars(console, picture);
   view_from.copy = [](std::string_view text) { return ge::platform::set_clipboard_text(text); };
   cl::add_view_from(console, view_from);
-  cl::add_render_words(console, render_words, picture.sky_typed, [&] {
+  // The map drawn: a joined server's (a game's own when its matches are a server beside the
+  // window), a recording's, else the window's own.
+  cl::add_render_words(console, render_words, picture.sky_typed, [&, &early = early] {
+    if (early.remote.active) return early.remote.demo.state.map;
+    if (early.bench.active) return early.bench.demo.state.map;
     return listen.server != nullptr && listen.map ? listen.map->name : std::string();
   });
   console.cvars().set_layer(cl::kLayerEngine);

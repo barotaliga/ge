@@ -172,7 +172,7 @@ fn guests_main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id
     }
   }
   live[slot] = pack4x8unorm(out);
-  let row = info.rows.x;
+  let row = 1u << kRelightPageShift;
   textureStore(pages, vec2u(page % row, page / row) * 9u + at.xy, out);
   if (i == 0u) {
     var sum = vec4f(0.0);

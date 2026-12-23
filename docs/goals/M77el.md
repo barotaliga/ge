@@ -30,4 +30,4 @@ whole frame from 15 to 57 ms. Sixteen plain things (76 vertices, 632 sides): 2.2
 **Left.** (1) Quake III Arena's frame laid beside its original's: its packs were not at hand. Run
 the original with `r_stencilbits 8` and `cg_shadows 2`, `testmodel` and a figure, one frame with the
 shadows off and one with them, and give the folder to `gen3-shadows --game=q3 --orig=`. (2) Return to
-Castle Wolfenstein's module asks for the pass: row M77ff.
+Castle Wolfenstein's module asks for the pass: done in row M77ff.
