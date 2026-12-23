@@ -677,6 +677,10 @@ struct FxFrame {
   Placed self;
   // FxState::held as this frame had it (a game's own drawer places its own gun by it); null: none.
   const view::ViewSettings* held = nullptr;
+  // The end of the weapon in hand as this frame drew it (map units; hand_fx): a game's own drawer
+  // starts a held bolt and the player's shots there while the hand holds one of ours in its slot.
+  bool hand_tip_drawn = false;
+  ge::shooter::Vec3f hand_tip{};
   float held_shown = 1;      // the weapon in hand's warp: the local player's arrival
   bool rules_blend = false;  // the rules' own tint is what `blend` holds (above)
   bool gore = false;  // r_gore: bursting bodies are torn from their own models (RagdollWorld::gore)

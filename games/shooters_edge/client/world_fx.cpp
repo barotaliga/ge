@@ -672,6 +672,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   out.models = l.models;
   out.game_bodies = l.game_bodies;
   out.own_entity = l.own;
+  out.hand_tip_drawn = false;  // until the hand is drawn (hand_fx)
   // The local player as the world would place him: unseen in his own eyes, his shadow still his
   // (and his figure from behind). Drawn between frames with the rest, so his shadow lies under
   // the eye the picture is drawn from (present.cpp's, one server frame behind) and his limbs flow.
