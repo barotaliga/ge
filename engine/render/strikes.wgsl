@@ -398,13 +398,20 @@ fn fs_mark(in: MarkOut) -> MarkPixel {
                                     vec3f(q * 0.42, strike_dealt(s.seed, 5u)), 0.0).g;
       let skinned = smoothstep(0.1, 0.5, age / s.heat_s);
       k *= 1.0 + 0.3 * skinned * (0.45 - smoothstep(0.35, 0.75, skin));
-      // The round's own light, white where it is thickest.
-      let burn = exp(-age / 0.085);
+      // The round's own light, white where it is thickest; out before the heat shows, or a blue
+      // round goes pink on its way to orange.
+      let burn = exp(-age * age / 0.0121);
       let heart = exp(-r * r * 11.0);
       add += mix(s.glow, vec3f(max(s.glow.r, max(s.glow.g, s.glow.b))), 0.6 * heart) *
              (white_luminance() * burn * (1.6 * heart + 0.55 * exp(-r * r * 2.2) * (1.0 - smoothstep(1.4, 2.4, r))));
     }
-    add += strike_heat(k) * (1.0 - smoothstep(spread * 0.8, spread * 1.2, r));
+    let within = 1.0 - smoothstep(spread * 0.8, spread * 1.2, r);
+    if (molten) {
+      // Rounds poured into one spot: each new pool lies over the last, so their heat never adds up
+      // to a white wall.
+      keep *= 1.0 - within * (1.0 - smoothstep(0.6, 1.6, age / s.heat_s));
+    }
+    add += strike_heat(k) * within;
   }
   // Gone before a crater's own pixels are.
   let small = smoothstep(0.7, 1.6, s.radius / (dist * clock.pixel));
