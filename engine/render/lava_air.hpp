@@ -18,7 +18,7 @@
 //   `scale_m` how fast it thins with height, `drift_mps` how fast it climbs, `albedo` its grey and
 //   `glow_lit` its light's gain. Nothing is kept from frame to frame, so nothing smears.
 //
-// ge:summary The smoke over a lava pool: a map of the melt under it, a coarse march, its laying over
+// ge:summary The smoke over a lava pool: a map of the melt under it, a coarse march, the embers
 // ge:keywords render lava air smoke haze fumes glow volumetric march plume billow coarse upsample
 // ge:keywords lit-from-below air-map mips tops ceiling set_air_tops prepare_lava_air
 // ge:skill render water

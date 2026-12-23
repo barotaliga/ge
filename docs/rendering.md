@@ -301,6 +301,9 @@ The order, with what each stage is for:
    it; `brush/app/bsp_views.hpp`) encodes it before these and hands it in (`WaterViews`). A classic
    map's room round the eye (`bsp.probe`, § The scene in a mirror) is drawn before the opaque
    map, which reads it.
+   A lava's own air (`render/lava_air.hpp`, `docs/liquids.md` § The air over a lava): the melt's map after
+   the lake's step (`lava.maps`), the smoke marched a ray a block of pixels into a coarse target
+   (`lava.air`), then laid on the picture and its embers drawn at the end of `liquid`.
 8. **Transparent:** particles and glows, softened against the depth buffer.
 9. **Temporal resolve:** anti-aliasing and upscaling to the output size (§ Anti-aliasing).
 10. **Post:** one compute pass for exposure, bloom, the colour grade, tone mapping, dither
