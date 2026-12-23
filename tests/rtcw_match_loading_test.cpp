@@ -40,13 +40,18 @@ cl::JoinShown at(Step step, int asked, std::string file = {}) {
   return join;
 }
 
+std::string told_at(const g3::MenuPiece& piece) {
+  return std::to_string(int(piece.text.y)) + " " + piece.text.text;
+}
+
 TEST(a_join_tells_its_server_and_its_step_in_the_middle) {
   const auto out = shown(at(Step::challenge, 3));
   CHECK(out.size() == 3);
-  CHECK(out[0].kind == g3::MenuPieceKind::picture && out[0].picture == "menu/art/unknownmap");
-  CHECK(out[0].rect.w == 640 && out[0].rect.h == 480);
-  CHECK(out[1].text.text == "Connecting to 10.0.0.7:27960" && out[1].text.y == 178);
-  CHECK(out[2].text.text == "Awaiting challenge...3" && out[2].text.y == 210);
+  const g3::MenuPiece& page = out.front();
+  const bool whole = page.rect.w == 640 && page.rect.h == 480;
+  CHECK(whole && page.kind == g3::MenuPieceKind::picture && page.picture == "menu/art/unknownmap");
+  CHECK(told_at(out[1]) == "178 Connecting to 10.0.0.7:27960");
+  CHECK(told_at(out[2]) == "210 Awaiting challenge...3");
   // Twenty-two letters of four units, as many on each side of the middle.
   CHECK(out[2].text.x == 320 - 22 * 4 / 2.0F);
 }
