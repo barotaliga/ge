@@ -8,7 +8,9 @@
 // - The header is 18 bytes, then the id field (skipped), then the colour map, then the pixels in
 //   blue, green, red, alpha order. The descriptor's bit 5 says the rows run from the top; else
 //   from the bottom (the common case), and the image is turned the right way up. A pixel run may
-//   cross the end of a row.
+//   cross the end of a row. A game whose own reader paid that bit no heed asks for
+//   `TgaRows::from_bottom`: a picture stored from the top then comes out upside down, as that
+//   game showed it.
 // - Anything else (another type, a depth the type does not take, a colour map index past the
 //   map, pixels or runs past the end of the file) gives nothing back, with the reason in `why`.
 //
@@ -17,7 +19,7 @@
 //
 // ge:summary The TGA reader (true colour, grey, colour-mapped, packed or not) and writer
 // ge:keywords assets tga targa decode_tga encode_tga rle run-length alpha rgba image texture skin
-// ge:keywords replacement-texture
+// ge:keywords replacement-texture upside-down top-down row-order
 // ge:skill assets
 // ge:test tests/assets_tga_test.cpp
 #pragma once
@@ -32,8 +34,15 @@
 
 namespace ge::assets {
 
+// Which row of the file is the picture's top one.
+enum class TgaRows : uint8_t {
+  as_said,      // the one the header's bit 5 says
+  from_bottom,  // the last, whatever the header says
+};
+
 // The picture a TGA holds, or nothing (the reason in `*why` when given).
-std::optional<Image> decode_tga(std::span<const uint8_t> bytes, std::string* why = nullptr);
+std::optional<Image> decode_tga(std::span<const uint8_t> bytes, std::string* why = nullptr,
+                                TgaRows rows = TgaRows::as_said);
 
 // The image as a 32-bit TGA from the top row, run-length packed when `packed`.
 std::vector<uint8_t> encode_tga(const Image& image, bool packed = false);

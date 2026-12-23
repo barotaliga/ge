@@ -84,6 +84,9 @@ struct SearchPath {
   // Of a game with two programs (load_order.hpp's `two_programs`): opened with the multiplayer
   // one's packs, else the single player one's.
   bool multiplayer = false;
+  // The content row's `tga_from_bottom`: the game's `.tga` pictures read as stored from the bottom
+  // row up, whatever their headers say (open.hpp's `open_picture`).
+  bool tga_from_bottom = false;
   // The map and sky groups the lookups fall back through (map_groups.hpp), kept when the path is
   // opened again; copies share them.
   std::shared_ptr<MapGroups> groups = std::make_shared<MapGroups>();

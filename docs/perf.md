@@ -1121,3 +1121,28 @@ not. What kept the rest near the old price, each found by leaving it out and mea
 - A stretch with too little gas to see reads nothing.
 - The scraps look in the cells their size can reach (two on average), not in nine.
 - The sun's highlight only where the sun is, the screen's reflection only where the surface mirrors.
+
+## The weapon effects
+
+Every hit, trail, ball, case and flame made anew (M132) against what they replace. An Apple M3 Max,
+1280x720, `r_quality 5`, a recorded match of each game played twice with each build in turn; each
+cell is the two runs' middle.
+
+| | Quake III | Quake II | Quake |
+| --- | --- | --- | --- |
+| Frames a second, mean | 678 → 685 | 585 → 590 | 604 → 669 |
+| The slowest 1% | 245 → 283 | 289 → 319 | 239 → 300 |
+| The GPU's frame, median | 0.83 → 0.91 ms | 1.24 → 1.21 ms | 1.14 → 0.99 ms |
+| The GPU's frame, 95% | 2.16 → 1.95 ms | 2.19 → 2.15 ms | 2.28 → 1.94 ms |
+
+Quake's flames alone went from 0.126 to 0.020 ms a frame. Quake III's median was the one loss, and
+the marks on its walls the likeliest cause (0.10 ms a frame), so after this run they were cut:
+
+- Most of a mark is soot and powder on a level wall. There the shader skips the march, the slope and
+  the shade: 24 rocket craters over a 4 m wall went from 68 to 48 ms of the container's CPU
+  (llvmpipe, 640x360, the frame less the same frame without them), the picture 73 dB or better
+  against the one before.
+- `prepare_strikes` tests each record against the view and draws the runs in sight only: a frame
+  with no mark in view opens no pass.
+
+The explosions march one ray a 2 x 2 block: a third of the cost at 960 x 540, the same picture.

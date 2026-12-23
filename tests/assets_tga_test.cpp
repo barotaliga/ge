@@ -66,6 +66,24 @@ TEST(a_bottom_up_24_bit_file_is_turned_the_right_way_up) {
   CHECK(img->rgba == (std::vector<uint8_t>{10, 20, 30, 255, 1, 2, 3, 255}));
 }
 
+TEST(a_game_that_reads_every_file_from_the_bottom_shows_one_from_the_top_upside_down) {
+  const ge::assets::Image img{1, 2, {10, 20, 30, 255, 1, 2, 3, 255}};
+  const std::vector<uint8_t> turned = {1, 2, 3, 255, 10, 20, 30, 255};
+  for (const bool packed : {false, true}) {
+    const std::vector<uint8_t> file = as::encode_tga(img, packed);
+    const auto said = as::decode_tga(file);
+    const auto from_bottom = as::decode_tga(file, nullptr, as::TgaRows::from_bottom);
+    CHECK(said && said->rgba == img.rgba);
+    CHECK(from_bottom && from_bottom->rgba == turned);
+  }
+  // A file from the bottom, as nearly every one is, reads the same either way.
+  std::vector<uint8_t> b = header(2, 1, 2, 24, 0);
+  b.insert(b.end(), {3, 2, 1, 30, 20, 10});
+  const auto said = as::decode_tga(b);
+  const auto from_bottom = as::decode_tga(b, nullptr, as::TgaRows::from_bottom);
+  CHECK(said && from_bottom && said->rgba == from_bottom->rgba);
+}
+
 TEST(the_16_bit_grey_and_colour_mapped_forms_read) {
   std::vector<uint8_t> b = header(2, 2, 1, 16, 0x20);
   b.insert(b.end(), {0x1f, 0x80, 0x00, 0x7c});  // blue with its alpha bit; red without

@@ -4,6 +4,7 @@
 // ge:keywords lab slime film_slime rail blast hear_liquids film wav changed-share
 // ge:skill labs shooter water
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 
@@ -90,9 +91,11 @@ bool film_slime(gl::Lab& lab, const cl::SearchPath& files, const SlimeStage& sta
     return false;
   }
   const br::Map& m = map->bsp.map;
+  const std::string pool = stage.lava ? "lava" : "slime";
   float a[3] = {0, 0, 0}, b[3] = {0, 0, 0};
-  if (!find_walk(m, kSlime, a, b, stage.wade, stage.near ? stage.spot : nullptr, stage.side)) {
-    lab.fail(who + ": " + stage.map + " has no slime a body wades 96 units through",
+  if (!find_walk(m, stage.lava ? kLava : kSlime, a, b, stage.wade,
+                 stage.near ? stage.spot : nullptr, stage.side)) {
+    lab.fail(who + ": " + stage.map + " has no " + pool + " a body wades 96 units through",
              "Name a map with one. Skill: brush.");
     return false;
   }
@@ -104,7 +107,7 @@ bool film_slime(gl::Lab& lab, const cl::SearchPath& files, const SlimeStage& sta
   const float mid[3] = {along(0.5f, 0), along(0.5f, 1), a[2]};
   Eye eye;
   if (!find_eye(m, mid, a, b, 96, 360, 72, eye)) {
-    lab.fail(who + ": " + stage.map + "'s slime has no eye in the clear over it",
+    lab.fail(who + ": " + stage.map + "'s " + pool + " has no eye in the clear over it",
              "Name another map. Skill: brush.");
     return false;
   }
@@ -180,6 +183,14 @@ bool film_slime(gl::Lab& lab, const cl::SearchPath& files, const SlimeStage& sta
                  "a crater, a wave going out, a crown of drops"},
                 {kEndS - 0.1, "after", "a second and a half later",
                  "the wave gone, the things still seething"}};
+  const std::array<const char*, 7> molten = {
+      "the crust broken where it went in, melt bared, drops thrown up",
+      "a second hole in the crust, the plates round it shoved off",
+      "plates broken under it, a crown of melt",
+      "the plates parting round the body, the melt bright along it",
+      "a spout of melt where it went in",
+      "the crust blown open wide, the walls lit by it",
+      "the holes skinning over again"};
   // One run from the same start: the light settled, then the cast (or, `with` false, nothing).
   const auto run = [&](bool with, std::vector<gl::Picture>& shots, std::vector<gl::Picture>* film) {
     double t = 10;
@@ -264,13 +275,13 @@ bool film_slime(gl::Lab& lab, const cl::SearchPath& files, const SlimeStage& sta
     lab.metric(stage.id + ".changed." + q.id, share, "ratio", gl::Det::measured);
     lab.shot({stage.id + "-" + q.id,
               stage.game + ", " + stage.map + ": " + q.what,
-              std::string(stage.runner ? "Someone running to and fro through the map's slime; "
-                                       : "An armour, a gib and a body let fall into the map's "
-                                         "slime, a rail shot through it and a rocket's blast on "
-                                         "it; ") +
+              (stage.runner ? "Someone running to and fro through the map's " + pool + "; "
+                            : "An armour, a gib and a body let fall into the map's " + pool +
+                                  ", a rail shot through it and a rocket's blast on "
+                                  "it; ") +
                   num::to_fixed(moments[k].at_s, 1) + " s in; changes " +
                   num::to_fixed(share * 100, 1) + "% of the picture the pool alone makes.",
-              q.look_for,
+              stage.lava && !stage.runner && k < molten.size() ? molten[k] : q.look_for,
               {{"map", stage.map},
                {"eye", num::to_fixed(eye.at[0], 0) + " " + num::to_fixed(eye.at[1], 0) + " " +
                            num::to_fixed(eye.at[2], 0)}}},
