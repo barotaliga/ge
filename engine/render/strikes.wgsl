@@ -47,7 +47,13 @@ fn vs_mark(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   let apron = select(kStrikeApron, kStrikeBlastApron, strike_soot(s) > 0.0);
   let half_w = vec3f(s.radius * apron * s.furrow, s.radius * apron,
                      max(s.radius * 0.6, 0.012 + 0.002 * dist));
-  let q = (vec3f(f32(c & 1u), f32((c >> 1u) & 1u), f32(c >> 2u)) * 2.0 - 1.0) * half_w;
+  // Its near faces are drawn, tested against the depth, so a mark behind another wall costs no
+  // pixel. An eye that would stand inside the box has its lid lowered to half way down to the wall.
+  let aside = abs(vec2f(dot(at, axes[0]), dot(at, axes[1])));
+  let within = all(aside < half_w.xy + 0.15);
+  let lid = select(half_w.z, min(half_w.z, -0.5 * dot(at, s.normal)), within);
+  var q = (vec3f(f32(c & 1u), f32((c >> 1u) & 1u), f32(c >> 2u)) * 2.0 - 1.0) * half_w;
+  q.z = min(q.z, lid);
   o.position = frame.view_proj * vec4f(at + axes[0] * q.x + axes[1] * q.y + s.normal * q.z, 1.0);
   o.axis = axes[0];
   o.light = strike_light(s);

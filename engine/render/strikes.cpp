@@ -118,10 +118,11 @@ void create_strikes(gpu::Device& device, gpu::PipelineSet& pipelines, Strikes& s
   over.color = {wgpu::BlendOperation::Add, wgpu::BlendFactor::One,
                 wgpu::BlendFactor::OneMinusSrcAlpha};
   over.alpha = times.alpha;
-  // The box's far faces, whatever stands before them: the depth places the crater, so an eye
-  // inside the box still sees it.
+  // The box's near faces where nothing stands before them: the marks of the rooms behind the wall
+  // are thrown out by the depth test. The depth behind them places the crater. The view is
+  // left-handed, so on the screen the near faces wind clockwise: culling fronts keeps them.
   s.marks = make("strikes.marks", marks, "vs_mark", "fs_mark", times, false,
-                 wgpu::CompareFunction::Always, wgpu::CullMode::Front);
+                 wgpu::CompareFunction::Greater, wgpu::CullMode::Front);
   s.nails = make("strikes.nails", flying, "vs_nail", "fs_nail", over, false,
                  wgpu::CompareFunction::Greater, wgpu::CullMode::None);
   s.flying = make("strikes.flying", flying, "vs_flying", "fs_flying", over, true,

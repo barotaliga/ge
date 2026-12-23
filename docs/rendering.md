@@ -3233,7 +3233,10 @@ in sight are drawn: a frame with no crater in view opens no pass.
 by the depth behind them, so a crater wraps the edge it lands on and needs no receivers. The eye's
 ray is marched seven steps into the crater's height, and its slope is lit by the light on the wall
 against how the flat wall is lit. Most of a mark is its soot and its powder on level wall, and there
-the march, the slope and the shade are skipped (`untouched` in strikes.wgsl). The pass multiplies the picture by the ratio, so the wall's own
+the march, the slope and the shade are skipped (`untouched` in strikes.wgsl). A
+mark's box is drawn by its near faces, tested against the depth, so a mark behind another wall
+shades nothing; for an eye that would stand inside the box its lid is lowered to half way to the
+wall. The pass multiplies the picture by the ratio, so the wall's own
 texture, lightmap and shadows run on into the hole. How it breaks is the surface's
 (`StrikeBreak`): stone spalls in flat knapped faces round a small deep hole, with a few cracks past
 the rim and pale powder dusted round; metal dishes into a dark hole with a thin rolled lip, its bare steel no brighter than the plate;
