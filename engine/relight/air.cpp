@@ -286,7 +286,8 @@ AirLamp air_lamp(const Asked& a, const bake::Light& l) {
 // Each cell in solid takes after the first open one beside it.
 void lend(AirField& air) {
   const std::vector<AirCell> were = air.cells;
-  const std::ptrdiff_t step[3] = {1, std::ptrdiff_t{air.n[0]}, std::ptrdiff_t{air.n[0]} * air.n[1]};
+  const auto row = static_cast<std::ptrdiff_t>(air.n[0]);
+  const std::ptrdiff_t step[3] = {1, row, row * static_cast<std::ptrdiff_t>(air.n[1])};
   size_t i = 0;
   for (uint32_t z = 0; z < air.n[2]; z++) {
     for (uint32_t y = 0; y < air.n[1]; y++) {
