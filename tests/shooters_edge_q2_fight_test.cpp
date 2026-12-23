@@ -467,6 +467,21 @@ TEST(kill_scores_minus_one_and_the_dead_respawn_by_attack) {
   CHECK(a->p(0).hand.weapon == int(sv::SqWeapon::blaster));
 }
 
+TEST(what_the_match_log_is_told_only_while_it_is_on) {
+  auto a = facing(300);
+  run(*a, 8 * 60);
+  CHECK(a->r.client_command(0, "say quiet") == sv::CommandResult::mod);
+  CHECK(a->s().match_log.text.empty());  // off as it starts
+  a->s().match_log.on = true;
+  CHECK(a->r.client_command(0, "say \"good game\"") == sv::CommandResult::mod);
+  CHECK(a->r.client_command(0, "kill") == sv::CommandResult::mod);
+  const std::string& log = a->s().match_log.text;
+  CHECK_MSG(log.find("say: Ana: good game\n") != std::string::npos, log);
+  CHECK_MSG(log.find("Kill: ") != std::string::npos && log.find("Ana by ") != std::string::npos,
+            log);
+  CHECK_MSG(log.find("quiet") == std::string::npos, log);
+}
+
 TEST(quad_damage_strikes_four_times_as_hard_and_invulnerability_takes_none) {
   auto a = facing(300);
   a->p(1).health = 1000;

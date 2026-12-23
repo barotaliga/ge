@@ -8,9 +8,10 @@
 // a hop.
 //
 // A GAP HARDLY WIDER THAN HE IS seldom lies on a column's middle. Where the way straight on is shut
-// to his body but open to a bare line, the walls to either side of that line are felt for, and the
-// spot square before the gap's own middle becomes a place, held to exactly (`kWayTight`); from
-// there he goes straight on. The same finds a hole in a floor hardly wider than he is.
+// to his body but open to a bare line, the walls to either side of that line are felt for just
+// past where his body was stopped, and the spot square before the gap's own middle becomes a place,
+// held to exactly (`kWayTight`); from there he goes straight on. The same finds a hole in a floor
+// hardly wider than he is.
 //
 // THROUGH THE AIR (way_leap.cpp), where the floor beside him ends: his jump is flown at four
 // speeds, from a standing hop off to nearly his full run (as far as the floor behind him gives him
@@ -21,7 +22,9 @@
 // each floor beside them on the way; and, over an edge, down onto rungs under it.
 //
 // IN WATER (way_water.cpp): two columns at a time, up and down by the same, up to the air, out onto
-// a floor or a bank. Lava and slime are never gone into; one who stands in them gets out.
+// a floor or a bank. An opening he fits only at one height, or off his column's middle, is come to
+// by the very spot before it (`kWayTight` again). Lava and slime are never gone into; one who
+// stands in them gets out.
 //
 // Each leg's time is its length at the speed it is gone at, and what a mishap there is likely to
 // cost him, in seconds (`kSpare` and the rest below).
@@ -96,7 +99,9 @@ class WayLook {
 
   void round(WayPlace p);  // every leg from it
   void finish(const WayPlace& p);
-  void add(const Vec3f& to, uint16_t marks, WayGait gait, float seconds, float harm, Vec3f corner);
+  // Keeps a leg to there, in the place of a dearer one to the same place. Null: it was not kept.
+  WayLeg* add(const Vec3f& to, uint16_t marks, WayGait gait, float seconds, float harm,
+              Vec3f corner);
 
   // On foot.
   void on_foot(int way);
@@ -104,6 +109,7 @@ class WayLook {
   bool treads(const Landing& l);
   bool take(const Landing& l, WayGait gait);
   void gap(Vec3f dir, float drop_to);
+  bool gap_at(Vec3f dir, float deep, float drop_to);
   void hop(Vec3f to);
   bool has_middle(Vec3f at);
 
@@ -118,6 +124,8 @@ class WayLook {
 
   // Water.
   void in_water();
+  void swim_to(Vec3f to, uint16_t tight);
+  void opening(Vec3f dir);
   void bank(Vec3f to);
 
   void rides();

@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <string>
 
+#include "brush/app/lattice_noise.hpp"
 #include "brush/app/material.wgsl.hpp"
 #include "render/frame.hpp"
 

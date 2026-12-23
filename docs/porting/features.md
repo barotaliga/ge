@@ -36,7 +36,10 @@ one game had and another did not is on in its own game and off in the others
 | The landing dip (`v_landdip`) | `engine/camera/first_person.hpp` | its fall kick | both | 0 in Quake |
 | Gib, body and flame filters (`cl_gibfilter`, `cl_deadbodyfilter`) | `client/model_filters.hpp`, `games/shooters_edge/classic/app/look.hpp` | its gib bit and death frames | both | off |
 | Bodies burning in lava and slime (`r_burning`) | `client/burning.hpp`, `render/body_burn.hpp` | its contents codes through `brush::cell_at` | both | the switch |
-| Bullet holes, scorch, blood (`r_decals`, `r_hits`, `r_blood`) | `engine/detail/decals.hpp`, `hits.hpp` | its shots' events | both | the switches |
+| A round's hit and its hole, a blast's crater (`r_hits`, `r_decals`) | `engine/render/strike.hpp`, `client/world_fx_strikes.cpp` | its shots' events, the round each stands for (`Effect::round`) | every game | the switches |
+| Trails, energy balls, a barrel's smoke (`r_trails`) | `engine/render/strand.hpp`, `orb.hpp`, `client/world_fx_trails.cpp`, `world_fx_orbs.cpp` | its missiles by kind (`Missile`) | every game | the switch |
+| Spent cases (`r_shells`) | `engine/render/casing.hpp`, `client/shells.hpp` | which gun throws which, and when (`Ejection`) | every game | the switch |
+| Blood on walls and floors (`r_blood`) | `engine/detail/decals.hpp`, `hits.hpp` | its shots' events | every game | the switch |
 | A burst body's blood (`r_blood_gibs` under `r_blood`) | `games/shooters_edge/app/gib_blood.hpp`, `client/world_fx_blood.cpp` | its pieces bleeding (a model's trail flag or its gib bit), or its own burst event and marks (Quake III Arena's `q3/client/q3_effect_meshes_kept.cpp`) | every game | 1 (a body's worth) |
 | Crosshair marks, colour, size | `engine/hud/crosshair.hpp`, `hud/crosshair.hpp` | its own crosshair meaning (`own` in Quake II) | both | the game's own |
 | Speed, clock, frame rate, net graph (`scr_showspeed`, `scr_clock`, `scr_showfps`, `scr_netgraph`) | `engine/hud/corner_readouts.hpp`, `frame_graph.hpp`, `net_graph.hpp` | nothing | both | off |

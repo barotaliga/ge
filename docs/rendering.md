@@ -650,6 +650,13 @@ row M48). Three questions decide how it looks, and each has one answer in one fi
   strongest eight at the grip are kept, a floor keeps a gun in the dark a silhouette, and the
   surface is a wrapped Lambert with a Blinn highlight.
 
+Shooter's Edge's walls multiply their map's painted light in the display's values, so a tenth of
+the light is next to black on them. Its held weapon is brought to the same
+(`games/shooters_edge/client/held_light.hpp:held_as_walls`), a channel at a time, with the least
+light at 0.01 of white. A lamp throws on it what the map's light builder had it throw on a wall
+there, taken out of the floor's light that already holds it. In the living light (`r_living`), where
+walls and weapon are both lit as light is, a material weapon is held under `kHeldLivingMost` whites.
+
 **The draw** is two passes into one target: the world, then the depth cleared and the gun drawn
 through its own lens, so it is never cut by a wall it is pushed into and a wide view does not
 stretch it. `raster.hpp` is the CPU reference every lab draws with (`viewmodel`, on the stage's

@@ -94,8 +94,7 @@ void seat_loops(RtcwGunVoices& v) {
     size_t seat = kRtcwGunLoops;
     for (size_t n = 0; n < kRtcwGunLoops && seat == kRtcwGunLoops; ++n) {
       const RtcwGunLoop& was = v.seats[n];
-      if (!kept[n] && was.entity == l.entity && was.file == l.file && was.volume == l.volume)
-        seat = n;
+      if (!kept[n] && was.entity == l.entity && was.file == l.file) seat = n;
     }
     for (size_t n = 0; n < kRtcwGunLoops && seat == kRtcwGunLoops; ++n)
       if (free[n] && !kept[n]) seat = n;

@@ -20,6 +20,7 @@
 #include "shooter/world.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/labs/move_study.hpp"
+#include "shooters_edge/labs/people_bands.hpp"
 
 namespace shooters_edge::labs::se_team {
 
@@ -131,7 +132,57 @@ void watch_still(Watch& w, const shooters_edge::bots::Fighter& f, const sb::Pilo
                                       shooters_edge::bots::fight_mode_name(f.mode)}]++;
 }
 
-void watch_view(Watch& w, int k, double t, float yaw, const char* by, float vx, float vy) {
+namespace {
+
+void watch_hand(Watch& w, int k, double t, bool alive, float yaw, float pitch, const char* by) {
+  namespace la = shooters_edge::labs;
+  Watch::Hand& h = w.hand40[static_cast<size_t>(k)];
+  if (!alive) {
+    h = {};
+    return;
+  }
+  // A step under the read's own is waited for; one far over it (a respawn) starts the hand anew.
+  const double dt = t - h.t;
+  if (h.t >= 0 && dt < la::kHandEvery - 1e-6) return;
+  if (h.t >= 0 && dt > 4 * la::kHandEvery) h = {};
+  const int64_t sweeps = w.hand.sweeps, level = w.hand.level;
+  const int sign = h.state.sign;
+  la::hand_tick(h.state, w.hand, yaw, pitch, h.t < 0 ? la::kHandEvery : dt);
+  h.t = t;
+  if (w.hand.sweeps > sweeps) {  // the sweep that ended is the writer's who turned most of it
+    const auto most = std::max_element(
+        h.by.begin(), h.by.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
+    auto& row = w.sweeps_by[most != h.by.end() ? most->first : "-"];
+    row[0]++;
+    row[1] += w.hand.level - level;
+  }
+  if (h.state.sign != sign) h.by.clear();
+  if (h.state.sign != 0) h.by[by != nullptr ? by : "-"]++;
+}
+
+}  // namespace
+
+void hand_view_metrics(gl::Lab& lab, const Watch& w) {
+  namespace la = shooters_edge::labs;
+  la::hand_metrics(lab, "team.hand.", w.hand);
+  for (const auto& [by, n] : w.sweeps_by) {
+    lab.metric("team.hand.by." + by + ".sweeps-per-min",
+               w.hand.secs > 0 ? static_cast<double>(n[0]) / (w.hand.secs / 60) : 0, "per-min");
+    lab.metric("team.hand.by." + by + ".level",
+               n[0] > 0 ? static_cast<double>(n[1]) / static_cast<double>(n[0]) : 0, "share");
+  }
+  const std::vector<la::PeopleMiss> miss = la::out_of_people(w.hand);
+  lab.metric("team.hand.out-of-people", static_cast<double>(miss.size()), "count");
+  for (const la::PeopleMiss& m : miss)
+    lab.note("the bots' hand is not a person's: " + std::string(m.band->metric) + " " +
+             to_fixed(m.value, 3) + ", people " + to_fixed(m.band->lo, 3) + " to " +
+             to_fixed(m.band->hi, 3) + " (" + m.band->because + ")");
+}
+
+void watch_view(Watch& w, int k, double t, sh::Vec3f view, const char* by, sh::Vec3f vel,
+                bool alive) {
+  watch_hand(w, k, t, alive, view.y, view.x, by);
+  const float yaw = view.y, vx = vel.x, vy = vel.y;
   {
     auto& vl = w.views[static_cast<size_t>(k)];
     const char* name = by != nullptr ? by : "-";
@@ -261,6 +312,7 @@ void facing_metrics(gl::Lab& lab, const Watch& w) {
 }
 
 void still_view_metrics(gl::Lab& lab, const Watch& w) {
+  hand_view_metrics(lab, w);
   // A bot-minute is 77 * 60 of its commands alive.
   const double bot_min = std::max(1.0, static_cast<double>(w.alive_commands) / (77.0 * 60));
   lab.metric("team.bumps.per-bot-min", static_cast<double>(w.bumps) / bot_min, "per-min");
