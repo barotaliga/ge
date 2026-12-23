@@ -135,7 +135,9 @@ TEST(cl_camera_changes_the_rung_when_it_moves) {
   console.execute("cl_camera helmet");
   CHECK(cam::apply_camera_cvars(v, cam::reference_ladder(), c));
   CHECK(c.rung == cam::find_rung(c, "helmet"));
-  console.execute("cl_camera nowhere");
+  console.execute("cl_camera nowhere");  // no such view: refused, the rung stands
+  CHECK(cam::apply_camera_cvars(v, cam::reference_ladder(), c) && v.camera == "helmet");
+  console.cvars().set("cl_camera", "nowhere", con::Source::code);  // by code, which may
   CHECK(!cam::apply_camera_cvars(v, cam::reference_ladder(), c));
   CHECK(c.rung == cam::find_rung(c, "helmet"));
   // Without a ladder's names the game names its view its own way: no cl_camera.

@@ -10,8 +10,11 @@
 // ge:skill testing render
 #include "bake/bake.hpp"
 
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstring>
+#include <thread>
 
 #include "bake/chart.hpp"
 #include "check.hpp"
@@ -218,6 +221,39 @@ TEST(bake_same_bits_any_workers) {
   const float rn = one.rgb[near * 3] / one.rgb[near * 3 + 1];
   const float rf = one.rgb[far * 3] / one.rgb[far * 3 + 1];
   CHECK(rn > rf + 0.02f);
+}
+
+// A bake told to stop, before it starts or in the middle of its gathers, returns nothing to keep;
+// one whose flag stays down gives the bits of one without a flag.
+TEST(bake_stops_when_told) {
+  Scene s;
+  s.materials.push_back(Material{});
+  inward_box(s, 2, 0, 0.2);
+  Light l;
+  l.pos[1] = 1;
+  l.colour[0] = l.colour[1] = l.colour[2] = 4;
+  s.lights.push_back(l);
+  CHECK(pack_charts(s, 128));
+  std::atomic<bool> stop{false};
+  Options o;
+  o.samples = 4;
+  const Lightmap plain = bake_scene(s, o);
+  o.stop = &stop;
+  const Lightmap ran = bake_scene(s, o);
+  CHECK(!ran.stopped && ran.rgb == plain.rgb && ran.dir == plain.dir);
+
+  o.samples = 4000;  // minutes of rays, were it to run to its end
+  o.bounces = 50;
+  Stats stats;
+  std::thread closing([&] {
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    stop = true;
+  });
+  const Lightmap cut = bake_scene(s, o, &stats);
+  closing.join();
+  CHECK(cut.stopped && cut.width == 0 && cut.rgb.empty() && cut.dir.empty() && cut.direct.empty());
+  CHECK(stats.rays == 0);
+  CHECK(bake_scene(s, o).stopped);  // told before it starts
 }
 
 // The directional shade: the flat normal gets 1; a bump turned to the light more, away less;
