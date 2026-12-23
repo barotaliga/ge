@@ -434,4 +434,26 @@ void fighter_keys(Fighter& f, sh::MoveCmd& cmd) {
   }
 }
 
+int32_t rise_to(const Fighter& f, const ge::shooterbots::BotView& s, int me, sh::Vec3f at) {
+  constexpr float kRise = 240, kAcross = 256;  // as far up as the lost look for a node, units
+  const NavGraph& g = *f.bot.pilot.pilot.g;
+  const auto clear = [&](sh::Vec3f a, sh::Vec3f b) {
+    return sh::trace_move(s.sv, a, {-16, -16, -24}, {16, 16, 32}, b, sh::kTraceNoMonsters, me)
+               .fraction >= 1;
+  };
+  int32_t best = -1;
+  float best_d = kRise * kRise + kAcross * kAcross;
+  for (size_t n = 0; n < g.nodes.size(); n++) {
+    const sh::Vec3f to = g.nodes[n].origin, d = to - at;
+    const float dd = d.x * d.x + d.y * d.y + d.z * d.z;
+    if (d.z < 0 || d.z > kRise || dd >= best_d || f.reach.reached(static_cast<int32_t>(n)))
+      continue;
+    const sh::Vec3f over{at.x, at.y, to.z};
+    if (!clear(at, over) || !clear(over, to)) continue;
+    best = static_cast<int32_t>(n);
+    best_d = dd;
+  }
+  return best;
+}
+
 }  // namespace ge::shooterbots
