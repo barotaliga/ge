@@ -91,6 +91,7 @@ void bind_antilag(QwServer& s) {
   qc.lag_rewind = on ? &lag_rewind : nullptr;
   qc.lag_ctx = on ? &s : nullptr;
   qc.lag_level = s.cfg.antilag;
+  qc.lag_cover = s.cfg.antilag_cover;
   qc.sv.lag_push = on ? &lag_push : nullptr;
   qc.sv.lag_push_ctx = on ? &s : nullptr;
 }
@@ -282,7 +283,7 @@ bool qw_change(QwServer& s, const sv::RulesRunner& next, std::string& error) {
   s.spawncount++;
   for (int i = 0; i < sh::kMaxClients; i++) {
     QwClient& c = s.clients[i];
-    antilag_clear(s.antilag, i);
+    sh::antilag_clear(s.antilag, i);
     if (c.state == ConnState::free || c.local) continue;  // the game seats its own on `next`
     c.state = ConnState::connected;
     c.rules_active = false;
@@ -325,7 +326,7 @@ void qw_drop(QwServer& s, int slot, const std::string& why) {
     s.unseat(s.seat_ctx, slot);
   else if (c.rules_active && s.rules != nullptr)
     s.rules->drop(slot);
-  antilag_clear(s.antilag, slot);
+  sh::antilag_clear(s.antilag, slot);
   std::string line = "drop " + std::to_string(slot);
   line += ' ';
   line += c.name;
@@ -780,8 +781,8 @@ void frame_body(QwServer& s, int64_t now_us) {
   }
   for (int i = 0; i < sh::kMaxClients; i++)
     if (s.clients[i].rules_active)
-      antilag_record(s.antilag, i, s.game->sv.time,
-                     s.game->sv.edicts[static_cast<size_t>(i) + 1].origin);
+      sh::antilag_record(s.antilag, i, s.game->sv.time,
+                         s.game->sv.edicts[static_cast<size_t>(i) + 1].origin);
   qw_tell_settings(s);
   route_events(s);
   tell_frags(s);
