@@ -368,7 +368,9 @@ cover is not lit.
   two-channel value noise, both components from each lattice hash, rising with the air at about a metre a second) read once at the ray's lowest stretch.
   2 mrad a metre at the melt, the hot air e-folding over half a metre (`kHeatScale`): across a
   lake from 1.6 m over it the walls beyond waver by a pixel or two, only just over the melt. What lies across the lake is drawn again through the bent ray,
-  and the lava's own surface is looked up where its bent ray lands. The gas is laid over the bent
+  and the lava's own surface is looked up where its bent ray lands. That scene is a copy with no
+  liquid in it, so a ray that lands on any pool is left as it was drawn: each lava knows the 16
+  nearest other bodies on the screen (`kLiquidOthers`). The gas is laid over the bent
   scene in the same fragment (opaque there), or alone over the melt (premultiplied).
 - **The gas over it** (`FumeLook`). Lava has a thin soot (0.025 per metre at the surface, a metre's
   scale height) lit orange from below by the melt (`glow_lit` of its glow); the toxic slime an

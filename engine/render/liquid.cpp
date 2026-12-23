@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstring>
 #include <utility>
+#include <vector>
 
 #include "render/liquid.wgsl.hpp"
 #include "render/water_copy.wgsl.hpp"
@@ -215,6 +216,26 @@ const std::array<std::string_view, 7>& names() {
     return n;
   }();
   return out;
+}
+
+// The other bodies drawn this frame, the nearest to the eye first, to a lava's uniform (its air
+// leaves the rays that land on them alone).
+void list_others(const Liquids& liquids, Liquids::Slot& slot, const FrameView& view) {
+  std::vector<std::pair<double, const LiquidGpuBody*>> near;
+  for (const Liquids::Slot& other : liquids.bodies) {
+    if (&other == &slot || !other.shown || !other.seen) continue;
+    const float* b = other.staged.box;
+    const double dx = view.eye[0] - std::clamp<double>(view.eye[0], b[0], b[2]);
+    const double dz = view.eye[2] - std::clamp<double>(view.eye[2], b[1], b[3]);
+    near.emplace_back(dx * dx + dz * dz, &other.staged);
+  }
+  const size_t n = std::min<size_t>(near.size(), kLiquidOthers);
+  std::partial_sort(near.begin(), near.begin() + static_cast<std::ptrdiff_t>(n), near.end());
+  for (size_t i = 0; i < n; ++i) {
+    std::memcpy(slot.staged.others[i], near[i].second->box, sizeof slot.staged.others[i]);
+    slot.staged.other_levels[i / 4][i % 4] = near[i].second->info[0];
+  }
+  slot.staged.lava_tile[2] = static_cast<float>(n);
 }
 
 }  // namespace
@@ -439,6 +460,9 @@ void prepare_liquid(gpu::Device& device, Liquids& liquids, const FrameView& view
         pooled.push_back(&slot);
       }
     }
+  }
+  for (Liquids::Slot& slot : liquids.bodies) {
+    if (slot.lake >= 0) list_others(liquids, slot, view);
     device.queue.WriteBuffer(slot.uniform, 0, &slot.staged, sizeof slot.staged);
   }
   prepare_lava(device, liquids.lava, view, pools);

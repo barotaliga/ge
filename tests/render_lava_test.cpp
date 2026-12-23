@@ -7,7 +7,9 @@
 // ge:summary Test: lava on the GPU: the shared lakes, the moving surface, a blow, the inside view
 // ge:keywords test render lava lake lava_offset touch_lava_body crust rafts gpu eye_under
 // ge:skill render water testing
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -125,4 +127,40 @@ TEST(a_pool_moves_takes_a_blow_and_surrounds_the_eye) {
   }
   CHECK(d.errors.load() == 0);
   CHECK(d.pipelines_after_load == 0);
+}
+
+// The hot air over the near pool bends what lies past it, never the pool beside it: the copy it
+// reads holds the bed under that one.
+TEST(the_air_over_a_pool_leaves_the_pool_beside_it) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  const uint8_t rock[3] = {58, 54, 52};
+  ls::Scene s;
+  CHECK(ls::make_scene(d, s, rock, kW, kH));
+  const gw::World world = ls::pit_world("lava", 0);
+  gw::Body near = world.bodies[0], far = near;
+  near.box[3] = far.box[1] = ls::kPitZ - 6;
+  r::LiquidLook look = *r::find_liquid_look("lava");
+  look.lava.shimmer = 0.02;
+  r::add_liquid_body(d, s.liquids, near, look);
+  look.lava.shimmer = 0;  // its own surface bends no ray of its own
+  r::add_liquid_body(d, s.liquids, far, look);
+  s.liquids.fumes = false;
+  r::FrameView v = ls::view_at(ls::kPitX, 11, ls::kPitZ - 19, 0, -0.1, -0.4, 2.4, 4);
+  v.adapt_cd = r::adapt_for(look, 1.5);
+  const ge::lab::Picture bent = ls::draw(d, s, v);
+  CHECK(s.liquids.bodies[0].staged.lava_tile[2] == 1);
+  s.liquids.shimmer = false;
+  const ge::lab::Picture still = ls::draw(d, s, v);
+  // The rows whose rays land on the far pool: 2 m over the melt, from 13 m to 39 m on.
+  const int top = static_cast<int>(kH * 0.46) + 1, bottom = static_cast<int>(kH * 0.55);
+  int most = 0;
+  for (int y = top; y < bottom; ++y)
+    for (size_t x = 0; x < kW * size_t{4}; ++x) {
+      const size_t i = static_cast<size_t>(y) * kW * 4 + x;
+      most = std::max(most, std::abs(bent.rgba[i] - still.rgba[i]));
+    }
+  CHECK_MSG(most < 6, "the far pool changed by " + std::to_string(most) +
+                          ": see meets_melt in render/liquid.wgsl and list_others in liquid.cpp");
 }
