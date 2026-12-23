@@ -7,7 +7,7 @@ Labs: gen3-shadows; se-rtcw-level at a charged loper and at a figure, before and
 GPL-3.0-or-later, so a session of that licence moves them.
 
 **How.** At load `MeshRoom::casts = true`; a frame that shows `cg_shadows 2` sets
-`MaterialView::cast.on` (`ThingsDrawn::casts` carries it in the window) and `cast.batch = 4000`: every
+`MaterialView::cast.on` and `cast.batch = 4000` (`ThingsDrawn::casts` and `cast_batch` carry them in the window): every
 model the original was tried with casts, up to 1549 vertices. `gen3::MeshList::casts` is on while a
 part that casts is added and off for the others. Decide what the setting means at the original's own
 default of no stencil bits: there it draws nothing at 2. For the lights, set `times = 2` on the one
