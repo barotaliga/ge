@@ -166,7 +166,8 @@ void set_air(SkyLamp::Air& air, const FrameView& view, double elevation, double 
   for (int p = 0; p < kUpper; p++) {
     Rgb sum{};
     for (int w = 0; w < kSkyLampWays; w++) {
-      const Rgb l = air_along(air.style, r, ways()[static_cast<size_t>(p * kSkyLampWays + w)], to);
+      const Rgb l = air_along(
+          air.style, r, ways()[static_cast<size_t>(p) * kSkyLampWays + static_cast<size_t>(w)], to);
       for (size_t k = 0; k < 3; k++) sum[k] += l[k] / kSkyLampWays;
     }
     air.light[static_cast<size_t>(p)] = sum;
@@ -222,7 +223,7 @@ void spread(Pieces& dome, const Rgb& to, const Rgb& e, double wide) {
   double all = 0;
   for (int p = 0; p < bake::kDomePieces; p++) {
     for (int w = 0; w < kSkyLampWays; w++) {
-      const Rgb& d = ways()[static_cast<size_t>(p * kSkyLampWays + w)];
+      const Rgb& d = ways()[static_cast<size_t>(p) * kSkyLampWays + static_cast<size_t>(w)];
       const double c = d[0] * to[0] + d[1] * to[1] + d[2] * to[2];
       share[static_cast<size_t>(p)] +=
           std::exp(sharp * (c - 1)) * bake::dome_solid(p) / kSkyLampWays;
@@ -413,7 +414,7 @@ void painted_sky(const FrameView& view, Pieces& dome) {
   for (int i = 0; i < bake::kDomePieces; i++) {
     Rgb& sum = dome[static_cast<size_t>(i)];
     for (int w = 0; w < kSkyLampWays; w++) {
-      const Rgb& d = ways()[static_cast<size_t>(i * kSkyLampWays + w)];
+      const Rgb& d = ways()[static_cast<size_t>(i) * kSkyLampWays + static_cast<size_t>(w)];
       Rgb c = painted_along(p, d, turn(d));
       // The land stands before the sky, black against it.
       if (p.land > 0 && d[1] >= 0)

@@ -152,6 +152,8 @@ size_t lamps_seen(const Asked& a, uint32_t first, uint32_t last, std::span<BodyS
 // What another sky than the field's own adds to the light tile `t` gives back: what its corners see
 // of each piece, by how much that has changed.
 void sky_change(const Asked& a, const bake::SkyDome& now, uint32_t t, float shown[3]) {
+  if (!a.field.dome) return;
+  const bake::SkyDome& built = *a.field.dome;
   const Tile& tile = a.field.tiles[t];
   const size_t first = a.field.tiles.size() + a.field.glows.size();
   double more[3] = {0, 0, 0};
@@ -162,7 +164,7 @@ void sky_change(const Asked& a, const bake::SkyDome& now, uint32_t t, float show
       if (l->tile < first) continue;
       const size_t piece = l->tile - first;
       for (size_t k = 0; k < 3; k++)
-        more[k] += double{l->weight} * (now.light[piece][k] - a.field.dome->light[piece][k]) / 4;
+        more[k] += double{l->weight} * (now.light[piece][k] - built.light[piece][k]) / 4;
     }
   }
   for (int k = 0; k < 3; k++)

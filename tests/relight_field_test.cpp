@@ -669,7 +669,7 @@ namespace {
 b::SkyDome lit_from_x(float amount) {
   b::SkyDome d;
   for (int ring = 0; ring < b::kDomeRings; ring++)
-    d.light[static_cast<size_t>(ring * b::kDomeAround)] = {amount, amount / 2, amount / 4};
+    d.light[static_cast<size_t>(ring) * b::kDomeAround] = {amount, amount / 2, amount / 4};
   return d;
 }
 

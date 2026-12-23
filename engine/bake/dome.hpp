@@ -36,7 +36,7 @@ inline int dome_piece(const double d[3]) {
   if (d[1] < kDomeSines[0]) return kDomeUnder;
   if (d[1] >= kDomeSines[kDomeRings]) return kDomeUnder - 1;
   int ring = 0;
-  while (d[1] >= kDomeSines[ring + 1]) ring++;
+  while (ring < kDomeRings - 1 && d[1] >= kDomeSines[ring + 1]) ring++;
   // The sixth of the round by the signs of its three axes: no angle is worked out.
   constexpr double kHalf = 0.5, kTall = 0.8660254037844386;
   const double x = d[0], z = d[2];
