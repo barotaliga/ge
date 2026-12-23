@@ -19,6 +19,7 @@
 #include "shooters_edge/rtcw/server/rtcw_campaign_wake.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_flags.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 
 namespace shooters_edge::server {
 
@@ -425,6 +426,10 @@ void called(RtcwGameRules& r, const RtcwAlert& a) {
   if (!a.by_cast || answers) rtcw_use_entity(r, a.entity, -1);
 }
 
+bool somebody_plays(const RtcwGameRules& r) {
+  return !r.seats.empty() && r.seats[0].state == RtcwSeatState::kPlaying;
+}
+
 }  // namespace
 
 bool rtcw_throw_to(const RtcwGameRules& r, int32_t entity, sh::Vec3f& speed) {
@@ -505,7 +510,9 @@ bool rtcw_switch_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
       s.wait = -1;
       break;
     case kRtcwSpawnTriggerHurt:
-      s.sound = sound_of(r, "sound/world/hurt_me.wav");
+      s.sound = sound_of(r, r.game.single()
+                                ? std::string_view("sound/world/hurt_me.wav")
+                                : rtcw_sp_spawn_value(e.pairs, "sound", "sound/world/electro.wav"));
       s.on = !first;
       break;
     case kRtcwSpawnTriggerPush:
@@ -523,6 +530,7 @@ bool rtcw_switch_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
     case kRtcwSpawnTargetKill:
     case kRtcwSpawnTargetLock:
     case kRtcwSpawnTargetScriptTrigger:
+    case kRtcwSpawnTargetScore:
     case kRtcwSpawnTargetAlarm:
     case kRtcwSpawnTargetFog:
     case kRtcwSpawnTriggerAidoor:
@@ -564,9 +572,18 @@ bool rtcw_switch_use(RtcwGameRules& r, int32_t entity, int32_t user) {
       use_lock(r, e);
       break;
     case kRtcwSpawnTargetScriptTrigger:
-      if (!e.ai_name.empty()) r.campaign.calls.push_back({"player", e.target});
+      // What goes off while the level settles, nobody in it yet, tells no one: an alarm does so.
+      if (!e.ai_name.empty() && somebody_plays(r)) r.campaign.calls.push_back({"player", e.target});
+      if (!r.game.single() && !e.script_name.empty())
+        r.campaign.things.push_back({entity, RtcwEntityEvent::kTrigger, e.target});
       use_targets(r, entity, user);
       break;
+    case kRtcwSpawnTargetScore: {
+      const int32_t worth = std::atoi(std::string(text_of(e, "count")).c_str());
+      if (!r.game.single() && user >= 0 && user < int32_t(r.seats.size()))
+        rtcw_match_score(r, user, worth != 0 ? worth : 1);
+      break;
+    }
     case kRtcwSpawnTargetAlarm:
       use_targets(r, entity, user);
       break;
@@ -618,7 +635,8 @@ bool rtcw_switch_use(RtcwGameRules& r, int32_t entity, int32_t user) {
       s->rest_ms = r.game.level_time + int32_t(e.delay * 1000.0f);
       s->on = !s->on;
       if (!s->on || (e.spawnflags & kFiresOn) == 0) break;
-      if (!e.ai_name.empty()) r.campaign.calls.push_back({"player", e.target});
+      // What goes off while the level settles, nobody in it yet, tells no one: an alarm does so.
+      if (!e.ai_name.empty() && somebody_plays(r)) r.campaign.calls.push_back({"player", e.target});
       use_targets(r, entity, user);
       break;
     }

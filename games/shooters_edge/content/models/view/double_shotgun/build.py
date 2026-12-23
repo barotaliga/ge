@@ -1,127 +1,97 @@
-# The double shotgun's builder (held weapon 3): a side-by-side break-action twelve-bore. Two blued
-# barrels joined by a rib with a brass bead, the action in case-hardened steel with scroll
-# engraving and rounded fences, two exposed hammers, the top lever on the tang, two triggers in
-# their guard, a checkered walnut splinter fore-end, and a walnut stock with a checkered
-# semi-pistol grip and a steel butt plate. The right hand holds the grip, its index on the front
-# trigger; the left hand cradles the fore-end and rides the barrels when they break.
+# The double shotgun's builder (held weapon 3), in the forge style (../../STYLE.md): TWO wide bores
+# side by side in one broad flat block. Its outline: short, low and twice as wide as anything else,
+# ending square.
 #
-# THE CLIP `fire`: the muzzle rocks up with the shot, then the gun is broken open on its hinge
-# (the barrels, the fore-end and the left hand drop about 26 deg) and snapped shut (refire 0.7 s);
-# the left arm follows by IK.
+# THE CLIP `fire`: the kick, then the barrels tip down on their hinge, show the two brass heads, and
+# snap shut inside the 0.7 s between shots.
 #
-# ge:summary The double shotgun's Blender builder: side-by-side barrels, the action, the break
-# ge:keywords double-shotgun side-by-side break-action builder blender hammers engraving clip
-# ge:skill held-weapons assets render
-
-import math
+# ge:summary The double shotgun's Blender builder: two wide bores in a block, the hinge, the clip
+# ge:keywords double-shotgun two-barrel side-by-side hinge break-open forge builder blender clip
+# ge:skill held-weapons original-assets
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(HERE, ".."), os.path.join(HERE, "..", "..")]
+
+from mathutils import Matrix  # noqa: E402
 
 import ge_asset  # noqa: E402
+import forge  # noqa: E402
 import weapon_kit as wk  # noqa: E402
 
-data, out = ge_asset.start()
-kit = wk.Kit(data, "double_shotgun")
-kit.stance = 40.0  # held bladed: the left shoulder forward, so the left hand reaches the fore-end
+BORE_Z = 0.046
+HALF = 0.0285  # each bore's place from the middle
+HINGE = (0, 0.075, 0.010)
 
-blued = wk.surface("blued", (0.045, 0.050, 0.064), mottle=0.25, mottle_scale=20, streak=0.16,
-                   streak_axis="Y", streak_scale=450, wear=(0.42, 0.43, 0.45), wear_amount=0.45,
-                   chip_scale=90, cavity=0.6)
-case = wk.surface("case_hardened", (0.30, 0.29, 0.28), mottle=0.45, mottle_scale=55,
-                  pattern=("diamond", 2400.0, 0.22), streak=0.1, wear=(0.62, 0.62, 0.63),
-                  wear_amount=0.5, chip_scale=120, cavity=0.75)
-dark_steel = wk.surface("dark_steel", (0.035, 0.036, 0.040), mottle=0.2, wear=(0.30, 0.30, 0.32),
-                        wear_amount=0.35, cavity=0.55)
-walnut = wk.surface("walnut", (0.28, 0.13, 0.06), grain=((0.09, 0.040, 0.016), 170.0, "Y"),
-                    mottle=0.12, wear=(0.45, 0.27, 0.13), wear_amount=0.3, cavity=0.55)
-checker = wk.surface("checkered_walnut", (0.25, 0.12, 0.055),
-                     grain=((0.09, 0.040, 0.016), 170.0, "Z"), pattern=("diamond", 520.0, 0.45),
-                     wear=(0.40, 0.24, 0.12), wear_amount=0.25, cavity=0.6)
-brass = wk.surface("brass", (0.55, 0.38, 0.12), mottle=0.18, wear=(0.85, 0.70, 0.38),
-                   wear_amount=0.5, cavity=0.45)
 
-HINGE = (0, 0.046, -0.012)
+def parts(kit):
+    s = forge.Forge(kit, "shells")
+    s.hull("body", [(-0.085, 0, 0.030, 0.020, 0.026, 0.010), (-0.040, 0, 0.034, 0.040, 0.038, 0.013),
+                    (0.058, 0, 0.036, 0.050, 0.040, 0.013)], s.iron)
+    s.plate("side", -0.030, 0.050, 0.014, 0.056, 0.0480, cut=0.011)
+    # A cocked hammer behind each barrel, the lever that breaks it open between them.
+    s.block("latch", -0.070, -0.012, 0.0765, 0.0065, 0.0050, s.steel, cut=0.002, bevel=0.0016)
+    with kit.detail():
+        for sx in (1, -1):
+            kit.prism("hammer%d" % (sx + 1), [
+                (-0.044, 0.058), (-0.028, 0.058), (-0.030, 0.074), (-0.037, 0.084), (-0.050, 0.092),
+                (-0.060, 0.093), (-0.060, 0.088), (-0.050, 0.084), (-0.044, 0.076)], 0.0090, s.steel,
+                x=sx * 0.0255, bevel=0.0016)
+            s.rivet("hammer_pin%d" % (sx + 1), (sx * 0.0300, -0.036, 0.0660), "X" if sx > 0 else "-X")
+    s.crest("crest", -0.004, 0.056, 0.0750, 0.0260, rivets=2)
+    s.grip(-0.003)
+    s.stock(-0.070, 0.034, length=0.165)
+    with kit.group("barrels", pivot=HINGE):
+        for sx in (1, -1):
+            x = sx * HALF
+            kit.tube("barrel_%d" % (sx + 1), 0.0235, 0.0175, 0.400, (x, 0.262, BORE_Z), s.steel,
+                     sides=28, bevel=0.0015)
+            with kit.group("loads", parent="barrels"):
+                s.shell("load_%d" % (sx + 1), (x, 0.0595, BORE_Z), 0.0172, 0.060, axis="Y")
+            s.collar("muzzle_%d" % (sx + 1), 0.452, BORE_Z, 0.0175, 0.0255, length=0.036, x=x)
+        s.band("band", 0.078, BORE_Z, 2 * HALF - 0.006, 0.0250, 0.014, width=0.020)
+        # The barrels lie open to the eye, in a wooden trough, bound by iron and by cord, a painted
+        # rib riveted down between them.
+        s.hull("fore_end", [(0.098, 0, BORE_Z - 0.018, 0.0530, 0.0200, 0.013),
+                            (0.290, 0, BORE_Z - 0.018, 0.0515, 0.0190, 0.013),
+                            (0.322, 0, BORE_Z - 0.013, 0.0470, 0.0130, 0.010)], s.wood)
+        for i in range(5):
+            s.block("rib%d" % i, 0.150 + i * 0.024, 0.165 + i * 0.024, BORE_Z - 0.0185, 0.0543, 0.0208,
+                    s.wood, cut=0.013, bevel=0.0024)
+        s.strap("strap_back", 0.116, BORE_Z, 0.0535, 0.0245, 0.014)
+        s.strap("strap_front", 0.426, BORE_Z, 0.0535, 0.0250, 0.014, width=0.030)
+        s.lashing("cord", 0.300, 0.346, BORE_Z - 0.002, 0.0525, 0.0262, 0.015)
+        s.crest("spine", 0.136, 0.290, BORE_Z + 0.0215, 0.0130, rivets=5, high=0.0090)
+    with kit.detail():
+        kit.cyl("hinge_pin", 0.0075, 0.104, HINGE, s.steel, axis="X", sides=16, bevel=0.001)
 
-# The action: the body with its fences, the tang and top lever, the hammers, the guard, triggers.
-kit.box("action", (0.046, 0.080, 0.050), (0, 0.005, 0.000), case, bevel=0.004)
-for sx in (1, -1):
-    kit.lathe("fence_%d" % (sx + 1), [(0, 0), (0.0135, 0.000), (0.0145, 0.006), (0.0125, 0.012),
-                                       (0, 0.014)], (sx * 0.0120, 0.044, 0.019), case, sides=24,
-              bevel=0.0)
-    hammer = [(-0.040, 0.010), (-0.026, 0.012), (-0.020, 0.024), (-0.024, 0.036),
-              (-0.034, 0.040), (-0.040, 0.034), (-0.034, 0.026)]
-    kit.prism("hammer_%d" % (sx + 1), hammer, 0.006, case, x=sx * 0.0175, bevel=0.0008)
-    kit.screw("pin_%d" % (sx + 1), (sx * 0.0232, -0.010, -0.008), dark_steel, r=0.003,
-              axis="X" if sx > 0 else "-X", depth=0.001)
-    kit.screw("pivot_%d" % (sx + 1), (sx * 0.0232, 0.034, -0.012), dark_steel, r=0.0035,
-              axis="X" if sx > 0 else "-X", depth=0.0012)
-kit.box("tang", (0.022, 0.070, 0.008), (0, -0.065, 0.020), case, bevel=0.002)
-kit.box("top_lever", (0.012, 0.040, 0.006), (0.006, -0.040, 0.028), blued, bevel=0.0015,
-        rot=(0, 0, 0.35))
-kit.prism("guard", [(-0.050, -0.022), (0.020, -0.022), (0.018, -0.030), (0.008, -0.054),
-                    (-0.012, -0.064), (-0.036, -0.062), (-0.050, -0.048), (-0.056, -0.034)],
-          0.014, dark_steel, bevel=0.0014)
-for i, y in enumerate((0.004, -0.016)):
-    kit.prism("trigger%d" % i, [(y, -0.022), (y + 0.006, -0.022), (y + 0.002, -0.040),
-                                (y - 0.006, -0.050), (y - 0.009, -0.048), (y - 0.002, -0.036)],
-              0.005, blued, bevel=0.0007)
 
-# The stock: a semi-pistol grip into the butt, the butt plate.
-kit.loft("grip", [(-0.088, 0, -0.012, 0.0160, 0.022, 2.4), (-0.098, 0, -0.050, 0.0168, 0.022, 2.4),
-                  (-0.112, 0, -0.090, 0.0170, 0.021, 2.4), (-0.122, 0, -0.112, 0.0160, 0.018, 2.4),
-                  (-0.126, 0, -0.120, 0.0140, 0.014, 2.4)], checker, sides=20)
-stock = []
-for y, top, bottom, half in ((-0.040, 0.026, -0.022, 0.0200), (-0.090, 0.028, -0.040, 0.0170),
-                             (-0.170, 0.024, -0.075, 0.0185), (-0.270, 0.018, -0.105, 0.0200),
-                             (-0.360, 0.014, -0.128, 0.0210), (-0.395, 0.013, -0.136, 0.0210)):
-    stock.append((y, 0, (top + bottom) / 2, half, (top - bottom) / 2, 2.8))
-kit.loft("stock", stock, walnut, sides=24)
-kit.loft("butt_plate", [(-0.395, 0, -0.0615, 0.0215, 0.0755, 3.2),
-                        (-0.401, 0, -0.0615, 0.0215, 0.0755, 3.2),
-                        (-0.403, 0, -0.0615, 0.0195, 0.0730, 3.2)], dark_steel, sides=24, bevel=0.0)
-kit.screw("plate_screw", (0, -0.403, -0.030), dark_steel, r=0.003, axis="-Y", depth=0.001)
+def hold(kit):
+    kit.hand("r", centre=(0, -0.058, -0.072), axis=(0, 0.30, 1), knuckles=(1, 0.35, 0),
+             grip_r=0.018, index_curl=0.52)
+    kit.anchor("support", (0, 0.205, BORE_Z - 0.032), parent="barrels")
+    kit.hand("l", centre=(0, 0.205, BORE_Z - 0.032), axis=(0, 1, 0), knuckles=(0.7, 0, -0.7),
+             grip_r=0.026, holds="support", index_curl=0.95, grip="cradle")
+    still = ((0, 0, 0), (0, 0, 0))
+    kit.clip("fire", {
+        "body": [(0.00, *still), (0.05, (0, -0.016, 0.006), (0.07, 0, 0)), (0.18, *still),
+                 (0.66, *still)],
+        "barrels": [(0.00, *still), (0.14, *still), (0.27, (0, 0, 0), (-0.42, 0, 0)),
+                    (0.40, (0, 0, 0), (-0.42, 0, 0)), (0.52, *still), (0.66, *still)],
+    })
+    # Broken open, the spent pair drawn out, a fresh pair pushed home.
+    forge.Forge(kit, "shells").reload((0, 0.205, BORE_Z - 0.032), [
+        {"part": "loads", "takes": True, "at": (0.000, 0.036, BORE_Z + 0.004),
+         "way": (-0.055, -0.045, 0.000), "turn": (1.05, 0.35, -0.35)}],
+        tilt=((0.01, 0.055, -0.015), (0.20, 0.10, 0.0)),
+        opens={"barrels": ((0, 0, 0), (-0.52, 0, 0))}, far=(-0.17, 0.02, -0.34))
 
-# The barrels, the rib, the bead, the lumps and the fore-end: one part that breaks on the hinge.
-with kit.group("barrels", pivot=HINGE):
-    for sx in (1, -1):
-        kit.lathe("barrel_%d" % (sx + 1), [(0.0094, 0.046), (0.0122, 0.046), (0.0118, 0.400),
-                                           (0.0113, 0.740), (0.0117, 0.746), (0.0117, 0.752),
-                                           (0.0094, 0.752)],
-                  (sx * 0.0120, 0, 0.019), blued, sides=28)
-    kit.box("rib", (0.008, 0.700, 0.004), (0, 0.399, 0.0315), blued, bevel=0.0007, taper=(0.7, 1))
-    kit.box("rib_under", (0.010, 0.640, 0.006), (0, 0.380, 0.004), blued, bevel=0.0007)
-    kit.lathe("bead", [(0, 0), (0.0022, 0.0006), (0.0028, 0.0028), (0.0018, 0.0048), (0, 0.0052)],
-              (0, 0.742, 0.0335), brass, axis="Z", sides=12, bevel=0.0)
-    kit.box("lumps", (0.022, 0.050, 0.020), (0, 0.072, -0.004), dark_steel, bevel=0.002)
-    rings = []
-    for i, y in enumerate((0.085, 0.100, 0.200, 0.290, 0.305)):
-        half = 0.0205 if 0 < i < 4 else 0.0175
-        rings.append((y, 0, -0.004, half, 0.0145 if 0 < i < 4 else 0.012, 2.6))
-    kit.loft("fore_end", rings, checker, sides=24)
-    kit.box("fore_iron", (0.016, 0.040, 0.010), (0, 0.098, -0.016), case, bevel=0.002)
 
-kit.hand("r", centre=(0, -0.100, -0.065), axis=(0, 0.35, 1), knuckles=(1, 0.35, 0),
-         grip_r=0.018, index_curl=0.52)
-kit.hand("l", centre=(0, 0.200, -0.004), axis=(0, 1, 0), knuckles=(0.7, 0, -0.7), grip_r=0.019,
-         holds="barrels", index_curl=0.95, grip="cradle")
-
-kit.clip("fire", {
-    "body": [
-        (0.00, (0, 0, 0), (0, 0, 0)),
-        (0.05, (0, -0.012, 0.005), (0.06, 0, 0)),
-        (0.16, (0, 0, 0), (0, 0, 0)),
-        (0.66, (0, 0, 0), (0, 0, 0)),
-    ],
-    "barrels": [
-        (0.00, (0, 0, 0), (0, 0, 0)),
-        (0.14, (0, 0, 0), (0, 0, 0)),
-        (0.27, (0, 0, 0), (-0.45, 0, 0)),
-        (0.40, (0, 0, 0), (-0.45, 0, 0)),
-        (0.52, (0, 0, 0), (0, 0, 0)),
-        (0.66, (0, 0, 0), (0, 0, 0)),
-    ],
-})
-
-kit.finish("double_shotgun", out)
+if __name__ == "__main__":
+    data, out = ge_asset.start()
+    kit = wk.Kit(data, "double_shotgun")
+    kit.stance = 30.0
+    parts(kit)
+    hold(kit)
+    kit.finish("double_shotgun", out, turn=Matrix.Rotation(0.05, 4, "Z"))

@@ -58,6 +58,19 @@ endif()
 set(GE_CCACHE_WORKTREE_SIZE "10G" CACHE STRING
     "ccache's size in a worktree while ccache's own is its default (empty: leave it)")
 
+# How ccache tells compilers apart (its compiler_check setting): on Linux GCC and Clang by make,
+# version, distribution and CPU, every other compiler by its content.
+function(ge_ccache_compiler_check out)
+  set(check content)
+  if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_VERSION
+     AND CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang)$" AND NOT CMAKE_CROSSCOMPILING)
+    cmake_host_system_information(RESULT distro QUERY DISTRIB_ID DISTRIB_VERSION_ID)
+    string(JOIN "-" check "string:${CMAKE_CXX_COMPILER_ID}" "${CMAKE_CXX_COMPILER_VERSION}"
+           ${distro} "${CMAKE_HOST_SYSTEM_PROCESSOR}")
+  endif()
+  set(${out} "${check}" PARENT_SCOPE)
+endfunction()
+
 option(GE_CCACHE "Compile through ccache (or sccache) when one is on PATH" ON)
 
 if(GE_CCACHE AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
@@ -80,14 +93,7 @@ if(GE_CCACHE AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
       execute_process(COMMAND "${GE_CCACHE_PROGRAM}" --version OUTPUT_VARIABLE ge_ccache_out
                       ERROR_QUIET)
       if(ge_ccache_out MATCHES "version ([0-9]+\\.[0-9]+)" AND CMAKE_MATCH_1 VERSION_GREATER_EQUAL 4.8)
-        # GCC's and Clang's versions name a compiler; MSVC's and Apple's are hashed by content.
-        set(ge_compiler_check content)
-        if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_VERSION
-           AND CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang)$" AND NOT CMAKE_CROSSCOMPILING)
-          cmake_host_system_information(RESULT ge_distro QUERY DISTRIB_ID DISTRIB_VERSION_ID)
-          string(JOIN "-" ge_compiler_check "string:${CMAKE_CXX_COMPILER_ID}"
-                 "${CMAKE_CXX_COMPILER_VERSION}" ${ge_distro} "${CMAKE_HOST_SYSTEM_PROCESSOR}")
-        endif()
+        ge_ccache_compiler_check(ge_compiler_check)
         list(APPEND ge_launcher "base_dir=${PROJECT_SOURCE_DIR}"
              "compiler_check=${ge_compiler_check}" "sloppiness=locale")
         if(NOT MSVC)
@@ -105,6 +111,17 @@ if(GE_CCACHE AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
     endif()
     set(CMAKE_CXX_COMPILER_LAUNCHER "${ge_launcher}")
     set(CMAKE_C_COMPILER_LAUNCHER "${ge_launcher}")
+  endif()
+endif()
+# CI's jobs choose a plain `ccache` and set the rest in its environment. On Linux their compiler is
+# named the same way, so a runner image with a repackaged compiler still reads main's caches.
+if(GE_CCACHE AND CMAKE_CXX_COMPILER_LAUNCHER STREQUAL "ccache")
+  ge_ccache_compiler_check(ge_compiler_check)
+  execute_process(COMMAND ccache --version OUTPUT_VARIABLE ge_ccache_out ERROR_QUIET)
+  if(NOT ge_compiler_check STREQUAL "content"
+     AND ge_ccache_out MATCHES "version ([0-9]+\\.[0-9]+)" AND CMAKE_MATCH_1 VERSION_GREATER_EQUAL 4.8)
+    set(CMAKE_CXX_COMPILER_LAUNCHER ccache "compiler_check=${ge_compiler_check}")
+    set(CMAKE_C_COMPILER_LAUNCHER "${CMAKE_CXX_COMPILER_LAUNCHER}")
   endif()
 endif()
 if(CMAKE_CXX_COMPILER_LAUNCHER AND NOT CMAKE_C_COMPILER_LAUNCHER)

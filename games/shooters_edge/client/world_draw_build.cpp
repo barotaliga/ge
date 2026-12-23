@@ -262,6 +262,8 @@ void WorldDrawDeleter::operator()(WorldDraw* w) const { delete w; }
 
 size_t world_listed_models(const WorldDraw& f) { return f.listed; }
 
+std::span<const ge::viewmodel::HeldModel> world_held_set(const WorldDraw& f) { return f.held_set; }
+
 bool remake_world_models(ge::gpu::Device& d, WorldDraw& f, const SearchPath& files,
                          const ModelLoad& models, std::string& error, const GameAdapter& game) {
   if (f.built < kBuildSteps || f.pictured) return false;  // not made yet, or no models of its own
@@ -270,6 +272,7 @@ bool remake_world_models(ge::gpu::Device& d, WorldDraw& f, const SearchPath& fil
   load.cache = f.models_cache;
   load.own_figure = f.own_figure;
   load.own_items = f.own_items;
+  load.own_weapons = f.own_weapons;
   load.memo = f.models_memo.get();                        // only the list's new names are opened
   const std::vector<uint8_t> palette = f.models.palette;  // the read's own (create_models keeps it)
   ModelsRead read = [&] {
@@ -310,6 +313,11 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   frame_gen_show(d, *g_frame_gen, view, target);
 }
 
+void hear_liquids(WorldDraw& w, ge::audio::Synth& synth, float volume) {
+  w.liquid_synth = &synth;
+  w.liquid_volume = volume;
+}
+
 void hear_worlds_on(ge::audio::Synth* synth, const UnderEar* under) {
   g_ear = synth;
   g_under = under;
@@ -331,6 +339,7 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   f->models_cache = read->models_cache;
   f->own_figure = read->own_figure;
   f->own_items = read->own_items;
+  f->own_weapons = read->own_weapons;
   f->models_memo = std::move(read->models_memo);
   f->listed = read->listed;
   f->fog = ge::brush::map_fog(f->scene.map);
@@ -340,7 +349,7 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   f->dark = read->dark;
   f->top_y = read->top_y;
   f->format = format;
-  f->weapons = weapons;
+  f->weapons = f->held_set = weapons;
   // The classic look under vid_ref gl: the held weapons' skins raised to the 3D-card renderer's
   // gamma, as the world's textures and its models' skins are (world_draw_read.cpp).
   {
@@ -452,8 +461,11 @@ std::vector<gr::Particle> world_particles(ge::gpu::Device& d, const WorldDraw& w
 }
 
 void resize_world(ge::gpu::Device& d, WorldDraw& f, uint32_t width, uint32_t height) {
-  f.out_w = std::max(1u, width);
-  f.out_h = std::max(1u, height);
+  width = std::max(1u, width);
+  height = std::max(1u, height);
+  if (f.out_w == width && f.out_h == height) return;
+  f.out_w = width;
+  f.out_h = height;
   make_targets(d, f);
 }
 
@@ -487,7 +499,8 @@ bool world_stale(const WorldDraw& f) {
   const look::Picture& a = f.made;
   const look::Picture& b = *f.picture;
   const bool by_materials = f.materials && materials_map(*f.materials);
-  return a.ce.textures != b.ce.textures || a.ce.models != b.ce.models ||
+  return a.ce.textures != b.ce.textures || (b.ce.textures && a.ce.upscaler != b.ce.upscaler) ||
+         a.ce.models != b.ce.models ||
          // The classic look's skins, sprites and wall mips are read as the 3D card held them.
          (look::look_of(b) == look::Look::classic &&
           look::read_for_gl(a) != look::read_for_gl(b)) ||
@@ -497,7 +510,7 @@ bool world_stale(const WorldDraw& f) {
          ((b.light_sources > 0 || b.light_accents > 0) &&
           (look::look_of(a) == look::Look::classic) != (look::look_of(b) == look::Look::classic)) ||
          a.bloom != b.bloom || a.far_land != b.far_land || a.player_model != b.player_model ||
-         a.item_models != b.item_models ||
+         a.weapon_models != b.weapon_models || a.item_models != b.item_models ||
          // A 46 map's light is made grey as its materials are read (r_colored_lights).
          (by_materials && look::lights_coloured(a, ge::brush::Family::v46) !=
                               look::lights_coloured(b, ge::brush::Family::v46)) ||

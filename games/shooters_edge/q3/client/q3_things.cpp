@@ -249,6 +249,8 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   lights_.clear();
   casters_.clear();
   thing_casters_.clear();
+  touches_.clear();
+  strikes_.clear();
   cast_.clear();
   stood_in_ = false;
   own_muzzle_ = {};
@@ -329,7 +331,9 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
     *f.fx->own_head = {};
     head_of(f.fx->has_own ? f.fx->own.entity : 0, *f.fx->own_head);
   }
-  return {list_.placed(), lights_, casters_};
+  effects_.touches(touches_);
+  q3_strikes(*scene, strikes_);
+  return {list_.placed(), lights_, casters_, touches_, strikes_};
 }
 
 const Q3Scene* Q3Things::with_own_shots(const ThingsFrame& f, const Q3Scene& scene) {

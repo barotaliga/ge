@@ -62,6 +62,7 @@
 #include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo_sound.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/gpu_busy.hpp"
 #include "shooters_edge/client/picture_files.hpp"
@@ -116,8 +117,9 @@ struct WorldDraw {
   // reads the grown list the same way.
   std::filesystem::path models_cache;
   const ge::classic::OwnFigure* own_figure = nullptr;  // r_player_model's, as the models were read
-  const ge::classic::OwnItems* own_items = nullptr;    // r_item_models', the same
-  std::unique_ptr<ModelMemo> models_memo;              // the files the models were read from, kept
+  const ge::classic::OwnWeapons* own_weapons = nullptr;  // r_weapon_models's, the same
+  const ge::classic::OwnItems* own_items = nullptr;      // r_item_models', the same
+  std::unique_ptr<ModelMemo> models_memo;  // the files the models were read from, kept
   size_t listed = 0;  // the server's model list's length the models were read for
   ba::BspDraw bsp;
   gr::FarLand far;  // the land round the map, seen through its sky faces (r_farland)
@@ -130,10 +132,8 @@ struct WorldDraw {
   const gr::FarLandKind* far_later = nullptr;
   gr::FarSite far_later_site;
   ba::SkyPick sky;
-  ba::SkyPick night;  // the map's own classic night, for an sv_hour after dusk (bsp_sky.hpp)
-  bool dark = false;  // its sky texture is dark: the map is seen under its night (dark_sky)
-  bool grade_software = true;  // vid_ref soft as the classic grade was last made
-  ge::brush::MapFog fog;       // the map's own fog (its worldspawn's `fog` and `skyfog`)
+  ba::SkyPick night;      // the map's own classic night, for an sv_hour after dusk (bsp_sky.hpp)
+  ge::brush::MapFog fog;  // the map's own fog (its worldspawn's `fog` and `skyfog`)
   double liquid_alpha[4] = {-1, -1, -1, -1};  // the map's own `wateralpha` and kin (-1: none)
   double top_y = 0;  // the map's highest point, m: the clouds stand over it
   ge::gpu::PipelineSet pipelines;
@@ -162,7 +162,9 @@ struct WorldDraw {
   gr::Bloom bloom;
   // The scene kept a frame for the faces' reflections (r_reflections), and the last frame's camera
   // its march steps through.
-  gr::Ao ao;  // the contact shade (r_ao): its passes run only while it is on
+  gr::Ao ao;          // the contact shade (r_ao): its passes run only while it is on
+  bool dark = false;  // the map's sky texture is dark: it is seen under its night (dark_sky)
+  bool grade_software = true;  // vid_ref soft as the classic grade was last made
   // The map's areas of fog (r_fog_areas, brush/app/bsp_fog.hpp): the froxel volume, made with the
   // modern passes, and the map's volumes (its placed ones, its fog brushes, the haze over its lava
   // and slime), read on the first frame that draws them.
@@ -171,6 +173,7 @@ struct WorldDraw {
   gr::MirrorKeep mirror_kept = gr::MirrorKeep::none;  // what the last frame kept (`mirror`)
   double area_fog_gain = 1;  // the hour's gain on the liquids' hazes they were read at
   int area_fog_liquids = 0;  // the lava and slime switches the volumes were read with (bits 1, 2)
+  float liquid_volume = kDemoVolume;  // hear_liquids's
   std::vector<gr::FogVolume> area_fogs;
   ba::HazeLids area_fog_lids;  // area_fogs as drawn: lowered under the doors over them
   // The scene kept for the next frame's reflections, at the size `mirror_size` says, and group 0
@@ -226,7 +229,6 @@ struct WorldDraw {
   WorldModels models;
   std::vector<ba::Mover> movers;  // this frame's (place_brushes)
   gr::HeldModels held;
-  bool has_held = false;
   ge::viewmodel::Placement last_place;                 // the weapon's placement a frame ago
   std::vector<ge::viewmodel::PointLight> held_lights;  // the lights on it this frame
   // How much of each map light (Scene::lights) the gun saw last frame, 0..1, -1 not asked
@@ -234,7 +236,10 @@ struct WorldDraw {
   std::vector<float> held_sight;
   double held_sight_t = -1;
   RoomEar ear;  // the room round the listener on the synth (s_acoustics)
+  ge::audio::Synth* liquid_synth = nullptr;  // hear_liquids's (null: the rooms' own)
+  bool has_held = false;
   bool held_fresh = true;
+  bool held_room = false;   // whether the held weapon reflects the room's cube (`room`)
   bool own_sky = false;     // the view's sky as the caller dressed it (the title's)
   bool from_above = false;  // the level seen from above (the live map's fly-down)
   // MetalFX's side device was asked for (the first targets that want it), and came up; the targets
@@ -258,6 +263,7 @@ struct WorldDraw {
   int warm_cubes = -1;  // a warm-up frame's cube budget (warm_world); -1: a frame shown
   wgpu::TextureFormat format = wgpu::TextureFormat::Undefined;
   std::span<const ge::viewmodel::HeldModel> weapons;
+  std::span<const ge::viewmodel::HeldModel> held_set;  // as given (world_held_set)
   // The held weapons with their skins raised to the 3D-card renderer's gamma (the classic look
   // under vid_ref gl), `weapons` then pointing here.
   std::vector<ge::viewmodel::HeldModel> gl_weapons;
@@ -282,8 +288,9 @@ struct WorldRead {
   MaterialsReadPtr materials;   // a 46 map's (world_materials.hpp)
   ModelsRead models;
   std::filesystem::path models_cache;  // the models' enhanced cache (ModelLoad::cache), or empty
-  const ge::classic::OwnFigure* own_figure = nullptr;  // ModelLoad::own_figure
-  const ge::classic::OwnItems* own_items = nullptr;    // ModelLoad::own_items
+  const ge::classic::OwnFigure* own_figure = nullptr;    // ModelLoad::own_figure
+  const ge::classic::OwnItems* own_items = nullptr;      // ModelLoad::own_items
+  const ge::classic::OwnWeapons* own_weapons = nullptr;  // ModelLoad::own_weapons
   std::unique_ptr<ModelMemo> models_memo;  // what the models' read opened (ModelLoad::memo)
   size_t listed = 0;  // the server's model list's length its models were read for
   // The far land (r_farland: render/far_land.hpp), its mesh built on a thread of its own beside

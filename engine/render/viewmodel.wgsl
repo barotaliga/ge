@@ -50,6 +50,8 @@ struct HeldDraw {
   liquid_veil: vec4f,  // the water's own light (the held unit); the bend
   liquid_through: vec4f,  // the share of each colour the surface lets through; the shimmer
   liquid_at: vec4f,       // the eye's x and z within a metre; 0; 0
+  moved: vec4f,       // the game's set move of the gun (view, m), which an anchored vertex stays out of
+  last_moved: vec4f,  // a frame ago
 }
 
 @group(1) @binding(0) var<storage, read> models: array<HeldModel>;
@@ -107,10 +109,11 @@ fn held_vertex(vid: u32, k: u32) -> VertexOut {
   let pos = mix(vertices[va].xyz, vertices[vb].xyz, share);
   let nb = mix(vertices[va + 1u].xyz, vertices[vb + 1u].xyz, share);
   var out: VertexOut;
-  out.view = place(d.now, pos, 1.0);
-  out.last_view = place(d.last, pos, 1.0);
+  let attr = attrs[m.at.w + idx];  // w: the anchor (viewmodel::HeldModel::anchor)
+  out.view = place(d.now, pos, 1.0) - d.moved.xyz * attr.w;
+  out.last_view = place(d.last, pos, 1.0) - d.last_moved.xyz * attr.w;
   out.normal = place(d.now, nb / max(length(nb), 1e-6), 0.0);
-  out.attr = attrs[m.at.w + idx].xyz;
+  out.attr = attr.xyz;
   out.draw = k;
   out.held = pos;
   // The gun's own lens and the frame's jitter; depth near / z (reversed, infinite far), which the

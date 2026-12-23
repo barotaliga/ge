@@ -16,6 +16,7 @@
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_missiles.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_past.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_strikes.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_tools.hpp"
 
@@ -30,14 +31,16 @@ struct Aim {
   sh::ViewAxes way;
 };
 
+// A round leaves the leaning eye, in whole units.
 Aim aim_of(const RtcwGameRules& r, int32_t slot, bool scoped) {
   const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   const sh::Vec3f view{ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]};
-  const sh::Vec3f swayed = scoped ? gc::rtcw_sp_sway(view, ps.aim_spread, r.game.level_time) : view;
+  const sh::Vec3f swayed =
+      scoped ? gc::rtcw_sp_sway(view, r.aim_was[size_t(slot)], r.game.level_time) : view;
   const float(&at)[3] = r.game.ents[size_t(slot)].s.pos.base;
-  const sh::Vec3f leant = sh::angle_vectors(view).right * ps.lean;
-  return {sh::Vec3f{at[0], at[1], at[2] + float(ps.view_height)} + leant,
-          sh::angle_vectors(swayed)};
+  const sh::Vec3f eye = sh::Vec3f{at[0], at[1], at[2] + float(ps.view_height)} +
+                        sh::angle_vectors(view).right * ps.lean;
+  return {{std::trunc(eye.x), std::trunc(eye.y), std::trunc(eye.z)}, sh::angle_vectors(swayed)};
 }
 
 RtcwTrace trace(const RtcwGameRules& r, sh::Vec3f from, sh::Vec3f to, int32_t past) {
@@ -62,6 +65,7 @@ void round_marked(RtcwGameRules& r, int32_t slot, sh::Vec3f along, const RtcwTra
   sh::Vec3f thrown = along - met.normal * (2 * sh::dot(along, met.normal));
   sh::normalize(thrown);
   told.s.event_parm = way_byte(thrown);
+  told.s.other_entity2 = gc::kRtcwEntityNone;
 }
 
 void shoot(RtcwGameRules& r, int32_t slot, const gc::RtcwGun& gun) {
@@ -71,7 +75,8 @@ void shoot(RtcwGameRules& r, int32_t slot, const gc::RtcwGun& gun) {
   const Aim aim = aim_of(r, slot, gun.scoped);
   // A scoped round strays only as its scope sways, and carries twice as far.
   const float reach = gun.scoped ? 2 * gc::kRtcwShotReach : gc::kRtcwShotReach;
-  const float stray = gun.scoped ? 0 : gun.stray * gc::rtcw_mp_shake(gun, ps.aim_spread, in_air);
+  const float stray =
+      gun.scoped ? 0 : gun.stray * gc::rtcw_mp_shake(gun, r.aim_was[size_t(slot)], in_air);
   const auto across = float(ge::core::range(r.dice, -1, 1));
   const auto up = float(ge::core::range(r.dice, -1, 1));
   const sh::Vec3f end = aim.eye + aim.way.forward * reach + aim.way.right * (across * stray) +
@@ -80,10 +85,10 @@ void shoot(RtcwGameRules& r, int32_t slot, const gc::RtcwGun& gun) {
   sh::Vec3f from = aim.eye;
   int32_t past = slot;
   for (int pane = 0; pane < kMostPanes; ++pane) {
-    const RtcwTrace met = trace(r, from, end, past);
-    if (met.fraction >= 1) return;
+    const RtcwTrace met = rtcw_match_round_met(r, slot, from, end, past);
+    // A round into the sky or into nothing is told too: its streak is seen.
     const sh::Vec3f at = gc::rtcw_shot_mark(met.end, from);
-    if ((met.surface_flags & kNoMarks) == 0) round_marked(r, slot, aim.way.forward, met, at);
+    round_marked(r, slot, aim.way.forward, met, at);
     if (rtcw_is_body(r, met.entity)) {
       rtcw_match_harm(r, {.target = met.entity,
                           .attacker = slot,
@@ -93,7 +98,9 @@ void shoot(RtcwGameRules& r, int32_t slot, const gc::RtcwGun& gun) {
                           .cause = cause});
       return;
     }
-    if (!rtcw_break_harm(r, met.entity, slot, gun.damage, cause) || !rtcw_is_broken(r, met.entity))
+    // It goes on through what it breaks, and through what the next like it would.
+    if (!rtcw_break_harm(r, met.entity, slot, gun.damage, cause) ||
+        !rtcw_break_nearly(r, met.entity, gun.damage))
       return;
     past = met.entity;
     from = at;
@@ -103,7 +110,9 @@ void shoot(RtcwGameRules& r, int32_t slot, const gc::RtcwGun& gun) {
 void stab(RtcwGameRules& r, int32_t slot, const gc::RtcwGun& gun) {
   constexpr float kAside = 6, kBelow = 4, kBehind = 0.9f;
   constexpr int32_t kMostLuck = 4;
-  const Aim aim = aim_of(r, slot, false);
+  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  const Aim aim{r.game.ents[size_t(slot)].r.origin + sh::Vec3f{0, 0, float(ps.view_height)},
+                sh::angle_vectors({ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]})};
   const sh::Vec3f hand = aim.eye + aim.way.right * kAside - aim.way.up * kBelow;
   const sh::Vec3f from{std::trunc(hand.x), std::trunc(hand.y), std::trunc(hand.z)};
   const RtcwTrace met = trace(r, from, from + aim.way.forward * gc::kRtcwKnifeReach, slot);
@@ -126,7 +135,8 @@ void stab(RtcwGameRules& r, int32_t slot, const gc::RtcwGun& gun) {
                       .attacker = slot,
                       .at = met.end,
                       .damage = gc::rtcw_mp_knife_damage(behind, luck),
-                      .cause = behind ? gc::kRtcwMpDeathKnifeBehind : gc::kRtcwMpDeathKnife});
+                      .cause = behind ? gc::kRtcwMpDeathKnifeBehind : gc::kRtcwMpDeathKnife,
+                      .staggers = true});
 }
 
 // The venom gun's streaks, which each client strays by the same number.
@@ -147,6 +157,10 @@ void streaks_told(RtcwGameRules& r, int32_t slot) {
 void rtcw_match_fire(RtcwGameRules& r, int32_t slot) {
   if (rtcw_match_call_artillery(r, slot) || rtcw_match_use_tool(r, slot)) return;
   const int32_t weapon = r.game.clients[size_t(slot)].weapon;
+  if (weapon == gc::kRtcwMpWeaponFlamethrower) {
+    rtcw_match_flames_fire(r, slot);
+    return;
+  }
   const gc::RtcwGun* gun = gc::rtcw_mp_gun(weapon);
   if (!gun) {
     if (!rtcw_match_launch(r, slot)) rtcw_match_throw_pack(r, slot);

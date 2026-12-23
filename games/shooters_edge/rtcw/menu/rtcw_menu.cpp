@@ -202,6 +202,16 @@ constexpr Entry kRows[] = {
      .max = 1,
      .step = 0.1},
     {.page = "view",
+     .id = "viewsize",
+     .text = "VIEW SIZE",
+     .kind = ItemKind::slider,
+     .hint = "How much of the screen the view fills.",
+     .needs = "viewsize",
+     .target = Target::client,
+     .min = 30,
+     .max = 100,
+     .step = 10},
+    {.page = "view",
      .id = "cg_autoswitch",
      .text = "AUTOSWITCH",
      .kind = ItemKind::choice,
@@ -289,11 +299,11 @@ constexpr Entry kViewDoor{.page = "options",
                           .hint = "The hints, the crosshair, the status bar and the weapon keys.",
                           .opens = "view"};
 
-// A shared row with no place here: the root's own, the status bars and the renderer the older games
-// choose between.
+// A shared row with no place here: the root's own, the status bars (their size with them) and the
+// renderer the older games choose between.
 bool left_out(const Entry& e) {
   return e.page == "main" || e.page == "single" || e.page == "host" || e.id.starts_with("hud_") ||
-         e.id == "vid_ref";
+         e.id == "vid_ref" || (e.page == "options" && e.id == "viewsize");
 }
 
 // The strip's first two words are a match's or the campaign's.
@@ -400,6 +410,19 @@ bool act(const Host& host, ge::ui::Menu& menu, const ge::ui::MenuEvent& e) {
 constexpr std::string_view kSlots[] = {"quicksave", "s0", "s1", "s2", "s3",  "s4", "s5",
                                        "s6",        "s7", "s8", "s9", "s10", "s11"};
 
+// A save's picture is its mission's (server/rtcw_save.cpp writes the line).
+std::vector<std::string> pictures_of(std::string_view /*slot*/, std::string_view line) {
+  constexpr std::string_view kWord = "Mission ";
+  const std::string folder = "levelshots/episodeshots/e";
+  std::vector<std::string> out;
+  if (line.starts_with(kWord)) {
+    line.remove_prefix(kWord.size());
+    out.push_back(folder + std::string(line.substr(0, line.find(':'))));
+  }
+  out.push_back(folder + "_unknown");
+  return out;
+}
+
 // One click for all it does, as its menus have.
 constexpr std::string_view kClick = "misc/menu2.wav";
 constexpr MenuSoundNames kSounds{
@@ -445,6 +468,7 @@ const MenuTable& rtcw_menu() {
     t.look = &rtcw_look();
     t.controls = kKeys;
     t.sounds = &kSounds;
+    t.save_pictures = pictures_of;
     t.fill = fill;
     t.act = act;
     return t;

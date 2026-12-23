@@ -23,6 +23,7 @@
 #include "shooters_edge/rtcw/client/rtcw_demo_play_internal.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
 #include "shooters_edge/rtcw/client/rtcw_sky_haze.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_fire.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
@@ -239,7 +240,7 @@ void list_hums(DemoState& s, const Play& p, const RtcwEffectsTold& told) {
   constexpr int32_t kOldMs = 1000, kNumbers = 256;
   if (std::abs(p.time_ms - told.hums_ms) > kOldMs) return;
   for (const RtcwEffectHum& hum : told.hums) {
-    DemoEntity& x = s.entities[s.entities.size() - 3 - size_t(hum.cause % kNumbers)];
+    DemoEntity& x = s.entities[size_t(gc::kRtcwMaxEntities) - 3 - size_t(hum.cause % kNumbers)];
     if (x.present) continue;
     x.origin = {hum.at[0], hum.at[1], hum.at[2]};
     x.loop = listed_sound(s, hum.name);
@@ -463,6 +464,45 @@ void view_fog_now(RtcwDemoView& v) {
   rtcw_haze_clouds(*v.map->sight, eye, v.fog);
 }
 
+// What the guns sound like as long as they are held or fire: each loop on a slot past the
+// snapshot's entities.
+void guns_heard(DemoState& s, Play& p, const RtcwDemoView& v) {
+  constexpr float kEyes = 40, kLoudest = 255;
+  std::vector<RtcwGunHolder> who;
+  for (const Entity& e : v.entities) {
+    const bool body = e.type == gc::kRtcwTypePlayer;
+    if (!body && e.type != gc::kRtcwTypeFireTrap && e.type != gc::kRtcwTypeFireEmitter) continue;
+    RtcwGunHolder& g = who.emplace_back(RtcwGunHolder{
+        .told = &e, .weapon = body ? weapon_of(p.release, e.weapon) : 0, .body = body});
+    float at[3], turn[3];
+    place_at(e, v.time_ms, at, turn);
+    std::ranges::copy(at, g.at.begin());
+    std::ranges::copy(turn, g.angles.begin());
+    if (body) g.at[2] += kEyes;
+  }
+  step_rtcw_gun_voices(p.gun_voices, who, v.time_ms, p.rng);
+  for (size_t n = 0; n < kRtcwGunLoops; ++n) {
+    DemoEntity& x = s.entities[size_t(gc::kRtcwMaxEntities) + n];
+    x = {};
+    const RtcwGunLoop& l = p.gun_voices.seats[n];
+    if (l.file.empty()) continue;
+    x.origin = {l.at[0], l.at[1], l.at[2]};
+    x.loop = listed_sound(s, l.file);
+    x.loop_volume = int(l.volume * kLoudest);
+    x.present = x.own_drawn = true;
+  }
+  for (const RtcwGunCue& c : p.gun_voices.cues) {
+    const bool own = c.entity >= 0;
+    const auto e = std::ranges::find(v.entities, c.entity, &Entity::number);
+    // The player's own barrels are heard with its other sounds (rtcw_own_sounds.hpp).
+    if (own && (e == v.entities.end() || c.entity == v.player.client)) continue;
+    Happened h{.who = own ? &*e : &p.own};
+    std::ranges::copy(c.at, std::begin(h.at));
+    start_sound(s, p, c.name, RtcwChannel::kWeapon,
+                own ? RtcwCueFrom::kEntity : RtcwCueFrom::kPlace, h);
+  }
+}
+
 void read_shot(DemoState& s, Play& p, const Shot& shot) {
   const int32_t frame_ms = p.time_ms > 0 ? shot.time_ms - p.time_ms : kFirstFrameMs;
   p.time_ms = shot.time_ms;
@@ -517,6 +557,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   view->player = copy;
   rtcw_scene(*p.book, scene_ask(*view, p.time_ms, 1), &view->scene);
   list_entities(s, p, *view);
+  guns_heard(s, p, *view);
   list_hums(s, p, effects);
 
   look(s, p, *view, std::max(frame_ms, 0));
@@ -652,7 +693,11 @@ std::string rtcw_play_greeting(std::string_view map) {
 
 void rtcw_play_starts() { ++shared_starts(); }
 
-bool rtcw_play_reads(std::span<const uint8_t> bytes) { return release_of(bytes).has_value(); }
+bool rtcw_play_open(std::span<const uint8_t> bytes, Demo& d) {
+  const std::optional<gc::RtcwRelease> release = release_of(bytes);
+  if (release) rtcw_play_begin(d, *release);
+  return release.has_value();
+}
 
 void rtcw_play_begin(Demo& d, gc::RtcwRelease release) {
   auto p = std::make_unique<Play>();
@@ -669,6 +714,13 @@ void rtcw_play_begin(Demo& d, gc::RtcwRelease release) {
 
 void rtcw_play_begin(Demo& d) {
   rtcw_play_begin(d, release_of(d.bytes).value_or(gc::RtcwRelease::kSingle));
+}
+
+int32_t rtcw_play_level(const Demo& d) {
+  const auto* p = dynamic_cast<const Play*>(d.module_state.state.get());
+  if (p == nullptr || !p->texts) return 0;
+  constexpr size_t kTextSystem = 1;
+  return g3::packet_number(g3::packet_info_value((*p->texts)[kTextSystem], "sv_serverid"));
 }
 
 DemoRead rtcw_play_next(Demo& d, std::string& error) {
@@ -764,6 +816,7 @@ void rtcw_view_between(const DemoModuleView& from, const DemoModuleView& to, flo
   const auto& b = static_cast<const RtcwDemoView&>(to);
   RtcwDemoView& out = own_copy(drawn, b);
   if (!out.book || a.time_ms > b.time_ms) return;
+  constexpr int32_t kPlayers = 64;  // the numbers of theirs
   // Both lists are in the order of the entities' numbers but for the player's own, the last.
   size_t at = 0;
   for (Entity& e : out.entities) {
@@ -772,7 +825,11 @@ void rtcw_view_between(const DemoModuleView& from, const DemoModuleView& to, flo
     if (at >= a.entities.size() || a.entities[at].number != e.number) continue;
     const Entity& was = a.entities[at];
     if (((was.flags ^ e.flags) & kJumpedBit) != 0) continue;
-    glide(e.pos, was.pos, f, false);
+    gc::RtcwTrajectory from_there = was.pos;
+    if (e.number < kPlayers && e.pos.kind == gc::kRtcwTrLinearStop &&
+        was.pos.kind == gc::kRtcwTrLinearStop)  // a player told with its way ahead
+      e.pos.kind = from_there.kind = gc::kRtcwTrInterpolate;
+    glide(e.pos, from_there, f, false);
     glide(e.apos, was.apos, f, true);
   }
   // What the hands do is the earlier frame's until the later one is reached.

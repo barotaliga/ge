@@ -45,6 +45,7 @@ struct RtcwBlow {
   int32_t inflictor = -1;  // the missile that struck or burst, -1 when the attacker did itself
   bool through = false;    // the round came through another body
   bool blast = false;      // an explosion's, or a rocket's own: it may blow the body apart
+  bool staggers = false;   // multiplayer: it holds the body's step back without driving it
 };
 
 // What a client's body took this frame, for its screen to show.

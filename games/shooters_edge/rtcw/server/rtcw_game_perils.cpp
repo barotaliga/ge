@@ -19,6 +19,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_flames.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 
 namespace shooters_edge::server {
@@ -157,7 +158,7 @@ void scald(RtcwGameRules& r, int32_t slot, bool suited) {
   rtcw_harm(r, {.target = slot,
                 .damage = kByDepth * p.depth,
                 .cause = cause_of(r, gc::kRtcwDeathLava, gc::kRtcwMpDeathLava)});
-  cry(r, slot, "sound/world/hurt_me.wav");
+  if (r.game.single()) cry(r, slot, "sound/world/hurt_me.wav");
   // The player's own cry sets when it next hurts; nothing shows a character's wounds.
   if (is_cast(r, slot)) w.quiet_until = now + kAgainMs;
 }
@@ -180,6 +181,7 @@ void land(RtcwGameRules& r, int32_t slot, const Fall& fall, bool slick) {
     ps.move_flags |= gc::kRtcwFlagTimeKnockback;
     std::fill(std::begin(ps.velocity), std::end(ps.velocity), 0.0f);
   }
+  if (!r.game.single() && (r.set.play_flags & kRtcwPlaySoftFalls) != 0) return;
   r.wounds[size_t(slot)].quiet_until = r.game.level_time + kQuietMs;
   rtcw_harm(r, {.target = slot,
                 .damage = fall.harm,
@@ -214,21 +216,14 @@ void rtcw_peril_moved(RtcwGameRules& r, int32_t slot, int32_t depth, int32_t liq
   }
 }
 
-bool rtcw_peril_told(RtcwGameRules& r, const std::vector<std::string_view>& words) {
-  if (!r.game.single() || words.size() != 4 || !ge::gen3::same_word(words[0], "cld")) return false;
-  int32_t slot = 0, by = 0, what = 0;
-  if (!number_in(words[1], kRtcwGameClients - 1, slot) ||
-      !number_in(words[2], gc::kRtcwEntityWorld, by) ||
-      !number_in(words[3], int32_t(RtcwPerilTold::kFlame), what) || !rtcw_is_body(r, slot))
-    return false;
-
+void rtcw_peril_met(RtcwGameRules& r, int32_t slot, int32_t by, RtcwPerilTold what) {
   RtcwBlow blow{.target = slot, .attacker = by, .at = r.game.ents[size_t(slot)].r.origin};
   const auto some = [&](int32_t least, int32_t most) {
     return ge::core::int_in(r.dice, least, most);
   };
   sh::Vec3f away = blow.at - r.game.ents[size_t(by)].r.origin;
   sh::normalize(away);
-  switch (RtcwPerilTold(what)) {
+  switch (what) {
     case RtcwPerilTold::kDebris:
       blow.damage = some(3, 5);
       blow.cause = gc::kRtcwDeathExplosive;
@@ -243,18 +238,27 @@ bool rtcw_peril_told(RtcwGameRules& r, const std::vector<std::string_view>& word
       blow.cause = gc::kRtcwDeathLightning;
       break;
     case RtcwPerilTold::kTesla:
-      if (lightning_proof(who_is(r, slot))) return true;
+      if (lightning_proof(who_is(r, slot))) return;
       blow.damage = is_cast(r, by) ? 4 : 8;
       blow.way = away;
       blow.cause = gc::kRtcwDeathLightning;
       break;
     case RtcwPerilTold::kFlame:
       lick(r, slot, by);
-      return true;
-    default:
-      return false;
+      return;
   }
   rtcw_harm(r, blow);
+}
+
+bool rtcw_peril_told(RtcwGameRules& r, const std::vector<std::string_view>& words) {
+  if (!r.game.single() || words.size() != 4 || !ge::gen3::same_word(words[0], "cld")) return false;
+  int32_t slot = 0, by = 0, what = 0;
+  if (!number_in(words[1], kRtcwGameClients - 1, slot) ||
+      !number_in(words[2], gc::kRtcwEntityWorld, by) ||
+      !number_in(words[3], int32_t(RtcwPerilTold::kFlame), what) || what == 0 ||
+      !rtcw_is_body(r, slot))
+    return false;
+  rtcw_peril_met(r, slot, by, RtcwPerilTold(what));
   return true;
 }
 
@@ -265,7 +269,7 @@ void rtcw_perils_frame(RtcwGameRules& r) {
         r.game.clients[size_t(slot)].powerups[gc::kRtcwPowerBattlesuit] > r.game.level_time;
     drown(r, slot, suited);
     scald(r, slot, suited);
-    burn(r, slot);
+    r.game.single() ? burn(r, slot) : rtcw_match_burn(r, slot);
   }
 }
 

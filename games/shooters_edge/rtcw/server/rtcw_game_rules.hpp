@@ -65,6 +65,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_devices.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_doors.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_dressing.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_fires.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_furniture.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_items.hpp"
@@ -80,6 +81,9 @@
 
 namespace shooters_edge::server {
 
+// What a match leaves out, by the bits of `dmflags`.
+inline constexpr int32_t kRtcwPlaySoftFalls = 8, kRtcwPlaySilent = 32, kRtcwPlayNoClips = 64;
+
 struct RtcwRulesSettings {
   gc::RtcwRelease release = gc::RtcwRelease::kSingle;
   int32_t game_type = gc::kRtcwGameSingle;
@@ -91,6 +95,18 @@ struct RtcwRulesSettings {
   // how many bodies a player has in all (0: no end), and a fight with knives alone.
   std::array<int32_t, 2> wave_ms{30000, 30000};
   int32_t most_lives = 0;
+  // The same for each side alone, in its place where either is set.
+  std::array<int32_t, 2> side_lives{};
+  // Who is let in, and who is removed (rtcw_match_gate.hpp): the addresses kept out (or, with
+  // `bans_shut_out` off, the only ones let in), the password, whether one whose lives ran out may
+  // not come back as a new player, and the seconds a player may do nothing for (0: no end).
+  std::string bans, password;
+  bool bans_shut_out = true, lives_once = true;
+  int32_t idle_s = 0;
+  // The seconds the fallen may lie waiting for a medic (0: until they ask to go), how many may be
+  // on the two sides together (0: any number), and the line a joining player reads.
+  int32_t force_limbo_s = 0, most_fighting = 0;
+  std::string motd, web_page;
   // The minutes a round lasts where the map's script sets none (0: no end); the server's own, in
   // place of the script's (0: the script's), as for the seconds between waves.
   double time_limit = 0;
@@ -98,6 +114,17 @@ struct RtcwRulesSettings {
   std::array<int32_t, 2> own_wave_s{};
   bool knives_only = false;
   bool friendly_fire = true;  // a teammate's blows hurt
+  // How bodies move and are moved: the running speed, what they fall at (0: as the map says), and
+  // how hard blows drive them, 1000 the usual; harmless falls, silent steps, guns without clips;
+  // moves cut into steps of `step_ms` where they are cut at all.
+  int32_t run_speed = gc::kRtcwDefaultSpeed, own_gravity = 0, knockback = 1000;
+  int32_t play_flags = 0;  // kRtcwPlay*
+  bool cuts_moves = false;
+  int32_t step_ms = 8;
+  // The revived are up at once, and guarded for `quick_guard_ms` (rtcw_match_revive).
+  int32_t quick_revival = 0, quick_guard_ms = 1000;
+  bool aims_at_seen = false;  // rounds meet the others where the shooter saw them
+  bool swaps_always = false;  // a stopwatch's sides change places at every start
   // The match's stages (rtcw_match_stage.hpp): the seconds a warmup counts (below 0: a match is
   // fought at once), and whether players keep their sides through a match, which then waits for
   // `least_players`.
@@ -113,6 +140,9 @@ struct RtcwRulesSettings {
   // whether the server's log keeps what is said.
   int32_t voice_calls = 4;
   bool keeps_talk = false;
+  // The match's log (rtcw_match_log.hpp) is written, and each step of the map's script printed.
+  bool keeps_log = false, tells_scripts = false;
+  bool smooth_others = true;  // clients are told how the others move, not only where they are
   // How long each class's charge bar takes to fill.
   int32_t soldier_charge_ms = 20000, medic_charge_ms = 45000, engineer_charge_ms = 30000,
           lieutenant_charge_ms = 40000;
@@ -132,6 +162,16 @@ struct RtcwRulesSettings {
   RtcwLuggage carried;
   int64_t started_unix = 0;
 };
+
+// The length every move of a match is cut into; 0: none.
+inline int32_t rtcw_step_of(const RtcwRulesSettings& set) {
+  return set.release == gc::RtcwRelease::kMulti && set.cuts_moves ? set.step_ms : 0;
+}
+
+// Whether players have only so many lives.
+inline bool rtcw_lives_counted(const RtcwRulesSettings& set) {
+  return set.most_lives > 0 || set.side_lives[0] > 0 || set.side_lives[1] > 0;
+}
 
 // A save the level made of itself (rtcw_opening.hpp), and the slot it is for.
 struct RtcwOwnSave {
@@ -209,6 +249,9 @@ struct RtcwGameRules {
   // campaign fills `campaign.cast_commands`; the frame runs them through the player's move).
   std::array<gc::RtcwMoveKeep, kRtcwGameClients> cast_keep{};
   std::array<gc::RtcwCommand, kRtcwGameClients> cast_last{};
+  // How unsteady each player's aim was as its last move began: a shot goes by this, its own kick
+  // unsettles only the next.
+  std::array<int32_t, kRtcwGameClients> aim_was{};
   // The campaign's cast each slot's move state belongs to: a slot seated anew starts afresh.
   std::array<int32_t, kRtcwGameClients> cast_owner = [] {
     std::array<int32_t, kRtcwGameClients> none{};
@@ -234,7 +277,8 @@ struct RtcwGameRules {
   // Single player: what each client's body took this frame, and the events told at places.
   std::array<RtcwWounds, kRtcwGameClients> wounds{};
   std::array<RtcwPeril, kRtcwGameClients> perils{};  // single player: fire, air and depth
-  std::vector<RtcwCrush> crushed;                    // single player: by the movers of this frame
+  RtcwFires fires;                 // single player: the flames in the air and whom they met
+  std::vector<RtcwCrush> crushed;  // single player: by the movers of this frame
   std::vector<RtcwTold> told;
   std::vector<int32_t> speaking;  // things that are no body and said something, until hushed
   std::vector<RtcwMissileInAir> missiles;  // single player: the charges thrown and launched

@@ -25,6 +25,7 @@
 // ge:summary Visible weapons: the vwep list and index, the fixed list, stand-ins from the pack
 // ge:keywords vwep visible-weapons view-weapons carried-weapon vw_index vwplayer w_axe w_shot
 // ge:keywords read_vwep_line vwep_path stand-in cut-out figure-parts pickup-model g_rock
+// ge:keywords carry_weapon carry_axe held-points
 // ge:keywords r_drawvweps cl_novweps cl_vwep death-frames multiview
 // ge:skill classic morph
 // ge:test tests/classic_vweps_test.cpp
@@ -81,5 +82,21 @@ using OpenModel = std::function<bool(std::string_view path, morph::Model& out)>;
 // the pickup's), so its enhanced copies are its too.
 bool vwep_stand_in(std::string_view path, const morph::Model& figure, const FigureParts& parts,
                    const OpenModel& open, morph::Model& out, std::string* skin_of = nullptr);
+
+// A weapon of our own whose maker says where it is held (own_weapons.hpp), in its own units, the
+// muzzle along +x and up +z: the middle of the hand's hold on its grip, and the height below which
+// only grips, a trigger guard or a magazine hang (the front hand rests on what is above it).
+struct HeldPoints {
+  std::array<double, 3> grip{};
+  double under = 0;
+};
+// `held` carried in `figure`'s hands in each of its frames, sized to them as a pickup is; false for
+// a figure without a gun of its own to be carried like.
+bool carry_weapon(const morph::Model& held, const HeldPoints& at, const morph::Model& figure,
+                  const FigureParts& parts, morph::Model& out);
+// An axe of our own (its shaft up +z from its foot, its edge toward +x) in the place of the one
+// `figure` holds, as long as that one, moving with it in every frame.
+bool carry_axe(const morph::Model& held, const morph::Model& figure, const FigureParts& parts,
+               morph::Model& out);
 
 }  // namespace ge::classic

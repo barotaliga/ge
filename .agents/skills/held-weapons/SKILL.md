@@ -13,6 +13,8 @@ and the game's numbers, bakes every material into one texture, and `ge asset bui
 | File | What |
 | --- | --- |
 | `games/shooters_edge/content/models/view/weapon_kit.py` | The kit: parts, materials, hands and arms, IK, clips, the unwrap, packer and bake, the export |
+| `games/shooters_edge/content/models/forge.py`, `STYLE.md`, `SPEC.md` | The forge set: the shared paints, stripes, decks, tails, sights and rounds every weapon and box of ours is dressed with, the style in words, and what each must be |
+| `games/shooters_edge/content/models/items/` | The same weapons on the floor and carried, and the ammunition boxes, one `.glb` |
 | `games/shooters_edge/content/models/view/<name>/` | One weapon: `asset.txt`, `build.py`, the `.glb`, its stamp (`axe/` is the worked example) |
 | `games/shooters_edge/assets/view_data.cpp` | The `se_view` data set: the built scale, the shoulders, the arm, every weapon's offset |
 | `games/shooters_edge/view/weapons.hpp/.cpp` | The set's looks (offset, kick, refire, flash), `kBuiltScale`, `kShoulderM`, the arm, the loader and the mount |
@@ -106,14 +108,22 @@ noise), `cavity` (ambient occlusion), `glow=True` (lights itself; the glow map).
 
 ## The texture
 
-One 1020 x 510 picture a weapon: the view-model atlas (`kMorphAtlasSize` 2048) packs skins with a
-one-texel gutter (`pack_morph_atlas`), so two 1020-wide skins fit a row and four rows hold all
-eight; at 1024 x 512 two built weapons with the free set's skins no longer fit, and the client
-refuses to upload them ("their skins do not fit the atlas"). The kit unwraps by angle, turns each island to lie wider than tall and shelf-packs them at
-the largest scale that fits (`_pack`), so texels stay square. Blender's own packer into the unit
-square cannot do a 2:1 picture with rotation and left 40 % empty behind a long haft. Seams follow
-the islands, and the bake's margin (8 px, extended) hides them. Expect 300 to 900 KiB a weapon;
-`budget-kib` in `asset.txt` states the most.
+Pictures of 2040 x 1020 a weapon: the view-model atlas (`kMorphAtlasSize` 4096) packs skins with a
+one-texel gutter (`pack_morph_atlas`), so two fit a row and four rows hold all eight; wider ones are
+refused ("their skins do not fit the atlas"). The kit unwraps by angle, turns each island to lie
+wider than tall and shelf-packs them at the largest scale that fits (`_pack`), so texels stay
+square. Blender's own packer into the unit square cannot do a 2:1 picture with rotation and left
+40 % empty behind a long haft. Seams follow the islands, and the bake's margin (8 px, extended)
+hides them.
+
+- **Texels go where the eye is** (`_near`): an island seen close from one of the places a weapon is
+  held at (`EYES`) gets the most, one that nothing shows `UNSEEN_TEXELS`. Look at a big flat face
+  for squares: a face taken for unseen shows them first.
+- **JPEG inside the .glb** (`jpeg_full.py`, full colour resolution): colour at 90, the normal and
+  surface pictures at 95; the glow stays PNG. A weapon is then 3 to 4 MiB. `budget-kib` in
+  `asset.txt` states the most.
+- Looking at a change does not need the bake (three minutes): render the builder's parts under
+  their own procedural materials, from the eye's place and from the side, and bake what is right.
 
 ## The hands and arms: one body for every weapon
 
@@ -175,7 +185,7 @@ the islands, and the bake's margin (8 px, extended) hides them. Expect 300 to 90
 `kit.clip("fire", {group: [(t_s, (dx, dy, dz), (rx, ry, rz)), ...]})`: each group's offset from
 rest and its Euler turn about its pivot, smoothstepped between keys and keyed every frame at
 60 a second, linear, so the export is exact. Every clip starts and ends at rest, and its length
-is at most the weapon's refire. The game bakes clips at `kClipFps` (30) into held frames and the
+is at most the weapon's refire. The game bakes clips at `kClipFps` (20) into held frames and the
 hand plays `fire` from its start on each shot.
 
 - **Moving parts** go inside `with kit.group("pump", pivot=..., parent="body"):`. A hand that
@@ -183,6 +193,16 @@ hand plays `fire` from its start on each shot.
 - **A swing is led by the arm.** Pivot the weapon at the shoulder (`pivot="shoulder_r"`) and turn
   it there, so arm and weapon move together and the wrist keeps its hold. Moving the weapon on
   its own makes the arm chase it, bends the wrist and runs past the arm's reach.
+- **A `reload` clip** (`Forge.reload` in `forge.py`) is optional and only seen: the hand plays it once the
+  weapon has been still for 0.8 s after a shot (`view/hand.cpp:step_reload`), and a shot or a switch
+  ends it at once. Tilt the weapon to the eye, bring what it is fed with in the left hand, end at rest.
+- **A hand off its grip is seen from every side**: look at each trip from the eye (a still at the
+  hand's nearest point), not only the hold. What it brings sits inside the fist, not beside it
+  (`at` and `seat`), and `kit.carried` bakes the hand and the spares away from the weapon, or they
+  wear the shade of what they lay against at rest.
+- **An arm that lets go is spared by the kit** (`_spare_arm`): while a hand holds an anchor away from
+  the weapon, the kit turns that hand frame by frame, smoothed, until its arm is in range. If the
+  report still names an arm, move the port or the tilt.
 - **Small numbers.** About the shoulder, 0.2 rad is a big move on screen; the axe's strike is -0.21
   down and 0.25 across. Aim the strike at the tip table: low in front, just off the centre (the
   axe lands at 0.29, 0.58).
@@ -201,7 +221,18 @@ hand plays `fire` from its start on each shot.
    the digests the change moved (`ge digest <id> --write`).
 5. Record the weapon in `docs/goals/M48e.md`'s table, with its wrist bends and its strike's tip.
 
+## Every place it is held
+
+`r_viewmodel_center 1` is the default, so judge a weapon centred FIRST, then right, left (the picture
+mirrored) and with `r_viewmodel_z` at both ends. Centred and high, the eye is close above the rear
+deck: a plain box there fills the picture, so the top and the tail carry the design (`Station.deck`,
+`Station.tail`). The game caps how far a centred weapon rises (`kCentreMostRaiseM`), so the eye never
+ends up inside it.
+
 ## Where it goes wrong
+
+- **Flat ends that look like balls** are smooth-shaded edges on a part with no bevel; the kit marks
+  every edge of such a part sharp. A new part maker must go through `_add` to get it.
 
 - **Every built weapon goes stale together.** The kit and the `se_view` data set (every weapon's
   offset, the shoulders, the limits) are sources of each model, so changing either, even one

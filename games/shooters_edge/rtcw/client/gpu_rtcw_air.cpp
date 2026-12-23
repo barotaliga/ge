@@ -54,7 +54,7 @@ void put_rtcw_flat(const g3::MeshList::Open& open, size_t at, const float (&corn
 
 void RtcwAirDrawn::read(const ThingsRead& r, gc::RtcwRelease release) {
   release_ = release;
-  if (release != gc::RtcwRelease::kSingle) flames_.range = 2500;
+  flames_.fire.laws = gc::rtcw_fire_laws(release);
   const auto material = [&r](std::string_view name) {
     return ba::add_entity_material(*r.scene, *r.book, *r.pictures, name);
   };
@@ -80,25 +80,23 @@ void RtcwAirDrawn::begin() {
   nozzles.clear();
   sources.clear();
   burning.clear();
+  burning_pieces.clear();
 }
 
 void RtcwAirDrawn::step_flames(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
                                const RtcwGlowEye& eye, ge::core::Rng& dice) {
-  for (const RtcwSceneFlame& f : scene.flames) {
-    const g3::FigureAxes axes = g3::figure_axes(f.angles);
-    RtcwNozzle& n = nozzles.emplace_back(RtcwNozzle{
-        .entity = f.entity, .burns = true, .way = axes[0], .facing = axes[0], .force = f.force});
-    std::copy_n(f.origin, 3, n.at.begin());
-  }
+  std::ranges::copy(scene.flames, std::back_inserter(nozzles));
   std::erase_if(nozzles, [&tracer](const RtcwNozzle& n) {
     return (tracer.contents(n.at.data()) & gc::kRtcwMaskWater) != 0;
   });
   const auto sweep = [&](const std::array<float, 3>& from, const std::array<float, 3>& to,
                          int32_t) {
-    constexpr float kLow[3] = {-4, -4, -4}, kHigh[3] = {4, 4, 4};
+    constexpr float kH = gc::kRtcwLickHalf;
+    constexpr float kLow[3] = {-kH, -kH, -kH}, kHigh[3] = {kH, kH, kH};
     const ge::brush::Trace met =
         tracer.trace(from.data(), to.data(), kLow, kHigh,
-                     gc::rtcw_mask_shot(release_ == gc::RtcwRelease::kSingle));
+                     gc::rtcw_mask_shot(release_ == gc::RtcwRelease::kSingle) |
+                         (flames_.fire.laws.meets_water ? gc::kRtcwMaskWater : 0));
     RtcwFlameMet out{.part = met.fraction, .stuck = met.start_solid};
     out.sky = met.fraction < 1 && (met.flags & gc::kRtcwSurfNoImpact) != 0;
     if (met.fraction < 1) std::copy_n(met.plane.n, 3, out.normal.begin());
@@ -145,10 +143,13 @@ void RtcwAirDrawn::step(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
     heard.hurt({.whom = t.whom, .by = t.caller, .what = RtcwEffectBlow::kSpirit});
   heard.hums = spirits_.hums;
   for (const RtcwBurning& body : burning) rtcw_burning_heard(body, release_, &heard.hums);
+  for (const RtcwBurningPiece& piece : burning_pieces)
+    rtcw_piece_heard(piece, release_, &heard.hums);
   heard.hums_ms = scene.time_ms;
   if (std::ranges::any_of(spirits_.touches, [](const RtcwSpirits::Touch& t) { return t.darkens; }))
     heard.dark_ms = scene.time_ms;
   step_rtcw_bolts(bolts_, sources, targets, eye, scene.time_ms, dice, sweep);
+  for (const RtcwEffectSound& sound : bolts_.heard) heard.hear(sound);
   std::ranges::copy(bolts_.lights, std::back_inserter(lights_));
 }
 

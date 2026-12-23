@@ -7,6 +7,7 @@
 // - Blown apart, each of the figure's pieces leaves its own joint with a cloud of blood between
 //   joints that were joined, and stains land about. The dead and the two last bosses are bone:
 //   they throw more pieces, lighter ones, that break as they land and trail no blood.
+// - What comes off a body on fire burns on, its flames behind it as it flies, and burns down.
 // - The hat of a body blown apart is not thrown, and pieces go out at once rather than fade.
 //
 // ge:summary Blood spurts and stains, bodies blown apart, and their pieces' flight
@@ -112,6 +113,7 @@ Piece& launch(Scene& s, const RtcwHitBody& body, Make make, const V3& at, const 
   if (s.hits.pieces.size() >= RtcwHits::kMostPieces) s.hits.pieces.erase(s.hits.pieces.begin());
   Piece& p = s.hits.pieces.emplace_back();
   p.look = body.look;
+  p.number = ++s.hits.numbered;
   put(at, p.at);
   p.path = {.kind = make == Make::kUndead ? g3::PathKind::low_gravity : g3::PathKind::gravity,
             .time = s.now,
@@ -119,6 +121,7 @@ Piece& launch(Scene& s, const RtcwHitBody& body, Make make, const V3& at, const 
             .delta = {rate[0], rate[1], rate[2]}};
   p.from_ms = p.laid_ms = s.now;
   p.until_ms = s.now + (make == Make::kBoss ? 999000 : 20000 + static_cast<int32_t>(s.aside(5000)));
+  if (body.alight) p.fire_from_ms = body.fire_from_ms, p.fire_until_ms = p.until_ms + 1000;
   p.wet = make != Make::kUndead;
   p.lands = p.wet ? RtcwLanding::kFlesh : RtcwLanding::kBone;
   if (make == Make::kUndead) {
@@ -182,6 +185,9 @@ void throw_hat(Scene& s, const RtcwHitBody& body, const V3& blow) {
                 kUp + blow[2] * (0.5f + s.up_to(1)) * kAlong};
   Piece& p = launch(s, body, Make::kFlesh, of(body.mouth), rate);
   p.piece = kRtcwHatPiece;
+  // It goes out a while after the head it was on.
+  constexpr int32_t kLonger = 4000;
+  p.fire_until_ms = body.alight && !body.for_good ? body.fire_until_ms + kLonger : 0;
   p.wet = false;
   p.lands = RtcwLanding::kSilent;
   p.keeps = 0.2f;
@@ -225,6 +231,7 @@ void shatter(Scene& s, const Piece& p) {
   for (int32_t n = 0; n <= p.breaks; ++n) {
     Piece bit = p;
     bit.ribbon = -1;
+    bit.number = ++s.hits.numbered;
     bit.piece = s.whole(p.breaks < 2 ? 1 : 3);
     --bit.breaks;
     bit.until_ms += s.now - p.from_ms;
@@ -294,6 +301,7 @@ void strike(Scene& s, Piece& p, const V3& from, const V3& to) {
 // False: it broke. New pieces are only added after the last one of `most`.
 bool fly(Scene& s, Piece& p) {
   const int32_t before = std::exchange(p.laid_ms, s.now);
+  p.rise = {0, 0, 1};
   if (p.path.kind == g3::PathKind::still) {
     constexpr float kNearFloor = 5;
     const V3 at = of(p.at);
@@ -304,6 +312,7 @@ bool fly(Scene& s, Piece& p) {
   }
   const ge::shooter::Vec3f to = g3::path_at(p.path, s.now);
   strike(s, p, of(p.at), {to.x, to.y, to.z});
+  if (V3 behind = less(of(p.at), {to.x, to.y, to.z}); unit(behind) > 0) p.rise = behind;
   const RtcwHitTrace met = s.trace(of(p.at), {to.x, to.y, to.z});
   std::copy_n(met.end, 3, p.at);
   if (met.fraction >= 1) {

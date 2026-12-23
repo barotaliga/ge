@@ -127,8 +127,8 @@ struct RtcwDemoView final : DemoModuleView {
   std::vector<std::string> to_server;
 };
 
-// Whether `bytes` are a recording of either release.
-bool rtcw_play_reads(std::span<const uint8_t> bytes);
+// `d` begun on `bytes` when they are a recording of either release (ClientModule's `demo_begin`).
+bool rtcw_play_open(std::span<const uint8_t> bytes, Demo& d);
 // `d` begun with nothing read; its bytes are set. The release is the one whose reader takes the
 // first message, told by the protocol the server names in it.
 void rtcw_play_begin(Demo& d);
@@ -137,6 +137,9 @@ void rtcw_play_begin(Demo& d, ge::classic::RtcwRelease release);
 
 // The next snapshot that can be drawn.
 DemoRead rtcw_play_next(Demo& d, std::string& error);
+
+// The server's number for the level a playback stands in; 0 before it has one.
+int32_t rtcw_play_level(const Demo& d);
 
 // The view of the frame last read; null when `s` is no frame of this game's.
 const RtcwDemoView* rtcw_demo_view(const DemoState& s);

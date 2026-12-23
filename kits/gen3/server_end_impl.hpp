@@ -693,6 +693,8 @@ void server_restart(ServerEnd<G>& end, int32_t server_id) {
 template <class G>
 BrowseFacts server_browse_facts(const ServerEnd<G>& end) {
   BrowseFacts facts;
+  facts.protocol = G::kProtocol;
+  facts.more = end.config.info_more;
   facts.server_info = end.game.strings[kCsServerInfo];
   facts.host_name = packet_info_value(facts.server_info, "sv_hostname");
   facts.map = packet_info_value(facts.server_info, "mapname");

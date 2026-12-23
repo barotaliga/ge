@@ -157,7 +157,8 @@ void own_felt(Play& p, const Happened& h) {
   if (e >= gc::kRtcwSpEventFire && e <= gc::kRtcwSpEventFireLast) {
     p.shot_ms = now;
     p.second_pistol = e != gc::kRtcwSpEventFireLeft;
-    rtcw_eye_shot(p.eye, weapon_of(p.release, h.who->weapon), h.at, p.rng, now);
+    rtcw_eye_shot(p.eye, weapon_of(p.release, h.who->weapon), h.at, p.rng, now,
+                  p.release == gc::RtcwRelease::kSingle);
   }
   if (e == kEyesUnder || e == kEyesOut) return water_fog(p, e == kEyesUnder);
   if (e != kPickup && e != kPickupQuiet) return;
@@ -175,6 +176,13 @@ void death_told(DemoState& s, Play& p, const Happened& h) {
                                                         h.who->other_entity2, h.parm, s.player);
   if (!told.line.empty()) notice(s, p, told.line);
   if (!told.killer.empty()) match_centre(p, told.killer, 1, true);
+  const int32_t by = h.who->other_entity2;
+  const auto& players = p.match.texts->players;
+  if (h.who->other_entity == s.player && by >= 0 && size_t(by) < players.size() &&
+      players[size_t(by)].side != 0) {
+    p.match.killed_by = players[size_t(by)].name;
+    p.match.killed_at = p.time_ms;
+  }
 }
 
 // The notebook and the papers; false: no event of theirs.

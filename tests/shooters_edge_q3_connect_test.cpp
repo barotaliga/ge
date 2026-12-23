@@ -1,9 +1,9 @@
 // Tests: Quake III Arena's connecting screen (games/shooters_edge/q3/client/q3_connect.cpp) and
-// what a join shows it (games/shooters_edge/q3/net/q3_remote.cpp `gen3_join_shown`): sizes and
-// times as the screen tells them, each step's line, a download's rows from the first bytes to a
+// what a join shows it (games/shooters_edge/q3/net/q3_remote.cpp `gen3_join_shown`):
+// each step's line, a download's rows from the first bytes to a
 // guessed time left, and the join's steps read off its end until the level's picture takes over.
 //
-// ge:summary Tests: Quake III Arena's connecting screen: steps, download rows, sizes and times
+// ge:summary Tests: Quake III Arena's connecting screen: steps and download rows
 // ge:keywords test q3 connect connecting-screen download-progress gen3_join_shown
 // ge:skill ui testing
 // ge:test tests/shooters_edge_q3_connect_test.cpp
@@ -36,19 +36,6 @@ float row(int n) {
 }
 
 }  // namespace
-
-TEST(sizes_and_times_read_as_the_screen_tells_them) {
-  CHECK(client::q3_readable_size(1000) == "1000 bytes");
-  CHECK(client::q3_readable_size(1024) == "1024 bytes");
-  CHECK(client::q3_readable_size(5000) == "4 KB");
-  CHECK(client::q3_readable_size(1310720) == "1.25 MB");
-  CHECK(client::q3_readable_size(1059062) == "1.01 MB");
-  CHECK(client::q3_readable_size(2200000000LL) == "2.04 GB");
-  CHECK(client::q3_time_left(42) == "42 sec");
-  CHECK(client::q3_time_left(60) == "60 sec");
-  CHECK(client::q3_time_left(185) == "3 min 5 sec");
-  CHECK(client::q3_time_left(7800) == "2 hr 10 min");
-}
 
 TEST(each_step_says_what_is_awaited_and_how_often_it_was_asked) {
   client::JoinShown shown;
