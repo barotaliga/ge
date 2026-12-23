@@ -249,10 +249,9 @@ struct Feeler {
   // more than a corner of it he slides off before he goes on.
   float perched(sh::Vec3f at) const {
     const sh::Vec3f under = at + sh::Vec3f{0, 0, kMins.z};
-    const RtcwTrace floor =
-        ge::gen3::space_trace(r.space, w.ents.data(), under + sh::Vec3f{0, 0, 1}, kSole * -1.0f, kSole,
-                              under - sh::Vec3f{0, 0, kStep / 2}, slot,
-                              gc::kRtcwMaskPlayerSolid);
+    const RtcwTrace floor = ge::gen3::space_trace(
+        r.space, w.ents.data(), under + sh::Vec3f{0, 0, 1}, kSole * -1.0f, kSole,
+        under - sh::Vec3f{0, 0, kStep / 2}, slot, gc::kRtcwMaskPlayerSolid);
     return floor.fraction == 1 ? kPerchCost : 0;
   }
   // Up onto something a little way off, such as the next of a stack of crates: a jump over the gap

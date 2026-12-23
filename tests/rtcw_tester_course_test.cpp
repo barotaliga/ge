@@ -187,3 +187,25 @@ TEST(a_door_his_hand_does_not_open_has_its_switch_elsewhere) {
   CHECK(c.plays(plan, 40'000));
   CHECK(c.tester.tried_at > 0);
 }
+
+TEST(onto_a_crate_he_jumps_where_his_middle_comes_down_on_it) {
+  constexpr Box kCrate{200, 260, 7, 64, 0, 48};
+  Course c(between_walls(700, -32, {{-100, 700, -64, 64, -32, 0}, kCrate}), {}, "");
+  const Vec3f on{230, 44, 72}, wide{4, 4, 8};
+  const auto way = sv::rtcw_way_find(*c.r, c.ways, 0, on - wide, on + wide);
+  const auto up = std::ranges::find(way, RtcwGait::kJump, &sv::RtcwWayPoint::gait);
+  CHECK(up != way.end());
+  CHECK(up->at.x >= kCrate.x0 - 8 && up->at.x <= kCrate.x1 + 8 && up->at.y >= kCrate.y0 - 8);
+  const std::array<sv::RtcwTesterStep, 1> plan = {{{Goal::kPlace, "on it", on}}};
+  CHECK(c.plays(plan, 20'000));
+}
+
+TEST(a_switch_that_will_not_work_again_counts_as_pressed) {
+  constexpr std::array<Box, 1> kArea = {{{100, 120, 40, 64, 30, 60}}};
+  Course c(between_walls(700, -32, {{-100, 700, -64, 64, -32, 0}}), kArea,
+           R"({"classname" "target_relay" "targetname" "lamp" "origin" "0 0 40"}
+{"classname" "func_invisible_user" "model" "*1" "target" "lamp" "delay" "9999"})");
+  const std::array<sv::RtcwTesterStep, 2> plan = {
+      {{Goal::kUse, "lamp", {}}, {Goal::kUse, "lamp", {}}}};
+  CHECK(c.plays(plan, 20'000));
+}
