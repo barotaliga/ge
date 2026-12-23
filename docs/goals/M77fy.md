@@ -3,7 +3,7 @@ Milestone: **The classic servers that want them take the shared ping limits and 
 Exit: each game's choice is written here with its reason; a setting a game takes does what `docs/servers.md` says, its own spelling a synonym; with none set every server behaves as before; held by a test for each game that takes one
 Labs: `se-dedicated`
 
-The games' side of M77eh. Every one is off until a server's owner sets it. What each game chose:
+The games' side of M77eh, wanted in these games by the owner. Every one is off until a server's owner sets it. What each game chose:
 
 - **Quake and QuakeWorld** (one server, `q1/net/qw_endpoint_cfg.cpp`): all three. The ping is timed
   from the challenge sent to the connect that brings it back. QuakeWorld's own `sv_minping` (a floor
