@@ -2,7 +2,7 @@
 title: `auto*` from a find on a std::array compiles with GCC and fails in the queue's other builds
 date: 2026-12-23
 scope: games, kits, genres, engine
-concepts: [auto-pointer, ranges-find, std-array, libc++, merge-queue, clang-syntax]
+concepts: [auto-pointer, ranges-find, std-array, libcxx, merge-queue, clang-syntax]
 ---
 
 `const auto* p = std::ranges::find(kArray, x)` works where an array's iterator is a plain pointer,
