@@ -59,6 +59,7 @@
 #include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
 #include "shooters_edge/classic/own_items.hpp"
+#include "shooters_edge/classic/own_weapons.hpp"
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -282,6 +283,11 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (!no_figure.empty())
     ge::core::output::status("shooters_edge: r_player_model: " + no_figure +
                              "; the game's own figure is drawn. next: set it to classic or warden");
+  std::string no_weapons;  // r_weapon_models: weapons and boxes of our own for Quake's
+  load.own_weapons = r->own_weapons = ge::classic::own_weapons(picture.weapon_models, &no_weapons);
+  if (!no_weapons.empty())
+    ge::core::output::status("shooters_edge: r_weapon_models: " + no_weapons +
+                             "; the game's own are drawn. next: set it to classic or forge");
   std::string no_items;  // r_item_models: armour and health of our own
   load.own_items = r->own_items = ge::classic::own_items(picture.item_models, &no_items);
   if (!no_items.empty())

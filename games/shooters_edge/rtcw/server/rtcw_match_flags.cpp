@@ -22,8 +22,9 @@ namespace shooters_edge::server {
 namespace {
 
 constexpr int32_t kTypeFlag = 21;  // multiplayer's own: its frame is the pole's movement
-constexpr int32_t kForPlaces = 1, kAxisAlone = 4, kAlliesAlone = 8;
-constexpr int32_t kMovesMs = 1000, kCountsMs = 5000;
+constexpr int32_t kForPlaces = 1, kByHand = 2, kAxisAlone = 4, kAlliesAlone = 8;
+constexpr int32_t kMovesMs = 1000, kCountsMs = 5000, kSlipsMs = 2000;
+constexpr int32_t kHolds = 10;
 
 // What the pole shows, by the side (0 the Axis, 1 the Allies) it does it for.
 constexpr int32_t kBare = 0;
@@ -63,6 +64,42 @@ void turn_places(RtcwGameRules& r, const std::string& name, int32_t team) {
   }
 }
 
+bool by_hand(const RtcwFlag& f) { return (f.spawnflags & (kByHand | kForPlaces)) == kByHand; }
+
+// The flag `entity` when the player in `slot` could take it now; null otherwise.
+RtcwFlag* flag_for(RtcwGameRules& r, int32_t entity, int32_t slot) {
+  if (size_t(slot) >= r.seats.size()) return nullptr;
+  if (r.game.clients[size_t(slot)].stats[gc::kRtcwStatHealth] <= 0) return nullptr;
+  for (RtcwFlag& f : r.match.flags)
+    if (f.entity == entity)
+      return f.settles_ms != 0 || f.side == r.seats[size_t(slot)].team ? nullptr : &f;
+  return nullptr;
+}
+
+// `f` goes over to the side of the player in `slot`.
+void change_hands(RtcwGameRules& r, RtcwFlag& f, int32_t slot) {
+  const int32_t team = r.seats[size_t(slot)].team;
+  constexpr int32_t kFree[2] = {3, 1}, kEnemys[2] = {5, 2};  // a checkpoint, a place's flag
+  const size_t kind = (f.spawnflags & kForPlaces) != 0 ? 1 : 0;
+  RtcwEnt& e = r.game.ents[size_t(f.entity)];
+  const int32_t was = e.s.frame;
+  rtcw_match_score(r, slot, was == kBare ? kFree[kind] : kEnemys[kind]);
+  const size_t side = row_of(team);
+  const int32_t others = side == 0 ? kAlliesAlone : kAxisAlone;
+  e.s.frame = taken(was, side, kind == 1 && (f.spawnflags & others) != 0);
+  const bool still = was == kBare && e.s.frame == kBare;
+  const bool first = f.side == 0;
+  f.side = team;
+  if (still && first) return;
+  if (!still) rtcw_tell_on(r, e, kRtcwSpEventSound, f.sound);
+  r.campaign.things.push_back(
+      {f.entity, RtcwEntityEvent::kTrigger, side == 0 ? "axis_capture" : "allied_capture"});
+  f.grip = side == 0 ? 0 : kHolds;
+  f.slips_ms = 0;
+  f.settles_ms = r.game.level_time + kMovesMs;
+  if (kind == 1 && !f.target.empty()) turn_places(r, f.target, team);
+}
+
 }  // namespace
 
 bool rtcw_flag_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
@@ -87,30 +124,32 @@ bool rtcw_flag_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
 }
 
 void rtcw_flag_touched(RtcwGameRules& r, int32_t entity, int32_t slot) {
-  const auto at = std::ranges::find(r.match.flags, entity, &RtcwFlag::entity);
-  if (at == r.match.flags.end() || size_t(slot) >= r.seats.size()) return;
-  RtcwFlag& f = *at;
-  const int32_t team = r.seats[size_t(slot)].team;
-  if (f.settles_ms != 0 || f.side == team) return;
-  if (r.game.clients[size_t(slot)].stats[gc::kRtcwStatHealth] <= 0) return;
+  RtcwFlag* f = flag_for(r, entity, slot);
+  if (f != nullptr && !by_hand(*f)) change_hands(r, *f, slot);
+}
 
-  constexpr int32_t kFree[2] = {3, 1}, kEnemys[2] = {5, 2};  // a checkpoint, a place's flag
-  const size_t kind = (f.spawnflags & kForPlaces) != 0 ? 1 : 0;
-  RtcwEnt& e = r.game.ents[size_t(entity)];
-  const int32_t was = e.s.frame;
-  rtcw_match_score(r, slot, was == kBare ? kFree[kind] : kEnemys[kind]);
-  const size_t side = row_of(team);
-  const int32_t others = side == 0 ? kAlliesAlone : kAxisAlone;
-  e.s.frame = taken(was, side, kind == 1 && (f.spawnflags & others) != 0);
-  const bool still = was == kBare && e.s.frame == kBare;
-  const bool first = f.side == 0;
-  f.side = team;
-  if (still && first) return;
-  if (!still) rtcw_tell_on(r, e, kRtcwSpEventSound, f.sound);
-  r.campaign.things.push_back(
-      {entity, RtcwEntityEvent::kTrigger, side == 0 ? "axis_capture" : "allied_capture"});
-  f.settles_ms = r.game.level_time + kMovesMs;
-  if (kind == 1 && !f.target.empty()) turn_places(r, f.target, team);
+bool rtcw_flag_used(RtcwGameRules& r, int32_t entity, int32_t slot) {
+  if (std::ranges::find(r.match.flags, entity, &RtcwFlag::entity) == r.match.flags.end())
+    return false;
+  RtcwFlag* f = flag_for(r, entity, slot);
+  if (f == nullptr || !by_hand(*f)) return true;
+  if (f->side == 0) {
+    change_hands(r, *f, slot);
+    return true;
+  }
+  const bool axis = r.seats[size_t(slot)].team == kRtcwTeamAxis;
+  if (f->gripped_ms != r.game.level_time) {  // many hands in one frame are as good as one
+    f->grip += axis ? -1 : 1;
+    if (f->grip < 0 || f->grip > kHolds) {
+      change_hands(r, *f, slot);
+      return true;
+    }
+    f->gripped_ms = r.game.level_time;
+    f->slips_ms = r.game.level_time + kSlipsMs;
+  }
+  const int32_t left = (axis ? f->grip : kHolds - f->grip) / 2 + 1;
+  r.out.push_back({slot, "cp \"Flag will be held in " + std::to_string(left) + " seconds!\n\""});
+  return true;
 }
 
 bool rtcw_flag_field_touched(RtcwGameRules& r, int32_t entity, int32_t slot) {
@@ -149,6 +188,10 @@ void rtcw_flags_frame(RtcwGameRules& r) {
       for (size_t side = 0; side < 2; ++side)
         r.match.round.held[side] += e.s.frame == kRises[side] || e.s.frame == kFlies[side];
       f.counts_ms = now + kCountsMs;
+    }
+    if (f.slips_ms != 0 && now >= f.slips_ms) {
+      f.slips_ms = 0;
+      f.grip = f.side == kRtcwTeamAxis ? 0 : kHolds;
     }
     if (f.settles_ms == 0 || now < f.settles_ms) continue;
     f.settles_ms = 0;

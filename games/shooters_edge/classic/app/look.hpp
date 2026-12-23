@@ -200,6 +200,10 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_player_model: the figure Quake's players are drawn as: classic (the game's own) or one of
   // ours by name (shooters_edge/classic/own_figure.hpp); read when the world is made.
   std::string player_model = "classic";
+  // r_weapon_models: Quake's weapons and ammunition boxes, on the floor and in every player's
+  // hands: classic (the game's own) or forge (ours: shooters_edge/classic/own_weapons.hpp and
+  // view/weapons.hpp); the floor's and the others' read when the world is made.
+  std::string weapon_models = "classic";
   // r_item_models: the armour and health lying on a map drawn as the game's own (classic) or as a
   // set of ours by name (shooters_edge/classic/own_items.hpp); read when the world is made.
   std::string item_models = "classic";

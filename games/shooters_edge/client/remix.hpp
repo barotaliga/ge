@@ -242,6 +242,8 @@ struct RemixFiles {
   bool wearing() const {
     return worn != nullptr || looks != nullptr || arms != nullptr || figure != nullptr;
   }
+  // True while the weapons held are not the game's own (cr_items, or another game's rules).
+  bool wears_items() const { return worn != nullptr || looks != nullptr || arms != nullptr; }
   // True while the server reads the other game's files: wearing, or `cr_monsters` naming the other
   // game (its monsters' models and sounds).
   bool from_files() const { return wearing() || (!monsters.empty() && monsters != played); }

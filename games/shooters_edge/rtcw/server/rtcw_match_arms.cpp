@@ -16,6 +16,7 @@
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_missiles.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_past.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_strikes.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_tools.hpp"
 
@@ -84,7 +85,7 @@ void shoot(RtcwGameRules& r, int32_t slot, const gc::RtcwGun& gun) {
   sh::Vec3f from = aim.eye;
   int32_t past = slot;
   for (int pane = 0; pane < kMostPanes; ++pane) {
-    const RtcwTrace met = trace(r, from, end, past);
+    const RtcwTrace met = rtcw_match_round_met(r, slot, from, end, past);
     // A round into the sky or into nothing is told too: its streak is seen.
     const sh::Vec3f at = gc::rtcw_shot_mark(met.end, from);
     round_marked(r, slot, aim.way.forward, met, at);

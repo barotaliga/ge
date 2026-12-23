@@ -12,9 +12,13 @@
 // `r_gamma` (1.3) BRIGHTENS THE PICTURES, NOT THE FRAME: every material's picture is made brighter
 // as it is read, and the map's stored light, the models' and the fog's colours stay as they are.
 //
+// THE REST IS ITS GENERATION'S (classic/gen3_map_switches.hpp): what the map is drawn without
+// (`r_novis`, `r_nocurves`), what is shown of it (`r_showtris`), its curves and its films.
+//
 // ge:summary Return to Castle Wolfenstein's map light settings: overbright bits, model light
 // ge:keywords rtcw add_rtcw_map_cvars r_overbrightbits r_mapoverbrightbits r_ignorehwgamma
-// ge:keywords r_gamma r_ambientscale r_directedscale overbright map-light brightness
+// ge:keywords r_novis r_showtris r_subdivisions r_gamma r_ambientscale r_directedscale
+// ge:keywords overbright map-light brightness
 // ge:skill console render
 // ge:test tests/rtcw_cvars_map_test.cpp
 #pragma once

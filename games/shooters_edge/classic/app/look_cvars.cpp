@@ -547,7 +547,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .max = 1,
         .values = "0: shiny floors, wet blood and water mirror only what is on the screen, the "
                   "reflection fading as the view turns away (the default); 1: the room round "
-                  "the eye is drawn six more times a frame, small, and fills in the rest"},
+                  "the eye is drawn six more times a frame, small, and fills in the rest, the "
+                  "steel of a held weapon too"},
        &picture.reflect_probe);
   ge::classic::classic_mode(
       bind(cv,
@@ -590,6 +591,17 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
             .values = "classic: the game's own (the default), in the skins players choose; warden: "
                       "a battle-worn warrior in plate, in each player's shirt and pants colours"},
            &picture.player_model),
+      "classic");
+  ge::classic::classic_mode(
+      bind(cv,
+           {.name = "r_weapon_models",
+            .flags = gc::kArchive,
+            .help = "The weapons and ammunition boxes drawn in Quake and QuakeWorld: on the floor, "
+                    "in the other players' hands and in your own. What each does is the same.",
+            .kind = gc::CvarKind::text,
+            .values = "classic: the game's own (the default); forge: Shooter's Edge's own eight, "
+                      "built, lit and reloaded in detail, and boxes to match"},
+           &picture.weapon_models),
       "classic");
   ge::classic::classic_mode(
       bind(cv,

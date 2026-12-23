@@ -183,6 +183,9 @@ void told_rules(RtcwJoined<RtcwRelease::kMulti>& q) {
   rules.engineer_charge_ms = number(info, "g_engineerChargeTime", 30000);
   rules.medic_charge_ms = number(info, "g_medicChargeTime", 45000);
   rules.lieutenant_charge_ms = number(info, "g_LTChargeTime", 40000);
+  const int32_t play_flags = number(info, "dmflags", 0);
+  q.ahead.silent = (play_flags & server::kRtcwPlaySilent) != 0;
+  q.ahead.no_clips = (play_flags & server::kRtcwPlayNoClips) != 0;
   constexpr int32_t kUsualMs = 8, kLongestMs = 33;
   const bool cut = number(system, "pmove_fixed", 0) != 0;
   q.ahead.fixed_ms =
@@ -192,9 +195,14 @@ void told_rules(RtcwJoined<RtcwRelease::kMulti>& q) {
 // A match's settings the server is told of, on until the player says otherwise.
 constexpr const char* kMatchTold[] = {"cg_autoReload", "cg_predictItems"};
 
-// A match's keys of the user info that no setting of the window holds yet.
+// A match's keys of the user info before a setting says otherwise. No setting holds the first two:
+// a match dresses its players by side and class.
 constexpr std::pair<const char*, const char*> kMatchInfo[] = {
     {"model", "multi"}, {"color", "4"}, {"sex", "male"}, {"cl_anonymous", "0"}};
+
+// What a server is told of the player from the window's settings, in either release.
+constexpr const char* kPlayerTold[] = {"snaps", "handicap", "sex", "cl_anonymous",
+                                       "cg_autoactivate"};
 
 template <RtcwRelease kRelease>
 struct RtcwRemoteGame : Gen3RemoteGame<RtcwEndGame<kRelease>, RtcwJoined<kRelease>> {
@@ -235,7 +243,7 @@ struct RtcwRemoteGame : Gen3RemoteGame<RtcwEndGame<kRelease>, RtcwJoined<kReleas
     const auto told = [&](const char* key) {
       if (const std::string is = r.setting(key); !is.empty()) tell(key, is);
     };
-    told("cg_autoactivate");
+    std::ranges::for_each(kPlayerTold, told);
     if constexpr (kMatch) std::ranges::for_each(kMatchTold, told);
   }
 
@@ -451,7 +459,10 @@ void rtcw_remote_world(Remote& r, const ge::brush::Map* level) {
   rtcw_joined(rtcw_remote(r), [level]<RtcwRelease kRelease>(RtcwJoined<kRelease>& q) {
     const gc::RtcwMoveRules rules = q.ahead.rules;
     const int32_t fixed = q.ahead.fixed_ms;
+    const bool silent = q.ahead.silent, no_clips = q.ahead.no_clips;
     q.ahead = {};
+    q.ahead.silent = silent;
+    q.ahead.no_clips = no_clips;
     q.ahead.rules = rules;
     q.ahead.fixed_ms = fixed;
     q.solids = {};

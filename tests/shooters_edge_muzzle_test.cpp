@@ -36,9 +36,14 @@ TEST(every_weapons_fire_is_a_known_look_scaled_with_the_gun) {
   CHECK(!fx::fires(l[static_cast<size_t>(se::Weapon::melee)]));
   CHECK(!fx::fires(l[static_cast<size_t>(se::Weapon::beam_gun)]));
   const gr::MuzzleLook& shotgun = l[static_cast<size_t>(se::Weapon::shotgun)];
-  CHECK(fx::fires(shotgun) && shotgun.length_m > 0.1 && shotgun.length_m < 0.2);
+  CHECK(fx::fires(shotgun) && shotgun.length_m > 0.15 && shotgun.length_m < 0.35);
   const gr::MuzzleLook& rocket = l[static_cast<size_t>(se::Weapon::rocket_launcher)];
   CHECK(rocket.length_m > shotgun.length_m);
+  // Every gun that fires a round is seen to: a flame that lasts at least two frames of 60.
+  for (size_t w = 0; w < l.size(); ++w) {
+    if (!fx::fires(l[w])) continue;
+    CHECK(l[w].glow >= 0.03 && l[w].life_s >= 2.0 / 60 && l[w].life_s < 0.1);
+  }
   std::vector<gr::MuzzleLook> out;
   std::string error;
   const fx::FireRow bad[] = {{"muzzle.shotgun", "nosuch=1"}};

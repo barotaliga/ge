@@ -246,7 +246,7 @@ void encode_bsp_views(const BspDraw& draw, const BspViews& views, const gpu::Pip
 
 void create_bsp_probe(gpu::Device& device, gpu::PipelineSet& pipelines, BspProbe& probe,
                       const wgpu::BindGroupLayout& layout, const render::Sky& sky) {
-  r::create_room_probe(device, pipelines, probe.room);
+  r::create_room_probe(device, pipelines, probe.room, r::kRoomProbeSize, true);
   for (int f = 0; f < 6; ++f) {
     BspView& v = probe.faces[f];
     v.uniforms =
@@ -295,6 +295,7 @@ void encode_bsp_probe(const BspDraw& draw, const BspProbe& probe, const gpu::Pip
     r::encode_room_probe_keep(probe.room, pipelines, rec, encoder, f, "bsp.probe", 2 * k + 1,
                               parts);
   }
+  r::encode_room_probe_soften(probe.room, pipelines, rec, encoder);  // a rough metal's look
 }
 
 void create_bsp_portal(gpu::Device& device, BspPortal& portal, const wgpu::BindGroupLayout& layout,
