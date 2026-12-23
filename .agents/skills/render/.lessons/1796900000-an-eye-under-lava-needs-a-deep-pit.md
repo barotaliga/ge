@@ -1,7 +1,7 @@
 ---
 title: An eye under a classic map's lava needs a pit deeper than a player stands
 date: 2026-11-09
-scope: engine/render/liquid_under.wgsl, games/shooters_edge/client/world_extras.cpp
+scope: engine/render/lava.wgsl, games/shooters_edge/client/world_extras.cpp
 concepts: [lava, from-below, eye-under, under-reach, goo, se-client, views, start-map]
 ---
 

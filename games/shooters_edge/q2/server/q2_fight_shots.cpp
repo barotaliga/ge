@@ -420,14 +420,20 @@ void fire(Q2Server& s, int slot, int shots) {
   p.pose.shot = true;
   const SqWeaponRow& r = kSqWeapons[w];
   const sh::Vec3f origin = unpack(p.move.origin);
-  // The machine gun's climb bends its bullets' aim as it tips the view (weapon_kick).
-  const float climb = w == int(SqWeapon::machinegun) ? machinegun_climb(s, slot) : 0.0f;
-  sh::ViewAxes ax = sh::angle_vectors(p.view_angles + sh::Vec3f{-climb, 0, 0});
+  // The machine gun's bullets go where its kick tips the view: its climb and its shake.
+  const bool machinegun = w == int(SqWeapon::machinegun);
+  if (machinegun) weapon_kick(s, slot, w, {});
+  sh::ViewAxes ax =
+      sh::angle_vectors(p.view_angles + (machinegun ? p.view.weapon_angles : sh::Vec3f{}));
   const sh::Vec3f eye = origin + sh::Vec3f{0, 0, p.view_height - 8};
   const sh::Vec3f view_forward = ax.forward;
   if (r.shot == SqShot::pellets || r.shot == SqShot::bullet || r.shot == SqShot::rail)
     ax.forward = helped_forward(s, slot, w, eye, ax.forward);
-  const sh::Vec3f start = eye + ax.forward * r.forward + ax.right * r.right;
+  sh::Vec3f start = eye + ax.forward * r.forward + ax.right * r.right;
+  if (w == int(SqWeapon::hyperblaster)) {  // the frame that fired is the one before the hand's
+    const gc::Q2Ring ring = gc::q2_hyper_ring(p.hand.frame - 1);
+    start = start + ax.forward * ring.forward + sh::Vec3f{0, 0, ring.up};
+  }
   const sh::Vec3f along = ax.forward;  // the aim before `aimfix` turns it onto the eye's point
   if (w != int(SqWeapon::super_shotgun) && w != int(SqWeapon::chaingun))
     ax.forward = muzzle_aim(s, slot, start, ax.forward);
@@ -444,7 +450,7 @@ void fire(Q2Server& s, int slot, int shots) {
     sound(s, slot + 1, origin, r.sound, p.silencer_shots > 0 ? 0.2f : 1.0f);  // silenced: quieter
   if (p.silencer_shots > 0) p.silencer_shots--;
   if (quad > 1) body_sound(s, slot, kItemChannel, fight_multiplier_sound(quad));
-  weapon_kick(s, slot, w, view_forward);
+  if (!machinegun) weapon_kick(s, slot, w, view_forward);
   stats_shot(s, slot, w, r.shot == SqShot::bullet ? shots : 1);
   switch (r.shot) {
     case SqShot::pellets:

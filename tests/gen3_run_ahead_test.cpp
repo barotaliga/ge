@@ -146,6 +146,31 @@ TEST(a_miss_glides_to_the_answer_and_one_inside_the_glide_adds_to_what_is_left) 
   CHECK(g.drawn.x == -6);
 }
 
+// A round's end: the player's clock stops while snapshots go on, and moves him to where the scores
+// are read. The guess of the last move he ran is held against the first answer only.
+TEST(a_player_whose_clock_stands_still_is_weighed_once) {
+  Play g;
+  for (int i = 0; i < 4; i++) g.walk(1);
+  g.step();
+  g.answer(2, 2);
+  g.step();
+  CHECK(g.p.misses == 0);
+  g.end.stream.newest.player.watching = true;
+  for (int i = 0; i < 5; i++) {
+    g.answer(2, 2, 300);
+    g.step();
+    CHECK(g.drawn.x == 302);  // there at once, nothing glided
+  }
+  CHECK_MSG(g.p.misses == 0, std::to_string(g.p.misses));
+  // The clock on again: the next answer is weighed as ever.
+  g.end.stream.newest.player.watching = false;
+  g.answer(2, 2);
+  g.step();
+  g.answer(3, 3, -8);
+  g.step();
+  CHECK(g.p.misses == 1);
+}
+
 TEST(a_player_the_server_put_elsewhere_is_there_at_once) {
   Play g;
   for (int i = 0; i < 4; i++) g.walk(1);

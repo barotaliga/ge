@@ -13,10 +13,13 @@
 
 #include <cstdint>
 #include <string_view>
+#include <vector>
 
-#include "blueprint/structure.hpp"
+#include "blueprint/colour.hpp"
 
 namespace ge::blueprint {
+
+struct Reading;  // reader.hpp
 
 enum class Kind : uint8_t {
   unknown,
@@ -37,6 +40,7 @@ Kind kind_of_name(std::string_view texture_name);
 
 // How a material looks closer than its source shows.
 struct Habit {
+  float drawn = 0.0f;  // how far all that is painted on it is shape, none of it grain
   // The flakes a texel's grain breaks into.
   float ragged = 0.5f;   // how far a flake's outline strays, texels
   float crisp = 6.0f;    // how hard a flake's edge is
@@ -59,15 +63,16 @@ struct Habit {
 };
 const Habit& habit_of(Kind k);
 
+// What stands where: a texture may hold several materials, and each texel has its own habit.
 struct Makeup {
-  Kind kind = Kind::unknown;
-  Plane rust;              // 0..1 a texel: a warm crust on metal
-  Plane growth;            // 0..1 a texel: moss on stone, verdigris on metal
-  Plane coat;              // 0..1 a texel: paint over metal
-  Plane blades;            // 0..1 a texel: where grass grows, in a texture that holds some
+  Kind kind = Kind::unknown;  // what most of it is
+  int w = 0, h = 0;           // texels
+  std::vector<Habit> habit;   // a texel each, mixed by how likely it is each material
+  Plane blades;               // 0..1 a texel: where grass grows
+  // What the name says beyond what was read, added to the roughness and the metal: a texel each.
+  Plane rougher, metaller;
   Plane fibre_x, fibre_y;  // the way the fibres run, a texel each, unit
 };
-// `hint` is what the caller knows (Kind::unknown when nothing).
-Makeup read_makeup(const LabPlanes& source, const Structure& s, Kind hint);
+Makeup makeup_of(const LabPlanes& source, const Reading& r, Kind hint);
 
 }  // namespace ge::blueprint

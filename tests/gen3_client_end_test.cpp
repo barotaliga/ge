@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "core/prng.hpp"
 #include "gen3/client_end_impl.hpp"
 #include "gen3/delta.hpp"
 #include "gen3/server_end_impl.hpp"
@@ -222,6 +223,105 @@ TEST(a_new_game_state_starts_the_moves_afresh) {
     CHECK((ran == std::vector<int32_t>{450, 500, 550}));
     CHECK(pair.server.slots[0].last_move.server_time == 550);
   }
+}
+
+// A client beside the server on a line that delays each datagram by up to 40 ms, so that two sent
+// close together may swap: the pieces of a long game state sent a pass (5 ms) apart are lost, and
+// sent again they are spaced until they arrive.
+TEST(a_long_game_state_gets_through_a_near_line_that_swaps_packets) {
+  const ge::net::Address near = ge::net::ipv4(192, 168, 0, 9, 27960);
+  for (const int32_t jitter : {0, 40}) {
+    for (uint32_t seed = 1; seed <= 8; seed++) {
+      ge::core::Rng rng = ge::core::make_rng(seed);
+      struct Late {
+        int32_t at;
+        std::vector<uint8_t> bytes;
+      };
+      std::vector<Late> up, down;
+      int32_t now = 0;
+      const auto late = [&] { return now + int32_t(ge::core::next(rng) * (jitter + 1)); };
+      gn::ServerEnd<ToyGame> server;
+      gn::ClientEnd<ToyGame> client;
+      gn::server_start(server, {}, [&](const ge::net::Address&, std::span<const uint8_t> d) {
+        down.push_back({late(), {d.begin(), d.end()}});
+      });
+      server.game.strings[gn::kCsServerInfo] = "\\mapname\\toy\\g_gametype\\0";
+      server.game.strings[gn::kCsSystemInfo] = "\\sv_serverid\\5";
+      for (size_t i = 100; i < 200; i++)  // some ten pieces of it
+        for (int c = 0; c < 120; c++)
+          server.game.strings[i] += char('a' + int(ge::core::next(rng) * 26));
+      gn::server_level(server, 5);
+      gn::ClientConfig config;
+      config.qport = 77;
+      config.info = "\\name\\toy\\rate\\25000\\snaps\\20";
+      gn::client_start(client, config, [&](const ge::net::Address&, std::span<const uint8_t> d) {
+        up.push_back({late(), {d.begin(), d.end()}});
+      });
+      gn::client_connect(client, kServer, now);
+      const auto arrive = [&](std::vector<Late>& line, const auto& take) {
+        for (;;) {
+          size_t first = line.size();
+          for (size_t i = 0; i < line.size(); i++)
+            if (line[i].at <= now && (first == line.size() || line[i].at < line[first].at))
+              first = i;
+          if (first == line.size()) return;
+          const std::vector<uint8_t> bytes = std::move(line[first].bytes);
+          line.erase(line.begin() + ptrdiff_t(first));
+          take(bytes);
+        }
+      };
+      while (now < 12000 && client.stage != gn::ClientStage::primed) {
+        now += 5;
+        gn::client_frame(client, now);
+        if (now % 50 == 0 && client.stage == gn::ClientStage::connected)
+          gn::client_idle(client, now);
+        arrive(up, [&](const auto& d) { gn::server_receive(server, near, d, now); });
+        gn::server_frame(server, now);
+        arrive(down, [&](const auto& d) { gn::client_receive(client, kServer, d, now); });
+      }
+      CHECK_MSG(client.stage == gn::ClientStage::primed,
+                "jitter " + std::to_string(jitter) + " seed " + std::to_string(seed) + ": " +
+                    std::to_string(server.slots[0].game_states) + " game states sent");
+      CHECK(server.slots[0].channel.pieces_out > 8);
+      if (jitter == 0)  // a line that keeps their order: sent once, a piece a pass
+        CHECK(server.slots[0].game_states == 1 && !server.slots[0].swaps_pieces && now < 1000);
+      else
+        CHECK(now < 6000);
+    }
+  }
+}
+
+// The words a game leaves out of the wait, and its own line for a client that leaves.
+TEST(a_game_hands_in_its_words_pace_and_its_leaving_line) {
+  Pair pair;
+  pair.server.config.words = {.gap_ms = 400, .free = {"score"}, .free_starts_wait = false};
+  pair.server.leave_line = [](std::string_view name, std::string_view reason) {
+    return "<" + std::string(name) + "> gone: " + std::string(reason) + "\n";
+  };
+  pair.step(6);
+  gn::client_move(pair.client, {pair.now + 10}, pair.now);
+  pair.step();
+  const auto said = [&](std::initializer_list<const char*> lines) {
+    pair.server.events.clear();
+    for (const char* l : lines) gn::client_command(pair.client, l);
+    gn::client_idle(pair.client, pair.now);
+    pair.step();
+    std::string all;
+    for (const auto& e : pair.server.events)
+      if (e.kind == gn::EventKind::command) all += e.text + ";";
+    return all;
+  };
+  CHECK(said({"SCORE", "say a", "score", "say b", "score"}) == "SCORE;say a;score;score;");
+  pair.step(8);
+  CHECK(said({"say c"}) == "say c;");  // the game's own wait, not a second
+  pair.server.config.words.free_starts_wait = true;
+  pair.step(8);
+  CHECK(said({"score", "say d"}) == "score;");
+  gn::server_drop(pair.server, 0, "kicked");
+  const auto& slot = pair.server.slots[0];
+  bool told = false;
+  for (const std::string& c : slot.commands) told |= c == "print \"<toy> gone: kicked\n\"";
+  CHECK(told);
 }
 
 TEST(a_game_that_sends_its_connect_plain_still_gets_in) {

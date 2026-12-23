@@ -188,7 +188,7 @@ inline bool make_scene(ge::gpu::Device& d, Scene& s, const uint8_t rock[3], uint
   const wgpu::TextureView inputs[2] = {s.targets.hdr_view, s.targets.hdr_view};
   gr::create_bloom_targets(d, s.bloom, w, h, inputs);
   s.post_group = gr::post_group(d, s.post, s.targets.hdr_view, s.bloom.view);
-  s.rec.init(d, "gpu-liquid.timer", 10);
+  s.rec.init(d, "gpu-liquid.timer", 16);
   s.out = ge::gpu::create_target(d, "gpu-liquid.final", w, h);
   return true;
 }
