@@ -26,7 +26,7 @@ namespace gc = ge::classic;
 namespace {
 
 // Added to a hitscan trace's kind: the server rewinds it to what the shooter saw under
-// sv_antilag 1 as well as 2 (games/shooters_edge/net/antilag.hpp's kAntilagMarked).
+// sv_antilag 1 as well as 2 (genres/shooter/antilag.hpp's sh::kAntilagMarked).
 constexpr float kLagged = 64;
 
 // Our own rows: what a slot holds when the game gives none.

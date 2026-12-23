@@ -83,6 +83,8 @@ constexpr MaterialDraw::State kWindowState{
 constexpr uint32_t kFacePoints = 9;
 constexpr uint32_t kSkyRunVertices = 11 * kFacePoints * kFacePoints;
 constexpr uint32_t kSkyRunIndices = 11 * 8 * 8 * 6;
+// And a sky's sun, one a view.
+constexpr uint32_t kSunVertices = 4, kSunIndices = 6;
 
 MaterialDraw::State fog_state(const Material& m, bool over);
 MaterialDraw::State light_state(const Material& m, const MovingLight& light);
@@ -97,6 +99,20 @@ Axes axes_of(float pitch, float yaw, float roll);
 std::pair<uint32_t, uint32_t> stage_sky_face(MaterialDraw& d, int face, const SkyFace& part,
                                              const float eye[3], float box_units, bool clouds,
                                              float cloud_height);
+// A sky's sun at `away` map units from `eye`, its stages after the sky's: none when its material
+// names none. `fog`: the distance fog the clouds stand in (kSkyFog, or 0), which its stages take
+// where its material lets them; over another frame its flat fog, the same way.
+struct SunPlace {
+  const float* eye;
+  float away, seconds;
+  uint32_t fog;
+};
+void stage_sun(MaterialDraw& d, const SceneMaterial& sky, const SunPlace& at);
+// A draw of a sky's stage, no depth written: at the far plane rounding leaves some of what it would
+// write a hair nearer, and that hides pieces of the sun drawn after it.
+MaterialDraw::State sky_state(MaterialDraw::State state);
+// A draw of a sun's stage as the sky's are: behind everything, no depth written, from either side.
+MaterialDraw::State sun_state(MaterialDraw::State state);
 uint32_t shown(const MaterialScene& scene, const SceneRun& run, const Layer& layer,
                const std::vector<uint32_t>& frames, float seconds);
 const MaterialSwap* swap_of(const MaterialView& view, const MaterialScene& scene, uint32_t row);

@@ -1,0 +1,11 @@
+button -916 -1688 -84
+button -960 -1388 -84
+button -576 -1428 -84
+button -620 -1688 -84
+key -328 -1552 200
+button 256 -768 168  # the altar, shot
+key 256 -160 160
+button 672 1798 56
+button 768 640 328
+button 1760 312 24  # shot
+exit 2336 828 120

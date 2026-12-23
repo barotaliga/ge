@@ -37,6 +37,7 @@ namespace ge::shooterbots {
 namespace {
 
 constexpr float kGateWide = 64;      // an explosive narrower both ways is no way's gate, units
+constexpr float kPlateThick = 16;    // a door this thin lying flat is a floor's plate, units
 constexpr float kButtonClose = 320;  // at a button's spot this near, he presses it, units
 constexpr float kSillRoom = 4;  // a jump up lands on a sill before a shut gate this wide, units
 
@@ -153,6 +154,24 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     if (e < 0 && hurt) e = way_edict_by_box(s, glo, ghi);
     return e >= 0 && !s.sv.edicts[static_cast<size_t>(e)].free ? e : -1;
   };
+  // A waiting train that stands round the button that starts it is walked into, no gate.
+  const auto round_its_button = [&](int train, const char* name) {
+    const sh::Edict& d = s.sv.edicts[static_cast<size_t>(train)];
+    for (const sb::EntityBlock& b : blocks) {
+      const char* bc = sb::block_value(b, "classname");
+      const char* bt = sb::block_value(b, "target");
+      const char* bm = sb::block_value(b, "model");
+      if (!bc || !bt || !bm || std::strcmp(bc, "func_button") != 0 || std::strcmp(bt, name) != 0)
+        continue;
+      const int button = edict_of(s, bm);
+      for (const ButtonSpot& bs : f.button_spots)
+        if (bs.ent == button && bs.at.x > d.absmin.x && bs.at.x < d.absmax.x &&
+            bs.at.y > d.absmin.y && bs.at.y < d.absmax.y && bs.at.z > d.absmin.z &&
+            bs.at.z < d.absmax.z)
+          return true;
+    }
+    return false;
+  };
   // What opens a door only something else opens: its name, or a counter's, relay's or door's on.
   const auto names_door = [&](const std::string& t, std::vector<int>& out) {
     bool any = false;
@@ -171,6 +190,15 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
         any = true;
         const int e = dm ? edict_of(s, dm) : -1;
         if (e >= 0) out.push_back(e);
+      } else if (std::strcmp(dc, "func_door") == 0) {
+        // One that starts open and is a floor once it is moved (map_nav.hpp: a bridge in its slot,
+        // e2m2's floor sunk in the water behind the gold doors).
+        const int e = dm ? edict_of(s, dm) : -1;
+        for (const NavBridge& br : nav.bridges)
+          if (br.ent == e && !br.floor && !br.touch && !br.turns) {
+            any = true;
+            out.push_back(e);
+          }
       } else if (std::strcmp(dc, "func_door_rotating") == 0 && sf && (std::atoi(sf) & 1) != 0) {
         // A turning bridge (map_nav.hpp: turned up until used, then a floor).
         const int e = dm ? edict_of(s, dm) : -1;
@@ -293,6 +321,9 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       for (int32_t k = 0; k < n.links; k++) {
         const int32_t li = n.first_link + k;
         const sb::NavLink& l = g.links[static_cast<size_t>(li)];
+        // A draft carries him up and over, never along the straight line (e3m5's wind to its exit
+        // read as through the trap door under it, and the exit as shut).
+        if (l.updraft) continue;
         const sh::Vec3f to = g.nodes[static_cast<size_t>(l.to)].origin;
         // A ride boarded on it: the plat's trigger lies under the slab (e3m1's plat *64 at the
         // foot of its shaft, under slab t58), so it never rises while the slab is there.
@@ -360,9 +391,11 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       for (const std::string& was : w.been) st.revisit = st.revisit || goes == was;
       if (avoided(goes)) continue;
     } else if (trigger && target && (!fired(name) || trigger_waits(b)) && !way_shot_only(b)) {
+      if (way_fires_traps(blocks, target)) continue;
       st.kind = WayKind::trigger;  // one fired by something else is not walked into, but one
       st.target = target;          // made live by it is, once it is
       st.repeats = std::strcmp(cn, "trigger_multiple") == 0;
+      st.once = !st.repeats;
       if (fired(name)) way_gate_names(st, name, blocks, s);
       st.opens = opens(target, st.doors);
       st.keyed = keyed(target);
@@ -446,6 +479,9 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       // name is shut the same way until it moves (bunk1's over the pit of a secret: a drop through
       // it stood him still for minutes). What fires one opens it (`names_door`).
       const int e = gate_of(b);
+      // (e2m5: the frame round the button that starts it; shut, he never got to it, and neither the
+      // frame nor the walls it opens moved.)
+      if (std::strcmp(cn, "func_train") == 0 && round_its_button(e, name)) continue;
       if (sb::hurt_gate(blocks, b)) w.fields.push_back(e);
       gone_walls.push_back(e);
       {  // (its rest)
@@ -795,6 +831,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   // (`complete`) Quake's boss the lightning kills: the electrodes, the buttons that move them, the
   // button that fires the bolt and the doors his death opens.
   if (w.complete) way_bolt_init(w, f, s, blocks);
+  if (w.complete) way_rift_init(w, nav, spec, blocks);
   // The turning doors a step opens that lie over an exit, within kHatchOver above it.
   for (const int h : w.turners) {
     const sh::Edict& he = s.sv.edicts[static_cast<size_t>(h)];
@@ -861,7 +898,19 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
         const bool on_sill = l.kind == sb::NavKind::jump && l.mover == e && to.z > n.origin.z &&
                              way_link_in_box(to, to, lo - sh::Vec3f{kSillRoom, kSillRoom, 0},
                                              hi + sh::Vec3f{kSillRoom, kSillRoom, 0}, false);
-        if (w.node_door[static_cast<size_t>(l.to)] == e || on_sill || hits(n.origin, to) ||
+        // A fall proven through it, from over it to under it: he steps off the rim beside it and
+        // lands under the rim again, past its ends all the way (e2m7's grate over the zombies'
+        // hall, danced on for ten minutes).
+        const bool through = falls && l.mover == e && n.origin.z - 24 >= d.absmax.z - 4 &&
+                             to.z + 32 <= d.absmin.z + 4;
+        // A walk over a thin plate resting under him, its top a step at most over either end, is
+        // over a floor (e4m4's grate before the sea, let down by the trigger on top of it).
+        const float top = d.absmax.z - 18;
+        if (l.kind == sb::NavKind::walk && !field && d.absmax.z - d.absmin.z <= kPlateThick &&
+            n.origin.z - 24 >= top && to.z - 24 >= top)
+          continue;
+        if (w.node_door[static_cast<size_t>(l.to)] == e || on_sill || through ||
+            hits(n.origin, to) ||
             (falls &&
              (hits(n.origin, {to.x, to.y, n.origin.z}) || hits({to.x, to.y, n.origin.z}, to))))
           w.crossings.push_back({li, static_cast<int32_t>(a), e});

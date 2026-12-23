@@ -100,6 +100,17 @@ float first_keep_off(std::string_view model) {
   return 0;
 }
 
+// The ones beaten at their own reach. All of them bite within 60: within 120 the ogre
+// saws and never throws, the knights swing within 80. The fiend leaps from 100 to 350 off. The
+// shambler's lightning is waited out behind a corner.
+ge::shooterbots::FoeDance first_dance(std::string_view model) {
+  if (model == "progs/ogre.mdl") return {.near = 98, .far = 116};
+  if (model == "progs/shambler.mdl") return {.bolt_reach = 600, .wind_first = 65, .wind_last = 76};
+  if (model == "progs/knight.mdl" || model == "progs/hknight.mdl") return {.near = 84, .far = 120};
+  if (model == "progs/demon.mdl") return {.leaps = true};
+  return {};
+}
+
 // The shots a Quake player steps out of: what blasts by its blast, a monster's bolt by its width.
 float first_shot_room(std::string_view model) {
   struct Shot {
@@ -151,6 +162,7 @@ BotArsenal make_first() {
   a.tables = &shooters_edge::profiles::kQ1Tables;
   a.monster = first_monster;
   a.keep_off = first_keep_off;
+  a.dance = first_dance;
   a.shot_room = first_shot_room;
   a.blast_only = first_blast_only;
   a.blast_pickup = first_blast_pickup;

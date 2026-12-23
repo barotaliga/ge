@@ -29,7 +29,9 @@
 //   steps of an eighth of a face (`sky_faces`); then the material's stages as cloud layers on the
 //   five faces that are not underfoot, their coordinates where each sight line meets a dome
 //   `cloud_height` over a world 4096 units in radius (`cloud_coords`).
-//
+// - **THE SUN** or moon a sky's material names (`Material::sun_material`): a square facing the
+//   eye, `kSunHalf` of its distance to each side, by its own material straight after the frame's
+//   last sky, only where the sky shows (`sun_quad`).
 // - **FOG** is a volume of the map with a colour and a depth at which it hides everything. A
 //   surface lying in one is drawn, then covered by the fog's colour through the fog picture: how
 //   deep the eye looks into the fog along its view one way of the picture, how far under the
@@ -40,14 +42,12 @@
 //   bulges that travel along the texture (`StageDeform`, a vertex shader's). A SPRITE material's
 //   four-cornered faces are rebuilt each frame on the CPU: turned whole to face the eye, or
 //   pivoted about their long axis (`sprite_quad`).
-//
 // - **WHAT IS NOT THE MAP** (a figure, an item, a missile: a game's meshes on a frame,
 //   material_draw.hpp's `PlacedMesh`) is drawn by materials added after the map's
 //   (`add_entity_material`): a name's script, or its picture lit by the light grid. A stage on
 //   such a mesh reads the entity's own colour and takes the light the CPU worked out at each
 //   vertex (grid_light.hpp) where its colour rule asks for the grid's (`StageEntity`). On the
 //   map itself, which is no entity, those rules give black.
-//
 // Not here yet: a noise wave (its base alone).
 //
 // ge:summary A 46 map as its materials draw it: prepared pictures, brightened light, runs, stages
@@ -55,9 +55,9 @@
 // ge:keywords round-down resample overbright light-bits lightmap vertex-colour run sort stage
 // ge:keywords stage-record wave-table tcmod turbulence scroll rotate stretch prepare_picture
 // ge:keywords build_material_scene fill_stage wave_value fog fog-pass fog-volume fog_factor deform
-// ge:keywords deformvertexes autosprite sprite_quad bulge q3 picture_gamma brightness
+// ge:keywords deformvertexes autosprite sprite_quad bulge q3 picture_gamma sun moon sun_quad
 // ge:skill brush render
-// ge:test tests/brush_material_scene_test.cpp
+// ge:test tests/brush_material_scene_test.cpp tests/brush_sky_sun_test.cpp
 #pragma once
 
 #include <array>
@@ -164,6 +164,8 @@ struct SceneMaterial {
   // Its first stage's normals, roughness and metal (material_surface.hpp's `wear_surface`), a row
   // of MaterialScene::pictures; -1 none.
   int32_t surface = -1;
+  // A sky's: the row of the material its sun is drawn with (THE SUN above); -1 none.
+  int32_t sun = -1;
 };
 
 // Surfaces drawn alike: one material, one lightmap page, one fog volume, one brush model.
@@ -383,6 +385,16 @@ void sky_faces(const MaterialScene& scene, const SceneRun& run, const float eye[
 void sky_direction(int face, float s, float t, float out[3]);
 // A cloud layer's coordinates along sight line `dir` (radians round the dome, two ways).
 void cloud_coords(const float dir[3], float cloud_height, float out[2]);
+// The way to a material's sun from anywhere in the map, unit length.
+void sun_direction(const Sun& sun, double out[3]);
+// Half a sun's side for a distance of 1.
+inline constexpr float kSunHalf = 0.2f;
+// The sun's square about the point `away` map units from `eye` along `dir`, its corners round it,
+// white, the picture's whole face over it. It stands by the map and not by the eye's roll: the
+// picture runs from left to right against the map axis `dir` leans least toward, laid
+// square to `dir`. Suns stand midway between two axes (225 and 315 degrees round), where the last
+// bits of `dir` choose, so it is kept as doubles.
+void sun_quad(const float eye[3], const double dir[3], float away, SceneVertex out[4]);
 
 // One coordinate move as a vertex shader applies it. kind 0: nothing. 1: the pair (s, t)
 // becomes (s·m[0] + t·m[2] + shift[0], s·m[1] + t·m[3] + shift[1]). 2: turbulence, m[0] the

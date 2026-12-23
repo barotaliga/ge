@@ -28,6 +28,7 @@ constexpr float kPitSide = 48;       // it starts with the pit this near, units 
 constexpr float kRunUp = 48;         // level floor behind its start for the run, units
 constexpr float kLongWay_s = 6;      // the way round takes this much longer than the jump, s
 constexpr float kPitJumpRisk_s = 1;  // its price over its flight: a miss lands in the pit
+constexpr float kGraze = 16;         // a run at a jump is this far off its line, units
 constexpr int kMostRoutes = 600;     // the pairs a way round is searched for, at most
 
 struct PitJump {
@@ -44,6 +45,20 @@ bool runs_up(const MoveWorld& world, sh::Vec3f at, sh::Vec3f to) {
   const sh::HullTrace way = sh::player_trace(world, at, back);
   if (way.startsolid || way.fraction < 1) return false;
   return sh::player_trace(world, back, {back.x, back.y, back.z - 4}).fraction < 1;
+}
+
+// Whether a jump run at from `kGraze` beside its line, on either side, still lands: one that does
+// not squeezes past a corner, and no one runs at it dead on every time (e2m5's jump over the slime,
+// its line 8 units off a wall's corner: stopped by it in the air, and down into the slime).
+bool room_beside(const MoveWorld& world, const sh::MoveSettings& move, const NavSettings& set,
+                 sh::Vec3f from, sh::Vec3f to) {
+  const float dx = to.x - from.x, dy = to.y - from.y;
+  const float d = std::sqrt(dx * dx + dy * dy);
+  for (const float side : {kGraze, -kGraze}) {
+    const sh::Vec3f off{from.x - dy / d * side, from.y + dx / d * side, from.z};
+    if (!prove_link(world, move, off, to, NavKind::jump, move.maxspeed, set).reached) return false;
+  }
+  return true;
 }
 
 }  // namespace
@@ -84,18 +99,22 @@ int64_t nav_pit_jumps(const MoveWorld& world, const sh::MoveSettings& move, cons
   ai::Search search;
   int64_t made = 0;
   int routes = 0;
-  for (const PitJump& t : tries) {
-    const sh::Vec3f from = g.nodes[static_cast<size_t>(t.from)].origin;
-    const sh::Vec3f to = g.nodes[static_cast<size_t>(t.to)].origin;
-    if (!runs_up(world, from, to)) continue;
-    const NavProof pr = prove_link(world, move, from, to, NavKind::jump, move.maxspeed, set);
-    if (!pr.reached) continue;
-    if (++routes > kMostRoutes) break;
-    const NavRoute round = nav_route(g, t.from, t.to, search);
-    if (!round.nodes.empty() && round.time_s < pr.time_s + kLongWay_s) continue;
-    const NavExtraLink link{t.from, t.to, NavKind::jump, pr.time_s + kPitJumpRisk_s, move.maxspeed};
-    nav_add_links(g, std::span(&link, 1));
-    made++;
+  // The jumps with room beside their line first; one that squeezes by only where none has it.
+  for (const bool roomy : {true, false}) {
+    for (const PitJump& t : tries) {
+      const sh::Vec3f from = g.nodes[static_cast<size_t>(t.from)].origin;
+      const sh::Vec3f to = g.nodes[static_cast<size_t>(t.to)].origin;
+      if (!runs_up(world, from, to)) continue;
+      const NavProof pr = prove_link(world, move, from, to, NavKind::jump, move.maxspeed, set);
+      if (!pr.reached || (roomy && !room_beside(world, move, set, from, to))) continue;
+      if (++routes > kMostRoutes) return made;
+      const NavRoute round = nav_route(g, t.from, t.to, search);
+      if (!round.nodes.empty() && round.time_s < pr.time_s + kLongWay_s) continue;
+      const NavExtraLink link{t.from, t.to, NavKind::jump, pr.time_s + kPitJumpRisk_s,
+                              move.maxspeed};
+      nav_add_links(g, std::span(&link, 1));
+      made++;
+    }
   }
   return made;
 }

@@ -23,6 +23,7 @@
 #include "bot/brain/mind.hpp"
 #include "bot/brain/packs.hpp"
 #include "bot/brain/spam.hpp"
+#include "bot/brain/way_chart.hpp"
 #include "core/num_text.hpp"
 #include "progs/text.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
@@ -291,6 +292,7 @@ void set_up(BotTeam& t, BotSeat& s) {
   if (t.cfg.coop == "helper") {
     s.work = std::make_unique<sb::PartyWork>();
     sb::party_work_init(*s.work, *s.fighter, t.nav->nav, s.mirror->s, t.loaded->spec);
+    sb::way_chart_load(s.work->way, *s.fighter, t.nav->nav, t.game->id, stem_of(t.map), "");
   }
   s.set_up = true;
   s.reset = false;

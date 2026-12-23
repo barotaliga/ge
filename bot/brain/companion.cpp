@@ -366,7 +366,8 @@ void hunt_sense(Fighter& f, const ge::shooterbots::BotView& s) {
                              static_cast<size_t>(d.modelindex) < mm.size()
                          ? mm[static_cast<size_t>(d.modelindex)]
                          : 0;
-    const bool about = kind > top && dist(d.origin, self) < kUndeadAbout;
+    // (kind 3, one no weapon hurts, is never fought)
+    const bool about = kind == 2 && top < 2 && dist(d.origin, self) < kUndeadAbout;
     foes[static_cast<size_t>(ent)] = kind != 0 && (kind <= top || about) ? 1 : 0;
   }
 }

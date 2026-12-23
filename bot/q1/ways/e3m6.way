@@ -1,0 +1,13 @@
+# e3m6: the buttons, keys and triggers that open the way, in order, and the way out.
+trigger -448 -580 28   # opens the door at -448 -248 80
+key 576 -1152 -8       # the silver key
+trigger 576 -1152 -16  # opens the door at 816 -1040 184
+button 832 -1048 302   # opens the door at 976 -928 56
+trigger 940 -580 48    # opens the door at 896 -496 48
+button 802 -1824 406   # opens the door at 800 -1752 320
+button 1296 -2620 -2   # opens the door at 1024 -2616 88
+button -464 -2552 0    # opens the door at -556 -2400 68, opens the door at -400 -2080 64
+button -504 -2424 0    # opens the door at -556 -2400 68, opens the door at -400 -2080 64
+button -456 -2296 0    # opens the door at -556 -2400 68, opens the door at -400 -2080 64
+key 392 -1544 40       # the gold key
+exit 286 -3572 209     # to start

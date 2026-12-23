@@ -1,0 +1,7 @@
+button -112 -700 148
+trigger -512 -208 -92
+button -112 752 4
+trigger -400 1488 212
+key 1072 752 40
+trigger 728 -1488 44
+exit 1320 -1488 48
