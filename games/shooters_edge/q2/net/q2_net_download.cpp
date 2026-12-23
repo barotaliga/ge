@@ -11,8 +11,8 @@
 #include <vector>
 
 #include "shooters_edge/classic/protocol/download_pace.hpp"
-#include "vfs/partial.hpp"
 #include "shooters_edge/q2/net/q2_net_server_parts.hpp"
+#include "vfs/partial.hpp"
 
 namespace shooters_edge::net {
 
