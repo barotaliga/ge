@@ -325,7 +325,8 @@ FrameEnd main_frame(MainRun& r) {
     fg->want =
         win.frame_gen > 0;  // a frame made only paced, with no menu or console over the world
     fg->allowed = vsync && !was_open && !con_view.open();
-    fg->refresh_hz = pacing.refresh;  // none made where the drawn frames keep up with it
+    fg->refresh_hz = pacing.refresh;
+    fg->pays.always = win.frame_gen_always;
   }
   const bool watched = bench.active && bench.paced;
   if (const FrameEnd end = menu_frame(
