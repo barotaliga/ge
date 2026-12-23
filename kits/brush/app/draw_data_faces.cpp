@@ -451,7 +451,12 @@ void lay_vertices(Loading& L) {
         const Cell c = cell_at(m, f);
         return c == Cell::water || c == Cell::slime || c == Cell::lava;
       };
-      if (model == 0 && (!liquid(-0.1) || liquid(0.1))) continue;
+      // Or it is painted on solid ground (a floor's lava channel whose brush players stand on), the
+      // air over it all the same.
+      const float bed[3] = {float(cx / nv / kUnitM), float(cz / nv / kUnitM),
+                            float((level - 0.1) / kUnitM)};
+      const bool painted = cell_at(m, bed) == Cell::solid;
+      if (model == 0 && ((!painted && !liquid(-0.1)) || liquid(0.1))) continue;
       tops.push_back(Top{kind,
                          level,
                          {box[0], box[1], box[2], box[3]},

@@ -329,3 +329,29 @@ TEST(pruneloc_tidies_a_dense_place_file_on_a_real_map) {
   CHECK(moved == 0);
   std::printf("pruneloc on the fixture: %zu spots, %zu places -> %zu\n", spots.size(), was, now);
 }
+
+// The line on the screen: in an area the map marks, near a place of its file or its own, and
+// nothing where neither is or nobody plays; the map drawn is read as it starts.
+TEST(the_screen_says_which_place_the_player_stands_in) {
+  ge::brush::Map m;
+  m.entities.push_back({{{"classname", "info_null"},
+                         {"_place", "the vault"},
+                         {"_place_mins", "0 0 0"},
+                         {"_place_maxs", "64 64 64"}}});
+  m.entities.push_back({{{"classname", "info_null"}, {"_place", "ra"}, {"origin", "400 0 0"}}});
+  cl::PlaceNames p;
+  cl::SearchPath files;
+  cl::map_started(p, cl::qw_adapter(), files, "built", &m);
+  CHECK(cl::place_line(p).empty());  // nobody plays
+  ge::shooter::Vec3f here{32, 32, 24};
+  bool playing = true;
+  p.where = [&](ge::shooter::Vec3f& at) {
+    at = here;
+    return playing;
+  };
+  CHECK_MSG(cl::place_line(p) == "You are in the vault", cl::place_line(p));
+  here = {380, 0, 24};
+  CHECK_MSG(cl::place_line(p) == "You are near ra", cl::place_line(p));
+  playing = false;
+  CHECK(cl::place_line(p).empty());
+}

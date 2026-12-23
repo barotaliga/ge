@@ -441,15 +441,9 @@ int q3_hear_ahead(Demo& d, const gc::Q3PlayerState& ahead) {
   h.weapon = ahead.weapon;
   h.quad = ahead.powerups[gc::kQ3PowerQuad] != 0;
   h.at = {ahead.origin[0], ahead.origin[1], ahead.origin[2]};
-  int started = 0;
-  const int32_t first = std::max(p->own_events, ahead.event_sequence - gc::kQ3MaxPlayerEvents);
-  for (int32_t n = first; n < ahead.event_sequence; n++) {
-    const auto slot = size_t(n & (gc::kQ3MaxPlayerEvents - 1));
-    h.event = ahead.events[slot] & ~gc::kQ3EventBits;
-    h.parm = ahead.event_parms[slot];
-    int32_t& kept = p->ahead[size_t(n) % kAheadKept];
-    if (h.event == 0 || (n < p->ahead_to && kept == h.event)) continue;
-    kept = h.event;
+  const auto felt = [&](int32_t event, int32_t parm) {
+    h.event = event;
+    h.parm = parm;
     take_event(d.state, *p, h, ahead.command_time);
     if (h.event == gc::kQ3EvFireWeapon) p->shot_ahead = ahead.command_time;
     if (const float rise = gc::q3_step_rise(h.event); rise != 0) {
@@ -459,9 +453,8 @@ int q3_hear_ahead(Demo& d, const gc::Q3PlayerState& ahead) {
       p->step_change = std::min(gc::kQ3StepMost, left + rise);
       p->stepped = ahead.command_time;
     }
-    started++;
-  }
-  p->ahead_to = std::max(p->ahead_to, ahead.event_sequence);
+  };
+  const int started = ge::gen3::own_events_ahead(p->own, ahead, gc::kQ3EventBits, felt);
   if (p->height_ahead_read && ahead.view_height != p->height_ahead) {
     p->ducked_ahead = ahead.command_time;
     p->duck_change_ahead = float(ahead.view_height - p->height_ahead);

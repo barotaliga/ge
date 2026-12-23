@@ -16,6 +16,7 @@ namespace {
 
 constexpr float kFlat = 4;      // a rise under this is no step
 constexpr float kOntoEdge = 4;  // how far over a narrow ledge he comes down
+constexpr float kInside = 2;    // how far past a gap's near face its sides are felt for
 constexpr float kStride = 1;  // what he travels in a tick at the least, when he comes to it slowly
 
 // The eight ways round, the four square ones first.
@@ -61,27 +62,28 @@ uint16_t WayLook::marks_at(Vec3f at, WayPose pose) {
   return m;
 }
 
-void WayLook::add(const Vec3f& to, uint16_t marks, WayGait gait, float seconds, float harm,
-                  Vec3f corner) {
+WayLeg* WayLook::add(const Vec3f& to, uint16_t marks, WayGait gait, float seconds, float harm,
+                     Vec3f corner) {
   // Into the fire goes only one who is in it already, and it costs him.
   if ((marks & kWayBurning) != 0) {
-    if (!p_.is(kWayBurning)) return;
+    if (!p_.is(kWayBurning)) return nullptr;
     harm += 40 * seconds + 5;
   }
   WayLeg l;
   l.to = memory_.settle(to, marks);
-  if (l.to == self_) return;
+  if (l.to == self_) return nullptr;
   l.gait = gait;
   l.seconds = seconds;
   l.harm = harm;
   l.corner = corner;
   for (WayLeg& o : legs_) {
     if (o.to != l.to) continue;
-    if (o.seconds + o.harm <= l.seconds + l.harm) return;
+    if (o.seconds + o.harm <= l.seconds + l.harm) return nullptr;
     o = l;
-    return;
+    return &o;
   }
   legs_.push_back(l);
+  return &legs_.back();
 }
 
 WayLook::Landing WayLook::across(Vec3f to, float lift, WayPose pose, float down) {
@@ -169,29 +171,59 @@ bool WayLook::take(const Landing& l, WayGait gait) {
 // The way straight on is shut to his body: is there a gap in it, off his own line? `drop_to` is 0
 // for a gap in a wall, else how far under his origin the line runs, for a hole in the floor.
 void WayLook::gap(Vec3f dir, float drop_to) {
-  const Vec3f eye = p_.at - Vec3f{0, 0, drop_to};
-  const Vec3f in = mad(eye, body_.half() + kWayCell * 0.5f, dir);
+  const float half_way = body_.half() + kWayCell * 0.5f;
   if (drop_to == 0) {
-    if (!sweep(eye, in, WayPose::point).free()) return;
+    // Felt for between the very faces that stop him: they may stand anywhere in the next column.
+    const Vec3f over = p_.at + Vec3f{0, 0, std::max(0.f, raised_[0])};
+    float last = half_way;
+    for (const WayPose pose : {WayPose::stand, WayPose::low}) {
+      if (pose == WayPose::low && !body_.stoops()) break;
+      const WayTouch face = sweep(over, mad(over, kWayCell, dir), pose);
+      if (face.free() || face.inside) continue;
+      const float deep = body_.half() + face.share * kWayCell + kInside;
+      if (std::fabs(deep - last) < 1) continue;
+      if (gap_at(dir, deep, 0)) return;
+      last = deep;
+    }
+  }
+  gap_at(dir, half_way, drop_to);
+}
+
+// The same, with the sides felt for `deep` ahead of his middle. True: a spot before it was found.
+bool WayLook::gap_at(Vec3f dir, float deep, float drop_to) {
+  const Vec3f eye = p_.at - Vec3f{0, 0, drop_to};
+  const Vec3f in = mad(eye, deep, dir);
+  if (drop_to == 0) {
+    if (!sweep(eye, in, WayPose::point).free()) return false;
   } else if (!sweep(in + Vec3f{0, 0, drop_to}, in, WayPose::point).free()) {
-    return;
+    return false;
   }
   const Vec3f side{-dir.y, dir.x, 0};
   const float reach = body_.half() * 2 + 2;
   const float left = sweep(in, mad(in, reach, side), WayPose::point).share * reach;
   const float right = sweep(in, mad(in, -reach, side), WayPose::point).share * reach;
   const float room = left + right;
-  if (room < body_.half() * 2 || room > body_.half() * 2 + kWayCell) return;
+  if (room < body_.half() * 2 || room > body_.half() * 2 + kWayCell) return false;
   const float aside = (left - right) * 0.5f;
-  if (std::fabs(aside) <= kWaySame * 0.5f || std::fabs(aside) > kWayCell) return;
+  if (std::fabs(aside) <= kWaySame * 0.5f || std::fabs(aside) > kWayCell) return false;
   const Vec3f spot = mad(p_.at, aside, side);
   const float lift = std::max(0.f, raised_[0]);
   Landing l = across(spot, lift, WayPose::stand, body_.step);
   if (!l.ok && body_.stoops()) l = across(spot, 0, WayPose::low, body_.step);
-  if (!l.ok || l.normal.z < body_.floor || swims(l.at)) return;
+  if (!l.ok || l.normal.z < body_.floor || swims(l.at)) return false;
+  // A niche is no gap: from there he gets on, on his feet, stooped or up by a jump.
+  const auto on = [&](float up, WayPose pose) {
+    const Vec3f at = l.at + Vec3f{0, 0, up};
+    return sweep(at, mad(at, kWayCell, dir), pose).free();
+  };
+  if (drop_to == 0 && !on(lift, WayPose::stand) && !on(0, WayPose::stand) &&
+      !(body_.stoops() && (on(0, WayPose::low) || on(body_.step, WayPose::low))) &&
+      !on(body_.jump_onto, WayPose::stand))
+    return false;
   add(l.at, static_cast<uint16_t>(marks_at(l.at, l.pose) | kWayTight),
       l.pose == WayPose::low ? WayGait::stoop : WayGait::walk, std::fabs(aside) / body_.low, 0,
       p_.at);
+  return true;
 }
 
 void WayLook::hop(Vec3f to) {
@@ -200,7 +232,7 @@ void WayLook::hop(Vec3f to) {
     raised_[1] =
         sweep(p_.at, p_.at + Vec3f{0, 0, body_.jump_onto}, WayPose::stand).share * body_.jump_onto;
   Landing l = across(to, raised_[1], WayPose::stand, 0);
-  if (!l.ok && body_.stoops()) l = across(to, raised_[1], WayPose::low, 0);
+  if (!l.ok && body_.stoops() && body_.low_in_air) l = across(to, raised_[1], WayPose::low, 0);
   // A ledge narrower than a column, with more wall behind it: just onto its edge.
   if (!l.met.free()) {
     Vec3f dir{to.x - p_.at.x, to.y - p_.at.y, 0};
@@ -285,9 +317,8 @@ void WayLook::rides() {
     Vec3f to = c.to;
     const WayTouch floor = sweep(to, to - Vec3f{0, 0, body_.step * 2}, WayPose::stand);
     if (!floor.free() && !floor.inside) to = floor.at;
-    const size_t before = legs_.size();
-    add(to, marks_at(to, WayPose::stand), WayGait::ride, c.seconds, 0, p_.at);
-    if (legs_.size() > before) legs_.back().thing = c.thing;
+    if (WayLeg* leg = add(to, marks_at(to, WayPose::stand), WayGait::ride, c.seconds, 0, p_.at))
+      leg->thing = c.thing;
   }
 }
 

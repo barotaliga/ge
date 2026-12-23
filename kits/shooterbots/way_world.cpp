@@ -102,6 +102,7 @@ WayWalker way_walker(const MoveSettings& set) {
     b.mins = {-set.body->half, -set.body->half, set.body->bottom};
     b.maxs = {set.body->half, set.body->half, set.body->stand_top};
     b.low_top = set.body->crouches ? set.body->crouch_top : b.maxs.z;
+    b.low_in_air = set.body->crouch_in_air;
     b.low = set.body->crouch_speed > 0   ? set.body->crouch_speed
             : set.body->crouch_share > 0 ? set.body->crouch_share * b.run
                                          : b.run;

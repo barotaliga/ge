@@ -387,7 +387,9 @@ bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t
   // a unit wider each way than the door: a way that starts beside a shut one and leads from it
   // meets the box's edge only (e2m4's barrier: he stood at it for good).
   constexpr Vec3f kSkin{1.5f, 1.5f, 0};
-  if (!leaf_in_way(na.origin, nb.origin, flies(l.kind), now->absmin + kSkin, now->absmax - kSkin))
+  if (!leaf_in_way(na.origin, nb.origin,
+                   from_take_off(l.kind, nb.origin, now->absmin + kSkin, now->absmax - kSkin),
+                   now->absmin + kSkin, now->absmax - kSkin))
     return false;
   const Vec3f aside = leaf_aside(s, *p.g, l, a, b);
   return aside.x == 0 && aside.y == 0;
@@ -462,6 +464,12 @@ Vec3f leaf_aside(const PilotSense& s, const NavGraph& g, const NavLink& l, int32
   return tr.startsolid || tr.fraction < 1 ? Vec3f{} : by;
 }
 
+bool from_take_off(NavKind k, Vec3f b, Vec3f lo, Vec3f hi) {
+  if (flies(k)) return true;
+  return k == NavKind::drop && !(b.x + kPlayerMins.x < hi.x && b.x + kPlayerMaxs.x > lo.x &&
+                                 b.y + kPlayerMins.y < hi.y && b.y + kPlayerMaxs.y > lo.y);
+}
+
 bool leaf_in_way(Vec3f a, Vec3f b, bool leap, Vec3f lo, Vec3f hi) {
   Vec3f wlo = a, whi = a;
   for (int i = 0; i < 3; i++) {
@@ -473,6 +481,17 @@ bool leaf_in_way(Vec3f a, Vec3f b, bool leap, Vec3f lo, Vec3f hi) {
   // open, its top stands 9 over the plat's and 25 over the floor beyond). Walked down further,
   // the way's floor is the lower end's.
   if (leap || (a.z > b.z && a.z - b.z <= kStepOver)) wlo.z = a.z;
+  // Walked up a step, the leaf past the middle of the way stands on the higher floor and is stepped
+  // over from there (e1m7's bar before the way out, sunk open: its top stands 8 over the head of
+  // the step and 24 over its foot, and he waited there for good).
+  if (!leap && b.z > a.z && b.z - a.z <= kStepOver) {
+    const Vec3f mid{(a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f, a.z};
+    const bool at_foot = std::min(a.x, mid.x) + kPlayerMins.x < hi.x &&
+                         std::max(a.x, mid.x) + kPlayerMaxs.x > lo.x &&
+                         std::min(a.y, mid.y) + kPlayerMins.y < hi.y &&
+                         std::max(a.y, mid.y) + kPlayerMaxs.y > lo.y;
+    if (!at_foot) wlo.z = b.z;
+  }
   return boxes_meet(wlo + kPlayerMins + Vec3f{0, 0, kStepOver}, whi + kPlayerMaxs, lo, hi);
 }
 
@@ -508,6 +527,15 @@ bool under_raised(const Pilot& p, const PilotSense& s, int32_t m) {
   const bool inside = now->absmin.z < feet && now->absmax.z > feet + kStepHeight;
   return (up > kRideRest || up < -kRideRest) &&
          (feet < std::min(now->absmin.z + kStepHeight, now->absmax.z - kStepHeight) || inside);
+}
+
+bool on_car_floor(const PilotSense& s, int32_t m) {
+  const NavMover* now = m >= 0 ? mover_of(s.movers, m) : nullptr;
+  if (now == nullptr) return false;
+  const float feet = s.origin.z + kPlayerMins.z;
+  return feet >= now->absmin.z - 1 && feet <= now->absmin.z + kCageFloor &&
+         now->absmax.z > feet + kStepHeight && s.origin.x > now->absmin.x &&
+         s.origin.x < now->absmax.x && s.origin.y > now->absmin.y && s.origin.y < now->absmax.y;
 }
 
 bool off_platform(const Pilot& p, const PilotSense& s, int32_t m) {

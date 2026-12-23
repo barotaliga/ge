@@ -26,6 +26,13 @@ int options_of(const Args& a, size_t at) {
   return a.size() > at && parse_number(a[at], n) ? static_cast<int>(n) : 0;
 }
 
+// The cvar `name` set to `value`, made when there is none: why it was refused, or "".
+std::string set_text(Console& c, const std::string& name, const std::string& value, Source source) {
+  const SetResult r = c.cvars().set(name, value, source, true);
+  const Cvar* v = c.cvars().find(name);
+  return v != nullptr ? set_result_text(r, *v) : set_result_text(r, name);
+}
+
 // `alias_in` and `cvar_in` (`into_alias`): the second name's value put into the first's text.
 void put_in(Console& c, const Args& a, bool into_alias) {
   const std::string& what = a[0];
@@ -65,7 +72,7 @@ void put_in(Console& c, const Args& a, bool into_alias) {
     const auto it = c.aliases().find(lower(a[1]));
     c.set_alias(a[1], text, it != c.aliases().end() && it->second.temp);
   } else {
-    const std::string why = set_result_text(c.cvars().set(a[1], text, a.source, true), a[1]);
+    const std::string why = set_text(c, a[1], text, a.source);
     if (!why.empty()) c.error(why, "");
   }
 }
@@ -111,7 +118,7 @@ void take_out(Console& c, const Args& a, bool from_alias) {
   if (from_alias) {
     c.set_alias(a[1], text, temp);
   } else {
-    const std::string why = set_result_text(c.cvars().set(a[1], text, a.source, true), a[1]);
+    const std::string why = set_text(c, a[1], text, a.source);
     if (!why.empty()) c.error(why, "");
   }
 }
@@ -123,7 +130,7 @@ bool set_made(Console& c, const Args& a, const std::string& name, const std::str
     c.print("\"" + name + "\" is a command");
     return false;
   }
-  const std::string why = set_result_text(c.cvars().set(name, value, a.source, true), name);
+  const std::string why = set_text(c, name, value, a.source);
   if (!why.empty()) c.error(why, "");
   return true;
 }

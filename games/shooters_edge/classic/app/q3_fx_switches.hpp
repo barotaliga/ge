@@ -54,9 +54,9 @@ struct Q3FxSwitches : Gen3MapSwitches {
   bool old_rocket = true;        // cg_oldRocket: 0 plays a film in its burst
   bool debug_anim = false;       // cg_debuganim: each clip a figure starts, said
   bool debug_position = false;   // cg_debugposition: each figure set afresh, said
-  // r_fire_speed: the pace of the maps' flames in either look, 1 as their scripts play them; the
-  // scripted pace reads as slow motion, so the game starts faster.
-  float flame_pace = 2.5f;
+  // r_fire_speed: the pace of the maps' flames in either look, 1 as their scripts play them. A game
+  // that wants livelier flames than its original's says so in its own setting (Quake III's does).
+  float flame_pace = 1.0f;
 };
 
 }  // namespace ge::classic
