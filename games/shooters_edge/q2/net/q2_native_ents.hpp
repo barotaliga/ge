@@ -98,6 +98,7 @@ struct Q2NativeEntsClient {
   Kept kept[16];
   uint32_t used_tick = 0;  // the snapshot the last frame took its entities from
   int64_t spliced = 0;     // frames written back
+  int64_t held = 0;        // entities whose turn waited for the next frame: no room in the block
   client::Demo scratch;    // the recording's reader, to find the frame in a block
   bool scratch_ready = false;
 };

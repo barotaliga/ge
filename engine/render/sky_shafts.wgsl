@@ -9,6 +9,10 @@
 // one walk out along each ray (kShaftSub points a slice) keeps the running mean and writes it at
 // each slice's end. A distance's slice is read at sqrt(distance / reach), as the aerial volume is.
 //
+// A frame that shows no sky and nothing far (FrameView::air_reach_m) walks only the first
+// `kSlices`, the ones its distances read (render/sky.hpp's kShaftNearD); the rest keep what they
+// held, and each slice walked holds the bits the whole walk gives it.
+//
 // Its group 0 holds only what `cloud_shadow` reads (the frame block, the cloud's noise and its
 // sampler), at the frame group's bindings, so the pass writes the volume the frame group samples.
 #include "render/wgsl/frame.wgsl"
@@ -17,6 +21,8 @@
 
 // The points marched a slice.
 const kShaftSub = 2u;
+// The slices walked: all of kShaftSize's, or the near ones.
+override kSlices: u32 = 32u;
 
 @compute @workgroup_size(8, 8)
 fn shafts_main(@builtin(global_invocation_id) id: vec3u) {
@@ -29,7 +35,7 @@ fn shafts_main(@builtin(global_invocation_id) id: vec3u) {
   let d = view_ray(frame, uv);
   let n = size.z * kShaftSub;
   var sum = 0.0;
-  for (var k = 0u; k < size.z; k++) {
+  for (var k = 0u; k < kSlices; k++) {
     if (lit) {
       for (var m = 0u; m < kShaftSub; m++) {
         let a = (f32(k * kShaftSub + m) + 0.5) / f32(n);

@@ -49,6 +49,7 @@
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
+#include "shooters_edge/profiles/glow_lamps.hpp"
 #include "shooters_edge/profiles/items.hpp"
 #include "shooters_edge/profiles/words.hpp"
 
@@ -140,8 +141,14 @@ struct GameProfile {    // NOLINT(clang-analyzer-optin.performance.Padding): one
   // How wide and how bright the flares its maps place at their lamps are drawn (r_flares), of the
   // series' own: less for a game that sets them on small fixtures by the hundred.
   float map_flares = 1;
+  // Which of its maps' lamps glow to the eye under r_lamp_glows (client/lamp_glows.hpp); none: the
+  // flares its maps place stay flat glows hung in the world, `map_flares` of the series' own.
+  GlowLamps glow_lamps = {};
   // The share of its maps' light on the water in them (bsp_liquids.hpp's `water_lit`).
   float water_lit = 1;
+  // A bank of mist its maps paint (one unlit picture blended by its alpha) lies over the modern
+  // look's frame as the classic picture shows it (brush/app/material_scene.hpp's `mist_as_shown`).
+  bool mist_as_shown = false;
   // Its board on a hub's card (hub/cards.cpp): frags in a box of the player's colours and the words
   // plain (Quake's); false, frags bare and the words in the glyph sheet's second (green) set.
   bool board_frag_boxes = false;
@@ -240,6 +247,7 @@ inline constexpr GameProfile kGameProfiles[] = {
      .arena_rules = "q1",
      .palette_look = true,
      .skin_fullbrights = true,
+     .glow_lamps = {.fires = true, .globes = true, .panels = true},
      .board_frag_boxes = true,
      .conspeed = "300",
      .conspeed_screen = 200,
@@ -264,6 +272,7 @@ inline constexpr GameProfile kGameProfiles[] = {
      .arena_rules = "",
      .palette_look = false,
      .skin_fullbrights = false,
+     .glow_lamps = {.panels = true},
      .board_frag_boxes = false,
      .conspeed = "3",
      .conspeed_screen = 1,
@@ -291,6 +300,7 @@ inline constexpr GameProfile kGameProfiles[] = {
      .arena_rules = "",
      .palette_look = false,
      .skin_fullbrights = false,
+     .glow_lamps = {.fires = true, .panels = true, .fitted = true, .flares = true},
      .board_frag_boxes = false,
      .module_rules = true,
      .conspeed = "3",
@@ -320,6 +330,7 @@ inline constexpr GameProfile kGameProfiles[] = {
      .skin_fullbrights = false,
      .map_flares = 0.5f,
      .water_lit = 0.2f,
+     .mist_as_shown = true,
      .board_frag_boxes = false,
      .module_rules = true,
      .conspeed = "3",

@@ -460,8 +460,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   // through the sky openings with its shadows, dimmed as the clouds pass.
   if (o.lighting == ba::Lighting::rebaked && f.picture->light_sources >= 2) o.sky_sun = 1;
   // r_living: the map's own lamps light it once their light is worked out.
-  if (f.has_map)
+  if (f.has_map) {
+    o.living = living_wanted(lk, f.scene.map, *f.picture);
     step_living(d, f.living, f.bsp, f.scene, living_look(f.scene.map.family, *f.picture), o);
+  }
   if (f.warm_cubes >= 0) {  // warmed up over frames: the first frame's cubes under a budget too
     o.first_all = false;
     o.fresh_cubes = f.warm_cubes;
@@ -632,7 +634,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     ba::set_movers(f.bsp, f.movers);
     // Quake II's world turns its textures twice a second.
     ba::set_texture_rate(f.bsp, f.scene.map.family == ge::brush::Family::v38 ? 2 : ba::kFrameRate);
-    world_look_step(d, f, ba::looks_for(o, f.scene));
+    world_look_step(d, f,
+                    ba::looks_for(o, f.scene) | (f.living.asked ? ba::kLooksLiving : uint32_t{0}));
     prepare_tele_view(d, f.tele, f.bsp, f.scene, f.layout, f.skypass, f.staged, view, f.w, f.h, o);
     o.clear_air = ba::air_is_clear(f.staged);
     ba::stage_bsp_living(f.bsp, view, o);
@@ -864,7 +867,18 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   if (f.has_map) {
     GE_ZONE("world.models");
     const FxSwitches on = fx_switches(*f.picture);
-    const InPlace in_place{.flames = o.mode == ba::Mode::v2 && f.picture->ce.flames,
+    InPlace::Lamps lamps;
+    if (f.picture->lamp_glows && !f.picture->classic && f.models.glow_lamps.any() && !f.from_above)
+      lamps = {.glows = &f.lamp_glows,
+               .scene = &f.scene,
+               .movers = f.movers,
+               .figures = f.materials ? std::span<const ba::CasterBox>(f.caster_boxes)
+                                      : std::span<const ba::CasterBox>(),
+               .aspect = double(f.w) / f.h,
+               .bonfires = o.bonfires,
+               .fire_pace = o.fire_pace};
+    const InPlace in_place{.lamps = lamps,
+                           .flames = o.mode == ba::Mode::v2 && f.picture->ce.flames,
                            .flares = on.flares,
                            .bubbles = on.bubbles,
                            .explosions = on.explosions,
@@ -1061,7 +1075,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       gr::FrameTargets through;
       if (const gr::FrameGroup* tf = tele_view_model_targets(f.tele, &through)) {
         encode_models(f.models, f.pipelines, f.rec, e, through, *tf);
+        // Less the lamps' glows: they are the eye's here, laid over whatever stands there.
+        const uint32_t glows = std::exchange(f.models.sprites.tops, 0u);
         encode_model_sprites(f.models, f.pipelines, f.rec, e, through, *tf);
+        f.models.sprites.tops = glows;
       }
     }
     // The world without its see-through faces: they are blended in after the models and the
@@ -1144,8 +1161,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       e = d.device.CreateCommandEncoder();
     }
     const int input = upscale && !metalfx ? f.taa.written : 0;
-    // The classic post reads no bloom (its share compiled out): none is made for it.
-    if (p == 0)
+    // The classic post, and the modern one at `r_bloom 0`, read no bloom (its share compiled out):
+    // none is made for them.
+    if (p == 0 || f.bloom.settings.strength <= 0)
       f.rec.compute(e, "bloom").End();
     else
       gr::encode_bloom(f.bloom, f.pipelines, f.rec, e, input);

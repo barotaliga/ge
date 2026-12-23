@@ -621,6 +621,24 @@ in them did work the picture never showed:
   light's shadow is now looked up first: where it is none, only a volume with a share of the sky's
   light still looks up.
 
+- **The bloom's tent.** Bringing a level up took nine bilinear reads a texel; the same sum is four,
+  two an axis, each pair of texels read between them by their weights. On an M3 Max at 2560x1440:
+  0.202 to 0.195 ms in Quake's demo1, 0.209 to 0.198 in Quake III's four. Tried and left out: the
+  downsample's 13 reads shared across a workgroup (2.8 a texel through workgroup memory and a
+  barrier), 0.04 ms slower there.
+- **The cloud's shadow in the air, near only.** `sky.shafts` walked each of 128 x 72 rays 20 km out
+  in every frame, though most views of a walled level show no sky and nothing past a few hundred
+  metres. A game that knows so says how far its air is read (`FrameView::air_reach_m`): at 488 m or
+  less 5 of the 32 slices are walked, and the picture is the same bit for bit. With every frame so,
+  on the same Mac: 0.149 to 0.028 ms and 245 to 252 fps in Quake's demo1, 0.205 to 0.033 and 251 to
+  260 in Quake III's four (medians of four runs).
+- **The clouds' domes while no sky shows.** The first frame with sky in it baked the clouds' noise and
+  marched every dome whole, and so did each frame the sky came back in after 3 s: Quake's demo1 at
+  r_quality 10 on the same Mac holds one frame for 50 ms, and its 1% low is 64 fps, 114 with no
+  cloud. The key that
+  stands now serves for a minute and fades to the next one, marched a slice a frame;
+  `encode_clouds_ahead` makes the first in the frames before the sky comes. Kept alone, the sky's
+  return took 17.3 to 9.6 ms; the first sight waits for the games' call.
 - **The water as one simulated sheet** (M128, `docs/water.md` § The living sheet), which replaced the
   waves summed by every pixel and the wakes' maps above. On an M3 Max at 2560x1440, the median GPU
   time of a frame, two runs each: Quake's e1m2 at `r_quality` 10 from 7.80 to 7.62 ms and 7.69 to
@@ -1303,3 +1321,21 @@ of 255 here and there. The same Mac, two rounds each, new light and old:
 
 The bounce by the clock (`kBounceEvery`) saves nothing in a demo timed on its own clock, whose frames
 are far apart; a game played past 150 frames a second gets it.
+
+## A full server's tick, and the walls the processor sorts
+
+2026-12-23, the 4-core container, release. Quake II's server: 16 of our bots for a minute
+(`labs sebot-q2-duel --size=8 --slots=16 --minutes=1 --wire=1`, new here: `--slots` fills the server and
+`--wire` prints every datagram's hash and the tick's mean, median and p99). The frames:
+`se-timedemo`, the modern look, r_quality 5, medians of a CPU zone; pictures byte for byte the same.
+
+| Change | Before | After | Where |
+| --- | --- | --- | --- |
+| Quake II's tick with 16 players, all below | mean 390 µs, median 251 | mean 250 µs, median 145 | the same 84,152 datagrams, byte for byte |
+| A move lists once the entities it can meet, and the fields it asks first share one cache line | | | `q2/server/q2_map_trace.cpp`, `q2_server.hpp` |
+| A frame compares the config strings as views and keeps an entity list only as far as the last one shown | | | `q2/server/q2_wire_state.cpp`, `q2/net/q2_net_server_frames.cpp` |
+| Quake's tick with 16 players (`se-load --map=dm3 --players=16 --servers=1`): four times the box sweeps remembered | 238 µs | 225 µs | `server/bsp_map.hpp` |
+| Quake II's visible set kept while the eye stays in its leaf; of the brush models only the moved ones' chunks sent | `bsp.cull` 0.71 ms | 0.06 ms | `kits/brush/app/bsp_cull.cpp` |
+| The sky texture's rectangle found once a map, not from every vertex each frame, with the row above | `world.bsp` 0.99 ms | 0.33 ms | `kits/brush/app/bsp_draw_prepare.cpp` |
+| Quake's demo1, the same two rows | `world.bsp` 0.25 ms | 0.18 ms | |
+| Quake III's materials: the surfaces and leaves in sight kept the same way | `world.bsp` 0.97 ms | 0.87 ms (the rest is its figures, gore and marks) | `kits/brush/app/material_draw_prepare.cpp` |

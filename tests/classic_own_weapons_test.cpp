@@ -3,7 +3,7 @@
 // thing the size and place the game needs it, and the names they stand in for.
 //
 // ge:summary Tests our own floor weapons and ammo boxes: the set, sizes, places, names, refusals
-// ge:keywords test own-weapons r_weapon_models forge items floor-weapon ammo-box carried
+// ge:keywords test own-weapons cr_items forge items floor-weapon ammo-box carried
 // ge:skill classic testing
 #include <cmath>
 #include <string>
@@ -18,7 +18,7 @@ namespace {
 
 const cl::OwnWeapons& forge() {
   std::string error;
-  const cl::OwnWeapons* i = cl::own_weapons("forge", &error);
+  const cl::OwnWeapons* i = cl::own_weapons(&error);
   CHECK_MSG(i != nullptr, error);
   static const cl::OwnWeapons none;
   return i != nullptr ? *i : none;
@@ -97,10 +97,4 @@ TEST(only_the_games_own_names_are_taken) {
   CHECK(!cl::own_weapon_model(forge(), "progs/armor.mdl", {}, m));
   CHECK(!cl::own_weapon_model(forge(), "maps/b_bh25.bsp", {}, m));
   CHECK(!cl::own_weapon_model(forge(), "progs/w_rock2.mdl", {}, m));  // carried by no one
-}
-
-TEST(the_games_own_style_reads_nothing_and_an_unknown_one_says_why) {
-  std::string error;
-  CHECK(cl::own_weapons("classic", &error) == nullptr && error.empty());
-  CHECK(cl::own_weapons("nothing_built", &error) == nullptr && !error.empty());
 }

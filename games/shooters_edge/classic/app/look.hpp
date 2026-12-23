@@ -139,9 +139,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_living: the modern look's rooms lit by the map's own lamps as they burn, in place of its
   // painted light (brush/app/bsp_living.hpp); r_living_mood: how much of the painted light's
   // brightness it keeps, 0..1, read as the map's light is worked out; r_living_bright: how bright
-  // it is shown; r_living_dark: how far the eye opens in the dark. -1: what suits the map's family
-  // (client/world_living.hpp's living_look).
-  double living = 0;
+  // it is shown; r_living_dark: how far the eye opens in the dark. -1: what suits the game's maps
+  // (client/world_living.hpp's living_wanted and living_look).
+  double living = -1;
   double living_mood = -1;
   double living_bright = -1;
   double living_dark = -1;
@@ -201,10 +201,10 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_player_model: the figure Quake's players are drawn as: classic (the game's own) or one of
   // ours by name (shooters_edge/classic/own_figure.hpp); read when the world is made.
   std::string player_model = "classic";
-  // r_weapon_models: Quake's weapons and ammunition boxes, on the floor and in every player's
-  // hands: classic (the game's own) or forge (ours: shooters_edge/classic/own_weapons.hpp and
-  // view/weapons.hpp); the floor's and the others' read when the world is made.
-  std::string weapon_models = "classic";
+  // Our own weapons, ammunition, armour and health drawn in the game's places, on the floor and in
+  // every player's hands (shooters_edge/classic/own_weapons.hpp, own_items.hpp, view/weapons.hpp):
+  // classic remix's `cr_items se`, no setting of the picture's; read when the world is made.
+  bool own_things = false;
   // r_item_models: the armour and health lying on a map drawn as the game's own (classic) or as a
   // set of ours by name (shooters_edge/classic/own_items.hpp); read when the world is made.
   std::string item_models = "classic";
@@ -231,6 +231,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_dynamic: the moment's lights (a muzzle's flash, a rocket's glow, an explosion) light the
   // walls and the models; off, none do.
   bool dynamic = true;
+  // r_lamp_glows (classic/lamp_glows_cvar.hpp, only in the games that ask for it): the map's lamps
+  // glow to the eye. Off by default; the modern look.
+  bool lamp_glows = false;
   // gl_flashblend (Quake's own, shooters_edge/classic/flash_blend.hpp): each of the moment's lights
   // drawn as a glowing disc turned to the eye, the walls, doors and lifts left unlit by it (the
   // figures still take it). Either look.

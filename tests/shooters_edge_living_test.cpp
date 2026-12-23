@@ -1,8 +1,8 @@
 // games/shooters_edge/client/figures_living.hpp: a light of the moment handed to the living light
-// falls off as the modern look's does, a light keeps its seat while brighter ones come and go, and
-// a map's family says how it is lit until the player does, a posed model's box holds every vertex
-// of it, and what is carried far off in one frame (a teleporter) is lit there by the lamps of the
-// new place.
+// falls off as the modern look's does, a light keeps its seat while brighter ones come and go,
+// which maps are lit so, a map's family says how it is lit until the player does, a posed model's
+// box holds every vertex of it, and what is carried far off in one frame (a teleporter) is lit
+// there by the lamps of the new place.
 //
 // ge:summary Test: the window's living light: guests of the moment's lights, their seats,
 // ge:summary a pose's box, a teleport
@@ -14,11 +14,14 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
 #include "bake/trace.hpp"
+#include "brush/app/draw_data.hpp"
 #include "brush/living.hpp"
+#include "brush/map.hpp"
 #include "check.hpp"
 #include "relight/field.hpp"
 #include "shooters_edge/classic/app/look.hpp"
@@ -165,6 +168,39 @@ TEST(held_light_follows_a_teleport) {
   living_held(kept, world, other, 1.016, probe, lamps);
   CHECK(lamps.size() == 1);
   if (lamps.size() == 1) CHECK(std::fabs(lamps[0].position[0] - 28.0) < 1e-6);
+}
+
+// The modern look lights every game's maps by their lamps unless the player says no; the classic
+// look and rays never do, and a version 47 map only when the player asks.
+TEST(the_modern_look_is_lit_by_its_lamps) {
+  ge::classic::look::Picture picture;
+  ge::brush::Map map;
+  using ge::classic::look::Look;
+  for (const int32_t version : {29, 38, 46}) {
+    map.version = version;
+    picture.living = -1;
+    CHECK(living_wanted(Look::modern, map, picture));
+    picture.living = 0;
+    CHECK(!living_wanted(Look::modern, map, picture));
+  }
+  map.version = 47;
+  picture.living = -1;
+  CHECK(!living_wanted(Look::modern, map, picture));
+  picture.living = 1;
+  CHECK(living_wanted(Look::modern, map, picture));
+  picture.raytrace = 1;
+  CHECK(!living_wanted(Look::modern, map, picture));
+  picture.raytrace = 0;
+  CHECK(!living_wanted(Look::classic, map, picture));
+}
+
+// A map with no lamp to be lit by keeps its painted light: the work ends with none, and no error.
+TEST(a_map_without_lamps_keeps_its_painted_light) {
+  const ge::brush::app::Scene scene;
+  Living living;
+  start_living(living, scene, {});
+  CHECK(living.unlit || living.job.valid());
+  if (living.job.valid()) CHECK(living.job.get() == nullptr);
 }
 
 // A version 29 map is lit by its lamps at their word; a later family's learn from its painted

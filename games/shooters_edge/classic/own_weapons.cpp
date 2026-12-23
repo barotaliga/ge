@@ -204,12 +204,7 @@ bool make_own_weapons(const assets::Model& model, OwnWeapons* out, std::string* 
   return true;
 }
 
-const OwnWeapons* own_weapons(std::string_view style, std::string* error) {
-  if (style.empty() || style == "classic") return nullptr;
-  if (style != "forge") {
-    *error = "there are no weapon models named " + std::string(style);
-    return nullptr;
-  }
+const OwnWeapons* own_weapons(std::string* error) {
   // Read once a run, on whichever thread reads the first map.
   static std::mutex guard;
   static std::unique_ptr<const OwnWeapons> kept;

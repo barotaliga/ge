@@ -252,6 +252,41 @@ TEST(the_sky_tables_pass_makes_only_what_moved) {
   CHECK(d.errors.load() == 0);
 }
 
+// A frame that says its air ends near (FrameView::air_reach_m) walks the shafts' near slices alone
+// and looks the same bit for bit looking down at ground 60 m off; the sky, which reads the far
+// ones, does not, and a frame that says nothing after it walks them all again.
+TEST(near_air_walks_the_near_shafts_alone) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  Scene whole, near;
+  make_scene(d, whole, 1.0);
+  make_scene(d, near, 1.0);
+  const ge::gpu::Target out = ge::gpu::create_target(d, "test.final", kW, kH);
+  r::FrameView v = hills_view();
+  v.clouds.count = 1;
+  v.clouds.layers[0].base_m = 900;
+  v.clouds.layers[0].top_m = 1500;
+  v.clouds.layers[0].cover = 0.5;
+  v.clouds.layers[0].shadow_tau = 3;
+  const auto pair = [&](double reach_m) {
+    v.air_reach_m = 0;
+    const ge::gpu::Image a = draw(d, whole, v, out);
+    v.air_reach_m = reach_m;
+    const ge::gpu::Image b = draw(d, near, v, out);
+    CHECK(near.sky.near_shafts == (reach_m > 0 && reach_m <= r::kShaftNearM));
+    ++v.frame;
+    return a.rgba == b.rgba;
+  };
+  v.pitch = -1.2;
+  CHECK(pair(r::kShaftNearM));
+  v.pitch = 0.4;
+  CHECK(pair(r::kShaftNearM + 1));
+  v.heading = 1.6;
+  CHECK(!pair(r::kShaftNearM));
+  CHECK(d.errors.load() == 0);
+}
+
 // The 2D list drawn inside post's pass gives the very pixels it gives in a pass of its own (two
 // scenes with the same history: the temporal resolve keeps one between frames).
 TEST(the_2d_list_in_posts_pass_draws_what_its_own_pass_draws) {

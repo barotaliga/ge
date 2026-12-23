@@ -282,6 +282,7 @@ void cmd_begin(QwServer& s, int slot) {
   if (c.state == ConnState::spawned) return;
   c.state = ConnState::spawned;
   ge::server::idle_start(c.idle, s.now);
+  c.idle_asked = false;
   c.rules_active = true;
   rate_check(s, slot);  // a rate past sv_maxrate or under sv_minrate set back in range
   // A player the match is locked against (sv_lockjoin) watches instead.
@@ -745,6 +746,13 @@ void string_command(QwServer& s, int slot, const std::string& line) {
       if (v != gs::FloodVerdict::allowed) {
         client_print(s, slot, 3,
                      gs::flood_text(v, c.flood, s.cfg.flood, s.cfg.flood_msg, s.game->sv.time));
+        s.counts.chat_flooded++;
+        return;
+      }
+      const auto kind = cmd == "say_team" ? ge::server::TalkKind::side : ge::server::TalkKind::all;
+      if (!ge::server::talk_say(c.talk_debt, s.cfg.talk_debt, kind, s.now)) {
+        client_print(s, slot, 3,
+                     ge::server::talk_refusal(c.talk_debt, s.cfg.talk_debt, kind, s.now));
         s.counts.chat_flooded++;
         return;
       }

@@ -5,6 +5,7 @@
 // ge:skill console shooter
 // ge:test tests/shooters_edge_q3_game_screen_test.cpp
 #include "shooters_edge/q3/client/q3_cvars.hpp"
+#include "shooters_edge/classic/lamp_glows_cvar.hpp"
 
 #include "shooters_edge/classic/gen3_spellings.hpp"
 #include "shooters_edge/hud/layout.hpp"
@@ -38,6 +39,7 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                              "the team",
                    .overlap = con::Overlap::same,
                    .related = "say say_team"});
+  if (b.lamp_glows != nullptr) ge::classic::add_lamp_glows_cvar(c.cvars(), *b.lamp_glows);
   if (b.q3fx != nullptr) add_q3_fx_cvars(c.cvars(), *b.q3fx);
   if (b.q3fx != nullptr) ge::classic::add_gen3_map_cvars(c.cvars(), *b.q3fx);
   // A mark over a flag's carrier, off until asked for; its own signs always show.

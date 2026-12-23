@@ -132,7 +132,8 @@ void read_messages(Q2NetServer& s, int slot, const uint8_t* data, size_t size,
 void lag_tick(const Q2NetServer& s, Q2NetClient& c);
 int find_client(const Q2NetServer& s, const gn::Address& from, const uint8_t* data, size_t size);
 int64_t frame_of(const Q2NetServer& s);
-void write_items_back(const Q2NetServer& s, Q2NetClient& c, std::vector<uint8_t>& rel);
+void write_items_back(const Q2NetServer& s, Q2NetClient& c, std::vector<uint8_t>& rel,
+                      std::vector<size_t>& ends);
 int64_t fast_of(const Q2NetServer& s);
 int rate_slots(const Q2NetServer& s, const Q2NetClient& c);
 void write_moves(const Q2NetServer& s, int i, std::vector<uint8_t>& b);
