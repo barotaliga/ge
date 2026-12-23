@@ -212,7 +212,8 @@ TEST(a_kill_scores_and_the_fallen_waits_once_it_jumps) {
   CHECK(f.rules->game.ents[2].r.contents == gc::kRtcwCorpse);
   CHECK(f.ps(2).stats[gc::kRtcwStatDeadYaw] == 180);
   f.frames(500, 2);
-  CHECK(!sv::rtcw_match_in_limbo(*f.rules, 2));  // too soon
+  CHECK(!sv::rtcw_match_in_limbo(*f.rules, 2));                 // too soon
+  CHECK(f.rules->texts[6] == "1" && f.rules->texts[7] == "0");  // each side's score, told to all
   f.frames(500);
   CHECK(!sv::rtcw_match_in_limbo(*f.rules, 2));  // it lies until it asks
   f.frames(100, 2);
