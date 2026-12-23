@@ -4,13 +4,14 @@
 //
 // - **A weapon row** (`WeaponRow`): its slot (the number key, 1..8, and the order the best-weapon
 //   choice prefers); how it fires (`Fire`: a cut in front, pellets, a spike, a bouncing grenade,
-//   a rocket, a beam; or one of Quake II's weapons whole, `q2_*`); the ammunition it spends and how
-//   much a shot; how often it fires; its pellets, the damage of each, their spread; its reach or
-//   its missile's speed; a missile's life (a grenade's fuse); the splash (a blast's radius damage;
-//   for a beam, what a discharge in water does per cell); and by the content's names its view
-//   model, its fire sound, its missile's model, the sound its shot makes where it lands (a cut on a
-//   wall, a grenade's bounce) and its blast's sound; the model it lies on a map as and the
-//   ammunition that comes with it. "-" is none.
+//   a rocket, a beam, a stream of fire; or one of Quake II's weapons whole, `q2_*`); the ammunition
+//   it spends and how much a shot; how often it fires; its pellets, the damage of each, their
+//   spread; its reach or its missile's speed; a missile's life (a grenade's fuse); the splash (a
+//   blast's radius damage; for a beam, what a discharge in water does per cell; for fire, what a
+//   burning body loses each half second); and by the content's names its view model, its fire
+//   sound, its missile's model, the sound its shot makes where it lands (a cut on a wall, a
+//   grenade's bounce) and its blast's sound; the model it lies on a map as and the ammunition that
+//   comes with it. "-" is none.
 // - **An armour row** (`ArmourRow`): its slot (1..3: the map's three armour items, weakest
 //   first), the share of a blow it takes, its amount, its pickup's model, skin and sound.
 // - **Another game's looks** (`ItemLook`, classic remix): the model and pickup sound another game
@@ -57,6 +58,7 @@ enum class Fire : uint8_t {
   grenade,
   rocket,
   beam,
+  flame,
   q2_blaster,
   q2_shotgun,
   q2_super_shotgun,
@@ -94,7 +96,8 @@ struct WeaponRow {
   float refire = 0;   // s between shots
   int32_t count = 1;  // pellets a shot
   float damage = 0;   // each pellet's, the cut's, the spike's, the rocket's direct hit, the beam's
-  float spread = 0;   // the pellets' cone, a share of the forward line
+  float spread = 0;   // the pellets' cone, a share of the forward line; fire's width at its end, a
+                      // share of its reach
   float reach = 0;    // a cut's or a beam's reach, a pellet's range or a missile's speed, u
   float life = 0;     // s a missile flies (a grenade's fuse)
   float splash = 0;   // a blast's radius damage; a beam's discharge in water, a cell
@@ -149,6 +152,27 @@ struct Arsenal {
   std::string_view pickup_sound = "";    // a weapon's pickup sound ("": the rules' own)
 };
 
+// The flamethrower Quake's rules put in the arc gun's slot under `sv_flamethrower` (their own row,
+// rules_common_flame.cpp): 450 units of fire (genres/shooter/flame_stream.hpp) at 10 a touch.
+inline constexpr WeaponRow kFlamethrower = {8,
+                                            Fire::flame,
+                                            Ammo::cells,
+                                            1,
+                                            0.1f,
+                                            1,
+                                            10,
+                                            0.22f,
+                                            450,
+                                            0.9f,
+                                            5,
+                                            "progs/v_light.mdl",
+                                            "boss1/throw.wav",
+                                            "-",
+                                            "-",
+                                            "-",
+                                            "progs/g_light.mdl",
+                                            15};
+
 #if SE_BUILT_Q1
 // Quake's eight weapons and three armours (a build with Quake only).
 inline constexpr WeaponRow kQ1Weapons[] = {
@@ -188,6 +212,7 @@ inline constexpr std::string_view kFireWords[] = {"melee",
                                                   "grenade",
                                                   "rocket",
                                                   "beam",
+                                                  "flame",
                                                   "q2_blaster",
                                                   "q2_shotgun",
                                                   "q2_super_shotgun",
