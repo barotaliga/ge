@@ -6,11 +6,13 @@
 #include "shooters_edge/view/weapons.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <iterator>
 #include <system_error>
 
 #include "assets/gltf.hpp"
+#include "core/math.hpp"
 
 namespace shooters_edge::view {
 
@@ -133,6 +135,52 @@ std::string weapon_model_path(const std::string& dir, const WeaponLook& look) {
   return dir + "/" + name + ".glb";
 }
 
+namespace {
+
+// How far from the fingertips back up the arm all goes with the gun, true metres: the closed hand,
+// the wrist and the cuff.
+constexpr double kHeldArmM = 0.20;
+// The share of the way from the shoulder to that cuff that stays with the shoulder whole: the
+// upper arm, whose cut end would show in the picture's corner.
+constexpr double kUpperShare = 0.4;
+
+// How firmly each vertex of the arms stays with the body (`HeldModel::anchor`): 1 at the shoulder,
+// where the look's offset has it from the grip at the model's origin, easing to 0 at the cuff. The
+// gun is 0. `source` is the file `out` was read from, its meshes in the same order.
+void anchor_arms(vm::HeldModel& out, const ge::assets::Model& source, const WeaponLook& look) {
+  const std::vector<float>& at = out.frames[static_cast<size_t>(out.rest)].positions;
+  out.anchor.assign(at.size() / 3, 0.0f);
+  for (int side = 0; side < 2; ++side) {
+    const std::string_view part = side == 0 ? ".hand_r" : ".hand_l";
+    std::vector<uint32_t> arm;
+    size_t first = 0;
+    for (const ge::assets::Mesh& mesh : source.meshes) {
+      if (mesh.name.find(part) != std::string::npos)
+        for (size_t i = first; i < first + mesh.indices.size() && i < out.indices.size(); ++i)
+          arm.push_back(out.indices[i]);
+      first += mesh.indices.size();
+    }
+    const auto from_shoulder = [&](uint32_t v) {
+      double sum = 0;
+      for (size_t k = 0; k < 3; ++k) {
+        const double d =
+            at[size_t{v} * 3 + k] - (kShoulderM[side][k] * kBuiltScale - look.offset_m[k]);
+        sum += d * d;
+      }
+      return std::sqrt(sum);
+    };
+    double reach = 0;
+    for (uint32_t v : arm) reach = std::max(reach, from_shoulder(v));
+    reach -= kHeldArmM * kBuiltScale;
+    if (!(reach > 0)) continue;
+    for (uint32_t v : arm)
+      out.anchor[v] =
+          static_cast<float>(1 - ge::core::smoothstep(kUpperShare, 1.0, from_shoulder(v) / reach));
+  }
+}
+
+}  // namespace
+
 bool load_weapon_model(const std::string& path, const WeaponLook& look, vm::HeldModel& out,
                        std::string* error, vm::HeldModel* weapon_only) {
   ge::assets::LoadOptions keep;
@@ -179,7 +227,10 @@ bool load_weapon_model(const std::string& path, const WeaponLook& look, vm::Held
     mount.grip_at_origin = true;
   }
   vm::fit_mount(out, mount, &weapon);
-  if (hands) vm::mark_hands(out, r.model, ".hand");
+  if (hands) {
+    vm::mark_hands(out, r.model, ".hand");
+    anchor_arms(out, r.model, look);
+  }
   if (weapon_only) {
     vm::HeldModel copy = weapon;
     vm::fit_mount(weapon, mount, &copy);
