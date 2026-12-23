@@ -113,6 +113,27 @@ struct Eyes {
   }
 };
 
+// Where he aims to hit the thing `entity`: at `at` when his line meets it there, else at the first
+// place in its box where it does (a board that leans fills but a part of its box).
+sh::Vec3f aims_at(const Eyes& eyes, int32_t entity, sh::Vec3f at) {
+  const auto meets = [&](sh::Vec3f to) {
+    sh::Vec3f line = to - eyes.eye;
+    sh::normalize(line);
+    return eyes.to(eyes.eye + line * kShotAt).entity == entity;
+  };
+  if (meets(at)) return at;
+  const RtcwShared& box = eyes.r.game.ents[size_t(entity)].r;
+  const sh::Vec3f wide = box.absmax - box.absmin;
+  constexpr int32_t kParts = 6;
+  for (int32_t i = 0; i < kParts * kParts * kParts; ++i) {
+    const auto part = [](int32_t n) { return (float(n % kParts) + 0.5f) / float(kParts); };
+    const sh::Vec3f to = box.absmin + sh::Vec3f{wide.x * part(i / (kParts * kParts)),
+                                                wide.y * part(i), wide.z * part(i / kParts)};
+    if (meets(to)) return to;
+  }
+  return at;
+}
+
 // Whether the client in slot `i` is one of the enemy, up and about.
 bool is_foe(const RtcwGameRules& r, int32_t i) {
   const int32_t cast = r.campaign.cast_in[size_t(i)];
@@ -746,10 +767,11 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
     const RtcwShared& box = r.game.ents[size_t(leaf->entity)].r;
     bar_at = {(box.absmin.x + box.absmax.x) * 0.5f, (box.absmin.y + box.absmax.y) * 0.5f, bar_at.z};
   }
+  if (t.barred >= 0 && door == nullptr) bar_at = aims_at(eyes, t.barred, bar_at);
   if (t.barred >= 0) want = ge::gen3::to_angles(bar_at - eyes.eye);
   if (breaks) {
     const RtcwShared& box = r.game.ents[size_t(goal)].r;
-    want = ge::gen3::to_angles((box.absmin + box.absmax) * 0.5f - eyes.eye);
+    want = ge::gen3::to_angles(aims_at(eyes, goal, (box.absmin + box.absmax) * 0.5f) - eyes.eye);
   }
   // The one he lies in wait for may only have gone behind something: his aim stays where it was.
   if (waits && foe.slot < 0 && t.fought == heeds && now - t.seen_at < kWatchesMs) want = t.view;
