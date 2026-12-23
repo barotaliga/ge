@@ -503,6 +503,7 @@ TEST(a_material_draws_by_its_own_pipelines_and_by_colour_alone_as_before) {
   FrameUniforms staged{};
   FrameView v;
   v.eye[2] = -4;
+  v.lamp_lux = 1000;  // an eye that sees: the room is shown in its white
   fill_uniforms(staged, v, 32, 32);
   d.queue.WriteBuffer(uniforms, 0, &staged, sizeof staged);
   const std::vector<uint8_t> colour = draw_square(d, set, first, frame.all);
