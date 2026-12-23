@@ -27,7 +27,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | cvar.sv_allowanonymous | sv_allowAnonymous 0, serverinfo | told to the authorize server: whether players without a CD key may join; also in the info answer | game | not-taken | our design: no CD key authorization (accounts, docs/accounts.md) |
 | cvar.sv_privateclients | sv_privateClients 0, serverinfo | the first N seats are kept for clients that give sv_privatePassword; browsers count seats without them | engine | done | `kits/gen3/server_settings.hpp`, the game's own default handed in; tests/gen3_server_settings_test.cpp |
 | cvar.sv_privatepassword | sv_privatePassword "", temp | the password that opens the private seats | engine | done | `kits/gen3/server_settings.hpp`, the game's own default handed in; tests/gen3_server_settings_test.cpp |
-| cvar.rconpassword | rconPassword "", temp | the remote console's password; empty: no remote console | engine | missing | rank 2: engine/server/server_cvars.cpp has rcon_password; the spelling rconPassword is a synonym only in the q3 module (games/shooters_edge/q3/net/q3_dedicated.cpp) |
+| cvar.rconpassword | rconPassword "", temp | the remote console's password; empty: no remote console | engine | done | a spelling of rcon_password on the server too: `rtcw/net/rtcw_server_game.cpp`; tests/rtcw_match_dedicated_test.cpp |
 | cvar.sv_fps | sv_fps 20 (MP update server 60), temp | server frames a second; under 1 is set back to 10 | engine | done | engine/net/net_cvars.cpp |
 | cvar.sv_timeout | sv_timeout 120 / 240, temp | seconds of silence before a client is dropped "timed out" | engine | done | engine/server/server_cvars.cpp; the default is the game's |
 | cvar.sv_zombietime | sv_zombietime 2, temp | seconds a dropped client's seat is held before it is free | engine | done | `kits/gen3/server_settings.hpp`, the game's own default handed in; tests/gen3_server_settings_test.cpp |
@@ -55,7 +55,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | cvar.sv_onlyvisibleclients | MP: sv_onlyVisibleClients 0 | sent as a second number after the challenge; the client then counts only visible players | game | missing | rank 3: RTCW's extra challenge word; the kit's offer hook could carry it (kits/gen3/server_end.hpp) |
 | cvar.sv_showaveragebps | MP: sv_showAverageBPS 0 | prints the snapshot bytes a second, per client, peak and the compression ratio over a 10-frame window | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals; ours: `status` and the packet prints (`showpackets`) |
 | cvar.sv_serverrestarting | MP: sv_serverRestarting, set 1 during a spawn or map_restart, then 0 | lets the game tell a restart from a fresh load | game | missing | rank 3:  |
-| cvar.dmflags | dmflags 0 (SP serverinfo) | deathmatch flags | game | missing | rank 3: named in server sheets only (engine/server/sheet.cpp) |
+| cvar.dmflags | dmflags 0 (SP serverinfo) | deathmatch flags | game | done | `rtcw/server/rtcw_match_settings.cpp`; tests/rtcw_match_settings_test.cpp |
 | cvar.fraglimit | fraglimit 20 serverinfo / 0 | frag limit | game | missing | rank 3:  |
 | cvar.timelimit | timelimit 0, serverinfo | time limit | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated; what is told is what the map set |
 | cvar.g_gametype | g_gametype 0 / 5, serverinfo+latch (+userinfo by the map command; SP archive at spawn) | game type; sp-prefixed map commands set single player (2); a plain map out of single player sets free for all; MP map_restart sets 5 or 7 when the map's worldspawn does not allow the asked type | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated |
@@ -66,16 +66,16 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | cvar.g_usertimelimit | MP: g_userTimeLimit 0 | the time limit a player vote set | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated |
 | cvar.g_useralliedrespawntime | MP: g_userAlliedRespawnTime 0 | the Allied respawn time a vote set | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated |
 | cvar.g_useraxisrespawntime | MP: g_userAxisRespawnTime 0 | the Axis respawn time a vote set | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated |
-| cvar.g_altstopwatchmode | MP: g_altStopwatchMode 0, archive | the other stopwatch rule | game | missing | rank 3:  |
+| cvar.g_altstopwatchmode | MP: g_altStopwatchMode 0, archive | the other stopwatch rule | game | done | `rtcw/server/rtcw_match_settings.cpp`; tests/rtcw_match_settings_test.cpp |
 | cvar.g_mingameclients | MP: g_minGameClients 8, serverinfo | players needed before a match starts | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated |
 | cvar.g_complaintlimit | MP: g_complaintlimit 3, archive | team-kill complaints before a kick | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated |
 | cvar.gamestate | MP: gamestate -1, wolfinfo+rom | the match phase (initialize, waiting for players, warmup, playing, intermission, reset); map sets initialize | game | done | told as the wolfinfo line by rtcw/server/rtcw_match_stage |
 | cvar.g_currentround | MP: g_currentRound 0, wolfinfo | the stopwatch round; map sets 0 | game | done | told as the wolfinfo line by rtcw/server/rtcw_match_stage |
 | cvar.g_nexttimelimit | MP: g_nextTimeLimit 0, wolfinfo | the stopwatch time to beat; map sets 0 | game | done | told as the wolfinfo line by rtcw/server/rtcw_match_stage |
-| cvar.g_axismaxlives | MP: g_axismaxlives 0 | Axis lives limit (registered for the menus) | game | missing | rank 3:  |
-| cvar.g_alliedmaxlives | MP: g_alliedmaxlives 0 | Allied lives limit (registered for the menus) | game | missing | rank 3:  |
-| cvar.g_fastres | MP: g_fastres 0, archive | quick revive | game | missing | rank 3:  |
-| cvar.g_fastresmsec | MP: g_fastResMsec 1000, archive | the quick revive time | game | missing | rank 3:  |
+| cvar.g_axismaxlives | MP: g_axismaxlives 0 | Axis lives limit (registered for the menus) | game | done | `rtcw/server/rtcw_match_settings.cpp`; tests/rtcw_match_settings_test.cpp |
+| cvar.g_alliedmaxlives | MP: g_alliedmaxlives 0 | Allied lives limit (registered for the menus) | game | done | `rtcw/server/rtcw_match_settings.cpp`; tests/rtcw_match_settings_test.cpp |
+| cvar.g_fastres | MP: g_fastres 0, archive | quick revive | game | done | `rtcw/server/rtcw_match_settings.cpp`; tests/rtcw_match_settings_test.cpp |
+| cvar.g_fastresmsec | MP: g_fastResMsec 1000, archive | the quick revive time | game | done | `rtcw/server/rtcw_match_settings.cpp`; tests/rtcw_match_settings_test.cpp |
 | cvar.g_voteflags | MP: g_voteFlags 255, archive+serverinfo | which votes are allowed | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated |
 | cvar.g_antilag | MP: g_antilag 0, archive+serverinfo | lag compensation of shots; copied into the info answer | game | done | `rtcw_match_ways_test` |
 | cvar.g_reloading | SP: g_reloading 0, rom | the game is reloading after death or a save; map commands and loadgame are refused while it is set (but for next-map reloads) | game | done | `rtcw/net/rtcw_dedicated.cpp`; `rtcw_dedicated_test` |
@@ -200,7 +200,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | cmd.toggle | toggle <setting> | flips 0 and 1 | engine | done | engine/console/script.cpp |
 | cmd.reset | reset <setting> | back to its default | engine | done | engine/console/console_builtins.cpp |
 | cmd.cvarlist | cvarlist | lists settings with their flags | engine | done | engine/console/console_builtins.cpp |
-| cmd.cvar_restart | cvar_restart | every setting back to its default | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_dedicated.cpp) |
+| cmd.cvar_restart | cvar_restart | every setting back to its default | engine | done | a spelling of resetall: `rtcw/net/rtcw_server_game.cpp` |
 | cmd.writeconfig | writeconfig <file> | writes the settings and binds | engine | done | engine/console/console_more.cpp |
 | cmd.quit | quit | exits | engine | done | engine/server/main_run.cpp |
 | cmd.path | path | prints the search path and the server's pure packs | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_dedicated_maps.cpp) |
@@ -557,7 +557,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | fs.demogame | demo folder demomain | the demo release's data folder | game | missing | rank 3:  |
 | fs.sp_order | SP: sp_ paks first, mp_ paks left out | SP loads its sp_pakN packs ahead of others and never reads mp_* | game | done | `classic/content/load_order.cpp` |
 | fs.mp_order | MP: mp_ paks after pak, sp_ paks left out | MP sorts mp_pakN after pakN and never reads sp_* | game | done | `classic/content/load_order.cpp` |
-| fs.mp_nosp_bsp | MP: no maps from pak0 | MP refuses maps from pak0 (the single player maps) | game | missing | rank 2:  |
+| fs.mp_nosp_bsp | MP: no maps from pak0 | MP refuses maps from pak0 (the single player maps) | game | done | a match refuses them and does not list them: `rtcw/net/rtcw_packs.hpp` (`rtcw_campaign_map`); tests/rtcw_packs_test.cpp |
 | fs.pk3 | pk3 packs | zip packs searched highest first, loose files over them | engine | done | engine/vfs, games/shooters_edge/classic/content |
 | fs.idpaks | id packs never sent | pak0-N, mp_pakN, sp_pakN and mp_bin are never offered for download | game | done | `rtcw/net/rtcw_packs.hpp` (`rtcw_stock_pack`); tests/rtcw_packs_test.cpp |
 | fs.pure | pure server | clients must prove they read the server's packs alone | engine | done | kits/gen3/packs.hpp |

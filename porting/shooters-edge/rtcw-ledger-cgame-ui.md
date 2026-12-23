@@ -697,7 +697,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.gibs | gibs | body gibs from models/players/<model>/gibs.cfg, falling back to old-style gibs | game | done | rtcw/client/rtcw_blood.cpp: the pieces of gibs.cfg from the joints; a body without joints throws none |
 | fx.debris | debris | breakable debris by material (wood, glass, metal, ceramic, rubble) and shards | game | done | rtcw/client/rtcw_debris.cpp; pieces go at once instead of thinning out |
 | fx.shake | shake | camera shake from explosions, heavy footsteps, rumble and concussion | game | done | rtcw/client/rtcw_eye, called by rtcw_demo_play |
-| fx.coronas | coronas | light coronas on lights (cg_coronas, cg_coronafardist) | game | done | rtcw/client/rtcw_glow.cpp, gpu_rtcw_things.cpp |
+| fx.coronas | coronas | light coronas on lights (cg_coronas, cg_coronafardist) | game | done | rtcw/client/gpu_rtcw_glows.cpp, rtcw_glow.cpp |
 | fx.dlights | dlights | dynamic lights from muzzle flashes, explosions, flames and entities | game | done | `rtcw/client/rtcw_trails.cpp`, `rtcw_lamps.cpp`, `rtcw_flames.cpp`, `gpu_rtcw_things.cpp` |
 | fx.skybox_portal | skybox portal | sky box portal camera drawn behind the world (CS skyboxorg, cg_skybox) | game | done | the kit draws the scene behind the sky: RtcwPlayMap::scene, rtcw_frame_fog |
 | fx.fog | fog | fog state from config strings and underwater fog | game | done | defs/rtcw_fog, rtcw/client/rtcw_frame_fog, rtcw_demo_play_events (the water's) |
@@ -731,7 +731,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ent.draw.trap | entity type trap | how the client game draws this entity type | game | not-taken | the locker that is one is on no map |
 | ent.draw.alarm_box | entity type alarm box | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.camera | entity type camera | how the client game draws this entity type | game | done | nothing is drawn for it, as in the original (rtcw/client/rtcw_scene.cpp) |
-| ent.draw.corona | entity type corona | how the client game draws this entity type | game | done | rtcw/client/rtcw_glow.cpp, gpu_rtcw_things.cpp |
+| ent.draw.corona | entity type corona | how the client game draws this entity type | game | done | rtcw/client/gpu_rtcw_glows.cpp, rtcw_glow.cpp |
 | ent.draw.fire_column | entity type fire column | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, rtcw_trails.cpp |
 | ent.draw.fire_column_smoke | entity type fire column smoke | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, rtcw_trails.cpp |
 | ent.draw.flamebarrel | entity type flamebarrel | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |

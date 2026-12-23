@@ -86,7 +86,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 595 (292 at rank 1, 
 | class.weapon_choice | spawn weapon numbers | team command's weapon index: 3 MP40, 4 Thompson, 5 Sten, 6 Mauser+sniper rifle, 8 Panzerfaust, 9 Venom (500 rounds), 10 flamethrower (200 fuel); LT above 5 gets the team SMG; invalid gives MP40 (Axis) or Thompson | game | done | `rtcw/defs/rtcw_mp_classes.hpp` |
 | class.pickup_rules | weapon pickup by class | medics and engineers may only pick up weapons they already carry; lieutenants only MP40, Thompson, Sten; others only when that weapon bank is empty; ammo packs taken by anyone | game | done | `rtcw/defs/rtcw_mp_pickup.hpp` |
 | class.drop | drop secondary weapon | the drop button (soldier and LT) throws the carried two-handed weapon so another can be picked up | game | done | `rtcw/server/rtcw_match_items.hpp` |
-| class.knifeonly | g_knifeonly 1 | everyone spawns with only the knife (engineers keep dynamite and pliers, medics get 20 syringes and medkit); MG42s don't spawn | game | missing | rank 3:  |
+| class.knifeonly | g_knifeonly 1 | everyone spawns with only the knife (engineers keep dynamite and pliers, medics get 20 syringes and medkit); MG42s don't spawn | game | done | `rtcw/server/rtcw_match_settings.cpp`; tests/rtcw_match_settings_test.cpp |
 | class.latch | class change takes effect at spawn | a new class, weapon and skin chosen in limbo is latched and applied at the next (non-revive) spawn | game | done | `rtcw/server/rtcw_match.hpp` |
 
 ## Class tools (charge bar, packs, revive, dynamite, support fire)
@@ -178,7 +178,7 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 | cvar.sv_maxclients | sv_maxclients "20" (SI L A) | player slots; the game's default is 20 (Q3 used 8) | game | done | the server core's own setting; its default is 8, not 20 |
 | cvar.g_maxGameClients | g_maxGameClients "0" (SI L A) | cap on non-spectator players; extra joiners become spectators | game | done | `rtcw/server/rtcw_match.hpp` |
 | cvar.g_minGameClients | g_minGameClients "8" (SI) | players needed to leave waiting-for-players (with g_noTeamSwitching) | game | done | rank 2: `rtcw/server/rtcw_match_settings.hpp` |
-| cvar.dmflags | dmflags "0" (A announce) | 8 no falling damage, 16 fixed fov, 32 no footsteps, 64 no weapon reload (no clips) | game | missing | rank 3:  |
+| cvar.dmflags | dmflags "0" (A announce) | 8 no falling damage, 16 fixed fov, 32 no footsteps, 64 no weapon reload (no clips) | game | done | `rtcw/server/rtcw_match_settings.cpp`; tests/rtcw_match_settings_test.cpp |
 | cvar.fraglimit | fraglimit "0" (A NR announce) | Q3 frag limit; ignored in Wolf types | game | missing | rank 3:  |
 | cvar.timelimit | timelimit "0" (SI A NR announce) | round time in minutes; maps' scripts set it per round | game | done | rank 1: `rtcw/server/rtcw_match_settings.hpp` |
 | cvar.capturelimit | capturelimit "8" (A NR announce) | CTF only; dead in MP | game | missing | rank 3:  |
@@ -245,7 +245,7 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 | cvar.g_scriptName | g_scriptName "" (R) | overrides which .script file loads (default maps/<mapname>.script) | game | missing | rank 3:  |
 | cvar.ai_scriptName | ai_scriptName "" (R) | AI script override (SP code) | game | missing | rank 3:  |
 | cvar.mod_url | mod_url "" (SI R) | URL of the mod's site | game | missing | rank 3:  |
-| cvar.URL | URL "" (SI A) | the server's web page | game | missing | rank 3:  |
+| cvar.URL | URL "" (SI A) | the server's web page | game | done | `rtcw/server/rtcw_match_settings.cpp`; tests/rtcw_match_settings_test.cpp |
 | cvar.g_antilag | g_antilag "0" (SI A) | lag compensation: hits are traced against players moved back to where the shooter saw them | game | done | `rtcw/server/rtcw_match_past`: what the match hands `genres/shooter/antilag.hpp`; `sv_antilag` is another name for it; `rtcw_match_ways_test` |
 | cvar.g_dbgRevive | g_dbgRevive "0" | revive unstick debug prints | game | missing | rank 3:  |
 | cvar.g_scriptDebug | g_scriptDebug "0" | prints each entity script action as it runs | game | done | each step as it runs, on the server console; `rtcw_match_log_test` |

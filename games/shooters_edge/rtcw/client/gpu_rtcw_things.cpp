@@ -26,6 +26,7 @@
 #include "shooters_edge/rtcw/client/gpu_rtcw_air.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_beams.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_fading.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_glows.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_held_things.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_hits.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_shades.hpp"
@@ -53,9 +54,7 @@ namespace g3 = ge::gen3;
 
 // What a frame has room for: as many as a level's busiest view holds, and no more.
 constexpr uint32_t kFigures = 32, kModels = 192;
-// The most glows a frame weighs: the first told of those the eye looks towards, seen or not.
-// Past it none is drawn, so a hall of lamps shows the lights its maker saw.
-static constexpr uint32_t kGlows = 32, kFinds = 8;  // and the most treasures that glow
+constexpr uint32_t kFinds = 8;     // the most treasures that glow
 constexpr float kLitOver = 31;     // a figure's light is read this far over its origin
 constexpr float kFigureBall = 48;  // the ball a figure's fog is picked by
 constexpr int32_t kFlashMs = 30;   // a shot's flame and light stay this long
@@ -114,15 +113,14 @@ class RtcwThings final : public WorldThings {
     const ba::MeshRoom hand = hand_.room();
     const ba::MeshRoom hits = RtcwHitsDrawn::room(), air = RtcwAirDrawn::room(),
                        beams = RtcwBeamsDrawn::room(), shades = RtcwShadesDrawn::room(),
-                       signs = RtcwSignsDrawn::room();
-    return {kFigures * figure_.meshes + kModels * model_.meshes + kGlows + kFinds + hits.meshes +
+                       signs = RtcwSignsDrawn::room(), glows = RtcwGlowsDrawn::room();
+    return {kFigures * figure_.meshes + kModels * model_.meshes + glows.meshes + hits.meshes +
                 air.meshes + hand.meshes + beams.meshes + shades.meshes + signs.meshes,
-            kFigures * figure_.vertices + kModels * model_.vertices + (kGlows + kFinds) * 4 +
+            kFigures * figure_.vertices + kModels * model_.vertices + glows.vertices +
                 hits.vertices + air.vertices + hand.vertices + beams.vertices + shades.vertices +
                 signs.vertices,
-            kFigures * figure_.indices + kModels * model_.indices + (kGlows + kFinds) * 6 +
-                hits.indices + air.indices + hand.indices + beams.indices + shades.indices +
-                signs.indices,
+            kFigures * figure_.indices + kModels * model_.indices + glows.indices + hits.indices +
+                air.indices + hand.indices + beams.indices + shades.indices + signs.indices,
             ba::kMostMovingLights, true};
   }
   ThingsDrawn frame(const ThingsFrame& f) override;
@@ -164,13 +162,11 @@ class RtcwThings final : public WorldThings {
             const gc::RtcwFigurePose& pose, RtcwWispBody& body);
   bool in_sight(const RtcwScene& scene, const float (&eye)[3], const float (&at)[3]) const;
   void trace_on(const ge::brush::Map& map);
-  void add_glow(const RtcwSceneGlow& glow, bool seen, const RtcwGlowEye& eye, int32_t now,
-                uint32_t material);
   void step_beams(const ThingsFrame& f, const RtcwScene& scene, const RtcwGlowEye& eye);
   void find_glow(const Model& model, const RtcwSceneModel& told);
   void step_models(const RtcwScene& scene);
   void flash_mounted(const RtcwScene& scene, const RtcwSceneModel& gun);
-  void add_glows(const RtcwGlowEye& eye, const RtcwScene& scene);
+  void add_glows(const RtcwGlowEye& eye, const RtcwScene& scene, bool classic);
   void step_shades(const ThingsFrame& f, const RtcwScene& scene, const RtcwGlowEye& eye);
   void step_trails(const ThingsFrame& f, const RtcwScene& scene, const RtcwGlowEye& eye);
   void add_skin(const RtcwSceneFigure& told, const gc::RtcwPosedFigure& posed, uint32_t material,
@@ -196,8 +192,7 @@ class RtcwThings final : public WorldThings {
   std::unordered_map<int32_t, int32_t> brush_pictures_;    // by brush model: what its debris wears
   std::unordered_map<int32_t, RtcwFigureMotion> motions_;  // by entity
   std::unordered_map<int32_t, Stood> stood_;               // by entity
-  std::unordered_map<int32_t, RtcwGlowFade> glow_fades_;   // by entity
-  std::unordered_map<int32_t, RtcwGlowFade> item_fades_;   // by entity: looked at or not
+  std::unordered_map<int32_t, RtcwFindFade> item_fades_;   // by entity: looked at or not
   std::unordered_map<int32_t, float> item_light_;          // by entity: the frame's even light
   std::unique_ptr<ge::brush::BrushTracer> tracer_;         // what stands before a glow
   const ge::brush::Map* traced_ = nullptr;                 // the map it traces
@@ -220,6 +215,8 @@ class RtcwThings final : public WorldThings {
   };
   RtcwAirDrawn air_;         // smoke, flames, ribbons and lightning
   std::vector<Find> finds_;  // the frame's treasures, and where each lies
+  std::vector<ge::render::Glow> find_glows_;
+  RtcwGlowsDrawn glows_;
   RtcwBeamsDrawn beams_;
   RtcwShadesDrawn shades_;
   RtcwSignsDrawn signs_;
@@ -385,6 +382,7 @@ void RtcwThings::read(const ThingsRead& r) {
     shocked_[n] = ba::add_entity_material(*r.scene, *r.book, *r.pictures, kShocked[n]);
   }
   hits_.read(r);
+  glows_.reset();
   shades_.read(r);
   signs_.read(r, release_);
   figures_.resize(looks_.size());
@@ -1027,23 +1025,6 @@ void RtcwThings::own_hand(const ThingsFrame& f, const RtcwScene& scene) {
   }
 }
 
-void RtcwThings::add_glow(const RtcwSceneGlow& glow, bool seen, const RtcwGlowEye& eye, int32_t now,
-                          uint32_t material) {
-  const float shown = step_rtcw_glow(glow_fades_[glow.entity], seen, now);
-  float corners[4][3];
-  if (material == g3::kNoMaterial || shown <= 0 || !rtcw_glow_corners(glow, eye, corners)) return;
-  ba::PlacedMesh mesh;
-  mesh.material = material;
-  mesh.shown = 1;
-  const g3::MeshList::Open open = list_.add(mesh, 4, 6);
-  put_rtcw_flat(open, 0, corners, eye);
-  for (size_t v = 0; v < 4; ++v) {
-    ba::SceneVertex& to = open.vertices[v];
-    std::copy_n(glow.colour, 3, to.rgba);
-    to.rgba[3] = static_cast<uint8_t>(shown * 255);
-  }
-}
-
 // A treasure's glow hangs in the middle of its model.
 void RtcwThings::find_glow(const Model& model, const RtcwSceneModel& told) {
   if (finds_.size() == kFinds || model.lod.levels.empty() || model.lod.levels[0].frames.empty())
@@ -1115,31 +1096,26 @@ void RtcwThings::step_models(const RtcwScene& scene) {
   }
 }
 
-void RtcwThings::add_glows(const RtcwGlowEye& eye, const RtcwScene& scene) {
-  uint32_t weighed = 0;
-  // Further than any map is wide.
-  constexpr float kAnywhere = 1e6f;
-  const float reach = effects_.glows == 2 ? kAnywhere : effects_.glows_reach;
-  for (const RtcwSceneGlow& glow : scene.glows) {
-    if (weighed == kGlows || effects_.glows == 0) break;
-    const bool towards = rtcw_glow_in_view(glow, eye, reach);
-    if (towards) ++weighed;
-    const bool seen = towards &&
-                      std::ranges::none_of(scene.bodies,
-                                           [&](const RtcwSceneBox& body) {
-                                             return rtcw_box_between(body, eye.at, glow.origin);
-                                           }) &&
-                      in_sight(scene, eye.at, glow.origin);
-    add_glow(glow, seen, eye, scene.time_ms, glow_material_);
-  }
-  for (const RtcwSceneGlow& glare : beams_.glares())
-    add_glow(
-        glare,
-        glare.size > 0 && rtcw_glow_in_view(glare, eye) && in_sight(scene, eye.at, glare.origin),
-        eye, scene.time_ms, beams_.glare_material());
+void RtcwThings::add_glows(const RtcwGlowEye& eye, const RtcwScene& scene, bool classic) {
+  struct Asked {
+    const RtcwThings& things;
+    const RtcwScene& scene;
+  };
+  const Asked asked{*this, scene};
+  const RtcwSight sight{.ctx = &asked,
+                        .clear = [](const void* ctx, const float(&from)[3], const float(&to)[3]) {
+                          const auto& a = *static_cast<const Asked*>(ctx);
+                          return a.things.in_sight(a.scene, from, to);
+                        }};
+  glows_.lamps(scene, eye, effects_, classic, sight);
+  glows_.beams(beams_.glares(), scene.time_ms, eye, sight);
+  // A treasure is looked at where it lies, not where its glow hangs.
+  find_glows_.clear();
   for (const Find& find : finds_)
-    add_glow(find.glow, rtcw_looks_at(eye, find.at) && in_sight(scene, eye.at, find.at), eye,
-             scene.time_ms, glow_material_);
+    find_glows_.emplace_back(rtcw_lamp_glow(find.glow)).hidden =
+        !rtcw_looks_at(eye, find.at) || !in_sight(scene, eye.at, find.at);
+  glows_.finds(find_glows_, scene.time_ms, eye);
+  glows_.add(list_, eye, glow_material_, beams_.glare_material());
 }
 
 // The searchlights: their lamps stand with the other models, a head on a foot.
@@ -1234,7 +1210,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   hits_.add_flying(list_, eye, scene->time_ms);
   beams_.add(list_, eye);
   signs_.add(list_, *scene, eye);
-  add_glows(eye, *scene);
+  add_glows(eye, *scene, f.classic || f.picture == nullptr || f.picture->classic);
   if (motions_.size() > size_t{4} * kFigures)
     std::erase_if(motions_, [&](const auto& kept) {
       return scene->time_ms - kept.second.seen_ms > 10000 || kept.second.seen_ms > scene->time_ms;
