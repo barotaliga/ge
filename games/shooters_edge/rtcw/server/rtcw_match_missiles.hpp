@@ -19,12 +19,17 @@
 
 #include <cstdint>
 
+#include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
 #include "shooters_edge/rtcw/server/rtcw_entity.hpp"
+#include "shooters_edge/rtcw/server/rtcw_missile_path.hpp"
 
 namespace shooters_edge::server {
 
 struct RtcwGameRules;
 
+// What `charge` flies as, thrown by `slot` looking along `view` now.
+RtcwFlight rtcw_match_throw(const RtcwGameRules& r, int32_t slot,
+                            const ge::classic::RtcwCharge& charge, ge::shooter::Vec3f view);
 // The player's weapon thrown or launched; false for one that is neither.
 bool rtcw_match_launch(RtcwGameRules& r, int32_t slot);
 // The live grenade in the hand of `slot` slips out of it as it dies, its fuse still burning.

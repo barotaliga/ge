@@ -236,7 +236,8 @@ std::vector<r::FogVolume> bsp_fog(const Scene& s, const FogRows& rows) {
   for (const LiquidPatch& p : s.liquids) {
     const bool lava = p.kind == kLava && rows.lava;
     const bool slime = p.kind == kSlime && rows.slime;
-    if (!lava && !slime) continue;
+    // A pool that rises or drains keeps the liquid pass's own smoke, which stands on its level.
+    if ((!lava && !slime) || p.model != 0) continue;
     r::FogVolume v;
     // No taller than the room over it, less the depth a haze reaches past its box as it is
     // drawn: rising through the floor laid over a pool (lava run beneath a walkway) it would fill
@@ -295,7 +296,7 @@ std::vector<r::FogVolume> bsp_fog(const Scene& s, const FogRows& rows) {
   }
   if (rows.air != nullptr) {
     for (const LiquidPatch& p : s.liquids) {
-      if (p.kind != kWater && p.kind != kSlime) continue;
+      if ((p.kind != kWater && p.kind != kSlime) || p.model != 0) continue;
       // The pool's sky share by its own floor: a probe as tall as a room over its surface.
       r::FogVolume probe;
       probe.centre[0] = (p.box[0] + p.box[2]) / 2;

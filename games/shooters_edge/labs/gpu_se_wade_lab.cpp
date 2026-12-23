@@ -657,7 +657,8 @@ void run_things(gl::Lab& lab, const cl::SearchPath& files, const std::string& ma
   }
   const bool second = map->bsp.map.family == br::Family::v38;
   SlimeStage s;
-  s.id = second ? "things-q2" : "things-q1";
+  s.lava = lab.arg("things-in") == "lava";
+  s.id = std::string(second ? "things-q2" : "things-q1") + (s.lava ? "-lava" : "");
   s.game = second ? "Quake II" : "Quake";
   s.map = map_name;
   s.adapter = &adapter_of(map->bsp.map);
@@ -733,6 +734,7 @@ const gl::LabSpec kSpec{
         {"fireball", "start", "with --game: a map with a fire spout in lava (misc_fireball)"},
         {"things", "",
          "with --game: a map with a slime pool things are thrown in (slime_cast.hpp)"},
+        {"things-in", "slime", "with --things: slime or lava, the pool they are thrown in"},
         {"moments", "3", "with --game: pictures through the walk and the stand after"},
         {"width", "800", "with --game: the frame's width, px"},
         {"height", "500", "with --game: the frame's height, px"},

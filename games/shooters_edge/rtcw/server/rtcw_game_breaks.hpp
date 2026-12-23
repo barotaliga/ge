@@ -71,6 +71,7 @@ struct RtcwDoorNamed {
   int32_t entity = 0;
   int32_t user = -1;
   RtcwDoorManner manner = RtcwDoorManner::kPlain;
+  int32_t by = -1;  // the thing that names it
 };
 
 struct RtcwBreaks {
@@ -104,7 +105,7 @@ void rtcw_break_touch(RtcwGameRules& r, int32_t entity, int32_t body);
 // nobody's).
 void rtcw_use_named(RtcwGameRules& r, std::string_view name, int32_t by, int32_t user);
 // The one entity `entity` used so.
-void rtcw_use_entity(RtcwGameRules& r, int32_t entity, int32_t user);
+void rtcw_use_entity(RtcwGameRules& r, int32_t entity, int32_t user, int32_t by = -1);
 // Each frame: the broken whose time is up are taken away.
 void rtcw_breaks_frame(RtcwGameRules& r);
 

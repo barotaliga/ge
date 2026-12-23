@@ -15,6 +15,6 @@ namespace ge::blueprint {
 
 // Lays blades over what `marks` holds: its colour, height and fine grain are written anew where a
 // blade lies. `where` is how thick they stand, 0..1 a texel.
-void grow_blades(Marks& marks, const Structure& s, const Plane& where, int scale, uint32_t seed);
+void grow_blades(Marks& marks, const Ground& s, const Plane& where, int scale, uint32_t seed);
 
 }  // namespace ge::blueprint

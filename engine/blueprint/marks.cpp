@@ -7,6 +7,8 @@
 #include "blueprint/marks.hpp"
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cmath>
 
 #include "blueprint/strokes.hpp"
@@ -44,32 +46,12 @@ float lattice_noise(float x, float y, int w, int h, uint32_t seed) {
   return 2.0f * mix(a, b, v) - 1.0f;
 }
 
-Marks grow_marks(const Structure& s, const Makeup& m, int scale, uint32_t seed) {
+Marks grow_marks(const Ground& s, const Makeup& m, int scale, uint32_t seed) {
   const int tw = s.grain.l.w, th = s.grain.l.h, w = tw * scale, h = th * scale;
-  const Habit& kind = habit_of(m.kind == Kind::grass ? Kind::dirt : m.kind);  // what blades lie on
-  static constexpr Habit kRust{.ragged = 0.8f,
-                               .crisp = 11,
-                               .fine = 1.0f,
-                               .pits = 0.5f,
-                               .facet = 0.3f,
-                               .lamp = 0.08f,
-                               .flake_relief = 2.4f,
-                               .fine_relief = 2.4f,
-                               .rough = 0.92f,
-                               .rough_swing = 0.1f};
-  static constexpr Habit kGrowth{.ragged = 0.5f,
-                                 .crisp = 9,
-                                 .fine = 1.0f,
-                                 .pits = -0.8f,
-                                 .facet = 0.2f,
-                                 .lamp = 0.07f,
-                                 .flake_relief = 1.6f,
-                                 .fine_relief = 2.2f,
-                                 .rough = 0.95f,
-                                 .rough_swing = 0};
   Marks out{LabPlanes(w, h), Plane(w, h), Plane(w, h), Plane(w, h), Plane(w, h)};
-  const Plane rust = grown(m.rust, scale), growth = grown(m.growth, scale),
-              noise = grown(s.noise, scale);
+  const Plane noise = grown(s.noise, scale);
+  constexpr size_t kFields = sizeof(Habit) / sizeof(float);
+  using Fields = std::array<float, kFields>;
   // Where each texel's flake sits.
   std::vector<Two> seat(n_of(tw) * n_of(th));
   for (int y = 0; y < th; ++y)
@@ -85,11 +67,19 @@ Marks grow_marks(const Structure& s, const Makeup& m, int scale, uint32_t seed) 
                     py = (static_cast<float>(yy) + 0.5f) * inv;
         const int cx0 = static_cast<int>(px), cy0 = static_cast<int>(py);
         const size_t texel = n_of(cy0 * tw + cx0);
-        // The habit here: the kind's, going over to the crust's and the growth's.
-        const float r = rust.v[at], g = growth.v[at] * (1 - r);
-        const auto of = [&](float Habit::*f) {
-          return kind.*f * (1 - r - g) + kRust.*f * r + kGrowth.*f * g;
-        };
+        // The habit here, between those of the four texels around.
+        const float ux = px - 0.5f, uy = py - 0.5f;
+        const int hx = static_cast<int>(std::floor(ux)), hy = static_cast<int>(std::floor(uy));
+        const float tx = ux - static_cast<float>(hx), ty = uy - static_cast<float>(hy);
+        Fields sum_of{};
+        for (int k = 0; k < 4; ++k) {
+          const float share = ((k & 1) != 0 ? tx : 1 - tx) * ((k & 2) != 0 ? ty : 1 - ty);
+          const Fields f = std::bit_cast<Fields>(
+              m.habit[n_of(wrap(hy + (k >> 1), th) * tw + wrap(hx + (k & 1), tw))]);
+          for (size_t q = 0; q < kFields; ++q) sum_of[q] += share * f[q];
+        }
+        const Habit own = std::bit_cast<Habit>(sum_of);
+        const auto of = [&](float Habit::*f) { return own.*f; };
         const float ragged = of(&Habit::ragged), crisp = of(&Habit::crisp),
                     stretch = of(&Habit::stretch);
         const float pits = of(&Habit::pits), fibre = of(&Habit::fibre);
@@ -203,7 +193,7 @@ Marks grow_marks(const Structure& s, const Makeup& m, int scale, uint32_t seed) 
                                std::max(0.0f, -pits) * 4.0f;
       }
   });
-  if (m.kind == Kind::grass) grow_blades(out, s, m.blades, scale, seed);
+  if (quantile(m.blades, 0.97f) > 0.1f) grow_blades(out, s, m.blades, scale, seed);
   return out;
 }
 

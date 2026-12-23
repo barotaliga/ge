@@ -13,9 +13,9 @@
 #include <vector>
 
 #include "check.hpp"
-#include "gen3/botmap.hpp"
 #include "rtcw_match_field.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
+#include "shooters_edge/rtcw/server/rtcw_bot_map.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 
 namespace {
@@ -80,6 +80,18 @@ constexpr std::string_view kPole = R"({
 }
 )";
 
+// Papers to lose, and a gun beside them.
+constexpr std::string_view kNest = R"({
+"classname" "team_CTF_blueflag"
+"origin" "-300 500 20"
+}
+{
+"classname" "misc_mg42"
+"origin" "-200 700 30"
+"angle" "0"
+}
+)";
+
 // A field nobody but bots plays on: the two first seats watch.
 struct Bots : RtcwMatchField {
   std::unique_ptr<sv::RtcwMatchBots> bots = std::make_unique<sv::RtcwMatchBots>();
@@ -91,11 +103,9 @@ struct Bots : RtcwMatchField {
                          set.max_clients = 6;
                          set.wave_ms = {5000, 5000};
                        }) {
-    ge::gen3::BotSettings settings = ge::gen3::bot_settings();
-    settings.body = &sv::kRtcwBotBody;
     auto aas = std::make_unique<ge::gen3::Aas>();
-    std::string bytes, error;
-    CHECK_MSG(ge::gen3::botmap_build(map, 1, settings, {}, *aas, bytes, error), error);
+    std::string error;
+    CHECK_MSG(sv::rtcw_bot_map_build(map, *aas, error), error);
     sv::rtcw_match_bots_level(*bots, std::move(aas));
   }
   sv::RtcwBot& bot(int32_t slot) { return bots->all[size_t(slot)]; }
@@ -115,6 +125,21 @@ struct Bots : RtcwMatchField {
       sv::rtcw_match_bots_think(*rules, *bots, commands, why);
       for (const sv::RtcwBotCommand& c : commands) sv::rtcw_rules_move(*rules, c.slot, c.command);
       keep();
+    }
+  }
+};
+
+// A field with one of the enemy on it who falls to nothing and is seen from the first.
+struct Range : Bots {
+  explicit Range(std::string_view things, float x, float y) : Bots(things) {
+    types(0, {"team", "r", "0", "0", "0", "0", "0"});
+    stand(0, x, y);
+  }
+  void lasts(int32_t ms) {
+    for (int32_t i = 0; i < ms; i += 100) {
+      player(0).stats[gc::kRtcwStatHealth] = 5000;
+      player(0).powerups[gc::kRtcwPowerInvulnerable] = 0;
+      plays(100);
     }
   }
 };
@@ -211,4 +236,42 @@ TEST(rtcw_match_bots_give_up_for_a_while) {
   CHECK(f.wish(2) != Deed::kSteal);
   f.frames(1100);
   CHECK(f.wish(2) == Deed::kSteal);
+}
+
+// What it blows up and calls down, by its class and how far off the enemy is.
+TEST(rtcw_match_bots_blast_the_enemy) {
+  struct Row {
+    int32_t play_as;
+    float away;
+    bool tosses, calls;
+  };
+  static constexpr Row kRows[] = {{gc::kRtcwMpSoldier, 600, true, false},
+                                  {gc::kRtcwMpLieutenant, 700, true, false},
+                                  {gc::kRtcwMpLieutenant, 1500, false, true}};
+  for (const Row& row : kRows) {
+    Range f(kPole, -500, 800);
+    f.joins(2, "b", row.play_as);
+    f.plays(200);
+    int32_t tossed = 0, called = 0;
+    for (int i = 0; i < 100 && tossed + called == 0; ++i) {
+      f.stand(2, -500, 800 - row.away);
+      f.lasts(500);
+      tossed = f.bot(2).tossed;
+      called = f.bot(2).called;
+    }
+    CHECK((tossed > 0) == row.tosses);
+    CHECK((called > 0) == row.calls);
+  }
+}
+
+// One of those who guard mans the gun beside what its side has to lose.
+TEST(rtcw_match_bots_man_a_gun) {
+  Bots f(kNest);
+  f.joins(4, "b", gc::kRtcwMpSoldier);
+  f.plays(12000);
+  CHECK(f.bot(4).manned == 1);
+  // One that a bot found no way to is nobody's wish any more.
+  CHECK(f.wish(4) == Deed::kMan);
+  f.bots->vain.push_back(f.bot(4).goal.entity);
+  CHECK(f.wish(4) != Deed::kMan);
 }
