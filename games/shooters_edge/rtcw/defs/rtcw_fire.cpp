@@ -60,7 +60,52 @@ constexpr sh::FlameLaw kMatch{.launch = 1200,
                               .swell = 0.3f,
                               .turn = 2};
 
+// Which flames of a jet join, and how many pictures the eye may stand in a frame.
+struct Gathering {
+  ge::particles::FireJoin join;
+  float cover_most;
+  float crowd;
+};
+constexpr Gathering kCampaignGathers{
+    {.reach = 0.2f, .young = 0.2f, .size_gap = 40, .born_gap_s = 0.05f, .cosine = 0.999f}, 3, 2};
+constexpr Gathering kMatchGathers{
+    {.reach = 0.35f, .young = 0.1f, .size_gap = 40, .born_gap_s = 0.1f, .cosine = 0.99f}, 9, 0};
+
 }  // namespace
+
+ge::particles::FireLook rtcw_fire_look(const RtcwFire& fire, const sh::FlameJet& jet,
+                                       bool classic) {
+  constexpr float kNever = 1e9f;
+  const float young = rtcw_flame_young(jet.law);
+  const Gathering& gathers = fire.laws.single ? kCampaignGathers : kMatchGathers;
+  ge::particles::FireLook look{
+      .pilot_s = young / 3,
+      .pilot_width = 1,
+      .jet_s = young * 1.3f,
+      .jet_width = 0.5f,
+      .jet_most = jet.law.widest / 4 * sh::weakened(jet.law.widest_weak, jet.told.force),
+      .jet_rise = 0.2f,
+      .jet_fall = 0.05f,
+      .billow_s = young / 5,
+      .film_s = jet.law.life,
+      .billow_least = 12,
+      .billow_ratio = 1.481f,
+      .cover = 0.6f,
+      .cover_most = gathers.cover_most,
+      .near_fade = 0,
+      .crowd = gathers.crowd,
+      .crowd_size = 30,
+      .crowd_line = 0.1f,
+      .join = gathers.join};
+  if (classic) look.let_go_s = 0;
+  if (rtcw_is_pilot(fire, jet)) {  // the blue cone alone
+    look.pilot_width = 2;
+    look.jet_s = 0;
+    look.billow_s = kNever;
+    look.join.reach = 0;
+  }
+  return look;
+}
 
 RtcwFireLaws rtcw_fire_laws(RtcwRelease release) {
   if (release == RtcwRelease::kSingle)

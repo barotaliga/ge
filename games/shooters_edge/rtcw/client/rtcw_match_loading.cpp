@@ -9,6 +9,7 @@
 
 #include "gen3/screen_field.hpp"
 #include "shooters_edge/client/download_words.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 
 namespace shooters_edge::client {
 
@@ -35,13 +36,13 @@ g3::MenuPiece centred(std::string line, float foot, const g3::MenuFonts& fonts,
 std::string step_line(const JoinShown& shown) {
   switch (shown.step) {
     case JoinShown::Step::challenge:
-      return "Awaiting challenge..." + std::to_string(shown.asked);
+      return hud::rtcw_say("Awaiting challenge...%i", {std::to_string(shown.asked)});
     case JoinShown::Step::connection:
-      return "Awaiting connection..." + std::to_string(shown.asked);
+      return hud::rtcw_say("Awaiting connection...%i", {std::to_string(shown.asked)});
     case JoinShown::Step::level:
       break;
   }
-  return "Awaiting gamestate...";
+  return hud::rtcw_say("Awaiting gamestate...");
 }
 
 // The file coming down, on a grey band: what is told of it, a line each, and below the band how
@@ -81,7 +82,7 @@ void download_pieces(const JoinShown& shown, const g3::MenuFonts& fonts,
   // Until the time can be told, its word stands in the middle.
   const bool guessing = words.rate.empty() || shown.size <= 0;
   for (const Told& t : kTold) {
-    from(t.left, t.foot, t.name);
+    from(t.left, t.foot, hud::rtcw_say(t.name));
     if (guessing && t.is == &DownloadWords::left)
       plain(t.foot, words.left);
     else
@@ -117,7 +118,7 @@ void rtcw_greeting_pieces(std::string_view words, const g3::MenuFonts& fonts,
 void rtcw_joining_pieces(const JoinShown& shown, const g3::MenuFonts& fonts,
                          std::vector<g3::MenuPiece>& out) {
   out.push_back(rtcw_loading_piece(rtcw_level_shot({})));
-  out.push_back(centred("Connecting to " + shown.server, kServerFoot, fonts));
+  out.push_back(centred(hud::rtcw_say("Connecting to %s", {shown.server}), kServerFoot, fonts));
   if (shown.file.empty())
     out.push_back(centred(step_line(shown), kStepFoot, fonts));
   else

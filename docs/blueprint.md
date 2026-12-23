@@ -45,7 +45,7 @@ built into the library.
 | Lines redrawn | `flow.hpp`, `draw.cpp` | The reader draws an edge as soft as it is unsure of its place. The colour is smoothed along each line (four texels each way where it runs straight, less the more it bends, so a pipe comes out straight and a ring round; what stands out of its line on both sides, a nail or a joint across it, is left), pulled together across it, and each point pulled away from the mean around it, never past the source's own texels nearby, so nothing rings. Only where the light steps: where it turns, as round a pipe, it stays as drawn, or the pipe comes out in bands. The bumps are left as read: pulled with the colour they came out further from the truth (0.33 for 0.48), and smoothed along its lines they were creased where two lines meet |
 | Materials | `material.hpp` | The reading's materials and the texture's name together, a texel at a time: the name settles a doubt and does not turn a surface the reader is sure of. A red hue that holds over a place on metal is rust. A material is a row of numbers (`Habit`): how a flake breaks, how it is stretched along the fibres, how deep it lies, how rough it is, what wear does to a proud edge |
 | Marks | `marks.hpp`, `strokes.hpp` | The grain redrawn at the new size as the material makes it: flakes with ragged crisp outlines, pits, scratches, blades of grass, each with its own height |
-| The maps | `draw.hpp`, `maps.hpp` | Normals and occlusion from the height; roughness and metal; `Grown::proof` says how far the colour, shrunk back, is from its source |
+| The maps | `draw.hpp`, `maps.hpp`, `picture.hpp` | Normals and occlusion from the height; roughness and metal; `Grown::proof` says how far the colour, shrunk back, is from its source |
 
 **It repeats.** Every filter, search and noise wraps, the picture is laid out as often as the network's
 step asks, and all those layouts are averaged, so a texture that tiled goes on tiling. Two tests hold
@@ -69,6 +69,16 @@ made them ([`classic-enhance.md`](classic-enhance.md) § The choice of upscaler)
 In code: `planes_of` (`maps.hpp`) reads RGBA8, `grow` (`draw.hpp`) does the work, `pack` gives RGBA8
 maps back. `GrowOptions::delight` takes the painted light out of the colour map, for a renderer
 whose own light should draw the bumps.
+
+**Not only walls.** `grow_picture` (`picture.hpp`) takes any picture, bytes to bytes:
+
+- a side that does not repeat (a figure's skin, a sky's face, a menu's picture: `tiles_x`, `tiles_y`)
+  is given a rim of its own last texels, so nothing comes in from the far side;
+- see-through parts (`cut`): the colour beside them is carried under them first, so no fringe of a
+  colour nobody saw is left, and the alpha is grown along its own outline (`grown_mask`);
+- a mask of what shines gives a glow map: the grown colour where it shines, black elsewhere;
+- `GrowOptions::drawn` says all of it is meant and none of it grain: lettering, icons and faces come
+  out clean where a wall's grain would roughen them.
 
 ## Training the reader
 
@@ -111,8 +121,7 @@ promises: joints sink, rivets stand out, the dither goes, tiling stays, the colo
 - It costs time: a texture of 256 x 256 grown 4 times takes about 7 seconds of one core and 280 MB,
   one of 64 x 64 under a second. The time goes with the texels, nearly all of it in the reader. It is
   work for a cache made once, not for a map's load.
-- It gives no glow map: which colours shine is the palette's knowledge, and the caller's (the
-  classic games take theirs from the kernel).
+- Which texels shine is the palette's knowledge, so the caller says it (`grow_picture`'s `glow`).
 
 ## Decisions
 

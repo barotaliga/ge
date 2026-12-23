@@ -460,8 +460,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   // through the sky openings with its shadows, dimmed as the clouds pass.
   if (o.lighting == ba::Lighting::rebaked && f.picture->light_sources >= 2) o.sky_sun = 1;
   // r_living: the map's own lamps light it once their light is worked out.
-  if (f.has_map)
+  if (f.has_map) {
+    o.living = living_wanted(lk, f.scene.map, *f.picture);
     step_living(d, f.living, f.bsp, f.scene, living_look(f.scene.map.family, *f.picture), o);
+  }
   // Lit by them now: asked for (`o.living`) is not yet so, while the light is worked out or where
   // the rays light the map, and its passes have no field to bind until then.
   const bool living = f.has_map && ba::living_now(f.bsp, o);
@@ -635,7 +637,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     ba::set_movers(f.bsp, f.movers);
     // Quake II's world turns its textures twice a second.
     ba::set_texture_rate(f.bsp, f.scene.map.family == ge::brush::Family::v38 ? 2 : ba::kFrameRate);
-    world_look_step(d, f, ba::looks_for(o, f.scene));
+    world_look_step(d, f,
+                    ba::looks_for(o, f.scene) | (f.living.asked ? ba::kLooksLiving : uint32_t{0}));
     prepare_tele_view(d, f.tele, f.bsp, f.scene, f.layout, f.skypass, f.staged, view, f.w, f.h, o);
     o.clear_air = ba::air_is_clear(f.staged);
     ba::stage_bsp_living(f.bsp, view, o);

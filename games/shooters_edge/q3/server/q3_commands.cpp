@@ -33,6 +33,8 @@
 // ge:test tests/shooters_edge_q3_game_test.cpp
 #include "shooters_edge/q3/server/q3_commands_internal.hpp"
 
+#include <optional>
+
 namespace shooters_edge::server {
 
 using namespace detail::q3_commands;
@@ -170,19 +172,21 @@ void set_view_place(const Typed& t) {
 struct Command {
   std::string_view name;
   void (*run)(const Typed&);
-  bool at_intermission = false;  // also heard between maps
+  bool at_intermission = false;                   // also heard between maps
+  std::optional<ge::server::TalkKind> talk = {};  // a line said, held to sv_talkdebt
 };
+using ge::server::TalkKind;
 constexpr Command kCommands[] = {
-    {"say", [](const Typed& t) { chat(t, Say::all); }, true},
-    {"say_team", [](const Typed& t) { chat(t, Say::team); }, true},
-    {"tell", tell, true},
-    {"vsay", [](const Typed& t) { voice_chat(t, Say::all, false); }, true},
-    {"vsay_team", [](const Typed& t) { voice_chat(t, Say::team, false); }, true},
-    {"vtell", [](const Typed& t) { voice_tell(t, false); }, true},
-    {"vosay", [](const Typed& t) { voice_chat(t, Say::all, true); }, true},
-    {"vosay_team", [](const Typed& t) { voice_chat(t, Say::team, true); }, true},
-    {"votell", [](const Typed& t) { voice_tell(t, true); }, true},
-    {"vtaunt", voice_taunt, true},
+    {"say", [](const Typed& t) { chat(t, Say::all); }, true, TalkKind::all},
+    {"say_team", [](const Typed& t) { chat(t, Say::team); }, true, TalkKind::side},
+    {"tell", tell, true, TalkKind::direct},
+    {"vsay", [](const Typed& t) { voice_chat(t, Say::all, false); }, true, TalkKind::callout},
+    {"vsay_team", [](const Typed& t) { voice_chat(t, Say::team, false); }, true, TalkKind::callout},
+    {"vtell", [](const Typed& t) { voice_tell(t, false); }, true, TalkKind::callout},
+    {"vosay", [](const Typed& t) { voice_chat(t, Say::all, true); }, true, TalkKind::callout},
+    {"vosay_team", [](const Typed& t) { voice_chat(t, Say::team, true); }, true, TalkKind::callout},
+    {"votell", [](const Typed& t) { voice_tell(t, true); }, true, TalkKind::callout},
+    {"vtaunt", voice_taunt, true, TalkKind::callout},
     {"score", [](const Typed& t) { q3_send_scores(t.g, t.e); }, true},
     {"give", give},
     {"god", [](const Typed& t) { flip_flag(t, kQ3FlGodMode, "godmode"); }},
@@ -204,6 +208,15 @@ constexpr Command kCommands[] = {
     {"setviewpos", set_view_place},
     {"stats", [](const Typed&) {}},
 };
+
+// Whether a line of `kind` may be said now (sv_talkdebt); he is told how long to wait when not.
+bool may_talk(const Typed& t, TalkKind kind) {
+  if (q3_is_bot(t.e)) return true;
+  const double now = t.g.level.time / 1000.0;
+  if (ge::server::talk_say(t.c.talk_debt, t.g.set.talk, kind, now)) return true;
+  t.answer(ge::server::talk_refusal(t.c.talk_debt, t.g.set.talk, kind, now));
+  return false;
+}
 
 // ADDRESS FILTERS.
 
@@ -329,8 +342,12 @@ void q3_client_typed(Q3Game& g, int32_t n, Words words) {
       kCommands, [&](const Command& c) { return ge::gen3::same_text(c.name, name); });
   const bool found = known != std::end(kCommands);
   // Between maps anything but talk and the scores is said aloud, command word and all.
-  if (g.level.intermission_time && !(found && known->at_intermission)) return chat(t, Say::all, 0);
+  if (g.level.intermission_time && !(found && known->at_intermission)) {
+    if (may_talk(t, TalkKind::all)) chat(t, Say::all, 0);
+    return;
+  }
   if (!found) return t.answer("unknown cmd " + std::string(name) + "\n");
+  if (known->talk && !may_talk(t, *known->talk)) return;
   known->run(t);
 }
 
