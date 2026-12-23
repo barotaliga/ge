@@ -41,6 +41,8 @@ TEST(each_of_the_games_files_is_one_surface_of_ours) {
               std::string(row.path));
     const ge::morph::Model& m = t.model.levels[0];
     CHECK_MSG(m.frames[0].packed_normals.size() == m.vertex_count(), std::string(row.path));
+    // Its material knows what it is made of, for a look that lights it as that.
+    CHECK_MSG(r.scene->materials[t.look.rows[0][0]].surface >= 0, std::string(row.path));
     seen++;
   }
   CHECK(seen == 7);
