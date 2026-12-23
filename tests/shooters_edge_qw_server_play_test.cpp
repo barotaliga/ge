@@ -399,6 +399,43 @@ TEST(a_missing_optional_file_is_quiet_and_a_missing_map_is_told) {
   CHECK(told("Download of maps/nowhere.bsp refused: not found."));
 }
 
+// The 1997 client names the checksums of the player's and the eyes' models as it reads them, and it
+// reads only what the map lists: on a map with no ring it names no eyes, and was announced to
+// everyone as wearing a model of his own. A player's model that differs still is.
+TEST(a_player_is_not_warned_of_for_a_model_the_map_does_not_list) {
+  for (const bool other : {false, true}) {
+    cn::ServerConfig cfg;
+    cfg.read_file = [](const std::string& path, std::vector<uint8_t>* out) {
+      if (path != "progs/player.mdl" && path != "progs/eyes.mdl") return false;
+      out->assign(64, path == "progs/player.mdl" ? 1 : 2);
+      return true;
+    };
+    auto rig = std::make_unique<Rig>();
+    CHECK(rig->start(cfg));
+    std::vector<std::string>& models = rig->server.game->models;
+    if (std::ranges::find(models, "progs/player.mdl") == models.end())
+      models.emplace_back("progs/player.mdl");
+    std::erase(models, "progs/eyes.mdl");
+    gn::Transport ct;
+    gn::open_sim_transport(ct, rig->net, gn::sim_address(1, cn::kPortClient));
+    auto c = std::make_unique<cn::QwClientEnd>();
+    cn::ClientConfig cc;
+    cc.name = "Orig";
+    cc.qport = 300;
+    cc.read_file = [other](const std::string&, const std::string& path) {
+      return path == "progs/player.mdl" ? std::vector<uint8_t>(64, other ? 3 : 1)
+                                        : std::vector<uint8_t>{};
+    };
+    cn::client_start(*c, ct, gn::sim_address(0, cn::kPortServer), cc, 0);
+    for (int f = 0; f < 400; f++) {
+      rig->frame();
+      cn::client_tick(*c, rig->now);
+    }
+    CHECK(c->stage == cn::ClientStage::active);
+    CHECK(any_has(c->prints, "non standard player") == other);
+  }
+}
+
 TEST(a_downloaded_file_is_told_the_archive_it_came_out_of) {
   // The server's pak1.pak holds two skins; a third skin is loose in its folder. Three clients wear
   // one each and fetch the others. A client that agreed the ge set's download origin is told each
