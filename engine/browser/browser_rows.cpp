@@ -227,7 +227,7 @@ void ServerBrowser::State::rank_shown() {
   read_choices();
   const net::ServerFilter filter = shown_filter(*this);
   net::server_list_view(list, filter, effective_keys(), rows);
-  drop_marked(rows);
+  marks.drop_hidden(list, con, rows);
   if (own.column == 0) found_order(list, rows);
   hidden_count = std::max(0, answered_rows(*this) - static_cast<int>(rows.size()));
   const int last = static_cast<int>(rows.size()) - 1;
@@ -429,7 +429,7 @@ bool press_list_keys(ServerBrowser::State& st, const BrowserInput& in) {
   if (in.empty) st.put("sb_hideempty", st.k.hide.empty ? "0" : "1");
   if (in.mode) next_mode(st);
   if (in.ping) next_ping(st);
-  st.step_filter(in.filter);
+  st.marks.step(in.filter, st.con);
   if (in.flip) flip_sort(st);
   if (!in.flip && (in.left || in.right)) step_sort(st, in.right ? 1 : -1);
   st.rank_shown();

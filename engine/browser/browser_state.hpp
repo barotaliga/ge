@@ -10,7 +10,6 @@
 #pragma once
 
 #include <cstdint>
-#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -100,9 +99,6 @@ struct ServerBrowser::State {
   std::vector<net::ServerSortKey> effective_keys() const;
   void rank_shown();
   int pick_entry() const;
-  // The game's own filters (browser_filters.cpp): the rows they hide taken out, one stepped on.
-  void drop_marked(std::vector<int>& shown) const;
-  void step_filter(int index);
   // The console, when there is one (browser_settings.cpp).
   void put(std::string_view name, std::string_view value);
   void say(std::string_view line);
@@ -111,7 +107,7 @@ struct ServerBrowser::State {
   // Given, kept between frames, and drawn.
   Knobs k;
   OwnKnobs own;
-  std::map<std::string, int32_t> kept_choices;  // a filter's value where no console keeps it
+  FilterSet marks;  // the game's own filters (`game.filters`)
   BrowserGame game;
   console::Console* con{nullptr};
   int64_t now_us{0};  // whole microseconds; `carry` the fraction left over
