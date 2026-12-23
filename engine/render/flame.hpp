@@ -5,9 +5,10 @@
 //   resolve). Its body is a teardrop standing on `base` (narrow at the fuel, widest an eighth of
 //   the way up, tapering to a tip at `height_m`), torn by turbulence that rises with the hot gas
 //   (3D value noise carried up with the gas, THE MOTION below) and grows toward the tip, so the
-//   top breaks into licking tongues. The gas is optically thin: it only adds light, so a flame
-//   never darkens what is behind it, and the march ends at the scene's depth (a bracket or the
-//   torch's head hides the flame behind it).
+//   top breaks into licking tongues. The gas adds its light to what is behind it and,
+//   where it is bright itself, hides it (kFlameCover: a wall lit nearly to white would bleach the
+//   core pink). The march ends at the scene's depth (a bracket or the torch's head hides the
+//   flame behind it).
 // - THE COLOUR is blackbody's: the hottest gas on the axis is `temperature_k`, cooling toward the
 //   rim and the tip, and every temperature's colour and relative brightness come from Planck's law
 //   integrated against the CIE 1931 observer (render/blackbody.hpp, its table the shader looks up).

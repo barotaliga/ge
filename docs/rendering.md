@@ -1344,7 +1344,8 @@ that hide a little of what is behind. Its temperature is
 hottest on the axis low down and cools toward the rim and the tip; every temperature's colour
 and brightness come from Planck's law against the CIE 1931 observer (`render/blackbody.hpp`, a
 64-row table any glowing thing can read through `render/wgsl/blackbody.wgsl`), so a cooling gas dims by orders of magnitude, softened to the eye's 0.45 power. A candle
-or a gas flame has a blue base. The gas only adds light. Shown at its physical luminance (a
+or a gas flame has a blue base. The gas adds its light, and where it is bright itself it hides what is
+behind it (`kFlameCover`), so a wall lit nearly to white does not bleach its core pink. Shown at its physical luminance (a
 torch's core is about 9000 cd/m²) it would clip to one white against any lit room, so the pass
 shows it as the eye adapts to a bright source: on a log scale of its light past the picture's
 white, each primary saturating on its own, so the core reads yellow-white and the rim orange. A
