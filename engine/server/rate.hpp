@@ -21,7 +21,7 @@
 // ge:summary A client's send rate held to sv_minrate and sv_maxrate, and the player told
 // ge:keywords rate sv_maxrate sv_minrate rate-cap rate-floor rate_in_force rate_verdict
 // ge:keywords rate-rules client-rate sv_lanrate lan-rate rate_on_lan rate_limits_for
-// ge:keywords sv_download_maxrate download-rate download_limits kDownloadRateRules
+// ge:keywords sv_download_maxrate download-rate download_limits
 // ge:skill net
 // ge:test tests/server_rate_test.cpp
 #pragma once

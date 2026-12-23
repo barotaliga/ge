@@ -11,7 +11,8 @@ per session). The steps:
    player reads it, `key` the word its servers answer with, `setting` the original's setting name,
    `all` that setting's value for "show every server", and a `FilterChoice` for each other value it
    has (`at`, `words`, `value`, `all_but`). `unsaid` is what a server that does not send the word
-   means. The example over `GameFilter` in `engine/browser/server_browser.hpp` is a full one.
+   means. The example over `GameFilter` in `engine/browser/server_browser.hpp` is a full one. The list
+   has no such filter unless a game hands it in, so no other game's list changes; each starts at `all`.
 2. Register the four settings in the module's layer, kept in the config (`console::kArchive`), before the
    page opens. Without that the page still works but forgets the choice.
 3. Check that the module's status reader keeps those words in `ServerInfo::keys`: the filter reads

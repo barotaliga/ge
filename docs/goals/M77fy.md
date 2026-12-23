@@ -1,14 +1,17 @@
 Status: open
-Milestone: **Every classic server takes the shared ping limits and download rate**: Quake, QuakeWorld, Quake II and Quake III Arena servers read the engine's settings
-Exit: `sv_join_minping`, `sv_join_maxping` and `sv_download_maxrate` set on each game's server do what `docs/servers.md` says, each game's own spelling a synonym; with none set every server behaves as before; held by a test for each game
+Milestone: **The classic servers that want them take the shared ping limits and download rate**: each of Quake, QuakeWorld, Quake II and Quake III Arena decides which of the engine's settings its server has
+Exit: each game's choice is written here with its reason; a setting a game takes does what `docs/servers.md` says, its own spelling a synonym; with none set every server behaves as before; held by a test for each game that takes one
 Labs: `se-dedicated`
 Priority: 60
 
 The games' side of M77eh. A session that writes GPL-2.0-or-later code does it and reads no GPL-3.0
-source (`lift` § One licence per session). The steps:
+source (`lift` § One licence per session). The rule for what is
+lifted: it is off until a setting turns it on, and a game is not given a setting only because the
+engine has it. A game that registers neither rule table has none of this, and that is a fine answer.
+The steps, for each game that takes one:
 
 1. **Register.** Beside each place a game lists `kAdmitRules` and `kRateRules` among its endpoint's
-   rules, list `kJoinPingRules` (`engine/server/join_ping.hpp`) and `kDownloadRateRules`
+   rules, list the ones the game takes: `kJoinPingRules` (`engine/server/join_ping.hpp`) and `kDownloadRateRules`
    (`engine/server/rate.hpp`). Keep them out of what is handed to the mod, as those two are. The
    files: `q1/net/qw_endpoint_cfg.cpp`, `q2/net/q2_game_rules.cpp`.
 2. **Measure.** One `JoinPings` a server. Call `join_ping_asked(pings, from, now_us)` where the
@@ -31,4 +34,4 @@ source (`lift` § One licence per session). The steps:
    where it differs, the kit keeps its own and the difference is written here.
 6. **Tests.** In each game's server test: a far newcomer refused with the words and a near one let in,
    over the simulated network; a download's bytes a second under the cap; the defaults changing
-   nothing. Then take "no game reads them yet" out of `docs/servers.md`'s two rows.
+   nothing. Then name the games that took them in `docs/servers.md`'s two rows.

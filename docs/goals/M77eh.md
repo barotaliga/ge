@@ -1,8 +1,7 @@
 Status: done
 Milestone: **Ping limits and a download rate any game's server can take**: the engine's half of two things a server's owner sets on the third generation's kit
-Exit: one setting for the least and one for the most ping a newcomer may have, and one for the rate a client gets while a file goes down to it, in `engine/server`, off by default and held by tests; each classic game's server reads them in M77fy
+Exit: one setting for the least and one for the most ping a newcomer may have, and one for the rate a client gets while a file goes down to it, in `engine/server`, off by default and held by tests; a game has them only when it registers them (M77fy)
 Labs: none (`tests/server_join_ping_test.cpp`, `tests/server_rate_test.cpp`)
-Priority: 60
 
 A lift row from M77ci, built 2026-12-23 by a session that read no GPL source: only this row, M77ci's
 and the docs.
@@ -18,5 +17,5 @@ and the docs.
   `sv_maxrate`'s place while a file goes down (`download_limits`); the client's own `rate` still
   holds.
 
-The two rule tables stand apart from `kAdmitRules` and `kRateRules`, so no server shows a setting it
-does not read. Next: M77fy.
+The two rule tables stand apart from `kAdmitRules` and `kRateRules`, so no server has a
+setting its game did not choose. Next: M77fy.
