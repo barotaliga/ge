@@ -40,6 +40,7 @@ struct View {
   std::array<float, 3> velocity{};      // how fast the player moves, units a second
   float eye_height = 0;                 // the eye over the origin (less crouched, under it dead)
   bool dead = false;                    // the player's health is gone
+  double program_clock = -1;            // the game program's own clock then, s (below 0: not told)
   lab::Picture original;                // the game's own frame from this eye; width 0: none
 };
 

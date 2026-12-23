@@ -9,7 +9,7 @@
 // ge:keywords r_lockpvs r_drawworld r_nocurves r_showcluster r_showtris r_shownormals r_showimages
 // ge:keywords r_measureoverdraw r_ingamevideo r_mapoverbrightbits r_overbrightbits
 // ge:keywords r_lodcurveerror r_subdivisions r_vertexlight r_detailtextures r_lodbias r_lodscale
-// ge:keywords r_intensity
+// ge:keywords r_intensity r_drawsun add_gen3_sun_cvar sun moon
 // ge:skill classic console render
 // ge:test tests/classic_gen3_map_switches_test.cpp
 #pragma once
@@ -43,6 +43,8 @@ struct Gen3MapSwitches {
   // in its cell, 2 each by its own size; brush/app/material_sheet.hpp).
   int32_t show_images = 0;
   bool wall_films = true;
+  // `r_drawSun 0`: the sun or moon a sky's material names a picture for left out.
+  bool draw_sun = true;
   // Read with the next map: `r_mapOverBrightBits` the map's light shifted up as it is read,
   // `r_overBrightBits` the finished frame's (the difference is the light's shift),
   // `r_lodCurveError` how far a curved patch keeps its detail, `r_subdivisions` how far a curved
@@ -64,6 +66,9 @@ struct Gen3MapSwitches {
 };
 
 void add_gen3_map_cvars(ge::console::Cvars& v, Gen3MapSwitches& on);
+// `r_drawSun`, for a game whose skies name a sun's or a moon's picture; no setting in one whose
+// skies cannot (Quake III Arena's).
+void add_gen3_sun_cvar(ge::console::Cvars& v, Gen3MapSwitches& on);
 
 // `r_intensity`, the walls' brightness, over our light on them (`light_intensity`): the games
 // multiply their pictures' colours, ours the light they are lit by, which shows the same; their 1

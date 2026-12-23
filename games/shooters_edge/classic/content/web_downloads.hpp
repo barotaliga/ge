@@ -172,6 +172,7 @@ std::string web_dlpin(const std::vector<std::string>& words);
 struct WebProgress {
   std::string path;    // the file coming
   int64_t got = 0;     // its bytes so far
+  int64_t held = 0;    // of them, those kept from a download cut short
   int64_t total = -1;  // its size (-1: not known yet)
   int files_left = 0;  // queued or coming, this one with them
 };

@@ -74,7 +74,7 @@ a new pure game links only `shooter`.
 - What the games' rules and servers share: `locs` (place names), `item_tables`, `item_roles`
   (remix's swaps by role), `gen3_spellings` (the third generation's setting, command and key
   names as ours, and its view size, `bind_gen3_view_size`), `gen3_map_switches` (its map
-  picture settings, `add_gen3_map_cvars`), a load order's `logo_film` and `intro_film`, `rulesets` (competition rulesets), `server_sheet`, `short_names`,
+  picture settings, `add_gen3_map_cvars`; `add_gen3_sun_cvar` only for a game whose skies name a sun), a load order's `logo_film` and `intro_film`, `rulesets` (competition rulesets), `server_sheet`, `short_names`,
   `level_string`, `coop`, `game_configs` (a game's own config over the series' one).
   A header names the kit types it reads by using-declarations (`using ge::shooter::Vec3f;`); a
   `.cpp` may use the kit's namespace.
