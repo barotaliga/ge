@@ -156,7 +156,7 @@ bool RtcwMatchWindow::draw_loading(ge::ui::DrawList& dl, const std::string& map,
   std::string shot = rtcw_level_shot(map);
   if (g3::named_picture(art_, shot) == nullptr) shot = rtcw_level_shot({});
   std::vector<g3::MenuPiece> pieces{rtcw_loading_piece(std::move(shot))};
-  rtcw_greeting_pieces(rtcw_play_greeting(map), pages.fonts(), pieces);
+  rtcw_greeting_pieces(rtcw_play_greeting(map).greeting, pages.fonts(), pieces);
   cover(dl, pieces, width, height);
   return true;
 }

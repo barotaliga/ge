@@ -381,12 +381,13 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
     hand.reload_t = -1;
   }
 
+  const bool at_eye = !hand.is_ours(hand.held);
   const WeaponLook& look =
-      in.q2 ? q2_weapon_look(static_cast<int>(hand.held)) : weapon_look(hand.held);
-  vm::PlaceRow row = hand.at_eye ? eye_row(s) : held_row(look, s);
+      in.q2 && at_eye ? q2_weapon_look(static_cast<int>(hand.held)) : weapon_look(hand.held);
+  vm::PlaceRow row = at_eye ? eye_row(s) : held_row(look, s);
   // Put away, a weapon at the eye goes all the way out of the picture, the tip of a tall one (the
   // axe) too, so a switch never shows it blink out at the edge.
-  if (hand.at_eye && static_cast<size_t>(hand.held) < models.size() &&
+  if (at_eye && static_cast<size_t>(hand.held) < models.size() &&
       (hand.place.lowered > 0 || hand.held != hand.wanted || in.dead))
     row.lower_m = eye_drop(models[static_cast<size_t>(hand.held)], row,
                            row.fov_y > 0 ? row.fov_y : view.fov_y);
@@ -395,7 +396,7 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
   row.breath_m *= air;
   row.breath_pitch *= air;
   row.breath_wander_m *= air;
-  const bool classic = s.classic && hand.at_eye;
+  const bool classic = s.classic && at_eye;
   if (classic) {  // the classic look's motion: the look followed at once, the bob alone on top
     row.sway_max = row.sway_shift = row.bob_side = 0;
     row.breath_m = row.breath_pitch = row.breath_wander_m = 0;
@@ -421,7 +422,7 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
   pin.bob_m *= s.sway;
   // The stride's bob moves a weapon authored at the eye (the classic push forward); the built
   // set's own row keeps its grip still until its bob is tuned against the stride.
-  if (!hand.at_eye) pin.bob_m = 0;
+  if (!at_eye) pin.bob_m = 0;
   pin.lowered = down ? 1.0 : 0.0;
   pin.shot = in.fired ? look.kick : 0.0;
   if (classic && in.quake) {
@@ -435,7 +436,7 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
   f.weapon = hand.held;
   f.placement = vm::frame_viewmodel(row, pin, hand.place, dt, motion);
   // The player's own place for the gun moves the gun and the hand on it, never the shoulder.
-  if (!hand.at_eye) gun_moved_m(look, s, f.placement.moved_m);
+  if (!at_eye) gun_moved_m(look, s, f.placement.moved_m);
   if (hand.place.lowered <= 0 || down) hand.rushed = false;
   f.switching = hand.held != hand.wanted || hand.place.lowered > 0;
   f.rushed = hand.rushed;

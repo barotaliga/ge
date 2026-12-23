@@ -107,7 +107,8 @@ void q3_brain_know_arms(Q3Brains& br) {
         br.worn != nullptr && n < static_cast<size_t>(gc::kQ3WeaponCount) ? br.worn->arm[n]
                                                                           : nullptr;
     if (worn != nullptr) {
-      const int32_t like = q3_brain_fights_like(look_of(q3_worn_shot(*worn)), folder);
+      const int32_t like =
+          q3_brain_fights_like(look_of(q3_worn_shot(*worn, br.worn->by_row)), folder);
       if (like >= 0) k.like = like;
     }
     const Q3BrainArm* own_row = row_named(br, w.name);
@@ -129,7 +130,7 @@ void q3_brain_wear(Q3Brains& br) {
       if (!w.valid || w.number <= 0 || w.number >= gc::kQ3WeaponCount) continue;
       const profiles::WeaponRow* row = wear->arm[w.number];
       if (row == nullptr) continue;
-      const Q3WornShot shot = q3_worn_shot(*row);
+      const Q3WornShot shot = q3_worn_shot(*row, wear->by_row);
       w.speed = shot.speed;
       w.shots = shot.pellets;
       w.fired.damage = shot.damage / shot.pellets;

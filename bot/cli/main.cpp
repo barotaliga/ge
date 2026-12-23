@@ -19,6 +19,7 @@
 // ge:keywords sebot sebot-connect bots-cli headless-bots live-server stdin-console match-folder
 // ge:skill bots net
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <csignal>
 #include <cstdio>
@@ -80,14 +81,16 @@ bool parent_alive(long pid) {
 
 // The console's lines from stdin, read on a thread of their own so the tick never blocks on them
 // and no OS header is needed (Windows has no poll on a console handle). The thread is detached:
-// it may sit in a read until the process exits.
+// it may sit in a read until the process exits (`leave`).
 struct StdinLines {
   std::mutex m;
   std::vector<std::string> lines;
 };
+std::atomic<bool> stdin_read{false};  // the thread sits in a read, or may
 StdinLines& stdin_lines() {
   static StdinLines* s = [] {
     auto* in = new StdinLines;
+    stdin_read = true;
     std::thread([in] {
       std::string line;
       while (std::getline(std::cin, line)) {
@@ -95,6 +98,7 @@ StdinLines& stdin_lines() {
         const std::lock_guard<std::mutex> lock(in->m);
         in->lines.push_back(line);
       }
+      stdin_read = false;
     }).detach();
     return in;
   }();
@@ -433,6 +437,7 @@ int run(int argc, char** argv) {
   }
   std::signal(SIGINT, on_signal);
   std::signal(SIGTERM, on_signal);
+  cfg.nav_beside = true;
   sn::BotTeam team;
   std::string error;
   if (!sn::bot_team_start(team, cfg, error)) {
@@ -540,14 +545,24 @@ int run(int argc, char** argv) {
   return 0;
 }
 
+// The process's end. A thread that sits in a read holds stdin's lock, and the C library's exit
+// takes every stream's lock to flush it: from an open terminal or pipe the exit would wait for the
+// next line typed. So the output is flushed here and the process ends at once.
+int leave(int status) {
+  if (!stdin_read) return status;
+  std::fflush(stdout);
+  std::fflush(stderr);
+  std::_Exit(status);
+}
+
 int main(int argc, char** argv) {
   try {
-    return run(argc, argv);
+    return leave(run(argc, argv));
   } catch (const std::exception& e) {
     std::fprintf(stderr,
                  "sebot: stopped by an error: %s; next: run it again, and report it "
                  "with the command line\n",
                  e.what());
-    return 1;
+    return leave(1);
   }
 }

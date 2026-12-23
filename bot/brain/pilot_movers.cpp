@@ -626,6 +626,36 @@ bool lifted_soon(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t 
   return true;
 }
 
+bool let_out(const Pilot& p, const PilotSense& s, int32_t m, Want& w) {
+  constexpr float kRoom = 72;  // the room a player needs to walk out past him, units
+  const NavMover* rest = m >= 0 ? mover_of(p.g->movers, m) : nullptr;
+  const NavMover* now = m >= 0 ? mover_of(s.movers, m) : nullptr;
+  if (rest == nullptr || now == nullptr || !ridden(*rest) || moving_platform(*rest) ||
+      s.world == nullptr || now->absmin.z - rest->absmin.z <= kRideRest)
+    return false;
+  const bool held = std::any_of(s.others.begin(), s.others.end(), [&](const OtherBox& o) {
+    return o.origin.x > now->absmin.x && o.origin.x < now->absmax.x && o.origin.y > now->absmin.y &&
+           o.origin.y < now->absmax.y && o.origin.z < now->absmin.z &&
+           o.origin.z > rest->absmin.z - kStepHeight;
+  });
+  const Vec3f out{s.origin.x - std::clamp(s.origin.x, now->absmin.x, now->absmax.x),
+                  s.origin.y - std::clamp(s.origin.y, now->absmin.y, now->absmax.y), 0};
+  const float gap = across({}, out);
+  if (!held || gap <= 0 || gap >= kRoom) return false;
+  const Vec3f back = out * (1 / gap);
+  const Vec3f ways[3] = {back, {-back.y, back.x, 0}, {back.y, -back.x, 0}};
+  for (const Vec3f& way : ways) {
+    const Vec3f step = way * kStandUp;
+    const HullTrace tr = player_trace(*s.world, s.origin, s.origin + step);
+    if (tr.startsolid || tr.fraction < 1 || !floor_all_along(s, step)) continue;
+    const double rel = static_cast<double>(heading(way.x, way.y) - p.yaw) * (core::kPi / 180);
+    w.forward = static_cast<float>(core::libm::cos(rel));
+    w.side = static_cast<float>(-core::libm::sin(rel));
+    return true;
+  }
+  return false;
+}
+
 // The node a plan starts from: the nearest, or the nearest off a ridden mover the player is under
 // or off a moving platform that is elsewhere now (its nodes stand at its stops: q2dm2's lift out
 // of its pool, gone up without him, was ridden in thought from under the water until he drowned),

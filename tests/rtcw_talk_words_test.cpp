@@ -1,10 +1,8 @@
-// Words for one player of a match (rtcw/client/rtcw_talk_words.hpp).
+// Words for one player of a match (rtcw/client/rtcw_match_screen.hpp's `rtcw_target_words`).
 //
 // ge:summary Tests of the words and the chat line for the player aimed at and the last attacker
 // ge:keywords rtcw tell_target tell_attacker messagemode3 messagemode4 chat-line test
 // ge:skill console shooter
-#include "shooters_edge/rtcw/client/rtcw_talk_words.hpp"
-
 #include <memory>
 #include <string>
 #include <vector>
@@ -12,6 +10,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "console/view.hpp"
+#include "shooters_edge/classic/target_words.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_match_screen.hpp"
@@ -24,11 +23,11 @@ TEST(words_go_to_the_player_aimed_at_and_to_the_last_attacker) {
   ge::console::Console con;
   ge::console::ConsoleView line(con);
   std::vector<std::string> sent;
-  con.add_command("cmd", "", [&sent](ge::console::Console&, const ge::console::Args& a) {
-    sent.push_back(a.rest(0));
+  con.add_command("tell", "", [&sent](ge::console::Console&, const ge::console::Args& a) {
+    sent.push_back("tell " + a.rest(0));
   });
   cl::RtcwMatchScreen match;
-  cl::add_rtcw_talk_words(con, match, &line);
+  gc::add_target_words(con, cl::rtcw_target_words(match), &line);
   for (const char* word : {"tell_target hi", "tell_attacker hi", "messagemode3", "messagemode4"})
     con.execute(word);
   CHECK(sent.empty() && !line.chatting());  // nobody yet

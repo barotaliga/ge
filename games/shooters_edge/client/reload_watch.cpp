@@ -23,7 +23,6 @@ bool world_reads_differ(const look::Picture& a, const look::Picture& b, bool by_
           (look::look_of(a) == look::Look::classic) != (look::look_of(b) == look::Look::classic)) ||
          a.bloom != b.bloom || a.far_land != b.far_land || a.skies_pick != b.skies_pick ||
          a.player_model != b.player_model || a.own_things != b.own_things ||
-         a.item_models != b.item_models ||
          // A 46 map's light is made grey as its materials are read (r_colored_lights).
          (by_materials && look::lights_coloured(a, ge::brush::Family::v46) !=
                               look::lights_coloured(b, ge::brush::Family::v46)) ||

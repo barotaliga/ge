@@ -43,12 +43,27 @@ const Loc* nearest_loc(const Locs& locs, Vec3f p, float range, const LocSight& s
   return best;
 }
 
-const LocArea* loc_area_at(const Locs& locs, Vec3f p) {
+namespace {
+
+// Whether all of the box from `lo` to `hi` is in front of `side`: its corner furthest back is.
+bool wholly_in_front(const LocSide& side, Vec3f lo, Vec3f hi) {
+  const Vec3f& n = side.normal;
+  const Vec3f back{n.x < 0 ? hi.x : lo.x, n.y < 0 ? hi.y : lo.y, n.z < 0 ? hi.z : lo.z};
+  return dot(n, back) > side.dist;
+}
+
+}  // namespace
+
+const LocArea* loc_area_at(const Locs& locs, Vec3f p, const PlaceBody& body) {
+  const Vec3f lo = p + body.lo, hi = p + body.hi;
   const LocArea* best = nullptr;
   float best_size = 0;
   for (const LocArea& a : locs.areas) {
-    if (p.x < a.mins.x || p.y < a.mins.y || p.z < a.mins.z || p.x > a.maxs.x || p.y > a.maxs.y ||
-        p.z > a.maxs.z)
+    if (hi.x < a.mins.x || hi.y < a.mins.y || hi.z < a.mins.z || lo.x > a.maxs.x ||
+        lo.y > a.maxs.y || lo.z > a.maxs.z)
+      continue;
+    if (std::any_of(a.sides.begin(), a.sides.end(),
+                    [&](const LocSide& s) { return wholly_in_front(s, lo, hi); }))
       continue;
     const Vec3f d = a.maxs - a.mins;
     const float size = d.x * d.y * d.z;
@@ -59,8 +74,9 @@ const LocArea* loc_area_at(const Locs& locs, Vec3f p) {
   return best;
 }
 
-PlaceHere place_here(const Locs& locs, Vec3f p, float range, const LocSight& seen) {
-  if (const LocArea* a = loc_area_at(locs, p)) return {.name = a->name, .in = true};
+PlaceHere place_here(const Locs& locs, Vec3f p, float range, const LocSight& seen,
+                     const PlaceBody& body) {
+  if (const LocArea* a = loc_area_at(locs, p, body)) return {.name = a->name, .in = true};
   const Loc* l = nearest_loc(locs, p, range, seen);
   return {.name = l != nullptr ? std::string_view(l->name) : std::string_view(), .in = false};
 }

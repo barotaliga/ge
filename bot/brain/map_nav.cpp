@@ -1259,7 +1259,14 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   add_walls(s, spec, out.tracer.get(), blocks, out.world);
   out.movers = movers_of(s, spec, out.tracer.get(), blocks, sunk, covers);
   sb::nav_trap_floors(out.movers, out.world, out.bridges);
+  const auto stopped = [&] {
+    if (!sb::nav_stopped(set)) return false;
+    error = "its build was stopped";
+    return true;
+  };
   sb::build_nav(out.world, out.movers, out.move, set, out.graph);
+  out.graph.set.stop = nullptr;  // the caller's, gone once this returns
+  if (stopped()) return false;
   std::vector<sb::NavExtraLink> teleports =
       teleport_links(s, out.graph, spec, blocks, out.world, set.client_view);
   const std::vector<sb::NavExtraLink> pushes =
@@ -1401,6 +1408,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
     out.wade_links = sb::nav_wade_links(g, out.harm, out.shallow);
     out.harm_links = sb::nav_close_harm(g, out.harm);
   }
+  if (stopped()) return false;
   // Water: part of the graph (shooterbots/swim.hpp `nav_add_swim`): its cells are swim nodes, a
   // pool's floor joined to the water over it, a dry edge to the water under it by the climb out the
   // move proves. One route search goes through it as through any room.

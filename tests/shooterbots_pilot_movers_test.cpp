@@ -7,6 +7,7 @@
 // by the guards that read the static world), but not while it is waited for. A walk onto a moving
 // platform from off it boards it (`board_free`); a walk across its top, a jump, or a plat does not.
 // A lift parked up over the pool floor it is boarded from is in a swimmer's way (`swim_waits`).
+// One waiting at a raised lift's foot steps back for a player under it (`let_out`).
 //
 // ge:summary Tests for the pilot's door check: sunk doors walked over and jumped from
 // ge:keywords test pilot door leaf sunk jump drop take-off leaf_in_way mover_in_way trap lift rises
@@ -495,6 +496,55 @@ TEST(afloat_under_a_rim_too_high_to_climb_his_plan_starts_in_the_water) {
   s.origin.z = -26;
   s.waterlevel = 0;  // falling past it, no water
   CHECK(pp::from_the_water(p, s, 0) == 0);
+}
+
+TEST(waiting_at_a_raised_lift_he_steps_back_for_a_player_under_it) {
+  // command's lift: the leader stood in the pit's one way out, and his helpers under the lift held
+  // it up for good.
+  namespace sh = ge::shooter;
+  sh::Brush floor;
+  floor.planes = {{{1, 0, 0}, 512},  {{-1, 0, 0}, 512}, {{0, 1, 0}, 512},
+                  {{0, -1, 0}, 512}, {{0, 0, 1}, 0},    {{0, 0, -1}, 64}};
+  const std::vector<sh::Brush> brushes{floor};
+  const sh::HullData point = sh::build_point_hull(brushes);
+  const sh::HullData clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld world;
+  world.solids[0].point_hull = point.hull();
+  world.solids[0].clip_hull = clip.hull();
+  world.solids[0].mins = {-512, -512, -64};
+  world.solids[0].maxs = {512, 512, 0};
+  world.count = 1;
+
+  sb::NavGraph g;
+  sb::NavMover lift;
+  lift.ent = 5;
+  static const sh::BrushModel kModel{};
+  lift.model = &kModel;
+  lift.absmin = {-64, -64, 0};
+  lift.absmax = {64, 64, 8};
+  lift.stops.resize(1);
+  g.movers.push_back(lift);
+  sb::Pilot p;
+  p.g = &g;
+  sb::NavMover now = lift;
+  now.absmin.z += 256;
+  now.absmax.z += 256;
+  sb::PilotSense s;
+  s.world = &world;
+  s.movers = {&now, 1};
+  s.onground = true;
+  s.origin = {96, 0, 24};
+  const sb::OtherBox under[1] = {{{40, 0, 24}, {}}};
+  pp::Want w;
+  CHECK(!pp::let_out(p, s, 5, w));  // no one under it
+  s.others = under;
+  p.yaw = 180;  // facing the lift
+  CHECK(pp::let_out(p, s, 5, w) && w.forward < -0.9f);
+  s.origin.x = 140;  // clear already
+  CHECK(!pp::let_out(p, s, 5, w));
+  s.origin.x = 96;
+  now = lift;  // down: they ride it
+  CHECK(!pp::let_out(p, s, 5, w));
 }
 
 TEST(climbed_out_of_the_water_beside_the_node_he_is_past_it) {

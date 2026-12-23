@@ -37,6 +37,7 @@
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_mods.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
+#include "shooters_edge/q2/server/q2_own_arms.hpp"
 #include "shooters_edge/q2/server/q2_powers.hpp"
 #include "shooters_edge/q2/server/q2_quake_arms.hpp"
 #include "shooters_edge/q2/server/q2_reckoning.hpp"

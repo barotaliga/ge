@@ -1263,6 +1263,12 @@ machine, 1280x720, `r_quality 5`, two rounds of each build in turn:
 
 Three stills of e1m1's pools are the same to the bit.
 
+What the slime still costs in demo2 is mostly those steps, and mostly the timed demo's own: played at
+the wall clock's pace at some 500 frames a second they cost nothing that shows, and drawing the slime
+about 0.11 ms a frame (497 frames a second against 527 with `r_slime 0`). That GPU runs the steps
+beside the walls and bills the walls' pass for part of them, so judge the slime by frames a second with
+`r_slime` 1 against 0, never by one pass's row.
+
 The things round the pools are measured each frame on the CPU: a figure within 3 m of a surface has its
 box and its pieces taken off its posed points (`client/figure_boxes.cpp`), for the water's rings and the
 slime. In demo2 that is ten figures a frame, eight of them barrels, items and corpses that had not moved.

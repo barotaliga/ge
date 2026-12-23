@@ -141,6 +141,12 @@ int32_t plan_from(const Pilot& p, const PilotSense& s);
 // Its first half: afloat under a floor too high to step on to (`from`), the nearest water node he
 // can swim straight to; `from` itself otherwise.
 int32_t from_the_water(const Pilot& p, const PilotSense& s, int32_t from);
+
+// Waiting at the foot of a raised lift (`m`) with another player under it: he stands in that one's
+// way out, and the lift turns back up off him each time it comes down. The keys step him back from
+// it (`w`, the view kept), or to a side with a wall behind him. False when no one is under it or he
+// stands clear already.
+bool let_out(const Pilot& p, const PilotSense& s, int32_t m, Want& w);
 // Standing at `at` beside a shut door, nearest to a node in its doorway: the node on his own side
 // of it to start from, not one every way off which is through the door (e2m3's trap: he stood
 // before it for minutes with no way anywhere). `cut`: links no plan takes just now, shut the same

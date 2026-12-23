@@ -1434,6 +1434,8 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         if (p.rim_s <= 0 && s.onground && over_pit_rim(s, way_lo, way_hi, p.rim_away))
           p.rim_s = kRimHeld_s;
         because = "a mover in the way: stepping clear of it";
+      } else if (let_out(p, s, l.mover, w)) {
+        because = "a mover in the way: room for the one under it";
       } else if (const NavMover* shut = mover_of(s.movers, l.mover);
                  in != nullptr && shut != nullptr && !ridden(*in) && p.wait_s > kTouch_s &&
                  shut->absmin.x == in->absmin.x && shut->absmin.y == in->absmin.y &&

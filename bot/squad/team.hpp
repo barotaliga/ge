@@ -82,6 +82,8 @@ namespace shooters_edge::net {
 
 namespace sb = ge::shooterbots;
 
+struct NavJob;
+
 struct BotTeamConfig {
   const SquadGame* game = nullptr;  // the game played (bot/<id>/squad_<id>.hpp); must be set
   std::string server = "127.0.0.1:27500";
@@ -119,6 +121,9 @@ struct BotTeamConfig {
   // claims its key area with the `where` head.
   std::shared_ptr<const sb::Net> net;
   std::shared_ptr<const sb::Net> where;
+  // A map's nav built on a thread of its own, the clients answering the server meanwhile
+  // (squad/nav_job.hpp): for a live server. Off, a tick waits for it, so a run repeats.
+  bool nav_beside = false;
   bool paths = true;  // the team's pictures draw each bot's path (the console's `paths 0|1`)
   std::string out;    // the match folder ("": nothing written)
   uint32_t seed = 1;  // bot k's hands seed + 31 k
@@ -184,8 +189,9 @@ struct BotTeam {
   std::string map_error;
   std::unique_ptr<SquadMap> loaded;  // its map file, read (in place: the spec points into it)
   std::unique_ptr<TeamNav> nav;
-  bool plan_said = false;  // the map plan's lines in the log
-  int maps = 0;            // maps loaded
+  std::shared_ptr<NavJob> learning;  // the map's nav while it is built (squad/nav_job.hpp)
+  bool plan_said = false;            // the map plan's lines in the log
+  int maps = 0;                      // maps loaded
 
   sebot::brain::Voice voice;  // the squad's voice (cfg.voice)
   sb::PartyRound round;       // the helpers' split of the map round the people, this tick's

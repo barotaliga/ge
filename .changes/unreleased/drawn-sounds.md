@@ -1,6 +1,6 @@
 ---
 type: Added
-title: s_flames: the flamethrower roars and burning bodies crackle
+title: Sounds an effect makes where it is drawn
 ---
 
-In Quake, `s_flames 1` lets you hear the flamethrower's jet (`sv_flamethrower 1`) roar for as long as it burns, louder as it grows and as it sweeps past, and whoever is on fire crackle until the fire is out. It is off by default, so the flamethrower keeps only its own whoosh unless you ask. Nothing else in any game sounds different.
+A game can let a drawn effect be heard: a sound told once, or a hum that lasts, moves and changes loudness for as long as the effect is drawn (`client/drawn_sounds.hpp`). A looping sound can follow a loudness that changes while it plays. Both are off until a game asks for them.

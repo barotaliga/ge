@@ -95,30 +95,6 @@ bool walked_over(const gc::RtcwPlayerState& ps, const gc::RtcwEntityState& e, in
          std::abs(ps.origin[2] - at[2]) <= kReach;
 }
 
-using MatchGame = RtcwAheadGame<RtcwRelease::kMulti>;
-
-// The things the player stands on after a move, taken as the server will take them.
-void take_items(RtcwAhead<RtcwRelease::kMulti>& p, const MatchGame::End& end,
-                const MatchGame::Snap& snap, gc::RtcwPlayerState& ps, int32_t at_ms) {
-  if (ps.stats[gc::kRtcwStatHealth] <= 0 || ps.move_type != gc::kRtcwMoveNormal) return;
-  const auto items = gc::rtcw_mp_items();
-  const int32_t type = gc::rtcw_mp_type(server::kRtcwTypeItem);
-  for (int32_t n = 0; n < snap.entity_count; ++n) {
-    const gc::RtcwEntityState& e = end.stream.entity(snap, n);
-    if (e.type != type || (e.flags & gc::kRtcwFlagNoDraw) != 0) continue;
-    if (e.model < 1 || size_t(e.model) >= items.size() || !walked_over(ps, e, at_ms)) continue;
-    if (std::ranges::find(p.taken, e.number) != p.taken.end()) continue;
-    const gc::RtcwSpItem& item = items[size_t(e.model)];
-    const gc::RtcwMpOffer offer{
-        .item = &item, .helpings = e.density, .let_go = e.other_entity2 != 0, .now = at_ms};
-    if (!guessed(item, ps) || !gc::rtcw_mp_wants(offer, ps)) continue;
-    p.taken.push_back(e.number);
-    gc::rtcw_add_event(ps, gc::rtcw_mp_event(server::kRtcwSpEventPickup), e.model);
-    if (item.kind == gc::kRtcwItemWeapon && item.tag != gc::kRtcwMpWeaponAmmo)
-      armed_with(ps, item.tag);
-  }
-}
-
 }  // namespace
 
 template <RtcwRelease kRelease>
@@ -144,6 +120,27 @@ bool RtcwAheadGame<kRelease>::runs_on(const PlayerState& ps) {
 }
 
 template <RtcwRelease kRelease>
+bool RtcwAheadGame<kRelease>::takes(const Ahead& /*p*/, const gc::RtcwEntityState& e,
+                                    const PlayerState& ps, int32_t at_ms) {
+  const auto items = gc::rtcw_mp_items();
+  if (e.type != gc::rtcw_mp_type(server::kRtcwTypeItem) || (e.flags & gc::kRtcwFlagNoDraw) != 0)
+    return false;
+  if (e.model < 1 || size_t(e.model) >= items.size() || !walked_over(ps, e, at_ms)) return false;
+  const gc::RtcwSpItem& item = items[size_t(e.model)];
+  const gc::RtcwMpOffer offer{
+      .item = &item, .helpings = e.density, .let_go = e.other_entity2 != 0, .now = at_ms};
+  return guessed(item, ps) && gc::rtcw_mp_wants(offer, ps);
+}
+
+template <RtcwRelease kRelease>
+void RtcwAheadGame<kRelease>::took(Ahead& /*p*/, const gc::RtcwEntityState& e, PlayerState& ps) {
+  gc::rtcw_add_event(ps, gc::rtcw_mp_event(server::kRtcwSpEventPickup), e.model);
+  const gc::RtcwSpItem& item = gc::rtcw_mp_items()[size_t(e.model)];
+  if (item.kind == gc::kRtcwItemWeapon && item.tag != gc::kRtcwMpWeaponAmmo)
+    armed_with(ps, item.tag);
+}
+
+template <RtcwRelease kRelease>
 void RtcwAheadGame<kRelease>::move(Ahead& p, const End& end, const Snap& snap, PlayerState& ps,
                                    Beside& keep, const RtcwCommand& command) {
   gc::RtcwMove m;
@@ -158,8 +155,11 @@ void RtcwAheadGame<kRelease>::move(Ahead& p, const End& end, const Snap& snap, P
   }
   const gc::RtcwWorld world{p.solids, swept<kRelease>, stands_in<kRelease>};
   gc::rtcw_move(ps, keep, m, world, p.rules);
-  if constexpr (kRelease == RtcwRelease::kMulti)
-    if (p.items) take_items(p, end, snap, ps, command.server_time);
+  if constexpr (kRelease == RtcwRelease::kMulti) {
+    const bool may = ps.stats[gc::kRtcwStatHealth] > 0 && ps.move_type == gc::kRtcwMoveNormal;
+    if (p.items && may)
+      ge::gen3::run_ahead_take<RtcwAheadGame>(p, end.stream, snap, ps, command.server_time);
+  }
 }
 
 template struct RtcwAheadGame<RtcwRelease::kSingle>;
