@@ -27,6 +27,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_camera.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_cheats.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_corpses.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_hints.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_mounted.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_movers.hpp"
@@ -255,7 +256,10 @@ void settle_doors(RtcwGameRules& r) {
     stand_mover(r, e, path_at(e.s.pos, r.game.level_time), path_at(e.s.apos, r.game.level_time));
   }
   r.door_parts.moved.clear();
-  for (const RtcwDoorPortal& p : r.door_parts.portals) r.doors.push_back({p.entity, p.open});
+  for (const RtcwDoorPortal& p : r.door_parts.portals) {
+    rtcw_sight_door(r.game.sight, r.game.ents[size_t(p.entity)], p.open);
+    r.doors.push_back({p.entity, p.open});
+  }
   r.door_parts.portals.clear();
 }
 
@@ -622,6 +626,7 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
   r.game.space = &r.space;
   r.game.anims.files = set.anims;
   g3::space_clear(r.space, map);
+  rtcw_sight_start(r.game.sight, map.level);
   for (size_t n = 0; n < r.game.ents.size(); ++n) r.game.ents[n].s.number = int32_t(n);
   r.entity_count = set.max_clients;
   r.texts[size_t(kRtcwTextLevelStart)] = std::to_string(time);
@@ -714,6 +719,7 @@ void rtcw_rules_run_casts(RtcwGameRules& r) {
     const int32_t events = r.game.clients[size_t(slot)].event_sequence;
     const gc::RtcwMove moved =
         move_body(r, slot, cmd, r.cast_last[size_t(slot)], r.cast_keep[size_t(slot)], touched);
+    if (dead) rtcw_corpse_pushed(r, slot);
     r.cast_last[size_t(slot)] = cmd;
     const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
     gc::rtcw_player_to_entity(r.game.clients[size_t(slot)], r.cast_keep[size_t(slot)], e.s,
@@ -817,6 +823,8 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   for (; c.faults_told < c.faults.size(); ++c.faults_told)
     r.console.push_back("Level script: " + c.faults[c.faults_told]);
   if (r.game.single()) {
+    // Nobody sees the level before the player is in it.
+    if (!c.gathering) rtcw_joints_frame(r.game);
     rtcw_camera_frame(r);
     rtcw_level_goes_on(r, opened);
   }

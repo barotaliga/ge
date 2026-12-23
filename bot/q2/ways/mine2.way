@@ -1,0 +1,4 @@
+# mine2: the buttons, keys and triggers that open the way, in order, and the way out.
+button 656 616 -316  # starts the platform at 0 0 -8, opens the door at 792 608 -298 and 2 more
+button 544 616 -316  # starts the platform at 0 0 -8, opens the door at 792 608 -298 and 2 more
+exit 948 -1100 -76   # to mine1

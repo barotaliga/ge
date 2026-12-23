@@ -62,7 +62,7 @@ bool take_userinfo(Q2NetServer& s, int slot, std::string info) {
     for (const auto& [k, v] : pairs)
       if (k != "name" && k != "*ge_ext" && info_get(before, k) != v) s.rules->user_info(slot, k, v);
   }
-  c.rate = rate_of(s, c.userinfo, c.address);
+  c.rate = q2_rate_of(s, c);
   if (c.stage == Q2Slot::active && info_get(c.userinfo, "rate") != was) rate_check(s, slot);
   std::string name = cut_name(info_get(c.userinfo, "name"));
   // A player in the game renamed past sv_namelimit keeps the old name (server/names.hpp).

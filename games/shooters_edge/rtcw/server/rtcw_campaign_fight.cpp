@@ -131,7 +131,7 @@ bool hits(const RtcwThinker& t, int32_t enemy, const RtcwHitFrom& from) {
     return ge::gen3::space_trace(*g.space, g.ents.data(), a, mins, maxs, b, pass, mask);
   };
   w.joined = [](const void* ctx, sh::Vec3f a, sh::Vec3f b) {
-    return ge::gen3::space_sees(*static_cast<const RtcwThinker*>(ctx)->game.space, a, b);
+    return rtcw_sees(static_cast<const RtcwThinker*>(ctx)->game.sight, a, b);
   };
   w.live_prop = [](const void* ctx, int32_t entity) {
     return rtcw_campaign_live_prop(static_cast<const RtcwThinker*>(ctx)->game, entity);

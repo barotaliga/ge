@@ -255,27 +255,23 @@ void encode_over_portal(gpu::Device& device, OverDraw& over, const gpu::Pipeline
                    });
 }
 
-void encode_over_scene(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,
-                       render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
-                       const wgpu::TextureView& colour, const wgpu::TextureView& depth,
-                       const render::FrameGroup& frame) {
-  if (over.draw.scene_calls == 0) return;
-  encode_view_over(over, pipelines, rec, encoder, colour, depth, frame, "material.over.scene",
-                   over.draw.scene_calls, [&](wgpu::RenderPassEncoder& pass) {
-                     encode_material_scene_calls(device, over.draw, pipelines, pass);
-                   });
-}
+namespace {
 
-void encode_over(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,
-                 render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
-                 const render::FrameTargets& targets, const render::FrameGroup& frame) {
-  if (!over.white_written) encode_frame_white(over.white, pipelines, rec, encoder, frame);
+// The calls `from` up to `to` over `colour` and `depth`, by `encode(pass, from, to)`: up to the
+// first that reads what is there, then the colour read (`read`), then the rest, timed and counted
+// as the one pass `name`.
+template <typename Encode>
+void encode_calls_over(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,
+                       r::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                       const wgpu::TextureView& target, const wgpu::TextureView& under_it,
+                       uint32_t width, uint32_t height, FrameUnder::Read& read, const char* name,
+                       size_t from, size_t to, const Encode& encode) {
   wgpu::RenderPassColorAttachment colour{};
-  colour.view = targets.hdr_view;
+  colour.view = target;
   colour.loadOp = wgpu::LoadOp::Load;
   colour.storeOp = wgpu::StoreOp::Store;
   wgpu::RenderPassDepthStencilAttachment depth{};
-  depth.view = targets.depth_view;
+  depth.view = under_it;
   depth.depthLoadOp = wgpu::LoadOp::Load;
   depth.depthStoreOp = wgpu::StoreOp::Store;
   wgpu::RenderPassDescriptor desc{};
@@ -283,38 +279,65 @@ void encode_over(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pi
   desc.colorAttachments = &colour;
   desc.depthStencilAttachment = &depth;
   MaterialDraw& d = over.draw;
-  // Up to the first stage that reads what is there, then the frame read, then the rest.
-  const size_t split = first_under_call(d);
-  const int parts = split == d.calls.size() ? 1 : 3;  // timed and counted as one pass
-  wgpu::RenderPassEncoder pass = rec.render_part(encoder, desc, "material.over", 0, parts);
-  encode_material_calls(device, d, pipelines, pass, targets.width, targets.height, 0, split);
-  rec.current().draws += uint32_t(split - std::min(split, size_t(d.portal_calls)));
+  const size_t split = first_under_call(d, from, to);
+  const int parts = split == to ? 1 : 3;
+  wgpu::RenderPassEncoder pass = rec.render_part(encoder, desc, name, 0, parts);
+  encode(pass, from, split);
+  rec.current().draws += uint32_t(split - from);
   pass.End();
-  if (split == d.calls.size()) return;
-  size_material_under(device, d, targets.width, targets.height);
-  if (over.under.read != targets.hdr_view.Get()) {
-    over.under.read = targets.hdr_view.Get();
-    over.under.group =
-        r::make_group(device, "material.under", over.under.layout, {targets.hdr_view});
+  if (split == to) return;
+  size_material_under(device, d, width, height);
+  if (read.colour != target.Get()) {
+    read.colour = target.Get();
+    read.group = r::make_group(device, "material.under", over.under.layout, {target});
   }
   wgpu::RenderPassColorAttachment copy{};
   copy.view = d.under_view;
   copy.loadOp = wgpu::LoadOp::Clear;
   copy.storeOp = wgpu::StoreOp::Store;
-  wgpu::RenderPassDescriptor read{};
-  read.colorAttachmentCount = 1;
-  read.colorAttachments = &copy;
-  wgpu::RenderPassEncoder under = rec.render_part(encoder, read, "material.over", 1, parts);
+  wgpu::RenderPassDescriptor reading{};
+  reading.colorAttachmentCount = 1;
+  reading.colorAttachments = &copy;
+  wgpu::RenderPassEncoder under = rec.render_part(encoder, reading, name, 1, parts);
   under.SetPipeline(pipelines.render(over.under.pipeline));
-  under.SetBindGroup(0, over.under.group);
+  under.SetBindGroup(0, read.group);
   under.Draw(3);
   ++rec.current().draws;
   under.End();
-  wgpu::RenderPassEncoder rest = rec.render_part(encoder, desc, "material.over", 2, parts);
-  encode_material_calls(device, d, pipelines, rest, targets.width, targets.height, split,
-                        d.calls.size());
-  rec.current().draws += uint32_t(d.calls.size() - split);
+  wgpu::RenderPassEncoder rest = rec.render_part(encoder, desc, name, 2, parts);
+  encode(rest, split, to);
+  rec.current().draws += uint32_t(to - split);
   rest.End();
+}
+
+}  // namespace
+
+void encode_over_scene(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,
+                       render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                       const wgpu::TextureView& colour, const wgpu::TextureView& depth,
+                       uint32_t width, uint32_t height, const render::FrameGroup& frame) {
+  if (over.draw.scene_calls == 0) return;
+  if (!over.white_written) encode_frame_white(over.white, pipelines, rec, encoder, frame);
+  over.white_written = true;
+  encode_calls_over(device, over, pipelines, rec, encoder, colour, depth, width, height,
+                    over.under.scene, "material.over.scene", 0, over.draw.scene_calls,
+                    [&](wgpu::RenderPassEncoder& pass, size_t from, size_t to) {
+                      encode_material_scene_calls(device, over.draw, pipelines, pass, from, to);
+                    });
+}
+
+void encode_over(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,
+                 render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                 const render::FrameTargets& targets, const render::FrameGroup& frame) {
+  if (!over.white_written) encode_frame_white(over.white, pipelines, rec, encoder, frame);
+  MaterialDraw& d = over.draw;
+  const size_t from = std::min(size_t(d.portal_calls), d.calls.size());
+  encode_calls_over(device, over, pipelines, rec, encoder, targets.hdr_view, targets.depth_view,
+                    targets.width, targets.height, over.under.frame, "material.over", from,
+                    d.calls.size(), [&](wgpu::RenderPassEncoder& pass, size_t first, size_t to) {
+                      encode_material_calls(device, d, pipelines, pass, targets.width,
+                                            targets.height, first, to);
+                    });
 }
 
 }  // namespace ge::brush::app

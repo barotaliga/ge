@@ -4,9 +4,10 @@
 // order stands in the script.
 //
 // ge:summary Lab: Return to Castle Wolfenstein's levels begun, saved by themselves, and left
-// ge:keywords lab rtcw campaign playerstart autosave changelevel persistent next-level
+// ge:keywords lab rtcw campaign playerstart autosave changelevel persistent next-level box-height
 // ge:skill save labs
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <memory>
 #include <string>
@@ -15,8 +16,10 @@
 #include "brush/map.hpp"
 #include "brush/read.hpp"
 #include "brush/trace.hpp"
+#include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
+#include "shooters_edge/rtcw/server/rtcw_body_joints.hpp"
 #include "shooters_edge/rtcw/server/rtcw_opening.hpp"
 #include "shooters_edge/rtcw/server/rtcw_save.hpp"
 
@@ -107,6 +110,43 @@ bool starts_again(const Level& level, std::string& error) {
   return !starts || (s.status.run.event >= 0 && s.status.run.action == 0);
 }
 
+// The level goes on for `seconds` with the player where he stands, its scenes watched: how high
+// each character's box reaches while its head is known (rtcw_body_joints.hpp), least and most, and
+// the head over its feet.
+void watch_boxes(const content::SearchPath& files, Level& level, const std::string& name,
+                 int32_t seconds, gl::LabTable& table) {
+  sv::RtcwGameRules& r = *level.r;
+  struct Seen {
+    float least = 1e9f, most = -1e9f, head = 0;
+    int32_t frames = 0;
+  };
+  std::array<Seen, sv::kRtcwJointBodies> seen{};
+  gc::RtcwSceneWatch scene;
+  int32_t now = r.game.level_time;
+  for (const int32_t end = now + seconds * 1000; now < end;) {
+    sv::rtcw_rules_frame(r, now += kStep);
+    shooters_edge::labs::RtcwLabWatched told;
+    shooters_edge::labs::rtcw_lab_watch(files, r, scene, told);
+    for (int32_t s = 1; s < int32_t(seen.size()); ++s) {
+      const gc::RtcwJointAt* head = sv::rtcw_joint(r.game, s, sv::RtcwJoint::kHead);
+      if (head == nullptr || r.game.clients[size_t(s)].stats[gc::kRtcwStatHealth] <= 0) continue;
+      const sv::RtcwEnt& e = r.game.ents[size_t(s)];
+      Seen& one = seen[size_t(s)];
+      if (one.frames++ == 0) continue;  // its box goes by the pose from the next frame on
+      one.least = std::min(one.least, e.r.maxs.z), one.most = std::max(one.most, e.r.maxs.z);
+      one.head = head->at[2] - e.r.origin.z;
+    }
+  }
+  const auto tenths = [](float v) { return ge::core::num::to_fixed(v, 1); };
+  for (const sv::RtcwCampaignCast& cast : r.campaign.casts) {
+    if (cast.slot < 0 || cast.slot >= int32_t(seen.size())) continue;
+    const Seen& one = seen[size_t(cast.slot)];
+    if (one.frames < 2) continue;
+    table.rows.push_back({name, cast.name, std::to_string(one.frames), tenths(one.least),
+                          tenths(one.most), tenths(one.head)});
+  }
+}
+
 void run(gl::Lab& lab) {
   const std::string root = lab.arg("content");
   if (root.empty()) {
@@ -122,6 +162,10 @@ void run(gl::Lab& lab) {
   gl::LabTable table{"Levels begun, and left with the player's things",
                      {"map", "began (ms)", "own saves", "start replays", "leads to", "carried"},
                      {}};
+  gl::LabTable boxes{"How high a character's box reaches while its head is known",
+                     {"map", "character", "frames", "least", "most", "head at the end"},
+                     {}};
+  const int32_t seconds = std::atoi(lab.arg("watch").c_str());
   for (const std::string& name : shooters_edge::labs::rtcw_lab_names(lab.arg("maps"))) {
     Level level;
     begin(files, name, {}, level);
@@ -151,8 +195,10 @@ void run(gl::Lab& lab) {
                           again ? "yes" : "no", to, carried});
     lab.metric(name + ".began", level.began_ms, "ms");
     lab.metric(name + ".saves", double(level.saves.size()), "count");
+    if (seconds > 0 && level.fault.empty()) watch_boxes(files, level, name, seconds, boxes);
   }
   lab.table(table);
+  if (seconds > 0) lab.table(boxes);
 }
 
 const gl::LabSpec kSpec{
@@ -166,6 +212,7 @@ const gl::LabSpec kSpec{
     {
         {"content", "", "the folder that holds the game's main/ (the maps)"},
         {"maps", "escape1,village1,dam", "a comma list of the campaign's maps"},
+        {"watch", "0", "go on for this many seconds and list the characters' boxes"},
     },
     "off",
     run,

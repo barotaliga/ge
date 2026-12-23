@@ -301,6 +301,7 @@ bool player_query(Q2NetServer& s, int slot, const std::vector<std::string>& w,
     const uint8_t stop[4] = {kSvcDownload, 0xff, 0xff, static_cast<uint8_t>(percent)};
     reliable(c, std::vector<uint8_t>(stop, stop + 4));
     c.downloading = false;
+    c.rate = q2_rate_of(s, c);
     c.download.clear();
     note(s, c.name + " stopped a download");
   } else if (cmd == "nogamedata") {

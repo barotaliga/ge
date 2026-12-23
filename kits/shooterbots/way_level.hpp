@@ -57,8 +57,10 @@ struct WayWalker {
   float jump = 270;         // the speed a jump starts up with
   float jump_onto = 43;     // the highest ledge a jump puts him on
   float run = 320, low = 160;  // across the ground, standing and stooped
+  float leap = 0;  // across, as he leaves the ground on a leap (a sprint kept for it); 0: `run`
+  float air_gain = 1000;  // the most speed across he can still pick up off the ground
   float climb = 200, swim = 220;
-  float run_up = 32;       // level floor behind him that takes him to full speed
+  float run_up = 32;       // level floor behind him that takes him to a leap's full speed
   float waist = 4;         // liquid this far over the origin: he swims, else he wades
   float afloat = 14;       // the origin's depth, afloat with no key held
   float bank_up = 48;      // the highest floor over that he climbs out of the water onto
@@ -70,6 +72,7 @@ struct WayWalker {
   float (*fall_harm)(float height) = [](float height) { return height > 260 ? 5.f : 0.f; };
 
   [[nodiscard]] bool stoops() const { return low_top < maxs.z; }
+  [[nodiscard]] float fastest() const { return leap > 0 ? leap : run; }
   [[nodiscard]] float half() const { return maxs.x; }
 };
 

@@ -121,6 +121,9 @@ void fill_distance_fog(const DistanceFog& fog, FogMeasure measure, float out[2][
 // draw's blend, in the classic picture the distance fog when the pass is `fogged`.
 uint32_t fade_of(const MaterialDraw& d, const Pass& pass, const Material& m,
                  const MaterialDraw::State& state, bool fogged) {
+  // Over a frame every draw gives way as its surface did, but a sky whose material takes no fog
+  // stands clear in a game's own air there too.
+  if (d.over && m.sky && !fogged && pass.fog.air.on()) return 0;
   if (d.over) return flat_fade(state);
   if (!fogged) return 0;
   if (m.sky) return pass.fog.sky.on() ? kSkyFog : 0;
@@ -360,7 +363,10 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       frame.screen[1] = view.area_screen[1];
     }
   }
-  if (!d.over) {
+  // Over a frame the flat fog stands for them, but the sky's own keeps its colour (`fog_shown`).
+  if (d.over) {
+    fill_distance_fog(pass.fog.sky, view.distance.measure, frame.distance[1]);
+  } else {
     const DistanceFog* fogs[2] = {&pass.fog.air, &pass.fog.sky};
     for (size_t k = 0; k < 2; ++k)
       fill_distance_fog(*fogs[k], view.distance.measure, frame.distance[k]);
@@ -486,6 +492,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       for (int f = 0; f < 5 && m.cloud_height != 0 && m.drawn() > 0; ++f) {
         if (!faces[f].drawn) continue;
         const auto [first, count] = stage_sky_face(d, f, faces[f], eye, away, true, m.cloud_height);
+        const bool as_shown = scene.look.sky_as_shown && d.over && clouds_over_sky(m);
         for (int s = 0; s < m.drawn(); ++s) {
           const Stage& stage = m.stages[size_t(s)];
           MaterialDraw::Call call;
@@ -503,6 +510,19 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
           layer.at_far = 1;
           StagePart parts[kStageParts];
           const int part_count = stage_parts(d.over, m, stage, parts);
+          if (s == 1 && as_shown) {
+            // In place of the blend: both layers in one draw that covers the first's.
+            const StageRecord below = fill_stage(m, 0, view.seconds, scene.look, fogged);
+            if (std::equal(below.add, below.add + 3, layer.add) &&
+                std::equal(below.sign, below.sign + 3, layer.sign) &&
+                std::equal(below.scale, below.scale + 3, layer.scale)) {
+              layer.layers[1] = below.layers[0];
+              call.second_picture =
+                  shown(scene, lit, m.stages[0].layers[0], sm.pictures[0][0], seconds);
+              stage_parts(true, m, m.stages[0], parts);
+              parts[0].over = uint32_t(OverColour::two_layers);
+            }
+          }
           for (int p = 0; p < part_count; ++p) {
             call.pipeline = pipe(sky_state(parts[p].state));
             d.calls.push_back(call);
@@ -615,11 +635,14 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       call.from = from;
       StageRecord record = fill_stage(m, s, clock, scene.look, fogged);
       StagePart parts[kStageParts];
-      const bool shown_mist = scene.look.mist_as_shown && pass.frame == 0 && is_mist(m);
-      const int part_count = stage_parts(d.over, m, stage, parts, shown_mist);
+      const bool hazy = scene.look.mist_as_shown && pass.frame == kSceneFrame && is_haze(m);
+      const bool shown_mist = scene.look.mist_as_shown && pass.frame != 1 && is_mist(m);
+      const int part_count = stage_parts(d.over, m, stage, parts, shown_mist || hazy);
+      if (d.over && hazy) parts[0].over = uint32_t(OverColour::haze);
       for (int p = 0; p < part_count; ++p) {
         call.pipeline = pipe(parts[p].state);
-        call.under = parts[p].over == uint32_t(OverColour::under_blend);
+        call.under = parts[p].over == uint32_t(OverColour::under_blend) ||
+                     parts[p].over == uint32_t(OverColour::haze);
         d.calls.push_back(call);
         record.over = parts[p].over;
         record.fog.flat = fade_of(d, pass, m, parts[p].state, stage_takes_fog(m, s));
@@ -786,7 +809,9 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   // frame a view is looked through only when that frame drew it too (its rows are given).
   Pass own;
   own.eye = eye_of(view);
-  if (!d.over || has_scene) own.fog = view_fog(view.distance, false);
+  own.fog = view_fog(view.distance, false);
+  // Over a frame a sky with no scene behind it is played whatever the air: its fog hides it.
+  if (d.over && !has_scene) own.fog.draws_sky = true;
   PortalView seen;
   const bool found = material_portal(d, view, &seen);
   const bool looks = found && (!d.over || view.portal_clip != nullptr);

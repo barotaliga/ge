@@ -38,14 +38,15 @@ namespace ge::classicenhance {
 
 // The stage's version: a rerun redoes the stage when it moves.
 // 2: each skin also as models/<name>/skin<k>.png; 3: named by `model_name`, outside skins read;
-// 4: an earlier run's glow pictures the run no longer makes removed.
-inline constexpr int kModelStageVersion = 4;
+// 4: an earlier run's glow pictures the run no longer makes removed; 5: drawn by the grower.
+inline constexpr int kModelStageVersion = 5;
 
 struct ModelOptions {
   // Called with done 0 and the file count before the first file, then after each file with its
-  // name; false stops the stage (its error already set by the caller). None: not called.
+  // name, one call at a time (the files are made several at once, so in no fixed order); false
+  // stops the stage (its error already set by the caller). None: not called.
   std::function<bool(const std::string& name, uint32_t done, uint32_t total)> each;
-  int skin_scale = 4;  // the skins' upscale (1..8); the rest of the texture options apply
+  int skin_scale = 4;  // the skins' scale (1, 2, 4 or 8); the rest of the texture options apply
 };
 
 struct ModelStats {

@@ -1,0 +1,4 @@
+# mintro: the buttons, keys and triggers that open the way, in order, and the way out.
+trigger -1516 -224 784  # opens the door at -1504 -224 820
+button -1220 78 940     # blows the wall open at -1432 -608 752, opens the door at -1278 -68 696 and 3 more
+exit -2746 1408 526     # to mine1

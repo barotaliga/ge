@@ -82,8 +82,12 @@ void encode_frame_white(const FrameWhite& white, const gpu::PipelineSet& pipelin
 struct FrameUnder {
   wgpu::BindGroupLayout layout;
   uint32_t pipeline = 0;
-  wgpu::BindGroup group;   // over `read`
-  WGPUTextureView read{};  // the colour the group reads, compared, never used
+  // The frame's colour, and the sky scene's view's.
+  struct Read {
+    wgpu::BindGroup group;     // over `colour`
+    WGPUTextureView colour{};  // the colour the group reads, compared, never used
+  };
+  Read frame, scene;
 };
 void create_frame_under(gpu::Device& device, gpu::PipelineSet& pipelines, FrameUnder& under);
 
@@ -166,11 +170,12 @@ void encode_over_portal(gpu::Device& device, OverDraw& over, const gpu::Pipeline
                         const wgpu::TextureView& colour, const wgpu::TextureView& depth,
                         const render::FrameGroup& frame);
 
-// The same over the sky scene's view: the pass "material.over.scene", none without one.
+// The same over the sky scene's view, `width` by `height`: the pass "material.over.scene", none
+// without one.
 void encode_over_scene(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,
                        render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                        const wgpu::TextureView& colour, const wgpu::TextureView& depth,
-                       const render::FrameGroup& frame);
+                       uint32_t width, uint32_t height, const render::FrameGroup& frame);
 
 // The white's texel (unless one of the two above wrote it this frame), then the draws over
 // `targets`' colour and depth: the pass "material.over".

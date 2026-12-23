@@ -10,16 +10,12 @@
 // - **The cvars** are the ids themselves, each in its category's prefix (`r_decals`,
 //   `r_textures_upscale`, `scr_upscale`, `s_upscale`; `bind_switches`), saved with the player's
 //   settings, so a config or the console flips one (`r_decals 0`) the same as the menu does.
-// - **The upscaler** (`r_upscaler`) is the one choice among them, a number: who made the enhanced
-//   textures (enhance/upscalers.hpp). It is no switch of the catalog. Classic enhance's pipeline
-//   turns it into its options (classicenhance/switches.hpp's `apply_bakes`), and the picture reads
-//   the textures it names.
 // - They live here, beside the look that reads them, so a game on the classic plugin draws by
 //   them without linking the pipeline.
 //
 // ge:summary Every classic-enhance effect a switch: the catalog, the values, the cvars
 // ge:keywords classicenhance switches settings toggle cvar r_decals decals flames skies water lava
-// ge:keywords muzzle teleports fog bloom reflections sounds models upscaler options menu
+// ge:keywords muzzle teleports fog bloom reflections sounds models options menu
 // ge:keywords relief parallax bonfires r_bonfires scr_upscale pictures hud-art r_trails r_hits
 // ge:keywords trails hits heathaze heat-haze fumes burning r_heathaze r_fumes r_burning
 // ge:keywords wade wading r_wade r_missiles monster-attacks r_blood blood gore splatter
@@ -34,7 +30,6 @@
 #include <string_view>
 
 #include "console/cvar.hpp"
-#include "shooters_edge/classic/enhance/upscalers.hpp"
 
 namespace ge::classic {
 
@@ -62,8 +57,6 @@ struct Switches {
   bool models = true, smooth = true, weapons = true;
   // Sound
   bool sounds = true, acoustics = true;
-  // Who drew the enhanced textures (r_upscaler, an UpscalerRow's value): no switch.
-  int32_t upscaler = kDefaultUpscaler;
 };
 
 struct SwitchSpec {
@@ -94,9 +87,9 @@ struct SwitchWords {
 SwitchWords switch_words(const SwitchSpec& s, bool on_by_default);
 
 // Each switch as the cvar its id names (boolean, archived), writing `values` on every change; the
-// defaults are the catalog's (a default `Switches`); and r_upscaler, a number. A second reader of
-// the same switches in another layer (a menu over the picture's) passes `Overlap::same`, so both
-// its `values` and the first are written (console/cvar.hpp § LAYERS).
+// defaults are the catalog's (a default `Switches`). A second reader of the same switches in
+// another layer (a menu over the picture's) passes `Overlap::same`, so both its `values` and the
+// first are written (console/cvar.hpp § LAYERS).
 void bind_switches(console::Cvars& cvars, Switches* values,
                    console::Overlap overlap = console::Overlap::none);
 

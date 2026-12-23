@@ -1,19 +1,19 @@
-// A SET OF TEXTURES MADE INTO THE CACHE: each picture of a list turned into its surface set by a
-// maker the caller gives (the textures stage's `enhance_texture`, the redrawn stage's
-// `redraw_texture`), its maps written, journaled for a run cut off, reported, and named in the
-// folder's index. One at a time, or several side by side; the files, the index and the counts are
-// the same either way.
+// A SET OF TEXTURES MADE INTO THE CACHE (the walls' and the full-colour skins'): each picture of a
+// list turned into its surface set by a maker the caller gives (`enhance_texture`), its maps
+// written, journaled for a run cut off, reported, and named in the folder's index. Several are made
+// side by side; the files, the index and the counts are the same as one at a time gives.
 //
-// ge:summary A list of textures made, written, journaled and indexed, one or several at a time
-// ge:keywords texture-set enhance_set maker workers index journal resume alpha albedo folder
+// ge:summary A list of textures made, written, journaled and indexed, several at a time
+// ge:keywords texture-set enhance_set one_a_folder maker workers index journal resume alpha folder
 // ge:skill classicenhance
-// ge:test tests/shooters_edge_classicenhance_pipeline_test.cpp
+// ge:test tests/shooters_edge_classicenhance_texture_set_test.cpp
 #pragma once
 
 #include <filesystem>
 #include <functional>
 #include <span>
 #include <string>
+#include <vector>
 
 #include "shooters_edge/classicenhance/pipeline.hpp"
 #include "shooters_edge/classicenhance/stage_run.hpp"
@@ -26,10 +26,13 @@ struct TextureSet {
   std::string folder;         // the set's own below it ("textures", "skins")
   std::span<const PackTexture> textures;
   const classic::Palette* palette = nullptr;  // for the paletted ones' pictures in the reports
-  // One texture's maps. Called from several threads at once when `workers` is over 1.
+  // One texture's maps. Called from several threads at once.
   std::function<Enhanced(const PackTexture&)> make;
-  size_t workers = 1;
 };
+
+// Drops each texture whose name makes the folder of one before it: two workers would write it at
+// once.
+void one_a_folder(std::vector<PackTexture>* textures);
 
 // Every texture of `set` into <dir>/<folder>/<its safe name>/ (albedo, height, normal, roughness,
 // emissive, alpha: those it has; a second program's own below the folder it reads first) and

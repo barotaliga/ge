@@ -8,7 +8,6 @@
 //
 // - **The hiss** is there as long as the gun is held, quiet, and loud while a burning one swings.
 // - **The roar** is the fire's own, out along the stream, and lasts a moment after the last lick.
-// - Loops come sorted by what they are, so a slot of the mixer keeps its file from frame to frame.
 //
 // ge:summary The held guns' lasting sounds: flamethrower hiss, jet and roar, venom spin, tesla zap
 // ge:keywords rtcw rtcw_gun_voices flamethrower hiss jet roar crackle venom spin-up spin-down
@@ -27,8 +26,6 @@
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
 
 namespace shooters_edge::client {
-
-inline constexpr size_t kRtcwGunLoops = 16;  // at most, at once
 
 struct RtcwGunLoop {
   int32_t entity = 0;  // whose
@@ -54,9 +51,6 @@ struct RtcwGunVoices {
   };
   std::vector<Holder> holders;
   std::vector<RtcwGunLoop> loops;
-  // The loops by the seat each is played from, which it keeps for as long as it lasts: the playback
-  // follows its loudness there. No file: free.
-  std::array<RtcwGunLoop, kRtcwGunLoops> seats{};
   std::vector<RtcwGunCue> cues;
 };
 

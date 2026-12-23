@@ -23,8 +23,10 @@
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
 #include "shooters_edge/rtcw/server/rtcw_body_anims.hpp"
+#include "shooters_edge/rtcw/server/rtcw_body_joints.hpp"
 #include "shooters_edge/rtcw/server/rtcw_entity.hpp"
 #include "shooters_edge/rtcw/server/rtcw_mounted_gun.hpp"
+#include "shooters_edge/rtcw/server/rtcw_sight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_space.hpp"
 #include "shooters_edge/rtcw/server/rtcw_spawn.hpp"
 
@@ -42,8 +44,10 @@ struct RtcwGame {
   std::vector<RtcwSpEntity> sp;                               // what the map said of each
   std::vector<RtcwGunPost> guns;                              // the mounted guns
   RtcwSpace* space = nullptr;                                 // null until the server links one
+  RtcwSight sight;                                            // what is seen from where
   // What the clients' bodies play; the server hands in where its files are read from.
   RtcwBodyAnims anims;
+  RtcwBodyJoints joints;  // where the characters' heads and limbs are
 
   bool single() const { return game_type == gc::kRtcwGameSingle; }
 };

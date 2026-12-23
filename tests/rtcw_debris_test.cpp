@@ -115,7 +115,7 @@ TEST(rtcw_debris_thins_out_before_it_goes_but_glass_does_not) {
   CHECK(!wood.hits.pieces.empty() && !glass.hits.pieces.empty());
   for (const Piece& p : wood.hits.pieces) {
     CHECK(cl::rtcw_piece_left(p, p.until_ms - 4000) == 1);
-    CHECK(cl::rtcw_piece_left(p, p.until_ms - 1000) == 0.25f);
+    CHECK(cl::rtcw_piece_left(p, p.until_ms - 1000) == 0.25);
     CHECK(cl::rtcw_piece_left(p, p.until_ms) == 0);
   }
   for (const Piece& p : glass.hits.pieces) CHECK(cl::rtcw_piece_left(p, p.until_ms) == 1);

@@ -34,6 +34,7 @@
 #include <vector>
 
 #include "core/prng.hpp"
+#include "detail/thinning.hpp"
 #include "gen3/figure.hpp"
 #include "gen3/path.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
@@ -217,8 +218,8 @@ struct RtcwHits {
     float at[3] = {}, turned[3] = {}, turning[3] = {};  // degrees, degrees a second
     float size = 1, keeps = 0.3f;                       // of its speed, as it strikes
     int32_t from_ms = 0, until_ms = 0, laid_ms = 0;
-    int32_t fades_ms = 1000;  // how long before `until_ms` it begins to thin out; 0: it does not
-    int32_t breaks = 0;       // how many times over it may yet break as it strikes
+    ge::detail::ThinLaw thins;  // over the last second before `until_ms`; `over_s` 0: not at all
+    int32_t breaks = 0;         // how many times over it may yet break as it strikes
     int32_t ribbon = -1;
     int32_t number = 0;                           // no other piece's
     int32_t fire_from_ms = 0, fire_until_ms = 0;  // it burns down between them; alike: not alight
@@ -252,7 +253,7 @@ void step_rtcw_hits(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwScen
                     const RtcwHitWorld& world, int32_t now_ms, ge::core::Rng& dice);
 
 // How much of a piece is still to be seen: all of it, till it thins out before it goes.
-float rtcw_piece_left(const RtcwHits::Piece& piece, int32_t now_ms);
+double rtcw_piece_left(const RtcwHits::Piece& piece, int32_t now_ms);
 
 // How strong its flames are: they only burn down.
 float rtcw_piece_fire(const RtcwHits::Piece& piece, int32_t now_ms);

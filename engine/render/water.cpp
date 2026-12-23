@@ -19,7 +19,6 @@
 #include "render/room_probe.hpp"
 #include "render/water.wgsl.hpp"
 #include "render/water_below.wgsl.hpp"
-#include "render/water_copy.wgsl.hpp"
 #include "render/water_dapple.wgsl.hpp"
 #include "render/water_shore.wgsl.hpp"
 #include "render/water_stream.hpp"
@@ -192,7 +191,7 @@ bool mirrored(const WaterViews& v, const Water::Slot& slot, int index) {
 }
 
 void bind_body(gpu::Device& device, const Water& water, Water::Slot& slot, int index) {
-  if (!water.scene_colour_view) return;
+  if (!water.scene.colour_view) return;
   const WaterViews& v = water.views;
   const bool ours = v.body == index;
   const bool mirror_on = mirrored(v, slot, index);
@@ -202,7 +201,7 @@ void bind_body(gpu::Device& device, const Water& water, Water::Slot& slot, int i
   const wgpu::TextureView up_depth = ours && v.has_up ? v.up_depth : water.blank_depth_view;
   slot.group =
       make_group(device, "water", water.layout,
-                 {slot.uniform, slot.waves, water.scene_colour_view, water.scene_depth_view,
+                 {slot.uniform, slot.waves, water.scene.colour_view, water.scene.depth_view,
                   slot.rings, slot.shore_view, mirror, mirror_depth, up, water.probe_view, up_depth,
                   water.sheets.view, water.sheets.sampler});
 }
@@ -227,27 +226,8 @@ void create_water(gpu::Device& device, gpu::PipelineSet& pipelines, Water& water
     water.probe_view = water.probe_blank_view;
     water.blank_depth_view = water.blank_depth.CreateView();
   }
-  water.copy_layout =
-      make_layout(device, "water.copy", {Slot::texture, Slot::depth}, wgpu::ShaderStage::Fragment);
-
-  {
-    const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::water_copy, "water.copy");
-    wgpu::ColorTargetState colours[2] = {};
-    colours[0].format = kHdrFormat;
-    colours[1].format = wgpu::TextureFormat::R32Float;
-    wgpu::FragmentState fragment{};
-    fragment.module = module;
-    fragment.entryPoint = "fs_main";
-    fragment.targetCount = 2;
-    fragment.targets = colours;
-    wgpu::RenderPipelineDescriptor desc{};
-    desc.label = "water.copy";
-    desc.layout = make_pipeline_layout(device, "water.copy", {water.copy_layout});
-    desc.vertex.module = module;
-    desc.vertex.entryPoint = "vs_main";
-    desc.fragment = &fragment;
-    water.p_copy = pipelines.add_render(device, desc);
-  }
+  create_scene_copy(device, pipelines, water.scene, frame_layout(device, kFrameWater),
+                    "water.copy");
   {
     const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::water, "water");
     wgpu::ConstantEntry grid{};
@@ -442,19 +422,12 @@ void create_water(gpu::Device& device, gpu::PipelineSet& pipelines, Water& water
 
 void create_water_targets(gpu::Device& device, Water& water, const FrameTargets& targets) {
   const auto usage = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
-  water.scene_colour = make_texture(device, "water.scene.colour", targets.width, targets.height, 1,
-                                    kHdrFormat, usage);
-  water.scene_depth = make_texture(device, "water.scene.depth", targets.width, targets.height, 1,
-                                   wgpu::TextureFormat::R32Float, usage);
-  water.scene_colour_view = water.scene_colour.CreateView();
-  water.scene_depth_view = water.scene_depth.CreateView();
+  create_scene_copy_targets(device, water.scene, targets, "water.copy");
   water.width = targets.width;
   water.height = targets.height;
-  water.copy_group =
-      make_group(device, "water.copy", water.copy_layout, {targets.hdr_view, targets.depth_view});
   water.streams.group = make_group(device, "water.stream", water.streams.layout,
                                    {water.streams.optics, water.streams.vertices,
-                                    water.scene_colour_view, water.scene_depth_view});
+                                    water.scene.colour_view, water.scene.depth_view});
   water.below = make_texture(device, "water.below", targets.width, targets.height, 1,
                              wgpu::TextureFormat::RGBA16Float, usage);
   water.below_veil = make_texture(device, "water.below.veil", targets.width, targets.height, 1,
@@ -591,12 +564,17 @@ bool in_view(const Water::Slot& slot, const CameraMatrices& cam, const double ey
   return box_in_view(cam, eye, lo, hi);
 }
 
-// Whether the air its light reaches (render/water_dapple.wgsl's box) may be on the screen.
-bool dapples_in_view(const Water::Slot& slot, const CameraMatrices& cam, const double eye[3]) {
-  const WaterGpuBody& b = slot.staged;
+// How far past a body's box the light it throws reaches, m (render/water_dapple.wgsl's box).
+double dapple_reach(const WaterGpuBody& b) {
   const double lean = std::sqrt(double{b.key[0]} * b.key[0] + double{b.key[2]} * b.key[2]) * 1.333 /
                       std::max(-double{b.key[1]}, 0.2);
-  const double m = 0.3 + kDappleTop * std::max(0.45, lean);
+  return 0.3 + kDappleTop * std::max(0.45, lean);
+}
+
+// Whether the air its light reaches may be on the screen.
+bool dapples_in_view(const Water::Slot& slot, const CameraMatrices& cam, const double eye[3]) {
+  const WaterGpuBody& b = slot.staged;
+  const double m = dapple_reach(b);
   const double lo[3] = {b.box[0] - m, b.info[0], b.box[1] - m};
   const double hi[3] = {b.box[2] + m, b.info[0] + kDappleTop, b.box[3] + m};
   return box_in_view(cam, eye, lo, hi);
@@ -626,6 +604,40 @@ void place_dapples(Water& water, const CameraMatrices& cam, const double eye[3])
       room[a + 2] = std::max(room[a + 2], b.box[a + 2]);
     }
   }
+}
+
+constexpr uint32_t kDappleVertices = 14;  // water_dapple.wgsl's `vs_box`, a strip
+
+// Round everything this frame draws that reads the scene's copies (render/scene_copy.hpp): each
+// body's surface as high as its waves and its splashes stand, the ground its shore wets, and the
+// air its dapples light.
+std::vector<ViewBox> reading_boxes(Water& water) {
+  std::vector<ViewBox> out;
+  for (Water::Slot& slot : water.bodies) {
+    const WaterGpuBody& b = slot.staged;
+    const double y = b.info[0];
+    const auto add = [&](double grow, double down, double up) {
+      out.push_back({{b.box[0] - grow, y - down, b.box[1] - grow},
+                     {b.box[2] + grow, y + up, b.box[3] + grow}});
+    };
+    if (slot.shown && slot.seen) {
+      const double m = 0.25 + 2 * slot.tall + (b.wake[0] > 0 ? kSurfaceReach : 0);
+      add(0.05, m, m);
+      if (slot.shore_rect[2] > 0) {
+        add(slot.shore_grow + 0.05, 0.1, 1.3 * b.surf[1] + 0.05);
+        out.back().ground = true;
+      }
+    }
+    if (slot.dapples) {
+      const double g = dapple_reach(b) + 0.05;
+      slot.dapple_box = out.size();
+      out.push_back({{b.room[0] - g, y - 0.05, b.room[1] - g},
+                     {b.room[2] + g, y + kDappleTop + 0.05, b.room[3] + g},
+                     kDappleVertices,
+                     true});
+    }
+  }
+  return out;
 }
 
 bool over_plan(const WaterGpuBody& b, const double eye[3]) {
@@ -717,6 +729,12 @@ void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int
     slot.from_under =
         water.eye_under < 0 && !slot.hidden && slot.draw.open_below && view.eye[1] < slot.floor;
   }
+  // The view from under the water, and an underside (drawn with no depth test), read the copies
+  // whatever stands before them.
+  const bool always = water.eye_under >= 0 ||
+                      std::any_of(water.bodies.begin(), water.bodies.end(),
+                                  [](const Water::Slot& s) { return s.from_under && s.seen; });
+  stage_scene_copy(device, water.scene, reading_boxes(water), view.eye, always);
 }
 
 WaterLevels water_levels(const float (*levels)[4], int count, const double box[4]) {
@@ -768,29 +786,13 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
   // The living sheets first, for every pass after them that reads a body's surface.
   encode_water_sheets(water, pipelines, rec, encoder);
   if (!drawn && water.eye_under < 0) {
-    rec.idle(encoder, "water.copy");
+    warm_scene_copy(water.scene, pipelines, rec, encoder, targets, frame.water, "water.copy");
     rec.idle(encoder, "water");
     rec.idle(encoder, "water.below");
     return;
   }
-  {
-    wgpu::RenderPassColorAttachment colours[2]{};
-    colours[0].view = water.scene_colour_view;
-    colours[1].view = water.scene_depth_view;
-    for (auto& c : colours) {
-      c.loadOp = wgpu::LoadOp::Clear;
-      c.storeOp = wgpu::StoreOp::Store;
-    }
-    wgpu::RenderPassDescriptor desc{};
-    desc.colorAttachmentCount = 2;
-    desc.colorAttachments = colours;
-    wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "water.copy");
-    pass.SetPipeline(pipelines.render(water.p_copy));
-    pass.SetBindGroup(0, water.copy_group);
-    pass.Draw(3);
-    ++rec.current().draws;
-    pass.End();
-  }
+  encode_scene_copy(water.scene, pipelines, rec, encoder, targets, frame.water, "water.copy",
+                    water.streams.count > 0);
   wgpu::RenderPassColorAttachment colours[2]{};
   colours[0].view = targets.hdr_view;
   colours[1].view = targets.motion_view;
@@ -824,8 +826,7 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
     if (slot.dapples) {
       pass.SetPipeline(pipelines.render(water.p_dapple));
       pass.SetBindGroup(1, slot.group);
-      pass.Draw(14);
-      ++rec.current().draws;
+      draw_shown(water.scene, pass, rec, slot.dapple_box, kDappleVertices);
     }
   }
   pass.SetIndexBuffer(water.indices, wgpu::IndexFormat::Uint32);

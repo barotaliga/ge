@@ -20,15 +20,16 @@ namespace {
 constexpr float kNear = 96;   // the guard runs only this near a harm node, units across
 constexpr int kThinWays = 5;  // a thin floor: the pit this many of the eight ways round, a step off
 constexpr float kLook = 40;   // a step each way round, units (a player's width and a little)
-constexpr float kRun_s = 0.25f;       // the run looked along this far ahead, s
-constexpr float kRunMost = 80;        // and no further, units (a run's stop from full speed)
-constexpr float kRunMin = 60;         // a run under this speed is not looked along, units/s
-constexpr float kDeep = 400;          // the floor looked for this far under, units
-constexpr float kKey = 320;           // a key pressed full, units/s
-constexpr float kGravity = 800;       // sv_gravity's default, units/s^2
-constexpr float kFly_dt = 0.05f;      // the flown box's step, s
-constexpr int kFlySteps = 20;         // and a second of them at most
-constexpr float kLandRun = 32;        // the run on after a landing looked along at least, units
+constexpr float kRun_s = 0.25f;   // the run looked along this far ahead, s
+constexpr float kRunMost = 80;    // and no further, units (a run's stop from full speed)
+constexpr float kRunMin = 60;     // a run under this speed is not looked along, units/s
+constexpr float kDeep = 1024;     // how far down a pit is looked for (mintro's lava lies 400 under
+                                  // its walkways, its bed further: run off a corner at full speed)
+constexpr float kKey = 320;       // a key pressed full, units/s
+constexpr float kGravity = 800;   // sv_gravity's default, units/s^2
+constexpr float kFly_dt = 0.05f;  // the flown box's step, s
+constexpr int kFlySteps = 20;     // and a second of them at most
+constexpr float kLandRun = 32;    // the run on after a landing looked along at least, units
 constexpr float kFlyReach_s = 0.6f;   // a flight's reach across: the run this long, units
 constexpr float kFlyReachMost = 256;  // and no more
 constexpr float kFloorZ = 0.7f;       // a plane this steep or flatter is a floor
