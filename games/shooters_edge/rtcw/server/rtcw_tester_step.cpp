@@ -235,6 +235,8 @@ bool rtcw_step_under_way(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPl
     t.hunts_until = t.prey_health = 0;
     t.awake = t.there_since = -1;
     ++t.step;
+    t.charge = -1;  // he was after it to open a way, and is through
+    t.lost_running = 0;
     if (s.goal == Goal::kRide && t.goes_back_to > 0) t.step = std::exchange(t.goes_back_to, 0);
   }
   return false;
