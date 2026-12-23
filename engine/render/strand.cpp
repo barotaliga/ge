@@ -15,7 +15,8 @@ namespace ge::render {
 namespace {
 
 constexpr std::array<StrandLook, 9> kLooks{{
-    // A solid motor's: thick pale smoke thrown back out of a short flame, torn up at once.
+    // A solid motor's: thick smoke, near the grey of the blast it ends in, thrown back out of a
+    // short flame, torn up at once.
     {.id = "strand.rocket",
      .spacing_m = 0.4f,
      .life_s = 1.7f,
@@ -27,7 +28,7 @@ constexpr std::array<StrandLook, 9> kLooks{{
      .wander_m = 0.16f,
      .kick_mps = 3.0f,
      .broken = 1.0f,
-     .albedo = {0.62f, 0.6f, 0.58f},
+     .albedo = {0.45f, 0.42f, 0.38f},
      .glow = {1.0f, 0.62f, 0.26f},
      .glow_keys = 12,
      .glow_s = 0.016f,
