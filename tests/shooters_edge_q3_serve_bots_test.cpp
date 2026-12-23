@@ -249,7 +249,7 @@ TEST(bot_minplayers_fills_the_served_match_around_its_client) {
 }
 
 // What is said on a served match reaches the seated bots' minds before it goes to the clients: a
-// line for everyone waits on the mind's console, and the client is told it all the same.
+// player's line for everyone waits on the mind's console.
 TEST(a_seated_bot_hears_what_is_said_on_a_served_match) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_serve_bots_hear";
   ge::test::clear_dir(root);
@@ -277,7 +277,8 @@ TEST(a_seated_bot_hears_what_is_said_on_a_served_match) {
   mind.client = 1;
   mind.chat.chat = std::make_shared<ge::gen3::BotChat>();
   sv::q3_of(detail::q3_dedicated::of(t.server.state).bots.rules)->brains = brains;
-  CHECK(t.type("say hold the bridge"));
+  // Said by a player: chat waits a second or more before a mind reads it.
+  q3_client_command(t.join->end, "say hold the bridge");
   t.run(0.2);
   bool heard = false;
   for (const auto& line : mind.chat.console)

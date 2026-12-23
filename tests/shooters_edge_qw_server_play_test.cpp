@@ -153,9 +153,12 @@ TEST(a_reply_carries_the_number_of_the_packet_it_answers_and_only_changes_asked_
   }
   CHECK(c[0].delta_misses == 0);
   CHECK_MSG(c[0].ch.dropped == lost, std::to_string(c[0].ch.dropped - lost) + " told as lost");
+  rig.frame();
+  rig.frame();
+  cn::client_tick(c[0], rig.now);  // the replies still on their way are read first
   const int64_t whole = c[0].full_frames;
   c[0].valid_frame = -1;  // the frame before could not be read: the next one is asked whole
-  cn::client_tick(c[0], rig.now);
+  cn::client_tick(c[0], rig.now + 100);
   rig.frame();
   rig.frame();
   cn::client_tick(c[0], rig.now);
