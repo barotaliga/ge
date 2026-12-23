@@ -6,7 +6,9 @@
 // ge:test tests/classic_content_save_picture_test.cpp
 #include "shooters_edge/classic/content/save_picture.hpp"
 
+#include <cstdint>
 #include <filesystem>
+#include <string>
 #include <system_error>
 #include <vector>
 
@@ -54,7 +56,9 @@ std::string save_stamp(const SearchPath& path, const std::string& name) {
   if (ec) return {};
   const auto size = fs::file_size(file, ec);
   if (ec) return {};
-  return std::to_string(at.time_since_epoch().count()) + " " + std::to_string(size);
+  // One library's file clock counts in 128 bits, which no to_string takes; the times fit in 64.
+  const auto ticks = static_cast<int64_t>(at.time_since_epoch().count());
+  return std::to_string(ticks) + " " + std::to_string(size);
 }
 
 }  // namespace ge::classic::content
