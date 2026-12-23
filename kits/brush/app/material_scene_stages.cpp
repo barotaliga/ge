@@ -590,15 +590,35 @@ bool held_after(const Material& m, int stage) {
   return before > 0;
 }
 
-bool is_mist(const Material& m) {
+namespace {
+
+// `m` is one picture that no light of the map falls on, blended by its alpha over `dst` of what
+// is there.
+bool one_unlit(const Material& m, Factor dst) {
   if (m.refused() || m.sky || m.drawn() != 1) return false;
   const Stage& only = m.stages[0];
-  if (only.src != Factor::src_alpha || only.dst != Factor::one_minus_src_alpha) return false;
+  if (only.src != Factor::src_alpha || only.dst != dst) return false;
   if (only.depth_write || only.alpha_test != AlphaTest::none) return false;
   for (const Layer& layer : only.layers)
     if (layer.lightmap || (!layer.frames.empty() && layer.frames[0].kind == PictureKind::lightmap))
       return false;
   return true;
+}
+
+}  // namespace
+
+bool is_mist(const Material& m) { return one_unlit(m, Factor::one_minus_src_alpha); }
+bool is_haze(const Material& m) { return one_unlit(m, Factor::one); }
+
+bool clouds_over_sky(const Material& m) {
+  if (m.refused() || !m.sky || m.drawn() != 2 || m.combine != Combine::none) return false;
+  const Stage &under = m.stages[0], &over = m.stages[1];
+  for (const Stage* s : {&under, &over})
+    if (s->alpha_test != AlphaTest::none) return false;
+  OverPart part[2];
+  if (over_parts(under, part) != 1 || part[0].src != Factor::one || part[0].dst != Factor::zero)
+    return false;
+  return over.src == Factor::src_alpha && over.dst == Factor::one_minus_src_alpha;
 }
 
 }  // namespace ge::brush::app

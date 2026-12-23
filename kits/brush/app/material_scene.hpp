@@ -112,8 +112,12 @@ struct MaterialLook {
   // Over a frame that keeps light, a surface that is one unlit picture laid over what is there by
   // its alpha (a bank of mist, a haze on the horizon) comes to what the classic picture makes of
   // it, in display values (`OverColour::under_blend`). False: its light is blended, and a pale
-  // mist over a dark sky comes out far brighter than its author saw it.
+  // mist over a dark sky comes out far brighter than its author saw it. In a scene behind the sky
+  // one added by its alpha (`is_haze`) does too.
   bool mist_as_shown = false;
+  // The same for a sky of two layers, the second laid over the first by its alpha (thin clouds over
+  // a night sky, `clouds_over_sky`), and for the fog they stand in (`OverColour::two_layers`).
+  bool sky_as_shown = false;
 };
 
 // One picture as the GPU holds it: RGBA8, level 0 first.
@@ -518,6 +522,10 @@ static_assert(sizeof(StageRecord) == 80 + 64 + 48 + 3 * 32 + 2 * 176 + 80 + 80 +
 //   an orange fire laid over itself goes yellow; light past white went pale pink in the tone curve.
 // - `mist`: `light` laid over by a fog's cover, the cover brought from display values to light
 //   (`kMistOver`): blended in light by the display's share a thin mist hid the floor under it.
+// - `two_layers`: a sky's two layers in one draw (`clouds_over_sky`): layer 0 laid by its alpha
+//   over layer 1, and the frame's flat fog over both, worked out in display values and made light.
+// - `haze`: `under_add_alpha`, its own colour first turned toward the frame's flat fog (`is_haze`):
+//   the classic picture adds the fog's colour through a haze that lies deep in it.
 enum class OverColour : uint8_t {
   display,
   light,
@@ -532,7 +540,9 @@ enum class OverColour : uint8_t {
   under_add_alpha,
   light_to_dim,
   hold,
-  mist
+  mist,
+  two_layers,
+  haze
 };
 // The lift's gain. The whole difference would take 5 over one layer, but layers of light over
 // each other each lift what the ones before them left (a beam's, a ball's), and nothing clamps
@@ -559,6 +569,11 @@ bool held_after(const Material& m, int stage);
 // `m` is a mist: one picture that no light of the map falls on, laid over what is there by its
 // alpha (`MaterialLook::mist_as_shown`).
 bool is_mist(const Material& m);
+// The same, added by its alpha: the glow on the horizon of a scene behind the sky (`haze`).
+bool is_haze(const Material& m);
+// `m` is a sky of two layers, one that covers and one laid over it by its alpha, of one picture
+// each (`MaterialLook::sky_as_shown`).
+bool clouds_over_sky(const Material& m);
 
 // What a stage reads of the entity it is drawn on (a mesh that is not the map): its own colour,
 // and the way up a stage fading by its surface's direction measures from.

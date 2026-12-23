@@ -516,7 +516,7 @@ void make_view_room(gpu::Device& device, MaterialDraw& d, uint32_t views) {
 void make_frame_groups(gpu::Device& device, MaterialDraw& d) {
   const wgpu::TextureView white = d.over ? d.over_made.white : d.views[kWhitePicture];
   for (int v = 0; v < 3; ++v) {
-    const bool reads = v == 0 && d.under_width != 0;
+    const bool reads = v != 1 && d.under_width != 0;
     d.frame_groups[v] =
         r::make_group(device, "material.frame", d.frame_layout,
                       {d.frames[v], d.records, white, reads ? d.under_view : white, d.morph.frames,
@@ -832,10 +832,10 @@ void encode_material_calls(gpu::Device& device, MaterialDraw& d, const gpu::Pipe
                std::min(to, d.calls.size()), width, height);
 }
 
-size_t first_under_call(const MaterialDraw& d) {
-  for (size_t i = d.portal_calls; i < d.calls.size(); ++i)
+size_t first_under_call(const MaterialDraw& d, size_t from, size_t to) {
+  for (size_t i = from; i < to; ++i)
     if (d.calls[i].under) return i;
-  return d.calls.size();
+  return to;
 }
 
 void encode_material_portal_calls(gpu::Device& device, MaterialDraw& d,
@@ -847,8 +847,9 @@ void encode_material_portal_calls(gpu::Device& device, MaterialDraw& d,
 }
 
 void encode_material_scene_calls(gpu::Device& device, MaterialDraw& d,
-                                 const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass) {
-  if (d.scene_calls != 0) encode_calls(device, d, pipelines, pass, 2, 0, d.scene_calls, 0, 0);
+                                 const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass,
+                                 size_t from, size_t to) {
+  if (from < to) encode_calls(device, d, pipelines, pass, 2, from, to, 0, 0);
 }
 
 }  // namespace ge::brush::app

@@ -145,6 +145,8 @@ struct GameProfile {    // NOLINT(clang-analyzer-optin.performance.Padding): one
   // A bank of mist its maps paint (one unlit picture blended by its alpha) lies over the modern
   // look's frame as the classic picture shows it (brush/app/material_scene.hpp's `mist_as_shown`).
   bool mist_as_shown = false;
+  // The same for its skies of thin clouds over a layer that covers (`sky_as_shown`).
+  bool sky_as_shown = false;
   // Its board on a hub's card (hub/cards.cpp): frags in a box of the player's colours and the words
   // plain (Quake's); false, frags bare and the words in the glyph sheet's second (green) set.
   bool board_frag_boxes = false;
@@ -324,6 +326,7 @@ inline constexpr GameProfile kGameProfiles[] = {
      .map_flares = 0.5f,
      .water_lit = 0.2f,
      .mist_as_shown = true,
+     .sky_as_shown = true,
      .board_frag_boxes = false,
      .module_rules = true,
      .conspeed = "3",
