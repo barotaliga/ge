@@ -21,6 +21,7 @@
 #include "shooters_edge/client/map_line.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_own_hands.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_hud_connection.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
 
 namespace shooters_edge::client {
@@ -96,7 +97,17 @@ bool RtcwGameScreen::draw_loading(ge::ui::DrawList& dl, std::string_view game, s
   if (game != module->id) return false;
   // The level's first words are read with the packs' texts and sounds at hand.
   open_files();
-  return !map.empty() && pages.draw_loading(dl, map, width, height);
+  if (map.empty()) return false;
+  map.remove_prefix(map.find_last_of('/') + 1);  // no folder: from the start
+  return pages.draw_loading(dl, map, width, height) ||
+         match_pages.draw_loading(dl, std::string(map.substr(0, map.find('.'))), width, height);
+}
+
+bool RtcwGameScreen::draw_joining(ge::ui::DrawList& dl, const JoinShown& shown, double /*t*/,
+                                  int width, int height) {
+  if (shown.game != module->id) return false;
+  open_files();
+  return match_pages.draw_joining(dl, shown, width, height);
 }
 
 bool RtcwGameScreen::demo_fov_y(const DemoState& ds, double /*own*/, bool /*recording*/,
@@ -158,8 +169,26 @@ void tell_menu(const RtcwDemoView& view, bool joined) {
 
 }  // namespace
 
+void RtcwGameScreen::draw_connection(const RtcwDemoView& view, const ge::hud::NetHistory& net,
+                                     int unanswered, double t, int width, int height) {
+  if (view.time_ms < line_ms_ || view.player.client != line_client_)
+    line_.restart(&net, view.time_ms, t);
+  line_ms_ = view.time_ms;
+  line_client_ = view.player.client;
+  line_.frame(net, view.time_ms, view.held_back, t);
+  const ge::console::Cvar* here =
+      console_ != nullptr ? console_->cvars().find("sv_running") : nullptr;
+  const int field = std::min(width, height * int(kWide) / int(kHigh));
+  hud::rtcw_hud_connection(line_.memory,
+                           {.time = int(std::fmod(t, 1e6) * 1000),
+                            .graph = on.connection && (here == nullptr || here->number == 0),
+                            .columns = std::max(1, int(ge::gen3::kLagSquare) * field / int(kWide)),
+                            .interrupted = unanswered >= ge::gen3::kLagUnanswered},
+                           ops);
+}
+
 bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
-                                   const ge::hud::NetHistory* lag, int /*unanswered*/, double t,
+                                   const ge::hud::NetHistory* lag, int unanswered, double t,
                                    int width, int height, std::string_view /*centre*/,
                                    const ge::hud::CrosshairSettings* crosshair) {
   const RtcwDemoView* view = rtcw_demo_view(ds);
@@ -193,7 +222,8 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   in.on = on;
   in.on.draw_2d = on.draw_2d && draw_2d != 0;
   in.on.status = on.status && draw_2d != 1;
-  if (crosshair == nullptr) {
+  // The page of sides leaves the game a smaller picture, which has no mark.
+  if (crosshair == nullptr || match_pages.pages.sides_up()) {
     in.on.crosshair = 0;
   } else {
     in.on.crosshair_size = std::clamp(on.crosshair_size * float(crosshair->size), 1.0f, kHigh);
@@ -230,6 +260,8 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
       band.tint = {0, 0, 0, 1};
     }
   hud::rtcw_hud_ops(plays ? art.match_file : art.file, in, ops);
+  if (lag != nullptr && plays && !ds.intermission && in.on.draw_2d)
+    draw_connection(*view, *lag, unanswered, t, width, height);
   draw_rtcw_hud(dl, art, ops, width, height);
   draw_screen_graph(dl, graph_, shared_2d_, t, width, height, std::max(1, height / 480));
   return true;

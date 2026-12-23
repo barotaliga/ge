@@ -28,13 +28,17 @@ record), never included.
 | `gen3/bits.hpp/.cpp` | The bit stream every in-band message is written in: values low bits first, whole bytes as fixed prefix codes (`BitWriter`, `BitReader`) |
 | `gen3/adaptive.hpp/.cpp` | The adaptive code a connect packet's info is packed with (`adaptive_pack`, `adaptive_unpack`) |
 | `gen3/browse.hpp/.cpp` | A server's answers to a browser and its heartbeats to masters, the game's word handed in (`info_answer`, `status_answer`, `BrowseBucket`, `beats_due`, `heartbeat_text`) |
+| `gen3/server_list.hpp/.cpp` | The engine's server list asked and answered for a game: `listed_query<kGame>()` over a `ListedGame` (protocol, kinds of match, own names) |
 | `gen3/channel.hpp/.cpp` | The channel: sequences, a client's qport, long messages in pieces, the mask (`Channel`, `channel_transmit`, `channel_process`) |
 | `gen3/server_message.hpp/.cpp`, `server_message_impl.hpp` | A server's message: game state, server commands, snapshots, downloads, what a client keeps (`ServerStream`), over the game's `Records` (entity and player state, their codecs); the templates are instantiated by the game in one file |
 | `gen3/packs.hpp/.cpp` | Packs told to clients: ids (MD4 words, `brush/md4.hpp`), the pure claim and judge, the system info's pairs, map pack aliases, a pack sent in blocks; the game's `PackGame` (own packs, program files, which reads count) |
 | `gen3/server_end.hpp/.cpp`, `server_end_impl.hpp` | A server end: the handshake and refusals, slots, the game state, commands until acknowledged, snapshots as deltas, the remote console, client messages into events; over the game `G` (records, move, protocol, seats, single-player type, own packs, keyed move codec), instantiated by the game in one file |
 | `gen3/serve.hpp`, `serve_impl.hpp` | A match served: the rules behind the server end, levels (settle frames, baselines, clients connected again, seated players back in), frames on the game's step, the rules' asks carried, each client's view by its eyes and the game's pick, restarts, a level resumed from a save (the game's optional `rules_restore` between the settle frames and the baselines, the clock's one jump, `ServeBegin::resumed`), the menu's pause and resting; over a CRTP derived type `D` that answers the rules' table of calls (`Serve<D, G, Text>`, `ServeView`, `serve_pair`), instantiated by the game in one file |
+| `gen3/server_settings.hpp/.cpp` | The settings a served match's owner keeps, over the game's `ServerDefaults` (its values, and `without`: the ones it has not): slots kept by a password, ping limits, rates, packs, masters; put to the server end each pass (`server_settings_apply`), and a typed line that names one (`setting_line`) |
+| `gen3/server_desk.hpp`, `map_line.hpp` | The console lines every served match answers alike (`server_line`: status, kick, say, info texts, killserver; `server_run_rcons`), the game's few answers in `ServerDesk`; the line that names a map, read and left to the game (`read_map_line`), and the rotation, moved only when asked |
+| `gen3/masters.hpp/.cpp`, `match_log.hpp/.cpp` | The masters looked up when named and told when it is time (`masters_beat`); the match log written to its file as it grows (`keep_match_log`) |
 | `gen3/spots.hpp` | A level's start spots: the walk over a class through the game's find (`each_of_class`) and whether a body's box on a spot meets a player (`space_spot_free`); the game keeps its own pick |
-| `gen3/push.hpp` | A mover's push: one part's move carrying riders and shoving bodies, put back when one will not give way, crushing, a pusher that carries only riders, a team that loses the frame (`push_part`, `push_team`), an optional search round a landing; the game keeps every place, the view's turn, the ground and what may be pushed |
+| `gen3/push.hpp` | A mover's push: one part's move carrying riders and shoving bodies, put back when one will not give way, crushing, a pusher that carries only riders, a team that loses the frame (`push_part`, `push_team`), an optional search round a landing, bodies tested by their capsule where the game says so (`capsule`: a rider on a floor that tilts); the game keeps every place, the view's turn, the ground and what may be pushed |
 | `gen3/client_end.hpp/.cpp`, `client_end_impl.hpp` | A client end: the handshake's steps, messages out with moves repeated, the server's stream in, events, a pack fetched, a recording of what it plays; over the same game `G` (plus its keyed move writer and the player's `command_time`), instantiated by the game in one file |
 | `gen3/run_ahead.hpp` | A client's own player run ahead of the server: unanswered moves replayed on the game's move with what it keeps beside the state (`RunAhead<G>`, `run_ahead_step`), misses glided away, a put taken at once, the snapshot's solids in the way and a lift that carries (`SolidWorld`, `solids_trace`, `solids_from`), events told once |
 | `gen3/space.hpp`, `space_impl.hpp` | The entity space: sectors, links (the box a predicting client reads), box queries, traces and contents through the map and the entities together; over a game `G` (its entity's link record, its trace, its marks), the map's half a `Collide` seam, instantiated by the game in one file |
@@ -74,8 +78,11 @@ record), never included.
 | `gen3/app/model_meshes.hpp/.cpp` | The drawn half (`ge_gen3_app`, with the GPU): models as CPU-built meshes of the classic picture: a model's look by its skin file, the mesh list, a model on a frame lit by the grid and the lights that move, in its fog, its level of detail, by the frame's eyes, the viewer's own body cut (`ModelLook`, `model_look`, `MeshList`, `ModelOnFrame`, `add_model`, `model_detail_level`, `FrameEyes`, `add_model_by_eye`, `OwnCut`) |
 | `gen3/demo_file.hpp/.cpp`, `demo_file_impl.hpp` | The client recording (`.dm_68`): blocks of server messages, the opening check, the reader into a game's server stream, the facts and their digest, the fixture writer (`DemoReader<Records>`, `demo_next`, `demo_facts`); a game instantiates the reader in one file |
 | `gen3/tv.hpp/.cpp`, `tv_impl.hpp` | A match's multi-view broadcast over a game's `G` (records, most players): keyframes, frames, the one-byte frame, who an entity is for, a player's view (`TvState<G>`, `tv_write_frame`, `tv_read`, `tv_view`); a game instantiates it in one file |
+| `gen3/serve_tv.hpp` | A served match (`serve.hpp`) broadcast: taken off the rules' calls (`serve_tv_capture`), written as frames and keyframes for the server core's `tv_frame` and `tv_keyframe` (`ServeTv<G>`), a player's live view, and the core's watch hooks (`tv_watch_hooks<G>`); the game adds `rules_state(n) const` and its `watch_place` |
+| `gen3/tv_demo.hpp`, `tv_demo_impl.hpp` | A broadcast to and from the program's own recording, over a game's traits `C` (title, file ending, where players' names are, its dedicated server, its scores line for an eye): `tv_from_demo`, `tv_to_demo`, `tv_demo_export` (one recording a player a level), `tv_demo_players`, and `TvEye<C>`, one eye of a growing stream (the window's `gen3_live_eye`, `games/shooters_edge/client/gen3_live_eye.hpp`) |
+| `gen3/tv_face.hpp`, `tv_face_impl.hpp` | A broadcast shown to the game's own clients: `TvFace<C>`, a server end with no rules behind it, each viewer following one player (fire for the next); `C` says the fire bit, how a followed state is marked, the lines left out and the chat line. Over it in the shell (`games/shooters_edge/net/`): `gen3_tv_relay.hpp` (a server's broadcast, a server of the game as a spectator, or a recording, delayed, to the face and our windows) and `gen3_tv_node.hpp` (`&gen3_tv_open<C>` in a module's row) |
 | `gen3/tv_wire.hpp/.cpp` | A TV node's match on the engine's TV wire: keyframe and frame blocks of the replay file version 2, the header naming the game and its level (`TvWire`, `tv_wire_keyframe`) |
-| `gen3/botmap.hpp/.cpp`, `botmap_space`, `botmap_areas`, `botmap_ways`, `botmap_movers`, `botmap_clusters` | The bot map built from any map file over a body record: the grown space, the areas, the ways (movers and blast jumps through the game's `BlastGear`: which items are worth one, the blast's reach), the clusters; the one a match plays on (shipped, kept by checksum, or built); a build on a thread of its own is stopped and followed by a `BotMapWatch` |
+| `gen3/botmap.hpp/.cpp`, `botmap_space`, `botmap_areas`, `botmap_ways`, `botmap_spots`, `botmap_movers`, `botmap_clusters` | The bot map built from any map file over a body record: the grown space, the areas, the ways (movers and blast jumps through the game's `BlastGear`: which items are worth one, the blast's reach), the clusters; the one a match plays on (shipped, kept by checksum, or built); a build on a thread of its own is stopped and followed by a `BotMapWatch` and keeps to half the machine's threads; the same bytes on any number of threads |
 | `gen3/contents.hpp` | This generation's brush contents bits (solid, liquids, clips, pads, bodies); a game names them as its own |
 | `gen3/client_message.hpp/.cpp` | A client's message: the head, reliable commands, the moves' key; moves through the game's keyed command codec (`write_client_moves`, `read_client_moves`, `move_key`) |
 | `gen3/delta.hpp/.cpp` | The delta codec: a record as the fields that changed, by a table the game hands in; lists of 16 (or 32-bit entries), keyed values, times, the change-vector form with a game's table of common vectors, and the entity and player frames round them (number, remove bit, body; fields, then the lists behind one bit) (`Field`, `write_fields`, `read_fields`, `write_vector_fields`, `ChangeVectors`, `EntityFrame`, `PlayerFrame`, `ListGroup`, `same_bits`) |
@@ -84,7 +91,8 @@ record), never included.
 ## A game on the kit
 
 A game links `ge_gen3` (and `ge_gen3_app` for its drawn half) and hands the kit its own numbers
-and records; the kit never includes the game. What a game hands in:
+and records; the kit never includes the game. The pattern (which half a piece is in, the forms a
+hand-in takes, the order, how to ask for a part) is `port-game` § 7. What a game hands in here:
 
 | Part | What the game hands in |
 | --- | --- |
@@ -94,7 +102,12 @@ and records; the kit never includes the game. What a game hands in:
 | The entity space | Its entity's link record and wire state (number, model, solid), its trace with `surface_flags`, its marks; the map half through the `Collide` seam |
 | The bot library and the bot map | Its body record (`BotSettings::body`), its move numbers (`AasPhysics`), its world each frame, its `BlastGear`; the contents bits named as its own |
 | Module hosting | Its own table of call numbers per module (rules, client game, menus); `ModuleCore` and `ScreenModule` answer the calls they share |
-| The browser's answers | Its heartbeat word; the master port stays the game's |
+| What a client is sent | Its flag bits and switches (`PickRules`, 0 for a bit it lacks) over a reader of its entities (`gen3/pick.hpp`) |
+| A body's move | Its rates, caps and boxes, and the order of its step; the pieces are `gen3/body_move.hpp`'s, each keeping its operand order (a reordered product moves a golden) |
+| A map's entities and scripts | Its field, class and drop-key tables and which key match it uses (`KeyCase`, `SpawnDrops`); its events, their match rule and its actions (`ScriptWords`) |
+| Figures | Which files make a character and what hangs on which tag; a `gen3::LodFind` (bytes by name) through which the kit and `kits/morph` read them |
+| Menus and HUD files | Its script words, settings and lists (`MenuHost`, `MenuWords`), its picture opener |
+| The browser's answers | Its heartbeat word, its own pairs in the short answer (`ServerConfig::info_more`), its `ListedGame`; the master and LAN ports stay the game's |
 | The served match | A type deriving from `Serve<D, G, Text>` that answers the rules' calls (`rules_start`, `rules_connect`, `rules_move`, the asks read and emptied, the world's entities and players, its info and system pairs, a slot's score and name), its transport (`serve_end`, `serve_admit`, `pump_in`, `pump_out`), its settings (`config.frame_ms`, seed, host name) and its `kPick`; seated players (bots, a campaign's characters) come back through `rejoin` and send commands as clients do |
 | A mover's push | A game value whose members keep its places (`body_at`, `body_push`, `body_put`), the view's turn, the ground, what may be pushed, the stop flag and the crush, and for a team the chain, each part's move, the frame lost and the blocked call (`gen3/push.hpp`; Quake III Arena's `Q3Pushes`) |
 | The ends on a socket with the native link | Nothing more than its end game: `Gen3Host<EG>` and `Gen3Join<EG>` (`games/shooters_edge/net/gen3_host.hpp`, the shell's, header-only) put the server and client ends on a transport, offer the link in the handshake and honour `sv_protocol`; the game keeps its own names as aliases (`using Q3Host = Gen3Host<Q3EndGame>`) |
@@ -111,8 +124,14 @@ files are the pattern: `q3/net/q3_server_message.cpp`, `q3_space.cpp`, `q3_brush
 A game whose releases differ on the wire (Return to Castle Wolfenstein's single player and
 multiplayer) keeps one set of records and one `Records` template over the release
 (`RtcwRecords<RtcwRelease::kSingle>`, `rtcw/server/rtcw_server_message.hpp`), each release
-instantiated in the same one file. Its tables are proved on the original's own recordings: every
-message read is written again byte for byte (`rewrite_server_message`; lesson of 2026-12-19).
+instantiated in the same one file. For the served match the
+instantiation stands at the END of the file, after the calls' definitions, and the rules are free
+functions over the game's own state, each call one line onto them; test it with a pipe transport at
+loopback, since a single player server answers only this machine. Its tables are proved on the original's own recordings: every
+message read is written again byte for byte (`rewrite_server_message`). The original records only
+with `g_synchronousClients 1`; hold the messages that read with `news.unchanged_sends == 0`, and only
+the bits our writer wrote (`w.bit`), since the last byte's unused bits are junk. Recordings stay out
+of the tree.
 A forward declaration of an aliased name (`struct Q3ServerStream;`) breaks: declare the kit
 template and the records struct, then the alias. A function that a seam points at by address
 from another file stays a plain function in the instantiating file and forwards to the template.
@@ -168,6 +187,11 @@ recordings) gets the difference in the kit, said in the format's own terms, neve
    moves down first, to the lowest GPL kit every user already links (MD4 went to `kits/brush`),
    with its own test and the kit's `PLUGINS` line updated. A forward declaration of a kit type
    inside another namespace declares nothing: open `namespace ge::gen3 { ... }` above it.
-7. Rerun `cmake --preset debug` after adding kit files, and `node tools/similarity.mjs tree`
+7. What differs between two games becomes data: a table, a record, a switch. Ask first which match a
+   helper uses (first or last, case or not) and in what order a walk tests. A frame over raw words
+   lets `to` be `from`. A test never asserts a width in bits: whole bytes are prefix codes.
+8. A part no game of ours uses yet, built from the clean room's answers, gets a fixture lab whose
+   table shows each step with its time (`gen3-script`), before the game moves onto it.
+9. Rerun `cmake --preset debug` after adding kit files, and `node tools/similarity.mjs tree`
    after writing a kit test: a GPL test that checks the same cases as an MPL one fails CI's
    `gpl-tree`.

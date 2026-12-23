@@ -36,11 +36,18 @@ bool unpaced(const ServerEnd<G>& end, const ServerSlot<G>& slot) {
   return end.config.lan_force_rate && on_own_network(slot.address);
 }
 
+// Whether a pack going down to `slot` has a ceiling of its own.
+template <class G>
+bool by_download_rate(const ServerEnd<G>& end, const ServerSlot<G>& slot) {
+  return end.config.download_rate > 0 && !slot.sending.name.empty();
+}
+
 template <class G>
 int32_t rate_ms(const ServerEnd<G>& end, const ServerSlot<G>& slot, size_t bytes) {
   if (unpaced(end, slot)) return 0;
   int32_t rate = slot.rate;
-  if (end.config.max_rate > 0) rate = std::min(rate, std::max(1000, end.config.max_rate));
+  const int32_t most = by_download_rate(end, slot) ? end.config.download_rate : end.config.max_rate;
+  if (most > 0) rate = std::min(rate, std::max(1000, most));
   return int32_t((std::min(bytes, kRateMostBytes) + kRateHeaderBytes) * 1000 / size_t(rate));
 }
 
@@ -128,7 +135,10 @@ void transmit(ServerEnd<G>& end, ServerSlot<G>& slot, std::span<const uint8_t> m
   }
   int32_t wait = rate_ms(end, slot, message.size());
   slot.rate_delayed = wait >= slot.snapshot_ms;
-  if (!slot.rate_delayed) wait = unpaced(end, slot) ? 0 : slot.snapshot_ms;
+  if (unpaced(end, slot))
+    wait = 0;
+  else if (!slot.rate_delayed && !by_download_rate(end, slot))
+    wait = slot.snapshot_ms;
   // A loading client's empty snapshots come a second apart, unless a pack rides them.
   if (slot.state != SlotState::active && slot.sending.name.empty())
     wait = std::max(wait, kIdleSnapshotMs);
@@ -683,6 +693,8 @@ void server_restart(ServerEnd<G>& end, int32_t server_id) {
 template <class G>
 BrowseFacts server_browse_facts(const ServerEnd<G>& end) {
   BrowseFacts facts;
+  facts.protocol = G::kProtocol;
+  facts.more = end.config.info_more;
   facts.server_info = end.game.strings[kCsServerInfo];
   facts.host_name = packet_info_value(facts.server_info, "sv_hostname");
   facts.map = packet_info_value(facts.server_info, "mapname");

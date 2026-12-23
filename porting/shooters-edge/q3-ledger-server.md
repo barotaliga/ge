@@ -54,10 +54,10 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | `cvar.sv_showloss` | `sv_showloss 0` | Debug: prints loss per client | not-taken | our design: nothing reads it in the reference either; ours: `showdrop` |
 | `cvar.sv_padpackets` | `sv_padPackets 0` | Debug: empty operations added to every snapshot to test rates | done | kits/gen3/server_end_impl.hpp (`pad_packets`) |
 | `cvar.sv_killserver` | `sv_killserver 0` | Set to 1 (by the menu) the server shuts down at its next frame with `Server was killed.` | done | games/shooters_edge/q3/net/q3_dedicated.cpp; ours: everyone is let go with `Server was killed.` and the server stays up on its map (a server of ours always holds one) |
-| `cvar.sv_mapchecksum` | `sv_mapChecksum ""` (R) | The loaded map's checksum | done | games/shooters_edge/q3/net/q3_dedicated.cpp (`told_state`) |
+| `cvar.sv_mapchecksum` | `sv_mapChecksum ""` (R) | The loaded map's checksum | done | games/shooters_edge/q3/net/q3_dedicated.cpp (told by `kits/gen3/server_settings.cpp`) |
 | `cvar.sv_lanforcerate` | `sv_lanForceRate 1` (A) | LAN clients get rate 99999 and a snapshot every frame | done | `games/shooters_edge/q3/net/q3_dedicated.cpp`, `kits/gen3/server_end_impl.hpp` (`unpaced`) |
 | `cvar.sv_strictauth` | `sv_strictAuth 1` (A) | Passed to the CD key service with each challenge | not-taken | our design: no CD key; accounts by tickets and login codes (docs/accounts.md) |
-| `cvar.sv_running` | `sv_running 0` (R) | 1 while a server runs | done | games/shooters_edge/q3/net/q3_dedicated.cpp (`told_state`) |
+| `cvar.sv_running` | `sv_running 0` (R) | 1 while a server runs | done | games/shooters_edge/q3/net/q3_dedicated.cpp (told by `kits/gen3/server_settings.cpp`) |
 | `cvar.sv_paused` | `sv_paused 0` (R) | 1 while a local game with one client is paused | done | games/shooters_edge/q3/net/q3_dedicated.cpp: 1 while the match stands under the menu of the one person in, who plays on this machine (`Q3Serve::paused`) |
 | `cvar.dedicated` | `dedicated 0` (L; 1 R in the dedicated program) | 0 a client, 1 a LAN server, 2 a server that beats to masters | not-taken | our design: sesv is the dedicated program and `sv_visibility lan\|invite\|listed` says who finds it (docs/servers.md) |
 | `cvar.fs_game.sv` | `fs_game ""` (I Y) | The mod folder, told to clients so they switch to it | done | games/shooters_edge/q3/net/q3_dedicated.cpp (the top of `--mod`/`sv_mod`'s folders), told in games/shooters_edge/q3/net/q3_serve.cpp |
@@ -113,7 +113,7 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | `cmd.systeminfo` | `systeminfo` | Prints `System info settings:` and every system info key | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` |
 | `cmd.dumpuser` | `dumpuser <player name>` | Prints a player's whole user info under `userinfo`; `Usage: info <userid>` | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (our own words when no one has the name) |
 | `cmd.heartbeat` | `heartbeat` | Beats to the masters now | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` |
-| `cmd.killserver` | `killserver` | Shuts the server down, clients told `killserver` | done | games/shooters_edge/q3/net/q3_dedicated.cpp (`empty_server`); ours: the server stays up on its map, empty |
+| `cmd.killserver` | `killserver` | Shuts the server down, clients told `killserver` | done | games/shooters_edge/q3/net/q3_dedicated.cpp (`kits/gen3/server_desk.hpp`); ours: the server stays up on its map, empty |
 | `cmd.sectorlist` | `sectorlist` | Debug: counts the entities in each sector of the world | not-taken | our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
 | `cmd.say` | `say <text>` (dedicated only) | A chat line to everyone from `console:` | done | the dedicated console sends `chat "console: <text>"` to everyone; nothing said, nothing sent (games/shooters_edge/q3/net/q3_dedicated.cpp) |
 | `cmd.game-console` | any other word | Offered to the game module first; taken there it never reaches the console's own commands | done | games/shooters_edge/q3/net/q3_dedicated.cpp (the rules' words: entitylist, forceteam, addip, removeip, listip, say) |
@@ -232,8 +232,8 @@ Each is four 0xFF bytes and plain text. `getservers`, `getserversResponse` and `
 | `oob.ipauthorize` | `ipAuthorize <challenge> <accept\|demo\|unknown\|deny> [reason]` (CD key service to server) | The answer: accept sends the challenge, the others a refusal | not-taken | our design: no CD key |
 | `oob.banuser` | `banUser <ip>` (server to the CD key service) | Reports an address as banned | not-taken | our design: no CD key service; our own ban list (engine/server/bans.hpp) |
 | `oob.keyauthorize` | `getKeyAuthorize` / `keyAuthorize` (client and the CD key service) | The client's half of the key check | not-taken | our design: no CD key |
-| `oob.getservers` | `getservers <protocol> [empty] [full]` (browser to master) | Asks a master for its list | done | games/shooters_edge/q3/net/q3_list.cpp |
-| `oob.getserversresponse` | `getserversResponse` and packed addresses (master to browser) | The master's list, six bytes a server between `\` marks | done | games/shooters_edge/q3/net/q3_list.cpp |
+| `oob.getservers` | `getservers <protocol> [empty] [full]` (browser to master) | Asks a master for its list | done | kits/gen3/server_list.cpp |
+| `oob.getserversresponse` | `getserversResponse` and packed addresses (master to browser) | The master's list, six bytes a server between `\` marks | done | kits/gen3/server_list.cpp |
 | `oob.unknown` | any other word | Ignored (a developer print: `bad connectionless packet`) | done | kits/gen3/server_end_impl.hpp |
 
 ## Server-to-client message kinds and the server's own commands

@@ -16,6 +16,7 @@
 
 #include "console/console.hpp"
 #include "shooters_edge/menu/controls_page.hpp"
+#include "shooters_edge/rtcw/menu/rtcw_host_page.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_look.hpp"
 
 namespace shooters_edge::menu {
@@ -71,6 +72,11 @@ constexpr Control kKeys[] = {
     {"savegame quicksave", "Quicksave", "Misc"},
     {"loadgame quicksave", "Quickload", "Misc"},
     {"kill", "Cyanide", "Misc"},
+    {"+dropweapon", "Drop Weapon", "Match"},
+    {"OpenLimboMenu", "Side and Class", "Match"},
+    {"mp_QuickMessage", "Quick Message", "Match"},
+    {"vote yes", "Vote Yes", "Match"},
+    {"vote no", "Vote No", "Match"},
 };
 
 constexpr Choice kHints[] = {
@@ -81,9 +87,6 @@ constexpr Choice kAutoswitch[] = {{"OFF", "0"},           {"ALWAYS", "1"},
                                   {"IF NEW", "2"},        {"IF BETTER", "3"},
                                   {"NEW OR BETTER", "4"}, {"NEW AND BETTER", "5"}};
 constexpr Choice kWheelZoom[] = {{"OFF", "0"}, {"ON", "1"}, {"REVERSED", "2"}};
-
-constexpr Choice kMatchTypes[] = {
-    {"OBJECTIVE", "5"}, {"STOPWATCH", "6"}, {"CHECKPOINT", "7"}, {"CAPTURE & HOLD", "8"}};
 
 constexpr Entry kRows[] = {
     {.page = "main",
@@ -162,6 +165,16 @@ constexpr Entry kRows[] = {
      .target = Target::client,
      .choices = kHints},
     {.page = "view",
+     .id = "cg_drawCrosshair",
+     .text = "CROSSHAIR",
+     .kind = ItemKind::slider,
+     .hint = "One of the game's ten marks; none at the left.",
+     .needs = "cg_drawCrosshair",
+     .target = Target::client,
+     .min = 0,
+     .max = 10,
+     .step = 1},
+    {.page = "view",
      .id = "cg_crosshairSize",
      .text = "CROSSHAIR SIZE",
      .kind = ItemKind::choice,
@@ -227,7 +240,7 @@ constexpr Entry kRows[] = {
      .text = "GAME TYPE",
      .kind = ItemKind::choice,
      .hint = "How the match is won.",
-     .choices = kMatchTypes},
+     .choices = kRtcwMatchTypes},
     {.page = "vote", .id = "ask_type", .text = "VOTE FOR THIS TYPE", .closes = true},
     {.page = "vote",
      .id = "restart",
@@ -279,7 +292,8 @@ constexpr Entry kViewDoor{.page = "options",
 // A shared row with no place here: the root's own, the status bars and the renderer the older games
 // choose between.
 bool left_out(const Entry& e) {
-  return e.page == "main" || e.page == "single" || e.id.starts_with("hud_") || e.id == "vid_ref";
+  return e.page == "main" || e.page == "single" || e.page == "host" || e.id.starts_with("hud_") ||
+         e.id == "vid_ref";
 }
 
 // The strip's first two words are a match's or the campaign's.
@@ -350,6 +364,7 @@ void fill_vote(const Host& host, ge::ui::Page& page) {
 void fill(const Host& host, ge::ui::Page& page) {
   if (page.id == "game" && host.reading) fill_strip(host, page);
   if (page.id == "vote" && host.reading) fill_vote(host, page);
+  if (page.id == kRtcwHostPage && host.reading) rtcw_fill_host_page(host, page);
 }
 
 // What a vote's button asks for, "" when nothing is chosen. A player is voted out by his number, as
@@ -361,20 +376,23 @@ std::string vote_line(const ge::ui::Page& page, std::string_view button) {
   };
   if (button == "ask_type")
     return "g_gametype " +
-           std::string(kMatchTypes[std::min(chosen("type"), std::size(kMatchTypes) - 1)].value);
+           std::string(
+               kRtcwMatchTypes[std::min(chosen("type"), std::size(kRtcwMatchTypes) - 1)].value);
   const std::vector<RtcwMenuNow::Player>& players = rtcw_menu_now().players;
   const size_t who = chosen("who");
   return who < players.size() ? "clientkick " + std::to_string(players[who].client) : std::string();
 }
 
 bool act(const Host& host, ge::ui::Menu& menu, const ge::ui::MenuEvent& e) {
+  const bool start =
+      e.kind == ge::ui::EventKind::activated && e.page == kRtcwHostPage && e.item == "start";
   const bool vote = e.kind == ge::ui::EventKind::activated && e.page == "vote" &&
                     (e.item == "ask_kick" || e.item == "ask_type");
-  if (!vote) return false;
   const ge::ui::Page* page = menu.page(e.page);
-  const std::string line = page != nullptr ? vote_line(*page, e.item) : std::string();
+  if ((!vote && !start) || page == nullptr) return false;
+  const std::string line = vote ? vote_line(*page, e.item) : rtcw_host_line(*page);
   if (line.empty() || host.console == nullptr) return true;
-  host.console->execute("cmd callvote " + line);
+  host.console->execute(vote ? "cmd callvote " + line : line);
   menu.close();
   return true;
 }
@@ -401,14 +419,17 @@ const MenuTable& rtcw_menu() {
     out.push_back({"game", ""});
     out.push_back({"view", "VIEW OPTIONS"});
     out.push_back({"vote", "CALL VOTE"});
+    out.push_back({kRtcwHostPage, "NEW GAME"});
     out.push_back({"leave", "EXIT"});
     return out;
   }();
   static const std::vector<Entry> rows = [] {
     std::vector<Entry> out(std::begin(kRows), std::end(kRows));
+    out.insert(out.end(), rtcw_host_rows().begin(), rtcw_host_rows().end());
     for (const Entry& e : shared.entries)
       if (!left_out(e)) {
         out.push_back(e);
+        if (e.page == "multi" && e.id == "host") out.back().opens = kRtcwHostPage;
         if (e.page == "options" && e.id == "video") out.push_back(kViewDoor);
       }
     return out;

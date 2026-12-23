@@ -8,9 +8,11 @@
 #include "shooters_edge/rtcw/net/rtcw_serve.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 #include "gen3/serve_impl.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_settings.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
 #include "shooters_edge/rtcw/server/rtcw_opening.hpp"
@@ -27,7 +29,15 @@ template <RtcwRelease R>
 void RtcwServe<R>::rules_start(bool restart, uint32_t seed, const std::string& /*server_info*/) {
   if (!restart) rules.rounds = {};
   if (this->config.settings) sv::rtcw_match_settings_start(*this->config.settings, settings_told);
+  const std::vector<std::string> before = std::exchange(rules.texts, {});
   sv::rtcw_rules_start(rules, this->entities, collide, this->time, seed);
+  // Without the rules' own name here the original release's client leaves as it loads.
+  constexpr int32_t kTextRules = 12;
+  if (!rules.game.single()) sv::rtcw_set_text(rules, kTextRules, "RTCW-MP");
+  if (!restart) return;
+  // The players stay: they are told what the level said before and says no more or otherwise.
+  for (size_t n = 0; n < std::min(before.size(), rules.texts.size()); ++n)
+    if (before[n] != rules.texts[n]) rules.texts_changed.push_back(int32_t(n));
 }
 template <RtcwRelease R>
 void RtcwServe<R>::rules_end() {
@@ -48,7 +58,16 @@ void RtcwServe<R>::rules_frame(int32_t level_ms) {
     saves.push_back(std::move(s));
   }
   // A round whose end has been shown makes room for the next, on the same map; a warmup's end too.
-  if (rules.match.round.over && this->restart_at == 0) this->restart_at = level_ms;
+  if (rules.match.round.over && this->restart_at == 0) {
+    // A stopwatch's first half is followed by its second on the same map, whatever comes after.
+    const bool done = rules.match.round.shown_ms != 0 && !rules.rounds.second;
+    if (goes_on && done) {
+      goes_on = false;
+      rules.console.emplace_back("vstr nextmap");
+    } else {
+      this->restart_at = level_ms;
+    }
+  }
   if (!bots) return;
   std::vector<sv::RtcwBotCommand> thought;
   sv::rtcw_match_bots_think(rules, *bots, thought);
@@ -69,6 +88,10 @@ void RtcwServe<R>::rules_forget(int slot) {
 }
 template <RtcwRelease R>
 std::string RtcwServe<R>::rules_connect(int slot, std::string info, bool first) {
+  if (first && !this->config.password.empty() &&
+      !ge::gen3::this_machine(host.end.slots[size_t(slot)].address) &&
+      ge::gen3::packet_info_value(info, "password") != this->config.password)
+    return "This server asks for a password. Set yours to the one its players use, and join again.";
   return sv::rtcw_rules_connect(rules, slot, std::move(info), first);
 }
 template <RtcwRelease R>
@@ -95,11 +118,12 @@ template <RtcwRelease R>
 void RtcwServe<R>::rules_move(int slot, const gc::RtcwCommand& cmd,
                               std::vector<ge::replay::PlayerCommand>& kept) {
   const int32_t before = rules.seats[size_t(slot)].last.server_time;
+  const int32_t events = rules.game.clients[size_t(slot)].event_sequence;
   sv::rtcw_rules_move(rules, slot, cmd);
   ge::replay::PlayerCommand c;
   c.player = uint32_t(slot);
   c.msec = before <= 0 ? 0u : uint32_t(std::clamp(cmd.server_time - before, 0, 1000));
-  c.buttons = cmd.buttons;
+  c.buttons = cmd.buttons | uint32_t(cmd.weapon_buttons) << 8;
   for (int k = 0; k < 3; ++k) c.view[k] = float(cmd.angles[k] & 65535) * 360.0f / 65536.0f;
   c.move[0] = cmd.forward_move;
   c.move[1] = cmd.right_move;
@@ -107,6 +131,7 @@ void RtcwServe<R>::rules_move(int slot, const gc::RtcwCommand& cmd,
   c.select = cmd.weapon;
   const int32_t weapon = rules.game.clients[size_t(slot)].weapon;
   c.weapon = weapon > 0 ? uint32_t(weapon) : 0u;
+  if (sv::rtcw_fired_since(rules, slot, events)) c.fired = c.weapon;
   kept.push_back(c);
 }
 
@@ -181,6 +206,16 @@ void RtcwServe<R>::rules_info_pairs(std::string& info) const {
   serve_pair(info, "protocol", std::to_string(gc::rtcw_protocol(R)));
   serve_pair(info, "g_gameskill", std::to_string(rules.set.skill));
   if (this->config.settings) sv::rtcw_match_settings_show(*this->config.settings, info);
+  // The clock and the waves are the map's own where its script sets them: what is played counts.
+  if (this->running && !rules.game.single()) {
+    const double minutes = rules.match.round.limit_minutes;
+    const bool whole = minutes == std::floor(minutes);
+    ge::gen3::packet_info_set(info, "timelimit",
+                              whole ? std::to_string(int64_t(minutes)) : std::to_string(minutes));
+    ge::gen3::packet_info_set(info, "g_redlimbotime", std::to_string(rules.match.wave_ms[0]));
+    ge::gen3::packet_info_set(info, "g_bluelimbotime", std::to_string(rules.match.wave_ms[1]));
+  }
+  if (!this->config.password.empty()) serve_pair(info, "g_needpass", "1");
   serve_pair(info, "gamename", "main");
   serve_pair(info, "status", sv::phase_status(this->serve_phase()));
 }
@@ -264,6 +299,16 @@ int rtcw_serve_bot_joins(RtcwServe<R>& serve, const sv::RtcwBotJoin& how) {
     return slot;
   }
   return -1;
+}
+
+bool rtcw_serve_bot_leaves(RtcwMpServe& serve, int slot) {
+  if (!serve.bots || slot < 0 || size_t(slot) >= serve.bots->all.size() ||
+      !serve.bots->all[size_t(slot)].in)
+    return false;
+  serve.bots->all[size_t(slot)] = {};
+  serve.rules_gone(slot);
+  serve.host.end.bots &= ~(uint64_t{1} << slot);
+  return true;
 }
 
 template void rtcw_serve_bot_map(RtcwSpServe&, std::unique_ptr<ge::gen3::Aas>);

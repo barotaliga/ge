@@ -53,6 +53,7 @@
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effects.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/rtcw/client/rtcw_sky_haze.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
@@ -114,6 +115,7 @@ struct Staged {
   bool stands = false;
   int32_t weapon = 0;
   size_t lead_in = kLeadIn;
+  bool signs = false;  // over everyone's head, each its own
 };
 
 struct Level {
@@ -301,6 +303,12 @@ void keep_scene(Level& level) {
   if (level.scenes.size() >= level.kept) level.scenes.erase(level.scenes.begin());
   level.scenes.emplace_back();
   cl::rtcw_scene(level.book, in, &level.scenes.back());
+  if (!level.staged.signs) return;
+  constexpr float kOverHead = 48;
+  for (const cl::RtcwSceneFigure& f : level.scenes.back().figures)
+    level.scenes.back().signs.push_back(
+        {f.entity, cl::kRtcwSignPictures[size_t(f.entity) % cl::kRtcwSignPictures.size()],
+         kOverHead});
 }
 
 // The characters among `names` (a comma between) are up from the start, not asleep.
@@ -624,7 +632,8 @@ void run(gl::Lab& lab) {
            {lab.arg("use"), lab.arg("break"), int32_t(lab.arg_num("broken-for") * 1000),
             lab.arg("spot"), int(lab.arg_num("firing")), int(lab.arg_num("burning")),
             int(lab.arg_num("calling")), lab.arg_num("stands") != 0, int32_t(lab.arg_num("holds")),
-            std::max(kLeadIn, size_t(lab.arg_num("lead-in") * 1000) / size_t(kStepMs))});
+            std::max(kLeadIn, size_t(lab.arg_num("lead-in") * 1000) / size_t(kStepMs)),
+            lab.arg_num("signs") != 0});
   if (!level.fault.empty() || level.scenes.empty()) {
     lab.fail("se-rtcw-level: " + name + " did not play: " + level.fault,
              "next: run the rtcw-levels lab on the map alone");
@@ -668,8 +677,7 @@ void run(gl::Lab& lab) {
   const content::MaterialSet set = content::open_materials(files, options, name);
   const cl::RtcwMapFogs fogs = cl::rtcw_map_fogs(map->bsp.map, set.book);
   ge::brush::app::FrameFog fog =
-      cl::rtcw_frame_fog(gc::rtcw_map_fog(fogs.air).fog, ge::brush::app::distance_fog(fogs.sky),
-                         level.rules->set.release);
+      cl::rtcw_frame_fog(gc::rtcw_map_fog(fogs.air).fog, ge::brush::app::distance_fog(fogs.sky));
   fog.scene = cl::rtcw_sky_scene(map->bsp.map);
 
   const std::string looks = lab.arg("looks");
@@ -704,7 +712,13 @@ void run(gl::Lab& lab) {
     }
     const auto draw = [&](const Eye& eye, const cl::RtcwScene& scene) {
       cl::FxFrame fx;
-      fx.distance_fog = &fog;
+      ge::brush::app::FrameFog now = fog;
+      cl::RtcwHazeEye from{.fov_x = eye.view.fov_x, .fov_y = eye.view.fov_y};
+      std::copy_n(eye.view.eye, 3, from.at);
+      from.angles[0] = eye.view.pitch, from.angles[1] = eye.view.yaw;
+      from.angles[2] = eye.view.roll;
+      cl::rtcw_haze_clouds(map->bsp.map, from, now);
+      fx.distance_fog = &now;
       fx.scene = &scene;
       for (const cl::RtcwSceneBrush& b : scene.brushes) {
         cl::Placed p;
@@ -786,6 +800,7 @@ const gl::LabSpec kSpec{
         {"hand", "0", "the weapon the player's own eye and the one at --spot see in hand, firing"},
         {"holds", "0", "the weapon --firing fires (0: what a monster has of its own)"},
         {"burning", "0", "N: client N is drawn on fire"},
+        {"signs", "0", "1: a sign hangs over everyone's head, each its own"},
         {"calling", "0", "N: client N, a zombie or Helga, sends its spirits after the player"},
         {"stands", "0", "1: the player stands at --spot, unhurt, for what hunts them to come"},
         {"looks", "both", "both | classic | modern"},

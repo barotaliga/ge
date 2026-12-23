@@ -233,6 +233,10 @@ void level_waits(DemoState&, Play& p, const Words&) {
   rtcw_music_tell(p.music, RtcwMusicWord::Kind::words, kBeginSound, p.time_ms);
 }
 
+void view_rocks(DemoState&, Play& p, const Words& w) {
+  rtcw_eye_rock(p.eye, g3::read_float(word(w, 1)), p.rng, p.time_ms);
+}
+
 void nothing(DemoState&, Play&, const Words&) {}
 
 struct Answer {
@@ -252,6 +256,7 @@ constexpr Answer kAnswers[] = {
     {"oid", objective_told},
     {"startCam", camera_starts},
     {"stopCam", camera_stops},
+    {"shake", view_rocks},
     {"rockandroll", level_waits},
     // The scoreboard's and the connection's, and the player's own speed asked for.
     {"mvspd", nothing},
@@ -348,12 +353,15 @@ void new_level(Demo& d, Play& p, const std::vector<std::string>& strings,
   // What a player keeps through a level: the packs' files, the release. All else begins again.
   p.long_string.clear();
   p.texts = std::make_shared<const std::vector<std::string>>(strings);
+  constexpr size_t kGreeting = 4;
+  greeted(g3::packet_info_value(strings[size_t(kTextServer)], "mapname"), strings[kGreeting]);
   p.seen.fill({});
   p.own_read = false;
   p.own = {};
   p.keep = {};
   p.eye = {};
   p.shot_ms = 0;
+  p.run_on = {};
   p.camera = {};
   p.asked = {};
   p.hud = {};
@@ -385,7 +393,7 @@ void new_level(Demo& d, Play& p, const std::vector<std::string>& strings,
   for (const int32_t n :
        {kTextServer, kTextTitle, kTextMusic, kTextFade, kTextMusicNext, kTextExit})
     if (!text_of(p, n).empty()) text_told(s, p, text_at(p, n));
-  s.entities.assign(size_t(gc::kRtcwMaxEntities), {});
+  s.entities.assign(size_t(gc::kRtcwMaxEntities) + kRtcwGunLoops, {});
   s.players.assign(kSlots, {});
   s.player = client;
   s.intermission = false;

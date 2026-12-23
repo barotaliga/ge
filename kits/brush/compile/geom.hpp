@@ -61,6 +61,9 @@ Winding base_winding(const PlaneD& p);
 void split_winding(const Winding& w, const PlaneD& p, double eps, Winding* front, Winding* back);
 // `w` with the part in front of `p` cut away (what is behind `p` stays).
 Winding clip_behind(const Winding& w, const PlaneD& p, double eps = kOnEps);
+// The same cut on `w` itself, for a loop of cuts that keeps its buffers (`spare` is overwritten);
+// false when nothing is left.
+bool clip_in_place(Winding* w, const PlaneD& p, double eps, Winding* spare);
 Winding reversed(const Winding& w);
 double area(const Winding& w);
 V3 centre(const Winding& w);

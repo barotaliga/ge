@@ -65,6 +65,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_devices.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_doors.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_dressing.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_fires.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_furniture.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_items.hpp"
@@ -109,6 +110,10 @@ struct RtcwRulesSettings {
   // be complained of before it is removed, and the line that changes the map (empty: none).
   int32_t votes_allowed = 255, most_complaints = 3;
   std::string next_map;
+  // Chat (rtcw_match_talk.hpp): how many voice lines a player may call in half a minute, and
+  // whether the server's log keeps what is said.
+  int32_t voice_calls = 4;
+  bool keeps_talk = false;
   // How long each class's charge bar takes to fill.
   int32_t soldier_charge_ms = 20000, medic_charge_ms = 45000, engineer_charge_ms = 30000,
           lieutenant_charge_ms = 40000;
@@ -205,6 +210,9 @@ struct RtcwGameRules {
   // campaign fills `campaign.cast_commands`; the frame runs them through the player's move).
   std::array<gc::RtcwMoveKeep, kRtcwGameClients> cast_keep{};
   std::array<gc::RtcwCommand, kRtcwGameClients> cast_last{};
+  // How unsteady each player's aim was as its last move began: a shot goes by this, its own kick
+  // unsettles only the next.
+  std::array<int32_t, kRtcwGameClients> aim_was{};
   // The campaign's cast each slot's move state belongs to: a slot seated anew starts afresh.
   std::array<int32_t, kRtcwGameClients> cast_owner = [] {
     std::array<int32_t, kRtcwGameClients> none{};
@@ -230,7 +238,8 @@ struct RtcwGameRules {
   // Single player: what each client's body took this frame, and the events told at places.
   std::array<RtcwWounds, kRtcwGameClients> wounds{};
   std::array<RtcwPeril, kRtcwGameClients> perils{};  // single player: fire, air and depth
-  std::vector<RtcwCrush> crushed;                    // single player: by the movers of this frame
+  RtcwFires fires;                 // single player: the flames in the air and whom they met
+  std::vector<RtcwCrush> crushed;  // single player: by the movers of this frame
   std::vector<RtcwTold> told;
   std::vector<int32_t> speaking;  // things that are no body and said something, until hushed
   std::vector<RtcwMissileInAir> missiles;  // single player: the charges thrown and launched
@@ -257,6 +266,9 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms);
 // Single player, within the frame: each character's command the campaign made this frame
 // (`campaign.cast_fresh`) run through the player move, its entity linked where it ends.
 void rtcw_rules_run_casts(RtcwGameRules& r);
+// A player's name as everyone reads it: at most 35 letters, none of them black, no spaces before it
+// and at most three together; one with no letters is "UnnamedPlayer".
+std::string rtcw_seemly_name(std::string_view asked);
 // "" lets the client in; else why not, in a player's words.
 std::string rtcw_rules_connect(RtcwGameRules& r, int slot, std::string info, bool first);
 void rtcw_rules_begin(RtcwGameRules& r, int slot);

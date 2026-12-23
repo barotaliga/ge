@@ -3,7 +3,7 @@
 // asks, and the values kept when another game is loaded.
 //
 // ge:summary Tests the shared scr_draw2d and scr_timegraph cvars, the graph and the HUD's 2D switch
-// ge:keywords view_rect view_box viewsize
+// ge:keywords view_rect view_box viewsize draw_view_border
 // ge:keywords scr_draw2d scr_timegraph r_timegraph scr_debuggraph draw_hud_2d
 // ge:skill ui
 #include "shooters_edge/client/screen_2d.hpp"
@@ -93,4 +93,29 @@ TEST(the_view_goes_in_the_part_of_the_screen_a_page_asks_for_and_else_in_viewsiz
   // Wholly outside it: none asked for.
   const cl::ViewRect lost = cl::view_rect(800, 600, 100, {801, 0, page.w, page.h});
   CHECK(lost.x == 0 && lost.w == all.w && lost.h == all.h);
+}
+
+TEST(the_border_round_a_smaller_view_is_tiled_once_and_never_over_it) {
+  constexpr int kWide = 200, kHigh = 150;
+  const cl::ViewRect view = cl::view_rect(kWide, kHigh, 40);
+  // The picture has two texels a pixel of its 64 pixel tile.
+  const ge::ui::Image tile = ge::ui::make_image(128, 128, {1, 1, 1, 1});
+  ge::ui::DrawList dl;
+  dl.begin(kWide, kHigh);
+  CHECK(!cl::draw_view_border(dl, nullptr, 64, 64, view, kWide, kHigh));
+  CHECK(!cl::draw_view_border(dl, &tile, 64, 64, cl::view_rect(kWide, kHigh, 100), kWide, kHigh));
+  CHECK(dl.cmds().empty());
+  CHECK(cl::draw_view_border(dl, &tile, 64, 64, view, kWide, kHigh));
+  float area = 0;
+  for (const auto& cmd : dl.cmds()) {
+    const ge::ui::Box& b = cmd.box;
+    area += b.rect.w * b.rect.h;
+    CHECK(b.rect.x >= float(view.x + view.w) || b.rect.x + b.rect.w <= float(view.x) ||
+          b.rect.y >= float(view.y + view.h) || b.rect.y + b.rect.h <= float(view.y));
+    // Every tile starts from the screen's corner, whatever band it is cut to.
+    const int col = int(b.rect.x) / 64, row = int(b.rect.y) / 64;
+    CHECK(b.uv.x == (b.rect.x - float(col * 64)) * 2 && b.uv.y == (b.rect.y - float(row * 64)) * 2);
+    CHECK(b.uv.x + b.uv.w <= 128 && b.uv.y + b.uv.h <= 128);
+  }
+  CHECK_MSG(area == float(kWide * kHigh - view.w * view.h), std::to_string(area));
 }

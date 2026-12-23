@@ -38,6 +38,7 @@
 #include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_where.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_server_message.hpp"
@@ -171,7 +172,9 @@ struct RtcwPushes {
   }
   int32_t clip_mask(const RtcwEnt& e) const {
     if (!client(e)) return gc::kRtcwMaskSolid;
-    return ps(e).stats[gc::kRtcwStatHealth] > 0 ? gc::kRtcwMaskPlayerSolid : gc::kRtcwMaskDeadSolid;
+    if (ps(e).stats[gc::kRtcwStatHealth] > 0) return gc::kRtcwMaskPlayerSolid;
+    // The campaign's dead stop no door and no lift: nothing holds them, so they are never stuck.
+    return r.game.single() ? 0 : gc::kRtcwMaskDeadSolid;
   }
   int32_t ground_of(const RtcwEnt& e) const {
     return client(e) ? ps(e).ground_entity : e.s.ground_entity;
@@ -213,6 +216,29 @@ struct RtcwPushes {
     rtcw_door_blocked(r.door_parts, r.game.ents.data(), lead.s.number, r.game.level_time);
   }
 };
+
+}  // namespace
+}  // namespace shooters_edge::server
+
+namespace ge::gen3::push_detail {
+
+// The game's own word on a stuck body, in place of the kit's box: a client's is the capsule, whose
+// round foot a floor that tilts under him does not dig into (docs/goals/M77ca.md).
+template <>
+bool stuck(Push<shooters_edge::server::RtcwSpaceGame, shooters_edge::server::RtcwPushes>& push,
+           const shooters_edge::server::RtcwEnt& e) {
+  const auto trace = push.game.client(e) ? space_trace_capsule<shooters_edge::server::RtcwSpaceGame>
+                                         : space_trace<shooters_edge::server::RtcwSpaceGame>;
+  const sh::Vec3f at = push.game.body_at(e);
+  return trace(push.space, push.ents, at, e.r.mins, e.r.maxs, at, e.s.number,
+               push.game.clip_mask(e))
+      .start_solid;
+}
+
+}  // namespace ge::gen3::push_detail
+
+namespace shooters_edge::server {
+namespace {
 
 // Movers on a path (a script's gotomarker, a door) move to where the path is now, carrying their
 // riders and shoving what is in their way; one that is blocked loses the frame.
@@ -352,12 +378,12 @@ void hear_move(RtcwGameRules& r, int slot, int32_t events_before, int32_t button
 // A door used by `user` in `manner`, with what the characters hear of it: a swinging one opening
 // (at its hinge), or one found locked (at `locked_at`).
 void use_door(RtcwGameRules& r, int32_t entity, int32_t user, RtcwDoorManner manner,
-              sh::Vec3f locked_at, bool named = false) {
+              sh::Vec3f locked_at, RtcwDoorBy by = RtcwDoorBy::kHand) {
   const sh::Vec3f at = r.game.ents[size_t(user)].r.origin;
   const float user_at[3] = {at.x, at.y, at.z};
   const RtcwDoorUse came = rtcw_door_use(r.door_parts, r.game.ents.data(), entity, user_at,
                                          r.game.clients[size_t(user)].stats[gc::kRtcwStatKeys],
-                                         manner, r.game.level_time, named);
+                                         manner, r.game.level_time, by);
   const bool kicked = manner == RtcwDoorManner::kKicked;
   // A character lets a locked door be without a sound; only a player's hand or foot rattles it.
   const bool player = (r.game.ents[size_t(user)].r.sv_flags & kRtcwSvCast) == 0;
@@ -387,7 +413,10 @@ void open_named_doors(RtcwGameRules& r) {
   for (const RtcwDoorOpened& d : std::exchange(r.door_parts.reached, {}))
     rtcw_use_named(r, r.game.sp[size_t(d.entity)].target, d.entity, d.user);
   for (const RtcwDoorNamed& d : r.breaks.doors)
-    use_door(r, d.entity, rtcw_is_body(r, d.user) ? d.user : 0, d.manner, {}, true);
+    if (rtcw_is_body(r, d.user))
+      use_door(r, d.entity, d.user, d.manner, {}, RtcwDoorBy::kNamed);
+    else
+      use_door(r, d.entity, 0, d.manner, {}, RtcwDoorBy::kNobody);
   r.breaks.doors.clear();
 }
 // The unseen use area `entity` used by the player in `slot`, the doors it names opening in the
@@ -548,6 +577,7 @@ void spawn_block(RtcwGameRules& r, const RtcwSpEntity& e) {
   if (e.spawn == kRtcwSpawnTeamWOLFObjective && !r.game.single())
     rtcw_match_place(r, e.number, {e.origin[0], e.origin[1], e.origin[2]},
                      rtcw_sp_spawn_value(e.pairs, "description"));
+  rtcw_match_where_spawn(r, e);
   link_brush(r, e.number, e.pairs);
   rtcw_mover_look(r, e);
   rtcw_target_spawn(r, e);
@@ -751,6 +781,7 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   rtcw_doors_frame(r.door_parts, r.game.ents.data(), r.game.level_time);
   settle_doors(r);
   rtcw_missiles_frame(r);
+  r.game.single() ? rtcw_fires_frame(r) : rtcw_match_flames_frame(r);
   r.game.single() ? rtcw_mounted_frame(r) : rtcw_match_guns_frame(r);
   rtcw_switches_frame(r);
   rtcw_fittings_frame(r);
@@ -783,14 +814,38 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   }
 }
 
+std::string rtcw_seemly_name(std::string_view asked) {
+  constexpr size_t kLongest = 35;
+  constexpr int kMostSpaces = 3;
+  std::string name;
+  int spaces = 0;
+  bool letters = false;
+  for (size_t at = 0; at < asked.size(); ++at) {
+    const char c = asked[at];
+    if (c == '^') {
+      if (at + 1 == asked.size()) break;
+      const char colour = asked[++at];
+      if (((colour - '0') & 7) == 0) continue;  // black is not to be had
+      if (name.size() + 2 > kLongest) break;
+      name.append({c, colour});
+      continue;
+    }
+    spaces = c == ' ' ? spaces + 1 : 0;
+    if (spaces > kMostSpaces || (c == ' ' && name.empty())) continue;
+    if (name.size() == kLongest) break;
+    name += c;
+    letters = true;
+  }
+  return letters ? name : "UnnamedPlayer";
+}
+
 std::string rtcw_rules_connect(RtcwGameRules& r, int slot, std::string info, bool first) {
   if (slot < 0 || slot >= int(r.seats.size())) return "The server is full.";
   RtcwSeat& seat = r.seats[size_t(slot)];
   if (first && !r.held) seat = RtcwSeat{};
   seat.state = RtcwSeatState::kConnected;
   seat.info = std::move(info);
-  seat.name = g3::info_get(seat.info, "name");
-  if (seat.name.empty()) seat.name = "Player";
+  seat.name = rtcw_seemly_name(g3::info_get(seat.info, "name"));
   // Multiplayer: a new client watches until it picks a side; single player has one side.
   if (r.set.release == gc::RtcwRelease::kMulti && seat.team == kRtcwTeamFree)
     seat.team = kRtcwTeamSpectator;
@@ -834,6 +889,7 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& asked) {
       (r.game.single() || !rtcw_match_watch(r, slot, pressed))) {
     std::vector<int32_t> touched;
     const int32_t events = r.game.clients[size_t(slot)].event_sequence;
+    r.aim_was[size_t(slot)] = r.game.clients[size_t(slot)].aim_spread;
     rtcw_recoil(r, slot, cmd);
     constexpr int32_t kFreshMs = 20000;
     if (seat.tireless) r.game.clients[size_t(slot)].sprint_time = kFreshMs;
@@ -863,26 +919,33 @@ void rtcw_rules_typed(RtcwGameRules& r, int slot, const std::vector<std::string_
   if (rtcw_peril_told(r, words) || rtcw_camera_told(r, slot, words) ||
       rtcw_cheat_typed(r, slot, words))
     return;
+  if (words.empty()) return;
+  const auto no_such_word = [&](std::string_view mark) {
+    std::string told = "print \"unknown cmd";
+    told.append(mark).append(" ").append(words[0]).append("\n\"");
+    r.out.push_back({slot, std::move(told)});
+  };
   if (r.set.release == gc::RtcwRelease::kMulti) {
-    rtcw_match_typed(r, slot, words);
+    if (!rtcw_match_typed(r, slot, words)) no_such_word("[lof]");
     return;
   }
   // Words a lone player has no use for are let be; others are told they are none.
   constexpr std::array<std::string_view, 14> kLetBe = {
       "aicast",    "say",    "say_team",   "say_limbo",  "tell", "score", "fogswitch",
       "levelshot", "follow", "follownext", "followprev", "team", "gc",    "setspawnpt"};
-  if (words.empty() || std::ranges::any_of(kLetBe, [&](std::string_view word) {
-        return g3::same_word(word, words[0]);
-      }))
+  if (std::ranges::any_of(kLetBe,
+                          [&](std::string_view word) { return g3::same_word(word, words[0]); }))
     return;
-  r.out.push_back({slot, "print \"unknown cmd " + std::string(words[0]) + "\n\""});
+  no_such_word("");
 }
 
 void rtcw_rules_info(RtcwGameRules& r, int slot, std::string info) {
   RtcwSeat& seat = r.seats[size_t(slot)];
   seat.info = std::move(info);
-  const std::string name = g3::info_get(seat.info, "name");
-  if (!name.empty()) seat.name = name;
+  std::string name = rtcw_seemly_name(g3::info_get(seat.info, "name"));
+  if (!r.game.single() && seat.state == RtcwSeatState::kPlaying && name != seat.name)
+    r.out.push_back({-1, "print \"[lof]" + seat.name + "^7 [lon]renamed to[lof] " + name + "\n\""});
+  seat.name = std::move(name);
   rtcw_set_text(r, rtcw_player_text(r.set.release) + slot, player_text(r, slot));
 }
 

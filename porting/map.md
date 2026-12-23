@@ -152,7 +152,10 @@ the row when the file moves.
 | `games/shooters_edge/q3/net/q3_delta.cpp` | `quake3/code/qcommon/msg.c` | entityStateFields playerStateFields MSG_WriteDeltaEntity MSG_ReadDeltaEntity MSG_WriteDeltaPlayerstate MSG_ReadDeltaPlayerstate MSG_WriteDeltaUsercmdKey MSG_ReadDeltaUsercmdKey kbitmask FLOAT_INT_BITS |
 | `games/shooters_edge/rtcw/client/rtcw_event_sounds.cpp` | `rtcw/RTCW-SP/src/cgame/cg_event.c`, `cg_weapons.c`, `cg_draw.c` | CG_EntityEvent's sounds, CG_FireWeapon, CG_RegisterWeapon's sounds, CG_MissileHitWall, CG_MissileHitPlayer, CG_Bullet, CG_PainEvent |
 | `games/shooters_edge/rtcw/client/rtcw_eye.cpp` | `rtcw/RTCW-SP/src/cgame/cg_view.c`, `cg_playerstate.c`, `cg_draw.c`, `cg_event.c` | CG_OffsetFirstPersonView CG_KickAngles CG_DamageFeedback CG_DamageBlendBlob CG_StartShakeCamera CG_CalcShakeCamera CG_WeaponFireRecoil CG_Concussive CG_RumbleEfx |
+| `games/shooters_edge/rtcw/client/rtcw_grounds.cpp` | `rtcw/RTCW-MP/src/cgame/cg_predict.c` | CG_TouchTriggerPrediction's objective grounds and the text they show |
+| `games/shooters_edge/rtcw/client/rtcw_gun_voices.cpp` | `rtcw/RTCW-SP/src/cgame/cg_flamethrower.c`, `cg_weapons.c` | the sounds of CG_FireFlameChunks and CG_UpdateFlamethrowerSounds, the Venom's barrels and the tesla's zaps |
 | `games/shooters_edge/rtcw/client/rtcw_held.cpp` | `rtcw/RTCW-SP/src/cgame/cg_weapons.c` | CG_ParseWeaponConfig CG_RegisterWeapon CG_WeaponAnimation CG_GetPartFramesFromWeap CG_CalculateWeaponPosition CG_AddPlayerWeapon CG_AddPlayerFoot CG_AddViewWeapon |
+| `games/shooters_edge/rtcw/client/rtcw_match_loading.cpp` | `rtcw/RTCW-MP/src/ui/ui_main.c`, `RTCW-MP/src/cgame/cg_info.c` | UI_DrawConnectScreen, CG_DrawInformation: the level's picture |
 | `games/shooters_edge/rtcw/client/rtcw_match_screen.cpp` | `rtcw/RTCW-MP/src/cgame/cg_draw.c`, `cg_consolecmds.c` | the crosshair's player, +scores, when scores are asked for |
 | `games/shooters_edge/rtcw/client/rtcw_match_window.cpp` | `rtcw/RTCW-MP/src/cgame/cg_consolecmds.c`, `cg_servercmds.c` | OpenLimboMenu mp_QuickMessage VoiceChat LimboMessage |
 | `games/shooters_edge/rtcw/client/rtcw_music.cpp` | `rtcw/RTCW-SP/src/client/snd_dma.c`, `cgame/cg_main.c`, `cg_servercmds.c` | S_StartBackgroundTrack S_FadeStreamingSound S_FadeAllSounds S_CheckForQueuedMusic CG_StartMusic CG_QueueMusic |
@@ -160,16 +163,20 @@ the row when the file moves.
 | `games/shooters_edge/rtcw/client/rtcw_own_sounds.cpp` | `rtcw/RTCW-SP/src/cgame/cg_playerstate.c`, `cg_ents.c`, `RTCW-MP/src/cgame/cg_view.c` | the player's own pain, fuse, barrels; the time warnings of a match |
 | `games/shooters_edge/rtcw/client/rtcw_play_words.cpp` | `rtcw/RTCW-SP/src/server/sv_ccmds.c` | SV_Map_f SV_LoadGame_f SV_SaveGame's words, as lines for the window's server |
 | `games/shooters_edge/rtcw/client/rtcw_select.cpp` | `rtcw/RTCW-SP/src/cgame/cg_weapons.c`, `cg_ents.c`, `cg_event.c` | CG_NextWeap CG_PrevWeap CG_WeaponBank_f CG_Weapon_f CG_AltWeapon_f CG_LastWeaponUsed_f CG_OutOfAmmoChange CG_FinishWeaponChange CG_DrawWeaponSelect CG_ItemPickup CG_NextItem_f CG_HoldableUsedupChange weapBanks |
+| `games/shooters_edge/rtcw/client/rtcw_sky_haze.cpp` | `rtcw/RTCW-SP/src/renderer/tr_sky.c`, `tr_shade.c`, `tr_main.c`, `tr_world.c` | the fog over the clouds: SetIteratorFog, R_FogOn, MakeSkyVec, SetFarClip |
 | `games/shooters_edge/rtcw/client/rtcw_sound_scripts.cpp` | `rtcw/RTCW-SP/src/cgame/cg_sound.c` | CG_SoundParseSounds CG_SoundPlaySoundScript CG_SoundPickOldestRandomSound |
+| `games/shooters_edge/rtcw/client/rtcw_talk_words.cpp` | `rtcw/RTCW-MP/src/cgame/cg_consolecmds.c` | CG_TellTarget_f CG_TellAttacker_f, and the chat lines messagemode3 and 4 open |
 | `games/shooters_edge/rtcw/client/rtcw_voices.cpp` | `rtcw/RTCW-MP/src/cgame/cg_servercmds.c` | CG_ParseVoiceChats CG_GetVoiceChat CG_VoiceChatLocal CG_VoiceChat |
 | `games/shooters_edge/rtcw/client/rtcw_zoom.cpp` | `rtcw/RTCW-SP/src/cgame/cg_view.c`, `cg_weapons.c` | CG_Zoom CG_CalcFov CG_ZoomIn_f CG_ZoomOut_f CG_AdjustZoomVal CG_SetSniperZoom CG_ZoomSway zoomTable |
 | `games/shooters_edge/rtcw/defs/rtcw_camera_path.cpp` | `rtcw/RTCW-SP/src/splines/splines.cpp`, `splines.h`, `q_parse.cpp` | idCameraDef idCameraPosition idInterpolatedPosition idSplinePosition idSplineList idCameraFOV idCameraEvent getCameraInfo buildCamera |
 | `games/shooters_edge/rtcw/defs/rtcw_cast_table.cpp` | `rtcw/RTCW-SP/src/game/ai_cast_characters.c`, `ai_cast.h`, `bg_public.h` | aiDefaults AICharacters_t castAttributes_t AIEventSounds_t AITeam_t bbmins bbmaxs SP_ai_* |
+| `games/shooters_edge/rtcw/defs/rtcw_fire.cpp` | `rtcw/RTCW-SP/src/cgame/cg_flamethrower.c` | the chunks moved and merged: CG_FireFlameChunks CG_MoveFlameChunk |
 | `games/shooters_edge/rtcw/defs/rtcw_scene_watch.cpp` | `rtcw/RTCW-SP/src/cgame/cg_consolecmds.c`, `cg_view.c`, `cg_servercmds.c` | CG_StartCamera CG_StopCamera CG_CalcViewValues CG_Fade |
 | `games/shooters_edge/rtcw/defs/rtcw_sp_hints.cpp` | `rtcw/RTCW-SP/src/game/g_mover.c`, `bg_public.h` | hintStrings hintType_t |
 | `games/shooters_edge/rtcw/defs/rtcw_sp_items.cpp` | `rtcw/RTCW-SP/src/game/bg_misc.c`, `bg_public.h` | bg_itemlist gitem_t itemType_t powerup_t holdable_t wkey_t BG_FindItem BG_FindItem2 BG_FindItemForWeapon BG_FindItemForPowerup BG_FindItemForHoldable BG_FindItemForKey BG_FindItemForAmmo |
 | `games/shooters_edge/rtcw/defs/rtcw_sp_weapons.cpp` | `rtcw/RTCW-SP/src/game/bg_misc.c`, `bg_public.h` | ammoTable weapAlts weapon_t meansOfDeath_t |
 | `games/shooters_edge/rtcw/hud/rtcw_hud_bars.cpp` | `rtcw/RTCW-SP/src/cgame/cg_weapons.c`, `cg_ents.c` | CG_DrawWeaponSelect CG_DrawHoldableSelect |
+| `games/shooters_edge/rtcw/hud/rtcw_hud_connection.cpp` | `rtcw/RTCW-MP/src/cgame/cg_draw.c` | CG_DrawLagometer CG_DrawDisconnect: places |
 | `games/shooters_edge/rtcw/hud/rtcw_hud_corner.cpp` | `rtcw/RTCW-SP/src/cgame/cg_draw.c`, `RTCW-MP/src/cgame/cg_draw.c` | CG_DrawUpperRight: CG_DrawSnapshot CG_DrawFPS CG_DrawTimer |
 | `games/shooters_edge/rtcw/hud/rtcw_hud_exit.cpp` | `rtcw/RTCW-SP/src/cgame/cg_info.c` | CG_DrawExitStats |
 | `games/shooters_edge/rtcw/hud/rtcw_hud_file.cpp` | `rtcw/RTCW-SP/src/cgame/cg_newDraw.c`, `cg_main.c` | CG_LoadHudMenu CG_OwnerDraw, the HUD's menu files |
@@ -181,11 +188,15 @@ the row when the file moves.
 | `games/shooters_edge/rtcw/hud/rtcw_match_items.cpp` | `rtcw/RTCW-MP/src/cgame/cg_newDraw.c` | the owner-drawn HUD items of a match |
 | `games/shooters_edge/rtcw/hud/rtcw_match_told.cpp` | `rtcw/RTCW-MP/src/cgame/cg_servercmds.c` | CG_ParseScores CG_ParseTeamInfo CG_ParseWolfinfo CG_AddToTeamChat |
 | `games/shooters_edge/rtcw/hud/rtcw_words.cpp` | `rtcw/RTCW-SP/src/cgame/cg_main.c`, `ui/ui_shared.c` | CG_LoadPickupNames CG_LoadTranslationStrings CG_translateString |
+| `games/shooters_edge/rtcw/menu/rtcw_host_page.cpp` | `rtcw/RTCW-MP/src/ui/ui_main.c` | UI_RunMenuScript StartServer, ui_netGametype ui_userTimeLimit |
 | `games/shooters_edge/rtcw/menu/rtcw_look.cpp`, `rtcw_look_page.cpp` | `rtcw/RTCW-SP/src/ui/ui_shared.c`, `ui_main.c` | the look of the packs' menu pages: fonts, strips, window, rows |
 | `games/shooters_edge/rtcw/menu/rtcw_match_pages.cpp` | `rtcw/RTCW-MP/src/ui/ui_main.c` | UI_RunMenuScript WM_* limbo picks, wm_quickmessage |
 | `games/shooters_edge/rtcw/menu/rtcw_menu.cpp` | `rtcw/RTCW-SP/src/ui/ui_main.c` | the pages and rows of the main and level menus |
 | `games/shooters_edge/rtcw/menu/rtcw_pages.cpp` | `rtcw/RTCW-SP/src/ui/ui_shared.c`, `ui_main.c`, `client/cl_keys.c`, `cgame/cg_event.c` | Script_NotebookShowpage Script_Clipboard _UI_SetActiveMenu UI_DrawMapLevelshot, the keys of a menu |
 | `games/shooters_edge/rtcw/net/rtcw_ahead.cpp` | `rtcw/RTCW-SP/src/cgame/cg_predict.c` | CG_PredictPlayerState's single-player rules over the kit's run ahead |
+| `games/shooters_edge/rtcw/net/rtcw_list.cpp` | `rtcw/RTCW-MP/src/client/cl_main.c` | CL_GlobalServers_f CL_ServersResponsePacket CL_ServerStatusResponse |
+| `games/shooters_edge/rtcw/net/rtcw_match_dedicated.cpp` | `rtcw/RTCW-MP/src/server/sv_ccmds.c`, `game/g_main.c` | SV_Map_f SV_Kick_f SV_Status_f; ExitLevel's nextmap |
+| `games/shooters_edge/rtcw/net/rtcw_match_roster.cpp` | `rtcw/RTCW-MP/src/game/g_bot.c` | Svcmd_AddBot_f G_CheckMinimumPlayers |
 | `games/shooters_edge/rtcw/net/rtcw_remote.cpp` | `rtcw/RTCW-SP/src/client/cl_input.c`, `cgame/cg_playerstate.c`, `cg_event.c` | CL_CreateCmd CL_CmdButtons; the player's own events for the choice of weapon |
 | `games/shooters_edge/rtcw/server/rtcw_body_anims.cpp` | `rtcw/RTCW-SP/src/game/bg_animation.c`, `g_client.c` | BG_AnimScriptEvent BG_AnimScriptAnimation BG_AnimScriptStateChange BG_UpdateConditionValue G_ParseAnimationFiles G_GetModelInfo |
 | `games/shooters_edge/rtcw/server/rtcw_campaign.cpp` | `rtcw/RTCW-SP/src/game/ai_cast_script_actions.c`, `g_script_actions.c`, `g_main.c`, `ai_cast.c` | AICast_ScriptAction_ChangeLevel AICast_ScriptAction_ObjectiveMet AICast_ScriptAction_ObjectivesNeeded G_ScriptAction_MissionFailed G_ScriptAction_MissionSuccess G_SendMissionStats CheckReloadStatus AICast_AgePlayTime |
@@ -229,8 +240,10 @@ the row when the file moves.
 | `games/shooters_edge/rtcw/server/rtcw_cast_sight.cpp` | `rtcw/RTCW-SP/src/game/ai_cast_sight.c` | AICast_InFieldOfVision AICast_VisibleFromPos AICast_CheckVisibility aiStateFovScales |
 | `games/shooters_edge/rtcw/server/rtcw_cast_watch.cpp` | `rtcw/RTCW-SP/src/game/ai_cast_sight.c`, `ai_cast_think.c` | AICast_SightUpdate AICast_UpdateVisibility AICast_StartFrame |
 | `games/shooters_edge/rtcw/server/rtcw_game_camera.cpp` | `rtcw/RTCW-SP/src/game/g_cmds.c`, `g_active.c`, `ai_cast_script_actions.c` | Cmd_StartCamera_f Cmd_StopCamera_f Cmd_SetCameraOrigin_f Cmd_InterruptCamera_f ScriptStartCam g_camEnt |
+| `games/shooters_edge/rtcw/server/rtcw_game_fires.cpp` | `rtcw/RTCW-SP/src/cgame/cg_flamethrower.c`, `cg_weapons.c` | whom fire and lightning reach: CG_FlameDamage CG_Tesla |
 | `games/shooters_edge/rtcw/server/rtcw_game_hints.cpp` | `rtcw/RTCW-SP/src/game/g_main.c` | G_CheckForCursorHints G_canStealthStab CalcMuzzlePointForActivate |
 | `games/shooters_edge/rtcw/server/rtcw_game_mounted.cpp` | `rtcw/RTCW-SP/src/game/g_misc.c`, `g_cmds.c` | mg42_touch mg42_track mg42_think mg42_use mg42_die mg42_spawn SP_mg42 Fire_Lead clamp_playerbehindgun clamp_hweapontofirearc Cmd_Activate_f |
+| `games/shooters_edge/rtcw/server/rtcw_match_flames.cpp` | `rtcw/RTCW-MP/src/game/g_weapon.c`, `g_missile.c` | Weapon_FlamethrowerFire fire_flamechunk G_RunFlamechunk G_BurnMeGood |
 | `games/shooters_edge/rtcw/server/rtcw_match_mounted.cpp` | `rtcw/RTCW-MP/src/game/g_misc.c`, `g_cmds.c`, `g_weapon.c` | mg42_think mg42_fire mg42_die clamp_playerbehindgun, the repair of the pliers |
 | `games/shooters_edge/rtcw/server/rtcw_missile_path.cpp` | `rtcw/RTCW-SP/src/game/g_missile.c`, `g_weapon.c` | G_PredictMissile G_PredictBounceMissile G_BounceMissile G_RunMissile fire_grenade weapon_grenadelauncher_fire CalcMuzzlePoint |
 | `games/shooters_edge/rtcw/server/rtcw_opening.cpp` | `rtcw/RTCW-SP/src/game/g_main.c`, `ai_cast.c`, `g_active.c`, `g_client.c` | CheckReloadStatus AICast_CheckLoadGame AICast_CastScriptThink ClientThink_real playerstart autosave |
@@ -279,9 +292,14 @@ the row when the file moves.
 | `kits/gen3/client_end_impl.hpp` | `quake3/code/client/cl_main.c`, `cl_input.c`, `cl_parse.c`, `cl_cgame.c`; `porting/shooters-edge/q3-wire.md` | CL_CheckForResend CL_ConnectionlessPacket CL_WritePacket CL_CreateNewCommands CL_AddReliableCommand CL_GetServerCommand CL_ConfigstringModified CL_DisconnectPacket cl_packetdup cl_maxpackets |
 | `kits/gen3/client_message.cpp` | `quake3/code/client/cl_input.c`, `server/sv_client.c`, `qcommon/msg.c` | CL_WritePacket SV_ExecuteClientMessage SV_UserMove MSG_WriteDeltaUsercmdKey clc_move clc_moveNoDelta clc_clientCommand MSG_HashKey |
 | `kits/gen3/delta.cpp` | `quake3/code/qcommon/msg.c` | MSG_WriteDeltaEntity MSG_ReadDeltaEntity MSG_WriteDeltaKey MSG_ReadDeltaKey FLOAT_INT_BITS FLOAT_INT_BIAS |
+| `kits/gen3/map_line.hpp` | `quake3/code/server/sv_ccmds.c` | SV_Map_f |
+| `kits/gen3/masters.cpp` | `quake3/code/server/sv_main.c` | SV_MasterHeartbeat SV_Heartbeat_f |
+| `kits/gen3/match_log.cpp` | `quake3/code/game/g_main.c` | G_LogPrintf G_InitGame g_log g_logSync |
 | `kits/gen3/oob.cpp` | `quake3/code/qcommon/net_chan.c`, `common.c`, `client/cl_main.c`, `server/sv_main.c`, `sv_client.c` | NET_OutOfBandPrint NET_OutOfBandData SV_ConnectionlessPacket getchallenge challengeResponse connect connectResponse Info_ValueForKey Info_SetValueForKey |
+| `kits/gen3/server_desk.hpp` | `quake3/code/server/sv_ccmds.c` | SV_Status_f SV_Kick_f SV_KickNum_f SV_ConSay_f SV_Serverinfo_f SV_Systeminfo_f SV_DumpUser_f SV_KillServer_f |
 | `kits/gen3/server_end_impl.hpp` | `quake3/code/server/sv_client.c`, `sv_snapshot.c`, `sv_main.c`, `sv_init.c`; `porting/shooters-edge/q3-wire.md` | SV_GetChallenge SV_DirectConnect SV_SendClientGameState SV_ExecuteClientMessage SV_UserMove SV_ClientCommand SV_UpdateServerCommandsToClient SV_WriteSnapshotToClient SV_SendClientSnapshot SV_RateMsec SV_AddServerCommand SV_SetConfigstring SV_DropClient SV_CheckTimeouts SV_SpawnServer SV_MapRestart_f |
 | `kits/gen3/server_message_impl.hpp` | `quake3/code/client/cl_parse.c`, `server/sv_snapshot.c`, `server/sv_client.c` | CL_ParseServerMessage CL_ParseGamestate CL_ParseSnapshot CL_ParsePacketEntities CL_DeltaEntity CL_ParseCommandString SV_WriteSnapshotToClient SV_EmitPacketEntities SV_SendClientGameState svc_snapshot svc_gamestate |
+| `kits/gen3/server_settings.cpp` | `quake3/code/server/sv_init.c` | SV_Init |
 | `kits/gen3/sight.cpp` | `quake3/code/qcommon/cm_test.c`, `server/sv_snapshot.c` | CM_AdjustAreaPortalState CM_FloodAreaConnections CM_AreasConnected CM_WriteAreaBits SV_AddEntitiesVisibleFromPoint |
 | `kits/gen3/space_impl.hpp` | `quake3/code/server/sv_world.c` | SV_CreateworldSector SV_LinkEntity SV_UnlinkEntity SV_AreaEntities SV_Trace SV_ClipMoveToEntities SV_ClipToEntity SV_PointContents SV_ClipHandleForEntity CM_TransformedBoxTrace |
 | `kits/helicopter/heli.cpp` | `game5/engine/game/heli.ts`, `heli-rotor.ts` | stepHeli crashHeli heliDown heliWithin freshHeli thrustMost inducedFlow |

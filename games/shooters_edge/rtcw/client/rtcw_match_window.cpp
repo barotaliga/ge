@@ -14,6 +14,7 @@
 #include "gen3/menu_show.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/rtcw/client/rtcw_match_loading.hpp"
 #include "shooters_edge/rtcw/client/rtcw_page_keys.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 
@@ -89,7 +90,7 @@ void RtcwMatchWindow::add_words() {
 void RtcwMatchWindow::read(const g3::ScriptOpen& open) {
   open_ = open;
   films_ = {};
-  pages.read(open, nullptr);  // the campaign's packs lay out none: nothing opens
+  readable_ = pages.read(open, nullptr);  // the campaign's packs lay out none: nothing opens
 }
 
 void RtcwMatchWindow::close() {
@@ -131,6 +132,40 @@ bool RtcwMatchWindow::input(const PageInput& ask) {
     pages.key(key, down);
   });
   return escape;
+}
+
+// Over the whole window, black where the field ends.
+void RtcwMatchWindow::cover(ge::ui::DrawList& dl, std::span<const g3::MenuPiece> pieces, int width,
+                            int height) {
+  dl.rect({0, 0, float(width), float(height)}, {0, 0, 0, 1});
+  g3::draw_menu_pieces(dl, art_, pages.fonts(), pieces, rtcw_page_field(width, height));
+}
+
+bool RtcwMatchWindow::draw_loading(ge::ui::DrawList& dl, const std::string& map, int width,
+                                   int height) {
+  if (!readable_) return false;
+  std::string shot = rtcw_level_shot(map);
+  if (g3::named_picture(art_, shot) == nullptr) shot = rtcw_level_shot({});
+  std::vector<g3::MenuPiece> pieces{rtcw_loading_piece(std::move(shot))};
+  rtcw_greeting_pieces(rtcw_play_greeting(map), pages.fonts(), pieces);
+  cover(dl, pieces, width, height);
+  return true;
+}
+
+bool RtcwMatchWindow::draw_joining(ge::ui::DrawList& dl, const JoinShown& shown, int width,
+                                   int height) {
+  if (!readable_) return false;
+  std::vector<g3::MenuPiece> pieces;
+  rtcw_joining_pieces(shown, pages.fonts(), pieces);
+  cover(dl, pieces, width, height);
+  return true;
+}
+
+ViewRect RtcwMatchWindow::view_box(int width, int height) const {
+  constexpr ge::ui::Rect kSeen{10, 158, 420, 312};
+  if (!pages.sides_up() || width <= 0 || height <= 0) return {};
+  const ge::ui::Rect at = rtcw_page_field(width, height).fit(kSeen)(kSeen);
+  return {int(at.x), int(at.y), int(at.w), int(at.h)};
 }
 
 void RtcwMatchWindow::draw(ge::ui::DrawList& dl, double t, int width, int height) {

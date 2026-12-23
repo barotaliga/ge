@@ -16,10 +16,12 @@
 #include "gen3/path.hpp"
 #include "shooters_edge/classic/protocol/directions.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_fire.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 
 namespace shooters_edge::client {
@@ -260,21 +262,12 @@ void add_model(Told& t, int32_t model, const g3::FigureAxes& axes, bool frames, 
   t.out.models.push_back(m);
 }
 
-// The dead that burn breathe fire in short bursts, or for as long as they are told to.
+// The dead that burn breathe fire.
 void breathe_fire(const Told& t, RtcwSceneFigure& f) {
-  constexpr int32_t kBurnsWithin = 1, kBreathesOut = 0x10000, kTakesIn = 500;
-  if (f.character != static_cast<int32_t>(gc::RtcwCastCharacter::kZombie) || f.dead ||
-      t.s.frame != kBurnsWithin)
-    return;
-  const int32_t now = t.in.time_ms;
-  if (t.s.time >= now) {
-    constexpr int32_t kEvery = 1000, kBurst = 200;
-    f.burning = (now + t.s.number * 100) % kEvery <= kBurst;
-    f.fire = f.burning ? 0.4f : 0.1f;
-  } else if ((t.s.flags & kBreathesOut) != 0 && now - t.s.effect_times[2] >= kTakesIn) {
-    f.burning = true;
-    f.fire = 0.3f;
-  }
+  if (f.character != static_cast<int32_t>(gc::RtcwCastCharacter::kZombie) || f.dead) return;
+  const gc::RtcwBreath breath = gc::rtcw_zombie_breath(t.s, t.in.time_ms);
+  f.burning = breath.burns;
+  f.fire = breath.force;
 }
 
 // Zombies and Helga call spirits.
@@ -435,17 +428,9 @@ void add_coil(Told& t) {
 }
 
 void add_flame(Told& t) {
-  constexpr int32_t kBurns = 0x100;
-  const bool trap = t.type == Type::kFireTrap;
-  if (trap && (t.s.flags & kBurns) == 0) return;
-  RtcwSceneFlame& f = t.out.flames.emplace_back();
-  f.entity = t.s.number;
-  std::copy_n(trap ? t.s.origin : t.s.pos.base, 3, f.origin);
-  std::copy_n(trap ? t.s.apos.base : t.angles, 3, f.angles);
-  if (trap) f.force = 0.6f;
-  // An emitter hung on a tag is told its turns in the tag's own order.
-  else
-    std::swap(f.angles[0], f.angles[1]);
+  gc::RtcwNozzle n;
+  if (gc::rtcw_level_fire(t.s, {t.angles[0], t.angles[1], t.angles[2]}, n))
+    t.out.flames.push_back(n);
 }
 
 // What is broken sparks along its angles, read as if they were a way.
@@ -514,6 +499,11 @@ void add_flight(Told& t) {
   } else {
     return;
   }
+  // The campaign's leave no bubbles.
+  if (!single && f.trail == RtcwTrailKind::kRibbon)
+    f.bubble = 2;
+  else if (!single && f.trail != RtcwTrailKind::kDye && !f.charge)
+    f.bubble = 3;
   f.entity = t.s.number;
   f.path = path_of(t.s.pos);
   f.weave = static_cast<float>(t.s.density);
@@ -570,7 +560,37 @@ void add_standing(Told& t) {
   g3::FigureAxes axes = g3::figure_axes(t.angles);
   if (t.type == Type::kModel && (t.s.angles2[0] != 0 || t.s.angles2[1] != 0 || t.s.angles2[2] != 0))
     lengthen(axes, t.s.angles2);
+  const size_t before = t.out.models.size();
   add_model(t, t.s.model, axes, true, false);
+  if (t.out.models.size() == before) return;
+  RtcwSceneModel& m = t.out.models.back();
+  m.scenery = t.type == Type::kModel;
+  if (t.type != Type::kMountedGun || !t.in.wire || t.s.other_entity == t.s.number) return;
+  m.gunner = t.s.other_entity;
+  // The viewer's own follows the eye with no wait for the server.
+  const auto own = std::ranges::find(t.in.entities, t.in.own_client, &RtcwEntityState::number);
+  if (m.gunner != t.in.own_client || own == t.in.entities.end() ||
+      (own->flags & gc::kRtcwFlagMountedGun) == 0)
+    return;
+  float turned[3];
+  at_time(own->apos, t.in.time_ms, turned);
+  m.axes = g3::figure_axes(turned);
+}
+
+// Its box off the solid word: half its width, how far down and, 32 more than that, how far up.
+void add_body(Told& t) {
+  const int32_t solid = t.s.solid;
+  if (solid == 0 || solid == kBrushSolid || t.type == Type::kItem || t.s.number == t.in.own_client)
+    return;
+  constexpr int32_t kByte = 0xff, kUnder = 32;
+  const float reach[3] = {static_cast<float>(solid & kByte), static_cast<float>(solid & kByte),
+                          static_cast<float>(solid >> 8 & kByte)};
+  const float up = static_cast<float>((solid >> 16 & kByte) - kUnder);
+  RtcwSceneBox& box = t.out.bodies.emplace_back();
+  for (size_t i = 0; i < 3; ++i) {
+    box.least[i] = t.origin[i] - reach[i];
+    box.most[i] = t.origin[i] + (i == 2 ? up : reach[i]);
+  }
 }
 
 // A lamp's glow: its colour a byte each from the lowest, its size in 255ths.
@@ -922,6 +942,7 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
   out->brushes.clear();
   out->standins.clear();
   out->glows.clear();
+  out->bodies.clear();
   out->lamps.clear();
   out->flames.clear();
   out->coils.clear();
@@ -940,6 +961,7 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
     Told t{.book = book, .in = in, .s = s, .type = static_cast<Type>(type), .out = *out};
     if (!place(book, in, s, 0, t.origin, t.angles)) continue;
     if (s.constant_light != 0) add_lamp(t);
+    add_body(t);
     switch (t.type) {
       case Type::kPlayer:
         add_figure(t);

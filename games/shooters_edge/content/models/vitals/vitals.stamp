@@ -1,0 +1,12 @@
+# What vitals.glb was built from (engine/assets/manifest.hpp). Written by `ge asset build vitals`; never edit it by hand.
+builder build.py a787f72efe72a6e3
+source sculpt.py 5b6ca99e50b30dd6
+source coat.py 41bf193eb8f2a747
+source ../../kit/sdf.py 6525a75c3e9e816e
+source ../../kit/shapes.py 0832f279f9678260
+source ../../kit/charts.py 665e4ed99ad5e4f8
+source ../../kit/mesh.py eff53b678b3eb1e4
+source ../../kit/light.py 804cb4f3052d66af
+source ../../kit/palette.py fc00f33c2f814f2b
+source ../../kit/png.py 3b4d52738c8176a6
+blender 5.2.2 LTS

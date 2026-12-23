@@ -51,12 +51,15 @@ enum class RtcwPuffKind : uint8_t {
   kSoot,
   kDirty,
   kOil,
+  kBubble,
 };
-inline constexpr size_t kRtcwPuffKinds = 17;
+inline constexpr size_t kRtcwPuffKinds = 18;
 
-// What `cg_wolfparticles 0` leaves out: all but a breath and what dyes the water behind a thing.
+// What `cg_wolfparticles 0` leaves out: all but a breath, bubbles and what dyes the water
+// behind a thing.
 constexpr bool rtcw_is_particle(RtcwPuffKind kind) {
-  return kind != RtcwPuffKind::kDye && kind != RtcwPuffKind::kBreath;
+  return kind != RtcwPuffKind::kDye && kind != RtcwPuffKind::kBreath &&
+         kind != RtcwPuffKind::kBubble;
 }
 
 struct RtcwPuff {
@@ -86,8 +89,9 @@ inline bool rtcw_puff_over(const RtcwPuff& puff, int32_t now_ms) {
   return now_ms > puff.from_ms + puff.for_ms;
 }
 
-// How it looks now; false: not at all. The corners go round from the lower left.
-bool rtcw_puff_look(const RtcwPuff& puff, const RtcwGlowEye& eye, int32_t now_ms,
-                    RtcwPuffLook* out);
+// How it looks now; false: not at all. The corners go round from the lower left. What a round
+// throws up is shown within `reach`.
+bool rtcw_puff_look(const RtcwPuff& puff, const RtcwGlowEye& eye, int32_t now_ms, RtcwPuffLook* out,
+                    float reach = 1024);
 
 }  // namespace shooters_edge::client

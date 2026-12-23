@@ -37,6 +37,10 @@ TEST(own_keys_reach_the_next_move_and_words_wait_for_the_game) {
   CHECK(made().weapon_buttons == gc::kRtcwWeaponReload);
   CHECK(made().weapon_buttons == 0);
 
+  con.execute("+dropweapon");
+  CHECK(made().weapon_buttons == gc::kRtcwWeaponDrop);
+  con.execute("-dropweapon");
+
   con.execute("+kick");
   CHECK(made().kick == 1);
   con.execute("-kick");

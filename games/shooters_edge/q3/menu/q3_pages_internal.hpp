@@ -20,8 +20,8 @@
 #include <vector>
 
 #include "gen3/text.hpp"
+#include "shooters_edge/classic/gen3_video_modes.hpp"
 #include "shooters_edge/menu/config_pages.hpp"
-#include "shooters_edge/q3/defs/q3_video_modes.hpp"
 #include "shooters_edge/q3/hud/q3_roster.hpp"
 #include "shooters_edge/q3/menu/q3_arenas.hpp"
 #include "shooters_edge/q3/menu/q3_bot_names.hpp"

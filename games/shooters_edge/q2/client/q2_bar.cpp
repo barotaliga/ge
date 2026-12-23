@@ -513,40 +513,12 @@ const BarPicture* font_picture(Q2Bar& bar) { return picture(bar, "pics/conchars.
 // tiled with pics/backtile, a tile its own size in the window's pixels from the top left.
 bool draw_tile_clear(ge::ui::DrawList& dl, Q2Bar& bar) {
   const int size = bar.screen != nullptr ? bar.screen->viewsize : 100;
-  if (size >= 100 || bar.width <= 0 || bar.height <= 0) return false;
+  if (size >= 100) return false;
   const BarPicture* tile = picture(bar, "pics/backtile.pcx");
-  if (tile == nullptr || tile->width() <= 0 || tile->height() <= 0) return false;
-  const ViewRect r = view_rect(bar.width, bar.height, size);
-  const float tw = tile->width(), th = tile->height();
-  const float sx = static_cast<float>(tile->image.width) / tw;
-  const float sy = static_cast<float>(tile->image.height) / th;
-  const auto fill = [&](float x0, float y0, float x1, float y1) {
-    const auto rows = static_cast<int>(std::ceil(y1 / th)),
-               cols = static_cast<int>(std::ceil(x1 / tw));
-    for (auto j = static_cast<int>(std::floor(y0 / th)); j < rows; ++j)
-      for (auto i = static_cast<int>(std::floor(x0 / tw)); i < cols; ++i) {
-        const float tx = static_cast<float>(i) * tw, ty = static_cast<float>(j) * th;
-        const float ax = std::max(tx, x0), ay = std::max(ty, y0);
-        const float bx = std::min(tx + tw, x1), by = std::min(ty + th, y1);
-        if (bx <= ax || by <= ay) continue;
-        ge::ui::Box b;
-        b.fill = ge::ui::solid({1, 1, 1, 1});
-        b.rect = {ax, ay, bx - ax, by - ay};
-        b.image = &tile->image;
-        b.uv = {(ax - tx) * sx, (ay - ty) * sy, (bx - ax) * sx, (by - ay) * sy};
-        b.nearest = tile->k == 1;
-        b.feather = 0;
-        dl.box(b);
-      }
-  };
-  const auto W = static_cast<float>(bar.width), H = static_cast<float>(bar.height);
-  const auto x = static_cast<float>(r.x), y = static_cast<float>(r.y);
-  const auto x1 = static_cast<float>(r.x + r.w), y1 = static_cast<float>(r.y + r.h);
-  fill(0, 0, W, y);    // above
-  fill(0, y1, W, H);   // below
-  fill(0, y, x, y1);   // left
-  fill(x1, y, W, y1);  // right
-  return true;
+  if (tile == nullptr) return false;
+  return draw_view_border(dl, &tile->image, tile->width(), tile->height(),
+                          view_rect(bar.width, bar.height, size), bar.width, bar.height,
+                          tile->k == 1);
 }
 
 // The graph along the bottom of the bar's screen (scr_timegraph, scr_debuggraph; screen_2d.hpp).

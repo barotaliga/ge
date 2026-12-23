@@ -28,6 +28,7 @@
 // ge:keywords rtcw demo-play recording playback snapshot rtcw_play_begin rtcw_play_next
 // ge:keywords rtcw_demo_view rtcwdemoview rtcw_play_files demo-state scripted-camera notebook
 // ge:keywords rtcw_play_map rtcwplaymap distance-fog rtcw_look_ahead rtcw_switch_heard
+// ge:keywords rtcw_look_told own-events-ahead stairs-glide
 // ge:skill shooter replay
 // ge:test tests/rtcw_demo_play_test.cpp
 #pragma once
@@ -45,6 +46,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/rtcw/client/rtcw_eye.hpp"
 #include "shooters_edge/rtcw/client/rtcw_frame_fog.hpp"
+#include "shooters_edge/rtcw/client/rtcw_grounds.hpp"
 #include "shooters_edge/rtcw/client/rtcw_music.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/rtcw/client/rtcw_select.hpp"
@@ -74,9 +76,13 @@ struct RtcwPlayMap {
   ge::brush::app::DistanceFog sky;
   ge::brush::app::SkyScene scene;
   ge::classic::RtcwNamedFog water;  // while the player's eyes are under, single player only
+  std::vector<RtcwGroundBrush> grounds;
+  std::shared_ptr<const ge::brush::Map> sight;  // how far a view reaches (rtcw_sky_haze.hpp)
 };
 // The map last read. A playback takes it on with its next snapshot.
 void rtcw_play_map(std::shared_ptr<const RtcwPlayMap> map);
+// The message of the day of the server that last began level `map`; empty: none, or another level.
+std::string rtcw_play_greeting(std::string_view map);
 // The player begins the level that waits (`RtcwDemoView::waits`): its picture comes up over three
 // seconds from the next snapshot on. On a playback of a recording nobody is asked.
 void rtcw_play_starts();
@@ -105,6 +111,7 @@ struct RtcwDemoView final : DemoModuleView {
   hud::RtcwHudMemory hud;
   hud::RtcwMatchTold match;          // of a multiplayer server alone
   int32_t message = 0, command = 0;  // the numbers of the snapshot and the newest server command
+  bool held_back = false;            // the snapshot waited for the player's rate
   int32_t taken_item = 0;            // the row of what `hud.taken` names
   RtcwMusicTold music;
   RtcwPagesTold pages;
@@ -136,9 +143,13 @@ const RtcwDemoView* rtcw_demo_view(const DemoState& s);
 
 // The view of the frame drawn, `v` a copy of it, put where the player has been run on to by his own
 // moves (net/rtcw_remote.hpp): the eye with its swing, kicks and shakes worked out afresh for
-// `ahead`, whose place is drawn at `at`, and the weapon's sway with it.
+// `ahead`, whose place is drawn at `at`, and the weapon in his hand with it. What his moves did (a
+// shot, a landing, a thing picked up) is heard and felt now, and not again when a snapshot tells of
+// it; stairs climbed lift the eye evenly.
 void rtcw_look_ahead(Demo& d, const ge::classic::RtcwPlayerState& ahead, ge::shooter::Vec3f at,
                      RtcwDemoView& v);
+// The player is drawn where the snapshots have him again.
+void rtcw_look_told(Demo& d);
 // The change of weapon `s` heard by the player.
 void rtcw_switch_heard(DemoState& s, const RtcwSwitch& change);
 

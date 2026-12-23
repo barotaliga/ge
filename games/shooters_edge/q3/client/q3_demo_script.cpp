@@ -121,7 +121,9 @@ std::vector<uint8_t> write_q3_demo(const Q3DemoScript& s) {
   net::Q3GameState game;
   game.command_sequence = 3;
   game.strings[net::kQ3CsServerInfo] =
-      "\\sv_hostname\\a scripted server\\mapname\\" + s.map + "\\protocol\\68\\g_gametype\\0";
+      "\\sv_hostname\\a scripted server\\mapname\\" + s.map +
+      (s.protocol != 0 ? "\\protocol\\" + std::to_string(s.protocol) : std::string()) +
+      "\\g_gametype\\0";
   game.strings[net::kQ3CsSystemInfo] = "\\sv_serverid\\1234567\\sv_pure\\0";
   game.strings[3] = "The scripted arena";
   game.strings[32] = "models/items/one.md3";

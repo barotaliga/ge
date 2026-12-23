@@ -216,7 +216,6 @@ constexpr std::array<Blast, kBlasts> kMatch = {{
 constexpr float kFireWide = 1.405f;  // the fire's pictures end this much wider than high
 constexpr float kBurn = 64;
 constexpr float kHolesSeen = 384;
-constexpr float kStreakSpeed = 4500, kStreakLong = 160;
 constexpr int32_t kChipStep = 50, kSparkStep = 16;
 constexpr size_t kMostThrown = 128;
 constexpr int32_t kLoose = gc::kRtcwSurfGrass | gc::kRtcwSurfGravel;
@@ -388,29 +387,46 @@ void strike(Scene& s, const RtcwSceneHit& hit, int32_t surface) {
   s.mark(kind, at, way, half);
 }
 
+// A match's round leaves bubbles along what it went of water.
+void bubble(Scene& s, const V3& from, const V3& at) {
+  constexpr float kHalf = 0.5f, kSeen = 1024;
+  if (s.hits.release == gc::RtcwRelease::kSingle) return;
+  const bool leaves = s.wet(from), enters = s.wet(at);
+  if (!leaves && !enters) return;
+  const V3 off{at[0] - s.world.eye[0], at[1] - s.world.eye[1], at[2] - s.world.eye[2]};
+  if (!leaves && dot(off, off) >= kSeen * kSeen) return;
+  float a[3], b[3];
+  put(leaves ? from : at, a), put(leaves ? at : from, b);
+  // Down to the water from the dry end.
+  if (leaves != enters) std::copy_n(s.trace(of(b), of(a), true).end, 3, b);
+  add_rtcw_bubbles(s.trails, a, b, kHalf, s.dice);
+}
+
 void round(Scene& s, const RtcwSceneHit& hit) {
+  const RtcwEffects& on = s.hits.effects;
   float barrel[3];
   if (!s.world.muzzle(hit.off >= 0 ? hit.off : hit.shooter, &barrel)) return;
   const V3 from = of(barrel), at = of(hit.at);
   V3 way{at[0] - from[0], at[1] - from[1], at[2] - from[2]};
   const float far = unit(way);
+  bubble(s, from, at);
   RtcwStreak streak;
   put(from, streak.from), put(way, streak.way);
   streak.since_ms = s.now;
-  streak.length = kStreakLong;
+  streak.length = on.streak_long, streak.half_wide = on.streak_half_wide;
   if (hit.kind == RtcwHitKind::kInBody) {
     bleed(s, hit);
     constexpr float kLeast = 100;
-    if (far < kLeast || s.up_to(1) >= 0.4f) return;
+    if (far < kLeast || s.up_to(1) >= on.streak_chance) return;
     const float begins = 50 + s.up_to(far - 60);
     put(along(from, way, begins), streak.from);
-    streak.length = std::min(kStreakLong, far - begins);
+    streak.length = std::min(on.streak_long, far - begins);
     s.hits.streaks.push_back(streak);
     return;
   }
-  if (far >= 2 * kStreakLong) {
-    streak.speed = kStreakSpeed;
-    streak.for_ms = static_cast<int32_t>(1000 * (far - kStreakLong) / kStreakSpeed);
+  if (on.streak_chance > 0 && on.streak_speed > 0 && far >= 2 * on.streak_long) {
+    streak.speed = on.streak_speed;
+    streak.for_ms = static_cast<int32_t>(1000 * (far - on.streak_long) / on.streak_speed);
     s.hits.streaks.push_back(streak);
   }
   if (!s.wet(from) && s.wet(at)) {
@@ -472,6 +488,7 @@ void lobbed(Scene& s, const RtcwSceneHit& hit) {
   RtcwHits::Piece& flash = s.hits.pieces.emplace_back();
   flash.model = static_cast<int32_t>(kRtcwMortarFlash);
   flash.from_ms = flash.until_ms = s.now;
+  flash.fades_ms = 0;
   std::copy_n(hit.at, 3, flash.at);
   flash.turned[0] = -std::atan2(off[2], std::hypot(off[0], off[1])) * kDegrees;
   flash.turned[1] = std::atan2(off[1], off[0]) * kDegrees;
@@ -604,6 +621,12 @@ void hit_scene::haze(Scene& s, const V3& at, float rise, int32_t for_ms, float s
   p.colour[3] = strength;
 }
 
+float rtcw_piece_left(const RtcwHits::Piece& piece, int32_t now_ms) {
+  if (piece.fades_ms <= 0) return 1;
+  const auto stays = static_cast<float>(piece.until_ms - now_ms);
+  return std::clamp(stays / static_cast<float>(piece.fades_ms), 0.0f, 1.0f);
+}
+
 void step_rtcw_hits(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSceneHit> told,
                     const RtcwHitWorld& world, int32_t now_ms, core::Rng& dice) {
   if (now_ms < hits.now_ms) {
@@ -615,6 +638,8 @@ void step_rtcw_hits(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwScen
   }
   hits.now_ms = now_ms;
   hits.marks.clear();
+  hits.sounds.clear();
+  hits.struck = 0;
   const auto over = [now_ms](const auto& it) { return now_ms > it.since_ms + it.for_ms; };
   std::erase_if(hits.streaks, over);
   std::erase_if(hits.rings, over);
@@ -647,7 +672,6 @@ void step_rtcw_wrecks(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSc
 
 void rtcw_streak_corners(const RtcwStreak& streak, const RtcwGlowEye& eye, int32_t now_ms,
                          float (&out)[4][3]) {
-  constexpr float kHalfWide = 0.8f;
   const float flown = streak.speed * static_cast<float>(now_ms - streak.since_ms) * 0.001f;
   const V3 way = of(streak.way);
   const V3 near = along(of(streak.from), way, flown), far = along(near, way, streak.length);
@@ -656,10 +680,10 @@ void rtcw_streak_corners(const RtcwStreak& streak, const RtcwGlowEye& eye, int32
   V3 side{};
   for (size_t i = 0; i < 3; ++i) side[i] = eye.axes[1][i] * up - eye.axes[2][i] * left;
   unit(side);
-  put(along(far, side, kHalfWide), out[0]);
-  put(along(far, side, -kHalfWide), out[1]);
-  put(along(near, side, -kHalfWide), out[2]);
-  put(along(near, side, kHalfWide), out[3]);
+  put(along(far, side, streak.half_wide), out[0]);
+  put(along(far, side, -streak.half_wide), out[1]);
+  put(along(near, side, -streak.half_wide), out[2]);
+  put(along(near, side, streak.half_wide), out[3]);
 }
 
 }  // namespace shooters_edge::client

@@ -61,6 +61,7 @@ struct RtcwServeConfig {
   uint32_t seed = 1;
   std::string host_name = "Shooter's Edge";
   std::string keywords, version;
+  std::string password;  // what a client from another machine must bring to be let in ("": nothing)
   // Multiplayer: the operator's registry, whose values the match then plays by in place of the
   // numbers in `rules` (rtcw_match_settings.hpp); it must outlive the server. Null: `rules` alone.
   ge::console::Cvars* settings = nullptr;
@@ -79,6 +80,9 @@ struct RtcwServe
   std::vector<std::string> settings_told;  // what the players know the settings to be
   // Multiplayer: the server's own players (null: none has been let in yet).
   std::unique_ptr<server::RtcwMatchBots> bots;
+  // Multiplayer, set by the host while another map follows: a match whose end has been shown
+  // asks once for `vstr nextmap` (in `asked`) where it would start again on the same map.
+  bool goes_on = false;
   // Single player: the save a level is being resumed from, and what refusals call it.
   std::span<const uint8_t> resume_from;
   std::string resume_name;
@@ -96,11 +100,18 @@ struct RtcwServe
   int rules_entity_max() const { return ge::classic::kRtcwMaxEntities; }
   int rules_entity_count() const { return rules.entity_count; }
   Entity& rules_state(int n) { return rules.game.ents[size_t(n)].s; }
+  const Entity& rules_state(int n) const { return rules.game.ents[size_t(n)].s; }
   bool rules_linked(int n) const { return rules.game.ents[size_t(n)].r.linked; }
   int32_t rules_link_count(int n) const { return rules.game.ents[size_t(n)].r.link_count; }
   void rules_bounds(int n, ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi) const;
   ge::gen3::PickEnt rules_pick(int n) const;
-  Player rules_player(int slot) const { return rules.game.clients[size_t(slot)]; }
+  // As the client is sent it: the heat of a weapon that has none is no number at all, of which the
+  // wire carries the low byte.
+  Player rules_player(int slot) const {
+    Player sent = rules.game.clients[size_t(slot)];
+    sent.weapon_heat &= 0xff;
+    return sent;
+  }
   ge::gen3::PickEye rules_eye(const Player& player) const;
   std::vector<server::RtcwDoor>& rules_doors() { return rules.doors; }
   // The campaign's release sends a body it cannot see (its own, an event of this frame): not drawn.
@@ -174,6 +185,8 @@ void rtcw_serve_bot_map(RtcwServe<kRelease>& serve, std::unique_ptr<ge::gen3::Aa
 // A bot in the last free seat; its slot, or -1 when none is free or the rules refuse.
 template <RtcwRelease kRelease>
 int rtcw_serve_bot_joins(RtcwServe<kRelease>& serve, const server::RtcwBotJoin& how);
+// The bot in `slot` lets its seat go; false when none sits there.
+bool rtcw_serve_bot_leaves(RtcwMpServe& serve, int slot);
 
 // The level saved in `save` (rtcw_save.hpp; `name` is what refusals call it) started and the save
 // read over it: `config.rules` holds the files of the save's map, `rtcw_save_head` says which. It
