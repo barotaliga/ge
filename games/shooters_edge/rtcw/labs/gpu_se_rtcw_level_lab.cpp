@@ -29,6 +29,7 @@
 
 #include "brush/trace.hpp"
 #include "console/console.hpp"
+#include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "gen3/botmap.hpp"
 #include "gen3/space.hpp"
@@ -185,7 +186,9 @@ bool face_a_body(Level& level, Aim aim) {
     const sh::Vec3f at{to.origin[0], to.origin[1], to.origin[2]};
     for (int turn = 0; turn < 8; ++turn) {
       const double way = double(turn) * 0.7853981633974483;
-      const sh::Vec3f from = at + sh::Vec3f{float(std::cos(way)), float(std::sin(way)), 0} * kNear;
+      const sh::Vec3f from =
+          at +
+          sh::Vec3f{float(ge::core::libm::cos(way)), float(ge::core::libm::sin(way)), 0} * kNear;
       const auto clear = g3::space_trace(r.space, r.game.ents.data(), at, {-15, -15, -10},
                                          {15, 15, 32}, from, slot, gc::rtcw_mask_shot(true));
       if (clear.fraction < 1) continue;
@@ -482,10 +485,10 @@ Eye eye_at(std::string id, std::string before, sh::Vec3f at, sh::Vec3f to, float
   constexpr double kDegrees = 57.29577951308232;
   const double x = double(to.x - at.x), y = double(to.y - at.y), z = double(to.z - at.z);
   out.view.eye[0] = at.x, out.view.eye[1] = at.y, out.view.eye[2] = at.z;
-  out.view.yaw = float(std::atan2(y, x) * kDegrees);
-  out.view.pitch = float(-std::atan2(z, std::sqrt(x * x + y * y)) * kDegrees);
+  out.view.yaw = float(ge::core::libm::atan2(y, x) * kDegrees);
+  out.view.pitch = float(-ge::core::libm::atan2(z, std::sqrt(x * x + y * y)) * kDegrees);
   out.view.fov_x = 90;
-  out.view.fov_y = float(2 * std::atan(double(aspect)) * kDegrees);
+  out.view.fov_y = float(2 * ge::core::libm::atan(double(aspect)) * kDegrees);
   return out;
 }
 
@@ -516,7 +519,9 @@ Eye through_scope(Eye eye, gc::RtcwRelease release, int32_t weapon, float aspect
   const cl::RtcwLens lens = cl::rtcw_lens(release, weapon);
   if (!eye.own || weapon <= 0 || lens == cl::RtcwLens::kNone) return eye;
   eye.view.fov_x = cl::RtcwZoomSettings{}.open[size_t(lens)];
-  eye.view.fov_y = 2 * std::atan(std::tan(eye.view.fov_x * kRadians / 2) * aspect) / kRadians;
+  eye.view.fov_y =
+      float(2 * ge::core::libm::atan(ge::core::libm::tan(eye.view.fov_x * kRadians / 2) * aspect) /
+            kRadians);
   return eye;
 }
 
@@ -546,7 +551,8 @@ std::vector<Eye> eyes_of(const Level& level, int most, int first, float far, flo
     const gc::RtcwPlayerState& ps = r.game.clients[0];
     const float turn = ps.view_angles[1] * 0.017453293f;
     const sh::Vec3f at{ps.origin[0], ps.origin[1], ps.origin[2] + kStandingEye};
-    const sh::Vec3f to{at.x + 100 * std::cos(turn), at.y + 100 * std::sin(turn), at.z};
+    const sh::Vec3f to{at.x + 100 * float(ge::core::libm::cos(turn)),
+                       at.y + 100 * float(ge::core::libm::sin(turn)), at.z};
     out.push_back(eye_at("start", "nobody: the player's own eye", at, to, aspect));
     out.back().own = true;
   }
@@ -556,8 +562,8 @@ std::vector<Eye> eyes_of(const Level& level, int most, int first, float far, flo
     scene.view.eye[0] = v.at.x, scene.view.eye[1] = v.at.y, scene.view.eye[2] = v.at.z;
     scene.view.pitch = v.angles.x, scene.view.yaw = v.angles.y;
     scene.view.fov_x = v.fov;
-    const double across = std::tan(double(v.fov) / 2 * 0.017453292519943295);
-    scene.view.fov_y = float(2 * std::atan(across * double(aspect)) * 57.29577951308232);
+    const double across = ge::core::libm::tan(double(v.fov) / 2 * 0.017453292519943295);
+    scene.view.fov_y = float(2 * ge::core::libm::atan(across * double(aspect)) * 57.29577951308232);
     out.push_back(std::move(scene));
   }
   // What struck is seen from the way it came, or from over it.
@@ -611,8 +617,8 @@ std::vector<Eye> eyes_of(const Level& level, int most, int first, float far, flo
     const sh::Vec3f body{ps.origin[0], ps.origin[1], ps.origin[2] + 12};
     for (const float away : kAway) {
       const float turn = (ps.view_angles[1] + away) * 0.017453293f;
-      const sh::Vec3f eye{body.x + far * std::cos(turn), body.y + far * std::sin(turn),
-                          body.z + 24};
+      const sh::Vec3f eye{body.x + far * float(ge::core::libm::cos(turn)),
+                          body.y + far * float(ge::core::libm::sin(turn)), body.z + 24};
       if (trace(body, eye, slot).fraction < 1) continue;
       const auto look =
           size_t(slot) < level.book.look_of.size() ? size_t(level.book.look_of[size_t(slot)]) : 0;
