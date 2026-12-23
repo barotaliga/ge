@@ -27,7 +27,7 @@ fn relight_turn(px: vec2f) -> f32 {
 @diagnostic(off, derivative_uniformity)
 fn relight_body_lamps(k: u32, s: Surface, at: vec3f, face: vec3f, n: vec3f, v: vec3f,
                       turn: f32) -> RelightSum {
-  var sum = RelightSum(vec3f(0.0), vec3f(0.0));
+  var sum: RelightSum;  // none
   let plane = cross(dpdx(at), dpdy(at));
   let b = relight.bodies[k];
   let high = clamp((at.y - b.place.x) * b.place.y, -1.0, 1.0);

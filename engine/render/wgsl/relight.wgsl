@@ -158,7 +158,7 @@ fn relight_lamp(sum: ptr<function, RelightSum>, l: RelightLamp, seen: f32, s: Su
   }
   let w = to / max(dist, 1e-4);
   if (l.kind == kRelightSpot) {
-    fall *= relight_smooth(clamp((-dot(w, l.dir) - l.cone1) / (l.cone0 - l.cone1), 0.0, 1.0));
+    fall *= relight_smooth(saturate((-dot(w, l.dir) - l.cone1) / (l.cone0 - l.cone1)));
   }
   // The face itself must turn to the lamp, however a bump leans.
   let face = dot(flat_n, w);
@@ -215,7 +215,7 @@ fn relight_tile(box: vec4i, on: vec2i) -> u32 {
 // one, `v` toward the eye, `turn` a pixel's noise 0..1.
 fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n: vec3f, v: vec3f,
                    turn: f32) -> RelightSum {
-  var sum = RelightSum(vec3f(0.0), vec3f(0.0));
+  var sum: RelightSum;  // none
   if (place.box.w < 0) {
     return sum;
   }
@@ -225,11 +225,11 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
   var lent = false;
   if (t >= kRelightLent) {
     // A pixel on a face's rim is asked at its middle, a hair outside: the tile beside is the face's.
-    let to = select(vec2i(-1), vec2i(1), fract(spot) > vec2f(0.5));
-    let across = abs(fract(spot) - 0.5);
-    let first = select(vec2i(0, to.y), vec2i(to.x, 0), across.x > across.y);
+    let off = fract(spot) - 0.5;
+    let to = select(vec2i(-1), vec2i(1), off > vec2f());
+    let first = select(vec2i(0, to.y), vec2i(to.x, 0), abs(off.x) > abs(off.y));
     let rim = on;
-    var steps = array<vec2i, 3>(first, to - first, to);
+    var steps = array(first, to - first, to);
     for (var i = 0u; i < 3u && t >= kRelightLent; i++) {
       on = rim + steps[i];
       t = relight_tile(place.box, on);
@@ -244,7 +244,7 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
       lent = true;
     }
   }
-  let cell = select(clamp(spot - vec2f(on), vec2f(0.0), vec2f(1.0)), vec2f(0.5), lent);
+  let cell = select(saturate(spot - vec2f(on)), vec2f(0.5), lent);
   let rec = relight.counts.z + t * kRelightTileWords;
   let head = relight_book[rec + 4u];
   let edged = head & 255u;
@@ -265,7 +265,7 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
       seen = select(share_b[k & 3u], share_a[k & 3u], k < 4u);
     }
     if (seen > 0.004) {
-      relight_lamp(&sum, relight_lamps[lamp], relight_smooth(seen), s, at, flat_n, vec3f(0.0), n, v,
+      relight_lamp(&sum, relight_lamps[lamp], relight_smooth(seen), s, at, flat_n, vec3f(), n, v,
                    turn);
     }
   }
@@ -283,8 +283,8 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
     for (var k = 0u; k < 4u; k++) {
       let who = (g >> (k * 4u)) & 15u;
       if (who != 15u && share[k] > 0.004) {
-        relight_lamp(&sum, relight.guests[who], relight_smooth(share[k]), s, at, flat_n, vec3f(0.0),
-                     n, v, turn);
+        relight_lamp(&sum, relight.guests[who], relight_smooth(share[k]), s, at, flat_n, vec3f(), n,
+                     v, turn);
       }
     }
   }
@@ -293,24 +293,22 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
   var rest = textureSampleLevel(relight_rest, relight_sampler, ruv, 0.0).rgb;
   let lean = textureSampleLevel(relight_lean, relight_sampler, ruv, 0.0);
   if (relight.rows.z != 0u) {  // and what the lamps' changes and the guests add to it now
-    var more = vec3f(0.0);
+    var more: vec3f;
     for (var c = 0u; c < 4u; c++) {
       let at_node = relight.info.x + 2u * relight_book[rec + 9u + c];
       let w = mix(1.0 - cell, cell, vec2f(f32(c & 1u), f32(c >> 1u)));
       let rg = unpack2x16float(relight_live[at_node]);
       more += vec3f(rg, unpack2x16float(relight_live[at_node + 1u]).x) * w.x * w.y;
     }
-    rest = max(rest + more * (lean.w * kRelightOpenMost * gain), vec3f(0.0));
+    rest = max(rest + more * (lean.w * kRelightOpenMost * gain), vec3f());
   }
   let from_way = lean.xyz;
   let facing = max(dot(from_way, flat_n), 0.35);
   let tilt = clamp(1.0 + dot(n - flat_n, from_way) / facing, 0.15, 2.0);
-  let f0 = surface_f0(s);
-  let env = env_brdf(f0, s.rough, max(dot(n, v), 1e-4));
+  let env = env_brdf(surface_f0(s), s.rough, max(dot(n, v), 1e-4));
   sum.diffuse += rest * tilt * (1.0 - s.metal) * (1.0 - env);
   // What a smooth face mirrors of the room: as much more as its mirrored ray leans to the light.
-  let r = reflect(-v, n);
-  let toward = clamp(0.6 + 0.9 * dot(r, from_way), 0.1, 1.6);
+  let toward = clamp(0.6 + 0.9 * dot(reflect(-v, n), from_way), 0.1, 1.6);
   sum.specular += rest * env * toward;
   return relight_eye(sum);
 }
