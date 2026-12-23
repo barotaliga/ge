@@ -289,11 +289,15 @@ void add_haunt(const Told& t, const RtcwSceneFigure& f) {
 }
 
 // How much of a body burns: it catches and goes out over 1.5 seconds. Burning dead always do.
-float flames_on(const gc::RtcwEntityState& s, const RtcwSceneFigure& f, int32_t now) {
+float flames_on(const gc::RtcwEntityState& s, RtcwSceneFigure& f, int32_t now) {
   constexpr float kOverMs = 1500;
+  constexpr int32_t kLongLit = 1000;
   if (f.character == static_cast<int32_t>(gc::RtcwCastCharacter::kZombie) && s.frame == 1 &&
-      s.time2 == 0)
+      s.time2 == 0) {
+    f.fire_from_ms = now - kLongLit;
     return 1;
+  }
+  f.fire_from_ms = s.fire_start, f.fire_until_ms = s.fire_end;
   if (now <= s.fire_start || now >= s.fire_end) return 0;
   return std::min({static_cast<float>(now - s.fire_start) / kOverMs,
                    static_cast<float>(s.fire_end - now) / kOverMs, 1.0f});
@@ -344,6 +348,9 @@ void add_figure(Told& t) {
   f.girth = static_cast<float>(t.s.solid & 0xff) / kCommon;
   f.stands = t.s.ground_entity != gc::kRtcwEntityNone;
   f.alight = flames_on(t.s, f, t.in.time_ms);
+  constexpr int32_t kDocuments =
+      1 << gc::kRtcwMpPowerRedflag | 1 << gc::kRtcwMpPowerBlueflag;  // either side's
+  f.carries = t.book.release == gc::RtcwRelease::kMulti && (t.s.powerups & kDocuments) != 0;
   breathe_fire(t, f);
   add_haunt(t, f);
   t.out.figures.push_back(f);
