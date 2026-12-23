@@ -277,7 +277,10 @@ TEST(a_corridor_of_slots_gets_a_node_in_each_column_so_its_nodes_join_up) {
     if (nd.origin.z >= 30 || nd.origin.x <= -13 || nd.origin.x >= 13) continue;
     in_slot++;
     for (int32_t k = 0; k < nd.links; k++)
-      walks += g.links[static_cast<size_t>(nd.first_link + k)].kind == sb::NavKind::walk ? 1 : 0;
+      walks += g.links[static_cast<size_t>(nd.first_link) + static_cast<size_t>(k)].kind ==
+                       sb::NavKind::walk
+                   ? 1
+                   : 0;
   }
   CHECK_MSG(in_slot >= 8 && walks >= 2 * (in_slot - 2),
             "a corridor's slot nodes stand too far apart to walk between: " +
