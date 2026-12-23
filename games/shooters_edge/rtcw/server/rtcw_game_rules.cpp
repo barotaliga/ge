@@ -902,7 +902,8 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& asked) {
     return;
   }
   const bool playing = seat.state == RtcwSeatState::kPlaying;
-  const bool looks_on = playing && !r.game.single() && rtcw_match_watch(r, slot, pressed);
+  const bool looks_on =
+      playing && !r.game.single() && rtcw_match_watch(r, slot, pressed, cmd.server_time);
   const bool fights = !r.game.single() && !looks_on && seat.team != kRtcwTeamSpectator;
   if (playing && fights && !rtcw_match_awake(r, slot, cmd)) return;
   if (playing && !looks_on) {

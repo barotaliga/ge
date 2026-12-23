@@ -510,7 +510,9 @@ bool rtcw_switch_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
       s.wait = -1;
       break;
     case kRtcwSpawnTriggerHurt:
-      s.sound = sound_of(r, "sound/world/hurt_me.wav");
+      s.sound = sound_of(r, r.game.single()
+                                ? std::string_view("sound/world/hurt_me.wav")
+                                : rtcw_sp_spawn_value(e.pairs, "sound", "sound/world/electro.wav"));
       s.on = !first;
       break;
     case kRtcwSpawnTriggerPush:

@@ -46,6 +46,12 @@ constexpr std::string_view kMap = R"({
 "scriptname" "other_mode"
 "origin" "300 300 0"
 }
+{
+"classname" "func_explosive"
+"model" "*1"
+"targetname" "bridge"
+"scriptname" "bridge"
+}
 )";
 
 constexpr std::string_view kScript = R"(
@@ -76,6 +82,13 @@ game_manager
   {
     wm_setwinner 1
     wm_endround
+  }
+}
+bridge
+{
+  death
+  {
+    trigger game_manager checkgame
   }
 }
 other_mode
@@ -142,6 +155,14 @@ TEST(what_happens_to_the_objective_is_told_and_answered) {
   m.frames(50);
   CHECK(m.text(24, "status") == "1");
   CHECK(m.told(-1, "cp \"It is gone!\" 2"));
+  CHECK(sv::rtcw_match_winner(*m.rules) == 1);
+  CHECK(m.rules->match.round.ended);
+}
+
+TEST(an_objective_blown_by_its_ground_counts_for_the_side_that_blew_it) {
+  Match m;
+  sv::rtcw_use_named(*m.rules, "bridge", -1, 1);  // the ground dynamite went off on names it
+  m.frames(50);
   CHECK(sv::rtcw_match_winner(*m.rules) == 1);
   CHECK(m.rules->match.round.ended);
 }
