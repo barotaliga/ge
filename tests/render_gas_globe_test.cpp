@@ -14,7 +14,8 @@ using namespace ge::render;
 
 TEST(the_globe_beats_twice_the_second_smaller_and_tears) {
   double widest[2] = {0, 0}, last = 0;
-  for (double t = 0; t < kGlobeBeatS[0] + kGlobeBeatS[1]; t += 0.001) {
+  for (int i = 0; i * 0.001 < kGlobeBeatS[0] + kGlobeBeatS[1]; ++i) {
+    const double t = i * 0.001;
     const double r = globe_radius(t);
     double& w = widest[t < kGlobeBeatS[0] ? 0 : 1];
     w = std::fmax(w, r);

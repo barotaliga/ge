@@ -48,7 +48,7 @@ struct LocalLight;  // render/lights.hpp
 struct Blast;       // render/explosion.hpp
 
 // How a surface breaks: the shader's crater for it.
-enum class StrikeBreak : uint32_t { spall, dent, splinter, crumble, shatter };
+enum class StrikeBreak : uint8_t { spall, dent, splinter, crumble, shatter };
 
 struct StrikeSurface {
   std::string_view id;  // engine/detail's surface word: "stone", "metal", ...

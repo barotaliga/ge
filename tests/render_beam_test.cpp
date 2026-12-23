@@ -11,8 +11,10 @@
 // ge:summary Tests for lightning beams: presets, knobs, level, channel walk, lights, burns, staging
 // ge:keywords test render beam lightning strike channel fork braid lights burns ember staging
 // ge:skill render testing
+#include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <memory>
 #include <vector>
 
@@ -186,7 +188,7 @@ TEST(beam_crawls_over_the_face_it_lands_on_and_leaves_cooling_paths) {
   const r::BeamSegment& was = b->seg[b->main - 1];
   bool same = false;
   for (int i = a->main; i < a->count; ++i) {
-    same |= a->seg[i].cool > 0 && std::memcmp(a->seg[i].a, was.a, sizeof was.a) == 0;
+    same |= a->seg[i].cool > 0 && std::equal(std::begin(was.a), std::end(was.a), a->seg[i].a);
   }
   CHECK(same);
   // Ending in the air nothing crawls; under water it forks more and reaches further.

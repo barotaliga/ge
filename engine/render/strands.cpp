@@ -85,7 +85,8 @@ void walk_to(Strands& s, Strands::Flying& f, const StrandPoint& p, float gap, fl
   l = std::sqrt(l);
   for (int k = 0; k < 3; ++k) way[k] = l > 1e-6 ? static_cast<float>(d[k] / l) : 0.0f;
   const double from_s = f.t_s, from[3] = {f.at[0], f.at[1], f.at[2]};
-  for (double at = gap; at < l; at += gap) {
+  for (int i = 1; i * static_cast<double>(gap) < l; ++i) {
+    const double at = i * static_cast<double>(gap);
     const double u = at / l;
     double q[3];
     for (int k = 0; k < 3; ++k) q[k] = from[k] + d[k] * u;

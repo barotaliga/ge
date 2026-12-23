@@ -9,8 +9,8 @@
 #include "render/strike.hpp"
 
 #include <array>
+#include <bit>
 #include <cmath>
-#include <cstring>
 
 #include "check.hpp"
 #include "render/explosion.hpp"
@@ -51,7 +51,8 @@ TEST(a_surface_and_round_make_their_record) {
 
   // The same hit, the same bits.
   const GpuStrike again = strike_record(hit("stone", "round.nail"), 0);
-  CHECK(std::memcmp(&again, &stone, sizeof stone) == 0);
+  using Bits = std::array<uint32_t, sizeof(GpuStrike) / 4>;
+  CHECK(std::bit_cast<Bits>(again) == std::bit_cast<Bits>(stone));
 
   // A nail always stands in wood hit square, never where it glances off.
   CHECK(strike_record(hit("wood", "round.nail"), 0).nail_m > 0);

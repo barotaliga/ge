@@ -246,7 +246,7 @@ GpuStrike strike_record(const Strike& s, double epoch) {
   g.kind = static_cast<uint32_t>(f.how) | (s.wet ? kStrikeWet : 0u) | (molten ? kStrikeMolten : 0u);
   // A blast blackens less under water, which is there before its soot.
   const float soot = std::clamp(r.soot * (s.wet ? 0.35f : 1.0f), 0.0f, 1.0f);
-  g.kind |= static_cast<uint32_t>(soot * 255 + 0.5f) << kStrikeSootAt;
+  g.kind |= static_cast<uint32_t>(std::lround(soot * 255)) << kStrikeSootAt;
   // No two alike: a fifth either way.
   const float size = (0.82f + 0.36f * dealt(s.seed, 0x51u)) * s.scale;
   g.radius = r.crater_m *
