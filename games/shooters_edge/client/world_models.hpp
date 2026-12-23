@@ -329,6 +329,10 @@ struct ModelKind {
   uint32_t first = 0;  // its first morph model (a skin each) or sprite frame
   static constexpr uint32_t kNone = ~0u;
   uint32_t bare = kNone;  // a flame's first morph model without its painted flame
+  // A gunman whose file paints his gun's flash (ge::classic::painted_flash): the frame that shows
+  // it, and the spare frame that is the same without it, shown instead where the engine's muzzle
+  // fire burns there (InPlace::guns).
+  uint32_t flash_frame = kNone, quiet_frame = kNone;
   // A Quake player's first morph model without what he holds (his gun, his axe: pieces of their
   // own, ge::classic::largest_piece), drawn as your own body in your eyes (v_body); kNone: none.
   uint32_t unarmed = kNone;
@@ -469,6 +473,7 @@ struct WorldModels {
     models::FloorUnder floor;
   };
   std::unordered_map<int, Lit> lit;                          // by entity
+  bool quiet_guns = false;                                   // InPlace::guns, as last drawn
   std::unordered_map<int, ge::render::MorphPose> last_pose;  // by entity
   // Each morph model's frames and triangles kept on the CPU (no skin): where a warp's ash lands.
   std::vector<ge::render::MorphModel> shapes;
@@ -596,6 +601,8 @@ struct InPlace {
   // explosions: the engine's blast is drawn where the game shows the pack's explosion sprite (an
   // entity the game's own logic turns into one as its shot bursts), so the sprite is left out.
   bool flames = false, flares = false, bubbles = false, explosions = false;
+  bool guns =
+      false;  // the monsters' muzzle fire is the engine's: their painted flashes stay folded
   double bubbles_share = 1;
   // r_powershells and r_itempulse (power_shells.hpp's power_look): a power's coloured shell over
   // its carrier and an item's pulsing light, in either game.

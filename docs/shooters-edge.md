@@ -1924,12 +1924,9 @@ every pass, and judged by captioned screenshots:
   pack's shot models named in classic-enhance's replacement table (`missile.<kind>`), or a model's
   tracer bits, are drawn by `client/world_fx.cpp`'s `monster_missiles`. The classic look lays the
   classic tracer specks (green, orange or purple either side of the line, the lava ball the
-  rocket's trail) and the spit's coloured splash (codes 7 and 8). Under `r_missiles` in the modern
-  look: the flier's acid drips and glows green and splashes off the wall, the knight's fire bolt
-  streams flame and embers and bursts, the caster's ball is a knot of violet light with motes
-  spiralling off it, the boss's lava ball burns, smokes and drips molten drops, the enforcer's
-  laser is a red streak that lights the walls and sparks where it ends, a zombie's flesh drips dark
-  drops; each shot carries a bright head and its light. Lab `se-monster-fx`.
+  rocket's trail) and the spit's coloured splash (codes 7 and 8). The modern look draws them, and
+  what every creature does with its body, as THE CREATURES' ATTACKS below (`r_missiles`). Lab
+  `se-monster-fx`.
 - **Effects, enhanced** (`games/shooters_edge/app/weapon_fx.hpp`, the modern look, each behind
   its classic-enhance switch: `r_muzzleflash_smoke`, `r_explosions`, `r_trails`, `r_hits`, `r_beams`): a
   LAYERED fireball of the engine's (`render/explosion.hpp`: the main ball, then three smaller
@@ -1972,6 +1969,19 @@ every pass, and judged by captioned screenshots:
     which; the flight is solved whole against the map's faces the moment a case leaves its gun, so
     its landings are known ahead and heard on time. A nail has no case.
   - A BLAST UNDER WATER (`blast_under_water`): a globe of gas in place of the fireball.
+  - THE CREATURES' ATTACKS (`client/world_fx_creatures.cpp`, `client/world_draw_creatures.cpp`,
+    `r_missiles`; docs/rendering.md § Creatures' attacks), each read three times: before, during and
+    where it lands. What a creature does with its BODY is a row of its game's module
+    (`q1/defs/q1_creature_moves.hpp`, `q2/defs/q2_creature_moves.hpp`, the mission packs' own among
+    them): over which of its model's frames it draws its power in, swings something, holds something,
+    tears something off itself or reaches out, and where on the model, named as a point of one of its
+    frames and followed through every pose (`nearest_corner`, `posed_spot`); a row may wait for a
+    skin (`wearing`: the eel that brightens as it charges). A new monster is new rows. What it THROWS
+    is a glob of its stuff in its model's place (`fly_glob`; a fire bolt and a laser are energy balls) with a strand behind it, and leaves a splat on the face it flew into
+    (`land_splat`) or a scald (`burn_in`); on a body, only what it throws up. A tongue or a cable is
+    held from its first message until it is not told again (`hold_tether`), out of the spot and in the
+    look of its creature's `grip` row where it has one. A rail or a laser is seen to leave the barrel
+    that has just drawn its charge in (`leave_barrel`). No rule reads any of it.
 
   Under `r_decals` the weapons leave
   their MARKS too (`client/world_fx.hpp`): engine/detail's decals pressed onto the map's own faces,

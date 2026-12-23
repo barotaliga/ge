@@ -210,6 +210,10 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
       GE_ZONE("load.effects.orbs");
       gr::create_orbs(d, f.pipelines, f.orbs, f.layout);
     }
+    if (!f.modern_later) {  // else each by the first creature that needs it
+      GE_ZONE("load.effects.creatures");
+      create_world_creatures(d, f);
+    }
     {
       // The marks' burns too (world_fx.hpp's marks, render/marks.hpp); their atlas is filled once
       // the bake thread has made it, or on the first frame with a burn.

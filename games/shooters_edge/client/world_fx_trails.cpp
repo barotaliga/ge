@@ -149,6 +149,12 @@ sh::Vec3f drawn_root(const FxState& s, const sh::Vec3f& from) {
   return his ? own.muzzle : from;
 }
 
+sh::Vec3f fired_root(const FxState& s, const sh::Vec3f& from, double t) {
+  double at[3];
+  put(engine_point(from), at);
+  return leave_barrel(s, at, t, at) ? map_point({at[0], at[1], at[2]}) : drawn_root(s, from);
+}
+
 void round_line(const FxScene& l, FxState& s, const sh::Vec3f& from, const sh::Vec3f& at,
                 FxFrame& out) {
   static const gr::StrandLook* const kPellet = look("strand.pellet");

@@ -8,6 +8,7 @@
 #include "shooters_edge/q2/server/q2_monster_ai.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <string_view>
 
@@ -84,6 +85,26 @@ static const char* cable_sound(const Q2Monster& m, int which) {
   return which == 0 ? "medic/medatck2.wav" : "medic/medatck4.wav";
 }
 
+// The cable's work on the medic's own model: its arm brought up, the line out from its tip, and
+// the arm down again, a frame a tenth of a second.
+constexpr gc::SqSpan kCableRun = {209, 236};
+constexpr double kCableS = 1.7;          // from its start until the corpse rises
+constexpr int kCableOut = 9;             // the frames before the arm is up and the line leaves it
+constexpr int kCableTips = 9;            // the frames it is out
+constexpr float kTip[kCableTips][3] = {  // the arm's tip in each: forward, left and up of him
+    {44.9f, 9.3f, 14.6f},  {48.5f, 9.8f, 14.4f},  {47.9f, 9.9f, 14.9f},
+    {47.3f, 9.3f, 13.5f},  {45.5f, 10.2f, 12.2f}, {42.0f, 12.7f, 11.2f},
+    {37.9f, 15.9f, 10.3f}, {34.4f, 18.5f, 9.8f},  {32.8f, 19.7f, 9.5f}};
+
+// The line from the arm's tip to corpse `at`, once the arm is up (`frame` of the run).
+void cable_out(Q2Server& s, const Q2Monster& m, const Q2Entity& e, int frame, sh::Vec3f at) {
+  if (frame < kCableOut) return;
+  const float(&tip)[3] = kTip[std::min(frame - kCableOut, kCableTips - 1)];
+  const sh::Vec3f ahead = forward_of(e.angles.y), left = {-ahead.y, ahead.x, 0};
+  fight_monster_line(s, "te_medic_cable_attack", m.entity,
+                     e.origin + ahead * tip[0] + left * tip[1] + sh::Vec3f{0, 0, tip[2]}, at);
+}
+
 // A medic's frame with a corpse to raise: the cable within 256 (410 in Ground Zero), else toward
 // it. True when it was busy with one.
 bool tend(Q2Server& s, Q2Monster& m) {
@@ -134,7 +155,10 @@ bool tend(Q2Server& s, Q2Monster& m) {
       s.opt.pack == gc::Q2Pack::ground_zero ? 410.0f : 256.0f;  // the pack's farther
   const bool near = sh::length(b.origin - e.origin) <= reach && sees_body(s, m, c);
   if (m.revive_at > 0) {  // the cable is out
-    if (near) fight_monster_line(s, "te_medic_cable_attack", m.entity, eye(e, kind(m)), b.origin);
+    const int frame = static_cast<int>(std::lround((kCableS - (m.revive_at - s.level_time)) * 10));
+    m.pose.shown = kCableRun.first + std::clamp(frame, 0, kCableRun.last - kCableRun.first);
+    m.pose.shown_run = kCableRun;
+    if (near) cable_out(s, m, e, frame, b.origin);
     if (s.level_time + 0.001 < m.revive_at) return true;
     if (near) {
       fight_effect(s, "te_medic_cable", b.origin);
@@ -152,7 +176,7 @@ bool tend(Q2Server& s, Q2Monster& m) {
   if (near && gz_cable_instead(s, m)) return true;  // a commander calls its guards instead
   if (near) {  // the cable: launched, hooked, and 1.7 s on the corpse rises
     sound(s, m.entity, cable_sound(m, 0));
-    m.revive_at = s.level_time + 1.7;
+    m.revive_at = s.level_time + kCableS;
     m.busy_until = s.level_time + 2.8;
     return true;
   }

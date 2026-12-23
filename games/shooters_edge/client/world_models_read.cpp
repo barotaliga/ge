@@ -63,6 +63,24 @@ using namespace detail::world_models;
 
 namespace {
 
+// Kind `k`'s spare frame without the flash its file paints at the gun (ModelKind::quiet_frame),
+// after every skin's own frames: the firing frame, the flash's points where the frame before it
+// folds them away.
+void quiet_flash(const mo::Model& model, ModelKind& k, std::span<gr::MorphModel> skins) {
+  const ge::classic::PaintedFlash flash = ge::classic::painted_flash(model);
+  if (flash.frame < 0 || skins.empty() || skins[0].positions.size() <= size_t(flash.frame)) return;
+  k.flash_frame = uint32_t(flash.frame);
+  k.quiet_frame = uint32_t(skins[0].positions.size());
+  for (gr::MorphModel& mm : skins) {
+    std::vector<float> at = mm.positions[size_t(flash.frame)];
+    const std::vector<float>& before = mm.positions[size_t(flash.ahead)];
+    for (const uint32_t v : flash.vertices)
+      std::copy_n(&before[size_t(v) * 3], 3, &at[size_t(v) * 3]);
+    mm.normals.push_back(std::vector<float>(mm.normals[size_t(flash.frame)]));
+    mm.positions.push_back(std::move(at));
+  }
+}
+
 // v_body: where Quake's player has his arms (classic/enhance/models.hpp's ArmsCut): reaching to
 // his gun more than 3 units ahead of his origin and 2 over it on his standing frame, and swinging
 // more than 7 to a side over 2 as he stands and runs (his torso is 12 across).
@@ -662,6 +680,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       } else {
         k.ragdoll = nullptr;
       }
+      if (k.effect == "monster.gun") quiet_flash(model, k, std::span(morphs).subspan(k.first));
       if (load.caches != nullptr && !wears_own && (!any_stand_in || opened.own_colours)) {
         // Another game's model has its enhanced copies in that game's cache.
         CacheSkins c;
