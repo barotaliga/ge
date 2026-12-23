@@ -5,12 +5,13 @@
 // - a paletted game's model: models/<name>/skin<k>.png;
 // - a model painted with a full-colour picture: that picture's own copy;
 // - A BRUSH ITEM (a health box, an ammo crate, small maps of their own): its skin painted again
-//   from its map's textures' enhanced copies. Colours alone: a skin's material reflects the room
-//   evenly, which greys paint this dark (the walls' relief reflects only the lights).
+//   from its map's textures' enhanced copies, with their relief as the skin's material, so its
+//   planks and labels are lit as the walls are (r_relief): by the lights alone, since the room's
+//   even reflection greys paint this dark (`MorphSkin::reflects`).
 //
 // ge:summary The window's models' enhanced skins: boxes and other games' items too, unpacked, worn
 // ge:keywords world-models enhance-skin cached_skins upscaled skin health-box ammo-box brush-item
-// ge:keywords r_models_upscale start_cache_skins wear_cache_skins remix other-game atlas
+// ge:keywords r_models_upscale start_cache_skins wear_cache_skins remix other-game relief atlas
 // ge:skill render shooter classicenhance
 // ge:test tests/shooters_edge_classic_models_test.cpp
 #include "shooters_edge/client/world_models_internal.hpp"
@@ -94,11 +95,19 @@ std::string key_of(const CacheSkins& c) {
 std::shared_ptr<const CachedSkins> unpack(const CacheSkins& c) {
   CachedSkins out;
   if (!c.box.faces.empty()) {
+    models::BrushSkinMaps maps;
     const auto read = [&c](const std::string& name, uint32_t w, uint32_t h,
-                           std::vector<uint8_t>* colour) {
-      return ge::classic::cached_texture(c.cache, name, w, h, colour);
+                           std::vector<uint8_t>* colour, std::vector<uint8_t>* relief) {
+      if (!ge::classic::cached_texture(c.cache, name, w, h, colour)) return false;
+      uint32_t k = 1;
+      while (size_t(w) * h * (k + 1) * (k + 1) * 4 <= colour->size()) k++;
+      ge::classic::cached_surface(c.cache, name, w * k, h * k, relief);
+      return true;
     };
-    if (!models::enhanced_brush_skin(c.box, read, &out.skins.emplace_back())) return nullptr;
+    if (!models::enhanced_brush_skin(c.box, read, &maps)) return nullptr;
+    out.skins.push_back(std::move(maps.colour));
+    out.normal = std::move(maps.normal);
+    out.surface = std::move(maps.surface);
   } else if (!c.picture.empty()) {
     out.skins.resize(1);
     if (ge::classic::cached_skin(c.cache, c.picture, c.width, c.height, out.skins.data()) == 0)
@@ -166,6 +175,7 @@ void wear_cache_skins(SkinsAhead& a, std::vector<gr::MorphModel>& morphs) {
     size_t at;
     const ge::assets::Image* big;
     uint32_t from;
+    const CachedSkins* whole;
   };
   std::vector<Enhanced> enhanced;
   uint32_t most = 0;
@@ -177,7 +187,7 @@ void wear_cache_skins(SkinsAhead& a, std::vector<gr::MorphModel>& morphs) {
       const uint32_t from = scale_of(morphs[c.first + s].skin, c.big->skins[s]);
       if (from == 0) continue;
       most = std::max(most, from);
-      enhanced.push_back({c.first + s, &c.big->skins[s], from});
+      enhanced.push_back({c.first + s, &c.big->skins[s], from, c.big.get()});
     }
   }
   if (enhanced.empty()) return;
@@ -212,7 +222,11 @@ void wear_cache_skins(SkinsAhead& a, std::vector<gr::MorphModel>& morphs) {
   br::on_own_threads(enhanced.size(), [&](size_t i) {
     const Enhanced& e = enhanced[i];
     if (at_scale[i] < 2) return;
-    enhance_skin(morphs[e.at].skin, *e.big, e.from, at_scale[i]);
+    gr::MorphSkin& skin = morphs[e.at].skin;
+    enhance_skin(skin, *e.big, e.from, at_scale[i]);
+    skin.normal = e.whole->normal;
+    skin.surface = e.whole->surface;
+    if (skin.has_material()) skin.reflects = 0;
   });
   size_t kept = 0;
   for (const uint32_t k : at_scale) kept += k > 1;

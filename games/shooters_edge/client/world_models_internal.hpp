@@ -54,9 +54,11 @@ namespace mo = ge::morph;
 namespace br = ge::brush;
 namespace ba = ge::brush::app;
 
-// A model's enhanced copies, a picture a skin.
+// A model's enhanced copies: a picture a skin, and a brush item's relief (MorphSkin's `normal` and
+// `surface`; empty: none).
 struct CachedSkins {
   std::vector<ge::assets::Image> skins;
+  ge::assets::Image normal, surface;
 };
 
 // A model whose skins an enhanced cache may hold: its first morph model, how many skins it has, the

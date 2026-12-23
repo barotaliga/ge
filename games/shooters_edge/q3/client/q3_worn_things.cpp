@@ -104,11 +104,14 @@ bool read_box(const ThingsRead& r, const std::string& name, std::span<const uint
     out.indices.insert(out.indices.end(), {box.indices[t], box.indices[t + 2], box.indices[t + 1]});
   out.st = std::move(box.uv);
   const auto enhanced = [&](const std::string& texture, uint32_t w, uint32_t h,
-                            std::vector<uint8_t>* colour) {
+                            std::vector<uint8_t>* colour, std::vector<uint8_t>*) {
     return ge::classic::cached_texture(r.caches->of_file(name), texture, w, h, colour);
   };
-  if (r.caches == nullptr ||
-      !models::enhanced_brush_skin(models::brush_skin(map), enhanced, &picture)) {
+  models::BrushSkinMaps maps;
+  if (r.caches != nullptr &&
+      models::enhanced_brush_skin(models::brush_skin(map), enhanced, &maps)) {
+    picture = std::move(maps.colour);
+  } else {
     picture.width = int(box.skin.width), picture.height = int(box.skin.height);
     picture.rgba = std::move(box.skin.rgba);
   }
