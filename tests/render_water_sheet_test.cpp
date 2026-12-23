@@ -285,3 +285,25 @@ TEST(short_frames_share_a_step) {
   CHECK(stepped > 4 && stepped < 10);
   CHECK(s.device->errors.load() == 0);
 }
+
+TEST(a_pool_left_alone_falls_still_and_wakes_to_a_ring) {
+  Stage s({});
+  if (!s.device) return;
+  const auto ring_at = [&](double t0) {
+    const gw::Wakes w = one_ring(0, 0, t0);
+    for (int i = 0; i <= 5; ++i) {
+      s.rings(w, t0 + 0.1 * i);
+      s.frame(t0 + 0.1 * i);
+    }
+    return steep(s.pictures(), 0, 0, 0.8);
+  };
+  s.rings({}, 9.9);
+  s.frame(9.9);
+  const double first = ring_at(10);
+  CHECK(first > 0.01);
+  s.rings({}, 11);
+  for (int i = 0; i < 70; ++i) s.frame(11 + 0.5 * i);  // past where its waves are stepped
+  CHECK(steep(s.pictures(), 0, 0, 0.8) < 0.02 * first);
+  CHECK(std::fabs(ring_at(46) / first - 1) < 0.02);
+  CHECK(s.device->errors.load() == 0);
+}

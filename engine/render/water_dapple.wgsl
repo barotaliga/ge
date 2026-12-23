@@ -24,15 +24,16 @@ const kDappleFloor = 0.6;  // the net's light that is the room's own: only what 
 const kDappleSoft = 1.2;   // how hard a thread is eased: past 1/this over the floor it hardly grows
 const kDappleSlant = 0.45; // a wall's light comes in this low, so a wave's glint runs tall on it
 
-// The box's corner `i` of its fourteen (one strip round it): the body's plan grown by how far its
-// light leans out by the top, the level to `kDappleTop` m over it.
+// The box's corner `i` of its fourteen (one strip round it): the plan of the level's bodies grown by
+// how far their light leans out by the top, the level to `kDappleTop` m over it. One box a level:
+// the sheet it reads holds them all, and a box a body would light a wall once for each.
 @vertex
 fn vs_box(@builtin(vertex_index) i: u32) -> DappleVertex {
   let bit = 1u << i;
   let at = select(vec3f(0.0), vec3f(1.0), (vec3u(0x287au, 0x02afu, 0x31e3u) & vec3u(bit)) != vec3u(0u));
   let grow = 0.3 + kDappleTop * max(kDappleSlant, length(key_lean()));
-  let lo = vec3f(body.box.x - grow, body.info.x, body.box.y - grow);
-  let hi = vec3f(body.box.z + grow, body.info.x + kDappleTop, body.box.w + grow);
+  let lo = vec3f(body.room.x - grow, body.info.x, body.room.y - grow);
+  let hi = vec3f(body.room.z + grow, body.info.x + kDappleTop, body.room.w + grow);
   var out: DappleVertex;
   out.position = frame.view_proj * vec4f(mix(lo, hi, at) - frame.eye.xyz, 1.0);
   return out;

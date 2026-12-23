@@ -78,6 +78,7 @@ struct WaterSheet {
   bool shown = false;             // this frame's: some body of it may be seen
   bool net = false;               // this frame's: its light is thrown
   double net_time = -1e300;       // the clock its light was last thrown at
+  double stirred = -1e300;        // the clock a ring was last set off at
   float sea[8] = {};              // what the sea at rest was laid for (SheetStep::sea and wind)
   std::array<bool, 12> slices{};  // of the net: which are thrown (water_net.wgsl)
   float key[4] = {};              // the key light's way down through the water, its softness
@@ -98,6 +99,7 @@ struct WaterSheet {
 };
 
 struct WaterSheets {
+  const gpu::PipelineSet* pipelines = nullptr;
   wgpu::BindGroupLayout step_layout, out_layout, throw_layout, gather_layout, mip_layout,
       plan_layout;
   uint32_t p_walls = 0, p_waves = 0, p_rows = 0, p_sea = 0, p_out = 0, p_clear = 0, p_throw = 0,
@@ -119,7 +121,9 @@ void encode_water_sheets(const Water& water, const gpu::PipelineSet& pipelines, 
                          wgpu::CommandEncoder& encoder);
 
 // MEASURING ONLY, never merged: GE_WATER_CUT leaves parts of the water out, a bit each: 1 the net
-// never thrown again, 2 its heights never, 4 the sheet frozen, 8 no dapples, 16 flat vertices.
+// never thrown again, 2 its heights never, 4 the sheet frozen, 8 no dapples, 16 flat vertices, 32
+// the steps submitted before the frame.
 int water_cut();
+void submit_water_sheets(gpu::Device& device, const Water& water);
 
 }  // namespace ge::render

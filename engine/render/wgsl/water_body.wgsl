@@ -31,6 +31,7 @@ struct WaterBody {
   chop: vec4f,       // the chop's slope variance a unit of ln k, its range of ln k (lo, hi), 0
   wind: vec4f,       // the wind waves' the same; the net's light: 1 the sun's, < 0 a lamp's share
   key: vec4f,        // the key light's way down through the water (unit, y < 0), its softness
+  room: vec4f,       // the plan (x0, z0, x1, z1) of every body its dapples are drawn for
   up_view_proj: mat4x4f,  // the view up: world relative to the surface over the eye -> its clip
   levels: array<vec4f, 12>,  // origin x, z, spacing, 0
 }

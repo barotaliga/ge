@@ -244,6 +244,7 @@ struct WaterGpuBody {
   float chop[4];   // the chop's slope variance a unit of ln k, its range of ln k, 0
   float wind[4];   // the wind waves' the same, the net's light: 1 the sun's, < 0 a lamp's share, 0
   float key[4];    // the key light's way down through the water (unit), its softness
+  float room[4];   // the plan (x0, z0, x1, z1) of every body its dapples are drawn for
   float up_view_proj[16];
   float levels[kWaterLevels][4];
 };
@@ -291,8 +292,8 @@ struct Water {
     // rectangle (x, y, width, height in pixels; a width of 0 draws none: no band, or none seen).
     double shore_grow = 0;
     uint32_t shore_rect[4] = {0, 0, 0, 0};
-    // This frame's: its light runs over the room round it (`WaterQuality::dapples`), the eye over
-    // it.
+    // This frame's: it draws the light its sheet's bodies throw on the room round them
+    // (`WaterQuality::dapples`), the eye over them. One of a sheet's bodies draws it for all.
     bool dapples = false;
     bool hidden = false;      // the caller's switch: not drawn (a lab's dry picture)
     bool shown = true;        // this frame's: not hidden and seen from over its level

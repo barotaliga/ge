@@ -8,6 +8,7 @@
 #include "render/sky.hpp"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstring>
@@ -601,6 +602,33 @@ bool dapples_in_view(const Water::Slot& slot, const CameraMatrices& cam, const d
   return box_in_view(cam, eye, lo, hi);
 }
 
+// Which bodies draw the light the water throws on the room, the first of each sheet's for them all:
+// only off a surface of its own with a key light on it, and never for an eye under water, whose
+// view up and scene were drawn before it.
+void place_dapples(Water& water, const CameraMatrices& cam, const double eye[3]) {
+  std::array<Water::Slot*, kWaterSheets> first{};
+  for (Water::Slot& slot : water.bodies) {
+    WaterGpuBody& b = slot.staged;
+    slot.dapples = false;
+    if (!water.quality.dapples || !water.quality.sunlight || water.eye_under >= 0 || slot.hidden ||
+        (water_cut() & 8) != 0 || b.sheet[3] <= 0 || b.wind[3] == 0 ||
+        !dapples_in_view(slot, cam, eye))
+      continue;
+    Water::Slot*& drawn = first[static_cast<size_t>(b.sheet[2]) / kSheetLayers];
+    if (drawn == nullptr) {
+      drawn = &slot;
+      slot.dapples = true;
+      std::copy(std::begin(b.box), std::end(b.box), std::begin(b.room));
+      continue;
+    }
+    float* room = drawn->staged.room;
+    for (size_t a = 0; a < 2; ++a) {
+      room[a] = std::min(room[a], b.box[a]);
+      room[a + 2] = std::max(room[a + 2], b.box[a + 2]);
+    }
+  }
+}
+
 bool over_plan(const WaterGpuBody& b, const double eye[3]) {
   return eye[0] >= b.box[0] && eye[0] <= b.box[2] && eye[2] >= b.box[1] && eye[2] <= b.box[3];
 }
@@ -630,6 +658,8 @@ void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int
   water.eye_near = -1;
   for (Water::Slot& slot : water.bodies) slot.seen = in_view(slot, cam, view.eye);
   place_water_sheets(device, water, view, water.eye_under);
+  place_dapples(water, cam, view.eye);
+  submit_water_sheets(device, water);
   for (Water::Slot& slot : water.bodies) {
     WaterGpuBody& b = slot.staged;
     const int index = static_cast<int>(&slot - water.bodies.data());
@@ -678,11 +708,6 @@ void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int
   // the body's water reaching down to it (a flooded passage's far pool, never a pool upstairs).
   for (Water::Slot& slot : water.bodies) {
     const WaterGpuBody& b = slot.staged;
-    // The water's light on the room: only off a surface of its own with a key light on it, and
-    // never for an eye under water, whose view up and scene were drawn before it.
-    slot.dapples = water.quality.dapples && water.quality.sunlight && water.eye_under < 0 &&
-                   (water_cut() & 8) == 0 && !slot.hidden && b.sheet[3] > 0 && b.wind[3] != 0 &&
-                   dapples_in_view(slot, cam, view.eye);
     slot.quiet = b.foam[1] <= 0 && b.surf[0] <= kSurfFrom;
     slot.churns = view.time_s < slot.churn_until;
     slot.under = water.eye_under >= 0 && !slot.hidden && view.eye[1] < slot.staged.info[0] &&

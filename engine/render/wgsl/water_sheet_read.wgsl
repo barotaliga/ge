@@ -108,7 +108,8 @@ fn sheet_slope(xz: vec2f, dx: vec2f, dy: vec2f, gust: f32) -> vec3f {
   } else {
     slope += w.yz;  // the whole of it by the one tap: nothing asks for the sea apart
   }
-  if (foot < 3.0 * body.cells.w) {
+  // The ripples' tiles hold something only where the sea has waves of its own or rain falls on it.
+  if (foot < 3.0 * body.cells.w && body.chop.x + body.wind.x + frame.mist.z * body.rough.w > 0.0) {
     sea += sheet_tap(kLayerRipple, body.cells.w, xz, px, py).zw;
     if (!less) {
       sea += sheet_tap(kLayerRipple, body.cells.z, xz, px, py).xy;
