@@ -119,6 +119,12 @@ TEST(a_line_is_linked_from_end_to_end) {
   CHECK(std::abs(s.ring[s.added - 1].at[0] - 200) < 1e-3f);
 }
 
+TEST(a_bullet_leaves_nothing_in_air_and_bubbles_under_water) {
+  const gr::StrandLook& round = *gr::strand_look("strand.pellet");
+  CHECK(round.thick == 0 && round.glow_keys == 0 && round.coil_m == 0);
+  CHECK(round.bubbles > 0);
+}
+
 TEST(a_still_barrel_breathes_and_a_moving_one_leaves_nothing) {
   const gr::StrandLook& wisp = *gr::strand_look("strand.wisp");
   for (const int hz : {30, 240}) {

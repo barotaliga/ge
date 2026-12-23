@@ -279,11 +279,11 @@ void run(gl::Lab& lab) {
        4);
 
   const char* names[] = {"strand.rocket", "strand.grenade", "strand.plasma", "strand.bolt",
-                         "strand.nail",   "strand.pellet",  "strand.rail",   "strand.ember"};
+                         "strand.nail",   "strand.rail",    "strand.ember",  "strand.venom"};
   for (const double sun : {0.6, -0.06})
     for (const char* n : names) {
       const std::string id = n;
-      const bool whole = id == "strand.pellet" || id == "strand.rail";
+      const bool whole = id == "strand.rail";
       const double t = whole ? 0.06 : 0.6;
       take({{.look = n,
              .from = {m - 14, 1.6, 134},

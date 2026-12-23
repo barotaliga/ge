@@ -100,18 +100,15 @@ constexpr std::array<StrandLook, 13> kLooks{{
      .glow_m = 0.006f,
      .burns = true,
      .bubbles = 1},
-    // A pellet's or a bullet's way: laid whole in one go.
+    // A pellet's or a bullet's way, laid whole in one go: nothing to see in air, a line of bubbles
+    // under water.
     {.id = "strand.pellet",
      .spacing_m = 2.5f,
      .life_s = 0.22f,
      .width_m = 0.006f,
      .spread_m = 0.025f,
-     .thick = 0.16f,
-     .keep = 0,
-     .rise_mps = 0,
+     .thick = 0,
      .wander_m = 0.06f,
-     .broken = 0.6f,
-     .albedo = {0.8f, 0.8f, 0.8f},
      .bubbles = 3},
     // The column a slug at several km/s leaves: white hot, then a cold thread unravelling.
     {.id = "strand.rail",
@@ -156,7 +153,7 @@ constexpr std::array<StrandLook, 13> kLooks{{
      .life_s = 0.8f,
      .width_m = 0.007f,
      .spread_m = 0.065f,
-     .thick = 0.4f,
+     .thick = 0.2f,
      .keep = 0,
      .rise_mps = 0.45f,
      .wander_m = 0.09f,
