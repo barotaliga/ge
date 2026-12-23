@@ -10,7 +10,8 @@
 //
 // ge:summary Lab: rounds striking each surface: craters close up, a hit's life, spread, graze, cost
 // ge:keywords lab gpu strikes strike hit crater nail pellet shotgun nailgun plasma rail graze
-// ge:keywords saw blade held steady furrow underwater wet stone metal wood dirt tile sand picture cost
+// ge:keywords saw blade held steady furrow underwater wet stone metal wood dirt tile sand picture
+// ge:keywords cost
 // ge:skill render labs
 // ge:test tests/render_strike_test.cpp
 #include <algorithm>
