@@ -78,6 +78,11 @@ LivingLight living_light(const Map& map, const LivingInput& input, const relight
                          const LivingDraft& draft = {});
 relight::Spec draft_spec(relight::Spec spec);
 
+// Whether brush model `model` stops light as its box would (a shut door): solid all over, and
+// filling at least half of the box seen from each side. A door cut in a zigzag counts, for the
+// other half of it fills the rest; a grate, a liquid or a slanted sliver does not.
+bool fills_its_box(const Map& map, size_t model);
+
 // Each lamp's level now from the light styles' (`styles[k]` style k's as shown, 1 the light as
 // built), in linear light.
 void lamp_levels(const LivingLight& light, std::span<const float> styles, std::vector<float>* out);
