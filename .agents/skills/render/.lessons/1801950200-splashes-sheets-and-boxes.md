@@ -26,3 +26,5 @@ concepts: [splat, splash, fingers, swipe, edge-on, fwidth, comb, cull, depth-box
   mark an event flickers with its seed.
 - A calm wet film under one lamp turns a whole side white: crease its skin with noise and let the
   glint through in spots (`GooRow::broken`). Look at it with the lamp behind the eye.
+- Claws drawn as thin lines read as threads of wire. Each claw is a blur as wide as itself, scored
+  along its way, that begins softly behind the claw and thins to nothing.
