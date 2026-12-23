@@ -500,8 +500,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                     "the map's maker painted it. A change is worked out over the next seconds.",
             .min = -1,
             .max = 1,
-            .values = "-1: what suits the game's maps (the default): 0 in Quake, 1 in Quake II and "
-                      "Quake III Arena; 0: the lamps alone decide; 1: as bright as painted",
+            .values = "-1: what suits the game's maps (the default): 0 in Quake, 0.5 in Quake II, "
+                      "1 in Quake III Arena; 0: the lamps alone decide; 1: as bright as painted",
             .related = "r_living"},
            &picture.living_mood));
   ge::classic::classic_mode(
@@ -511,10 +511,23 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
             .help = "How bright the light of r_living is shown, everywhere alike.",
             .min = -1,
             .max = 8,
-            .values = "-1: what suits the game's maps (the default): 2 in Quake, 4 in Quake II and "
-                      "Quake III Arena; 1: half as bright as 2",
-            .related = "r_living r_living_mood"},
+            .values = "-1: what suits the game's maps (the default): 2 in Quake, 3 in Quake II, "
+                      "2.6 in Quake III Arena; 1: half as bright as 2",
+            .related = "r_living r_living_mood r_living_dark"},
            &picture.living_bright));
+  ge::classic::classic_mode(
+      bind(cv,
+           {.name = "r_living_dark",
+            .flags = gc::kArchive,
+            .help = "How far your eye opens in the dark corners of a room lit by r_living. What "
+                    "a lamp lights well stays as it is.",
+            .min = -1,
+            .max = 8,
+            .values = "-1: what suits the game's maps (the default): 0 in Quake, 2 in Quake II, "
+                      "0.7 in Quake III Arena; 0: as dark as the lamps leave them; 2: the darkest "
+                      "three times as bright",
+            .related = "r_living r_living_bright"},
+           &picture.living_dark));
   ge::classic::classic_mode(
       bind(cv,
            {.name = "r_reflections_strength",

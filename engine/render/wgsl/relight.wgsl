@@ -141,6 +141,16 @@ fn relight_lamp(sum: ptr<function, RelightSum>, l: RelightLamp, seen: f32, s: Su
   (*sum).specular += e * PI * surface_specular(broad, n, v, w);
 }
 
+const kRelightDusk: f32 = 0.06;  // the light, of white, shown half of `dark` stronger
+
+// The eye opens in the dark: light worth nothing is shown up to 1 + `dark` times as strong, light
+// near white as it is. The whole of a pixel's light at once, so shadows keep their edges and tint.
+fn relight_eye(sum: RelightSum) -> RelightSum {
+  let e = dot(sum.diffuse, vec3f(0.2126, 0.7152, 0.0722)) * relight.sizes_c.z;
+  let more = 1.0 + relight.sizes_c.w * kRelightDusk / (kRelightDusk + e);
+  return RelightSum(sum.diffuse * more, sum.specular * more);
+}
+
 struct RelightPlace {
   @location(12) cell: vec2f,                    // on the lattice, cells from the world's origin
   @location(13) @interpolate(flat) box: vec4i,  // the sheet: its first tile's x, y; tiles across
@@ -253,5 +263,5 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
   let r = reflect(-v, n);
   let toward = clamp(0.6 + 0.9 * dot(r, from_way), 0.1, 1.6);
   sum.specular += rest * env * toward;
-  return sum;
+  return relight_eye(sum);
 }

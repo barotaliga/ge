@@ -442,9 +442,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   if (o.lighting == ba::Lighting::rebaked && f.picture->light_sources >= 2) o.sky_sun = 1;
   // r_living: the map's own lamps light it once their light is worked out.
   if (f.has_map)
-    step_living(d, f.living, f.bsp, f.scene,
-                living_look(f.scene.map.family, f.picture->living_mood, f.picture->living_bright),
-                o);
+    step_living(d, f.living, f.bsp, f.scene, living_look(f.scene.map.family, *f.picture), o);
   if (f.warm_cubes >= 0) {  // warmed up over frames: the first frame's cubes under a budget too
     o.first_all = false;
     o.fresh_cubes = f.warm_cubes;

@@ -692,6 +692,14 @@ to its side (`mirror_lighting`), and its muzzle, flash and arc are reflected int
 it (`mirror_world_point`). The `gpu-viewmodel` lab's `reference` shot holds a mirrored row to the
 CPU reference.
 
+**A gun held elsewhere** than its arms were built for (a player's own height or side) would carry
+the cut end of the sleeve into the picture. `HeldModel::anchor` says how firmly each vertex stays
+with the body (0 the gun and its hand, about 0.5 an elbow, 1 the shoulder) and
+`Placement::moved_m` how much of the placement is that set move, so the hand goes with the gun and
+the shoulder stays where it was. The muzzle and all that is read through the placement are where the
+gun is. A model with no anchor, or no move, is drawn as before. The `gpu-viewmodel` lab's
+`reference` shot holds an anchored row to the CPU reference.
+
 **A game's own set** sits on top of these three answers. Shooter's Edge's (`games/shooters_edge/view`,
 M48d) is its eight free models, each with its own mount (held length, grip), offset from the eye,
 kick, refire and muzzle light. Its hand switches weapons by putting one away and raising the
@@ -1488,6 +1496,11 @@ out at the pixel, every frame, from the lamps as they are now.
   nothing of goes out. From then on the lamps decide as they do elsewhere, and the mood fills in
   only what no named lamp explains. 0.03 suits such maps, with a mood of 1; 0, the default, takes
   the lamps at their word. It costs about half as long again to work a map out.
+- **The eye opens in the dark** (`RelightSettings::dark`, `relight_eye`). Lamps alone leave a corner
+  they all miss black, and a player must see what stands in it. The whole of a pixel's light is
+  shown up to 1 + `dark` times stronger the less of it there is, and light near white as it is:
+  half of `dark` where the light is 0.06 of white. A lit wall, a shadow's edge and the tint stay.
+  0, the default, shows the light as worked out; 1 to 2 suits maps with few lamps and dark paint.
 - **Kept in a file** (`relight/store.hpp`). `write_field` gives a field's bytes and `read_field` takes
   them back, refusing damage, another version and another scene; the caller's key names the map and
   the `Spec`. A field read back draws the picture the one written drew.
@@ -1532,8 +1545,9 @@ as the shader does, for the tests. A world's shader takes group 3 (`kRelightGrou
 - **Until it is ready** the painted light shows; a map seen before is read from the cache.
 - **What suits a family** (`living_look`). A version 29 map's lights say how bright they are: the
   lamps alone decide (`r_living_mood` 0) at `r_living_bright` 2. In 38 and 46 maps they learn it from
-  the painted light (`Spec::learn` 0.03) with a mood of 1 at 4, where q2dm1 and
-  q3dm1 are as bright as in the painted light. Both settings are -1, "what suits",
+  the painted light (`Spec::learn` 0.03), with a mood of 0.5 at 3 in 38 maps and 1 at 2.6 in 46
+  maps. More light alone burns out the lit walls before it reaches the corners, so there the eye
+  opens too (`r_living_dark` 2 and 0.7). All three settings are -1, "what suits",
   until the player types a number.
 
 ### Ray tracing (`render/trace.hpp`, M104)

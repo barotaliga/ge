@@ -23,7 +23,12 @@ end turns on the smallest change, so this is what makes a level's end hold.
 | tram, village1, crypt1, crypt2, church, boss1 | | | | | none yet |
 
 **Rules mended on the way.** A dead body lying in a doorway kept a swinging door from ever opening:
-the door turned back from it each time. The campaign's dead hold up no door and no lift now.
+the door turned back from it each time. The campaign's dead hold up no door and no lift now. A
+level's scripts stood still in its first second and while it is left, so what a level sets up at
+once, or two things told one script in that second, was lost; they run on now. A rider on a floor
+that tilts (a cable car) was taken for stuck in it and left behind: a body's foot is round, so the
+floor carries him. A player held still, as while a scene plays, is a point to what he stands in: a
+trigger he only just reached, as a level's exit, does not start its scene over and over.
 
 **To write a level's plan**: `rtcw-play --map=<map> --ways=1` says which triggers, doors and
 switches can be got to from the start and what shuts off the rest; `--trace=1` says each second

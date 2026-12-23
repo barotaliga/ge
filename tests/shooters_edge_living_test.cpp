@@ -21,6 +21,7 @@
 #include "brush/living.hpp"
 #include "check.hpp"
 #include "relight/field.hpp"
+#include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/client/world_living.hpp"
 
 namespace {
@@ -148,9 +149,12 @@ TEST(held_light_follows_a_teleport) {
 // light. What the player set wins over either, a mood of 0 too.
 TEST(a_family_is_lit_as_suits_it) {
   using ge::brush::Family;
-  const LivingLook old = living_look(Family::v29, -1, -1), later = living_look(Family::v46, -1, -1);
-  CHECK(old.learn == 0 && old.mood == 0 && old.bright == 2);
-  CHECK(later.learn > 0 && later.mood == 1 && later.bright == 4);
-  const LivingLook asked = living_look(Family::v38, 0, 1.5);
-  CHECK(asked.learn == later.learn && asked.mood == 0 && asked.bright == 1.5);
+  ge::classic::look::Picture picture;
+  const LivingLook old = living_look(Family::v29, picture);
+  CHECK(old.learn == 0 && old.mood == 0 && old.bright == 2 && old.dark == 0);
+  const LivingLook later = living_look(Family::v46, picture);
+  CHECK(later.learn > 0 && later.mood == 1 && later.bright == 2.6 && later.dark == 0.7);
+  picture.living_mood = 0, picture.living_bright = 1.5, picture.living_dark = 0;
+  const LivingLook asked = living_look(Family::v38, picture);
+  CHECK(asked.learn == later.learn && asked.mood == 0 && asked.bright == 1.5 && asked.dark == 0);
 }

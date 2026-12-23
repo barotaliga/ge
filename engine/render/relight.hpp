@@ -50,6 +50,7 @@ struct RelightSettings {
   bool bounce = true;                // the live bounce
   uint32_t pairs_a_figure = 3;       // the lamps that shade a figure most
   float bright = 1;  // the field's light times this is shown, over the frame's white
+  float dark = 0;    // light worth nothing is shown up to 1 + this stronger, light near white not
 };
 
 // A figure: the round about it that casts, m, and the light on it (relight/body.hpp; none: it casts

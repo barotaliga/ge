@@ -70,7 +70,7 @@ struct Shot {
   double eye[3] = {0, 0, 0};
   double heading = 0, pitch = 0, fov_y = 1.15;
   Show show = Show::picture;
-  float bump = 1, bright = 1;
+  float bump = 1, bright = 1, dark = 0;
   float lamps = 1;  // every lamp at this times its level
   double time = 0;  // the lamps' styles
   std::vector<bake::Light> guests;

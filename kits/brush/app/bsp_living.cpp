@@ -352,6 +352,7 @@ void stage_bsp_living(BspDraw& d, const r::FrameView& view, const Options& o) {
   for (size_t k = 0; k < styles.size(); ++k) styles[k] = style_now(d, o, k, view.time_s);
   lamp_levels(*l.light, styles, &l.levels);
   l.relight.settings.bright = float(o.living_bright);
+  l.relight.settings.dark = float(o.living_dark);
   r::set_relight_levels(l.relight, l.levels);
   l.figures.clear();
   light_movers(d, view);

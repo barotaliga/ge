@@ -56,5 +56,5 @@ fn relight_body(k: u32, s: Surface, at: vec3f, n: vec3f, v: vec3f, turn: f32) ->
   let env = env_brdf(surface_f0(s), s.rough, max(dot(n, v), 1e-4));
   sum.diffuse += relight_room(b, n) * (1.0 - s.metal) * (1.0 - env);
   sum.specular += relight_room(b, reflect(-v, n)) * env;
-  return sum;
+  return relight_eye(sum);
 }

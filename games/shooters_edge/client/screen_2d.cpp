@@ -95,6 +95,42 @@ ViewRect view_rect(int width, int height, int percent, const ViewRect& box) {
   return view_rect(width, height, percent);
 }
 
+bool draw_view_border(ge::ui::DrawList& dl, const ge::ui::Image* tile, float tile_w, float tile_h,
+                      const ViewRect& view, int width, int height, bool nearest) {
+  if (width <= 0 || height <= 0 || (view.w >= width && view.h >= height)) return false;
+  if (tile == nullptr || tile->width <= 0 || tile->height <= 0 || tile_w <= 0 || tile_h <= 0)
+    return false;
+  // The picture's texels a screen pixel.
+  const float across = static_cast<float>(tile->width) / tile_w;
+  const float down = static_cast<float>(tile->height) / tile_h;
+  // One band of the border, a box a tile, each cut to the band.
+  const auto band = [&](int left, int top, int right, int bottom) {
+    const auto x0 = static_cast<float>(left), y0 = static_cast<float>(top);
+    const auto x1 = static_cast<float>(right), y1 = static_cast<float>(bottom);
+    for (int row = static_cast<int>(y0 / tile_h); static_cast<float>(row) * tile_h < y1; ++row)
+      for (int col = static_cast<int>(x0 / tile_w); static_cast<float>(col) * tile_w < x1; ++col) {
+        const float tx = static_cast<float>(col) * tile_w, ty = static_cast<float>(row) * tile_h;
+        const float ax = std::max(tx, x0), ay = std::max(ty, y0);
+        const float w = std::min(tx + tile_w, x1) - ax, h = std::min(ty + tile_h, y1) - ay;
+        if (w <= 0 || h <= 0) continue;
+        ge::ui::Box b;
+        b.fill = ge::ui::solid({1, 1, 1, 1});
+        b.rect = {ax, ay, w, h};
+        b.image = tile;
+        b.uv = {(ax - tx) * across, (ay - ty) * down, w * across, h * down};
+        b.nearest = nearest;
+        b.feather = 0;
+        dl.box(b);
+      }
+  };
+  const int right = view.x + view.w, bottom = view.y + view.h;
+  band(0, 0, width, view.y);
+  band(0, bottom, width, height);
+  band(0, view.y, view.x, bottom);
+  band(right, view.y, width, bottom);
+  return true;
+}
+
 int screen_scale(int width, int height, int setting) {
   if (setting > 0) return std::min(setting, 10);
   // A window's short side: 2 from 720 lines (1280 across a tall one), 4 from 2160 (3840).

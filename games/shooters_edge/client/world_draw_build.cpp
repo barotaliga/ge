@@ -228,9 +228,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     ba::free_uploaded(f.scene);
     f.living.lights = std::move(read.lights);
     if (look::world_options(in, {}, made).living)
-      start_living(
-          f.living, f.scene,
-          living_look(f.scene.map.family, f.picture->living_mood, f.picture->living_bright));
+      start_living(f.living, f.scene, living_look(f.scene.map.family, *f.picture));
     if (f.pictured && read.materials) {  // its materials' picture and nothing of the modern frame
       f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
                                      f.skypass, f.format);
@@ -460,8 +458,11 @@ std::vector<gr::Particle> world_particles(ge::gpu::Device& d, const WorldDraw& w
 }
 
 void resize_world(ge::gpu::Device& d, WorldDraw& f, uint32_t width, uint32_t height) {
-  f.out_w = std::max(1u, width);
-  f.out_h = std::max(1u, height);
+  width = std::max(1u, width);
+  height = std::max(1u, height);
+  if (f.out_w == width && f.out_h == height) return;
+  f.out_w = width;
+  f.out_h = height;
   make_targets(d, f);
 }
 
@@ -495,7 +496,8 @@ bool world_stale(const WorldDraw& f) {
   const look::Picture& a = f.made;
   const look::Picture& b = *f.picture;
   const bool by_materials = f.materials && materials_map(*f.materials);
-  return a.ce.textures != b.ce.textures || a.ce.models != b.ce.models ||
+  return a.ce.textures != b.ce.textures || (b.ce.textures && a.ce.upscaler != b.ce.upscaler) ||
+         a.ce.models != b.ce.models ||
          // The classic look's skins, sprites and wall mips are read as the 3D card held them.
          (look::look_of(b) == look::Look::classic &&
           look::read_for_gl(a) != look::read_for_gl(b)) ||

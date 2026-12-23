@@ -23,6 +23,7 @@
 #include "core/output.hpp"
 #include "gpu/pipeline_cache.hpp"
 #include "prof/zones.hpp"
+#include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "vfs/zstd.hpp"
@@ -112,11 +113,13 @@ gb::MaterialLights living_skies(const gb::Map& map, std::span<const gb::MapPictu
   return out;
 }
 
-LivingLook living_look(gb::Family family, double mood, double bright) {
-  const bool says = family == gb::Family::v29 || family == gb::Family::bsp2;
-  LivingLook look = says ? LivingLook{} : LivingLook{.learn = 0.03, .mood = 1, .bright = 4};
-  if (mood >= 0) look.mood = mood;
-  if (bright > 0) look.bright = bright;
+LivingLook living_look(gb::Family family, const ge::classic::look::Picture& picture) {
+  LivingLook look;
+  if (family == gb::Family::v38) look = {.learn = 0.03, .mood = 0.5, .bright = 3, .dark = 2};
+  if (family == gb::Family::v46) look = {.learn = 0.03, .mood = 1, .bright = 2.6, .dark = 0.7};
+  if (picture.living_mood >= 0) look.mood = picture.living_mood;
+  if (picture.living_bright > 0) look.bright = picture.living_bright;
+  if (picture.living_dark >= 0) look.dark = picture.living_dark;
   return look;
 }
 
@@ -166,6 +169,7 @@ void step_living(ge::gpu::Device& d, Living& living, gb::app::BspDraw& bsp,
     start_living(living, scene, look);
   }
   o.living_bright *= look.bright;
+  o.living_dark = look.dark;
   if (gb::app::living_now(bsp, o)) gb::app::living_options(o);
 }
 

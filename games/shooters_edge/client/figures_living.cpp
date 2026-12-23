@@ -45,6 +45,10 @@ constexpr double kSunM = 1000;       // how far off a held weapon has the sun st
 constexpr float kCarrierM = 0.45f, kCarriedM = 0.25f;
 constexpr size_t kMostKept = 1024;
 
+// relight.wgsl's kRelightDusk, and the share of a lamp's light a round thing takes over the side it
+// lights.
+constexpr double kDusk = 0.06, kRoundShare = 0.5;
+
 // What a frame's vertices take up round the model's own origin.
 struct Extent {
   std::array<float, 3> middle = {0, 0, 0}, half = {0, 0, 0};
@@ -242,10 +246,14 @@ void living_held(FiguresLiving::Kept& kept, const ba::BspLiving& world, const do
   rl::carry_body(kept.shown, kept.now, world.share);
   const rl::BodyLight& b = kept.shown;
   const double bright = double{world.relight.settings.bright};
+  double level = 0;  // the light on it, its luminance
+  constexpr double kSeen[3] = {0.2126, 0.7152, 0.0722};
+  const size_t before = lamps.size();
   for (int k = 0; k < 3; ++k) {
     float sum = 0;
     for (const auto& side : b.cube) sum += side[k];
     probe.ambient[k] = static_cast<float>(sum / 6 * bright);
+    level += kSeen[k] * double{probe.ambient[k]};
     probe.direct[k] = 0;
   }
   for (int s = 0; s < rl::kBodyLamps; ++s) {
@@ -270,6 +278,7 @@ void living_held(FiguresLiving::Kept& kept, const ba::BspLiving& world, const do
     for (int k = 0; k < 3; ++k) {
       at.position[k] = gun[k] + way[k];
       at.colour[k] = static_cast<float>(l.colour[k] * share);
+      level += kSeen[k] * kRoundShare * double{at.colour[k]};
     }
     // As strong at the gun as worked out, whatever the held weapon's own fall-off.
     at.range_m = static_cast<float>(far * 4);
@@ -279,6 +288,12 @@ void living_held(FiguresLiving::Kept& kept, const ba::BspLiving& world, const do
                      1e-9f);
     lamps.push_back(at);
   }
+  // The eye opens in the dark for it as for the walls (relight.wgsl's relight_eye).
+  const float more =
+      static_cast<float>(1 + double{world.relight.settings.dark} * kDusk / (kDusk + level));
+  for (float& c : probe.ambient) c *= more;
+  for (ge::viewmodel::PointLight& at : std::span(lamps).subspan(before))
+    for (float& c : at.colour) c *= more;
 }
 
 void pose_box(const gr::MorphModel& shape, const gr::MorphPose& pose, float lo[3], float hi[3]) {

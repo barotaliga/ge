@@ -153,6 +153,7 @@ the row when the file moves.
 | `games/shooters_edge/rtcw/client/rtcw_event_sounds.cpp` | `rtcw/RTCW-SP/src/cgame/cg_event.c`, `cg_weapons.c`, `cg_draw.c` | CG_EntityEvent's sounds, CG_FireWeapon, CG_RegisterWeapon's sounds, CG_MissileHitWall, CG_MissileHitPlayer, CG_Bullet, CG_PainEvent |
 | `games/shooters_edge/rtcw/client/rtcw_eye.cpp` | `rtcw/RTCW-SP/src/cgame/cg_view.c`, `cg_playerstate.c`, `cg_draw.c`, `cg_event.c` | CG_OffsetFirstPersonView CG_KickAngles CG_DamageFeedback CG_DamageBlendBlob CG_StartShakeCamera CG_CalcShakeCamera CG_WeaponFireRecoil CG_Concussive CG_RumbleEfx |
 | `games/shooters_edge/rtcw/client/rtcw_grounds.cpp` | `rtcw/RTCW-MP/src/cgame/cg_predict.c` | CG_TouchTriggerPrediction's objective grounds and the text they show |
+| `games/shooters_edge/rtcw/client/rtcw_gun_voices.cpp` | `rtcw/RTCW-SP/src/cgame/cg_flamethrower.c`, `cg_weapons.c` | the sounds of CG_FireFlameChunks and CG_UpdateFlamethrowerSounds, the Venom's barrels and the tesla's zaps |
 | `games/shooters_edge/rtcw/client/rtcw_held.cpp` | `rtcw/RTCW-SP/src/cgame/cg_weapons.c` | CG_ParseWeaponConfig CG_RegisterWeapon CG_WeaponAnimation CG_GetPartFramesFromWeap CG_CalculateWeaponPosition CG_AddPlayerWeapon CG_AddPlayerFoot CG_AddViewWeapon |
 | `games/shooters_edge/rtcw/client/rtcw_match_loading.cpp` | `rtcw/RTCW-MP/src/ui/ui_main.c`, `RTCW-MP/src/cgame/cg_info.c` | UI_DrawConnectScreen, CG_DrawInformation: the level's picture |
 | `games/shooters_edge/rtcw/client/rtcw_match_screen.cpp` | `rtcw/RTCW-MP/src/cgame/cg_draw.c`, `cg_consolecmds.c` | the crosshair's player, +scores, when scores are asked for |
@@ -169,6 +170,7 @@ the row when the file moves.
 | `games/shooters_edge/rtcw/client/rtcw_zoom.cpp` | `rtcw/RTCW-SP/src/cgame/cg_view.c`, `cg_weapons.c` | CG_Zoom CG_CalcFov CG_ZoomIn_f CG_ZoomOut_f CG_AdjustZoomVal CG_SetSniperZoom CG_ZoomSway zoomTable |
 | `games/shooters_edge/rtcw/defs/rtcw_camera_path.cpp` | `rtcw/RTCW-SP/src/splines/splines.cpp`, `splines.h`, `q_parse.cpp` | idCameraDef idCameraPosition idInterpolatedPosition idSplinePosition idSplineList idCameraFOV idCameraEvent getCameraInfo buildCamera |
 | `games/shooters_edge/rtcw/defs/rtcw_cast_table.cpp` | `rtcw/RTCW-SP/src/game/ai_cast_characters.c`, `ai_cast.h`, `bg_public.h` | aiDefaults AICharacters_t castAttributes_t AIEventSounds_t AITeam_t bbmins bbmaxs SP_ai_* |
+| `games/shooters_edge/rtcw/defs/rtcw_fire.cpp` | `rtcw/RTCW-SP/src/cgame/cg_flamethrower.c` | the chunks moved and merged: CG_FireFlameChunks CG_MoveFlameChunk |
 | `games/shooters_edge/rtcw/defs/rtcw_scene_watch.cpp` | `rtcw/RTCW-SP/src/cgame/cg_consolecmds.c`, `cg_view.c`, `cg_servercmds.c` | CG_StartCamera CG_StopCamera CG_CalcViewValues CG_Fade |
 | `games/shooters_edge/rtcw/defs/rtcw_sp_hints.cpp` | `rtcw/RTCW-SP/src/game/g_mover.c`, `bg_public.h` | hintStrings hintType_t |
 | `games/shooters_edge/rtcw/defs/rtcw_sp_items.cpp` | `rtcw/RTCW-SP/src/game/bg_misc.c`, `bg_public.h` | bg_itemlist gitem_t itemType_t powerup_t holdable_t wkey_t BG_FindItem BG_FindItem2 BG_FindItemForWeapon BG_FindItemForPowerup BG_FindItemForHoldable BG_FindItemForKey BG_FindItemForAmmo |
@@ -238,8 +240,10 @@ the row when the file moves.
 | `games/shooters_edge/rtcw/server/rtcw_cast_sight.cpp` | `rtcw/RTCW-SP/src/game/ai_cast_sight.c` | AICast_InFieldOfVision AICast_VisibleFromPos AICast_CheckVisibility aiStateFovScales |
 | `games/shooters_edge/rtcw/server/rtcw_cast_watch.cpp` | `rtcw/RTCW-SP/src/game/ai_cast_sight.c`, `ai_cast_think.c` | AICast_SightUpdate AICast_UpdateVisibility AICast_StartFrame |
 | `games/shooters_edge/rtcw/server/rtcw_game_camera.cpp` | `rtcw/RTCW-SP/src/game/g_cmds.c`, `g_active.c`, `ai_cast_script_actions.c` | Cmd_StartCamera_f Cmd_StopCamera_f Cmd_SetCameraOrigin_f Cmd_InterruptCamera_f ScriptStartCam g_camEnt |
+| `games/shooters_edge/rtcw/server/rtcw_game_fires.cpp` | `rtcw/RTCW-SP/src/cgame/cg_flamethrower.c`, `cg_weapons.c` | whom fire and lightning reach: CG_FlameDamage CG_Tesla |
 | `games/shooters_edge/rtcw/server/rtcw_game_hints.cpp` | `rtcw/RTCW-SP/src/game/g_main.c` | G_CheckForCursorHints G_canStealthStab CalcMuzzlePointForActivate |
 | `games/shooters_edge/rtcw/server/rtcw_game_mounted.cpp` | `rtcw/RTCW-SP/src/game/g_misc.c`, `g_cmds.c` | mg42_touch mg42_track mg42_think mg42_use mg42_die mg42_spawn SP_mg42 Fire_Lead clamp_playerbehindgun clamp_hweapontofirearc Cmd_Activate_f |
+| `games/shooters_edge/rtcw/server/rtcw_match_flames.cpp` | `rtcw/RTCW-MP/src/game/g_weapon.c`, `g_missile.c` | Weapon_FlamethrowerFire fire_flamechunk G_RunFlamechunk G_BurnMeGood |
 | `games/shooters_edge/rtcw/server/rtcw_match_mounted.cpp` | `rtcw/RTCW-MP/src/game/g_misc.c`, `g_cmds.c`, `g_weapon.c` | mg42_think mg42_fire mg42_die clamp_playerbehindgun, the repair of the pliers |
 | `games/shooters_edge/rtcw/server/rtcw_missile_path.cpp` | `rtcw/RTCW-SP/src/game/g_missile.c`, `g_weapon.c` | G_PredictMissile G_PredictBounceMissile G_BounceMissile G_RunMissile fire_grenade weapon_grenadelauncher_fire CalcMuzzlePoint |
 | `games/shooters_edge/rtcw/server/rtcw_opening.cpp` | `rtcw/RTCW-SP/src/game/g_main.c`, `ai_cast.c`, `g_active.c`, `g_client.c` | CheckReloadStatus AICast_CheckLoadGame AICast_CastScriptThink ClientThink_real playerstart autosave |

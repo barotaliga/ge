@@ -20,6 +20,10 @@
 #include "gpu/device.hpp"
 #include "shooters_edge/client/files.hpp"
 
+namespace ge::classic::look {
+struct Picture;
+}  // namespace ge::classic::look
+
 namespace shooters_edge::client {
 
 // How a map is lit by the living light.
@@ -27,11 +31,14 @@ struct LivingLook {
   double learn = 0;   // relight::Spec::learn: how far its lamps learn from its painted light
   double mood = 0;    // r_living_mood
   double bright = 2;  // r_living_bright
+  double dark = 0;    // r_living_dark
 };
-// What suits maps of `family`, with the player's own `mood` and `bright` in their place when they
-// are set (0 or more; more than 0). A version 29 map's lights say how bright they are. The later
-// families leave that to the map's compile, so their lamps learn it from the painted light.
-LivingLook living_look(ge::brush::Family family, double mood, double bright);
+// What suits maps of `family`, with the player's own settings in their place where they are set
+// (`living_mood` and `living_dark` 0 or more, `living_bright` more than 0). A version 29 map's
+// lights say how bright they are. The later families leave that to the map's compile, so their
+// lamps learn it from the painted light; and those maps are painted with more light in the dark
+// than lamps leave there, so the eye opens for it.
+LivingLook living_look(ge::brush::Family family, const ge::classic::look::Picture& picture);
 
 struct Living {
   // A 46 map's (living_materials), a 38 map's (living_skies). Read by `job`, so it stands before

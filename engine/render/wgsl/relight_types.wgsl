@@ -57,7 +57,8 @@ struct RelightInfo {
   info: vec4u,     // x the nodes' first word in the live buffer, y jobs, z lamps
   sizes_a: vec4f,  // one over the pages' atlas (w, h), one over the rest's
   sizes_b: vec4f,  // x one over the guest pages' width, y the shade atlas's side, zw one over it
-  sizes_c: vec4f,  // x the guest atlas's width over its height, y the lattice's spacing (m), z `bright`
+  sizes_c: vec4f,  // x the guest atlas's width over its height, y the lattice's spacing (m), z `bright`,
+                   // w `dark`
   guests: array<RelightLamp, 16>,
   shades: array<RelightShade, 64>,
   bodies: array<RelightBody, 64>,

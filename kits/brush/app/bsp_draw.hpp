@@ -260,9 +260,10 @@ struct Options {
   // (BspDraw::rays), or traced where each pixel is shaded (false).
   bool raytrace_half = false;
   // r_living: the solid faces lit by the map's living light (bsp_living.hpp) once it is worked
-  // out, in place of the lightmaps, and how bright its light is shown (1: the frame's white).
+  // out, in place of the lightmaps, how bright its light is shown (1: the frame's white), and how
+  // far the eye opens in the dark (render/relight.hpp's RelightSettings::dark).
   bool living = false;
-  double living_bright = 1;
+  double living_bright = 1, living_dark = 0;
   // LIGHT ACROSS WATER (render/wgsl/through_water.wgsl; the lit looks): the pools whose surface
   // bends the real-time lights' paths, kShadowPools at most: a light over one lights its floor
   // along the bent path (the figures' shadows there where the bent rays put them, wobbling with the

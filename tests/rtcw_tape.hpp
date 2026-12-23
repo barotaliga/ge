@@ -89,10 +89,9 @@ struct Watch {
   cl::Demo demo;
   std::string error;
   explicit Watch(std::vector<uint8_t> file) {
-    CHECK(cl::rtcw_play_reads(file));
+    CHECK(cl::rtcw_play_open(file, demo));
     cl::rtcw_demo_end(file);
     demo.bytes = std::move(file);
-    cl::rtcw_play_begin(demo);
   }
   const cl::RtcwDemoView& next() {
     demo.state.started.clear();
