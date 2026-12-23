@@ -2,7 +2,8 @@
 // which stages take it, the fogs each view of a frame is drawn in.
 //
 // ge:summary The distance fog's words, its share by distance, its stages, each view's fogs
-// ge:keywords flat_distance_fog sky_share distance-fog distance_fog view_fog fog_share stage_takes_fog
+// ge:keywords sky_share
+// ge:keywords flat_distance_fog distance-fog distance_fog view_fog fog_share stage_takes_fog
 // ge:skill brush render
 // ge:test tests/brush_distance_fog_test.cpp
 #include "brush/app/distance_fog.hpp"

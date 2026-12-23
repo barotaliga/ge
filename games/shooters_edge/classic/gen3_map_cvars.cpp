@@ -5,7 +5,8 @@
 // ge:summary The third generation's map picture settings registered: r_novis, r_nocurves and on
 // ge:keywords gen3 add_gen3_map_cvars r_znear r_novis r_nocull r_lockpvs r_drawworld r_nocurves
 // ge:keywords r_showcluster r_showtris r_shownormals r_measureoverdraw r_showimages
-// ge:keywords r_drawsun add_gen3_sun_cvar r_ingamevideo r_mapoverbrightbits r_overbrightbits r_lodcurveerror r_intensity
+// ge:keywords r_drawsun add_gen3_sun_cvar
+// ge:keywords r_ingamevideo r_mapoverbrightbits r_overbrightbits r_lodcurveerror r_intensity
 // ge:skill console render
 // ge:test tests/classic_gen3_map_switches_test.cpp
 #include "console/cvar.hpp"

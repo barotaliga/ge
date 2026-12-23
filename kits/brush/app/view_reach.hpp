@@ -12,7 +12,7 @@
 //   that ripples, whose wave goes by the place in the map of the cube's points.
 //
 // ge:summary The leaves a view of a map sees, how far off the farthest lies, where clouds hang
-// ge:keywords view-reach view_reach leaf_in_view LeafView cloud-distance cloud_distance far-plane
+// ge:keywords view-reach view_reach leaf_in_view leaf-view cloud-distance cloud_distance far-plane
 // ge:keywords visible-bounds cloud ripple turbulence sky fog pvs areas frustum
 // ge:skill brush render
 // ge:test tests/brush_view_reach_test.cpp
