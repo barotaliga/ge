@@ -2,7 +2,7 @@
 // height, the paint and the material of every point, and the marks that change them: shapes given
 // as distances, raised or sunk with a bevel, and dressed in a material. Everything wraps.
 //
-// ge:summary The painter's canvas: signed-distance shapes raised, sunk and dressed on a wrapping tile
+// ge:summary The painter's canvas: distance shapes raised, sunk and dressed on a wrapping tile
 // ge:keywords easel painter canvas sdf shape bevel emboss groove material noise bank synthetic
 // ge:skill textures
 // ge:test tests/blueprint_painter_test.cpp

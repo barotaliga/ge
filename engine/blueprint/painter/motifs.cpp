@@ -296,10 +296,11 @@ void letters(Scene& s, const Rect& r, bool carved) {
         to =
             d.chance(0.5f) ? (from / 3) * 3 + to % 3 : (to / 3) * 3 + from % 3;  // upright or level
       if (to != from) {
+        const int from_row = from / 3, to_row = to / 3;
         const float ax = x + w * 0.5f * static_cast<float>(from % 3),
-                    ay = r.y0 + tall * 0.5f * static_cast<float>(from / 3);
+                    ay = r.y0 + tall * 0.5f * static_cast<float>(from_row);
         const float bx = x + w * 0.5f * static_cast<float>(to % 3),
-                    by = r.y0 + tall * 0.5f * static_cast<float>(to / 3);
+                    by = r.y0 + tall * 0.5f * static_cast<float>(to_row);
         Shape o;
         o.form = Form::stroke, o.x = 0.5f * (ax + bx), o.y = 0.5f * (ay + by);
         const float dx = bx - ax, dy = by - ay, len = std::sqrt(dx * dx + dy * dy);

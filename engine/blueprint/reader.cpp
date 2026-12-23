@@ -101,7 +101,7 @@ Volume convolved(const Reader::Layer& l, const Volume& given, bool bent) {
         }
       } else {
         const auto rows = [&](int c) {
-          return Rows{in.row(c, up) + x0, in.row(c, y) + x0, in.row(c, down) + x0, k + 9 * c};
+          return Rows{in.row(c, up) + x0, in.row(c, y) + x0, in.row(c, down) + x0, k + 9 * n_of(c)};
         };
         int c = 0;
         for (; c + 1 < l.in; c += 2) {
@@ -176,7 +176,7 @@ Volume softly_doubled(const Volume& given) {
       float* to = out.row(c, y);
       for (int x = 0; x < in.w; ++x) {
         const float mid = 0.75f * (0.75f * a[x] + 0.25f * b[x]);
-        to[2 * x] = mid + 0.25f * (0.75f * a[x - 1] + 0.25f * b[x - 1]);
+        to[n_of(2 * x)] = mid + 0.25f * (0.75f * a[x - 1] + 0.25f * b[x - 1]);
         to[2 * x + 1] = mid + 0.25f * (0.75f * a[x + 1] + 0.25f * b[x + 1]);
       }
     }
@@ -284,17 +284,17 @@ Reading Reader::read(const LabPlanes& source, Kind hint, int scale) const {
   // then to2, at2, say2, to4, at4, say4, and last.
   const Layer* head = layers_.data();
   const Layer* enc = head + 1;
-  const Layer* down = enc + 2 * deep_ * kLevels;
+  const Layer* down = enc + n_of(2 * deep_ * kLevels);
   const Layer* rise = down + (kLevels - 1);
   const Layer* dec = rise + (kLevels - 1);
-  const Layer* kind = dec + 2 * deep_ * (kLevels - 1);
+  const Layer* kind = dec + n_of(2 * deep_ * (kLevels - 1));
   const auto blocks = [](const Layer* l, int n, Volume& v) {
     for (int i = 0; i < n; ++i, l += 2) add_to(v, convolved(l[1], convolved(l[0], v, true), true));
   };
   x = convolved(*head, x, false);
   std::vector<Volume> kept;
   for (int i = 0; i < kLevels; ++i) {
-    blocks(enc + 2 * deep_ * i, deep_, x);
+    blocks(enc + n_of(2 * deep_ * i), deep_, x);
     if (i + 1 == kLevels) break;
     kept.push_back(x);
     x = convolved(down[i], folded(x), false);
@@ -302,7 +302,7 @@ Reading Reader::read(const LabPlanes& source, Kind hint, int scale) const {
   for (int i = kLevels - 2; i >= 0; --i) {
     add_doubled(kept[n_of(i)], convolved(rise[i], x, false));
     x = std::move(kept[n_of(i)]);
-    blocks(dec + 2 * deep_ * i, deep_, x);
+    blocks(dec + n_of(2 * deep_ * i), deep_, x);
   }
   const Volume odds = convolved(kind[0], x, false);
   // Drawn coarse to fine: each size says what the one before left out. The fine sizes are large, so

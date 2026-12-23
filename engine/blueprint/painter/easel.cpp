@@ -135,41 +135,45 @@ Bank make_bank() {
           size_t i = k;
           const uint32_t seed = static_cast<uint32_t>(k) * 101 + 5;
           if (i < b.cloud.size()) {
-            float a = 1;
+            float a = 1, p = i % 3 == 0 ? 32.0f : (i % 3 == 1 ? 16.0f : 8.0f);
             const float gain = 0.5f + 0.1f * static_cast<float>(i % 4);
-            for (float p = i % 3 == 0   ? 32.0f
-                           : i % 3 == 1 ? 16.0f
-                                        : 8.0f;
-                 p >= 0.5f; p /= 2, a *= gain)
+            while (p >= 0.5f) {
               octave(b.cloud[i], p, p, a, seed + static_cast<uint32_t>(p * 4));
+              p /= 2, a *= gain;
+            }
             even_out(b.cloud[i]);
             continue;
           }
           i -= b.cloud.size();
           if (i < b.grit.size()) {
-            float a = 1;
-            for (float p = i % 2 ? 2.0f : 4.0f; p >= 0.25f; p /= 2, a *= 0.75f)
+            float a = 1, p = i % 2 ? 2.0f : 4.0f;
+            while (p >= 0.25f) {
               octave(b.grit[i], p, p, a, seed + static_cast<uint32_t>(p * 4));
+              p /= 2, a *= 0.75f;
+            }
             even_out(b.grit[i]);
             continue;
           }
           i -= b.grit.size();
           if (i < b.streak.size()) {
-            float a = 1;
+            float a = 1, p = 1;
             const float across = i % 2 ? 4.0f : 8.0f, along = i % 4 < 2 ? 64.0f : 16.0f;
-            for (float p = 1; p <= across * 4; p *= 2, a *= 0.75f)
+            while (p <= across * 4) {
               octave(b.streak[i], across / p, along / (p > 4 ? 4.0f : p), a,
                      seed + static_cast<uint32_t>(p));
+              p *= 2, a *= 0.75f;
+            }
             even_out(b.streak[i]);
             continue;
           }
           i -= b.streak.size();
           if (i < b.ridge.size()) {
-            float a = 1;
-            for (float p = i % 2 ? 16.0f : 8.0f; p >= 0.5f; p /= 2, a *= 0.55f) {
+            float a = 1, p = i % 2 ? 16.0f : 8.0f;
+            while (p >= 0.5f) {
               Plane one(kSide, kSide);
               octave(one, p, p, 1, seed + static_cast<uint32_t>(p * 4));
               for (size_t q = 0; q < one.v.size(); ++q) b.ridge[i].v[q] -= a * std::fabs(one.v[q]);
+              p /= 2, a *= 0.55f;
             }
             even_out(b.ridge[i]);
             continue;

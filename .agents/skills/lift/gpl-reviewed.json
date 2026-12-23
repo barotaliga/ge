@@ -696,6 +696,12 @@
       "name": "(file scope)",
       "level": "warn",
       "why": "struct: plain records of Vulkan handles as void*, a format, sizes, jitter and flags handed to a vendor's SDK, and a table of three function pointers; field declarations with default values, no logic"
+    },
+    {
+      "file": "engine/blueprint/reader.cpp",
+      "name": "at",
+      "level": "warn",
+      "why": "struct: the sum of nine products, a 3 by 3 convolution's one formula: nine weights by the nine values round a place on three rows"
     }
   ]
 }

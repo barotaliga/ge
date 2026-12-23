@@ -1,7 +1,7 @@
 // Whole walls (motifs.hpp): panels, masonry, planks, nuggets, rock, carvings, scales.
 //
 // ge:summary The painter's walls: panels split and split again, masonry, planks, nuggets, carvings
-// ge:keywords panel masonry brick ashlar plank nugget cobble rock carving scales dents cracks painter
+// ge:keywords panel masonry brick ashlar plank nugget cobble rock carving scales dents cracks
 // ge:skill textures
 // ge:test tests/blueprint_painter_test.cpp
 #include <algorithm>
@@ -21,9 +21,9 @@ void all_points(const F& f) {
 }
 
 const Cells& cells_near(float size) {
-  const Cells* best = nullptr;
+  const Cells* best = bank().cells.data();
   for (const Cells& c : bank().cells)
-    if (best == nullptr || std::fabs(c.size - size) < std::fabs(best->size - size)) best = &c;
+    if (std::fabs(c.size - size) < std::fabs(best->size - size)) best = &c;
   return *best;
 }
 }  // namespace
@@ -85,6 +85,7 @@ void panels(Scene& s, const Rect& r, int depth) {
     clutter(s, inner, d.whole(3, 12));
 }
 
+namespace {
 // Blocks left rough from the chisel: what stands above the mortar broken into knobs.
 void hew(Scene& s, float high) {
   Dice& d = s.d;
@@ -104,6 +105,7 @@ void hew(Scene& s, float high) {
     s.e.colour.set(i, p * mix(1.0f, std::max(0.3f, k), in));
   });
 }
+}  // namespace
 
 void masonry(Scene& s) {
   Dice& d = s.d;
@@ -131,9 +133,9 @@ void masonry(Scene& s) {
   const float mixed = d.chance(0.4f) ? d.in(0.05f, 0.5f) : 0.0f;
   for (int j = 0; j < rows; ++j) {
     const float y0 = static_cast<float>(j) * tall;
-    float cut_first = 0, cut = 0;
+    float cut = 0;
     for (int i = 0; i < across; ++i) {
-      const float next = i + 1 == across ? cut_first : jag * wide * d.in(-1, 1);
+      const float next = i + 1 == across ? 0.0f : jag * wide * d.in(-1, 1);
       const float x0 = (static_cast<float>(i) + shift * static_cast<float>(j & 1)) * wide;
       Rect q{x0 + cut + joint, y0 + joint, x0 + wide + next - joint, y0 + tall - joint};
       cut = next;
@@ -157,7 +159,6 @@ void masonry(Scene& s) {
         lay(q);
       }
     }
-    cut_first = 0;
   }
   if (kind != Kind::plaster && d.chance(0.3f)) hew(s, high);
 }
