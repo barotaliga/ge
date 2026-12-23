@@ -80,7 +80,8 @@ TEST(a_left_ring_stays_where_it_was_made_grows_thins_out_and_goes) {
   gd::reset_wading(r);
   step(r, law, at(1), 0);
   double half = 0, cover = 1;
-  for (double t = 0.25; t < law.left.life_s; t += 0.25) {
+  for (int k = 1; 0.25 * k < law.left.life_s; ++k) {
+    const double t = 0.25 * k;
     gd::step_wading(r, law, kPond, {}, t);
     const auto q = quads(r, law);
     CHECK(q.size() == 1);

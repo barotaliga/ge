@@ -35,7 +35,7 @@ namespace dv = ge::lab::detail_view;
 namespace core = ge::core;
 
 constexpr gl::Rgba kSky{38, 42, 52};
-enum Tag : uint16_t { kCloth = 10, kSkin, kBoot, kPlank, kBrick, kSteel, kPond };
+enum Tag : uint8_t { kCloth = 10, kSkin, kBoot, kPlank, kBrick, kSteel, kPond };
 constexpr double kPondY = 0.12;
 
 // Low enough that the picture's shoulder does not wash a shade out.
@@ -344,7 +344,8 @@ void crowd(gl::Lab& lab, Ground& hall, const gd::ShadeLaw& law) {
   std::vector<std::vector<gd::ShadePart>> parts;
   std::vector<gd::ShadeBody> bodies;
   for (int k = 0; k < 32; ++k) {
-    const double x = -1 + 0.8 * (k % 8), z = 1 + 2.4 * (k / 8);
+    const int row = k / 8;
+    const double x = -1 + 0.8 * (k % 8), z = 1 + 2.4 * row;
     parts.push_back(parts_of(standing({x, 0, z}, k)));
     bodies.push_back({{x, 0, z}, parts.back(), false});
   }

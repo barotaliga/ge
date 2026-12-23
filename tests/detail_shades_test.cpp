@@ -80,7 +80,8 @@ TEST(a_shade_keeps_its_cap_for_a_while_then_pales_in_a_straight_line_with_height
 TEST(a_figures_near_and_far_shades_cross_over_one_or_the_other_is_always_seen_until_far_off) {
   const gd::ShadeLaw law = gd::figure_shades();
   double before = -1;
-  for (double away = 0; away < 26; away += 0.25) {
+  for (int k = 0; k < 104; ++k) {
+    const double away = 0.25 * k;
     const double both = gd::shade_strength(law.kinds[gd::kTrunkShade], 0, away) / 0.4 +
                         gd::shade_strength(law.kinds[gd::kFarShade], 0, away) / 0.5;
     CHECK(close_to(both, 1, 1e-9));
@@ -161,6 +162,8 @@ TEST(the_nearest_bodies_are_laid_first_and_what_does_not_fit_is_left_out_whole) 
   gd::ShadeLaw law = one_kind(0.3);
   std::vector<gd::ShadePart> parts;
   std::vector<gd::ShadeBody> bodies;
+  parts.reserve(6);
+  bodies.reserve(6);
   for (int k = 0; k < 6; ++k) parts.push_back({{1, 0.1, 6.0 - k}, 0, 0, 1, 1});
   for (const gd::ShadePart& p : parts) bodies.push_back({p.at, {&p, 1}, false});
   gd::Shades all, some;
@@ -178,7 +181,8 @@ TEST(the_nearest_bodies_are_laid_first_and_what_does_not_fit_is_left_out_whole) 
 TEST(a_blot_fades_to_nothing_at_its_squares_edge_a_foots_is_longer_than_wide) {
   for (const bool foot : {false, true}) {
     CHECK_BITS(gd::shade_mask(foot, 0.5, 0.5), 1.0);
-    for (double t = 0; t <= 1; t += 0.125) {
+    for (int k = 0; k <= 8; ++k) {
+      const double t = 0.125 * k;
       CHECK_BITS(gd::shade_mask(foot, t, 0), 0.0);
       CHECK_BITS(gd::shade_mask(foot, 0, t), 0.0);
     }
