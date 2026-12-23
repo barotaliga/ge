@@ -5,7 +5,8 @@
 //   view.fog = rtcw_frame_fog(fade.at(now_ms), sky);  // each frame
 //
 // Both releases draw it by the depth straight ahead of the eye, so a wall seen aslant stands in no
-// more of it at the picture's edge than in its middle.
+// more of it at the picture's edge than in its middle. Clouds whose sky names no fog stand in the
+// air's, as far off as the view reaches of the map (brush/app/view_reach.hpp).
 //
 // ge:summary Return to Castle Wolfenstein's fog of this moment as the classic picture's frame fog
 // ge:keywords rtcw rtcw_frame_fog frame-fog distance-fog headless

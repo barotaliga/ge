@@ -308,6 +308,7 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
   m.skin_fullbrights = read.skin_fullbrights;
   m.map_flares = read.map_flares;
   m.slots = {};
+  m.figure_memo = {};  // it names the shapes about to go
   m.living_made = false;
   std::vector<gr::MorphModel>& morphs = read.morphs;
   const std::vector<gr::SpriteFrame>& frames = read.frames;

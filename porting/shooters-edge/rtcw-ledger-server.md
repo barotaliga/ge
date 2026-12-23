@@ -497,11 +497,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | msg.drop.sp_gametype | SP: " gametype is Single Player" | a client that is not the local player, met while spawning a single player game | game | missing | rank 2:  |
 | msg.drop.kicked | SP: "was kicked" / MP: "player kicked" | the kick reason | engine | done | engine/server/admin.cpp ("was kicked"); MP word is the game's |
 | msg.dl.idpak | "Cannot autodownload id pk3 file \"<file>\"" | id's own packs are never sent | engine | done | `kits/gen3/server_end_impl.hpp` (`start_sending`), in our own words; tests/shooters_edge_q3_packs_test.cpp |
-| msg.dl.ta | SP: "Cannot autodownload Team Arena file" | an inherited refusal for the other game's packs | game | missing | rank 3:  |
+| msg.dl.ta | SP: "Cannot autodownload Team Arena file" | an inherited refusal for the other game's packs | game | not-taken | a campaign's server answers this machine alone, so nothing is downloaded from it |
 | msg.dl.disabled | "Could not download \"<file>\" because autodownloading is disabled on the server..." | sv_allowDownload is off (a longer line on a pure server) | engine | done | `kits/gen3/server_end_impl.hpp` (`start_sending`), in our own words; tests/shooters_edge_q3_packs_test.cpp |
 | msg.dl.notfound | "File \"<file>\" not found on server for autodownloading." | the file is not there | engine | done | `kits/gen3/server_end_impl.hpp` (`start_sending`), in our own words; tests/shooters_edge_q3_packs_test.cpp |
 | msg.dl.update | MP: "Invalid download from update server" | an update server's download refused | engine | not-taken | our design: no auto-update |
-| msg.dl.maxrate | MP: "'<name>' downloading at sv_dl_maxrate (N)" | a download's pace on the server console | game | missing | rank 3:  |
+| msg.dl.maxrate | MP: "'<name>' downloading at sv_dl_maxrate (N)" | a download's pace on the server console | game | not-taken | our own words: the console names the client and the file as it goes |
 | msg.rcon.nopass.sp | SP: "No rconpassword set." | rcon with no password set | game | missing | rank 3: kit says MP's words |
 | msg.rcon.nopass.mp | MP: "No rconpassword set on the server." | the same in MP | engine | done | kits/gen3/server_end_impl.hpp |
 | msg.rcon.bad | "Bad rconpassword." | wrong rcon password | engine | done | kits/gen3/server_end_impl.hpp |
@@ -559,10 +559,10 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | fs.mp_order | MP: mp_ paks after pak, sp_ paks left out | MP sorts mp_pakN after pakN and never reads sp_* | game | done | `classic/content/load_order.cpp` |
 | fs.mp_nosp_bsp | MP: no maps from pak0 | MP refuses maps from pak0 (the single player maps) | game | missing | rank 2:  |
 | fs.pk3 | pk3 packs | zip packs searched highest first, loose files over them | engine | done | engine/vfs, games/shooters_edge/classic/content |
-| fs.idpaks | id packs never sent | pak0-N, mp_pakN, sp_pakN and mp_bin are never offered for download | game | missing | rank 2: the kit takes the list from the game; RTCW's names |
+| fs.idpaks | id packs never sent | pak0-N, mp_pakN, sp_pakN and mp_bin are never offered for download | game | done | `rtcw/net/rtcw_packs.hpp` (`rtcw_stock_pack`); tests/rtcw_packs_test.cpp |
 | fs.pure | pure server | clients must prove they read the server's packs alone | engine | done | kits/gen3/packs.hpp |
 | fs.pure_loose | loose files on a pure server | only .cfg, .menu, .game, demos and .dat may come from outside packs | engine | done | games/shooters_edge/classic/content/files.cpp |
-| fs.mp_bin | MP: pure needs the client programs in packs | a pure MP server needs the cgame and ui programs from mp_bin | engine | not-taken | our design: native modules are built in; no program packs (docs/porting/rules.md) |
+| fs.mp_bin | MP: pure needs the client programs in packs | a pure MP server needs the cgame and ui programs from mp_bin | engine | done | the original's clients are held to theirs, and a folder without them checks nobody and says so: `rtcw/net/rtcw_packs.hpp`; tests/rtcw_packs_test.cpp |
 | fs.checksum_feed | checksum feed | pack checksums folded with the server's random feed | engine | done | kits/gen3/packs.hpp |
 | fs.paks_info | sv_paks / sv_pakNames / sv_referencedPaks / sv_referencedPakNames | the system info lists the server's packs | engine | done | kits/gen3/packs.hpp |
 | fs.light_dedicated | faked pack checksums | a light dedicated build sends fixed checksums | engine | not-taken | our design: real checksums only |

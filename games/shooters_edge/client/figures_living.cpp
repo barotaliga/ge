@@ -45,10 +45,6 @@ constexpr double kColourLift = 1.8;
 constexpr double kGuestRadiusM = 0.08;
 // Two frames' lights this near each other are one light moving, m.
 constexpr double kSameLightM = 2.5;
-// A figure's light is worked out again when it has moved this far (m), and this often (s) besides,
-// for the lamps that were switched and the doors that opened.
-constexpr double kMovedM = 0.2;
-constexpr double kAgainS = 0.7;
 // Moved this far since (m), it was carried there (a teleporter, a new life): the new place's light
 // at once, for the lamps of the old one fading out would leave no room for those it stands by.
 constexpr double kCarriedOffM = 3;
@@ -211,7 +207,7 @@ int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const flo
   if (first + f.figures.size() >= gr::kRelightBodies) {
     k.frame = f.frame;
     k.figure = -1;
-    k.worked_s = -1;
+    k.asked_s = -1;
     return -1;
   }
   gr::RelightFigure g;
@@ -226,36 +222,26 @@ int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const flo
   const double half = std::max(0.5 * (hi[1] - lo[1]), 0.05);
   const ge::brush::LivingLight& light = *f.world->light;
   const size_t still = light.world.scene.lights.size();
-  // The moving lights that reach it.
-  bool reached = false;
-  for (const ge::bake::Light& guest : f.guests.lights) {
-    const double reach = guest.reach + g.radius;
-    reached = reached || (brightest(guest) > 0 && far2(guest.pos, at) < reach * reach);
-  }
-  bool lit_by_guest = false;
-  for (const uint16_t l : k.now.lamp) lit_by_guest |= l != rl::kNoLamp && l >= still;
   const bool fresh =
-      k.worked_s < 0 || k.frame + 1 != f.frame || far2(k.at, at) > kCarriedOffM * kCarriedOffM;
-  // Each at its own beat, so they do not all fall on one frame.
-  const double beat = kAgainS * (1 + 0.37 * ((entity * 7) % 5) / 5.0);
-  if (fresh || reached || lit_by_guest || far2(k.at, at) > kMovedM * kMovedM ||
-      f.time_s - k.worked_s > beat || f.time_s < k.worked_s) {
+      k.asked_s < 0 || k.frame + 1 != f.frame || far2(k.at, at) > kCarriedOffM * kCarriedOffM;
+  if (fresh) k.memory = {};
+  {
+    // Every frame: the memory has only what is due looked at.
     GE_ZONE("living.body");
     k.now = rl::light_body(light.field, light.world.scene, light.tree, at, half, f.world->levels,
-                           reached ? std::span<const ge::bake::Light>(f.guests.lights)
-                                   : std::span<const ge::bake::Light>());
-    for (uint16_t& l : k.now.lamp) {
-      if (l == rl::kNoLamp || l < still || l - still >= f.guests.lights.size()) continue;
-      const size_t s = l - still;
-      const float near = kCarriedM + g.radius;
-      if ((f.guests.entity[s] != 0 && f.guests.entity[s] == entity) ||
-          (g.radius < kCarrierM && far2(f.guests.lights[s].pos, at) < near * near))
-        l = rl::kNoLamp;
-    }
-    std::copy_n(at, 3, k.at);
-    k.worked_s = f.time_s;
-    if (fresh) k.shown = k.now;
+                           f.guests.lights, {}, &k.memory);
   }
+  for (uint16_t& l : k.now.lamp) {
+    if (l == rl::kNoLamp || l < still || l - still >= f.guests.lights.size()) continue;
+    const size_t s = l - still;
+    const float near = kCarriedM + g.radius;
+    if ((f.guests.entity[s] != 0 && f.guests.entity[s] == entity) ||
+        (g.radius < kCarrierM && far2(f.guests.lights[s].pos, at) < near * near))
+      l = rl::kNoLamp;
+  }
+  std::copy_n(at, 3, k.at);
+  k.asked_s = f.time_s;
+  if (fresh) k.shown = k.now;
   rl::carry_body(k.shown, k.now, f.world->share);
   k.frame = f.frame;
   k.figure = int32_t(first + f.figures.size());
@@ -269,17 +255,18 @@ void living_held(FiguresLiving::Kept& kept, const ba::BspLiving& world, const do
                  std::vector<ge::viewmodel::PointLight>& lamps) {
   const ge::brush::LivingLight& light = *world.light;
   const std::span<const ge::bake::Light> all = light.world.scene.lights;
-  const double since = time_s - kept.worked_s;
-  const bool fresh = kept.worked_s < 0 || since < 0 || since > 1 ||
+  const double since = time_s - kept.asked_s;
+  const bool fresh = kept.asked_s < 0 || since < 0 || since > 1 ||
                      far2(kept.at, gun) > kCarriedOffM * kCarriedOffM;
-  if (fresh || far2(kept.at, gun) > kMovedM * kMovedM || since > kAgainS) {
+  if (fresh) kept.memory = {};
+  {
     GE_ZONE("living.held");
     kept.now = rl::light_body(light.field, light.world.scene, light.tree, gun, kHeldHalfM,
-                              world.levels, {});
-    std::copy_n(gun, 3, kept.at);
-    kept.worked_s = time_s;
-    if (fresh) kept.shown = kept.now;
+                              world.levels, {}, {}, &kept.memory);
   }
+  std::copy_n(gun, 3, kept.at);
+  kept.asked_s = time_s;
+  if (fresh) kept.shown = kept.now;
   rl::carry_body(kept.shown, kept.now, world.share);
   const rl::BodyLight& b = kept.shown;
   const double bright = double{world.relight.settings.bright};

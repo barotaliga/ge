@@ -141,6 +141,8 @@ struct ThingsDrawn {
   // The game asks for the shadows its bodies cast (brush/app/cast_shadows.hpp): in the classic
   // picture alone.
   bool casts = false;
+  // The game's limit on a casting body's vertices (brush::app::CastRules::batch).
+  uint32_t cast_batch = 1000;
 };
 
 // One row of what the things read (`WorldThings::list_models`): its name, its size in bytes (0

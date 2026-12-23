@@ -23,6 +23,7 @@
 #include "bot/brain/foe_ledger.hpp"
 #include "bot/brain/footwork.hpp"
 #include "bot/brain/harm_out.hpp"
+#include "bot/brain/heal_run.hpp"
 #include "bot/brain/hop_start_book.hpp"
 #include "bot/brain/keyboard.hpp"
 #include "bot/brain/knowledge.hpp"
@@ -996,16 +997,11 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
   const bool weak = f.mode == FightMode::retreat
                         ? strong < std::fmin(below + (kStrongAgain - kRetreatBelow), 100.f)
                         : strong < below;
-  const int32_t heal_at =
-      c && weak ? best_item(f, s, st, self.origin, t, true, &enemy, nullptr) : -1;
-  // Help is called over a key area being lost (shooterbots/mind.hpp `wants_help`).
-  if (f.team && t - f.mind.help_said_at >= 15 && wants_help(f, self.origin, weak, t)) {
-    f.mind.help_said_at = t;
-    Said help;
-    help.kind = SayKind::help;
-    help.status = status_of(st);
-    mind_say(f, t, help, self.origin);
-  }
+  const int32_t run_for = c ? sb::heal_run(f, s, strong, self.origin, t) : (f.heal_item = -1);
+  const int32_t heal_at = run_for >= 0 || !c || !weak
+                              ? run_for
+                              : best_item(f, s, st, self.origin, t, true, &enemy, nullptr);
+  call_for_help(f, st, self.origin, weak, t);
   f.outmatched = false;
   // A coward backs off when weak with someone about, health worth going for or not.
   const bool backs_off =
@@ -1021,8 +1017,8 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
   const bool fresh = beat && t - f.mode_at < kModeBeat_s;
   if (peek) {
     // the fight held: the enemy out of sight a moment
-  } else if (backs_off && !cornered) {
-    if (!fresh || f.mode == FightMode::roam)
+  } else if (backs_off && (!cornered || run_for >= 0)) {
+    if (!fresh || run_for >= 0 || f.mode == FightMode::roam)
       set_mode(f, FightMode::retreat, t, why, "weak with someone about: health or armour first");
   } else if (seen_now && !engage) {
     f.outmatched = true;
@@ -1107,6 +1103,8 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
   if (!escaping && f.trap_flee >= 0 && f.trap_exit >= 0) {
     // On a floor trap's floor as it goes: off it first (`trapflee`, floor_trap.hpp).
     go_to(f, f.trap_exit);
+  } else if (run_for >= 0 && f.mode == FightMode::retreat) {
+    go_item(f, s, run_for, -1);  // the box near by, and nothing else, until he has it
   } else if (trip) {
     // the scripted way held to its goal
   } else if (committed >= 0) {
@@ -1770,7 +1768,8 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
   if (!dead && !f.bot.pilot.pilot.crushing) button_poke_cmd(f, s, me, t, cmd);
   keys_mark(f, cmd, keys_was, "poke");
   if (!dead) floor_trap_cmd(f, s, me, cmd);
-  if (!dead && !harm_out(f, s, me, t, cmd) && !mover_dodge(f, s, me, cmd))
+  if (!dead && !harm_out(f, s, me, t, cmd) && !mover_dodge(f, s, me, cmd) &&
+      !crusher_back(f, s, me, t, cmd))
     f.backing |= shot_dodge(f, s, me, t, cmd);
   keys_mark(f, cmd, keys_was, "trap");
   if (!dead && f.escort.leader >= 0) escort_command(f, s, me, t, msec, cmd);

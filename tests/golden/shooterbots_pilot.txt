@@ -1,2 +1,2 @@
 # bot/brain/pilot.hpp on the nav course's routes, human hands seed 7: every command's origin and velocity folded (tests/shooterbots_pilot_test.cpp)
-6544a481658b587b
+38b120b6f1946b5c

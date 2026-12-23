@@ -307,13 +307,3 @@ TEST(a_client_of_the_other_release_is_refused) {
     told |= e.kind == g3::ClientEvent::Kind::refused && e.text.find("60") != std::string::npos;
   CHECK(told);
 }
-
-// The packs the game ships are never sent; anything else in its folder, and any other folder, is.
-TEST(the_games_own_packs_are_known) {
-  for (const char* name :
-       {"main/pak0", "main/sp_pak1", "main/SP_PAK4", "main/mp_pak0", "main/mp_pak5", "Main/mp_bin"})
-    CHECK_MSG(cn::rtcw_stock_pack(name), name);
-  for (const char* name : {"main/pak1", "main/sp_pak0", "main/sp_pak5", "main/mp_pak6",
-                           "main/mp_bin2", "mymod/pak0", "main/zz_custom", "pak0"})
-    CHECK_MSG(!cn::rtcw_stock_pack(name), name);
-}

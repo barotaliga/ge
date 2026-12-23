@@ -138,4 +138,35 @@ NavHardenCounts nav_harden_jumps(const MoveWorld& world, const MoveSettings& mov
   return out;
 }
 
+int64_t nav_mark_tight_jumps(const MoveWorld& world, NavGraph& g, float aside) {
+  constexpr float kPit = 96;       // a miss that falls this far costs the way back up, units
+  constexpr float kFlightUp = 36;  // near the top of a jump, units
+  const auto falls = [&](Vec3f p, float far) {
+    const HullTrace t = player_trace(world, p, {p.x, p.y, p.z - far});
+    return !t.startsolid && t.fraction >= 1;
+  };
+  int64_t marked = 0;
+  for (NavNode& n : g.nodes)
+    for (int32_t k = 0; k < n.links; k++) {
+      NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
+      if (l.kind != NavKind::jump || l.updraft || l.mover >= 0) continue;
+      const Vec3f a = n.origin, b = g.nodes[static_cast<size_t>(l.to)].origin;
+      Vec3f dir{b.x - a.x, b.y - a.y, 0};
+      if (!falls((a + b) * 0.5f, kPit) || !(normalize(dir) > 0)) continue;
+      const Vec3f right{dir.y * aside, -dir.x * aside, 0};
+      const float top = (a.z > b.z ? a.z : b.z) + kFlightUp;
+      bool tight = falls(b - dir * aside, kStepHeight);
+      for (int side = -1; side <= 1 && !tight; side += 2) {
+        const Vec3f off = right * static_cast<float>(side);
+        const Vec3f from = a + off, to = b + off;
+        const HullTrace way = player_trace(world, {from.x, from.y, top}, {to.x, to.y, top});
+        tight = (!way.startsolid && way.fraction < 1) || falls(to, kStepHeight);
+      }
+      if (!tight) continue;
+      l.tight = true;
+      marked++;
+    }
+  return marked;
+}
+
 }  // namespace ge::shooterbots

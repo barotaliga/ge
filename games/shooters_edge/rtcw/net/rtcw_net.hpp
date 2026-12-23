@@ -39,7 +39,7 @@ inline constexpr int kRtcwMaxClients = 64;
 
 // A pack of the game itself, by its name under the install ("main/pak0", case set aside): the
 // base pack, the campaign's and the multiplayer program's packs and their updates. Never sent to a
-// client, which has them.
+// client, which has them (rtcw_packs.hpp).
 bool rtcw_stock_pack(std::string_view bare);
 
 // What the kit's ends need of one release.

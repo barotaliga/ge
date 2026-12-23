@@ -13,6 +13,7 @@
 
 #include "brush/app/bsp_flames.hpp"
 #include "brush/app/bsp_liquids.hpp"
+#include "brush/app/bsp_living.hpp"
 #include "brush/app/bsp_sky.hpp"
 #include "brush/app/bsp_views.hpp"
 #include "brush/survey.hpp"
@@ -369,7 +370,10 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const 
   gr::prepare_liquid(d, x.liquids, view);
   // The rooms' light off the lava flickers with it, a frame behind.
   bsp.lava_levels.clear();
-  if (v2 && on.lava) ba::level_lava_lamps(bsp, x.liquids, x.world, x.rows, view.eye);
+  if (bsp.living) bsp.living->glows.clear();
+  if (v2 && on.lava)
+    (options.living ? ba::level_lava_glows : ba::level_lava_lamps)(bsp, x.liquids, x.world, x.rows,
+                                                                   view.eye);
   x.fires.clear();
   if (v2 && on.flames && x.flames_drawn)
     ba::bsp_fires(*x.scene, view.time_s, options.brightness * options.fire_glow, x.fires,

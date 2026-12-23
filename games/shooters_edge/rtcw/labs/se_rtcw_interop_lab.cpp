@@ -6,6 +6,7 @@
 //   --server=<host:port>  the server; without it (the smoke run) the lab says "not run".
 //   --script=<file>       lines of `<seconds> <player> <word> <rest>`; '#' begins a remark.
 //   --transcript=<file>   the transcript.
+//   --keep=1              packs the server sends are kept beside the ones under --content.
 //
 // THE WORDS of a script (players count from 1; a player joins at his first line):
 //   say anything for the server:  `server team r 0 3 0 0`
@@ -30,6 +31,7 @@
 #include <limits>
 #include <memory>
 #include <numbers>
+#include <span>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -44,6 +46,7 @@
 #include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/net/window_words.hpp"
 #include "shooters_edge/rtcw/client/rtcw_own_hands.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "shooters_edge/rtcw/net/rtcw_remote.hpp"
@@ -101,6 +104,7 @@ struct Run {
   ge::console::Console console;               // the game's own keys, by their words
   double now_s = 0;
   bool fine = false;  // `--events`: the players' own events too
+  bool keeps = false;
 
   void tell(size_t who, std::string_view what, std::string text) {
     for (char& c : text)
@@ -126,6 +130,11 @@ bool joins(Run& run, size_t who) {
   p.remote = std::make_unique<cn::Remote>();
   p.remote->game = [] { return cn::net_module("rtcw"); };
   p.remote->packs_from = &run.files.vfs;
+  if (run.keeps)
+    p.remote->keep_pack = [&run](const std::string& name, std::span<const uint8_t> bytes,
+                                 std::string& why) {
+      return cn::keep_fetched_pack(run.files, name, bytes, why);
+    };
   cn::JoinConfig cfg;
   cfg.name = "ge" + std::to_string(who + 1);
   cn::remote_start(*p.remote, p.link, run.server, cfg);
@@ -369,6 +378,7 @@ void run_lab(gl::Lab& lab) {
   }
   Run run;
   run.fine = lab.arg("events") == "1";
+  run.keeps = lab.arg("keep") == "1";
   cl::add_rtcw_hand_words(run.console);
   std::string error;
   std::vector<Line> script;
@@ -442,6 +452,7 @@ const gl::LabSpec kSpec{
      {"script", "", "what each player does, and when"},
      {"seconds", "0", "wall seconds at least; the script's last line and one more otherwise"},
      {"events", "0", "1: each player's own events and missed moves in the transcript too"},
+     {"keep", "0", "1: a pack the server sends is kept beside --content's"},
      {"transcript", "", "the transcript's file"}},
     "",
     run_lab,

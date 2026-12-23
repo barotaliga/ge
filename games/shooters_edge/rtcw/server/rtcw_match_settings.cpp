@@ -437,6 +437,7 @@ void add_fairness(con::Cvars& v, RtcwRulesSettings& set) {
           .kind = con::CvarKind::boolean,
           .values = "0: where they are now (the default); 1: where they were seen"},
          &set.aims_at_seen);
+  v.add_synonym("sv_antilag", "g_antilag");  // as every other game's server has it
   v.bind({.name = "g_altStopwatchMode",
           .fallback = "0",
           .flags = con::kServer,
