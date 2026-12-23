@@ -163,7 +163,8 @@ void anchor_arms(vm::HeldModel& out, const ge::assets::Model& source, const Weap
     const auto from_shoulder = [&](uint32_t v) {
       double sum = 0;
       for (size_t k = 0; k < 3; ++k) {
-        const double d = at[v * 3 + k] - (kShoulderM[side][k] * kBuiltScale - look.offset_m[k]);
+        const double d =
+            at[size_t{v} * 3 + k] - (kShoulderM[side][k] * kBuiltScale - look.offset_m[k]);
         sum += d * d;
       }
       return std::sqrt(sum);
