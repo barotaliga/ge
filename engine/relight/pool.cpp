@@ -202,6 +202,11 @@ void ask_point(const Asked& a, const double at[2], const double wide[2], uint16_
     out.room[k] = static_cast<float>(room[k] + extra[k] * double{out.gain});
 }
 
+// Where column `i` of row `j` stands among points `wide` a row.
+size_t spot_of(int i, int j, int wide) {
+  return static_cast<size_t>(j) * static_cast<size_t>(wide) + static_cast<size_t>(i);
+}
+
 double place(const double lo, const double hi, int i, int n) {
   return n > 1 ? lo + (hi - lo) * i / (n - 1) : 0.5 * (lo + hi);
 }
@@ -216,8 +221,10 @@ bool lend(PoolLight& pool, const double step[2]) {
     if (pool.points[i].of != kNoLamp) continue;
     double best = 1e300;
     for (const uint16_t o : open) {
-      const double dx = (double(int(i) % pool.nx) - o % pool.nx) * step[0];
-      const double dz = (double(int(i) / pool.nx) - o / pool.nx) * step[1];
+      const int here = static_cast<int>(i);
+      const double dx = (here % pool.nx - o % pool.nx) * step[0];
+      const int rows = here / pool.nx - o / pool.nx;
+      const double dz = rows * step[1];
       const double d2 = dx * dx + dz * dz;
       if (d2 >= best) continue;
       best = d2;
@@ -245,23 +252,23 @@ void add_guest(const PoolLight& pool, const bake::Light& l, const bake::Scene& s
   bool any = false;
   for (int j = 0; j < cz; j++) {
     for (int i = 0; i < cx; i++) {
-      const PoolPoint& at = pool.points[static_cast<size_t>(std::min(2 * j, pool.nz - 1) * pool.nx +
-                                                            std::min(2 * i, pool.nx - 1))];
+      const PoolPoint& at =
+          pool.points[spot_of(std::min(2 * i, pool.nx - 1), std::min(2 * j, pool.nz - 1), pool.nx)];
       double p[3];
       spot(at.of % pool.nx, at.of / pool.nx, p);
       if (on_level(l, p) < faint || !sees(scene, tree, p, l)) continue;
-      seen[static_cast<size_t>(j * cx + i)] = 1;
+      seen[spot_of(i, j, cx)] = 1;
       any = true;
     }
   }
   if (!any) return;
   for (int j = 0; j < pool.nz; j++) {
     for (int i = 0; i < pool.nx; i++) {
-      const auto n = static_cast<size_t>(j * pool.nx + i);
+      const size_t n = spot_of(i, j, pool.nx);
       const int a = i / 2, b = j / 2;
       const float x = (i & 1) != 0 ? 0.5f : 0.0f, z = (j & 1) != 0 ? 0.5f : 0.0f;
       auto s = [&](int u, int v) {
-        return seen[static_cast<size_t>(std::min(v, cz - 1) * cx + std::min(u, cx - 1))];
+        return seen[spot_of(std::min(u, cx - 1), std::min(v, cz - 1), cx)];
       };
       const float share = (s(a, b) * (1 - x) + s(a + 1, b) * x) * (1 - z) +
                           (s(a, b + 1) * (1 - x) + s(a + 1, b + 1) * x) * z;
@@ -295,7 +302,7 @@ PoolLight build_pool(const Field& field, const bake::Scene& scene, const bake::B
     for (size_t k = 0; k < 3; k++) c[k] = static_cast<float>(a.lamps[i].colour[k]);
     pool.colour.push_back(c);
   }
-  pool.points.resize(static_cast<size_t>(pool.nx * pool.nz));
+  pool.points.resize(spot_of(0, pool.nz, pool.nx));
   const double step[2] = {size[0] / (pool.nx - 1), size[1] / (pool.nz - 1)};
   const double in[2] = {std::min(kInset, 0.25 * size[0]), std::min(kInset, 0.25 * size[1])};
   crew(pool.points.size(), spec.workers == 0 ? crew_size() : spec.workers, spec.stop,

@@ -4,7 +4,7 @@
 // taken away, and a grid of that same grey is the same picture.
 //
 // ge:summary Tests for the living light drawn on liquids: packing, and each kind lit by its grid
-// ge:keywords test render pool-light show_pool set_water_light set_liquid_light slime lava water gpu
+// ge:keywords test render pool-light show_pool set_water_light set_liquid_light slime lava water
 // ge:skill render water testing
 #include "render/pool_light.hpp"
 
@@ -199,7 +199,8 @@ TEST(each_liquid_shows_the_light_where_it_falls) {
         tint[x < kW / 2 ? 0 : 1] += (sides[p] - sides[p + 2]) - (grey[p] - grey[p + 2]);
       }
     }
-    for (double& t : tint) t /= kW / 2 * (kH - kH / 3);
+    constexpr uint32_t kHalf = kW / 2 * (kH - kH / 3);
+    for (double& t : tint) t /= kHalf;
     std::printf("%s: %.2f %.2f\n", wet ? "water" : kinds[k].c_str(), tint[0], tint[1]);
     // The plan's x runs left or right on the screen as the view is turned: one side red, one blue.
     CHECK(tint[0] * tint[1] < 0 && std::fabs(tint[0] - tint[1]) > 3);

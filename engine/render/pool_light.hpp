@@ -8,7 +8,7 @@
 // microseconds a pool and the GPU one read a pixel out of the body's block; no texture, no pass.
 //
 // ge:summary A pool's living light as a frame shows it: the grid packed for a liquid's shader
-// ge:keywords pool-light show_pool PoolShown PoolGpu living-light water slime lava room-light
+// ge:keywords pool-light show_pool rgb9e5 living-light water slime lava room-light
 // ge:skill render water
 // ge:test tests/render_pool_light_test.cpp
 #pragma once
