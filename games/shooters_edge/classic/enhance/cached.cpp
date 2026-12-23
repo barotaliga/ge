@@ -483,23 +483,73 @@ std::vector<std::string> pack_paths(const classic::content::SearchPath& path,
 
 }  // namespace
 
-std::filesystem::path content_cache(const classic::content::SearchPath& path,
-                                    const std::filesystem::path& root) {
-  const std::vector<std::span<const uint8_t>> base = classic::content::content_packs(path);
-  if (base.empty()) return {};
+namespace {
+
+// Whether two folders' names are one, whatever their letters' case.
+bool same_folder(std::string_view a, std::string_view b) {
+  return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) {
+           return std::tolower(static_cast<unsigned char>(x)) ==
+                  std::tolower(static_cast<unsigned char>(y));
+         });
+}
+
+// The cache of `base`'s packs, or of `laid` (a mission pack over them) when it was made.
+fs::path cache_of(const classic::content::SearchPath& path,
+                  const std::vector<std::span<const uint8_t>>& base,
+                  const std::vector<std::span<const uint8_t>>& laid, const fs::path& root) {
   // A second program's own copies stand in a folder of their own, once they are made.
-  const auto of_program = [&path](const std::filesystem::path& dir) {
+  const auto of_program = [&path](const fs::path& dir) {
     std::error_code ec;
-    const std::filesystem::path own = program_dir(dir, path.multiplayer);
+    const fs::path own = program_dir(dir, path.multiplayer);
     return !dir.empty() && fs::is_directory(own, ec) ? own : dir;
   };
-  const std::vector<std::span<const uint8_t>> laid =
-      classic::content::content_packs_with_mission(path);
   if (laid.size() > base.size()) {
-    const std::filesystem::path dir = find_cache(laid, pack_paths(path, laid), root);
+    const fs::path dir = find_cache(laid, pack_paths(path, laid), root);
     if (!dir.empty()) return of_program(dir);
   }
   return of_program(find_cache(base, pack_paths(path, base), root));
+}
+
+}  // namespace
+
+fs::path content_cache(const classic::content::SearchPath& path, const fs::path& root) {
+  const std::vector<std::span<const uint8_t>> base = classic::content::content_packs(path);
+  if (base.empty()) return {};
+  return cache_of(path, base, classic::content::content_packs_with_mission(path), root);
+}
+
+fs::path content_cache(const classic::content::SearchPath& path,
+                       const classic::content::Profile& game, std::string_view pack,
+                       const fs::path& root) {
+  const std::vector<std::span<const uint8_t>> base =
+      classic::content::content_packs(path, game.base_dir);
+  if (base.empty()) return {};
+  return cache_of(path, base, classic::content::content_packs_with_mission(path, game, pack), root);
+}
+
+GameCaches::GameCaches(const classic::content::SearchPath& files,
+                       const classic::content::Profile& played, fs::path root)
+    : files_(files), played_(played), root_(std::move(root)) {}
+
+fs::path GameCaches::of_game(const classic::content::Profile& game, std::string_view pack) {
+  const std::scoped_lock hold(lock_);
+  const auto [at, fresh] = found_.try_emplace(std::string(game.id) + "/" + std::string(pack));
+  if (fresh) at->second = content_cache(files_, game, pack, root_);
+  return at->second;
+}
+
+fs::path GameCaches::of_file(std::string_view name) {
+  const vfs::FileRef* at = vfs::find(files_.vfs, name);
+  if (at == nullptr && name.ends_with(".tga"))
+    at = vfs::find(files_.vfs, std::string(name.substr(0, name.size() - 4)) + ".jpg");
+  if (at == nullptr) return of_played();
+  const std::string& folder = files_.vfs.sources[at->source].game;
+  for (const classic::content::Profile& p : classic::content::kProfiles) {
+    if (p.id == played_.id) continue;
+    if (same_folder(folder, p.base_dir)) return of_game(p);
+    if (classic::content::find_pack(p, folder) != nullptr) return of_game(p, folder);
+  }
+  return of_played();
 }
 
 }  // namespace ge::classic

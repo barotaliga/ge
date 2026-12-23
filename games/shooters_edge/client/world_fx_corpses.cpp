@@ -204,6 +204,19 @@ void throw_burst(const FxScene& l, FxState& s, const RagdollBurst& b, double t, 
   body_burst_blood(s, mid, way, t, out);
 }
 
+// A figure named for tearing that the drawer made no body of (FxState::gore_asked): the game's own
+// head and pieces are what is left of it, so they are shown.
+void give_back_gibs(const Ragdolls& r, FxState& s) {
+  for (const int body : s.gore_asked) {
+    if (ragdoll_falling(r, body)) continue;
+    std::erase_if(s.claimed, [body](const auto& kv) { return kv.second.body == body; });
+    // Its place kept, so pieces still to come are not taken for another body's near it.
+    for (FxState::Claim& c : s.claims)
+      if (c.entity == body) c.ours = false;
+  }
+  s.gore_asked.clear();
+}
+
 }  // namespace
 
 void claim_server_gibs(const FxScene& l, FxState& s, double t, FxFrame& out) {
@@ -213,6 +226,7 @@ void claim_server_gibs(const FxScene& l, FxState& s, double t, FxFrame& out) {
     s.claimed.clear();
     s.claims.clear();
     s.own_pieces.clear();
+    s.gore_asked.clear();
     return;
   }
   const WorldModels& wm = *s.models;
@@ -225,10 +239,11 @@ void claim_server_gibs(const FxScene& l, FxState& s, double t, FxFrame& out) {
     const auto was = s.bleeding.find(m.entity);
     return was == s.bleeding.end() || was->second.modelindex != m.modelindex;
   };
+  give_back_gibs(wm.ragdolls, s);
   // A claimed piece gone, or another model now, is the server's again.
   std::erase_if(s.claimed, [&](const auto& kv) {
     return std::none_of(l.models.begin(), l.models.end(), [&](const Placed& p) {
-      return p.entity == kv.first && p.modelindex == kv.second;
+      return p.entity == kv.first && p.modelindex == kv.second.modelindex;
     });
   });
   std::erase_if(s.claims, [t](const FxState::Claim& c) { return c.t > t || t - c.t > kClaimS; });
@@ -247,7 +262,7 @@ void claim_server_gibs(const FxScene& l, FxState& s, double t, FxFrame& out) {
     }
     // A body ours burst already (its own tally first): the server's pieces of it hidden too.
     s.claims.push_back({m.origin, t, m.entity});
-    s.claimed[m.entity] = m.modelindex;
+    s.claimed[m.entity] = {m.modelindex, m.entity};
   }
   // r_gore: a figure killed outright (drawn alive the frame before, its entity turned its head):
   // torn from the pose it stood in, the head and the pieces the game threw hidden.
@@ -256,25 +271,30 @@ void claim_server_gibs(const FxScene& l, FxState& s, double t, FxFrame& out) {
         !ragdoll_killed_outright(wm.ragdolls, m.entity, m.modelindex))
       continue;
     out.gore_kills.push_back(m.entity);
+    s.gore_asked.push_back(m.entity);
     s.claims.push_back({m.origin, t, m.entity});
-    s.claimed[m.entity] = m.modelindex;
+    s.claimed[m.entity] = {m.modelindex, m.entity};
   }
-  // The pieces new near one of those just now: its own, thrown our way in their place.
+  // The pieces new near one of those just now: the nearest one's own, thrown our way in their
+  // place.
   for (const Placed& m : l.models) {
     if (!bleeds(m) || !first_seen(m) || s.claimed.contains(m.entity)) continue;
+    const FxState::Claim* from = nullptr;
+    float best = kClaimU * kClaimU;
     for (const FxState::Claim& c : s.claims) {
       const float dx = m.origin.x - c.at.x, dy = m.origin.y - c.at.y, dz = m.origin.z - c.at.z;
-      if (dx * dx + dy * dy + dz * dz > kClaimU * kClaimU) continue;
-      s.claimed[m.entity] = m.modelindex;
-      if (const auto own = s.own_pieces.find(c.entity); own != s.own_pieces.end())
-        own->second.models.push_back(m.modelindex);
-      break;
+      const float d = dx * dx + dy * dy + dz * dz;
+      if (d <= best && (from == nullptr || d < best)) best = d, from = &c;
     }
+    if (from == nullptr || !from->ours) continue;
+    s.claimed[m.entity] = {m.modelindex, from->entity};
+    if (const auto own = s.own_pieces.find(from->entity); own != s.own_pieces.end())
+      own->second.models.push_back(m.modelindex);
   }
   if (!s.claimed.empty())
     std::erase_if(out.models, [&](const Placed& p) {
       const auto it = s.claimed.find(p.entity);
-      return it != s.claimed.end() && it->second == p.modelindex;
+      return it != s.claimed.end() && it->second.modelindex == p.modelindex;
     });
 }
 

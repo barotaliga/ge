@@ -157,14 +157,13 @@ bool struck(const RtcwGameRules& r, const Body& by, sh::Vec3f muzzle, const Body
 }
 
 void strike_foes(RtcwGameRules& r, const Body& by, std::span<const Body> all) {
-  constexpr int32_t kLooksMs = 200;
-  constexpr float kReach = 800, kGiantsReach = 2000, kAhead = 0.8f;
+  constexpr float kGiantsReach = 2000, kAhead = 0.8f;
   constexpr size_t kBolts = 4;
   int32_t& looked = r.fires.looked_ms[size_t(by.slot)];
-  if (r.game.level_time - looked < kLooksMs) return;
+  if (r.game.level_time - looked < kRtcwTeslaEveryMs) return;
   looked = r.game.level_time;
   const Stance s = stance_of(r, by);
-  const float reach = by.who == C::kSuperSoldier ? kGiantsReach : kReach;
+  const float reach = by.who == C::kSuperSoldier ? kGiantsReach : kRtcwTeslaReach;
   const int32_t side = r.game.ents[size_t(by.slot)].s.team;
   std::vector<std::pair<float, int32_t>> foes;
   for (const Body& b : all) {

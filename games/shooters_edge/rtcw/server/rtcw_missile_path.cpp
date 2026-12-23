@@ -119,10 +119,17 @@ RtcwMissileEnd rtcw_missile_foresee(const RtcwGame& game, RtcwFlight flight, int
 
 float rtcw_grenade_blast(int32_t weapon) { return thrown(weapon).blast; }
 
+float rtcw_throw_speed(int32_t weapon, float pitch) {
+  constexpr float kSteepest = 50, kLeast = 0.1F, kUnderHarder = 1.3F;
+  const float lift = std::clamp(-pitch, -kSteepest, kSteepest);
+  const float speed = thrown(weapon).speed * std::max(lift / (2 * kSteepest) + 0.5F, kLeast);
+  return pitch > 0 ? speed * kUnderHarder : speed;
+}
+
 RtcwFlight rtcw_grenade_throw(const RtcwGame& game, const RtcwThrower& who, int32_t weapon,
                               int32_t now) {
-  constexpr float kSide = 20, kLift = 0.2F, kSteepest = 50, kLeast = 0.1F;
-  constexpr float kUnderOut = 15, kUnderDown = 24, kUnderHarder = 1.3F;
+  constexpr float kSide = 20, kLift = 0.2F;
+  constexpr float kUnderOut = 15, kUnderDown = 24;
   constexpr int32_t kAgoMs = 50;
   const Thrown& what = thrown(weapon);
   const bool underhand = who.view.x > 0;
@@ -132,12 +139,7 @@ RtcwFlight rtcw_grenade_throw(const RtcwGame& game, const RtcwThrower& who, int3
 
   const sh::Vec3f eye = who.origin + sh::Vec3f{0, 0, who.view_height};
   sh::Vec3f from = whole(eye + right * kSide);
-  const float lift = std::clamp(-who.view.x, -kSteepest, kSteepest);
-  float speed = what.speed * std::max(lift / (2 * kSteepest) + 0.5F, kLeast);
-  if (underhand) {
-    from = from + way * kUnderOut - sh::Vec3f{0, 0, kUnderDown};
-    speed *= kUnderHarder;
-  }
+  if (underhand) from = from + way * kUnderOut - sh::Vec3f{0, 0, kUnderDown};
   if (game.space != nullptr)
     from = ge::gen3::space_trace(*game.space, game.ents.data(), eye, {}, {}, from, who.slot,
                                  gc::rtcw_mask_shot(game.single()))
@@ -146,7 +148,7 @@ RtcwFlight rtcw_grenade_throw(const RtcwGame& game, const RtcwThrower& who, int3
   f.path.kind = gc::kRtcwTrGravity;
   f.path.time = now - kAgoMs;
   set3(f.path.base, from);
-  set3(f.path.delta, whole(way * speed));
+  set3(f.path.delta, whole(way * rtcw_throw_speed(weapon, who.view.x)));
   f.at = from;
   f.owner = who.slot;
   f.flags = what.flags;
