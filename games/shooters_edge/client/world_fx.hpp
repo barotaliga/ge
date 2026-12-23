@@ -361,11 +361,19 @@ struct FxState {
   // body it burst, unseen while they keep the model they came as (by entity), the places and
   // moments such a body burst (pieces new near one are its), and each such body's own pieces'
   // models (the server's head first), for its burst to throw as.
-  std::unordered_map<int, int> claimed;
+  struct Claimed {
+    int modelindex = 0;
+    int body = 0;  // the entity of the burst body it is a piece of
+  };
+  std::unordered_map<int, Claimed> claimed;
+  // r_gore: the figures killed outright named for tearing last frame. One the drawer made no body
+  // for (its model's room for bodies full) gets the game's own pieces back.
+  std::vector<int> gore_asked;
   struct Claim {
     sh::Vec3f at;
     double t = 0;
     int entity = 0;
+    bool ours = true;  // false: its pieces are the game's own again (no body torn for it)
   };
   std::vector<Claim> claims;
   struct OwnPieces {
@@ -969,7 +977,8 @@ void step_corpses(const FxScene& l, FxState& s, double t, double dt, FxFrame& ou
 // (FxFrame::burst_now), and the server's pieces of it are taken out of the frame's models
 // (FxState::claimed): its burst throws the same models its own way. Under r_gore, in every game, a
 // figure killed outright (its entity turned its head) is named for tearing (FxFrame::gore_kills)
-// and the head and the pieces the game threw are taken out the same way.
+// and the head and the pieces the game threw are taken out the same way; when no body could be
+// torn for it (kRagdollBodies of its model lie there already), they are shown again the next frame.
 void claim_server_gibs(const FxScene& l, FxState& s, double t, FxFrame& out);
 // The pieces stuck to a wall or the ceiling drawn where they stick (`out.models` moved), sliding
 // down and smearing, then falling back onto the game's own place.

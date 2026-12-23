@@ -517,3 +517,21 @@ TEST(a_walking_tank_steps_whatever_g_monsterfootsteps_says) {
   CHECK_MSG(steps.size() >= 2, std::to_string(steps.size()));
   for (const std::string& name : steps) CHECK_MSG(name == "tank/step.wav", name);
 }
+
+// A quad shotgun up close throws a soldier apart: each pellet that lands after the one that killed
+// him goes into the body, well past where it bursts. Without the quad he falls whole.
+TEST(a_quad_shotgun_throws_a_soldier_apart_and_a_plain_one_leaves_his_body) {
+  for (const bool quad : {true, false}) {
+    auto h = open_hall({monster("monster_soldier", "-500 0 24", "0")});
+    h->p().body.counts[sv::sq_item("weapon_shotgun")] = 1;
+    h->p().body.ammo[int(sv::SqAmmo::shells)] = 10;
+    CHECK(h->r.client_command(0, "use Shotgun") == sv::CommandResult::mod);
+    run(*h, 2 * kSecond);
+    h->p().health = 1000;
+    if (quad) h->p().quad_until = h->s().level_time + 20;
+    for (int n = 0; n < 20 && !h->m().dead; n++) run(*h, 1, sh::kButtonAttack);
+    run(*h, 5);  // no second blast
+    CHECK_MSG(h->m().dead, std::to_string(h->e().health));
+    CHECK_MSG(h->e().gone == quad, std::to_string(h->e().health));
+  }
+}

@@ -20,6 +20,13 @@
 // of our campaign program standing in them: the numbers alone (no models in the fixture), so the
 // smoke run checks the death and the gibbing everywhere.
 //
+// `--wear=q2|q3` puts that game's weapons in the player's hands (classic remix's `cr_items`), and
+// `--gun=2|3` picks the shotgun of the gibbing (2 the single-barrelled one): a body bursts by what
+// the whole shot did to it, whichever game's gun fired it.
+//
+// `--before=N` gibs N more of the kind on the same spot first, one after another: a body must
+// still burst when the pieces of those before it lie there.
+//
 // `--as=<model>@<frame>` (with v_ragdoll 1) draws the victim, once dead, as another model from
 // that frame on: `--as=progs/player.mdl@50` films a player's body going limp on a monster's kill.
 //
@@ -60,6 +67,8 @@
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/labs/limp_skin.hpp"
 #include "shooters_edge/labs/rig_bones.hpp"
+#include "shooters_edge/profiles/arsenal.hpp"
+#include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "vfs/pak.hpp"
@@ -182,6 +191,7 @@ struct Shot {
   std::vector<Row> rows;
   std::vector<gl::Picture> film;
   bool found = false;
+  int seen = -1;  // the most of its pieces drawn at once; -1: nothing drawn
   // v_ragdoll: the limp body's skin on the last frame filmed (limp_skin.hpp), and what each
   // falling model's frames gave.
   shooters_edge::labs::LimpSkin limp;
@@ -203,6 +213,9 @@ struct Setup {
   // as itself.
   std::string as_model;
   int as_frame = 0;
+  std::string wear;  // `--wear`: the game whose weapons are fired; empty: Quake's own
+  int gib_gun = 3;   // `--gun`: the weapon key of the gibbing's shot
+  int before = 0;    // `--before`: how many of its kind are gibbed on the spot first
   double seconds = 2.5;
   ge::gpu::Device* device = nullptr;  // null: no pictures
   std::vector<uint8_t> palette;       // the pack's (gfx/palette.lmp)
@@ -216,6 +229,16 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(*s.files, s.map, error);
   cl::ListenOptions lo = shooters_edge::net::listen_options();
   lo.console.emplace_back("deathmatch 0");  // as NEW GAME starts it: the monsters stay
+  if (!s.wear.empty()) {
+    const shooters_edge::profiles::RemixArsenal* worn =
+        shooters_edge::profiles::remix_arsenal("q1", s.wear);
+    if (worn == nullptr) {
+      lab.fail("se-deaths: Quake wears no weapons of \"" + s.wear + "\"",
+               "Pass --wear=q2 or --wear=q3. Skill: shooter.");
+      return;
+    }
+    lo.arsenal = shooters_edge::profiles::arsenal_lines(worn->arsenal);
+  }
   cl::Listen l;
   if (!map || !cl::listen_start(l, *s.progs, std::move(map), lo, error)) {
     lab.fail("se-deaths: " + error, "Read the reason above. Skill: shooter.");
@@ -271,11 +294,11 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
   sh::MoveCmd cmd;
   cmd.msec = static_cast<uint8_t>(std::lround(tic * 1000));
   cmd.angles = {pitch, yaw, 0};
-  cmd.impulse = shot.gib ? 3 : 2;  // the gun
+  cmd.impulse = static_cast<uint8_t>(shot.gib ? s.gib_gun : 2);  // the gun
   cl::ViewState shown;
   cl::FxState fx_state;
-  fx_state.on.gibs_hidden = s.look.gib_filter;  // cl_gibfilter: the hidden pieces lay no trail
-  fx_state.palette = s.palette;  // as the window sets them: the pack's colours, the game's effects
+  fx_state.on = cl::fx_switches(s.look);  // as the window sets them: pieces stick, blood splashes
+  fx_state.palette = s.palette;           // the pack's colours, the game's effects
   fx_state.book = &s.book;
   cl::FxFrame fx;
   double t = 0;
@@ -301,6 +324,60 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
   // The models drawn: what the pieces' trails read their model files' flags from.
   if (drawn) fx_state.models = &cl::world_models(*drawn);
   if (drawn) shooters_edge::labs::wait_for_rigs(cl::world_models(*drawn));  // the bodies' bones
+  // One tic as the window plays it, drawn: a figure must be drawn alive for r_gore to tear it.
+  const auto drawn_tic = [&] {
+    me.origin = stand;
+    me.velocity = {};
+    cl::listen_frame(l, cmd);
+    t += tic;
+    cl::frame_view(l, shown, 1, t, tic);
+    cl::step_fx(l, shown, fx_state, t, tic, fx);
+    if (drawn)
+      cl::draw_world(*s.device, *drawn, cl::frame_view(l, shown, 0, t, 0), fx, nullptr, tic, {},
+                     out.view);
+  };
+  // Others of its kind gibbed beside the spot first, one after another, while it waits in their
+  // place: a body must still burst when the pieces of those before it lie there.
+  const auto put = [&](int e, const sh::Vec3f& where) {
+    sh::Edict& m = l.server->sv.edicts[size_t(e)];
+    m.origin = where;
+    m.velocity = {};
+    sh::link_edict(l.server->sv, e, false);
+  };
+  int gone_before = 0;
+  for (const int other : monsters_of(l, shot.kind)) {
+    if (gone_before >= s.before || !shot.gib) break;
+    if (other == victim) continue;
+    put(victim, l.server->sv.edicts[size_t(other)].origin);
+    // The left and the right of the spot by turns, and shot there.
+    const float beside = (gone_before % 2 == 0 ? 1.f : -1.f) * (44 + 12 * float(gone_before / 2));
+    put(other,
+        {at.x - (at.y - stand.y) / range * beside, at.y + (at.x - stand.x) / range * beside, at.z});
+    const double turn = ge::core::libm::atan2(beside, range) * 180.0 / 3.14159265358979;
+    cmd.angles.y = l.view.y = yaw + static_cast<float>(turn);
+    for (int i = 0; i < 80; i++) {
+      cmd.buttons = i == 4 ? sh::kButtonAttack : 0;
+      drawn_tic();
+    }
+    put(victim, at);
+    cmd.angles.y = l.view.y = yaw;
+    gone_before++;
+  }
+  cmd.buttons = 0;
+  for (int i = 0; i < 3 && drawn; i++) {
+    hold();
+    drawn_tic();
+  }
+  // The pieces of bodies seen: the game's own, ours thrown, and those torn from a body's model.
+  const auto pieces_seen = [&] {
+    int n = static_cast<int>(ge::detail::debris_count(fx_state.corpse_pool));
+    for (const cl::Placed& p : fx.models)
+      n += int(p.entity > 0 && p.modelindex > 0 && size_t(p.modelindex) < l.server->models.size() &&
+               is_piece(l.server->models[size_t(p.modelindex)]));
+    for (const cl::Ragdoll& b : cl::world_models(*drawn).ragdolls.bodies) n += int(b.gore);
+    return n;
+  };
+  const int seen_before = drawn ? pieces_seen() : 0;
   const sh::Vec3f body = at;
   double next_draw = t;
   int as_index = -1;  // the `--as` model's index; -1: not dead yet (or no `--as`)
@@ -310,7 +387,8 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
     me.origin = stand;
     me.velocity = {};
     if (i == 0) hold();
-    cmd.buttons = i == 0 ? sh::kButtonAttack : 0;
+    // Another game's gun may take a moment to answer the trigger; one shot either way.
+    cmd.buttons = i < (s.wear.empty() ? 1 : 12) ? sh::kButtonAttack : 0;
     cl::listen_frame(l, cmd);
     t += tic;
     if (!s.as_model.empty() && as_index < 0 && cl::field_named(l, victim, "health") <= 0) {
@@ -350,10 +428,14 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
       r.specks += int(red(p));
     }
     shot.rows.push_back(r);
-    if (!drawn || t < next_draw) continue;
-    next_draw += 1.0 / 30;
+    // Drawn on the tic a body bursts too: the pieces torn are made there (r_gore).
+    const bool due = t >= next_draw;
+    if (!drawn || (!due && fx.gore_kills.empty() && fx.burst_now.empty())) continue;
+    if (due) next_draw += 1.0 / 30;
     const ge::render::FrameView view = cl::frame_view(l, shown, 0, t, 0);
     cl::draw_world(*s.device, *drawn, view, fx, nullptr, 1.0 / 30, {}, out.view);
+    shot.seen = std::max(shot.seen, pieces_seen() - seen_before);
+    if (!due) continue;
     const ge::gpu::Image img = ge::gpu::read_now(*s.device, out);
     shot.film.push_back(gl::Picture{int(img.width), int(img.height), img.rgba});
     shot.limp = shooters_edge::labs::limp_skin(cl::world_models(*drawn).ragdolls, shot.limp);
@@ -386,6 +468,7 @@ void report(gl::Lab& lab, const Shot& shot, const std::string& map) {
   lab.metric(id + ".frame-changes", changes, "count");
   lab.metric(id + ".last-change", settled, "s");
   lab.metric(id + ".pieces", pieces, "count");
+  if (shot.gib && shot.seen >= 0) lab.metric(id + ".pieces-seen", shot.seen, "count");
   lab.metric(id + ".piece-top", top, "units");
   lab.metric(id + ".piece-far", far, "units");
   lab.metric(id + ".blood-specks", specks, "count");
@@ -538,6 +621,9 @@ void run(gl::Lab& lab) {
   s.progs = &progs;
   s.map = folder.empty() ? "halls" : lab.arg("map");
   s.range = static_cast<float>(lab.arg_num("range"));
+  s.wear = lab.arg("wear");
+  s.gib_gun = static_cast<int>(lab.arg_num("gun"));
+  s.before = static_cast<int>(lab.arg_num("before"));
   s.held = std::sscanf(lab.arg("victim-at").c_str(), "%f,%f,%f", &s.victim_at.x, &s.victim_at.y,
                        &s.victim_at.z) == 3;
   s.seconds = lab.arg_num("seconds");
@@ -597,6 +683,9 @@ const gl::LabSpec kSpec{
         {"progs", "", "pack: the packs' own progs.dat; else our campaign program"},
         {"kinds", "soldier,dog", "with --game: the monsters by model name (soldier, dog, ogre...)"},
         {"range", "192", "units from the monster the player stands"},
+        {"wear", "", "the game whose weapons the player fires (q2, q3: cr_items); empty: Quake's"},
+        {"gun", "3", "the weapon key of the gibbing's shot (2: the single-barrelled shotgun)"},
+        {"before", "0", "how many more of its kind are gibbed on the spot, one by one, before it"},
         {"victim-at", "",
          "with --game: x,y,z (map units) the first monster of each kind is held at until the shot, "
          "so its body falls from there (over a pool: the splash a limp body makes)"},

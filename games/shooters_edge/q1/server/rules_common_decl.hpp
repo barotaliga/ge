@@ -90,6 +90,7 @@ inline constexpr int kQ3Strings = 0;
   X(q2_arms, kTypeFloat)           \
   X(q2_blow, kTypeFloat)           \
   X(q2_kick, kTypeFloat)           \
+  X(blow_pellets, kTypeFloat)      \
   X(q2_steps, kTypeFloat)          \
   X(q3_arms, kTypeFloat)           \
   X(arsenal_by_row, kTypeFloat)
