@@ -1,7 +1,8 @@
 // The way search's ladders (way_look.hpp): a face a sweep says has rungs, climbed to every floor it
 // leads to, and gone down over an edge to its foot.
 //
-// A face is taken at whatever angle it stands: he is swept up along it a stair's height at a time.
+// A face is taken at whatever angle it stands: he is swept up along it a stair's height at a time,
+// and where it leans away from him he goes on from where he last touched its rungs.
 // As long as there are rungs before him he may leave it to either side onto a floor; where they end
 // he may go on over the top. The first floor over the top is the end of it.
 //
@@ -24,6 +25,12 @@ constexpr float kHold = 4;     // rungs no further than this before him are held
 constexpr float kNear = 12;    // and no further than this are caught as he lets himself down
 constexpr float kReachUp = 2;  // how far under a roof he is still level with a floor's top
 
+// How far a face draws back from him for each unit he goes up it; none for one over his head.
+float lean_of(Vec3f normal) {
+  const float level = length(Vec3f{normal.x, normal.y, 0});
+  return level > 0.01f ? std::max(normal.z / level, 0.f) : 0;
+}
+
 }  // namespace
 
 // Rungs before his middle within `reach`, and where he stands against them.
@@ -36,12 +43,12 @@ bool WayLook::rungs_ahead(Vec3f at, Vec3f dir, float reach, Ladder& out) {
   if (body.free() || body.inside || !body.rungs) return false;
   out.at = body.at;
   out.into = into;
+  out.lean = lean_of(line.normal);
   return true;
 }
 
 void WayLook::climb(const Ladder& l) {
   if (p_.is(kWayLow)) return;
-  const Vec3f roof = sweep(l.at, l.at + Vec3f{0, 0, body_.deepest}, WayPose::stand).at;
   const Vec3f side{-l.into.y, l.into.x, 0};
   const float over = body_.half() + kWayCell * 0.5f;
   float left_z = l.at.z, right_z = l.at.z, held = l.at.z;
@@ -61,13 +68,18 @@ void WayLook::climb(const Ladder& l) {
     }
     return floor.at.z;
   };
-  for (int rung = 1;; rung++) {
-    const float z = l.at.z + static_cast<float>(rung) * body_.step;
-    if (z >= held + body_.maxs.z - body_.mins.z) break;
-    const bool last = z >= roof.z - kReachUp;
-    const Vec3f at{l.at.x, l.at.y, last ? roof.z : z};
-    const WayTouch face = sweep(at, mad(at, kHold, l.into), WayPose::stand);
-    if (!face.free() && face.rungs) held = at.z;
+  Vec3f at = l.at;
+  float lean = l.lean;
+  while (at.z + body_.step < std::min(held + body_.maxs.z - body_.mins.z, l.at.z + body_.deepest)) {
+    const WayTouch up = sweep(at, at + Vec3f{0, 0, body_.step + kReachUp}, WayPose::stand);
+    const bool last = !up.free();
+    at.z = last ? up.at.z : at.z + body_.step;
+    const WayTouch face = sweep(at, mad(at, kHold + lean * body_.step, l.into), WayPose::stand);
+    if (!face.free() && !face.inside && face.rungs) {
+      held = at.z;
+      if (lean > 0) at = face.at;
+      lean = lean_of(face.normal);
+    }
     // Its face may stand before the edge of the floor: further on too, then.
     for (const float on : {0.f, kWayCell * 0.5f, kWayCell})
       if (off(at, l.into, over + on, p_.at.z + body_.step) > -kWayNever) return;
@@ -103,15 +115,26 @@ void WayLook::descend(Vec3f dir) {
     if (found) break;
   }
   if (!found) return;
-  const WayTouch foot = sweep(below, below - Vec3f{0, 0, body_.deepest}, WayPose::stand);
-  if (foot.free() || foot.inside) return;
+  // Straight down, or where the face leans out under him, down along it.
+  WayTouch foot;
+  Vec3f from = below;
+  for (;;) {
+    foot = sweep(from, {from.x, from.y, below.z - body_.deepest}, WayPose::stand);
+    if (foot.free() || foot.inside) return;
+    const float lean = lean_of(foot.normal);
+    if (!foot.rungs || lean <= 0 || foot.normal.z >= body_.floor) break;
+    from = mad(foot.at, -lean * body_.step, l.into);
+    if (!sweep(foot.at, from, WayPose::stand).free()) return;
+  }
   Vec3f to = foot.at;
   if (p_.at.z - to.z < body_.jump_onto) return;
   // Rungs all the way: half way down, and near the foot.
-  const float low = to.z + std::min(body_.maxs.z - body_.mins.z, (below.z - to.z) * 0.5f);
-  for (const float z : {(below.z + to.z) * 0.5f, low}) {
+  const float deep_z = below.z - to.z;
+  const float low = std::min(body_.maxs.z - body_.mins.z, deep_z * 0.5f);
+  for (const float z : {deep_z * 0.5f, low}) {
     Ladder more;
-    if (!rungs_ahead({below.x, below.y, z}, l.into, body_.half() + kNear, more)) return;
+    const Vec3f at = mad(to, z / deep_z, below - to);
+    if (!rungs_ahead(at, l.into, body_.half() + kNear, more)) return;
   }
   if (swims(to))
     to.z = std::max(to.z, top_of_water(to + Vec3f{0, 0, body_.waist}, p_.at.z));

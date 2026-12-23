@@ -342,7 +342,7 @@ bool WayFeet::headway(const WaySelf& self, float seconds, bool passed) {
   }
   if (on_feet(to.gait) && !self.water && phase_s_ > kStepPatience) return false;
   if (self.ground && across(self.at, to.at) > 96 && to.gait != WayGait::leap &&
-      to.gait != WayGait::climb && to.gait != WayGait::ride) {
+      to.gait != WayGait::climb && to.gait != WayGait::descend && to.gait != WayGait::ride) {
     return false;
   }
   return true;

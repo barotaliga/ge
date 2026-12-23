@@ -86,8 +86,9 @@ class WayLook {
     WayTouch met;  // what stopped it across, when it did not get there
   };
   struct Ladder {
-    Vec3f at;    // his origin against the rungs
-    Vec3f into;  // level, toward the face
+    Vec3f at;        // his origin against the rungs
+    Vec3f into;      // level, toward the face
+    float lean = 0;  // how far the face draws back for each unit up it
   };
 
   WayTouch sweep(Vec3f from, Vec3f to, WayPose pose);
@@ -115,6 +116,8 @@ class WayLook {
   bool take(const Landing& l, WayGait gait);
   void gap(Vec3f dir, float drop_to);
   bool gap_at(Vec3f dir, float deep, float drop_to);
+  void strip(Vec3f dir, const Landing& l);
+  bool stand_aside(Vec3f dir, float aside, float drop_to);
   void hop(Vec3f to);
   bool has_middle(Vec3f at);
 

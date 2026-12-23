@@ -1,5 +1,5 @@
 Status: done
-Milestone: **The shared way search gets through what a real level asks of it**: eleven faults seen by the first bot that lives by it, mended in the kit
+Milestone: **The shared way search gets through what a real level asks of it**: fourteen faults seen by the first bot that lives by it, mended in the kit
 Exit: each fault has a small level of boxes as its test, found and played by a game's own move; the twelve maps of M77df are walked no worse than before
 Labs: `se-way`, before and after
 
@@ -20,6 +20,9 @@ row as behaviour only. What is built stays off in every game, as in M77df.
 | 10. Wide, deep water with a goal out of reach took over a minute to feel out | mended |
 | 11. A hiding place left no room past his shoulders | mended: 20 to spare to each side |
 | 12. On rough ground he flew past a place and turned to and fro without losing patience | mended |
+| 13. A ladder whose face leans back, 80 degrees steep, was refused: he was felt up straight from its foot | mended |
+| 14. A notch in a wall whose floor is a strip 6 wide between steep sides was not gone through | mended |
+| 15. With a longest way given (`most_s`) every place within that time was looked at, in all directions | mended |
 
 **What was wrong (2026-12-23).**
 
@@ -49,6 +52,15 @@ row as behaviour only. What is built stays off in every game, as in M77df.
 - 11: `WayGoal::spare`, 20 unless the game says otherwise.
 - 12: a place he walks to counts as reached up to 40 over it, and in the air once he is level with it;
   4 seconds on one step on foot and the way is lost, so a new one is asked for.
+- 13: up and down, the search follows the face from where he last touched its rungs
+  (`WayLook::climb`, `WayLook::descend`), and a steep side with rungs is no slope he slides down.
+  Played at 87, 80 and 70 degrees, 142 and 400 high, into a duct he stoops in and down again.
+- 14: where the next column's middle lies up on a steep side he also tries straight on, and where that
+  is no better, stands before the strip at the side's foot (`WayLook::strip`). Played with the strip
+  2, 4 and 6 to either side of a column's edge.
+- 15: a place is left out when the way to it and the least that is left from there are together too
+  long, with room for a goal touched on the way past it. A goal shut in on an open floor, 3 s given:
+  9951 places looked at before, 1863 after.
 - Seen on the way: in the air his keys now push only against the difference from the speed he should
   have. Quake's air gives next to nothing along a flight that is fast already, so he had drifted on
   long falls. What a body can still gain in the air is `WayWalker::air_gain`; a leap faster than
@@ -63,6 +75,8 @@ is walked to its end by the game's own move, before and after.
 | Shut off by a named door, walked with it open | 135 | 143 (e1m3: 15, now 23) | 145 (e1m8: 13, now 15) |
 | No way and no door named | 55 | 44 | 41 |
 | Places felt out | 186,443 | 190,483 | 176,007 |
+
+With faults 13 to 15 mended as well the twelve maps give the same trips, for 274 places more.
 
 On Return to Castle Wolfenstein's church, beside the built bot map (`se-q3-botmap --ways=30`): 21 of 27
 trips have a way, 14 before, and the four that map had a route for and the search missed (M77dl) are
