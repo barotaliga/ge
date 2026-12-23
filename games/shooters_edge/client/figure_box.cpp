@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace shooters_edge::client {
 
@@ -21,45 +22,73 @@ constexpr float kWidest = 0.9f;     // m: and the most, a great beast's
 
 }  // namespace
 
-bool measure_figure(std::span<const float> points, FigureBox& box) {
-  const size_t n = points.size() / 3;
-  if (n == 0) return false;
-  for (size_t a = 0; a < 3; ++a) box.lo[a] = box.hi[a] = points[a];
-  double mean_x = 0, mean_z = 0;
-  for (size_t i = 0; i < n; ++i) {
-    for (size_t a = 0; a < 3; ++a) {
-      box.lo[a] = std::min(box.lo[a], points[3 * i + a]);
-      box.hi[a] = std::max(box.hi[a], points[3 * i + a]);
-    }
-    mean_x += points[3 * i];
-    mean_z += points[3 * i + 2];
+const FigureBox* FigureMemo::find(const Stand& s) {
+  for (size_t k = 0; k < was.size(); ++k) {
+    const size_t i = (next + k) % was.size();
+    if (was[i].stand != s) continue;
+    next = i + 1;
+    return &was[i].box;
   }
-  mean_x /= double(n);
-  mean_z /= double(n);
+  return nullptr;
+}
+
+bool measure_figure(std::span<const float> points, FigureBox& box,
+                    std::span<const uint32_t> corners) {
+  const size_t n = points.size() / 3;
+  // How many corners each point is, a corner past the points no one's.
+  thread_local std::vector<uint32_t> named;
+  named.assign(n, corners.empty() ? 1 : 0);
+  for (const uint32_t c : corners)
+    if (c < n) ++named[c];
+  double count = 0;
+  double mean_x = 0, mean_z = 0;
+  float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+  for (size_t i = 0; i < n; ++i) {
+    if (named[i] == 0) continue;
+    for (size_t a = 0; a < 3; ++a) {
+      lo[a] = std::min(lo[a], points[3 * i + a]);
+      hi[a] = std::max(hi[a], points[3 * i + a]);
+    }
+    count += named[i];
+    mean_x += named[i] * double(points[3 * i]);
+    mean_z += named[i] * double(points[3 * i + 2]);
+  }
+  if (count == 0) return false;
+  std::copy(lo, lo + 3, box.lo);
+  std::copy(hi, hi + 3, box.hi);
+  mean_x /= count;
+  mean_z /= count;
   // The way it is longest on the plan: the first axis of its points' spread.
   double xx = 0, zz = 0, xz = 0;
   for (size_t i = 0; i < n; ++i) {
     const double x = points[3 * i] - mean_x, z = points[3 * i + 2] - mean_z;
-    xx += x * x;
-    zz += z * z;
-    xz += x * z;
+    xx += named[i] * x * x;
+    zz += named[i] * z * z;
+    xz += named[i] * x * z;
   }
   const double turn = 0.5 * std::atan2(2 * xz, xx - zz);
   const auto ax = float(std::cos(turn)), az = float(std::sin(turn));
+  struct Span {
+    float side_lo = 1e30f, side_hi = -1e30f, lo = 1e30f, hi = -1e30f;
+  };
   float from = 1e30f, to = -1e30f;
+  Span whole{.lo = box.lo[1], .hi = box.hi[1]};
   for (size_t i = 0; i < n; ++i) {
-    const float s = points[3 * i] * ax + points[3 * i + 2] * az;
-    from = std::min(from, s);
-    to = std::max(to, s);
+    if (named[i] == 0) continue;
+    const float x = points[3 * i], z = points[3 * i + 2];
+    const float along = x * ax + z * az, side = z * ax - x * az;
+    from = std::min(from, along);
+    to = std::max(to, along);
+    whole.side_lo = std::min(whole.side_lo, side);
+    whole.side_hi = std::max(whole.side_hi, side);
   }
   const float length = to - from, tall = box.hi[1] - box.lo[1];
   const bool lies = length > kLongM && length > kLying * tall;
   const int cuts = lies ? std::clamp(int(std::lround(length / kPieceM)), 2, kFigureParts) : 1;
-  struct Span {
-    float side_lo = 1e30f, side_hi = -1e30f, lo = 1e30f, hi = -1e30f;
-  };
   std::array<Span, kFigureParts> spans{};
-  for (size_t i = 0; i < n; ++i) {
+  if (cuts == 1) spans[0] = whole;  // what stands is one piece, measured already
+  for (size_t i = 0; cuts > 1 && i < n; ++i) {
+    if (named[i] == 0) continue;
     const float x = points[3 * i], y = points[3 * i + 1], z = points[3 * i + 2];
     const float along = (x * ax + z * az - from) / std::max(length, 1e-6f);
     Span& s = spans[size_t(std::clamp(int(along * float(cuts)), 0, cuts - 1))];

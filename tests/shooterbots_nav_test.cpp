@@ -851,3 +851,50 @@ TEST(a_train_whose_stops_fall_between_the_columns_is_ridden) {
         }
   CHECK_MSG(rides > 0, "no ride between the train's two stops");
 }
+
+namespace {
+
+// Two floors and a pit 200 deep between them, `gap` across, with `more` in it.
+struct Pit {
+  sh::ModelData data;
+  sh::BrushModel model;
+  sh::MoveWorld world;
+  Pit(float gap, const std::vector<sh::Brush>& more) {
+    std::vector<sh::Brush> all = {solid_box({-512, -160, -264}, {0, 160, 0}),
+                                  solid_box({gap, -160, -264}, {gap + 512, 160, 0}),
+                                  solid_box({-512, -160, -264}, {gap + 512, 160, -200}),
+                                  solid_box({-512, -160, 256}, {gap + 512, 160, 320})};
+    all.insert(all.end(), more.begin(), more.end());
+    data = sh::build_brush_model(all);
+    model = data.model();
+    sb::map_world(model, world);
+  }
+};
+
+// A jump link east over the pit from its west rim, on the line y = `y`.
+sb::NavGraph leap(float gap, float y) {
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {-16, y, 24};
+  g.nodes[1].origin = {gap + 48, y, 24};
+  g.nodes[0].links = 1;
+  sb::NavLink l;
+  l.to = 1;
+  l.kind = sb::NavKind::jump;
+  l.time_s = 1;
+  g.links.push_back(l);
+  return g;
+}
+
+}  // namespace
+
+TEST(a_jump_over_a_pit_with_a_wall_a_few_units_from_its_way_is_tight) {
+  const Pit pit(128, {solid_box({40, 20, -200}, {88, 160, 256})});  // a pillar beside the way
+  sb::NavGraph by = leap(128, 0), clear = leap(128, -60);
+  CHECK(sb::nav_mark_tight_jumps(pit.world, by) == 1 && by.links[0].tight);
+  CHECK(sb::nav_mark_tight_jumps(pit.world, clear) == 0 && !clear.links[0].tight);
+  // Its time stays; who minds it pays for it.
+  sb::NavJumper jumper;
+  jumper.tight_s = 1.5f;
+  CHECK(jumper.cost_s(by.links[0]) == jumper.cost_s(clear.links[0]) + 1.5f);
+}

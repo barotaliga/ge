@@ -1132,6 +1132,19 @@ machine, 1280x720, `r_quality 5`, two rounds of each build in turn:
 
 Three stills of e1m1's pools are the same to the bit.
 
+The things round the pools are measured each frame on the CPU: a figure within 3 m of a surface has its
+box and its pieces taken off its posed points (`client/figure_boxes.cpp`), for the water's rings and the
+slime. In demo2 that is ten figures a frame, eight of them barrels, items and corpses that had not moved.
+What stands as it stood a frame ago now keeps its box; the rest is posed a point once, not once a
+triangle's corner, and what is upright is measured in one pass fewer. `se-timedemo --demo=demo2
+--stride=1 --cvars="r_quality 5"` on the container, medians over 610 frames, the pictures the same bytes
+and every one of 1,549 boxes the same bits:
+
+| Zone | Before | After |
+| --- | --- | --- |
+| `world.extras` | 0.166 ms | 0.073 ms |
+| the figures' boxes in it | 0.102 ms | about 0.022 ms |
+
 ## The living crust
 
 Lava's surface before and after its rafts, on the Apple M3 Max at 2560x1440, `r_quality 10`, over the

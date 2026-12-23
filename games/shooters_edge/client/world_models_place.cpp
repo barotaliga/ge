@@ -9,7 +9,6 @@
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/world_models.hpp"
 
-#include "shooters_edge/client/acid_things.hpp"
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/ragdoll_gore.hpp"
 
@@ -496,59 +495,78 @@ void place_brush_models(const WorldModels& m, std::span<const Placed> placed,
       out.push_back(still);
 }
 
-bool body_triangles(const WorldModels& m, const Placed& placed, double time_s,
-                    std::vector<float>& out) {
-  out.clear();
-  const Placed p = placed.q2_anim > 0 ? q2_cycled(placed, time_s) : placed;
-  if (p.modelindex <= 0 || size_t(p.modelindex) >= m.kinds.size()) return false;
-  Worn worn_skin;
-  const ModelKind& k = drawn_kind(m, p, &worn_skin);
+bool detail::world_models::body_pose(const WorldModels& m, const Placed& placed, const ModelKind& k,
+                                     double time_s, BodyPose& pose) {
   if (k.is != ModelKind::Is::alias) return false;
   // The model and frame as prepare_models picks them.
   const double at =
-      k.synced ? time_s : time_s + double(uint32_t(p.entity) * 2654435761u % 1000) * 1e-3;
-  const uint32_t model = k.first + models::frame_in(k.skins, p.skin, at);
-  if (model >= m.shapes.size()) return false;
+      k.synced ? time_s : time_s + double(uint32_t(placed.entity) * 2654435761u % 1000) * 1e-3;
+  const uint32_t model = k.first + models::frame_in(k.skins, placed.skin, at);
+  if (model >= m.shapes.size() || m.shapes[model].positions.empty()) return false;
   const gr::MorphModel& shape = m.shapes[model];
-  if (shape.positions.empty()) return false;
-  out.resize(shape.indices.size() * 3);
+  pose = {};
+  pose.shape = &shape;
+  if (const auto limp = m.last_pose.find(placed.entity);
+      limp != m.last_pose.end() && ragdoll_falling(m.ragdolls, placed.entity) &&
+      limp->second.frame_a < shape.positions.size()) {
+    pose.limp = &limp->second;
+    pose.a = shape.positions[limp->second.frame_a].data();
+    return true;
+  }
+  uint32_t a = 0, b = 0;
+  if (placed.q2_anim > 0)
+    frames_of(k, q2_cycled(placed, time_s), at, a, b, pose.f);
+  else
+    frames_of(k, placed, at, a, b, pose.f);
+  const auto last = uint32_t(shape.positions.size() - 1);
+  pose.a = shape.positions[std::min(a, last)].data();
+  pose.b = pose.f > 0 ? shape.positions[std::min(b, last)].data() : pose.a;
+  return true;
+}
+
+void detail::world_models::pose_points(const WorldModels& m, const Placed& p, const BodyPose& pose,
+                                       std::vector<float>& out) {
+  out.resize(pose.shape->positions[0].size());
   float* put = out.data();
+  const float* pa = pose.a;
+  if (pose.limp == nullptr) {
+    for (size_t i = 0; i < out.size(); ++i)
+      put[i] = pose.f > 0 ? pa[i] + (pose.b[i] - pa[i]) * pose.f : pa[i];
+    return;
+  }
   // A limp body (v_ragdoll) is where its last draw laid it, not where its animation stands: the
   // spare frame about the place it died (world m), turned back into the model's own frame so it
   // is placed as any other (shadows, wounds).
-  if (const auto limp = m.last_pose.find(p.entity); limp != m.last_pose.end() &&
-                                                    ragdoll_falling(m.ragdolls, p.entity) &&
-                                                    limp->second.frame_a < shape.positions.size()) {
-    const std::vector<float>& lie = shape.positions[limp->second.frame_a];
-    double w[3];
-    to_world(p.origin, w);
-    const float ang[3] = {p.angles.x, p.angles.y, p.angles.z};
-    float q[4];
-    models::rotation_of(ang, k.is == ModelKind::Is::alias && m.alias_pitch_up, q);
-    const double x = -q[0], y = -q[1], z = -q[2], s = q[3];  // the turn undone
-    for (const uint32_t i : shape.indices) {
-      double v[3];
-      for (size_t c = 0; c < 3; c++)
-        v[c] = limp->second.position[c] + lie[size_t(i) * 3 + c] - w[c];
-      const double t[3] = {2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]),
-                           2 * (x * v[1] - y * v[0])};
-      *put++ = float(v[0] + s * t[0] + (y * t[2] - z * t[1]));
-      *put++ = float(v[1] + s * t[1] + (z * t[0] - x * t[2]));
-      *put++ = float(v[2] + s * t[2] + (x * t[1] - y * t[0]));
-    }
-    return !out.empty();
+  double w[3];
+  to_world(p.origin, w);
+  const float ang[3] = {p.angles.x, p.angles.y, p.angles.z};
+  float q[4];
+  models::rotation_of(ang, m.alias_pitch_up, q);
+  const double x = -q[0], y = -q[1], z = -q[2], s = q[3];  // the turn undone
+  for (size_t i = 0; i + 2 < out.size(); i += 3) {
+    double v[3];
+    for (size_t c = 0; c < 3; c++) v[c] = pose.limp->position[c] + pa[i + c] - w[c];
+    const double t[3] = {2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]),
+                         2 * (x * v[1] - y * v[0])};
+    *put++ = float(v[0] + s * t[0] + (y * t[2] - z * t[1]));
+    *put++ = float(v[1] + s * t[1] + (z * t[0] - x * t[2]));
+    *put++ = float(v[2] + s * t[2] + (x * t[1] - y * t[0]));
   }
-  uint32_t a = 0, b = 0;
-  float f = 0;
-  frames_of(k, p, at, a, b, f);
-  const auto last = uint32_t(shape.positions.size() - 1);
-  const float* pa = shape.positions[std::min(a, last)].data();
-  const float* pb = f > 0 ? shape.positions[std::min(b, last)].data() : pa;
-  for (const uint32_t i : shape.indices)
-    for (size_t c = 0; c < 3; c++) {
-      const float va = pa[size_t(i) * 3 + c];
-      *put++ = f > 0 ? va + (pb[size_t(i) * 3 + c] - va) * f : va;
-    }
+}
+
+bool body_triangles(const WorldModels& m, const Placed& p, double time_s, std::vector<float>& out) {
+  out.clear();
+  if (p.modelindex <= 0 || size_t(p.modelindex) >= m.kinds.size()) return false;
+  Worn worn_skin;
+  BodyPose pose;
+  if (!body_pose(m, p, drawn_kind(m, p, &worn_skin), time_s, pose)) return false;
+  // Each point posed once, then every corner's copied.
+  thread_local std::vector<float> points;
+  pose_points(m, p, pose, points);
+  out.resize(pose.shape->indices.size() * 3);
+  float* put = out.data();
+  for (const uint32_t i : pose.shape->indices)
+    for (size_t c = 0; c < 3; c++) *put++ = points[size_t(i) * 3 + c];
   return !out.empty();
 }
 
@@ -724,66 +742,6 @@ void shadow_casters(const WorldModels& m, std::span<const Placed> placed, const 
   };
   for (const Placed& p : placed) cast(p);
   if (self != nullptr) cast(*self);
-}
-
-void figure_boxes(const WorldModels& m, std::span<const Placed> placed, const Placed* self,
-                  double time_s, bool (*near)(const void* ctx, const double at[3]), const void* ctx,
-                  std::vector<FigureBox>& out) {
-  out.clear();
-  std::vector<float> body, world;
-  const auto box = [&](const Placed& p) {
-    if (p.modelindex <= 0 || size_t(p.modelindex) >= m.kinds.size()) return;
-    Worn worn_skin;
-    const ModelKind& k = drawn_kind(m, p, &worn_skin);
-    const bool crate = k.is == ModelKind::Is::brush;
-    if ((k.is != ModelKind::Is::alias && !crate) || k.effect.starts_with("fire")) return;
-    if (p.warp.shown <= 0 || p.alpha <= 0) return;  // not in the world this frame
-    if (p.cut) return;  // the own body seen from his eyes: the whole self is boxed
-    double w[3];
-    to_world(p.origin, w);
-    if (!near(ctx, w)) return;
-    if (crate ? !brush_triangles(m, k, body) : !body_triangles(m, p, time_s, body)) return;
-    world.clear();
-    placed_in_world(m, p, !crate, body, world);
-    if (world.empty()) return;
-    FigureBox b{.entity = p.entity, .player = k.player, .crate = crate};
-    b.matter = matter_of_model(k.path);
-    if (k.player) b.matter = ge::water::Matter::flesh;  // whatever his figure's file is called
-    if (p.entity >= kCarriedEntity) b.matter.reset();   // in a hand: the hand's own is the body
-    measure_figure(world, b);
-    out.push_back(b);
-  };
-  for (const Placed& p : placed) box(p);
-  if (self != nullptr) {
-    box(*self);
-    // The first-person player is a person whatever figure he is drawn as.
-    if (!out.empty() && out.back().entity == self->entity) out.back().player = true;
-  }
-  gore_figures(m.ragdolls, near, ctx, out);
-}
-
-void own_figure(const Placed* self, int own, const gr::FrameView& view, bool from_above,
-                bool (*near)(const void* ctx, const double at[3]), const void* ctx,
-                std::vector<FigureBox>& out) {
-  // The eye's player as the classic box stands round his eye: his feet 46 units under it, his
-  // head 10 over, 32 across.
-  constexpr double kFeetUnits = 46, kHeadUnits = 10, kHalfUnits = 16;
-  constexpr int kOwnEntity = -1000;  // no entity's number
-  if (from_above) return;
-  if (self != nullptr) own = self->entity;
-  if (own > 0 &&
-      std::any_of(out.begin(), out.end(), [&](const FigureBox& b) { return b.entity == own; }))
-    return;
-  if (!near(ctx, view.eye)) return;
-  const double u = ge::brush::kUnitM;
-  FigureBox b{.entity = own > 0 ? own : kOwnEntity, .player = true};
-  b.lo[0] = float(view.eye[0] - kHalfUnits * u);
-  b.hi[0] = float(view.eye[0] + kHalfUnits * u);
-  b.lo[1] = float(view.eye[1] - kFeetUnits * u);
-  b.hi[1] = float(view.eye[1] + kHeadUnits * u);
-  b.lo[2] = float(view.eye[2] - kHalfUnits * u);
-  b.hi[2] = float(view.eye[2] + kHalfUnits * u);
-  out.push_back(b);
 }
 
 Placed own_body_figure(const Placed& self, const OwnBodyCut& cut) {
