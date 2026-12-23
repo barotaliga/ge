@@ -155,7 +155,8 @@ struct Profile {          // NOLINT(clang-analyzer-optin.performance.Padding): f
   bool face_alpha = false;
   // Whether the game reads every `.tga` as stored from the bottom row up, whatever its header says:
   // one stored from the top is then shown upside down, as the game's players saw it (Return to
-  // Castle Wolfenstein's clouds on three multiplayer maps). False reads the rows as the header says.
+  // Castle Wolfenstein's clouds on three multiplayer maps). False reads the rows as the header
+  // says.
   bool tga_from_bottom = false;
 };
 

@@ -19,7 +19,7 @@
 //
 // ge:summary The TGA reader (true colour, grey, colour-mapped, packed or not) and writer
 // ge:keywords assets tga targa decode_tga encode_tga rle run-length alpha rgba image texture skin
-// ge:keywords replacement-texture TgaRows upside-down top-down row-order
+// ge:keywords replacement-texture upside-down top-down row-order
 // ge:skill assets
 // ge:test tests/assets_tga_test.cpp
 #pragma once
