@@ -1,0 +1,170 @@
+// kits/brush/living.hpp and map_scene.hpp: the fixture's scene holds only the brush model that
+// stays, the map's own lightmap answers for a point of its faces, the living light lights them from
+// the map's lamps, and a lamp follows its light style.
+//
+// ge:summary Test: a brush map's living light: its scene, the lightmap's mood, the lamps' levels
+// ge:keywords test bsp brush relight living-light map_scene map_mood lamp_levels light-style
+// ge:skill testing brush
+#include "brush/living.hpp"
+
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <map>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "brush/map_scene.hpp"
+#include "brush/read.hpp"
+#include "brush/write.hpp"
+#include "check.hpp"
+
+namespace {
+
+using namespace ge::brush;
+
+Map fixture_map() {
+  std::vector<uint8_t> bytes;
+  std::string err;
+  CHECK(write_bsp(sample_fixture(), Family::v29, &bytes, &err));
+  Map m;
+  CHECK(read_bsp(bytes, &m, &err));
+  return m;
+}
+
+LivingInput input_of(const Map& m) {
+  LivingInput in;
+  for (const Entity& e : m.entities) {
+    if (e.get("classname") != "light") continue;
+    float p[3] = {0, 0, 0};
+    std::sscanf(e.get("origin").c_str(), "%f %f %f", &p[0], &p[1], &p[2]);
+    ge::bake::Light l;
+    to_engine(p, l.pos);
+    l.colour[0] = l.colour[1] = l.colour[2] = 4;
+    l.radius = 0.2;
+    in.light.lights.push_back(l);
+    in.style.push_back(int(in.style.size()));
+  }
+  return in;
+}
+
+void middle_of(const MapScene& w, size_t tri, double out[3]) {
+  for (size_t k = 0; k < 3; k++) {
+    out[k] = 0;
+    for (size_t i = 0; i < 3; i++)
+      out[k] += double(w.scene.positions[size_t{w.scene.indices[tri * 3 + i]} * 3 + k]) / 3;
+  }
+}
+
+}  // namespace
+
+// The scene of what stays holds the first brush model's triangles and no other's.
+TEST(living_scene_world_only) {
+  const Map m = fixture_map();
+  const MapScene all = map_scene(m, input_of(m).light);
+  const MapScene still = map_scene(m, input_of(m).light, {.world_only = true});
+  CHECK(!m.models.empty());
+  CHECK(still.surface.size() <= all.surface.size());
+  CHECK(still.scene.indices.size() == still.surface.size() * 3);
+  for (const uint32_t s : still.surface) {
+    CHECK(s >= uint32_t(m.models[0].first_surface));
+    CHECK(s < uint32_t(m.models[0].first_surface) + uint32_t(m.models[0].surface_count));
+  }
+}
+
+// An even lightmap answers its own brightness, 128 the light's 1, at every flat face's middle.
+TEST(living_mood_reads_the_lightmap) {
+  Map m = fixture_map();
+  CHECK(!m.light_rgb.empty());
+  for (uint8_t& b : m.light_rgb) b = 64;
+  const MapScene w = map_scene(m, input_of(m).light, {.world_only = true});
+  const ge::relight::MoodSample mood = map_mood(m, w, 2);
+  int read = 0;
+  for (size_t t = 0; t < w.surface.size(); t++) {
+    const Surface& s = m.surfaces[w.surface[t]];
+    double p[3];
+    float rgb[3] = {0, 0, 0};
+    middle_of(w, t, p);
+    if (!mood(uint32_t(t), p, rgb)) continue;
+    CHECK(s.lightmap >= 0);
+    CHECK(std::fabs(rgb[0] - std::pow(float(s.styles > 1 ? s.styles : 1), 2.2f)) < 1e-3);
+    read++;
+  }
+  CHECK(read > 0);
+}
+
+// The lamps light the fixture's faces, and each lamp follows the level of its style.
+TEST(living_light_of_the_fixture) {
+  const Map m = fixture_map();
+  const LivingInput in = input_of(m);
+  CHECK(!in.light.lights.empty());
+  ge::relight::Spec spec;
+  spec.spacing = 0.25;
+  spec.lamp_samples = 8;
+  spec.gather = 16;
+  spec.bounces = 2;
+  spec.mood = 0;
+  spec.workers = 2;
+  const LivingLight light = living_light(m, in, spec);
+  CHECK(!light.field.tiles.empty());
+  CHECK(light.field.tri_sheet.size() == light.world.surface.size());
+  double most = 0;
+  for (size_t t = 0; t < light.world.surface.size(); t++) {
+    if (light.field.tri_sheet[t] == ge::relight::kNone) continue;
+    double p[3];
+    float rgb[3] = {0, 0, 0};
+    middle_of(light.world, t, p);
+    ge::relight::field_light(light.field, light.world.scene, uint32_t(t), p, nullptr, rgb);
+    CHECK(rgb[0] >= 0);
+    most = rgb[0] > most ? rgb[0] : most;
+  }
+  CHECK(most > 0);
+
+  std::vector<float> levels;
+  const float styles[] = {0.5f};
+  lamp_levels(light, styles, &levels);
+  CHECK(levels.size() == in.light.lights.size());
+  CHECK(std::fabs(levels[0] - std::pow(0.5f, 2.2f)) < 1e-6f);  // half as bright as shown
+  for (size_t i = 1; i < levels.size(); i++) CHECK(levels[i] == 1.0f);
+}
+
+// A field is worked out once for one scene and Spec, read back after, and never for another's.
+TEST(living_light_is_kept) {
+  const Map m = fixture_map();
+  const LivingInput in = input_of(m);
+  ge::relight::Spec spec;
+  spec.spacing = 0.5;
+  spec.lamp_samples = 4;
+  spec.gather = 8;
+  spec.bounces = 1;
+  spec.workers = 2;
+  std::map<std::string, std::vector<uint8_t>> kept;
+  FieldStore store;
+  store.read = [&](const std::string& key, std::vector<uint8_t>* bytes) {
+    const auto it = kept.find(key);
+    if (it == kept.end()) return false;
+    *bytes = it->second;
+    return true;
+  };
+  store.write = [&](const std::string& key, std::span<const uint8_t> bytes) {
+    kept[key].assign(bytes.begin(), bytes.end());
+  };
+  const LivingLight first = living_light(m, in, spec, nullptr, &store);
+  CHECK(!first.kept);
+  CHECK(kept.size() == 1);
+  const LivingLight again = living_light(m, in, spec, nullptr, &store);
+  CHECK(again.kept);
+  CHECK(again.field.tiles.size() == first.field.tiles.size());
+
+  LivingInput dimmer = in;
+  dimmer.light.lights[0].colour[1] *= 0.5;
+  CHECK(!living_light(m, dimmer, spec, nullptr, &store).kept);
+  spec.fill = 2;
+  CHECK(!living_light(m, in, spec, nullptr, &store).kept);
+  CHECK(kept.size() == 3);
+
+  for (auto& [key, bytes] : kept) bytes.resize(bytes.size() / 2);  // cut short: worked out again
+  CHECK(!living_light(m, in, spec, nullptr, &store).kept);
+}
