@@ -130,8 +130,7 @@ TEST(a_claim_holds_the_packs_the_server_names_alone) {
   mine.packs.push_back(mine.packs[1]);
   mine.packs.back().name = "baseq3/copy";
   mine.packs[3].wanted = false;  // the spare one's programs hid the game's
-  CHECK(gn::pure_judge(server, 9, 40, words_of(gn::pure_claim(mine, 9, 40))) ==
-        gn::Purity::unpure);
+  CHECK(gn::pure_judge(server, 9, 40, words_of(gn::pure_claim(mine, 9, 40))) == gn::Purity::unpure);
   const gn::PackList cut = gn::packs_listed(mine, info);
   CHECK(cut.packs.size() == 3 && cut.packs[0].name == "baseq3/arena" && cut.packs[2].wanted);
   CHECK(judged(mine) == gn::Purity::pure);

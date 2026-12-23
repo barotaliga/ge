@@ -23,8 +23,8 @@
 //
 // A SERVER THAT CHECKS FILES is told the window's packs (`Remote::packs_from`) at each game state,
 // and what the window lacks is fetched first (gen3_remote_fetch.hpp). A pack of the player's own
-// that the server does not name is neither proved nor read until the join ends (`hold_files`). What is
-// drawn falls between the last two snapshots (gen3_remote_draw.hpp).
+// that the server does not name is neither proved nor read until the join ends (`hold_files`). What
+// is drawn falls between the last two snapshots (gen3_remote_draw.hpp).
 //
 // WHAT A GAME HANDS IN (`Gen3RemoteGame`, a struct of static functions the game derives from it;
 // its state derives from `Gen3Remote`). It must give:

@@ -110,8 +110,8 @@ void packs_tell(const PackList& list, std::string& info);
 std::vector<std::string> packs_missing(const PackGame& game, std::string_view system_info,
                                        std::span<const Pack> mine);
 
-// WHAT A SERVER THAT CHECKS PACKS LEAVES A CLIENT. It names the packs it plays with (`sv_paks`), and
-// a client holds itself to those: a pack of the player's own that the server does not name is
+// WHAT A SERVER THAT CHECKS PACKS LEAVES A CLIENT. It names the packs it plays with (`sv_paks`),
+// and a client holds itself to those: a pack of the player's own that the server does not name is
 // neither read nor proved, so it puts nobody out. A server that checks none, or names none, leaves
 // them all.
 //
