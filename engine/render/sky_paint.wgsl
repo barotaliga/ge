@@ -146,7 +146,8 @@ const kOctaves = array(vec2f(2.0, 1.0), vec2f(3.0, -4.0), vec2f(10.0, 3.0), vec2
                        vec2f(38.0, 18.0), vec2f(31.0, -79.0));
 
 // The sheet's cloud at `p` (cells of the noise): 0..1 about its middle, `octaves` of it.
-fn cloud_at(s: Sheet, p: vec2f, octaves: i32, fp: f32) -> f32 {
+// Where `p` is once the curl has pushed it.
+fn curled(s: Sheet, p: vec2f) -> vec2f {
   let z = s.drift.z;
   // The curl: the sheet's own lumps push it about, twice, so it tears and folds as smoke does.
   let a = lumps(vec3f(p * 0.0625, z)).x - 0.5;
@@ -154,7 +155,13 @@ fn cloud_at(s: Sheet, p: vec2f, octaves: i32, fp: f32) -> f32 {
   var q = p + vec2f(a, b) * (s.shape.z * 9.0);
   let e = lumps(vec3f(q * 0.25, z + 0.11)).x - 0.5;
   let g = lumps(vec3f(q.yx * 0.25, z + 0.71)).x - 0.5;
-  q += vec2f(e, g) * (s.shape.z * 2.6);
+    return q + vec2f(e, g) * (s.shape.z * 2.6);
+}
+
+// The sheet's cloud at `q` (curled): 0..1 about its middle; x by all its octaves, y by the first four.
+fn cloud_at(s: Sheet, q: vec2f, octaves: i32, fp: f32) -> vec2f {
+  let z = s.drift.z;
+  var broad = 0.0;
   var sum = 0.0;
   var weight = 0.0;
   var amp = 1.0;
@@ -166,10 +173,13 @@ fn cloud_at(s: Sheet, p: vec2f, octaves: i32, fp: f32) -> f32 {
     }
     let n = lumps(vec3f(q.x * m.x + q.y * m.y, q.y * m.x - q.x * m.y, z + 0.23 * f32(k)));
     sum += amp * hold * (mix(n.x, n.y, s.shape.w) - 0.5);
-    weight += amp;
+        weight += amp;
     amp *= s.tone.y;
+    if (k < 4) {
+      broad = sum / weight;
+    }
   }
-  return 0.5 + 2.6 * s.tone.x * sum / weight;
+  return 0.5 + 2.6 * s.tone.x * vec2f(sum / weight, broad);
 }
 
 // The pits torn in a sheet at `p`: x how deep inside one (0 outside .. 1), y its rim, 1 on the side
@@ -216,7 +226,8 @@ fn lobe_at(l: Lobe, d: vec3f) -> f32 {
   let side = atan2(dot(d, across), ahead);
   let over = asin(clamp(dot(d, up), -1.0, 1.0));
   var r = length(vec2f(side / max(l.form.x, 0.1), over)) / l.toward.w;
-  if (l.form.z > 0.0) {
+    // Its torn edge, where there is still an edge to see.
+  if (l.form.z > 0.0 && r < 1.5 * l.form.z + pow(9.0, 1.0 / l.form.w)) {
     let n = lumps(d * 0.21 + 0.31).x * 0.62 + lumps(d.yzx * 0.52 + 0.13).x * 0.38 - 0.5;
     r += n * 3.0 * l.form.z;
   }
@@ -277,20 +288,30 @@ fn sheet_seen(i: i32, seen: vec3f, px: f32, light: vec3f, gather: vec2f) -> Seen
   let away = length(on_sheet(normalize(d + vec3f(0.0, step, 0.0)), s.form.y) - uv) / step;
   let round = length(uv) / max(length(d.xz), 0.05);
   let fp = px * s.shape.x * (0.35 * min(round, away) + 0.65 * max(round, away));
-  let v = cloud_at(s, p, 6, fp);
-  // Its cover: where the cloud passes the cut, edges as soft as the sheet's; whole at a cover of 1.
-  var cover = 1.0;
-  let want = clamp(s.dark.w + select(0.0, gather.x, i == kPaintLayers - 1), 0.0, 1.0) *
+    let want = clamp(s.dark.w + select(0.0, gather.x, i == kPaintLayers - 1), 0.0, 1.0) *
              (1.0 - gather.y);
+  if (want < 0.03) {
+    return Seen(vec3f(0.0), 0.0);  // no cloud is so thick that it passes the cut
+  }
+  let q = curled(s, p);
+  let cloud = cloud_at(s, q, 6, fp);
+  let v = cloud.x;
+  // Its cover: where the cloud passes the cut, edges as soft as the sheet's; whole at a cover of 1.
+    var cover = 1.0;
   if (want < 1.0) {
     let cut = 1.12 - 1.24 * want;
-    cover = smoothstep(cut - 0.5 * s.body.w, cut + 0.5 * s.body.w + 0.02, v) * min(want * 12.0, 1.0);
+    cover = smoothstep(cut - 0.5 * s.body.w, cut + 0.5 * s.body.w + 0.02, v) * smoothstep(0.03, 0.1, want);
   }
   var rim = 0.0;
   if (s.pits.x > 0.0) {
     let torn = pits_at(s, p, fp);
     cover *= 1.0 - torn.x;
-    rim = torn.y * s.pits.z;
+        rim = torn.y * s.pits.z;
+  }
+  let melt = select(0.0, exp(-d.y * d.y / (s.pits.w * s.pits.w)), s.pits.w > 0.0);
+  cover *= s.form.w * (1.0 - melt);
+  if (cover < 0.002) {
+    return Seen(vec3f(0.0), 0.0);
   }
   // Its colour by how thick it is, and its folds: the side toward the light a little brighter.
   // Eased at both ends, so no patch of it is one flat tone.
@@ -302,9 +323,8 @@ fn sheet_seen(i: i32, seen: vec3f, px: f32, light: vec3f, gather: vec2f) -> Seen
         let u = pow(t, 1.6);
     colour = mix(mix(s.dark.rgb, s.body.rgb, u), mix(s.body.rgb, s.lit.rgb, u), u);
   }
-  if (s.form.x > 0.0) { let side = cloud_at(s, p + vec2f(0.16, 0.22), 4, fp);
-    let there = cloud_at(s, p, 4, fp);
-    colour *= clamp(1.0 + s.form.x * 2.2 * (there - side), 0.25, 1.6);
+  if (s.form.x > 0.0) {     let side = cloud_at(s, q + vec2f(0.16, 0.22), 4, fp).y;
+    colour *= clamp(1.0 + s.form.x * 2.2 * (cloud.y - side), 0.25, 1.6);
   }
   colour = mix(colour, select(s.dark.rgb, s.lit.rgb, rim > 0.0), abs(rim));
   // A sheet with no pits but with rims: its thin edge takes the dark colour, a ring round what it is.
@@ -312,9 +332,8 @@ fn sheet_seen(i: i32, seen: vec3f, px: f32, light: vec3f, gather: vec2f) -> Seen
     colour = mix(colour, s.dark.rgb, s.pits.z * (1.0 - smoothstep(0.45, 0.95, cover)));
   }
   colour += light * s.form.z * mix(0.25, 1.0, t);
-  let melt = select(0.0, exp(-d.y * d.y / (s.pits.w * s.pits.w)), s.pits.w > 0.0);
-  let open = 1.0 - s.tone.z * smoothstep(0.72, 0.99, seen.y + 0.3 * (t - 0.5));
-  return Seen(max(colour, vec3f(0.0)), cover * s.form.w * (1.0 - melt) * open);
+    let open = 1.0 - s.tone.z * smoothstep(0.72, 0.99, seen.y + 0.3 * (t - 0.5));
+  return Seen(max(colour, vec3f(0.0)), cover * open);
 }
 
 // ── Hard things: stars, rocks, balls ──
@@ -566,12 +585,7 @@ fn built(az: f32, el: f32, foot: f32, k: f32, px: f32) -> vec4f {
     let i = (floor(u) + f32(o) + cells) % cells;
     let h = hash4(vec3u(u32(i), u32(k) + 3u, u32(paint.ground.w) + 5u));
     let g = hash4(vec3u(u32(i), u32(k) + 31u, u32(paint.ground.w) + 5u));
-    // Built where the noise says a town is, so it stands in groups with land between.
-    let ring = vec2f(sin(i / cells * kTurn), cos(i / cells * kTurn));
-    let town = lumps(vec3f(ring * 0.23 + 0.5, paint.ground.w * 0.17 + 0.3)).x;
-    if (town > 0.18 + 0.64 * paint.land.w) {
-      continue;
-    }
+    
     let kind = building_kind(g.x);
     let high = paint.land.z * mix(0.35, 1.0, h.x * h.x) * mix(0.55, 1.0, k);
     var across = high * mix(0.32, 0.62, h.y);
@@ -581,9 +595,19 @@ fn built(az: f32, el: f32, foot: f32, k: f32, px: f32) -> vec4f {
     if (kind == 3 || kind == 7) { across = high * 0.16; }
     let x = (u - floor(u) - f32(o) - (0.25 + 0.5 * h.z)) * kTurn / cells / across;
     let y = (el - foot + 0.3 * paint.land.x) / across;
-    let tall = high / across;
+        let tall = high / across;
+    let edge = px / across;
+    if (abs(x) > 1.2 + edge || y > 1.1 * tall + 1.0 + edge) {
+      continue;
+    }
+    // Built where the noise says a town is, so it stands in groups with land between.
+    let ring = vec2f(sin(i / cells * kTurn), cos(i / cells * kTurn));
+    let town = lumps(vec3f(ring * 0.23 + 0.5, paint.ground.w * 0.17 + 0.3)).x;
+    if (town > 0.18 + 0.64 * paint.land.w) {
+      continue;
+    }
     let e = building(kind, x, y, tall, g);
-    let cover = 1.0 - smoothstep(-0.7 * px / across, 0.7 * px / across, e);
+    let cover = 1.0 - smoothstep(-0.7 * edge, 0.7 * edge, e);
     if (cover > out.w) {
       var win = vec3f(0.0);
       if (paint.land_far.w > 0.0 && e < -0.05 && kind > 1 && kind != 3) {
@@ -618,28 +642,55 @@ fn ground_seen(d: vec3f, px: f32) -> vec3f {
   return mix(0.8 * paint.land_near.rgb, paint.land_near.rgb * clamp(shade, 0.12, 3.0), haze);
 }
 
-// The land and its buildings over `behind`.
-fn land_over(behind: vec3f, d: vec3f, px: f32, light: vec3f) -> vec3f {
-  let el = asin(clamp(d.y, -1.0, 1.0));
-  var c = behind;
+// The three ranges' edges at `d`, and the nearest of them that hides everything behind it there:
+// -1 none, -2 no land comes near.
+struct Ranges {
+  feet: vec3f,
+  front: i32,
+}
+fn ranges(d: vec3f, el: f32, px: f32) -> Ranges {
   if (paint.land.x <= 0.0 || el > 1.4 * paint.land.x + 1.3 * paint.land.z + px) {
+    return Ranges(vec3f(0.0), -2);
+  }
+  let az = atan2(d.x, d.z);
+  var out = Ranges(vec3f(0.0), -1);
+  for (var k = 2; k >= 0; k--) {
+    out.feet[k] = range_at(az, f32(k));
+    if (out.feet[k] - el >= px) {
+      out.front = k;
+      break;
+    }
+  }
+  return out;
+}
+
+// The land and its buildings over `behind`.
+fn land_over(behind: vec3f, d: vec3f, el: f32, px: f32, light: vec3f, land: Ranges) -> vec3f {
+  var c = behind;
+  if (land.front == -2) {
     return c;
   }
   let az = atan2(d.x, d.z);
-  for (var k = 0; k < 3; k++) {
-    let foot = range_at(az, f32(k));
+  for (var k = max(land.front, 0); k < 3; k++) {
+    let foot = land.feet[k];
+    if (el > foot + 1.05 * paint.land.z + 2.0 * px) {
+      continue;
+    }
     let near = f32(k) * 0.5;
     // What stands before the light is a black shape; across from it the light falls on its face.
     let faces = 0.5 - 0.5 * dot(vec2f(sin(az), cos(az)), normalize(paint.light.xz + vec2f(1e-4, 0.0)));
     var tone = mix(paint.land_far.rgb, paint.land_near.rgb, near) * mix(0.45, 1.5, faces * faces);
-    if (k < 2 && paint.land.z > 0.0 && paint.land.w > 0.0) {
+    if (k < 2 && k != land.front && paint.land.z > 0.0 && paint.land.w > 0.0) {
       let b = built(az, el, foot, f32(k), px);
       c = mix(c, tone * mix(0.3, 0.9, lumps(vec3f(az * 3.1, el * 5.0, 0.3)).x) + b.rgb, b.w);
     }
     // The light behind the land creeps round its edge; what is built stays black.
     let rim = exp(-max(foot - el, 0.0) / (0.12 * paint.land.x + 0.004));
     tone += light * paint.ground.z * (0.25 + 0.75 * rim) * (1.0 - 0.5 * near);
-    let seen = smoothstep(-px, px, foot - el);
+        let seen = smoothstep(-px, px, foot - el);
+    if (seen <= 0.0) {
+      continue;
+    }
     let deep = max(paint.land.x * paint.land.y, 0.05);
     let open_ground = select(0.0, smoothstep(0.0, deep, foot - el), k == 2);
     if (open_ground < 1.0) {
@@ -668,6 +719,27 @@ fn painted(d: vec3f, px: f32) -> vec3f {
   let turned = turn_by(paint.spin, d);
   let lamp = turn_by(paint.spin, paint.light.xyz);
   let el = asin(clamp(d.y, -1.0, 1.0));
+    let light = lights(turned);
+  let land = ranges(d, el, px);
+  if (land.front >= 0) {
+    return land_over(vec3f(0.0), d, el, px, light, land);
+  }
+  // The sheets from the nearest back: what a thick one hides is never worked out.
+  let gather = gathers(d);
+  var over = vec3f(0.0);
+  var through = 1.0;
+  for (var i = kPaintLayers - 1; i >= 0; i--) {
+    let s = paint.sheets[i];
+    if (s.form.w <= 0.0) {
+      continue;
+    }
+    let seen = sheet_seen(i, d, px, light, gather);
+    over += seen.colour * (seen.cover * through);
+    through *= 1.0 - seen.cover * (1.0 - s.lit.w);
+    if (through < 0.004) {
+      return land_over(over, d, el, px, light, land);
+    }
+  }
   let h = exp(-max(el, 0.0) / max(paint.zenith.w, 1e-3));
   var c = mix(paint.zenith.rgb, paint.horizon.rgb, h);
   if (paint.horizon.w > 0.0) {
@@ -675,8 +747,7 @@ fn painted(d: vec3f, px: f32) -> vec3f {
     c *= 1.0 + paint.horizon.w * 2.4 * (n - 0.5);
   }
   c = mix(c, paint.below.rgb, 1.0 - exp(min(el, 0.0) / max(paint.below.w, 1e-3)));
-  let light = lights(turned);
-  c += light;
+    c += light;
   if (paint.light.w > 0.0) {
     c += stars(turned, px);
   }
@@ -690,17 +761,7 @@ fn painted(d: vec3f, px: f32) -> vec3f {
     let big = rocks(turned, px, 6.0, paint.rocks.x, paint.rocks.y, 5u, lamp);
     c = mix(c, big.rgb, big.a);
   }
-  let gather = gathers(d);
-  for (var i = 0; i < kPaintLayers; i++) {
-    let s = paint.sheets[i];
-    if (s.form.w <= 0.0) {
-      continue;
-    }
-    let seen = sheet_seen(i, d, px, light, gather);
-    let share = seen.cover;
-    c = mix(c, seen.colour, share * (1.0 - s.lit.w)) + seen.colour * (share * s.lit.w);
-  }
-  return land_over(c, d, px, light);
+    return land_over(over + c * through, d, el, px, light, land);
 }
 
 @fragment

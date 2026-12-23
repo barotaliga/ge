@@ -1755,6 +1755,10 @@ what is seen (`maroon`, `lavender`, `blaze` and its skylines, `embers`, `maw`, `
 `murk`, `blood`, `storm`, `dusk`, `orbit`, ...). A new one is a function in `sky_paints.cpp` and a row in its
 list. The `sky-paint` lab draws each from every side, films one, and holds noon against midnight.
 
+It is worked out from the front back, and nothing hidden is: under the nearest range that hides all
+behind it no cloud is read, a sheet stops where a nearer one is thick, and a sheet with no cloud at a
+pixel is left before its colours. That halved the skies with a lit town and two sheets.
+
 A sheet's contrast over about 1.3 is flat patches with a step between them; under 1 it is a gradient.
 
 **The weather in the picture (M8f1).** A frame is seen under a `Weather` (`render/view.hpp`,
