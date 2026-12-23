@@ -1,0 +1,229 @@
+// The step: what each ball of the body is about to meet, the small steps through it, and which
+// pieces have come to rest.
+//
+// THE WORLD IS ASKED ONCE A STEP, not once a small step: a part's surroundings change slowly. A
+// part whose whole reach meets nothing on its way asks one question. One that is close asks one
+// for each ball, from where the ball last was in the clear to where it will be, so nothing a joint
+// pulls through a wall stays there. A ball lying still on something keeps what it knows and looks
+// again now and then.
+//
+// REST. A piece is still when all its parts are slow, none of its muscles pulls and it bears on
+// something. It then stops outright and costs nothing until something wakes it.
+//
+// ge:summary The corpse's step: world sweeps, small steps, landing and rest by piece
+// ge:keywords ragdoll step_corpse sweep touch broad-phase rest sleep island landed event
+// ge:skill assets
+// ge:test tests/ragdoll_corpse_test.cpp
+#include <algorithm>
+#include <cmath>
+
+#include "ragdoll/corpse.hpp"
+#include "ragdoll/corpse_solve.hpp"
+#include "ragdoll/turn.hpp"
+
+namespace ge::ragdoll {
+
+namespace {
+
+using detail::add;
+using detail::dot;
+using detail::length;
+using detail::mad;
+using detail::mul;
+using detail::normalized;
+using detail::sub;
+
+struct Around {
+  const World* world;
+  Vec3 down;      // unit, the way gravity pulls
+  double margin;  // how much further than its way a ball looks
+  double dt;
+};
+
+void meet_surface(Corpse& c, size_t part, std::array<Touch, 2>& ts, const Contact& hit,
+                  const Vec3& centre, const Vec3& v) {
+  Touch* slot = nullptr;
+  for (Touch& t : ts)
+    if (t.on && dot(t.normal, hit.normal) > 0.95) slot = &t;
+  const bool known = slot != nullptr;
+  if (slot == nullptr) slot = !ts[0].on ? &ts[0] : !ts[1].on ? &ts[1] : &ts[c.steps & 1];
+  const double inside = dot(sub(hit.at, centre), hit.normal);
+  const double kept = known ? slot->sunk : 0;
+  slot->on = true;
+  slot->at = hit.at;
+  slot->normal = hit.normal;
+  slot->age = 0;
+  // Found inside: it is let out at its own pace, not thrown out.
+  slot->sunk = inside > 0 ? (known ? std::min(kept, inside) : inside) : 0;
+  const double fast = -dot(v, hit.normal);
+  if (!known && fast > 0.9 * c.height && c.time - c.landed_at[part] > 0.12 &&
+      c.events_n < kMaxEvents) {
+    c.landed_at[part] = c.time;
+    Event e;
+    e.kind = Event::landed;
+    e.part = static_cast<int32_t>(part);
+    e.at = mad(hit.at, hit.normal, -c.body->part[part].ball_r);
+    e.normal = hit.normal;
+    e.speed = fast;
+    c.events[static_cast<size_t>(c.events_n++)] = e;
+  }
+}
+
+void look_round(Corpse& c, const Around& a, size_t i) {
+  const Solid& s = c.body->part[i];
+  const FleshPart& f = c.part[i];
+  const World& w = *a.world;
+  bool any = false;
+  for (int32_t b = 0; b < s.balls; ++b)
+    for (const Touch& t : c.touch[i * kPartBalls + static_cast<size_t>(b)]) any = any || t.on;
+  const double fast = length(f.v) + length(f.w) * s.reach;
+  if (!any && c.steps > 0) {
+    const Vec3 to = add(mad(f.at.p, f.v, a.dt), mul(a.down, a.margin));
+    const Contact hit = w.sweep(w.ctx, c.clear_p[i], to, s.reach + fast * a.dt * 0.25);
+    if (!hit.hit) {
+      c.clear_p[i] = f.at.p;
+      for (int32_t b = 0; b < s.balls; ++b)
+        c.clear[i * kPartBalls + static_cast<size_t>(b)] =
+            add(f.at.p, turn_vec(f.at.q, s.ball[static_cast<size_t>(b)]));
+      return;
+    }
+  }
+  for (int32_t b = 0; b < s.balls; ++b) {
+    const size_t k = i * kPartBalls + static_cast<size_t>(b);
+    std::array<Touch, 2>& ts = c.touch[k];
+    const Vec3 off = turn_vec(f.at.q, s.ball[static_cast<size_t>(b)]);
+    const Vec3 centre = add(f.at.p, off);
+    const Vec3 v = speed_at(f, off);
+    const double way = length(v) * a.dt;
+    const bool on = ts[0].on || ts[1].on;
+    if (on && way < 0.03 * s.ball_r && std::max(ts[0].age, ts[1].age) < 6) {
+      for (Touch& t : ts) ++t.age;
+      continue;
+    }
+    const Vec3 to = add(mad(centre, v, a.dt), mul(a.down, a.margin));
+    std::array<bool, 2> kept{false, false};
+    for (size_t t = 0; t < 2; ++t) {
+      // A surface it is on stays until it has left it or slid off what it was seen to be.
+      if (!ts[t].on) continue;
+      const Vec3 gone = sub(centre, ts[t].at);
+      const double out = dot(gone, ts[t].normal);
+      const double along = length(mad(gone, ts[t].normal, -out));
+      kept[t] = out < 0.5 * s.ball_r && along < 0.25 * s.ball_r && ts[t].age < 6;
+      ++ts[t].age;
+    }
+    // From outside every surface it is known to be inside of.
+    Vec3 from = c.clear[k];
+    Contact hit = w.sweep(w.ctx, from, to, s.ball_r);
+    for (size_t t = 0; t < 2; ++t) ts[t].on = ts[t].on && kept[t];
+    if (!hit.hit) {
+      // Look the way it leans, in case the surface it is on is not under it.
+      c.clear[k] = centre;
+      continue;
+    }
+    meet_surface(c, i, ts, hit, centre, v);
+    c.clear[k] = mad(hit.at, hit.normal, 1e-4 * c.height);
+    // What is left of its way, along that surface: a second one makes a corner.
+    Vec3 left = sub(to, hit.at);
+    left = mad(left, hit.normal, -dot(left, hit.normal));
+    if (length(left) > 0.05 * s.ball_r) {
+      const Contact next = w.sweep(w.ctx, c.clear[k], add(c.clear[k], left), s.ball_r);
+      if (next.hit && dot(next.normal, hit.normal) < 0.95) meet_surface(c, i, ts, next, centre, v);
+      const Vec3 end = next.hit ? next.at : add(c.clear[k], left);
+      const Vec3 out = sub(centre, hit.at);
+      // The ball itself is the better place when it is in the clear.
+      c.clear[k] = dot(out, hit.normal) > 0 && !next.hit ? centre : c.clear[k];
+      (void)end;
+    }
+  }
+  c.clear_p[i] = f.at.p;
+}
+
+void settle(Corpse& c, const CorpseSettings& set, double dt) {
+  const auto n = static_cast<size_t>(c.parts);
+  std::array<double, kMaxParts> fastest{}, energy{}, mass{};
+  std::array<bool, kMaxParts> borne{}, pulled{};
+  for (size_t i = 0; i < n; ++i) {
+    const auto r = static_cast<size_t>(c.island[i]);
+    const Solid& s = c.body->part[i];
+    const double v = length(c.part[i].v) + 0.6 * length(c.part[i].w) * s.reach;
+    fastest[r] = std::max(fastest[r], v / c.height);
+    energy[r] += s.mass * v * v / (c.height * c.height);
+    mass[r] += s.mass;
+    borne[r] = borne[r] || c.touching[i];
+    const Muscle& m = c.nerves.muscle[i];
+    pulled[r] = pulled[r] || (!c.joint[i].torn && (m.tone > 0.02 || m.jerk != 0));
+  }
+  for (size_t r = 0; r < n; ++r) {
+    if (c.island[r] != static_cast<int32_t>(r) || c.asleep[r]) continue;
+    if (!borne[r] || pulled[r]) {
+      c.still_s[r] = 0;
+      continue;
+    }
+    const double mean = std::sqrt(energy[r] / mass[r]);
+    if (mean < set.rest_speed && fastest[r] < 5 * set.rest_speed)
+      c.still_s[r] += dt;
+    else if (mean < 4 * set.rest_speed)
+      c.still_s[r] += 0.15 * dt;  // creeping: it is stopped in the end
+    else
+      c.still_s[r] = 0;
+    // Flesh lying down soaks up the last of its own motion.
+    const double calm = 1 - std::min(1.0, mean / (10 * set.rest_speed));
+    if (calm > 0) {
+      const double keep = 1 / (1 + 14 * calm * dt);
+      for (size_t i = 0; i < n; ++i)
+        if (c.island[i] == static_cast<int32_t>(r))
+          c.part[i].v = mul(c.part[i].v, keep), c.part[i].w = mul(c.part[i].w, keep);
+    }
+    if (c.still_s[r] < set.rest_s) continue;
+    c.asleep[r] = true;
+    for (size_t i = 0; i < n; ++i)
+      if (c.island[i] == static_cast<int32_t>(r)) c.part[i].v = c.part[i].w = {0, 0, 0};
+    if (c.events_n < kMaxEvents) {
+      Event e;
+      e.kind = Event::rested;
+      e.part = static_cast<int32_t>(r);
+      e.at = c.part[r].at.p;
+      c.events[static_cast<size_t>(c.events_n++)] = e;
+    }
+  }
+}
+
+}  // namespace
+
+void step_corpse(Corpse& c, const World& world, const CorpseSettings& set, double dt) {
+  c.events_n = 0;
+  if (c.parts <= 0 || dt <= 0) return;
+  run_nerves(c, dt);
+  c.time += dt;
+  const auto n = static_cast<size_t>(c.parts);
+  if (resting(c)) return;
+  const double g = length(set.gravity);
+  Around a;
+  a.world = &world;
+  a.down = g > 0 ? mul(set.gravity, 1 / g) : Vec3{0, -1, 0};
+  a.margin = 0.01 * c.height + g * dt * dt;
+  a.dt = dt;
+  for (size_t i = 0; i < n; ++i) {
+    if (c.asleep[static_cast<size_t>(c.island[i])]) continue;
+    if (world.sweep != nullptr) look_round(c, a, i);
+    c.touching[i] = false;
+    c.joint[i].pull = 0;
+    // What the pose had past a joint's range, and limbs inside each other, ease out.
+    const double ease = 1 / (1 + dt / 0.12);
+    for (size_t k = 0; k < 3; ++k) {
+      c.joint[i].spare_lo[k] *= ease;
+      c.joint[i].spare_hi[k] *= ease;
+    }
+    for (int32_t b = 0; b < c.body->part[i].balls; ++b)
+      for (Touch& t : c.touch[i * kPartBalls + static_cast<size_t>(b)])
+        t.sunk = std::max(0.0, t.sunk - 0.35 * c.height * dt);
+  }
+  for (size_t k = 0; k < static_cast<size_t>(c.pairs); ++k)
+    c.pair_spare[k] *= 1 / (1 + dt / 0.5);
+  const int32_t small = std::max(set.substeps, 1);
+  for (int32_t k = 0; k < small; ++k) small_step(c, set, dt / small, (k & 1) == 0);
+  settle(c, set, dt);
+  ++c.steps;
+}
+
+}  // namespace ge::ragdoll
