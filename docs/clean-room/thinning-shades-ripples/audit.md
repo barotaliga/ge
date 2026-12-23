@@ -85,3 +85,26 @@ that a body wades while the surface lies between its soles and its head. The cas
   event makes), with no field list, order, name or number in common. A false alarm. (read)
 - The gate of the lift rules is the run over what the work stands in for, and that one gives
   warnings only. They are explained here, and the change request should say so too.
+
+# Round 2
+
+2026-12-23, commit c835df5dc. Read again: the three files whose comments changed, and the new sections
+of the detail document. The verdicts of round 1 for 1, 5 and 11 are replaced by these.
+Summary: nothing resembles the reference now.
+
+## 1 thinning, the header, again
+
+no resemblance (read). The head, the tag, the knob and the two weights are told in our own words. Two
+runs of five plain words still occur in files of the reference on other things. Leave them.
+
+## 5 wading, the header, again
+
+no resemblance (read). The sentence is gone, and the bullet that tells who wades is our own.
+
+## 11 the wading's test, again
+
+no resemblance (read).
+
+## 13 the detail document: the three new sections
+
+no resemblance (read). No run of five words is shared.

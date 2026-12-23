@@ -5,7 +5,7 @@ Labs: `se-rtcw-level`
 
 A session that writes only GPL-3.0-or-later code. The facts, in the map's unit, are in
 `docs/clean-room/thinning-shades-ripples/answers.md`, its Round 2 before the rest. Hand `engine/detail` the
-map's unit as it is: every length in a law is then in that unit, the defaults (metres) included.
+map's unit as it is, and set every length in a law: the defaults are metres.
 
 1. Pieces: a `ThinLaw` a kind (body parts, the largest boss's too, hats, shards and spent cases 1 s; wood,
    rock, metal, brick, cloth and what falls from a ceiling 4 s; bone and rocket tubes 5 s; map glass 0)
