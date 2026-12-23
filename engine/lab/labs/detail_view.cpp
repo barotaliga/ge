@@ -114,10 +114,11 @@ double pow32(double x) {
   return x;
 }
 
-void shade_pixel(Canvas& c, size_t i, double z, const gd::Vec3& p, const gd::Vec3& n,
-                 const Material& m) {
-  if (z >= c.depth[i]) return;
-  c.depth[i] = z;
+struct Lit {
+  double r, g, b;  // the light on a white surface
+  double glint;    // the specular term at full gloss
+};
+Lit light_at(const Canvas& c, const gd::Vec3& p, const gd::Vec3& n) {
   const Light& L = c.light;
   const gd::Vec3 to_eye =
       c.cam.fov_deg <= 0 ? gd::mul(c.fwd, -1) : gd::normalized(gd::sub(c.cam.eye, p));
@@ -127,17 +128,41 @@ void shade_pixel(Canvas& c, size_t i, double z, const gd::Vec3& p, const gd::Vec
   const double d2 = gd::dot(to_lamp, to_lamp);
   const gd::Vec3 ld = gd::mul(to_lamp, 1 / std::sqrt(d2));
   const double lamp = L.lamp_power / (d2 + 0.5) * std::max(0.0, gd::dot(n, ld));
-  c.diffuse[i * 3] = static_cast<float>(sky * 0.75 + key * 1.0 + lamp * 1.0);
-  c.diffuse[i * 3 + 1] = static_cast<float>(sky * 0.85 + key * 0.96 + lamp * 0.72);
-  c.diffuse[i * 3 + 2] = static_cast<float>(sky * 1.05 + key * 0.9 + lamp * 0.45);
   const double hk = std::max(0.0, gd::dot(n, gd::normalized(gd::add(L.key_dir, to_eye))));
   const double hl = std::max(0.0, gd::dot(n, gd::normalized(gd::add(ld, to_eye))));
-  c.glint[i] = static_cast<float>(pow32(hk) * L.key * (key > 0 ? 1 : 0) +
-                                  pow32(hl) * L.lamp_power / (d2 + 0.5));
+  return {sky * 0.75 + key * 1.0 + lamp * 1.0, sky * 0.85 + key * 0.96 + lamp * 0.72,
+          sky * 1.05 + key * 0.9 + lamp * 0.45,
+          pow32(hk) * L.key * (key > 0 ? 1 : 0) + pow32(hl) * L.lamp_power / (d2 + 0.5)};
+}
+
+void shade_pixel(Canvas& c, size_t i, double z, const gd::Vec3& p, const gd::Vec3& n,
+                 const Material& m) {
+  if (z >= c.depth[i]) return;
+  c.depth[i] = z;
+  const Lit l = light_at(c, p, n);
+  c.diffuse[i * 3] = static_cast<float>(l.r);
+  c.diffuse[i * 3 + 1] = static_cast<float>(l.g);
+  c.diffuse[i * 3 + 2] = static_cast<float>(l.b);
+  c.glint[i] = static_cast<float>(l.glint);
   c.albedo[i * 3] = static_cast<float>(m.r);
   c.albedo[i * 3 + 1] = static_cast<float>(m.g);
   c.albedo[i * 3 + 2] = static_cast<float>(m.b);
   c.gloss[i] = static_cast<float>(m.gloss);
+}
+
+// What a pixel gives held to `left` of itself: its light, its glint and its own glow.
+void dim_pixel(Canvas& c, size_t i, double left) {
+  const float k = static_cast<float>(left);
+  for (int ch = 0; ch < 3; ++ch) {
+    c.diffuse[i * 3 + ch] *= k;
+    c.emit[i * 3 + ch] *= k;
+  }
+  c.glint[i] *= k;
+}
+
+// Whether a sample at depth `z` lies on the surface drawn at pixel `i`.
+bool lies_on(const Canvas& c, size_t i, double z) {
+  return c.depth[i] != kInf && std::fabs(z - c.depth[i]) <= 0.004 + 0.002 * z;
 }
 
 double fract(double v) { return v - std::floor(v); }
@@ -192,7 +217,7 @@ void draw_decal(Canvas& c, std::span<const gd::DecalVertex> verts, gd::DecalKind
       tri[j] = {dv.pos, {dv.u, dv.v, dv.fade, 0}};
     }
     raster(c, tri[0], tri[1], tri[2], [&](size_t i, double z, const V& v) {
-      if (c.depth[i] == kInf || std::fabs(z - c.depth[i]) > 0.004 + 0.002 * z) return;
+      if (!lies_on(c, i, z)) return;
       const gd::MaskSample m = gd::mask_at(kind, variant, v.a[0], v.a[1]);
       const double a = m.cover * look.opacity * v.a[2];
       if (a <= 0) return;
@@ -209,6 +234,66 @@ void draw_decal(Canvas& c, std::span<const gd::DecalVertex> verts, gd::DecalKind
         c.emit[i * 3 + ch] = static_cast<float>(c.emit[i * 3 + ch] * (1 - a) + glow[ch] * e);
       }
     });
+  }
+}
+
+void draw_mesh_thin(Canvas& c, const gd::TriMesh& mesh, Paint paint, const gd::ThinShares& shares) {
+  for (uint32_t t = 0; t < mesh.triangles(); ++t) {
+    const gd::Vec3 n = gd::normal_of(mesh, t);
+    const gd::Vec3& a = gd::corner(mesh, t, 0);
+    const gd::Vec3 view = c.cam.fov_deg <= 0 ? gd::mul(c.fwd, -1) : gd::sub(c.cam.eye, a);
+    if (gd::dot(n, view) <= 0) continue;
+    const uint16_t tag = mesh.tag[t];
+    raster(c, {a, {}}, {gd::corner(mesh, t, 1), {}}, {gd::corner(mesh, t, 2), {}},
+           [&](size_t i, double z, const V& v) {
+             if (z >= c.depth[i]) return;
+             const Material m = paint(tag, v.world, n);
+             const Lit l = light_at(c, v.world, n);
+             dim_pixel(c, i, shares.behind);
+             const double shine = m.gloss * l.glint * 0.6;
+             const double own[3] = {m.r * l.r + shine, m.g * l.g + shine, m.b * l.b + shine};
+             for (int ch = 0; ch < 3; ++ch)
+               c.emit[i * 3 + ch] += static_cast<float>(own[ch] * shares.own);
+           });
+  }
+}
+
+void draw_shades(Canvas& c, const gd::Shades& shades, const gd::ShadeLaw& law) {
+  for (const gd::Shades::Laid& laid : shades.laid) {
+    const bool foot = law.kinds[laid.kind].foot;
+    for (uint32_t k = laid.start; k < laid.start + laid.count; k += 3) {
+      V tri[3];
+      for (uint32_t j = 0; j < 3; ++j) {
+        const gd::ShadeVertex& v = shades.verts[k + j];
+        tri[j] = {v.pos, {v.u, v.v, v.dark, 0}};
+      }
+      raster(c, tri[0], tri[1], tri[2], [&](size_t i, double z, const V& v) {
+        if (!lies_on(c, i, z)) return;
+        dim_pixel(c, i, 1 - gd::shade_mask(foot, v.a[0], v.a[1]) * v.a[2]);
+      });
+    }
+  }
+}
+
+void draw_rings(Canvas& c, std::span<const gd::WadeQuad> rings) {
+  for (const gd::WadeQuad& q : rings) {
+    V at[4];
+    for (int k = 0; k < 4; ++k) {
+      const double x = k == 1 || k == 2 ? 1 : -1, z = k >= 2 ? 1 : -1;
+      at[k] = {{q.at.x + x * q.half_m, q.at.y, q.at.z + z * q.half_m}, {x, z, 0, 0}};
+    }
+    const auto put = [&](size_t i, double z, const V& v) {
+      if (!lies_on(c, i, z)) return;
+      const double a = q.cover * gd::ring_mask(q.variant, 0.5 + v.a[0] / (2 * q.picture),
+                                               0.5 + v.a[1] / (2 * q.picture));
+      for (int ch = 0; ch < 3; ++ch) {
+        const float was = c.albedo[i * 3 + ch];
+        c.albedo[i * 3 + ch] = static_cast<float>(was * (1 - a) + q.light * a);
+      }
+      c.gloss[i] = static_cast<float>(c.gloss[i] * (1 - a));
+    };
+    raster(c, at[0], at[1], at[2], put);
+    raster(c, at[0], at[2], at[3], put);
   }
 }
 
@@ -286,7 +371,7 @@ Picture finish(const Canvas& c, Rgba sky) {
           if (c.depth[i] == kInf) {
             for (int k = 0; k < 3; ++k) rgb[k] = sky_lin[k];
           } else {
-            const double ao = 1 - 1.4 * occlusion_at(c, x * c.ss + sx, y * c.ss + sy);
+            const double ao = 1 - 1.4 * c.occlude * occlusion_at(c, x * c.ss + sx, y * c.ss + sy);
             for (int k = 0; k < 3; ++k) {
               const double lit = c.albedo[i * 3 + k] * c.diffuse[i * 3 + k] * std::max(0.2, ao) +
                                  c.gloss[i] * c.glint[i] * 0.6 + c.emit[i * 3 + k];

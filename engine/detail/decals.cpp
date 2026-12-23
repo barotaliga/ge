@@ -14,6 +14,7 @@
 #include "core/math.hpp"
 #include "core/noise.hpp"
 #include "core/prng.hpp"
+#include "detail/clip.hpp"
 
 namespace ge::detail {
 namespace {
@@ -257,19 +258,6 @@ MaskSample melt(uint32_t var, double x, double y, double r, double a) {
   const double shade = pool * (1 - ring) * (-0.1 - 0.8 * mottle) + 0.35 * ring +
                        0.1 * (fbm(x * 24, y * 24, 1, seed) - 0.5);
   return {core::clamp(cover, 0, 1), shade, core::clamp(pool * (1 - 0.6 * ring), 0, 1)};
-}
-
-// Sutherland-Hodgman against dot(n, p) <= d.
-void clip_loop(const std::vector<Vec3>& in, const Vec3& n, double d, std::vector<Vec3>& out) {
-  out.clear();
-  const size_t k = in.size();
-  for (size_t i = 0; i < k; ++i) {
-    const Vec3& a = in[i];
-    const Vec3& b = in[(i + 1) % k];
-    const double da = dot(n, a) - d, db = dot(n, b) - d;
-    if (da <= 0) out.push_back(a);
-    if ((da < 0 && db > 0) || (da > 0 && db < 0)) out.push_back(mad(a, sub(b, a), da / (da - db)));
-  }
 }
 
 // A clipped piece wholly inside a solid: its middle and each corner (drawn a centimetre in toward
