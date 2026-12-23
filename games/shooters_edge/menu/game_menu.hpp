@@ -82,6 +82,7 @@
 #include "shooters_edge/menu/own_screen.hpp"
 #include "shooters_edge/menu/player_view.hpp"
 #include "shooters_edge/menu/quality.hpp"
+#include "shooters_edge/menu/save_pictures.hpp"
 #include "shooters_edge/menu/server_page.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "ui/draw.hpp"
@@ -267,6 +268,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   std::shared_ptr<const void> own_art_;    // the game's own look's pictures; null: it has none
   bool in_level_ = false;                  // a level shows behind the menu (the last update's)
   float pointer_x_ = -1, pointer_y_ = -1;  // the mouse pointer, window px (the last update's)
+  SavePictures save_pictures_;             // before `main_`, whose save rows point into it
   ge::ui::Menu main_;
   ge::ui::MenuView view_;
   ge::ui::MenuStyle style_;

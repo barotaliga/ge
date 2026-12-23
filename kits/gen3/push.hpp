@@ -26,7 +26,7 @@
 //   is stopped. Then every part loses the frame (the game shifts its paths and links it where
 //   they put it), and the game hears which entity was in the way. True when the team moved.
 // - **Stuck**: the body's box at its place, traced where it stands with its clip mask, starts
-//   solid.
+//   solid; or its capsule (a game's `capsule`): a box's corner digs into a floor that tilts.
 //
 // THE GAME comes in as a value `game` whose members the push calls (`G` is the space's game):
 //
@@ -47,6 +47,7 @@
 //   bool crushes(const Ent& pusher); void crush(Ent& victim, Ent& by)
 //   void fault(const char* what)                        more moved in a frame than there are slots
 //   bool push_search() const                            optional: search round a landing
+//   bool capsule(const Ent&) const                      optional: stuck is tested by its capsule
 //
 // For `push_team` also: `int32_t next_part(const Ent&)` (-1 after the last),
 // `void part_move(const Ent&, Vec3f& move, Vec3f& amove)` (this frame's move and turn),
@@ -54,7 +55,7 @@
 //
 // ge:summary A mover's push: riders carried, bodies shoved, a blocked team put back, crushing
 // ge:keywords mover-push push_part push_team carry put-back mover-team blocked crush rider
-// ge:keywords mover-stop stuck push-search ground-lost swing turned-mover
+// ge:keywords mover-stop stuck push-search ground-lost swing turned-mover tilting-floor capsule
 // ge:skill gen3 shooter
 // ge:test tests/gen3_push_test.cpp
 #pragma once
@@ -92,6 +93,12 @@ constexpr float mag(float v) { return v < 0 ? -v : v; }
 template <class G, class Game>
 bool stuck(Push<G, Game>& push, const typename G::Ent& e) {
   const sh::Vec3f at = push.game.body_at(e);
+  if constexpr (requires { push.game.capsule(e); }) {
+    if (push.game.capsule(e))
+      return space_trace_capsule(push.space, push.ents, at, e.r.mins, e.r.maxs, at, e.s.number,
+                                 push.game.clip_mask(e))
+          .start_solid;
+  }
   return space_trace(push.space, push.ents, at, e.r.mins, e.r.maxs, at, e.s.number,
                      push.game.clip_mask(e))
       .start_solid;

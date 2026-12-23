@@ -37,6 +37,9 @@ inline constexpr size_t kLongestBlock = 32768;
 // Whether `bytes` opens as one: a first block of at most kLongestBlock bytes whose message leads
 // to a game state (the rest may still be on its way).
 bool is_demo(std::span<const uint8_t> bytes);
+// The protocol number its first game state's server info names, which tells one game's recordings
+// from another's of the same shape; 0 when it names none or has not come yet.
+int demo_protocol(std::span<const uint8_t> bytes);
 
 // A recording being read: `file` is the caller's and outlives the reader.
 template <class Records>

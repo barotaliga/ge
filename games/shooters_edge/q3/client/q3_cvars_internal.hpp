@@ -19,11 +19,11 @@
 #include "console/binds.hpp"
 #include "core/num_text.hpp"
 #include "gen3/keys.hpp"
+#include "shooters_edge/classic/gen3_video_modes.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/q3/client/q3_music.hpp"
 #include "shooters_edge/q3/client/q3_net_cvars.hpp"
-#include "shooters_edge/q3/defs/q3_video_modes.hpp"
 #include "shooters_edge/q3/hud/q3_roster.hpp"
 
 namespace shooters_edge::client {

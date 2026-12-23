@@ -252,6 +252,12 @@
       "name": "(file scope)",
       "level": "fail",
       "why": "struct: an idiom, a game's half as a struct of nullable function pointers with a comment on each. The unit is the whole header's declarations; it went from below the bar to 0.28 on 2026-12-22 when `Asks` grouped fields `Spec` in this same file already held (the ports, the query, the routes, the remote console), written in a session that never opened the adapter it is matched to. The names (0.05) and the numbers (0) share nothing."
+    },
+    {
+      "file": "kits/gen3/serve_tv.hpp",
+      "name": "tv_watch_hooks",
+      "level": "fail",
+      "why": "struct: ours is the older side. The kit's function was moved (2026-12-22, M77br) from the Quake III Arena module's own watch hooks, in the tree since 2026-12-18, in a session that never opened the RtCW file it is matched to (games/shooters_edge/rtcw/net/rtcw_tv.cpp, 2026-12-22). Both fill the server core's six watch hooks with one call each into a kept state, which the hooks' own signatures fix; the names (0.19) and numbers (0) share nothing."
     }
   ]
 }

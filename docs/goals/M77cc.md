@@ -1,9 +1,21 @@
-Status: in progress
+Status: done
 Milestone: **The campaign's missions 6 and 7 played through by a bot, the final boss and the end of the game with them**: every level from its start to its exit under the game's own rules, by a player's commands alone, and what stops or falsifies a level mended
 Exit: `rtcw-play` ends dam, village2, chateau, dark, dig, castle and end with their exits reached on the campaign's own skill, a golden trail for each run that does; the levels' steps are data of their own
 Labs: `rtcw-play`
 
-TABLE
+Out by its exit, and the saves he went on from (goldens in `rtcw-play`):
+
+| Level | skill 0 | 1 | 2 | 3 |
+| --- | --- | --- | --- | --- |
+| escape1 | out, 0 | out, 0 | out, 0 | out, 0 |
+| escape2 | out, 0 | out, 0 | out, 0 | out, 1 |
+| dam | out, 0 | out, 0 | out, 0 | out, 13 |
+| village2 | out, 1 | out, 1 | out, 1 | out, 9 |
+| chateau | out, 1 | out, 2 | out, 6 | out, 3 |
+| dark | out, 22 | out, 3 | out, 5 | out, 7 |
+| dig | out, 5 | out, 0 | out, 5 | out, 20 |
+| castle | out, 7 | out, 3 | out, 14 | out, 27 |
+| end | out, 7 | out, 1 | out, 11 | out, 7 |
 
 **What a run begins with.** A level of the sixth mission or later begins with what a player has
 found by then: his guns, each with half his pockets' worth of rounds, and full health. Like the
@@ -24,6 +36,5 @@ number of times is the lab's `loads`.
 - A door locked for good never opened for a level's own script or for a wall the map broke. Used by
   nobody, no lock holds it now, so the levels open their next part.
 - What goes off while a level settles, before the player is in, told his script. It tells nobody.
-- A level's scripts stood still through its first second.
 
 **How a level is written down** is in `docs/goals/M77ca.md` (To write a level's plan).

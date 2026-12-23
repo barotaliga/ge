@@ -7,6 +7,7 @@
 // ge:skill classic console testing
 #include <cmath>
 #include <string>
+#include <vector>
 
 #include "check.hpp"
 #include "console/binds.hpp"
@@ -38,9 +39,36 @@ TEST(a_config_of_the_generation_sets_our_settings) {
   CHECK(volume == 0.2);
 }
 
+TEST(the_generations_view_size_is_its_own_setting_with_its_spelling) {
+  con::Console c;
+  int bars = 100, share = 100;
+  c.cvars().bind({.name = "viewsize", .fallback = "100", .min = 100, .max = 120}, &bars);
+  c.execute("seta cg_viewsize 70\n");  // read before the game was loaded
+  c.cvars().set_layer("game:toy");
+  gc::bind_gen3_view_size(c.cvars(), share);
+  CHECK(share == 70);
+  c.execute("cg_viewsize 10\n");
+  CHECK(share == 30 && c.cvars().find("viewsize")->value == "30");
+  c.execute("viewsize 200\n");
+  CHECK(share == 100 && bars == 100);
+}
+
 TEST(a_key_by_joystick_number_hat_or_hex_is_ours) {
   CHECK(gc::gen3_key_spelling("joy1") == "pad_a" && gc::gen3_key_spelling("joy12") == "pad_rt");
   CHECK(gc::gen3_key_spelling("aux4") == "pad_left" && gc::gen3_key_spelling("0x41") == "a");
   CHECK(gc::gen3_key_spelling("joy13").empty() && gc::gen3_key_spelling("aux5").empty());
   CHECK(gc::gen3_key_spelling("0x01").empty() && gc::gen3_key_spelling("space").empty());
+}
+
+TEST(the_programs_own_names_stand_and_the_freeze_holds_a_demo) {
+  con::Console c;
+  std::vector<std::string> held;
+  c.add_command("demo_pause", "demo_pause <0|1>: a stand-in.",
+                [&held](con::Console&, const con::Args& a) { held.push_back(a[1]); });
+  int log = 0;
+  c.cvars().bind({.name = "con_logfile", .fallback = "0", .min = 0, .max = 2}, &log);
+  gc::add_gen3_spellings(c);
+  CHECK(c.cvars().find("com_introplayed")->value == "0");
+  c.execute("cl_freezeDemo 1; cl_freezeDemo 0; logfile 2\n");
+  CHECK(held == std::vector<std::string>({"1", "0"}) && log == 2);
 }
