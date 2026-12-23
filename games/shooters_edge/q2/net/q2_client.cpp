@@ -8,6 +8,7 @@
 // ge:test tests/shooters_edge_q2_net_test.cpp
 #include "shooters_edge/q2/net/q2_client.hpp"
 
+#include "shooters_edge/q2/client/q2_demo_hidden.hpp"
 #include "shooters_edge/q2/net/q2_client_internal.hpp"
 
 namespace shooters_edge::net {
@@ -70,6 +71,24 @@ void run_stuffed(Q2ClientEnd& c) {
   q2_demo(c).stuffed.clear();
 }
 
+// The block just added to the stream read; false when it cannot be (the client is dropped).
+bool read_block(Q2ClientEnd& c) {
+  for (;;) {
+    const cl::DemoRead got = cl::next_q2(q2_demo(c), c.error);
+    if (got == cl::DemoRead::error) {
+      c.stage = ClientStage::dropped;
+      c.refused = "could not read the server: " + c.error;
+      return false;
+    }
+    if (got == cl::DemoRead::end) return true;
+    c.frames++;
+    if (c.stage == ClientStage::signon) {
+      c.stage = ClientStage::active;
+      c.active_at = c.now;
+    }
+  }
+}
+
 // One payload as one block of the recording, then read.
 void read_payload(Q2ClientEnd& c, const uint8_t* data, size_t size) {
   if (c.cfg.shownet > 0 && c.cfg.trace != nullptr && c.cfg.trace->print)
@@ -86,7 +105,9 @@ void read_payload(Q2ClientEnd& c, const uint8_t* data, size_t size) {
   }
   const int levels = q2_demo(c).state.levels;
   const size_t block_at = c.level_record != nullptr ? c.level_record->size() : 0;
-  const auto keep = [&c](const uint8_t* bytes, size_t n) {  // one block, read and recorded
+  std::vector<cl::DemoSpan> spans;  // the block's messages, for the recording
+  // One block read, then recorded so that any Quake II client plays it (q2_demo_hidden.hpp).
+  const auto keep = [&c, &spans](const uint8_t* bytes, size_t n) {
     if (c.native_ents.on) {  // the snapshot's entities into the block's frame
       server::Q2Wire& w = c.native_wire;
       w.opt.protocol = c.protocol == kQ2NetProtocol ? 34 : c.protocol;
@@ -103,13 +124,18 @@ void read_payload(Q2ClientEnd& c, const uint8_t* data, size_t size) {
     const auto len = static_cast<uint32_t>(n);
     for (int k = 0; k < 4; k++) q2_demo(c).bytes.push_back(static_cast<uint8_t>(len >> (8 * k)));
     q2_demo(c).bytes.insert(q2_demo(c).bytes.end(), bytes, bytes + n);
-    if (c.level_record != nullptr) {
-      for (int k = 0; k < 4; k++) c.level_record->push_back(static_cast<uint8_t>(len >> (8 * k)));
-      c.level_record->insert(c.level_record->end(), bytes, bytes + n);
+    q2_demo(c).spans = c.level_record != nullptr ? &spans : nullptr;
+    const bool read = read_block(c);
+    q2_demo(c).spans = nullptr;
+    if (read && c.level_record != nullptr) {
+      cl::q2_shared_block({bytes, n}, spans, c.own_said, q2_demo(c).state.protocol,
+                          *c.level_record);
+      c.own_said.clear();
     }
+    return read;
   };
   if (c.protocol == kQ2NetProtocol) {
-    keep(data, size);
+    if (!keep(data, size)) return;
   } else {  // a later protocol's, as protocol 34's blocks (q2_proto_in.hpp)
     std::vector<std::vector<uint8_t>> blocks;
     if (!q2_proto_in(c.in, std::span<const uint8_t>(data, size), blocks, c.error)) {
@@ -125,22 +151,9 @@ void read_payload(Q2ClientEnd& c, const uint8_t* data, size_t size) {
     }
     for (std::string& line : std::exchange(c.in.warnings, {}))
       if (c.prints.size() < kKept) c.prints.push_back(std::move(line));
-    for (const std::vector<uint8_t>& b : blocks) keep(b.data(), b.size());
     q2_demo(c).strafe_hack = c.in.strafe_hack;
-  }
-  for (;;) {
-    const cl::DemoRead got = cl::next_q2(q2_demo(c), c.error);
-    if (got == cl::DemoRead::error) {
-      c.stage = ClientStage::dropped;
-      c.refused = "could not read the server: " + c.error;
-      return;
-    }
-    if (got == cl::DemoRead::end) break;
-    c.frames++;
-    if (c.stage == ClientStage::signon) {
-      c.stage = ClientStage::active;
-      c.active_at = c.now;
-    }
+    for (const std::vector<uint8_t>& b : blocks)
+      if (!keep(b.data(), b.size())) return;
   }
   if (q2_demo(c).state.levels != levels) {
     c.levels += q2_demo(c).state.levels - levels;
@@ -217,13 +230,10 @@ void speak(Q2ClientEnd& c, gn::Writer& w, int samples) {
   gn::write_bytes(w, frames.data(), frames.size());
   c.voice_sent += n;
   // A `record` keeps your own voice too, as the server relays everyone else's (it echoes no
-  // one's back to its talker): one block of its own, so the recording plays the whole talk.
+  // one's back to its talker), beside the next block, so the recording plays the whole talk.
   if (c.level_record != nullptr) {
-    std::vector<uint8_t> b = {kSvcGeVoice};
-    write_voice_down(b, q2_demo(c).state.player, cl::kVoiceOpus << 4, seq, frames);
-    const auto len = static_cast<uint32_t>(b.size());
-    for (int k = 0; k < 4; k++) c.level_record->push_back(static_cast<uint8_t>(len >> (8 * k)));
-    c.level_record->insert(c.level_record->end(), b.begin(), b.end());
+    c.own_said.push_back(kSvcGeVoice);
+    write_voice_down(c.own_said, q2_demo(c).state.player, cl::kVoiceOpus << 4, seq, frames);
   }
 }
 

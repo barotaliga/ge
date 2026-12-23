@@ -137,6 +137,7 @@ set(se_netclient_q3 q3/net/q3_net_client q3/net/q3_packs
 set(se_netclient_q2 q2/net/q2_client q2/net/q2_client_connect q2/net/q2_checksum_table q2/net/q2_net
     q2/net/q2_net_ext q2/net/q2_proto_in q2/net/q2_predict q2/net/q2_native_ents q2/net/q2_fetch
     q2/client/q2_demo_dm2 q2/client/q2_demo_dm2_frames q2/client/q2_demo_dm2_temp
+    q2/client/q2_demo_hidden
     q2/client/q2_flash_fx q2/server/q2_wire_ext q2/server/q2_wire_limits q2/server/q2_wire_codec
     q2/server/q2_flash q2/server/q2_arms_names q2/server/q2_sweep_box q2/defs/q2_poses)
 set(se_netclient_files ${CMAKE_CURRENT_SOURCE_DIR}/net/voice_out.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/client_stage.cpp
