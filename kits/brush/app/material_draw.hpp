@@ -52,6 +52,8 @@
 //   stages are drawn in its turn among the map's (after the map's surfaces of its material's
 //   sort, an earlier mesh before a later one), from the frame's own buffers, which hold as many
 //   as `MeshRoom` asked for at load.
+// - **The shadows they cast** (`MaterialView::cast`, cast_shadows.hpp): off unless a game asks;
+//   what lies behind a body from its light is dimmed once the view is drawn.
 //
 // ge:summary A 46 map drawn by its materials on the GPU: a draw a stage, display space, 8 bits
 // ge:keywords material draw material-draw quality-0 classic-picture stage blend pipeline sampler
@@ -67,6 +69,7 @@
 #include <tuple>
 #include <vector>
 
+#include "brush/app/cast_shadows.hpp"
 #include "brush/app/distance_fog.hpp"
 #include "brush/app/material_light.hpp"
 #include "brush/app/material_lines.hpp"
@@ -101,6 +104,10 @@ struct PlacedMesh {
   // 0: in every view; 1: in the frame's own view alone (what the eye itself holds); 2: only
   // through a portal or a mirror (the figure the eye looks out of).
   uint8_t shown = 0;
+  // The body it belongs to, whose meshes stand together in the list: it casts a shadow
+  // (cast_shadows.hpp); 0: it casts none. `light_from`: the unit way to its light, in its own axes.
+  uint32_t cast = 0;
+  float light_from[3] = {0, 0, 1};
   // Played on the GPU (material_morph.hpp): the surface, frames and light the vertex stage
   // blends and lights it by; its own `vertices` are then read only by what the CPU does with
   // it (a shadow), never drawn.
@@ -120,6 +127,7 @@ struct PlacedMesh {
 struct MeshRoom {
   uint32_t meshes = 0, vertices = 0, indices = 0;
   uint32_t lights = 0;
+  bool casts = false;  // a frame may ask for shadows (MaterialView::cast)
 };
 
 // A material drawn in another's place while the map plays (a game's swap of one map texture for
@@ -152,6 +160,9 @@ struct MaterialView {
   // (`MeshRoom::lights`) and given the map (`sight`). A draw over another frame draws none:
   // that frame has its own.
   std::span<const MovingLight> lights;
+  // The shadows its bodies cast (cast_shadows.hpp), on a draw made to (`MeshRoom::casts`). A draw
+  // over another frame casts none: that frame has its own.
+  CastRules cast;
   // The scene's map, asked what each eye may see (brush/map.hpp's `potentially_visible`): the
   // world's surfaces out of sight are not drawn. Null: only the picture's edges leave any out.
   // `areas`: the areas shown (one bit an area; empty: every area).
@@ -271,6 +282,7 @@ struct MaterialDraw {
   LightMemory light_memory;
   std::vector<LightTurn> light_turns[3];  // the sky scene's stays empty
   std::vector<MovingLight> lights;
+  CastShadows cast;
   wgpu::Sampler samplers[2][2];  // [clamped][through its levels]
   wgpu::BindGroupLayout frame_layout, pair_layout;
   wgpu::BindGroup frame_groups[3];  // in step with `frames`

@@ -268,11 +268,13 @@ void stage_run_lights(MaterialDraw& d, const MaterialView& view, const Pass& pas
       call.first = mark;
       call.count = listed;
       call.from = 2;
-      d.calls.push_back(call);
       StageRecord lit = fill_light_pass(m, view.seconds, at, light.radius, light.colour);
       lit.fog.flat = fade_of(d, pass, m, light_state(m, light), false);
-      keep(lit);
-      ++d.light_draws;
+      for (int n = 0; n < light.times && d.staged.size() < d.record_room; ++n) {
+        d.calls.push_back(call);
+        keep(lit);
+        ++d.light_draws;
+      }
     }
   }
 }
@@ -357,6 +359,12 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     return d.pipelines.at(pass.mirrored ? flipped(state) : state);
   };
   const SceneSight sight = sight_of(pass, view);
+  if (view.cast.on && !behind) {
+    const CastView caster{pass.frame, clip, pass.keep, pass.mirrored, &sight};
+    stage_cast_view(d.cast, view.cast, scene,
+                    view.meshes.first(std::min<size_t>(view.meshes.size(), d.mesh_room.meshes)),
+                    caster);
+  }
   // Over another frame every portal's surface is a window first: the one the frame looks
   // through shows that view's picture, the others nothing (their material's stages are then
   // played over black, as over a frame that started cleared). The view's own portal is not in
@@ -661,6 +669,7 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   d.light_draws = 0;
   d.runs_listed = d.runs_hidden = d.faces_hidden = 0;
   d.portal_calls = d.scene_calls = 0;
+  clear_cast_shadows(d.cast);
   d.portal_drawn = -1;
   const SkyScene& far_land = view.distance.scene;
   const bool has_scene = far_land.on && (!d.over || view.scene_clip != nullptr);
@@ -785,11 +794,13 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   d.overdraw = 0;
   d.lines.count = 0;
   d.sheet.count = 0;
+  send_cast_shadows(device, d.cast);
   if (view.show_images > 0) {
     std::vector<std::pair<uint32_t, uint32_t>> sizes;
     sizes.reserve(scene.pictures.size());
     for (const ScenePicture& p : scene.pictures) sizes.emplace_back(p.width, p.height);
     prepare_material_sheet(device, d.sheet, sizes, view.show_images);
+    clear_cast_shadows(d.cast);  // the sheet stands in the frame's place
   }
   if (view.show_tris || view.show_normals || view.measure_overdraw) {
     float rows[4][4];

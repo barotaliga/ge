@@ -415,7 +415,8 @@ size_t records_of_view(const MaterialScene& scene, const MeshRoom& meshes, bool 
     widest_added = std::max(widest_added, records_of(scene.materials[row], over));
   if (widest_added > 0)
     most += std::min<size_t>(scene.runs.size(), kSwappedRunsRoom) * widest_added;
-  // The lights that move: a draw a light a run it reaches, some sixty runs a light.
+  // The lights that move: a draw a light a run it reaches, some sixty runs a light (one laid
+  // twice over takes the room of two).
   if (!over) most += size_t(std::min<uint32_t>(meshes.lights, uint32_t(kMostMovingLights))) * 64;
   if (over) most += scene.portals.size();  // their windows
   return most;
@@ -648,6 +649,8 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
   make_frame_groups(device, d);
   create_material_lines(device, pipelines, d.lines, d.over ? d.over_made.colour : d.colour.format,
                         d.over ? d.over_made.depth : kDepth);
+  if (meshes.casts && !d.over)
+    create_cast_shadows(device, pipelines, d.cast, d.colour.format, kDepth);
   create_material_sheet(device, pipelines, d.sheet, d.over ? d.over_made.colour : d.colour.format,
                         d.over ? d.over_made.depth : kDepth, d.pair_layout);
 }
@@ -739,6 +742,9 @@ void encode_material_draw(gpu::Device& device, MaterialDraw& d, const gpu::Pipel
     wgpu::RenderPassEncoder pass = gpu::begin_render_pass(encoder, desc);
     encode_calls(device, d, pipelines, pass, part.frame, part.from, part.to, d.width, d.height);
     pass.End();
+    if (part.frame != 2)
+      encode_cast_shadows(device, d.cast, pipelines, encoder, uint32_t(part.frame), d.colour,
+                          d.depth_view);
     over = true;
   }
 }

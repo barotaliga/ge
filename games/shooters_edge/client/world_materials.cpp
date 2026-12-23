@@ -760,6 +760,7 @@ void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w, const
     const ThingsDrawn drawn = r.things->frame(frame);
     eye.meshes = drawn.meshes;
     eye.lights = drawn.lights;
+    eye.cast.on = drawn.casts;
     w.over_meshes = drawn.meshes;  // the figures seen through walls read them (materials_bodies)
     w.over_casters = drawn.casters;
     w.begun = true;
