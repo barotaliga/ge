@@ -51,6 +51,11 @@ void end_seat(Q3PovRecorder& r, int slot) {
         continue;  // a spectator: on no side
       client::pov_add_side(f, client::pov_plain(s.name), team_of(n));
     }
+    const int64_t now = r.unix_time ? r.unix_time() : 0;
+    client::pov_add_left(f, r.files.left, seat.started_unix, now);
+    if (size_t(server::kQ3CsPlayers) + size_t(slot) >= cs.size() ||
+        ge::gen3::packet_info_value(cs[size_t(server::kQ3CsPlayers) + size_t(slot)], "t") != "3")
+      client::pov_left(r.files.left, seat.player, team_of(size_t(slot)), now);
   } else {
     client::pov_add_side(f, seat.player, "");
   }

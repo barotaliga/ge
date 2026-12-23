@@ -143,6 +143,8 @@ TEST(each_player_s_file_from_the_server_is_his_own_whole_and_reaches_the_demo_ma
         file = e.path();  // both names are in each file's versus part: match the pov one
     CHECK_MSG(!file.empty(), name);
     if (file.empty()) continue;
+    // The one who went last is named with the other too, not as if he had played alone.
+    CHECK_MSG(file.filename().string().find("1on1") != std::string::npos, file.filename().string());
     const auto mine = blocks(own[i]), theirs = blocks(read_file(file));
     CHECK_MSG(mine.size() > 50, std::to_string(mine.size()));
     size_t same = 0;

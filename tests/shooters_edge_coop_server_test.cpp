@@ -241,6 +241,26 @@ TEST(the_coop_servers_console_takes_its_words) {
   CHECK_MSG(r.g->campaign.server->map_name == "second", r.g->campaign.server->map_name);
 }
 
+TEST(a_coop_server_asked_for_the_remix_says_it_plays_none) {
+  Rig r;
+  if (!r.g) return;
+  const auto told = [&] {
+    std::vector<std::string> lines;
+    se::coop_console_lines(*r.g, lines);
+    size_t n = 0;
+    for (const std::string& l : lines) n += l.find("Classic remix") != std::string::npos ? 1 : 0;
+    return n;
+  };
+  CHECK(told() == 0);
+  gs::ServerConfig c = r.g->settings;
+  c.rules["cr_enabled"] = "1";
+  CHECK_MSG(se::coop_configured(*r.g, c, r.error), r.error);
+  CHECK(told() == 1);
+  c.rules["fraglimit"] = "5";  // another setting moved: said once
+  CHECK_MSG(se::coop_configured(*r.g, c, r.error), r.error);
+  CHECK(told() == 0);
+}
+
 TEST(the_server_table_hands_a_coop_game_to_the_campaign) {
   // Without a game folder holding a single-player program the coop server is refused, naming it.
   gs::ServerConfig c = coop_config();

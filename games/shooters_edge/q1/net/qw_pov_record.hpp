@@ -57,6 +57,7 @@
 #include "shooter/pmove.hpp"
 #include "shooter/server.hpp"
 #include "shooters_edge/client/demo_done.hpp"
+#include "shooters_edge/client/pov_files.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
 #include "shooters_edge/q1/net/qw_svc.hpp"
 
@@ -117,6 +118,7 @@ struct PovRecorder {
   // Each file written, packed as `.ged` beside it for the demo master (ServerGame::recording_done);
   // a file the pack refuses gets its line in `errors`.
   client::DemoDone done;
+  std::vector<client::PovLeft> left;  // who has just gone (client/pov_files.hpp)
 };
 
 // A datagram of `n` bytes the server sent `slot`: `extra` the messages the native node carried

@@ -11,6 +11,7 @@
 // ge:keywords test q2 dm2 demo playback frame delta configstring adapter replay-v2
 // ge:keywords extended-limits protocol-3436 int23
 // ge:skill shooter replay
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -22,6 +23,7 @@
 #include "shooters_edge/q2/client/q2_adapter.hpp"
 #include "shooters_edge/q2/client/q2_demo.hpp"
 #include "shooters_edge/q2/client/q2_demo_dm2.hpp"
+#include "shooters_edge/q2/client/q2_demo_hidden.hpp"
 
 namespace cl = shooters_edge::client;
 
@@ -299,4 +301,42 @@ TEST(the_music_a_q2_server_names_is_a_track_number_or_none) {
   CHECK(cl::q2_music_track("7", -1) == 7);
   CHECK(cl::q2_music_track("ambient", 7) == 7);  // a file's name: not played, the last kept
   CHECK(cl::q2_music_track("100", 3) == 3);
+}
+
+TEST(a_message_of_ours_is_recorded_as_a_comment_and_a_full_block_is_cut_at_its_messages) {
+  // A block as long as the protocol allows (nops, id 6), one of ours (svc 114) in its middle: as
+  // a comment it no longer fits, so what follows opens a second block.
+  std::vector<uint8_t> block(1400, 6);
+  std::vector<cl::DemoSpan> spans;
+  const std::vector<uint8_t> ours = {114, 1, 2, 3};
+  std::copy(ours.begin(), ours.end(), block.begin() + 700);
+  for (uint32_t at = 0; at < block.size();) {
+    const uint32_t size = at == 700 ? 4 : 1;
+    spans.push_back({block[at], at, at + size});
+    at += size;
+  }
+  std::vector<uint8_t> out;
+  cl::q2_shared_block(block, spans, {}, 34, out);
+  int blocks = 0, nops = 0;
+  std::vector<uint8_t> back;
+  for (size_t at = 0; at + 4 <= out.size();) {
+    const size_t len = out[at] | static_cast<size_t>(out[at + 1]) << 8;
+    CHECK(len > 0 && len <= 1400 && at + 4 + len <= out.size());
+    blocks++;
+    for (size_t i = at + 4; i < at + 4 + len; i++) {
+      if (out[i] == 6) {
+        nops++;
+        continue;
+      }
+      CHECK(out[i] == 11);  // a stuffed line
+      const std::string line(reinterpret_cast<const char*>(&out[i + 1]));
+      CHECK_MSG(cl::q2_hidden_bytes(line, back), line);
+      i += line.size() + 1;
+    }
+    at += 4 + len;
+  }
+  CHECK(blocks == 2);
+  CHECK(nops == 1396);
+  CHECK(back == ours);
+  CHECK(!cl::q2_hidden_bytes("precache 3\n", back));
 }

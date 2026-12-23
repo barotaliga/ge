@@ -112,3 +112,52 @@ TEST(the_same_map_gives_the_same_brushes_and_a_map_with_brushes_is_left_alone) {
   CHECK(br::cells_as_brushes(x).brushes == 0u);  // it has brushes now
   CHECK(x.brushes.size() == had);
 }
+
+// A cube 64 units a side hung on the map as one more model, its cells solid.
+uint32_t add_cube(br::Map& m) {
+  br::Leaf inside, outside;
+  inside.contents = -2;
+  outside.contents = -1;
+  m.leaves.push_back(outside);
+  const int32_t open = -int32_t(m.leaves.size());
+  m.leaves.push_back(inside);
+  const int32_t solid = -int32_t(m.leaves.size());
+  br::Model cube;
+  cube.head_node = int32_t(m.nodes.size());
+  for (int side = 0; side < 6; ++side) {
+    const int axis = side / 2;
+    br::Plane p;
+    p.n[axis] = side % 2 == 0 ? 1.0f : -1.0f;
+    p.d = side % 2 == 0 ? 64.0f : 0.0f;
+    p.type = 3;
+    br::Node n;
+    n.plane = uint32_t(m.planes.size());
+    n.child[0] = open;
+    n.child[1] = side == 5 ? solid : int32_t(m.nodes.size()) + 1;
+    m.planes.push_back(p);
+    m.nodes.push_back(n);
+    cube.mins[axis] = 1;
+    cube.maxs[axis] = 63;
+  }
+  m.models.push_back(cube);
+  return uint32_t(m.models.size() - 1);
+}
+
+TEST(a_wall_the_map_lets_everything_through_stops_nothing) {
+  for (const bool illusion : {false, true}) {
+    br::Map m = read(br::Family::v29);
+    const uint32_t cube = add_cube(m);
+    br::Entity e;
+    e.pairs = {{"classname", illusion ? "func_illusionary" : "func_wall"},
+               {"model", "*" + std::to_string(cube)}};
+    m.entities.push_back(e);
+    br::cells_as_brushes(m);
+    br::BrushTracer t(m);
+    const float a[3] = {-100, 32, 32}, b[3] = {200, 32, 32}, in[3] = {32, 32, 32};
+    const br::Trace hit = t.trace(a, b, kMins, kMaxs, br::kCellSolid, cube);
+    CHECK((hit.fraction < 1) == !illusion);
+    CHECK((t.contents(in, cube) == br::kCellSolid) == !illusion);
+    CHECK((br::BrushTracer(m, br::TraceRules::q3).contents(in, cube) != 0) == !illusion);
+    CHECK(m.models[cube].maxs[0] == 64.0f);  // its box is told either way
+  }
+}

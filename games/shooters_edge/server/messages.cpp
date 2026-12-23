@@ -14,6 +14,9 @@ namespace shooters_edge::server {
 
 namespace {
 
+constexpr int kPrintChatLevel = 3;     // a print's highest level: what players say
+constexpr size_t kLongestPart = 4096;  // an unfinished line's most, in bytes
+
 // Truncation toward zero to 32 bits; out of range or NaN is -2147483648 (the VM's rule).
 int32_t trunc_i32(double d) {
   if (!(d > -2147483649.0 && d < 2147483648.0)) return INT32_MIN;
@@ -132,6 +135,20 @@ std::string event_text(const NetEvent& e) {
   if (e.kind == EventKind::aim_bend) s += " onto " + std::to_string(e.ent);
   if (!e.bytes.empty()) s += " " + std::to_string(e.bytes.size()) + " bytes";
   return s;
+}
+
+void console_told(std::string& part, std::string_view text, std::vector<std::string>& out) {
+  part += text;
+  size_t from = 0;
+  for (size_t end; (end = part.find('\n', from)) != std::string::npos; from = end + 1)
+    if (end > from) out.push_back(part.substr(from, end - from) + kToldMark);
+  part.erase(0, from);
+  if (part.size() > kLongestPart) part.clear();  // never finished: not a line
+}
+
+void console_told(std::string& part, const NetEvent& ev, std::vector<std::string>& out) {
+  if (ev.kind != EventKind::print || ev.level >= kPrintChatLevel) return;
+  if (ev.everyone || ev.to == 0xffffffffu) console_told(part, ev.text, out);
 }
 
 }  // namespace shooters_edge::server

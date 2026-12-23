@@ -126,7 +126,11 @@ bool vote_check(void* ctx, std::string_view name, std::string_view value, gs::Vo
                 "pm_speedjump, sv_rjump, speedjump <player> on, aimhelp <player> on...).";
     return false;
   }
-  if (is_endpoint_rule(rule) || cl::is_remix_rule(rule)) {
+  if (cl::is_remix_rule(rule)) {
+    out.error = rule + " is set by the server's owner, so it can't be voted on";
+    return false;
+  }
+  if (is_endpoint_rule(rule)) {
     out.error = rule + " is set when the server starts, so it can't be voted on";
     return false;
   }
@@ -392,7 +396,13 @@ bool move_to(Game& g, const std::string& name, bool match_over, std::string& err
   std::shared_ptr<cl::LoadedMap> map;
   sv::RulesRunner next;
   carry_parms(g);
+  const cl::RemixSettings remix_was = g.remix_run.taken;
+  if (g.host == nullptr)  // the cr_ rules as they stand now
+    if (std::string line = cl::remix_map_starts(g.remix, g.remix_run, g.settings.rules);
+        !line.empty())
+      g.repo_said.push_back(std::move(line));
   if (!open_map(g, name, map, next, error, std::move(supplied), &g.rules)) {
+    g.remix_run.taken = remix_was;  // the map that goes on started with these
     g.failed = error;
     return false;
   }
@@ -406,6 +416,10 @@ bool move_to(Game& g, const std::string& name, bool match_over, std::string& err
   }
   old = {};  // the old rules go before the map they view
   g.map = std::move(map);
+  if (g.host == nullptr) {
+    g.remix_run.on = cl::server_remix_lines(g.remix);
+    g.remix_run.before.clear();  // these rules are new
+  }
   g.changes++;
   g.failed.clear();
   if (g.host != nullptr && g.qw)  // the player joins the next map's rules (sync_host)

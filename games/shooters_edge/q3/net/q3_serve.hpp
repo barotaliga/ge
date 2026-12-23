@@ -85,6 +85,9 @@ struct Q3Serve : ge::gen3::Serve<Q3Serve, Q3EndGame, server::Q3ClientText> {
   std::unique_ptr<server::Q3Game> game;
   server::Q3Collide collide;
   std::vector<int32_t> command_time;  // each slot's last command's server time (-1: none yet)
+  // The seated bots hear what the rules told the players, just before it goes to the clients and is
+  // let go of. Unset: no bots listen.
+  std::function<void()> bots_hear;
 
   // Who an entity is sent to: the game's flag bits, a portal's range, the snapshot's cap.
   static constexpr ge::gen3::PickRules kPick = {

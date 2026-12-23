@@ -34,8 +34,9 @@ bool deathmatch(const Q2Server& s) { return s.cvars.find("deathmatch")->on(); }
 bool coop(const Q2Server& s) { return !deathmatch(s) && s.cvars.find("coop")->on(); }
 
 // The body a level is left with: health cut to its maximum.
-SqBody leaving(const SqBody& b) {
-  SqBody out = b;
+SqBody leaving(const Q2Player& p) {
+  SqBody out = p.body;
+  out.held = p.hand.weapon;
   out.health = std::min(out.health, out.max_health);
   out.mega_until_drain = 0;
   return out;
@@ -102,7 +103,7 @@ void campaign_start(Q2Server& s) {
         Q2Player& p = s.players[i];
         p.carried = s.clients[i].active && p.alive && !deathmatch(s);
         if (!p.carried) continue;
-        p.carry = leaving(p.body);
+        p.carry = leaving(p);
         if (s.next_unit && coop(s)) strip_keys(p.carry);
       }
       break;
@@ -321,6 +322,8 @@ void campaign_body(Q2Server& s, int slot, bool respawn) {
   } else if (coop(s) && p.has_entered) {  // as he entered the level
     p.body = p.entered;
   }
+  // The weapon he left the last level with comes up here, on a co-op respawn too.
+  if (p.body.held >= 0 && sq_holds(p.body, p.body.held)) p.hand.weapon = p.body.held;
   p.carried = false;
   p.health = static_cast<float>(p.body.health);
 }

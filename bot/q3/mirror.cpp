@@ -315,7 +315,8 @@ void Q3ClientMirror::update() {
 
   // The client's own player, run ahead to now.
   if (snap.valid && me >= 0 && me < sv.set.maxclients) {
-    const gc::Q3PlayerState* ps = &snap.player;
+    const gc::Q3PlayerState seen = q3_player_of(st);
+    const gc::Q3PlayerState* ps = &seen;
     const double dt = last_now < 0 ? 0 : std::max(0.0, now - last_now);
     last_now = now;
     sh::Vec3f drawn;

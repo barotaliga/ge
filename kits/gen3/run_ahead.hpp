@@ -12,6 +12,8 @@
 //                              flips when it puts the player somewhere at once)
 //   place_path(e), turn_path(e)   an entity's paths (gen3/path.hpp), for the solids
 //   ready(p)                   the level is there to move in
+//   player_of(stream)          (when it has one) the newest snapshot's player with its numbers
+//                              where the game's move reads them, for a server that sends others
 //   runs_on(player)            a client may run on from this player (not followed, not at an
 //                              intermission)
 //   move(p, end, snap, ps, beside, cmd)   one move run, then what the body touches after it
@@ -313,6 +315,7 @@ bool run_ahead_step(P& p, const End& end, double dt, sh::Vec3f& drawn) {
   }
 
   auto ps = snap.player;
+  if constexpr (requires { G::player_of(end.stream); }) ps = G::player_of(end.stream);
   auto beside = p.answered;
   sh::Vec3f lifted;  // how far a lift stood on has gone on from where the snapshot has it
   if (!p.off && G::ready(p) && G::runs_on(ps)) {

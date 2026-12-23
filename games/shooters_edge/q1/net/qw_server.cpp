@@ -451,6 +451,8 @@ void qw_set_info(QwServer& s, int slot, const std::string& key, const std::strin
 void qw_print_all(QwServer& s, const std::string& text) {
   for (int j = 0; j < sh::kMaxClients; j++)
     if (s.clients[j].state == ConnState::spawned) client_print(s, j, 2, text);
+  if (s.game != nullptr && s.local_print == nullptr)
+    sv::console_told(s.told_part, text, s.game->console);
 }
 
 void qw_shutdown(QwServer& s, const std::string& text) {
@@ -475,7 +477,7 @@ int qw_count(const QwServer& s, ConnState at_least) {
 
 namespace {
 
-std::string quoted(const std::string& s) {
+std::string in_quotes(const std::string& s) {
   std::string q;
   q.reserve(s.size() + 2);
   q += '"';
@@ -517,8 +519,8 @@ std::string status_text(const QwServer& s, int opt) {
                                   fr,
                                   std::to_string(minutes),
                                   std::to_string(c.spectator ? -ping : ping),
-                                  quoted(name),
-                                  quoted(info_get(c.userinfo, "skin")),
+                                  in_quotes(name),
+                                  in_quotes(info_get(c.userinfo, "skin")),
                                   std::to_string(colour("topcolor")),
                                   std::to_string(colour("bottomcolor"))};
     for (size_t k = 0; k < std::size(fields); k++) {
@@ -527,7 +529,7 @@ std::string status_text(const QwServer& s, int opt) {
     }
     if (opt & 16) {
       t += ' ';
-      t += quoted(info_get(c.userinfo, "team"));
+      t += in_quotes(info_get(c.userinfo, "team"));
     }
     if (opt & 64) t += " \"\"";
     if (opt & 128) t += " \"h\"";

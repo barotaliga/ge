@@ -57,6 +57,8 @@ void fight_precache(Q2Server& s) {
   for (int k = 0; k < kSqShotKinds; k++)
     if (sq_shot_flies(k, s.opt.pack, s.worn_arms)) s.missile_models[k] = model(kSqShotModels[k]);
   gibs_precache(s);
+  if (sq_weapon_plays(int(SqWeapon::plasma_beam), s.opt.pack, s.worn_arms))
+    s.beam_lit_model = model(kSqBeamLit);
   const auto add_sound = [&s](const char* name) {
     if (std::find(s.sounds.begin(), s.sounds.end(), name) == s.sounds.end())
       s.sounds.emplace_back(name);

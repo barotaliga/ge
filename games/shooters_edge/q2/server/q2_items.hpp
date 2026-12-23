@@ -96,6 +96,7 @@ struct SqBody {
   double mega_until_drain = 0;  // level time a mega's count-down starts; 0 none
   int selected = 7;  // the selected item as the game's list numbers it (q2_bar.hpp); -1 none
   int cubes = 0;     // in coop, the bits of the power cubes taken (bit n: the level's cube n)
+  int held = -1;  // carried to the next level: the weapon in his hand (`SqWeapon`); -1 the start's
 };
 
 // A fresh body: health 100 of 100, the blaster, the starting carry limits (`pack`'s ammo too).

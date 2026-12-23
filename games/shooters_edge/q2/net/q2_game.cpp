@@ -303,10 +303,24 @@ void net_frame(void* g, int64_t now_us) {
   if (game.login) q2_login_frame(*game.login);
 }
 
-// The broadcast and a player's view (q2_game_tv.hpp): every player's state whole, a frame
-// and a keyframe alike.
-void tv_state(const void* g, std::vector<uint8_t>& out) {
-  q2_tv_state(*static_cast<const Game*>(g)->rules, out);
+// The broadcast (q2_game_tv.hpp): the match as the multiview stream while our own rules play it on
+// the network, then every player's state.
+Q2TvSource tv_source(const Game& game) {
+  Q2TvSource from;
+  if (game.net == nullptr || game.net->game == nullptr) return from;
+  from.wire = &game.net->cfg.wire;
+  for (int i = 0; i < sh::kMaxClients; i++)
+    from.capture.moves[i] = &game.net->game->players[i].move;
+  from.frame = q2_net_frame(*game.net);
+  return from;
+}
+void tv_frame(const void* g, std::vector<uint8_t>& out) {
+  const Game& game = *static_cast<const Game*>(g);
+  q2_tv_frame_out(game.tv, *game.rules, tv_source(game), out);
+}
+void tv_keyframe(const void* g, std::vector<uint8_t>& out) {
+  const Game& game = *static_cast<const Game*>(g);
+  q2_tv_keyframe_out(game.tv, *game.rules, tv_source(game), out);
 }
 
 // A name `dumpents` may write under entdumps/: `\\` as `/`, `.` and `..` parts and stray slashes

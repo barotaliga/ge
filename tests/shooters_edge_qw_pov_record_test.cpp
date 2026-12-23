@@ -291,6 +291,41 @@ TEST(sv_demo_pov_writes_each_player_s_file_into_the_demo_folder_s_pov_folder) {
   std::filesystem::remove_all(root);
 }
 
+TEST(the_last_to_leave_a_duel_is_not_named_as_if_he_played_alone) {
+  cn::QwServer s;
+  cn::qw_pov_set(s, true, "");  // kept in `finished`
+  s.cfg.unix_time = [] { return int64_t{902491200}; };
+  const char* const people[] = {"ann", "bob", "eye"};
+  for (int k = 0; k < 3; k++) {
+    s.clients[k].state = cn::ConnState::connected;
+    s.clients[k].name = people[k];
+    s.clients[k].userid = 9 + k;
+    s.clients[k].spectator = k == 2;
+  }
+  const uint8_t packet[9] = {1, 0, 0, 0, 0, 0, 0, 0, cn::svc::nop};
+  for (int k = 0; k < 3; k++) cn::pov_sent(*s.pov, s, k, packet, sizeof packet);
+  for (const int k : {2, 0, 1}) {  // the server's stop: each gone before the next one's file ends
+    cn::pov_end(*s.pov, s, k);
+    s.clients[k].state = cn::ConnState::free;
+  }
+  const auto& f = s.pov->finished;
+  CHECK(f.size() == 3);
+  CHECK_MSG(f[1].name.find("_ann_vs_bob_") != std::string::npos, f[1].name);
+  CHECK_MSG(f[2].name.find("_bob_vs_ann_") != std::string::npos &&
+                f[2].name.find("1on1_pov-bob.qwd") != std::string::npos,
+            f[2].name);
+  // Another duel an hour later is its own two players'.
+  s.cfg.unix_time = [] { return int64_t{902491200 + 3600}; };
+  for (const int k : {0, 1}) {
+    s.clients[k].state = cn::ConnState::connected;
+    s.clients[k].name = k == 0 ? "cid" : "dan";
+    s.clients[k].userid = 20 + k;
+    cn::pov_sent(*s.pov, s, k, packet, sizeof packet);
+  }
+  cn::pov_end(*s.pov, s, 0);
+  CHECK_MSG(f.back().name.find("_cid_vs_dan_") != std::string::npos, f.back().name);
+}
+
 TEST(each_player_s_file_is_packed_for_the_demo_master_and_answered_once) {
   const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_pov_test_master";
   std::filesystem::remove_all(dir);

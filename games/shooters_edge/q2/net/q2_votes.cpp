@@ -10,12 +10,14 @@
 #include <string_view>
 
 #include "shooters_edge/classic/protocol/info.hpp"
+#include "shooters_edge/client/remix_dedicated.hpp"
 #include "shooters_edge/net/ge_ext.hpp"
 #include "shooters_edge/net/sheet.hpp"
 
 namespace shooters_edge::net {
 
 namespace gs = ge::server;
+namespace cl = shooters_edge::client;
 
 namespace {
 
@@ -87,9 +89,15 @@ bool check(void* ctx, std::string_view name, std::string_view value, gs::VoteChe
     out.value = v.net->clients[slot].name;
     return true;
   }
+  if (cl::is_remix_rule(name)) {
+    out.error = std::string(name) + " is set by the server's owner, so it can't be voted on.";
+    return false;
+  }
   const ge::console::Cvar* c = (*v.rules)->cvars.find(name);
   if (c == nullptr) {
-    out.error = std::string(name) +
+    // The start of a long word is enough: the whole of one filled the asker's message, and the
+    // server dropped him for it.
+    out.error = std::string(name.substr(0, 40)) +
                 " is not a setting of this server. Type \"vote rules\" to see what may be voted "
                 "on (map <name>, kick <player>, fraglimit, timelimit, dmflags, sv_gravity...).";
     return false;

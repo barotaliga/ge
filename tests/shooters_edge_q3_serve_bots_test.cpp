@@ -25,6 +25,7 @@
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_bots.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
+#include "shooters_edge/q3/server/q3_brain_mind.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 #include "temp_dir.hpp"
@@ -245,4 +246,42 @@ TEST(bot_minplayers_fills_the_served_match_around_its_client) {
   CHECK_MSG(bots() == 0, t.printed);
   gs::server_close(t.server);
   ge::test::clear_dir(root);
+}
+
+// What is said on a served match reaches the seated bots' minds before it goes to the clients: a
+// player's line for everyone waits on the mind's console.
+TEST(a_seated_bot_hears_what_is_said_on_a_served_match) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_serve_bots_hear";
+  ge::test::clear_dir(root);
+  write_game(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  c.maxclients = 4;
+  c.rules["sv_protocol"] = "classic";
+  Table t;
+  if (!t.open(c)) return;
+  t.connect();
+  t.run(2);
+  CHECK(t.type("addbot rook 5"));
+  t.run(1);
+  CHECK(t.in_match(1));
+  // The hall has no bot files, so his mind is laid beside the stand-in that walks him.
+  auto brains = std::make_shared<sv::Q3Brains>();
+  brains->game = t.serve().game.get();
+  brains->lib.aas = std::make_unique<sv::Q3Aas>();
+  brains->lib.lib =
+      std::make_unique<sv::Q3BotLib>(ge::gen3::bot_lib(*brains->lib.aas, brains->lib.settings));
+  brains->minds[1] = std::make_unique<sv::Q3Mind>();
+  sv::Q3Mind& mind = *brains->minds[1];
+  mind.client = 1;
+  mind.chat.chat = std::make_shared<ge::gen3::BotChat>();
+  sv::q3_of(detail::q3_dedicated::of(t.server.state).bots.rules)->brains = brains;
+  // Said by a player: chat waits a second or more before a mind reads it.
+  q3_client_command(t.join->end, "say hold the bridge");
+  t.run(0.2);
+  bool heard = false;
+  for (const auto& line : mind.chat.console)
+    heard = heard || line.text.find("hold the bridge") != std::string::npos;
+  CHECK(heard);
 }

@@ -148,11 +148,31 @@ void relay_voice(QwServer& s, int slot, const ClcMsg& m) {
   for (MultiviewRecorder* r : s.streams) mvd_voice(*r, v);
 }
 
+namespace {
+
+// THE REPLY CARRIES THE NUMBER OF THE PACKET IT ANSWERS. A classic client looks up what it asked
+// of a frame (which older frame to be sent the changes since, or a whole one) by the frame's own
+// number, so a reply under any other number is read against the wrong entities. Each packet says
+// anew whether changes will do: silence asks for the whole list. A packet a later one overtook
+// before it was answered is told as choked, not left to look lost.
+void answer_by_number(QwClient& c) {
+  if (c.native_moves) {  // his frames come through the node, numbered on their own
+    c.heard = true;
+    return;
+  }
+  if (c.heard) c.chokecount++;
+  c.delta_byte = -1;
+  c.heard = c.ch.outgoing_sequence <= c.ch.incoming_sequence;  // else it waits to catch up
+  if (c.heard) c.ch.outgoing_sequence = c.ch.incoming_sequence;
+}
+
+}  // namespace
+
 void handle_packet(QwServer& s, int slot, const uint8_t* data, size_t size) {
   QwClient& c = s.clients[slot];
   size_t at = 0;
   if (!channel_process(c.ch, data, size, s.now, at)) return;
-  c.heard = true;
+  answer_by_number(c);
   ServerFrame& acked = c.frames[c.ch.incoming_acknowledged & 63];
   if (acked.sequence == c.ch.incoming_acknowledged && acked.sequence != 0 && acked.sent > 0) {
     const double ping = s.now - acked.sent;

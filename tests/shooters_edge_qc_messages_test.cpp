@@ -160,9 +160,10 @@ TEST(the_prints_and_their_spectator_copies) {
   fx.call(23, {2, "all ", "of ", "you\n"});
   auto ev = fx.events(sv::EventKind::print);
   CHECK(ev.back()->text == "all of you\n" && ev.back()->level == 2 && ev.back()->to == 3u);
+  CHECK(ev.back()->everyone);
   fx.call(24, {ent(p), 1, "just ", "you\n"});
   ev = fx.events(sv::EventKind::print);
-  CHECK(ev.back()->text == "just you\n" && ev.back()->to == 1u);
+  CHECK(ev.back()->text == "just you\n" && ev.back()->to == 1u && !ev.back()->everyone);
   fx.call(24, {ent(0), 1, "nobody\n"});
   CHECK(fx.s->console.back() == "tried to sprint to a non-client");
   fx.call(25, {"to the ", "console"});
@@ -175,6 +176,32 @@ TEST(the_prints_and_their_spectator_copies) {
   sv::set_user_info(*fx.s, spec - 1, "sp", "3");
   fx.call(73, {ent(p), "centre"});
   CHECK(fx.events(sv::EventKind::centerprint).back()->to == 1u);
+}
+
+// A line told to everyone in pieces is one line on the server's console; one player's own print
+// and what players say are not the console's.
+TEST(what_everyone_is_told_is_whole_lines_on_the_servers_console) {
+  std::string part;
+  std::vector<std::string> out;
+  sv::NetEvent ev;
+  ev.everyone = true;
+  ev.level = 1;
+  for (const char* piece : {"ann", " was gibbed by ", "bob's rocket\nbob"}) {
+    ev.text = piece;
+    sv::console_told(part, ev, out);
+  }
+  CHECK(out.size() == 1 && part == "bob");
+  CHECK(out[0] == std::string("ann was gibbed by bob's rocket") + sv::kToldMark);
+  ev.text = " left the game\n\n";
+  sv::console_told(part, ev, out);
+  CHECK(out.size() == 2 && part.empty() && out[1].starts_with("bob left the game"));
+  ev.level = 3;  // chat
+  sv::console_told(part, ev, out);
+  ev.level = 1;
+  ev.everyone = false;
+  ev.to = 1;
+  sv::console_told(part, ev, out);
+  CHECK(out.size() == 2);
 }
 
 // A release that prints keys: the server puts in the words (and each argument's) before a print,

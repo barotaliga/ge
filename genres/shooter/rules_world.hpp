@@ -126,6 +126,8 @@ struct WorldClient {
   std::vector<std::pair<std::string, std::string>> userinfo;  // in the order set
   int ping_ms = 0;
   double entered_at = 0;  // the server's time it connected, s
+  // Deaths by his own `kill` that had him standing again within the call: no frame shows him dead.
+  uint32_t unseen_deaths = 0;
   PlayerNumbers numbers;  // zero while the slot is empty
   // A layout game's last layout program sent this client (the scoreboard, the help computer),
   // drawn over its bar while its stat 13 has bit 1; "" none.

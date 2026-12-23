@@ -39,6 +39,7 @@
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/q1/net/qw_wire.hpp"
+#include "shooters_edge/q2/client/q2_demo_hidden.hpp"
 #include "shooters_edge/q2/client/q2_record.hpp"
 #include "shooters_edge/q2/net/q2_admin.hpp"
 #include "shooters_edge/q2/net/q2_browse.hpp"
@@ -501,12 +502,26 @@ TEST(voice_on_our_server_of_q2_reaches_whom_the_first_games_rules_say) {
   run(*r, 300);
   CHECK(ca.stage == cn::ClientStage::active && cd.stage == cn::ClientStage::active);
   CHECK(ca.voice_on && cb.voice_on && cc.voice_on && !cd.voice_on);
-  int own = 0;  // the talker's own voice in his recording, a block of its own each time
-  for (size_t at = 0, len = 0; at + 4 < level.size(); at += 4 + len) {
-    std::memcpy(&len, &level[at], 4);  // a block's length, little-endian (the hosts are)
-    own += len > 0 && level[at + 4] == cn::kSvcGeVoice;
+  // The talker's recording holds his own voice and the rest of what is ours, all of it hidden in
+  // stuffed comments: not one message another Quake II program does not know.
+  cl::Demo d_rec;
+  std::string error;
+  CHECK_MSG(cl::open_demo(level, d_rec, error), error);
+  std::vector<cl::DemoSpan> spans;
+  d_rec.spans = &spans;
+  int foreign = 0, frames = 0;
+  size_t said = 0;
+  for (cl::DemoRead got = cl::DemoRead::frame; got == cl::DemoRead::frame;) {
+    got = cl::next_q2(d_rec, error);
+    CHECK_MSG(got != cl::DemoRead::error, error);
+    frames += got == cl::DemoRead::frame;
+    for (const cl::DemoSpan& s : spans) foreign += cl::q2_own_message(s.id);
+    said += d_rec.state.voice.size();
+    d_rec.state.voice.clear();
   }
-  CHECK_MSG(own > 0, "the talker's recording kept none of his own voice");
+  CHECK_MSG(frames > 20, std::to_string(frames));
+  CHECK_MSG(foreign == 0, std::to_string(foreign) + " messages of ours in the open");
+  CHECK_MSG(said > 0, "the talker's recording kept none of his own voice");
   const int sa = slot_named(*r, "a");
   CHECK(sa >= 0);
   if (sa < 0) return;

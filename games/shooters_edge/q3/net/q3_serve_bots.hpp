@@ -8,6 +8,8 @@
 // - a bot holds its slot on the server end (`Q3ServerEnd::bots`), so no client is given it;
 // - every level and restart the served match starts lets the bots in again (`Q3Serve::rejoin`),
 //   their nav built again for a new map;
+// - what the rules tell the players the bots hear first (`Q3Serve::bots_hear`): their leader's
+//   orders, a mate's voice line, a player's chat;
 // - `addbot <name> [skill 1-5] [team] [delay] [altname]` reads the roster as the window's server
 //   does, `bot_minplayers` adds and lets go bots every ten seconds of the level, `kick` and
 //   `clientkick` drop a bot as a client, and `status` lists them;

@@ -306,6 +306,32 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
     if (!book) book = ge::classic::content::open_materials(files);
     return &book->book;
   };
+  // An opened model as weapon `w` is held.
+  const auto held_model = [&](const std::string& name, OpenedModel& m, size_t w) {
+    const bool first_family = name.ends_with(".mdl");
+    ge::viewmodel::HeldModel h =
+        ge::classic::held_from_morph(m.morph, first_family ? classic : palette, 0);
+    if (!m.skins.empty() && m.skins[0].width > 0) h.skin.image = std::move(m.skins[0]);
+    h.skin.glow.clear();
+    // Quake II's own model opens on its raise, the gun turned down out of the picture, so the
+    // front of that frame is not its barrel: the tip is found on the first frame of its idle run,
+    // the gun level in the hand.
+    if (const auto idle = static_cast<size_t>(server::kSqWeapons[w].last_fire) + 1;
+        !first_family && idle < h.frames.size()) {
+      std::swap(h.frames[0], h.frames[idle]);
+      ge::viewmodel::find_muzzle(h);  // reads the first frame
+      std::swap(h.frames[0], h.frames[idle]);
+      // Its idle run (the weapon's fidgets at rest), held on its first frame under
+      // r_viewmodel_idle 0 (view/hand.hpp's hold_idle).
+      const int last = server::kSqWeapons[w].last_idle;
+      if (last > static_cast<int>(idle) && static_cast<size_t>(last) < h.frames.size())
+        h.clips.push_back({.name = "idle",
+                           .first = static_cast<int>(idle),
+                           .count = last - static_cast<int>(idle) + 1,
+                           .fps = 10});  // the rules step ten frames a second
+    }
+    return h;
+  };
   int found = 0;
   std::string missing;
   // Another game's rows by their own names: how many the files have, and what they lack. A game
@@ -348,35 +374,20 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
     }
     found++;
     theirs[static_cast<size_t>(server::kSqWeapons[w].arsenal)]++;
-    const bool first_family = name.ends_with(".mdl");
-    ge::viewmodel::HeldModel h =
-        ge::classic::held_from_morph(m.morph, first_family ? classic : palette, 0);
-    if (!m.skins.empty() && m.skins[0].width > 0) h.skin.image = std::move(m.skins[0]);
-    h.skin.glow.clear();
-    // Quake II's own model opens on its raise, the gun turned down out of the picture, so the
-    // front of that frame is not its barrel: the tip is found on the first frame of its idle run,
-    // the gun level in the hand.
-    if (const auto idle = static_cast<size_t>(server::kSqWeapons[w].last_fire) + 1;
-        !first_family && idle < h.frames.size()) {
-      std::swap(h.frames[0], h.frames[idle]);
-      ge::viewmodel::find_muzzle(h);  // reads the first frame
-      std::swap(h.frames[0], h.frames[idle]);
-      // Its idle run (the weapon's fidgets at rest), held on its first frame under
-      // r_viewmodel_idle 0 (view/hand.hpp's hold_idle).
-      const int last = server::kSqWeapons[w].last_idle;
-      if (last > static_cast<int>(idle) && static_cast<size_t>(last) < h.frames.size())
-        h.clips.push_back({.name = "idle",
-                           .first = static_cast<int>(idle),
-                           .count = last - static_cast<int>(idle) + 1,
-                           .fps = 10});  // the rules step ten frames a second
-    }
-    out.push_back(std::move(h));
+    out.push_back(held_model(name, m, w));
   }
   for (size_t a = 1; a < theirs.size(); a++)
     if (theirs[a] > 0) missing += lacking[a];
   if (missing.empty()) {
     for (ge::viewmodel::HeldModel& h : out)
       if (h.frames.empty()) h = out[0];
+    // Past the weapons, the plasma beam's lit model (HandFrame::lit), where the files have it.
+    const auto beam = static_cast<size_t>(server::SqWeapon::plasma_beam);
+    OpenedModel lit;
+    std::string none;
+    if (!worn && open_model(self, files, server::kSqBeamLit, lit, none) &&
+        lit.form == ModelForm::morph)
+      out.push_back(held_model(server::kSqBeamLit, lit, beam));
     return true;
   }
   if (found > 0) why = "the game's files lack held weapons: " + missing;
