@@ -6,7 +6,10 @@
 //
 // ge:summary Tests for the named skies a classic map may stand under
 // ge:keywords test brush sky mood mood_named mood_over mood_for sky-row row_for far-land
+// ge:keywords clouds_open cloud-before-the-sun
 // ge:skill brush testing
+#include <algorithm>
+#include <array>
 #include <set>
 #include <string>
 
@@ -124,6 +127,30 @@ TEST(the_maps_own_sun_turns_a_moods_and_leaves_its_hour) {
   const double up = n.moon_elevation;
   CHECK(ba::sun_at_maps(n, 0, 60));
   CHECK(n.moon_elevation == up && std::abs(n.moon_azimuth - 90) < 1e-9);
+}
+
+TEST(a_cloud_before_the_sun_dims_the_skys_light_and_it_comes_back) {
+  // Twenty minutes under each sky, a look every 5 s.
+  const auto spread = [](const char* mood) {
+    const ba::SkyPick p = ba::mood_over(picked(0.3, 0.3, 0.5, "dm3"), *ba::mood_named(mood));
+    double least = 1, most = 0;
+    int turns = 0;
+    bool dim = false;
+    for (int t = 0; t < 1200; t += 5) {
+      ge::render::FrameView v;
+      ba::dress_sky(v, p, 0, t);
+      const double open = ba::clouds_open(v);
+      least = std::min(least, open), most = std::max(most, open);
+      if (dim ? open > 0.9 : open < 0.7) dim = !dim, ++turns;
+    }
+    return std::array<double, 3>{least, most, double(turns)};
+  };
+  const auto fair = spread("fair");
+  CHECK(fair[0] < 0.7 && fair[0] >= 0.5 && fair[1] > 0.95);
+  CHECK(fair[2] >= 2);
+  // A painted sky has no cloud of its own that drifts: its light holds still.
+  const auto painted = spread("lavender");
+  CHECK(painted[0] == 1 && painted[1] == 1);
 }
 
 TEST(a_row_is_found_by_the_maps_name) {
