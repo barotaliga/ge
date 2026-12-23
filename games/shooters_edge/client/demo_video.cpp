@@ -450,6 +450,7 @@ void demo_fx_step(const DemoState& s, DemoFx& fx, const LoadedMap* map,
   out.q3 = own.q3, out.q3_figures = own.figures, out.q3_skins = own.skins;
   out.material_swaps = own.material_swaps;
   out.distance_fog = own.distance_fog;
+  out.unlit = own.unlit;
 }
 
 std::vector<std::string> demo_figures(const DemoState& s) {
@@ -781,6 +782,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
       fx.q3 = own.q3, fx.q3_figures = own.figures, fx.q3_skins = own.skins;
       fx.material_swaps = own.material_swaps;
       fx.distance_fog = own.distance_fog;
+      fx.unlit = own.unlit;
     }
     fx.xray = o.xray;  // a recording is watched: demo_xray as in the window
     // The fire on a gun the game draws itself in the viewer's hands (Quake III's), as the window's.

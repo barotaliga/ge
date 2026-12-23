@@ -330,6 +330,11 @@ struct Options {
   // r_fullbright: every solid face drawn as its texture is painted, with no light or shade on it
   // (the lightmaps, the lights, the sun and the shadows all left out). Either mode.
   bool fullbright = false;
+  // The map without the light laid on it: every solid face drawn under this one light, the
+  // lightmaps' units (what a white lightmap shows as in the map's game: 1 its texture as painted,
+  // 2 twice as bright), nothing else lighting or shading it; 0 the map's own light. V2; over
+  // `fullbright`. A map's picture by its materials: MaterialView::unlit.
+  double unlit = 0;
   // r_minlight: the light no face falls below, the lightmaps' units, as a soft floor
   // (sqrt(e^2 + m^2)): a dark room comes up to about `minlight`, a lit one keeps its light.
   double minlight = 0.3;
@@ -559,7 +564,8 @@ struct GpuBsp {
   // (Options::teleport_field off), 2 for their field lit by the room (Options::teleport_lit).
   float sky_turn[3][4];
   // The textures' detail: x the mip they are drawn from at the nearest (Options::picmip), y 1 for
-  // the faces as painted (Options::fullbright), zw unused.
+  // 1 the faces as painted (Options::fullbright), 2 under a white lightmap (Options::unlit), zw
+  // unused.
   float detail[4];
   // The classic look's light: its scale (Options::classic_light), the light added to every luxel
   // (Options::classic_lift); z the filtered textures' most taps (Options::anisotropy), w 1 for

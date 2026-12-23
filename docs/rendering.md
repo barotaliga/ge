@@ -132,10 +132,10 @@ PATH (`engine/gpu/native`, M105m), beside Dawn and never instead of it:
 | What | Through Dawn | On the native side path |
 | --- | --- | --- |
 | Ray queries | Traced in compute over our own BVH (`r_raytrace`, M104) | Hardware ray queries as a tier |
-| Mesh shaders, variable rate shading | Compute culling plus indirect draws | Metal's mesh shaders and rasterization rate maps, Vulkan's `VK_EXT_mesh_shader` and fragment shading rate, D3D12's mesh shaders and VRS (M105l) |
-| Async compute | Compute ordered where the GPU would otherwise idle | A compute queue of the native device beside Dawn's (M105j) |
+| Mesh shaders, variable rate shading | Compute culling plus indirect draws | Metal's mesh shaders and rasterization rate maps, Vulkan's `VK_EXT_mesh_shader` and fragment shading rate, D3D12's mesh shaders and VRS (M105l), built and used by no pass: worlds are small and their cost is per pixel |
+| Async compute | Compute ordered where the GPU would otherwise idle | A compute queue of the native device beside Dawn's (M105j), built and used by no pass: the hand-over goes through host memory |
 | Vendor SDKs | The engine's own pacing (`vid_lowlatency`) and upscalers | Reflex and Anti-Lag 2 on the native presenter, DLSS and XeSS on shared textures (M105k) |
-| Frame generation | None | MetalFX's interpolator on Apple; FSR's frame generation on the native presenter (M105i) |
+| Frame generation | The engine's own maker in compute (`render/frame_interp.hpp`, M105i), on any GPU | MetalFX's interpolator on Apple (M105i) |
 | Explicit barriers | Dawn places them | Only at the side path's own hand-offs (the shared fences) |
 
 **What Dawn native adds over the API's core**, each a tier with a path for when it is missing
@@ -2400,6 +2400,18 @@ the frame. The first copies the colour into a shared IOSurface and packs the dep
 four bytes of its float, since an IOSurface holds no depth format) and the motion beside it.
 MetalFX then scales, and the second submit's post pass reads its output. Everywhere else the
 resolve stays.
+
+**Frame generation** (`vid_framegen`, M105i, `render/frame_gen.hpp`) shows a made frame between
+two drawn ones. MetalFX's interpolator makes it where the GPU has one; the engine's own compute
+passes (`render/frame_interp.hpp`) make it on every other GPU, and `frame_gen_maker` says which.
+The engine's maker throws each drawn frame's depth and motion half-way along the motion into cells
+of 2 x 2 pixels, the nearest surface winning. A cell nothing reached takes the surface behind its
+neighbours. Each pixel then reads both frames at its place in them: both where both show its
+surface (by depth), the one that does where the other hides it, so an edge that uncovers the wall
+behind is not doubled. A pixel the 2D painted is told by its colour staying the same while the
+picture under it moved, and is shown where it was. It is only as good as the motion target: a
+material that writes zero motion turns the made frame into a blend of the two. A software adapter
+is refused, and a frame is made only where it pays (`frame_gen_pays`).
 
 **DLSS on NVIDIA GPUs** (M105k, `render/vendor_upscale.hpp`) takes the same place, the same way,
 on the Vulkan side device: the colour copied into a shared RGBA16F image, the depth (reversed-z,
