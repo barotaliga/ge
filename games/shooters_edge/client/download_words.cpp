@@ -48,8 +48,9 @@ DownloadWords download_words(const JoinShown& shown) {
   }
   out.copied = "(" + out.copied + " copied)";
   const auto whole_s = static_cast<int64_t>(shown.for_s);
-  const int64_t rate = whole_s > 0 ? shown.got / whole_s : 0;
-  if (shown.got < kEstimateFrom || rate <= 0) return out;
+  const int64_t came = shown.got - shown.held;  // since it started
+  const int64_t rate = whole_s > 0 ? came / whole_s : 0;
+  if (came < kEstimateFrom || rate <= 0) return out;
   out.rate = readable_size(rate) + "/Sec";
   if (shown.size >= kKilo) {
     // The whole file's time at this pace, less the share of it that came, in whole KB.

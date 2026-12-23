@@ -24,6 +24,7 @@
 #include "assets/pcx.hpp"
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/bsp_fog.hpp"
+#include "brush/app/bsp_living.hpp"
 #include "brush/app/bsp_sky.hpp"
 #include "brush/app/bsp_views.hpp"
 #include "brush/app/draw_data.hpp"
@@ -247,11 +248,14 @@ void make_explosions_late(ge::gpu::Device& d, WorldDraw& f) {
 }
 
 void world_look_step(ge::gpu::Device& d, WorldDraw& f, uint32_t looks) {
-  if (ba::world_looks_made(f.bsp, looks)) return;
+  const bool living = f.models.has_morph && !f.models.living_made &&
+                      (looks & ba::kLooksLiving) != 0;  // the models' pipelines of the living light
+  if (ba::world_looks_made(f.bsp, looks) && !living) return;
   GE_ZONE("load.look");
   const bool in_load = d.loading;
   if (!in_load) ge::gpu::begin_load(d);
   ba::add_world_looks(d, f.pipelines, f.bsp, looks);
+  if (living) add_living_models(d, f.pipelines, f.models, f.bsp, f.layout);
   f.pipelines.finish(d);  // a pipeline that fails is said by the set; the world is then not drawn
   if (!in_load) ge::gpu::end_load(d);
 }
@@ -453,6 +457,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   // r_light_sources 2: the sky's light in real time over the rebaked light, the sun (or the moon)
   // through the sky openings with its shadows, dimmed as the clouds pass.
   if (o.lighting == ba::Lighting::rebaked && f.picture->light_sources >= 2) o.sky_sun = 1;
+  // r_living: the map's own lamps light it once their light is worked out.
+  if (f.has_map)
+    step_living(d, f.living, f.bsp, f.scene, living_look(f.scene.map.family, *f.picture), o);
   if (f.warm_cubes >= 0) {  // warmed up over frames: the first frame's cubes under a budget too
     o.first_all = false;
     o.fresh_cubes = f.warm_cubes;
@@ -552,6 +559,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                 {f.picture->gib_filter, f.picture->dead_body_filter, !f.picture->draw_flame},
                 look::drawn_models(*f.picture, std::span<const Placed>(fx.models)), f.kept_models)
           : std::span<const Placed>(fx.models);
+  // The same with what the game's own things light (a Quake III Arena gun's flash), for the living
+  // light's guests.
+  std::span<const effects::Light> moving = lights;
   if (f.has_map) {
     GE_ZONE("world.bsp");
     // gl_flashblend: the moment's lights glow as discs (prepare_models) and light no wall, door or
@@ -574,6 +584,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         lit = f.lit;
       }
     }
+    const size_t moved = lit.size();
     // r_light_accents: the bright details nearest the eye glow in their colour (light_sources.hpp).
     if (!f.scene.accents.empty() && !(f.picture && f.picture->flash_blend)) {
       if (lit.data() != f.lit.data()) f.lit.assign(lit.begin(), lit.end());
@@ -585,6 +596,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         const double y = std::max({l.colour[0], l.colour[1], l.colour[2]});
         l.colour[0] = l.colour[1] = l.colour[2] = y;
       }
+    moving = lit.first(moved);  // the accents after them are the walls' own
     ba::set_dynamic_lights(
         f.bsp, f.picture && f.picture->flash_blend ? std::span<const effects::Light>() : lit);
     for (size_t k = 0; k < fx.light_styles.size();
@@ -600,7 +612,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     f.caster_boxes.clear();
     if (o.mode != ba::Mode::classic || o.raytrace > 0) {
       const bool self = fx.has_self && (!f.picture || f.picture->draw_entities);
-      shadow_casters(f.models, drawn, self ? &fx.self : nullptr, view, f.casters, f.caster_boxes);
+      if (!o.living)  // the living light's figures shade it themselves (prepare_models)
+        shadow_casters(f.models, drawn, self ? &fx.self : nullptr, view, f.casters, f.caster_boxes);
       // A 46 map's game draws its own figures (world_things.hpp): theirs join.
       if (f.materials && (!f.picture || f.picture->draw_entities))
         materials_casters(*f.materials, view.eye, kCasterReachM, f.casters, f.caster_boxes);
@@ -617,6 +630,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     world_look_step(d, f, ba::looks_for(o, f.scene));
     prepare_tele_view(d, f.tele, f.bsp, f.scene, f.layout, f.skypass, f.staged, view, f.w, f.h, o);
     o.clear_air = ba::air_is_clear(f.staged);
+    ba::stage_bsp_living(f.bsp, view, o);
     ba::prepare_bsp(d, f.bsp, view, o);
     prepare_bsp_tris(d, f, view, o);  // r_showtris: the edges of the cull's set
     if (f.materials) {
@@ -857,7 +871,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                            .roll_hack = f.picture->q2fx.roll_hack,
                            .self = fx.has_self ? fx.self.entity : 0,
                            .view_px = f.h,
-                           .shadows = f.picture->model_shadows,
+                           .shadows = o.living ? 0 : f.picture->model_shadows,
                            .flash_blend = f.picture->flash_blend,
                            .full_lit_once = on.beams,
                            .soft_light = o.mode == ba::Mode::classic && f.picture->software(),
@@ -912,12 +926,30 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                                 .lamps = f.bsp.frame_lights,
                                 .placed = f.scene.lights};
     const bool modern = o.mode != ba::Mode::classic;
+    // The living light (r_living): the moment's lights its guests, every figure lit by its lamps,
+    // and the player's own round the eye there for its shadow alone.
+    begin_living_figures(f.models.in_living, o.living ? f.bsp.living.get() : nullptr, view.time_s);
+    std::span<const Placed> stood = drawn;
+    if (o.living) {
+      seat_guests(f.models.in_living.guests, moving, o.dynamic_strength, o.software_brightest,
+                  view.eye);
+      if (fx.has_self && f.picture->draw_entities &&
+          std::ranges::none_of(drawn,
+                               [&](const Placed& it) { return it.entity == fx.self.entity; })) {
+        f.stood.assign(drawn.begin(), drawn.end());
+        f.stood.push_back(fx.self);
+        f.stood.back().cut = true;
+        f.stood.back().cut_y = kShadowAlone;
+        stood = f.stood;
+      }
+    }
     // The classic look's models have no floor of light, as its walls have none (the games lit a
     // thing in a dark corner as dark as the floor under it).
-    prepare_models(d, f.models, f.scene.map, drawn, view, o.brightness, modern ? o.minlight : 0,
+    prepare_models(d, f.models, f.scene.map, stood, view, o.brightness, modern ? o.minlight : 0,
                    !o.crisp && f.picture->ce.smooth, in_place, lights, o.dynamic_strength,
                    &f.burning, fx.bloodied, f.picture->ce.ragdolls ? &limp : nullptr,
-                   modern ? &way : nullptr);
+                   modern && !o.living ? &way : nullptr);
+    if (o.living) prepare_models_living(d, f.models, f.bsp, f.tele.panel < 0 ? &f.staged : nullptr);
   }
   // Under a lava's or a slime's level the modern look draws the liquid round the eye itself.
   const bool round = f.extras && liquid_round_eye(*f.extras);
@@ -1009,6 +1041,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       gr::encode_sky_tables(f.skypass, f.pipelines, f.rec, e);
     // The areas' fog before the map: its faces, figures and liquids read the volume.
     if (f.area_fog_made) gr::encode_fog(f.area_fog, f.pipelines, f.rec, e, f.frame);
+    if (f.has_map && o.living) {
+      ba::encode_bsp_living(f.bsp, f.pipelines, f.rec, e);
+      encode_models_living(f.models, f.pipelines, f.rec, e, f.frame);
+    }
     if (f.has_map) ba::encode_bsp_probe(f.bsp, f.room, f.pipelines, f.rec, e);
     if (f.materials)
       encode_materials_portal(d, *f.materials, f.bsp, f.pipelines, f.rec, e, f.frame);

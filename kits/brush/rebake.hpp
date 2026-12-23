@@ -28,15 +28,11 @@
 
 #include "bake/bake.hpp"
 #include "brush/map.hpp"
+#include "brush/map_scene.hpp"
 
 namespace ge::brush {
 
-struct RebakeInput {
-  // Each texture's mean colour, linear 0..1, one a Map::textures entry (missing: mid grey).
-  std::vector<std::array<float, 3>> albedo;
-  std::vector<bake::Light> lights;  // engine metres, the lightmap's units (bake/scene.hpp)
-  float sky[3] = {0, 0, 0};         // the open sky's brightness through a sky face
-};
+using RebakeInput = LightInput;  // map_scene.hpp
 
 struct RebakeOptions {
   double luxel_m = 0.25;        // the classic's are 16 map units, 0.4 m

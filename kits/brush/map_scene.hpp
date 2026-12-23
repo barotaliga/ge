@@ -1,0 +1,53 @@
+// A BRUSH MAP AS A LIGHT WORLD: its faces as the triangles, materials and lamps the engine's light
+// solvers read (bake/scene.hpp), in engine metres. Two things are lit from it: the rebaked
+// lightmaps (rebake.hpp) and the living light (living.hpp), so both see the same lava glow, the
+// same lamp panels and the same lamps raised out of the same pools.
+//
+// - Water lets light through and is left out; lava, slime and a teleporter's field stay as faces
+//   that glow up out of their surface, dark from beneath.
+// - A lamp's panel (`Texture::lamp`) glows by its strength; a sky face is the open sky.
+// - A light a map's maker sank in a glowing pool is raised to just over it and widened.
+//
+// ge:summary A brush map's faces, glows and lamps as the light solvers' scene
+// ge:keywords bsp brush map_scene bake scene rebake living-light glow lava lamp-panel pool lights
+// ge:skill brush render
+// ge:test tests/brush_living_test.cpp
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <vector>
+
+#include "bake/scene.hpp"
+#include "brush/map.hpp"
+
+namespace ge::brush {
+
+// What lights a map, beside its faces.
+struct LightInput {
+  // Each texture's mean colour, linear 0..1, one a Map::textures entry (missing: mid grey).
+  std::vector<std::array<float, 3>> albedo;
+  std::vector<bake::Light> lights;  // engine metres, the lightmap's units (bake/scene.hpp)
+  float sky[3] = {0, 0, 0};         // the open sky's brightness through a sky face
+};
+
+struct MapSceneOptions {
+  bool world_only = false;  // the brush models past the first (doors, lifts) left out: they move
+  bool pass_clear = false;  // the faces that let light through (`Texture::clear`) left out
+  // A lamp's panels glow not: their light is among the lights already. And a 38 map's sky faces
+  // that give no light are a dark wall, not the sky.
+  bool dark_panels = false;
+};
+
+struct MapScene {
+  // `positions` is one a Map::vertices entry, `lights` LightInput's in their order; no charts.
+  bake::Scene scene;
+  std::vector<uint32_t> first;    // each surface's first index in `scene.indices`
+  std::vector<uint32_t> surface;  // each triangle's Map::surfaces entry
+  // A byte a surface: 1 a flat face in the scene that takes light (no sky, no liquid, no curve).
+  std::vector<uint8_t> flat;
+};
+
+MapScene map_scene(const Map& map, const LightInput& input, const MapSceneOptions& options = {});
+
+}  // namespace ge::brush

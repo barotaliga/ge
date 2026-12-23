@@ -69,6 +69,7 @@
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
 #include "shooters_edge/client/demo_video.hpp"
+#include "shooters_edge/client/download_box.hpp"
 #include "shooters_edge/client/entity_debug.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -493,6 +494,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     game_menu.draw(overlay, w, h, t);
     con_view.frame(wall);
     cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
+    cl::draw_download_box(overlay, game_menu.art(), remote.coming, picture.classic, w, h);
   }
   // Every frame is drawn, but only one in kBenchShowNs is shown, the rest offscreen in the
   // surface's format: a window's present waits for the display (macOS's compositor hands an

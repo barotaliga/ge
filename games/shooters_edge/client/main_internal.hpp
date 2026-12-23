@@ -82,6 +82,7 @@
 #include "shooters_edge/client/demo_playback.hpp"
 #include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/directed_music.hpp"
+#include "shooters_edge/client/download_box.hpp"
 #include "shooters_edge/client/entity_debug.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -116,6 +117,7 @@
 #include "shooters_edge/client/remix_voice.hpp"
 #include "shooters_edge/client/render_words.hpp"
 #include "shooters_edge/client/room_ear.hpp"
+#include "shooters_edge/client/save_shot.hpp"
 #include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/client/settings.hpp"
@@ -445,6 +447,8 @@ struct MainRun {
   std::unique_ptr<WorldDraw, WorldDrawDeleter>& world;
   ge::capture::Screenshots& shots;
   ge::render::WindowShots& shot_copy;
+  SaveShot& save_shot;  // each save's picture of its moment (save_shot.hpp), and its copy
+  ge::render::ScreenshotCopy& save_copy;
   const float& px_per_unit;
   const double& kDemoSettle;
   int& w;

@@ -1,0 +1,365 @@
+// The guests' seats and the figures' kept light (figures_living.hpp).
+//
+// ge:summary Defines the figures in the living light: seat_guests, living_figure, pose_box
+// ge:keywords r_living living-light figures body-light guests seat_guests living_figure pose_box
+// ge:skill shooter brush
+// ge:test tests/shooters_edge_living_test.cpp
+#include "shooters_edge/client/figures_living.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <utility>
+
+#include "core/quat.hpp"
+#include "prof/zones.hpp"
+
+namespace shooters_edge::client {
+
+namespace gr = ge::render;
+namespace ba = ge::brush::app;
+namespace rl = ge::relight;
+
+namespace {
+
+// bsp.wgsl's kDlightCoreM and kDlightMatchM.
+constexpr double kCoreM = 0.6;
+constexpr double kMatchM = 3;
+// A light given as a share of what a wall holds (DynamicLight::of_wall, how Quake III Arena's own
+// lights are told) is light of its own here: that share of an ordinarily lit wall's.
+// It is a wider glow than a flame's, so a wall beside the gun is not burnt out before the floor is
+// lit.
+constexpr double kPaintedWall = 0.35, kPaintedCoreM = 1.2;
+// A game's light is told in the display's values and was multiplied into the picture there, where
+// a weak channel counts for less than it does as light: its colour's power as light (2.4 on a black
+// wall, less on one that is lit; a pure orange turned a brown floor pink).
+constexpr double kShownPower = 2;
+// No flame is pure: its weakest channel is at least this share of its middle one squared (a yellow
+// one's a third of its red, a deep orange one's little), and a yellow one's green at most this
+// share of its red (an even yellow turned a violet wall olive).
+constexpr double kLeastOfMiddle = 0.5, kFlameGreen = 0.8;
+// The most a coloured light is raised to look as bright as a grey of its brightest channel
+// (bsp.wgsl's kColourLift).
+constexpr double kColourLift = 1.8;
+// A moving light's own size, m: a rocket's flame, a muzzle's.
+constexpr double kGuestRadiusM = 0.08;
+// Two frames' lights this near each other are one light moving, m.
+constexpr double kSameLightM = 2.5;
+// A figure's light is worked out again when it has moved this far (m), and this often (s) besides,
+// for the lamps that were switched and the doors that opened.
+constexpr double kMovedM = 0.2;
+constexpr double kAgainS = 0.7;
+// Moved this far since (m), it was carried there (a teleporter, a new life): the new place's light
+// at once, for the lamps of the old one fading out would leave no room for those it stands by.
+constexpr double kCarriedOffM = 3;
+constexpr double kHeldHalfM = 0.15;  // half a held weapon's height, m
+constexpr double kSunM = 1000;       // how far off a held weapon has the sun stand, m
+// A thing this small this near a guest carries it (a rocket, a fireball): not lit by it, no shadow.
+constexpr float kCarrierM = 0.45f, kCarriedM = 0.25f;
+constexpr size_t kMostKept = 1024;
+
+// relight.wgsl's kRelightDusk, and the share of a lamp's light a round thing takes over the side it
+// lights.
+constexpr double kDusk = 0.06, kRoundShare = 0.5;
+
+// What a frame's vertices take up round the model's own origin.
+struct Extent {
+  std::array<float, 3> middle = {0, 0, 0}, half = {0, 0, 0};
+  float farthest = 0;  // the vertex farthest from the origin
+};
+
+Extent extent_of(std::span<const float> xyz) {
+  Extent e;
+  if (xyz.size() < 3) return e;
+  std::array<float, 3> least = {xyz[0], xyz[1], xyz[2]}, most = least;
+  for (; xyz.size() >= 3; xyz = xyz.subspan(3)) {
+    for (size_t k = 0; k < 3; ++k) {
+      least[k] = std::min(least[k], xyz[k]);
+      most[k] = std::max(most[k], xyz[k]);
+    }
+    e.farthest = std::max(e.farthest, std::hypot(xyz[0], xyz[1], xyz[2]));
+  }
+  for (size_t k = 0; k < 3; ++k) {
+    e.middle[k] = 0.5f * (least[k] + most[k]);
+    e.half[k] = 0.5f * (most[k] - least[k]);
+  }
+  return e;
+}
+
+double brightest(const ge::bake::Light& l) {
+  return std::max({l.colour[0], l.colour[1], l.colour[2]});
+}
+
+double far2(const double a[3], const double b[3]) {
+  double sum = 0;
+  for (int k = 0; k < 3; ++k) sum += (a[k] - b[k]) * (a[k] - b[k]);
+  return sum;
+}
+
+double luminance(const std::array<double, 3>& c) {
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+
+// The colour a game's light has as light (its brightest channel's level kept): a pure one eased
+// at the same luminance, and with `as_grey` raised to be seen as bright as its brightest channel.
+std::array<double, 3> as_light(const double told[3], bool as_grey) {
+  std::array<double, 3> c = {told[0], told[1], told[2]};
+  const double top = std::max({c[0], c[1], c[2]});
+  if (top <= 0) return {0, 0, 0};
+  for (double& v : c) v = std::pow(std::max(v, 0.0) / top, kShownPower);
+  const double was = luminance(c);
+  if (c[2] < c[1] && c[1] <= c[0]) c[1] = std::min(c[1], kFlameGreen * c[0]);
+  const double least = std::min({c[0], c[1], c[2]});
+  const double middle = c[0] + c[1] + c[2] - 1 - least;
+  for (double& v : c) v = std::max(v, kLeastOfMiddle * middle * middle);
+  const double now = luminance(c);
+  const double raised = as_grey ? std::clamp(1 / now, 1.0, kColourLift) : was / now;
+  for (double& v : c) v *= top * raised;
+  return c;
+}
+
+}  // namespace
+
+ge::bake::Light guest_of(const ba::DynamicLight& light, double strength, bool as_grey) {
+  ge::bake::Light out;
+  const double reach = std::max(light.radius, 1e-3);
+  const double core = light.of_wall ? kPaintedCoreM : kCoreM;
+  const double gain = std::max(1 - kMatchM / reach, 0.0) * (kMatchM * kMatchM + core * core) *
+                      strength * light.boost * (light.of_wall ? kPaintedWall : 1);
+  const std::array<double, 3> colour = as_light(light.colour, as_grey);
+  for (size_t k = 0; k < 3; ++k) {
+    out.pos[k] = light.pos[k];
+    out.colour[k] = colour[k] * gain;
+  }
+  out.radius = kGuestRadiusM;
+  out.core = core;
+  out.reach = reach;
+  return out;
+}
+
+void seat_guests(GuestSeats& seats, std::span<const ba::DynamicLight> lights, double strength,
+                 bool as_grey, const double eye[3]) {
+  struct Asked {
+    ge::bake::Light light;
+    int entity;
+    double worth;
+  };
+  std::vector<Asked> asked;
+  for (const ba::DynamicLight& l : lights) {
+    if (l.accent) continue;  // a wall's own glow
+    Asked a{guest_of(l, strength, as_grey), l.entity, 0};
+    const double off = std::max(std::sqrt(far2(a.light.pos, eye)) - a.light.reach, 0.0);
+    a.worth = brightest(a.light) / (1 + off * off);
+    if (a.worth > 0) asked.push_back(a);
+  }
+  std::stable_sort(asked.begin(), asked.end(),
+                   [](const Asked& a, const Asked& b) { return a.worth > b.worth; });
+  if (asked.size() > gr::kRelightGuests) asked.resize(gr::kRelightGuests);
+
+  const GuestSeats before = std::exchange(seats, {});
+  ge::bake::Light none;
+  none.colour[0] = none.colour[1] = none.colour[2] = 0;
+  none.reach = 1e-3;
+  std::vector<uint8_t> taken(gr::kRelightGuests, 0);
+  std::vector<size_t> seat(asked.size(), gr::kRelightGuests);
+  for (size_t i = 0; i < asked.size(); ++i) {
+    double nearest = kSameLightM * kSameLightM;
+    for (size_t s = 0; s < before.lights.size(); ++s) {
+      if (taken[s] != 0 || brightest(before.lights[s]) <= 0) continue;
+      if (asked[i].entity != before.entity[s]) continue;
+      const double d2 = far2(asked[i].light.pos, before.lights[s].pos);
+      if (d2 >= nearest) continue;
+      nearest = d2;
+      seat[i] = s;
+    }
+    if (seat[i] < gr::kRelightGuests) taken[seat[i]] = 1;
+  }
+  size_t last = 0;
+  for (size_t i = 0; i < asked.size(); ++i) {
+    if (seat[i] == gr::kRelightGuests)
+      seat[i] = size_t(std::find(taken.begin(), taken.end(), 0) - taken.begin());
+    taken[seat[i]] = 1;
+    last = std::max(last, seat[i] + 1);
+  }
+  seats.lights.assign(last, none);
+  seats.entity.assign(last, 0);
+  for (size_t i = 0; i < asked.size(); ++i) {
+    seats.lights[seat[i]] = asked[i].light;
+    seats.entity[seat[i]] = asked[i].entity;
+  }
+}
+
+void begin_living_figures(FiguresLiving& f, const ba::BspLiving* world, double time_s) {
+  if (world != f.world) f.kept.clear();  // another map's lamps, or a look that had none
+  f.world = world;
+  f.time_s = time_s;
+  f.figures.clear();
+  ++f.frame;
+  if (world == nullptr) {
+    f.guests = {};
+    return;
+  }
+  if (f.kept.size() > kMostKept)
+    std::erase_if(f.kept, [&](const auto& k) { return k.second.frame + 1 != f.frame; });
+}
+
+int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const float hi[3]) {
+  if (f.world == nullptr) return -1;
+  FiguresLiving::Kept& k = f.kept[entity];
+  if (k.frame == f.frame) return k.figure;
+  const size_t first = f.world->figures.size();
+  if (first + f.figures.size() >= gr::kRelightBodies) {
+    k.frame = f.frame;
+    k.figure = -1;
+    k.worked_s = -1;
+    return -1;
+  }
+  gr::RelightFigure g;
+  double at[3];
+  float size2 = 0;
+  for (int c = 0; c < 3; ++c) {
+    g.centre[c] = 0.5f * (lo[c] + hi[c]);
+    at[c] = g.centre[c];
+    size2 += (hi[c] - lo[c]) * (hi[c] - lo[c]);
+  }
+  g.radius = std::max(0.5f * std::sqrt(size2), 0.05f);
+  const double half = std::max(0.5 * (hi[1] - lo[1]), 0.05);
+  const ge::brush::LivingLight& light = *f.world->light;
+  const size_t still = light.world.scene.lights.size();
+  // The moving lights that reach it.
+  bool reached = false;
+  for (const ge::bake::Light& guest : f.guests.lights) {
+    const double reach = guest.reach + g.radius;
+    reached = reached || (brightest(guest) > 0 && far2(guest.pos, at) < reach * reach);
+  }
+  bool lit_by_guest = false;
+  for (const uint16_t l : k.now.lamp) lit_by_guest |= l != rl::kNoLamp && l >= still;
+  const bool fresh =
+      k.worked_s < 0 || k.frame + 1 != f.frame || far2(k.at, at) > kCarriedOffM * kCarriedOffM;
+  // Each at its own beat, so they do not all fall on one frame.
+  const double beat = kAgainS * (1 + 0.37 * ((entity * 7) % 5) / 5.0);
+  if (fresh || reached || lit_by_guest || far2(k.at, at) > kMovedM * kMovedM ||
+      f.time_s - k.worked_s > beat || f.time_s < k.worked_s) {
+    GE_ZONE("living.body");
+    k.now = rl::light_body(light.field, light.world.scene, light.tree, at, half, f.world->levels,
+                           reached ? std::span<const ge::bake::Light>(f.guests.lights)
+                                   : std::span<const ge::bake::Light>());
+    for (uint16_t& l : k.now.lamp) {
+      if (l == rl::kNoLamp || l < still || l - still >= f.guests.lights.size()) continue;
+      const size_t s = l - still;
+      const float near = kCarriedM + g.radius;
+      if ((f.guests.entity[s] != 0 && f.guests.entity[s] == entity) ||
+          (g.radius < kCarrierM && far2(f.guests.lights[s].pos, at) < near * near))
+        l = rl::kNoLamp;
+    }
+    std::copy_n(at, 3, k.at);
+    k.worked_s = f.time_s;
+    if (fresh) k.shown = k.now;
+  }
+  rl::carry_body(k.shown, k.now, f.world->share);
+  k.frame = f.frame;
+  k.figure = int32_t(first + f.figures.size());
+  g.light = &k.shown;
+  f.figures.push_back(g);
+  return k.figure;
+}
+
+void living_held(FiguresLiving::Kept& kept, const ba::BspLiving& world, const double gun[3],
+                 double time_s, ge::viewmodel::Probe& probe,
+                 std::vector<ge::viewmodel::PointLight>& lamps) {
+  const ge::brush::LivingLight& light = *world.light;
+  const std::span<const ge::bake::Light> all = light.world.scene.lights;
+  const double since = time_s - kept.worked_s;
+  const bool fresh = kept.worked_s < 0 || since < 0 || since > 1 ||
+                     far2(kept.at, gun) > kCarriedOffM * kCarriedOffM;
+  if (fresh || far2(kept.at, gun) > kMovedM * kMovedM || since > kAgainS) {
+    GE_ZONE("living.held");
+    kept.now = rl::light_body(light.field, light.world.scene, light.tree, gun, kHeldHalfM,
+                              world.levels, {});
+    std::copy_n(gun, 3, kept.at);
+    kept.worked_s = time_s;
+    if (fresh) kept.shown = kept.now;
+  }
+  rl::carry_body(kept.shown, kept.now, world.share);
+  const rl::BodyLight& b = kept.shown;
+  const double bright = double{world.relight.settings.bright};
+  double level = 0;  // the light on it, its luminance
+  constexpr double kSeen[3] = {0.2126, 0.7152, 0.0722};
+  const size_t before = lamps.size();
+  for (int k = 0; k < 3; ++k) {
+    float sum = 0;
+    for (const auto& side : b.cube) sum += side[k];
+    probe.ambient[k] = static_cast<float>(sum / 6 * bright);
+    level += kSeen[k] * double{probe.ambient[k]};
+    probe.direct[k] = 0;
+  }
+  for (int s = 0; s < rl::kBodyLamps; ++s) {
+    if (b.lamp[s] == rl::kNoLamp || b.lamp[s] >= all.size()) continue;
+    const ge::bake::Light l = rl::field_lamp(light.field, all, b.lamp[s]);
+    double way[3], far = 0;
+    for (int k = 0; k < 3; ++k) {
+      way[k] = l.kind == ge::bake::LightKind::sun ? -l.dir[k] * kSunM : l.pos[k] - gun[k];
+      far += way[k] * way[k];
+    }
+    far = std::sqrt(std::max(far, 1e-6));
+    double share = (b.seen[s][0] + b.seen[s][1] + b.seen[s][2]) / 3.0 * double{b.gain} * bright;
+    if (b.lamp[s] < world.levels.size()) share *= double{world.levels[b.lamp[s]]};
+    if (l.kind != ge::bake::LightKind::sun) share *= rl::lamp_fall(l, far);
+    if (l.kind == ge::bake::LightKind::spot) {
+      const double c = -(way[0] * l.dir[0] + way[1] * l.dir[1] + way[2] * l.dir[2]) / far;
+      const double span = std::max(l.cone_cos[0] - l.cone_cos[1], 1e-6);
+      const double in = std::clamp((c - l.cone_cos[1]) / span, 0.0, 1.0);
+      share *= in * in * (3 - 2 * in);
+    }
+    ge::viewmodel::PointLight at;
+    for (int k = 0; k < 3; ++k) {
+      at.position[k] = gun[k] + way[k];
+      at.colour[k] = static_cast<float>(l.colour[k] * share);
+      level += kSeen[k] * kRoundShare * double{at.colour[k]};
+    }
+    // As strong at the gun as worked out, whatever the held weapon's own fall-off.
+    at.range_m = static_cast<float>(far * 4);
+    at.radius_m = static_cast<float>(std::max(l.radius, 0.05));
+    at.intensity =
+        1 / std::max(ge::viewmodel::light_falloff(static_cast<float>(far), at.range_m, at.radius_m),
+                     1e-9f);
+    lamps.push_back(at);
+  }
+  // The eye opens in the dark for it as for the walls (relight.wgsl's relight_eye).
+  const float more =
+      static_cast<float>(1 + double{world.relight.settings.dark} * kDusk / (kDusk + level));
+  for (float& c : probe.ambient) c *= more;
+  for (ge::viewmodel::PointLight& at : std::span(lamps).subspan(before))
+    for (float& c : at.colour) c *= more;
+}
+
+void pose_box(const gr::MorphModel& shape, const gr::MorphPose& pose, float lo[3], float hi[3]) {
+  const uint32_t shown = pose.blend < 0.5f ? pose.frame_a : pose.frame_b;
+  // A frame past the shape's own is a body falling limp: the ball it turns in, whichever way.
+  const bool limp = shown >= shape.positions.size();
+  const Extent e =
+      shape.positions.empty() ? Extent{} : extent_of(shape.positions[limp ? 0 : shown]);
+  std::array<float, 3> middle = {0, 0, 0}, half = {e.farthest, e.farthest, e.farthest};
+  if (!limp) {
+    // Each side of its box turned: together they are the box round the turned one.
+    const float* q = pose.rotation;
+    const ge::core::Quat turn = {double{q[0]}, double{q[1]}, double{q[2]}, double{q[3]}};
+    half = {0, 0, 0};
+    for (size_t side = 0; side < 3; ++side) {
+      const ge::core::Vec3 way = ge::core::rotate(
+          turn, {side == 0 ? 1.0 : 0.0, side == 1 ? 1.0 : 0.0, side == 2 ? 1.0 : 0.0});
+      const std::array<double, 3> to = {way.x, way.y, way.z};
+      for (size_t k = 0; k < 3; ++k) {
+        middle[k] += float(to[k]) * e.middle[side];
+        half[k] += float(std::fabs(to[k])) * e.half[side];
+      }
+    }
+  }
+  for (size_t k = 0; k < 3; ++k) {
+    const float at = float(pose.position[k]) + middle[k] * pose.scale;
+    lo[k] = at - half[k] * pose.scale;
+    hi[k] = at + half[k] * pose.scale;
+  }
+}
+
+}  // namespace shooters_edge::client
