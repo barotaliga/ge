@@ -201,7 +201,8 @@ install first, in any case (the two games' own names, with or without a space or
 multiplayer client's names, the bundles' names, Quake II's short name), then any other folder
 that holds a game. Each one's release is told by its packs' sizes (Quake's shareware or
 registered packs, Quake II's demo or full game; any other size is your own copy). They are only
-listed, never played on their own: `games` in the console lists them and `games <n>` loads one,
+listed, never played on their own: `games` in the console lists the games added, then them, and
+`games <n>` loads one,
 which sets `fs_basegame` and its `fs_basedir_<id>`.
 
 **An install's configs, in its own order** (`client/install_configs.hpp`). The bundled client's
