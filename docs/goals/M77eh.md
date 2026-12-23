@@ -1,12 +1,21 @@
-Status: open
-Milestone: **Ping limits and a download rate on every classic server**: two things a server's owner sets on the third generation's kit, for Quake, QuakeWorld and Quake II servers too
-Exit: one setting for the least and one for the most ping a newcomer may have, and one for the rate a client gets while a file goes down to it, read by every classic game's server, off by default; each game's own spelling a synonym; held by a test for each game
-Labs: `se-dedicated`
-Priority: 60
+Status: done
+Milestone: **Ping limits and a download rate any game's server can take**: the engine's half of two things a server's owner sets on the third generation's kit
+Exit: one setting for the least and one for the most ping a newcomer may have, and one for the rate a client gets while a file goes down to it, in `engine/server`, off by default and held by tests; a game has them only when it registers them (M77fy)
+Labs: none (`tests/server_join_ping_test.cpp`, `tests/server_rate_test.cpp`)
 
-A lift row from M77ci. Quake III Arena and the games on its kit have `sv_minping`, `sv_maxping` and
-`sv_download_maxrate` (`kits/gen3/server_settings.hpp`). QuakeWorld's server has its own ping limits
-(`games/shooters_edge/q1/net/qw_endpoint_cfg.cpp`) and Quake II's has none; neither has a rate of its
-own for downloads. The home is `engine/server` (its admission has the seats kept for some, by
-password, already), so the code comes from a session that has read no GPL source, or through the
-clean room (`lift` skill). A classic game's defaults keep its server as it was.
+A lift row from M77ci, built 2026-12-23 by a session that read no GPL source: only this row, M77ci's
+and the docs.
+
+- **The ping** (`engine/server/join_ping.hpp`, rules `kJoinPingRules`): `sv_join_minping` and
+  `sv_join_maxping`. The time from the challenge's answer to the connect, kept as a span, since a
+  client that asked twice may be answering either; refused only when the whole span is out. One on
+  the server's own network, or not measured, is never refused.
+- **The name.** Not `sv_minping` and `sv_maxping`: QuakeWorld's server has both with other meanings
+  (packets held until a ping is reached; a player over it made a spectator), and one name has one
+  meaning. A game whose own words mean the newcomer's limits gives them as synonyms.
+- **The download** (`engine/server/rate.hpp`, `kDownloadRateRules`): `sv_download_maxrate` takes
+  `sv_maxrate`'s place while a file goes down (`download_limits`); the client's own `rate` still
+  holds.
+
+The two rule tables stand apart from `kAdmitRules` and `kRateRules`, so no server has a
+setting its game did not choose. Next: M77fy.

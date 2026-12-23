@@ -1,11 +1,12 @@
 // JOIN A GAME as the engine's modern menu draws it. Every size is a count of grid steps (4 px on
 // a 720 px screen) or a share of the style's type sizes, so the page scales with the frame.
 // Columns are laid out right to left by need, a server's row is one slab, and the bottom
-// carries the selection's facts and roster over the key help.
+// carries the selection's facts and roster over the key help. A game's own filters stand in a row
+// of their own over the columns, each under its number key and clickable.
 //
 // ge:summary JOIN A GAME on screen: counts, sized columns, slabs, what an empty list says, footer
 // ge:keywords server-browser draw-browser column-widths narrow-screen row-colours scroll-range
-// ge:keywords empty-state footer-facts players-line modern-menu-look grid-steps
+// ge:keywords empty-state footer-facts players-line modern-menu-look grid-steps filter-tabs
 // ge:skill net ui
 // ge:test tests/browser_server_browser_test.cpp
 
@@ -42,6 +43,8 @@ struct Paper {
   float wide = static_cast<float>(out.width());
   float high = static_cast<float>(out.height());
 
+  float tabs = 0;  // the height the game's filters take over the columns
+
   float unit() const { return std::min(wide, high) / 720; }
   float steps(float n) const { return n * kStep * unit(); }
   bool upright() const { return high > wide; }
@@ -52,7 +55,7 @@ struct Paper {
   float line() const { return word() * 1.6f; }
   float inner() const { return wide - 2 * edge(); }
   float title_base() const { return edge() + big(); }
-  float heads_base() const { return title_base() + line() * (upright() ? 2.4f : 1.6f); }
+  float heads_base() const { return title_base() + line() * (upright() ? 2.4f : 1.6f) + tabs; }
   float keys_base() const { return high - edge(); }
   float players_base() const { return keys_base() - line() * 1.3f; }
   float facts_base() const { return players_base() - line(); }
@@ -208,6 +211,36 @@ void put_title(const Paper& p, const ServerBrowser& page) {
              Align::right);
 }
 
+// The game's filters in a row, wrapped where they do not fit: the number key, then the filter's
+// name, or what it hides while it hides something. Their boxes go to `into`; the height they took.
+float put_filters(const Paper& p, const ServerBrowser& page, std::vector<LookButton>& into) {
+  const int count = static_cast<int>(page.filters().size());
+  if (count == 0) return 0;
+  const float first = p.heads_base();
+  const float pitch = p.line() * 1.25f;
+  float x = p.edge();
+  float base = first;
+  for (int i = 0; i < count; ++i) {
+    const std::string on = page.filter_words(i);
+    const std::string words =
+        (i < 9 ? std::to_string(i + 1) + "  " : std::string()) +
+        capitals(on.empty() ? page.filters()[static_cast<size_t>(i)].name : on);
+    const std::string shown = cut_to(p.light, p.word(), words, p.inner() - p.steps(4));
+    const float width = p.light.advance(shown, p.word()) + p.steps(4);
+    if (x > p.edge() && x + width > p.edge() + p.inner()) {
+      x = p.edge();
+      base += pitch;
+    }
+    const ui::Rect box{x, base - p.word() * 1.1f, width, p.word() * 1.55f};
+    p.out.rect(box, on.empty() ? p.look.slab : p.look.accent, p.look.radius * p.unit());
+    p.out.text(p.light, p.word(), x + p.steps(2), base, shown,
+               on.empty() ? p.look.text_dim : p.look.text_focus);
+    into.push_back({Press::filter, box, {}, i});
+    x += width + p.steps(2);
+  }
+  return base - first + p.line() * 1.6f;
+}
+
 // Each column's left edge, the first one in from the slab's.
 std::vector<float> column_starts(const Paper& p, const std::vector<Column>& cols) {
   std::vector<float> at(cols.size());
@@ -349,9 +382,10 @@ void ServerBrowser::draw(ui::DrawList& out, const ui::MenuStyle& style) {
   st.row_boxes.clear();
   st.buttons.clear();
   st.faults.clear();
-  const Paper p{out, style};
+  Paper p{out, style};
   out.rect({0, 0, p.wide, p.high}, ui::hex(0x000000, 0.66f));
   put_title(p, *this);
+  p.tabs = put_filters(p, *this, st.buttons);
   const std::vector<Column> cols = lay_columns(p, st.k);
   const std::vector<float> at = column_starts(p, cols);
   put_heads(p, cols, at, st.effective_keys());

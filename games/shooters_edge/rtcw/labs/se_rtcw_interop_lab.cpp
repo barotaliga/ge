@@ -16,7 +16,8 @@
 //               `sight <weapon number>`: the nearest thrown one of that weapon
 //   the way:    `to <x> <y> <z>` walks there in a straight line and stops
 //   `leave`, `join`; `vanish`: no goodbye, he is just gone; `rcon <password> <line>`;
-//   `record <file>`, `recorded`; `where`: his place and state in the transcript
+//   `record <file>`, `recorded`; `where`: his place and state in the transcript;
+//   `seen`: every entity of his newest snapshot there, `resting`: every one the level began with
 //
 // ge:summary Lab: our multiplayer clients on a live server of the game by a script, over UDP,
 // ge:summary with a transcript of what the server says and does (else: not run)
@@ -142,6 +143,8 @@ bool joins(Run& run, size_t who) {
   return true;
 }
 
+void tells_entities(Run& run, size_t who, bool resting);
+
 // One word of the script.
 void does(Run& run, const Line& line) {
   Player& p = run.players[line.who];
@@ -213,12 +216,54 @@ void does(Run& run, const Line& line) {
     run.tell(line.who, "record", cn::remote_record_close(r, run.console, run.now_s));
   } else if (line.word == "where") {
     p.state.clear();
+  } else if (line.word == "seen" || line.word == "resting") {
+    tells_entities(run, line.who, line.word == "resting");
   }
 }
 
 std::string three(const float* v) {
   return to_fixed(double(v[0]), 0) + " " + to_fixed(double(v[1]), 0) + " " +
          to_fixed(double(v[2]), 0);
+}
+
+// An entity in words, what it is drawn and heard by under the names the server gave the numbers.
+std::string as_words(const gc::RtcwEntityState& e, const std::vector<std::string>& strings) {
+  constexpr size_t kModels = 64, kSounds = kModels + 256;
+  constexpr int32_t kBrushModel =
+      0xffffff;  // `solid` of a piece of the map, whose model is its own
+  const auto n = [](int32_t v) { return std::to_string(v); };
+  const auto named = [&](size_t first, int32_t at) {
+    const size_t i = first + size_t(std::max(at, 0));
+    return at > 0 && i < strings.size() && !strings[i].empty() ? strings[i] : n(at);
+  };
+  const bool of_map = e.solid == kBrushModel;
+  return n(e.number) + " type " + n(e.type) + " flags " + n(e.flags) + " model " +
+         (of_map ? "*" + n(e.model) : named(kModels, e.model)) + " model2 " +
+         named(kModels, e.model2) + " at " + three(e.pos.base) + " moves " + n(e.pos.kind) + " " +
+         n(e.pos.duration) + " " + three(e.pos.delta) + " turned " + three(e.apos.base) + " " +
+         n(e.apos.kind) + " " + three(e.apos.delta) + " origin " + three(e.origin) + " / " +
+         three(e.origin2) + " angles " + three(e.angles) + " / " + three(e.angles2) + " others " +
+         n(e.other_entity) + " " + n(e.other_entity2) + " ground " + n(e.ground_entity) +
+         " sound " + named(kSounds, e.loop_sound) + " light " + n(e.constant_light) + " " +
+         n(e.light_intensity) + " frame " + n(e.frame) + " client " + n(e.client) + " solid " +
+         n(e.solid) + " event " + n(e.event) + " " + n(e.event_parm) + " powers " + n(e.powerups) +
+         " weapon " + n(e.weapon) + " anims " + n(e.legs_anim) + " " + n(e.torso_anim) +
+         " density " + n(e.density) + " damage " + n(e.damage_flags) + " team " + n(e.team) +
+         " times " + n(e.time) + " " + n(e.time2) + " " + n(e.effect_times[0]) + " " +
+         n(e.effect_times[1]) + " " + n(e.effect_times[2]);
+}
+
+void tells_entities(Run& run, size_t who, bool resting) {
+  Player& p = run.players[who];
+  if (!half(p).join) return;
+  const auto& stream = half(p).join->end.stream;
+  if (resting) {
+    for (const gc::RtcwEntityState& e : stream.game.baselines)
+      if (e.number != 0) run.tell(who, "resting", as_words(e, stream.game.strings));
+    return;
+  }
+  for (int i = 0; stream.newest.valid && i < stream.newest.entity_count; ++i)
+    run.tell(who, "seen", as_words(stream.entity(stream.newest, i), stream.game.strings));
 }
 
 // What the newest snapshot says of the player, told when it says something else than before.
