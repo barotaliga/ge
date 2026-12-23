@@ -1118,3 +1118,16 @@ that a slime pool fills, the median frame and the liquid's own GPU time in it, m
 That GPU is faster with the acid where the software one is slower. demo2, which hardly shows any slime,
 plays at 252 frames a second against 255.5, its slowest hundredth at 138 against 136; the field's steps
 take 0.003 ms a frame there on average.
+
+The things round the pools are measured each frame on the CPU: a figure within 3 m of a surface has its
+box and its pieces taken off its posed points (`client/figure_boxes.cpp`), for the water's rings and the
+slime. In demo2 that is ten figures a frame, eight of them barrels, items and corpses that had not moved.
+What stands as it stood a frame ago now keeps its box; the rest is posed a point once, not once a
+triangle's corner, and what is upright is measured in one pass fewer. `se-timedemo --demo=demo2
+--stride=1 --cvars="r_quality 5"` on the container, medians over 610 frames, the pictures the same bytes
+and every one of 1,549 boxes the same bits:
+
+| Zone | Before | After |
+| --- | --- | --- |
+| `world.extras` | 0.166 ms | 0.073 ms |
+| the figures' boxes in it | 0.102 ms | about 0.022 ms |
