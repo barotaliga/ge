@@ -30,6 +30,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -183,6 +184,10 @@ void light_pools_by_sun(render::Water& water, const Map& map, LiquidWorld& world
 // the rectangles its tops make: past 80 in a room of pillars (e2m2, base2). A piece left out shows
 // the floor under it bare.
 inline constexpr int kPoolBodies = 128;
+// What is in a water `depth` m deep that has `look`: silt where it is shallower than the rows'
+// `murk_depth`, so ankle-deep water still reads as water; nothing (the look as it is) in any other.
+std::optional<water::Constituents> thin_water(const std::string& look, double depth,
+                                              const LiquidRows& rows);
 // The bodies (at most kPoolBodies of water, the largest), each under its share of
 // `wind` m/s from `from` (rad: the bearing it blows from; the air's sv_wind and sv_wind_dir).
 LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind = 3,

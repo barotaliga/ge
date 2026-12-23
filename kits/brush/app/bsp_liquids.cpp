@@ -386,8 +386,7 @@ void share_pool_light(LiquidWorld& lw) {
   }
 }
 
-// What is in a water `depth` m deep over `look`'s: a pool shallower than `murk_depth` holds a silt
-// that hides its bed as much as `murk_depth` of it would, so ankle-deep water still reads as water.
+// The silt hides the bed as much as `murk_depth` of it would.
 std::optional<water::Constituents> thin_water(const std::string& look, double depth,
                                               const LiquidRows& rows) {
   const water::Constituents* clear = water::find_look(look);

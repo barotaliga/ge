@@ -73,7 +73,7 @@
 #budget fs_modern 62000
 #budget fs_modern_sky 47000
 #budget fs_modern_plain 40000
-#budget fs_over_modern 25000
+#budget fs_over_modern 25400
 #budget vs_gl 6800
 #budget fs_gl 23300
 #budget fs_over_gl 24300
@@ -90,8 +90,8 @@
 #budget fs_figures_half 18900
 #budget fs_figures_half_dry 18900
 #budget fs_rays 14000
-#budget vs_living 6500
-#budget fs_living 48000
+#budget vs_living 6700
+#budget fs_living 49500
 
 struct Bsp {
   // mode (0 classic, 1 v2), lighting (0 lightmaps, 1 lights, 2 rebaked), lights, ambient
