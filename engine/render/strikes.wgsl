@@ -331,6 +331,7 @@ fn fs_mark(in: MarkOut) -> MarkPixel {
   let depth = textureLoad(strike_depth, vec2i(in.position.xy), 0);
   if (depth <= 0.0) {
     discard;
+    return MarkPixel();
   }
   let s = strikes[in.id];
   let uv = in.position.xy * frame.size.zw;
@@ -344,6 +345,7 @@ fn fs_mark(in: MarkOut) -> MarkPixel {
   let slab = min(max(s.radius * 0.5, 0.008 + 0.002 * dist), 0.09 + 0.002 * dist);
   if (abs(up) > slab) {
     discard;
+    return MarkPixel();
   }
   let t = in.axis;
   let b = cross(n, t);
@@ -358,6 +360,7 @@ fn fs_mark(in: MarkOut) -> MarkPixel {
   let apron = select(kStrikeApron, kStrikeBlastApron, burnt > 0.0);
   if (dot(q, q) > apron * apron) {
     discard;
+    return MarkPixel();
   }
   // A pixel's size in the crater's radii; the fine detail goes as it nears the detail's own.
   let nv = max(dot(n, v), 0.12);

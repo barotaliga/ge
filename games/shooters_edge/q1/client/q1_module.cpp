@@ -22,6 +22,14 @@
 
 namespace shooters_edge::client {
 
+namespace {
+
+// QuakeWorld's servers mark whoever has a flag with an effect bit of its colour.
+constexpr CarrierMark kFlags[] = {{.effect = 16, .picture = int(SignArt::red_flag)},
+                                  {.effect = 32, .picture = int(SignArt::blue_flag)}};
+
+}  // namespace
+
 extern const ClientModule q1_client_module;
 const ClientModule q1_client_module{
     .id = "q1",
@@ -41,6 +49,7 @@ const ClientModule q1_client_module{
     .convert_words =
         "a .dem converts to a .mvd, a .qwd or a protocol 15 .dem, a .mvd to a .qwd or a "
         ".dem of one player's view, and a .qwd to a .mvd or a .dem",
+    .carriers = kFlags,
     .preset = &kNquakePreset,
     .campaign = &kQ1CampaignRow};
 

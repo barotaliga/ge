@@ -19,7 +19,7 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   add_q3_orbit(c);
   // Its own HUD while it is loaded (the shell's own is the corners).
   if (c.cvars().find("hud_style") != nullptr)
-    shooters_edge::hud::add_game_look(c.cvars(), "Quake III Arena");
+    shooters_edge::hud::add_game_look(c.cvars(), "Quake III Arena", true);
   if (b.sbar_fill != nullptr) *b.sbar_fill = 0;  // Quake's tiles beside its status bar set aside
   // A line typed in the console with no slash: a command when its first word is one (or an alias
   // or a setting), else said to everyone, as the game says a bare line in a match (con_chat 2;
@@ -40,6 +40,8 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                    .related = "say say_team"});
   if (b.q3fx != nullptr) add_q3_fx_cvars(c.cvars(), *b.q3fx);
   if (b.q3fx != nullptr) ge::classic::add_gen3_map_cvars(c.cvars(), *b.q3fx);
+  // A mark over a flag's carrier, off until asked for; its own signs always show.
+  if (b.overhead != nullptr) ge::classic::add_carrier_cvar(c.cvars(), *b.overhead);
   add_q3_view_cvars(c.cvars());
   // Its music from its packs: `music <file> [loop]` and the level's music line (q3_music.hpp).
   if (b.music != nullptr) add_q3_music(c, *b.music, b.files);

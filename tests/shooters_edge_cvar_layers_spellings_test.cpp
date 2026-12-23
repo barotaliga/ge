@@ -567,6 +567,23 @@ TEST(quake_twos_m_side_is_quakes_sidestep_a_whole_unit_a_count) {
   CHECK(v.find("m_side")->value == "0.8" && w.controls.m_side == 0.8);
 }
 
+TEST(a_game_that_offers_no_signs_shows_none) {
+  // The signs over players' heads are each game's own to offer: Quake has both settings, Quake III
+  // Arena the carrier's alone (its signs always show), and what was on is off where it is not.
+  if (pr::find_game("q3") == nullptr) return;
+  Window w(pr::kGameProfiles[0]);
+  con::Cvars& v = w.console.cvars();
+  ge::classic::SignSwitches on;
+  const cl::GameBindings b{.view = &w.view, .overhead = &on};
+  cl::switch_game_cvars(w.console, w.game, *pr::find_game("q2"), b);
+  CHECK(!on.signs && !on.carriers);
+  w.console.execute("r_player_signs 1");
+  CHECK(on.signs);
+  cl::switch_game_cvars(w.console, w.game, *pr::find_game("q3"), b);
+  CHECK(v.find("r_player_signs") == nullptr && v.find("r_carrier_mark") != nullptr);
+  CHECK(!on.signs && !on.carriers);
+}
+
 TEST(quake_twos_screenshots_are_numbered_quake000_up) {
   // scr_template is the engine's (capture/screenshot.hpp): named by the time unless a game names
   // a template; Quake II's are quakeXXX, spelled gl_screenshot_template.

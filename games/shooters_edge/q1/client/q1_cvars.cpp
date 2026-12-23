@@ -50,6 +50,10 @@ void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b)
   if (b.q2fx != nullptr) *b.q2fx = {};  // Quake II's effect switches set aside
   if (b.q3fx != nullptr) *b.q3fx = {};  // and Quake III Arena's
   if (b.q3fx != nullptr) add_map_cheats(c.cvars(), *b.q3fx);  // over the map's picture
+  if (b.overhead != nullptr) {  // what shows over players' heads, off until asked for
+    ge::classic::add_sign_cvar(c.cvars(), *b.overhead);
+    ge::classic::add_carrier_cvar(c.cvars(), *b.overhead);
+  }
   if (b.controls != nullptr) b.controls->zoom_lens = ge::shooter::kZoomFov;  // its zoom lens too
   if (b.music != nullptr) {  // its ogg_enable, ogg_shuffle and ogg_menu_track set aside
     b.music->enabled = true;

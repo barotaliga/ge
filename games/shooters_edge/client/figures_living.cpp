@@ -1,7 +1,8 @@
 // The guests' seats and the figures' kept light (figures_living.hpp).
 //
-// ge:summary Defines the figures in the living light: seat_guests, living_figure, pose_box
+// ge:summary Defines the figures in the living light: seat_guests, living_figure, living_at
 // ge:keywords r_living living-light figures body-light guests seat_guests living_figure pose_box
+// ge:keywords living_at point-light smoke-light
 // ge:skill shooter brush
 // ge:test tests/shooters_edge_living_test.cpp
 #include "shooters_edge/client/figures_living.hpp"
@@ -48,6 +49,7 @@ constexpr double kSameLightM = 2.5;
 // Moved this far since (m), it was carried there (a teleporter, a new life): the new place's light
 // at once, for the lamps of the old one fading out would leave no room for those it stands by.
 constexpr double kCarriedOffM = 3;
+constexpr double kOffFaceM = 0.06;   // how far off a face its light is asked for, m
 constexpr double kHeldHalfM = 0.15;  // half a held weapon's height, m
 constexpr double kSunM = 1000;       // how far off a held weapon has the sun stand, m
 // A thing this small this near a guest carries it (a rocket, a fireball): not lit by it, no shadow.
@@ -250,6 +252,72 @@ int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const flo
   return k.figure;
 }
 
+namespace {
+
+// Lamp `s` of those `b`, standing at `at`, is lit by: the way to it and how far (m), and the share
+// of its colour it gives a face turned to it there.
+ge::bake::Light lamp_at(const ba::BspLiving& world, const rl::BodyLight& b, int s,
+                        const double at[3], double way[3], double& far, double& share) {
+  const ge::brush::LivingLight& light = *world.light;
+  const ge::bake::Light l = rl::field_lamp(light.field, light.world.scene.lights, b.lamp[s]);
+  far = 0;
+  for (int k = 0; k < 3; ++k) {
+    way[k] = l.kind == ge::bake::LightKind::sun ? -l.dir[k] * kSunM : l.pos[k] - at[k];
+    far += way[k] * way[k];
+  }
+  far = std::sqrt(std::max(far, 1e-6));
+  share = (b.seen[s][0] + b.seen[s][1] + b.seen[s][2]) / 3.0 * double{b.gain} *
+          double{world.relight.settings.bright};
+  if (b.lamp[s] < world.levels.size()) share *= double{world.levels[b.lamp[s]]};
+  if (l.kind != ge::bake::LightKind::sun) share *= rl::lamp_fall(l, far);
+  if (l.kind == ge::bake::LightKind::spot) {
+    const double c = -(way[0] * l.dir[0] + way[1] * l.dir[1] + way[2] * l.dir[2]) / far;
+    const double span = std::max(l.cone_cos[0] - l.cone_cos[1], 1e-6);
+    const double in = std::clamp((c - l.cone_cos[1]) / span, 0.0, 1.0);
+    share *= in * in * (3 - 2 * in);
+  }
+  return l;
+}
+
+// The eye opens in the dark for what is lit `level` as for the walls (relight.wgsl's relight_eye).
+double eye_opens(const ba::BspLiving& world, double level) {
+  return 1 + double{world.relight.settings.dark} * kDusk / (kDusk + level);
+}
+
+}  // namespace
+
+void living_at(const ba::BspLiving& world, const double at[3], const double* normal,
+               float light[3]) {
+  GE_ZONE("living.at");
+  const ge::brush::LivingLight& map = *world.light;
+  double from[3] = {at[0], at[1], at[2]};  // off the face, which would shade its own point
+  if (normal != nullptr)
+    for (int k = 0; k < 3; ++k) from[k] += normal[k] * kOffFaceM;
+  // A puff or a mark is no figure: fewer rays round it, and the lamps too far to be told left out.
+  constexpr rl::BodySpec kSpeck = {.rays = 12, .faint = 0.03};
+  const rl::BodyLight b = rl::light_body(map.field, map.world.scene, map.tree, from, kOffFaceM / 2,
+                                         world.levels, {}, kSpeck);
+  double sum[3] = {0, 0, 0}, level = 0;
+  for (size_t side = 0; side < 6; ++side) {
+    const double turned = normal == nullptr ? 0 : normal[side / 2] * (side % 2 == 0 ? 1 : -1);
+    const double part = normal == nullptr ? 1.0 / 6 : turned > 0 ? turned * turned : 0;
+    for (size_t k = 0; k < 3; ++k)
+      sum[k] += part * double{b.cube[side][k]} * double{world.relight.settings.bright};
+  }
+  for (int s = 0; s < rl::kBodyLamps; ++s) {
+    if (b.lamp[s] == rl::kNoLamp || b.lamp[s] >= map.world.scene.lights.size()) continue;
+    double way[3], far = 0, share = 0;
+    const ge::bake::Light l = lamp_at(world, b, s, from, way, far, share);
+    double face = kRoundShare;
+    if (normal != nullptr)
+      face = std::max((way[0] * normal[0] + way[1] * normal[1] + way[2] * normal[2]) / far, 0.0);
+    for (size_t k = 0; k < 3; ++k) sum[k] += double{l.colour[k]} * share * face;
+  }
+  constexpr double kSeen[3] = {0.2126, 0.7152, 0.0722};
+  for (int k = 0; k < 3; ++k) level += kSeen[k] * sum[k];
+  for (int k = 0; k < 3; ++k) light[k] = static_cast<float>(sum[k] * eye_opens(world, level));
+}
+
 void living_held(FiguresLiving::Kept& kept, const ba::BspLiving& world, const double gun[3],
                  double time_s, ge::viewmodel::Probe& probe,
                  std::vector<ge::viewmodel::PointLight>& lamps) {
@@ -282,22 +350,8 @@ void living_held(FiguresLiving::Kept& kept, const ba::BspLiving& world, const do
   }
   for (int s = 0; s < rl::kBodyLamps; ++s) {
     if (b.lamp[s] == rl::kNoLamp || b.lamp[s] >= all.size()) continue;
-    const ge::bake::Light l = rl::field_lamp(light.field, all, b.lamp[s]);
-    double way[3], far = 0;
-    for (int k = 0; k < 3; ++k) {
-      way[k] = l.kind == ge::bake::LightKind::sun ? -l.dir[k] * kSunM : l.pos[k] - gun[k];
-      far += way[k] * way[k];
-    }
-    far = std::sqrt(std::max(far, 1e-6));
-    double share = (b.seen[s][0] + b.seen[s][1] + b.seen[s][2]) / 3.0 * double{b.gain} * bright;
-    if (b.lamp[s] < world.levels.size()) share *= double{world.levels[b.lamp[s]]};
-    if (l.kind != ge::bake::LightKind::sun) share *= rl::lamp_fall(l, far);
-    if (l.kind == ge::bake::LightKind::spot) {
-      const double c = -(way[0] * l.dir[0] + way[1] * l.dir[1] + way[2] * l.dir[2]) / far;
-      const double span = std::max(l.cone_cos[0] - l.cone_cos[1], 1e-6);
-      const double in = std::clamp((c - l.cone_cos[1]) / span, 0.0, 1.0);
-      share *= in * in * (3 - 2 * in);
-    }
+    double way[3], far = 0, share = 0;
+    const ge::bake::Light l = lamp_at(world, b, s, gun, way, far, share);
     ge::viewmodel::PointLight at;
     for (int k = 0; k < 3; ++k) {
       at.position[k] = gun[k] + way[k];
@@ -312,9 +366,7 @@ void living_held(FiguresLiving::Kept& kept, const ba::BspLiving& world, const do
                      1e-9f);
     lamps.push_back(at);
   }
-  // The eye opens in the dark for it as for the walls (relight.wgsl's relight_eye).
-  const float more =
-      static_cast<float>(1 + double{world.relight.settings.dark} * kDusk / (kDusk + level));
+  const float more = static_cast<float>(eye_opens(world, level));
   for (float& c : probe.ambient) c *= more;
   for (ge::viewmodel::PointLight& at : std::span(lamps).subspan(before))
     for (float& c : at.colour) c *= more;

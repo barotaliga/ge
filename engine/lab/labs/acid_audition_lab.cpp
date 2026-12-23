@@ -105,8 +105,11 @@ void leap(gl::Lab& lab) {
     gw::acid_bed_update(bed, s, in ? std::span(&c, 1) : std::span<const gw::Contact>{}, ear,
                         1.0f / kFps);
     if (t >= next) {
-      gw::play_acid_burst(s, rng, ear, ge::core::range(rng, -3, 3), 0, ge::core::range(rng, 1, 5),
-                          ge::core::range(rng, 0.08, 0.4));
+      // One draw a statement: the order a call's arguments are worked out in is the compiler's.
+      const double radius = ge::core::range(rng, 0.08, 0.4);
+      const double z = ge::core::range(rng, 1, 5);
+      const double x = ge::core::range(rng, -3, 3);
+      gw::play_acid_burst(s, rng, ear, x, 0, z, radius);
       next = t + ge::core::range(rng, 0.5, 1.6);
     }
     const std::vector<float> chunk = render(s, 1.0 / kFps);

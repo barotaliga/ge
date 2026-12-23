@@ -47,7 +47,8 @@ namespace ge::classicenhance {
 // 6: water lets the light through (a pool's floor lit as the room over it), not a solid face.
 // 7: a second light a map, made from the sources the player sees (`<name>.src.gerb`,
 // brush/light_sources.hpp: the fill lights handed to the nearest lamp, sky or glowing pool).
-inline constexpr int kLightmapStageVersion = 7;
+// 8: that light off a lamp let into a wall shines from its niche's mouth.
+inline constexpr int kLightmapStageVersion = 8;
 
 // Each of `map`'s textures' mean colour in linear light: the cache's enhanced albedo
 // (`<cache>/textures/<name>/albedo.png`) where there is one, else the map's own pixels through

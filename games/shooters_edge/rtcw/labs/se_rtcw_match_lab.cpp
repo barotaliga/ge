@@ -149,10 +149,9 @@ std::vector<std::string> ways_of(const br::Map& map, const sv::RtcwGameRules& r,
     }
     out.push_back(line);
   };
-  int32_t shut = 0;
-  for (const sv::RtcwBotCut& c : bots.cut) shut += c.shut ? 1 : 0;
+  const auto shut = std::ranges::count(bots.ground.filled, 1);
   out.push_back("walls that may go: " + std::to_string(bots.walls.size()) + ", areas cut out: " +
-                std::to_string(bots.cut.size()) + ", shut: " + std::to_string(shut));
+                std::to_string(bots.ground.areas.size()) + ", shut: " + std::to_string(shut));
   for (const sv::RtcwGround& g : r.match.grounds)
     if (g.side != 0)
       tell("ground " + g.name + (g.side == 1 ? ", the Axis's" : ", the Allies'"), g.entity);

@@ -217,6 +217,7 @@ void listen_stop(Listen& l) {
   // lines (a player's name before " entered the game") are not taken as read already.
   std::vector<std::string> prints = std::move(l.prints), centres = std::move(l.centres);
   std::vector<int> levels = std::move(l.print_levels);
+  Cinematic film = cinematic_put_away(std::move(l.film));
   close_match(l);  // the rules' views into the maps go before the maps do
   l.campaign_host.reset();
   l.next.reset();
@@ -226,6 +227,7 @@ void listen_stop(Listen& l) {
   l.prints = std::move(prints);
   l.print_levels = std::move(levels);
   l.centres = std::move(centres);
+  l.film = std::move(film);
 }
 
 void listen_farewell(Listen& l, const std::string& reason, bool restart) {

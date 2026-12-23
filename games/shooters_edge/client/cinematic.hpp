@@ -82,6 +82,11 @@ bool film_keys(const ge::console::Console& console);
 bool film_step(Cinematic& c, std::string& ask, const SearchPath& files, ge::audio::Synth& synth,
                bool held, bool paused, bool map_asked, double t);
 
+// What is left of `c` once its game is let go of: nothing shown or waiting, its sounds kept for the
+// next `cinematic_frame` to stop and then free (freed here, the audio thread would read them
+// after).
+Cinematic cinematic_put_away(Cinematic&& c);
+
 // Start the chain `files` ("eou1_.cin", "end.cin+victory.pcx").
 void cinematic_start(Cinematic& c, const std::string& files);
 

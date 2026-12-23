@@ -182,7 +182,7 @@ uint32_t pack_light(const float c[3]) {
   const float most = std::clamp(std::max({c[0], c[1], c[2]}), 0.0f, 65408.0f);
   if (most < 1e-8f) return 0;
   int e = 0;
-  std::frexp(most, &e);
+  static_cast<void>(std::frexp(most, &e));  // only the exponent; MSVC's frexp is [[nodiscard]]
   e = std::max(e, -15);
   float scale = std::ldexp(1.0f, 9 - e);
   if (most * scale + 0.5f >= 512.0f) {

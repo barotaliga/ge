@@ -5,6 +5,8 @@
 // ge:keywords q3 q3-things figure item missile shell barrel wounds r_gore gore-pieces caps
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_q3_things_test.cpp
+#include "shooter/body_boxes.hpp"
+#include "shooter/signs.hpp"
 #include "shooters_edge/q3/client/q3_things_internal.hpp"
 
 #include <bit>
@@ -274,29 +276,51 @@ void Q3Things::add_carried_flags(const ThingsFrame& f, const Q3SceneFigure& fig)
   }
 }
 
-// The one mark over a figure's head: the first that holds of a lost connection, talking, an
-// award just won, and (alive, in a team game) being on the viewer's team. The viewer's own is
-// seen through a mirror or a portal alone.
+// The one mark over a figure's head, by the table every game's signs go by (shooter/signs.hpp):
+// the first that holds of a lost connection, talking, an award just won, and (alive, in a team
+// game) being on the viewer's team. The viewer's own is seen through a mirror or a portal alone.
+// Under r_carrier_mark the banner of a flag he carries hangs there too, below it.
 void Q3Things::add_mark(const ThingsFrame& f, const Q3SceneFigure& fig) {
-  static constexpr int32_t kBits[kMarkCount - 1] = {
-      gc::kQ3EfConnection,     gc::kQ3EfTalk,          gc::kQ3EfAwardImpressive,
-      gc::kQ3EfAwardExcellent, gc::kQ3EfAwardGauntlet, gc::kQ3EfAwardDefend,
-      gc::kQ3EfAwardAssist,    gc::kQ3EfAwardCapture};
-  size_t which = kMarkCount;
-  for (size_t m = 0; m + 1 < kMarkCount && which == kMarkCount; ++m) {
-    if ((fig.marks & kBits[m]) != 0) which = m;
+  namespace sh = ge::shooter;
+  static constexpr sh::SignRule kRules[kMarkCount] = {
+      {gc::kQ3EfConnection, 0},
+      {gc::kQ3EfTalk, 1},
+      {gc::kQ3EfAwardImpressive, 2},
+      {gc::kQ3EfAwardExcellent, 3},
+      {gc::kQ3EfAwardGauntlet, 4},
+      {gc::kQ3EfAwardDefend, 5},
+      {gc::kQ3EfAwardAssist, 6},
+      {gc::kQ3EfAwardCapture, 7},
+      {0, int(kMarkCount) - 1, sh::SignSeen::side, true}};  // a team mate's own
+  const auto hang = [&](int32_t material, float lift, float radius) {
+    if (material < 0 || !fits(shot_size_.times(2))) return;
+    const Vec3f at = fig.origin + Vec3f{0, 0, lift};
+    const bool second = eyes_.through != nullptr;
+    if (!fig.own) add_picture(eyes_.eye, at, radius, material, second ? 1 : 0, 255);
+    if (second) add_picture(*eyes_.through, at, radius, material, 2, 255);
+  };
+  const bool dead = (fig.marks & gc::kQ3EfDead) != 0;
+  float carried = 0;  // the height a carrier's mark takes
+  constexpr int32_t kFlags =
+      1 << gc::kQ3PowerRedFlag | 1 << gc::kQ3PowerBlueFlag | 1 << gc::kQ3PowerNeutralFlag;
+  if (f.picture != nullptr && f.picture->overhead.carriers && !dead && (fig.powers & kFlags) != 0) {
+    const std::span<const gc::Q3Item> table = gc::q3_items(true);
+    const int32_t legs = fig.pose.legs_anim & ~gc::kQ3AnimToggle;
+    const bool low = legs == gc::kQ3LegsWalkCrouched || legs == gc::kQ3LegsIdleCrouched;
+    constexpr sh::SignShape kShape{.radius = 9, .gap = 5};
+    for (size_t row = 1; row < table.size() && row < banners_.size() && carried == 0; ++row) {
+      if (table[row].kind != gc::kQ3ItemTeam || (fig.powers & 1 << table[row].tag) == 0) continue;
+      hang(banners_[row],
+           sh::sign_lift(low ? sh::kQ3Body.crouch_top : sh::kQ3Body.stand_top, kShape),
+           kShape.radius);
+      carried = sh::sign_height(kShape);
+    }
   }
-  if (which == kMarkCount) {
-    const bool friendly = fig.friend_of_viewer && (fig.marks & gc::kQ3EfDead) == 0;
-    if (!friendly || (f.picture != nullptr && !f.picture->q3fx.friend_marks)) return;
-    which = kMarkCount - 1;
-  }
-  if (marks_[which] < 0 || !fits(shot_size_.times(2))) return;
-  Vec3f at = fig.origin;
-  at.z += kMarkLift;
-  const bool second = eyes_.through != nullptr;
-  if (!fig.own) add_picture(eyes_.eye, at, kMarkRadius, marks_[which], second ? 1 : 0, 255);
-  if (second) add_picture(*eyes_.through, at, kMarkRadius, marks_[which], 2, 255);
+  const bool friends = f.picture == nullptr || f.picture->q3fx.friend_marks;
+  const int which = sh::sign_over(
+      kRules,
+      {.marks = uint32_t(fig.marks), .ally = fig.friend_of_viewer && friends, .dead = dead});
+  if (which != sh::kNoSign) hang(marks_[size_t(which)], kMarkLift + carried, kMarkRadius);
 }
 
 void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneItem& item,

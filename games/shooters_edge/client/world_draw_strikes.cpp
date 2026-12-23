@@ -108,6 +108,7 @@ void prepare_world_strikes(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
     make_strikes(d, f);
   }
   if (view.time_s < f.strikes.now_s - kRewindS) gr::clear_strikes(f.strikes);
+  const bool living = lit_living(f);
   for (const RoundHit& hit : fx.strikes) {
     gr::Strike s = hit.strike;
     s.round = &hit.round;
@@ -115,14 +116,16 @@ void prepare_world_strikes(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
       const std::array<float, 3>& c = texture_colour(f, hit.texture);
       for (size_t k = 0; k < 3; ++k) s.wall[k] = c[k];
     }
-    if (s.light[0] < 0) {
+    if (living) {
+      living_light_at(f, s.at, s.normal, s.light);
+    } else if (s.light[0] < 0) {
       const float p[3] = {float(s.at[0] / ge::brush::kUnitM), float(s.at[2] / ge::brush::kUnitM),
                           float(s.at[1] / ge::brush::kUnitM)};
       float rgb[3] = {0.5f, 0.5f, 0.5f};
       if (f.has_map) ge::brush::light_below(f.probe, f.scene.map, p, rgb);
       for (int k = 0; k < 3; ++k) s.light[k] = 2 * rgb[k];
     }
-    as_faces_lit(f, s.wall, s.light);
+    if (!living) as_faces_lit(f, s.wall, s.light);
     lamps_from(f, s.at, s.normal, s.toward);
     gr::add_strike(f.strikes, s);
   }

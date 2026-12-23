@@ -42,6 +42,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <iterator>
 #include <memory>
 #include <span>
@@ -74,6 +75,7 @@
 #include "shooters_edge/client/own_body.hpp"
 #include "shooters_edge/client/ragdoll_rigs.hpp"
 #include "shooters_edge/client/ragdolls.hpp"
+#include "shooters_edge/client/signs.hpp"
 
 namespace shooters_edge::effects {
 struct LightWay;  // effects.hpp
@@ -441,6 +443,7 @@ struct WorldModels {
   // The flare's made frame for a map's own flares (Map::flares, under r_flares), and those flares,
   // one a lamp.
   uint32_t map_flare = ModelKind::kNone;
+  uint32_t signs = ModelKind::kNone;  // the first of the signs' frames (signs.hpp)
   std::vector<ge::brush::LampFlare> lamp_flares;
   double flash_tint = 0;
   // The living light (r_living, figures_living.hpp): the models' pipelines in it, made the first
@@ -448,6 +451,10 @@ struct WorldModels {
   ge::render::MorphLiving living;
   bool living_made = false;
   FiguresLiving in_living;
+  // The living light at `at` (engine m; `normal` the face's, null for what hangs in the air), as
+  // the marks and the blood there take it (world_fx.hpp's FxState::models); false where the map is
+  // lit by its lightmaps. Set when the world is built.
+  std::function<bool(const double at[3], const double* normal, float light[3])> room_light;
   models::LightProbe probe;
   struct Lit {
     sh::Vec3f at;
@@ -519,6 +526,7 @@ struct ModelsRead {
   std::vector<ge::render::SpriteFrame> frames;
   uint32_t glow_disc = ModelKind::kNone;  // the glow disc's frame among them (gl_flashblend)
   uint32_t map_flare = ModelKind::kNone;  // the flare's, for the map's own flares (r_flares)
+  uint32_t signs = ModelKind::kNone;      // the signs' over players' heads, the first (signs.hpp)
   std::vector<ge::brush::LampFlare> lamp_flares;
   uint32_t gore_caps = ModelKind::kNone;  // r_gore's cap model among the morphs (ragdoll_gore.hpp)
   ge::render::TintRamps ramps;
@@ -617,6 +625,8 @@ struct InPlace {
   bool own_light_items = false;
   // The modern look's r_relief: a model whose picture has its surface's lit by its bumps and shine.
   bool relief = false;
+  // The signs over players' heads this frame (signs.hpp).
+  std::span<const SignDraw> signs;
 };
 
 // The modern look's light on a brush item never under the classic look's: `own` (the item map's
