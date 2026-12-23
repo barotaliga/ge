@@ -45,3 +45,4 @@ One folder per topic, `docs/clean-room/<topic>/`, copied unchanged from the cros
 | `shooterbots-way-finding/` | the way search any shooter's bots use (M77df, M77dl) | audited: no resemblance after four comments were reworded |
 | `thrown-fire-and-bolts/` | how thrown fire and seeking lightning look, in the engine (M77cx) | audited: comment wording in two headers and one function's name resembled, reworded and renamed; no resemblance since |
 | `lamp-glows/` | the engine's lamp glows and what hides them (M77cw) | audited: one test resembled, rewritten; no resemblance |
+| `thinning-shades-ripples/` | pieces that thin out, soft shades under bodies and rings round a wader, in the engine (M77cy) | AUDIT |
