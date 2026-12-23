@@ -46,7 +46,7 @@ constexpr wgpu::CullMode kSelfCull = wgpu::CullMode::Back;
 struct GpuModel {
   uint32_t first_vertex, vertex_count, first_index, first_uv;
   uint32_t rect[4];
-  float glow[4];  // the emissive picture's strength
+  float glow[4];  // the emissive picture's strength; how much of the room it reflects
 };
 static_assert(sizeof(GpuModel) == 48, "match morph.wgsl's Model");
 
@@ -500,7 +500,7 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
                 a.uv,
                 {rects[m].x, rects[m].y, rects[m].w, rects[m].h},
                 {models[m].skin.emissive_rgb[0], models[m].skin.emissive_rgb[1],
-                 models[m].skin.emissive_rgb[2], 0}};
+                 models[m].skin.emissive_rgb[2], models[m].skin.reflects}};
     morph.index_counts.push_back(static_cast<uint32_t>(models[m].indices.size()));
   }
   // A buffer past the device's largest storage binding cannot be bound: say so and draw none.

@@ -81,6 +81,9 @@ struct OpenedModel {
   brush::Map brush;      // form brush
   // A full-colour picture with alpha standing in for each of `morph`'s skins (width 0: none).
   std::vector<assets::Image> skins;
+  // Those pictures are the model's own as its game shipped them (a full-colour game's, another
+  // game's palette's), not one a player put beside it: its enhanced copies may stand in for them.
+  bool own_colours = false;
 };
 
 // The map `name`: false with the reason and the next step (a player's words) when the files do

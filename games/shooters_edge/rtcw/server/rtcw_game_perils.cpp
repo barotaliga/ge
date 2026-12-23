@@ -239,7 +239,7 @@ void rtcw_peril_met(RtcwGameRules& r, int32_t slot, int32_t by, RtcwPerilTold wh
       break;
     case RtcwPerilTold::kTesla:
       if (lightning_proof(who_is(r, slot))) return;
-      blow.damage = is_cast(r, by) ? 4 : 8;
+      blow.damage = is_cast(r, by) ? 4 : kRtcwTeslaTakes;
       blow.way = away;
       blow.cause = gc::kRtcwDeathLightning;
       break;

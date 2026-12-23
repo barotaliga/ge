@@ -4,7 +4,8 @@
 // A game begins a strand for a thing in flight, lays its place every frame and ends it when the
 // thing is gone; the smoke lives on by itself. `lay_strand` keeps a node every
 // `StrandLook::spacing_m` whatever the frame rate and one more at the thing itself, so the trail
-// always reaches it; that one node is all a flying thing writes a frame. `draw_strands` draws the
+// always reaches it; that one node is all a flying thing writes a frame. A look that SEEPS
+// (`StrandLook::every_s`) keeps a node a beat instead, moving or not. `draw_strands` draws the
 // nodes young enough to show, found without a walk.
 //
 // `gust` is a blast: smoke laid before it is thrown aside from it, in the shader, whatever strand
@@ -47,10 +48,12 @@ struct Strands {
   struct Flying {
     uint32_t id = 0;  // 0 free
     uint32_t look = 0, seed = 0;
-    uint32_t head = kStrandNone;  // the node at the thing itself, moved every frame
-    uint32_t held = kStrandNone;  // the last one left behind
-    double at[3]{}, t_s = 0;      // of the last one left behind
-    double last_s = 0;
+    uint32_t head = kStrandNone;   // the node at the thing itself, moved every frame
+    uint32_t held = kStrandNone;   // the last one left behind
+    double at[3]{}, t_s = 0;       // of the last one left behind
+    double last_s = 0, last[3]{};  // the last it was laid
+    float pace[3]{};               // m/s: how it moves, evened out over a few frames
+    bool fresh = false;            // laid once: its pace is not known yet
     double along = 0;
   };
   struct Gust {
