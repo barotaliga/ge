@@ -10,3 +10,5 @@ Scoring whole frames against the original hides a small effect under doors, flar
 Its console's `testmodel <file>` stands a model 100 units along the eye's direction, turned by the view's yaw plus 180, so any model of the packs can be staged with no game code; then move the eye with `setpos` to look at it. Name the `.mdc` where the pack holds only that. Take the scripted camera off first (`cameraInterrupt`), and set `r_stencilbits` before the renderer starts.
 
 A test's map made by hand needs a node and a leaf that marks the face, or moving lights find nothing. In WGSL `cast` is a reserved word.
+
+Quake III Arena is staged the same way, as a spectator (`team s`, so no gun or body of your own is in the frame). `set disable_<classname> 1` before the map loads, a line an item class the maps hold, leaves its items out: each casts, and counted as ours missing a shadow (36% where the model's own was 99.8%).
