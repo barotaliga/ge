@@ -19,6 +19,7 @@
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_event_sounds.hpp"
 #include "shooters_edge/rtcw/client/rtcw_gun_voices.hpp"
+#include "shooters_edge/rtcw/client/rtcw_loops_heard.hpp"
 #include "shooters_edge/rtcw/client/rtcw_own_sounds.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
@@ -103,6 +104,7 @@ struct Play final : DemoModuleState {
   RtcwStepTurn step;
   RtcwOwnSounds own_sounds;
   RtcwGunVoices gun_voices;
+  RtcwLoopsHeard loops;
   RtcwMatchCalls calls;
   std::shared_ptr<const RtcwPlayFiles> files;
   RtcwSoundBook sounds;  // the files' book with what was played last
