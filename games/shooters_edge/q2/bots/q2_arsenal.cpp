@@ -215,11 +215,11 @@ Q2Arsenal make_q2(gc::Q2Pack pack, bool ours = false) {
     // second each (a stream fires every frame).
     float refire = u.stream ? 0.1f : 0.1f * static_cast<float>(r.last_fire - r.last_activate);
     auto per_shot = static_cast<float>(r.per_shot);
+    const int bit = 1 << u.weapon;
     if (ours) as_ours(u, refire, per_shot);
-    out.weapons.push_back(make_weapon_row(1 << u.weapon, u.weapon + 1, r.name,
-                                          r.ammo == server::SqAmmo::none ? -1 : q2_ammo(r.ammo),
-                                          per_shot, u.speed, u.aim_dz, u.width, u.range, refire,
-                                          u.stream, u.blast, u.curve, u.worth, u.arms));
+    out.weapons.push_back(make_weapon_row(
+        bit, u.weapon + 1, r.name, r.ammo == server::SqAmmo::none ? -1 : q2_ammo(r.ammo), per_shot,
+        u.speed, u.aim_dz, u.width, u.range, refire, u.stream, u.blast, u.curve, u.worth, u.arms));
     out.weapons.back().aim_slot = u.aim_slot;
     // Its raising frames, the one that finds it up and the one that fires.
     out.weapons.back().raise_s = 0.1f * static_cast<float>(r.last_activate + 2);

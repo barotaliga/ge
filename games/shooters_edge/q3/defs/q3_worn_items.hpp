@@ -61,7 +61,7 @@ struct Q3WornItem {
   int32_t skin = 0;      // the model's picture
   int32_t lift = 0;      // how far its origin stands from where Quake III Arena's would, units
   int32_t most = 0;      // the rounds carried of what it gives (0: the game's own most)
-  int32_t also[2] = {};  // the other weapons' rounds it fills by as many (0: none)
+  int16_t also[2] = {};  // the other weapons' rounds it fills by as many (0: none)
 };
 
 struct Q3WornItems {
@@ -184,7 +184,7 @@ constexpr int32_t kBothLaunchers[2] = {4, 5};  // kQ3GrenadeLauncher, kQ3RocketL
 constexpr int32_t kCellGuns[3] = {6, 8, 9};    // kQ3LightningGun, kQ3PlasmaGun, kQ3Bfg
 // `boxes`: a large one holds two.
 consteval Q3WornItem own_box(std::string_view place, OwnAmmoKind kind, std::string_view name,
-                             int32_t boxes = 1, int32_t also = 0, int32_t third = 0) {
+                             int32_t boxes = 1, int16_t also = 0, int16_t third = 0) {
   return {.class_name = place,
           .amount = own_ammo(kind)->box * boxes,
           .model = name,

@@ -396,6 +396,7 @@ void run(gl::Lab& lab) {
   if (weapons != nullptr) {
     show_pairs(lab, arm_pairs(lab, *weapons, base.empty() ? nullptr : &files, light));
     std::vector<const as::Image*> pictures;
+    pictures.reserve(weapons->sheets.size());
     for (const cl::OwnSheet& sheet : weapons->sheets)
       pictures.push_back(&sheet.picture.whole.image);
     show_pictures(lab, pictures);
@@ -434,6 +435,7 @@ void run(gl::Lab& lab) {
   }
   show_pairs(lab, pairs);
   std::vector<const as::Image*> pictures;
+  pictures.reserve(own->pictures.size());
   for (const auto& picture : own->pictures) pictures.push_back(&picture.whole.image);
   show_pictures(lab, pictures);
 }
