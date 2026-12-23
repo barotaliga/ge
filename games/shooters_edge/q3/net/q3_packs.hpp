@@ -4,7 +4,8 @@
 //
 // ge:summary Quake III Arena's packs: its own packs, its programs, and the shared packs over them
 // ge:keywords q3 packs stock pak0 missionpack qvm q3_stock_pack q3_pack_read_counts q3packgame
-// ge:keywords q3_packs_mounted q3_packs_missing q3_pack_of_zip q3_packs_want_read q3_team_arena_folder
+// ge:keywords q3_packs_mounted q3_packs_missing q3_pack_of_zip q3_packs_want_read
+// ge:keywords q3_team_arena_folder
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_packs_test.cpp
 #pragma once

@@ -22,7 +22,7 @@
 //
 // ge:summary Quake II's game broadcast and watch hooks: every player's state whole each frame
 // ge:keywords tv-frame tv-keyframe broadcast record server-record playback watch-hooks q2
-// ge:keywords player-view q2_player_view q2-game recording Q2Tv q2_tv_frame_out q2_tv_keyframe_out
+// ge:keywords player-view q2_player_view q2-game recording q2_tv_frame_out q2_tv_keyframe_out
 // ge:skill net replay shooter
 // ge:test tests/shooters_edge_q2_record_server_test.cpp
 #pragma once
