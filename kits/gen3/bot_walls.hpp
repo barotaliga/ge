@@ -58,6 +58,7 @@ struct BotWall {
   int32_t entity = 0;          // the game's own number for it
   sh::Vec3f mins, maxs;        // its box where it rests in the way
   std::vector<int32_t> areas;  // the ground it fills there
+  uint32_t opened = 0;         // how often it got out of the way
   bool shut = false;           // that ground is held shut by this wall
 };
 

@@ -28,8 +28,11 @@ namespace sh = ge::shooter;
 
 namespace {
 
-constexpr float kDoorOpens = 1;     // seconds a door takes to get out of the way
-constexpr float kLeaveDoor = 30;    // seconds a door it could not open is left alone
+constexpr float kDoorOpens = 1;    // seconds a door takes to get out of the way
+constexpr float kOpenLate = 1.5f;  // times the walk to where it is opened, and seconds more, until
+constexpr float kOpenSlack = 5;    // a door is taken not to open for it
+constexpr float kLeaveDoor = 30;   // seconds a door it could not open is left alone
+constexpr float kShorter = 0.8f;  // a way through a door is weighed when under this of the open one
 constexpr float kLongSeconds = 20;  // a long goal is kept this long, the walk to the button more
 
 // The match's mover of inline model `model`, or -1.
@@ -116,19 +119,23 @@ bool q3_brain_weigh_items(Q3Brains& br, Q3Mind& m) {
   if (area == 0) return false;
   w.begin();
   std::vector<uint8_t> bars(walls.all.size(), 0);
+  std::vector<float> walk(walls.all.size(), 0);  // to where each is opened
   for (const g3::BotWantedItem& item :
        g3::bot_wanted_items(m.goals, br.lib.items, lib, m.inventory)) {
-    int32_t time = 0, way = 0;
+    int32_t open = 0, time = 0, way = 0;
     sb::GoalOffer offer{.id = item.number, .worth = item.want};
-    if (g3::aas_route(lib.routes, area, &m.origin, item.area, m.allowed, time, way) && time > 0) {
-      if (g3::bot_item_gone_by(m.goals, lib, item.number, time)) continue;
-      offer.seconds = static_cast<float>(time) * 0.01f;
+    if (g3::aas_route(lib.routes, area, &m.origin, item.area, m.allowed, open, way) && open > 0 &&
+        !g3::bot_item_gone_by(m.goals, lib, item.number, open)) {
+      offer.seconds = static_cast<float>(open) * 0.01f;
       w.offer(offer);
-      continue;
     }
+    // As if every door stood open: weighed too when that is the only way or a much shorter one.
+    if (!g3::aas_route(walls.through, area, &m.origin, item.area, m.allowed, time, way)) continue;
+    if (time <= 0 || (open > 0 && static_cast<float>(time) > kShorter * static_cast<float>(open)))
+      continue;
     const int32_t wall =
         g3::bot_wall_on_way(walls, *br.lib.aas, area, m.origin, item.area, m.allowed, time);
-    if (wall < 0 || time <= 0 || g3::bot_item_gone_by(m.goals, lib, item.number, time)) continue;
+    if (wall < 0 || g3::bot_item_gone_by(m.goals, lib, item.number, time)) continue;
     // From the wall on: the whole way less the way to it.
     int32_t to_wall = 0;
     const int32_t at = walls.all[static_cast<size_t>(wall)].areas.front();
@@ -139,21 +146,36 @@ bool q3_brain_weigh_items(Q3Brains& br, Q3Mind& m) {
     bars[static_cast<size_t>(wall)] = 1;
     w.offer(offer);
   }
+  // A door that did not open for it in good time is left alone for a while.
+  Q3MindTricks& t = m.tricks;
+  if (t.opening >= static_cast<int32_t>(walls.all.size())) t.opening = -1;  // another map's
+  if (t.opening >= 0) {
+    if (walls.all[static_cast<size_t>(t.opening)].opened != t.opened) {
+      t.opening = -1;
+    } else if (now > t.open_by) {
+      w.leave_opener(t.opening, now + kLeaveDoor);
+      t.opening = -1;
+    }
+  }
   for (size_t n = 0; n < walls.all.size(); ++n) {
     if (bars[n] == 0) continue;
     const g3::BotWall& wall = walls.all[n];
     const auto id = static_cast<int32_t>(n);
     sb::GoalOpener opener{.id = id, .bar = id, .work = kDoorOpens};
     if (w.opener_left(id, now) || !way_to_open(br, m, wall, opener.seconds)) continue;
+    walk[n] = opener.seconds;
     w.opener(opener);
   }
   const sb::GoalChoice choice = w.choose(now);
   if (!choice || !g3::bot_go_for_item(m.goals, br.lib.items, lib, choice.goal)) return false;
   m.long_until = now + kLongSeconds;
   if (choice.opener >= 0) {
-    // Once each while: a button that does not open the door is not pressed for ever.
-    w.leave_opener(choice.opener, now + kLeaveDoor);
     const g3::BotWall& wall = walls.all[static_cast<size_t>(choice.opener)];
+    if (t.opening != choice.opener) {
+      t.opening = choice.opener;
+      t.opened = wall.opened;
+      t.open_by = now + kOpenLate * walk[static_cast<size_t>(choice.opener)] + kOpenSlack;
+    }
     if (q3_brain_open_for(br, m, wall.entity)) {
       ++br.tricks.opened_for;
       if (!m.openers.empty())

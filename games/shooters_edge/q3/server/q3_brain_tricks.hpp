@@ -61,6 +61,9 @@ struct Q3SharedTricks {
 struct Q3MindTricks {
   ge::shooterbots::GoalWeigher goals{
       {.settle = 0, .hold = 0}};  // as the library weighs: want over way
+  int32_t opening = -1;           // the wall it set off to open last, by its number
+  uint32_t opened = 0;            // how often that had opened by then
+  float open_by = 0;              // when it should have opened again
   ge::shooterbots::HeldUp held;
   ge::shooterbots::ThrowPick lob;
   float lob_at = 0;  // when the next is looked for

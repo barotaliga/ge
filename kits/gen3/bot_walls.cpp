@@ -59,6 +59,7 @@ void hold(BotWalls& w, AasRoutes& routes, BotWall& wall, bool shut) {
   }
   wall.shut = shut;
   (shut ? w.shuts : w.opens) += 1;
+  if (!shut) ++wall.opened;
 }
 
 }  // namespace
@@ -88,12 +89,13 @@ int32_t bot_walls_add(BotWalls& walls, const Aas& aas, int32_t entity, int32_t m
     return model > 0 && (contents & mover) != 0 &&
            ((contents >> kAasModelShift) & number) == number;
   };
+  const bool known = std::any_of(met.begin(), met.end(), [&](int32_t a) { return marked(a); });
+  // What lies wholly in the wall's place is shut whatever its mark says: another wall that this
+  // match leaves out may stand there too, and its mark is the one the ground was given.
+  const float over = known ? kInset : kOver;
   for (const int32_t a : met)
-    if (walks(aas, a) && marked(a)) wall.areas.push_back(a);
-  if (wall.areas.empty())
-    for (const int32_t a : met)
-      if (walks(aas, a) && inside(aas.areas[static_cast<size_t>(a)], reach, kOver))
-        wall.areas.push_back(a);
+    if (walks(aas, a) && (marked(a) || inside(aas.areas[static_cast<size_t>(a)], reach, over)))
+      wall.areas.push_back(a);
   if (wall.areas.empty()) return -1;
   walls.all.push_back(std::move(wall));
   return static_cast<int32_t>(walls.all.size()) - 1;
@@ -169,14 +171,31 @@ int32_t bot_wall_on_way(BotWalls& walls, const Aas& aas, int32_t area, sh::Vec3f
     }
     return -1;
   };
+  // The way on from `area`: by what is left beyond each way out of it, as a bot under way picks
+  // one, since the answer for a whole route names no way in an area two clusters share.
+  const auto next = [&]() {
+    const AasAreaSettings& s = aas.settings[static_cast<size_t>(area)];
+    int32_t best = -1, soonest = 0;
+    for (int32_t n = s.first_way; n < s.first_way + s.way_count; ++n) {
+      const AasWay& w = aas.ways[static_cast<size_t>(n)];
+      int32_t left = 0, unused = 0;
+      if ((tfl_of(travel_of(w)) & ~allowed) != 0) continue;
+      if (!aas_route(walls.through, w.area, &w.end, goal, allowed, left, unused)) continue;
+      left += w.time + aas_area_time(aas, area, origin, w.start);
+      if (best >= 0 && left >= soonest) continue;
+      best = n;
+      soonest = left;
+    }
+    return best;
+  };
   // The ground underfoot is not in the way: a bot in the doorway is past the wall.
-  for (int32_t step = 0; step < kMostSteps && area != goal && way > 0; ++step) {
+  for (int32_t step = 0; step < kMostSteps && area != goal; ++step) {
+    way = next();
+    if (way < 0) return -1;
     const AasWay& w = aas.ways[static_cast<size_t>(way)];
     if (walls.held[static_cast<size_t>(w.area)] > 0) return shut_wall(w.area);
     area = w.area;
     origin = w.end;
-    int32_t left = 0;
-    if (!aas_route(walls.through, area, &origin, goal, allowed, left, way)) return -1;
   }
   return -1;
 }
