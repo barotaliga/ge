@@ -224,6 +224,7 @@ std::span<const gs::GameRule> all_rules() {
          {std::span<const gs::GameRule>(gs::kRateRules),
           std::span<const gs::GameRule>(gs::kAdmitRules),
           std::span<const gs::GameRule>(gs::kIdleRules),
+          std::span<const gs::GameRule>(gs::kTalkRules),
           std::span<const gs::GameRule>(gs::kSkewRules),
           std::span<const gs::GameRule>(gs::kNameRules),
           std::span<const gs::GameRule>(gs::kLimitRules),

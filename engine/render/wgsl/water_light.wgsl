@@ -10,6 +10,8 @@
 // over the slopes the pixel cannot resolve) and each lamp's; a body's glow; and foam, a white lit
 // face over it all by its share.
 
+#include "render/wgsl/clouded_sky.wgsl"
+
 // The room round a roofed pool as SEEN (its walls, where nothing better is mirrored): its light
 // on a face of a wall's albedo, not on a white one.
 const kRoomAlbedo = 0.3;
@@ -255,7 +257,7 @@ fn shade_water_lit(n: vec3f, rel: vec3f, xz: vec2f, position: vec3f, level: f32,
     // Under a roof what the march missed is still the room: what a glance finds of it.
     walls = glance_room(rel, r, cos_v, walls);
   }
-  let sky = mix(mix(walls, sky_luminance(r), open), mirrored.rgb, mirrored.a);
+  let sky = mix(mix(walls, clouded_sky(r), open), mirrored.rgb, mirrored.a);
 
   // Into the water: the scene behind the surface, bent by the normal.
   let size = vec2i(frame.size.xy);

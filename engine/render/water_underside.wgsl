@@ -152,7 +152,7 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
     if (dot(tout, tout) < 1e-6) {
       tout = normalize(tin - top * dot(tin, top) + top * 0.02);
     }
-    let sky = mix(walls, sky_luminance(normalize(vec3f(tout.x, max(tout.y, 0.01), tout.z))), open);
+    let sky = mix(walls, clouded_sky(normalize(vec3f(tout.x, max(tout.y, 0.01), tout.z))), open);
     if (body.view.y > 0.5) {
       // The game's view up, its camera on the top straight over the eye (water_below.wgsl's read).
       var up_ray = tout;

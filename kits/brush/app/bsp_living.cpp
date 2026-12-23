@@ -15,6 +15,7 @@
 #include <string_view>
 
 #include "brush/app/bsp_draw_internal.hpp"
+#include "brush/app/bsp_views.hpp"
 #include "prof/zones.hpp"
 #include "shader/features.hpp"
 #include "shader/reach.hpp"
@@ -391,7 +392,7 @@ void encode_bsp_living(const BspDraw& d, const gpu::PipelineSet& pipelines, r::F
 }
 
 void draw_living_faces(const BspDraw& d, const gpu::PipelineSet& pipelines,
-                       wgpu::RenderPassEncoder& pass, bool culled) {
+                       wgpu::RenderPassEncoder& pass, bool culled, const BspShare* share) {
   if (d.range[kSolid][1] == 0) return;
   const BspLiving& l = *d.living;
   pass.SetPipeline(pipelines.render(l.p_solid[d.options.clear_air ? 1 : 0]));
@@ -401,11 +402,13 @@ void draw_living_faces(const BspDraw& d, const gpu::PipelineSet& pipelines,
   pass.SetVertexBuffer(0, d.vertices);
   pass.SetVertexBuffer(1, l.places);
   pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
-  if (culled)
+  if (share != nullptr)
+    for (const auto& [first, count] : share->runs[kSolid]) pass.DrawIndexed(count, 1, first, 0, 0);
+  else if (culled)
     pass.DrawIndexedIndirect(d.cull.args, cull_args_at(kSolid));
   else
     pass.DrawIndexed(d.range[kSolid][1], 1, d.range[kSolid][0], 0, 0);
-  if (l.curve_vertices > 0) {
+  if (l.curve_vertices > 0 && (share == nullptr || share->curved)) {
     pass.SetVertexBuffer(0, l.curve_corners);
     pass.SetVertexBuffer(1, l.curves);
     pass.Draw(l.curve_vertices, 1, 0, 1);

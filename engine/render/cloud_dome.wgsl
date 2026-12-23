@@ -10,6 +10,7 @@
 @group(1) @binding(2) var shapes: texture_3d<f32>;
 @group(1) @binding(3) var columns: texture_2d_array<f32>;
 #include "render/wgsl/cloud_shape.wgsl"
+#include "render/wgsl/cloud_square.wgsl"
 #include "render/wgsl/cloud_march.wgsl"
 
 @compute @workgroup_size(8, 8)

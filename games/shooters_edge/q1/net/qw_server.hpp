@@ -81,6 +81,7 @@
 #include "server/names.hpp"
 #include "server/skew.hpp"
 #include "server/status.hpp"
+#include "server/talk_debt.hpp"
 #include "server/web_files.hpp"
 #include "shooter/antilag.hpp"
 #include "shooters_edge/classic/protocol/challenges.hpp"
@@ -194,7 +195,8 @@ struct ServerConfig {
   std::string redirect;  // sv_redirect: where a newcomer is sent when full ("!" first: everyone)
   std::string ruleset;   // sv_ruleset: the ruleset a player keeps to ("" any; server/admission)
   int vip_slots = 0;     // sv_vipslots: the players' last slots only a VIP takes (server/admission)
-  int idle_time = 0;  // sv_idlekick_time: s of no buttons, move or chat before a drop (server/idle)
+  ge::server::IdleRule idle;  // sv_idlekick_time: no buttons, move or chat, a warning, the drop
+  ge::server::TalkRule talk_debt;  // sv_talkdebt: how far ahead of the clock he may talk
   ge::server::SkewRule
       skew;  // sv_speedcheck_window, sv_speedcheck_warn, sv_speedcheck_kick (server/skew.hpp)
   ge::server::NameRule names;                 // sv_namelimit, sv_shownames (server/names.hpp)
@@ -322,6 +324,8 @@ int16_t safe_strafe(StrafeGuard& g, int16_t side, int n);
 struct QwClient {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by subject
   ConnState state = ConnState::free;
   ge::server::IdleWatch idle;  // sv_idlekick_time: when he last pressed, moved or spoke
+  bool idle_asked = false;     // he was asked to watch for idling; still playing next time, he goes
+  ge::server::TalkDebt talk_debt;  // sv_talkdebt: what his lines still cost him
   ge::server::SkewWatch skew;  // sv_speedcheck_warn, sv_speedcheck_kick: his move time against ours
   ge::server::NameWatch renames;  // sv_namelimit: his last renames
   gn::Address address;

@@ -388,7 +388,8 @@ int64_t frame_of(const Q2NetServer& s) {
 // agreed it: once when taken and again whenever its time moves (svc 119: entity, model, skin as
 // shorts and a byte, the origin in eighths of a unit, the yaw as a short angle, the milliseconds
 // until it shows as a long).
-void write_items_back(const Q2NetServer& s, Q2NetClient& c, std::vector<uint8_t>& rel) {
+void write_items_back(const Q2NetServer& s, Q2NetClient& c, std::vector<uint8_t>& rel,
+                      std::vector<size_t>& ends) {
   if (s.rules == nullptr) return;
   const sv::RulesCommon& g = **s.rules;
   const sv::RulesWorld& w = g.world;
@@ -423,6 +424,7 @@ void write_items_back(const Q2NetServer& s, Q2NetClient& c, std::vector<uint8_t>
     const double ms = std::min(static_cast<double>(r.back_in) * 1000 + 0.5, 2.0e9);
     const auto v = static_cast<uint32_t>(ms);
     for (int k = 0; k < 4; k++) rel.push_back(static_cast<uint8_t>((v >> (8 * k)) & 255));
+    ends.push_back(rel.size());
   }
 }
 

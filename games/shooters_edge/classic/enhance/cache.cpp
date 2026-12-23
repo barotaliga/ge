@@ -76,7 +76,17 @@ std::vector<StageRecord> read_records(const fs::path& dir) {
   return out;
 }
 
-std::string recorded_key(const fs::path& dir, const std::string& stage) {
+fs::path program_dir(const fs::path& dir, bool second) {
+  return second ? dir / kSecondProgram : dir;
+}
+
+std::vector<fs::path> program_dirs(const fs::path& dir) {
+  if (dir.filename() == kSecondProgram) return {dir, dir.parent_path()};
+  return {dir};
+}
+
+std::string recorded_key(const fs::path& given, const std::string& stage) {
+  const fs::path dir = program_dirs(given).back();
   for (const StageRecord& r : read_records(dir)) {
     if (r.stage == stage) return r.key;
   }
