@@ -110,7 +110,7 @@ void redraw_lines(LabPlanes& p, int scale, const Redraw& how) {
     each_row(h, [&](int y) {
       for (int x = 0; x < w; ++x) {
         const size_t i = p.l.index(x, y);
-        const float amount = line.v[i] * ramp(low * 0.7f, high * 0.8f, f.slope.v[i]) *
+        const float amount = line.v[i] * ramp(low * 0.35f, high * 0.4f, f.slope.v[i]) *
                              ramp(0.25f, 0.7f, f.sure.v[i]);
         if (amount <= 0) continue;
         float sum[3] = {p.l.v[i], p.a.v[i], p.b.v[i]}, n = 1;
