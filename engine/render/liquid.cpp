@@ -555,7 +555,7 @@ void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, Fr
   if (!drawn) {
     rec.idle(encoder, "lava.maps");
     rec.idle(encoder, "liquid.field");
-    rec.idle(encoder, "liquid.copy");
+    warm_scene_copy(liquids.scene, pipelines, rec, encoder, targets, frame, "liquid.copy");
     rec.idle(encoder, "liquid");
     return;
   }

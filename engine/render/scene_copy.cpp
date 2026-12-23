@@ -76,8 +76,13 @@ void create_scene_copy(gpu::Device& device, gpu::PipelineSet& pipelines, SceneCo
   copy.boxes = make_buffer(device, label, size_t{kSceneCopyBoxes} * 32, wgpu::BufferUsage::Storage);
   copy.draws = make_buffer(device, label, size_t{kSceneCopyBoxes} * 16,
                            wgpu::BufferUsage::Storage | wgpu::BufferUsage::Indirect);
-  copy.wanted =
-      make_buffer(device, label, 20, wgpu::BufferUsage::Storage | wgpu::BufferUsage::Indirect);
+  copy.wanted = make_buffer(
+      device, label, 20,
+      wgpu::BufferUsage::Storage | wgpu::BufferUsage::Indirect | wgpu::BufferUsage::CopySrc);
+  copy.answers = std::make_shared<SceneCopy::Answers>();
+  for (auto& slot : copy.answers->slots)
+    slot.buffer =
+        make_buffer(device, label, 4, wgpu::BufferUsage::MapRead | wgpu::BufferUsage::CopyDst);
   copy.passed = make_buffer(device, label, size_t{kSceneCopyBoxes} * 8,
                             wgpu::BufferUsage::Storage | wgpu::BufferUsage::QueryResolve);
   copy.decide_group =
@@ -108,11 +113,49 @@ void create_scene_copy_targets(gpu::Device& device, SceneCopy& copy, const Frame
   copy.count = 0;  // the copy outright until a frame is staged
 }
 
+namespace {
+
+// The answers that have come back: whether one of them says that a box showed.
+bool answered_shown(gpu::Device& device, SceneCopy& copy) {
+  using Slot = SceneCopy::Answers::Slot;
+  bool shown = false, waiting = false;
+  for (Slot& slot : copy.answers->slots) {
+    if (slot.state == Slot::copied) {  // its frame has been submitted by now
+      slot.state = Slot::mapping;
+      slot.buffer.MapAsync(wgpu::MapMode::Read, 0, 4, wgpu::CallbackMode::AllowProcessEvents,
+                           [keep = copy.answers, &slot](wgpu::MapAsyncStatus s, wgpu::StringView) {
+                             slot.state =
+                                 s == wgpu::MapAsyncStatus::Success ? Slot::ready : Slot::failed;
+                           });
+    }
+    waiting = waiting || slot.state == Slot::mapping;
+  }
+  if (waiting) device.instance.ProcessEvents();
+  for (Slot& slot : copy.answers->slots) {
+    if (slot.state == Slot::ready) {
+      const auto* x = static_cast<const uint32_t*>(slot.buffer.GetConstMappedRange(0, 4));
+      shown = shown || (x && *x > 0);
+      slot.buffer.Unmap();
+      slot.state = Slot::empty;
+    } else if (slot.state == Slot::failed) {
+      slot.state = Slot::empty;
+    }
+  }
+  return shown;
+}
+
+}  // namespace
+
 void stage_scene_copy(gpu::Device& device, SceneCopy& copy, std::span<const ViewBox> boxes,
                       const double eye[3], bool always) {
   always = always || boxes.size() > kSceneCopyBoxes ||
            std::any_of(boxes.begin(), boxes.end(),
                        [&](const ViewBox& b) { return !b.ground && beside(b, eye); });
+  if (answered_shown(device, copy)) copy.trusted = copy.trust;
+  if (copy.trusted > 0) {
+    --copy.trusted;
+    always = true;
+  }
   copy.count = always ? 0 : static_cast<uint32_t>(boxes.size());
   if (copy.count == 0) return;
   copy.ground.clear();
@@ -175,6 +218,53 @@ void encode_scene_copy(const SceneCopy& copy, const gpu::PipelineSet& pipelines,
   else
     pass.DispatchWorkgroups(copy.groups[0], copy.groups[1]);
   ++rec.current().dispatches;
+  pass.End();
+  if (!tested) return;
+  copy.answers->warm = true;
+  if (copy.trust == 0) return;
+  for (auto& slot : copy.answers->slots) {
+    if (slot.state != SceneCopy::Answers::Slot::empty) continue;
+    encoder.CopyBufferToBuffer(copy.wanted, 0, slot.buffer, 0, 4);
+    slot.state = SceneCopy::Answers::Slot::copied;
+    break;
+  }
+}
+
+void warm_scene_copy(const SceneCopy& copy, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                     wgpu::CommandEncoder& encoder, const FrameTargets& targets,
+                     const wgpu::BindGroup& frame, std::string_view name) {
+  if (copy.answers->warm) {
+    rec.idle(encoder, name);
+    return;
+  }
+  // The buffers are as they were made, all zero: two boxes of no size, no group, no instance.
+  copy.answers->warm = true;
+  wgpu::RenderPassDepthStencilAttachment depth{};
+  depth.view = targets.depth_view;
+  depth.depthReadOnly = true;
+  wgpu::RenderPassDescriptor desc{};
+  desc.depthStencilAttachment = &depth;
+  desc.occlusionQuerySet = copy.queries;
+  wgpu::RenderPassEncoder boxes = rec.render_part(encoder, desc, name, 0, 2);
+  boxes.SetBindGroup(0, frame);
+  boxes.SetBindGroup(1, copy.shows_group);
+  uint32_t query = 0;
+  for (const uint32_t p : {copy.p_shows, copy.p_ground}) {
+    boxes.SetPipeline(pipelines.render(p));
+    boxes.BeginOcclusionQuery(query++);
+    boxes.Draw(36);
+    boxes.EndOcclusionQuery();
+  }
+  boxes.DrawIndirect(copy.draws, 0);
+  boxes.End();
+  encoder.ResolveQuerySet(copy.queries, 0, query, copy.passed, 0);
+  wgpu::ComputePassEncoder pass = rec.compute_part(encoder, name, 1, 2);
+  pass.SetPipeline(pipelines.compute(copy.p_decide));
+  pass.SetBindGroup(0, copy.decide_group);
+  pass.DispatchWorkgroups(1);
+  pass.SetPipeline(pipelines.compute(copy.p_copy));
+  pass.SetBindGroup(0, copy.copy_group);
+  pass.DispatchWorkgroupsIndirect(copy.wanted, 0);
   pass.End();
 }
 

@@ -786,7 +786,7 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
   // The living sheets first, for every pass after them that reads a body's surface.
   encode_water_sheets(water, pipelines, rec, encoder);
   if (!drawn && water.eye_under < 0) {
-    rec.idle(encoder, "water.copy");
+    warm_scene_copy(water.scene, pipelines, rec, encoder, targets, frame.water, "water.copy");
     rec.idle(encoder, "water");
     rec.idle(encoder, "water.below");
     return;

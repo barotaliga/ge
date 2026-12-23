@@ -7,6 +7,14 @@
 //   everything that may read the copies are drawn against the frame's depth, read only, each under
 //   an occlusion query. A compute pass reads the queries, and one pixel of one box in front of the
 //   scene gives the copy that follows its group count; with none it runs no group.
+// - WHILE IT SHOWS, NO TEST. The answer is read back a few frames late, and once a box has shown
+// the
+//   copy is made outright for `trust` frames before it is asked again: water in view costs what a
+//   plain copy does, and only a hidden one is tested every frame. The picture is the same either
+//   way.
+// - THE FIRST RUN IS IDLE'S (`warm_scene_copy`): the driver readies the queries and the indirect
+//   calls when they first run, 4 to 6 ms on an M3 Max, so a caller with nothing to draw runs the
+//   pass once, on nothing, among a level's first frames instead of at the first sight of water.
 // - THE BOXES WRITE NOTHING. A fragment stage storing "seen" into a buffer cost 3 to 7 ms on an M3
 //   Max in the frames where water filled the view, twenty times the copy it was to save.
 // - EXACT, never a frame late: the test is on the frame's own depth, and a box holds whatever reads
@@ -20,12 +28,14 @@
 //
 // ge:summary The scene's colour and depth copied for a liquid's pass, only when one shows
 // ge:keywords render scene-copy occlusion-query indirect-dispatch water-copy liquid-copy hidden-water
-// ge:keywords view-box create_scene_copy stage_scene_copy encode_scene_copy draw_shown
+// ge:keywords view-box create_scene_copy stage_scene_copy encode_scene_copy
+// ge:keywords warm_scene_copy draw_shown
 // ge:skill render water
 // ge:test tests/render_scene_copy_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -60,6 +70,19 @@ struct SceneCopy {
   std::vector<bool> ground;     // which of this frame's boxes are `ViewBox::ground`
   uint32_t groups[2] = {0, 0};  // the whole copy's group counts
   uint32_t count = 0;           // this frame's boxes to test; 0: the copy outright
+  uint32_t trust = 15;          // frames a box that has shown is taken to show (0: always tested)
+  uint32_t trusted = 0;         // of those, the ones left
+  // The answers on their way back to the CPU.
+  struct Answers {
+    struct Slot {
+      enum State { empty, copied, mapping, ready, failed };
+      wgpu::Buffer buffer;
+      State state = empty;
+    };
+    Slot slots[4];
+    bool warm = false;  // the pass has run
+  };
+  std::shared_ptr<Answers> answers;
 };
 
 // The pipelines into the manifest; `frame` is group 0's layout of the group `encode_scene_copy` is
@@ -78,6 +101,11 @@ void stage_scene_copy(gpu::Device& device, SceneCopy& copy, std::span<const View
 void encode_scene_copy(const SceneCopy& copy, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                        wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                        const wgpu::BindGroup& frame, std::string_view name, bool always = false);
+// A frame with nothing to draw: the pass run once on nothing, under the row `name`; idle after
+// that.
+void warm_scene_copy(const SceneCopy& copy, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                     wgpu::CommandEncoder& encoder, const FrameTargets& targets,
+                     const wgpu::BindGroup& frame, std::string_view name);
 // In a pass after `encode_scene_copy`: the draw staged with box `box`, `vertices` vertices, only
 // when the box shows; the caller's pipeline and groups are set.
 void draw_shown(const SceneCopy& copy, wgpu::RenderPassEncoder& pass, FrameRecorder& rec,

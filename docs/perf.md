@@ -592,6 +592,11 @@ frames where water filled the view paid 3 to 7 ms for the test: Quake's demo1 at
 from 226 to 215 fps, its slowest 1 % from 77 to 67. An occlusion query a box counts the same pixels
 in the depth test's own hardware, and a compute pass turns the counts into the group count.
 
+**While it shows, no test.** The queries still doubled the copy in the frames that show water (0.15
+to 0.3 ms), so the answer is read back and a box that has shown is taken to show for 15 frames. And
+the pass runs once on nothing among a level's first frames: its first run took 4 to 6 ms of the
+processor, which had fallen on the first sight of water.
+
 On the M3 Max at 2560x1440 the copy was 0.13 to 0.16 ms of a 2.9 to 3.4 ms frame, in 875 of
 Quake's 967 frames, and up to 1.7 ms of a dear one at `r_quality 10`.
 

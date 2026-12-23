@@ -2,6 +2,7 @@
 // the whole view: a box behind the wall leaves the copies as they were, one in front of it (a
 // corner of the view is enough) or of open sky has the whole frame copied, bit for bit; a box read
 // only by the surfaces inside it needs one of them there, the eye in it or not; the copy is
+// made outright for some frames once one has shown; it is
 // made outright, and a box's own draw drawn, for an eye in or beside a box, with no box, and when
 // it is asked for; with no validation error.
 //
@@ -155,6 +156,7 @@ TEST(the_scene_is_copied_only_when_a_box_shows) {
   s.frame = r::frame_group(d, s.layout, s.uniforms, s.sky);
   r::create_scene_copy_targets(d, s.copy, s.targets, "test.copy");
   s.rec.init(d, "test.timer", 4);
+  s.copy.trust = 0;  // each frame by its own test
   create_own(d, s);
 
   // The eye at (100, 5, 100) looks along +z. Halves that a 16-bit float holds exactly.
@@ -187,5 +189,28 @@ TEST(the_scene_is_copied_only_when_a_box_shows) {
   CHECK((s.drawn == std::vector<bool>{true}));  // nothing was tested: drawn as well
   CHECK(copied(d, s, 2.5, 10, {pool}, false, true));
   CHECK((s.drawn == std::vector<bool>{false}));  // the copy is asked for, the box still hidden
+
+  // Once a box has shown it is taken to show for `trust` frames, then asked again.
+  s.copy.trust = 3;
+  CHECK(!copied(d, s, 0.5, 10, {pool}));
+  CHECK(copied(d, s, 0.25, 40, {pool}));
+  int outright = 0;
+  for (int k = 0; k < 12; ++k) outright += copied(d, s, 2 + k / 8.0, 10, {pool}) ? 1 : 0;
+  CHECK(outright == 3);
+  CHECK(!copied(d, s, 0.75, 10, {pool}));
+
+  // A frame with nothing to draw runs the pass once, on nothing; the next is idle.
+  s.copy.answers->warm = false;
+  for (int k = 0; k < 2; ++k) {
+    s.rec.begin_frame(d);
+    wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
+    r::warm_scene_copy(s.copy, s.pipelines, s.rec, e, s.targets, s.frame.water, "copy");
+    s.rec.end_frame(e);
+    wgpu::CommandBuffer c = e.Finish();
+    d.queue.Submit(1, &c);
+    s.rec.after_submit(d);
+    CHECK(s.rec.stats.count == 1);
+    CHECK(s.copy.answers->warm);
+  }
   CHECK(d.errors.load() == 0);
 }
