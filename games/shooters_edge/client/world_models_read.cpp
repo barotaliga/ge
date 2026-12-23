@@ -596,7 +596,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
     out.form = ModelForm::morph;
     return ge::classic::own_figure_model(*load.own_figure, path, open, out.morph, &wears);
   };
-  // Our own weapons and boxes (r_weapon_models) the same way, before the figure's: what a player
+  // Our own weapons and boxes (cr_items se) the same way, before the figure's: what a player
   // carries goes into the hands of the figure drawn for him, ours or the game's.
   uint32_t weapon_picture = ModelKind::kNone;
   const auto own_weapon = [&](const std::string& path, OpenedModel& out) {
