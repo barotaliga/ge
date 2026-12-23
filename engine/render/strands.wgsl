@@ -50,6 +50,10 @@ struct Look {
   bubbles: f32,
   coil: f32,  // m out from the thread
   turn: f32,  // radians a metre
+  stir: f32,  // m/s past which what seeps is stirred into nothing; 0 the look does not seep
+  pad0: f32,
+  pad1: f32,
+  pad2: f32,
 }
 struct Params {
   now: f32,
@@ -124,6 +128,15 @@ fn strand_thick(l: Look, width: f32, age: f32, wet: bool) -> f32 {
   return l.thick * (l.width / width) * gone * gone;
 }
 
+// render/strand.cpp's strand_stirred: what a seeping thing on the move leaves of its smoke.
+fn strand_stirred(l: Look, n: Node) -> f32 {
+  if (l.stir <= 0.0) {
+    return 1.0;
+  }
+  let held = 1.0 / (1.0 + dot(n.drift, n.drift) / (l.stir * l.stir));
+  return held * held;
+}
+
 @vertex
 fn vs_gas(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -> GasOut {
   var o: GasOut;
@@ -176,8 +189,12 @@ fn vs_gas(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) ->
   let jump = vec3f(strand_dealt(n1.seed, 1u), strand_dealt(n1.seed, 2u), strand_dealt(n1.seed, 3u));
   o.a = vec4f(p0, max(w0, least * 0.5));
   o.b = vec4f(p1, max(w1, least * 0.5));
-  o.seat_a = vec4f(n0.at * scale + jump, strand_thick(l, w0, age0, wet) * w0 / o.a.w);
-  o.seat_b = vec4f(n1.at * scale + jump, strand_thick(l, w1, age1, wet) * w1 / o.b.w);
+  // What seeps from a thing that stands still was all laid in one place: the noise runs on up it.
+  let up = select(vec3f(0.0), vec3f(0.31, 0.9, 0.17), l.stir > 0.0);
+  o.seat_a = vec4f((n0.at + up * n0.along) * scale + jump,
+                   strand_thick(l, w0, age0, wet) * strand_stirred(l, n0) * w0 / o.a.w);
+  o.seat_b = vec4f((n1.at + up * n1.along) * scale + jump,
+                   strand_thick(l, w1, age1, wet) * strand_stirred(l, n1) * w1 / o.b.w);
   o.light = vec4f(0.5 * (n0.light + n1.light) * white_luminance(), f32(n1.kind & 255u));
   o.flash = vec3f(0.0);
   for (var k = 0u; k < u32(strands.lit); k++) {
