@@ -636,6 +636,11 @@ TEST(one_mark_stands_over_a_figures_head) {
 TEST(a_carriers_flag_icon_stands_over_him_under_r_carrier_mark) {
   Stage stage;
   CHECK(stage.open());
+  br::Entity base;  // a map that lays the red flag out has its icon read
+  base.pairs = {{"classname", "team_CTF_redflag"}, {"origin", "400 64 0"}};
+  stage.map.entities.push_back(base);
+  stage.things = sc::make_q3_things(stage.read());
+  CHECK(stage.things != nullptr);
   sc::Q3Scene scene;
   scene.time_ms = 5000;
   scene.figures.push_back(standing(1, 0, 50));
