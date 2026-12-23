@@ -420,6 +420,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         o.sky_colour[k] = ge::brush::srgb_encode(c.back[k] * (1 - c.cover) + c.cloud[k] * c.cover);
     }
   }
+  // Quake II's renderers drew the sky last, behind all the map's visibility let through.
+  o.sky_behind = f.has_map && f.scene.map.family == ge::brush::Family::v38;
   // r_colored_lights: the light's colour, or every light grey (the lightmaps here, the moment's
   // lights below).
   const bool coloured = !f.has_map || look::lights_coloured(*f.picture, f.scene.map.family);
@@ -1085,8 +1087,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     } else if (!map_sky && !o.no_world) {  // r_drawworld 0: no sky
       gr::encode_far_land(f.far, f.pipelines, f.rec, e, f.targets, f.frame, false);
       gr::encode_sky(f.skypass, f.pipelines, f.rec, e, f.targets, f.frame);
-      // The map's cloud from the skies' medium stop up (none to fill under the pack's own sky).
-      if (f.picture->ce.clouds && (f.own_sky || look::cloud_at(f.stops.skies)))
+      // The map's cloud from the skies' medium stop up, and none over the pack's own sky, which the
+      // classic looks draw whatever the stop says: a low cloud hangs nearer than that sky does.
+      const bool packs_sky = o.mode != ba::Mode::v2 || o.pack_sky;
+      if (f.picture->ce.clouds && (f.own_sky || (!packs_sky && look::cloud_at(f.stops.skies))))
         gr::encode_clouds(f.clouds, f.pipelines, f.rec, e, f.targets, f.frame, view, f.staged);
       if (f.has_map) ba::encode_bsp_veil(f.bsp, f.pipelines, f.rec, e, f.targets);
     }

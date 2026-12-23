@@ -202,9 +202,12 @@ std::span<const uint8_t> map_lit(
 // `gfx/env/<name>_<suffix>` the files hold as a .tga, .png, .jpg or .pcx, in that order, its bytes
 // and path kept. True when all six are there; false with `missing` the first one's suffix not
 // found. A name that is empty or holds a dot, slash or backslash finds none.
+// `flat` holds each one's fellow in the game's 256 colours, the .pcx of the same name beside it
+// (Quake II ships both, and its software renderer drew that one); empty where there is none.
 struct SkyBoxFiles {
   std::array<std::string, 6> paths;
   std::array<std::vector<uint8_t>, 6> bytes;
+  std::array<std::vector<uint8_t>, 6> flat;
 };
 bool sky_box_files(const SearchPath& path, std::string_view name, SkyBoxFiles* out,
                    std::string* missing = nullptr);

@@ -112,6 +112,8 @@ struct GameModes {
   bool multi = false;   // multiplayer
 };
 
+struct DrawnSwitches;  // drawn_sounds.hpp
+
 struct GameAdapter {
   const profiles::GameProfile* game = nullptr;  // the rows the calls read
   // How the game's entities pitch: true, positive tips the nose down for every model (Quake II's
@@ -200,6 +202,9 @@ struct GameAdapter {
   // setting holds (null: none, the shift off) at `sound_speed` units a second.
   const float* doppler = nullptr;
   float sound_speed = 0;
+  // What it asks of the drawn effects' hums and its loops' loudness (drawn_sounds.hpp); null:
+  // neither.
+  const DrawnSwitches* drawn = nullptr;
 };
 
 // The home game's adapter: the first client row (client_module.hpp, in SE_GAMES's order) with
