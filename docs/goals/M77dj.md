@@ -12,5 +12,5 @@ Labs: `se-rtcw-menu`
 - `rtcw/menu/rtcw_look_servers.cpp` draws the page in the game's look. The game opens its filters in a
   window of their own; ours stand in the page, so what is hidden is always in view. A press steps one,
   and so do the keys 1 to 4. PunkBuster has no filter: no server of ours carries it.
-- A server tells `tourney` in its short answer alone. Until the kit's list asks for that (M77gc, part 2),
-  the tournament filter works on servers that say the word in their status answer, and no others.
+- A server tells `tourney` in its short answer alone, so the list asks each server for that too
+  (`ListedGame::asks_info`, M77gc).

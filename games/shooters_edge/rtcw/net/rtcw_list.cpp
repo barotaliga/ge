@@ -25,7 +25,8 @@ constexpr std::string_view kNoMod[] = {"main", "wolfmp"};
 constexpr ge::gen3::ListedGame kMatches{
     .protocol = ge::classic::rtcw_protocol(ge::classic::RtcwRelease::kMulti),
     .modes = kKinds,
-    .own_names = kNoMod};
+    .own_names = kNoMod,
+    .asks_info = true};  // `tourney` is told there alone
 
 struct ListSetting {
   const char* name;

@@ -127,8 +127,9 @@ struct Laid {
 
   void filter(size_t place, std::string_view name, std::string_view value, ServersPress what,
               int index = -1) {
+    const size_t row = place / kFiltersAcross;
     const ui::Rect box{kFilterLeft + kFilterStep * static_cast<float>(place % kFiltersAcross),
-                       kFilterTop + kFilterPitch * static_cast<float>(place / kFiltersAcross),
+                       kFilterTop + kFilterPitch * static_cast<float>(row),
                        kFilterWide, kFilterTall};
     pen.fill(box, kRowBack);
     centred(hud::rtcw_say(name) + " " + hud::rtcw_say(value), box, box.y + kFilterFoot);
