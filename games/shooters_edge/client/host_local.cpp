@@ -91,8 +91,9 @@ void local_frame(LocalServer& s, ge::console::Console& con) {
     s.loopback = false;
   }
   for (const auto& [line, is_error] : s.lines) {
-    // What players say, which a server's own console shows: the window hears what is said to it
-    // itself, and the other side's team chat is not the host's to read. The mark sets the name off.
+    // What players say and what everyone is told, which a server's own console shows: the window
+    // hears what is said to it itself, and the other side's team chat is not the host's to read.
+    // The mark sets a speaker's name off, and ends a line told to everyone (server::kToldMark).
     if (line.find('\x19') != std::string::npos) continue;
     std::string_view shown = line;
     while (!shown.empty() && (shown.back() == '\n' || shown.back() == '\r')) shown.remove_suffix(1);

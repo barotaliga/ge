@@ -12,6 +12,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 #if !defined(SE_BUILT_Q1) || !defined(SE_BUILT_Q3)
 #error \
@@ -452,6 +453,18 @@ inline constexpr SqWeaponRow kSqWeapons[kSqWeaponCount] = {
     kSqArenaUnbuilt,
 #endif
 };
+
+// The plasma beam's gun while it burns: the same model with its coils lit, sent in place of the
+// weapon's own on every frame of a held beam.
+inline constexpr const char* kSqBeamLit = "models/weapons/v_beamer2/tris.md2";
+
+// The weapon a first-person model is (its own or its lit one); -1 none of these.
+constexpr int sq_weapon_of_model(std::string_view model) {
+  if (model == kSqBeamLit) return static_cast<int>(SqWeapon::plasma_beam);
+  for (int w = 0; w < kSqWeaponCount; w++)
+    if (model == kSqWeapons[w].view_model) return w;
+  return -1;
+}
 
 // A row's runs of frames and how weapon `w`'s fire frames fire, as the shared hand steps them.
 constexpr ge::classic::Q2ArmFrames sq_runs(const SqWeaponRow& r) {

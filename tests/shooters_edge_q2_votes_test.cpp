@@ -140,6 +140,24 @@ TEST(a_player_alone_passes_a_vote_and_the_next_map_puts_it_back) {
   CHECK(r->rules->cvars.find("fraglimit")->value == "0");
 }
 
+TEST(a_vote_on_a_long_word_or_the_remix_is_answered_and_the_asker_stays) {
+  auto r = rig();
+  join(*r);
+  steps(*r, 150);
+  for (int i = 0; i < 3; i++)
+    CHECK(cn::remote_rules_word(r->remote, "vote " + std::string(700, 'z') + " 1"));
+  CHECK(cn::remote_rules_word(r->remote, "vote cr_items q3"));
+  steps(*r, 60);
+  bool refused = false, owner = false;
+  for (const std::string& line : r->heard) {
+    refused = refused || line.find("is not a setting of this server") != std::string::npos;
+    owner = owner || line.find("cr_items is set by the server's owner") != std::string::npos;
+    CHECK(line.size() < 400);
+  }
+  CHECK(refused && owner);
+  CHECK(cn::q2_remote(r->remote).end->stage == cn::ClientStage::active);
+}
+
 TEST(the_window_is_offered_the_sheet_asks_and_sees_a_vote_s_new_value) {
   auto r = rig();
   join(*r);

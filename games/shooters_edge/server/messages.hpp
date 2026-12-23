@@ -21,7 +21,8 @@
 // ge:keywords qc progs message sink writebyte writecoord writeangle writestring writeentity
 // ge:keywords multicast unreliable reliable signon broadcast events recipients sound stuffcmd
 // ge:keywords bprint sprint centerprint lightstyle particle ambientsound makestatic encode
-// ge:keywords point-effect trail-effect pointparticles trailparticles
+// ge:keywords console_told server-console told-everyone joins kills point-effect trail-effect
+// ge:keywords pointparticles trailparticles
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_qc_messages_test.cpp
 #pragma once
@@ -64,7 +65,8 @@ const char* event_kind_name(EventKind k);
 
 struct NetEvent {
   EventKind kind = EventKind::print;
-  uint32_t to = 0;  // a bit per client slot (bit 0 the slot of entity 1)
+  uint32_t to = 0;        // a bit per client slot (bit 0 the slot of entity 1)
+  bool everyone = false;  // a print to whoever is there: a server's own console says it too
   bool reliable = false;
   double time = 0;  // the server's time
   int ent = 0;      // the entity it is about (a sound's source, a static's model index, ...)
@@ -91,6 +93,16 @@ void clear_frame(MessageSink& m);
 // `te_explosion` 3, `lava` the lava splash 10, ...). False for any other name: a QuakeWorld client
 // is sent nothing for it, and the game's own client draws it from its files alone.
 bool qw_temp_entity(std::string_view name, uint8_t& kind);
+
+// WHAT EVERYONE IS TOLD, ON THE SERVER'S OWN CONSOLE. Who joined, who killed whom and what a vote
+// came to are prints to every player; the owner of a server nobody plays at reads them on its
+// console. A program may send one line as several prints, so the unfinished end waits in `part`.
+// Each finished line goes to `out` with `kToldMark` at its end: a window that runs a server of its
+// own hears the same words as a player, and leaves the marked ones out.
+constexpr char kToldMark = '\x19';
+void console_told(std::string& part, std::string_view text, std::vector<std::string>& out);
+// The same for an event: its line when it is a print to everyone and not a player's chat.
+void console_told(std::string& part, const NetEvent& ev, std::vector<std::string>& out);
 
 // A short text for an event (the lab's tables, a test's message).
 std::string event_text(const NetEvent& e);

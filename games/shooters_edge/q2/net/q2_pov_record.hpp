@@ -1,10 +1,11 @@
 // EVERY PLAYER'S OWN CLIENT RECORDING, WRITTEN BY THE QUAKE II SERVER (`sv_demo_pov 1`): for each
 // connection, the `.dm2` its client keeps when it records from its first packet: every in-band
 // payload the server sent it as one block (a length, the payload; keep-alives with no payload left
-// out, as the client leaves them out), and the end mark (-1) when it goes. A client recording of
-// this protocol holds no commands, so the file is the packets alone. With nothing lost each block
-// is the client's own byte for byte; a payload that never reached him is in the server's file but
-// not in his.
+// out, as the client leaves them out), and the end mark (-1) when it goes. What is ours in them is
+// hidden in stuffed comments, as our client's `record` hides it (q2_demo_hidden.hpp), so any
+// Quake II program plays the file. A client recording of this protocol holds no commands, so the
+// file is the packets alone. With nothing lost each block is the client's own byte for byte; a
+// payload that never reached him is in the server's file but not in his.
 //
 // THE FILE'S NAME is the server's `demo_name_pov` (replay/demo_name.hpp), as QuakeWorld's: when
 // the connection began, the map, the players in the game as it ends (each his own side) and whose
@@ -26,10 +27,12 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <vector>
 
+#include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/pov_files.hpp"
 #include "shooters_edge/q2/net/q2_net_server.hpp"
 
@@ -43,6 +46,7 @@ struct Q2PovSeat {
   std::string map, player;
   std::vector<uint8_t> bytes;
   int64_t blocks = 0;
+  std::unique_ptr<client::Demo> reader;  // the payloads read, for where their messages lie
 };
 
 struct Q2PovRecorder {

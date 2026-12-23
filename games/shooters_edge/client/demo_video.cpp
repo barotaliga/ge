@@ -758,6 +758,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
     fx_state.models = &client::world_models(*world);
     thread_local FxScene scene;
     demo_fx_scene(s, demo_fx, map.get(), view, scene);
+    if (k == 0 && from > 0) fx_begin_within(scene, fx_state);
     step_fx(scene, fx_state, at, 1.0 / o.fps, fx);
     for (const RoundHit& hit : fx.strikes) report.holes += hit.round.crater_m > 0;
     {

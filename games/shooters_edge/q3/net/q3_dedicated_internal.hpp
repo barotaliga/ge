@@ -60,6 +60,7 @@
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/q3/server/q3_vm_words.hpp"
 #include "shooters_edge/server/game_module.hpp"
+#include "shooters_edge/server/messages.hpp"
 
 namespace shooters_edge::net {
 namespace detail::q3_dedicated {
@@ -96,9 +97,14 @@ struct Game {
   ge::gen3::ServerDesk desk;       // what its console answers (gen3/server_desk.hpp)
   ge::gen3::MapRotation rotation;  // sv_maprotation's maps, after the first
   std::string first_map;
-  std::vector<std::string> said;           // the console's lines the core has not printed yet
-  std::string fault_told;                  // the rules' fault the core was told of
-  ge::gen3::ToldMasters masters;           // gen3/masters.hpp
+  std::vector<std::string> said;  // the console's lines the core has not printed yet
+  std::string told_part;          // a line to everyone, not finished yet (console_told)
+  std::string fault_told;         // the rules' fault the core was told of
+  ge::gen3::ToldMasters masters;  // gen3/masters.hpp
+  // `cr_items`, `cr_physics` and `cr_player_collision`: the remix's words for `sv_wear`,
+  // `sv_physics` and `sv_body`, which they set while `cr_enabled` is on (`take_remix_words`).
+  std::string remix_words[3], remix_worn[3];
+  std::string remix_said;  // the remix and installs the console was last told of (`tell_remix`)
   bool remix = false, remix_packs = true;  // cr_enabled, cr_expansions (`installs` below)
   bool single_player = false;  // ui_singlePlayerActive: no challenge and no info ask answered
   // `set.map_start` is due from the line that began a match until the level's first pass.
@@ -136,6 +142,7 @@ struct Game {
 
 // The games whose maps are played beside this one's while classic remix is on.
 std::vector<client::KnownGame> other_games(const Game& g);
+void take_remix_words(Game& g, bool in_map = false);
 
 // The game's files as the rules and their bots read them, each name read kept for the level's
 // packs (`tell_packs`). While classic remix is on, a map file they lack is the other game's that

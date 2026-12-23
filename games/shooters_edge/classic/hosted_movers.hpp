@@ -17,11 +17,15 @@
 //   units/s (200).
 // - **A trigger no touch fires** (`trigger_multiple` or `trigger_once` with spawnflag 1) only
 //   passes a use on: Quake II's `trigger_relay`.
+// - **Walls** stand as they were drawn, whatever angle or spawnflags the map gives them, and one
+//   that is walked through (`func_illusionary`) is a `func_wall` whose model stops nothing
+//   (brush/cells.hpp).
 //
 // Any other pair of games: the text as it is.
 //
 // ge:summary One classic game's doors, buttons and plats rewritten in the hosting game's keys
 // ge:keywords hosted_movers remix quake-map func_door func_button func_plat door-link door-team
+// ge:keywords func_wall func_illusionary
 // ge:keywords touching-doors entity-text spawnflags trigger_relay notouch
 // ge:skill classic shooter
 // ge:test tests/classic_hosted_movers_test.cpp

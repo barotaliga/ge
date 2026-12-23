@@ -172,6 +172,10 @@ struct ClientModule {
   CaptionGlyphsFn caption_glyphs = nullptr;
   // A multiview recording's view moved to the player in `slot`; false with the reason.
   bool (*demo_follow)(Demo& d, int slot, std::string& error) = nullptr;
+  // Its servers' own recordings of a match (`sv_autorecord`; demo_v2.hpp): the part of a broadcast
+  // frame that is its multiview recording's next bytes. False when the frame holds none.
+  bool (*broadcast_part)(std::span<const uint8_t> frame,
+                         std::span<const uint8_t>& recording) = nullptr;
   // A LIVE BROADCAST OF ITS SERVERS' that is no recording (Quake III Arena's match of every
   // player, tv_live.hpp) read as one player's eye: a reader of `stream` (its header whole so
   // far), null when the stream is not its game's.
@@ -225,6 +229,9 @@ struct ClientModule {
   std::span<const ge::brush::SkyRow> (*sky_rows)() = nullptr;
   // A recording of its format's held weapon (DemoState::module's): its place in the held set.
   int (*demo_weapon)(const DemoState& s) = nullptr;
+  // ... and the lit model it draws in the weapon's place while it burns (HandFrame::lit).
+  void (*demo_lit)(const DemoState& s, std::span<const ge::viewmodel::HeldModel> models,
+                   view::HandFrame& f) = nullptr;
   // Whether that weapon fires a shot going from its frame `before` to `now`, for one of ours held
   // in its place (own_held.hpp), whose fire is its own.
   bool (*demo_fires)(int weapon, int before, int now) = nullptr;

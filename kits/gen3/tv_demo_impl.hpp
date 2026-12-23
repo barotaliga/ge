@@ -104,7 +104,9 @@ bool write_frame(TvDemoOut<C>& o, const TvState<typename C::Tv>& s, int player, 
   std::vector<typename Records::Entity> entities;
   for (int n = 0; n < kMaxEntitiesOf<Records> - 1 && int(entities.size()) < kTvDemoEntities; n++) {
     const TvEntity<typename C::Tv>& e = s.entities[size_t(n)];
-    if (!e.present) continue;
+    // The player seen through has no entity of his own: his state is he (a spectator's names whom
+    // he rides). With one, his body is drawn round his own eyes.
+    if (!e.present || n == state.client) continue;
     if (e.audience == TvFor::only && e.client != player) continue;
     if (e.audience == TvFor::all_but && e.client == player) continue;
     entities.push_back(e.state);

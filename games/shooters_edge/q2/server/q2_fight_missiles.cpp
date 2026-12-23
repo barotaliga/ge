@@ -240,7 +240,10 @@ void fight_rows(Q2Server& s) {
     PlayerNumbers& n = w.clients[i].numbers;
     const SqWeaponRow& r = kSqWeapons[p.hand.weapon];
     n.weapon = float(p.hand.weapon + 1);
-    n.weapon_model = p.alive && s.intermission_at <= 0 ? s.weapon_models[p.hand.weapon] : 0;
+    const bool lit =
+        p.hand.weapon == int(SqWeapon::plasma_beam) && p.hand.state == SqHandState::firing;
+    const int gun = lit ? s.beam_lit_model : s.weapon_models[p.hand.weapon];
+    n.weapon_model = p.alive && s.intermission_at <= 0 ? gun : 0;
     // The hand's own but for another game's weapons: Quake's by its runs, Quake III Arena's
     // models a single frame.
     n.weapon_frame = sq_arena_weapon(p.hand.weapon) ? 0 : float(quake_view_frame(s, p));

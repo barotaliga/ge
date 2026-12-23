@@ -117,6 +117,7 @@
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
 #include "shooters_edge/q3/labs/gpu_q3_arena_stage.hpp"
 #include "shooters_edge/q3/labs/gpu_q3_figure_stage.hpp"
+#include "shooters_edge/q3/net/q3_packs.hpp"
 #include "shooters_edge/q3/net/q3_space.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
@@ -1049,7 +1050,7 @@ void run(gl::Lab& lab) {
     act.ms = int32_t(lab.arg_num("act-ms"));
     act.marks = lab.arg_num("shared") != 0;
     act.game_type = int32_t(lab.arg_num("gametype"));
-    act.team_arena = shooters_edge::server::q3_team_arena_folder(lab.arg("game"));
+    act.team_arena = shooters_edge::net::q3_team_arena_folder(lab.arg("game"));
     act.legs_ms = int32_t(lab.arg_num("legs-ms"));
     act.torso_ms = int32_t(lab.arg_num("torso-ms"));
     if (!cc::open_q3_anim_table(files, acting_body, clips, error)) {
@@ -1112,7 +1113,7 @@ void run(gl::Lab& lab) {
       return;
     }
     if (rules_stood(map->bsp.map, views[k], int32_t(at_s * 1000), int32_t(lab.arg_num("gametype")),
-                    shooters_edge::server::q3_team_arena_folder(lab.arg("game")), stood[k], error))
+                    shooters_edge::net::q3_team_arena_folder(lab.arg("game")), stood[k], error))
       continue;
     lab.note("The game's rules did not stand " + views[k].id + " (" + error +
              "): the map's doors and lifts are drawn at rest.");

@@ -380,6 +380,37 @@ TEST(outside_coop_no_spots_are_made_beside_a_start) {
   CHECK(g->find("info_player_coop") < 0);
 }
 
+// The weapon in the player's hand at an exit comes up in the next level, and again when a co-op
+// player comes back from the dead there; a new game starts with the blaster.
+TEST(the_weapon_in_hand_comes_along_to_the_next_level) {
+  auto g = coop_game(
+      "hall",
+      {relay("go", "exit"),
+       {{"classname", "target_changelevel"}, {"targetname", "exit"}, {"map", "hall$east"}}});
+  g->r.connect(0, "Ana", false, false);
+  run(*g, 10);
+  const int shotgun = int(sv::SqWeapon::shotgun), blaster = int(sv::SqWeapon::blaster);
+  g->p().body.counts[sv::sq_item("weapon_shotgun")] = 1;
+  g->p().body.ammo[int(sv::SqAmmo::shells)] = 9;
+  CHECK(sv::sq_choose(g->p().hand, g->p().body, shotgun));
+  run(*g, 2 * kSecond);
+  CHECK(g->p().hand.weapon == shotgun);
+  sv::map_use_targets(g->s(), g->find("trigger_relay"), 0);
+  run(*g, 2);
+  next_level(*g);
+  CHECK(g->p().hand.weapon == shotgun);
+  CHECK(g->p().body.ammo[int(sv::SqAmmo::shells)] == 9);
+  run(*g, 6 * kSecond);  // `kill` waits 5 s after a spawn
+  g->r.client_command(0, "kill");
+  run(*g, 2 * kSecond);
+  run(*g, 20, sh::kButtonAttack);
+  CHECK(g->p().alive);
+  CHECK(g->p().hand.weapon == shotgun);
+  CHECK(g->r.console("map hall"));  // a new game
+  next_level(*g);
+  CHECK(g->p().hand.weapon == blaster);
+}
+
 // The network server seats a player again after a level change by connecting him to the slot the
 // rules kept: he keeps what he carried and his score.
 TEST(a_player_seated_again_after_a_level_change_keeps_what_he_carried) {

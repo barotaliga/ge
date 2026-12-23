@@ -242,9 +242,8 @@ bool read_v46(std::span<const uint8_t> file, int32_t version, Map* out, std::str
       for (float& x : face_normal) x = c.f32();
       const int32_t size_w = c.i32(), size_h = c.i32();
       const std::string where = "face " + std::to_string(i);
-      if (shader < 0 || size_t(shader) >= m.textures.size() ||
-          (lm_index >= 0 && size_t(lm_index) >= m.lightmaps.size())) {
-        return detail::refuse(err, f, where + " names a shader or lightmap page not in the map",
+      if (shader < 0 || size_t(shader) >= m.textures.size()) {
+        return detail::refuse(err, f, where + " names a shader not in the map",
                               "the file is damaged: rebuild the map");
       }
       // A billboard is only counted, and compilers leave its fog number 0 in a map with no fog.
@@ -259,7 +258,8 @@ bool read_v46(std::span<const uint8_t> file, int32_t version, Map* out, std::str
       }
       Surface s;
       s.texture = uint32_t(shader);
-      s.lightmap = lm_index >= 0 ? lm_index : -1;
+      // A map compiled without its light names pages it does not have: lit by its vertices.
+      s.lightmap = lm_index >= 0 && size_t(lm_index) < m.lightmaps.size() ? lm_index : -1;
       s.fog = fog >= 0 && type != kBillboard ? fog : -1;
       if (type == kPolygon) std::copy_n(face_normal, 3, s.normal);
       bool wound = false;  // its triangles already face the way its vertices' normals do

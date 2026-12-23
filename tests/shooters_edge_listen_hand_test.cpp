@@ -388,7 +388,8 @@ TEST(a_quake_ii_recording_s_hand_holds_the_weapon_its_view_model_names) {
               "models/weapons/v_blast/tris.md2",
               "models/weapons/v_shotg/tris.md2",
               "models/weapons/v_boomer/tris.md2",
-              "models/monsters/soldier/tris.md2"};
+              "models/monsters/soldier/tris.md2",
+              "models/weapons/v_beamer2/tris.md2"};
   const auto row = [](std::string_view model) {
     for (int k = 0; k < shooters_edge::server::kSqWeaponCount; k++)
       if (shooters_edge::server::kSqWeapons[static_cast<size_t>(k)].view_model == model) return k;
@@ -401,6 +402,8 @@ TEST(a_quake_ii_recording_s_hand_holds_the_weapon_its_view_model_names) {
   CHECK(cl::q2_demo_weapon(s) == row("models/weapons/v_boomer/tris.md2"));
   s.stats[cl::kStatWeapon] = 5;  // not a weapon's model: the blaster
   CHECK(cl::q2_demo_weapon(s) == 0);
+  s.stats[cl::kStatWeapon] = 6;  // Ground Zero's beam while it burns: its lit model
+  CHECK(cl::q2_demo_weapon(s) == row("models/weapons/v_beamer/tris.md2"));
   s.stats[cl::kStatWeapon] = 99;  // past the list
   CHECK(cl::q2_demo_weapon(s) == 0);
   s.stats[cl::kStatHealth] = 100;

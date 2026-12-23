@@ -5,6 +5,7 @@
 // ge:summary Quake III Arena's packs: its own packs, its programs, and the shared packs over them
 // ge:keywords q3 packs stock pak0 missionpack qvm q3_stock_pack q3_pack_read_counts q3packgame
 // ge:keywords q3_packs_mounted q3_packs_missing q3_pack_of_zip q3_packs_want_read
+// ge:keywords q3_team_arena_folder
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_packs_test.cpp
 #pragma once
@@ -43,5 +44,10 @@ inline std::vector<std::string> q3_packs_missing(std::string_view system_info,
                                                  std::span<const ge::gen3::Pack> mine) {
   return ge::gen3::packs_missing(kQ3PackGame, system_info, mine);
 }
+
+// Whether `folder` (a name or a path) is Team Arena's own game folder: there our rules play its
+// game (`Q3Settings::team_arena`) unless the server sets `sv_packrules 1`, which hosts the pack's
+// own compiled rules instead.
+bool q3_team_arena_folder(std::string_view folder);
 
 }  // namespace shooters_edge::net

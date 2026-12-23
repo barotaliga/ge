@@ -238,9 +238,11 @@ void take_message(ClientEnd<G>& end, std::span<const uint8_t> message, int32_t n
     end.stage = ClientStage::primed;
     // A server that checks packs lets nobody in before this.
     const std::string& system = end.stream.game.strings[size_t(kSystemInfo)];
-    if (packet_info_value(system, "sv_pure") == "1")
+    if (packet_info_value(system, "sv_pure") == "1") {
+      if (end.config.packs_for) end.config.packs_for(system, end.config.packs);
       client_command(end, pure_claim(packs_listed(end.config.packs, system),
                                      end.stream.game.checksum_feed, end.server_id));
+    }
     event(end, ClientEvent::Kind::game_state);
   }
   for (DownloadBlock& d : news.downloads) take_block(end, d);

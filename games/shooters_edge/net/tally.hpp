@@ -51,6 +51,7 @@ struct TallySeat {
   int64_t ping_sum = 0, ping_n = 0, ping_min = 0, ping_max = 0;  // ms, each frame's ping
   int userid = 0;
   bool on = false, bot = false, alive = false;
+  uint32_t unseen = 0;        // WorldClient::unseen_deaths, those counted
   server::PlayerStats stats;  // the weapon stats (server/match_stats.hpp), when the game reads them
   std::string flagged;        // the cheat check's verdict (qw_cheats.hpp), "" when clean
   ge::shooter::AimSpread aim;  // where its shots crossed the players (shooter/aim_spread.hpp)

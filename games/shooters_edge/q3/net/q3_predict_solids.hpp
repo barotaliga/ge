@@ -35,6 +35,7 @@ struct Q3AheadGame {
   static ge::gen3::Path place_path(const Q3EntityState& e) { return ge::classic::q3_path(e.pos); }
   static ge::gen3::Path turn_path(const Q3EntityState& e) { return ge::classic::q3_path(e.apos); }
   static bool ready(const Q3Predict& p);
+  static PlayerState player_of(const Q3ServerStream& stream) { return q3_player_of(stream); }
   static bool runs_on(const PlayerState& ps);
   static void move(Q3Predict& p, const Q3ClientEnd& end, const Q3Snapshot& snap, PlayerState& ps,
                    Beside& beside, const Q3Command& cmd);

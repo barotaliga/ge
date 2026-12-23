@@ -121,6 +121,9 @@ struct ServerConfig {
   // The channel watched: every datagram of a client's channel, in or out, noted in `channel_notes`
   // (show_packets); every gap and every datagram out of its order noted there (show_drop).
   bool show_packets = false, show_drop = false;
+  // Each line every client is sent kept in `told_all` too, for the console of a server nobody
+  // plays at; the host takes them.
+  bool keep_told_all = false;
   int32_t pad_packets = 0;    // operations that do nothing added to every snapshot, to test rates
   std::string rcon_password;  // the remote console's; empty: none is offered
   int32_t rcon_gap_ms = 500;  // the least time between two remote console lines, whoever asks
@@ -307,6 +310,7 @@ struct ServerEnd {
   bool rcon_read = false;  // one was
   uint64_t rcon_runs = 0, rcon_refused = 0;
 
+  std::vector<std::string> told_all;       // config.keep_told_all; the host takes them
   std::vector<std::string> channel_notes;  // config.show_packets and show_drop; the host takes them
   // What the server's own console is told of its clients: each connect with the handshake's
   // round trip, a client that connects again, a pack's sending begun, finished or refused.

@@ -43,16 +43,19 @@ std::vector<ge::server::GameRule> rules_own_settings(std::string_view game,
     r.name = keep(std::move(e.name));
     r.help = keep(std::move(e.help));
     // Words with no value before them ("seconds; 200 by default") say what a number means; the
-    // default is said above.
+    // default is said above. A text setting takes words.
     if (!e.values.empty() && e.values.find(':') == std::string::npos) {
       std::string means = e.values;
       const std::string said = e.fallback + " by default";
       if (const size_t at = means.rfind(said); at != std::string::npos) means.erase(at);
       while (!means.empty() && (means.back() == ' ' || means.back() == ';')) means.pop_back();
       std::replace(means.begin(), means.end(), ';', ',');
-      e.values = "N: " + (means.empty() ? std::string("that much") : means);
+      e.values = (e.type == "text" ? "TEXT: " : "N: ") +
+                 (means.empty() ? std::string("that much") : means);
     }
-    r.values = keep(e.values.empty() ? unset : unset + "; " + e.values);
+    // What empty means is said once: by the rule itself, where it says so.
+    const bool own_empty = e.values.find("empty:") != std::string::npos;
+    r.values = keep(own_empty ? e.values : e.values.empty() ? unset : unset + "; " + e.values);
     r.info = false;  // what a browser reads of them, the rules publish themselves
     if (!e.related.empty()) r.related = keep(std::move(e.related));
     out.push_back(r);

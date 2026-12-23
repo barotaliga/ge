@@ -20,6 +20,7 @@
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_demo_q2_test.cpp
 #include "shooters_edge/q2/client/q2_demo_dm2_internal.hpp"
+#include "shooters_edge/q2/client/q2_demo_hidden.hpp"
 
 namespace shooters_edge::client {
 
@@ -66,6 +67,15 @@ bool read_message(Demo& d, DemoMsg& m, bool& framed, std::string& error) {
         break;
       case kStuffText: {  // a place name the recording kept read; the rest kept for the caller
         std::string text = m.str();
+        if (std::vector<uint8_t> own; q2_hidden_bytes(text, own)) {  // our own, in a recording
+          std::vector<DemoSpan>* const spans = std::exchange(d.spans, nullptr);
+          bool ok = true;
+          for (DemoMsg in{own}; ok && !in.done() && q2_own_message(own[in.at]);)
+            ok = read_message(d, in, framed, error);
+          d.spans = spans;
+          if (!ok) return false;
+          break;
+        }
         if (ge::classic::read_recorded_loc(text, s.places)) break;
         if (read_stuffed_info(text, s.serverinfo)) break;
         if (const auto mate = ge::shooter::parse_team_info(text)) {  // a teammate's figures

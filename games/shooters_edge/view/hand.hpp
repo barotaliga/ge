@@ -250,6 +250,7 @@ struct HandInput {
 
 struct HandFrame {
   Weapon weapon = Weapon::shotgun;  // the model to draw
+  int lit = -1;  // the row of the held set drawn in its place while it burns (-1: its own model)
   vm::Placement placement;
   bool drawn = true;             // r_viewmodel, and not all the way down
   bool switching = false;        // the hand is between weapons

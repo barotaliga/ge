@@ -78,9 +78,11 @@ struct DedicatedHost {
   // many bots joining `server` once the window has joined it. The server seats none (Quake III
   // Arena's page asks for its own bots by name, as rules). Unset, the count is dropped.
   std::function<void(const std::string& server, int bots)> sebot_bots{};
-  // The window's: the settings its classic remix gives a game whose matches are its own server's
-  // (`only`; client/remix.hpp's `own_server_remix`: `sv_wear`, `sv_physics`, `sv_body`), set on
-  // each match it starts before the rules asked, which win. Unset, none.
+  // The window's: its classic remix as the server's settings, set on each match it starts before
+  // the rules asked, which win: a game whose matches are its own server's (`only`) takes
+  // client/remix.hpp's `own_server_remix` (`sv_wear`, `sv_physics`, `sv_body`), another
+  // client/remix_dedicated.hpp's `hosted_remix` (the cr_ settings and the installs), nothing while
+  // its remix is off. Unset, none.
   std::function<std::vector<std::pair<std::string, std::string>>()> remix{};
   // The window's: whether it is joined to `address` ("127.0.0.1:<port>"). A server it is joined to
   // takes it along to the map it changes to; joining again in the middle of that loses the way.
@@ -104,6 +106,14 @@ constexpr int kPortTries = 10;
 // The first port from `first` (one of `tries`) that a UDP socket opens on at `ip` ("" every
 // interface), or 0 when none does: what a server started here will be able to listen on.
 int free_port(int first, const std::string& ip = "", int tries = kPortTries);
+
+// The servers this window started told what `rules` (the window's remix, `DedicatedHost::remix`)
+// now says otherwise than when they were last told, so a cr_ setting changed in the window reaches
+// the match it hosts. How many lines were sent.
+int window_servers_told(const std::vector<std::pair<std::string, std::string>>& rules);
+
+// Whether this window started a server program that has not been stopped.
+bool window_servers_run();
 
 // Every server this window started stopped (its in-process one and the programs it spawned, never
 // one started by the CLI or another window), so their ports are free; false when none ran. Run

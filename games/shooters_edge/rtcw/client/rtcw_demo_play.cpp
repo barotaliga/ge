@@ -315,11 +315,10 @@ void look(DemoState& s, Play& p, RtcwDemoView& v, int32_t frame_ms) {
 // The objective a match's player stands beside, said for as long as they do.
 void near_told(Play& p, const RtcwDemoView& v) {
   if (p.release != gc::RtcwRelease::kMulti || !p.map || !p.texts) return;
-  const int32_t n = rtcw_near_ground(p.map->grounds, v.entities, v.player);
-  if (n < 0) return;
-  const size_t row = size_t{kRtcwTextGrounds} + size_t(n);
-  if (row >= p.texts->size()) return;
-  p.hud.objective = "You are near " + (*p.texts)[row] + "\n";
+  p.grounds.take(p.map->grounds, v.entities, *p.texts);
+  const ge::shooter::PlaceHere here = p.grounds.near(v.player);
+  if (!here.in) return;
+  p.hud.objective.assign("You are near ").append(here.name).append("\n");
   p.hud.objective_since = p.time_ms;
 }
 
@@ -524,6 +523,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   if (p.match_due) write_match(p);
   if (auto map = shared_map().held(); map != p.map) {
     p.map = std::move(map);
+    p.grounds = {};
     p.fade = {};
     fog_told(p);
   }

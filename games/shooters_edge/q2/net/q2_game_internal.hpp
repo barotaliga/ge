@@ -93,6 +93,7 @@ struct Game {
   // Classic remix on a dedicated server (client/remix_dedicated.hpp): the other game's files the
   // maps are read through while the cr_ rules turn it on.
   cl::RemixFiles remix;
+  cl::RunningRemix remix_run;  // the cr_ rules as the map played took them
   std::shared_ptr<cl::LoadedMap> map;
   sv::RulesRunner rules;
   Q2NetConfig cfg;
@@ -136,6 +137,7 @@ struct Game {
   ge::gen3::MatchLog match_log;  // sv_matchlog: the file each match is told in (match_log_frame)
   // Each slot's shots told to the recording's commands track so far (tv_commands).
   mutable uint32_t shots_told[sh::kMaxClients] = {};
+  mutable Q2Tv tv;  // the broadcast's stream of the match (q2_game_tv.hpp)
   int changes = 0;  // maps moved to (the window's own server: its view follows them)
   Q2Votes votes;    // the players' votes and the settings sheet (q2_votes.hpp)
   // The match: the lobby, timeouts, overtime (q2_match.hpp), opened with the network from the
@@ -208,7 +210,8 @@ void fill_status(const void* g, ge::net::Status& st);
 std::string rule_now(const void* g, const char* name);
 bool serve(void* g, ge::net::Transport& port, std::string& error);
 void net_frame(void* g, int64_t now_us);
-void tv_state(const void* g, std::vector<uint8_t>& out);
+void tv_frame(const void* g, std::vector<uint8_t>& out);
+void tv_keyframe(const void* g, std::vector<uint8_t>& out);
 std::string dump_name(const std::string& typed);
 bool iequal_tail(const std::string& s, const char* tail);
 void print_lines(Game& game, const std::string& text);

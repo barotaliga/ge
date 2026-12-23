@@ -154,3 +154,13 @@ TEST(what_a_match_leaves_out_and_what_the_rules_do_not_know_is_gone) {
   for (const EntityBlock& b : all) items += value_of(b, "classname").starts_with("weapon_") ? 1 : 0;
   CHECK(items == 1);
 }
+
+TEST(the_world_stays_whatever_its_flags_say) {
+  const ge::brush::Map map = map_of(
+      R"({"nextmap" "strike" "classname" "worldspawn" "message" "Launch Command" "spawnflags" "2049"}
+         {"classname" "path_corner" "targetname" "t1" "spawnflags" "2048"})",
+      {});
+  const std::vector<EntityBlock> all = rewritten(map, "q2");
+  CHECK(all.size() == 1);
+  CHECK(!all.empty() && value_of(all[0], "classname") == "worldspawn");
+}

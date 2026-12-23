@@ -11,6 +11,8 @@
 #include <span>
 #include <string>
 
+#include "shooters_edge/q2/net/q2_tv_picture.hpp"
+
 namespace shooters_edge::net {
 
 namespace {
@@ -42,7 +44,12 @@ struct Watch {
 };
 
 bool keep(Watch& w, std::span<const uint8_t> bytes, std::string& error) {
+  std::span<const uint8_t> match;  // for the game's window: a watcher reads the states
   size_t at = 0;
+  if (!q2_tv_picture(bytes, match, at)) {
+    error = "Quake II's frame ends inside the match's stream";
+    return false;
+  }
   for (int k = 0; k < kQ2ViewSlots; k++) {
     const size_t n = view_size(bytes.subspan(at));
     if (n == 0) {
@@ -124,6 +131,60 @@ void q2_player_view(const sv::RulesCommon& c, int slot, std::vector<uint8_t>& ou
 
 void q2_tv_state(const sv::RulesCommon& c, std::vector<uint8_t>& out) {
   for (int k = 0; k < kQ2ViewSlots; k++) q2_player_view(c, k, out);
+}
+
+namespace {
+
+// The stream gone on to the rules' newest frame: its blocks in `out` (none between two of the
+// rules' frames). A level's first, or the first after a pause in the asking, is a game state.
+void stream_on(Q2Tv& tv, const sv::RulesCommon& c, const Q2TvSource& from,
+               std::vector<uint8_t>& out) {
+  const int32_t level = from.wire->server_count;
+  const bool follows =
+      tv.have && tv.level == level && (from.frame == tv.frame || from.frame == tv.frame + 1);
+  if (follows && from.frame == tv.frame) return;
+  tv.frame = from.frame;
+  if (follows) {
+    sv::Mvd2Frame now;
+    sv::q2_mvd2_frame(c, *from.wire, from.capture, tv.live, now);
+    sv::mvd2_write_frame(out, tv.last, now);
+    tv.last = std::move(now);
+    return;
+  }
+  tv.have = true;
+  tv.level = level;
+  sv::q2_mvd2_level(c, *from.wire, from.capture, tv.live, tv.start);
+  tv.last = tv.start.base;
+  sv::mvd2_write_level(out, tv.start);
+}
+
+}  // namespace
+
+void q2_tv_frame_out(Q2Tv& tv, const sv::RulesCommon& c, const Q2TvSource& from,
+                     std::vector<uint8_t>& out) {
+  if (from.wire != nullptr) {
+    std::vector<uint8_t> blocks;
+    stream_on(tv, c, from, blocks);
+    q2_put_tv_picture(out, blocks);
+  }
+  q2_tv_state(c, out);
+}
+
+void q2_tv_keyframe_out(Q2Tv& tv, const sv::RulesCommon& c, const Q2TvSource& from,
+                        std::vector<uint8_t>& out) {
+  if (from.wire != nullptr) {
+    std::vector<uint8_t> blocks;
+    stream_on(tv, c, from, blocks);  // its frame was asked for first: nothing to do
+    // The game state as it stands, so the blocks after it change what it holds.
+    sv::Mvd2Level level = tv.start;
+    level.config_strings = tv.live.sent;
+    level.base = tv.last;
+    blocks.clear();
+    sv::mvd2_write_magic(blocks);
+    sv::mvd2_write_level(blocks, level);
+    q2_put_tv_picture(out, blocks);
+  }
+  q2_tv_state(c, out);
 }
 
 void q2_watch_hooks(ge::server::ServerGame& g) {

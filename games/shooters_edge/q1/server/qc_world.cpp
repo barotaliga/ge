@@ -181,6 +181,7 @@ void fill_world(const QcServer& s, RulesWorld& w, bool full) {
     c.userid = from.userid;
     c.ping_ms = from.ping_ms;
     c.entered_at = from.entered_at;
+    c.unseen_deaths = from.unseen_deaths;
     assign_if_changed(c.userinfo, from.userinfo);
     const std::string* name = name_of(from);
     if (name == nullptr)
