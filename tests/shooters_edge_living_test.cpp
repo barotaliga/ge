@@ -175,23 +175,23 @@ TEST(held_light_follows_a_teleport) {
 TEST(the_modern_look_is_lit_by_its_lamps) {
   ge::classic::look::Picture picture;
   ge::brush::Map map;
+  using ge::classic::look::Look;
   for (const int32_t version : {29, 38, 46}) {
     map.version = version;
     picture.living = -1;
-    CHECK(living_wanted(map, picture));
+    CHECK(living_wanted(Look::modern, map, picture));
     picture.living = 0;
-    CHECK(!living_wanted(map, picture));
+    CHECK(!living_wanted(Look::modern, map, picture));
   }
   map.version = 47;
   picture.living = -1;
-  CHECK(!living_wanted(map, picture));
+  CHECK(!living_wanted(Look::modern, map, picture));
   picture.living = 1;
-  CHECK(living_wanted(map, picture));
+  CHECK(living_wanted(Look::modern, map, picture));
   picture.raytrace = 1;
-  CHECK(!living_wanted(map, picture));
+  CHECK(!living_wanted(Look::modern, map, picture));
   picture.raytrace = 0;
-  picture.classic = true;
-  CHECK(!living_wanted(map, picture));
+  CHECK(!living_wanted(Look::classic, map, picture));
 }
 
 // A map with no lamp to be lit by keeps its painted light: the work ends with none, and no error.

@@ -132,8 +132,9 @@ LivingLook living_look(gb::Family family, const ge::classic::look::Picture& pict
   return look;
 }
 
-bool living_wanted(const gb::Map& map, const ge::classic::look::Picture& picture) {
-  if (picture.classic || picture.raytrace > 0.5) return false;
+bool living_wanted(ge::classic::look::Look look, const gb::Map& map,
+                   const ge::classic::look::Picture& picture) {
+  if (look != ge::classic::look::Look::modern || picture.raytrace > 0.5) return false;
   return picture.living < 0 ? map.version != 47 : picture.living > 0.5;
 }
 

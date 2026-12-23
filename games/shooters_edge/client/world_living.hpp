@@ -8,6 +8,7 @@
 // ge:test tests/shooters_edge_living_test.cpp
 #pragma once
 
+#include <cstdint>
 #include <future>
 #include <memory>
 #include <optional>
@@ -21,6 +22,7 @@
 #include "shooters_edge/client/files.hpp"
 
 namespace ge::classic::look {
+enum class Look : uint8_t;
 struct Picture;
 }  // namespace ge::classic::look
 
@@ -39,10 +41,12 @@ struct LivingLook {
 // lamps learn it from the painted light; and those maps are painted with more light in the dark
 // than lamps leave there, so the eye opens for it.
 LivingLook living_look(ge::brush::Family family, const ge::classic::look::Picture& picture);
-// Whether `map` is lit so in `picture`'s look: only in the modern look and never under r_raytrace
-// (rays keep the light they were made for); there as r_living says, and where the player never set
+// Whether `map` is lit so where the world is drawn in `look` (the picture's may have changed under
+// it): only in the modern look and never under r_raytrace (rays keep the light they were made
+// for); there as r_living says, and where the player never set
 // it (-1), in every map but a version 47 one, whose light has not been held to it yet.
-bool living_wanted(const ge::brush::Map& map, const ge::classic::look::Picture& picture);
+bool living_wanted(ge::classic::look::Look look, const ge::brush::Map& map,
+                   const ge::classic::look::Picture& picture);
 
 struct Living {
   // A 46 map's (living_materials), a 38 map's (living_skies). Read by `job`, so it stands before
