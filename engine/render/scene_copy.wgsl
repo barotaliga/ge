@@ -1,37 +1,20 @@
 // THE SCENE UNDER A LIQUID, KEPT ONLY WHEN ONE SHOWS (render/scene_copy.hpp's passes). `cs_copy`
 // copies the frame's colour and depth before the water's (or the lava's) pass draws over them, so
-// it can see what is behind it. It runs with the group count `fs_shows` left: the boxes round
-// everything that reads the copies, drawn against the frame's depth; one pixel of one of them in
-// front of the scene asks for the whole copy, and with every box behind a wall the count stays 0. It
-// also turns on what the caller draws for that box alone (`draw_shown`).
+// it can see what is behind it. It runs with the group count `cs_decide` left: the boxes round
+// everything that reads the copies are drawn against the frame's depth, each counted by an occlusion
+// query, and one box with a pixel past the test asks for the whole copy; with every box behind a
+// wall the count stays 0. A box that shows also turns on what the caller draws for it alone
+// (`draw_shown`).
 #include "render/wgsl/frame_types.wgsl"
 
 struct Box {
-  lo: vec4f,  // world, m; w 1: only the scene's own surfaces inside it read the copies
+  lo: vec4f,  // world, m
   hi: vec4f,
-}
-
-// The copy's group counts, an indirect dispatch's three words, and the x a copy wants.
-struct Wanted {
-  x: atomic<u32>,
-  y: u32,
-  z: u32,
-  full: u32,
-}
-
-// A box's own indirect draw: no instance until the box shows.
-struct Draw {
-  vertices: u32,
-  instances: atomic<u32>,
-  first_vertex: u32,
-  first_instance: u32,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(1) @binding(0) var<storage, read> boxes: array<Box>;
-@group(1) @binding(1) var<storage, read_write> wanted: Wanted;
-@group(1) @binding(2) var scene_z: texture_depth_2d;
-@group(1) @binding(3) var<storage, read_write> draws: array<Draw>;
+@group(1) @binding(1) var scene_z: texture_depth_2d;
 
 struct Corner {
   @builtin(position) position: vec4f,
@@ -53,27 +36,50 @@ fn vs_shows(@builtin(vertex_index) vid: u32, @builtin(instance_index) i: u32) ->
   return out;
 }
 
-// No depth test of the pipeline's: the shader asks the depth (reversed: the nearer is the greater).
-// A box shows where a near face of it stands before the scene. One whose readers are the surfaces
-// inside it shows only where the scene's own point lies in it, asked once a pixel by its far faces,
-// which are there with the eye in it too. (The winding calls the far faces the front ones.)
+// A box whose readers are the surfaces inside it: a pixel counts where the scene's own point lies in
+// it, asked once by the box's far faces, which are there with the eye in it too. (Any other box has
+// no fragment stage: its near faces pass the depth test or do not.) It writes nothing: a buffer
+// written by every pixel of a large box costs milliseconds.
 @fragment
-fn fs_shows(in: Corner, @builtin(front_facing) far_face: bool) {
-  if (far_face != (boxes[in.box].lo.w > 0.0)) {
-    return;
-  }
+fn fs_ground(in: Corner) {
   let z = textureLoad(scene_z, vec2i(in.position.xy), 0);
   let box = boxes[in.box];
-  var shows = in.position.z > z;
-  if (box.lo.w > 0.0) {
-    let uv = in.position.xy * frame.size.zw;
-    let h = frame.inv_view_proj * vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, z, 1.0);
-    let p = h.xyz / h.w + frame.eye.xyz;
-    shows = z > 0.0 && all(p >= box.lo.xyz) && all(p <= box.hi.xyz);
+  let uv = in.position.xy * frame.size.zw;
+  let h = frame.inv_view_proj * vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, z, 1.0);
+  let p = h.xyz / h.w + frame.eye.xyz;
+  if (z <= 0.0 || any(p < box.lo.xyz) || any(p > box.hi.xyz)) {
+    discard;
   }
-  if (shows) {
-    atomicStore(&wanted.x, wanted.full);
-    atomicStore(&draws[in.box].instances, 1u);
+}
+
+// The copy's group counts, an indirect dispatch's three words; the x a copy wants; the boxes drawn.
+struct Wanted {
+  x: u32,
+  y: u32,
+  z: u32,
+  full: u32,
+  boxes: u32,
+}
+
+// A box's own indirect draw: no instance until the box shows.
+struct Draw {
+  vertices: u32,
+  instances: u32,
+  first_vertex: u32,
+  first_instance: u32,
+}
+
+@group(0) @binding(0) var<storage, read> passed: array<vec2u>;  // each box's query, 64 bits
+@group(0) @binding(1) var<storage, read_write> wanted: Wanted;
+@group(0) @binding(2) var<storage, read_write> draws: array<Draw>;
+
+@compute @workgroup_size(1)
+fn cs_decide() {
+  for (var i = 0u; i < wanted.boxes; i++) {
+    if (any(passed[i] != vec2u(0u))) {
+      wanted.x = wanted.full;
+      draws[i].instances = 1u;
+    }
   }
 }
 

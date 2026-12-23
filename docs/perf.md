@@ -583,10 +583,14 @@ digests).
 | Quake II demo1, the same | 1.54 ms | 0.23 ms |
 
 Two draws over a body's box test no depth: the air over lava and slime, and the light a pool throws
-on its room. Behind a wall they shaded every pixel their box covered and
-dropped it. The same test now writes each box's own indirect draw (`draw_shown`): the "liquid" pass
-over Quake II's demo2 at `r_quality 10`, 480x270 on the container's software GPU, went from 48.0 to
-3.4 ms a frame on average, the same picture to the byte.
+on its room. Behind a wall they shaded every pixel their box covered and dropped it. The same test
+now gives each box's own indirect draw its instance (`draw_shown`).
+
+**Tried and slower: a fragment stage that stores "seen".** The boxes' pixels first wrote the copy's
+group count into a buffer themselves. On the M3 Max the usual frame's copy fell to 0.03 ms, and the
+frames where water filled the view paid 3 to 7 ms for the test: Quake's demo1 at `r_quality 10` went
+from 226 to 215 fps, its slowest 1 % from 77 to 67. An occlusion query a box counts the same pixels
+in the depth test's own hardware, and a compute pass turns the counts into the group count.
 
 On the M3 Max at 2560x1440 the copy was 0.13 to 0.16 ms of a 2.9 to 3.4 ms frame, in 875 of
 Quake's 967 frames, and up to 1.7 ms of a dear one at `r_quality 10`.

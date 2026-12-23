@@ -4,9 +4,11 @@
 // one of five of its frames, Quake II's in one of ten), and the copy is the whole screen's.
 //
 // - THE PASS (one timed row, "water.copy" or "liquid.copy", in two parts): the boxes round
-//   everything that may read the copies are drawn against the frame's depth, read only. One pixel
-//   of one in front of the scene writes the group count of the copy that follows, a compute pass
-//   dispatched from that buffer; with none it runs no group and costs nothing.
+//   everything that may read the copies are drawn against the frame's depth, read only, each under
+//   an occlusion query. A compute pass reads the queries, and one pixel of one box in front of the
+//   scene gives the copy that follows its group count; with none it runs no group.
+// - THE BOXES WRITE NOTHING. A fragment stage storing "seen" into a buffer cost 3 to 7 ms on an M3
+//   Max in the frames where water filled the view, twenty times the copy it was to save.
 // - EXACT, never a frame late: the test is on the frame's own depth, and a box holds whatever reads
 //   the copies, so a picture is the same with the test as without. The caller owes that: every
 //   pixel that reads a copy shows a point inside one of the boxes. Where it cannot say (an eye in
@@ -17,7 +19,7 @@
 // - WHAT A SKIPPED COPY HOLDS is an older frame's: nothing may read it on that frame.
 //
 // ge:summary The scene's colour and depth copied for a liquid's pass, only when one shows
-// ge:keywords render scene-copy occlusion indirect-dispatch water-copy liquid-copy hidden-water
+// ge:keywords render scene-copy occlusion-query indirect-dispatch water-copy liquid-copy hidden-water
 // ge:keywords view-box create_scene_copy stage_scene_copy encode_scene_copy draw_shown
 // ge:skill render water
 // ge:test tests/render_scene_copy_test.cpp
@@ -26,6 +28,7 @@
 #include <cstdint>
 #include <span>
 #include <string_view>
+#include <vector>
 
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
@@ -49,10 +52,12 @@ inline constexpr uint32_t kSceneCopyBoxes = 256;  // more than these: the copy o
 struct SceneCopy {
   wgpu::Texture colour, depth;  // RGBA16F and R32F, the targets' size
   wgpu::TextureView colour_view, depth_view;
-  wgpu::BindGroupLayout shows_layout, copy_layout;
-  uint32_t p_shows = 0, p_copy = 0;
-  wgpu::Buffer boxes, wanted, draws;
-  wgpu::BindGroup shows_group, copy_group;
+  wgpu::BindGroupLayout shows_layout, decide_layout, copy_layout;
+  uint32_t p_shows = 0, p_ground = 0, p_decide = 0, p_copy = 0;
+  wgpu::QuerySet queries;                     // one a box
+  wgpu::Buffer boxes, passed, wanted, draws;  // `passed`: the queries' counts
+  wgpu::BindGroup shows_group, decide_group, copy_group;
+  std::vector<bool> ground;     // which of this frame's boxes are `ViewBox::ground`
   uint32_t groups[2] = {0, 0};  // the whole copy's group counts
   uint32_t count = 0;           // this frame's boxes to test; 0: the copy outright
 };
