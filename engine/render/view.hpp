@@ -317,6 +317,10 @@ struct FrameView {
   // the sky or this, whichever is brighter, so a lava lake at night reads as a photograph of it
   // would, not blown out against a dark sky. 0: the sky's light alone.
   double adapt_cd = 0;
+  // Whether the frame is shown through a tone curve with a toe: the same as the game's
+  // PostSettings::toe. A painted sky, whose colours are the display's, undoes what the post does.
+  bool toe = true;
+
   Flashes flashes{};   // the lightning's lamps; the default is none
   SkyStyle style{};    // the kind of sky (render/sky_style.hpp); the default is the Earth's
   MoonSet moons{};     // the moons over it (render/moons.hpp); the default the Earth's alone

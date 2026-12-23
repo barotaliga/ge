@@ -96,10 +96,11 @@ TEST(a_sky_made_with_faces_later_has_none_until_asked) {
   CHECK(later.star_group == nullptr && later.stars == nullptr);
   CHECK(later.moon.texture == nullptr && later.moons.albedo == nullptr);
   CHECK(later.star_layout != nullptr && later.draw_pipelines == &pipelines);
-  const size_t before = pipelines.size();  // the sky pass's pipelines not made yet
+  const size_t before = pipelines.size();  // the sky pass's pipelines not made yet:
+  constexpr size_t kDraws = 5;  // the sky, the painted sky and its mirror, the stars, the flights
   r::create_sky_faces(d, later);
   CHECK(later.star_group != nullptr && later.stars != nullptr);
-  CHECK(pipelines.size() == before + 3 && later.p_draw == before);
+  CHECK(pipelines.size() == before + kDraws && later.p_draw == before);
   CHECK(later.draw_pipelines == nullptr && pipelines.finish(d));
   const wgpu::BindGroup made = later.star_group;
   r::create_sky_faces(d, later);  // once: nothing made again
@@ -108,7 +109,7 @@ TEST(a_sky_made_with_faces_later_has_none_until_asked) {
   r::Sky now;
   r::create_sky(d, pipelines_now, now, uniforms, layout);
   CHECK(now.star_group != nullptr && now.moon.texture != nullptr);
-  CHECK(now.draw_pipelines == nullptr && pipelines_now.size() == before + 3);
+  CHECK(now.draw_pipelines == nullptr && pipelines_now.size() == before + kDraws);
 }
 
 }  // namespace
