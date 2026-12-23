@@ -147,7 +147,7 @@ std::vector<float> column(ge::gpu::Device& d, World& w, double x, double z, bool
     w.rec.after_submit(d);
   }
   std::vector<float> all = r::read_fog_column(d, w.fog, 8, 4);
-  all.erase(all.begin(), all.begin() + 2 * 4);
+  all.erase(all.begin(), all.begin() + 8);  // two slices of four
   return all;
 }
 
@@ -164,7 +164,7 @@ TEST(the_fog_has_the_light_of_the_lamp_it_can_see) {
   World w;
   make(d, w);
   const std::vector<float> to = column(d, w, -15, 6, false);
-  CHECK(to.size() == 25 * 4);
+  CHECK(to.size() == 100);  // 25 slices of four
   const size_t far = 23;
   for (size_t z = 0; z <= far; z++) CHECK(std::fabs(to[z * 4 + 3] - 1) < 0.02);
   CHECK(sum(to, far) > 0);
