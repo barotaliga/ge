@@ -208,7 +208,7 @@ std::vector<std::string> classic_problems(const ui::Menu& menu, const ClassicLay
     if (widest > cap)
       out.push_back("page '" + page.id + "', row '" + it.id + "': the label \"" + it.text +
                     "\" is wider than its " + std::to_string(cap) + " glyphs; shorten it");
-    if (value_of(it).size() > cols.value_chars)
+    if (it.kind != ui::ItemKind::text && value_of(it).size() > cols.value_chars)
       out.push_back("page '" + page.id + "', row '" + it.id + "': the value \"" + value_of(it) +
                     "\" is wider than its " + std::to_string(cols.value_chars) +
                     " glyphs; shorten its choice");
@@ -341,8 +341,13 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
                 y, alpha);
     } else {
       std::string v = value_of(it);
-      if (v.size() > cols.value_chars) v.resize(cols.value_chars);
+      const bool typing = it.kind == ui::ItemKind::text && static_cast<int>(i) == page.focus;
+      const size_t room = cols.value_chars - (typing && cols.value_chars > 0 ? 1 : 0);
+      if (v.size() > room) v = typing ? v.substr(v.size() - room) : v.substr(0, room);
       pen.text(v, cols.value_x, y, false, alpha);
+      if (typing)  // the classic typing cursor after the last letter
+        pen.glyph(static_cast<uint8_t>(10 + (static_cast<int>(std::floor(t * 4)) & 1)),
+                  cols.value_x + 8 * static_cast<float>(v.size()), y);
     }
     if (static_cast<int>(i) == page.focus)
       pen.glyph(static_cast<uint8_t>(12 + (static_cast<int>(std::floor(t * 4)) & 1)), cols.cursor_x,

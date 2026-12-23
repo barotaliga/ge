@@ -105,6 +105,18 @@ TEST(installs_under_a_parent_are_found_by_name_in_any_case_and_by_what_they_hold
                 std::string::npos,
             cl::install_line(found[1], 2));
   CHECK(found[0].packs.empty());
+  // `games` lists the games added first, each once, then what else was found.
+  const std::vector<cl::FoundInstall> all = cl::games_listed(
+      {{.id = std::string(q2().id), .install = found[2].basedir},
+       {.id = std::string(first().id), .install = found[1].basedir},
+       {.id = std::string(first().id), .install = found[1].basedir, .pack = "rogue"}},
+      found);
+  CHECK_MSG(all.size() == 4, std::to_string(all.size()));
+  if (all.size() == 4) {
+    CHECK(all[0].basedir == found[2].basedir && all[0].release == "demo");
+    CHECK(all[1].basedir == found[1].basedir && all[1].packs.size() == 2);
+    CHECK(all[2].basedir == found[0].basedir && all[3].basedir == found[3].basedir);
+  }
   // A file system's root is never searched.
   CHECK(cl::installs_below(fs::path(parent).root_path().string()).empty());
 }

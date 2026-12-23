@@ -62,7 +62,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
   // run_game_settings), autoexec.cfg after config.cfg.
   add_q2_net_cvars(c);  // its join settings (q2_net_cvars.hpp)
   // Its own HUD while it is loaded (the shell's own is the corners).
-  if (v.find("hud_style") != nullptr) shooters_edge::hud::add_game_look(v, "Quake II");
+  if (v.find("hud_style") != nullptr) shooters_edge::hud::add_game_look(v, "Quake II", true);
   v.add({.name = "fs_autoexec",
          .fallback = "1",
          .help = "Whether autoexec.cfg runs again after config.cfg when another game is loaded.",

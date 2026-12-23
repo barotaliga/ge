@@ -7,6 +7,7 @@
 // ge:skill testing brush
 #include "brush/living.hpp"
 
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -167,4 +168,22 @@ TEST(living_light_is_kept) {
 
   for (auto& [key, bytes] : kept) bytes.resize(bytes.size() / 2);  // cut short: worked out again
   CHECK(!living_light(m, in, spec, nullptr, &store).kept);
+}
+
+// A map that goes away while its light is worked out waits for nothing, and leaves no field behind
+// that the next visit would read.
+TEST(living_light_told_to_stop_keeps_nothing) {
+  const Map m = fixture_map();
+  std::atomic<bool> stop{false};
+  ge::relight::Spec spec;
+  spec.stop = &stop;
+  int written = 0;
+  FieldStore store;
+  store.read = [&](const std::string&, std::vector<uint8_t>*) {
+    stop = true;  // the map goes away here, after the work began
+    return false;
+  };
+  store.write = [&](const std::string&, std::span<const uint8_t>) { written++; };
+  CHECK(living_light(m, input_of(m), spec, nullptr, &store).field.tiles.empty());
+  CHECK(written == 0);
 }

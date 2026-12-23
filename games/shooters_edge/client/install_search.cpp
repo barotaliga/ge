@@ -190,28 +190,48 @@ std::string install_line(const FoundInstall& f, int n) {
   return line;
 }
 
+std::vector<FoundInstall> games_listed(const std::vector<shooters_edge::menu::GameRow>& added,
+                                       const std::vector<FoundInstall>& found) {
+  std::vector<FoundInstall> out;
+  for (const shooters_edge::menu::GameRow& g : added) {
+    const ge::classic::content::Profile* content = ge::classic::content::find_profile(g.id);
+    if (content == nullptr || !g.pack.empty()) continue;  // a pack is named on its game's line
+    FoundInstall f;
+    release_of(*content, g.install, f);
+    f.content = content;
+    f.basedir = g.install;
+    out.push_back(std::move(f));
+  }
+  for (const FoundInstall& f : found)
+    if (std::ranges::none_of(out, [&f](const FoundInstall& o) { return o.basedir == f.basedir; }))
+      out.push_back(f);
+  return out;
+}
+
 void add_games_command(ge::console::Console& console, const std::vector<FoundInstall>& installs,
                        std::string& ask, std::string& pack_ask, const std::string& playing_folder,
                        const shooters_edge::menu::GameMenu& menu) {
-  console.add_command("games",
-                      "games: Lists the classic games found where this game was started or placed. "
-                      "With a number, loads that one.",
-                      [&installs, &ask](ge::console::Console& c, const ge::console::Args& a) {
-                        if (a.size() >= 2) {
-                          const int n = std::atoi(a[1].c_str());
-                          if (n >= 1 && n <= static_cast<int>(installs.size())) {
-                            ask = installs[static_cast<size_t>(n) - 1].basedir;
-                            return;
-                          }
-                          c.print("There is no game " + a[1] + " in the list.");
-                        }
-                        if (installs.empty())
-                          c.print(
-                              "No classic games were found beside this game. Put it in your "
-                              "game's folder, or in the folder above it.");
-                        for (size_t i = 0; i < installs.size(); ++i)
-                          c.print(install_line(installs[i], static_cast<int>(i) + 1));
-                      });
+  console.add_command(
+      "games",
+      "games: Lists the games SELECT GAME offers, then those found where this game "
+      "was started or placed. With a number, loads that one.",
+      [&installs, &ask, &menu](ge::console::Console& c, const ge::console::Args& a) {
+        const std::vector<FoundInstall> all = games_listed(menu.games().list(), installs);
+        if (a.size() >= 2) {
+          const int n = std::atoi(a[1].c_str());
+          if (n >= 1 && n <= static_cast<int>(all.size())) {
+            ask = all[static_cast<size_t>(n) - 1].basedir;
+            return;
+          }
+          c.print("There is no game " + a[1] + " in the list.");
+        }
+        if (all.empty())
+          c.print(
+              "No game is added yet and none was found beside this one. Add yours "
+              "with ADD GAME on SELECT GAME, or with import <folder>.");
+        for (size_t i = 0; i < all.size(); ++i)
+          c.print(install_line(all[i], static_cast<int>(i) + 1));
+      });
   console.set_command_related("games", "import");
   console.add_command(
       "gamedir",

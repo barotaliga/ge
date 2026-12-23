@@ -65,7 +65,8 @@ std::string living_key(const Map& map, const MapScene& world, double mood_gain,
                        const relight::Spec& spec);
 
 // `map`'s light: read from `store` when it holds it, else worked out (seconds of every core on a
-// big map: a load's own thread) and kept there. `stats` stay zero for a field that was read.
+// big map: a load's own thread) and kept there. `stats` stay zero for a field that was read. Once
+// `spec.stop` is set it ends early with a light of no tiles, which is never kept.
 LivingLight living_light(const Map& map, const LivingInput& input, const relight::Spec& spec = {},
                          double (*now_ms)() = nullptr, const FieldStore* store = nullptr);
 

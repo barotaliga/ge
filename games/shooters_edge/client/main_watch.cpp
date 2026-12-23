@@ -276,7 +276,10 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   if (!cl::direct_music(r.directed, music, game_cvars.screens, {.shown = &ds, .t = t}, files))
     cl::demo_music(music, ds);   // the track its server names, unless the game directs its music
   cl::see_from(place_seen, ds);  // where it stands, looks, and what it draws
-  place_seen.map = game_cvars.screen_2d.world = bench_map ? &bench_map->bsp : nullptr;
+  const auto see_map = [&] {
+    place_seen.map = game_cvars.screen_2d.world = bench_map ? &bench_map->bsp : nullptr;
+  };
+  see_map();
   // The place names the recording kept (or the server stuffed) are the ones it played with:
   // they stand in for any file while its level lasts.
   if (!ds.places.points.empty() &&
@@ -308,6 +311,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     for (const std::string& line : lines)  // a server joined plays from what the window has
       if (!drawn_remote) console.print("playdemo: " + line);
     bench_map = cl::load_remixed_map(own, ds.map, &remix, error);
+    see_map();  // never the level just freed, which the console may ask before the next frame
     // While the remix is on, the other games' files too, whoever serves the level: another game's
     // map, its players' figure, its sounds.
     const cl::SearchPath& from =

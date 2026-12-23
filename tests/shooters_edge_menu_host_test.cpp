@@ -69,8 +69,8 @@ TEST(new_game_sets_the_bots_lobby_name_and_password_for_the_hosted_match) {
   w.con.execute("sv_password moon");
   sm::refresh(m, host);
   CHECK(!item(m, "host", "cl_bots")->disabled && !item(m, "host", "sv_lobby")->disabled);
-  CHECK_MSG(item(m, "host", "sv_hostname")->text == "HOST NAME  Frida..",
-            item(m, "host", "sv_hostname")->text);
+  CHECK_MSG(item(m, "host", "sv_hostname")->entry == "Friday night",
+            item(m, "host", "sv_hostname")->entry);
   CHECK_MSG(item(m, "host", "sv_password")->text == "PASSWORD  SET",
             item(m, "host", "sv_password")->text);
   m.open("multi");

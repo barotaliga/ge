@@ -658,6 +658,22 @@ TEST(import_takes_a_game_of_zips_in_and_leaves_a_game_the_caller_does_not_take) 
   CHECK(!fs::exists(data / "q3/baseq3/q3config.cfg"));  // the player's own settings stay theirs
 }
 
+TEST(a_damaged_pack_is_refused_and_the_good_one_taken_before_stays) {
+  const fs::path src = fresh("cut"), data = fresh("cut_data");
+  const std::vector<uint8_t> whole = vfs::write_stored_zip({{"maps/q3dm1.bsp", {1, 2, 3}}});
+  save(src / "baseq3/pak0.pk3", whole);
+  content::ImportReport r;
+  std::string error;
+  CHECK_MSG(content::import_game(src.string(), data.string(), &r, &error), error);
+  save(src / "baseq3/pak0.pk3", {whole.begin(), whole.begin() + 20});
+  CHECK(!content::import_game(src.string(), data.string(), &r, &error));
+  CHECK_MSG(error.find("pak0.pk3 is damaged") != std::string::npos, error);
+  std::error_code ec;
+  CHECK(fs::file_size(data / "q3/baseq3/pak0.pk3", ec) == whole.size());
+  save(src / "baseq3/pak0.pk3", whole);
+  CHECK(content::import_game(src.string(), data.string(), &r, &error));
+}
+
 TEST(import_takes_every_pack_of_a_game_whose_programs_each_have_their_own) {
   const fs::path src = fresh("rtcw"), data = fresh("rtcw_data");
   const std::vector<uint8_t> zip = vfs::write_stored_zip({{"maps/a.bsp", {1, 2, 3}}});
