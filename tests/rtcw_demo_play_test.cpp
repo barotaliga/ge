@@ -19,6 +19,7 @@
 #include "check.hpp"
 #include "gen3/server_message.hpp"
 #include "rtcw_tape.hpp"
+#include "shooters_edge/client/drawn_sounds.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
@@ -169,30 +170,25 @@ TEST(what_drawn_effects_tell_is_heard_with_the_next_snapshot) {
   t.begin();
   for (int n = 0; n < 3; ++n) t.tick();
   cl::rtcw_effects_told() = {};
+  cl::drawn_sounds() = {};
   Watch w(std::move(t.file));
   const cl::RtcwDemoView& v = w.next();
   const cl::DemoState& s = w.demo.state;
-  const auto humming = [&s] {
-    return std::ranges::find_if(s.entities, [](const cl::DemoEntity& e) { return e.loop > 0; });
-  };
-  CHECK(heard(s, "world/block.wav") == 0 && humming() == s.entities.end());
+  CHECK(heard(s, "world/block.wav") == 0);
+  cl::rtcw_say(cl::RtcwEffectSound{.name = "sound/world/block.wav", .at = {5, 6, 7}});
+  cl::rtcw_say(cl::RtcwEffectHum{.name = "sound/zombie/attack/spirit_loop.wav", .cause = 1});
   cl::RtcwEffectsTold& told = cl::rtcw_effects_told();
-  told.hear({.name = "sound/world/block.wav", .at = {5, 6, 7}});
-  told.hums = {{.name = "sound/zombie/attack/spirit_loop.wav", .at = {1, 2, 3}, .cause = 1}};
-  told.hums_ms = told.dark_ms = v.time_ms;
+  told.dark_ms = v.time_ms;
   told.hurt({.whom = 0, .by = 7, .what = cl::RtcwEffectBlow::kSpirit});
   const cl::RtcwDemoView& next = w.next();
   CHECK(heard(s, "world/block.wav") == 1);
   CHECK(std::ranges::count(next.to_server, "cld 0 7 2") == 1);
   CHECK(!s.started.empty() && s.started[0].origin.y == 6);
-  const auto hums = humming();
-  CHECK(hums != s.entities.end() && hums->present && hums->origin.z == 3);
-  if (hums != s.entities.end())
-    CHECK(s.sounds[size_t(hums->loop)] == "zombie/attack/spirit_loop.wav");
   CHECK(hud::rtcw_hud_dark(next.hud, next.time_ms + 200) == 1);
-  told.hums.clear();
+  // The sound is this reader's to take, named sounds and all; the hum is left to the playback.
+  CHECK(s.takes_drawn_once && cl::drawn_sounds().take_hums().size() == 1);
   w.next();
-  CHECK(heard(s, "world/block.wav") == 0 && humming() == s.entities.end());
+  CHECK(heard(s, "world/block.wav") == 0);
   CHECK(cl::rtcw_demo_view(s)->to_server.empty());
 }
 
