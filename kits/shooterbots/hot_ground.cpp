@@ -113,4 +113,36 @@ int32_t hot_on_way(const HotAsk& ask, std::span<const Vec3f> way, const HotRules
   return -1;
 }
 
+int32_t hot_at(std::span<const HotSpot> spots, Vec3f place, float now, float soon) {
+  for (size_t n = 0; n < spots.size(); ++n) {
+    const float left = spots[n].blows_at - now;
+    if (left > 0 && left <= soon && length(place - spots[n].at) < spots[n].reach)
+      return static_cast<int32_t>(n);
+  }
+  return -1;
+}
+
+Refuge hot_refuge(const RefugeAsk& ask) {
+  constexpr float kRings[] = {1.1f, 1.6f};
+  Refuge best;
+  if (ask.from < 0 || static_cast<size_t>(ask.from) >= ask.spots.size() || !ask.way) return best;
+  const HotSpot& run_from = ask.spots[static_cast<size_t>(ask.from)];
+  const float left = run_from.blows_at - ask.now;
+  bool best_in_time = false;
+  for (const float ring : ask.rings.empty() ? std::span<const float>(kRings) : ask.rings)
+    for (int32_t n = 0; n < ask.ways; ++n) {
+      const float yaw = 360.0f * static_cast<float>(n) / static_cast<float>(ask.ways);
+      Vec3f place = run_from.at + angle_vectors({0, yaw, 0}).forward * (ring * run_from.reach);
+      if (ask.ground && !ask.ground(place)) continue;
+      if (hot_at(ask.spots, place, ask.now, ask.soon) >= 0) continue;
+      const float seconds = ask.way(place);
+      if (seconds < 0) continue;
+      const bool in_time = !ask.in_time || seconds < left;
+      if (best.found && (in_time != best_in_time ? !in_time : seconds >= best.seconds)) continue;
+      best = {true, place, seconds};
+      best_in_time = in_time;
+    }
+  return best;
+}
+
 }  // namespace ge::shooterbots

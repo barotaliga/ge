@@ -215,16 +215,13 @@ int32_t bot_ground_under(const Aas& aas, sh::Vec3f point, float drop, sh::Vec3f*
   return found;
 }
 
-std::vector<int32_t> bot_false_ground(const Aas& aas, float slack) {
+std::vector<BotAreaSpread> bot_area_spread(const Aas& aas) {
   constexpr float kFar = std::numeric_limits<float>::max();
-  std::vector<Box> spread(aas.areas.size(), Box{{{kFar, kFar, kFar}, {-kFar, -kFar, -kFar}}});
+  std::vector<BotAreaSpread> spread(aas.areas.size(), {{kFar, kFar, kFar}, {-kFar, -kFar, -kFar}});
   const auto take = [&](int32_t area, sh::Vec3f p) {
-    Box& b = spread[static_cast<size_t>(area)];
-    const std::array<float, 3> v = axes(p);
-    for (size_t k = 0; k < 3; ++k) {
-      b[0][k] = std::min(b[0][k], v[k]);
-      b[1][k] = std::max(b[1][k], v[k]);
-    }
+    BotAreaSpread& b = spread[static_cast<size_t>(area)];
+    b.mins = {std::min(b.mins.x, p.x), std::min(b.mins.y, p.y), std::min(b.mins.z, p.z)};
+    b.maxs = {std::max(b.maxs.x, p.x), std::max(b.maxs.y, p.y), std::max(b.maxs.z, p.z)};
   };
   for (size_t a = 1; a < aas.areas.size(); ++a) {
     const AasAreaSettings& s = aas.settings[a];
@@ -234,19 +231,29 @@ std::vector<int32_t> bot_false_ground(const Aas& aas, float slack) {
       take(way.area, way.end);
     }
   }
+  return spread;
+}
+
+std::vector<int32_t> bot_false_ground(const Aas& aas, const BotFalseRule& rule) {
+  const std::vector<BotAreaSpread> spread = bot_area_spread(aas);
   std::vector<int32_t> bad;
   for (size_t a = 1; a < aas.areas.size(); ++a) {
-    const Box size = box_of(aas.areas[a].mins, aas.areas[a].maxs);
-    bool wide = false;
-    for (size_t k = 0; k < 3; ++k)
-      wide = wide || spread[a][1][k] - spread[a][0][k] > size[1][k] - size[0][k] + slack;
+    if (spread[a].mins.x > spread[a].maxs.x) continue;
+    const sh::Vec3f size = aas.areas[a].maxs - aas.areas[a].mins;
+    const sh::Vec3f ways = spread[a].maxs - spread[a].mins;
+    const bool wide =
+        length(size) >= kBotEndless
+            ? length(ways) > rule.endless
+            : rule.slack >= 0 && (ways.x > size.x + rule.slack || ways.y > size.y + rule.slack ||
+                                  ways.z > size.z + rule.slack);
     if (wide) bad.push_back(static_cast<int32_t>(a));
   }
   return bad;
 }
 
-int32_t bot_shut_false_ground(BotWalls& walls, const Aas& aas, AasRoutes& routes, float slack) {
-  walls.false_ground = bot_false_ground(aas, slack);
+int32_t bot_shut_false_ground(BotWalls& walls, const Aas& aas, AasRoutes& routes,
+                              const BotFalseRule& rule) {
+  walls.false_ground = bot_false_ground(aas, rule);
   for (const int32_t a : walls.false_ground) {
     walls.held[static_cast<size_t>(a)] += 1;
     aas_open_area(routes, a, false);

@@ -86,3 +86,28 @@ TEST(a_route_over_hot_ground_is_told_from_the_one_round_it) {
   CHECK(sb::hot_on_way(ask, over) == 0);
   CHECK(sb::hot_on_way(ask, round) == -1);
 }
+
+TEST(the_place_to_run_to_is_the_soonest_reached_outside_every_burst) {
+  const std::array<sb::HotSpot, 2> two{
+      sb::HotSpot{.id = 1, .at = {0, 0, 0}, .reach = 200, .blows_at = 15},
+      sb::HotSpot{.id = 2, .at = {300, 0, 0}, .reach = 200, .blows_at = 16}};
+  const Vec3f bot{50, 0, 0};
+  CHECK(sb::hot_at(two, bot, 10, 8) == 0);
+  CHECK(sb::hot_at(two, bot, 10, 4) == -1);  // not due yet
+  CHECK(sb::hot_at(two, bot, 15, 8) == -1);  // gone off
+  sb::RefugeAsk ask{.spots = two, .from = 0, .now = 10};
+  ask.way = [&](Vec3f p) { return ge::shooter::length(p - bot) / 100; };
+  const sb::Refuge near = sb::hot_refuge(ask);
+  CHECK(near.found);
+  CHECK(sb::hot_at(two, near.at, 10, 8) == -1);
+  CHECK(near.at.x > 0);  // round the near side, as far as the second burst lets it
+
+  // The quick places take longer than it has: one it is at in time, though it is further.
+  ask.way = [](Vec3f p) { return p.y > 0 ? 6.0f : 4.5f + p.y * -0.001f; };
+  CHECK(sb::hot_refuge(ask).at.y <= 0);
+  ask.in_time = false;
+  ask.way = [](Vec3f p) { return p.x < 0 ? 30.0f : -1.0f; };
+  CHECK(sb::hot_refuge(ask).found);
+  ask.ground = [](Vec3f&) { return false; };
+  CHECK(!sb::hot_refuge(ask).found);
+}

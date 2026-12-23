@@ -57,7 +57,7 @@ HeldStep HeldUp::see(float now, int32_t goal, Vec3f at, float left, bool waits) 
     nearer_ += stood;
   }
   seen_ = now;
-  if (now - began_ > std::max(rules_.longest, 2 * expected_)) {
+  if (now - began_ > std::max(rules_.longest, rules_.stretch * expected_)) {
     HeldStep step;
     step.what = HeldDo::another_goal;
     step.too_long = true;
@@ -76,14 +76,24 @@ HeldStep HeldUp::see(float now, int32_t goal, Vec3f at, float left, bool waits) 
     feet_ = 0;
   }
   if (waits) return {};
-  if (left >= 0 && now - nearer_ > rules_.rounds) return other_way(now, at, true);
-  if (now - gained_ < rules_.held) return {};
+  if (rules_.give_up > 0 && now - gained_ >= rules_.give_up) {
+    HeldStep step;
+    step.what = HeldDo::another_goal;
+    step.bar_way = true;
+    step.stood = now - gained_;
+    goal_ = -1;
+    return step;
+  }
+  if (rules_.rounds > 0 && left >= 0 && now - nearer_ > rules_.rounds)
+    return other_way(now, at, true);
+  HeldStep step;
+  step.stood = std::max(now - gained_, 0.0f);
+  if (step.stood < rules_.held) return step;
   if (feet_ == 0 || now - try_ >= rules_.each) {
     if (feet_ >= rules_.tries) return other_way(now, at, false);
     ++feet_;
     try_ = now;
   }
-  HeldStep step;
   step.what = HeldDo::feet;
   step.side = feet_ % 2 != 0 ? 1 : -1;
   step.hop = feet_ > 1;

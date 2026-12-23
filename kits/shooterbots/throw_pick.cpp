@@ -15,7 +15,6 @@ namespace ge::shooterbots {
 namespace {
 
 constexpr size_t kKept = 3;  // tries looked round again
-constexpr int kFiner = 3;    // times, each at half the step before
 constexpr float kPitchMost = 89;
 constexpr float kLastStep = 10;  // the step beside a list of one
 
@@ -71,7 +70,8 @@ struct Thrower {
 };
 
 // A throw before one that is not; then the nearer, the sooner.
-bool better(const Try& a, const Try& b) {
+bool better(const Try& a, const Try& b, bool nearest_only) {
+  if (nearest_only) return a.score < b.score;
   const bool ga = a.pick.no == ThrowNo::none, gb = b.pick.no == ThrowNo::none;
   return ga != gb ? ga : a.score < b.score;
 }
@@ -95,7 +95,7 @@ ThrowPick pick_throw(const ThrowAsk& ask) {
   size_t count = 0;
   const auto keep = [&](const Try& t) {
     size_t at = 0;
-    while (at < count && !better(t, kept[at])) ++at;
+    while (at < count && !better(t, kept[at], ask.nearest_only)) ++at;
     if (at >= kKept) return;
     count = std::min(count + 1, kKept);
     for (size_t k = count - 1; k > at; --k) kept[k] = kept[k - 1];
@@ -107,7 +107,7 @@ ThrowPick pick_throw(const ThrowAsk& ask) {
     if (n + 1 < pitches.size()) step = std::max(step, pitches[n + 1] - pitches[n]);
     keep(thrower.fly(pitches[n], step > 0 ? step : kLastStep));
   }
-  for (int round = 0; round < kFiner; ++round) {
+  for (int32_t round = 0; round < ask.finer; ++round) {
     const std::array<Try, kKept> now = kept;
     const size_t had = count;
     count = 0;

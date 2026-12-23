@@ -5,7 +5,7 @@
 //
 // - **The tries** (`pick_throw`): toward the target at a few heights (`ThrowAsk::pitches`), then
 //   the best few again a half, a quarter and an eighth of a step above and below, so a coarse
-//   list still lands close.
+//   list still lands close (`finer`).
 // - **Refused** (each with its reason, `ThrowNo`): a flight that never bursts, one whose blast
 //   reaches the thrower or a team mate, one that bursts further off the target than is worth it,
 //   and one with something solid between the burst and the target.
@@ -20,7 +20,7 @@
 //
 // ge:summary A throw picked by flying each height to its burst: friends spared, a lit one held
 // ge:keywords bot-throw grenade lob throw-pick foresee-flight burst fuse cook-grenade hold-grenade
-// ge:keywords teammate-in-blast self-blast walled-off pick_throw
+// ge:keywords teammate-in-blast self-blast walled-off pick_throw throw_let_go
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_throw_pick_test.cpp
 #pragma once
@@ -73,6 +73,11 @@ struct ThrowAsk {
   std::function<bool(Vec3f a, Vec3f b)> clear = {};
   float fuse = 0;      // seconds it burns from leaving the hand (from lighting, when it `burns`)
   bool burns = false;  // it is lit in the hand, `fuse` what is left
+  // Rounds of looks beside the best few tries (0: only the pitches given, so the flights cost the
+  // same every time), and whether only the try that bursts nearest is judged: then it is the throw
+  // or there is none.
+  int32_t finer = 3;
+  bool nearest_only = false;
   float after_land = 0.15f;  // seconds it may lie before it goes off
   float least_fuse = 0.7f;   // never kept until less than this is left
 };
@@ -90,5 +95,16 @@ struct ThrowPick {
 inline constexpr float kThrowPitches[] = {-65, -50, -38, -28, -19, -11, -4, 4, 14, 28};
 
 ThrowPick pick_throw(const ThrowAsk& ask);
+
+// A lit one in the hand, for a game that flies its tries again with the fuse left rather than
+// foretell `hold`: let go once the fuse left suits and the throw is good and aimed, and near its
+// end whatever, before it goes off in the hand.
+struct ThrowHeld {
+  float suits = 2.3f;
+  float last = 0.9f;
+};
+constexpr bool throw_let_go(const ThrowHeld& held, float fuse_left, bool good, bool aimed) {
+  return fuse_left <= held.last || (fuse_left <= held.suits && good && aimed);
+}
 
 }  // namespace ge::shooterbots

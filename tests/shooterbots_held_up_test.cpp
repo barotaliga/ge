@@ -115,3 +115,32 @@ TEST(waiting_for_a_lift_is_no_hold_up) {
   CHECK(h.see(20, 2, {}, 10).what == Do::go);
   CHECK(h.since() == 20);
 }
+
+TEST(a_game_may_give_up_way_and_goal_at_once_and_do_its_own_deeds_before) {
+  sb::HeldUp h(
+      {.held = 0.4f, .each = 1000, .rounds = 0, .longest = 75, .stretch = 0, .give_up = 6});
+  float stood = 0, when = 0;
+  bool barred = false;
+  for (float t = 0; t < 20 && when == 0; t += kTurn) {
+    const sb::HeldStep s = h.see(t, 1, {}, 60);
+    CHECK(s.what != Do::another_way);
+    if (s.what == Do::another_goal) {
+      when = t;
+      barred = s.bar_way;
+    } else {
+      CHECK(s.stood >= stood);
+      stood = s.stood;
+    }
+  }
+  CHECK(when > 5.9f);
+  CHECK(when < 6.2f);
+  CHECK(stood > 5.7f);
+  CHECK(barred);
+  // Moving all the time without getting nearer is only timed by the goal's own clock.
+  sb::HeldUp far({.rounds = 0, .longest = 75, .stretch = 0});
+  float left_at = 0;
+  for (float t = 0; t < 100 && left_at == 0; t += kTurn)
+    if (far.see(t, 1, {t * 100, 0, 0}, 60).too_long) left_at = t;
+  CHECK(left_at > 75);
+  CHECK(left_at < 76);
+}

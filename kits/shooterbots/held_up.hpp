@@ -8,7 +8,8 @@
 // - **Held up** (`HeldDo`), in order: its FEET (a side step, a hop: `tries` times, a new side each
 //   time, `HeldStep::side`), ANOTHER WAY (the first leg of this one barred for a while), ANOTHER
 //   GOAL. Going in rounds starts at another way: its feet are not what is wrong.
-// - **Pursued too long** (`longest`, or twice the way it was said to take when that is more):
+// - **Pursued too long** (`longest`, or `stretch` times the way it was said to take when that is
+// more):
 //   another goal, however well its feet do. The caller leaves that goal alone for `leave` seconds
 //   (GoalWeigher::leave_goal).
 // - What must be waited for (a lift, a door on its way) is no hold-up: the caller says so
@@ -31,15 +32,18 @@ namespace ge::shooterbots {
 
 struct HeldRules {
   float gained = 48;    // units that count as ground gained
-  float nearer = 0.5f;  // seconds the way left must shrink by to count
+  float nearer = 0.5f;  // seconds the way left must shrink by to count (rounds)
   float held = 1;       // without ground gained this long: held up
   float each = 0.8f;    // each try of its feet has this long
   int32_t tries = 3;    // of its feet, before another way
   float another = 4;    // another way has this long to gain ground
   int32_t ways = 2;     // of them, before another goal
-  float rounds = 12;    // without the way left growing shorter this long: it goes in rounds
+  float rounds = 12;    // without the way left growing shorter this long: it goes in rounds (0: not
+                        // watched)
   float longest = 60;   // a goal pursued this long is left
-  float leave = 30;     // seconds a goal given up is left alone
+  float stretch = 2;    // or this many times the way it was said to take, when that is more
+  float give_up = 0;  // held up this long, whatever was tried: another way and another goal at once
+  float leave = 30;   // seconds a goal given up is left alone
 };
 
 enum class HeldDo : uint8_t {
@@ -56,6 +60,8 @@ struct HeldStep {
   bool hop = false;       // feet: with a jump
   bool rounds = false;    // it went in rounds, not held up
   bool too_long = false;  // the goal was pursued too long
+  bool bar_way = false;   // another goal: the way it was on is to be barred as well (`give_up`)
+  float stood = 0;        // seconds since it last gained ground, for what a game tries sooner
 };
 
 class HeldUp {

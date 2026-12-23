@@ -15,7 +15,7 @@
 //
 // ge:summary Ground about to blow: a bot in a charge's reach leaves it, one outside waits
 // ge:keywords bot-danger hot-ground grenade-near dynamite avoid-blast blast-reach leave-blast
-// ge:keywords dangerous-ground wait-for-blast hot_step
+// ge:keywords dangerous-ground wait-for-blast refuge run-from-charge hot_step hot_refuge
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_hot_ground_test.cpp
 #pragma once
@@ -67,5 +67,32 @@ HotStep hot_step(const HotAsk& ask, const HotRules& rules = {});
 // Whether a walk over the points of `way` (their first where the bot is) meets a burst: the first
 // such spot's index, or -1. For a route weighed before it is taken.
 int32_t hot_on_way(const HotAsk& ask, std::span<const Vec3f> way, const HotRules& rules = {});
+
+// ANOTHER GOAL: a game whose bots go from goal to goal takes leaving as one of them. No goal is
+// taken on ground about to blow (`hot_at`), and the place to run to is the one it is soonest at
+// of `ways` directions on each ring round the burst (`hot_refuge`).
+
+// The first spot that goes off within `soon` seconds and reaches `place`: its index, or -1.
+int32_t hot_at(std::span<const HotSpot> spots, Vec3f place, float now, float soon);
+
+struct RefugeAsk {
+  std::span<const HotSpot> spots = {};
+  int32_t from = 0;  // the index of the one run from
+  float now = 0;
+  float soon = 8;                     // seconds within which a burst makes its ground no refuge
+  std::span<const float> rings = {};  // times the reach (empty: 1.1 and 1.6)
+  int32_t ways = 12;                  // directions, the first along +x
+  bool in_time = true;                // one it is at before the burst goes before one it is not
+  std::function<bool(Vec3f&)> ground = {};  // puts a place on the ground; false: there is none
+  std::function<float(Vec3f)> way = {};     // seconds of way to it, below 0: none
+};
+
+struct Refuge {
+  bool found = false;
+  Vec3f at = {};
+  float seconds = 0;
+};
+
+Refuge hot_refuge(const RefugeAsk& ask);
 
 }  // namespace ge::shooterbots

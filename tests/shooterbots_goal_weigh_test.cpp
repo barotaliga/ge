@@ -86,3 +86,39 @@ TEST(one_left_alone_waits_and_lends_nothing_to_an_opener) {
   w.forget();
   CHECK(!w.opener_left(9, 33));
 }
+
+TEST(a_game_with_an_order_of_deeds_takes_the_way_off_the_worth) {
+  sb::GoalWeigher w({.form = sb::GoalForm::less_way, .hold = 40, .most_left = 2});
+  w.offer({.id = 1, .worth = 450, .seconds = 30});
+  w.offer({.id = 2, .worth = 260, .seconds = 1});
+  w.offer({.id = 3, .worth = 60, .seconds = 100});
+  sb::GoalChoice c = w.choose(0);
+  CHECK(c.goal == 1);
+  CHECK(c.weight == 300);
+  w.leave_goal(1, 25);
+  w.leave_goal(2, 25);
+  c = w.choose(1);
+  CHECK(c.goal == 3);
+  CHECK(c.weight == 1);  // far, yet better than none
+  w.leave_goal(3, 25);   // a third: the first is taken again
+  CHECK(w.choose(2).goal == 1);
+}
+
+TEST(an_opener_that_names_no_bar_has_a_share_of_the_worthiest_barred) {
+  sb::GoalWeigher w({.form = sb::GoalForm::less_way, .hold = 40});
+  w.offer({.id = 1, .worth = 60, .seconds = 2});
+  w.offer({.id = 2, .worth = 320, .bar = 1});
+  w.offer({.id = 3, .worth = 450, .bar = 1});
+  w.opener({.id = 8, .bar = -1, .seconds = 1, .share = 0.7f});
+  w.opener({.id = 9, .bar = -1, .seconds = 10, .share = 0.9f});
+  const sb::GoalChoice c = w.choose(0);
+  CHECK(c.opener == 9);
+  CHECK(c.missed_worth == 450);
+  CHECK(c.weight == 355);
+  // Nothing barred: nobody opens anything.
+  w.begin();
+  w.let_go();
+  w.offer({.id = 1, .worth = 60, .seconds = 2});
+  w.opener({.id = 9, .bar = -1, .seconds = 1, .share = 0.9f});
+  CHECK(w.choose(1).goal == 1);
+}

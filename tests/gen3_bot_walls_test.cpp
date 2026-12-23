@@ -180,15 +180,35 @@ TEST(ground_is_found_under_a_point_and_ground_joined_up_wrongly_is_shut) {
   CHECK(at.x == 120 && at.y == 128);
   CHECK(gn::bot_ground_under(aas, {120, 128, 400}, 64) == 0);
 
-  constexpr float kSlack = 32;
-  CHECK(gn::bot_false_ground(aas, kSlack).empty());
+  constexpr gn::BotFalseRule kRound{.slack = 32}, kEndlessOnly{.slack = -1};
+  CHECK(gn::bot_false_ground(aas, kRound).empty());
   const int32_t west = gn::aas_area_at(aas, kWest);
   const gn::AasAreaSettings& s = aas.settings[static_cast<size_t>(west)];
   aas.ways[static_cast<size_t>(s.first_way)].start.x += 900;
-  CHECK(gn::bot_false_ground(aas, kSlack) == std::vector<int32_t>{west});
+  CHECK(gn::bot_false_ground(aas, kRound) == std::vector<int32_t>{west});
+  // An area without an end: by its ways alone.
+  CHECK(gn::bot_false_ground(aas, kEndlessOnly).empty());
+  const sh::Vec3f end = aas.areas[static_cast<size_t>(west)].maxs;
+  aas.areas[static_cast<size_t>(west)].maxs.x = 1e6f;
+  CHECK(gn::bot_false_ground(aas, {.slack = -1, .endless = 800}) == std::vector<int32_t>{west});
+  CHECK(gn::bot_false_ground(aas, {.endless = 5000}).empty());
+  aas.areas[static_cast<size_t>(west)].maxs = end;
   gn::AasRoutes routes = gn::aas_routes(aas);
   gn::BotWalls walls = gn::bot_walls(aas);
-  CHECK(gn::bot_shut_false_ground(walls, aas, routes, kSlack) == 1);
+  CHECK(gn::bot_shut_false_ground(walls, aas, routes, kRound) == 1);
   CHECK(routes.disabled[static_cast<size_t>(west)] &&
         walls.through.disabled[static_cast<size_t>(west)]);
+}
+
+TEST(ground_in_a_walls_place_is_its_own_though_marked_for_another) {
+  gn::Aas aas = built(&kRule);
+  gn::BotWalls first = gn::bot_walls(aas);
+  CHECK(gn::bot_walls_add(first, aas, 40, 1, kGateLow, kGateHigh) == 0);
+  // The mark a second wall in the same doorway left there, one this match has not brought in.
+  const std::vector<int32_t> areas = first.all[0].areas;
+  gn::AasAreaSettings& s = aas.settings[static_cast<size_t>(areas.back())];
+  s.contents = (s.contents & ~(0xFF << gn::kAasModelShift)) | (6 << gn::kAasModelShift);
+  gn::BotWalls walls = gn::bot_walls(aas);
+  CHECK(gn::bot_walls_add(walls, aas, 40, 1, kGateLow, kGateHigh) == 0);
+  CHECK(walls.all[0].areas == areas);
 }

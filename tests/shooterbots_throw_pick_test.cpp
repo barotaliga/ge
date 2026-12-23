@@ -145,3 +145,37 @@ TEST(a_target_on_the_move_is_thrown_at_where_it_will_be) {
   CHECK(pick);
   CHECK(pick.flight.at.x > 500);
 }
+
+TEST(only_the_nearest_may_be_judged_and_only_the_heights_given_flown) {
+  const Yard yard;
+  // Level, then a lob: the level one comes to lie nearer, by a team mate.
+  const std::array<float, 2> heights{0, -60};
+  sb::ThrowAsk ask = yard.ask({420, 0, 24});
+  ask.pitches = heights;
+  ask.finer = 0;
+  ask.worth_within = 1000;
+  ask.self_spare = -1000;
+  const sb::ThrowPick any = sb::pick_throw(ask);
+  CHECK(any);
+  CHECK(any.flown == 2);
+  const std::array<Vec3f, 1> mates{any.flight.at};
+  ask.mates = mates;
+  ask.mate_spare = 5 - ask.blast;
+  const sb::ThrowPick other = sb::pick_throw(ask);
+  CHECK(other);
+  CHECK(other.angles.x != any.angles.x);
+  ask.nearest_only = true;
+  const sb::ThrowPick nearest = sb::pick_throw(ask);
+  CHECK(!nearest);
+  CHECK(nearest.no == sb::ThrowNo::mates);
+  CHECK(nearest.angles.x == any.angles.x);
+}
+
+TEST(a_lit_one_in_the_hand_goes_when_its_fuse_suits_and_at_the_last_whatever) {
+  constexpr sb::ThrowHeld kHeld{.suits = 2.3f, .last = 0.9f};
+  CHECK(!sb::throw_let_go(kHeld, 3, true, true));
+  CHECK(sb::throw_let_go(kHeld, 2.2f, true, true));
+  CHECK(!sb::throw_let_go(kHeld, 2.2f, true, false));
+  CHECK(!sb::throw_let_go(kHeld, 2.2f, false, true));
+  CHECK(sb::throw_let_go(kHeld, 0.9f, false, false));
+}

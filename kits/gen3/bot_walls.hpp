@@ -74,9 +74,10 @@ struct BotWalls {
 BotWalls bot_walls(const Aas& aas);
 
 // Adds the wall `entity` that rests in the box `mins`..`maxs`, `model` its inline model's number
-// (0: none). Its ground is the areas marked with that model; on a bot map without the mark (one
-// built elsewhere), the areas that lie inside the wall. The wall's index, or -1 when it fills no
-// ground a bot walks on.
+// (0: none). Its ground is the areas marked with that model, and those wholly in its place whatever
+// their mark (another wall this match leaves out may have given them its own); on a bot map without
+// the mark (one built elsewhere), the areas that lie inside the wall, a little over allowed. The
+// wall's index, or -1 when it fills no ground a bot walks on.
 int32_t bot_walls_add(BotWalls& walls, const Aas& aas, int32_t entity, int32_t model,
                       sh::Vec3f mins, sh::Vec3f maxs);
 
@@ -109,10 +110,25 @@ int32_t bot_wall_on_way(BotWalls& walls, const Aas& aas, int32_t area, sh::Vec3f
 int32_t bot_ground_under(const Aas& aas, sh::Vec3f point, float drop, sh::Vec3f* at = nullptr,
                          bool lowest = false);
 
+// The box round every place ways arrive at an area and leave it from (no way: mins over maxs).
+struct BotAreaSpread {
+  sh::Vec3f mins, maxs;
+};
+std::vector<BotAreaSpread> bot_area_spread(const Aas& aas);
+constexpr float kBotEndless = 16384;  // an area this long from corner to corner has no end
+
 // The areas joined up wrongly: the places ways arrive at and leave from spread over more than the
-// area's own size and `slack` along x, y or z.
-std::vector<int32_t> bot_false_ground(const Aas& aas, float slack);
+// area's own size and `slack` along x, y or z. An area without an end has no size to go by: it is
+// one when its ways spread over `endless` units from corner to corner. `slack` below 0 looks at
+// those alone. (Honest ways may start a jump beside their area: over 36 shipped bot maps a slack of
+// 32 names 168 areas, 128 none.)
+struct BotFalseRule {
+  float slack = 128;
+  float endless = 1000;
+};
+std::vector<int32_t> bot_false_ground(const Aas& aas, const BotFalseRule& rule);
 // Shuts them in both sets of routes for the match; how many.
-int32_t bot_shut_false_ground(BotWalls& walls, const Aas& aas, AasRoutes& routes, float slack);
+int32_t bot_shut_false_ground(BotWalls& walls, const Aas& aas, AasRoutes& routes,
+                              const BotFalseRule& rule);
 
 }  // namespace ge::gen3

@@ -5,13 +5,15 @@
 // do about the bars (`opener`): the wall it can clear, the lever that lifts the gate, the gun to
 // take that holds the yard. `choose` says which to do.
 //
-// - **The weight** is the worth by the time: worth / (seconds + `settle`). `settle` keeps a thing
-//   at the bot's feet from outweighing everything.
+// - **The weight** is the worth by the time: worth / (seconds + `settle`), `settle` keeping a thing
+//   at the bot's feet from outweighing everything; or, for a game whose deeds have an order
+//   (`GoalForm::less_way`), the worth less so many points a second of the way.
 // - **The best there is no way to** (`GoalChoice::missed`) is remembered with each choice: the
 //   heaviest barred goal, weighed as if it were open. An opener is worth what lies behind ITS bar
 //   and no more: the behind goal's worth over the way to the opener, the work and the way on from
 //   there. So a wall with nothing behind is left standing, and a goal further round but open wins
-//   over a gate that takes too long.
+//   over a gate that takes too long. An opener whose bar the game cannot name (`bar` -1) is worth
+//   a share of the worthiest barred goal, however long the way on from there.
 // - **A goal held** keeps a share more (`hold`), so two goals about as good do not take turns.
 // - **A goal left alone** (`leave_until`): one gone for too long, or found barred, is not chosen
 //   until its time is up, nor does it lend its worth to an opener.
@@ -33,9 +35,19 @@
 
 namespace ge::shooterbots {
 
+// How worth and way make a weight.
+enum class GoalForm : uint8_t {
+  over_way,  // the worth by the time: a lesser thing close by wins
+  less_way,  // the worth less the time: the order of worths holds unless the way is very long
+};
+
 struct GoalRules {
-  float settle = 3;    // seconds added to every way
-  float hold = 0.25f;  // the share more the goal held weighs
+  GoalForm form = GoalForm::over_way;
+  float settle = 3;       // seconds added to every way
+  float hold = 0.25f;     // the share more the goal held weighs (less_way: so many points more)
+  float per_second = 5;   // less_way: points a second of the way costs
+  float least = 1;        // less_way: what a goal with a way weighs at the least
+  int32_t most_left = 0;  // goals, and openers, left alone at once: the oldest makes room (0: any)
 };
 
 struct GoalOffer {
@@ -48,10 +60,11 @@ struct GoalOffer {
 
 struct GoalOpener {
   int32_t id = 0;     // the game's number for doing it, 0 or more
-  int32_t bar = 0;    // the bar it takes away
+  int32_t bar = 0;    // the bar it takes away; -1: not known which, so the worthiest barred goal's
   float seconds = 0;  // the way to where it is done
   float work = 0;     // and how long the doing takes
   float worth = 0;    // of itself, whatever lies behind
+  float share = 1;    // of the worth behind that it is given
 };
 
 struct GoalChoice {
@@ -60,6 +73,7 @@ struct GoalChoice {
   float weight = 0;
   int32_t missed = -1;  // the best goal there is no way to, -1: none
   float missed_weight = 0;
+  float missed_worth = 0;  // the greatest worth among those there is no way to
   explicit operator bool() const { return goal >= 0 || opener >= 0; }
 };
 
@@ -91,7 +105,7 @@ class GoalWeigher {
     int32_t id = 0;
     float until = 0;
   };
-  static void leave(std::vector<Left>& list, int32_t id, float until);
+  void leave(std::vector<Left>& list, int32_t id, float until) const;
   static bool left(const std::vector<Left>& list, int32_t id, float now);
   [[nodiscard]] float weight(float worth, float seconds) const;
 
