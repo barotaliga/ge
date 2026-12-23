@@ -77,6 +77,27 @@ TEST(a_walk_a_step_down_off_a_plat_over_a_gate_sunk_beside_it_is_not_held_by_it)
   CHECK(pp::leaf_in_way(beyond, plat, false, lo, hi));
 }
 
+TEST(a_walk_up_a_step_to_a_bar_sunk_past_its_head_is_not_held_by_it) {
+  // e1m7's bar before the way out: sunk open, its top 9 over the step's head and 25 over its foot.
+  constexpr Vec3f lo{775, 55, -87}, hi{793, 73, 9};
+  const Vec3f foot{736, 64, 8}, head{768, 64, 24};
+  CHECK(!pp::leaf_in_way(foot, head, false, lo, hi));
+  // Standing up, it is in the way of the same walk.
+  CHECK(pp::leaf_in_way(foot, head, false, {775, 55, -1}, {793, 73, 97}));
+  // At the step's foot, its top is more than a step up.
+  CHECK(pp::leaf_in_way(foot, head, false, {740, 55, -87}, {758, 73, 9}));
+}
+
+TEST(a_fall_down_a_shaft_past_a_bar_sunk_at_its_lip_is_not_held_by_it) {
+  constexpr Vec3f lo{775, 55, -87}, hi{793, 73, 9};
+  const Vec3f lip{800, 64, 24}, floor{832, 64, -1064};
+  CHECK(pp::from_take_off(sb::NavKind::drop, floor, lo, hi));
+  CHECK(!pp::leaf_in_way(lip, floor, true, lo, hi));
+  // A hatch over the shaft itself is met by the fall, and a walk is never read from its start.
+  CHECK(!pp::from_take_off(sb::NavKind::drop, floor, {800, 32, -16}, {864, 96, 0}));
+  CHECK(!pp::from_take_off(sb::NavKind::walk, floor, lo, hi));
+}
+
 TEST(a_jump_up_past_a_door_standing_over_the_take_off_is_held) {
   const Vec3f low{712, -648, 840}, ledge{680, -840, 952};
   CHECK(pp::leaf_in_way(low, ledge, true, kSunkLo, kSunkHi));

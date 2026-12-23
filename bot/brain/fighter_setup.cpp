@@ -309,6 +309,7 @@ void fighter_init(Fighter& f, const sb::NavGraph& g, const ge::shooterbots::BotV
   f.bot.hopside = f.features[sb::Feature::hopside];
   f.bot.aimstrafe = f.features[sb::Feature::aimstrafe];
   f.bot.levelview = f.features[sb::Feature::levelview];
+  f.bot.handarc = f.features[sb::Feature::handarc];
   f.bot.paceback = f.features[sb::Feature::paceback];
   f.bot.circlekeys = f.features[sb::Feature::circlekeys];
   f.bot.circleview = f.features[sb::Feature::circleview];

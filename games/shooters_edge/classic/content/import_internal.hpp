@@ -47,6 +47,14 @@ std::string ext_of(std::string_view p);
 // Whether the folder `l` (lower case, ending in '/') is a base or multiplayer folder of a profile.
 bool base_like(std::string_view folder);
 
+// Whether `path` (lower case, under the base folder) is one of the game's loose files.
+bool loose_file(const Profile& game, std::string_view path);
+
+// The taken file's line of the loose files this program takes for the game ("" none).
+std::string loose_line(const Profile& game);
+
+inline constexpr const char* kTakenFile = "taken.txt";  // the base game's (import.hpp)
+
 }  // namespace detail::content_import
 
 }  // namespace ge::classic::content
