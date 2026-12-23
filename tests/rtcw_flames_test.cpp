@@ -41,7 +41,7 @@ struct Run {
   void on(int32_t for_ms, bool burns, int32_t frame_ms, float wall = 1e6f, V3 way = {1, 0, 0}) {
     for (const int32_t until = now + for_ms; now < until; now += frame_ms) {
       const cl::RtcwNozzle n{.entity = 7, .burns = burns, .way = way, .facing = way};
-      cl::step_rtcw_flames(flames, {&n, 1}, eye, now, room(wall));
+      cl::step_rtcw_flames(flames, {&n, 1}, eye, now, true, room(wall));
     }
   }
   float farthest() const {
@@ -98,10 +98,27 @@ TEST(rtcw_fire_burns_out_after_the_trigger_goes) {
   Run run;
   run.on(1000, true, 10);
   const size_t before = run.flames.shown.size();
-  cl::step_rtcw_flames(run.flames, {}, run.eye, run.now += 100, room(1e6f));
+  cl::step_rtcw_flames(run.flames, {}, run.eye, run.now += 100, true, room(1e6f));
   CHECK(!run.flames.shown.empty() && before > 0);
-  cl::step_rtcw_flames(run.flames, {}, run.eye, run.now += 2000, room(1e6f));
+  cl::step_rtcw_flames(run.flames, {}, run.eye, run.now += 2000, true, room(1e6f));
   CHECK(run.flames.shown.empty() && run.flames.fire.jets.empty());
+}
+
+TEST(rtcw_a_jet_goes_out_with_the_trigger_but_fades_in_the_modern_picture) {
+  for (const bool classic : {true, false}) {
+    Run run;
+    run.on(1000, true, 10);
+    CHECK(run.flames.ribbons.size() == 3);
+    cl::step_rtcw_flames(run.flames, {}, run.eye, run.now += 40, classic, room(1e6f));
+    CHECK(run.flames.ribbons.empty() == classic);
+  }
+}
+
+TEST(rtcw_flames_that_join_are_one_from_then_on) {
+  Run run;
+  run.on(2000, true, 10);
+  const size_t flying = run.flames.fire.jets.front().flames.size();
+  CHECK_MSG(flying > 40 && flying < 200, std::to_string(flying));  // some 300 were lit
 }
 
 TEST(rtcw_a_matchs_fire_leaves_faster_stops_sooner_and_bounces) {

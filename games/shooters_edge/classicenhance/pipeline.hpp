@@ -161,6 +161,9 @@ struct PackTexture {
   // 127 lights itself); `indexed` is then empty.
   assets::Image rgba;
   std::vector<uint8_t> glow;
+  // A game of two programs: the second's own picture under a name the first draws another by, kept
+  // in the second's folder of the cache (classic/enhance/cache.hpp's `program_dir`).
+  bool second = false;
 };
 // The palette and every drawn texture of every map in `pack` (the profile's maps), once each by
 // name, in the order the maps (sorted by path) and their texture lumps give; false with the reason.

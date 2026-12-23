@@ -13,7 +13,8 @@ what clients send. The design is `docs/servers.md`; this page places a game's pi
 | Engine | `engine/server/config.hpp` | `server.cfg` in layers (base, each mod's, a profile, the command line), `--explain` |
 | Engine | `engine/server/rate.hpp` | `sv_minrate`, `sv_maxrate`: a client's send rate held, the player told |
 | Engine | `engine/server/admission.hpp` | `sv_iplimit` and VIP slots (`sv_vipslots`, `sv_vippassword`) |
-| Engine | `engine/server/idle.hpp`, `names.hpp`, `skew.hpp` | Idle seats dropped (`sv_idlekick_time`), renames limited (`sv_namelimit`, `sv_shownames`), clocks running fast (`sv_speedcheck_warn`, `sv_speedcheck_kick`) |
+| Engine | `engine/server/idle.hpp`, `names.hpp`, `skew.hpp` | Idle seats warned, dropped or made watchers (`sv_idlekick_time`), renames limited (`sv_namelimit`, `sv_shownames`), clocks running fast (`sv_speedcheck_warn`, `sv_speedcheck_kick`) |
+| Engine | `engine/server/talk_debt.hpp`, `lives.hpp`, `play_caps.hpp`, `order.hpp` | Talk held to a debt (`sv_talkdebt`), lives a round that leaving does not give back (`sv_lives`), who may play and on which side (`sv_playcaps`); all as features on the core's session |
 | Engine | `engine/server/admin.hpp`, `bans.hpp`, `guards.hpp`, `chat.hpp`, `feature.hpp` | Status, kick, bans in a file, rcon, the log; the chat flood rule; the chat route with spectators; the feature seam |
 | Engine | `engine/server/operator.hpp` | The operator's words any endpoint mounts: a player picked by slot, name or a part of it (`sv_partialnames`), a line's raw rest (`stuff`, `stuffall`, `printall`), the connect and begin stuff lists |
 | Classic | `games/shooters_edge/classic/protocol/info.hpp`, `masters.hpp` | The strict user info rule (`info_strict`); the masters and `listmasters` |
