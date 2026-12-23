@@ -373,17 +373,17 @@ SkyPaint asteroids(double turn, double axis_x, double axis_y, double axis_z) {
   p.zenith = p.horizon = p.below = {0, 0, 0};
   p.stars = 1;
   p.lobes[0] = {
-      PaintLobeKind::light, 50 * kDeg, 2 * kDeg, 0.5, {0.17, 0.008, 0.002}, 1.5, 0, 0.75, 2};
-  p.lobes[1] = {PaintLobeKind::light, 235 * kDeg, 0, 0.45, {0.022, 0.006, 0.2}, 2, 0, 0.75, 2};
+      PaintLobeKind::light, 50 * kDeg, 2 * kDeg, 0.5, {0.13, 0.006, 0.001}, 1.5, 0, 0.9, 2};
+  p.lobes[1] = {PaintLobeKind::light, 235 * kDeg, 0, 0.36, {0.006, 0.0015, 0.055}, 2, 0, 0.9, 2};
   p.lobes[2] = {
-      PaintLobeKind::light, 312 * kDeg, -8 * kDeg, 0.2, {0.025, 0.012, 0.22}, 1.4, 0, 0.6, 1.6};
-  p.balls[0] = {8 * kDeg, 2 * kDeg, 0.5, {1.5, 0.95, 0.76}, 5};
+      PaintLobeKind::light, 312 * kDeg, -8 * kDeg, 0.16, {0.015, 0.007, 0.13}, 1.4, 0, 0.8, 1.6};
+  p.balls[0] = {8 * kDeg, 2 * kDeg, 0.5, {0.62, 0.33, 0.25}, 5};
   p.rocks = 0.9;
-  p.rock_size = 0.21;
+  p.rock_size = 0.3;
   p.rock_middle = 0;
   p.rock_band = 1.2;
-  p.rock_colour = paint_rgb(164, 158, 158);
-  p.rock_dark = 0.06;
+  p.rock_colour = paint_rgb(148, 126, 114);
+  p.rock_dark = 0.07;
   p.light_heading = 285 * kDeg;
   p.light_elevation = 25 * kDeg;
   p.spin = turn * kDeg;

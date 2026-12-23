@@ -42,7 +42,7 @@ TEST(a_paints_rows_are_finite_and_fill_the_block) {
   for (const r::SkyType& t : r::painted_sky_types()) {
     float rows[r::kPaintRows][4];
     for (auto& row : rows) std::fill(row, row + 4, std::nanf(""));
-    r::paint_rows(t.style.paint, 100, rows);
+    r::paint_rows(t.style.paint, 100, true, rows);
     for (int i = 0; i < r::kPaintRows; ++i)
       for (int k = 0; k < 4; ++k)
         CHECK_MSG(std::isfinite(rows[i][k]), std::string(t.name) + " row " + std::to_string(i));
@@ -53,10 +53,10 @@ TEST(the_drift_stays_smooth_after_a_day) {
   // A tenth of a second moves every row as far after a day as at the start: no jump, no stutter.
   const r::SkyPaint& p = paint_of("maroon");
   float a[r::kPaintRows][4], b[r::kPaintRows][4], c[r::kPaintRows][4], d[r::kPaintRows][4];
-  r::paint_rows(p, 1.0, a);
-  r::paint_rows(p, 1.1, b);
-  r::paint_rows(p, 86401.0, c);
-  r::paint_rows(p, 86401.1, d);
+  r::paint_rows(p, 1.0, true, a);
+  r::paint_rows(p, 1.1, true, b);
+  r::paint_rows(p, 86401.0, true, c);
+  r::paint_rows(p, 86401.1, true, d);
   bool moved = false;
   for (int i = 0; i < r::kPaintRows; ++i)
     for (int k = 0; k < 4; ++k) {

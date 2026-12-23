@@ -31,7 +31,7 @@ PaintColour mix(const PaintColour& a, const PaintColour& b, double t) {
 
 PaintColour paint_rgb(double r, double g, double b) { return {linear(r), linear(g), linear(b)}; }
 
-void paint_rows(const SkyPaint& p, double time_s, float out[kPaintRows][4]) {
+void paint_rows(const SkyPaint& p, double time_s, bool toe, float out[kPaintRows][4]) {
   int at = 0;
   const auto row = [&](double a, double b, double c, double d) {
     out[at][0] = static_cast<float>(a);
@@ -84,6 +84,7 @@ void paint_rows(const SkyPaint& p, double time_s, float out[kPaintRows][4]) {
   colour(p.land_near, p.buildings);
   colour(p.land_far, p.windows);
   row(p.ground_relief, p.ground_cells, p.rim, p.seed);
+  row(toe ? 1 : 0, 0, 0, 0);
 }
 
 PaintColour paint_light(const SkyPaint& p) {

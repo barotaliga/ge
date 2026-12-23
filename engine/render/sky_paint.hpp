@@ -146,10 +146,10 @@ struct SkyPaint {
 };
 
 // The painter's uniform block (sky_paint.wgsl's `Paint`), rows of four.
-inline constexpr int kPaintRows = 3 + 8 * kPaintSheets + 3 * kPaintLobes + 4 + 2 * kPaintBalls + 4;
+inline constexpr int kPaintRows = 3 + 8 * kPaintSheets + 3 * kPaintLobes + 4 + 2 * kPaintBalls + 5;
 // `paint` at `time_s` of the view's clock: the drifts and the turn are worked out here in double,
-// so they stay smooth however long the clock has run.
-void paint_rows(const SkyPaint& paint, double time_s, float out[kPaintRows][4]);
+// so they stay smooth however long the clock has run. `toe`: the view's (FrameView::toe).
+void paint_rows(const SkyPaint& paint, double time_s, bool toe, float out[kPaintRows][4]);
 // THE LIGHT of a painted sky: its mean colour over the upper half (the display's, linear), what a
 // map under it can set its lamps and its open ground against.
 PaintColour paint_light(const SkyPaint& paint);

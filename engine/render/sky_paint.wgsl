@@ -52,6 +52,7 @@ struct Paint {
   land_near: vec4f,  // w: the kinds of building (bits)
   land_far: vec4f,   // w: the share of windows lit
   ground: vec4f,     // the ground's relief, its features, the glow on its rims, the seed
+  curve: vec4f,      // x: 1 the frame's tone curve has a toe (PostSettings::toe)
 }
 @group(1) @binding(1) var moon_map: texture_2d<f32>;
 @group(1) @binding(2) var moon_maps: texture_2d_array<f32>;
@@ -94,9 +95,9 @@ fn shown(light: vec3f) -> vec3f {
   let pale = 1.0 - 1.0 / (0.15 * max(raw - held, 0.0) + 1.0);
   let clear = max((c * (held / peak) - held * pale) / (1.0 - pale), vec3f(0.0));
   let up = clear * (raw / held);
-  // The toe: what it takes off by the darkest channel.
+    // The toe, where the frame has one: what it takes off by the darkest channel.
   let least = max(min(up.r, min(up.g, up.b)), 0.0);
-  let toe = select(0.04, sqrt(least / 6.25) - least, least < 0.04);
+  let toe = select(0.04, sqrt(least / 6.25) - least, least < 0.04) * paint.curve.x;
   return (up + toe) / max(exposure(), 1e-20);
 }
 
@@ -392,10 +393,12 @@ fn rocks(d: vec3f, px: f32, cells: f32, share: f32, size: f32, salt: u32, light:
   let at = from_square(((cell + 0.36 + 0.28 * h.xy) / cells) * 2.0 - 1.0);
   let el = asin(at.y);
   let band = 1.0 - smoothstep(0.7, 1.3, abs(el - paint.rocks.z) / max(paint.rocks.w, 1e-3));
-  if (h.z > min(1.7 * share, 1.0) * band * evenly(at)) {
+    // In swarms, with empty sky between.
+  let swarm = smoothstep(0.36, 0.62, lumps(at * 0.13 + 0.37 + 0.11 * f32(salt)).x);
+  if (h.z > min(1.7 * share, 1.0) * band * evenly(at) * (0.2 + 1.5 * swarm)) {
     return vec4f(0.0);
   }
-  let r = size * mix(0.3, 1.0, k.x * k.x);
+  let r = size * mix(0.22, 1.0, pow(k.x, 2.5));
   let east = normalize(vec3f(at.z, 0.0, -at.x) + vec3f(1e-5, 0.0, 0.0));
   let up = cross(at, east);
   var q = vec2f(dot(d, east), dot(d, up)) / r;
@@ -409,7 +412,8 @@ fn rocks(d: vec3f, px: f32, cells: f32, share: f32, size: f32, salt: u32, light:
   let seed = vec3f(h.x, h.w, k.w);
   let bulge = normalize(vec3f(q, sqrt(max(1.0 - rho * rho, 0.0)) + 0.05));
   let shape = lumps(bulge * 0.085 + seed);
-  let edge = 0.62 + 0.75 * (shape.x - 0.5) + 0.34 * (shape.y - 0.5);
+    let chips = lumps(bulge * 0.31 + seed.yzx);
+  let edge = 0.62 + 0.75 * (shape.x - 0.5) + 0.42 * (shape.y - 0.5) + 0.26 * (chips.x - 0.5);
   let cover = smoothstep(0.0, max(px / r, 0.02), edge - rho);
   if (cover <= 0.0) {
     return vec4f(0.0);
@@ -423,15 +427,17 @@ fn rocks(d: vec3f, px: f32, cells: f32, share: f32, size: f32, salt: u32, light:
   let g0 = lumps(n0 * 0.27 + seed);
   let gx = lumps((n0 + vec3f(e * 3.0, 0.0, 0.0)) * 0.27 + seed);
   let gy = lumps((n0 + vec3f(0.0, e * 3.0, 0.0)) * 0.27 + seed);
-  let rough = vec2f(fx.y - f0.y + 0.6 * (fx.x - f0.x), fy.y - f0.y + 0.6 * (fy.x - f0.x)) * 5.0 +
-              vec2f(gx.y - g0.y, gy.y - g0.y) * 2.4;
+    let rough = vec2f(fx.y - f0.y + 0.6 * (fx.x - f0.x), fy.y - f0.y + 0.6 * (fy.x - f0.x)) * 6.5 +
+              vec2f(gx.y - g0.y + 0.7 * (gx.x - g0.x), gy.y - g0.y + 0.7 * (gy.x - g0.x)) * 5.0;
   let n = normalize(n0 - vec3f(rough, 0.0));
   // The light in the rock's own frame.
   let lx = dot(light, east);
   let ly = dot(light, up);
   let l = vec3f(lx * cos(a) + ly * sin(a), ly * cos(a) - lx * sin(a), -dot(light, at));
   let lit = max(dot(n, l), 0.0) * (0.55 + 0.9 * g0.x);
-  return vec4f(paint.rock_colour.rgb * (lit + paint.rock_colour.w * (0.6 + 0.8 * f0.y)), cover);
+    // Its night side takes the cold light of the stars.
+  let night = vec3f(0.55, 0.75, 1.7) * (paint.rock_colour.w * (0.3 + 1.4 * g0.y) * (1.0 - min(2.0 * lit, 1.0)));
+  return vec4f(paint.rock_colour.rgb * (vec3f(lit) + night), cover);
 }
 
 // THE FACE of a ball at `n` (its unit normal, x to the right, y up, z toward the eye): the Earth's

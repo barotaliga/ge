@@ -56,11 +56,13 @@ struct Rig {
   gr::FrameHistory history;
   wgpu::BindGroupLayout layout;
   gr::FrameGroup frame;
-  wgpu::BindGroup post_group;
+  wgpu::BindGroup post_group, plain_group;
+
   gr::Sky sky;
   gr::CloudPass clouds;
   gr::Bloom bloom;
-  gr::Post post;
+  gr::Post post, plain;  // through the whole tone curve, and through one with no toe
+
   gr::FrameRecorder rec;
   ge::gpu::Target out;
   uint32_t w = 0, h = 0;
@@ -124,7 +126,8 @@ void draw(ge::gpu::Device& d, Rig& f, gr::FrameView v) {
   gr::encode_sky(f.sky, f.pipelines, f.rec, e, f.targets, f.frame);
   gr::encode_clouds(f.clouds, f.pipelines, f.rec, e, f.targets, f.frame, v, f.staged);
   gr::encode_bloom(f.bloom, f.pipelines, f.rec, e, 0);
-  gr::encode_post(f.post, f.pipelines, f.rec, e, f.frame, f.post_group, f.out.view);
+  gr::encode_post(v.toe ? f.post : f.plain, f.pipelines, f.rec, e, f.frame,
+                  v.toe ? f.post_group : f.plain_group, f.out.view);
   f.rec.end_frame(e);
   wgpu::CommandBuffer c = e.Finish();
   d.queue.Submit(1, &c);
@@ -144,6 +147,8 @@ void size_to(ge::gpu::Device& d, Rig& f, uint32_t w, uint32_t h) {
   const wgpu::TextureView inputs[2] = {f.targets.hdr_view, f.targets.hdr_view};
   gr::create_bloom_targets(d, f.bloom, w, h, inputs);
   f.post_group = gr::post_group(d, f.post, f.targets.hdr_view, f.bloom.view);
+  f.plain_group = gr::post_group(d, f.plain, f.targets.hdr_view, f.bloom.view);
+
   f.out = ge::gpu::create_target(d, "sky-paint-lab.final", w, h);
   f.history = {};
 }
@@ -160,6 +165,9 @@ bool create(ge::gpu::Device& d, Rig& f) {
   gr::PostSettings ps;
   ps.bloom = 0.04;
   gr::create_post(d, f.pipelines, f.post, f.layout, wgpu::TextureFormat::RGBA8Unorm, ps);
+  ps.toe = false;
+  gr::create_post(d, f.pipelines, f.plain, f.layout, wgpu::TextureFormat::RGBA8Unorm, ps);
+
   if (!f.pipelines.finish(d)) return false;
   ge::gpu::end_load(d);
   f.frame = gr::frame_group(d, f.layout, f.uniforms, f.sky);
@@ -241,9 +249,13 @@ void run(gl::Lab& lab) {
   }
   size_to(d, f, w, w * 9 / 16);
 
-  const auto still = [&](const gr::SkyType& t, const Side& s, double at, double when) {
+  const auto still = [&](const gr::SkyType& t, const Side& s, double at, double when,
+                         bool toe = true) {
     f.history = {};
-    for (int k = 0; k < 2; ++k) draw(d, f, view_of(t, s.heading, s.pitch, fov, at, when));
+    gr::FrameView v = view_of(t, s.heading, s.pitch, fov, at, when);
+    v.toe = toe;
+    for (int k = 0; k < 2; ++k) draw(d, f, v);
+
     return picture(d, f);
   };
   const std::string film = lab.arg("film");
@@ -270,6 +282,15 @@ void run(gl::Lab& lab) {
               name + " differs by " + std::to_string(off) + " bytes a pixel from noon to midnight",
               "next: sky_paint.wgsl's `shown` must undo the exposure and the tone curve, and "
               "frame.wgsl's `rod_share` must read 0 under a painted sky.");
+        }
+        const double toe =
+            apart(still(*t, sides[0], time, 12), still(*t, sides[0], time, 12, false));
+        lab.metric(name + ".toe-off", toe, "bytes", Det::measured);
+        if (toe > 1.0) {
+          lab.fail(name + " differs by " + std::to_string(toe) +
+                       " bytes a pixel with the tone curve's toe off",
+                   "next: sky_paint.wgsl's `shown` must undo the toe only where FrameView::toe is "
+                   "true, the same as PostSettings::toe.");
         }
       }
     }
@@ -316,7 +337,7 @@ const gl::LabSpec kSpec{
      {"width", "640", "a still's width, px (16:9)"},
      {"time", "100", "the clock at the first frame, s"},
      {"hour", "12", "where the real sun stands: 12 noon, 0 midnight"},
-     {"hours", "0", "1: draw noon and midnight too and measure how far they differ"},
+     {"hours", "0", "1: draw noon and midnight, and with no toe, and measure how far they differ"},
      {"film", "", "1: the first side of the first type as numbered frames"},
      {"film-frames", "120", "how many"},
      {"film-rate", "0.0333", "seconds a film's frame"},

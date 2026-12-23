@@ -1764,6 +1764,9 @@ curve, and the frame's clouds, stars, flights and shafts stay out of it. Back to
 - the LAND: three ranges of hills or crags with what is built on them (domes, towers, stacks, masts,
   blocks with lit windows, arches, pillars, spires), and the ground under the eye.
 
+The shader undoes the tone curve the frame is shown through, so a game whose post has no toe
+(`PostSettings::toe`) says so in `FrameView::toe`; left on, every dark sky comes out grey.
+
 With no land there is no horizon either: the sheets hang on past it. `paint_light` is the sky's mean
 colour, what a map under it sets its lamps against. Water mirrors it from a 256 px square drawn
 every eighth frame. A game picks one by name through `sky_style_named`, as any type; the names say
