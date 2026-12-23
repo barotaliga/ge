@@ -298,6 +298,10 @@ LiquidRows rows_of(Family family) {
   return rows;
 }
 
+double pool_width(const LiquidPatch& p) {
+  return p.area / std::max(p.box[2] - p.box[0] + p.box[3] - p.box[1], 1e-6);
+}
+
 water::Rgb paint_of(const Scene& scene, const LiquidPatch& p) {
   const Map& map = scene.map;
   // The texture most of the pool's top is drawn with.
@@ -704,6 +708,10 @@ void add_bsp_liquids(gpu::Device& device, render::Water& water, render::Liquids&
         here.lava.emissivity = rows.lava_emissivity;
         here.lava.ropes = rows.lava_ropes;
         here.lava.crust_rough = rows.lava_rough;
+        if (pool_width(lw.patches[i]) < rows.lava_narrow) {
+          here.lava.core = rows.narrow_core;
+          here.lava.cover = 0;
+        }
       }
       here.room = rows.room;
       const int at = render::add_liquid_body(

@@ -58,6 +58,9 @@ struct LiquidRows {
   // glows among the map's own light, orange, its crust and cracks to be seen in it (at 0.05 a dark
   // map's melt was past what the picture holds: pink-white and flat).
   double lava_emissivity = 0.006;
+  // A lava pool less than this wide (m, `pool_width`) is bare melt, a little hotter for the skin it
+  // cools under: one plate of crust would lie over it from side to side, a dark floor.
+  double lava_narrow = 0.75, narrow_core = 1200;
   // The slime's fumes: how high they stand and how thick they are, as shares of its row's own
   // (a classic map's slime sits in small rooms, where a row's full fumes fill the view).
   double slime_fume_height = 0.5, slime_fume_density = 0.6;
@@ -108,6 +111,10 @@ struct LiquidRows {
 // water is clear to the bottom of a deep pool, its bed lit and coloured as the map paints it, and
 // its slime a bright green ooze that lights itself.
 LiquidRows rows_of(Family family);
+
+// About how wide a pool is, m: a straight channel its width, one that runs in a ring twice that, a
+// square pool half its side.
+double pool_width(const LiquidPatch& p);
 
 // The colour a map paints a pool's top (linear light): its texture's, the bright texels counting
 // for the most.

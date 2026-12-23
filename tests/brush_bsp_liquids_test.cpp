@@ -388,6 +388,22 @@ TEST(a_liquid_painted_on_a_floor_the_player_stands_on_is_a_pool) {
   CHECK(s.liquids[0].kind == ba::kLava && s.liquids[0].model == 0);
 }
 
+TEST(a_channel_of_lava_is_as_wide_as_its_channel_however_long_it_runs) {
+  const auto pool = [](double x, double z, double area) {
+    ba::LiquidPatch p{};
+    p.box[2] = x;
+    p.box[3] = z;
+    p.area = area;
+    return ba::pool_width(p);
+  };
+  const double narrow = ba::rows_of(br::Family::v46).lava_narrow;
+  // Channels half a metre wide: a straight one and one bent round a corner. Then an open pool.
+  CHECK(std::abs(pool(12, 0.5, 6) - 0.48) < 0.01 && pool(12, 0.5, 6) < narrow);
+  CHECK(pool(6, 6, 5.75) < narrow);
+  CHECK(pool(8, 5, 40) > narrow);
+  CHECK(pool(0, 0, 0) == 0);
+}
+
 TEST(a_shallow_water_of_a_clear_look_holds_silt_and_a_deep_one_none) {
   const ba::LiquidRows rows = ba::rows_of(br::Family::v46);
   const ge::water::Constituents* clear = ge::water::find_look(rows.water_look);
