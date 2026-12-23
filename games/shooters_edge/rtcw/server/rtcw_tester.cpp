@@ -282,7 +282,10 @@ bool pressed_last(const RtcwTester& t) {
 bool follow(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps, int32_t slot,
             const RtcwTesterAim& aim, sb::WayPace& next, RtcwTesterStride& stride) {
   const int32_t now = r.game.level_time;
-  const bool in_air = ps.ground_entity == gc::kRtcwEntityNone && !rtcw_way_swims(r, vec(ps.origin));
+  // Holding on to rungs that are not on his way he does not fall, and would hang there for good.
+  const bool holds_on = (ps.move_flags & gc::kRtcwFlagLadder) != 0 && !on_ladder(t);
+  const bool in_air =
+      ps.ground_entity == gc::kRtcwEntityNone && !holds_on && !rtcw_way_swims(r, vec(ps.origin));
   const bool elsewhere = sh::length((aim.lo + aim.hi - t.way_lo - t.way_hi) * 0.5f) > kElsewhere;
   const bool none = t.way.steps.empty();
   if (!none && (!elsewhere || (in_air && on_ladder(t)))) {

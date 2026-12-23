@@ -57,7 +57,7 @@ bool carried_off(const RtcwGameRules& r, const RtcwTester& t, const gc::RtcwPlay
                                          {kBody, kBody, 24}, b, slot, gc::kRtcwMaskPlayerSolid);
   };
   const RtcwTrace ahead = sweep(from, from + on);
-  return ahead.fraction == 1 &&
+  return !ahead.start_solid &&
          sweep(ahead.end, ahead.end - sh::Vec3f{0, 0, kTooDeep}).fraction == 1;
 }
 
