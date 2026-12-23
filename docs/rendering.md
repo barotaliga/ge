@@ -1478,16 +1478,22 @@ out at the pixel, every frame, from the lamps as they are now.
 - **The rest** is what no named lamp gives: bounced light, open sky, the glow of lava, held at 5 × 5
   points a tile with the way it mostly comes from, so a bump shows in the shade too.
 - **The bounce is live.** Each tile corner keeps links to the tiles it sees, worked out once. A
-  lamp's change or a passing rocket is sent round over them on the GPU, once a frame
-  (`relight_bounce.wgsl`). Only the difference from the still light travels, so a room at rest
+  lamp's change or a passing rocket is sent round over them on the GPU, once in two frames: the
+  tiles send in one, the corners gather in the next (`relight_bounce.wgsl`). Only the difference from the still light travels, so a room at rest
   costs nothing.
 - **Guests** are lamps that move: up to 15 a frame, four a tile. Each tile in reach traces its own
-  view of them that frame through the world's tree (`relight_guests.wgsl`, `render/trace.hpp`), so a
-  blast throws the pillar's shadow and its colour comes back off the far wall. A tile the frame
+  view of them through the world's tree (`relight_guests.wgsl`, `render/trace.hpp`), so a blast
+  throws the pillar's shadow and its colour comes back off the far wall. A view is kept until its
+  guest has gone a fiftieth of its distance (`render/relight_guests.hpp`, `RelightSettings::stale`):
+  a blast that stands still is traced once however it flares and fades, a rocket by the tiles near
+  it every frame and by those far off every few. 26 rays round the tile's rim and through its middle
+  come first, and only a tile they disagree about sends the rest. A tile the frame
   cannot see (`prepare_relight`'s `seen`) is there for the bounce alone and asks with a fifth of the
   rays, after the ones in sight.
 - **Figures** (`relight/body.hpp`, `render/morph_living.hpp`). A figure is lit by the lamps its feet,
-  its middle and its head see and by the room's light from six ways. Each figure and lamp that
+  its middle and its head see and by the room's light from six ways. With a `BodyMemory` it is
+  asked for every frame: on the move it looks at a quarter of the room each time and at the still
+  lamps every fourth, at rest only at the guests. Each figure and lamp that
   matter to each other get a 256² depth tile, softened by the distance from what blocks, and the
   tile takes away that lamp's light alone: on the floor, on the wall, on the figure itself. A figure
   with a material (`MorphSkin::has_material`) gleams from each of those lamps by its roughness and metal.

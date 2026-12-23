@@ -1118,3 +1118,32 @@ that a slime pool fills, the median frame and the liquid's own GPU time in it, m
 That GPU is faster with the acid where the software one is slower. demo2, which hardly shows any slime,
 plays at 252 frames a second against 255.5, its slowest hundredth at 138 against 136; the field's steps
 take 0.003 ms a frame there on average.
+
+## The living light
+
+What a flying or standing guest (a rocket's light, a blast), the bounce and a lit body cost, before
+and after (docs/rendering.md § The living light). The passes: a view of a deathmatch room (50,776
+tiles, 227 lamps) at 320 pixels wide with guests in it, one of them flying 12 cm a frame, on the
+4-core Linux container's software adapter. The bodies: `light_body` in the same container, microseconds
+a body, two maps.
+
+| What | Before | After |
+| --- | --- | --- |
+| `relight.guests`, one guest flying | 134.7 ms, 1145 tiles traced | 48.8 ms, 531 tiles |
+| `relight.guests`, guests standing | the same as flying | nothing: their shadows are kept |
+| `relight.bounce` | 17.9 ms | 8.2 ms |
+| The world lit by it | 43.1 ms | 38.7 ms |
+| A body lit, alone | 53, 113 µs | 45, 82 µs |
+| A body lit, with a `BodyMemory`, walking | the same as alone | 13, 23 µs |
+| A body lit, with a `BodyMemory`, standing | the same as alone | 0.1 µs |
+
+What was taken out, each found by leaving it out and measuring:
+
+- A guest's shadow is traced again only once it has gone 2 % of its distance to the tile (10 % for a
+  tile out of sight), so a far wall is traced once for many frames of a rocket's flight.
+- A tile looks at 26 rays first; where they agree, the tile takes their answer.
+- The bounce sends in one frame and gathers in the next.
+- A figure's shade turns one table of points by one rotation, instead of a sine and cosine a sample.
+- A highlight's powers are products.
+
+Still light is the same to the bit; a figure's and a blast's differ by 0.1 of 255 on average.

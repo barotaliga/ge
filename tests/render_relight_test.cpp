@@ -3,7 +3,8 @@
 // guest standing where the lamp stood, as bright, it comes back to nothing: the guests' rays, the
 // light they put on the tiles and the links all agree with the field. A figure and a lamp make a
 // pair whose tile holds the figure: its middle in the tile's middle, its near side and its far side
-// inside the depth range; a figure whose light names no lamp makes none.
+// inside the depth range; a figure whose light names no lamp makes none. A guest is traced again
+// only when it has gone somewhere.
 //
 // ge:summary Tests for the living light on the GPU: the live bounce, a guest as a lamp, the pairs
 // ge:keywords test render relight bounce guest-lamp live-light figure pair shade-tile
@@ -132,7 +133,7 @@ TEST(the_live_bounce_takes_a_lamp_away_and_a_guest_gives_it_back) {
   if (!d) return;
   World w;
   CHECK(make(*d, w));
-  const std::vector<float> off = run(*d, w, 0, {}, 24);
+  const std::vector<float> off = run(*d, w, 0, {}, 48);
   CHECK(off.size() == w.field.nodes.size() * 3);
   double had = 0, left = 0, red = 0, green = 0;
   for (size_t n = 0; n < off.size() / 3; n++) {
@@ -147,18 +148,56 @@ TEST(the_live_bounce_takes_a_lamp_away_and_a_guest_gives_it_back) {
   CHECK_MSG(left < had * 0.06, "the bounce left " + std::to_string(left / had) + " of itself");
   CHECK(red < green);  // more red was taken away than green: the red wall's
   // The same lamp back as a guest.
-  const std::vector<float> back = run(*d, w, 0, {w.scene.lights[0]}, 24);
+  const std::vector<float> back = run(*d, w, 0, {w.scene.lights[0]}, 48);
   double off_by = 0;
   for (const float x : back) off_by += std::fabs(double{x});
   CHECK_MSG(off_by < had * 0.08, "the guest's bounce is off by " + std::to_string(off_by / had));
   // And with no wall in sight, each asked with a fifth of the rays: the same light, near enough.
   r::FrameUniforms away{};
   for (auto& plane : away.planes) plane[3] = -1e6f;
-  const std::vector<float> unseen = run(*d, w, 0, {w.scene.lights[0]}, 24, &away);
+  const std::vector<float> unseen = run(*d, w, 0, {w.scene.lights[0]}, 48, &away);
   double apart = 0;
   for (size_t i = 0; i < unseen.size(); i++)
     apart += std::fabs(double{unseen[i]} - double{back[i]});
   CHECK_MSG(apart < had * 0.05, "unseen walls bounce " + std::to_string(apart / had) + " apart");
+  CHECK(d->errors.load() == 0u);
+}
+
+// A guest that stands still is traced once, one that goes a little no more, one that goes far
+// again; when it has gone its tiles are let go in one frame.
+TEST(a_guest_that_stands_still_is_not_traced_again) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  World w;
+  CHECK(make(*d, w));
+  b::Light rocket = w.scene.lights[0];
+  run(*d, w, 1, {rocket}, 1);
+  const uint32_t lit = w.relight.stats.guest_tiles;
+  CHECK(lit > 100);
+  CHECK(w.relight.stats.jobs == lit);
+  rocket.colour[0] *= 0.5;  // dimmer, but as near
+  run(*d, w, 1, {rocket}, 1);
+  CHECK(w.relight.stats.guest_tiles == lit);
+  CHECK(w.relight.stats.jobs == 0u);
+  rocket.pos[0] += 0.03;
+  run(*d, w, 1, {rocket}, 1);
+  CHECK(w.relight.stats.jobs < lit / 2);
+  rocket.pos[0] += 0.6;
+  run(*d, w, 1, {rocket}, 1);
+  CHECK(w.relight.stats.jobs == w.relight.stats.guest_tiles);
+  // Another beside it, handed over first: the first keeps its place and its views.
+  b::Light blast = rocket;
+  blast.pos[0] = 2;
+  blast.pos[2] = -2;
+  run(*d, w, 1, {blast, rocket}, 1);
+  CHECK(w.relight.guest[0].here && w.relight.guest[1].here);
+  CHECK(w.relight.guest[0].of == 1u && w.relight.guest[1].of == 1u);
+  run(*d, w, 1, {}, 1);
+  CHECK(w.relight.stats.guest_tiles == 0u);
+  CHECK(w.relight.stats.jobs >= lit / 2);
+  CHECK(w.relight.held_views.empty());
+  run(*d, w, 1, {}, 1);
+  CHECK(w.relight.stats.jobs == 0u);
   CHECK(d->errors.load() == 0u);
 }
 
