@@ -6,7 +6,8 @@
 // lowers the trace's end; and the knobs by name.
 //
 // ge:summary Tests: the lean's speed, limit, keys, wall cut, dropped strafe and the eye's shift
-// ge:keywords test move lean leaning peek lean_step lean_shift lean_view_roll wall-cut knobs
+// ge:keywords test move lean leaning peek lean_moved lean-rule
+// ge:keywords lean_step lean_shift lean_view_roll wall-cut knobs
 // ge:skill move testing
 #include <cmath>
 #include <string>
@@ -15,6 +16,7 @@
 #include "move/box_world.hpp"
 #include "move/knobs.hpp"
 #include "move/lean.hpp"
+#include "move/lean_rule.hpp"
 
 namespace mv = ge::move;
 
@@ -237,4 +239,49 @@ TEST(the_lean_knobs_are_set_by_name) {
     mv::set_knob(spec, *k, 28);
     CHECK_MSG(spec.lean_limit == 28, "leanlimit did not set lean_limit" + kLook);
   }
+}
+
+namespace {
+
+// The rule alone in one number type: quarters, so every sum below is exact in both.
+template <class T>
+void rule_in(const char* type) {
+  const std::string in = std::string(" in ") + type + kLook;
+  int asked = 0;
+  T seen = 0;
+  T share = 1;
+  const auto free_share = [&](T lean) {
+    ++asked;
+    seen = lean;
+    return share;
+  };
+  const auto step = [&](T lean, int side) {
+    return mv::lean_moved(lean, side, T(6), T(4), T(28), free_share);
+  };
+  CHECK_MSG(step(T(0.25), 1) == T(6.25), "a lean right did not grow by its step" + in);
+  CHECK_MSG(step(T(3), -1) == T(-3), "a lean across did not move at the same speed" + in);
+  CHECK_MSG(step(T(25), 1) == T(28), "a lean right went past the limit" + in);
+  CHECK_MSG(step(T(-25), -1) == T(-28), "a lean left went past the limit" + in);
+  share = T(0.25);
+  CHECK_MSG(step(T(-10), -1) == T(-4), "the free share did not cut the lean" + in);
+  CHECK_MSG(asked == 5 && seen == T(-16), "the world was not asked once at the new lean" + in);
+  share = 0;
+  CHECK_MSG(step(T(20), 1) == T(0), "a share of none left a lean" + in);
+  asked = 0;
+  CHECK_MSG(step(T(10), 0) == T(6), "a lean right did not come back by its step" + in);
+  CHECK_MSG(step(T(-10), 0) == T(-6), "a lean left did not come back by its step" + in);
+  CHECK_MSG(step(T(3), 0) == T(0) && step(T(-4), 0) == T(0), "a lean passed upright" + in);
+  CHECK_MSG(!std::signbit(step(T(-3), 0)), "upright from the left is not plain zero" + in);
+  CHECK_MSG(asked == 0, "the world was asked with no side held" + in);
+}
+
+}  // namespace
+
+TEST(the_rule_alone_is_the_same_in_floats_and_doubles) {
+  rule_in<float>("float");
+  rule_in<double>("double");
+  // Nothing is widened on the way: a third of a float is a float's.
+  const float third = 1.0f / 3.0f, step = 0.1f;
+  const float want = (third + step) * third;
+  CHECK_BITS(mv::lean_moved(third, 1, step, step, 1.0f, [&](float) { return third; }), want);
 }
