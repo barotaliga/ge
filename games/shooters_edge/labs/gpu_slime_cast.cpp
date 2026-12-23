@@ -206,14 +206,13 @@ bool film_slime(gl::Lab& lab, const cl::SearchPath& files, const SlimeStage& sta
         s->there = with && !stage.runner && rt >= s->at_s;
       if (stage.runner) run_through(cast, lap_a, lap_b, with ? rt : -1, a[2] - stage.wade);
       stage.place(cast, t, fx);
-      if (!stage.own_shots && cast.rail.there && rt < kRailS + 1) {
-        cl::HeldBeam rail;
-        rail.entity = 9;
-        rail.rail = true;
-        rail.shot.born_s = t - (rt - kRailS);
-        metres(cast.rail.from.x, cast.rail.from.y, cast.rail.from.z, rail.shot.from);
-        metres(cast.rail.to.x, cast.rail.to.y, cast.rail.to.z, rail.shot.to);
-        fx.beams.push_back(rail);
+      if (!stage.own_shots && cast.rail.there && rt - kDt < kRailS) {  // laid once, as it is fired
+        cl::TrailLine rail;
+        rail.look = gr::strand_look("strand.rail");
+        rail.seed = 9;
+        metres(cast.rail.from.x, cast.rail.from.y, cast.rail.from.z, rail.from);
+        metres(cast.rail.to.x, cast.rail.to.y, cast.rail.to.z, rail.to);
+        fx.trail_lines.push_back(rail);
       }
       if (!stage.own_shots && cast.rocket.there) {
         cl::LimpBlow blow;

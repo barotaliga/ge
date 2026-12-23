@@ -40,10 +40,10 @@ void acid_strikes(const FxFrame& fx, double t_s, std::vector<LiquidStrike>& out)
     out.push_back(s);
   }
   for (const HeldBeam& b : fx.beams) {
-    // The drawn extras of a shot (a rail's coil, an arc across the prongs), and what is a thing in
-    // flight or a fixture of the map: a bolt's streak, a laser.
-    if (b.across || b.coil || b.plasma || b.laser || b.trail_radius_m > 0) continue;
-    const bool once = b.rail || b.q2_trail;
+    // The drawn extras of a shot (a rail's spiral, an arc across the prongs), and a fixture of the
+    // map: a laser.
+    if (b.across || b.laser || b.trail_radius_m > 0) continue;
+    const bool once = b.q2_trail;
     if (once && (t_s - b.shot.born_s > kFreshS || b.shot.born_s > t_s)) continue;
     if (!once && b.shot.end_s >= 0) continue;  // let go, fading
     LiquidStrike s;
@@ -56,6 +56,19 @@ void acid_strikes(const FxFrame& fx, double t_s, std::vector<LiquidStrike>& out)
       s.key = strike_key(b.shot.born_s, b.shot.to);
     else
       s.held = uint64_t(uint32_t(b.entity)) + 1;
+    out.push_back(s);
+  }
+  // The modern look's rail: a line laid in the frame it was fired in.
+  static const ge::render::StrandLook* const kRail = ge::render::strand_look("strand.rail");
+  for (const TrailLine& r : fx.trail_lines) {
+    if (r.look != kRail) continue;
+    LiquidStrike s;
+    s.matter = Matter::energy;
+    s.push = kRailPush;
+    s.radius = kRailM;
+    std::copy(r.from, r.from + 3, s.from);
+    std::copy(r.to, r.to + 3, s.to);
+    s.key = strike_key(t_s, r.to);
     out.push_back(s);
   }
   uint64_t n = 0;
