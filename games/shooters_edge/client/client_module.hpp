@@ -29,6 +29,7 @@
 #include <string_view>
 #include <vector>
 
+#include "brush/sky_row.hpp"
 #include "shooter/places.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/client/caption_glyphs.hpp"
@@ -219,6 +220,9 @@ struct ClientModule {
   bool (*map_sky)(const ge::brush::Map& map, std::string& name, std::string& axis,
                   std::string& rotate) = nullptr;
   const GameAdapter& (*adapter)() = nullptr;
+  // THE SKIES ITS MAPS STAND UNDER in the modern look (brush/sky_row.hpp): a row a map. A
+  // game with none keeps its maps' own skies where its materials draw them.
+  std::span<const ge::brush::SkyRow> (*sky_rows)() = nullptr;
   // A recording of its format's held weapon (DemoState::module's): its place in the held set.
   int (*demo_weapon)(const DemoState& s) = nullptr;
   // A recording of its format's own things in the frame last read, for the world's drawer of

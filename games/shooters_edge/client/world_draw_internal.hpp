@@ -98,6 +98,7 @@ struct WorldDraw {
   // A world made in the classic look: its extras (the modern look's water, lava, slime and flames,
   // hidden in the classic look) are made at the first frame that draws one (make_extras_late).
   bool extras_later = false;
+  bool sky_rows = false;  // its game keeps a table of its maps' skies (ClientModule::sky_rows)
   // A world made in the classic look: the modern frame's own passes that the classic frame never
   // runs (the cloud, the contact shade, the room probe, the far land) are made at the first frame
   // that asks for one (make_modern_late).
@@ -147,8 +148,13 @@ struct WorldDraw {
   // modern look or a higher quality, the title's sky), so such a load never pays for it.
   const gr::FarLandKind* far_later = nullptr;
   gr::FarSite far_later_site;
-  ba::SkyPick sky;
-  ba::SkyPick night;      // the map's own classic night, for an sv_hour after dusk (bsp_sky.hpp)
+  // Its sky at its own hour (its mood, sky_moods.hpp); and for a server's own hour (sv_hour) the
+  // same air by day and by night (bsp_sky.hpp's at_hour).
+  ba::SkyPick own;
+  // The classic look's: it draws the pack's own sky, and this one only keys the frame, so it is
+  // the same whatever mood the map stands under (r_quality 0 to the last bit).
+  ba::SkyPick classic;
+  ba::SkyPick sky, night;
   double water_lit = 1;   // the game's (GameProfile::water_lit)
   ge::brush::MapFog fog;  // the map's own fog (its worldspawn's `fog` and `skyfog`)
   double liquid_alpha[4] = {-1, -1, -1, -1};  // the map's own `wateralpha` and kin (-1: none)
@@ -179,8 +185,7 @@ struct WorldDraw {
   gr::Bloom bloom;
   // The scene kept a frame for the faces' reflections (r_reflections), and the last frame's camera
   // its march steps through.
-  gr::Ao ao;          // the contact shade (r_ao): its passes run only while it is on
-  bool dark = false;  // the map's sky texture is dark: it is seen under its night (dark_sky)
+  gr::Ao ao;                   // the contact shade (r_ao): its passes run only while it is on
   bool grade_software = true;  // vid_ref soft as the classic grade was last made
   // The map's areas of fog (r_fog_areas, brush/app/bsp_fog.hpp): the froxel volume, made with the
   // modern passes, and the map's volumes (its placed ones, its fog brushes, the haze over its lava
@@ -312,10 +317,10 @@ struct WorldRead {
   look::Picture picture;  // as it was when the read began: the world is made in it
   bool has_map = false;
   ba::Scene scene;
-  ba::SkyPick sky;
-  ba::SkyPick night;  // the map's own classic night, for an sv_hour after dusk
+  ba::SkyPick own, classic, sky, night;  // WorldDraw's
+  std::string_view land = "auto";        // the far land its own sky goes with (r_farland's words)
+  bool sky_rows = false;
   double water_lit = 1;
-  bool dark = false;
   double top_y = 0;
   std::vector<uint8_t> grade_palette;
   // The classic look's grade to the palette (look.hpp), a search of the palette for every entry:
