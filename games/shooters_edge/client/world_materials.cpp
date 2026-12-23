@@ -488,6 +488,10 @@ ThingsMuzzle materials_own_muzzle(const WorldMaterials& w) {
   return w.read->things != nullptr ? w.read->things->own_muzzle() : ThingsMuzzle{};
 }
 
+bool materials_beam_muzzle(const WorldMaterials& w, int entity, float at[3]) {
+  return w.read->things != nullptr && w.read->things->beam_muzzle(entity, at);
+}
+
 void materials_engine_sky(WorldMaterials& w, bool on) { w.engine_sky = on; }
 bool materials_own_sky(const WorldMaterials& w) {
   return !w.engine_sky && materials_read_own_sky(*w.read);

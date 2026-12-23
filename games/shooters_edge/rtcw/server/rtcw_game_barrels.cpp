@@ -14,6 +14,7 @@
 #include "gen3/angles.hpp"
 #include "gen3/oob.hpp"
 #include "shooters_edge/classic/protocol/directions.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_missile_path.hpp"
 
@@ -25,6 +26,9 @@ namespace {
 
 constexpr int32_t kSmokes = 1, kNoLid = 2, kOil = 4;  // a barrel's flags
 constexpr int32_t kFrameMs = 100;
+
+// A match's barrel and its lid say that they smoke; each client draws that itself.
+bool smoke_is_drawn(const RtcwGameRules& r) { return r.set.release == gc::RtcwRelease::kMulti; }
 
 RtcwEnt& ent_of(RtcwGameRules& r, int32_t entity) { return r.game.ents[size_t(entity)]; }
 
@@ -117,7 +121,9 @@ void rtcw_barrel_bursts(RtcwGameRules& r, RtcwFurniture& f) {
   constexpr int32_t kDriesMs = 1000, kPuffs = 150, kMorePuffs = 100;
   const int32_t now = r.game.level_time;
   const RtcwSpEntity& e = r.game.sp[size_t(f.entity)];
-  if ((e.spawnflags & kSmokes) != 0) {
+  if ((e.spawnflags & kSmokes) != 0 && smoke_is_drawn(r)) {
+    ent_of(r, f.entity).s.flags = gc::kRtcwMpFlagSmokesBlack;
+  } else if ((e.spawnflags & kSmokes) != 0) {
     f.puffs = kPuffs + ge::core::int_in(r.dice, 0, kMorePuffs - 1) - 1;
     f.puff_ms = now + kFrameMs;
   }
@@ -141,7 +147,8 @@ void rtcw_barrel_goes_on(RtcwGameRules& r, RtcwFurniture& f) {
   if (comes(f.lid_ms)) {
     sh::Vec3f way = sh::angle_vectors(ent_of(r, f.entity).r.angles).forward;
     way.z = 1;
-    let_fly(r, f.entity, at, way, kFlying.speed, kLidMs);
+    RtcwEnt& lid = let_fly(r, f.entity, at, way, kFlying.speed, kLidMs);
+    if (smoke_is_drawn(r)) lid.s.flags |= gc::kRtcwMpFlagSmokesBlack;
   }
   if (comes(f.dry_ms)) rtcw_tell(r, at, kRtcwSpEventSlickGone).s.density = f.entity;
   if (comes(f.puff_ms) && f.puffs-- > 0) {
