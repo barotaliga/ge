@@ -15,6 +15,7 @@
 #include "brush/patch_solid.hpp"
 #include "brush/trace.hpp"
 #include "gen3/aas.hpp"
+#include "gen3/bot_walls.hpp"
 #include "gen3/contents.hpp"
 #include "shooter/brush_contents.hpp"
 
@@ -533,7 +534,8 @@ std::vector<BotBox> bot_boxes(const ge::shooter::BodyBoxes* body) {
 constexpr double kTreeEnd = 0.74, kPortalsEnd = 0.96;
 
 bool botmap_space(const br::Map& source, BotSpace& out, std::string& error,
-                  const ge::shooter::BodyBoxes* body, const mapc::Onward& onward, size_t threads) {
+                  const ge::shooter::BodyBoxes* body, const mapc::Onward& onward, size_t threads,
+                  const BotWallRule* walls) {
   out = {};
   out.boxes = bot_boxes(body);
   if (source.models.empty()) {
@@ -563,6 +565,7 @@ bool botmap_space(const br::Map& source, BotSpace& out, std::string& error,
     if (!in_deathmatch(m, e)) continue;
     int32_t kind = entity_kind(m, e);
     const int index = std::atoi(model.c_str() + 1);
+    if (walls != nullptr && walls->goes != nullptr && walls->goes(m, e)) kind = kMover;
     if (kind == 0 || index <= 0 || static_cast<size_t>(index) >= m.models.size()) continue;
     // A door lying flat over lava or slime is a floor while it is shut, when something else
     // opens it (a button, a trigger, a shot: a trap sprung under whoever crosses it): a bot walks

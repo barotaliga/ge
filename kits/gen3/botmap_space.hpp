@@ -7,7 +7,7 @@
 //   (their walls and bevels as the collision has them). The world's, and the brush entities a bot
 //   meets as they stand: walls and statics as solids; pushers, teleporter triggers, hurting volumes
 //   and doors as marks the space keeps (a hurt is kept as lava: a place to keep out of), never as
-//   walls.
+//   walls; and what a game says may go in a match (`BotWallRule`, bot_walls.hpp) as a door is.
 // - **Growing**: each solid that stops a player gets its missing axis-aligned sides at its bounds
 //   and a side along each slanted edge it has no side across, so a grown corner is not a spike;
 //   then every side moves out by the box's furthest corner against it. A solid is grown once for
@@ -45,6 +45,7 @@
 namespace ge::gen3 {
 
 namespace mapc = ge::brush::mapc;
+struct BotWallRule;
 
 // The boxes a bot map is built for: the player standing and ducked (the ducked box 12 units lower
 // than the move's, as the game's own bot maps have it), of the game's own body or of `body`
@@ -87,9 +88,10 @@ inline constexpr const char* kBotMapGivenUp = "it was given up";
 // The space of `map` into `out`; false with why when the map has no world, nothing a player stands
 // on, or no point entity where a player fits, or when `onward` gave it up (`kBotMapGivenUp`). Its
 // tree is built on up to `threads` threads (0: as many as the machine has), the same on any number.
+// `walls` names the brush entities that may go in a match (null: doors alone).
 bool botmap_space(const ge::brush::Map& map, BotSpace& out, std::string& error,
                   const ge::shooter::BodyBoxes* body = nullptr, const mapc::Onward& onward = {},
-                  size_t threads = 0);
+                  size_t threads = 0, const BotWallRule* walls = nullptr);
 
 // The tree's leaf `point` is in.
 int32_t botmap_leaf_at(const BotSpace& space, const double point[3]);
