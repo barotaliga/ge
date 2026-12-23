@@ -17,8 +17,12 @@
 #include "server/playback.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demo_export.hpp"
+#include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 
+namespace cl = shooters_edge::client;
 namespace gn = ge::net;
 namespace sv = ge::server;
 namespace se = shooters_edge::net;
@@ -99,6 +103,21 @@ TEST(a_classic_match_plays_back_as_every_player_saw_it) {
     same(at);
   }
   CHECK_MSG(wrong == 0, std::to_string(wrong) + " views differ after a seek");
+
+  // THE SAME FILE IN A PLAYER'S HANDS: the window opens it as the multiview demo it carries, every
+  // frame reads to the end, and each player's own recording comes out of it.
+  std::vector<uint8_t> mvd;
+  CHECK_MSG(cl::unpack_demo(rec.bytes, mvd, error) && error.empty(), error);
+  CHECK(cl::is_multiview(mvd));
+  cl::Demo demo;
+  CHECK_MSG(cl::open_demo(rec.bytes, demo, error), error);
+  int read = 0;
+  cl::DemoRead last = cl::DemoRead::frame;
+  while ((last = cl::next_frame(demo, error)) == cl::DemoRead::frame) read++;
+  CHECK_MSG(last == cl::DemoRead::end && read > frames / 2, std::to_string(read) + " read " + error);
+  std::vector<cl::ExportedView> own;
+  CHECK_MSG(cl::export_views(mvd, -1, cl::DemoFormat::client, own, error), error);
+  CHECK_MSG(own.size() == 4, std::to_string(own.size()) + " players' recordings");
 }
 
 TEST(an_offline_classic_server_has_nothing_to_record) {

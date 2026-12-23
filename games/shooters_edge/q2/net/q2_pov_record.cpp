@@ -77,6 +77,9 @@ void q2_pov_end(Q2NetServer& s, int slot) {
       continue;
     client::pov_add_side(f, client::pov_plain(c.name), "");
   }
+  const int64_t now = s.cfg.unix_time ? s.cfg.unix_time() : 0;
+  client::pov_add_left(f, s.pov->files.left, seat.started_unix, now);
+  if (!s.clients[slot].spectator) client::pov_left(s.pov->files.left, seat.player, "", now);
   client::pov_files_write(s.pov->files, slot, client::pov_stem(s.pov->files, f), ".dm2",
                           std::move(seat.bytes));
   seat = Q2PovSeat{};
