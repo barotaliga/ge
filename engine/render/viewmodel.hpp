@@ -56,7 +56,7 @@
 // ge:keywords white-lux held_candela held_depth_floor create_viewmodel prepare_viewmodel
 // ge:keywords encode_viewmodel encode_viewmodel_resolved cpu-reference flame-hidden warp dissolve
 // ge:keywords material pbr normal-map roughness metalness occlusion reflection set_viewmodel_probe
-// ge:keywords liquid water wading under-water waterline refraction held-liquid wet held-warp spawn
+// ge:keywords liquid water wading under-water waterline held-liquid wet held-warp anchor
 // ge:skill render
 // ge:test tests/render_viewmodel_test.cpp
 #pragma once
@@ -175,8 +175,12 @@ struct GpuHeldDraw {
   float liquid_veil[4];     // the veil; the bend
   float liquid_through[4];  // the share let through, a colour each; the shimmer
   float liquid_at[4];       // the eye's x and z within a metre (the shimmer stays put); 0; 0
+  // The placement's set move (viewmodel::Placement::moved_m), which each vertex stays out of by its
+  // anchor's share (viewmodel::HeldModel::anchor), so an arm reaches from a shoulder left in place.
+  float moved[4];
+  float last_moved[4];  // a frame ago
 };
-static_assert(sizeof(GpuHeldDraw) == 672, "match viewmodel.wgsl's HeldDraw");
+static_assert(sizeof(GpuHeldDraw) == 704, "match viewmodel.wgsl's HeldDraw");
 
 // One draw packed for a frame seen through `view` on a `width` x `height` render.
 GpuHeldDraw pack_held_draw(const HeldDraw& d, const FrameView& view, uint32_t width,

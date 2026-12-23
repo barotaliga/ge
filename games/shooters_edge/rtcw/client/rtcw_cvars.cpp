@@ -2,15 +2,22 @@
 // are in the files named after what they set.
 //
 // ge:summary Every setting and word of Return to Castle Wolfenstein's window registered
-// ge:keywords rtcw add_rtcw_cvars settings console-words register-settings
+// ge:keywords rtcw add_rtcw_cvars settings console-words register-settings r_mode view-size
+// ge:keywords join-settings r_intensity
 // ge:skill console variables
 // ge:test tests/shooters_edge_cvar_layers_test.cpp
 #include "shooters_edge/rtcw/client/rtcw_cvars.hpp"
 
+#include <algorithm>
+#include <array>
+
 #include "console/binds.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/classic/gen3_map_switches.hpp"
 #include "shooters_edge/classic/gen3_spellings.hpp"
+#include "shooters_edge/classic/gen3_video_modes.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/client/gen3_join_cvars.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_map.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effects.hpp"
@@ -21,11 +28,27 @@
 
 namespace shooters_edge::client {
 
+namespace {
+
+// Its modes by number: its generation's, and one wide size more.
+constexpr auto kModes = [] {
+  std::array<ge::classic::ClassicMode, ge::classic::kGen3VideoModes.size() + 1> modes{};
+  std::ranges::copy(ge::classic::kGen3VideoModes, modes.begin());
+  modes.back() = {1920, 1200, "wide"};
+  return modes;
+}();
+
+}  // namespace
+
 void add_rtcw_cvars(ge::console::Console& c, GameCvarValues& values, const GameBindings& b) {
   if (b.q3fx != nullptr) {
     add_rtcw_map_cvars(c.cvars(), *b.q3fx);
     add_rtcw_blood_cvar(c.cvars(), *b.q3fx);
   }
+  if (b.light_intensity != nullptr)
+    ge::classic::bind_gen3_texture_light(c.cvars(), *b.light_intensity);
+  ge::classic::add_classic_mode_settings(c, {.table = kModes});
+  add_gen3_join_cvars(c);
   add_rtcw_hand_words(c);
   add_rtcw_hand_cvars(c.cvars(), rtcw_own_hands());
   add_rtcw_play_words(c, rtcw_own_hands().playing);
@@ -34,6 +57,7 @@ void add_rtcw_cvars(ge::console::Console& c, GameCvarValues& values, const GameB
   for (const auto& screen : values.screens)
     if (auto* ours = dynamic_cast<RtcwGameScreen*>(screen.get())) {
       add_rtcw_hud_cvars(c.cvars(), ours->on);
+      ge::classic::bind_gen3_view_size(c.cvars(), ours->view_share);
       add_rtcw_talk_words(c, ours->match, b.console_view);
     }
   ge::classic::add_gen3_spellings(c);

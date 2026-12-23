@@ -13,6 +13,7 @@
 
 #include "check.hpp"
 #include "rtcw_rules_hall.hpp"
+#include "save/file.hpp"
 #include "shooters_edge/rtcw/server/rtcw_opening.hpp"
 #include "shooters_edge/rtcw/server/rtcw_save.hpp"
 
@@ -111,6 +112,10 @@ TEST(what_cannot_be_saved_or_loaded_says_why) {
   sv::RtcwSaveHead head;
   std::string error;
   CHECK(sv::rtcw_save_head(bytes, "a save", head, error));
+  ge::save::Header header;
+  ge::save::Meta meta;
+  CHECK(ge::save::peek(bytes, header, meta, error));
+  CHECK_MSG(meta.title.starts_with("Mission 4: hall, "), meta.title);  // counted from nought
   CHECK(head.map == "hall" && head.skill == 1 && head.level_ms == t.r->game.level_time);
   CHECK(head.health == t.r->game.clients[0].stats[gc::kRtcwStatHealth] && head.episode == "3");
 

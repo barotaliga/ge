@@ -14,11 +14,11 @@
 // thinner
 //   as it cools), small flames here and there (a handful of spots on the body, fixed by its seed,
 //   the weakest going out first as it cools), a few embers; off an acid-wet one, pale
-//   yellow-green fumes. Particles for render/particles.hpp's pool, at a rate by the level, seeded
-//   from the body's own stream so the same run throws the same.
-// - WHAT ITS SKIN SHOWS (`body_burn_skin`): the char, the embers glowing in its cracks and the
-// etch,
-//   for render/morph.hpp's `MorphDraw::burn`.
+//   yellow-green fumes and drips of the slime running off it. Particles for
+//   render/particles.hpp's pool, at a rate by the level, seeded from the body's own stream so the
+//   same run throws the same.
+// - WHAT ITS SKIN SHOWS (`body_burn_skin`): the char, the embers glowing in its cracks, and the
+//   etch, its raw pits and the slime seething on it, for render/morph.hpp's `MorphDraw::burn`.
 // - WHAT THE AIR ROUND IT DOES (`body_burn_stir`): how much hotter and smokier the air over the
 // liquid
 //   is round the body (render/liquid.hpp's `LiquidStir`): a plume of shimmer and smoke out of the
@@ -53,6 +53,7 @@ struct BodyBurnLook {
   double flame_per_s = 70;  // licks a second at full heat, over every spot together
   double ember_per_s = 6;   // embers a second at full heat
   double fume_per_s = 18;   // fumes a second off an acid-wet body
+  double drip_per_s = 22;   // drips a second off a body wet with acid
   double flame_k = 1500;    // K: a lick's heat when it leaves the skin
 };
 
@@ -63,7 +64,7 @@ struct BodyBurn {
   float heat = 0, charred = 0, acid = 0, etched = 0;  // 0..1
   uint32_t seed = 0;                                  // the body's own: its spots, its stream
   core::Rng rng{0};                                   // the births' stream (from `seed`)
-  double debt[4] = {0, 0, 0, 0};                      // births owed: smoke, flames, embers, fumes
+  double debt[5] = {};  // births owed: smoke, flames, embers, fumes, drips
 };
 
 // A body's state from its own seed.
@@ -92,9 +93,11 @@ size_t body_burn_births(BodyBurn& s, const BodyBurnLook& look, const BurnShape& 
 // What its skin shows (render/morph.hpp's MorphBurn), each 0..1.
 struct BurnSkin {
   float charred = 0;  // soot and burned skin, in patches that spread as it grows
-  float embers = 0;   // the heat glowing in the char's cracks
-  float etched = 0;   // the acid's bleached, eaten skin
-  float seed = 0;     // the patches' offset, 0..1
+  // How much it is still burning: the heat glowing in the char's cracks; on a skin with no char,
+  // the acid still wet and seething on it.
+  float embers = 0;
+  float etched = 0;  // the acid's bleached, eaten skin
+  float seed = 0;    // the patches' offset, 0..1
 };
 BurnSkin body_burn_skin(const BodyBurn& s);
 

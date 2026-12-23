@@ -24,7 +24,14 @@ fn white_luminance() -> f32 {
   return 1.0;
 }
 
+// A mesh's first stage lit as what it is made of (material_surface.wgsl), over a frame that keeps
+// light: only in the draw of a scene that has such a material.
+#feature surface
+#set plain =
+#set surface = surface
+
 #include "render/wgsl/warp.wgsl"
+#include "brush/app/material_surface.wgsl"
 
 struct DistanceFog {
   colour: vec4f,  // rgb the fog's, w its density a map unit (exponential)
@@ -161,6 +168,9 @@ struct VertexOut {
   @location(5) far: f32,
   // The warp's place: the point in the mesh's own frame (m), and how far along the sweep (m).
   @location(6) warp_at: vec4f,
+#if surface
+  @location(7) nrm: vec3f,  // the mesh's own frame
+#endif
 };
 
 // The sine table read at `place` turns of a wave: 1024 steps, the fraction of a step dropped
@@ -400,6 +410,9 @@ fn vs_main(given: VertexIn) -> VertexOut {
     o.clip.z = select(o.clip.w, 0.0, frame.over.x > 0.5);
   }
   o.record = v.record;
+#if surface
+  o.nrm = nrm;
+#endif
   // The colour as bytes: a fraction is dropped, never rounded.
   let stored = round(v.rgba * 255.0);
   var bytes = (records[v.record].add + records[v.record].sign * stored) * records[v.record].scale;
@@ -600,6 +613,11 @@ fn stage_colour(in: VertexOut) -> vec4f {
   } else if (combine == 2u) {
     c = vec4f(c.rgb + second.rgb, c.a * second.a);
   }
+#if surface
+  if (combine == 3u) {
+    c = vec4f(surface_colour(in, first, second), 1.0);
+  }
+#endif
   let test = records[in.record].alpha_test;
   if ((test == 1u && !(c.a > 0.0)) || (test == 2u && !(c.a < 0.5)) ||
       (test == 3u && !(c.a >= 0.5))) {

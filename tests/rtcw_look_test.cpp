@@ -223,6 +223,28 @@ TEST(every_page_a_row_opens_is_there_and_every_key_has_its_tab) {
   CHECK(menu::controls_tabs(menu::controls_of(t)).size() == 5);
 }
 
+TEST(a_save_is_shown_with_its_mission_s_picture) {
+  const menu::MenuTable& t = menu::rtcw_menu();
+  const auto named = t.save_pictures("s0", "Mission 3: baseout, 4:05");
+  CHECK(named.size() == 2 && named[0] == "levelshots/episodeshots/e3");
+  CHECK(named[1] == "levelshots/episodeshots/e_unknown");
+  CHECK(t.save_pictures("s0", "baseout, 4:05").size() == 1);
+  ui::Menu m = menu::build_menu(t);
+  m.open("load");
+  focus(m, "s1");
+  ui::Page& page = *m.page("load");
+  const menu::RtcwLookPage none = menu::rtcw_look_page(m, letters(), {});
+  CHECK(none.shot == nullptr);
+  ui::Image shot;
+  page.find("s1")->picture = &shot;
+  const menu::RtcwLookPage p = menu::rtcw_look_page(m, letters(), {});
+  CHECK(p.shot == &shot && p.shot_at.w > 100);
+  const auto row = static_cast<size_t>(page.focus);
+  CHECK(p.items[row].x + p.items[row].w < p.shot_at.x);  // the rows leave it room
+  focus(m, "s2");
+  CHECK(menu::rtcw_look_page(m, letters(), {}).shot == nullptr);
+}
+
 TEST(the_look_is_read_from_the_packs_and_refused_without_their_letters) {
   CHECK(menu::load_rtcw_look([](std::string_view, std::vector<uint8_t>&) {
           return std::span<const uint8_t>{};
