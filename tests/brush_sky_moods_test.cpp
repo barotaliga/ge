@@ -5,7 +5,8 @@
 // front of it; a game's row is found by the map's name, else by the sky the map asks for.
 //
 // ge:summary Tests for the named skies a classic map may stand under
-// ge:keywords test brush sky mood mood_named mood_over mood_for sky-row row_for far-land clouds_open cloud-before-the-sun
+// ge:keywords test brush sky mood mood_named mood_over mood_for sky-row row_for far-land
+// ge:keywords clouds_open cloud-before-the-sun
 // ge:skill brush testing
 #include <algorithm>
 #include <array>
