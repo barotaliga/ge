@@ -5,12 +5,14 @@
 //
 // ge:summary Tests for the sky box built from a map's six pictures
 // ge:keywords test brush sky-box skybox build_sky_box orientation rt bk lf ft up dn
-// ge:keywords sky_box_turn skyrotate skyaxis
+// ge:keywords sky_box_turn skyrotate skyaxis add_flat_sky
 // ge:skill brush testing
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "brush/app/sky_box.hpp"
 #include "check.hpp"
@@ -143,6 +145,42 @@ TEST(a_boxs_colours_count_how_much_of_it_is_black) {
   ba::Scene smoke;
   CHECK(ba::build_sky_box(set, &smoke));
   CHECK(ba::sky_box_colours(smoke).black == 0);
+}
+
+TEST(a_flat_sky_stands_under_the_box_each_texel_one_of_its_pictures_own) {
+  // The full colours are twice the flat set's size: the flat faces keep the box's size, and no
+  // texel of them is a blend.
+  const int n = 16;
+  ba::Scene scene;
+  CHECK(ba::build_sky_box(coded_set(n), &scene));
+  const ba::Texels full = scene.sky_box.levels[0];
+  CHECK(!scene.sky_box_flat);
+  std::array<as::Image, 6> flat;
+  for (size_t p = 0; p < 6; ++p) {
+    flat[p] = coded(n / 2, int(p));
+    for (size_t i = 0; i < flat[p].rgba.size(); i += 4)
+      flat[p].rgba[i] = flat[p].rgba[i + 1] = (i / 4 + i / 4 / size_t(n / 2)) % 2 ? 250 : 0;
+  }
+  CHECK(ba::add_flat_sky(flat, &scene));
+  CHECK(scene.sky_box_flat && scene.sky_box_face == uint32_t(n));
+  CHECK(scene.sky_box.width == uint32_t(3 * n) && scene.sky_box.height == uint32_t(4 * n));
+  const auto& texels = scene.sky_box.levels[0];
+  CHECK(texels.size() == full.size() * 2 && std::equal(full.begin(), full.end(), texels.begin()));
+  for (size_t i = full.size(); i < texels.size(); i += 4) {
+    CHECK((texels[i] == 0 || texels[i] == 250) && texels[i + 3] == 255);
+    CHECK(texels[i + 2] == full[i - full.size() + 2]);  // the same picture as the face above it
+  }
+}
+
+TEST(a_flat_sky_needs_a_box_and_all_six_pictures) {
+  ba::Scene scene;
+  std::string why;
+  CHECK(!ba::add_flat_sky(coded_set(8), &scene, &why) && !scene.sky_box_flat);
+  CHECK(ba::build_sky_box(coded_set(8), &scene));
+  std::array<as::Image, 6> set = coded_set(8);
+  set[5] = {};
+  CHECK(!ba::add_flat_sky(set, &scene, &why) && !scene.sky_box_flat);
+  CHECK(why.find("dn") != std::string::npos && scene.sky_box.height == 16u);
 }
 
 TEST(an_empty_picture_refuses_the_whole_box) {

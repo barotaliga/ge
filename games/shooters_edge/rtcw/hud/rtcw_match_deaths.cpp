@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 
 namespace shooters_edge::hud {
 
@@ -89,11 +90,11 @@ RtcwDeathTold rtcw_match_death(const RtcwMatchTexts& texts, int32_t dead, int32_
   const Told* alone = told_of(kAlone, cause);
   if (by == dead) {
     const Told* own = told_of(kOwnHand, cause);
-    line.append(own != nullptr ? own->verb : "killed himself").append(".");
+    line.append(rtcw_say(own != nullptr ? own->verb : "killed himself")).append(".");
     return out;
   }
   if (alone != nullptr) {
-    line.append(alone->verb).append(".");
+    line.append(rtcw_say(alone->verb)).append(".");
     return out;
   }
   if (!known(by)) {
@@ -103,16 +104,19 @@ RtcwDeathTold rtcw_match_death(const RtcwMatchTexts& texts, int32_t dead, int32_
   const RtcwMatchPlayerText& killer = texts.players[size_t(by)];
   const bool own_side = killer.side == victim.side;
   if (by == reader) {
-    out.killer = own_side ? "You killed ^1TEAMMATE^7 " : "You killed ";
-    out.killer += victim.name;
+    out.killer = rtcw_say(own_side ? "You killed ^1TEAMMATE^7" : "You killed");
+    out.killer.append(" ").append(victim.name);
   }
   if (own_side) {
-    line.append("^1WAS KILLED BY TEAMMATE^7 ").append(killer.name);
+    line.append(rtcw_say("^1WAS KILLED BY TEAMMATE^7")).append(" ").append(killer.name);
     return out;
   }
   const Told* how = told_of(kByAnother, cause);
-  line.append(how != nullptr ? how->verb : kKilled).append(" ").append(killer.name).append("^7");
-  if (how != nullptr) line += how->with;
+  line.append(rtcw_say(how != nullptr ? how->verb : kKilled))
+      .append(" ")
+      .append(killer.name)
+      .append("^7");
+  if (how != nullptr) line += rtcw_say(how->with);
   return out;
 }
 

@@ -189,11 +189,11 @@ void lay_vertices(Loading& L) {
       kind = kind_of(m.textures[sf.texture].liquid);
       // A warped face that is no liquid's keeps its map's see-through mark (a 38 map's
       // translucency flags on a detail brush): warped and see-through at once.
-      if (const float a = m.textures[sf.texture].alpha; kind == kWarp && a >= 0 && a < 1)
+      if (const float a = sf.alpha; kind == kWarp && a >= 0 && a < 1)
         kind = a < 0.5f ? kWarpGlassThin : kWarpGlass;
     } else if (const float a = sf.texture < mips.size() && mips[sf.texture].opacity >= 0
                                    ? mips[sf.texture].opacity
-                                   : m.textures[sf.texture].alpha;
+                                   : sf.alpha;
                a >= 0 && a < 1)
       kind = a < 0.5f ? kGlassThin : kGlass;
     const bool glass = kind == kGlass || kind == kGlassThin;  // drawn as painted, no lightmap
@@ -328,9 +328,9 @@ void lay_vertices(Loading& L) {
       } else {
         d.lm[0] = d.lm[1] = -1;  // no lightmap: lit full (a liquid, the sky)
         // a liquid's face its map marks see-through: its opacity (bsp_draw.hpp's face_alpha)
-        if (const float a = m.textures[sf.texture].alpha; sf.kind == SurfaceKind::liquid &&
-                                                          kind != kHidden && kind != kWarpGlass &&
-                                                          kind != kWarpGlassThin && a >= 0 && a < 1)
+        if (const float a = sf.alpha; sf.kind == SurfaceKind::liquid && kind != kHidden &&
+                                      kind != kWarpGlass && kind != kWarpGlassThin && a >= 0 &&
+                                      a < 1)
           d.lm[1] = a;
         if (field && kind == kTele) d.lm[1] = tele_below_top(x.pos[2], foot, crest);
       }
@@ -462,7 +462,7 @@ void lay_vertices(Loading& L) {
                          {box[0], box[1], box[2], box[3]},
                          area,
                          {cx / nv, cz / nv},
-                         m.textures[sf.texture].alpha,
+                         sf.alpha,
                          model});
     }
   }
@@ -642,7 +642,6 @@ void group_pools(Loading& L) {
     if (p.model > 0) s.model_pools[size_t(p.model)] = 1;
   std::sort(s.liquids.begin(), s.liquids.end(),
             [](const LiquidPatch& a, const LiquidPatch& b) { return a.area > b.area; });
-  for (const LiquidPatch& p : s.liquids) fprintf(stderr, "DBGLIQ %d level %.2f box %.1f %.1f %.1f %.1f area %.1f alpha %.2f model %d\n", int(p.kind), p.level/kUnitM, p.box[0]/kUnitM,p.box[1]/kUnitM,p.box[2]/kUnitM,p.box[3]/kUnitM, p.area, p.alpha, int(p.model));
 }
 
 void merge_panels(Loading& L) {
