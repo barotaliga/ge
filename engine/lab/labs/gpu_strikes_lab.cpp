@@ -284,7 +284,7 @@ void run(gl::Lab& lab) {
   const auto cost = [&](const std::vector<gr::Strike>& hits, const gr::FrameView& v, double t,
                         std::string_view pass) {
     std::vector<double> ms;
-    for (int k = 0; k < 9; ++k) {
+    for (int k = 0; k < 25; ++k) {
       still(hits, v, t);
       for (int i = 0; i < s.rec.stats.count; ++i) {
         const gr::PassStat& p = s.rec.stats.passes[static_cast<size_t>(i)];
@@ -292,12 +292,16 @@ void run(gl::Lab& lab) {
       }
     }
     if (ms.empty()) return 0.0;
-    std::sort(ms.begin(), ms.end());
-    return ms[ms.size() / 2];
+    return *std::min_element(ms.begin(), ms.end());  // what else the machine does only adds
   };
   const auto full = spread(kFaces[0], "round.nail", 512, 1.6, 9, 0);
   lab.metric("pass.marks.full", cost(full, eye_on(kFaces[0], 4, 0.6), 9, "strikes.marks"), "ms",
              Det::measured);
+  // What a fight with rockets leaves: broad soot, most of it lying on unbroken wall.
+  lab.metric("pass.marks.blasts",
+             cost(spread(kFaces[0], "round.blast", 24, 1.6, 9, 0), eye_on(kFaces[0], 4, 0.6), 9,
+                  "strikes.marks"),
+             "ms", Det::measured);
   lab.metric("pass.nails.full", cost(full, eye_on(kFaces[0], 4, 0.6), 9, "strikes.flying"), "ms",
              Det::measured);
   lab.metric("pass.flying.spread",

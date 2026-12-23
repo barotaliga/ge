@@ -12,6 +12,7 @@
 
 #include "render/explosion.hpp"
 #include "render/lights.hpp"
+#include "render/view.hpp"
 
 namespace ge::render {
 
@@ -289,6 +290,41 @@ GpuStrike strike_record(const Strike& s, double epoch) {
   for (int k = 0; k < 3; ++k) g.to[k] = static_cast<float>(to[k] / l);
   g.reach = g.speed * 1.2f;
   return g;
+}
+
+namespace {
+
+// Whether the ball of `r` m about the record's place can be on the screen; `at` from the eye.
+bool ball_in_view(const CameraMatrices& m, const float at[3], float r) {
+  for (const float(&p)[4] : m.planes)
+    if (p[0] * at[0] + p[1] * at[1] + p[2] * at[2] + p[3] < -r) return false;
+  return true;
+}
+
+void from_eye(const GpuStrike& g, const double eye[3], float at[3]) {
+  for (int k = 0; k < 3; ++k) at[k] = static_cast<float>(g.at[k] - eye[k]);
+}
+
+}  // namespace
+
+bool strike_in_view(const GpuStrike& g, const CameraMatrices& m, const double eye[3], float pixel) {
+  float at[3];
+  from_eye(g, eye, at);
+  if (at[0] * g.normal[0] + at[1] * g.normal[1] + at[2] * g.normal[2] > 0) return false;
+  const float dist = std::sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2]);
+  if (g.radius * g.furrow < dist * pixel * 0.7f) return false;
+  // vs_mark's box, by its half diagonal.
+  const bool blast = ((g.kind >> kStrikeSootAt) & 255u) != 0;
+  const float wide = g.radius * (blast ? kStrikeBlastApron : kStrikeApron);
+  const float thick = std::max(g.radius * 0.6f, 0.012f + 0.002f * dist);
+  return ball_in_view(m, at, std::sqrt(wide * wide * (g.furrow * g.furrow + 1) + thick * thick));
+}
+
+bool strike_nail_in_view(const GpuStrike& g, const CameraMatrices& m, const double eye[3]) {
+  if (g.nail_m <= 0) return false;
+  float at[3];
+  from_eye(g, eye, at);
+  return ball_in_view(m, at, 2 * g.nail_m);
 }
 
 void strike_lamps(Strike& s, std::span<const LocalLight> lamps, double white_lux, double t_s) {

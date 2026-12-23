@@ -36,6 +36,10 @@ struct StrikeSettings {
   uint32_t capacity = 512;  // the hits kept: the oldest is written over
 };
 
+struct StrikeRun {
+  uint64_t from, to;
+};
+
 struct Strikes {
   StrikeSettings settings;
   std::vector<GpuStrike> ring;  // what the GPU holds
@@ -43,9 +47,12 @@ struct Strikes {
   uint64_t sent = 0;            // of those, uploaded
   double epoch = 0;             // the clock's zero (the first hit's), kept so a float holds the age
   double now_s = 0;
-  uint32_t height = 0;       // the targets', px
-  uint32_t live = 0;         // records drawn this frame
-  uint64_t flying_from = 0;  // the oldest hit with something of it in the air
+  uint32_t width = 0, height = 0;  // the targets', px
+  uint32_t live = 0;               // records drawn this frame
+  uint64_t flying_from = 0;        // the oldest hit with something of it in the air
+  // What of the ring can be on the screen, oldest first, counted as `added` is: a frame with no
+  // crater in sight opens no pass, and the ones behind the eye cost no vertices.
+  std::vector<StrikeRun> marks_seen, nails_seen;
   wgpu::Buffer params, list;
   wgpu::BindGroupLayout layout;
   wgpu::BindGroup group;
@@ -60,6 +67,8 @@ void bind_strike_targets(gpu::Device& device, Strikes& s, const FrameTargets& ta
 void add_strike(Strikes& s, const Strike& hit);
 void clear_strikes(Strikes& s);  // a new map
 
+// Uploads what is new and finds what of the ring `view` can see: another view of the same frame (a
+// mirror's) prepares again before it draws.
 void prepare_strikes(gpu::Device& device, Strikes& s, const FrameView& view);
 void draw_strike_marks(const Strikes& s, const gpu::PipelineSet& pipelines, OverPass& over,
                        const wgpu::BindGroup& frame);
