@@ -3,7 +3,8 @@
 // and the BFG's landings, the monsters' cables and flashes, each thrown where the shared loop asks.
 //
 // ge:summary Quake II's own hits, blood, landings and cables in the effect loop
-// ge:keywords q2-effects q2_effect fx-stage fx-hit te_blaster te_blaster2 te_bfg_bigexplosion wall_ahead
+// ge:keywords q2-effects q2_effect fx-stage fx-hit te_blaster te_blaster2
+// ge:keywords te_bfg_bigexplosion wall_ahead
 // ge:keywords q2_blast_says blast-says te_railtrail
 // ge:keywords monster-cable monster-flash
 // ge:skill render shooter
@@ -63,13 +64,18 @@ void burn_wall(const FxHit& h, FxState& s, const ge::render::StrikeRound& round,
 // The BFG's ball stops a tenth of a second's flight short of the wall it met (40 units) and bursts
 // there: the wall itself, on along the way the ball was flying. False with none in reach.
 bool wall_ahead(const FxHit& h, const FxState& s, sh::Vec3f* at) {
-  constexpr float kSameU = 48, kStepU = 8, kReachU = 56;
+  constexpr float kMissU = 24, kLagU = 200;  // off its line, and as far on as it is drawn behind
+  constexpr float kStepU = 8, kReachU = 56;
   if (h.l.map == nullptr) return false;
   for (const auto* flights : {&s.flights, &s.flights_was})
     for (const auto& [id, f] : *flights) {
-      const sh::Vec3f d = f.at - h.e.at;
+      const sh::Vec3f d = h.e.at - f.at;
       const float way = f.dir.x * f.dir.x + f.dir.y * f.dir.y + f.dir.z * f.dir.z;
-      if (way < 0.5f || d.x * d.x + d.y * d.y + d.z * d.z > kSameU * kSameU) continue;
+      const float along = d.x * f.dir.x + d.y * f.dir.y + d.z * f.dir.z;
+      const sh::Vec3f off = sh::mad(d, -along, f.dir);
+      if (way < 0.5f || along < -kMissU || along > kLagU ||
+          off.x * off.x + off.y * off.y + off.z * off.z > kMissU * kMissU)
+        continue;
       const sh::Vec3f from = sh::mad(h.e.at, -kStepU, f.dir);
       for (float on = 0; on <= kReachU; on += kStepU) {
         uint32_t texture = 0;
