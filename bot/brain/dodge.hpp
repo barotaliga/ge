@@ -55,6 +55,7 @@ int dodge_step(Dodge& d, const DodgeSkill& k, double t, bool left_clear, bool ri
 // Whether a side step `dir` (-1 left, +1 right) of the view's yaw `yaw_deg` from `origin` is safe
 // for player entity `me`: the box goes most of the way, the floor is there under it (no drop
 // deeper than a step and a little) and no liquid is.
-bool dodge_clear(const Server& sv, Vec3f origin, float yaw_deg, int dir, int me);
+bool dodge_clear(const Server& sv, Vec3f origin, float yaw_deg, int dir, int me,
+                 bool wades = false);
 
 }  // namespace ge::shooterbots

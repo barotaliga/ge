@@ -19,7 +19,6 @@
 #include "lab/png.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
-#include "shooters_edge/classic/enhance/upscalers.hpp"
 #include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
@@ -125,23 +124,6 @@ TEST(textures_and_skins_come_back_at_a_multiple_of_the_packs_size) {
   CHECK(!ge::classic::cached_surface(dir, "wall1", 16, 8,
                                      &rgba));  // the albedo's size, not the pack's
   CHECK(!ge::classic::cached_surface(dir, "*water", 32, 16, &rgba));
-
-  // An upscaler that keeps its walls apart (r_upscaler 2): its folder's first, its relief with it,
-  // textures/ where it has none of a texture, and textures/ alone for the others.
-  const std::string_view apart = ge::classic::upscaler_row(2).folder;
-  CHECK(apart != ge::classic::kTexturesFolder);
-  picture(dir / apart / "wall1" / "albedo.png", 32, 16, 61);
-  CHECK(!ge::classic::cached_surface(dir, "wall1", 32, 16, &rgba, apart));  // never the other's
-  for (const char* map : {"normal.png", "height.png", "roughness.png"})
-    picture(dir / apart / "wall1" / map, 32, 16, 62);
-  CHECK(ge::classic::cached_texture(dir, "wall1", 16, 8, &rgba, apart) && rgba[0] == 61);
-  CHECK(ge::classic::cached_surface(dir, "wall1", 32, 16, &rgba, apart) && rgba[2] == 62);
-  CHECK(ge::classic::cached_texture(dir, "lamp", 4, 4, &rgba, apart) && rgba[0] == 90);
-  CHECK(ge::classic::cached_texture(dir, "wall1", 16, 8, &rgba) && rgba[0] == 100);
-  CHECK(ge::classic::cached_texture(dir, "wall1", 16, 8, &rgba,
-                                    ge::classic::upscaler_row(0).folder) &&
-        rgba[0] == 100);
-  CHECK(ge::classic::upscaler_row(99).value == ge::classic::kDefaultUpscaler);
 
   picture(dir / "models" / "soldier" / "skin0.png", 64, 32, 10);
   picture(dir / "models" / "soldier" / "skin1.png", 64, 32, 20);

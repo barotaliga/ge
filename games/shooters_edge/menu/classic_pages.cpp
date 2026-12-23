@@ -215,7 +215,8 @@ void ServersPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int wi
                          : "No servers found.",
              x, y, false);
     two_rows(pen,
-             hidden_ > 0               ? "f, e, m and p change the filters"
+             hidden_ > 0 && marks_.filters.empty() ? std::string("f, e, m and p change the filters")
+             : hidden_ > 0             ? filter_keys("f, e, m, p", " and ") + " change the filters"
              : going                   ? "on the LAN and at the masters"
              : config_.masters.empty() ? "none on the LAN; name masters with sb_masters"
                                        : "none on the LAN or at the masters; R asks again",
@@ -248,7 +249,8 @@ void ServersPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int wi
     pen.text(fit_chars(glyph_safe(who.empty() ? "nobody playing" : who), kFootChars), kFootLeft,
              kNoteY + 10, false);
   }
-  pen.text("enter joins  f/e/m/p filters  esc back", kFootLeft, 190, true);
+  pen.text("enter joins  " + filter_keys("f/e/m/p", "/") + " filters  esc back", kFootLeft, 190,
+           true);
 }
 
 }  // namespace shooters_edge::menu

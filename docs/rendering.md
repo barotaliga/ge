@@ -289,7 +289,7 @@ The order, with what each stage is for:
 7. **Water** (`render/water.hpp`, `docs/water.md` § Drawn): the opaque frame's colour and
    depth copied (`water.copy`), then every body drawn over it (`water`), reading the copies
    for what lies under it and what it mirrors, testing and writing the depth, so what follows
-   sits in front of or behind it; both rows run empty with no water in view (`box_in_view`, a body's box with room for its waves; a pool behind the eye costs nothing, and no scene copy). With the eye
+   sits in front of or behind it; both rows run empty with no water in view (`box_in_view`, a body's box with room for its waves; a pool behind the eye costs nothing, and no scene copy). A pool in the frustum behind a wall costs no copy either: the boxes round what reads it are drawn against the depth, and one visible pixel dispatches it (`render/scene_copy.hpp`; the lava's and the slime's `liquid.copy` the same). The same test turns on what is drawn over one box with no depth test, the air over a lava body and the light a pool throws on its room (`draw_shown`). With the eye
    under a body, `water.below` draws the surface seen from under it of every body the eye is
    under (Snell's window, the world above bent through it, total internal reflection past it;
    a flooded passage's far pool too, the depth test keeping the nearest) into targets of its own,
@@ -1001,14 +1001,6 @@ Considered and not taken: reading the depth buffer at the lamp instead of drawin
 the CPU nothing, but it needs a readback (a frame or more late, so a lamp met round a corner glows
 late) and it sees the held weapon, smoke cards and glass as walls.
 
-**In the classic games** (`games/shooters_edge/client/lamp_glows.hpp`): behind `r_lamp_glows`, off by
-default at every `r_quality` and held off in classic mode. A game whose players should have it
-registers it (`add_lamp_glows_cvar`) and names its lamps in its profile (`GlowLamps`). Quake: torches, flames, globes and lit panels. Quake II: lit panels. Quake III Arena: flames,
-lit panels with a light entity in front, and the flares its maps' compiler set. A light with nothing
-to see at it never glows. A panel's glow sits on its glowing texels, found once a map: a lamp each,
-a row along a tube, in the lamp's own hue. The map's solids, its doors where they stand and the
-figures drawn hide one; glass does not. A teleporter's view has none.
-
 `tests/render_glows_test.cpp` holds the laws; the `gpu-glows` lab draws a night street with its
 lamps seen, behind a wall, behind a figure, faded as it walks past, through a scope and from a
 searchlight.
@@ -1521,9 +1513,15 @@ out at the pixel, every frame, from the lamps as they are now.
   turns to the wall as if it stood a quarter of its near limit further out (`lamp_turn`,
   `relight_facing`), so the wall behind a torch is its brightest part and the highlight is as broad
   as the glow.
+- **A sheet is one wall.** Faces of one plane share a grid only where they touch
+  (`lattice.cpp`, `part_sheets`): a stair's riser over a wall of the cellar below lies on a sheet of
+  its own, so no tile names the lamps or takes the mood of two rooms.
 - **Points inside a wall** (a floor that runs on under a block) are asked nothing and take the light
   of the nearest one in the open; a corner that sees next to nothing takes its neighbour's links. So
   no dark line runs along a seam.
+- **Nothing is black for want of an answer.** A pixel that asks its sheet where no face lay (a face
+  drawn on a sheet that isn't its own) is lit as the middle of the sheet's nearest tile
+  (`relight::lent_table`, marked `kLent`). Only a face with no sheet at all takes no light.
 - **The rest** is what no named lamp gives: bounced light, open sky, the glow of lava, held at 5 × 5
   points a tile with the way it mostly comes from, so a bump shows in the shade too.
 - **What glows can flicker.** The faces that light the room by themselves (lava, a lit panel) are cut
@@ -1550,8 +1548,11 @@ out at the pixel, every frame, from the lamps as they are now.
   asked for every frame: on the move it looks at a quarter of the room each time and at the still
   lamps every fourth, at rest only at the guests. Each figure and lamp that
   matter to each other get a 256² depth tile, softened by the distance from what blocks, and the
-  tile takes away that lamp's light alone: on the floor, on the wall, on the figure itself. A lamp
-  keeps which of them stand which way from it (`render/relight_ways.hpp`: the sphere folded onto
+  tile takes away that lamp's light alone: on the floor, on the wall, on the figure itself. A
+  figure's own flat face is held against its slope across the disc, off the triangle's plane, so it
+  never shades itself; and the search for what stands between starts at the pixel's own place, and
+  counts in full only from three finds, so the noise that turns it leaves no single dark pixels. A
+  lamp keeps which of them stand which way from it (`render/relight_ways.hpp`: the sphere folded onto
   16 × 16 cells, a bit a figure, worked out on the CPU each frame), so a lit pixel reads one word
   and asks the figures that way alone: in most of a room none. A figure
   with a material (`MorphSkin::has_material`) gleams from each of those lamps by its roughness and metal.
@@ -3241,6 +3242,9 @@ in a frame, the newest first, and gives back flat pictures and strips, with no m
 The `gpu-thrown-fire` lab throws one across a night yard and into a hall's back wall, shows it from the
 thrower's eye and lets it go. One stream of 157 parts costs 0.05 ms of the CPU, sanitizers on, and
 draws some 380 sprites.
+
+A shooter's flame stream becomes these parts through `genres/shooter/flame_look.hpp` (`draw_jet`), and its
+bodies and map the marks of the bolts below (`shock_marks`).
 
 ### Seeking bolts
 

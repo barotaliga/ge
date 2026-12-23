@@ -255,9 +255,9 @@ TEST(the_names_every_game_shares_reach_one_setting_in_both) {
   CHECK(v.find("sv_maxclients")->value == "8");
   v.set("scr_consize", "0.3", con::Source::local);
   v.set("scr_conalpha", "0.6", con::Source::local);
-  v.set("gl_consolefont", "povo5", con::Source::local);
+  v.set("gl_consolefont", "terminal", con::Source::local);
   CHECK(v.find("con_height")->value == "0.3" && v.find("con_bgalpha")->value == "0.6");
-  CHECK(v.find("con_font")->value == "povo5");
+  CHECK(v.find("con_font")->value == "terminal");
   v.set("r_drawparticles", "0", con::Source::local);  // its rulesets lock this name
   CHECK(v.find("r_particles")->value == "0" && !w.picture.particles);
   v.set("cl_net_clientport", "27001", con::Source::local);

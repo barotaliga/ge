@@ -126,7 +126,7 @@ that only block monsters or only the player. Each is a rule in the converter wit
 - **Sprite weapons**: the held weapon is a picture at the bottom of the screen that bobs and plays
   its frames; it goes in the view model's slot (`engine/viewmodel`) as a flat layer, so the player
   switches between it and a 3D weapon with one setting.
-- **Classic enhance on sprites**: the trained upscaler that enhances textures takes the pictures
+- **Classic enhance on sprites**: the texture grower that enhances textures takes the pictures
   too (the alpha comes from the column gaps); the height and normal maps it already makes let a
   sprite weapon and a sprite figure catch the scene's light and the muzzle flash; the palette's
   bright colours, which no light level of `COLORMAP` darkens, become the glow map. Each is one

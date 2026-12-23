@@ -869,6 +869,22 @@ bool read_any(std::string_view text, Source* out, std::string* error, PlanIntent
     for (const auto& kv : e.keys) x.set(kv.first, kv.second);
     out->entities.push_back(std::move(x));
   }
+  // Each area named in the map itself, so a player standing in it reads where he is: an entity
+  // every game drops as it starts, its keys notes to all but us.
+  for (const PlanArea& a : plan.intent.areas) {
+    double from[2] = {a.poly[0].first, a.poly[0].second}, to[2] = {from[0], from[1]};
+    for (const auto& [px, py] : a.poly) {
+      from[0] = std::min(from[0], px), to[0] = std::max(to[0], px);
+      from[1] = std::min(from[1], py), to[1] = std::max(to[1], py);
+    }
+    Entity x;
+    x.line = a.line;
+    x.keys.emplace_back("classname", "info_null");
+    x.keys.emplace_back("_place", a.name);
+    x.keys.emplace_back("_place_mins", fmt(from[0]) + " " + fmt(from[1]) + " " + fmt(a.z0));
+    x.keys.emplace_back("_place_maxs", fmt(to[0]) + " " + fmt(to[1]) + " " + fmt(a.z1));
+    out->entities.push_back(std::move(x));
+  }
   set_contents(out);
   return true;
 }

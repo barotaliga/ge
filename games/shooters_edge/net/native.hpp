@@ -210,6 +210,9 @@ struct NativeJoin {
   bool skip = false;  // no token to be had: join the classic way
   ge::net::ConnectToken token;
   double since = 0;  // when the offer came
+  // No token came: the challenge is asked for again without the native word before the connect, so
+  // the server times the line and not the wait (server/join_ping.hpp).
+  bool plain = false;
 };
 
 // The protocol a game's servers are listed under at the rendezvous (`ServerGame::listing`) and its

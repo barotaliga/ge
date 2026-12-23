@@ -609,3 +609,39 @@ TEST(a_game_takes_the_cores_game_speed_by_asking) {
   cv.set("timescale", "2", ge::console::Source::local);
   CHECK(fast.speed.timescale == 2 && ge::loop::wall_seconds(fast.speed, 0.1) == 0.05);
 }
+
+// A rule the running game refuses goes back on the console, and the game never plays by it.
+TEST(a_refused_rule_goes_back_in_the_running_game_too) {
+  ServerGame game = sample_game();
+  const GameRule rules[] = {{"goal", "The cell the players run to."}};
+  game.rules = rules;
+  game.rule_count = 1;
+  static const auto sample_configured = sample_game().configured;
+  game.configured = [](void* state, const ServerConfig& next, std::string& error) {
+    if (const auto goal = next.rules.find("goal");
+        goal != next.rules.end() && goal->second == "66") {
+      error = "goal 66 is not for this game";
+      return false;
+    }
+    return sample_configured == nullptr || sample_configured(state, next, error);
+  };
+  ge::console::Console con(true);
+  ServerConfig c;
+  ServerCfg cfg;
+  std::string error;
+  CHECK_MSG(server_configure(con, {"--offline", "+set", "goal", "30"}, c, cfg, game, error), error);
+  sync_created(con, c, game, nullptr);
+  Server s;
+  CHECK_MSG(server_open(s, game, c, nullptr, nullptr, error), error);
+  TakenSettings taken;
+  CHECK(server_follow_console(s, con, c, taken).empty());
+  con.execute("goal 40\n");
+  CHECK(server_follow_console(s, con, c, taken).empty() && goal_of(game, s) == "40");
+  con.execute("goal 66\n");
+  const std::string why = server_follow_console(s, con, c, taken);
+  CHECK_MSG(why == "goal 66 is not for this game. goal is 40 again.", why);
+  CHECK(con.cvars().find("goal")->value == "40" && goal_of(game, s) == "40");
+  con.execute("goal 50\n");
+  CHECK(server_follow_console(s, con, c, taken).empty() && goal_of(game, s) == "50");
+  server_close(s);
+}

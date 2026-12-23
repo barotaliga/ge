@@ -11,6 +11,7 @@
 #include <cstring>
 
 #include "core/libm/libm.hpp"
+#include "relight/lattice.hpp"
 #include "relight/store.hpp"
 #include "render/relight_bounce.wgsl.hpp"
 #include "render/relight_guests.hpp"
@@ -177,7 +178,7 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
   r.bounce_left = 0;
   r.changed = true;
   // The book: the sheets' tables, then the tiles.
-  std::vector<uint32_t> book(field.table);
+  std::vector<uint32_t> book(relight::lent_table(field));
   const auto first_tile = static_cast<uint32_t>(book.size());
   book.resize(book.size() + size_t{r.tiles} * kTileWords);
   std::vector<uint32_t> grounds(size_t{r.tiles} * 8);

@@ -82,7 +82,7 @@ morph::FramePair rtcw_clip_frames(const RtcwClip& clip, int32_t ms);
 struct RtcwFigurePose {
   int legs_clip = -1, torso_clip = -1;  // clips of the figure's table; -1: frame 0
   int32_t legs_ms = 0, torso_ms = 0;    // since each began
-  // The parts' frames as the caller's own clocks have them (client/rtcw_figure_motion.hpp), read in
+  // The parts' frames as the caller's own clocks have them (defs/rtcw_figure_motion.hpp), read in
   // place of the clips when `timed`.
   bool timed = false;
   morph::FramePair legs_frames, torso_frames;

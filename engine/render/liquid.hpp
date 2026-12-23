@@ -68,6 +68,7 @@
 #include "render/lava.hpp"
 #include "render/lights.hpp"
 #include "render/liquid_wade.hpp"
+#include "render/scene_copy.hpp"
 #include "render/slime.hpp"
 #include "water/contacts.hpp"
 #include "water/lava_sound.hpp"
@@ -208,18 +209,16 @@ struct LiquidCover {
 };
 
 struct Liquids {
-  wgpu::BindGroupLayout layout, copy_layout;
-  uint32_t p_copy = 0, p_air = 0;  // the copy both kinds read, and the air over a lava
-  bool reflections = true;         // the scene mirrored in the surface (else the sky's alone)
-  bool shimmer = true;             // the heat shimmer over lava drawn (a game's switch)
-  bool fumes = true;               // the gas over the bodies drawn (a game's switch)
-  int air_draws = 1;       // times the air is drawn a frame: 1, more only for a bench's timing
-  double under_reach = 0;  // m: the least an eye under a body sees (0: as thick as it is; a
-                           // lava with one is a goo, docs/liquids.md § From below)
-  int eye_under = -1;      // this frame's: the body the eye is under, or -1
-  wgpu::Texture scene_colour, scene_depth;
-  wgpu::TextureView scene_colour_view, scene_depth_view;
-  wgpu::BindGroup copy_group;
+  wgpu::BindGroupLayout layout;
+  uint32_t p_air = 0;       // the air over a lava
+  bool reflections = true;  // the scene mirrored in the surface (else the sky's alone)
+  bool shimmer = true;      // the heat shimmer over lava drawn (a game's switch)
+  bool fumes = true;        // the gas over the bodies drawn (a game's switch)
+  int air_draws = 1;        // times the air is drawn a frame: 1, more only for a bench's timing
+  double under_reach = 0;   // m: the least an eye under a body sees (0: as thick as it is; a
+                            // lava with one is a goo, docs/liquids.md § From below)
+  int eye_under = -1;       // this frame's: the body the eye is under, or -1
+  SceneCopy scene;          // the frame under them, when a body or its air shows ("liquid.copy")
   wgpu::Buffer indices;
   struct Slot {
     LiquidGpuBody staged{};
@@ -228,6 +227,7 @@ struct Liquids {
     bool hidden = false;
     bool shown = true;  // this frame's: not hidden and seen from over its level
     bool seen = true;   // this frame's: its surface or the air over it may be on the screen
+    size_t box = 0;     // this frame's: its box among the scene copy's (scene_copy.hpp)
     double floor = 0;   // m: the lowest its liquid reaches (an eye under it is not in it)
     WadeLook wade;      // its look's (wade_liquids' spacing)
     double acid = 1;    // its look's (render/slime.hpp)

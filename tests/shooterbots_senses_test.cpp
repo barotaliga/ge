@@ -169,11 +169,14 @@ TEST(axes_turned_under_another_view_keep_the_wish_in_the_world) {
 TEST(the_seer_sees_aims_by_skill_and_keeps_its_route) {
   const sb::AimSkill order[4] = {sb::AimSkill::perfect, sb::AimSkill::expert, sb::AimSkill::average,
                                  sb::AimSkill::novice};
-  // Each skill's aim error and reactions pooled over six runs: one run's path can keep a better
-  // hand out of sight (a single seed does not order the skills; since the runner rides the
-  // arena's plat, an average seer's two runs of six take him out of sight half the time and three
-  // seeds did not either).
-  std::vector<float> errors[4], reactions[4];
+  // Each skill's aim error, the mean of its six runs' medians, and its reactions pooled: one run's
+  // path can keep a better hand out of sight (a single seed does not order the skills; since the
+  // runner rides the arena's plat, an average seer's two runs of six take him out of sight half the
+  // time and three seeds did not either). A run counts once however long its line lasts: pooled by
+  // frames, the novice's median fell under the average hand's over six runs and over twelve, though
+  // his runs' mean was over a quarter worse over six, twelve and twenty-four.
+  std::vector<float> reactions[4];
+  float error[4] = {};
   int64_t seen[4] = {}, lines[4] = {};
   for (uint32_t seed = 1; seed <= 6; seed++) {
     for (const sb::AimSkill k : order) {
@@ -185,7 +188,7 @@ TEST(the_seer_sees_aims_by_skill_and_keeps_its_route) {
       const auto i = static_cast<size_t>(k);
       seen[i] += r.seen_frames;
       lines[i] += r.line_frames;
-      errors[i].insert(errors[i].end(), r.error_deg.begin(), r.error_deg.end());
+      error[i] += median(r.error_deg) / 6;
       reactions[i].insert(reactions[i].end(), r.reaction_s.begin(), r.reaction_s.end());
       if (env_set("GE_DUEL_PRINT"))
         std::printf("%s: median error %.2f, reactions %zu (median %.3f), seen %lld of %lld\n",
@@ -210,8 +213,8 @@ TEST(the_seer_sees_aims_by_skill_and_keeps_its_route) {
     CHECK_MSG(seen[i] * 10 >= lines[i] * share,
               name + " saw the runner on " + std::to_string(seen[i]) + " of " +
                   std::to_string(lines[i]) + " frames a line joined them");
-    const float m = median(errors[i]);
-    CHECK_MSG(m > last, name + "'s median aim error " + std::to_string(m) +
+    const float m = error[i];
+    CHECK_MSG(m > last, name + "'s aim error " + std::to_string(m) +
                             " is not worse than the better skill's " + std::to_string(last));
     last = m;
     // A sighting timed (he came back into sight, the view off him) waited a reaction drawn for

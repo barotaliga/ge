@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "shooters_edge/client/drawn_sounds.hpp"
+#include "shooters_edge/rtcw/client/rtcw_loops_heard.hpp"
 
 namespace shooters_edge::client {
 
@@ -27,11 +28,12 @@ void rtcw_say(const RtcwEffectHum& hum) {
   constexpr std::string_view kFolder = "sound/";
   const char* file = hum.name;
   if (std::string_view(file).starts_with(kFolder)) file += kFolder.size();
-  constexpr float kAsLoops = 3;  // dies out where the entities' own loops do
+  constexpr float kPerUnit = 1000;  // the box's attenuation 1 dies out at this many units
+  constexpr float kAsLoops = kPerUnit / (kRtcwLoopReach * (1 + kRtcwLoopFull));
   drawn_sounds().hum({.id = hum_id(static_cast<uint32_t>(hum.of), hum.cause),
                       .name = file,
                       .at = {hum.at[0], hum.at[1], hum.at[2]},
-                      .volume = hum.loud,
+                      .volume = hum.loud * kRtcwLoopLoudest,
                       .attenuation = kAsLoops});
 }
 

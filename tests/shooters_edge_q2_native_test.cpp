@@ -285,6 +285,29 @@ TEST(a_sealed_q2_node_takes_our_client_with_a_token_for_it) {
   }
 }
 
+// Our client asked for a token that never comes waits, then asks for the challenge again before its
+// classic connect, so the wait is no part of the ping sv_join_maxping reads.
+TEST(a_token_that_never_comes_is_no_part_of_the_join_ping) {
+  ge::account::JoinKey jk;
+  jk.host_id = 42;
+  jk.tag = "0123456789abcdef";
+  jk.ready = true;
+  cn::Q2NetConfig cfg;
+  cfg.native = true;
+  cfg.join_key = &jk;
+  cfg.unix_us = [] { return int64_t{0}; };
+  cfg.join_ping.max = 200;
+  auto r = rig(cfg);
+  cn::Q2ClientConfig ours;
+  ours.native = true;
+  cn::Q2ClientEnd& window = join(*r, ours);
+  run(*r, 20);
+  CHECK(window.join.waiting);
+  run(*r, 600);
+  CHECK_MSG(window.stage == cn::ClientStage::active, window.refused);
+  CHECK(window.tunnel == nullptr);
+}
+
 // sv_iplimit (3 by default here): a fourth client from one host is refused, another host's taken.
 
 // Our client of another native version asks with its number: a hybrid server offers it no node and

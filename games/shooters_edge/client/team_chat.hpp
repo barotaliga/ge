@@ -103,6 +103,10 @@ struct TeamChat {
   mutable double pointed_t = -1e9;  // the frame (the state's clock) `pointed` was worked out for
   mutable Pointed last_point;
   mutable double last_point_t = -1e9;
+  // WHO HURT THE PLAYER LAST this map, by name as it can be said ("": nobody known), and how many
+  // of his blows were looked at (aimed_player.hpp's `hurt_frame`).
+  std::string attacker;
+  int64_t blows_seen = 0;
   TeamItems items;  // tp_took, tp_pickup, tp_point (client/team_items.hpp)
   // What the server joined or the recording watched said last (team_frame's `state`), for
   // $matchstatus, $team1, $team2 and the match's events.

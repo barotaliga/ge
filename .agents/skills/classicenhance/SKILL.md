@@ -1,6 +1,6 @@
 ---
 name: classicenhance
-description: "Use for games/shooters_edge/classicenhance in gameengine2: the classic packs (the shareware pack or the player's own full game) enhanced on the player's own machine. Finding the pack (the release zip and its self-extracting LHA archive, an installed folder, the pack file) the full game's later packs layered over the first, known releases reported by SHA-256 and any other pack taken unverified; the local cache and its stages (pack, textures, lightmaps, sounds, models, pictures); the texture enhancer (the trained upscaler, a dual aggregation transformer on the CPU and on the GPU through compute shaders, its weights fetched at bake time; the edge-aware kernel; the height, normal, roughness and glow maps); the sound enhancer (noise reduction, 48 kHz, the rebuilt top band); the models as glTF and the effects the engine draws in their place; the pack's held weapons as view models (`weapons.hpp`, the `classic-weapons` lab); the lightmap stage's slot for the rebake; the `classicenhance` tool run by `ge tool`; and the line that keeps it legal: ship the pipeline, never its output."
+description: "Use for games/shooters_edge/classicenhance in gameengine2: the classic packs (the shareware pack or the player's own full game) enhanced on the player's own machine. Finding the pack (the release zip and its self-extracting LHA archive, an installed folder, the pack file) the full game's later packs layered over the first, known releases reported by SHA-256 and any other pack taken unverified; the local cache and its stages (pack, textures, lightmaps, sounds, models, pictures); the texture enhancer (the engine's texture grower, engine/blueprint, over walls, skies, liquids, skins, sprites and 2D pictures: the only upscaler; the height, normal, roughness and glow maps); the sound enhancer (noise reduction, 48 kHz, the rebuilt top band); the models as glTF and the effects the engine draws in their place; the pack's held weapons as view models (`weapons.hpp`, the `classic-weapons` lab); the lightmap stage's slot for the rebake; the `classicenhance` tool run by `ge tool`; and the line that keeps it legal: ship the pipeline, never its output."
 ---
 
 # Classic enhance, a Shooter's Edge module
@@ -69,22 +69,16 @@ A new piece a game must read goes in `games/shooters_edge/classic/enhance/`, nev
 | `classicenhance/source.hpp/.cpp` | `open_source`: a path to the release zip, an installed folder, the pack or a content zip (`pak0.pk3`), found by every route and verified (`kKnownPacks`, `kKnownZips`, the known sets); `pack_from_zip`, `verify_pack`, `match_known_set`; a full-colour game's install (no palette in its row) opened in place as a search path (`Source::files`, `full_colour()`), every pack digested, none copied |
 | `classicenhance/known_sets.hpp/.cpp`, `known_files.cpp` | The known sets: a release by every file it holds (path, size, 128-bit digest), `match_sets`, `sha128_hex`; the full game's and the remaster's rows |
 | `shooters_edge/classic/content/profile.hpp/.cpp` (the classic plugin's, read here) | The content profiles (`kProfiles`): a classic game's base folder, numbered packs, asset kinds (maps, sounds, models, sprites, pictures) and named files (palette, wad, start map, full-game marker); `q1_profile`, `find_profile`, `asset_name`, `assets_of`, `read_palette`. Every stage finds its files through `Source::profile`, never a path of its own |
-| `classicenhance/texture.hpp/.cpp` | One texture enhanced, from palette indices or from a full-colour picture and its glow bytes (both end in the same surface set): the kernel-regression upscale with one round of back-projection, sharpening and grain; height, normal, roughness and emissive; `material_of`, `never_drawn` |
+| `classicenhance/texture.hpp/.cpp` | One texture enhanced, from palette indices or from a full-colour picture and its glow bytes, by the engine's texture grower (`engine/blueprint/picture.hpp`): the options (`EnhanceOptions`: the scale, the relief, whether it tiles), `fitted_scale` (no side past 4096), `grow_large` (the wait for memory when several are drawn at once), `material_of`, `never_drawn` |
 | `classicenhance/texture_set.hpp/.cpp`, `stage_run.hpp` | A set of textures made into one folder, several at once (`enhance_set`), and what a stage keeps while it runs (its journal, its reports) |
-| `classicenhance/redrawn.hpp/.cpp` | The walls and floors drawn by an upscaler that keeps its own folder (`r_upscaler` 2, `engine/blueprint`): `redraw_texture`, what it leaves alone (`left_as_enhanced`), how many at once (`redraw_workers`) |
-| `shooters_edge/classic/enhance/upscalers.hpp` | `kUpscalers`: `r_upscaler`'s choices, one row each (its number, the tool's word, its folder, the menu's words). A new upscaler is a row here and a branch in `redraw_texture` |
-| `classicenhance/upscaler.hpp/.cpp` | The trained texture upscaler (M41g): `kUpscalerWeights` (where the tool fetches them, their SHA-256), `load_upscaler`, `open_upscaler`, `upscale` on the CPU, `seeded_upscaler_weights` (the small network the tests and labs run), `UpscaleDevice` |
-| `classicenhance/net.hpp/.cpp` | The upscaler's CPU layers: blocked linear and 3 × 3 kernels, depthwise, layer norm, batch norm folded, GELU, softmax, pixel shuffle |
-| `classicenhance/safetensors.hpp/.cpp` | The weights file's reader and writer |
-| `classicenhance/app/upscaler_gpu.hpp/.cpp`, `app/upscaler.wgsl` | The upscaler on the GPU: the weights uploaded once, a texture's dispatches recorded and submitted at once; the tool links it when the build has a GPU |
-| `classicenhance/planes.hpp/.cpp` | The wrapping float planes the enhancer works in: blur, percentile, the sRGB tables |
+| `classicenhance/workers.hpp` | How many items a stage makes at once (`item_workers`) and the loop that hands them out (`over_workers`): textures, skins and pictures alike |
 | `shooters_edge/classic/enhance/cache.hpp/.cpp` | The cache's root (`GE_CLASSIC_CACHE`, else the per-user cache folder), the per-pack layout, stage records, whole-file writes, `safe_name` |
 | `classicenhance/lightmaps.hpp/.cpp` | The lightmap stage: `texture_means` (the enhanced albedo's means, else the pack's pixels) and `light_map`, each map rebaked by `brush::rebake_map` into `lightmaps/<map>.gerb` |
 | `classicenhance/sound.hpp/.cpp` | The sound enhancer: `read_wav`, `write_wav` (the loop start in a `cue ` chunk), `reduce_noise`, `extend_band`, `enhance_sound` |
 | `classicenhance/models.hpp/.cpp` | The models stage: `enhance_models` (every model as glTF with enhanced skins, sprites' frames as PNGs, the index and `replaced.txt`), `drop_glowing` |
 | `shooters_edge/classic/enhance/replace.hpp` | `kReplacements`: the pack files the engine draws its own effect in place of (file, effect id, keep the glowing parts, why) |
-| `classicenhance/pictures.hpp/.cpp` | The pictures stage: `pack_pictures` (the wad's pictures and font sheet, the `gfx/` pictures; the palette and colour map left out), `picture_rgba` (index 255 see-through, index 0 in the font sheet), `enhance_picture` (upscaled by the textures' upscaler, the see-through texels kept: colours bled out, edge-padded, the font a cell at a time, the mask filtered apart); read back by `cached_picture` under `scr_upscale` |
-| `classicenhance/pipeline.hpp/.cpp` | `run_pipeline`: the stages pack → textures → redrawn (only when asked for) → lightmaps → sounds → models → pictures, each skipped when its recorded key is current; `pack_textures` (a palette game's merged packs), `files_textures` (a full-colour game's maps' face pictures and glows through its search path); a full-colour game runs every stage in place: its maps rebaked, its WAVs, its model skins into `skins/`, its 2D pictures with their alpha into `pictures/enhanced/` |
+| `classicenhance/pictures.hpp/.cpp` | The pictures stage: `pack_pictures` (the wad's pictures and font sheet, the `gfx/` pictures; the palette and colour map left out), `picture_rgba` (index 255 see-through, index 0 in the font sheet), `enhance_picture` (drawn by the same grower as a drawing: no grain, no wrap, the see-through outline drawn too, the font sheet's cells set apart); read back by `cached_picture` under `scr_upscale` |
+| `classicenhance/pipeline.hpp/.cpp` | `run_pipeline`: the stages pack → textures → lightmaps → sounds → models → pictures, each skipped when its recorded key is current; `pack_textures` (a palette game's merged packs), `files_textures` (a full-colour game's maps' face pictures and glows through its search path); a full-colour game runs every stage in place: its maps rebaked, its WAVs, its model skins into `skins/`, its 2D pictures with their alpha into `pictures/enhanced/` |
 | `shooters_edge/classic/enhance/weapons.hpp/.cpp` | The held weapons (M48b): `held_from_morph` (the eye frame into the held frame, wound back out, the fullbright skin texels as glow), `classic_weapon_row`, `probe_under` (the lightmap under the player, 128 = 1), `muzzle_flash_light`, `flame_lights`, `pack_weapons`, `classic_fire_of` and `classic_fire_frame` (each weapon's muzzle-fire look and rate, the firing frames); the labs `classic-weapons` and `classic-weapons-fire` (GPU) |
 | `shooters_edge/classic/enhance/stored_png.hpp/.cpp` | `StoredPng`: the cache's own uncompressed PNGs read row by row with no checksum, what `cached.cpp` reads first; any other PNG goes to `lab::read_png`. Keep the stages writing with `lab::encode_png` |
 | `shooters_edge/classic/enhance/cached.hpp/.cpp` | The cache read back by a game: `find_cache`, `cached_texture` (the albedo, glow in alpha), `cached_surface` (normal x, y, height and roughness in one texel, for the BSP scene's surface atlas: `r_relief`, `r_parallax`), `cached_skins`, `cached_picture`, `cached_rebake`, `cached_sound` (a sound's WAV, played in place of the pack's under `s_upscale`) |
@@ -104,23 +98,15 @@ ge tool classicenhance -- run <path>         # every stage into the cache
 ge tool classicenhance -- run <path> --only=textures --scale=2 --limit=20   # a quick look
 ge tool classicenhance -- status             # the cache's packs and their stages
 ge tool classicenhance -- setup <path|https-url> --basedir=<dir>   # a --game folder in one step
-ge tool classicenhance -- run <path> --upscaler=kernel --device=cpu   # no download, no GPU
-ge tool classicenhance -- run <path> --upscaler=blueprint   # the redrawn walls too (r_upscaler 2)
-make lab LAB=gpu-upscaler ARGS="--weights=<file> --limit=2"           # CPU against GPU, timed
-make lab LAB=enhance ARGS="--weights=<file>"                          # the network's column
+make lab LAB=enhance                         # the fixtures before and after, every map
 ```
-
-The trained upscaler's weights are fetched by the tool into the cache's `weights/` folder (never
-into the tree); in this repository's container fetch them into the scratchpad and pass
-`--weights`.
 
 In Shooter's Edge the player runs none of this: SELECT GAME (or `basedir <folder>`) opens their
 install and runs the pipeline on it in the background at once (`fs_enhance_auto`; `enhance` by
 hand), the console saying when it is done. The game mounts none of this plugin's menu pages: its
 only row is QUALITY on VIDEO, every switch the console's and the config's
-(`games/shooters_edge/menu/game_menu.hpp`, `client/game_folder.hpp`). The window's run upscales by the trained network on the CPU when the cache already holds the
-published weights (the tool fetched them: `open_cached_upscaler`, `RunOptions::cached_network`,
-`r_upscaler` not 0), else by the kernel; it never fetches. The tool's default is the network.
+(`games/shooters_edge/menu/game_menu.hpp`, `client/game_folder.hpp`).
+The window's run and the tool's are the same: nothing is fetched and there is nothing to choose.
 
 `<path>` is the shareware release zip as published, an installed game folder (its `id1/pak0.pak`
 and any later packs, in any case), the pack file itself, or a folder holding the release zip. In this repository's
@@ -136,24 +122,18 @@ scratchpad in this container. The release zip's URL is kept in the working area
 ## Changing a stage
 
 1. A stage's output depends on its version and options: bump `kTextureStageVersion`,
-   `kRedrawnStageVersion` (also when `engine/blueprint` draws differently),
+   `kPictureStageVersion` and `kModelStageVersion` together when `engine/blueprint` draws differently,
    `kLightmapStageVersion`, `kSoundStageVersion` or `kModelStageVersion` when what it writes changes, so every cache
    reruns it.
-2. Texture work: measure before and after. Upscale each texture's own quarter-size mip back by
-   4× and compare with its full-size picture (PSNR; the palette's quantisation caps it near
-   24 dB), and look at zoomed crops beside nearest and Catmull-Rom. PSNR alone hides edge
-   quality: a wider kernel scores the same and looks soft.
+2. Texture work: how a picture is drawn is `engine/blueprint`'s (the `textures` skill, MPL: not from a
+   session that has read GPL source). Here, judge the whole map in the game, not one texture, and
+   look at each kind: a wall, a sky, a liquid, a skin, a grate, the font sheet.
    Sound work: measure on synthetic signals in the test (a band-limited burst, a voice-like
    chirp, a hum with hiss), each resampled from a full-band original: the log-spectral distance
    above the source's band for the extension, and segmental SNR for the noise reduction, which
    must never lower it on a clean signal. Then listen: render the real set to a private page with
    before and after players. Never a per-sample `tanh` on the output: it leaves bars of
    harmonics in the rebuilt band; the look-ahead limiter does not.
-   Upscaler work: check a change against the original network on a real texture, numbers not
-   looks (the CPU path agrees within 1.2e-6; a layer wrong by a transpose or a missed fold is off
-   by tenths), then the GPU against the CPU (`gpu-upscaler` lab, `shooters_edge_classicenhance_upscaler_gpu_test`).
-   A buffer too small for what a kernel writes shows as a wrong picture, not an error: the GPU
-   clamps the access. Size every map for the widest thing written into it.
 3. Tests: `tests/classicenhance_*_test.cpp` on fixtures made in the test (the installer's LHA archive from
    `vfs::write_lha`, packs from `vfs::write_pak`, maps from `brush::write_bsp`). A test
    passes its fixture's digest as the known list; the real list stays the default.

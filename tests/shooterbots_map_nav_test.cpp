@@ -424,6 +424,44 @@ TEST(three_doors_of_one_name_sinking_by_different_lips_are_a_stair_and_one_alone
   CHECK(!stair[4] && !stair[5]);
 }
 
+TEST(steps_slid_out_from_under_a_plinth_are_a_stair_and_one_slab_alone_is_not) {
+  // boss1's exit: three slabs one on another in a plinth 64 high, slid out by different lips.
+  using ge::test::loop::box;
+  std::vector<sh::HullData> keep;
+  const std::vector<sh::Brush> brushes = {box({-512, -512, -64}, {512, 512, 0}),
+                                          box({-512, 0, 48}, {512, 512, 64}),
+                                          box({-512, 64, 0}, {512, 512, 48})};
+  const sh::MoveWorld world = hulls_world(brushes, brushes, keep);
+  const auto slab = [](const char* name, const char* lip) {
+    sb::EntityBlock b;
+    b.pairs = {{"classname", "func_door"},
+               {"targetname", name},
+               {"lip", lip},
+               {"angle", "270"},
+               {"wait", "-1"}};
+    return b;
+  };
+  std::vector<sb::EntityBlock> doors = {slab("t9", "8"), slab("t9", "22"), slab("t9", "36"),
+                                        slab("t4", "8")};
+  const std::vector<sh::Vec3f> lo = {{-44, 1, 0}, {-44, 1, 16}, {-44, 1, 32}, {200, 1, 0}};
+  const std::vector<sh::Vec3f> hi = {{44, 57, 16}, {44, 57, 32}, {44, 57, 48}, {288, 57, 16}};
+  const auto stair_of = [&](std::vector<sh::Vec3f>& moves) {
+    std::vector<const sb::EntityBlock*> of;
+    of.reserve(doors.size());
+    for (const sb::EntityBlock& b : doors) of.push_back(&b);
+    return sb::folded_stair(of, lo, hi, world, moves);
+  };
+  std::vector<sh::Vec3f> moves;
+  const std::vector<uint8_t> stair = stair_of(moves);
+  CHECK(stair[0] && stair[1] && stair[2]);
+  CHECK(!stair[3]);
+  CHECK(moves[0].y == -48 && moves[1].y == -34 && moves[2].y == -20);
+  // One that comes back after a while is no stair to count on.
+  for (sb::EntityBlock& b : doors) b.pairs[4].second = "3";
+  const std::vector<uint8_t> back = stair_of(moves);
+  CHECK(!back[0] && !back[1] && !back[2]);
+}
+
 TEST(a_pit_of_slime_is_jumped_down_over_where_the_way_round_is_long_or_none) {
   // e2m5's: a ledge, slime far under it, and a platform 96 lower a run and a jump across.
   const auto brush = [](sh::Vec3f lo, sh::Vec3f hi, int contents) {

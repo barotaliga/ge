@@ -54,8 +54,8 @@ order (`games/shooters_edge/client/cvar_layers.hpp`):
   to the engine, a plugin or the classic layer lands as shared code only: the other games neither
   include it nor register a setting for it. Ask the owner whether every game should have it, and
   say which games can use it. A game that takes it then calls the shared piece itself, and gives it
-  a setting only when a player gains one (a shared function called from its `add_cvars`:
-  `classic/lamp_glows_cvar.hpp`). Prove it: the pictures of the games left out are the ones before.
+  a setting only when a player gains one (a shared function called from its `add_cvars`).
+  Prove it: the pictures of the games left out are the ones before.
 - **One value per game** where a player wants it so: `<scope>:<name>` (`Cvars::set_scoped`), never
   a second setting.
 

@@ -8,7 +8,7 @@ concepts: [textures-stage, wal, external-textures, q2, material, marks, profile-
 The textures stage ran green on Quake II's packs for days while enhancing nothing: its maps keep
 their pixels in `textures/<name>.wal`, so every `brush::Texture::indexed` was empty and
 `pack_textures` skipped them all, and the note said "0 textures". Run each stage on every content
-row's real packs (`classicenhance run <pak0> --only=pack,<stage> --upscaler=kernel`) and read
+row's real packs (`classicenhance run <pak0> --only=pack,<stage> --limit=20`) and read
 the counts before calling a row covered.
 
 Such a family's maps list every brush side's texture (clip, trigger, hint, the sky's

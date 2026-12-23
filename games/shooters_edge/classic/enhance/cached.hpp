@@ -12,8 +12,7 @@
 //   but themselves). The liquids' and the sky's textures are left to the pack: the renderers
 //   draw those their own way. The BSP scene never asks for them (draw_data.cpp, by the kinds the
 //   map marks: a 38 map's warp and sky flags); this reader also refuses Quake's by name ('*' or
-//   "sky"), for a caller with no map. `drawn_by` names the folder of an upscaler that keeps its
-//   walls apart (enhance/upscalers.hpp, `r_upscaler`): read first, textures/ where it lacks one.
+//   "sky"), for a caller with no map.
 // - `cached_surface`: the same texture's relief for a modern renderer to light it with, packed into
 //   one RGBA picture the albedo's size: the normal's x and y (tangent space, +Y up the picture),
 //   the height (255 the top) and the roughness, from normal.png, height.png and roughness.png.
@@ -33,7 +32,7 @@
 //
 // ge:summary The enhanced cache read back by a game: the pack's folder, textures and skins by name
 // ge:keywords classicenhance cache read find_cache cached_texture cached_skins albedo emissive
-// ge:keywords cached_surface normal-map height-map roughness relief parallax r_upscaler drawn_by
+// ge:keywords cached_surface normal-map height-map roughness relief parallax
 // ge:keywords upscaled texture skin replace renderer atlas cached_rebake gerb rebake bounce
 // ge:keywords cached_picture pictures 2d-art hud menu conchars density
 // ge:keywords cached_sound enhanced-sounds s_upscale any-case cached_skin skin-albedo
@@ -79,23 +78,21 @@ std::filesystem::path find_cache(std::span<const std::span<const uint8_t>> packs
 std::filesystem::path content_cache(const classic::content::SearchPath& path,
                                     const std::filesystem::path& root = {});
 
-// The folder texture `name`'s maps are read from: `drawn_by`'s own when it holds the texture, else
-// the textures stage's.
-std::filesystem::path texture_folder(const std::filesystem::path& dir, std::string_view name,
-                                     std::string_view drawn_by = {});
+// The folder texture `name`'s maps are read from: the second program's own when `dir` is its folder
+// and it holds the texture, else the pack's.
+std::filesystem::path texture_folder(const std::filesystem::path& dir, std::string_view name);
 
 // The enhanced copy of texture `name` (the pack's w x h) into `rgba`: (w k) x (h k) x 4, k the
-// cache's scale. False (and `rgba` untouched) when there is none of a size that fits. `drawn_by`:
-// the folder to look in first (UpscalerRow::folder); empty: textures/ alone.
+// cache's scale. False (and `rgba` untouched) when there is none of a size that fits.
 bool cached_texture(const std::filesystem::path& dir, std::string_view name, uint32_t w, uint32_t h,
-                    std::vector<uint8_t>* rgba, std::string_view drawn_by = {});
+                    std::vector<uint8_t>* rgba);
 
 // The relief of texture `name` whose enhanced albedo is `w` x `h` (cached_texture's size) into
 // `rgba`: w x h x 4, each texel the normal's x and y (0.5 flat), the height (1 the top) and the
 // roughness, as bytes. False (and `rgba` untouched) when any of the three maps is missing, of
 // another size, or the texture is one cached_texture leaves to the pack.
 bool cached_surface(const std::filesystem::path& dir, std::string_view name, uint32_t w, uint32_t h,
-                    std::vector<uint8_t>* rgba, std::string_view drawn_by = {});
+                    std::vector<uint8_t>* rgba);
 
 // The enhanced skins of model `name` (the file's stem, "soldier" for progs/soldier.mdl), each
 // at a multiple of the pack's `w` x `h`; false when the cache has none.

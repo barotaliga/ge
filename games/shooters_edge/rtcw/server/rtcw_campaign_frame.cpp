@@ -6,6 +6,7 @@
 // ge:test tests/rtcw_campaign_frame_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
 
+#include <algorithm>
 #include <utility>
 
 #include "gen3/angles.hpp"
@@ -105,6 +106,7 @@ void join_casts(RtcwGame& game, RtcwCampaign& c, Host& host) {
     c.waking[static_cast<size_t>(j.slot)] = false;
     c.dismounting[static_cast<size_t>(j.slot)] = false;
     rtcw_anims_wear(game.anims, j.slot, rtcw_skin_figure(cast.setup.skin));
+    rtcw_joints_wear(game, j.slot, cast.setup.skin, cast.setup.head);
     if (rtcw_anims_knows(game.anims, j.slot, gc::kRtcwEventRoll))
       cast.setup.flags |= gc::kRtcwCastRolls;
     gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(j.slot)];
@@ -159,8 +161,15 @@ RtcwWatchBody watch_body(const RtcwGame& game, const RtcwCampaign& c, int32_t sl
   b.body.maxs = e.r.maxs;
   b.body.view_height = static_cast<float>(ps.view_height);
   b.velocity = to_vec(ps.velocity);
-  b.eye = e.r.origin + sh::Vec3f{0, 0, b.body.view_height};
-  b.view = to_vec(ps.view_angles);
+  if (const gc::RtcwJointAt* head = rtcw_joint(game, slot, RtcwJoint::kHead)) {
+    // It looks out of its own eyes, wherever its clip turns them.
+    constexpr float kEyes = 12;
+    b.eye = rtcw_joint_up(*head, kEyes);
+    b.view = ge::gen3::to_angles({head->axes[0][0], head->axes[0][1], head->axes[0][2]});
+  } else {
+    b.eye = e.r.origin + sh::Vec3f{0, 0, b.body.view_height};
+    b.view = to_vec(ps.view_angles);
+  }
   const RtcwMarks& marks = c.marks[static_cast<size_t>(slot)];
   b.body.not_target = marks.not_target;
   b.zooming = marks.zooming;
@@ -352,6 +361,27 @@ void things_told(const RtcwGame& game, RtcwCampaign& c, Host& host) {
                         call.params, game.level_time, host);
 }
 
+// The character's box reaches a hand's breadth over its head, wherever its pose has that, unless
+// it would grow into something.
+void fit_box(RtcwGame& game, const RtcwCastSetup& setup, int32_t slot) {
+  constexpr float kOver = 11, kMostOver = 30;
+  const gc::RtcwJointAt* head = rtcw_joint(game, slot, RtcwJoint::kHead);
+  if (head == nullptr || game.space == nullptr) return;
+  RtcwEnt& e = game.ents[static_cast<size_t>(slot)];
+  gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
+  const sh::Vec3f at = to_vec(ps.origin), mins = to_vec(setup.mins);
+  sh::Vec3f maxs = to_vec(setup.maxs);
+  maxs.z = std::clamp(head->at[2] - at.z + kOver, 0.0f, maxs.z + kMostOver);
+  if (maxs.z > ps.maxs[2]) {
+    const RtcwTrace room = ge::gen3::space_trace_capsule(*game.space, game.ents.data(), at, mins,
+                                                         maxs, at, slot, gc::kRtcwMaskPlayerSolid);
+    if (room.start_solid || room.all_solid) return;
+  }
+  for (int i = 0; i < 3; ++i) ps.mins[i] = mins[i], ps.maxs[i] = maxs[i];
+  e.r.mins = mins, e.r.maxs = maxs;
+  if (e.r.linked) ge::gen3::space_link(*game.space, e);
+}
+
 // The player's script runs on; then each joined, awake, living character thinks: a query runs on
 // alone; else, unless it is paused, what it does runs, then its script.
 void think_casts(RtcwGame& game, RtcwCampaign& c, Host& host, const RtcwCastEar& ear,
@@ -362,7 +392,9 @@ void think_casts(RtcwGame& game, RtcwCampaign& c, Host& host, const RtcwCastEar&
     const int32_t at = c.cast_in[static_cast<size_t>(s)];
     if (at < 0) continue;
     const RtcwCampaignCast& cast = c.casts[static_cast<size_t>(at)];
-    if (cast.setup.inactive || rtcw_campaign_down(game, c, s)) continue;
+    if (cast.setup.inactive) continue;
+    fit_box(game, cast.setup, s);
+    if (rtcw_campaign_down(game, c, s)) continue;
     const RtcwThinker t{game, c, cast, s, ear};
     rtcw_campaign_think_begins(t);
     rtcw_campaign_body_begins(t);
@@ -645,9 +677,9 @@ int32_t team_of(const RtcwGame& game, int32_t slot) {
                    : game.clients[static_cast<size_t>(slot)].team;
 }
 
-// Whether two places are joined by sight (every place is, with no space).
+// Whether two places are joined by sight (every place is, with no map).
 bool sight_joined(const RtcwGame& game, sh::Vec3f a, sh::Vec3f b) {
-  return game.space == nullptr || ge::gen3::space_sees(*game.space, a, b);
+  return rtcw_sees(game.sight, a, b);
 }
 
 // The joined living character in `slot`: its cast, else null.

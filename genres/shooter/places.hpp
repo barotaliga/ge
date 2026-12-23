@@ -1,13 +1,16 @@
 // A MAP'S PLACE NAMES as any shooter reads them: the points a team calls out ("safe [ra]",
-// "enemy at [quad-low]"), each a position and a short name, the place a point is called by being
-// the name of its nearest point. How a game gets them (a file, a recording, its own naming) is the
+// "enemy at [quad-low]"), each a position and a short name, and the AREAS a map marks, each a box
+// and its name. The place a spot is called by is the name of the smallest area it is in, else of
+// its nearest point (`place_here` says which it was, so a line on the screen can say "in" or
+// "near"). How a game gets them (a file, a recording, its own naming) is the
 // game's: the classic `.loc` format is games/shooters_edge/classic/locs.hpp.
 //
 // `nearest_loc` does not allocate (its `seen` is the caller's). Deterministic: a stable order.
 //
-// ge:summary A map's place names as points: the nearest point and the place a spot is in
+// ge:summary A map's place names as points and marked areas: the place a spot is in, or near
 // ge:keywords loc locs place-name places callout nearest-loc loc_name_at loc_places place-middle
-// ge:keywords area-labels teamplay nearest_place placed_name side-list side_list_due
+// ge:keywords area-labels teamplay marked-area loc-area place_here where-am-i you-are-near
+// ge:keywords nearest_place placed_name side-list side_list_due
 // ge:skill shooter bots
 // ge:test tests/classic_locs_test.cpp
 #pragma once
@@ -28,8 +31,15 @@ struct Loc {
   std::string raw;  // the name as the file writes it, macros kept ("": `name`)
 };
 
+// A box of the map that is one place: a brush its maker marked, or a room of a plan.
+struct LocArea {
+  std::string name;
+  Vec3f mins, maxs;
+};
+
 struct Locs {
   std::vector<Loc> points;
+  std::vector<LocArea> areas;
   std::string from;  // where they came from: a file's path, or how the game made them
 };
 
@@ -46,7 +56,18 @@ using LocSight = std::function<bool(Vec3f from, Vec3f to)>;
 // sight from `p`.
 const Loc* nearest_loc(const Locs& locs, Vec3f p, float range = 0, const LocSight& seen = {});
 
-// The name of the place `p` is in: its nearest point's (within `range`, as above), or "" with none.
+// The smallest marked area `p` is in (the first of equals), or nullptr.
+const LocArea* loc_area_at(const Locs& locs, Vec3f p);
+
+// The place at `p`: an area it is in (`in` true), else its nearest point (as `nearest_loc`); an
+// empty name with neither. Does not allocate: the name is `locs`'s own.
+struct PlaceHere {
+  std::string_view name;
+  bool in = false;
+};
+PlaceHere place_here(const Locs& locs, Vec3f p, float range = 0, const LocSight& seen = {});
+
+// The name of the place `p` is in (`place_here`'s), or "" with none.
 std::string loc_name_at(const Locs& locs, Vec3f p, float range = 0, const LocSight& seen = {});
 
 // The same question of a game's own points (its map's entities, a list it keeps): the nearest of

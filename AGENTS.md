@@ -470,7 +470,7 @@ characters.
 | `games/shooters_edge/classic/` | The classic layer below the game modules (`ge::classic`, M73): content layer, protocol family, place names, item roles, the classic look, the classic-enhance readers | `classic`, `vfs`, `net` |
 | `games/shooters_edge/<id>/defs/` | A classic game's numbers and pure functions (`q1`, `q2`, `q3`): its move, weapons, bodies, items, monsters' tables; built with its game, read by shared code and remix | `classic`, `shooter` |
 | `games/shooters_edge/profiles/` | Shooter's Edge's game half of each classic game as header-only data: programs, fallback map, items, words, sounds; beside the content row (`games/shooters_edge/classicenhance`) | `shooter` |
-| `games/shooters_edge/classicenhance/` | Classic enhance, a Shooter's Edge module (`SE_MODULES`): the pack checked, the cache and its stages, the upscaler (GPU in `app/`), lightmaps; `tool/` for `ge tool` | `classicenhance` |
+| `games/shooters_edge/classicenhance/` | Classic enhance, a Shooter's Edge module (`SE_MODULES`): the pack checked, the cache and its stages, textures by `engine/blueprint`, lightmaps; `tool/` for `ge tool` | `classicenhance` |
 | `games/shooters_edge/menu/` | Shooter's Edge's main menu (`shooters_edge_menu`, no GPU): the classic pages on ESCAPE, rows wired to cvars, the rest dimmed, the pack's own pictures, classic enhance under OPTIONS | `ui` |
 | `games/shooters_edge/labs/` | Shooter's Edge's labs | `labs`, `ui` |
 | `games/shooters_edge/cli/` | Shooter's Edge's player CLI (`secli`): its Spec over engine/gamecli (places, the classic protocol, launch words, settings), classic enhance's group, its demos | `agent-interface`, `shooter` |

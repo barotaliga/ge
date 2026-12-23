@@ -477,10 +477,28 @@ bool ServersPage::filter_key(char letter) {
         break;
       }
     set_cvar("sb_maxping", std::to_string(next));
+  } else if (letter >= '1' && letter <= '9' &&
+             static_cast<size_t>(letter - '1') < marks_.filters.size()) {
+    marks_.step(letter - '1', con_);
   } else {
     return false;
   }
   return true;
+}
+
+void ServersPage::set_filters(std::vector<ge::browser::GameFilter> filters) {
+  marks_ = {};
+  marks_.filters = std::move(filters);
+  if (inited_) rebuild_on_selected();
+}
+
+std::string ServersPage::filter_keys(std::string_view shared, std::string_view mark) const {
+  std::string out(shared);
+  const size_t n = std::min<size_t>(marks_.filters.size(), 9);
+  if (n == 0) return out;
+  out += mark;
+  out += n == 1 ? "1" : "1-" + std::to_string(n);
+  return out;
 }
 
 int ServersPage::effective_ping() const {
@@ -504,6 +522,8 @@ std::string ServersPage::filter_words() const {
   const int bound = effective_ping();
   if (bound > 0) add("PING UNDER " + std::to_string(bound));
   if (!info_rules_.empty()) add("INFO FILTER");
+  for (size_t i = 0; i < marks_.filters.size(); i++)
+    if (const std::string w = filter_words(static_cast<int>(i)); !w.empty()) add(w);
   return out;
 }
 
