@@ -164,7 +164,7 @@ void dark_room(gl::Lab& lab, ge::gpu::Device& d, es::Scene& s, std::vector<gl::P
   if (added[0] < 2 || std::fabs(added[1]) > 0.01) {
     lab.fail("a blast adds " + fixed(added[0], 2) + " levels to the smoke beside it and " +
                  fixed(added[1], 2) + " once it has burnt out; 2 or more and 0 are right",
-             "Look at gas_light in engine/render/wgsl/gas_lights.wgsl and FrameView::gas.");
+             "next: look at gas_light in engine/render/wgsl/gas_lights.wgsl and FrameView::gas");
   }
 }
 
