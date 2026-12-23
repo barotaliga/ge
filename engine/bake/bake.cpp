@@ -223,6 +223,14 @@ Lightmap bake_scene(const Scene& scene, const Options& options, Stats* stats) {
   out.dir.assign(texels * 4, 0.0f);
   out.direct.assign(texels * 3, 0.0f);
   if (texels == 0) return out;
+  const auto stopped = [&] {
+    return options.stop != nullptr && options.stop->load(std::memory_order_relaxed);
+  };
+  const auto given_up = [] {
+    Lightmap none;
+    none.stopped = true;
+    return none;
+  };
   const size_t workers = options.workers ? options.workers : core::default_workers();
 
   // Each chart's frame and triangles; then its luxels, found on its triangles.
@@ -243,6 +251,7 @@ Lightmap bake_scene(const Scene& scene, const Options& options, Stats* stats) {
   std::vector<uint8_t> state(texels, 0);  // 0 outside every chart's faces, 1 covered, 2 inside
   std::vector<Luxel> luxels;
   for (uint32_t c = 0; c < scene.charts.size(); c++) {
+    if (stopped()) return given_up();
     const Chart& ch = scene.charts[c];
     std::vector<double> st;  // 6 a triangle: its corners on the chart
     for (const uint32_t t : chart_tris[c]) {
@@ -303,7 +312,7 @@ Lightmap bake_scene(const Scene& scene, const Options& options, Stats* stats) {
   // DIRECT.
   core::parallel_bands(count, workers, [&](size_t lo, size_t hi) {
     uint64_t r = 0;
-    for (size_t i = lo; i < hi; i++) {
+    for (size_t i = lo; i < hi && !stopped(); i++) {
       core::Rng rng = core::make_rng(mix(mix(options.seed, static_cast<uint32_t>(i)), 0));
       double rgb[3] = {0, 0, 0};
       direct_at(scene, bvh, luxels[i], frames[luxels[i].chart], options, rng, rgb, &dsum[i * 3],
@@ -318,7 +327,7 @@ Lightmap bake_scene(const Scene& scene, const Options& options, Stats* stats) {
   // Fill every luxel not covered (or inside) from its chart's good neighbours, rounds of one
   // luxel, so bilinear reads at a chart's edge see the edge's light.
   auto dilate = [&](std::vector<float>& map, int channels) {
-    for (uint32_t c = 0; c < scene.charts.size(); c++) {
+    for (uint32_t c = 0; c < scene.charts.size() && !stopped(); c++) {
       const Chart& ch = scene.charts[c];
       std::vector<uint8_t> good(size_t{ch.width} * ch.height);
       bool any = false;
@@ -376,7 +385,7 @@ Lightmap bake_scene(const Scene& scene, const Options& options, Stats* stats) {
   for (int pass = 0; pass < options.bounces; pass++) {
     core::parallel_bands(count, workers, [&](size_t lo, size_t hi) {
       uint64_t r = 0;
-      for (size_t i = lo; i < hi; i++) {
+      for (size_t i = lo; i < hi && !stopped(); i++) {
         const Luxel& l = luxels[i];
         const Frame& f = frames[l.chart];
         core::Rng rng = core::make_rng(
@@ -441,6 +450,7 @@ Lightmap bake_scene(const Scene& scene, const Options& options, Stats* stats) {
       }
       rays += r;
     });
+    if (stopped()) return given_up();
     if (pass == 0) {
       for (size_t i = 0; i < count; i++) {
         if (inside[i]) state[luxels[i].atlas] = 2;
@@ -491,6 +501,7 @@ Lightmap bake_scene(const Scene& scene, const Options& options, Stats* stats) {
     dilate(last, 3);
   }
 
+  if (stopped()) return given_up();
   // The result: the last pass's irradiance and the light's mean direction.
   for (size_t i = 0; i < count; i++) {
     const size_t a = luxels[i].atlas;
@@ -515,6 +526,8 @@ Lightmap bake_scene(const Scene& scene, const Options& options, Stats* stats) {
     dilate(out.dir, 4);
     for (size_t t = 0; t < texels; t++) out.dir[t * 4 + 3] = keep[t];
   }
+  // Last: a stop seen by any luxel or chart above is still set here.
+  if (stopped()) return given_up();
   if (stats) {
     stats->luxels = 0;
     stats->filled = 0;

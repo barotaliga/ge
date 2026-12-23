@@ -5,6 +5,7 @@
 // ge:keywords on_change add_inverse_synonym inverse-synonym remove_created retired
 // ge:skill console testing
 #include "check.hpp"
+#include "console/console.hpp"
 #include "console/cvar.hpp"
 
 using namespace ge::console;
@@ -373,4 +374,17 @@ TEST(on_change_that_feeds_itself_stops) {
   });
   cv.set("n", "1", Source::local);
   CHECK(calls == 4);
+}
+
+// A person's reading of the info leaves out what has no value, and a setting may say what is so now
+// instead of what it was set to.
+TEST(the_info_a_person_reads_has_no_empty_keys) {
+  ge::console::Console c{true};
+  c.cvars().add(
+      {.name = "sv_map", .fallback = "dm2", .flags = kServerInfo, .kind = CvarKind::text});
+  c.cvars().add({.name = "sv_motd", .flags = kServerInfo, .kind = CvarKind::text});
+  c.cvars().find("sv_map")->info_now = [] { return std::string("dm4"); };
+  CHECK(c.cvars().info_string(kServerInfo) == "\\sv_cheats\\0\\sv_map\\dm4\\sv_motd\\");
+  c.execute("serverinfo");
+  CHECK(c.output().back() == "\\sv_cheats\\0\\sv_map\\dm4");
 }

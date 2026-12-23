@@ -640,8 +640,7 @@ void Console::dispatch(Entry& e) {
     } else {
       std::string value = args[1];
       for (size_t i = 2; i < args.size(); ++i) value += " " + args[i];
-      const std::string why =
-          set_result_text(cvars_.set_scoped(scope, base, value, e.source), v->name);
+      const std::string why = set_result_text(cvars_.set_scoped(scope, base, value, e.source), *v);
       if (!why.empty()) error(why, "");
     }
   } else if (unknown_ && unknown_(args)) {
