@@ -38,7 +38,7 @@ using detail::sub;
 // The most a living limb moves by itself against its body, heights a second, and turns, rad/s.
 constexpr double kLimbSpeed = 2.5, kLimbSpin = 9;
 // The strength table's unit in the blows a game gives: a tear's pull over this is compared.
-constexpr double kTearUnit = 0.16;
+constexpr double kTearUnit = 0.5;
 
 Vec3 capped(const Vec3& v, double most) {
   const double n = length(v);
@@ -174,6 +174,17 @@ Corpse make_corpse(const Physique& body, std::span<const Placed> now,
     for (size_t k = 0; k < 3; ++k) {
       j.spare_lo[k] = std::max(0.0, s.lo[k] - j.angle[k]);
       j.spare_hi[k] = std::max(0.0, j.angle[k] - s.hi[k]);
+    }
+    // The oval of the two swings (corpse_solve.cpp) has to hold the pose too.
+    const double rx = j.angle[0] < 0 ? j.spare_lo[0] - s.lo[0] : s.hi[0] + j.spare_hi[0];
+    const double rz = j.angle[1] < 0 ? j.spare_lo[1] - s.lo[1] : s.hi[1] + j.spare_hi[1];
+    if (rx > 0 && rz > 0) {
+      const double far = std::sqrt(j.angle[0] / rx * (j.angle[0] / rx) +
+                                   j.angle[1] / rz * (j.angle[1] / rz));
+      if (far > 1) {
+        (j.angle[0] < 0 ? j.spare_lo[0] : j.spare_hi[0]) += rx * (far - 1);
+        (j.angle[1] < 0 ? j.spare_lo[1] : j.spare_hi[1]) += rz * (far - 1);
+      }
     }
   }
   islands(c);

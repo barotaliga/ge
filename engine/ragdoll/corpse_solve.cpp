@@ -33,6 +33,9 @@ using detail::mad;
 using detail::mul;
 using detail::sub;
 
+constexpr double kTurnBack = 2.5;   // rad/s: how fast a range turns a joint back into itself
+constexpr double kOval = 0.3;       // rad: ranges wider than this both ways are cut round
+
 struct Sym {  // a symmetric 3x3
   double xx = 0, yy = 0, zz = 0, xy = 0, xz = 0, yz = 0;
 };
@@ -123,7 +126,7 @@ void joint_point(Corpse& c, const Small& m, size_t i, size_t up) {
   c.joint[i].pull += length(push);
 }
 
-void joint_range(Corpse& c, const Small& m, size_t i, size_t up) {
+void joint_range(Corpse& c, const Small& m, size_t i, size_t up, double h) {
   const Solid& b = c.body->part[i];
   Joint& j = c.joint[i];
   const Quat base = core::multiply(c.part[up].at.q, b.neutral);
@@ -137,9 +140,30 @@ void joint_range(Corpse& c, const Small& m, size_t i, size_t up) {
     if (to[k] < lo) to[k] = lo, out = true;
     if (to[k] > hi) to[k] = hi, out = true;
   }
+  // A shoulder or a hip that swings far forward swings less far out: its ways round are an oval,
+  // not a box with corners. (A hinge's sideways play is too small to matter.)
+  const double rx = to[0] < 0 ? j.spare_lo[0] - b.lo[0] : b.hi[0] + j.spare_hi[0];
+  const double rz = to[1] < 0 ? j.spare_lo[1] - b.lo[1] : b.hi[1] + j.spare_hi[1];
+  if (rx > kOval && rz > kOval) {
+    const double far = (to[0] / rx) * (to[0] / rx) + (to[1] / rz) * (to[1] / rz);
+    if (far > 1) {
+      const double in = 1 / std::sqrt(far);
+      to[0] *= in, to[1] *= in, out = true;
+    }
+  }
   if (!out) return;
   const Quat want = core::multiply(base, joint_turn(to));
-  share_turn(c, m, i, up, turn_of(core::multiply(want, inverse(c.part[i].at.q))));
+  Vec3 turn = turn_of(core::multiply(want, inverse(c.part[i].at.q)));
+  // A joint far outside its range comes back quickly, not at once: at once is a kick.
+  const double size = length(turn);
+  if (size < 1e-9) return;
+  // What this small step turned it further out is undone whole; what it was out by before comes
+  // back slowly, or being put right would throw the limb.
+  const Vec3 n = mul(turn, 1 / size);
+  const Vec3 went = sub(turn_of(core::multiply(c.part[i].at.q, inverse(m.was[i].q))),
+                        turn_of(core::multiply(c.part[up].at.q, inverse(m.was[up].q))));
+  const double back = std::min(size, std::max(0.0, -dot(went, n)) + kTurnBack * h);
+  share_turn(c, m, i, up, mul(n, back));
 }
 
 // The muscle's turn on joint `i` over a small step, and the flesh's own resistance.
@@ -276,7 +300,7 @@ void small_step(Corpse& c, const CorpseSettings& set, double h, bool limbs_meet)
     const size_t i = even ? k : n - k;
     if (!m.live[i] || c.body->part[i].parent < 0 || c.joint[i].torn) continue;
     const auto up = static_cast<size_t>(c.body->part[i].parent);
-    joint_range(c, m, i, up);
+    joint_range(c, m, i, up, h);
     joint_point(c, m, i, up);
   }
   if (limbs_meet)

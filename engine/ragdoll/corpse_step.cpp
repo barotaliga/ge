@@ -128,11 +128,9 @@ void look_round(Corpse& c, const Around& a, size_t i) {
     if (length(left) > 0.05 * s.ball_r) {
       const Contact next = w.sweep(w.ctx, c.clear[k], add(c.clear[k], left), s.ball_r);
       if (next.hit && dot(next.normal, hit.normal) < 0.95) meet_surface(c, i, ts, next, centre, v);
-      const Vec3 end = next.hit ? next.at : add(c.clear[k], left);
       const Vec3 out = sub(centre, hit.at);
       // The ball itself is the better place when it is in the clear.
       c.clear[k] = dot(out, hit.normal) > 0 && !next.hit ? centre : c.clear[k];
-      (void)end;
     }
   }
   c.clear_p[i] = f.at.p;
@@ -150,6 +148,10 @@ void settle(Corpse& c, const CorpseSettings& set, double dt) {
     energy[r] += s.mass * v * v / (c.height * c.height);
     mass[r] += s.mass;
     borne[r] = borne[r] || c.touching[i];
+    // What lies on something is pressed flat there, so it rolls hard and not for long.
+    const double spin = length(c.part[i].w);
+    if (c.touching[i] && spin > 1e-9)
+      c.part[i].w = mul(c.part[i].w, std::max(0.0, 1 - dt * (2 + 10 / spin)));
     const Muscle& m = c.nerves.muscle[i];
     pulled[r] = pulled[r] || (!c.joint[i].torn && (m.tone > 0.02 || m.jerk != 0));
   }
@@ -163,13 +165,13 @@ void settle(Corpse& c, const CorpseSettings& set, double dt) {
     if (mean < set.rest_speed && fastest[r] < 5 * set.rest_speed)
       c.still_s[r] += dt;
     else if (mean < 4 * set.rest_speed)
-      c.still_s[r] += 0.15 * dt;  // creeping: it is stopped in the end
+      c.still_s[r] += 0.5 * dt;  // creeping: it is stopped in the end
     else
       c.still_s[r] = 0;
     // Flesh lying down soaks up the last of its own motion.
     const double calm = 1 - std::min(1.0, mean / (10 * set.rest_speed));
     if (calm > 0) {
-      const double keep = 1 / (1 + 14 * calm * dt);
+      const double keep = 1 / (1 + (14 * calm + 80 * c.still_s[r]) * dt);
       for (size_t i = 0; i < n; ++i)
         if (c.island[i] == static_cast<int32_t>(r))
           c.part[i].v = mul(c.part[i].v, keep), c.part[i].w = mul(c.part[i].w, keep);

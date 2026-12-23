@@ -59,6 +59,7 @@ struct Hide {
   std::vector<uint8_t> owner;    // the part of each vertex
   std::vector<SkinTie> tie;
   std::vector<uint32_t> weld;    // the first vertex at the same place: a skin's seams share one
+  std::vector<bool> tucked;      // put away in the marked pose: a second weapon inside a chest
   double worst = 0;              // how far a vertex is from its part's motion at most, heights
 };
 

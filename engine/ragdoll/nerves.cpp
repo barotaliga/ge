@@ -129,6 +129,35 @@ Aim aim_of(Corpse& c, const Death& d, const Solid& s) {
   return {0, 0, 0.1, kKeep, kKeep, 0.1};
 }
 
+// A beast on four legs, or three, or none: its angles count from the pose it was marked in, and
+// it keels over to one side, the legs on the other the last to push.
+Aim beast_aim(Corpse& c, const Death& d, const Solid& s) {
+  core::Rng& r = c.rng;
+  const PartKind k = s.kind;
+  const bool upper = k == PartKind::thigh || k == PartKind::upper_arm;
+  const bool limb = upper || leg(k) || k == PartKind::forearm || k == PartKind::hand ||
+                    k == PartKind::limb || k == PartKind::wing;
+  const double hold = range(r, 0.22, 0.42), fade = range(r, 0.2, 0.4);
+  if (d.manner == Manner::thrown) {
+    if (limb) return {0.2, hold, 0.3, range(r, -35, 35), upper ? range(r, 0, 25) : kKeep, 0.2};
+    return {0.35, hold, 0.3, kKeep, kKeep, 0.2};
+  }
+  if (d.manner == Manner::drop) {
+    if (limb) return {0.25, s.side == d.weak ? 0.0 : range(r, 0.05, 0.14), 0.12, kKeep, kKeep, 0.1};
+    return {0.2, range(r, 0.02, 0.1), 0.15, kKeep, kKeep, 0.1};
+  }
+  const bool stiff = d.manner == Manner::topple;
+  if (limb && s.side == d.weak && !stiff) return {0.15, 0, 0.1, kKeep, kKeep, 0.1};
+  if (limb) {
+    const double on = stiff ? range(r, 0.8, 1.4) : hold;
+    const double out = s.side == d.weak ? -12 : 30;
+    return {1, on, fade, stiff ? (upper ? 0.0 : 8.0) : kKeep, upper ? out : kKeep, 0.16};
+  }
+  if (spine(k)) return {0.6, hold, 0.4, stiff ? 8 : range(r, -14, 4), 12.0 * d.weak, 0.2};
+  if (head(k)) return {0.45, range(r, 0.1, 0.4), 0.3, stiff ? 20 : range(r, -20, 5), 10.0 * d.weak, 0.2};
+  return {0.4, range(r, 0.3, 0.7), 0.5, range(r, -20, 20), range(r, -20, 20), 0.3};
+}
+
 Manner pick_manner(Corpse& c, const Blow& blow, int32_t part, double hard) {
   core::Rng& r = c.rng;
   const PartKind k = c.body->part[static_cast<size_t>(part)].kind;
@@ -245,8 +274,12 @@ void begin_dying(Corpse& c, const Blow& blow, int32_t part, Manner manner) {
     Muscle& m = nv.muscle[i];
     m = Muscle{};
     m.now = m.want = c.joint[i].angle;
+    // What it carries: dropped as the hand opens, now and then held to the end.
+    if (s.tissue == Tissue::gear && s.parent >= 0 &&
+        c.body->part[static_cast<size_t>(s.parent)].kind == PartKind::hand)
+      m.hold_s = chance(r, d.manner == Manner::topple ? 0.6 : 0.22) ? 0 : range(r, 0.06, 0.45);
     if (s.parent < 0 || s.muscle <= 0) continue;
-    const Aim a = aim_of(c, d, s);
+    const Aim a = c.body->stands ? aim_of(c, d, s) : beast_aim(c, d, s);
     m.from = a.tone;
     m.hold_s = a.hold_s;
     m.fade_s = std::max(a.fade_s, 0.02);
@@ -272,20 +305,30 @@ void run_nerves(Corpse& c, double dt) {
   core::Rng& r = c.rng;
   const double t = c.time - nv.died;
   if (nv.pulling) {
-    if (nv.manner == Manner::reel) catch_step(c, t);
+    if (nv.manner == Manner::reel && c.body->stands) catch_step(c, t);
     bool any = false;
     for (size_t i = 1; i < static_cast<size_t>(c.parts); ++i) {
       Muscle& m = nv.muscle[i];
+      if (c.body->part[i].tissue == Tissue::gear && m.hold_s > 0) {
+        if (t >= m.hold_s) m.hold_s = 0, tear(c, static_cast<int32_t>(i));
+        any = any || m.hold_s > 0;
+      }
       if (m.from <= 0) continue;
       const double gone = (t - m.hold_s) / m.fade_s;
       m.tone = gone <= 0 ? m.from : gone >= 1 ? 0 : m.from * (1 - gone) * (1 - gone);
       any = any || m.tone > 0;
       const double k = detail::ramp(0, m.reach_s, t);
-      if (nv.manner != Manner::reel || !leg(c.body->part[i].kind))
+      if (nv.manner != Manner::reel || !c.body->stands || !leg(c.body->part[i].kind))
         for (size_t a = 0; a < 3; ++a) {
           const double to = m.want[a];
           m.now[a] += (to - m.now[a]) * std::min(1.0, k * dt / (0.25 * m.reach_s));
         }
+      // A dying muscle holds and gives; it does not lift. Once it has pulled where it wanted it
+      // takes whatever bend the body's weight puts on it as its own, so nobody who has gone down
+      // gets up again. A stiff body is the one that does not give.
+      if (nv.manner != Manner::topple && t > m.reach_s)
+        for (size_t a = 0; a < 3; ++a) m.want[a] = m.now[a] += (c.joint[i].angle[a] - m.now[a]) *
+                                                               std::min(1.0, dt / 0.08);
     }
     nv.pulling = any;
   }
