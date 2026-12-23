@@ -5,17 +5,21 @@
 // the light comes out at its brightness. A body in the open names the lamp and one behind the wall
 // does not, and a body carried toward another light arrives there. Lamps the map names wrongly come
 // out of its lightmap as they were. Round a gentle bend the narrow faces share what the mood gave
-// them; a flat wall and a square corner keep theirs.
+// them; a flat wall and a square corner keep theirs. A solve told to stop comes back at once with
+// nothing.
 //
 // ge:summary Tests for the light field: open, behind a wall, the edge, the mood, learning, bodies
 // ge:keywords test relight light-field build_field field_light shadow-edge penumbra mood light_body
-// ge:keywords carry_body learn_lamps share_round_bends determinism workers
+// ge:keywords stop cancel carry_body learn_lamps share_round_bends determinism workers
 // ge:skill render testing
 #include "relight/field.hpp"
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <chrono>
 #include <cmath>
+#include <thread>
 #include <vector>
 
 #include "bake/trace.hpp"
@@ -23,6 +27,7 @@
 #include "core/libm/libm.hpp"
 #include "relight/bend.hpp"
 #include "relight/body.hpp"
+#include "relight/store.hpp"
 
 namespace {
 
@@ -191,6 +196,54 @@ TEST(the_same_field_whatever_the_workers) {
   CHECK(same);
 }
 
+// A flag nobody sets changes no bit; one set at any moment leaves the whole field or none, never a
+// part; and one set in the middle of a solve of minutes ends it at once.
+TEST(a_solve_told_to_stop_leaves_an_empty_field) {
+  using Clock = std::chrono::steady_clock;
+  const b::Scene s = room();
+  std::atomic<bool> stop{false};
+  rl::Spec spec;
+  spec.learn = 0.03;
+  spec.mood = 1;
+  const rl::MoodSample mood = [](uint32_t, const double[3], float rgb[3]) {
+    rgb[0] = rgb[1] = rgb[2] = 0.5f;
+    return true;
+  };
+  const Clock::time_point begun = Clock::now();
+  const std::vector<uint8_t> whole = rl::write_field(rl::build_field(s, spec, mood));
+  const Clock::duration takes = Clock::now() - begun;
+  const std::vector<uint8_t> none = rl::write_field(rl::Field{});
+  spec.stop = &stop;
+  CHECK(rl::write_field(rl::build_field(s, spec, mood)) == whole);
+
+  // The field, and how long after the flag it came.
+  Clock::duration after{};
+  const auto told_after = [&](Clock::duration wait) {
+    stop = false;
+    Clock::time_point told;
+    std::thread later([&] {
+      std::this_thread::sleep_for(wait);
+      told = Clock::now();
+      stop = true;
+    });
+    rl::Field f = rl::build_field(s, spec, mood);
+    const Clock::time_point back = Clock::now();
+    later.join();
+    after = back - told;
+    return f;
+  };
+  constexpr int kMoments = 12;
+  for (int i = 0; i < kMoments; i++) {
+    const std::vector<uint8_t> got = rl::write_field(told_after(takes * i / kMoments));
+    CHECK(got == whole || got == none);
+  }
+  CHECK(rl::write_field(rl::build_field(s, spec, mood)) == none);  // still set
+
+  spec.gather = 1000000;  // rays a corner: minutes of them
+  CHECK(told_after(takes + std::chrono::milliseconds(100)).tiles.empty());
+  CHECK(after < std::chrono::seconds(5));
+}
+
 TEST(a_map_with_a_mood_keeps_its_brightness) {
   const b::Scene s = room();
   const b::Bvh tree = b::build_bvh(s);
@@ -293,7 +346,7 @@ TEST(a_gentle_bend_shares_its_mood_and_a_corner_does_not) {
       gain[i] = i / 6 % 2 ? 1.0f : 2.0f;
       left[i] = {gain[i], 0, gain[i]};
     }
-    rl::share_round_bends(wall, 1.0, workers, gain, left);
+    rl::share_round_bends(wall, 1.0, workers, nullptr, gain, left);
     double most = 0;
     for (size_t f = 0; f + 1 < 8; f++) {
       most = std::max(most, std::fabs(double{gain[f * 6 + 3]} - gain[f * 6 + 8]));

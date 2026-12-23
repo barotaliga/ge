@@ -183,7 +183,7 @@ fn other_moon(k: i32, d: vec3f, r: f32, px: f32) -> vec4f {
   }
   let sun = frame.night_sun.xyz;
   let sun_b = vec3f(dot(sun, prime), dot(sun, east), dot(sun, pole));
-  let air = transmittance_to_top(transmittance_lut, linear_clamp, r, m.y);
+  let air = air_out(r, m.y);
   let tint = r3.xyz;
   let through = dot(tint * air, kLuma);
   let surface = r2.w;

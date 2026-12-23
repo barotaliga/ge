@@ -46,3 +46,4 @@ One folder per topic, `docs/clean-room/<topic>/`, copied unchanged from the cros
 | `thrown-fire-and-bolts/` | how thrown fire and seeking lightning look, in the engine (M77cx) | audited: comment wording in two headers and one function's name resembled, reworded and renamed; no resemblance since |
 | `lamp-glows/` | the engine's lamp glows and what hides them (M77cw) | audited: one test resembled, rewritten; no resemblance |
 | `match-bot-tricks/` | walls, throws, blasts and goals of any shooter's bots (M77do, M77dp, M77dq) | audited: five functions and names and comments of the first round resembled, rewritten and renamed; no resemblance since |
+| `thinning-shades-ripples/` | pieces that thin out, soft shades under bodies and rings round a wader, in the engine (M77cy) | audited: comment wording in two headers and a test resembled, reworded; no code resembled |

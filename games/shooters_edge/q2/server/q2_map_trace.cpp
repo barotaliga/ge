@@ -39,10 +39,13 @@ bool overlap(sh::Vec3f alo, sh::Vec3f ahi, sh::Vec3f blo, sh::Vec3f bhi) {
          ahi.z > blo.z;
 }
 
-}  // namespace
+// Whether anything traced can meet `e`: most of a map's entities are neither solid nor a box.
+bool can_meet(const Q2Entity& e) { return !e.gone && (e.solid || e.box || e.pad != 0); }
 
-ge::classic::Q2Trace map_trace(const Q2Server& s, sh::Vec3f start, sh::Vec3f mins, sh::Vec3f maxs,
-                               sh::Vec3f end, int32_t mask, int skip) {
+// The trace, over the entities `meets` names (null: every one).
+ge::classic::Q2Trace trace_over(const Q2Server& s, const MapWorld* only, sh::Vec3f start,
+                                sh::Vec3f mins, sh::Vec3f maxs, sh::Vec3f end, int32_t mask,
+                                int skip) {
   // A turned mover is traced in its own frame: the line turned into it, the box kept upright.
   const auto one = [&](sh::Vec3f o, uint32_t model, sh::Vec3f angles) {
     sh::Vec3f from = start - o, to = end - o;
@@ -65,10 +68,23 @@ ge::classic::Q2Trace map_trace(const Q2Server& s, sh::Vec3f start, sh::Vec3f min
   r.surface_flags = w.flags;
   r.contents = w.contents;
   r.entity = w.fraction < 1 || w.start_solid ? 0 : -1;
-  for (size_t i = 0; i < s.entities.size(); i++) {
+  // Where the sweep's box can reach, a unit about it.
+  const sh::Vec3f slo =
+      sh::Vec3f{std::min(start.x, end.x) + mins.x, std::min(start.y, end.y) + mins.y,
+                std::min(start.z, end.z) + mins.z} -
+      sh::Vec3f{1, 1, 1};
+  const sh::Vec3f shi =
+      sh::Vec3f{std::max(start.x, end.x) + maxs.x, std::max(start.y, end.y) + maxs.y,
+                std::max(start.z, end.z) + maxs.z} +
+      sh::Vec3f{1, 1, 1};
+  const size_t count = only != nullptr ? size_t(only->count) : s.entities.size();
+  for (size_t at = 0; at < count; at++) {
+    const size_t i = only != nullptr ? size_t(only->meets[at]) : at;
     const Q2Entity& e = s.entities[i];
+    if (!can_meet(e)) continue;
     const int32_t meets = e.corpse ? sh::kSqDeadMonster : sh::kSqMonster;
     if (e.box && !e.gone && (mask & meets) != 0 && int(i) != skip) {  // a monster, or a corpse
+      if (!overlap(slo, shi, e.origin + e.mins, e.origin + e.maxs)) continue;
       sh::Vec3f n;
       const float f = sweep_box(start, end, mins, maxs, e.origin + e.mins, e.origin + e.maxs, n);
       if (f >= 0 && (f < r.fraction || (f == 0 && !r.start_solid))) {
@@ -86,6 +102,7 @@ ge::classic::Q2Trace map_trace(const Q2Server& s, sh::Vec3f start, sh::Vec3f min
       continue;
     }
     if (e.pad != 0 && !e.gone && (mask & sh::kSqSolid) != 0 && int(i) != skip) {  // a disc
+      if (!overlap(slo, shi, e.origin + kDiscMins, e.origin + kDiscMaxs)) continue;
       sh::Vec3f n;
       const float f =
           sweep_box(start, end, mins, maxs, e.origin + kDiscMins, e.origin + kDiscMaxs, n);
@@ -102,14 +119,9 @@ ge::classic::Q2Trace map_trace(const Q2Server& s, sh::Vec3f start, sh::Vec3f min
       }
       continue;
     }
-    if (e.gone || !e.solid || e.modelindex <= 0 || !brush(e)) continue;
+    if (!e.solid || e.modelindex <= 0) continue;
     // Only when the sweep's box can reach the mover's.
-    const sh::Vec3f slo{std::min(start.x, end.x) + mins.x, std::min(start.y, end.y) + mins.y,
-                        std::min(start.z, end.z) + mins.z};
-    const sh::Vec3f shi{std::max(start.x, end.x) + maxs.x, std::max(start.y, end.y) + maxs.y,
-                        std::max(start.z, end.z) + maxs.z};
-    if (!overlap(slo - sh::Vec3f{1, 1, 1}, shi + sh::Vec3f{1, 1, 1}, abs_min(e), abs_max(e)))
-      continue;
+    if (!overlap(slo, shi, abs_min(e), abs_max(e)) || !brush(e)) continue;
     const ge::brush::Trace t = one(e.origin, uint32_t(e.modelindex), e.angles);
     const bool turned = sh::turned(e.angles);
     if (t.all_solid) r.all_solid = true;
@@ -132,13 +144,15 @@ ge::classic::Q2Trace map_trace(const Q2Server& s, sh::Vec3f start, sh::Vec3f min
   return r;
 }
 
-int32_t map_contents(const Q2Server& s, sh::Vec3f p) {
+int32_t contents_over(const Q2Server& s, const MapWorld* only, sh::Vec3f p) {
   if (s.tracer == nullptr) return 0;
   const float q[3] = {p.x, p.y, p.z};
   int32_t c = s.tracer->contents(q);
-  for (const Q2Entity& e : s.entities) {
-    if (e.gone || !e.solid || e.modelindex <= 0 || !brush(e)) continue;
-    if (!overlap(p, p, abs_min(e), abs_max(e))) continue;
+  const size_t count = only != nullptr ? size_t(only->count) : s.entities.size();
+  for (size_t at = 0; at < count; at++) {
+    const Q2Entity& e = s.entities[only != nullptr ? size_t(only->meets[at]) : at];
+    if (e.gone || !e.solid || e.modelindex <= 0) continue;
+    if (!overlap(p, p, abs_min(e), abs_max(e)) || !brush(e)) continue;
     sh::Vec3f l = p - e.origin;
     if (sh::turned(e.angles)) l = to_local(l, e.angles);
     const float lq[3] = {l.x, l.y, l.z};
@@ -147,22 +161,40 @@ int32_t map_contents(const Q2Server& s, sh::Vec3f p) {
   return c;
 }
 
-namespace {
-
 ge::classic::Q2Trace world_trace(void* ctx, sh::Vec3f start, sh::Vec3f mins, sh::Vec3f maxs,
                                  sh::Vec3f end) {
   const auto* w = static_cast<const MapWorld*>(ctx);
-  ge::classic::Q2Trace t = map_trace(*w->s, start, mins, maxs, end, w->mask);
+  ge::classic::Q2Trace t =
+      trace_over(*w->s, w->count < 0 ? nullptr : w, start, mins, maxs, end, w->mask, -1);
   if (t.entity < 0) t.entity = 0;  // the world answers every trace, hit or not
   return t;
 }
 
 int32_t world_contents(void* ctx, sh::Vec3f p) {
-  return map_contents(*static_cast<const MapWorld*>(ctx)->s, p);
+  const auto* w = static_cast<const MapWorld*>(ctx);
+  return contents_over(*w->s, w->count < 0 ? nullptr : w, p);
 }
 
 }  // namespace
 
-ge::classic::Q2World MapWorld::world() { return {this, world_trace, world_contents}; }
+ge::classic::Q2Trace map_trace(const Q2Server& s, sh::Vec3f start, sh::Vec3f mins, sh::Vec3f maxs,
+                               sh::Vec3f end, int32_t mask, int skip) {
+  return trace_over(s, nullptr, start, mins, maxs, end, mask, skip);
+}
+
+int32_t map_contents(const Q2Server& s, sh::Vec3f p) { return contents_over(s, nullptr, p); }
+
+ge::classic::Q2World MapWorld::world() {
+  count = 0;
+  for (size_t i = 0; i < s->entities.size(); i++) {
+    if (!can_meet(s->entities[i])) continue;
+    if (size_t(count) == meets.size()) {
+      count = -1;
+      break;
+    }
+    meets[size_t(count++)] = static_cast<int32_t>(i);
+  }
+  return {this, world_trace, world_contents};
+}
 
 }  // namespace shooters_edge::server

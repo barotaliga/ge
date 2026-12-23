@@ -22,6 +22,9 @@
 #include "detail/bevel.hpp"
 #include "detail/decals.hpp"
 #include "detail/mesh.hpp"
+#include "detail/shades.hpp"
+#include "detail/thinning.hpp"
+#include "detail/wading.hpp"
 #include "lab/raster.hpp"
 
 namespace ge::lab::detail_view {
@@ -54,6 +57,7 @@ struct Canvas {
   int w = 0, h = 0, ss = 2;
   Cam cam;
   Light light;
+  double occlude = 1;       // how much the crevices' own darkening counts (0: a picture without it)
   gd::Vec3 right, up, fwd;  // the camera's basis
   double focal = 1;
   std::vector<double> depth;  // view z, m; +inf empty
@@ -73,6 +77,13 @@ void draw_mesh(Canvas& c, const gd::TriMesh& mesh, Paint paint);
 // A decal's triangles, its mask and its look at `age_s` blended into the surface under it.
 void draw_decal(Canvas& c, std::span<const gd::DecalVertex> verts, gd::DecalKind kind,
                 uint32_t variant, double age_s);
+// The mesh laid over what is drawn already by `shares`: hidden where something is nearer, hiding
+// nothing itself (a thinning piece).
+void draw_mesh_thin(Canvas& c, const gd::TriMesh& mesh, Paint paint, const gd::ThinShares& shares);
+// The ground under a frame's shades dimmed: each blot by its kind's mask and its corners' dark.
+void draw_shades(Canvas& c, const gd::Shades& shades, const gd::ShadeLaw& law);
+// Rings blended over the liquid they lie on.
+void draw_rings(Canvas& c, std::span<const gd::WadeQuad> rings);
 // A line from `a` to `b`, `px` final pixels wide, hidden where a surface is in front of it.
 void draw_line3(Canvas& c, const gd::Vec3& a, const gd::Vec3& b, Rgba colour, double px = 1.5);
 

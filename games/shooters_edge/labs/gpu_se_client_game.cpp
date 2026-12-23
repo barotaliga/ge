@@ -42,6 +42,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/lamp_glows_cvar.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/classicenhance/pipeline.hpp"
 #include "shooters_edge/classicenhance/texture.hpp"
@@ -386,6 +387,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     shooters_edge::menu::add_quality(con[k]);  // `--cvars="r_quality 5"`: a level of the preset
     // `--cvars="r_showtris 1"`: the map's debugging views (r_novis, r_nocull, r_drawworld)
     shooters_edge::client::add_map_cheats(con[k].cvars(), looks[k].q3fx);
+    ge::classic::add_lamp_glows_cvar(con[k].cvars(), looks[k].lamp_glows);
     con[k].cvars().set("sv_cheats", "1", ge::console::Source::code);  // the lab's own server
     if (remix.figure != nullptr) looks[k].all_figures = remix.figure->folder;
     looks[k].own_things = remix.ours != nullptr;

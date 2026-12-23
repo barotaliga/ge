@@ -18,6 +18,7 @@
 #include "bot/q2/squad_q2.hpp"
 #include "bot/squad/last_steps.hpp"
 #include "bot/squad/team.hpp"
+#include "bot/squad/tick_meter.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
@@ -45,7 +46,7 @@ void run(gl::Lab& lab) {
   gs::ServerConfig c;
   c.root = lab.arg("root");
   c.map = lab.arg("map");
-  c.maxclients = 8;
+  c.maxclients = static_cast<int>(lab.arg_num("slots"));
   c.seed = static_cast<uint32_t>(lab.arg_num("seed"));
   c.created["fraglimit"] = "0";
   c.created["timelimit"] = "0";
@@ -53,6 +54,7 @@ void run(gl::Lab& lab) {
   gn::SimNetwork net = gn::make_sim_network(1, {});
   gn::Transport port;
   gn::open_sim_transport(port, net, gn::sim_address(0, kPortQ2));
+  TickMeter meter;  // before the server, which says goodbye through its port as it closes
   gs::Server server;
   std::string error;
   if (!gs::server_open(server, q2_game(), c, &port, nullptr, error) || server.state == nullptr) {
@@ -103,13 +105,14 @@ void run(gl::Lab& lab) {
   const bool deaths = lab.arg_num("deaths") != 0;
   std::vector<LastSteps> steps(static_cast<size_t>(2 * size));
   std::string told;
+  if (lab.arg_num("wire") != 0) watch_wire(meter, port);
   const int64_t start_us = server.now_us;
   for (int step = 0;; step++) {
     const double t = double(server.now_us - start_us) * 1e-6;
     if (t > seconds) break;
     gn::sim_advance(net, server.now_us);
     for (BotTeam& s : sides) bot_team_tick(s, server.now_us);
-    gs::server_frame(server);
+    tick(meter, server);
     if (deaths && step % 5 == 0)
       for (size_t k = 0; k < 2; k++)
         for (size_t i = 0; i < sides[k].seats.size(); i++)
@@ -126,6 +129,7 @@ void run(gl::Lab& lab) {
   for (BotTeam& s : sides) lab.note(bot_team_report(s));
   if (deaths)
     lab.attach("deaths.txt", std::vector<uint8_t>(told.begin(), told.end()), gl::Det::measured);
+  tick_report(meter, lab);
   ch.traces = {a, b};
   lab.shot({"frags",
             "TWO SEBOTS IN A QUAKE II DUEL",
@@ -152,6 +156,8 @@ const gl::LabSpec kSpec{
      {"features-b", "", "side b's features over its skill's"},
      {"deaths", "0", "1: write deaths.txt, every bot's last seconds before each of its deaths"},
      {"ping", "40", "each sebot's round trip to the server, ms"},
+     {"wire", "0", "1: the report holds a hash of every datagram the server sent and heard"},
+     {"slots", "8", "the server's player slots"},
      {"seed", "1", "the server's and the sebots' hands' seed"},
      {"root", "", "a folder holding the game's baseq2 with its packs"},
      {"map", "q2dm1", "the map played"}},

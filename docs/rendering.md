@@ -994,6 +994,14 @@ Considered and not taken: reading the depth buffer at the lamp instead of drawin
 the CPU nothing, but it needs a readback (a frame or more late, so a lamp met round a corner glows
 late) and it sees the held weapon, smoke cards and glass as walls.
 
+**In the classic games** (`games/shooters_edge/client/lamp_glows.hpp`): behind `r_lamp_glows`, off by
+default at every `r_quality` and held off in classic mode. A game whose players should have it
+registers it (`add_lamp_glows_cvar`) and names its lamps in its profile (`GlowLamps`). Quake: torches, flames, globes and lit panels. Quake II: lit panels. Quake III Arena: flames,
+lit panels with a light entity in front, and the flares its maps' compiler set. A light with nothing
+to see at it never glows. A panel's glow sits on its glowing texels, found once a map: a lamp each,
+a row along a tube, in the lamp's own hue. The map's solids, its doors where they stand and the
+figures drawn hide one; glass does not. A teleporter's view has none.
+
 `tests/render_glows_test.cpp` holds the laws; the `gpu-glows` lab draws a night street with its
 lamps seen, behind a wall, behind a figure, faded as it walks past, through a scope and from a
 searchlight.
@@ -1718,7 +1726,9 @@ the sky's light, the haze, the cloud's light). Over the sky the pass draws what 
 the sun's disc's size and tint, a second sun with a halo, a planet lit as a ball (its phase
 fixed by its offset from the sun, banded, a ring whose near half crosses it, dimming half the
 sky behind it), a nebula on the star sphere and the stars by day (both against the snow's
-white, not physical), and a glow from under the horizon. Ten named types (`sky_types`) a game
+white, not physical), and a glow from under the horizon. `floating` takes the horizon away for a
+world that hangs in the void: with no air, the stars, the galaxy, the nebula, the discs and the
+planet go on below it in every direction. Ten named types (`sky_types`) a game
 picks by a word, knobs over them (`SkyKnobs`). The Earth's style is every scale 1 and every
 extra 0, so its picture is the same to the bit.
 
@@ -1801,6 +1811,12 @@ own pace:
   (`fs_inside`).
 - THROUGH A SCOPE a dome's texel covers many pixels; past four it is read with a cubic spline, so
   the cloud goes soft and never square.
+- IN A MIRROR (`encode_clouds_seen`, the pass "clouds.seen", `wgsl/clouded_sky.wgsl`). A game that draws
+  water calls it after the clouds: the lit cloud of every direction over the horizon goes onto a
+  square of 256 texels a side, copied behind the numbers in the sky's light buffer, which every
+  draw already binds, so no shader pays a binding for it. The water's surface, from over it and
+  from under it, then asks `clouded_sky` where it asked for the sky's model. Without the call the
+  water mirrors the sky without its cloud.
 
 In a cloud the key light is Beer's law for the light that has not scattered, two rounder lobes
 for the light bent a few times and many, and less of the last in the creases between the lumps;
@@ -2407,8 +2423,10 @@ The engine's maker throws each drawn frame's depth and motion half-way along the
 of 2 x 2 pixels, the nearest surface winning. A cell nothing reached takes the surface behind its
 neighbours. Each pixel then reads both frames at its place in them: both where both show its
 surface (by depth), the one that does where the other hides it, so an edge that uncovers the wall
-behind is not doubled. A pixel the 2D painted is told by its colour staying the same while the
-picture under it moved, and is shown where it was. It is only as good as the motion target: a
+behind is not doubled. A pixel the 2D painted is told by
+which guess fits it better, staying still or moving as the world behind it does, so see-through
+text and the crosshair keep their place over a moving wall, and no piece of them is carried along.
+It is only as good as the motion target: a
 material that writes zero motion turns the made frame into a blend of the two. A software adapter
 is refused, and a frame is made only where it pays (`frame_gen_pays`).
 
