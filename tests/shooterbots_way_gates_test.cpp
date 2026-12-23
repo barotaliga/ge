@@ -183,9 +183,9 @@ TEST(through_a_door_that_stands_open_he_finishes_what_he_came_through_it_for) {
   CHECK(brief(1, look) == 0 && look == -1);  // the button, only past the open door
   CHECK(brief(2, look) == 0 && look == -1);  // through: the button still, not back for node 0
   w.steps[0].done = true;
-  CHECK(brief(2, look) == -1 && look == 0);  // pressed: now the rooms on the other side
-  CHECK(brief(1, look) == -1 && look == 0);  // and through again, still those
-  door.origin = {0, 0, 0};                   // shut: nothing is brief
+  CHECK(brief(2, look) == -1 && look == -1);  // pressed: no haste back for the other side's rooms
+  CHECK(brief(1, look) == -1 && look == -1);  // and walked back through, they are not past a door
+  door.origin = {0, 0, 0};                    // shut: nothing is brief
   CHECK(brief(1, look) == -1 && look == -1);
 }
 

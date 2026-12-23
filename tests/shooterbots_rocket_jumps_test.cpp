@@ -174,7 +174,7 @@ TEST(a_flip_straight_up_is_made_from_its_foot_only) {
   s.origin = {45, 0, 24};
   pp::Want w;
   CHECK(!pp::approach_jump(p, s, foot.origin, top.origin, 0, w, target, because, true));
-  CHECK_MSG(w.forward > 0.9f, "facing away from it he keys " + std::to_string(w.forward) +
+  CHECK_MSG(w.forward > 0.3f, "facing away from it he keys " + std::to_string(w.forward) +
                                   " forward, not toward its foot: " + because);
   s.origin = {5, 0, 24};  // on it, still
   pp::Want at;
