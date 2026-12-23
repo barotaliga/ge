@@ -201,6 +201,40 @@ LivingLight living_light(const Map& map, const LivingInput& input, const relight
   return out;
 }
 
+bool fills_its_box(const Map& map, size_t model) {
+  constexpr double kFilled = 0.5;
+  const Model& m = map.models[model];
+  double seen[3] = {0, 0, 0};  // the faces' area along each axis, both ways
+  double low[3] = {1e300, 1e300, 1e300}, high[3] = {-1e300, -1e300, -1e300};
+  for (uint32_t i = 0; i < m.surface_count; ++i) {
+    const Surface& s = map.surfaces[m.first_surface + i];
+    if (s.alpha >= 0 && s.alpha < 1) return false;
+    if (s.texture < map.textures.size()) {
+      const Texture& t = map.textures[s.texture];
+      if (t.clear || t.portal || t.fire || t.liquid != Liquid::none || t.name.starts_with('{'))
+        return false;
+    }
+    for (uint32_t k = 0; k + 3 <= s.count; k += 3) {
+      const float* a = map.vertices[map.indices[s.first + k]].pos;
+      const float* b = map.vertices[map.indices[s.first + k + 1]].pos;
+      const float* c = map.vertices[map.indices[s.first + k + 2]].pos;
+      for (int x = 0; x < 3; ++x) {
+        const int y = (x + 1) % 3, z = (x + 2) % 3;
+        seen[x] += 0.5 * std::fabs(double(b[y] - a[y]) * double(c[z] - a[z]) -
+                                   double(b[z] - a[z]) * double(c[y] - a[y]));
+        low[x] = std::min({low[x], double(a[x]), double(b[x]), double(c[x])});
+        high[x] = std::max({high[x], double(a[x]), double(b[x]), double(c[x])});
+      }
+    }
+  }
+  for (int x = 0; x < 3; ++x) {
+    const int y = (x + 1) % 3, z = (x + 2) % 3;
+    if (high[x] <= low[x]) return false;
+    if (seen[x] < 2 * kFilled * (high[y] - low[y]) * (high[z] - low[z])) return false;
+  }
+  return true;
+}
+
 void lamp_levels(const LivingLight& light, std::span<const float> styles, std::vector<float>* out) {
   std::vector<float> linear(styles.size());
   for (size_t k = 0; k < styles.size(); k++)
