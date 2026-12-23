@@ -47,6 +47,7 @@ constexpr float kClearOfCharge = 220, kSureOfCharge = 450,
                 kOnCharge = 0.999f;  // units from what will blow up
 constexpr int32_t kAskAgainMs = 500, kMostLost = 5;
 constexpr int32_t kStillMs = 2000, kStillJumpMs = 400, kStillSideMs = 900, kSideMs = 600;
+constexpr int32_t kLeapsMs = 200;  // each press of the jump of one wedged in a corner
 constexpr size_t kUpAfter = 2, kSeesGap = 5;
 constexpr float kSidestep = 48;
 constexpr float kBodyHalf = 18, kBodyTall = 48, kBodyLow = 24;
@@ -911,8 +912,14 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   } else if (now - t.stood_since > kStillMs) {
     const int32_t still = now - t.stood_since - kStillMs;
     if (still < 100) cmd.up_move = kFull;
-    if (still == kStillJumpMs) t.side = ge::core::chance(t.dice, 0.5) ? 1.0f : -1.0f;
-    if (still > kStillJumpMs) dir = sh::angle_vectors({0, t.view.y, 0}).right * t.side;
+    // With no way on at all he may be wedged in a corner: he leaps any way there is.
+    const bool wedged = t.lost_running > 1 && !leads;
+    if (still == kStillJumpMs)
+      t.side = wedged                          ? float(ge::core::range(t.dice, 0, 360))
+               : ge::core::chance(t.dice, 0.5) ? -90.0f
+                                               : 90.0f;
+    if (still > kStillJumpMs) dir = sh::angle_vectors({0, t.view.y + t.side, 0}).forward;
+    if (still > kStillJumpMs && wedged) cmd.up_move = still % (2 * kLeapsMs) < kLeapsMs ? kFull : 0;
     if (still > kStillSideMs) {
       t.stood_since = now;
       t.way.clear();  // he looks again, and feels out what he stands at

@@ -145,7 +145,7 @@ struct RtcwTester {
   int32_t barred = -1;           // the entity in his way
   int32_t barred_since = 0;      // level ms; a shut door that long has its switch elsewhere
   int32_t barred_at = 0;         // level ms a shut door last did
-  float side = 1;                // which way he steps aside, 1 the right
+  float side = -90;              // which way he steps to get loose, degrees from his view
   bool pressed = false;          // the use key was down in his last command
   int32_t shots = 0;             // commands with the trigger down
   int32_t used = -1;             // the thing his last press of the use key met
