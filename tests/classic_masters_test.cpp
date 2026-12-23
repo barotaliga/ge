@@ -45,7 +45,7 @@ TEST(a_list_no_game_named_keeps_nothing_and_sends_nothing) {
   cp::set_masters(m, {"sim:5"}, resolve, said, out);
   CHECK(m.list.empty() && out.empty() && said.size() == 1 &&
         said[0] == "This server reports to no masters.");
-  cp::masters_frame(m, 0, 2, "status", true, out, said);
+  cp::masters_frame(m, 0, 2, [] { return std::string("status"); }, true, out, said);
   cp::masters_shutdown(m, out, said);
   CHECK(out.empty() && said.size() == 1);
 }
@@ -55,7 +55,7 @@ TEST(qw_setmaster_pings_each_and_beats_at_once_then_every_300_s) {
   cp::masters_start(m, cp::MasterFamily::qw, 0);
   std::vector<cp::MasterSend> out;
   std::vector<std::string> said;
-  cp::masters_frame(m, 0, 2, "", true, out, said);  // the first frame: a beat, to nobody
+  cp::masters_frame(m, 0, 2, {}, true, out, said);  // the first frame: a beat, to nobody
   CHECK(out.empty() && m.sequence == 1);
   cp::set_masters(m, {"sim:5", "sim:6:27001"}, resolve, said, out);
   CHECK(m.list.size() == 2 && out.size() == 2);
@@ -63,12 +63,12 @@ TEST(qw_setmaster_pings_each_and_beats_at_once_then_every_300_s) {
         said[1] == "Sending a ping.");
   CHECK(m.list[0].port == cp::kQwMasterPort && m.list[1].port == 27001);
   out.clear();
-  cp::masters_frame(m, 1, 2, "", true, out, said);  // setmaster asks for one at once
+  cp::masters_frame(m, 1, 2, {}, true, out, said);  // setmaster asks for one at once
   CHECK(out.size() == 2 && text(out[0].bytes) == "a\n2\n2\n");
   out.clear();
-  cp::masters_frame(m, 200, 2, "", true, out, said);
+  cp::masters_frame(m, 200, 2, {}, true, out, said);
   CHECK(out.empty());
-  cp::masters_frame(m, 301, 3, "", true, out, said);
+  cp::masters_frame(m, 301, 3, {}, true, out, said);
   CHECK(out.size() == 2 && text(out[1].bytes) == "a\n3\n3\n");
   // `none` (or a name that does not resolve) stops there: what came before it stays.
   said.clear();
@@ -84,19 +84,19 @@ TEST(q2_masters_beat_only_when_public_one_a_frame_from_5_s_on) {
   cp::masters_start(m, cp::MasterFamily::q2, 0);
   std::vector<cp::MasterSend> out;
   std::vector<std::string> said;
-  cp::masters_frame(m, 10, 0, "status\n", true, out, said);
+  cp::masters_frame(m, 10, 0, [] { return std::string("status\n"); }, true, out, said);
   CHECK(out.empty());  // not public: nothing
   cp::set_masters(m, {"sim:5", "nowhere", "sim:6"}, resolve, said, out);
   CHECK(m.is_public && m.list.size() == 2 && out.empty());  // no ping
   CHECK(said[1] == "Couldn't resolve master: nowhere" && said[0].back() == '.');
   CHECK(m.list[0].port == cp::kQ2MasterPort);
-  cp::masters_frame(m, 11, 0, "status\n", false, out, said);
+  cp::masters_frame(m, 11, 0, [] { return std::string("status\n"); }, false, out, said);
   CHECK(out.empty());  // a listen server never beats
-  cp::masters_frame(m, 11, 0, "status\n", true, out, said);
+  cp::masters_frame(m, 11, 0, [] { return std::string("status\n"); }, true, out, said);
   CHECK(out.size() == 1 && text(out[0].bytes) == "\xff\xff\xff\xffheartbeat\nstatus\n");
-  cp::masters_frame(m, 11.1, 0, "status\n", true, out, said);
+  cp::masters_frame(m, 11.1, 0, [] { return std::string("status\n"); }, true, out, said);
   CHECK(out.size() == 2 && out[1].to == m.list[1]);
-  cp::masters_frame(m, 11.2, 0, "status\n", true, out, said);
+  cp::masters_frame(m, 11.2, 0, [] { return std::string("status\n"); }, true, out, said);
   CHECK(out.size() == 2);  // the round done
   std::vector<std::string> args(9, "sim:9");
   said.clear();
@@ -116,9 +116,9 @@ TEST(q2_first_round_waits_5_s) {
   gn::Address a;
   CHECK(resolve("sim:4", 0, a));
   m.list.push_back(a);
-  cp::masters_frame(m, 104, 0, "s", true, out, said);
+  cp::masters_frame(m, 104, 0, [] { return std::string("s"); }, true, out, said);
   CHECK(out.empty());
-  cp::masters_frame(m, 105, 0, "s", true, out, said);
+  cp::masters_frame(m, 105, 0, [] { return std::string("s"); }, true, out, said);
   CHECK(out.size() == 1);
 }
 

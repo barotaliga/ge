@@ -30,9 +30,9 @@ namespace ge::render {
 struct FrameInterp {
   wgpu::BindGroupLayout layout;
   wgpu::Sampler sampler;
-  wgpu::Buffer params, field_depth, field_motion;
+  wgpu::Buffer params, field_depth, field_motion, overlay;
   wgpu::BindGroup groups[2];  // by which of the two slots holds this frame
-  uint32_t p_clear = 0, p_depth = 0, p_motion = 0, p_make = 0;
+  uint32_t p_clear = 0, p_depth = 0, p_motion = 0, p_overlay = 0, p_make = 0;
   uint32_t width = 0, height = 0;
   gpu::PassTimer timer;
 };

@@ -313,6 +313,35 @@ TEST(the_weapon_in_hand_is_told_as_it_was_until_the_next_snapshot_is_reached) {
   CHECK(!w.next().scene.hand.shown);  // both hands are on the mounted gun
 }
 
+TEST(surfaces_change_by_the_servers_text_and_by_its_word) {
+  Tape<cn::RtcwSpRecords> t(49);
+  t.game.strings[24] = "walls/a=walls/b: 1.00@";
+  t.begin();
+  t.tick();
+  t.tick({"remapShader \"walls/c\" \"walls/d\" \"2\"", "remapShader \"walls/e\""});
+  Watch w(std::move(t.file));
+  w.next();
+  CHECK(cl::rtcw_frame_things(w.demo.state).material_swaps == "walls/a=walls/b: 1.00@");
+  w.next();
+  CHECK(cl::rtcw_frame_things(w.demo.state).material_swaps ==
+        "walls/a=walls/b: 1.00@walls/c=walls/d:2@");
+}
+
+TEST(the_night_scope_is_seen_through_while_it_is_the_weapon) {
+  Tape<cn::RtcwSpRecords> t(49);
+  t.now.player.weapon = gc::kRtcwWeaponSnooperscope;
+  t.now.player.weapons[0] = 1 << gc::kRtcwWeaponSnooperscope;
+  t.begin();
+  t.tick();
+  t.now.player.weapon = gc::kRtcwWeaponMauser;
+  t.tick();
+  Watch w(std::move(t.file));
+  CHECK(w.next().scene.night);
+  CHECK(cl::rtcw_frame_things(w.demo.state).unlit);  // the map stands without its light
+  CHECK(!w.next().scene.night);
+  CHECK(!cl::rtcw_frame_things(w.demo.state).unlit);
+}
+
 TEST(the_air_stands_in_the_maps_fog_until_the_server_asks_for_another) {
   constexpr size_t kFogText = 29;
   auto map = std::make_shared<cl::RtcwPlayMap>();

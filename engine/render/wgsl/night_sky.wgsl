@@ -2,6 +2,33 @@
 // turned over the place, the faintest star the eye finds, a cheap noise on the sphere, and another
 // world's planet, which hides the stars behind it. Requires frame.wgsl.
 
+// NO HORIZON (render/sky_style.hpp's `floating`): a world hanging in the void, its sky going on
+// under it in every direction.
+fn floating() -> bool {
+  return frame.style[11].x > 0.0;
+}
+
+// Whether the sky's lights are drawn along `d`: over the horizon (`under` a little below it), or
+// everywhere where there is none.
+fn sky_reaches(d: vec3f, under: f32) -> bool {
+  return d.y > under || floating();
+}
+
+// The direction whose sky lies behind the lights along `d`: with no horizon there is no ground
+// under it, and the horizon's sky goes on.
+fn sky_dir(d: vec3f) -> vec3f {
+  if (floating() && d.y < 0.0) {
+    return normalize(vec3f(d.x, 1e-4, d.z) + vec3f(0.0, 0.0, 1e-6));
+  }
+  return d;
+}
+
+// The air from height `r` out to space along a ray whose cosine to the zenith is `mu`. With no
+// horizon nothing stands in the way below: the air's there is the horizon's.
+fn air_out(r: f32, mu: f32) -> vec3f {
+  return transmittance_to_top(transmittance_lut, linear_clamp, r, select(mu, max(mu, 0.0), floating()));
+}
+
 // A world direction (x east, y up, z north) on the celestial sphere: x toward the vernal
 // equinox, z toward the north pole.
 fn celestial(d: vec3f) -> vec3f {
@@ -122,6 +149,6 @@ fn planet(d: vec3f) -> vec4f {
       hide = max(hide, alpha);
     }
   }
-  let through = transmittance_to_top(transmittance_lut, linear_clamp, radius_at(frame.eye.y), p.y);
+  let through = air_out(radius_at(frame.eye.y), p.y);
   return vec4f(light * through, hide);
 }

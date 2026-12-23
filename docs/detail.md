@@ -10,8 +10,9 @@ vocabulary (`Solid`, `TriMesh`, `Receivers`). The rows are [`goals.md`](goals.md
 | Bevels (`bevel.hpp`) | a level's convex solids | the same solids with planes added | once, at load |
 | Decals (`decals.hpp`) | the level's triangles (`Receivers`) and a game's events | small meshes in a fixed pool | at run time, as things happen |
 
-Both are simulation code (deterministic, libm only): the same level gives the same bevels, and the
-same run's events the same decals, on every compiler.
+Beside them stand three small looks for what goes and what moves, each off until a game calls it:
+pieces that thin out, soft shades under bodies and rings round a wader (below). All of it is simulation
+code (deterministic, libm only): the same level gives the same bevels, and the same run's events the same decals, on every compiler.
 
 **No props.** Nothing is scattered over a level's floors or walls: the seeded rubble, debris, moss
 and the floor clutter by surface (grass tufts, pebbles, twigs, shells, bones) were built once and
@@ -128,6 +129,47 @@ So a twentieth of the bar leaves a spot under the victim, a quarter a pool and a
 the whole bar paints the wall behind and leaves a pool about a metre across. A game keeps blood,
 holes and scorches in pools of their own when one kind must not push out another.
 
+## Pieces that thin out
+
+`detail/thinning.hpp`. A broken piece or a spent case at the end of its life goes from whole to gone
+over a last stretch instead of from one picture to the next.
+
+- `thin_left(ThinLaw, gone_s, now_s)`: how much is left, a straight line over `over_s` (0: it goes at
+  once). For the debris pool's pieces `debris_shown` answers the same.
+- `thin_shares(law, left)`: the weights of the picture already there and of the piece's lit surface
+  added to it. By default the floor under the piece comes back as the piece goes, and the piece is added
+  by what is left squared, so it falls dark as it goes; `own_power` 1 is plain see-through. Whole, it is the solid
+  piece to the bit.
+- `make_thin_book(materials)`: the skin each material's surface wears while it thins: one plain skin a
+  picture, the material's first layer that has a picture of its own. A surface with none stays solid.
+
+Drawing is the game's: after the solid things, tested against the depth and writing none, faces
+turned away left out, fog on the piece's own light only.
+
+## Soft shades under moving bodies
+
+`detail/shades.hpp`. A dim blot under each foot, the trunk, or the whole of a far body, fainter the
+higher it is, so a body stands on its floor and a jump is seen to leave it, with no light needed.
+
+- A game hands `lay_shades` its `ShadeBody`s, each with its parts, and a `ShadeLaw` of kinds (half
+  side, darkest, the height it begins to pale at and over how much more it is gone, the distances it
+  comes and goes between, foot or round). `figure_shades(tall_m)` is a person's: feet and trunk near,
+  one blot from 7 to 14 m on, gone at 40.
+- `ShadeWorld` is the level: the ground under a point, and a blot laid. `receivers_world` does both
+  over `Receivers`: straight down on every face that looks up, each corner as dark as the part's
+  height over it makes it, so each stair carries its own shade and no riser any. A game with a mark
+  cutter of its own hands that in.
+- Bodies nearest the eye are laid first; past `most_verts` a blot is left out whole and counted.
+- Draw the triangles over the ground, times (1 - `shade_mask` x `dark`), writing no depth.
+
+## Rings round a wader
+
+`detail/wading.hpp`, for a liquid drawn flat (one that is simulated has `water/wake.hpp`). A body
+wades when the surface lies between its soles and its head. `WadeLaw::left` leaves a ring on
+stepping in, each half metre waded and now and then while standing; each grows, thins and goes, in a
+pool that gives up its oldest. `WadeLaw::with` keeps one ring round the body that swells on the
+clock. `step_wading`, then `wade_quads` for the squares; `ring_mask` is a picture for them.
+
 ## Surface classes
 
 A hit's impact is chosen by what the surface it lands on is made of. `classify_name`
@@ -142,6 +184,7 @@ with none of the words is `unknown`.
 | `detail-bevel` | the hall sharp and bevelled; five corners sharp, chamfered and rounded; every edge by its verdict |
 | `detail-decals` | every kind's masks; the hall after a fire fight; marks wrapping corners; blood drying and fading; the decals' own triangles |
 | `detail-hits` | shotgun blasts and a rifle's burst with every round's ray; one victim's blood at four shares of health lost; a scorch's embers cooling |
+| `detail-moving` | broken pieces at five stages of thinning, two laws; a figure's shades on the steps, in a jump and going away; rings round a wader; a crowd's cost |
 | `gpu-detail` | the bevelled hall and the fire fight's marks drawn by the renderer on the software adapter (the faces as one instanced mesh, the decals as the beams pass's burns, `render/marks.hpp`), each view beside the CPU's picture of it |
 
 They draw on the CPU (`engine/lab/labs/detail_view.hpp`: per-pixel light with a key, a warm lamp,

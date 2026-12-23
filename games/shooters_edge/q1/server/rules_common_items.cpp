@@ -165,7 +165,9 @@ bool pack_better(A& q, int32_t pickup, float had) {
 // box starts at its origin takes the box's middle as its origin and a box about it, so the trigger
 // stays where it was and the model stands in its middle; its origin is raised by the lift (that
 // game's models stand that far above the floor) and its box lowered as far. The row's fourth word,
-// an amount by that game's own rules (a box's ammunition, a health's points), is answered (0 none).
+// an amount by that game's own rules (a box's ammunition, a health's points), is answered (0 none);
+// its fifth, the health it may take a player to, is kept in the item's `max_health`. A model "-"
+// is the item's own, lying as it does.
 float dressed_start(A& q, int32_t setting, int32_t mdl, int32_t snd, Vec3 lo, Vec3 hi,
                     float respawn) {
   const int32_t row = q.cvar_string(setting);
@@ -173,6 +175,11 @@ float dressed_start(A& q, int32_t setting, int32_t mdl, int32_t snd, Vec3 lo, Ve
   if (!q.is(row, "")) {
     const float words = q.tokenize(row);
     if (words > 3) amount = number_of(q, q.argv(3));
+    if (words > 4) q.set_f(q.self(), q.L.f.max_health, number_of(q, q.argv(4)));
+    if (q.is(q.argv(0), "-")) {
+      item_start(q, mdl, snd, lo, hi, respawn);
+      return amount;
+    }
     mdl = q.strzone(q.argv(0));  // held by the item for as long as the map runs
     if (words > 1 && !q.is(q.argv(1), "-")) snd = q.strzone(q.argv(1));
     const float lift = words > 2 ? number_of(q, q.argv(2)) : 0;
@@ -413,6 +420,7 @@ void health_touch(A& q) {
   const int32_t o = q.other();
   float limit = q.f(o, q.L.f.max_health);
   if (on(band(q.f(me, q.L.f.spawnflags), 2))) limit = gc::kQ1MegaLimit;
+  if (q.f(me, q.L.f.max_health) > 0) limit = q.f(me, q.L.f.max_health);  // its row's (cr_items)
   if (q.f(o, q.L.f.health) >= limit) return;
   q.set_f(o, q.L.f.health, q.f(o, q.L.f.health) + q.f(me, q.L.f.health));
   if (q.f(o, q.L.f.health) > limit) q.set_f(o, q.L.f.health, limit);
@@ -588,8 +596,11 @@ void item_weapon(A& q) {
   q.set_i(me, q.L.f.touch, q.fn(fn_ammo_touch));
   if (q.is(look, "")) {
     item_start(q, mdl, q.s(s_lock4_wav), {0, 0, 0}, {32, 32, 56}, 20);
-  } else {
-    dressed_start(q, look, mdl, q.s(s_lock4_wav), {0, 0, 0}, {32, 32, 56}, 20);
+  } else if (const float own =
+                 dressed_start(q, look, mdl, q.s(s_lock4_wav), {0, 0, 0}, {32, 32, 56}, 20);
+             own > 0) {  // the other game's own amount, as ammo_start has it
+    for (const int f : {q.L.f.ammo_shells, q.L.f.ammo_nails, q.L.f.ammo_rockets})
+      if (q.f(me, f) > 0) q.set_f(me, f, big ? own * 2 : own);
   }
 }
 

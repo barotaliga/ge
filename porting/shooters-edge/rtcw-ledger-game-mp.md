@@ -521,7 +521,7 @@ Only classnames that exist only in the MP game, or that the MP game spawns or ru
 | ent.info_player_checkpoint | info_player_checkpoint | MP-only spawn point owned by a checkpoint flag: active for whichever team holds it | game | not-taken | the reference only renames it: nothing reads it and no map has one |
 | ent.trigger_objective_info | trigger_objective_info | a brush round an objective: spawnflags AXIS_OBJECTIVE, ALLIED_OBJECTIVE; key "track" (mandatory, error otherwise) is the name the HUD shows when you stand in it ("You are near ..."); key "score"; at most 16; puts an explosive indicator on the map when it guards a dynamite target | game | done | `rtcw/server/rtcw_match_grounds.hpp` |
 | ent.trigger_flagonly | trigger_flagonly | a brush that fires only for a carrier of the enemy's objective; spawnflags RED_FLAG, BLUE_FLAG; key "score" (default 20) to the carrier; uses its targets and fires the script "death" | game | done | `rtcw/server/rtcw_match_flags.hpp` |
-| ent.trigger_concussive_dust | trigger_concussive_dust | MP-only brush that throws a concussion dust effect on clients when triggered | game | missing | rank 3:  |
+| ent.trigger_concussive_dust | trigger_concussive_dust | MP-only brush that throws a concussion dust effect on clients when triggered | game | not-taken | it does nothing in the game |
 | ent.script_multiplayer | script_multiplayer | the map's game-manager entity; must carry scriptname "game_manager" (error otherwise; only one); runs the map's MP script (spawn, timelimit_hit, objective events) | game | done | `rtcw/server/rtcw_match_script.hpp` |
 | ent.misc_mounted_gunner | misc_mounted_gunner | MP-only mounted gun with a gunner; fires gunner_start_attack, gunner_end_attack and gunner_death script events | game | missing | rank 3:  |
 | ent.misc_mg42 | misc_mg42 | the mounted MG42: in MP health 350 by default (SP 100), damage 20 a bullet; when destroyed it smokes and can be repaired by an engineer instead of being gone | game | done | `rtcw/server/rtcw_match_mounted.hpp` |
@@ -531,7 +531,7 @@ Only classnames that exist only in the MP game, or that the MP game spawns or ru
 | ent.info_player_deathmatch | info_player_deathmatch | MP spawnflags: initial, nobots, nohumans; used only for gametypes below the Wolf types | game | missing | rank 3:  |
 | ent.ai_casts | ai_soldier, ai_american, ai_zombie, ai_warzombie, ai_femzombie, ai_undead, ai_venom, ai_loper, ai_sealoper, ai_boss_helga, ai_boss_heinrich, ai_eliteguard, ai_stimsoldier_dual, ai_stimsoldier_rocket, ai_stimsoldier_tesla, ai_supersoldier, ai_protosoldier, ai_rejectxcreature, ai_frogman, ai_blackguard, ai_partisan, ai_civilian, ai_chimp | in the spawn table but never create anything in MP (the cast creation refuses outside single player) | game | missing | rank 3: map compatibility only: an MP map that holds one spawns nothing |
 | ent.ai_helpers | ai_marker, ai_effect, ai_trigger | freed at once in MP | game | missing | rank 3:  |
-| ent.props_sparks | props_sparks | freed at once in MP (comment: too much network traffic) | game | missing | rank 3:  |
+| ent.props_sparks | props_sparks | freed at once in MP (comment: too much network traffic) | game | done | left out of a match as it spawns (`rtcw/server/rtcw_spawn.cpp`) |
 | ent.target_autosave | target_autosave | does nothing in MP (no saves) | game | missing | rank 3:  |
 | ent.team_items | items with the team type (objective documents, red and blue flags) | spawned only in CTF and the Wolf game types | game | done | `rtcw/server/rtcw_match_items.hpp` |
 | ent.item_respawn | item respawn times | MP items come back: keys 4 s, armor 25, team weapons 30, health 35, ammo 40, holdables 60, megahealth and powerups 120; SP items never respawn | game | done | `rtcw/server/rtcw_game_items.cpp` `back_after`; a weapon takes 5 s (30 s only in the unreachable team deathmatch) |
@@ -729,10 +729,10 @@ Lines read "<victim> <message> <killer><message2>" in the notify area; the wordi
 | cs.mapdesc | MP: map description (17) | the long text from wm_mapdescription | game | done | `rtcw/server/rtcw_match_script.hpp` |
 | cs.objective | MP: objectives 1-6 (18-23) | keys axis_desc, allied_desc, short_axis_desc, short_allied_desc, image | game | done | `rtcw/server/rtcw_match_script.hpp` |
 | cs.obj_status | MP: objective status 1-6 (24-29) | key status: -1 neutral, 0 Axis, 1 Allies | game | done | `rtcw/server/rtcw_match_script.hpp` |
-| cs.shaderstate | shader state (30) | remapped shaders | game | not-taken | only a target that names a shader to swap uses it, and no map has one |
+| cs.shaderstate | shader state (30) | remapped shaders | game | done | `rtcw/server/rtcw_game_swaps`; no map of the game's own has one |
 | cs.items | items (31) | a string of 0 and 1 for the items present (MP marks only weapons MP has) | game | done | `rtcw/server/rtcw_game_items.hpp` |
 | cs.screenfade | screen fade (32) | fade to black or back | game | missing | rank 3:  |
-| cs.fog | fog vars (33) | fog state | game | missing | rank 3:  |
+| cs.fog | fog vars (33) | fog state | game | done | told by a fog changer as it is used (`rtcw/server/rtcw_game_switches.cpp`) |
 | cs.skybox | skybox origin (34) | where the sky portal views from | game | done | `rtcw/server/rtcw_game_lights.cpp`; `rtcw_game_lights_test` |
 | cs.targeteffect | target effect (35) | effect state | game | missing | rank 3:  |
 | cs.wolfinfo | MP: wolf info (36) | the cvars flagged for it: g_nextTimeLimit, g_currentRound, gamestate | game | done | `rtcw/server/rtcw_match_stage.hpp` |

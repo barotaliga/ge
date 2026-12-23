@@ -137,18 +137,22 @@ int wire_model(int ours) { return ours <= 0 ? 0 : ours + 1; }
 // reads it.
 constexpr const char* kStatusBar = "yb -24 xv 16 hnum xv 116 anum xv 216 rnum";
 
-// The configstrings the runner's state gives.
-void config_strings(const RulesCommon& c, const Q2WireOptions& opt, std::vector<std::string>& cs) {
-  cs.assign(kQ2ConfigStrings, std::string());
+// The configstrings the runner's state gives, as views into it: the few it has to spell are kept
+// beside them. A frame holds them against what its viewer has, for every viewer, and nearly all
+// are as they were: none is copied to find that out.
+void ConfigViews::read(const RulesCommon& c, const Q2WireOptions& opt) {
+  cs.fill({});
+  size_t n = 0;
+  const auto spelt = [&](std::string s) -> std::string_view { return own[n++] = std::move(s); };
   cs[kCsName] = c.world.map_title.empty() ? c.map_name : c.world.map_title;
   cs[1] = c.world.cd_track;  // the music's track
-  cs[kCsMaxClients] = std::to_string(c.world.max_clients);
-  cs[kCsChecksum] = std::to_string(opt.map_checksum);
+  cs[kCsMaxClients] = spelt(std::to_string(c.world.max_clients));
+  cs[kCsChecksum] = spelt(std::to_string(opt.map_checksum));
   cs[kCsSky] = opt.sky;
   cs[kCsSkyAxis] = opt.sky_axis;
   cs[kCsSkyRotate] = opt.sky_rotate;
-  cs[kCsStatusBar] = c.world.status_bar.empty() ? std::string(kStatusBar) : c.world.status_bar;
-  cs[kCsModels + 1] = "maps/" + c.map_name + ".bsp";
+  cs[kCsStatusBar] = c.world.status_bar.empty() ? kStatusBar : std::string_view(c.world.status_bar);
+  cs[kCsModels + 1] = spelt("maps/" + c.map_name + ".bsp");
   for (size_t i = 1; i < c.models.size(); i++) {
     const int at = wire_model(static_cast<int>(i));
     if (at < 256) cs[size_t(kCsModels) + size_t(at)] = c.models[i];
@@ -162,7 +166,13 @@ void config_strings(const RulesCommon& c, const Q2WireOptions& opt, std::vector<
     cs[size_t(kCsLights) + size_t(i)] = c.world.lightstyles[i];
   for (int s = 0; s < sh::kMaxClients; s++)
     if (c.world.clients[s].active)
-      cs[size_t(kCsSkins) + size_t(s)] = c.world.clients[s].name + "\\male/grunt";
+      cs[size_t(kCsSkins) + size_t(s)] = spelt(c.world.clients[s].name + "\\male/grunt");
+}
+
+void config_strings(const RulesCommon& c, const Q2WireOptions& opt, std::vector<std::string>& cs) {
+  ConfigViews v;
+  v.read(c, opt);
+  cs.assign(v.cs.begin(), v.cs.end());
 }
 
 // The solid's packed box (a brush model's 31; a box by its half width, its depth and height).
@@ -174,18 +184,24 @@ int packed_solid(const WorldEntity& e, bool brush) {
   return (up << 10) | (down << 5) | x;
 }
 
-// Entity `n` as the wire shows it, or not present.
-Q2EntityState entity_state(const RulesCommon& c, int n) {
-  Q2EntityState s;
+// Whether the wire shows entity `n` at all.
+bool entity_shown(const RulesCommon& c, int n) {
   const RulesWorld& w = c.world;
-  if (n <= 0 || n >= w.entity_count || n >= kQ2Entities) return s;
+  if (n <= 0 || n >= w.entity_count || n >= kQ2Entities) return false;
   const WorldEntity& e = w.entities[size_t(n)];
   // Drawn, or heard: a speaker has no model but its loop (the sight's 400 units keep it near).
   // A beam has no model of its own (it is sent as the world's, which only has to be non-zero).
+  if (e.free || (e.modelindex <= 0 && e.loop <= 0 && (e.render_fx & kBeam) == 0)) return false;
+  return n > sh::kMaxClients || w.clients[n - 1].active;
+}
+
+// Entity `n` as the wire shows it, or not present.
+Q2EntityState entity_state(const RulesCommon& c, int n) {
+  Q2EntityState s;
+  if (!entity_shown(c, n)) return s;
+  const WorldEntity& e = c.world.entities[size_t(n)];
   const bool beam = (e.render_fx & kBeam) != 0;
-  if (e.free || (e.modelindex <= 0 && e.loop <= 0 && !beam)) return s;
   const bool player = n <= sh::kMaxClients;
-  if (player && !w.clients[n - 1].active) return s;
   s.present = true;
   const float o[3] = {e.origin.x, e.origin.y, e.origin.z};
   const float a[3] = {e.angles.x, e.angles.y, e.angles.z};
