@@ -1158,7 +1158,8 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   step_beams(f, *scene, eye);
   light_items(*scene, eye);
   hear_pieces(scene->time_ms);
-  air_.step(*scene, *tracer_, targets(*scene), eye, dice_);
+  const bool classic = f.classic || f.picture == nullptr || f.picture->classic;
+  air_.step(*scene, *tracer_, targets(*scene), eye, classic, dice_);
   for (const RtcwTrailLight& l : air_.lights()) add_light(l.at, l.colour, l.reach, l.times);
   for (const RtcwSpirits::Gloom& g : air_.glooms()) {
     if (lights_.size() >= ba::kMostMovingLights) break;
@@ -1200,7 +1201,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   hits_.add_flying(list_, eye, scene->time_ms);
   beams_.add(list_, eye);
   signs_.add(list_, *scene, eye);
-  add_glows(eye, *scene, f.classic || f.picture == nullptr || f.picture->classic);
+  add_glows(eye, *scene, classic);
   if (motions_.size() > size_t{4} * kFigures)
     std::erase_if(motions_, [&](const auto& kept) {
       return scene->time_ms - kept.second.seen_ms > 10000 || kept.second.seen_ms > scene->time_ms;

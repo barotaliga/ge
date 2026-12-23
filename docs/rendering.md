@@ -1567,7 +1567,9 @@ as the shader does, for the tests. A world's shader takes group 3 (`kRelightGrou
 `RelightPlace` from its vertices (`relight_sheet` gives a face's) and calls `relight_surface`; the
 `gpu-relight` lab's `gpu_relight_world.wgsl` is the smallest such shader.
 
-**In the classic games** (`r_living 1`, the modern look; `r_quality 0` never draws it).
+**In the classic games** (`r_living`, the modern look; `r_quality 0` never draws it). It is on in
+Quake, QuakeWorld, Quake II and Quake III Arena and off in Return to Castle Wolfenstein (version 47
+maps, not held to it yet) while `r_living` is -1; what the player sets wins (`living_wanted`).
 
 | Part | Where |
 | --- | --- |
@@ -1600,16 +1602,20 @@ as the shader does, for the tests. A world's shader takes group 3 (`kRelightGrou
   flame is without blue, and an even yellow turned a violet wall olive); Quake II's are also raised
   to look as bright as their brightest channel, as its renderer showed them.
 - **Curved walls** have a sheet a triangle, which a shared vertex cannot say, so they are drawn after
-  the flat ones from vertices of their own.
+  the flat ones from vertices of their own. So is a flat wall whose corners were rounded off its
+  plane: its triangles lie on two sheets, and drawn by one of them the other part would be black.
 - **What it replaces.** While it lights the map the lightmaps, the rebake, the figures' own shadow
   pass, the lamps' shadow maps and the ambient occlusion are not run. Liquids and what shines by itself
   keep their light.
-- **Until it is ready** the painted light shows; a map seen before is read from the cache.
+- **Until it is ready** the painted light shows, with its figures' shadows and all; a map seen before
+  is read from the cache. The same light stays where the lamps' cannot be made: a map with no lamp
+  or sky it knows, no thread or memory for the work, a browser without threads. That is one status
+  line, never an error; with no cache folder the light is worked out again at every load.
 - **What suits a family** (`living_look`). A version 29 map's lights say how bright they are: the
   lamps alone decide (`r_living_mood` 0) at `r_living_bright` 2. In 38 and 46 maps they learn it from
   the painted light (`Spec::learn` 0.03), with a mood of 1, at 3 in 38 maps and at 2.6 in 46
   maps. More light alone burns out the lit walls before it reaches the corners, so there the eye
-  opens too (`r_living_dark` 2 and 0.7). All three settings are -1, "what suits",
+  opens too (`r_living_dark` 2 and 0.7). All four settings are -1, "what suits",
   until the player types a number.
 
 ### Ray tracing (`render/trace.hpp`, M104)
