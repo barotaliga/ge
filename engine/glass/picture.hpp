@@ -15,8 +15,8 @@
 //   is found and set in them a little askew, as a glazier leaves it, so each catches the room at
 //   its own angle.
 //
-// The masks are drawn again `kGrow` times larger with smooth outlines, so a carved line stays a line
-// close up. Works in the picture's own values (sRGB); deterministic.
+// The masks are drawn again `kGrow` times larger with smooth outlines, so a carved line stays a
+// line close up. Works in the picture's own values (sRGB); deterministic.
 //
 // ge:summary A window's painted picture read as glass: tint, paint, etching, slopes, leaded pieces
 // ge:keywords glass window picture read_picture etched emblem frosted blood tint streaks leads
@@ -42,7 +42,8 @@ struct Picture {
   uint32_t width = 0, height = 0;  // the maps': kGrow times the picture's
   // rgb: the coat's colour (sRGB), a: how much of it covers.
   std::vector<uint8_t> coat;
-  // rg: the slopes across and down the picture (0.5: flat; 0 and 1: `kSteepest`), b: how etched,
+  // rg: the slopes across and down the picture (0.5: flat; 0 and 1: `kSteepest`), b: how etched
+  // (painted: a number of the piece's own, 0 to 1),
   // a: streaks for a clear pane, the share that is glass for a painted one.
   std::vector<uint8_t> form;
   float tint[3] = {1, 1, 1};  // linear, the brightest channel 1

@@ -44,7 +44,7 @@ struct Settings {
   waver: f32,  // how far from flat the panes are, rad
   time: f32,
   mirror: vec4f,     // the plane the figures were mirrored in: dot(p, xyz) = w
-  mirror_at: vec4f,  // x: 1 when they were; y: the near plane
+  mirror_at: vec4f,  // x: 1 when they were; y: the near plane; z: the light behind painted windows
 }
 
 struct Lamp {
@@ -264,6 +264,7 @@ struct Pane {
   cosine: f32,
   form: vec4f,
   coat: vec4f,      // premultiplied
+  paint: vec3f,     // the picture's own colour there
   etched: f32,
   dirt: f32,        // the share of the pane its dust and grime cover
   bevel: f32,       // 1 at a broken rim .. 0 where the pane's face is whole
@@ -278,9 +279,10 @@ fn surface(in: VertexOut, s: Sheet) -> Pane {
   o.cosine = max(dot(o.v, s.normal.xyz), 0.02);
   o.form = textureSample(form_map, picture_sampler, in.uv);
   o.coat = textureSample(coat_map, picture_sampler, in.uv);
+  o.paint = o.coat.rgb;
   o.coat = vec4f(o.coat.rgb * o.coat.a, o.coat.a);
   o.mirror = min(mirrored(o.cosine) * settings.reflect, 0.96);
-  o.etched = o.form.b;
+  o.etched = select(o.form.b, 0.0, s.normal.w == 2.0);  // a painted window's: each piece's number
   o.rim = rims(s, in.place);
   // A slab's broken face curls away over its last centimetres, unevenly.
   let chip = noise(in.place * 23.0) * 0.7 + noise(in.place * 61.0) * 0.3;
@@ -389,8 +391,16 @@ fn fs_light(in: VertexOut) -> LightOut {
   let front = soft_light(w, normalize(n0 + turned * (1.0 - 0.25 * o.etched)), max(top - 0.6 * o.etched, 0.0));
   if (painted) {
     // Each leaded piece takes the room at its own angle; the wall under it is the picture's.
+    light += soft_light(w, r, max(top - 2.5, 0.0)) * (0.12 + glancing);
     light *= o.form.a;
     shown *= o.form.a;
+    // LIT FROM BEHIND: day or a hall's lamps come through each piece in its deepened colour, one piece
+    // more than the next, thinner in its middle than at its leads, stirring in the glass's waves.
+    let piece = o.form.b;
+    let thin = 1.0 - 0.7 * smoothstep(0.02, 0.35, length(carved));
+    let deep = o.paint * mix(vec3f(1.0), o.paint / max(max(o.paint.r, max(o.paint.g, o.paint.b)), 1e-3), 0.6);
+    let stir = 1.0 + 0.25 * clamp(dot(waves, vec2f(1.0, 0.7)) + dot(o.v, s.across.xyz) * (piece - 0.5), -1.0, 1.0);
+    light += deep * (settings.mirror_at.z * white_luminance() * o.form.a * thin * stir * (0.7 + 0.6 * piece));
   } else {
     let behind = soft_light(w, normalize(-o.v + turned * 0.65), max(top - 1.0 - 1.8 * o.etched, 0.0));
     let ground = behind * o.through * 1.05 + front * 0.36 +

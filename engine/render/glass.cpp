@@ -1,5 +1,5 @@
-// Real windows (glass.hpp): the plan's panes on the GPU, which rooms are kept and when they are looked
-// at, and the two draws a pane.
+// Real windows (glass.hpp): the plan's panes on the GPU, which rooms are kept and when they are
+// looked at, and the two draws a pane.
 //
 // ge:summary Real windows on the GPU: the panes' buffers, the kept rooms' turns, the two draws
 // ge:keywords glass window pane create_glass prepare_glass draw_glass keep_rooms room priority
@@ -31,7 +31,7 @@ struct CornerRow {
 };
 struct Params {
   float reflect, dirt, levels, size, pixel, lamps, waver, time;
-  float mirror[4];  // the mirrored pane's plane, its normal and how far along it
+  float mirror[4];     // the mirrored pane's plane, its normal and how far along it
   float mirror_at[4];  // 1 when there is one, the near plane
 };
 struct LampRow {
@@ -83,14 +83,15 @@ wgpu::Buffer filled(gpu::Device& device, const char* label, const std::vector<T>
 
 // An RGBA8 map with its smaller levels, each texel the mean of the four above; with `covered` the
 // colours weigh by their alpha, so a blot's edge keeps the blot's colour.
-wgpu::Texture picture_map(gpu::Device& device, const char* label, const std::vector<uint8_t>& texels,
-                          uint32_t w, uint32_t h, bool covered) {
+wgpu::Texture picture_map(gpu::Device& device, const char* label,
+                          const std::vector<uint8_t>& texels, uint32_t w, uint32_t h,
+                          bool covered) {
   uint32_t levels = 1;
   while ((std::max(w, h) >> levels) > 0) ++levels;
-  wgpu::Texture t = make_texture(
-      device, label, w, h, 1,
-      covered ? wgpu::TextureFormat::RGBA8UnormSrgb : wgpu::TextureFormat::RGBA8Unorm,
-      wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst, levels);
+  wgpu::Texture t =
+      make_texture(device, label, w, h, 1,
+                   covered ? wgpu::TextureFormat::RGBA8UnormSrgb : wgpu::TextureFormat::RGBA8Unorm,
+                   wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst, levels);
   std::vector<uint8_t> now = texels, next;
   for (uint32_t level = 0; level < levels; ++level) {
     wgpu::TexelCopyTextureInfo dst{};
@@ -107,7 +108,8 @@ wgpu::Texture picture_map(gpu::Device& device, const char* label, const std::vec
       for (uint32_t x = 0; x < nw; ++x) {
         float sum[4] = {0, 0, 0, 0}, weight = 0;
         for (uint32_t k = 0; k < 4; ++k) {
-          const uint32_t sx = std::min(2 * x + (k & 1), w - 1), sy = std::min(2 * y + (k >> 1), h - 1);
+          const uint32_t sx = std::min(2 * x + (k & 1), w - 1),
+                         sy = std::min(2 * y + (k >> 1), h - 1);
           const uint8_t* p = &now[4 * (size_t{sy} * w + sx)];
           const float a = covered ? static_cast<float>(p[3]) + 0.01f : 1.0f;
           for (int c = 0; c < 3; ++c) sum[c] += a * static_cast<float>(p[c]);
@@ -223,14 +225,16 @@ std::vector<Want> wanted(const Glass& g, const double eye[3]) {
       const Vec3& p = g.plan.stands[static_cast<size_t>(stand)];
       const double d = std::hypot(p.x - eye[0], p.y - eye[1], p.z - eye[2]);
       const double w = worth / (1 + 0.15 * d);
-      const auto had = std::find_if(out.begin(), out.end(), [&](const Want& x) { return x.stand == stand; });
+      const auto had =
+          std::find_if(out.begin(), out.end(), [&](const Want& x) { return x.stand == stand; });
       if (had == out.end())
         out.push_back({stand, w});
       else
         had->worth = std::max(had->worth, w);
     }
   }
-  std::stable_sort(out.begin(), out.end(), [](const Want& a, const Want& b) { return a.worth > b.worth; });
+  std::stable_sort(out.begin(), out.end(),
+                   [](const Want& a, const Want& b) { return a.worth > b.worth; });
   return out;
 }
 
@@ -314,8 +318,9 @@ void create_glass(gpu::Device& device, gpu::PipelineSet& pipelines, Glass& g,
   g.settings.rooms = std::clamp(settings.rooms, 1u, kMaxGlassRooms);
   uint32_t soft = 0;
   while ((g.settings.size >> (soft + 1)) >= 3) ++soft;
-  create_room_probe(device, pipelines, g.rooms,
-                    {.size = g.settings.size, .soft = soft, .rooms = g.settings.rooms, .still = true});
+  create_room_probe(
+      device, pipelines, g.rooms,
+      {.size = g.settings.size, .soft = soft, .rooms = g.settings.rooms, .still = true});
   g.kept.assign(g.settings.rooms, {});
   const auto use = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
   const uint32_t n = g.settings.size;
@@ -331,17 +336,17 @@ void create_glass(gpu::Device& device, gpu::PipelineSet& pipelines, Glass& g,
   }
 
   const auto vf = wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment;
-  g.pane_layout = make_layout(device, "glass.panes",
-                              {Slot::storage_verts, Slot::storage_read, Slot::storage_shade,
-                               Slot::storage_shade, Slot::uniform, Slot::cube_array, Slot::sampler,
-                               Slot::uniform, Slot::texture, Slot::depth},
-                              vf);
-  g.picture_layout = make_layout(device, "glass.picture",
-                                 {Slot::texture, Slot::texture, Slot::sampler},
-                                 wgpu::ShaderStage::Fragment);
+  g.pane_layout = make_layout(
+      device, "glass.panes",
+      {Slot::storage_verts, Slot::storage_read, Slot::storage_shade, Slot::storage_shade,
+       Slot::uniform, Slot::cube_array, Slot::sampler, Slot::uniform, Slot::texture, Slot::depth},
+      vf);
+  g.picture_layout =
+      make_layout(device, "glass.picture", {Slot::texture, Slot::texture, Slot::sampler},
+                  wgpu::ShaderStage::Fragment);
   g.params = make_buffer(device, "glass.params", sizeof(Params), BU::Uniform | BU::CopyDst);
-  g.lamps =
-      make_buffer(device, "glass.lamps", kMaxGlassLamps * sizeof(LampRow), BU::Uniform | BU::CopyDst);
+  g.lamps = make_buffer(device, "glass.lamps", kMaxGlassLamps * sizeof(LampRow),
+                        BU::Uniform | BU::CopyDst);
   wgpu::SamplerDescriptor sd{};
   sd.label = "glass.rooms";
   sd.magFilter = sd.minFilter = wgpu::FilterMode::Linear;
@@ -498,8 +503,9 @@ void set_glass(gpu::Device& device, Glass& g, const glass::Plan& plan,
   for (const glass::Picture& p : pictures) {
     wgpu::Texture coat = picture_map(device, "glass.coat", p.coat, p.width, p.height, true);
     wgpu::Texture form = picture_map(device, "glass.form", p.form, p.width, p.height, false);
-    g.picture_groups.push_back(make_group(device, "glass.picture", g.picture_layout,
-                                          {coat.CreateView(), form.CreateView(), g.picture_sampler}));
+    g.picture_groups.push_back(
+        make_group(device, "glass.picture", g.picture_layout,
+                   {coat.CreateView(), form.CreateView(), g.picture_sampler}));
     g.pictures.push_back(std::move(coat));
     g.pictures.push_back(std::move(form));
   }
@@ -514,8 +520,8 @@ const GlassWork& prepare_glass(gpu::Device& device, Glass& g, const FrameView& v
   g.mirror.on = false;
   ++g.frame;
   if (g.plan.sheets.empty()) return g.work;
-  const CameraMatrices cam =
-      camera_matrices(view, static_cast<double>(frame.size[0]) / static_cast<double>(frame.size[1]));
+  const CameraMatrices cam = camera_matrices(
+      view, static_cast<double>(frame.size[0]) / static_cast<double>(frame.size[1]));
   std::vector<std::pair<double, uint32_t>> seen;
   for (uint32_t i = 0; i < g.plan.sheets.size(); ++i) {
     const glass::Sheet& s = g.plan.sheets[i];
@@ -552,7 +558,8 @@ const GlassWork& prepare_glass(gpu::Device& device, Glass& g, const FrameView& v
   for (size_t r = 0; r < g.kept.size(); ++r) {
     const Glass::Kept& k = g.kept[r];
     if (!k.ready) continue;
-    const double in = g.settings.fade_s > 0 ? std::clamp((now - k.since) / g.settings.fade_s, 0.0, 1.0) : 1;
+    const double in =
+        g.settings.fade_s > 0 ? std::clamp((now - k.since) / g.settings.fade_s, 0.0, 1.0) : 1;
     g.stand_rows[4 * static_cast<size_t>(k.stand) + 3] =
         static_cast<float>(static_cast<double>(r) + 0.99 * in);
   }
@@ -568,17 +575,19 @@ const GlassWork& prepare_glass(gpu::Device& device, Glass& g, const FrameView& v
     rows[i].at[3] = static_cast<float>(std::max(lamps[i].size, 0.005));
   }
   device.queue.WriteBuffer(g.lamps, 0, rows, sizeof rows);
-  const Params p{static_cast<float>(g.settings.reflect),
-                 static_cast<float>(g.settings.dirt),
-                 static_cast<float>(g.rooms.levels - 1),
-                 static_cast<float>(g.settings.size),
-                 static_cast<float>(2 * std::tan(view.fov_y / 2) / static_cast<double>(frame.size[1])),
-                 static_cast<float>(count),
-                 static_cast<float>(g.settings.waver),
-                 static_cast<float>(view.time_s),
-                 {static_cast<float>(g.mirror.normal[0]), static_cast<float>(g.mirror.normal[1]),
-                  static_cast<float>(g.mirror.normal[2]), static_cast<float>(g.mirror.from)},
-                 {g.mirror.on ? 1.0f : 0.0f, static_cast<float>(view.near_m), 0, 0}};
+  const Params p{
+      static_cast<float>(g.settings.reflect),
+      static_cast<float>(g.settings.dirt),
+      static_cast<float>(g.rooms.levels - 1),
+      static_cast<float>(g.settings.size),
+      static_cast<float>(2 * std::tan(view.fov_y / 2) / static_cast<double>(frame.size[1])),
+      static_cast<float>(count),
+      static_cast<float>(g.settings.waver),
+      static_cast<float>(view.time_s),
+      {static_cast<float>(g.mirror.normal[0]), static_cast<float>(g.mirror.normal[1]),
+       static_cast<float>(g.mirror.normal[2]), static_cast<float>(g.mirror.from)},
+      {g.mirror.on ? 1.0f : 0.0f, static_cast<float>(view.near_m),
+       static_cast<float>(g.settings.behind), 0}};
   device.queue.WriteBuffer(g.params, 0, &p, sizeof p);
   return g.work;
 }

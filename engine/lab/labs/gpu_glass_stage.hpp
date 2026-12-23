@@ -1,5 +1,5 @@
-// THE WINDOWS LAB'S STAGE: a relight_scene::World on a GPU device of its own, its glass faces planned as
-// panes (glass/plan.hpp), their pictures read (glass/picture.hpp) and drawn over it by
+// THE WINDOWS LAB'S STAGE: a relight_scene::World on a GPU device of its own, its glass faces
+// planned as panes (glass/plan.hpp), their pictures read (glass/picture.hpp) and drawn over it by
 // render/glass.hpp, the kept rooms drawn off the same walls.
 //
 // ge:summary The windows lab's stage: a world's walls, its panes planned and drawn, read back

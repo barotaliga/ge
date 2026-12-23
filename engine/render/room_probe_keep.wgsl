@@ -30,7 +30,9 @@ fn kept(in: VertexOut) -> vec4f {
     let w = frame.inv_view_proj * vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, z, 1.0);
     dist = length(w.xyz / w.w);
   }
-  return vec4f(c.rgb, dist);
+  // One texel that is no number would be softened over half the room.
+  let light = select(vec3f(0.0), min(c.rgb, vec3f(6e4)), c.rgb >= vec3f(0.0));
+  return vec4f(light, dist);
 }
 
 @fragment

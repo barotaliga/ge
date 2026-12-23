@@ -3,7 +3,8 @@
 // solid wall. `plan_glass` takes them as they come and says what a drawer needs to know of them as
 // GLASS:
 //
-// - SHEETS: faces of one plane, one picture and one side that touch are one sheet, however the level
+// - SHEETS: faces of one plane, one picture and one side that touch are one sheet, however the
+// level
 //   cut them up. A sheet has a frame of its own (`across`, `up`, metres from its middle).
 // - THICKNESS: a sheet with another facing away behind it within `kThickest` is one side of a slab
 //   that thick; a sheet on its own is a common pane.
@@ -11,14 +12,15 @@
 //   or a cut edge standing in the air: it catches the light) or framed (set in a wall: it holds
 //   dirt). A slab's narrow sides are sheets of kind `rim`.
 // - PAINTED: a window that is a picture on a wall has nothing behind it, and only shines.
-// - STANDS: where each window keeps its two rooms from (render/glass.hpp's cubes): points inside the
+// - STANDS: where each window keeps its two rooms from (render/glass.hpp's cubes): points inside
+// the
 //   pane, one for every `kStandEvery` of its length, so a ray that leaves the pane starts close to
-//   the cube it is looked up in. A painted window's stand a little before its wall. Windows that lie
-//   close in one plane share theirs.
+//   the cube it is looked up in. A painted window's stand a little before its wall. Windows that
+//   lie close in one plane share theirs.
 //
 // Deterministic: the same faces in the same order give the same plan, on every platform.
 //
-// ge:summary A level's window faces planned as panes: sheets, thickness, free and framed rims, stands
+// ge:summary A level's window faces planned as panes: sheets, thickness, free and framed rims
 // ge:keywords glass window pane plan_glass sheet slab thickness rim broken-edge outline stand
 // ge:keywords reflection painted-window
 // ge:skill render

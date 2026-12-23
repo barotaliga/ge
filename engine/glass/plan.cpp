@@ -1,6 +1,6 @@
 // The plan of a level's windows (plan.hpp): faces joined into sheets, sheets into windows.
 //
-// ge:summary Defines plan_glass: faces joined into sheets and windows, their thickness, rims, stands
+// ge:summary Defines plan_glass: faces joined into sheets and windows, thickness, rims, stands
 // ge:keywords glass plan_glass sheet-join edge-overlap union-find outline thickness stand-row
 // ge:skill render
 // ge:test tests/glass_plan_test.cpp
@@ -25,10 +25,10 @@ using detail::mul;
 using detail::normalized;
 using detail::sub;
 
-constexpr double kTouch = 0.004;     // m: closer than this is touching
-constexpr double kSamePlane = 0.004;  // m
-constexpr double kSameWay = 0.9995;   // the cosine two faces of one sheet share
-constexpr double kRimWidth = 0.35;    // m: a slab's side is no wider than this
+constexpr double kTouch = 0.004;       // m: closer than this is touching
+constexpr double kSamePlane = 0.004;   // m
+constexpr double kSameWay = 0.9995;    // the cosine two faces of one sheet share
+constexpr double kRimWidth = 0.35;     // m: a slab's side is no wider than this
 constexpr double kJustOutside = 0.03;  // m past a rim where a wall is looked for
 
 struct Joined {
@@ -205,8 +205,8 @@ struct Builder {
   // Whether the two sides of a slab lie before each other.
   static bool over(const Sheet& a, const Sheet& b) {
     const Vec3 d = sub(b.middle, a.middle);
-    const double bx = std::fabs(dot(b.across, a.across)) * b.half[0] +
-                      std::fabs(dot(b.up, a.across)) * b.half[1];
+    const double bx =
+        std::fabs(dot(b.across, a.across)) * b.half[0] + std::fabs(dot(b.up, a.across)) * b.half[1];
     const double by =
         std::fabs(dot(b.across, a.up)) * b.half[0] + std::fabs(dot(b.up, a.up)) * b.half[1];
     return std::fabs(dot(d, a.across)) < a.half[0] + bx - kTouch &&
@@ -377,8 +377,7 @@ struct Builder {
       first[k] = static_cast<uint32_t>(plan.stands.size());
       count[k] = static_cast<uint32_t>(std::max(1.0, std::ceil(2 * r.half / kStandEvery - 0.35)));
       for (uint32_t i = 0; i < count[k]; i++)
-        plan.stands.push_back(
-            mad(r.middle, r.way, r.half * ((2.0 * i + 1) / count[k] - 1)));
+        plan.stands.push_back(mad(r.middle, r.way, r.half * ((2.0 * i + 1) / count[k] - 1)));
       for (const uint32_t w : r.windows) row_of[w] = k;
     }
     for (Sheet& s : plan.sheets) {

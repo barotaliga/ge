@@ -34,9 +34,9 @@ bool is_glass(Stuff s) { return s == Stuff::glass; }
 wgpu::TextureView upload(gpu::Device& d, const Texture& t) {
   uint32_t w = t.width, h = t.height, mips = 1;
   while ((std::max(w, h) >> mips) > 0) mips++;
-  wgpu::Texture out = gr::make_texture(
-      d, "glass-lab.skin", w, h, 1, wgpu::TextureFormat::RGBA8UnormSrgb,
-      wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst, mips);
+  wgpu::Texture out =
+      gr::make_texture(d, "glass-lab.skin", w, h, 1, wgpu::TextureFormat::RGBA8UnormSrgb,
+                       wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst, mips);
   std::vector<uint8_t> px = t.rgba;
   for (uint32_t m = 0; m < mips; m++) {
     wgpu::TexelCopyTextureInfo dst{};
@@ -54,7 +54,10 @@ wgpu::TextureView upload(gpu::Device& d, const Texture& t) {
         for (uint32_t c = 0; c < 4; c++) {
           uint32_t sum = 0;
           for (uint32_t k = 0; k < 4; k++)
-            sum += px[(size_t{std::min(y * 2 + (k >> 1), h - 1)} * w + std::min(x * 2 + (k & 1), w - 1)) * 4 + c];
+            sum += px[(size_t{std::min(y * 2 + (k >> 1), h - 1)} * w +
+                       std::min(x * 2 + (k & 1), w - 1)) *
+                          4 +
+                      c];
           next[(size_t{y} * nw + x) * 4 + c] = static_cast<uint8_t>((sum + 2) / 4);
         }
     px.swap(next);
@@ -84,7 +87,8 @@ std::array<Vertex, 3> triangle(const World& w, uint32_t t) {
     a[k] = v[1].at[k] - v[0].at[k];
     b[k] = v[2].at[k] - v[0].at[k];
   }
-  const double n[3] = {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+  const double n[3] = {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
+                       a[0] * b[1] - a[1] * b[0]};
   const double len = std::max(std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]), 1e-12);
   for (Vertex& c : v)
     for (int k = 0; k < 3; k++) c.normal[k] = static_cast<float>(n[k] / len);
@@ -96,8 +100,9 @@ wgpu::TextureView lightmap(gpu::Device& d, const World& w) {
   std::vector<uint16_t> px(size_t{lw} * lh * 4, gr::float_to_half(0.5f));
   for (size_t i = 0; i < w.light.size() / 3; i++)
     for (size_t k = 0; k < 3; k++) px[i * 4 + k] = gr::float_to_half(w.light[i * 3 + k]);
-  wgpu::Texture t = gr::make_texture(d, "glass-lab.light", lw, lh, 1, wgpu::TextureFormat::RGBA16Float,
-                                     wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst);
+  wgpu::Texture t =
+      gr::make_texture(d, "glass-lab.light", lw, lh, 1, wgpu::TextureFormat::RGBA16Float,
+                       wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst);
   wgpu::TexelCopyTextureInfo dst{};
   dst.texture = t;
   wgpu::TexelCopyBufferLayout lay{};
@@ -109,7 +114,8 @@ wgpu::TextureView lightmap(gpu::Device& d, const World& w) {
 }
 
 void add_world_pipelines(gpu::Device& d, Stage& s) {
-  const wgpu::ShaderModule module = gpu::create_shader(d, ge::wgsl::gpu_glass_world, "gpu_glass_world");
+  const wgpu::ShaderModule module =
+      gpu::create_shader(d, ge::wgsl::gpu_glass_world, "gpu_glass_world");
   std::array<wgpu::VertexAttribute, 4> at{};
   const std::array<wgpu::VertexFormat, 4> formats = {
       wgpu::VertexFormat::Float32x3, wgpu::VertexFormat::Float32x3, wgpu::VertexFormat::Float32x2,
@@ -139,7 +145,8 @@ void add_world_pipelines(gpu::Device& d, Stage& s) {
   depth.depthCompare = wgpu::CompareFunction::Greater;
   wgpu::RenderPipelineDescriptor desc{};
   desc.label = "glass-lab.world";
-  desc.layout = gr::make_pipeline_layout(d, "glass-lab.world", {s.frame_layout, s.lab_layout, s.skin_layout});
+  desc.layout =
+      gr::make_pipeline_layout(d, "glass-lab.world", {s.frame_layout, s.lab_layout, s.skin_layout});
   desc.vertex.module = module;
   desc.vertex.entryPoint = "vs_main";
   desc.vertex.bufferCount = 1;
@@ -170,10 +177,12 @@ void upload_walls(gpu::Device& d, Stage& s, const World& w, std::vector<Skin>& o
   for (size_t m = 0; m < w.textures.size(); m++) {
     if (corners[m].empty()) continue;
     const float stuff[4] = {static_cast<float>(w.textures[m].stuff), 0, 0, 0};
-    const wgpu::Buffer kind = gr::make_buffer(d, "glass-lab.stuff", sizeof stuff, wgpu::BufferUsage::Uniform);
+    const wgpu::Buffer kind =
+        gr::make_buffer(d, "glass-lab.stuff", sizeof stuff, wgpu::BufferUsage::Uniform);
     d.queue.WriteBuffer(kind, 0, stuff, sizeof stuff);
     Skin skin;
-    skin.group = gr::make_group(d, "glass-lab.skin", s.skin_layout, {upload(d, w.textures[m]), repeat, kind});
+    skin.group = gr::make_group(d, "glass-lab.skin", s.skin_layout,
+                                {upload(d, w.textures[m]), repeat, kind});
     skin.count = static_cast<uint32_t>(corners[m].size());
     skin.vertices = gr::make_buffer(d, "glass-lab.vertices", corners[m].size() * sizeof(Vertex),
                                     wgpu::BufferUsage::Vertex);
@@ -182,8 +191,8 @@ void upload_walls(gpu::Device& d, Stage& s, const World& w, std::vector<Skin>& o
   }
 }
 
-void draw_skins(Stage& s, wgpu::RenderPassEncoder& pass, uint32_t pipeline, const gr::FrameGroup& frame,
-                const std::vector<Skin>& skins) {
+void draw_skins(Stage& s, wgpu::RenderPassEncoder& pass, uint32_t pipeline,
+                const gr::FrameGroup& frame, const std::vector<Skin>& skins) {
   pass.SetPipeline(s.pipelines.render(pipeline));
   pass.SetBindGroup(0, frame);
   pass.SetBindGroup(1, s.lab_group);
@@ -216,8 +225,8 @@ wgpu::RenderPassEncoder open(Stage& s, wgpu::CommandEncoder& e, const wgpu::Text
   return s.rec.render_part(e, desc, name, part, parts);
 }
 
-// Whether a wall's face lies within a few centimetres of a point: the lab's worlds are faces alone, so
-// this stands for "solid there".
+// Whether a wall's face lies within a few centimetres of a point: the lab's worlds are faces alone,
+// so this stands for "solid there".
 glass::Solid near_walls(const World& w) {
   std::vector<std::array<Vertex, 3>> walls;
   for (uint32_t t = 0; t < w.scene.triangles(); t++) {
@@ -243,7 +252,8 @@ glass::Solid near_walls(const World& w) {
         }
         const float* n = v[0].normal;
         in = (e[1] * q[2] - e[2] * q[1]) * n[0] + (e[2] * q[0] - e[0] * q[2]) * n[1] +
-                 (e[0] * q[1] - e[1] * q[0]) * n[2] >= -1e-6;
+                 (e[0] * q[1] - e[1] * q[0]) * n[2] >=
+             -1e-6;
       }
       if (in) return true;
     }
@@ -282,10 +292,12 @@ glass::Plan panes_of(const World& w, std::vector<glass::Picture>& pictures) {
 }
 
 bool create_glass_stage(gpu::Device& d, Stage& s, const World& w, const glass::Plan& plan,
-                        const std::vector<glass::Picture>& pictures, const gr::GlassSettings& settings,
-                        uint32_t width, uint32_t height, const World& figure) {
+                        const std::vector<glass::Picture>& pictures,
+                        const gr::GlassSettings& settings, uint32_t width, uint32_t height,
+                        const World& figure) {
   s.targets = gr::create_targets(d, "glass-lab", width, height);
-  s.uniforms = gr::make_buffer(d, "glass-lab.uniforms", sizeof(gr::FrameUniforms), wgpu::BufferUsage::Uniform);
+  s.uniforms = gr::make_buffer(d, "glass-lab.uniforms", sizeof(gr::FrameUniforms),
+                               wgpu::BufferUsage::Uniform);
   s.frame_layout = gr::frame_layout(d);
   gr::create_sky(d, s.pipelines, s.sky, s.uniforms, s.frame_layout);
   gr::create_bloom_pipelines(d, s.pipelines, s.bloom, {.levels = 6, .strength = 0.05});
@@ -295,8 +307,9 @@ bool create_glass_stage(gpu::Device& d, Stage& s, const World& w, const glass::P
   gr::create_post(d, s.pipelines, s.post, s.frame_layout, wgpu::TextureFormat::RGBA8Unorm, post);
   s.lab_layout = gr::make_layout(d, "glass-lab", {Slot::uniform, Slot::texture, Slot::sampler},
                                  wgpu::ShaderStage::Fragment);
-  s.skin_layout = gr::make_layout(d, "glass-lab.skin", {Slot::texture, Slot::sampler, Slot::uniform},
-                                  wgpu::ShaderStage::Fragment);
+  s.skin_layout =
+      gr::make_layout(d, "glass-lab.skin", {Slot::texture, Slot::sampler, Slot::uniform},
+                      wgpu::ShaderStage::Fragment);
   add_world_pipelines(d, s);
   gr::create_glass(d, s.pipelines, s.glass, settings);
   if (!s.pipelines.finish(d)) return false;

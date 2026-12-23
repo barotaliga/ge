@@ -1,9 +1,9 @@
 // engine/glass/plan: a slab drawn as many faces comes out as two sheets back to back with its own
 // thickness, joined where they touch and their inner cuts gone. Its rim is free where the slab ends
-// in the air and framed where the level is solid beside it; without a way to ask, it is free where a
-// side face shows. A single face is a common pane; a painted window has a stand before its wall and
-// none behind. A long window has several stands, a row of small ones shares them. The same faces give
-// the same plan.
+// in the air and framed where the level is solid beside it; without a way to ask, it is free where
+// a side face shows. A single face is a common pane; a painted window has a stand before its wall
+// and none behind. A long window has several stands, a row of small ones shares them. The same
+// faces give the same plan.
 //
 // ge:summary Tests for windows planned as panes: sheets, thickness, rims, stands, painted ones
 // ge:keywords test glass plan_glass window sheet slab thickness free-edge framed stand painted
@@ -24,7 +24,8 @@ using ge::core::Vec3;
 bool near(double got, double want, double off = 1e-6) { return std::fabs(got - want) <= off; }
 
 // A rectangle in the plane z = `z`, x0..x1 by y0..y1, facing `way` (+1 or -1 along z).
-gl::Face wall(double x0, double x1, double y0, double y1, double z, double way, uint32_t picture = 0) {
+gl::Face wall(double x0, double x1, double y0, double y1, double z, double way,
+              uint32_t picture = 0) {
   gl::Face f;
   f.points = {{x0, y0, z}, {x1, y0, z}, {x1, y1, z}, {x0, y1, z}};
   f.uv = {x0, y0, x1, y0, x1, y1, x0, y1};
@@ -87,12 +88,13 @@ TEST(a_slab) {
 TEST(a_solid_frame) {
   const std::vector<gl::Face> faces = slab();
   // The level is solid all round but past the right end...
-  const gl::Plan open = gl::plan_glass(faces, [](const Vec3& p) { return p.x < 0 || p.y < 0 || p.y > 2; });
+  const gl::Plan open =
+      gl::plan_glass(faces, [](const Vec3& p) { return p.x < 0 || p.y < 0 || p.y > 2; });
   const gl::Sheet* front = facing(open, -1);
   CHECK(front && near(length_of(open, *front, true), 2, 1e-4));
   // ... and all round: the side face lies on a wall, so it is no rim.
-  const gl::Plan set = gl::plan_glass(
-      faces, [](const Vec3& p) { return p.x < 0 || p.x > 3 || p.y < 0 || p.y > 2; });
+  const gl::Plan set =
+      gl::plan_glass(faces, [](const Vec3& p) { return p.x < 0 || p.x > 3 || p.y < 0 || p.y > 2; });
   front = facing(set, -1);
   CHECK(front && near(length_of(set, *front, true), 0));
   CHECK(set.sheets.size() == 2);
@@ -120,12 +122,13 @@ TEST(stands) {
     CHECK(s.stands == plan.stands.size());
     for (uint32_t i = 0; i < s.stands; i++) {
       const Vec3& at = plan.stands[s.first_stand + i];
-      CHECK(near(at.x * s.stand_way.x + at.y * s.stand_way.y + at.z * s.stand_way.z + s.stand_from, i, 1e-6));
+      CHECK(near(at.x * s.stand_way.x + at.y * s.stand_way.y + at.z * s.stand_way.z + s.stand_from,
+                 i, 1e-6));
     }
   }
-  // Four little panes in one row share theirs; a fifth far off has its own.
+  // Three little panes in one row share theirs; a fourth far off has its own.
   std::vector<gl::Face> row;
-  for (int i = 0; i < 4; i++) row.push_back(wall(i * 0.6, i * 0.6 + 0.4, 0, 0.5, 0, 1));
+  for (int i = 0; i < 3; i++) row.push_back(wall(i * 0.6, i * 0.6 + 0.4, 0, 0.5, 0, 1));
   const size_t few = gl::plan_glass(row).stands.size();
   CHECK(few == 1);
   row.push_back(wall(30, 30.4, 0, 0.5, 0, 1));

@@ -1,7 +1,7 @@
-// LAB `gpu-glass`: real windows (engine/glass, engine/render/glass.hpp). A world is taken in (two rooms
-// built here with an etched slab, a broken one and a leaded window painted on the wall, or
-// `--scene=<file>`), its windows planned as panes and their pictures read, the rooms round them kept,
-// and the panes drawn over the world.
+// LAB `gpu-glass`: real windows (engine/glass, engine/render/glass.hpp). A world is taken in (two
+// rooms built here with an etched slab, a broken one and a leaded window painted on the wall, or
+// `--scene=<file>`), its windows planned as panes and their pictures read, the rooms round them
+// kept, and the panes drawn over the world.
 //
 //   FACING   the slab straight on: the other room seen through it, its own room faintly on it
 //   ASLANT   the same pane at a shallow angle: the room mirrored far more than seen through
@@ -57,7 +57,8 @@ std::vector<Wanted> built_in_shots() {
            "the far room clear through the glass, the ring glowing with its light, this room faint",
            look(-1.0, 1.6, -2.6, 0.12, 0)},
           {"aslant", "ASLANT", "The same slab at a shallow angle.",
-           "this room's lamp wall mirrored, twice where the slab is thick", look(-3.4, 1.6, -0.75, 1.25, 0)},
+           "this room's lamp wall mirrored, twice where the slab is thick",
+           look(-3.4, 1.6, -0.75, 1.25, 0)},
           {"broken", "BROKEN", "A slab with a piece gone.",
            "a bright green rim along the break, curling, no shine where the piece was",
            look(2.4, 1.6, -2.4, 0.1, 0)},
@@ -103,7 +104,8 @@ void pass_metrics(gl::Lab& lab, ge::gpu::Device& d, gs::Stage& s, const Wanted& 
     for (int p = 0; p < s.rec.stats.count; p++) {
       const ge::render::PassStat& pass = s.rec.stats.passes[static_cast<size_t>(p)];
       if (!(pass.gpu_ms >= 0)) continue;
-      auto at = std::find_if(seen.begin(), seen.end(), [&](const auto& r) { return r.first == pass.name; });
+      auto at = std::find_if(seen.begin(), seen.end(),
+                             [&](const auto& r) { return r.first == pass.name; });
       if (at == seen.end()) at = seen.insert(seen.end(), {std::string(pass.name), {}});
       at->second.push_back(pass.gpu_ms);
     }
@@ -130,13 +132,15 @@ void run(gl::Lab& lab) {
     }
     const std::vector<double> at = lab.arg_nums("view");
     if (at.size() < 5 || at.size() % 5 != 0) {
-      lab.fail("a scene file needs a view", "next: --view=x,y,z,heading,pitch (m, rad), five more for each other");
+      lab.fail("a scene file needs a view",
+               "next: --view=x,y,z,heading,pitch (m, rad), five more for each other");
       return;
     }
     shots.clear();
     for (size_t i = 0; i < at.size(); i += 5)
       shots.push_back({"view" + (i > 0 ? std::to_string(i / 5 + 1) : std::string()), "THE VIEW",
-                       "The scene file's windows.", "the room on the glass, the far side through it",
+                       "The scene file's windows.",
+                       "the room on the glass, the far side through it",
                        look(at[i], at[i + 1], at[i + 2], at[i + 3], at[i + 4])});
   }
   rs::World figure;
@@ -146,7 +150,8 @@ void run(gl::Lab& lab) {
     figure = gs::stand_in();
     if (stand.size() != 4) stand = {0.3, 0, -1.3, 2.6};
   } else if (std::string why; !rs::read_relight_scene(who, figure, why) || stand.size() != 4) {
-    lab.fail("the figure could not be stood in the world", why + "; next: --stand=x,y,z,turn beside --figure");
+    lab.fail("the figure could not be stood in the world",
+             why + "; next: --stand=x,y,z,turn beside --figure");
     return;
   }
   for (rs::Texture& t : figure.textures) t.stuff = rs::Stuff::figure;
@@ -191,10 +196,15 @@ void run(gl::Lab& lab) {
     const int settle = want.shot.glass ? 6 * static_cast<int>(settings.rooms) + 30 : 0;
     for (int i = 0; i < settle; i++) gs::draw_glass_stage(d, stage, want.shot, false);
     const gl::Picture p = gs::draw_glass_stage(d, stage, want.shot, true);
-    lab.shot({want.id, want.title, want.caption, want.look_for,
-              {{"size", std::to_string(w) + "x" + std::to_string(h)}, {"reflect", lab.arg("reflect")}}},
-             p, Det::measured);
-    lab.metric(want.id + ".rooms-kept", ge::render::glass_rooms_ready(stage.glass), "count", Det::measured);
+    lab.shot(
+        {want.id,
+         want.title,
+         want.caption,
+         want.look_for,
+         {{"size", std::to_string(w) + "x" + std::to_string(h)}, {"reflect", lab.arg("reflect")}}},
+        p, Det::measured);
+    lab.metric(want.id + ".rooms-kept", ge::render::glass_rooms_ready(stage.glass), "count",
+               Det::measured);
     if (frames > 0) pass_metrics(lab, d, stage, want, frames);
   }
   const int errors = static_cast<int>(d.errors.load());
@@ -202,8 +212,8 @@ void run(gl::Lab& lab) {
   lab.metric("gpu-errors", errors, "count");
   lab.metric("pipelines-after-load", late, "count");
   if (errors != 0 || late != 0) {
-    lab.fail("the device reported " + std::to_string(errors) + " errors and " + std::to_string(late) +
-                 " pipelines built after the load",
+    lab.fail("the device reported " + std::to_string(errors) + " errors and " +
+                 std::to_string(late) + " pipelines built after the load",
              "next: read the validation lines above; run make shaders-check; skill: gpu");
   }
 }
@@ -219,7 +229,8 @@ const gl::LabSpec kSpec{
     {{"width", "960", "a view's width, px (16:9)"},
      {"scene", "", "a scene file instead of the built-in rooms (relight_scene.hpp)"},
      {"view", "", "eyes in a scene file's world: x,y,z,heading,pitch (m, rad), one after another"},
-     {"figure", "", "someone in the scene: a scene file of one, feet at the origin, looking along +z"},
+     {"figure", "",
+      "someone in the scene: a scene file of one, feet at the origin, looking along +z"},
      {"stand", "", "where they stand: x,y,z,turn (m, rad)"},
      {"fov", "1.1", "the view's height, rad"},
      {"glass", "1", "0: the holes with no pane in them"},

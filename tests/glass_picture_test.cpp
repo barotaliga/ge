@@ -1,7 +1,7 @@
 // engine/glass/picture: a dark, even picture of a pane is clear glass, untouched. Blood on it is a
 // coat of its own colour; grey lines on it are etched, no coat. A painted window's leads hold no
-// glass, the panes between them do, and each is a piece at a lean of its own. The maps are four times
-// the picture's size and the same every time.
+// glass, the panes between them do, and each is a piece at a lean of its own. The maps are four
+// times the picture's size and the same every time.
 //
 // ge:summary Tests for a window's picture read as glass: clear, coat, etched, leads and pieces
 // ge:keywords test glass read_picture coat etched blood leads pieces stained-glass tint
@@ -79,7 +79,8 @@ TEST(leads) {
   CHECK(of(p.form, 9, 9, 3) > 160);
   CHECK(of(p.form, 22, 22, 3) > 160);
   CHECK(of(p.form, 16, 9, 3) < 90);
-  const bool same = of(p.form, 9, 9, 0) == of(p.form, 22, 9, 0) && of(p.form, 9, 9, 1) == of(p.form, 22, 9, 1);
+  const bool same =
+      of(p.form, 9, 9, 0) == of(p.form, 22, 9, 0) && of(p.form, 9, 9, 1) == of(p.form, 22, 9, 1);
   CHECK(!same);
   const gl::Picture again = read(draw, gl::Read::painted);
   CHECK(again.form == p.form && again.coat == p.coat);

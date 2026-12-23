@@ -32,8 +32,8 @@
 //
 // ge:summary The room round the eye: a colour cube with distances, the reflections' fallback
 // ge:keywords render room-probe reflection-probe cube-probe cubemap reflection fallback
-// ge:keywords create_room_probe cube_face_matrices encode_room_probe_keep probe_along cube_face_uniforms
-// ge:keywords cube-array still-room rooms
+// ge:keywords create_room_probe cube_face_matrices encode_room_probe_keep probe_along
+// ge:keywords cube_face_uniforms cube-array still-room rooms
 // ge:keywords r_reflections_probe make_blank_cube encode_room_probe_soften prefilter mips rough
 // ge:skill render
 // ge:test tests/render_room_probe_test.cpp
@@ -48,15 +48,16 @@
 
 namespace ge::render {
 
-inline constexpr uint32_t kRoomProbeSize = 128;  // texels a face (r_reflections_probe 1)
-inline constexpr uint32_t kRoomProbeSoft = 5;    // levels under the sharp one, at most
+inline constexpr uint32_t kRoomProbeSize = 128;    // texels a face (r_reflections_probe 1)
+inline constexpr uint32_t kRoomProbeSoft = 5;      // levels under the sharp one, at most
 inline constexpr uint32_t kRoomProbeMostSoft = 8;  // the same for `RoomProbeSettings::soft`
-inline constexpr double kRoomProbeFar = 2000;  // m: how far a still room's sky is (the keep shader's)
-inline constexpr double kRoomProbeNear = 0.05;   // m: the faces' near plane
+inline constexpr double kRoomProbeFar =
+    2000;  // m: how far a still room's sky is (the keep shader's)
+inline constexpr double kRoomProbeNear = 0.05;  // m: the faces' near plane
 
 struct RoomProbeSettings {
   uint32_t size = kRoomProbeSize;  // texels a face
-  uint32_t soft = 0;               // softened levels under the sharp one, at most kRoomProbeMostSoft
+  uint32_t soft = 0;  // softened levels under the sharp one, at most kRoomProbeMostSoft
   uint32_t rooms = 1;
   bool still = false;  // rooms at places of their own: `cube_view` is a cube array, the sky is kept
 };
@@ -93,7 +94,8 @@ void cube_face_matrices(int face, double near_m, float vp[16], float inv[16]);
 void cube_face_uniforms(FrameUniforms& u, const double eye[3], int face, uint32_t size,
                         double near_m = kRoomProbeNear);
 
-// The block's six frustum planes again off its `view_proj` (inside >= 0, unit), after one changed it.
+// The block's six frustum planes again off its `view_proj` (inside >= 0, unit), after one changed
+// it.
 void frustum_rows(FrameUniforms& u);
 
 // The cube (`size` texels a face; `soft`: with the softened levels) and its passes' pipelines into
@@ -116,7 +118,6 @@ void encode_room_probe_keep(const RoomProbe& probe, const gpu::PipelineSet& pipe
 // "room.soften": room `room`'s softened levels off its six faces as they are kept now; nothing for
 // a cube made without them.
 void encode_room_probe_soften(const RoomProbe& probe, const gpu::PipelineSet& pipelines,
-                              FrameRecorder& rec, wgpu::CommandEncoder& encoder,
-                              uint32_t room = 0);
+                              FrameRecorder& rec, wgpu::CommandEncoder& encoder, uint32_t room = 0);
 
 }  // namespace ge::render

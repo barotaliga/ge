@@ -201,8 +201,8 @@ void whole_parts(Field& mask, F&& keep) {
       const int x = static_cast<int>(part[k]) % mask.w, y = static_cast<int>(part[k]) / mask.w;
       for (int j = -1; j <= 1; j++) {
         for (int i = -1; i <= 1; i++) {
-          const auto at = static_cast<size_t>(Field::wrap(y + j, mask.h) * mask.w +
-                                              Field::wrap(x + i, mask.w));
+          const auto at =
+              static_cast<size_t>(Field::wrap(y + j, mask.h) * mask.w + Field::wrap(x + i, mask.w));
           if (seen[at] != 0 || mask.v[at] < 0.5) continue;
           seen[at] = 1;
           part.push_back(at);
@@ -261,6 +261,7 @@ void read_clear(Picture& p, const Source& raw, int h) {
   std::vector<double> greys;
   for (size_t i = 0; i < patch.v.size(); i++)
     if (patch.v[i] > 0.5) greys.push_back(raw.light.v[i]);
+  const size_t crumb = 11 + greys.size() / 90;  // what is smaller is dither, not a stroke
   const double grey = greys.empty() ? 1 : median(std::move(greys));
   const Field near_patch = widest(patch, 5, true), room = widest(patch, 1, true);
   Field shape = each(run, [&](int x, int y) {
@@ -268,7 +269,7 @@ void read_clear(Picture& p, const Source& raw, int h) {
     return room.at(x, y) * ease(0.62, 0.86, raw.light.at(x, y) / grey) *
            (1 - ease(0.6, 0.9, saturation(c) / std::max(body_sat, 0.05)));
   });
-  whole_parts(shape, [](const std::vector<size_t>& part) { return part.size() > 11; });
+  whole_parts(shape, [&](const std::vector<size_t>& part) { return part.size() > crumb; });
   const Field round_it = mean(shape, 1, 1);  // its stair steps drawn out into slants
   shape = each(run, [&](int x, int y) { return 0.45 * shape.at(x, y) + 0.55 * round_it.at(x, y); });
   const Field etched = each(run, [&](int x, int y) {
@@ -344,9 +345,8 @@ double scatter(uint32_t n, uint32_t salt) {  // -1 .. 1, a piece's own
 
 void read_painted(Picture& p, const Source& s, int w, int h) {
   // A lead is nearly black whatever stands beside it; a deep red piece is dark but not that dark.
-  const Field value = each(s.light, [&](int x, int y) {
-    return std::max({s.r.at(x, y), s.g.at(x, y), s.b.at(x, y)});
-  });
+  const Field value = each(
+      s.light, [&](int x, int y) { return std::max({s.r.at(x, y), s.g.at(x, y), s.b.at(x, y)}); });
   const Field most = widest(value, 3, true);
   const Field bright = each(most, [&](int x, int y) {
     return value.at(x, y) > std::clamp(0.42 * most.at(x, y), 0.06, 0.2) ? 1.0 : 0.0;
@@ -355,9 +355,8 @@ void read_painted(Picture& p, const Source& s, int w, int h) {
   std::vector<uint32_t> label = pieces_of(s, bright, count);
   // The pieces of one window lie a lead apart. Bright spots of the frame's carving lie by
   // themselves: only the great clusters are windows.
-  Field near = each(most, [&](int x, int y) {
-    return label[static_cast<size_t>(y * w + x)] != 0 ? 1.0 : 0.0;
-  });
+  Field near = each(
+      most, [&](int x, int y) { return label[static_cast<size_t>(y * w + x)] != 0 ? 1.0 : 0.0; });
   near = widest(near, 2, true);
   size_t greatest = 0;
   whole_parts(near, [&](const std::vector<size_t>& part) {
@@ -394,7 +393,7 @@ void read_painted(Picture& p, const Source& s, int w, int h) {
           o[k] = byte(o[k] / 255.0 + lean / (2 * kSteepest));
         }
       }
-      o[2] = byte(0.12);
+      o[2] = byte(0.5 + 0.5 * scatter(mark, 3));
       o[3] = byte(pane.at(x, y));
     }
   }
