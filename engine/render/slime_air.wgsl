@@ -49,14 +49,6 @@ fn layer_over(ha: f32, hb: f32, scale: f32, step_m: f32) -> f32 {
   return e * step_m * (1.0 - exp(-d)) / d;
 }
 
-// The pigment's curls with their edges gone, the mean of four cells by four: a thread is sharp, and
-// read as it is the gas would draw it as a line on whatever wall stands in it.
-fn soft_curl(p: vec2f) -> f32 {
-  let e = slime.window.z;
-  return 0.25 * (slime_curl(p + vec2f(e, e)) + slime_curl(p + vec2f(-e, e)) +
-                 slime_curl(p + vec2f(e, -e)) + slime_curl(p - vec2f(e, e)));
-}
-
 // How many stretches a ray is cut in: over calm slime, and over any that reacts.
 const kStretches = vec2i(5, 9);
 const kPlumeScale = 0.7;   // m: how high a reaction's vapour stands
@@ -135,10 +127,10 @@ fn fs_air(in: AirVertex) -> FragmentOut {
     var w0 = 0.5;
     var w1 = 0.5;
     if (k0 > 0.0) {
-      w0 = mix(0.5, soft_curl(ride * 0.55 + vec2f(drift, -h * 0.7 + 0.4 * drift)), k0);
+      w0 = mix(0.5, slime_soft_curl(ride * 0.55 + vec2f(drift, -h * 0.7 + 0.4 * drift)), k0);
     }
     if (k1 > 0.0) {
-      w1 = mix(0.5, soft_curl(ride * 1.1 - vec2f(0.7 * drift, h * 1.5 + t * 0.2)), k1);
+      w1 = mix(0.5, slime_soft_curl(ride * 1.1 - vec2f(0.7 * drift, h * 1.5 + t * 0.2)), k1);
     }
     // What rises off a reaction leans and curls the more the higher it is.
     let lean = (vec2f(w0, w1) - 0.5) * (0.15 + 1.1 * h);

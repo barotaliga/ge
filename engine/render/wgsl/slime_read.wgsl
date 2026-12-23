@@ -74,6 +74,11 @@ fn slime_curl(p: vec2f) -> f32 {
   return textureSampleLevel(slime_stuff, linear_repeat, slime_uv(p), 0.0).b;
 }
 
+// The same with its edges gone (the field keeps it so): what the gas is shaped by.
+fn slime_soft_curl(p: vec2f) -> f32 {
+  return textureSampleLevel(slime_flow, linear_repeat, slime_uv(p), 0.0).w;
+}
+
 // The marbling at its two coarser sizes alone: what hangs under the surface, which nothing shows
 // sharply.
 fn slime_marble_deep(p: vec2f, foot: f32) -> vec2f {
