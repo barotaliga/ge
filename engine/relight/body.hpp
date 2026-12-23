@@ -73,6 +73,11 @@ BodyLight light_body(const Field& field, const bake::Scene& scene, const bake::B
                      std::span<const bake::Light> guests, const BodySpec& spec = {},
                      BodyMemory* memory = nullptr);
 
+// The light tile `t` gives back, for a ray that meets it: each of its lamps' mean there at `levels`
+// (empty: all 1) and the bounce at its middle, times its paint.
+void given_back(const Field& field, const bake::Scene& scene, uint32_t t,
+                std::span<const float> levels, float out[3]);
+
 // `shown` moved toward `now` by `share` (0..1): lamps matched by number, a new one faded in where
 // there is room, one no longer named faded out.
 void carry_body(BodyLight& shown, const BodyLight& now, float share);

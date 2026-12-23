@@ -16,9 +16,6 @@ namespace ge::gen3::spots {
 
 namespace {
 
-// An area wider than this (units) does not widen the grid.
-constexpr float kWide = 4096;
-
 // The rims of one face, each with its level direction away from the face's middle.
 void rims_of(const Aas& aas, const AasFace& face, std::vector<Rim>& into) {
   const sh::Vec3f mid = face_mid(aas, face);
@@ -94,10 +91,6 @@ Grid grid_of(const std::vector<Spot>& spots) {
   float hi_x = -1e9f, hi_y = -1e9f;
   g.lo_x = g.lo_y = 1e9f;
   for (size_t i = 1; i < spots.size(); ++i) {
-    // A sliver's box may run far out of the map: it lies in the cells at the grid's edge, and
-    // the grid is no wider for it.
-    if (spots[i].maxs.x - spots[i].mins.x > kWide || spots[i].maxs.y - spots[i].mins.y > kWide)
-      continue;
     g.lo_x = std::min(g.lo_x, spots[i].mins.x);
     g.lo_y = std::min(g.lo_y, spots[i].mins.y);
     hi_x = std::max(hi_x, spots[i].maxs.x);

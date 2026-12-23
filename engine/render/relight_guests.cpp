@@ -183,6 +183,7 @@ void stage_relight_guests(Relight& r, std::span<const bake::Light> guests,
     askers[g].place = static_cast<uint8_t>(place[g]);
     askers[g].reach = worth_reach(guests[g], r.settings.faint);
     std::copy_n(r.guest[place[g]].pos, 3, askers[g].pos);
+    r.guest[place[g]].reach = askers[g].reach;
   }
   // Those the frame shows take their pages first: the pages may run out.
   struct Asked {

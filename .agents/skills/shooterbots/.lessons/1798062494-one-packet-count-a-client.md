@@ -2,7 +2,7 @@
 title: Several bots in one lab share nothing a real client owns: a packet count each, and the server's gravity
 date: 2026-12-23
 scope: bot/q2/runs/q2_unit.cpp, bot/q1/runs, bot/brain/map_nav.cpp
-concepts: [party, packet-count, gravity, speed, q2-unit, se-q2-unit]
+concepts: [party, packet-count, gravity, speed, se-q2-unit]
 ---
 
 - The unit run numbered every bot's packets off one counter, so the server took the numbers skipped for

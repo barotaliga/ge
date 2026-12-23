@@ -2,7 +2,7 @@
 title: Replay the co-op maps after merging main, not only the tests; a count that halves names the merge
 date: 2026-12-23
 scope: bot/brain/mover_dodge.cpp, bot/brain/party.cpp, bot/brain/pilot_movers.cpp
-concepts: [co-op, regression, bisect, frames, keys_by, moverdodge, party_stay, let_out]
+concepts: [co-op, regression, bisect, frames, keys-by, moverdodge, party-stay, let-out]
 ---
 
 Every suite and digest passed after a merge with main while e3m7 fell from 36 kills to 10 and e4m6
