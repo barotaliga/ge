@@ -3247,7 +3247,9 @@ plates with the light left in the seams.
 as big as its look's `scorch_m`) leaves the biggest crater: fist-sized lumps torn out of a broken
 bowl, cracks running far past it, metal buckled and glowing for a second, and soot blown out in broad
 tongues with finer streaks in them, thickest at the rim, so the broken inside shows paler than the
-burnt wall. It stands in for the painted scorch (engine/detail's), and unlike it costs the CPU
+burnt wall. In stone and tile the hole lies full of slabs, each its own way up, dark gaps between
+them, and it is shaded by a light that comes in low where the room's is even: without a lit side a
+hole in a dark floor reads as a stain. It stands in for the painted scorch (engine/detail's), and unlike it costs the CPU
 nothing a frame. The great ball's (`round.great`) is a molten pool as wide as a man's reach.
 
 **Under water** (`Strike::wet`) nothing sparks or glows: silt instead of powder, chips that sink,
