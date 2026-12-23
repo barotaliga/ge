@@ -4,7 +4,7 @@
 // ge:keywords living-fog wgsl types FogAir AirCell air-field
 // ge:skill render
 struct FogAir {
-  grid: vec4u,   // froxels across, down, slices; 1 with guests in reach
+  grid: vec4u,   // froxels across, down, slices; the guests, by place
   volume: vec4u, // the volume across, down, the areas' slices before these; the frame's turn (0..3)
   look: vec4f,   // range (m), the history's share, this frame's depth in a slice (0..1), `live`
   law: vec4f,    // FlatFog's density (1/m), bias, alpha; one froxel's width a metre out
@@ -25,4 +25,10 @@ struct AirCell {
   room: u32,             // the room's light, rgb9e5
   room_way: u32,
   sky_way: u32,
+}
+
+// Where a cell keeps whether its ray `ray` of three reaches guest `g`: which of its two words, and
+// the bit.
+fn view_bit(g: u32, ray: u32) -> vec2u {
+  return vec2u(g / 10u, 1u << (3u * (g % 10u) + ray));
 }

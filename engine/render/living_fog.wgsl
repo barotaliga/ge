@@ -74,7 +74,7 @@ fn lobes_main(@builtin(global_invocation_id) id: vec3u) {
 @group(1) @binding(5) var spark_out: texture_storage_3d<rgba16float, write>;
 @group(1) @binding(6) var lobes: texture_2d<f32>;
 @group(1) @binding(7) var<storage, read> cells: array<AirCell>;
-@group(1) @binding(8) var<storage, read> views: array<u32>;  // a cell's sight of each guest, 2 bits
+@group(1) @binding(8) var<storage, read> views: array<vec2u>;  // a cell's three rays to each guest (view_bit)
 @group(1) @binding(9) var<uniform> info: RelightInfo;
 @group(1) @binding(10) var<storage, read> lamps: array<RelightLamp>;
 @group(1) @binding(11) var<storage, read> halos: array<vec2f>;  // relight/air.hpp's AirLamp
@@ -114,6 +114,18 @@ fn lamp_share(l: RelightLamp, near2: f32, p: vec3f, d: vec3f, size: f32) -> f32 
   // Within its near limit there is no one direction to it.
   let c = dot(d, w) * d2 / (d2 + max(near2, size * size));
   return 0.25 * fall * lobe(c);
+}
+
+// Which guests' light can reach `p`, a bit each: most froxels lie far from them all.
+fn guests_near(p: vec3f) -> u32 {
+  var out = 0u;
+  for (var g = 0u; g < fa.grid.w; g++) {
+    let to = (info.guests[g].pos - p) * info.guests[g].inv_reach;
+    if (dot(to, to) < 1.0 && dot(info.guests[g].colour, vec3f(1.0)) > 0.0) {
+      out |= 1u << g;
+    }
+  }
+  return out;
 }
 
 struct Around {
@@ -216,6 +228,11 @@ fn light_froxel(id: vec3u, last: vec4f, due: bool) {
   let dist = fa.look.x * s * s;
   let d = view_ray(frame, uv);
   let p = frame.eye.xyz + d * dist;
+  let near = guests_near(p);
+  if (!due && near == 0u) {
+    textureStore(spark_out, id, vec4f(0.0));
+    return;
+  }
   // Half the froxel's mean side.
   let size = 0.5 * max(dist * fa.law.w, 0.35 * fa.look.x * (2.0 * s + 1.0 / n.z) / n.z);
   var open = 1.0;
@@ -225,24 +242,12 @@ fn light_froxel(id: vec3u, last: vec4f, due: bool) {
     let around = cells_round(p);
     var sky = 0.0;
     var lean = vec3f(0.0);
-    for (var c = 0u; c < 8u; c++) {
+    for (var c = 0u; c < 8u && due; c++) {
       let w = around.weight[c];
       if (w <= 0.001) {
         continue;
       }
       let i = around.at[c];
-      if (fa.grid.w != 0u && views[i] != 0u) {
-        for (var g = 0u; g < 15u; g++) {
-          let see = (views[i] >> (2u * g)) & 3u;
-          if (see != 0u) {
-            let l = info.guests[g];
-            guests += l.colour * (lamp_share(l, l.near2, p, d, size) * w * f32(see) / 3.0);
-          }
-        }
-      }
-      if (!due) {
-        continue;
-      }
       let more = unpack4x8unorm(cells[i].more);
       sky += w * more.z;
       lean += w * more.z * unpack4x8snorm(cells[i].sky_way).xyz;
@@ -268,6 +273,20 @@ fn light_froxel(id: vec3u, last: vec4f, due: bool) {
       lit += unpack_rgb9e5(cells[i].room) *
              (w * max(1.0 + 1.2 * dot(way, d), 0.0) * (given + 1e-6) / (full + 1e-6));
     }
+    for (var g = 0u; g < fa.grid.w && near != 0u; g++) {
+      if (((near >> g) & 1u) == 0u) {
+        continue;
+      }
+      let bits = view_bit(g, 0u);
+      var see = 0.0;
+      for (var c = 0u; c < 8u; c++) {
+        see += around.weight[c] * f32(countOneBits(views[around.at[c]][bits.x] & (7u * bits.y)));
+      }
+      if (see > 0.0) {
+        let l = info.guests[g];
+        guests += l.colour * (lamp_share(l, l.near2, p, d, size) * see / 3.0);
+      }
+    }
     // Half of a yard's round is ground: open to all the sky there is over one.
     open = clamp(mix(2.0 * sky, 2.0 * sky + 3.0 * dot(lean, d), 0.5), 0.0, 1.0);
     // The eye opens in the dark as it does for the walls (relight.wgsl's relight_eye).
@@ -282,14 +301,14 @@ fn light_froxel(id: vec3u, last: vec4f, due: bool) {
     lit *= white;
     guests *= white;
   }
-  let sky = fog_sky(lobes, d);
-  let live = (sky * open + lit) * fa.tint.rgb;
-  let flat_light = frame.flat_fog[0].rgb * white_luminance();
-  var out = vec4f(min(mix(flat_light, live, fa.look.w), vec3f(30000.0)), open);
-  if (last.a >= 0.0) {
-    out = mix(out, last, fa.look.y);
-  }
   if (due) {
+    let sky = fog_sky(lobes, d);
+    let live = (sky * open + lit) * fa.tint.rgb;
+    let flat_light = frame.flat_fog[0].rgb * white_luminance();
+    var out = vec4f(min(mix(flat_light, live, fa.look.w), vec3f(30000.0)), open);
+    if (last.a >= 0.0) {
+      out = mix(out, last, fa.look.y);
+    }
     textureStore(media_out, id, out);
   }
   if (fa.grid.w != 0u) {
