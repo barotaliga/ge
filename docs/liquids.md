@@ -43,6 +43,7 @@ Only a game's own tuning (Shooter's Edge's ticks, M30g) lives in its plugin.
 | The swimmer in a liquid (both regimes) | `engine/water/swim.hpp` | `swim`, `liquids` | `tests/water_liquids_test.cpp` |
 | Lava's rafts: the lake stepped, its bubbles, blows and glow level | `engine/water/lava_rafts.hpp` | `gpu-lava` | `tests/water_lava_rafts_test.cpp` (golden) |
 | Lava drawn: the shared lake on the GPU, the surface, the inside | `engine/render/lava.hpp`, `lava*.wgsl` | `gpu-lava` | `tests/render_lava_test.cpp` |
+| Lava's own air: smoke and embers over the lake | `engine/render/lava_air.hpp`, `lava_air*.wgsl` | `gpu-lava` | `tests/render_lava_air_test.cpp` |
 | Lava heard | `engine/water/lava_sound.hpp` | `lava-audition` | `tests/water_lava_sound_test.cpp` |
 | The acid: its field, what touches it, its sound | `engine/render/slime.hpp`, `engine/water/contacts.hpp`, `engine/water/acid_sound.hpp` | `gpu-slime`, `acid-audition` | `tests/render_slime_field_test.cpp`, `tests/water_contacts_test.cpp`, `tests/water_acid_sound_test.cpp` |
 | Lava and slime drawn, the looks, the eye's key, the air over them (shimmer, fumes, stirs) | `engine/render/liquid.hpp`, `liquid.wgsl` | `gpu-lava`, `gpu-slime`, `se-burn` | `tests/render_liquid_test.cpp` |
@@ -209,9 +210,8 @@ one, never a paler one. An eye keyed to daylight would see the melt go out, so i
 under 1.2 times the frame's white (`film_gain`). The sky and the sun reach a lake through its own
 smoke (`kLakeSmoke`): a pale sky mirrored whole turns orange melt pink and black rock blue.
 
-**The haze.** A game may lay a glowing haze over a pool (`render/fog.hpp`). It lies thickest on the lake
-and would grey the black of its rock, so the lake keeps part of its own contrast through it
-(`lava_haze`), while the walls behind it are veiled in full.
+**Its air** is the next section's. A fog a map lays over all of a place (`render/fog.hpp`) would grey
+the black of the lake's rock, so the lake keeps part of its own contrast through it (`lava_haze`).
 
 **Bubbles and drops** are solid shapes over the surface (`vs_blob`), lit by the same rules.
 
@@ -375,8 +375,8 @@ Not yet: the waterline split for an eye at the level (the water's lens plate,
 
 The air over a body is drawn after the surfaces, in their pass (`liquid`): one box
 `kShimmerHeight` (3 m) deep over the body's plan for the haze, the gas and the plumes together,
-only its far faces, so each pixel is shaded once whether the eye is outside the box or in it. Nothing is marched
-over lava; over slime the same exact weight is taken over five to nine stretches, since its gas
+only its far faces, so each pixel is shaded once whether the eye is outside the box or in it. The haze over lava
+is not marched; over slime the same exact weight is taken over five to nine stretches, since its gas
 stands where it reacts (§ The acid). A layer whose density falls off
 as exp(-h / s) with the height h over the level has an exact weight along a straight ray,
 s |e^(-h0/s) - e^(-h1/s)| / |dir_y| between the ray's entry and its end (the scene, or the
@@ -393,8 +393,7 @@ cover is not lit.
   liquid in it, so a ray that lands on any pool is left as it was drawn: each lava knows the 16
   nearest other bodies on the screen (`kLiquidOthers`). The gas is laid over the bent
   scene in the same fragment (opaque there), or alone over the melt (premultiplied).
-- **The gas over it** (`FumeLook`). Lava has a thin soot (0.025 per metre at the surface, a metre's
-  scale height) lit orange from below by the melt (`glow_lit` of its glow); the toxic slime an
+- **The gas over it** (`FumeLook`). Lava's is marched on its own (below); the toxic slime has an
   acid vapour (0.12 per metre, 0.3 m) a pale yellow-green lit by the room and its own glow; the
   sludge a damp haze. A slow noise drifting over the surface thins and thickens it into wisps.
   Its optical depth is its weight times its density; it is laid over the picture premultiplied.
@@ -404,6 +403,42 @@ cover is not lit.
   exp(-h / 1.2 m) up it. Its weight along a ray is taken at the ray's closest approach to the axis
   (the Gaussian's integral across it, sqrt(pi) r over the ray's share across the plan), clipped to
   the ray's stretch in the box. At most `kLiquidStirs` (8) a body, the strongest kept.
+
+### The air over a lava (`engine/render/lava_air.hpp`, M137)
+
+Everything in the air over a lake comes off the lake. A glowing volume laid over a pool, however soft,
+reads as a slab of orange with a flat top: the same over black rock as over open melt, and bright all
+the way up. Here the smoke rises where the melt is open now, and it is lit by that melt from below.
+
+1. **What the melt sends up** (`lava_air_map.wgsl`, a compute dispatch a pool). A map over the pool,
+   cells of 0.25 m and up (160 a side at most): how brightly each cell shines (a black body's red
+   against the hottest melt's), how much smoke it gives, how open it lies and how high its air stands.
+   It is read off the lake's rafts and heat map as they stand in this frame. Four mips under it.
+2. **The march** (`fs_air` in `lava_air.wgsl`, the `lava.air` pass). A ray a block of 2 to 4 pixels a
+   side by the picture's height, at most 18 steps, through 5 m of air (`kAirTop`).
+   - *Columns*: a broad noise stands bodies of smoke with clear air between them. What is at a height
+     came from a foot off to one side, by a slow draught that is stronger higher up.
+   - *Billows*: two reads of the cellular channel of the cloud's noise, climbing and rolling, carve
+     round heads and folds into them.
+   - *Clear while hot*: the gas turns to smoke over its first metre and a half, so the lake under it stays
+     crisp and the columns stand in the air over it.
+   - *Light from below*: a point reads the light map at the mip as wide as it is high, which is the melt
+     as seen from there. So a seam lights a curtain over itself, a raft leaves a dark one, and high up
+     all of the lake is one glow. The smoke under a point shades it: a billow is bright beneath and
+     dark on top. The nearer light is a yellower one, the farther a redder.
+   - The smoke parts round the eye, so standing in it is a veil and not a wall.
+3. **Laid on the picture** (`lava_air_up.wgsl`). The four rays of a square of blocks start a quarter of
+   a step apart, and a pixel takes all four alike: 18 steps read as 72. A ray that stopped at another
+   surface than the pixel's counts for little, so a post keeps its edge. The place's own fog lies over
+   the smoke at the smoke's distance (`local_fog_over`).
+4. **Embers** (`vs_ember`). 320 flecks in a square of 22 m round the eye, each a pure function of its
+   number and the clock: it leaves the melt where the melt is hot, wavers up on the draught, cools and
+   goes out. Drawn as streaks of their own motion, never thinner than a pixel, behind what stands before
+   them.
+
+**Under a floor.** `set_air_tops` gives how high the air stands over each cell of a pool (a byte,
+0.05 m a unit; 255 open): no smoke rises through a bridge or a lift standing over the melt. A body with
+only a `LiquidCover` gets it from that, open or not. `Liquids::fumes` switches the air off.
 
 ### A body burned or eaten (`engine/render/body_burn.hpp`)
 

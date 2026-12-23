@@ -66,6 +66,7 @@
 #include "gpu/pipeline.hpp"
 #include "render/frame.hpp"
 #include "render/lava.hpp"
+#include "render/lava_air.hpp"
 #include "render/lights.hpp"
 #include "render/liquid_wade.hpp"
 #include "render/scene_copy.hpp"
@@ -227,6 +228,7 @@ struct Liquids {
     bool hidden = false;
     bool shown = true;  // this frame's: not hidden and seen from over its level
     bool seen = true;   // this frame's: its surface or the air over it may be on the screen
+    double away = 0;    // m: this frame's: how far its box lies from the eye on the plan
     size_t box = 0;     // this frame's: its box among the scene copy's (scene_copy.hpp)
     double floor = 0;   // m: the lowest its liquid reaches (an eye under it is not in it)
     WadeLook wade;      // its look's (wade_liquids' spacing)
@@ -240,6 +242,7 @@ struct Liquids {
   std::vector<Slot> bodies;
   water::Contacts contacts;  // what is in the bodies this frame (render/liquid_wade.hpp notes them)
   Lava lava;                 // the lakes of rafts its lava bodies show, and what draws them
+  LavaAir air;               // the smoke over its lava bodies
   Slime slime;               // the slimes' fields and pipelines
 };
 

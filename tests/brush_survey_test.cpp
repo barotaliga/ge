@@ -98,6 +98,25 @@ TEST(a_slice_tells_the_halls_from_the_rock_round_them) {
   }
 }
 
+TEST(a_line_is_clear_as_far_as_the_first_wall_on_it) {
+  // Up from the hall's middle to its ceiling, against cells stepped along the same line.
+  for (br::Family f : {br::Family::v29, br::Family::v38}) {
+    const br::Map m = fixture(f);
+    const double from[3] = {256, 192, 32}, to[3] = {256, 192, 2032};
+    const double share = br::clear_share(m, from, to);
+    int steps = 0;
+    for (; steps < 8000; ++steps) {
+      const float at[3] = {256, 192, float(from[2] + steps * 0.25)};
+      if (br::cell_at(m, at) == br::Cell::solid) break;
+    }
+    const double z = from[2] + steps * 0.25;
+    CHECK_MSG(std::abs(from[2] + share * (to[2] - from[2]) - z) <= 0.5,
+              "a wall at " + std::to_string(z) + ", a clear share of " + std::to_string(share));
+    const double near[3] = {256, 192, 40};
+    CHECK(br::clear_share(m, from, near) == 1);
+  }
+}
+
 TEST(entity_places_and_the_class_glob) {
   br::Map m;
   m.models.resize(2);

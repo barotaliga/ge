@@ -63,6 +63,7 @@ if(GE_GPU)
     engine/render/water_stream.wgsl
     engine/render/underwater.wgsl engine/render/liquid.wgsl
     engine/render/lava.wgsl engine/render/lava_field.wgsl engine/render/lava_skin.wgsl
+    engine/render/lava_air.wgsl engine/render/lava_air_map.wgsl engine/render/lava_air_up.wgsl
     engine/render/slime_field.wgsl engine/render/slime.wgsl engine/render/slime_air.wgsl
     engine/render/slime_under.wgsl
     engine/render/grass.wgsl
@@ -74,6 +75,7 @@ if(GE_GPU)
     engine/render/wet_lens.wgsl engine/render/snow_probe.wgsl
     engine/render/lens.wgsl
     engine/render/fog.wgsl engine/render/fog_integrate.wgsl
+    engine/render/living_fog.wgsl engine/render/living_fog_gather.wgsl engine/render/living_fog_guests.wgsl
     engine/render/beams.wgsl engine/render/haze.wgsl engine/render/haze_copy.wgsl
     engine/render/motion_blur.wgsl engine/render/ao.wgsl engine/render/ao_trace.wgsl engine/render/trace_probe.wgsl
     engine/render/ao_blur.wgsl engine/render/ao_apply.wgsl engine/render/ao_depth.wgsl

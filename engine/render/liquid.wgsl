@@ -12,6 +12,7 @@
 struct ShimmerOut {
   @builtin(position) position: vec4f,
   @location(0) rel: vec3f,
+  @location(1) @interpolate(flat) white: f32,  // the frame's white_luminance()
 }
 
 @vertex
@@ -28,6 +29,7 @@ fn vs_shimmer(@builtin(vertex_index) vid: u32) -> ShimmerOut {
   var out: ShimmerOut;
   out.rel = w - frame.eye.xyz;
   out.position = frame.view_proj * vec4f(out.rel, 1.0);
+  out.white = white_luminance();
   return out;
 }
 
@@ -85,14 +87,29 @@ fn fs_air(in: ShimmerOut) -> AirOut {
   let t1 = min(min(min(far.x, far.y), far.z), d);
   if (t1 <= t0) {
     discard;
+    return AirOut();
   }
   let t = frame.time.x;
   let low = mix(t0, t1, select(0.3, 0.7, dir.y < 0.0));
   let w = frame.eye.xyz + dir * low;
-  // The plumes once: their heat for the haze, their smoke for the gas.
-  var heat = covered_layer(dir, t0, t1, kHeatScale);
-  var tau_stirs = 0.0;
+  // What bends: not a pixel of this melt, which takes the gas alone and asks for no heat.
+  let bending = body.fx.y > 0.0 && body.info.y == 0.0 &&
+                !meets_surface(dir, body.info.x, body.box, d);
+  let gassy = body.fume.x > 0.0;
   let stirs = u32(body.fume.w);
+  if (!bending && !gassy && stirs == 0u) {
+    discard;
+    return AirOut();  // a discarded pixel still runs on where it is not told to stop
+  }
+  var layer = 0.0;
+  if (gassy) {
+    layer = covered_layer(dir, t0, t1, body.fume.y);
+  }
+  var heat = 0.0;
+  if (bending) {
+    heat = heat_layer(dir, t0, t1);
+  }
+  var tau_stirs = 0.0;
   for (var k = 0u; k < stirs; k++) {
     let plume = air_plume(dir, t0, t1, k);
     heat += kStirHeat * body.stirs[k].w * plume;
@@ -102,7 +119,6 @@ fn fs_air(in: ShimmerOut) -> AirOut {
   var c = vec3f(0.0);
   // The gas's most along the ray (its wisps at their thickest): under a 512th of cover it is not
   // lit or drawn.
-  let layer = covered_layer(dir, t0, t1, body.fume.y);
   let thick = body.fume.x * layer * 2.4 +
               body.fume_light.w * tau_stirs * 1.55;
   if (thick > 1.0 / 512.0) {
@@ -113,7 +129,7 @@ fn fs_air(in: ShimmerOut) -> AirOut {
               body.fume_light.w * tau_stirs * (0.55 + n);
     alpha = 1.0 - exp(-tau);
     let over = max(w.y - body.info.x, 0.0);
-    let room = white_luminance() * (body.flow.w + 0.6 * body.flow.z);
+    let room = in.white * (body.flow.w + 0.6 * body.flow.z);
     let light = vec3f(room) + body.fume_light.rgb * (body.fume_albedo.w * exp(-over / 1.5));
     c = min(body.fume_albedo.rgb * light, vec3f(60000.0));
   }
@@ -123,8 +139,7 @@ fn fs_air(in: ShimmerOut) -> AirOut {
   // reads no noise and no scene. The cells push at most 1 rad per rad of bend.
   let px_per_rad = length(vec3f(frame.view_proj[0].y, frame.view_proj[1].y, frame.view_proj[2].y)) *
                    0.5 * frame.size.y;
-  let bends = heat * body.fx.y * px_per_rad > 0.33;
-  if (bends && body.fx.y > 0.0 && body.info.y == 0.0 && !meets_melt(dir, d)) {
+  if (bending && heat * body.fx.y * px_per_rad > 0.33 && !meets_melt(dir, d)) {
     let dir2 = bent(dir, shimmer_cell(w, t) * heat * body.fx.y);
     let clip = frame.view_proj * vec4f(dir2 * min(d, 1e4), 1.0);
     var pick = pixel;
@@ -143,6 +158,7 @@ fn fs_air(in: ShimmerOut) -> AirOut {
   }
   if (alpha < 1.0 / 512.0) {
     discard;
+    return AirOut();
   }
   out.colour = vec4f(c * alpha, alpha);
   return out;

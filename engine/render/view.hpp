@@ -271,6 +271,18 @@ struct FlatFog {
   double alpha = 1;                    // 0..1: the most of a surface it hides
   double bias = 0;                     // density x d less this: the fog begins bias / density m out
   double sky = 0;                      // 0..1: the share of the fog's colour over the sky
+  // HOW THICK: the density times this. 1 as the level says, 2 at half the distance.
+  double thick = 1;
+  // THE LIVING FOG (render/living_fog.hpp; a frame that makes none draws the one colour): the share
+  // of the fog's colour that is the light where it lies, the sky by direction, the lamps and the
+  // rockets it can see, over `colour`; the share of that light it gives back, its own tint (1 is a
+  // white mist, which outshines dark walls); how much its banks thicken and thin it (0..1), their
+  // size and drift.
+  double live = 0;
+  double tint[3] = {0.6, 0.6, 0.6};
+  double banks = 0.35;
+  double bank_m = 26;
+  double drift[3] = {0.35, 0.02, 0.2};  // m/s
 };
 
 // THE AIRLINERS OVERHEAD (render/aircraft.hpp): how many flights cross the sky at once, 0 (none,
