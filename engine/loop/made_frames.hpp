@@ -19,7 +19,7 @@
 // the maker's time. Where the display holds them back that says nothing, so there it draws alone
 // for a moment now and then (`kRecheck`, doubled each time the answer stays the same).
 //
-// ge:summary Whether frame generation pays: made frames only where the shown rate rises by a quarter
+// ge:summary When frame generation pays: made frames only where the shown rate rises by a quarter
 // ge:keywords frame-generation made-frames madeframes frame_gen shown-rate drawn-rate refresh vsync
 // ge:keywords vid_framegen decision margin hysteresis probe drawnframe take_line
 // ge:skill render platform

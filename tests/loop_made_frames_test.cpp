@@ -2,7 +2,7 @@
 // alone, a frame is shown on the next refresh after it is drawn; with made frames, a drawn frame
 // takes the scene and the maker, and no less than two refreshes.
 //
-// ge:summary Tests when frame generation pays: light games left alone, heavy ones helped, no flapping
+// ge:summary Tests when frame generation pays: light games left alone, heavy ones helped
 // ge:keywords test frame-generation made-frames vid_framegen shown-rate refresh hysteresis
 // ge:skill render testing
 #include "loop/made_frames.hpp"
