@@ -102,7 +102,32 @@ constexpr BlastLook kLarge{.id = "explosion.large",
                            .debris = 24,
                            .scorch_m = 3.0,
                            .light_range_m = 30};
-constexpr std::array<BlastLook, 5> kLooks{kCommon, kRocket, kGrenade, kSmall, kLarge};
+// A ball of plasma letting go: no soot, nothing thrown, all glow and gone in a third of a second.
+// The caller gives it its colour.
+constexpr BlastLook kPlasma{.id = "explosion.plasma",
+                            .radius_m = 1.5,
+                            .grow_s = 0.045,
+                            .smoke_grow = 0.3,
+                            .rise = 0.15,
+                            .fire_s = 0.14,
+                            .core_k = 2500,
+                            .cool_k = 2050,
+                            .cool_s = 0.3,
+                            .flash = 0.6,
+                            .fire_rgb = {0.06f, 1.0f, 0.12f},
+                            .smoke = 0.015,
+                            .smoke_in_s = 0.1,
+                            .smoke_s = 0.9,
+                            .smoke_albedo = 0.5,
+                            .smoke_tint = {0.85f, 1.0f, 0.9f},
+                            .billows = 1.1,
+                            .fray = 0.6,
+                            .roll = 1.2,
+                            .sparks = 0,
+                            .debris = 0,
+                            .scorch_m = 0,
+                            .light_range_m = 20};
+constexpr std::array<BlastLook, 6> kLooks{kCommon, kRocket, kGrenade, kSmall, kLarge, kPlasma};
 
 constexpr std::array<BlastKnob, 26> kKnobs{{
     {"radius", "m", "the fireball's radius once swollen", &BlastLook::radius_m, nullptr, 0.1, 20},
@@ -234,6 +259,12 @@ Flash flash_at(const Blast& b, double now_s) {
   const HeatLight c = heat_light(f.core_k);
   for (int i = 0; i < 3; ++i) out.colour[i] = c.rgb[i];
   const BlastLook& k = look_of(b);
+  const double own = 0.2126 * k.fire_rgb[0] + 0.7152 * k.fire_rgb[1] + 0.0722 * k.fire_rgb[2];
+  // A light's colour has the luminance 1; a deep blue's would be fourteen, so it is held at four.
+  if (own > 0) {
+    for (int i = 0; i < 3; ++i)
+      out.colour[i] = k.fire_rgb[i] / static_cast<float>(std::max(own, 0.25));
+  }
   out.candela = f.alive ? kPi * f.radius_m * f.radius_m * c.cd * f.fire * k.flash : 0;
   out.range_m = k.light_range_m * b.scale;
   out.radius_m = std::max(0.5 * f.radius_m, 0.05);
@@ -274,9 +305,15 @@ size_t blast_births(const Blast& b, std::span<Spark> out) {
     direction(rng, b, 0.6, d);
     const double speed = k.spark_speed * root * core::range(rng, 0.25, 0.55);
     const bool hot = core::chance(rng, k.debris_hot);
-    Spark s{
-        SparkKind::debris,  {}, {}, core::range(rng, 1.2, 2.2), core::range(rng, 0.05, 0.12) * root,
-        hot ? 1400.0 : 0.0, 0.7};
+    // Shrapnel, never a lump: a particle has no faces, so a big one near the eye is a grey pill.
+    // The lumps a blast tears out of a wall are its strike's (strike_blast), which have.
+    Spark s{SparkKind::debris,
+            {},
+            {},
+            core::range(rng, 1.2, 2.2),
+            core::range(rng, 0.006, 0.022) * root,
+            hot ? 1400.0 : 0.0,
+            0.7};
     for (int j = 0; j < 3; ++j) {
       s.p[j] = b.at[j] + d[j] * 0.1 * big;
       s.v[j] = d[j] * speed;

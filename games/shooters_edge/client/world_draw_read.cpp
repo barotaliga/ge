@@ -134,6 +134,28 @@ void read_map_sky(WorldRead& r, const std::string& map, const GameAdapter& game,
   ba::night_over(r.night, map);
 }
 
+// The box's pictures in the game's own colours, for the software look: read where all six are there
+// and hold; without them that look draws the full colours.
+void read_flat_sky(const SkyBoxFiles& found, std::span<const uint8_t> palette, ba::Scene& scene) {
+  if (palette.size() < 768) return;
+  std::array<ge::assets::Image, 6> pictures;
+  for (size_t i = 0; i < 6; ++i) {
+    ge::assets::IndexedImage indexed;
+    if (found.flat[i].empty() ||
+        !ge::assets::decode_pcx(found.flat[i], found.paths[i], &indexed, nullptr))
+      return;
+    ge::assets::Image& p = pictures[i];
+    p.width = indexed.width;
+    p.height = indexed.height;
+    p.rgba.reserve(indexed.indices.size() * 4);
+    for (const uint8_t index : indexed.indices) {
+      const uint8_t* rgb = &palette[size_t(index) * 3];
+      p.rgba.insert(p.rgba.end(), {rgb[0], rgb[1], rgb[2], 255});
+    }
+  }
+  ba::add_flat_sky(pictures, &scene);
+}
+
 // THE MAP'S OWN SKY BOX: the one `sky` typed for this map (shooters_edge/classic/sky_typed.hpp,
 // turned as typed), else `r_skyname`, else the worldspawn's `sky` (or `_sky`, or `skyname`), names
 // six pictures (files.hpp's `sky_box_files`), read and built into the scene's box
@@ -199,6 +221,7 @@ void read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba:
     ge::core::output::status("shooters_edge: " + why + "; the map's sky is drawn");
     return;
   }
+  read_flat_sky(found, palette, scene);
   ge::core::output::status("shooters_edge: the sky box " + name + " from " + found.paths[0] +
                            " and its five fellows");
 }

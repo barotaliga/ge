@@ -645,17 +645,22 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   // The relief (v2, a scene with a surface atlas): on, the parallax's depth and reach.
   const bool relief = o.relief && o.mode == Mode::v2 && !s.surface.levels.empty();
   const double parallax = relief ? std::max(o.parallax, 0.0) : 0;
-  // The map's sky box: on, and half a texel of the atlas (each face's edge is inset by it).
+  // The map's sky box: on, and half a texel of a face (its edges are inset by it).
   const bool box = !s.sky_box.levels.empty() && s.sky_box_face > 0;
   const double inset = box ? 0.5 / double(s.sky_box_face) : 0;
+  // Which of its colours the software look reads, and whether the sky stands behind all else.
+  const bool soft = o.software && o.mode == Mode::classic && soft_scene(s);
+  const int sky_bits =
+      (box && soft && s.sky_box_flat ? 1 : 0) + (o.sky_behind && o.cull && o.pvs ? 2 : 0);
   // w: how strongly a face reflects the room (r_reflections; v2 only).
-  set4(d.staged.sky_box, box ? 1 : 0, inset, inset, o.mode == Mode::v2 ? o.reflections : 0);
+  set4(d.staged.sky_box, box ? 1 : 0, inset, sky_bits, o.mode == Mode::v2 ? o.reflections : 0);
   // Its turn by the level's clock (the map's skyaxis and skyrotate); the third row's w 1 draws
   // the teleporters' faces as their warped pictures (Options::teleport_field off), 2 their field
   // lit by the room (Options::teleport_lit), 0 lit full, 3 the view through one
   // (Options::teleport_view).
   double turn[3][3];
-  sky_box_turn(s.sky_axis, s.sky_rotate, view.time_s, turn);
+  // The software renderer never turned its sky.
+  sky_box_turn(s.sky_axis, soft ? 0 : s.sky_rotate, view.time_s, turn);
   for (int r = 0; r < 3; ++r)
     set4(d.staged.sky_turn[r], turn[r][0], turn[r][1], turn[r][2],
          r == 0   ? (o.wave_clock >= 0 ? o.wave_clock : view.time_s)
@@ -676,11 +681,10 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   set4(d.staged.fast_sky, lin(o.sky_colour[0]), lin(o.sky_colour[1]), lin(o.sky_colour[2]),
        o.fast_sky ? 1 : (o.sky_played ? (o.cull && o.pvs ? -2 : -1) : 0));
   // w: 1 the figures' shadows over the lightmaps by the picked lights.
-  set4(d.staged.detail, std::max(o.picmip, 0), o.fullbright ? 1 : 0, o.from_above ? 1 : 0,
-       lightmap_overlay(o) && d.caster_lights > 0 ? 1 : 0);
+  set4(d.staged.detail, std::max(o.picmip, 0), o.unlit > 0 ? 2 : (o.fullbright ? 1 : 0),
+       o.from_above ? 1 : 0, lightmap_overlay(o) && d.caster_lights > 0 ? 1 : 0);
   set4(d.staged.classic, o.classic_light, o.classic_lift, std::clamp(o.anisotropy, 1, 16),
        o.crisp_sky ? 1 : 0);
-  const bool soft = o.software && o.mode == Mode::classic && soft_scene(s);
   const bool face_mips = soft && o.software_view[0] > 0 && o.software_view[1] > 0;
   set4(d.staged.soft, soft ? 1 : 0, std::max(o.software_step, 0), o.software_brightest ? 1 : 0,
        face_mips ? 1 : 0);
@@ -763,7 +767,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
                   : style_level(d.light_styles[size_t(k)], view.time_s));
   const double veil = o.sky_light * o.sky_seen;
   set4(d.staged.veil, veil * o.sky_tint[0], veil * o.sky_tint[1], veil * o.sky_tint[2],
-       s.full_light);
+       o.unlit > 0 ? o.unlit : s.full_light);
   if (s.sky_texture < s.map.textures.size()) {
     // The sky texture's rectangle: any vertex of a sky face carries it.
     for (size_t k = 0; k < s.vertices.size(); ++k) {

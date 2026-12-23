@@ -161,7 +161,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
   }
   ++d.meshes_drawn;
 
-  const bool in_fog = fog_laid(scene, mesh.fog);
+  const bool in_fog = !view.unlit && fog_laid(scene, mesh.fog);
   StageFog fog;
   if (in_fog) fog = fog_on_frame(scene.fogs[size_t(mesh.fog)], pass.eye.at, forward, &mesh.place);
   StageEntity entity;
@@ -411,6 +411,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     }
   }
   uint32_t sky_runs = 0;
+  const SceneRun no_page;  // no lightmap page
   // The sun follows the last sky of the frame, drawn by the first one that shows.
   const MaterialDraw::Item* last_sky = nullptr;
   for (const MaterialDraw::Item& item : d.items) {
@@ -441,7 +442,8 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       place_record(eye, place, &record);
       d.staged.push_back(record);
     };
-    const bool in_fog = fog_laid(scene, run.fog);
+    const bool in_fog = !view.unlit && fog_laid(scene, run.fog);
+    const SceneRun& lit = view.unlit ? no_page : run;  // whose lightmap page a layer reads
     StageFog fog;
     if (in_fog) fog = fog_on_frame(scene.fogs[size_t(run.fog)], eye, axes.forward, place);
     const StageFog* fogged = in_fog ? &fog : nullptr;
@@ -488,10 +490,10 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
           MaterialDraw::Call call;
           const float seconds = material_seconds(m, view.seconds);
           call.first_picture =
-              shown(scene, run, stage.layers[0], sm.pictures[size_t(s)][0], seconds);
+              shown(scene, lit, stage.layers[0], sm.pictures[size_t(s)][0], seconds);
           if (s == 0 && m.combine != Combine::none) {
             call.second_picture =
-                shown(scene, run, stage.layers[1], sm.pictures[size_t(s)][1], seconds);
+                shown(scene, lit, stage.layers[1], sm.pictures[size_t(s)][1], seconds);
           }
           call.first = first;
           call.count = count;
@@ -601,11 +603,11 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       const Stage& stage = m.stages[size_t(s)];
       const float seconds = material_seconds(m, clock);
       MaterialDraw::Call call;
-      call.first_picture = shown(scene, run, stage.layers[0], sm.pictures[size_t(s)][0], seconds);
+      call.first_picture = shown(scene, lit, stage.layers[0], sm.pictures[size_t(s)][0], seconds);
       call.second_picture = kWhitePicture;
       if (s == 0 && m.combine != Combine::none) {
         call.second_picture =
-            shown(scene, run, stage.layers[1], sm.pictures[size_t(s)][1], seconds);
+            shown(scene, lit, stage.layers[1], sm.pictures[size_t(s)][1], seconds);
       }
       call.first = first;
       call.count = count;
@@ -794,7 +796,7 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   d.lights.clear();
   d.light_turns[0].clear();
   d.light_turns[1].clear();
-  if (d.light_room > 0 && view.sight != nullptr) {
+  if (d.light_room > 0 && view.sight != nullptr && !view.unlit) {
     for (const MovingLight& light : view.lights) {
       if (!(light.radius > 0) || d.lights.size() >= d.light_room) continue;
       d.lights.push_back(light);

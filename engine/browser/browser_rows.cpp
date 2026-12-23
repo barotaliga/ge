@@ -67,7 +67,7 @@ net::ServerFilter shown_filter(const ServerBrowser::State& st);
 int answered_rows(const ServerBrowser::State& st);
 int bound(const ServerBrowser::State& st);
 std::string sort_text(const ServerBrowser::State& st);
-std::string filters_text(const ServerBrowser::State& st);
+std::string filters_text(const ServerBrowser& page, const ServerBrowser::State& st);
 
 // The game's one-column sort: 1 to 5 by name, game, map, players (most first) or ping.
 std::vector<net::ServerSortKey> own_keys(int32_t value) {
@@ -227,6 +227,7 @@ void ServerBrowser::State::rank_shown() {
   read_choices();
   const net::ServerFilter filter = shown_filter(*this);
   net::server_list_view(list, filter, effective_keys(), rows);
+  drop_marked(rows);
   if (own.column == 0) found_order(list, rows);
   hidden_count = std::max(0, answered_rows(*this) - static_cast<int>(rows.size()));
   const int last = static_cast<int>(rows.size()) - 1;
@@ -278,7 +279,7 @@ std::string sort_text(const ServerBrowser::State& st) {
 }  // namespace
 
 namespace {
-std::string filters_text(const ServerBrowser::State& st) {
+std::string filters_text(const ServerBrowser& page, const ServerBrowser::State& st) {
   std::vector<std::string> said;
   if (st.k.hide.full && st.k.hide.empty)
     said.emplace_back("NOT FULL OR EMPTY");
@@ -291,6 +292,8 @@ std::string filters_text(const ServerBrowser::State& st) {
   if (!st.k.hide.mode.empty()) said.push_back(capitals(st.k.hide.mode) + " ONLY");
   if (bound(st) > 0) said.push_back("PING UNDER " + std::to_string(bound(st)));
   if (!st.rules.empty()) said.emplace_back("INFO FILTER");
+  for (int i = 0; i < static_cast<int>(page.filters().size()); ++i)
+    if (const std::string on = page.filter_words(i); !on.empty()) said.push_back(capitals(on));
   std::string out;
   for (const std::string& s : said) out += (out.empty() ? "" : ", ") + s;
   return out;
@@ -385,6 +388,7 @@ bool BrowserInput::*button_key(Press p) {
     case Press::ping:
       return &BrowserInput::ping;
     case Press::door:
+    case Press::filter:
       return nullptr;
   }
   return nullptr;
@@ -403,7 +407,10 @@ bool press_buttons(ServerBrowser::State& st, BrowserInput& in) {
       st.door = b.door;
       return true;
     }
-    in.*button_key(b.press) = true;
+    if (b.press == Press::filter)
+      in.filter = b.filter;
+    else
+      in.*button_key(b.press) = true;
   }
   return false;
 }
@@ -412,7 +419,7 @@ bool press_buttons(ServerBrowser::State& st, BrowserInput& in) {
 // The filter and sort keys; true when one acted (the rows are built again round the server).
 namespace {
 bool press_list_keys(ServerBrowser::State& st, const BrowserInput& in) {
-  const bool filters = in.full || in.empty || in.mode || in.ping;
+  const bool filters = in.full || in.empty || in.mode || in.ping || in.filter >= 0;
   const bool order_keys = in.left || in.right || in.flip;
   if (!filters && !order_keys) return false;
   const int at = st.pick_entry();
@@ -422,6 +429,7 @@ bool press_list_keys(ServerBrowser::State& st, const BrowserInput& in) {
   if (in.empty) st.put("sb_hideempty", st.k.hide.empty ? "0" : "1");
   if (in.mode) next_mode(st);
   if (in.ping) next_ping(st);
+  st.step_filter(in.filter);
   if (in.flip) flip_sort(st);
   if (!in.flip && (in.left || in.right)) step_sort(st, in.right ? 1 : -1);
   st.rank_shown();
@@ -509,7 +517,7 @@ const net::ServerList& ServerBrowser::list() const { return st_->list; }
 const std::vector<int>& ServerBrowser::rows() const { return st_->rows; }
 int ServerBrowser::selected() const { return st_->pick; }
 std::string ServerBrowser::sort_words() const { return sort_text(*st_); }
-std::string ServerBrowser::filter_label() const { return filters_text(*st_); }
+std::string ServerBrowser::filter_label() const { return filters_text(*this, *st_); }
 int ServerBrowser::hidden() const { return st_->hidden_count; }
 std::string ServerBrowser::note() const {
   return st_->note.empty() ? st_->filter_fault : st_->note;

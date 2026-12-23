@@ -379,7 +379,9 @@ bool wave_comes(const RtcwGameRules& r, int32_t team) {
 }  // namespace
 
 bool rtcw_match_in_limbo(const RtcwGameRules& r, int slot) {
-  return (r.game.clients[size_t(slot)].move_flags & gc::kRtcwFlagLimbo) != 0;
+  // A watcher's state is a copy of the one it follows, the mark of its waiting with it.
+  return fights(r.seats[size_t(slot)].team) &&
+         (r.game.clients[size_t(slot)].move_flags & gc::kRtcwFlagLimbo) != 0;
 }
 
 int rtcw_match_who(const RtcwGameRules& r, std::string_view word, std::string& why) {

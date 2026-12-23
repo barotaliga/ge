@@ -187,8 +187,9 @@ void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& vie
   gr::fog_uniforms(f.area_fog, f.staged);
 }
 
-// How many times the display brightens a 46 map's frame, which its fogs' colours are before.
-float fog_brightening(const WorldDraw& f) {
+// How many times the display brightens a 46 map's frame, which its fogs' colours are before and
+// its white lightmap shows as.
+float frame_brightening(const WorldDraw& f) {
   return float(1 << std::clamp(f.picture->q3fx.bright_bits, 0, 2));
 }
 
@@ -208,7 +209,7 @@ float sky_away(const WorldDraw& f, const gr::FrameView& view, const FxFrame& fx)
 gr::FlatFog world_fog(const WorldDraw& f, const gr::FrameView& view, const FxFrame& fx) {
   const bool typed = f.picture->fog_serial != f.made.fog_serial;
   if (!typed && fx.distance_fog != nullptr && fx.distance_fog->air.on())
-    return ba::flat_distance_fog(*fx.distance_fog, fog_brightening(f), sky_away(f, view, fx));
+    return ba::flat_distance_fog(*fx.distance_fog, frame_brightening(f), sky_away(f, view, fx));
   if (!f.picture->ce.fog) return {};  // r_fog 0: clear air
   ge::brush::MapFog fog = f.fog;
   if (typed) ge::brush::parse_fog(f.picture->fog, &fog);
@@ -317,6 +318,7 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
   }
   eye.swaps = materials_swaps(*f.materials, fx.material_swaps);
   if (fx.distance_fog != nullptr) eye.distance = *fx.distance_fog;
+  eye.unlit = fx.unlit;
   classic_view_switches(f, eye);
   prepare_materials_classic(d, *f.materials, f.scene.map, eye, gamma, &fx, placed);
   say_overdraw(f, view.time_s);
@@ -420,6 +422,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         o.sky_colour[k] = ge::brush::srgb_encode(c.back[k] * (1 - c.cover) + c.cloud[k] * c.cover);
     }
   }
+  // Quake II's renderers drew the sky last, behind all the map's visibility let through.
+  o.sky_behind = f.has_map && f.scene.map.family == ge::brush::Family::v38;
   // r_colored_lights: the light's colour, or every light grey (the lightmaps here, the moment's
   // lights below).
   const bool coloured = !f.has_map || look::lights_coloured(*f.picture, f.scene.map.family);
@@ -542,7 +546,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   }
   gr::fill_uniforms(f.staged, view, f.w, f.h, o.reflections > 0 || upscale ? &f.history : nullptr,
                     smooth ? jitter : nullptr);
-  prepare_area_fog(d, f, view, o.mode == ba::Mode::v2, o.own_light);
+  o.unlit = fx.unlit && f.materials ? static_cast<double>(frame_brightening(f)) : 0;
+  prepare_area_fog(d, f, view, o.mode == ba::Mode::v2 && o.unlit <= 0, o.own_light);
   d.queue.WriteBuffer(f.uniforms, 0, &f.staged, sizeof f.staged);
   gr::prepare_sky(f.skypass, view);
   // The moment's lights: a gun's flash strong enough to light the room in the modern look, and
@@ -576,6 +581,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     over_eye.no_sun = f.picture && !f.picture->q3fx.draw_sun;
     if (f.materials) over_eye.swaps = materials_swaps(*f.materials, fx.material_swaps);
     if (fx.distance_fog != nullptr) over_eye.distance = *fx.distance_fog;
+    over_eye.unlit = fx.unlit;
     if (f.materials) {
       const std::span<const effects::Light> more =
           begin_materials_over(*f.materials, f.scene.map, over_eye, &fx);
@@ -598,8 +604,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         l.colour[0] = l.colour[1] = l.colour[2] = y;
       }
     moving = lit.first(moved);  // the accents after them are the walls' own
-    ba::set_dynamic_lights(
-        f.bsp, f.picture && f.picture->flash_blend ? std::span<const effects::Light>() : lit);
+    ba::set_dynamic_lights(f.bsp, o.unlit > 0 || (f.picture && f.picture->flash_blend)
+                                      ? std::span<const effects::Light>()
+                                      : lit);
     for (size_t k = 0; k < fx.light_styles.size();
          k++)  // the server's flicker, pulses and switches
       if (f.bsp.light_styles[k] != fx.light_styles[k])
@@ -637,8 +644,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     if (f.materials) {
       // The game's scene behind the sky, in the scene's own fog.
       prepare_materials_behind(d, *f.materials, {f.layout, f.skypass, f.bsp, f.w, f.h}, f.staged,
-                               fx.distance_fog, fog_brightening(f), f.bsp.sky_shown && !o.no_world,
-                               sky_away(f, view, fx));
+                               fx.distance_fog, frame_brightening(f),
+                               f.bsp.sky_shown && !o.no_world, sky_away(f, view, fx));
       prepare_materials_over(d, *f.materials, f.scene.map, over_eye, f.staged, o.brightness,
                              f.area_fog_made ? &f.area_fog.volume_view : nullptr);
     }
@@ -1077,16 +1084,18 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // Nor in a room that shows none of its sky faces: these passes would each cross the whole
     // picture to fill nothing.
     const bool sky_shown = !f.has_map || f.bsp.sky_shown;
-    // The map's cloud from the skies' medium stop up (none to fill under the pack's own sky).
-    const bool clouds = f.picture->ce.clouds && (f.own_sky || look::cloud_at(f.stops.skies));
+    // The map's cloud from the skies' medium stop up, and none over the pack's own sky, which the
+    // classic looks draw whatever the stop says: a low cloud hangs nearer than that sky does.
+    const bool packs_sky = o.mode != ba::Mode::v2 || o.pack_sky;
+    const bool clouds =
+        f.picture->ce.clouds && (f.own_sky || (!packs_sky && look::cloud_at(f.stops.skies)));
     if (!sky_shown) {
       for (const char* pass : {"far_land", "sky", "clouds", "bsp.veil"})
         f.rec.compute(e, pass).End();
       // Its cloud is made ready in slices meanwhile, in a map with sky faces to show it: made whole
       // on the frame they come into view, it was a hitch of tens of milliseconds.
       if (clouds && !map_sky && !o.no_world && f.bsp.range[ba::kSky][1] > 0)
-        (void)0;  // TMP gr::encode_clouds_ahead(f.clouds, f.pipelines, f.rec, e, f.frame, view,
-                  // f.staged);
+        gr::encode_clouds_ahead(f.clouds, f.pipelines, f.rec, e, f.frame, view, f.staged);
     } else if (!map_sky && !o.no_world) {  // r_drawworld 0: no sky
       gr::encode_far_land(f.far, f.pipelines, f.rec, e, f.targets, f.frame, false);
       gr::encode_sky(f.skypass, f.pipelines, f.rec, e, f.targets, f.frame);
