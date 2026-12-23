@@ -166,9 +166,6 @@ constexpr ModSetting kModSettings[] = {
      "0: the default; N: as the program reads it", con::CvarKind::number, false, true},
     {"saved4", "0", "A Quake program's setting kept in the config.",
      "0: the default; N: as the program reads it", con::CvarKind::number, false, true},
-    {"sv_flamethrower", "0",
-     "Whether the lightning gun's slot holds a flamethrower instead, from the next map on.",
-     "0: the lightning gun (the default); 1: a flamethrower", con::CvarKind::number, false},
     // Midair (games/shooters_edge/q1/server/rules_common_midair.cpp; a loaded mod may read its
     // own).
     {"k_midair", "0", "Whether rockets count only on a player in the air, in deathmatch.",

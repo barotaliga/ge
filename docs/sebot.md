@@ -99,6 +99,13 @@ and the kits (the dependency runs one way).
 - **The clock** is the client's own. Every timer is a difference, so the server's clock is never
   read.
 
+**The map is learned beside the tick.** The nav of a big map takes up to a minute to build, and a
+client that sends nothing for that long is dropped. So the program builds it on a thread of its own
+(`squad/nav_job.hpp`, `BotTeamConfig::nav_beside`): the bots join, keep their connections alive and
+stand until it is ready ("bots: learning <map>"). A map change, a time limit or a stop ends the
+build at its next node (`NavSettings::stop`). Labs and tests build it inside the tick, so a run
+repeats.
+
 ## Brains and talk
 
 One `sebot` process is one squad. Its bots talk to each other in two ways:

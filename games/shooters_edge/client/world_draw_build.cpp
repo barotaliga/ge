@@ -376,9 +376,11 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   f->listed = read->listed;
   f->fog = ge::brush::map_fog(f->scene.map);
   look::map_liquid_alphas(f->scene.map, f->liquid_alpha);
+  f->own = read->own;
+  f->classic = read->classic;
   f->sky = read->sky;
   f->night = read->night;
-  f->dark = read->dark;
+  f->sky_rows = read->sky_rows;
   f->water_lit = read->water_lit;
   f->top_y = read->top_y;
   f->format = format;

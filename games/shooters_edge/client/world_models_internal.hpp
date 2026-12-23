@@ -52,7 +52,7 @@ namespace ba = ge::brush::app;
 
 namespace detail::world_models {
 
-// ITEMS OF OUR OWN (world_models_items.cpp, r_item_models). `item` as a morph model standing `at`
+// ITEMS OF OUR OWN (world_models_items.cpp, `cr_items se`). `item` as a morph model standing `at`
 // (map units) from where the game places its own.
 gr::MorphModel own_item_morph(const ge::classic::OwnItem& item, const float at[3]);
 // The game's file `path` made a kind drawn by `set`'s items: a model a skin added to `morphs`, and

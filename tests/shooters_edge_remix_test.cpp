@@ -504,6 +504,12 @@ TEST(every_classic_game_installed_lends_the_others_its_maps_and_parts) {
   for (const auto& [name, value] : cl::own_server_remix(r))
     CHECK_MSG(value.empty() || value == "0" || name == "cr_expansions", name);
   CHECK(cl::own_server_remix(r).size() == 5);
+#if SE_BUILT_Q3
+  // Ours need no other game, and a mod's rules or an off switch are the caller's to weigh.
+  r.ours = pf::own_remix("q3");
+  CHECK(cl::own_server_remix(r)[0] == std::make_pair(std::string("sv_wear"), std::string("se")));
+  r.ours = nullptr;
+#endif
 #if SE_REMIX_Q1_Q3
   r.state = on;
   r.arms = pf::remix_arms("q3", "q1");

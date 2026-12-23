@@ -15,4 +15,4 @@ Written from the clean room's answers (`docs/clean-room/thinning-shades-ripples/
 itself: a game that never calls them draws as it did.
 
 **Split off, since each needs a session of another licence.** Return to Castle Wolfenstein's move onto
-this is M77fw (GPL-3.0-or-later). The older games' use of it is M77fx (GPL-2.0-or-later).
+this is M77fw (GPL-3.0-or-later). The older games do not take it (M77fx).

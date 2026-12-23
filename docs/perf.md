@@ -108,6 +108,13 @@ rounds of each build in turn, every round the same to 0.1 ms.
 
 What is left at noon: the domes' march 0.6 ms, the sky 0.4, the layers lit 0.2, the shafts 0.1.
 
+Painted skies, `labs sky-paint --bench=120 --sides=none --types=all` on the same machine at 1920 x
+1080: the whole frame's GPU ms, medians of three rounds of each build in turn.
+
+| Change | blaze, a lit town | blaze | embers | moss | storm | gold | starfield | Where |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Worked out from the front back: no cloud read under land or behind a thick sheet, none coloured where its cover is nothing, the curl and the first four octaves read once for the shape and its relief | 4.11 → 2.04 | 3.01 → 1.52 | 2.09 → 1.19 | 2.05 → 1.60 | 1.59 → 1.23 | 1.55 → 1.30 | 0.42 → 0.44 | `render/sky_paint.wgsl` |
+
 ## Shooter's Edge's world frame
 
 Measured with `build/release/labs se-timedemo --basedir=<the shareware game> --demo=demo1
@@ -1255,6 +1262,12 @@ machine, 1280x720, `r_quality 5`, two rounds of each build in turn:
 | The field's steps, a frame on average | 0.240, 0.238 ms | 0.036, 0.037 ms |
 
 Three stills of e1m1's pools are the same to the bit.
+
+What the slime still costs in demo2 is mostly those steps, and mostly the timed demo's own: played at
+the wall clock's pace at some 500 frames a second they cost nothing that shows, and drawing the slime
+about 0.11 ms a frame (497 frames a second against 527 with `r_slime 0`). That GPU runs the steps
+beside the walls and bills the walls' pass for part of them, so judge the slime by frames a second with
+`r_slime` 1 against 0, never by one pass's row.
 
 The things round the pools are measured each frame on the CPU: a figure within 3 m of a surface has its
 box and its pieces taken off its posed points (`client/figure_boxes.cpp`), for the water's rings and the

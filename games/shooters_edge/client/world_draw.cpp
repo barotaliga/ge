@@ -139,15 +139,29 @@ constexpr float kDayWhites = 0.8f, kNightWhites = 0.05f;
 // demo's jump): TAA-U's history starts over, m.
 constexpr double kCutM = 3.0;
 
+// THE LOOK THE WORLD IS DRAWN IN. A 46 map is read for one look. One read for the modern look has
+// no classic picture to show (its materials' stages were never made): it stays in the modern look
+// until the window has made it again (`world_reload_due`). One another game plays has no classic
+// picture to wait for, and is drawn in either look.
+look::Look world_look(const WorldDraw& f) {
+  const bool waits = f.materials && materials_map(*f.materials) &&
+                     !materials_classic(*f.materials) &&
+                     look::look_of(f.made) != look::Look::classic;
+  return waits ? look::Look::modern : look::look_of(*f.picture);
+}
+
 // The map's own sky (its pick) at the picture's sv_hour (the map's own at -1), its clouds on
-// sv_wind and sv_wind_dir when they are set, dressed on `view`;
-// the title dresses its own.
+// sv_wind and sv_wind_dir when they are set, dressed on `view`; with r_skies off the light is the
+// one the map's own sky picture always had. The title dresses its own.
 ba::SkyPick dress_world_sky(const WorldDraw& f, gr::FrameView& view) {
-  // At the map's own hour (-1) a dark sky texture is the map's night, a bright one its day.
-  ba::SkyPick sky = f.dark ? f.night : f.sky;
-  if (f.picture->air.hour >= 0) ba::at_hour(sky, f.night, f.picture->air.hour);
+  const bool own_hour = f.picture->air.hour < 0;
+  const bool classic = world_look(f) == look::Look::classic || !f.picture->ce.skies;
+  ba::SkyPick sky = !own_hour ? f.sky : classic ? f.classic : f.own;
+  if (!own_hour) ba::at_hour(sky, f.night, f.picture->air.hour);
   ba::air_over_sky(f.picture->air, sky);  // sv_wind and sv_wind_dir aloft, when set
-  if (!f.own_sky) ba::dress_sky(view, sky, f.top_y, view.time_s);
+  if (f.own_sky) return sky;
+  ba::dress_sky(view, sky, f.top_y, view.time_s);
+  if (sky.type != "void") view.traffic.flights = f.picture->airliners;
   return sky;
 }
 
@@ -160,14 +174,14 @@ ba::SkyPick dress_world_sky(const WorldDraw& f, gr::FrameView& view) {
 // its fog brushes (a 46 map's, read with its materials) and the haze over its lava and slime, read
 // on the first frame that draws them, then the volumes in reach of the eye each frame. The modern
 // look's alone: elsewhere none is in reach and no pixel reads the volume.
-void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view, bool modern) {
+void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view, bool modern,
+                      double gain) {
   if (!f.area_fog_made) return;
   const bool on = modern && f.has_map && f.picture->ce.fog_areas;
   // The hazes over lava and slime belong to those liquids' looks (r_lava, r_slime): read again
   // when either switch turns.
   const int liquids = (f.picture->ce.lava ? 1 : 0) | (f.picture->ce.slime ? 2 : 0);
   // Their own light goes by the hour, as the liquids' does (its day's, read again when it turns).
-  const double gain = ba::own_light_gain(view);
   const bool turned = std::abs(gain - f.area_fog_gain) > 0.05 * f.area_fog_gain;
   if (on && (!f.area_fog_read || liquids != f.area_fog_liquids || turned)) {
     ba::FogRows rows;
@@ -396,14 +410,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                      const shooters_edge::view::HandFrame* held, double dt,
                      const ge::ui::DrawList& overlay, const wgpu::TextureView& target) {
   GE_ZONE("world");
-  // A 46 map is read for one look. One read for the modern look has no classic picture to show
-  // (its materials' stages were never made): it stays in the modern look until the window has
-  // made it again (`world_reload_due`), as one read for the classic picture stays in that below.
-  // One another game plays has no classic picture to wait for, and is drawn in either look.
-  const bool waits = f.materials && materials_map(*f.materials) &&
-                     !materials_classic(*f.materials) &&
-                     look::look_of(f.made) != look::Look::classic;
-  const look::Look lk = waits ? look::Look::modern : look::look_of(*f.picture);
+  const look::Look lk = world_look(f);
   const int p = lk == look::Look::classic ? 0 : 1;
   f.stops = look::custom_stops(*f.picture);
   f.on = f.picture->ce;
@@ -442,14 +449,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     f.open_sky = sky.night ? kNightWhites : f.has_map && ba::no_air(f.sky) ? 0 : kDayWhites;
   view.altitude_m = 100;
   view.flat_fog = world_fog(f, view, fx);
-  if (!f.own_sky) {  // a map's cloud seen through its sky faces: every pixel, every frame
-  }
   ba::Options o = look::world_options(lk, {}, *f.picture, f.stops);
-  // A sky with no air (a space map's): the map's own sky pictures through its sky faces in the
-  // modern look too, its stars and planets where the map has them and as bright as it has them.
-  // A 46 map's sky is its materials' in either look.
-  if (f.has_map && !f.own_sky && ba::no_air(f.sky) && f.scene.map.family != ge::brush::Family::v46)
-    o.pack_sky = true;
+  // A 46 map whose game keeps a table of skies stands under ours while r_skies is on.
+  if (f.materials) materials_engine_sky(*f.materials, f.sky_rows && !o.pack_sky);
   // A 46 map's own sky is its materials', played over the frame where its surfaces left the depth
   // clear: its sky faces are left clear for it whatever r_skies says, never drawn as the sky's
   // bare picture with the layers played over that.
@@ -517,6 +519,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   if (f.scene.map.family == ge::brush::Family::v46) o.liquid_alpha[3] = kFieldGlowAlpha;
   o.sky_light = sky.sky_light;
   o.sky_seen = sky.sky_seen;
+  o.own_light = ba::own_light_gain(sky, view);
   for (int k = 0; k < 3; ++k) o.sky_tint[k] = sky.tint[k];
   // The switches on the options, before the uniforms take the view.
   if (f.extras_later && (o.mode == ba::Mode::v2 || !fx.fires.empty())) make_extras_late(d, f);
@@ -589,7 +592,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                     o.reflections > 0 || o.motion_read ? &f.history : nullptr,
                     smooth ? jitter : nullptr);
   o.unlit = fx.unlit && f.materials ? static_cast<double>(frame_brightening(f)) : 0;
-  prepare_area_fog(d, f, view, o.mode == ba::Mode::v2 && o.unlit <= 0);
+  prepare_area_fog(d, f, view, o.mode == ba::Mode::v2 && o.unlit <= 0, o.own_light);
   d.queue.WriteBuffer(f.uniforms, 0, &f.staged, sizeof f.staged);
   gr::prepare_sky(f.skypass, view);
   // The moment's lights: a gun's flash strong enough to light the room in the modern look, and
@@ -1156,16 +1159,22 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // Nor in a room that shows none of its sky faces: these passes would each cross the whole
     // picture to fill nothing.
     const bool sky_shown = !f.has_map || f.bsp.sky_shown;
+    // The map's cloud from the skies' medium stop up, and none over the pack's own sky, which the
+    // classic looks draw whatever the stop says: a low cloud hangs nearer than that sky does.
+    const bool packs_sky = o.mode != ba::Mode::v2 || o.pack_sky;
+    const bool clouds =
+        f.picture->ce.clouds && (f.own_sky || (!packs_sky && look::cloud_at(f.stops.skies)));
     if (!sky_shown) {
       for (const char* pass : {"far_land", "sky", "clouds", "bsp.veil"})
         f.rec.compute(e, pass).End();
+      // Its cloud is made ready in slices meanwhile, in a map with sky faces to show it: made whole
+      // on the frame they come into view, it was a hitch of tens of milliseconds.
+      if (clouds && !map_sky && !o.no_world && f.bsp.range[ba::kSky][1] > 0)
+        gr::encode_clouds_ahead(f.clouds, f.pipelines, f.rec, e, f.frame, view, f.staged);
     } else if (!map_sky && !o.no_world) {  // r_drawworld 0: no sky
       gr::encode_far_land(f.far, f.pipelines, f.rec, e, f.targets, f.frame, false);
       gr::encode_sky(f.skypass, f.pipelines, f.rec, e, f.targets, f.frame);
-      // The map's cloud from the skies' medium stop up, and none over the pack's own sky, which the
-      // classic looks draw whatever the stop says: a low cloud hangs nearer than that sky does.
-      const bool packs_sky = o.mode != ba::Mode::v2 || o.pack_sky;
-      if (f.picture->ce.clouds && (f.own_sky || (!packs_sky && look::cloud_at(f.stops.skies))))
+      if (clouds)
         gr::encode_clouds(f.clouds, f.pipelines, f.rec, e, f.targets, f.frame, view, f.staged);
       if (f.has_map) ba::encode_bsp_veil(f.bsp, f.pipelines, f.rec, e, f.targets);
     }

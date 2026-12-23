@@ -111,7 +111,8 @@ const ge::brush::MaterialBook& materials_book(const MaterialsRead& r);
 // null: none), read here with the `figures` the match shows and the `models` its frames number.
 // `skins` (r_models_upscale): the enhanced cache whose model pictures (`cached_skin`) stand in
 // for the pack's wherever a material names one; null or empty: the pack's own. `own_items`: armour
-// and health of our own in the game's places (ThingsRead::own_items).
+// and health of our own in the game's places, `own_weapons`: our weapons and ammunition
+// (ThingsRead).
 // r_fog_areas in the modern look, before read_materials_scene: the map's fog brushes become the
 // frame's area fog (`materials_brush_fogs`) and the played-over scene lays none of its own.
 void materials_area_fogs(MaterialsRead& r, bool on);
@@ -122,7 +123,8 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const ge::b
                           std::span<const std::string> figures = {},
                           std::span<const std::string> models = {},
                           const std::filesystem::path* skins = nullptr,
-                          const ge::classic::OwnItems* own_items = nullptr);
+                          const ge::classic::OwnItems* own_items = nullptr,
+                          const ge::classic::OwnWeapons* own_weapons = nullptr);
 
 // THE GPU'S HALF.
 struct WorldMaterials;
@@ -170,6 +172,7 @@ bool materials_stood_in(const WorldMaterials& w);
 ThingsMuzzle materials_own_muzzle(const WorldMaterials& w);
 // The muzzle a held beam leaves, as the things last drew it (WorldThings::beam_muzzle).
 bool materials_beam_muzzle(const WorldMaterials& w, int entity, float at[3]);
+void materials_engine_sky(WorldMaterials& w, bool on);  // this frame's sky is the engine's
 bool materials_own_sky(const WorldMaterials& w);  // the map's own sky is played: no engine sky
 // The same, known once read_materials_scene has read the map (the far land waits on it).
 bool materials_read_own_sky(const MaterialsRead& r);

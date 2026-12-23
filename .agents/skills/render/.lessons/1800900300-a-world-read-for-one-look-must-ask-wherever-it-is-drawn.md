@@ -36,8 +36,8 @@ window's own).
 family, but a 46 map's own sky is played by the over pass on faces the frame leaves clear. With
 `r_skies` off the frame drew the sky's bare picture there and the layers blended over it
 (yellow on q3dm6). When a family draws a thing by its own pass, the shared option that would
-draw it too is turned off for that family in `draw_world`, and a lab flips the switch and holds
-the frame the same (`skies-off`).
+draw it too is turned off for that family in `draw_world` (`materials_engine_sky`), and a lab flips the switch
+and back and holds the frame the same (`skies-back`).
 
 **How to tell a stale world from a filter bug:** stair-stepped EDGES of geometry mean the frame
 is drawn small (`r_scale`), not that texels are unfiltered; two pictures at different quality

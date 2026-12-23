@@ -156,6 +156,7 @@ struct WorldMaterials {
   std::unique_ptr<ba::BspPortal> portal;                // the modern frame's view through a portal
   std::unique_ptr<ba::SkyBehind> behind;                // the modern frame's, under its own sky
   bool made_over = false;
+  bool engine_sky = false;  // the modern frame's sky is the engine's this frame, not the map's
   bool looks_through = false;
   // The modern frame between its two halves (begin_materials_over, prepare_materials_over).
   bool begun = false;
@@ -268,7 +269,8 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
                           ba::SkyPick& sky, std::string& error, MakeThings make_things,
                           std::span<const std::string> figures, std::span<const std::string> models,
                           const std::filesystem::path* skins,
-                          const ge::classic::OwnItems* own_items) {
+                          const ge::classic::OwnItems* own_items,
+                          const ge::classic::OwnWeapons* own_weapons) {
   const ba::PictureSource source = [&files, skins](std::string_view name, ge::assets::Image* out) {
     if (name.ends_with(".roq") || name.ends_with(".RoQ")) return film_first_frame(files, name, out);
     std::optional<ge::assets::Image> img = cc::open_picture(files, name);
@@ -295,6 +297,7 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
     read.figures = figures;
     read.models = models;
     read.own_items = own_items;
+    read.own_weapons = own_weapons;
     r.things = make_things(read);
   };
   if (r.things_only) {
@@ -491,7 +494,10 @@ bool materials_beam_muzzle(const WorldMaterials& w, int entity, float at[3]) {
   return w.read->things != nullptr && w.read->things->beam_muzzle(entity, at);
 }
 
-bool materials_own_sky(const WorldMaterials& w) { return materials_read_own_sky(*w.read); }
+void materials_engine_sky(WorldMaterials& w, bool on) { w.engine_sky = on; }
+bool materials_own_sky(const WorldMaterials& w) {
+  return !w.engine_sky && materials_read_own_sky(*w.read);
+}
 bool materials_read_own_sky(const MaterialsRead& r) { return !r.classic && r.own_sky; }
 
 std::span<const ba::PlacedModel> materials_rest(const WorldMaterials& w) { return w.read->models; }
@@ -693,6 +699,7 @@ void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const br
   from.sight = &map;
   from.portals = r.portals;
   from.meshes = w.over_meshes;
+  from.no_sky = w.engine_sky;
   if (w.looks_through) {
     float view_proj[16], inverse[16], at[3], plane[4];
     ba::portal_frame(staged, from, w.through, view_proj, inverse, at, plane);

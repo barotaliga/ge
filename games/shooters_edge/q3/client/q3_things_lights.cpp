@@ -54,7 +54,6 @@ bool Q3Things::read(const ThingsRead& r) {
   const std::span<const gc::Q3Item> table = gc::q3_items(true);
   items_.resize(table.size());
   item_read_.assign(table.size(), {false, false});
-  item_own_.assign(table.size(), false);
   icons_.assign(table.size(), -1);
   banners_.assign(table.size(), -1);
   const auto read_item = [&](size_t row) {
@@ -69,11 +68,7 @@ bool Q3Things::read(const ThingsRead& r) {
                           : icons_[row];
     for (size_t m = 0; m < 2; ++m) {
       if (item_read_[row][m] || table[row].models[m].empty()) continue;
-      // One of ours in its place stands alone: no globe, no ring (r_item_models).
-      if (m == 1 && item_own_[row]) continue;
-      item_own_[row] = m == 0 && q3_read_own_item(r, table[row].models[0], 0, items_[row][0]);
-      item_read_[row][m] =
-          item_own_[row] || q3_read_thing(r, std::string(table[row].models[m]), items_[row][m]);
+      item_read_[row][m] = q3_read_thing(r, std::string(table[row].models[m]), items_[row][m]);
       if (!item_read_[row][m]) continue;
       Size both = q3_size_of(items_[row][0].model);
       both += q3_size_of(items_[row][1].model);
@@ -349,12 +344,12 @@ void Q3Things::add_held(const ThingsFrame& f, const Q3SceneFigure& fig,
     held.model = &worn->held.model;
     held.look = &worn->held.look;
     held.place = grip;
-    for (size_t a = 0; a < 3; ++a) {
+    for (size_t a = 0; a < 3 && !worn->gripped; ++a) {
       const float middle = (rest.min[a] + rest.max[a]) * 0.5f;
       for (size_t k = 0; k < 3; ++k) held.place.origin[k] -= grip.axis[a][k] * middle;
     }
     add(held);
-    const float reach = (rest.max[0] - rest.min[0]) * 0.5f;
+    const float reach = worn->gripped ? rest.max[0] : (rest.max[0] - rest.min[0]) * 0.5f;
     const Vec3f at = Vec3f{grip.origin[0], grip.origin[1], grip.origin[2]} +
                      Vec3f{grip.axis[0][0], grip.axis[0][1], grip.axis[0][2]} * reach;
     if (!fig.own) effects_.muzzle(fig.client, {at.x, at.y, at.z});
@@ -430,6 +425,15 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
     // The weapon hidden: a bolt starts a little under the eye instead.
     const Vec3f under = at_eye - view.up * kHiddenBoltDrop;
     effects_.muzzle(fig.client, {under.x, under.y, under.z});
+    return;
+  }
+  // One of ours in the slot is the window's own hand's to draw (client/own_held.hpp): here only
+  // where its shots leave it.
+  if (const Q3WornArm* ours = worn_arm(fig.weapon);
+      ours != nullptr && ours->gripped && ours->has_held) {
+    const Vec3f tip = at_eye + view.forward * kOwnMuzzle[0] + view.right * kOwnMuzzle[1] +
+                      view.up * kOwnMuzzle[2] + gun_shift_;
+    effects_.muzzle(fig.client, {tip.x, tip.y, tip.z});
     return;
   }
   // Another game's weapon in the slot: its own view model at the eye, as its own game draws it.

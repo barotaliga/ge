@@ -575,6 +575,33 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
       &picture.water_pace));
   ge::classic::classic_mode(
       bind(cv,
+           {.name = "r_skies_pick",
+            .flags = gc::kArchive,
+            .help = "The sky over the map in the modern look: the hour, the clouds and the air.",
+            .kind = gc::CvarKind::text,
+            .values = "auto: the one chosen for the map (the default); fair, gold, sunset, dusk, "
+                      "blue-hour, moonlit, milky-way, storm or overcast: the Earth's; violet-day, "
+                      "violet-dusk or violet-night: a violet world's; ember, burning, "
+                      "ember-night, furnace or ash: a burning one's; amber, toxic, alien or frost: "
+                      "other worlds'; "
+                      "space: none at all, stars and a nebula",
+            .related = "r_skies"},
+           &picture.skies_pick),
+      "auto");
+  ge::classic::classic_mode(
+      bind(cv,
+           {.name = "r_skies_airliners",
+            .flags = gc::kArchive,
+            .help = "Airliners crossing the modern sky high over the map, with their vapour trails "
+                    "by day and their lights at night.",
+            .min = 0,
+            .max = 12,
+            .values = "0: none (the default); 1..12: that many in the air at once",
+            .related = "r_skies"},
+           &picture.airliners),
+      "0");
+  ge::classic::classic_mode(
+      bind(cv,
            {.name = "r_farland",
             .flags = gc::kArchive,
             .help = "The land round the map seen over its walls from high up.",
@@ -594,18 +621,6 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
             .values = "classic: the game's own (the default), in the skins players choose; warden: "
                       "a battle-worn warrior in plate, in each player's shirt and pants colours"},
            &picture.player_model),
-      "classic");
-  ge::classic::classic_mode(
-      bind(cv,
-           {.name = "r_item_models",
-            .flags = gc::kArchive,
-            .help = "The models armour and health are drawn as where they lie, in every game.",
-            .kind = gc::CvarKind::text,
-            .values = "classic: the game's own (the default); vitals: worn steel, leather and "
-                      "ember-lit glass, made for Shooter's Edge. What a pickup gives stays the "
-                      "game's",
-            .related = "r_player_model"},
-           &picture.item_models),
       "classic");
   bind(cv,
        {.name = "r_skyname",

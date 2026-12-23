@@ -84,6 +84,7 @@ struct HeldState {
   bool frames_live = false;
   int last_frame = -1;       // the weapon frame last step (our own set's shots are its changes)
   int own_shots = -1;        // DemoState::own_shots last step (-1: not yet seen)
+  double shot_at = -1;       // DemoState::fired of the player last step (-1: not yet seen)
   int64_t frames_read = -1;  // DemoState::frames last step: its sounds are new only once
   int q2_frame = -1;         // Quake II's hand's frame last step (a shot on passing one)
   bool q2_firing = false;    // and whether it was firing then,

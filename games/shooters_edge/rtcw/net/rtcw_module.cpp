@@ -109,6 +109,7 @@ constexpr NetModule campaign_row() {
   m.server_game = &rtcw_server_game;
   m.server_manual = &rtcw_match_manual;
   m.asks.query = &rtcw_query;
+  m.asks.filters = &rtcw_list_filters;
   m.asks.lan_first = kRtcwPorts[0];
   m.asks.lan_last = kRtcwPorts[1];
   m.asks.master_port = kRtcwMasterPort;

@@ -1,40 +1,43 @@
-// The tester's footwork: what he hangs on, jumps up onto and leaps over, and the edge he stops at.
+// The tester's footwork: the shared feet's keys (kits/shooterbots/way_feet.hpp) fitted to how this
+// game's player moves, the edge he stops at and what hurts before him.
 //
-// Each looks at where he stands and how he moves now, once a command. Those that jump turn `dir`,
-// the way he is to move, and say whether he jumps with this command.
+// What this game asks of a player beyond the shared feet: he takes hold of a ladder only when he
+// looks at its rungs, his next jump goes only `jump_wait_ms` after the last, and in the water the
+// way he looks is the way he swims, so while he looks elsewhere he rises and dives by the jump and
+// crouch keys.
 //
-// ge:summary The tester's footwork: ladders, jumps up, leaps over gaps, the edge of a deep fall
-// ge:keywords rtcw tester ladder jump leap gap edge deep-fall run-up foothold
-// ge:skill shooter bots
+// ge:summary The tester's footwork: the shared feet's keys fitted to the game's move, edges, blades
+// ge:keywords rtcw tester ladder jump leap gap edge deep-fall way_feet way_keys foothold
+// ge:skill shooter bots shooterbots
 // ge:test tests/rtcw_tester_course_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <span>
 
+#include "shooterbots/way_feet.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_tester.hpp"
 
 namespace shooters_edge::server {
 
-inline constexpr float kRtcwLeapDeep = 64;  // a leap so far down needs no run
-inline constexpr float kRtcwBrake = 0.25f;  // of his speed, that he steers against
+// What the feet come to in this game: the way he moves, its length the share of his full speed,
+// the view it wants, and the jump (over 0) and crouch (under 0) keys.
+struct RtcwTesterStride {
+  sh::Vec3f dir, want;
+  int8_t up = 0;
+  bool sprints = false;
+};
+// His next stride along the way he is on.
+RtcwTesterStride rtcw_tester_strides(const RtcwGameRules& r, RtcwTester& t, int32_t slot);
 
 // The way into the face of a ladder he hangs on; no way at all when there is none.
 sh::Vec3f rtcw_tester_ladder(const RtcwGameRules& r, const gc::RtcwPlayerState& ps, int32_t slot);
 
-// Up onto something, `dir` the way he then moves: he slows first, or he is carried past it, but
-// what lies further off he goes at with a little speed. True when he jumps now; a key still held
-// from the last jump gives no other.
-bool rtcw_tester_springs(const RtcwGameRules& r, int32_t slot, sh::Vec3f to, sh::Vec3f& dir);
-
-// Whether a step along `dir`, or on the way he already moves, takes him over a fall that hurts.
+// Whether a step along `dir`, or on the way he already moves, takes him over a fall that hurts;
+// `next` the place he goes to, when there is one.
 bool rtcw_tester_deep_ahead(const RtcwGameRules& r, const gc::RtcwPlayerState& ps, int32_t slot,
-                            sh::Vec3f dir, const RtcwWayPoint* next);
-
-// Over the gap before him to `next`, `dir` the way he then moves: back for a run unless he already
-// has one straight at it, then on in a line and off the edge. True when he jumps now.
-bool rtcw_tester_leaps(const RtcwGameRules& r, RtcwTester& t, int32_t slot,
-                       const RtcwWayPoint& next, sh::Vec3f& dir);
+                            sh::Vec3f dir, const sh::Vec3f* next);
 
 // Whether a place on his way just before him hurts now or did a moment ago (a blade that swings
 // through it, a press that comes down on it), and he is not in it yet: he waits till it is still.

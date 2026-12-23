@@ -605,7 +605,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
         },
         out.morph);
   };
-  std::vector<uint32_t> item_pictures;  // r_item_models' pictures, each listed when first worn
+  std::vector<uint32_t> item_pictures;  // our own items' pictures, each listed when first worn
   // The game's materials, read the first time a name is one (a glow shot's).
   std::optional<ge::classic::content::MaterialSet> book;
   const auto shot_glow = [&](const std::string& name) {

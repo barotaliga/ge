@@ -384,11 +384,16 @@ void bind_cloud_targets(gpu::Device& device, CloudPass& c, const FrameTargets& t
   c.draw_group = nullptr;
 }
 
+// The layers drawn: none under a painted sky, whose cloud is its own (render/sky_paint.hpp).
+static int layers_of(const FrameView& view) {
+  return view.style.paint.on > 0 ? 0 : std::clamp(view.clouds.count, 0, kCloudLayers);
+}
+
 void encode_clouds(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                    wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                    const wgpu::BindGroup& frame, const FrameView& view,
                    const FrameUniforms& block) {
-  const int count = std::clamp(view.clouds.count, 0, kCloudLayers);
+  const int count = layers_of(view);
   if (count <= 0) {
     rec.idle(encoder, "clouds.march");
     rec.idle(encoder, "clouds.lit");
@@ -489,7 +494,7 @@ void encode_clouds(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorde
 void encode_clouds_ahead(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                          wgpu::CommandEncoder& encoder, const wgpu::BindGroup& frame,
                          const FrameView& view, const FrameUniforms& block) {
-  const int count = std::clamp(view.clouds.count, 0, kCloudLayers);
+  const int count = layers_of(view);
   CloudKeys& k = c.keys;
   if (count <= 0) {
     k = {};
@@ -518,6 +523,11 @@ void encode_clouds_ahead(CloudPass& c, const gpu::PipelineSet& pipelines, FrameR
 void encode_clouds_seen(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                         wgpu::CommandEncoder& encoder, const wgpu::BindGroup& frame,
                         const FrameView& view, const wgpu::Buffer& sky_light) {
+  // A painted sky (render/sky_paint.hpp) keeps the square itself.
+  if (view.style.paint.on > 0) {
+    rec.idle(encoder, "clouds.seen");
+    return;
+  }
   const bool some = view.clouds.count > 0 && c.lit_group;
   const float side[4] = {some ? static_cast<float>(kCloudSeenSide) : 0.0f, 0, 0, 0};
   c.device->queue.WriteBuffer(sky_light, kSkyLightBytes, side, sizeof side);

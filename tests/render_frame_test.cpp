@@ -190,3 +190,14 @@ TEST(stats_sum_their_passes) {
   CHECK(s.draws() == 5);
   CHECK(s.dispatches() == 5);
 }
+
+TEST(the_gpu_span_counts_from_the_first_pass_that_did_work) {
+  ge::render::FrameStats s;
+  s.count = 3;
+  s.passes[0] = {.name = "nothing due", .gpu_ms = 0, .gpu_start_ms = 0};  // unstamped: last frame's
+  s.passes[1] = {.name = "depth", .gpu_ms = 1, .gpu_start_ms = 200, .draws = 2};
+  s.passes[2] = {.name = "world", .gpu_ms = 3, .gpu_start_ms = 201.5, .draws = 9};
+  CHECK(s.gpu_span_ms() == 4.5);
+  s.count = 1;
+  CHECK(std::isnan(s.gpu_span_ms()));
+}

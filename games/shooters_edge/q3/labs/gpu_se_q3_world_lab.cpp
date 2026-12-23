@@ -8,12 +8,12 @@
 //
 // What it measures: with `--orig` (a folder of the game's own frames and the eyes they were
 // taken from, porting/parity/q3-look/shots.sh) each view's classic picture against the game's
-// frame, the share of pixels within 4 levels; without, the map's first player starts in both
-// looks side by side. For each look: how long the world took to make, what the materials drew
-// (runs, the sky's faces, fog passes, a portal's view) and the frame's mean level. Each look's
-// first view is drawn again with the other look asked for (`look-crossed`: the world keeps its
-// own and is asked for again) and, a map with its own sky, with `r_skies` off (`skies-off`: the
-// same sky). `--cvars="r_quality 5"` sets the modern look's picture as the console would.
+// frame, the share of pixels within 4 levels; without, the map's first player starts (or `--eyes`)
+// in both looks side by side. For each look: how long the world took to make, what the materials
+// drew (runs, the sky's faces, fog passes, a portal's view) and the frame's mean level. A look's
+// first view is drawn again with the other look asked for (`look-crossed`: the world keeps its own
+// and is asked for again) and, in the modern look, with `r_skies` turned and turned back
+// (`skies-back`: as it was). `--cvars="r_quality 5"` sets the modern picture as the console would.
 //
 // Without `--basedir` it runs on a set built in memory (classic/content/q3_set_fixture.hpp): a
 // map of the sample halls with a scripted flame and a mirror, so it runs anywhere.
@@ -1005,6 +1005,24 @@ void run(gl::Lab& lab) {
              "next: name one of the game's own maps (--map=q3dm1)");
     return;
   }
+  if (!lab.arg("eyes").empty()) {
+    // `--eyes=x,y,z,yaw,pitch;...`: the eye itself, the map's units, pitch > 0 down.
+    std::istringstream each(lab.arg("eyes"));
+    for (std::string one; std::getline(each, one, ';');) {
+      lm::View v;
+      double n[5] = {};
+      if (std::sscanf(one.c_str(), "%lf,%lf,%lf,%lf,%lf", &n[0], &n[1], &n[2], &n[3], &n[4]) < 4) {
+        lab.fail("se-q3-world: --eyes: cannot read " + one, "next: x,y,z,yaw,pitch;...");
+        return;
+      }
+      v.map = map_name;
+      v.id = map_name + "-eye-" + std::to_string(views.size());
+      for (int k = 0; k < 3; ++k) v.eye.eye[k] = float(n[k]);
+      v.eye.yaw = float(n[3]);
+      v.eye.pitch = float(n[4]);
+      views.push_back(std::move(v));
+    }
+  }
   if (views.empty())
     views = lm::starts_of(map->bsp.map, map_name, int(lab.arg_num("views")), kStandingEye);
   // `--pitch`: every view looks this far down (degrees), for the own body below the eye.
@@ -1323,9 +1341,9 @@ void run(gl::Lab& lab) {
               "world_reload_due asks the window for the other (client/reload_watch.hpp). Skill: "
               "render.");
       }
-      // `r_skies` off under a map with its own sky: the sky is the map's materials' either way,
-      // so the frame is the same (the sky's bare picture is never drawn under its layers).
-      if (drawn == 1 && l == &kLooks[1] && cl::world_materials_stats(*world).own_sky) {
+      // `r_skies` turned under a map with a sky of its own: on, the engine's sky stands behind the
+      // sky faces; off, the map's materials play theirs; and back again is the frame it was.
+      if (drawn == 1 && l == &kLooks[1] && !map->bsp.map.surfaces.empty()) {
         // Against a frame drawn just before it, not `ours`: a haze settles over many frames
         // (q3dm15's lava), and that drift is not the setting's.
         const auto after_two = [&] {
@@ -1338,16 +1356,19 @@ void run(gl::Lab& lab) {
         const bool was = std::exchange(picture.ce.skies, !picture.ce.skies);
         const gl::Picture other = after_two();
         picture.ce.skies = was;
+        const gl::Picture back = after_two();
         double kept = 0, loose = 0, off = 0;
         lm::parted(before, other, &kept, &loose, &off);
-        lab.metric(pre + "skies-off.within-4", kept, "%", Det::measured);
+        lab.metric(pre + "skies-turned.within-4", kept, "%", Det::measured);
+        lm::parted(before, back, &kept, &loose, &off);
+        lab.metric(pre + "skies-back.within-4", kept, "%", Det::measured);
         if (kept < 99)
-          lab.fail("se-q3-world: with r_skies turned " + std::string(was ? "off" : "on") +
-                       " only " + ls::fixed(kept, 2) + "% of the frame of " + map_name +
-                       " stayed as it was, though its sky is the map's own",
-                   "draw_world keeps Options::pack_sky off for a 46 map with its own sky "
-                   "(client/world_draw.cpp); the over pass plays it (brush/app/material_over.hpp). "
-                   "Skill: render.");
+          lab.fail("se-q3-world: with r_skies turned " +
+                       std::string(was ? "off and on" : "on and off") + " again only " +
+                       ls::fixed(kept, 2) + "% of the frame of " + map_name + " is as it was",
+                   "draw_world asks for the engine's sky or the map's own each frame "
+                   "(materials_engine_sky, client/world_materials.hpp): nothing of the other may "
+                   "stay. Skill: render.");
       }
       const std::vector<std::pair<std::string, std::string>> inputs = {
           {"map", v.map},
@@ -1478,6 +1499,7 @@ const gl::LabSpec kSpec{
       "male Quake II's"},
      {"orig", "", "a folder of the game's own frames: <name>.png and <name>.json a view"},
      {"views", "2", "without --orig: how many of the map's player starts are drawn from"},
+     {"eyes", "", "eyes to draw from instead: x,y,z,yaw,pitch;... (map units, pitch > 0 down)"},
      {"look", "both", "classic, modern or both"},
      {"cvars", "", "the modern look's cvars, as the console takes them (r_quality 5)"},
      {"viewsize", "100", "the game's cg_viewsize: the view's share of the screen, 30..100"},

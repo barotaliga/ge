@@ -107,7 +107,6 @@
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/shells.hpp"
 #include "shooters_edge/client/signs.hpp"
-#include "shooters_edge/client/thrown_fire.hpp"
 #include "shooters_edge/client/warps.hpp"
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/client/xray.hpp"
@@ -330,7 +329,6 @@ struct FxState {
   std::vector<ge::render::Blast> mains;   // the explosions' main balls, for their light
   std::vector<WetFlash> wet_flashes;      // the flashes of the blasts under water, a moment each
   std::vector<HeldBeam> beams;            // the arc guns' beams, held or fading
-  ThrownFire thrown;                      // the flamethrowers' fire (thrown_fire.hpp)
   // The rounds that drew blood and the explosions of the last kBlowKeepS (ragdolls.hpp): what
   // pushes a body falling limp.
   std::vector<LimpBlow> blows;
@@ -631,7 +629,6 @@ struct FxFrame {
   double apart[4] = {0, 0, 0, 0}, damage[4] = {0, 0, 0, 0};
   std::vector<Placed> models;   // the entities with a model (world_models.hpp)
   std::vector<SignDraw> signs;  // the pictures over players' heads (signs.hpp)
-  int own_entity = 1;           // the player whose eyes these are (FxScene::own), 0 none
   // The blood on each wounded body's skin this frame (r_blood), by entity: its wounds' soaked
   // patches and the runs down from them (render/morph.hpp's MorphBlood).
   std::vector<std::pair<int, ge::render::MorphBlood>> bloodied;
@@ -687,8 +684,10 @@ struct FxFrame {
   // The local player's entity as placed this frame, dead or alive (v_deathcam's: his body, drawn
   // while the death camera rides its head, or the head he became); `has_own` false: none.
   Placed own;
+  int own_entity = 1;  // the player whose eyes these are (FxScene::own), 0 none
   bool has_own = false;
   bool own_dead = false;  // he is dead (the view's own word)
+  bool unlit = false;     // a 46 map without the light laid on it (FrameThings::unlit)
   // v_deathcam rides his head: a game that draws its own figures (Quake III Arena's) draws his
   // limp body from his own eyes, and writes where his head is into `own_head` (null: not asked).
   bool own_body = false;
@@ -707,7 +706,6 @@ struct FxFrame {
   // The fog that grows with distance, in every look (brush/app/distance_fog.hpp; null:
   // none). Read while the frame is drawn and never kept, as `q3` above.
   const ge::brush::app::FrameFog* distance_fog = nullptr;
-  bool unlit = false;  // a 46 map without the light laid on it (FrameThings::unlit)
   // The game's own figures where they stand (FxScene::game_bodies): burnt in lava, fumed in slime.
   std::vector<Placed> game_bodies;
 };

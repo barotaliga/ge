@@ -5,7 +5,8 @@ scope: games/shooters_edge/q1/server, games/shooters_edge/client, genres/shooter
 concepts: [lift, flamethrower, arsenal, trailparticles, thrown-fire, native-program]
 ---
 
-A weapon lifted into `genres/shooter` reaches Quake cheapest as a new `Fire` word: the row carries
+Only once the owner wants it in that game (`lift`): Quake's flamethrower was built this way and taken
+out again for want of that yes. A weapon lifted into `genres/shooter` reaches Quake cheapest as a new `Fire` word: the row carries
 its numbers, `weapon_frame` asks the new file first, and `arsenal_weapon<n>` then gives it to any
 slot. The rules are a program with no memory of its own, so state goes in entity fields, and a
 header-only piece of the shooter module works there as it is (the packages link nothing).

@@ -45,6 +45,8 @@
 #include "brush/app/draw_data.hpp"
 #include "render/cloud_kinds.hpp"
 #include "render/far_land.hpp"
+#include "render/frame.hpp"
+#include "render/sky.hpp"
 #include "render/sky_style.hpp"
 #include "render/view.hpp"
 
@@ -69,7 +71,9 @@ struct SkyPick {
   double tint[3] = {1, 1, 1};  // the sky's tint toward the texture's hue (Options::sky_tint)
   double cover = 0.3;          // the texture's own cloud share (0..1): how cloudy the map's sky is
   double bright = 1;           // the texture's luminance as seen (0..1): a day's sky or a dark one
-  std::string why;             // one line: what in the texture chose it (and the night's hour)
+  double white_cd = 0;    // the white its picture is keyed to, measured (own_light_gain); 0: not
+  std::string_view mood;  // the named sky laid over it (sky_moods.hpp), or empty
+  std::string why;        // one line: what in the texture chose it (and the night's hour)
   // THE HOUR AND THE AIR (night_over). By day the sun stands at `sun_elevation`.
   bool night = false;
   double sun_azimuth = 220;     // degrees, a world heading
@@ -110,6 +114,12 @@ bool with_type(SkyPick& pick, std::string_view name);
 // light against the rooms goes to 1, the hour doing the dimming.
 void night_over(SkyPick& pick, std::string_view map);
 
+// How a pick with its sun down is seen: the eye adapted to the torch-lit rooms and the sky lifted
+// (or held down) so it stands beside them, worked out of its sun's and its moon's light.
+void night_light(SkyPick& pick);
+// The pick's clouds in words ("cirrus over 30%"; "a clear sky").
+std::string stack_words(const SkyPick& pick);
+
 // THE MAP'S OWN HOUR: a map whose sky texture is bright (the classic renderer draws it as a day
 // sky: the violet-blue one) is seen by day under `pick`; one whose sky is dark (the red-brown
 // smoke, under kDarkSky of the white) under its classic night. A sky with no air ("void") is
@@ -138,7 +148,8 @@ void at_hour(SkyPick& pick, const SkyPick& night, double hour);
 // THE SUN WHERE THE MAP'S OWN SKY HAS IT: by day, the sun at the bearing a 46 map's sky names
 // (`map_degrees`: from the map's +x toward its +y) and `elevation` degrees up, as the map's
 // light was worked out under. False, with the pick untouched, at night (the sun is down) and for
-// a sun the sky puts under the horizon.
+// a sun the sky puts under the horizon. Under a mood (sky_moods.hpp) the hour is the mood's: only
+// the bearing is the map's, the moon's when the sun is down, as the map's light falls from it.
 bool sun_at_maps(SkyPick& pick, double map_degrees, double elevation);
 // The layers over a map whose highest point is at world `top_y`, at time `t` s: the pick's
 // stack, each layer at its kind's height over the top, carried on the wind aloft at its height
@@ -156,6 +167,12 @@ void dress_sky(render::FrameView& view, const SkyPick& pick, double top_y, doubl
 // stayed as they were. The day's white face over the night's room keeps the melt as bright against
 // its room at every hour; 1 by night.
 double own_light_gain(const render::FrameView& view);
+// The same under `pick`: off the white measured for its named sky (SkyMood::white), whose air and
+// low sun the clear day's sums above are far off for, else those sums.
+double own_light_gain(const SkyPick& pick, const render::FrameView& view);
+// THE WHITE a frame is keyed to, cd/m^2: frame.wgsl's `white_luminance` worked out from the frame's
+// block and the sky's light read back, for the lab that measures `SkyMood::white`.
+double white_of(const render::FrameUniforms& frame, const render::SkyLightReading& light);
 
 // THE FAR LAND for a map named `map` under `pick` (r_farland's `word`): "auto" deals a kind off the
 // name among those that suit the sky's type (the Earth's air one of the Earth's eight; the dust's

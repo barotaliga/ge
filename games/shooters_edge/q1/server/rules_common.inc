@@ -67,8 +67,6 @@ void q2_footsteps(A& q);
 bool q3_weapon_frame(A& q);
 void q3_weapon_precache(A& q);
 bool q3_obituary(A& q, int32_t targ, int32_t attacker);
-// common_flame: the flamethrower, a slot whose row fires `flame`
-bool flame_weapon_frame(A& q);
 // common_items
 void backpack_drop(A& q);
 // A dead player's power (`kItQuad` or `kItInvisibility`) left where they died with the time it had

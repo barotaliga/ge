@@ -34,6 +34,7 @@ namespace shooters_edge::client {
 struct Q3WornArm {
   Q3Thing view, held, missile;
   bool has_view = false, has_held = false, has_missile = false;
+  bool gripped = false;  // `held` has its grip at its origin (ours); else its middle is held
 };
 
 // An item place's worn look: the model and how far over Quake III Arena's place it stands.

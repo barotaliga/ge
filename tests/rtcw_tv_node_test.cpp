@@ -6,6 +6,7 @@
 // ge:summary Test: a Return to Castle Wolfenstein match watched in the window and through the node
 // ge:keywords test rtcw tv node eye replay-file follow viewer window live-eye relay face board
 // ge:skill net replay testing
+#include <algorithm>
 #include <array>
 #include <map>
 #include <memory>

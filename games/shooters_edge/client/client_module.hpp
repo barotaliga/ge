@@ -29,6 +29,7 @@
 #include <string_view>
 #include <vector>
 
+#include "brush/sky_row.hpp"
 #include "shooter/places.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/client/caption_glyphs.hpp"
@@ -220,8 +221,14 @@ struct ClientModule {
   bool (*map_sky)(const ge::brush::Map& map, std::string& name, std::string& axis,
                   std::string& rotate) = nullptr;
   const GameAdapter& (*adapter)() = nullptr;
+  // THE SKIES ITS MAPS STAND UNDER in the modern look (brush/sky_row.hpp): a row a map. A
+  // game with none keeps its maps' own skies where its materials draw them.
+  std::span<const ge::brush::SkyRow> (*sky_rows)() = nullptr;
   // A recording of its format's held weapon (DemoState::module's): its place in the held set.
   int (*demo_weapon)(const DemoState& s) = nullptr;
+  // Whether that weapon fires a shot going from its frame `before` to `now`, for one of ours held
+  // in its place (own_held.hpp), whose fire is its own.
+  bool (*demo_fires)(int weapon, int before, int now) = nullptr;
   // A recording of its format's own things in the frame last read, for the world's drawer of
   // them (world_fx.hpp's FxFrame takes them). They point into `s` and live as long as it stands
   // unchanged. A module with this hook has its match's figures read with the world
