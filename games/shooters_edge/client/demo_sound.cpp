@@ -52,7 +52,8 @@ DemoSounds::DemoSounds(au::Synth& synth, const SearchPath& files, float volume, 
       volume_(volume),
       ambience_bus_(ambience_bus),
       channels_(synth, kDemoChannels, bus),
-      loops_(synth, kDemoLoopChannels, ambience_bus) {}
+      loops_(synth, kDemoLoopChannels, ambience_bus),
+      hums_(synth, bus) {}
 
 void DemoSounds::enhance_from(const bool* on, std::filesystem::path cache) {
   enhanced_ = on;
@@ -187,6 +188,7 @@ void DemoSounds::level(const DemoState& s, const ge::brush::Map* map) {
     for (size_t i = 0; i < static_ever_.size(); i++) loops_.stop(static_entity(i));
     static_ever_.clear();
     stop_entity_loops();
+    hums_.silence();
     map_ = map;
     if (ambience_) ambience_->silence(synth_);
     ambience_.reset();
@@ -223,6 +225,7 @@ void DemoSounds::level(const DemoState& s, const ge::brush::Map* map) {
 
 void DemoSounds::silence() {
   later_.clear();
+  hums_.silence();
   for (au::Channels* pool : {&channels_, &loops_}) {
     std::vector<int> entities;  // every entity sounding, once (stopping changes the slots)
     for (const au::Channels::Slot& slot : pool->slots())
@@ -344,15 +347,22 @@ void DemoSounds::entity_loops(const DemoState& s, int listener) {
       entity_loop_[n] = 0;
       continue;
     }
-    if (entity_loop_[n] == want && loop_heard_[n] != 0) continue;
+    const float volume =
+        (d->loop_volume >= 0 ? static_cast<float>(d->loop_volume) / 255.0f : 1.0f) * volume_;
+    const float attenuation =
+        (d->loop_attenuation >= 0 ? static_cast<float>(d->loop_attenuation) / 64.0f
+                                  : kLoopAttenuation) /
+        kUnitsPerAttenuation;
+    if (entity_loop_[n] == want && loop_heard_[n] != 0) {
+      loops_.level(static_cast<int>(n), kLoopChannel, volume, attenuation);
+      continue;
+    }
     au::Emit e;
     e.entity = static_cast<int>(n);
     e.channel = kLoopChannel;  // replaces the loop it had
     e.at = at_of(d->origin);
-    e.volume = (d->loop_volume >= 0 ? static_cast<float>(d->loop_volume) / 255.0f : 1.0f) * volume_;
-    e.attenuation = (d->loop_attenuation >= 0 ? static_cast<float>(d->loop_attenuation) / 64.0f
-                                              : kLoopAttenuation) /
-                    kUnitsPerAttenuation;
+    e.volume = volume;
+    e.attenuation = attenuation;
     e.loop = au::Loop::whole;  // the whole file round, its cue (a one-shot's loop point) aside
     const bool heard = loops_.play(*pcm, e).valid();  // no slot: tried again next frame
     if (heard) stats_.entity_loops++;
@@ -592,6 +602,8 @@ void DemoSounds::frame(const DemoState& s, std::span<const DemoSound> started,
     }
     start(s, d);
   }
+  if (!s.takes_drawn_once)
+    for (const DemoSound& d : drawn_sounds().take_once()) start(s, d);
   entity_loops(s, listener);
   // Sounds ride their entities: a door grinding as it opens, a rocket's roar in flight; with the
   // Doppler shift on, at the speed they moved since the last frame.
@@ -643,6 +655,10 @@ void DemoSounds::frame(const DemoState& s, std::span<const DemoSound> started,
   l.entity = listener;
   channels_.update(l);
   loops_.update(l);
+  const std::vector<DrawnHum> told = drawn_sounds().take_hums();
+  hums_.set_doppler(doppler ? *doppler_ : 0, doppler ? sound_speed_ : 0);
+  hums_.step(told, l, volume_, dt, [this](const char* name) { return load(name); });
+  stats_.hums = hums_.started();
   if (ambience_ && map_) {
     const float at[3] = {s.eye.x, s.eye.y, s.eye.z};
     ambience_->step(synth_, *map_, at, dt, ambient_settings().level * volume_ / kDemoVolume);

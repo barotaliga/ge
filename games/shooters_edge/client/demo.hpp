@@ -394,6 +394,9 @@ struct DemoState {
   // The level's place names as the recording kept them (`//loc` lines,
   // games/shooters_edge/classic/locs.hpp); empty when it kept none.
   ge::classic::Locs places;
+  // The format's reader takes what the drawn effects sounded into `started` itself
+  // (drawn_sounds.hpp's `take_once`), so the playback leaves those to it.
+  bool takes_drawn_once = false;
   double time = 0;   // the demo's clock, s
   sh::Vec3f eye;     // the view's eye, units
   sh::Vec3f angles;  // the view's angles, degrees

@@ -20,6 +20,9 @@
 // entity (the demo's view entity, or the recording player's) is heard centred; a sound on an
 // entity that moves follows it frame by frame. `volume` is the player's master volume over it all.
 //
+// WHAT ONLY THE DRAWING KNOWS (drawn_sounds.hpp): each frame takes what this thread's effects told
+// since the last, a sound once or a hum for as long as it is told, and plays it as an effect.
+//
 // THE BUSES (audio/faders.hpp): what the frames start (weapons, pickups, pain, doors, the players'
 // own voices) is the effects; the level's static loops, the loops the entities carry (Quake II's
 // `s_ambient`) and the water's and the sky's beds are the ambience, each a fader of its own.
@@ -29,7 +32,7 @@
 // ge:keywords demo-sound demo sounds sound-list static-sound loop ambience listener channels
 // ge:keywords stopsound attenuation playback export soundlist sound-list-lines
 // ge:skill audio shooter
-// ge:test tests/shooters_edge_demo_test.cpp
+// ge:test tests/shooters_edge_demo_test.cpp tests/shooters_edge_drawn_sounds_test.cpp
 #pragma once
 
 #include <cstdint>
@@ -50,6 +53,7 @@
 #include "brush/trace.hpp"
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/drawn_sounds.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #if SE_BUILT_Q2
@@ -69,6 +73,7 @@ struct DemoSoundStats {
   int64_t missing = 0;       // names on a sound list no pack holds
   int64_t loops = 0;         // static sounds started
   int64_t entity_loops = 0;  // loops an entity carries started (or changed, or come back)
+  int64_t hums = 0;          // drawn effects' hums started (or come back)
 };
 
 class DemoSounds {
@@ -138,7 +143,8 @@ class DemoSounds {
   const ge::audio::Pcm* by_name(const DemoState& s, const DemoSound& d);
   const ge::audio::Pcm* load(const std::string& name);  // as the game names it
   void relist(bool count);  // the list's recordings read again, missing ones counted when `count`
-  // The loops the entities carry (DemoEntity::loop): each started, changed or stopped with them.
+  // The loops the entities carry (DemoEntity::loop): each started, changed or stopped with them,
+  // as loud as its entity says now.
   void entity_loops(const DemoState& s, int listener);
   void stop_entity_loops();
   // Quake II's loops merged (al_merge_looping: shooters_edge/q2/defs/q2_loop_merge.hpp): each
@@ -161,6 +167,7 @@ class DemoSounds {
   // The ambience, on `ambience_bus_`: the level's static loops, the loops the entities carry and
   // Quake II's merged loops, in slots of their own so a burst of effects never silences a place.
   ge::audio::Channels loops_;
+  DrawnHums hums_;                // what the drawn effects hum, on the effects' bus
   std::vector<int> riders_;       // frame's: the entities sounding in either pool
   std::vector<DemoSound> later_;  // started with a delay: each counts down to its start
   void start(const DemoState& s, const DemoSound& d);
