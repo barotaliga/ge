@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 
 #include "core/libm/libm.hpp"
 #include "core/quat.hpp"
@@ -315,21 +316,23 @@ gr::MorphModel morph_from_brush_lit(const br::Map& item, std::span<const uint8_t
 
 namespace {
 
-gr::MorphModel brush_morph(const br::Map& item, std::span<const uint8_t> palette, bool lit,
-                           double* most) {
-  gr::MorphModel out;
-  if (most != nullptr) *most = 1;
-  std::vector<float> pos, nrm;
-  struct Piece {
-    uint32_t surface = 0;
-    int32_t s0 = 0, t0 = 0;
-    uint32_t w = 0, h = 0, x = 0, y = 0;
-  };
+constexpr uint32_t kSkinWidth = 512;  // an item box's skin across, texels
+
+// One textured face's rect of the skin: its first texel in its texture (s0, t0), its size and where
+// it lies.
+struct Piece {
+  uint32_t surface = 0;
+  int32_t s0 = 0, t0 = 0;
+  uint32_t w = 0, h = 0, x = 0, y = 0;
+};
+
+// Each textured face's tiles as one rect, shelf-packed into a skin kSkinWidth wide and `height`
+// tall.
+std::vector<Piece> lay_pieces(const br::Map& item, uint32_t* height) {
   std::vector<Piece> pieces;
-  if (item.models.empty()) return out;
+  if (item.models.empty()) return pieces;
   const br::Model& world = item.models[0];
-  // Each textured face's tiles as one rect, shelf-packed into a skin kSkinWidth wide.
-  constexpr uint32_t kSkinWidth = 512, kMostSide = 256;
+  constexpr uint32_t kMostSide = 256;
   uint32_t shelf_x = 0, shelf_y = 0, shelf_h = 0;
   for (uint32_t s = world.first_surface; s < world.first_surface + world.surface_count; s++) {
     if (s >= item.surfaces.size()) break;
@@ -363,6 +366,18 @@ gr::MorphModel brush_morph(const br::Map& item, std::span<const uint8_t> palette
     shelf_h = std::max(shelf_h, p.h);
     pieces.push_back(p);
   }
+  *height = shelf_y + shelf_h;
+  return pieces;
+}
+
+gr::MorphModel brush_morph(const br::Map& item, std::span<const uint8_t> palette, bool lit,
+                           double* most) {
+  gr::MorphModel out;
+  if (most != nullptr) *most = 1;
+  std::vector<float> pos, nrm;
+  if (item.models.empty()) return out;
+  uint32_t skin_h = 0;
+  const std::vector<Piece> pieces = lay_pieces(item, &skin_h);
   if (pieces.empty()) return out;
   // The brightest face's light: every face's texels drawn under it by their own.
   double top = 0;
@@ -370,7 +385,6 @@ gr::MorphModel brush_morph(const br::Map& item, std::span<const uint8_t> palette
     for (const Piece& p : pieces) top = std::max(top, face_light(item, item.surfaces[p.surface]));
     if (most != nullptr) *most = top;
   }
-  const uint32_t skin_h = shelf_y + shelf_h;
   out.skin.width = kSkinWidth;
   out.skin.height = skin_h;
   out.skin.rgba.assign(size_t(kSkinWidth) * skin_h * 4, 0);
@@ -422,6 +436,61 @@ gr::MorphModel brush_morph(const br::Map& item, std::span<const uint8_t> palette
 }
 
 }  // namespace
+
+BrushSkin brush_skin(const br::Map& item) {
+  BrushSkin out;
+  uint32_t height = 0;
+  for (const Piece& p : lay_pieces(item, &height)) {
+    const br::Texture& tex = item.textures[item.surfaces[p.surface].texture];
+    out.faces.push_back({tex.name, tex.width, tex.height, p.s0, p.t0, p.w, p.h, p.x, p.y});
+  }
+  if (!out.faces.empty()) out.width = kSkinWidth, out.height = height;
+  return out;
+}
+
+bool enhanced_brush_skin(const BrushSkin& skin, const EnhancedTexture& read,
+                         ge::assets::Image* out) {
+  struct Got {
+    uint32_t scale = 0;
+    std::vector<uint8_t> colour;
+  };
+  std::map<std::string, Got> got;
+  uint32_t k = 0;
+  for (const BrushSkin::Face& f : skin.faces) {
+    const auto [at, fresh] = got.try_emplace(f.texture);
+    Got& g = at->second;
+    if (fresh) {
+      const size_t own = size_t(f.texture_w) * f.texture_h * 4;
+      if (own == 0 || !read(f.texture, f.texture_w, f.texture_h, &g.colour)) return false;
+      while (size_t(g.scale + 1) * (g.scale + 1) * own <= g.colour.size()) g.scale++;
+      if (g.scale == 0 || g.colour.size() != own * g.scale * g.scale) return false;
+    }
+    k = std::max(k, g.scale);
+  }
+  if (k < 2) return false;
+  const int w = int(skin.width * k), h = int(skin.height * k);
+  out->width = w;
+  out->height = h;
+  out->rgba.assign(size_t(w) * size_t(h) * 4, 0);
+  // The texel between two rects is each one's own face going on, half and half, so neither reads
+  // the other's colour at its edge.
+  const int pad = int(k / 2);
+  for (const BrushSkin::Face& f : skin.faces) {
+    const Got& g = got.at(f.texture);
+    const int tw = int(f.texture_w * g.scale), th = int(f.texture_h * g.scale);
+    const auto wrapped = [](int v, int n) { return ((v % n) + n) % n; };
+    const int x0 = int(f.x * k), y0 = int(f.y * k);
+    for (int y = std::max(y0 - pad, 0); y < std::min(y0 + int(f.h * k) + pad, h); y++) {
+      const int ty = wrapped((f.t0 * int(k) + y - y0) * int(g.scale) / int(k), th);
+      for (int x = std::max(x0 - pad, 0); x < std::min(x0 + int(f.w * k) + pad, w); x++) {
+        const int tx = wrapped((f.s0 * int(k) + x - x0) * int(g.scale) / int(k), tw);
+        std::copy_n(&g.colour[(size_t(ty) * size_t(tw) + size_t(tx)) * 4], 4,
+                    &out->rgba[(size_t(y) * size_t(w) + size_t(x)) * 4]);
+      }
+    }
+  }
+  return true;
+}
 
 std::vector<gr::SpriteFrame> sprite_frames_of(const mo::Sprite& sprite,
                                               std::span<const uint8_t> palette) {
