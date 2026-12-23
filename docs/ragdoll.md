@@ -36,11 +36,16 @@ so nothing rings.
 **The body adds no energy.** What puts a joint or a floor right may move a solid but not speed it up:
 a piece that lies on something ends a small step with no more energy of motion than it had when it
 began it, but for what gravity and its muscles gave. Without that rule a heap of limbs shook
-itself for seconds.
+itself for seconds. What is too much is taken from the parts that gained it, never from all alike:
+a foot shaking under a man would brake his trunk, and he would sink as if in syrup or stay sitting.
+
+**A joint has a speed.** Flesh resists a turn, and past 20 rad/s much harder (`kWhips`), so a blast
+does not send a hand round like a whip's end.
 
 **Joints under weight.** A range is pushed back at no more than `kLeanBack` (100 rad/s), so a
 body's weight can lean on a locked knee for a moment, and each piece that bears weight gets a second
-pass over its ranges and joints, so a lying body's ankle is where an ankle can be. At rest no joint
+pass over its ranges and joints, so a lying body's ankle is where an ankle can be, and every joint of a body
+that lies is closed after the floor has had its say. At rest no joint
 is 15 degrees past its range (the `ragdoll-falls` lab fails if one is).
 
 **Landing and lying.** Up to four balls a part meet the world, by the game's own sweep, once a step;

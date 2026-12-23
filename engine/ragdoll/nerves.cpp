@@ -300,7 +300,7 @@ void begin_dying(Corpse& c, const Blow& blow, int32_t part, Manner manner) {
     // What it carries: dropped as the hand opens, now and then held to the end.
     if (s.tissue == Tissue::gear && s.parent >= 0 &&
         c.body->part[static_cast<size_t>(s.parent)].kind == PartKind::hand)
-      m.hold_s = chance(r, d.manner == Manner::topple ? 0.6 : 0.22) ? 0 : range(r, 0.06, 0.45);
+      m.hold_s = chance(r, d.manner == Manner::topple ? 0.6 : 0.12) ? 0 : range(r, 0.06, 0.45);
     if (s.parent < 0 || s.muscle <= 0) continue;
     const Aim a = c.body->stands ? aim_of(c, d, s) : beast_aim(c, d, s);
     m.from = a.tone;

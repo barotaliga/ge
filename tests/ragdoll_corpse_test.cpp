@@ -115,7 +115,11 @@ TEST(every_death_ends_on_the_floor_at_rest_with_its_joints_whole) {
       if (!c.joint[k].torn) bent = std::max(bent, past_range(c, k));
     CHECK_MSG(bent < 0.25,
               which + ": lies with a joint " + std::to_string(bent) + " rad past its range");
-    CHECK_MSG(ge::test::widest_gap(c) < 0.005 * c.height, which + ": lies with a joint apart");
+    {
+      const double g = ge::test::widest_gap(c);
+      CHECK_MSG(g < 0.005 * c.height,
+                which + ": lies with a joint " + std::to_string(g) + " apart");
+    }
     CHECK_MSG(lowest(c) > -0.01 * c.height, which + ": lies in the floor");
     // And it stays where it lies.
     const Vec3 lay = c.part[0].at.p;

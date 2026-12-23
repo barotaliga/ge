@@ -35,6 +35,7 @@ using detail::mad;
 using detail::mul;
 using detail::sub;
 
+constexpr double kLeap = 1.5;    // what a skin edge that leaps a joint costs a vertex
 constexpr int32_t kLooks = 20;   // frames the motion is read from
 constexpr double kTucked = 2.5;  // this much bigger in another frame: put away in this one
 constexpr int32_t kRounds = 4;
@@ -315,7 +316,8 @@ struct Tying {
         }
     }
     for (size_t v = 0; v < verts(); ++v)
-      if (shown[static_cast<size_t>(pieces.of[v])] >= 0) h.tucked[v] = true, fixed[v] = true;
+      if (const int32_t k = pieces.of[v]; shown[static_cast<size_t>(k)] >= 0)
+        h.tucked[v] = static_cast<uint8_t>(std::min(k + 1, 255)), fixed[v] = true;
   }
 
   // What is put away belongs to the part it is on where it is out.
@@ -378,22 +380,69 @@ struct Tying {
   void reassign() {
     const std::vector<uint8_t> was = h.owner;
     const double unit = 1 / (0.02 * s.height * 0.02 * s.height);
+    std::array<std::array<double, kMostParts>, kMostParts> leap{};  // joints between them past one
+    for (size_t a = 0; a < static_cast<size_t>(s.parts); ++a)
+      for (size_t b = 0; b < static_cast<size_t>(s.parts); ++b)
+        leap[a][b] =
+            std::max(steps_apart(s, static_cast<int32_t>(a), static_cast<int32_t>(b)) - 1, 0);
     for (size_t v = 0; v < verts(); ++v) {
       if (h.weld[v] != v || fixed[v]) continue;
       double least = 1e300;
       for (size_t i = 0; i < static_cast<size_t>(s.parts); ++i) {
         if (!known[i] || apart[i]) continue;
         bool beside = steps_apart(s, was[v], static_cast<int32_t>(i)) <= 2;
-        double agree = 0;
+        // Skin that goes from one part straight to another two joints on would be drawn out like
+        // rubber when those joints bend: what lies between is the part between's.
+        double agree = 0, leaps = 0;
         for (const uint32_t u : near[v]) {
+          leaps += leap[was[u]][i];
           beside = beside || was[u] == i;
           agree += was[u] == i ? 1 : 0;
         }
         if (!beside) continue;
         const double d = to_bone(h.marked[v], s.part[i]) / thickness(s, i);
-        const double cost = strays(v, i) * unit + 1.2 * d * d -
+        const double cost = strays(v, i) * unit + 1.2 * d * d + kLeap * leaps -
                             1.2 * agree / static_cast<double>(std::max<size_t>(near[v].size(), 1));
         if (cost < least) least = cost, h.owner[v] = static_cast<uint8_t>(i);
+      }
+    }
+  }
+
+  // Where an edge of the skin still leaps a joint, the end that minds least goes to the part
+  // between.
+  void bridge() {
+    const double unit = 1 / (0.02 * s.height * 0.02 * s.height);
+    const auto cost = [&](size_t v, int32_t i) {
+      const auto k = static_cast<size_t>(i);
+      if (fixed[v] || apart[k]) return 1e300;
+      const double d = to_bone(h.marked[v], s.part[k]) / thickness(s, k);
+      // A part no skin was found for moves some way between those beside it.
+      return strays(v, known[k] ? k : h.owner[v]) * unit + 1.2 * d * d;
+    };
+    // The next part on the way from `a` to `b`.
+    const auto next = [&](int32_t a, int32_t b) {
+      const int32_t j = joint_toward(s, a, b);
+      return j == a ? s.part[static_cast<size_t>(a)].parent : j;
+    };
+    // One pulled to and fro minds more each time, so it ends.
+    std::vector<float> weary(verts(), 0);
+    bool any = true;
+    for (int32_t round = 0; round < 60 && any; ++round) {
+      any = false;
+      for (size_t v = 0; v < verts(); ++v) {
+        if (h.weld[v] != v) continue;
+        for (const uint32_t u : near[v]) {
+          const int32_t a = h.owner[v], b = h.owner[u];
+          if (u < v || steps_apart(s, a, b) < 2) continue;
+          const int32_t to_v = next(a, b), to_u = next(b, a);
+          const double cv = cost(v, to_v) - cost(v, a) + static_cast<double>(weary[v]),
+                       cu = cost(u, to_u) - cost(u, b) + static_cast<double>(weary[u]);
+          if (std::min(cv, cu) > 1e200) continue;
+          const size_t goes = cv < cu ? v : u;
+          h.owner[goes] = static_cast<uint8_t>(cv < cu ? to_v : to_u);
+          weary[goes] += 4;
+          any = true;
+        }
       }
     }
   }
@@ -505,7 +554,7 @@ Hide make_hide(const Skeleton& marks, const MeshFrames& mesh) {
   h.weld = weld_up(mesh, hi - lo);
   h.owner.assign(n, 0);
   h.tie.assign(n, SkinTie{});
-  h.tucked.assign(n, false);
+  h.tucked.assign(n, 0);
   Tying t{h.skeleton, mesh, h, neighbours(mesh, h.weld), std::vector<bool>(n, false), {}, {},
           {},         {},   {}};
   const int32_t looks = std::min(kLooks, mesh.frames);
@@ -520,6 +569,7 @@ Hide make_hide(const Skeleton& marks, const MeshFrames& mesh) {
     t.fit_moves();
     t.reassign();
   }
+  t.bridge();
   t.fit_moves();
   for (size_t v = 0; v < n; ++v) {
     if (h.weld[v] == v && !h.tucked[v])
@@ -634,14 +684,17 @@ Pelt tie_skin(const Hide& h, std::span<const Vec3> verts, std::span<const Placed
   Pelt s;
   s.own.resize(h.tie.size());
   for (size_t i = 0; i < static_cast<size_t>(h.physique.parts); ++i) s.died[i] = parts[i];
+  std::array<bool, 256> away{};
   for (size_t v = 0; v < s.own.size(); ++v) {
     const Placed& p = parts[h.tie[v].part];
     s.own[v] = unturn_vec(p.q, sub(verts[v], p.p));
-    // A second weapon still put away as it died stays out of sight: at the middle of its hand,
-    // for hidden in the chest it would swing about with the hand, far outside both.
     const double near = 2.2 * h.physique.part[h.tie[v].part].reach;
-    if (h.tucked[v] && dot(s.own[v], s.own[v]) > near * near) s.own[v] = {0, 0, 0};
+    if (h.tucked[v] != 0 && dot(s.own[v], s.own[v]) > near * near) away[h.tucked[v]] = true;
   }
+  // A second weapon still put away as it died stays out of sight, the whole of it: at the middle
+  // of its hand, for hidden in the chest it would swing about with the hand, far outside both.
+  for (size_t v = 0; v < s.own.size(); ++v)
+    if (away[h.tucked[v]]) s.own[v] = {0, 0, 0};
   return s;
 }
 

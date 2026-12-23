@@ -37,6 +37,7 @@ using detail::sub;
 constexpr double kHangsWide = 1.0;  // how much further a joint held by its skin goes, rad
 constexpr double kTurnBack = 2.5;   // rad/s: how fast a range turns a joint back into itself
 constexpr double kLeanBack = 100;   // rad/s: and at most how fast what weight pushed it out by
+constexpr double kWhips = 20;       // rad/s: a turn this fast is fast for a joint
 constexpr double kPinned = 0.12;    // rad past its range: put right again after the ground
 constexpr double kLetOut = 0.25;    // heights/s: how fast limbs inside each other come apart
 constexpr double kOval = 0.3;       // rad: ranges wider than this both ways are cut round
@@ -191,7 +192,9 @@ void joint_muscle(Corpse& c, const CorpseSettings& set, const Small& m, size_t i
   const double spin = length(rel);
   if (spin > 1e-9) {
     const bool down = c.touching[i] || c.touching[up];
-    const double rate = (3.0 / b.loose) * (down ? 2.5 : 1.0);
+    // Much more of one no living joint reaches: a hand is not a whip's end.
+    const double wild = spin / kWhips;
+    const double rate = (3.0 / b.loose) * (down ? 2.5 : 1.0) * (1 + wild * wild * wild);
     const Vec3 n = mul(rel, 1 / spin);
     const double turns = dot(n, times(m.inv[i], n)) + dot(n, times(m.inv[up], n));
     spin_share(c, m, i, up, n, -spin * (rate * h / (1 + rate * h)) / turns);
@@ -311,10 +314,11 @@ double energy_of(const Solid& s, const FleshPart& f) {
 
 // The speeds the parts really had, from how far they got. A piece that bears on something can only
 // have lost by that: what several corrections at once put in on top is taken out again, so weight
-// on a folded leg never sets it shaking.
+// on a folded leg never sets it shaking. It is taken from the parts that gained, or a shaking foot
+// would hold up the trunk falling over it.
 void speeds_after(Corpse& c, const Small& m, double h) {
   const auto n = static_cast<size_t>(c.parts);
-  std::array<double, kMostParts> had{}, has{};
+  std::array<double, kMostParts> had{}, has{}, grew{}, grown{};
   std::array<bool, kMostParts> borne{};
   const double per_s = 1 / h;
   for (size_t i = 0; i < n; ++i) {
@@ -322,18 +326,23 @@ void speeds_after(Corpse& c, const Small& m, double h) {
     const Solid& s = c.body->part[i];
     FleshPart& f = c.part[i];
     const auto r = static_cast<size_t>(c.island[i]);
-    had[r] += energy_of(s, f);
+    const double before = energy_of(s, f);
+    had[r] += before;
     borne[r] = borne[r] || c.touching[i];
     f.v = mul(sub(f.at.p, m.was[i].p), per_s);
     const Quat d = core::multiply(f.at.q, inverse(m.was[i].q));
     const double k = (d.w < 0 ? -2.0 : 2.0) * per_s;
     f.w = {d.x * k, d.y * k, d.z * k};
-    has[r] += energy_of(s, f);
+    const double after = energy_of(s, f);
+    has[r] += after;
+    grew[i] = std::max(after - before, 0.0);
+    grown[r] += grew[i];
   }
   for (size_t i = 0; i < n; ++i) {
     const auto r = static_cast<size_t>(c.island[i]);
-    if (!m.live[i] || !borne[r] || has[r] <= had[r]) continue;
-    const double keep = std::sqrt(had[r] / has[r]);
+    if (!m.live[i] || !borne[r] || has[r] <= had[r] || grew[i] <= 0) continue;
+    const double lost = (has[r] - had[r]) * grew[i] / grown[r];
+    const double keep = std::sqrt(std::max(0.0, 1 - lost / energy_of(c.body->part[i], c.part[i])));
     c.part[i].v = mul(c.part[i].v, keep);
     c.part[i].w = mul(c.part[i].w, keep);
   }
@@ -379,12 +388,13 @@ void small_step(Corpse& c, const CorpseSettings& set, double h, const Vec3& tip)
   for (size_t i = 0; i < n; ++i)
     if (m.live[i]) bear(c, set, m, i);
   // A foot flat on the ground under a leg that falls sideways: the ground must not have the last
-  // word over the ankle.
+  // word over the ankle. Nor may it over any joint of a body that lies: it comes to rest so.
   for (size_t i = 1; i < n; ++i) {
-    if (!m.live[i] || c.body->part[i].parent < 0 || c.joint[i].torn || c.joint[i].over < kPinned)
-      continue;
+    if (!m.live[i] || c.body->part[i].parent < 0 || c.joint[i].torn) continue;
+    const bool pinned = c.joint[i].over >= kPinned;
+    if (!pinned && !c.lying) continue;
     const auto up = static_cast<size_t>(c.body->part[i].parent);
-    joint_range(c, m, i, up, h);
+    if (pinned) joint_range(c, m, i, up, h);
     joint_point(c, m, i, up);
   }
   speeds_after(c, m, h);

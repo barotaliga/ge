@@ -282,7 +282,7 @@ void deaths(gl::Lab& lab, const Figure& fig) {
     b.kind = death.kind, b.at = death.at, b.push = death.push, b.harm = death.harm;
     gr::strike(d.corpse, b);
     const int32_t chest = fig.man.skeleton.find("chest");
-    double gap = 0, past = 0, low = 0, stretch = 0, rest = -1, down = -1;
+    double gap = 0, past = 0, low = 0, lies = 0, stretch = 0, rest = -1, down = -1;
     std::vector<gl::Picture> film;
     size_t shown = 0;
     gl::draw_text(sheet, 4, r * (kH + 14) + 3,
@@ -294,7 +294,9 @@ void deaths(gl::Lab& lab, const Figure& fig) {
       const bool frame = lab.arg_bool("film") && i % 4 == 0 && t < 4;
       if (now || frame || i % 12 == 0) {
         d.carry();
-        for (size_t v = 0; v < d.pose.size(); ++v) low = std::min(low, d.at[v].y);
+        lies = 0;
+        for (size_t v = 0; v < d.pose.size(); ++v) lies = std::min(lies, d.at[v].y);
+        low = std::min(low, lies);
         stretch = std::max(stretch, stretched_share(d));
       }
       if (now) {
@@ -325,7 +327,8 @@ void deaths(gl::Lab& lab, const Figure& fig) {
     if (down < 0) lab.fail(which + " ends with its chest up", "see topples in corpse_step.cpp");
     if (past_range(d.corpse) > 15)
       lab.fail(which + " lies with a joint past its range", "see joint_range in corpse_solve.cpp");
-    if (low < -0.03 * d.corpse.height)
+    // A heel may dip for a moment as a leg gives way; what lies there lies on the floor.
+    if (low < -0.04 * d.corpse.height || lies < -0.01 * d.corpse.height)
       lab.fail(which + " has its skin in the floor", "see bear in corpse_solve.cpp and press.hpp");
     rows.push_back({death.id, gr::manner_name(d.corpse.nerves.manner), num(down, 2), num(rest, 2),
                     num(gap, 2), num(past, 0), num(-low, 2), num(stretch, 2)});

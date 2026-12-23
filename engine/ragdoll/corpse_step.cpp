@@ -37,6 +37,8 @@ using detail::sub;
 constexpr double kLying = 0.6;  // heights/s: no part of a body lying down is faster
 
 constexpr double kSquats = 0.27;  // heights: a chest this far over what bears it is not lying
+constexpr double kSits = 0.15;    // nor one this far over it with his back
+constexpr double kUpright = 0.4;  // up by more than this (a sine)
 constexpr double kSquatS = 2.5;   // for so long it is tipped
 constexpr double kTips = 0.5;     // by this share of its weight
 
@@ -222,7 +224,10 @@ Vec3 topples(Corpse& c, const Vec3& gravity, double dt) {
   }
   if (chest >= n || under_n < 1 || c.island[chest] != c.island[0]) return {0, 0, 0};
   const FleshPart& f = c.part[chest];
-  if (dot(f.at.p, up) - low < kSquats * c.height || length(f.v) > 0.5 * c.height) return {0, 0, 0};
+  const double high = (dot(f.at.p, up) - low) / c.height;
+  const Vec3 back = sub(f.at.p, c.part[0].at.p);
+  const bool sits = high > kSits && dot(back, up) > kUpright * length(back);
+  if ((high < kSquats && !sits) || length(f.v) > 0.5 * c.height) return {0, 0, 0};
   c.squats = true;
   c.squat_s += dt;
   // Across the way his chest is bent, to the side of his feet it is on.
