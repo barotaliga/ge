@@ -17,7 +17,6 @@
 namespace shooters_edge::server {
 namespace {
 
-constexpr float kStopsBy = 5, kCreeps = 40;  // before an edge: units a second, by each unit off it
 constexpr float kStep = 18, kHangs = 4;
 constexpr float kOverBumps = 40;   // no higher over the floor than this he still runs along it
 constexpr float kFaces = 5;        // degrees off a ladder's face, and he takes hold of it
@@ -156,23 +155,16 @@ RtcwTesterStride rtcw_tester_strides(const RtcwGameRules& r, RtcwTester& t, int3
   const sh::ViewAxes faced = sh::angle_vectors({0, keys.yaw, 0});
   out.dir = faced.forward * keys.ahead + faced.right * keys.side;
   out.want = {keys.pitch, keys.yaw, 0};
-  if (to.gait == sb::WayGait::leap) {
+  if (keys.sprint) {
     // The speed asked for is one of a sprint's: he runs at what a run is enough for.
-    const float asked = keys.ahead * rtcw_way_body().run;
+    const float asked = sh::length(out.dir) * rtcw_way_body().leap;
     out.sprints = asked > kRtcwRun;
-    if (!out.sprints) out.dir = out.dir * (rtcw_way_body().run / kRtcwRun);
+    if (!out.sprints) out.dir = out.dir * (rtcw_way_body().leap / kRtcwRun);
   }
   if (!self.water && (carried_off(r, t, ps, slot) || falls_past(r, t, ps, slot)))
     out.dir = brake(ps);
   if (keys.low) out.up = -kFull;
   if (keys.jump) out.up = kFull;
-  if (const size_t on = t.feet.next() + 1;
-      ground && on < t.way.steps.size() && t.way.steps[on].gait == sb::WayGait::leap) {
-    // Up to an edge he leaps from he comes no faster than he can stop.
-    const sh::Vec3f off = to.at - self.at;
-    const float slow = (std::hypot(off.x, off.y) * kStopsBy + kCreeps) / kRtcwRun;
-    if (const float pace = sh::length(out.dir); pace > slow) out.dir = out.dir * (slow / pace);
-  }
   if (to.gait == sb::WayGait::climb || to.gait == sb::WayGait::descend) {
     // His face to the rungs all the way, from before he has hold of them.
     const bool down = to.gait == sb::WayGait::descend;

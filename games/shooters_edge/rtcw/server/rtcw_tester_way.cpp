@@ -59,9 +59,6 @@ struct Asked {
   std::span<const sh::Vec3f> eyes{};
 };
 
-// Out of sight with this much to spare to either side: he never stands quite where he was sent.
-constexpr float kOutOfSight = 20;
-
 // A line somebody looks along, over the level as it stands: nothing is left out of it.
 bool looks(const Asked& a, sh::Vec3f from, sh::Vec3f to, sb::WayTouch& out) {
   const bool aims = a.marked >= 0 && to == a.mark;
@@ -77,12 +74,6 @@ bool looks(const Asked& a, sh::Vec3f from, sh::Vec3f to, sb::WayTouch& out) {
       const sh::Vec3f over{0, 0, off};
       met = line(from + over, to + over);
     }
-  if (!aims) {
-    sh::Vec3f past{from.y - to.y, to.x - from.x, 0};
-    sh::normalize(past);
-    for (const float off : {-kOutOfSight, kOutOfSight})
-      if (met.fraction < 1) met = line(from, to + past * off);
-  }
   out.share = aims && met.entity == a.marked ? 1 : met.fraction;
   out.at = met.end;
   return true;
@@ -242,11 +233,8 @@ sb::WayLevel level_of(const Asked& a, RtcwWays::Known& k) {
 sb::Way ask(const Asked& a, RtcwWays& ways, sb::WayGoal goal) {
   RtcwWays::Known& k = *ways.known;
   const gc::RtcwPlayerState& ps = a.r->game.clients[size_t(a.slot)];
-  goal.most_s /= kSprints;
-  sb::Way way = k.search.find(level_of(a, k), {ps.origin[0], ps.origin[1], ps.origin[2]}, goal,
-                              float(ps.stats[gc::kRtcwStatHealth]));
-  way.seconds *= kSprints;
-  return way;
+  return k.search.find(level_of(a, k), {ps.origin[0], ps.origin[1], ps.origin[2]}, goal,
+                       float(ps.stats[gc::kRtcwStatHealth]));
 }
 
 }  // namespace
@@ -260,12 +248,11 @@ const sb::WayWalker& rtcw_way_body() {
     b.eyes = 40;
     b.sure_floor = 0.8f;
     b.jump_onto = 56;
-    // He leaps at a sprint and does all else at a run: every speed is told as much higher, so that
-    // one way weighs against another as it takes him, and a way's seconds are put right after.
-    b.run = kRtcwRun * kSprints;
-    b.low = 80 * kSprints;
-    b.climb = 230 * kSprints;
-    b.swim = 128 * kSprints;
+    b.run = kRtcwRun;
+    b.leap = kRtcwRun * kSprints;
+    b.low = 80;
+    b.climb = 230;
+    b.swim = 128;
     b.run_up = 64;
     b.waist = 8;
     b.air_s = 1000;  // no way is too long a dive: he rises for a breath on the way (rtcw_way_air)
