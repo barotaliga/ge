@@ -692,6 +692,14 @@ to its side (`mirror_lighting`), and its muzzle, flash and arc are reflected int
 it (`mirror_world_point`). The `gpu-viewmodel` lab's `reference` shot holds a mirrored row to the
 CPU reference.
 
+**A gun held elsewhere** than its arms were built for (a player's own height or side) would carry
+the cut end of the sleeve into the picture. `HeldModel::anchor` says how firmly each vertex stays
+with the body (0 the gun and its hand, about 0.5 an elbow, 1 the shoulder) and
+`Placement::moved_m` how much of the placement is that set move, so the hand goes with the gun and
+the shoulder stays where it was. The muzzle and all that is read through the placement are where the
+gun is. A model with no anchor, or no move, is drawn as before. The `gpu-viewmodel` lab's
+`reference` shot holds an anchored row to the CPU reference.
+
 **A game's own set** sits on top of these three answers. Shooter's Edge's (`games/shooters_edge/view`,
 M48d) is its eight free models, each with its own mount (held length, grip), offset from the eye,
 kick, refire and muzzle light. Its hand switches weapons by putting one away and raising the
@@ -1265,7 +1273,7 @@ the presets under the noon sun and under one lamp at night.
 
 ### Flames
 
-**As built (M39f, drawn anew in M130)** (`render/flame.hpp`, `render/flame.wgsl`). Fire is drawn as
+**As built (M39f, drawn anew in M132)** (`render/flame.hpp`, `render/flame.wgsl`). Fire is drawn as
 burning gas, not a sprite or a model: one card a flame over the gas's own hull, and per pixel four to
 nine looks through the gas (by how wide it is on the screen), stopped at the scene's depth so a
 bracket or a wall in front of it hides it (the `gpu-flames` lab holds a flame behind a wall to
@@ -3205,7 +3213,7 @@ the metal's sparks; chips tinted by the surface's own texture rather than its sh
 
 ## Strikes
 
-What a round does to the surface it hits, whole (M130). An impact (above) throws a burst and leaves
+What a round does to the surface it hits, whole (M132). An impact (above) throws a burst and leaves
 a dark spot; a strike breaks the surface. `engine/render/strike.hpp` says what a hit is and
 `engine/render/strikes.hpp` draws it.
 
@@ -3259,7 +3267,7 @@ The lab is `gpu-strikes`.
 
 ## Gas globes
 
-A blast under water (M130, `engine/render/gas_globe.hpp`) has no fireball and no smoke: there is no
+A blast under water (M132, `engine/render/gas_globe.hpp`) has no fireball and no smoke: there is no
 air to burn. Its gas pushes the water back into one globe, lit from inside for a twentieth of a second
 by fire in billows; the weight round it crushes it to a third at 0.19 s, with a blue-white spark as
 it is squeezed; it swells once more, ragged, and tears at 0.32 s into eleven bubbles, the big ones
@@ -3272,7 +3280,7 @@ draw. The lab is `gpu-globes`.
 
 ## Strands
 
-What a moving thing leaves in the air (M130): `engine/render/strand.hpp` holds the looks (rocket,
+What a moving thing leaves in the air (M132): `engine/render/strand.hpp` holds the looks (rocket,
 grenade, plasma, bolt, nail, pellet, rail, ember, wisp) and `engine/render/strands.hpp` lays and
 draws them. A trail made of puffs shows its puffs. A strand is a line of nodes with the gas between
 them as one thing.

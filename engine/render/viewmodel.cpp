@@ -93,6 +93,10 @@ GpuHeldDraw pack_held_draw(const HeldDraw& d, const FrameView& view, uint32_t wi
   GpuHeldDraw g{};
   rows_of(d.now, g.now);
   rows_of(d.last, g.last);
+  for (int k = 0; k < 3; ++k) {
+    g.moved[k] = static_cast<float>(d.now.moved_m[k]);
+    g.last_moved[k] = static_cast<float>(d.last.moved_m[k]);
+  }
   const double aspect = static_cast<double>(width) / static_cast<double>(height);
   const double gun = d.fov_y > 0 ? d.fov_y : d.now.fov_y > 0 ? d.now.fov_y : view.fov_y;
   const double tan_y = libm::tan(gun * 0.5);
@@ -218,13 +222,14 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
       }
     }
     for (uint32_t v = 0; v < n; ++v) {
+      const float anchor = v < hm.anchor.size() ? hm.anchor[v] : 0;
       if (skinned) {
-        attrs.insert(attrs.end(), {hm.uv[size_t{v} * 2], hm.uv[size_t{v} * 2 + 1], 0, 0});
+        attrs.insert(attrs.end(), {hm.uv[size_t{v} * 2], hm.uv[size_t{v} * 2 + 1], 0, anchor});
       } else if (hm.colour.size() >= size_t{v} * 3 + 3) {
         const float* c = &hm.colour[size_t{v} * 3];
-        attrs.insert(attrs.end(), {c[0], c[1], c[2], 0});
+        attrs.insert(attrs.end(), {c[0], c[1], c[2], anchor});
       } else {
-        attrs.insert(attrs.end(), {0.6f, 0.6f, 0.6f, 0});  // the reference's grey
+        attrs.insert(attrs.end(), {0.6f, 0.6f, 0.6f, anchor});  // the reference's grey
       }
     }
     indices.insert(indices.end(), hm.indices.begin(), hm.indices.end());

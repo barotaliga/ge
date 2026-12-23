@@ -275,13 +275,14 @@ TEST(what_a_player_calls_out_is_heard_written_and_shown_by_the_list_of_his_side)
 }
 
 TEST(another_games_or_a_broken_file_does_not_open) {
-  CHECK(!cl::rtcw_play_reads({}));
+  cl::Demo none;
+  CHECK(!cl::rtcw_play_open({}, none));
   const std::vector<uint8_t> noise(400, 0x5a);
-  CHECK(!cl::rtcw_play_reads(noise));
+  CHECK(!cl::rtcw_play_open(noise, none));
   Tape<cn::RtcwSpRecords> other(68);  // the family's first game
   other.begin();
   other.tick();
-  CHECK(!cl::rtcw_play_reads(other.file));
+  CHECK(!cl::rtcw_play_open(other.file, none));
 }
 
 TEST(the_weapon_in_hand_is_told_as_it_was_until_the_next_snapshot_is_reached) {

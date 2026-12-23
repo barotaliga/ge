@@ -293,3 +293,9 @@ TEST(a_dropped_weapon_flies_lands_and_is_gone_once_taken) {
   t.pass(50);
   CHECK(t.r->items.all.empty() && !e.r.linked);
 }
+
+TEST(the_campaigns_player_is_told_as_the_allies) {
+  Floor f("");
+  CHECK(f.player().team == 1);  // the guards are 0: lightning passes its own side by
+  CHECK(f.r->game.ents[0].s.team == 1);
+}

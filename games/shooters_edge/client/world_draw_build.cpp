@@ -490,7 +490,8 @@ bool world_stale(const WorldDraw& f) {
   const look::Picture& a = f.made;
   const look::Picture& b = *f.picture;
   const bool by_materials = f.materials && materials_map(*f.materials);
-  return a.ce.textures != b.ce.textures || a.ce.models != b.ce.models ||
+  return a.ce.textures != b.ce.textures || (b.ce.textures && a.ce.upscaler != b.ce.upscaler) ||
+         a.ce.models != b.ce.models ||
          // The classic look's skins, sprites and wall mips are read as the 3D card held them.
          (look::look_of(b) == look::Look::classic &&
           look::read_for_gl(a) != look::read_for_gl(b)) ||

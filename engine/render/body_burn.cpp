@@ -9,6 +9,7 @@
 #include <algorithm>
 
 #include "core/libm/libm.hpp"
+#include "render/slime.hpp"
 
 namespace ge::render {
 
@@ -206,11 +207,26 @@ size_t body_burn_births(BodyBurn& s, const BodyBurnLook& look, const BurnShape& 
     q.swirl = 0.3f;
     out.push_back(q);
   }
+  // DRIPS: the slime running off it, from its lower edges, faster while it is soaked.
+  const int drips = owed(s.debt[4], look.drip_per_s * s.acid, dt);
+  for (int i = 0; i < drips; ++i) {
+    double p[3];
+    const double up = rnd(r, 0.1, 0.9);
+    on_skin(b, up, rnd(r, 0, kTwoPi), p);
+    if (p[1] < floor_y) continue;
+    const double out_x = p[0] - b.feet[0], out_z = p[2] - b.feet[2];
+    Particle q = slime_drop(
+        p[0], p[1], p[2], 0.6 * b.v[0] + out_x * rnd(r, 0.2, 1.4), 0.3 * b.v[1] - rnd(r, 0.0, 0.5),
+        0.6 * b.v[2] + out_z * rnd(r, 0.2, 1.4), rnd(r, 0.012, 0.032), rnd(r, 0.6, 1.1));
+    q.floor_y = static_cast<float>(std::max(b.level_y, b.feet[1]));
+    out.push_back(q);
+  }
   return out.size() - before;
 }
 
 BurnSkin body_burn_skin(const BodyBurn& s) {
-  return {s.charred, s.heat, s.etched, static_cast<float>(s.seed % 1000u) / 1000.0f};
+  return {s.charred, s.charred > 0 ? s.heat : s.acid, s.etched,
+          static_cast<float>(s.seed % 1000u) / 1000.0f};
 }
 
 BurnStir body_burn_stir(const BodyBurn& s) { return {s.heat, std::max(s.heat * 0.6f, s.acid)}; }
