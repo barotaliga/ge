@@ -20,6 +20,7 @@
 //
 // ge:summary The spots a map is compared with the original from: picked to show its materials
 // ge:keywords map-tour tour spots views materials coverage many-spots original compare-original
+// ge:keywords paint_holes holes black-gaps clear-colour
 // ge:keywords tour_spots tour_text depth-buffer greedy farthest classic-compare worst-first
 // ge:skill classic-compare labs
 // ge:test tests/shooters_edge_map_tour_test.cpp
@@ -375,6 +376,19 @@ inline void worst_first(std::vector<TourScore>& scores) {
     if (a.within4 != b.within4) return a.within4 < b.within4;
     return a.view < b.view;
   });
+}
+
+// THE HOLES of an original's picture: where the map has nothing to draw and the frame still holds
+// the colour it was cleared to (original_tour.sh's `wipe`: full red, no green, half blue, which no
+// map's own picture comes to). They are painted black, as they are on a fresh start, and counted.
+inline size_t paint_holes(std::vector<uint8_t>& rgba) {
+  size_t holes = 0;
+  for (size_t i = 0; i + 3 < rgba.size(); i += 4) {
+    if (rgba[i] != 255 || rgba[i + 1] != 0 || rgba[i + 2] != 128) continue;
+    rgba[i] = rgba[i + 2] = 0;
+    ++holes;
+  }
+  return holes;
 }
 
 }  // namespace shooters_edge::labs
