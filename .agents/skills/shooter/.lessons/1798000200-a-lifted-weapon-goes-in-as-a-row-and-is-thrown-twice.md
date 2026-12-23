@@ -2,7 +2,7 @@
 title: A lifted weapon goes into Quake as an arsenal row, and is thrown twice from one law
 date: 2026-12-23
 scope: games/shooters_edge/q1/server, games/shooters_edge/client, genres/shooter
-concepts: lift, flamethrower, arsenal, trailparticles, thrown-fire, native-program
+concepts: [lift, flamethrower, arsenal, trailparticles, thrown-fire, native-program]
 ---
 
 A weapon lifted into `genres/shooter` reaches Quake cheapest as a new `Fire` word: the row carries
