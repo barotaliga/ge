@@ -30,10 +30,13 @@
 // - **Where the player is**: the window's own game, a server joined, or a demo played (the view's
 //   point less its eye height); the map's place names are read as each one's map starts.
 // - **The place macros**, in every game (Quake II's client brought them): `$loc_here` is the place
-// the player is
-//   in and `$loc_there` the place nearest where the view's line stops (`looked_at`: 8,192 units
-//   from where the player stands, or the first solid), each within `loc_dist`, `unknown` with
-//   none or no game; every console line expands them (`echo I am at $loc_here`).
+//   the player is in and `$loc_there` the place nearest where the view's line stops (`looked_at`:
+//   8,192 units from where the player stands, or the first solid), each within `loc_dist`,
+//   `unknown` with none or no game; every console line expands them (`echo I am at $loc_here`).
+// - **On the screen** (`place_line`, the HUD's `hud_element place show 1`): "You are in the vault"
+//   in an area the map marks, "You are near ra" by the nearest point, nothing where neither is.
+// - **The map's own** (`map_started`'s `drawn`): the areas and points its entities mark
+//   (shooters_edge/classic/locs.hpp's `map_places`), beside a file's points.
 // - **Chat** (`fill_place_codes`): `%l` in a line the player says becomes the place they are in
 //   before it is sent, so the others see the name, never `%l` (team_chat.hpp's codes ask it).
 // - The file's text is the shared format's (`locs_text`): eighths of a unit, the names as typed,
@@ -47,6 +50,7 @@
 // ge:keywords clearlocs tp_loadlocs loc_dist place-range someplace map_started where-am-i
 // ge:keywords loc-add loc-set loc-list loc-save loc_here loc_there place-macros
 // ge:keywords fill_place_codes percent-l chat-location say say_team loc_trace clear_line
+// ge:keywords place_line map_places marked-area you-are-near
 // ge:keywords mapgroup skygroup map-group
 // ge:skill shooter console
 // ge:test tests/shooters_edge_place_names_test.cpp
@@ -62,6 +66,10 @@
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
+
+namespace ge::brush {
+struct Map;
+}
 
 namespace shooters_edge::client {
 
@@ -92,8 +100,9 @@ struct PlaceNames {
 };
 
 // The map `map` started: its points read as the header says (`adapter` and `files` the game's).
+// `drawn` (null: none): the map itself, for the places its entities mark.
 void map_started(PlaceNames& p, const GameAdapter& adapter, const SearchPath& files,
-                 const std::string& map);
+                 const std::string& map, const ge::brush::Map* drawn = nullptr);
 
 // The place settings (tp_loadlocs, loc_dist at `range` units by default, loc_trace, loc_draw),
 // registered once: a window registers them before the player's config runs, so their saved
@@ -122,6 +131,9 @@ bool place_markers(const PlaceNames& p, double t, std::vector<PlaceMarker>& out)
 
 // The place `at` is in, as `loc` names it ("someplace" with none).
 std::string place_at(const PlaceNames& p, ge::shooter::Vec3f at);
+
+// Where the player is in the HUD line's words ("" with no game, or no name for the place).
+std::string place_line(const PlaceNames& p);
 
 // A chat line with its place codes filled in before it is sent, so the others read the place:
 // `%l` is the place the player is in (as `loc` says it: `someplace` with none).

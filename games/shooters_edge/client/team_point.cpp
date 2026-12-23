@@ -173,6 +173,7 @@ Pointed point_at(const con::Console& c, const PointScene& scene, const ClearLine
     out.thing = word(c, chosen_row->word);
     return out;
   }
+  out.who = chosen->name;
   std::string who;
   if (scene.spectator) {
     who = chosen->name;

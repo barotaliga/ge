@@ -189,7 +189,8 @@ needs all of it, and Shooter's Edge has its own copy of half of it today.
   same port (`server_switch_mods`). `quit [reason]` ends the server after the frame (the game's
   `ServerGame::quit` says goodbye with the reason first) and `recycle [reason]` the same with the
   players told to reconnect: both exit with success, so a supervisor (a script, a service) starts
-  the server again. The operator's console also has `showip`, `dns`, `net_stats`, `macrolist` and the macros
+  the server again. An interrupt, terminate or hang-up signal (Ctrl-C, `kill`, a service manager)
+  ends it as `quit` does, recordings finished; a second one ends it at once. The operator's console also has `showip`, `dns`, `net_stats`, `macrolist` and the macros
   (`$com_date`, `$com_time`, `$com_uptime`, `$com_uptime_long`, `$random`, `$com_maplist`, the
   game's maps by `ServerGame::maps`). From a game's repo, `ge server --map --for` builds the
   game's dedicated binary (the one `ge_add_server` names, or `--game`) and runs it headless for
@@ -276,7 +277,7 @@ same result as the lock).
 | --- | --- | --- |
 | `sv_hostname` | the server's name in the browser and the lobby (unset: the game's `ServerGame::default_hostname`, else "server") | server info |
 | `sv_description` | a line or two under the name in the browser | server info |
-| `sv_motd` | the message a player sees on joining | server |
+| `sv_motd` | the message a player sees on joining; in the server's info too (`motd`), so a client with `scr_greeting 1` shows it while the level loads | server |
 | `net_ip` | the address to listen on (empty: every interface) | server, latched |
 | `net_port` | the port (the game's default when 0) | server, latched |
 | `sv_maxclients` | players, 1..32; set while a map runs, it becomes the seats at the next map (the game's too, `ServerGame::set_seats`), and stays while a player sits past it | server info, latched |

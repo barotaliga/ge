@@ -341,8 +341,9 @@ void register_more_commands(Console& con) {
                   [](Console& c, const Args& a) {
                     for (Cvar* v : c.cvars().sorted()) {
                       if ((v->flags & kReadOnly) != 0 || v->name == "game") continue;
-                      const std::string why =
-                          set_result_text(c.cvars().reset(*v, a.source), v->name);
+                      const SetResult r = c.cvars().reset(*v, a.source);
+                      if (r == SetResult::locked) continue;  // held: its default waits under it
+                      const std::string why = set_result_text(r, v->name);
                       if (!why.empty()) c.print(why);
                     }
                   });
@@ -364,8 +365,9 @@ void register_more_commands(Console& con) {
                         c.cvars().reset(*v, a.source);
                         continue;
                       }
-                      const std::string why =
-                          set_result_text(c.cvars().reset(*v, a.source), v->name);
+                      const SetResult r = c.cvars().reset(*v, a.source);
+                      if (r == SetResult::locked) continue;  // held: its default waits under it
+                      const std::string why = set_result_text(r, v->name);
                       if (why.empty())
                         ++put_back;
                       else

@@ -20,6 +20,7 @@
 // ge:keywords loc locations place-name callout loc-file location-macro nearest-loc teamplay
 // ge:keywords parse_locs nearest_loc loc_name_at loc_places place-middle area-labels
 // ge:keywords recorded_loc_lines read_recorded_loc recorded-places demo-places
+// ge:keywords map_places place-key place-mins place-maxs marked-area map-entities
 // ge:keywords add_loc remove_nearest_loc locs_text loc-editing save-locs
 // ge:skill classic shooter bots
 // ge:test tests/classic_locs_test.cpp
@@ -33,6 +34,10 @@
 
 #include "shooter/places.hpp"
 #include "shooter/vec.hpp"
+
+namespace ge::brush {
+struct Map;
+}
 
 namespace ge::classic {
 
@@ -68,6 +73,14 @@ void add_loc(Locs& locs, Vec3f at, std::string_view raw);
 bool remove_nearest_loc(Locs& locs, Vec3f at, Loc* removed = nullptr, float range = 0,
                         const LocSight& seen = {});
 std::string locs_text(const Locs& locs);
+
+// PLACES A MAP MARKS ITSELF, read off its entities into `out` (added to what is there); how many.
+// Any entity may carry one, by keys every classic game passes over (a leading `_` is a note):
+//   _place <name>                    the place's name
+//   _place_mins, _place_maxs <x y z> its box in the map; without them the entity's brush model's
+//                                    box, and with no brushes the point of its `origin`
+// A plan's `area` becomes one (kits/brush/compile/plan.hpp), so our own maps name their rooms.
+int map_places(const ge::brush::Map& map, Locs& out);
 
 // PLACES CARRIED IN A RECORDING: a recording keeps the place names its game was played with as
 // stuffed lines, `//loc ` and a line of the file's text (`locs_text`), one a point, so watching it

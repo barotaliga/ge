@@ -6,6 +6,7 @@
 #include "shooters_edge/client/map_load.hpp"
 
 #include "shooters_edge/client/demo_video.hpp"
+#include "shooters_edge/client/join_greeting.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -306,8 +307,10 @@ bool draw_level_picture(ge::ui::DrawList& dl, const MapLoad& load, const GameScr
 }
 
 void draw_title_loading(ge::ui::DrawList& dl, const MapLoad& load, const GameScreens& screens,
-                        std::string_view caption, double for_s, double now_s, int w, int h) {
-  draw_level_picture(dl, load, screens, w, h);
+                        std::string_view caption, double for_s, double now_s, int w, int h,
+                        const JoinGreeting* told) {
+  if (!draw_level_picture(dl, load, screens, w, h) && told != nullptr)
+    draw_greeting_page(dl, *told, w, h);
   if (caption.empty()) return;
   const ge::hud::Style style = shooters_edge::hud::hud_style();
   ge::hud::draw_spinner(dl, ge::hud::frame_for(w, h, style), style, now_s, caption, for_s);

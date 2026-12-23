@@ -223,7 +223,7 @@ void stock_cells(gh::Content& c, bool column, const Status& s, const HudArt& art
 // The elements viewsize 120 and a free spectator keep: the crosshair and the words.
 bool stays(size_t i) {
   return i == crosshair || i == notify || i == chat || i == centre || i == classic_centre ||
-         i == fragfeed || i == team || i == watching || i == teamscores;
+         i == fragfeed || i == team || i == watching || i == teamscores || i == place;
 }
 
 // The weapon words the classic games' death lines name, by the HUD's gun (status.hpp's order).
@@ -607,6 +607,7 @@ void fill_hud(Hud& hud, const Status& s, const HudArt& art) {
   overlay_cells(hud, at(fragfeed), at(team), art, s.t);
   line_cell(at(watching), hud.watching, art);
   line_cell(at(teamscores), hud.teamscores, art);
+  line_cell(at(place), hud.place, art);
   // viewsize: 110 drops the inventory bar (its pieces hang from it), 120 every status element.
   if (hud.viewsize >= 110)
     for (const Id id : {ibar, ibar_ammo, ibar_guns, ibar_items, ibar_runes, ibar_frags, sbar_column,

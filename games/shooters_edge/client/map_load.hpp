@@ -60,6 +60,7 @@ struct WorldReadDone {
 };
 
 struct DemoState;
+struct JoinGreeting;
 
 struct MapLoad {
   std::string what;    // the map loading, for the spinner's caption ("" none)
@@ -125,9 +126,11 @@ void draw_loading(ge::ui::DrawList& dl, const MapLoad& load, const Listen& l,
 bool draw_level_picture(ge::ui::DrawList& dl, const MapLoad& load, const GameScreens& screens,
                         int w, int h);
 // The title's frames while a world loads with none shown: the game's picture of the new level,
-// then the spinner with `caption` ("": none) turning `for_s` seconds at `now_s`.
+// or with none what a joined server says of itself (`told`, null: none joined), then the spinner
+// with `caption` ("": none) turning `for_s` seconds at `now_s`.
 void draw_title_loading(ge::ui::DrawList& dl, const MapLoad& load, const GameScreens& screens,
-                        std::string_view caption, double for_s, double now_s, int w, int h);
+                        std::string_view caption, double for_s, double now_s, int w, int h,
+                        const JoinGreeting* told = nullptr);
 
 // Step 1: `name` read from `files` on a thread.
 void load_map(MapLoad& load, const SearchPath& files, const std::string& name, double now_s);

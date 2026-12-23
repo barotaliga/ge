@@ -38,26 +38,28 @@
 // switches the mods: the layers read again (server_switch_mods) and the match restarted under
 // them, on the same port.
 //
+// STOPPED BY A SIGNAL (Ctrl-C, `kill`, a service manager), the process ends as `quit` ends it: the
+// players told, the recordings finished, the exit code 0. A second signal ends it at once.
+//
 // THE FEATURES (feature.hpp): a game on the core's own session gets the administrator's
 // (admin.hpp: status, kick, bans in a file, rcon over the session, the log), their cvars read
 // with the rest; a game with its own protocol answers its own clients and gets none.
 //
 // THE RUN: the banner, a status line every `--status` seconds of server time, the digest at the
 // end, the input log written when asked, the match recorded as a replay file with `--record=PATH`
-// (record.hpp); `--replay` runs a log again and names the first frame
-// that leaves it (exit 2). Frames are paced to the wall clock only with `--realtime`; the run
-// itself never reads it. With no `--for`, `--offline` or `--replay` the process is a server people
-// play on: paced to the wall clock until it is stopped. A game's window steps the same run from
-// its own frame (hosted.hpp).
+// (record.hpp); `--replay` runs a log again and names the first frame that leaves it (exit 2).
+// Frames are paced to the wall clock only with `--realtime`; the run itself never reads it. With
+// no `--for`, `--offline` or `--replay` the process is a server people play on: paced to the wall
+// clock until it is stopped. A game's window steps the same run from its own frame (hosted.hpp).
 //
 // ge:summary A dedicated server's process: flags, server.cfg, the run loop, status, digest, replay
 // ge:keywords server_main dedicated-server server-cfg flags command-line port ip name description
 // ge:keywords maxclients bots realtime offline replay input-log status digest server_configure
 // ge:keywords root base mod profile explain mod-switch server_switch_mods commands-file
-// ge:keywords sync_created created-setting setting-changed game-told fraglimit set-at-run-time
-// ge:keywords ports many-servers one-process multi-port host_main port-cfg servers-folder
+// ge:keywords sync_created server_follow_console setting-changed game-told set-at-run-time
 // ge:skill net
 // ge:test tests/server_core_test.cpp
+// ge:keywords ports many-servers one-process multi-port host_main port-cfg servers-folder
 #pragma once
 
 #include <cstdint>
@@ -105,10 +107,17 @@ int add_command_names(console::Console& console, const ServerGame& game);
 // the lines the game took. THE GAME'S DECLARED RULES (`ServerGame::rules`) go the same way:
 // `create` reads them once from `ServerConfig::rules`, and one that moved since is offered as its
 // line; one put back to empty (the game's own default) is not, as no line says that: the next map's
-// create reads it. The dedicated server calls it before a frame whenever the console set anything
-// since the last (`ServerCfg::sets`).
+// create reads it.
 int sync_created(const console::Console& console, ServerConfig& config, const ServerGame& game,
                  void* state);
+
+// What the console set since the last call, told to the running server and its game: the core's
+// settings taken (`server_take_settings`, which puts a refused one back), then every created
+// setting and rule that moved offered as its line (`sync_created`), so the game never plays by a
+// value that was refused. Returns the line for the operator, "" when all was taken. The dedicated
+// server calls it before a frame whenever the console set anything (`ServerCfg::sets`).
+std::string server_follow_console(Server& s, console::Console& console, ServerConfig& config,
+                                  TakenSettings& taken);
 
 // The line under a declared rule's value on the console: what the running match plays by
 // (`ServerGame::rule_now`), "" when the setting is no declared rule, no game is up (`state` null),

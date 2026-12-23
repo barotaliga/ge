@@ -1,7 +1,7 @@
 // The 2D switch and the graph along the bottom, every classic game's (screen_2d.hpp).
 //
 // ge:summary The classic layer's scr_draw2d and frame-time graph cvars, the graph fed and drawn
-// ge:keywords scr_draw2d r_drawhud scr_timegraph r_timegraph scr_debuggraph
+// ge:keywords scr_draw2d r_drawhud scr_timegraph r_timegraph scr_debuggraph scr_greeting
 // ge:skill ui console
 // ge:test tests/shooters_edge_screen_2d_test.cpp
 #include "shooters_edge/client/screen_2d.hpp"
@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
 
 namespace shooters_edge::client {
@@ -41,6 +42,17 @@ void add_screen_2d_cvars(con::Cvars& v, Screen2D& s) {
           .kind = con::CvarKind::boolean,
           .values = "0: only with scr_timegraph (the default); 1: always"},
          &s.debug_graph);
+  ge::classic::classic_mode(
+      v.bind({.name = "scr_greeting",
+              .fallback = "0",
+              .flags = con::kArchive,
+              .help = "Whether a server you join shows its name and its greeting while its level "
+                      "loads.",
+              .kind = con::CvarKind::boolean,
+              .values = "0: not shown (the default); 1: shown over the loading page",
+              .related = "scr_draw2d"},
+             &s.greeting),
+      "0");
   v.add_synonym("r_timegraph", "scr_timegraph");  // Quake's spelling of the same graph
   // QuakeWorld's switch for the whole 2D: its 1 (the default) is everything, our 2.
   v.add_mapped_synonym("r_drawhud", "scr_draw2d", {{"0", "0"}, {"1", "2"}});

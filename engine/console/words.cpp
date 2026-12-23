@@ -103,6 +103,64 @@ bool value_fits(const Cvar& cvar, std::string_view value) {
   return false;
 }
 
+std::vector<std::string> closed_list(const Cvar& cvar) {
+  if (cvar.kind != CvarKind::text) return {};
+  std::vector<ValueEntry> entries;
+  if (!parse_values(cvar.values, entries)) return {};
+  std::vector<std::string> out;
+  bool any_word = false;
+  for (const ValueEntry& e : entries) {
+    std::string_view rest = e.pattern;
+    while (!rest.empty()) {  // "mono, square": each a value
+      const size_t comma = std::min(rest.find(", "), rest.size());
+      const std::string_view p = trim(rest.substr(0, comma));
+      rest.remove_prefix(std::min(comma + 2, rest.size()));
+      if (p == "\"\"" || p == "empty") {  // both say the empty value, no word of their own
+        out.emplace_back();
+        continue;
+      }
+      double number = 0;
+      if (parse_number(p, number)) return {};
+      bool letter = false;
+      for (const char c : p) {
+        const bool lower_case = c >= 'a' && c <= 'z';
+        letter = letter || lower_case;
+        if (!lower_case && !(c >= '0' && c <= '9') && c != '_' && c != '-') return {};
+      }
+      if (!letter) return {};
+      any_word = true;
+      out.emplace_back(p);
+    }
+  }
+  if (!any_word) return {};
+  return out;
+}
+
+bool takes_word(const Cvar& cvar, std::string_view value, std::string& out) {
+  out = std::string(value);
+  if (cvar.kind != CvarKind::text || value == cvar.fallback) return true;
+  const std::vector<std::string> words = closed_list(cvar);
+  if (words.empty()) return true;
+  const std::string want = lower(trim(value));
+  for (const std::string& w : words)
+    if (w == want) {
+      out = w;
+      return true;
+    }
+  return false;
+}
+
+std::string unlisted_text(const Cvar& cvar) {
+  const std::vector<std::string> words = closed_list(cvar);
+  std::string out = cvar.name + " has no \"" + cvar.unlisted + "\". It takes ";
+  for (size_t i = 0; i < words.size(); ++i)
+    out.append(i == 0                  ? ""
+               : i + 1 == words.size() ? " or "
+                                       : ", ")
+        .append(words[i].empty() ? "\"\"" : words[i]);
+  return out + ".";
+}
+
 std::string value_meaning(const Cvar& cvar, std::string_view value) {
   std::vector<ValueEntry> entries;
   if (!parse_values(cvar.values, entries)) return "";
