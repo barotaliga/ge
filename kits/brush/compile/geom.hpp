@@ -69,6 +69,15 @@ double area(const Winding& w);
 V3 centre(const Winding& w);
 // True when `w` has fewer than three corners or no area worth keeping.
 bool tiny(const Winding& w);
+// Two planes this near to parallel can lie a hair apart over a whole face, or cross along it.
+bool nearly_parallel(const V3& a, const V3& b);
+// `w`, a face of a convex cell (`into`: its plane, facing into the cell), as the cell is cut in two
+// by `p`: what is left on it of the half in front and of the half behind, each corner within `eps`
+// of `p` taken as on it. Where the two planes nearly coincide (a patch's facets and the brushes
+// behind them leave such pairs) each bit of the face goes to the half it is really on, never to
+// both: the other half is bounded there by the cut itself.
+void split_face(const Winding& w, const PlaneD& into, const PlaneD& p, double eps, Winding* front,
+                Winding* back);
 void bounds_add(const Winding& w, V3* lo, V3* hi);
 // The union of two windings wound the same way round `n` that share an edge (one walks it each
 // way), when it is convex; its corners in a straight line are dropped.

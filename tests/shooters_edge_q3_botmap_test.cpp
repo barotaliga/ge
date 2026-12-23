@@ -3,14 +3,16 @@
 // fits, space only a ducked box fits under the slab, solid inside the slab and nothing outside the
 // walls; a mover's and a pusher's volumes are kept as marks, never walls; the brush reader's
 // fixture of rooms builds in both the family that keeps brushes and the one that keeps cells, its
-// start standing in the open; two rooms are parted at their doorway into routing clusters; a map
-// with no bot map that fits it has one built at its start and kept by its checksum, a stale one
-// set aside.
+// start standing in the open; every area beside a curve and a slope that meet the floor edge-on is
+// closed, and a body walks over them; two rooms are parted at their doorway into routing clusters;
+// a map with no bot map that fits it has one built at its start and kept by its checksum, a stale
+// one set aside.
 //
 // ge:summary Tests a bot map's space built from a map: standing, ducked-only, solid, outside, marks
 // ge:keywords q3 bot-map aas-build botmap q3_botmap_space test presence crawlway m83c
 // ge:skill bots shooter testing
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -20,6 +22,7 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "core/prng.hpp"
 #include "shooter/body_boxes.hpp"
 #include "shooter/brush_contents.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
@@ -267,6 +270,114 @@ bool reaches(const sv::Q3Aas& a, ge::shooter::Vec3f from, ge::shooter::Vec3f to)
     }
   }
   return false;
+}
+
+// A long hall far from the map's middle whose floor is broken by banks: a curved patch rises across
+// it, and a slanted brush laid along the patch's slope meets the floor edge-on.
+struct Banks {
+  static constexpr float kX = 2968, kY = 4024, kLong = 1536, kWide = 256;
+  sv::Q3BotSpace space;
+  sv::Q3BotAreas areas;
+};
+
+// The banks' heights are drawn from `seed`.
+Banks hall_of_banks(uint32_t seed) {
+  ge::core::Rng rng{seed};
+  const auto between = [&](double lo, double hi) {
+    return static_cast<float>(ge::core::range(rng, lo, hi));
+  };
+  constexpr float x0 = Banks::kX, y0 = Banks::kY, x1 = x0 + Banks::kLong, y1 = y0 + Banks::kWide;
+  br::BrushWorld w;
+  std::vector<br::WorldBrush> world = {
+      box(x0 - 16, y0 - 16, -16, x1 + 16, y1 + 16, 0),
+      box(x0 - 16, y0 - 16, 256, x1 + 16, y1 + 16, 272),
+      box(x0 - 16, y0 - 16, 0, x0, y1 + 16, 256),
+      box(x1, y0 - 16, 0, x1 + 16, y1 + 16, 256),
+      box(x0, y0 - 16, 0, x1, y0, 256),
+      box(x0, y1, 0, x1, y1 + 16, 256),
+  };
+  w.patches.emplace_back();
+  for (int bank = 0; bank < 5; ++bank) {
+    const float at = x0 + 160 + static_cast<float>(bank) * 256;
+    const float rise = between(10, 50), skew = between(-6, 10), foot = between(-4, 4);
+    // Up along x and down again, askew from one side of the hall to the other.
+    br::WorldPatch patch;
+    for (int row = 0; row < 3; ++row)
+      for (int col = 0; col < 3; ++col) {
+        patch.points.push_back(at + static_cast<float>(col) * 64);
+        patch.points.push_back(y0 + static_cast<float>(row) * 128);
+        patch.points.push_back(col == 1 ? rise + skew * static_cast<float>(row)
+                                        : foot * static_cast<float>(row));
+      }
+    w.patches[0].push_back(patch);
+    // The brush under it: its top starts on the floor's own line, along the patch's first slope.
+    br::WorldBrush wedge = box(at, y0 + 64, -8, at + 60, y0 + 192, 64);
+    const float slope = rise / 64, length = std::sqrt(1 + slope * slope);
+    const float n[3] = {-slope / length, 0, 1 / length};
+    br::add_side(&wedge, n, n[0] * at);
+    world.push_back(wedge);
+  }
+  w.models.push_back(world);
+  br::Entity spawn;
+  spawn.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "3040 4152 25"}};
+  w.entities = {spawn};
+  std::vector<uint8_t> bytes;
+  std::string error;
+  br::Map map;
+  Banks out;
+  CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v46));
+  CHECK(br::read_bsp(bytes, &map, &error));
+  CHECK(ge::gen3::botmap_space(map, out.space, error));
+  CHECK(out.space.patches > 0);
+  CHECK(ge::gen3::botmap_areas(out.space, 0, out.areas, error));
+  sv::Q3BotWays ways;
+  ge::gen3::botmap_ways(out.areas.aas, map, ge::gen3::bot_settings(), sv::q3_bot_blast_gear(),
+                        ways);
+  return out;
+}
+
+// The areas whose bounds run out past the region the map was built in.
+int32_t open_areas(const Banks& hall) {
+  const auto& lo = hall.space.tree.lo;
+  const auto& hi = hall.space.tree.hi;
+  const sv::Q3Aas& a = hall.areas.aas;
+  int32_t open = 0;
+  for (size_t i = 1; i < a.areas.size(); ++i) {
+    const ge::shooter::Vec3f &least = a.areas[i].mins, &most = a.areas[i].maxs;
+    const float mins[3] = {least.x, least.y, least.z}, maxs[3] = {most.x, most.y, most.z};
+    bool out = false;
+    for (size_t k = 0; k < 3; ++k) out = out || mins[k] < lo[k] - 1 || maxs[k] > hi[k] + 1;
+    open += out ? 1 : 0;
+  }
+  return open;
+}
+
+// The corners of the faces between the tree's leaves that lie out past the region.
+int32_t far_corners(const Banks& hall) {
+  const auto& lo = hall.space.tree.lo;
+  const auto& hi = hall.space.tree.hi;
+  int32_t far = 0;
+  for (const auto& portal : hall.space.tree.portals)
+    for (const auto& c : portal.w)
+      for (size_t k = 0; k < 3; ++k) far += c[k] < lo[k] - 1 || c[k] > hi[k] + 1 ? 1 : 0;
+  return far;
+}
+
+TEST(an_area_by_a_curve_and_a_slope_meeting_the_floor_edge_on_is_closed) {
+  // Halls whose faces lie a hair apart: a side lost in the first left a bank with no way over it,
+  // and in the others an area with no end.
+  for (const uint32_t seed : {64u, 67u, 193u, 224u, 333u}) {
+    const Banks hall = hall_of_banks(seed);
+    const sv::Q3Aas& a = hall.areas.aas;
+    CHECK(a.areas.size() > 1);
+    CHECK(open_areas(hall) == 0);
+    CHECK(far_corners(hall) == 0);
+    // A body walks the hall's length over every bank, both ways, at each side and in the middle.
+    for (const float y : {4048.0f, 4152.0f, 4256.0f}) {
+      CHECK(reaches(a, {3040, y, 25}, {4470, y, 25}));
+      CHECK(reaches(a, {4470, y, 25}, {3040, y, 25}));
+    }
+  }
 }
 
 TEST(a_ladder_up_a_wall_is_climbed_to_the_ledge_and_back_down) {

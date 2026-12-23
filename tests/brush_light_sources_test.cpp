@@ -169,6 +169,33 @@ TEST(sort_lights_brings_a_recessed_lamp_out_to_its_niches_mouth) {
   CHECK(std::fabs(height(room()) - by_face) < 1e-6);
 }
 
+// The map's own light in front of a lamp let into the ceiling shines from the hole's mouth, so the
+// hole's sides keep it off the ceiling round it; before a lamp in an open ceiling it stays, and so
+// does a flame. What is handed to such a lamp shines from there too.
+TEST(sort_lights_moves_a_fitting_to_its_lamps_mouth) {
+  Map sunk = room();
+  const float a = 18, b = 46, deep = 180, top = 200;
+  const float sides[4][4][3] = {
+      {{a, a, deep}, {a, b, deep}, {a, b, top}, {a, a, top}},
+      {{b, a, deep}, {b, b, deep}, {b, b, top}, {b, a, top}},
+      {{a, a, deep}, {b, a, deep}, {b, a, top}, {a, a, top}},
+      {{a, b, deep}, {b, b, deep}, {b, b, top}, {a, b, top}},
+  };
+  const float in[4][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}};
+  for (int i = 0; i < 4; ++i) quad(sunk, 3, SurfaceKind::planar, sides[i], in[i]);
+  const std::vector<LightAt> lights = {at(30, 34, 170, 7.5)};
+  const SourcedLight s = sort_lights(sunk, lights, room_glows())[0];
+  CHECK(s.kind == LightSource::lamp && !s.handed);
+  CHECK(s.at[1] / kUnitM > deep - 1e-6 && s.at[1] / kUnitM < deep + 1);
+  CHECK(std::fabs(s.at[0] / kUnitM - 32) < 1e-6);
+  const auto stays = [](const Map& m, const LightAt& l) {
+    const SourcedLight o = sort_lights(m, std::vector<LightAt>{l}, room_glows())[0];
+    for (int k = 0; k < 3; ++k) CHECK(o.at[k] == l.pos[k]);
+  };
+  stays(room(), lights[0]);
+  stays(sunk, at(30, 34, 170, 7.5, true));
+}
+
 TEST(sort_lights_sees_no_source_through_a_wall) {
   const Map m = room();
   // Past the wall with the lamp in reach and no sky (the window taken out): a fill.

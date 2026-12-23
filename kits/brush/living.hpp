@@ -70,8 +70,16 @@ std::string living_key(const Map& map, const MapScene& world, double mood_gain,
 // `map`'s light: read from `store` when it holds it, else worked out (seconds of every core on a
 // big map: a load's own thread) and kept there. `stats` stay zero for a field that was read. Once
 // `spec.stop` is set it ends early with a light of no tiles, which is never kept.
+//
+// `draft`, when given and `store` holds no light for the map, is called first with a rough one
+// (`draft_spec`, about a tenth of the work): the same lamps, bounce and brightness with softer
+// shadow edges, to light the map until the whole one is there. It is called on this thread and is
+// never kept.
+using LivingDraft = std::function<void(LivingLight draft)>;
 LivingLight living_light(const Map& map, const LivingInput& input, const relight::Spec& spec = {},
-                         double (*now_ms)() = nullptr, const FieldStore* store = nullptr);
+                         double (*now_ms)() = nullptr, const FieldStore* store = nullptr,
+                         const LivingDraft& draft = {});
+relight::Spec draft_spec(relight::Spec spec);
 
 // Each lamp's level now from the light styles' (`styles[k]` style k's as shown, 1 the light as
 // built), in linear light. `open`: the share of the sky's light its clouds let through now, which
