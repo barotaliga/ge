@@ -20,25 +20,24 @@ constexpr float kWeak = 50, kDying = 30;            // health and armour under t
 constexpr double kWeakRun_s = 6, kDyingRun_s = 10;  // and the run he makes for a box then
 constexpr double kKnown_s = 3;                      // a foe seen this lately stands where he was
 constexpr float kAtTheBox = 120;                    // a foe this near the box has it, units
-constexpr float kSameWay = 0.6f;                    // the cosine under which he is run past
+constexpr float kBeside = 72;                       // and one this near the way there bars it
 constexpr double kHold_s = 12;                      // a box not had in this is given up,
 constexpr double kTired_s = 15;                     // and none run for this long
 
-// Someone he would run into on the way: standing at the box, or nearer it and in its direction. One
-// off to the side or behind him is run from, however near the box he is.
-bool foe_in_the_way(const Fighter& f, ge::shooter::Vec3f box, ge::shooter::Vec3f at, double t) {
-  const float mine = dist(at, box);
-  const float bx = box.x - at.x, by = box.y - at.y;
+// Someone he would run into on the way: standing at the box, or beside a node of the way there and
+// nearer it than he is. One off to the side or behind him is run from, however near the box he is.
+bool foe_in_the_way(const Fighter& f, const ItemSpot& box, ge::shooter::Vec3f at, double t) {
+  const NavGraph& g = *f.bot.pilot.pilot.g;
   for (const Contact& k : f.bot.senses.contacts) {
     if (k.ent < 0 || !ai::known(k.seen) || ai::age(k.seen, t) > kKnown_s) continue;
     const ge::shooter::Vec3f foe{static_cast<float>(k.seen.x), static_cast<float>(k.seen.y),
                                  static_cast<float>(k.seen.z)};
-    const float left = dist(foe, box);
-    if (left < kAtTheBox) return true;
-    const float fx = foe.x - at.x, fy = foe.y - at.y;
-    const float along = bx * fx + by * fy;
-    const float both = std::sqrt((bx * bx + by * by) * (fx * fx + fy * fy));
-    if (left < mine && along > kSameWay * both) return true;
+    if (dist(foe, box.at) < kAtTheBox) return true;
+    for (int32_t n = box.node; n >= 0; n = f.reach.prev(n)) {
+      const ge::shooter::Vec3f node = g.nodes[static_cast<size_t>(n)].origin;
+      const float off = dist(foe, node);
+      if (off < kBeside && off < dist(at, node)) return true;
+    }
   }
   return false;
 }
@@ -64,7 +63,7 @@ int32_t heal_run(Fighter& f, const BotView& s, float strong, ge::shooter::Vec3f 
   for (size_t i = 0; i < f.items.size(); i++) {
     const ItemSpot& it = f.items[i];
     if ((it.kind != ItemKind::health && it.kind != ItemKind::mega) || !there(s, it) ||
-        !f.reach.reached(it.node) || foe_in_the_way(f, it.at, at, t))
+        !f.reach.reached(it.node) || foe_in_the_way(f, it, at, t))
       continue;
     // The one he is on his way to is kept unless another is clearly nearer.
     const double run = f.reach.cost(it.node) * (static_cast<int32_t>(i) == was ? 0.6 : 1);
