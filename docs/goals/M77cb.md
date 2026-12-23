@@ -15,5 +15,9 @@ Under M77h (the campaign's rules and their tester); each level's steps are in
   heard it had arrived before the rider was moved (sfm); a door the level itself uses now opens
   whatever locks it, waits anew when open and turns back while it moves (swf); the markers scripts
   send characters to stand on the floor (trainyard).
-- **Next**: factory (10 of its 16 steps on every skill), trainyard (its first objective), then swf,
-  sfm and mission 5.
+- **What the later levels taught him**: swimming and holding his breath, a jump off a deep edge,
+  crates climbed one by one, the big gun turning before a tough one arrives, cover from a gun that
+  has come up to speed, a switch pressed from the side he sees it on, a grating over a ladder shot,
+  two leaves of one doorway told apart from two doors.
+- **Left for other rows**: fighting by what the enemy holds as a skill of the shooter's bots
+  (`M77di`), the finder's water, jumps and sight (`M77dl`).

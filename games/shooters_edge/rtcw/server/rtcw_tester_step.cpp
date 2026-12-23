@@ -21,6 +21,7 @@ namespace {
 using Goal = RtcwTesterGoal;
 
 constexpr float kAboard = 200;  // from where a ride ends, across: he is still on what carries him
+constexpr int32_t kSpentMs = 60'000;    // an area that rests so long is not pressed twice
 constexpr int32_t kNotHereMs = 20'000;  // of waiting for one who sleeps, with no place to wait at
 
 sh::Vec3f vec(const float (&v)[3]) { return {v[0], v[1], v[2]}; }
@@ -214,7 +215,9 @@ bool rtcw_step_under_way(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPl
         const bool by_another = t.used >= 0 && rtcw_step_names(s, r.game.sp[size_t(t.used)]);
         const RtcwSwitch* area = area_of(r, by_another ? t.used : entity);
         const bool his = t.goal_pressed_ms >= t.step_since;
-        const bool pressed = area != nullptr ? his && area->rest_ms >= t.goal_pressed_ms
+        // One that rests for good was pressed, though on his way to another beside it.
+        const bool spent = area != nullptr && area->rest_ms - r.game.level_time > kSpentMs;
+        const bool pressed = area != nullptr ? spent || (his && area->rest_ms >= t.goal_pressed_ms)
                                              : by_another || t.used == entity;
         // A button that something stands before comes out again, and has set nothing off.
         const RtcwDoorPart* button = rtcw_door_of(r.door_parts, by_another ? t.used : entity);

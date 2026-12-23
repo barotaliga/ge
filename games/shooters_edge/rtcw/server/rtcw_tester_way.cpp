@@ -52,6 +52,8 @@ constexpr float kDiveCost = 4;    // times as dear as on dry ground
 constexpr float kDeepest = 480;   // water he dives and rises through
 constexpr float kHopCost = 60, kCrouchCost = 3, kFallCost = 40, kClimbCost = 2, kDownCost = 1,
                 kEdgeCost = 6, kBrinkCost = 24, kNearBrinkCost = 12;
+constexpr float kPerchCost = 150;
+constexpr sh::Vec3f kSole{8, 8, 0};
 constexpr float kPlateCost = 600;   // a step on what it sets off, that nobody asked for
 constexpr float kByPlateCost = 20;  // and one beside it
 constexpr int32_t kBySteps = 8;     // a button's spawnflag: it is pressed by who touches it
@@ -243,6 +245,16 @@ struct Feeler {
     if (on >= 0 && !harmed(at, w.stands[size_t(on)].at))
       from.out.push_back({on, reach + kLeapCost, RtcwGait::kLeap, {}});
   }
+  // What it costs him more to come down at `at` with no floor under the middle of him: from no
+  // more than a corner of it he slides off before he goes on.
+  float perched(sh::Vec3f at) const {
+    const sh::Vec3f under = at + sh::Vec3f{0, 0, kMins.z};
+    const RtcwTrace floor =
+        ge::gen3::space_trace(r.space, w.ents.data(), under + sh::Vec3f{0, 0, 1}, kSole * -1.0f, kSole,
+                              under - sh::Vec3f{0, 0, kStep / 2}, slot,
+                              gc::kRtcwMaskPlayerSolid);
+    return floor.fraction == 1 ? kPerchCost : 0;
+  }
   // Up onto something a little way off, such as the next of a stack of crates: a jump over the gap
   // between, for what lies higher than the jump over a gap comes down on.
   void spring(sh::Vec3f at, sh::Vec3f snapped, sh::Vec3f cell, RtcwStand& from) {
@@ -258,7 +270,8 @@ struct Feeler {
       if (floor.fraction == 1 || floor.start_solid || floor.normal.z < kFlat) continue;
       if (harmed(up.end, to)) return;
       wet = false;
-      from.out.push_back({stand(floor.end), float(cells) * each + kHopCost, RtcwGait::kJump, {}});
+      const float costs = float(cells) * each + kHopCost + perched(floor.end);
+      from.out.push_back({stand(floor.end), costs, RtcwGait::kJump, {}});
       return;
     }
   }
@@ -436,7 +449,8 @@ struct Feeler {
       } else if (over(from.at, to, kSkim, kLow, down) || over(from.at, to, kStep, kLow, down)) {
         from.out.push_back({stand(down, steep), far * kCrouchCost, RtcwGait::kCrouch, {}});
       } else if (over(from.at, to, kHop, kTall, down) || over(from.at, to, kHop, kLow, down)) {
-        from.out.push_back({stand(down, steep), far + kHopCost, RtcwGait::kJump, {}});
+        from.out.push_back(
+            {stand(down, steep), far + kHopCost + perched(down), RtcwGait::kJump, {}});
       } else if (aside) {
         wet = false;
         if (dx == 0 || dy == 0) climb(from.at, {dx, dy, 0}, from);

@@ -85,9 +85,10 @@ bool rtcw_tester_shoots(const RtcwGameRules& r, int32_t slot, const RtcwTesterFo
 // hard to bring down, is worth keeping it there for, seen or not.
 bool rtcw_tester_spins(const RtcwGameRules& r, int32_t slot, int32_t who);
 // The charge nearest to the player in `slot` (a barrel, a tank) that brings down a wall nothing of
-// his can break, and in `at` where to shoot it; -1 when there is none.
+// his can break, not `spared`, or `kept` as long as that still does, and in `at` where to shoot it;
+// -1 when there is none.
 int32_t rtcw_tester_charge(const RtcwGameRules& r, int32_t slot, sh::Vec3f& at,
-                           int32_t spared = -1);
+                           int32_t spared = -1, int32_t kept = -1);
 // The way out from before what flies at the player in `slot` or is about to burst by him; no way at
 // all when nothing does.
 sh::Vec3f rtcw_tester_dodges(const RtcwGameRules& r, int32_t slot);

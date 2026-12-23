@@ -287,7 +287,8 @@ bool rtcw_tester_shoots(const RtcwGameRules& r, int32_t slot, const RtcwTesterFo
   return strays < (foe.head ? kHeadWide : kWide) * (gun->scoped ? kScopeDares : 1);
 }
 
-int32_t rtcw_tester_charge(const RtcwGameRules& r, int32_t slot, sh::Vec3f& at, int32_t spared) {
+int32_t rtcw_tester_charge(const RtcwGameRules& r, int32_t slot, sh::Vec3f& at, int32_t spared,
+                           int32_t kept) {
   const sh::Vec3f eye = rtcw_tester_eye(r.game.clients[size_t(slot)]);
   float nearest = kSees;
   int32_t found = -1;
@@ -305,7 +306,7 @@ int32_t rtcw_tester_charge(const RtcwGameRules& r, int32_t slot, sh::Vec3f& at, 
     if (!walled && !barred) return;
     const auto& box = r.game.ents[size_t(entity)].r;
     const sh::Vec3f middle = (box.absmin + box.absmax) * 0.5f;
-    const float away = sh::length(middle - eye);
+    const float away = entity == kept ? -1 : sh::length(middle - eye);
     if (away >= nearest) return;
     nearest = away;
     found = entity;

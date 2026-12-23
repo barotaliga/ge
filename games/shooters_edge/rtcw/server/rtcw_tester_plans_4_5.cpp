@@ -127,7 +127,7 @@ constexpr std::array<RtcwTesterStep, 11> kBoss2 = {{
     {Goal::kKill, "super1", {}},
     {Goal::kTrigger, "action4", {}},
     {Goal::kUse, "t130", {}},
-    {Goal::kRide, "the top", {1036, 1246, 590}},
+    {Goal::kRide, "the top", {1036, 1246, 568}},
     {Goal::kUse, "t492", {}},
     {Goal::kTrigger, "endmap", {}},
 }};

@@ -71,6 +71,7 @@ constexpr float kStepSeconds = 0.05f;  // from one command to the next
 constexpr float kLeapSpeed = 200, kLeapEdge = -6, kLeapFar = 160;
 constexpr float kLeapAside = 8, kLeapDrift = 40, kLeapBack = 56, kLeapThere = 12, kHalf = 0.5f,
                 kLeapDeep = 64;
+constexpr int32_t kPlaceMs = 150;  // from one place of a way to the next, with what holds him up
 constexpr int32_t kBackMs = 1500, kChargeMs = 20'000, kDudMs = 120'000, kQuarryMs = 60'000;
 constexpr float kStandoff = 700, kTooFar = 1100;  // past the first he shoots crouched and still
 constexpr int32_t kHoldMs = 4000, kScopeMs = 9000, kGoneMs = 3000;
@@ -80,6 +81,7 @@ constexpr int32_t kBrawlTimes = 3;      // as long at one that runs at him, befo
 constexpr int32_t kCutAgainMs = 1000;
 constexpr float kFirmly = 4;     // units from the middle of a place he jumps on from
 constexpr float kRightOn = -12;  // a box so wide his own meets only with his middle at its own
+constexpr float kPastRungs = 2;  // out from where he hangs on a ladder
 constexpr float kOnLip = 1.5f, kHangsHigh = 120, kExact = 6, kExactBrake = 0.04f, kLetDown = 0.4f,
                 kFaces = 5;  // down a ladder
 constexpr float kInWait = 48, kShotAt = 2000;
@@ -263,6 +265,13 @@ bool follow(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps
     if (i + 1 < t.way.size() && t.way[i].gait == RtcwGait::kJump &&
         t.way[i + 1].gait == RtcwGait::kJump)
       return flat(at) < kFirmly;
+    // Carried on past where he came down he does not go back to it.
+    if (i + 1 < t.way.size() && t.way[i].gait == RtcwGait::kJump) {
+      const sh::Vec3f on = t.way[i + 1].at - at, off = here - at;
+      const float along = sh::dot({off.x, off.y, 0}, {on.x, on.y, 0});
+      const float wide = std::fabs(off.x * on.y - off.y * on.x);
+      if (along > 0 && wide < kPassed * sh::length({on.x, on.y, 0})) return true;
+    }
     if (flat(at) < (lip ? kOnLip : t.way[i].exact ? kPassedExact : kPassed)) return true;
     if (t.way[i].exact || i + 1 >= t.way.size() || t.way[i].gait != RtcwGait::kWalk ||
         t.way[i + 1].gait != RtcwGait::kWalk)
@@ -296,7 +305,12 @@ bool follow(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps
     const bool fell = on.gait == RtcwGait::kClimb && t.way_at > 0 && on.at.z - here.z > kTooHigh &&
                       (ps.ground_entity != gc::kRtcwEntityNone || swims) &&
                       flat(t.way[t.way_at - 1].at) > kFellAside;
-    strayed = below || fell || landed || flat(on.at) > kStrayed + (leaps ? kLeapFar : 0);
+    // Past the rungs of one he let himself down by, onto some ledge on the way.
+    const bool missed = on.gait == RtcwGait::kDescend && t.way_at > 0 &&
+                        ps.ground_entity != gc::kRtcwEntityNone &&
+                        t.way[t.way_at - 1].at.z - here.z > kTooHigh &&
+                        here.z - on.at.z > kTooHigh;
+    strayed = below || fell || landed || missed || flat(on.at) > kStrayed + (leaps ? kLeapFar : 0);
   }
   if (elsewhere || strayed || t.way_at >= t.way.size()) {
     if (ps.ground_entity == gc::kRtcwEntityNone && (!elsewhere || on_ladder(t)) && !t.way.empty()) {
@@ -498,11 +512,13 @@ bool leaps(const RtcwGameRules& r, RtcwTester& t, int32_t slot, const RtcwWayPoi
   if (t.backs_since < 0) t.backs_since = now;
   // Far down he is in the air for long enough to get there without a run.
   if (edge.z - next.at.z > kLeapDeep) {
+    // Carried aside he stops himself first: pushing on he would only slip off it.
     const bool there = sh::length({off.x, off.y, 0}) < kLeapThere;
-    dir = there ? over : off * -1.0f;
+    const bool steady = std::fabs(drift) < kLeapDrift;
+    dir = there ? (steady ? over : moves * -1.0f) : off * -1.0f;
     dir.z = 0;
     sh::normalize(dir);
-    return there && std::fabs(drift) < kLeapDrift;
+    return there && steady;
   }
   if (!t.runs) {
     dir = over * (-kLeapBack - past) - side * aside - moves * kBrake * kBrake;
@@ -523,7 +539,7 @@ void seek_charge(const RtcwGameRules& r, RtcwTester& t, int32_t slot) {
   const int32_t now = r.game.level_time;
   if (t.charge >= 0) {
     sh::Vec3f at;
-    if (rtcw_tester_charge(r, slot, at) == t.charge) {
+    if (rtcw_tester_charge(r, slot, at, -1, t.charge) == t.charge) {
       if (now < t.charge_until) return;
       // His fire does not bring it down, or he did not get to where he can shoot it from.
       if (t.shot_charge) t.dud = t.charge;
@@ -551,6 +567,7 @@ void seek_charge(const RtcwGameRules& r, RtcwTester& t, int32_t slot) {
     t.charge = -1;
     return;
   }
+  t.charge_until += int32_t(t.way.size()) * kPlaceMs;  // it may be a long way off
   t.charge_from = t.way.back().at;
   t.way_lo = t.way_hi = t.charge_from;
 }
@@ -696,7 +713,7 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
                       (step.goal == Goal::kTrigger && !r.game.ents[size_t(goal)].r.linked);
   if (asleep) t.hunts_until = now + kHuntMs;
   const bool shut_off = now < t.hunts_until && wants < 0 && t.enemy < 0 && !rides && !waits &&
-                        !hangs && t.manner == RtcwTesterManner::kLoud;
+                        !hangs && t.manner == RtcwTesterManner::kLoud && t.charge < 0;
   if (!shut_off || asleep || (t.tries >= 0 && !r.game.ents[size_t(t.tries)].r.linked)) t.tries = -1;
   if (shut_off && !asleep && t.tries < 0 && now - t.tried_at > kSeeMs) t.tries = untried(eyes, t);
   t.hunted = shut_off && t.tries < 0 && now - t.tried_at > kSeeMs ? prey(eyes, t) : -1;
@@ -784,7 +801,10 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   const float far = sh::normalize(dir);
   if (careful) dir = dir * std::min(1.0f, far / kCareful);
   if (lip) dir = dir * std::min(1.0f, far / kExact);
-  const bool slows = next.exact || (next.brink && next.gait != RtcwGait::kJump);
+  // Up on it he goes no faster than elsewhere beside an edge.
+  const bool up_on = next.gait == RtcwGait::kJump && next.at.z - ps.origin[2] < kStep &&
+                     ps.ground_entity != gc::kRtcwEntityNone;
+  const bool slows = next.exact || (next.brink && (next.gait != RtcwGait::kJump || up_on));
   if (leads && slows && !lip && !descends) dir = dir * kByBrink;
   sh::Vec3f want = leads ? ge::gen3::to_angles(dir) : t.view;
   if (climbs) {
@@ -814,7 +834,10 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
     want = {kLookUp, want.y + 180, 0};
     const bool faces = std::fabs(half_turn(want.y - t.view.y)) < kFaces;
     const bool off = ps.ground_entity == gc::kRtcwEntityNone;
-    dir = dir * (off ? 1.0f : faces ? kLetDown : 0.0f);
+    // Too far out to have hold of them he makes for them again.
+    const bool past = off && sh::dot(vec(ps.origin) - next.at, dir) > kPastRungs &&
+                      sh::length(ladder_held(r, ps, slot)) == 0;
+    dir = dir * (past ? -1.0f : off ? 1.0f : faces ? kLetDown : 0.0f);
   }
 
   // Down one he lets go of it: a fall his way counts on.
