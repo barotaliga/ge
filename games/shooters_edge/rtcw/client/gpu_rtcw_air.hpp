@@ -6,7 +6,7 @@
 //   air.read(read, release);                        // with the world, last: smoke hides flame
 //   air.begin();                                    // each frame, then fill:
 //   air.nozzles, air.sources                        //   what throws fire and lightning
-//   air.burning                                     //   who is alight, for the sound of it
+//   air.burning, air.burning_pieces                 //   what is alight, for the sound of it
 //   air.trails                                      //   what flies and hits drop puffs in
 //   air.step(scene, tracer, targets, eye, dice);    // air.lights() are the frame's then
 //   air.add(list, eye, now);                        // at most `room()`
@@ -61,9 +61,10 @@ class RtcwAirDrawn {
   void add(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms, const RtcwEffects& on);
 
   RtcwTrails trails;
-  std::vector<RtcwNozzle> nozzles;      // the frame's
-  std::vector<RtcwBoltSource> sources;  // the frame's
-  std::vector<RtcwBurning> burning;     // the frame's
+  std::vector<RtcwNozzle> nozzles;               // the frame's
+  std::vector<RtcwBoltSource> sources;           // the frame's
+  std::vector<RtcwBurning> burning;              // the frame's
+  std::vector<RtcwBurningPiece> burning_pieces;  // the frame's
 
  private:
   void step_flames(const RtcwScene& scene, ge::brush::BrushTracer& tracer, const RtcwGlowEye& eye,

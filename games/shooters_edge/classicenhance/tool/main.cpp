@@ -8,7 +8,7 @@
 //                                      and which known set their files are (known_sets.hpp)
 //   manifest <path>                    the packs' files as a known set's rows, sorted by path
 //   run <path> [--cache=<dir>] [--only=<stage,...>] [--force] [--scale=<n>] [--limit=<n>]
-//       [--maps=<a,b>] [--upscaler=network|kernel] [--weights=<file>]
+//       [--maps=<a,b>] [--upscaler=network|kernel|blueprint] [--weights=<file>]
 //       [--device=auto|gpu|cpu]
 //                                      verify, then run the stages into the cache
 //
@@ -66,9 +66,9 @@ constexpr const char* kHelp =
     "pak0.pak or pak0.pk3, with any later packs) and say which game (its profile) and release "
     "each is, and which known set their files are\n"
     "  manifest <path>   the packs' files as a known set's rows (\"rows\"), sorted by path\n"
-    "  run <path> [--cache=<dir>] [--only=pack,textures,lightmaps,sounds,models,pictures] "
+    "  run <path> [--cache=<dir>] [--only=pack,textures,redrawn,lightmaps,sounds,models,pictures] "
     "[--force] "
-    "[--scale=<1..8>] [--limit=<n>] [--maps=<a,b>] [--upscaler=network|kernel] "
+    "[--scale=<1..8>] [--limit=<n>] [--maps=<a,b>] [--upscaler=network|kernel|blueprint] "
     "[--weights=<file>] [--device=auto|gpu|cpu]\n"
     "  setup <path|https-url> --basedir=<dir> [--cache=<dir>]   the source verified (a URL "
     "fetched once into the cache's downloads/ folder, refused unless a known release) and its "
@@ -76,7 +76,9 @@ constexpr const char* kHelp =
     "  status [--cache=<dir>]\n"
     "The cache defaults to GE_CLASSIC_CACHE, else the platform's per-user cache folder.\n"
     "The textures are upscaled by a trained network at 4x; its weights (CC0) are fetched once "
-    "into the cache's weights/ folder. --upscaler=kernel needs no download.\n";
+    "into the cache's weights/ folder. --upscaler=kernel needs no download.\n"
+    "--upscaler=blueprint also draws the walls and floors anew from their shapes, kept beside the\n"
+    "network's; in the game, r_upscaler 2 shows them and r_upscaler 1 the network's.\n";
 
 std::string esc(const std::string& s) {
   std::string out = "\"";
@@ -168,8 +170,10 @@ bool parse(int argc, char** argv, Flags* f, std::string* error) {
         return false;
       }
     } else if (value("upscaler", &f->upscaler)) {
-      if (f->upscaler != "network" && f->upscaler != "kernel") {
-        *error = "--upscaler takes network (the trained network) or kernel (no download)";
+      if (ge::classic::find_upscaler(f->upscaler) == nullptr) {
+        *error =
+            "--upscaler takes network (the trained network), kernel (no download) or blueprint "
+            "(the network, and the walls drawn anew beside it)";
         return false;
       }
     } else if (value("limit", &v)) {
@@ -361,7 +365,8 @@ static int run_main(int argc, char** argv) {
     Stage s;
     if (!stage_named(f.only.substr(at, comma - at), &s)) {
       return fail("--only names an unknown stage '" + f.only.substr(at, comma - at) +
-                      "'; the stages are pack, textures, lightmaps, sounds, models",
+                      "'; the stages are pack, textures, redrawn, lightmaps, sounds, "
+                      "models, pictures",
                   2);
     }
     opts.only.push_back(s);
@@ -374,7 +379,8 @@ static int run_main(int argc, char** argv) {
       std::find(opts.only.begin(), opts.only.end(), Stage::textures) != opts.only.end() ||
       std::find(opts.only.begin(), opts.only.end(), Stage::models) != opts.only.end() ||
       std::find(opts.only.begin(), opts.only.end(), Stage::pictures) != opts.only.end();
-  if (f.upscaler == "network" && f.scale == 4 && pictures) {
+  opts.upscaler = ge::classic::find_upscaler(f.upscaler)->value;
+  if (f.upscaler != "kernel" && f.scale == 4 && pictures) {
     if (!network(f, &upscaler, &weights, &error)) return fail(error);
     opts.textures.network = &upscaler;
   }

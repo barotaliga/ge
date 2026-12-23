@@ -44,6 +44,8 @@
 
 namespace shooters_edge::client {
 
+extern const ClientModule rtcw_client_module;  // rtcw_module.cpp
+
 namespace {
 
 constexpr int kBackWidth = 640, kBackHeight = 238;
@@ -130,14 +132,10 @@ bool no_held_weapons(const GameAdapter&, const SearchPath&,
 const menu::MenuTable& game_menu(const GameAdapter&) { return menu::rtcw_menu(); }
 
 bool open_recording(const GameAdapter&, std::vector<uint8_t> bytes, Demo& out, std::string& error) {
-  out = Demo{};
-  if (!rtcw_play_reads(bytes)) {
-    error = "This is not a recording of Return to Castle Wolfenstein.";
-    return false;
-  }
-  out.bytes = std::move(bytes);
-  rtcw_play_begin(out);
-  return true;
+  if (!open_demo(std::move(bytes), out, error, &rtcw_client_module)) return false;
+  if (out.state.module == &rtcw_client_module) return true;
+  error = "This is not a recording of Return to Castle Wolfenstein.";
+  return false;
 }
 
 void material_options(const GameAdapter&, const SearchPath&, std::string_view map,
