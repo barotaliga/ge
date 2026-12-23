@@ -73,7 +73,10 @@ bool Q3Serve::rules_console(const std::vector<std::string_view>& words) {
 ge::server::LobbyPhase Q3Serve::rules_phase() const { return sv::q3_match_phase(*game); }
 std::vector<int32_t>& Q3Serve::rules_changed() { return game->config_changed; }
 const std::string& Q3Serve::rules_text(int32_t n) const { return game->config[n]; }
-std::vector<sv::Q3ClientText>& Q3Serve::rules_out() { return game->out; }
+std::vector<sv::Q3ClientText>& Q3Serve::rules_out() {
+  if (bots_hear) bots_hear();
+  return game->out;
+}
 std::vector<sv::Q3ClientText>& Q3Serve::rules_drops() { return game->drops; }
 void Q3Serve::rules_out_read() { game->out_heard = 0; }
 std::vector<sv::Q3Game::PortalChange>& Q3Serve::rules_doors() { return game->portals; }
