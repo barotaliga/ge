@@ -224,16 +224,16 @@ TEST(a_platform_that_rises_through_the_floor_lifts_who_stands_over_it) {
 }
 
 TEST(a_player_hung_on_a_ladder_under_his_way_goes_up_it) {
-  PilotSense s;
+  sb::PilotSense s;
   s.origin = {0, 0, 40};
   s.onground = false;
-  CHECK(hangs_on_ladder(s, {8, 0, 64}));
-  CHECK(!hangs_on_ladder(s, {8, 0, 24}));  // his way goes down: he lets go
+  CHECK(sb::pilot_parts::hangs_on_ladder(s, {8, 0, 64}));
+  CHECK(!sb::pilot_parts::hangs_on_ladder(s, {8, 0, 24}));  // his way goes down: he lets go
   s.velocity = {0, 0, -80};
-  CHECK(!hangs_on_ladder(s, {8, 0, 64}));  // falling past
+  CHECK(!sb::pilot_parts::hangs_on_ladder(s, {8, 0, 64}));  // falling past
   s.velocity = {};
   s.waterlevel = 2;
-  CHECK(!hangs_on_ladder(s, {8, 0, 64}));  // afloat
+  CHECK(!sb::pilot_parts::hangs_on_ladder(s, {8, 0, 64}));  // afloat
 }
 
 TEST(a_run_across_a_beam_s_mouth_is_braked_before_its_edge) {
