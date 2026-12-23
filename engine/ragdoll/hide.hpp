@@ -70,14 +70,14 @@ Hide make_hide(const Skeleton& skeleton, const MeshFrames& mesh);
 void place_parts(const Hide& hide, std::span<const Vec3> verts, std::span<Placed> out);
 
 // The skin of one corpse: every vertex in its part's frame in the pose it died in.
-struct Skin {
+struct Pelt {
   std::vector<Vec3> own;                    // each vertex from its part's centre, own axes
-  std::array<Placed, kMaxParts> died;       // the parts then
+  std::array<Placed, kMostParts> died;       // the parts then
 };
-Skin tie_skin(const Hide& hide, std::span<const Vec3> verts, std::span<const Placed> parts);
+Pelt tie_skin(const Hide& hide, std::span<const Vec3> verts, std::span<const Placed> parts);
 
 // The mesh as `corpse` carries it now, into `out` (a place for each vertex). Skin pressed on a
 // surface lies flat against it.
-void carry_skin(const Hide& hide, const Skin& skin, const Corpse& corpse, std::span<Vec3> out);
+void carry_skin(const Hide& hide, const Pelt& skin, const Corpse& corpse, std::span<Vec3> out);
 
 }  // namespace ge::ragdoll

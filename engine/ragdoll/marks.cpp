@@ -54,8 +54,8 @@ struct Reader {
       return fail("a part needs a name, parent, kind, side, tissue and two points",
                   "write: part NAME PARENT KIND l|r|- flesh X Y Z X Y Z");
     Skeleton& s = out.skeleton;
-    if (s.parts >= kMaxParts)
-      return fail("more than " + std::to_string(kMaxParts) + " parts", "join small parts together");
+    if (s.parts >= kMostParts)
+      return fail("more than " + std::to_string(kMostParts) + " parts", "join small parts together");
     if (s.find(w[1]) >= 0)
       return fail("part " + std::string(w[1]) + " is there twice", "give each part its own name");
     const int32_t parent = w[2] == "-" ? -1 : s.find(w[2]);

@@ -34,7 +34,7 @@ namespace ge::ragdoll {
 
 using detail::Vec3;
 
-inline constexpr int32_t kMaxParts = 28;
+inline constexpr int32_t kMostParts = 28;
 
 enum class PartKind : uint8_t {
   pelvis,  // the root
@@ -105,7 +105,7 @@ struct Skeleton {
   Vec3 forward{1, 0, 0};
   bool stands = true;  // a body that stands like a man (stances); false: the marked pose
   int32_t parts = 0;
-  std::array<Part, kMaxParts> part;
+  std::array<Part, kMostParts> part;
 
   int32_t find(std::string_view part_name) const;
   // Adds a part of `kind` with the kind's ranges and stance, and answers its index (-1: full).

@@ -65,7 +65,7 @@ int32_t Skeleton::find(std::string_view part_name) const {
 
 int32_t Skeleton::add(std::string_view part_name, int32_t parent, PartKind kind, int32_t side,
                       const Vec3& from, const Vec3& to) {
-  if (parts >= kMaxParts) return -1;
+  if (parts >= kMostParts) return -1;
   const KindDef& k = kind_def(kind);
   Part& p = part[static_cast<size_t>(parts)];
   p = Part{};

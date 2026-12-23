@@ -57,7 +57,7 @@ struct Nerves {
   double breath_at = 0;        // when the last breath comes; 0 none
   double breath = 0;           // -1..1: the chest's swell now
   bool pulling = false;        // some muscle still does something
-  std::array<Muscle, kMaxParts> muscle;
+  std::array<Muscle, kMostParts> muscle;
 };
 
 struct Corpse;

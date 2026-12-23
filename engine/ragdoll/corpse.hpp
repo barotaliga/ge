@@ -67,7 +67,7 @@ struct Touch {
 };
 
 struct Event {
-  enum Kind : uint8_t { tore, landed, rested, let_go } kind = tore;
+  enum Kind : uint8_t { tore, landed, rested, let_go, opened } kind = tore;
   int32_t part = -1;     // the part below a torn joint; the part that landed
   Vec3 at{0, 0, 0};
   Vec3 normal{0, 1, 0};
@@ -103,16 +103,16 @@ struct Corpse {
   const Physique* body = nullptr;  // outlives the corpse
   int32_t parts = 0;
   double height = 0;
-  std::array<FleshPart, kMaxParts> part;
-  std::array<Joint, kMaxParts> joint;                       // to each part's parent
-  std::array<std::array<Touch, 2>, kMaxParts * kPartBalls> touch;
-  std::array<Vec3, kMaxParts * kPartBalls> clear{};         // where each ball last was outside
-  std::array<Vec3, kMaxParts> clear_p{};                    // and each part's centre
-  std::array<bool, kMaxParts> touching{};                   // some ball of it bears on something
-  std::array<double, kMaxParts> landed_at{};                // when it last hit hard
-  std::array<int32_t, kMaxParts> island{};                  // the root part of its piece
-  std::array<double, kMaxParts> still_s{};                  // by island root: how long still
-  std::array<bool, kMaxParts> asleep{};                     // by island root
+  std::array<FleshPart, kMostParts> part;
+  std::array<Joint, kMostParts> joint;                       // to each part's parent
+  std::array<std::array<Touch, 2>, kMostParts * kPartBalls> touch;
+  std::array<Vec3, kMostParts * kPartBalls> clear{};         // where each ball last was outside
+  std::array<Vec3, kMostParts> clear_p{};                    // and each part's centre
+  std::array<bool, kMostParts> touching{};                   // some ball of it bears on something
+  std::array<double, kMostParts> landed_at{};                // when it last hit hard
+  std::array<int32_t, kMostParts> island{};                  // the root part of its piece
+  std::array<double, kMostParts> still_s{};                  // by island root: how long still
+  std::array<bool, kMostParts> asleep{};                     // by island root
   int32_t pairs = 0;                                        // parts that may meet each other
   std::array<std::array<uint8_t, 2>, kMaxPairs> pair{};
   std::array<double, kMaxPairs> pair_spare{};               // the overlap they died with
@@ -120,7 +120,8 @@ struct Corpse {
   core::Rng rng{1};
   double time = 0;
   int32_t steps = 0;
-  int32_t events_n = 0;
+  int32_t events_n = 0;  // since the step before the last one ended, blows' among them
+  int32_t told = 0;      // how many of them the last step left
   std::array<Event, kMaxEvents> events;
 };
 
@@ -137,8 +138,9 @@ void strike(Corpse& c, const Blow& blow);
 // leaves nothing joined. For a game whose rules say the creature is gibbed. Centre `at`.
 void burst(Corpse& c, const Vec3& at, const Vec3& push, double force);
 
-// The joint above `part` torn through.
+// The joint above `part` torn through; or torn but for a strip of skin, which then holds it.
 void tear(Corpse& c, int32_t part);
+void hang(Corpse& c, int32_t part);
 
 void step_corpse(Corpse& c, const World& world, const CorpseSettings& settings, double dt);
 

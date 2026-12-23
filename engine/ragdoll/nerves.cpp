@@ -196,7 +196,7 @@ int32_t pick_jerk(Corpse& c) {
   double sum = 0;
   const auto weight = [&](size_t i) {
     const Solid& s = c.body->part[i];
-    return s.parent < 0 || c.joint[i].torn || s.muscle <= 0 ? 0 : jerks(s.kind);
+    return s.parent < 0 || c.joint[i].torn || c.joint[i].hanging || s.muscle <= 0 ? 0 : jerks(s.kind);
   };
   for (size_t i = 0; i < static_cast<size_t>(c.parts); ++i) sum += weight(i);
   double at = core::next(c.rng) * sum;
@@ -362,8 +362,12 @@ void run_nerves(Corpse& c, double dt) {
 
 void torn_nerves(Corpse& c, int32_t part) {
   // Everything below the tear loses its nerve at once, and jerks once for it.
+  std::array<bool, kMostParts> below{};
   for (int32_t i = part; i < c.parts; ++i) {
-    if (c.island[static_cast<size_t>(i)] != part) continue;
+    const auto k = static_cast<size_t>(i);
+    const int32_t up = c.body->part[k].parent;
+    below[k] = i == part || (up >= part && below[static_cast<size_t>(up)] && !c.joint[k].torn);
+    if (!below[k]) continue;
     Muscle& m = c.nerves.muscle[static_cast<size_t>(i)];
     m.from = m.tone = 0;
     if (i == part || c.body->part[static_cast<size_t>(i)].muscle <= 0) continue;

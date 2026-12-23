@@ -39,6 +39,12 @@ using detail::sub;
 constexpr double kLimbSpeed = 2.5, kLimbSpin = 9;
 // The strength table's unit in the blows a game gives: a tear's pull over this is compared.
 constexpr double kTearUnit = 0.5;
+// A joint asked for this share of what it has left is torn but for a strip of skin.
+constexpr double kHangs = 0.78;
+// What a burst still asks of a joint when the one beside it has gone.
+constexpr double kEased = 0.45;
+// How much faster than the whole body a blow may send one light part of it.
+constexpr double kMostKick = 1.7;
 
 Vec3 capped(const Vec3& v, double most) {
   const double n = length(v);
@@ -65,7 +71,7 @@ double apart(const Solid& a, const FleshPart& fa, const Solid& b, const FleshPar
 
 // Joints between parts `a` and `b`, up to `most`.
 int32_t joints_between(const Physique& f, int32_t a, int32_t b, int32_t most) {
-  std::array<int32_t, kMaxParts> up{};
+  std::array<int32_t, kMostParts> up{};
   up.fill(-1);
   int32_t d = 0;
   for (int32_t i = a; i >= 0; i = f.part[static_cast<size_t>(i)].parent)
@@ -129,7 +135,11 @@ void tear_what_must(Corpse& c) {
     const Vec3 b = speed_at(me, turn_vec(me.at.q, s.at_self));
     const double mine = hung_mass(c, i), all = piece_mass(c, c.island[i]);
     const double pull = length(sub(b, a)) / c.height * mine * (all - mine) / std::max(all, 1e-9);
-    if (pull > kTearUnit * s.strength * (1 - c.joint[i].wear)) tear(c, static_cast<int32_t>(i));
+    const double left = kTearUnit * s.strength * (1 - c.joint[i].wear);
+    if (pull > left)
+      tear(c, static_cast<int32_t>(i));
+    else if (pull > kHangs * left)
+      hang(c, static_cast<int32_t>(i));
   }
 }
 
@@ -241,14 +251,35 @@ void tear(Corpse& c, int32_t part) {
   if (s.tissue != Tissue::gear) torn_nerves(c, part);
 }
 
+void hang(Corpse& c, int32_t part) {
+  const auto i = static_cast<size_t>(part);
+  if (part <= 0 || part >= c.parts || c.body->part[i].parent < 0) return;
+  Joint& j = c.joint[i];
+  const Solid& s = c.body->part[i];
+  const bool trunk = s.kind == PartKind::belly || s.kind == PartKind::chest ||
+                     s.kind == PartKind::body;
+  if (j.torn || j.hanging || trunk || s.tissue == Tissue::gear) return;
+  j.hanging = true;
+  j.wear = std::max(j.wear, 0.85);
+  Event e;
+  e.kind = Event::opened;
+  e.part = part;
+  e.at = add(c.part[i].at.p, turn_vec(c.part[i].at.q, s.at_self));
+  e.normal = normalized(sub(e.at, c.part[i].at.p));
+  e.speed = length(c.part[i].v);
+  note(c, e);
+  wake(c);
+  torn_nerves(c, part);
+}
+
 void strike(Corpse& c, const Blow& blow) {
   if (c.parts <= 0) return;
   const auto n = static_cast<size_t>(c.parts);
   const Physique& f = *c.body;
   const int32_t hit = blow.part >= 0 && blow.part < c.parts ? blow.part : nearest_part(c, blow.at);
   const double size = length(blow.push);
-  std::array<Vec3, kMaxParts> share{};
-  std::array<Vec3, kMaxParts> where{};
+  std::array<Vec3, kMostParts> share{};
+  std::array<Vec3, kMostParts> where{};
   if (blow.kind == Blow::blast) {
     const double reach = blow.reach > 0 ? blow.reach : 2 * c.height;
     double sum = 0;
@@ -275,7 +306,7 @@ void strike(Corpse& c, const Blow& blow) {
     for (size_t i = 0; i < n; ++i) share[i] = mul(share[i], size / std::max(sum, 1e-12));
   } else if (size > 0) {
     double sum = 0;
-    std::array<double, kMaxParts> part_of{};
+    std::array<double, kMostParts> part_of{};
     for (size_t i = 0; i < n; ++i) {
       const int32_t d = joints_between(f, static_cast<int32_t>(i), hit, 12);
       double w = f.part[i].mass;
@@ -292,7 +323,7 @@ void strike(Corpse& c, const Blow& blow) {
   }
   for (size_t i = 0; i < n; ++i) {
     const Solid& s = f.part[i];
-    const Vec3 kick = capped(mul(share[i], s.inv_mass), 3.5 * size);
+    const Vec3 kick = capped(mul(share[i], s.inv_mass), kMostKick * size);
     c.part[i].v = add(c.part[i].v, kick);
     const Vec3 turn = spun(s, c.part[i].at.q, cross(where[i], mul(kick, s.mass)));
     c.part[i].w = add(c.part[i].w, capped(turn, 14));
@@ -320,18 +351,37 @@ void burst(Corpse& c, const Vec3& at, const Vec3& push, double force) {
     begin_dying(c, b, nearest_part(c, at), Manner::thrown);
   }
   const auto n = static_cast<size_t>(c.parts);
-  // Every joint is asked for its share, the nearer the more and never two bodies the same.
+  // Every joint is asked for its share, the nearer the more and never two bodies the same. The
+  // one with the least to spare goes first, and the joints beside it are eased by it: what hangs
+  // on nothing is not pulled apart, so a leg that comes off is mostly still a leg.
+  std::array<double, kMostParts> ask{};
   for (size_t i = 1; i < n; ++i) {
     const Solid& s = c.body->part[i];
-    if (s.parent < 0) continue;
+    if (s.parent < 0 || c.joint[i].torn) continue;
     const Vec3 j = add(c.part[i].at.p, turn_vec(c.part[i].at.q, s.at_self));
     const double d = length(sub(j, at)) / c.height;
-    const double ask = force * core::range(c.rng, 0.55, 1.5) / (0.6 + d);
-    const double left = s.strength * (1 - c.joint[i].wear);
-    if (ask > left)
-      tear(c, static_cast<int32_t>(i));
-    else
-      c.joint[i].wear = std::min(0.9, c.joint[i].wear + 0.5 * ask / s.strength);
+    // The more hangs on it the more it is asked: a leg goes at the hip sooner than its toes do.
+    const double hung = std::sqrt(hung_mass(c, i) / 0.06);
+    ask[i] = force * std::clamp(hung, 0.45, 1.35) * core::range(c.rng, 0.55, 1.5) / (0.6 + d) /
+             std::max(s.strength * (1 - c.joint[i].wear), 1e-6);
+  }
+  for (;;) {
+    size_t i = 1;
+    for (size_t k = 1; k < n; ++k)
+      if (ask[k] > ask[i]) i = k;
+    if (i >= n || ask[i] <= 0) break;
+    const auto part = static_cast<int32_t>(i);
+    if (ask[i] > 1) {
+      tear(c, part);
+      for (size_t k = 1; k < n; ++k)
+        if (c.body->part[k].parent == part || c.body->part[i].parent == static_cast<int32_t>(k))
+          ask[k] *= c.body->part[k].tissue == Tissue::gear ? 1 : kEased;
+    } else if (ask[i] > kHangs) {
+      hang(c, part);
+    } else {
+      c.joint[i].wear = std::min(0.9, c.joint[i].wear + 0.5 * ask[i] * (1 - c.joint[i].wear));
+    }
+    ask[i] = 0;
   }
   Blow b;
   b.kind = Blow::blast;
@@ -353,7 +403,8 @@ void burst(Corpse& c, const Vec3& at, const Vec3& push, double force) {
     Vec3 way = normalized(sub(middle, at));
     way = normalized(add(way, {core::range(c.rng, -0.5, 0.5), core::range(c.rng, 0.1, 0.9),
                                core::range(c.rng, -0.5, 0.5)}));
-    const double fast = force * c.height * core::range(c.rng, 0.25, 0.6) * (m > 0.4 ? 0.35 : 1);
+    const double fast =
+        (1 + 0.4 * force) * c.height * core::range(c.rng, 0.5, 1.4) * (m > 0.4 ? 0.35 : 1);
     const Vec3 spin{core::range(c.rng, -7, 7), core::range(c.rng, -7, 7),
                     core::range(c.rng, -7, 7)};
     for (size_t k = i; k < n; ++k)

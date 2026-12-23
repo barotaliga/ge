@@ -138,8 +138,8 @@ void look_round(Corpse& c, const Around& a, size_t i) {
 
 void settle(Corpse& c, const CorpseSettings& set, double dt) {
   const auto n = static_cast<size_t>(c.parts);
-  std::array<double, kMaxParts> fastest{}, energy{}, mass{};
-  std::array<bool, kMaxParts> borne{}, pulled{};
+  std::array<double, kMostParts> fastest{}, energy{}, mass{};
+  std::array<bool, kMostParts> borne{}, pulled{};
   for (size_t i = 0; i < n; ++i) {
     const auto r = static_cast<size_t>(c.island[i]);
     const Solid& s = c.body->part[i];
@@ -190,11 +190,7 @@ void settle(Corpse& c, const CorpseSettings& set, double dt) {
   }
 }
 
-}  // namespace
-
-void step_corpse(Corpse& c, const World& world, const CorpseSettings& set, double dt) {
-  c.events_n = 0;
-  if (c.parts <= 0 || dt <= 0) return;
+void step_it(Corpse& c, const World& world, const CorpseSettings& set, double dt) {
   run_nerves(c, dt);
   c.time += dt;
   const auto n = static_cast<size_t>(c.parts);
@@ -226,6 +222,20 @@ void step_corpse(Corpse& c, const World& world, const CorpseSettings& set, doubl
   for (int32_t k = 0; k < small; ++k) small_step(c, set, dt / small, (k & 1) == 0);
   settle(c, set, dt);
   ++c.steps;
+}
+
+}  // namespace
+
+void step_corpse(Corpse& c, const World& world, const CorpseSettings& set, double dt) {
+  // What the last step told goes; what a blow since then did is told with this step's.
+  const int32_t kept = std::max(c.events_n - c.told, 0);
+  for (int32_t i = 0; i < kept; ++i)
+    c.events[static_cast<size_t>(i)] = c.events[static_cast<size_t>(i + c.told)];
+  c.events_n = kept;
+  c.told = 0;
+  if (c.parts <= 0 || dt <= 0) return;
+  step_it(c, world, set, dt);
+  c.told = c.events_n;
 }
 
 }  // namespace ge::ragdoll

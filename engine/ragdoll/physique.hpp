@@ -50,7 +50,7 @@ struct Physique {
   int32_t parts = 0;
   double height = 0;  // the standing body's, world units
   bool stands = true; // like a man, on two legs
-  std::array<Solid, kMaxParts> part;
+  std::array<Solid, kMostParts> part;
 };
 
 // `skeleton` (its points already in the mesh's units, see `scaled_to`) fitted to `skin`, points

@@ -33,6 +33,7 @@ using detail::mad;
 using detail::mul;
 using detail::sub;
 
+constexpr double kHangsWide = 1.0;  // how much further a joint held by its skin goes, rad
 constexpr double kTurnBack = 2.5;   // rad/s: how fast a range turns a joint back into itself
 constexpr double kOval = 0.3;       // rad: ranges wider than this both ways are cut round
 
@@ -85,9 +86,9 @@ Vec3 answer(const Sym& k, const Vec3& b) {
 }
 
 struct Small {
-  std::array<Placed, kMaxParts> was;
-  std::array<Sym, kMaxParts> inv;
-  std::array<bool, kMaxParts> live{};
+  std::array<Placed, kMostParts> was;
+  std::array<Sym, kMostParts> inv;
+  std::array<bool, kMostParts> live{};
 };
 
 void push_at(FleshPart& f, const Solid& s, const Sym& inv, const Vec3& r, const Vec3& push) {
@@ -132,11 +133,11 @@ void joint_range(Corpse& c, const Small& m, size_t i, size_t up, double h) {
   const Quat base = core::multiply(c.part[up].at.q, b.neutral);
   Quat rel = core::multiply(inverse(base), c.part[i].at.q);
   j.angle = joint_angles(rel);
-  if (j.hanging) return;
   std::array<double, 3> to = j.angle;
   bool out = false;
   for (size_t k = 0; k < 3; ++k) {
-    const double lo = b.lo[k] - j.spare_lo[k], hi = b.hi[k] + j.spare_hi[k];
+    const double more = j.hanging ? kHangsWide : 0;
+    const double lo = b.lo[k] - j.spare_lo[k] - more, hi = b.hi[k] + j.spare_hi[k] + more;
     if (to[k] < lo) to[k] = lo, out = true;
     if (to[k] > hi) to[k] = hi, out = true;
   }
@@ -144,7 +145,7 @@ void joint_range(Corpse& c, const Small& m, size_t i, size_t up, double h) {
   // not a box with corners. (A hinge's sideways play is too small to matter.)
   const double rx = to[0] < 0 ? j.spare_lo[0] - b.lo[0] : b.hi[0] + j.spare_hi[0];
   const double rz = to[1] < 0 ? j.spare_lo[1] - b.lo[1] : b.hi[1] + j.spare_hi[1];
-  if (rx > kOval && rz > kOval) {
+  if (rx > kOval && rz > kOval && !j.hanging) {
     const double far = (to[0] / rx) * (to[0] / rx) + (to[1] / rz) * (to[1] / rz);
     if (far > 1) {
       const double in = 1 / std::sqrt(far);

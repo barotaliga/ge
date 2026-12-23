@@ -17,10 +17,10 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <map>
 #include <tuple>
 
+#include "ragdoll/press.hpp"
 #include "ragdoll/turn.hpp"
 
 namespace ge::ragdoll {
@@ -195,11 +195,11 @@ Pieces pieces_of(const std::vector<std::vector<uint32_t>>& near,
 // `apart`: the gear that was found so, which takes no other skin.
 void take_gear(const Skeleton& s, std::span<const Vec3> at, const Pieces& pieces,
                const std::vector<uint32_t>& weld, std::vector<uint8_t>& owner,
-               std::vector<bool>& fixed, std::array<bool, kMaxParts>& apart) {
+               std::vector<bool>& fixed, std::array<bool, kMostParts>& apart) {
   if (pieces.count < 2) return;
   const std::vector<int32_t>& piece = pieces.of;
   // A piece belongs to what most of it is nearest to, for how thick that is.
-  std::vector<std::array<int32_t, kMaxParts>> votes(static_cast<size_t>(pieces.count));
+  std::vector<std::array<int32_t, kMostParts>> votes(static_cast<size_t>(pieces.count));
   std::vector<int32_t> count(static_cast<size_t>(pieces.count), 0);
   for (uint32_t v = 0; v < weld.size(); ++v) {
     if (weld[v] != v) continue;
@@ -232,7 +232,6 @@ void take_gear(const Skeleton& s, std::span<const Vec3> at, const Pieces& pieces
       whose[best] = static_cast<int32_t>(i);
     }
   }
-  if (getenv("PC")) for(size_t k=0;k<votes.size();++k){fprintf(stderr,"piece %zu n%d (%.0f,%.0f,%.0f) %s:",k,count[k],middle[k].x,middle[k].y,middle[k].z,whose[k]<0?"-":s.part[(size_t)whose[k]].name.c_str());for(size_t i=0;i<(size_t)s.parts;++i)if(votes[k][i])fprintf(stderr," %s %d",s.part[i].name.c_str(),votes[k][i]);fprintf(stderr,"\n");}
   for (uint32_t v = 0; v < weld.size(); ++v) {
     const int32_t i = whose[static_cast<size_t>(piece[weld[v]])];
     if (i < 0) continue;
@@ -244,7 +243,7 @@ void take_gear(const Skeleton& s, std::span<const Vec3> at, const Pieces& pieces
 
 // Joints between two parts, for "a joint or two away".
 int32_t steps_apart(const Skeleton& s, int32_t a, int32_t b) {
-  std::array<int32_t, kMaxParts> d{};
+  std::array<int32_t, kMostParts> d{};
   d.fill(-1);
   int32_t k = 0;
   for (int32_t i = a; i >= 0; i = s.part[static_cast<size_t>(i)].parent)
@@ -269,9 +268,9 @@ struct Tying {
   std::vector<std::vector<uint32_t>> near;
   std::vector<bool> fixed;
   std::vector<int32_t> looks;
-  std::vector<std::array<Fitted, kMaxParts>> moves;  // a frame looked at, a part
-  std::array<bool, kMaxParts> known{};
-  std::array<bool, kMaxParts> apart{};
+  std::vector<std::array<Fitted, kMostParts>> moves;  // a frame looked at, a part
+  std::array<bool, kMostParts> known{};
+  std::array<bool, kMostParts> apart{};
 
   size_t verts() const { return static_cast<size_t>(m.verts); }
   const Vec3& in(size_t look, size_t v) const {
@@ -348,12 +347,12 @@ struct Tying {
   }
 
   void fit_moves() {
-    std::array<int32_t, kMaxParts> count{};
+    std::array<int32_t, kMostParts> count{};
     for (size_t v = 0; v < verts(); ++v)
       if (h.weld[v] == v && !h.tucked[v]) ++count[h.owner[v]];
     for (size_t i = 0; i < static_cast<size_t>(s.parts); ++i) known[i] = count[i] >= 3;
     for (size_t l = 0; l < looks.size(); ++l) {
-      std::array<RigidFit, kMaxParts> fit;
+      std::array<RigidFit, kMostParts> fit;
       for (size_t v = 0; v < verts(); ++v)
         if (h.weld[v] == v && !h.tucked[v]) fit[h.owner[v]].pair(h.marked[v], in(l, v), 1);
       for (size_t i = 0; i < static_cast<size_t>(s.parts); ++i)
@@ -395,7 +394,7 @@ struct Tying {
 
   void bands() {
     // The way along the mesh from each seam a vertex's part has, joint by joint.
-    std::vector<std::array<double, kMaxParts>> way(verts());
+    std::vector<std::array<double, kMostParts>> way(verts());
     for (auto& w : way) w.fill(1e30);
     std::vector<uint32_t> front;
     for (size_t v = 0; v < verts(); ++v) {
@@ -457,10 +456,10 @@ void cover(const Hide& h, const MeshFrames& m, std::vector<Vec3>& at, std::vecto
   const Skeleton& s = h.skeleton;
   for (size_t t = 0; t + 2 < m.tris.size(); t += 3) {
     if (h.tucked[m.tris[t]]) continue;
-    std::array<bool, kMaxParts> may{};
+    std::array<bool, kMostParts> may{};
     for (size_t k = 0; k < 3; ++k) {
       int32_t a = h.owner[m.tris[t + k]], b = h.owner[m.tris[t + (k + 1) % 3]];
-      for (int32_t guard = 0; a != b && guard < 2 * kMaxParts; ++guard) {
+      for (int32_t guard = 0; a != b && guard < 2 * kMostParts; ++guard) {
         may[static_cast<size_t>(a)] = may[static_cast<size_t>(b)] = true;
         (a > b ? a : b) = s.part[static_cast<size_t>(a > b ? a : b)].parent;
       }
@@ -524,7 +523,7 @@ Hide make_hide(const Skeleton& marks, const MeshFrames& mesh) {
   t.place_tucked(pieces);
   // A last part no skin follows (a coarse mesh's hand) would move with nothing to show for it, and
   // leave its own skin behind on the part above: it is held stiff.
-  std::array<bool, kMaxParts> shows{};
+  std::array<bool, kMostParts> shows{};
   for (size_t v = 0; v < n; ++v) shows[h.owner[v]] = true;
   for (int32_t i = h.skeleton.parts - 1; i > 0; --i) {
     Part& p = h.skeleton.part[static_cast<size_t>(i)];
@@ -546,8 +545,8 @@ Hide make_hide(const Skeleton& marks, const MeshFrames& mesh) {
 
 void place_parts(const Hide& h, std::span<const Vec3> verts, std::span<Placed> out) {
   const auto n = static_cast<size_t>(h.physique.parts);
-  std::array<RigidFit, kMaxParts> fit;
-  std::array<int32_t, kMaxParts> count{};
+  std::array<RigidFit, kMostParts> fit;
+  std::array<int32_t, kMostParts> count{};
   for (size_t v = 0; v < h.marked.size(); ++v) {
     if (h.weld[v] != v || h.tucked[v]) continue;
     const SkinTie& t = h.tie[v];
@@ -557,9 +556,9 @@ void place_parts(const Hide& h, std::span<const Vec3> verts, std::span<Placed> o
   }
   // A part with no skin of its own (a coarse mesh's thigh is a ring at the hip and a ring at the
   // knee) lies between the parts that have.
-  std::array<Fitted, kMaxParts> move;
-  std::array<bool, kMaxParts> seen{};
-  std::array<bool, kMaxParts> placed{};
+  std::array<Fitted, kMostParts> move;
+  std::array<bool, kMostParts> seen{};
+  std::array<bool, kMostParts> placed{};
   for (size_t i = 0; i < n; ++i) {
     seen[i] = placed[i] = count[i] >= 3;
     if (seen[i]) move[i] = fit[i].solve();
@@ -574,7 +573,7 @@ void place_parts(const Hide& h, std::span<const Vec3> verts, std::span<Placed> o
     }
   }
   // Both sides say where a joint is; the parts are then turned to meet there.
-  std::array<Vec3, kMaxParts> joint;
+  std::array<Vec3, kMostParts> joint;
   for (size_t i = 0; i < n; ++i) {
     const int32_t up = h.physique.part[i].parent;
     const Vec3& j = h.skeleton.part[i].from;
@@ -621,8 +620,8 @@ void place_parts(const Hide& h, std::span<const Vec3> verts, std::span<Placed> o
   }
 }
 
-Skin tie_skin(const Hide& h, std::span<const Vec3> verts, std::span<const Placed> parts) {
-  Skin s;
+Pelt tie_skin(const Hide& h, std::span<const Vec3> verts, std::span<const Placed> parts) {
+  Pelt s;
   s.own.resize(h.tie.size());
   for (size_t i = 0; i < static_cast<size_t>(h.physique.parts); ++i) s.died[i] = parts[i];
   for (size_t v = 0; v < s.own.size(); ++v) {
@@ -636,7 +635,7 @@ Skin tie_skin(const Hide& h, std::span<const Vec3> verts, std::span<const Placed
   return s;
 }
 
-void carry_skin(const Hide& h, const Skin& skin, const Corpse& c, std::span<Vec3> out) {
+void carry_skin(const Hide& h, const Pelt& skin, const Corpse& c, std::span<Vec3> out) {
   const auto n = static_cast<size_t>(c.parts);
   // For each joint, seen from either side: the turn of the other side since death, against this
   // one's, in this one's axes.
@@ -645,7 +644,7 @@ void carry_skin(const Hide& h, const Skin& skin, const Corpse& c, std::span<Vec3
     Vec3 at_up, at_down;
     bool on = false;
   };
-  std::array<Bend, kMaxParts> bend;
+  std::array<Bend, kMostParts> bend;
   for (size_t i = 0; i < n; ++i) {
     const Solid& s = c.body->part[i];
     if (s.parent < 0 || c.joint[i].torn) continue;
@@ -658,32 +657,7 @@ void carry_skin(const Hide& h, const Skin& skin, const Corpse& c, std::span<Vec3
     bend[i].at_down = s.at_self;
     bend[i].on = true;
   }
-  // The floors under each part: what it lies on itself, and what the parts beside it lie on.
-  struct Floor {
-    Vec3 at, normal;
-    double deep = 0, wide = 0;
-  };
-  struct Floors {
-    std::array<Floor, 12> on;
-    size_t n = 0;
-  };
-  std::array<Floors, kMaxParts> floors;
-  const auto lay = [&](size_t part, size_t from) {
-    const Solid& s = c.body->part[from];
-    Floors& fl = floors[part];
-    for (size_t b = 0; b < static_cast<size_t>(s.balls); ++b)
-      for (const Touch& t : c.touch[from * kPartBalls + b])
-        if (t.on && t.normal.y > 0.5 && fl.n < fl.on.size())
-          fl.on[fl.n++] = {mad(t.at, t.normal, -s.ball_r), t.normal, part == from ? 2 * s.reach : 1.3 * s.ball_r,
-                           part == from ? 2 * s.reach : 3 * s.ball_r};
-  };
-  for (size_t i = 0; i < n; ++i) lay(i, i);
-  for (size_t i = 1; i < n; ++i)
-    if (bend[i].on) {
-      const auto up = static_cast<size_t>(c.body->part[i].parent);
-      lay(i, up);
-      lay(up, i);
-    }
+  const Press press(c);
   const auto part_way = [](const Quat& q, double share) {
     // A share of a turn, by straight line and normalised: close enough up to a half.
     const double flip = q.w < 0 ? -share : share;
@@ -705,16 +679,8 @@ void carry_skin(const Hide& h, const Skin& skin, const Corpse& c, std::span<Vec3
       at = add(at, sub(turn_vec(q, arm), arm));
     }
     const FleshPart& f = c.part[t.part];
-    out[v] = add(f.at.p, turn_vec(f.at.q, at));
     // Pressed on a surface, it lies on it.
-    const Floors& fl = floors[t.part];
-    for (size_t k = 0; k < fl.n; ++k) {
-      const Vec3 d = sub(out[v], fl.on[k].at);
-      const double up = dot(d, fl.on[k].normal);
-      if (up >= 0 || up < -fl.on[k].deep) continue;
-      if (dot(d, d) - up * up > fl.on[k].wide * fl.on[k].wide) continue;
-      out[v] = mad(out[v], fl.on[k].normal, -up);
-    }
+    out[v] = press.out(t.part, add(f.at.p, turn_vec(f.at.q, at)));
   }
 }
 

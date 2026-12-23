@@ -161,7 +161,7 @@ Physique make_physique(const Skeleton& s, std::span<const Vec3> skin,
   f.height = s.height;
   f.stands = s.stands;
   const auto n = static_cast<size_t>(s.parts);
-  std::array<Quat, kMaxParts> q;
+  std::array<Quat, kMostParts> q;
   bind_frames(s, q);
   double total = 0;
   for (size_t i = 0; i < n; ++i) {
