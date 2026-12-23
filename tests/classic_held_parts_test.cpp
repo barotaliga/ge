@@ -15,6 +15,7 @@
 #include "assets/image.hpp"
 #include "assets/tga.hpp"
 #include "check.hpp"
+#include "morph/compressed.hpp"
 #include "morph/write.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/open.hpp"
@@ -75,7 +76,59 @@ ct::SearchPath files(bool with_barrel, bool with_hands) {
   return f;
 }
 
+// Compressed files of the fourth game's kind: hands of three frames whose weapon and second barrel
+// ride tags of the hands', and the runs file that says frames 1 and 2 are its attack.
+ct::SearchPath compressed_files(bool with_runs) {
+  mo::Model grip;
+  grip.tag_names = {"tag_weapon", "tag_barrel2"};
+  grip.frames.resize(3);
+  for (int k = 0; k < 3; ++k) {
+    const float back = -float(k);  // the recoil: a unit back a frame
+    grip.frames[size_t(k)].tags = {
+        mo::TagPose{{10 + back, -4, -6}, {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}}},
+        mo::TagPose{{20 + back, -4, -6}, {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}}}};
+  }
+  std::vector<std::pair<std::string, std::vector<uint8_t>>> in = {
+      {"models/v/v.mdc", mo::write_model_compressed(weapon(nullptr, {}, "models/v/v.tga"))},
+      {"models/v/v_hand.mdc", mo::write_model_compressed(grip)},
+      {"models/v/v_barrel2.mdc", mo::write_model_compressed(weapon(nullptr, {}, "models/v/v.tga"))},
+      {"models/v/v.tga", ge::assets::encode_tga(picture(8, 4, 60))}};
+  if (with_runs) {
+    const std::string runs =
+        "// the runs\r\n\r\n0 1 1 0 // rest\r\n0 1 1 0\r\n1 2 15 0 // attack\r\n";
+    in.push_back({"models/v/weapon.cfg", {runs.begin(), runs.end()}});
+  }
+  ct::SearchPath f;
+  std::string error;
+  CHECK_MSG(ct::add_archive(f, "pak0.pk3", ge::vfs::write_stored_zip(in), error), error);
+  return f;
+}
+
 }  // namespace
+
+TEST(a_compressed_weapon_is_joined_on_its_rest_and_its_attack) {
+  const mo::Model own = mo::sample_model();
+  const uint32_t n = own.vertex_count();
+  ct::OpenedModel m;
+  std::string error;
+  double fps = -1;
+  CHECK(ge::classic::joins_parts("models/v/v.mdc"));
+  CHECK_MSG(
+      ge::classic::held_parts(compressed_files(true), "models/v/v.mdc", m, error, nullptr, &fps),
+      error);
+  CHECK(fps == 15 && m.morph.frames.size() == 3 && m.morph.vertex_count() == 2 * n);
+  CHECK(m.morph.frames[0].name == "joined" && m.morph.frames[2].name == "fire2");
+  for (size_t k = 0; k < m.morph.frames.size(); ++k) {
+    const std::vector<float>& p = m.morph.frames[k].positions;
+    near(p[0], 10 - double(k) + own.frames[0].positions[0], 1.0 / 16);
+    near(p[size_t(n) * 3], 20 - double(k) + own.frames[0].positions[0], 1.0 / 16);
+  }
+  // No runs file: its rest alone, and no pace told.
+  CHECK_MSG(
+      ge::classic::held_parts(compressed_files(false), "models/v/v.mdc", m, error, nullptr, &fps),
+      error);
+  CHECK(fps == 0 && m.morph.frames.size() == 1);
+}
 
 TEST(a_weapon_is_hung_on_its_hands_and_its_barrel_on_the_weapon) {
   const mo::Model own = mo::sample_model();

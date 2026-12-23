@@ -1,7 +1,7 @@
 // A third-family weapon joined from its parts at the eye (held_parts.hpp).
 //
 // ge:summary Joins a third-family weapon's weapon, hands and barrel files into one at-eye model
-// ge:keywords held_parts md3 tag_weapon tag_barrel hands atlas joined-model
+// ge:keywords held_parts md3 mdc weapon.cfg tag_weapon tag_barrel hands atlas joined-model
 // ge:skill classic morph
 // ge:test tests/classic_held_parts_test.cpp
 #include "shooters_edge/classic/held_parts.hpp"
@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -23,17 +24,51 @@ namespace {
 
 namespace mo = ge::morph;
 
-// One part of the weapon: its model and where it stands against the eye.
+// One part of the weapon: its model and where it stands against the eye on each joined frame.
 struct Part {
   content::OpenedModel opened;
-  mo::TagPose place;
+  std::vector<mo::TagPose> places;
 };
 
-// `stem` with `tail` and the family's ending after it ("models/x/x" + "_hand").
-std::string beside(std::string_view stem, std::string_view tail) {
+// `stem` with `tail` and the weapon's own ending after it ("models/x/x" + "_hand" + ".md3").
+std::string beside(std::string_view stem, std::string_view tail, std::string_view ending) {
   std::string s(stem);
-  s.append(tail).append(".md3");
+  s.append(tail).append(ending);
   return s;
+}
+
+// The most barrels a weapon of the compressed kind has.
+constexpr int kMostBarrels = 9;
+
+// A weapon's rest and its first attack off the `weapon.cfg` beside it: one run a line that starts
+// with a digit, its first frame, how many, and frames a second; the rest is the first line, the
+// attack the third. One frame at rest where the file is missing or says less.
+struct WeaponRuns {
+  int rest = 0, first = 0, count = 0;
+  double fps = 0;
+};
+WeaponRuns weapon_runs(const content::SearchPath& files, std::string_view stem) {
+  WeaponRuns runs;
+  const std::string path = std::string(stem.substr(0, stem.rfind('/') + 1)) + "weapon.cfg";
+  std::vector<uint8_t> store;
+  const std::span<const uint8_t> bytes = content::find_file(files, path, store);
+  std::string text(bytes.begin(), bytes.end());
+  int line = 0;
+  for (size_t at = 0; at < text.size() && line < 3;) {
+    const size_t end = std::min(text.find('\n', at), text.size());
+    const std::string row = text.substr(at, end - at);
+    at = end + 1;
+    const size_t word = row.find_first_not_of(" \t\r");
+    if (word == std::string::npos || row[word] < '0' || row[word] > '9') continue;
+    int first = 0, count = 0;
+    double fps = 0;
+    std::istringstream in(row);
+    if (!(in >> first >> count >> fps)) break;
+    if (line == 0) runs.rest = first;
+    if (line == 2 && count > 1) runs = {runs.rest, first, std::min(count, 64), fps};
+    ++line;
+  }
+  return runs;
 }
 
 // The model `path` when the files hold it and it reads as the third family's.
@@ -63,7 +98,7 @@ assets::Image grey() {
 
 bool joins_parts(std::string_view name) {
   const std::string f = content::folded(name);
-  return f.size() > 4 && f.ends_with(".md3");
+  return f.size() > 4 && (f.ends_with(".md3") || f.ends_with(".mdc"));
 }
 
 std::string surface_picture(const brush::MaterialBook* book, const std::string& material) {
@@ -82,42 +117,74 @@ std::string surface_picture(const brush::MaterialBook* book, const std::string& 
 }
 
 bool held_parts(const content::SearchPath& files, std::string_view name, content::OpenedModel& out,
-                std::string& error, const brush::MaterialBook* book) {
+                std::string& error, const brush::MaterialBook* book, double* fire_fps) {
   out = {};
   error.clear();
+  if (fire_fps != nullptr) *fire_fps = 0;
   if (!joins_parts(name)) {
     error = std::string(name) + " is not a model of the third family";
     return false;
   }
   const std::string_view stem = name.substr(0, name.size() - 4);
+  const std::string_view ending = name.substr(name.size() - 4);
+  const bool compressed = content::folded(ending) == ".mdc";
   std::vector<Part> parts(1);
   if (!open_part(files, std::string(name), parts[0].opened, error)) return false;
-  // The hands at the eye on their rest frame; the weapon on their tag.
+  // The hands at the eye; the weapon on their tag.
   content::OpenedModel hands;
-  if (!open_part(files, beside(stem, "_hand"), hands, error)) {
-    if (error.empty()) error = "the files lack its hands, " + beside(stem, "_hand");
+  if (!open_part(files, beside(stem, "_hand", ending), hands, error)) {
+    if (error.empty()) error = "the files lack its hands, " + beside(stem, "_hand", ending);
     return false;
   }
-  mo::TagPose grip;
-  if (!mo::tag_between(hands.morph, "tag_weapon", 0, 0, 1, &grip)) {
-    error = beside(stem, "_hand") + " carries no tag_weapon";
+  // The hands' frames the weapon is joined on: its rest, then its shot.
+  const WeaponRuns runs = compressed ? weapon_runs(files, stem) : WeaponRuns{};
+  std::vector<int> at_frames{runs.rest};
+  std::vector<std::string> names{"joined"};
+  for (int k = 0; k < runs.count; ++k) {
+    at_frames.push_back(runs.first + k);
+    names.push_back("fire" + std::to_string(k + 1));
+  }
+  if (fire_fps != nullptr && runs.count > 0) *fire_fps = runs.fps;
+  // Where the hands' tag `tag` stands on each of those frames; none when they carry no such tag.
+  const auto on_hands = [&](std::string_view tag) {
+    std::vector<mo::TagPose> places;
+    for (const int f : at_frames) {
+      mo::TagPose at;
+      if (!mo::tag_between(hands.morph, tag, f, f, 1, &at)) return std::vector<mo::TagPose>{};
+      places.push_back(mo::hung_on(mo::TagPose{}, at));
+    }
+    return places;
+  };
+  parts[0].places = on_hands("tag_weapon");
+  if (parts[0].places.empty()) {
+    error = beside(stem, "_hand", ending) + " carries no tag_weapon";
     return false;
   }
-  parts[0].place = mo::hung_on(mo::TagPose{}, grip);
-  // A barrel of its own (the machinegun's, the gauntlet's) on the weapon's tag.
-  mo::TagPose at_barrel;
-  if (mo::tag_between(parts[0].opened.morph, "tag_barrel", 0, 0, 1, &at_barrel)) {
+  if (compressed) {
+    // Moving pieces and the hands themselves, each a file of its own on a tag of the hands'.
+    for (int k = 1; k <= kMostBarrels; ++k) {
+      const std::string number = k == 1 ? "" : std::to_string(k);
+      Part barrel;
+      std::string why;
+      barrel.places = on_hands("tag_barrel" + number);
+      if (barrel.places.empty()) continue;
+      if (open_part(files, beside(stem, "_barrel" + number, ending), barrel.opened, why))
+        parts.push_back(std::move(barrel));
+    }
+  } else if (mo::TagPose at_barrel;
+             mo::tag_between(parts[0].opened.morph, "tag_barrel", 0, 0, 1, &at_barrel)) {
+    // A barrel of its own (the machinegun's, the gauntlet's) on the weapon's tag.
     Part barrel;
     std::string why;
-    if (open_part(files, beside(stem, "_barrel"), barrel.opened, why)) {
-      barrel.place = mo::hung_on(parts[0].place, at_barrel);
+    if (open_part(files, beside(stem, "_barrel", ending), barrel.opened, why)) {
+      barrel.places = {mo::hung_on(parts[0].places[0], at_barrel)};
       parts.push_back(std::move(barrel));
     }
   }
   std::vector<JoinedPart> joined;
   joined.reserve(parts.size());
-  for (const Part& part : parts) joined.push_back({&part.opened.morph, nullptr, {0}, {part.place}});
-  if (!join_parts(files, joined, std::vector<std::string>{"joined"}, out, error, book)) {
+  for (const Part& part : parts) joined.push_back({&part.opened.morph, nullptr, {0}, part.places});
+  if (!join_parts(files, joined, names, out, error, book)) {
     if (error.empty()) error = std::string(name) + " has no surfaces";
     return false;
   }

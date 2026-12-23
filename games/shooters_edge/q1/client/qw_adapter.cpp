@@ -97,10 +97,11 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
   // One held weapon read from the files, its fire clips made; false with why when it does not read.
   const auto read = [&](std::string_view name, ge::viewmodel::HeldModel& h, std::string& error) {
     OpenedModel m;
-    // A weapon of the third family (classic remix's `cr_items q3`): its weapon, hands and barrel
-    // files joined at the eye (classic/held_parts.hpp).
+    double fire_fps = 0;  // the shot's own pace, where its files say one
+    // A weapon of the third family (classic remix's `cr_items q3`, `rtcw`): its weapon, hands and
+    // barrel files joined at the eye (classic/held_parts.hpp).
     if (ge::classic::joins_parts(name)
-            ? !ge::classic::held_parts(files, name, m, error, materials())
+            ? !ge::classic::held_parts(files, name, m, error, materials(), &fire_fps)
             : !open_model_(self, files, std::string(name), m, error) || m.form != ModelForm::morph)
       return false;
     // A view model of Quake II's (classic remix's `cr_items q2`): Quake II's weapon whole, every
@@ -143,7 +144,7 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
           {.name = "fire",
            .first = 1 + k * (firing / takes),
            .count = firing / takes,
-           .fps = 1.0 / ge::classic::kFrameSeconds,
+           .fps = fire_fps > 0 ? fire_fps : 1.0 / ge::classic::kFrameSeconds,
            .frame_a_shot = fire != nullptr && fire->refire_s <= ge::classic::kFrameSeconds});
     return true;
   };
