@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **The campaign's missions 4 and 5 played through by a bot**: Return to Castle Wolfenstein's levels sfm, factory, trainyard, swf, norway, xlabs and boss2 are played from their start to their exit by commands alone, under the game's own rules
 Exit: `rtcw-play` takes each of the seven levels from its start to the level it leads to with every objective met, no cheats, and holds the way he went; what in the game's rules stopped or falsified a level is fixed
 Labs: `rtcw-play` (`tests/rtcw_tester_test.cpp`)
@@ -18,6 +18,7 @@ Under M77h (the campaign's rules and their tester); each level's steps are in
 - **What the later levels taught him**: swimming and holding his breath, a jump off a deep edge,
   crates climbed one by one, the big gun turning before a tough one arrives, cover from a gun that
   has come up to speed, a switch pressed from the side he sees it on, a grating over a ladder shot,
-  two leaves of one doorway told apart from two doors.
+  two leaves of one doorway told apart from two doors, a charge's place kept once chosen, a jump that
+  comes down with his middle over the crate, a new way when he misses a ladder.
 - **Left for other rows**: fighting by what the enemy holds as a skill of the shooter's bots
   (`M77di`), the finder's water, jumps and sight (`M77dl`).
