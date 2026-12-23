@@ -61,8 +61,11 @@ fn relight_way(way: vec3f) -> u32 {
 
 // How much of lamp `l`'s light the figures before it leave at `at` (render/relight.hpp's
 // RelightShade: a figure seen from the lamp, in its own depth tile). The penumbra is as wide as the
-// lamp's size and the distances make it: sharp at a foot, soft on a far wall.
-fn relight_figures(l: RelightLamp, at: vec3f, turn: f32) -> f32 {
+// lamp's size and the distances make it: sharp at a foot, soft on a far wall. `plane` is any normal
+// of a figure's flat face, of any length: across the disc the face itself rises toward the lamp or
+// falls away, and where it rises it does not stand before its own pixel. The still world stands in no
+// figure's tile, so its faces pass zero and need no such room.
+fn relight_figures(l: RelightLamp, at: vec3f, plane: vec3f, turn: f32) -> f32 {
   if (l.shades == 0u) {
     return 1.0;
   }
@@ -77,7 +80,8 @@ fn relight_figures(l: RelightLamp, at: vec3f, turn: f32) -> f32 {
     if (z <= s.range.x) {
       continue;
     }
-    let p = vec2f(dot(q, s.across.xyz), dot(q, cross(s.axis.xyz, s.across.xyz))) / (z * s.axis.w);
+    let down = cross(s.axis.xyz, s.across.xyz);
+    let p = vec2f(dot(q, s.across.xyz), dot(q, down)) / (z * s.axis.w);
     // The figure's round fills the tile's circle: past it by more than the search, nothing stands.
     let reach = clamp(l.radius * (z - s.range.x) / (z * s.range.x * s.axis.w), 0.02, 0.4);
     if (max(abs(p.x), abs(p.y)) >= 1.0 || dot(p, p) >= (1.0 + reach) * (1.0 + reach)) {
@@ -91,6 +95,18 @@ fn relight_figures(l: RelightLamp, at: vec3f, turn: f32) -> f32 {
     let centre = tile + (vec2f(p.x, -p.y) * 0.5 + 0.5) * size;
     let lo = tile + 0.5 * relight.sizes_b.zw;
     let hi = tile + size - 0.5 * relight.sizes_b.zw;
+    // The face's own depth a place beside this one: 1 / z is even over a plane, so it is a slope.
+    // Behind the figure (depth 1) there is no face of its own to meet.
+    var slope = vec2f(0.0);
+    var slack = 0.0;
+    if (depth < 1.0) {
+      let off = dot(plane, q);
+      let least = 0.02 * sqrt(dot(plane, plane) * dot(q, q)) + 1e-20;
+      let rise = vec2f(-dot(plane, s.across.xyz), dot(plane, down));
+      let steep = 2.0 * a * s.range.x * s.axis.w / size;
+      slope = rise * steep / select(max(off, least), min(off, -least), off < 0.0);
+      slack = dot(abs(slope), relight.sizes_b.zw);  // a texel is flat
+    }
     // The mean depth of what stands between, over the disc the lamp's size could reach it through.
     // The places over the disc are fixed, turned together by the pixel's noise.
     let first_way = vec2f(cos(turn * 6.2831853), sin(turn * 6.2831853));
@@ -99,10 +115,11 @@ fn relight_figures(l: RelightLamp, at: vec3f, turn: f32) -> f32 {
     var hits = 0.0;
     var way = first_way * (search * 0.408248);  // over sqrt(6)
     for (var i = 0u; i < 6u; i++) {
-      let c = clamp(centre + way * sqrt(f32(i) + 0.5), lo, hi);
+      // The first is the place itself: what stands right there is never missed by the noise.
+      let c = clamp(centre + way * sqrt(f32(i)), lo, hi);
       way = kRelightGolden * way;
       let d = textureLoad(relight_shade_atlas, vec2i(c * relight.sizes_b.y), 0);
-      if (d < depth - 0.002) {
+      if (d < depth - 0.002 - slack + min(dot(slope, c - centre), 0.0)) {
         stood += a * s.range.x / (a - d);
         hits += 1.0;
       }
@@ -117,16 +134,19 @@ fn relight_figures(l: RelightLamp, at: vec3f, turn: f32) -> f32 {
     for (var i = 0u; i < 10u; i++) {
       let c = clamp(centre + way * sqrt(f32(i) + 0.5), lo, hi);
       way = kRelightGolden * way;
-      open += textureSampleCompareLevel(relight_shade_atlas, relight_compare, c, depth - 0.004);
+      let own = depth - 0.004 - slack + min(dot(slope, c - centre), 0.0);
+      open += textureSampleCompareLevel(relight_shade_atlas, relight_compare, c, own);
     }
-    lit *= open / 10.0;
+    // One or two places of six found something: the shadow's thin edge, or single pixels go dark.
+    lit *= mix(1.0, open / 10.0, min(hits / 3.0, 1.0));
   }
   return lit;
 }
 
-// One lamp on the surface: `seen` its share the still world lets through, `at` the world point.
+// One lamp on the surface: `seen` its share the still world lets through, `at` the world point,
+// `flat_n` the normal the light falls by, `plane` the flat face's own (relight_figures).
 fn relight_lamp(sum: ptr<function, RelightSum>, l: RelightLamp, seen: f32, s: Surface, at: vec3f,
-                flat_n: vec3f, n: vec3f, v: vec3f, turn: f32) {
+                flat_n: vec3f, plane: vec3f, n: vec3f, v: vec3f, turn: f32) {
   var to = l.pos - at;
   var dist = length(to);
   var fall = 1.0;
@@ -149,7 +169,7 @@ fn relight_lamp(sum: ptr<function, RelightSum>, l: RelightLamp, seen: f32, s: Su
   if (fall * seen <= 0.0 || face <= 0.0 || nl <= 0.0) {
     return;
   }
-  let lit = seen * relight_figures(l, at, turn);
+  let lit = seen * relight_figures(l, at, plane, turn);
   let e = l.colour * (fall * lit * min(max(face, face * dist) * 12.0, 1.0));
   // A lamp with a size smears its highlight as roughness does, its glow's size too.
   var broad = s;
@@ -246,7 +266,8 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
       seen = select(share_b[k & 3u], share_a[k & 3u], k < 4u);
     }
     if (seen > 0.004) {
-      relight_lamp(&sum, relight_lamps[lamp], relight_smooth(seen), s, at, flat_n, n, v, turn);
+      seen = relight_smooth(seen);
+      relight_lamp(&sum, relight_lamps[lamp], seen, s, at, flat_n, vec3f(0.0), n, v, turn);
     }
   }
   let g0 = unpack2x16float(relight_book[rec + 7u]);
@@ -262,7 +283,8 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
     for (var k = 0u; k < 4u; k++) {
       let who = (g >> (k * 4u)) & 15u;
       if (who != 15u && share[k] > 0.004) {
-        relight_lamp(&sum, relight.guests[who], relight_smooth(share[k]), s, at, flat_n, n, v, turn);
+        let g_seen = relight_smooth(share[k]);
+        relight_lamp(&sum, relight.guests[who], g_seen, s, at, flat_n, vec3f(0.0), n, v, turn);
       }
     }
   }

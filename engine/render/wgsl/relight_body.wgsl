@@ -22,10 +22,13 @@ fn relight_turn(px: vec2f) -> f32 {
 }
 
 // The lamps on figure `k` at the world point `at`: `face` the smooth surface's normal there, `n` the
-// fine one, `v` toward the eye, `turn` a pixel's noise 0..1.
+// fine one, `v` toward the eye, `turn` a pixel's noise 0..1. The triangle's own normal comes off the
+// screen: a figure's number is the draw's, so the four pixels the slopes are taken over are on one.
+@diagnostic(off, derivative_uniformity)
 fn relight_body_lamps(k: u32, s: Surface, at: vec3f, face: vec3f, n: vec3f, v: vec3f,
                       turn: f32) -> RelightSum {
   var sum = RelightSum(vec3f(0.0), vec3f(0.0));
+  let plane = cross(dpdx(at), dpdy(at));
   let b = relight.bodies[k];
   let high = clamp((at.y - b.place.x) * b.place.y, -1.0, 1.0);
   for (var i = 0u; i < 4u; i++) {
@@ -43,7 +46,7 @@ fn relight_body_lamps(k: u32, s: Surface, at: vec3f, face: vec3f, n: vec3f, v: v
       l = relight.guests[(who - relight.info.z) & 15u];
     }
     if (seen > 0.004) {
-      relight_lamp(&sum, l, seen, s, at, face, n, v, turn);
+      relight_lamp(&sum, l, seen, s, at, face, plane, n, v, turn);
     }
   }
   return sum;

@@ -1539,8 +1539,11 @@ out at the pixel, every frame, from the lamps as they are now.
   asked for every frame: on the move it looks at a quarter of the room each time and at the still
   lamps every fourth, at rest only at the guests. Each figure and lamp that
   matter to each other get a 256² depth tile, softened by the distance from what blocks, and the
-  tile takes away that lamp's light alone: on the floor, on the wall, on the figure itself. A lamp
-  keeps which of them stand which way from it (`render/relight_ways.hpp`: the sphere folded onto
+  tile takes away that lamp's light alone: on the floor, on the wall, on the figure itself. A
+  figure's own flat face is held against its slope across the disc, off the triangle's plane, so it
+  never shades itself; and the search for what stands between starts at the pixel's own place, and
+  counts in full only from three finds, so the noise that turns it leaves no single dark pixels. A
+  lamp keeps which of them stand which way from it (`render/relight_ways.hpp`: the sphere folded onto
   16 × 16 cells, a bit a figure, worked out on the CPU each frame), so a lit pixel reads one word
   and asks the figures that way alone: in most of a room none. A figure
   with a material (`MorphSkin::has_material`) gleams from each of those lamps by its roughness and metal.
