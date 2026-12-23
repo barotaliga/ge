@@ -503,9 +503,6 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (living_wanted(look::look_of(picture), r->scene.map, picture))
     r->lights = by_materials ? living_materials(r->scene.map, materials_book(*r->materials), files)
                              : living_skies(r->scene.map, pictures, map_palette);
-  if (r->materials)
-    materials_area_fogs(*r->materials,
-                        picture.ce.fog_areas && look::look_of(picture) != look::Look::classic);
   if (r->materials &&
       !read_materials_scene(*r->materials, files, r->scene.map, r->own, error, make_things,
                             models.figures, models.listed.empty() ? models.names : models.listed,

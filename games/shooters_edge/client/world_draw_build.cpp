@@ -88,7 +88,7 @@ constexpr int kBuildSteps = 4 + kExtrasParts;
 
 }  // namespace
 
-// The modern frame's own passes: the cloud, the areas' fog (r_fog_areas) and the contact shade
+// The modern frame's own passes: the cloud, the areas' fog and the contact shade
 // (r_ao's, run only while it is on).
 void detail::world_draw::create_modern(ge::gpu::Device& d, WorldDraw& f) {
   gr::create_clouds(d, f.pipelines, f.clouds, f.layout);

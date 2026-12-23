@@ -213,10 +213,9 @@ void lid_lava_air(const Map& map, std::span<const Mover> movers, render::Liquids
                   LiquidWorld& world, const LiquidRows& rows);
 // The player's amounts (Options::lava_bright, r_lava_bright; Options::slime_fumes,
 // r_slime_fumes) staged on the lava and slime bodies before a frame prepares them: the melt's
-// glow as a share of `rows.lava_emissivity`, the fumes' height as a share of the rows' (0: none),
-// and whether smoke stands over the lava (r_fog_areas).
+// glow as a share of `rows.lava_emissivity`, the fumes' height as a share of the rows' (0: none).
 void relay_liquid_amounts(render::Liquids& liquids, const LiquidRows& rows, double lava_bright,
-                          double slime_fumes, bool lava_smoke = true);
+                          double slime_fumes);
 // The light the slime bodies give off staged at `gain` times the rows' where it stood at `was`
 // times (bsp_sky.hpp's `own_light_gain`); the melt's goes by relay_liquid_amounts' `lava_bright`,
 // which is staged whole each frame, and the fumes take theirs in the frame's own light already.

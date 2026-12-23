@@ -187,7 +187,7 @@ struct WorldDraw {
   // its march steps through.
   gr::Ao ao;                   // the contact shade (r_ao): its passes run only while it is on
   bool grade_software = true;  // vid_ref soft as the classic grade was last made
-  // The map's areas of fog (r_fog_areas, brush/app/bsp_fog.hpp): the froxel volume, made with the
+  // The map's areas of fog (brush/app/bsp_fog.hpp): the froxel volume, made with the
   // modern passes, and the map's volumes (its placed ones, its fog brushes, the haze over its
   // slime), read on the first frame that draws them.
   gr::Fog area_fog;
