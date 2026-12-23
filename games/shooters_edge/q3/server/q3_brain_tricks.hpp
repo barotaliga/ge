@@ -96,7 +96,7 @@ bool q3_brain_lobs(const Q3Brains& br, const Q3Mind& m);
 void q3_brain_lob_aim(Q3Brains& br, Q3Mind& m, bool in_sight, float accuracy);
 // Whether the lob is good and the view is on it.
 bool q3_brain_lob_ready(Q3Brains& br, const Q3Mind& m);
-// Last in a thought: out of the reach of a grenade due to burst.
+// Last in a thought: away from a grenade that is due to burst.
 void q3_brain_keep_off(Q3Brains& br, Q3Mind& m);
 
 // After a walk toward `goal`: whether it gets on, and what it does when it does not. `near`: the

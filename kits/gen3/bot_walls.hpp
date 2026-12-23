@@ -12,8 +12,8 @@
 //   far enough out of the way it opens. Two walls in one doorway each hold it: it opens when the
 //   last one leaves. The shut areas are said again every frame, so a bot that opened one for a
 //   route of its own opens it for that moment only.
-// - **A wall half out of its place** leaves a gap when a body fits between where its edge was and
-//   where it is (`bot_wall_gap`): beside it, or under or over it, standing or crouched.
+// - **A wall moved only part of the way** leaves a gap when a body fits between where its edge was
+//   and where it is (`bot_wall_gap`): beside it, or under or over it, standing or crouched.
 // - **A second set of routes** (`BotWalls::through`), in which every wall is open, answers how far
 //   it would be with the wall gone, and `bot_wall_on_way` which wall is met first: what a bot
 //   weighs before it goes to open one.

@@ -11,8 +11,8 @@ order its chance is drawn in, answer 30 the tests that hold it, answer 31 its fa
 
 - Walls: the bytes changed before the build stay the module's own (or a `BotWallRule` in their place,
   which leaves shipped bot maps usable). In the match `bot_marked_ground`, and every 500 ms, when a wall
-  moved by 1 unit, `bot_ground_look` (then `bot_held_again` every frame) with half a body of 17 by 17 by 23; its `BotStands` leaves out
-  ordinary doors. The routes' answers change only when an area does.
+  moved by 1 unit, `bot_ground_look` (then `bot_held_again` every frame) with half a body of 17 by 17
+  by 23; its `BotStands` leaves out ordinary doors. The routes' answers change only when an area does.
 - The gap: `bot_way_beside` with its defaults (they are this game's numbers), for walls within 48.
 - Ground: `bot_place_under` with starts 0, 12, 25 and 40 and a drop of 160; `bot_places_in` with its
   defaults and `wider` 24, 48 or 96. False ground: `BotFalseRule{.slack = -1, .endless = 1000}`.

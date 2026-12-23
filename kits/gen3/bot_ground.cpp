@@ -38,7 +38,7 @@ struct WallFrame {
   }
 };
 
-// Where a body let go at `top` comes to rest, if it does so on ground a bot can walk out of.
+// The ground under the start `top`, when a bot can walk out of it.
 std::optional<BotPlace> let_down(const Aas& aas, sh::Vec3f top, const BotPlaceAsk& ask) {
   const AasHit fall =
       aas_trace(aas, top, top - sh::Vec3f{0, 0, ask.drop}, ask.presence, nullptr, -1);
