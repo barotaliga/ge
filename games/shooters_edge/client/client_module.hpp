@@ -121,6 +121,9 @@ struct FrameThings {
   // The fog that grows with distance now, on a 46 map (brush/app/distance_fog.hpp); null: none.
   // It lives as long as the frame.
   const ge::brush::app::FrameFog* distance_fog = nullptr;
+  // A 46 map shown without the light laid on it (brush/app/material_draw.hpp's
+  // `MaterialView::unlit`), as a night scope shows it.
+  bool unlit = false;
 };
 
 // A BROADCAST WATCHED THROUGH ONE PLAYER'S EYE (`ClientModule::live_eye`): the growing stream

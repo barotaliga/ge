@@ -1,6 +1,6 @@
 ---
 name: shooterbots
-description: "Use for kits/shooterbots in gameengine2: the bots any shooter on the kit links. The pilot and the nav proven by the move, the senses and the ears, the aim, the dodge, the escape and the brink, temperament and traits, features, team talk's meanings, the command-source seam a server slot reads, and the movement recipes read off people (hops, gap and rocket jumps, hop starts, the view book). Load the bots skill beside it for how a bot is judged and debugged."
+description: "Use for kits/shooterbots in gameengine2: the bots any shooter on the kit links. The pilot and the nav proven by the move, the senses and the ears, the aim, the dodge, the escape and the brink, temperament and traits, features, team talk's meanings, the command-source seam a server slot reads, the movement recipes read off people (hops, gap and rocket jumps, hop starts, the view book), and the way search that needs no nav or bot map (WaySearch, WayLevel, WayFeet, the se-way lab). Load the bots skill beside it for how a bot is judged and debugged."
 ---
 
 # The shooter's bots
@@ -27,6 +27,15 @@ plugin's layout and rules.
 - **Moving:** `nav` (floor nodes and links proven by `player_move`), `nav_field`, `nav_gaps`,
   `nav_script`, `swim`, `jump_finder`; the pilot (`pilot.hpp`, its parts `pilot_*`, the
   movers, the gaps, the recipes), `look_ahead`, `brink`, `escape`, `circle_jump`, `idle`.
+- **A way with nothing made ready** (M77df, M77dl): `way` (`WaySearch`: the quickest way over the
+  level as it stands, with goals of its own for cover and a clear shot; `way_barred`: what shuts a
+  place off), `way_level` (what a game hands in: `WayWalker` the body, `WayLevel` a sweep, liquids,
+  zones, carries, things that move), `way_look` with `way_leap`, `way_ladder` and `way_water` (the
+  legs felt out from a place), `way_memory`, `way_world` (a level from the kit's solids), `way_feet`
+  (the keys for the leg he is on), `way_play` (a way played by the real move, for tests and labs).
+  A classic map file as such a level: `ge::classic::way_map`. The nav is still the choice for a map
+  played for minutes; this one is for levels with no nav, for what the nav leaves out, and for doors,
+  lifts and broken walls as they are now.
 - **Fighting:** `bot` (the pilot with senses and aim, a slot's command source), `aim`,
   `intercept`, `dodge`, `senses`, `hearing`, `temper`, `traits`, `features`.
 - **What a bot reads:** `bot_view` (a match by reference), `cmd_source` (the seam a server slot
@@ -60,4 +69,8 @@ plugin's layout and rules.
 - **A game's data reaches the bots through its arsenal, never a call into the game.** A plugin
   links alone, so nothing here may name a game's function (`first_arsenal` is the game's): the
   caller passes the arsenal (`fighter_init`) and the maps' book (`build_map_nav`, `map_goals`).
+- **A way is not proven until the move has walked it.** The search's legs are sweeps; whatever
+  changes them or the feet is played by `way_play` in `tests/shooterbots_way_feet_test.cpp`,
+  `tests/shooters_edge_q2_way_test.cpp`, and on a game's own maps by the `se-way` lab
+  (`--game=<basedir>/<folder> --as=q1|q2 --map=a,b`; `--trip=N` tells one trip leg by leg).
 - Tests: `tests/shooterbots_<file>_test.cpp`; goldens `tests/golden/shooterbots_*.txt`.

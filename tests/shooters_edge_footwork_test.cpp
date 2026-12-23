@@ -184,6 +184,26 @@ TEST(a_pilots_curve_is_held_on_its_keys_not_tapped) {
   }
 }
 
+TEST(a_mashed_run_seen_from_the_side_keeps_to_its_way) {
+  // The view held 90 degrees left of the run (he looks through a doorway as he passes): the mash
+  // is the two key sets either side of D, never W, which would run him where he looks.
+  for (const int8_t side : {int8_t{-1}, int8_t{1}}) {
+    fb::KeyHand k;
+    fb::key_hand_init(k, 90, 3);
+    const sb::Features features = sb::features_all();
+    sh::MoveCmd c;
+    for (int n = 0; n < 60; n++) {
+      c = {};
+      c.msec = 13;
+      c.angles.y = 90;
+      c.side = 320;
+      fb::press_keys(k, features, c, {300, 0, 0}, true, side, nullptr, 2);
+    }
+    CHECK_MSG(c.side == 400 && c.forward == (side < 0 ? 400 : -400),
+              "forward " + std::to_string(c.forward) + " side " + std::to_string(c.side));
+  }
+}
+
 TEST(a_buttons_doors_are_found_through_the_relays_it_fires) {
   const char* text =
       "{ \"classname\" \"func_button\" \"target\" \"t65\" \"model\" \"*16\" }\n"

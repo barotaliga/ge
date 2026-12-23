@@ -1,9 +1,11 @@
 // engine/browser/server_browser.hpp: the settings on a console, a game with no protocol, servers
 // found on a simulated LAN, the sort codes and the game's own sort, the filter keys and their
-// words, a join and the route join's lines, the list kept on disk, the text helpers and drawing.
+// words, a join and the route join's lines, the list kept on disk, a game's own filters, the text
+// helpers and drawing.
 //
 // ge:summary Tests the server browser page: settings, LAN servers, sort, filters, join, cache, draw
 // ge:keywords test server-browser sb_sortservers filter-keys connectbr list-cache printable-text
+// ge:keywords game-filter filter-choice
 // ge:skill net testing
 #include "browser/server_browser.hpp"
 
@@ -33,7 +35,7 @@ size_t ask(uint8_t* out, size_t cap) {
   return 1;
 }
 
-// "!name|map|mode|players|slots"
+// "!name|map|mode|players|slots", and "|ff" when the server says so
 bool hear(const uint8_t* data, size_t size, net::ServerInfo& out) {
   if (size < 1 || data[0] != '!') return false;
   std::vector<std::string> parts(1);
@@ -43,7 +45,7 @@ bool hear(const uint8_t* data, size_t size, net::ServerInfo& out) {
     else
       parts.back().push_back(static_cast<char>(data[i]));
   }
-  if (parts.size() != 5) return false;
+  if (parts.size() != 5 && parts.size() != 6) return false;
   out = {};
   out.name = parts[0];
   out.map = parts[1];
@@ -51,6 +53,7 @@ bool hear(const uint8_t* data, size_t size, net::ServerInfo& out) {
   out.players = std::atoi(parts[3].c_str());
   out.max_players = std::atoi(parts[4].c_str());
   out.keys = {{"map", out.map}, {"fraglimit", "20"}};
+  if (parts.size() == 6) out.keys.emplace_back("ff", parts[5]);
   return true;
 }
 
@@ -328,4 +331,72 @@ TEST(a_wide_screen_draws_with_no_complaint) { CHECK(drawn_at(1280, 720).empty())
 TEST(a_narrow_screen_says_the_keys_do_not_fit) {
   CHECK((drawn_at(300, 500) ==
          std::vector<std::string>{"the keys are wider than the screen at 300x500"}));
+}
+
+// Three hosts: friendly fire on, off, and one that does not say; the game filters on it.
+struct Marked : Seated {
+  Lan lan;
+  explicit Marked(const char* setting, int32_t start = 0) {
+    if (setting[0] != 0)
+      con.cvars().add(console::CvarSpec{
+          .name = setting, .fallback = start == 0 ? "0" : "1", .kind = console::CvarKind::integer});
+    lan.host(5, "on|dm2|ffa|1|8|2", 10);
+    lan.host(6, "off|dm2|ffa|1|8|0", 30);
+    lan.host(7, "mute|dm2|ffa|1|8", 50);
+    BrowserGame g = lan.game();
+    g.filters = {{"FRIENDLY FIRE",
+                  setting,
+                  "ff",
+                  {{1, "No friendly fire", "0", true}, {2, "FRIENDLY FIRE ONLY", "0"}}}};
+    page.open(g);
+    lan.run(page, 3);
+  }
+  void press(int filter) {
+    BrowserInput in;
+    in.filter = filter;
+    page.input(in);
+  }
+};
+
+TEST(a_games_filter_steps_through_its_choices_and_back_to_every_server) {
+  Marked m("");
+  CHECK((names(m.page) == std::vector<std::string>{"on", "off", "mute"}));
+  CHECK(m.page.filter_label().empty() && m.page.filter_words(0).empty());
+  m.press(0);
+  CHECK((names(m.page) == std::vector<std::string>{"off", "mute"}));  // not said: off
+  CHECK(m.page.hidden() == 1);
+  CHECK(m.page.filter_label() == "NO FRIENDLY FIRE");
+  m.press(0);
+  CHECK((names(m.page) == std::vector<std::string>{"on"}));
+  CHECK(m.page.filter_words(0) == "FRIENDLY FIRE ONLY");
+  m.press(0);
+  CHECK(m.page.rows().size() == 3);
+  m.press(4);  // no such filter
+  CHECK(m.page.rows().size() == 3);
+}
+
+TEST(a_games_filter_is_the_games_own_setting) {
+  Marked m("cl_list_ff", 1);
+  CHECK((names(m.page) == std::vector<std::string>{"off", "mute"}));  // as the config left it
+  m.press(0);
+  CHECK(m.cvar("cl_list_ff") == "2");
+  m.set("cl_list_ff", "7");  // no choice has it: every server
+  m.page.frame(0.01);
+  CHECK(m.page.rows().size() == 3);
+}
+
+TEST(a_click_on_a_filters_box_presses_it) {
+  Marked m("");
+  ui::DrawList out;
+  out.begin(1280, 720);
+  m.page.draw(out, ui::MenuStyle{});
+  CHECK(m.page.problems().empty());
+  BrowserInput in;
+  in.click = true;
+  // The box stands at the left edge, under the title.
+  for (float y = 60; y < 200 && m.page.filter_words(0).empty(); y += 8) {
+    in.pointer = {56, y};
+    if (m.page.input(in) == BrowserResult::join) break;
+  }
+  CHECK(m.page.filter_words(0) == "No friendly fire");
 }

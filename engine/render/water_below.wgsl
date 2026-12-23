@@ -27,11 +27,12 @@ const kUpNear = 0.05;  // m: the view up's near plane (render/water.hpp's kWater
 // over the eye: where the ray leaves the surface) along `dir` (up, unit), marched against the view
 // up's depth in steps that grow by two fifths, to the first point the ray passes behind what the
 // view up sees there (within half as far again: a beam it passes under is not a wall; the first
-// steps of a ray leaving the surface off to the side lie under the view's edge and are passed), halved
-// down onto it, and the view up's light read there; alpha 0 where it reaches the sky. So a wall or
-// a ceiling over the water is seen where it lies along the ray, not as if every ray left the
-// surface straight over the eye: the deeper the eye, the further apart the rays leave the surface
-// and the farther and smaller the world over it looks; rising, it comes closer as it should.
+// steps of a ray leaving the surface off to the side lie under the view's edge and are passed),
+// halved down onto it, and the view up's light read there; alpha 0 where it reaches the sky. So a
+// wall or a ceiling over the water is seen where it lies along the ray, not as if every ray left
+// the surface straight over the eye: the deeper the eye, the further apart the rays leave the
+// surface and the farther and smaller the world over it looks; rising, it comes closer as it
+// should.
 fn up_along(start: vec3f, dir: vec3f) -> vec4f {
   let dims = vec2i(textureDimensions(up_depth));
   var lo = 0.0;
@@ -90,7 +91,8 @@ struct BelowOut {
 
 @fragment
 fn fs_below(in: VertexOut) -> BelowOut {
-  let foot = max(length(dpdx(in.xz)), length(dpdy(in.xz)));
+  let px = dpdx(in.xz);
+  let py = dpdy(in.xz);
   if (any(in.xz < body.box.xy) || any(in.xz > body.box.zw)) {
     discard;
   }
@@ -100,7 +102,7 @@ fn fs_below(in: VertexOut) -> BelowOut {
     discard;
   }
   let t = frame.time.x;
-  let sl = surface_slope(in.xz, t, foot);
+  let sl = surface_slope(in.xz, t, px, py);
   let n = normalize(vec3f(-sl.x, 1.0, -sl.y));  // up, out of the water
   let dist = length(in.rel);
   let d = in.rel / dist;  // the eye's ray, up toward the surface
@@ -125,9 +127,9 @@ fn fs_below(in: VertexOut) -> BelowOut {
                   open);
     if (body.view.y > 0.5) {
       // The game's view up, its camera on the surface straight over the eye: what the bent ray
-      // meets, by the view's depth (`up_along`). A ray bent out nearer level than the view reaches is read at
-      // its rim along the same bearing (the walls at the waterline are much like those just over
-      // them), so the window's last ring is never a hole.
+      // meets, by the view's depth (`up_along`). A ray bent out nearer level than the view reaches
+      // is read at its rim along the same bearing (the walls at the waterline are much like those
+      // just over them), so the window's last ring is never a hole.
       var up_ray = tr;
       let across = length(tr.xz);
       if (across > kUpRim * max(tr.y, 0.0) && across > 1e-5) {
@@ -138,8 +140,14 @@ fn fs_below(in: VertexOut) -> BelowOut {
     } else {
       var hit = 0.0;
       let m = march_scene(in.rel, tr, max(0.02 * dist, 0.25), &hit);
-      // Nearly level and found on no screen: the walls round the water, lit as the room is.
-      let low = mix(room * kRoomAlbedo, sky, open * smoothstep(0.05, 0.3, tr.y));
+      // Nearly level and found on no screen: the walls round the water, as a glance finds them
+      // under a roof, else lit as the room is.
+      var walls = room * kRoomAlbedo;
+      if (m.a < 0.99 && open < 0.5) {
+        let met = glance_scene(in.rel, tr);
+        walls = mix(walls, met.rgb, met.a);
+      }
+      let low = mix(walls, sky, open * smoothstep(0.05, 0.3, tr.y));
       above = mix(low, m.rgb, m.a);
     }
   }

@@ -37,7 +37,9 @@ TEST(every_feature_has_a_name_a_row_and_a_reason) {
       CHECK(ge::gpu::modern_name(f) != "unknown");
       CHECK(v.row.substr(0, 4) == "M105");
       // A feature that does not run says why, as a sentence a player reads.
-      if (v.support != Support::yes) {
+      if (v.support == Support::yes) {
+        CHECK(v.why.empty());
+      } else {
         CHECK(!v.why.empty());
         CHECK(v.why.back() == '.');
         CHECK(v.why.find('`') == std::string_view::npos);
@@ -46,13 +48,12 @@ TEST(every_feature_has_a_name_a_row_and_a_reason) {
   }
 }
 
-TEST(metalfx_and_frame_generation_belong_to_apple) {
-  CHECK(ge::gpu::modern_verdict(machine("vulkan"), ModernFeature::upscale_metalfx).support ==
-        Support::not_here);
-  CHECK(ge::gpu::modern_verdict(machine("metal"), ModernFeature::upscale_metalfx).support !=
-        Support::not_here);
-  CHECK(ge::gpu::modern_verdict(machine("d3d12"), ModernFeature::frame_generation)
-            .why.find("native presenter") != std::string_view::npos);
+TEST(metalfx_belongs_to_apple) {
+  CHECK(ge::gpu::modern_verdict(machine("vulkan"), ModernFeature::upscale_metalfx)
+            .why.find("Apple") != std::string_view::npos);
+  CHECK(
+      ge::gpu::modern_verdict(machine("metal"), ModernFeature::upscale_metalfx).why.find("Apple") ==
+      std::string_view::npos);
 }
 
 TEST(metalfx_follows_the_probed_scalers) {
@@ -68,27 +69,42 @@ TEST(metalfx_follows_the_probed_scalers) {
   CHECK(v.why.find("temporal") != std::string_view::npos);
 }
 
-TEST(frame_generation_follows_the_probed_interpolator) {
-  ModernInputs mac = machine("metal");
-  mac.native.probed = true;
-  mac.native.api = "metal";
-  auto v = ge::gpu::modern_verdict(mac, ModernFeature::frame_generation);
-  CHECK(v.support == Support::not_here);  // an older macOS: no frame interpolator
-  CHECK(v.why.find("macOS 26") != std::string_view::npos);
-  mac.native.frame_gen_why = ge::gpu::kFrameGenRefused;  // macOS 26, but MetalFX said no
-  v = ge::gpu::modern_verdict(mac, ModernFeature::frame_generation);
-  CHECK(v.support == Support::not_here);
-  CHECK(v.why == ge::gpu::kFrameGenRefused);
-  mac.native.frame_gen_why.clear();
-  mac.native.frame_gen = "metalfx";
-  v = ge::gpu::modern_verdict(mac, ModernFeature::frame_generation);
-  CHECK(v.support == Support::not_built);  // the window does not present its frames yet
-  CHECK(v.why.find("presented") != std::string_view::npos);
+TEST(frame_generation_runs_on_every_gpu_and_no_software_adapter) {
+  for (const auto& in : {machine("metal"), machine("vulkan"), machine("d3d12")}) {
+    const auto v = ge::gpu::modern_verdict(in, ModernFeature::frame_generation);
+    CHECK(v.support == Support::yes);
+    CHECK(v.setting == "vid_framegen");
+  }
+  CHECK(ge::gpu::modern_verdict(machine("vulkan", true), ModernFeature::frame_generation).support ==
+        Support::not_here);
 }
 
-TEST(hdr_needs_metal_or_d3d12) {
+TEST(the_vendors_latency_modes_follow_the_driver) {
+  for (const std::string_view backend : {"vulkan", "d3d12"}) {
+    ModernInputs in = machine(backend);
+    in.native.probed = true;
+    CHECK(ge::gpu::modern_verdict(in, ModernFeature::vendor_sdks).support == Support::not_here);
+    in.native.latency = "reflex";
+    CHECK(ge::gpu::modern_verdict(in, ModernFeature::vendor_sdks).support ==
+          (backend == "vulkan" ? Support::at_window : Support::yes));
+  }
+}
+
+TEST(what_no_pass_uses_says_so_where_the_gpu_has_it) {
+  ModernInputs in = machine("vulkan");
+  in.native.probed = true;
+  for (const auto f : {ModernFeature::async_compute, ModernFeature::mesh_shaders,
+                       ModernFeature::variable_rate_shading})
+    CHECK(ge::gpu::modern_verdict(in, f).support == Support::not_here);
+  in.native.async_compute = in.native.mesh_shaders = in.native.vrs_draw = true;
+  for (const auto f : {ModernFeature::async_compute, ModernFeature::mesh_shaders,
+                       ModernFeature::variable_rate_shading})
+    CHECK(ge::gpu::modern_verdict(in, f).support == Support::not_used);
+}
+
+TEST(hdr_needs_a_gpu_and_on_vulkan_the_native_presenter) {
   CHECK(
-      ge::gpu::modern_verdict(machine("vulkan"), ModernFeature::hdr).why.find("native presenter") !=
+      ge::gpu::modern_verdict(machine("vulkan"), ModernFeature::hdr).why.find("vid_sidepresent") !=
       std::string_view::npos);
   CHECK(ge::gpu::modern_verdict(machine("d3d12"), ModernFeature::hdr).support != Support::not_here);
   CHECK(ge::gpu::modern_verdict(machine("vulkan", true), ModernFeature::hdr).support ==

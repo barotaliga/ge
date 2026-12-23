@@ -45,6 +45,7 @@
 // ge:keywords find lookup hash no-allocation read view list priority add_game game-layout
 // ge:keywords archives-over-loose pkz game_archives read_from_pack one-file load-order
 // ge:keywords pack-priority top-prefixes off-prefixes prefix-order
+// ge:keywords shut_sources shut-archive hide-source
 // ge:keywords nested-archive pak-in-pak archive-inside-archive inner-archive
 // ge:skill vfs
 // ge:test tests/vfs_search_test.cpp
@@ -74,6 +75,7 @@ struct Source {
   Zip zip;                           // a zip's directory
   std::vector<std::string> files;    // a directory's files, '/' separated, in name order
   std::vector<uint64_t> file_sizes;  // a directory's files' sizes
+  bool shut = false;                 // mounted, and passed over by every lookup (`shut_sources`)
 };
 
 // A file as the search path found it: which source and which of its entries.
@@ -149,6 +151,13 @@ bool add_directory(SearchPath* sp, const std::string& dir, const std::string& ga
 // again. False with the reason when it is not a file there.
 bool add_file(SearchPath* sp, const std::string& dir, const std::string& name,
               const std::string& game, std::string* error);
+
+// SHUT SOURCES: mounted, their bytes kept, and passed over by every lookup until opened again (an
+// archive a joined server does not play with). `shut` says which, a flag a source in mount order;
+// a source past its end is open, so an empty one opens them all. False when nothing changed; else
+// the index is built again, so no thread may be looking a name up meanwhile. A source's number
+// and the views into its bytes stay good.
+bool shut_sources(SearchPath* sp, const std::vector<bool>& shut);
 
 // The file that wins `path`, or nullptr. Never allocates.
 const FileRef* find(const SearchPath& sp, std::string_view path);
