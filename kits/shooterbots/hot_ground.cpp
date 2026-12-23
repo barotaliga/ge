@@ -13,10 +13,11 @@ namespace ge::shooterbots {
 
 namespace {
 
-constexpr int kWays = 16;            // directions tried round a bot
-constexpr float kLeastRoom = 24;     // less room than this is a wall
-constexpr float kAlong = 24;         // units a way is looked along by
-constexpr float kAsWanted = 0.05f;   // the way it wanted is worth this share more
+constexpr int kWays = 16;             // directions tried round a bot
+constexpr float kLeastRoom = 24;      // less room than this is a wall
+constexpr float kAlong = 24;          // units a way is looked along by
+constexpr float kStraightOff = 0.4f;  // of two ways out, the straighter from it
+constexpr float kAsWanted = 0.02f;    // the way it wanted is worth this share more
 
 bool reaches(const HotAsk& ask, const HotSpot& s, Vec3f place, float margin) {
   if (length(place - s.at) >= s.reach + margin) return false;
@@ -72,7 +73,9 @@ HotStep hot_step(const HotAsk& ask, const HotRules& r) {
       const Vec3f dir = angle_vectors({0, 360.0f * static_cast<float>(n) / kWays, 0}).forward;
       const float room = ask.room ? std::min(ask.room(dir, most), most) : most;
       if (room < kLeastRoom) continue;
-      const float there = heat(ask, ask.at + dir * room, r) - kAsWanted * dot(dir, want);
+      const Vec3f place = ask.at + dir * room;
+      const float off = length(place - soonest->at) / (soonest->reach + r.margin);
+      const float there = heat(ask, place, r) - kStraightOff * off - kAsWanted * dot(dir, want);
       if (there >= best) continue;
       best = there;
       step.what = HotStep::Do::leave;

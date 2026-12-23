@@ -94,6 +94,30 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
                  "open before they reach it.",
          .values = "1: they look ahead (the default); 0: they open it when they meet it",
          .related = "bot_thinktime"});
+  c.add({.name = "bot_walls",
+         .fallback = "0",
+         .flags = con::kServer,
+         .help = "Whether the game's own bots know which doors a button opens are shut, and go to "
+                 "the button when what lies behind is the best there is for them.",
+         .values = "0: they walk up to a shut door before they look for its button, as they always "
+                   "did (the default); 1: they know",
+         .related = "bot_predictobstacles"});
+  c.add({.name = "bot_grenades",
+         .fallback = "0",
+         .flags = con::kServer,
+         .help = "Whether the game's own bots work out where a grenade will burst before they fire "
+                 "it, lob it over walls, and run from one about to go off.",
+         .values = "0: they fire it straight at the enemy, as they always did (the default); 1: "
+                   "they work it out",
+         .related = "bot_rocketjump"});
+  c.add({.name = "bot_unstick",
+         .fallback = "0",
+         .flags = con::kServer,
+         .help = "Whether the game's own bots notice that they are stuck or going in rounds, and "
+                 "try a side step, then another way, then another item.",
+         .values = "0: they drop an item once something blocks them, as they always did (the "
+                   "default); 1: they notice",
+         .related = "bot_thinktime"});
   c.add({.name = "bot_reloadcharacters",
          .fallback = "0",
          .flags = con::kServer,

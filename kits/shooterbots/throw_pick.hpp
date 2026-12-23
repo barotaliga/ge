@@ -38,51 +38,51 @@ namespace ge::shooterbots {
 // How one try flies.
 struct ThrowFlight {
   bool bursts = false;  // false: it goes out of the world, or lies there harmless
-  Vec3f at;             // where it bursts
+  Vec3f at = {};        // where it bursts
   float seconds = 0;    // from leaving the hand until then
   float lands = 0;      // from leaving the hand until it first touches something
 };
 
 enum class ThrowNo : uint8_t {
-  none,      // it is a throw
-  dud,       // no try bursts
-  far_off,   // none bursts near the target
+  none,       // it is a throw
+  dud,        // no try bursts
+  far_off,    // none bursts near the target
   own_blast,  // the nearest would reach the thrower
-  mates,     // the nearest would reach a team mate
-  walled,    // the nearest bursts behind something solid
+  mates,      // the nearest would reach a team mate
+  walled,     // the nearest bursts behind something solid
 };
 const char* throw_no_name(ThrowNo no);
 
 struct ThrowAsk {
-  Vec3f from;         // where it leaves the hand
-  Vec3f self;         // the thrower's middle
-  Vec3f target;       // the target's middle
-  Vec3f target_rate;  // units a second the target moves (0: it stays)
-  float lead_most = 0.6f;  // seconds its way is believed for at the most
-  std::span<const Vec3f> mates;  // the team mates' middles
-  float blast = 0;       // how far the blast reaches a body's middle
-  float self_spare = 32;  // kept over the blast's reach from the thrower
-  float mate_spare = 24;  // and from a team mate
+  Vec3f from = {};                    // where it leaves the hand
+  Vec3f self = {};                    // the thrower's middle
+  Vec3f target = {};                  // the target's middle
+  Vec3f target_rate = {};             // units a second the target moves (0: it stays)
+  float lead_most = 0.6f;             // seconds its way is believed for at the most
+  std::span<const Vec3f> mates = {};  // the team mates' middles
+  float blast = 0;                    // how far the blast reaches a body's middle
+  float self_spare = 32;              // kept over the blast's reach from the thrower
+  float mate_spare = 24;              // and from a team mate
   float worth_within = 0;  // the furthest off the target it is worth throwing (0: half the blast)
   float per_second = 40;   // units off the target a second in the air counts as
   // Pitches tried (degrees, down positive, as a view's); empty: `kThrowPitches`.
-  std::span<const float> pitches;
+  std::span<const float> pitches = {};
   // The try with this view (pitch, yaw, 0) and this much of its fuse left, flown.
-  std::function<ThrowFlight(Vec3f angles, float fuse)> fly;
+  std::function<ThrowFlight(Vec3f angles, float fuse)> fly = {};
   // Whether nothing solid lies between two points.
-  std::function<bool(Vec3f a, Vec3f b)> clear;
-  float fuse = 0;        // seconds it burns from leaving the hand (from lighting, when it `burns`)
-  bool burns = false;    // it is lit in the hand, `fuse` what is left
+  std::function<bool(Vec3f a, Vec3f b)> clear = {};
+  float fuse = 0;      // seconds it burns from leaving the hand (from lighting, when it `burns`)
+  bool burns = false;  // it is lit in the hand, `fuse` what is left
   float after_land = 0.15f;  // seconds it may lie before it goes off
   float least_fuse = 0.7f;   // never kept until less than this is left
 };
 
 struct ThrowPick {
   ThrowNo no = ThrowNo::dud;
-  Vec3f angles;       // the view it is thrown with
+  Vec3f angles = {};  // the view it is thrown with
   float hold = 0;     // seconds to keep it lit in the hand first
   float off = 0;      // how far off the target it bursts
-  ThrowFlight flight;
+  ThrowFlight flight = {};
   int32_t flown = 0;  // tries flown
   explicit operator bool() const { return no == ThrowNo::none; }
 };

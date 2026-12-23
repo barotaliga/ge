@@ -14,10 +14,10 @@ namespace ge::shooterbots {
 
 namespace {
 
-constexpr size_t kKept = 3;         // tries looked round again
-constexpr int kFiner = 3;           // times, each at half the step before
+constexpr size_t kKept = 3;  // tries looked round again
+constexpr int kFiner = 3;    // times, each at half the step before
 constexpr float kPitchMost = 89;
-constexpr float kLastStep = 10;     // the step beside a list of one
+constexpr float kLastStep = 10;  // the step beside a list of one
 
 struct Try {
   float pitch = 0, step = 0;
@@ -79,9 +79,8 @@ bool better(const Try& a, const Try& b) {
 }  // namespace
 
 const char* throw_no_name(ThrowNo no) {
-  constexpr const char* kNames[] = {"a throw",       "never bursts", "lands far off",
-                                    "own blast",     "team mate in the blast",
-                                    "behind a wall"};
+  constexpr const char* kNames[] = {"a throw",   "never bursts",           "lands far off",
+                                    "own blast", "team mate in the blast", "behind a wall"};
   return kNames[static_cast<size_t>(no)];
 }
 
@@ -90,8 +89,8 @@ ThrowPick pick_throw(const ThrowAsk& ask) {
   Thrower thrower{ask};
   float straight = 0;  // the pitch at the target itself, no use to a lob
   aim_angles(ask.from, ask.target, thrower.yaw, straight);
-  const std::span<const float> pitches = ask.pitches.empty() ? std::span<const float>(kThrowPitches)
-                                                             : ask.pitches;
+  const std::span<const float> pitches =
+      ask.pitches.empty() ? std::span<const float>(kThrowPitches) : ask.pitches;
   std::array<Try, kKept> kept;
   size_t count = 0;
   const auto keep = [&](const Try& t) {

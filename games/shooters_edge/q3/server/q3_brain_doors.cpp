@@ -437,6 +437,14 @@ bool q3_brain_foresee_doors(Q3Brains& br, Q3Mind& m, const Q3BotGoal& goal) {
   return set_off(br, m, o);
 }
 
+bool q3_brain_find_opening(Q3Brains& br, Q3Mind& m, int32_t blocker, Q3BotGoal& at) {
+  Q3Opener o;
+  const bool found = find_opener(br, m, blocker, o);
+  set_shut(br, o, false);
+  at = o.goal;
+  return found;
+}
+
 void q3_brain_drop_opener(Q3Brains& br, Q3Mind& m) {
   if (m.openers.empty()) return;
   Q3Opener& o = m.openers.back();

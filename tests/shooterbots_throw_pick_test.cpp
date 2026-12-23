@@ -70,18 +70,18 @@ struct Yard {
 
 }  // namespace
 
-TEST_CASE("the throw that lands by the target is found, though no height listed does") {
+TEST(the_throw_that_lands_by_the_target_is_found_though_no_height_listed_does) {
   const Yard yard;
   for (const float far : {350.0f, 500.0f, 700.0f}) {
     const sb::ThrowPick pick = sb::pick_throw(yard.ask({far, 0, 24}));
     CHECK(pick);
     CHECK(pick.off < 40);
-    CHECK_EQ(pick.hold, 0.0f);
+    CHECK(pick.hold == 0.0f);
     CHECK(pick.flown > 10);
   }
 }
 
-TEST_CASE("a wall between is thrown over, not against") {
+TEST(a_wall_between_is_thrown_over_not_against) {
   const Yard yard{.wall = 250, .wall_top = 180};
   const sb::ThrowPick pick = sb::pick_throw(yard.ask({450, 0, 24}));
   CHECK(pick);
@@ -89,14 +89,14 @@ TEST_CASE("a wall between is thrown over, not against") {
   CHECK(pick.angles.x < -30);  // up and over
 }
 
-TEST_CASE("one that would only burst behind the wall from its target is refused") {
+TEST(one_that_would_only_burst_behind_the_wall_from_its_target_is_refused) {
   const Yard yard{.wall = 400, .wall_top = 2000};
   const sb::ThrowPick pick = sb::pick_throw(yard.ask({440, 0, 24}));
   CHECK(!pick);
   CHECK(pick.no == sb::ThrowNo::walled || pick.no == sb::ThrowNo::far_off);
 }
 
-TEST_CASE("a throw that would reach the thrower or a team mate is refused, with the reason") {
+TEST(a_throw_that_would_reach_the_thrower_or_a_team_mate_is_refused_with_the_reason) {
   const Yard yard;
   const sb::ThrowPick near = sb::pick_throw(yard.ask({120, 0, 24}));
   CHECK(!near);
@@ -110,7 +110,7 @@ TEST_CASE("a throw that would reach the thrower or a team mate is refused, with 
   CHECK(among.no == sb::ThrowNo::mates);
 }
 
-TEST_CASE("a target out of reach and a flight that never bursts are no throws") {
+TEST(a_target_out_of_reach_and_a_flight_that_never_bursts_are_no_throws) {
   const Yard yard;
   const sb::ThrowPick far = sb::pick_throw(yard.ask({4000, 0, 24}));
   CHECK(!far);
@@ -123,7 +123,7 @@ TEST_CASE("a target out of reach and a flight that never bursts are no throws") 
   CHECK(sb::pick_throw(ask).no == sb::ThrowNo::dud);
 }
 
-TEST_CASE("a lit one is held until it goes off just after it lands") {
+TEST(a_lit_one_is_held_until_it_goes_off_just_after_it_lands) {
   const Yard yard;
   sb::ThrowAsk ask = yard.ask({500, 0, 24});
   ask.burns = true;
@@ -137,7 +137,7 @@ TEST_CASE("a lit one is held until it goes off just after it lands") {
   CHECK(pick.hold <= ask.fuse - ask.least_fuse + 0.001f);
 }
 
-TEST_CASE("a target on the move is thrown at where it will be") {
+TEST(a_target_on_the_move_is_thrown_at_where_it_will_be) {
   const Yard yard;
   sb::ThrowAsk ask = yard.ask({450, 0, 24});
   ask.target_rate = {200, 0, 0};

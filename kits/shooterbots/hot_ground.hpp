@@ -31,10 +31,10 @@
 namespace ge::shooterbots {
 
 struct HotSpot {
-  int32_t id = 0;       // the game's number for the thing
-  Vec3f at;             // where it bursts
-  float reach = 0;      // how far it hurts a body's middle
-  float blows_at = 0;   // on the clock `HotAsk::now` is on
+  int32_t id = 0;      // the game's number for the thing
+  Vec3f at = {};       // where it bursts
+  float reach = 0;     // how far it hurts a body's middle
+  float blows_at = 0;  // on the clock `HotAsk::now` is on
 };
 
 struct HotRules {
@@ -45,20 +45,20 @@ struct HotRules {
 };
 
 struct HotAsk {
-  std::span<const HotSpot> spots;
-  Vec3f at;    // the bot's middle
-  Vec3f want;  // the way it means to go (any length; 0: it stands)
+  std::span<const HotSpot> spots = {};
+  Vec3f at = {};    // the bot's middle
+  Vec3f want = {};  // the way it means to go (any length; 0: it stands)
   float now = 0;
   // How far it can go from `at` along the flat unit `dir`, at most `most`.
-  std::function<float(Vec3f dir, float most)> room;
+  std::function<float(Vec3f dir, float most)> room = {};
   // Whether `place` is behind something from a burst at `spot.at` (empty: nothing shelters).
-  std::function<bool(const HotSpot& spot, Vec3f place)> sheltered;
+  std::function<bool(const HotSpot& spot, Vec3f place)> sheltered = {};
 };
 
 struct HotStep {
   enum class Do : uint8_t { go, leave, wait };
   Do what = Do::go;
-  Vec3f dir;        // leaving: the flat way to run
+  Vec3f dir = {};     // leaving: the flat way to run
   int32_t spot = -1;  // whose burst decided it (its id)
 };
 
