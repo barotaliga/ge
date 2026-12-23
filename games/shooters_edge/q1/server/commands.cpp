@@ -193,9 +193,13 @@ void answer_kill(const Asked& a) {
   // is theirs.
   const bool spectator = a.s.clients[a.slot].spectator;
   if (spectator || a.s.sv.edicts[static_cast<size_t>(a.edict())].health <= 0)
-    a.told("Can't suicide -- allready dead!\n");
-  else
-    call_hook(a.s, HookId::client_kill, a.s.q.hooks.client_kill, a.edict(), {});
+    return a.told("Can't suicide -- allready dead!\n");
+  const pg::LayoutFields& f = a.s.q.layout->f;
+  const float frags = field_f(a.s, a.edict(), f.frags);
+  call_hook(a.s, HookId::client_kill, a.s.q.hooks.client_kill, a.edict(), {});
+  // Quake's kill puts him back in the same call: it cost him frags and he stands.
+  if (field_f(a.s, a.edict(), f.frags) < frags && field_f(a.s, a.edict(), f.health) > 0)
+    a.s.clients[a.slot].unseen_deaths++;
 }
 
 void say(const Asked& a, bool team) {

@@ -164,7 +164,10 @@ void stats_frame(StatsEyes& eyes, const std::array<SeatStats*, sh::kMaxClients>&
     const float health = field(s, e, f.health), armour = field(s, e, f.armorvalue);
     const float life = (health > 0 ? health : 0) + armour;
     const int32_t items = items_of(e);
-    const bool was_alive = eyes.health[i] > 0, alive = health > 0;
+    // His own kill had him standing again within the frame: a death all the same.
+    const bool unseen = s.clients[i - 1].unseen_deaths != eyes.unseen[i - 1];
+    if (unseen && me != nullptr) server::stats_close(g, *me);
+    const bool was_alive = !unseen && eyes.health[i] > 0, alive = health > 0;
     if (me != nullptr && alive && (!was_alive || me->spawned < 0)) server::stats_spawned(me, now);
     // Attacks: ammunition spent on the weapon held the frame before, alive in both frames.
     if (me != nullptr && alive && was_alive) {
@@ -212,6 +215,7 @@ void stats_frame(StatsEyes& eyes, const std::array<SeatStats*, sh::kMaxClients>&
       if ((rose & kRing) != 0) server::stats_took(g, me, server::StatItem::power_c);
     }
     if (me != nullptr && alive && (items & kQuad) != 0) server::stats_quad_held(g, me, dt);
+    if (unseen) continue;
     // A blow: who dealt it and with what.
     const float blow = eyes.life[i] - life;
     const bool died = was_alive && !alive;
@@ -291,6 +295,7 @@ void stats_frame(StatsEyes& eyes, const std::array<SeatStats*, sh::kMaxClients>&
     const sh::Edict& body = s.sv.edicts[i];
     eyes.aloft[i] = health > 0 && (body.flags & sh::kFlagOnGround) == 0 && body.waterlevel < 2;
     eyes.at[i] = body.origin;
+    eyes.unseen[i - 1] = s.clients[i - 1].unseen_deaths;
   }
   for (size_t e = static_cast<size_t>(clients) + 1; e < n; e++) {
     const Kind k = kind_of(s, static_cast<int>(e));

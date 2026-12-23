@@ -40,6 +40,7 @@ void seat_start(MatchTally& t, TallySeat& s, const sv::WorldClient& c, double no
   s.since = s.until = now;
   s.base = s.frags = static_cast<int64_t>(c.numbers.frags);
   s.alive = c.numbers.health > 0;
+  s.unseen = c.unseen_deaths;
 }
 
 void tally_reset(MatchTally& t, const sv::RulesWorld& w, bool counting,
@@ -117,7 +118,12 @@ void tally_frame(MatchTally& t, const sv::RulesWorld& w, bool counting,
     }
     const auto frags = static_cast<int64_t>(c.numbers.frags);
     const bool alive = c.numbers.health > 0;
-    if (s.alive && !alive) {
+    if (c.unseen_deaths != s.unseen) {  // his own kill, and he already stands again
+      const auto more = static_cast<int64_t>(c.unseen_deaths - s.unseen);
+      s.deaths += more;
+      s.suicides += more;
+      s.unseen = c.unseen_deaths;
+    } else if (s.alive && !alive) {
       s.deaths++;
       if (frags < s.frags) s.suicides++;
     } else if (alive && frags < s.frags) {

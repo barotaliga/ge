@@ -92,7 +92,8 @@ struct ClientInfo {
   int ping_ms = 0;
   int protocol = 0;       // a classic client's protocol (Quake II's 34, 35, 36); 0 ours or a bot
   double entered_at = 0;  // the server's time it connected, s (the scoreboard's minutes)
-  ClientBlow blow;        // this frame's (client_data.hpp)
+  uint32_t unseen_deaths = 0;  // WorldClient's: his own kills he stood up from at once
+  ClientBlow blow;             // this frame's (client_data.hpp)
 };
 
 struct StaticEntity {

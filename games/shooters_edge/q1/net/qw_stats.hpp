@@ -110,7 +110,8 @@ struct StatsEyes {
   std::vector<float> life, health, armour, attack_finished;
   std::vector<int32_t> items, weapon;
   std::vector<std::array<float, 4>> ammo;
-  std::vector<uint8_t> aloft;  // off the ground and out of the water
+  std::array<uint32_t, ge::shooter::kMaxClients> unseen{};  // ClientInfo::unseen_deaths
+  std::vector<uint8_t> aloft;                               // off the ground and out of the water
   std::vector<ge::shooter::Vec3f> at;
   std::vector<uint8_t> kind;   // a missile's kind (0 none)
   std::vector<float> speed;    // and its speed, units/s
