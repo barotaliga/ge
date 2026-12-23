@@ -132,10 +132,10 @@ PATH (`engine/gpu/native`, M105m), beside Dawn and never instead of it:
 | What | Through Dawn | On the native side path |
 | --- | --- | --- |
 | Ray queries | Traced in compute over our own BVH (`r_raytrace`, M104) | Hardware ray queries as a tier |
-| Mesh shaders, variable rate shading | Compute culling plus indirect draws | Metal's mesh shaders and rasterization rate maps, Vulkan's `VK_EXT_mesh_shader` and fragment shading rate, D3D12's mesh shaders and VRS (M105l) |
-| Async compute | Compute ordered where the GPU would otherwise idle | A compute queue of the native device beside Dawn's (M105j) |
+| Mesh shaders, variable rate shading | Compute culling plus indirect draws | Metal's mesh shaders and rasterization rate maps, Vulkan's `VK_EXT_mesh_shader` and fragment shading rate, D3D12's mesh shaders and VRS (M105l), built and used by no pass: worlds are small and their cost is per pixel |
+| Async compute | Compute ordered where the GPU would otherwise idle | A compute queue of the native device beside Dawn's (M105j), built and used by no pass: the hand-over goes through host memory |
 | Vendor SDKs | The engine's own pacing (`vid_lowlatency`) and upscalers | Reflex and Anti-Lag 2 on the native presenter, DLSS and XeSS on shared textures (M105k) |
-| Frame generation | None | MetalFX's interpolator on Apple; FSR's frame generation on the native presenter (M105i) |
+| Frame generation | The engine's own maker in compute (`render/frame_interp.hpp`, M105i), on any GPU | MetalFX's interpolator on Apple (M105i) |
 | Explicit barriers | Dawn places them | Only at the side path's own hand-offs (the shared fences) |
 
 **What Dawn native adds over the API's core**, each a tier with a path for when it is missing
@@ -1312,30 +1312,29 @@ the presets under the noon sun and under one lamp at night.
 
 ### Flames
 
-**As built (M39f)** (`render/flame.hpp`, `render/flame.wgsl`). Fire is drawn as burning gas, not
-a sprite or a model: one quad a flame facing the eye over its bounding sphere, and per pixel a
-march of 14 steps through the gas, stopped at the scene's depth so a bracket or a wall in front
-of it hides it (the `gpu-flames` lab holds a flame behind a wall to changing no byte). The steps
-start at a per-pixel offset (a fixed white hash a pixel, stepped by the golden ratio each frame, so
-each pixel covers its step evenly over a few frames; a fresh hash every frame left a grain that
-boiled at the frame rate, and interleaved gradient noise showed its diagonal lattice in the gas), and the resolve averages them over the two or so frames of history the gas keeps (its
-reactive mark is half, `kFlameReactive`: wholly reactive, the TAA threw every frame's grain on
-screen); 14 were 28
-until round 7 of the timedemo, which halved the noise drawn for 0.23 ms at 1440p on the M3 Max,
-at the price of a finer grain on a thin wind-torn tongue in a single still frame. A step
-no eddy can carry gas to (past the largest sway the noise gives at its height, and again once the
-sway is known) returns before any noise is drawn: those points' light is exactly zero, so the
-picture is the same and the gas costs about half (round 4 of the timedemo's price). The gas is
-a teardrop on its fuel (widest an eighth of the way up, a point at its tip), its edge a Gaussian
-in its radius so it fades over decades of light, torn by value noise that grows toward the tip,
-where the tongues tear loose. Its temperature is
+**As built (M39f, drawn anew in M132)** (`render/flame.hpp`, `render/flame.wgsl`). Fire is drawn as
+burning gas, not a sprite or a model: one card a flame over the gas's own hull, and per pixel four to
+nine looks through the gas (by how wide it is on the screen), stopped at the scene's depth so a
+bracket or a wall in front of it hides it (the `gpu-flames` lab holds a flame behind a wall to
+changing no byte). A flame is mostly a SKIN, the wrinkled sheet where fuel meets air, round a glow
+of soot. The gas is a field saying how far inside that sheet a point is, and between two looks the
+light of the sheet and the soot is the integral over the field's change, in closed form
+(`flame_bell`). So a thin sheet stays sharp however far apart the looks are: there is no jitter, no
+grain for the resolve to average, and half the looks a march would need. Every wrinkle is read from
+the frame's `cloud_noise` in the gas's own frame, the moment it left the fuel: the sway carried up,
+the eddies, then the fingers that draw the sheet into tongues, and soot drawn out in streaks between
+them. Air no eddy can bring the sheet to returns before any lookup. A broad fire's eddies are no
+wider than twice a torch's, so it parts into several tongues, and past 28 cm it carries lanes of soot
+that hide a little of what is behind. Its temperature is
 hottest on the axis low down and cools toward the rim and the tip; every temperature's colour
 and brightness come from Planck's law against the CIE 1931 observer (`render/blackbody.hpp`, a
 64-row table any glowing thing can read through `render/wgsl/blackbody.wgsl`), so a cooling gas dims by orders of magnitude, softened to the eye's 0.45 power. A candle
 or a gas flame has a blue base. The gas only adds light. Shown at its physical luminance (a
 torch's core is about 9000 cd/m²) it would clip to one white against any lit room, so the pass
 shows it as the eye adapts to a bright source: on a log scale of its light past the picture's
-white, each primary saturating on its own, so the core reads yellow-white and the rim orange.
+white, each primary saturating on its own, so the core reads yellow-white and the rim orange. A
+torch or smaller has a white-hot heart low in it that is drawn wider the fewer pixels it has, its rim
+held dim enough to stay orange, so it reads as fire from across a room.
 
 A flame and its light flicker as one: `flame_light` makes the `LocalLight` (at the gas's centre,
 the colour of its mean temperature, its candela its luminance over its area seen side on: a
@@ -2393,6 +2392,18 @@ four bytes of its float, since an IOSurface holds no depth format) and the motio
 MetalFX then scales, and the second submit's post pass reads its output. Everywhere else the
 resolve stays.
 
+**Frame generation** (`vid_framegen`, M105i, `render/frame_gen.hpp`) shows a made frame between
+two drawn ones. MetalFX's interpolator makes it where the GPU has one; the engine's own compute
+passes (`render/frame_interp.hpp`) make it on every other GPU, and `frame_gen_maker` says which.
+The engine's maker throws each drawn frame's depth and motion half-way along the motion into cells
+of 2 x 2 pixels, the nearest surface winning. A cell nothing reached takes the surface behind its
+neighbours. Each pixel then reads both frames at its place in them: both where both show its
+surface (by depth), the one that does where the other hides it, so an edge that uncovers the wall
+behind is not doubled. A pixel the 2D painted is told by its colour staying the same while the
+picture under it moved, and is shown where it was. It is only as good as the motion target: a
+material that writes zero motion turns the made frame into a blend of the two. A software adapter
+is refused, and a frame is made only where it pays (`frame_gen_pays`).
+
 **DLSS on NVIDIA GPUs** (M105k, `render/vendor_upscale.hpp`) takes the same place, the same way,
 on the Vulkan side device: the colour copied into a shared RGBA16F image, the depth (reversed-z,
 told to DLSS) into a shared R32F image and the motion into an RG16F one, DLSS writing its output
@@ -3039,6 +3050,40 @@ and pictures it, and lists the faults a bad file meets. Shooter's Edge reads `pa
 from the game's files and throws an effect of a classic effect's name in its place
 (`docs/shooters-edge.md`).
 
+### Energy balls
+
+What a plasma gun, a blaster or a great cannon throws (`engine/render/orb.hpp`, `orbs.wgsl`): a game
+hands every ball in the air to `prepare_orbs` each frame and keeps nothing. A ball is a function of
+its age and seed, one card on the screen; the pixel's ray meets it in closed form, in a space
+squeezed along its flight so a bolt six times as long as it is wide costs the same sums.
+
+- **The heart** is a white bell of how near the ray passes the middle.
+- **The body** is as thick as the ray's way through it, so it has no edge; where the ray goes in and
+  comes out the charge's veins are ridges of the shared noise volume, turning with the ball. It
+  hides a share of what is behind it, which keeps its colour before a bright wall.
+- **The corona** is a few hair-thin arcs standing on it, bent, each reaching its own way out.
+- Three to four noise fetches a pixel; never thinner than a pixel and a half, its light kept.
+- Its trail is a strand's (`strand.plasma`, `strand.bolt`), its landing a strike's, its light the
+  game's `LocalLight`; a great ball's arcs to those near it are beams. The lab `gpu-orbs` shows
+  every look, a stream and the great ball, and times them.
+
+### Cases
+
+A gun's spent case (`render/casing.hpp`, `render/casings.hpp`) is one event. `fly_casing` follows it
+through the game's own world the moment it is thrown (a trace the game hands in: about thirty short
+ones), and folds the flight into at most six arcs: falls with the air's drag in closed form, each
+ended by a bounce, then a slide laid along the floor that stops short of a wall and never hangs over
+an edge. The record goes to the GPU once; the vertex shader stands the case where the clock says, so
+a frame costs one draw however many lie about, and the CPU nothing. The landings come back with
+their times and speeds, so the game plays each clink when it is due. Under water the same arcs have
+a drag that stops the case in a hand's breadth and lets it sink.
+
+The case is turned on a lathe in the vertex shader (rim, groove, body, shoulder, neck, mouth), so it
+has no model: `case.pistol`, `case.rifle`, `case.heavy`, `case.steel`, and `case.shell`, a red hull
+over a brass base. Brass is a mirror of the room: bright above, dark along the horizon, one hard
+glint of the lamp sliding along it. A round body whose far side is culled needs no depth of its own;
+its rings are laid farthest first. A soft shade under it tightens as it lands. Lab: `gpu-casings`.
+
 ### Beams
 
 A held electric beam (a weapon's lightning gun, a machine's arc, a spell) is a channel of
@@ -3055,13 +3100,26 @@ room round it and burning where it lands (`engine/render/beam.hpp`, `beams.hpp`,
   zigzag. `filaments` strands wind round the axis on a spinning helix (`braid_m`, `twist`,
   `spin_hz`), and forks (`fork_chance`, `fork_m`) branch off, dimmer and thinner to their tips,
   never in the first 1.5 m off the source, where a fork by the eye would fill the view.
+- **Its detail is a formula, not segments.** Between two points of the walk the channel is drawn
+  crinkled (`crinkle_m`): each pixel of a segment's ribbon measures its distance to a line kinked by
+  three octaves of closed-form noise, down to a few centimetres, pinned at the source and the hit,
+  and the core pinches and swells along it. A 0.8 m segment looks as fine as ten of 8 cm.
+- **The paths it left cool in the air.** The last two channels stay for `afterglow_s` as thin
+  violet threads going a dull rose: a held bolt reads as one thing that writhes, not as unrelated
+  pictures one after another.
+- **It crawls where it lands** (`crawl` fingers up to `crawl_m` long): the charge runs out over the
+  surface in the face's own plane, struck again with the channel; none when the beam ends in the
+  air (`BeamShot::lands`). The light at the hit stands 0.45 m off the wall so it lights the room
+  without burning the wall white under them.
+- **Under water** (`wet_beam`) the same look has a thinner core in a wide green-blue glow, many
+  more forks and longer fingers; what it boils is a wet strand's.
 - **The light flickers by strike.** `beam_level` swells in over `attack_s`, gives each strike
   its own level (`flicker`), flashes in a strike's first `flash_s` (`flash`: a return stroke's
   peak over its glow) and fades over `release_s` when let go. Inside a strike the shader ripples
   the glow along the beam (`shimmer`).
 - **The look is a core and a sheath in physical units.** The core (`core_m`, `core_cd`, cd/m²)
   is a Gaussian at least a pixel and a half wide (its light kept as it widens, so a far beam is
-  a fainter line, never a gap) and at most a hundred and fiftieth of the screen's height (its
+  a fainter line, never a gap) and at most a two hundred and fortieth of the screen's height (its
   brightness kept, so the root by the eye is a line, not a white blot), and is whitened as it
   brightens; the sheath (`glow_m`, `glow_cd`, at most a fiftieth of the screen's height across)
   is the ionised air's glow round it. Both are emissive at the frame's pre-exposure, added over
@@ -3193,8 +3251,9 @@ shape (how deep the billows cut, their size, the fray at the edge, how fast it r
 leaves (the scorch's size, the light's reach). The engine's presets are starting points with stable
 ids a content table names them by: `explosion` (the common blast, 1.4 m), `explosion.rocket` (hot,
 quick and bright, a spray of fast sparks, thin dark smoke), `explosion.grenade` (a short dull flash,
-a fat cloud of pale brown dust, many chunks of debris, hanging longer), `explosion.small` and
-`explosion.large`; a game copies one, turns its knobs and points its blasts at its own, and the
+a fat cloud of pale brown dust, many chunks of debris, hanging longer), `explosion.small`,
+`explosion.large` and `explosion.plasma` (a burst that glows in its own colour, `fire_rgb`, throws
+nothing and is gone in a third of a second); a game copies one, turns its knobs and points its blasts at its own, and the
 `gpu-explosion` lab's `--look` and `--set=knob=value,...` show any of them. The shader reads the
 shape and the smoke's colour per blast, so many looks in one frame cost nothing more. The fireball swells to its radius in about a fifth of a second, grows on
 slowly as smoke, rises as hot air does, and cools from about 2300 K toward a dull red while its
@@ -3247,21 +3306,25 @@ them small and far), and one filling the whole screen 1.9 ms, since dense smoke 
 (about 4% of the frame at most; the smoke's own shade took it from 0.4, 0.9 and 1.4 ms). A real
 GPU's times need the Mac. The CPU stages 32 blasts in about 0.1 ms in the debug build.
 
-**Half size on big renders.** From a render `ExplosionSettings::half_from` wide up (1600 px), the
-march runs at half size: one ray through the centre of each 2 x 2 block, stopped at the block's
-nearest surface, into a half-size target (pass `explosions`). The pass `explosions.up` then lays it
-over the picture inside the staged balls' rectangles (scissors; those that overlap grown into one). Each pixel blends the four texels
-round it, weighted by distance and by how close each block's depth is to its own surface's, so a
-wall in front of a fireball keeps a crisp edge (the same weighting as the AO's, `sky_seen`). At
-1600 x 900 in `gpu-explosion` the half-size views come within 45 to 55 dB of the full-size ones.
-Smaller renders (the low quality levels' `r_scale`) march every pixel as before.
+**The coarse march.** Smoke has nothing as fine as a pixel to show, so from a render 640 px wide up
+(`ExplosionSettings::coarse_from`) the march runs one ray through the centre of each 2 x 2 block,
+from 2400 px a 3 x 3 and from 3600 px a 4 x 4: a bigger screen costs the march about what a small
+one does. Each ray stops at its block's nearest surface, and that depth is written beside the fire
+(pass `explosions`: the light and its alpha, the stop). The pass `explosions.up` then lays it over
+the picture inside the staged balls' rectangles (scissors; those that overlap grown into one). Each
+pixel blends the four texels round it, weighted by distance and by how close each block's stop is to
+its own surface's depth, so a wall in front of a fireball keeps a crisp edge (the same weighting as
+the AO's, `sky_seen`). At 960 x 540 a fresh fireball comes within 44 dB of the pixel-by-pixel march
+and smoke within 57 dB; two dozen blasts over each other cost the software adapter a third to a
+quarter. Taking fewer steps through thin or full gas instead was tried and dropped: it blotched the
+smoke and gained nothing, since neighbouring rays run in step anyway.
 
 **One pass for everything see-through.** Beams, particles, explosions, flames and lightning all draw
 over the same picture and motion targets with the depth read only, and a pass costs its loads, its
 stores and the driver's work whatever it draws. `OverPass` (`render/frame.hpp`) is that pass, opened
 by the first kind with something to draw: `draw_beams`, `draw_particles`, `draw_explosions`,
 `draw_flames` and `draw_bolts` go into it in the order their `encode_` twins would run, and the
-picture is the same to the byte (`tests/render_over_pass_test.cpp`). The half-size march is a pass of
+picture is the same to the byte (`tests/render_over_pass_test.cpp`). The coarse march is a pass of
 its own (`encode_explosion_march`), before it.
 
 **The flash and the scorch in the world (M47b).** Each frame `flash_lights` turns every live
@@ -3374,6 +3437,115 @@ normal), so the hole and the burst never depend on each other. A game classes th
 **Not yet:** hits in a real level, where the shooter's code traces the round, classes the face it
 hit by its texture and hands the impact here and the hole to the decals (M18, M42f); a light for
 the metal's sparks; chips tinted by the surface's own texture rather than its shade.
+
+
+## Strikes
+
+What a round does to the surface it hits, whole (M132). An impact (above) throws a burst and leaves
+a dark spot; a strike breaks the surface. `engine/render/strike.hpp` says what a hit is and
+`engine/render/strikes.hpp` draws it.
+
+**One hit is one record.** `add_strike` folds the hit (the point, the normal, the round's way, the
+surface's word, the round, the wall's colour and light, a seed, the clock) into 160 bytes in a ring
+of 512 on the GPU, uploaded once. Everything after that is a function of the record and the clock:
+no particle is born, no triangle clipped, nothing is stepped. The hits with something still in the
+air are the ring's newest run, so the flying draw starts there. `prepare_strikes` asks of each
+record one ball against the view (`strike_in_view`, a microsecond for a full ring), and only the runs
+in sight are drawn: a frame with no crater in view opens no pass.
+
+**The crater is a height, not a picture.** Each hit draws a box whose pixels are put on the surface
+by the depth behind them, so a crater wraps the edge it lands on and needs no receivers. The eye's
+ray is marched seven steps into the crater's height, and its slope is lit by the light on the wall
+against how the flat wall is lit. Most of a mark is its soot and its powder on level wall, and there
+the march, the slope and the shade are skipped (`untouched` in strikes.wgsl). A
+mark's box is drawn by its near faces, tested against the depth, so a mark behind another wall
+shades nothing; for an eye that would stand inside the box its lid is lowered to half way to the
+wall. The pass multiplies the picture by the ratio, so the wall's own
+texture, lightmap and shadows run on into the hole. How it breaks is the surface's
+(`StrikeBreak`): stone spalls in flat knapped faces round a small deep hole, with a few cracks past
+the rim and pale powder dusted round; metal dishes into a dark hole with a thin rolled lip, its bare steel no brighter than the plate;
+wood tears into fibres along its grain; dirt, grass and sand slump into a pit with a crumbled rim;
+tile shatters. The broken inside is pale however dark the face was (grime and paint are dark, not
+stone), and it is laid over the picture rather than multiplied into it, so holes broken into one
+another stay one pale hole. A round that grazes draws its crater out along its way, up to nearly twice. Fine
+detail fades before it is as small as a pixel, and a crater under a pixel is not drawn.
+
+**What flies** is placed by the vertex shader in closed form (`strike_flight`, held by its test):
+up to six lumps of eight knocked-about faces and twenty crumbs round them, in the wall's colour with
+the broken faces paler (a piece is never darker than the ground it came from), tumbling, hopping
+twice on the floor; up to 14 sparks off metal as thin capsules laid along their own flight, two off stone, and
+streaks of grit off anything but metal; and the powder, a thick heart gone in a tenth of a second with seven
+ragged jets drawn out along their way and gone in a fifth, so no smoke hangs on a wall.
+**A nail stays**
+where it hits square, standing out along the way it came, shaking for a moment as it sticks and
+hot at the wall.
+
+**Energy rounds** (`StrikeRound::melt`) leave a glassed pool: the round's own colour for a tenth of a
+second, white at its heart, then the pool cools through orange and red, skinning over in dark
+plates with the light left in the seams.
+
+**A blast** (`round.blast`; `strike_blast` makes one of an explosion that went off against a surface,
+as big as its look's `scorch_m`) leaves the biggest crater: fist-sized lumps torn out of a broken
+bowl, cracks running far past it, metal buckled and glowing for a second, and soot blown out in broad
+tongues with finer streaks in them, thickest at the rim, so the broken inside shows paler than the
+burnt wall. In stone and tile the hole lies full of slabs, each its own way up, dark gaps between
+them, and it is shaded by a light that comes in low where the room's is even: without a lit side a
+hole in a dark floor reads as a stain. It stands in for the painted scorch (engine/detail's), and unlike it costs the CPU
+nothing a frame. The great ball's (`round.great`) is a molten pool as wide as a man's reach.
+A new pool lies over the one under it, so a gun held on one spot never adds its heat up to white, and
+a round's own light is out before its heat shows.
+
+**Under water** (`Strike::wet`) nothing sparks or glows: silt instead of powder, chips that sink,
+a few bubbles.
+
+The lab is `gpu-strikes`.
+
+## Gas globes
+
+A blast under water (M132, `engine/render/gas_globe.hpp`) has no fireball and no smoke: there is no
+air to burn. Its gas pushes the water back into one globe with a knot of fire folded small in the
+clear gas inside it, white and then orange for a tenth of a second; the weight round it crushes it to
+a third at 0.19 s, with a blue-white spark as it is squeezed; it swells once more, ragged, and tears
+at 0.32 s into eleven bubbles, the big ones wide caps that wobble up as fast as their size is worth
+and burst at the surface (`surface_y`). Gas seen from the water is a mirror past the critical angle,
+so each has a rippled bright rim like quicksilver and a clear middle, and finds the surface's light
+in the darkest pool (`kGlobeLeast`).
+
+One blast is one 64-byte record; the vertex shader works out the rest from its age (`globe_radius`
+is the CPU's twin of the two beats, for a sound or a ring on the surface). Sixteen at once are one
+draw. The lab is `gpu-globes`.
+
+## Strands
+
+What a moving thing leaves in the air (M132): `engine/render/strand.hpp` holds the looks (rocket,
+grenade, plasma, bolt, nail, pellet, rail, ember, wisp) and `engine/render/strands.hpp` lays and
+draws them. A trail made of puffs shows its puffs. A strand is a line of nodes with the gas between
+them as one thing.
+
+**Laying.** A game begins a strand for a thing in flight, lays its place every frame and ends it.
+Nodes are left a fixed distance apart whatever the frame rate, with one more riding on the thing, so
+the smoke always reaches it. That one node, 64 bytes, is all a flying thing writes a frame; the drift,
+the spread, the breaking up and the going of all the smoke behind it are the shader's, off each
+node's age. `lay_line` lays a slug's or a pellet's whole way at once.
+
+**The gas in closed form.** Between two nodes the smoke is a line smeared by a bell. Along a pixel's
+ray it adds up to a bell of the ray's distance to the line times a difference of two error functions
+along it. Two lengths sharing a node therefore add up to one: no seam, bead or ring, from the side or
+straight down the trail as who fired it sees it. The same function fades it at the wall behind and at
+the eye in front. Two reads of `cloud_noise` a pixel, where the gas was laid and stretched as it
+widened, give the billows and what lies between them and the light.
+
+**What shines in it** has its own narrower bell drawn out to a point: a rocket's flame cooling
+through orange, plasma's blue, a slug's white column. `StrandLook::coil_m` winds a bright line round
+the thread, found exactly per pixel (the ray through the tube it lies on, then two steps to the
+nearest turn), so it reads as a coil from the side and as rings opening from behind. `tint` gives a
+strand its owner's colour.
+
+**A blast moves smoke.** `gust` keeps the last eight; smoke laid before one is thrown aside from it.
+
+**Under water** the smoke is a short white boil and each node lets a few bubbles go, one ball each.
+
+The lab is `gpu-strands`.
 
 ## Heat haze
 
@@ -3492,7 +3664,7 @@ numbers and how they were measured are beside the table in `ladder.cpp`).
   shadows' moving casters drawn into cubes or not, their edges soft (the blocker search and the
   disc of taps) or one compare, and the capsules (`brush::app::Options`); the water's chop, the
   sun's caustics and shafts, the reflection (the map drawn again in the pool's plane, the screen
-  marched, or the room's light) and the wet band (`render::WaterQuality`, a uniform a body); the
+  marched, or a glance at the scene) and the wet band (`render::WaterQuality`, a uniform a body); the
   sky's cloud layer and its far land. Prices are a demo's, not a still view's: the `se-timedemo`
   lab's `--price-stops=1` plays the classic pack's demo with each row lowered alone to each stop,
   between runs with everything on; `--price-cvars` prices any set of cvars so, a quality level

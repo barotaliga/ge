@@ -621,8 +621,33 @@ in them did work the picture never showed:
   light's shadow is now looked up first: where it is none, only a volume with a share of the sky's
   light still looks up.
 
+- **The water as one simulated sheet** (M128, `docs/water.md` § The living sheet), which replaced the
+  waves summed by every pixel and the wakes' maps above. On an M3 Max at 2560x1440, the median GPU
+  time of a frame, two runs each: Quake's e1m2 at `r_quality` 10 from 7.80 to 7.62 ms and 7.69 to
+  7.46, dm3 at 10 the same at the water's edge (5.93, 5.92) and 7.58 to 7.47 under it, e1m2 at 5 from
+  4.92 to 5.03 and 5.70 to 5.64, and the recording demo2 at 10 from 4.87 to 5.00 (169.3 to 166.6 fps).
+  A pixel costs less and the frame carries a simulation, so a view full of water gains and a run with
+  little of it in sight loses about 2 %. The step's cost does not show under its own name: that GPU
+  runs it beside `ao.apply` or the world's pass, which read slower for it.
+
 The same pictures: the post, explosion, muzzle, beam, bolt, particle, view-model and occlusion tests pass
 unchanged. The time is a hardware GPU's to show: `gpustats` on the Mac, before and after.
+
+## Weapon effects and flames
+
+Measured on the software adapter (Mesa's lavapipe) in the 4-core Linux x86-64 container, the median
+of repeated runs of each build one after the other. Compare the columns, not the milliseconds: a GPU
+is far faster, and it gains the same share of the work.
+
+| Change | Before | After | Where |
+| --- | --- | --- | --- |
+| Explosions marched one ray a 2 x 2 block at every common size, the depth each ray stopped at kept for the laying over (24 blasts over each other at 960 x 540, less the empty frame) | young 211 ms, mid 283, old 272 | young 57 ms, mid 82, old 88 | `explosions.wgsl`, `explosions_up.wgsl` |
+| Flames as one skin met in closed form in place of a march through a volume (640 wide) | a torch close by 4.4 ms, a campfire 3.9, a hall of them 0.60 | 2.2 ms, 3.1, 0.23 | `flame.wgsl` |
+| The lightning bolt's channel crinkled per pixel | 0.121 ms | 0.097 ms | `beams.wgsl` |
+
+Hits, trails, energy balls, spent cases and blasts under water are records written once and aged by
+the shader: their CPU cost is a copy of 64 to 160 bytes as they happen (a spent case's whole flight is
+solved at the throw, about 1.5 us) and nothing on the frames after.
 
 ## Quake III Arena's compiled modules
 
@@ -1095,6 +1120,36 @@ On the container, then: the simulation leaves the CPU idle, the frame is all GPU
 open is the one place the CPU's spread matters. There, about two thirds of the time runs on one
 thread. `ge load`'s open is short (0.8 ms) because the play contract reuses the map its pilot
 built, so the open's spread is measured by the `gpu-load` lab, which builds the map itself.
+
+## The weapon effects
+
+Every hit, trail, ball, case and flame made anew (M132) against what they replace. An Apple M3 Max,
+1280x720, `r_quality 5`, a recorded match of each game played twice with each build in turn; each
+cell is the two runs' middle.
+
+| | Quake III | Quake II | Quake |
+| --- | --- | --- | --- |
+| Frames a second, mean | 684 → 698 | 500 → 500 | 610 → 677 |
+| The slowest 1% | 257 → 295 | 265 → 290 | 246 → 296 |
+| The GPU's frame, median | 0.82 → 0.89 ms | 1.58 → 1.55 ms | 1.13 → 1.00 ms |
+| The GPU's frame, 95% | 2.10 → 2.00 ms | 2.49 → 2.41 ms | 2.26 → 1.92 ms |
+| Marks on walls, their pass | 0.02 → 0.09 ms | 0.03 → 0.05 ms | 0.02 → 0.04 ms |
+
+Quake's flames alone went from 0.127 to 0.020 ms a frame. Quake III's median is the one loss, and
+the marks on its walls most of it: they have depth, a slope and a light where the old ones were flat
+pictures. What keeps them there:
+
+- Most of a mark is soot and powder on a level wall. There the shader skips the march, the slope and
+  the shade: 24 rocket craters over a 4 m wall went from 68 to 48 ms of the container's CPU
+  (llvmpipe, 640x360, the frame less the same frame without them), the picture 73 dB or better
+  against the one before.
+- `prepare_strikes` tests each record against the view and draws the runs in sight only: a frame
+  with no mark in view opens no pass.
+- A mark's box is drawn by its near faces against the depth, so the marks of the rooms behind a wall
+  shade nothing: 512 of them a metre behind the wall went from 0.38-1.00 to 0.12-0.24 ms of the
+  container's pass time (four runs each). This came after the table and is not timed on the Mac.
+
+The explosions march one ray a 2 x 2 block: a third of the cost at 960 x 540, the same picture.
 
 ## The slime
 

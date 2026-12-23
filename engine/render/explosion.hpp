@@ -68,6 +68,9 @@ struct BlastLook {
   double cool_k = 1300;  // the heat it cools toward, K
   double cool_s = 0.5;   // the heat's e-folding time, s
   double flash = 0.5;    // the ball's glow as a share of a blackbody's (the flash's light)
+  // A burst that is no hot body's (a plasma's): its gas and its flash glow in this linear colour,
+  // as bright as the heat above would be, white in the thick of it. All zero: the heat's own.
+  float fire_rgb[3] = {0, 0, 0};
   // The smoke.
   double smoke = 1;            // how thick, 0..2
   double smoke_in_s = 0.35;    // the time it takes to build, s

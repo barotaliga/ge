@@ -14,25 +14,13 @@
 // wave with its second-order crest, eta = a sin(phi) - 1/2 k a^2 cos(2 phi), the height a
 // function of the undisplaced point, so the drawn crest is the crest a float rides. A vertex
 // keeps the components at least four of its level's spacings long (faded in up to eight). Every
-// pixel sums their slopes and the DETAIL components' (the picture's own, shorter than the
-// simulation keeps), each faded out as its wavelength falls under four pixels; the slope
-// variance a pixel cannot resolve (the faded components' and the spectrum's tail past the
-// detail band) becomes the sun's glitter's roughness, so far water glints as a broad path and
-// never shimmers. The WAKES' rings (water/wake.hpp, render/wgsl/water_rings.wgsl) are summed
-// once a frame into the body's wakes' map, three nested squares round the eye (render/water_wakes.wgsl);
-// the vertex and the pixel read the level whose texel their footprint resolves (`wake_read`),
-// so a swimmer's hundred rings cost a few taps a pixel. A body without a map sums them here.
+// pixel sums their slopes, faded out as their wavelength falls under four pixels, and reads every
+// shorter wave (the detail band, the chop, the ripples, the wakes, the walls' reflections, the
+// rain's rings) off the LIVING SHEET, one filtered tap a scale (`sheet_slope`,
+// render/wgsl/water_sheet_read.wgsl). The slope variance a pixel cannot resolve becomes the sun's
+// glitter's roughness, so far water glints as a broad path and never shimmers.
 //
-// THE RAIN'S RINGS (`rain_rings`): every drop of 2 mm and more that lands sets off a ring that
-// runs out at about the slowest a ripple runs (0.25 m/s) and dies in about a second, its
-// crests lengthening as the longer waves run ahead (a smaller drop's ring is a few centimetres
-// and gone in a blink, too small to draw). The drops are the frame's (frame.mist.z, a
-// m^2 a second, under the body's open sky); they are dealt to cells in ten offset layers, each
-// cell at most one ring at a time, so past what the cells can hold (about 30 a m^2 a second) the
-// near water is all rings. A ring's crests too short for the pixel go to the glitter's
-// roughness, as a wave's do, so a lake far off in the rain is dulled rather than ringed.
-//
-// THE GUSTS, THE STIR AND THE CAUSTICS: render/wgsl/water_body.wgsl. THE MIRROR (`mirror_along`):
+// THE GUSTS: render/wgsl/water_body.wgsl. THE MIRROR (`mirror_along`):
 // a body the game drew a planar mirror for (render/water.hpp's WaterViews) reads each pixel's
 // reflected ray where its mirror image lands, the reflected leg's length off the mirror's depth.
 //
@@ -44,13 +32,12 @@ override kGrid: u32 = 64u;
 // instead of sinking (seen from under the water, a sunk one would hang between the eye and the
 // bed), and the depth test keeps the nearest, the true surface.
 override kBelow: bool = false;
-// The body's underside drawn from the air under it ("water.underside", render/water_underside.wgsl):
-// the same surface at the body's floor (`sun.z`) instead of its level, without the wakes' rings
-// (they run on the top).
+// The body's underside drawn from the air under it ("water.underside",
+// render/water_underside.wgsl): the same surface at the body's floor (`sun.z`) instead of its
+// level, without the wakes' rings (they run on the top).
 override kUnderside: bool = false;
-// Built for a body with nothing white on it, no rain on it and no rings to sum a pixel at a time
-// (render/water.cpp's `quiet`, a pool's most frames): their code is left out, which a pixel
-// otherwise pays for in registers without running it.
+// Built for a body with nothing white on it (render/water.cpp's `quiet`, a pool's most frames): the
+// foam's code is left out, which a pixel otherwise pays for in registers without running it.
 override kQuiet: bool = false;
 const kUnderReach = 6.0;  // m: how far past the top's box the underside is laid (kWaterUnderReach)
 
@@ -61,7 +48,7 @@ const kUnderReach = 6.0;  // m: how far past the top's box the underside is laid
 @group(1) @binding(1) var<storage, read> waves: array<Wave>;  // the simulation's, then the detail
 @group(1) @binding(2) var scene_colour: texture_2d<f32>;
 @group(1) @binding(3) var scene_depth: texture_2d<f32>;      // R32F: the opaque depth
-@group(1) @binding(4) var<storage, read> rings: array<Ring>;  // the body's wake, newest first
+@group(1) @binding(4) var<storage, read> rings: array<Ring>;  // the bodies that went in, for the churn
 @group(1) @binding(5) var shore: texture_2d<f32>;  // R8: where on its box it may be drawn
 @group(1) @binding(6) var mirror: texture_2d<f32>;  // the planar mirror (a 0: sky), or a blank
 @group(1) @binding(7) var mirror_depth: texture_depth_2d;
@@ -71,13 +58,14 @@ const kUnderReach = 6.0;  // m: how far past the top's box the underside is laid
 @group(1) @binding(9) var room_probe: texture_cube<f32>;
 // The view up's depth (reversed: near / height over the level; 0 where it shows the sky).
 @group(1) @binding(10) var up_depth: texture_depth_2d;
-// The wakes baked this frame (render/water_wakes.wgsl, set_water_wakes): three levels stacked
-// down the texture, a body's map beside another's, rgba the height, its slope (x, z) and the slope variance too fine for a level.
-@group(1) @binding(11) var wake_map: texture_2d<f32>;
+// The living sheets' pictures (render/water_sheet.hpp), each one's layers after the last's.
+@group(1) @binding(11) var sheets: texture_2d_array<f32>;
+@group(1) @binding(12) var sheet_sampler: sampler;
 
 #include "render/wgsl/water_light.wgsl"
 #include "render/wgsl/water_body.wgsl"
 #include "render/wgsl/water_rings.wgsl"
+#include "render/wgsl/water_sheet_read.wgsl"
 
 // The refractive index of water for red, green and blue light (656, 546 and 450 nm).
 const kWaterEta = vec3f(1.331, 1.334, 1.339);
@@ -137,178 +125,52 @@ fn height_at(xz: vec2f, t: f32, shortest: f32) -> f32 {
   return h;
 }
 
-const kRainLayers = 10;
-const kRainCell = 0.6;    // m: a layer's cells, at most one ring alive in each
-const kRainLife = 0.9;    // s: a ring's life
-const kRainSpeed = 0.25;  // m/s: its front's, about the slowest ripple's
-const kRainSlope = 0.4;   // a 2 mm drop's ring's steepest slope, new
-
-// Four numbers from 0 up to 1 off a cell, an epoch and a layer: an integer hash, the same on
-// every GPU.
-fn rain_hash(c: vec2i, epoch: i32, layer: i32) -> vec4f {
-  var h = vec4u(bitcast<u32>(c.x), bitcast<u32>(c.y), bitcast<u32>(epoch), u32(layer) + 1u);
-  h = h * 1664525u + 1013904223u;
-  h.x += h.y * h.w;
-  h.y += h.z * h.x;
-  h.z += h.x * h.y;
-  h.w += h.y * h.z;
-  h = h ^ (h >> vec4u(16u));
-  h.x += h.y * h.w;
-  h.y += h.z * h.x;
-  h.z += h.x * h.y;
-  h.w += h.y * h.z;
-  return vec4f(h >> vec4u(8u)) * (1.0 / 16777216.0);
-}
-
-// The rings' slope at `xz` (x, z) and the slope variance too fine for a pixel `foot` m across.
-fn rain_rings(xz: vec2f, t: f32, foot: f32) -> vec3f {
+// The slope variance of the rain's rings (render/water_sheet_out.wgsl's `rain_rings`) a pixel
+// `foot` m across cannot resolve: their expected one, so far water dulls evenly.
+fn rain_lost(foot: f32) -> f32 {
   let drops = frame.mist.z * body.rough.w;
   if (drops <= 0.0) {
-    return vec3f(0.0);
+    return 0.0;
   }
-  let size = clamp(frame.mist.w / 2.0, 0.4, 1.6);
-  let s0 = kRainSlope * size;
-  // The share of cells that hold a ring each life: the drops over what the layers can hold.
-  let hold = f32(kRainLayers) / (kRainCell * kRainCell * kRainLife);
-  let p = 1.0 - exp(-drops / hold);
-  // A ring's crests cover about a tenth of its cell over its life; what the cells cannot hold
-  // roughens the water whatever the pixel.
-  // The variance the pixel cannot resolve is the rings' expected one (a fifth of the new slope's
-  // square over a life), not the rings under this pixel, so far water dulls evenly.
-  let cover = 0.1;
-  let unresolved = 1.0 - smoothstep(2.0 * foot, 4.0 * foot, 0.08);
-  let mean = 0.5 * 0.21 * s0 * s0 * cover;
-  var out = vec3f(0.0, 0.0,
-                  min(0.05, mean * (f32(kRainLayers) * p * unresolved + max(0.0, drops / hold - p))));
-  // Past twice a pixel the longest crest a ring has, every ring is the roughness alone.
-  if (2.0 * foot >= 0.13) {
-    return out;
-  }
-  for (var l = 0; l < kRainLayers; l++) {
-    let shift = fract(vec2f(0.7548777, 0.5698403) * f32(l)) * kRainCell;
-    let g = (xz + shift) / kRainCell;
-    let base = vec2i(floor(g - 0.5));
-    for (var j = 0; j < 4; j++) {
-      let c = base + vec2i(j & 1, j >> 1);
-      let lead = rain_hash(c, 0, l).x;
-      let clock = t / kRainLife + lead;
-      let epoch = i32(floor(clock));
-      let age = clock - f32(epoch);
-      let h = rain_hash(c, epoch, l);
-      if (h.z >= p) {
-        continue;
-      }
-      // Within the middle fifth of its cell, so the four nearest cells hold every ring in reach.
-      let at = (vec2f(c) + 0.4 + 0.2 * h.xy) * kRainCell - shift;
-      let e = xz - at;
-      let r = length(e);
-      let front = kRainSpeed * kRainLife * age;
-      let lambda = 0.03 + 0.1 * age;  // 0.13 at its end
-      let k = 6.2831853 / lambda;
-      let x = (r - front) / (0.6 * lambda);
-      let fade = (1.0 - age) * (1.0 - age);
-      let a = s0 * fade * (0.6 + 0.8 * h.w);
-      let keep = smoothstep(2.0 * foot, 4.0 * foot, lambda);
-      if (keep <= 0.0 || abs(x) > 2.0) {
-        continue;
-      }
-      let w = keep * a * exp(-x * x) * sin(k * (r - front));
-      out.x += w * e.x / max(r, 1e-4);
-      out.y += w * e.y / max(r, 1e-4);
-    }
-  }
-  return out;
+  let s0 = 0.4 * clamp(frame.mist.w / 2.0, 0.4, 1.6);
+  let hold = 30.0;  // drops a m^2 a second the rings can hold
+  let share = 1.0 - exp(-drops / hold);
+  let unresolved = smoothstep(0.02, 0.05, foot);
+  return min(0.05, 0.0105 * s0 * s0 * (10.0 * share * unresolved + max(drops / hold - share, 0.0)));
 }
 
+// The detail band's waves the foam folds on, summed as `fold_at` (render/water.wgsl) sums them, so
+// a crest breaks white where it is drawn; the sheet carries the shorter ones.
+const kFoldShortest = 1.5;
 
-// THE WAKES BAKED (render/water_wakes.wgsl): level L's square, kWakeTexels a side of texels
-// body.wakes.z * 4^L m across, centred on (body.wakes.x, y), lies in rows L * kWakeTexels on down
-// the map, its waves shorter than two of its texels already gone to the variance in a. Read at
-// `xz` for waves at least `shortest` m long: the finest level whose texels keep no shorter waves,
-// eased into the next one up across each factor of four, and out to the next coarser one at its
-// square's edge; nothing past the coarsest's.
-const kWakeTexels = 256.0;
-const kWakeMaps = 4.0;  // side by side in the texture, this body's the body.wakes.w'th (from 1)
-struct WakeTap {
-  v: vec4f,  // the level's height, slope (x, z) and variance
-  w: f32,    // its weight there: 1 inside its square, falling to 0 at its edge
-}
-fn wake_level(xz: vec2f, level: f32) -> WakeTap {
-  let s = body.wakes.z * exp2(2.0 * level);
-  let uv = (xz - body.wakes.xy) / (s * kWakeTexels) + 0.5;
-  let edge = max(abs(uv.x - 0.5), abs(uv.y - 0.5)) * 2.0;
-  let w = 1.0 - smoothstep(0.85, 1.0, edge);
-  if (w <= 0.0) {
-    return WakeTap(vec4f(0.0), 0.0);
-  }
-  // Kept half a texel inside its own rows, so the filter never reads the level beside it.
-  let half = 0.5 / kWakeTexels;
-  let row = clamp(uv, vec2f(half), vec2f(1.0 - half));
-  let c = textureSampleLevel(wake_map, linear_clamp, vec2f((row.x + body.wakes.w - 1.0) / kWakeMaps,
-                                                          (row.y + level) / 3.0), 0.0);
-  return WakeTap(c, w);
-}
-fn wake_read(xz: vec2f, shortest: f32) -> vec4f {
-  let f = clamp(0.5 * log2(max(shortest, 1e-6) / (2.0 * body.wakes.z)), 0.0, 2.0);
-  let level = floor(f);
-  var out = vec4f(0.0);
-  var left = 1.0;
-  for (var l = level; l < 3.0; l += 1.0) {
-    let tap = wake_level(xz, l);
-    var take = left * tap.w;
-    if (l == level) {
-      take *= 1.0 - (f - level);
-    }
-    out += tap.v * take;
-    left -= take;
-    if (left <= 0.0) {
-      break;
-    }
-  }
-  return out;
-}
-
-// THE SURFACE'S SLOPE at a pixel's point: the waves its footprint `foot` m resolves (the detail
-// band's raised and laid by the gusts, the chop's), the wakes, the rain's rings and the stir; x, y the slope
+// THE SURFACE'S SLOPE at a pixel's point, its sides `px`, `py` m on the water: x, y the slope
 // (d/dx, d/dz), z the slope variance the pixel cannot resolve.
-fn surface_slope(xz: vec2f, t: f32, foot: f32) -> vec3f {
-  var slope = vec2f(0.0);
+fn surface_slope(xz: vec2f, t: f32, px: vec2f, py: vec2f) -> vec3f {
+  let foot = max(length(px), length(py));
   let gust = gust_at(xz, t);
-  var lost = body.rough.x * gust * gust + body.rough.y;
-  let total = waves_drawn();
+  var out = sheet_slope(xz, px, py, gust);
+  out.z += body.rough.x * gust * gust + body.rough.y + rain_lost(foot);
+  let laid = u32(body.info.z);
+  let total = laid + select(u32(body.info.w), 0u, kQuiet || body.foam.y <= 0.0);
   for (var i = 0u; i < total; i++) {
     let w = waves[i];
     let k = w.more.y;
-    let a = wave_amplitude(i, w, gust);
-    let keep = smoothstep(2.0 * foot, 4.0 * foot, 6.2831853 / k);
-    lost += (1.0 - keep) * 0.5 * (k * a) * (k * a);
-    if (keep <= 0.0) {
+    let length_ = 6.2831853 / k;
+    var a = w.dir.z * body.info.y;
+    if (i >= laid) {
+      a *= gust * smoothstep(kFoldShortest, 2.0 * kFoldShortest, length_);
+    }
+    let keep = smoothstep(2.0 * foot, 4.0 * foot, length_);
+    out.z += (1.0 - keep) * 0.5 * (k * a) * (k * a);
+    if (keep * a <= 0.0) {
       continue;
     }
     let phi = dot(w.dir.xy, xz) - w.dir.w * t + w.more.x;
-    slope += keep * (a * cos(phi) + k * a * a * sin(2.0 * phi)) * w.dir.xy;
+    let s = keep * (a * cos(phi) + k * a * a * sin(2.0 * phi));
+    out.x += s * w.dir.x;
+    out.y += s * w.dir.y;
   }
-  // The body's map, or its rings summed here (more bodies with rings on screen than maps).
-  var wake = vec4f(0.0);
-  if (body.wakes.w > 0.5) {
-    wake = wake_read(xz, 2.0 * foot);
-  } else if (!kQuiet && body.wake.x > 0.0) {
-    wake = wake_at(xz, t, 2.0 * foot);
-  }
-  slope += wake.yz;
-  lost += wake.w;
-  if (!kQuiet) {
-    let rain = rain_rings(xz, t, foot);
-    slope += rain.xy;
-    lost += rain.z;
-  }
-  // The stir's ripples are a few tens of centimetres long: a far pixel takes them as roughness.
-  let keep = smoothstep(2.0 * foot, 4.0 * foot, 0.3);
-  if (keep > 0.0) {
-    slope += keep * stir_at(xz, t);
-  }
-  lost += (1.0 - keep) * body.air.y * body.air.y;
-  return vec3f(slope, lost);
+  return out;
 }
 
 // Where a camera-relative point lands on the screen (uv), and whether it is in front (z: 1).
@@ -385,13 +247,7 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) level: u32)
   xz = clamp(xz, body.box.xy - reach, body.box.zw + reach);
   var y = select(body.info.x, body.sun.z, kUnderside) + height_at(xz, frame.time.x, 4.0 * s);
   if (!kUnderside) {
-    // The wakes' map's height where this body has one (a level whose texels keep no wave
-    // shorter than the vertex's), else the rings summed.
-    if (body.wakes.w > 0.5) {
-      y += wake_read(xz, 4.0 * s).x;
-    } else if (body.wake.x > 0.0) {
-      y += wake_at(xz, frame.time.x, 4.0 * s).x;
-    }
+    y += sheet_height(xz, s);
   }
   if (level > 0u) {
     let f = body.levels[level - 1u];

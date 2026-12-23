@@ -132,8 +132,6 @@ bool read_v38(std::span<const uint8_t> file, Map* out, std::string* err) {
       tex.flowing = tex.flowing || (t.flags & kFlowing) != 0;
       if ((t.flags & kLight) != 0) tex.lamp = std::max(tex.lamp, t.value);
       if ((t.flags & kWarp) && tex.liquid == Liquid::none) tex.liquid = Liquid::other;
-      const float alpha = (t.flags & kThird) ? 1.0f / 3 : (t.flags & kTwoThirds) ? 2.0f / 3 : 1.0f;
-      tex.alpha = tex.alpha < 0 ? alpha : std::min(tex.alpha, alpha);
     }
     // The animation: a texinfo's chain, as textures (the first texinfo of a name sets its next).
     for (const Texinfo& t : texinfo) {
@@ -181,6 +179,7 @@ bool read_v38(std::span<const uint8_t> file, Map* out, std::string* err) {
       s.count = uint32_t(m.indices.size()) - s.first;
       s.flowing = (t.flags & kFlowing) != 0;
       s.lamp = (t.flags & kLight) != 0 ? std::max(t.value, 0) : 0;
+      s.alpha = (t.flags & kThird) ? 1.0f / 3 : (t.flags & kTwoThirds) ? 2.0f / 3 : 1.0f;
       s.axes =
           0.5f * (std::sqrt(t.v[0][0] * t.v[0][0] + t.v[0][1] * t.v[0][1] + t.v[0][2] * t.v[0][2]) +
                   std::sqrt(t.v[1][0] * t.v[1][0] + t.v[1][1] * t.v[1][1] + t.v[1][2] * t.v[1][2]));
