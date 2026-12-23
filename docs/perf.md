@@ -1339,3 +1339,16 @@ are far apart; a game played past 150 frames a second gets it.
 | The sky texture's rectangle found once a map, not from every vertex each frame, with the row above | `world.bsp` 0.99 ms | 0.33 ms | `kits/brush/app/bsp_draw_prepare.cpp` |
 | Quake's demo1, the same two rows | `world.bsp` 0.25 ms | 0.18 ms | |
 | Quake III's materials: the surfaces and leaves in sight kept the same way | `world.bsp` 0.97 ms | 0.87 ms (the rest is its figures, gore and marks) | `kits/brush/app/material_draw_prepare.cpp` |
+
+The air's shafts (`sky.shafts`, a GPU pass) in a frame of the games that shows no sky face and no view
+through a portal, mirror or teleporter, on a level that ends within 488 m of the eye, are walked only
+near it (`client/world_draw.cpp`'s `air_ends_near`, asked after the map's cull, so it knows what is in
+view). Median of the pass at 320x180 on the container's software renderer, modern look, r_quality 5:
+
+| Demo | Before | After |
+| --- | --- | --- |
+| Quake demo1 | 17.7 ms | 4.2 ms |
+| Quake II demo1 | 28.6 ms | 9.0 ms |
+| Quake III Arena four | 22.6 ms | 7.8 ms |
+
+The timedemos' pictures and seven rooms of e1m1 and base2 (`se-client`) are byte for byte the same.
