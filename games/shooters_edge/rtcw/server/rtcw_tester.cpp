@@ -54,9 +54,6 @@ constexpr int32_t kStillMs = 2000, kStillJumpMs = 400, kStillShutMs = 550, kStil
 constexpr int32_t kLeapsMs = 200;  // each press of the jump of one wedged in a corner
 constexpr size_t kUpAfter = 2, kSeesGap = 5;
 constexpr float kSidestep = 48;
-constexpr float kBodyHalf = 18, kBodyTall = 48, kBodyLow = 24;
-constexpr int32_t kStillsMs = 1200, kHoldsMs = 15'000;
-constexpr size_t kSeesHurt = 8;                        // points of his way
 constexpr size_t kFarRound = 80, kFarRoundHurt = 250;  // points of a way
 constexpr int32_t kWantsMs = 8000, kWantsHurtMs = 20'000;
 constexpr int32_t kHuntMs = 10'000, kSeeMs = 3000, kTryMs = 4000, kShutOffMs = 2000,
@@ -398,36 +395,6 @@ int32_t bar(const RtcwGameRules& r, const gc::RtcwPlayerState& ps, int32_t slot,
   return what;
 }
 
-// Whether a place on his way just before him hurts now or did a moment ago (a blade that swings
-// through it, a press that comes down on it), and he is not in it yet: he waits till it is still.
-bool holds_back(const RtcwGameRules& r, RtcwTester& t, sh::Vec3f here) {
-  const int32_t now = r.game.level_time;
-  for (const RtcwSwitch& s : r.switches.all) {
-    if (!s.on || r.game.sp[size_t(s.entity)].spawn != kRtcwSpawnTriggerHurt) continue;
-    const auto known = std::ranges::find(t.hurts, s.entity, &RtcwTesterHurts::entity);
-    if (known == t.hurts.end())
-      t.hurts.push_back({s.entity, now});
-    else
-      known->at = now;
-  }
-  const auto within = [&](sh::Vec3f at, int32_t entity) {
-    const RtcwShared& box = r.game.ents[size_t(entity)].r;
-    return at.x + kBodyHalf > box.absmin.x && at.x - kBodyHalf < box.absmax.x &&
-           at.y + kBodyHalf > box.absmin.y && at.y - kBodyHalf < box.absmax.y &&
-           at.z + kBodyTall > box.absmin.z && at.z - kBodyLow < box.absmax.z;
-  };
-  bool holds = false;
-  for (const RtcwTesterHurts& h : t.hurts) {
-    if (now - h.at > kStillsMs) continue;
-    if (within(here, h.entity)) return false;
-    for (size_t i = t.way_at; i < std::min(t.way_at + kSeesHurt, t.way.size()); ++i)
-      holds |= within(t.way[i].at, h.entity);
-  }
-  if (!holds) t.held_since = -1;
-  if (holds && t.held_since < 0) t.held_since = now;
-  return holds && now - t.held_since < kHoldsMs;  // one that never stops he runs through
-}
-
 // Whether his way goes low here: he gets up again only a little way past it, and is down already in
 // a hop onto a low place.
 bool stoops(const RtcwTester& t, bool in_air) {
@@ -559,6 +526,8 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   if (foe.slot >= 0) {
     const bool anew = foe.slot != t.fought || now - t.seen_at > kGoneMs;
     if (anew || left < t.enemy_left) t.hurt_him_at = now;
+    const bool hurts = foe.slot == t.fought && left < t.enemy_left;
+    if (hurts || t.hit_at == now || now - t.seen_at > kGoneMs) t.vain_since = now;
     t.fought = foe.slot;
     t.seen_at = now;
     t.enemy_left = left;
@@ -581,7 +550,8 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   const int32_t holds_for = scopes ? kScopeMs : foe.brawls ? kHoldMs * kBrawlTimes : kHoldMs;
   const bool haste = manner == RtcwTesterManner::kInHaste;
   const bool goes_on =
-      !waits && (haste || (!scopes && foe.away > kTooFar) || now - t.hurt_him_at > holds_for);
+      !waits && (haste || (!scopes && foe.away > kTooFar) || now - t.hurt_him_at > holds_for ||
+                 now - t.vain_since > holds_for * 2);  // now this one, now that one, all in vain
   // The gun in his hands stays there while he reloads, and while one he fought may show again.
   const bool keeps = rtcw_tester_reloads(ps) || now - t.quiet_since < kKeepsMs;
   const bool settles = !(goes_on && scopes);
@@ -951,7 +921,7 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   }
   if (leap && t.runs) cmd.buttons |= gc::kRtcwButtonSprint;
 
-  const bool holds = leads && holds_back(r, t, vec(ps.origin));
+  const bool holds = leads && rtcw_tester_holds_back(r, t, vec(ps.origin));
   if (holds) dir = {};
   // Hopping on one spot is standing still; going up or down a ladder or through water is not.
   sh::Vec3f gone = vec(ps.origin) - t.stood;

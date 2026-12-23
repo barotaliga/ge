@@ -36,4 +36,8 @@ bool rtcw_tester_deep_ahead(const RtcwGameRules& r, const gc::RtcwPlayerState& p
 bool rtcw_tester_leaps(const RtcwGameRules& r, RtcwTester& t, int32_t slot,
                        const RtcwWayPoint& next, sh::Vec3f& dir);
 
+// Whether a place on his way just before him hurts now or did a moment ago (a blade that swings
+// through it, a press that comes down on it), and he is not in it yet: he waits till it is still.
+bool rtcw_tester_holds_back(const RtcwGameRules& r, RtcwTester& t, sh::Vec3f here);
+
 }  // namespace shooters_edge::server

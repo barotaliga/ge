@@ -20,8 +20,10 @@ Under M77h (the campaign's rules and their tester); each level's steps are in
   crates climbed one by one, the big gun turning before a tough one arrives, cover from a gun that
   has come up to speed, a switch pressed from the side he sees it on, a grating over a ladder shot,
   two leaves of one doorway told apart from two doors, a charge's place kept once chosen, a jump
-  that comes down with his middle over the crate, a new way when he misses a ladder,
-  a gap between two rows of cells he slips through sideways, a thing out of reach let be for long,
-  a window's sill thinner than he is.
+  that comes down with his middle over the crate, a new way when he misses a ladder, a gap between
+  two rows of cells he slips through sideways, a thing out of reach let be for long, a window's sill
+  thinner than he is, walking on from two far off he shoots at in turn and in vain. Stuck for four
+  minutes he goes back to a save from before the step, twice at most, and the lab counts it
+  (`stuck`).
 - **Left for other rows**: fighting by what the enemy holds as a skill of the shooter's bots
   (`M77di`), the finder's water, jumps and sight (`M77dl`).

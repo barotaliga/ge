@@ -145,4 +145,35 @@ bool rtcw_tester_leaps(const RtcwGameRules& r, RtcwTester& t, int32_t slot,
   return past > kLeapEdge || (sh::dot(moves, over) > 0 && !footed(r, ps, slot));
 }
 
+bool rtcw_tester_holds_back(const RtcwGameRules& r, RtcwTester& t, sh::Vec3f here) {
+  constexpr float kBodyHalf = 18, kBodyTall = 48, kBodyLow = 24;
+  constexpr int32_t kStillsMs = 1200, kHoldsMs = 15'000;
+  constexpr size_t kSeesHurt = 8;  // points of his way
+  const int32_t now = r.game.level_time;
+  for (const RtcwSwitch& s : r.switches.all) {
+    if (!s.on || r.game.sp[size_t(s.entity)].spawn != kRtcwSpawnTriggerHurt) continue;
+    const auto known = std::ranges::find(t.hurts, s.entity, &RtcwTesterHurts::entity);
+    if (known == t.hurts.end())
+      t.hurts.push_back({s.entity, now});
+    else
+      known->at = now;
+  }
+  const auto within = [&](sh::Vec3f at, int32_t entity) {
+    const RtcwShared& box = r.game.ents[size_t(entity)].r;
+    return at.x + kBodyHalf > box.absmin.x && at.x - kBodyHalf < box.absmax.x &&
+           at.y + kBodyHalf > box.absmin.y && at.y - kBodyHalf < box.absmax.y &&
+           at.z + kBodyTall > box.absmin.z && at.z - kBodyLow < box.absmax.z;
+  };
+  bool holds = false;
+  for (const RtcwTesterHurts& h : t.hurts) {
+    if (now - h.at > kStillsMs) continue;
+    if (within(here, h.entity)) return false;
+    for (size_t i = t.way_at; i < std::min(t.way_at + kSeesHurt, t.way.size()); ++i)
+      holds |= within(t.way[i].at, h.entity);
+  }
+  if (!holds) t.held_since = -1;
+  if (holds && t.held_since < 0) t.held_since = now;
+  return holds && now - t.held_since < kHoldsMs;  // one that never stops he runs through
+}
+
 }  // namespace shooters_edge::server

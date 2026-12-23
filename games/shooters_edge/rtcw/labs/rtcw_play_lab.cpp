@@ -1,7 +1,8 @@
 // A campaign level played through by the tester (rtcw/server/rtcw_tester.hpp): in the player's
 // slot, by commands alone, from the level's start to the exit its script leads to, its scene cut
-// short as a person would. He saves in quiet moments and, when he dies, goes on from a save. The
-// same level and skill play the same way every time, and `kGoldens` holds him to it.
+// short as a person would. He saves in quiet moments and goes on from a save when he dies, or,
+// twice at most, when he is stuck. The same level and skill play the same way every time, and
+// `kGoldens` holds him to it.
 //
 // ge:summary Lab: a Return to Castle Wolfenstein campaign level played through by a bot
 // ge:keywords lab rtcw campaign playthrough tester escape1 changelevel objectives golden
@@ -238,7 +239,7 @@ bool start(const Level& level, Play& p, std::string& error) {
 // by two saves the next time, till he gets a step further than he ever was.
 class Saves {
  public:
-  int loads = 0;
+  int loads = 0, strands = 0;
 
   void keep(const Play& p) {
     const sv::RtcwGameRules& r = *p.rules;
@@ -257,6 +258,16 @@ class Saves {
     kept.tester = p.tester;
     kept_.push_back(std::move(kept));
     last_ = now;
+  }
+
+  // Stuck for good, he gives up on what he saved since he began the step he is at, as a person
+  // does who can get no further. False when he has done so too often: the level itself is at fault.
+  bool strand(const Play& p) {
+    if (strands == kMostStrands) return false;
+    ++strands;
+    while (kept_.size() > 1 && kept_.back().tester.step_since == p.tester.step_since)
+      kept_.pop_back();
+    return true;
   }
 
   // The last save he can still go on from, in `p`: at the last the level's start, however often he
@@ -285,7 +296,7 @@ class Saves {
  private:
   static constexpr int32_t kSaveEveryMs = 10'000, kSaveQuietMs = 1500, kSaveHurtMs = 60'000;
   static constexpr int32_t kSaveHealth = 50, kSaveLeast = 30, kSecondThoughtMs = 900;
-  static constexpr int kTriesOfOne = 4;
+  static constexpr int kTriesOfOne = 4, kMostStrands = 2;
   // More, and a hard level's end sends him to its start; one that stays lost takes a longer run-up.
   static constexpr int kMostBack = 2, kFurtherAfter = 8;
   struct Kept {
@@ -439,16 +450,19 @@ void run(gl::Lab& lab) {
     if (talks > 1) say_command(p, cmd);
     sv::rtcw_rules_move(r, 0, cmd);
     trail = ge::save::xxh64(ps.origin, sizeof ps.origin, trail);
-    // Dead, or the mission lost.
+    // Dead, or the mission lost, or stuck.
     const bool failed = r.campaign.leave == sv::RtcwLeaveNow::kRestart;
-    if (failed || ps.stats[gc::kRtcwStatHealth] <= 0) {
+    const bool stuck = now - p.tester.step_since > kStuckMs;
+    if (failed || ps.stats[gc::kRtcwStatHealth] <= 0 || (stuck && saves.strand(p))) {
       if (saves.loads == most_loads || !saves.load(level, p, error)) break;
       now = p.rules->game.level_time;
-      if (talks > 0) std::printf("%6d %s, and back at his save\n", now, failed ? "failed" : "dead");
+      const char* why = failed ? "failed" : "dead";
+      if (stuck) why = "stuck";
+      if (talks > 0) std::printf("%6d %s, and back at his save\n", now, why);
       continue;
     }
     saves.keep(p);
-    if (now - p.tester.step_since > kStuckMs) {
+    if (stuck) {
       lab.fail("rtcw-play: he stays at step " + std::to_string(p.tester.step) + " of " + level.name,
                "next: --trace=1 says where he is and what he can get to from there");
       if (talks > 0) say_ways(r);
@@ -459,6 +473,7 @@ void run(gl::Lab& lab) {
   lab.metric("steps", double(p.tester.step), "count");
   lab.metric("time", now - since, "ms");
   lab.metric("loads", saves.loads, "count");
+  lab.metric("stuck", saves.strands, "count");
   lab.metric("health", r.game.clients[0].stats[gc::kRtcwStatHealth], "points");
   lab.metric("objectives", std::popcount(r.campaign.mission.met), "count");
   lab.metric("left", left(r) ? 1 : 0, "count");

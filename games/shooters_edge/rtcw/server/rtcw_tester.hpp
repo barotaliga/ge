@@ -124,6 +124,7 @@ struct RtcwTester {
   int32_t enemy_left = 0;                 // his health
   int32_t fought = -1, seen_at = 0;       // whom he fought last, and the level ms he last saw him
   int32_t hurt_him_at = 0;                // level ms he was last hurt, or first seen
+  int32_t vain_since = 0;                 // level ms his fighting last did or cost anything
   int32_t spares = -1, spares_until = 0;  // whom his fire does nothing to, let be till then
   int32_t health = 0;                     // his own, a think ago
   int32_t hit_at = 0;                     // level ms he last lost some of it
