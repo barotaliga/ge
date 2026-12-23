@@ -232,7 +232,7 @@ void die(Q2Server& s, Q2Monster& m, int attacker, int damage) {
   const Kind& k = kind(m);
   m.dead = true;
   m.died_at = s.level_time;
-  m.duck_frame = m.duck_pose = -1;  // a duck ends at death (the corpse's box is set below)
+  m.duck_frame = m.duck_pose = -1;  // a duck ends at death (the corpse's box is `lay_down`'s)
   m.ducked = m.leaping = false;
   m.screen = 0;
   e.corpse = true;  // shots meet a corpse, moves pass it
@@ -278,9 +278,18 @@ void die(Q2Server& s, Q2Monster& m, int attacker, int damage) {
     e.gone = true;
     gib_monster(s, m, damage);
   }
-  // The corpse's box (q2_monster_mind.hpp's `corpse_box`).
+}
+
+// The body once it lies (its death run played out, or none to play) takes the corpse's box
+// (q2_monster_mind.hpp's `corpse_box`). Until then it keeps the box it stood in, so the pellets
+// that follow the one that killed it, and the shots at it as it falls, still land and may throw
+// it apart. `was`: its frame before this step.
+void lay_down(Q2Server& s, Q2Monster& m, int was) {
+  const auto& p = m.pose;
+  if (p.act == gc::SqMonsterPose::Act::death && (p.frame < p.span.last || p.frame != was)) return;
+  Q2Entity& e = body(s, m);
   float lo[3] = {e.mins.x, e.mins.y, e.mins.z}, hi[3] = {e.maxs.x, e.maxs.y, e.maxs.z};
-  gc::q2_mind::corpse_box(looks_like(k), lo, hi);
+  gc::q2_mind::corpse_box(looks_like(kind(m)), lo, hi);
   e.mins = {lo[0], lo[1], lo[2]};
   e.maxs = {hi[0], hi[1], hi[2]};
 }
@@ -539,6 +548,7 @@ void monster_frame(Q2Server& s) {
       const int was = m.pose.frame;
       pose_monster(s, m);
       if (m.pose.frame != was) dying_shot(s, m);
+      lay_down(s, m, was);
       monster_footstep(s, m);
       flies(s, m);
       continue;
