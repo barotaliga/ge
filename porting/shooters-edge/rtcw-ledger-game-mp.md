@@ -32,9 +32,9 @@ Starting missing count, 2026-12-19, against main `6800740`: 595 (292 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
-| world.no_gt_wolf | worldspawn flag 1 NO_GT_WOLF | the map does not support game type 5; once playing, the server prints "Invalid gametype was specified, Restarting" and runs g_gametype 7 then map_restart 10 0 after a 2-frame wait | game | missing | rank 1:  |
-| world.no_stopwatch | worldspawn flag 2 NO_STOPWATCH | map refuses stopwatch; same restart to type 5 | game | missing | rank 2:  |
-| world.no_checkpoint | worldspawn flag 4 NO_CHECKPOINT | map refuses types 7 and 8; same restart to type 5 | game | missing | rank 2:  |
+| world.no_gt_wolf | worldspawn flag 1 NO_GT_WOLF | the map does not support game type 5; once playing, the server prints "Invalid gametype was specified, Restarting" and runs g_gametype 7 then map_restart 10 0 after a 2-frame wait | game | done | games/shooters_edge/rtcw/net/rtcw_match_dedicated.cpp (type_for): the kind is settled before the map starts, so nothing restarts; our own words on the console |
+| world.no_stopwatch | worldspawn flag 2 NO_STOPWATCH | map refuses stopwatch; same restart to type 5 | game | done | games/shooters_edge/rtcw/net/rtcw_match_dedicated.cpp (type_for): the kind is settled before the map starts, so nothing restarts; our own words on the console |
+| world.no_checkpoint | worldspawn flag 4 NO_CHECKPOINT | map refuses types 7 and 8; same restart to type 5 | game | done | games/shooters_edge/rtcw/net/rtcw_match_dedicated.cpp (type_for): the kind is settled before the map starts, so nothing restarts; our own words on the console |
 | world.mp_ammo | MP adjustments at worldspawn | outside SP: venom overheat limit cut to a quarter, dynamite "uses" 0 (it recharges instead), Thompson/Sten/MP40 items each get their own ammo pool apart from the pistols, venom-full next shot 500 ms, panzerfaust fire delay 750 ms, panzerfaust world model multi_pf.md3 | game | done | `rtcw/defs/rtcw_mp_weapons.hpp` |
 
 ## Match states (the gamestate cvar) and match flow
@@ -619,7 +619,7 @@ Text in square brackets [lof] and [lon] inside the original strings are translat
 | msg.timelimit | print "Timelimit hit." | the round ends on time | game | done | `rtcw/server/rtcw_match_round.hpp` |
 | msg.fraglimit | print "Red hit the fraglimit." / "Blue hit the fraglimit." / "%s hit the fraglimit." | Q3 leftovers for the non-Wolf types | game | missing | rank 3:  |
 | msg.capturelimit | print "Red hit the capturelimit." / "Blue hit the capturelimit." | Q3 leftovers | game | missing | rank 3:  |
-| msg.bad_gametype | print "Invalid gametype was specified, Restarting" | on a g_gametype outside the playable range: the map restarts as Wolf | game | missing | rank 2:  |
+| msg.bad_gametype | print "Invalid gametype was specified, Restarting" | on a g_gametype outside the playable range: the map restarts as Wolf | game | done | games/shooters_edge/rtcw/net/rtcw_match_dedicated.cpp (type_for): the kind is settled before the map starts, so nothing restarts; our own words on the console |
 | msg.gametype_range | "g_gametype %i is out of range, defaulting to GT_WOLF(5)" | server console at init | game | done | said on the console in our words; `rtcw_match_dedicated_test` |
 | msg.flag.stolen | cp "Axis have stolen %s!" / "Allies have stolen %s!" | to everyone when an objective is picked up (named by the item's name) | game | done | `rtcw/server/rtcw_match_items.hpp` |
 | msg.flag.returned_named | cp "Axis have returned %s!" / "Allies have returned %s!" | to everyone when a dropped objective is touched back | game | done | `rtcw/server/rtcw_match_items.hpp` |
