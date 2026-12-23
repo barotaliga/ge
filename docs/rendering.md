@@ -3121,6 +3121,61 @@ room's light (quick to a brighter room, slow to a darker one), so the corridor f
 torches when the beam is let go; `--frames=N` writes each sweep's frames
 (`frame-<look>-NNN.png`) for an animation.
 
+### Thrown fire
+
+What a stream of flames from a nozzle looks like (`engine/particles/thrown_fire.hpp`, drawn by
+`engine/render/thrown_look.hpp`). Something else flies the stream; this takes its parts as they stand
+in a frame, the newest first, and gives back flat pictures and strips, with no memory of its own.
+
+- **Three things by a part's age.** The youngest are gas still blue (`pilot_s`), the
+  young a bright jet (`jet_s`, thin at the nozzle, whole after `jet_rise`, gone over `jet_fall`), and
+  from `billow_s` on each part is a billow: a sprite parallel to the screen, of the part's size, that
+  runs once through a film of a burst of fire over the part's life. The strips are timed from the
+  newest part, so a jet starts at the nozzle whatever the frame rate. Let go, the strips fade over
+  `let_go_s`.
+- **Fewer where fewer do.** Two neighbours past the jet that lie close, are as large, as old and fly the
+  same way are joined for good (`FireJoin`; the flight is told which to drop). A billow that
+  adds nothing over its neighbour from this view is left out that frame (`crowd`), so a stream seen end on costs less
+  than one from the side. A billow over the eye is a square, at most `cover_most` a frame, and fades as
+  the eye goes into it (`near_fade`): the one who throws it keeps their view.
+- **The film is made at load** (`fire_film`): four octaves of noise, carried outward as the ball swells,
+  eaten away from its rim, coloured by the blackbody from 2900 K down to 1000 K. A pack's own film
+  goes in its place. A billow shows the two frames nearest its place in the film.
+- **The pass is the sprites'.** Billows and strips are added light: a strip is a run of soft discs
+  close enough to read as one. A billow is drawn a little toward the eye and as much smaller (`lift`):
+  the same on the screen, and a wall it burns against does not cut it in a line. A sprite has one
+  scale, so `billow_ratio` is for a drawer of its own.
+- **Its light.** `fire_hearts` parts the stream into runs of like age; `fire_lights` makes a flickering
+  lamp of each, by what is still burning there.
+
+The `gpu-thrown-fire` lab throws one across a night yard and into a hall's back wall, shows it from the
+thrower's eye and lets it go. One stream of 157 parts costs 0.05 ms of the CPU, sanitizers on, and
+draws some 380 sprites.
+
+### Seeking bolts
+
+Lightning that looks for something to strike (`engine/particles/seeking_bolt.hpp`): a shock weapon, a
+charged creature, a broken machine. It is the picture's half; whom a bolt harms is the game's rule.
+
+- **The marks.** A bolt ends on somebody, on a face of the world, or in open air. A free one sends up to
+  `tries` lines a frame through the game's own trace, by the source's kind: a cone round a gun's aim
+  (`BoltProbe::cone`), the ground about a creature (`below`), the surroundings of a machine's spot,
+  where the air will do (`around`). It keeps a face for `stay_least_s` to `stay_most_s`, sliding along
+  it by `creep`, and gives it up when that is out of reach, off the aim or cut off. Every
+  `look_every_s` the foes the game hands in, those close, ahead and in clear view, share the bolts
+  out by distance, no foe with two.
+- **The line** (`draw_bolt`, `bolt_line.hpp`, which any arc can use without the seeking): equal lengths, each bend pushed aside (`kick`), less so near the end. The
+  bends come from one number fixed for the mark, so the shape lasts as long as the mark does, and
+  `writhe` turns them slowly about the line: it lives and never jumps. One that holds a foe is whole
+  to its end. One on a wall fades toward it and forks (`forks`, `fork_chance`).
+- **The pass is the beams'.** `bolt_beam` makes one `BeamShape` of all of a source's bolts, so a source is
+  one draw; the look's core and glow stand for the bolt's own width. `bolt_lights` lights the source
+  and each place a bolt lands.
+
+The `gpu-seeking-bolts` lab has a gun with nobody there, with two figures in reach and one behind a
+pillar, a creature in the open yard and a machine, and one hold over time. A source's marks and lines
+cost 0.02 to 0.04 ms of the CPU, sanitizers on.
+
 ## Explosions
 
 A blast is common in the games this engine serves (a rocket, a grenade, a barrel), so it is built

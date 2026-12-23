@@ -194,6 +194,12 @@
       "why": "struct: a lab section reading its own arguments and building its own table"
     },
     {
+      "file": "engine/render/thrown_look.cpp",
+      "name": "encoded",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4 and 0.0031308, 1/2.4), defined by IEC 61966-2-1; any conversion between sRGB and linear light holds them"
+    },
+    {
       "file": "engine/lab/labs/bake_lab.cpp",
       "name": "tone",
       "level": "warn",

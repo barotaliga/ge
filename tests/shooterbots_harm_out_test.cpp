@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "bot/brain/fighter.hpp"
+#include "bot/brain/harm_dive.hpp"
 #include "check.hpp"
 #include "shooter/rules_world.hpp"
 #include "shooter/server.hpp"
@@ -205,4 +206,33 @@ TEST(a_pool_with_no_bank_is_left_under_the_wall_across_it) {
   }
   CHECK(under);
   CHECK(him.origin.x > 200);
+}
+
+TEST(the_way_along_the_floor_ends_on_the_first_dry_node_by_time) {
+  // Burning nodes in a row, a dry one past each end: the one by a lift is sooner than the nearer
+  // one, whose link is a jump he cannot make down there.
+  sb::NavGraph g;
+  for (const float x : {0.f, 100.f, 200.f, 300.f, -100.f}) {
+    sb::NavNode n;
+    n.origin = {x, 0, 0};
+    g.nodes.push_back(n);
+  }
+  g.harm = {1, 1, 1, 0, 0};
+  const auto link = [&](size_t from, int32_t to, sb::NavKind kind) {
+    sb::NavLink l;
+    l.to = to;
+    l.kind = kind;
+    l.time_s = 1;
+    if (g.nodes[from].links++ == 0) g.nodes[from].first_link = static_cast<int32_t>(g.links.size());
+    g.links.push_back(l);
+  };
+  link(0, 4, sb::NavKind::jump);
+  link(0, 1, sb::NavKind::walk);
+  link(1, 2, sb::NavKind::swim);
+  link(2, 3, sb::NavKind::ride);
+  const auto open = [](sh::Vec3f, sh::Vec3f) { return true; };
+  const std::vector<sh::Vec3f> way = sb::floor_out(g, open, {10, 0, 60});
+  CHECK(way.size() == 4 && way.back().x == 300);
+  CHECK(sb::floor_out(g, open, {10, 0, 300}).empty());  // too far over the floor to take it
+  CHECK(sb::floor_out(g, [](sh::Vec3f, sh::Vec3f) { return false; }, {10, 0, 60}).empty());
 }
