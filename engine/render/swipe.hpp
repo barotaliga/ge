@@ -61,7 +61,8 @@ struct GpuSwipeNode {
   float light[3];
   uint32_t look;
   uint32_t prev, seed;
-  float along, pad;  // m the tip has come since the swing began
+  float along;     // m the tip has come since the swing began
+  uint32_t swing;  // its place in Swipes::swings
 };
 static_assert(sizeof(GpuSwipeNode) == 64, "match swipes.wgsl's Node");
 inline constexpr uint32_t kNoSwipeNode = 0xffffffffu;

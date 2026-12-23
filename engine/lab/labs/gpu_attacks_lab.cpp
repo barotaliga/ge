@@ -139,7 +139,7 @@ void run(gl::Lab& lab) {
 
   for (const double sun : {kNight, kDay})
     for (const gr::SwipeLook& l : gr::swipe_looks())
-      for (const double t : {0.075, 0.125, 0.175, 0.24}) {
+      for (const double t : {0.075, 0.125, 0.175, 0.27}) {
         gr::clear_swipes(s.swipes);
         swing(s, l.id.data(), kMid, t, sun, 3, sun > 0);
         take(2.6, sun, t, std::string(l.id.substr(6)) + " " + fixed(t, 3) + " S");

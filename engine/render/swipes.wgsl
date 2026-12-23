@@ -18,7 +18,7 @@ struct Node {
   prev: u32,
   seed: u32,
   along: f32,
-  pad: f32,
+  swing: u32,
 }
 struct Look {
   body: vec3f,
@@ -37,6 +37,7 @@ struct Params {
   now: f32,
   pixel: f32,
   pad: vec2f,
+  fronts: array<vec4f, 32>,  // a swing's: m its tip has come, s since it was last laid
   looks: array<Look, 8>,
 }
 @group(1) @binding(0) var<uniform> swipes: Params;
@@ -53,6 +54,7 @@ struct SwipeOut {
   @location(2) face: vec3f,                       // the sheet's normal
   @location(3) @interpolate(flat) look: vec2u,    // the look, the seed
   @location(4) @interpolate(flat) light: vec3f,
+  @location(5) @interpolate(flat) front: vec2f,   // its swing's, as above
 }
 
 // The curve through a, b, c at `k` of the way from b to c.
@@ -110,6 +112,7 @@ fn vs_swipe(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) 
   o.face = face / max(length(face), 1e-6);
   o.look = vec2u(n2.look, n2.seed);
   o.light = n2.light * white_luminance();
+  o.front = swipes.fronts[n2.swing].xy;
   return o;
 }
 
@@ -131,7 +134,10 @@ fn fs_swipe(in: SwipeOut) -> SwipePixel {
   let wall = dist * in.position.z / max(depth, 1e-9);
   // Only what moves fast smears; and it fades from its root out, the tip's way last.
   let fast = smoothstep(1.2, 5.0, in.seat.w);
-  let left = (1.0 - age) * (1.0 - age) * smoothstep(0.0, 0.2, in.seat.y) *
+  // While it swings the blade is at its front. Once it has ended nothing is, and the front draws in.
+  let ended = smoothstep(0.02, 0.07, in.front.y);
+  let drawn = smoothstep(0.0, 0.12 + 3.0 * in.front.y, in.front.x - in.seat.y);
+  let left = mix(1.0, drawn, ended) * (1.0 - age) * (1.0 - age) * smoothstep(0.0, 0.2, in.seat.y) *
              smoothstep(0.0, 0.12, wall - dist) * smoothstep(0.15, 0.6, dist) * fast;
   if (left <= 0.002) {
     discard;
