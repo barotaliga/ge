@@ -175,6 +175,8 @@ struct WorldDraw {
   // its march steps through.
   gr::Ao ao;          // the contact shade (r_ao): its passes run only while it is on
   bool dark = false;  // the map's sky texture is dark: it is seen under its night (dark_sky)
+  // The open sky's light on a cloud of smoke, whites (this frame's): the day's, a night's or none.
+  float open_sky = 0.8f;
   bool grade_software = true;  // vid_ref soft as the classic grade was last made
   // The map's areas of fog (r_fog_areas, brush/app/bsp_fog.hpp): the froxel volume, made with the
   // modern passes, and the map's volumes (its placed ones, its fog brushes, the haze over its lava
@@ -301,8 +303,6 @@ struct WorldRead {
   ba::SkyPick sky;
   ba::SkyPick night;  // the map's own classic night, for an sv_hour after dusk
   bool dark = false;
-  // The open sky's light on a cloud of smoke, whites (this frame's): the day's, a night's or none.
-  float open_sky = 0.8f;
   double top_y = 0;
   std::vector<uint8_t> grade_palette;
   // The classic look's grade to the palette (look.hpp), a search of the palette for every entry:
