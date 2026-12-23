@@ -44,3 +44,7 @@ it. These ways were found, not played: that generation's move has no `WayStep` y
 left out of a map read by `way_map`.
 
 On Quake's and Quake II's maps, with every way played by the game's own move: M77df.
+
+**Off in every game.** No game's bots use the search yet: only the labs and the tests call it, and it
+adds no setting. A game that takes it up does so behind a setting of its own, off until that game
+chooses otherwise; the kit and the classic layer never turn it on.

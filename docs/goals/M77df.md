@@ -30,3 +30,7 @@ ways it misses. The made nav, built from the same solids without its movers, has
 Times, optimised, four maps side by side in the container: a first look 1 ms to 3.1 s (demo3,
 55,000 places), a trip after it 1 to 60 ms and 470 ms at the worst (e1m4), the made nav 0.8 to
 16 s. A first look that long is spread over frames with `begin` and `work`.
+
+**Off in every game.** No game's bots use the search yet: only the labs and the tests call it, and it
+adds no setting. A game that takes it up does so behind a setting of its own, off until that game
+chooses otherwise; the kit and the classic layer never turn it on.

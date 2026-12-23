@@ -25,3 +25,6 @@ multiplayer), and the feet know no such rest: a leap asked for too soon walks hi
 leg that jumps waits for it before the run-up. The feet were held to Quake's and Quake II's moves;
 this game's sprint, its stamina and its slow stooped step are not tried. A search asked in the middle of a fight should
 use `begin` and `work`, a few hundred places a frame.
+
+The kit's search is off in every game (M77df): this row turns it on for this game's bot only, behind
+this game's own setting.
