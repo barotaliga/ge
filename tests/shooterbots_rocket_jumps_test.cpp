@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/pilot_step_parts.hpp"
 #include "bot/brain/rocket_jumps.hpp"
 #include "bot/runs/pilot_run.hpp"
 #include "check.hpp"
@@ -151,4 +152,37 @@ TEST(a_wish_reads_as_the_keys_of_its_side_of_the_view) {
   // The view turned round: the same wish is the back key.
   CHECK(sb::keys_of_wish({1000, 0, 0}, 180, 100) == sb::kKeyBack);
   CHECK(sb::keys_name(sb::kKeyBack | sb::kKeyLeft) == "B+L");
+}
+
+// hangar2's fan shaft: a flip straight up has no far side of its foot to be past, so he walks to
+// it and stops there, instead of getting ready for it fifty units beside it.
+TEST(a_flip_straight_up_is_made_from_its_foot_only) {
+  namespace pp = sb::pilot_parts;
+  sb::NavGraph g;
+  sb::NavNode foot, top;
+  foot.origin = {0, 0, 24};
+  top.origin = {0, 0, 152};
+  g.nodes = {foot, top};
+  sb::Pilot p;
+  p.g = &g;
+  p.route = {0, 1};
+  p.yaw = 180;
+  sb::PilotSense s;
+  s.onground = true;
+  sh::Vec3f target;
+  const char* because = "";
+  s.origin = {45, 0, 24};
+  pp::Want w;
+  CHECK(!pp::approach_jump(p, s, foot.origin, top.origin, 0, w, target, because, true));
+  CHECK_MSG(w.forward > 0.9f, "facing away from it he keys " + std::to_string(w.forward) +
+                                  " forward, not toward its foot: " + because);
+  s.origin = {5, 0, 24};  // on it, still
+  pp::Want at;
+  CHECK_MSG(
+      pp::approach_jump(p, s, foot.origin, top.origin, 0, at, target, because, true) && at.jump,
+      std::string("on its foot: ") + because);
+  s.velocity = {-200, 0, 0};  // on it at a run: braked first
+  pp::Want by;
+  CHECK(!pp::approach_jump(p, s, foot.origin, top.origin, 0, by, target, because, true));
+  CHECK_MSG(by.forward < 0, "running past its foot he is not braked: " + std::string(because));
 }

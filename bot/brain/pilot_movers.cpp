@@ -642,9 +642,36 @@ int32_t beside_shut(const NavGraph& g, int32_t from, Vec3f at, std::span<const i
   return best;
 }
 
+// Afloat under a floor too high to walk on to (`from`, more than `lost_under` over him): the
+// nearest water he can swim straight to, else `from`. Planned from the floor he only pressed the
+// wall under it, planning again every command (e1m4's well, its rim 50 over the water: four
+// minutes, one monster left).
+int32_t from_the_water(const Pilot& p, const PilotSense& s, int32_t from) {
+  const NavGraph& g = *p.g;
+  const NavNode& rim = node(g, from);
+  if (s.world == nullptr || s.onground || s.waterlevel < 2 || rim.swim || rim.mover >= 0 ||
+      rim.origin.z - s.origin.z <= p.set.lost_under)
+    return from;
+  int32_t best = from;
+  float best_d = p.set.lost * p.set.lost;
+  for (size_t k = 0; k < g.nodes.size(); k++) {
+    const NavNode& c = g.nodes[k];
+    if (!c.swim || c.links == 0) continue;
+    const Vec3f d = c.origin - s.origin;
+    const float dd = dot(d, d);
+    if (dd >= best_d) continue;
+    const HullTrace tr = player_trace(*s.world, s.origin, c.origin);
+    if (tr.startsolid || tr.fraction < 1) continue;
+    best = static_cast<int32_t>(k);
+    best_d = dd;
+  }
+  return best;
+}
+
 int32_t plan_from(const Pilot& p, const PilotSense& s) {
   int32_t from = nav_nearest(*p.g, s.origin);
   if (from < 0) return from;
+  from = from_the_water(p, s, from);
   if (s.onground) {
     std::vector<int32_t> shut(p.shut.begin(), p.shut.end());
     shut.insert(shut.end(), std::begin(p.barred), std::end(p.barred));

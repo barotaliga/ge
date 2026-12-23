@@ -131,6 +131,9 @@ bool under_raised(const Pilot& p, const PilotSense& s, int32_t m);
 bool on_car_floor(const PilotSense& s, int32_t m);
 // The node a plan starts from: the nearest, or the nearest off a ridden mover he is under.
 int32_t plan_from(const Pilot& p, const PilotSense& s);
+// Its first half: afloat under a floor too high to step on to (`from`), the nearest water node he
+// can swim straight to; `from` itself otherwise.
+int32_t from_the_water(const Pilot& p, const PilotSense& s, int32_t from);
 // Standing at `at` beside a shut door, nearest to a node in its doorway: the node on his own side
 // of it to start from, not one every way off which is through the door (e2m3's trap: he stood
 // before it for minutes with no way anywhere). `cut`: links no plan takes just now, shut the same

@@ -115,9 +115,11 @@ constexpr double kShotReadyYaw = 12, kShotReadyPitch = 6;
 // recordings hold one sweep in thirty dead level); a turn faster than `kArcSweep` degrees/s is a
 // sweep. A sweep onto an aim has none: the eye is on the target (with it, -5 frags a match head to
 // head on dm2). The arc reaches the view a mouse count at a time (`kArcCount` degrees).
-constexpr double kArcLeast = 0.002, kArcMost = 0.1, kArcSweep = 30, kArcCount = 0.3, kArcOff = 1.5;
+constexpr double kArcLeast = 0.002, kArcSteep = 0.1, kArcSweep = 30, kArcCount = 0.3, kArcOff = 1.5,
+                 kArcSum = 8;
 
-// How far the arm's arc carries the pitch over a turn of `dyaw` degrees in `dt` s.
+}  // namespace
+
 float hand_arc(Bot& b, float dyaw, double dt) {
   if (!b.handarc || b.aiming || dt <= 0) return 0;
   const double rate = dyaw / dt;
@@ -127,14 +129,24 @@ float hand_arc(Bot& b, float dyaw, double dt) {
     // Off level, the next sweep's arc comes back to it, as an arm's does.
     double way = core::range(b.arc_rng, -1, 1) < 0 ? -1 : 1;
     if (std::fabs(b.pitch) > kArcOff) way = (b.pitch > 0) == (side > 0) ? -1 : 1;
-    b.arc_slope = static_cast<float>(way * core::range(b.arc_rng, kArcLeast, kArcMost));
+    b.arc_slope = static_cast<float>(way * core::range(b.arc_rng, kArcLeast, kArcSteep));
   }
   if (side == 0) return 0;
   b.arc_rest += b.arc_slope * dyaw;
   const auto moved = static_cast<float>(std::trunc(b.arc_rest / kArcCount) * kArcCount);
   b.arc_rest -= moved;
+  // Summed over a match the arcs must not carry the view past where the hand can put it back: its
+  // own pitch stops at 88 degrees, and a bot whose arcs had come to 45 looked 43 down at most, not
+  // at its feet (hangar2: eight minutes ready for a rocket jump). Past `kArcSum` they bend back.
+  if (std::fabs(b.arc_pitch + moved) > kArcSum && b.arc_pitch * moved > 0) {
+    b.arc_slope = -b.arc_slope;
+    b.arc_rest = -b.arc_rest;
+    return -moved;
+  }
   return moved;
 }
+
+namespace {
 
 // The view a step on through the mouse hand toward `want` (yaw, pitch; yaw unwrapped near the
 // view): close enough within `tol_x`, `tol_y` degrees, the target `width` degrees across, a shot

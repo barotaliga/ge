@@ -17,8 +17,10 @@
 
 #include <initializer_list>
 #include <utility>
+#include <vector>
 
 #include "check.hpp"
+#include "shooter/brush_hull.hpp"
 
 namespace {
 
@@ -456,6 +458,43 @@ TEST(a_floor_hung_half_way_on_the_one_under_it_is_over_him_and_one_at_rest_is_no
   now.absmin.z -= 60;
   now.absmax.z -= 60;
   CHECK(pp::over_him(p, s, 0) == g.movers.data());  // held on him, never seen to move since
+}
+
+TEST(afloat_under_a_rim_too_high_to_climb_his_plan_starts_in_the_water) {
+  // e1m4's well: the water's top 50 under the floor round it, the nearest node that floor's.
+  namespace sh = ge::shooter;
+  sh::Brush rim;
+  rim.planes = {{{1, 0, 0}, 128},  {{-1, 0, 0}, 128}, {{0, 1, 0}, 0},
+                {{0, -1, 0}, 128}, {{0, 0, 1}, 0},    {{0, 0, -1}, 256}};
+  const std::vector<sh::Brush> brushes{rim};
+  const sh::HullData point = sh::build_point_hull(brushes);
+  const sh::HullData clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld world;
+  world.solids[0].point_hull = point.hull();
+  world.solids[0].clip_hull = clip.hull();
+  world.solids[0].mins = {-128, -128, -256};
+  world.solids[0].maxs = {128, 0, 0};
+  world.count = 1;
+
+  sb::NavGraph g;
+  g.nodes.resize(3);
+  g.nodes[0].origin = {0, -18, 24};  // on the rim
+  g.nodes[1].origin = {0, 40, -56};  // in the well
+  g.nodes[2].origin = {0, 50, -36};  // nearer, but no way leaves it
+  g.nodes[1].swim = g.nodes[2].swim = true;
+  g.nodes[0].links = g.nodes[1].links = 1;
+  sb::Pilot p;
+  p.g = &g;
+  sb::PilotSense s;
+  s.world = &world;
+  s.origin = {0, 20, -26};
+  s.waterlevel = 2;
+  CHECK(pp::from_the_water(p, s, 0) == 1);
+  s.origin.z = -10;  // the rim in reach of a jump out
+  CHECK(pp::from_the_water(p, s, 0) == 0);
+  s.origin.z = -26;
+  s.waterlevel = 0;  // falling past it, no water
+  CHECK(pp::from_the_water(p, s, 0) == 0);
 }
 
 TEST(climbed_out_of_the_water_beside_the_node_he_is_past_it) {

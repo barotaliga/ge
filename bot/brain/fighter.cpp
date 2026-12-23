@@ -1376,8 +1376,7 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
   f.bot.net.now = t;
   f.bot.pilot.grenade_ready = st.weapon == f.arsenal->lob;  // a grenade jump fires with it in hand
   // A rocket out of a pit with this; under `rjready` ready to fire too (its refire over).
-  f.bot.pilot.rocket_ready =
-      st.weapon == f.arsenal->launcher && (!f.features[sb::Feature::rjready] || t >= f.ready_at);
+  f.bot.pilot.rocket_ready = launcher_up(f, st, t);
   f.bot.pilot.aimed = f.bot.aiming;  // (`aimland`) the last command's view a fight's
   // A companion's view is its own (it faces the leader).
   f.bot.calm = f.escort.leader < 0 && f.features[sb::Feature::calm];
@@ -1552,11 +1551,7 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
   // HAND), and only the arc's beam is traced.
   f.bot.mouse = f.features[sb::Feature::mouse];
   if (held) {
-    const float ammo = ammo_of(st, held->ammo);
-    const bool shot = st.weapon == f.shot_weapon && ammo < f.shot_ammo;
-    if (shot) f.ready_at = t + held->refire_s;
-    f.shot_weapon = st.weapon;
-    f.shot_ammo = ammo;
+    const bool shot = weapon_rhythm(f, st, *held, t);
     // (`ledgerhits`) its own rockets followed to their bursts, counted on the enemies seen there
     ledger_own_shots(f, s, me, shot && held->bit == f.arsenal->launcher, t);
   } else {
