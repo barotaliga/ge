@@ -32,6 +32,7 @@
 #include "brush/map.hpp"
 #include "brush/survey.hpp"
 #include "camera/pose.hpp"
+#include "console/cvar.hpp"
 #include "core/output.hpp"
 #include "prof/zones.hpp"
 #include "render/ao.hpp"
@@ -98,8 +99,19 @@ bool surface_from_cache(void* user, std::string_view name, uint32_t w, uint32_t 
   return ge::classic::cached_surface(from, name, w, h, rgba);
 }
 
+// The name of the map's own sky: its box's, else its sky texture's, no folder of textures before
+// it. Empty: it has none.
+std::string own_sky_name(const ba::Scene& scene) {
+  if (!scene.sky_box_name.empty()) return scene.sky_box_name;
+  if (scene.sky_texture >= scene.map.textures.size()) return {};
+  std::string name = ge::console::lower(scene.map.textures[scene.sky_texture].name);
+  if (name.starts_with("textures/")) name.erase(0, 9);
+  return name;
+}
+
 // THE SKY THE MAP STANDS UNDER in the modern look (brush/app/sky_moods.hpp): the mood `word`
-// (r_skies_pick) names, else its own game's row for it, else one dealt to suit its sky's colours.
+// (r_skies_pick) names, else its own game's row for it or for the sky it asks for, else one dealt
+// to suit its sky's colours.
 void read_map_sky(WorldRead& r, const std::string& map, const GameAdapter& game,
                   const std::string& word) {
   std::span<const ge::brush::SkyRow> rows;
@@ -116,7 +128,7 @@ void read_map_sky(WorldRead& r, const std::string& map, const GameAdapter& game,
     ge::core::output::status("shooters_edge: r_skies_pick " + word +
                              " names no sky; next: set it to auto or one of " + ba::mood_list());
   const ge::brush::SkyRow row =
-      mood == nullptr ? ge::brush::row_for(rows, map) : ge::brush::SkyRow{};
+      mood == nullptr ? ge::brush::row_for(rows, map, own_sky_name(r.scene)) : ge::brush::SkyRow{};
   if (mood == nullptr) mood = ba::mood_named(row.mood);
   if (mood == nullptr) mood = ba::mood_named(ba::mood_for(r.sky, map));
   r.own = ba::mood_over(r.sky, *mood);
@@ -186,6 +198,7 @@ void read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba:
         !group.empty())
       name = std::move(group);
   if (name.empty()) return;
+  scene.sky_box_name = ge::console::lower(name);
   GE_ZONE("world.sky_box");
   SkyBoxFiles found;
   std::string missing;

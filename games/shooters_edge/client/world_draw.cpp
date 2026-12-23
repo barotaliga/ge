@@ -161,6 +161,8 @@ ba::SkyPick dress_world_sky(const WorldDraw& f, gr::FrameView& view) {
   ba::air_over_sky(f.picture->air, sky);  // sv_wind and sv_wind_dir aloft, when set
   if (f.own_sky) return sky;
   ba::dress_sky(view, sky, f.top_y, view.time_s);
+  // A painted sky is lit so that the frame's own tone curve gives its colours back.
+  view.toe = look::post_settings(world_look(f), *f.picture).toe;
   if (sky.type != "void") view.traffic.flights = f.picture->airliners;
   return sky;
 }

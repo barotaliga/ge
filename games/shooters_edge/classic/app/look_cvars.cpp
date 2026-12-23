@@ -577,9 +577,14 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
       bind(cv,
            {.name = "r_skies_pick",
             .flags = gc::kArchive,
-            .help = "The sky over the map in the modern look: the hour, the clouds and the air.",
+            .help = "The sky over the map in the modern look.",
             .kind = gc::CvarKind::text,
-            .values = "auto: the one chosen for the map (the default); fair, gold, sunset, dusk, "
+            .values = "auto: the one that matches the map's own sky (the default); maroon, "
+                      "lavender or moss: Quake's; blaze, blaze-walls, blaze-cliffs, "
+                      "blaze-stacks, blaze-towers, blaze-city, embers, cinders, maw, airless or "
+                      "asteroids: Quake II's; murk, smoky-gold, blood, violet-storm, brown-lid, "
+                      "slate, pitch, furnaces, orbit, wisps, void, starfield or moonlight: Quake "
+                      "III Arena's; fair, gold, sunset, dusk, "
                       "blue-hour, moonlit, milky-way, storm or overcast: the Earth's; violet-day, "
                       "violet-dusk or violet-night: a violet world's; ember, burning, "
                       "ember-night, furnace or ash: a burning one's; amber, toxic, alien or frost: "

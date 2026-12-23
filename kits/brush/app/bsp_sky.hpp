@@ -66,6 +66,7 @@ struct SkyPick {
   std::string type = "earth";  // the sky type it starts from (render/sky_style.hpp)
   render::SkyStyle style;      // that type, its air tinted toward the texture's colour
   double sun_elevation = 30;   // degrees
+  double sun_pass = 1;         // the share of the sun's direct light that comes down, 0 .. 1
   double sky_light = 1;        // the sky against the rooms (Options::sky_light, r_skylight)
   double sky_seen = 1;         // the sky as seen through the sky faces (Options::sky_seen)
   double tint[3] = {1, 1, 1};  // the sky's tint toward the texture's hue (Options::sky_tint)
