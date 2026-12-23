@@ -363,8 +363,8 @@ struct Solver {
     if (near.size() == 0) return;
     static const auto dirs = hemisphere(kNearRays);
     for (int k = 0; k < kRestAll; k++) {
-      const int at =
-          like[static_cast<size_t>((k / kRestPoints) * 2 * kPoints + (k % kRestPoints) * 2)];
+      const int own = (k / kRestPoints) * 2 * kPoints + (k % kRestPoints) * 2;
+      const int at = like[static_cast<size_t>(own)];
       if (!pts.used[at]) continue;
       float o[3], sum = 0;
       for (int c = 0; c < 3; c++) o[c] = pts.p[at][c] + static_cast<float>(sheet.n[c]) * kLift;
