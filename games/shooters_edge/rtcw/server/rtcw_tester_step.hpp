@@ -28,6 +28,7 @@ inline constexpr float kRtcwLevel = 1;    // in height, for what stops beside a 
 struct RtcwTesterAim {
   sh::Vec3f lo, hi;
   int32_t trigger = -1;  // and he must touch this one, which may fill but a part of its box
+  int32_t handled = -1;  // a switch, which he must see from there
 };
 RtcwTesterAim rtcw_aim_about(sh::Vec3f at, float wide = 8);
 

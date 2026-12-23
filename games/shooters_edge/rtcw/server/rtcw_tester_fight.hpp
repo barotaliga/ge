@@ -5,7 +5,8 @@
 //   line to, one at a mounted gun as if he stood much nearer, the one he fights already a little.
 //   He aims at the head where it shows and the gun finds heads, at the chest else.
 // - **With what** (`rtcw_tester_gun`): the best gun with rounds left for the distance: what fires
-//   fast near by, what shoots true far off. He keeps a gun over the ground between the two.
+//   fast near by, what shoots true far off. He keeps a gun over the ground between the two. For
+//   one who takes more than a clip there are heavier ones: a rocket from far enough, the venom.
 // - **When** (`rtcw_tester_shoots`): once the shot along his view meets the enemy and does not
 //   stray past a body's width on the way there; his aim settles between bursts at long range.
 // - **Out of sight** (`rtcw_tester_hides`): with an empty clip, or badly hurt, before an enemy he
@@ -55,10 +56,11 @@ RtcwTesterFoe rtcw_tester_foe(const RtcwGameRules& r, int32_t slot, int32_t befo
 std::vector<sh::Vec3f> rtcw_tester_watchers(const RtcwGameRules& r, int32_t slot);
 // The weapon to fight with at `away` units one that `stands` so much: what takes many rounds gets
 // the big gun, and a giant a rocket from as far as it does him no harm; one with a scope only when
-// he stands `still`. The knife when no gun has any rounds.
+// he stands `still`. The knife when no gun has any rounds. For one that `comes` to strike at him
+// the big gun is out well before it is there.
 int32_t rtcw_tester_gun(const ge::classic::RtcwPlayerState& ps, float away,
                         RtcwTesterManner manner = RtcwTesterManner::kLoud, int32_t stands = 0,
-                        bool still = true);
+                        bool still = true, bool comes = false);
 // How much the toughest enemy near `slot` stands who is after him: he hears it before he sees it,
 // and the big gun takes too long to come out once they meet.
 int32_t rtcw_tester_expects(const RtcwGameRules& r, int32_t slot);
@@ -69,7 +71,7 @@ float rtcw_tester_room(const RtcwGameRules& r, int32_t slot, sh::Vec3f way);
 // Which way he backs off from `foe` when one that strikes with its hands is near: out of all their
 // reach, over floor, `foe` still in his sight. Zero when none is near or he is cornered.
 sh::Vec3f rtcw_tester_backs(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe);
-// Whether he has `weapon` and hardly any rounds for it.
+// Whether he has a gun for the rounds of `weapon`, and few of them left.
 bool rtcw_tester_short_of(const ge::classic::RtcwPlayerState& ps, int32_t weapon);
 // Whether no gun he has is good for a fight any more.
 bool rtcw_tester_spent(const ge::classic::RtcwPlayerState& ps);
@@ -82,10 +84,14 @@ bool rtcw_tester_low_enough(const RtcwGameRules& r, int32_t slot, const RtcwTest
 // Whether to pull the trigger with the view at `view` (degrees).
 bool rtcw_tester_shoots(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe,
                         sh::Vec3f view);
+// Whether the gun in his hands is one that takes its time to come up to speed, and `who`, near and
+// hard to bring down, is worth keeping it there for, seen or not.
+bool rtcw_tester_spins(const RtcwGameRules& r, int32_t slot, int32_t who);
 // The charge nearest to the player in `slot` (a barrel, a tank) that brings down a wall nothing of
-// his can break, and in `at` where to shoot it; -1 when there is none.
-int32_t rtcw_tester_charge(const RtcwGameRules& r, int32_t slot, sh::Vec3f& at,
-                           int32_t spared = -1);
+// his can break, not `spared`, or `kept` as long as that still does, and in `at` where to shoot it;
+// -1 when there is none.
+int32_t rtcw_tester_charge(const RtcwGameRules& r, int32_t slot, sh::Vec3f& at, int32_t spared = -1,
+                           int32_t kept = -1);
 // The way out from before what flies at the player in `slot` or is about to burst by him; no way at
 // all when nothing does.
 sh::Vec3f rtcw_tester_dodges(const RtcwGameRules& r, int32_t slot);

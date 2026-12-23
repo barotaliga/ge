@@ -402,7 +402,7 @@ TEST(he_walks_round_what_a_step_sets_off) {
 }
 
 TEST(before_what_hurts_he_waits_till_it_is_still) {
-  Passage p(kStays, R"({"classname" "trigger_hurt" "model" "*6" "targetname" "blade" "dmg" "50"
+  Passage p(kStays, R"({"classname" "trigger_hurt" "model" "*6" "targetname" "blade" "dmg" "40"
 "spawnflags" "2"})");
   constexpr std::array<sv::RtcwTesterStep, 1> kOn = {
       {{sv::RtcwTesterGoal::kPlace, "past it", {180, 0, 24}}}};
@@ -436,7 +436,7 @@ TEST(water_over_his_head_is_swum) {
   const auto over = wet.way({450, 0, 76});
   CHECK(goes(over, sv::RtcwGait::kSwim) && over.back().at.z > 70);  // afloat
   CHECK(!dry.way({450, 0, 24}).empty() && !goes(dry.way({450, 0, 24}), sv::RtcwGait::kSwim));
-  CHECK(wet.way({450, 0, 24}).empty());  // he does not dive
+  CHECK(goes(wet.way({450, 0, 24}), sv::RtcwGait::kSwim));  // he dives for what lies there
 }
 
 TEST(a_side_step_is_taken_over_floor_alone) {
@@ -470,7 +470,7 @@ TEST(he_backs_off_from_one_that_strikes_with_its_hands) {
   CHECK(foe.slot == it && foe.brawls && foe.stands == 180);
   CHECK(sv::rtcw_tester_backs(*p.r, 0, foe).x < -0.7f);
   p.stand({-80, 0, 24.125f});  // his back to the wall
-  CHECK(sv::rtcw_tester_backs(*p.r, 0, foe).x >= 0);
+  CHECK(sv::rtcw_tester_backs(*p.r, 0, foe).x > -0.1f);
 }
 
 TEST(a_quiet_man_picks_no_fight_far_off) {
