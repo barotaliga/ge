@@ -53,9 +53,11 @@ struct BspLiving {
   uint32_t reads = 0;
   wgpu::BindGroup group;
   uint32_t p_solid[2] = {gpu::PipelineSet::kNone, gpu::PipelineSet::kNone};  // [1] no fog
-  std::vector<float> levels;                   // the lamps', this frame
-  std::vector<MoverLight> movers;              // one a brush model
-  std::vector<std::array<double, 6>> boxes;    // each brush model's middle and half size, at rest
+  std::vector<float> levels;                 // the lamps', this frame
+  std::vector<float> glows;                  // and the glowing pieces' (level_lava_glows); empty: 1
+  std::vector<int32_t> glow_bodies;          // the liquid slot each piece is of (-1: none)
+  std::vector<MoverLight> movers;            // one a brush model
+  std::vector<std::array<double, 6>> boxes;  // each brush model's middle and half size, at rest
   std::vector<render::RelightFigure> figures;  // this frame's: the brush models, then the rest
   double last_s = -1;                          // the last frame's clock
   float share = 1;  // how far a carried light moves toward what was worked out, this frame

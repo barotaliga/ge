@@ -45,10 +45,11 @@ void seat_guests(GuestSeats& seats, std::span<const ge::brush::app::DynamicLight
 struct FiguresLiving {
   struct Kept {
     ge::relight::BodyLight now, shown;
+    ge::relight::BodyMemory memory;  // what `now` is made of, read anew a part at a time
     double at[3] = {0, 0, 0};
-    double worked_s = -1;  // the clock when `now` was worked out; under 0: never
-    uint32_t frame = 0;    // the last frame that asked for it
-    int32_t figure = -1;   // its number that frame
+    double asked_s = -1;  // the clock when it was last asked for; under 0: never
+    uint32_t frame = 0;   // the last frame that asked for it
+    int32_t figure = -1;  // its number that frame
   };
   std::unordered_map<int, Kept> kept;  // by entity
   std::vector<ge::render::RelightFigure> figures;
