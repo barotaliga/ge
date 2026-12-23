@@ -16,6 +16,9 @@ namespace ge::shooterbots {
 
 namespace {
 
+constexpr float kJumpUpSpeed = 270;   // a jump leaves the ground this fast, units a second
+constexpr float kUsualGravity = 800;  // units a second a second
+
 float across_of(Vec3f a, Vec3f b) {
   const float dx = a.x - b.x, dy = a.y - b.y;
   return std::sqrt(dx * dx + dy * dy);
@@ -46,6 +49,15 @@ NavBreakout nav_break_out(const MoveWorld& world, const MoveSettings& move, cons
   }
   out.reached = static_cast<int32_t>(in.size());
   out.unreached = static_cast<int32_t>(off.size());
+  // Under a lighter gravity (e1m8's) a jump up runs on a long way before it is as high as its
+  // landing: from any nearer he flies into its side (the ledge of e1m8's second button, 156 up:
+  // eight jumps from its foot were tried for minutes, and none from across the room).
+  const bool light = move.gravity > 0 && move.gravity < kUsualGravity;
+  const auto too_near = [&](float rise, float d) {
+    const float left = kJumpUpSpeed * kJumpUpSpeed - 2 * move.gravity * (rise - kStepHeight);
+    if (!light || rise <= kStepHeight || left <= 0) return false;
+    return d < (kJumpUpSpeed - std::sqrt(left)) / move.gravity * move.maxspeed;
+  };
   // Each unreached floor's nearest reached one across, within the heights.
   std::vector<Pair> pairs;
   for (const int32_t b : off) {
@@ -85,9 +97,7 @@ NavBreakout nav_break_out(const MoveWorld& world, const MoveSettings& move, cons
   // A flight under a lighter gravity lasts longer (e1m8's, an eighth: a jump over a wall flies
   // five seconds): the proof's time limit grows with it.
   NavSettings proof = g.set;
-  constexpr float kUsualGravity = 800;
-  if (move.gravity > 0 && move.gravity < kUsualGravity)
-    proof.limit_s *= kUsualGravity / move.gravity;
+  if (light) proof.limit_s *= kUsualGravity / move.gravity;
   std::vector<Vec3f> taken;
   // One landing tried (its pair `p`): whether it was (not skipped as near another or not clear).
   const auto attempt = [&](const Pair& p) {
@@ -103,6 +113,11 @@ NavBreakout nav_break_out(const MoveWorld& world, const MoveSettings& move, cons
       const Vec3f top{from.x, from.y, std::max(from.z, to.z) + kStepHeight};
       if (!clear(from, top) || !clear(top, to)) return false;
     }
+    // No room over his head to rise that high (e1m8's halls under the roof its last button stands
+    // on, nearest of all: every try was theirs).
+    if (light && to.z - from.z > kStepHeight &&
+        player_trace(world, from, {from.x, from.y, to.z}).fraction < 1)
+      return false;
     taken.push_back(to);
     out.tried++;
     // Without the room to run up, a hop first: one step and the jump, as off a rim 16 wide along a
@@ -134,34 +149,41 @@ NavBreakout nav_break_out(const MoveWorld& world, const MoveSettings& move, cons
     }
     return true;
   };
+  // Under a lighter gravity from far enough off first, then from the nearest.
+  std::vector<uint8_t> got(g.nodes.size(), 0);
   // The wanted first: each unreached one, from the reached nodes nearest across within the
   // heights, a few tries each.
-  for (const int32_t b : set.wanted) {
-    if (b < 0 || static_cast<size_t>(b) >= g.nodes.size() || reached[static_cast<size_t>(b)])
-      continue;
-    const Vec3f to = g.nodes[static_cast<size_t>(b)].origin;
-    std::vector<Pair> near;
-    for (const int32_t a : in) {
-      const Vec3f from = g.nodes[static_cast<size_t>(a)].origin;
-      const float rise = to.z - from.z;
-      if (rise > set.up || rise < -set.down) continue;
-      const float d = across_of(from, to);
-      if (d <= set.across) near.push_back({d, a, b});
+  for (int far = light ? 1 : 0; far >= 0; far--)
+    for (const int32_t b : set.wanted) {
+      if (b < 0 || static_cast<size_t>(b) >= g.nodes.size() || reached[static_cast<size_t>(b)] ||
+          (light && far == 0 && got[static_cast<size_t>(b)]))
+        continue;
+      const Vec3f to = g.nodes[static_cast<size_t>(b)].origin;
+      std::vector<Pair> near;
+      for (const int32_t a : in) {
+        const Vec3f from = g.nodes[static_cast<size_t>(a)].origin;
+        const float rise = to.z - from.z;
+        if (rise > set.up || rise < -set.down) continue;
+        const float d = across_of(from, to);
+        if (d <= set.across && (far == 0 || !too_near(rise, d))) near.push_back({d, a, b});
+      }
+      std::sort(near.begin(), near.end(), [](const Pair& x, const Pair& y) {
+        return x.d != y.d ? x.d < y.d : x.from < y.from;
+      });
+      int k = 0;
+      for (const Pair& p : near) {
+        if (k >= set.wanted_tries) break;
+        taken.clear();  // its tries from different places, all to the one landing
+        const size_t had = out.links.size();
+        if (!attempt(p)) continue;
+        k++;
+        out.wanted_tried++;
+        if (out.links.size() > had) {
+          got[static_cast<size_t>(b)] = 1;
+          break;
+        }
+      }
     }
-    std::sort(near.begin(), near.end(), [](const Pair& x, const Pair& y) {
-      return x.d != y.d ? x.d < y.d : x.from < y.from;
-    });
-    int k = 0;
-    for (const Pair& p : near) {
-      if (k >= set.wanted_tries) break;
-      taken.clear();  // its tries from different places, all to the one landing
-      const size_t had = out.links.size();
-      if (!attempt(p)) continue;
-      k++;
-      out.wanted_tried++;
-      if (out.links.size() > had) break;
-    }
-  }
   taken.clear();
   for (const Pair& p : pairs) {
     if (out.tried >= set.tries + out.wanted_tried) break;
