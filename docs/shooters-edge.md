@@ -829,7 +829,7 @@ server's frames go on under it). Its pages are Quake's:
 | SETUP | NAME, SHIRT COLOUR (`topcolor`), PANTS COLOUR (`bottomcolor`): the player's user info, sent to the server as it changes |
 | OPTIONS | CUSTOMIZE CONTROLS, GO TO CONSOLE, RESET TO DEFAULTS, SCREEN SIZE, BRIGHTNESS (`gamma`), MOUSE SPEED (`sensitivity`), MUSIC VOLUME, SOUND VOLUME, INVERT MOUSE (`m_invert`), LOOKSPRING, LOOKSTRAFE, VIDEO OPTIONS, SCREENSHOTS, CLASSIC REMIX, RULESET, SERVER SETTINGS |
 | CUSTOMIZE CONTROLS | ATTACK, MOVE FORWARD, MOVE BACK, STEP LEFT, STEP RIGHT, JUMP, WALK / RUN (`+speed`), SIDESTEP (`+strafe`), TURN LEFT, TURN RIGHT, NEXT WEAPON: each the keys bound to it; ENTER, then the key (BACKSPACE clears, ESCAPE leaves it, a third key replaces both) |
-| VIDEO | QUALITY (`r_quality`, 0 to 10; only when classic enhance is built in), HUD (`hud_style`), MENU LOOK (`menu_look`), FULLSCREEN, HELD WEAPON, ARMOR AND HEALTH (`r_item_models`: the game's own or ours) |
+| VIDEO | QUALITY (`r_quality`, 0 to 10; only when classic enhance is built in), HUD (`hud_style`), MENU LOOK (`menu_look`), FULLSCREEN, HELD WEAPON |
 | HELD WEAPON | SHOW WEAPON (`r_viewmodel`), HANDS AND ARMS, HELD (`r_viewmodel_center`), SWAY (`r_viewmodel_sway`), MUZZLE FIRE (`r_muzzleflash_smoke`), SPENT SHELLS (`r_shells`) |
 | HELP | no row: the free episode's end shows it (in the classic look, the pack's help pages) |
 | QUIT | YES (`quit`), NO |
@@ -1236,13 +1236,20 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   players' boxes wait for the next map, and the console names the ones that wait. A dedicated
   server reads its cr_ rules as it starts.
 - **Our own items** (`cr_items se`): Shooter's Edge's weapons, ammunition, armour and health in the
-  places of the game's, in Quake and QuakeWorld (Quake II and Quake III Arena keep their own until
-  theirs land, M126b and M126d), with one game installed. The numbers are one table for every game
-  (`classic/own_arsenal.hpp`); `profiles/own_remix.hpp` says which of the game's places each takes and
-  makes the server's lines, with `arsenal_by_row 1`: the rules then fire every weapon by its row under
-  Quake's own rules too. The server lists the game's own model names, so any client can join; ours
-  draws our models once the server info says `cr_items se`. Where each thing lies and when it comes
-  back stay the game's.
+  places of the game's, in every classic game, with one game installed. The numbers are one table for
+  every game (`classic/own_arsenal.hpp`); `profiles/own_remix.hpp` makes the server's lines. The server
+  lists the game's own model names, so any client can join; ours draws our models once the server info
+  says `cr_items se`. Where each thing lies and when it comes back stay the game's.
+  - Quake and QuakeWorld: all eight weapons are ours, fired by their rows under Quake's own rules too
+    (`arsenal_by_row 1`). A client's weapon prediction is off, since it knows Quake's clocks alone.
+  - Quake II (`sv_wear se`, `q2/server/q2_own_arms.hpp`): the shotgun, the double shotgun for the super
+    shotgun, the grenade launcher and the rocket launcher, with shells and rockets; armour, health and
+    stims. The launcher throws the game's own grenades, which are its hand grenades too.
+  - Quake III Arena (`sv_wear se`, `q3/server/q3_worn_arms.hpp`): the double shotgun for the shotgun, the
+    grenade launcher, the rocket launcher and the lightning gun, with their ammunition; armour and
+    health.
+  - A weapon with none of ours stays the game's own, with its ammunition: one of ours never stands
+    for two.
 - **Another game's items** (`cr_items`: empty the played game's, `q1` Quake's, `q2`
   Quake II's): a game's own maps played with the other game's items, and the HUD that shows them is
   that game's (M18u4). The played game's rules keep their numbers and the map its class names;

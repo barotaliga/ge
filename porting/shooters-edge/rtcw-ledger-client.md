@@ -21,8 +21,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cmd.toggleconsole | toggleconsole | Drops or raises the console | engine | done | engine/console/view.cpp (verify: matched by name) |
 | cmd.messagemode | messagemode | Opens the chat line to say something to everyone | engine | done | engine/console/talk.cpp (verify: matched by name) |
 | cmd.messagemode2 | messagemode2 | Opens the chat line to say something to the own team | engine | done | engine/console/talk.cpp (verify: matched by name) |
-| cmd.messagemode3 | messagemode3 | Opens the chat line addressed to the player under the crosshair (ends at once when nobody is there) | engine | done | rtcw/client/rtcw_talk_words |
-| cmd.messagemode4 | messagemode4 | Opens the chat line addressed to the last player who hurt you | engine | done | rtcw/client/rtcw_talk_words |
+| cmd.messagemode3 | messagemode3 | Opens the chat line addressed to the player under the crosshair (ends at once when nobody is there) | engine | done | classic/target_words, rtcw/client/rtcw_match_screen |
+| cmd.messagemode4 | messagemode4 | Opens the chat line addressed to the last player who hurt you | engine | done | classic/target_words, rtcw/client/rtcw_match_screen |
 | cmd.startlimbomode | startLimboMode | Marks the chat as typed from the limbo (team/class) menu | game | not-taken | no page of the packs runs it: a line typed on the page of sides goes the same way |
 | cmd.stoplimbomode | stopLimboMode | Clears the limbo chat mark | game | not-taken | no page of the packs runs it: a line typed on the page of sides goes the same way |
 | cmd.clear | clear | Empties the console's scrollback | engine | done | engine/console/view.cpp (verify: matched by name) |

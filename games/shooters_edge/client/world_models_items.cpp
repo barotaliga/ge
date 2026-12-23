@@ -1,9 +1,9 @@
-// The window's items of our own (r_item_models, shooters_edge/classic/own_items.hpp): a file on the
+// The window's items of our own (`cr_items se`, shooters_edge/classic/own_items.hpp): a file on the
 // server's list that one of ours stands in for, made a model kind: a morph model a skin (three
 // armours of one file are three of ours), each in its group's one picture.
 //
 // ge:summary The window's armour and health of our own made model kinds in the game's files' places
-// ge:keywords world-models own-items r_item_models own_item_kind vitals pickup worn-picture
+// ge:keywords world-models own-items cr_items own_item_kind vitals pickup worn-picture
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_own_items_test.cpp
 #include "shooters_edge/client/world_models_internal.hpp"

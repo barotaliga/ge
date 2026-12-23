@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_listen_test.cpp
 #include "shooters_edge/q2/client/q2_held.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -96,7 +97,8 @@ view::HandFrame step_q2_held(const server::Q2Server& sq, const PlayerState& p, c
   in.place.stride_s = s.stride_s;
   view::HandFrame f = view::step_hand(s.hand, in, settings, models, v.pose, dt);
   const auto held = static_cast<size_t>(f.weapon);
-  if (held < models.size() && static_cast<int>(held) == w) {
+  // One of ours in the place plays its own fire (own_held.hpp).
+  if (held < models.size() && static_cast<int>(held) == w && !s.hand.is_ours(f.weapon)) {
     int wf = q2_frame(w, hand.frame, static_cast<int>(models[held].frames.size()));
     if (s.recorded_weapon != w) s.recorded = FrameTrack{};
     s.recorded_weapon = w;
@@ -189,6 +191,17 @@ void q2_demo_lit(const DemoState& s, std::span<const ge::viewmodel::HeldModel> m
   const int gun = s.stats[kStatWeapon];
   const bool known = gun > 0 && static_cast<size_t>(gun) < s.models.size();
   lit_beam(known && s.models[static_cast<size_t>(gun)] == server::kSqBeamLit, models, f);
+}
+
+bool q2_demo_fires(int w, int before, int now) {
+  if (w < 0 || w >= server::kSqWeaponCount || now == before) return false;
+  const server::SqWeaponRow& row = server::kSqWeapons[static_cast<size_t>(w)];
+  if (now <= row.last_activate || now > row.last_fire) return false;
+  // Onto the fire frames from outside them, or back to an earlier one: the shot begins at the
+  // first of them.
+  const bool inside = before > row.last_activate && before < now;
+  const int from = inside ? before + 1 : row.last_activate + 1;
+  return std::max(from, row.fire_from) <= std::min(now, row.fire_to);
 }
 
 }  // namespace shooters_edge::client

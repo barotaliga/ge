@@ -133,7 +133,10 @@ void Q3Serve::rules_info_pairs(std::string& info) const {
   serve_pair(info, "g_maxGameClients", std::to_string(set.max_game_clients));
   serve_pair(info, "gamename", "baseq3");
   // Another game's map: a client of ours opens that game's files for it (client/remix.hpp).
-  if (set.remixed) serve_pair(info, "cr_enabled", "1");
+  // Our own things in the items' places: a client of ours draws them so, no other game needed.
+  const bool ours = set.wear != nullptr && set.wear->id == ge::classic::kOwnThings;
+  if (set.remixed || ours) serve_pair(info, "cr_enabled", "1");
+  if (ours) serve_pair(info, "cr_items", std::string(ge::classic::kOwnThings));
   // The match's phase, as every game's server says it.
   serve_pair(info, "status", sv::phase_status(q3_serve_phase(*this)));
 }

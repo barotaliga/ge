@@ -217,6 +217,14 @@ struct Hand {
   // The models are a classic game's own (GameAdapter::held_weapons), authored at the eye: placed
   // by `eye_row`, never on a look's offset.
   bool at_eye = false;
+  // Our own weapons among them (a bit each, by the weapon's index), where `cr_items se` gives a
+  // game some of ours and keeps the rest (client/own_held.hpp): each held on its own look's
+  // offset, playing its own fire, as when the whole set is ours.
+  uint32_t ours = 0;
+  bool is_ours(Weapon w) const {
+    const auto k = static_cast<uint32_t>(w);
+    return !at_eye || (k < 32 && ((ours >> k) & 1u) != 0);
+  }
   // A shot came during the switch: the new weapon is coming up `r_viewmodel_switch_fire` times
   // faster until it is all the way up.
   bool rushed = false;

@@ -232,6 +232,9 @@ struct ClientModule {
   // ... and the lit model it draws in the weapon's place while it burns (HandFrame::lit).
   void (*demo_lit)(const DemoState& s, std::span<const ge::viewmodel::HeldModel> models,
                    view::HandFrame& f) = nullptr;
+  // Whether that weapon fires a shot going from its frame `before` to `now`, for one of ours held
+  // in its place (own_held.hpp), whose fire is its own.
+  bool (*demo_fires)(int weapon, int before, int now) = nullptr;
   // A recording of its format's own things in the frame last read, for the world's drawer of
   // them (world_fx.hpp's FxFrame takes them). They point into `s` and live as long as it stands
   // unchanged. A module with this hook has its match's figures read with the world

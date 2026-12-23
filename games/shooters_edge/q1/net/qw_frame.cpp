@@ -23,6 +23,7 @@
 #include "progs/vm.hpp"
 #include "shooter/client.hpp"
 #include "shooter/team_overlay.hpp"
+#include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q1/defs/q1_team_gear.hpp"
 #include "shooters_edge/q1/net/qw_pov_record.hpp"
@@ -290,7 +291,8 @@ PmType pm_of(const QwServer& s, int slot) {
 }
 
 // A player's weapon as weapon prediction sends it: the clock the server's, the step from the frame.
-ge::classic::WeaponState weapon_state(const sv::RulesWorld& w, int slot, int frame) {
+// `ours`: the server plays with our own weapons (`cr_items se`).
+ge::classic::WeaponState weapon_state(const sv::RulesWorld& w, int slot, int frame, bool ours) {
   const sv::PlayerNumbers& n = w.clients[slot].numbers;
   ge::classic::WeaponState ws;
   ws.known = true;
@@ -306,7 +308,9 @@ ge::classic::WeaponState weapon_state(const sv::RulesWorld& w, int slot, int fra
   // Quake II's weapon whole in the hand (classic remix's `cr_items q2`): Quake II's hand, which
   // Quake's prediction would get wrong, so the drawn state is the server's.
   const auto view = static_cast<size_t>(n.weapon_model);
-  if (view < w.models.size() && shooters_edge::profiles::held_frames(w.models[view]) != nullptr)
+  // Our own weapons too: their clocks and what a shot costs are not Quake's.
+  if (ours ||
+      (view < w.models.size() && shooters_edge::profiles::held_frames(w.models[view]) != nullptr))
     ws.flags = ge::classic::kWeaponFlagsOff;
   return ws;
 }
@@ -349,7 +353,8 @@ PlayerState player_state(const QwServer& s, int about, int to) {
     // tracking him gets the empty byte).
     if (about == to && !s.clients[static_cast<size_t>(to)].spectator &&
         s.clients[static_cast<size_t>(to)].ext.has(ExtFamily::mvd, kMvdWeaponPred))
-      p.weapon = weapon_state(w, about, p.weaponframe);
+      p.weapon = weapon_state(w, about, p.weaponframe,
+                              info_get(s.serverinfo, "cr_items") == ge::classic::kOwnThings);
   }
   p.dead = e.health <= 0;
   p.gib = e.mins.z != -24;

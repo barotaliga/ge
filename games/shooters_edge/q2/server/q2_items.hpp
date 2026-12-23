@@ -92,6 +92,7 @@ struct SqBody {
   // Quake's the axe and the shotgun always, of Quake III Arena's the gauntlet and the machinegun),
   // and the items give that game's.
   SqArsenal worn = SqArsenal::own;
+  bool ours = false;  // our own things in these rules' places (q2_own_arms.hpp), `worn` then own
   double mega_until_drain = 0;  // level time a mega's count-down starts; 0 none
   int selected = 7;  // the selected item as the game's list numbers it (q2_bar.hpp); -1 none
   int cubes = 0;     // in coop, the bits of the power cubes taken (bit n: the level's cube n)

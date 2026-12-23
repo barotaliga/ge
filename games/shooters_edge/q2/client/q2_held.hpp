@@ -29,5 +29,7 @@ int q2_demo_weapon(const DemoState& s);
 // ... and its lit model, sent while the plasma beam burns, drawn in the weapon's place.
 void q2_demo_lit(const DemoState& s, std::span<const ge::viewmodel::HeldModel> models,
                  view::HandFrame& f);
+// Whether weapon `w`'s hand fires a shot on its way from frame `before` to `now`.
+bool q2_demo_fires(int w, int before, int now);
 
 }  // namespace shooters_edge::client

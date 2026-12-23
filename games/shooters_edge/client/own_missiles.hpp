@@ -128,7 +128,9 @@ struct OwnShot {
   // Quake II's: the eye's height over the origin, and the effect bits it flies with.
   float view_height = 0;
   int effects = 0;
-  float speed = 0;  // Quake II's hand grenade: its throw along the view, units/s
+  // Quake II's hand grenade: its throw along the view, units/s; its grenade and its rocket: the
+  // speed the server's arsenal gives them, 0 the game's own.
+  float speed = 0;
 };
 
 struct OwnMissile {

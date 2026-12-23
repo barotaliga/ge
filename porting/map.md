@@ -156,7 +156,7 @@ the row when the file moves.
 | `games/shooters_edge/rtcw/client/rtcw_held.cpp` | `rtcw/RTCW-SP/src/cgame/cg_weapons.c` | CG_ParseWeaponConfig CG_RegisterWeapon CG_WeaponAnimation CG_GetPartFramesFromWeap CG_CalculateWeaponPosition CG_AddPlayerWeapon CG_AddPlayerFoot CG_AddViewWeapon |
 | `games/shooters_edge/rtcw/client/rtcw_loops_heard.cpp` | `rtcw/RTCW-SP/src/client/snd_dma.c`, `src/cgame/cg_ents.c` | how far S_AddLoopSounds lets a loop carry, a speaker's own range in CG_EntityEffects; alike loops summed is ours |
 | `games/shooters_edge/rtcw/client/rtcw_match_loading.cpp` | `rtcw/RTCW-MP/src/ui/ui_main.c`, `RTCW-MP/src/cgame/cg_info.c` | UI_DrawConnectScreen, CG_DrawInformation: the level's picture |
-| `games/shooters_edge/rtcw/client/rtcw_match_screen.cpp` | `rtcw/RTCW-MP/src/cgame/cg_draw.c`, `cg_consolecmds.c` | the crosshair's player, +scores, when scores are asked for |
+| `games/shooters_edge/rtcw/client/rtcw_match_screen.cpp` | `rtcw/RTCW-MP/src/cgame/cg_draw.c`, `cg_consolecmds.c` | the crosshair's player, +scores, when scores are asked for, whom CG_TellTarget_f and CG_TellAttacker_f name |
 | `games/shooters_edge/rtcw/client/rtcw_match_window.cpp` | `rtcw/RTCW-MP/src/cgame/cg_consolecmds.c`, `cg_servercmds.c` | OpenLimboMenu mp_QuickMessage VoiceChat LimboMessage |
 | `games/shooters_edge/rtcw/client/rtcw_music.cpp` | `rtcw/RTCW-SP/src/client/snd_dma.c`, `cgame/cg_main.c`, `cg_servercmds.c` | S_StartBackgroundTrack S_FadeStreamingSound S_FadeAllSounds S_CheckForQueuedMusic CG_StartMusic CG_QueueMusic |
 | `games/shooters_edge/rtcw/client/rtcw_night.cpp` | `rtcw/RTCW-SP/src/renderer/tr_main.c`, `tr_light.c`, `cgame/cg_view.c` | RDF_SNOOPERVIEW: the fog and the figures' ambient |
@@ -165,7 +165,6 @@ the row when the file moves.
 | `games/shooters_edge/rtcw/client/rtcw_play_words.cpp` | `rtcw/RTCW-SP/src/server/sv_ccmds.c` | SV_Map_f SV_LoadGame_f SV_SaveGame's words, as lines for the window's server |
 | `games/shooters_edge/rtcw/client/rtcw_select.cpp` | `rtcw/RTCW-SP/src/cgame/cg_weapons.c`, `cg_ents.c`, `cg_event.c` | CG_NextWeap CG_PrevWeap CG_WeaponBank_f CG_Weapon_f CG_AltWeapon_f CG_LastWeaponUsed_f CG_OutOfAmmoChange CG_FinishWeaponChange CG_DrawWeaponSelect CG_ItemPickup CG_NextItem_f CG_HoldableUsedupChange weapBanks |
 | `games/shooters_edge/rtcw/client/rtcw_sound_scripts.cpp` | `rtcw/RTCW-SP/src/cgame/cg_sound.c` | CG_SoundParseSounds CG_SoundPlaySoundScript CG_SoundPickOldestRandomSound |
-| `games/shooters_edge/rtcw/client/rtcw_talk_words.cpp` | `rtcw/RTCW-MP/src/cgame/cg_consolecmds.c` | CG_TellTarget_f CG_TellAttacker_f, and the chat lines messagemode3 and 4 open |
 | `games/shooters_edge/rtcw/client/rtcw_voices.cpp` | `rtcw/RTCW-MP/src/cgame/cg_servercmds.c` | CG_ParseVoiceChats CG_GetVoiceChat CG_VoiceChatLocal CG_VoiceChat |
 | `games/shooters_edge/rtcw/client/rtcw_zoom.cpp` | `rtcw/RTCW-SP/src/cgame/cg_view.c`, `cg_weapons.c` | CG_Zoom CG_CalcFov CG_ZoomIn_f CG_ZoomOut_f CG_AdjustZoomVal CG_SetSniperZoom CG_ZoomSway zoomTable |
 | `games/shooters_edge/rtcw/defs/rtcw_camera_path.cpp` | `rtcw/RTCW-SP/src/splines/splines.cpp`, `splines.h`, `q_parse.cpp` | idCameraDef idCameraPosition idInterpolatedPosition idSplinePosition idSplineList idCameraFOV idCameraEvent getCameraInfo buildCamera |

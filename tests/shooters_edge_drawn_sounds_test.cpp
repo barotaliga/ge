@@ -1,10 +1,10 @@
 // What only the drawing knows, heard (client/drawn_sounds.hpp): a sound told once plays once; a hum
 // begins, follows its loudness and its place and ends when it is no longer told; the loudest hums
 // have the voices; an entity's loop follows the loudness its server gives it
-// (client/demo_sound.hpp); Quake's thrown fire says how it sounds (client/thrown_fire.hpp).
+// (client/demo_sound.hpp).
 //
-// ge:summary Tests: drawn effects' sounds and hums, loops that follow their loudness, fire's roar
-// ge:keywords test drawn-sounds hum effect-sound loop-loudness hum_fire burning-sound
+// ge:summary Tests: drawn effects' sounds and hums, loops that follow their loudness
+// ge:keywords test drawn-sounds hum effect-sound loop-loudness burning-sound
 // ge:skill audio testing
 #include <algorithm>
 #include <cmath>
@@ -17,7 +17,6 @@
 #include "shooters_edge/client/demo_sound.hpp"
 #include "shooters_edge/client/drawn_sounds.hpp"
 #include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/thrown_fire.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -250,38 +249,4 @@ TEST(a_game_that_asks_for_neither_sounds_as_it_always_did) {
   CHECK(begun > 0.001f);
   e.loop_volume = 204;
   CHECK(near(r.hear(20), begun, 0.05f));
-}
-
-TEST(thrown_fire_roars_from_its_nearest_flame_and_a_burning_body_crackles) {
-  cl::ThrownFire fire;
-  cl::DrawnSounds box;
-  const ge::shooter::Vec3f ear{300, 40, 0};
-  double t = 1;
-  float first = 0;
-  std::vector<cl::DrawnHum> told;
-  for (int i = 0; i < 60; i++, t += 1.0 / 60) {
-    if (i % 6 == 0) cl::tell_fire(fire, 7, {0, 0, 0}, {450, 0, 0}, t, {});
-    cl::step_fire(fire, nullptr, t, {});
-    cl::hum_fire(fire, ear, t, box);
-    told = box.take_hums();
-    if (first == 0 && !told.empty()) first = told[0].volume;
-  }
-  CHECK(told.size() == 1 && first > 0);
-  CHECK_MSG(told[0].volume > 3 * first, "the jet does not swell as it fills");
-  CHECK_MSG(std::abs(told[0].at.x - ear.x) < 60, std::to_string(told[0].at.x));
-  // Let go, it burns out and falls silent.
-  for (int i = 0; i < 120; i++, t += 1.0 / 60) cl::step_fire(fire, nullptr, t, {});
-  cl::hum_fire(fire, ear, t, box);
-  CHECK(box.take_hums().empty());
-  // A body told as it runs is one fire, another beside the wall another; both end with the telling.
-  for (int i = 0; i < 6; i++, t += 0.1) {
-    cl::tell_burning(fire, {static_cast<float>(i) * 30, 0, 0}, t);
-    cl::tell_burning(fire, {0, 600, 0}, t);
-    cl::hum_fire(fire, ear, t, box);
-    told = box.take_hums();
-    CHECK(told.size() == 2 && told[0].id != told[1].id);
-  }
-  CHECK(told[0].at.x == 150 && told[0].volume > 0.5f);
-  cl::hum_fire(fire, ear, t + 1, box);
-  CHECK(box.take_hums().empty() && fire.burning.empty());
 }

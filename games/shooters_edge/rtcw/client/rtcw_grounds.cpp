@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdlib>
+#include <string>
 #include <utility>
 
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
@@ -41,14 +43,17 @@ bool reads(const gc::RtcwPlayerState& ps) {
 }  // namespace
 
 std::vector<RtcwGroundBrush> rtcw_map_grounds(const br::Map& map) {
-  constexpr int32_t kTells = 0x40000000;
   std::vector<RtcwGroundBrush> out;
-  for (size_t m = 1; m < map.models.size(); ++m) {
-    const br::Model& part = map.models[m];
-    for (size_t n = 0; n < part.brush_count; ++n) {
-      const br::Brush& brush = map.brushes[part.first_brush + n];
-      if ((brush.contents & kTells) == 0 || brush.sides == 0) continue;
-      RtcwGroundBrush b{.model = static_cast<int32_t>(m), .sides = {}};
+  for (const br::Entity& e : map.entities) {
+    if (e.get("classname") != "trigger_objective_info") continue;
+    const std::string& part = e.get("model");
+    const int m = part.starts_with('*') ? std::atoi(part.c_str() + 1) : 0;
+    if (m < 1 || size_t(m) >= map.models.size()) continue;
+    const br::Model& model = map.models[size_t(m)];
+    for (size_t n = 0; n < model.brush_count; ++n) {
+      const br::Brush& brush = map.brushes[model.first_brush + n];
+      if (brush.contents == 0 || brush.sides == 0) continue;
+      RtcwGroundBrush b{.model = m, .sides = {}};
       for (size_t s = 0; s < brush.sides; ++s)
         b.sides.push_back(map.planes[map.brush_sides[brush.first_side + s].plane]);
       out.push_back(std::move(b));

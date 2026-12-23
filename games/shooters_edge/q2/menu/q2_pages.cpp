@@ -84,8 +84,9 @@ constexpr Choice kHand[] = {{"right", "0"}, {"left", "1"}, {"center", "2"}};
 // The competition rulesets (shooters_edge/classic/rulesets.hpp's Quake II book, in its order).
 constexpr Choice kRulesets[] = {{"none", "default"}, {"duel", "duel"}};
 // Whose a part of classic remix is (client/remix.hpp's cr_ settings).
-constexpr Choice kItemModels[] = {{"classic", "classic"}, {"vitals", "vitals"}};
 constexpr Choice kRemixWhose[] = {{"own", ""}, {"Quake", "q1"}, {"Quake II", "q2"}};
+constexpr Choice kRemixItems[] = {
+    {"own", ""}, {"Quake", "q1"}, {"Quake II", "q2"}, {"Shooter's Edge", "se"}};
 // Whose the movement or the crosshair is: every game's is offered (a body needs none of its game's
 // content; a crosshair is a picture alone).
 constexpr Choice kRemixMoves[] = {
@@ -418,7 +419,6 @@ constexpr Entry kQ2[] = {
     spin("morevideo", "r_texturemode", "texture filter", kFilter),
     spin("morevideo", "r_anisotropy", "anisotropic filter", kAniso),
     spin("morevideo", "intensity", "texture intensity", kIntensity),
-    spin("morevideo", "r_item_models", "armor and health", kItemModels),
     opens("morevideo", "weapon", "HELD WEAPON", "weapon", "r_viewmodel"),
     back("morevideo"),
 
@@ -501,7 +501,7 @@ constexpr Entry kQ2[] = {
     {.page = "game", .id = "quit", .text = "quit", .line = "quit", .needs = "quit"},
     spin("remix", "cr_enabled", "remix", kRemixOnOff),
     spin("remix", "cr_expansions", "mission packs", kRemixOnOff),
-    spin("remix", "cr_items", "items", kRemixWhose),
+    spin("remix", "cr_items", "items", kRemixItems),
     spin("remix", "cr_monsters", "monsters", kRemixWhose),
     spin("remix", "cr_player", "player figures", kRemixWhose),
     spin("remix", "cr_player_collision", "player boxes", kRemixMoves),

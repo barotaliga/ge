@@ -622,18 +622,6 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                       "a battle-worn warrior in plate, in each player's shirt and pants colours"},
            &picture.player_model),
       "classic");
-  ge::classic::classic_mode(
-      bind(cv,
-           {.name = "r_item_models",
-            .flags = gc::kArchive,
-            .help = "The models armour and health are drawn as where they lie, in every game.",
-            .kind = gc::CvarKind::text,
-            .values = "classic: the game's own (the default); vitals: worn steel, leather and "
-                      "ember-lit glass, made for Shooter's Edge. What a pickup gives stays the "
-                      "game's",
-            .related = "r_player_model"},
-           &picture.item_models),
-      "classic");
   bind(cv,
        {.name = "r_skyname",
         .flags = gc::kArchive,
