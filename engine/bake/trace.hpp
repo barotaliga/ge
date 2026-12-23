@@ -47,6 +47,8 @@ struct Hit {
   bool hit() const { return tri != 0xffffffffu; }
 };
 
+// Over the triangles that stop light (Scene::stops); a hit names its triangle by the scene's
+// number.
 Bvh build_bvh(const Scene& scene);
 // The nearest triangle along `ray` within (t_min, t_max).
 Hit closest_hit(const Bvh& bvh, const Ray& ray);
