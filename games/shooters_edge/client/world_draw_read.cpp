@@ -353,7 +353,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     r->materials =
         read_things_materials(files, map.name, picture.q3fx.flame_pace, material_look, game);
   // The 3D-card renderers' own mips beside the map's, for the classic look under `vid_ref gl`
-  // alone: a second set of every texture, asked for again by `world_stale` and `look_stale`.
+  // alone: a second set of every texture, asked for again by `world_reads_differ`.
   {
     const ge::classic::content::Profile* from =
         map.from_game.empty() ? nullptr : ge::classic::content::find_profile(map.from_game);

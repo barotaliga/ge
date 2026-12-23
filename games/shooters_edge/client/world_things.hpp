@@ -114,7 +114,7 @@ struct ThingsFrame {
   // Who is burning (r_burning, burning.hpp) as the last frame left them; null: no one.
   const Burning* burning = nullptr;
   // The world was read for the classic picture: it draws that until it is read again, whatever
-  // look `picture` names now (world_draw.cpp's look_stale), and so do the things.
+  // look `picture` names now (reload_watch.hpp), and so do the things.
   bool classic = false;
 };
 

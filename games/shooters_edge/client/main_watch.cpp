@@ -365,7 +365,8 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   if (paced && bench_map && hearing.heard() != remix.heard)
     hearing.level(ds, level_files, &bench_map->bsp.map, remix.heard, remix.heard_theirs());
   // A client recording's model list may grow after its level started: the world made again
-  // (and `r_reload`'s, read from the files again).
+  // (and `r_reload`'s and a typed `sky`'s, read from the files again).
+  if (bench_map && std::exchange(render_words.sky_asked, false)) render_words.reload_asked = true;
   const bool remade = bench_map && (cl::remake_asked(playback, render_words.reload_asked) ||
                                     cl::figures_due(world.get(), demo_load, ds, paced));
   if (bench_map && (ds.models.size() > bench_models || remade)) {
@@ -574,6 +575,11 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
       surface.present();  // a timedemo's shown frame: unpaced, untimed
     }
   }
+  if (const int asked = std::exchange(render_words.refresh_asked, 0); asked > 0 && paced)
+    console.print(
+        cl::refresh_line(cl::time_refresh(*device, *world, view, bench_fx, cl::kTimeRefreshFrames,
+                                          asked == 2, w, h, acquire_frame, present_frame),
+                         cl::kTimeRefreshFrames));
   if (paced) {  // playback: every frame shown, nothing timed
     if (demo_world && t - demo_level_t >= kDemoSettle) {
       demo_shown = true;

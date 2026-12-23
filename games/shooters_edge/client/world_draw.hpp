@@ -43,6 +43,7 @@
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/reload_watch.hpp"
 #include "shooters_edge/client/room_ear.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/client/view_behind.hpp"
@@ -159,16 +160,10 @@ void hear_liquids(WorldDraw& w, ge::audio::Synth& synth, float volume);
 // With `on` the level is seen from above (the live map's fly-down, engine/overview/fly.hpp): the
 // ceilings and the sky faces over the rooms left out so the floors show, every leaf drawn.
 void from_above(WorldDraw& w, bool on);
-// Whether a setting read only when the world is made changed since it was made
-// (`r_textures_upscale`, `r_models_upscale`, `r_rebake`, `r_bloom`, `r_bloom_strength`): the window
-// makes it again (the menu closed).
-bool world_stale(const WorldDraw& w);
-// Whether a Quake III map's world was read for the other look than the picture now asks for
-// (`r_quality` taken across 0 in the console, under a recording or a match joined as much as on
-// the window's own server), or any world without the 3D-card look's own textures now asks for that
-// look (look.hpp's `read_for_gl`): true asks the window to make it again, as `r_reload` does. Never
-// with no world, and not while a load is under way (`loading`), so one crossing asks once.
-bool look_stale(const WorldDraw* w, bool loading, bool loading_too = false);
+// Whether the window makes `w` again now, as `r_reload` does, because a setting read only when a
+// world is made changed since it was (reload_watch.hpp: once, when the settings stand still). Asked
+// each frame wherever a world is drawn; never with no world, nor while one loads (`busy`).
+bool world_reload_due(ReloadWatch& watch, const WorldDraw* w, bool busy, bool typing, double t);
 // Whether the last frame drew a figure in another's look, its own not being among those the
 // world was read with (`ModelLoad::figures`: a player who joined since, or changed figure). The
 // window makes the world again with the match's figures when the moment suits (the viewer down,
