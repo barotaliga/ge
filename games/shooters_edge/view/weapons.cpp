@@ -13,6 +13,7 @@
 
 #include "assets/gltf.hpp"
 #include "core/math.hpp"
+#include "shooters_edge/view/skins.hpp"
 
 namespace shooters_edge::view {
 
@@ -38,6 +39,22 @@ constexpr std::string_view kGrenadeFire =
 constexpr std::string_view kRocketFire =
     "life=0.048,length=0.7,width=0.24,heat=2600,glow=0.14,flash=0.3,sparks=8,light_range=6,"
     "smoke.smoke=0.4";
+constexpr std::string_view kPistolFire =
+    "life=0.04,length=0.30,width=0.16,heat=2500,glow=0.16,fray=0.35,flash=0.22,sparks=4,"
+    "light_range=4,smoke.smoke=0.22,smoke_speed=1.5";
+constexpr std::string_view kMachineGunFire =
+    "life=0.035,length=0.34,width=0.17,heat=2600,glow=0.15,flash=0.22,prongs=4,sparks=3,"
+    "light_range=4,smoke.smoke=0.12,smoke_speed=1.5";
+constexpr std::string_view kMinigunFire =
+    "life=0.035,length=0.42,width=0.24,heat=2600,glow=0.16,flash=0.26,prongs=6,sparks=4,"
+    "light_range=4.5,smoke.smoke=0.12,smoke_speed=1.5";
+// The two that throw plasma: no powder burns in them, the ball itself is what lights the muzzle.
+constexpr std::string_view kPlasmaFire =
+    "length=0.03,width=0.03,glow=0,flash=0,sparks=0,light_range=0,smoke.smoke=0.05,"
+    "smoke_speed=1.5";
+constexpr std::string_view kRoomClearerFire =
+    "length=0.03,width=0.03,glow=0,flash=0,sparks=0,light_range=0,smoke.smoke=0.14,"
+    "smoke_speed=1.5";
 // The railgun: nothing burns in it, its rail is its flash.
 constexpr std::string_view kRailgunFire =
     "length=0.03,width=0.03,glow=0,flash=0,sparks=0,light_range=0,smoke.smoke=0.16,"
@@ -85,13 +102,26 @@ constexpr WeaponLook kQ2Looks[] = {
 std::span<const WeaponLook> weapon_looks() { return kLooks; }
 
 // clang-format off
-constexpr WeaponLook kSpareLooks[] = {
-    {"minigun",           0.44, {0.10, -0.13, 0.08}, 0.25, 0.1, 0.06, {1.0f, 0.66f, 0.32f}, 0.2f, 4.0f, Weapon::nailgun, false, "muzzle.nailgun", kNailgunFire},
-    {"railgun",           0.52, {0.09, -0.12, 0.09}, 0.35, 0.1, 0.06, {1.0f, 0.66f, 0.32f}, 0.25f, 5.0f, Weapon::heavy_nailgun, false, "muzzle.nailgun", kRailgunFire},
+constexpr WeaponLook kMoreLooks[] = {
+    {"pistol",            0.30, {0.09, -0.11, 0.16}, 0.7, 0.3, 0.08, {1.0f, 0.78f, 0.42f}, 0.25f, 4.5f, Weapon::shotgun, false, "muzzle.nailgun", kPistolFire},
+    {"machine_gun",       0.52, {0.09, -0.13, 0.08}, 0.3, 0.1, 0.05, {1.0f, 0.70f, 0.35f}, 0.22f, 4.0f, Weapon::nailgun, false, "muzzle.nailgun", kMachineGunFire},
+    {"minigun",           0.44, {0.10, -0.14, 0.08}, 0.25, 0.1, 0.06, {1.0f, 0.70f, 0.35f}, 0.27f, 4.5f, Weapon::nailgun, false, "muzzle.nailgun", kMinigunFire},
+    {"plasma_rifle",      0.46, {0.10, -0.13, 0.08}, 0.2, 0.1, 0.06, {0.45f, 0.70f, 1.0f}, 0.25f, 4.5f, Weapon::nailgun, false, "muzzle.nailgun", kPlasmaFire},
+    {"railgun",           0.66, {0.09, -0.12, 0.09}, 1.4, 1.5, 0.2, {0.62f, 0.76f, 1.0f}, 0.45f, 6.0f, Weapon::heavy_nailgun, false, "muzzle.nailgun", kRailgunFire},
+    {"room_clearer",      0.42, {0.10, -0.14, 0.09}, 1.8, 1.2, 0.3, {0.45f, 0.70f, 1.0f}, 0.7f, 8.0f, Weapon::rocket_launcher, false, "muzzle.rocket", kRoomClearerFire},
+    {"hand_grenade",      0.24, {0.12, -0.12, 0.20}, 0.5, 0.9, 0.0, {0, 0, 0}, 0.0f, 0.0f, Weapon::grenade_launcher, false, "", ""},
+    {"power_saw",         0.44, {0.10, -0.13, 0.10}, 0.15, 0.1, 0.0, {0, 0, 0}, 0.0f, 0.0f, Weapon::melee, false, "", ""},
 };
 // clang-format on
 
-std::span<const WeaponLook> spare_looks() { return kSpareLooks; }
+std::span<const WeaponLook> more_looks() { return kMoreLooks; }
+
+const WeaponLook* look_named(std::string_view name) {
+  for (std::span<const WeaponLook> looks : {weapon_looks(), more_looks()})
+    for (const WeaponLook& look : looks)
+      if (look.name == name) return &look;
+  return nullptr;
+}
 
 const WeaponLook& q2_weapon_look(int w) {
   return kQ2Looks[w >= 0 && w < static_cast<int>(std::size(kQ2Looks)) ? w : 0];
@@ -241,15 +271,23 @@ bool load_weapon_model(const std::string& path, const WeaponLook& look, vm::Held
 
 bool load_weapon_models(const std::string& dir, std::vector<vm::HeldModel>& out,
                         std::string* error) {
+  const WeaponLook* looks[kWeapons];
+  for (size_t i = 0; i < std::size(looks); ++i) looks[i] = &kLooks[i];
+  return load_weapon_models(dir, looks, out, error);
+}
+
+bool load_weapon_models(const std::string& dir, std::span<const WeaponLook* const> looks,
+                        std::vector<vm::HeldModel>& out, std::string* error) {
   out.clear();
-  for (const WeaponLook& look : kLooks) {
+  for (const WeaponLook* look : looks) {
     vm::HeldModel m;
-    if (!load_weapon_model(weapon_model_path(dir, look), look, m, error)) {
+    if (!load_weapon_model(weapon_model_path(dir, *look), *look, m, error)) {
       *error += " (the game could not find its view models)";
       return false;
     }
     out.push_back(std::move(m));
   }
+  fit_skins(out);
   return true;
 }
 

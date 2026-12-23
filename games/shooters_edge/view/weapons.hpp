@@ -7,9 +7,10 @@
 //   1 to 8), named by what they do in the game: the melee weapon, the shotgun, the double shotgun,
 //   the nailgun, the heavy nailgun, the grenade launcher, the rocket launcher and the beam gun.
 //   Their LOOKS are named by their models: the axe, the shotgun, the double shotgun, the nailgun,
-//   the heavy nailgun, the grenade launcher, the rocket launcher and the lightning gun. The SPARE
-//   looks are built weapons no slot holds (the minigun and the railgun, which wait for the games
-//   that have such guns): builders and the staging lab read them, a game does not.
+//   the heavy nailgun, the grenade launcher, the rocket launcher and the lightning gun. MORE looks
+//   are the arsenal's other eight, for the games with such weapons in their slots (Quake II, Quake
+//   III Arena): the pistol, the machine gun, the minigun, the plasma rifle, the railgun, the room
+//   clearer, the hand grenade and the power saw. `look_named` finds any of the sixteen.
 // - THE MOUNT (`WeaponLook`): a dropped-in model points along -z once in the engine's frame at any
 //   scale, so it is turned muzzle forward and scaled to its own held LENGTH (m),
 //   gripped low and a third of the way from the back, and sat at its own OFFSET from the eye
@@ -117,7 +118,9 @@ inline constexpr Weapon kPackKinds[] = {Weapon::beam_gun,         Weapon::melee,
                                         Weapon::rocket_launcher,  Weapon::beam_gun};
 
 std::span<const WeaponLook> weapon_looks();
-std::span<const WeaponLook> spare_looks();
+std::span<const WeaponLook> more_looks();
+// The look of that name among the sixteen, or null.
+const WeaponLook* look_named(std::string_view name);
 // Its kick, refire and shot's light; a pack's weapon (past the eight) its kind's (kPackKinds).
 const WeaponLook& weapon_look(Weapon w);
 // Quake II's weapon `w` (its rules' weapon order): its kick and its shot's light.
@@ -146,6 +149,10 @@ bool load_weapon_model(const std::string& path, const WeaponLook& look, vm::Held
 // muzzle found. False with the reason in `error` when one is missing or does not load.
 bool load_weapon_models(const std::string& dir, std::vector<vm::HeldModel>& out,
                         std::string* error);
+// The weapons of these looks instead, in their order (a game whose weapons are more than the
+// eight, or others), their skins drawn as small as the set needs (skins.hpp).
+bool load_weapon_models(const std::string& dir, std::span<const WeaponLook* const> looks,
+                        std::vector<vm::HeldModel>& out, std::string* error);
 
 // The game's placement row, before a weapon's offset and the player's cvars.
 vm::PlaceRow weapon_row();

@@ -439,9 +439,10 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
                                   next_shot    ? sh::Vec3f{0, 0, 0}
                                   : len > 0.5f ? sh::Vec3f{d.x / len, d.y / len, d.z / len}
                                                : was_dir,
-                                  !m.rocket && !m.bolt && !m.bfg, m.grenade};
+                                  !m.rocket && !m.bolt && !m.bfg, m.grenade, m.plasma};
     } else {
-      s.flights_next[m.entity] = {m.origin, {0, 0, 0}, !m.rocket && !m.bolt && !m.bfg, m.grenade};
+      s.flights_next[m.entity] = {
+          m.origin, {0, 0, 0}, !m.rocket && !m.bolt && !m.bfg, m.grenade, m.plasma};
     }
     double to[3];
     put(at, to);

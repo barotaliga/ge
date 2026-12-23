@@ -714,22 +714,29 @@ void begin_own_shots(const FxScene& l, FxState& s) {
 }
 
 bool load_held_fire(HeldFire& f, std::string* error, std::span<const std::string_view> at_eye) {
+  if (at_eye.empty()) {
+    std::vector<const view::WeaponLook*> eight;
+    for (const view::WeaponLook& look : view::weapon_looks()) eight.push_back(&look);
+    return load_held_fire(f, error, eight);
+  }
   std::vector<fx::FireRow> rows;
   f.ejects.clear();
-  if (!at_eye.empty()) {
-    for (const std::string_view name : at_eye) f.ejects.push_back(held_ejection(name));
-  } else {
-    for (int w = 0; w < view::kWeapons; ++w) f.ejects.push_back(own_set_ejection(w));
+  for (const std::string_view name : at_eye) {
+    f.ejects.push_back(held_ejection(name));
+    const ge::classic::ClassicFire* c = ge::classic::classic_fire_of(name);
+    rows.push_back(c != nullptr ? fx::FireRow{c->muzzle, c->knobs} : fx::FireRow{});
   }
-  if (!at_eye.empty()) {
-    for (const std::string_view name : at_eye) {
-      const ge::classic::ClassicFire* c = ge::classic::classic_fire_of(name);
-      rows.push_back(c != nullptr ? fx::FireRow{c->muzzle, c->knobs} : fx::FireRow{});
-    }
-    return fx::fire_looks(rows, 1.0, f.looks, error);
+  return fx::fire_looks(rows, 1.0, f.looks, error);
+}
+
+bool load_held_fire(HeldFire& f, std::string* error,
+                    std::span<const view::WeaponLook* const> looks) {
+  std::vector<fx::FireRow> rows;
+  f.ejects.clear();
+  for (const view::WeaponLook* look : looks) {
+    f.ejects.push_back(own_ejection(look->name));
+    rows.push_back({look->muzzle, look->muzzle_knobs});
   }
-  for (const view::WeaponLook& look : view::weapon_looks())
-    rows.push_back({look.muzzle, look.muzzle_knobs});
   return fx::fire_looks(rows, view::kBuiltScale, f.looks, error);
 }
 

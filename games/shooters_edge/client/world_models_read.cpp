@@ -591,8 +591,9 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
   };
   // Our own weapons and boxes (cr_items se) the same way, before the figure's: what a player
   // carries goes into the hands of the figure drawn for him, ours or the game's.
-  uint32_t weapon_picture = ModelKind::kNone;
-  const auto own_weapon = [&](const std::string& path, OpenedModel& out) {
+  std::vector<uint32_t> weapon_pictures(
+      load.own_weapons != nullptr ? load.own_weapons->sheets.size() : 0, ModelKind::kNone);
+  const auto own_weapon = [&](const std::string& path, OpenedModel& out, size_t& sheet) {
     if (load.own_weapons == nullptr || own_player != kPlayerModel) return false;
     out = {};
     out.form = ModelForm::morph;
@@ -603,7 +604,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
           if (!read_figure()) return {};
           return {&*figure, &parts};
         },
-        out.morph);
+        out.morph, sheet);
   };
   std::vector<uint32_t> item_pictures;  // our own items' pictures, each listed when first worn
   // The game's materials, read the first time a name is one (a glow shot's).
@@ -637,8 +638,9 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
     OpenedModel& read_now = *fresh;
     const OpenedModel* kept = nullptr;
     std::string error;
-    const bool item = own_weapon(name, read_now);  // one of our own weapons or boxes
-    bool wears_own = item;                         // our own figure's picture, or the items'
+    size_t sheet = 0;
+    const bool item = own_weapon(name, read_now, sheet);  // one of our own weapons or boxes
+    bool wears_own = item;                                // our own figure's picture, or the items'
     const bool from_own = item || own_stand_in(name, read_now, wears_own);
     // What the memo keeps it by: the game's own and each figure's stand-in apart; a weapon carried
     // by the figure that carries it.
@@ -708,7 +710,8 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       }
       if (name.size() > 1 && name[0] == '#') k.carried = name.substr(1);
       if (wears_own) {
-        uint32_t& picture = item ? weapon_picture : own_picture;
+        uint32_t& picture = item ? weapon_pictures[sheet] : own_picture;
+        const ge::classic::OwnSheet* made_of = item ? &load.own_weapons->sheets[sheet] : nullptr;
         if (picture == ModelKind::kNone) {
           picture = uint32_t(morphs.size());
           const auto list = [&](const ge::assets::Image& image, const std::vector<uint8_t>& marks) {
@@ -719,7 +722,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
             skin.marks = marks;
           };
           if (item) {
-            const ge::classic::OwnWeapons& made = *load.own_weapons;
+            const ge::classic::OwnSheet& made = *made_of;
             list(made.picture.whole.image, made.picture.whole.marks);
             gr::MorphSkin& skin = morphs.back().skin;
             skin.normal = made.normal;
@@ -731,12 +734,12 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
           } else
             list(load.own_figure->picture, load.own_figure->marks);
           for (const ge::classic::OwnPicture& p :
-               item ? load.own_weapons->picture.smaller : load.own_figure->smaller)
+               item ? made_of->picture.smaller : load.own_figure->smaller)
             list(p.image, p.marks);
         }
         k.worn = picture;
         k.worn_material = morphs[picture].skin.has_material();
-        k.worn_texels_m = item ? load.own_weapons->texels_a_metre : load.own_figure->texels_a_metre;
+        k.worn_texels_m = item ? made_of->texels_a_metre : load.own_figure->texels_a_metre;
       }
       k.first = uint32_t(morphs.size());
       k.frames = models::frame_groups(model);

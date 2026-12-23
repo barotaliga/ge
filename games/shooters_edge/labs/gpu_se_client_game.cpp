@@ -468,6 +468,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       weapons = own_held.models;
       held.hand.at_eye = own_held.ours != 0;
       held.hand.ours = own_held.ours;
+      held.hand.looks = own_held.looks;
     }
   } else if (warp && !shooters_edge::view::load_weapon_models(lab.arg("models"), weapons, &error)) {
     lab.note("no weapon is drawn: " + error);
@@ -872,9 +873,9 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       cl::HeldFire held_fire;
       if (fire_film > 0 && in_hand && (held.hand.at_eye || !own_held.models.empty())) {
         std::string fire_error;
-        if (!cl::load_held_fire(held_fire, &fire_error,
-                                held.hand.at_eye ? draw_game.game->held_weapons
-                                                 : std::span<const std::string_view>()))
+        if (!own_held.models.empty())
+          held_fire = own_held.fire;
+        else if (!cl::load_held_fire(held_fire, &fire_error, draw_game.game->held_weapons))
           lab.note("no muzzle fire in the shot's film: " + fire_error);
       }
       sh::MoveCmd cmd;

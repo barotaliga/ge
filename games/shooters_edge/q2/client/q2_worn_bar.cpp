@@ -20,6 +20,7 @@
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
+#include "shooters_edge/q2/server/q2_own_arms.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::client {
@@ -231,7 +232,7 @@ hud::Status worn_status(const server::Q2Server& sq, double t) {
     s.keyed.ammo[static_cast<size_t>(k) + 1] = have;
     if (!server::sq_holds(b, k)) continue;
     s.keyed.carried |= 1u << (k + 1);
-    if (have < 0 || have >= r.per_shot) s.keyed.ready |= 1u << (k + 1);
+    if (have < 0 || have >= server::sq_own_cost(k, b.ours)) s.keyed.ready |= 1u << (k + 1);
   }
   const double now = sq.level_time;
   const auto left = [now](double until) { return until > now ? until - now : 0.0; };

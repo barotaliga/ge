@@ -92,7 +92,21 @@ bool wall_ahead(const FxHit& h, const FxState& s, sh::Vec3f* at) {
   return false;
 }
 
-// The blaster's bolt and the BFG's burst where they land.
+// Whether a ball of plasma (our plasma rifle's) is what landed here: one was in flight toward it.
+bool plasma_landed(const FxHit& h, const FxState& s) {
+  constexpr float kMissU = 24, kLagU = 400;  // off its line, and as far on as it was last drawn
+  for (const auto* flights : {&s.flights, &s.flights_was})
+    for (const auto& [id, f] : *flights) {
+      if (!f.plasma) continue;
+      const sh::Vec3f d = h.e.at - f.at;
+      const float along = sh::dot(d, f.dir);
+      if (along > -kMissU && along < kLagU && sh::length(sh::mad(d, -along, f.dir)) < kMissU)
+        return true;
+    }
+  return false;
+}
+
+// The blaster's bolt, our plasma's ball and the BFG's burst where they land.
 bool named(const FxHit& h, FxState& s, double t, FxFrame& out) {
   const Effect& e = h.e;
   const double* p = h.p;
@@ -105,7 +119,8 @@ bool named(const FxHit& h, FxState& s, double t, FxFrame& out) {
   if (e.name == "te_blaster" || e.name == "te_blaster2") {
     // On a wall: its scald, glowing as it cools; the green bolt's in its own colour.
     static const ge::render::StrikeRound* const kBolt = ge::render::strike_round("round.bolt");
-    ge::render::StrikeRound round = *kBolt;
+    static const ge::render::StrikeRound* const kBall = ge::render::strike_round("round.plasma");
+    ge::render::StrikeRound round = plasma_landed(h, s) ? *kBall : *kBolt;
     if (e.name == "te_blaster2")
       for (int k = 0; k < 3; ++k) round.glow[k] = kGreenBolt[k];
     burn_wall(h, s, round, t, out);

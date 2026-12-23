@@ -225,6 +225,9 @@ struct Hand {
     const auto k = static_cast<uint32_t>(w);
     return !at_eye || (k < 32 && ((ours >> k) & 1u) != 0);
   }
+  // The looks ours are held by, where a game's weapons are not our first eight in their order
+  // (Quake II's, Quake III Arena's): one a weapon, by its index. Empty: `weapon_look`'s.
+  std::span<const WeaponLook* const> looks;
   // A shot came during the switch: the new weapon is coming up `r_viewmodel_switch_fire` times
   // faster until it is all the way up.
   bool rushed = false;

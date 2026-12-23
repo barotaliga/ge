@@ -34,7 +34,8 @@ def bend(out):
 def tray(kit, s):
     """The tray, built along Y and turned to run out to the left (-X), open over its rounds."""
     left = (0, 0, math.pi / 2)
-    steps = [0.030 + i * 0.030 for i in range(7)]
+    n = 3 if kit.light else 6
+    steps = [0.030 + i * 0.180 / n for i in range(n + 1)]
     z = TRAY[1]
     s.hull("tray", [(d, bend(d), z - 0.0080, 0.0330, 0.0040, 0.002) for d in steps], s.dark, bevel=0.0012,
            rot=left)
@@ -67,7 +68,7 @@ def parts(kit):
                         sides=12)
     # The barrel: its jacket, two rows of slits down each side, the ring where it was mended.
     s.block("jacket", 0.176, 0.452, BORE_Z, 0.0255, 0.0255, s.iron, cut=0.0140, nose=0.004, tail=0.004)
-    s.slits("vent", 0.268, 0.0240, 7, BORE_Z, 0.0255, height=0.024, width=0.0110)
+    s.slits("vent", 0.268, *((0.0360, 5) if kit.light else (0.0240, 7)), BORE_Z, 0.0255, height=0.024, width=0.0110)
     if not kit.light:
         for i in range(7):  # and along the top, where the eye behind it looks
             kit.box("vent_top%d" % i, (0.0150, 0.0110, 0.0016), (0, 0.268 + i * 0.024, BORE_Z + 0.0255),

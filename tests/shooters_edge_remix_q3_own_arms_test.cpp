@@ -138,18 +138,23 @@ bool take(gc::Q3PlayerState& ps, const char* name) {
 
 }  // namespace
 
-// Each of the four slots holds the one of ours named for it, by our row; every other slot is empty,
-// so the game's own weapon is played there and none of ours stands in for two.
-TEST(four_slots_hold_one_of_ours_each) {
+// Each of the nine slots holds the one of ours named for it, by our row, and none of ours stands in
+// for two; past them (the grapple, Team Arena's guns) the game's own weapon is played.
+TEST(each_slot_holds_one_of_ours) {
   const sv::Q3Wear* wear = sv::q3_wear("se");
   CHECK(wear != nullptr);
-  CHECK(wear->by_row && wear->hits == &sh::kQ3Hits && !wear->clock.swings);
+  CHECK(wear->by_row && wear->hits == &sh::kQ3Hits && wear->clock.swings);
   CHECK(wear->items == &gc::kQ3WornOwn);
   struct Slot {
     int weapon;
     std::string_view ours;
   };
-  const Slot slots[] = {{gc::kQ3Shotgun, "double_shotgun"},
+  const Slot slots[] = {{gc::kQ3Gauntlet, "power_saw"},
+                        {gc::kQ3MachineGun, "machine_gun"},
+                        {gc::kQ3Railgun, "railgun"},
+                        {gc::kQ3PlasmaGun, "plasma_rifle"},
+                        {gc::kQ3Bfg, "room_clearer"},
+                        {gc::kQ3Shotgun, "double_shotgun"},
                         {gc::kQ3GrenadeLauncher, "grenade_launcher"},
                         {gc::kQ3RocketLauncher, "rocket_launcher"},
                         {gc::kQ3LightningGun, "lightning_gun"}};
@@ -158,7 +163,7 @@ TEST(four_slots_hold_one_of_ours_each) {
     CHECK((wear->arm[w] != nullptr) == !wear->own[w].empty());
     filled += wear->arm[w] != nullptr;
   }
-  CHECK(filled == 4);
+  CHECK(filled == 9);
   for (const Slot& s : slots) {
     CHECK_MSG(wear->own[s.weapon] == s.ours, std::string(s.ours));
     const gc::OwnArm& arm = *gc::own_arm(s.ours);
@@ -190,6 +195,8 @@ TEST(our_shots_land_our_damage) {
             std::to_string(rocket));
   d.at[1] = {-250 + 48, -250, 24};
   const gc::OwnArm& gun = *gc::own_arm("double_shotgun");
+  const int32_t cut = d.one_shot(gc::kQ3Gauntlet);
+  CHECK_MSG(cut == static_cast<int32_t>(gc::own_arm("power_saw")->damage), std::to_string(cut));
   const int32_t both = d.one_shot(gc::kQ3Shotgun);
   CHECK_MSG(both == static_cast<int32_t>(gun.damage) * gun.count, std::to_string(both));
   d.at[1] = {-50, -250, 24};
@@ -197,6 +204,17 @@ TEST(our_shots_land_our_damage) {
   CHECK_MSG(bolt == static_cast<int32_t>(gc::own_arm("lightning_gun")->damage),
             std::to_string(bolt));
   CHECK(d.anna().ammo[gc::kQ3Shotgun] == 50 - gun.cost);
+  struct Shot {
+    int weapon;
+    const char* ours;
+  };
+  for (const Shot& s : {Shot{gc::kQ3MachineGun, "machine_gun"}, Shot{gc::kQ3Railgun, "railgun"},
+                        Shot{gc::kQ3PlasmaGun, "plasma_rifle"}, Shot{gc::kQ3Bfg, "room_clearer"}}) {
+    const gc::OwnArm& a = *gc::own_arm(s.ours);
+    const int32_t hit = d.one_shot(s.weapon);
+    CHECK_MSG(hit == static_cast<int32_t>(a.damage), std::string(s.ours) + std::to_string(hit));
+    CHECK_MSG(d.anna().ammo[s.weapon] == 50 - a.cost, s.ours);
+  }
 }
 
 // The last shell alone fires one barrel: half the pellets, and no shell owed.
@@ -257,8 +275,7 @@ TEST(armour_and_health_give_our_points) {
   CHECK(ps.stats[gc::kQ3StatHealth] == 100 + gc::own_health("health_mega")->points);
 }
 
-// Either launcher's box is our rockets, for both; no ammunition of ours goes past our own most, and
-// the game's own weapons keep theirs.
+// Either launcher's box is our rockets, for both; no ammunition of ours goes past our own most.
 TEST(a_box_of_our_rockets_feeds_both_launchers) {
   const gc::OwnAmmoRow& rockets = *gc::own_ammo(gc::OwnAmmoKind::rockets);
   for (const char* box : {"ammo_grenades", "ammo_rockets"}) {
@@ -276,8 +293,21 @@ TEST(a_box_of_our_rockets_feeds_both_launchers) {
   for (int k = 0; k < 40; ++k) take(ps, "ammo_shells");
   CHECK(ps.ammo[gc::kQ3Shotgun] == gc::own_ammo(gc::OwnAmmoKind::shells)->most);
   CHECK(take(ps, "ammo_slugs"));
-  CHECK(ps.ammo[gc::kQ3Railgun] ==
-        gc::q3_items(true)[gc::q3_find_item("ammo_slugs", true)].quantity);
+  CHECK(ps.ammo[gc::kQ3Railgun] == gc::own_ammo(gc::OwnAmmoKind::slugs)->box);
+  CHECK(take(ps, "ammo_bullets"));
+  CHECK(ps.ammo[gc::kQ3MachineGun] == gc::own_ammo(gc::OwnAmmoKind::bullets)->box);
+}
+
+// A pack of cells feeds the three guns that burn them; the room clearer's own place holds two.
+TEST(cells_feed_the_three_guns_that_burn_them) {
+  const gc::OwnAmmoRow& cells = *gc::own_ammo(gc::OwnAmmoKind::cells);
+  for (const char* box : {"ammo_cells", "ammo_lightning", "ammo_bfg"}) {
+    gc::Q3PlayerState ps = fresh();
+    CHECK_MSG(take(ps, box), box);
+    const int gives = cells.box * (std::string_view(box) == "ammo_bfg" ? 2 : 1);
+    for (const int w : {gc::kQ3LightningGun, gc::kQ3PlasmaGun, gc::kQ3Bfg})
+      CHECK_MSG(ps.ammo[w] == gives, std::string(box) + " " + std::to_string(ps.ammo[w]));
+  }
 }
 
 // Every row of ours names a place the game has.

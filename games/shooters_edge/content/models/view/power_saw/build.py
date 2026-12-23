@@ -48,8 +48,9 @@ def disc(kit, s, ground):
         a = 2 * math.pi * i / 5
         kit.cyl("disc_hole%d" % i, 0.0095, 0.0070, (0, HUB[0] + 0.0695 * math.cos(a), HUB[1] + 0.0695 * math.sin(a)),
                 s.bore, axis="X", sides=14, bevel=0.0)
-        kit.cyl("disc_bolt%d" % i, 0.0050, 0.0140, (0, HUB[0] + 0.036 * math.cos(a), HUB[1] + 0.036 * math.sin(a)),
-                s.steel, axis="X", sides=6, bevel=0.0008)
+        with kit.detail():
+            kit.cyl("disc_bolt%d" % i, 0.0050, 0.0140, (0, HUB[0] + 0.036 * math.cos(a), HUB[1] + 0.036 * math.sin(a)),
+                    s.steel, axis="X", sides=6, bevel=0.0008)
 
 
 def parts(kit):
@@ -78,10 +79,11 @@ def parts(kit):
                start=math.pi / 15)
     kit.groups.get("pinion", {})["pivot"] = (0, HUB[0] - 0.0805, HUB[1])
     # The guard: an iron hood over the back and top of the disc, riveted to the arms by two stays.
-    outer, inner = arc(RADIUS + 0.018, 52, 206, 18), arc(RADIUS + 0.008, 206, 52, 18)
+    n = 9 if kit.light else 18
+    outer, inner = arc(RADIUS + 0.018, 52, 206, n), arc(RADIUS + 0.008, 206, 52, n)
     kit.prism("hood", outer + inner, 0.0340, s.iron, bevel=0.0016)
     for sx in (-1, 1):
-        lip_out, lip_in = arc(RADIUS + 0.0180, 52, 206, 18), arc(RADIUS - 0.014, 206, 52, 18)
+        lip_out, lip_in = arc(RADIUS + 0.0180, 52, 206, n), arc(RADIUS - 0.014, 206, 52, n)
         kit.prism("hood_lip%d" % sx, lip_out + lip_in, 0.0040, s.dark, x=sx * 0.0170, bevel=0.0010)
         for i in range(7):
             y, z = arc(RADIUS + 0.002, 62, 196, 6)[i]

@@ -382,8 +382,10 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
   }
 
   const bool at_eye = !hand.is_ours(hand.held);
-  const WeaponLook& look =
-      in.q2 && at_eye ? q2_weapon_look(static_cast<int>(hand.held)) : weapon_look(hand.held);
+  const WeaponLook& look = at_eye && in.q2 ? q2_weapon_look(static_cast<int>(hand.held))
+                           : !at_eye && static_cast<size_t>(hand.held) < hand.looks.size()
+                               ? *hand.looks[static_cast<size_t>(hand.held)]
+                               : weapon_look(hand.held);
   vm::PlaceRow row = at_eye ? eye_row(s) : held_row(look, s);
   // Put away, a weapon at the eye goes all the way out of the picture, the tip of a tall one (the
   // axe) too, so a switch never shows it blink out at the edge.

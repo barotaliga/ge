@@ -59,11 +59,12 @@ def parts(kit):
                                  (r + 0.0050, y + 0.0050), (r - 0.004, y + 0.0065)], (0, 0, BORE_Z), s.brass,
                   sides=32, bevel=0.0)
     kit.cyl("throat", 0.0222, 0.002, (0, 0.338, BORE_Z), s.core, sides=24, bevel=0.0)
-    for i in range(6):  # ribs up the horn's bell
-        a = math.pi * (i + 0.5) / 3
-        pts = [(y, r + 0.0008) for y, r in ((0.384, 0.0362), (0.412, 0.0450), (0.438, 0.0610))]
-        kit.cable("rib%d" % i, [(r * math.cos(a), y, BORE_Z + r * math.sin(a)) for y, r in pts], 0.0034, s.dark,
-                  sides=8)
+    with kit.detail():
+        for i in range(6):  # ribs up the horn's bell
+            a = math.pi * (i + 0.5) / 3
+            pts = [(y, r + 0.0008) for y, r in ((0.384, 0.0362), (0.412, 0.0450), (0.438, 0.0610))]
+            kit.cable("rib%d" % i, [(r * math.cos(a), y, BORE_Z + r * math.sin(a)) for y, r in pts], 0.0034, s.dark,
+                      sides=8)
     # The plunger on the right, its rod out of an iron barrel of its own.
     with kit.group("plunger"):
         kit.cyl("rod", 0.0058, 0.090, (0.0400, 0.168, 0.046), s.brass, sides=16)

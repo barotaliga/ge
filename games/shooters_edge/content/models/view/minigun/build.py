@@ -44,16 +44,21 @@ def parts(kit):
         for i in range(6):
             a = math.pi * i / 3
             x, z = 0.0268 * math.cos(a), AXIS_Z + 0.0268 * math.sin(a)
-            kit.tube("barrel%d" % i, 0.0098, 0.0056, 0.402, (x, 0.392, z), s.steel, sides=16, bevel=0.0010)
-            kit.cyl("bore%d" % i, 0.0057, 0.002, (x, 0.580, z), s.bore, sides=12, bevel=0.0)
+            kit.tube("barrel%d" % i, 0.0098, 0 if kit.light else 0.0056, 0.402, (x, 0.392, z), s.steel, sides=16, bevel=0.0010)
+            with kit.detail():
+                kit.cyl("bore%d" % i, 0.0057, 0.002, (x, 0.580, z), s.bore, sides=12, bevel=0.0)
         for i, y in enumerate((0.262, 0.400, 0.548)):
             wide = 0.0110 if i < 2 else 0.0160
-            s.gear("clamp%d" % i, (0, y, AXIS_Z), 0.0440, 6, wide * 2, s.iron, deep=0.10, bevel=0.0020)
-            for k in range(6):
-                a = math.pi * (k + 0.5) / 3
-                kit.lathe("clamp_bolt%d_%d" % (i, k), [(0, 0), (0.0050, 0), (0.0040, 0.0030), (0, 0.0042)],
-                          (0.0310 * math.cos(a), y - wide - 0.0040, AXIS_Z + 0.0310 * math.sin(a)), s.brass, sides=8,
-                          bevel=0.0)
+            if kit.light:
+                kit.cyl("clamp%d" % i, 0.0425, wide * 2, (0, y, AXIS_Z), s.iron, sides=16, bevel=0.0)
+            else:
+                s.gear("clamp%d" % i, (0, y, AXIS_Z), 0.0440, 6, wide * 2, s.iron, deep=0.10, bevel=0.0020)
+            with kit.detail():
+                for k in range(6):
+                    a = math.pi * (k + 0.5) / 3
+                    kit.lathe("clamp_bolt%d_%d" % (i, k), [(0, 0), (0.0050, 0), (0.0040, 0.0030), (0, 0.0042)],
+                              (0.0310 * math.cos(a), y - wide - 0.0040, AXIS_Z + 0.0310 * math.sin(a)), s.brass, sides=8,
+                              bevel=0.0)
     # The gear that drives them, up on the left where the eye finds it, on a stub of the body.
     lean = math.radians(128)
     reach = 0.0480 * 0.955 + 0.0160 * 0.90
@@ -77,9 +82,10 @@ def parts(kit):
     with kit.group("belt"):
         for i, (bx, bz) in enumerate(BELT[1:]):
             s.cartridge("belt_round%d" % i, (bx, CHEST[1] - 0.032, bz), 0.0068, 0.064, sides=12, axis="Y")
-            for k, dy in enumerate((-0.014, 0.010)):
-                kit.tube("belt_link%d_%d" % (i, k), 0.0082, 0.0060, 0.0075, (bx, CHEST[1] + dy, bz), s.leather,
-                         sides=12, bevel=0.0)
+            with kit.detail():
+                for k, dy in enumerate((-0.014, 0.010)):
+                    kit.tube("belt_link%d_%d" % (i, k), 0.0082, 0.0060, 0.0075, (bx, CHEST[1] + dy, bz), s.leather,
+                             sides=12, bevel=0.0)
     s.block("feed", 0.012, 0.090, 0.070, 0.0120, 0.0160, s.iron, cut=0.005, cx=-0.0340, bevel=0.0022)
     s.grip(-0.004)
     # The fore grip on a keel out under the barrels' root.

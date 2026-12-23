@@ -397,6 +397,7 @@ struct FxState {
     sh::Vec3f at, dir;
     bool nail = false;  // a nail (no rocket, grenade or glowing shot)
     bool grenade = false;
+    bool plasma = false;  // a ball of plasma: what it burns where it lands
   };
   std::unordered_map<int, Flight> flights, flights_next;
   std::unordered_map<int, Flight> flights_was;  // the frame before's (a nail's last place: blood)
@@ -1169,6 +1170,9 @@ struct HeldFire {
 // the classic table (shooters_edge/classic/enhance/weapons.hpp's `classic_fire_of`) at its true
 // size. False with `error` naming the row when a row's knobs do not read.
 bool load_held_fire(HeldFire& f, std::string* error, std::span<const std::string_view> at_eye = {});
+// The built weapons of these looks instead, in their order.
+bool load_held_fire(HeldFire& f, std::string* error,
+                    std::span<const view::WeaponLook* const> looks);
 
 // The hand's shot this frame (`hand.fired`) and the fire still burning, staged into `out` at time
 // `now_s`; `on` false (r_muzzleflash_smoke 0): a shot throws nothing, its light alone. The player's

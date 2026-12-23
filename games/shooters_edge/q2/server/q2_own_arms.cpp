@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <string_view>
 
+#include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 
 namespace shooters_edge::server {
@@ -37,8 +38,9 @@ struct Rounds {
   gc::OwnAmmoKind ours;
 };
 constexpr Rounds kRounds[] = {
-    {SqAmmo::shells, gc::OwnAmmoKind::shells},
-    {SqAmmo::rockets, gc::OwnAmmoKind::rockets},
+    {SqAmmo::shells, gc::OwnAmmoKind::shells},   {SqAmmo::rockets, gc::OwnAmmoKind::rockets},
+    {SqAmmo::bullets, gc::OwnAmmoKind::bullets}, {SqAmmo::cells, gc::OwnAmmoKind::cells},
+    {SqAmmo::slugs, gc::OwnAmmoKind::slugs},     {SqAmmo::grenades, gc::OwnAmmoKind::bombs},
 };
 
 template <size_t N>
@@ -76,6 +78,14 @@ bool heal(SqBody& b, int item, const gc::OwnHealthRow& row) {
 }
 
 }  // namespace
+
+SqShotReport sq_shot_report(int w, int shots, bool ours) {
+  const gc::OwnArm* a = ours ? sq_own_arm(w) : nullptr;
+  const bool pistol = a != nullptr && w == int(SqWeapon::blaster);
+  const int as = pistol ? int(SqWeapon::machinegun) : w;
+  const bool rounds = a != nullptr && a->shot == gc::OwnShot::pellets;
+  return {sq_flash_value(as, rounds ? a->count : shots), kSqWeapons[as].sound};
+}
 
 void sq_own_body(SqBody& b) {
   b.ours = true;

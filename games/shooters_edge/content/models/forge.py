@@ -427,6 +427,8 @@ class Forge:
              start=0.0):
         """A toothed wheel about `axis` ("X" or "Y") through `loc`, `width` thick, its teeth `deep` of
         its radius; `bore` its hole's radius (0: none), `start` rad to turn it by."""
+        if self.kit.light and teeth > 8:
+            teeth = max(8, teeth // 3)  # read as a cog from afar
         bm = bmesh.new()
         rim = []
         for i in range(teeth):
@@ -529,11 +531,11 @@ class Forge:
         """A cartridge: a brass case with a rim and a shoulder, a bone-white bullet; `loc` the rim's
         end."""
         k = self.kit
-        k.lathe(name, [(0, 0), (r, 0), (r, length * 0.04), (r * 0.80, length * 0.06),
-                       (r * 0.92, length * 0.09), (r * 0.90, length * 0.62), (r * 0.62, length * 0.70),
-                       (0, length * 0.70)], loc, self.brass, axis=axis, sides=sides, bevel=0.0, rot=rot)
-        k.lathe(name + "_bullet", [(0, length * 0.68), (r * 0.58, length * 0.68), (r * 0.56, length * 0.80),
-                                   (r * 0.34, length * 0.93), (0, length)], loc, self.fresh, axis=axis,
+        rim = [] if k.light else [(r, length * 0.04), (r * 0.80, length * 0.06), (r * 0.92, length * 0.09)]
+        k.lathe(name, [(0, 0), (r, 0)] + rim + [(r * 0.90, length * 0.62), (r * 0.62, length * 0.70),
+                                                (0, length * 0.70)], loc, self.brass, axis=axis, sides=sides, bevel=0.0, rot=rot)
+        k.lathe(name + "_bullet", [(0, length * 0.68), (r * 0.58, length * 0.68), (r * (0.46 if k.light else 0.56), length * 0.80)] +
+                ([] if k.light else [(r * 0.34, length * 0.93)]) + [(0, length)], loc, self.fresh, axis=axis,
                 sides=sides, bevel=0.0, rot=rot)
 
     def slug(self, name, loc, r, length, axis="Z", rot=None, sides=16):

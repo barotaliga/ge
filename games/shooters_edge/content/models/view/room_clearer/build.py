@@ -54,10 +54,11 @@ def parts(kit):
             out = r + 0.0065
             pts.append((out * math.sin(b) * math.cos(a), y0 - out * math.cos(b), BORE_Z + out * math.sin(b) * math.sin(a)))
         kit.cable("rib%d" % i, pts, 0.0062, s.dark, sides=10)
-        for y in (0.080, 0.218):
-            kit.lathe("bolt%d_%d" % (i, y > 0.1), [(0, 0.0550), (0.0058, 0.0550), (0.0058, 0.0595), (0.0030, 0.0615),
-                                                  (0, 0.0615)], (0, y, BORE_Z), s.brass, axis="X", sides=10,
-                      bevel=0.0, rot=(0, -a, -math.pi / 2))
+        with kit.detail():
+            for y in (0.080, 0.218):
+                kit.lathe("bolt%d_%d" % (i, y > 0.1), [(0, 0.0550), (0.0058, 0.0550), (0.0058, 0.0595), (0.0030, 0.0615),
+                                                      (0, 0.0615)], (0, y, BORE_Z), s.brass, axis="X", sides=10,
+                          bevel=0.0, rot=(0, -a, -math.pi / 2))
     # The girdle about the ball's middle, brass, with a stud at every sixth.
     with kit.group("girdle", pivot=(0, y0, BORE_Z)):
         kit.tube("girdle", r + 0.0165, r + 0.0110, 0.0200, (0, y0, BORE_Z), s.brass, sides=40, bevel=0.0014)

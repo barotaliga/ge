@@ -3,20 +3,21 @@
 // (classic/own_arsenal.hpp); the places are Quake II's, so any client can join and one of ours
 // draws ours in them (classic/own_weapons.hpp, own_items.hpp).
 //
-// Unlike another game's arsenal (q2_quake_arms.hpp, q2_arena_arms.hpp), ours take four of Quake
-// II's weapons and leave the rest its own: each weapon keeps its row in `kSqWeapons`, its item,
-// its key and its ammunition, and only what a shot does and how soon the next one comes change.
+// Unlike another game's arsenal (q2_quake_arms.hpp, q2_arena_arms.hpp), ours add no weapons: each
+// keeps the game's row in `kSqWeapons`, its item, its key and its ammunition, and only what a shot
+// does, what it costs and how soon the next one comes change.
 //
-// - **The weapons** (`sq_own_arm`): the shotgun, the double shotgun (the super shotgun's), the
-//   grenade launcher and the rocket launcher. The blaster and the rest are the game's. The hand
-//   steps ten times a second, so our clock is the length of its fire run and the ready frame
-//   (`sq_worn_runs`).
+// - **The weapons** (`sq_own_arm`): one of ours in every place of the game's own eleven
+//   (classic/own_arsenal.hpp `kOwnInQ2`); the mission packs' stay theirs. The hand steps ten times
+//   a second, so our clock is the length of its fire run and the ready frame (`sq_worn_runs`); a
+//   gun that fires as it is held goes round the game's own run, a shot a step, which is our clock
+//   for all three. A shot takes our cost (`sq_own_cost`): the minigun's two rounds, the room
+//   clearer's forty cells.
 // - **The items** (`sq_own_pick_up`): the jacket, the combat and the body armour are our light,
 //   medium and heavy, all of them and the shards onto one count at one share of a blow; the four
-//   health items are the stim, the small, the medium and the mega health; shells and rockets come
-//   by our box and are carried to our most; one of our weapons lies with our own rounds. Grenades
-//   are also the game's hand grenade, so their box and their most stay its own, and the grenade
-//   launcher goes on firing them.
+//   health items are the stim, the small, the medium and the mega health; every kind of ammunition
+//   comes by our box and is carried to our most; one of our weapons lies with our own rounds.
+//   Grenades are the hand's and the launcher's both, as in the game: our bombs.
 //
 // ge:summary Our own weapons, armour, ammunition and health in Quake II's places and rules
 // ge:keywords cr_items se sv_wear own-arms sq_own_arm sq_own_pick_up sq_worn_runs own-arsenal q2
@@ -26,6 +27,7 @@
 #pragma once
 
 #include <cmath>
+#include <iterator>
 #include <optional>
 
 #include "shooters_edge/classic/own_arsenal.hpp"
@@ -35,30 +37,45 @@ namespace shooters_edge::server {
 
 struct SqBody;
 
-// The one of ours in the place of weapon `w`; null for one that stays the game's.
+// The one of ours in the place of weapon `w`; null for one that stays the game's (a pack's).
 constexpr const gc::OwnArm* sq_own_arm(int w) {
-  switch (static_cast<SqWeapon>(w)) {
-    case SqWeapon::shotgun:
-      return gc::own_arm("shotgun");
-    case SqWeapon::super_shotgun:
-      return gc::own_arm("double_shotgun");
-    case SqWeapon::grenade_launcher:
-      return gc::own_arm("grenade_launcher");
-    case SqWeapon::rocket_launcher:
-      return gc::own_arm("rocket_launcher");
-    default:
-      return nullptr;
-  }
+  if (w < 0 || w >= static_cast<int>(std::size(gc::kOwnInQ2))) return nullptr;
+  return gc::own_arm(gc::kOwnInQ2[w]);
+}
+static_assert(static_cast<int>(SqWeapon::blaster) == 0 &&
+              static_cast<int>(SqWeapon::hand_grenade) + 1 ==
+                  static_cast<int>(std::size(gc::kOwnInQ2)));
+
+// The rounds a shot of weapon `w` takes, `ours` worn or not.
+constexpr int sq_own_cost(int w, bool ours) {
+  const gc::OwnArm* a = ours ? sq_own_arm(w) : nullptr;
+  return a != nullptr ? a->cost : kSqWeapons[w].per_shot;
 }
 
+// THE FLASH AND THE SOUND OF A SHOT of weapon `w` (its muzzle flash's number on the wire, -1 none,
+// and the file heard), `ours` worn or not: our pistol, in the blaster's place, is one round of the
+// machine gun's, and a gun of ours shows all the rounds its row fires at once.
+struct SqShotReport {
+  int flash = -1;
+  const char* sample = nullptr;
+};
+SqShotReport sq_shot_report(int w, int shots, bool ours);
+
+// The effect bits our plasma rifle's ball flies with: the plasma's and the hyperblaster's together,
+// which no shot of the game's own has, so a client of ours knows it (client/q2_missile.cpp) and
+// any other lights it as a glowing bolt.
+inline constexpr int kSqOwnPlasmaEffects = 0x01000000 | 64;
+
 // How far a blast of ours reaches.
-constexpr float sq_own_blast_reach(const gc::OwnArm& a) { return a.splash + 40; }
+constexpr float sq_own_blast_reach(const gc::OwnArm& a) { return a.splash > 0 ? a.splash + 40 : 0; }
 
 // Weapon `w`'s runs of frames: the game's, or (`ours` worn) with a fire run as long as our clock:
-// the hand stands one frame ready between two runs, so the run is a frame shorter than the clock.
+// the hand stands one frame ready between two runs, so the run is a frame shorter than the clock. A
+// gun that fires as it is held and the grenade in the hand keep the game's runs.
 inline gc::Q2ArmFrames sq_worn_runs(int w, bool ours) {
   gc::Q2ArmFrames f = sq_runs(kSqWeapons[w]);
-  if (const gc::OwnArm* a = ours ? sq_own_arm(w) : nullptr)
+  const bool once = sq_held_fire(w) == gc::Q2Held::once && w != int(SqWeapon::hand_grenade);
+  if (const gc::OwnArm* a = ours && once ? sq_own_arm(w) : nullptr)
     f.last_fire = f.last_activate + static_cast<int>(std::lround(a->refire_s * 10)) - 1;
   return f;
 }

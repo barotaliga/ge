@@ -6,7 +6,9 @@
 // ge:keywords test own-weapons cr_items forge items floor-weapon ammo-box carried
 // ge:skill classic testing
 #include <cmath>
+#include <iterator>
 #include <string>
+#include <string_view>
 
 #include "check.hpp"
 #include "shooters_edge/classic/own_weapons.hpp"
@@ -26,42 +28,83 @@ const cl::OwnWeapons& forge() {
 
 }  // namespace
 
-TEST(the_set_holds_every_weapon_and_box_under_one_picture) {
+TEST(the_set_holds_every_weapon_box_and_shot_a_sheet_a_file) {
   const cl::OwnWeapons& s = forge();
-  for (const std::string_view name : cl::kOwnWeaponNames) {
-    const auto m = s.models.find(name);
-    CHECK_MSG(m != s.models.end(), std::string(name));
-    if (m == s.models.end()) continue;
-    CHECK(m->second.frames.size() == 1);
-    const size_t most = name.ends_with("_small") || name.ends_with("_large") ? 2700 : 2300;
-    const size_t triangles = m->second.indices.size() / 3;
-    CHECK_MSG(triangles > 100 && triangles <= most, std::string(name));
-  }
-  CHECK(s.models.size() == cl::kOwnWeaponNames.size());
+  size_t all = 0;
+  for (size_t file = 0; file < std::size(cl::kOwnWeaponFiles); file++)
+    for (const std::string_view name : cl::kOwnWeaponFiles[file].names) {
+      all++;
+      const auto m = s.things.find(name);
+      CHECK_MSG(m != s.things.end(), std::string(name));
+      if (m == s.things.end()) continue;
+      CHECK_MSG(m->second.sheet == file, std::string(name));
+      CHECK(m->second.model.frames.size() == 1);
+      const bool box = name.ends_with("_small") || name.ends_with("_large");
+      const size_t most = box ? 2700 : name.starts_with("shot_") ? 900 : 2300;
+      const size_t triangles = m->second.model.indices.size() / 3;
+      CHECK_MSG(triangles > 50 && triangles <= most,
+                std::string(name) + ": " + std::to_string(triangles));
+    }
+  CHECK(s.things.size() == all && s.sheets.size() == std::size(cl::kOwnWeaponFiles));
 }
 
-TEST(the_set_says_what_it_is_made_of) {
-  const cl::OwnWeapons& items = forge();
-  const auto& colour = items.picture.whole.image;
-  for (const auto* p : {&items.normal, &items.surface, &items.emissive}) {
-    CHECK(p->width == colour.width);
-    CHECK(p->height == colour.height);
+TEST(each_sheet_says_what_it_is_made_of) {
+  for (const cl::OwnSheet& sheet : forge().sheets) {
+    const auto& colour = sheet.picture.whole.image;
+    for (const auto* p : {&sheet.normal, &sheet.surface, &sheet.emissive}) {
+      CHECK(p->width == colour.width);
+      CHECK(p->height == colour.height);
+    }
+    CHECK(sheet.texels_a_metre > 0);
+    // Wood and leather are matt and no metal, worn iron is metal: the picture holds both.
+    size_t metal = 0, plain = 0;
+    for (size_t i = 0; i + 3 < sheet.surface.rgba.size(); i += 4) {
+      metal += sheet.surface.rgba[i + 2] > 200 ? 1 : 0;
+      plain += sheet.surface.rgba[i + 2] < 30 && sheet.surface.rgba[i + 1] > 100 ? 1 : 0;
+    }
+    CHECK(metal > 1000);
+    CHECK(plain > 1000);
   }
-  // Wood and leather are matt and no metal, worn iron is metal: the picture holds both.
-  size_t metal = 0, plain = 0;
-  for (size_t i = 0; i + 3 < items.surface.rgba.size(); i += 4) {
-    metal += items.surface.rgba[i + 2] > 200 ? 1 : 0;
-    plain += items.surface.rgba[i + 2] < 30 && items.surface.rgba[i + 1] > 100 ? 1 : 0;
+}
+
+TEST(what_flies_is_as_long_as_its_kind_and_flies_nose_first_about_its_middle) {
+  // content/models/SPEC.md "What flies": each one's length in units, least and most.
+  const struct {
+    const char* path;
+    const char* item;
+    float least, most;
+  } kFlies[] = {
+      {"progs/missile.mdl", "shot_rocket", 18, 22},
+      {"progs/grenade.mdl", "shot_bomb", 9, 12},
+      {"progs/spike.mdl", "shot_nail", 10, 13},
+      {"progs/s_spike.mdl", "shot_spike", 14, 18},
+      {"models/objects/rocket/tris.md2", "shot_rocket", 18, 22},
+      {"models/objects/grenade/tris.md2", "shot_bomb", 9, 12},
+      {"models/objects/grenade2/tris.md2", "shot_grenade", 11, 14},
+  };
+  for (const auto& k : kFlies) {
+    mo::Model m, named;
+    size_t sheet = 0, again = 0;
+    CHECK_MSG(cl::own_weapon_model(forge(), k.path, {}, m, sheet), std::string(k.path));
+    CHECK(cl::own_weapon_named(forge(), k.item, cl::OwnPlace::flying, 0, named, again));
+    CHECK(sheet == again && m.indices.size() == named.indices.size());
+    if (m.frames.empty()) continue;
+    const mo::Frame& f = m.frames[0];
+    const float along = f.max[0] - f.min[0];
+    CHECK_MSG(along >= k.least && along <= k.most,
+              std::string(k.path) + ": " + std::to_string(along));
+    CHECK(along > 1.5f * (f.max[1] - f.min[1]) && along > 1.5f * (f.max[2] - f.min[2]));
+    CHECK_MSG(std::fabs(f.min[0] + f.max[0]) < 0.12f * along, std::string(k.path));
+    CHECK(m.flags == 0);  // its trail is the weapon's, not the file's
   }
-  CHECK(metal > 1000);
-  CHECK(plain > 1000);
 }
 
 TEST(a_floor_weapon_turns_about_its_middle_over_the_ground) {
   for (const char* path : {"progs/g_shot.mdl", "progs/g_nail.mdl", "progs/g_nail2.mdl",
                            "progs/g_rock.mdl", "progs/g_rock2.mdl", "progs/g_light.mdl"}) {
     mo::Model m;
-    CHECK_MSG(cl::own_weapon_model(forge(), path, {}, m), std::string(path));
+    size_t sheet = 0;
+    CHECK_MSG(cl::own_weapon_model(forge(), path, {}, m, sheet), std::string(path));
     if (m.frames.empty()) continue;
     const mo::Frame& f = m.frames[0];
     CHECK(std::fabs(f.min[0] + f.max[0]) < 0.01f && std::fabs(f.min[1] + f.max[1]) < 0.01f);
@@ -80,8 +123,9 @@ TEST(a_box_fills_the_square_its_corner_starts) {
     float size[2] = {0, 0};
     for (const int large : {0, 1}) {
       mo::Model m;
+      size_t sheet = 0;
       const std::string path = std::string("maps/b_") + kind + char('0' + large) + ".bsp";
-      CHECK_MSG(cl::own_weapon_model(forge(), path, {}, m), path);
+      CHECK_MSG(cl::own_weapon_model(forge(), path, {}, m, sheet), path);
       if (m.frames.empty()) continue;
       const mo::Frame& f = m.frames[0];
       for (int k = 0; k < 2; k++) CHECK_MSG(f.min[size_t(k)] >= 0 && f.max[size_t(k)] <= 32, path);
@@ -94,7 +138,8 @@ TEST(a_box_fills_the_square_its_corner_starts) {
 
 TEST(only_the_games_own_names_are_taken) {
   mo::Model m;
-  CHECK(!cl::own_weapon_model(forge(), "progs/armor.mdl", {}, m));
-  CHECK(!cl::own_weapon_model(forge(), "maps/b_bh25.bsp", {}, m));
-  CHECK(!cl::own_weapon_model(forge(), "progs/w_rock2.mdl", {}, m));  // carried by no one
+  size_t sheet = 0;
+  CHECK(!cl::own_weapon_model(forge(), "progs/armor.mdl", {}, m, sheet));
+  CHECK(!cl::own_weapon_model(forge(), "maps/b_bh25.bsp", {}, m, sheet));
+  CHECK(!cl::own_weapon_model(forge(), "progs/w_rock2.mdl", {}, m, sheet));  // carried by no one
 }

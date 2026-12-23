@@ -32,13 +32,15 @@ TEST(each_games_guns_throw_their_own_cases) {
   CHECK(pump->casing == ge::classic::Casing::hull && pump->count == 1 && pump->delay_s > 0);
   CHECK(brk->count == 2 && brk->delay_s > pump->delay_s);
   CHECK(cl::held_ejection("progs/v_nail.mdl") == nullptr);  // a nail has no case
-  CHECK(cl::own_set_ejection(int(shooters_edge::view::Weapon::nailgun)) == nullptr);
+  CHECK(cl::own_ejection("nailgun") == nullptr);
   CHECK(cl::held_ejection("progs/v_rock.mdl") == nullptr);
   const cl::Ejection* mg = cl::held_ejection("models/weapons/v_machn/tris.md2");
   CHECK(mg != nullptr && mg->casing == ge::classic::Casing::brass && mg->delay_s == 0);
   CHECK(cl::held_ejection("models/weapons/v_blast/tris.md2") == nullptr);
-  CHECK(cl::own_set_ejection(int(shooters_edge::view::Weapon::shotgun)) != nullptr);
-  CHECK(cl::own_set_ejection(int(shooters_edge::view::Weapon::rocket_launcher)) == nullptr);
+  CHECK(cl::own_ejection("shotgun") != nullptr);
+  CHECK(cl::own_ejection("rocket_launcher") == nullptr);
+  CHECK(cl::own_ejection("pistol")->casing == ge::classic::Casing::pistol);
+  CHECK(cl::own_ejection("minigun")->casing == ge::classic::Casing::heavy);
   // Quake: another player's shotgun's firing frames; a soldier's gun, never an enforcer's laser.
   CHECK(cl::q1_player_ejection("shotatt1") != nullptr);
   CHECK(cl::q1_player_ejection("nailatt1") == nullptr);

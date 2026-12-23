@@ -47,10 +47,19 @@ constexpr Row kFloor2[] = {
     {"models/weapons/g_shotg2/tris.md2", "double_shotgun"},
     {"models/weapons/g_launch/tris.md2", "grenade_launcher"},
     {"models/weapons/g_rocket/tris.md2", "rocket_launcher"},
+    {"models/weapons/g_machn/tris.md2", "machine_gun"},
+    {"models/weapons/g_chain/tris.md2", "minigun"},
+    {"models/weapons/g_hyperb/tris.md2", "plasma_rifle"},
+    {"models/weapons/g_rail/tris.md2", "railgun"},
+    {"models/weapons/g_bfg/tris.md2", "room_clearer"},
 };
 constexpr Row kBoxes2[] = {
     {"models/items/ammo/shells/medium/tris.md2", "shells_small"},
     {"models/items/ammo/rockets/medium/tris.md2", "rockets_small"},
+    {"models/items/ammo/bullets/medium/tris.md2", "bullets_small"},
+    {"models/items/ammo/cells/medium/tris.md2", "cells_small"},
+    {"models/items/ammo/slugs/medium/tris.md2", "slugs_small"},
+    {"models/items/ammo/grenades/medium/tris.md2", "bombs_small"},
 };
 constexpr float kPlacedOver = 15;
 constexpr Row kBoxes[] = {
@@ -64,6 +73,16 @@ constexpr Row kCarried[] = {
     {"progs/w_nail.mdl", "nailgun"},          {"progs/w_nail2.mdl", "heavy_nailgun"},
     {"progs/w_rock.mdl", "grenade_launcher"}, {"progs/w_rock2.mdl", "rocket_launcher"},
     {"progs/w_light.mdl", "lightning_gun"},   {"progs/w_axe.mdl", "axe"},
+};
+// What flies.
+constexpr Row kShots[] = {
+    {"progs/missile.mdl", "shot_rocket"},
+    {"progs/grenade.mdl", "shot_bomb"},
+    {"progs/spike.mdl", "shot_nail"},
+    {"progs/s_spike.mdl", "shot_spike"},
+    {"models/objects/rocket/tris.md2", "shot_rocket"},
+    {"models/objects/grenade/tris.md2", "shot_bomb"},
+    {"models/objects/grenade2/tris.md2", "shot_grenade"},
 };
 constexpr float kBoxCorner = 16;  // from a box's origin, its corner, to its middle
 
@@ -117,11 +136,14 @@ mo::Model still(const assets::Mesh& mesh, double units) {
   return m;
 }
 
-// Which texels some triangle of the set reads, a texel round each one's box included.
+// Which texels some triangle on the set's last sheet reads, a texel round each one's box included.
 std::vector<uint8_t> read_texels(const OwnWeapons& items) {
-  const int w = items.picture.whole.image.width, h = items.picture.whole.image.height;
+  const assets::Image& picture = items.sheets.back().picture.whole.image;
+  const int w = picture.width, h = picture.height;
   std::vector<uint8_t> used(size_t(w) * size_t(h), 0);
-  for (const auto& [name, m] : items.models)
+  for (const auto& [name, thing] : items.things) {
+    if (thing.sheet + 1 != items.sheets.size()) continue;
+    const mo::Model& m = thing.model;
     for (size_t t = 0; t + 2 < m.indices.size(); t += 3) {
       float lo[2] = {1, 1}, hi[2] = {0, 0};
       for (size_t k = 0; k < 3; k++)
@@ -137,11 +159,12 @@ std::vector<uint8_t> read_texels(const OwnWeapons& items) {
       for (int y = y0; y <= y1; y++)
         for (int x = x0; x <= x1; x++) used[size_t(y) * size_t(w) + size_t(x)] = 1;
     }
+  }
   return used;
 }
 
 // The picture's relief, occlusion, roughness, metal and light, as the builder's bake has them.
-void take_material(const assets::Model& model, const assets::Material& worn, OwnWeapons* out) {
+void take_material(const assets::Model& model, const assets::Material& worn, OwnSheet* out) {
   const auto picture = [&](int32_t at) {
     return at >= 0 && size_t(at) < model.images.size() ? model.images[size_t(at)] : assets::Image{};
   };
@@ -159,27 +182,36 @@ void take_material(const assets::Model& model, const assets::Material& worn, Own
   }
 }
 
-std::string items_path() {
+double units_of(std::string_view name) {
+  if (name.ends_with("_small") || name.ends_with("_large")) return kOwnBoxUnitsAMetre;
+  return name.starts_with("shot_") ? kOwnShotUnitsAMetre : kOwnUnitsAMetre;
+}
+
+std::string file_path(std::string_view file) {
   std::error_code ec;
   for (const std::string& dir :
        {std::string("games/shooters_edge/content/models"), std::string(SE_MODELS_DIR)}) {
-    std::string path = dir + "/items/items.glb";
+    std::string path = dir + "/" + std::string(file);
     if (std::filesystem::is_regular_file(path, ec)) return path;
   }
   return "";
 }
 
-const mo::Model* item(const OwnWeapons& items, std::span<const Row> rows, std::string_view path) {
+const mo::Model* item(const OwnWeapons& items, std::span<const Row> rows, std::string_view path,
+                      size_t& sheet) {
   for (const Row& r : rows)
     if (r.path == path)
-      if (const auto it = items.models.find(r.item); it != items.models.end()) return &it->second;
+      if (const auto it = items.things.find(r.item); it != items.things.end()) {
+        sheet = it->second.sheet;
+        return &it->second.model;
+      }
   return nullptr;
 }
 
 }  // namespace
 
-bool make_own_weapons(const assets::Model& model, OwnWeapons* out, std::string* error) {
-  *out = {};
+bool add_own_weapons(const assets::Model& model, std::span<const std::string_view> names,
+                     OwnWeapons* out, std::string* error) {
   const auto fail = [&](const std::string& why) {
     *error = "our own weapons and boxes: " + why;
     return false;
@@ -187,7 +219,8 @@ bool make_own_weapons(const assets::Model& model, OwnWeapons* out, std::string* 
   if (model.materials.empty() || model.materials[0].texture < 0)
     return fail("no picture in the file; next: export it with its base colour texture embedded");
   const assets::Material& worn = model.materials[0];
-  OwnPicture& whole = out->picture.whole;
+  OwnSheet& sheet = out->sheets.emplace_back();
+  OwnPicture& whole = sheet.picture.whole;
   whole.image = model.images[size_t(worn.texture)];
   const assets::Image& picture = whole.image;
   const size_t n = size_t(picture.width) * size_t(picture.height);
@@ -200,20 +233,23 @@ bool make_own_weapons(const assets::Model& model, OwnWeapons* out, std::string* 
       if (std::max({lit.rgba[i * 4], lit.rgba[i * 4 + 1], lit.rgba[i * 4 + 2]}) >= 128)
         whole.marks[i] = kOwnGlow;
   }
-  take_material(model, worn, out);
-  for (size_t k = 0; k < kOwnWeaponNames.size(); k++) {
-    const std::string name(kOwnWeaponNames[k]);
+  take_material(model, worn, &sheet);
+  for (const std::string_view asked : names) {
+    const std::string name(asked);
     const auto mesh = std::find_if(model.meshes.begin(), model.meshes.end(),
                                    [&](const assets::Mesh& m) { return m.name == name; });
     if (mesh == model.meshes.end())
-      return fail("no mesh named " + name + "; next: lay it in content/models/items/build.py");
+      return fail("no mesh named " + name + "; next: lay it in its file's build.py");
     if (mesh->uv.size() != size_t(mesh->vertex_count()) * 2)
       return fail(name + " has no texture coordinates; next: unwrap it with the rest");
-    const bool box = name.ends_with("_small") || name.ends_with("_large");
-    out->models.emplace(name, still(*mesh, box ? kOwnBoxUnitsAMetre : kOwnUnitsAMetre));
+    out->things.insert_or_assign(name,
+                                 OwnThing{still(*mesh, units_of(name)), out->sheets.size() - 1});
   }
-  out->picture.smaller = smaller_pictures(whole, read_texels(*out));
-  out->texels_a_metre = texels_over(out->models.at("rocket_launcher"), 0, picture, kOwnUnitsAMetre);
+  sheet.picture.smaller = smaller_pictures(whole, read_texels(*out));
+  // One packing at one density a sheet: any model of it tells how fine it is.
+  const std::string_view first = names.front();
+  sheet.texels_a_metre =
+      texels_over(out->things.find(first)->second.model, 0, picture, units_of(first));
   return true;
 }
 
@@ -225,15 +261,21 @@ const OwnWeapons* own_weapons(std::string* error) {
   const std::lock_guard<std::mutex> lock(guard);
   if (kept) return kept.get();
   if (fault.empty()) {
-    const std::string path = items_path();
     assets::LoadOptions keep;
     keep.keep_textures = true;
     auto items = std::make_unique<OwnWeapons>();
-    if (path.empty()) {
-      fault = "content/models/items/items.glb is not there";
-    } else if (const assets::LoadResult read = assets::load_gltf_file(path, keep); !read.ok) {
-      fault = path + ": " + read.error;
-    } else if (make_own_weapons(read.model, items.get(), &fault)) {
+    for (const OwnWeaponFile& file : kOwnWeaponFiles) {
+      const std::string path = file_path(file.path);
+      if (path.empty()) {
+        fault = "content/models/" + std::string(file.path) + " is not there";
+      } else if (const assets::LoadResult read = assets::load_gltf_file(path, keep); !read.ok) {
+        fault = path + ": " + read.error;
+      } else {
+        add_own_weapons(read.model, file.names, items.get(), &fault);
+      }
+      if (!fault.empty()) break;
+    }
+    if (fault.empty()) {
       kept = std::move(items);
       return kept.get();
     }
@@ -243,10 +285,12 @@ const OwnWeapons* own_weapons(std::string* error) {
 }
 
 bool own_weapon_named(const OwnWeapons& items, std::string_view name, OwnPlace place, float low,
-                      mo::Model& out) {
-  const auto it = items.models.find(name);
-  if (it == items.models.end()) return false;
-  out = it->second;
+                      mo::Model& out, size_t& sheet) {
+  const auto it = items.things.find(name);
+  if (it == items.things.end()) return false;
+  out = it->second.model;
+  sheet = it->second.sheet;
+  if (place == OwnPlace::flying) return true;
   if (place == OwnPlace::gripped) {
     shift(out, static_cast<float>(kGripBack * kOwnUnitsAMetre), 0,
           static_cast<float>(kGripDown * kOwnUnitsAMetre));
@@ -258,8 +302,12 @@ bool own_weapon_named(const OwnWeapons& items, std::string_view name, OwnPlace p
 }
 
 bool own_weapon_model(const OwnWeapons& items, std::string_view path,
-                      const std::function<Carrier()>& carrier, mo::Model& out) {
-  if (const mo::Model* m = item(items, kFloor, path)) {
+                      const std::function<Carrier()>& carrier, mo::Model& out, size_t& sheet) {
+  if (const mo::Model* m = item(items, kShots, path, sheet)) {
+    out = *m;
+    return true;
+  }
+  if (const mo::Model* m = item(items, kFloor, path, sheet)) {
     out = *m;
     const mo::Frame& f = out.frames[0];
     shift(out, -(f.min[0] + f.max[0]) / 2, -(f.min[1] + f.max[1]) / 2,
@@ -267,20 +315,20 @@ bool own_weapon_model(const OwnWeapons& items, std::string_view path,
     out.flags = kTurns;
     return true;
   }
-  const mo::Model* gun = item(items, kFloor2, path);
-  if (const mo::Model* m = gun != nullptr ? gun : item(items, kBoxes2, path)) {
+  const mo::Model* gun = item(items, kFloor2, path, sheet);
+  if (const mo::Model* m = gun != nullptr ? gun : item(items, kBoxes2, path, sheet)) {
     out = *m;
     const mo::Frame& f = out.frames[0];
     const float low = (gun != nullptr ? static_cast<float>(kOwnHoverUnits) : 0) - kPlacedOver;
     shift(out, -(f.min[0] + f.max[0]) / 2, -(f.min[1] + f.max[1]) / 2, low - f.min[2]);
     return true;
   }
-  if (const mo::Model* m = item(items, kBoxes, path)) {
+  if (const mo::Model* m = item(items, kBoxes, path, sheet)) {
     out = *m;
     shift(out, kBoxCorner, kBoxCorner, -out.frames[0].min[2]);
     return true;
   }
-  const mo::Model* m = item(items, kCarried, path);
+  const mo::Model* m = item(items, kCarried, path, sheet);
   if (m == nullptr || !carrier) return false;
   const Carrier by = carrier();
   if (by.figure == nullptr || by.parts == nullptr || by.figure->frames.empty()) return false;
