@@ -66,7 +66,9 @@ struct WayGoal {
   float spare = 20;                    // and so far past each shoulder, for he stops a little off
   Vec3f mark;                          // sight: a clear line to this, from
   float nearest = 0, furthest = 8192;  // between so near and so far
-  float most_s = kWayNever;            // and no way longer than this
+  // And no way longer than this: what is too far off to be got to in it is not looked at, so a
+  // goal out of reach is given up sooner.
+  float most_s = kWayNever;
 };
 
 // His origin within `across` and `up` of a spot.
