@@ -217,3 +217,18 @@ TEST(shut_in_he_slips_out_through_a_gap_he_only_just_fits) {
   const std::array<sv::RtcwTesterStep, 1> plan = {{{Goal::kPlace, "out", {500, 0, 24}}}};
   CHECK(c.plays(plan, 20'000));
 }
+
+TEST(off_a_windows_sill_he_steps_out_over_a_deep_drop) {
+  // The sill thinner than he is: his last place on it has only his edge on the wall.
+  constexpr float kFar = -270;
+  constexpr Box kSill{100, 116, -64, 64, kFar, 32};
+  Course c(
+      between_walls(700, kFar - 32,
+                    {{-100, 100, -64, 64, kFar, 0}, kSill, {100, 700, -64, 64, kFar - 32, kFar}}),
+      {}, "");
+  const std::array<sv::RtcwTesterStep, 1> plan = {{{Goal::kPlace, "below", {500, 0, kFar + 24}}}};
+  // At rest on the near side of it.
+  c.r->game.clients[0].origin[0] = 97;
+  c.r->game.clients[0].origin[2] = 56.125f;
+  CHECK(c.plays(plan, 4500));  // with no time to stand there
+}
