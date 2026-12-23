@@ -37,6 +37,7 @@
 // ge:test tests/relight_field_test.cpp
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -55,6 +56,8 @@ inline constexpr int kSlots = 8;       // lamps a tile names
 inline constexpr int kPageLamps = 4;   // lamps a view page holds
 inline constexpr float kOpenMost = 1.6f;
 inline constexpr uint32_t kNone = 0xffffffffu;
+// On a tile in `lent_table`: no face covers this place, the tile is the nearest one a face does.
+inline constexpr uint32_t kLent = 0x80000000u;
 inline constexpr uint16_t kNoLamp = 0xffffu;
 
 struct Spec {
@@ -78,6 +81,10 @@ struct Spec {
   // compiler made them. 0.03 is a good value: how hard a lamp keeps to what it was said to give.
   double learn = 0;
   size_t workers = 0;  // 0: one a hardware thread
+  // Set by another thread, and left set, once nobody waits for the field: build_field then returns
+  // an empty one (no tiles) within a few hundredths of a second. It says nothing about the field,
+  // so it is no part of a key.
+  const std::atomic<bool>* stop = nullptr;
 };
 
 // The irradiance a map's own lightmap gives at point `p` of triangle `tri`; false: it has none
@@ -156,6 +163,8 @@ struct Stats {
 };
 
 // The scene's field. Charts are not read. `now_ms` times the stages for `stats` (null: untimed).
+// One that `spec.stop` cut short has no tiles and is not to be kept: ask the flag, since a scene
+// that takes no light has none either.
 Field build_field(const bake::Scene& scene, const Spec& spec, const MoodSample& mood = {},
                   Stats* stats = nullptr, double (*now_ms)() = nullptr);
 

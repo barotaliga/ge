@@ -184,4 +184,20 @@ int32_t script_find_event(const ScriptBlock& block, const ScriptWords& words, in
   return -1;
 }
 
+std::string script_step_text(const ScriptWords& words, const ScriptStep& step) {
+  std::string out;
+  const auto word = [&](std::string_view w) {
+    if (w.empty()) return;
+    if (!out.empty() && out.back() != ' ') out += ' ';
+    out += w;
+  };
+  if (!step.owner.empty()) out.append(step.owner).append(": ");
+  word(words.events[static_cast<size_t>(step.event.event)].name);
+  word(step.event.argument);
+  out += ": ";
+  word(words.actions[static_cast<size_t>(step.action.action)]);
+  word(step.action.argument);
+  return out + " (line " + std::to_string(step.action.line) + ")";
+}
+
 }  // namespace ge::gen3

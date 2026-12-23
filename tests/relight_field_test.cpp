@@ -5,17 +5,22 @@
 // the light comes out at its brightness. A body in the open names the lamp and one behind the wall
 // does not, and a body carried toward another light arrives there. Lamps the map names wrongly come
 // out of its lightmap as they were. Round a gentle bend the narrow faces share what the mood gave
-// them; a flat wall and a square corner keep theirs.
+// them; a flat wall and a square corner keep theirs. A solve told to stop comes back at once with
+// nothing.
 //
 // ge:summary Tests for the light field: open, behind a wall, the edge, the mood, learning, bodies
 // ge:keywords test relight light-field build_field field_light shadow-edge penumbra mood light_body
-// ge:keywords carry_body learn_lamps share_round_bends determinism workers
+// ge:keywords stop cancel carry_body learn_lamps share_round_bends determinism workers
 // ge:skill render testing
 #include "relight/field.hpp"
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <chrono>
 #include <cmath>
+#include <cstdlib>
+#include <thread>
 #include <vector>
 
 #include "bake/trace.hpp"
@@ -23,6 +28,8 @@
 #include "core/libm/libm.hpp"
 #include "relight/bend.hpp"
 #include "relight/body.hpp"
+#include "relight/lattice.hpp"
+#include "relight/store.hpp"
 
 namespace {
 
@@ -65,6 +72,20 @@ b::Scene room() {
   l.core = 0.3;
   l.reach = 20;
   s.lights.push_back(l);
+  return s;
+}
+
+// A floor bent like a U: a square 1.28 m a side at the origin, a strip along its foot and a long
+// arm far from it, one sheet with open places between.
+b::Scene bent_floor() {
+  b::Scene s;
+  s.materials.push_back({{0.3f, 0.3f, 0.3f}, {0, 0, 0}, false});
+  const float at[3] = {0, 0, 0}, x[3] = {1.28f, 0, 0}, z[3] = {0, 0, 1.28f};
+  const float foot[3] = {0, 0, -1.28f}, wide[3] = {6.4f, 0, 0};
+  const float far[3] = {5.12f, 0, 0}, deep[3] = {0, 0, 6.4f};
+  quad(s, at, z, x);
+  quad(s, foot, z, wide);
+  quad(s, far, deep, x);
   return s;
 }
 
@@ -191,6 +212,54 @@ TEST(the_same_field_whatever_the_workers) {
   CHECK(same);
 }
 
+// A flag nobody sets changes no bit; one set at any moment leaves the whole field or none, never a
+// part; and one set in the middle of a solve of minutes ends it at once.
+TEST(a_solve_told_to_stop_leaves_an_empty_field) {
+  using Clock = std::chrono::steady_clock;
+  const b::Scene s = room();
+  std::atomic<bool> stop{false};
+  rl::Spec spec;
+  spec.learn = 0.03;
+  spec.mood = 1;
+  const rl::MoodSample mood = [](uint32_t, const double[3], float rgb[3]) {
+    rgb[0] = rgb[1] = rgb[2] = 0.5f;
+    return true;
+  };
+  const Clock::time_point begun = Clock::now();
+  const std::vector<uint8_t> whole = rl::write_field(rl::build_field(s, spec, mood));
+  const Clock::duration takes = Clock::now() - begun;
+  const std::vector<uint8_t> none = rl::write_field(rl::Field{});
+  spec.stop = &stop;
+  CHECK(rl::write_field(rl::build_field(s, spec, mood)) == whole);
+
+  // The field, and how long after the flag it came.
+  Clock::duration after{};
+  const auto told_after = [&](Clock::duration wait) {
+    stop = false;
+    Clock::time_point told;
+    std::thread later([&] {
+      std::this_thread::sleep_for(wait);
+      told = Clock::now();
+      stop = true;
+    });
+    rl::Field f = rl::build_field(s, spec, mood);
+    const Clock::time_point back = Clock::now();
+    later.join();
+    after = back - told;
+    return f;
+  };
+  constexpr int kMoments = 12;
+  for (int i = 0; i < kMoments; i++) {
+    const std::vector<uint8_t> got = rl::write_field(told_after(takes * i / kMoments));
+    CHECK(got == whole || got == none);
+  }
+  CHECK(rl::write_field(rl::build_field(s, spec, mood)) == none);  // still set
+
+  spec.gather = 1000000;  // rays a corner: minutes of them
+  CHECK(told_after(takes + std::chrono::milliseconds(100)).tiles.empty());
+  CHECK(after < std::chrono::seconds(5));
+}
+
 TEST(a_map_with_a_mood_keeps_its_brightness) {
   const b::Scene s = room();
   const b::Bvh tree = b::build_bvh(s);
@@ -293,7 +362,7 @@ TEST(a_gentle_bend_shares_its_mood_and_a_corner_does_not) {
       gain[i] = i / 6 % 2 ? 1.0f : 2.0f;
       left[i] = {gain[i], 0, gain[i]};
     }
-    rl::share_round_bends(wall, 1.0, workers, gain, left);
+    rl::share_round_bends(wall, 1.0, workers, nullptr, gain, left);
     double most = 0;
     for (size_t f = 0; f + 1 < 8; f++) {
       most = std::max(most, std::fabs(double{gain[f * 6 + 3]} - gain[f * 6 + 8]));
@@ -490,14 +559,9 @@ TEST(a_face_that_runs_under_a_block_is_lit_to_the_seam) {
 // A pixel on a face's rim is asked at its middle, which may lie a hair past the rim and so past the
 // face's last tile: it is lit as the rim is.
 TEST(a_hair_past_a_face_reads_its_last_tile) {
-  b::Scene s;
-  s.materials.push_back({{0.3f, 0.3f, 0.3f}, {0, 0, 0}, false});
-  // 1.28 m a side from the origin: two tiles of 64 cm, whose edge is the face's own; and a far part
-  // of the same plane, so that the sheet goes on past the rim.
-  const float at[3] = {0, 0, 0}, far[3] = {5.12f, 0, 5.12f}, x[3] = {1.28f, 0, 0},
-              z[3] = {0, 0, 1.28f};
-  quad(s, at, z, x);
-  quad(s, far, z, x);
+  // The square is two tiles of 64 cm a side, whose edge is the face's own, and the sheet goes on
+  // past the rim.
+  b::Scene s = bent_floor();
   s.sky[0] = 1;
   const rl::Field f = rl::build_field(s, lamps_alone());
   const double off[4][3] = {
@@ -507,4 +571,67 @@ TEST(a_hair_past_a_face_reads_its_last_tile) {
     rl::field_light(f, s, 0, p, nullptr, out);
     CHECK(out[0] > 0.5f);
   }
+}
+
+// Where no face covers a sheet's place, the table a shader reads names the nearest tile of the same
+// sheet and says it is lent: a face drawn on a sheet that isn't its own is lit, never black.
+TEST(a_place_no_face_covers_is_lent_the_nearest_tile) {
+  const b::Scene s = bent_floor();
+  const rl::Field f = rl::build_field(s, lamps_alone());
+  CHECK(f.sheets.size() == 1u);
+  const std::vector<uint32_t> lent = rl::lent_table(f);
+  CHECK(lent.size() == f.table.size());
+  const auto w = static_cast<int32_t>(f.sheets[0].w), h = static_cast<int32_t>(f.sheets[0].h);
+  const auto entry = [&](int32_t i, int32_t k) {
+    return static_cast<uint32_t>(k) * f.sheets[0].w + static_cast<uint32_t>(i);
+  };
+  int empty = 0;
+  for (int32_t y = 0; y < h; y++) {
+    for (int32_t i = 0; i < w; i++) {
+      const uint32_t named = lent[entry(i, y)];
+      if (f.table[entry(i, y)] != rl::kNone) {
+        CHECK(named == f.table[entry(i, y)]);
+        continue;
+      }
+      empty++;
+      CHECK(named != rl::kNone && (named & rl::kLent) != 0);
+      const rl::Tile& t = f.tiles[named & ~rl::kLent];
+      const int32_t steps = std::abs(t.x - f.sheets[0].tx - i) + std::abs(t.y - f.sheets[0].ty - y);
+      int32_t nearest = w + h;
+      for (int32_t v = 0; v < h; v++)
+        for (int32_t u = 0; u < w; u++)
+          if (f.table[entry(u, v)] != rl::kNone)
+            nearest = std::min(nearest, std::abs(u - i) + std::abs(v - y));
+      CHECK(steps == nearest);
+    }
+  }
+  CHECK(empty > 0);
+}
+
+// A stair's riser stands in the plane of a wall of the cellar below, a floor's thickness over it
+// and on the same tile of the grid: each is a sheet of its own, and the cellar's light stays there.
+TEST(faces_of_one_plane_that_do_not_touch_share_no_light) {
+  b::Scene s;
+  s.materials.push_back({{0.3f, 0.3f, 0.3f}, {0, 0, 0}, false});
+  const float wall[3] = {0, -2, 0}, x[3] = {2, 0, 0}, up[3] = {0, 2, 0};
+  const float riser[3] = {0, 0.2f, 0}, step[3] = {0, 0.2f, 0};
+  quad(s, wall, x, up);
+  quad(s, riser, x, step);
+  quad(s, riser, x, step);  // the same face twice, as a map's detail may be: still one sheet
+  rl::Spec spec;
+  spec.mood = 1;
+  const rl::Field f = rl::build_field(s, spec, [](uint32_t tri, const double[3], float rgb[3]) {
+    rgb[0] = rgb[1] = rgb[2] = tri < 2 ? 1.0f : 0.01f;
+    return true;
+  });
+  CHECK(f.sheets.size() == 2u);
+  CHECK(f.tri_sheet[0] == f.tri_sheet[1]);
+  CHECK(f.tri_sheet[2] == f.tri_sheet[5]);
+  CHECK(f.tri_sheet[0] != f.tri_sheet[2]);
+  float low[3], high[3];
+  const double in_wall[3] = {1, -0.1, 0}, in_riser[3] = {1, 0.3, 0};
+  rl::field_light(f, s, 0, in_wall, nullptr, low);
+  rl::field_light(f, s, 2, in_riser, nullptr, high);
+  CHECK(low[0] > 0.8f);
+  CHECK(high[0] < 0.05f);
 }

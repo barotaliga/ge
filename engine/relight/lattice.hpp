@@ -3,6 +3,7 @@
 //
 // ge:summary The light field's lattice: planes into sheets, covered tiles, a tile's points on faces
 // ge:keywords relight lattice sheet tile plane grid coplanar tile-points nearest-point spacing
+// ge:keywords lent-tile black-patch
 // ge:skill render
 // ge:test tests/relight_field_test.cpp
 #pragma once
@@ -29,12 +30,16 @@ struct TilePoints {
 };
 
 // Fills the field's sheets, tri_sheet, table and tiles (their place and round), at `spacing` or the
-// first doubling step of it whose tiles fit the spec.
+// first doubling step of it whose tiles fit the spec. Half done once `spec.stop` is set.
 void build_lattice(const bake::Scene& scene, const Spec& spec, Field& field, Lattice& lattice);
 void tile_points(const bake::Scene& scene, const Field& field, const Lattice& lattice,
                  uint32_t tile, TilePoints& out);
 // The tile under point `p` of a face on sheet `sheet` (kNone: none), and the point's place on it in
 // cells, 0 to 8 each way.
 uint32_t tile_under(const Field& field, uint32_t sheet, const double p[3], double at[2]);
+// Field::table with every place no face covers naming the nearest tile of its sheet (steps up, down
+// and across), marked kLent: a pixel that asks where nothing was worked out is lit as the wall
+// nearest it, never black. A sheet with no tile at all keeps its kNone.
+std::vector<uint32_t> lent_table(const Field& field);
 
 }  // namespace ge::relight
