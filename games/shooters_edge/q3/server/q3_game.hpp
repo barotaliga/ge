@@ -43,6 +43,7 @@
 #include <string_view>
 #include <vector>
 
+#include "server/talk_debt.hpp"
 #include "shooter/antilag.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_config_strings.hpp"
@@ -113,6 +114,7 @@ struct Q3Settings {
   // below it.
   int32_t podium_dist = 80, podium_drop = 70;
   int32_t inactivity = 0;
+  ge::server::TalkRule talk;  // sv_talkdebt: how far ahead of the clock a player may talk
   bool synchronous_clients = false;
   bool smooth_clients = true;
   // Lag compensation (q3_antilag.hpp): on above 0; the most ms a shot goes back (0: any); whether
@@ -230,6 +232,7 @@ struct Q3Client {
   int32_t respawn_time = 0;
   int32_t inactivity_time = 0;
   bool inactivity_warning = false;
+  ge::server::TalkDebt talk_debt;  // what his lines still cost him (sv_talkdebt)
   int32_t reward_time = 0;
   int32_t air_out_time = 0;
   int32_t last_kill_time = 0;

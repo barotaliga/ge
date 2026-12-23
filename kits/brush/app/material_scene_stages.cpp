@@ -590,4 +590,15 @@ bool held_after(const Material& m, int stage) {
   return before > 0;
 }
 
+bool is_mist(const Material& m) {
+  if (m.refused() || m.sky || m.drawn() != 1) return false;
+  const Stage& only = m.stages[0];
+  if (only.src != Factor::src_alpha || only.dst != Factor::one_minus_src_alpha) return false;
+  if (only.depth_write || only.alpha_test != AlphaTest::none) return false;
+  for (const Layer& layer : only.layers)
+    if (layer.lightmap || (!layer.frames.empty() && layer.frames[0].kind == PictureKind::lightmap))
+      return false;
+  return true;
+}
+
 }  // namespace ge::brush::app

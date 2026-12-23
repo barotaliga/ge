@@ -658,7 +658,7 @@ TEST(pipeline_bakes_a_full_colour_install_read_in_place) {
 
 // A game of two programs that each mount their own packs: what only the second one's hold (its
 // maps, their textures and light, its sounds) is enhanced beside the first's, a name both hold
-// once.
+// once, and one they hold different files by twice, each read back by its own program.
 TEST(pipeline_bakes_the_packs_only_a_second_program_mounts) {
   const fs::path game = fs::temp_directory_path() / "shooters_edge_classicenhance_two_install";
   const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_two_cache";
@@ -677,11 +677,21 @@ TEST(pipeline_bakes_the_packs_only_a_second_program_mounts) {
     base.push_back(f);
     const std::string map = "maps/" + std::string(ge::classic::content::kFixtureMap) + ".bsp";
     if (f.first == map) versus.push_back({"maps/mp_halls.bsp", f.second});
+    // The second program's wall is another picture: the first's upside down in its colours.
+    if (f.first == "textures/fixture/wall.tga") {
+      std::vector<uint8_t> other = f.second;
+      for (size_t i = 18; i < other.size(); ++i) other[i] = uint8_t(255 - other[i]);
+      versus.push_back({f.first, other});
+    }
   }
+  ce::Pcm click = hum;
+  for (float& v : click.samples) v = -v;
   base.push_back({"sound/world/hum.wav", ce::write_wav(hum)});
   versus.push_back({"sound/world/hum.wav", ce::write_wav(hum)});
   versus.push_back({"sound/multiplayer/horn.wav", ce::write_wav(hum)});
-  CHECK(versus.size() == 3);
+  base.push_back({"sound/world/click.wav", ce::write_wav(hum)});
+  versus.push_back({"sound/world/click.wav", ce::write_wav(click)});
+  CHECK(versus.size() == 5);
   fs::create_directories(game / "main");
   const auto pack = [&](const char* name, const auto& held) {
     const std::vector<uint8_t> zip = ge::vfs::write_stored_zip(held);
@@ -696,7 +706,7 @@ TEST(pipeline_bakes_the_packs_only_a_second_program_mounts) {
   CHECK(src.second_files != nullptr);
   ce::RunOptions opts;
   opts.only = {ce::Stage::textures, ce::Stage::lightmaps, ce::Stage::sounds};
-  opts.maps = {"mp_halls"};
+  opts.maps = {"halls", "mp_halls"};
   opts.textures.scale = 1;
   opts.lightmaps.samples = 4;
   opts.lightmaps.bounces = 1;
@@ -704,12 +714,31 @@ TEST(pipeline_bakes_the_packs_only_a_second_program_mounts) {
   ce::RunReport report;
   CHECK_MSG(ce::run_pipeline(src, root, opts, &report, &error), error);
   CHECK(fs::exists(report.dir / "lightmaps" / "mp_halls.gerb"));
-  CHECK(!fs::exists(report.dir / "lightmaps" / "halls.gerb"));
   CHECK(fs::exists(report.dir / "textures" / "index.txt"));
   for (const ce::StageResult& r : report.stages)
     if (r.stage == ce::Stage::textures) CHECK(r.files > 1);
   CHECK(fs::exists(report.dir / "sounds" / "multiplayer" / "horn.wav"));
   CHECK(fs::exists(report.dir / "sounds" / "world" / "hum.wav"));
+  // What the two hold different files by: the second's own in its folder, nothing else there.
+  const fs::path own = ge::classic::program_dir(report.dir, true);
+  CHECK(!fs::exists(own / "sounds" / "world" / "hum.wav"));
+  CHECK(!fs::exists(own / "textures" / ge::classic::safe_name("textures/fixture/floor")));
+  CHECK(ge::classic::content_cache(*src.files, root) == report.dir);
+  CHECK(ge::classic::content_cache(*src.second_files, root) == own);
+  CHECK(ge::classic::recorded_key(own, "textures") ==
+        ge::classic::recorded_key(report.dir, "textures"));
+  const auto wall = [&](const fs::path& dir) {
+    std::vector<uint8_t> rgba;
+    CHECK(ge::classic::cached_texture(dir, "textures/fixture/wall", 32, 32, &rgba));
+    return rgba;
+  };
+  const std::vector<uint8_t> first_wall = wall(report.dir), second_wall = wall(own);
+  CHECK(!first_wall.empty() && first_wall != second_wall);
+  std::vector<uint8_t> first_click, second_click, shared_hum;
+  CHECK(ge::classic::cached_sound(report.dir, "world/click.wav", &first_click));
+  CHECK(ge::classic::cached_sound(own, "World/Click.wav", &second_click));
+  CHECK(!first_click.empty() && first_click != second_click);
+  CHECK(ge::classic::cached_sound(own, "world/hum.wav", &shared_hum));  // the first's
   fs::remove_all(game);
   fs::remove_all(root);
 }

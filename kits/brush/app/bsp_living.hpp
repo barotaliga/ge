@@ -40,12 +40,15 @@ struct MoverLight {
   bool made = false;
 };
 
+struct BspShare;  // bsp_views.hpp
+
 struct BspLiving {
   render::Relight relight;
   std::shared_ptr<const LivingLight> light;  // null until the map's field is worked out
   bool made = false;                         // the pipelines (add_living_look)
   wgpu::Buffer places;                       // a face's vertices' RelightPlace, 24 bytes each
-  // The curved faces' triangles, a sheet each: their places and their own vertices (46).
+  // The curved faces' triangles (46) and those of flat faces whose corners are not on one plane, a
+  // sheet each: their places and their own vertices.
   wgpu::Buffer curves, curve_corners;
   uint32_t curve_vertices = 0;
   // Group 2 with only what the living entries read, each at its own number.
@@ -84,8 +87,8 @@ void prepare_bsp_living(gpu::Device& device, BspDraw& draw, std::span<const bake
 void encode_bsp_living(const BspDraw& draw, const gpu::PipelineSet& pipelines,
                        render::FrameRecorder& rec, wgpu::CommandEncoder& encoder);
 // The solid faces in encode_bsp's pass, over the depth drawn before them; leaves the groups its
-// own.
+// own. `share`: those of one view alone (bsp_views.hpp), in place of `culled`.
 void draw_living_faces(const BspDraw& draw, const gpu::PipelineSet& pipelines,
-                       wgpu::RenderPassEncoder& pass, bool culled);
+                       wgpu::RenderPassEncoder& pass, bool culled, const BspShare* share = nullptr);
 
 }  // namespace ge::brush::app

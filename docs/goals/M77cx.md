@@ -17,6 +17,6 @@ faults, ours has none: a joined flame does not jump, a jet let go fades instead 
 not throw the same bolts, and a bolt's shape lives instead of standing frozen.
 
 **Split off, since each needs a session of another licence.** The flight is already the shooter module's
-(M77ej). Return to Castle Wolfenstein's move onto this is M77fm (GPL-3.0-or-later). The shooter module's
+(M77ej). Return to Castle Wolfenstein's move onto this is M77fm (GPL-3.0-or-later, done). The shooter module's
 weapons and the older games' use of it are M77fn (GPL-2.0-or-later). M132, the common weapons' effects made
 anew, is to use these for its fire and its lightning.

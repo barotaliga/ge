@@ -1,4 +1,4 @@
-Status: open
+Status: done
 Milestone: **Return to Castle Wolfenstein's fire and lightning drawn by the engine's**: the flamethrower, the breaths and traps, the tesla gun, the charged creatures and the levels' own sources on `engine/particles`
 Exit: `games/shooters_edge/rtcw/client` holds these effects' numbers and pictures and no joining, crowding, seeking, bending or forking of its own; at `r_quality 0` they look as they did, or the change is explained here
 Labs: rtcw-weapons; se-rtcw-level at a flamethrower, a tesla gun and a charged loper, before and after; gpu-thrown-fire; gpu-seeking-bolts
@@ -38,3 +38,23 @@ draws `FireDrawn` and `BoltDrawn` with the pack's own pictures through the modul
 
 **What will differ, by design.** Bends are new for every mark and two guns do not throw the same ones; a
 joined flame keeps its place. Neither is a fault to put back.
+
+**Built (2026-12-23).**
+
+- **The numbers**: `rtcw/defs/rtcw_fire` holds a `FireLook` for the campaign's fire, a match's and the idling
+  flame; `rtcw/client/rtcw_bolts` a `SeekLaw` and a `BoltLook` for the gun, the creatures and the levels'
+  sources. `rtcw_flames` and `rtcw_bolts` hand the engine their parts and turn what comes back into the
+  module's ribbons and pictures. No joining, crowding, seeking, bending or forking is left there.
+- **Both looks draw with the pack's own pictures.** The modern look adds what the original never had: a jet
+  let go fades over 0.12 s, and a bolt writhes while it stays. `render/thrown_look`'s own pictures
+  (`fire_sprites`, `bolt_beam`) are not used: they need the world's frame, which the shared client holds,
+  and that is code of another licence.
+- **One picture changed: the player's own flamethrower held at a wall near by.** What flows back covers the
+  eye with a glowing sheet; before, one clear oval stood there instead. In the original at the same place the
+  sheet covers 5 of 8 moments at 16 ms a frame and the view is clear in the others; ours covers all 8, since
+  a joined flame keeps its place where the original's jumps to the newer one's for a frame. `near_fade` in
+  the modern look's numbers would thin it.
+- **Checked** with `se-rtcw-level` before and after: the flamethrower and the tesla at a wall and down a
+  corridor, crypt2's fire trap, a soldier's flamethrower on a beach map, xlabs' coils and lopers at 8 moments
+  each (their bolts are there in every one, before and after). The flamethrower, the tesla and xlabs' lightning
+  before a door were held beside the original too.

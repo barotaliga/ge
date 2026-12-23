@@ -68,8 +68,8 @@ bool net_settings(const gs::ServerConfig& c, const std::string& base, Q2NetConfi
       !endpoint_number(c, "sv_locked", 1, locked, error) ||
       !endpoint_number(c, "sv_vipslots", 32, cfg.vip_slots, error))
     return false;
-  int idle = 0, partial = 0;
-  if (!endpoint_number(c, "sv_idlekick_time", 86400, idle, error) ||
+  int partial = 0;
+  if (!gs::idle_settings(c, cfg.idle, error) || !gs::talk_settings(c, cfg.talk_debt, error) ||
       !endpoint_number(c, "sv_partialnames", 1, partial, error) ||
       !endpoint_number(c, "sv_packetdup", 8, cfg.packetdup_most, error) ||
       !endpoint_number(c, "sv_maxmsglen", 4086, cfg.net_maxmsglen, error))
@@ -156,7 +156,6 @@ bool net_settings(const gs::ServerConfig& c, const std::string& base, Q2NetConfi
     return false;
   cfg.wire.prioritize = priority != 0;
   cfg.cut_to_view = novis == 0;
-  cfg.idle_time = idle;
   if (!gs::skew_settings(c, cfg.skew, error) || !gs::name_settings(c, cfg.names, error) ||
       !gs::limit_settings(c, cfg.rcon_rate, cfg.password_rate, error) ||
       !gs::status_settings(c, cfg.status, error))

@@ -193,6 +193,7 @@ std::span<const gs::GameRule> endpoint_rules() {
          {std::span<const gs::GameRule>(gs::kRateRules),
           std::span<const gs::GameRule>(gs::kAdmitRules),
           std::span<const gs::GameRule>(gs::kIdleRules),
+          std::span<const gs::GameRule>(gs::kTalkRules),
           std::span<const gs::GameRule>(gs::kSkewRules),
           std::span<const gs::GameRule>(gs::kNameRules),
           std::span<const gs::GameRule>(gs::kLimitRules),
@@ -371,7 +372,7 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
       !endpoint_int(c, "sv_iplimit", 0, 32, cfg.ip_limit, error) ||
       !endpoint_int(c, "sv_locked", 0, 1, locked, error) ||
       !endpoint_int(c, "sv_vipslots", 0, 32, cfg.vip_slots, error) ||
-      !endpoint_int(c, "sv_idlekick_time", 0, 86400, cfg.idle_time, error) ||
+      !gs::idle_settings(c, cfg.idle, error) || !gs::talk_settings(c, cfg.talk_debt, error) ||
       !gs::skew_settings(c, cfg.skew, error) || !gs::name_settings(c, cfg.names, error) ||
       !endpoint_int(c, "sv_maxvipspectators", 0, 32, cfg.max_vip_spectators, error) ||
       !vip_words(c, cfg, error) || !endpoint_int(c, "maxfps", 20, 1000, cfg.maxfps, error) ||

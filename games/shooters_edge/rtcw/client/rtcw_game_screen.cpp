@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
+#include <memory>
 #include <numbers>
 #include <string>
 #include <utility>
@@ -14,6 +16,7 @@
 
 #include "camera/pose.hpp"
 #include "hud/crosshair.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
@@ -22,6 +25,7 @@
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_own_hands.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_hud_connection.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
 
 namespace shooters_edge::client {
@@ -45,6 +49,7 @@ RtcwGameScreen::RtcwGameScreen(const ClientModule& m, const ScreenSetup& setup)
       shared_2d_(setup.shared_2d),
       binds_(setup.binds),
       console_(setup.console) {
+  tell_language_files();
   if (setup.console == nullptr) return;
   using ge::console::Args, ge::console::Console;
   setup.console->add_command("notebook",
@@ -54,8 +59,33 @@ RtcwGameScreen::RtcwGameScreen(const ClientModule& m, const ScreenSetup& setup)
                              [this](Console&, const Args&) { pages.roll_credits(); });
 }
 
+// The texts of every language are the multiplayer program's: its packs are opened for them alone
+// while the campaign's are the ones played.
+void RtcwGameScreen::tell_language_files() const {
+  if (files_ == nullptr) return hud::rtcw_language_files({});
+  hud::rtcw_language_files([played = files_] {
+    namespace content = ge::classic::content;
+    auto files = std::make_shared<SearchPath>();
+    const content::Profile* row = content::find_profile("rtcw");
+    const std::filesystem::path folder(played->folder);
+    const std::string name = folder.filename().string();
+    std::string why;  // no such packs: what is played has no other language
+    if (played->multiplayer || row == nullptr ||
+        !content::open_game_dir(folder.parent_path().string(), name == row->base_dir ? "" : name,
+                                *files, why, *row, true))
+      *files = *played;
+    return [files](const std::string& path, std::string& text) {
+      std::vector<uint8_t> store;
+      const std::span<const uint8_t> bytes = find_file(*files, path, store);
+      text.assign(bytes.begin(), bytes.end());
+      return !bytes.empty();
+    };
+  });
+}
+
 void RtcwGameScreen::set_aside() {
   if (opened_) rtcw_play_files(nullptr);
+  tell_language_files();
   opened_ = false;
   pages.close();
   match_pages.close();
@@ -67,6 +97,7 @@ void RtcwGameScreen::set_aside() {
 void RtcwGameScreen::pictures(const ClassicPictures& pics) {
   cache_ = pics.enhanced ? pics.cache : std::filesystem::path{};
   opened_ = false;  // the files are another game's, or their pictures are
+  tell_language_files();
 }
 
 void RtcwGameScreen::open_files() {

@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_cvar_layers_test.cpp
 #include "shooters_edge/q1/client/q1_cvars.hpp"
 
+#include "shooters_edge/classic/lamp_glows_cvar.hpp"
 #include "shooters_edge/client/aimed_player.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
@@ -21,9 +22,15 @@ namespace shooters_edge::client {
 
 namespace con = ge::console;
 
+DrawnSwitches& q1_drawn_switches() {
+  static DrawnSwitches on;
+  return on;
+}
+
 void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b) {
   add_q1_net_cvars(c);
   if (b.team_chat != nullptr) add_aimed_words(c, *b.team_chat, b.console_view);
+  if (b.lamp_glows != nullptr) ge::classic::add_lamp_glows_cvar(c.cvars(), *b.lamp_glows);
   // Its HUD the status bar while it is loaded (the shell's own is the corners).
   if (c.cvars().find("hud_style") != nullptr) shooters_edge::hud::add_game_look(c.cvars(), "Quake");
   if (b.crosshair != nullptr) {  // Quake II's own shares and health colour set aside
@@ -152,6 +159,17 @@ void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b)
                   .values = "1..10000: that fast (100 the default: silence to full in 2.55 s)",
                   .related = "ambient_level"},
                  &ambient_settings().fade);
+  // The flamethrower's jet and the bodies it lit, heard from where they burn (thrown_fire.hpp).
+  c.cvars().bind(
+      {.name = "s_flames",
+       .fallback = "0",
+       .flags = con::kArchive,
+       .help = "Whether a flamethrower's jet roars for as long as it burns and whoever is "
+               "on fire crackles. Only where the server gives out a flamethrower.",
+       .kind = con::CvarKind::boolean,
+       .values = "0: only the weapon's own sound (the default); 1: they are heard",
+       .related = "sv_flamethrower s_level_sounds"},
+      &q1_drawn_switches().hums);
   c.cvars().bind({.name = "s_level_sounds",
                   .fallback = "1",
                   .flags = con::kArchive,

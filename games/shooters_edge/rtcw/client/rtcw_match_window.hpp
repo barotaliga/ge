@@ -67,6 +67,7 @@ class RtcwMatchWindow {
   ge::gen3::PictureBook& art_;
   ge::console::Console* console_;
   ge::gen3::ScriptOpen open_;
+  int32_t language_ = 0;  // the pages were read in
   ge::gen3::Films films_;
   int32_t side_ = 0;  // as last followed; 0 while another is watched
   int32_t now_ms_ = 0;

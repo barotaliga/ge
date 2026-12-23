@@ -103,6 +103,9 @@ struct GameBindings {
   double* light_intensity = nullptr;
   double* light_lift = nullptr;
   bool* no_glow = nullptr;  // Quake II's `cl_noglow` (the picture's no_glow); false in Quake
+  // r_lamp_glows (the picture's lamp_glows: classic/lamp_glows_cvar.hpp), in the games that offer
+  // it; off in every other.
+  bool* lamp_glows = nullptr;
   // Quake II's effect switches (the picture's q2fx: shooters_edge/classic/app/q2_fx_switches.hpp);
   // off in Quake.
   ge::classic::Q2FxSwitches* q2fx = nullptr;
