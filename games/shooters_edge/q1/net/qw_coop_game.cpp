@@ -33,6 +33,14 @@ std::string rule(const gs::ServerConfig& c, const char* name, const char* fallba
   return it == c.rules.end() || it->second.empty() ? std::string(fallback) : it->second;
 }
 
+// The classic remix is a match's: a server that asks for it over the campaign is told it is not on.
+void say_no_remix(CoopGame& g, const gs::ServerConfig& now, bool was_on) {
+  if (was_on || std::atoi(rule(now, "cr_enabled", "0").c_str()) == 0) return;
+  g.said.emplace_back(
+      "Classic remix plays in matches only: this co-op campaign stays the game's own. Set sv_coop 0 "
+      "for a remixed match.");
+}
+
 // The map `name` read into `g.next`: from the folder, else the supply.
 bool read_ahead(void* ctx, const std::string& name, std::string& error) {
   CoopGame& g = *static_cast<CoopGame*>(ctx);
@@ -79,6 +87,7 @@ std::unique_ptr<CoopGame> coop_open(const gs::ServerConfig& c, std::string& erro
   g->settings = c;
   g->seed = c.seed;
   g->supply = supply;
+  say_no_remix(*g, c, false);
   g->program = program;
   const bool start_map = c.map.empty() || c.map == "arena";  // the default: the profile's start
   g->first_map = start_map ? std::string("start") : c.map;
@@ -135,6 +144,7 @@ bool coop_configured(CoopGame& g, const ge::server::ServerConfig& c, std::string
   if (g.door != nullptr && !qw_coop_settings(g.door, c, error)) return false;
   if (c.cheats != g.settings.cheats && g.campaign.server)
     g.campaign.server.console(c.cheats != 0 ? "sv_cheats 1" : "sv_cheats 0");
+  say_no_remix(g, c, std::atoi(rule(g.settings, "cr_enabled", "0").c_str()) != 0);
   g.settings = c;
   return true;
 }
