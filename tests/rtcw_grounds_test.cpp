@@ -71,21 +71,48 @@ gc::RtcwPlayerState standing(float x, float y) {
   return ps;
 }
 
+// What the player reads about, by its name; empty: nothing.
+std::string near(const std::vector<cl::RtcwGroundBrush>& all,
+                 const std::vector<gc::RtcwEntityState>& told, const gc::RtcwPlayerState& ps) {
+  std::vector<std::string> texts(size_t{kRtcwTextGrounds} + 4);
+  texts.back() = "the Sea Wall";
+  cl::RtcwGroundsTold grounds;
+  grounds.take(all, told, texts);
+  return std::string(grounds.near(ps).name);
+}
+
 }  // namespace
 
 TEST(the_ground_is_the_brush_its_entity_names) {
   const std::vector<cl::RtcwGroundBrush> all = cl::rtcw_map_grounds(two_parts());
-  CHECK(all.size() == 1 && all[0].model == 2 && all[0].sides.size() == 7);
+  CHECK(all.size() == 1 && all[0].model == 2 && all[0].area.sides.size() == 1);
+  CHECK(all[0].area.mins.x == -100 && all[0].area.maxs.z == 100);
 }
 
 TEST(a_box_that_touches_it_is_near_and_one_past_an_edge_is_not) {
   const std::vector<cl::RtcwGroundBrush> all = cl::rtcw_map_grounds(two_parts());
   const std::vector<gc::RtcwEntityState> told = {ground()};
-  CHECK(cl::rtcw_near_ground(all, told, standing(0, 0)) == 3);
-  CHECK(cl::rtcw_near_ground(all, told, standing(-117, 0)) == 3);
-  CHECK(cl::rtcw_near_ground(all, told, standing(-119, 0)) == -1);
-  CHECK(cl::rtcw_near_ground(all, told, standing(95, 95)) == -1);  // the corner cut off
-  CHECK(cl::rtcw_near_ground(all, {}, standing(0, 0)) == -1);
+  CHECK(near(all, told, standing(0, 0)) == "the Sea Wall");
+  CHECK(near(all, told, standing(-117, 0)) == "the Sea Wall");
+  CHECK(near(all, told, standing(-119, 0)) == "");
+  CHECK(near(all, told, standing(95, 95)) == "");  // the corner cut off
+  CHECK(near(all, {}, standing(0, 0)) == "");
+}
+
+TEST(a_ground_told_anew_takes_its_new_name_and_one_no_longer_told_goes) {
+  const std::vector<cl::RtcwGroundBrush> all = cl::rtcw_map_grounds(two_parts());
+  std::vector<gc::RtcwEntityState> told = {ground()};
+  std::vector<std::string> texts(size_t{kRtcwTextGrounds} + 4, "the Gate");
+  cl::RtcwGroundsTold grounds;
+  grounds.take(all, told, texts);
+  grounds.take(all, told, texts);
+  CHECK(grounds.near(standing(0, 0)).in && grounds.near(standing(0, 0)).name == "the Gate");
+  texts.back() = "the Radar";
+  grounds.take(all, told, texts);
+  CHECK(grounds.near(standing(0, 0)).name == "the Radar");
+  told.clear();
+  grounds.take(all, told, texts);
+  CHECK(!grounds.near(standing(0, 0)).in);
 }
 
 TEST(the_dead_read_nothing_and_those_who_watch_do) {
@@ -93,13 +120,13 @@ TEST(the_dead_read_nothing_and_those_who_watch_do) {
   const std::vector<gc::RtcwEntityState> told = {ground()};
   gc::RtcwPlayerState ps = standing(0, 0);
   ps.move_type = gc::kRtcwMoveSpectator;
-  CHECK(cl::rtcw_near_ground(all, told, ps) == 3);
+  CHECK(near(all, told, ps) == "the Sea Wall");
   ps.move_type = gc::kRtcwMoveIntermission;
-  CHECK(cl::rtcw_near_ground(all, told, ps) == -1);
+  CHECK(near(all, told, ps) == "");
   ps.move_flags = gc::kRtcwFlagLimbo;
-  CHECK(cl::rtcw_near_ground(all, told, ps) == 3);
+  CHECK(near(all, told, ps) == "the Sea Wall");
   ps.stats[gc::kRtcwStatHealth] = 0;
-  CHECK(cl::rtcw_near_ground(all, told, ps) == -1);
+  CHECK(near(all, told, ps) == "");
 }
 
 TEST(a_match_says_which_objective_is_near) {

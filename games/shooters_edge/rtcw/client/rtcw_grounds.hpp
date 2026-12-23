@@ -4,7 +4,8 @@
 // near ..." for as long as they stay.
 //
 // The brushes are taken off the map as it is read (`rtcw_map_grounds`), so the playback needs no
-// map of its own. A brush is touched when no side of it has the whole box in front.
+// map of its own. The ones the server tells of become the shooter's marked areas
+// (shooter/places.hpp), asked with the player's box.
 //
 // ge:summary Which objective's ground a multiplayer player stands in, off the map's unseen brushes
 // ge:keywords rtcw objective-ground near-objective trigger-touch you-are-near match-hud
@@ -16,9 +17,11 @@
 
 #include <cstdint>
 #include <span>
+#include <string>
 #include <vector>
 
 #include "brush/map.hpp"
+#include "shooter/places.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
 
 namespace shooters_edge::client {
@@ -28,17 +31,28 @@ inline constexpr int32_t kRtcwTextGrounds = 848;  // the first ground's name, si
 inline constexpr int32_t kRtcwMostGrounds = 16;
 
 struct RtcwGroundBrush {
-  int32_t model = 0;  // the map's part it belongs to
-  std::vector<ge::brush::Plane> sides;
+  int32_t model = 0;          // the map's part it belongs to
+  ge::shooter::LocArea area;  // without a name: the server's texts have it
 };
 
 // The brushes of every `trigger_objective_info` of the map. The entity tells them, not what the
 // brushes are made of: the game's own maps have them as solid as a wall.
 std::vector<RtcwGroundBrush> rtcw_map_grounds(const ge::brush::Map& map);
 
-// The number of the ground the player reads about; -1: none. In two at once, the later one told.
-int32_t rtcw_near_ground(std::span<const RtcwGroundBrush> brushes,
-                         std::span<const ge::classic::RtcwEntityState> entities,
-                         const ge::classic::RtcwPlayerState& ps);
+// The grounds a server tells of, by their names.
+class RtcwGroundsTold {
+ public:
+  // Takes on what a snapshot's `entities` and the server's `texts` say. Allocates only when that
+  // differs from the last time.
+  void take(std::span<const RtcwGroundBrush> brushes,
+            std::span<const ge::classic::RtcwEntityState> entities,
+            std::span<const std::string> texts);
+  // The one the player reads about, `in` it; else not `in`. The name lasts until the next `take`.
+  ge::shooter::PlaceHere near(const ge::classic::RtcwPlayerState& ps) const;
+
+ private:
+  ge::shooter::Locs locs_;
+  std::vector<int32_t> of_;  // each area's brush
+};
 
 }  // namespace shooters_edge::client
