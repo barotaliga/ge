@@ -30,6 +30,7 @@
 #include <utility>
 
 #include "shooters_edge/q3/defs/q3_items.hpp"
+#include "shooters_edge/q3/server/q3_antilag.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 
@@ -87,6 +88,7 @@ constexpr std::string_view kLogRule =
 
 void clear_match(Q3Game& g, bool restart) {
   g.level = {};
+  g.lag = {};
   std::ranges::fill(g.ents, Q3Ent{});
   std::ranges::fill(g.clients, Q3Client{});
   if (!restart) std::ranges::fill(g.config, std::string{});
@@ -252,6 +254,8 @@ void q3_game_frame(Q3Game& g, int32_t time) {
     if (g.ents[n].in_use) run(g, n);
   for (int32_t n = 0; n < level.max_clients; ++n)
     if (g.ents[n].in_use) q3_client_end_frame(g, g.ents[n]);
+
+  q3_lag_keep(g);
 
   q3_check_warmup(g);
   q3_check_exit_rules(g);

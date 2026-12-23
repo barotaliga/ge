@@ -24,8 +24,9 @@ namespace {
 
 constexpr float kRise = 18;           // a squeeze's floor lies within this of the node's, units
 constexpr float kFloorNormal = 0.7f;  // a floor's plane is at least this level
-// The sideways samples, units off the neighbouring column's line, nearest first.
-constexpr float kSide[] = {0, 8, -8, 16, -16, 24, -24};
+// The sideways samples, units off the neighbouring column's line, nearest first: every four, since
+// a way eight wider than a player leaves his middle no more (the last map's nook, a slot of five).
+constexpr float kSide[] = {0, 4, -4, 8, -8, 12, -12, 16, -16, 20, -20, 24, -24};
 constexpr float kSpan = 32;  // the room's middle is looked for this far to either side, units
 // LEDGES (`add_ledges`): the samples round a floor, units off it each way and between two.
 constexpr float kLedgeStep = 8;  // a ledge is looked for on a grid this fine, units,

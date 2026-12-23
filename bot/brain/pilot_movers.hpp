@@ -52,6 +52,14 @@ bool leaf_in_way(Vec3f a, Vec3f b, bool leap, Vec3f lo, Vec3f hi);
 // both lines of nodes through it may brush one side or the other (e3m3's door by its first
 // teleporter: 7 units of leaf in the one, the wall in the other, 3 s to be through).
 Vec3f leaf_aside(const PilotSense& s, const NavGraph& g, const NavLink& l, int32_t a, int32_t b);
+// Standing in a pit no wider than the mover over it (box `lo`..`hi`), its rim over a step's height
+// all round: the way out over the rim nearest to him, by a jump. False with a side open at his
+// feet, or none open to a jump.
+bool over_pit_rim(const PilotSense& s, Vec3f lo, Vec3f hi, Vec3f& away);
+inline constexpr double kRimHeld_s = 0.8;  // a jump's time in the air and a little
+// The jump out over that rim, once begun, held its way till he is down again (in the air every way
+// is open, and each command's plan had another).
+void hold_rim(Pilot& p, const PilotSense& s, double dt, Want& w);
 
 // Whether moving platform `m` (one that travels between stops) is not under the player now: he is
 // off its top, clear of its box by more than the client's lag and a hop.
@@ -62,6 +70,11 @@ bool off_platform(const Pilot& p, const PilotSense& s, int32_t m);
 // him up yet; then `w` holds him over the middle of its top, his head out of the water if he swims.
 bool lifted_soon(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b,
                  Want& w);
+
+// The keys while he waits for mover `ent` at node `a`: in the water he keeps to the surface (he
+// sank to the bottom under e4m4's raft), and on a platform under way he walks along its top to
+// where the route leaves it, not left where he climbed on, half over its edge.
+void wait_afloat(Pilot& p, const PilotSense& s, int32_t ent, int32_t a, Want& w);
 
 // Each ridden mover's height noted, and when it moved (`Pilot::movers_seen`): once a command.
 void see_movers(Pilot& p, const PilotSense& s);
@@ -82,9 +95,11 @@ void board_the_nearer(Pilot& p, const PilotSense& s);
 // Whether the link a -> b's mover keeps the pilot at its start now.
 // Where moving platform `rest` (the nav's) stands now, `now` its box as the player sees it.
 Vec3f platform_at(const NavMover& rest, const NavMover& now);
-// Whether a moving platform rises or falls between its stops (more than a step): if so, `lo` and
-// `hi` are its box over its whole way, from its lowest stop to its highest.
-bool rises(const NavMover& m, Vec3f& lo, Vec3f& hi);
+// Whether there is floor under him, a step up or down at most, all along `go` from where he is.
+bool floor_all_along(const PilotSense& s, Vec3f go);
+// Whether a moving platform goes straight up or down between two stops (more than a step): if so,
+// `lo` and `hi` are its box over that leg, the one nearest `by` where it has several.
+bool rises(const NavMover& m, Vec3f by, Vec3f& lo, Vec3f& hi);
 bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b);
 // Whether walk or drop `l` from node `a` to `b` steps onto a moving platform's top from off it
 // (what the move proved at its stop: `board_free` keeps the brink guard off it).
@@ -107,8 +122,10 @@ bool under_raised(const Pilot& p, const PilotSense& s, int32_t m);
 int32_t plan_from(const Pilot& p, const PilotSense& s);
 // Standing at `at` beside a shut door, nearest to a node in its doorway: the node on his own side
 // of it to start from, not one every way off which is through the door (e2m3's trap: he stood
-// before it for minutes with no way anywhere). `from` itself otherwise.
-int32_t beside_shut(const NavGraph& g, int32_t from, Vec3f at, std::span<const int32_t> shut);
+// before it for minutes with no way anywhere). `cut`: links no plan takes just now, shut the same
+// (an open leaf stands across them). `from` itself otherwise.
+int32_t beside_shut(const NavGraph& g, int32_t from, Vec3f at, std::span<const int32_t> shut,
+                    std::span<const NavExtraLink> cut = {});
 // On a ladder (from its foot node at `A`, faced at yaw `face`), under its top: kept in front of
 // the node across its face, and come to at a run along the face, stopped before a foot is put on
 // it.

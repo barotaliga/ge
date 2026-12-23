@@ -25,12 +25,15 @@
 // refusal), `kEnding` (a recording's file ending), `kPlayerStrings` and `kNameKey` (the numbered
 // text of the first player, and the key of a name in it), `program()` (its dedicated server, whose
 // name and version the file carries), and `scores_line(told, state)`: the line that tells an eye
-// the scoreboard when it moved since `told`, "" when it did not.
+// the scoreboard when it moved since `told`, "" when it did not. `told` is the game's to keep and
+// compare, and starts empty for each eye: a list of scores and slots, or the game's own `C::Told`
+// when its scoreboard says more than scores (awards, a class, the lives left), so the line comes
+// again when any of it moves.
 //
 // ge:summary A match's broadcast written as one player's own recording, and one read into it
 // ge:keywords gen3 tv-demo demo-convert replay-file single-view multi-view pov tv_from_demo
 // ge:keywords tv_to_demo tv_demo_export tv_demo_players every-player level-cut tv-eye live-eye
-// ge:keywords growing-stream tv-live
+// ge:keywords growing-stream tv-live scores-told told-again
 // ge:skill gen3 net replay
 // ge:test tests/shooters_edge_q3_demo_convert_test.cpp
 #pragma once
@@ -103,6 +106,17 @@ bool tv_demo_export(std::span<const uint8_t> replay, int player, std::vector<TvD
 template <class C>
 bool tv_demo_players(std::span<const uint8_t> replay, std::vector<int>& out, std::string& error);
 
+// What an eye was last told of the scoreboard (`C::scores_line`): the game's own when it names one.
+template <class C>
+struct TvToldOf {
+  using type = std::vector<std::pair<int32_t, int32_t>>;  // score, slot
+};
+template <class C>
+  requires requires { typename C::Told; }
+struct TvToldOf<C> {
+  using type = typename C::Told;
+};
+
 // THE CLIENT RECORDING BEING WRITTEN: messages of our own making, numbered from 1.
 template <class C>
 struct TvDemoOut {
@@ -113,8 +127,7 @@ struct TvDemoOut {
       std::vector<std::string>(kConfigStringsOf<typename C::Tv::Records>);
   std::string level;  // the server id the game state was written for
   bool have_level = false;
-  // Every player's slot and score as the eye was last told them (`C::scores_line`).
-  std::vector<std::pair<int32_t, int32_t>> scores_told;
+  typename TvToldOf<C>::type scores_told = {};
   // The snapshot before, which the next is a delta from.
   bool have_last = false;
   int32_t last_time = 0;

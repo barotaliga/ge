@@ -34,6 +34,7 @@
 #include "shooters_edge/rtcw/server/rtcw_match_gate.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_grounds.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_hints.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_log.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_mounted.hpp"
@@ -925,7 +926,7 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& asked) {
     hear_move(r, slot, events, cmd.buttons);
     after_move(r, slot, touched);
     if ((cmd.buttons & ~seat.last.buttons & gc::kRtcwButtonActivate) != 0) use_ahead(r, slot, cmd);
-    if (r.game.single()) rtcw_hints_look(r, slot);
+    r.game.single() ? rtcw_hints_look(r, slot) : rtcw_match_hints_look(r, slot);
   }
   seat.last = cmd;
 }

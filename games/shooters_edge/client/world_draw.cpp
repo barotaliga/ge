@@ -177,13 +177,23 @@ float fog_brightening(const WorldDraw& f) {
   return float(1 << std::clamp(f.picture->q3fx.bright_bits, 0, 2));
 }
 
+// How far off the clouds hang this frame, asked only where the game's air lies over them: seen from
+// the scene behind the sky where there is one.
+float sky_away(const WorldDraw& f, const gr::FrameView& view, const FxFrame& fx) {
+  if (fx.distance_fog == nullptr || !fx.distance_fog->air_over_sky || !f.has_map) return 0;
+  ba::MaterialView eye = materials_view(view, f.w, f.h);
+  eye.sight = &f.scene.map;
+  const ba::SkyScene& scene = fx.distance_fog->scene;
+  return ba::clouds_away(eye, scene.on ? scene.eye : nullptr);
+}
+
 // The game's own air (`FxFrame::distance_fog`) stands for the map's until a player types one, with
 // r_fog off too: its map is made for it (what it hides, the colour of its sky), the classic
 // picture draws it at quality 0, and the game has a setting of its own for it.
-gr::FlatFog world_fog(const WorldDraw& f, const FxFrame& fx) {
+gr::FlatFog world_fog(const WorldDraw& f, const gr::FrameView& view, const FxFrame& fx) {
   const bool typed = f.picture->fog_serial != f.made.fog_serial;
   if (!typed && fx.distance_fog != nullptr && fx.distance_fog->air.on())
-    return ba::flat_distance_fog(*fx.distance_fog, fog_brightening(f));
+    return ba::flat_distance_fog(*fx.distance_fog, fog_brightening(f), sky_away(f, view, fx));
   if (!f.picture->ce.fog) return {};  // r_fog 0: clear air
   ge::brush::MapFog fog = f.fog;
   if (typed) ge::brush::parse_fog(f.picture->fog, &fog);
@@ -383,7 +393,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   // The map's own sky (its pick), keeping the eye and the look the caller set.
   const ba::SkyPick sky = dress_world_sky(f, view);
   view.altitude_m = 100;
-  view.flat_fog = world_fog(f, fx);
+  view.flat_fog = world_fog(f, view, fx);
   if (!f.own_sky) {  // a map's cloud seen through its sky faces: every pixel, every frame
     view.clouds.quarter = false;
     view.clouds.spread = false;
@@ -552,6 +562,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // The stages played over the frame, with the materials the rules swap now.
     ba::MaterialView over_eye = materials_view(view, f.w, f.h);
     over_eye.surfaces = f.picture && f.picture->ce.relief;
+    over_eye.no_sun = f.picture && !f.picture->q3fx.draw_sun;
     if (f.materials) over_eye.swaps = materials_swaps(*f.materials, fx.material_swaps);
     if (fx.distance_fog != nullptr) over_eye.distance = *fx.distance_fog;
     if (f.materials) {
@@ -611,7 +622,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     if (f.materials) {
       // The game's scene behind the sky, in the scene's own fog.
       prepare_materials_behind(d, *f.materials, {f.layout, f.skypass, f.bsp, f.w, f.h}, f.staged,
-                               fx.distance_fog, fog_brightening(f), f.bsp.sky_shown && !o.no_world);
+                               fx.distance_fog, fog_brightening(f), f.bsp.sky_shown && !o.no_world,
+                               sky_away(f, view, fx));
       prepare_materials_over(d, *f.materials, f.scene.map, over_eye, f.staged, o.brightness,
                              f.area_fog_made ? &f.area_fog.volume_view : nullptr);
     }

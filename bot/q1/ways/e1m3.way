@@ -1,0 +1,7 @@
+# e1m3: the buttons, keys and triggers that open the way, in order, and the way out.
+button -828 -1240 104   # shot: lowers the floor to the stairs at -708 -1248 8
+key -976 -360 -320      # the gold key
+button -222 -992 51     # opens the doors at -280 -1072 136 and -232 -1072 136
+button 724 -360 -8      # opens the doors at 1216 -116 -136, 1024 -116 -136 and 2 more
+button 1360 572 -112    # starts the lift at 1360 432 136
+exit 1340 1048 568      # to e1m4

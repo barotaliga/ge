@@ -7,7 +7,7 @@
 //
 // ge:summary A 46 map's material scene: sky faces, clouds, fog on a frame, sprites, runs drawn
 // ge:keywords material scene sky_faces cloud_coords fog_on_frame sprite_quad patch_columns
-// ge:keywords run_drawn sky-box fog q3
+// ge:keywords run_drawn sky-box fog q3 sun moon sun_quad sun_direction
 // ge:skill brush render
 // ge:test tests/brush_material_scene_test.cpp
 #include "brush/app/material_scene.hpp"
@@ -158,6 +158,42 @@ void cloud_coords(const float dir[3], float cloud_height, float out[2]) {
   }
   out[0] = float(core::libm::acos(double(std::clamp(v[0], -1.0f, 1.0f))));
   out[1] = float(core::libm::acos(double(std::clamp(v[1], -1.0f, 1.0f))));
+}
+
+void sun_direction(const Sun& sun, double out[3]) {
+  constexpr double kDegree = 3.14159265358979323846 / 180.0;
+  const double round = double(sun.degrees) * kDegree, up = double(sun.elevation) * kDegree;
+  const double level = core::libm::cos(up);
+  out[0] = core::libm::cos(round) * level;
+  out[1] = core::libm::sin(round) * level;
+  out[2] = core::libm::sin(up);
+}
+
+void sun_quad(const float eye[3], const double way[3], float away, SceneVertex out[4]) {
+  int least = 0;
+  for (int k = 1; k < 3; ++k) {
+    if (std::fabs(way[k]) < std::fabs(way[least])) least = k;
+  }
+  const float dir[3] = {float(way[0]), float(way[1]), float(way[2])};
+  float back[3], up[3];  // against the picture's way across, and up it
+  for (int k = 0; k < 3; ++k) back[k] = (k == least ? 1.0f : 0.0f) - dir[k] * dir[least];
+  const float reach = reach_of(back);
+  for (float& part : back) part /= reach;
+  square_to(dir, back, up);
+  constexpr float kAcross[4] = {0, 1, 1, 0}, kDown[4] = {0, 0, 1, 1};
+  const float half = away * kSunHalf;
+  for (int c = 0; c < 4; ++c) {
+    SceneVertex& v = out[c];
+    v = {};
+    for (int k = 0; k < 3; ++k) {
+      v.pos[k] = eye[k] + dir[k] * away + half * (1 - 2 * kAcross[c]) * back[k] +
+                 half * (1 - 2 * kDown[c]) * up[k];
+      v.nrm[k] = -dir[k];
+    }
+    v.st[0] = v.lm[0] = kAcross[c];
+    v.st[1] = v.lm[1] = kDown[c];
+    std::memset(v.rgba, 255, 4);
+  }
 }
 
 float fog_factor(float across, float down) {

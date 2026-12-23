@@ -32,6 +32,7 @@
 #include "shooters_edge/classic/protocol/directions.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/q3/server/q3_antilag.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 
 namespace shooters_edge::server {
@@ -380,6 +381,7 @@ void q3_teleport_player(Q3Game& g, Q3Ent& player, sh::Vec3f origin, sh::Vec3f an
   gc::q3_player_to_entity(ps, player.s, true);
   player.r.origin = origin;
   if (plays) q3_link(g.space, player);
+  q3_lag_forget(g, q3_num(g, player));
 }
 
 void q3_triggers_touch(Q3Game& g, Q3Ent& self, Q3Ent& other) {

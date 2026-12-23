@@ -49,6 +49,10 @@ bool q3_replay_export(std::span<const uint8_t> replay, int player, std::vector<Q
 // The slots a replay file holds at any time, rising (`tv_demo_players`).
 bool q3_replay_players(std::span<const uint8_t> replay, std::vector<int>& out, std::string& error);
 
+// The same eye as the demo reader asks for it (client/gen3_demo_eyes.hpp's `Gen3ReplayEye`): 1
+// made, 0 not a match of this game, -1 refused with the players it holds in `error`.
+int q3_replay_eye(std::span<const uint8_t> replay, int player, std::vector<uint8_t>& out,
+                  std::string& error);
 // One eye of a broadcast as it comes, for the window watching a match live (client/tv_live.hpp).
 // Null for a stream that is not a Quake III Arena match of one of our servers.
 std::unique_ptr<client::LiveEye> q3_live_eye(std::span<const uint8_t> stream);
