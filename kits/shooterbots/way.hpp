@@ -107,6 +107,7 @@ class WaySearch {
   void begin(const WayLevel& level, Vec3f from, const WayGoal& goal, float health = 100);
   bool work(const WayLevel& level, size_t places);
   [[nodiscard]] const Way& way() const { return way_; }
+  [[nodiscard]] const WayWalker& body() const { return memory_.body(); }
 
  private:
   struct Seen {
@@ -158,5 +159,11 @@ struct WayBars {
 };
 WayBars way_barred(const WayLevel& level, const WayWalker& body, Vec3f from, const WayGoal& goal,
                    float health = 100);
+// The same for whoever asks often, with a search of his own whose memory lasts from call to call:
+// `search` and its memory are asked nothing else. The bars of `walls` are let through for nobody
+// (what opens them is known to be out of reach): when those change from one call to the next, clear
+// the memory.
+WayBars way_barred(const WayLevel& level, WaySearch& search, Vec3f from, const WayGoal& goal,
+                   float health, std::span<const int32_t> walls);
 
 }  // namespace ge::shooterbots
