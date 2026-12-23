@@ -186,7 +186,6 @@ float dealt(uint32_t seed, uint32_t salt) {
   return static_cast<float>(((x >> 22u) ^ x) & 0xffffu) / 65535.0f;
 }
 
-constexpr float kGravity = 9.81f;
 constexpr float kPieceLife = 2.6f;  // the shader's kChipLife's longest, s
 // Below this cosine to the normal a round glances off: it leaves no nail standing.
 constexpr float kGlances = 0.3f;
