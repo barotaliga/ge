@@ -702,6 +702,18 @@
       "name": "(file scope)",
       "level": "warn",
       "why": "struct: plain records of Vulkan handles as void*, a format, sizes, jitter and flags handed to a vendor's SDK, and a table of three function pointers; field declarations with default values, no logic"
+    },
+    {
+      "file": "engine/render/sky_paint.cpp",
+      "name": "linear",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4), defined by IEC 61966-2-1; any conversion from sRGB to linear light holds them"
+    },
+    {
+      "file": "engine/render/sky_paints.cpp",
+      "name": "maw",
+      "level": "warn",
+      "why": "numbers: a table of one painted sky's settings (colours, shares, headings) chosen by eye against pictures; four of its many small numbers also stand in an unrelated function, with no structure or name in common"
     }
   ]
 }

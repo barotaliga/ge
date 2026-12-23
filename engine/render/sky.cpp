@@ -16,6 +16,7 @@
 #include "render/lights.hpp"
 #include "render/sky.wgsl.hpp"
 #include "render/sky_maps.hpp"
+#include "render/sky_paint.wgsl.hpp"
 #include "render/sky_shafts.wgsl.hpp"
 #include "render/sky_tables.wgsl.hpp"
 #include "render/stars.wgsl.hpp"
@@ -64,6 +65,21 @@ void make_sky_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
   desc.depthStencil = &depth;
   desc.fragment = &fragment;
   sky.p_draw = pipelines.add_render(device, desc);
+
+  // The painted sky in its place, and the same on the square a mirror reads.
+  const wgpu::ShaderModule paint = gpu::create_shader(device, wgsl::sky_paint, "sky_paint");
+  desc.label = "sky.paint";
+  desc.vertex.module = paint;
+  fragment.module = paint;
+  sky.p_paint = pipelines.add_render(device, desc);
+  wgpu::ColorTargetState square{};
+  square.format = kHdrFormat;
+  fragment.entryPoint = "fs_seen";
+  fragment.targetCount = 1;
+  fragment.targets = &square;
+  desc.label = "sky.paint_seen";
+  desc.depthStencil = nullptr;
+  sky.p_paint_seen = pipelines.add_render(device, desc);
 
   // The stars: quads added to the sky, their motion the sky's own under them.
   const wgpu::ShaderModule stars = gpu::create_shader(device, wgsl::stars, "stars");
@@ -311,10 +327,10 @@ void create_sky(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
   sky.g_moon_light[0] = in("sky.moon_light.in", sky.moon_view_view, sky.transmittance_view);
   sky.g_moon_light[1] = out("sky.moon_light.out", sky.out_buffer, 2, nullptr, sky.light);
 
-  sky.star_layout =
-      make_layout(device, "sky.stars",
-                  {Slot::texture_array, Slot::texture, Slot::texture_array, Slot::texture_array},
-                  wgpu::ShaderStage::Fragment);
+  sky.star_layout = make_layout(
+      device, "sky.stars",
+      {Slot::texture_array, Slot::texture, Slot::texture_array, Slot::texture_array, Slot::uniform},
+      wgpu::ShaderStage::Fragment);
   sky.field_layout =
       make_layout(device, "sky.star_field", {Slot::storage_read}, wgpu::ShaderStage::Vertex);
   if (sky.faces_later) {  // the sky pass's maps, group and pipeline left for create_sky_faces
@@ -344,9 +360,15 @@ void create_sky_faces(gpu::Device& device, Sky& sky) {
   sky.queue = device.queue;
   sky.moon = create_moon_texture(device);
   sky.moons = create_moon_maps(device);
-  sky.star_group = make_group(
-      device, "sky.stars", sky.star_layout,
-      {sky_map_view(sky.galaxy, 1), sky.moon.view, sky.moons.albedo_view, sky.moons.colour_view});
+  sky.paint =
+      make_buffer(device, "sky.paint", sizeof(float) * 4 * kPaintRows, wgpu::BufferUsage::Uniform);
+  sky.paint_seen =
+      make_texture(device, "sky.paint_seen", kCloudSeenSide, kCloudSeenSide, 1, kHdrFormat,
+                   wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::CopySrc);
+  sky.paint_seen_view = sky.paint_seen.CreateView();
+  sky.star_group = make_group(device, "sky.stars", sky.star_layout,
+                              {sky_map_view(sky.galaxy, 1), sky.moon.view, sky.moons.albedo_view,
+                               sky.moons.colour_view, sky.paint});
 }
 
 FrameGroup frame_group(gpu::Device& device, const wgpu::BindGroupLayout& layout,
@@ -402,14 +424,35 @@ static void aerial_key(const FrameView& view, double key[13]) {
 // 0.02 and the deck not a lid. The bounds lean toward building, so a float's rounding never skips
 // a frame the shader would light.
 static bool shafts_lit(const FrameView& view) {
-  if (view.clouds.count <= 0) return false;
+  if (view.clouds.count <= 0 || view.style.paint.on > 0) return false;
   double sun[3];
   sun_direction(view, sun);
   return sun[1] >= 0.0199 && view.weather.cover <= 0.9901;
 }
 
+// The painted sky's block for this frame, and whether its square for mirrors is due.
+static void prepare_paint(Sky& sky, const FrameView& view) {
+  const bool painted = view.style.paint.on > 0 && sky.star_group;
+  if (painted) {
+    float rows[kPaintRows][4];
+    paint_rows(view.style.paint, view.time_s, view.toe, rows);
+    sky.queue.WriteBuffer(sky.paint, 0, rows, sizeof rows);
+    sky.mirror_paint = !sky.painted || ++sky.paint_age >= kPaintSeenFrames;
+    if (sky.mirror_paint) sky.paint_age = 0;
+  } else {
+    sky.mirror_paint = false;
+  }
+  if (painted != sky.painted) {
+    const float side[4] = {painted ? static_cast<float>(kCloudSeenSide) : 0.0f, 0, 0, 0};
+    sky.queue.WriteBuffer(sky.light, kSkyLightBytes, side, sizeof side);
+  }
+  sky.painted = painted;
+}
+
 void prepare_sky(Sky& sky, const FrameView& view) {
-  fill_cloud_noise(sky.cloud, view.clouds.count > 0);
+  const bool painted = view.style.paint.on > 0;
+  fill_cloud_noise(sky.cloud, view.clouds.count > 0 || painted);
+  prepare_paint(sky, view);
   double sun[3];
   real_sun_direction(view, sun);
   // A new air rebuilds every table, the moon's too.
@@ -461,10 +504,12 @@ void prepare_sky(Sky& sky, const FrameView& view) {
   }
   sky.build_shafts = shafts_lit(view);
   sky.near_shafts = view.air_reach_m > 0 && view.air_reach_m <= kShaftNearM;
-  sky.draw_flights =
-      sky.flights && view.weather.cover < 1 ? write_flights(sky.queue, sky.flights, view) : 0;
+  sky.draw_flights = sky.flights && !painted && view.weather.cover < 1
+                         ? write_flights(sky.queue, sky.flights, view)
+                         : 0;
   // None under a whole deck, nor by day but in a style's sky that shows them.
-  sky.draw_stars = (view.night.dark_sky > 0 || view.style.stars > 0) && view.weather.cover < 1;
+  sky.draw_stars =
+      !painted && (view.night.dark_sky > 0 || view.style.stars > 0) && view.weather.cover < 1;
   sky.built = true;
 }
 
@@ -525,10 +570,40 @@ void encode_sky_tables(Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorde
   sky.build_shafts = false;
 }
 
+// The painted sky on the square water mirrors, kept past the end of the sky's light
+// (render/wgsl/clouded_sky.wgsl).
+static void encode_paint_seen(const Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                              wgpu::CommandEncoder& encoder, const wgpu::BindGroup& frame) {
+  wgpu::RenderPassColorAttachment square{};
+  square.view = sky.paint_seen_view;
+  square.loadOp = wgpu::LoadOp::Clear;
+  square.storeOp = wgpu::StoreOp::Store;
+  wgpu::RenderPassDescriptor desc{};
+  desc.colorAttachmentCount = 1;
+  desc.colorAttachments = &square;
+  wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "sky.paint_seen");
+  pass.SetPipeline(pipelines.render(sky.p_paint_seen));
+  pass.SetBindGroup(0, frame);
+  pass.SetBindGroup(1, sky.star_group);
+  pass.Draw(3);
+  ++rec.current().draws;
+  pass.End();
+  wgpu::TexelCopyTextureInfo from{};
+  from.texture = sky.paint_seen;
+  wgpu::TexelCopyBufferInfo to{};
+  to.buffer = sky.light;
+  to.layout.offset = kCloudSeenAt;
+  to.layout.bytesPerRow = kCloudSeenSide * 8;
+  to.layout.rowsPerImage = kCloudSeenSide;
+  const wgpu::Extent3D extent{kCloudSeenSide, kCloudSeenSide, 1};
+  encoder.CopyTextureToBuffer(&from, &to, &extent);
+}
+
 void encode_sky(const Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                 wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                 const wgpu::BindGroup& frame) {
   if (!sky.star_group) return;
+  if (sky.mirror_paint) encode_paint_seen(sky, pipelines, rec, encoder, frame);
   wgpu::RenderPassColorAttachment colours[2]{};
   colours[0].view = targets.hdr_view;
   colours[1].view = targets.motion_view;
@@ -545,7 +620,7 @@ void encode_sky(const Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorder
   desc.colorAttachments = colours;
   desc.depthStencilAttachment = &depth;
   wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "sky");
-  pass.SetPipeline(pipelines.render(sky.p_draw));
+  pass.SetPipeline(pipelines.render(sky.painted ? sky.p_paint : sky.p_draw));
   pass.SetBindGroup(0, frame);
   pass.SetBindGroup(1, sky.star_group);
   pass.Draw(3);

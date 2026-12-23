@@ -1,11 +1,13 @@
 // ge:summary Return to Castle Wolfenstein's asks and answers for the engine's server list
-// ge:keywords rtcw server-list getstatus getservers master rtcw_query match-kind
+// ge:keywords rtcw server-list getstatus getservers master rtcw_query match-kind list-filters
 // ge:skill net shooter
 // ge:test tests/rtcw_list_test.cpp
 #include "shooters_edge/rtcw/net/rtcw_list.hpp"
 
 #include <string_view>
+#include <vector>
 
+#include "console/cvar.hpp"
 #include "gen3/server_list.hpp"
 #include "net/packet.hpp"
 #include "shooters_edge/net/native.hpp"
@@ -23,7 +25,31 @@ constexpr std::string_view kNoMod[] = {"main", "wolfmp"};
 constexpr ge::gen3::ListedGame kMatches{
     .protocol = ge::classic::rtcw_protocol(ge::classic::RtcwRelease::kMulti),
     .modes = kKinds,
-    .own_names = kNoMod};
+    .own_names = kNoMod,
+    .asks_info = true};  // `tourney` is told there alone
+
+struct ListSetting {
+  const char* name;
+  const char* fallback;
+  double most;
+  const char* help;
+  const char* values;
+};
+constexpr ListSetting kListSettings[] = {
+    {"ui_browserShowFriendlyFire", "0", 2,
+     "Which multiplayer servers JOIN A GAME lists by whether you can hurt your own side there.",
+     "0: all of them (the default); 1: only with friendly fire; 2: only without"},
+    {"ui_browserShowMaxlives", "1", 1,
+     "Whether JOIN A GAME lists the multiplayer servers where each player has only so many lives.",
+     "0: hidden; 1: listed (the default)"},
+    {"ui_browserShowTourney", "1", 1,
+     "Whether JOIN A GAME lists the tournament servers, where nobody changes side in a match.",
+     "0: hidden; 1: listed (the default)"},
+    {"ui_browserShowAntilag", "0", 2,
+     "Which multiplayer servers JOIN A GAME lists by whether they make up for your ping when you "
+     "shoot.",
+     "0: all of them (the default); 1: only those that do; 2: only those that don't"},
+};
 
 }  // namespace
 
@@ -32,6 +58,47 @@ ge::net::ServerQuery rtcw_query() {
   query.listing = listing_protocol("rtcw");
   query.protocol = ge::net::protocol_id("shooters_edge", 1);
   return query;
+}
+
+std::vector<ge::browser::GameFilter> rtcw_list_filters() {
+  // A server says 0 for off and any other number for on.
+  const auto only_on = [](int32_t at, const char* words) {
+    return ge::browser::FilterChoice{.at = at, .words = words, .value = "0", .all_but = false};
+  };
+  const auto only_off = [](int32_t at, const char* words) {
+    return ge::browser::FilterChoice{.at = at, .words = words, .value = "0", .all_but = true};
+  };
+  return {{.name = "FRIENDLY FIRE",
+           .setting = kListSettings[0].name,
+           .key = "g_friendlyFire",
+           .choices = {only_on(1, "FRIENDLY FIRE ONLY"), only_off(2, "NO FRIENDLY FIRE")}},
+          {.name = "LIMITED LIVES",
+           .setting = kListSettings[1].name,
+           .key = "g_maxlives",
+           .choices = {only_off(0, "NO LIMITED LIVES")},
+           .all = 1},
+          {.name = "TOURNAMENT",
+           .setting = kListSettings[2].name,
+           .key = "tourney",
+           .choices = {only_off(0, "NO TOURNAMENT")},
+           .all = 1},
+          {.name = "LAG COMPENSATION",
+           .setting = kListSettings[3].name,
+           .key = "g_antilag",
+           .choices = {only_on(1, "LAG COMPENSATION ONLY"), only_off(2, "NO LAG COMPENSATION")}}};
+}
+
+void add_rtcw_list_cvars(ge::console::Cvars& v) {
+  for (const ListSetting& s : kListSettings)
+    v.add({.name = s.name,
+           .fallback = s.fallback,
+           .flags = ge::console::kArchive,
+           .help = s.help,
+           .kind = ge::console::CvarKind::integer,
+           .min = 0,
+           .max = s.most,
+           .values = s.values,
+           .related = "sb_hidefull sb_hideempty"});
 }
 
 }  // namespace shooters_edge::net
