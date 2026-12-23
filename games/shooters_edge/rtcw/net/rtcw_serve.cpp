@@ -122,6 +122,8 @@ template <RtcwRelease R>
 bool RtcwServe<R>::rules_restore(int32_t& level_ms) {
   if (!sv::rtcw_load(rules, resume_from, resume_name, rules.fault)) return false;
   level_ms = rules.game.level_time;
+  // The doors open in the save: a leaf standing open no longer tells which areas it parts.
+  if (rules.game.sight.map.map != nullptr) this->sight = rules.game.sight.map;
   // The saved player's seat is his who joins: nobody sits in it yet, and none leaves it first.
   rules_forget(0);
   return true;

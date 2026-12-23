@@ -155,6 +155,7 @@ struct RtcwTester {
   int32_t tries_since = 0;                // level ms he came up to the one he tries
   int32_t led_at = 0;                     // level ms a way last led on
   int32_t hunts_until = 0;                // level ms: the step is shut off, and he hunts meanwhile
+  bool no_way = false;                    // that is so for want of a way, not of a shut door
   std::vector<RtcwTesterHurts> hurts;     // the places that hurt now and then
   int32_t held_since = -1;                // level ms he has stood before one till it stops; -1 not
   int32_t waits_until = 0;                // level ms he stands still till, by whoever runs him

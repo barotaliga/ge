@@ -27,6 +27,7 @@ RTCW_SAVED(RtcwSpEntity, number, spawn, item, scripted, class_name, model, model
            light_style, shader, spawn_item, track, script_name, origin, angles, rotate, color,
            speed, close_speed, wait, random, duration, degrees, arc_h, arc_v, delay, spawnflags,
            count, health, damage, ai_team, key, stand, radius, start_size, end_size, pairs);
+RTCW_SAVED(RtcwOpenDoor, entity, area, other);
 RTCW_SAVED(RtcwGunPost, entity, base, rest, arc_h, arc_v, grab_arc, accuracy, damage, health,
            base_health, user, hold, high, wrecked, wanted, next_think, strained_at, flash,
            flash_until, taken_from, swings_until);
@@ -46,14 +47,31 @@ void describe(Io& io, RtcwBodyAnims& v) {
   ge::classic::save_all(io, now, rng, sounds, faults);
 }
 
+// Each body's skin and head by name, its clocks and its joints: the figures are read again.
+template <class Io>
+void save_joints(Io& io, RtcwGame& game) {
+  int32_t slot = 0;
+  for (RtcwJointBody& body : game.joints.bodies) {
+    std::string skin = body.skin, head = body.head;
+    ge::classic::save_all(io, skin, head);
+    if constexpr (Io::kReading) rtcw_joints_wear(game, slot, skin, head);
+    ++slot;
+    if (skin.empty()) continue;
+    auto& [worn, headed, figure, motion, known, at] = body;
+    ge::classic::save_all(io, motion, known, at);
+  }
+}
+
 template <class Io>
 void describe(Io& io, RtcwGame& v) {
   auto& [game_type, skill, level_time, previous_time, start_time, ents, clients, sp, guns, space,
-         anims] = v;
+         sight, anims, joints] = v;
   const size_t entities = ents.size();
   const size_t bodies = clients.size();
   ge::classic::save_all(io, game_type, skill, level_time, previous_time, start_time, ents, clients,
-                        sp, guns, anims);
+                        sp, guns, sight.open, anims);
+  if constexpr (Io::kReading) rtcw_sight_rejoin(sight);
+  save_joints(io, v);
   if constexpr (Io::kReading) {
     if (ents.size() != entities || sp.size() != entities || clients.size() != bodies)
       io.fail("a level of another size than the game's");

@@ -43,7 +43,7 @@ bool near_a_start(const RtcwGameRules& r) {
   for (const RtcwSpot& s : r.spots) {
     const sh::Vec3f to = s.origin - at;
     if (s.class_name == "info_player_deathmatch" && sh::dot(to, to) < kNearStart * kNearStart &&
-        g3::space_sees(r.space, at, s.origin))
+        rtcw_sees(r.game.sight, at, s.origin))
       return true;
   }
   return false;

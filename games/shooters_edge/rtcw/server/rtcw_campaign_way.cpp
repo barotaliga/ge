@@ -275,7 +275,7 @@ RtcwSightWorld rtcw_campaign_sight(const RtcwGame& game) {
     return ge::gen3::space_point_contents(*g.space, g.ents.data(), p, pass);
   };
   w.joined = [](const void* ctx, sh::Vec3f a, sh::Vec3f b) {
-    return ge::gen3::space_sees(*static_cast<const RtcwGame*>(ctx)->space, a, b);
+    return rtcw_sees(static_cast<const RtcwGame*>(ctx)->sight, a, b);
   };
   return w;
 }

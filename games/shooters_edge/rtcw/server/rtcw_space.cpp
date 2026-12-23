@@ -19,7 +19,7 @@ template struct ge::gen3::Space<G>;
 template sv::RtcwTrace ge::gen3::sweep_box<G>(void*, sh::Vec3f, sh::Vec3f, sh::Vec3f, sh::Vec3f,
                                               sh::Vec3f, sh::Vec3f, sh::Vec3f, int32_t);
 template int32_t ge::gen3::box_contents<G>(void*, sh::Vec3f, sh::Vec3f, sh::Vec3f, sh::Vec3f);
-template void ge::gen3::space_clear(sv::RtcwSpace&, const sv::RtcwCollide&);
+template void ge::gen3::space_clear(sv::RtcwSpace&, const ge::gen3::Collide<sv::RtcwTrace>&);
 template void ge::gen3::space_link(sv::RtcwSpace&, sv::RtcwEnt&);
 template void ge::gen3::space_unlink(sv::RtcwSpace&, sv::RtcwEnt&);
 template void ge::gen3::space_set_brush_model(sv::RtcwSpace&, sv::RtcwEnt&, int32_t);
@@ -48,7 +48,7 @@ namespace shooters_edge::server {
 
 RtcwCollide rtcw_brush_collide(ge::brush::BrushTracer& tracer) {
   tracer.set_held_contents(false);
-  return ge::gen3::brush_collide<RtcwSpaceGame>(tracer);
+  return {ge::gen3::brush_collide<RtcwSpaceGame>(tracer), &tracer.map()};
 }
 
 }  // namespace shooters_edge::server
