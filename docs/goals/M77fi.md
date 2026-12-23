@@ -25,5 +25,6 @@ side by side:
 | Ours, `mp_bin.pk3` changed | put out | put out |
 | The original's, programs from elsewhere | put out, its error page gives the server's words | the same, with our words |
 
-**Not checked beside an original**: Quake III Arena, whose packs were not at hand. It runs the same kit
-code, held by the tests above on made-up packs.
+**Checked on Quake III Arena**, `q3dm1` at `sv_pure 1`, our window and the original's client, each on
+the original's server and on ours: with the game's packs and with one more of the player's own both
+play; with `pak6.pk3` changed both are put out and read the server's words.

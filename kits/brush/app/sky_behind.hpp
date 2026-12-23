@@ -3,9 +3,9 @@
 //
 // - THE SKY SCENE (distance_fog.hpp's `SkyScene`: a small model of the far land somewhere in the
 //   map): the map drawn from the scene's own eye, turned as the frame's is, in the scene's own
-//   fog (a `BspPortal`, bsp_views.hpp), the map's materials played over it as over the frame, its
-//   sky with them (`encode_over_scene`), and the whole shown where the frame has no surface. The
-//   frame plays no sky of its own then.
+//   fog (a `BspPortal`, bsp_views.hpp), the faces its eye can see alone (`BspShare`), the map's
+//   materials played over it as over the frame, its sky with them (`encode_over_scene`), and the
+//   whole shown where the frame has no surface. The frame plays no sky of its own then.
 // - THE FOG: under a flat fog that hides some of the sky (all of it under a linear one) a view's
 //   empty pixels start as the fog's colour by that share. A sky whose layers only add light gives
 //   way to the fog, and would leave them black.
@@ -37,6 +37,7 @@ namespace ge::brush::app {
 
 struct SkyBehind {
   std::unique_ptr<BspPortal> scene;  // made by the first frame that has one
+  BspShare share;                    // what of the map its view draws
   wgpu::BindGroupLayout layout;      // group 1
   // The frame's own fill, and the scene view's.
   wgpu::Buffer uniform, scene_uniform;

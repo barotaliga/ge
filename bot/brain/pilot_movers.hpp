@@ -39,6 +39,11 @@ inline bool boxes_meet(Vec3f alo, Vec3f ahi, Vec3f blo, Vec3f bhi) {
          blo.z < ahi.z;
 }
 
+// Whether a way of kind `k` to `b` passes a leaf (`lo`, `hi`) at its take-off's height (`leap`
+// below): a flight's, and a drop's whose fall is clear of the leaf (e1m7's way out, a shaft of a
+// thousand units with the sunk bar at its lip: measured from the shaft's floor, he stood there).
+bool from_take_off(NavKind k, Vec3f b, Vec3f lo, Vec3f hi);
+
 // Whether a door's leaf, its box now `lo`..`hi`, stands across the way from `a` to `b` (players'
 // origins): the way's swept box with its floor a step up, so a door sunk to within a step of the
 // floor is walked over. A `leap`'s floor is its take-off's (`a`): a jumper rises from it, so a door
@@ -125,6 +130,10 @@ constexpr float kCrushNear = 48;  // a mover on its way is stepped clear of this
 bool over_plat_edge(const Pilot& p, const PilotSense& s, int32_t m, Vec3f& spot);
 // Whether the player is under ridden mover `m`, raised off its rest.
 bool under_raised(const Pilot& p, const PilotSense& s, int32_t m);
+
+// Whether he stands on the floor of mover `m`'s car (its box's foot), its roof or upper deck over
+// him.
+bool on_car_floor(const PilotSense& s, int32_t m);
 // The node a plan starts from: the nearest, or the nearest off a ridden mover he is under.
 int32_t plan_from(const Pilot& p, const PilotSense& s);
 // Standing at `at` beside a shut door, nearest to a node in its doorway: the node on his own side

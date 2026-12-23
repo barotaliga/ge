@@ -111,17 +111,45 @@ constexpr double kShotWidth = 4, kShotSpare_s = 0.04;
 // And the shot waits until the view is this near the jump's, degrees (yaw, pitch).
 constexpr double kShotReadyYaw = 12, kShotReadyPitch = 6;
 
+// `handarc`: a sweep climbs or drops between these many degrees a degree across (people's
+// recordings hold one sweep in thirty dead level); a turn faster than `kArcSweep` degrees/s is a
+// sweep. A sweep onto an aim has none: the eye is on the target (with it, -5 frags a match head to
+// head on dm2). The arc reaches the view a mouse count at a time (`kArcCount` degrees).
+constexpr double kArcLeast = 0.002, kArcMost = 0.1, kArcSweep = 30, kArcCount = 0.3, kArcOff = 1.5;
+
+// How far the arm's arc carries the pitch over a turn of `dyaw` degrees in `dt` s.
+float hand_arc(Bot& b, float dyaw, double dt) {
+  if (!b.handarc || b.aiming || dt <= 0) return 0;
+  const double rate = dyaw / dt;
+  const int side = rate > kArcSweep ? 1 : rate < -kArcSweep ? -1 : 0;
+  if (side != 0 && side != b.arc_side) {
+    b.arc_side = side;
+    // Off level, the next sweep's arc comes back to it, as an arm's does.
+    double way = core::range(b.arc_rng, -1, 1) < 0 ? -1 : 1;
+    if (std::fabs(b.pitch) > kArcOff) way = (b.pitch > 0) == (side > 0) ? -1 : 1;
+    b.arc_slope = static_cast<float>(way * core::range(b.arc_rng, kArcLeast, kArcMost));
+  }
+  if (side == 0) return 0;
+  b.arc_rest += b.arc_slope * dyaw;
+  const auto moved = static_cast<float>(std::trunc(b.arc_rest / kArcCount) * kArcCount);
+  b.arc_rest -= moved;
+  return moved;
+}
+
 // The view a step on through the mouse hand toward `want` (yaw, pitch; yaw unwrapped near the
 // view): close enough within `tol_x`, `tol_y` degrees, the target `width` degrees across, a shot
 // due in `due` s, strokes at `pace` of a turn meant, leading the target when `lead`.
 void hand_step(Bot& b, const double want[2], double dt, double tol_x, double tol_y, double width,
                double due, double pace, bool lead, double out[2]) {
   // The hand follows a view something else turned (a jump's air control, the swim's view).
-  if (std::fabs(b.hand.x() + b.yaw) > 0.01 || std::fabs(b.hand.y() + b.pitch) > 0.01)
+  if (std::fabs(b.hand.x() + b.yaw) > 0.01 ||
+      std::fabs(b.hand.y() + (b.pitch - b.arc_pitch)) > 0.01) {
     b.hand.reset(-b.yaw, -b.pitch);
+    b.arc_pitch = 0;
+  }
   ai::MouseWant w;
   w.x = -want[0];
-  w.y = -want[1];
+  w.y = -(want[1] - b.arc_pitch);
   w.tol_x = tol_x;
   w.tol_y = tol_y;
   w.width = width;
@@ -131,8 +159,9 @@ void hand_step(Bot& b, const double want[2], double dt, double tol_x, double tol
   if (!b.aiming) w.turn_back = b.turn_back_now >= 0 ? b.turn_back_now : kTurnBackAtEase;
   double x = 0, y = 0;
   b.hand.step(dt, w, x, y);
+  b.arc_pitch += hand_arc(b, static_cast<float>(-x - b.yaw), dt);
   out[0] = -x;
-  out[1] = std::fmax(-70.0, std::fmin(80.0, -y));
+  out[1] = std::fmax(-70.0, std::fmin(80.0, -y + b.arc_pitch));
 }
 
 // A HOP'S KEYS IN THE AIR under a view the pilot did not press (the aim's `aimhop`, the hand's or
@@ -799,6 +828,7 @@ MoveCmd bot_next(void* ctx, const Server& sv, int slot, int msec) {
       cmd.angles = pilot_view;
     } else if (recipe_on) {
       b.view_by = "recipe";
+      b.pitch += hand_arc(b, wrap(pilot_yaw - b.yaw), msec / 1000.0);
       b.yaw = pilot_yaw;
       cmd.angles = {quantize_angle(b.pitch), quantize_angle(wrap(b.yaw)), 0};
     } else if (b.calm && walking_mode(b.pilot.pilot.mode)) {
@@ -1253,6 +1283,7 @@ void bot_init(Bot& b, const NavGraph& g, const PilotSettings& set, PilotHands ha
   }
   b.react_rng = core::make_rng(seed ^ 0x2c1b3c6du);
   b.glance_rng = core::make_rng(seed ^ 0x6a09e667u);
+  b.arc_rng = core::make_rng(seed ^ 0x3956c25bu);
   b.strafe = ps.strafe;
   b.hop = ps.hop;
 }

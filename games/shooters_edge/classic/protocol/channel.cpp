@@ -191,7 +191,7 @@ bool channel_reliable(Channel& c, const uint8_t* data, size_t size) {
   }
   if (c.pending_count > 0) {
     MsgBuf& last = c.pending[c.pending_count - 1];
-    if (last.size + size <= kMaxMsgLen - 16) {
+    if (last.size + size <= std::min(kMaxMsgLen - 16, c.payload_most)) {
       std::memcpy(last.data + last.size, data, size);
       last.size = static_cast<uint16_t>(last.size + size);
       return true;
@@ -214,7 +214,7 @@ size_t channel_reliable_backlog(const Channel& c) {
 }
 
 size_t channel_unreliable_room(const Channel& c, bool* grows) {
-  const size_t whole = kMaxPacket - kServerHeader - (c.client ? 2 : 0);
+  const size_t whole = std::min(kMaxPacket - kServerHeader - (c.client ? 2 : 0), c.payload_most);
   *grows = false;
   if (c.fragments) return whole;
   size_t carried = 0;
@@ -254,11 +254,12 @@ size_t channel_transmit(Channel& c, const uint8_t* unreliable, size_t size, doub
   gn::Writer w = gn::make_writer(out, kMaxPacket);
   write_header(w, c, c.outgoing_sequence | (send_reliable ? 0x80000000u : 0u),
                c.incoming_sequence | (c.incoming_reliable_sequence ? 0x80000000u : 0u));
+  const size_t most = std::min(kMaxPacket, w.size + c.payload_most);
   if (send_reliable) {
     gn::write_bytes(w, c.reliable.data, c.reliable.size);
     c.last_reliable_sequence = c.outgoing_sequence;
   }
-  if (size > 0 && w.size + size <= kMaxPacket) gn::write_bytes(w, unreliable, size);
+  if (size > 0 && w.size + size <= most) gn::write_bytes(w, unreliable, size);
   if (c.trace != nullptr && c.trace->print && shows_sent(*c.trace))
     packet_line(c, "-->", c.outgoing_sequence, send_reliable, c.incoming_sequence,
                 c.incoming_reliable_sequence, w.size, now);

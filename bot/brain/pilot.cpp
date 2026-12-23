@@ -101,6 +101,7 @@ constexpr float kPlatAtRest = 12;  // a plat this near its rest has not started 
 constexpr float kCrushSlow =
     60;  // running out from under a mover slower than this is held, units/s
 constexpr double kCrushHeld_s = 0.2;  // and held this long: out of its next side, s
+constexpr double kUnderAgain_s = 1;   // on a car's lower deck, a plan off it holds this long, s
 constexpr float kBrake = 0.25f;       // the least share of maxspeed walked into the goal
 // In the air (`air`): the aim kAirPast past the target toward the node after it within kAirCorner
 // of it, units; slower
@@ -1222,11 +1223,15 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         because = "swimming down onto the plat";
       }
     } else if (l.mover >= 0 && node(g, a).mover == l.mover && p.mode != PilotMode::air &&
-               under_raised(p, s, l.mover) && plan_from(p, s) != a) {
+               p.clock_s - p.under_s > kUnderAgain_s && under_raised(p, s, l.mover) &&
+               plan_from(p, s) != a) {
       // A link across a raised plat's top with the player under it (carried past the node he
-      // waited at): planned again from off it, never walked into its legs again and again.
+      // waited at): planned again from off it, never walked into its legs again and again. On the
+      // lower deck of a car of two (e1m3's lift, raised, its lower floor level with the hall) the
+      // new plan is walked for a while: he planned at every command and stood there.
       replanned = true;
       replan(p, s);
+      if (on_car_floor(s, l.mover)) p.under_s = p.clock_s;
       because = "under a raised plat: plan again from off it";
     } else if (!wet_wait && s.waterlevel >= 2 && !node(g, a).swim && A.z - s.origin.z > kFellIn &&
                p.mode != PilotMode::air && plan_from(p, s) != a) {
@@ -1420,7 +1425,8 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
                 gg.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
             if (kl.mover != l.mover) continue;
             const Vec3f o = gg.nodes[static_cast<size_t>(kl.to)].origin;
-            if (leaf_in_way(n.origin, o, flies(kl.kind), now_m->absmin, now_m->absmax))
+            if (leaf_in_way(n.origin, o, from_take_off(kl.kind, o, now_m->absmin, now_m->absmax),
+                            now_m->absmin, now_m->absmax))
               p.cut.push_back({static_cast<int32_t>(na), kl.to, kl.kind, kl.time_s});
           }
         }

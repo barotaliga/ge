@@ -47,7 +47,18 @@ inline constexpr uint32_t kAerialW = 32, kAerialH = 32, kAerialD = 32;
 // frame.wgsl's kShaftSize: the shafts' volume, its rays across and down the screen and its slices
 // out to kShaftReach.
 inline constexpr uint32_t kShaftW = 128, kShaftH = 72, kShaftD = 32;
+// The slices walked for a frame whose air ends near (FrameView::air_reach_m), and how far they
+// serve, m: a read at a distance blends the slices round 32 sqrt(distance / kShaftReach) - 1, so
+// the first five serve (5 / 32)^2 of the reach.
+inline constexpr uint32_t kShaftNearD = 5;
+inline constexpr double kShaftNearM = 20000.0 * kShaftNearD * kShaftNearD / (kShaftD * kShaftD);
 inline constexpr uint64_t kSkyLightBytes = 80;  // frame.wgsl's SkyLight: five vec4f
+// After them the cloud a mirror shows (render/clouds.hpp's `encode_clouds_seen`): a row that says
+// its square's side, then its texels.
+inline constexpr uint32_t kCloudSeenSide = 256;
+inline constexpr uint64_t kCloudSeenAt = kSkyLightBytes + 16;
+inline constexpr uint64_t kSkyLightWhole =
+    kCloudSeenAt + uint64_t{kCloudSeenSide} * kCloudSeenSide * 8;
 // Rebuild thresholds: the sun's turn (the cosine of the angle) and the eye's move, m.
 inline constexpr double kSunTurnCos = 0.99996;  // about half a degree
 inline constexpr double kEyeMove = 50.0;
@@ -64,8 +75,8 @@ struct Sky {  // NOLINT(clang-analyzer-optin.performance.Padding): one a view, f
   wgpu::TextureView transmittance_view, multiscatter_view, sky_view_view, moon_view_view,
       aerial_view, shafts_view, blank_view;
   wgpu::TextureView no_fog_view;  // group 0's fog volume without render/fog.hpp: clear air
-  wgpu::Buffer
-      light;  // frame.wgsl's SkyLight: the sky's four rows, then the eye's (render/eye.hpp)
+  wgpu::Buffer light;             // frame.wgsl's SkyLight: the sky's four rows, then the eye's
+                                  // (render/eye.hpp), then the cloud a mirror shows
   wgpu::Buffer no_lights;  // an empty local light list (render/lights.hpp), for a frame with none
   // Group 0's lamps' shadow atlas without render/lamp_shadows.hpp (1 x 1, nothing cast), and the
   // comparison sampler every atlas is read with (frame.wgsl's 13 and 14).
@@ -108,7 +119,8 @@ struct Sky {  // NOLINT(clang-analyzer-optin.performance.Padding): one a view, f
   gpu::PipelineSet* draw_pipelines = nullptr;
   wgpu::BindGroupLayout in_layout, out_2d, out_3d, out_buffer;
   uint32_t p_transmittance = 0, p_multiscatter = 0, p_sky_view = 0, p_aerial = 0, p_light = 0;
-  uint32_t p_moon_view = 0, p_moon_light = 0, p_draw = 0, p_shafts = 0;
+  uint32_t p_moon_view = 0, p_moon_light = 0, p_draw = 0;
+  uint32_t p_shafts[2] = {};  // the whole volume, or its near slices
   wgpu::BindGroup g_transmittance[2], g_multiscatter[2], g_sky_view[2], g_aerial[2], g_light[2];
   // The shafts' pass: group 0 the frame block and the cloud's noise at the frame group's
   // bindings (0, 8 and 9), group 1 the volume.
@@ -124,6 +136,7 @@ struct Sky {  // NOLINT(clang-analyzer-optin.performance.Padding): one a view, f
   // cloud's shadow can reach the air: frame.wgsl's `shafts` reads nothing otherwise).
   bool build_aerial = true;
   bool build_shafts = true;
+  bool near_shafts = false;  // only the near slices (FrameView::air_reach_m)
   double built_aerial[13] = {};
   uint32_t aerial_age = 0;
   bool built = false;

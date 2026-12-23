@@ -90,7 +90,7 @@ Grown grow(const LabPlanes& given, const GrowOptions& o) {
   Plane line = lines_of(ground.drawing, work);
   {
     Plane drawn_on(m.w, m.h);
-    for (size_t i = 0; i < m.habit.size(); ++i) drawn_on.v[i] = m.habit[i].drawn;
+    for (size_t i = 0; i < m.habit.size(); ++i) drawn_on.v[i] = o.drawn ? 1.0f : m.habit[i].drawn;
     const Plane whole = grown(drawn_on, work);
     for (size_t i = 0; i < line.v.size(); ++i) line.v[i] = std::max(line.v[i], whole.v[i]);
   }
@@ -101,7 +101,8 @@ Grown grow(const LabPlanes& given, const GrowOptions& o) {
   }
   ground.grain = less(undithered(given), ground.drawing, work);
   ground.noise = grain_size(ground.grain);
-  for (float& v : ground.noise.v) v *= kFine;
+  for (float& v : ground.noise.v) v *= o.drawn ? 0.0f : kFine;
+  if (o.drawn) ground.grain = LabPlanes(m.w, m.h);
   // The reader draws an edge as soft as it is unsure of its place: smoothed along its line and
   // pulled together across it. The bumps stay as they were read: smoothed
   // along the colour's lines they came out creased where two lines meet.

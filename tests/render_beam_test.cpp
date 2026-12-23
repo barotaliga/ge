@@ -11,8 +11,10 @@
 // ge:summary Tests for lightning beams: presets, knobs, level, channel walk, lights, burns, staging
 // ge:keywords test render beam lightning strike channel fork braid lights burns ember staging
 // ge:skill render testing
+#include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <memory>
 #include <vector>
 
@@ -53,7 +55,7 @@ double off_axis(const r::BeamShape& b, const r::BeamShot& s) {
   }
   len = std::sqrt(len);
   double most = 0;
-  for (int i = 0; i < b.count; ++i) {
+  for (int i = 0; i < b.main; ++i) {
     if (b.seg[i].glow < 1) continue;
     const float* p = b.seg[i].b;
     const double along = (p[0] * d[0] + p[1] * d[1] + p[2] * d[2]) / len;
@@ -117,19 +119,18 @@ TEST(beam_channel_runs_source_to_hit_and_strikes_anew) {
   r::build_beam(arc, s, t, *a);
   CHECK(a->count > 4);
   CHECK(a->seg[0].a[0] == 0 && a->seg[0].a[1] == 0 && a->seg[0].a[2] == 0);
-  const r::BeamSegment& last = a->seg[a->count - 1];
+  const r::BeamSegment& last = a->seg[a->main - 1];
   CHECK(std::fabs(last.b[0] - 2) < 1e-4 && std::fabs(last.b[1] + 0.4) < 1e-4 &&
         std::fabs(last.b[2] - 12) < 1e-4);
   // Pure, the same inside one strike, new in the next.
   r::build_beam(arc, s, t, *b);
-  CHECK(b->count == a->count &&
-        std::memcmp(a->seg, b->seg, sizeof(r::BeamSegment) * a->count) == 0);
+  CHECK(b->main == a->main && std::memcmp(a->seg, b->seg, sizeof(r::BeamSegment) * a->main) == 0);
   const double strike = 1.0 / arc.strike_hz;
   const double in = 1 + std::floor((t - 1) / strike) * strike + strike * 0.9;
   r::build_beam(arc, s, in, *b);
-  CHECK(std::memcmp(a->seg, b->seg, sizeof(r::BeamSegment) * a->count) == 0);
+  CHECK(std::memcmp(a->seg, b->seg, sizeof(r::BeamSegment) * a->main) == 0);
   r::build_beam(arc, s, t + strike, *b);
-  CHECK(std::memcmp(a->seg, b->seg, sizeof(r::BeamSegment) * a->count) != 0);
+  CHECK(std::memcmp(a->seg, b->seg, sizeof(r::BeamSegment) * a->main) != 0);
   // The arc keeps close to its axis; the bolt wanders further and forks.
   const r::BeamLook bolt = look_of("bolt");
   double arc_most = 0, bolt_most = 0;
@@ -140,7 +141,7 @@ TEST(beam_channel_runs_source_to_hit_and_strikes_anew) {
     r::build_beam(bolt, s, tk, *b);
     arc_most = std::fmax(arc_most, off_axis(*a, s));
     bolt_most = std::fmax(bolt_most, off_axis(*b, s));
-    for (int i = 0; i < b->count; ++i) forks += b->seg[i].glow < 1 ? 1 : 0;
+    for (int i = 0; i < b->main; ++i) forks += b->seg[i].glow < 1 ? 1 : 0;
   }
   CHECK(arc_most < 0.35);
   CHECK(bolt_most > arc_most);
@@ -148,11 +149,54 @@ TEST(beam_channel_runs_source_to_hit_and_strikes_anew) {
   // The braid: three strands, each from the source to the hit.
   r::build_beam(look_of("braid"), s, t, *a);
   int starts = 0;
-  for (int i = 0; i < a->count; ++i) {
+  for (int i = 0; i < a->main; ++i) {
     const float* p = a->seg[i].a;
     starts += (p[0] == 0 && p[1] == 0 && p[2] == 0) ? 1 : 0;
   }
   CHECK(starts == 3);
+}
+
+TEST(beam_crawls_over_the_face_it_lands_on_and_leaves_cooling_paths) {
+  r::BeamShot s = a_shot();
+  auto a = std::make_unique<r::BeamShape>();
+  auto b = std::make_unique<r::BeamShape>();
+  const r::BeamLook arc = look_of("arc");
+  // Just into a strike, so the one before has only begun to cool.
+  const double t = s.born_s + 15.1 / arc.strike_hz;
+  r::build_beam(arc, s, t, *a);
+  int fingers = 0, cold = 0;
+  for (int i = a->main; i < a->count; ++i) {
+    const r::BeamSegment& g = a->seg[i];
+    if (g.cool > 0) {
+      CHECK(g.cool < 1);
+      ++cold;
+      continue;
+    }
+    ++fingers;
+    double off = 0, out = 0;
+    for (int k = 0; k < 3; ++k) {
+      const double q = s.from[k] + g.b[k] - s.to[k];
+      off += q * s.normal[k];
+      out += q * q;
+    }
+    CHECK(off > 0 && off < 0.03);  // it runs over the face, never through it
+    CHECK(std::sqrt(out) < arc.crawl_m + 0.03);
+  }
+  CHECK(fingers > 0 && cold > 0);
+  // A cold path is the strike before, where that one stood.
+  r::build_beam(arc, s, t - 1.0 / arc.strike_hz, *b);
+  const r::BeamSegment& was = b->seg[b->main - 1];
+  bool same = false;
+  for (int i = a->main; i < a->count; ++i) {
+    same |= a->seg[i].cool > 0 && std::equal(std::begin(was.a), std::end(was.a), a->seg[i].a);
+  }
+  CHECK(same);
+  // Ending in the air nothing crawls; under water it forks more and reaches further.
+  s.lands = false;
+  r::build_beam(arc, s, t, *b);
+  CHECK(b->main == a->main && b->count == a->count - fingers);
+  const r::BeamLook wet = r::wet_beam(arc);
+  CHECK(wet.fork_chance > arc.fork_chance && wet.crawl_m > arc.crawl_m && wet.core_m < arc.core_m);
 }
 
 TEST(beam_lights_lie_along_it_and_at_the_hit) {
@@ -170,7 +214,7 @@ TEST(beam_lights_lie_along_it_and_at_the_hit) {
   for (int i = 1; i + 1 < n; ++i) along += out[i].candela;
   CHECK(std::fabs(along - l.light_cd * level) < 1e-2f * l.light_cd);
   const r::LocalLight& hit = out[n - 1];
-  CHECK(std::fabs(hit.position[2] - (s.to[2] - 0.15)) < 1e-9);
+  CHECK(std::fabs(hit.position[2] - (s.to[2] - 0.45)) < 1e-9);
   CHECK(std::fabs(hit.candela - l.hit_cd * level) < 1e-3f * l.hit_cd);
 }
 

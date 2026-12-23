@@ -284,6 +284,16 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
           .values = "0: for ever (the default); else the seconds",
           .related = "g_forcerespawn"},
          &set.inactivity);
+  c.bind({.name = "sv_talkdebt",
+          .fallback = "0",
+          .flags = con::kServer,
+          .help = "How many seconds ahead of the clock a player may talk and call out.",
+          .min = 0,
+          .max = 3600,
+          .values = "0: no limit (the default); N: a line costs a second, a voice line two; the "
+                    "debt falls a second a second, and a line that would take it past N is refused",
+          .related = "sv_floodprotect g_inactivity"},
+         &set.talk.limit_s);
   c.bind({.name = "sv_antilag",
           .fallback = "0",
           .flags = con::kServer | con::kServerInfo,

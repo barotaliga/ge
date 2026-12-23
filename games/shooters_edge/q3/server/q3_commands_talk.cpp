@@ -67,10 +67,10 @@ void say(Q3Game& g, Q3Ent& speaker, int32_t target, Say mode, std::string_view w
   };
   Heard line{mode, {}, '2', cut(std::string(words), kSaidBytes)};
   if (mode == Say::all) {
-    q3_log(g, "say: " + name + ": " + std::string(words));
+    q3_log(g, gc::log_say(name, words));
     line.speaker = name + "^7" + kNameMark + ": ";
   } else if (mode == Say::team) {
-    q3_log(g, "sayteam: " + name + ": " + std::string(words));
+    q3_log(g, gc::log_say_side(name, words));
     line.speaker = bracketed(name, "()", placed());
     line.colour = '5';
   } else {
@@ -136,8 +136,7 @@ void whisper(const Typed& t, std::string_view logged_as, Send&& send) {
   const Q3Ent& target = t.g.ents[to];
   if (!target.in_use || !target.is_client) return;
   const std::string text = t.from(2);
-  q3_log(t.g, std::string(logged_as) + ": " + t.c.pers.name + " to " + t.g.clients[to].pers.name +
-                  ": " + text);
+  q3_log(t.g, gc::log_say_to(logged_as, t.c.pers.name, t.g.clients[to].pers.name, text));
   send(to, text);
   if (to != t.n && !q3_is_bot(t.e)) send(t.n, text);
 }

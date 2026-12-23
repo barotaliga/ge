@@ -6,6 +6,7 @@
 // ge:test tests/classic_protocol_test.cpp
 #include "shooters_edge/classic/protocol/wire.hpp"
 
+#include <array>
 #include <cmath>
 #include <cstring>
 
@@ -105,15 +106,25 @@ float read_angle(gn::Reader& r, Coords c) {
 }
 float read_angle16(gn::Reader& r) { return angle16_from_wire(gn::read_u16(r)); }
 
-uint16_t crc16(const uint8_t* data, size_t size) {
-  uint16_t crc = 0xffff;
-  for (size_t i = 0; i < size; i++) {
-    crc = static_cast<uint16_t>(crc ^ (static_cast<uint16_t>(data[i]) << 8));
-    for (int b = 0; b < 8; b++)
-      crc = (crc & 0x8000) != 0 ? static_cast<uint16_t>((crc << 1) ^ 0x1021)
-                                : static_cast<uint16_t>(crc << 1);
+namespace {
+
+// What each high byte adds to the checksum once its eight bits are out.
+constexpr std::array<uint16_t, 256> kCrcOfByte = [] {
+  std::array<uint16_t, 256> of{};
+  for (uint32_t byte = 0; byte < 256; byte++) {
+    uint32_t crc = byte << 8;
+    for (int b = 0; b < 8; b++) crc = (crc & 0x8000) != 0 ? (crc << 1) ^ 0x1021 : crc << 1;
+    of[byte] = static_cast<uint16_t>(crc & 0xffff);
   }
-  return crc;
+  return of;
+}();
+
+}  // namespace
+
+uint16_t crc16(const uint8_t* data, size_t size) {
+  uint32_t crc = 0xffff;
+  for (size_t i = 0; i < size; i++) crc = ((crc << 8) & 0xffff) ^ kCrcOfByte[(crc >> 8) ^ data[i]];
+  return static_cast<uint16_t>(crc);
 }
 
 int hex_value(char digit) {

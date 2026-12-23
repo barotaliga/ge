@@ -13,6 +13,7 @@
 
 #include "brush/app/bsp_draw_internal.hpp"
 #include "brush/app/bsp_living.hpp"
+#include "brush/app/face_reach.hpp"
 
 namespace ge::brush::app {
 
@@ -63,7 +64,8 @@ void stage(BspView& v, const r::FrameUniforms& main, const float vp[16], const f
 // cannot leave the hidden ones out itself. `keep`: its motion and mask are read after it.
 void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipelines,
                r::FrameRecorder& rec, wgpu::CommandEncoder& encoder, int part, int parts,
-               const char* label = "bsp.views", bool keep = false) {
+               const char* label = "bsp.views", bool keep = false,
+               const BspShare* share = nullptr) {
   if (!world_look_made(d)) return;  // no pipeline of the staged look in this load (said once)
   wgpu::RenderPassColorAttachment colours[3]{};
   colours[0].view = v.colour_view;
@@ -103,6 +105,13 @@ void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipel
       if (!drawn_here(d.options, k) || d.range[k][1] == 0 ||
           (k == kTele && v2 && d.options.teleport_view && d.tele_group))
         continue;
+      if (share != nullptr) {
+        for (const auto& [first, count] : share->runs[size_t(k)]) {
+          pass.DrawIndexed(count, 1, first, 0, 0);
+          ++rec.current().draws;
+        }
+        continue;
+      }
       pass.DrawIndexed(d.range[k][1], 1, d.range[k][0], 0, 0);
       ++rec.current().draws;
     }
@@ -114,7 +123,7 @@ void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipel
   // The solid faces by their own shorter shader where the look has one: the whole one of them,
   // since no cull has parted a view's faces by the light that reaches them.
   if (living_now(d, d.options)) {
-    draw_living_faces(d, pipelines, pass, false);
+    draw_living_faces(d, pipelines, pass, false, share);
     ++rec.current().draws;
     pass.SetPipeline(pipelines.render(d.p_others));
     draw_faces(std::span(kDrawn).subspan(1));
@@ -298,6 +307,39 @@ void encode_bsp_probe(const BspDraw& draw, const BspProbe& probe, const gpu::Pip
   r::encode_room_probe_soften(probe.room, pipelines, rec, encoder);  // a rough metal's look
 }
 
+void share_of_view(const BspDraw& draw, BspShare& share, const double eye[3],
+                   const float planes[5][4]) {
+  const BspCull& c = draw.cull;
+  if (share.of != &draw || !std::equal(share.eye, share.eye + 3, eye)) {
+    share.of = &draw;
+    std::copy_n(eye, 3, share.eye);
+    const Map& m = draw.scene->map;
+    // The eye in the file's units (brush/map.hpp's `to_engine`, undone).
+    const float at[3] = {float(eye[0] / kUnitM), float(eye[2] / kUnitM), float(eye[1] / kUnitM)};
+    std::vector<uint8_t> seen(m.surfaces.size(), 1);
+    if (!m.leaves.empty()) potentially_visible(m, leaf_at(m, at), &seen);
+    share.faces.clear();
+    for (uint32_t i = 0; i < c.chunks; ++i)
+      if (c.world[i] != 0 && c.surface[i] < seen.size() && seen[c.surface[i]] != 0)
+        share.faces.push_back(i);
+  }
+  for (auto& runs : share.runs) runs.clear();
+  share.in_view = 0;
+  share.curved = false;
+  for (const uint32_t i : share.faces) {
+    const GpuChunk& g = c.placed[i];
+    if (!box_may_show(planes, eye, g.lo, g.hi)) continue;
+    ++share.in_view;
+    const SurfaceKind kind = draw.scene->map.surfaces[c.surface[i]].kind;
+    share.curved |= kind == SurfaceKind::patch || kind == SurfaceKind::mesh;
+    auto& runs = share.runs[g.info[0]];
+    if (!runs.empty() && runs.back()[0] + runs.back()[1] == g.first)
+      runs.back()[1] += g.count;
+    else
+      runs.push_back({g.first, g.count});
+  }
+}
+
 void create_bsp_portal(gpu::Device& device, BspPortal& portal, const wgpu::BindGroupLayout& layout,
                        const r::Sky& sky) {
   portal.view.uniforms =
@@ -323,12 +365,12 @@ void prepare_bsp_portal(gpu::Device& device, BspPortal& portal, const r::FrameUn
 
 void encode_bsp_portal(const BspDraw& draw, const BspPortal& portal,
                        const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
-                       wgpu::CommandEncoder& encoder) {
+                       wgpu::CommandEncoder& encoder, const BspShare* share) {
   if (!portal.view.on) {
     rec.compute(encoder, "bsp.portal").End();
     return;
   }
-  draw_view(draw, portal.view, pipelines, rec, encoder, 0, 2, "bsp.portal", true);
+  draw_view(draw, portal.view, pipelines, rec, encoder, 0, 2, "bsp.portal", true, share);
   wgpu::RenderPassDepthStencilAttachment depth{};
   depth.view = portal.view.depth_view;
   depth.depthLoadOp = wgpu::LoadOp::Load;

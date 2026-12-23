@@ -12,6 +12,7 @@
 
 #include "brush/map.hpp"
 #include "shooters_edge/app/gib_blood.hpp"
+#include "shooters_edge/client/drawn_sounds.hpp"
 #include "shooters_edge/q3/client/q3_corpse_gibs.hpp"
 
 namespace shooters_edge::client {
@@ -115,6 +116,13 @@ void Q3EffectMeshes::muzzle(int32_t client, const std::array<float, 3>& at) {
   muzzles_[client] = at;
 }
 
+bool Q3EffectMeshes::muzzle_of(int32_t client, float at[3]) const {
+  const auto told = muzzles_.find(client);
+  if (told == muzzles_.end()) return false;
+  std::copy(told->second.begin(), told->second.end(), at);
+  return true;
+}
+
 void Q3EffectMeshes::bubbles(const Vec3f& from, const Vec3f& to, float spacing) {
   // Under r_bubbles the shared loop's (q3_scene_fx sends each stretch).
   if (on_.no_trails || shared_.bubbles || materials_.bubble < 0) return;
@@ -133,7 +141,7 @@ void Q3EffectMeshes::bubbles(const Vec3f& from, const Vec3f& to, float spacing) 
 
 // A spark off each plasma ball in flight, every frame.
 void Q3EffectMeshes::plasma_sparks(const Q3Scene& scene) {
-  if (on_.old_plasma || on_.no_trails || materials_.rings < 0) return;
+  if (on_.old_plasma || on_.no_trails || shared_.trails || materials_.rings < 0) return;
   for (const Q3SceneShot& shot : scene.shots) {
     if (shot.weapon != gc::kQ3PlasmaGun || shot.resting) continue;
     const float here[3] = {shot.origin.x, shot.origin.y, shot.origin.z};
@@ -155,7 +163,7 @@ void Q3EffectMeshes::plasma_sparks(const Q3Scene& scene) {
 
 // The rings wound round a rail, in its shooter's second colour.
 void Q3EffectMeshes::rail_rings(const Q3SceneEffect& rail) {
-  if (on_.old_rail || materials_.rings < 0) return;
+  if (on_.old_rail || shared_.beams || materials_.rings < 0) return;
   for (const Q3Mote& r : q3_rail_rings(rail.at, rail.to)) {
     Kept kept;
     kept.mote = true;
@@ -202,7 +210,9 @@ void Q3EffectMeshes::trails(const Q3Scene& scene) {
     for (const Trail& t : kTrails) {
       if (t.weapon == shot.weapon) trail = &t;
     }
-    if (trail == nullptr || (shared_.trails && q3_shared_shot(shot.weapon))) continue;
+    if (trail == nullptr ||
+        (shared_.trails && (q3_shared_shot(shot.weapon) || q3_shared_trail(shot.weapon))))
+      continue;
     const auto seen = trail_ms_.find(shot.entity);
     // New to the frame (or the clock ran back): its smoke starts here.
     const int32_t last =
@@ -384,7 +394,12 @@ void Q3EffectMeshes::fall(const ge::brush::Map& map) {
       constexpr const char* kSplats[3] = {"player/gibimp1.wav", "player/gibimp2.wav",
                                           "player/gibimp3.wav"};
       const uint32_t roll = chance(step.at, now_ms_ + 1);
-      if ((roll & 1u) != 0) q3_effect_sound({kSplats[std::min((roll >> 1) & 3u, 2u)], step.at});
+      if ((roll & 1u) != 0) {
+        DemoSound splat;
+        splat.name = kSplats[std::min((roll >> 1) & 3u, 2u)];
+        splat.origin = step.at;
+        drawn_sounds().once(splat);
+      }
     }
     if (step.first && on_.marks) {
       const uint32_t roll = chance(step.at, now_ms_);

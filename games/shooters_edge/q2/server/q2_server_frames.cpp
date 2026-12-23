@@ -114,6 +114,16 @@ void take_packet(Q2Server& s, const sh::Packet& pk) {
 // weapon and no model, until a button is pressed 5 s on.
 void start_intermission(Q2Server& s) {
   s.intermission_at = s.level_time;
+  if (s.match_log.on) {  // the scores, best first
+    std::vector<int> order;
+    for (int i = 0; i < sh::kMaxClients; i++)
+      if (s.clients[i].active && !s.clients[i].spectator) order.push_back(i);
+    std::stable_sort(order.begin(), order.end(),
+                     [&](int a, int b) { return s.players[a].frags > s.players[b].frags; });
+    for (const int i : order)
+      q2_logged(s, gc::log_score(static_cast<int32_t>(s.players[i].frags), s.clients[i].ping_ms, i,
+                                 info_name(s, i)));
+  }
   screens_intermission(s);
   for (const std::string& l : fight_midair_report(s)) fight_print(s, -1, l);
   // One of the first four intermission spots: 0..3 steps on from the first, wrapping round

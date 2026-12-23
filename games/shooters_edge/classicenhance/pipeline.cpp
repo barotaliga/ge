@@ -81,21 +81,49 @@ std::vector<const classic::content::SearchPath*> programs_of(const Source& src) 
   return out;
 }
 
-// A name the programs hold and the first of them that does.
+// A name the programs hold and the program it is read from. `second`: the second program's own of
+// a name the first holds another by.
 struct Held {
   std::string name;
   const classic::content::SearchPath* files = nullptr;
+  bool second = false;
 };
 
-// What `list` (a search path's names) gives over every program, a name once as `same` folds it.
+// Whether the file at `a` in the one search path is, byte for byte, the file at `b` in the other.
+bool same_file(const Held& a, const Held& b) {
+  std::vector<uint8_t> a_store, b_store;
+  const std::span<const uint8_t> x = classic::content::find_file(*a.files, a.name, a_store);
+  const std::span<const uint8_t> y = classic::content::find_file(*b.files, b.name, b_store);
+  return std::ranges::equal(x, y);
+}
+
+// What `list` (a search path's names) gives over every program, a name once as `same` folds it;
+// with `differing`, whose names are files' paths, a second time where the second program's file is
+// another.
 template <typename List, typename Same>
-std::vector<Held> held_by(const Source& src, const List& list, const Same& same) {
+std::vector<Held> held_by(const Source& src, const List& list, const Same& same, bool differing) {
   std::vector<Held> out;
-  std::set<std::string> seen;
-  for (const classic::content::SearchPath* files : programs_of(src))
-    for (std::string& name : list(*files))
-      if (seen.insert(same(name)).second) out.push_back({std::move(name), files});
+  std::map<std::string, size_t> seen;
+  for (const classic::content::SearchPath* files : programs_of(src)) {
+    for (std::string& name : list(*files)) {
+      Held held{std::move(name), files};
+      const auto [at, added] = seen.try_emplace(same(held.name), out.size());
+      if (!added &&
+          (!differing || out[at->second].files == files || same_file(out[at->second], held)))
+        continue;
+      held.second = !added;
+      out.push_back(std::move(held));
+    }
+  }
   return out;
+}
+
+// Where what `held` names is written under `dir`, and the item its stage reports it by.
+fs::path dir_of(const fs::path& dir, const Held& held) {
+  return classic::program_dir(dir, held.second);
+}
+std::string item_of(const std::string& name, const Held& held) {
+  return held.second ? name + " (second program)" : name;
 }
 
 std::string stage_key(Stage s, const RunOptions& o) {
@@ -211,8 +239,8 @@ std::string upscaled_by(const RunOptions& o) {
              : std::string("the kernel");
 }
 
-// The textures of every program's maps: a second one's from the maps only it holds, less the names
-// the first's use.
+// The textures of every program's maps: a second one's from the maps only it holds, less those the
+// first's draw the same; one the first draws otherwise by that name is the second's own.
 bool program_textures(const Source& src, std::span<const std::string> asked,
                       std::vector<PackTexture>* out, std::string* error) {
   if (!files_textures(*src.files, *src.profile, out, error, asked)) return false;
@@ -224,12 +252,20 @@ bool program_textures(const Source& src, std::span<const std::string> asked,
         (asked.empty() || std::find(asked.begin(), asked.end(), map) != asked.end()))
       maps.push_back(std::move(map));
   if (maps.empty()) return true;
-  std::set<std::string> seen;
-  for (const PackTexture& t : *out) seen.insert(t.name);
+  std::map<std::string, size_t> seen;
+  for (size_t i = 0; i < out->size(); ++i) seen.emplace((*out)[i].name, i);
   std::vector<PackTexture> more;
   if (!files_textures(*src.second_files, *src.profile, &more, error, maps)) return false;
-  for (PackTexture& t : more)
-    if (seen.count(t.name) == 0) out->push_back(std::move(t));
+  for (PackTexture& t : more) {
+    if (const auto at = seen.find(t.name); at != seen.end()) {
+      const PackTexture& first = (*out)[at->second];
+      if (first.width == t.width && first.height == t.height && first.glow == t.glow &&
+          first.rgba.rgba == t.rgba.rgba)
+        continue;
+      t.second = true;
+    }
+    out->push_back(std::move(t));
+  }
   return true;
 }
 
@@ -283,7 +319,7 @@ bool run_redrawn(const Source& src, const fs::path& dir, const RunOptions& o, Re
   std::set<std::string> folders;
   std::erase_if(textures, [&](const PackTexture& t) {
     return left_as_enhanced(t, material(t), o.textures.scale) ||
-           !folders.insert(classic::safe_name(t.name)).second;
+           !folders.insert((t.second ? "second/" : "") + classic::safe_name(t.name)).second;
   });
   const classic::UpscalerRow& by = classic::upscaler_row(o.upscaler);
   uint32_t glowing = 0;
@@ -306,17 +342,19 @@ bool rebake_one(const std::string& name, std::span<const uint8_t> bytes, std::st
                 std::span<const uint8_t> palette, const fs::path& dir, const RunOptions& o,
                 Reports& rep, StageResult& r, uint64_t& luxels, uint64_t& bytes_out,
                 std::string* error, const brush::MaterialBook* book = nullptr,
-                const classic::content::SearchPath* src_files = nullptr) {
+                const classic::content::SearchPath* src_files = nullptr, bool second = false) {
   brush::Map map;
   if (!brush::read_bsp(bytes, &map, error)) {
     *error = std::string(path) + ": " + *error;
     return false;
   }
-  const std::vector<std::array<float, 3>> albedo = texture_means(map, dir, palette);
+  // Its textures as its own program draws them.
+  const fs::path drawn = classic::program_dir(dir, second);
+  const std::vector<std::array<float, 3>> albedo = texture_means(map, drawn, palette);
   // A 46-family map is lit by its compile's rules, its materials saying which faces light.
   std::optional<brush::Map46Lights> lit;
   if (book != nullptr && map.family == brush::Family::v46)
-    lit = lights_46(map, *book, picture_means(dir, src_files));
+    lit = lights_46(map, *book, picture_means(drawn, src_files));
   brush::Rebaked baked;
   size_t size = 0;
   if (!light_map(map, name, dir / "lightmaps", albedo, error, o.lightmaps, &baked, &size,
@@ -368,7 +406,7 @@ bool run_lightmaps(const Source& src, const fs::path& dir, const RunOptions& o, 
         [&](const classic::content::SearchPath& files) {
           return classic::content::map_names(files, profile);
         },
-        classic::content::folded);
+        classic::content::folded, false);
     std::erase_if(names, [&](const Held& h) {
       return !o.maps.empty() && std::find(o.maps.begin(), o.maps.end(), h.name) == o.maps.end();
     });
@@ -402,7 +440,7 @@ bool run_lightmaps(const Source& src, const fs::path& dir, const RunOptions& o, 
         return false;
       }
       if (!rebake_one(name, file, path, {}, dir, o, rep, r, luxels, bytes, error, &book_of(map),
-                      map.files))
+                      map.files, map.files == src.second_files.get()))
         return false;
     }
     r.note = std::to_string(r.files) + " maps rebaked, " + std::to_string(luxels / 1000) +
@@ -466,7 +504,7 @@ bool run_sounds(const Source& src, const fs::path& dir, const RunOptions& o, Rep
           tree_files(files, std::string(src.profile->sounds.dir), src.profile->sounds.ext, &found);
           return found;
         },
-        classic::content::folded);
+        classic::content::folded, true);
   } else {
     if (!vfs::read_pak(src.content(), &pak, error)) return false;
     for (const vfs::PakEntry* e : classic::content::assets_of(pak, src.profile->sounds))
@@ -483,10 +521,11 @@ bool run_sounds(const Source& src, const fs::path& dir, const RunOptions& o, Rep
   uint32_t unread = 0;
   for (const Held& path : paths) {
     const std::string rel = path.name.substr(past);
-    if (const std::string* kept = reports.resumed(rel)) {
+    const std::string item = item_of(rel, path);
+    if (const std::string* kept = reports.resumed(item)) {
       index += *kept + "\n";
       r.files++;
-      if (!reports.item(rel, error)) return false;
+      if (!reports.item(item, error)) return false;
       continue;
     }
     Pcm in;
@@ -501,23 +540,24 @@ bool run_sounds(const Source& src, const fs::path& dir, const RunOptions& o, Rep
         return false;
       }
       unread++;
-      if (!reports.item(rel, error)) return false;
+      if (!reports.item(item, error)) return false;
       continue;
     }
     SoundReport rep;
     const Pcm out = enhance_sound(in, o.sounds, &rep);
-    if (!classic::write_whole(dir / "sounds" / rel, write_wav(out))) {
-      *error = "cannot write " + (dir / "sounds" / rel).string();
+    const fs::path file = dir_of(dir, path) / "sounds" / rel;
+    if (!classic::write_whole(file, write_wav(out))) {
+      *error = "cannot write " + file.string();
       return false;
     }
     r.files++;
     const double seconds = out.rate > 0 ? double(out.samples.size()) / out.rate : 0.0;
-    const std::string line = rel + " " + num(seconds) + " " + std::to_string(out.loop_start) + " " +
-                             num(rep.source_hz) + " " + num(rep.noise_db) + " " +
+    const std::string line = item + " " + num(seconds) + " " + std::to_string(out.loop_start) +
+                             " " + num(rep.source_hz) + " " + num(rep.noise_db) + " " +
                              num(rep.removed_db) + " " + num(rep.added_db);
     index += line + "\n";
-    reports.keep(rel, line);
-    if (!reports.item(rel, error)) return false;
+    reports.keep(item, line);
+    if (!reports.item(item, error)) return false;
   }
   if (!classic::write_text(dir / "sounds" / "index.txt", index)) {
     *error = "cannot write " + (dir / "sounds" / "index.txt").string();
@@ -556,7 +596,7 @@ std::vector<Held> program_pictures(const Source& src, std::string_view folder) {
       [&](const classic::content::SearchPath& files) {
         return full_colour_pictures(files, std::string(folder));
       },
-      [](const std::string& path) { return classic::content::folded(stem_of(path)); });
+      [](const std::string& path) { return classic::content::folded(stem_of(path)); }, true);
 }
 
 // A full-colour game's model skins: every picture under the models' folder enhanced the textures'
@@ -580,6 +620,7 @@ bool run_skins(const Source& src, const fs::path& dir, const RunOptions& o, Repo
     t.height = picture->height;
     t.marks = marks_by_name(name);
     t.rgba = std::move(*picture);
+    t.second = path.second;
     skins.push_back(std::move(t));
   }
   RunOptions at_skin_scale = o;  // the models' skin scale, as a paletted game's skins
@@ -633,33 +674,34 @@ bool run_full_colour_pictures(const Source& src, const fs::path& dir, const RunO
   uint32_t unread = 0;
   for (const Held& path : paths) {
     const std::string name = stem_of(path.name);
-    if (const std::string* kept = rep.resumed(name)) {
+    const std::string item = item_of(name, path);
+    if (const std::string* kept = rep.resumed(item)) {
       index += *kept + "\n";
       r.files++;
-      if (!rep.item(name, error)) return false;
+      if (!rep.item(item, error)) return false;
       continue;
     }
     std::optional<assets::Image> picture = classic::content::open_picture(*path.files, path.name);
     if (!picture || picture->width <= 0 || picture->height <= 0) {
       unread++;
-      if (!rep.item(name, error)) return false;
+      if (!rep.item(item, error)) return false;
       continue;
     }
     // A glyph sheet ("gfx/2d/bigchars") is 16 x 16 cells, each enhanced on its own.
     const std::string_view stem = std::string_view(name).substr(name.rfind('/') + 1);
     const bool sheet = stem.size() >= 5 && stem.substr(stem.size() - 5) == "chars";
     const assets::Image after = enhance_picture(*picture, name, sheet, o.textures);
-    const fs::path big = dir / "pictures" / "enhanced" / (name + ".png");
+    const fs::path big = dir_of(dir, path) / "pictures" / "enhanced" / (name + ".png");
     if (!save_png(big, after)) {
       *error = "cannot write " + big.string();
       return false;
     }
     r.files++;
     const std::string line =
-        name + " " + std::to_string(picture->width) + " " + std::to_string(picture->height);
+        item + " " + std::to_string(picture->width) + " " + std::to_string(picture->height);
     index += line + "\n";
-    rep.keep(name, line);
-    if (!rep.item(name, error, &*picture, &after)) return false;
+    rep.keep(item, line);
+    if (!rep.item(item, error, &*picture, &after)) return false;
   }
   if (!classic::write_text(dir / "pictures" / "index.txt", index)) {
     *error = "cannot write " + (dir / "pictures" / "index.txt").string();
@@ -872,8 +914,9 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
     const bool left = remade != nullptr && s == Stage::sounds;
     const std::string key = left ? fnv_hex(std::string(stage_name(s)) + " left as " + remade->id)
                             : source.second_files != nullptr
-                                // a cache made before both programs' packs were read is made again
-                                ? fnv_hex(stage_key(s, opts) + " second program")
+                                // a cache made before both programs' packs were read, or before the
+                                // second's own of a shared name was kept, is made again
+                                ? fnv_hex(stage_key(s, opts) + " second program v2")
                                 : stage_key(s, opts);
     auto skip = [&](const char* why) {
       r.note = why;

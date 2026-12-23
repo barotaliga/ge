@@ -7,8 +7,8 @@ over the moon backdrop; from there it loads Quake, QuakeWorld or Quake II from t
 folders, enhances them (classic-enhance) and remixes them (classic remix), and it is compatible with
 the mods, maps, servers and clients of those games, whose formats and protocol it speaks. A multiplayer
 base game of its own, whose weapons also mix into the classic games, is planned (M126,
-`docs/goals/M126.md`; its first weapons and ammunition boxes play in Quake and QuakeWorld with
-`r_weapon_models forge`); this page describes what is built. It starts
+`docs/goals/M126.md`; its first weapons, ammunition, armour and health play in Quake and QuakeWorld with
+`cr_items se`); this page describes what is built. It starts
 once Fall Line is on the engine (`docs/goals.md` M18 follows M10–M13 and M17k). Until a row lands,
 this page is the plan; change it in the same PR that changes the plan.
 
@@ -381,9 +381,7 @@ sparks, no smoke (`app/muzzle.hpp`; `r_muzzleflash_smoke 0` leaves the light alo
 `r_viewmodel_fov`, `r_viewmodel_x`, `r_viewmodel_y`, `r_viewmodel_z`, `r_viewmodel_sway`, `r_viewmodel_center` (1 by
 default: centred under the crosshair; 0 to the right; -1 to the left, mirrored) and `r_viewmodel_hands` (0: the weapon
 without its hands), `r_viewmodel_reload` (1: a set with reload animations plays one once the weapon has
-been still after firing; seen only, a shot ends it) and `r_weapon_models classic|forge` (whose weapons
-and ammunition boxes a Quake match shows: the game's own, or the set made for Shooter's Edge, in the
-hand, in other players' hands and on the floor; `client/own_held.hpp`) in the console); the HUD (`hud_style
+been still after firing; seen only, a shot ends it) in the console); the HUD (`hud_style
 classic|modern|compact|arena|tactical|minimal`, the classic status bar by default; `hud_sbar 0`
 its pieces without the panels, `hud_vitals left|right` the side health and armour stand on in every other look, `hud_guns
 ammo|pairs|row`, `hud_guns_all`, `hud_ammo_all`; the weapon in hand raised over the classic bars
@@ -1237,6 +1235,14 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   the same move. The items and their balance, the monsters, the mission packs, the bots and the
   players' boxes wait for the next map, and the console names the ones that wait. A dedicated
   server reads its cr_ rules as it starts.
+- **Our own items** (`cr_items se`): Shooter's Edge's weapons, ammunition, armour and health in the
+  places of the game's, in Quake and QuakeWorld (Quake II and Quake III Arena keep their own until
+  theirs land, M126b and M126d), with one game installed. The numbers are one table for every game
+  (`classic/own_arsenal.hpp`); `profiles/own_remix.hpp` says which of the game's places each takes and
+  makes the server's lines, with `arsenal_by_row 1`: the rules then fire every weapon by its row under
+  Quake's own rules too. The server lists the game's own model names, so any client can join; ours
+  draws our models once the server info says `cr_items se`. Where each thing lies and when it comes
+  back stay the game's.
 - **Another game's items** (`cr_items`: empty the played game's, `q1` Quake's, `q2`
   Quake II's): a game's own maps played with the other game's items, and the HUD that shows them is
   that game's (M18u4). The played game's rules keep their numbers and the map its class names;
@@ -1897,24 +1903,46 @@ every pass, and judged by captioned screenshots:
   billows born round it a few hundredths of a second later, a dome when it goes off against a
   surface), the classic's ember ball kept as glowing embers that cool from yellow to a dull red,
   white-hot sparks, dark chunks and smoke that lingers, its light white-hot then orange; a rocket
-  burns a short flame out of its motor (the muzzle fire's march stretched back along its flight)
-  and lays fire into puffs of smoke that spread as they thin (the particles' `grow`), a grenade
-  pale smoke; a pellet's or a nail's hit tears debris off the face it hit and makes no smoke (big
-  chunks, smaller chips and a spray of dirt in the wall's own colour, flung out of the hole, that
-  fall and hop on the floor under the hit before they lie still; how much is the surface's,
-  `render/impact.hpp`
-  by the surface class of the map triangle the round's line crosses there, its normal off that
-  triangle); the arc gun's beam is the engine's bolt (`render/beam.hpp`) in ONE look every player sees
+  burns a short flame out of its motor (the muzzle fire's march stretched back along its flight);
+  the arc gun's beam is the engine's bolt (`render/beam.hpp`) in ONE look every player sees
   (no style to pick, so nobody plays with a worse one): as thin as the classic's bolt, a hair-thin
   white-hot core in a narrow blue sheath, its brightness keyed to the eye so it reads the same by
   day and in a dark room at night, rooted on the gun's own muzzle, and the brightest light in the
-  room along it and where it lands (`bolt_lights`, boosted over `r_fx_lights`' share). While it fires, the same bolt crackles
-  across the gun's two prongs (`prong_arc_look`, between the ends `find_arc` reads off the pack's
-  own arc), in place of the file's flash. Under `r_decals` the weapons leave
-  their MARKS (`client/world_fx.hpp`): engine/detail's decals pressed onto the map's own faces, a
-  scorch where a blast went off against a surface (its embers glowing for a second and a half), a
-  bullet hole where each pellet hit a face (a classic program's one message for a shot spread over
-  the shot's cone), the bolt's burns where it lands, and WOUNDS on a body: a hole with blood
+  room along it and where it lands (`bolt_lights`, boosted over `r_fx_lights`' share; the landing's
+  lamp stands off the wall, up the bolt, since one on it burns the wall white and hides the fingers
+  there). While it fires, the same bolt crackles across the gun's two prongs (`prong_arc_look`, between the ends `find_arc` reads off the pack's
+  own arc), in place of the file's flash; where it lands on the map its fingers crawl over the face,
+  at its full reach it ends in the air, and in water it boils a line of bubbles.
+  EVERYTHING ELSE A SHOT DOES IS AN EVENT of the engine's, written once and aged by the GPU
+  (docs/rendering.md § Strikes, Strands, Energy balls, Cases, Gas globes); the game's part is saying
+  which, where and in what light:
+  - A ROUND'S HIT (`client/world_fx_strikes.cpp`, `r_hits` what flies and `r_decals` the hole): which
+    round each message stands for (`struck_round`), the way it came (its own line, or the missile
+    that flew there), the face it broke on the map, its stuff by its texture's name in that game's
+    own words (`classic/content/struck.hpp`: Quake's copper, Quake II's world of steel, Quake III's
+    folders), its colour from the texels where it went in, its light from the lightmap; a message that stands for a whole shot
+    has each pellet on the wall it reaches. A hit on a door or a lift throws and leaves no hole. A
+    blast leaves a crater, a BFG's ball a great burnt dish, a rail's slug and a bolt a molten one.
+  - THE TRAILS (`client/world_fx_trails.cpp`, `r_trails`): the strand each missile lays by its entity,
+    one bullet or pellet in three its whole line at once, the rail's thread under `r_beams`, and the
+    wisp off a barrel just fired; a line is cut where it goes through the water's surface.
+  - THE ENERGY BALLS (`client/world_fx_orbs.cpp`): plasma, blaster bolts, the BFG's ball and the
+    creatures' shots, in place of the game's sprite or model. The BFG's lines to what it reaches are
+    thin green lightning (`bfg_laser_look`), and its burst is a ball of green plasma
+    (`BlastOf::plasma`, `great_plasma`: no soot, no crater, its own shining motes).
+  - THE LIGHT OF A HOT HIT (`light_glow`, `hot_light`): a molten or white-hot hole flashes in its
+    round's colour and then glows orange while it cools, and a rail lights the room along its line
+    for a moment (`rail_light`); hits beside each other share one light, so a held gun costs one.
+  - WHERE A BEAM OR A THREAD BEGINS: Quake III's lightning and rail leave the tip of the gun its
+    holder is drawn with (`materials_beam_muzzle`, `TrailLine::gun_of`), a figure's or the hand's.
+  - THE SPENT CASES (`client/shells.hpp`, `client/world_fx_shells.cpp`, `r_shells`): which gun throws
+    which; the flight is solved whole against the map's faces the moment a case leaves its gun, so
+    its landings are known ahead and heard on time. A nail has no case.
+  - A BLAST UNDER WATER (`blast_under_water`): a globe of gas in place of the fireball.
+
+  Under `r_decals` the weapons leave
+  their MARKS too (`client/world_fx.hpp`): engine/detail's decals pressed onto the map's own faces,
+  the bolt's burns where it lands, and WOUNDS on a body: a hole with blood
   splattered round it, pinned to the triangle of the figure's skin the round's line crossed, riding
   its frames until it comes back to life; a pool of 128, drawn as
   the beams' pass's burns (soot and ember). The classic drew none, so its look shows none. Smoke is lit as the room round it is
@@ -1923,6 +1951,11 @@ every pass, and judged by captioned screenshots:
   baseline mod multicasts) reach these effects as a campaign's do. The `se-weapon-fx` lab fires
   every weapon at a wall in both looks, from the eye and from beside the line of fire; with
   `--game=<install>/id1 --map=e1m1` the pack's own maps and weapons, for private pictures.
+  A gun's shots can be filmed frame by frame, 38 a second, to make a before and after of: Quake
+  II's from the eye with `se-client --game=<baseq2> --map=q2dm1 --views=1488,-48,664,315,10
+  --weapon=3 --hand=1 --fire=100 --fire-film=180 --fire-frames=1`, Quake III's from behind its
+  figure with `se-q3-world --shared=1 --film=1 --figure=sarge "--act=give shotgun; give ammo;
+  weapon 3|+attack" --act-ms=2400`.
 - **Dynamic
   lights** (`set_dynamic_lights`): the classic adds them to the lightmaps' light, falling off in
   a straight line to their radius; the modern draws them as point lights. **The screen's blend**

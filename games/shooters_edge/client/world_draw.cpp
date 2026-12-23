@@ -65,9 +65,11 @@
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/gpu_busy.hpp"
+#include "shooters_edge/client/held_light.hpp"
 #include "shooters_edge/client/picture_files.hpp"
 #include "shooters_edge/client/room_ear.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
+#include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw_internal.hpp"
 #include "shooters_edge/client/world_extras.hpp"
 #include "shooters_edge/client/world_materials.hpp"
@@ -83,17 +85,16 @@ using namespace detail::world_draw;
 
 namespace {
 
-// THE LIGHT AT A POINT (engine metres), for the smoke there: the open sky's share (1 when a march
-// straight up the map's tree meets a sky leaf before a solid one) and the lightmap's light on the
-// floor under it, in whites (a luxel of 128 a surface as painted). No map: the open air's.
 constexpr float kSkyStepU = 32;
 
 constexpr int kSkySteps = 128;  // 4096 units up
-// How strongly a 46 map's teleporter field adds its glow to what the room shows through it
-// (bsp.wgsl's fs_over_modern).
-constexpr double kFieldGlowAlpha = 0.9;
 
-gr::BlastLight light_at(const WorldDraw& f, const double e[3]) {
+}  // namespace
+
+// THE LIGHT AT A POINT: the open sky's share (1 when a march straight up the map's tree meets a sky
+// leaf before a solid one) and the lightmap's light on the floor under it, in whites (a luxel of
+// 128 a surface as painted). No map: the open air's.
+gr::BlastLight detail::world_draw::light_at(const WorldDraw& f, const double e[3]) {
   gr::BlastLight l;
   if (!f.has_map) return l;
   const ge::brush::Map& m = f.scene.map;
@@ -111,8 +112,28 @@ gr::BlastLight light_at(const WorldDraw& f, const double e[3]) {
   return l;
 }
 
-// The open sky's light on a smoke puff, in whites, as `light_at`'s share of it.
-constexpr float kOpenWhites = 0.8f;
+void detail::world_draw::as_faces_lit(const WorldDraw& f, const float albedo[3], float light[3]) {
+  const float e[3] = {light[0], light[1], light[2]};
+  ba::face_light(f.bsp.options, albedo, e, light);
+}
+
+void detail::world_draw::gas_light_at(const WorldDraw& f, const double e[3], float light[3]) {
+  constexpr float kGasShare = 0.6f;  // lit from one side and seen from any: its mean over a ball
+  constexpr float kGrey[3] = {0.5f, 0.5f, 0.5f};
+  const gr::BlastLight l = light_at(f, e);
+  for (int k = 0; k < 3; ++k) light[k] = l.lit[k];
+  as_faces_lit(f, kGrey, light);
+  for (int k = 0; k < 3; ++k) light[k] = kGasShare * std::max(light[k], f.open_sky * float(l.sky));
+}
+
+namespace {
+
+// How strongly a 46 map's teleporter field adds its glow to what the room shows through it
+// (bsp.wgsl's fs_over_modern).
+constexpr double kFieldGlowAlpha = 0.9;
+
+// The open sky's light on smoke, in whites, by day and by night (the eye stays on the lit rooms).
+constexpr float kDayWhites = 0.8f, kNightWhites = 0.05f;
 
 // A view that moves further than this between two frames has cut (a teleport, a respawn, a
 // demo's jump): TAA-U's history starts over, m.
@@ -329,6 +350,24 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
   f.rec.after_submit(d);
 }
 
+// Whether this frame reads the air's shafts only near the eye (render/sky.hpp's kShaftNearM), once
+// the map is prepared: no sky face in view, no portal, mirror or teleporter showing another view,
+// and the level's farthest corner from the eye nearer than that.
+bool air_ends_near(const WorldDraw& f, const gr::FrameView& view) {
+  if (!f.has_map || f.bsp.sky_shown || f.tele.panel >= 0 || f.scene.map.models.empty())
+    return false;
+  if (f.materials && materials_stats(*f.materials).looked_through) return false;
+  const ge::brush::Model& world = f.scene.map.models[0];
+  const double at[3] = {view.eye[0], view.eye[2], view.eye[1]};  // x and y of the file across, z up
+  double squares = 0;
+  for (int k = 0; k < 3; ++k) {
+    const double away = std::max(std::fabs(world.mins[k] * ge::brush::kUnitM - at[k]),
+                                 std::fabs(world.maxs[k] * ge::brush::kUnitM - at[k]));
+    squares += away * away;
+  }
+  return squares <= gr::kShaftNearM * gr::kShaftNearM;
+}
+
 // HOW MUCH OF THE SCENE THE NEXT FRAME'S REFLECTIONS GET (render/mirror.hpp's MirrorKeep): half its
 // width and height, since a smooth floor shows a twentieth of the room at most and a wet pool of
 // blood its own rim and colour over it; all of it where traced reflections polish the hard floors
@@ -398,6 +437,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   }
   // The map's own sky (its pick), keeping the eye and the look the caller set.
   const ba::SkyPick sky = dress_world_sky(f, view);
+  f.open_sky = kDayWhites;
+  if (lk == look::Look::modern)
+    f.open_sky = sky.night ? kNightWhites : f.has_map && ba::no_air(f.sky) ? 0 : kDayWhites;
   view.altitude_m = 100;
   view.flat_fog = world_fog(f, view, fx);
   if (!f.own_sky) {  // a map's cloud seen through its sky faces: every pixel, every frame
@@ -420,6 +462,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         o.sky_colour[k] = ge::brush::srgb_encode(c.back[k] * (1 - c.cover) + c.cloud[k] * c.cover);
     }
   }
+  // Quake II's renderers drew the sky last, behind all the map's visibility let through.
+  o.sky_behind = f.has_map && f.scene.map.family == ge::brush::Family::v38;
   // r_colored_lights: the light's colour, or every light grey (the lightmaps here, the moment's
   // lights below).
   const bool coloured = !f.has_map || look::lights_coloured(*f.picture, f.scene.map.family);
@@ -458,8 +502,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   // through the sky openings with its shadows, dimmed as the clouds pass.
   if (o.lighting == ba::Lighting::rebaked && f.picture->light_sources >= 2) o.sky_sun = 1;
   // r_living: the map's own lamps light it once their light is worked out.
-  if (f.has_map)
+  if (f.has_map) {
+    o.living = living_wanted(lk, f.scene.map, *f.picture);
     step_living(d, f.living, f.bsp, f.scene, living_look(f.scene.map.family, *f.picture), o);
+  }
   if (f.warm_cubes >= 0) {  // warmed up over frames: the first frame's cubes under a budget too
     o.first_all = false;
     o.fresh_cubes = f.warm_cubes;
@@ -630,7 +676,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     ba::set_movers(f.bsp, f.movers);
     // Quake II's world turns its textures twice a second.
     ba::set_texture_rate(f.bsp, f.scene.map.family == ge::brush::Family::v38 ? 2 : ba::kFrameRate);
-    world_look_step(d, f, ba::looks_for(o, f.scene));
+    world_look_step(d, f,
+                    ba::looks_for(o, f.scene) | (f.living.asked ? ba::kLooksLiving : uint32_t{0}));
     prepare_tele_view(d, f.tele, f.bsp, f.scene, f.layout, f.skypass, f.staged, view, f.w, f.h, o);
     o.clear_air = ba::air_is_clear(f.staged);
     ba::stage_bsp_living(f.bsp, view, o);
@@ -793,13 +840,19 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       const double at[3] = {q.p[0], q.p[1], q.p[2]};
       const gr::BlastLight l = light_at(f, at);
       for (int k = 0; k < 3; ++k)
-        q.tint[k] *= q.albedo * (l.lit[k] + kOpenWhites * static_cast<float>(l.sky));
+        q.tint[k] *= q.albedo * (l.lit[k] + f.open_sky * static_cast<float>(l.sky));
       q.albedo = 0;
       q.kelvin = -1;
       q.cool_s = 0;
     };
     for (size_t i = 0; i < f.lit_births.size(); ++i) {
       gr::Particle& q = f.lit_births[i];
+      if (q.kelvin > 0 && q.albedo > 0) {  // an ember: ash in the room's light once it is cold
+        const double at[3] = {q.p[0], q.p[1], q.p[2]};
+        float lit[3];
+        gas_light_at(f, at, lit);
+        q.albedo *= std::min((lit[0] + lit[1] + lit[2]) / 3, 1.0f);
+      }
       if ((q.grow > 0 || i >= burnt_from) && q.kelvin == 0) shade(q);
     }
     f.lit_puffs.assign(fx.puffs.begin(), fx.puffs.end());
@@ -844,12 +897,18 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         f.beam_looks[f.beam_draws.size()] =
             effects::q2_rail_trail_look(b.trail_m, b.trail_radius_m, b.trail_rgb, b.trail_fade_s);
       const gr::BeamLook* look = b.laser || b.q2_trail ? &f.beam_looks[f.beam_draws.size()]
-                                 : b.coil              ? &effects::rail_coil_look()
-                                 : b.rail              ? &effects::rail_look()
-                                 : b.plasma            ? &effects::plasma_look()
+                                 : b.bfg               ? &effects::bfg_laser_look()
                                  : b.across            ? &effects::prong_arc_look()
+                                 : b.wet               ? &effects::wet_bolt_look()
                                                        : &effects::bolt_look();
-      gr::build_beam(*look, b.shot, view.time_s, shape);
+      gr::BeamShot shot = b.shot;
+      // A game that draws its own figures: the bolt leaves the gun where the frame drew it.
+      if (float at[3]; look == &effects::wet_bolt_look() || look == &effects::bolt_look())
+        if (f.materials && materials_beam_muzzle(*f.materials, b.entity, at)) {
+          const ge::camera::Vec3 tip = engine_point({at[0], at[1], at[2]});
+          shot.from[0] = tip.x, shot.from[1] = tip.y, shot.from[2] = tip.z;
+        }
+      gr::build_beam(*look, shot, view.time_s, shape);
       if (shape.count > 0) f.beam_draws.push_back({&shape, look, b.shot.seed});
     }
     // Wet blood on a floor mirrors the room with the faces (r_reflections, r_blood_reflect).
@@ -858,11 +917,27 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                                    : 0.0f;
     gr::prepare_beams(d, f.beams, f.beam_draws, fx.burns, view, gr::kHotEmberCd, paint_mirror);
     gr::prepare_haze(d, f.haze, fx.haze, view);
+    prepare_world_strikes(d, f, fx, view);
+    prepare_world_casings(d, f, fx, view);
+    prepare_world_strands(d, f, fx, view);
+    prepare_world_orbs(d, f, fx, view);
+    prepare_world_globes(d, f, fx, view);
   }
   if (f.has_map) {
     GE_ZONE("world.models");
     const FxSwitches on = fx_switches(*f.picture);
-    const InPlace in_place{.flames = o.mode == ba::Mode::v2 && f.picture->ce.flames,
+    InPlace::Lamps lamps;
+    if (f.picture->lamp_glows && !f.picture->classic && f.models.glow_lamps.any() && !f.from_above)
+      lamps = {.glows = &f.lamp_glows,
+               .scene = &f.scene,
+               .movers = f.movers,
+               .figures = f.materials ? std::span<const ba::CasterBox>(f.caster_boxes)
+                                      : std::span<const ba::CasterBox>(),
+               .aspect = double(f.w) / f.h,
+               .bonfires = o.bonfires,
+               .fire_pace = o.fire_pace};
+    const InPlace in_place{.lamps = lamps,
+                           .flames = o.mode == ba::Mode::v2 && f.picture->ce.flames,
                            .flares = on.flares,
                            .bubbles = on.bubbles,
                            .explosions = on.explosions,
@@ -1010,7 +1085,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     draw.material = lk != look::Look::classic;
     if (draw.material && f.weapons[draw.model].skin.has_material() && draw.light.most > 0) {
       draw.light.knee = std::min(draw.light.knee, kMaterialKnee);
-      draw.light.most = std::min(draw.light.most, kMaterialMost);
+      draw.light.most = std::min(
+          draw.light.most, f.has_map && ba::living_now(f.bsp, o) ? kHeldLivingMost : kMaterialMost);
     }
     if (f.extras) {
       // Wading: the part of the gun under the water is seen through its surface, lit as the gun is.
@@ -1040,8 +1116,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         !f.skypass.build_tables && !f.skypass.build_view && !f.skypass.build_moon;
     if (o.mode == ba::Mode::classic && sky_built)
       f.rec.compute(e, "sky.tables").End();
-    else
+    else {
+      f.skypass.near_shafts = air_ends_near(f, view);
       gr::encode_sky_tables(f.skypass, f.pipelines, f.rec, e);
+    }
     // The areas' fog before the map: its faces, figures and liquids read the volume.
     if (f.area_fog_made) gr::encode_fog(f.area_fog, f.pipelines, f.rec, e, f.frame);
     if (f.has_map && o.living) {
@@ -1058,7 +1136,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       gr::FrameTargets through;
       if (const gr::FrameGroup* tf = tele_view_model_targets(f.tele, &through)) {
         encode_models(f.models, f.pipelines, f.rec, e, through, *tf);
+        // Less the lamps' glows: they are the eye's here, laid over whatever stands there.
+        const uint32_t glows = std::exchange(f.models.sprites.tops, 0u);
         encode_model_sprites(f.models, f.pipelines, f.rec, e, through, *tf);
+        f.models.sprites.tops = glows;
       }
     }
     // The world without its see-through faces: they are blended in after the models and the
@@ -1071,8 +1152,16 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     }
     // The marks (blood, scorches, a beam's burnt line) are part of the walls and floors: drawn on
     // them here, under the liquids, the particles and the smoke, which lie over them.
-    if (!fx.burns.empty())
-      gr::encode_beams(f.beams, f.pipelines, f.rec, e, f.targets, f.frame, gr::BeamParts::burns);
+    // The rounds' holes, broken into the walls and floors in the same place: the same pass, since
+    // each pass costs its loads and stores.
+    const bool struck = !f.strikes_later && f.strikes.live > 0;
+    {
+      gr::OverPass marks{f.rec, e, f.targets, "marks"};
+      if (!fx.burns.empty())
+        gr::draw_beams(f.beams, f.pipelines, marks, f.frame, gr::BeamParts::burns);
+      if (struck) gr::draw_strike_marks(f.strikes, f.pipelines, marks, f.frame);
+      marks.end();
+    }
     // A 46 map's own sky is its material's, played over the frame below: no sky of the engine's
     // under it, nor its land, cloud or veil.
     const bool map_sky = f.materials && materials_own_sky(*f.materials) && !f.own_sky;
@@ -1085,8 +1174,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     } else if (!map_sky && !o.no_world) {  // r_drawworld 0: no sky
       gr::encode_far_land(f.far, f.pipelines, f.rec, e, f.targets, f.frame, false);
       gr::encode_sky(f.skypass, f.pipelines, f.rec, e, f.targets, f.frame);
-      // The map's cloud from the skies' medium stop up (none to fill under the pack's own sky).
-      if (f.picture->ce.clouds && (f.own_sky || look::cloud_at(f.stops.skies)))
+      // The map's cloud from the skies' medium stop up, and none over the pack's own sky, which the
+      // classic looks draw whatever the stop says: a low cloud hangs nearer than that sky does.
+      const bool packs_sky = o.mode != ba::Mode::v2 || o.pack_sky;
+      if (f.picture->ce.clouds && (f.own_sky || (!packs_sky && look::cloud_at(f.stops.skies))))
         gr::encode_clouds(f.clouds, f.pipelines, f.rec, e, f.targets, f.frame, view, f.staged);
       if (f.has_map) ba::encode_bsp_veil(f.bsp, f.pipelines, f.rec, e, f.targets);
     }
@@ -1102,6 +1193,14 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // What is see-through and writes no depth, in one pass: each pass costs its loads and stores.
     gr::OverPass smoke{f.rec, e, f.targets, "over"};
     if (flames_later) draw_extras_flames(*f.extras, f.pipelines, smoke, f.frame);
+    if (struck) gr::draw_strike_flying(f.strikes, f.pipelines, smoke, f.frame);
+    if (!f.cases_later && gr::casings_live(f.casings))
+      gr::draw_casings(f.casings, f.pipelines, smoke, f.frame);
+    if (!f.globes_later && gr::globes_live(f.globes))
+      gr::draw_globes(f.globes, f.pipelines, smoke, f.frame);
+    if (!f.strands_later && gr::strands_live(f.strands))
+      gr::draw_strands(f.strands, f.pipelines, smoke, f.frame);
+    if (!f.orbs_later && f.orbs.count > 0) gr::draw_orbs(f.orbs, f.pipelines, smoke, f.frame);
     gr::draw_particles(f.particles, f.pipelines, smoke, f.frame);
     gr::draw_explosions(f.explosions, f.pipelines, smoke, f.frame);
     // The beams' ribbons over the smoke they shine through.
@@ -1139,8 +1238,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       e = d.device.CreateCommandEncoder();
     }
     const int input = upscale && !metalfx ? f.taa.written : 0;
-    // The classic post reads no bloom (its share compiled out): none is made for it.
-    if (p == 0)
+    // The classic post, and the modern one at `r_bloom 0`, read no bloom (its share compiled out):
+    // none is made for them.
+    if (p == 0 || f.bloom.settings.strength <= 0)
       f.rec.compute(e, "bloom").End();
     else
       gr::encode_bloom(f.bloom, f.pipelines, f.rec, e, input);

@@ -23,12 +23,12 @@ bool world_reads_differ(const look::Picture& a, const look::Picture& b, bool by_
          ((b.light_sources > 0 || b.light_accents > 0) &&
           (look::look_of(a) == look::Look::classic) != (look::look_of(b) == look::Look::classic)) ||
          a.bloom != b.bloom || a.far_land != b.far_land || a.player_model != b.player_model ||
-         a.weapon_models != b.weapon_models || a.item_models != b.item_models ||
+         a.own_things != b.own_things || a.item_models != b.item_models ||
          // A 46 map's light is made grey as its materials are read (r_colored_lights).
          (by_materials && look::lights_coloured(a, ge::brush::Family::v46) !=
                               look::lights_coloured(b, ge::brush::Family::v46)) ||
          // Its lamps' colours are read with its materials (r_living).
-         (by_materials && (a.living > 0.5) != (b.living > 0.5)) ||
+         (by_materials && a.living != b.living) ||
          // A 46 map's flames are paced when its materials are read (r_fire_speed).
          (by_materials && a.q3fx.flame_pace != b.q3fx.flame_pace) ||
          // And its teleporters' fields marked as the map is read (r_teleports).

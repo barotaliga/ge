@@ -13,7 +13,6 @@
 
 #include <iterator>
 #include <span>
-#include <utility>
 
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
@@ -380,21 +379,5 @@ std::string_view q3_flight_hum() { return kFlight; }
 std::string_view q3_wind_down() { return kWindDown; }
 
 std::span<const std::string_view> q3_hums() { return kEveryHum; }
-
-namespace {
-
-// The effects' sounds not yet taken, by thread: a reader on another thread (a server's hot spot
-// worker) draws nothing and takes none of the window's.
-constexpr size_t kEffectSoundsKept = 16;
-thread_local std::vector<Q3EffectSound> effect_sounds;
-
-}  // namespace
-
-void q3_effect_sound(const Q3EffectSound& sound) {
-  if (effect_sounds.size() >= kEffectSoundsKept) effect_sounds.erase(effect_sounds.begin());
-  effect_sounds.push_back(sound);
-}
-
-std::vector<Q3EffectSound> q3_take_effect_sounds() { return std::exchange(effect_sounds, {}); }
 
 }  // namespace shooters_edge::client

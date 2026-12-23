@@ -23,7 +23,7 @@ and the beds a genre shares go in that plugin's `app/` half (`plugins` skill).
 | `rack.hpp` | A bed's layers: built on the first `rack_apply`, steered every frame |
 | `pcm.hpp` | `Pcm` (mono samples at their own rate, the loop) and `read_wav` (8/16-bit PCM, float, extensible, the loop from `smpl`, `cue ` + `ltxt`, or `cue ` alone) |
 | `synth.hpp` (`sample`) | Sampled voices: a `Pcm` read in 32.32 fixed point with Catmull-Rom interpolation, pitched, looped (`Loop::file`, `once`, `whole`), steered (`sample_set`), stopped with a fade (`sample_stop`), `kMaxSamples` at once, the quietest stolen; `sample_live` from the producer |
-| `channels.hpp` | Sounds in a world: `hear` (gain falling linearly with distance, pan off the listener's right) and `Channels` (an entity's channel replaces, channel 0 stacks, the limit steals the quietest, the inaudible never start, the listener's own centred, `move` and `update` once a frame) |
+| `channels.hpp` | Sounds in a world: `hear` (gain falling linearly with distance, pan off the listener's right) and `Channels` (an entity's channel replaces, channel 0 stacks, the limit steals the quietest, the inaudible never start, the listener's own centred, `move` and `update` once a frame; `level` sets a sounding slot's loudness) |
 | `meter.hpp`, `wav.hpp` | A buffer's level, peak, octave bands, centroid, onset, length and balance; its WAV bytes |
 | `fft.hpp`, `resample.hpp` | Offline analysis: a radix-2 transform, the short-time spectrum (sqrt-Hann, overlap-add inverse); a Kaiser-windowed sinc resampler. Never on the audio thread (they allocate) |
 | `engine/platform/audio.hpp` | The device: `open_audio` pulls the synth on SDL's audio thread; `open_audio_in` and `read_audio_in` the microphone |

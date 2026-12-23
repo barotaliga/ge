@@ -83,8 +83,6 @@ void miss_flags(Q3Game& g) {
 }
 
 // The line the log draws between two matches.
-constexpr std::string_view kLogRule =
-    "------------------------------------------------------------";
 
 void clear_match(Q3Game& g, bool restart) {
   g.level = {};
@@ -195,8 +193,8 @@ void q3_game_start(Q3Game& g, std::string_view entities, const Q3Collide& map, i
   g.rand.seed = static_cast<int32_t>(seed);
   Q3Level& level = g.level;
   level.time = level.start_time = time;
-  q3_log(g, kLogRule);
-  q3_log(g, "InitGame: " + g.set.server_info);
+  q3_log(g, gc::kLogRule);
+  q3_log(g, gc::log_begins(g.set.server_info));
   // A single-player match keeps no log, whatever the host does.
   if (!g.set.keeps_log || g.set.game_type == gc::kQ3GameSinglePlayer)
     q3_print(g, "Not logging to disk.\n");
@@ -233,8 +231,8 @@ void q3_store_sessions(Q3Game& g) {
 void q3_game_end(Q3Game& g) {
   if (g.module) return q3_mod_end(g, g.level.restarted);
   q3_print(g, "==== ShutdownGame ====\n");
-  q3_log(g, "ShutdownGame:");
-  q3_log(g, kLogRule);
+  q3_log(g, gc::log_ends());
+  q3_log(g, gc::kLogRule);
   q3_store_sessions(g);
 }
 

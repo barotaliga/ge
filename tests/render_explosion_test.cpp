@@ -92,6 +92,21 @@ TEST(a_rocket_and_a_grenade_differ_where_they_should) {
   CHECK_BITS(r::fireball_at(c, 1).smoke, r::fireball_at(d, 1).smoke);
 }
 
+TEST(a_plasma_burst_glows_in_its_own_colour_and_throws_nothing) {
+  const r::BlastLook& plasma = *r::blast_look_by_id("explosion.plasma");
+  r::Blast green = ground_blast(0, 0, 4), hot = green;
+  green.look = &plasma;
+  r::BlastLook plain = plasma;
+  for (float& c : plain.fire_rgb) c = 0;
+  hot.look = &plain;
+  const r::Flash g = r::flash_at(green, 0.05), h = r::flash_at(hot, 0.05);
+  CHECK(g.colour[1] > 4 * g.colour[0] && g.colour[1] > 4 * g.colour[2]);
+  CHECK(h.colour[0] > h.colour[1]);
+  // Only the colour is its own: as bright as the heat it stands for.
+  CHECK_BITS(g.candela, h.candela);
+  CHECK(r::blast_births_max(plasma, 1) == 0);
+}
+
 TEST(a_fireball_swells_rises_cools_and_turns_to_smoke) {
   const r::Blast b = ground_blast(0, 0, 3);
   const r::Fireball before = r::fireball_at(b, -0.01);
@@ -338,16 +353,16 @@ TEST(the_rectangles_the_fire_is_laid_in_never_overlap) {
   CHECK(n == 1 && got[0].x1 == 40 && got[0].y1 == 40);
 }
 
-TEST(at_half_size_the_fire_lands_alike_and_only_in_its_rectangle) {
+TEST(marched_coarse_the_fire_lands_alike_and_only_in_its_rectangle) {
   auto device = ge::test::test_device();
   if (!device) return;
   ge::gpu::Device& d = *device;
   Scene full, half;
-  make_scene(d, full);
-  r::ExplosionSettings halved;
-  halved.half_from = kW;
-  make_scene(d, half, halved);
-  CHECK(!full.explosions.halved && half.explosions.halved);
+  make_scene(d, full, {.coarse_from = {0, 0, 0}});
+  make_scene(d, half, {.coarse_from = {kW, 0, 0}});
+  CHECK(full.explosions.coarse == 1 && half.explosions.coarse == 2);
+  CHECK(r::march_block({}, 1280) == 2 && r::march_block({}, 2560) == 3);
+  CHECK(r::march_block({}, 3840) == 4);
   const ge::gpu::Target out = ge::gpu::create_target(d, "test.final", kW, kH);
   const std::vector<r::Blast> one = {ground_blast(256, 112, 5)};
   const ge::gpu::Image bare = frame(d, half, out, {}, 0.1);

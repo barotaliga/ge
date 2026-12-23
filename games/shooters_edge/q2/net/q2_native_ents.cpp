@@ -331,9 +331,21 @@ bool q2_native_ents_splice(Q2NativeEntsClient& e, sv::Q2Wire& wire, std::vector<
   }
   // The entries: a remove for what left, each shown entity's delta from what the reader holds,
   // and a new one whole (every field, so its baseline, which this end does not keep, is beside
-  // the point; its old origin its own place).
+  // the point; its old origin its own place). A protocol 34 block holds 1400 bytes, for its reader
+  // and its recording's, and a crowd coming into view at once is more than that: an entity with no
+  // room left stays as the reader has it and takes its turn in the next frame, as the classic
+  // server's own list does. The entities that left always go, so their bytes are kept aside.
   std::vector<uint8_t> entries;
   const sv::Q2EntityState zero;
+  size_t room = ~size_t{0};
+  if (wire.opt.protocol == 34) {
+    constexpr size_t kRemoveBytes = 4, kMost = size_t(sv::kQ2MaxBlock);
+    size_t aside = block.size();
+    for (size_t n = 1; have_base && n < static_cast<size_t>(kRows); n++)
+      if (base_kept.entities[n].present && !out.entities[n].present) aside += kRemoveBytes;
+    room = kMost - std::min(aside, kMost);
+  }
+  std::vector<uint8_t> entry;
   for (int n = 1; n < kRows; n++) {
     sv::Q2EntityState& s = out.entities[static_cast<size_t>(n)];
     const sv::Q2EntityState& was = have_base ? base_kept.entities[static_cast<size_t>(n)] : zero;
@@ -356,7 +368,17 @@ bool q2_native_ents_splice(Q2NativeEntsClient& e, sv::Q2Wire& wire, std::vector<
     }
     const bool player = n <= ge::shooter::kMaxClients;
     const uint64_t f = sv::q2_entity_flags_ext(base, s, n, fresh || player, level);
-    if ((f & ~uint64_t{kNumberShort}) != 0) sv::q2_write_entity_ext(entries, f, n, base, s, level);
+    if ((f & ~uint64_t{kNumberShort}) == 0) continue;
+    entry.clear();
+    sv::q2_write_entity_ext(entry, f, n, base, s, level);
+    if (entry.size() > room) {
+      s = was;
+      s.event = 0;
+      e.held++;
+      continue;
+    }
+    room -= entry.size();
+    entries.insert(entries.end(), entry.begin(), entry.end());
   }
   // In before the list's end (its last two bytes, the end entry).
   block.insert(block.begin() + static_cast<std::ptrdiff_t>(frame_end - 2), entries.begin(),

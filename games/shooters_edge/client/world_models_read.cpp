@@ -42,7 +42,6 @@
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/models.hpp"
 #include "shooters_edge/classic/enhance/replace.hpp"
-#include "shooters_edge/classic/enhance/shells.hpp"
 #include "shooters_edge/classic/figure_parts.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
@@ -508,12 +507,6 @@ void finish_cache_skins(SkinsAhead& a) {
 
 }  // namespace
 
-int made_case(std::string_view name) {
-  for (int k = 0; k < ge::classic::kCasings; ++k)
-    if (name == kEffectModels[size_t(EffectModel::case_hull) + size_t(k)]) return k;
-  return -1;
-}
-
 ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette,
                        const br::Map& map, const ModelLoad& load, const GameAdapter& game) {
   ModelsRead m = start_models(files, palette, load, game);
@@ -526,7 +519,10 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
   ModelsRead m;
   m.alias_pitch_up = !game.pitch_down;
   m.skin_fullbrights = game.game == nullptr || game.game->skin_fullbrights;
-  if (game.game != nullptr) m.map_flares = game.game->map_flares;
+  if (game.game != nullptr) {
+    m.map_flares = game.game->map_flares;
+    m.glow_lamps = game.game->glow_lamps;
+  }
   const std::string_view own_player = game.game != nullptr ? game.game->player_model : kPlayerModel;
   std::vector<gr::MorphModel>& morphs = m.morphs;
   std::vector<CacheSkins> cache_skins;  // asked of the cache together, after the list
@@ -596,7 +592,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
     out.form = ModelForm::morph;
     return ge::classic::own_figure_model(*load.own_figure, path, open, out.morph, &wears);
   };
-  // Our own weapons and boxes (r_weapon_models) the same way, before the figure's: what a player
+  // Our own weapons and boxes (cr_items se) the same way, before the figure's: what a player
   // carries goes into the hands of the figure drawn for him, ours or the game's.
   uint32_t weapon_picture = ModelKind::kNone;
   const auto own_weapon = [&](const std::string& path, OpenedModel& out) {
@@ -657,9 +653,6 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
         kept = it->second.get();
     if (kept != nullptr || from_own) {
       // Read at the level's start or an earlier growth of the list, or our own figure's.
-    } else if (const int made = own ? made_case(name) : -1; made >= 0) {  // the spent cases
-      read_now.form = ModelForm::morph;
-      read_now.morph = ge::classic::casing_model(static_cast<ge::classic::Casing>(made), palette);
     } else if (std::optional<ge::classic::ShotGlow> glow =
                    ge::classic::names_material(name) ? shot_glow(name) : std::nullopt) {
       // Another game's shot drawn as its glow, added facing the eye (Quake III Arena's plasma).
@@ -973,7 +966,7 @@ void finish_models(ModelsRead& m, const br::Map& map) {
   if (!m.skin_fullbrights) plain_game_skins(morphs);
   m.glow_disc = uint32_t(frames.size());  // gl_flashblend's disc, whatever the map holds
   frames.push_back(gr::glow_disc_frame(kGlowDiscPx));
-  if (!map.flares.empty()) {  // the map's own flares (46's), drawn under r_flares
+  if (!map.flares.empty() || m.glow_lamps.any()) {  // the lamps' glow (r_lamp_glows, r_flares)
     m.map_flare = uint32_t(frames.size());
     frames.push_back(gr::flare_frame(kFlarePx));
     m.lamp_flares = ge::brush::lamp_flares(map.flares);

@@ -271,4 +271,10 @@ void ServerBrowser::State::say(std::string_view line) {
 
 OwnKnobs& ServerBrowser::own() { return st_->own; }
 
+const std::vector<GameFilter>& ServerBrowser::filters() const { return st_->marks.filters; }
+
+std::string ServerBrowser::filter_words(int index) const {
+  return st_->marks.words(index, st_->con);
+}
+
 }  // namespace ge::browser

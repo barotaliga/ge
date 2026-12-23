@@ -68,8 +68,8 @@ bool net_settings(const gs::ServerConfig& c, const std::string& base, Q2NetConfi
       !endpoint_number(c, "sv_locked", 1, locked, error) ||
       !endpoint_number(c, "sv_vipslots", 32, cfg.vip_slots, error))
     return false;
-  int idle = 0, partial = 0;
-  if (!endpoint_number(c, "sv_idlekick_time", 86400, idle, error) ||
+  int partial = 0;
+  if (!gs::idle_settings(c, cfg.idle, error) || !gs::talk_settings(c, cfg.talk_debt, error) ||
       !endpoint_number(c, "sv_partialnames", 1, partial, error) ||
       !endpoint_number(c, "sv_packetdup", 8, cfg.packetdup_most, error) ||
       !endpoint_number(c, "sv_maxmsglen", 4086, cfg.net_maxmsglen, error))
@@ -156,7 +156,6 @@ bool net_settings(const gs::ServerConfig& c, const std::string& base, Q2NetConfi
     return false;
   cfg.wire.prioritize = priority != 0;
   cfg.cut_to_view = novis == 0;
-  cfg.idle_time = idle;
   if (!gs::skew_settings(c, cfg.skew, error) || !gs::name_settings(c, cfg.names, error) ||
       !gs::limit_settings(c, cfg.rcon_rate, cfg.password_rate, error) ||
       !gs::status_settings(c, cfg.status, error))
@@ -215,6 +214,25 @@ void mvd_limits(const Q2NetConfig& cfg, Q2MvdConfig& mvd) {
   mvd.ghost = cfg.ghost_time > 0 ? cfg.ghost_time : 6;
 }
 
+// `sv_matchlog` and `sv_matchlog_sync` taken: the file named, and the rules told to keep the lines.
+bool match_log_take(Game& g, const gs::ServerConfig& c, std::string& error) {
+  if (!ge::classic::match_log_settings(c, g.match_log, error)) return false;
+  g.match_log.folder = g.files.folder;
+  if (sv::Q2Server* sq = sv::q2_of(g.rules); sq != nullptr)
+    sq->match_log.on = !g.match_log.name.empty();
+  return true;
+}
+
+// Once a frame: what the rules told goes to the file.
+void match_log_frame(Game& g) {
+  sv::Q2Server* sq = sv::q2_of(g.rules);
+  if (sq == nullptr) return;
+  std::vector<std::string>& said = g.net ? g.net->log : g.said;
+  ge::gen3::keep_match_log(g.match_log, sq, sq->match_log.text, said);
+  sq->match_log.text.clear();  // the rules outlive a map: what is written is let go
+  g.match_log.at = 0;
+}
+
 // The settings moved while the server runs. What the start alone can take (how it listens, who
 // tells whom of it) stays, and a changed one is said.
 bool configured(void* g, const gs::ServerConfig& c, std::string& error) {
@@ -222,6 +240,7 @@ bool configured(void* g, const gs::ServerConfig& c, std::string& error) {
   Q2NetConfig next = game.net ? game.net->cfg : game.cfg;
   Q2RelayConfig relay = game.relay.cfg;
   if (!net_settings(c, game.base, next, relay, error)) return false;
+  if (!match_log_take(game, c, error)) return false;
   const Q2NetConfig& now = game.net ? game.net->cfg : game.cfg;
   next.native = now.native;
   next.native_only = now.native_only;

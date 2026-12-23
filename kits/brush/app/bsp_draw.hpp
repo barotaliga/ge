@@ -411,6 +411,11 @@ struct Options {
   // mirror and the room probe, which never see it, show `sky_colour` where it would be, not the
   // engine's own sky.
   bool sky_played = false;
+  // The sky stands behind everything the map's visibility lets through: a wall past a sky face is
+  // seen in front of the sky, as a game that drew its sky last showed it (Quake II; Quake's own sky
+  // faces hide what is behind them). The frame's own view alone, under `cull` and `pvs`: with no
+  // visibility to go by, rooms far past the sky would show. Either mode.
+  bool sky_behind = false;
   // The sun's map drawn for the area fog's light (bsp_fog.hpp) even with the lightmaps' light.
   bool fog_sun = false;
   // The frame has no fog in its air (`air_is_clear` of its block), so the solid faces are drawn
@@ -549,7 +554,9 @@ struct GpuBsp {
   // The moving casters under the sun: an orthographic map of them alone round the eye, a tile of
   // their atlas (info.z 1 when drawn this frame).
   GpuJob sun_caster;
-  // The map's sky box (Scene::sky_box): on (1), a face's texel in the atlas's uv (its inset).
+  // The map's sky box (Scene::sky_box): on (1), half a texel of a face (its inset), bits (1 its
+  // faces in the palette read, 2 the sky behind all else: Options::sky_behind), the reflections'
+  // strength.
   float sky_box[4];
   // How opaque each liquid is: water, slime, lava, a teleporter's face (Options::liquid_alpha).
   float liquid_alpha[4];
@@ -615,6 +622,13 @@ struct GpuBsp {
   // w, a bit a light: those in a pool's water; those that reach one's.
   float figure_corner[4], figure_per_m[4];
 };
+
+// THE LIGHT ON A FACE AS THE LOOK SHOWS IT, for what is lit beside the faces and must match them (a
+// hit's dust, a trail's smoke, a spent case): `e` the light there in the lightmaps' units (a luxel
+// of 128 a 1), `albedo` the thing's own colour (linear). `out` times `albedo` times the frame's
+// white_luminance() is what bsp.wgsl's `lit_face` writes for a face of that colour in that light:
+// the options' brightness, and under `painted_light` the light multiplied in the display's values.
+void face_light(const Options& o, const float albedo[3], const float e[3], float out[3]);
 
 struct BspDraw;
 // One of the world's pipelines: its label, the shader's entries it is compiled from, the look it
@@ -889,6 +903,7 @@ struct BspDraw {
   uint32_t p_ortho = 0, p_ortho_sky = 0, p_ortho_shut = 0;  // an orthographic map's three steps
   // This frame's (prepare_bsp).
   GpuBsp staged{};
+  bool sky_rect_found = false;  // `staged.sky` looked up for this scene
   std::vector<GpuLight> frame_lights;
   std::vector<uint8_t> frame_steady;    // by frame light: 1 the map's, 0 the moment's
   std::vector<float> frame_fade;        // by frame light: its share shown (its cube's fade)

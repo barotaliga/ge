@@ -24,7 +24,8 @@ namespace g3 = ge::gen3;
 
 constexpr size_t kMostPoints = 4096;
 constexpr uint32_t kFlats = 192;  // rings and streaks on a frame
-constexpr uint32_t kFlatFaces[6] = {0, 1, 2, 0, 2, 3};
+// The corners go round clockwise seen from above; a front face is the other way about.
+constexpr uint32_t kFlatFaces[6] = {0, 2, 1, 0, 3, 2};
 constexpr float kFlatSt[4][2] = {{0, 0}, {0, 1}, {1, 1}, {1, 0}};
 
 constexpr std::array<std::string_view, kRtcwMarkKinds> kMarkPictures = {"gfx/damage/bullet_mrk",
@@ -54,6 +55,7 @@ void put_flat(const g3::MeshList::Open& open, const float (&corners)[4][3],
     std::copy_n(corners[v], 3, to.pos);
     std::copy_n(faces, 3, to.nrm);
     std::copy_n(kFlatSt[v], 2, to.st);
+    std::fill_n(to.rgba, 4, uint8_t{255});
   }
   std::copy_n(kFlatFaces, 6, open.indices.begin());
 }
@@ -159,12 +161,12 @@ void RtcwHitsDrawn::step(const RtcwScene& scene, const ge::brush::Map& map,
   step_rtcw_hits(hits_, trails, scene.hits, world, now, dice);
   step_rtcw_wrecks(hits_, trails, scene.wrecks, now, dice);
   for (const RtcwMarkAsked& asked : hits_.marks) press(asked, map, now);
-  for (const RtcwEffectSound& heard : hits_.sounds) rtcw_effects_told().hear(heard);
+  for (const RtcwEffectSound& heard : hits_.sounds) rtcw_say(heard);
   if (hits_.struck > 0) {
     const RtcwHead& head = scene.head;
-    rtcw_effects_told().hear({.name = "sound/world/debris_hit.wav",
-                              .at = {head.least[0], head.least[1], head.least[2]},
-                              .entity = head.entity});
+    rtcw_say(RtcwEffectSound{.name = "sound/world/debris_hit.wav",
+                             .at = {head.least[0], head.least[1], head.least[2]},
+                             .entity = head.entity});
     for (int32_t n = 0; n < hits_.struck; ++n)
       rtcw_effects_told().hurt(
           {.whom = head.entity, .by = gc::kRtcwEntityWorld, .what = RtcwEffectBlow::kStone});

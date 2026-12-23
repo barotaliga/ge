@@ -7,9 +7,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 
 #include "check.hpp"
+#include "gen3/app/model_meshes.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_hits.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;
@@ -99,4 +102,22 @@ TEST(a_wader_has_a_ripple_where_the_water_ends) {
   CHECK(!cl::ripple_rtcw_body({1, 2, 24}, pool));
   surface = -5;
   CHECK(!cl::ripple_rtcw_body({1, 2, 24}, pool));
+}
+
+// The water's materials take their colour and how much they cover from the corners.
+TEST(what_lies_on_the_water_is_white_and_opaque_and_seen_from_above) {
+  ge::gen3::MeshList list;
+  const ge::gen3::MeshList::Open open = list.add({}, 4, 6);
+  cl::put_rtcw_flat(open, {1, 2, 10}, cl::kRtcwRippleHalf);
+  for (const auto& v : open.vertices) {
+    CHECK(near(std::abs(v.pos[0] - 1), 32) && near(std::abs(v.pos[1] - 2), 32));
+    CHECK(near(v.pos[2], 10));
+    for (const uint8_t channel : v.rgba) CHECK(channel == 255);
+  }
+  for (size_t n = 0; n < open.indices.size(); n += 3) {
+    const auto& a = open.vertices[open.indices[n]].pos;
+    const auto& b = open.vertices[open.indices[n + 1]].pos;
+    const auto& c = open.vertices[open.indices[n + 2]].pos;
+    CHECK((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0);
+  }
 }

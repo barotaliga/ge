@@ -28,7 +28,6 @@
 #include "console/ruleset.hpp"
 #include "core/math.hpp"
 #include "core/num_text.hpp"
-#include "detail/debris.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
 #include "lab/chart.hpp"
@@ -42,6 +41,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/lamp_glows_cvar.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/classicenhance/pipeline.hpp"
 #include "shooters_edge/classicenhance/texture.hpp"
@@ -311,6 +311,12 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   // Quake II by default), so `--map` may name one of its maps, played here with this game's items.
   cl::RemixFiles remix;
   std::unique_ptr<cl::LoadedMap> map;
+  // `--remix-items=se` (`cr_items se`): our own weapons, ammunition, armour and health, with their
+  // own numbers in the rules; needs no `--remix`.
+  if (lab.arg("remix-items") == ge::classic::kOwnThings) {
+    remix.ours = shooters_edge::profiles::own_remix("q1");
+    lo.arsenal = cl::worn_lines(remix, lo.arsenal);
+  }
   if (const std::string& other = lab.arg("remix"); !other.empty() && folder != "fixture") {
     const size_t cut = folder.find_last_of('/');
     cl::RemixState state;
@@ -380,8 +386,10 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     shooters_edge::menu::add_quality(con[k]);  // `--cvars="r_quality 5"`: a level of the preset
     // `--cvars="r_showtris 1"`: the map's debugging views (r_novis, r_nocull, r_drawworld)
     shooters_edge::client::add_map_cheats(con[k].cvars(), looks[k].q3fx);
+    ge::classic::add_lamp_glows_cvar(con[k].cvars(), looks[k].lamp_glows);
     con[k].cvars().set("sv_cheats", "1", ge::console::Source::code);  // the lab's own server
     if (remix.figure != nullptr) looks[k].all_figures = remix.figure->folder;
+    looks[k].own_things = remix.ours != nullptr;
   }
   const std::string before = lab.arg("before");
   // `--light-match` holds the modern look to the game as it first looked (r_quality 0: the
@@ -447,10 +455,9 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         cl::load_worn_held(draw_game, remix, library.empty() ? remix.files : files, {}, weapons);
     if (library.empty()) std::swap(files, remix.files);
     if (!held.hand.at_eye) lab.note("no weapon is drawn: the game's held weapons did not load");
-    // `--cvars="r_weapon_models forge"`: ours in the hand, on both sides (own_held.hpp).
+    // `--remix-items=se`: ours in the hand (own_held.hpp).
     const std::string ours[] = {lab.arg("models")};
-    cl::held_for_world(own_held, looks[1].weapon_models, draw_game, remix.wears_items(), ours,
-                       weapons);
+    cl::held_for_world(own_held, looks[1].own_things, draw_game, ours, weapons);
     if (!own_held.models.empty()) {
       weapons = own_held.models;
       held.hand.at_eye = false;
@@ -895,12 +902,13 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         if (fire_film > 0 && in_hand) {  // the hand's lit flash, fire and cases, as the game's
           cl::hand_fx(fx_state, held_fire, hand, looks[1].muzzle_flash == 1, t, t, fx);
         }
-        if (fire_film > 0)
-          cases_most = std::max(cases_most, ge::detail::debris_count(fx_state.cases.pool));
+        if (fire_film > 0) cases_most = std::max(cases_most, fx_state.cases.about.size());
         // --fire-film: the shot in the enhanced look, a frame every other host frame (1/38 s):
-        // the flash, the kick, a spent case thrown out and landing. The odd ones: the muzzle's fire
-        // lives a frame or two and has no size yet on the shot's own.
-        if (i < fire_film && i % 2 == 1) {
+        // the flash, the kick, a spent case thrown out and landing. The odd ones are kept: the
+        // muzzle's fire lives a frame or two and has no size yet on the shot's own. Every host
+        // frame is drawn, kept or not: a hit is in its own frame alone, and the drawer must be
+        // shown it to leave its mark.
+        if (i < fire_film) {
           ge::render::FrameView on = cl::frame_view(l, shown, 0, t, 0);
           on.shift_y = 0;
           // `--watch=<units>`: the camera held where the film's first frame stood, raised this
@@ -915,20 +923,27 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
             on.time_s = time_s;
           }
           const auto drawn_from = std::chrono::steady_clock::now();
-          cl::draw_world(*device, *world[1], on, fx, in_hand && hand.drawn ? &hand : nullptr, 0.026,
+          cl::draw_world(*device, *world[1], on, fx, in_hand && hand.drawn ? &hand : nullptr, 0.013,
                          {}, out.view);
-          const ge::gpu::Image fi = ge::gpu::read_now(*device, out);
-          // The frame's cost, drawn and read back, over the film's second half (its wakes grown).
-          if (i >= fire_film / 2) {
-            film_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() -
-                                                                 drawn_from)
-                           .count();
-            ++film_frames;
+          if (i % 2 == 1) {
+            const ge::gpu::Image fi = ge::gpu::read_now(*device, out);
+            // The frame's cost, drawn and read back, over the film's second half (its wakes grown).
+            if (i >= fire_film / 2) {
+              film_ms += std::chrono::duration<double, std::milli>(
+                             std::chrono::steady_clock::now() - drawn_from)
+                             .count();
+              ++film_frames;
+            }
+            const gl::Picture whole{static_cast<int>(fi.width), static_cast<int>(fi.height),
+                                    fi.rgba};
+            if (lab.arg_num("fire-frames") != 0) {
+              const std::string n = std::to_string(1000 + shot_film.size()).substr(1);
+              lab.attach("shot-" + std::to_string(v) + "-" + n + ".png", gl::encode_png(whole),
+                         gl::Det::measured);
+            }
+            shot_film.push_back(gl::shrink(whole, static_cast<int>(lab.arg_num("film-width"))));
+            shot_names.push_back(ge::core::num::to_fixed(i * 0.013, 2) + " S");
           }
-          shot_film.push_back(gl::shrink(
-              gl::Picture{static_cast<int>(fi.width), static_cast<int>(fi.height), fi.rgba},
-              static_cast<int>(lab.arg_num("film-width"))));
-          shot_names.push_back(ge::core::num::to_fixed(i * 0.013, 2) + " S");
         }
         // --fire-after frames on (the default: the smoke settled, the gibs down).
         if (i == fire + static_cast<int>(lab.arg_num("fire-after"))) shoot("-fired");

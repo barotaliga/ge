@@ -105,6 +105,16 @@ struct CloudKey {
 inline constexpr int kCloudKeys = 3;
 // How long a key takes to make, and to take over from the one before it, s of the view's clock.
 inline constexpr double kKeySeconds = 3.0;
+// THE SKY OUT OF VIEW. A game draws no cloud while no sky shows, so the clock may step seconds
+// between two calls. The keys that stand are carried over the gap while the newest is at most
+// kKeyLasts old, and the next one is made at the frame's own pace, as if a gap were a frame of
+// kFrameMost, s: a whole key at once is tens of milliseconds on a fast GPU, a hitch each time the
+// sky came back into view.
+inline constexpr double kKeyLasts = 60.0;
+inline constexpr double kFrameMost = 0.25;
+// `encode_clouds_ahead` makes a key once the newest is this old, s, over this many frames.
+inline constexpr double kKeyRenew = 30.0;
+inline constexpr uint32_t kAheadFrames = 96;
 // How near a layer (m over or under it) the eye is in it: marched straight, not from its dome.
 inline constexpr double kInsideMargin = 60;
 struct CloudKeys {
@@ -139,7 +149,11 @@ struct CloudPass {
   wgpu::TextureView lit_view;
   CloudKeys keys;
   uint32_t p_shapes = 0, p_shapes_mip = 0, p_map = 0, p_march = 0;
-  uint32_t p_lit = 0, p_draw = 0, p_inside = 0;
+  // The lit cloud of every direction over the horizon, kCloudSeenSide a side
+  // (`encode_clouds_seen`).
+  wgpu::Texture seen;
+  wgpu::TextureView seen_view;
+  uint32_t p_lit = 0, p_draw = 0, p_inside = 0, p_seen = 0;
 };
 // The domes' texels a side for a frame `height` pixels high at the quality's share of the steps.
 uint32_t dome_size(uint32_t height, double steps);
@@ -154,5 +168,20 @@ void bind_cloud_targets(gpu::Device& device, CloudPass& clouds, const FrameTarge
 void encode_clouds(CloudPass& clouds, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                    wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                    const wgpu::BindGroup& frame, const FrameView& view, const FrameUniforms& block);
+// The same for a frame that shows no cloud, in a level that has a sky: the shapes, and a key kept
+// at most kKeyRenew old, a slice of it a frame ("clouds.ahead", no pass when nothing is due), so
+// the frame the sky comes into view has its domes. Call one of the two a frame.
+void encode_clouds_ahead(CloudPass& clouds, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                         wgpu::CommandEncoder& encoder, const wgpu::BindGroup& frame,
+                         const FrameView& view, const FrameUniforms& block);
+// THE CLOUD FOR WHAT MIRRORS THE SKY ("clouds.seen"): the cloud `encode_clouds` just drew, lit, on
+// a small square of every direction over the horizon, copied into the sky's light buffer
+// (`Sky::light`), where wgsl/clouded_sky.wgsl reads it. A game that draws water calls it every such
+// frame, after `encode_clouds` and before `encode_water`; one that never does has water mirroring
+// the sky's model without its cloud. A frame that shows water but no sky calls `encode_clouds` too,
+// not `encode_clouds_ahead`: the mirror shows what the keys drew. `view` with no layer: none.
+void encode_clouds_seen(CloudPass& clouds, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                        wgpu::CommandEncoder& encoder, const wgpu::BindGroup& frame,
+                        const FrameView& view, const wgpu::Buffer& sky_light);
 
 }  // namespace ge::render

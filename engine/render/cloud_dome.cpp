@@ -3,7 +3,8 @@
 //
 // ge:summary The cloud's domes: keys planned, marched a band of rows a frame, and drawn
 // ge:keywords render clouds cloud-dome key-frames encode_clouds create_clouds bind_cloud_targets
-// ge:keywords spread-over-frames reprojection cloud-shapes column-map plan_domes dome-size
+// ge:keywords encode_clouds_ahead sky-out-of-view spread-over-frames reprojection cloud-shapes
+// ge:keywords column-map plan_domes dome-size
 // ge:skill render
 // ge:test tests/render_clouds_test.cpp
 #include <algorithm>
@@ -18,6 +19,7 @@
 #include "render/cloud_shapes.wgsl.hpp"
 #include "render/clouds.hpp"
 #include "render/clouds.wgsl.hpp"
+#include "render/sky.hpp"
 
 namespace ge::render {
 
@@ -132,6 +134,16 @@ bool another_sky(const CloudKey& k, const CloudKey& now) {
     if ((k.eye[1] > a.top_m) != (now.eye[1] > b.top_m)) return true;
   }
   return false;
+}
+
+// Whether `k`, kept through a gap in which no cloud was drawn, is too old to be shown again: the
+// clock, or the light, is past what a fade to the next key hides.
+bool spent(const CloudKey& k, const CloudKey& now, double lasts) {
+  constexpr double kLightTurnCos = 0.9994;  // two degrees
+  const double turn =
+      k.light[0] * now.light[0] + k.light[1] * now.light[1] + k.light[2] * now.light[2];
+  return another_sky(k, now) || now.time_s < k.time_s || now.time_s - k.time_s > lasts ||
+         k.moon != now.moon || turn < kLightTurnCos;
 }
 
 wgpu::Buffer uniform_of(gpu::Device& d, std::string_view label, uint64_t size) {
@@ -357,6 +369,9 @@ void create_clouds(gpu::Device& device, gpu::PipelineSet& pipelines, CloudPass& 
   fragment.entryPoint = "fs_lit";
   colour.blend = nullptr;
   c.p_lit = pipelines.add_render(device, desc);
+  desc.label = "clouds.seen";
+  fragment.entryPoint = "fs_seen";
+  c.p_seen = pipelines.add_render(device, desc);
 }
 
 void bind_cloud_targets(gpu::Device& device, CloudPass& c, const FrameTargets& targets) {
@@ -385,10 +400,12 @@ void encode_clouds(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorde
 
   const CloudKey now = key_of(view, block);
   CloudKeys& k = c.keys;
-  const double dt = std::max(now.time_s - k.last_s, 0.0);
+  const double gap = std::max(now.time_s - k.last_s, 0.0);
+  const double dt = std::min(gap, kFrameMost);
   const uint32_t rows = c.size / 8;
-  // Another sky, or a step of the clock as long as a key: the whole of it now.
-  const bool whole = another_sky(k.newer, now) || now.time_s < k.newer.time_s || dt >= kKeySeconds;
+  // Another sky, or a gap the last key does not serve after: the whole of it now.
+  const bool whole = another_sky(k.newer, now) || now.time_s < k.newer.time_s ||
+                     (gap >= kKeySeconds && spent(k.newer, now, kKeyLasts));
   k.last_s = now.time_s;
   k.owed = whole ? 0 : std::min(k.owed + dt / kKeySeconds * rows, static_cast<double>(rows));
   const auto due = static_cast<uint32_t>(k.owed);
@@ -403,7 +420,9 @@ void encode_clouds(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorde
       march_key(c, pipelines, pass, rows);
       end_key(c, now.time_s, true);
     } else {
-      if (!k.making.set || another_sky(k.making, now)) begin_key(c, pipelines, pass, now);
+      if (!k.making.set || another_sky(k.making, now) || now.time_s - k.making.time_s > kKeyLasts) {
+        begin_key(c, pipelines, pass, now);
+      }
       march_key(c, pipelines, pass, due);
       k.owed -= due;
       if (k.made >= rows) end_key(c, now.time_s, false);
@@ -465,6 +484,63 @@ void encode_clouds(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorde
             frame, c.lit_group);
   draw_over(rec, encoder, "clouds", targets.hdr_view, wgpu::LoadOp::Load,
             pipelines.render(c.p_draw), frame, c.draw_group);
+}
+
+void encode_clouds_ahead(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                         wgpu::CommandEncoder& encoder, const wgpu::BindGroup& frame,
+                         const FrameView& view, const FrameUniforms& block) {
+  const int count = std::clamp(view.clouds.count, 0, kCloudLayers);
+  CloudKeys& k = c.keys;
+  if (count <= 0) {
+    k = {};
+    return;
+  }
+  make_domes(c, dome_size(c.height, view.clouds.steps), static_cast<uint32_t>(count));
+  const CloudKey now = key_of(view, block);
+  k.last_s = now.time_s;
+  k.owed = 0;
+  if (k.making.set && spent(k.making, now, kKeyRenew)) k.making = {};
+  if (!k.making.set && c.shapes_made && !spent(k.newer, now, kKeyRenew)) return;
+  wgpu::ComputePassEncoder pass = rec.compute(encoder, "clouds.ahead");
+  if (!c.shapes_made) {
+    bake_shapes(c, pipelines, pass);  // a frame's work of its own
+  } else {
+    pass.SetBindGroup(0, frame);
+    if (!k.making.set) begin_key(c, pipelines, pass, now);
+    const uint32_t rows = c.size / 8;
+    march_key(c, pipelines, pass, (rows + kAheadFrames - 1) / kAheadFrames);
+    if (k.made >= rows) end_key(c, now.time_s, true);  // nobody sees the last one: no fade
+  }
+  ++rec.current().dispatches;
+  pass.End();
+}
+
+void encode_clouds_seen(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                        wgpu::CommandEncoder& encoder, const wgpu::BindGroup& frame,
+                        const FrameView& view, const wgpu::Buffer& sky_light) {
+  const bool some = view.clouds.count > 0 && c.lit_group;
+  const float side[4] = {some ? static_cast<float>(kCloudSeenSide) : 0.0f, 0, 0, 0};
+  c.device->queue.WriteBuffer(sky_light, kSkyLightBytes, side, sizeof side);
+  if (!some) {
+    rec.idle(encoder, "clouds.seen");
+    return;
+  }
+  if (!c.seen) {
+    c.seen = make_texture(*c.device, "clouds.seen", kCloudSeenSide, kCloudSeenSide, 1, kHdrFormat,
+                          wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::CopySrc);
+    c.seen_view = c.seen.CreateView();
+  }
+  draw_over(rec, encoder, "clouds.seen", c.seen_view, wgpu::LoadOp::Clear,
+            pipelines.render(c.p_seen), frame, c.lit_group);
+  wgpu::TexelCopyTextureInfo from{};
+  from.texture = c.seen;
+  wgpu::TexelCopyBufferInfo to{};
+  to.buffer = sky_light;
+  to.layout.offset = kCloudSeenAt;
+  to.layout.bytesPerRow = kCloudSeenSide * 8;
+  to.layout.rowsPerImage = kCloudSeenSide;
+  const wgpu::Extent3D extent{kCloudSeenSide, kCloudSeenSide, 1};
+  encoder.CopyTextureToBuffer(&from, &to, &extent);
 }
 
 }  // namespace ge::render

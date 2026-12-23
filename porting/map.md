@@ -158,6 +158,7 @@ the row when the file moves.
 | `games/shooters_edge/rtcw/client/rtcw_match_screen.cpp` | `rtcw/RTCW-MP/src/cgame/cg_draw.c`, `cg_consolecmds.c` | the crosshair's player, +scores, when scores are asked for |
 | `games/shooters_edge/rtcw/client/rtcw_match_window.cpp` | `rtcw/RTCW-MP/src/cgame/cg_consolecmds.c`, `cg_servercmds.c` | OpenLimboMenu mp_QuickMessage VoiceChat LimboMessage |
 | `games/shooters_edge/rtcw/client/rtcw_music.cpp` | `rtcw/RTCW-SP/src/client/snd_dma.c`, `cgame/cg_main.c`, `cg_servercmds.c` | S_StartBackgroundTrack S_FadeStreamingSound S_FadeAllSounds S_CheckForQueuedMusic CG_StartMusic CG_QueueMusic |
+| `games/shooters_edge/rtcw/client/rtcw_night.cpp` | `rtcw/RTCW-SP/src/renderer/tr_main.c`, `tr_light.c`, `cgame/cg_view.c` | RDF_SNOOPERVIEW: the fog and the figures' ambient |
 | `games/shooters_edge/rtcw/client/rtcw_own_hands.cpp` | `rtcw/RTCW-SP/src/client/cl_input.c`, `cgame/cg_main.c` | kbuttons and the weapon words; cg_autoswitch cg_zoom* cvars |
 | `games/shooters_edge/rtcw/client/rtcw_own_sounds.cpp` | `rtcw/RTCW-SP/src/cgame/cg_playerstate.c`, `cg_ents.c`, `RTCW-MP/src/cgame/cg_view.c` | the player's own pain, fuse, barrels; the time warnings of a match |
 | `games/shooters_edge/rtcw/client/rtcw_play_words.cpp` | `rtcw/RTCW-SP/src/server/sv_ccmds.c` | SV_Map_f SV_LoadGame_f SV_SaveGame's words, as lines for the window's server |
@@ -180,6 +181,8 @@ the row when the file moves.
 | `games/shooters_edge/rtcw/hud/rtcw_hud_file.cpp` | `rtcw/RTCW-SP/src/cgame/cg_newDraw.c`, `cg_main.c` | CG_LoadHudMenu CG_OwnerDraw, the HUD's menu files |
 | `games/shooters_edge/rtcw/hud/rtcw_hud_items.cpp` | `rtcw/RTCW-SP/src/cgame/cg_newDraw.c` | the owner-drawn HUD items, their values and conditions |
 | `games/shooters_edge/rtcw/hud/rtcw_hud_screen.cpp` | `rtcw/RTCW-SP/src/cgame/cg_draw.c` | crosshair, reticles, centre and objective prints, screen flashes |
+| `games/shooters_edge/rtcw/hud/rtcw_key_names.cpp` | `rtcw/RTCW-MP/src/client/cl_keys.c` | keynames_d keynames_f keynames_s keynames_i: which name a key has |
+| `games/shooters_edge/rtcw/hud/rtcw_language.cpp` | `rtcw/RTCW-MP/src/client/cl_main.c`, `src/cgame/cg_servercmds.c` | CL_InitTranslation CL_TranslateString CG_LocalizeServerCommand |
 | `games/shooters_edge/rtcw/hud/rtcw_match_board.cpp` | `rtcw/RTCW-MP/src/cgame/cg_scoreboard.c` | WM_DrawObjectives WM_ScoreboardOverlay WM_DrawClientScore |
 | `games/shooters_edge/rtcw/hud/rtcw_match_deaths.cpp` | `rtcw/RTCW-MP/src/cgame/cg_event.c` | CG_Obituary |
 | `games/shooters_edge/rtcw/hud/rtcw_match_hud.cpp` | `rtcw/RTCW-MP/src/cgame/cg_draw.c` | compass, team overlay, vote, warmup, limbo message, timers, chat, notify |
@@ -241,6 +244,7 @@ the row when the file moves.
 | `games/shooters_edge/rtcw/server/rtcw_game_fires.cpp` | `rtcw/RTCW-SP/src/cgame/cg_flamethrower.c`, `cg_weapons.c` | whom fire and lightning reach: CG_FlameDamage CG_Tesla |
 | `games/shooters_edge/rtcw/server/rtcw_game_hints.cpp` | `rtcw/RTCW-SP/src/game/g_main.c` | G_CheckForCursorHints G_canStealthStab CalcMuzzlePointForActivate |
 | `games/shooters_edge/rtcw/server/rtcw_game_mounted.cpp` | `rtcw/RTCW-SP/src/game/g_misc.c`, `g_cmds.c` | mg42_touch mg42_track mg42_think mg42_use mg42_die mg42_spawn SP_mg42 Fire_Lead clamp_playerbehindgun clamp_hweapontofirearc Cmd_Activate_f |
+| `games/shooters_edge/rtcw/server/rtcw_game_swaps.cpp` | `rtcw/RTCW-SP/src/game/g_utils.c` | AddRemap BuildShaderStateConfig G_UseTargets' shader part |
 | `games/shooters_edge/rtcw/server/rtcw_match_flames.cpp` | `rtcw/RTCW-MP/src/game/g_weapon.c`, `g_missile.c` | Weapon_FlamethrowerFire fire_flamechunk G_RunFlamechunk G_BurnMeGood |
 | `games/shooters_edge/rtcw/server/rtcw_match_mounted.cpp` | `rtcw/RTCW-MP/src/game/g_misc.c`, `g_cmds.c`, `g_weapon.c` | mg42_think mg42_fire mg42_die clamp_playerbehindgun, the repair of the pliers |
 | `games/shooters_edge/rtcw/server/rtcw_missile_path.cpp` | `rtcw/RTCW-SP/src/game/g_missile.c`, `g_weapon.c` | G_PredictMissile G_PredictBounceMissile G_BounceMissile G_RunMissile fire_grenade weapon_grenadelauncher_fire CalcMuzzlePoint |

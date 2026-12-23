@@ -239,6 +239,10 @@ struct Q2Wire {
   // effects and sounds before the whole frame is lost to a long reliable message.
   bool room_grows = false;
   size_t room = 0;
+  // Where each message of the reliable data the last frame wrote ends, so a caller can cut data
+  // longer than a packet between two of them (a whole server joining a new map at once names every
+  // player in one frame).
+  std::vector<size_t> reliable_ends;
   // THE NATIVE PROTOCOL's viewer (M18x, q2/net/q2_native_ents.hpp): its entities go on the node's
   // snapshots, so `q2_frame` writes the frame's list empty and leaves in `elsewhere` the numbers
   // the list would have shown (after the cut and the cap), its interest; `last` is kept as if

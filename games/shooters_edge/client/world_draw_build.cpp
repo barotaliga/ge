@@ -183,6 +183,31 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
       GE_ZONE("load.effects.explosions");
       gr::create_explosions(d, f.pipelines, f.explosions, f.layout);
     }
+    f.strikes_later = f.modern_later;  // made by the first frame with a hit
+    if (!f.strikes_later) {
+      GE_ZONE("load.effects.strikes");
+      gr::create_strikes(d, f.pipelines, f.strikes, f.layout);
+    }
+    f.strands_later = f.modern_later;  // made by the first frame with a trail
+    if (!f.strands_later) {
+      GE_ZONE("load.effects.strands");
+      gr::create_strands(d, f.pipelines, f.strands, f.layout);
+    }
+    f.cases_later = f.modern_later;  // made by the first case thrown
+    if (!f.cases_later) {
+      GE_ZONE("load.effects.casings");
+      gr::create_casings(d, f.pipelines, f.casings, f.layout, {.capacity = kCasesDrawn});
+    }
+    f.globes_later = f.modern_later;  // made by the first blast under water
+    if (!f.globes_later) {
+      GE_ZONE("load.effects.globes");
+      gr::create_globes(d, f.pipelines, f.globes, f.layout);
+    }
+    f.orbs_later = f.modern_later;  // made by the first frame with a ball of light
+    if (!f.orbs_later) {
+      GE_ZONE("load.effects.orbs");
+      gr::create_orbs(d, f.pipelines, f.orbs, f.layout);
+    }
     {
       // The marks' burns too (world_fx.hpp's marks, render/marks.hpp); their atlas is filled once
       // the bake thread has made it, or on the first frame with a burn.
@@ -224,12 +249,13 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     const bool pictured = read.materials && materials_read_classic(*read.materials);
     ba::set_bsp_trace(d, f.bsp, read.trace);          // r_raytrace's world, before the pipelines
     ba::set_bsp_pages(f.bsp, made.virtual_textures);  // r_virtual_textures, the same
+    ba::Options first = look::world_options(in, {}, made);
+    first.living = living_wanted(in, f.scene.map, made);
     ba::create_bsp(d, f.pipelines, f.bsp, f.scene, f.layout,
-                   pictured ? 0 : ba::looks_for(look::world_options(in, {}, made), f.scene));
+                   pictured ? 0 : ba::looks_for(first, f.scene));
     ba::free_uploaded(f.scene);
     f.living.lights = std::move(read.lights);
-    if (look::world_options(in, {}, made).living)
-      start_living(f.living, f.scene, living_look(f.scene.map.family, *f.picture));
+    if (first.living) start_living(f.living, f.scene, living_look(f.scene.map.family, *f.picture));
     if (f.pictured && read.materials) {  // its materials' picture and nothing of the modern frame
       f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
                                      f.skypass, f.format);

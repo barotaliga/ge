@@ -45,6 +45,8 @@ if(GE_GPU)
     engine/render/horizon.wgsl engine/render/hiz.wgsl engine/render/taa.wgsl engine/render/post.wgsl
     engine/render/instances.wgsl engine/render/instances_cull.wgsl engine/render/bloom.wgsl
     engine/render/skinning.wgsl engine/render/particles.wgsl engine/render/particles_sim.wgsl engine/render/precip.wgsl engine/render/precip_sim.wgsl
+    engine/render/strikes.wgsl engine/render/strikes_flying.wgsl engine/render/strands.wgsl engine/render/orbs.wgsl
+    engine/render/casings.wgsl engine/render/gas_globe.wgsl
     engine/render/clouds.wgsl engine/render/cloud_dome.wgsl engine/render/cloud_map.wgsl
     engine/render/cloud_shapes.wgsl engine/render/water.wgsl engine/render/water_below.wgsl
     engine/render/water_underside.wgsl
@@ -54,6 +56,7 @@ if(GE_GPU)
     engine/render/water_sheet_mip.wgsl engine/render/water_net.wgsl engine/render/water_plan.wgsl
     engine/render/water_dapple.wgsl
     engine/render/vendor_upscale_pack.wgsl engine/render/frame_gen_show.wgsl
+    engine/render/frame_interp.wgsl
     engine/render/water_stream.wgsl
     engine/render/underwater.wgsl engine/render/liquid.wgsl
     engine/render/lava.wgsl engine/render/lava_field.wgsl engine/render/lava_skin.wgsl

@@ -3,25 +3,33 @@
 // strip ESCAPE opens in a level, a page of keys with its tabs, pages of settings, saves, and a page
 // over a level.
 //
+// `--language` tells them all in one of the packs' languages, and adds a match's page of sides and
+// its list of things to say, which the packs lay out themselves.
+//
 // `--content` is the game's base folder (its .pk3 files): the letters and pictures are the packs',
 // so it has no smoke run. `--t` is the moment drawn (the sliding bands and the flames).
 //
 // ge:summary Lab: Return to Castle Wolfenstein's menu pages drawn in the packs' own pictures
-// ge:keywords lab se-rtcw-menu rtcw menu own-look root strip controls options saves
+// ge:keywords lab se-rtcw-menu language match-pages rtcw menu
+// ge:keywords own-look root strip controls options saves
 // ge:skill labs ui
 // ge:test tests/rtcw_look_test.cpp
 #include <cstddef>
 #include <cstdlib>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "gen3/menu_show.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_look.hpp"
+#include "shooters_edge/rtcw/menu/rtcw_match_pages.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
 #include "ui/raster.hpp"
 
@@ -72,13 +80,58 @@ const Scene kScenes[] = {
     {"leave", "EXIT", "two ways out and BACK", {"game", "leave"}, "disconnect", true},
 };
 
+void shoot(lab::Lab& l, const Scene& s, const ui::DrawList& list, const menu::OwnLookFrame& frame) {
+  ui::Image out = ui::make_image(frame.width, frame.height, {0, 0, 0, 1});
+  ui::render(list, out);
+  lab::Picture shown;
+  shown.width = out.width;
+  shown.height = out.height;
+  shown.rgba = std::move(out.rgba);
+  l.shot({s.id,
+          s.title,
+          "The page in the packs' own letters and pictures.",
+          s.look_for,
+          {{"t", l.arg("t")}, {"language", l.arg("language")}}},
+         shown, lab::Det::measured);
+}
+
+// The pages the multiplayer packs lay out: the sides, the arms of a class, the things to say.
+void match_pages(lab::Lab& l, const menu::RtcwLookArt& art, const menu::OwnLookFrame& frame,
+                 const ge::gen3::ScriptOpen& open) {
+  namespace hud = shooters_edge::hud;
+  menu::RtcwMatchPages pages({});
+  if (!pages.read(hud::rtcw_page_open(open), nullptr)) return;
+  auto texts = std::make_shared<hud::RtcwMatchTexts>();
+  texts->spawns = {"Forward Bunker", "Beach"};
+  pages.tell(texts, {});
+  const Scene kSides{"sides", "PICK A SIDE", "the goals, sides and buttons", {}, "", true};
+  const Scene kSay{"say", "THINGS TO SAY", "a list by number", {}, "", true};
+  for (const Scene* s : {&kSides, &kSay}) {
+    if (s == &kSides)
+      pages.open_sides(hud::kRtcwAxis);
+    else
+      pages.open_messages(menu::kRtcwSayListByNumber);
+    pages.advance(0);
+    std::vector<ge::gen3::MenuPiece> pieces;
+    pages.draw(pieces);
+    ui::DrawList list;
+    list.begin(frame.width, frame.height);
+    ge::gen3::ScreenField field;
+    field.wide = float(frame.width);
+    field.high = float(frame.height);
+    ge::gen3::draw_menu_pieces(list, art.book, pages.fonts(), pieces, field);
+    shoot(l, *s, list, frame);
+  }
+}
+
 void run(lab::Lab& l) {
-  ge::classic::content::SearchPath files;
+  ge::classic::content::SearchPath files, match;  // the campaign's, and multiplayer's
   std::string error;
   if (!shooters_edge::labs::rtcw_lab_files(l.arg("content"), false, files, error)) {
     l.fail("se-rtcw-menu: " + error, "next: pass --content=<the game's folder of .pk3 files>");
     return;
   }
+  shooters_edge::labs::rtcw_lab_files(l.arg("content"), true, match, error);
   const auto find = [&files](std::string_view path, std::vector<uint8_t>& store) {
     return ge::classic::content::find_file(files, path, store);
   };
@@ -88,6 +141,14 @@ void run(lab::Lab& l) {
            "next: pass --content=<the game's folder of .pk3 files>");
     return;
   }
+  const ge::gen3::ScriptOpen texts = [&match](const std::string& path, std::string& text) {
+    std::vector<uint8_t> store;
+    const auto bytes = ge::classic::content::find_file(match, path, store);
+    text.assign(bytes.begin(), bytes.end());
+    return !bytes.empty();
+  };
+  shooters_edge::hud::rtcw_language_files([&texts] { return ge::gen3::ScriptOpen(texts); });
+  shooters_edge::hud::rtcw_language_is(std::atoi(l.arg("language").c_str()));
   menu::OwnLookFrame frame;
   frame.width = std::atoi(l.arg("width").c_str());
   frame.height = std::atoi(l.arg("height").c_str());
@@ -106,19 +167,14 @@ void run(lab::Lab& l) {
       list.rect({0, 0, static_cast<float>(frame.width), static_cast<float>(frame.height)},
                 {0.25f, 0.22f, 0.18f, 1});
     menu::rtcw_look().draw(art.get(), list, m, frame, nullptr);
-    ui::Image out = ui::make_image(frame.width, frame.height, {0, 0, 0, 1});
-    ui::render(list, out);
-    lab::Picture shown;
-    shown.width = out.width;
-    shown.height = out.height;
-    shown.rgba = std::move(out.rgba);
-    l.shot({s.id,
-            s.title,
-            "The page in the packs' own letters and pictures.",
-            s.look_for,
-            {{"t", l.arg("t")}}},
-           shown, lab::Det::measured);
+    shoot(l, s, list, frame);
   }
+  const auto find_match = [&match](std::string_view path, std::vector<uint8_t>& store) {
+    return ge::classic::content::find_file(match, path, store);
+  };
+  if (const auto theirs = menu::load_rtcw_look(find_match)) match_pages(l, *theirs, frame, texts);
+  shooters_edge::hud::rtcw_language_files({});
+  shooters_edge::hud::rtcw_language_is(shooters_edge::hud::kRtcwEnglish);
 }
 
 const lab::LabSpec kSpec{
@@ -131,6 +187,7 @@ const lab::LabSpec kSpec{
     "game puts it?",
     {
         {"content", "", "the game's base folder of .pk3 files"},
+        {"language", "0", "0 English, 1 French, 2 German, 3 Italian, 4 Spanish"},
         {"t", "0.5", "the moment drawn, seconds"},
         {"width", "640", "the picture's width, px"},
         {"height", "480", "the picture's height, px"},

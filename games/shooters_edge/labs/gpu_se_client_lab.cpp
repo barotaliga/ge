@@ -339,7 +339,7 @@ const gl::LabSpec kSpec{
       "with --remix: 1 swaps the map's monsters for the other game's (cr_monsters)"},
      {"remix-items", "0",
       "with --remix: 1 dresses this game's rules in the other game's things: weapons, armour, "
-      "ammunition and health (cr_items)"},
+      "ammunition and health (cr_items); se, with no --remix: Shooter's Edge's own"},
      {"cvars", "", "with --game: the modern side's cvars, as the console takes them"},
      {"held", "",
       "with --game: the held weapon's cvars on both sides (`r_viewmodel_x 8; r_viewmodel_y -4`)"},
@@ -363,6 +363,9 @@ const gl::LabSpec kSpec{
      {"fire-film", "0",
       "with --fire: this many host frames of the shot filmed in the enhanced look (a frame every "
       "other one): a sheet shot-film-<view> and a GIF (the spent cases thrown under r_shells)"},
+     {"fire-frames", "0",
+      "with --fire-film: 1 keeps every frame of it whole, shot-<view>-<n>.png (38 a second), to "
+      "make a video of"},
      {"film-width", "480", "with --fire-film: the film's width in pixels, up to --size's"},
      {"swim", "",
       "with --fire: vx,vy,vz in units/s the player is carried at through the frames from the "

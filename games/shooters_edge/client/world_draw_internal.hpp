@@ -19,6 +19,7 @@
 #include <filesystem>
 #include <numbers>
 #include <sstream>
+#include <unordered_map>
 #include <vector>
 
 #include "assets/pcx.hpp"
@@ -38,17 +39,22 @@
 #include "render/ao.hpp"
 #include "render/beams.hpp"
 #include "render/bloom.hpp"
+#include "render/casings.hpp"
 #include "render/clouds.hpp"
 #include "render/explosions.hpp"
 #include "render/far_land.hpp"
 #include "render/fog.hpp"
 #include "render/frame.hpp"
+#include "render/gas_globe.hpp"
 #include "render/haze.hpp"
 #include "render/metalfx.hpp"
 #include "render/mirror.hpp"
+#include "render/orb.hpp"
 #include "render/particles.hpp"
 #include "render/post.hpp"
 #include "render/sky.hpp"
+#include "render/strands.hpp"
+#include "render/strikes.hpp"
 #include "render/taa.hpp"
 #include "render/ui_pass.hpp"
 #include "render/viewmodel.hpp"
@@ -99,6 +105,13 @@ struct WorldDraw {
   // The classic load leaves the fireballs' march unmade too, until a frame has a blast or a flame
   // to draw (make_explosions_late): its shaders are a load's few milliseconds the look rarely uses.
   bool explosions_later = false;
+  // Nor the rounds' strikes, until a frame has a hit (world_draw_strikes.cpp).
+  bool strikes_later = false;
+  // Nor the trails, until something flies (world_draw_strands.cpp).
+  bool strands_later = false;
+  bool orbs_later = false;    // nor the energy balls (world_draw_orbs.cpp)
+  bool globes_later = false;  // nor the blasts under water (world_draw_orbs.cpp)
+  bool cases_later = false;   // nor the guns' spent cases (world_draw_casings.cpp)
   // This frame's stops of the dear rows (look.hpp's Stops: each switch and its level as set) and
   // the switches as drawn, which the extras read.
   look::Stops stops;
@@ -119,7 +132,7 @@ struct WorldDraw {
   // reads the grown list the same way.
   std::filesystem::path models_cache;
   const ge::classic::OwnFigure* own_figure = nullptr;  // r_player_model's, as the models were read
-  const ge::classic::OwnWeapons* own_weapons = nullptr;  // r_weapon_models's, the same
+  const ge::classic::OwnWeapons* own_weapons = nullptr;  // `cr_items se`'s, the same
   const ge::classic::OwnItems* own_items = nullptr;      // r_item_models', the same
   std::unique_ptr<ModelMemo> models_memo;  // the files the models were read from, kept
   size_t listed = 0;  // the server's model list's length the models were read for
@@ -175,6 +188,8 @@ struct WorldDraw {
   gr::Fog area_fog;
   bool area_fog_made = false, area_fog_read = false, area_fog_cut = true;
   gr::MirrorKeep mirror_kept = gr::MirrorKeep::none;  // what the last frame kept (`mirror`)
+  // The open sky's light on a cloud of smoke, whites (this frame's): the day's, a night's or none.
+  float open_sky = 0.8f;
   double area_fog_gain = 1;  // the hour's gain on the liquids' hazes they were read at
   int area_fog_liquids = 0;  // the lava and slime switches the volumes were read with (bits 1, 2)
   float liquid_volume = kDemoVolume;  // hear_liquids's
@@ -202,9 +217,26 @@ struct WorldDraw {
   gr::Particles particles;
   gr::Explosions explosions;  // the muzzle fire, the enhanced blasts, a rocket's flame, hits' dust
   gr::Beams beams;            // the arc guns' bolts (r_beams)
-  gr::Haze haze;              // the hot air behind a nail or a rocket (r_trails)
-  std::vector<Placed> stood;  // scratch: the models drawn and the player's own (r_living)
-  std::vector<Placed> kept_models;              // this frame's models less those the player hides
+  gr::Strikes strikes;        // the rounds' holes and what flies out of them (r_hits, r_decals)
+  gr::Strands strands;        // what flies' trails (r_trails)
+  gr::Orbs orbs;              // the energy balls in flight (r_trails, r_missiles)
+  gr::Casings casings;        // the guns' spent cases (r_shells)
+  gr::GasGlobes globes;       // the blasts under water (r_explosions)
+  double globes_at = 0;
+  double casings_at = 0;
+  // The trails being laid, by FxFrame::trails' keys, and the clock they were last laid at.
+  struct Trail {
+    uint32_t id = 0, begun = 0;
+    const gr::StrandLook* look = nullptr;
+    bool now = false;
+  };
+  std::unordered_map<int, Trail> trails;
+  double trails_at = 0;
+  // Each texture's colour, as the first round to strike it found it (world_draw_strikes.cpp).
+  std::unordered_map<uint32_t, std::array<float, 3>> strike_walls;
+  gr::Haze haze;                    // the hot air behind a nail or a rocket (r_trails)
+  std::vector<Placed> stood;        // scratch: the models drawn and the player's own (r_living)
+  std::vector<Placed> kept_models;  // this frame's models less those the player hides
   std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
   std::vector<float> casters;  // this frame's models as world triangles, for their shadows
   std::vector<ba::CasterBox> caster_boxes;  // and each one's box
@@ -233,6 +265,7 @@ struct WorldDraw {
   std::vector<gr::MuzzleFire> lit_flames;
   WorldModels models;
   std::vector<ba::Mover> movers;  // this frame's (place_brushes)
+  LampGlows lamp_glows;           // the map's lamps glowing to this view's eye (r_lamp_glows)
   gr::HeldModels held;
   ge::viewmodel::Placement last_place;                 // the weapon's placement a frame ago
   std::vector<ge::viewmodel::PointLight> held_lights;  // the lights on it this frame
@@ -414,6 +447,11 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
       f.post_group[p][k] = gr::post_group(d, f.post[p], inputs[k], f.bloom.view);
   gr::bind_particle_targets(d, f.particles, f.targets);
   if (!f.explosions_later) gr::bind_explosion_targets(d, f.explosions, f.targets);
+  if (!f.strikes_later) gr::bind_strike_targets(d, f.strikes, f.targets);
+  if (!f.strands_later) gr::bind_strand_targets(d, f.strands, f.targets);
+  if (!f.orbs_later) gr::bind_orb_targets(d, f.orbs, f.targets);
+  if (!f.globes_later) gr::bind_globe_targets(d, f.globes, f.targets);
+  if (!f.cases_later) gr::bind_casing_targets(d, f.casings, f.targets);
   gr::bind_beam_targets(d, f.beams, f.targets);
   gr::bind_haze_targets(d, f.haze, f.targets);
   if (f.has_map) ba::create_bsp_targets(d, f.bsp, f.targets);
@@ -427,6 +465,39 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
 ge::render::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
                                const ge::render::FrameView& view, bool engine_fire, float shown,
                                std::span<const effects::Light> moment);
+
+// The frame's hits handed to the strikes' pass and the pass made ready (world_draw_strikes.cpp).
+void prepare_world_strikes(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
+                           const ge::render::FrameView& view);
+
+// The frame's trails handed to the strands' pass and the pass made ready (world_draw_strands.cpp).
+void prepare_world_strands(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
+                           const ge::render::FrameView& view);
+// The way the light at a place of front `normal` comes from: the map's lamps that reach it, each by
+// its strength there, `toward` as render/strike.hpp's. None in reach: left as it was.
+void lamps_from(const WorldDraw& f, const double at[3], const double normal[3], float toward[3]);
+
+// The cases kept to draw: a chain gun's and a nail gun's last seconds at once.
+inline constexpr uint32_t kCasesDrawn = 256;
+// The cases thrown this frame, lit where they come to lie, handed to their pass
+// (world_draw_casings.cpp).
+void prepare_world_casings(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
+                           const ge::render::FrameView& view);
+// The frame's blasts under water handed to their pass (world_draw_orbs.cpp).
+void prepare_world_globes(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
+                          const ge::render::FrameView& view);
+// The frame's energy balls handed to their pass (world_draw_orbs.cpp).
+void prepare_world_orbs(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
+                        const ge::render::FrameView& view);
+// The light at a point (engine metres), for the smoke there (world_draw.cpp).
+ge::render::BlastLight light_at(const WorldDraw& f, const double e[3]);
+// `light` (the lightmaps' units) made what the engine's passes take: in the frame's whites, as the
+// look lights the map's own faces (brush/app/bsp_draw.hpp's `face_light`), so what is drawn beside
+// a wall is as bright as it. `albedo`: the lit thing's own colour, linear.
+void as_faces_lit(const WorldDraw& f, const float albedo[3], float light[3]);
+// The light on gas at a point: `light_at`'s as the faces show it, the open sky's where it is more,
+// and the share of it gas lit from one side sends back.
+void gas_light_at(const WorldDraw& f, const double e[3], float light[3]);
 
 // THE MAP'S DEBUG VIEWS (world_debug_views.cpp). Quake III Arena's cheats on its classic picture's
 // view, the eye's cluster and area noted while r_showcluster asks; r_measureOverdraw's line once
