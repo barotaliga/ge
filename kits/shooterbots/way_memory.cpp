@@ -121,6 +121,16 @@ void WayMemory::keep(int32_t place, std::span<const WayLeg> legs, uint16_t marks
   looks_++;
 }
 
+void WayMemory::more(int32_t place, const WayLeg& leg) {
+  WayPlace& p = places_[static_cast<size_t>(place)];
+  const auto from = static_cast<size_t>(p.first);
+  spare_ += static_cast<size_t>(p.legs);
+  p.first = static_cast<int32_t>(legs_.size());
+  for (size_t i = 0; i < static_cast<size_t>(p.legs); i++) legs_.push_back(WayLeg(legs_[from + i]));
+  legs_.push_back(leg);
+  p.legs++;
+}
+
 void WayMemory::unlink(int32_t place) {
   WayPlace& p = places_[static_cast<size_t>(place)];
   int32_t* link = &columns_[slot(way_cell(p.at.x), way_cell(p.at.y))].first;
