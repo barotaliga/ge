@@ -55,7 +55,7 @@ void q3_brain_watch_way(Q3Brains& br, Q3Mind& m, const Q3BotGoal& goal, const Q3
     case sb::HeldDo::go:
       return;
     case sb::HeldDo::feet: {
-      t.feet += fresh ? 1 : 0;
+      t.count.feet += fresh ? 1 : 0;
       const sh::Vec3f ahead =
           sh::length(r.dir) > 0 ? r.dir : sh::angle_vectors({0, m.view.y, 0}).forward;
       const auto side = static_cast<float>(step.side);
@@ -65,11 +65,11 @@ void q3_brain_watch_way(Q3Brains& br, Q3Mind& m, const Q3BotGoal& goal, const Q3
       return;
     }
     case sb::HeldDo::another_way:
-      ++t.other_ways;
+      ++t.count.other_ways;
       ge::gen3::bot_avoid_this_way(m.move, now + kBarWay);
       return;
     case sb::HeldDo::another_goal:
-      ++t.other_goals;
+      ++t.count.other_goals;
       if ((goal.flags & q3gfl::kItem) != 0) {
         const float leave = m.tricks.held.rules().leave;
         ge::gen3::bot_avoid_goal(m.goals, br.lib.items, goal.number, leave, now);

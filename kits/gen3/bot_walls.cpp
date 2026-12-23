@@ -1,6 +1,6 @@
-// Walls that come and go on a bot map (bot_walls.hpp).
+// Movable walls on a bot map (bot_walls.hpp).
 //
-// ge:summary Walls that come and go: the ground they fill found, shut and opened, gaps, bad ground
+// ge:summary Movable walls: the ground they fill found, shut and opened, gaps, bad ground
 // ge:keywords bot-map bot-walls shut-area open-area door-gap false-ground wall-on-way
 // ge:skill gen3 bots
 // ge:test tests/gen3_bot_walls_test.cpp
@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <limits>
 
@@ -52,22 +53,19 @@ bool inside(const AasArea& a, const Box& reach, float over) {
 }
 
 void hold(BotWalls& w, AasRoutes& routes, BotWall& wall, bool shut) {
-  for (const int32_t a : wall.areas) {
-    int32_t& n = w.held[static_cast<size_t>(a)];
-    n += shut ? 1 : -1;
-    if (!shut && n == 0) aas_open_area(routes, a, true);
-  }
+  for (const int32_t a : wall.areas) bot_hold_area(w, routes, a, shut ? 1 : -1);
   wall.shut = shut;
   (shut ? w.shuts : w.opens) += 1;
   if (!shut) ++wall.opened;
 }
 
-// Whether a wall is still where it was built, if only in part: less than a touch left along any
-// axis, and it is gone.
-bool keeps_place(const BotWall& wall, const BotWallNow& now) {
-  const sh::Vec3f low = now.maxs - wall.mins, high = wall.maxs - now.mins;
-  const float left = std::min({low.x, low.y, low.z, high.x, high.y, high.z});
-  return left > kTouch;
+// Whether a wall is out of the place it rests in: moved so far along one axis that what is left of
+// it there is a touch or less. Middles and sizes are both taken twice over.
+bool out_of_place(const BotWall& wall, const BotWallNow& now) {
+  const sh::Vec3f moved = now.mins + now.maxs - wall.mins - wall.maxs;
+  const sh::Vec3f sizes = wall.maxs - wall.mins + now.maxs - now.mins;
+  const auto past = [](float way, float size) { return std::abs(way) >= size - 2 * kTouch; };
+  return past(moved.z, sizes.z) || past(moved.x, sizes.x) || past(moved.y, sizes.y);
 }
 
 }  // namespace
@@ -77,6 +75,17 @@ BotWalls bot_walls(const Aas& aas) {
   w.held.assign(aas.areas.size(), 0);
   w.through = aas_routes(aas);
   return w;
+}
+
+void bot_hold_area(BotWalls& walls, AasRoutes& routes, int32_t area, int32_t more) {
+  int32_t& holders = walls.held[static_cast<size_t>(area)];
+  holders += more;
+  aas_open_area(routes, area, holders == 0);
+}
+
+void bot_held_again(const BotWalls& walls, AasRoutes& routes) {
+  for (size_t a = 0; a < walls.held.size(); ++a)
+    if (walls.held[a] > 0) aas_open_area(routes, static_cast<int32_t>(a), false);
 }
 
 int32_t bot_walls_add(BotWalls& walls, const Aas& aas, int32_t entity, int32_t model,
@@ -146,7 +155,7 @@ BotWallGap bot_wall_gap(const Aas& aas, sh::Vec3f rest_mins, sh::Vec3f rest_maxs
 bool bot_walls_see(BotWalls& walls, const Aas& aas, AasRoutes& routes, size_t index,
                    const BotWallNow& now) {
   BotWall& wall = walls.all[index];
-  const bool in_way = now.stands && keeps_place(wall, now) &&
+  const bool in_way = now.stands && !out_of_place(wall, now) &&
                       bot_wall_gap(aas, wall.mins, wall.maxs, now).presence == 0;
   const bool changed = in_way != wall.shut;
   if (changed) hold(walls, routes, wall, in_way);
@@ -229,7 +238,7 @@ std::vector<BotAreaSpread> bot_area_spread(const Aas& aas) {
   for (size_t a = 1; a < aas.areas.size(); ++a) {
     const AasAreaSettings& s = aas.settings[a];
     for (int32_t n = 0; n < s.way_count; ++n) {
-      const AasWay& way = aas.ways[static_cast<size_t>(s.first_way + n)];
+      const AasWay& way = aas.ways[static_cast<size_t>(s.first_way) + static_cast<size_t>(n)];
       take(static_cast<int32_t>(a), way.start);
       take(way.area, way.end);
     }
@@ -258,8 +267,7 @@ int32_t bot_shut_false_ground(BotWalls& walls, const Aas& aas, AasRoutes& routes
                               const BotFalseRule& rule) {
   walls.false_ground = bot_false_ground(aas, rule);
   for (const int32_t a : walls.false_ground) {
-    walls.held[static_cast<size_t>(a)] += 1;
-    aas_open_area(routes, a, false);
+    bot_hold_area(walls, routes, a, 1);
     aas_open_area(walls.through, a, false);
   }
   return static_cast<int32_t>(walls.false_ground.size());

@@ -24,7 +24,8 @@ template <class At, class Left>
 std::vector<Do> walk(sb::HeldUp& h, float from, float seconds, const At& at, const Left& left,
                      bool waits = false) {
   std::vector<Do> said;
-  for (float t = from; t < from + seconds; t += kTurn) {
+  for (int n = 0; static_cast<float>(n) * kTurn < seconds; ++n) {
+    const float t = from + static_cast<float>(n) * kTurn;
     const Do d = h.see(t, 1, at(t), left(t), waits).what;
     if (said.empty() || said.back() != d) said.push_back(d);
     if (d == Do::another_goal) break;
@@ -55,7 +56,8 @@ TEST(its_feet_try_the_other_side_and_then_a_hop) {
   sb::HeldUp h;
   std::vector<int32_t> sides;
   bool hopped = false;
-  for (float t = 0; t < 3; t += kTurn) {
+  for (int n = 0; n < 30; ++n) {
+    const float t = static_cast<float>(n) * kTurn;
     const sb::HeldStep s = h.see(t, 1, {}, 10);
     if (s.what != Do::feet) continue;
     if (sides.empty() || sides.back() != s.side) sides.push_back(s.side);

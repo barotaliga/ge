@@ -177,7 +177,7 @@ bool q3_brain_weigh_items(Q3Brains& br, Q3Mind& m) {
       t.open_by = now + kOpenLate * walk[static_cast<size_t>(choice.opener)] + kOpenSlack;
     }
     if (q3_brain_open_for(br, m, wall.entity)) {
-      ++br.tricks.opened_for;
+      ++br.tricks.count.opened_for;
       if (!m.openers.empty())
         m.long_until = std::max(m.long_until, m.openers.back().give_up_at + kLongSeconds);
     }

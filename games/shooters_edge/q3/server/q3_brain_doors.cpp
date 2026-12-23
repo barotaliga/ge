@@ -15,7 +15,6 @@
 #include <cstdint>
 #include <cstdio>  // std::sscanf
 #include <cstdlib>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -331,7 +330,8 @@ bool find_opener(Q3Brains& br, Q3Mind& m, int32_t blocker, Q3Opener& o) {
   levels.push_back({});
   if (!key_of(br, door, "targetname", levels.back().name)) return false;
   const float now = q3_brain_now(br);
-  std::optional<Q3Opener> soonest;
+  Q3Opener soonest;
+  bool found_any = false;
   while (!levels.empty()) {
     Level& lv = levels.back();
     int32_t n = lv.next;
@@ -349,15 +349,16 @@ bool find_opener(Q3Brains& br, Q3Mind& m, int32_t blocker, Q3Opener& o) {
       if (!found || already_for(m, o.goal.entity, now)) continue;
       if (!walkable(br, m, o)) continue;
       if (!br.tricks.on.walls) return true;
-      if (!soonest || o.give_up_at < soonest->give_up_at) soonest = o;
+      if (!found_any || o.give_up_at < soonest.give_up_at) soonest = o;
+      found_any = true;
     }
     if ((what == "target_relay" || what == "target_delay") && levels.size() < kMostLevels) {
       Level deeper;
       if (key_of(br, n, "targetname", deeper.name)) levels.push_back(deeper);
     }
   }
-  if (!soonest) return false;
-  o = *soonest;
+  if (!found_any) return false;
+  o = soonest;
   return true;
 }
 

@@ -1,4 +1,4 @@
-// Goals weighed by worth and way (goal_weigh.hpp).
+// What a goal gives against how long it takes (goal_weigh.hpp).
 //
 // ge:summary Goals weighed by worth over way, openers by the goal behind their bar, goals left
 // ge:keywords bot-goals goal-weight opener barred best-unreachable leave-goal goal_weigher

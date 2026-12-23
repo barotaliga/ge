@@ -23,9 +23,9 @@ int32_t frame_of(const Q3Game& g) {
   return last > 0 ? std::clamp(last, kFrameLeast, kFrameMost) : kFrameUsual;
 }
 
-Q3MissileEnd fly(Q3Game& g, gc::Q3Trajectory path, sh::Vec3f from, bool bounces, bool part,
-                 const gc::Q3OtherBounce* other, int32_t pass, int32_t mask, int32_t life_ms) {
-  Q3MissileEnd end;
+Q3ForeseenBurst fly(Q3Game& g, gc::Q3Trajectory path, sh::Vec3f from, bool bounces, bool part,
+                    const gc::Q3OtherBounce* other, int32_t pass, int32_t mask, int32_t life_ms) {
+  Q3ForeseenBurst end;
   const int32_t step = frame_of(g), start = g.level.time;
   int32_t before = start;
   sh::Vec3f at = from;
@@ -40,9 +40,9 @@ Q3MissileEnd fly(Q3Game& g, gc::Q3Trajectory path, sh::Vec3f from, bool bounces,
           hit.entity >= 0 && hit.entity < gc::kQ3EntityWorld && g.ents[hit.entity].take_damage;
       if (!bounces || thing) {
         end.bursts = true;
-        end.at = at;
+        end.place = at;
         end.hit = hit.entity;
-        end.ms = now - start;
+        end.after_ms = now - start;
         return end;
       }
       const int32_t touched = gc::q3_hit_ms(before, now, hit.fraction);
@@ -52,8 +52,8 @@ Q3MissileEnd fly(Q3Game& g, gc::Q3Trajectory path, sh::Vec3f from, bool bounces,
     }
     if (now >= start + life_ms) {
       end.bursts = true;
-      end.at = at;
-      end.ms = life_ms;
+      end.place = at;
+      end.after_ms = life_ms;
       return end;
     }
     before = now;
@@ -62,14 +62,14 @@ Q3MissileEnd fly(Q3Game& g, gc::Q3Trajectory path, sh::Vec3f from, bool bounces,
 
 }  // namespace
 
-Q3MissileEnd q3_missile_ahead(Q3Game& g, gc::Q3Trajectory path, int32_t weapon, int32_t owner,
-                              int32_t life_ms) {
+Q3ForeseenBurst q3_missile_ahead(Q3Game& g, gc::Q3Trajectory path, int32_t weapon, int32_t owner,
+                                 int32_t life_ms) {
   const bool bounces = gc::q3_missile(weapon).bounces;
   return fly(g, path, gc::q3_vec(path.base), bounces, true, nullptr, owner, gc::kQ3MaskShot,
              life_ms);
 }
 
-Q3MissileEnd q3_missile_ahead(Q3Game& g, const Q3Ent& missile) {
+Q3ForeseenBurst q3_missile_ahead(Q3Game& g, const Q3Ent& missile) {
   const bool part = (missile.s.flags & gc::kQ3EfBounceHalf) != 0;
   const bool bounces = part || (missile.s.flags & gc::kQ3EfBounce) != 0;
   return fly(g, missile.s.pos, missile.r.origin, bounces, part, missile.other_bounce,

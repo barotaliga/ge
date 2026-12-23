@@ -1,4 +1,4 @@
-// WALLS THAT COME AND GO ON A BOT MAP (aas.hpp): a door only a far button opens, a barrier blown
+// MOVABLE WALLS ON A BOT MAP (aas.hpp): a door only a far button opens, a barrier blown
 // up, a gate that falls. A bot map is one picture of the level, so such a wall is built as ground
 // (a bot could cross there with the wall gone) and that ground is shut to routing for as long as
 // the wall stands in it.
@@ -21,7 +21,7 @@
 //   than the area is long was joined up wrongly by whatever built the map; routes over it promise
 //   what no body can walk, so it is shut for the match.
 //
-// ge:summary Walls that come and go on a bot map: their ground marked, shut while they stand, gaps
+// ge:summary Movable walls on a bot map: their ground marked, shut while they stand, gaps
 // ge:keywords bot-map bot-walls walls-that-go breakable-wall shut-area open-area door-gap
 // ge:keywords false-ground through-routes wall-on-way ground-under aas_open_area target-opened-door
 // ge:skill gen3 bots
@@ -64,7 +64,7 @@ struct BotWall {
 
 struct BotWalls {
   std::vector<BotWall> all;
-  std::vector<int32_t> held;          // per area: how many walls hold it shut
+  std::vector<int32_t> held;          // per area: how many reasons hold it shut
   std::vector<int32_t> false_ground;  // the areas shut for the whole match
   AasRoutes through;                  // the routes with every wall open
   uint32_t shuts = 0, opens = 0;      // how often a wall shut its ground, and opened it
@@ -72,6 +72,12 @@ struct BotWalls {
 
 // No walls yet over the bot map `routes` run on (which must outlive the answer).
 BotWalls bot_walls(const Aas& aas);
+
+// Holds `area` shut for `more` reasons (below 0: lets go of so many); it opens when none is left. A
+// wall in its place, ground found filled (bot_ground.hpp) and false ground each hold it so.
+void bot_hold_area(BotWalls& walls, AasRoutes& routes, int32_t area, int32_t more);
+// Says again what is held shut: a bot's own route may have opened an area for a moment.
+void bot_held_again(const BotWalls& walls, AasRoutes& routes);
 
 // Adds the wall `entity` that rests in the box `mins`..`maxs`, `model` its inline model's number
 // (0: none). Its ground is the areas marked with that model, and those wholly in its place whatever

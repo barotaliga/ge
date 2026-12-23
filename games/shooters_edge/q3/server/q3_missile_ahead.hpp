@@ -21,18 +21,18 @@ namespace shooters_edge::server {
 struct Q3Game;
 struct Q3Ent;
 
-struct Q3MissileEnd {
-  bool bursts = false;    // false: it is swallowed (the sky), or its time never runs out
-  ge::shooter::Vec3f at;  // where
-  int32_t hit = -1;       // the player or the thing it bursts on, -1: its time ran out
-  int32_t ms = 0;         // from now until then
-  int32_t lands_ms = 0;   // from now until it first touches something
+struct Q3ForeseenBurst {
+  bool bursts = false;       // false: it is lost in the sky
+  int32_t after_ms = 0;      // from now until it bursts
+  int32_t lands_ms = 0;      // from now until it first touches something
+  int32_t hit = -1;          // the player or the thing it bursts on, -1: its time ran out
+  ge::shooter::Vec3f place;  // where it bursts
 };
 
 // `weapon`'s missile on `path` from now on, thrown by client `owner`, with `life_ms` to live.
-Q3MissileEnd q3_missile_ahead(Q3Game& g, ge::classic::Q3Trajectory path, int32_t weapon,
-                              int32_t owner, int32_t life_ms);
+Q3ForeseenBurst q3_missile_ahead(Q3Game& g, ge::classic::Q3Trajectory path, int32_t weapon,
+                                 int32_t owner, int32_t life_ms);
 // One in the air (or at rest on the ground).
-Q3MissileEnd q3_missile_ahead(Q3Game& g, const Q3Ent& missile);
+Q3ForeseenBurst q3_missile_ahead(Q3Game& g, const Q3Ent& missile);
 
 }  // namespace shooters_edge::server

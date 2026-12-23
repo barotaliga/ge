@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
+#include <utility>
 
 #include "gen3/aas_sample.hpp"
 
@@ -15,89 +17,106 @@ namespace ge::gen3 {
 
 namespace {
 
-bool stands_there(const Aas& aas, int32_t area) {
-  if (area <= 0 || static_cast<size_t>(area) >= aas.settings.size()) return false;
-  const AasAreaSettings& s = aas.settings[static_cast<size_t>(area)];
-  return s.way_count > 0;
+bool walks_out(const Aas& aas, int32_t area) {
+  return area > 0 && static_cast<size_t>(area) < aas.settings.size() &&
+         aas.settings[static_cast<size_t>(area)].way_count > 0;
+}
+
+// Where marked ground is asked at: its own middle, or that of its ways when it has no end.
+sh::Vec3f probe_of(const AasArea& area, const BotAreaSpread& ways, float lift) {
+  if (length(area.maxs - area.mins) < kBotEndless) return area.center;
+  return (ways.mins + ways.maxs) * 0.5f + sh::Vec3f{0, 0, lift};
+}
+
+// A wall's own frame on the flat: `across` it, its thin way, and `along` it.
+struct WallFrame {
+  bool x_across = false;
+  float across(sh::Vec3f p) const { return x_across ? p.x : p.y; }
+  float along(sh::Vec3f p) const { return x_across ? p.y : p.x; }
+  sh::Vec3f place(float across, float along, float z) const {
+    return x_across ? sh::Vec3f{across, along, z} : sh::Vec3f{along, across, z};
+  }
+};
+
+// Where a body let go at `top` comes to rest, if it does so on ground a bot can walk out of.
+std::optional<BotPlace> let_down(const Aas& aas, sh::Vec3f top, const BotPlaceAsk& ask) {
+  const AasHit fall =
+      aas_trace(aas, top, top - sh::Vec3f{0, 0, ask.drop}, ask.presence, nullptr, -1);
+  BotPlace place{.area = fall.last_area, .at = fall.end};
+  if (place.area == 0) place.area = aas_area_at(aas, fall.end);
+  const bool rests = !fall.start_solid && fall.fraction < 1 && aas_area_at(aas, top) != 0;
+  return rests && walks_out(aas, place.area) ? std::optional(place) : std::nullopt;
 }
 
 }  // namespace
 
 BotMarkedGround bot_marked_ground(const Aas& aas, float lift) {
-  const int32_t mover = aas_marks(aas.version).mover;
-  const std::vector<BotAreaSpread> spread = bot_area_spread(aas);
   BotMarkedGround ground;
-  for (size_t a = 1; a < aas.areas.size(); ++a) {
-    if ((aas.settings[a].contents & mover) == 0 || aas.settings[a].way_count <= 0) continue;
-    BotMarkedArea m;
-    m.area = static_cast<int32_t>(a);
-    const bool endless = length(aas.areas[a].maxs - aas.areas[a].mins) >= kBotEndless;
-    if (!endless) {
-      m.middle = aas.areas[a].center;
-    } else {
-      m.middle = (spread[a].mins + spread[a].maxs) * 0.5f;
-      m.middle.z += lift;
-    }
-    ground.all.push_back(m);
-  }
+  const int32_t mark = aas_marks(aas.version).mover;
+  const auto count = static_cast<int32_t>(aas.areas.size());
+  for (int32_t a = 1; a < count; ++a)
+    if (walks_out(aas, a) && (aas.settings[static_cast<size_t>(a)].contents & mark) != 0)
+      ground.areas.push_back(a);
+  const std::vector<BotAreaSpread> ways = bot_area_spread(aas);
+  std::transform(ground.areas.begin(), ground.areas.end(), std::back_inserter(ground.probes),
+                 [&](int32_t a) {
+                   const auto n = static_cast<size_t>(a);
+                   return probe_of(aas.areas[n], ways[n], lift);
+                 });
+  ground.filled.assign(ground.areas.size(), 0);
   return ground;
 }
 
-int32_t bot_ground_look(BotMarkedGround& ground, const BotWalls& walls, AasRoutes& routes,
-                        sh::Vec3f half, const BotStands& stands) {
+int32_t bot_ground_look(BotMarkedGround& ground, BotWalls& walls, AasRoutes& routes, sh::Vec3f half,
+                        const BotStands& stands) {
+  // The world first, whole; the routes after, so an answer of one is never asked of the other.
+  const std::vector<uint8_t> before = ground.filled;
+  std::transform(ground.probes.begin(), ground.probes.end(), ground.filled.begin(),
+                 [&](sh::Vec3f p) { return stands(p - half, p + half) ? 1 : 0; });
   int32_t changed = 0;
-  for (BotMarkedArea& m : ground.all) {
-    const bool shut = stands(m.middle - half, m.middle + half);
-    if (shut == m.shut) continue;
-    m.shut = shut;
+  for (size_t n = 0; n < before.size(); ++n) {
+    const int32_t more = ground.filled[n] - before[n];
+    if (more == 0) continue;
+    bot_hold_area(walls, routes, ground.areas[n], more);
+    ++(more > 0 ? ground.fills : ground.clears);
     ++changed;
-    ++(shut ? ground.shuts : ground.opens);
-    if (shut || walls.held[static_cast<size_t>(m.area)] == 0) aas_open_area(routes, m.area, !shut);
   }
   return changed;
 }
 
-void bot_ground_say(const BotMarkedGround& ground, AasRoutes& routes) {
-  for (const BotMarkedArea& m : ground.all)
-    if (m.shut) aas_open_area(routes, m.area, false);
-}
-
 std::optional<BotBeside> bot_way_beside(const BotBesideAsk& ask, const BotPasses& passes) {
-  const sh::Vec3f size = ask.wall_maxs - ask.wall_mins,
-                  mid = (ask.wall_mins + ask.wall_maxs) * 0.5f;
-  const bool thin_x = size.x < size.y;
-  const float reach = ask.off + (thin_x ? size.x : size.y) * 0.5f;
-  const bool low_side = thin_x ? ask.at.x < mid.x : ask.at.y < mid.y;
-  BotBeside way;
-  for (int32_t n = 0; n < ask.tries; ++n) {
-    const float slide = static_cast<float>((n + 1) / 2) * (n % 2 != 0 ? ask.step : -ask.step);
-    way.near = way.far = ask.at;
-    (thin_x ? way.near.y : way.near.x) += slide;
-    (thin_x ? way.far.y : way.far.x) += slide;
-    (thin_x ? way.near.x : way.near.y) = (thin_x ? mid.x : mid.y) + (low_side ? -reach : reach);
-    (thin_x ? way.far.x : way.far.y) = (thin_x ? mid.x : mid.y) + (low_side ? reach : -reach);
-    way.tried = n + 1;
-    if (passes(way.near, way.far, ask.mins, ask.maxs) &&
-        passes(ask.at, way.near, ask.mins, ask.maxs))
+  const sh::Vec3f thick = ask.wall_maxs - ask.wall_mins;
+  const WallFrame wall{.x_across = thick.x < thick.y};
+  const float middle = wall.across(ask.wall_mins + ask.wall_maxs) * 0.5f;
+  // To its own side of the wall; the other side is as far off, the other way.
+  float out = wall.across(thick) * 0.5f + ask.off;
+  if (wall.across(ask.at) < middle) out = -out;
+  const auto pair_at = [&](float along) {
+    return BotBeside{.near = wall.place(middle + out, along, ask.at.z),
+                     .far = wall.place(middle - out, along, ask.at.z)};
+  };
+  int32_t left = ask.tries;
+  for (int32_t steps = 0; left > 0; ++steps) {
+    for (const float to : {1.0f, -1.0f}) {
+      if (left == 0 || (steps == 0 && to < 0)) break;
+      --left;
+      BotBeside way = pair_at(wall.along(ask.at) + to * static_cast<float>(steps) * ask.step);
+      // The approach is the shorter sweep of the two and fails the more often.
+      if (!passes(ask.at, way.near, ask.mins, ask.maxs)) continue;
+      if (!passes(way.near, way.far, ask.mins, ask.maxs)) continue;
+      way.tried = ask.tries - left;
       return way;
+    }
   }
   return std::nullopt;
 }
 
 BotPlace bot_place_under(const Aas& aas, sh::Vec3f point, const BotPlaceAsk& ask) {
-  constexpr float kHere[] = {0};
-  for (const float up : ask.starts.empty() ? std::span<const float>(kHere) : ask.starts) {
-    sh::Vec3f from = point;
-    from.z += up;
-    if (aas_area_at(aas, from) == 0) continue;
-    sh::Vec3f to = from;
-    to.z -= ask.drop;
-    const AasHit hit = aas_trace(aas, from, to, ask.presence, nullptr, -1);
-    if (hit.start_solid || hit.fraction >= 1) continue;
-    const int32_t area = hit.last_area != 0 ? hit.last_area : aas_area_at(aas, hit.end);
-    if (stands_there(aas, area)) return {area, hit.end};
-  }
-  return {};
+  std::optional<BotPlace> place;
+  if (ask.starts.empty()) place = let_down(aas, point, ask);
+  for (size_t n = 0; n < ask.starts.size() && !place; ++n)
+    place = let_down(aas, point + sh::Vec3f{0, 0, ask.starts[n]}, ask);
+  return place.value_or(BotPlace{});
 }
 
 std::vector<BotPlace> bot_places_in(const Aas& aas, sh::Vec3f mins, sh::Vec3f maxs,

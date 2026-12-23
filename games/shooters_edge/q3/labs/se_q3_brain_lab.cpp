@@ -306,19 +306,19 @@ void run(gl::Lab& lab) {
     const sv::Q3SharedTricks& t = s.brains->tricks;
     if (t.on.walls) {
       lab.metric("walls.watched", static_cast<double>(t.walls.all.size()), "doors");
-      lab.metric("walls.opened-for", t.opened_for, "times");
+      lab.metric("walls.opened-for", t.count.opened_for, "times");
       lab.metric("walls.shut", t.walls.shuts, "times");
     }
     if (t.on.grenades) {
-      lab.metric("grenades.lobbed", t.lobbed, "thoughts");
-      lab.metric("grenades.held-fire", t.held_fire, "looks");
-      lab.metric("grenades.left-ground", t.left_ground, "thoughts");
-      lab.metric("grenades.waited", t.waited, "thoughts");
+      lab.metric("grenades.lobbed", t.count.lobbed, "thoughts");
+      lab.metric("grenades.held-fire", t.count.held_fire, "looks");
+      lab.metric("grenades.left-ground", t.count.left_ground, "thoughts");
+      lab.metric("grenades.waited", t.count.waited, "thoughts");
     }
     if (t.on.unstick) {
-      lab.metric("unstick.feet", t.feet, "times");
-      lab.metric("unstick.another-way", t.other_ways, "times");
-      lab.metric("unstick.another-item", t.other_goals, "times");
+      lab.metric("unstick.feet", t.count.feet, "times");
+      lab.metric("unstick.another-way", t.count.other_ways, "times");
+      lab.metric("unstick.another-item", t.count.other_goals, "times");
     }
   }
   lab.metric("in-battle", alive > 0 ? fighting / alive : 0, "share");

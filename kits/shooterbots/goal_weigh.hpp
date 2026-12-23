@@ -1,4 +1,4 @@
-// GOALS WEIGHED BY WORTH AND WAY, and what opens a way weighed by what lies behind it.
+// WHAT A GOAL GIVES AGAINST HOW LONG IT TAKES, and what opens a way weighed by what lies behind it.
 //
 // Each time a bot chooses, the game offers it everything it could go for (`GoalWeigher::offer`):
 // what it is worth and how long the way takes, or that something bars the way. Then what it could
@@ -21,7 +21,7 @@
 // Nothing here is a shooter's own but the kit it lives in: goals, bars and openers are the game's
 // numbers.
 //
-// ge:summary Goals weighed by worth and way; what clears a wall is worth the goal behind it
+// ge:summary What a goal gives against the time to it; what clears a wall is worth the goal behind it
 // ge:keywords bot-goals goal-weight worth travel-time opener barred best-unreachable lever
 // ge:keywords clear-wall mounted-gun leave-goal goal-hysteresis goal_weigher
 // ge:skill shooterbots bots
@@ -35,7 +35,7 @@
 
 namespace ge::shooterbots {
 
-// How worth and way make a weight.
+// How a goal's worth and the seconds to it make a weight.
 enum class GoalForm : uint8_t {
   over_way,  // the worth by the time: a lesser thing close by wins
   less_way,  // the worth less the time: the order of worths holds unless the way is very long

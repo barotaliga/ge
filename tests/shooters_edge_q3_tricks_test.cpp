@@ -3,12 +3,12 @@
 // behind it: the settings are off until typed; the shut door shuts its ground and the bot sets off
 // for the button because of what lies behind, straight for the item once the door is up; a grenade
 // foreseen bursts where and when the real one does, is lobbed at an enemy and held when it would
-// do nobody harm; ground one is about to burst on is left; a bot that gets nowhere tries its feet,
+// do nobody harm; ground one is due to burst on is left; a bot that gets nowhere tries its feet,
 // another way and another item. With all three off nothing of it happens.
 //
 // ge:summary Quake III Arena's bots' tricks: the door opened, the lob foreseen, getting unstuck
 // ge:keywords test q3 bot-brain bot_walls bot_grenades bot_unstick missile-ahead opener-worth
-// ge:keywords hot-ground held-up
+// ge:keywords blast-spots held-up
 // ge:skill bots shooter testing
 #include <cmath>
 #include <cstdint>
@@ -236,7 +236,7 @@ TEST(a_shut_door_is_opened_for_what_lies_behind_it) {
   CHECK(sv::q3_brain_weigh_items(t.br, t.m));
   CHECK(goal_name(t) == "Railgun");
   CHECK(t.m.mood == sv::Q3Mood::opening);
-  CHECK(t.br.tricks.opened_for == 1);
+  CHECK(t.br.tricks.count.opened_for == 1);
   CHECK(t.m.openers.size() == 1);
   if (t.m.openers.size() == 1) CHECK(t.m.openers[0].goal.entity == t.thing("func_button"));
 
@@ -255,7 +255,7 @@ TEST(a_shut_door_is_opened_for_what_lies_behind_it) {
   CHECK(sv::q3_brain_weigh_items(t.br, t.m));
   CHECK(goal_name(t) == "Railgun");
   CHECK(t.m.mood == sv::Q3Mood::seeking);
-  CHECK(t.br.tricks.opened_for == 1);
+  CHECK(t.br.tricks.count.opened_for == 1);
 }
 
 TEST(the_setting_gone_the_doors_ground_is_open_again) {
@@ -279,23 +279,23 @@ TEST(a_grenade_foreseen_bursts_where_and_when_the_real_one_does) {
     const gc::Q3Missile row = gc::q3_missile(gc::kQ3GrenadeLauncher);
     const gc::Q3Trajectory path =
         gc::q3_launch(gc::kQ3GrenadeLauncher, t.m.eye, forward, g.level.time);
-    const sv::Q3MissileEnd before =
+    const sv::Q3ForeseenBurst before =
         sv::q3_missile_ahead(g, path, gc::kQ3GrenadeLauncher, kBot, row.life_ms);
     CHECK(before.bursts);
-    CHECK(before.lands_ms > 0 && before.lands_ms < before.ms);
+    CHECK(before.lands_ms > 0 && before.lands_ms < before.after_ms);
     sv::Q3Ent& real = sv::q3_launch_on(g, g.ents[kBot], gc::kQ3GrenadeLauncher, path, row);
     const int32_t from = g.level.time;
     t.run(1000);
-    const sv::Q3MissileEnd half = sv::q3_missile_ahead(g, real);  // from its place in the air
+    const sv::Q3ForeseenBurst half = sv::q3_missile_ahead(g, real);  // from its place in the air
     CHECK(half.bursts);
     sh::Vec3f last = real.r.origin;
     while (real.in_use && real.s.type == gc::kQ3KindMissile && g.level.time < from + 5000) {
       last = real.r.origin;
       t.run(50);
     }
-    CHECK(std::abs(g.level.time - from - before.ms) <= 50);
-    CHECK_MSG(sh::length(last - before.at) < 8, std::to_string(sh::length(last - before.at)));
-    CHECK(sh::length(half.at - before.at) < 8);
+    CHECK(std::abs(g.level.time - from - before.after_ms) <= 50);
+    CHECK_MSG(sh::length(last - before.place) < 8, std::to_string(sh::length(last - before.place)));
+    CHECK(sh::length(half.place - before.place) < 8);
   }
 }
 
@@ -315,7 +315,7 @@ TEST(a_grenade_is_lobbed_at_an_enemy_and_held_when_it_harms_nobody) {
   CHECK(!sv::q3_brain_lob_ready(t.br, t.m) || t.m.view.y == t.m.ideal.y);
   t.m.view = t.m.ideal;
   CHECK(sv::q3_brain_lob_ready(t.br, t.m));
-  CHECK(t.br.tricks.lobbed == 1);
+  CHECK(t.br.tricks.count.lobbed == 1);
 
   // Beside him it would burst on both; behind the shut door on nobody.
   for (const sh::Vec3f foe : {sh::Vec3f{110, 60, 24.125f}, kEast}) {
@@ -327,7 +327,7 @@ TEST(a_grenade_is_lobbed_at_an_enemy_and_held_when_it_harms_nobody) {
     CHECK(!t.m.tricks.lob);
     CHECK(!sv::q3_brain_lob_ready(t.br, t.m));
   }
-  CHECK(t.br.tricks.held_fire == 2);
+  CHECK(t.br.tricks.count.held_fire == 2);
 }
 
 TEST(ground_a_grenade_is_about_to_burst_on_is_left) {
@@ -339,14 +339,14 @@ TEST(ground_a_grenade_is_about_to_burst_on_is_left) {
   t.m.ps.move_type = gc::kQ3MoveNormal;
   t.br.lib.lib->hands[kBot].speed = 0;
   sv::q3_brain_keep_off(t.br, t.m);
-  CHECK(t.br.tricks.left_ground == 0);  // off
+  CHECK(t.br.tricks.count.left_ground == 0);  // off
   t.br.tricks.on.grenades = true;
   sv::q3_brain_ready_move(t.br, t.m);
   sv::q3_brain_keep_off(t.br, t.m);
-  CHECK(t.br.tricks.left_ground == 1);
+  CHECK(t.br.tricks.count.left_ground == 1);
   const sv::Q3BotHands& hands = t.br.lib.lib->hands[kBot];
   CHECK(hands.speed > 0);
-  const sh::Vec3f grenade = t.br.tricks.hot.at(0).at;
+  const sh::Vec3f grenade = t.br.tricks.blasts.at(0).spot.at;
   CHECK(sh::length(t.m.origin + hands.dir * 60 - grenade) > sh::length(t.m.origin - grenade));
 }
 
@@ -358,19 +358,19 @@ TEST(a_bot_that_gets_nowhere_tries_its_feet_another_way_and_another_item) {
   CHECK(gn::bot_top_goal(t.m.goals, goal));
   t.m.ps.ground_entity = gc::kQ3EntityWorld;
   const auto watch = [&](float seconds) {
-    for (float s = 0; s < seconds && t.br.tricks.other_goals == 0; s += 0.1f) {
+    for (float s = 0; s < seconds && t.br.tricks.count.other_goals == 0; s += 0.1f) {
       t.br.lib.lib->time += 0.1f;
       sv::q3_brain_watch_way(t.br, t.m, goal, {}, false);
     }
   };
   watch(30);
-  CHECK(t.br.tricks.feet == 0);  // off
+  CHECK(t.br.tricks.count.feet == 0);  // off
   t.br.tricks.on.unstick = true;
   t.m.long_until = 1000;
   watch(60);
-  CHECK(t.br.tricks.feet > 0);
-  CHECK(t.br.tricks.other_ways > 0);
-  CHECK(t.br.tricks.other_goals == 1);
+  CHECK(t.br.tricks.count.feet > 0);
+  CHECK(t.br.tricks.count.other_ways > 0);
+  CHECK(t.br.tricks.count.other_goals == 1);
   CHECK(t.m.long_until == 0);
   CHECK(gn::bot_avoid_goal_time(t.m.goals, goal.number, t.br.lib.lib->time) > 1);
 }

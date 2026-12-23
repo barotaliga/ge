@@ -11,7 +11,7 @@ order its chance is drawn in, answer 30 the tests that hold it, answer 31 its fa
 
 - Walls: the bytes changed before the build stay the module's own (or a `BotWallRule` in their place,
   which leaves shipped bot maps usable). In the match `bot_marked_ground`, and every 500 ms, when a wall
-  moved by 1 unit, `bot_ground_look` with half a body of 17 by 17 by 23; its `BotStands` leaves out
+  moved by 1 unit, `bot_ground_look` (then `bot_held_again` every frame) with half a body of 17 by 17 by 23; its `BotStands` leaves out
   ordinary doors. The routes' answers change only when an area does.
 - The gap: `bot_way_beside` with its defaults (they are this game's numbers), for walls within 48.
 - Ground: `bot_place_under` with starts 0, 12, 25 and 40 and a drop of 160; `bot_places_in` with its
@@ -19,7 +19,7 @@ order its chance is drawn in, answer 30 the tests that hold it, answer 31 its fa
 - Throws: `ThrowAsk` with its ten heights, `finer` 0, `nearest_only`, `lead_most` 0, `per_second` 0,
   `worth_within` 0.55 of the reach, `self_spare` 0.15 and `mate_spare` 0.1 of it, `clear` asked from 6 over
   the burst, `burns` false with the fuse that is left; `throw_let_go` with 2.3 and 0.9.
-- Danger: `HotSpot` with 1.2 of the charge's reach; `hot_at` with 8 s; `hot_refuge` with `in_time` false.
+- Danger: `BlastSpot` with 1.2 of the charge's reach; `blast_reaching` with 8 s; `blast_refuge` with `in_time` false.
 - Goals: `GoalRules{.form = less_way, .hold = 40, .per_second = 5, .least = 1, .most_left = 4}`; what has no
   way is offered with any `bar`, guarding and leaving are not when they have none; walls and levers are
   openers with `bar` -1 and `share` 0.9 and 0.7.

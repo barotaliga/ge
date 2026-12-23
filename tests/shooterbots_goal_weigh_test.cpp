@@ -1,7 +1,7 @@
-// GOALS WEIGHED BY WORTH AND WAY (kits/shooterbots/goal_weigh.hpp): near beats far and dear beats
-// cheap; a goal behind a bar is remembered as the best there is no way to and lends its worth to
-// what opens the bar, no more than that; the goal held is kept over one as good; one left alone is
-// chosen by nobody until its time is up.
+// WHAT A GOAL GIVES AGAINST HOW LONG IT TAKES (kits/shooterbots/goal_weigh.hpp): near beats far and
+// dear beats cheap; a goal behind a bar is remembered as the best there is no way to and lends its
+// worth to what opens the bar, no more than that; the goal held is kept over one as good; one left
+// alone is chosen by nobody until its time is up.
 //
 // ge:summary Tests: worth over way, an opener worth what lies behind, goals held and left alone
 // ge:keywords test goal-weight opener barred best-unreachable leave-goal goal-hysteresis

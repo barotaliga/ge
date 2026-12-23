@@ -1,4 +1,4 @@
-// Walls that come and go on a bot map (gen3/bot_walls.hpp), over two rooms built here with a near
+// Movable walls on a bot map (gen3/bot_walls.hpp), over two rooms built here with a near
 // doorway a barrier stands in and a far one always open: the game's rule makes the barrier ground
 // (without it, plain open ground a bot runs into), and names another kept file; while it stands the
 // way leads round, with it gone straight through; the way with every wall open says what the detour
@@ -6,7 +6,7 @@
 // where a body fits, and a doorway two walls hold opens when the last one leaves; ground joined up
 // wrongly is found and shut.
 //
-// ge:summary Test: a bot map's walls that come and go, their gaps, the way behind, false ground
+// ge:summary Test: a bot map's movable walls, their gaps, the way behind, false ground
 // ge:keywords test bot-walls breakable-wall shut-area door-gap false-ground wall-on-way
 // ge:skill gen3 bots testing
 #include <cstdint>

@@ -8,7 +8,7 @@
 //   the reach of one runs out of it, whatever else it meant to do with its feet.
 //
 // ge:summary Quake III Arena's bots: grenades lobbed by foreseen flight, and run away from
-// ge:keywords q3 bot-brain bot_grenades lob-grenade grenade-launcher avoid-grenade hot-ground
+// ge:keywords q3 bot-brain bot_grenades lob-grenade grenade-launcher avoid-grenade blast-spots
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_q3_tricks_test.cpp
 #include <algorithm>
@@ -46,24 +46,23 @@ bool lies_about(const Q3Ent& e) {
 }
 
 // Every grenade about, flown to its end, once a library frame.
-void read_hot(Q3Brains& br) {
+void read_blasts(Q3Brains& br) {
   Q3SharedTricks& t = br.tricks;
   const float now = q3_brain_now(br);
-  if (t.hot_at == now) return;
-  t.hot_at = now;
-  t.hot.clear();
-  t.hot_owner.clear();
+  if (t.blasts_read_at == now) return;
+  t.blasts_read_at = now;
+  t.blasts.clear();
   Q3Game& g = *br.game;
   for (int32_t n = gc::kQ3MaxClients; n < g.level.entity_count; ++n) {
     const Q3Ent& e = g.ents[n];
     if (!lies_about(e)) continue;
-    const Q3MissileEnd end = q3_missile_ahead(g, e);
+    const Q3ForeseenBurst end = q3_missile_ahead(g, e);
     if (!end.bursts) continue;
-    t.hot.push_back({.id = n,
-                     .at = end.at,
-                     .reach = static_cast<float>(e.splash_radius),
-                     .blows_at = now + static_cast<float>(end.ms) * 0.001f});
-    t.hot_owner.push_back(e.parent);
+    t.blasts.push_back({.spot = {.id = n,
+                                 .at = end.place,
+                                 .reach = static_cast<float>(e.splash_radius),
+                                 .blows_at = now + static_cast<float>(end.after_ms) * 0.001f},
+                        .thrower = e.parent});
   }
 }
 
@@ -101,12 +100,12 @@ void q3_brain_lob_aim(Q3Brains& br, Q3Mind& m, bool in_sight, float accuracy) {
   ask.fly = [&](sh::Vec3f angles, float fuse) {
     const sh::Vec3f forward = sh::angle_vectors(angles).forward;
     const sh::Vec3f muzzle = gc::q3_muzzle(m.origin, m.ps.view_height, forward);
-    const Q3MissileEnd end =
+    const Q3ForeseenBurst end =
         q3_missile_ahead(g, gc::q3_launch(m.weapon, muzzle, forward, g.level.time), m.weapon,
                          m.client, static_cast<int32_t>(fuse * 1000));
     return sb::ThrowFlight{.bursts = end.bursts,
-                           .at = end.at,
-                           .seconds = static_cast<float>(end.ms) * 0.001f,
+                           .at = end.place,
+                           .seconds = static_cast<float>(end.after_ms) * 0.001f,
                            .lands = static_cast<float>(end.lands_ms) * 0.001f};
   };
   ask.clear = [&](sh::Vec3f a, sh::Vec3f b) { return clear_between(br, m, a, b); };
@@ -118,7 +117,7 @@ void q3_brain_lob_aim(Q3Brains& br, Q3Mind& m, bool in_sight, float accuracy) {
     m.ideal.y += q3_brain_spread(br) * off;
     m.aim_at = m.tricks.lob.flight.at;
   } else {  // no lob: it watches where the enemy is
-    ++br.tricks.held_fire;
+    ++br.tricks.count.held_fire;
     m.aim_at = ask.target;
     m.ideal = gc::q3_to_angles(ask.target - m.eye);
   }
@@ -126,25 +125,24 @@ void q3_brain_lob_aim(Q3Brains& br, Q3Mind& m, bool in_sight, float accuracy) {
 
 bool q3_brain_lob_ready(Q3Brains& br, const Q3Mind& m) {
   if (!m.tricks.lob || !q3_brain_in_view(m.view, kOnIt * 2, m.ideal)) return false;
-  ++br.tricks.lobbed;
+  ++br.tricks.count.lobbed;
   return true;
 }
 
 void q3_brain_keep_off(Q3Brains& br, Q3Mind& m) {
   Q3SharedTricks& t = br.tricks;
   if (!t.on.grenades || br.lib.lib == nullptr || m.ps.move_type != gc::kQ3MoveNormal) return;
-  read_hot(br);
+  read_blasts(br);
   const Q3Game& g = *br.game;
-  std::vector<sb::HotSpot> hot;
-  for (size_t n = 0; n < t.hot.size(); ++n) {
-    const int32_t owner = t.hot_owner[n];
-    if (owner != m.client && !g.set.friendly_fire && q3_brain_same_team(br, m, owner)) continue;
-    hot.push_back(t.hot[n]);
+  std::vector<sb::BlastSpot> harmful;
+  for (const Q3BlastDue& due : t.blasts) {
+    const bool mate = due.thrower != m.client && q3_brain_same_team(br, m, due.thrower);
+    if (g.set.friendly_fire || !mate) harmful.push_back(due.spot);
   }
-  if (hot.empty()) return;
+  if (harmful.empty()) return;
   Q3BotHands& hands = br.lib.lib->hands[static_cast<size_t>(m.client)];
-  sb::HotAsk ask;
-  ask.spots = hot;
+  sb::BlastAsk ask;
+  ask.spots = harmful;
   ask.at = m.origin;
   ask.want = hands.dir * hands.speed;
   ask.now = q3_brain_now(br);
@@ -157,16 +155,16 @@ void q3_brain_keep_off(Q3Brains& br, Q3Mind& m) {
                .fraction *
            most;
   };
-  ask.sheltered = [&](const sb::HotSpot& spot, sh::Vec3f place) {
+  ask.sheltered = [&](const sb::BlastSpot& spot, sh::Vec3f place) {
     return !clear_between(br, m, spot.at, place);
   };
-  const sb::HotStep step = sb::hot_step(ask);
-  if (step.what == sb::HotStep::Do::leave) {
-    ++t.left_ground;
+  const sb::BlastStep step = sb::blast_step(ask);
+  if (step.what == sb::BlastStep::Do::leave) {
+    ++t.count.left_ground;
     if (!ge::gen3::bot_move_in_direction(*br.lib.lib, m.move, step.dir, kRun, q3mv::kWalk))
       ge::gen3::bot_move_in_direction(*br.lib.lib, m.move, step.dir, kRun, q3mv::kJump);
-  } else if (step.what == sb::HotStep::Do::wait) {
-    ++t.waited;
+  } else if (step.what == sb::BlastStep::Do::wait) {
+    ++t.count.waited;
     hands.speed = 0;
   }
 }

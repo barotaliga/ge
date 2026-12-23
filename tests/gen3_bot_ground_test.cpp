@@ -2,7 +2,7 @@
 // stand in and a far one always open: a body put in the midst of the marked ground shuts it while
 // something stands there and opens it after, but not what is held shut besides; a pair of points
 // is found beside a wall that leaves room and not beside one that leaves none; the place under a
-// point is met though the point is a hair in the floor; a thing's box has one place an area.
+// point is met though the point is two units under the floor; a thing's box has one place an area.
 //
 // ge:summary Test: marked ground shut by a body put there, the way beside a wall, places in a box
 // ge:keywords test marked-ground wall-look way-beside-wall place-under places-in-box
@@ -102,7 +102,7 @@ TEST(marked_ground_is_shut_while_a_body_put_there_would_stand_in_something) {
   gn::AasRoutes routes = gn::aas_routes(aas);
   gn::BotWalls walls = gn::bot_walls(aas);
   gn::BotMarkedGround ground = gn::bot_marked_ground(aas);
-  CHECK(!ground.all.empty());
+  CHECK(!ground.areas.empty());
   const int32_t straight = time_of(aas, routes);
   bool stands = true;
   const gn::BotStands there = [&](sh::Vec3f mins, sh::Vec3f maxs) {
@@ -113,18 +113,18 @@ TEST(marked_ground_is_shut_while_a_body_put_there_would_stand_in_something) {
   CHECK(gn::bot_ground_look(ground, walls, routes, half, there) == 0);
   CHECK(time_of(aas, routes) > straight * 2);
   // A bot that opened one for its own route has not opened it for good.
-  for (const gn::BotMarkedArea& m : ground.all) gn::aas_open_area(routes, m.area, true);
-  gn::bot_ground_say(ground, routes);
+  for (const int32_t a : ground.areas) gn::aas_open_area(routes, a, true);
+  gn::bot_held_again(walls, routes);
   CHECK(time_of(aas, routes) > straight * 2);
   stands = false;
   CHECK(gn::bot_ground_look(ground, walls, routes, half, there) > 0);
   CHECK(time_of(aas, routes) == straight);
-  CHECK(ground.shuts == ground.opens);
+  CHECK(ground.fills == ground.clears);
 
   // Held shut by something else besides, it stays so.
   stands = true;
   gn::bot_ground_look(ground, walls, routes, half, there);
-  for (const gn::BotMarkedArea& m : ground.all) walls.held[static_cast<size_t>(m.area)] = 1;
+  for (const int32_t a : ground.areas) gn::bot_hold_area(walls, routes, a, 1);
   stands = false;
   gn::bot_ground_look(ground, walls, routes, half, there);
   CHECK(time_of(aas, routes) > straight * 2);
@@ -132,13 +132,13 @@ TEST(marked_ground_is_shut_while_a_body_put_there_would_stand_in_something) {
 
 TEST(marked_ground_without_an_end_is_judged_by_where_its_ways_are) {
   gn::Aas aas = built(&kRule);
-  const int32_t area = gn::bot_marked_ground(aas).all[0].area;
+  const int32_t area = gn::bot_marked_ground(aas).areas[0];
   gn::AasArea& a = aas.areas[static_cast<size_t>(area)];
   a.mins.x = -1e7f;
   a.center.x = -5e6f;
   const gn::BotMarkedGround ground = gn::bot_marked_ground(aas);
-  CHECK(ground.all[0].middle.x > 200);
-  CHECK(ground.all[0].middle.x < 320);
+  CHECK(ground.probes[0].x > 200);
+  CHECK(ground.probes[0].x < 320);
 }
 
 TEST(the_way_beside_a_wall_is_the_nearest_a_body_passes) {
@@ -158,12 +158,13 @@ TEST(the_way_beside_a_wall_is_the_nearest_a_body_passes) {
   ask.at = {216, 150, 24};
   ask.wall_mins = gate.mins;
   ask.wall_maxs = gate.maxs;
-  const auto way = gn::bot_way_beside(ask, passes);
-  CHECK(way.has_value());
-  CHECK(way->near.x == 204);
-  CHECK(way->far.x == 308);
-  CHECK(way->near.y == way->far.y);
-  CHECK(way->near.y >= 98 && way->near.y <= 122);
+  const auto found = gn::bot_way_beside(ask, passes);
+  CHECK(found.has_value());
+  const gn::BotBeside way = found.value_or(gn::BotBeside{});
+  CHECK(way.near.x == 204);
+  CHECK(way.far.x == 308);
+  CHECK(way.near.y == way.far.y);
+  CHECK(way.near.y >= 98 && way.near.y <= 122);
   // From behind, the points change places.
   ask.at = {296, 150, 24};
   const auto back = gn::bot_way_beside(ask, passes);
@@ -177,7 +178,7 @@ TEST(the_way_beside_a_wall_is_the_nearest_a_body_passes) {
   CHECK(!gn::bot_way_beside(ask, passes));
 }
 
-TEST(a_place_is_found_from_a_hair_inside_the_floor_and_one_for_each_area_of_a_box) {
+TEST(a_place_is_found_from_two_units_under_the_floor_and_one_for_each_area_of_a_box) {
   const gn::Aas aas = built(&kRule);
   CHECK(gn::bot_place_under(aas, {120, 128, -2}).area == 0);
   constexpr std::array<float, 3> kStarts{0, 12, 40};
