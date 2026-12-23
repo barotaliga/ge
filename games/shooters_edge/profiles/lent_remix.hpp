@@ -11,8 +11,8 @@
 //   up to the limit of the lent box that stands for it.
 //
 // ge:summary A game's lent weapons, armour, ammunition and health in a classic game's slots
-// ge:keywords lent-remix lent_remix LentPlaces cr_items rtcw classic-remix slot-mapping
-// ge:keywords kArcSlotTakes tesla flamethrower lightning-gun-slot arsenal_by_row
+// ge:keywords lent-remix lent_remix lent-places cr_items rtcw classic-remix slot-mapping
+// ge:keywords arc-slot tesla flamethrower lightning-gun-slot arsenal_by_row
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_lent_remix_test.cpp
 #pragma once

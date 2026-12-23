@@ -4,7 +4,7 @@
 // OWN, made to be told apart in a test; the game's are its module's (`GameModule::lends_things`).
 //
 // ge:summary Sample lent weapons and items with round numbers, for labs and tests of cr_items
-// ge:keywords lent-sample lent-things sample-arsenal cr_items rtcw kLentSample
+// ge:keywords lent-sample lent-things sample-arsenal cr_items rtcw lent-numbers
 // ge:skill classic labs
 // ge:test tests/shooters_edge_lent_remix_test.cpp
 #pragma once

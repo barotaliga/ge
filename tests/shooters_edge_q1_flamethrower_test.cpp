@@ -3,7 +3,7 @@
 // burns, what a wall and water do to it, how a body goes on burning; and the client's own throw of
 // the same fire (client/thrown_fire.hpp), which must be where the rules' flames are.
 //
-// ge:summary Tests: a lent flamethrower in Quake: reach, pace, walls, water, burning, the client's fire
+// ge:summary Tests: a lent flamethrower in Quake: reach, pace, walls, water, burning, client fire
 // ge:keywords test flamethrower lent-remix cr_items burning thrown-fire ge_flame flame-stream
 // ge:skill shooter progs testing
 #include <algorithm>

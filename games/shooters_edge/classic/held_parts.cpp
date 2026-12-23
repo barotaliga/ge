@@ -1,7 +1,7 @@
 // A third-family weapon joined from its parts at the eye (held_parts.hpp).
 //
 // ge:summary Joins a third-family weapon's weapon, hands and barrel files into one at-eye model
-// ge:keywords held_parts md3 mdc weapon.cfg tag_weapon tag_barrel hands atlas joined-model
+// ge:keywords held_parts md3 mdc weapon-runs tag_weapon tag_barrel hands atlas joined-model
 // ge:skill classic morph
 // ge:test tests/classic_held_parts_test.cpp
 #include "shooters_edge/classic/held_parts.hpp"
@@ -99,6 +99,12 @@ assets::Image grey() {
 bool joins_parts(std::string_view name) {
   const std::string f = content::folded(name);
   return f.size() > 4 && (f.ends_with(".md3") || f.ends_with(".mdc"));
+}
+
+brush::MaterialOptions joined_material_options(std::string_view name) {
+  brush::MaterialOptions out;
+  if (content::folded(name).ends_with(".mdc")) out.rules = brush::MaterialRules::rtcw_single;
+  return out;
 }
 
 std::string surface_picture(const brush::MaterialBook* book, const std::string& material) {

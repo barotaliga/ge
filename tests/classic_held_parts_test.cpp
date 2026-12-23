@@ -10,6 +10,7 @@
 #include <array>
 #include <cmath>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "assets/image.hpp"
@@ -18,6 +19,7 @@
 #include "morph/compressed.hpp"
 #include "morph/write.hpp"
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/figure_parts.hpp"
 #include "shooters_edge/classic/held_parts.hpp"
@@ -128,6 +130,25 @@ TEST(a_compressed_weapon_is_joined_on_its_rest_and_its_attack) {
       ge::classic::held_parts(compressed_files(false), "models/v/v.mdc", m, error, nullptr, &fps),
       error);
   CHECK(fps == 0 && m.morph.frames.size() == 1);
+}
+
+TEST(a_compressed_weapons_scripts_are_read_by_its_own_games_rules) {
+  // `nofog` is a word of the compressed kind's game alone: the other kind's reader refuses it.
+  const std::string script = "models/v/ring\n{\nnofog\n{\nmap models/v/v.tga\n}\n}\n";
+  ct::SearchPath f;
+  std::string error;
+  CHECK_MSG(ct::add_archive(f, "pak0.pk3",
+                            ge::vfs::write_stored_zip(
+                                {{"scripts/models.shader", {script.begin(), script.end()}},
+                                 {"models/v/v.tga", ge::assets::encode_tga(picture(8, 4, 60))}}),
+                            error),
+            error);
+  const auto drawn = [&f](std::string_view weapon) {
+    const ct::MaterialSet set = ct::open_materials(f, ge::classic::joined_material_options(weapon));
+    return ge::classic::surface_picture(&set.book, "models/v/ring.tga");
+  };
+  CHECK(drawn("models/v/V.MDC") == "models/v/v.tga");
+  CHECK(drawn("models/v/v.md3") == "models/v/ring.tga");
 }
 
 TEST(a_weapon_is_hung_on_its_hands_and_its_barrel_on_the_weapon) {

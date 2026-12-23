@@ -17,8 +17,8 @@
 //   below `sound/`); empty where there is none.
 //
 // ge:summary A game's weapons, ammunition, armour and health as rows its module lends the others
-// ge:keywords lent-things lent-arsenal lends_things cr_items classic-remix weapon-row LentArm
-// ge:keywords LentShot LentAmmo LentArmour LentHealth module-licence
+// ge:keywords lent-things lent-arsenal lends_things cr_items classic-remix weapon-row lent-arm
+// ge:keywords lent-shot lent-ammo lent-armour lent-health module-licence
 // ge:skill classic shooter
 // ge:test tests/shooters_edge_lent_remix_test.cpp
 #pragma once

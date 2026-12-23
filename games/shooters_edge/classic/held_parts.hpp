@@ -68,6 +68,10 @@ bool join_parts(const content::SearchPath& files, std::span<const JoinedPart> pa
 // Whether `name` is a weapon this joins (a third-family model, `.md3` or `.mdc`).
 bool joins_parts(std::string_view name);
 
+// The rules the scripts of a weapon's game are read by, from its file's kind: the compressed kind's
+// use words the other kind's reader refuses, and a refused material leaves its surface grey.
+brush::MaterialOptions joined_material_options(std::string_view name);
+
 // The picture a surface naming `material` is drawn with: its script's first stage's (`book`, when
 // given, defines it), else the name as it stands.
 std::string surface_picture(const brush::MaterialBook* book, const std::string& material);

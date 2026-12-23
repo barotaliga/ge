@@ -91,8 +91,10 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
   std::copy_n(lmp.begin(), palette.rgb.size(), palette.rgb.begin());
   // The game's materials, read once a third-family weapon asks for its surfaces' pictures.
   std::optional<ge::classic::content::MaterialSet> book;
-  const auto materials = [&]() -> const ge::brush::MaterialBook* {
-    if (!book) book = ge::classic::content::open_materials(files);
+  const auto materials = [&](std::string_view name) -> const ge::brush::MaterialBook* {
+    if (!book)
+      book =
+          ge::classic::content::open_materials(files, ge::classic::joined_material_options(name));
     return &book->book;
   };
   // One held weapon read from the files, its fire clips made; false with why when it does not read.
@@ -102,7 +104,7 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
     // A weapon of the third family (classic remix's `cr_items q3`, `rtcw`): its weapon, hands and
     // barrel files joined at the eye (classic/held_parts.hpp).
     if (ge::classic::joins_parts(name)
-            ? !ge::classic::held_parts(files, name, m, error, materials(), &fire_fps)
+            ? !ge::classic::held_parts(files, name, m, error, materials(name), &fire_fps)
             : !open_model_(self, files, std::string(name), m, error) || m.form != ModelForm::morph)
       return false;
     // A view model of Quake II's (classic remix's `cr_items q2`): Quake II's weapon whole, every
