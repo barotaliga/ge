@@ -53,9 +53,16 @@ struct Solid {
   bool bevelled = false;  // a patch's facet comes with its bevels
 };
 
+// The map's plane with a normal of one unit in doubles too. As stored in floats it is a hair off,
+// which moves a face thousands of units from the origin off its own plane by more than two of a
+// curve's facets may lie apart.
+PlaneD unit_plane(const float n[3], float d) {
+  const V3 raw = {n[0], n[1], n[2]};
+  const double l = mapc::length(raw);
+  return l > 0 ? PlaneD{mapc::mul(raw, 1 / l), d / l} : PlaneD{raw, d};
+}
 PlaneD plane_of_map(const br::Map& m, uint32_t index) {
-  const br::Plane& p = m.planes[index];
-  return {{p.n[0], p.n[1], p.n[2]}, p.d};
+  return unit_plane(m.planes[index].n, m.planes[index].d);
 }
 
 // A convex leaf's middle: the mean of its portals' corners.
@@ -177,15 +184,55 @@ std::vector<Winding> polygons(const std::vector<PlaneD>& sides) {
   return out;
 }
 
-bool has_plane(const std::vector<PlaneD>& sides, const PlaneD& p) {
+// Whether a side already stands where `p` would, the two compared at `at` on `p`.
+bool has_plane(const std::vector<PlaneD>& sides, const PlaneD& p, const V3& at) {
   return std::any_of(sides.begin(), sides.end(), [&](const PlaneD& s) {
-    return mapc::dot(s.n, p.n) > kAxial && std::abs(s.d - p.d) < kSame;
+    return mapc::dot(s.n, p.n) > kAxial && std::abs(mapc::dist(s, at)) < kSame;
   });
 }
 
+// The slanted planes of the world, each kept once: a curve's facets and the slopes laid side by
+// side in a ground land a hair apart, and two near-parallel cuts a hair apart leave a sliver no
+// trace crosses cleanly. A plane that lies along one already kept all over its own face is taken
+// as that one: the two are compared at the face's corners, since a hair in the normal is units of
+// distance at the origin a map's length away.
+class SlopePlanes {
+ public:
+  PlaneD take(const PlaneD& pl, const Winding& face) {
+    for (const PlaneD& kept : kept_) {
+      if (mapc::dot(kept.n, pl.n) <= kNear) continue;
+      const bool along = face.empty() ? std::abs(kept.d - pl.d) < kNearDist
+                                      : std::all_of(face.begin(), face.end(), [&](const V3& c) {
+                                          return std::abs(mapc::dist(kept, c)) < kNearDist;
+                                        });
+      if (along) return kept;
+    }
+    kept_.push_back(pl);
+    return pl;
+  }
+  // Every slanted side of a solid by the planes kept so far; its axial sides are left alone.
+  void take_all(std::vector<PlaneD>& sides) {
+    if (std::all_of(sides.begin(), sides.end(), [](const PlaneD& s) { return axial(s) >= 0; }))
+      return;
+    const std::vector<Winding> faces = polygons(sides);
+    for (size_t i = 0; i < sides.size(); ++i)
+      if (axial(sides[i]) < 0) sides[i] = take(sides[i], faces[i]);
+  }
+  // The axis a plane stands across, or -1.
+  static int axial(const PlaneD& pl) {
+    for (size_t k = 0; k < 3; ++k)
+      if (std::abs(pl.n[k]) >= kAxial) return static_cast<int>(k);
+    return -1;
+  }
+
+ private:
+  static constexpr double kNear = 0.9999, kNearDist = 0.1;
+  std::vector<PlaneD> kept_;
+};
+
 // The sides a solid lacks for a box to stop at its edges as at its faces: the six axial ones at
 // its bounds, then along each slanted edge a side across it that keeps every corner behind.
-int32_t add_bevels(std::vector<PlaneD>& sides) {
+int32_t add_bevels(std::vector<PlaneD>& sides, SlopePlanes& kept) {
   const std::vector<Winding> faces = polygons(sides);
   V3 lo = {mapc::kHuge, mapc::kHuge, mapc::kHuge}, hi = {-mapc::kHuge, -mapc::kHuge, -mapc::kHuge};
   for (const Winding& w : faces) mapc::bounds_add(w, &lo, &hi);
@@ -224,11 +271,14 @@ int32_t add_bevels(std::vector<PlaneD>& sides) {
           if (nl < 0.5) continue;
           n = mapc::mul(n, 1 / nl);
           const PlaneD p{n, mapc::dot(n, w[j])};
-          if (has_plane(sides, p)) continue;
-          const bool keeps = std::all_of(corners.begin(), corners.end(),
-                                         [&](const V3& c) { return mapc::dist(p, c) < kBehind; });
-          if (!keeps) continue;
-          sides.push_back(p);
+          if (has_plane(sides, p, w[j])) continue;
+          const auto keeps = [&](const PlaneD& pl) {
+            return std::all_of(corners.begin(), corners.end(),
+                               [&](const V3& c) { return mapc::dist(pl, c) < kBehind; });
+          };
+          if (!keeps(p)) continue;
+          const PlaneD known = kept.take(p, {w[j], w[(j + 1) % w.size()]});
+          sides.push_back(keeps(known) ? known : p);
           ++added;
         }
       }
@@ -388,36 +438,21 @@ std::array<V3, 2> box_of(const Solid& s) {
   return b;
 }
 
-// The planes of the world's patches, each kept once: a curve's facets land a hair apart, and two
-// near-parallel cuts a hair apart leave a sliver no trace crosses cleanly, so a plane all but
-// equal to one already kept is taken as that one, and one all but axial is made axial at a whole
-// quarter unit.
-class PatchPlanes {
- public:
-  PlaneD take(PlaneD pl) {
-    for (size_t k = 0; k < 3; ++k) {
-      if (std::abs(pl.n[k]) < kAxial) continue;
-      const double sign = pl.n[k] < 0 ? -1 : 1;
-      pl.n = {0, 0, 0};
-      pl.n[k] = sign;
-      pl.d = std::round(pl.d * 4) / 4;
-      return pl;
-    }
-    for (const PlaneD& kept : kept_)
-      if (mapc::dot(kept.n, pl.n) > kNear && std::abs(kept.d - pl.d) < kNearDist) return kept;
-    kept_.push_back(pl);
-    return pl;
-  }
-
- private:
-  static constexpr double kNear = 0.9999, kNearDist = 0.1;
-  std::vector<PlaneD> kept_;
-};
+// A curve's facet plane all but axial, made axial at a whole quarter unit.
+PlaneD squared(PlaneD pl) {
+  const int k = SlopePlanes::axial(pl);
+  if (k < 0) return pl;
+  const auto at = static_cast<size_t>(k);
+  const double sign = pl.n[at] < 0 ? -1 : 1;
+  pl.n = {0, 0, 0};
+  pl.n[at] = sign;
+  pl.d = std::round(pl.d * 4) / 4;
+  return pl;
+}
 
 // Every patch of the world a player stands on, one slab a facet.
-void patch_slabs(const br::Map& m, std::vector<Solid>& out) {
+void patch_slabs(const br::Map& m, SlopePlanes& kept, std::vector<Solid>& out) {
   const br::Model& world = m.models[0];
-  PatchPlanes kept;
   for (size_t g = 0; g < m.patch_grids.size() && g < m.patch_solids.size(); ++g) {
     const uint32_t surface = m.patch_grids[g].surface;
     if (surface < world.first_surface || surface >= world.first_surface + world.surface_count)
@@ -427,7 +462,7 @@ void patch_slabs(const br::Map& m, std::vector<Solid>& out) {
     const br::PatchSolid& ps = m.patch_solids[g];
     const auto plane = [&](int32_t index, bool turn) {
       const br::PatchPlane& p = ps.planes[static_cast<size_t>(index)];
-      const PlaneD pl = kept.take({{p.n[0], p.n[1], p.n[2]}, p.d});
+      const PlaneD pl = squared(unit_plane(p.n, p.d));
       return turn ? mapc::flip(pl) : pl;
     };
     for (const br::PatchFacet& f : ps.facets) {
@@ -436,6 +471,7 @@ void patch_slabs(const br::Map& m, std::vector<Solid>& out) {
       s.bevelled = true;
       s.sides.push_back(plane(f.plane, false));
       for (int32_t k = 0; k < f.borders; ++k) s.sides.push_back(plane(f.border[k], f.inward[k]));
+      kept.take_all(s.sides);
       out.push_back(std::move(s));
     }
   }
@@ -590,7 +626,9 @@ bool botmap_space(const br::Map& source, BotSpace& out, std::string& error,
   for (const br::Entity& e : m.entities)
     if (in_deathmatch(m, e)) point_solids(m, e, solids);
   const size_t brushes = solids.size();
-  patch_slabs(m, solids);
+  SlopePlanes kept;
+  for (Solid& s : solids) kept.take_all(s.sides);
+  patch_slabs(m, kept, solids);
   out.patches = static_cast<int32_t>(solids.size() - brushes);
 
   // Grown: what stops a player once a box, what a bot only notes once by the standing box.
@@ -606,7 +644,7 @@ bool botmap_space(const br::Map& source, BotSpace& out, std::string& error,
     } else {
       ++out.marks;
     }
-    if (!s.bevelled) out.bevels += add_bevels(s.sides);
+    if (!s.bevelled) out.bevels += add_bevels(s.sides, kept);
     if (stops_box) {
       for (const BotBox& box : boxes) {
         grown_brushes.push_back(grown(s, box, mapc::kSolid));
