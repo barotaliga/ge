@@ -8,10 +8,12 @@
 #include <optional>
 #include <utility>
 
+#include "gen3/text.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_own_hands.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 
 namespace shooters_edge::client {
 
@@ -91,10 +93,11 @@ bool RtcwMatchScreen::see(const RtcwDemoView& view, const DemoState& ds, const R
   texts_ = view.match.texts;
   now.entities = view.entities;
   now.key = [binds](std::string_view word) {
+    std::vector<std::string> keys;
     if (binds != nullptr)
       for (const auto& [key, bound] : *binds)
-        if (bound == word) return key;
-    return std::string();
+        if (ge::gen3::same_text(bound, word)) keys.push_back(key);
+    return hud::rtcw_key_names(keys);
   };
   const int32_t who = rtcw_under_crosshair(view.entities, client_, ds.eye, ds.angles, clear);
   if (who >= 0) {

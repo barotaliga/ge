@@ -7,13 +7,17 @@
 // ge:test tests/rtcw_look_test.cpp
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 
 #include "gen3/screen_field.hpp"
+#include "shooters_edge/menu/controls_page.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_look.hpp"
+#include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
 
 namespace shooters_edge::menu {
 
@@ -224,7 +228,7 @@ void row(Page& p, const ui::Item& it, const ui::Rect& box, bool focus, double se
   if (!heading) p.fill(box, focus ? kRowLit : kRowBack);
   const MenuColour c = heading || (it.stop() && !focus) ? kPlain : ink(it, focus);
   const float foot = box.y + kRowFoot;
-  std::string value = ui::item_value(it, "Yes", "No");
+  std::string value = ui::item_value(it, hud::rtcw_say("Yes"), hud::rtcw_say("No"));
   const bool typed = it.kind == ui::ItemKind::text;
   if (value.empty() && !typed && it.kind != ui::ItemKind::slider) {
     const std::string text = p.cut(it.text, kRowScale, box.w);
@@ -309,12 +313,60 @@ void window_page(Page& p, const ui::Page& page, const OwnLookFrame& frame, RtcwL
   }
 }
 
+// A label in the language spoken: in capitals where the English one is.
+std::string label(const std::string& english) {
+  std::string said = hud::rtcw_say(english);
+  if (said == english || std::ranges::any_of(english, [](char c) { return c >= 'a' && c <= 'z'; }))
+    return said;
+  constexpr uint8_t kFirstSmall = 0xE0, kLastSmall = 0xFE, kDivision = 0xF7, kDown = 0x20;
+  for (char& c : said) {
+    const auto letter = uint8_t(c);
+    const bool accented = letter >= kFirstSmall && letter <= kLastSmall && letter != kDivision;
+    if (accented || (c >= 'a' && c <= 'z')) c = char(letter - kDown);
+  }
+  return said;
+}
+
+// The keys an action is on, as the page of keys lists them ("UP, WHEEL UP"), by the language's own
+// names.
+std::string keys_label(std::string_view shown) {
+  constexpr std::string_view kBetween = ", ";
+  constexpr std::pair<std::string_view, std::string_view> kWheel[] = {{"wheel up", "mwheelup"},
+                                                                      {"wheel dn", "mwheeldown"}};
+  std::string out;
+  while (!shown.empty()) {
+    const size_t end = shown.find(kBetween);
+    std::string bind = hud::rtcw_text_key(shown.substr(0, end));
+    for (const auto& [listed, name] : kWheel)
+      if (bind == listed) bind = name;
+    if (!out.empty()) out += kBetween;
+    out += hud::rtcw_key_name(bind);
+    if (end == shown.npos) break;
+    shown.remove_prefix(end + kBetween.size());
+  }
+  return out;
+}
+
+// `page` in the language spoken.
+ui::Page told(ui::Page page) {
+  page.title = label(page.title);
+  for (ui::Item& it : page.items) {
+    const bool key = control_of(it.id, rtcw_menu().controls) != nullptr;
+    it.text = label(it.text);
+    it.hint = hud::rtcw_say(it.hint);
+    for (std::string& choice : it.choices) choice = key ? keys_label(choice) : label(choice);
+  }
+  return page;
+}
+
 }  // namespace
 
 RtcwLookPage rtcw_look_page(const ui::Menu& menu, const MenuFonts& fonts,
                             const OwnLookFrame& frame) {
   RtcwLookPage out;
-  const ui::Page& page = menu.top();
+  std::optional<ui::Page> said;
+  if (hud::rtcw_language() != hud::kRtcwEnglish) said = told(menu.top());
+  const ui::Page& page = said ? *said : menu.top();
   out.items.assign(page.items.size(), {});
   Page p(fonts, out);
   if (frame.level_page)

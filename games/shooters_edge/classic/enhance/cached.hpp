@@ -73,9 +73,16 @@ std::filesystem::path find_cache(std::span<const std::span<const uint8_t>> packs
 // the default root when empty): the mission pack's cache laid over the base game's when it was
 // made (shooters_edge/classic/content/files.hpp's `content_packs_with_mission`), else the base
 // game's own
-// (`content_packs`), else an empty path.
+// (`content_packs`), else an empty path. For a search path of a game's second program
+// (`SearchPath::multiplayer`) it is that program's folder in the cache (cache.hpp's `program_dir`)
+// when there is one: every reader below, handed it, looks there first and then in the pack's.
 std::filesystem::path content_cache(const classic::content::SearchPath& path,
                                     const std::filesystem::path& root = {});
+
+// The folder texture `name`'s maps are read from: `drawn_by`'s own when it holds the texture, else
+// the textures stage's.
+std::filesystem::path texture_folder(const std::filesystem::path& dir, std::string_view name,
+                                     std::string_view drawn_by = {});
 
 // The enhanced copy of texture `name` (the pack's w x h) into `rgba`: (w k) x (h k) x 4, k the
 // cache's scale. False (and `rgba` untouched) when there is none of a size that fits. `drawn_by`:

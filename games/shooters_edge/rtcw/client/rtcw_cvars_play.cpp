@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "console/cvar.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 
 namespace shooters_edge::client {
 
@@ -221,6 +222,18 @@ void add_rtcw_hud_cvars(con::Cvars& v, hud::RtcwHudSwitches& on) {
           .max = 60,
           .values = "0..60: that many seconds (3 the default)"},
          &on.centre_seconds);
+  v.add({.name = "cl_language",
+         .fallback = "0",
+         .flags = con::kArchive,
+         .help = "The language the menus, the match and the keys' names are told in, where the "
+                 "game's own files have it.",
+         .kind = con::CvarKind::integer,
+         .min = 0,
+         .max = hud::kRtcwLanguages - 1,
+         .values = "0: English (the default); 1: French; 2: German; 3: Italian; 4: Spanish"});
+  const auto spoken = [](const con::Cvar& c) { hud::rtcw_language_is(int32_t(c.number)); };
+  v.on_change("cl_language", spoken);
+  if (const con::Cvar* c = v.find("cl_language")) spoken(*c);
   spell_ours(v);
 }
 

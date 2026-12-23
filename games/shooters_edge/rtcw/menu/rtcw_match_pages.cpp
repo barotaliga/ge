@@ -11,6 +11,7 @@
 
 #include "gen3/keys.hpp"
 #include "gen3/text.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 
 namespace shooters_edge::menu {
 
@@ -173,12 +174,13 @@ gn::MenuFrame RtcwMatchPages::frame_of(gn::MenuFrame frame) {
   frame.cell = [this](float feeder, int32_t row, int32_t /*column*/) -> gn::MenuCell {
     if (row >= 0 && row < guns_for(feeder)) {
       const Gun& gun = kGuns[size_t(row)];
-      return {.text = std::string(gun.name), .picture = art(gun.picture)};
+      return {.text = hud::rtcw_say(gun.name), .picture = art(gun.picture)};
     }
     if (feeder != kSpawnFeeder || row < 0) return {};
-    if (row == 0) return {.text = "Auto Pick", .picture = {}};
+    if (row == 0) return {.text = hud::rtcw_say("Auto Pick"), .picture = {}};
     const bool known = texts_ && size_t(row) <= texts_->spawns.size();
-    return {.text = known ? texts_->spawns[size_t(row) - 1] : std::string(), .picture = {}};
+    return {.text = known ? hud::rtcw_say(texts_->spawns[size_t(row) - 1]) : std::string(),
+            .picture = {}};
   };
   return frame;
 }
@@ -239,7 +241,7 @@ bool RtcwMatchPages::open_sides(int32_t side) {
   if (setting(kPart).empty()) keep(kPart, "0");
   if (setting(kGoalsUp).empty()) keep(kGoalsUp, "0");
   keep(kWatches, side == hud::kRtcwWatchers ? "1" : "0");
-  keep(kGunName, std::string(gun_of(pick).name));
+  keep(kGunName, hud::rtcw_say(gun_of(pick).name));
   sides_ = true;
   return stage_.open(kRtcwSidePage);
 }
@@ -401,6 +403,7 @@ void RtcwMatchPages::show_goal(int32_t goal) {
     text = g.full[pick.side == hud::kRtcwAllies ? 1 : 0];
     if (!g.picture.empty()) picture = g.picture;
   }
+  text = hud::rtcw_say(text);
   std::ranges::replace(text, '*', '\n');
   keep(kGoalText, std::move(text));
   for (int32_t b = 0; b < kButtons; ++b) {
@@ -436,7 +439,7 @@ void RtcwMatchPages::show_pick() {
       {"window_weapon_pic", gun_of(pick).picture}, {"window_grenade_pic", side.grenade},
       {"window_item1_pic", play_as.items[0]},      {"window_item2_pic", play_as.items[1]}};
   for (const auto& [item, picture] : kCarried) put_picture(item, art(picture));
-  keep(kGunName, std::string(gun_of(pick).name));
+  keep(kGunName, hud::rtcw_say(gun_of(pick).name));
   show("window_feeder_soldierweap", pick.play_as == RtcwPlayAs::soldier);
   show("window_feeder_lieutweap", pick.play_as == RtcwPlayAs::lieutenant);
   // Someone who only watches has no class to go on to.
@@ -460,11 +463,16 @@ void RtcwMatchPages::draw(std::vector<gn::MenuPiece>& out) const {
   }
 }
 
-// What was said, the newest at the bottom.
+// What was said, the newest on the area's last row however little there is; what is said in more
+// rows than are left above it is not shown.
 void RtcwMatchPages::chat_lines(std::vector<gn::MenuPiece>& out, const gn::MenuPiece& at) const {
-  float y = at.rect.y + at.text_y;
-  for (const hud::RtcwSaidLine& said : chat_)
-    for (std::string& line : folded(said.text, fonts_, at.item->text_scale, at.item->font)) {
+  size_t left = hud::kRtcwPageChatKept;
+  for (auto said = chat_.rbegin(); said != chat_.rend(); ++said) {
+    std::vector<std::string> rows = folded(said->text, fonts_, at.item->text_scale, at.item->font);
+    if (rows.size() > left) return;
+    left -= rows.size();
+    float y = at.rect.y + at.text_y + kChatLine * float(left + 1);
+    for (std::string& line : rows) {
       gn::MenuPiece& piece = out.emplace_back();
       piece.kind = gn::MenuPieceKind::text;
       piece.text.text = std::move(line);
@@ -475,6 +483,7 @@ void RtcwMatchPages::chat_lines(std::vector<gn::MenuPiece>& out, const gn::MenuP
       piece.text.colour = at.colour;
       y += kChatLine;
     }
+  }
 }
 
 }  // namespace shooters_edge::menu

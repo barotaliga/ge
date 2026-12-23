@@ -336,6 +336,11 @@ struct FrameView {
   // THE REACH, m: how far the picture draws. Past half of it a mist closes every surface into
   // the sky behind it, all of it by the reach, and nothing farther is drawn; 0: no reach, no mist.
   double reach_m = 0;
+  // HOW FAR THIS FRAME'S AIR IS READ, m: a game that knows its frame shows no sky, and nothing
+  // hazed farther than this from the eye (a walled level's extent), says so, and the work done for
+  // the air beyond is left out (render/sky.hpp's shafts), the picture the same bit for bit. 0: not
+  // known, all of it is made.
+  double air_reach_m = 0;
   double time_s = 0;  // the frame's time (the renderer reads no clock)
   // THE LAMPS' LIGHT THE EYE HAS ADAPTED TO, lx on a white face (render/lights.hpp): what the
   // local lights round the eye add to the sky's light in the exposure, so a lit street at night

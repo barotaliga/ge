@@ -12,6 +12,7 @@
 
 #include "brush/map.hpp"
 #include "shooters_edge/app/gib_blood.hpp"
+#include "shooters_edge/client/drawn_sounds.hpp"
 #include "shooters_edge/q3/client/q3_corpse_gibs.hpp"
 
 namespace shooters_edge::client {
@@ -393,7 +394,12 @@ void Q3EffectMeshes::fall(const ge::brush::Map& map) {
       constexpr const char* kSplats[3] = {"player/gibimp1.wav", "player/gibimp2.wav",
                                           "player/gibimp3.wav"};
       const uint32_t roll = chance(step.at, now_ms_ + 1);
-      if ((roll & 1u) != 0) q3_effect_sound({kSplats[std::min((roll >> 1) & 3u, 2u)], step.at});
+      if ((roll & 1u) != 0) {
+        DemoSound splat;
+        splat.name = kSplats[std::min((roll >> 1) & 3u, 2u)];
+        splat.origin = step.at;
+        drawn_sounds().once(splat);
+      }
     }
     if (step.first && on_.marks) {
       const uint32_t roll = chance(step.at, now_ms_);

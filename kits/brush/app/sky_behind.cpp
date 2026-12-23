@@ -133,6 +133,8 @@ void prepare_sky_behind(gpu::Device& device, SkyBehind& behind, const SkyBehindR
     const float* at = fog->scene.eye;
     const auto unit = float(kUnitM);
     const float eye[3] = {at[0] * unit, at[2] * unit, at[1] * unit};
+    const double from_eye[3] = {eye[0], eye[1], eye[2]};
+    share_of_view(room.bsp, behind.share, from_eye, frame.planes);
     const float everything[4] = {0, 0, 0, 1};
     prepare_bsp_portal(device, scene, from, frame.view_proj, frame.inv_view_proj, eye, everything);
   }
@@ -147,7 +149,7 @@ void encode_sky_scene(const BspDraw& draw, const SkyBehind& behind,
                       const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
                       wgpu::CommandEncoder& encoder, const r::FrameGroup& frame) {
   if (!behind.shows) return;
-  encode_bsp_portal(draw, *behind.scene, pipelines, rec, encoder);
+  encode_bsp_portal(draw, *behind.scene, pipelines, rec, encoder, &behind.share);
   const BspView& view = behind.scene->view;
   if (behind.scene_fogged)
     encode_fill(behind, pipelines, rec, encoder, view.colour_view, view.depth_view, frame.block,

@@ -50,6 +50,12 @@ order (`games/shooters_edge/client/cvar_layers.hpp`):
   declares the overlap: `Overlap::same` (one setting, the game's default) or `Overlap::own` (the
   game's meaning; the lower one set aside while it is loaded). An undeclared meeting is a clash
   a test fails.
+- **A feature lifted for every game turns nothing on by itself.** What one game brought to the
+  engine, a plugin or the classic layer sits behind a setting that is off by default, and a game
+  has that setting only when its own settings register it: a shared function the game calls from
+  its `add_cvars`, where the feature makes sense for that game (`classic/lamp_glows_cvar.hpp` is
+  the pattern). The game it came from keeps its own default. Prove it: with the setting off, the
+  other games' pictures are the ones before.
 - **One value per game** where a player wants it so: `<scope>:<name>` (`Cvars::set_scoped`), never
   a second setting.
 

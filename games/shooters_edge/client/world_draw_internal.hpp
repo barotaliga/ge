@@ -132,7 +132,7 @@ struct WorldDraw {
   // reads the grown list the same way.
   std::filesystem::path models_cache;
   const ge::classic::OwnFigure* own_figure = nullptr;  // r_player_model's, as the models were read
-  const ge::classic::OwnWeapons* own_weapons = nullptr;  // r_weapon_models's, the same
+  const ge::classic::OwnWeapons* own_weapons = nullptr;  // `cr_items se`'s, the same
   const ge::classic::OwnItems* own_items = nullptr;      // r_item_models', the same
   std::unique_ptr<ModelMemo> models_memo;  // the files the models were read from, kept
   size_t listed = 0;  // the server's model list's length the models were read for
@@ -265,6 +265,7 @@ struct WorldDraw {
   std::vector<gr::MuzzleFire> lit_flames;
   WorldModels models;
   std::vector<ba::Mover> movers;  // this frame's (place_brushes)
+  LampGlows lamp_glows;           // the map's lamps glowing to this view's eye (r_lamp_glows)
   gr::HeldModels held;
   ge::viewmodel::Placement last_place;                 // the weapon's placement a frame ago
   std::vector<ge::viewmodel::PointLight> held_lights;  // the lights on it this frame

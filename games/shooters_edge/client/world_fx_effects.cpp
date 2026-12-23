@@ -358,6 +358,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         // so his teleport's or entry's burst is not thrown over it.
         if (e.name == "ge_burning") {
           throw_burning(p, s, out.births);
+          tell_burning(s.thrown, e.at, t);
           break;
         }
         if (e.name.starts_with("sq_")) {
