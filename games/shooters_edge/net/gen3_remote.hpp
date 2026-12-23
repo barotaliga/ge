@@ -22,8 +22,9 @@
 // `Remote::standing`).
 //
 // A SERVER THAT CHECKS FILES is told the window's packs (`Remote::packs_from`) at each game state,
-// and what the window lacks is fetched first (gen3_remote_fetch.hpp). What is drawn falls between
-// the last two snapshots (gen3_remote_draw.hpp).
+// and what the window lacks is fetched first (gen3_remote_fetch.hpp). A pack of the player's own
+// that the server does not name is neither proved nor read until the join ends (`hold_files`). What
+// is drawn falls between the last two snapshots (gen3_remote_draw.hpp).
 //
 // WHAT A GAME HANDS IN (`Gen3RemoteGame`, a struct of static functions the game derives from it;
 // its state derives from `Gen3Remote`). It must give:
@@ -291,10 +292,22 @@ void send_move(Remote& r, typename G::State& q, int32_t now_ms) {
   }
 }
 
+// The window's files held to what the server joined lets through: while it checks packs, its own
+// packs alone and the loose files of its kinds.
+inline void hold_files(Remote& r, std::string_view system_info) {
+  if (r.pure_files != nullptr)
+    *r.pure_files = ge::gen3::packet_info_value(system_info, "sv_pure") == "1";
+  if (r.shut_packs && r.packs_from != nullptr)
+    r.shut_packs(ge::gen3::packs_unlisted(*r.packs_from, system_info));
+}
+
 // The window's packs made those of the join's program, and the end told of them when they changed.
 template <class G>
 void hold_program(Remote& r, typename G::State& q) {
-  if (remote_mount_program(r) && r.packs_from != nullptr) hold_packs(G::kPacks, r, q.join->end);
+  if (!remote_mount_program(r) || r.packs_from == nullptr) return;
+  auto& end = q.join->end;
+  hold_packs(G::kPacks, r, end);
+  hold_files(r, end.stream.game.strings[size_t(ge::gen3::kCsSystemInfo)]);
 }
 
 // A game state came: the level's name, what the server holds the window to, the game's own part.
@@ -303,9 +316,7 @@ void level_told(Remote& r, typename G::State& q) {
   const auto& strings = q.join->end.stream.game.strings;
   q.loading = ge::gen3::packet_info_value(strings[size_t(ge::gen3::kCsServerInfo)], "mapname");
   const std::string& system = strings[size_t(ge::gen3::kCsSystemInfo)];
-  // A server that checks packs: the window's loose files are passed over but for its kinds.
-  if (r.pure_files != nullptr)
-    *r.pure_files = ge::gen3::packet_info_value(system, "sv_pure") == "1";
+  hold_files(r, system);
   // The server's cheat switch is the window's while joined: off holds every cheat setting
   // at its default (let go when the join ends), on lets them move as on a level of one's own.
   if (r.ignore.con != nullptr) {
@@ -379,7 +390,7 @@ bool tell_stage(Remote& r, typename G::State& q, const Gen3Over& over,
     said.push_back("ERROR: " + over.dropped);
     said.push_back("********************");
   }
-  if (r.pure_files != nullptr) *r.pure_files = false;
+  hold_files(r, "");
   r.own_server = r.standing = false;
   r.why = words.empty() ? "the connection was lost" : words;
   // The reason waits for the main page, which shows it over the root until a key is pressed.
@@ -522,7 +533,7 @@ void gen3_remote_start(Remote& r, const JoinConfig& cfg) {
 template <class G>
 void gen3_remote_stop(Remote& r) {
   typename G::State& q = G::state(r);
-  if (r.pure_files != nullptr) *r.pure_files = false;
+  gen3_remote_detail::hold_files(r, "");
   r.own_server = r.standing = false;
   r.join_shown = nullptr;
   G::stopped(r, q);

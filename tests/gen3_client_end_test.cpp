@@ -336,3 +336,29 @@ TEST(a_game_that_sends_its_connect_plain_still_gets_in) {
   }
   CHECK(plain);  // the info went as it is
 }
+
+// A client reads no command before a snapshot marked as in the game: one let go while it is still
+// loading is sent one, the reason with it; one let go from the game is marked as out of it.
+TEST(one_let_go_before_the_level_is_shown_it_so_it_reads_why) {
+  for (const bool playing : {false, true}) {
+    Pair pair;
+    pair.step(6);
+    CHECK(pair.client.stage == gn::ClientStage::primed);
+    CHECK((pair.client.stream.newest.flags & gn::kSnapNotActive) != 0 ||
+          !pair.client.stream.newest.valid);
+    if (playing) {
+      gn::client_move(pair.client, {pair.now + 10}, pair.now);
+      pair.step();
+      CHECK(pair.server.slots[0].state == gn::SlotState::active);
+    }
+    gn::server_drop(pair.server, 0, "your files differ");
+    pair.step();
+    CHECK(pair.client.stage == gn::ClientStage::idle);
+    CHECK(pair.client.stream.newest.valid &&
+          ((pair.client.stream.newest.flags & gn::kSnapNotActive) != 0) == playing);
+    std::string why;
+    for (const gn::ClientEvent& e : pair.client.events)
+      if (e.kind == gn::ClientEvent::Kind::dropped) why = e.text;
+    CHECK_MSG(why.find("your files differ") != std::string::npos, why);
+  }
+}

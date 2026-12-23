@@ -676,8 +676,8 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   set4(d.staged.fast_sky, lin(o.sky_colour[0]), lin(o.sky_colour[1]), lin(o.sky_colour[2]),
        o.fast_sky ? 1 : (o.sky_played ? (o.cull && o.pvs ? -2 : -1) : 0));
   // w: 1 the figures' shadows over the lightmaps by the picked lights.
-  set4(d.staged.detail, std::max(o.picmip, 0), o.fullbright ? 1 : 0, o.from_above ? 1 : 0,
-       lightmap_overlay(o) && d.caster_lights > 0 ? 1 : 0);
+  set4(d.staged.detail, std::max(o.picmip, 0), o.unlit > 0 ? 2 : (o.fullbright ? 1 : 0),
+       o.from_above ? 1 : 0, lightmap_overlay(o) && d.caster_lights > 0 ? 1 : 0);
   set4(d.staged.classic, o.classic_light, o.classic_lift, std::clamp(o.anisotropy, 1, 16),
        o.crisp_sky ? 1 : 0);
   const bool soft = o.software && o.mode == Mode::classic && soft_scene(s);
@@ -763,7 +763,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
                   : style_level(d.light_styles[size_t(k)], view.time_s));
   const double veil = o.sky_light * o.sky_seen;
   set4(d.staged.veil, veil * o.sky_tint[0], veil * o.sky_tint[1], veil * o.sky_tint[2],
-       s.full_light);
+       o.unlit > 0 ? o.unlit : s.full_light);
   if (s.sky_texture < s.map.textures.size()) {
     // The sky texture's rectangle: any vertex of a sky face carries it.
     for (size_t k = 0; k < s.vertices.size(); ++k) {

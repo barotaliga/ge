@@ -8,6 +8,7 @@
 #include "shooters_edge/rtcw/net/rtcw_server_game.hpp"
 
 #include <cstdlib>
+#include <iterator>
 #include <memory>
 #include <span>
 #include <string>
@@ -123,6 +124,13 @@ gs::ServerGame made() {
   }();
   s.rules = rules.data();
   s.rule_count = int(rules.size());
+  // A setting and a command of ours the game's own configs spell another way.
+  static constexpr gs::SettingName kNames[] = {{"rconpassword", "rcon_password"}};
+  s.names = kNames;
+  s.name_count = int(std::size(kNames));
+  static constexpr gs::CommandName kCommands[] = {{"cvar_restart", "resetall"}};
+  s.command_names = kCommands;
+  s.command_name_count = int(std::size(kCommands));
   s.create = create;
   s.destroy = destroy;
   s.frame_seconds = Hand<&gs::ServerGame::frame_seconds>::on;

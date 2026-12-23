@@ -173,8 +173,9 @@ void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& vie
   gr::fog_uniforms(f.area_fog, f.staged);
 }
 
-// How many times the display brightens a 46 map's frame, which its fogs' colours are before.
-float fog_brightening(const WorldDraw& f) {
+// How many times the display brightens a 46 map's frame, which its fogs' colours are before and
+// its white lightmap shows as.
+float frame_brightening(const WorldDraw& f) {
   return float(1 << std::clamp(f.picture->q3fx.bright_bits, 0, 2));
 }
 
@@ -194,7 +195,7 @@ float sky_away(const WorldDraw& f, const gr::FrameView& view, const FxFrame& fx)
 gr::FlatFog world_fog(const WorldDraw& f, const gr::FrameView& view, const FxFrame& fx) {
   const bool typed = f.picture->fog_serial != f.made.fog_serial;
   if (!typed && fx.distance_fog != nullptr && fx.distance_fog->air.on())
-    return ba::flat_distance_fog(*fx.distance_fog, fog_brightening(f), sky_away(f, view, fx));
+    return ba::flat_distance_fog(*fx.distance_fog, frame_brightening(f), sky_away(f, view, fx));
   if (!f.picture->ce.fog) return {};  // r_fog 0: clear air
   ge::brush::MapFog fog = f.fog;
   if (typed) ge::brush::parse_fog(f.picture->fog, &fog);
@@ -303,6 +304,7 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
   }
   eye.swaps = materials_swaps(*f.materials, fx.material_swaps);
   if (fx.distance_fog != nullptr) eye.distance = *fx.distance_fog;
+  eye.unlit = fx.unlit;
   classic_view_switches(f, eye);
   prepare_materials_classic(d, *f.materials, f.scene.map, eye, gamma, &fx, placed);
   say_overdraw(f, view.time_s);
@@ -539,7 +541,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   }
   gr::fill_uniforms(f.staged, view, f.w, f.h, o.reflections > 0 || upscale ? &f.history : nullptr,
                     smooth ? jitter : nullptr);
-  prepare_area_fog(d, f, view, o.mode == ba::Mode::v2);
+  o.unlit = fx.unlit && f.materials ? static_cast<double>(frame_brightening(f)) : 0;
+  prepare_area_fog(d, f, view, o.mode == ba::Mode::v2 && o.unlit <= 0);
   d.queue.WriteBuffer(f.uniforms, 0, &f.staged, sizeof f.staged);
   gr::prepare_sky(f.skypass, view);
   // The moment's lights: a gun's flash strong enough to light the room in the modern look, and
@@ -573,6 +576,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     over_eye.no_sun = f.picture && !f.picture->q3fx.draw_sun;
     if (f.materials) over_eye.swaps = materials_swaps(*f.materials, fx.material_swaps);
     if (fx.distance_fog != nullptr) over_eye.distance = *fx.distance_fog;
+    over_eye.unlit = fx.unlit;
     if (f.materials) {
       const std::span<const effects::Light> more =
           begin_materials_over(*f.materials, f.scene.map, over_eye, &fx);
@@ -595,8 +599,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         l.colour[0] = l.colour[1] = l.colour[2] = y;
       }
     moving = lit.first(moved);  // the accents after them are the walls' own
-    ba::set_dynamic_lights(
-        f.bsp, f.picture && f.picture->flash_blend ? std::span<const effects::Light>() : lit);
+    ba::set_dynamic_lights(f.bsp, o.unlit > 0 || (f.picture && f.picture->flash_blend)
+                                      ? std::span<const effects::Light>()
+                                      : lit);
     for (size_t k = 0; k < fx.light_styles.size();
          k++)  // the server's flicker, pulses and switches
       if (f.bsp.light_styles[k] != fx.light_styles[k])
@@ -634,8 +639,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     if (f.materials) {
       // The game's scene behind the sky, in the scene's own fog.
       prepare_materials_behind(d, *f.materials, {f.layout, f.skypass, f.bsp, f.w, f.h}, f.staged,
-                               fx.distance_fog, fog_brightening(f), f.bsp.sky_shown && !o.no_world,
-                               sky_away(f, view, fx));
+                               fx.distance_fog, frame_brightening(f),
+                               f.bsp.sky_shown && !o.no_world, sky_away(f, view, fx));
       prepare_materials_over(d, *f.materials, f.scene.map, over_eye, f.staged, o.brightness,
                              f.area_fog_made ? &f.area_fog.volume_view : nullptr);
     }
