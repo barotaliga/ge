@@ -277,13 +277,65 @@ void encode_air(const Liquids& liquids, const gpu::PipelineSet& pipelines, Frame
   pass.End();
 }
 
-// The other bodies drawn this frame, the nearest to the eye first, to a lava's uniform (its air
-// leaves the rays that land on them alone).
-void list_others(const Liquids& liquids, Liquids::Slot& slot, const FrameView& view) {
+// Where a box stands on the screen (NDC): what of the frame its rays pass through. The whole of it
+// when a corner is beside or behind the eye.
+struct ScreenRect {
+  double lo[2] = {-1e9, -1e9}, hi[2] = {1e9, 1e9};
+};
+
+ScreenRect screen_rect(const CameraMatrices& cam, const FrameView& view, const double lo[3],
+                       const double hi[3]) {
+  constexpr double kNearW = 0.05;  // m before the eye
+  ScreenRect r{{1e9, 1e9}, {-1e9, -1e9}};
+  for (int c = 0; c < 8; ++c) {
+    float rel[4] = {0, 0, 0, 1}, clip[4];
+    for (int k = 0; k < 3; ++k)
+      rel[k] = static_cast<float>(((c >> k) & 1 ? hi[k] : lo[k]) - view.eye[k]);
+    transform(cam.view_proj, rel, clip);
+    if (clip[3] < kNearW) return {};
+    for (int k = 0; k < 2; ++k) {
+      const double at = static_cast<double>(clip[k]) / static_cast<double>(clip[3]);
+      r.lo[k] = std::min(r.lo[k], at);
+      r.hi[k] = std::max(r.hi[k], at);
+    }
+  }
+  return r;
+}
+
+// The other bodies a ray through this lava's air can land on, to its uniform (its air leaves those
+// rays alone): the ones that stand in the screen's part its air covers, let out by the most it can
+// bend a ray. A level may hold far more bodies than that (a pool cut round what stands in it is a
+// body a piece), and past kLiquidOthers the farthest are the ones let go.
+void list_others(const Liquids& liquids, Liquids::Slot& slot, const FrameView& view,
+                 const CameraMatrices& cam) {
+  LiquidGpuBody& own = slot.staged;
+  own.lava_tile[2] = 0;
+  if (!slot.shown || !slot.seen || own.fx[1] <= 0) return;  // nothing bent, nothing asked
+  const double lo[3] = {own.box[0], own.info[0], own.box[1]};
+  const double hi[3] = {own.box[2], own.info[0] + kShimmerHeight, own.box[3]};
+  ScreenRect air = screen_rect(cam, view, lo, hi);
+  if (own.fume[3] > 0) {
+    air = {};  // a stir's plume is hotter than the layer: no bound on its bend
+  } else {
+    // A ray's bend, rad, is at most the shimmer over its whole path in the layer, across and up;
+    // on the screen that is the lens's scale times it, and more off the middle.
+    const double path = std::hypot(hi[0] - lo[0], hi[2] - lo[2], kShimmerHeight);
+    const double lens = std::max(std::abs(cam.proj.m[0]), std::abs(cam.proj.m[5]));
+    const double out = 3 * lens * static_cast<double>(own.fx[1]) * path;
+    for (int k = 0; k < 2; ++k) {
+      air.lo[k] -= out;
+      air.hi[k] += out;
+    }
+  }
   std::vector<std::pair<double, const LiquidGpuBody*>> near;
   for (const Liquids::Slot& other : liquids.bodies) {
     if (&other == &slot || !other.shown || !other.seen) continue;
     const float* b = other.staged.box;
+    const double level = other.staged.info[0];
+    const double from[3] = {b[0], level, b[1]}, to[3] = {b[2], level, b[3]};
+    const ScreenRect r = screen_rect(cam, view, from, to);
+    if (r.lo[0] > air.hi[0] || r.hi[0] < air.lo[0] || r.lo[1] > air.hi[1] || r.hi[1] < air.lo[1])
+      continue;
     const double dx = view.eye[0] - std::clamp<double>(view.eye[0], b[0], b[2]);
     const double dz = view.eye[2] - std::clamp<double>(view.eye[2], b[1], b[3]);
     near.emplace_back(dx * dx + dz * dz, &other.staged);
@@ -291,10 +343,10 @@ void list_others(const Liquids& liquids, Liquids::Slot& slot, const FrameView& v
   const size_t n = std::min<size_t>(near.size(), kLiquidOthers);
   std::partial_sort(near.begin(), near.begin() + static_cast<std::ptrdiff_t>(n), near.end());
   for (size_t i = 0; i < n; ++i) {
-    std::memcpy(slot.staged.others[i], near[i].second->box, sizeof slot.staged.others[i]);
-    slot.staged.other_levels[i / 4][i % 4] = near[i].second->info[0];
+    std::memcpy(own.others[i], near[i].second->box, sizeof own.others[i]);
+    own.other_levels[i / 4][i % 4] = near[i].second->info[0];
   }
-  slot.staged.lava_tile[2] = static_cast<float>(n);
+  own.lava_tile[2] = static_cast<float>(n);
 }
 
 }  // namespace
@@ -499,7 +551,7 @@ void prepare_liquid(gpu::Device& device, Liquids& liquids, const FrameView& view
   }
   prepare_slime(device, liquids, view);
   for (Liquids::Slot& slot : liquids.bodies) {
-    if (slot.lake >= 0) list_others(liquids, slot, view);
+    if (slot.lake >= 0) list_others(liquids, slot, view, cam);
     device.queue.WriteBuffer(slot.uniform, 0, &slot.staged, sizeof slot.staged);
   }
   prepare_lava(device, liquids.lava, view, pools);
