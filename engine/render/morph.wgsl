@@ -492,6 +492,14 @@ fn skinned_lit(k: Skinned, v: vec3f, l: vec3f, e: vec3f) -> vec3f {
 }
 #endif
 
+// Whether this view is a pane's mirror of the figures (GlassMirror::view): it shows a player's own
+// figure whole, which their own eye sees cut. The mark is a sixth plane with no direction, which
+// culls nothing.
+fn whole_figures() -> bool {
+  let mark = frame.planes[5];
+  return mark.w > 0.0 && all(mark.xyz == vec3f(0.0));
+}
+
 @fragment
 fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
   let d = draws[in.draw];
@@ -506,7 +514,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
   if (see_through_gone(d.shade_dir.w, in.position.xy, frame.time.y)) {
     discard;
   }
-  if (d.cut.w > 0.0 && in.stood > d.cut.x) {  // above the draw's level cut
+  if (d.cut.w > 0.0 && in.stood > d.cut.x && !whole_figures()) {  // above the draw's level cut
     discard;
   }
 #if !material

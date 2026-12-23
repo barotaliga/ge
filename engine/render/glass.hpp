@@ -14,17 +14,14 @@
 //   them; a new one is drawn a face a frame (`GlassWork`), softened, then faded in. A kept room is
 //   looked at again seldom (a face every `refresh_frames`), blended in, so a changed lamp or an
 //   open door arrives softly.
-// - THE GAME DRAWS THE FACES, as it draws its second views: `prepare_glass` says which, and gives
-// the
-//   frame block to draw with.
-// - WHO STANDS BEFORE IT (`GlassMirror`): the kept rooms hold no one, so the pane that fills the
-// most
-//   of the view gets the figures alone drawn as its mirror image sees them (`mirror`, half the
-//   picture's size, nothing of the level in it), laid over the kept room where they stand nearer
-//   than its walls. No figure near, nothing is drawn.
-// - A WINDOW PAINTED ON A WALL (glass::Kind::painted) shines over its own picture, each leaded
-// piece
-//   at its own lean.
+// - THE GAME DRAWS THE FACES, as it draws its second views: `prepare_glass` says which,
+//   and gives the frame block to draw with.
+// - WHO STANDS BEFORE IT (`GlassMirror`): the kept rooms hold no one, so the pane that fills
+//   the most of the view gets the figures alone drawn as its mirror image sees them (`mirror`, half
+//   the picture's size, nothing of the level in it), laid over the kept room where they stand
+//   nearer than its walls. No figure near, nothing is drawn.
+// - A WINDOW PAINTED ON A WALL (glass::Kind::painted) shines over its own picture,
+//   each leaded piece at its own lean.
 //
 // The frame:   work = prepare_glass(...);
 //              for each face of work: the game draws the level into glass.face_colour_view /
@@ -90,7 +87,9 @@ struct GlassWork {
 
 // The figures as one pane mirrors them. The view is the frame's own from the eye's image behind the
 // pane, its left and right swapped, so the figures' pipelines draw it as they draw the frame (front
-// faces stay front faces).
+// faces stay front faces). Draws staged relative to an eye are staged for `eye`. A player's own
+// figure, which the first person cuts off below the neck or hides (MorphDraw::cut), is whole here:
+// the block's sixth plane says so, one without a direction, which culls nothing.
 struct GlassMirror {
   bool on = false;                         // this frame's: draw the figures into it
   double eye[3] = {0, 0, 0};               // the eye's image (world m)
@@ -103,6 +102,8 @@ struct GlassMirror {
 };
 // Whether a body of radius `radius` at `at` may stand in the mirror's picture: before the pane.
 bool in_glass_mirror(const GlassMirror& mirror, const double at[3], double radius);
+// Turns the frame's block `u` into the mirror's by its plane, and sets the mirror's `eye`.
+void turn_to_mirror(FrameUniforms& u, const FrameView& view, GlassMirror& mirror);
 
 struct Glass {
   GlassSettings settings;

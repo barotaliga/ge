@@ -133,42 +133,6 @@ void bind_panes(gpu::Device& device, Glass& g) {
                              g.room_sampler, g.lamps, g.mirror.colour_view, g.mirror.depth_view});
 }
 
-// The view `u` turned to the eye's image behind the plane (n, from), left and right swapped.
-void mirrored_view(FrameUniforms& u, const FrameView& view, GlassMirror& m) {
-  const double* n = m.normal;
-  const double off = 2 * (view.eye[0] * n[0] + view.eye[1] * n[1] + view.eye[2] * n[2] - m.from);
-  for (int k = 0; k < 3; ++k) {
-    m.eye[k] = view.eye[k] - off * n[k];
-    u.eye[k] = static_cast<float>(m.eye[k]);
-    u.eye_delta[k] = 0;
-  }
-  double r[3][3];
-  for (int i = 0; i < 3; ++i)
-    for (int k = 0; k < 3; ++k) r[i][k] = (i == k ? 1.0 : 0.0) - 2 * n[i] * n[k];
-  // clip = swap . view_proj . r: columns are the world's axes.
-  float vp[16], inv[16];
-  std::memcpy(vp, u.view_proj, sizeof vp);
-  std::memcpy(inv, u.inv_view_proj, sizeof inv);
-  for (int c = 0; c < 3; ++c)
-    for (int row = 0; row < 4; ++row) {
-      double sum = 0;
-      for (int k = 0; k < 3; ++k) sum += static_cast<double>(vp[k * 4 + row]) * r[k][c];
-      u.view_proj[c * 4 + row] = static_cast<float>(row == 0 ? -sum : sum);
-    }
-  u.view_proj[12] = -vp[12];
-  for (int c = 0; c < 4; ++c)
-    for (int row = 0; row < 3; ++row) {
-      double sum = 0;
-      for (int k = 0; k < 3; ++k) sum += r[row][k] * static_cast<double>(inv[c * 4 + k]);
-      u.inv_view_proj[c * 4 + row] = static_cast<float>(c == 0 ? -sum : sum);
-    }
-  u.inv_view_proj[3] = -inv[3];
-  std::memcpy(u.prev_view_proj, u.view_proj, sizeof u.prev_view_proj);
-  for (float& j : u.jitter) j = 0;
-  for (float& f : u.fog) f = 0;
-  frustum_rows(u);
-}
-
 // How much of the view a sheet fills, roughly: its area, turned from the eye, over the distance's
 // square (sr, at most a half space's).
 double fills(const glass::Sheet& s, const Glass::Bounds& b, const double eye[3]) {
@@ -202,7 +166,7 @@ void pick_mirror(Glass& g, const FrameView& view, const FrameUniforms& frame) {
   }
   if (!g.mirror.on) return;
   g.mirror.view = frame;
-  mirrored_view(g.mirror.view, view, g.mirror);
+  turn_to_mirror(g.mirror.view, view, g.mirror);
   g.mirror.view.size[0] = static_cast<float>(g.mirror.width);
   g.mirror.view.size[1] = static_cast<float>(g.mirror.height);
   g.mirror.view.size[2] = 1.0f / static_cast<float>(g.mirror.width);
@@ -401,6 +365,42 @@ void create_glass(gpu::Device& device, gpu::PipelineSet& pipelines, Glass& g,
       make_buffer(device, "glass.mirror.frame", sizeof(FrameUniforms), BU::Uniform | BU::CopyDst);
   bind_glass_targets(device, g, 2, 2);
   set_glass(device, g, {}, {});
+}
+
+void turn_to_mirror(FrameUniforms& u, const FrameView& view, GlassMirror& m) {
+  const double* n = m.normal;
+  const double off = 2 * (view.eye[0] * n[0] + view.eye[1] * n[1] + view.eye[2] * n[2] - m.from);
+  for (int k = 0; k < 3; ++k) {
+    m.eye[k] = view.eye[k] - off * n[k];
+    u.eye[k] = static_cast<float>(m.eye[k]);
+    u.eye_delta[k] = 0;
+  }
+  double r[3][3];
+  for (int i = 0; i < 3; ++i)
+    for (int k = 0; k < 3; ++k) r[i][k] = (i == k ? 1.0 : 0.0) - 2 * n[i] * n[k];
+  // clip = swap . view_proj . r: columns are the world's axes.
+  float vp[16], inv[16];
+  std::memcpy(vp, u.view_proj, sizeof vp);
+  std::memcpy(inv, u.inv_view_proj, sizeof inv);
+  for (int c = 0; c < 3; ++c)
+    for (int row = 0; row < 4; ++row) {
+      double sum = 0;
+      for (int k = 0; k < 3; ++k) sum += static_cast<double>(vp[k * 4 + row]) * r[k][c];
+      u.view_proj[c * 4 + row] = static_cast<float>(row == 0 ? -sum : sum);
+    }
+  u.view_proj[12] = -vp[12];
+  for (int c = 0; c < 4; ++c)
+    for (int row = 0; row < 3; ++row) {
+      double sum = 0;
+      for (int k = 0; k < 3; ++k) sum += r[row][k] * static_cast<double>(inv[c * 4 + k]);
+      u.inv_view_proj[c * 4 + row] = static_cast<float>(c == 0 ? -sum : sum);
+    }
+  u.inv_view_proj[3] = -inv[3];
+  std::memcpy(u.prev_view_proj, u.view_proj, sizeof u.prev_view_proj);
+  for (float& j : u.jitter) j = 0;
+  for (float& f : u.fog) f = 0;
+  frustum_rows(u);
+  u.planes[5][3] = 1;  // the mark of a mirror of figures: whole ones (morph.wgsl's `whole_figures`)
 }
 
 bool in_glass_mirror(const GlassMirror& m, const double at[3], double radius) {
