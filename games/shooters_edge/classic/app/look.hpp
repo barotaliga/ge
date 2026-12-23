@@ -230,9 +230,6 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_dynamic: the moment's lights (a muzzle's flash, a rocket's glow, an explosion) light the
   // walls and the models; off, none do.
   bool dynamic = true;
-  // r_lamp_glows (classic/lamp_glows_cvar.hpp, only in the games that ask for it): the map's lamps
-  // glow to the eye. Off by default; the modern look.
-  bool lamp_glows = false;
   // gl_flashblend (Quake's own, shooters_edge/classic/flash_blend.hpp): each of the moment's lights
   // drawn as a glowing disc turned to the eye, the walls, doors and lifts left unlit by it (the
   // figures still take it). Either look.
