@@ -113,6 +113,10 @@ things and the HUD are left out of both. Give it the packs the original's checko
 - **Read the worst sheets before you call one a fault.** What stays in the original's picture: a
   trap's shot and its light, a lava ball's glow, sparks. In Return to Castle Wolfenstein a room
   behind a door is left out by the original while the door is shut, so its doorway differs.
+- **A black gap in both is the map's own hole**, a side no player sees. The original never clears its
+  frame, so a walk from spot to spot leaves the last spot's picture there; for Quake III Arena and
+  Return to Castle Wolfenstein the script wipes it and lists the views (`holes/`). Quake and Quake II
+  are not wiped: there, start the original at that one spot before you call a missing wall ours.
 - **A view "left out" stopped the original itself** there; the other spots still stand.
 - **An opening scene holds the eye.** A campaign map of Return to Castle Wolfenstein is run through
   at speed for 140 s first; the lab fails a view whose eye is not the player's.
