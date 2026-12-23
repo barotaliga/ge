@@ -58,13 +58,18 @@ constexpr float kSpreadReachU = 2048;
 constexpr float kSpread[2] = {0.04f, 0.04f}, kWideSpread[2] = {0.14f, 0.08f};
 constexpr int kOneBarrel = 6, kPelletsMost = 16;
 constexpr float kPlate[3] = {0.16f, 0.15f, 0.14f};  // dull steel, linear
-constexpr float kNearFaceU = 16;        // a face this near the point along an axis is the one hit
-constexpr double kSparkHard = 0.7;      // a round this hard off metal lights the face it sparks on
-constexpr double kHotReachU = 72;       // how far a molten or white-hot hole lights the room
-constexpr double kHotLightK = 1800;     // a hole this hot does
-constexpr double kGlobeShare = 0.65;    // a blast's gas under water against its ball in the air
-constexpr float kDeepestU = 4096;       // the water's surface looked for this far over a blast
-constexpr double kHotLightMostS = 0.8;  // and for this long at most
+constexpr float kNearFaceU = 16;    // a face this near the point along an axis is the one hit
+constexpr double kSparkHard = 0.7;  // a round this hard off metal lights the face it sparks on
+// A hot round's light: held this far off the face, reaching this far (a great one's twice that),
+// one light for all within kHotNearM.
+constexpr double kHotLightK = 1700;  // a hole this hot has one
+constexpr double kHotLightOffM = 0.3, kHotReachM = 2.4, kHotNearM = 0.6;
+constexpr double kHotFlashS = 0.14, kGreatFlashS = 0.4, kHotGlowMostS = 1.2;
+constexpr double kHotFlashLevel = 2.2, kHotGlowLevel = 0.7;
+constexpr float kGreatHoleM = 0.3f;  // a crater this wide is a great ball's
+constexpr float kWhiteHot[3] = {1.0f, 0.78f, 0.5f}, kEmberRgb[3] = {1.0f, 0.36f, 0.1f};
+constexpr double kGlobeShare = 0.65;  // a blast's gas under water against its ball in the air
+constexpr float kDeepestU = 4096;     // the water's surface looked for this far over a blast
 
 // The mean colour of texture `index` (linear), off the pack's palette; kept a map. All below 0
 // without the texture's pixels or a palette.
@@ -222,19 +227,26 @@ void meet_face(const FxScene& l, FxState& s, const Struck& f, bool fixed, const 
   h.strike.wet = c == ge::brush::Cell::water || c == ge::brush::Cell::slime;
 }
 
-// A hole hot enough to light the room round it does while it cools.
+// A hot round lights the room where it lands: a flash in its own colour, then its hole's glow,
+// weaker and orange, for as long as it is seen to cool.
 void hot_light(FxState& s, const gr::StrikeRound& r, const double at[3], const double normal[3],
                double t) {
   if (r.heat_k < kHotLightK) return;
+  const bool great = r.crater_m > kGreatHoleM;
   LitGlow g;
-  for (int k = 0; k < 3; ++k) {
-    g.glow.at[k] = at[k] + normal[k] * 0.1;
-    g.glow.rgb[k] = r.melt > 0 ? r.glow[k] : std::array<float, 3>{1.0f, 0.62f, 0.3f}[size_t(k)];
-  }
-  g.glow.radius_m = kHotReachU * ge::brush::kUnitM;
-  g.glow.fade_s = std::min(double(r.heat_s), kHotLightMostS);
   g.born = t;
-  s.glows.push_back(g);
+  for (int k = 0; k < 3; ++k) {
+    g.glow.at[k] = at[k] + normal[k] * kHotLightOffM;
+    g.glow.rgb[k] = r.melt > 0 ? r.glow[k] : kWhiteHot[k];
+  }
+  g.glow.radius_m = great ? 2 * kHotReachM : kHotReachM;
+  g.glow.fade_s = great ? kGreatFlashS : kHotFlashS;
+  g.level = kHotFlashLevel;
+  light_glow(s, g, kHotNearM);
+  std::copy(kEmberRgb, kEmberRgb + 3, g.glow.rgb);
+  g.glow.fade_s = std::min(double(r.heat_s), kHotGlowMostS);
+  g.level = kHotGlowLevel;
+  light_glow(s, g, kHotNearM);
 }
 
 }  // namespace

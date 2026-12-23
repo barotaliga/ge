@@ -36,6 +36,9 @@ using namespace detail::world_fx;
 
 namespace {
 
+// A rail's light: up to this many along its line, one each kRailLightEveryM.
+constexpr int kRailLights = 6;
+constexpr double kRailLightEveryM = 3, kRailLightM = 3.2, kRailLightLevel = 1.1, kRailLightS = 0.3;
 constexpr int kEveryRound = 3;       // one round in this many leaves its line
 constexpr float kLineFromU = 24;     // a line starts this far out of the eye it was fired from
 constexpr double kWispFromS = 0.12;  // the barrel smokes from this long after its last flash
@@ -101,6 +104,27 @@ void trail_line(const FxScene& l, const gr::StrandLook& strand, const sh::Vec3f&
   const sh::Vec3f at = ge::shooter::mad(from, hi, to - from);
   push(from, at, wet_from);
   push(at, to, wet_to);
+}
+
+void rail_light(FxState& s, const sh::Vec3f& from, const sh::Vec3f& to, double t, uint32_t tint) {
+  static const gr::StrandLook* const kRail = look("strand.rail");
+  if (kRail == nullptr) return;
+  double a[3], b[3];
+  put(engine_point(from), a);
+  put(engine_point(to), b);
+  const double len = std::hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const int n = std::clamp(int(len / kRailLightEveryM), 1, kRailLights);
+  LitGlow g;
+  g.born = t;
+  g.level = kRailLightLevel;
+  g.glow.fade_s = kRailLightS;
+  g.glow.radius_m = kRailLightM;
+  for (int k = 0; k < 3; ++k)
+    g.glow.rgb[k] = tint != 0 ? float(tint >> (16 - 8 * k) & 255) / 255 : kRail->glow[size_t(k)];
+  for (int i = 0; i < n; ++i) {
+    for (int k = 0; k < 3; ++k) g.glow.at[k] = a[k] + (b[k] - a[k]) * (i + 0.5) / n;
+    s.glows.push_back(g);
+  }
 }
 
 sh::Vec3f drawn_root(const FxState& s, const sh::Vec3f& from) {

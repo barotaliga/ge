@@ -162,6 +162,7 @@ bool trail(const FxHit& h, FxState& s, double t, FxFrame& out) {
   static const ge::render::StrandLook* const kRail = ge::render::strand_look("strand.rail");
   if (s.on.beams) {
     trail_line(h.l, *kRail, drawn_root(s, e.at), e.end, s.seed++, out);
+    rail_light(s, drawn_root(s, e.at), e.end, t);
   } else {
     fx::rail_spiral(from, to, s.seed++, &out.births);  // the classic coil of specks
   }

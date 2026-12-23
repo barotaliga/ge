@@ -281,11 +281,16 @@ struct MarkFaces {
 };
 inline constexpr double kBeamHoldS = 0.2;  // a beam not sent again for this long is let go
 
-// A scripted effect's light (engine/particles' Glow) and when it was thrown.
+// A light that fades (engine/particles' Glow) and when it was lit: a scripted effect's, a hot
+// hole's, a rail's.
 struct LitGlow {
   ge::particles::Glow glow;
   double born = 0;
+  double level = 0;  // how bright at first; 0: by its reach, the classic rule
 };
+// `g` lit; one like it (its fade, its colour) still burning within `near_m` is lit anew instead,
+// so a gun held on a wall keeps one light and not one a round.
+void light_glow(FxState& s, const LitGlow& g, double near_m);
 
 // Frees a game module's own effects state (`FxState::game_fx`) by the module's own call.
 struct GameFxFree {
@@ -849,6 +854,9 @@ void lay_trail(FxFrame& out, int key, const ge::render::StrandLook& strand, cons
 // A whole line from `from` to `to` (map units), cut where it goes through a liquid's surface.
 void trail_line(const FxScene& l, const ge::render::StrandLook& strand, const sh::Vec3f& from,
                 const sh::Vec3f& to, uint32_t seed, FxFrame& out, uint32_t tint = 0);
+// The light a rail throws along its whole line for a moment, in `tint`'s colour (0: the strand's).
+void rail_light(FxState& s, const sh::Vec3f& from, const sh::Vec3f& to, double t,
+                uint32_t tint = 0);
 // A pellet's or a bullet's way from the gun to where it struck, one round in three.
 void round_line(const FxScene& l, FxState& s, const sh::Vec3f& from, const sh::Vec3f& at,
                 FxFrame& out);

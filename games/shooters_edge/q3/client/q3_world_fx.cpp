@@ -47,6 +47,7 @@ bool rail_line(const FxScene& l, FxState& s, const Effect& e, const double from[
   if (s.on.beams) {  // the shared line, in its core's colour
     static const ge::render::StrandLook* const kRail = ge::render::strand_look("strand.rail");
     trail_line(l, *kRail, drawn_root(s, e.at), e.end, s.seed++, out, kRailTint);
+    rail_light(s, drawn_root(s, e.at), e.end, t, kRailTint);
     return true;
   }
   HeldBeam b;         // held by no one: it stays where it was fired
@@ -78,6 +79,7 @@ bool q3_named_trail(const FxScene& l, FxState& s, const Effect& e, const double*
     if (s.on.beams) {
       const size_t was = out.trail_lines.size();
       trail_line(l, *kRail, drawn_root(s, e.at), e.end, s.seed++, out, uint32_t(e.colour));
+      rail_light(s, drawn_root(s, e.at), e.end, t, uint32_t(e.colour));
       if (out.trail_lines.size() > was) out.trail_lines[was].gun_of = e.entity;
     }
     return true;
