@@ -231,6 +231,42 @@ TEST(a_mist_is_one_unlit_picture_laid_by_its_alpha) {
   CHECK(!mist("\t{\n\t\tmap $lightmap\n\t\tblendFunc blend\n\t}\n"));
 }
 
+// The glow on a far land's horizon: the same, added by its alpha.
+TEST(a_haze_is_one_unlit_picture_added_by_its_alpha) {
+  const auto haze = [](const std::string& blend) {
+    const br::MaterialBook book =
+        book_of("textures/t/one\n{\n\t{\n\t\tmap textures/t/haze.tga\n\t\tblendFunc " + blend +
+                "\n\t}\n}\n");
+    const br::Material* m = book.find("textures/t/one");
+    CHECK(m != nullptr);
+    return m != nullptr && ba::is_haze(*m) && !ba::is_mist(*m);
+  };
+  CHECK(haze("GL_SRC_ALPHA GL_ONE"));
+  CHECK(!haze("GL_ONE GL_ONE"));
+  CHECK(!haze("blend"));
+}
+
+// The skies whose two layers are drawn as the display shows them: one that covers, one laid over
+// it.
+TEST(thin_clouds_over_a_sky_are_two_layers) {
+  const auto clouds = [](const std::string& stages, const std::string& words) {
+    const br::MaterialBook book = book_of("textures/t/one\n{\n" + words + stages + "}\n");
+    const br::Material* m = book.find("textures/t/one");
+    CHECK(m != nullptr);
+    return m != nullptr && ba::clouds_over_sky(*m);
+  };
+  const std::string sky = "\tskyparms - 200 -\n";
+  const std::string stars = "\t{\n\t\tmap textures/t/stars.tga\n\t\tdepthWrite\n\t}\n";
+  const std::string thin = "\t{\n\t\tmap textures/t/thin.tga\n\t\tblendFunc blend\n\t}\n";
+  const std::string added = "\t{\n\t\tmap textures/t/thin.tga\n\t\tblendFunc add\n\t}\n";
+  CHECK(clouds(stars + thin, sky));
+  CHECK(!clouds(stars + thin, ""));
+  CHECK(!clouds(stars, sky));
+  CHECK(!clouds(stars + added, sky));
+  CHECK(!clouds(added + thin, sky));
+  CHECK(!clouds(stars + thin + thin, sky));
+}
+
 // A frame's records: a mesh by the widest material but a sky's (no mesh is drawn by one), and
 // never more than the device binds at once, or its buffer is refused and nothing is drawn.
 TEST(a_frames_records_fit_what_the_device_binds) {
