@@ -37,7 +37,7 @@ constexpr int32_t kSceneMs = 30000;  // a scene whose length is not known
 constexpr float kAhead = 56, kDetour = 400;
 constexpr float kFarDetour = 2400;  // for what heals
 constexpr int32_t kHurt = 80, kBadlyHurt = 75, kDying = 40;
-constexpr int32_t kGiveUpMs = 30'000;
+constexpr int32_t kInVainAgainMs = 180'000;  // what he went after long he would fail at again
 constexpr float kFromElsewhere = 400;
 constexpr float kTurn = 500;        // degrees a second
 constexpr float kStillWithin = 24;  // about one place
@@ -270,7 +270,8 @@ bool follow(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps
       const float wide = std::fabs(off.x * on.y - off.y * on.x);
       if (along > 0 && wide < kPassed * sh::length({on.x, on.y, 0})) return true;
     }
-    if (flat(at) < (lip ? kOnLip : t.way[i].exact ? kPassedExact : kPassed)) return true;
+    if (flat(at) < (lip || t.way[i].narrow ? kOnLip : t.way[i].exact ? kPassedExact : kPassed))
+      return true;
     if (t.way[i].exact || i + 1 >= t.way.size() || t.way[i].gait != RtcwGait::kWalk ||
         t.way[i + 1].gait != RtcwGait::kWalk)
       return false;
@@ -553,7 +554,7 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   // From elsewhere the way to it may be short.
   std::erase_if(t.given_up, [&](const RtcwTesterGivenUp& g) {
     if (!g.tried && sh::length(vec(ps.origin) - g.from) > kFromElsewhere) return true;
-    return now - g.at > kGiveUpMs;
+    return now - g.at > g.lasts;
   });
   // Near his end he runs for what heals him: under their eyes only when it is near.
   sh::Vec3f thing;
@@ -628,11 +629,12 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   const bool one_way = std::ranges::find(t.way, RtcwGait::kClimb, &RtcwWayPoint::gait) !=
                        t.way.end();  // up a ladder for a thing, he may not come down again
   const bool too_far =
-      !leads || (one_way && !dying) || t.way.size() > (hurt ? kFarRoundHurt : kFarRound);
+      !leads || (one_way && !dying && !hangs) || t.way.size() > (hurt ? kFarRoundHurt : kFarRound);
   const bool long_about = t.wants_for > (hurt ? kWantsHurtMs : kWantsMs);
   if (wants >= 0 && (too_far || long_about)) {
     t.wanted = -1;
-    t.given_up.push_back({wants, now, vec(ps.origin), long_about});
+    RtcwTesterGivenUp& it = t.given_up.emplace_back(wants, now, vec(ps.origin), long_about);
+    if (long_about) it.lasts = kInVainAgainMs;
     t.way.clear();
   } else if ((t.hunted >= 0 && !leads) ||
              (t.tries >= 0 && (!leads || now - t.tries_since > kTryMs))) {
@@ -666,7 +668,7 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   const bool drops = in_air && ps.origin[2] - next.at.z > kStep && !strides;
   const bool careful = leads && !climbs && (leap ? in_air : next.gait == RtcwGait::kFall || drops);
   const bool descends = leads && next.gait == RtcwGait::kDescend && t.way_at > 0;
-  const bool lip = leads && to_ladder_down(t);
+  const bool lip = leads && (to_ladder_down(t) || next.narrow);
   if (careful) dir = dir - vec(ps.velocity) * kRtcwBrake;
   if (lip) dir = dir - vec(ps.velocity) * kExactBrake;
   if (descends) dir = next.at - t.way[t.way_at - 1].at;

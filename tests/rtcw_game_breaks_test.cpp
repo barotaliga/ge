@@ -107,6 +107,15 @@ TEST(a_pane_is_set_up_with_its_stuff_and_the_sound_of_it) {
   }
 }
 
+// Its angle says where its pieces fly: the pane itself stands as it was built, in a box no wider.
+TEST(a_pane_with_an_angle_stands_unturned) {
+  Lane plain({kPane}), angled({kPane + R"("angle" "360")"});
+  const sv::RtcwEnt &a = plain.pane(1), &b = angled.pane(1);
+  CHECK((b.r.angles == decltype(b.r.angles){}));
+  CHECK(b.s.angles[1] == 360);
+  CHECK(a.r.absmin == b.r.absmin && a.r.absmax == b.r.absmax);
+}
+
 // A rifle round through a frail pane meets the next as hard as if it had flown free.
 TEST(a_round_goes_on_through_what_it_breaks) {
   Lane free({"\"classname\" \"func_none\"", kPane}),

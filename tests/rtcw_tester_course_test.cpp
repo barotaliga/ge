@@ -209,3 +209,11 @@ TEST(a_switch_that_will_not_work_again_counts_as_pressed) {
       {{Goal::kUse, "lamp", {}}, {Goal::kUse, "lamp", {}}}};
   CHECK(c.plays(plan, 20'000));
 }
+
+TEST(shut_in_he_slips_out_through_a_gap_he_only_just_fits) {
+  // Four units wider than he is, with its middle between two rows of the way's places.
+  constexpr Box kBelow{100, 130, -64, -14, 0, 200}, kAbove{100, 130, 26, 64, 0, 200};
+  Course c(between_walls(700, -32, {{-100, 700, -64, 64, -32, 0}, kBelow, kAbove}), {}, "");
+  const std::array<sv::RtcwTesterStep, 1> plan = {{{Goal::kPlace, "out", {500, 0, 24}}}};
+  CHECK(c.plays(plan, 20'000));
+}

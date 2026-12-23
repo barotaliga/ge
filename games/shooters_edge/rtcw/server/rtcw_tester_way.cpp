@@ -53,6 +53,9 @@ constexpr float kDeepest = 480;   // water he dives and rises through
 constexpr float kHopCost = 60, kCrouchCost = 3, kFallCost = 40, kClimbCost = 2, kDownCost = 1,
                 kEdgeCost = 6, kBrinkCost = 24, kNearBrinkCost = 12;
 constexpr float kPerchCost = 150;
+constexpr size_t kShutIn = 120;  // the stands of a small place
+constexpr int32_t kSlips = 8;    // cells, through a gap
+constexpr std::array<float, 6> kASide = {2, -2, 4, -4, 6, -6};
 constexpr sh::Vec3f kSole{8, 8, 0};
 constexpr float kPlateCost = 600;   // a step on what it sets off, that nobody asked for
 constexpr float kByPlateCost = 20;  // and one beside it
@@ -413,6 +416,38 @@ struct Feeler {
         from.out.push_back({stand(down), kCell, wet ? RtcwGait::kSwim : RtcwGait::kWalk, {}});
     }
   }
+  // From a stand he found no way on from: a pace or less to the side, then straight on through a
+  // gap so narrow that it lies between two rows of cells. Whether there is one.
+  bool slip(int32_t index) {
+    const sh::Vec3f at = w.stands[size_t(index)].at;
+    for (int32_t way = 0; way < 4; ++way) {
+      const float ahead = way % 2 == 0 ? kCell : -kCell;
+      const sh::Vec3f on = way < 2 ? sh::Vec3f{ahead, 0, 0} : sh::Vec3f{0, ahead, 0};
+      const sh::Vec3f across = way < 2 ? sh::Vec3f{0, 1, 0} : sh::Vec3f{1, 0, 0};
+      for (const float side : kASide) {
+        sh::Vec3f beside, there;
+        if (!over(at, at + across * side, kStep, kTall, beside) || steep) continue;
+        there = beside;
+        for (int32_t cells = 1; cells <= kSlips; ++cells) {
+          const sh::Vec3f from = there;
+          if (!over(from, beside + on * float(cells), kStep, kTall, there) || steep || wet) break;
+          sh::Vec3f back;
+          // Through it once he has room to step back into the row he came from.
+          if (over(at, at + on * float(cells), kStep, kTall, back) ||
+              !over(there, there - across * side, kStep, kTall, back) || cells == 1)
+            continue;
+          const auto begins = int32_t(w.stands.size());
+          w.stands.push_back({.at = beside, .felt = true, .narrow = true, .out = {}});
+          w.stands.push_back({.at = there, .narrow = true, .out = {}});
+          const float far = float(cells) * kCell * kCrouchCost;
+          w.stands[size_t(begins)].out.push_back({begins + 1, far, RtcwGait::kWalk, {}});
+          w.stands[size_t(index)].out.push_back({begins, std::fabs(side), RtcwGait::kWalk, {}});
+          return true;
+        }
+      }
+    }
+    return false;
+  }
   void feel(int32_t index) {
     doubt = brink = false;
     RtcwStand from;
@@ -567,9 +602,11 @@ bool meets(sh::Vec3f at, float top, sh::Vec3f lo, sh::Vec3f hi) {
 // The cheapest way from where the player is to a place `done` takes (given the foot and the top of
 // the straight way up or down he comes there by), looked for first where `left` says least is left
 // to go, no dearer than `most`. One who is `weak` takes no fall that hurts.
+// With none, and no more than a small place he can get about in, `shut_in` gets the stands of it.
 template <class Done, class Left>
-std::vector<RtcwWayPoint> search(const RtcwGameRules& r, RtcwWays& ways, int32_t slot, float most,
-                                 bool weak, const Done& done, const Left& left) {
+std::vector<RtcwWayPoint> search_once(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
+                                      float most, bool weak, const Done& done, const Left& left,
+                                      std::vector<int32_t>& shut_in) {
   leave_out(r, ways.ents);
   if (ways.plates.empty())
     for (const RtcwSpEntity& e : r.game.sp)
@@ -639,13 +676,28 @@ std::vector<RtcwWayPoint> search(const RtcwGameRules& r, RtcwWays& ways, int32_t
   std::vector<RtcwWayPoint> way;
   for (; at >= 0; at = reached[at].from) {
     const RtcwStand& s = ways.stands[size_t(at)];
-    way.push_back(
-        {s.at, reached[at].gait, s.brink, feeler.on_plate(s.at, kPlateNear * 2), reached[at].in});
+    way.push_back({s.at, reached[at].gait, s.brink, feeler.on_plate(s.at, kPlateNear * 2),
+                   reached[at].in, s.narrow});
   }
+  if (way.empty() && next.empty() && reached.size() < kShutIn)
+    for (const auto& [stand, how] : reached)
+      if (stand != first) shut_in.push_back(stand);
+  std::ranges::sort(shut_in);
   std::reverse(way.begin(), way.end());
   // His own place goes unless the cells found it a use: nothing leads to it but this asking.
   if (ways.stands.size() == size_t(first) + 1) ways.stands.pop_back();
   return way;
+}
+
+// The same, and when he is shut in a small place, through a gap out of it he only just fits.
+template <class Done, class Left>
+std::vector<RtcwWayPoint> search(const RtcwGameRules& r, RtcwWays& ways, int32_t slot, float most,
+                                 bool weak, const Done& done, const Left& left) {
+  std::vector<int32_t> shut_in;
+  auto way = search_once(r, ways, slot, most, weak, done, left, shut_in);
+  bool slips = false;
+  for (const int32_t stand : shut_in) slips |= Feeler{r, ways, slot}.slip(stand);
+  return slips ? search_once(r, ways, slot, most, weak, done, left, shut_in) : way;
 }
 
 }  // namespace

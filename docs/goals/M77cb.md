@@ -14,11 +14,13 @@ Under M77h (the campaign's rules and their tester); each level's steps are in
 - **Rule faults that stopped a level, mended**: a script's lift left its rider behind, as the script
   heard it had arrived before the rider was moved (sfm); a door the level itself uses now opens
   whatever locks it, waits anew when open and turns back while it moves (swf); the markers scripts
-  send characters to stand on the floor (trainyard).
+  send characters to stand on the floor (trainyard); a breakable or a trigger with an angle was
+  linked in a box wide enough for every turn, and the fallen near it never got up (boss1).
 - **What the later levels taught him**: swimming and holding his breath, a jump off a deep edge,
   crates climbed one by one, the big gun turning before a tough one arrives, cover from a gun that
   has come up to speed, a switch pressed from the side he sees it on, a grating over a ladder shot,
   two leaves of one doorway told apart from two doors, a charge's place kept once chosen, a jump
-  that comes down with his middle over the crate, a new way when he misses a ladder.
+  that comes down with his middle over the crate, a new way when he misses a ladder,
+  a gap between two rows of cells he slips through sideways, a thing out of reach let be for long.
 - **Left for other rows**: fighting by what the enemy holds as a skill of the shooter's bots
   (`M77di`), the finder's water, jumps and sight (`M77dl`).

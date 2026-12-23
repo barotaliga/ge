@@ -56,9 +56,10 @@ enum class RtcwGait : uint8_t {
 struct RtcwWayPoint {
   sh::Vec3f at;  // his origin, standing there
   RtcwGait gait = RtcwGait::kWalk;
-  bool brink = false;  // it goes deep down beside him there
-  bool exact = false;  // a step aside there sets a thing off: he goes slowly, to the very place
-  sh::Vec3f in;        // up or down a ladder: into its face
+  bool brink = false;   // it goes deep down beside him there
+  bool exact = false;   // a step aside there sets a thing off: he goes slowly, to the very place
+  sh::Vec3f in;         // up or down a ladder: into its face
+  bool narrow = false;  // in line with a gap he only just fits: to the very place
 };
 
 // A place's way out: the place it leads to, how, and its cost in units.
@@ -70,11 +71,12 @@ struct RtcwWayOut {
 };
 struct RtcwStand {
   sh::Vec3f at;
-  bool felt = false;   // its ways out are known
-  bool shaky = false;  // what he stood on there may be gone: its height is taken anew
-  bool steep = false;  // too steep to stand on: he slides on down
-  bool brink = false;  // and one goes deep down
-  bool wet = false;    // he floats at the top of water
+  bool felt = false;    // its ways out are known
+  bool shaky = false;   // what he stood on there may be gone: its height is taken anew
+  bool steep = false;   // too steep to stand on: he slides on down
+  bool brink = false;   // and one goes deep down
+  bool wet = false;     // he floats at the top of water
+  bool narrow = false;  // in line with a gap he only just fits
   std::vector<RtcwWayOut> out;
 };
 

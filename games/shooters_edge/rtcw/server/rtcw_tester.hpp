@@ -98,6 +98,7 @@ struct RtcwTesterGivenUp {
   int32_t entity = -1, at = 0;
   sh::Vec3f from;
   bool tried = true;
+  int32_t lasts = 30'000;  // ms he thinks no more of it
 };
 
 struct RtcwTester {
