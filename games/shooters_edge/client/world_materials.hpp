@@ -240,6 +240,8 @@ void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w,
                              const ge::brush::app::BspDraw& bsp,
                              const ge::gpu::PipelineSet& pipelines, ge::render::FrameRecorder& rec,
                              wgpu::CommandEncoder& encoder, const ge::render::FrameGroup& frame);
+// Whether `encode_materials_over` draws anything this frame.
+bool materials_over_drawn(const WorldMaterials& w);
 // The stages over the frame, after its surfaces and its sky.
 void encode_materials_over(ge::gpu::Device& device, WorldMaterials& w,
                            const ge::gpu::PipelineSet& pipelines, ge::render::FrameRecorder& rec,

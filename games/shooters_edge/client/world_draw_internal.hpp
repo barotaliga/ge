@@ -188,15 +188,15 @@ struct WorldDraw {
   gr::Ao ao;                   // the contact shade (r_ao): its passes run only while it is on
   bool grade_software = true;  // vid_ref soft as the classic grade was last made
   // The map's areas of fog (r_fog_areas, brush/app/bsp_fog.hpp): the froxel volume, made with the
-  // modern passes, and the map's volumes (its placed ones, its fog brushes, the haze over its lava
-  // and slime), read on the first frame that draws them.
+  // modern passes, and the map's volumes (its placed ones, its fog brushes, the haze over its
+  // slime), read on the first frame that draws them.
   gr::Fog area_fog;
   bool area_fog_made = false, area_fog_read = false, area_fog_cut = true;
   gr::MirrorKeep mirror_kept = gr::MirrorKeep::none;  // what the last frame kept (`mirror`)
   // The open sky's light on a cloud of smoke, whites (this frame's): the day's, a night's or none.
   float open_sky = 0.8f;
-  double area_fog_gain = 1;  // the hour's gain on the liquids' hazes they were read at
-  int area_fog_liquids = 0;  // the lava and slime switches the volumes were read with (bits 1, 2)
+  double area_fog_gain = 1;           // the hour's gain on the liquids' hazes they were read at
+  bool area_fog_slime = false;        // the slime's switch the volumes were read with
   float liquid_volume = kDemoVolume;  // hear_liquids's
   std::vector<gr::FogVolume> area_fogs;
   ba::HazeLids area_fog_lids;  // area_fogs as drawn: lowered under the doors over them
@@ -511,6 +511,11 @@ bool lit_living(const WorldDraw& f);
 void living_light_at(WorldDraw& f, const double at[3], const double* normal, float light[3]);
 // The light at a point (engine metres), for the smoke there (world_draw.cpp).
 ge::render::BlastLight light_at(WorldDraw& f, const double e[3]);
+// Adds the moment's lights (a gun's flash, another blast) to a blast's smoke at `e` under the
+// living light. `age_s` old: a light where it stands is its own fire at first, which its shader
+// has.
+void flashes_on_smoke(const WorldDraw& f, const double e[3], double age_s,
+                      ge::render::BlastLight& light);
 // `light` (the lightmaps' units) made what the engine's passes take: in the frame's whites, as the
 // look lights the map's own faces (brush/app/bsp_draw.hpp's `face_light`), so what is drawn beside
 // a wall is as bright as it. `albedo`: the lit thing's own colour, linear.
@@ -518,6 +523,11 @@ void as_faces_lit(const WorldDraw& f, const float albedo[3], float light[3]);
 // The light on gas at a point: `light_at`'s as the faces show it, the open sky's where it is more,
 // and the share of it gas lit from one side sends back.
 void gas_light_at(WorldDraw& f, const double e[3], float light[3]);
+// The same on a grain of ash, which no cloud shades.
+void ash_light_at(WorldDraw& f, const double e[3], float light[3]);
+// Hands the moment's lights to `view` for the trails and puffs already in the air, so a flash
+// brightens them while it shines (FrameView::gas). None but under the living light.
+void flashes_in_view(const WorldDraw& f, ge::render::FrameView& view);
 
 // THE MAP'S DEBUG VIEWS (world_debug_views.cpp). Quake III Arena's cheats on its classic picture's
 // view, the eye's cluster and area noted while r_showcluster asks; r_measureOverdraw's line once

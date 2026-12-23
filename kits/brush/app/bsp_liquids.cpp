@@ -16,7 +16,6 @@
 #include "brush/app/bsp_living.hpp"
 #include "brush/light_probe.hpp"
 #include "brush/survey.hpp"
-#include "render/fog.hpp"
 #include "water/liquids.hpp"
 
 namespace ge::brush::app {
@@ -24,15 +23,6 @@ namespace ge::brush::app {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
-
-// The cell at an engine point (x, up, z in metres): survey.hpp's `cell_at`, which reads a 46
-// map's liquids off the brushes that hold the point (its leaves hold none).
-Cell cell_of(const Map& map, double x, double y, double z) {
-  const float f[3] = {float(x / kUnitM), float(z / kUnitM), float(y / kUnitM)};
-  return cell_at(map, f);
-}
-
-bool liquid(Cell c) { return c == Cell::water || c == Cell::slime || c == Cell::lava; }
 
 // What a ray from (x, y, z) along the unit (dx, dy, dz) meets within `reach` m: the sky, a wall or
 // neither, marched through the leaves a quarter metre a step (survey.hpp's `march`).
@@ -49,111 +39,7 @@ bool reaches_sky(const Map& map, double x, double y, double z, double dx, double
   return ray_meets(map, x, y, z, dx, dy, dz, reach) == Cell::sky;
 }
 
-// The room (m, a cell of `room`'s nx by nz over the pool) held under the lit see-through faces laid
-// over a liquid within `reach`: a grate or a glass floor no brush of which is solid (46,
-// Texture::clear). Unlit ones are light in the air (a beam, a flame) and hold nothing.
-void under_grates(const Map& map, const LiquidPatch& p, double reach, int nx, int nz,
-                  std::vector<double>& room) {
-  const double dx = (p.box[2] - p.box[0]) / nx, dz = (p.box[3] - p.box[1]) / nz;
-  for (const Surface& sf : map.surfaces) {
-    if (sf.lightmap < 0 || sf.texture >= map.textures.size()) continue;
-    const Texture& t = map.textures[sf.texture];
-    if (!t.clear || t.sky || t.liquid != Liquid::none) continue;
-    for (uint32_t i = sf.first; i + 2 < sf.first + sf.count; i += 3) {
-      double x[3], y[3], z[3];
-      for (uint32_t k = 0; k < 3; ++k) {
-        const float* at = map.vertices[map.indices[i + k]].pos;
-        x[k] = at[0] * kUnitM, y[k] = at[2] * kUnitM, z[k] = at[1] * kUnitM;
-      }
-      if (std::min({y[0], y[1], y[2]}) > p.level + reach || std::max({y[0], y[1], y[2]}) <= p.level)
-        continue;
-      const double area = (x[1] - x[0]) * (z[2] - z[0]) - (x[2] - x[0]) * (z[1] - z[0]);
-      if (std::fabs(area) < 1e-9) continue;  // upright: over nothing
-      const auto cell = [](double at, double from, double wide, int most) {
-        return std::clamp(int(std::floor((at - from) / wide)), 0, most - 1);
-      };
-      const int i0 = cell(std::min({x[0], x[1], x[2]}), p.box[0], dx, nx);
-      const int i1 = cell(std::max({x[0], x[1], x[2]}), p.box[0], dx, nx);
-      const int j0 = cell(std::min({z[0], z[1], z[2]}), p.box[1], dz, nz);
-      const int j1 = cell(std::max({z[0], z[1], z[2]}), p.box[1], dz, nz);
-      for (int b = j0; b <= j1; ++b) {
-        for (int a = i0; a <= i1; ++a) {
-          const double px = p.box[0] + (a + 0.5) * dx, pz = p.box[1] + (b + 0.5) * dz;
-          const double u = ((px - x[0]) * (z[2] - z[0]) - (x[2] - x[0]) * (pz - z[0])) / area;
-          const double v = ((x[1] - x[0]) * (pz - z[0]) - (px - x[0]) * (z[1] - z[0])) / area;
-          if (u < 0 || v < 0 || u + v > 1) continue;
-          const double up = y[0] + u * (y[1] - y[0]) + v * (y[2] - y[0]) - p.level;
-          double& here = room[size_t(b) * size_t(nx) + size_t(a)];
-          if (up > 0 && up <= reach && here >= 0) here = std::min(here, up);
-        }
-      }
-    }
-  }
-}
-
 }  // namespace
-
-render::LiquidCover air_cover(const Map& map, const LiquidPatch& p) {
-  render::LiquidCover c;
-  const double dx = p.box[2] - p.box[0], dz = p.box[3] - p.box[1];
-  if (!(dx > 0) || !(dz > 0)) return c;
-  const double cell = std::max(kCoverLeastM, std::max(dx, dz) / render::kLiquidCoverSide);
-  c.nx = std::clamp(int(std::ceil(dx / cell)), 1, render::kLiquidCoverSide);
-  c.nz = std::clamp(int(std::ceil(dz / cell)), 1, render::kLiquidCoverSide);
-  c.open.assign(size_t(c.nx) * size_t(c.nz), 0);
-  for (int j = 0; j < c.nz; ++j) {
-    for (int i = 0; i < c.nx; ++i) {
-      const double x = p.box[0] + (i + 0.5) / c.nx * dx;
-      const double z = p.box[1] + (j + 0.5) / c.nz * dz;
-      bool open = liquid(cell_of(map, x, p.level - 0.1, z));
-      for (double up = 0.1; open && up <= kCoverLidM + 1e-9; up += 0.1)
-        open = cell_of(map, x, p.level + up, z) != Cell::solid;
-      c.open[size_t(j) * size_t(c.nx) + size_t(i)] = open ? 1 : 0;
-    }
-  }
-  return c;
-}
-
-HazeCover haze_cover(const Map& map, const LiquidPatch& p, double top_m, double bleed_m) {
-  HazeCover c;
-  const double dx = p.box[2] - p.box[0], dz = p.box[3] - p.box[1];
-  if (!(dx > 0) || !(dz > 0)) return c;
-  const double cell = std::max(kCoverLeastM, std::max(dx, dz) / render::kFogCoverSide);
-  c.nx = std::clamp(int(std::ceil(dx / cell)), 1, render::kFogCoverSide);
-  c.nz = std::clamp(int(std::ceil(dz / cell)), 1, render::kFogCoverSide);
-  // Each cell's room over the liquid (m): -1 no liquid at the top, kOpen nothing within reach.
-  constexpr double kOpen = 1e30, kStepM = 0.05;
-  const double reach = top_m + bleed_m;
-  std::vector<double> room(size_t(c.nx) * size_t(c.nz), -1);
-  for (int j = 0; j < c.nz; ++j) {
-    for (int i = 0; i < c.nx; ++i) {
-      const double x = p.box[0] + (i + 0.5) / c.nx * dx;
-      const double z = p.box[1] + (j + 0.5) / c.nz * dz;
-      if (!liquid(cell_of(map, x, p.level - 0.1, z))) continue;
-      double up = kStepM;
-      while (up <= reach + 1e-9 && cell_of(map, x, p.level + up, z) != Cell::solid) up += kStepM;
-      room[size_t(j) * size_t(c.nx) + size_t(i)] = up <= reach + 1e-9 ? up - kStepM : kOpen;
-    }
-  }
-  under_grates(map, p, reach, c.nx, c.nz, room);
-  const int r = int(std::ceil(bleed_m / std::min(dx / c.nx, dz / c.nz)));
-  c.cells.assign(room.size(), 0);
-  for (int j = 0; j < c.nz; ++j) {
-    for (int i = 0; i < c.nx; ++i) {
-      if (room[size_t(j) * size_t(c.nx) + size_t(i)] < 0) continue;
-      double least = kOpen;
-      for (int b = std::max(0, j - r); b <= std::min(c.nz - 1, j + r); ++b) {
-        for (int a = std::max(0, i - r); a <= std::min(c.nx - 1, i + r); ++a) {
-          const double near = room[size_t(b) * size_t(c.nx) + size_t(a)];
-          if (near >= 0) least = std::min(least, near);
-        }
-      }
-      c.cells[size_t(j) * size_t(c.nx) + size_t(i)] =
-          least >= kOpen ? render::kFogCoverWhole : render::fog_cover_cell(least - bleed_m);
-    }
-  }
-  return c;
-}
 
 double open_sky_of(const Map& map, const LiquidPatch& p) {
   int seen = 0, open = 0;
@@ -408,7 +294,10 @@ LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind
   ge::wind::Field f;
   f.mean = wind;
   f.from = from;
-  LiquidWorld out{water::World(f), {}, {}, {}, {}, {}, {0, 0, 0}, wind, from};
+  LiquidWorld out;
+  out.world = water::World(f);
+  out.wind = wind;
+  out.from = from;
   water::World& world = out.world;
   const LightProbe probe = make_light_probe(scene.map);
   int waters = 0;
@@ -462,6 +351,7 @@ LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind
     // A pool that moves passes what stands round it at its own level alone: its air is open.
     out.covers.push_back(p.kind == kWater || p.model != 0 ? render::LiquidCover{}
                                                           : air_cover(scene.map, p));
+    out.tops.push_back(p.kind == kLava ? air_tops(scene.map, p) : AirTops{});
   }
   share_pool_light(out);
   return out;
@@ -524,6 +414,11 @@ void move_liquids(const BspDraw& draw, render::Liquids& liquids, LiquidWorld& lw
 }
 
 namespace {
+
+// How high the air stands over the lava in slot `at`, handed to the pass that draws it.
+void stand_air(render::Liquids& liquids, int at, const AirTops& tops) {
+  render::set_air_tops(liquids.air, at, tops.nx, tops.nz, tops.stands());
+}
 
 constexpr double kFlickerSeenM = 45;  // a pool's light farther off keeps its mean
 
@@ -606,12 +501,37 @@ void level_lava_glows(BspDraw& draw, const render::Liquids& liquids, const Liqui
   }
 }
 
+void lid_lava_air(const Map& map, std::span<const Mover> movers, render::Liquids& liquids,
+                  LiquidWorld& lw, const LiquidRows& rows) {
+  bool found = false;  // the movers' boxes, once a frame that shows a lava
+  size_t slot_at = 0;
+  for (size_t i = 0; i < lw.world.bodies.size() && i < lw.patches.size(); ++i) {
+    if (lw.kinds[i] == kWater ||
+        !render::find_liquid_look(lw.kinds[i] == kLava ? rows.lava : rows.slime))
+      continue;
+    const size_t at = slot_at++;
+    if (lw.kinds[i] != kLava || at >= liquids.bodies.size() || liquids.bodies[at].hidden) continue;
+    if (!found) mover_lids(map, movers, lw.lids);
+    found = true;
+    const water::Body& b = lw.world.bodies[i];
+    LiquidPatch p = lw.patches[i];
+    p.level = b.level;
+    for (int k = 0; k < 4; ++k) p.box[k] = b.box[k];
+    AirTops& tops = lw.tops[i];
+    // A pool a map raises: the floors over it are nearer the higher it stands.
+    if (p.model != 0 && !tops_hold(tops, p)) tops = air_tops(map, p);
+    if (lid_air(p, lw.lids, tops)) stand_air(liquids, int(at), tops);
+  }
+}
+
 void relay_liquid_amounts(render::Liquids& liquids, const LiquidRows& rows, double lava_bright,
-                          double slime_fumes) {
+                          double slime_fumes, bool lava_smoke) {
   const render::LiquidLook* slime = render::find_liquid_look(rows.slime);
+  const render::LiquidLook* lava = render::find_liquid_look(rows.lava);
   for (render::Liquids::Slot& slot : liquids.bodies) {
     if (slot.staged.info[1] == 0) {
       slot.staged.lava2[0] = static_cast<float>(rows.lava_emissivity * std::max(lava_bright, 0.0));
+      slot.fume_density = lava && lava_smoke ? static_cast<float>(lava->fume.density) : 0.0f;
     } else if (slime) {
       const double share = std::max(slime_fumes, 0.0);
       slot.staged.fume[1] =
@@ -718,6 +638,7 @@ void add_bsp_liquids(gpu::Device& device, render::Water& water, render::Liquids&
           device, liquids, b, here, world.wind.mean * lw.sites[i].exposure, world.wind.from + kPi,
           std::max(b.box[2] - b.box[0], b.box[3] - b.box[1]));
       if (i < lw.covers.size()) render::set_liquid_cover(liquids, at, lw.covers[i]);
+      if (lw.kinds[i] == kLava) stand_air(liquids, at, lw.tops[i]);
     } else {
       render::WaterDraw draw;
       // The sky the surface mirrors where nothing else is reflected; the day lights the water

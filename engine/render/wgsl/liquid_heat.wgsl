@@ -8,7 +8,7 @@
 const kStirHeat = 8.0;
 const kStirSmoke = 1.2;  // 1/m: a plume's gas at its axis, at full smoke
 fn air_heat(dir: vec3f, t0: f32, t1: f32) -> f32 {
-  var w = covered_layer(dir, t0, t1, kHeatScale);
+  var w = heat_layer(dir, t0, t1);
   let n = u32(body.fume.w);
   for (var k = 0u; k < n; k++) {
     w += kStirHeat * body.stirs[k].w * air_plume(dir, t0, t1, k);

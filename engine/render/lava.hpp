@@ -28,6 +28,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <vector>
 
@@ -90,6 +91,7 @@ struct Lava {
     double epoch = 0;                     // s: the frame's clock less the lake's
     bool started = false;                 // the clock is set
     double drawn_at = -1;                 // s: the frame's clock when its maps were last kept
+    double ahead = 0;                     // s: this frame's: how far it is past the last step
     bool wanted = false;                  // this frame's: a pool of it is on the screen
     mutable int steps = 0;                // the steps the heat map has not been given yet
     mutable bool cold = true;             // the heat map is to be worked in
@@ -121,9 +123,11 @@ std::array<double, 2> lava_offset(double level, double flow_x, double flow_z, do
 // Steps the lakes to `view`'s time and uploads the frame's rows; `pools` the ones on the screen.
 void prepare_lava(gpu::Device& device, Lava& lava, const FrameView& view,
                   std::span<LavaPool> pools);
-// "lava.maps": the raft and heat maps of the lakes stepped this frame (the skins on the first).
+// "lava.maps": the raft and heat maps of the lakes stepped this frame (the skins on the first),
+// then what `after` (render/lava_air.hpp's maps of them) adds to the same pass.
 void encode_lava_maps(const Lava& lava, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
-                      wgpu::CommandEncoder& encoder);
+                      wgpu::CommandEncoder& encoder,
+                      const std::function<void(wgpu::ComputePassEncoder&)>& after = {});
 // Group 2 of the surface's and the blobs' draws for `lake`.
 const wgpu::BindGroup& lava_group(const Lava& lava, int lake);
 

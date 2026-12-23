@@ -74,9 +74,9 @@ TEST(the_lost_and_the_newly_helped_show_to_all) {
 
 TEST(a_sign_stands_upright_to_the_eye_over_his_middle) {
   const cl::RtcwGlowEye eye{.axes = {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}}};
-  const cl::RtcwSign sign{.lift = 48};
+  const cl::RtcwSign sign = cl::kRtcwSigns[cl::kRtcwSignTyping];
   float corners[4][3];
-  cl::rtcw_sign_corners(sign, {10, 20, 30}, eye, gc::RtcwRelease::kMulti, corners);
+  cl::rtcw_sign_corners(sign, {10, 20, 30}, eye, corners);
   CHECK_BITS(corners[0][0], 10.0F);
   CHECK_BITS(corners[0][1], 20 + 6.66F);
   CHECK_BITS(corners[0][2], 78 + 6.66F);
@@ -87,11 +87,21 @@ TEST(a_sign_stands_upright_to_the_eye_over_his_middle) {
 TEST(the_mark_of_the_documents_hangs_over_their_carrier_and_lower_as_he_crouches) {
   const cl::RtcwGlowEye eye{.axes = {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}}};
   float up[4][3], down[4][3];
-  cl::rtcw_sign_corners(cl::rtcw_documents_over(4, false), {0, 0, 10}, eye, gc::RtcwRelease::kMulti,
-                        up);
-  cl::rtcw_sign_corners(cl::rtcw_documents_over(4, true), {0, 0, 10}, eye, gc::RtcwRelease::kMulti,
-                        down);
+  cl::rtcw_sign_corners(cl::rtcw_documents_over(4, false), {0, 0, 10}, eye, up);
+  cl::rtcw_sign_corners(cl::rtcw_documents_over(4, true), {0, 0, 10}, eye, down);
   CHECK_BITS((up[0][2] + up[2][2]) / 2, 66.0F);
   CHECK_BITS((down[0][2] + down[2][2]) / 2, 48.0F);
   CHECK(up[0][1] - up[2][1] > 2 * 6.66F);  // larger than any sign
+}
+
+TEST(every_sign_hangs_at_its_own_height) {
+  CHECK_BITS(cl::kRtcwSigns[cl::kRtcwSignUnheard].lift(), 48.0F);
+  CHECK_BITS(cl::kRtcwSigns[cl::kRtcwSignTyping].lift(), 48.0F);
+  CHECK_BITS(cl::kRtcwSigns[cl::kRtcwSignShield].lift(), 56.0F);
+  CHECK_BITS(cl::kRtcwSigns[cl::kRtcwSignCalls].lift(), 56.0F);
+  CHECK_BITS(cl::kRtcwSigns[cl::kRtcwSignRevive].lift(), 8.0F);
+  constexpr cl::RtcwSignEye kAlone{.release = gc::RtcwRelease::kSingle};
+  const cl::RtcwSign lone = cl::rtcw_sign_over(with(gc::kRtcwFlagUnheard), 0, {}, kAlone, kNow);
+  CHECK_BITS(lone.lift(), 48.0F);
+  CHECK_BITS(lone.shape.radius, 10.0F);
 }
