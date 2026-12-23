@@ -246,7 +246,7 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 | cvar.ai_scriptName | ai_scriptName "" (R) | AI script override (SP code) | game | missing | rank 3:  |
 | cvar.mod_url | mod_url "" (SI R) | URL of the mod's site | game | missing | rank 3:  |
 | cvar.URL | URL "" (SI A) | the server's web page | game | missing | rank 3:  |
-| cvar.g_antilag | g_antilag "0" (SI A) | lag compensation: hits are traced against players moved back to where the shooter saw them | game | done | `rtcw/server/rtcw_match_past`: bodies put back to where the shooter saw them; `rtcw_match_ways_test` |
+| cvar.g_antilag | g_antilag "0" (SI A) | lag compensation: hits are traced against players moved back to where the shooter saw them | game | done | `rtcw/server/rtcw_match_past`: what the match hands `genres/shooter/antilag.hpp`; `sv_antilag` is another name for it; `rtcw_match_ways_test` |
 | cvar.g_dbgRevive | g_dbgRevive "0" | revive unstick debug prints | game | missing | rank 3:  |
 | cvar.g_scriptDebug | g_scriptDebug "0" | prints each entity script action as it runs | game | done | each step as it runs, on the server console; `rtcw_match_log_test` |
 | cvar.g_arenasFile | g_arenasFile "" (I R) | arena list override for bots | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_bot_fill.cpp) |

@@ -96,6 +96,13 @@ void link_brush(RtcwGameRules& r, int32_t number, const RtcwSpawnPairs& pairs) {
   RtcwEnt& e = r.game.ents[size_t(number)];
   e.s.number = number;
   place(e, rtcw_spawn_vector(rtcw_sp_spawn_value(pairs, "origin")), rtcw_spawn_facing(pairs));
+  // A trigger's or a breakable's angle says which way it throws, never how its brushes stand: a
+  // turned one would be linked in a box wide enough for every turn, and hold down whoever lies
+  // near.
+  if (is_trigger(class_name) || class_name == "func_explosive") {
+    e.r.angles = {};
+    std::fill_n(e.s.apos.base, 3, 0.0f);
+  }
   const int32_t index = std::atoi(std::string(model.substr(1)).c_str());
   e.s.model = index;
   e.s.type = starts_with(class_name, "func_") || starts_with(class_name, "script_mover")

@@ -709,6 +709,44 @@ TEST(a_figure_throws_its_shadow_from_its_meshes_and_the_unseen_throw_none) {
   CHECK(stage.frame(scene).casters.empty());
 }
 
+TEST(at_shadows_2_what_stands_in_the_room_casts_and_what_flies_or_moves_does_not) {
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Scene scene;
+  scene.time_ms = 5000;
+  sc::Q3SceneFigure figure = standing(3, 0, 64);
+  figure.weapon = gc::kQ3Machinegun;
+  scene.figures.push_back(figure);
+  scene.props.push_back({.entity = 70, .model = 2, .origin = {96, 64, 40}});
+  scene.props.push_back({.entity = 71, .model = 2, .origin = {96, 64, 90}, .moves = true});
+  // As the game opens (1: the blob) nothing casts, and the frame does not ask.
+  const sc::ThingsDrawn blob = stage.frame(scene);
+  CHECK(!blob.casts);
+  CHECK(blob.meshes.size() == size_t{7});
+  for (const ba::PlacedMesh& mesh : blob.meshes) CHECK(mesh.cast == 0);
+  // Each of the figure's parts, what it holds and the standing prop: a body of its own, lit from
+  // somewhere; the mover's model none.
+  stage.picture.q3fx.shadows = 2;
+  const sc::ThingsDrawn cast = stage.frame(scene);
+  CHECK(cast.casts);
+  CHECK(cast.meshes.size() == size_t{7});
+  int bodies = 0;
+  uint32_t before = 0;
+  for (const ba::PlacedMesh& mesh : cast.meshes) {
+    if (mesh.cast == 0) continue;
+    CHECK(mesh.cast > before);
+    before = mesh.cast;
+    ++bodies;
+    CHECK(near(std::hypot(mesh.light_from[0], mesh.light_from[1], mesh.light_from[2]), 1, 0.01f));
+  }
+  CHECK(bodies == 6);
+  CHECK(near(cast.meshes.back().place.origin[2], 90) && cast.meshes.back().cast == 0);
+  // The viewer's own weapon casts none.
+  scene.props.clear();
+  scene.figures[0].own = true;
+  for (const ba::PlacedMesh& mesh : stage.frame(scene).meshes) CHECK(mesh.cast == 0);
+}
+
 TEST(a_wound_is_pinned_to_the_skin_and_rides_the_figure_as_it_moves) {
   Stage stage;
   CHECK(stage.open());

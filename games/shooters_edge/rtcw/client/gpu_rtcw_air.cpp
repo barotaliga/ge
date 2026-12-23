@@ -84,14 +84,14 @@ void RtcwAirDrawn::begin() {
 }
 
 void RtcwAirDrawn::step_flames(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
-                               const RtcwGlowEye& eye, ge::core::Rng& dice) {
+                               const RtcwGlowEye& eye) {
   std::ranges::copy(scene.flames, std::back_inserter(nozzles));
   std::erase_if(nozzles, [&tracer](const RtcwNozzle& n) {
     return (tracer.contents(n.at.data()) & gc::kRtcwMaskWater) != 0;
   });
   const auto sweep = [&](const std::array<float, 3>& from, const std::array<float, 3>& to,
                          int32_t) {
-    constexpr float kH = gc::kRtcwLickHalf;
+    constexpr float kH = gc::kRtcwFlameHalf;
     constexpr float kLow[3] = {-kH, -kH, -kH}, kHigh[3] = {kH, kH, kH};
     const ge::brush::Trace met =
         tracer.trace(from.data(), to.data(), kLow, kHigh,
@@ -102,7 +102,7 @@ void RtcwAirDrawn::step_flames(const RtcwScene& scene, ge::brush::BrushTracer& t
     if (met.fraction < 1) std::copy_n(met.plane.n, 3, out.normal.begin());
     return out;
   };
-  step_rtcw_flames(flames_, nozzles, eye, scene.time_ms, dice, sweep);
+  step_rtcw_flames(flames_, nozzles, eye, scene.time_ms, sweep);
   std::ranges::copy(flames_.lights, std::back_inserter(lights_));
 }
 
@@ -110,7 +110,7 @@ void RtcwAirDrawn::step(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
                         std::span<const RtcwBoltTarget> targets, const RtcwGlowEye& eye,
                         ge::core::Rng& dice) {
   lights_.clear();
-  step_flames(scene, tracer, eye, dice);
+  step_flames(scene, tracer, eye);
   step_rtcw_snow(snow_, scene.columns, scene.time_ms, dice);
   for (const RtcwBoltSource& coil : scene.coils) sources.push_back(coil);
   const auto sweep = [&](const std::array<float, 3>& from, const std::array<float, 3>& to) {

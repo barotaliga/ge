@@ -689,7 +689,8 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   set4(d.staged.gl, gl ? std::max(o.gl_gamma, 0.01) : 1, gl ? std::max(o.gl_light_gain, 0.0) : 1,
        gl ? std::max(o.gl_light_cap, 0.0) : 0,
        (gl && !o.gl_glow ? 1 : 0) + (gl && o.gl_mip_nearest ? 2 : 0) +
-           (gl && o.gl_mip_nearest && d.boxed ? 4 : 0) + (gl && d.warp_grid ? 8 : 0));
+           (gl && o.gl_mip_nearest && d.boxed ? 4 : 0) + (gl && d.warp_grid ? 8 : 0) +
+           (gl && d.box_stretched ? 16 : 0));
   set4(d.staged.faces, o.face_alpha && (o.mode == Mode::classic || o.mode == Mode::v2) ? 1 : 0,
        gl && o.gl_intensity > 1 ? o.gl_intensity : 0, display_blend(d) ? 1 : 0,
        o.painted_light && o.mode == Mode::v2

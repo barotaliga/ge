@@ -169,6 +169,13 @@ void hop_land_side(Pilot& p, const PilotSense& s, float err, float vh, float spe
 void missed_jump(Pilot& p, NavExtraLink j);
 bool over_harm(const NavGraph& g, Vec3f S, Vec3f T);  // its way over lava or slime
 float flip_lead_s(const Pilot& p);
+// About to land at `B` from a jump, well off the way to the next jump's far side `next`: true with
+// the braking keys pressed early enough to bite at the touchdown (a person lands on a narrow ledge
+// already stopping; the flight's side key still down there carried him off e4m2's).
+bool lands_to_turn(const Pilot& p, const PilotSense& s, Vec3f B, Vec3f next, int msec, Want& w);
+// In a jump's air beside its line `A` to `B`, with a wall ahead that the line passes (a pillar's
+// corner): true with `aim` a point of the line a little ahead, to steer back onto first.
+bool round_the_wall(const PilotSense& s, Vec3f A, Vec3f B, Vec3f& aim);
 float view_when_keys_land(const Pilot& p, float want, int msec);
 bool flip_ahead(const Pilot& p, const PilotSense& s, float& back, float& v);
 float d_to_flip(const Pilot& p, const PilotSense& s);

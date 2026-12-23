@@ -130,7 +130,7 @@ TEST(rtcw_a_charged_loper_lights_the_ground_and_crackles_till_a_moment_after) {
   CHECK(run.bolts.lights.size() == 2 && run.bolts.heard.size() == 1);
   CHECK(std::ranges::all_of(run.bolts.heard, crackles));
   const auto charge = [&run] { return run.bolts.lights.back(); };
-  CHECK(std::ranges::all_of(run.bolts.lights, [](const auto& l) { return l.again == 1; }));
+  CHECK(std::ranges::all_of(run.bolts.lights, [](const auto& l) { return l.times == 2; }));
   CHECK(charge().reach >= 450 && charge().reach <= 750 && charge().colour[2] == 1);
   run.step(loper, {}, 1020, open);
   CHECK(run.bolts.heard.empty());  // not so soon again

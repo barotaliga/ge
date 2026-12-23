@@ -14,7 +14,7 @@ pictures have none (`--looks=classic` for the classic picture alone, `--fog=off`
   in multiplayer (`rtcw_frame_fog`). (Its default asks the driver for the distance from the eye; the
   driver this was compared on draws both alike, by the depth.)
 - Clouds of a sky that names no fog of its own stood clear; the original's stand in the air's, as
-  far off as the view reaches of the map (`rtcw_sky_haze`). A sky drawn in a scene behind the map
+  far off as the view reaches of the map (now `kits/brush/app/view_reach.hpp`). A sky drawn in a scene behind the map
   that has no fog itself stays clear, which is why mp_village's looked like the rule.
 
 **Scores**, 256 views, the share of the picture within 4 levels: 94.0% before, 99.4% after, and

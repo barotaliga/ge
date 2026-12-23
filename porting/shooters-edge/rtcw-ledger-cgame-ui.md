@@ -49,7 +49,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_viewsize | cg_viewsize "100" (archive) | size of the 3D view as a percentage of the screen (sizeup/sizedown) | game | done | `rtcw/client/rtcw_cvars.cpp` binds the shared view size; the border is `rtcw_game_screen.cpp`'s |
 | cvar.cg_letterbox | cg_letterbox "0" (temp) | cinematic letterbox bars (set by cameras) | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.cg_stereoSeparation | cg_stereoSeparation "0.4" (archive) | eye separation for stereo rendering | game | not-taken | a developer's test word or setting: our labs and logs do it |
-| cvar.cg_shadows | cg_shadows "1" (archive) | player and model shadows (blob or stencil) | game | done | rtcw/client/rtcw_effects.cpp: the soft one at 1; 2 and 3 draw none, as the original's do at its default r_stencilbits 0 (run); the stencil kind is row M77el |
+| cvar.cg_shadows | cg_shadows "1" (archive) | player and model shadows (blob or stencil) | game | done | rtcw/client/rtcw_shade.hpp: the soft one at 1; gpu_rtcw_things.cpp: at 2 the kit's cast ones (`kits/brush/app/cast_shadows.hpp`), as the original draws them once it is run with `r_stencilbits 8` (at its default 0 it draws none); 3 draws none, as there |
 | cvar.cg_gibs | cg_gibs "1" (archive) | show gibs when a body is blown apart | game | not-taken | it only thins the pieces of a body whose model has no joints to come apart at, and every one has |
 | cvar.cg_draw2D | cg_draw2D "1" (archive/cheat) | draw the whole 2D HUD | game | done | synonym in games/shooters_edge/classic/gen3_spellings |
 | cvar.cg_drawSpreadScale | cg_drawSpreadScale "1" (archive) | draw the weapon spread/aim stability bar (1 only for scoped rifles, 2 always) | game | done | registered in rtcw/client/rtcw_cvars_play |
@@ -767,7 +767,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | pl.ghost | SP: ghost | ghost overlays for the beast and supersoldier | game | done | games/shooters_edge/rtcw/client/rtcw_spirits.cpp |
 | pl.weapon_on_hand | weapon on hand | third-person weapon at the hand tag, akimbo second weapon | game | done | rtcw/defs/rtcw_figure_load, rtcw_figure_pose, drawn by rtcw/client/gpu_rtcw_things |
 | pl.documents | MP: documents over the head | the objective's mark over whoever carries it, for all other players, lower as he crouches | game | done | rtcw/client/rtcw_signs, gpu_rtcw_signs |
-| pl.shadows | shadows | blob or stencil shadows (cg_shadows) | game | partial | rtcw/client/rtcw_shade.hpp: the blob shadows; the projected kind draws nothing in the original either; the stencil kind (r_stencilbits 4 or more) is row M77el |
+| pl.shadows | shadows | blob or stencil shadows (cg_shadows) | game | done | rtcw/client/rtcw_shade.hpp: the soft one at 1; gpu_rtcw_things.cpp: at 2 the kit's cast ones (`kits/brush/app/cast_shadows.hpp`), as the original draws them once it is run with `r_stencilbits 8` (at its default 0 it draws none); 3 draws none, as there |
 | pl.deferred | deferred | deferred loading of player models (cg_deferPlayers, loaddeferred) | game | done | rtcw/client/rtcw_demo_play_state |
 | pl.movespeeds | movespeeds | the client measures animation move speeds on request (mvspd) | game | done | rtcw/client/rtcw_demo_play_state |
 | pl.tag_connects | tag connects | entities attached to another entity's tag | game | done | rtcw/client/rtcw_hung, rtcw_scene.cpp |

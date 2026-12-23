@@ -22,7 +22,6 @@
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play_internal.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
-#include "shooters_edge/rtcw/client/rtcw_sky_haze.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_fire.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_hints.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
@@ -452,17 +451,6 @@ void view_fog_now(RtcwDemoView& v) {
   if (!v.map) return;
   v.fog = rtcw_frame_fog(v.fade.at(v.time_ms), v.map->sky);
   v.fog.scene = v.map->scene;
-  if (!v.map->sight) return;
-  RtcwHazeEye eye;
-  if (v.camera) {
-    eye = {{v.camera_at.x, v.camera_at.y, v.camera_at.z},
-           {v.camera_angles.x, v.camera_angles.y, v.camera_angles.z}};
-  } else {
-    std::copy_n(v.player.origin, 3, eye.at);
-    eye.at[2] += float(v.player.view_height);
-    std::copy_n(v.player.view_angles, 3, eye.angles);
-  }
-  rtcw_haze_clouds(*v.map->sight, eye, v.fog);
 }
 
 // What the guns sound like as long as they are held or fire: each loop on a slot past the
@@ -719,11 +707,10 @@ void rtcw_play_begin(Demo& d) {
   rtcw_play_begin(d, release_of(d.bytes).value_or(gc::RtcwRelease::kSingle));
 }
 
-int32_t rtcw_play_level(const Demo& d) {
+const g3::ServerStream<net::RtcwMpRecords>* rtcw_match_stream(const Demo& d) {
   const auto* p = dynamic_cast<const Play*>(d.module_state.state.get());
-  if (p == nullptr || !p->texts) return 0;
-  constexpr size_t kTextSystem = 1;
-  return g3::packet_number(g3::packet_info_value((*p->texts)[kTextSystem], "sv_serverid"));
+  const auto* match = p ? std::get_if<1>(&p->reader) : nullptr;
+  return match ? &match->stream : nullptr;
 }
 
 DemoRead rtcw_play_next(Demo& d, std::string& error) {

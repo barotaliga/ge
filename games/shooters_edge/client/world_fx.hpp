@@ -102,6 +102,7 @@
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/shells.hpp"
 #include "shooters_edge/client/signs.hpp"
+#include "shooters_edge/client/thrown_fire.hpp"
 #include "shooters_edge/client/warps.hpp"
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/client/xray.hpp"
@@ -313,6 +314,7 @@ struct FxState {
   std::vector<ge::render::Blast> blasts;  // the enhanced explosions' and hits' puffs, live
   std::vector<ge::render::Blast> mains;   // the explosions' main balls, for their light
   std::vector<HeldBeam> beams;            // the arc guns' beams, held or fading
+  ThrownFire thrown;                      // the flamethrowers' fire (thrown_fire.hpp)
   // The rounds that drew blood and the explosions of the last kBlowKeepS (ragdolls.hpp): what
   // pushes a body falling limp.
   std::vector<LimpBlow> blows;

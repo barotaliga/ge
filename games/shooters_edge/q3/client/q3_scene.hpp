@@ -139,6 +139,7 @@ struct Q3SceneProp {
   int32_t model = 0;  // its place in the level's named models (`DemoState::models`, below 256)
   ge::shooter::Vec3f origin{};
   ge::shooter::Vec3f angles{};
+  bool moves = false;  // a mover's: it casts no shadow of its own (cg_shadows 2)
 };
 
 // A team's base marker (Team Arena's): drawn as a flag's stand, Overload's obelisk or Harvester's

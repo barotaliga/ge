@@ -170,7 +170,9 @@ bool holds(const Field& f, const bake::Scene& scene) {
       if (t.lamps[k] >= scene.lights.size()) return false;
   }
   for (const Link& l : f.links)
-    if (l.tile >= tiles) return false;
+    if (l.tile >= tiles + f.glows.size()) return false;
+  for (const Glow& g : f.glows)
+    if (g.material >= scene.materials.size()) return false;
   return true;
 }
 
@@ -228,6 +230,7 @@ std::vector<uint8_t> write_field(const Field& field) {
     o.one(static_cast<uint16_t>(pack_link_weight(l.weight)));
     last = l.tile;
   }
+  o.list(field.glows);
   o.one<uint64_t>(field.learnt.lamps.size());
   for (const LearntLamp& l : field.learnt.lamps) {
     for (const double x : l.colour) o.one(static_cast<float>(x));
@@ -300,6 +303,7 @@ bool read_field(std::span<const uint8_t> bytes, const bake::Scene& scene, Field&
     in.one(weight);
     field.links[i] = {last, unpack_link_weight(weight)};
   }
+  in.list(field.glows);
   const auto number = [&](double& x) {
     float f = 0;
     in.one(f);

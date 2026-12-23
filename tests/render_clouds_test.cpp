@@ -177,42 +177,6 @@ TEST(the_rows_hold_each_layers_numbers) {
   CHECK(u.cloud_info[0] == 2 && u.clouds[0][1] == 2200);
 }
 
-TEST(the_march_is_spread_only_with_the_last_frames_camera) {
-  gr::FrameView view;
-  view.clouds.count = 1;
-  view.frame = 4097;
-  gr::FrameHistory history;
-  gr::FrameUniforms u{};
-  // The first frame has no last camera to reproject by: every half-size pixel marches.
-  gr::fill_uniforms(u, view, 64, 32, &history);
-  CHECK(u.cloud_info[2] == 0);
-  // The stamp counts 1..kCloudStamps, so a cleared target (0) is never the last frame's.
-  CHECK(u.cloud_info[3] == 2);
-  gr::fill_uniforms(u, view, 64, 32, &history);
-  CHECK(u.cloud_info[2] == 1);
-  // Not asked for: never.
-  view.clouds.spread = false;
-  gr::fill_uniforms(u, view, 64, 32, &history);
-  CHECK(u.cloud_info[2] == 0);
-  // At every pixel, spread as at a quarter (every pixel's own ray, one frame in four).
-  view.clouds.spread = true;
-  view.clouds.quarter = false;
-  gr::fill_uniforms(u, view, 64, 32, &history);
-  CHECK(u.cloud_info[2] == 1);
-}
-
-TEST(every_pixels_march_spread_takes_a_target_of_the_frames_size) {
-  gr::Clouds c;
-  CHECK(gr::cloud_grain(c) == 2);
-  c.quarter = false;
-  CHECK(gr::cloud_grain(c) == 1);
-  // The reference, every pixel each frame, draws without the target.
-  c.spread = false;
-  CHECK(gr::cloud_grain(c) == 2);
-  c.quarter = true;
-  CHECK(gr::cloud_grain(c) == 2);
-}
-
 TEST(a_layer_is_thin_in_patches_and_thick_in_its_cores) {
   gr::CloudLayer l = heap(0.97);
   l.dome = 0;

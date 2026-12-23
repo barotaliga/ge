@@ -1,9 +1,10 @@
-Status: open
+Status: done
 Milestone: **Return to Castle Wolfenstein's watched match on the shared eye**: its recording opened as one player's eye through the header every game on the kit uses
 Exit: `rtcw/client/rtcw_match_eyes.hpp` is its traits over `client/gen3_demo_eyes.hpp` (`Gen3DemoEyes`), its network module hands over `gen3_replay_eye` and `gen3_live_eye`, and its scoreboard line says what it is compared with (`C::Told`) where it carries more than scores
 Labs: `se-rtcw-tv`
 
-For a session of the game's own licence (GPL-3.0-or-later). `docs/goals/M77ea.md` § Built says what the
-header does and what it keeps through a change of eye; `tests/rtcw_tv_node_test.cpp` holds the result.
-
-Next: open.
+**Built (2026-12-23).** `rtcw/client/rtcw_match_eyes.hpp` is the traits: the server's stream behind a
+playback (`rtcw_match_stream`). `rtcw/net/rtcw_tv_eye.cpp` hands over the two makers. The board an eye
+is told is compared whole (`RtcwTvEye::Told`), so it is told again when what somebody carries changes
+too. A change of player now keeps the keys and a demo series, and is refused, with the eye staying,
+when that player has left.

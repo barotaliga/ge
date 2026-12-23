@@ -25,6 +25,7 @@
 #include "shooters_edge/client/tv_live.hpp"
 #include "shooters_edge/net/gen3_host.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/rtcw/client/rtcw_match_eyes.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/net/rtcw_tv_eye.hpp"
 #include "shooters_edge/rtcw/net/rtcw_tv_node.hpp"
@@ -111,7 +112,9 @@ TEST(a_servers_file_opens_as_one_players_eye_and_changes_to_anothers) {
     ++eyes[demo.state.player];
     ++maps[demo.state.map];
     boards = std::max(boards, int(v->match.rows.size()));
-    const auto at = places.find({cl::rtcw_play_level(demo), v->time_ms});
+    cl::Gen3EyeAt stands;
+    CHECK(cl::RtcwDemoEyes::where(demo, stands));
+    const auto at = places.find({stands.level, stands.time_ms});
     const float* o = v->player.origin;
     wrong += at != places.end() && at->second.contains(demo.state.player) &&
                      at->second[demo.state.player] == std::array{o[0], o[1], o[2]}
@@ -137,6 +140,23 @@ TEST(a_servers_file_opens_as_one_players_eye_and_changes_to_anothers) {
   CHECK(cn::rtcw_demo_convert(rec.bytes, "dm_60", 3, none, said, error) == -1);
   CHECK_MSG(error.ends_with("the match holds players 6 7"), error);
   CHECK(cn::rtcw_demo_convert({}, "dm_60", 0, none, said, error) == 0);
+}
+
+// The board says more than scores, so it is told again when any of it moves.
+TEST(an_eye_is_told_the_board_again_when_something_in_it_moves) {
+  cn::RtcwTvState match;
+  for (const size_t slot : {size_t(2), size_t(5)})
+    match.players[slot].present = match.entities[slot].present = true;
+  cn::RtcwTvEye::Told told;
+  const auto line = [&] { return cn::RtcwTvEye::scores_line(told, match); };
+  CHECK(line().starts_with("scores 2 0 0 2 0 "));
+  CHECK(line().empty());
+  match.entities[5].state.powerups = 32;
+  CHECK_MSG(line().find(" 5 0 0 0 0 32 ") != std::string::npos, "what he carries");
+  match.players[5].state.persistant[gc::kRtcwListEntries - 1] = 1;  // on no board
+  CHECK(line().empty());
+  match.players[5].state.stats[gc::kRtcwStatPlayerClass] = 3;
+  CHECK(!line().empty() && line().empty());
 }
 
 TEST(a_live_match_reaches_the_games_own_program_and_our_window_through_the_node) {

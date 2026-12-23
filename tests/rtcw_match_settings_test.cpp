@@ -89,4 +89,9 @@ TEST(a_browser_is_shown_how_the_match_is_played) {
   sv::rtcw_match_settings_show(d.v, info);
   CHECK_MSG(info.find("\\timelimit\\15") != std::string::npos, info);
   CHECK(info.find("\\g_redlimbotime\\30000") != std::string::npos);
+  // Lag compensation by the name every game's server has it under, at any of their levels.
+  d.type("sv_antilag", "2");
+  info.clear();
+  sv::rtcw_match_settings_show(d.v, info);
+  CHECK(d.set.aims_at_seen && info.find("\\g_antilag\\1") != std::string::npos);
 }

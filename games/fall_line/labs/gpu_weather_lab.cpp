@@ -3,10 +3,7 @@
 // R19's eight kinds in turn, its own weather replaced (a CLEAR day, FAIR heaps, a FLURRY, a HIGH
 // veil, an OVERCAST, a steady SNOW, a STORM and a valley FOG), from a named view, --frames frames
 // at 60 a second up to --at seconds into the run (--lift raises the view's pitch, degrees, to show
-// more of the sky; --turn swings it round to its heading over the frames, so the spread cloud
-// march reprojects a moving picture, and --spread=0 takes the quarter whole every frame; --every=1
-// holds every pixel's own march spread over the frames, the quality ladder's top, in the
-// quarter's place).
+// more of the sky; --turn swings it round to its heading over the frames).
 //
 // Beside each: the look's numbers (the sun's pass, the deck's cover, the visual range, the deck
 // overhead hidden, the cloud's layers, the share of the sky its lowest layer covers and the share
@@ -100,33 +97,6 @@ constexpr Sky kSkies[] = {
 };
 
 // The picture's luma (0..255) over its rows from `y0` to `y1`: the mean and the spread.
-// The share of two by two blocks whose mean luma differs between `a` and `b` by more than
-// `levels`: the quarter's own resolution, so detail finer than its pixels is not counted and
-// what is left is what it gets wrong (a halo at an edge, a cloud where there is none).
-double luma_misses(const ge::lab::Picture& a, const ge::lab::Picture& b, double levels) {
-  const auto luma = [](const ge::lab::Picture& p, int x, int y) {
-    const size_t i =
-        (static_cast<size_t>(y) * static_cast<size_t>(p.width) + static_cast<size_t>(x)) * 4;
-    return 0.2126 * p.rgba[i] + 0.7152 * p.rgba[i + 1] + 0.0722 * p.rgba[i + 2];
-  };
-  size_t miss = 0, n = 0;
-  for (int y = 0; y + 1 < a.height; y += 2) {
-    for (int x = 0; x + 1 < a.width; x += 2) {
-      double d = 0;
-      for (int k = 0; k < 4; ++k)
-        d += luma(a, x + (k & 1), y + (k >> 1)) - luma(b, x + (k & 1), y + (k >> 1));
-      if (std::abs(d / 4) > levels) ++miss;
-      ++n;
-    }
-  }
-  return n ? static_cast<double>(miss) / static_cast<double>(n) : 0;
-}
-
-// The most of a picture the cloud at a quarter of the pixels may miss every pixel's by, and the
-// picture's width from which that is held.
-constexpr double kQuarterMisses = 0.01;
-constexpr int kQuarterHeldFrom = 640;
-
 void luma_stats(const ge::lab::Picture& p, int y0, int y1, double& mean, double& spread) {
   double sum = 0, sq = 0;
   int n = 0;
@@ -193,8 +163,6 @@ void run(ge::lab::Lab& lab) {
   const int width = static_cast<int>(lab.arg_num("width"));
   const int height = static_cast<int>(lab.arg_num("height"));
   const double lift = lab.arg_num("lift");
-  const bool spread_march = lab.arg_bool("spread");
-  const bool every = lab.arg_bool("every");
   const double turn = lab.arg_num("turn") * 3.14159265358979 / 180;
   if (lift < -60 || lift > 60) {
     lab.fail("--lift must be -60..60 degrees", "next: pass --lift=10.");
@@ -320,7 +288,7 @@ void run(ge::lab::Lab& lab) {
     const double heading = view.heading;
     // Each frame's cloud passes' GPU ms past the first two (NaN without timestamps) into `ms`:
     // the three passes', then their sum.
-    constexpr std::string_view kCloudPasses[] = {"clouds.fresh", "clouds.march", "clouds"};
+    constexpr std::string_view kCloudPasses[] = {"clouds.march", "clouds.lit", "clouds"};
     auto draw_frames = [&](std::vector<std::array<double, 4>>* ms) {
       for (int n = 0; n < frames; ++n) {
         view.frame = static_cast<uint64_t>(n);
@@ -341,21 +309,6 @@ void run(ge::lab::Lab& lab) {
         ms->push_back(row);
       }
     };
-    // The cloud marched at every pixel each frame first (the reference the quarter is held to),
-    // then at a quarter of them (spread over the frames unless --spread=0; with --every, every
-    // pixel's own march spread), the picture shot. set_picture binds the march's targets at the
-    // grain each asks for.
-    fall_line::app::FrameOptions reference = frame->options;
-    reference.cloud_quarter = false;
-    reference.cloud_spread = false;
-    fall_line::app::set_picture(*device, *frame, reference);
-    draw_frames(nullptr);
-    const ge::lab::Picture full{width, height, ge::gpu::read_now(*device, target).rgba};
-    fall_line::app::FrameOptions held = frame->options;
-    held.cloud_quarter = !every;
-    held.cloud_spread = spread_march;
-    fall_line::app::set_picture(*device, *frame, held);
-    fall_line::app::cut(*frame);
     std::vector<std::array<double, 4>> frame_ms;
     draw_frames(&frame_ms);
     // What a frame's cloud cost the GPU, each pass and the whole: the median of the frames past
@@ -381,23 +334,9 @@ void run(ge::lab::Lab& lab) {
     lab.metric(k + ".contrast", spread[i], "level", Det::measured);
     lab.metric(k + ".far-contrast", top_spread, "level", Det::measured);
     lab.metric(k + ".clouds-ms", cloud_ms, "ms", Det::measured);
-    lab.metric(k + ".clouds-fresh-ms", cloud_pass_ms[0], "ms", Det::measured);
-    lab.metric(k + ".clouds-march-ms", cloud_pass_ms[1], "ms", Det::measured);
-    lab.metric(k + ".clouds-upsample-ms", cloud_pass_ms[2], "ms", Det::measured);
-    // The quarter's picture against every pixel's: the share of its own pixels more than 8 levels
-    // of luma apart.
-    const double misses = luma_misses(pic, full, 8);
-    lab.metric(k + ".quarter-misses", misses, "share", Det::measured);
-    // Held only on a picture a player sees: at a smoke run's size every cloud is finer than the
-    // quarter's pixels.
-    if (width >= kQuarterHeldFrom && misses > kQuarterMisses) {
-      lab.fail(k +
-                   ": the cloud at a quarter of the pixels misses every pixel's by more than 8 "
-                   "levels on " +
-                   fixed(misses * 100, 2) + " % of its two by two blocks",
-               "Check fs_march and fs_upsample in engine/render/clouds.wgsl (kDepthSharp, "
-               "kDepthMiss). Skill: render.");
-    }
+    lab.metric(k + ".clouds-march-ms", cloud_pass_ms[0], "ms", Det::measured);
+    lab.metric(k + ".clouds-lit-ms", cloud_pass_ms[1], "ms", Det::measured);
+    lab.metric(k + ".clouds-over-ms", cloud_pass_ms[2], "ms", Det::measured);
   }
   errors += device->errors.load();
   late += device->pipelines_after_load;
@@ -444,9 +383,6 @@ const ge::lab::LabSpec kSpec{
         {"width", "640", "the picture's width, px"},
         {"height", "360", "the picture's height, px"},
         {"lift", "0", "degrees added to the view's pitch (up), to show more of the sky"},
-        {"spread", "1", "the cloud's quarter march spread over the frames (0: whole every frame)"},
-        {"every", "0",
-         "hold every pixel's own march (spread unless --spread=0) in the quarter's place"},
         {"turn", "0", "degrees a second the view turns to its heading over the frames"},
     },
     "--frames=2 --width=160 --height=90",

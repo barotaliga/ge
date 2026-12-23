@@ -107,6 +107,8 @@ struct Scene {
   ge::gpu::Target out;
   // A lab's own passes over the opaque world, before the sky (none: nothing).
   std::function<void(wgpu::CommandEncoder&)> over;
+  // And over everything, the sky and the flames too, before post.
+  std::function<void(wgpu::CommandEncoder&)> last;
   uint32_t w = 0, h = 0;
 };
 
@@ -218,6 +220,7 @@ inline gl::Picture draw(ge::gpu::Device& d, Scene& s, const gr::FrameView& v,
   if (s.over) s.over(e);
   gr::encode_sky(s.sky, s.pipelines, s.rec, e, s.targets, s.frame);
   gr::encode_flames(s.flames, s.pipelines, s.rec, e, s.targets, s.frame);
+  if (s.last) s.last(e);
   gr::encode_post(s.post, s.pipelines, s.rec, e, s.frame, s.post_group, s.out.view);
   s.rec.end_frame(e);
   wgpu::CommandBuffer c = e.Finish();

@@ -21,6 +21,7 @@ namespace {
 using Goal = RtcwTesterGoal;
 
 constexpr float kAboard = 200;  // from where a ride ends, across: he is still on what carries him
+constexpr int32_t kSpentMs = 60'000;    // an area that rests so long is not pressed twice
 constexpr int32_t kNotHereMs = 20'000;  // of waiting for one who sleeps, with no place to wait at
 
 sh::Vec3f vec(const float (&v)[3]) { return {v[0], v[1], v[2]}; }
@@ -35,6 +36,16 @@ const RtcwSwitch* area_of(const RtcwGameRules& r, int32_t entity) {
 bool is_alarm(const RtcwSpEntity& e) { return e.class_name == "alarm_box"; }
 
 bool is_breakable(const RtcwSpEntity& e) { return e.class_name == "func_explosive" || is_alarm(e); }
+
+// A button behind a use area of its own is pressed through that area.
+int32_t pressed_through(const RtcwGameRules& r, const RtcwSpEntity& button) {
+  if (button.class_name != "func_button" || button.target_name.empty()) return button.number;
+  for (const RtcwSpEntity& e : r.game.sp)
+    if (e.number >= 0 && e.class_name == "func_invisible_user" && e.target == button.target_name &&
+        r.game.ents[size_t(e.number)].r.linked)
+      return e.number;
+  return button.number;
+}
 
 // The character of the plan's name; null for none.
 const RtcwCampaignCast* wanted(const RtcwGameRules& r, const RtcwTesterStep& s) {
@@ -58,7 +69,7 @@ int32_t named(const RtcwGameRules& r, const RtcwTesterStep& s) {
         (rtcw_step_anywhere(s) ? 0 : sh::length((box.absmin + box.absmax) * 0.5f - s.at));
     if (away >= least) continue;
     least = away;
-    best = e.number;
+    best = box.linked ? pressed_through(r, e) : e.number;
   }
   return best;
 }
@@ -204,7 +215,9 @@ bool rtcw_step_under_way(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPl
         const bool by_another = t.used >= 0 && rtcw_step_names(s, r.game.sp[size_t(t.used)]);
         const RtcwSwitch* area = area_of(r, by_another ? t.used : entity);
         const bool his = t.goal_pressed_ms >= t.step_since;
-        const bool pressed = area != nullptr ? his && area->rest_ms >= t.goal_pressed_ms
+        // One that rests for good was pressed, though on his way to another beside it.
+        const bool spent = area != nullptr && area->rest_ms - r.game.level_time > kSpentMs;
+        const bool pressed = area != nullptr ? spent || (his && area->rest_ms >= t.goal_pressed_ms)
                                              : by_another || t.used == entity;
         // A button that something stands before comes out again, and has set nothing off.
         const RtcwDoorPart* button = rtcw_door_of(r.door_parts, by_another ? t.used : entity);
@@ -212,7 +225,8 @@ bool rtcw_step_under_way(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPl
         done = door ? part->state != RtcwDoorState::kShut : pressed && in;
         const float by = door ? 0 : kRtcwBeside;
         if (rtcw_step_anywhere(s))
-          to = {box.absmin - sh::Vec3f{by, by, by}, box.absmax + sh::Vec3f{by, by, by}};
+          to = {box.absmin - sh::Vec3f{by, by, by}, box.absmax + sh::Vec3f{by, by, by}, -1,
+                door ? -1 : entity};
       }
     }
     if (!done) return true;
