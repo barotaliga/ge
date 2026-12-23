@@ -57,6 +57,7 @@ constexpr float kSpreadReachU = 2048;
 // barrels (a message of more pellets than one barrel holds).
 constexpr float kSpread[2] = {0.04f, 0.04f}, kWideSpread[2] = {0.14f, 0.08f};
 constexpr int kOneBarrel = 6, kPelletsMost = 16;
+constexpr float kPlate[3] = {0.16f, 0.15f, 0.14f};  // dull steel, linear
 constexpr float kNearFaceU = 16;        // a face this near the point along an axis is the one hit
 constexpr double kSparkHard = 0.7;      // a round this hard off metal lights the face it sparks on
 constexpr double kHotReachU = 72;       // how far a molten or white-hot hole lights the room
@@ -269,6 +270,11 @@ bool strike_map(const FxScene& l, FxState& s, const sh::Vec3f& from, const sh::V
   if (!s.on.hits) h.round.throws = 0;
   put(engine_point(f.on), h.strike.at);
   meet_face(l, s, f, fixed, from, h);
+  if (!fixed) {  // armour, or a door's plate: it rings and sparks, and nothing breaks off it
+    h.strike.surface = gr::strike_surface(ge::detail::surface_name(SurfaceClass::metal));
+    for (int k = 0; k < 3; ++k) h.strike.wall[k] = kPlate[k];
+    f.surface = SurfaceClass::metal;
+  }
   h.strike.born_s = t;
   h.strike.seed = s.seed++;
   if (s.on.hits && !h.strike.wet) {

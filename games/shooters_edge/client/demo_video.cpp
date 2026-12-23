@@ -559,11 +559,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
   FxState fx_state;     // the demo's effects as they live (world_fx.hpp)
   DemoFx demo_fx;       // its temporary entities this level (demo_fx.hpp)
   fx_state.on = fx_switches(look);
-  {
-    std::vector<uint8_t> store;
-    const std::span<const uint8_t> pal = find_file(files, "gfx/palette.lmp", store);
-    fx_state.palette.assign(pal.begin(), pal.end());
-  }
+  read_fx_palette(files, fx_state.palette);  // each game's own, or its specks shine white
   ge::particles::Book book;  // the game's files' effects (particles/*.fx)
   {
     std::vector<std::string> faults;
