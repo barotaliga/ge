@@ -158,9 +158,9 @@ void create_sky(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
     const wgpu::Extent3D extent{1, 1, 2};
     device.queue.WriteTexture(&dst, clear, sizeof clear, &layout, &extent);
   }
-  sky.light = make_buffer(device, "sky.light", kSkyLightBytes,
+  sky.light = make_buffer(device, "sky.light", kSkyLightWhole,
                           wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopySrc);
-  // Zeroed at creation: no light.
+  // Zeroed at creation: no light, no cloud for a mirror.
   sky.no_lights =
       make_buffer(device, "sky.no_lights", kRefsOffset + 16, wgpu::BufferUsage::Storage);
   // Zeroed at creation too: nothing cast (no light reads it while its shadow slot is -1).

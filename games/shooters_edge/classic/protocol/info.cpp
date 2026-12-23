@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <string_view>
 
 namespace ge::classic::protocol {
 
@@ -51,11 +52,23 @@ bool info_pairs(const std::string& info, std::vector<std::pair<std::string, std:
 }
 
 std::string info_get(const std::string& info, const std::string& key) {
-  std::vector<std::pair<std::string, std::string>> pairs;
-  if (!info_pairs(info, pairs)) return "";
-  for (const auto& [k, v] : pairs)
-    if (k == key) return v;
-  return "";
+  // As info_pairs reads it (a string it refuses holds nothing), without spelling out the pairs: a
+  // server asks its players' strings every frame.
+  if (info.empty() || info.find('"') != std::string::npos) return "";
+  const std::string_view s = info;
+  std::string_view found;
+  bool have = false;
+  for (size_t at = s[0] == '\\' ? 1 : 0;;) {
+    const size_t mid = s.find('\\', at);
+    if (mid == at || mid == std::string_view::npos || mid - at > kInfoKeyBytes) return "";
+    const size_t end = std::min(s.find('\\', mid + 1), s.size());
+    if (!have && s.substr(at, mid - at) == key) {
+      found = s.substr(mid + 1, end - mid - 1);
+      have = true;
+    }
+    if (end == s.size()) return std::string(found);
+    at = end + 1;
+  }
 }
 
 bool info_set(std::string& info, const std::string& key, const std::string& value, size_t limit) {

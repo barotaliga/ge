@@ -34,6 +34,7 @@
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
 #include "lab/lab.hpp"
+#include "lab/labs/cloud_stack.hpp"
 #include "lab/labs/liquid_scene.hpp"
 #include "lab/png.hpp"
 #include "lab/raster.hpp"
@@ -142,6 +143,10 @@ constexpr Scene kScenes[] = {
     {"airliner", "AN AIRLINER THROUGH A GLASS",
      "swept wings and a tail, two threads starting behind it", 5, 3, 30, true, -1, 0, false, 0, 1.2,
      "", -1, false, 9, true},
+    {"below", "LOOKING DOWN PAST THE HORIZON",
+     "the ground's haze under a world's horizon; with --world=void --floating=1 the stars, the "
+     "nebula and the planet go on below, with no line",
+     6, 20, 30, true, -1, 60, false, -8, 75, ""},
 };
 
 struct Frame {
@@ -213,31 +218,6 @@ double hour_of(const Scene& s) {
       .value_or(12.0);
 }
 
-// The stack's layers, each kind at the middle of its bands (the first layer's cover the
-// scene's), all under one wind that veers and freshens with height, `t` seconds on.
-void lay_clouds(const Scene& s, const std::string& stack, double t, gr::FrameView& v) {
-  const gr::CloudKind* kinds[gr::kCloudLayers] = {};
-  int n = 0;
-  gr::cloud_stack_named(stack, kinds, n);
-  v.clouds.count = n;
-  for (int i = 0; i < n; ++i) {
-    const gr::CloudKind& k = *kinds[i];
-    gr::CloudLayer& l = v.clouds.layers[i];
-    const auto mid = [](const double b[2]) { return 0.5 * (b[0] + b[1]); };
-    const double depth = mid(k.depth);
-    l.base_m = mid(k.base);
-    l.top_m = l.base_m + depth;
-    gr::take_form(k, depth, l);
-    l.cover = i == 0 && s.cover >= 0 ? s.cover : mid(k.cover);
-    l.cell_m = mid(k.cell);
-    l.warp = 1.0;
-    const double speed = std::max(k.speed, 5 + l.base_m * 0.002);
-    l.heading = (70 + 25 * i) * kDeg;
-    l.drift_m = 9000.0 + 5300.0 * i + speed * t;
-    l.evolve = 2.7 + 1.9 * i + t / k.life;
-  }
-}
-
 constexpr double kMiddle[3] = {0, 0, 0};
 
 gr::FrameView view_of(const Scene& s, const When& w, double heading, double t,
@@ -264,7 +244,7 @@ gr::FrameView view_of(const Scene& s, const When& w, double heading, double t,
   }
   v.sun_elevation = w.sun.elevation;
   v.sun_azimuth = w.sun.azimuth;
-  lay_clouds(s, stack, t, v);
+  gl::lay_clouds(stack, s.cover, t, v);
   gr::set_night(v, gr::moon_of(w.moon), kLatitude, gc::sidereal_time(w.jd) + kLongitude);
   return v;
 }
@@ -383,6 +363,7 @@ void run(gl::Lab& lab) {
              "void.");
     return;
   }
+  f.world.floating = lab.arg_num("floating");
   if (const gr::FarLandKind* k = gr::find_far_land(lab.arg("land"))) {
     gr::FarSite site;
     site.radius_m = 60;
@@ -524,6 +505,7 @@ const gl::LabSpec kSpec{
      {"settle", "24", "frames drawn before a still is taken, or a scene is timed"},
      {"land", "alps", "the far land on the horizon (render/far_land.hpp), or none"},
      {"world", "earth", "the sky's type (render/sky_style.hpp): another planet's air"},
+     {"floating", "0", "1: a sky with no horizon, going on below (with --land=none, --world=void)"},
      {"clouds", "", "a stack of cloud kinds in place of each scene's own"},
      {"time", "600", "the scene's clock at its first frame, s"},
      {"no-stills", "0", "1: only the film and the cost"},
