@@ -52,6 +52,8 @@ TEST(a_match_server_starts_with_its_own_patience_and_checks_no_packs) {
   CHECK(o.with("sv_lanforcerate", "0").lan_force_rate == false);
   CHECK(o.with("sv_maxrate", "9000").max_rate == 9000);
   o.with("sv_fps", "40");
+  CHECK(cn::rtcw_owner_frame_ms(o.owner) == 50);  // from the next map
+  o.cvars.apply_latched();
   CHECK(cn::rtcw_owner_frame_ms(o.owner) == 25);
 }
 
@@ -68,6 +70,8 @@ TEST(a_browser_is_told_what_its_lists_ask_for) {
   CHECK(o.browsed("gamename") == "wolfmp");
   CHECK(o.browsed("maxlives") == "0");
   o.with("g_maxlives", "2");
+  o.cvars.apply_latched();
+  o.with();
   CHECK_MSG(o.browsed("maxlives") == "1", o.browsed("maxlives"));
 }
 

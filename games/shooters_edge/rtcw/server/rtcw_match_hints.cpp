@@ -235,6 +235,7 @@ class Looker {
 
 void rtcw_match_hints_look(RtcwGameRules& r, int32_t slot) {
   constexpr int32_t kEveryMs = 100;
+  if (r.match.players[size_t(slot)].watching != RtcwWatching::kNone) return;
   int32_t& due = r.seats[size_t(slot)].hint_due;
   const int32_t now = r.game.level_time;
   if (now < due && due <= now + kEveryMs) return;

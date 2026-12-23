@@ -155,8 +155,11 @@ void rtcw_show_player(RtcwGameRules& r, int slot, bool snap) {
 
 void rtcw_appear(RtcwGameRules& r, int slot, const RtcwSpot* spot, bool watch) {
   RtcwSeat& seat = r.seats[size_t(slot)];
+  // A camera has no floor to stand clear of.
+  const bool camera = spot && spot->class_name == "info_player_intermission";
   const sh::Vec3f at =
-      spot ? sh::Vec3f{spot->origin.x, spot->origin.y, spot->origin.z + kAboveSpot} : sh::Vec3f{};
+      spot ? sh::Vec3f{spot->origin.x, spot->origin.y, spot->origin.z + (camera ? 0 : kAboveSpot)}
+           : sh::Vec3f{};
   gc::RtcwPlayerState ps = gc::rtcw_spawn_state(at);
   ps.client = slot;
   ps.ai_state = gc::kRtcwCombat;  // a player always moves as one in a fight

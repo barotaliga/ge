@@ -238,9 +238,9 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | oob.statusResponse | statusResponse | info string then one "score ping \"name\"" line a player | engine | done | kits/gen3/browse.cpp |
 | oob.infoResponse | infoResponse | challenge, protocol, hostname, mapname, clients (private seats left out), sv_maxclients less private, gametype, pure, minPing, maxPing, game, sv_allowAnonymous, gameskill | engine | done | kits/gen3/browse.cpp (the game names its keys) |
 | oob.infoResponse.sp_skill | SP: gameskill key | the single player skill in the info answer | game | missing | rank 3: RTCW key in infoResponse |
-| oob.infoResponse.mp_keys | MP: friendlyFire, maxlives, tourney, gamename wolfmp, g_antilag | MP's extra keys in the info answer | game | missing | rank 2: RTCW MP keys in infoResponse |
-| oob.heartbeat | heartbeat Wolfenstein-1 | the server tells its masters it is up, every 300 s | game | missing | rank 2: heartbeat word is the game's; the kit sends heartbeats (kits/gen3/browse.cpp) with another word |
-| oob.flatline | MP: heartbeat WolfFlatline-1 | the server tells its masters it is shutting down | game | missing | rank 2: shutdown word |
+| oob.infoResponse.mp_keys | MP: friendlyFire, maxlives, tourney, gamename wolfmp, g_antilag | MP's extra keys in the info answer | game | done | rtcw/net/rtcw_match_owner (all but g_antilag, which comes with the setting itself); tests/rtcw_match_owner_test.cpp |
+| oob.heartbeat | heartbeat Wolfenstein-1 | the server tells its masters it is up, every 300 s | game | done | rtcw/net/rtcw_match_owner over `kits/gen3/masters.hpp`: told to the masters the owner names |
+| oob.flatline | MP: heartbeat WolfFlatline-1 | the server tells its masters it is shutting down | game | done | rtcw/net/rtcw_match_owner, as the server closes |
 | oob.getIpAuthorize | getIpAuthorize <challenge> <ip> <game> <anonymous> | the server asks the authorize server about a client | engine | not-taken | our design: no authorize server |
 | oob.banUser | banUser <ip> | the authorize server tells the server to drop an address | engine | not-taken | our design: no authorize server; bans are the server's own |
 | oob.gameCompleteStatus | MP: gameCompleteStatus | at a match's end the server sends its status to the masters | game | missing | rank 3: RTCW MP master report |
@@ -257,7 +257,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 |---|---|---|---|---|---|
 | wire.protocol.sp | SP: protocol 49 | the single player release's protocol number | game | done | games/shooters_edge/rtcw/defs/rtcw_release.hpp (rtcw_protocol) |
 | wire.protocol.mp | MP: protocol 60 | the multiplayer release's number (a pre-release demo was 50; above 59 the mismatch text carries a tag) | game | done | games/shooters_edge/rtcw/defs/rtcw_release.hpp (rtcw_protocol); the pre-release 50 not taken |
-| wire.gamename | MP: game name wolfmp | the name browsers and masters filter on | game | missing | rank 2:  |
+| wire.gamename | MP: game name wolfmp | the name browsers and masters filter on | game | done | rtcw/net/rtcw_match_owner, in the info answer; tests/rtcw_match_dedicated_test.cpp |
 | wire.ports | ports 27960 server, 27950 master, 27951 update, 27952 authorize, 4 scan ports | the default UDP ports | engine | done | kits/gen3 and engine/net take the port from the game (net_port) |
 | wire.channel | the channel | sequence numbers, the fragment bit 31, qport, 1400-byte packets, 1300-byte fragments | engine | done | kits/gen3/channel.hpp |
 | wire.channel.queue | MP: fragment queue | MP queues further messages while a fragmented one is still going out | engine | done | kits/gen3/server_end.hpp (nothing else sent until the last piece) |
@@ -544,7 +544,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | snap.not_active | empty snapshots before play | clients not yet in the game get an empty snapshot once a second | engine | done | kits/gen3/server_end.hpp |
 | snap.bps | MP: average bytes a second | sv_showAverageBPS prints the snapshots' bytes a second | game | missing | rank 3:  |
 | frame.fps | server frame rate | the server steps at sv_fps (below 1 taken as 10) | engine | done | engine/net/net_cvars.cpp (sv_fps) |
-| frame.wrap | time wrap | near 0x70000000 ms SP runs "vstr nextmap" and MP restarts the current map | game | missing | rank 3:  |
+| frame.wrap | time wrap | near 0x70000000 ms SP runs "vstr nextmap" and MP restarts the current map | game | done | rtcw/net/rtcw_match_dedicated: everyone is let go and the map starts again; the campaign is one player's and saved, so it never gets there |
 | frame.restart | timed map restart | a pending restart time runs "map_restart 0" | engine | done | `kits/gen3/serve.hpp` (`restart_at`); tests/shooters_edge_q3_serve_test.cpp |
 | frame.pause | pause | SP only holds the paused value; MP sets the sv_paused setting and stops game frames | game | missing | rank 2:  |
 
