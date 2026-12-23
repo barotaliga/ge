@@ -3,23 +3,23 @@
 // and the servers of one process taking turns and routing typed lines by `@PORT`.
 //
 // ge:summary The dedicated server's terminal and the host of several servers on one process
-// ge:keywords terminal raw-mode typed-lines say tag host ports turn route at-port commands-file
+// ge:keywords terminal raw-mode typed-lines sigterm sigint stop-signal clean-stop say tag host ports turn route at-port commands-file
 // ge:skill net
 // ge:test tests/server_core_test.cpp
 #include <algorithm>
+#include <atomic>
+#include <csignal>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
-#include <iostream>
 #include <thread>
 #include <utility>
 
 #if defined(_WIN32)
 #include <io.h>
 #else
-#include <signal.h>
 #include <termios.h>
 #include <unistd.h>
 #endif
@@ -57,15 +57,40 @@ namespace {
 
 #if !defined(_WIN32)
 termios g_cooked{};
-void terminal_restore() { tcsetattr(STDIN_FILENO, TCSANOW, &g_cooked); }
-extern "C" void terminal_signal(int sig) {
-  terminal_restore();
-  signal(sig, SIG_DFL);
-  raise(sig);
+bool g_raw = false;  // the terminal is raw: g_cooked puts it back
+void terminal_restore() {
+  if (g_raw) tcsetattr(STDIN_FILENO, TCSANOW, &g_cooked);
 }
+#else
+void terminal_restore() {}
 #endif
 
-// Raw mode (no line buffering, no echo; signals kept), undone at exit or on a signal.
+// A STOP SIGNAL (stop_signals): the first asks the servers to end as `quit` does, and a second
+// ends the process at once.
+std::atomic<bool> g_stop{false};
+static_assert(std::atomic<bool>::is_always_lock_free);  // set inside a signal handler
+
+extern "C" void ended_by_signal(int sig) {
+  terminal_restore();
+  std::signal(sig, SIG_DFL);
+  std::raise(sig);
+}
+extern "C" void stopped_by_signal(int sig) {
+  if (g_stop.exchange(true)) {
+    ended_by_signal(sig);
+    return;
+  }
+  std::signal(sig, stopped_by_signal);  // where a handler lasts for one signal
+}
+
+// `handler` for `sig`, unless whoever started the process had it ignored (nohup, a background
+// shell).
+void on_signal(int sig, void (*handler)(int)) {
+  if (std::signal(sig, handler) == SIG_IGN) std::signal(sig, SIG_IGN);
+}
+
+// Raw mode (no line buffering, no echo; signals kept), undone at exit or by the signal that ends
+// the process at once.
 bool terminal_make_raw() {
 #if defined(_WIN32)
   return false;
@@ -78,9 +103,19 @@ bool terminal_make_raw() {
   raw.c_cc[VMIN] = 1;
   raw.c_cc[VTIME] = 0;
   if (tcsetattr(STDIN_FILENO, TCSANOW, &raw) != 0) return false;
+  g_raw = true;
   std::atexit(terminal_restore);
-  for (const int sig : {SIGINT, SIGTERM, SIGHUP, SIGQUIT}) signal(sig, terminal_signal);
+  on_signal(SIGQUIT, ended_by_signal);
   return true;
+#endif
+}
+
+// What the process's input has next, waited for: the bytes read, 0 or less at its end.
+int read_input(char* to, unsigned size) {
+#if defined(_WIN32)
+  return _read(_fileno(stdin), to, size);
+#else
+  return static_cast<int>(read(STDIN_FILENO, to, size));
 #endif
 }
 
@@ -101,6 +136,19 @@ std::string host_list(const Host& h) {
 }
 
 }  // namespace
+
+void stop_signals() {
+  static std::once_flag once;
+  std::call_once(once, [] {
+    on_signal(SIGINT, stopped_by_signal);
+    on_signal(SIGTERM, stopped_by_signal);
+#if !defined(_WIN32)
+    on_signal(SIGHUP, stopped_by_signal);
+#endif
+  });
+}
+
+bool stop_asked() { return g_stop.load(); }
 
 bool terminal_ours() {
 #if defined(_WIN32)
@@ -125,10 +173,21 @@ TerminalLines& terminal_lines() {
         return;
       }
 #endif
-      for (std::string line; std::getline(std::cin, line);) {
+      // The descriptor itself, never std::cin: a read waiting there holds the stream's lock, which
+      // the process's exit waits for, so a server whose input stays open would never end.
+      std::string line;
+      char part[512];
+      for (int got = 0; (got = read_input(part, sizeof part)) > 0;) {
+        line.append(part, static_cast<size_t>(got));
+        const size_t end = line.rfind('\n');
+        if (end == std::string::npos) continue;
         const std::lock_guard<std::mutex> hold(made->m);
-        made->lines += line + "\n";
+        made->lines.append(line, 0, end + 1);
+        line.erase(0, end + 1);
       }
+      if (line.empty()) return;
+      const std::lock_guard<std::mutex> hold(made->m);
+      made->lines += line + "\n";
     }).detach();
     return made;
   }();

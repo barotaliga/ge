@@ -205,6 +205,12 @@ Makes a key run a command when you press it."); `command_fault` names what is wr
 the same tests run it over every command (`every_builtin_command_explains_itself`). `make manual`
 lists every setting and command of every game, so it is where a whole count is taken.
 
+A text setting whose values are all plain words (`classic: ...; forge: ...`) is a CLOSED LIST: a line,
+a menu or a config that gives another word is refused and the value stays (`r_weapon_models has no
+"warden". It takes classic or forge.`), a capital being no difference. A list with a number, a
+placeholder (`TEXT`, `NAME`), a phrase or `""` alone is open and takes anything
+(`engine/console/words.hpp`, `closed_list`). So a new text setting lists every word it reads.
+
 ### A cfg checked and tidied
 
 `engine/console/cfg_edit.hpp` changes one setting's line in a cfg's text and keeps every other byte.
@@ -444,11 +450,11 @@ start and again when another game is loaded.
 | `cvarlist [<prefix>]` | Every cvar, its value, flags and help; `[macro]` marks a macro setting, `[by <macro>]` a value one set. |
 | `macro <name> <level> "<name> <value>; ..." ...` | Declares a MACRO SETTING (a meta-cvar in the code): each level of `<name>` sets the cvars in its quotes, unless a cfg, the console or the command line set them first or later (explicit beats implied); a level that leaves one out puts it back to what it was under the meta. A level may include another meta's level by naming it (`comp 1`); a loop of includes is refused, named. `macro <name>` alone shows it. Code declares one with `Cvars::add_meta` (docs/servers.md § Meta-cvars). |
 | `setu <name> <value>` / `sets <name> <value>` | Sets a cvar (every word after the name its value), created when nothing reads it, and makes it part of the user info (`setu`) or the server info (`sets`), the other mark taken away. |
-| `resetall` | Every cvar back to its default, but the read-only ones and `game`. |
+| `resetall` | Every cvar back to its default, but the read-only ones and `game`. One held by a lock (classic mode, a ruleset) is passed over without a line; its default waits for the lock's end. |
 | `cfg_reset [all]` | Every setting back to its default (as `resetall`), every key bind back to the game's defaults, and `config.cfg` deleted, so the defaults rule (new ones too); `all` also deletes the config layers (each game's own config). Aliases stay; `cfg_save` afterwards writes a config again. Shooter's Edge always resets everything, its games set up too (`cfg_reset_game` keeps them). |
 | `userinfo` | "User info settings:" and each user-info cvar with a value, its name padded to 20. |
 | `setinfo [<key> <value>]` | Shows or sets a key of this player's user info. |
-| `serverinfo [<key> <value>]` | Shows or sets a key of the server's info. |
+| `serverinfo [<key> <value>]` | Shows the server's info (the keys that have a value, the map the one being played) or sets a key of it. |
 | `help <name>` | What a cvar, command or alias is: its value, default, range and help; a meta-cvar's levels, and the meta behind a value it set. |
 | `undo` | Puts back every setting the last line changed and prints each with the value it leaves and the one it had (`  r_scale 1 (was 0.5)`). One typed line is one step, whatever it ran: `r_quality 3` (dozens of settings), an alias, an exec'd file, several commands with `;`. Again goes a step further back; 64 steps are kept. Lines from the startup config, the command line, the server and the game are no steps. |
 | `redo` | Changes again the settings the last `undo` put back, printed the same way. A new change forgets what was undone. |
