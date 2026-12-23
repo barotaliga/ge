@@ -171,8 +171,14 @@ bool harm_out(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd) 
   const bool bank_nearer =
       f.shore >= 0 &&
       flat(p.g->nodes[static_cast<size_t>(f.shore)].origin - self.origin) + kBankNearer < out;
+  // Down in it with no bank to be got onto: along its floor to where the floor leaves it.
+  if (burning && self.waterlevel >= 2 && f.dive.empty() && t >= f.floor_again &&
+      (f.shore < 0 || !f.shores_failed.empty())) {
+    f.dive = floor_out(*p.g, clear, self.origin);
+    if (f.dive.empty()) f.floor_again = t + kDiveAgain_s;
+  }
   const bool on_way =
-      !leaping && t - f.harm_since < kRoute_s && out >= 0 && !bank_nearer &&
+      !leaping && f.dive.empty() && t - f.harm_since < kRoute_s && out >= 0 && !bank_nearer &&
       (p.mode == PilotMode::walk || p.mode == PilotMode::swim || p.mode == PilotMode::hop) &&
       p.k + 1 < p.route.size();
   if (on_way) {
