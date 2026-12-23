@@ -6,9 +6,10 @@
 // ge:test tests/render_sky_style_test.cpp
 #include "render/sky_style.hpp"
 
-#include <array>
 #include <cctype>
 #include <cmath>
+#include <string>
+#include <vector>
 
 #include "render/view.hpp"
 
@@ -220,8 +221,8 @@ SkyStyle toxic() {
   return s;
 }
 
-const std::array<SkyType, 10>& catalogue() {
-  static const std::array<SkyType, 10> types = {{
+std::vector<SkyType> airs() {
+  return {
       {"earth", "The Earth's air: blue by day, red at sunset", earth(), "moon"},
       {"dust", "A desert planet: butterscotch by day, a blue sunset, a small sun", dust(),
        "phobos deimos"},
@@ -237,7 +238,17 @@ const std::array<SkyType, 10>& catalogue() {
       {"ash", "A volcanic world's ash: a dim brown air, a dull sun, a faint fire", ash(),
        "callisto:2 deimos"},
       {"toxic", "A sickly yellow-green air, its blue drunk by the fumes", toxic(), "titan:1.5"},
-  }};
+  };
+}
+
+// Every type: the airs, then the painted ones (render/sky_paints.cpp).
+const std::vector<SkyType>& catalogue() {
+  static const std::vector<SkyType> types = [] {
+    std::vector<SkyType> all = airs();
+    const std::span<const SkyType> painted = painted_sky_types();
+    all.insert(all.end(), painted.begin(), painted.end());
+    return all;
+  }();
   return types;
 }
 
@@ -266,7 +277,12 @@ bool sky_style_named(std::string_view name, SkyStyle& out) {
 }
 
 std::string_view sky_type_list() {
-  return "earth, dust, alien, hell, void, nebula, violet, ice, ash, toxic";
+  static const std::string line = [] {
+    std::string all;
+    for (const SkyType& t : catalogue()) all += (all.empty() ? "" : ", ") + std::string(t.name);
+    return all;
+  }();
+  return line;
 }
 
 std::string_view sky_moons_named(std::string_view name) {
@@ -321,7 +337,8 @@ void style_rows(const SkyStyle& s, const double sun_dir[3], float out[kSkyStyleR
   out[10][2] = static_cast<float>(s.dust_g);
   out[10][3] = static_cast<float>(s.dust_height);
   out[11][0] = static_cast<float>(s.floating);
-  out[11][1] = out[11][2] = out[11][3] = 0;
+  out[11][1] = s.paint.on > 0 ? 1.0f : 0.0f;
+  out[11][2] = out[11][3] = 0;
 }
 
 bool same_air(const SkyStyle& a, const SkyStyle& b) {

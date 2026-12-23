@@ -7,17 +7,28 @@
 // - **A master** is asked `getservers 60 empty full`: servers of the multiplayer program's
 //   protocol, those with nobody in and those with no seat left too. It answers in one or more
 //   datagrams of six-byte addresses.
+// - **The list's own filters** (`rtcw_list_filters`), beside those every game has: friendly fire,
+//   limited lives, tournament (sides that hold once the match is on) and lag compensation, each
+//   the setting the game has for it. A server says the first two and the last in its status and
+//   the third (`tourney`) in its short answer alone; one that is silent about a word has it off.
 // - The campaign is one player's: it is served to its own window and stands on no list.
 //
 // ge:summary Return to Castle Wolfenstein's multiplayer servers asked for the engine's server list
 // ge:keywords rtcw server-list server-browser getstatus getservers master rtcw_query lan-ports
+// ge:keywords list-filters friendly-fire maxlives tourney antilag ui_browsershowfriendlyfire
 // ge:skill net shooter
 // ge:test tests/rtcw_list_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
+#include "browser/server_browser.hpp"
 #include "net/server_list.hpp"
+
+namespace ge::console {
+class Cvars;
+}  // namespace ge::console
 
 namespace shooters_edge::net {
 
@@ -26,5 +37,10 @@ inline constexpr uint16_t kRtcwPorts[2] = {27960, 27963};
 inline constexpr uint16_t kRtcwMasterPort = 27950;
 
 ge::net::ServerQuery rtcw_query();
+
+// In the order the page shows them and the keys 1 to 4 press them.
+std::vector<ge::browser::GameFilter> rtcw_list_filters();
+// Their settings, kept with the player's own.
+void add_rtcw_list_cvars(ge::console::Cvars& v);
 
 }  // namespace shooters_edge::net

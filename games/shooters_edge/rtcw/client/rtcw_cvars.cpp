@@ -25,6 +25,7 @@
 #include "shooters_edge/rtcw/client/rtcw_game_screen.hpp"
 #include "shooters_edge/rtcw/client/rtcw_own_hands.hpp"
 #include "shooters_edge/rtcw/client/rtcw_play_words.hpp"
+#include "shooters_edge/rtcw/net/rtcw_list.hpp"
 
 namespace shooters_edge::client {
 
@@ -49,6 +50,7 @@ void add_rtcw_cvars(ge::console::Console& c, GameCvarValues& values, const GameB
     ge::classic::bind_gen3_texture_light(c.cvars(), *b.light_intensity);
   ge::classic::add_classic_mode_settings(c, {.table = kModes});
   add_gen3_join_cvars(c);
+  net::add_rtcw_list_cvars(c.cvars());
   add_rtcw_hand_words(c);
   add_rtcw_hand_cvars(c.cvars(), rtcw_own_hands());
   add_rtcw_play_words(c, rtcw_own_hands().playing);

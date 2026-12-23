@@ -35,6 +35,7 @@
 #include "render/frame.hpp"
 #include "render/moon.hpp"
 #include "render/moon_maps.hpp"
+#include "render/sky_paint.hpp"
 #include "render/stars.hpp"
 
 namespace ge::render {
@@ -66,6 +67,8 @@ inline constexpr double kEyeMove = 50.0;
 // and made again at least this often, frames, so a change the key leaves out (the screen's shape)
 // heals within a moment.
 inline constexpr uint32_t kAerialKeepFrames = 30;
+// How often a painted sky's square for mirrors is drawn again, frames: it changes slowly.
+inline constexpr uint32_t kPaintSeenFrames = 8;
 
 // Group 0 of every draw (frame.wgsl's bindings), or only those `reads` names: made once a device.
 wgpu::BindGroupLayout frame_layout(gpu::Device& device, uint32_t reads = kFrameAll);
@@ -98,6 +101,15 @@ struct Sky {  // NOLINT(clang-analyzer-optin.performance.Padding): one a view, f
   bool draw_stars = false;  // some star can be seen this frame (prepare_sky)
   MoonTexture moon;         // the moon's albedo map (render/moon.hpp), beside it
   MoonMaps moons;           // other worlds' moons' maps (render/moon_maps.hpp), beside that
+  // THE PAINTED SKY (render/sky_paint.hpp): its numbers, whether this frame's sky is one, and the
+  // small square of it a mirror reads, drawn again every kPaintSeenFrames.
+  wgpu::Buffer paint;
+  wgpu::Texture paint_seen;
+  wgpu::TextureView paint_seen_view;
+  uint32_t p_paint = 0, p_paint_seen = 0;
+  bool painted = false;
+  bool mirror_paint = false;  // draw the square this frame
+  uint32_t paint_age = 0;
   wgpu::BindGroupLayout star_layout;
   wgpu::BindGroup star_group;
   CloudNoise cloud;  // the cloud's noise, bound beside the tables (frame.wgsl's 8 and 9)

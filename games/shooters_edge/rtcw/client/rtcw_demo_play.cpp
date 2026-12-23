@@ -319,7 +319,7 @@ void near_told(Play& p, const RtcwDemoView& v) {
   if (n < 0) return;
   const size_t row = size_t{kRtcwTextGrounds} + size_t(n);
   if (row >= p.texts->size()) return;
-  p.hud.objective = "You are near " + (*p.texts)[row];
+  p.hud.objective = "You are near " + (*p.texts)[row] + "\n";
   p.hud.objective_since = p.time_ms;
 }
 

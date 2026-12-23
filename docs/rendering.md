@@ -1736,9 +1736,41 @@ fixed by its offset from the sun, banded, a ring whose near half crosses it, dim
 sky behind it), a nebula on the star sphere and the stars by day (both against the snow's
 white, not physical), and a glow from under the horizon. `floating` takes the horizon away for a
 world that hangs in the void: with no air, the stars, the galaxy, the nebula, the discs and the
-planet go on below it in every direction. Ten named types (`sky_types`) a game
+planet go on below it in every direction. Ten named types of air (`sky_types`) a game
 picks by a word, knobs over them (`SkyKnobs`). The Earth's style is every scale 1 and every
 extra 0, so its picture is the same to the bit.
+
+**Painted skies (M135)** (`render/sky_paint.hpp`, `SkyStyle::paint`, the catalogue
+`render/sky_paints.cpp`): a map whose mood is its sky, which no air on any hour gives. A painted
+sky is said in the DISPLAY's colours and looks the same at noon and at midnight: its shader
+(`sky_paint.wgsl`) is drawn in the place of the sky's and undoes the frame's exposure and tone
+curve, and the frame's clouds, stars, flights and shafts stay out of it. Back to front it is
+
+- a backdrop (zenith, horizon, below) and up to five LOBES: a light with its rays, a gathering of
+  smoke, or a gap in every sheet;
+- stars, balls (a moon, a living world, a molten one) and rocks lit from one side, which may all
+  turn about an axis;
+- up to three SHEETS of cloud on a shell over the eye: colours from thin through body to lit, the
+  share they cover, how torn, curled, billowed, stretched and pitted they are, and their drift. A
+  sheet that adds its light is a FOG: two of them sliding over each other have no edge at all;
+- the LAND: three ranges of hills or crags with what is built on them (domes, towers, stacks, masts,
+  blocks with lit windows, arches, pillars, spires), and the ground under the eye.
+
+The shader undoes the tone curve the frame is shown through, so a game whose post has no toe
+(`PostSettings::toe`) says so in `FrameView::toe`; left on, every dark sky comes out grey.
+
+With no land there is no horizon either: the sheets hang on past it. `paint_light` is the sky's mean
+colour, what a map under it sets its lamps against. Water mirrors it from a 256 px square drawn
+every eighth frame. A game picks one by name through `sky_style_named`, as any type; the names say
+what is seen (`maroon`, `lavender`, `blaze` and its skylines, `embers`, `maw`, `asteroids`, `gold`,
+`murk`, `blood`, `storm`, `dusk`, `orbit`, ...). A new one is a function in `sky_paints.cpp` and a row in its
+list. The `sky-paint` lab draws each from every side, films one, and holds noon against midnight.
+
+It is worked out from the front back, and nothing hidden is: under the nearest range that hides all
+behind it no cloud is read, a sheet stops where a nearer one is thick, and a sheet with no cloud at a
+pixel is left before its colours. That halved the skies with a lit town and two sheets.
+
+A sheet's contrast over about 1.3 is flat patches with a step between them; under 1 it is a gradient.
 
 **The weather in the picture (M8f1).** A frame is seen under a `Weather` (`render/view.hpp`,
 in the frame block as `weather` and `deck`), and `wgsl/frame.wgsl` is the one place it acts, so
@@ -2437,7 +2469,15 @@ which guess fits it better, staying still or moving as the world behind it does,
 text and the crosshair keep their place over a moving wall, and no piece of them is carried along.
 It is only as good as the motion target: a
 material that writes zero motion turns the made frame into a blend of the two. A software adapter
-is refused, and a frame is made only where it pays (`frame_gen_pays`).
+is refused.
+
+A frame is made only where it pays, which `loop::MadeFrames` (`loop/made_frames.hpp`) decides from
+the rates the player gets: the shown rate must pass the game's own by a quarter, and the display's
+refresh bounds it, so a game that draws 100 frames a second alone at 120 Hz is left alone. It
+reads the rate alone over whole seconds, past the slow frames that follow a change, counts what was
+shown once it makes frames, stops where that falls short, and waits longer before each new try.
+`take_line` is its log line (shown, drawn and made a second, the display's refresh, the rate
+alone); `always` makes them wherever they can be shown, for pictures and for comparing makers.
 
 **DLSS on NVIDIA GPUs** (M105k, `render/vendor_upscale.hpp`) takes the same place, the same way,
 on the Vulkan side device: the colour copied into a shared RGBA16F image, the depth (reversed-z,

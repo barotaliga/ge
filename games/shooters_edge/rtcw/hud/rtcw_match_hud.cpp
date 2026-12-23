@@ -294,13 +294,15 @@ void draw_objective(const RtcwHudInput& in, RtcwHudOps& out) {
   const std::vector<std::string> lines = message_lines(m.objective);
   int most = 0;
   for (const std::string& line : lines) most = std::max(most, shown_letters(line));
-  const float top = kFoot - float(lines.size()) * kHalfRow, w = float(most) * kMessage.w;
-  const RtcwRect box{kMiddle - w / 2 - 2, top - 2, w + 4, float(lines.size()) * kMessage.h + 4};
-  put_picture(out, box, kStrip, {0, 0, 0, 0.5F});
-  put_outline(out, box, {0, 0, 0, 0.5F * in.on.alpha});
+  const float rows = float(lines.size()), top = kFoot - rows * kHalfRow;
+  const float half = float(most) * kMessage.w / 2;
+  // The box ends above the last line: a message ends in a line's end, so its last line is empty.
+  const RtcwRect box{kMiddle - half - 5, top - 2, half * 2 + 14, (rows - 1) * kMessage.h + 6};
+  put_picture(out, box, kStrip, {1, 1, 1, 0.5F * fresh});
+  put_outline(out, box, {0, 0, 0, 0.5F * fresh * in.on.alpha});
   float y = top;
   for (const std::string& line : lines) {
-    put_centred(out, kMiddle, y, kMessage, line, kRtcwWhite);
+    put_centred(out, kMiddle, y, kMessage, line, {1, 1, 1, fresh});
     y += kMessage.h;
   }
 }

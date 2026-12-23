@@ -452,7 +452,7 @@ TEST(a_match_player_is_told_the_objective_whose_ground_he_stands_in) {
   Watch w(std::move(t.file));
   CHECK(w.next().hud.objective.empty() && w.next().hud.objective.empty());
   const cl::RtcwDemoView& v = w.next();
-  CHECK_MSG(v.hud.objective == "You are near the Main Gate", v.hud.objective);
+  CHECK_MSG(v.hud.objective == "You are near the Main Gate\n", v.hud.objective);
   CHECK(v.hud.objective_since == v.time_ms);
   CHECK(cl::rtcw_play_greeting("village1").greeting == "Play fair");
   CHECK(cl::rtcw_play_greeting("dam").greeting.empty());

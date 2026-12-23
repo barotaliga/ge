@@ -119,7 +119,7 @@ TEST(a_match_says_which_objective_is_near) {
   rtcw_tape::Watch w(std::move(t.file));
   CHECK(w.next().hud.objective.empty());
   const cl::RtcwDemoView& near = w.next();
-  CHECK(near.hud.objective == "You are near the Sea Wall");
+  CHECK(near.hud.objective == "You are near the Sea Wall\n");
   CHECK(near.hud.objective_since == near.time_ms);
   const cl::RtcwDemoView& gone = w.next();
   CHECK(gone.hud.objective_since < gone.time_ms);
