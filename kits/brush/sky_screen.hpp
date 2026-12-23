@@ -17,7 +17,8 @@
 // Most boxes cost one line: a thing in sight, or behind a wall, is settled by its middle.
 //
 // ge:summary Whether a thing's box lies wholly behind a map's sky faces as the eye sees it
-// ge:keywords sky-screen SkyScreen hides hides_air fog-behind-the-sky behind-the-sky seen-through-the-sky door item brush-trace
+// ge:keywords sky-screen hides hides_air fog-behind-the-sky
+// ge:keywords behind-the-sky seen-through-the-sky door item brush-trace
 // ge:skill brush
 // ge:test tests/brush_sky_screen_test.cpp
 #pragma once

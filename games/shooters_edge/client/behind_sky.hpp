@@ -12,7 +12,7 @@
 // through all the air on its line, so the red air of a lava room beyond one tinted it.
 //
 // ge:summary Quake II's things behind the sky left out of the modern look's frame
-// ge:keywords behind-sky BehindSky fogs sky-screen door sign item landscape jail5 modern-look
+// ge:keywords behind-sky fogs sky-screen door sign item landscape jail5 modern-look
 // ge:skill shooter render
 // ge:test tests/brush_sky_screen_test.cpp
 #pragma once

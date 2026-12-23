@@ -27,7 +27,7 @@
 //
 // ge:summary Sky faces hide what stands behind them: the sky opened after the figures, closed again
 // ge:keywords sky-face sky-wall open_sky close_sky sky_opens_late seen-through-the-sky occlusion
-// ge:keywords item-in-the-sky depth-restore bsp.sky bsp.sky.wall sky-mask
+// ge:keywords item-in-the-sky depth-restore sky-pass sky-wall-pass sky-mask
 // ge:skill brush render
 #pragma once
 

@@ -1,7 +1,7 @@
 // Quake II's things behind the sky left out (behind_sky.hpp).
 //
 // ge:summary The models and movers of a frame held to the map's sky screen
-// ge:keywords behind-sky BehindSky models movers hidden
+// ge:keywords behind-sky models movers hidden
 // ge:skill shooter render
 // ge:test tests/brush_sky_screen_test.cpp
 #include "shooters_edge/client/behind_sky.hpp"

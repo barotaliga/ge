@@ -1,7 +1,7 @@
 // Sky faces hide what stands behind them (bsp_sky_wall.hpp).
 //
 // ge:summary The sky's faces marked, their depth cleared for the sky and put back after it
-// ge:keywords sky-wall open_sky close_sky bsp.sky.mask bsp.sky.wall depth-restore
+// ge:keywords sky-wall open_sky close_sky sky-mask sky-wall-pass depth-restore
 // ge:skill brush render
 #include "brush/app/bsp_sky_wall.hpp"
 
