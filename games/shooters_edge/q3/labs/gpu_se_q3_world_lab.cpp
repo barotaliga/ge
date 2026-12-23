@@ -1144,6 +1144,7 @@ void run(gl::Lab& lab) {
     picture.ce.trails = picture.ce.explosions = picture.ce.hits = picture.ce.blood =
         picture.ce.shells = picture.ce.muzzles = picture.ce.warps = picture.ce.decals =
             picture.ce.respawns = picture.ce.beams = picture.ce.bubbles = picture.ce.flares = false;
+    picture.lamp_glows = lab.arg_num("glows") != 0;
     const auto began = std::chrono::steady_clock::now();
     cl::ModelLoad models;
     if (things || !acting.empty()) models.figures = figures;
@@ -1224,8 +1225,8 @@ void run(gl::Lab& lab) {
       ++drawn;
       // The look crossed under the world (`r_quality` typed across 0 in the console): the window
       // is asked to make the world again, and the frame stays in the look the world was read
-      // for until it has.
-      if (drawn == 1) {
+      // for until it has. Not with --glows: classic mode puts the lamps' glows out at once.
+      if (drawn == 1 && lab.arg_num("glows") == 0) {
         picture.classic = std::string_view(kLooks[l == &kLooks[0] ? 1 : 0].word) == "classic";
         cl::ReloadWatch watch;
         const bool early = cl::world_reload_due(watch, world.get(), false, false, 0);
@@ -1433,6 +1434,7 @@ const gl::LabSpec kSpec{
      {"pitch", "", "every view looks this far down, degrees (none: as the view has it)"},
      {"body", "0",
       "with --things=3: the viewer's own body seen below the eye, cut at the neck (v_body)"},
+     {"glows", "0", "1: the modern look's lamp glows too (r_lamp_glows)"},
      {"things", "0",
       "1: a staged scene in each view (the map's items, two figures, a rocket); 2: its effects "
       "too (smoke, bursts, a rail, a bolt, blood, a teleport's flash, pellets); 3: the two "

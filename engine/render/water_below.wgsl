@@ -84,6 +84,8 @@ fn up_along(start: vec3f, dir: vec3f) -> vec4f {
   return textureSampleLevel(up_view, linear_clamp, st, 0.0);
 }
 
+const kFlush = 0.01;  // m over the level still flush with it: what the depth's rounding may move it
+
 struct BelowOut {
   @location(0) colour: vec4f,  // the surface's light, its distance from the eye (m)
   @location(1) veil: vec4f,    // the share of it the water's own light fills
@@ -107,6 +109,13 @@ fn fs_below(in: VertexOut) -> BelowOut {
   let dist = length(in.rel);
   let d = in.rel / dist;  // the eye's ray, up toward the surface
   let uv = in.position.xy * frame.size.zw;
+  // A CEILING FLUSH WITH THE LEVEL: the waves lift the surface to either side of it, and the depth
+  // test alone would show torn patches of the one through the other. What stands no higher than
+  // the level at rest is under the water, however a trough dips.
+  let behind = scene_rel(vec2i(in.position.xy), uv);
+  if (behind.w > 0.5 && behind.y + frame.eye.y < body.info.x + kFlush + 0.0005 * dist) {
+    discard;
+  }
   let cos_i = clamp(dot(d, n), 0.0, 1.0);
   // Half the slope variance lost to the footprint tilts the normal in the plane of incidence.
   let refl3 = fresnel_exit_rough(cos_i, sqrt(0.5 * sl.z));
@@ -123,7 +132,7 @@ fn fs_below(in: VertexOut) -> BelowOut {
     if (dot(tr, tr) < 1e-6) {
       tr = normalize(d - n * dot(d, n) + n * 0.02);
     }
-    let sky = mix(room * kRoomAlbedo, sky_luminance(normalize(vec3f(tr.x, max(tr.y, 0.01), tr.z))),
+    let sky = mix(room * kRoomAlbedo, clouded_sky(normalize(vec3f(tr.x, max(tr.y, 0.01), tr.z))),
                   open);
     if (body.view.y > 0.5) {
       // The game's view up, its camera on the surface straight over the eye: what the bent ray

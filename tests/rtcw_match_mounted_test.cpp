@@ -4,6 +4,7 @@
 // ge:keywords test rtcw match mounted-gun misc_mg42 mount fire-arc repair pliers
 // ge:skill shooter testing
 #include "shooters_edge/rtcw/server/rtcw_match_mounted.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -146,7 +147,7 @@ TEST(an_engineer_mends_a_broken_gun) {
   CHECK(!f.gun().wrecked);
   sv::rtcw_break_harm(*f.rules, f.gun().base, 1, 1, gc::kRtcwDeathMachinegun);
   CHECK(f.gun().wrecked && f.gun().user == -1);
-  CHECK(f.gun_ent().s.frame == 2 && f.gun_ent().s.flags != 0);
+  CHECK(f.gun_ent().s.frame == 2 && f.gun_ent().s.flags == gc::kRtcwMpFlagSmokes);
   f.press(0);
   CHECK(f.gun().user == -1);
 

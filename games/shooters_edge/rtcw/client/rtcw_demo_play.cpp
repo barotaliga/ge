@@ -22,6 +22,7 @@
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play_internal.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
+#include "shooters_edge/rtcw/client/rtcw_night.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_fire.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_hints.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
@@ -451,6 +452,7 @@ void view_fog_now(RtcwDemoView& v) {
   if (!v.map) return;
   v.fog = rtcw_frame_fog(v.fade.at(v.time_ms), v.map->sky);
   v.fog.scene = v.map->scene;
+  if (v.scene.night) rtcw_night_fog(v.fog);
 }
 
 // What the guns sound like as long as they are held or fire: each loop on a slot past the
@@ -540,6 +542,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   view->release = p.release;
   view->time_ms = p.time_ms;
   view->texts = p.texts;
+  view->swaps = text_of(p, kTextSwaps) + p.swaps;
   view->message = shot.message;
   view->command = shot.command;
   view->held_back = (shot.flags & ge::gen3::kSnapRateDelayed) != 0;
@@ -555,6 +558,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   near_told(p, *view);
   view->scene.hand = hand_of(p, *view, p.hands);
   view->scene.head = head_of(p, copy);
+  view->scene.night = rtcw_sees_by_night(p.release, copy.weapon, copy.stats[gc::kRtcwStatHealth]);
   view->scene.breath = breath_told(s);
   view->scene.signs = signs_of(p, *view);
   fades_of_camera(p);
@@ -790,13 +794,12 @@ void rtcw_switch_heard(DemoState& s, const RtcwSwitch& change) {
 FrameThings rtcw_frame_things(const DemoState& s) {
   const RtcwDemoView* v = rtcw_demo_view(s);
   if (v == nullptr) return {};
-  const int32_t swaps =
-      v->release == gc::RtcwRelease::kSingle ? int32_t{kTextSwaps} : gc::rtcw_mp_text(kTextSwaps);
   FrameThings things;
   things.scene = &v->scene;
   things.figures = s.figure_keys;
   if (v->map && rtcw_own_view().fog) things.distance_fog = &v->fog;
-  if (v->texts) things.material_swaps = (*v->texts)[size_t(swaps)];
+  things.material_swaps = v->swaps;
+  things.unlit = v->scene.night;
   return things;
 }
 
@@ -825,6 +828,7 @@ void rtcw_view_between(const DemoModuleView& from, const DemoModuleView& to, flo
   // What the hands do is the earlier frame's until the later one is reached.
   out.scene.hand = a.scene.hand;
   out.scene.head = a.scene.head;
+  out.scene.night = a.scene.night;
   out.scene.breath = a.scene.breath;
   sway_between(a.scene.hand.sway, b.scene.hand.sway, f, out.scene.hand.sway);
   out.time_ms = a.time_ms + int32_t(float(b.time_ms - a.time_ms) * f);

@@ -41,6 +41,14 @@ uint8_t pattern(int x, int y, int seed) {
 }
 
 bool hud(int x, int y) { return y >= 140 && y < 154 && x >= 20 && x < 120 && (x / 6) % 2 == 0; }
+// See-through lettering over the moving ground, 80 % of a light grey: strokes 3 pixels wide in no
+// repeating order, so that no shift lines them up with themselves.
+bool text(int x, int y) {
+  if (y < 8 || y >= 32 || x < 12 || x >= 200) return false;
+  const uint32_t h =
+      (static_cast<uint32_t>(x / 3) * 0x9E3779B1u) ^ (static_cast<uint32_t>(y / 3) * 0x85EBCA77u);
+  return ((h ^ (h >> 15)) * 0xC2B2AE3Du >> 30) == 0;
+}
 
 // The scene `halves` half-frames in.
 Painted paint(int halves) {
@@ -61,6 +69,8 @@ Painted paint(int halves) {
         c[2] = pattern(x - bx, y - by, 4);
       }
       if (hud(x, y)) c[0] = c[1] = c[2] = 250;
+      if (text(x, y))
+        for (uint8_t& v : c) v = static_cast<uint8_t>((v + 200 * 4) / 5);
       std::memcpy(&p.colour[i], c, 3);
       p.colour[i + 3] = 255;
       const float z = block ? kBlockZ : kGroundZ;
@@ -83,10 +93,12 @@ void upload(ge::gpu::Device& d, const wgpu::Texture& t, const void* data, size_t
   d.queue.WriteTexture(&dst, data, bytes, &layout, &size);
 }
 
-double psnr(const std::vector<uint8_t>& a, const std::vector<uint8_t>& b) {
+// Over the rows [from, to).
+double psnr(const std::vector<uint8_t>& a, const std::vector<uint8_t>& b, int from = 0,
+            int to = kH) {
   double sum = 0;
   size_t n = 0;
-  for (size_t i = 0; i < a.size(); ++i) {
+  for (size_t i = size_t(from) * kW * 4; i < size_t(to) * kW * 4; ++i) {
     if (i % 4 == 3) continue;
     const double e = double(a[i]) - double(b[i]);
     sum += e * e;
@@ -139,8 +151,25 @@ TEST(the_made_frame_is_the_half_way_picture) {
     blend[i] = static_cast<uint8_t>((last.colour[i] + now.colour[i] + 1) / 2);
   const double ours = psnr(made, truth.colour), plain = psnr(blend, truth.colour);
   std::printf("made %.1f dB, blended %.1f dB\n", ours, plain);
-  CHECK(ours > 30.0);
-  CHECK(ours > plain + 10.0);
+  CHECK(ours > plain + 8.0);
+  // Between the letters and the HUD bars the ground is hidden in both frames, so it is judged clear
+  // of them: the ground and the box that crosses it.
+  const double open = psnr(made, truth.colour, 40, 130);
+  std::printf("clear of the overlay: made %.1f dB, blended %.1f dB\n", open,
+              psnr(blend, truth.colour, 40, 130));
+  CHECK(open > 34.0);
+  CHECK(open > psnr(blend, truth.colour, 40, 130) + 14.0);
+  double off = 0;  // the text's mean miss from the true half-way picture
+  int lettered = 0;
+  for (int y = 0; y < kH; ++y)
+    for (int x = 0; x < kW; ++x) {
+      if (!text(x, y)) continue;
+      const size_t i = (size_t(y) * kW + size_t(x)) * 4;
+      off += std::abs(int{made[i]} - int{truth.colour[i]});
+      ++lettered;
+    }
+  std::printf("text off by %.1f of 255\n", off / lettered);
+  CHECK(off / lettered < 12.0);
   int moved = 0;  // the HUD's own pixels stay as they are
   for (int y = 0; y < kH; ++y)
     for (int x = 0; x < kW; ++x)

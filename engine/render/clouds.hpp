@@ -149,7 +149,11 @@ struct CloudPass {
   wgpu::TextureView lit_view;
   CloudKeys keys;
   uint32_t p_shapes = 0, p_shapes_mip = 0, p_map = 0, p_march = 0;
-  uint32_t p_lit = 0, p_draw = 0, p_inside = 0;
+  // The lit cloud of every direction over the horizon, kCloudSeenSide a side
+  // (`encode_clouds_seen`).
+  wgpu::Texture seen;
+  wgpu::TextureView seen_view;
+  uint32_t p_lit = 0, p_draw = 0, p_inside = 0, p_seen = 0;
 };
 // The domes' texels a side for a frame `height` pixels high at the quality's share of the steps.
 uint32_t dome_size(uint32_t height, double steps);
@@ -170,5 +174,14 @@ void encode_clouds(CloudPass& clouds, const gpu::PipelineSet& pipelines, FrameRe
 void encode_clouds_ahead(CloudPass& clouds, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                          wgpu::CommandEncoder& encoder, const wgpu::BindGroup& frame,
                          const FrameView& view, const FrameUniforms& block);
+// THE CLOUD FOR WHAT MIRRORS THE SKY ("clouds.seen"): the cloud `encode_clouds` just drew, lit, on
+// a small square of every direction over the horizon, copied into the sky's light buffer
+// (`Sky::light`), where wgsl/clouded_sky.wgsl reads it. A game that draws water calls it every such
+// frame, after `encode_clouds` and before `encode_water`; one that never does has water mirroring
+// the sky's model without its cloud. A frame that shows water but no sky calls `encode_clouds` too,
+// not `encode_clouds_ahead`: the mirror shows what the keys drew. `view` with no layer: none.
+void encode_clouds_seen(CloudPass& clouds, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                        wgpu::CommandEncoder& encoder, const wgpu::BindGroup& frame,
+                        const FrameView& view, const wgpu::Buffer& sky_light);
 
 }  // namespace ge::render

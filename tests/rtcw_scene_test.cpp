@@ -282,6 +282,23 @@ TEST(a_matchs_mounted_gun_turns_with_the_viewer_at_it) {
   CHECK(seen(0).gunner == -1);
 }
 
+TEST(what_burnt_in_a_match_smokes_and_the_campaigns_does_not) {
+  std::vector<std::string> texts(2048);
+  gc::RtcwEntityState gun = told(70, 39), lid = told(71, 0);
+  gun.flags = gc::kRtcwMpFlagSmokes, lid.flags = gc::kRtcwMpFlagSmokesBlack;
+  const std::vector<gc::RtcwEntityState> all{gun, lid};
+  cl::RtcwSceneIn in;
+  in.entities = all;
+  cl::RtcwScene s;
+  cl::rtcw_scene(cl::rtcw_scene_book(texts, gc::RtcwRelease::kSingle, 1), in, &s);
+  CHECK(s.fumes.empty());
+  in.wire = true;
+  cl::rtcw_scene(cl::rtcw_scene_book(texts, gc::RtcwRelease::kMulti, 1), in, &s);
+  CHECK(s.fumes.size() == 2);
+  if (s.fumes.size() != 2) return;
+  CHECK(s.fumes[0].entity == 70 && !s.fumes[0].black && s.fumes[1].black);
+}
+
 TEST(a_matchs_mounted_gun_strikes_as_any_other) {
   std::vector<std::string> texts(2048);
   const cl::RtcwSceneBook book = cl::rtcw_scene_book(texts, gc::RtcwRelease::kMulti, 1);
