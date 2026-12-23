@@ -99,7 +99,7 @@ constexpr std::array<RtcwTesterStep, 8> kDig = {{
 }};
 
 // The castle: out of the crypt through the boards, up through the old castle.
-constexpr std::array<RtcwTesterStep, 17> kCastle = {{
+constexpr std::array<RtcwTesterStep, 22> kCastle = {{
     {Goal::kTrigger, "action1", {}},
     {Goal::kKill, "zombie1", {}},
     {Goal::kKill, "zombie2", {}},
@@ -112,6 +112,13 @@ constexpr std::array<RtcwTesterStep, 17> kCastle = {{
     {Goal::kTrigger, "action7", {}},
     {Goal::kTrigger, "action8", {}},
     {Goal::kTrigger, "action12", {}},
+    // Three men with rifles look at these doors from the corridor's far end: he opens them and
+    // takes on who comes through from beside their line.
+    {Goal::kUse, "t591", {}},
+    {Goal::kInHaste, "out of their line", {}},
+    {Goal::kPlace, "", {400, 0, 56}},
+    {Goal::kLoud, "", {}},
+    {Goal::kPlace, "", {400, 0, 56}, 0, 8000},
     {Goal::kTrigger, "action14", {}},
     {Goal::kTrigger, "action18", {}},
     {Goal::kUse, "t694", {1240, 2150, 24}},

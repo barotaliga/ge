@@ -60,6 +60,7 @@
 // ge:test tests/shooterbots_nav_test.cpp
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -74,6 +75,9 @@
 namespace ge::shooterbots {
 
 struct NavSettings {
+  // Set from another thread, the build is given up: the graph is then half made, for nobody to use
+  // (`build_map_nav` answers false). Read once a node.
+  const std::atomic<bool>* stop = nullptr;
   float spacing = 32;    // the grid's columns, units apart
   float reach = 224;     // the furthest a jump link is tried, units across
   float arrive = 8;      // a proof arrives within this across, units
@@ -388,6 +392,11 @@ struct NavGraph {
 inline bool nav_link_waits(const NavGraph& g, const NavNode& a, const NavLink& l) {
   return l.mover >= 0 && !(l.kind == NavKind::walk && a.stop >= 0 && a.mover == l.mover &&
                            g.nodes[static_cast<size_t>(l.to)].mover == l.mover);
+}
+
+// Whether a build was told to give up (`NavSettings::stop`).
+inline bool nav_stopped(const NavSettings& set) {
+  return set.stop != nullptr && set.stop->load(std::memory_order_relaxed);
 }
 
 // One proof's result.

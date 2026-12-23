@@ -24,6 +24,8 @@
 #include "bot/brain/packs.hpp"
 #include "bot/brain/spam.hpp"
 #include "bot/brain/way_chart.hpp"
+#include "bot/squad/mount.hpp"
+#include "bot/squad/nav_job.hpp"
 #include "core/num_text.hpp"
 #include "progs/text.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
@@ -55,56 +57,6 @@ namespace pg = ge::progs;
 constexpr double kHz = 1000.0 / bt::kPilotMsec;
 constexpr int64_t kReadyAfterUs = 2000000;  // set up this long before it says `ready`
 
-// The game folders mounted for reading the map and its place names: mounted once per game folder
-// (the packs are read whole), and kept.
-struct Mount {
-  const cl::Profile* content = nullptr;  // the game's content row (null: the first's)
-  std::string basedir, gamedir;
-  bool open = false;
-  cl::SearchPath files;
-};
-
-// The packs of the server's game folder mounted (once a folder), or null when none opens.
-const cl::SearchPath* mounted(Mount& m, const std::string& gamedir) {
-  if (m.basedir.empty()) return nullptr;
-  if (!m.open || m.gamedir != gamedir) {
-    std::string why;
-    m.files = {};
-    const cl::Profile& row = m.content != nullptr ? *m.content : cl::q1_profile();
-    m.open = cl::open_game_dir(m.basedir, gamedir, m.files, why, row);
-    // A server's game folder the player does not have (a match mod's): the multiplayer client's
-    // folder every such server shares (where downloaded maps go) over the base game's, else the
-    // base game's alone.
-    if (!m.open && !row.multiplayer_dir.empty()) {
-      m.files = {};
-      m.open = cl::open_game_dir(m.basedir, std::string(row.multiplayer_dir), m.files, why, row);
-    }
-    if (!m.open) {
-      m.files = {};
-      m.open = cl::open_game_dir(m.basedir, "", m.files, why, row);
-    }
-    m.gamedir = gamedir;
-  }
-  return m.open ? &m.files : nullptr;
-}
-
-std::vector<uint8_t> read_from(Mount& m, const std::string& gamedir, const std::string& path) {
-  std::vector<uint8_t> store;
-  const cl::SearchPath* files = mounted(m, gamedir);
-  if (files == nullptr) return store;
-  const std::span<const uint8_t> got = cl::find_file(*files, path, store);
-  return std::vector<uint8_t>(got.begin(), got.end());
-}
-
-// The mount every team shares across its bots' clients (one per team).
-std::shared_ptr<Mount>& mount_of(const BotTeam& t) {
-  static std::vector<std::pair<const BotTeam*, std::shared_ptr<Mount>>> mounts;
-  for (auto& [team, m] : mounts)
-    if (team == &t) return m;
-  mounts.emplace_back(&t, std::make_shared<Mount>());
-  return mounts.back().second;
-}
-
 void say(BotTeam& t, const std::string& line) { t.log.push_back(line); }
 
 // A server's line as plain text: the coloured characters (bit 7) as their plain ones, the gold
@@ -133,10 +85,17 @@ std::string stem_of(const std::string& file) {
   return dot == std::string::npos ? s : s.substr(0, dot);
 }
 
-// The map the server named, loaded from the packs, its nav built off what a client is sent: the
+// The map the server named, loaded from the packs, and its nav begun, built off what a client is
+// sent (`cfg.nav_beside`: on a thread of its own; `map_learnt` takes it in when it is made): the
 // brush entities at their baselines (doors, plats and walls at rest, by the server's own entity
 // numbers) and the map file's entity text for what is never sent (teleporters, pushes).
 bool load_map(BotTeam& t, const SquadClient& c, const std::string& file) {
+  if (t.learning) {  // the last map's, still being built: stopped, and waited for off the tick
+    t.nav.reset();
+    t.learning->stop = true;
+    if (!t.learning->done) return false;
+    t.learning.reset();
+  }
   t.map = file;
   t.map_error.clear();
   t.nav.reset();
@@ -157,15 +116,16 @@ bool load_map(BotTeam& t, const SquadClient& c, const std::string& file) {
   }
   std::string error;
   const std::string name = stem_of(file);
-  t.loaded = std::make_unique<SquadMap>();
-  if (!read_squad_map(bytes, name, *t.loaded, error)) {
-    t.loaded.reset();
+  auto job = std::make_shared<NavJob>();
+  job->loaded = std::make_unique<SquadMap>();
+  if (!read_squad_map(bytes, name, *job->loaded, error)) {
     t.map_error = file + ": " + error;
     say(t, "bots: " + t.map_error);
     return false;
   }
-  const std::unique_ptr<SquadMirror> rest = c.mirror();
-  if (!rest->start(*t.loaded, error)) {
+  job->rest = c.mirror();
+  SquadMirror* rest = job->rest.get();
+  if (!rest->start(*job->loaded, error)) {
     t.map_error = error;
     say(t, "bots: " + t.map_error);
     return false;
@@ -173,7 +133,8 @@ bool load_map(BotTeam& t, const SquadClient& c, const std::string& file) {
   rest->at_rest = true;
   rest->baselines = true;
   rest->update();
-  auto nav = std::make_unique<TeamNav>();
+  job->nav = std::make_unique<TeamNav>();
+  TeamNav* nav = job->nav.get();
   if (t.cfg.locs) {
     const std::string text = t.cfg.locs(name);
     if (!text.empty() && ge::classic::parse_locs(text, nav->given) > 0)
@@ -181,7 +142,7 @@ bool load_map(BotTeam& t, const SquadClient& c, const std::string& file) {
   } else if (m.open) {
     cl::open_locations(m.files, name, nav->given);
   }
-  sb::NavSettings set;
+  sb::NavSettings& set = job->set;
   const bool coop = !t.cfg.coop.empty();
   if (coop && t.game->coop_nav != nullptr) t.game->coop_nav(set);
   set.client_view = true;
@@ -191,21 +152,41 @@ bool load_map(BotTeam& t, const SquadClient& c, const std::string& file) {
     return false;
   }
   nav->book = &t.game->book();
-  sb::HotSpots hot;  // (`hotspam`, `hotjumps`) the server's hot file, when one is on this disk
-  const std::string hot_file = t.cfg.hotspots.empty() ? "" : t.cfg.hotspots + "/" + name + ".hot";
+  sb::HotSpots& hot =
+      job->hot;  // (`hotspam`, `hotjumps`) the server's hot file, when one is on this disk
+  std::string& hot_file = job->hot_file;
+  hot_file = t.cfg.hotspots.empty() ? "" : t.cfg.hotspots + "/" + name + ".hot";
   if (!hot_file.empty()) {
     std::ifstream in(hot_file, std::ios::binary);
     std::string why, text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     if (in && !sb::read_hotspots(text, hot, why)) say(t, "bots: " + hot_file + ": " + why);
     nav->nav.hot_tricks = sb::hot_tricks(hot);
   }
-  if (!bt::build_map_nav(sb::BotView(rest->s), t.loaded->spec, t.game->book(),
-                         coop ? t.game->coop_start_class : t.game->start_class, nav->nav, error,
-                         set)) {
-    t.map_error = file + "'s nav: " + error;
+  job->book = &t.game->book();
+  job->start_class = coop ? t.game->coop_start_class : t.game->start_class;
+  t.learning = std::move(job);
+  if (t.cfg.nav_beside) say(t, "bots: learning " + file);
+  nav_job_start(*t.learning, t.cfg.nav_beside);
+  return true;
+}
+
+// The nav being built taken in once it is made; false until then, or when it did not build.
+bool map_learnt(BotTeam& t) {
+  if (t.nav) return true;
+  if (!t.learning || !t.learning->done) return false;
+  const std::shared_ptr<NavJob> job = std::move(t.learning);
+  t.learning.reset();
+  if (!job->built) {
+    t.map_error = t.map + "'s nav: " + job->error;
     say(t, "bots: " + t.map_error);
     return false;
   }
+  const std::string& file = t.map;
+  const std::string& hot_file = job->hot_file;
+  const sb::HotSpots& hot = job->hot;
+  t.loaded = std::move(job->loaded);
+  t.nav = std::move(job->nav);
+  TeamNav* nav = t.nav.get();
   if (!hot_file.empty()) {
     nav->hot_targets = sb::hot_spam_targets(hot);
     nav->hot_camps = sb::hot_camp_spots(hot);
@@ -213,7 +194,6 @@ bool load_map(BotTeam& t, const SquadClient& c, const std::string& file) {
       say(t, "bots: " + std::to_string(nav->hot_targets.size()) + " hot spots and " +
                  std::to_string(nav->nav.hot_tricks_made.held) + " rocket jumps from " + hot_file);
   }
-  t.nav = std::move(nav);
   t.maps++;
   say(t, "bots: on " + file + ": " + std::to_string(t.nav->nav.graph.nodes.size()) +
              " nav nodes, " + std::to_string(t.nav->nav.movers.size()) + " movers, " +
@@ -800,7 +780,7 @@ void bot_team_tick(BotTeam& t, int64_t now_us) {
     if (!c.in_game()) continue;
     const std::string file = c.map_file();
     if (file != t.map && !load_map(t, c, file)) continue;
-    if (!t.nav) continue;
+    if (!map_learnt(t)) continue;
     if (!s.set_up || s.reset || s.level != c.level()) {
       set_up(t, s);
       s.printed = c.prints().size();
