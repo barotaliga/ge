@@ -4,7 +4,7 @@
 // pictures listed, and one carried in Quake II laid in its figure's hands, frame by frame.
 //
 // ge:summary The window's armour and health of our own made model kinds in the game's files' places
-// ge:keywords world-models own-items cr_items own_item_kind vitals pickup worn-picture hold_in_place
+// ge:keywords world-models own-items cr_items own_item_kind vitals pickup worn-picture
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_own_items_test.cpp
 #include "shooters_edge/client/world_models_internal.hpp"

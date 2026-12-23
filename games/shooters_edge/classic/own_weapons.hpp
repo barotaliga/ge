@@ -24,7 +24,7 @@
 // ge:summary Our own weapons and ammo boxes in the place of Quake's pickups and carried weapons
 // ge:keywords own-weapons forge weapon-models cr_items own_weapons own_weapon_model
 // ge:keywords floor-weapon
-// ge:keywords ammo-box pickup g_rock2 b_shell w_rock carried visible-weapon stand-in items arms shots glb
+// ge:keywords ammo-box pickup g_rock2 b_shell w_rock carried visible-weapon items arms shots
 // ge:keywords projectile missile rocket grenade pipe-bomb nail spike sheet
 // ge:skill classic original-assets
 // ge:test tests/classic_own_weapons_test.cpp

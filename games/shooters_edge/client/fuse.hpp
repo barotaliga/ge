@@ -3,7 +3,7 @@
 // ask.
 //
 // ge:summary Where one of our own bombs' fuses burns behind its middle as it tumbles
-// ge:keywords fuse fuse_end bomb grenade strand.fuse trail own-things
+// ge:keywords fuse fuse_end bomb grenade strand trail own-things
 // ge:skill shooter
 // ge:test tests/shooters_edge_trails_test.cpp
 #pragma once
