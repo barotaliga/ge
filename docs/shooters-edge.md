@@ -1922,6 +1922,9 @@ every pass, and judged by captioned screenshots:
     creatures' shots, in place of the game's sprite or model. The BFG's lines to what it reaches are
     thin green lightning (`bfg_laser_look`), and its burst is a ball of green plasma
     (`BlastOf::plasma`, `great_plasma`: no soot, no crater, its own shining motes).
+  - THE LIGHT OF A HOT HIT (`light_glow`, `hot_light`): a molten or white-hot hole flashes in its
+    round's colour and then glows orange while it cools, and a rail lights the room along its line
+    for a moment (`rail_light`); hits beside each other share one light, so a held gun costs one.
   - WHERE A BEAM OR A THREAD BEGINS: Quake III's lightning and rail leave the tip of the gun its
     holder is drawn with (`materials_beam_muzzle`, `TrailLine::gun_of`), a figure's or the hand's.
   - THE SPENT CASES (`client/shells.hpp`, `client/world_fx_shells.cpp`, `r_shells`): which gun throws

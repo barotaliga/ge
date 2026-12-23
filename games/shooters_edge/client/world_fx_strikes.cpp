@@ -60,14 +60,15 @@ constexpr int kOneBarrel = 6, kPelletsMost = 16;
 constexpr float kPlate[3] = {0.16f, 0.15f, 0.14f};  // dull steel, linear
 constexpr float kNearFaceU = 16;    // a face this near the point along an axis is the one hit
 constexpr double kSparkHard = 0.7;  // a round this hard off metal lights the face it sparks on
-// A hot round's light: held this far off the face, reaching this far (a great one's twice that),
-// one light for all within kHotNearM.
+// A hot round's light: held this far off the face, reaching this far (a great one's further),
+// one light for all within kHotNearM. A moment's light reaching 3 m or less lights nothing
+// (bsp.wgsl's kDlightMatchM), and one is as strong as its reach is long past that.
 constexpr double kHotLightK = 1700;  // a hole this hot has one
-constexpr double kHotLightOffM = 0.3, kHotReachM = 2.4, kHotNearM = 0.6;
+constexpr double kHotLightOffM = 0.3, kHotReachM = 5, kGreatReachM = 9, kHotNearM = 0.6;
 constexpr double kHotFlashS = 0.14, kGreatFlashS = 0.4, kHotGlowMostS = 1.2;
-constexpr double kHotFlashLevel = 2.2, kHotGlowLevel = 0.7;
+constexpr double kHotFlashLevel = 5, kHotGlowLevel = 2.2;
 constexpr float kGreatHoleM = 0.3f;  // a crater this wide is a great ball's
-constexpr float kWhiteHot[3] = {1.0f, 0.78f, 0.5f}, kEmberRgb[3] = {1.0f, 0.36f, 0.1f};
+constexpr float kWhiteHot[3] = {1.0f, 0.78f, 0.5f}, kEmberRgb[3] = {1.0f, 0.44f, 0.15f};
 constexpr double kGlobeShare = 0.65;  // a blast's gas under water against its ball in the air
 constexpr float kDeepestU = 4096;     // the water's surface looked for this far over a blast
 
@@ -239,7 +240,7 @@ void hot_light(FxState& s, const gr::StrikeRound& r, const double at[3], const d
     g.glow.at[k] = at[k] + normal[k] * kHotLightOffM;
     g.glow.rgb[k] = r.melt > 0 ? r.glow[k] : kWhiteHot[k];
   }
-  g.glow.radius_m = great ? 2 * kHotReachM : kHotReachM;
+  g.glow.radius_m = great ? kGreatReachM : kHotReachM;
   g.glow.fade_s = great ? kGreatFlashS : kHotFlashS;
   g.level = kHotFlashLevel;
   light_glow(s, g, kHotNearM);

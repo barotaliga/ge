@@ -38,7 +38,7 @@ namespace {
 
 // A rail's light: up to this many along its line, one each kRailLightEveryM.
 constexpr int kRailLights = 6;
-constexpr double kRailLightEveryM = 3, kRailLightM = 3.2, kRailLightLevel = 1.1, kRailLightS = 0.3;
+constexpr double kRailLightEveryM = 3, kRailLightM = 5, kRailLightLevel = 1.6, kRailLightS = 0.3;
 constexpr int kEveryRound = 3;       // one round in this many leaves its line
 constexpr float kLineFromU = 24;     // a line starts this far out of the eye it was fired from
 constexpr double kWispFromS = 0.12;  // the barrel smokes from this long after its last flash
