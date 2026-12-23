@@ -451,7 +451,12 @@ void lay_vertices(Loading& L) {
         const Cell c = cell_at(m, f);
         return c == Cell::water || c == Cell::slime || c == Cell::lava;
       };
-      if (model == 0 && (!liquid(-0.1) || liquid(0.1))) continue;
+      // Or it is painted on solid ground (a floor's lava channel whose brush players stand on), the
+      // air over it all the same.
+      const float bed[3] = {float(cx / nv / kUnitM), float(cz / nv / kUnitM),
+                            float((level - 0.1) / kUnitM)};
+      const bool painted = cell_at(m, bed) == Cell::solid;
+      if (model == 0 && ((!painted && !liquid(-0.1)) || liquid(0.1))) continue;
       tops.push_back(Top{kind,
                          level,
                          {box[0], box[1], box[2], box[3]},
@@ -637,6 +642,7 @@ void group_pools(Loading& L) {
     if (p.model > 0) s.model_pools[size_t(p.model)] = 1;
   std::sort(s.liquids.begin(), s.liquids.end(),
             [](const LiquidPatch& a, const LiquidPatch& b) { return a.area > b.area; });
+  for (const LiquidPatch& p : s.liquids) fprintf(stderr, "DBGLIQ %d level %.2f box %.1f %.1f %.1f %.1f area %.1f alpha %.2f model %d\n", int(p.kind), p.level/kUnitM, p.box[0]/kUnitM,p.box[1]/kUnitM,p.box[2]/kUnitM,p.box[3]/kUnitM, p.area, p.alpha, int(p.model));
 }
 
 void merge_panels(Loading& L) {

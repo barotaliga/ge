@@ -96,6 +96,10 @@ struct LiquidRows {
   // the swell left over from the last swimmer, so the quick ripples under 20 cm, which run 3 to 6
   // times a second and read as wind, are left out.
   double chop_shortest = 0.2;
+  // A water shallower than `murk_depth` m (0: none is) holds `murk`, the more the shallower it is:
+  // a look clear to the bottom of a deep pool leaves one a hand deep unseen.
+  double murk_depth = 0;
+  water::Constituents murk{};
 };
 
 // The rows a map of `family` is drawn with: the defaults are a version 29 map's. A 38 or a 46 map's

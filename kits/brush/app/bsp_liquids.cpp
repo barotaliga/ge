@@ -283,6 +283,9 @@ LiquidRows rows_of(Family family) {
   // "nordic-clear" takes all the light in a few metres: a pool ten metres deep over a lit bed was
   // black, looked straight down on.
   rows.water_look = rows.opaque_water_look = "pool";
+  // Clear as that is, a flooded floor's water a hand deep was not there to see.
+  rows.murk_depth = 1;
+  rows.murk = {.chlorophyll = 1, .sediment = 2, .sediment_slope = 3};
   rows.slime_grime = {.scum = 0,
                       .grime = 0.6,
                       .debris = 0,
@@ -382,6 +385,21 @@ void share_pool_light(LiquidWorld& lw) {
   }
 }
 
+// What is in a water `depth` m deep over `look`'s: a pool shallower than `murk_depth` holds a silt
+// that hides its bed as much as `murk_depth` of it would, so ankle-deep water still reads as water.
+std::optional<water::Constituents> thin_water(const std::string& look, double depth,
+                                              const LiquidRows& rows) {
+  const water::Constituents* clear = water::find_look(look);
+  if (clear == nullptr || depth <= 0 || depth >= rows.murk_depth) return std::nullopt;
+  const double k = rows.murk_depth / std::max(depth, 0.1) - 1;
+  water::Constituents c = *clear;
+  c.cdom += rows.murk.cdom * k;
+  c.chlorophyll += rows.murk.chlorophyll * k;
+  c.sediment += rows.murk.sediment * k;
+  c.sediment_slope = rows.murk.sediment_slope;
+  return c;
+}
+
 LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind, double from) {
   ge::wind::Field f;
   f.mean = wind;
@@ -401,6 +419,7 @@ LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind
       const Model& m = scene.map.models[size_t(p.model)];
       site.depth = double(m.maxs[2] - m.mins[2]) * kUnitM;
     }
+    if (p.kind == kWater && rows.murk_depth > 0) stuff.water = thin_water(stuff.look, site.depth, rows);
     // The bed's light: the lightmaps under a grid of points just over the top.
     double sum[3] = {0, 0, 0};
     int lit = 0;
