@@ -111,8 +111,8 @@ inline std::vector<gr::LocalLight> dim_lamps() {
     std::copy_n(at[i], 3, v[i].position);
     v[i].colour[0] = 0.7f;
     v[i].colour[1] = 0.8f;
-    v[i].candela = i == 0 ? 25 : 90;
-    v[i].range_m = i == 0 ? 14 : 30;
+    v[i].candela = i == 0 ? 25.0f : 90.0f;
+    v[i].range_m = i == 0 ? 14.0f : 30.0f;
     v[i].radius_m = 0.2f;
   }
   return v;

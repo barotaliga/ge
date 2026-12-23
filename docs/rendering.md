@@ -3133,9 +3133,9 @@ charged creature, a broken machine. It is the picture's half; whom a bolt harms 
   it by `creep`, and gives it up when that is out of reach, off the aim or cut off. Every
   `look_every_s` the foes the game hands in, those close, ahead and in clear view, share the bolts
   out by distance, no foe with two.
-- **The line** (`draw_bolt`): equal lengths, each bend pushed aside (`kick`), less so near the end. The
-  bends come from the mark's own dice, so a bolt keeps its shape while it holds one place and `writhe`
-  turns the bends slowly about the line: it lives and never jumps. One that holds a foe is whole
+- **The line** (`draw_bolt`, `bolt_line.hpp`, which any arc can use without the seeking): equal lengths, each bend pushed aside (`kick`), less so near the end. The
+  bends come from one number fixed for the mark, so the shape lasts as long as the mark does, and
+  `writhe` turns them slowly about the line: it lives and never jumps. One that holds a foe is whole
   to its end. One on a wall fades toward it and forks (`forks`, `fork_chance`).
 - **The pass is the beams'.** `bolt_beam` makes one `BeamShape` of all of a source's bolts, so a source is
   one draw; the look's core and glow stand for the bolt's own width. `bolt_lights` lights the source

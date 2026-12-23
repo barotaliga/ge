@@ -7,7 +7,7 @@ Labs: `gpu-thrown-fire`, `gpu-seeking-bolts`
 - `engine/particles/thrown_fire.hpp`: a stream's parts to a pilot cone, a jet and billows; neighbours
   joined, billows behind one another left out, a limit on those over the eye; the places it shines from.
 - `engine/particles/seeking_bolt.hpp`: which foe or wall each of a source's bolts holds, and for how long;
-  its crooked line and its forks.
+  `bolt_line.hpp`: a bolt's crooked line and its forks. The knobs are `fire_look.hpp` and `seek_law.hpp`.
 - `engine/render/thrown_look.hpp`: both as sprites, beams and lamps, and a film of burning gas made at load.
 - `docs/rendering.md` § Thrown fire, § Seeking bolts. Lengths are in the caller's unit, so a game hands in
   its own numbers as they are.
