@@ -125,9 +125,7 @@ TEST(rtcw_a_coils_bolts_stay_and_creep) {
 TEST(rtcw_a_charged_loper_lights_the_ground_and_crackles_till_a_moment_after) {
   Run run;
   cl::RtcwBoltSource loper{.kind = cl::RtcwBoltKind::kLoper, .entity = 9, .charged = true};
-  const auto crackles = [&run](const cl::RtcwEffectSound& s) {
-    return off(s.at, {0, 0, -20}) <= 256;
-  };
+  const auto crackles = [](const cl::RtcwEffectSound& s) { return off(s.at, {0, 0, -20}) <= 256; };
   run.step(loper, {}, 1000, open);
   CHECK(run.bolts.lights.size() == 2 && run.bolts.heard.size() == 1);
   CHECK(std::ranges::all_of(run.bolts.heard, crackles));
