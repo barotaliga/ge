@@ -22,6 +22,7 @@
 
 #include "blueprint/colour.hpp"
 #include "blueprint/material.hpp"
+#include "blueprint/volume.hpp"
 
 namespace ge::blueprint {
 
@@ -47,12 +48,6 @@ class Reader {
   // `hint`: what the texture's name says it is, Kind::unknown when nothing.
   // `scale`: 1, 2, 4 or 8. It draws at 8 whatever is asked, and gives the mean of that.
   Reading read(const LabPlanes& source, Kind hint, int scale = kReaderScale) const;
-
-  struct Layer {
-    int in = 0, out = 0, k = 0;
-    std::vector<float> weight;  // out, in, k, k
-    std::vector<float> bias;
-  };
 
  private:
   std::array<int, 4> wide_{};

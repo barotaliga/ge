@@ -39,7 +39,7 @@ built into the library.
 | Step | File | What it does |
 | --- | --- | --- |
 | Colour | `colour.hpp` | sRGB to OKLab and back, by arithmetic alone (no transcendental) |
-| The reading | `reader.hpp` | A texel becomes 8 x 8 points: the colour as painted and lit, the painted light, height, roughness, metal; and, a texel at a time, how likely each material is. Drawn coarse to fine: each size says what the one before left out |
+| The reading | `reader.hpp`, `volume.hpp` | A texel becomes 8 x 8 points: the colour as painted and lit, the painted light, height, roughness, metal; and, a texel at a time, how likely each material is. Drawn coarse to fine: each size says what the one before left out |
 | Held to the source | `draw.hpp` | The colour is pulled back to the source as a whole, over about a texel, never texel by texel: a texel's own miss is dither or grain, and following it would bend the lines the reader has straightened |
 | Grain let go | `flow.hpp`, `dither.hpp` | What runs one way over some texels is a line; the rest is grain, short edges that each go their own way. Grain is not drawn but grown: there the drawing is softened, and what the source holds beyond it is left for the marks to take. On metal and glass what is painted is nearly all shape (`Habit::drawn`), so they keep their drawing. Neighbours that alternate by one palette step are averaged first: dither is no grain |
 | Lines redrawn | `flow.hpp`, `draw.cpp` | The reader draws an edge as soft as it is unsure of its place. The colour is smoothed along each line, pulled together across it, and each point pulled away from the mean around it, never past the source's own texels nearby, so nothing rings. Only where the light steps: where it turns, as round a pipe, it stays as drawn, or the pipe comes out in bands. The bumps are left as read: moved with the colour they came out further from the truth (0.33 for 0.48) |
@@ -103,7 +103,7 @@ promises: joints sink, rivets stand out, the dither goes, tiling stays, the colo
 ## Limits
 
 - Lettering that cannot be read in the source cannot be read in the result.
-- It costs time: a texture of 256 x 256 grown 4 times takes about 11 seconds of one core and 280 MB,
+- It costs time: a texture of 256 x 256 grown 4 times takes about 7 seconds of one core and 280 MB,
   one of 64 x 64 under a second. The time goes with the texels, nearly all of it in the reader. It is
   work for a cache made once, not for a map's load.
 - It gives no glow map: which colours shine is the palette's knowledge, and the caller's.
@@ -115,7 +115,7 @@ promises: joints sink, rivets stand out, the dither goes, tiling stays, the colo
   wavy machinery: rules see an edge at a time, a painter's picture has to be seen whole. Weights
   trained on games' textures or on photographs would carry their owners' work into this repository.
 - **Trained in Python, run in C++.** The network is a page of layers; `reader.cpp` runs them with no
-  library, bit for bit the same on every platform.
+  library (its sliding kernels by Winograd's way, a quarter of the products), bit for bit the same on every platform.
 - **OKLab, not RGB.** The painter's light moves lightness and hardly the hue, so splitting the
   two is most of telling light from paint.
 - **A material is a row, not a class.** A new one is a line of numbers in `material.cpp`.
