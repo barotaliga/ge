@@ -19,6 +19,7 @@ namespace ge::blueprint {
 struct MapSet {
   int w = 0, h = 0;
   std::vector<uint8_t> colour, normal, orm, height;  // w * h * 4 each, row-major, y down
+  std::vector<uint8_t> glow;                         // only where it was asked for (picture.hpp)
   float low = 0, high = 0;                           // the heights 0 and 255 stand for
 };
 

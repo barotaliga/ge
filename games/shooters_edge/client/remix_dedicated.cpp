@@ -125,6 +125,8 @@ std::string open_as(RemixFiles& r, const RemixSettings& s,
   std::string why;
   const auto off = [&](std::string line) {
     open_remix(r, RemixState{}, played, root, game, why);
+    r.mod_rules = mod_rules;
+    remix_dress(r, s, played);  // ours (`cr_items se`) needs no other game
     return line;
   };
   if (!s.enabled) return off("");
@@ -144,6 +146,10 @@ std::string open_as(RemixFiles& r, const RemixSettings& s,
     } else {
       more.emplace_back(&p, at->second);
     }
+  }
+  if (other == nullptr && !asks_others(s)) {
+    off("");
+    return worn_line(r);
   }
   if (other == nullptr)
     return off(
@@ -236,7 +242,7 @@ std::vector<std::string> remix_lines_now(const RemixFiles& r, RunningRemix& s,
                                          const ge::console::Cvars& cvars) {
   std::vector<std::string> own;
   for (const auto& [rule, value] : rules)
-    if (!value.empty() && !is_remix_rule(rule)) own.push_back(rule + " " + value);
+    if (!value.empty() && !is_remix_rule(rule)) own.emplace_back(rule).append(" ").append(value);
   std::vector<std::string> has = server_remix_lines(r);
   const auto value_of = [&](const std::string& name) {
     if (const auto kept = s.before.find(name); kept != s.before.end()) return kept->second;
@@ -286,7 +292,7 @@ std::string remix_install(const std::map<std::string, std::string>& rules, std::
 
 std::vector<std::string> server_remix_lines(const RemixFiles& r) {
   std::vector<std::string> out;
-  if (!r.state.on) return out;
+  if (!r.state.on && r.ours == nullptr) return out;
   if (!r.mod_rules)
     out = worn_lines(r, {});
   else if (r.physics != nullptr)  // `cr_over_mods` (remix_dress): the physics over the mod's own

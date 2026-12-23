@@ -273,12 +273,14 @@ int refuse_format(gc::Ctx& ctx, const fs::path& file, const fs::path& out) {
   for (const net::NetModule* m : net::net_modules()) {
     if (m->demo_convert == nullptr || m->record_ext == nullptr) continue;
     const std::string own = "." + std::string(m->record_ext);
-    if (ext == own)
-      return gc::refuse(ctx, 1, from + " does not convert to a " + own,
-                        "a " + own +
-                            " is written from a replay file: secli demos convert <a .ged> " +
-                            "<name>" + own + " --pov=<player>");
-    if (all.find(own) == std::string::npos) all = own + ", " + all;
+    if (ext == own) {
+      std::string next = "a ";
+      next.append(own).append(
+          " is written from a replay file: secli demos convert <a .ged> <name>");
+      next.append(own).append(" --pov=<player>");
+      return gc::refuse(ctx, 1, from + " does not convert to a " + own, next);
+    }
+    if (all.find(own) == std::string::npos) all.insert(0, own + ", ");
   }
   return gc::refuse(ctx, 2, out.filename().string() + " names no recording format",
                     "end the name in " + all);

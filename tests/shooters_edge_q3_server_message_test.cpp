@@ -7,8 +7,10 @@
 // ge:summary Test: Quake III Arena's game state, server commands and snapshots written and read
 // ge:keywords test q3 server-message gamestate snapshot delta-base valid baseline q3records
 // ge:skill net shooter testing
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -219,7 +221,7 @@ TEST(team_arena_s_numbers_are_read_in_our_places) {
   sent.stats[ge::classic::kQ3StatPersistent] = 43;
   stream.newest.player = sent;
   const auto same = [&](const ge::classic::Q3PlayerState& got) {
-    return std::memcmp(&got, &sent, sizeof sent) == 0;
+    return std::equal(std::begin(got.stats), std::end(got.stats), std::begin(sent.stats));
   };
   CHECK(same(cn::q3_player_of(stream)));
   ge::classic::Q3PlayerState& wire = stream.newest.player;

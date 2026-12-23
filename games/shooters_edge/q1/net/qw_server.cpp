@@ -8,6 +8,7 @@
 #include "shooters_edge/q1/net/qw_server.hpp"
 
 #include <algorithm>
+#include <utility>
 
 #include "shooters_edge/q1/net/qw_server_internal.hpp"
 
@@ -679,6 +680,29 @@ void qw_frame(QwServer& s, int64_t now_us) {
 }
 
 namespace {
+
+// A player who does nothing (sv_idlekick_time): warned, then dropped. Told to watch instead, he
+// is asked to come back as a spectator, which is how a client changes sides here; still playing
+// when his time is up again, he is dropped after all.
+void idle_turn(QwServer& s, int slot) {
+  QwClient& c = s.clients[slot];
+  ge::server::IdleRule rule = s.cfg.idle;
+  const ge::server::IdleVerdict v = ge::server::idle_check(c.idle, s.now, rule, c.spectator);
+  if (v == ge::server::IdleVerdict::none) return;
+  if (v == ge::server::IdleVerdict::warn)
+    return client_print(s, slot, 2, ge::server::idle_words(v, rule));
+  if (rule.watch && !std::exchange(c.idle_asked, true)) {
+    client_print(s, slot, 2, ge::server::idle_words(v, rule));
+    qw_print_all(s, ge::server::idle_notice(c.name, rule));
+    stuff(s, slot, "spectator 1\nreconnect\n");
+    return ge::server::idle_start(c.idle, s.now);
+  }
+  rule.watch = false;
+  const std::string name = c.name;
+  qw_drop(s, slot, "idling");
+  qw_print_all(s, ge::server::idle_notice(name, rule));
+}
+
 void frame_body(QwServer& s, int64_t now_us) {
   s.now = static_cast<double>(now_us) / 1e6;
   std::erase_if(s.zombies, [&s](const QwServer::Zombie& z) { return s.now > z.until; });
@@ -813,11 +837,8 @@ void frame_body(QwServer& s, int64_t now_us) {
         qw_drop(s, i, "time skew too high");
         qw_print_all(s, name + " was dropped for a fast clock.\n");
       }
-    } else if (c.state == ConnState::spawned &&
-               ge::server::idle_over(c.idle, s.now, s.cfg.idle_time)) {
-      const std::string name = c.name;
-      qw_drop(s, i, "idling");
-      qw_print_all(s, name + " was dropped for idling.\n");
+    } else if (c.state == ConnState::spawned) {
+      idle_turn(s, i);
     }
   }
   if (s.now - s.last_ping_update >= 2) {

@@ -41,7 +41,10 @@ void bind_other_games(Game& g) {
                &g.remix_packs);
   constexpr const char* kValues =
       "\"\": this game's own (the default); q1: Quake's; q2: Quake II's";
-  constexpr con::CvarSpec kWords[] = {
+  struct Word {
+    std::string_view name, help, related;
+  };
+  constexpr Word kWords[] = {
       {.name = "cr_items",
        .help = "Whose weapons the players fire while cr_enabled is on, from the next map: sets "
                "sv_wear.",

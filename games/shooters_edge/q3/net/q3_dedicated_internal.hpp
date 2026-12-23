@@ -96,14 +96,14 @@ struct Game {
   ge::gen3::ServerDesk desk;       // what its console answers (gen3/server_desk.hpp)
   ge::gen3::MapRotation rotation;  // sv_maprotation's maps, after the first
   std::string first_map;
-  std::vector<std::string> said;           // the console's lines the core has not printed yet
-  std::string fault_told;                  // the rules' fault the core was told of
-  ge::gen3::ToldMasters masters;           // gen3/masters.hpp
-  bool remix = false, remix_packs = true;  // cr_enabled, cr_expansions (`installs` below)
+  std::vector<std::string> said;  // the console's lines the core has not printed yet
+  std::string fault_told;         // the rules' fault the core was told of
+  ge::gen3::ToldMasters masters;  // gen3/masters.hpp
   // `cr_items`, `cr_physics` and `cr_player_collision`: the remix's words for `sv_wear`,
   // `sv_physics` and `sv_body`, which they set while `cr_enabled` is on (`take_remix_words`).
   std::string remix_words[3], remix_worn[3];
-  std::string remix_said;      // the remix and installs the console was last told of (`tell_remix`)
+  std::string remix_said;  // the remix and installs the console was last told of (`tell_remix`)
+  bool remix = false, remix_packs = true;  // cr_enabled, cr_expansions (`installs` below)
   bool single_player = false;  // ui_singlePlayerActive: no challenge and no info ask answered
   // `set.map_start` is due from the line that began a match until the level's first pass.
   bool map_start_due = false;

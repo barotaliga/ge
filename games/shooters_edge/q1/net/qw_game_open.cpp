@@ -285,8 +285,9 @@ bool open_map(const Game& g, const std::string& name, std::shared_ptr<cl::Loaded
     line.append(" \"").append(value).append("\"");
     // Quake II's rules keep their own few settings and leave the rest of a mod's alone.
     if (!rules.console(line) && !brushes) {
-      error =
-          line + " is no setting of these rules (--explain=" + rule + " shows where it was set)";
+      error = line;
+      error.append(" is no setting of these rules (--explain=").append(rule);
+      error.append(" shows where it was set)");
       return false;
     }
   }

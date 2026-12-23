@@ -5,6 +5,7 @@
 // ge:summary Tests classic remix on a dedicated server: cr_ rules, fs_basedir_<id>, the server info
 // ge:keywords test remix dedicated-server sesv fs_basedir fs_basegame remix_rules open_server_remix
 // ge:skill shooter testing
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -123,6 +124,15 @@ TEST(the_server_s_remix_says_why_it_stays_off) {
   rules["fs_basedir_q1"] = q1;  // the served game's own install: still no other game
   line = cl::open_server_remix(r, rules, "q1", q1, base, false);
   CHECK_MSG(!r.state.on && line.find("other classic game") != std::string::npos, line);
+  // Shooter's Edge's own items (`cr_items se`) need no other: told, and in the rules.
+  rules["cr_items"] = "se";
+  line = cl::open_server_remix(r, rules, "q1", q1, base, false);
+  CHECK_MSG(!r.state.on && r.ours != nullptr && line.find("Shooter's Edge's") != std::string::npos,
+            line);
+  const std::vector<std::string> ours = cl::server_remix_lines(r);
+  CHECK(std::find(ours.begin(), ours.end(), "serverinfo cr_items se") != ours.end());
+  CHECK(std::find(ours.begin(), ours.end(), "set arsenal_by_row 1") != ours.end());
+  rules.erase("cr_items");
   rules["fs_basedir_q2"] = in.q1.string();  // not Quake II
   line = cl::open_server_remix(r, rules, "q1", q1, base, false);
   CHECK_MSG(!r.state.on && line.find("fs_basedir_q2") != std::string::npos, line);

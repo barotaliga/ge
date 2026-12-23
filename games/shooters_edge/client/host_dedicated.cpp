@@ -400,7 +400,9 @@ int window_servers_told(const std::vector<std::pair<std::string, std::string>>& 
       if (std::find(s.remix.begin(), s.remix.end(), std::pair(name, value)) != s.remix.end())
         continue;
       std::string why;
-      sent += gs::hosted_command(s.state, s.h.port, "set " + name + " \"" + value + "\"", why);
+      std::string line = "set ";
+      line.append(name).append(" \"").append(value).append("\"");
+      sent += gs::hosted_command(s.state, s.h.port, line, why);
     }
     s.remix = rules;
   }
