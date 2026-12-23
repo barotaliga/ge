@@ -125,7 +125,8 @@ fn vs_glob(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   let ex = select(normalize(cross(vec3f(0.0, 1.0, 0.001), e)), flat_v / max(fast, 1e-4), fast > 0.05);
   let ey = cross(e, ex);
   let big = goo_dealt(seed, 7u);
-  let r = l.drop_m * (0.35 + 0.65 * big * big) *
+  // One that passes close by the eye stays a drop.
+  let r = min(l.drop_m * (0.35 + 0.65 * big * big), 0.01 * dist) *
           (1.0 - smoothstep(0.7 * l.drop_s, l.drop_s, since)) * smoothstep(0.0, 0.03, since);
   let wide = max(r, dist * goo.pixel * 0.55);
   let long = 1.0 + min(fast * 0.012 / max(r, 0.004), 2.6);
