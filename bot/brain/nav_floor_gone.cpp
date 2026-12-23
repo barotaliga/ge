@@ -5,8 +5,8 @@
 // proven again with the slab out of the world, from the floor that is left.
 //
 // ge:summary The links over a floor door gone for good: the lost ones and the jumps out it leaves
-// ge:keywords nav_floor_gone floor-door slab trench gone for-good lost jump-out bridge e4m5
-// ge:keywords func_door
+// ge:keywords nav_floor_gone floor-door slab trench gone for-good lost jump-out bridge
+// ge:keywords e4m5 func_door
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_map_nav_test.cpp
 #include <algorithm>
@@ -98,6 +98,13 @@ int64_t nav_floor_gone(const MoveWorld& world, const ge::shooter::MoveSettings& 
       for (const NavExtraLink& in : br.lost)  // and over the whole of it
         if (in.to == l.from) jump_out(in.from, l.to);
     }
+    // Off what a slab leaves sticking out over a pit (the last map's lid slides in all but a lip 8
+    // wide): whoever stands there steps or jumps off it as he would off the whole of it.
+    std::erase_if(br.lost, [&](const NavExtraLink& l) {
+      sh::Vec3f at;
+      return on[static_cast<size_t>(l.from)] != 0 && on[static_cast<size_t>(l.to)] == 0 &&
+             !left(l.from, at);
+    });
     links.insert(links.end(), br.gone.begin(), br.gone.end());
   }
   if (!links.empty()) nav_add_links(g, links);

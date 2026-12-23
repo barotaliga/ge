@@ -69,10 +69,14 @@ NavBreakout nav_break_out(const MoveWorld& world, const MoveSettings& move, cons
   std::sort(pairs.begin(), pairs.end(),
             [](const Pair& x, const Pair& y) { return x.d != y.d ? x.d < y.d : x.to < y.to; });
   // Where a proof came down, as an unreached floor node it stands on; -1 none.
-  const auto landed = [&](const NavProof& pr) {
+  // A trap is no landing, unless he starts from one: e3m6 has islands in a lava basin, every one a
+  // trap, and the lift out is reached over the next.
+  const auto landed = [&](const NavProof& pr, int32_t from) {
     const int32_t q = nav_nearest(g, pr.end);
     if (q < 0 || reached[static_cast<size_t>(q)] || !usable(static_cast<size_t>(q))) return -1;
-    if (avoid.size() == g.nodes.size() && avoid[static_cast<size_t>(q)]) return -1;
+    if (avoid.size() == g.nodes.size() && avoid[static_cast<size_t>(q)] &&
+        !avoid[static_cast<size_t>(from)])
+      return -1;
     const Vec3f o = g.nodes[static_cast<size_t>(q)].origin;
     const float dz = pr.end.z - o.z;
     return across_of(pr.end, o) <= 24 && dz <= kStepHeight && dz >= -kStepHeight ? q : -1;
@@ -105,7 +109,7 @@ NavBreakout nav_break_out(const MoveWorld& world, const MoveSettings& move, cons
       const float speed = kind == NavKind::jump ? move.maxspeed : 0;
       std::vector<Vec3f> path;
       const NavProof pr = prove_link(world, move, from, to, kind, speed, proof, &path);
-      const int32_t q = landed(pr);
+      const int32_t q = landed(pr, p.from);
       if (q < 0) continue;
       bool open = true;
       for (size_t i = 0; clear && open && i + 1 < path.size(); i++)
@@ -195,6 +199,44 @@ void nav_append_links(NavGraph& g, std::span<const NavExtraLink> extra) {
     g.links.push_back(l);
     n.links++;
   }
+}
+
+std::vector<NavExtraLink> nav_wade_links(const NavGraph& g, std::span<const uint8_t> harm,
+                                         std::span<const uint8_t> shallow) {
+  std::vector<NavExtraLink> out;
+  if (harm.size() != g.nodes.size() || shallow.size() != g.nodes.size()) return out;
+  for (size_t a = 0; a < g.nodes.size(); a++) {
+    if (harm[a]) continue;
+    const NavNode& n = g.nodes[a];
+    for (int32_t k = 0; k < n.links; k++) {
+      const NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
+      const auto to = static_cast<size_t>(l.to);
+      if (!harm[to] || !shallow[to] || l.mover >= 0) continue;
+      if (l.kind == NavKind::walk || l.kind == NavKind::drop)
+        out.push_back({static_cast<int32_t>(a), l.to, l.kind, l.time_s});
+    }
+  }
+  return out;
+}
+
+int64_t nav_wade(NavGraph& g, std::span<const NavExtraLink> steps_in,
+                 std::span<const uint8_t> shallow, std::span<const uint8_t> reached) {
+  constexpr float kWade_s = 3;  // a step in costs this more, so a dry way is taken first
+  const size_t nodes = g.nodes.size();
+  // (`shallow` read before the swim nodes went in: the nodes past its end are none of it.)
+  if (!g.waded.empty() || shallow.size() > nodes || reached.size() != nodes) return 0;
+  const bool here = std::any_of(steps_in.begin(), steps_in.end(), [&](const NavExtraLink& l) {
+    return reached[static_cast<size_t>(l.from)] != 0;
+  });
+  if (!here) return 0;
+  g.waded.assign(shallow.begin(), shallow.end());
+  g.waded.resize(nodes, 0);
+  for (size_t n = 0; n < g.harm.size() && n < shallow.size(); n++)
+    if (shallow[n]) g.harm[n] = 0;
+  std::vector<NavExtraLink> add(steps_in.begin(), steps_in.end());
+  for (NavExtraLink& l : add) l.time_s += kWade_s;
+  nav_append_links(g, add);
+  return static_cast<int64_t>(add.size());
 }
 
 }  // namespace ge::shooterbots

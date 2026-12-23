@@ -1,0 +1,19 @@
+# e1m4: the buttons, keys and triggers that open the way, in order, and the way out.
+trigger -252 2156 1248  # opens the door at -288 1956 1288
+button -71 1640 1256    # opens the door at -132 1644 1332, starts the platform at -256 1636 1331
+button -441 1640 1256   # opens the door at -380 1640 1332, starts the platform at -256 1636 1331
+trigger 184 1428 882    # opens the door at 424 1960 928
+button 1112 2552 968    # opens the door at 384 2272 992, opens the door at 1516 216 940 and 3 more
+key 704 1344 952        # the silver key
+trigger 852 -576 820    # opens the door at 768 -328 1000, opens the door at 768 -824 1000
+trigger 500 -576 972    # opens the door at 768 -328 1000, opens the door at 768 -824 1000
+button 352 -96 877      # opens the door at 1132 -96 976
+button 640 -592 1101    # opens the hidden door at 684 -816 1144, opens the hidden door at 684 -336 1148
+button 768 -592 1101    # opens the hidden door at 684 -816 1144, opens the hidden door at 684 -336 1148
+button 768 -480 1101    # opens the hidden door at 684 -816 1144, opens the hidden door at 684 -336 1148
+button 768 -704 1101    # opens the hidden door at 684 -816 1144, opens the hidden door at 684 -336 1148
+button 896 -592 1101    # opens the hidden door at 684 -816 1144, opens the hidden door at 684 -336 1148
+button 898 -888 968     # opens the door at 1158 1316 644
+trigger 1224 988 1416   # opens the door at 1164 999 1480
+button 898 -264 968     # opens the door at 1158 1316 644
+exit 1288 1608 948      # to e1m8

@@ -70,6 +70,24 @@ int way_bolt_pick(WayThrough& w, const ge::shooterbots::BotView& s);
 // The lightning boss once awake (`Fighter::eyes_on`): the monster of its map no shot hurts, or -1.
 int way_eyes_on(const WayThrough& w, const ge::shooterbots::BotView& s);
 
+// (`complete`) Quake's last boss, killed only by an arrival inside him: `w.rift` and its two steps
+// from the teleporter whose target is a `misc_teleporttrain` (empty on a map without them).
+void way_rift_init(WayThrough& w, const MapNav& nav, const ge::shooter::MapSpec& spec,
+                   const std::vector<EntityBlock>& blocks);
+// Whether the ride has come into him or left him since last asked (the plan is due at once: it is
+// in him for a second and a half).
+bool way_rift_turned(WayThrough& w, const BotView& s);
+// That boss while he lives, or -1; and the links through where he stands shut meanwhile: as big as
+// a house, he is walked round (he stood with an axe at him for five minutes).
+int way_rift_boss(const WayThrough& w, const BotView& s);
+void way_rift_shut(WayThrough& w, const MapNav& nav, const BotView& s);
+// The step that boss asks for now, or -1 (none, dead, or the place not reached yet): the wait
+// beside the teleporter, and into it while the ride is in him.
+int way_rift_pick(const WayThrough& w, const BotView& s);
+
+// Whether what `target` names is traps and nothing else (e1m5's four plates under the spike
+// shooters): a trigger that fires it is no way on, only a volley at him.
+bool way_fires_traps(const std::vector<EntityBlock>& blocks, const char* target);
 // A trigger with health answers only a shot (its button spot, `way_shot_triggers`): never walked
 // into (e2m7's seven he stood in for minutes).
 bool way_shot_only(const EntityBlock& b);

@@ -99,6 +99,17 @@ struct BotFireSound {
   double held_s = 0;
 };
 
+// A monster fought at its own reach: walked up to until `near` (it saws or swings there, and does
+// not throw), backed off from until `far`; or one that `leaps`, stepped aside from.
+struct FoeDance {
+  float near = 0, far = 0;  // middle to middle, units; 0 neither
+  bool leaps = false;
+  // One whose bolt is over him as soon as it is thrown (a shambler): how far it strikes, and the
+  // frames it stands with its arms up in, the bolt's own among them.
+  float bolt_reach = 0;
+  int wind_first = 0, wind_last = -1;
+};
+
 struct BotArsenal {
   std::span<const BotWeapon> weapons;
   int ammo_count = 4;
@@ -134,6 +145,8 @@ struct BotArsenal {
   // How a player keeps to a monster of a model in a fight (none: as to a player): the distance he
   // backs off to while it is nearer (one that bites or leaps: a dog, a fiend, a knight), units.
   float (*keep_off)(std::string_view model) = nullptr;
+  // The steps that beat a monster of a model's own attack (none: no monster has any).
+  FoeDance (*dance)(std::string_view model) = nullptr;
   // How far from a man a shot in flight of a model must pass not to hurt him, units (a rocket's
   // blast, a bolt's own width); 0 no shot, or none worth a step. None: no shot is dodged.
   float (*shot_room)(std::string_view model) = nullptr;

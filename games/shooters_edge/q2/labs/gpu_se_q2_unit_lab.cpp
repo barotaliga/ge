@@ -343,6 +343,7 @@ void run(gl::Lab& lab) {
   opt.map_seconds = lab.arg_num("seconds");
   opt.plan = !lab.arg("plan").empty();
   opt.complete = !lab.arg("complete").empty();
+  opt.ways = lab.arg("ways");
   opt.partners.assign(
       static_cast<size_t>(std::clamp(static_cast<int>(lab.arg_num("partners")), 0, 3)),
       ge::shooterbots::AimSkill::expert);
@@ -593,6 +594,9 @@ const gl::LabSpec kSpec{
      {"unstick", "1",
       "with --beside, 0: a helper stranded far from everyone stays where he is, never asking for "
       "a new start (the before of party.hpp `party_stranded`)"},
+     {"ways", "",
+      "with --complete, the maps' charts: a folder of <map>.way files in place of the ones "
+      "compiled in, or off"},
      {"swim-waits", "1",
       "0: a bot in the water swims on into a lift parked over the node it swims to, never "
       "waiting clear of it (the before of the pilot's `swim_waits`)"},

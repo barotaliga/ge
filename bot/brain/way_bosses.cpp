@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "bot/brain/buttons.hpp"
+#include "bot/brain/map_nav_parts.hpp"
 #include "brush/map.hpp"
 #include "shooter/trace.hpp"
 
@@ -124,16 +125,23 @@ void way_shot_triggers(Fighter& f, const MapNav& nav, const ge::shooterbots::Bot
     // is still shot: done once it answered (gone, or touching nothing).
     // Shot from the nearest node whose eye line reaches it (a window is shot through the room).
     float best_d = kWayShotTriggerFrom;
+    sh::Vec3f aim = bs.at;
     for (size_t n = 0; n < g.nodes.size(); n++) {
       const sh::Vec3f o = g.nodes[n].origin;
       const float dd = dist(o, bs.at);
       if (dd >= best_d) continue;
       const sh::HullTrace tr = sh::trace_move(s.sv, {o.x, o.y, o.z + 22 - kShotUnder}, {}, {},
                                               bs.at, sh::kTraceNoMonsters, -1);
-      if (!way_shot_sees(tr, e)) continue;  // not from inside a shut door
+      // One wrapped round something solid (e4m6's altar) is aimed at where the line meets it.
+      const bool on_it = !tr.startsolid && tr.endpos.x > lo.x && tr.endpos.x < hi.x &&
+                         tr.endpos.y > lo.y && tr.endpos.y < hi.y && tr.endpos.z > lo.z &&
+                         tr.endpos.z < hi.z;
+      if (!on_it && !way_shot_sees(tr, e)) continue;  // not from inside a shut door
+      aim = on_it ? tr.endpos + (o - tr.endpos) * (1 / dist(o, tr.endpos)) : bs.at;
       bs.node = static_cast<int32_t>(n);
       best_d = dd;
     }
+    bs.at = aim;
     if (bs.node >= 0) f.button_spots.push_back(std::move(bs));
   }
 }
@@ -354,6 +362,7 @@ int way_bolt_pick(WayThrough& w, const ge::shooterbots::BotView& s) {
 }
 
 int way_eyes_on(const WayThrough& w, const ge::shooterbots::BotView& s) {
+  if (const int rift = way_rift_boss(w, s); rift >= 0) return rift;
   if (w.bolt.fire < 0) return -1;
   for (int e = s.sv.set.maxclients + 1; e < s.sv.num_edicts; e++) {
     const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
@@ -363,6 +372,156 @@ int way_eyes_on(const WayThrough& w, const ge::shooterbots::BotView& s) {
       return e;
   }
   return -1;
+}
+
+namespace {
+
+// The first thing on the map drawn with `model`, its edict's number, or -1.
+int number_of(const BotView& s, const char* model) {
+  for (int e = s.sv.set.maxclients + 1; e < s.sv.num_edicts; e++) {
+    const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
+    if (!d.free && d.modelindex > 0 && static_cast<size_t>(d.modelindex) < s.models.size() &&
+        s.models[static_cast<size_t>(d.modelindex)] == model)
+      return e;
+  }
+  return -1;
+}
+const sh::Edict* drawn_as(const BotView& s, const char* model) {
+  const int e = number_of(s, model);
+  return e < 0 ? nullptr : &s.sv.edicts[static_cast<size_t>(e)];
+}
+
+constexpr const char* kRiftBoss = "progs/oldone.mdl";
+constexpr const char* kRiftRide = "progs/teleport.mdl";
+
+}  // namespace
+
+void way_rift_init(WayThrough& w, const MapNav& nav, const ge::shooter::MapSpec& spec,
+                   const std::vector<EntityBlock>& blocks) {
+  w.rift = {};
+  const auto is = [](const EntityBlock& b, const char* cn) {
+    const char* c = block_value(b, "classname");
+    return c != nullptr && std::strcmp(c, cn) == 0;
+  };
+  const char* ride = nullptr;
+  bool boss = false;
+  for (const EntityBlock& b : blocks) {
+    if (is(b, "misc_teleporttrain")) ride = block_value(b, "targetname");
+    boss = boss || is(b, "monster_oldone");
+  }
+  if (ride == nullptr || !boss) return;
+  for (const EntityBlock& b : blocks) {
+    const char* target = block_value(b, "target");
+    const char* model = block_value(b, "model");
+    if (!is(b, "trigger_teleport") || target == nullptr || std::strcmp(target, ride) != 0 ||
+        model == nullptr || model[0] != '*')
+      continue;
+    const map_nav_parts::ModelBox box = map_nav_parts::model_box(spec, std::atoi(model + 1));
+    if (!box.ok) continue;
+    // The nearest place beside it he can stand at without touching it.
+    constexpr float kClear = 16 + 6;  // his half width and a little, units
+    constexpr float kBeside = 96;
+    const sh::Vec3f mid = (box.mins + box.maxs) * 0.5f;
+    int32_t node = -1;
+    float near = kBeside;
+    for (size_t n = 0; n < nav.graph.nodes.size(); n++) {
+      const sh::Vec3f o = nav.graph.nodes[n].origin;
+      if (o.z + 32 < box.mins.z || o.z - 24 > box.maxs.z) continue;
+      if (o.x > box.mins.x - kClear && o.x < box.maxs.x + kClear && o.y > box.mins.y - kClear &&
+          o.y < box.maxs.y + kClear)
+        continue;
+      const float d = static_cast<float>(dist(o, {mid.x, mid.y, o.z}));
+      if (d >= near) continue;
+      near = d;
+      node = static_cast<int32_t>(n);
+    }
+    if (node < 0) continue;
+    const sh::Vec3f at = nav.graph.nodes[static_cast<size_t>(node)].origin;
+    WayStep wait;
+    wait.kind = WayKind::trigger;
+    wait.name = "wait";
+    wait.lo = wait.hi = at;
+    wait.node = node;
+    wait.left_until = kWayForever;  // picked by `way_rift_pick` alone
+    WayStep gate = wait;
+    gate.name = "ride";
+    gate.lo = box.mins;
+    gate.hi = box.maxs;
+    gate.reach_in = true;
+    w.rift.wait = static_cast<int>(w.steps.size());
+    w.steps.push_back(wait);
+    w.rift.gate = static_cast<int>(w.steps.size());
+    w.steps.push_back(gate);
+    return;
+  }
+}
+
+bool way_rift_turned(WayThrough& w, const BotView& s) {
+  if (w.rift.gate < 0) return false;
+  constexpr float kLead_s = 0.3f;  // his walk in from beside it
+  constexpr float kWell = 24;      // this far inside him, units
+  const sh::Edict* boss = drawn_as(s, kRiftBoss);
+  const sh::Edict* ride = drawn_as(s, kRiftRide);
+  bool in = false;
+  if (boss != nullptr && ride != nullptr) {
+    const sh::Vec3f p = ride->origin + ride->velocity * kLead_s;
+    in = p.x > boss->absmin.x + kWell && p.x < boss->absmax.x - kWell &&
+         p.y > boss->absmin.y + kWell && p.y < boss->absmax.y - kWell && p.z > boss->absmin.z &&
+         p.z < boss->absmax.z;
+  }
+  const bool turned = in != w.rift.in;
+  w.rift.in = in;
+  return turned;
+}
+
+int way_rift_boss(const WayThrough& w, const BotView& s) {
+  return w.rift.gate < 0 ? -1 : number_of(s, kRiftBoss);
+}
+
+void way_rift_shut(WayThrough& w, const MapNav& nav, const BotView& s) {
+  const int e = way_rift_boss(w, s);
+  if (e < 0) return;
+  if (!w.rift.known) {
+    w.rift.known = true;
+    const sh::Edict& boss = s.sv.edicts[static_cast<size_t>(e)];
+    const sh::Vec3f lo = boss.absmin - sh::Vec3f{16, 16, 32},
+                    hi = boss.absmax + sh::Vec3f{16, 16, 24};
+    const auto in = [&](sh::Vec3f p) {
+      return p.x > lo.x && p.x < hi.x && p.y > lo.y && p.y < hi.y && p.z > lo.z && p.z < hi.z;
+    };
+    const sb::NavGraph& g = nav.graph;
+    for (size_t a = 0; a < g.nodes.size(); a++) {
+      const sb::NavNode& n = g.nodes[a];
+      for (int32_t li = n.first_link; li < n.first_link + n.links; li++) {
+        const sh::Vec3f to =
+            g.nodes[static_cast<size_t>(g.links[static_cast<size_t>(li)].to)].origin;
+        if (!in(to) && !in((n.origin + to) * 0.5f)) continue;
+        w.rift.links.push_back(li);
+        w.rift.froms.push_back(static_cast<int32_t>(a));
+      }
+    }
+  }
+  w.closed_shut.insert(w.closed_shut.end(), w.rift.links.begin(), w.rift.links.end());
+  w.closed_from.insert(w.closed_from.end(), w.rift.froms.begin(), w.rift.froms.end());
+}
+
+int way_rift_pick(const WayThrough& w, const BotView& s) {
+  if (w.rift.gate < 0 || drawn_as(s, kRiftBoss) == nullptr) return -1;
+  const int32_t node = w.steps[static_cast<size_t>(w.rift.wait)].node;
+  if (!w.search.reached(node)) return -1;
+  return w.rift.in ? w.rift.gate : w.rift.wait;
+}
+
+bool way_fires_traps(const std::vector<EntityBlock>& blocks, const char* target) {
+  bool traps = false;
+  for (const EntityBlock& b : blocks) {
+    const char* name = block_value(b, "targetname");
+    if (name == nullptr || std::strcmp(name, target) != 0) continue;
+    const char* cn = block_value(b, "classname");
+    if (cn == nullptr || std::strncmp(cn, "trap_", 5) != 0) return false;
+    traps = true;
+  }
+  return traps;
 }
 
 bool way_shot_only(const EntityBlock& b) {

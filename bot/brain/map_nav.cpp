@@ -5,6 +5,7 @@
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_team_test.cpp
 #include "bot/brain/map_nav.hpp"
+#include "bot/brain/nav_breakout.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -91,6 +92,7 @@ constexpr float kHatchDrop = 64;    // a floor door's drop: the floor under it t
 constexpr float kHatchAcross = 24;  // and the node under within this across, units
 constexpr float kOwnDrop = 24;  // a bridge's own node: no floor of the map's within this under it
 
+using map_nav_parts::cut_draft_falls;
 using map_nav_parts::model_box;
 using map_nav_parts::ModelBox;
 using map_nav_parts::origin_of;
@@ -128,11 +130,12 @@ bool start_open(const sb::EntityBlock& b) {
 
 constexpr int kDoorToggle = 32;  // a door's flag: it stays where a press sends it
 constexpr float kSinkWide = 64;  // a sinking floor's top this wide each way is stood on, units
+constexpr float kPressDmg = 50;  // a door's `dmg` this much or more: made to crush who is under it
 constexpr float kStepWide = 24;  // a sunk step's top this wide each way is stood on, units
 
 // Whether door `b` (model box `bm`) is a floor that sinks or rises and comes back: named (a
 // button or a trigger moves it), straight down or up, its top wide enough to stand on, not
-// started open, not a toggle, and back after its wait.
+// started open, not a toggle, and back after its wait. One that crushes is a press, no floor.
 bool sink_lift(const sb::EntityBlock& b, const ModelBox& bm) {
   const char* an = sb::block_value(b, "angle");
   const char* wt = sb::block_value(b, "wait");
@@ -140,6 +143,8 @@ bool sink_lift(const sb::EntityBlock& b, const ModelBox& bm) {
   const int angle = std::atoi(an);
   if (angle != -1 && angle != -2) return false;
   if (wt != nullptr && std::atof(wt) < 0) return false;
+  const char* dmg = sb::block_value(b, "dmg");
+  if (dmg != nullptr && std::atof(dmg) >= kPressDmg) return false;  // e4m8's, over its floor pad
   const char* sf = sb::block_value(b, "spawnflags");
   if (sf && (std::atoi(sf) & kDoorToggle) != 0) return false;  // stays where it went
   return bm.maxs.x - bm.mins.x >= kSinkWide && bm.maxs.y - bm.mins.y >= kSinkWide;
@@ -378,6 +383,7 @@ bool floor_door(const sb::EntityBlock& b, const ModelBox& bm, const std::vector<
 struct DoorTriggers {
   bool on_top = false, below = false;
   ModelBox top;  // the trigger on its top
+  ModelBox low;  // the trigger under it
 };
 DoorTriggers trap_door(const ge::shooter::MapSpec& spec, const std::vector<sb::EntityBlock>& blocks,
                        const sb::EntityBlock& door) {
@@ -421,8 +427,10 @@ DoorTriggers trap_door(const ge::shooter::MapSpec& spec, const std::vector<sb::E
     }
     if (tb.maxs.x > db.mins.x - kBeside && tb.mins.x < db.maxs.x + kBeside &&
         tb.maxs.y > db.mins.y - kBeside && tb.mins.y < db.maxs.y + kBeside &&
-        tb.maxs.z < db.maxs.z && tb.maxs.z >= db.mins.z - kUnder)
+        tb.maxs.z < db.maxs.z && tb.maxs.z >= db.mins.z - kUnder) {
       out.below = true;
+      out.low = tb;
+    }
   }
   return out;
 }
@@ -478,8 +486,15 @@ bool sunk_step_of(const sb::EntityBlock& b, const ModelBox& bm, const sh::MoveWo
   way = size.z - (lp ? static_cast<float>(std::atof(lp)) : 8.f);
   if (way <= 0) return false;
   const sh::Vec3f mid{(bm.mins.x + bm.maxs.x) * 0.5f, (bm.mins.y + bm.maxs.y) * 0.5f, 0};
-  return sh::box_free(world, {mid.x, mid.y, bm.maxs.z + 25}) &&
-         sh::box_free(world, {mid.x, mid.y, bm.maxs.z - way + 25});
+  // Or a unit to a side: a step as wide as he is stands wall to wall with the floor it sinks
+  // beside, and a box flush with that floor's face counts as in it (e3m7's three).
+  const auto room = [&](float z) {
+    constexpr float kAside[5][2] = {{0, 0}, {-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    return std::any_of(std::begin(kAside), std::end(kAside), [&](const float(&at)[2]) {
+      return sh::box_free(world, {mid.x + at[0], mid.y + at[1], z});
+    });
+  };
+  return room(bm.maxs.z + 25) && room(bm.maxs.z - way + 25);
 }
 
 // Room to stand on a door's top where the map drew it: over its middle, or over the middle of any
@@ -688,225 +703,6 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
   }
 }
 
-// (`add_crawlways`) A ducked box swept through the world's brushes.
-constexpr sh::Vec3f kDuckMins{-16, -16, -24}, kDuckMaxs{16, 16, 4};
-constexpr float kCrawlCell = 16;    // the crawl's grid, units
-constexpr int kCrawlCells = 1500;   // cells one crawl visits at most
-constexpr float kCrawlSpeed = 100;  // ducked, units/s (the move's own crawl, less a little)
-
-}  // namespace
-
-sh::HullTrace crawl_trace(const sh::MoveWorld& w, sh::Vec3f a, sh::Vec3f b, sh::Vec3f mn,
-                          sh::Vec3f mx) {
-  sh::HullTrace best = sh::solid_box_trace(w.solids[0], a, mn, mx, b);
-  const sh::Vec3f lo{std::min(a.x, b.x) + mn.x - 1, std::min(a.y, b.y) + mn.y - 1,
-                     std::min(a.z, b.z) + mn.z - 1};
-  const sh::Vec3f hi{std::max(a.x, b.x) + mx.x + 1, std::max(a.y, b.y) + mx.y + 1,
-                     std::max(a.z, b.z) + mx.z + 1};
-  for (int i = 1; i < w.count; i++) {
-    const sh::Solid& so = w.solids[i];
-    if (so.kind != sh::SolidKind::brushes) continue;
-    const sh::Vec3f smin = so.origin + so.mins, smax = so.origin + so.maxs;
-    if (smin.x > hi.x || smin.y > hi.y || smin.z > hi.z || smax.x < lo.x || smax.y < lo.y ||
-        smax.z < lo.z)
-      continue;
-    const sh::HullTrace tr = sh::solid_box_trace(so, a, mn, mx, b);
-    const bool started = best.startsolid || tr.startsolid;
-    const bool all = best.allsolid || tr.allsolid;
-    if (tr.fraction < best.fraction) best = tr;
-    best.startsolid = started;
-    best.allsolid = all;
-  }
-  return best;
-}
-
-namespace {
-
-// A crawl's step from `o` to the cell at (x, y): up a step, across ducked, down onto a floor.
-bool crawl_step(const sh::MoveWorld& w, sh::Vec3f o, float x, float y, sh::Vec3f& to) {
-  o.z += 0.25f;  // off the floor it stands on (a box touching a brush starts in it)
-  // Straight across first (a roof that slopes down takes no step up), then up a step and across.
-  for (const float rise : {0.0f, 18.0f}) {
-    sh::Vec3f u = o;
-    if (rise > 0) {
-      const sh::HullTrace up = crawl_trace(w, o, {o.x, o.y, o.z + rise}, kDuckMins, kDuckMaxs);
-      if (up.startsolid) return false;
-      u = up.endpos;
-      if (up.fraction < 1) u.z = std::max(o.z, u.z - 0.25f);  // off the roof it rose to
-    }
-    const sh::HullTrace across = crawl_trace(w, u, {x, y, u.z}, kDuckMins, kDuckMaxs);
-    if (across.startsolid || across.fraction < 1) continue;
-    const sh::HullTrace down =
-        crawl_trace(w, across.endpos, {x, y, u.z - 64}, kDuckMins, kDuckMaxs);
-    if (down.startsolid || down.fraction >= 1 || down.plane.normal.z < 0.7f) continue;
-    to = down.endpos;
-    return true;
-  }
-  return false;
-}
-
-bool stands_at(const sh::MoveWorld& w, sh::Vec3f p) {
-  p.z += 0.25f;
-  return !crawl_trace(w, p, p, sh::kPlayerMins, sh::kPlayerMaxs).startsolid;
-}
-
-}  // namespace
-
-std::vector<sh::Vec3f> crawl_path(const MapCrawl& cr, int a, int b) {
-  std::vector<int> up_a, up_b;
-  for (int k = a; k >= 0; k = cr.cells[static_cast<size_t>(k)].parent) up_a.push_back(k);
-  for (int k = b; k >= 0; k = cr.cells[static_cast<size_t>(k)].parent) up_b.push_back(k);
-  while (up_a.size() > 1 && up_b.size() > 1 && up_a[up_a.size() - 2] == up_b[up_b.size() - 2]) {
-    up_a.pop_back();
-    up_b.pop_back();
-  }
-  std::vector<sh::Vec3f> out;
-  out.reserve(up_a.size() + up_b.size());
-  for (const int k : up_a) out.push_back(cr.cells[static_cast<size_t>(k)].at);
-  for (size_t k = up_b.size() - 1; k-- > 0;)
-    out.push_back(cr.cells[static_cast<size_t>(up_b[k])].at);
-  return out;
-}
-
-int add_crawlways(const sh::MoveWorld& w, sb::NavGraph& g, std::vector<MapCrawl>* keep) {
-  // One crawl (a region under the roof) is searched once, as a tree from where it was first
-  // entered; a node that steps into it is joined through the tree to a node it comes out by.
-  using Crawl = MapCrawl;
-  const auto key = [](sh::Vec3f p) {
-    const auto q = [](float v) {
-      return static_cast<uint64_t>(static_cast<int64_t>(std::floor(v / 8)) & 0x1fffff);
-    };
-    return q(p.x) | q(p.y) << 21 | q(p.z) << 42;
-  };
-  std::vector<Crawl> crawls;
-  std::unordered_map<uint64_t, std::pair<int, int>> where;  // cell -> (crawl, cell)
-  std::vector<sb::NavExtraLink> links;
-  std::vector<std::pair<int32_t, int32_t>> made;
-  constexpr float kDirs[8][2] = {{1, 0}, {-1, 0}, {0, 1},  {0, -1},
-                                 {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
-  const auto search = [&](sh::Vec3f entry) {
-    Crawl cr;
-    cr.cells.push_back({entry, -1});
-    const int id = static_cast<int>(crawls.size());
-    where[key(entry)] = {id, 0};
-    for (size_t c = 0; c < cr.cells.size() && cr.cells.size() < kCrawlCells; c++) {
-      const sh::Vec3f o = cr.cells[c].at;
-      if (stands_at(w, o)) {  // out from under the roof: the crawl ends here, by a node
-        const int32_t near = sb::nav_nearest(g, o);
-        if (near >= 0) {
-          const sh::Vec3f no = g.nodes[static_cast<size_t>(near)].origin;
-          const float dx = no.x - o.x, dy = no.y - o.y, dz = no.z - o.z;
-          if (dx * dx + dy * dy <= 56 * 56 && dz <= 20 && dz >= -20)
-            cr.ends.push_back({static_cast<int>(c), near});
-        }
-        continue;
-      }
-      for (int k = 0; k < 4; k++) {
-        sh::Vec3f to;
-        if (!crawl_step(w, o, o.x + kDirs[k][0] * kCrawlCell, o.y + kDirs[k][1] * kCrawlCell, to))
-          continue;
-        const uint64_t kk = key(to);
-        if (where.count(kk) != 0) continue;
-        where[kk] = {id, static_cast<int>(cr.cells.size())};
-        cr.cells.push_back({to, static_cast<int>(c)});
-      }
-    }
-    crawls.push_back(std::move(cr));
-    return id;
-  };
-  const auto one = [&](int32_t a, int32_t b, const std::vector<sh::Vec3f>& way) {
-    if (std::find(made.begin(), made.end(), std::make_pair(a, b)) != made.end()) return;
-    sb::NavScript sc;
-    float len = 0;
-    sh::Vec3f last = g.nodes[static_cast<size_t>(a)].origin;
-    for (size_t k = 0; k < way.size(); k += 2) {
-      sc.steps.push_back({way[k], false, true});
-      const sh::Vec3f dd = way[k] - last;
-      len += std::sqrt(dd.x * dd.x + dd.y * dd.y);
-      last = way[k];
-    }
-    sc.steps.push_back({g.nodes[static_cast<size_t>(b)].origin, false, false});
-    sb::NavExtraLink e{a, b, sb::NavKind::script, 0.5f + len / kCrawlSpeed};
-    e.script = static_cast<int32_t>(g.scripts.size());
-    g.scripts.push_back(std::move(sc));
-    links.push_back(e);
-    made.push_back({a, b});
-  };
-  // The places the graph already joins (undirected): a crawl is a way only between two of them.
-  const size_t nodes = g.nodes.size();
-  std::vector<int32_t> comp(nodes);
-  for (size_t n = 0; n < nodes; n++) comp[n] = static_cast<int32_t>(n);
-  const auto root = [&](int32_t a) {
-    while (comp[static_cast<size_t>(a)] != a)
-      a = comp[static_cast<size_t>(a)] = comp[static_cast<size_t>(comp[static_cast<size_t>(a)])];
-    return a;
-  };
-  for (size_t n = 0; n < nodes; n++) {
-    const sb::NavNode& nn = g.nodes[n];
-    for (int32_t k = nn.first_link; k < nn.first_link + nn.links; k++) {
-      const int32_t a = root(static_cast<int32_t>(n)), b = root(g.links[static_cast<size_t>(k)].to);
-      if (a != b) comp[static_cast<size_t>(a)] = b;
-    }
-  }
-  // The best way a crawl gives between two places: (crawl, from place, to place) -> the pair.
-  struct Way {
-    int32_t a, b;
-    int ca, cb;
-    size_t len;
-  };
-  std::vector<std::pair<std::tuple<int, int32_t, int32_t>, Way>> best;
-  const auto snap = [](float v) { return std::round(v / kCrawlCell) * kCrawlCell; };
-  for (size_t n = 0; n < nodes; n++) {
-    const sb::NavNode& from = g.nodes[n];
-    if (from.swim || from.mover >= 0 || from.ride >= 0) continue;
-    for (const auto& d : kDirs) {
-      // The first cell of the crawl's grid along the way where he no longer stands.
-      sh::Vec3f entry;
-      bool found = false;
-      for (float r = 16; r <= 112 && !found; r += 8) {
-        const float x = snap(from.origin.x + d[0] * r), y = snap(from.origin.y + d[1] * r);
-        if (!crawl_step(w, from.origin, x, y, entry)) break;
-        found = !stands_at(w, entry);
-      }
-      if (!found) continue;
-      int id, cell;
-      if (const auto it = where.find(key(entry)); it != where.end()) {
-        id = it->second.first;
-        cell = it->second.second;
-      } else {
-        id = search(entry);
-        cell = 0;
-      }
-      const Crawl& cr = crawls[static_cast<size_t>(id)];
-      const int32_t pa = root(static_cast<int32_t>(n));
-      for (const auto& [c, end] : cr.ends) {
-        const int32_t pb = root(end);
-        if (pa == pb) continue;
-        const size_t len = crawl_path(cr, cell, c).size();
-        const auto k = std::make_tuple(id, pa, pb);
-        auto it =
-            std::find_if(best.begin(), best.end(), [&](const auto& e) { return e.first == k; });
-        if (it == best.end())
-          best.push_back({k, {static_cast<int32_t>(n), end, cell, c, len}});
-        else if (len < it->second.len)
-          it->second = {static_cast<int32_t>(n), end, cell, c, len};
-      }
-    }
-  }
-  for (const auto& [k, wy] : best) {
-    const Crawl& cr = crawls[static_cast<size_t>(std::get<0>(k))];
-    std::vector<sh::Vec3f> path = crawl_path(cr, wy.ca, wy.cb);
-    one(wy.a, wy.b, path);
-    std::reverse(path.begin(), path.end());
-    one(wy.b, wy.a, path);
-  }
-  sb::nav_add_links(g, links);
-  if (keep != nullptr) *keep = std::move(crawls);
-  return static_cast<int>(links.size());
-}
-
-namespace {
-
 std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
                                     const ge::shooter::MapSpec& spec,
                                     ge::brush::BrushTracer* tracer,
@@ -993,6 +789,7 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
         mv.absmax.z -= rise;
       }
       mv.travel = {0, 0, rise};
+      mv.by_touch = !spec.brushes;
       mv.ride_s = 1 + rise / (speed > 0 ? speed : fallback);
     }
     if (lift_car && !spec.brushes) {
@@ -1528,13 +1325,17 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   {
     sb::NavGraph& g = out.graph;
     out.harm.assign(g.nodes.size(), 0);
+    out.shallow.assign(g.nodes.size(), 0);
     for (size_t n = 0; n < g.nodes.size(); n++) {
       const sh::Vec3f o = g.nodes[n].origin;
       for (const float dz : {-22.f, -10.f, 4.f}) {
         const int c = sh::water_contents(out.world, {o.x, o.y, o.z + dz});
         if (c == sh::kContentsSlime || c == sh::kContentsLava) out.harm[n] = 1;
+        if (c == sh::kContentsSlime) out.shallow[n] = dz < 0 ? 1 : 0;
       }
     }
+    sb::clear_covered_harm(g, out.movers, out.world, out.harm);
+    if (out.hatch_drops) sb::shy_of_tips(g, out.world);
     // A bridge that moves when touched pulls out from under whoever steps onto it: its nodes
     // harm as the pit under them does.
     for (const NavBridge& br : out.bridges)
@@ -1550,6 +1351,9 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
     for (const sb::HurtBox& h : hurts)
       if (h.near) out.hurt_boxes.push_back({h.mins, h.maxs});
     out.hurt_links = sb::cut_hurt_links(g, hurts);
+    out.lift_falls = sb::cut_lift_falls(g, out.movers);
+    out.draft_falls = cut_draft_falls(g, spec, blocks, out.move);
+    out.wade_links = sb::nav_wade_links(g, out.harm, out.shallow);
     out.harm_links = sb::nav_close_harm(g, out.harm);
   }
   // Water: part of the graph (shooterbots/swim.hpp `nav_add_swim`): its cells are swim nodes, a
@@ -1592,7 +1396,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
       }
       const bool trap = by.on_top;
       std::vector<uint8_t> on(out.graph.nodes.size(), 0);
-      for (const int32_t n : br.nodes) on[static_cast<size_t>(n)] = 1;
+      for (const int32_t n : br.own) on[static_cast<size_t>(n)] = 1;  // its rim stands without it
       // The floor beside it (dry, or under shallow water): off it, walked onto from it.
       std::vector<int32_t> beside;
       for (size_t a = 0; by.below && a < out.graph.nodes.size(); a++) {
@@ -1636,7 +1440,40 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
             }
           }
           if (out_to >= 0) {
+            // One he waits under IN its trigger opens over him, as a trap door does under him.
+            const sh::Vec3f u = out.graph.nodes[static_cast<size_t>(under)].origin;
+            const bool in_it = u.x > by.low.mins.x && u.x < by.low.maxs.x && u.y > by.low.mins.y &&
+                               u.y < by.low.maxs.y && u.z > by.low.mins.z && u.z < by.low.maxs.z;
             drops.push_back({under, out_to, sb::NavKind::swim, 1.0f + fall / 200 + best / 200});
+            door_of.push_back(br.ent);
+            rest_of.push_back(br.spawn);
+            trap_of.push_back(in_it ? 1 : 0);
+          }
+        }
+        // A floor door over water opened from elsewhere (the last map's lid, its trigger deep in
+        // the tunnel): the climb out onto a floor beside it, proven on the move with the door gone.
+        if (!by.below && out.wet[static_cast<size_t>(under)]) {
+          constexpr float kLidAcross = 96, kLidUp = 40, kLidDown = 24, kLidProve_s = 4;
+          const sh::Vec3f u = out.graph.nodes[static_cast<size_t>(under)].origin;
+          int32_t out_to = -1;
+          float best = kLidAcross;
+          for (size_t a = 0; a < floor_nodes; a++) {
+            const sh::Vec3f p = out.graph.nodes[a].origin;
+            if (on[a] || out.wet[a] || out.harm[a] || p.z > o.z + kLidUp || p.z < o.z - kLidDown)
+              continue;
+            const float d = std::sqrt((p.x - o.x) * (p.x - o.x) + (p.y - o.y) * (p.y - o.y));
+            if (d < best) {
+              best = d;
+              out_to = static_cast<int32_t>(a);
+            }
+          }
+          const float took =
+              out_to < 0 ? -1
+                         : sb::swim_out_time(out.world, out.move, u,
+                                             out.graph.nodes[static_cast<size_t>(out_to)].origin,
+                                             kLidProve_s);
+          if (took >= 0) {
+            drops.push_back({under, out_to, sb::NavKind::swim, took});
             door_of.push_back(br.ent);
             rest_of.push_back(br.spawn);
             trap_of.push_back(0);
@@ -1659,7 +1496,8 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
           for (int32_t k = 0; k < na.links; k++) {
             const sb::NavLink& l =
                 out.graph.links[static_cast<size_t>(na.first_link) + static_cast<size_t>(k)];
-            if (l.to != n || l.kind != sb::NavKind::walk) continue;
+            // Walked onto, or dropped onto (e4m8's, at the foot of a well with no way in but down).
+            if (l.to != n || (l.kind != sb::NavKind::walk && l.kind != sb::NavKind::drop)) continue;
             drops.push_back(
                 {static_cast<int32_t>(a), under, sb::NavKind::drop, l.time_s + 0.2f + fall / 800});
             door_of.push_back(br.ent);
