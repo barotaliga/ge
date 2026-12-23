@@ -144,10 +144,9 @@ the player's settings), so the console and a config set it as the menu does (`r_
 menu's `switches` pages hold a toggle a switch, a page a group, with every switch of the group on
 or off together and the defaults. A switch changes only what is drawn and played, read by whatever
 draws or plays the thing; none changes the cache. `r_skies` is read by
-the modern look (`brush/app/bsp_draw.hpp`'s `pack_sky`): on, the sky faces show our sky, its
-clouds and its night; off, the pack's own two scrolling layers under the modern look's lights.
-A space map (a sky half black or more: `bsp_sky.hpp`'s `no_air`) shows the pack's own sky either
-way: no sky of ours is truer than the map's stars and planets.
+the modern look (`brush/app/bsp_draw.hpp`'s `pack_sky`): on, the sky faces show the engine's sky
+([The skies](#the-skies)); off, the pack's own (Quake's two scrolling layers, Quake II's box, Quake
+III Arena's sky materials) under the modern look's lights.
 `r_bonfires` burns the braziers (a map's large flames on the floor) as bonfires throwing sparks
 into the wind and the lanterns' caged flames bigger (`brush/app/bsp_flames.hpp`, M41l); off,
 they burn at the pack's flame sizes. The wall torches are torches either way.
@@ -329,3 +328,29 @@ shows in its cold halls, and what falls over its open yards is snow or rain by t
 full game, a player's own map) is played under `fallback_air()`. `lava_warmth` is the warmth a
 lava pool adds to the air near its edge (`Site::warmth`). The `classic-climate` lab draws every
 level's air and fog by the hour.
+
+## The skies
+
+Each map stands under a sky of its own in the modern look, picked to go with the sky the game gave it.
+A sky is a **mood** (`brush/app/sky_moods.hpp`): an air, where the sun and the moon stand, its clouds
+from the lowest to the highest, the far land that goes with it. There are Earth's hours (fair, gold,
+sunset, dusk, blue-hour, moonlit, milky-way, storm, overcast), a violet world's (violet-day,
+violet-dusk, violet-night), a burning one's (ember, burning, ember-night, furnace, ash), a few other
+worlds' (amber, toxic, alien, frost) and space. A map's own seed (its name's) turns the sun, the stars
+and the wind, so two maps under one mood are two skies.
+
+Which mood a map gets, first found:
+
+1. `r_skies_pick`, when the player names one (`auto` by default).
+2. The game's own table: `games/shooters_edge/<id>/client/<id>_skies.cpp`, a row a map
+   (`brush/sky_row.hpp`), handed to the window by `ClientModule::sky_rows`. A new game brings its own.
+3. The rule for a map in no table (`mood_for`): one of three moods that suit the colours of the map's
+   own sky, dealt off its name.
+
+The sun's bearing is the map's own where it names one (Quake III Arena's sky materials), so the light
+on the walls and the sun agree. A server's hour (`sv_hour`) keeps the mood's air and sets the sun by the
+clock. No airliner crosses a classic sky unless `r_skies_airliners` asks for some. `r_quality 0` draws
+the original's sky, untouched by any of this.
+
+To see them: `labs gpu-bsp --maps=<map> --skies=all --skies-on=<view>` draws a view under every mood,
+and `se-client --cvars="r_quality 10; r_skies_pick sunset"` a map in the game under one.

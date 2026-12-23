@@ -30,6 +30,7 @@ namespace gn = ge::gen3;
 constexpr std::string_view kMaterialFile = "scripts/ui_wolf.shader";
 constexpr std::string_view kListLetters = "gfx/2d/bigchars";
 constexpr std::string_view kPointer = "ui/assets/3_cursor3";
+const std::string kMapPictures = "levelshots/", kNoMapPicture = "unknownmap";
 constexpr float kPointerSize = 32;
 constexpr int32_t kNormalPoints = 16, kSmallPoints = 12, kBigPoints = 24;
 // Where the player page's figure stands: right of the rows, inside the window.
@@ -114,6 +115,23 @@ void draw(const void* art, ui::DrawList& list, const ui::Menu& menu, const OwnLo
   for (const ui::Rect& r : page.items) hits->push_back(r.w > 0 ? field.place(r) : ui::Rect{});
 }
 
+void servers(const void* art, ui::DrawList& list, ServersPage& page, const OwnLookFrame& frame) {
+  const auto& look = *static_cast<const RtcwLookArt*>(art);
+  RtcwServersLook laid = rtcw_look_servers(page, look.fonts, frame);
+  const gn::ScreenField field = field_of(frame);
+  look.book.seconds = frame.t;
+  gn::draw_menu_pieces(list, look.book, look.fonts, laid.pieces, field);
+  const gn::NamedPicture* shot =
+      laid.map.empty() ? nullptr : gn::named_picture(look.book, kMapPictures + laid.map);
+  if (shot == nullptr) shot = gn::named_picture(look.book, kMapPictures + kNoMapPicture);
+  if (shot != nullptr)
+    gn::draw_named_picture(list, look.book, *shot, field.place(laid.map_at), 0, 0, 1, 1,
+                           {1, 1, 1, 1});
+  for (ui::Rect& r : laid.rows) r = field.place(r);
+  for (ServersButton& b : laid.buttons) b.box = field.place(b.box);
+  page.set_boxes(std::move(laid.rows), std::move(laid.buttons));
+}
+
 ui::Rect figure(const OwnLookFrame& frame) { return field_of(frame).place(kFigure); }
 
 const ClassicArt* lists(const void* art) {
@@ -153,8 +171,12 @@ std::shared_ptr<const RtcwLookArt> load_rtcw_look(const FindFile& find) {
 }
 
 const OwnLook& rtcw_look() {
-  static const OwnLook look{
-      .load = load, .draw = draw, .figure = figure, .lists = lists, .pointer = pointer};
+  static const OwnLook look{.load = load,
+                            .draw = draw,
+                            .figure = figure,
+                            .lists = lists,
+                            .servers = servers,
+                            .pointer = pointer};
   return look;
 }
 
