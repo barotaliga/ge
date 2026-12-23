@@ -12,14 +12,14 @@
 
 namespace ge::brush {
 
-struct {
+struct SkyRow {
   std::string_view map;        // the map's file's name, no folder and no extension, in lower case
   std::string_view mood;       // the sky's (brush/app/sky_moods.hpp's `mood_named`)
   std::string_view land = {};  // the far land round the map (r_farland's words); empty: the mood's
 };
 
 // The row of `map` in `rows`; one of empty words when it has none.
-constexpr row_for(std::span<const SkyRow> rows, std::string_view map) {
+constexpr SkyRow row_for(std::span<const SkyRow> rows, std::string_view map) {
   for (const SkyRow& r : rows)
     if (r.map == map) return r;
   return {};
