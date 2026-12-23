@@ -99,10 +99,12 @@ void dress_extras(WorldExtras& x, const ge::render::FrameView& view,
 void dress_switches(const ge::classic::Switches& on, ge::brush::app::Options& options);
 // After the BSP renderer is prepared: each pass's upload (hidden by its switch or by the classic
 // look); `uniforms` the frame's own block as filled for this frame (the water's mirror is its
-// camera turned over).
+// camera turned over), `movers` the brush models where they stand (they hold the lava's smoke under
+// them).
 void prepare_extras(ge::gpu::Device& device, WorldExtras& x, ge::brush::app::BspDraw& bsp,
                     const ge::render::FrameView& view, const ge::brush::app::Options& options,
-                    const ge::render::FrameUniforms& uniforms);
+                    const ge::render::FrameUniforms& uniforms,
+                    std::span<const ge::brush::app::Mover> movers);
 // The room's cube (render/room_probe.hpp) the water falls back to off its mirror; nullptr none.
 void set_extras_probe(ge::gpu::Device& device, WorldExtras& x, const wgpu::TextureView* cube);
 // Before prepare_extras: the players wading in lava or slime this frame (`models`' players and
@@ -179,6 +181,8 @@ inline constexpr double kUnderReach = 3;
 inline constexpr double kUnderClear = 0.35;
 // The shortest ripple a pool keeps, m (water/wake.hpp's Wakes::shortest): a few centimetres.
 inline constexpr double kRippleShortestM = 0.04;
+// Nothing see-through or liquid is on the screen: no face of `over` (null: none), no water.
+bool nothing_between(const WorldExtras& x, const ge::brush::app::BspDraw* over);
 // After the world's veil: the water's views of the map, the flames, `over`'s see-through faces
 // (brush/app/bsp_draw.hpp's encode_bsp_over; null: none), the water and the liquids. The
 // see-through faces after the flames, as the engine's water is: a flame behind a teleporter's face

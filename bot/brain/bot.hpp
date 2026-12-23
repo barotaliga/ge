@@ -295,6 +295,10 @@ struct Bot {
   BotStats stats;
 };
 
+// How far the arm's arc (`Bot::handarc`) carries the pitch over a turn of `dyaw` degrees in `dt` s;
+// the sum the caller keeps in `arc_pitch` stays within reach of the hand, which puts it right.
+float hand_arc(Bot& b, float dyaw, double dt);
+
 // A bot over `g` with the pilot's `hands` and the aim of `skill`, at `hz` commands a second, its
 // hands' wander off `seed`. Goals go in `b.pilot.goals`, as for a PilotBot.
 void bot_init(Bot& b, const NavGraph& g, const PilotSettings& set, PilotHands hands, AimSkill skill,

@@ -396,18 +396,19 @@ bool Screenshots::write(uint32_t width, uint32_t height, std::span<const uint8_t
     grab_wanted_ = file_asked_ = silent_ = false;
     asked_quality_ = 0;
   }
-  if (static_cast<int>(jobs_.size()) >= kMaxQueued) {
-    lines_.push_back("screenshot: " + std::to_string(jobs_.size()) +
-                     " still being written, so this one was not taken; next: press the key again "
-                     "in a moment");
-    if (k.grab) grab_out_ = false;  // the grab is lost: the next one may be asked
-    return false;
-  }
+  // Before the queue's length, so a bad frame is always told as the bug it is, however busy.
   if (rgba.size() != static_cast<size_t>(width) * height * 4 || width == 0 || height == 0) {
     if (k.grab) grab_out_ = false;
     lines_.push_back("screenshot: the frame came back as " + std::to_string(rgba.size()) +
                      " bytes, not " + std::to_string(width) + "x" + std::to_string(height) +
                      " RGBA; this is a bug in the game's copy of its frame");
+    return false;
+  }
+  if (static_cast<int>(jobs_.size()) >= kMaxQueued) {
+    lines_.push_back("screenshot: " + std::to_string(jobs_.size()) +
+                     " still being written, so this one was not taken; next: press the key again "
+                     "in a moment");
+    if (k.grab) grab_out_ = false;  // the grab is lost: the next one may be asked
     return false;
   }
   if (k.grab) {

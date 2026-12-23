@@ -1251,6 +1251,22 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
     health.
   - A weapon with none of ours stays the game's own, with its ammunition: one of ours never stands
     for two.
+- **A game whose numbers stay in its module** (`cr_items rtcw` in Quake and QuakeWorld, M77k): Return to
+  Castle Wolfenstein's rules are under version 3 of the licence, so no shared table holds its numbers.
+  Its module hands them over at run time as plain records (`GameModule::lends_things`,
+  `classic/lent_things.hpp`: arms, ammunition, armour, health), and `profiles/lent_remix.hpp` says which
+  of the played game's places each one takes, by name, and makes the arsenal. A name the module doesn't
+  lend leaves the played game's own thing there, and a module that lends nothing leaves the whole game as
+  it is. The rows are fired as they stand (`arsenal_by_row 1`), so the pace, the damage, the spread and the
+  amounts are the lender's; there are no magazines and no reloading, as in Quake.
+  - By slot: the knife, the Luger, the MP40, the FG42, the Venom, the grenade, the Panzerfaust and the Tesla
+    gun. The shells become 9 mm rounds, the nails 7.92 mm, the rockets grenades, the cells stay cells.
+    `kArcSlotTakes` names what the lightning gun's place takes, in one word: `flamethrower` fits it too.
+  - A row that fires `flame` throws the shooter module's fire (`genres/shooter/flame_stream.hpp`) in
+    Quake's rules (`q1/server/rules_common_flame.cpp`), and the window throws and draws the same fire
+    (`client/thrown_fire.hpp`). Quake itself has no flamethrower and no setting for one.
+  - Its view models (`.mdc`) are hands with the gun and its moving pieces on their tags, one frame at rest
+    and the shot's frames told by the `weapon.cfg` beside them (`classic/held_parts.hpp`).
 - **Another game's items** (`cr_items`: empty the played game's, `q1` Quake's, `q2`
   Quake II's): a game's own maps played with the other game's items, and the HUD that shows them is
   that game's (M18u4). The played game's rules keep their numbers and the map its class names;

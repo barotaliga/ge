@@ -110,7 +110,8 @@ bool ride_column(const NavGraph& g, const NavMover& m, size_t rest, float& x, fl
 
 void nav_merge_pockets(const MoveWorld& world, int32_t cols, int32_t rows,
                        const std::vector<std::pair<size_t, Vec3f>>& pockets,
-                       std::vector<std::vector<Vec3f>>& col_floors) {
+                       std::vector<std::vector<Vec3f>>& col_floors, float chain) {
+  std::vector<std::vector<Vec3f>> laid(chain > 0 ? col_floors.size() : 0);  // the pockets kept
   auto col_of = [&](int32_t i, int32_t j) {
     return static_cast<size_t>(i) * static_cast<size_t>(rows) + static_cast<size_t>(j);
   };
@@ -122,12 +123,20 @@ void nav_merge_pockets(const MoveWorld& world, int32_t cols, int32_t rows,
       for (int32_t dj = -1; dj <= 1 && !known; dj++) {
         const int32_t ni = ci + di, nj = cj + dj;
         if (ni < 0 || nj < 0 || ni >= cols || nj >= rows) continue;
-        for (const Vec3f f : col_floors[col_of(ni, nj)])
-          known = known || (std::fabs(f.z - p.z) < 8 && open_between(world, f, p));
+        for (const Vec3f f : col_floors[col_of(ni, nj)]) {
+          if (known || std::fabs(f.z - p.z) >= 8) continue;
+          const float dx = f.x - p.x, dy = f.y - p.y;
+          if (chain > 0 && dx * dx + dy * dy > chain * chain &&
+              std::ranges::any_of(laid[col_of(ni, nj)],
+                                  [&](Vec3f q) { return q.x == f.x && q.y == f.y && q.z == f.z; }))
+            continue;
+          known = open_between(world, f, p);
+        }
       }
     if (known) continue;
     std::vector<Vec3f>& at = col_floors[c];
     at.push_back(p);
+    if (chain > 0) laid[c].push_back(p);
     std::sort(at.begin(), at.end(), [](Vec3f a, Vec3f b) { return a.z > b.z; });
   }
 }

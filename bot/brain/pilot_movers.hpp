@@ -107,6 +107,8 @@ void board_the_nearer(Pilot& p, const PilotSense& s);
 // Whether the link a -> b's mover keeps the pilot at its start now.
 // Where moving platform `rest` (the nav's) stands now, `now` its box as the player sees it.
 Vec3f platform_at(const NavMover& rest, const NavMover& now);
+// Whether a rider's run at `spot`, `d` across from him, takes him there with the keys let go.
+bool coasts_to(const PilotSense& s, Vec3f spot, float d);
 // Whether there is floor under him, a step up or down at most, all along `go` from where he is.
 bool floor_all_along(const PilotSense& s, Vec3f go);
 // Whether a moving platform goes straight up or down between two stops (more than a step): if so,
@@ -136,6 +138,15 @@ bool under_raised(const Pilot& p, const PilotSense& s, int32_t m);
 bool on_car_floor(const PilotSense& s, int32_t m);
 // The node a plan starts from: the nearest, or the nearest off a ridden mover he is under.
 int32_t plan_from(const Pilot& p, const PilotSense& s);
+// Its first half: afloat under a floor too high to step on to (`from`), the nearest water node he
+// can swim straight to; `from` itself otherwise.
+int32_t from_the_water(const Pilot& p, const PilotSense& s, int32_t from);
+
+// Waiting at the foot of a raised lift (`m`) with another player under it: he stands in that one's
+// way out, and the lift turns back up off him each time it comes down. The keys step him back from
+// it (`w`, the view kept), or to a side with a wall behind him. False when no one is under it or he
+// stands clear already.
+bool let_out(const Pilot& p, const PilotSense& s, int32_t m, Want& w);
 // Standing at `at` beside a shut door, nearest to a node in its doorway: the node on his own side
 // of it to start from, not one every way off which is through the door (e2m3's trap: he stood
 // before it for minutes with no way anywhere). `cut`: links no plan takes just now, shut the same

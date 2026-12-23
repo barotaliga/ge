@@ -433,7 +433,7 @@ fn haze(colour: vec3f, uv: vec2f, dist_m: f32) -> vec3f {
 // fog in an area (render/fog.hpp): the froxel volume's column at screen `uv` (`area_fog`). With
 // neither (`frame.flat_fog[0].w` and `frame.fog.x` 0) the colour is returned as it came.
 fn local_fog(colour: vec3f, uv: vec2f, dist_m: f32) -> vec3f {
-  return area_fog(flat_fog(colour, dist_m), uv, dist_m);
+  return area_fog(flat_fog_at(colour, uv, dist_m), uv, dist_m);
 }
 
 fn area_fog(colour: vec3f, uv: vec2f, dist_m: f32) -> vec3f {
@@ -447,23 +447,46 @@ fn area_fog(colour: vec3f, uv: vec2f, dist_m: f32) -> vec3f {
 // THE FLAT FOG (render/view.hpp's `FlatFog`): a colour at `dist_m` (1e30 and more: the sky, which
 // takes the fog's share over the sky) mixed toward the fog's colour by alpha x (1 - e^-(t^2)),
 // t = max(density x d - bias, 0).
-fn flat_fog(colour: vec3f, dist_m: f32) -> vec3f {
+fn flat_fog_at(colour: vec3f, uv: vec2f, dist_m: f32) -> vec3f {
   if (frame.flat_fog[0].w <= 0.0) {
     return colour;
   }
-  return mix(colour, flat_fog_colour(dist_m), flat_fog_share(dist_m));
+  let f = flat_fog_seen(uv, dist_m);
+  return mix(colour, f.rgb, f.a);
 }
 
-// The fog's own colour at `dist_m`: at the scene's white; on the sky (1e29 and more) divided by the
-// lift its sky faces put on it after (`sky_lift`), so the fog over a lifted night sky comes out as
-// the fog's colour and not lifted with the sky behind it (a purple fog clipped to flat pink).
-fn flat_fog_colour(dist_m: f32) -> vec3f {
-  return frame.flat_fog[0].rgb * white_luminance() / select(1.0, sky_lift(), dist_m >= 1e29);
+// The same where there is no place on the screen to read a living fog at: a vertex's.
+fn flat_fog(colour: vec3f, dist_m: f32) -> vec3f {
+  return mix(colour, frame.flat_fog[0].rgb * white_luminance(), flat_fog_share(dist_m, 1.0));
 }
 
-fn flat_fog_share(dist_m: f32) -> f32 {
+// The fog's share of what is seen `dist_m` off, in fog `thick` times as thick as its mean.
+fn flat_fog_share(dist_m: f32, thick: f32) -> f32 {
   let t = max(frame.flat_fog[0].w * min(dist_m, 1e6) - frame.flat_fog[1].z, 0.0);
-  return select(frame.flat_fog[1].y * (1.0 - exp(-t * t)), frame.flat_fog[1].x, dist_m >= 1e29);
+  return frame.flat_fog[1].y * (1.0 - exp(-t * t * thick));
+}
+
+// The fog out to `dist_m`: its colour, and its share of what is seen (a). The colour is the scene's
+// white times its own; on the sky (1e29 and more) divided by the lift its sky faces put on it after
+// (`sky_lift`), so the fog over a lifted night sky comes out as the fog's colour and not lifted with
+// the sky behind it (a purple fog clipped to flat pink). A living fog (render/living_fog.hpp) has
+// both along the pixel's ray in its slices of the volume, the sky's in the last: its light, and how
+// much thicker than its mean it is.
+fn flat_fog_seen(uv: vec2f, dist_m: f32) -> vec4f {
+  let far = dist_m >= 1e29;
+  var v = vec4f(frame.flat_fog[0].rgb * white_luminance(), 1.0);
+  if (far) {
+    v = vec4f(v.rgb / sky_lift(), frame.flat_fog[1].x);
+  }
+  if (frame.fog.w > 0.0) {
+    let n = 1.0 / frame.fog.z;  // the volume's slices
+    let s = max(sqrt(dist_m * frame.fog.w), 1.0) + frame.fog.y - 0.5;
+    v = fog_slice(uv, min(s, select(n - 1.5, n, far)));
+  }
+  if (!far) {
+    v.a = flat_fog_share(dist_m, v.a);
+  }
+  return v;
 }
 
 // The same over a premultiplied colour (a cloud's light and cover blended over the sky): the
@@ -471,8 +494,8 @@ fn flat_fog_share(dist_m: f32) -> f32 {
 fn local_fog_over(c: vec4f, uv: vec2f, dist_m: f32) -> vec4f {
   var g = c;
   if (frame.flat_fog[0].w > 0.0) {
-    g = vec4f(mix(c.rgb, flat_fog_colour(dist_m) * c.a, flat_fog_share(dist_m)),
-              c.a);
+    let f = flat_fog_seen(uv, dist_m);
+    g = vec4f(mix(c.rgb, f.rgb * c.a, f.a), c.a);
   }
   if (frame.fog.x <= 0.0) {
     return g;
@@ -484,12 +507,15 @@ fn local_fog_over(c: vec4f, uv: vec2f, dist_m: f32) -> vec4f {
 // The volume's column at `uv` out to `dist_m`: the in-scatter (rgb) and the transmittance (a).
 // Nearer than the first slice's far edge, from no fog to the first slice's.
 fn fog_column(uv: vec2f, dist_m: f32) -> vec4f {
-  let n = frame.fog.y;
-  let s = sqrt(clamp(dist_m / frame.fog.x, 0.0, 1.0));
-  let w = max(s - 0.5 / n, 0.5 / n);
-  let v = textureSampleLevel(fog_volume, linear_clamp, vec3f(uv, w), 0.0);
-  let k = clamp(s * n, 0.0, 1.0);
+  let s = sqrt(clamp(dist_m / frame.fog.x, 0.0, 1.0)) * frame.fog.y;
+  let v = fog_slice(uv, max(s - 0.5, 0.5));
+  let k = min(s, 1.0);
   return vec4f(v.rgb * k, mix(1.0, v.a, k));
+}
+
+// The volume at screen `uv`, `slice` slices in.
+fn fog_slice(uv: vec2f, slice: f32) -> vec4f {
+  return textureSampleLevel(fog_volume, linear_clamp, vec3f(uv, slice * frame.fog.z), 0.0);
 }
 
 // The haze without the reach's mist: the air and the weather alone (the cloud's, which is the

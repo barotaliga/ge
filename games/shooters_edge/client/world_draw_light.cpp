@@ -5,10 +5,12 @@
 // lamp near: so the living light is read once a place and kept.
 //
 // ge:summary The room's light at a point for smoke, trails and gas, living or off the lightmaps
-// ge:keywords light_at gas_light_at as_faces_lit lit_living living_light_at smoke-light black-smoke
+// ge:keywords light_at gas_light_at flashes_in_view as_faces_lit lit_living living_light_at
+// ge:keywords smoke-light black-smoke
 // ge:skill render shooter
 // ge:test tests/shooters_edge_living_test.cpp
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include "brush/light_probe.hpp"
@@ -32,6 +34,15 @@ constexpr size_t kLitCells = 1024;
 constexpr int kAirReads = 1;  // places in the air read a frame, where a neighbour's will do
 constexpr float kSkyStepU = 32;
 constexpr int kSkySteps = 128;  // 4096 units up
+// A cloud of smoke stands in its own shade: the living light is what a face alone there would
+// catch, and pale smoke at all of it stood out white against the walls it drifts past.
+constexpr float kCloudShare = 0.45f;
+constexpr double kBallShare = 0.5;  // of a face's light, what a ball of smoke takes from one side
+constexpr double kGasCoreM = 0.6;   // no nearer: a flash inside a trail lit it to white
+constexpr double kCloudM = 2.4, kOwnM = 1;  // a blast's cloud through; its own fire is this near
+// So long after a blast a light where it stood is its own, and from then on another shot's: eased,
+// or the cloud caught what is left of its own light in one frame.
+constexpr double kOwnFireS = 0.25, kOthersS = 0.8;
 
 }  // namespace
 
@@ -98,13 +109,19 @@ gr::BlastLight open_light(WorldDraw& f, const double e[3]) {
 }  // namespace
 
 gr::BlastLight light_at(WorldDraw& f, const double e[3]) {
-  // A cloud of smoke stands in its own shade: the living light is what a face alone there would
-  // catch, and pale smoke at all of it stood out white against the walls it drifts past.
-  constexpr float kCloudShare = 0.45f;
   gr::BlastLight l = open_light(f, e);
   if (lit_living(f))
     for (auto& c : l.lit) c *= kCloudShare;
   return l;
+}
+
+void flashes_on_smoke(const WorldDraw& f, const double e[3], double age_s, gr::BlastLight& light) {
+  if (!lit_living(f)) return;
+  const double t = std::clamp((age_s - kOwnFireS) / (kOthersS - kOwnFireS), 0.0, 1.0);
+  float lit[3] = {0, 0, 0};
+  guests_on_smoke(*f.bsp.living, f.models.in_living.guests.lights, e, kCloudM, kOwnM,
+                  t * t * (3 - 2 * t), lit);
+  for (int k = 0; k < 3; ++k) light.lit[k] += kCloudShare * lit[k];
 }
 
 void as_faces_lit(const WorldDraw& f, const float albedo[3], float light[3]) {
@@ -112,13 +129,46 @@ void as_faces_lit(const WorldDraw& f, const float albedo[3], float light[3]) {
   ba::face_light(f.bsp.options, albedo, e, light);
 }
 
-void gas_light_at(WorldDraw& f, const double e[3], float light[3]) {
+void ash_light_at(WorldDraw& f, const double e[3], float light[3]) {
   constexpr float kGasShare = 0.6f;  // lit from one side and seen from any: its mean over a ball
   constexpr float kGrey[3] = {0.5f, 0.5f, 0.5f};
   const gr::BlastLight l = open_light(f, e);
   for (int k = 0; k < 3; ++k) light[k] = l.lit[k];
   if (!lit_living(f)) as_faces_lit(f, kGrey, light);
   for (int k = 0; k < 3; ++k) light[k] = kGasShare * std::max(light[k], f.open_sky * float(l.sky));
+}
+
+void gas_light_at(WorldDraw& f, const double e[3], float light[3]) {
+  ash_light_at(f, e, light);
+  if (lit_living(f))
+    for (int k = 0; k < 3; ++k) light[k] *= kCloudShare;
+}
+
+void flashes_in_view(const WorldDraw& f, gr::FrameView& view) {
+  view.gas = {};
+  if (!lit_living(f)) return;
+  // The strongest at the eye, where a cloud fills most of the picture.
+  std::array<std::pair<double, gr::GasLight>, gr::kGasLights> best;
+  int count = 0;
+  for (const ge::bake::Light& g : f.models.in_living.guests.lights) {
+    gr::GasLight l;
+    double far = 0;
+    for (int k = 0; k < 3; ++k) {
+      l.at[k] = g.pos[k];
+      l.colour[k] = double{kCloudShare} * kBallShare * g.colour[k];
+      far += (g.pos[k] - view.eye[k]) * (g.pos[k] - view.eye[k]);
+    }
+    l.core_m = std::max(double{g.core}, kGasCoreM);
+    l.reach_m = g.reach;
+    const double most = gr::gas_light_at(l, std::sqrt(far));
+    if (most <= 0 && std::max({l.colour[0], l.colour[1], l.colour[2]}) <= 0) continue;
+    int at = count < gr::kGasLights ? count++ : gr::kGasLights;
+    for (; at > 0 && best[size_t(at - 1)].first < most; --at)
+      if (at < gr::kGasLights) best[size_t(at)] = best[size_t(at - 1)];
+    if (at < gr::kGasLights) best[size_t(at)] = {most, l};
+  }
+  view.gas.count = count;
+  for (int i = 0; i < count; ++i) view.gas.light[i] = best[size_t(i)].second;
 }
 
 }  // namespace shooters_edge::client::detail::world_draw

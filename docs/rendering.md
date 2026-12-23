@@ -301,6 +301,9 @@ The order, with what each stage is for:
    it; `brush/app/bsp_views.hpp`) encodes it before these and hands it in (`WaterViews`). A classic
    map's room round the eye (`bsp.probe`, § The scene in a mirror) is drawn before the opaque
    map, which reads it.
+   A lava's own air (`render/lava_air.hpp`, `docs/liquids.md` § The air over a lava): the melt's map after
+   the lake's step (`lava.maps`), the smoke marched a ray a block of pixels into a coarse target
+   (`lava.air`), then laid on the picture and its embers drawn at the end of `liquid`.
 8. **Transparent:** particles and glows, softened against the depth buffer.
 9. **Temporal resolve:** anti-aliasing and upscaling to the output size (§ Anti-aliasing).
 10. **Post:** one compute pass for exposure, bloom, the colour grade, tone mapping, dither
@@ -2176,7 +2179,7 @@ under a map's largest sky ceiling (`--farland=off` is the before).
 
 The sky's haze is the air's, the same over the whole map; the weather's fog closes everything at
 one visual range. **Fog in an area** is the third kind: a mist lying in a wood, the dust of a
-hall, the glowing haze over a pool of lava, placed by the game where it is (`render/fog.hpp`,
+hall, the haze over a pool of slime, placed by the game where it is (`render/fog.hpp`,
 M38a). The froxels reach a few hundred metres; the sea of fog in the valleys seen from a peak is
 the next section's.
 
@@ -2297,7 +2300,47 @@ distance, so it takes a fixed share (`sky`). It is read in `frame.wgsl`'s `local
 `local_fog_over`, for a premultiplied colour), before the fog in an area, so every material that
 calls `haze` fades alike; an additive glow, drawn as `haze(c) - haze(0)`, fades to black. The
 distance is the eye's to the point, not the depth along the view, so the fog does not slide as the
-view turns. With `density` 0 nothing reads it: the bits are the ones drawn without it.
+view turns. With `density` 0 nothing reads it: the bits are the ones drawn without it. `thick` (1)
+multiplies the density: 2 closes the fog at half the distance.
+
+### The living fog
+
+One colour is wrong nearly everywhere: grey in a dark hall, dark over a pool of lava, the same
+toward the sunset and away from it. **The living fog** (M138, `render/living_fog.hpp`,
+`FlatFog::live`) keeps how much of a surface is hidden to the bit of that law and changes what
+hides it: the light that lies in the air before it.
+
+- **The air of a map** (`relight/air.hpp`, `build_air`): once, after the living light's field, a grid of
+  1.6 m cells over the world. Each cell names the six lamps that matter there and the share of the
+  cell each one reaches (shadow rays), the light its walls send back, how much of the round is sky
+  and from where, and how far off its walls are, so a froxel by a wall never reads the room
+  behind it. 0.4 to 1.6 MB and 1 to 2 s for a classic map on four cores in a debug build. A lamp
+  hung far from every face is there to light a room and has nothing to see, so its near limit is
+  widened and no ball of light hangs in the fog.
+- **`airfog.sky`** (compute): the sky as drawn, clouds and all, read in 256 directions into two
+  lobes, 24 texels a side: a narrow one, so fog under a sunset is gold toward it, and a wide one.
+- **`airfog.guests`** (compute): which cells the moving lamps (rockets, flashes) see, by rays, only in the
+  cells they reach.
+- **`airfog.light`** (compute): 96 x 54 froxels, the slices growing with the distance. Each takes the
+  sky by how open its place is, the room's light, and every named lamp with a forward lobe, so a
+  lamp glows more when looked toward. One froxel in four is worked out a frame, one of each
+  square of four, the others carry what they had: a third of the cost, where picking them one by
+  one saved nothing (the lanes of a group all wait for the busy one). A lamp that flickers takes
+  the room's light in the fog with it. The guests' light is never carried over: a blast's glow
+  goes when the blast does.
+- **The gather** (same pass): along each column the mean light before each slice, weighted by the law, and
+  how much thicker than its mean the fog is (its banks: a slow drifting noise, `banks`, `bank_m`,
+  `drift`). A material reads those two at its own distance and works the law out itself, so no
+  slice shows. One slice more is the sky's: a ray that has been under the sky and then
+  crosses rock has left by the sky, and from there on it takes the sky's light, not that of the
+  rooms it passes over. The fog lies thick on the horizon and thin overhead.
+- **The read**: `flat_fog_seen` in `frame.wgsl`, one sample of the volume the fog in areas already
+  has (binding 11), so no material gained a texture. With `live` 0 nothing is dispatched.
+
+`tint` (0.6) is the share of the light the fog gives back: a white mist outshines a classic map's
+dark walls. The `living-fog` lab draws one place with one colour, living, twice as thick and with a
+rocket in it; `--frames=12` times its passes. At 32 slices in the GPU-less container the fog is
+35 ms beside a wall pass of 71 ms at 640 x 360; it does not grow with the picture.
 
 ## Fog from the air
 
@@ -2475,8 +2518,10 @@ is refused.
 A frame is made only where it pays, which `loop::MadeFrames` (`loop/made_frames.hpp`) decides from
 the rates the player gets: the shown rate must pass the game's own by a quarter, and the display's
 refresh bounds it, so a game that draws 100 frames a second alone at 120 Hz is left alone. It
-reads the rate alone over whole seconds, past the slow frames that follow a change, counts what was
-shown once it makes frames, stops where that falls short, and waits longer before each new try.
+reads the rate alone over whole seconds, past the slow frames that follow a change, and starts only
+after five such seconds in a row, so a turn or a load does not start it. Once it makes frames it
+counts what was shown, stops where that falls short, looks at the rate alone again soon after a
+start, and waits longer before each new try.
 `take_line` is its log line (shown, drawn and made a second, the display's refresh, the rate
 alone); `always` makes them wherever they can be shown, for pictures and for comparing makers.
 
@@ -3052,14 +3097,16 @@ in there.
 A classic map's own areas of fog (M38g, `kits/brush/app/bsp_fog.hpp`) are read when it loads
 into the engine's `FogVolume`s (§ Fog in an area): a `fog_volume` entity, a brush entity (its
 model's box) or a point one (`origin` and `size`), with keys for the density, the albedo, the glow,
-the falloff, the edge, the phase, the noise, the wind and the flicker; and over every pool of lava
-a glowing haze thickest at the melt, rising on its heat and flickering, and over every pool of
-slime a faint green one. Each volume's share of the open sky (`FogVolume::sky`, rays straight up
+the falloff, the edge, the phase, the noise, the wind and the flicker; and over every pool of slime
+a faint green haze. Lava is in no volume: its smoke is marched over its own pool
+(`render/lava_air.hpp`), and `bsp_pool_air.hpp` gives it how high it may stand, a cell at a time:
+the room over each spot of the melt, under the floors, the grates and this frame's doors and bridges
+(`air_tops`, `lid_lava_air`). Each volume's share of the open sky (`FogVolume::sky`, rays straight up
 from its floor through the map's faces) scales the sky's light and the ground's in it, so a closed
 hall's dust is lit only by the sun through its windows: the fog's casters are the v2 renderer's
 own sun map, handed over as an `OrthoShadow` (`render/shadows.hpp`) through `BspFogShadow`, and
 `bsp.wgsl` sees every face but the sky's through `local_fog`. Lab `gpu-bsp-fog` draws the fog
-fixture (the weather fixture's hall filled with dust by a `fog_volume` entity, and a pit of lava in
+fixture (the weather fixture's hall filled with dust by a `fog_volume` entity, and a pit of slime in
 its store, and a pond in its yard steaming under an evening's air, § Fog from the air) with its
 fog and without, and a pack's maps with `--pak`.
 
@@ -3574,6 +3621,18 @@ nothing a frame. The great ball's (`round.great`) is a molten pool as wide as a 
 A new pool lies over the one under it, so a gun held on one spot never adds its heat up to white, and
 a round's own light is out before its heat shows.
 
+**A saw's blade** (`round.saw`, `StrikeRound::cut_m`) is held, not thrown. The game sends a strike every
+0.1 s while the teeth touch, with `dir` the way they travel along the surface. All it throws goes that
+way in the blade's own plane, and each piece leaves at its own moment of the tenth of a second
+(`kSawBeat`), so the strikes run into one steady stream: 58 long sparks a strike off metal, a few of
+them bursting on the way, skipping off the floor; dust, crumbs and chips off stone; slivers and sawdust
+and no spark off wood. The mark is a straight cut 20 cm long, laid over what is there: a pale groove in
+stone with its dust along it, a pale kerf in wood, bright scored steel in metal, hot while it is cut. A
+strike whose blade still stands in the last cut (`strike_same_cut`) leaves none of its own: `add_strike`
+keeps that cut hot and deepens it, so a blade held on one spot makes one cut that never flickers or adds
+up, and one drawn along leaves a cut every few centimetres. The game adds the stream's light: a warm
+lamp a hand's breadth off the contact.
+
 **Under water** (`Strike::wet`) nothing sparks or glows: silt instead of powder, chips that sink,
 a few bubbles.
 
@@ -3616,7 +3675,8 @@ the body has landed (`gone_s`, `glob_after_s`).
 **Splats** (`splat.hpp`, `splats.wgsl`) are the landings, each one record in a ring (`event_ring.hpp`)
 aged by the clock. The film lies on whatever the depth behind it holds, so it wraps an edge: a middle,
 thirteen fingers drawn thin on their way to the bead that pulled each out, and beads torn loose past
-them, all flung the way it came. It is a height, so its round wet edge catches the lamp. On a wall
+them, all flung the way it came. It is a height, so its round wet edge catches the lamp, and its
+skin is creased, so the lamp's glint comes in spots and never whitens a side of it. On a wall
 drops run down from it and slow; acid froths, fumes and eats a pit that is there when it has dried;
 lava skins over and its cracks go out; the dark stuff turns about its middle and draws itself in to
 nothing; blood dries to a stain. Up to 22 drops and five puffs fly from it. `on_body` throws only
@@ -3643,7 +3703,7 @@ Each part is one draw in a pass that is not opened when nothing of it lives. The
 ## Strands
 
 What a moving thing leaves in the air (M132): `engine/render/strand.hpp` holds the looks (rocket,
-grenade, plasma, bolt, nail, pellet, rail, ember, wisp, venom, void, fire) and `engine/render/strands.hpp` lays and
+grenade, plasma, bolt, nail, pellet, rail, ember, wisp, venom, void, fire, fuse) and `engine/render/strands.hpp` lays and
 draws them. A trail made of puffs shows its puffs. A strand is a line of nodes with the gas between
 them as one thing.
 
@@ -3677,6 +3737,10 @@ vertex stage, so a frame without a flash pays nothing. No shadow is looked up: t
 light with a wall between it and the smoke, and ranks more than eight by `gas_light_at`. Only
 `prepare_particles`'s view overload hands them to the pool. An explosion's own ball is lit by its
 `BlastLight::lit`, which a game may set anew every frame.
+
+**A burning fuse** (`strand.fuse`) also spits sparks from the thing itself (`StrandLook::fizz`): a dozen
+streaks born again and again out of the clock, one small draw a fuse, nothing written. It leaves a node
+every `rest_s` even where the thing lies still, so a bomb at rest smokes on.
 
 **Under water** the smoke is a short white boil and each node lets a few bubbles go, one ball each.
 

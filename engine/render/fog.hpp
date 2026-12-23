@@ -122,7 +122,12 @@ struct FogSettings {
   uint32_t width = 160, height = 90, slices = 64;  // the froxels
   double range = 160;                              // m: the last slice's far edge
   double history = 0.9;                            // the last frame's share of a froxel's light
+  uint32_t air_slices = 0;  // slices kept behind these for the living fog (living_fog.hpp)
 };
+// The volume's slices, the living fog's and its sky's with them.
+constexpr uint32_t fog_depth(const FogSettings& s) {
+  return s.slices + (s.air_slices > 0 ? s.air_slices + 1 : 0);
+}
 
 struct Fog {
   FogSettings settings;
@@ -171,7 +176,8 @@ void encode_fog(Fog& fog, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                 wgpu::CommandEncoder& encoder, const FrameGroup& frame);
 
 // Labs and tests (blocks): the integrated volume's column through froxel (x, y), front to back:
-// four floats a slice (the in-scatter rgb, the transmittance).
+// four floats a slice (the in-scatter rgb, the transmittance; the living fog's: its light, and how
+// much thicker than its mean it is, the sky's share in the last).
 std::vector<float> read_fog_column(gpu::Device& device, const Fog& fog, uint32_t x, uint32_t y);
 
 // The lamp a glowing volume lights its surroundings with (render/lights.hpp), at its heart:

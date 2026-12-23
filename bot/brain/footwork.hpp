@@ -23,6 +23,7 @@
 //
 // ge:summary A fighter's footwork past its route: the dodge, the landing, the side key's change
 // ge:keywords footwork dodge side-step landing swim-exit fighter_dodge fighter_landing
+// ge:keywords rise_to flooded-pit float-out risen-water
 // ge:keywords fighter_keys key-change socd snap-tap perfect-strafe strafe-change press closing-in
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_footwork_test.cpp
@@ -49,6 +50,11 @@ bool back_off_keys(const ge::shooter::Server& sv, ge::shooter::Vec3f at, float y
 // reached or timed out), the axes set straight at the exit node; reaching it ends the landing.
 bool fighter_landing(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
                      sh::MoveCmd& cmd);
+
+// Swimming in a pit no link climbs out of, with the water risen (base3's shaft, flooded by the
+// button at its foot): the node nearest `at` it has not reached that the water floats it to, up the
+// open water to the node's height and across to it; -1 none.
+int32_t rise_to(const Fighter& f, const ge::shooterbots::BotView& s, int me, sh::Vec3f at);
 
 // The side key's change on the finished `cmd`: a turn of the side key round held off 1 to 3
 // commands (no side key) unless this one is clean; nothing on a proven jump.
