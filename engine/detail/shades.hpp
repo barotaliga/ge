@@ -25,7 +25,7 @@
 // ge:summary Soft shades under moving bodies: by height and distance, laid over steps, a budget
 // ge:keywords detail shade shadow blob blob-shadow contact-shadow feet foot trunk ground stairs
 // ge:keywords height distance crossfade budget lay_shades shade_strength figure_shades shade_mask
-// ge:keywords receivers_world ShadeWorld
+// ge:keywords receivers_world
 // ge:skill detail
 // ge:test tests/detail_shades_test.cpp
 #pragma once

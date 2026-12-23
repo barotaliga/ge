@@ -17,7 +17,7 @@
 //
 // ge:summary Rings round a wader on a flat liquid: one that stays with it, and rings left behind
 // ge:keywords detail wade wader wading ripple ripples ring rings water liquid surface feet swell
-// ge:keywords step_wading wade_quads ring_mask WadeWater
+// ge:keywords step_wading wade_quads ring_mask
 // ge:skill detail water
 // ge:test tests/detail_wading_test.cpp
 #pragma once
