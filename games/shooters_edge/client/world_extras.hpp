@@ -179,6 +179,8 @@ inline constexpr double kUnderReach = 3;
 inline constexpr double kUnderClear = 0.35;
 // The shortest ripple a pool keeps, m (water/wake.hpp's Wakes::shortest): a few centimetres.
 inline constexpr double kRippleShortestM = 0.04;
+// Nothing see-through or liquid is on the screen: no face of `over` (null: none), no water.
+bool nothing_between(const WorldExtras& x, const ge::brush::app::BspDraw* over);
 // After the world's veil: the water's views of the map, the flames, `over`'s see-through faces
 // (brush/app/bsp_draw.hpp's encode_bsp_over; null: none), the water and the liquids. The
 // see-through faces after the flames, as the engine's water is: a flame behind a teleporter's face

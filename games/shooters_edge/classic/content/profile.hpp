@@ -165,6 +165,9 @@ struct Profile {          // NOLINT(clang-analyzer-optin.performance.Padding): f
   // Castle Wolfenstein's clouds on three multiplayer maps). False reads the rows as the header
   // says.
   bool tga_from_bottom = false;
+  // Its maps keep the light painted in them in the modern look until the player asks for the living
+  // light (r_living's default for them), so their rebake is still made ahead by default.
+  bool painted_light = false;
 };
 
 // Quake's material words.
@@ -368,6 +371,7 @@ inline constexpr Profile kProfiles[] = {
         .releases = kRtcwReleases,
         .more_pictures = kRtcwMorePictures,
         .tga_from_bottom = true,
+        .painted_light = true,
     },
 };
 

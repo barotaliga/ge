@@ -612,6 +612,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         l.colour[0] = l.colour[1] = l.colour[2] = y;
       }
     moving = lit.first(moved);  // the accents after them are the walls' own
+    // Before the effects: the smoke that hangs in the air takes them too.
+    if (o.living)
+      seat_guests(f.models.in_living.guests, moving, o.dynamic_strength, o.software_brightest,
+                  view.eye);
     ba::set_dynamic_lights(f.bsp, o.unlit > 0 || (f.picture && f.picture->flash_blend)
                                       ? std::span<const effects::Light>()
                                       : lit);
@@ -623,15 +627,16 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                   f.from_above ? std::span<const uint8_t>() : std::span<const uint8_t>(fx.areas));
     // The moving models' shadows (M54): every model near the eye and the player himself. Only
     // the modern look (and its rays) reads them: the classic look casts no figure's shadow, so its
-    // frame skips building every nearby figure's triangles.
+    // frame skips building every nearby figure's triangles, and so does the living light, whose
+    // figures shade it themselves (prepare_models).
     f.casters.clear();
     f.caster_boxes.clear();
     if (o.mode != ba::Mode::classic || o.raytrace > 0) {
       const bool self = fx.has_self && (!f.picture || f.picture->draw_entities);
-      if (!o.living)  // the living light's figures shade it themselves (prepare_models)
+      if (!o.living)
         shadow_casters(f.models, drawn, self ? &fx.self : nullptr, view, f.casters, f.caster_boxes);
       // A 46 map's game draws its own figures (world_things.hpp): theirs join.
-      if (f.materials && (!f.picture || f.picture->draw_entities))
+      if (!o.living && f.materials && (!f.picture || f.picture->draw_entities))
         materials_casters(*f.materials, view.eye, kCasterReachM, f.casters, f.caster_boxes);
     }
     ba::set_shadow_casters(f.bsp, f.casters, f.caster_boxes);
@@ -965,8 +970,6 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     begin_living_figures(f.models.in_living, o.living ? f.bsp.living.get() : nullptr, view.time_s);
     std::span<const Placed> stood = drawn;
     if (o.living) {
-      seat_guests(f.models.in_living.guests, moving, o.dynamic_strength, o.software_brightest,
-                  view.eye);
       if (fx.has_self && f.picture->draw_entities &&
           std::ranges::none_of(drawn,
                                [&](const Placed& it) { return it.entity == fx.self.entity; })) {
@@ -1107,12 +1110,19 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // them here, under the liquids, the particles and the smoke, which lie over them.
     // The rounds' holes, broken into the walls and floors in the same place: the same pass, since
     // each pass costs its loads and stores.
+    // Where nothing see-through comes between (the sky fills other pixels), they open the pass
+    // that all of that shares below, for the same reason.
     const bool struck = !f.strikes_later && f.strikes.live > 0;
+    const auto draw_marks = [&](gr::OverPass& in) {
+      if (!fx.burns.empty())
+        gr::draw_beams(f.beams, f.pipelines, in, f.frame, gr::BeamParts::burns);
+      if (struck) gr::draw_strike_marks(f.strikes, f.pipelines, in, f.frame);
+    };
+    const bool marks_later = f.extras && nothing_between(*f.extras, f.has_map ? &f.bsp : nullptr) &&
+                             !(f.materials && materials_over_drawn(*f.materials));
     {
       gr::OverPass marks{f.rec, e, f.targets, "marks"};
-      if (!fx.burns.empty())
-        gr::draw_beams(f.beams, f.pipelines, marks, f.frame, gr::BeamParts::burns);
-      if (struck) gr::draw_strike_marks(f.strikes, f.pipelines, marks, f.frame);
+      if (!marks_later) draw_marks(marks);
       marks.end();
     }
     // A 46 map's own sky is its material's, played over the frame below: no sky of the engine's
@@ -1151,6 +1161,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     gr::encode_explosion_march(f.explosions, f.pipelines, f.rec, e, f.frame);
     // What is see-through and writes no depth, in one pass: each pass costs its loads and stores.
     gr::OverPass smoke{f.rec, e, f.targets, "over"};
+    if (marks_later) draw_marks(smoke);
     if (flames_later) draw_extras_flames(*f.extras, f.pipelines, smoke, f.frame);
     if (struck) gr::draw_strike_flying(f.strikes, f.pipelines, smoke, f.frame);
     if (!f.cases_later && gr::casings_live(f.casings))

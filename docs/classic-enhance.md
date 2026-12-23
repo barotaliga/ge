@@ -171,7 +171,9 @@ share, `r_bounce`, of the pack's own lightmaps). The bake leaves out the sun and
 which the game draws live at the map's own hour. The classic walls are dark (their mean colour is
 about 0.1 in linear light), so their true bounce is about a twentieth of the direct light: rooms
 read a little darker and more contrasted than under the stand-in, with the walls' colour in their
-shadows. Off, the stand-in.
+shadows. Off, the stand-in. It is seen only with the living light off (`r_living 0`): under it the
+game does not read the rebake, and `classicenhance run` makes one only when `--only` names
+`lightmaps`, or for a game whose maps keep their painted light (`Profile::painted_light`).
 
 ## The texture enhancer
 
