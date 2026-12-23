@@ -12,10 +12,16 @@
 // - THE LAN (`sv_lanrate` 1): a client from the server's own network (a private, loopback or
 //   link-local address: `rate_on_lan`) is held to neither bound and never told, so a LAN party
 //   plays at the rate each client asks for; 0 (the default): every client alike.
+// - WHILE A FILE GOES DOWN TO A CLIENT (`sv_download_maxrate`, `kDownloadRateRules`): its cap takes
+//   `sv_maxrate`'s place until the file is there (`download_limits`), so an owner may keep one
+//   newcomer's download from filling the line, or let it go faster than the play does. The client's
+//   own `rate` still holds, and the player is not told: the verdict reads the plain bounds. 0 (the
+//   default): a download goes at the rate the client plays at.
 //
 // ge:summary A client's send rate held to sv_minrate and sv_maxrate, and the player told
 // ge:keywords rate sv_maxrate sv_minrate rate-cap rate-floor rate_in_force rate_verdict
 // ge:keywords rate-rules client-rate sv_lanrate lan-rate rate_on_lan rate_limits_for
+// ge:keywords sv_download_maxrate download-rate download_limits kDownloadRateRules
 // ge:skill net
 // ge:test tests/server_rate_test.cpp
 #pragma once
@@ -50,6 +56,20 @@ inline constexpr GameRule kRateRules[] = {
     {"sv_lanrate", "Whether a client on the server's own network is held to the rate bounds.",
      nullptr, "0: every client held (the default); 1: one from a private address is not"},
 };
+
+// Beside `kRateRules` for a game whose server sends its clients files over the game's connection.
+inline constexpr GameRule kDownloadRateRules[] = {
+    {"sv_download_maxrate",
+     "The most bytes a second a client gets while it downloads a file from the server.", nullptr,
+     "0: the rate it plays at (the default); 1..N: that many bytes a second, in place of "
+     "sv_maxrate, and never more than the client asks for",
+     true, "sv_maxrate"},
+};
+
+// The bounds a client is held to: `l`, its cap `most` (sv_download_maxrate) while `fetching`.
+inline RateLimits download_limits(const RateLimits& l, int most, bool fetching) {
+  return fetching && most > 0 ? RateLimits{l.min, most} : l;
+}
 
 // Whether `a` is on a local network: IPv4 10/8, 172.16/12, 192.168/16, 127/8, 169.254/16; IPv6
 // loopback, fc00::/7, fe80::/10.
