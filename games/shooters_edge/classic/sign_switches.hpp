@@ -4,7 +4,7 @@
 // off in classic mode.
 //
 // ge:summary The signs over players' heads and the carrier's mark as settings a game may offer
-// ge:keywords SignSwitches add_sign_cvar add_carrier_cvar r_player_signs r_carrier_mark overhead
+// ge:keywords sign-switches add_sign_cvar add_carrier_cvar r_player_signs r_carrier_mark overhead
 // ge:skill classic console variables
 // ge:test tests/classic_sign_switches_test.cpp
 #pragma once
