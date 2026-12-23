@@ -12,6 +12,7 @@
 #include <optional>
 #include <utility>
 
+#include "core/math.hpp"
 #include "gen3/aas_route.hpp"
 #include "gen3/angles.hpp"
 #include "gen3/bot_hands.hpp"
@@ -187,7 +188,7 @@ bool use_tools(Turn& t) {
       t.ducks = true;
       return work_at(t, gc::kRtcwMpWeaponPliers, lies, kPliersReach + kStoops);
     }
-    if (std::hypot(lies.x - t.origin.x, lies.y - t.origin.y) > kOver) {
+    if (ge::core::hypot(lies.x - t.origin.x, lies.y - t.origin.y) > kOver) {
       t.bot.goal.at = lies;  // a step nearer
       return false;
     }
@@ -352,7 +353,7 @@ bool there(const Turn& t) {
   constexpr float kNear = 28, kPost = 80, kLevel = 60;  // a post need not be stood on: others do
   const sh::Vec3f off = t.bot.goal.at - t.origin;
   const float near = t.bot.goal.deed == RtcwBotDeed::kGuard ? kPost : kNear;
-  return std::hypot(off.x, off.y) < near && std::abs(off.z) < kLevel;
+  return ge::core::hypot(off.x, off.y) < near && std::abs(off.z) < kLevel;
 }
 
 void choose(Turn& t, ge::ai::Why* why) {
@@ -409,15 +410,14 @@ bool arrived(Turn& t) {
 }
 
 gc::RtcwCommand command_of(Turn& t, sh::Vec3f ideal) {
-  constexpr float kRad = 57.29578f;
   ge::gen3::BotHands& hands = t.bots.lib->hands[size_t(t.slot)];
   RtcwBot& b = t.bot;
   RtcwTurnOf turn{.yaw_speed = skill_of(b).turn, .combat = true};
   turn.think_s = float(t.now - t.bots.last_ms) / 1000;
   rtcw_cast_turn_view(b.view, ideal, turn);
   if (b.aside_until > t.now) {
-    const float yaw = (b.view.y - b.aside * 90) / kRad;
-    ge::gen3::bot_move(hands, {std::cos(yaw), std::sin(yaw), 0}, ge::gen3::kBotMostSpeed);
+    const sh::Vec3f aside = sh::angle_vectors({0, b.view.y - b.aside * 90, 0}).forward;
+    ge::gen3::bot_move(hands, aside, ge::gen3::kBotMostSpeed);
   }
   if (t.jumps) ge::gen3::bot_act(hands, ge::gen3::botact::kJump);
   if (t.ducks) ge::gen3::bot_act(hands, ge::gen3::botact::kCrouch);

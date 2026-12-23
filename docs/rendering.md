@@ -3702,9 +3702,11 @@ two ends each frame with its age and how long it lasts; it lets go in a tenth of
 
 **Swipes** (`swipe.hpp`, `swipes.wgsl`) are the sheet a blade, a set of claws, a saw or a tail sweeps.
 The game lays where its root and its tip are, a frame at a time, and the shader draws one curve
-through them, however few the frames: streaks along the swing, a bright edge at the tip, a glint
-that runs over it as it turns; claws are separate lines; a burning blade's sheet tears and goes from
-gold to red. A slow edge leaves nothing.
+through them, however few the frames: a crescent of streaks that narrows back along the tip's way,
+its edge bright only where the blade has just been, a glint that runs over it as it turns; claws are
+each a blur as wide as the claw, drawn out to nothing behind; a burning blade's sheet tears and goes
+from gold to red. A slow edge leaves nothing. When a swing ends its front, where the blade no longer
+is, draws in.
 
 **Tethers** (`tether.hpp`, `tethers.wgsl`) are what one creature holds another by: a tongue, a cable, a
 tentacle, a hook's line. A round lit tube on one curve, a wave running down it as it leaps, swellings
@@ -3724,7 +3726,8 @@ them as one thing.
 Nodes are left a fixed distance apart whatever the frame rate, with one more riding on the thing, so
 the smoke always reaches it. That one node, 64 bytes, is all a flying thing writes a frame; the drift,
 the spread, the breaking up and the going of all the smoke behind it are the shader's, off each
-node's age. `lay_line` lays a slug's or a pellet's whole way at once.
+node's age. `lay_line` lays a slug's whole way at once, or a
+pellet's under water: nobody sees a bullet's way through air, so there it draws nothing.
 
 **The gas in closed form.** Between two nodes the smoke is a line smeared by a bell. Along a pixel's
 ray it adds up to a bell of the ray's distance to the line times a difference of two error functions

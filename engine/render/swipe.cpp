@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 
 #include "render/swipes.wgsl.hpp"
 
@@ -27,13 +28,13 @@ constexpr SwipeLook kLooks[] = {
      .glow = {1.0f, 0.33f, 0.05f},
      .glow_keys = 5},
     {.id = "swipe.claws",
-     .life_s = 0.22f,
-     .smear = 0.5f,
-     .body = {0.62f, 0.57f, 0.48f},
+     .life_s = 0.26f,
+     .smear = 0.52f,
+     .body = {0.6f, 0.52f, 0.42f},
      .lines = 4,
-     .line_m = 0.014f,
+     .line_m = 0.026f,
      .edge = 0,
-     .glint = 0.8f,
+     .glint = 0.5f,
      .from = 0},
     {.id = "swipe.saw",
      .life_s = 0.13f,
@@ -60,8 +61,13 @@ struct GpuLook {
   float lines, line_m, edge, glint;
   float from, pad[3];
 };
+// A swing's front: how far its tip has come, and how long ago it was last laid, s.
+struct GpuFront {
+  float along, since, pad[2];
+};
 struct GpuParams {
   float now, pixel, pad[2];
+  GpuFront fronts[kSwipeSwings];
   GpuLook looks[kMaxLooks];
 };
 constexpr uint32_t kSteps = 6;  // between two nodes
@@ -151,6 +157,7 @@ void lay_swipe(Swipes& s, uint32_t id, const SwipeNode& node) {
   n.prev = g.last;
   n.seed = g.seed;
   n.along = g.along;
+  n.swing = id % kSwipeSwings;
   add_event(s.events, n, node.t_s);
   g.last = n.serial;
   g.t_s = node.t_s;
@@ -167,8 +174,16 @@ void prepare_swipes(gpu::Device& device, Swipes& s, const FrameView& view) {
     return age >= kLooks[g.look].life_s;
   });
   send_events(device, s.events);
-  const float clock[2] = {now, pixel_at_metre(view, s.height)};
-  device.queue.WriteBuffer(s.params, 0, clock, sizeof clock);
+  struct {
+    float now, pixel, pad[2];
+    GpuFront fronts[kSwipeSwings];
+  } head{now, pixel_at_metre(view, s.height), {}, {}};
+  static_assert(sizeof head == offsetof(GpuParams, looks));
+  for (uint32_t i = 0; i < kSwipeSwings; ++i) {
+    const Swipes::Swing& g = s.swings[i];
+    head.fronts[i] = {g.along, static_cast<float>(view.time_s - g.t_s), {}};
+  }
+  device.queue.WriteBuffer(s.params, 0, &head, sizeof head);
 }
 
 void draw_swipes(const Swipes& s, const gpu::PipelineSet& pipelines, OverPass& over,
