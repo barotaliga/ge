@@ -1506,6 +1506,9 @@ out at the pixel, every frame, from the lamps as they are now.
   turns to the wall as if it stood a quarter of its near limit further out (`lamp_turn`,
   `relight_facing`), so the wall behind a torch is its brightest part and the highlight is as broad
   as the glow.
+- **A sheet is one wall.** Faces of one plane share a grid only where they touch
+  (`lattice.cpp`, `part_sheets`): a stair's riser over a wall of the cellar below lies on a sheet of
+  its own, so no tile names the lamps or takes the mood of two rooms.
 - **Points inside a wall** (a floor that runs on under a block) are asked nothing and take the light
   of the nearest one in the open; a corner that sees next to nothing takes its neighbour's links. So
   no dark line runs along a seam.

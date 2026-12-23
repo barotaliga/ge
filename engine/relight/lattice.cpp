@@ -275,6 +275,77 @@ uint32_t joined(const bake::Scene& s, uint32_t t, const Face& f, const Edges& ed
   return kNone;
 }
 
+constexpr double kTouch = 0.015;  // m: faces of one plane this near each other are one wall
+
+bool touches(const Tri2& a, const Tri2& b) {
+  double at[2];
+  for (const auto& c : a.c)
+    if (nearest(b, c, at) <= kTouch * kTouch) return true;
+  for (const auto& c : b.c)
+    if (nearest(a, c, at) <= kTouch * kTouch) return true;
+  return false;
+}
+
+// Faces of one plane that nothing joins get a sheet each. They lie in different rooms as often as
+// not (a stair's riser over a wall of the cellar below), and on one sheet a tile across the gap
+// would name the lamps, and take the mood, of both.
+void part_sheets(const bake::Scene& scene, Field& field) {
+  const size_t planes = field.sheets.size();
+  std::vector<std::vector<uint32_t>> on(planes);
+  for (uint32_t t = 0; t < field.tri_sheet.size(); t++)
+    if (field.tri_sheet[t] != kNone) on[field.tri_sheet[t]].push_back(t);
+  struct Laid {
+    Tri2 tri;
+    double lo[2], hi[2];
+    uint32_t t;
+  };
+  std::vector<Laid> laid;
+  std::vector<uint32_t> group, order, sheet_of;
+  for (size_t s = 0; s < planes; s++) {
+    if (on[s].size() < 2) continue;
+    laid.clear();
+    for (const uint32_t t : on[s]) {
+      Laid l{on_sheet(scene, t, field.sheets[s], 1), {}, {}, t};
+      for (int k = 0; k < 2; k++) {
+        l.lo[k] = std::min({l.tri.c[0][k], l.tri.c[1][k], l.tri.c[2][k]}) - kTouch;
+        l.hi[k] = std::max({l.tri.c[0][k], l.tri.c[1][k], l.tri.c[2][k]});
+      }
+      laid.push_back(l);
+    }
+    group.resize(laid.size());
+    order.resize(laid.size());
+    for (uint32_t i = 0; i < laid.size(); i++) group[i] = order[i] = i;
+    const auto root = [&](uint32_t i) {
+      while (group[i] != i) i = group[i] = group[group[i]];
+      return i;
+    };
+    std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) {
+      return laid[a].lo[0] != laid[b].lo[0] ? laid[a].lo[0] < laid[b].lo[0] : a < b;
+    });
+    for (size_t i = 0; i < order.size(); i++) {
+      const Laid& a = laid[order[i]];
+      for (size_t j = i + 1; j < order.size() && laid[order[j]].lo[0] <= a.hi[0]; j++) {
+        const Laid& b = laid[order[j]];
+        if (b.lo[1] > a.hi[1] || a.lo[1] > b.hi[1]) continue;
+        const uint32_t x = root(order[i]), y = root(order[j]);
+        if (x != y && touches(a.tri, b.tri)) group[std::max(x, y)] = std::min(x, y);
+      }
+    }
+    // The part of the first face keeps the plane's sheet.
+    sheet_of.assign(laid.size(), kNone);
+    sheet_of[root(0)] = static_cast<uint32_t>(s);
+    for (uint32_t i = 0; i < laid.size(); i++) {
+      uint32_t& to = sheet_of[root(i)];
+      if (to == kNone) {
+        to = static_cast<uint32_t>(field.sheets.size());
+        const Sheet copy = field.sheets[s];
+        field.sheets.push_back(copy);
+      }
+      field.tri_sheet[laid[i].t] = to;
+    }
+  }
+}
+
 }  // namespace
 
 void build_lattice(const bake::Scene& scene, const Spec& spec, Field& field, Lattice& lattice) {
@@ -307,6 +378,7 @@ void build_lattice(const bake::Scene& scene, const Spec& spec, Field& field, Lat
     field.tri_sheet[t] = sheet;
     for (size_t e = 0; e < 3; e++) edges.try_emplace(edge_of(scene, t, e), sheet);
   }
+  part_sheets(scene, field);
   double spacing = spec.spacing;
   while (!lay(scene, spacing, spec.max_tiles, field)) spacing *= 1.25;
 
