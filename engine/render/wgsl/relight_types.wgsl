@@ -24,7 +24,9 @@ struct RelightLamp {
   radius: f32,
   cone0: f32,
   cone1: f32,
-  shades: u32,  // the figures before it: the first of `shades`, its square of ways + 1 << 16; 0 none
+  // What moves before it, 0 nothing. The figures: the first of `shades`, its square of ways + 1 << 8.
+  // The doors: the first of `near` << 16, how many << 26.
+  shades: u32,
 }
 
 // The ball a lamp glows as, m: a quarter of its near limit.
@@ -43,7 +45,7 @@ fn relight_facing(l: RelightLamp, off: f32, dist: f32) -> f32 {
 struct RelightShade {
   axis: vec4f,   // xyz from the lamp to the figure's middle (unit); w the tangent of half the cone
   range: vec4f,  // x, y the figure's near and far side along the axis, m
-  place: vec4f,  // xy its tile's corner, z its side (the atlas's shares)
+  place: vec4f,  // xy its tile's corner, z its side (the atlas's shares), w its strength
   across: vec4f,  // xyz the tile's x in the world (unit); its y is the axis x this
 }
 
@@ -69,4 +71,6 @@ struct RelightInfo {
   guests: array<RelightLamp, 16>,
   shades: array<RelightShade, 64>,
   bodies: array<RelightBody, 64>,
+  doors: array<array<vec4f, 2>, 64>,  // a box that lets no light by: its low and high corner, m
+  near: array<vec4u, 64>,  // the doors in a lamp's reach, a lamp's side by side, a byte each
 }
