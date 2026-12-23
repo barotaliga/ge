@@ -105,7 +105,8 @@ void fill_uniforms(FrameUniforms& u, const FrameView& view, uint32_t width, uint
   u.night[2] = static_cast<float>(n.sidereal);
   u.night[3] = static_cast<float>(n.latitude);
   // THE CLOUD (render/clouds.hpp).
-  cloud_rows(view.clouds, u.cloud_info, u.clouds);
+  // A painted sky's cloud is its own, and casts nothing.
+  cloud_rows(view.style.paint.on > 0 ? Clouds{} : view.clouds, u.cloud_info, u.clouds);
   u.cloud_info[3] = static_cast<float>(view.ridges);
   // THE MOON'S FACE AND THE EARTH'S SHADOW ON IT (render/night.hpp).
   for (int i = 0; i < 3; ++i) {
@@ -278,15 +279,18 @@ uint32_t FrameStats::dispatches() const {
 }
 
 double FrameStats::gpu_span_ms() const {
-  double span = std::numeric_limits<double>::quiet_NaN();
+  // From the first pass that did work, not from the frame's first pass: a GPU may leave a pass with
+  // nothing in it unstamped, and the starts then count from what an earlier frame left there.
+  double first = std::numeric_limits<double>::infinity();
+  double last = -first;
   for (int i = 0; i < count; ++i) {
     const PassStat& p = passes[static_cast<size_t>(i)];
     if (p.draws + p.dispatches == 0 || !std::isfinite(p.gpu_ms) || !std::isfinite(p.gpu_start_ms))
       continue;
-    const double end = p.gpu_start_ms + p.gpu_ms;
-    span = std::isfinite(span) ? std::max(span, end) : end;
+    first = std::min(first, p.gpu_start_ms);
+    last = std::max(last, p.gpu_start_ms + p.gpu_ms);
   }
-  return span;
+  return last >= first ? last - first : std::numeric_limits<double>::quiet_NaN();
 }
 
 static int64_t steady_ns() {
