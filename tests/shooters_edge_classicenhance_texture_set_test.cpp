@@ -1,13 +1,12 @@
-// The walls redrawn (games/shooters_edge/classicenhance/redrawn.hpp), on pictures painted here: a
-// paletted wall and a full-colour one each come back at the size asked for with every map the
-// picture reads, still the painted picture when shrunk back; a lamp's glow is the textures stage's
-// own; what moves or is too small is left alone; and several at once write the same files as one.
+// A set of textures made into the cache (games/shooters_edge/classicenhance/texture_set.hpp), on
+// pictures painted here: several at once write the same files, index and counts as one at a time,
+// never report two items at once, and a run stopped part way goes on from its journal; two names
+// of one folder are made once; a picture's own alpha is written beside its maps.
 //
-// ge:summary Tests the redrawn walls: maps and sizes, the glow, what is left alone, several at once
-// ge:keywords test classicenhance redrawn redraw_texture blueprint r_upscaler workers glow liquid
+// ge:summary Tests a set of textures: several at once as one by one, resumed, one a folder, alpha
+// ge:keywords test classicenhance texture-set enhance_set workers one_a_folder journal alpha glow
 // ge:skill classicenhance testing
 #include <atomic>
-#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -16,13 +15,14 @@
 #include <vector>
 
 #include "check.hpp"
+#include "lab/png.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classicenhance/pipeline.hpp"
-#include "shooters_edge/classicenhance/redrawn.hpp"
 #include "shooters_edge/classicenhance/stage_run.hpp"
 #include "shooters_edge/classicenhance/texture.hpp"
 #include "shooters_edge/classicenhance/texture_set.hpp"
+#include "shooters_edge_quick_drawer.hpp"
 #include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
@@ -31,7 +31,7 @@ namespace ce = ge::classicenhance;
 namespace {
 
 constexpr int kSide = 32;
-constexpr int kScale = 2;  // quick; the drawing's own tests are the grower's
+constexpr int kScale = 2;
 
 // Browns up the first ramp, and the bright end the game never shades.
 ge::classic::Palette palette() {
@@ -61,31 +61,21 @@ ce::PackTexture blocks(const std::string& name, bool lamp = false) {
   return t;
 }
 
-// The same as a full-colour game holds it.
+// The same as a full-colour game holds it, see-through at the left.
 ce::PackTexture coloured(const std::string& name) {
   ce::PackTexture t = blocks(name);
   t.rgba = ge::classic::to_rgba(t.indexed, t.width, t.height, palette());
   t.indexed.clear();
+  for (int y = 0; y < kSide; y++)
+    for (int x = 0; x < kSide / 2; x++) t.rgba.rgba[size_t(y * kSide + x) * 4 + 3] = 0;
   return t;
 }
-
-const ge::classic::UpscalerRow& row() { return ge::classic::upscaler_row(2); }
 
 ce::EnhanceOptions options() {
   ce::EnhanceOptions o;
   o.scale = kScale;
+  o.draw = ge::test::quick_drawer;
   return o;
-}
-
-bool sized(const ge::assets::Image& i) {
-  const int side = kSide * kScale;
-  return i.width == side && i.height == side && i.rgba.size() == size_t(side) * size_t(side) * 4;
-}
-
-double mean_red(const ge::assets::Image& i) {
-  double sum = 0;
-  for (size_t k = 0; k < i.rgba.size(); k += 4) sum += i.rgba[k];
-  return sum / (double(i.rgba.size()) / 4);
 }
 
 std::string bytes_of(const fs::path& p) {
@@ -95,66 +85,12 @@ std::string bytes_of(const fs::path& p) {
 
 }  // namespace
 
-TEST(a_wall_is_redrawn_with_every_map_from_either_kind_of_picture) {
-  const ge::classic::Palette pal = palette();
-  for (const ce::PackTexture& t : {blocks("wbrick1"), coloured("textures/base/wbrick1")}) {
-    const ce::Enhanced e = ce::redraw_texture(t, ce::Material::stone, pal, row(), options());
-    CHECK_MSG(sized(e.albedo) && sized(e.height) && sized(e.normal) && sized(e.roughness), t.name);
-    CHECK(!e.glows && e.emissive.width == 0);
-    CHECK(e.material == ce::Material::stone);
-    CHECK(std::fabs(mean_red(e.albedo) - mean_red(ce::picture_of(t, pal))) < 6);
-  }
-}
-
-TEST(a_lamp_glows_as_the_textures_stage_has_it) {
-  const ge::classic::Palette pal = palette();
-  const ce::PackTexture t = blocks("wlamp", true);
-  const ce::Enhanced e = ce::redraw_texture(t, ce::Material::other, pal, row(), options());
-  const ce::Enhanced today = ce::enhance_texture(t.name, ce::Material::other, t.indexed, t.width,
-                                                 t.height, pal, options());
-  CHECK(e.glows && today.glows);
-  CHECK(e.emissive.rgba == today.emissive.rgba);
-}
-
-// A texture of `name`, `side` texels square (0: as the fixture has it), paletted or full colour.
-struct LeftCase {
-  const char* name;
-  const char* why;
-  int side;
-  ce::Material material;
-  bool paletted;
-  bool left;
-};
-
-TEST(what_moves_or_is_too_small_is_left_to_the_textures_stage) {
-  using M = ce::Material;
-  constexpr LeftCase kCases[] = {
-      {"wbrick1", "a wall is redrawn", 0, M::stone, true, false},
-      {"wbrick1", "under 16 texels there is no shape to trace", 8, M::stone, true, true},
-      {"*water0", "a liquid", 0, M::liquid, true, true},
-      {"sky1", "a sky", 0, M::sky, true, true},
-      // A full-colour game marks its skies and liquids by their paths.
-      {"textures/base/wall", "a full-colour wall", 0, M::other, false, false},
-      {"textures/base/skylight1", "a window, not a sky", 0, M::other, false, false},
-      {"textures/base/wall", "too large drawn four times the size", 2048, M::other, false, true},
-      {"textures/skies/dim", "a sky by its path", 0, M::other, false, true},
-      {"textures/liquids/pool", "a liquid by its path", 0, M::other, false, true},
-      {"textures/sfx/Flame1", "a flame, whatever the case", 0, M::other, false, true},
-      {"textures/base/chrome_env", "what a shiny wall mirrors", 0, M::other, false, true},
-  };
-  for (const LeftCase& c : kCases) {
-    ce::PackTexture t = c.paletted ? blocks(c.name) : coloured(c.name);
-    if (c.side > 0) t.width = t.height = c.side;
-    CHECK_MSG(ce::left_as_enhanced(t, c.material, 4) == c.left, std::string(c.name) + ": " + c.why);
-  }
-}
-
 TEST(several_at_once_write_what_one_at_a_time_does) {
   const ge::classic::Palette pal = palette();
   const std::vector<ce::PackTexture> textures = {blocks("wbrick1"), blocks("metal2_1"),
                                                  blocks("wlamp", true), blocks("wood1"),
                                                  blocks("rock3")};
-  const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_redrawn";
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_texture_set";
   ge::test::clear_dir(root);
   const auto run = [&](const char* name, size_t workers, const std::atomic<bool>* cancel,
                        ce::StageResult* r) {
@@ -168,13 +104,14 @@ TEST(several_at_once_write_what_one_at_a_time_does) {
     };
     ce::Journal journal;
     journal.open(root / name, "set", "key", false);
-    ce::Reports rep{o, ce::Stage::redrawn, &journal};
+    ce::Reports rep{o, ce::Stage::textures, &journal};
     ce::TextureSet set{root / name,
                        "walls",
                        textures,
                        &pal,
                        [&](const ce::PackTexture& t) {
-                         return ce::redraw_texture(t, ce::Material::stone, pal, row(), o.textures);
+                         return ce::enhance_texture(t.name, ce::Material::stone, t.indexed, t.width,
+                                                    t.height, pal, o.textures);
                        },
                        workers};
     uint32_t glowing = 0;
@@ -201,5 +138,38 @@ TEST(several_at_once_write_what_one_at_a_time_does) {
   CHECK(run("cut", 3, nullptr, &again));
   CHECK(again.files == one.files);
   CHECK(bytes_of(root / "cut/walls/index.txt") == bytes_of(root / "one/walls/index.txt"));
+  ge::test::clear_dir(root);
+}
+
+TEST(two_names_of_one_folder_are_made_once) {
+  std::vector<ce::PackTexture> textures = {blocks("Wall1"), blocks("rock"), blocks("wall1")};
+  ce::one_a_folder(&textures);
+  CHECK(textures.size() == 2 && textures[0].name == "Wall1" && textures[1].name == "rock");
+}
+
+TEST(a_picture_s_own_alpha_is_written_beside_its_maps) {
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_alpha";
+  ge::test::clear_dir(root);
+  const std::vector<ce::PackTexture> textures = {coloured("grate"), blocks("wbrick1")};
+  const ge::classic::Palette pal = palette();
+  ce::RunOptions o;
+  ce::Reports rep{o, ce::Stage::textures, nullptr};
+  ce::StageResult r;
+  uint32_t glowing = 0;
+  std::string error;
+  const auto make = [](const ce::PackTexture& t) {
+    return t.indexed.empty()
+               ? ce::enhance_texture(t.name, ce::Material::metal, t.rgba, t.glow, options())
+               : ce::enhance_texture(t.name, t.indexed, t.width, t.height, palette(), options());
+  };
+  CHECK_MSG(ce::enhance_set({root, "walls", textures, &pal, make}, o, rep, r, &glowing, &error),
+            error);
+  CHECK(!fs::exists(root / "walls/wbrick1/alpha.png"));
+  const auto alpha = ge::lab::read_png((root / "walls/grate/alpha.png").string());
+  CHECK(alpha && alpha->width == kSide * kScale && alpha->height == kSide * kScale);
+  if (alpha) {
+    const auto at = [&](int x) { return alpha->rgba[size_t(20 * alpha->width + x) * 4]; };
+    CHECK(at(kScale * 6) == 0 && at(kScale * 24) == 255);  // cut where the picture is cut
+  }
   ge::test::clear_dir(root);
 }

@@ -7,6 +7,7 @@
 #include "shooters_edge/classicenhance/models.hpp"
 
 #include <algorithm>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,7 @@
 #include "morph/read.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/replace.hpp"
+#include "shooters_edge/classicenhance/workers.hpp"
 #include "vfs/pak.hpp"
 
 namespace ge::classicenhance {
@@ -31,7 +33,6 @@ std::vector<uint8_t> png_of(const assets::Image& img) {
   return lab::encode_png({img.width, img.height, img.rgba});
 }
 
-// "progs/name.mdl" to "name".
 // A picture the game keeps outside a model or sprite (`skin_paths`, a frame's `picture`), out of
 // the pack as palette indices; false when the pack has none or it does not read.
 bool outside_picture(const vfs::Pak& pak, std::span<const uint8_t> pack, std::string_view path,
@@ -62,7 +63,8 @@ bool write_model(const vfs::PakEntry& e, const vfs::Pak& pak, std::span<const ui
     return true;
   }
   EnhanceOptions t = textures;
-  t.scale = std::clamp(o.skin_scale, 1, 8);
+  t.scale = o.skin_scale;
+  t.tiles = false;
   std::vector<morph::GlbSkin> skins;
   for (const morph::Skin& s : m.skins) {
     const Enhanced en = enhance_texture(e.path, s.indices, s.width, s.height, palette, t);
@@ -147,21 +149,37 @@ bool enhance_models(std::span<const uint8_t> pack, const classic::Palette& palet
   for (const vfs::PakEntry* e : classic::content::assets_of(pak, profile.sprites))
     files.push_back(e);
   std::sort(files.begin(), files.end(), [](auto* a, auto* b) { return a->path < b->path; });
-  std::string index = "# kind name path vertices triangles frames clips skins replaced-by\n";
   if (opts.each && !opts.each({}, 0, uint32_t(files.size()))) return false;
+  std::vector<std::string> lines(files.size());  // the index's, by the file's place
+  std::mutex lock;                               // over everything below the workers share
   uint32_t done = 0;
-  for (const vfs::PakEntry* e : files) {
+  bool failed = false;
+  over_workers(files.size(), item_workers(), [&](size_t i) {
+    const vfs::PakEntry& e = *files[i];
+    const bool model = !classic::content::asset_name(profile.models, e.path).empty();
+    ModelStats wrote;
+    std::string why;
     const bool ok =
-        !classic::content::asset_name(profile.models, e->path).empty()
-            ? write_model(*e, pak, pack, palette, dir, opts, textures, index, stats, error)
-            : write_sprite(*e, pak, pack, palette, dir, index, stats, error);
-    if (!ok) return false;
-    const std::string_view kind_dir = !classic::content::asset_name(profile.models, e->path).empty()
-                                          ? profile.models.dir
-                                          : profile.sprites.dir;
-    if (opts.each && !opts.each(e->path.substr(kind_dir.size()), ++done, uint32_t(files.size())))
+        model ? write_model(e, pak, pack, palette, dir, opts, textures, lines[i], &wrote, &why)
+              : write_sprite(e, pak, pack, palette, dir, lines[i], &wrote, &why);
+    const std::lock_guard<std::mutex> held(lock);
+    if (failed) return false;
+    if (!ok) {
+      *error = why;
+      failed = true;
       return false;
-  }
+    }
+    stats->models += wrote.models;
+    stats->sprites += wrote.sprites;
+    stats->files += wrote.files;
+    const std::string_view kind_dir = model ? profile.models.dir : profile.sprites.dir;
+    failed =
+        opts.each && !opts.each(e.path.substr(kind_dir.size()), ++done, uint32_t(files.size()));
+    return !failed;
+  });
+  if (failed) return false;
+  std::string index = "# kind name path vertices triangles frames clips skins replaced-by\n";
+  for (const std::string& line : lines) index += line;
   std::string replaced = "# path effect keeps-glowing why\n";
   for (const classic::Replacement& r : classic::kReplacements) {
     replaced += std::string(r.path) + " " + std::string(r.effect) + " " +

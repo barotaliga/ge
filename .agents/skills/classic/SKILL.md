@@ -56,8 +56,7 @@ a new pure game links only `shooter`.
   rest from its entities.
 - `enhance_switches.hpp`, `enhance_games.hpp` (`ge::classic`): the classic-enhance switches (the
   catalog, the values, the cvars) and each switch against each game (works, partly, missing), read
-  by the look and whatever draws; classic enhance turns the bake ones into its pipeline's options
-  (`classicenhance/switches.hpp`'s `apply_bakes`). `enhance/` is the cache a game reads
+  by the look and whatever draws. `enhance/` is the cache a game reads
   (`cached.hpp`'s `content_cache`, models, shells, held weapons, the palette).
 - `app/look.hpp` (`ge::classic::look`, `ge_classic_app`): the picture every classic game shares;
   `classic_mode.hpp` the game as first made (`vid_classic`, set by `r_quality 0`);

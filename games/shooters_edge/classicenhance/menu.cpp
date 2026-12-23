@@ -76,9 +76,6 @@ std::vector<std::string> wrapped(const ui::Font& font, float size, const std::st
   return lines;
 }
 
-// The TEXTURES page's choice of upscaler: the cvar's own name.
-constexpr const char* kUpscalerItem = "r_upscaler";
-
 void set_switch(console::Cvars& cvars, std::string_view id, bool on) {
   cvars.set(id, on ? "1" : "0", console::Source::local);
 }
@@ -153,16 +150,6 @@ ui::Menu classic_menu(std::span<const std::string> packs, const classic::Switche
       it.on = values.*s.field;
       page.items.push_back(it);
     }
-    if (classic::kSwitchGroups[g] == "TEXTURES") {
-      ui::Item it{
-          .id = kUpscalerItem,
-          .text = "UPSCALER",
-          .kind = ui::ItemKind::choice,
-          .hint = "Who draws the enhanced textures large. ENHANCE once after a new choice."};
-      for (const classic::UpscalerRow& u : classic::kUpscalers) it.choices.emplace_back(u.text);
-      it.choice = classic::upscaler_row(values.upscaler).value;
-      page.items.push_back(it);
-    }
     page.items.push_back({.id = "all-on", .text = "ALL ON", .kind = ui::ItemKind::action});
     page.items.push_back({.id = "all-off", .text = "ALL OFF", .kind = ui::ItemKind::action});
     page.items.push_back({.id = "defaults", .text = "DEFAULTS", .kind = ui::ItemKind::action});
@@ -178,8 +165,6 @@ void sync_switches(ui::Menu& menu, const classic::Switches& values) {
     for (const classic::SwitchSpec& s : classic::switches()) {
       if (ui::Item* it = page->find(s.id)) it->on = values.*s.field;
     }
-    if (ui::Item* it = page->find(kUpscalerItem))
-      it->choice = classic::upscaler_row(values.upscaler).value;
   }
 }
 
@@ -210,8 +195,6 @@ MenuAction apply_menu_event(const ui::MenuEvent& e, ui::Menu& menu, console::Cva
   if (e.kind == ui::EventKind::changed) {
     if (const ui::Item* it = page->find(e.item); it && classic::find_switch(e.item))
       set_switch(cvars, e.item, it->on);
-    else if (it && e.item == kUpscalerItem)
-      cvars.set(kUpscalerItem, std::to_string(it->choice), console::Source::local);
   } else if (e.kind == ui::EventKind::activated) {
     static const classic::Switches kDefaults;
     for (const classic::SwitchSpec& s : classic::switches()) {
@@ -220,8 +203,6 @@ MenuAction apply_menu_event(const ui::MenuEvent& e, ui::Menu& menu, console::Cva
       if (e.item == "all-off") set_switch(cvars, s.id, false);
       if (e.item == "defaults") set_switch(cvars, s.id, kDefaults.*s.field);
     }
-    if (e.item == "defaults" && page->find(kUpscalerItem) != nullptr)
-      cvars.set(kUpscalerItem, std::to_string(kDefaults.upscaler), console::Source::local);
   }
   sync_switches(menu, *values);
   return MenuAction::none;
