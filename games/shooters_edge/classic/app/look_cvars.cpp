@@ -560,7 +560,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
             .max = 2,
             .values = "0: frozen; 0..2: that many times a real fire's of their size, a torch "
                       "puffing about three times a second (1 the default)"},
-           &picture.fire_pace));
+           &picture.fire_pace),
+      "1");  // said, not left to the default: a game's own r_fire_speed has another
   ge::classic::classic_mode(bind(
       cv,
       {.name = "r_water_speed",

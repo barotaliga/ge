@@ -14,6 +14,7 @@
 
 #include <algorithm>
 
+#include "brush/app/lattice_noise.hpp"
 #include "brush/app/material_scene_internal.hpp"
 #include "core/libm/libm.hpp"
 
@@ -155,10 +156,12 @@ void fill_colour(const Stage& s, float seconds, const MaterialLook& look, const 
       r->add[3] = 255;
       break;
     case ColourFrom::wave: {
-      // A noise wave has no table: its base alone.
-      const float glow = s.colour_wave.cycle == Cycle::noise
-                             ? s.colour_wave.base
-                             : wave_value(s.colour_wave, seconds) * look.light_scale;
+      // A noise wave is a flicker, and brighter than any other: the whole of the display's white.
+      const Wave& w = s.colour_wave;
+      const float glow =
+          w.cycle == Cycle::noise
+              ? w.base + noise_at(0, 0, 0, (seconds + w.phase) * w.frequency) * w.amplitude
+              : wave_value(w, seconds) * look.light_scale;
       set_rgb(r->add, float(int(255.0f * clamped(glow))));
       r->add[3] = 255;
       break;
