@@ -501,6 +501,7 @@ std::vector<std::string> files_as_listed(const SearchPath& path, std::string_vie
     if (seen.insert(std::move(key)).second) out.push_back(file);
   };
   for (auto src = path.vfs.sources.rbegin(); src != path.vfs.sources.rend(); ++src) {
+    if (src->shut) continue;
     switch (src->kind) {
       case ge::vfs::SourceKind::zip:
         for (const ge::vfs::ZipEntry& e : src->zip.entries) offer(e.name, 1);

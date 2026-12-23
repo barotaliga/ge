@@ -189,6 +189,9 @@ struct ServerSlot {
   // whether the proof held. A pack going down to it.
   bool pure_claimed = false, pure_proved = false;
   Sending sending;
+  // Let go before it was ever in the level: what is still sent to it is marked as in the game all
+  // the same (`server_drop`).
+  bool dropped_early = false;
 
   // Server commands to it, by sequence.
   std::array<std::string, kReliableCommandsOf<typename G::Records>> commands;
@@ -372,7 +375,10 @@ void server_command(ServerEnd<G>& end, int slot, std::string_view text);
 // active (in pieces when long) but the slots whose bits `not_to` holds.
 template <class G>
 void server_set_string(ServerEnd<G>& end, int index, std::string_view value, uint64_t not_to = 0);
-// `slot` dropped with `reason`: everyone is told, it is told, and it stays a zombie a while.
+// `slot` dropped with `reason`: everyone is told, it is told, and it stays a zombie a while. A
+// client reads no command before its first snapshot of the level, and passes over one marked as not
+// in the game yet: one let go before that is sent snapshots marked as in it, with nothing in them,
+// so the reason carried with them is read.
 template <class G>
 void server_drop(ServerEnd<G>& end, int slot, std::string_view reason);
 
