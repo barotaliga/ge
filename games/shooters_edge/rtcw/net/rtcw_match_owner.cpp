@@ -7,6 +7,7 @@
 #include "shooters_edge/rtcw/net/rtcw_match_owner.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <utility>
 
 #include "shooters_edge/rtcw/server/rtcw_match_bots.hpp"
