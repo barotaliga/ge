@@ -127,8 +127,9 @@ fn cs_step(@builtin(global_invocation_id) id: vec3u) {
   let stay = select(0.0, 1.0, all(here == there));
   let push = eddies(uv, t);
   if (field.info.y > 0.5) {
-    textureStore(flow_out, i, vec4f(0.0, push * field.flow.w / max(field.flow.y, 0.1) * 0.7, 0.0));
-    textureStore(stuff_out, i, vec4f(0.0, 0.0, marbling_at(uv, t, 0.7 * field.flow.w / max(field.flow.y, 0.1), cell * side), 0.0));
+    let marble = marbling_at(uv, t, 0.7 * field.flow.w / max(field.flow.y, 0.1), cell * side);
+    textureStore(flow_out, i, vec4f(0.0, push * field.flow.w / max(field.flow.y, 0.1) * 0.7, marble));
+    textureStore(stuff_out, i, vec4f(0.0, 0.0, marble, 0.0));
     return;
   }
   // The flow carried along itself.
@@ -201,7 +202,10 @@ fn cs_step(@builtin(global_invocation_id) id: vec3u) {
   if ((id.x + 3u * id.y + u32(t / dt + 0.5)) % 8u == 0u) {
     s.z = mix(s.z, pigment_at(uv, t), 1.0 - exp(-8.0 * dt * field.fade.w));
   }
+  // The marbling with its edges gone, a cell and a half across, carried and spread with the flow:
+  // the gas is shaped by it, since a sharp thread would stand as a line on any wall in the gas.
+  let soft = mix(a.w + 0.2 * lap.w, s.z, 0.15);
   let limit = 3.0;
-  textureStore(flow_out, i, vec4f(clamp(h, -0.6, 0.6), clamp(v, vec2f(-limit), vec2f(limit)), 0.0));
+  textureStore(flow_out, i, vec4f(clamp(h, -0.6, 0.6), clamp(v, vec2f(-limit), vec2f(limit)), clamp(soft, 0.0, 1.0)));
   textureStore(stuff_out, i, vec4f(min(s.x, 3.0), min(s.y, 2.0), clamp(s.z, 0.0, 1.0), min(s.w, 1.5)));
 }

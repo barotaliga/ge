@@ -195,8 +195,8 @@ void step_domes(Liquids& liquids, SlimeField& f, double dt, bool warm) {
     const double rx = middle[0] + core::range(f.rng, -0.5, 0.5) * w;
     const double rz = middle[1] + core::range(f.rng, -0.5, 0.5) * h;
     const double cx = std::floor(rx / kVentCell), cz = std::floor(rz / kVentCell);
-    core::Rng vent = core::make_rng(static_cast<uint32_t>(static_cast<int32_t>(cx) * 73856093) ^
-                                    static_cast<uint32_t>(static_cast<int32_t>(cz) * 19349663));
+    core::Rng vent = core::make_rng((static_cast<uint32_t>(static_cast<int32_t>(cx)) * 73856093u) ^
+                                    (static_cast<uint32_t>(static_cast<int32_t>(cz)) * 19349663u));
     SlimeDome d;
     const double spread = 0.22;
     d.x = (cx + 0.15 + 0.7 * core::next(vent)) * kVentCell + core::range(f.rng, -spread, spread);

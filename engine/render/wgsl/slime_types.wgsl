@@ -3,7 +3,8 @@
 // The field is a torus of kSide x kSide cells of `window.z` metres laid on the world: a point of
 // the plan reads the cell its place names, wherever the window stands, so moving the window moves
 // nothing in it. Two pictures:
-//   flow   r the surface's height over the level (m), g and b its velocity along x and z (m/s)
+//   flow   r the surface's height over the level (m), g and b its velocity along x and z (m/s), a
+//          the pigment with its edges gone (0..1), for the gas
 //   stuff  r the reaction (0..: how fiercely it boils), g the froth, b the pigment (0..1, the
 //          marbling), a the stain (blood, rust: what it dissolved)
 
