@@ -309,6 +309,19 @@ const SearchPath& demo_folder(DemoFolder& f, const std::string& basedir, const s
   return f.path ? *f.path : window;
 }
 
+const SearchPath& demo_program(DemoFolder& f, const std::string& basedir, const std::string& opened,
+                               const Demo& d, const SearchPath& window,
+                               std::vector<std::string>& say) {
+  Demo ahead = d;
+  std::string later;  // a fault here is met again, and told, by the demo's own reading
+  while (next_frame(ahead, later) == DemoRead::frame && ahead.state.map.empty()) {
+  }
+  DemoState made_by;
+  made_by.module = ahead.state.module;
+  made_by.multiplayer = ahead.state.multiplayer;
+  return demo_folder(f, basedir, opened, made_by, window, say);
+}
+
 bool timedemo_start(const SearchPath& files, const std::string& name, Timedemo& t,
                     std::string& error, const GameAdapter& game) {
   t = Timedemo{};

@@ -47,13 +47,15 @@ float force_at(float lift) {
   return std::max(std::clamp(lift, -kSteepest, kSteepest) / (2 * kSteepest) + 0.5f, kLeast);
 }
 
-RtcwFlight thrown(const RtcwGameRules& r, int32_t slot, const gc::RtcwCharge& charge) {
+}  // namespace
+
+RtcwFlight rtcw_match_throw(const RtcwGameRules& r, int32_t slot, const gc::RtcwCharge& charge,
+                            sh::Vec3f view) {
   constexpr float kMostLoft = 0.5f, kLoftGone = 30, kHarder = 0.3f, kOut = 8, kDown = 8;
   const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
-  const sh::ViewAxes look =
-      sh::angle_vectors({ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]});
+  const sh::ViewAxes look = sh::angle_vectors(view);
   // It is lofted, the less so the higher the hand aims already, and thrown harder with the loft.
-  const float lift = -ps.view_angles[0];
+  const float lift = -view.x;
   const float loft = 1 - std::clamp(lift, 0.0f, kLoftGone) / kLoftGone;
   sh::Vec3f way = look.forward + sh::Vec3f{0, 0, kMostLoft * loft};
   sh::normalize(way);
@@ -73,6 +75,8 @@ RtcwFlight thrown(const RtcwGameRules& r, int32_t slot, const gc::RtcwCharge& ch
   go.flags = kRtcwMissileBounceMask;
   return go;
 }
+
+namespace {
 
 // The thrown `charge` out of the hand of `slot`, its fuse as far on as it was there.
 void let_fly(RtcwGameRules& r, int32_t slot, const gc::RtcwCharge& charge, const RtcwFlight& go) {
@@ -131,7 +135,8 @@ bool rtcw_match_launch(RtcwGameRules& r, int32_t slot) {
     for (int i = 0; i < 3; ++i) ps.velocity[i] -= look.forward[i] * kKick;
     return true;
   }
-  let_fly(r, slot, *charge, thrown(r, slot, *charge));
+  const sh::Vec3f view{ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]};
+  let_fly(r, slot, *charge, rtcw_match_throw(r, slot, *charge, view));
   return true;
 }
 

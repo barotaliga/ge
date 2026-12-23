@@ -332,8 +332,12 @@ void rtcw_missile_crushed(RtcwGameRules& r, int32_t entity) {
 
 void rtcw_missiles_frame(RtcwGameRules& r) {
   const int32_t now = r.game.level_time;
-  // A burst harms and sets off, but launches nothing: the list keeps its length here.
-  for (RtcwMissileInAir& m : r.missiles) {
+  // A burst may launch another, as a live grenade falls out of a dying hand: that one waits for the
+  // next frame. Each is an entity of its own, so with room for all of them none moves meanwhile.
+  r.missiles.reserve(r.game.ents.size());
+  const size_t flying = r.missiles.size();
+  for (size_t i = 0; i < flying; ++i) {
+    RtcwMissileInAir& m = r.missiles[i];
     RtcwEnt& e = r.game.ents[size_t(m.entity)];
     rtcw_hush(r, e);
     if (m.burst_at >= 0 ? now - m.burst_at <= kToldMs : go_on(r, m)) continue;

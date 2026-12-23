@@ -4,6 +4,7 @@
 // ge:summary Tests: Return to Castle Wolfenstein's decorations, statues, placed models and leaks
 // ge:keywords rtcw props_decoration props_statue misc_gamemodel func_leaky decoration topple leak
 // ge:skill shooter
+#include <cmath>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -188,4 +189,12 @@ TEST(an_effect_spot_belongs_to_the_character_of_its_name_once_it_is_in) {
   CHECK(room.thing().r.linked && room.thing().s.type == sv::kRtcwTypeCastEffect);
   CHECK((room.thing().r.sv_flags & sv::kRtcwSvBroadcast) != 0);
   CHECK(room.r->dressings.spots.empty());
+}
+
+TEST(a_marker_for_characters_stands_on_the_floor_unless_it_hangs) {
+  const std::string marker = R"("classname" "ai_marker" "targetname" "spot" "origin" "200 0 90")";
+  const Room stands(marker), hangs(marker + R"( "spawnflags" "1")");
+  CHECK_MSG(std::fabs(stands.thing().r.origin.z - 24) < 0.5f,
+            std::to_string(stands.thing().r.origin.z));
+  CHECK(hangs.thing().r.origin.z == 90);
 }

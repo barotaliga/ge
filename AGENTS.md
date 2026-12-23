@@ -54,7 +54,7 @@ updates that row's status file (`docs/goals/<row>.md`) in its PR.
 | [`docs/porting/`](docs/porting/README.md) | Porting a classic game system by system (content, maps, picture, models, held weapons, sound, movement, network, server, rules and mods, client, settings, demos, bots, online services, small features): what is shared and where, what each game owns, the hook points, the ledger of benefits taken and drawbacks left, the gaps |
 | [`docs/detail.md`](docs/detail.md) | Brush detail (M42): bevels on exposed brush edges and which edges stay sharp, decals clipped to surfaces that age in a pool, seeded props by rules, the labs |
 | [`docs/ragdoll.md`](docs/ragdoll.md) | Ragdolls (M94): a body that dies goes limp under the killing blow; the shape, the fit, the body, the blow, the world, the skin, and what a game does |
-| [`docs/blueprint.md`](docs/blueprint.md) | The texture grower (M127): a small painted texture read as shapes, painted light, materials and rivets, and drawn again 2 to 16 times larger with its maps; the steps, the lab, the limits |
+| [`docs/blueprint.md`](docs/blueprint.md) | The texture grower (M127): a small painted texture read by a network that learned from invented ones (shapes, painted light, height, materials), and drawn again 2 to 16 times larger with its maps; the steps, training, the lab, the limits |
 | [`docs/water.md`](docs/water.md) | Water and wind (M24): the bodies and the one query, the waves the wind grows, floating, swimming tuned per game, flowing water, the colour from what is in the water, the surface and the view under it, the sound, and the labs |
 | [`docs/storms.md`](docs/storms.md) | Thunderstorms (M37): the cell's life cycle, the gust front and the rain, lightning's kinds, strokes, flicker and channels, the light a frame catches, thunder by distance, the picture and the labs |
 | [`docs/liquids.md`](docs/liquids.md) | Liquids other than water (M30): viscosity, yield and harm on a body's stuff, the wind and the swimmer in them, lava and slime drawn, and the labs |
@@ -104,7 +104,9 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   maps written as scripts by agents, standard library only, saved as `.map` text that `ge map
   export` builds in C++; it never runs in a game. The bots' net trainer (`kits/shooterbots/train`,
   `docs/goals/M82.md`) is the third: PyTorch run offline over rows read off recordings, its output a
-  weights file the game runs in C++; it never runs in a game and CI never runs it. No other
+  weights file the game runs in C++; it never runs in a game and CI never runs it. The texture
+  reader's trainer (`engine/blueprint/train`, `docs/goals/M127.md`) is the fourth, the same way: PyTorch
+  run offline over textures the C++ painter invents, its output a weights file. No other
   scripting enters the tree. The one
   runtime exception is Shooter's Edge's QC VM and compiled-module VM (`kits/progs`,
   `docs/shooters-edge.md`), which execute existing mods' bytecode (a `.dat` or a `.qvm`) for
@@ -411,7 +413,7 @@ characters.
 | `engine/server/` | The server core (`ge::server`, `docs/servers.md`): `ServerGame` a game plugs in, the frame, the node, session and hosting round it, the dedicated process (`ge_add_server`), the sample game and trial | `net` |
 | `engine/hub/` | The hub (`ge::hub`, `docs/hub.md`): a game's `HubSpec`, the poller of masters and status records, the index, the JSON API, HTTP with server-sent events, the process (`ge_add_hub`) | `net` |
 | `engine/web/` | The web (`ge::web`, `docs/hub.md` § Watching in a browser): a game's viewer in the browser: its arguments from the hub's page, the page's calls (fetch, paint, canvas, status line); `ge_add_web_viewer` | `net` |
-| `engine/blueprint/` | The texture grower (`ge::blueprint`, `docs/blueprint.md`): a small painted texture taken apart into shapes, painted light, materials and rivets, and drawn again large with every map | `textures` |
+| `engine/blueprint/` | The texture grower (`ge::blueprint`, `docs/blueprint.md`): a small painted texture read by a network, drawn again large with every map; `painter/` invents what it learns from, `train/` the trainer | `textures` |
 | `engine/texgen/` | Procedural textures (`ge::texgen`, `docs/textures.md`): the `.tex` recipe, tileable noise, the layer kinds, the bake to maps and its disk cache; `library/` the specimens | `textures` |
 | `engine/snow/` | Snow over any ground (`ge::snow`, `docs/snow.md`): the layer and its cover, sparse fixed-point tiles, `sample`, `press` and imprint records, reference contacts, the snapshot | `snow` |
 | `engine/vfs/` | Content files (`ge::vfs`): packs, zips, the search path, wads; the one file inside gzip, zstd, xz, bzip2, tar, zip, 7z, LHA or RAR; the zstd stream recordings are packed with (M18a, M23j) | `vfs` |
