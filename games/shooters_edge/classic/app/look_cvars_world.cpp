@@ -145,6 +145,23 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
           .kind = gc::CvarKind::boolean,
           .values = k.values},
          k.value);
+  for (const Kind& k :
+       {Kind{"r_player_signs",
+             "Whether a sign shows over a player who calls out, types or has gone quiet.",
+             "0: none (the default); 1: over everyone but you, and yours is told to the others. "
+             "Quake III Arena's own always show",
+             &picture.player_signs},
+        Kind{"r_carrier_mark", "Whether a picture shows over the head of whoever has a flag.",
+             "0: none (the default); 1: over every carrier but you, never through a wall",
+             &picture.carrier_mark}})
+    ge::classic::classic_mode(bind(cv,
+                                   {.name = k.name,
+                                    .flags = gc::kArchive,
+                                    .help = k.help,
+                                    .kind = gc::CvarKind::boolean,
+                                    .values = k.values},
+                                   k.value),
+                              "0");
   bind(cv,
        {.name = "r_fullbrightskins",
         .flags = gc::kArchive,
@@ -379,6 +396,8 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
       {"v_suitcshift", "v_quadcshift v_pentcshift v_ringcshift"},
       {"cl_gibfilter", "cl_deadbodyfilter"},
       {"r_itempulse", "r_respawns"},
+      {"r_player_signs", "r_carrier_mark"},
+      {"r_carrier_mark", "r_player_signs"},
       {"r_waterwarp", "r_wateralpha"},
       {"r_drawvweps", "cl_novweps"},
       {"r_powershells", "r_fullbrightskins"},

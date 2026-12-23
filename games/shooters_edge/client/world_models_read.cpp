@@ -978,6 +978,8 @@ void finish_models(ModelsRead& m, const br::Map& map) {
     frames.push_back(gr::flare_frame(kFlarePx));
     m.lamp_flares = ge::brush::lamp_flares(map.flares);
   }
+  m.signs = uint32_t(frames.size());  // the pictures over players' heads
+  for (gr::SpriteFrame& f : sign_frames()) frames.push_back(std::move(f));
   if (!map.models.empty()) m.probe = models::make_probe(map);
 }
 

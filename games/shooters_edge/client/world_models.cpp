@@ -281,6 +281,28 @@ void add_map_flares(WorldModels& m, const gr::FrameView& view) {
   }
 }
 
+// The signs over players' heads: each picture facing the eye at its own white whatever the room,
+// sharp enough to read, hidden by the depth of what stands before it.
+void add_signs(WorldModels& m, std::span<const SignDraw> signs) {
+  if (!m.has_sprites || m.signs == ModelKind::kNone) return;
+  for (const SignDraw& sign : signs) {
+    if (m.sprite_draws.size() >= gr::kMaxSprites) return;
+    gr::SpriteDraw s;
+    s.frame = m.signs + uint32_t(sign.picture);
+    s.facing = gr::SpriteFacing::parallel;
+    s.blend = gr::SpriteBlend::over;
+    s.outdoor = 0;
+    s.smooth = true;
+    s.glow = 1;
+    s.scale = float(2 * double(sign.radius) * br::kUnitM / kSignPx);
+    s.colour[3] = sign.alpha;
+    double w[3];
+    to_world(sign.at, w);
+    for (int a = 0; a < 3; a++) s.position[a] = s.last[a] = w[a];
+    m.sprite_draws.push_back(s);
+  }
+}
+
 }  // namespace
 
 void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldModels& m,
@@ -298,6 +320,7 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
   m.vweps = read.vweps;
   m.glow_disc = read.glow_disc;
   m.map_flare = read.map_flare;
+  m.signs = read.signs;
   m.lamp_flares = std::move(read.lamp_flares);
   m.skin_files = std::move(read.skin_files);
   m.files = read.files;
@@ -821,6 +844,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
   m.flash_tint = 0;
   if (in_place.flash_blend) add_glow_discs(m, view, dynamic, in_place.self);
   if (in_place.flares) add_map_flares(m, view);
+  add_signs(m, in_place.signs);
   // r_gore: the bodies torn from their own models, drawn whatever their entities do.
   if (ragdolls != nullptr && m.has_morph)
     step_gore(&d, &m.morph, m.ragdolls, limp_world, t, m.morph_draws);

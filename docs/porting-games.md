@@ -405,6 +405,8 @@ both ways:
 | --- | --- | --- | --- |
 | A power's coloured shell on its carrier (`r_powershells`) | Quake II | the window's model draw (`games/shooters_edge/q2/defs/q2_look.hpp`'s `power_look`), either game's bits | on in Quake II, off in Quake |
 | An item's pulsing light (`r_itempulse`) | Quake II | the same | on in Quake II, off in Quake |
+| Signs over players' heads (`r_player_signs`) | Quake III Arena and the team games after it | `genres/shooter/signs.hpp` (who wears which, seen by whom), `games/shooters_edge/client/signs.hpp` (the pictures) | always on in Quake III Arena, as it had them; off in Quake and Quake II |
+| A mark over a flag's carrier (`r_carrier_mark`) | the objective games | `games/shooters_edge/client/signs.hpp`, a game's `ClientModule::carriers` | off in every game that never had it |
 | The landing dip (`v_landdip`) | Quake II (its server's fall kick) | `engine/camera`'s first-person rig | 0 in Quake; Quake II's own kick from its rules |
 | The easy jump, the blast-jump helper, aim help, the quick weapon, weapon groups, place names, the demo transport, chat ignore lists | Quake's clients | `genres/shooter`, `engine/console` | as each game's clients had them |
 | The radar, autotrack, highlights, the live map | Quake's tools | `engine/overview`, the window's demo code, on both games' recordings | on |

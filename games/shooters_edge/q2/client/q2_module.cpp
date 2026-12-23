@@ -46,6 +46,10 @@ namespace shooters_edge::client {
 
 namespace {
 
+// Its capture-the-flag servers mark whoever has a flag with an effect bit of its colour.
+constexpr CarrierMark kFlags[] = {{.effect = 0x40000, .picture = int(SignArt::red_flag)},
+                                  {.effect = 0x80000, .picture = int(SignArt::blue_flag)}};
+
 // Its rules' weapons' view models, in their weapon order.
 void q2_held_view_models(std::vector<std::string_view>& out) {
   for (const server::SqWeaponRow& row : server::kSqWeapons) out.emplace_back(row.view_model);
@@ -203,6 +207,7 @@ const ClientModule q2_client_module{
     .q2_look_bits = true,
     .item_turns = &q2_item_turns,
     .held_view_models = &q2_held_view_models,
+    .carriers = kFlags,
     .rules_words = true,
     .fires_q2_arms = true,
 };

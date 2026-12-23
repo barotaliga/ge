@@ -68,6 +68,9 @@ void set_info(std::vector<std::pair<std::string, std::string>>& keys, const std:
   }
 }
 
+// A user info key that is on: anything but nothing and 0.
+bool says_yes(const std::string& v) { return !v.empty() && v != "0"; }
+
 // A colour key's value (`topcolor`, `bottomcolor`) as the palette's colour row, 0..13: its
 // leading digits, held to the rows a player can wear; 0 when it has none.
 int colour_of(const std::string& v) {
@@ -246,6 +249,19 @@ bool offers_vweps(const DemoState& s) {
   return false;
 }
 
+// When a player's machine was last heard from, by the age his moves are sent with. The byte stops at
+// 255 ms: from there his silence is counted from the first frame that said so, and one who was out
+// of sight comes back as silent as the byte says, no more.
+constexpr int kAgeFull = 255;
+constexpr double kSentGap = 0.25;  // s without his state: he was out of sight
+
+void note_heard(DemoState& s, size_t slot, int age_ms) {
+  const double by_byte = s.time - age_ms / 1000.0;
+  const bool in_sight = s.time - s.state_sent_s[slot] < kSentGap && s.heard_s[slot] <= s.time;
+  s.heard_s[slot] = age_ms >= kAgeFull && in_sight ? std::min(s.heard_s[slot], by_byte) : by_byte;
+  s.state_sent_s[slot] = s.time;
+}
+
 void player_info(Demo& d, DemoMsg& m) {
   const Wire w = wire_of(d);
   const int slot = m.u8();
@@ -256,7 +272,7 @@ void player_info(Demo& d, DemoMsg& m) {
   const float x = origin(m, w), y = origin(m, w), z = origin(m, w);
   p.origin = {x, y, z};
   p.frame = m.u8();
-  if ((flags & 0x1) != 0) m.u8();  // msec
+  const int age_ms = (flags & 0x1) != 0 ? m.u8() : 0;  // since his last move (255: that or more)
   int impulse = 0;                 // the visible weapon, when the server offers them
   if ((flags & 0x2) != 0) {        // a delta usercmd from the null command
     const int bits = m.u8();
@@ -318,6 +334,7 @@ void player_info(Demo& d, DemoMsg& m) {
   if (!p.gib && offers_vweps(d.state)) p.vwep = impulse;
   p.present = true;
   if (slot >= 0 && slot < 32) {
+    note_heard(d.state, static_cast<size_t>(slot), age_ms);
     d.state.players[static_cast<size_t>(slot)] = p;
     d.state.player_velocity[static_cast<size_t>(slot)] = {vel[0], vel[1], vel[2]};
     d.state.player_velocity_read |= 1u << slot;
@@ -719,6 +736,7 @@ bool read_client_messages(Demo& d, DemoMsg& m, std::string& error) {
           s.bottom[k] = colour_of(info_field(info, "bottomcolor"));
           s.skins[k] = info_field(info, "skin");
           s.figures[k] = info_field(info, "model");
+          s.typing[k] = says_yes(info_field(info, "chat"));
         }
         break;
       }
@@ -783,6 +801,7 @@ bool read_client_messages(Demo& d, DemoMsg& m, std::string& error) {
           if (key == "bottomcolor") s.bottom[k] = colour_of(value);
           if (key == "skin") s.skins[k] = value;
           if (key == "model") s.figures[k] = value;
+          if (key == "chat") s.typing[k] = says_yes(value);
         }
         break;
       }

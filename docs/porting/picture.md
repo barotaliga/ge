@@ -184,6 +184,7 @@ The exit and each map's score: `docs/goals/M71.md`.
 | Coloured light carried through the modern look | Quake II | `bsp_draw.hpp`; any family with RGB lightmaps |
 | The maps' light as a setting (`intensity`, `r_modulate`) | Quake II | `look.hpp`'s `light_intensity` and kin, both looks; Quake keeps 2, 1 |
 | A power's coloured shell, an item's pulse (`r_powershells`, `r_itempulse`) | Quake II | `games/shooters_edge/q2/defs/q2_look.hpp`'s `power_look`; on in Quake II, off in Quake |
+| Signs over players' heads, a mark over a flag's carrier (`r_player_signs`, `r_carrier_mark`) | Quake III Arena, the objective games | `genres/shooter/signs.hpp`, `client/signs.hpp`; off where a game never had them |
 | A map's own fog, sky box and its turn | the later clients of both | `bsp_fog.hpp`, `sky_box.hpp`, `map_fog.hpp` |
 | Real-time lights and shadows, our sky, water, lava, slime, bloom, upscaled textures | ours | classic-enhance switches, every family |
 

@@ -371,6 +371,13 @@ void demo_fx_scene(const DemoState& s, const DemoFx& fx, const LoadedMap* map,
   for (size_t k = 0; k < count; k++)
     if (players[k].present && players[k].model > 0)
       out.bodies.push_back({static_cast<int>(k) + 1, players[k].origin, !players[k].dead});
+  demo_signs(s, out.signed_players);
+  // Quake's recordings carry no module of their own.
+  const ClientModule* game = s.module != nullptr ? s.module : client_module("q1");
+  out.carriers = game != nullptr ? game->carriers : std::span<const CarrierMark>();
+  out.sign_s = s.time;
+  out.prints = {};
+  out.print_levels = {};
   out.own = listener_of(s);
   const DemoEntity* own =
       out.own >= 1 && static_cast<size_t>(out.own) <= count ? &players[out.own - 1] : nullptr;
