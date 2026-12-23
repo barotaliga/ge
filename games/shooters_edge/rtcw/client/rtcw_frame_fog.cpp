@@ -16,6 +16,7 @@ namespace gc = ge::classic;
 br::app::FrameFog rtcw_frame_fog(const gc::RtcwFog& air, const br::app::DistanceFog& sky) {
   br::app::FrameFog out;
   out.measure = br::app::FogMeasure::ahead;
+  out.air_over_sky = true;
   if (!air.on) return out;
   out.air.form = air.by_distance ? br::app::FogForm::linear : br::app::FogForm::exponential;
   std::copy_n(air.colour, 3, out.air.colour);

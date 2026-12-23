@@ -52,7 +52,6 @@
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effects.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
-#include "shooters_edge/rtcw/client/rtcw_sky_haze.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
@@ -715,13 +714,7 @@ void run(gl::Lab& lab) {
     }
     const auto draw = [&](const Eye& eye, const cl::RtcwScene& scene) {
       cl::FxFrame fx;
-      ge::brush::app::FrameFog now = fog;
-      cl::RtcwHazeEye from{.fov_x = eye.view.fov_x, .fov_y = eye.view.fov_y};
-      std::copy_n(eye.view.eye, 3, from.at);
-      from.angles[0] = eye.view.pitch, from.angles[1] = eye.view.yaw;
-      from.angles[2] = eye.view.roll;
-      cl::rtcw_haze_clouds(map->bsp.map, from, now);
-      fx.distance_fog = &now;
+      fx.distance_fog = &fog;
       fx.scene = &scene;
       for (const cl::RtcwSceneBrush& b : scene.brushes) {
         cl::Placed p;

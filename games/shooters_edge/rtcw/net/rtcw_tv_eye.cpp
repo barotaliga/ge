@@ -26,47 +26,23 @@ namespace sv = shooters_edge::server;
 
 namespace {
 
-// One row of the board, as a player on the row's own side reads it.
-struct BoardRow {
-  int32_t slot = 0, score = 0, powers = 0, play_as = 0, lives = 0, side = 0;
-};
-
-BoardRow row_of(const RtcwTvState& match, size_t slot) {
+RtcwBoardRow row_of(const RtcwTvState& match, size_t slot) {
   constexpr int32_t kOut = -2;  // waits with no life left
   const gc::RtcwPlayerState& ps = match.players[slot].state;
-  BoardRow row{.slot = int32_t(slot),
-               .score = ps.persistant[sv::kRtcwKeptScore],
-               .powers = match.entities[slot].present ? match.entities[slot].state.powerups : 0,
-               .play_as = ps.stats[gc::kRtcwStatPlayerClass],
-               .lives = ps.persistant[sv::kRtcwMpKeptLives],
-               .side = ps.persistant[sv::kRtcwKeptTeam]};
+  RtcwBoardRow row{.slot = int32_t(slot),
+                   .score = ps.persistant[sv::kRtcwKeptScore],
+                   .powers = match.entities[slot].present ? match.entities[slot].state.powerups : 0,
+                   .play_as = ps.stats[gc::kRtcwStatPlayerClass],
+                   .lives = ps.persistant[sv::kRtcwMpKeptLives],
+                   .side = ps.persistant[sv::kRtcwKeptTeam]};
   if (row.lives == 0 && (ps.move_flags & gc::kRtcwFlagLimbo) != 0) row.lives = kOut;
   return row;
 }
 
-std::string with_players(std::string why, std::span<const int> players) {
-  why += "; the match holds players";
-  for (const int p : players) why.append(" ").append(std::to_string(p));
-  return why;
-}
-
-int recording_of(std::span<const uint8_t> match, int slot, std::vector<uint8_t>& out,
-                 std::string& error) {
-  std::vector<int> players;
-  std::string why;
-  if (!g3::tv_demo_players<RtcwTvEye>(match, players, why)) return 0;
-  g3::TvDemoNotes notes;
-  if (!players.empty() && g3::tv_to_demo<RtcwTvEye>(match, slot, out, notes, error)) return 1;
-  error = players.empty() ? "nobody plays in this match" : with_players(error, players);
-  return -1;
-}
-
-const bool g_handed_over = [] {
-  client::rtcw_match_eyes() = {.recording = recording_of, .live = [](std::span<const uint8_t> s) {
-                                 return client::gen3_live_eye<RtcwTvEye>(s, "rtcw");
-                               }};
-  return true;
-}();
+const bool g_handed_over = client::RtcwDemoEyes::hand_over(
+    &client::gen3_replay_eye<RtcwTvEye>, [](std::span<const uint8_t> stream) {
+      return client::gen3_live_eye<RtcwTvEye>(stream, "rtcw");
+    });
 
 std::string counted(const g3::TvDemoNotes& n) {
   return std::to_string(n.snapshots) + " snapshots, " + std::to_string(n.lines) + " lines and " +
@@ -77,25 +53,20 @@ std::string counted(const g3::TvDemoNotes& n) {
 
 const ge::server::ServerGame& RtcwTvEye::program() { return rtcw_server_game(); }
 
-std::string RtcwTvEye::scores_line(std::vector<std::pair<int32_t, int32_t>>& told,
-                                   const RtcwTvState& match) {
-  std::vector<BoardRow> board;
+std::string RtcwTvEye::scores_line(Told& told, const RtcwTvState& match) {
+  Told board;
   for (size_t slot = 0; slot < match.players.size(); ++slot)
     if (match.players[slot].present) board.push_back(row_of(match, slot));
   if (board.size() < 2) return {};  // one player's own recording: its lines have the board
-  std::ranges::stable_sort(board, std::ranges::greater{}, &BoardRow::score);
+  std::ranges::stable_sort(board, std::ranges::greater{}, &RtcwBoardRow::score);
 
-  std::vector<std::pair<int32_t, int32_t>> now;
-  now.reserve(board.size());
-  for (const BoardRow& r : board)
-    now.emplace_back(r.score, r.slot | r.play_as << 8 | r.side << 12 | (r.lives & 0xffff) << 16);
-  if (now == told) return {};
-  told = std::move(now);
+  if (board == told) return {};
+  told = board;
 
   constexpr size_t kSideScores = 6, kLongest = 1000;
   std::string rows;
   size_t many = 0;
-  for (const BoardRow& r : board) {
+  for (const RtcwBoardRow& r : board) {
     std::string line;
     for (const int32_t n : {r.slot, r.score, 0, 0, 0, r.powers, r.play_as, r.lives})
       line.append(" ").append(std::to_string(n));
@@ -113,7 +84,8 @@ int rtcw_demo_convert(std::span<const uint8_t> in, std::string_view to_ext, int 
                       std::vector<uint8_t>& out, std::string& said, std::string& error) {
   g3::TvDemoNotes notes;
   if (to_ext == "dm_60") {
-    const int made = ge::replay::is_stream(in) ? recording_of(in, pov, out, error) : 0;
+    const int made =
+        ge::replay::is_stream(in) ? client::gen3_replay_eye<RtcwTvEye>(in, pov, out, error) : 0;
     if (made > 0) said = "one player's view of the match written as a recording";
     return made;
   }

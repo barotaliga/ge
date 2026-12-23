@@ -31,6 +31,11 @@ TEST(a_density_is_drawn_with_the_skys_own_fog_measured_straight_ahead) {
   CHECK(one.measure == ba::FogMeasure::ahead);
 }
 
+TEST(a_sky_with_no_fog_of_its_own_stands_in_the_airs) {
+  const ba::FrameFog f = rtcw_frame_fog(air(false, 0.001f), {});
+  CHECK(f.air_over_sky && !f.sky.on());
+}
+
 TEST(a_far_distance_is_drawn_from_its_start_to_its_end) {
   const ba::FrameFog f = rtcw_frame_fog(air(true, 2700), {});
   CHECK(f.air.form == ba::FogForm::linear && f.air.start == 0 && f.air.end == 2700);
