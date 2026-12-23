@@ -84,12 +84,21 @@ namespace shooters_edge::server {
 // What a match leaves out, by the bits of `dmflags`.
 inline constexpr int32_t kRtcwPlaySoftFalls = 8, kRtcwPlaySilent = 32, kRtcwPlayNoClips = 64;
 
+// The setting `sv_wear`, one thing in the campaign and in a match.
+inline constexpr const char* kRtcwWearHelp =
+    "Whose weapons the players' fire as, from the next map on: another classic game's numbers and "
+    "shots from this game's own.";
+inline constexpr const char* kRtcwWearValues =
+    "empty: this game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III Arena's";
+
 struct RtcwRulesSettings {
   gc::RtcwRelease release = gc::RtcwRelease::kSingle;
   int32_t game_type = gc::kRtcwGameSingle;
   int32_t skill = 1;
   int max_clients = 64;
   std::string map_name;
+  // Whose weapons the players' fire as: "q1", "q2" or "q3", empty: their own (rtcw_worn_arms.hpp).
+  std::string wear;
   bool cheats = false;  // the player may type them (rtcw_game_cheats.hpp)
   // Multiplayer (rtcw_match.hpp): how often each side's fallen come back (the Axis, the Allies),
   // how many bodies a player has in all (0: no end), and a fight with knives alone.

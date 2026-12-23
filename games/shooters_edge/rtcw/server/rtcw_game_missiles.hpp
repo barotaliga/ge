@@ -84,6 +84,7 @@ struct RtcwBlast {
   int32_t shooter = gc::kRtcwEntityWorld;
   int32_t damage = 0;
   float reach = 0;
+  float fades = 0;                       // as a charge's
   int32_t cause = 0;                     // `RtcwDeath`
   int32_t missile = -1;                  // what burst, -1 when no missile did
   int32_t spared = gc::kRtcwEntityNone;  // the entity it does nothing to
