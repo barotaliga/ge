@@ -284,6 +284,31 @@ struct AirTraffic {
   unsigned seed = 1;
 };
 
+// THE MOMENT'S LIGHTS ON GAS ALREADY IN THE AIR (render/wgsl/gas_lights.wgsl): the blasts, muzzle
+// flashes and passing shots of this frame, so smoke born in the dark brightens while one burns and
+// goes dark again after it. Particles that are puffs (render/particles.hpp) and the trails' gas
+// (render/strands.hpp) add them to the light they were born with, in the vertex stage; an
+// explosion's own ball is lit by its `BlastLight`. No shadow is looked up: a game leaves out a
+// light that does not see the smoke. The numbers are engine/bake's `Light`: a white surface facing
+// it at d m is `colour` / (d^2 + core^2) of the picture's white, gone at the reach.
+inline constexpr int kGasLights = 8;
+struct GasLight {
+  double at[3] = {0, 0, 0};      // world m
+  double colour[3] = {0, 0, 0};  // whites at 1 m
+  double core_m = 0;             // the fall-off's near limit
+  double reach_m = 0;            // where it has faded to nothing (0: never)
+};
+struct GasLights {
+  int count = 0;
+  GasLight light[kGasLights];
+};
+// The most this light can be at a point `d` m away, whites (its colour's largest channel): what a
+// game with more lights than kGasLights ranks them by.
+double gas_light_at(const GasLight& l, double d);
+// The passes' rows, two a light (where and its core squared; its colour and one over its reach
+// squared), the unused ones 0. The count, 0..kGasLights.
+int gas_rows(const GasLights& gas, float rows[][4]);
+
 struct FrameView {
   // The eye, world metres, and where it looks.
   double eye[3] = {0, 0, 0};
@@ -322,6 +347,7 @@ struct FrameView {
   bool toe = true;
 
   Flashes flashes{};   // the lightning's lamps; the default is none
+  GasLights gas{};     // the moment's lights on smoke in the air; the default is none
   SkyStyle style{};    // the kind of sky (render/sky_style.hpp); the default is the Earth's
   MoonSet moons{};     // the moons over it (render/moons.hpp); the default the Earth's alone
   ValleyFog valley{};  // the sea of fog in the valleys (render/valley_fog.hpp); the default none

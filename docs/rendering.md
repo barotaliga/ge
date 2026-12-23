@@ -3622,6 +3622,16 @@ strand its owner's colour.
 
 **A blast moves smoke.** `gust` keeps the last eight; smoke laid before one is thrown aside from it.
 
+**A later flash lights it.** Smoke is born with the light of its place and keeps it, so a trail in a
+dark room is dark. `FrameView::gas` is the frame's lights on what already hangs in the air: up to
+eight blasts, muzzle flashes or passing shots, in the numbers of `engine/bake`'s `Light`. The gas and
+the particle pool's puffs add them to the light they were born with (`render/wgsl/gas_lights.wgsl`),
+brighter on the side toward the light, and are dark again the frame after. It is worked out in the
+vertex stage, so a frame without a flash pays nothing. No shadow is looked up: the game leaves out a
+light with a wall between it and the smoke, and ranks more than eight by `gas_light_at`. Only
+`prepare_particles`'s view overload hands them to the pool. An explosion's own ball is lit by its
+`BlastLight::lit`, which a game may set anew every frame.
+
 **Under water** the smoke is a short white boil and each node lets a few bubbles go, one ball each.
 
 The lab is `gpu-strands`.

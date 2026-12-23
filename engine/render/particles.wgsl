@@ -13,6 +13,7 @@
 #include "render/wgsl/sun_shadow.wgsl"
 #include "render/wgsl/particle_types.wgsl"
 #include "render/wgsl/blackbody.wgsl"
+#include "render/wgsl/gas_lights.wgsl"
 
 @group(1) @binding(0) var<uniform> ground: TerrainParams;
 @group(1) @binding(1) var horizon0: texture_2d<f32>;
@@ -41,6 +42,7 @@ struct VertexOut {
   // A PUFF of smoke (Particle::grow at least kPuffGrow): x 1, y its turn now (radians), zw its own
   // place in the billows' noise. x 0: a speck, drawn in the pool's shape.
   @location(7) @interpolate(flat) puff: vec4f,
+  @location(8) gas: vec3f,  // what this frame's flashes light a puff with, brighter toward them
 }
 
 // A particle that spreads at least this fast, m/s, is a PUFF (smoke, mist, steam, dust): drawn
@@ -145,7 +147,28 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   } else {
     out.even = sky_irradiance(vec3f(0.0, 1.0, 0.0));
   }
+  out.gas = vec3f(0.0);
+  if (puffed && pp.glow.y > 0.0) {
+    // The light at its middle and how it changes across it, laid flat over the quad.
+    let mid = centre + frame.eye.xyz;
+    let ax = along * (0.5 * half_len);
+    let ay = across * (0.25 * size);
+    let l = flashes_on(mid, size);
+    let gx = flashes_on(mid + ax, size) - flashes_on(mid - ax, size);
+    let gy = flashes_on(mid + ay, size) - flashes_on(mid - ay, size);
+    let white = select(vec3f(p.albedo) * p.tint, p.tint, p.kelvin < 0.0);
+    out.gas = max(l + c.x * gx + c.y * gy, vec3f(0.0)) * white * white_luminance();
+  }
   return out;
+}
+
+// This frame's flashes on a puff `wide` m across, at `at` (world m), whites.
+fn flashes_on(at: vec3f, wide: f32) -> vec3f {
+  var sum = vec3f(0.0);
+  for (var k = 0u; k < u32(pp.glow.y); k++) {
+    sum += gas_light(at, wide, pp.lights[2u * k], pp.lights[2u * k + 1u]);
+  }
+  return sum;
 }
 
 struct FragmentOut {
@@ -310,7 +333,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     // haloed by the snow thrown under it.
     c += albedo / PI * lamps_through(in.rel, -to_eye, in.position.xyz, 0.6, 0.6);
   }
-  c += in.hot.rgb;
+  c += in.hot.rgb + in.gas * shade;
   let hazed = haze(c, in.position.xy * frame.size.zw, length(in.rel));
   var out: FragmentOut;
   // Added to what is behind (ParticleSettings::additive): the light alone, nothing hidden.
