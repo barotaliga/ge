@@ -14,7 +14,7 @@ namespace ge::render {
 
 namespace {
 
-constexpr std::array<StrandLook, 12> kLooks{{
+constexpr std::array<StrandLook, 13> kLooks{{
     // A solid motor's: thick smoke, near the grey of the blast it ends in, thrown back out of a
     // short flame, torn up at once.
     {.id = "strand.rocket",
@@ -215,6 +215,27 @@ constexpr std::array<StrandLook, 12> kLooks{{
      .glow_m = 0.035f,
      .burns = true,
      .bubbles = 2},
+    // A burning fuse's: sparks spat from its end, and a hair of pale smoke that climbs from it
+    // whether what it burns on flies or lies.
+    {.id = "strand.fuse",
+     .spacing_m = 0.16f,
+     .life_s = 0.95f,
+     .width_m = 0.005f,
+     .spread_m = 0.04f,
+     .thick = 0.7f,
+     .keep = 0.05f,
+     .rise_mps = 0.42f,
+     .wander_m = 0.11f,
+     .broken = 0.8f,
+     .albedo = {0.62f, 0.61f, 0.6f},
+     .glow = {1.0f, 0.62f, 0.22f},
+     .glow_keys = 5,
+     .glow_s = 0.022f,
+     .glow_m = 0.006f,
+     .burns = true,
+     .bubbles = 3,
+     .fizz = 12,
+     .rest_s = 0.12f},
 }};
 
 constexpr float kStop = 0.09f;  // s: what the air takes to stop a thrown gas

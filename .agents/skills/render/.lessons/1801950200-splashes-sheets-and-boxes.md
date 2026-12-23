@@ -2,7 +2,7 @@
 title: A splash needs thin necks with beads, and a sheet seen edge on needs the screen's own derivative
 date: 2026-12-23
 scope: engine/render/splats.wgsl, engine/render/swipes.wgsl, engine/render/gathers.wgsl
-concepts: [splat, splash, fingers, swipe, edge-on, fwidth, comb, cull, depth-box, halo, card]
+concepts: [splat, splash, fingers, swipe, edge-on, fwidth, comb, cull, depth-box, halo, card, saw, stream]
 ---
 
 - A splash made of ten even fingers reads as a hand. Thirteen of very uneven length (`h^3`), each
@@ -21,3 +21,6 @@ concepts: [splat, splash, fingers, swipe, edge-on, fwidth, comb, cull, depth-box
   white mirror makes meat look like purple glass. Judge every substance in a real dark room.
 - Fire over about 2 whites goes salmon through the tone curve: keep the body under that and give the
   heart a yellow of its own.
+- A stream made of events a tenth of a second apart pulses unless each piece takes its own moment of
+  that tenth. The mark of a held thing belongs to the first event: later ones refresh it, for a new
+  mark an event flickers with its seed.

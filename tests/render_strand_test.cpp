@@ -71,6 +71,27 @@ TEST(a_jump_leaves_a_gap) {
   CHECK(s.ring[2].prev == gr::kStrandNone);
 }
 
+TEST(a_fuse_lying_still_smokes_on) {
+  gr::Strands s;
+  gr::reset_strands(s, {.capacity = 256, .flying = 4});
+  const gr::StrandLook& fuse = *gr::strand_look("strand.fuse");
+  CHECK(fuse.fizz > 0 && fuse.fizz <= gr::kStrandFizz);
+  const uint32_t id = gr::begin_strand(s, fuse, 5);
+  for (int i = 0; i <= 72; ++i) gr::lay_strand(s, id, at(0, i / 72.0));
+  // A node each `rest_s` of the second, linked, and the one riding on it.
+  CHECK(s.added >= 7 && s.added <= 10);
+  for (uint32_t i = 1; i < s.added; ++i) {
+    CHECK(s.ring[i].prev == i - 1);
+    CHECK(s.ring[i].born > s.ring[i - 1].born);
+  }
+  // A rocket held still leaves none.
+  gr::Strands r;
+  gr::reset_strands(r, {.capacity = 256, .flying = 4});
+  const uint32_t still = gr::begin_strand(r, rocket(), 5);
+  for (int i = 0; i <= 72; ++i) gr::lay_strand(r, still, at(0, i / 72.0));
+  CHECK(r.added == 2);
+}
+
 TEST(an_ended_strand_takes_no_more) {
   gr::Strands s;
   gr::reset_strands(s, {.capacity = 256, .flying = 2});
