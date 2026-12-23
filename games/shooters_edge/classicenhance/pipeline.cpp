@@ -134,6 +134,7 @@ std::string stage_key(Stage s, const RunOptions& o) {
             " sharpen " + num(e.sharpen) + " grain " + num(e.grain) + " relief " + num(e.relief) +
             " limit " + std::to_string(o.texture_limit) + network_key(e);
     if (o.tga_from_bottom) text += " tga from the bottom";
+    if (o.light_played) text += " light played";
     for (const std::string& m : o.maps) text += " map " + m;
   } else if (s == Stage::redrawn) {
     const EnhanceOptions& e = o.textures;
@@ -141,6 +142,7 @@ std::string stage_key(Stage s, const RunOptions& o) {
             std::string(classic::upscaler_row(o.upscaler).word) + " scale " +
             std::to_string(e.scale) + " relief " + num(e.relief) + " fullbright " +
             std::to_string(e.fullbright_first) + " limit " + std::to_string(o.texture_limit);
+    if (o.light_played) text += " light played";
     for (const std::string& m : o.maps) text += " map " + m;
   } else if (s == Stage::lightmaps) {
     // The rebake reads the enhanced albedo's means: a new texture stage reruns it.
@@ -864,7 +866,7 @@ bool files_textures(const classic::content::SearchPath& files,
     brush::MaterialOptions reads;
     reads.rules = classic::content::material_rules_of_map(profile, map);
     for (brush::MapPicture& pic :
-         classic::content::map_textures(files, map, file, store, false, reads)) {
+         classic::content::map_textures(files, map, file, store, true, reads)) {
       if (pic.hidden || pic.rgba.empty() || never_drawn(pic.name) || seen.count(pic.name) != 0)
         continue;
       seen.insert(pic.name);
@@ -895,6 +897,7 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
     opts.textures.fullbright_first = source.profile->fullbright_first;
     opts.tga_from_bottom = source.profile->tga_from_bottom;
   }
+  opts.light_played = source.full_colour();
   const fs::path root = root_in.empty() ? classic::default_cache_root() : root_in;
   if (root.empty()) {
     *error = "no cache folder: set GE_CLASSIC_CACHE to a folder on this machine";

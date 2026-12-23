@@ -566,6 +566,9 @@ TEST(pipeline_bakes_a_full_colour_install_read_in_place) {
     CHECK(t.indexed.empty() && t.map == ge::classic::content::kFixtureMap);
     CHECK(t.rgba.width == t.width && t.rgba.height == t.height && t.width > 0);
     CHECK(t.rgba.rgba.size() == size_t(t.width) * size_t(t.height) * 4);
+    // The ceiling's light comes and goes (a wave over its wall): the picture is the wall alone,
+    // 190 at its brightest, or a light that is out would stay lit in the enhanced copy.
+    if (t.name.find("glow") != std::string::npos) CHECK(t.glow.empty() && t.rgba.rgba[0] == 190);
   }
 
   ce::RunOptions opts;
