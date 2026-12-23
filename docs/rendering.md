@@ -2437,7 +2437,15 @@ which guess fits it better, staying still or moving as the world behind it does,
 text and the crosshair keep their place over a moving wall, and no piece of them is carried along.
 It is only as good as the motion target: a
 material that writes zero motion turns the made frame into a blend of the two. A software adapter
-is refused, and a frame is made only where it pays (`frame_gen_pays`).
+is refused.
+
+A frame is made only where it pays, which `loop::MadeFrames` (`loop/made_frames.hpp`) decides from
+the rates the player gets: the shown rate must pass the game's own by a quarter, and the display's
+refresh bounds it, so a game that draws 100 frames a second alone at 120 Hz is left alone. It
+reads the rate alone over whole seconds, past the slow frames that follow a change, counts what was
+shown once it makes frames, stops where that falls short, and waits longer before each new try.
+`take_line` is its log line (shown, drawn and made a second, the display's refresh, the rate
+alone); `always` makes them wherever they can be shown, for pictures and for comparing makers.
 
 **DLSS on NVIDIA GPUs** (M105k, `render/vendor_upscale.hpp`) takes the same place, the same way,
 on the Vulkan side device: the colour copied into a shared RGBA16F image, the depth (reversed-z,
