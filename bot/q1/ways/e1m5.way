@@ -1,0 +1,9 @@
+# e1m5: the buttons, keys and triggers that open the way, in order, and the way out.
+button 704 1680 -10    # opens the door at 712 1800 160, opens the door at 556 1616 160 and 8 more
+key 704 1688 28        # the gold key
+button -1536 2176 127  # opens the door at -1400 1792 119
+button -752 2176 298   # opens the door at -800 2032 374
+key -776 1912 344      # the silver key
+trigger -768 1796 284  # opens the door at -960 1864 192
+button -544 1070 -8    # frees the lift at -544 1632 136
+exit -544 2044 -192    # to e1m6

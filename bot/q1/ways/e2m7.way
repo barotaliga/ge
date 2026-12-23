@@ -1,0 +1,20 @@
+# e2m7: the buttons, keys and triggers that open the way, in order, and the way out.
+trigger 2384 2352 -208  # opens the door at 2456 2240 -148
+button 2384 2414 -136   # starts the platform at 1788 2020 -114, opens the door at 1916 1784 -280
+key 1860 472 8          # the gold key
+button 1312 360 -104    # opens the door at 1440 352 -90
+button 558 1208 -152    # opens the door at 1194 1298 -132
+button 1830 160 -40     # opens the door at 1440 352 -90
+button 1546 160 -40     # opens the door at 1440 352 -90
+button 192 1962 -200    # opens the door at 192 1544 -178
+button -2 1872 -200     # opens the door at 192 1544 -178
+button -2 1648 -200     # opens the door at 192 1544 -178
+button 394 1648 -200    # opens the door at 192 1544 -178
+button 780 184 -192     # opens the door at 544 468 -168, opens the door at 544 -92 -168 and 2 more
+button 544 -176 -192    # opens the door at 454 188 -72, opens the door at 386 188 -72 and 2 more
+button 544 560 -192     # opens the door at 454 188 -72, opens the door at 386 188 -72 and 2 more
+trigger -4 192 -40      # opens the door at -16 128 32
+button 954 1480 -136    # opens the door at 1194 1298 -132
+button 1310 1824 -118   # starts the platform at 1788 2020 -114, opens the door at 1916 1784 -280
+button -110 1440 -150   # opens the door at 192 1544 -178
+exit -28 188 -32        # to e2m4

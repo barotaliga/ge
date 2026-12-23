@@ -35,6 +35,11 @@ std::vector<NavExtraLink> push_links(const NavGraph& g, const ge::shooter::MapSp
                                      const ge::shooter::MoveWorld& world,
                                      const ge::shooter::MoveSettings& move);
 
+// The falls down into an updraft (e3m5's air tube, 1,600 units) cut: it throws him back up.
+int64_t cut_draft_falls(NavGraph& g, const ge::shooter::MapSpec& spec,
+                        const std::vector<EntityBlock>& blocks,
+                        const ge::shooter::MoveSettings& move);
+
 // The ways every teleporter in the game takes a player (map_teleports.cpp). A thin one no node
 // touches gets a node of its own in `g`.
 std::vector<NavExtraLink> teleport_links(const BotView& s, NavGraph& g,

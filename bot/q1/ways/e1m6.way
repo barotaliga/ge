@@ -1,0 +1,15 @@
+# e1m6: the buttons, keys and triggers that open the way, in order, and the way out.
+button 192 864 -3       # opens the door at 192 1360 64
+trigger -356 832 44     # opens the door at -592 848 64
+trigger 440 1400 52     # opens the door at 272 1280 64
+button 480 1540 288     # opens the door at -88 1312 64
+button 448 1240 52      # opens the door at -88 1312 64
+button -588 1280 44     # opens the door at -480 1496 128, opens the door at -352 1496 128 and 3 more
+trigger -256 1280 -116  # opens the door at -112 1280 -424, opens the door at -144 1280 -424 and 6 more
+trigger -704 1380 -448  # starts the platform at -704 1120 -444, opens the door at -624 1280 -448 and 2 more
+key -696 1280 -216      # the silver key
+button 64 320 -4        # opens the door at 224 80 12, opens the door at -544 176 144
+key 224 120 72          # the gold key
+button 480 936 52       # opens the door at 480 464 64
+button 672 288 -4       # opens the door at 784 240 84, opens the door at 480 464 64
+exit 1216 288 -28       # to e1m7

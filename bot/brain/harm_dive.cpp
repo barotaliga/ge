@@ -60,8 +60,8 @@ std::vector<sh::Vec3f> dive_out(const NavGraph& g,
   };
   std::vector<uint8_t> met(static_cast<size_t>(kWide) * kWide * kWide, 0);
   const auto mark = [&](int x, int y, int z) -> uint8_t& {
-    const auto cell = [](int v) { return static_cast<size_t>(v) + static_cast<size_t>(kReach); };
-    return met[(cell(z) * kWide + cell(y)) * kWide + cell(x)];
+    return met[(static_cast<size_t>(z + kReach) * kWide + static_cast<size_t>(y + kReach)) * kWide +
+               static_cast<size_t>(x + kReach)];
   };
   constexpr std::array<std::array<int8_t, 3>, 6> kSides{
       {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, -1}, {0, 0, 1}}};

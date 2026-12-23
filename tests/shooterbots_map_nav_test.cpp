@@ -473,3 +473,22 @@ TEST(a_pit_of_slime_is_jumped_down_over_where_the_way_round_is_long_or_none) {
   // Once it is a link the others would save nothing.
   CHECK(sb::nav_pit_jumps(world, sh::MoveSettings{}, sb::NavSettings{}, harm, g) == 0);
 }
+
+TEST(nobody_falls_down_the_shaft_of_a_plat_a_touch_calls) {
+  sb::NavGraph g;
+  for (const sh::Vec3f at : {sh::Vec3f{0, 0, 24}, {0, 0, 280}, {200, 0, 280}}) {
+    sb::NavNode n;
+    n.origin = at;
+    g.nodes.push_back(n);
+  }
+  const sb::NavExtraLink links[] = {{1, 0, sb::NavKind::drop, 1}, {1, 2, sb::NavKind::walk, 1}};
+  sb::nav_add_links(g, links);
+  sb::NavMover plat;
+  plat.absmin = {-64, -64, -16};
+  plat.absmax = {64, 64, 0};
+  plat.travel = {0, 0, 256};
+  CHECK(sb::cut_lift_falls(g, {&plat, 1}) == 0);  // one a button calls
+  plat.by_touch = true;
+  CHECK(sb::cut_lift_falls(g, {&plat, 1}) == 1);
+  CHECK(g.nodes[1].links == 1 && g.links[static_cast<size_t>(g.nodes[1].first_link)].to == 2);
+}

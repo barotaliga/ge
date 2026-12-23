@@ -9,13 +9,17 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
+#include <cstring>
 #include <functional>
 #include <queue>
 #include <utility>
 #include <vector>
 
 #include "bot/brain/buttons.hpp"
+#include "bot/brain/map_nav_parts.hpp"
 #include "bot/brain/way_bosses.hpp"
+#include "bot/brain/way_parts.hpp"
 #include "shooter/trace.hpp"
 
 namespace ge::shooterbots {
@@ -100,7 +104,7 @@ bool level_footing(const ge::shooterbots::BotView& s, sh::Vec3f o) {
 void way_shot_in_time(Fighter& f, const MapNav& nav, const ge::shooterbots::BotView& s) {
   const NavGraph& g = nav.graph;
   for (ButtonSpot& bs : f.button_spots) {
-    if (!bs.shoot || bs.open_s <= 0 || bs.doors.empty()) continue;
+    if (!bs.shoot || bs.within || bs.open_s <= 0 || bs.doors.empty()) continue;
     const float most = bs.open_s;
     const std::vector<float> time = times_to(g, bs.doors, most);
     std::vector<std::pair<double, int32_t>> places;
@@ -113,6 +117,13 @@ void way_shot_in_time(Fighter& f, const MapNav& nav, const ge::shooterbots::BotV
       places.push_back({nav.main.cost(static_cast<int32_t>(n)), static_cast<int32_t>(n)});
     }
     if (places.empty()) continue;
+    // From where he is through with time to spare, if there is such a place (e4m2's, shot from the
+    // walk before the one its doorway is jumped to from: it was shut again each time he got there).
+    const auto spare = [&](const std::pair<double, int32_t>& p) {
+      return time[static_cast<size_t>(p.second)] <= most / 2;
+    };
+    if (std::any_of(places.begin(), places.end(), spare))
+      std::erase_if(places, [&](const auto& p) { return !spare(p); });
     std::sort(places.begin(), places.end());
     bs.press_nodes.clear();
     for (const auto& [cost, n] : places) bs.press_nodes.push_back(n);
@@ -147,6 +158,49 @@ void way_face_shot_buttons(Fighter& f, const MapNav& nav, const ge::shooterbots:
       best_d = dd;
     }
     if (best >= 0) bs.node = best;
+  }
+}
+
+void way_shot_teleports(Fighter& f, const MapNav& nav, const ge::shooterbots::BotView& s,
+                        const ge::shooter::MapSpec& spec, const std::vector<EntityBlock>& blocks) {
+  const NavGraph& g = nav.graph;
+  for (const EntityBlock& b : blocks) {
+    const char* cn = block_value(b, "classname");
+    const char* model = block_value(b, "model");
+    const char* target = block_value(b, "target");
+    if (!cn || !model || !target || std::strcmp(cn, "func_button") != 0) continue;
+    const int e = way_parts::edict_of(s, model);
+    const auto spot = std::find_if(f.button_spots.begin(), f.button_spots.end(),
+                                   [&](const ButtonSpot& bs) { return bs.shoot && bs.ent == e; });
+    if (e < 0 || spot == f.button_spots.end()) continue;
+    map_nav_parts::ModelBox pad;
+    int named = 0;
+    bool only = true;  // nothing but one teleporter answers it
+    for (const EntityBlock& o : blocks) {
+      const char* name = block_value(o, "targetname");
+      if (!name || std::strcmp(name, target) != 0) continue;
+      const char* what = block_value(o, "classname");
+      const char* m = block_value(o, "model");
+      only = only && what && m && m[0] == '*' && std::strcmp(what, "trigger_teleport") == 0;
+      if (only) pad = map_nav_parts::model_box(spec, std::atoi(m + 1));
+      named++;
+    }
+    if (!only || named != 1 || !pad.ok) continue;
+    std::vector<int32_t> in;
+    for (size_t n = 0; n < g.nodes.size(); n++)
+      if (way_parts::touches(g.nodes[n].origin, pad.mins, pad.maxs) &&
+          sees(s, g.nodes[n].origin, *spot))
+        in.push_back(static_cast<int32_t>(n));
+    if (in.empty()) continue;
+    std::sort(in.begin(), in.end(), [&](int32_t x, int32_t y) {
+      return dist(g.nodes[static_cast<size_t>(x)].origin, spot->at) <
+             dist(g.nodes[static_cast<size_t>(y)].origin, spot->at);
+    });
+    spot->press_nodes = std::move(in);
+    spot->node = spot->press_nodes.front();
+    spot->in_time = spot->within = true;
+    spot->in_lo = pad.mins;
+    spot->in_hi = pad.maxs;
   }
 }
 

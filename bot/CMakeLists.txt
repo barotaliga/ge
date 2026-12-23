@@ -23,6 +23,31 @@ target_link_libraries(bot_brain PUBLIC ge_shooter ge_shooterbots ge_brush ge_ai 
 target_compile_options(bot_brain PUBLIC "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:SHELL:-iquote ${PROJECT_SOURCE_DIR}>")
 target_include_directories(bot_brain PUBLIC "$<$<CXX_COMPILER_ID:MSVC>:${PROJECT_SOURCE_DIR}>")
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_brain)
+# The campaign charts (brain/way_chart.hpp), each <game>/ways/<map>.way compiled into the brain, and
+# the table of them (`built_in_ways()`, brain/way_book.hpp).
+file(GLOB ways CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/*/ways/*.way)
+set(way_externs "")
+set(way_rows "")
+foreach(way IN LISTS ways)
+  get_filename_component(map ${way} NAME_WE)
+  string(REGEX REPLACE "/.*" "" id ${way})
+  set(symbol bot_way_${id}_${map})
+  ge_embed_binary(bot_brain ${symbol} ${CMAKE_CURRENT_SOURCE_DIR}/${way})
+  string(APPEND way_externs "extern const unsigned char ${symbol}[];\nextern const std::size_t ${symbol}_size;\n")
+  string(APPEND way_rows "    {\"${id}\", \"${map}\", ${symbol}, &${symbol}_size},\n")
+endforeach()
+file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/way_book.cpp CONTENT
+"// Written by bot/CMakeLists.txt from bot/*/ways/*.way: the campaign charts compiled in.\n\
+#include \"bot/brain/way_book.hpp\"\n\
+${way_externs}\n\
+namespace ge::shooterbots {\n\
+std::span<const BuiltInWay> built_in_ways() {\n\
+  static const BuiltInWay kWays[] = {\n\
+${way_rows}    {nullptr, nullptr, nullptr, nullptr}};\n\
+  return {kWays, sizeof kWays / sizeof kWays[0] - 1};\n\
+}\n\
+}  // namespace ge::shooterbots\n" @ONLY)
+target_sources(bot_brain PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/way_book.cpp)
 
 add_library(bot_squad STATIC squad/beside.cpp squad/feed.cpp squad/last_steps.cpp squad/squad_map.cpp squad/team.cpp
                              squad/team_areas.cpp squad/team_nav.cpp squad/team_view.cpp)

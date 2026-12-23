@@ -296,3 +296,37 @@ WalkWay foresee(const Pilot& p, const PilotSense& s, Vec3f aim, Vec3f near, Want
 }
 
 }  // namespace ge::shooterbots::pilot_parts
+
+namespace ge::shooterbots {
+
+using namespace pilot_parts;
+
+std::vector<Vec3f> pilot_path(const Pilot& p, Vec3f at, std::vector<uint8_t>* breaks) {
+  std::vector<Vec3f> out{at};
+  if (breaks) breaks->assign(1, 0);
+  if (p.g == nullptr || p.k + 1 >= p.route.size()) return out;
+  const NavGraph& g = *p.g;
+  bool lane = p.offset != 0;
+  for (size_t k = p.k; k + 1 < p.route.size(); k++) {
+    const Vec3f a = node(g, p.route[k]).origin, b = node(g, p.route[k + 1]).origin;
+    const NavLink* l = link_of(g, p.route[k], p.route[k + 1]);
+    lane =
+        lane && l != nullptr && through(*l) && level(g, p.route[k], p.route[k + 1], p.set.slopes);
+    // A teleporter's link: far across and next to no time.
+    if (breaks)
+      breaks->push_back(l != nullptr &&
+                                (l->teleport || (l->kind == NavKind::walk && l->time_s < 0.2f &&
+                                                 across(a, b) > 4 * g.set.spacing))
+                            ? 1
+                            : 0);
+    Vec3f side{-(b.y - a.y), b.x - a.x, 0};
+    if (!lane || normalize(side) <= 0) {
+      out.push_back(b);
+      continue;
+    }
+    out.push_back(b + side * p.offset);
+  }
+  return out;
+}
+
+}  // namespace ge::shooterbots
