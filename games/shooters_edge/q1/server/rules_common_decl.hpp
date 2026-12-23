@@ -91,7 +91,8 @@ inline constexpr int kQ3Strings = 0;
   X(q2_blow, kTypeFloat)           \
   X(q2_kick, kTypeFloat)           \
   X(q2_steps, kTypeFloat)          \
-  X(q3_arms, kTypeFloat)
+  X(q3_arms, kTypeFloat)           \
+  X(arsenal_by_row, kTypeFloat)
 
 // THE FIELDS after the form's, in the QC's order (the server finds `maxspeed`, `gravity` and
 // `attack_finished` by name; a map's "light" key fills `light_lev`).
@@ -188,6 +189,7 @@ inline constexpr int kQ3Strings = 0;
   X(arsenal_armour1, "arsenal_armour1")                                                            \
   X(arsenal_armour2, "arsenal_armour2")                                                            \
   X(arsenal_armour3, "arsenal_armour3")                                                            \
+  X(arsenal_by_row, "arsenal_by_row")                                                              \
   X(arsenal_health1, "arsenal_health1")                                                            \
   X(arsenal_health2, "arsenal_health2")                                                            \
   X(arsenal_health3, "arsenal_health3")                                                            \

@@ -107,6 +107,8 @@ std::string open_server_remix(RemixFiles& r, const std::map<std::string, std::st
   std::string why;
   const auto off = [&](std::string line) {
     open_remix(r, RemixState{}, played, root, game, why);
+    r.mod_rules = mod_rules;
+    remix_dress(r, s, played);  // ours (`cr_items se`) needs no other game
     return line;
   };
   if (!s.enabled) return off("");
@@ -126,6 +128,10 @@ std::string open_server_remix(RemixFiles& r, const std::map<std::string, std::st
     } else {
       more.emplace_back(&p, at->second);
     }
+  }
+  if (other == nullptr && !asks_others(s)) {
+    off("");
+    return worn_line(r);
   }
   if (other == nullptr)
     return off(
@@ -165,7 +171,7 @@ std::string remix_install(const std::map<std::string, std::string>& rules, std::
 
 std::vector<std::string> server_remix_lines(const RemixFiles& r) {
   std::vector<std::string> out;
-  if (!r.state.on) return out;
+  if (!r.state.on && r.ours == nullptr) return out;
   if (!r.mod_rules)
     out = worn_lines(r, {});
   else if (r.physics != nullptr)  // `cr_over_mods` (remix_dress): the physics over the mod's own
