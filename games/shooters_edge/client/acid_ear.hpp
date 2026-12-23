@@ -4,7 +4,8 @@
 // recording and TV are heard as a game is.
 //
 // ge:summary The acid's sound on a classic map: the pool's distance probed, the bed, the bursts
-// ge:keywords acid-ear hear_acid_world hush_acid slime sound simmer hiss burst pool-distance
+// ge:keywords acid-ear pool_sound hear_acid_world hush_acid slime
+// ge:keywords sound simmer hiss burst pool-distance
 // ge:skill audio shooter water
 // ge:test tests/shooters_edge_acid_ear_test.cpp
 #pragma once
@@ -14,6 +15,7 @@
 
 #include "audio/synth.hpp"
 #include "brush/map.hpp"
+#include "brush/survey.hpp"
 #include "core/prng.hpp"
 #include "shooters_edge/client/acid_things.hpp"
 #include "water/acid_sound.hpp"
@@ -50,8 +52,16 @@ struct AcidHeard {
   float level = 1;
 };
 
-// How far `eye` (world m) is from the nearest slime of `map` in `pools`: 0 in it, farther by half
-// where a wall is between, 1e9 when none is in reach.
+// The nearest pool of `pools` (a frame's, holding the map's `cell`s: slime or lava) to `eye` (world
+// m), looked for up to `reach_m`: how far (0 in it, 1e9 when none is in reach) and whether a wall
+// is between.
+struct PoolSound {
+  double distance = 1e9;
+  bool behind = false;
+};
+PoolSound pool_sound(const ge::brush::Map& map, std::span<const AcidPool> pools,
+                     ge::brush::Cell cell, const double eye[3], double reach_m);
+// The same for the slimes as they sound: farther by half behind a wall.
 double slime_distance(const ge::brush::Map& map, std::span<const AcidPool> pools,
                       const double eye[3]);
 

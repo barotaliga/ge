@@ -59,6 +59,7 @@
 #include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
 #include "shooters_edge/classic/own_items.hpp"
+#include "shooters_edge/classic/own_weapons.hpp"
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -282,6 +283,11 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (!no_figure.empty())
     ge::core::output::status("shooters_edge: r_player_model: " + no_figure +
                              "; the game's own figure is drawn. next: set it to classic or warden");
+  std::string no_weapons;  // r_weapon_models: weapons and boxes of our own for Quake's
+  load.own_weapons = r->own_weapons = ge::classic::own_weapons(picture.weapon_models, &no_weapons);
+  if (!no_weapons.empty())
+    ge::core::output::status("shooters_edge: r_weapon_models: " + no_weapons +
+                             "; the game's own are drawn. next: set it to classic or forge");
   std::string no_items;  // r_item_models: armour and health of our own
   load.own_items = r->own_items = ge::classic::own_items(picture.item_models, &no_items);
   if (!no_items.empty())
@@ -342,6 +348,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
       by_materials ? std::vector<ge::brush::MapPicture>{}
                    : map_game.map_textures(map_game, files, map.name, map.file, picture_store);
   source.pictures = by_materials ? &materials_pictures(*r->materials) : &pictures;
+  if (by_materials) source.picture_gamma = material_look.picture_gamma;
   if (!by_materials && make_things != nullptr)
     r->materials =
         read_things_materials(files, map.name, picture.q3fx.flame_pace, material_look, game);
@@ -432,6 +439,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   r->night = r->sky;
   ba::night_over(r->night, map.name);
   r->dark = ba::dark_sky(r->sky);
+  r->water_lit = double(game.game->water_lit);
   r->top_y = r->scene.maxs[1];
   if (r->materials && !by_materials)  // what lights those things where the map stores no grid
     r->scene.map.light_grid =

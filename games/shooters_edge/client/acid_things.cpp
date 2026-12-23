@@ -283,6 +283,8 @@ void watch_acid(AcidWatch& w, std::span<const AcidPool> pools, const AcidMap& ma
                              .at = {p.x, pool->level, p.z},
                              .strength = push,
                              .wades = wades,
+                             .matter = *f.matter,
+                             .id = id,
                              .seed = seed_of(id, t_s)});
       } else if (pool == nullptr && had && known->body >= 0 && now.v[1] > kLeapMs) {
         const auto left = std::find_if(pools.begin(), pools.end(),
@@ -295,6 +297,8 @@ void watch_acid(AcidWatch& w, std::span<const AcidPool> pools, const AcidMap& ma
                    in(now.v[1] / kBodySpeed * in(p.radius / kBodyRadius, 0.1, 1.4), 0.05, 1),
                .out = true,
                .wades = wades,
+               .matter = *f.matter,
+               .id = id,
                .seed = seed_of(id, t_s)});
       }
       w.tracks.push_back(now);

@@ -265,17 +265,17 @@ void rtcw_use_named(RtcwGameRules& r, std::string_view name, int32_t by, int32_t
   for (size_t n = 0; n < r.game.sp.size(); ++n) {
     const RtcwSpEntity& e = r.game.sp[n];
     if (e.number >= 0 && e.number != by && g3::same_word(e.target_name, named))
-      rtcw_use_entity(r, e.number, user);
+      rtcw_use_entity(r, e.number, user, by);
     if (by >= 0 && r.game.sp[size_t(by)].number < 0) return;
   }
 }
 
-void rtcw_use_entity(RtcwGameRules& r, int32_t entity, int32_t user) {
+void rtcw_use_entity(RtcwGameRules& r, int32_t entity, int32_t user, int32_t by) {
   const RtcwSpEntity& e = r.game.sp[size_t(entity)];
   if (RtcwBreakable* b = find(r.breaks, entity)) {
     use(r, *b, user);
   } else if (rtcw_door_of(r.door_parts, entity)) {
-    r.breaks.doors.push_back({entity, user, r.breaks.manner});
+    r.breaks.doors.push_back({entity, user, r.breaks.manner, by});
   } else if (e.spawn == kRtcwSpawnTargetEffect) {
     effect(r, e, user);
   } else if (rtcw_item_use(r, entity) || rtcw_mounted_use(r, entity) ||

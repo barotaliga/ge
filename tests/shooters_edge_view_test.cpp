@@ -96,6 +96,42 @@ TEST(every_weapon_loads_mounted_muzzle_forward) {
   }
 }
 
+// A gun held higher than its look has it keeps its shoulders where they were: the arms' anchors run
+// from 0 at the hand to 1 at the shoulder, the gun has none, and the placement names the move.
+TEST(a_gun_moved_by_the_player_leaves_the_shoulders_behind) {
+  for (const vm::HeldModel& m : models()) {
+    CHECK(m.anchor.size() == m.vertex_count());
+    float most = 0;
+    bool gun_free = true;
+    for (size_t i = 0; i < m.indices.size(); ++i) {
+      const float a = m.anchor[m.indices[i]];
+      if (m.hand[i / 3] != 0)
+        most = std::max(most, a);
+      else
+        gun_free = gun_free && a == 0;
+    }
+    CHECK(gun_free && most > 0.8f && most <= 1.0f);
+  }
+  se::ViewSettings s;
+  s.gun_units[1] = 2;
+  double moved[3];
+  s.centre = 0;
+  se::gun_moved_m(se::weapon_look(se::Weapon::shotgun), s, moved);
+  CHECK(moved[0] == 0 && moved[1] == 2 * s.unit_m && moved[2] == 0);
+  s.centre = 1;
+  se::gun_moved_m(se::weapon_look(se::Weapon::shotgun), s, moved);
+  CHECK(moved[1] > 0 && moved[1] < se::kCentreMostRaiseM);
+}
+
+// render/viewmodel.cpp packs every frame's vertices (32 bytes each) in one storage buffer, and a
+// device need not bind one over 128 MiB: past that the whole set vanishes from the hand.
+TEST(the_sets_frames_fit_one_storage_buffer) {
+  size_t bytes = 0;
+  for (const vm::HeldModel& m : models())
+    for (const vm::HeldFrame& f : m.frames) bytes += f.positions.size() / 3 * 32;
+  CHECK(bytes < size_t{128} << 20);
+}
+
 TEST(a_shot_plays_the_fire_clip_and_comes_back_to_rest) {
   const std::vector<vm::HeldModel>& m = models();
   for (const se::WeaponLook& look : se::weapon_looks()) {
@@ -105,7 +141,8 @@ TEST(a_shot_plays_the_fire_clip_and_comes_back_to_rest) {
     se::Hand hand;
     se::HandInput in;
     in.weapon = look.weapon;
-    const se::ViewSettings s;
+    se::ViewSettings s;
+    s.reload = false;  // the reload's own test is below
     const double dt = 1.0 / 60;
     for (int i = 0; i < 20; ++i) se::step_hand(hand, in, s, m, eye(), dt);
     in.fired = true;
@@ -161,6 +198,58 @@ TEST(every_built_weapons_arms_stay_inside_their_ranges) {
     ++built;
   }
   CHECK(built > 0);
+}
+
+TEST(a_fired_weapon_is_loaded_again_once_still_and_a_shot_ends_it_at_once) {
+  // Every gun of the set has its reload; the axe has none.
+  const double dt = 1.0 / 60;
+  for (size_t i = 0; i < models().size(); ++i) {
+    const vm::HeldModel& m = models()[i];
+    const int clip = vm::find_held_clip(m, "reload");
+    CHECK((clip >= 0) == (static_cast<se::Weapon>(i) != se::Weapon::melee));
+    if (clip < 0) continue;
+    const vm::HeldClip& c = m.clips[static_cast<size_t>(clip)];
+    const auto loading = [&](const se::HandFrame& f) {
+      return f.frame_a >= c.first && f.frame_a < c.first + c.count;
+    };
+    se::Hand hand;
+    se::HandInput in;
+    in.weapon = static_cast<se::Weapon>(i);
+    se::ViewSettings s;
+    const auto run = [&](double seconds, bool fire_first) {
+      bool seen = false;
+      for (int k = 0; k * dt < seconds; ++k) {
+        in.fired = fire_first && k == 0;
+        seen = loading(se::step_hand(hand, in, s, models(), eye(), dt)) || seen;
+      }
+      return seen;
+    };
+    CHECK(!run(3, false));                       // never fired: nothing to load
+    CHECK(!run(se::kReloadAfterS * 0.5, true));  // still just after the shot
+    CHECK(run(2, false));                        // then it loads
+    run(4, false);
+    CHECK(!run(4, false));  // once
+    CHECK(run(1.9, true));
+    in.fired = true;  // fired while loading: the shot's own frames on that very frame
+    CHECK(!loading(se::step_hand(hand, in, s, models(), eye(), dt)));
+    s.reload = false;  // r_viewmodel_reload 0
+    CHECK(!run(4, true));
+  }
+}
+
+TEST(a_centred_weapon_never_rises_into_the_eye) {
+  se::ViewSettings s;
+  const se::WeaponLook& look = se::weapon_look(se::Weapon::rocket_launcher);
+  const double at = se::held_row(look, s).offset_m[1];
+  double last = at;
+  for (int up = 1; up <= 8; ++up) {
+    s.gun_units[1] = up;
+    const double y = se::held_row(look, s).offset_m[1];
+    CHECK(y > last && y < at + se::kCentreMostRaiseM);
+    last = y;
+  }
+  s.gun_units[1] = -4;  // lowered, as far as asked
+  CHECK(std::fabs(se::held_row(look, s).offset_m[1] - (at - 4 * s.unit_m)) < 1e-12);
 }
 
 TEST(a_change_puts_the_weapon_away_then_raises_the_next) {
@@ -285,7 +374,7 @@ TEST(the_cvars_move_the_row) {
   const vm::PlaceRow game = se::held_row(look, s);
   // Centred by default: under the crosshair, nearer and a little higher than the place to the
   // right.
-  CHECK(s.centre && s.hands);
+  CHECK(s.centre == 1 && s.hands);
   CHECK(game.offset_m[0] == 0 && game.fov_y == 0);
   CHECK(std::fabs(game.offset_m[1] - (look.offset_m[1] + se::kCentreRiseM)) < 1e-12);
   CHECK(std::fabs(game.offset_m[2] - (look.offset_m[2] - se::kCentreNearM)) < 1e-12);
@@ -386,7 +475,14 @@ TEST(centre_and_hands_cvars) {
         ge::console::SetResult::changed);
   CHECK(cvars.set("r_viewmodel_hands", "0", ge::console::Source::local) ==
         ge::console::SetResult::changed);
-  CHECK(!s.centre && !s.hands);
+  CHECK(s.centre == 0 && !s.hands);
+  // To the left: the right's place, drawn mirrored; a hand that hides the gun still hides it.
+  se::ViewSettings left = s;
+  left.centre = -1;
+  CHECK(se::gun_side(left) == -1 && se::gun_side(s) == 1);
+  CHECK(se::held_row(look, left).offset_m[0] == look.offset_m[0]);
+  left.hand = 2;
+  CHECK(se::gun_side(left) == 0);
   const vm::PlaceRow right = se::held_row(look, s);
   CHECK(right.offset_m[0] == look.offset_m[0] && right.offset_m[1] == look.offset_m[1]);
   se::Hand hand;

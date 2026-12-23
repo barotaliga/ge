@@ -153,6 +153,11 @@ struct Profile {          // NOLINT(clang-analyzer-optin.performance.Padding): f
   // Whether its maps mark a liquid's faces see-through one by one (Quake II's third and two
   // thirds), the classic looks drawing each so (brush/app/bsp_draw.hpp's Options::face_alpha).
   bool face_alpha = false;
+  // Whether the game reads every `.tga` as stored from the bottom row up, whatever its header says:
+  // one stored from the top is then shown upside down, as the game's players saw it (Return to
+  // Castle Wolfenstein's clouds on three multiplayer maps). False reads the rows as the header
+  // says.
+  bool tga_from_bottom = false;
 };
 
 // Quake's material words.
@@ -351,6 +356,7 @@ inline constexpr Profile kProfiles[] = {
         .words = {kRtcwMetal, kRtcwWood, kRtcwStone},
         .releases = kRtcwReleases,
         .more_pictures = kRtcwMorePictures,
+        .tga_from_bottom = true,
     },
 };
 

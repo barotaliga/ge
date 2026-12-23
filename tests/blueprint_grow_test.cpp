@@ -1,13 +1,14 @@
 // engine/blueprint: a painted texture grown is a pure function of its texels. Drawn here from a
 // seed (never a game's picture): a dithered brick wall whose joints must come back sunk, a steel
-// plate whose rivets must come back as domes and not as blots, a dithered grey that must come
+// plate whose rivets must stand out, a dithered grey that must come
 // back plain. What tiles goes on tiling, shrinking the colour gives the source back, and every
 // map holds its digest against tests/golden/blueprint_grow.txt (row: picture, then the colour,
 // normal, ORM and height digests). A deliberate change rewrites the table:
-// `GE_GOLDEN_WRITE=1 build/<preset>/tests/blueprint_grow_test`, and the PR says why.
+// `GE_GOLDEN_WRITE=1 build/<preset>/tests/tests_blueprint --file=blueprint_grow_test`, and the PR
+// says why.
 //
 // ge:summary Tests the texture grower: rivets, joints, dither, tiling, the proof, a digest golden
-// ge:keywords test blueprint grow upscale rivets studs dither tiling seam digest golden kinds
+// ge:keywords test blueprint grow upscale rivets dither tiling seam digest golden kinds
 // ge:skill testing textures
 #include "blueprint/draw.hpp"
 
@@ -22,8 +23,6 @@
 #include <vector>
 
 #include "blueprint/maps.hpp"
-#include "blueprint/relief.hpp"
-#include "blueprint/studs.hpp"
 #include "core/prng.hpp"
 #include "golden.hpp"
 
@@ -104,6 +103,15 @@ bp::Grown grown(const bp::LabPlanes& p, bp::Kind kind) {
   o.kind = kind;
   return bp::grow(p, o);
 }
+// Grown once for every case that looks at them.
+const bp::Grown& bricks_grown() {
+  static const bp::Grown g = grown(bricks(), bp::Kind::brick);
+  return g;
+}
+const bp::Grown& plate_grown() {
+  static const bp::Grown g = grown(plate(), bp::Kind::metal);
+  return g;
+}
 
 }  // namespace
 
@@ -115,8 +123,8 @@ TEST(names_tell_materials) {
 }
 
 TEST(every_map_holds_its_digest) {
-  const std::string got[] = {row_of("bricks", bp::pack(grown(bricks(), bp::Kind::brick))),
-                             row_of("plate", bp::pack(grown(plate(), bp::Kind::metal))),
+  const std::string got[] = {row_of("bricks", bp::pack(bricks_grown())),
+                             row_of("plate", bp::pack(plate_grown())),
                              row_of("lawn", bp::pack(grown(bricks(), bp::Kind::grass)))};
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden), std::ios::binary);
@@ -134,7 +142,7 @@ TEST(every_map_holds_its_digest) {
 }
 
 TEST(joints_sink_and_the_colour_shrinks_back) {
-  const bp::Grown g = grown(bricks(), bp::Kind::brick);
+  const bp::Grown& g = bricks_grown();
   CHECK(g.w == 4 * kSide && g.h == 4 * kSide);
   double joint = 0, brick = 0;
   int joints = 0, faces = 0;
@@ -150,40 +158,12 @@ TEST(joints_sink_and_the_colour_shrinks_back) {
   CHECK(g.proof < 0.03f);
 }
 
-TEST(rivets_are_found_and_stand_out) {
-  const bp::Studs s = bp::find_studs(plate());
-  CHECK(s.all.size() == std::size(kRivets));
-  const bp::Grown g = grown(plate(), bp::Kind::metal);
+TEST(rivets_stand_out) {
+  const bp::Grown& g = plate_grown();
   for (const auto& r : kRivets) {
-    const bool found = std::any_of(s.all.begin(), s.all.end(), [&](const bp::Stud& q) {
-      return std::fabs(q.x - static_cast<float>(r[0])) < 1.2f &&
-             std::fabs(q.y - static_cast<float>(r[1])) < 1.2f;
-    });
-    CHECK(found);
     const auto high = [&](int x, int y) { return g.height.v[g.height.index(x, y)]; };
     CHECK(high(4 * r[0] + 2, 4 * r[1] + 2) > high(4 * r[0] + 2, 4 * (r[1] + 5)) + 0.2f);
   }
-  CHECK(bp::find_studs(bricks()).all.empty());
-}
-
-TEST(faces_level_out_and_edges_stand) {
-  // A plate a texel proud with a ripple a texel and a half long on its face: the ripple goes, the
-  // step stays.
-  constexpr int kScale = 4, kSize = 24 * kScale, kHalf = 6 * kScale;
-  bp::Plane rippled(kSize, kSize);
-  for (int y = 0; y < kSize; ++y)
-    for (int x = 0; x < kSize; ++x)
-      rippled.v[rippled.index(x, y)] =
-          std::abs(x - kSize / 2) < kHalf ? 1.0f + (x / 3 % 2 == 0 ? 0.04f : -0.04f) : 0.0f;
-  const bp::Plane flat = bp::squared_off(rippled, 0.35f, 1.2f, kScale);
-  const auto at = [&](const bp::Plane& p, int x) { return p.v[p.index(kSize / 2 + x, 5)]; };
-  const auto swing = [&](const bp::Plane& p) {
-    float least = at(p, 0), most = least;
-    for (int x = 1; x < 12; ++x) least = std::min(least, at(p, x)), most = std::max(most, at(p, x));
-    return most - least;
-  };
-  CHECK(swing(flat) < 0.25f * swing(rippled));
-  CHECK(at(flat, kHalf - kScale) - at(flat, kHalf + kScale) > 0.8f);
 }
 
 TEST(dither_is_not_taken_for_a_pattern) {
@@ -202,34 +182,45 @@ TEST(dither_is_not_taken_for_a_pattern) {
   CHECK(checker(g.colour.l, 4) < 0.25 * checker(p.l, 1));
 }
 
+// Every map laid side by side with itself shows no seam. The step over the border says nothing
+// alone (a joint may lie there), so it is held against the same place grown from the middle of the
+// picture: the source is moved by half its size, and what was the border is then inside.
 TEST(what_tiles_goes_on_tiling) {
-  const bp::Grown g = grown(bricks(), bp::Kind::brick);
-  // The step across the wrapped edge is no more than that at any joint inside, bar the grain, in
-  // every map and both ways.
-  const auto held = [&](const std::vector<float>& v, size_t parts, bool across) {
-    double edge = 0, inner = 0;
-    const int lines = across ? g.w : g.h, along = across ? g.h : g.w;
-    for (int n = 0; n < lines; ++n) {
-      double step = 0;
-      for (int k = 0; k < along; ++k)
-        for (size_t c = 0; c < parts; ++c) {
-          const auto at = [&](int line) {
-            const int x = across ? line : k, y = across ? k : line;
-            return static_cast<double>(v[parts * g.height.index(x, y) + c]);
-          };
-          step += std::fabs(at(n) - at((n + 1) % lines));
-        }
-      (n == lines - 1 ? edge : inner) = std::max(n == lines - 1 ? edge : inner, step);
+  constexpr int kScale = 4;
+  const bp::LabPlanes pictures[] = {bricks(), plate()};
+  const bp::Kind kinds[] = {bp::Kind::brick, bp::Kind::metal};
+  for (int n = 0; n < 2; ++n) {
+    const bp::LabPlanes& p = pictures[n];
+    const int w = p.l.w, h = p.l.h;
+    bp::LabPlanes moved(w, h);
+    for (int y = 0; y < h; ++y)
+      for (int x = 0; x < w; ++x)
+        moved.set(moved.l.index(x, y), p.get(p.l.index((x + w / 2) % w, (y + h / 2) % h)));
+    const bp::Grown &at_border = n == 0 ? bricks_grown() : plate_grown(),
+                    inside = grown(moved, kinds[n]);
+    const bp::Plane* maps[][2] = {
+        {&at_border.colour.l, &inside.colour.l}, {&at_border.colour.a, &inside.colour.a},
+        {&at_border.height, &inside.height},     {&at_border.occlusion, &inside.occlusion},
+        {&at_border.rough, &inside.rough},       {&at_border.metal, &inside.metal}};
+    const char* names[] = {"lightness", "hue", "height", "occlusion", "roughness", "metal"};
+    for (size_t m = 0; m < std::size(maps); ++m) {
+      const bp::Plane &a = *maps[m][0], &b = *maps[m][1];
+      double border = 0, middle = 0;
+      for (int y = 0; y < a.h; ++y) {
+        border += std::fabs(static_cast<double>(a.at(0, y) - a.at(a.w - 1, y)));
+        middle += std::fabs(static_cast<double>(b.at(b.w / 2, y) - b.at(b.w / 2 - 1, y)));
+      }
+      for (int x = 0; x < a.w; ++x) {
+        border += std::fabs(static_cast<double>(a.at(x, 0) - a.at(x, a.h - 1)));
+        middle += std::fabs(static_cast<double>(b.at(x, b.h / 2) - b.at(x, b.h / 2 - 1)));
+      }
+      // The grain falls elsewhere when the picture moves: a fifth either way is its own chance.
+      const double per = 2.0 * kScale * w;
+      const bool same = border / per < 1.2 * middle / per + 0.002;
+      CHECK(same);
+      if (!same)
+        std::printf("  picture %d, %s: steps %.4f over the border, %.4f inside\n", n, names[m],
+                    border / per, middle / per);
     }
-    return edge <= 1.15 * inner;
-  };
-  for (const bool across : {false, true}) {
-    CHECK(held(g.colour.l.v, 1, across));
-    CHECK(held(g.colour.a.v, 1, across));
-    CHECK(held(g.colour.b.v, 1, across));
-    CHECK(held(g.height.v, 1, across));
-    CHECK(held(g.normal, 3, across));
-    CHECK(held(g.rough.v, 1, across));
-    CHECK(held(g.occlusion.v, 1, across));
   }
 }

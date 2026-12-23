@@ -61,7 +61,8 @@ void run(gl::Lab& lab) {
   int32_t burst_ms = -1;
   sl::SlimeStage s;
   s.runner = lab.arg_num("runner") != 0;
-  s.id = s.runner ? "run-q3" : "things-q3";
+  s.lava = lab.arg("in") == "lava";
+  s.id = std::string(s.runner ? "run-q3" : "things-q3") + (s.lava ? "-lava" : "");
   s.game = "Quake III";
   s.map = lab.arg("map");
   s.adapter = &cl::q3_adapter();
@@ -155,6 +156,7 @@ const gl::LabSpec kSpec{
     "and a rocket's blast?",
     {{"basedir", "", "the folder holding Quake III Arena's base folder (empty: nothing drawn)"},
      {"map", "q3dm11", "with --basedir: a map with a slime pool"},
+     {"in", "slime", "slime or lava: the pool (with --map and --spot to suit)"},
      {"spot", "930,-120", "with --basedir: the pool by this place, x,y in map units (empty: any)"},
      {"runner", "0", "1: someone running through the pool in place of all that falls in"},
      {"figure", "sarge", "with --basedir: the body's figure"},

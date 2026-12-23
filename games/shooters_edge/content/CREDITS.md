@@ -6,7 +6,7 @@ Every sound and model in this directory, the pack it came from, its author and i
 
 - Id: `ge/built`
 - Author: this repository's own builders (Blender Python run by `ge asset build`; each texture baked from procedural materials, no picture taken from anyone)
-- Source: the builder beside each model: `models/view/<name>/build.py` over `models/view/weapon_kit.py`, `models/vitals/build.py` from the specification `models/vitals/SPEC.md`, `players/<name>/build.py` from the specification `players/SPEC.md`; the last two over `kit/`
+- Source: the builder beside each model: `models/view/<name>/build.py` over `models/view/weapon_kit.py` and `models/forge.py`, and `models/items/build.py` over the same, from the specification `models/SPEC.md`, `models/vitals/build.py` from the specification `models/vitals/SPEC.md`, `players/<name>/build.py` from the specification `players/SPEC.md`; the last two over `kit/`
 - Licence: the repository's own (`LICENSE` at its root)
 
 | Our file | Source file |
@@ -14,8 +14,11 @@ Every sound and model in this directory, the pack it came from, its author and i
 | `models/view/axe/axe.glb` | `models/view/axe/build.py` |
 | `models/view/double_shotgun/double_shotgun.glb` | `models/view/double_shotgun/build.py` |
 | `models/view/grenade_launcher/grenade_launcher.glb` | `models/view/grenade_launcher/build.py` |
+| `models/items/items.glb` | `models/items/build.py` |
+| `models/view/heavy_nailgun/heavy_nailgun.glb` | `models/view/heavy_nailgun/build.py` |
 | `models/view/lightning_gun/lightning_gun.glb` | `models/view/lightning_gun/build.py` |
 | `models/view/minigun/minigun.glb` | `models/view/minigun/build.py` |
+| `models/view/nailgun/nailgun.glb` | `models/view/nailgun/build.py` |
 | `models/view/railgun/railgun.glb` | `models/view/railgun/build.py` |
 | `models/view/rocket_launcher/rocket_launcher.glb` | `models/view/rocket_launcher/build.py` |
 | `models/view/shotgun/shotgun.glb` | `models/view/shotgun/build.py` |

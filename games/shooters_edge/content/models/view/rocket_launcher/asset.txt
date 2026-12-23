@@ -1,6 +1,8 @@
-# The rocket launcher, held weapon 7: a shoulder-fired tube, its texture baked from the kit's
-# procedural materials. Built by `ge asset build rocket_launcher` (weapon_kit.py beside it).
+# The rocket launcher, held weapon 7: the eight-sided tube, its nozzle and its rocket.
+# In the forge style (../../STYLE.md); built by `ge asset build rocket_launcher`.
 builder: build.py
 source: ../weapon_kit.py
+source: ../jpeg_full.py
+source: ../../forge.py
 data: se_view
-budget-kib: 1536
+budget-kib: 4608

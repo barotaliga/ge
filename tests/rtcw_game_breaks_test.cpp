@@ -198,6 +198,18 @@ TEST(what_breaks_uses_what_it_names) {
   CHECK_MSG(health < 90 && health > 0, "the player has " + std::to_string(health));
 }
 
+// One used to pieces, as dynamite does to an objective's: a match's map script hears it fell.
+TEST(a_match_script_hears_of_what_is_used_to_pieces) {
+  for (const gc::RtcwRelease release : {gc::RtcwRelease::kSingle, gc::RtcwRelease::kMulti}) {
+    Lane t({kPane + R"("targetname" "radar" "scriptname" "radar")"});
+    t.r->set.release = release;
+    if (release == gc::RtcwRelease::kMulti) t.r->game.game_type = gc::kRtcwGameObjective;
+    sv::rtcw_use_named(*t.r, "radar", -1, 0);
+    CHECK(t.broken(1));
+    CHECK(t.r->campaign.things.size() == size_t(release == gc::RtcwRelease::kMulti ? 1 : 0));
+  }
+}
+
 // What only touches is no wall: the player's own triggers, the characters' and a scripted brush.
 TEST(brushes_that_only_touch_stop_nobody_and_some_wait_to_be_used) {
   struct Made {

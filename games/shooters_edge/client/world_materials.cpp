@@ -154,6 +154,7 @@ struct WorldMaterials {
   const ge::classic::look::Picture* picture = nullptr;  // the player's, for the game's things
   const Burning* burning = nullptr;                     // who burns, for the game's figures
   std::unique_ptr<ba::BspPortal> portal;                // the modern frame's view through a portal
+  std::unique_ptr<ba::SkyBehind> behind;                // the modern frame's, under its own sky
   bool made_over = false;
   bool looks_through = false;
   // The modern frame between its two halves (begin_materials_over, prepare_materials_over).
@@ -187,7 +188,6 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
   MaterialsReadPtr r(new MaterialsRead);
   r->classic = classic;
   r->look = look;
-  if (!classic) r->look.picture_gamma = 1;  // the modern frame's light is graded whole
   // The modern look's pictures are made without the light its played stages add, from the scripts
   // as the map's own game reads them.
   br::MaterialOptions reads;
@@ -403,6 +403,10 @@ WorldMaterialsPtr create_materials(ge::gpu::Device& device, ge::gpu::PipelineSet
   ba::create_over(device, pipelines, r.played, r.over,
                   w->portal != nullptr ? &w->portal->view.colour_view : nullptr,
                   r.things ? r.things->room() : ba::MeshRoom{});
+  if (r.own_sky) {
+    w->behind = std::make_unique<ba::SkyBehind>();
+    ba::create_sky_behind(device, pipelines, *w->behind);
+  }
   w->made_over = true;
   return w;
 }
@@ -695,12 +699,26 @@ void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const br
   if (films_play(w))
     play_world_films(device, r.over_films, r.over.draw, r.over.scene.look, double(eye.seconds));
   ba::prepare_over(device, r.over, from, staged, white_share,
-                   w.looks_through ? &w.portal->view.staged : nullptr);
+                   w.looks_through ? &w.portal->view.staged : nullptr,
+                   w.behind != nullptr ? ba::sky_scene_frame(*w.behind) : nullptr);
+}
+
+void prepare_materials_behind(ge::gpu::Device& device, WorldMaterials& w,
+                              const ba::SkyBehindRoom& room, const gr::FrameUniforms& staged,
+                              const ba::FrameFog* fog, float brightening, bool sky_shown) {
+  if (w.behind == nullptr) return;
+  ba::prepare_sky_behind(device, *w.behind, room, staged, fog, brightening, sky_shown);
 }
 
 void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w, const ba::BspDraw& bsp,
                              const ge::gpu::PipelineSet& pipelines, gr::FrameRecorder& rec,
                              wgpu::CommandEncoder& encoder, const gr::FrameGroup& frame) {
+  if (w.behind != nullptr && ba::sky_scene_frame(*w.behind) != nullptr) {
+    ba::encode_sky_scene(bsp, *w.behind, pipelines, rec, encoder, frame);
+    const ba::BspView& scene = w.behind->scene->view;
+    ba::encode_over_scene(device, w.read->over, pipelines, rec, encoder, scene.colour_view,
+                          scene.depth_view, frame);
+  }
   if (!w.made_over || w.portal == nullptr) return;
   ba::encode_bsp_portal(bsp, *w.portal, pipelines, rec, encoder);
   ba::encode_over_portal(device, w.read->over, pipelines, rec, encoder, w.portal->view.colour_view,
@@ -712,6 +730,8 @@ void encode_materials_over(ge::gpu::Device& device, WorldMaterials& w,
                            wgpu::CommandEncoder& encoder, const gr::FrameTargets& targets,
                            const gr::FrameGroup& frame) {
   if (!w.made_over) return;
+  if (w.behind != nullptr)
+    ba::encode_sky_behind(*w.behind, pipelines, rec, encoder, targets, frame);
   ba::encode_over(device, w.read->over, pipelines, rec, encoder, targets, frame);
 }
 

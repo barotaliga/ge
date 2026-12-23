@@ -47,8 +47,8 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS ge_classic)
 # Our own player figures where the tree is, for a game run from somewhere else (own_figure.cpp).
 set_source_files_properties(own_figure.cpp PROPERTIES COMPILE_DEFINITIONS
                             "SE_PLAYERS_DIR=\"${PROJECT_SOURCE_DIR}/games/shooters_edge/content/players\"")
-# Our own armour and health items, the same (own_items.cpp).
-set_source_files_properties(own_items.cpp PROPERTIES COMPILE_DEFINITIONS
+# Our own weapons, ammunition boxes, armour and health items, the same way.
+set_source_files_properties(own_weapons.cpp own_items.cpp PROPERTIES COMPILE_DEFINITIONS
                             "SE_MODELS_DIR=\"${PROJECT_SOURCE_DIR}/games/shooters_edge/content/models\"")
 # SE_BUILT_<ID> for every game with a defs/: 1 when its defs are in this build, 0 when not, so a
 # defs header read in a build without its game stops the compile (<id>/defs/<id>_built.hpp) and a
