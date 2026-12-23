@@ -59,6 +59,7 @@ fn fs_dapple(in: DappleVertex) -> DappleOut {
   let h = world.y - body.info.x;
   if (p.w < 0.5 || h <= 0.02 || h >= kDappleTop) {
     discard;
+    return DappleOut();
   }
   var n = normalize(cross(dx, dy) + vec3f(0.0, 1e-7, 0.0));
   n *= -sign(dot(n, p.xyz));
@@ -73,6 +74,7 @@ fn fs_dapple(in: DappleVertex) -> DappleOut {
   let strength = looks * over * exp(-h / kDappleFade) * (1.0 - smoothstep(0.7, 1.0, h / kDappleTop));
   if (strength <= 0.003) {
     discard;
+    return DappleOut();
   }
   let foot = max(length(dx), length(dy));
   let net = net_over(q, 1.5 * h * sqrt(1.0 + dot(up, up)), foot);
