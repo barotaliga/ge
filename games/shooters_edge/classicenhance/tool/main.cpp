@@ -56,6 +56,8 @@ constexpr const char* kHelp =
     "  manifest <path>   the packs' files as a known set's rows (\"rows\"), sorted by path\n"
     "  run <path> [--cache=<dir>] [--only=pack,textures,lightmaps,sounds,models,pictures] "
     "[--force] [--scale=<1|2|4|8>] [--limit=<n>] [--maps=<a,b>]\n"
+    "                    every stage but lightmaps, which is seen only with r_living 0: name it "
+    "in --only to have it\n"
     "  setup <path|https-url> --basedir=<dir> [--cache=<dir>]   the source verified (a URL "
     "fetched once into the cache's downloads/ folder, refused unless a known release) and its "
     "packs written unchanged into the game's base folder under <dir>, ready for --game\n"
@@ -305,6 +307,12 @@ static int run_main(int argc, char** argv) {
     opts.only.push_back(s);
     at = comma + 1;
   }
+  // The rebaked light, minutes of work a map, is seen only with the living light off (r_living 0):
+  // made when it is asked for by name, or for a game whose maps keep their painted light.
+  const bool rebake = !opts.only.empty() || src.profile == nullptr || src.profile->painted_light;
+  if (!rebake)
+    for (const Stage s : kStages)
+      if (s != Stage::lightmaps) opts.only.push_back(s);
   RunReport report;
   const bool ok = run_pipeline(src, f.cache, opts, &report, &error);
   std::string stages;
