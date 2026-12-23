@@ -98,7 +98,8 @@ struct OverDraw {
   FrameUnder under;
   float rows[4][4] = {};         // of the frame last prepared
   float portal_rows[4][4] = {};  // and of the view through a portal, when it looked through one
-  bool white_written = false;    // this frame's, by `encode_over_portal`
+  float scene_rows[4][4] = {};   // and of the sky scene's, when it had one
+  bool white_written = false;    // this frame's, by the first view drawn over
   uint32_t textures = 0;         // of the map, played over
   uint32_t runs = 0;             // the scene's
 };
@@ -149,9 +150,12 @@ void portal_frame(const render::FrameUniforms& frame, const SceneEye& own,
 // renderer moves the map's own models and lights the map.
 // `portal`: the block of the view through `over_portal`'s portal, when the frame's renderer
 // drew it this frame (null: no view is looked through, and portal surfaces show nothing).
+// `scene`: the block of the sky scene's view (`eye.distance.scene`), when one was drawn
+// (sky_behind.hpp): the sky is then played in that view, not in the frame's own.
 void prepare_over(gpu::Device& device, OverDraw& over, const MaterialView& eye,
                   const render::FrameUniforms& frame, double white_share,
-                  const render::FrameUniforms* portal = nullptr);
+                  const render::FrameUniforms* portal = nullptr,
+                  const render::FrameUniforms* scene = nullptr);
 
 // The draws over the view through a portal (`colour` and `depth`, the frame's formats and its
 // sky's pixels at the cleared depth; `frame` the frame's own group, for its white): the pass
@@ -162,7 +166,13 @@ void encode_over_portal(gpu::Device& device, OverDraw& over, const gpu::Pipeline
                         const wgpu::TextureView& colour, const wgpu::TextureView& depth,
                         const render::FrameGroup& frame);
 
-// The white's texel (unless `encode_over_portal` wrote it this frame), then the draws over
+// The same over the sky scene's view: the pass "material.over.scene", none without one.
+void encode_over_scene(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,
+                       render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                       const wgpu::TextureView& colour, const wgpu::TextureView& depth,
+                       const render::FrameGroup& frame);
+
+// The white's texel (unless one of the two above wrote it this frame), then the draws over
 // `targets`' colour and depth: the pass "material.over".
 void encode_over(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,
                  render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,

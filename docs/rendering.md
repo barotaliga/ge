@@ -698,7 +698,9 @@ with the body (0 the gun and its hand, about 0.5 an elbow, 1 the shoulder) and
 `Placement::moved_m` how much of the placement is that set move, so the hand goes with the gun and
 the shoulder stays where it was. The muzzle and all that is read through the placement are where the
 gun is. A model with no anchor, or no move, is drawn as before. The `gpu-viewmodel` lab's
-`reference` shot holds an anchored row to the CPU reference.
+`reference` shot holds an anchored row to the CPU reference. Shooter's Edge marks its built
+set's arms as it loads them (`view/weapons.cpp`) and names the player's `r_viewmodel_x`/`y`/`z` as
+the move (`view/hand.cpp:gun_moved_m`).
 
 **A game's own set** sits on top of these three answers. Shooter's Edge's (`games/shooters_edge/view`,
 M48d) is its eight free models, each with its own mount (held length, grip), offset from the eye,
@@ -709,7 +711,9 @@ weapon out of the picture and raises the new one from low in the picture `r_view
 `r_viewmodel_fov` (across at 4:3, as `fov`), `r_viewmodel_x`/`r_viewmodel_y`/`r_viewmodel_z` (game units) and `r_viewmodel_sway`, the breath's `r_viewmodel_idle` (its
 share, 0 off), `r_viewmodel_idle_rate` (breaths a minute at rest) and `r_viewmodel_idle_exertion` (how much a
 run quickens and deepens it), `r_viewmodel_center` (1, the
-default: centred under the crosshair as the classic arena games hold it; 0 to the right) and
+default: centred under the crosshair as the classic arena games hold it, its raise capped so the eye
+never ends up inside it; 0 to the right; -1 to the left, drawn mirrored), `r_viewmodel_reload` (1: a set's `reload` clip once the
+weapon has been still after a shot) and
 `r_viewmodel_hands` (0: the weapon without the hands and arms it is built holding, the triangles
 `HeldModel::hand` marks, left out by `HeldDraw::hide_hands` on the GPU and `DrawLit::hidden` on
 the CPU). Every shot fires the engine's muzzle fire (§ Muzzle fire) from the muzzle the hand puts

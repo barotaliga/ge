@@ -10,6 +10,7 @@
 #include "brush/app/material_draw.hpp"
 
 #include "brush/app/material_draw_internal.hpp"
+#include "brush/app/material_surface.hpp"
 
 namespace ge::brush::app {
 
@@ -177,6 +178,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
     return d.pipelines.at(pass.mirrored ? flipped(state) : state);
   };
   const uint32_t own_light = d.over ? uint32_t(OverColour::light) : 0;
+  const bool solid = d.over && view.surfaces && played && sm.surface >= 0;
   for (int s = 0; s < m.drawn(); ++s) {
     const Stage& stage = m.stages[size_t(s)];
     call.first_picture = shown(scene, unlit, stage.layers[0], sm.pictures[size_t(s)][0], seconds);
@@ -186,6 +188,12 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
           shown(scene, unlit, stage.layers[1], sm.pictures[size_t(s)][1], seconds);
     }
     StageRecord record = fill_stage(m, s, clock, scene.look, in_fog ? &fog : nullptr, &entity);
+    if (s == 0 && solid) {
+      call.second_picture = uint32_t(sm.surface);
+      record.combine = kCombineSurface;
+      record.layers[1] = record.layers[0];
+      record.warp[15] = float(kUnitM);
+    }
     StagePart parts[kStageParts];
     const int count = stage_parts(d.over, m, stage, parts, true);
     for (int p = 0; p < count; ++p) {
@@ -299,7 +307,10 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
   eye_clip_rows(pass.eye, view, far_units, rows);
   if (pass.frame == 0) d.far_units = far_units;
   // Over another frame, that frame's own rows: its depth is what the stages are tested against.
-  const float(*given)[4] = pass.frame == 0 ? view.clip : view.portal_clip;
+  const bool behind = pass.frame == kSceneFrame;
+  const float(*given)[4] = pass.frame == 0 ? view.clip
+                           : behind        ? view.scene_clip
+                                           : view.portal_clip;
   const float(*clip)[4] = d.over && given != nullptr ? given : rows;
   GpuFrame frame{};
   for (size_t col = 0; col < 4; ++col) {
@@ -314,9 +325,10 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     frame.over[3] = kOverLift;
     // The frame's flat fog, its density from a metre to a map unit (the stages measure the eye's
     // distance in map units).
-    std::copy_n(view.flat_fog[0], 4, frame.flat_fog);
-    std::copy_n(view.flat_fog[1], 4, frame.flat_more);
-    frame.flat_fog[3] = view.flat_fog[0][3] * float(kUnitM);
+    const float(&fog)[2][4] = behind ? view.scene_fog : view.flat_fog;
+    std::copy_n(fog[0], 4, frame.flat_fog);
+    std::copy_n(fog[1], 4, frame.flat_more);
+    frame.flat_fog[3] = fog[0][3] * float(kUnitM);
     // Its fog in areas, read at this frame's pixels: none in a portal's view.
     if (pass.frame == 0 && view.area_fog[0] > 0 && d.fog_view) {
       frame.area[0] = view.area_fog[0];
@@ -651,7 +663,7 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   d.portal_calls = d.scene_calls = 0;
   d.portal_drawn = -1;
   const SkyScene& far_land = view.distance.scene;
-  const bool has_scene = far_land.on && !d.over;
+  const bool has_scene = far_land.on && (!d.over || view.scene_clip != nullptr);
   if (has_scene) {
     const uint32_t views = scene.portals.empty() ? 2 : 3;
     if (d.views_room < views) {
@@ -708,7 +720,7 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   // frame a view is looked through only when that frame drew it too (its rows are given).
   Pass own;
   own.eye = eye_of(view);
-  if (!d.over) own.fog = view_fog(view.distance, false);
+  if (!d.over || has_scene) own.fog = view_fog(view.distance, false);
   PortalView seen;
   const bool found = material_portal(d, view, &seen);  // and the eye's own sight of the map
   const bool looks = found && (!d.over || view.portal_clip != nullptr);

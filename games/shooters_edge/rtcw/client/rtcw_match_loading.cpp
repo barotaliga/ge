@@ -1,5 +1,6 @@
 // ge:summary Return to Castle Wolfenstein's match loading picture and connecting screen laid out
 // ge:keywords rtcw rtcw_joining_pieces rtcw_level_shot join-step centred-line
+// ge:keywords download-progress
 // ge:skill ui net
 // ge:test tests/rtcw_match_loading_test.cpp
 #include "shooters_edge/rtcw/client/rtcw_match_loading.hpp"
@@ -7,6 +8,7 @@
 #include <utility>
 
 #include "gen3/screen_field.hpp"
+#include "shooters_edge/client/download_words.hpp"
 
 namespace shooters_edge::client {
 
@@ -31,7 +33,6 @@ g3::MenuPiece centred(std::string line, float foot, const g3::MenuFonts& fonts,
 }
 
 std::string step_line(const JoinShown& shown) {
-  if (!shown.file.empty()) return "Downloading: " + shown.file;
   switch (shown.step) {
     case JoinShown::Step::challenge:
       return "Awaiting challenge..." + std::to_string(shown.asked);
@@ -41,6 +42,52 @@ std::string step_line(const JoinShown& shown) {
       break;
   }
   return "Awaiting gamestate...";
+}
+
+// The file coming down, on a grey band: what is told of it, a line each, and below the band how
+// much of it is here.
+void download_pieces(const JoinShown& shown, const g3::MenuFonts& fonts,
+                     std::vector<g3::MenuPiece>& out) {
+  constexpr g3::MenuColour kYellow{1, 1, 0, 1};
+  constexpr float kBandTop = 315, kBandHigh = 83, kToldLeft = 260, kCopiedFoot = 470;
+  g3::MenuPiece& band = out.emplace_back();
+  band.rect = {0, kBandTop, g3::kFieldWide, kBandHigh};
+  band.colour = {0.3F, 0.3F, 0.3F, 0.8F};
+  const auto put = [&](g3::MenuPiece line) {
+    line.text.colour = kYellow;
+    out.push_back(std::move(line));
+  };
+  const auto from = [&](float left, float foot, std::string words) {
+    if (words.empty()) return;
+    g3::MenuPiece line = centred(std::move(words), foot, fonts);
+    line.text.x = left;
+    put(std::move(line));
+  };
+  const auto plain = [&](float foot, std::string words) {
+    g3::MenuPiece line = centred(std::move(words), foot, fonts);
+    line.text.style = 0;
+    put(std::move(line));
+  };
+
+  DownloadWords words = download_words(shown);
+  struct Told {
+    const char* name;
+    float left, foot;
+    std::string DownloadWords::*is;
+  };
+  constexpr Told kTold[] = {{"Downloading:", 92, 340, &DownloadWords::file},
+                            {"Estimated time left:", 35, 365, &DownloadWords::left},
+                            {"Transfer rate:", 86, 390, &DownloadWords::rate}};
+  // Until the time can be told, its word stands in the middle.
+  const bool guessing = words.rate.empty() || shown.size <= 0;
+  for (const Told& t : kTold) {
+    from(t.left, t.foot, t.name);
+    if (guessing && t.is == &DownloadWords::left)
+      plain(t.foot, words.left);
+    else
+      from(kToldLeft, t.foot, words.*t.is);
+  }
+  plain(kCopiedFoot, std::move(words.copied));
 }
 
 }  // namespace
@@ -71,7 +118,10 @@ void rtcw_joining_pieces(const JoinShown& shown, const g3::MenuFonts& fonts,
                          std::vector<g3::MenuPiece>& out) {
   out.push_back(rtcw_loading_piece(rtcw_level_shot({})));
   out.push_back(centred("Connecting to " + shown.server, kServerFoot, fonts));
-  out.push_back(centred(step_line(shown), kStepFoot, fonts));
+  if (shown.file.empty())
+    out.push_back(centred(step_line(shown), kStepFoot, fonts));
+  else
+    download_pieces(shown, fonts, out);
 }
 
 }  // namespace shooters_edge::client

@@ -283,7 +283,7 @@ constexpr double kHandsAlong = 0.15;  // as does one whose hands' line turns thi
 // came apart moves with the gun from the standing placement.
 std::vector<mo::Rigid> in_hands(const mo::Model& figure, const FigureParts& parts,
                                 const std::vector<uint32_t>& gun, const mo::Model& held,
-                                const mo::Rigid& stand_mount) {
+                                const mo::Rigid& stand_mount, const Holds& h) {
   const double scale =
       std::sqrt(stand_mount.r[0] * stand_mount.r[0] + stand_mount.r[3] * stand_mount.r[3] +
                 stand_mount.r[6] * stand_mount.r[6]);
@@ -291,7 +291,6 @@ std::vector<mo::Rigid> in_hands(const mo::Model& figure, const FigureParts& part
                          stand_mount.r[8] / scale};
   const double axis0[3] = {stand_mount.r[0] / scale, stand_mount.r[3] / scale,
                            stand_mount.r[6] / scale};
-  const Holds h = holds_of(held);
   const auto place = [&](size_t f, mo::Rigid& out, double& along) {
     double pr[3], pf[3];
     centroid(figure, parts.rear_hand, f, pr);
@@ -350,10 +349,102 @@ std::vector<mo::Rigid> in_hands(const mo::Model& figure, const FigureParts& part
   return out;
 }
 
+// The held model's points named by its maker (`HeldPoints`): its grip, and which triangles hang
+// below the body as grips do.
+Holds holds_named(const mo::Model& held, const HeldPoints& at) {
+  Holds h;
+  std::copy_n(at.grip.begin(), 3, h.grip);
+  const mo::Frame& g = held.frames[0];
+  h.lo = g.min[0];
+  h.hi = g.max[0];
+  h.floor = g.min[2];
+  h.mid_y = at.grip[1];
+  h.is_grip = {false, true};
+  h.piece_of.assign(g.positions.size() / 3, 0);
+  for (size_t t = 0; t + 2 < held.indices.size(); t += 3) {
+    bool hangs = false;
+    for (size_t k = 0; k < 3; k++)
+      hangs = hangs || g.positions[size_t(held.indices[t + k]) * 3 + 2] < at.under;
+    if (hangs)
+      for (size_t k = 0; k < 3; k++) h.piece_of[held.indices[t + k]] = 1;
+  }
+  return h;
+}
+
+// The figure's own axe in frame `f`: the foot of its shaft, the unit way up the shaft to its head,
+// its length, and the way its edge faces, square to the shaft. The shaft is the longest line
+// between two of its points; the head is the end whose points spread the widest off that line,
+// the edge the way they lie from it on the whole.
+struct AxeLine {
+  double foot[3], up[3], edge[3], length = 0;
+};
+bool axe_line(const mo::Model& figure, const std::vector<uint32_t>& axe, size_t f, AxeLine& out) {
+  const std::vector<float>& p = figure.frames[f].positions;
+  const auto point = [&](uint32_t v, double at[3]) {
+    for (size_t k = 0; k < 3; k++) at[k] = p[size_t(v) * 3 + k];
+  };
+  const auto farthest = [&](const double from[3]) {
+    uint32_t best = axe[0];
+    double most = -1;
+    for (const uint32_t v : axe) {
+      double q[3], d = 0;
+      point(v, q);
+      for (int k = 0; k < 3; k++) d += (q[k] - from[k]) * (q[k] - from[k]);
+      if (d > most) most = d, best = v;
+    }
+    return best;
+  };
+  double a[3], b[3];
+  centroid(figure, axe, f, a);
+  point(farthest(a), a);
+  point(farthest(a), b);
+  double up[3];
+  for (int k = 0; k < 3; k++) up[k] = b[k] - a[k];
+  out.length = std::sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]);
+  if (!(out.length > 1)) return false;
+  to_unit(up);
+  // Each end's third: how far its points spread off the line, and which way they lie from it.
+  double spread[2] = {0, 0}, lean[2][3] = {};
+  for (const uint32_t v : axe) {
+    double q[3], along = 0;
+    point(v, q);
+    for (int k = 0; k < 3; k++) along += (q[k] - a[k]) * up[k];
+    const int end = along < out.length / 3 ? 0 : along > out.length * 2 / 3 ? 1 : -1;
+    if (end < 0) continue;
+    for (int k = 0; k < 3; k++) {
+      const double off = q[k] - a[k] - up[k] * along;
+      lean[end][k] += off;
+      spread[end] = std::max(spread[end], std::fabs(off));
+    }
+  }
+  const int head = spread[1] >= spread[0] ? 1 : 0;
+  for (int k = 0; k < 3; k++) {
+    out.foot[k] = head == 1 ? a[k] : b[k];
+    out.up[k] = head == 1 ? up[k] : -up[k];
+    out.edge[k] = lean[head][k];
+  }
+  to_unit(out.edge);
+  return out.edge[0] != 0 || out.edge[1] != 0 || out.edge[2] != 0;
+}
+
 std::string_view stem_of(std::string_view path) {
   if (path.starts_with("progs/")) path.remove_prefix(6);
   if (path.ends_with(".mdl")) path.remove_suffix(4);
   return path;
+}
+
+// `held` in the hands in every frame (`in_hands`), or moving with the figure's own gun when its
+// hands were not found.
+void carry(const mo::Model& figure, const FigureParts& parts, const std::vector<uint32_t>& gun,
+           const mo::Model& held, const mo::Rigid& mount, const Holds& h, mo::Model& out) {
+  if (parts.rear_hand.empty() || parts.front_hand.empty()) {
+    out = mo::carried(held, figure, gun, parts.stand, mount);
+  } else {
+    const std::vector<mo::Rigid> placed = in_hands(figure, parts, gun, held, mount, h);
+    out = mo::carried_by(held, figure, placed);
+  }
+  out.flags = 0;  // the pickup's spin and trail are not the held weapon's
+  out.synced = true;
 }
 
 }  // namespace
@@ -508,13 +599,33 @@ bool vwep_stand_in(std::string_view path, const mo::Model& figure, const FigureP
   if (skin_of != nullptr) *skin_of = pickup_path;
   const std::vector<uint32_t> gun = mo::piece_vertices(parts.piece_of, parts.gun);
   const mo::Rigid mount = mount_on_gun(figure, gun, parts.stand, pickup);
-  if (parts.rear_hand.empty() || parts.front_hand.empty()) {
-    out = mo::carried(pickup, figure, gun, parts.stand, mount);
-  } else {
-    const std::vector<mo::Rigid> placed = in_hands(figure, parts, gun, pickup, mount);
-    out = mo::carried_by(pickup, figure, placed);
-  }
-  out.flags = 0;  // the pickup's spin and trail are not the held weapon's
+  carry(figure, parts, gun, pickup, mount, holds_of(pickup), out);
+  return true;
+}
+
+bool carry_weapon(const mo::Model& held, const HeldPoints& at, const mo::Model& figure,
+                  const FigureParts& parts, mo::Model& out) {
+  if (parts.gun <= 0 || held.frames.empty() || parts.stand >= figure.frames.size()) return false;
+  const std::vector<uint32_t> gun = mo::piece_vertices(parts.piece_of, parts.gun);
+  if (gun.empty()) return false;
+  const mo::Rigid mount = mount_on_gun(figure, gun, parts.stand, held);
+  carry(figure, parts, gun, held, mount, holds_named(held, at), out);
+  return true;
+}
+
+bool carry_axe(const mo::Model& held, const mo::Model& figure, const FigureParts& parts,
+               mo::Model& out) {
+  const size_t f = frame_named(figure, "axstnd1");
+  if (parts.axe <= 0 || held.frames.empty() || f >= figure.frames.size()) return false;
+  const std::vector<uint32_t> axe = mo::piece_vertices(parts.piece_of, parts.axe);
+  AxeLine line;
+  if (axe.empty() || !axe_line(figure, axe, f, line)) return false;
+  const double tall = double(held.frames[0].max[2]) - double(held.frames[0].min[2]);
+  if (!(tall > 0)) return false;
+  const double from[3] = {0, 0, held.frames[0].min[2]};
+  const mo::Rigid mount = basis_along(line.edge, line.up, line.length / tall, from, line.foot);
+  out = mo::carried(held, figure, axe, f, mount);
+  out.flags = 0;
   out.synced = true;
   return true;
 }

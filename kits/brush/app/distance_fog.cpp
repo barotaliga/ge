@@ -58,7 +58,9 @@ render::FlatFog flat_distance_fog(const FrameFog& frame, float brightening) {
     flat.sky = 1;
   } else if (air.form == FogForm::exponential) {
     slope = kHalf / std::log(2.0) * double(air.density);
-    flat.sky = double(fog_share(frame.sky, kSkyFogReach));
+    // With a scene behind it the sky stands in that scene, clear where nothing there is fogged.
+    const bool fogged = !frame.scene.on || frame.scene.fog.on();
+    flat.sky = fogged ? double(fog_share(frame.sky, kSkyFogReach)) : 0;
   }
   flat.density = slope / kUnitM;
   for (size_t k = 0; k < 3; ++k)

@@ -17,6 +17,7 @@ namespace {
 
 using ge::ui::ItemKind;
 
+constexpr Choice kHeldSide[] = {{"MIDDLE", "1"}, {"RIGHT", "0"}, {"LEFT", "-1"}};
 constexpr Choice kGameType[] = {{"COOPERATIVE", "0"}, {"DEATHMATCH", "1"}};
 // Teamplay's words; Dissolution of Eternity's games past the first three (shown only when its maps
 // are the packs', `teamplay_choices`).
@@ -44,6 +45,7 @@ constexpr Choice kColours[] = {{"0", "0"},   {"1", "1"},   {"2", "2"},   {"3", "
                                {"5", "5"},   {"6", "6"},   {"7", "7"},   {"8", "8"},  {"9", "9"},
                                {"10", "10"}, {"11", "11"}, {"12", "12"}, {"13", "13"}};
 constexpr Choice kPlayerModels[] = {{"CLASSIC", "classic"}, {"WARDEN", "warden"}};
+constexpr Choice kWeaponModels[] = {{"CLASSIC", "classic"}, {"FORGE", "forge"}};
 constexpr Choice kItemModels[] = {{"CLASSIC", "classic"}, {"VITALS", "vitals"}};
 constexpr Choice kHudStyle[] = {{"CLASSIC", "classic"}, {"MODERN", "modern"},
                                 {"ARENA", "arena"},     {"TACTICAL", "tactical"},
@@ -355,6 +357,15 @@ constexpr Entry kEntries[] = {
      .needs = "r_player_model",
      .target = Target::client,
      .choices = kPlayerModels},
+    {.page = "setup",
+     .id = "r_weapon_models",
+     .text = "WEAPON MODELS",
+     .kind = ItemKind::choice,
+     .hint = "The weapons and ammo boxes you see: the game's own, or the FORGE set, eight new "
+             "guns and boxes to match. Only you see them, and they work just the same.",
+     .needs = "r_weapon_models",
+     .target = Target::client,
+     .choices = kWeaponModels},
     // The weapon the figure under the rows holds (player_view.hpp): the page's own, no setting.
     {.page = "setup",
      .id = "figweapon",
@@ -803,12 +814,20 @@ constexpr Entry kEntries[] = {
      .needs = "r_viewmodel_hands",
      .target = Target::client},
     {.page = "weapon",
-     .id = "r_viewmodel_center",
-     .text = "CENTRED",
+     .id = "r_viewmodel_reload",
+     .text = "RELOADING",
      .kind = ItemKind::toggle,
-     .hint = "Held in the middle under the crosshair, the arena way; off, to the right.",
-     .needs = "r_viewmodel_center",
+     .hint = "Load it again after firing, for the weapons made with it; a shot never waits for it.",
+     .needs = "r_viewmodel_reload",
      .target = Target::client},
+    {.page = "weapon",
+     .id = "r_viewmodel_center",
+     .text = "HELD",
+     .kind = ItemKind::choice,
+     .hint = "In the middle under the crosshair, the arena way, or to the right or the left.",
+     .needs = "r_viewmodel_center",
+     .target = Target::client,
+     .choices = kHeldSide},
     {.page = "weapon",
      .id = "r_viewmodel_y",
      .text = "HEIGHT",

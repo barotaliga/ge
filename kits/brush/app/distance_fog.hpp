@@ -35,9 +35,9 @@
 //   there is fogged, its sky neither.
 // - Linear air still hides the sky, in the scene too.
 //
-// Only the classic picture draws it so: a draw played over another frame stands in that frame's
-// own fog (`MaterialView::flat_fog`), and the other looks take the air's as the nearest flat fog
-// (`flat_distance_fog`).
+// The classic picture draws it so. The modern look takes the air as the nearest flat fog
+// (`flat_distance_fog`), which what is played over its frame stands in too
+// (`MaterialView::flat_fog`), and draws the scene as a view of its own (sky_behind.hpp).
 //
 // ge:summary The classic picture's distance fog: its two forms, the passes that take it, the sky
 // ge:keywords distance-fog fog global-fog linear-fog exponential-fog fogvars skyfogvars map_fog

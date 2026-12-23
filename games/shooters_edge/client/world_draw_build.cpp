@@ -250,7 +250,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     f.built = kBuildSteps;
   } else {
     // The live switches and air (read every frame), not the snapshot the world was made in.
-    if (!f.extras) f.extras = new_extras(f.scene, f.on, f.picture->air, f.stops);
+    if (!f.extras) f.extras = new_extras(f.scene, f.on, f.picture->air, f.stops, f.water_lit);
     create_extras_part(d, f.pipelines, f.layout, f.skypass, *f.extras, step - 4);
   }
   if (f.built >= kBuildSteps) f.pending.reset();
@@ -262,6 +262,8 @@ void WorldDrawDeleter::operator()(WorldDraw* w) const { delete w; }
 
 size_t world_listed_models(const WorldDraw& f) { return f.listed; }
 
+std::span<const ge::viewmodel::HeldModel> world_held_set(const WorldDraw& f) { return f.held_set; }
+
 bool remake_world_models(ge::gpu::Device& d, WorldDraw& f, const SearchPath& files,
                          const ModelLoad& models, std::string& error, const GameAdapter& game) {
   if (f.built < kBuildSteps || f.pictured) return false;  // not made yet, or no models of its own
@@ -270,6 +272,7 @@ bool remake_world_models(ge::gpu::Device& d, WorldDraw& f, const SearchPath& fil
   load.cache = f.models_cache;
   load.own_figure = f.own_figure;
   load.own_items = f.own_items;
+  load.own_weapons = f.own_weapons;
   load.memo = f.models_memo.get();                        // only the list's new names are opened
   const std::vector<uint8_t> palette = f.models.palette;  // the read's own (create_models keeps it)
   ModelsRead read = [&] {
@@ -310,6 +313,11 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   frame_gen_show(d, *g_frame_gen, view, target);
 }
 
+void hear_liquids(WorldDraw& w, ge::audio::Synth& synth, float volume) {
+  w.liquid_synth = &synth;
+  w.liquid_volume = volume;
+}
+
 void hear_worlds_on(ge::audio::Synth* synth, const UnderEar* under) {
   g_ear = synth;
   g_under = under;
@@ -331,6 +339,7 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   f->models_cache = read->models_cache;
   f->own_figure = read->own_figure;
   f->own_items = read->own_items;
+  f->own_weapons = read->own_weapons;
   f->models_memo = std::move(read->models_memo);
   f->listed = read->listed;
   f->fog = ge::brush::map_fog(f->scene.map);
@@ -338,9 +347,10 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   f->sky = read->sky;
   f->night = read->night;
   f->dark = read->dark;
+  f->water_lit = read->water_lit;
   f->top_y = read->top_y;
   f->format = format;
-  f->weapons = weapons;
+  f->weapons = f->held_set = weapons;
   // The classic look under vid_ref gl: the held weapons' skins raised to the 3D-card renderer's
   // gamma, as the world's textures and its models' skins are (world_draw_read.cpp).
   {
@@ -501,7 +511,7 @@ bool world_stale(const WorldDraw& f) {
          ((b.light_sources > 0 || b.light_accents > 0) &&
           (look::look_of(a) == look::Look::classic) != (look::look_of(b) == look::Look::classic)) ||
          a.bloom != b.bloom || a.far_land != b.far_land || a.player_model != b.player_model ||
-         a.item_models != b.item_models ||
+         a.weapon_models != b.weapon_models || a.item_models != b.item_models ||
          // A 46 map's light is made grey as its materials are read (r_colored_lights).
          (by_materials && look::lights_coloured(a, ge::brush::Family::v46) !=
                               look::lights_coloured(b, ge::brush::Family::v46)) ||

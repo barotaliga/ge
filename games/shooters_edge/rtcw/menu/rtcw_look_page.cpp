@@ -59,6 +59,10 @@ constexpr float kRowsLeft = 152, kRowsWide = 340, kRowsMiddle = 316, kValueGap =
 constexpr float kSliderWide = ge::gen3::kMenuSliderWidth, kSliderTall = 16;
 constexpr float kThumbWide = 12, kThumbTall = 20;
 
+// A page of saves: its rows give way to the picture of the one in focus, in a grey line.
+constexpr float kSavesLeft = 112, kSavesWide = 262;
+constexpr ui::Rect kShot{385, 189, 148, 110};
+
 constexpr ui::Rect kBackPlace{30, 450, 64, 16};
 constexpr float kHintLeft = 110, kHintFoot = 462;
 
@@ -243,8 +247,8 @@ void row(Page& p, const ui::Item& it, const ui::Rect& box, bool focus, double se
   p.words(p.cut(value, kRowScale, box.x + box.w - x), x, foot, kRowScale, c);
 }
 
-void window_page(Page& p, const ui::Page& page, const OwnLookFrame& frame,
-                 std::vector<ui::Rect>& boxes) {
+void window_page(Page& p, const ui::Page& page, const OwnLookFrame& frame, RtcwLookPage& out) {
+  std::vector<ui::Rect>& boxes = out.items;
   if (!frame.in_level) {
     p.fill({0, 0, kFieldWide, kFieldHigh}, {0, 0, 0, 1});
     p.picture("menu_select", {0, 0, kFieldWide, kFieldHigh});
@@ -274,11 +278,20 @@ void window_page(Page& p, const ui::Page& page, const OwnLookFrame& frame,
   p.words(page.title, kWindow.x + (kWindow.w - p.width(page.title, kRowScale, kShadowed)) / 2,
           kTitleFoot, kRowScale, kPale, kShadowed);
   if (!tabs.empty()) p.fill(kTabs, kTabStrip);
+  const bool shots =
+      std::ranges::any_of(page.items, [](const ui::Item& it) { return it.picture != nullptr; });
+  if (shots) {
+    p.frame(kShot, kEdge);
+    out.shot_at = {kShot.x + 1, kShot.y + 1, kShot.w - 2, kShot.h - 2};
+    if (page.focus >= 0 && static_cast<size_t>(page.focus) < page.items.size())
+      out.shot = page.items[static_cast<size_t>(page.focus)].picture;
+  }
   spread_words(p, page, tabs, kTabs, kTabFoot, kRowScale, 0, boxes);
   for (size_t k = first; k < first + count; ++k) {
     const size_t i = rows[k];
-    const ui::Rect box{kRowsLeft, kRowsTop + static_cast<float>(k - first) * kRowPitch, kRowsWide,
-                       kRowTall};
+    const ui::Rect box{shots ? kSavesLeft : kRowsLeft,
+                       kRowsTop + static_cast<float>(k - first) * kRowPitch,
+                       shots ? kSavesWide : kRowsWide, kRowTall};
     row(p, page.items[i], box, static_cast<int>(i) == page.focus && page.items[i].stop(), frame.t);
     boxes[i] = box;
   }
@@ -309,7 +322,7 @@ RtcwLookPage rtcw_look_page(const ui::Menu& menu, const MenuFonts& fonts,
   else if (page.title.empty())
     root_page(p, page, out.items);
   else
-    window_page(p, page, frame, out.items);
+    window_page(p, page, frame, out);
   return out;
 }
 

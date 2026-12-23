@@ -102,6 +102,9 @@ bool finish_world(ge::gpu::Device& device, WorldDraw& w, uint32_t width, uint32_
 // How many of the server's models the world was read with (its model list's length): a list
 // grown past it has models the world draws nothing for until `remake_world_models`.
 size_t world_listed_models(const WorldDraw& w);
+// The held weapons it was begun with (the span given to `begin_world`): the set a hand drawn in it
+// is stepped with.
+std::span<const ge::viewmodel::HeldModel> world_held_set(const WorldDraw& w);
 // A recording's or the window's own server's model list grown mid-level (a model the server first
 // precached after the level began): the models on `models.names` read and uploaded again, the map,
 // its passes and what is in flight (particles, marks) kept, as the classic clients load the one
@@ -150,6 +153,9 @@ void wave_clock(WorldDraw& w, double seconds);
 // The synth every world drawn gives its listener's room to (s_acoustics; client/room_ear.hpp);
 // null (the default) hears none.
 void hear_worlds_on(ge::audio::Synth* synth, const UnderEar* under = nullptr);
+// The synth `w`'s liquids sound on (acid_ear.hpp) in place of the rooms', at `volume` (a recording
+// turned into a film has its own); it must outlive the world.
+void hear_liquids(WorldDraw& w, ge::audio::Synth& synth, float volume);
 // With `on` the level is seen from above (the live map's fly-down, engine/overview/fly.hpp): the
 // ceilings and the sky faces over the rooms left out so the floors show, every leaf drawn.
 void from_above(WorldDraw& w, bool on);

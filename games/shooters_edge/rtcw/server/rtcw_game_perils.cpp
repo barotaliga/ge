@@ -181,6 +181,7 @@ void land(RtcwGameRules& r, int32_t slot, const Fall& fall, bool slick) {
     ps.move_flags |= gc::kRtcwFlagTimeKnockback;
     std::fill(std::begin(ps.velocity), std::end(ps.velocity), 0.0f);
   }
+  if (!r.game.single() && (r.set.play_flags & kRtcwPlaySoftFalls) != 0) return;
   r.wounds[size_t(slot)].quiet_until = r.game.level_time + kQuietMs;
   rtcw_harm(r, {.target = slot,
                 .damage = fall.harm,
