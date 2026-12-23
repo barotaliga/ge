@@ -113,6 +113,29 @@ TEST(a_point_in_a_brush_lies_in_a_leaf_that_names_it) {
   CHECK(lost == 0);
 }
 
+// A cell's face on a plane a hair from the cut goes to one half, whichever it lies in, and a face
+// the cut crosses at a slant is parted with nothing left out.
+TEST(a_face_beside_a_cut_that_nearly_coincides_goes_to_one_half) {
+  const mc::Winding face = {{0, 0, 0}, {0, 64, 0}, {64, 64, 0}, {64, 0, 0}};
+  const mc::PlaneD up{{0, 0, 1}, 0};  // the face of a cell above it
+  mc::Winding front, back;
+  for (const double off : {0.004, -0.004}) {
+    mc::split_face(face, up, {{0, 0, 1}, off}, mc::kOnEps, &front, &back);
+    CHECK(mc::tiny(front) == (off > 0) && mc::tiny(back) == (off < 0));
+  }
+  // On the very cut: the empty half, since the cut itself bounds the one the cell goes on in.
+  mc::split_face(face, up, {{0, 0, 1}, 0}, mc::kOnEps, &front, &back);
+  CHECK(mc::tiny(front) && !mc::tiny(back));
+  mc::split_face(face, up, {{0, 0, -1}, 0}, mc::kOnEps, &front, &back);
+  CHECK(!mc::tiny(front) && mc::tiny(back));
+  // Crossing it by 0.005 at either end: both halves, whose areas make the whole.
+  const double tilt = 0.01 / 64;
+  const double l = std::sqrt(1 + tilt * tilt);
+  mc::split_face(face, up, {{tilt / l, 0, 1 / l}, 0.005 / l}, mc::kOnEps, &front, &back);
+  CHECK(!mc::tiny(front) && !mc::tiny(back));
+  CHECK(std::fabs(mc::area(front) + mc::area(back) - 64.0 * 64.0) < 1e-6);
+}
+
 TEST(a_tree_told_to_stop_is_given_up) {
   double last = 0;
   const Built b = built(field(), 2, [&](double done) {
