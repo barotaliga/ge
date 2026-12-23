@@ -131,6 +131,37 @@ bool play(Rig& rig, gn::Transport* ct, cn::QwClientEnd* c, int n) {
 
 }  // namespace
 
+// A classic client reads a frame by its number: which of its packets it answers, so what it asked
+// for in it. Two packets in one frame get one reply, under the newer one's number, the older one
+// told as held back; a packet that asks for no changes gets every entity whole.
+TEST(a_reply_carries_the_number_of_the_packet_it_answers_and_only_changes_asked_for) {
+  auto owned = std::make_unique<Rig>();
+  Rig& rig = *owned;
+  CHECK(rig.start(cn::ServerConfig{}));
+  gn::Transport ct[1];
+  cn::QwClientEnd c[1];
+  CHECK(play(rig, ct, c, 1));
+  const cn::QwClient& sc = rig.server.clients[c[0].playernum];
+  const uint64_t lost = c[0].ch.dropped;
+  for (int f = 0; f < 60; f++) {
+    cn::client_tick(c[0], rig.now);
+    if (f % 5 == 0) cn::client_tick(c[0], rig.now + 100);
+    rig.frame();
+    CHECK_MSG(sc.ch.outgoing_sequence == sc.ch.incoming_sequence + 1,
+              std::to_string(sc.ch.outgoing_sequence) + " after a reply to " +
+                  std::to_string(sc.ch.incoming_sequence));
+  }
+  CHECK(c[0].delta_misses == 0);
+  CHECK_MSG(c[0].ch.dropped == lost, std::to_string(c[0].ch.dropped - lost) + " told as lost");
+  const int64_t whole = c[0].full_frames;
+  c[0].valid_frame = -1;  // the frame before could not be read: the next one is asked whole
+  cn::client_tick(c[0], rig.now);
+  rig.frame();
+  rig.frame();
+  cn::client_tick(c[0], rig.now);
+  CHECK_MSG(c[0].full_frames == whole + 1, std::to_string(c[0].full_frames - whole) + " whole");
+}
+
 TEST(a_move_with_a_wrong_checksum_is_dropped_and_counted) {
   auto owned = std::make_unique<Rig>();
   Rig& rig = *owned;

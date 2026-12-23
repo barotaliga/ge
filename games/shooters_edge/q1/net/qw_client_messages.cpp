@@ -92,6 +92,9 @@ void apply(QwClientEnd& c, const SvcMsg& m) {
     case svc::updatestatlong:
       if (m.ints[0] >= 0 && m.ints[0] < kStats) c.stats[m.ints[0]] = m.ints[1];
       break;
+    case svc::chokecount:
+      c.choked = static_cast<uint32_t>(std::max(0, m.ints[0]));
+      break;
     case svc::print:
       c.prints.push_back(m.strings[0]);
       break;

@@ -610,7 +610,7 @@ void send_frames(QwServer& s) {
     if (c.state == ConnState::free || !c.heard) continue;
     size_t pov_extra_size = 0;
     if (!channel_can_packet(c.ch, s.now)) {
-      c.chokecount++;
+      if (c.native_moves) c.chokecount++;  // else counted by the packet that overtakes this one
       c.ch.choked++;
       s.counts.choked++;
       continue;

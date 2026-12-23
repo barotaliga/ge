@@ -7,6 +7,7 @@
 // ge:test tests/shooters_edge_qw_server_test.cpp
 #include "shooters_edge/q1/net/qw_client.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 
@@ -370,7 +371,10 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
     } else {
       read_payload(c, buf, size, at);
     }
-    ge::hud::net_lost(c.net, c.ch.last_drop);
+    // The frames the server says it held back are no loss.
+    const uint32_t held = std::min(c.ch.last_drop, std::exchange(c.choked, 0u));
+    c.ch.dropped -= held;
+    ge::hud::net_lost(c.net, c.ch.last_drop - held);
     ge::hud::net_arrived(c.net, c.latency > 0 ? c.latency * 1e3 : -1, c.delta_misses != misses);
     if (!c.error.empty()) {
       c.stage = ClientStage::dropped;
