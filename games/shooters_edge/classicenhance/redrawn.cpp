@@ -24,8 +24,8 @@ namespace bp = ge::blueprint;
 namespace {
 
 constexpr int kSmallest = 16;  // texels a side: under it there is no shape to trace
-constexpr size_t kLargest = size_t{4096} * 4096;       // texels drawn, one texture
-constexpr size_t kTogether = size_t{4096} * 4096 * 2;  // and those drawn at once
+constexpr size_t kLargest = size_t{4096} * 4096;   // texels drawn, one texture
+constexpr size_t kTogether = size_t{4096} * 4096;  // and those drawn at once: about 8 GB
 
 size_t drawn_texels(const PackTexture& t, int scale) {
   return size_t(t.width) * size_t(t.height) * size_t(scale) * size_t(scale);
