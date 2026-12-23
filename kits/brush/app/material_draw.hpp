@@ -48,12 +48,10 @@
 //   `forget()` it for a frame that stands alone).
 // - **What is not the map** (`MaterialView::meshes`): a game's meshes on a frame, each with a
 //   material added to the scene for it (`add_entity_material`), its vertices in its own space
-//   with the light on each worked out by the game (grid_light.hpp), and where it stands. Its
-//   stages are drawn in its turn among the map's (after the map's surfaces of its material's
-//   sort, an earlier mesh before a later one), from the frame's own buffers, which hold as many
-//   as `MeshRoom` asked for at load.
-// - **The shadows they cast** (`MaterialView::cast`, cast_shadows.hpp): off unless a game asks;
-//   what lies behind a body from its light is dimmed once the view is drawn.
+//   with the light on each worked out by the game (grid_light.hpp), and where it stands. Drawn
+//   in its turn among the map's (after the map's surfaces of its material's sort, an earlier
+//   mesh before a later one), from the frame's own buffers, as large as `MeshRoom` asked for.
+// - **The shadows they cast** (`MaterialView::cast`, cast_shadows.hpp): off unless a game asks.
 //
 // ge:summary A 46 map drawn by its materials on the GPU: a draw a stage, display space, 8 bits
 // ge:keywords material draw material-draw quality-0 classic-picture stage blend pipeline sampler

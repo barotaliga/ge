@@ -26,9 +26,9 @@
 // - **The pixels that count** are multiplied by `CastRules::dim`, once, after everything else the
 //   view draws. The view through a portal or a mirror casts its own before the frame goes over it.
 //
-// ge:summary Shadows bodies cast on a 46 map's classic picture: silhouette sides, the count, the dim
+// ge:summary Shadows bodies cast on a 46 map's classic picture: silhouette sides, a count, a dim
 // ge:keywords cast-shadows stencil-shadow shadow-volume silhouette cg_shadows add_cast_edges
-// ge:keywords stage_cast_view encode_cast_shadows CastRules caster depth-pass quality-0
+// ge:keywords stage_cast_view encode_cast_shadows cast-rules caster depth-pass quality-0
 // ge:skill brush render
 // ge:test tests/brush_cast_shadows_test.cpp
 #pragma once
