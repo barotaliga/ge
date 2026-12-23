@@ -34,5 +34,15 @@ Smaller, over 99% and left: escape1's and escape2's clouds ripple by where they 
 nearer (M77dd); boss2-3's floor mist reaches a wall's foot that the original leaves clear, cause not
 found.
 
-The multiplayer maps are not in this row: they get the same comparison once the order of the packs is
-in (M77bh), with `tour.py` and a list of their own spots.
+**The multiplayer maps (2026-12-22).** All eight at eight spots each
+(`porting/parity/rtcw-look/match-views.txt`): 98.3% of the picture within 4 levels, 99.8% within 16;
+59 of the 64 views are over 99% within 16. mp_beach, mp_base, mp_castle, mp_depot and mp_village
+match but for flames' moments.
+
+- The game's labs mounted a match's packs with the shared pack over its own, so castle's and
+  village's clouds, ground and trucks were the campaign's. They read them by the game's load order now
+  (`rtcw_lab_files`), as the window does.
+- Left for shared code (M77fa): the clouds of mp_assault, mp_destruction and mp_sub. Their picture is
+  stored from the top row down; the original reads every such file as if from the bottom, so it shows
+  that sky upside down. Tried with the picture turned: every one of the 64 views is over 99% within
+  4 levels but mp_village-8 (98.7%), 99.9% on average.

@@ -169,6 +169,10 @@ vm::HeldModel skinned_gun() {
     m.flame.insert(m.flame.end(), {1, 1});
   }
   m.skin = gun_skin();
+  // The receiver's back is anchored, as a shoulder is: a move of the gun turns the receiver, its
+  // front going with the barrel and its back staying.
+  const std::vector<float>& p = m.frames[0].positions;
+  for (size_t i = 0; i + 2 < p.size(); i += 3) m.anchor.push_back(p[i + 2] < -0.11f ? 1.0f : 0.0f);
   return m;
 }
 
@@ -629,18 +633,41 @@ void run(gl::Lab& lab) {
       labels.insert(labels.end(),
                     {"CPU MIRRORED", "GPU MIRRORED", "DIFF x8 MEAN " + fixed(diff.mean, 2)});
     }
-    lab.shot({"reference",
-              "THE GPU BESIDE ITS CPU REFERENCE",
-              "The weapon alone under each of the stage's six lights (day, dim, dark, a torch, its "
-              "own muzzle flash, a red and a blue lamp), and under the torch drawn mirrored for a "
-              "left hand, lit by the lights light_held kept: the CPU raster, the GPU pass's "
-              "resolved twin, and their difference times eight (magenta "
-              "where only one drew).",
-              "the CPU and GPU columns alike; the difference black but for a thin outline; the "
-              "sight's dot glowing in the dark; no muzzle flash drawn",
-              {{"stated", "mean <= " + fixed(kMeanMost, 1) + ", p99 <= " + fixed(kP99Most, 0) +
-                              " levels, coverage <= " + fixed(kCoverageMost * 100, 0) + "%"}}},
-             sheet(panels, labels, 3), Det::measured);
+    // The gun held 5 cm higher and 3 to the left with its receiver's back anchored where it was.
+    {
+      vm::Placement up = rest;
+      up.moved_m[0] = -0.03;
+      up.moved_m[1] = 0.05;
+      for (int k = 0; k < 3; ++k) up.m[k * 4 + 3] += up.moved_m[k];
+      const vm::StageLights l = vm::stage_lights(vm::StageLight::torch, view, muzzle);
+      const vm::Lighting light = vm::light_held(l.probe, l.lights, view, grip, l.floor);
+      const gl::Picture cpu = reference(gun, up, light, gun_fov, iw, ih);
+      const gl::Picture gpu = resolved(d, s, fv, {}, held_draw(light, up));
+      const Diff diff = compare(cpu, gpu);
+      lab.metric("reference.anchored.mean", diff.mean, "levels", Det::measured);
+      lab.metric("reference.anchored.p99", diff.p99, "levels", Det::measured);
+      lab.metric("reference.anchored.coverage", diff.coverage, "share", Det::measured);
+      worst_mean = std::max(worst_mean, diff.mean);
+      worst_p99 = std::max(worst_p99, diff.p99);
+      worst_cov = std::max(worst_cov, diff.coverage);
+      panels.insert(panels.end(), {cpu, gpu, diff.heat});
+      labels.insert(labels.end(),
+                    {"CPU ANCHORED", "GPU ANCHORED", "DIFF x8 MEAN " + fixed(diff.mean, 2)});
+    }
+    lab.shot(
+        {"reference",
+         "THE GPU BESIDE ITS CPU REFERENCE",
+         "The weapon alone under each of the stage's six lights (day, dim, dark, a torch, its "
+         "own muzzle flash, a red and a blue lamp), and under the torch drawn mirrored for a "
+         "left hand, and held higher with its receiver's back anchored where it was "
+         "(HeldModel::anchor), lit by the lights light_held kept: the CPU raster, the GPU pass's "
+         "resolved twin, and their difference times eight (magenta "
+         "where only one drew).",
+         "the CPU and GPU columns alike; the difference black but for a thin outline; the "
+         "sight's dot glowing in the dark; no muzzle flash drawn",
+         {{"stated", "mean <= " + fixed(kMeanMost, 1) + ", p99 <= " + fixed(kP99Most, 0) +
+                         " levels, coverage <= " + fixed(kCoverageMost * 100, 0) + "%"}}},
+        sheet(panels, labels, 3), Det::measured);
     lab.metric("reference.worst-mean", worst_mean, "levels", Det::measured);
     lab.metric("reference.worst-p99", worst_p99, "levels", Det::measured);
     lab.metric("reference.worst-coverage", worst_cov, "share", Det::measured);

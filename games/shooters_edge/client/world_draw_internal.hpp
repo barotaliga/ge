@@ -130,11 +130,9 @@ struct WorldDraw {
   const gr::FarLandKind* far_later = nullptr;
   gr::FarSite far_later_site;
   ba::SkyPick sky;
-  ba::SkyPick night;     // the map's own classic night, for an sv_hour after dusk (bsp_sky.hpp)
-  double water_lit = 1;  // the game's (GameProfile::water_lit)
-  bool dark = false;     // its sky texture is dark: the map is seen under its night (dark_sky)
-  bool grade_software = true;  // vid_ref soft as the classic grade was last made
-  ge::brush::MapFog fog;       // the map's own fog (its worldspawn's `fog` and `skyfog`)
+  ba::SkyPick night;      // the map's own classic night, for an sv_hour after dusk (bsp_sky.hpp)
+  double water_lit = 1;   // the game's (GameProfile::water_lit)
+  ge::brush::MapFog fog;  // the map's own fog (its worldspawn's `fog` and `skyfog`)
   double liquid_alpha[4] = {-1, -1, -1, -1};  // the map's own `wateralpha` and kin (-1: none)
   double top_y = 0;  // the map's highest point, m: the clouds stand over it
   ge::gpu::PipelineSet pipelines;
@@ -163,7 +161,9 @@ struct WorldDraw {
   gr::Bloom bloom;
   // The scene kept a frame for the faces' reflections (r_reflections), and the last frame's camera
   // its march steps through.
-  gr::Ao ao;  // the contact shade (r_ao): its passes run only while it is on
+  gr::Ao ao;          // the contact shade (r_ao): its passes run only while it is on
+  bool dark = false;  // the map's sky texture is dark: it is seen under its night (dark_sky)
+  bool grade_software = true;  // vid_ref soft as the classic grade was last made
   // The map's areas of fog (r_fog_areas, brush/app/bsp_fog.hpp): the froxel volume, made with the
   // modern passes, and the map's volumes (its placed ones, its fog brushes, the haze over its lava
   // and slime), read on the first frame that draws them.
@@ -227,7 +227,6 @@ struct WorldDraw {
   WorldModels models;
   std::vector<ba::Mover> movers;  // this frame's (place_brushes)
   gr::HeldModels held;
-  bool has_held = false;
   ge::viewmodel::Placement last_place;                 // the weapon's placement a frame ago
   std::vector<ge::viewmodel::PointLight> held_lights;  // the lights on it this frame
   // How much of each map light (Scene::lights) the gun saw last frame, 0..1, -1 not asked
@@ -235,6 +234,7 @@ struct WorldDraw {
   std::vector<float> held_sight;
   double held_sight_t = -1;
   RoomEar ear;  // the room round the listener on the synth (s_acoustics)
+  bool has_held = false;
   bool held_fresh = true;
   bool own_sky = false;     // the view's sky as the caller dressed it (the title's)
   bool from_above = false;  // the level seen from above (the live map's fly-down)

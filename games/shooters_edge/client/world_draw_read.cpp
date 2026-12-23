@@ -53,7 +53,9 @@
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/enhance/upscalers.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
 #include "shooters_edge/classic/own_items.hpp"
@@ -79,20 +81,27 @@ using namespace detail::world_draw;
 
 namespace {
 
-// The pack's textures as classic-enhance left them in its cache (`user` the pack's cache folder):
+// Where the enhanced textures are read from: the pack's cache folder, and the folder in it the
+// upscaler of r_upscaler fills (enhance/upscalers.hpp).
+struct TexturesRead {
+  std::filesystem::path cache;
+  std::string_view drawn_by;
+};
+
+// The pack's textures as classic-enhance left them in its cache (`user` a TexturesRead):
 // upscaled, with their glow; the map's own where the cache has none.
 bool from_cache(void* user, std::string_view name, uint32_t w, uint32_t h,
                 std::span<const uint8_t> /*indexed*/, std::span<const uint8_t> /*palette*/,
                 std::vector<uint8_t>* rgba) {
-  return ge::classic::cached_texture(*static_cast<const std::filesystem::path*>(user), name, w, h,
-                                     rgba);
+  const auto& from = *static_cast<const TexturesRead*>(user);
+  return ge::classic::cached_texture(from.cache, name, w, h, rgba, from.drawn_by);
 }
 
 // Their relief (normal, height, roughness) beside them, for the modern look to light them by.
 bool surface_from_cache(void* user, std::string_view name, uint32_t w, uint32_t h,
                         std::vector<uint8_t>* rgba) {
-  return ge::classic::cached_surface(*static_cast<const std::filesystem::path*>(user), name, w, h,
-                                     rgba);
+  const auto& from = *static_cast<const TexturesRead*>(user);
+  return ge::classic::cached_surface(from.cache, name, w, h, rgba, from.drawn_by);
 }
 
 // THE MAP'S OWN SKY BOX: the one `sky` typed for this map (shooters_edge/classic/sky_typed.hpp,
@@ -291,13 +300,21 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   r->models = start_models(files, model_palette, load, game);
   r->models_cache = load.cache;
   r->listed = models.names.size();
-  // r_textures_upscale: the enhanced textures.
+  // r_textures_upscale: the enhanced textures, as r_upscaler's upscaler drew them.
+  const ge::classic::UpscalerRow& upscaler = ge::classic::upscaler_row(picture.ce.upscaler);
+  TexturesRead textures_read{cache, upscaler.folder};
   ba::TextureSource source;
   if (picture.ce.textures && !cache.empty()) {
     source.replace = from_cache;
     source.surface = surface_from_cache;
-    source.user = const_cast<std::filesystem::path*>(&cache);
-    ge::core::output::status("shooters_edge: the enhanced textures from " + cache.string());
+    source.user = &textures_read;
+    ge::core::output::status("shooters_edge: the enhanced textures from " +
+                             (cache / upscaler.folder).string());
+    if (ge::classic::draws_apart(upscaler) &&
+        ge::classic::recorded_key(cache, std::string(upscaler.folder)).empty())
+      ge::core::output::status(
+          "shooters_edge: r_upscaler " + std::to_string(upscaler.value) +
+          ": its textures are not all made yet; the others are drawn. next: type enhance");
   }
   // The map's textures as the game's adapter reads them.
   part.begin(read_zone(1));
