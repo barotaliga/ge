@@ -211,7 +211,7 @@ TEST(the_dead_come_back_in_coop_with_what_they_entered_the_map_with) {
   for (int i = 0; i < 4; i++) CHECK_MSG(g.frame(), g.error);
   CHECK((held() & kRocketLauncher) != 0);
   put(g.f().ammo_rockets, 50);  // picked up here: gone with the body
-  g.blow(1, 1, 1, 500);
+  g.blow(1, 1, 1, 130);         // dead, not in pieces
   CHECK(g.field(1, g.f().health) <= 0);
   for (int i = 0; i < 6 * 72; i++) CHECK_MSG(g.frame(), g.error);  // he comes back by himself
   CHECK(g.field(1, g.f().health) == 100);

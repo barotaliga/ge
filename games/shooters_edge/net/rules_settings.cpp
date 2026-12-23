@@ -54,7 +54,7 @@ std::vector<ge::server::GameRule> rules_own_settings(std::string_view game,
                  (means.empty() ? std::string("that much") : means);
     }
     // What empty means is said once: by the rule itself, where it says so.
-    const bool own_empty = e.fallback.empty() && e.values.starts_with("empty:");
+    const bool own_empty = e.values.find("empty:") != std::string::npos;
     r.values = keep(own_empty ? e.values : e.values.empty() ? unset : unset + "; " + e.values);
     r.info = false;  // what a browser reads of them, the rules publish themselves
     if (!e.related.empty()) r.related = keep(std::move(e.related));
