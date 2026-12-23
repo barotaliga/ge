@@ -16,3 +16,9 @@ On the game's own dark floor two more showed: broken stone multiplied from a gri
 grimy and the crater vanishes, so its inside is a pale colour of its own LAID OVER the picture
 (`strike_pale`); and marks that multiply or add compound where a stream of rounds lands on one spot
 (a nailgun built a white ring), so every mark must settle on one colour however many lie there.
+
+A hole in a floor under an even ceiling has no lit side and reads as a stain, however deep it is:
+`fs_mark` gives a blast's hole a low light of its own where the room has none, and fills it with
+slabs tilted each their own way. Cut cells with an even gap read as cobbles; bend them and let some
+lie tight. The same goes for polished metal (`casings.wgsl`): an even room reads as clay, hard steps
+in what it mirrors read as brass.
