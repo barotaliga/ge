@@ -113,13 +113,15 @@ bool middle_orange(const std::vector<uint8_t>& px, uint32_t w, uint32_t h) {
 TEST(frame_generation_stays_closed_where_the_window_cannot_use_it) {
   auto d = ge::test::test_device();
   if (!d) return;
-  CHECK(cl::open_frame_gen(*d, false, false, false, false, kBgra) == nullptr);
-  CHECK(cl::open_frame_gen(*d, true, true, false, false, kBgra) == nullptr);  // classic mode
-  CHECK(cl::open_frame_gen(*d, true, false, true, false, kBgra) == nullptr);  // vid_sidepresent
-  CHECK(cl::open_frame_gen(*d, true, false, false, true, wgpu::TextureFormat::RGBA16Float) ==
-        nullptr);  // vid_hdr
-  if (d->report.backend != "metal")
-    CHECK(cl::open_frame_gen(*d, true, false, false, false, kBgra) == nullptr);
+  CHECK(cl::open_frame_gen(*d, 0, false, false, false, kBgra) == nullptr);
+  CHECK(cl::open_frame_gen(*d, 1, true, false, false, kBgra) == nullptr);  // classic mode
+  CHECK(cl::open_frame_gen(*d, 1, false, true, false, kBgra) == nullptr);  // vid_sidepresent
+  CHECK(cl::open_frame_gen(*d, 1, false, false, true, wgpu::TextureFormat::RGBA16Float) ==
+        nullptr);            // vid_hdr
+  if (d->report.software) {  // made frames never pay on a processor
+    CHECK(cl::open_frame_gen(*d, 1, false, false, false, kBgra) == nullptr);
+    CHECK(cl::open_frame_gen(*d, 2, false, false, false, kBgra) == nullptr);
+  }
   CHECK(cl::world_format(nullptr, kBgra) == kBgra);
   cl::WindowFrameGen g;
   CHECK(cl::world_format(&g, kBgra) == wgpu::TextureFormat::RGBA8Unorm);
@@ -175,7 +177,7 @@ TEST(a_frame_without_the_shared_images_is_shown_as_drawn_with_one_present) {
 TEST(on_a_mac_the_made_frame_is_presented_and_the_drawn_one_after_it) {
   auto d = ge::test::test_device();
   if (!d || d->report.backend != "metal") return;
-  std::unique_ptr<cl::WindowFrameGen> g = cl::open_frame_gen(*d, true, false, false, false, kBgra);
+  std::unique_ptr<cl::WindowFrameGen> g = cl::open_frame_gen(*d, 1, false, false, false, kBgra);
   if (!g) return;  // no MetalFX interpolator on this Mac (before macOS 26)
   g->allowed = true;
   const r::FrameTargets targets = r::create_targets(*d, "framegen.window.test", 64, 64);

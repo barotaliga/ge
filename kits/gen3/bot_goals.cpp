@@ -271,6 +271,37 @@ float respawn_avoid(const BotItemKind& k) {
   return std::max(t, kAvoidLeast);
 }
 
+// What the bot wants level item `li` for `inventory`, before the way there counts; 0: not at all.
+float want_of(const BotGoalState& gs, const BotItems& items, BotLib& lib, const BotLevelItem& li,
+              std::span<const int32_t> inventory) {
+  if (!open_to(items, li) || (li.flags & botifl::kNotBot) || !li.goal_area) return 0;
+  // An item that never came into the game (no entity) is no goal unless it is a roaming one.
+  if (!li.entity && !(li.flags & botifl::kRoam)) return 0;
+  const int32_t w = gs.weight_of_kind[static_cast<size_t>(li.kind)];
+  if (w < 0) return 0;
+  float weight = bot_weight_undecided(*gs.weights, w, inventory, lib.rng);
+  if (li.timeout != 0) weight += items.dropped_weight;
+  if (li.flags & botifl::kRoam) weight *= li.roam;
+  return std::max(weight, 0.0f);
+}
+
+// Whether `li`, still avoided, will be gone when the bot gets there in `t` hundredths.
+bool gone_by_then(const BotGoalState& gs, const BotLib& lib, const BotLevelItem& li, int32_t t) {
+  return static_cast<double>(bot_avoid_goal_time(gs, li.number, lib.time)) - t * 0.009 > 0;
+}
+
+// `li` on top of the stack, and avoided until it is back.
+void go_for(BotGoalState& gs, const BotItems& items, const BotLib& lib, const BotLevelItem& li) {
+  BotGoal goal;
+  fill_goal(items, li, goal);
+  if (li.flags & botifl::kRoam) goal.flags |= botgfl::kRoam;
+  goal.item = li.kind;
+  const BotItemKind& k = items.kinds[static_cast<size_t>(li.kind)];
+  avoid_for(gs, li.number, li.timeout != 0 ? kAvoidDropped : respawn_avoid(k), lib.time);
+  std::vector<std::string> unused;
+  bot_push_goal(gs, goal, unused);
+}
+
 // The shared choice: a near goal when `near` is set.
 struct NearTo {
   const BotGoal* long_goal;
@@ -291,19 +322,11 @@ bool choose(BotGoalState& gs, const BotItems& items, BotLib& lib, sh::Vec3f orig
   const BotLevelItem* best = nullptr;
   float best_weight = 0;
   for (const BotLevelItem& li : items.level) {
-    if (!open_to(items, li) || (li.flags & botifl::kNotBot) || !li.goal_area) continue;
-    // An item that never came into the game (no entity) is no goal unless it is a roaming one.
-    if (!li.entity && !(li.flags & botifl::kRoam)) continue;
-    const int32_t w = gs.weight_of_kind[static_cast<size_t>(li.kind)];
-    if (w < 0) continue;
-    float weight = bot_weight_undecided(*gs.weights, w, inventory, lib.rng);
-    if (li.timeout != 0) weight += items.dropped_weight;
-    if (li.flags & botifl::kRoam) weight *= li.roam;
+    float weight = want_of(gs, items, lib, li, inventory);
     if (weight <= 0) continue;
     const int32_t t = travel(area, &origin, li.goal_area);
     if (t <= 0 || (near != nullptr && static_cast<float>(t) >= near->max_time)) continue;
-    // Still gone when the bot would get there.
-    if (static_cast<double>(bot_avoid_goal_time(gs, li.number, lib.time)) - t * 0.009 > 0) continue;
+    if (gone_by_then(gs, lib, li, t)) continue;
     weight /= static_cast<float>(t) * kTimeScale;
     if (weight <= best_weight) continue;
     if (near != nullptr) {
@@ -316,14 +339,7 @@ bool choose(BotGoalState& gs, const BotItems& items, BotLib& lib, sh::Vec3f orig
     best = &li;
   }
   if (best == nullptr) return false;
-  BotGoal goal;
-  fill_goal(items, *best, goal);
-  if (best->flags & botifl::kRoam) goal.flags |= botgfl::kRoam;
-  goal.item = best->kind;
-  const BotItemKind& k = items.kinds[static_cast<size_t>(best->kind)];
-  avoid_for(gs, best->number, best->timeout != 0 ? kAvoidDropped : respawn_avoid(k), lib.time);
-  std::vector<std::string> unused;
-  bot_push_goal(gs, goal, unused);
+  go_for(gs, items, lib, *best);
   return true;
 }
 
@@ -646,6 +662,35 @@ void bot_reset_avoid_goals(BotGoalState& gs) {
 bool bot_choose_long_goal(BotGoalState& gs, const BotItems& items, BotLib& lib, sh::Vec3f origin,
                           std::span<const int32_t> inventory, int32_t allowed) {
   return choose(gs, items, lib, origin, inventory, allowed, nullptr);
+}
+
+std::vector<BotWantedItem> bot_wanted_items(BotGoalState& gs, const BotItems& items, BotLib& lib,
+                                            std::span<const int32_t> inventory) {
+  std::vector<BotWantedItem> wanted;
+  if (!gs.weights) return wanted;
+  for (const BotLevelItem& li : items.level)
+    if (const float want = want_of(gs, items, lib, li, inventory); want > 0)
+      wanted.push_back({li.number, li.goal_area, want});
+  return wanted;
+}
+
+bool bot_item_gone_by(const BotGoalState& gs, const BotLib& lib, int32_t number, int32_t time) {
+  BotLevelItem li;
+  li.number = number;
+  return gone_by_then(gs, lib, li, time);
+}
+
+bool bot_go_for_item(BotGoalState& gs, const BotItems& items, const BotLib& lib, int32_t number) {
+  for (const BotLevelItem& li : items.level) {
+    if (li.number != number) continue;
+    go_for(gs, items, lib, li);
+    return true;
+  }
+  return false;
+}
+
+int32_t bot_goals_area(BotGoalState& gs, const BotLib& lib, sh::Vec3f origin) {
+  return bot_area(gs, lib, origin);
 }
 
 bool bot_choose_near_goal(BotGoalState& gs, const BotItems& items, BotLib& lib, sh::Vec3f origin,

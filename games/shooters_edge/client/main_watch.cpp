@@ -214,7 +214,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   auto& controls = r.early.controls;
   auto& con_view = r.con_view;
   auto& con_look = r.early.con_look;
-  auto& chat = r.late.chat;
+  auto& chat = r.early.chat;
   auto& camera_cvars = r.early.camera_cvars;
   auto& board_view = r.early.board_view;
   auto& bench_shown_ns = r.late.bench_shown_ns;
@@ -314,7 +314,8 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
         remix.state.on && !remix.files.vfs.sources.empty() ? remix.files : own;
     if (locs_fetched) places.map.clear();  // the same map, with the file it just fetched
     locs_fetched = false;
-    cl::map_started(places, adapter, from, ds.map);  // its place names, from where it played
+    // Its place names, from where it played and the map's own.
+    cl::map_started(places, adapter, from, ds.map, bench_map ? &bench_map->bsp.map : nullptr);
     if (!bench_map) {
       if (!end_bench("the demo's map " + ds.map + ": " + error, t)) return exit_with(1);
       return kNextFrame;
@@ -384,6 +385,14 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   }
   if (cl::busy(demo_load) && !cl::step_demo_world(demo_load, window_at(t), false, world))
     return exit_with(1);
+  // A joined server's level read with none drawn: its loading page (join_greeting.hpp), over the
+  // console held down where the game has no screen of its own for the way in.
+  if (!world && drawn_remote && cl::busy(demo_load)) {
+    if (!remote.join_shown) con_view.set_full(remote.console_held = true);
+    r.title_frame(t, wall, cl::load_caption(demo_load), t - wall);
+    ++presented;
+    return kNextFrame;
+  }
   if (paced) {  // what the frames read carried: heard, and its lines shown
     set_faders();
     std::vector<std::string> lines;
@@ -463,7 +472,11 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   if (own_eyes) voice.draw_hurt(overlay, w, h);  // cr_hurt's blood on his view, under the HUD
   se::Status hud_status = cl::demo_status(ds, t);
   if (bench_map) cl::demo_liquid(hud_status, ds, bench_map->bsp.world);  // off the level
-  if (drawn_remote) cl::team_frame(console, chat, hud_status, ds.map, ds.bonuses, &ds);
+  if (drawn_remote) {
+    cl::team_frame(console, chat, hud_status, ds.map, ds.bonuses, &ds);
+    cl::hurt_frame(chat, hud, ds.blows_taken,
+                   ds.blows.empty() ? ge::shooter::Vec3f{} : ds.blows.back().from);
+  }
   if (drawn_remote) cl::group_status(controls.groups, hud_status, t);  // the weapon group
   cl::overlay_frame(cl::game_hud(hud, *adapter.game), ds_read, places,
                     !drawn_remote || sn::remote_team_overlay_allowed(remote),

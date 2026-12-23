@@ -9,6 +9,7 @@
 
 #include <string>
 
+#include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/classic/gen3_spellings.hpp"
 
 namespace shooters_edge::client {
@@ -313,17 +314,20 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
          &on.debug_position);
   // Its maps' flames are pictures played in turn, not the fires our own looks grow: the setting
   // is this game's own here, read when a map is loaded.
-  v.bind({.name = "r_fire_speed",
-          .fallback = "2.5",
-          .flags = con::kArchive,
-          .help = "How fast the maps' torch flames flicker, in either look; a bigger fire "
-                  "flickers slower.",
-          .min = 0,
-          .max = 5,
-          .values = "1: every flame as the original game plays it; 2.5: livelier torches, a big "
-                    "fire near its original pace (the default); 0: frozen",
-          .overlap = con::Overlap::own},
-         &on.flame_pace);
+  // Livelier than the original's, whose pace reads as slow motion; classic mode plays that pace.
+  ge::classic::classic_mode(
+      v.bind(
+          {.name = "r_fire_speed",
+           .fallback = "2.5",
+           .flags = con::kArchive,
+           .help = "How fast the maps' torch flames flicker; a bigger fire flickers slower.",
+           .min = 0,
+           .max = 5,
+           .values = "1: every flame as the original game plays it; 2.5: livelier torches, a big "
+                     "fire near its original pace (the default); 0: frozen",
+           .overlap = con::Overlap::own},
+          &on.flame_pace),
+      "1");
 }
 
 ge::classic::Q3ViewFeel& q3_view_feel() {

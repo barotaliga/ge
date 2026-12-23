@@ -71,14 +71,9 @@ std::string at_text(sh::Vec3f v) {
   return s;
 }
 
-}  // namespace
-
-void map_started(PlaceNames& p, const GameAdapter& adapter, const SearchPath& files,
+// The points of the map's own file, else its map group's.
+void read_points(PlaceNames& p, const GameAdapter& adapter, const SearchPath& files,
                  const std::string& map) {
-  if (map == p.map) return;  // the same map again: the points as they are, edits and all
-  p.map = map;
-  p.locs = {};
-  if (map.empty() || (p.load != nullptr && !p.load->on())) return;
   std::string text;
   // The map's own file, else its map group's (mapgroup:
   // shooters_edge/classic/content/map_groups.hpp).
@@ -94,6 +89,26 @@ void map_started(PlaceNames& p, const GameAdapter& adapter, const SearchPath& fi
     if (adapter.open_locations != nullptr) adapter.open_locations(adapter, files, stem, p.locs);
     if (!p.locs.points.empty()) return;
   }
+}
+
+}  // namespace
+
+void map_started(PlaceNames& p, const GameAdapter& adapter, const SearchPath& files,
+                 const std::string& map, const ge::brush::Map* drawn) {
+  if (map == p.map) return;  // the same map again: the points as they are, edits and all
+  p.map = map;
+  p.locs = {};
+  if (map.empty() || (p.load != nullptr && !p.load->on())) return;
+  read_points(p, adapter, files, map);
+  if (drawn != nullptr) ge::classic::map_places(*drawn, p.locs);  // beside the file's
+}
+
+std::string place_line(const PlaceNames& p) {
+  sh::Vec3f me;
+  if (!p.where || !p.where(me)) return {};
+  const sh::PlaceHere here = sh::place_here(p.locs, me, range_of(p), sight_of(p));
+  if (here.name.empty()) return {};
+  return (here.in ? "You are in " : "You are near ") + std::string(here.name);
 }
 
 bool place_markers(const PlaceNames& p, double t, std::vector<PlaceMarker>& out) {

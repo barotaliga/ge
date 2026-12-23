@@ -104,6 +104,9 @@ Write `modes` first. Each mode wants a different shape:
 
 ## 3. Lay out intent, then shapes
 
+An `area`'s name is also the place name players see: the build marks each in the map
+(`_place`, `_place_mins`, `_place_maxs`), read by `%l` and by the HUD's `place` line.
+
 Before any `room`, write what each place is for as an `area` with an `intent`, and each meant
 way as a `trick`:
 

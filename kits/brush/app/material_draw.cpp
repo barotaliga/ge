@@ -520,7 +520,7 @@ void make_frame_groups(gpu::Device& device, MaterialDraw& d) {
     d.frame_groups[v] =
         r::make_group(device, "material.frame", d.frame_layout,
                       {d.frames[v], d.records, white, reads ? d.under_view : white, d.morph.frames,
-                       d.fog_view ? d.fog_view : d.fog_none_view, d.fog_sampler});
+                       d.fog_view ? d.fog_view : d.fog_none_view, d.fog_sampler, d.noise});
   }
 }
 
@@ -581,6 +581,9 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
   for (wgpu::Buffer& frame : d.frames) {
     frame = r::make_buffer(device, "material.frame", sizeof(GpuFrame), wgpu::BufferUsage::Uniform);
   }
+  d.noise =
+      r::make_buffer(device, "material.noise", sizeof(LatticeNoise), wgpu::BufferUsage::Uniform);
+  device.queue.WriteBuffer(d.noise, 0, &lattice_noise(), sizeof(LatticeNoise));
   // A scene with a portal draws two views a frame: everything a frame stages has room for both.
   const uint32_t views = scene.portals.empty() ? 1 : 2;
   d.model_runs.clear();
@@ -632,10 +635,11 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
   }
 
   using r::Slot;
-  d.frame_layout = r::make_layout(device, "material.frame",
-                                  {Slot::uniform, Slot::storage_read, Slot::texture, Slot::texture,
-                                   Slot::storage_read, Slot::texture_3d, Slot::sampler},
-                                  wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
+  d.frame_layout =
+      r::make_layout(device, "material.frame",
+                     {Slot::uniform, Slot::storage_read, Slot::texture, Slot::texture,
+                      Slot::storage_read, Slot::texture_3d, Slot::sampler, Slot::uniform},
+                     wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
   {
     wgpu::TextureDescriptor none{};
     none.label = "material.fog_none";

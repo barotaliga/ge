@@ -25,6 +25,10 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Shell | `games/shooters_edge/hud/` (`layout.hpp`, `status.hpp`, `crosshair.hpp`, `classic_art.hpp`) | The HUDs: the classic status bar and other looks (`hud_style`), drawn from the game's own pictures |
 | Shell | `games/shooters_edge/menu/` (`main_menu.hpp`, `game_menu.hpp`, `classic_view.hpp`, `classic_console.hpp`, `games_page.hpp`, `servers_page.hpp`, `controls_page.hpp`) | The main menu model, the classic pages, the console in the game's letters, SELECT GAME, the browser, controls |
 | Shell | `games/shooters_edge/client/touch_play.hpp` | The game played by touch |
+| Kit | `kits/gen3/own_events.hpp`, `run_ahead.hpp` | A third-generation game's own shots, steps and pickups heard and seen when made, each once |
+| Genre | `genres/shooter/places.hpp`, `lens.hpp` | Which named place a player stands in; a scope's views, steps, mouse and sway, which the zoom key looks through |
+| Classic plugin | `games/shooters_edge/classic/target_words.hpp` | Words for the player aimed at and whoever hurt you last; a game hands in who and how it says them |
+| Shell | `games/shooters_edge/client/join_greeting.hpp` | The server's name, greeting and level title on the loading page, whatever the protocol calls them |
 | Classic plugin | `games/shooters_edge/classic/content/files.hpp` (`search_path_text`) | The console's `path` for every classic game: the folders and archives, the first searched at the top |
 
 ## Each game's

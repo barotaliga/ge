@@ -477,6 +477,7 @@ void q3_brain_aim(Q3Brains& br, Q3Mind& m) {
   if (hidden(*e) && q3_brain_random(br) < kAim.hidden_odds) accuracy *= kAim.hidden_spoil;
   accuracy *= read_motion(m, *e, skill, now);
   const bool in_sight = q3_brain_sees(br, m, m.eye, m.view, 360, m.enemy) > 0;
+  if (q3_brain_lobs(br, m)) return q3_brain_lob_aim(br, m, in_sight, accuracy);
   const sh::Vec3f at = in_sight ? aim_in_sight(br, m, *e, *w, skill, accuracy)
                                 : aim_round_corner(br, m, skill, accuracy);
   const sh::Vec3f none{};
@@ -508,6 +509,15 @@ void q3_brain_aim(Q3Brains& br, Q3Mind& m) {
 
 // THE TRIGGER.
 
+namespace {
+void pull(Q3Brains& br, Q3Mind& m, const Q3BotWeapon& w) {
+  Q3BotHands& hands = br.lib.lib->hands[static_cast<size_t>(m.client)];
+  if ((w.flags & kFiresOnRelease) == 0 || (m.bits & q3mind::kAttacked) != 0)
+    ge::gen3::bot_act(hands, q3act::kAttack);
+  m.bits ^= q3mind::kAttacked;
+}
+}  // namespace
+
 void q3_brain_trigger(Q3Brains& br, Q3Mind& m) {
   const Q3BotEntity* e = q3_brain_entity(br, m.enemy);
   const Q3BotWeapon* w = q3_brain_weapon(br, m.weapon);
@@ -526,6 +536,10 @@ void q3_brain_trigger(Q3Brains& br, Q3Mind& m) {
       m.throttle_shoot_until = now + 1 - throttle;
       m.throttle_wait_until = 0;
     }
+  }
+  if (q3_brain_lobs(br, m)) {
+    if (q3_brain_lob_ready(br, m)) pull(br, m, *w);
+    return;
   }
   const sh::Vec3f to = e->state.origin - m.eye;
   const float far = sq_len(to);
@@ -554,10 +568,7 @@ void q3_brain_trigger(Q3Brains& br, Q3Mind& m) {
     if (reach < w->fired.radius && (static_cast<float>(w->fired.damage) - 0.5f * reach) * 0.5f > 0)
       return;  // the splash would hurt itself
   }
-  Q3BotHands& hands = br.lib.lib->hands[static_cast<size_t>(m.client)];
-  if ((w->flags & kFiresOnRelease) == 0 || (m.bits & q3mind::kAttacked) != 0)
-    ge::gen3::bot_act(hands, q3act::kAttack);
-  m.bits ^= q3mind::kAttacked;
+  pull(br, m, *w);
 }
 
 // THE FIGHTING MOVE.
@@ -748,7 +759,7 @@ void q3_brain_blocked(Q3Brains& br, Q3Mind& m, Q3BotMoveResult& r, bool may_open
     m.bits ^= q3mind::kAvoidRight;
     ge::gen3::bot_move_in_direction(lib, m.move, aside - ahead, kFullPush, q3mv::kWalk);
   }
-  drop_goal_when_stuck(m, now);
+  if (!br.tricks.on.unstick) drop_goal_when_stuck(m, now);  // else q3_brain_watch_way's to say
 }
 
 // A SPOT TO LOOK AT WHILE ROAMING: somewhere open a few hundred units off, over solid floor.

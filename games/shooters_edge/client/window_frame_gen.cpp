@@ -37,10 +37,10 @@ void say_once(WindowFrameGen& g, const std::string& why) {
 
 }  // namespace
 
-std::unique_ptr<WindowFrameGen> open_frame_gen(ge::gpu::Device& device, bool on, bool classic,
+std::unique_ptr<WindowFrameGen> open_frame_gen(ge::gpu::Device& device, int maker, bool classic,
                                                bool side_present, bool hdr,
                                                wgpu::TextureFormat surface_format) {
-  if (!on) return nullptr;
+  if (maker <= 0) return nullptr;
   // What keeps the frames as drawn before the side device is asked, first match wins.
   const std::pair<bool, const char*> held[] = {
       {classic, "classic mode (vid_classic 1) shows the frames as drawn"},
@@ -53,15 +53,18 @@ std::unique_ptr<WindowFrameGen> open_frame_gen(ge::gpu::Device& device, bool on,
   std::unique_ptr<WindowFrameGen> g;
   if (why.empty()) {
     g = std::make_unique<WindowFrameGen>();
-    const bool made = gr::create_frame_gen(device, g->pipelines, surface_format, g->fg, &why);
+    const bool made = gr::create_frame_gen(device, g->pipelines, surface_format, g->fg, &why,
+                                           {.own = maker == 2});
     if (made && g->pipelines.finish(device)) {
       g->want = true;
-      out::info("shooters_edge: frame generation on (MetalFX's frame interpolator)");
+      out::info("shooters_edge: frame generation on (" + std::string(gr::frame_gen_maker(g->fg)) +
+                ")");
       return g;
     }
     if (why.empty()) why = "its passes did not compile";
   }
-  out::info("shooters_edge: vid_framegen 1, but frames are shown as drawn (" + why + ")");
+  out::info("shooters_edge: vid_framegen " + std::to_string(maker) +
+            ", but frames are shown as drawn (" + why + ")");
   return nullptr;
 }
 
@@ -181,7 +184,7 @@ void frame_gen_show(ge::gpu::Device& device, WindowFrameGen& g, const gr::FrameV
     fv.fov_y_degrees = static_cast<float>(view.fov_y * 57.29577951308232);
     fv.aspect = static_cast<float>(g.fg.width) / static_cast<float>(std::max(1u, g.fg.height));
     std::string why;
-    GE_ZONE("framegen.make");  // the images handed to MetalFX and back, the frame made
+    GE_ZONE("framegen.make");  // the images handed to the maker and back, the frame made
     made = gr::run_frame_gen(device, g.fg, fv, &why);
     if (!made && !why.empty()) say_once(g, why);
   } else if (!g.on_plain) {

@@ -6,7 +6,7 @@ Labs: `se-map-tour`, `se-original`, `se-rtcw-world`
 `games/shooters_edge/labs/original_tour.sh --game=q1 --install=<folder> --maps=e1m1,e1m2` does it all
 (the `classic-compare` skill, § A whole map from many spots). The spots come from `map_tour.hpp`: places
 where the map's things stand, eight ways round, chosen so that most materials show between them.
-(Quake III Arena's run is left: M77fd.) The original is started once a map and flown from spot to spot. Ours is drawn by `se-map-tour`
+(Quake III Arena's run is M77fd.) The original is started once a map and flown from spot to spot. Ours is drawn by `se-map-tour`
 (Quake, Quake II) or by the game's own world lab, and one table lists every view, the worst first.
 
 ## Scores, 2026-12-23
@@ -20,7 +20,7 @@ Pixels within 4 and within 16 levels of 256 of the original's, averaged over the
 | Quake II, `vid_ref gl` | demo1 to demo3 | 24 | 99.4% | 99.9% | none under 99.5% (after M77ey, M77fc) |
 | Quake II, `vid_ref soft` | the same | 23 | 99.7% | 99.9% | demo2-2, 99.2% (after M77ex) |
 | Return to Castle Wolfenstein | 8 of the campaign's, 4 of the matches' | 96 | 99.4% | 99.7% | crypt1-3, castle-7 (no fault of ours, M77fe); escape1-2, escape1-8 (cloud ripple, M77dd) |
-| Quake III Arena | none | 0 | | | no packs at hand: M77fd |
+| Quake III Arena | 35, all of pak0 to pak6 | 280 | 99.97% | 99.98% | q3dm0-3, q3dm3-6 (rooms behind shut doors; after M77fd) |
 
 Quake's rows were scored before M77ez and M77fb; after them `vid_ref gl` holds 99.6% within 4 levels and
 99.7% within 16, `vid_ref soft` 99.0% and 99.6%.
