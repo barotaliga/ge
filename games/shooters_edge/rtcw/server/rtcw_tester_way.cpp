@@ -310,7 +310,8 @@ struct Feeler {
   }
   // Up through deep water beside a wall to the first way on over it, such as a sluice.
   void swim_up(sh::Vec3f at, sh::Vec3f step, RtcwStand& from) {
-    for (float up = kCell; up < kDeepest; up += kCell) {
+    for (int32_t cells = 1; float(cells) * kCell < kDeepest; ++cells) {
+      const float up = float(cells) * kCell;
       const sh::Vec3f high = at + sh::Vec3f{0, 0, up};
       if (!rtcw_way_swims(r, high) || sweep(at, high, kTall).fraction < 1) return;
       const RtcwTrace on = sweep(high, high + step, kTall);
