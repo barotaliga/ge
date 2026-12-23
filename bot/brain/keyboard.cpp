@@ -197,16 +197,24 @@ void fighter_keyboard(Fighter& f, sh::MoveCmd& cmd, sh::Vec3f velocity, bool ong
   if (p.curve_keys != sb::kNoCurveKeys && p.mode == sb::PilotMode::hop && !brinked &&
       std::fabs(wrap(static_cast<double>(cmd.angles.y) - p.yaw)) < kCurveView)
     curve = p.curve_keys;
-  // (`walkmash`) A walk's mashed strafe key, with W, while the view lies along the run: whatever
-  // writes the view (a look, an aim), W and a side key speed only a run the view follows. Not over
-  // keys that no longer run on: backing off a fiend he was running at, he mashed W into its claws.
+  // (`walkmash`) A walk's mashed keys, either side of the way he wants to run, while he runs that
+  // way: with the view along the run W and a side key, with it held off to a side (a doorway looked
+  // through) the keys 45 degrees either side of the wish. W along the view then ran him off his
+  // way (e1m5: 60 units, onto the plate his route went round). Not over keys that no longer run
+  // on: backing off a fiend he was running at, he mashed W into its claws.
   const double run = std::sqrt(velocity.x * velocity.x + velocity.y * velocity.y);
+  // The wish, degrees clockwise off the view, and the key set it is nearest to.
+  const double wish =
+      ge::core::libm::atan2(static_cast<double>(cmd.side), cmd.forward) * (180.0 / ge::core::kPi);
+  int about = 0;
   if (p.curve_keys != sb::kNoCurveKeys && p.set.walk_mash && !f.backing &&
       p.mode == sb::PilotMode::walk && !brinked && onground && run > kMashFrom &&
-      std::fabs(wrap(static_cast<double>(cmd.angles.y) -
+      std::fabs(wrap(static_cast<double>(cmd.angles.y) - wish -
                      ge::core::libm::atan2(velocity.y, velocity.x) * (180 / ge::core::kPi))) <
-          kMashView)
+          kMashView) {
     curve = p.curve_keys;
+    about = static_cast<int>(std::floor(wish / 45 + 0.5));
+  }
   // The brink's keys on the ground, and in the air only where the feet are free (as the brink
   // guard's, fighter.cpp): a jump's flight is the pilot's own, and one over lava let go of its
   // keys lands in it (mintro's jump to the ledge over the pit fell short so). A capped air
@@ -250,11 +258,11 @@ void fighter_keyboard(Fighter& f, sh::MoveCmd& cmd, sh::Vec3f velocity, bool ong
   if (p.no_jump) f.keys.jump_until = -1;
   const KeysNear near{f.bot.pilot.world, p.g, origin, f.bot.pilot.now};
   press_keys(f.keys, f.features, cmd, velocity, onground, curve,
-             (onground || free_feet) && !p.brink_free && !at_jump ? &near : nullptr);
+             (onground || free_feet) && !p.brink_free && !at_jump ? &near : nullptr, about);
 }
 
 void press_keys(KeyHand& keys, const sb::Features& features, sh::MoveCmd& cmd, sh::Vec3f velocity,
-                bool onground, int8_t curve, const KeysNear* near) {
+                bool onground, int8_t curve, const KeysNear* near, int about) {
   // The wish's key set: 0 forward, clockwise by 45 degrees (side positive is right).
   const double fw = cmd.forward, sd = cmd.side;
   keys.wish_forward = cmd.forward;
@@ -263,7 +271,7 @@ void press_keys(KeyHand& keys, const sb::Features& features, sh::MoveCmd& cmd, s
   int set = -1;
   const bool held_curve = features[sb::Feature::curvekeys] && curve != sb::kNoCurveKeys;
   if (held_curve) {
-    set = curve > 0 ? 1 : curve < 0 ? 7 : 0;  // W+D, W+A, W
+    set = (about + (curve > 0 ? 1 : curve < 0 ? -1 : 0) + 8) % 8;  // of 0: W+D, W+A, W
     keys.steer = 0;
   } else if (m >= (onground ? kCreep : kPressMin)) {
     double ang = ge::core::libm::atan2(sd, fw) * (180.0 / ge::core::kPi);
