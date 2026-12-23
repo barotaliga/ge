@@ -455,6 +455,7 @@ struct SeenShot {
   float room = 0;        // it hurts within this, units
   int side = 0;          // the side of its line he steps to (0 not chosen)
   bool stepped = false;  // counted
+  bool own = false;      // he threw it: known of from the throw, in view or not
 };
 
 struct MapPlan;
@@ -590,6 +591,7 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   double shore_again = 0;       // chosen anew then
   double shore_since = 0;       // since when he makes for the one he has
   std::vector<int32_t> shores_failed;  // the banks he did not get up on, this time in it
+  double floor_again = 0;              // the way out along its floor is looked for again then
   double burnt_at = -1e9;              // and when he was last in it
   SeenShot shots[6];                   // (`shotdodge`) the shots he watches
   double quad_glow_t = -1e9;           // (`quadseen`) when the quad's glow was last seen or called
