@@ -18,10 +18,12 @@ namespace {
 namespace b = ge::bake;
 namespace rl = ge::relight;
 
-// A floor 6 m square, a slab over a part of it, and two lamps: view pages, links and bounce.
+// A floor 6 m square, a slab over a part of it that glows, and two lamps: view pages, links, what
+// glows and bounce.
 b::Scene yard() {
   b::Scene s;
   s.materials.push_back({{0.4f, 0.3f, 0.2f}, {0, 0, 0}, false});
+  s.materials.push_back({{0, 0, 0}, {0.5f, 0.4f, 0.3f}, false});
   const float quads[3][4][3] = {
       {{-3, 0, -3}, {-3, 0, 3}, {3, 0, 3}, {3, 0, -3}},
       {{0, 1, -1}, {0, 1, 1}, {2, 1, 1}, {2, 1, -1}},
@@ -31,7 +33,7 @@ b::Scene yard() {
     const auto at = static_cast<uint32_t>(s.positions.size() / 3);
     for (const auto& p : q) s.positions.insert(s.positions.end(), p, p + 3);
     for (const uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) s.indices.push_back(at + i);
-    s.tri_material.insert(s.tri_material.end(), 2, 0);
+    s.tri_material.insert(s.tri_material.end(), 2, &q == quads ? 0 : 1);
     s.tri_chart.insert(s.tri_chart.end(), 2, b::kNoChart);
   }
   for (const double x : {-1.5, 1.0}) {
@@ -69,6 +71,7 @@ TEST(a_field_comes_back_as_it_was_written) {
   const rl::Field f = built(s);
   CHECK(f.page_count() > 0);
   CHECK(!f.links.empty());
+  CHECK(!f.glows.empty());
   const std::vector<uint8_t> bytes = rl::write_field(f);
   rl::Field back;
   std::string why;
