@@ -29,7 +29,11 @@ constexpr float kCageFloor = 32;  // feet this near a mover's bottom stand on it
                                   // 16 thick, the client lags), units
 constexpr float kClearIn = 8;     // a player's middle this far inside a mover's box is in it, units
 constexpr float kRideRest = 12;   // a ridden mover this far off its rest is away, units
-constexpr float kBoardRest = 1;   // a plat this near its rest is down, units
+// A rider's run at the middle of what he rides goes on this long after the key is let go (the
+// hand's lateness and the ground's friction): pressed until he was there he ran off ware1's plat,
+// 56 by 64.
+constexpr float kRideCoast_s = 0.2f;
+constexpr float kBoardRest = 1;    // a plat this near its rest is down, units
 constexpr double kSilent_s = 0.3;  // and still this long is silent: stepped onto, s
 constexpr float kOffTop = 80;      // feet this far over a platform's top: past a hop off it, units
 constexpr float kRideLag = 24;   // a moving plat's top this near a rider's feet carries him, units
@@ -126,6 +130,13 @@ static bool on_world_floor(const PilotSense& s) {
   return tr.fraction < 1 && !tr.startsolid;
 }
 
+bool coasts_to(const PilotSense& s, Vec3f spot, float d) {
+  if (d < 1) return true;
+  const float on =
+      ((spot.x - s.origin.x) * s.velocity.x + (spot.y - s.origin.y) * s.velocity.y) / d;
+  return on * kRideCoast_s >= d;
+}
+
 bool floor_all_along(const PilotSense& s, Vec3f go) {
   constexpr float kEvery = 16;  // units
   const float far = across({}, go);
@@ -158,14 +169,22 @@ bool rises(const NavMover& m, Vec3f by, Vec3f& lo, Vec3f& hi) {
   return best < 1e30f;
 }
 
+// Whether a mover standing still `up` off its rest is at neither end of its travel: held there by
+// whoever is under it (bunk1's crusher floor hung on a partner in its pit, who took it for one at
+// rest, with the leader on top of it, to the end of the map).
+static bool hung(const NavMover& m, float up) {
+  return std::abs(up) > kRideRest && std::abs(up - m.travel.z) > kRideRest;
+}
+
 const NavMover* over_him(const Pilot& p, const PilotSense& s, float margin) {
   if (!p.set.under_plat) return nullptr;
   const float feet = s.origin.z + kPlayerMins.z;
   for (const NavMover& rm : p.g->movers) {
-    if (!ridden(rm) || moving_platform(rm) || silent(p, rm.ent)) continue;
+    if (!ridden(rm) || moving_platform(rm)) continue;
     const NavMover* nm = mover_of(s.movers, rm.ent);
     if (nm == nullptr) continue;
     const float up = nm->absmin.z - rm.absmin.z;
+    if (silent(p, rm.ent) && !hung(rm, up)) continue;
     if ((up <= kRideRest && up >= -kRideRest) || aboard(p, s, rm.ent)) continue;
     // Standing on its bottom (a car's floor inside its box: base2's lift down to bunk1, ridden
     // in, is no plat coming down on him). Not on the map's own floor at its bottom: a slab on legs
@@ -607,6 +626,36 @@ bool lifted_soon(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t 
   return true;
 }
 
+bool let_out(const Pilot& p, const PilotSense& s, int32_t m, Want& w) {
+  constexpr float kRoom = 72;  // the room a player needs to walk out past him, units
+  const NavMover* rest = m >= 0 ? mover_of(p.g->movers, m) : nullptr;
+  const NavMover* now = m >= 0 ? mover_of(s.movers, m) : nullptr;
+  if (rest == nullptr || now == nullptr || !ridden(*rest) || moving_platform(*rest) ||
+      s.world == nullptr || now->absmin.z - rest->absmin.z <= kRideRest)
+    return false;
+  const bool held = std::any_of(s.others.begin(), s.others.end(), [&](const OtherBox& o) {
+    return o.origin.x > now->absmin.x && o.origin.x < now->absmax.x && o.origin.y > now->absmin.y &&
+           o.origin.y < now->absmax.y && o.origin.z + kPlayerMaxs.z < now->absmax.z &&
+           o.origin.z > rest->absmin.z - kStepHeight;
+  });
+  const Vec3f out{s.origin.x - std::clamp(s.origin.x, now->absmin.x, now->absmax.x),
+                  s.origin.y - std::clamp(s.origin.y, now->absmin.y, now->absmax.y), 0};
+  const float gap = across({}, out);
+  if (!held || gap <= 0 || gap >= kRoom) return false;
+  const Vec3f back = out * (1 / gap);
+  const Vec3f ways[3] = {back, {-back.y, back.x, 0}, {back.y, -back.x, 0}};
+  for (const Vec3f& way : ways) {
+    const Vec3f step = way * kStandUp;
+    const HullTrace tr = player_trace(*s.world, s.origin, s.origin + step);
+    if (tr.startsolid || tr.fraction < 1 || !floor_all_along(s, step)) continue;
+    const double rel = static_cast<double>(heading(way.x, way.y) - p.yaw) * (core::kPi / 180);
+    w.forward = static_cast<float>(core::libm::cos(rel));
+    w.side = static_cast<float>(-core::libm::sin(rel));
+    return true;
+  }
+  return false;
+}
+
 // The node a plan starts from: the nearest, or the nearest off a ridden mover the player is under
 // or off a moving platform that is elsewhere now (its nodes stand at its stops: q2dm2's lift out
 // of its pool, gone up without him, was ridden in thought from under the water until he drowned),
@@ -666,9 +715,36 @@ int32_t beside_shut(const NavGraph& g, int32_t from, Vec3f at, std::span<const i
   return best;
 }
 
+// Afloat under a floor too high to walk on to (`from`, more than `lost_under` over him): the
+// nearest water he can swim straight to, else `from`. Planned from the floor he only pressed the
+// wall under it, planning again every command (e1m4's well, its rim 50 over the water: four
+// minutes, one monster left).
+int32_t from_the_water(const Pilot& p, const PilotSense& s, int32_t from) {
+  const NavGraph& g = *p.g;
+  const NavNode& rim = node(g, from);
+  if (s.world == nullptr || s.onground || s.waterlevel < 2 || rim.swim || rim.mover >= 0 ||
+      rim.origin.z - s.origin.z <= p.set.lost_under)
+    return from;
+  int32_t best = from;
+  float best_d = p.set.lost * p.set.lost;
+  for (size_t k = 0; k < g.nodes.size(); k++) {
+    const NavNode& c = g.nodes[k];
+    if (!c.swim || c.links == 0) continue;
+    const Vec3f d = c.origin - s.origin;
+    const float dd = dot(d, d);
+    if (dd >= best_d) continue;
+    const HullTrace tr = player_trace(*s.world, s.origin, c.origin);
+    if (tr.startsolid || tr.fraction < 1) continue;
+    best = static_cast<int32_t>(k);
+    best_d = dd;
+  }
+  return best;
+}
+
 int32_t plan_from(const Pilot& p, const PilotSense& s) {
   int32_t from = nav_nearest(*p.g, s.origin);
   if (from < 0) return from;
+  from = from_the_water(p, s, from);
   if (s.onground) {
     std::vector<int32_t> shut(p.shut.begin(), p.shut.end());
     shut.insert(shut.end(), std::begin(p.barred), std::end(p.barred));
