@@ -56,7 +56,8 @@ RtcwDoorNoise turned(RtcwDoorNoise n) {
 }
 
 // What the client calls the noise `n` of `p`, made in `manner`; empty for none.
-std::string word_for(const RtcwDoorPart& p, RtcwDoorNoise n, RtcwDoorManner manner) {
+// The campaign's client knows a door's noises by their words, a match's by their files.
+std::string word_for(const RtcwDoorPart& p, RtcwDoorNoise n, RtcwDoorManner manner, bool file) {
   if (p.noise == kRtcwDoorClicks)
     return n == RtcwDoorNoise::kOpening ? std::string(kClick) : std::string();
   if (p.noise == 0) return {};
@@ -64,7 +65,8 @@ std::string word_for(const RtcwDoorPart& p, RtcwDoorNoise n, RtcwDoorManner mann
   const std::string_view end = manner == RtcwDoorManner::kSoft                 ? w.soft
                                : manner == RtcwDoorManner::kKicked && p.swings ? w.kicked
                                                                                : w.plain;
-  return "door" + std::to_string(p.noise) + "_" + std::string(end);
+  const std::string word = "door" + std::to_string(p.noise) + "_" + std::string(end);
+  return file ? "sound/movers/doors/" + word + ".wav" : word;
 }
 
 int32_t number_for(RtcwGameRules& r, const std::string& word) {
@@ -87,12 +89,12 @@ void tell(RtcwGameRules& r, const RtcwDoorHeard& h) {
   e.s.loop_sound = 0;
   if ((opens || shuts) && !quiet) {
     const auto drone = opens ? RtcwDoorNoise::kOpeningLoop : RtcwDoorNoise::kShuttingLoop;
-    e.s.loop_sound = number_for(r, word_for(*p, drone, h.manner));
+    e.s.loop_sound = number_for(r, word_for(*p, drone, h.manner, !r.game.single()));
   }
   // A sliding door sets out alike however it is used.
   const bool setting_out = opens || shuts;
   const RtcwDoorManner manner = setting_out && !p->swings ? RtcwDoorManner::kPlain : h.manner;
-  const int32_t sound = number_for(r, word_for(*p, h.noise, manner));
+  const int32_t sound = number_for(r, word_for(*p, h.noise, manner, !r.game.single()));
   const bool unseen = p->swings && (shuts || h.noise == RtcwDoorNoise::kShut) && !near_player(r, e);
   if (sound != 0 && !quiet && !unseen) rtcw_tell_on(r, e, kRtcwSpEventSound, sound);
 }
@@ -158,7 +160,7 @@ void rtcw_door_noises_known(RtcwGameRules& r) {
     for (int n = 0; n < int(RtcwDoorNoise::kCount); ++n)
       for (const auto manner :
            {RtcwDoorManner::kPlain, RtcwDoorManner::kSoft, RtcwDoorManner::kKicked})
-        number_for(r, word_for(p, RtcwDoorNoise(n), manner));
+        number_for(r, word_for(p, RtcwDoorNoise(n), manner, !r.game.single()));
   }
 }
 
