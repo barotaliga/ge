@@ -337,7 +337,9 @@ TEST(the_night_scope_is_seen_through_while_it_is_the_weapon) {
   t.tick();
   Watch w(std::move(t.file));
   CHECK(w.next().scene.night);
+  CHECK(cl::rtcw_frame_things(w.demo.state).unlit);  // the map stands without its light
   CHECK(!w.next().scene.night);
+  CHECK(!cl::rtcw_frame_things(w.demo.state).unlit);
 }
 
 TEST(the_air_stands_in_the_maps_fog_until_the_server_asks_for_another) {

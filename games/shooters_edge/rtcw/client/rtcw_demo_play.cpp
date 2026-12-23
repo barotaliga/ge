@@ -799,6 +799,7 @@ FrameThings rtcw_frame_things(const DemoState& s) {
   things.figures = s.figure_keys;
   if (v->map && rtcw_own_view().fog) things.distance_fog = &v->fog;
   things.material_swaps = v->swaps;
+  things.unlit = v->scene.night;
   return things;
 }
 

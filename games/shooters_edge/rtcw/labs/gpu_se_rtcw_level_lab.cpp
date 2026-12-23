@@ -735,6 +735,7 @@ void run(gl::Lab& lab) {
       ge::brush::app::FrameFog air = fog;
       if (scene.night) cl::rtcw_night_fog(air);
       fx.distance_fog = &air;
+      fx.unlit = scene.night;
       fx.scene = &scene;
       for (const cl::RtcwSceneBrush& b : scene.brushes) {
         cl::Placed p;
