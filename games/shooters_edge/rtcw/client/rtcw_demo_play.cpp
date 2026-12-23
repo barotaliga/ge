@@ -24,6 +24,7 @@
 #include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
 #include "shooters_edge/rtcw/client/rtcw_sky_haze.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_fire.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_hints.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
@@ -525,6 +526,8 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   }
   Player copy = ps;
   gc::rtcw_player_to_entity(copy, p.keep, p.own, p.release, false);
+  if (p.release == gc::RtcwRelease::kMulti)
+    copy.cursor_hint = int32_t(gc::rtcw_mp_hint_of(copy.cursor_hint));
 
   for (const Entity& e : shot.entities) {
     float at[3], turn[3];
@@ -567,7 +570,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   view->scene.breath = breath_told(s);
   view->scene.signs = signs_of(p, *view);
   fades_of_camera(p);
-  hud::rtcw_hud_watch(ps, p.time_ms, p.hud);
+  hud::rtcw_hud_watch(copy, p.time_ms, p.hud);
   p.hud.chosen = ps.weapon;
   view->hud = p.hud;
   view->match = p.match;

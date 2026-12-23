@@ -173,9 +173,14 @@ void stand_up(RtcwGameRules& r, int slot, const std::array<int32_t, gc::kRtcwLis
   rtcw_show_player(r, slot, true);
 }
 
-// Among the watchers, where the map looks over its middle.
+// Among the watchers, where the map looks over its middle: a camera of neither side when there is
+// one, since the sides' own look at how a round ended.
 void stand_aside(RtcwGameRules& r, int slot) {
-  const RtcwSpot* watch = rtcw_pick_spot(r, "info_player_intermission", false);
+  const auto anyone = std::find_if(r.spots.begin(), r.spots.end(), [](const RtcwSpot& s) {
+    return s.class_name == "info_player_intermission" && s.spawnflags == 0;
+  });
+  const RtcwSpot* watch =
+      anyone != r.spots.end() ? &*anyone : rtcw_pick_spot(r, "info_player_intermission", false);
   rtcw_appear(r, slot, watch ? watch : rtcw_pick_spot(r, "info_player_deathmatch", false), true);
 }
 

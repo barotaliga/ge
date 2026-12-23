@@ -168,6 +168,7 @@ void rtcw_appear(RtcwGameRules& r, int slot, const RtcwSpot* spot, bool watch) {
   if (watch) {
     ps.move_type = gc::kRtcwMoveSpectator;
     ps.stats[gc::kRtcwStatHealth] = 100;
+    ps.weapon = 0;
   }
   r.game.clients[size_t(slot)] = ps;
   const sh::Vec3f facing = spot ? spot->angles : sh::Vec3f{};

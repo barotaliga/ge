@@ -157,7 +157,7 @@ TEST(bots_are_asked_for_by_name_and_removed) {
   CHECK(m.type("status"));
   CHECK_MSG(m.told("Fritz") && m.told("Joe") && m.told("bot"), m.said);
   CHECK(m.type("kick Hans"));
-  CHECK_MSG(m.told("Nobody here is named Hans."), m.said);
+  CHECK_MSG(m.told("No player here is named Hans."), m.said);
   CHECK(m.type("kick fritz"));
   m.run(0.2);
   CHECK(m.on_side(sv::kRtcwTeamAxis) == 0);
@@ -287,6 +287,7 @@ using Mail = std::vector<uint8_t>;
 // A match on a socket of its own, and one player knocking from another machine.
 struct Door {
   std::deque<Mail> to_server, to_client;
+  std::string apart, words;  // the server's answers outside a connection; its lines to the player
   gn::Address here = gn::ipv4(10, 0, 0, 1, 27960), from_away = gn::ipv4(10, 0, 0, 2, 27961);
   gn::Transport port;
   gs::Server server;
@@ -322,13 +323,27 @@ struct Door {
     });
     g3::client_connect(player, here, static_cast<int32_t>(server.now_us / 1000));
   }
+  // A line from the player's machine outside any connection: a browser's, a remote console's.
+  void ask(std::string_view line) {
+    apart.clear();
+    Mail mail(4, 0xff);
+    mail.insert(mail.end(), line.begin(), line.end());
+    to_server.push_back(std::move(mail));
+    run(0.2);
+  }
   void run(double seconds) {
     const int64_t until = server.now_us + static_cast<int64_t>(seconds * 1e6);
     while (server.now_us < until) {
       gs::server_frame(server);
       const auto now = static_cast<int32_t>(server.now_us / 1000);
-      for (; !to_client.empty(); to_client.pop_front())
-        g3::client_receive(player, here, to_client.front(), now);
+      for (; !to_client.empty(); to_client.pop_front()) {
+        const Mail& mail = to_client.front();
+        if (mail.size() > 4 &&
+            std::all_of(mail.begin(), mail.begin() + 4, [](uint8_t b) { return b == 0xff; }))
+          apart.append(mail.begin() + 4, mail.end());
+        g3::client_receive(player, here, mail, now);
+      }
+      for (const auto& e : player.events) words += e.text + "\n";
       player.events.clear();
       g3::client_frame(player, now);
       if (player.stage >= g3::ClientStage::primed) {
@@ -365,6 +380,33 @@ TEST(a_player_from_another_machine_gives_the_password_and_takes_a_bot_s_place) {
   g3::client_command(d.player, "team red 0 0 0 0 0");
   d.run(3);
   CHECK(cn::rtcw_server_game().seated(d.server.state) == 2);
+}
+
+TEST(the_owner_answers_from_afar_and_a_browser_hears_the_program) {
+  const fs::path root = write_maps("ge_rtcw_match_owner_afar");
+  gs::ServerConfig c = on(root);
+  c.offline = false;
+  c.rcon_password = "tulip";
+  Door d;
+  if (!d.open(c)) return;
+  d.ask("getinfo xyz");
+  CHECK_MSG(d.apart.find("\\gamename\\wolfmp") != std::string::npos, d.apart);
+  d.run(1);
+  d.ask("rcon rose sv_timeout");
+  CHECK_MSG(d.apart.find("240") == std::string::npos && !d.apart.empty(), d.apart);
+  d.run(1);
+  d.ask("rcon tulip sv_timeout");
+  CHECK_MSG(d.apart.find("240") != std::string::npos, d.apart);
+  d.run(1);
+  d.ask("rcon tulip addbot Fritz axis");
+  CHECK(cn::rtcw_server_game().seated(d.server.state) == 1);
+  // One put out from afar is told so in the game's words.
+  d.knock("\\name\\Ann\\rate\\25000\\snaps\\20");
+  d.run(3);
+  CHECK(d.people() == 1);
+  d.ask("rcon tulip kick ann");
+  CHECK(d.people() == 0);
+  CHECK_MSG(d.words.find("player kicked") != std::string::npos, d.words);
 }
 
 TEST(the_warmup_over_the_match_is_fought_with_its_clock_told) {
