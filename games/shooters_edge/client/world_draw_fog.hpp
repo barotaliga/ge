@@ -27,7 +27,8 @@ struct AirFog {
   std::atomic<bool> stop{false};
   std::future<ge::relight::AirField> job;
   std::shared_ptr<const ge::brush::LivingLight> light;  // what that air is worked out from
-  bool ready = false;                                   // that air is with the renderer
+  ge::relight::AirField air;                            // the air the renderer has
+  bool ready = false;                                   // and it has one of this map's
   bool wait = false;          // a lab's world: the air waited for and shown whole at once
   double shown = 0;           // the share of the fog's colour that is its light, 0..1
   double last_s = 0;          // the last frame's clock

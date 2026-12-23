@@ -54,7 +54,6 @@ void start_air(AirFog& a, std::shared_ptr<const gb::LivingLight> light) {
   a.job = {};
   a.stop = false;
   a.light = std::move(light);
-  a.ready = false;
   try {
     a.job = std::async(std::launch::async, [&a, light = a.light] {
       GE_ZONE("load.air_fog");
@@ -140,12 +139,20 @@ void light_air_fog(ge::gpu::Device& d, WorldDraw& f, gr::FrameView& view, bool l
     make_targets(d, f);  // the frame's groups read the new volume
   }
   if (a.light != f.bsp.living->light) {
-    a.shown = 0;
+    // A map met for the first time has a rough light, then the whole one, from the same lamps: the
+    // fog stays lit by the air it has until the new one is worked out.
+    a.ready = a.ready &&
+              a.light->world.scene.lights.size() == f.bsp.living->light->world.scene.lights.size();
+    if (a.ready)
+      gr::set_living_fog_air(d, a.fog, &f.bsp.living->relight, a.air);
+    else
+      a.shown = 0;
     start_air(a, f.bsp.living->light);
   }
   if (a.job.valid() &&
       (a.wait || a.job.wait_for(std::chrono::seconds(0)) == std::future_status::ready)) {
-    gr::set_living_fog_air(d, a.fog, &f.bsp.living->relight, a.job.get());
+    a.air = a.job.get();
+    gr::set_living_fog_air(d, a.fog, &f.bsp.living->relight, a.air);
     a.ready = true;
   }
   if (!a.ready) return;
