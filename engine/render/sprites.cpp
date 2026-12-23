@@ -182,10 +182,12 @@ bool create_sprites(gpu::Device& device, gpu::PipelineSet& pipelines, Sprites& s
   // first read made: a group layout made from the same descriptor is compatible with them, so
   // only the buffers, the atlas and the group are new, and no shader is compiled mid-level.
   if (const uint32_t first = pipelines.find("sprites.cutout"),
-      second = pipelines.find("sprites.blend");
-      first != gpu::PipelineSet::kNone && second != gpu::PipelineSet::kNone) {
+      second = pipelines.find("sprites.blend"), third = pipelines.find("sprites.top");
+      first != gpu::PipelineSet::kNone && second != gpu::PipelineSet::kNone &&
+      third != gpu::PipelineSet::kNone) {
     sprites.p_cutout = first;
     sprites.p_blend = second;
+    sprites.p_top = third;
     return true;
   }
   const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::sprites, "sprites");
@@ -251,6 +253,10 @@ bool create_sprites(gpu::Device& device, gpu::PipelineSet& pipelines, Sprites& s
     desc.depthStencil = &depth;
     desc.fragment = &fragment;
     sprites.p_blend = pipelines.add_render(device, desc);
+    // On top: the same, the depth not asked.
+    depth.depthCompare = wgpu::CompareFunction::Always;
+    desc.label = "sprites.top";
+    sprites.p_top = pipelines.add_render(device, desc);
   }
   return true;
 }
@@ -259,6 +265,7 @@ void prepare_sprites(gpu::Device& device, Sprites& sprites, std::span<const Spri
                      const FrameView& view) {
   sprites.cutouts = 0;
   sprites.blended = 0;
+  sprites.tops = 0;
   sprites.dropped = 0;
   const CameraMatrices m = camera_matrices(view, 1.0);
   double cam_right[3], cam_up[3], cam_fwd[3];
@@ -289,6 +296,7 @@ void prepare_sprites(gpu::Device& device, Sprites& sprites, std::span<const Spri
     g.info[0] = d.frame;
     g.info[1] = static_cast<uint32_t>(d.blend);
     g.info[2] = d.smooth ? 1 : 0;
+    g.info[3] = d.hazed ? 1 : 0;
     std::memcpy(&sprites.staged[size_t{slot} * sizeof(GpuSprite)], &g, sizeof g);
   };
   // The cutouts first, then the blended far to near.
@@ -315,13 +323,20 @@ void prepare_sprites(gpu::Device& device, Sprites& sprites, std::span<const Spri
   std::vector<uint32_t>& idx = sprites.sorted;
   idx.resize(sprites.order.size());
   std::iota(idx.begin(), idx.end(), 0u);
-  // Far to near, ties in the game's order (std::sort allocates nothing; stable_sort may).
+  // Those on top after the rest, each far to near, ties in the game's order (std::sort allocates
+  // nothing; stable_sort may).
   std::sort(idx.begin(), idx.end(), [&](uint32_t a, uint32_t b) {
+    const bool ta = draws[sprites.order[a]].on_top, tb = draws[sprites.order[b]].on_top;
+    if (ta != tb) return tb;
     const float da = sprites.depth[a], db = sprites.depth[b];
     return da > db || (da == db && a < b);
   });
-  for (uint32_t k : idx) stage(draws[sprites.order[k]], sprites.cutouts + sprites.blended++);
-  const uint32_t total = sprites.cutouts + sprites.blended;
+  for (uint32_t k : idx) {
+    const SpriteDraw& d = draws[sprites.order[k]];
+    stage(d, sprites.cutouts + sprites.blended + sprites.tops);
+    ++(d.on_top ? sprites.tops : sprites.blended);
+  }
+  const uint32_t total = sprites.cutouts + sprites.blended + sprites.tops;
   if (total > 0) {
     device.queue.WriteBuffer(sprites.draws, 0, sprites.staged.data(),
                              size_t{total} * sizeof(GpuSprite));
@@ -332,7 +347,7 @@ void encode_sprites(const Sprites& sprites, const gpu::PipelineSet& pipelines, F
                     wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                     const wgpu::BindGroup& frame) {
   // Nothing to draw opens no pass: a tiled GPU would load and store every target for it.
-  if (sprites.cutouts + sprites.blended == 0) return;
+  if (sprites.cutouts + sprites.blended + sprites.tops == 0) return;
   wgpu::RenderPassEncoder pass = open_over_pass(rec, encoder, targets, "sprites");
   draw_sprites(sprites, pipelines, rec, pass, frame);
   pass.End();
@@ -340,7 +355,7 @@ void encode_sprites(const Sprites& sprites, const gpu::PipelineSet& pipelines, F
 
 void draw_sprites(const Sprites& sprites, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                   wgpu::RenderPassEncoder& pass, const wgpu::BindGroup& frame) {
-  if (sprites.cutouts + sprites.blended == 0) return;
+  if (sprites.cutouts + sprites.blended + sprites.tops == 0) return;
   pass.SetBindGroup(0, frame);
   pass.SetBindGroup(1, sprites.group);
   if (sprites.cutouts > 0) {
@@ -351,6 +366,11 @@ void draw_sprites(const Sprites& sprites, const gpu::PipelineSet& pipelines, Fra
   if (sprites.blended > 0) {
     pass.SetPipeline(pipelines.render(sprites.p_blend));
     pass.Draw(6, sprites.blended, 0, sprites.cutouts);
+    ++rec.current().draws;
+  }
+  if (sprites.tops > 0) {
+    pass.SetPipeline(pipelines.render(sprites.p_top));
+    pass.Draw(6, sprites.tops, 0, sprites.cutouts + sprites.blended);
     ++rec.current().draws;
   }
 }

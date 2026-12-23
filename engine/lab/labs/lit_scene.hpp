@@ -107,7 +107,7 @@ struct Scene {
   ge::gpu::Target out;
   // A lab's own passes over the opaque world, before the sky (none: nothing).
   std::function<void(wgpu::CommandEncoder&)> over;
-  // A lab's own see-through passes, after the sky and the flames (none: nothing).
+  // And over everything, the sky and the flames too, before post.
   std::function<void(wgpu::CommandEncoder&)> last;
   uint32_t w = 0, h = 0;
 };
