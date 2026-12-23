@@ -23,6 +23,7 @@ using BU = wgpu::BufferUsage;
 
 constexpr int kMaxLooks = 13;
 constexpr double kGapM = 6, kGapS = 0.25;
+constexpr double kPaceS = 0.04;  // s: a thing's pace is evened out over this
 constexpr double kEpochS = 900;  // render/strikes.cpp's: a float's ages stay exact
 constexpr uint32_t kGasVerts = 6;
 constexpr uint32_t kBubbleVerts = 6 * 6;  // up to six a node; the fizz's vertices come after them
@@ -34,6 +35,7 @@ struct GpuLook {
   float albedo[3], burns;
   float glow[3], glow_s;
   float glow_m, bubbles, coil, turn;
+  float stir, pad[3];
 };
 struct GpuParams {
   float now, pixel, lit, pad;
@@ -60,7 +62,7 @@ GpuStrandNode make_node(const Strands& s, const Strands::Flying& f, const double
   for (int k = 0; k < 3; ++k) {
     n.at[k] = static_cast<float>(at[k]);
     n.light[k] = p.light[k];
-    n.drift[k] = -way[k] * look.kick_mps;
+    n.drift[k] = look.every_s > 0 ? f.pace[k] : -way[k] * look.kick_mps;
   }
   n.born = static_cast<float>(t_s - s.epoch);
   n.kind = f.look | (p.wet ? kStrandWet : 0u);
@@ -76,7 +78,11 @@ Strands::Flying* flying_of(Strands& s, uint32_t id) {
   return id != 0 && f.id == id ? &f : nullptr;
 }
 
-// The nodes from where `f` last left one to `p`, one every `gap`; `f.head` is not touched.
+// A seeping look's `along` in a second: what has left climbs, and its curls and its noise with it.
+double seep_mps(const StrandLook& look) { return 2.0 * look.rise_mps; }
+
+// The nodes from where `f` last left one to `p`, one every `gap` m, or a seeping look's a beat;
+// `f.head` is not touched.
 void walk_to(Strands& s, Strands::Flying& f, const StrandPoint& p, float gap, float way[3]) {
   double d[3], l = 0;
   for (int k = 0; k < 3; ++k) {
@@ -86,13 +92,16 @@ void walk_to(Strands& s, Strands::Flying& f, const StrandPoint& p, float gap, fl
   l = std::sqrt(l);
   for (int k = 0; k < 3; ++k) way[k] = l > 1e-6 ? static_cast<float>(d[k] / l) : 0.0f;
   const double from_s = f.t_s, from[3] = {f.at[0], f.at[1], f.at[2]};
-  for (int i = 1; i * static_cast<double>(gap) < l; ++i) {
-    const double at = i * static_cast<double>(gap);
-    const double u = at / l;
+  const StrandLook& look = strand_looks()[f.look];
+  const bool seeps = look.every_s > 0;
+  const double step = seeps ? look.every_s : gap;
+  const double whole = seeps ? p.t_s - f.t_s : l;
+  for (int i = 1; i * step < whole; ++i) {
+    const double u = i * step / whole;
     double q[3];
     for (int k = 0; k < 3; ++k) q[k] = from[k] + d[k] * u;
     const double t = from_s + (p.t_s - from_s) * u;
-    f.along += gap;
+    f.along += seeps ? step * seep_mps(look) : step;
     const GpuStrandNode n = make_node(s, f, q, t, f.along, p, way);
     if (f.head != kStrandNone) {
       // The node that rode on the thing stays here, and another takes its place.
@@ -137,7 +146,8 @@ void create_strands(gpu::Device& device, gpu::PipelineSet& pipelines, Strands& s
          {},         l.burns ? 1.0f : 0.0f,
          {},         l.glow_s,
          l.glow_m,   0,
-         l.coil_m,   6.2831853f / l.coil_turn_m};
+         l.coil_m,   6.2831853f / l.coil_turn_m,
+         l.stir_mps, {}};
     g.bubbles = static_cast<float>(l.bubbles);
     for (int k = 0; k < 3; ++k) {
       g.albedo[k] = l.albedo[k];
@@ -227,8 +237,24 @@ bool lay_strand(Strands& s, uint32_t id, const StrandPoint& p) {
   const bool first = f->held == kStrandNone;
   const bool gap =
       !first && (p.t_s - f->last_s > kGapS || p.t_s < f->last_s || far > kGapM * kGapM);
+  const double dt = p.t_s - f->last_s;
+  if (!first && !gap && dt > 1e-5) {
+    // How it moves; the first time it is known it holds for the node it began with too.
+    const auto by = f->fresh ? 1.0f : static_cast<float>(1 - std::exp(-dt / kPaceS));
+    for (int k = 0; k < 3; ++k) {
+      f->pace[k] += (static_cast<float>((p.at[k] - f->last[k]) / dt) - f->pace[k]) * by;
+    }
+    if (f->fresh && strand_looks()[f->look].every_s > 0) {
+      GpuStrandNode& n = node_of(s, f->held);
+      std::copy_n(f->pace, 3, n.drift);
+      s.moved.push_back(f->held);
+    }
+    f->fresh = false;
+  }
   f->last_s = p.t_s;
+  std::copy_n(p.at, 3, f->last);
   if (first || gap) {
+    f->fresh = true;
     f->held = f->head = kStrandNone;
     for (int k = 0; k < 3; ++k) f->at[k] = p.at[k];
     f->t_s = p.t_s;
@@ -239,7 +265,8 @@ bool lay_strand(Strands& s, uint32_t id, const StrandPoint& p) {
   walk_to(s, *f, p, look.spacing_m, way);
   double rest = 0;
   for (int k = 0; k < 3; ++k) rest += (p.at[k] - f->at[k]) * (p.at[k] - f->at[k]);
-  GpuStrandNode n = make_node(s, *f, p.at, p.t_s, f->along + std::sqrt(rest), p, way);
+  rest = look.every_s > 0 ? (p.t_s - f->t_s) * seep_mps(look) : std::sqrt(rest);
+  GpuStrandNode n = make_node(s, *f, p.at, p.t_s, f->along + rest, p, way);
   if (look.rest_s > 0 && f->head != kStrandNone && p.t_s - f->t_s > double{look.rest_s}) {
     // It lies still, or nearly: what rode on it stays here all the same.
     n.serial = f->head;
@@ -247,7 +274,7 @@ bool lay_strand(Strands& s, uint32_t id, const StrandPoint& p) {
     s.moved.push_back(f->head);
     f->held = f->head;
     f->head = kStrandNone;
-    f->along += std::sqrt(rest);
+    f->along += rest;
     for (int k = 0; k < 3; ++k) f->at[k] = p.at[k];
     f->t_s = p.t_s;
     n = make_node(s, *f, p.at, p.t_s, f->along, p, way);

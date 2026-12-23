@@ -15,7 +15,7 @@ namespace ge::classic {
 
 namespace {
 
-constexpr int32_t kFullArmour = 100, kFullStaminaMs = 60000;
+constexpr int32_t kFullStaminaMs = 60000;
 
 bool holds(const RtcwPlayerState& ps, int32_t weapon) {
   return ((uint32_t(ps.weapons[weapon / 32]) >> (weapon % 32)) & 1U) != 0;
@@ -42,7 +42,6 @@ bool room_for(const RtcwPlayerState& ps, int32_t rounds) {
 }
 
 void take_weapon(const RtcwOffer& o, RtcwPlayerState& ps, core::Rng& dice) {
-  constexpr int32_t kFewest = 4;
   struct Along {
     int32_t taken, comes;
   };
@@ -55,8 +54,7 @@ void take_weapon(const RtcwOffer& o, RtcwPlayerState& ps, core::Rng& dice) {
   }};
   int32_t weapon = o.item->tag;
   int32_t rounds = std::max(o.count, 0);
-  if (o.count == 0)
-    rounds = kFewest + int32_t(core::next(dice) * (rtcw_sp_weapon(weapon).clip_most - kFewest));
+  if (o.count == 0) rounds = rtcw_sp_found_rounds(weapon, core::next(dice));
   if (weapon == kRtcwWeaponColt && holds(ps, weapon)) weapon = kRtcwWeaponAkimbo;
   const bool had = holds(ps, weapon);
   hold(ps, weapon);
@@ -93,6 +91,11 @@ void take_power(const RtcwOffer& o, RtcwPlayerState& ps) {
 
 }  // namespace
 
+int32_t rtcw_sp_found_rounds(int32_t weapon, double chance) {
+  constexpr int32_t kFewest = 4;
+  return kFewest + int32_t(chance * (rtcw_sp_weapon(weapon).clip_most - kFewest));
+}
+
 void rtcw_sp_add_rounds(RtcwPlayerState& ps, int32_t weapon, int32_t count, bool load) {
   const int32_t kind = rtcw_sp_ammo_slot(weapon);
   int32_t& carried = ps.ammo[kind];
@@ -116,7 +119,7 @@ bool rtcw_sp_wants(const RtcwOffer& o, const RtcwPlayerState& ps) {
     case kRtcwItemAmmo:
       return room_for(ps, rtcw_sp_ammo_slot(item.tag));
     case kRtcwItemArmor:
-      return ps.stats[kRtcwStatArmor] < kFullArmour;
+      return ps.stats[kRtcwStatArmor] < kRtcwFullArmour;
     case kRtcwItemHealth:
       return o.helpings != kRtcwItemSpent &&
              ps.stats[kRtcwStatHealth] < ps.stats[kRtcwStatMaxHealth];
@@ -146,7 +149,8 @@ void rtcw_sp_take(const RtcwOffer& o, RtcwPlayerState& ps, core::Rng& dice) {
       break;
     }
     case kRtcwItemArmor:
-      ps.stats[kRtcwStatArmor] = std::min(ps.stats[kRtcwStatArmor] + item.quantity, kFullArmour);
+      ps.stats[kRtcwStatArmor] =
+          std::min(ps.stats[kRtcwStatArmor] + item.quantity, kRtcwFullArmour);
       break;
     case kRtcwItemHealth:
       take_health(o, ps);

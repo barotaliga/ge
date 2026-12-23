@@ -90,10 +90,12 @@ fn sheet_hash(a: u32, b: u32, c: u32) -> vec4f {
 // scale's slopes (whole x, z, the sea's alone x, z), the wide one's (the height, the slopes, how
 // far inside the walls it is), the
 // ripples' two tiles' slopes (the rain's rings on the second), the wide sea's slopes alone, then
-// the light net's twelve slices (render/wgsl/water_net_slices.wgsl) four to a layer.
-const kSheetLayers = 7u;
+// the light net's twelve slices (render/wgsl/water_net_slices.wgsl) four to a layer, then the same
+// of the sea alone from the first mip on, for past the window.
+const kSheetLayers = 10u;
 const kLayerFine = 0u;
 const kLayerWide = 1u;
 const kLayerRipple = 2u;
 const kLayerSea = 3u;
 const kLayerNet = 4u;
+const kLayerFar = 7u;

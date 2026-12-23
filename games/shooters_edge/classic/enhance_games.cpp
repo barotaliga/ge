@@ -78,11 +78,8 @@ constexpr GameReach kReach[] = {
      "players smoke, catch fire and fume, and their "
      "skins char"},
     {"r_fog", "WWNW",
-     "q2: its maps set no fog; q3: over its figures, marks and sky too; its fog brushes are "
-     "r_fog_areas's"},
-    {"r_fog_areas", "WWWW",
-     "q2: mine1's lava; q3: its fog brushes, in place of its own fog, and the lava its "
-     "brushes hold"},
+     "q2: its maps set no fog; q3: over its figures, marks and sky too; its fog brushes "
+     "stay with it off"},
     {"r_clouds", "WWWW", "q3: with r_skies off its skies are its own materials, cloud and all"},
     {"r_wind", "WWWW",
      "q2: smoke under its open sky (demo1); q3: its fires under an open sky sway, as Quake's "

@@ -23,6 +23,7 @@
 //
 // ge:summary Classic models, sprites and brush items as the engine's morph meshes and sprites
 // ge:keywords classic-models mdl spr brush-item morph_from_alias morph_from_brush sprite_frames_of
+// ge:keywords brush_skin enhanced_brush_skin enhanced-box upscaled-box
 // ge:keywords morph_from_brush_lit own-lightmap item-box-light health-box ammo-box
 // ge:keywords palette tint shirt pants fullbright glow skin frame-group light-probe light_under
 // ge:keywords entity-pose items armour health weapons flames frames_between frame-lerp
@@ -32,12 +33,14 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
 
+#include "assets/image.hpp"
 #include "assets/pcx.hpp"
 #include "brush/map.hpp"
 #include "morph/model.hpp"
@@ -151,6 +154,26 @@ Look choose_figure(const SkinChoice& choice, std::string_view model, std::string
 // An item map's world model as one frame, its faces' textures in its skin.
 ge::render::MorphModel morph_from_brush(const ge::brush::Map& item,
                                         std::span<const uint8_t> palette);
+// THE ITEM'S SKIN FROM ENHANCED TEXTURES. `brush_skin`: how `morph_from_brush` lays the item's
+// faces out in its skin, by the textures' names, so the map need not be kept.
+// `enhanced_brush_skin`: the same layout painted from each texture's enhanced copy, at the largest
+// copy's scale (2 or more); false when a texture has none, and the item keeps the pack's skin.
+struct BrushSkin {
+  struct Face {
+    std::string texture;
+    uint32_t texture_w = 0, texture_h = 0;
+    int32_t s0 = 0, t0 = 0;               // its first texel in the texture
+    uint32_t w = 0, h = 0, x = 0, y = 0;  // its rect in the skin
+  };
+  uint32_t width = 0, height = 0;
+  std::vector<Face> faces;
+};
+BrushSkin brush_skin(const ge::brush::Map& item);
+// A texture's enhanced copy: its colours at a whole multiple of `w` x `h`.
+using EnhancedTexture = std::function<bool(const std::string& name, uint32_t w, uint32_t h,
+                                           std::vector<uint8_t>* colour)>;
+bool enhanced_brush_skin(const BrushSkin& skin, const EnhancedTexture& read,
+                         ge::assets::Image* out);
 // THE ITEM IN ITS OWN LIGHT (the classic look's brush items: a health box, an ammo crate): the
 // same, each face's texels darkened by the item map's own light on that face (its lightmap's mean,
 // a face with none at full light), so the box looks as the originals drew it whatever the floor
