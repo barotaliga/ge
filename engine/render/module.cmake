@@ -23,7 +23,7 @@ if(GE_GPU)
     target_compile_definitions(ge_render PRIVATE GE_MOON_FACE=1)
   endif()
   target_link_libraries(ge_render PUBLIC ge_gpu ge_assets ge_ui ge_water ge_grass ge_snow ge_viewmodel
-                                          ge_console ge_detail ge_particles ge_bake ge_prof)
+                                          ge_console ge_detail ge_particles ge_bake ge_relight ge_prof)
   # Other worlds' moons' faces (render/moon_maps.hpp), compiled in: the sky reads no file. A web
   # build (a viewer in a hub's page) leaves them out: 2.8 MB a visitor need not download for a sky
   # its matches do not show; each kind is drawn in its tint.
@@ -72,8 +72,8 @@ if(GE_GPU)
     engine/render/snow_marks.wgsl engine/render/flame.wgsl engine/render/viewmodel.wgsl
     engine/render/lamp_shadows.wgsl engine/render/mirror_keep.wgsl engine/render/far_land.wgsl
     engine/render/room_probe_keep.wgsl
-    engine/render/room_probe_soften.wgsl
-    engine/render/virtual_texture.wgsl)
+    engine/render/room_probe_soften.wgsl engine/render/virtual_texture.wgsl
+    engine/render/relight_guests.wgsl engine/render/relight_bounce.wgsl)
   # The precip flight also runs on the native side device's async compute queue (render/precip_side.hpp).
   ge_wgsl_spirv(ge_render engine/render/precip_sim.wgsl sim)
 endif()
