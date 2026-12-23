@@ -39,24 +39,20 @@ constexpr Smoke kSteam{.every_ms = 82,
 
 constexpr int32_t kFiredFor = 100, kHotFor = 3000, kTubeFor = 1000;
 
-// Smoke that goes with the wind of the match.
+// Smoke that goes with the wind of the match. What a puff may be is told by its least and most.
 struct Plume {
-  int32_t every_ms = 100, for_ms = 1500, for_more = 500, rises_ms = 0;
-  float half = 15, half_more = 10;
-  float fast = 20;                  // units a second
-  float lift = 10;                  // the least it climbs, and what one slower gains
-  float shade = 0, shade_more = 1;  // its grey, 1 white
+  float a_second = 10;                 // puffs
+  int32_t lasts_ms[2] = {1500, 2000};  // the most is never reached
+  int32_t rises_ms = 0;
+  float half[2] = {15, 25};
+  float fast = 20;            // units a second; half that is the least it climbs, or all of it
+  bool steep = false;         // all of it
+  float grey[2] = {0, 0.1f};  // 1 white
   float strength = 1;
 };
-constexpr Plume kBrokenGun{.rises_ms = 500, .shade = 0.3f, .strength = 0.4f};
-constexpr Plume kCharred{.every_ms = 75,
-                         .for_ms = 2800,
-                         .for_more = 4000,
-                         .half = 40,
-                         .half_more = 70,
-                         .fast = 50,
-                         .lift = 50,
-                         .shade_more = 0.1f};
+constexpr Plume kBrokenGun{.rises_ms = 500, .grey = {0.3f, 1.3f}, .strength = 0.4f};
+constexpr Plume kCharred{
+    .a_second = 40 / 3.0f, .lasts_ms = {2800, 6800}, .half = {40, 110}, .fast = 50, .steep = true};
 
 struct Frame {
   RtcwTrails& trails;
@@ -87,21 +83,25 @@ struct Frame {
 // A shade past white comes round again from black, as a byte does: the lightest smoke has dark
 // puffs in it.
 void smoulder(const Frame& f, const std::array<float, 3>& from, const Plume& plume) {
-  if (!f.due(plume.every_ms)) return;
-  const auto some = [&f] { return static_cast<float>(ge::core::range(f.dice, 0, 1)); };
-  float way[3] = {some() * 0.25f, f.trails.wind > 1 ? 0 : f.trails.wind, some()};
+  if (!f.due(static_cast<int32_t>(1000 / plume.a_second))) return;
+  const auto within = [&f](const float(&ends)[2]) {
+    return static_cast<float>(ge::core::range(f.dice, double(ends[0]), double(ends[1])));
+  };
+  float way[3] = {within({0, 0.25f}), f.trails.wind > 1 ? 0 : f.trails.wind, within({0, 1})};
   const float length =
       std::max(1e-3f, std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]));
   RtcwPuff& p = f.trails.puffs.emplace_back();
   p.kind = RtcwPuffKind::kDye;
   for (size_t i = 0; i < 3; ++i) p.at[i] = from[i], p.drift[i] = way[i] / length * plume.fast;
-  if (p.drift[2] < plume.lift) p.drift[2] += plume.lift;
-  p.size = plume.half + some() * plume.half_more;
-  p.turn = some() * 360;
+  // One that climbs too slowly gains as much again.
+  const float least = plume.steep ? plume.fast : plume.fast / 2;
+  if (p.drift[2] < least) p.drift[2] += least;
+  p.size = within(plume.half);
+  p.turn = within({0, 360});
   p.from_ms = f.now;
-  p.for_ms = plume.for_ms + ge::core::int_in(f.dice, 0, plume.for_more - 1);
+  p.for_ms = ge::core::int_in(f.dice, plume.lasts_ms[0], plume.lasts_ms[1] - 1);
   p.rises_ms = plume.rises_ms;
-  const auto grey = static_cast<int32_t>((plume.shade + some() * plume.shade_more) * 255);
+  const auto grey = static_cast<int32_t>(within(plume.grey) * 255);
   std::fill_n(p.colour, 3, static_cast<uint8_t>(grey & 255));
   p.colour[3] = static_cast<uint8_t>(255 * plume.strength);
 }
