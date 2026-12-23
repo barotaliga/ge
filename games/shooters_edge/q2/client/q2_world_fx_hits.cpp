@@ -3,7 +3,8 @@
 // and the BFG's landings, the monsters' cables and flashes, each thrown where the shared loop asks.
 //
 // ge:summary Quake II's own hits, blood, landings and cables in the effect loop
-// ge:keywords q2-effects q2_effect fx-stage fx-hit te_blaster te_blaster2 te_bfg_bigexplosion
+// ge:keywords q2-effects q2_effect fx-stage fx-hit te_blaster te_blaster2
+// ge:keywords te_bfg_bigexplosion wall_ahead
 // ge:keywords q2_blast_says blast-says te_railtrail
 // ge:keywords monster-cable monster-flash
 // ge:skill render shooter
@@ -27,16 +28,7 @@ namespace fx = shooters_edge::effects;
 
 namespace {
 
-// A map direction as a unit one in the engine's axes (straight up when it has no length).
-void unit_engine(const sh::Vec3f& d, double out[3]) {
-  const ge::camera::Vec3 v = engine_point(d);
-  out[0] = v.x;
-  out[1] = v.y;
-  out[2] = v.z;
-  const double n = ge::core::hypot3(out[0], out[1], out[2]);
-  for (int k = 0; k < 3; ++k) out[k] = n > 0 ? out[k] / n : 0;
-  if (n == 0) out[1] = 1;
-}
+constexpr float kGreenBolt[3] = {0.35f, 1.0f, 0.3f};  // Ground Zero's bolt, what it leaves molten
 
 // A round's puff off the face (q2_temp_fx.hpp), its smoke and flash with our weapons.
 bool puff(const FxHit& h, FxState& s, double t, FxFrame& out) {
@@ -60,6 +52,46 @@ bool blood_puff(const FxHit& h, FxState& s, FxFrame& out) {
   return true;
 }
 
+// What an energy shot's `round` burns into the wall it landed on.
+void burn_wall(const FxHit& h, FxState& s, const ge::render::StrikeRound& round, double t,
+               FxFrame& out) {
+  Effect hit = h.e;
+  hit.kind = EffectKind::impact;
+  hit.round = round.id;
+  strike_effect(h.l, s, hit, h.eye_map, t, out, &round);
+}
+
+// The BFG's ball stops a tenth of a second's flight short of the wall it met (40 units) and bursts
+// there: the wall itself, on along the way the ball was flying. False with none in reach.
+bool wall_ahead(const FxHit& h, const FxState& s, sh::Vec3f* at) {
+  constexpr float kMissU = 24, kLagU = 200;  // off its line, and as far on as it is drawn behind
+  constexpr float kStepU = 8;
+  constexpr int kSteps = 7;
+  if (h.l.map == nullptr) return false;
+  for (const auto* flights : {&s.flights, &s.flights_was})
+    for (const auto& [id, f] : *flights) {
+      const sh::Vec3f d = h.e.at - f.at;
+      const float way = f.dir.x * f.dir.x + f.dir.y * f.dir.y + f.dir.z * f.dir.z;
+      const float along = d.x * f.dir.x + d.y * f.dir.y + d.z * f.dir.z;
+      const sh::Vec3f off = sh::mad(d, -along, f.dir);
+      if (way < 0.5f || along < -kMissU || along > kLagU ||
+          off.x * off.x + off.y * off.y + off.z * off.z > kMissU * kMissU)
+        continue;
+      const sh::Vec3f from = sh::mad(h.e.at, -kStepU, f.dir);
+      for (int k = 0; k <= kSteps; ++k) {
+        const float on = float(k) * kStepU;
+        uint32_t texture = 0;
+        sh::Vec3f n;
+        ge::detail::SurfaceClass surface{};
+        float light[3], st[2];
+        if (face_hit(h.l.map->bsp.map, from, sh::mad(h.e.at, on, f.dir), &texture, &n, &surface,
+                     light, st, at))
+          return true;
+      }
+    }
+  return false;
+}
+
 // The blaster's bolt and the BFG's burst where they land.
 bool named(const FxHit& h, FxState& s, double t, FxFrame& out) {
   const Effect& e = h.e;
@@ -71,21 +103,22 @@ bool named(const FxHit& h, FxState& s, double t, FxFrame& out) {
     return true;
   }
   if (e.name == "te_blaster" || e.name == "te_blaster2") {
-    // The bolt landing: yellow sparks; Ground Zero's green bolt's are green.
-    fx::blaster_hit(p, s.seed++, &out.births, e.name == "te_blaster2");
-    // On a wall: a small glowing mark, the bolt's heat left in it.
-    double normal[3], dir[3];
-    const ge::detail::SurfaceClass sc = h.at_face(h.eye_map, normal, dir);
-    if (*h.on_face && sc != ge::detail::SurfaceClass::sky && sc != ge::detail::SurfaceClass::liquid)
-      glow_mark(s, p, normal, fx::kBoltMark, t);
+    // On a wall: its scald, glowing as it cools; the green bolt's in its own colour.
+    static const ge::render::StrikeRound* const kBolt = ge::render::strike_round("round.bolt");
+    ge::render::StrikeRound round = *kBolt;
+    if (e.name == "te_blaster2")
+      for (int k = 0; k < 3; ++k) round.glow[k] = kGreenBolt[k];
+    burn_wall(h, s, round, t, out);
     return true;
   }
   if (e.name == "te_bfg_bigexplosion") {  // the BFG's burst (its blast is an explosion's)
-    if (s.on.explosions) fx::bfg_burst(p, s.seed++, &out.births);
-    // On a wall (the face seen from the eye at the burst): a large glowing mark, slow to cool.
-    double normal[3], dir[3];
-    h.at_face(h.eye_map, normal, dir);
-    if (*h.on_face) glow_mark(s, p, normal, fx::kEnergyBallMark, t);
+    // On a wall: a great dish burnt into it, glowing and slow to cool.
+    static const ge::render::StrikeRound* const kGreat = ge::render::strike_round("round.great");
+    Effect on = e;
+    if (!wall_ahead(h, s, &on.at)) return true;  // in the air: its burst alone
+    on.kind = EffectKind::impact;
+    on.round = kGreat->id;
+    strike_effect(h.l, s, on, h.eye_map, t, out, kGreat);
     return true;
   }
   return false;
@@ -127,44 +160,17 @@ bool trail(const FxHit& h, FxState& s, double t, FxFrame& out) {
   for (int k = 0; k < 3; ++k) slug.from[k] = from[k], slug.to[k] = to[k];
   slug.t = t;
   s.slugs.push_back(slug);
-  // The rail: a beam and a line circling it (r_beams).
+  // The rail: one thread of light and vapour with a bright line wound round it (r_beams).
+  static const ge::render::StrandLook* const kRail = ge::render::strand_look("strand.rail");
   if (s.on.beams) {
-    HeldBeam beam;
-    beam.entity = e.entity;
-    beam.rail = true;
-    beam.shot.born_s = t;
-    beam.shot.end_s = t + 0.05;
-    beam.shot.seed = s.seed++;
-    for (int k = 0; k < 3; ++k) {
-      beam.shot.from[k] = from[k];
-      beam.shot.to[k] = to[k];
-    }
-    double normal[3], dir[3];
-    h.at_face(e.end, normal, dir);
-    for (int k = 0; k < 3; ++k) beam.shot.normal[k] = normal[k];
-    beam.seen = t;
-    s.beams.push_back(beam);
-    beam.coil = true;  // and the line circling it
-    s.beams.push_back(beam);
-    fx::ion_trail(from, to, s.seed++, &out.births);  // its vapour
+    trail_line(h.l, *kRail, drawn_root(s, e.at), e.end, s.seed++, out);
+    rail_light(s, drawn_root(s, e.at), e.end, t);
   } else {
     fx::rail_spiral(from, to, s.seed++, &out.births);  // the classic coil of specks
   }
-  // Where it struck a wall (the line run on a little past its end): a small glowing mark.
-  const float dx = e.end.x - e.at.x, dy = e.end.y - e.at.y, dz = e.end.z - e.at.z;
-  const float len = std::sqrt(dx * dx + dy * dy + dz * dz);
-  sh::Vec3f fn{};
-  ge::detail::SurfaceClass sc = ge::detail::SurfaceClass::unknown;
-  uint32_t texture = 0;
-  float light[3] = {-1, -1, -1}, st[2] = {0, 0};
-  if (h.map != nullptr && len > 1 &&
-      face_hit(*h.map, e.at,
-               {e.end.x + dx / len * 8, e.end.y + dy / len * 8, e.end.z + dz / len * 8}, &texture,
-               &fn, &sc, light, st)) {
-    double normal[3];
-    unit_engine(fn, normal);
-    glow_mark(s, to, normal, fx::kSlugMark, t);
-  }
+  // Where it struck a wall: the slug's hole, white-hot and cooling.
+  static const ge::render::StrikeRound* const kSlug = ge::render::strike_round("round.slug");
+  strike_map(h.l, s, e.at, e.end, *kSlug, t, out);
   return true;
 }
 
@@ -172,8 +178,10 @@ bool trail(const FxHit& h, FxState& s, double t, FxFrame& out) {
 
 void q2_blast_says(const FxState& /*s*/, const FxScene& l, int code, BlastSays& out) {
   // With our weapons its code says what it was (a grenade's burns less than a rocket's).
-  out.known = l.q2_arms;
-  if (out.known) out.of = fx::q2_blast_of(code);
+  // The BFG's is plasma whoever fired it.
+  const fx::BlastOf of = fx::q2_blast_of(code);
+  out.known = l.q2_arms || of == fx::BlastOf::plasma || of == fx::BlastOf::great_plasma;
+  if (out.known) out.of = of;
 }
 
 void q2_lights_say(const FxState& s, LightsSay& out) {

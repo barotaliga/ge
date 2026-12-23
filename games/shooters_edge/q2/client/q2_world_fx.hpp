@@ -22,8 +22,8 @@ namespace shooters_edge::client {
 // flying entity's effect-bit mark (`Q2Look::Missile`) and spinning lights at `to` (`moved`: it has
 // a stretch from `from`) at `t` s.
 void q2_named_fx(FxState& s, const Effect& e, const double p[3], bool dust, double t, FxFrame& out);
-bool q2_named_trail(FxState& s, const Effect& e, const double from[3], const double to[3], double t,
-                    FxFrame& out);
+bool q2_named_trail(const FxScene& l, FxState& s, const Effect& e, const double from[3],
+                    const double to[3], double t, FxFrame& out);
 // QUAKE II'S MODEL EFFECTS in the classic look (q2/client/q2_world_fx.cpp, q2_model_fx.hpp): the
 // pool's effects of kind `code` at `at` off a face along `way` (map units); a blast of kind `code`
 // (its specks unless `no_specks`, its ball or burst and its light; false: not one of Quake II's
@@ -59,7 +59,7 @@ bool q2_flight(FlightStage stage, const FxScene& l, FxState& s, const Missile& m
 bool q2_piece_trail(FxState& s, const Placed& m, const double from[3], const double to[3],
                     int& count, FxFrame& out);
 void q2_scene_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out);
-void q2_laser(FxState& s, const Effect& e, double t);
+void q2_laser(FxState& s, const Effect& e, double t, bool arc);
 // Ground Zero's: a tesla's bolt or a heat beam held by its source (false for any other effect),
 // and a point effect by our rules' name (q2_temp_fx.hpp's kQ2PackTes; false for any other).
 bool q2_held_line(FxState& s, const Effect& e, double t);
