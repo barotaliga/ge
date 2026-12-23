@@ -643,7 +643,8 @@ void take_message(ServerEnd<G>& end, int index, std::span<const uint8_t> message
     // has heard nothing since, and what it would acknowledge may be lost with the rest.
     if (head.message_acknowledged > slot.game_state_message ||
         (!slot.channel.sending_pieces && now_ms - slot.game_state_ms >= kGameStateAgainMs)) {
-      if (slot.game_state_level == end.server_id) slot.swaps_pieces = true;  // it was lost
+      // It was lost on a line without a pace: the next goes with its pieces spaced.
+      if (slot.game_state_level == end.server_id && unpaced(end, slot)) slot.swaps_pieces = true;
       send_game_state(end, index, now_ms);
     }
     return;

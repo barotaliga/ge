@@ -204,7 +204,7 @@ struct ServerSlot {
   int32_t game_state_message = -1;   // the message that carried its game state
   int32_t game_state_ms = 0;         // when that went out (spaced: its last piece so far)
   int32_t game_state_level = 0;      // the server id it was for
-  bool swaps_pieces = false;         // a game state was lost on the way: its pieces spaced since
+  bool swaps_pieces = false;         // not paced, and a game state was lost: the next is spaced
   int32_t next_snapshot_ms = 0;
   // The game's time in the last snapshot the game filled for it, and when that went out: a
   // snapshot with nothing in it (to a client let go) goes on from there, never back.
