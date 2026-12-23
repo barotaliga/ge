@@ -31,6 +31,7 @@
 // ge:test tests/render_sky_paint_test.cpp
 #pragma once
 
+#include <cstdint>
 #include <span>
 #include <string_view>
 
@@ -75,7 +76,7 @@ struct PaintSheet {
   double seed = 0;
 };
 
-enum class PaintLobeKind { none, light, smoke, gap };
+enum class PaintLobeKind : std::uint8_t { none, light, smoke, gap };
 
 struct PaintLobe {
   PaintLobeKind kind = PaintLobeKind::none;
@@ -89,7 +90,7 @@ struct PaintLobe {
 };
 
 // What may be built on the land, a bit each.
-enum PaintBuilding : unsigned {
+enum PaintBuilding : std::uint8_t {
   kDome = 1,       // a dome on a drum
   kBulbTower = 2,  // a tower with a bulb for a head
   kStacks = 4,     // a row of stacks on one foot
