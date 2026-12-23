@@ -1,7 +1,7 @@
 ---
 title: A ping read off a handshake is a span once the client asked twice
 scope: engine/server/join_ping.cpp
-concepts: ping-limit, handshake, challenge, retransmit, sv_join_maxping
+concepts: [ping-limit, handshake, challenge, retransmit, sv-join-maxping]
 date: 2026-12-23
 ---
 
