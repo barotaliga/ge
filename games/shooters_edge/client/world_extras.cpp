@@ -335,7 +335,7 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const 
     ba::relay_liquid_pace(d, x.water, x.world, x.pace);
   }
   // The liquids' own light, as bright against the rooms by day as by night.
-  const double gain = ba::own_light_gain(view);
+  const double gain = options.own_light > 0 ? options.own_light : ba::own_light_gain(view);
   if (gain != x.own_light) ba::relay_own_light(x.liquids, x.own_light, gain);
   x.own_light = gain;
   ba::relay_liquid_amounts(x.liquids, x.rows, options.lava_bright * gain, options.slime_fumes);

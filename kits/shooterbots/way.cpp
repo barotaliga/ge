@@ -200,6 +200,8 @@ void WaySearch::open(const WayLevel& level, int32_t n) {
   const WayPlace& p = place_of(n);
   const std::span<const WayLeg> legs = legs_of(n);
   const float breath = memory_.body().air_s * kBreathShare;
+  // A leg may end so far past a goal it touched on the way.
+  const float past = (memory_.body().half() + kWayCell) * 2 / memory_.body().run;
   for (size_t k = 0; k < legs.size(); k++) {
     const WayLeg& l = legs[k];
     if (l.harm >= health_) continue;
@@ -214,11 +216,13 @@ void WaySearch::open(const WayLevel& level, int32_t n) {
     }
     Seen& s = node(l.to + 1);
     if (cost >= s.cost) continue;
+    const float rest = left(to.at);
+    if (cost + rest - past > goal_.most_s) continue;
     s.cost = cost;
     s.under = under;
     s.from = n;
     s.leg = static_cast<int32_t>(k);
-    queue_.push(l.to + 1, static_cast<double>(cost) + left(to.at));
+    queue_.push(l.to + 1, static_cast<double>(cost) + rest);
   }
 }
 

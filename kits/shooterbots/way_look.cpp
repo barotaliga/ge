@@ -17,6 +17,7 @@ namespace {
 constexpr float kFlat = 4;      // a rise under this is no step
 constexpr float kOntoEdge = 4;  // how far over a narrow ledge he comes down
 constexpr float kInside = 2;    // how far past a gap's near face its sides are felt for
+constexpr float kAside = 0.3f;  // how much of a side's lean is to his left or right, at least
 constexpr float kStride = 1;  // what he travels in a tick at the least, when he comes to it slowly
 
 // The eight ways round, the four square ones first.
@@ -94,7 +95,9 @@ WayLook::Landing WayLook::across(Vec3f to, float lift, WayPose pose, float down)
   if (!l.met.free()) return l;
   const Vec3f there{to.x, to.y, over.z};
   const WayTouch floor = sweep(there, there - Vec3f{0, 0, lift + down}, pose);
-  if (floor.free() || floor.inside || floor.normal.z < 0.3f || floor.slick) return l;
+  // He slides down a steep side, but holds on to one with rungs: that is a ladder, not a floor.
+  const float least = floor.rungs ? body_.floor : 0.3f;
+  if (floor.free() || floor.inside || floor.normal.z < least || floor.slick) return l;
   l.ok = true;
   l.at = floor.at;
   l.normal = floor.normal;
@@ -204,7 +207,30 @@ bool WayLook::gap_at(Vec3f dir, float deep, float drop_to) {
   const float right = sweep(in, mad(in, -reach, side), WayPose::point).share * reach;
   const float room = left + right;
   if (room < body_.half() * 2 || room > body_.half() * 2 + kWayCell) return false;
-  const float aside = (left - right) * 0.5f;
+  return stand_aside(dir, (left - right) * 0.5f, drop_to);
+}
+
+// A step on lands him on a steep side: is there a strip of floor at its foot, too narrow for a
+// column's middle to lie on it? The spot before it, then.
+void WayLook::strip(Vec3f dir, const Landing& l) {
+  const Vec3f side{-dir.y, dir.x, 0};
+  const float lean = dot(l.normal, side);
+  if (std::fabs(lean) < kAside) return;
+  // Down the side to its foot, and level from there to the foot of the other one.
+  const Vec3f out = side * (lean > 0 ? 1.f : -1.f);
+  const Vec3f down = out - Vec3f{0, 0, std::fabs(lean) / l.normal.z};
+  const Vec3f off = l.at + Vec3f{0, 0, 0.5f};  // clear of it, so that it does not stop him itself
+  const WayTouch foot = sweep(off, mad(off, kWayCell, down), WayPose::stand);
+  if (foot.free() || foot.inside || foot.normal.z < body_.floor) return;
+  const WayTouch other = sweep(foot.at, mad(foot.at, kWayCell, out), WayPose::stand);
+  if (other.free() || other.inside) return;
+  stand_aside(dir, dot((foot.at + other.at) * 0.5f - p_.at, side), 0);
+}
+
+// He stands `aside` of where he is, for what lies on along `dir` from there. False: he can not, or
+// it leads nowhere.
+bool WayLook::stand_aside(Vec3f dir, float aside, float drop_to) {
+  const Vec3f side{-dir.y, dir.x, 0};
   if (std::fabs(aside) <= kWaySame * 0.5f || std::fabs(aside) > kWayCell) return false;
   const Vec3f spot = mad(p_.at, aside, side);
   const float lift = std::max(0.f, raised_[0]);
@@ -262,19 +288,35 @@ void WayLook::on_foot(int way) {
   const Vec3f on = mad(p_.at, kWayCell, dir);
   const bool off_line =
       std::fabs(on.x - middle.x) > kWaySame || std::fabs(on.y - middle.y) > kWaySame;
-  Landing l;
-  l.met.share = 0;
   Vec3f to = middle;
-  for (int line = 0; line < (off_line && way < 4 ? 2 : 1) && !l.met.free(); line++) {
-    to = line == 0 ? middle : Vec3f{on.x, on.y, 0};
+  const auto step_to = [&](Vec3f there) {
+    Landing near;
+    near.met.share = 0;
     for (const WayPose pose : {WayPose::stand, WayPose::low}) {
       if (pose == WayPose::low && !body_.stoops()) break;
       if (pose == WayPose::stand && p_.is(kWayLow)) continue;
-      l = across(to, pose == WayPose::stand ? raised_[0] : body_.step, pose, body_.deepest);
-      if (!l.met.free()) l = across(to, 0, pose, body_.deepest);
-      if (l.met.free()) break;
+      near = across(there, pose == WayPose::stand ? raised_[0] : body_.step, pose, body_.deepest);
+      if (!near.met.free()) near = across(there, 0, pose, body_.deepest);
+      if (near.met.free()) break;
+    }
+    return near;
+  };
+  Landing l = step_to(middle);
+  // Up onto a steep side: beside it there may be a strip of floor, on along his own line.
+  const auto steep_up = [&](const Landing& on_it) {
+    return on_it.met.free() && on_it.ok && on_it.normal.z < body_.floor && on_it.at.z > p_.at.z - 1;
+  };
+  bool aside = way < 4 && !p_.is(kWayLow | kWaySteep) && steep_up(l);
+  if (off_line && way < 4 && (aside || !l.met.free())) {
+    const Vec3f along{on.x, on.y, 0};
+    const Landing straight = step_to(along);
+    if (!aside || (straight.met.free() && straight.ok && straight.normal.z >= body_.floor)) {
+      l = straight;
+      to = along;
+      aside = false;
     }
   }
+  if (aside) strip(dir, l);
 
   Ladder ladder;
   const bool shut = !l.met.free();

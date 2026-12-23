@@ -1001,14 +1001,6 @@ Considered and not taken: reading the depth buffer at the lamp instead of drawin
 the CPU nothing, but it needs a readback (a frame or more late, so a lamp met round a corner glows
 late) and it sees the held weapon, smoke cards and glass as walls.
 
-**In the classic games** (`games/shooters_edge/client/lamp_glows.hpp`): behind `r_lamp_glows`, off by
-default at every `r_quality` and held off in classic mode. A game whose players should have it
-registers it (`add_lamp_glows_cvar`) and names its lamps in its profile (`GlowLamps`). Quake: torches, flames, globes and lit panels. Quake II: lit panels. Quake III Arena: flames,
-lit panels with a light entity in front, and the flares its maps' compiler set. A light with nothing
-to see at it never glows. A panel's glow sits on its glowing texels, found once a map: a lamp each,
-a row along a tube, in the lamp's own hue. The map's solids, its doors where they stand and the
-figures drawn hide one; glass does not. A teleporter's view has none.
-
 `tests/render_glows_test.cpp` holds the laws; the `gpu-glows` lab draws a night street with its
 lamps seen, behind a wall, behind a figure, faded as it walks past, through a scope and from a
 searchlight.
@@ -2445,7 +2437,15 @@ which guess fits it better, staying still or moving as the world behind it does,
 text and the crosshair keep their place over a moving wall, and no piece of them is carried along.
 It is only as good as the motion target: a
 material that writes zero motion turns the made frame into a blend of the two. A software adapter
-is refused, and a frame is made only where it pays (`frame_gen_pays`).
+is refused.
+
+A frame is made only where it pays, which `loop::MadeFrames` (`loop/made_frames.hpp`) decides from
+the rates the player gets: the shown rate must pass the game's own by a quarter, and the display's
+refresh bounds it, so a game that draws 100 frames a second alone at 120 Hz is left alone. It
+reads the rate alone over whole seconds, past the slow frames that follow a change, counts what was
+shown once it makes frames, stops where that falls short, and waits longer before each new try.
+`take_line` is its log line (shown, drawn and made a second, the display's refresh, the rate
+alone); `always` makes them wherever they can be shown, for pictures and for comparing makers.
 
 **DLSS on NVIDIA GPUs** (M105k, `render/vendor_upscale.hpp`) takes the same place, the same way,
 on the Vulkan side device: the colour copied into a shared RGBA16F image, the depth (reversed-z,

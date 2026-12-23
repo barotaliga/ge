@@ -34,6 +34,8 @@ constexpr double kLatitude = 46;
 // the exposure's own adaptation floor, 14 lx on white), so the rooms and the lava keep the day's
 // look and the sky through the sky faces reads as the dark it is.
 constexpr double kRoomCd = 5;
+// How far a low sun's side of the sky outshines the light on level ground (frame.wgsl's own).
+constexpr double kBrightSide = 3.2;
 // The night sky as seen through the sky faces lifted toward this share of that wall's light (the
 // moonlit cloud's white against the halls'), as a photograph of a lit hall under the night shows
 // its window; never lifted past kMostSeen. A sky type's own glow (a nebula's) is not lifted
@@ -110,6 +112,8 @@ const char* one_of(const char* const* names, int n, double u) {
   return names[std::min(n - 1, static_cast<int>(u * n))];
 }
 
+}  // namespace
+
 std::string stack_words(const SkyPick& p) {
   std::string s;
   for (int i = 0; i < p.layer_count; ++i) {
@@ -120,6 +124,8 @@ std::string stack_words(const SkyPick& p) {
   }
   return s.empty() ? "a clear sky" : s;
 }
+
+namespace {
 
 // THE DAY'S STACK: a low layer of heaps, rolls or towering heaps over a share of the sky the
 // texture's own cloud sets (a third of it at the most), sometimes scud racing under it, and most
@@ -287,7 +293,23 @@ bool with_type(SkyPick& pick, std::string_view name) {
   return true;
 }
 
+void night_light(SkyPick& p) {
+  p.sky_light = 1;
+  p.adapt_cd = kRoomCd;
+  // The light the night sky gives a level face: the twilight's, the moon's through the air and
+  // the dark sky's own.
+  const double moon =
+      p.moon_elevation > 0
+          ? render::moonlight_on_ground(
+                render::moon_lux(render::phase_angle(p.moon_lit), render::kMoonMeanKm),
+                p.moon_elevation * kDeg)
+          : 0;
+  const double lux = render::twilight_lux(p.sun_elevation * kDeg) + moon + render::kDarkSkyLux;
+  p.sky_seen = std::clamp(kSkyShare * kRoomCd * kPi / lux, kLeastSeen, kMostSeen);
+}
+
 void night_over(SkyPick& p, std::string_view map) {
+  p.white_cd = 0;
   p.night = true;
   p.seed = seed_of(map);
   p.wind = 8 + 6 * hash01(p.seed, 7);
@@ -313,15 +335,7 @@ void night_over(SkyPick& p, std::string_view map) {
   if (p.why.size() >= day.size() && p.why.compare(p.why.size() - day.size(), day.size(), day) == 0)
     p.why.resize(p.why.size() - day.size());
   deal_night(p);
-  p.sky_light = 1;
-  p.adapt_cd = kRoomCd;
-  // The light the night sky gives a level face: the twilight's, the moon's through the air and
-  // the dark sky's own.
-  const double moon = render::moonlight_on_ground(
-      render::moon_lux(render::phase_angle(p.moon_lit), render::kMoonMeanKm),
-      p.moon_elevation * kDeg);
-  const double lux = render::twilight_lux(p.sun_elevation * kDeg) + moon + render::kDarkSkyLux;
-  p.sky_seen = std::clamp(kSkyShare * kRoomCd * kPi / lux, kLeastSeen, kMostSeen);
+  night_light(p);
   p.why += "; " + std::string(evening ? "an evening" : "a night") + ", the sun " +
            core::num::to_fixed(-p.sun_elevation, 0) + " degrees down, the moon " +
            core::num::to_fixed(p.moon_elevation, 0) + " up at a heading of " +
@@ -331,6 +345,7 @@ void night_over(SkyPick& p, std::string_view map) {
 }
 
 void at_hour(SkyPick& p, const SkyPick& night, double hour) {
+  p.white_cd = 0;
   constexpr double kDeclination = 15;  // a summer's day: the sun this far north of the equator
   const core::SunPlace sun = core::sun_at(hour, kLatitude, kDeclination);
   const double elevation = sun.elevation / kDeg, azimuth = sun.azimuth / kDeg;
@@ -349,9 +364,16 @@ void at_hour(SkyPick& p, const SkyPick& night, double hour) {
 }
 
 bool sun_at_maps(SkyPick& p, double map_degrees, double elevation) {
-  if (p.night || !(elevation > 0)) return false;
+  if (!(elevation > 0) || (p.night && p.mood.empty())) return false;
   // A world heading turns from +z (the map's +y) toward +x; the map's bearing the other way.
   const double heading = std::fmod(90.0 - map_degrees, 360.0);
+  if (!p.mood.empty()) {
+    const bool by_moon = p.night && p.moon_elevation > 0;
+    const double turn = heading - (by_moon ? p.moon_azimuth : p.sun_azimuth);
+    p.sun_azimuth += turn;
+    p.moon_azimuth += turn;
+    return true;
+  }
   p.sun_azimuth = heading < 0 ? heading + 360.0 : heading;
   p.sun_elevation = std::min(elevation, 90.0);
   return true;
@@ -386,14 +408,45 @@ double own_light_gain(const render::FrameView& view) {
   if (view.adapt_cd > 0) return 1;  // the eye is on the rooms
   const double up = view.sun_elevation;
   double lux = render::twilight_lux(std::min(up, -1e-6));
+  double sky = lux;
   if (up > 0) {
     // A clear day's level face: the sun through the air's mass, and a sky a fifth of it over the
     // horizon's own light.
     const double s = std::sin(up);
     const double air = 1 / (s + 0.50572 * std::pow(up / kDeg + 6.07995, -1.6364));
-    lux += 1.2 * render::kSunLux * view.weather.sun_pass * s * std::pow(0.8, air);
+    const double sun = render::kSunLux * view.weather.sun_pass * s * std::pow(0.8, air);
+    lux += 1.2 * sun;
+    sky += 0.2 * sun;
   }
+  // A low sun's side of the sky outshines the ground, and the picture is keyed to it then
+  // (render/wgsl/frame.wgsl's white_luminance), down to the end of twilight.
+  const double fade = std::clamp((std::sin(up) + 0.22) / 0.21, 0.0, 1.0);
+  const double side = kBrightSide * sky * fade * fade * (3 - 2 * fade);
+  lux = std::pow(std::pow(lux, 4) + std::pow(side, 4), 0.25);
   return std::max(1.0, lux / (kPi * kRoomCd));
+}
+
+double own_light_gain(const SkyPick& pick, const render::FrameView& view) {
+  return pick.white_cd > 0 ? std::max(1.0, pick.white_cd / kRoomCd) : own_light_gain(view);
+}
+
+double white_of(const render::FrameUniforms& u, const render::SkyLightReading& r) {
+  const auto luma = [](const double c[3]) { return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const double pre = u.world[1], cover = u.weather[1];
+  const double key = luma(u.moon_light[3] > 0.5F ? r.moon_at_eye : r.sun_at_eye) * u.sun[3] *
+                     std::max(double(u.sun[1]), 0.0);
+  const double sky = luma(r.irradiance_up) * u.night_sun[3] + luma(r.moon_up) * u.moon[3];
+  const double deck = (u.deck[0] * 0.2126 + u.deck[1] * 0.7152 + u.deck[2] * 0.0722) * (key + sky) *
+                      (1 + 0.8 * (std::lerp(double(u.deck[3]), 1.0, double(u.weather[3])) - 1));
+  const double level = (key * u.weather[0] + std::lerp(sky, deck, cover) +
+                        u.night[1] * (1 - 0.7 * cover) + u.world[2] * u.weather[0]) /
+                       kPi;
+  const double up = std::clamp((u.night_sun[1] + 0.22) / 0.21, 0.0, 1.0);
+  const double side = kBrightSide * (1 - cover) *
+                      (luma(r.irradiance_up) * u.night_sun[3] * up * up * (3 - 2 * up) +
+                       0.5 * luma(r.moon_up) * u.moon[3]);
+  const double white = std::pow(std::pow(level, 4) + std::pow(side, 4), 0.25) + u.time[2];
+  return std::max(white, double(u.time[3])) * render::kSunLux / pre;
 }
 
 const render::FarLandKind* far_land_for(const SkyPick& pick, std::string_view map,
