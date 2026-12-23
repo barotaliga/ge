@@ -998,7 +998,8 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
                         ? strong < std::fmin(below + (kStrongAgain - kRetreatBelow), 100.f)
                         : strong < below;
   const int32_t run_for = c ? sb::heal_run(f, s, strong, self.origin, t) : (f.heal_item = -1);
-  const int32_t heal_at = run_for >= 0 || !c || !weak
+  // (A campaign's run is that one alone: turning for an item farther off was half his retreats.)
+  const int32_t heal_at = run_for >= 0 || !c || !weak || f.range_fall
                               ? run_for
                               : best_item(f, s, st, self.origin, t, true, &enemy, nullptr);
   call_for_help(f, st, self.origin, weak, t);

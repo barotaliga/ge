@@ -461,6 +461,9 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
         }
       }
   // A pool's floor and the water it stands in (the cell it is in, else the one above it).
+  // One too shallow to swim in is joined to none: it is the edge of any deep water beside it, as
+  // dry floor is (e1m3's shaft down to the ring, its mouth in a knee-deep pool: in, and never out).
+  std::vector<uint8_t> afloat(floors, 0);
   for (size_t a = 0; a < floors && a < wet_floor.size(); a++) {
     if (!wet_floor[a]) continue;
     const Vec3f o = g.nodes[a].origin;
@@ -471,6 +474,7 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
     extra.push_back({static_cast<int32_t>(a), w, NavKind::swim, set.floor_s});
     extra.push_back({w, static_cast<int32_t>(a), NavKind::swim, set.floor_s});
     out.floor_links += 2;
+    afloat[a] = 1;
   }
   // A dry node over water further down than a climb out: off its edge and down into it (the
   // water's top cell within `fall_across`, the fall proven by the move). One a node, the nearest.
@@ -517,7 +521,7 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
   };
   std::vector<Near> near;
   for (size_t a = 0; a < floors; a++) {
-    if (a < wet_floor.size() && wet_floor[a]) continue;
+    if (afloat[a]) continue;
     const Vec3f o = g.nodes[a].origin;
     const auto ci = static_cast<int32_t>(std::floor((o.x - g.lo.x) / cell));
     const auto cj = static_cast<int32_t>(std::floor((o.y - g.lo.y) / cell));
