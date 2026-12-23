@@ -175,6 +175,11 @@ void channel_set_rate(Channel& c, int bytes_per_second, int dupe) {
   c.copies = 1 + (dupe < 0 ? 0 : dupe > 3 ? 3 : dupe);
 }
 
+void channel_spend(Channel& c, size_t bytes, double now) {
+  if (c.clear_time < now) c.clear_time = now;
+  c.clear_time += static_cast<double>(bytes) * c.rate_s_per_byte;
+}
+
 bool channel_reliable(Channel& c, const uint8_t* data, size_t size) {
   if (size == 0) return true;
   if (c.fragments) {

@@ -442,21 +442,26 @@ void write_caps(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r, co
                               packed.data(), size_t(kGoreCapVerts) * 16);
 }
 
-void gore_figures(const Ragdolls& r, bool (*near)(const void* ctx, const double at[3]),
-                  const void* ctx, std::vector<FigureBox>& out) {
+bool piece_box(const Ragdoll& b, FigureBox& out) {
   constexpr int kPieceEntity = -3000000;  // no entity's number, a piece each under it
   thread_local std::vector<float> points;
+  points.clear();
+  for (int32_t k = 0; k < b.body.points; ++k) {
+    const Vec3& p = b.body.at[size_t(k)];
+    points.insert(points.end(), {float(p.x), float(p.y), float(p.z)});
+  }
+  out.entity = kPieceEntity - int(b.piece % 1000000);
+  return measure_figure(points, out);
+}
+
+void gore_figures(const Ragdolls& r, bool (*near)(const void* ctx, const double at[3]),
+                  const void* ctx, std::vector<FigureBox>& out) {
   for (const Ragdoll& b : r.bodies) {
     if (!b.gore || b.piece == 0 || b.body.points <= 0) continue;
     const double first[3] = {b.body.at[0].x, b.body.at[0].y, b.body.at[0].z};
     if (!near(ctx, first)) continue;
-    points.clear();
-    for (int32_t k = 0; k < b.body.points; ++k) {
-      const Vec3& p = b.body.at[size_t(k)];
-      points.insert(points.end(), {float(p.x), float(p.y), float(p.z)});
-    }
-    FigureBox box{.entity = kPieceEntity - int(b.piece % 1000000)};
-    if (measure_figure(points, box)) out.push_back(box);
+    FigureBox box;
+    if (piece_box(b, box)) out.push_back(box);
   }
 }
 

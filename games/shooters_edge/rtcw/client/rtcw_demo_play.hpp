@@ -78,6 +78,7 @@ struct RtcwPlayMap {
   ge::brush::app::SkyScene scene;
   ge::classic::RtcwNamedFog water;  // while the player's eyes are under, single player only
   std::vector<RtcwGroundBrush> grounds;
+  std::vector<ge::shooter::Vec3f> middles;  // of the map's own models, by their number
 };
 // The map last read. A playback takes it on with its next snapshot.
 void rtcw_play_map(std::shared_ptr<const RtcwPlayMap> map);

@@ -25,6 +25,7 @@
 #include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_bot_chat.hpp"
 #include "shooters_edge/q3/server/q3_brain.hpp"
+#include "shooters_edge/q3/server/q3_brain_tricks.hpp"
 #include "shooters_edge/q3/server/q3_mod_bots.hpp"
 
 namespace shooters_edge::server {
@@ -271,6 +272,7 @@ struct Q3Mind {
   int32_t neutral_flag = 0;
   // The holdable and the persistent power it had at its last thought (item numbers, 0: none).
   int32_t held_item = 0, worn_item = 0;
+  Q3MindTricks tricks;  // bot_walls, bot_grenades, bot_unstick
   gc::Q3PlayerState ps{};
   Q3Mood mood = Q3Mood::none;
   bool view_known = false;
@@ -367,6 +369,7 @@ struct Q3Brains {
   uint32_t traps_map = 0;  // the map start the trap floors were looked for at (0: not yet)
   std::vector<Q3TrapFloor> traps;
   std::array<std::vector<Q3Detour>, 2> detours;  // by side: spots on the way to its base
+  Q3SharedTricks tricks;                         // bot_walls, bot_grenades, bot_unstick
   uint32_t trap_shuts = 0;                       // times a trap floor's areas were shut
   std::array<std::pair<std::string, int32_t>, gc::kQ3MaxClients> likes{};
   std::array<std::unique_ptr<Q3Mind>, gc::kQ3MaxClients> minds;
@@ -446,6 +449,8 @@ bool q3_brain_open_for(Q3Brains& br, Q3Mind& m, int32_t blocker);
 // Looks along the route to `goal` (when the goal changed, else every six seconds) for a door
 // that has to be opened first; true when it set off to open one.
 bool q3_brain_foresee_doors(Q3Brains& br, Q3Mind& m, const Q3BotGoal& goal);
+// Where what opens the door `blocker` is gone to; false when nothing the bot can get to opens it.
+bool q3_brain_find_opening(Q3Brains& br, Q3Mind& m, int32_t blocker, Q3BotGoal& at);
 // Takes the top opener off the stack (it was opened or given up), its door's areas opened again.
 void q3_brain_drop_opener(Q3Brains& br, Q3Mind& m);
 void q3_brain_drop_openers(Q3Brains& br, Q3Mind& m);

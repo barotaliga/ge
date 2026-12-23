@@ -10,4 +10,4 @@ Quake II, but the player's cache held `emissive.png` files older than their own 
 a rerun had overwritten the colours and left the old glow, and the reader draws any glow it
 finds. Before reading shaders, compare a file's age with its neighbours' and run the stage into
 an empty cache (`classicenhance run <pack> --cache=<empty> --only=pack,textures
---upscaler=kernel`, seconds): what the code makes now against what the player has.
+--limit=20`, seconds): what the code makes now against what the player has.

@@ -12,6 +12,8 @@
 // - **A classic line's gear** (`classic_gear`): a team line with the first eight fields alone
 //   carries Quake's item bits; the best weapons' word, the armour's class and the powerups' letters
 //   are read off them.
+// - **The place line** (`place_line`): where the viewer stands, in words, while `hud_element place
+//   show` is 1.
 //
 // ge:summary Feeds the HUD's frag feed and team overlay: death lines, the roster, the team's rows
 // ge:keywords hud-overlays frag-feed team-overlay game_obituaries overlay_frame classic_gear

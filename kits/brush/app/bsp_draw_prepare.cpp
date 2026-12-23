@@ -685,6 +685,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
        o.from_above ? 1 : 0, lightmap_overlay(o) && d.caster_lights > 0 ? 1 : 0);
   set4(d.staged.classic, o.classic_light, o.classic_lift, std::clamp(o.anisotropy, 1, 16),
        o.crisp_sky ? 1 : 0);
+  set4(d.staged.after, o.motion_read ? 1 : 0, 0, 0, 0);
   const bool face_mips = soft && o.software_view[0] > 0 && o.software_view[1] > 0;
   set4(d.staged.soft, soft ? 1 : 0, std::max(o.software_step, 0), o.software_brightest ? 1 : 0,
        face_mips ? 1 : 0);

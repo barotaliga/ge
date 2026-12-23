@@ -294,6 +294,7 @@ struct MaterialDraw {
   CastShadows cast;
   wgpu::Sampler samplers[2][2];  // [clamped][through its levels]
   wgpu::BindGroupLayout frame_layout, pair_layout;
+  wgpu::Buffer noise;               // lattice_noise.hpp's tables
   wgpu::BindGroup frame_groups[3];  // in step with `frames`
   // The fog in areas of the frame played over (`material_fog_volume`), or a 1 x 1 x 1 stand-in
   // never read; and the sampler it is read with.

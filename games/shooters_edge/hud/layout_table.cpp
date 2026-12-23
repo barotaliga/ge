@@ -490,6 +490,17 @@ std::vector<Row> table() {
   e.id = "watching";
   e.help = "the watched player's name and frags, while watching (hud_element watching show 0: off)";
   put(watching, e, kAll);
+  // The place the viewer stands in (client/hud_overlays.hpp writes it), small and centred under the
+  // crosshair's middle third; off until asked for.
+  e = {.id = "place",
+       .kind = Kind::strip,
+       .anchor = Anchor::bottom,
+       .y = -0.2,  // clear of a watcher's two lines
+       .show = false,
+       .help = "the place you stand in, by the map's names (hud_element place show 1 turns it on)"};
+  e.unit = 2, e.snap = true, e.strip = strip(0, 0, 4);
+  e.strip.text_size = kOverlayType, e.strip.align = 1;
+  put(place, e, kAll);
   return t;
 }
 

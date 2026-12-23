@@ -65,6 +65,7 @@ struct PointScene {
 // What the player points at.
 struct Pointed {
   bool any = false;
+  std::string who;    // a player's name, whatever the words say; "" an item
   std::string thing;  // its words ("quaded enemy", "ra", a teammate's name)
   ge::shooter::Vec3f at;
   std::string item;  // an item's word setting ("tp_name_ra"); "" a player

@@ -42,7 +42,8 @@ std::optional<std::regex> pattern(Console& c, const Args& a) {
 bool hits(const std::regex& re, const std::string& name) { return std::regex_search(name, re); }
 
 void say(Console& c, const SetResult r, const std::string& name) {
-  const std::string why = set_result_text(r, name);
+  const Cvar* v = c.cvars().find(name);
+  const std::string why = v != nullptr ? set_result_text(r, *v) : set_result_text(r, name);
   if (!why.empty()) c.error(why, "");
 }
 
@@ -81,9 +82,11 @@ void register_pattern_commands(Console& con) {
       [](Console& c, const Args& a) {
         const auto re = pattern(c, a);
         if (!re) return;
-        for (Cvar* v : c.cvars().sorted())
-          if (hits(*re, v->name) && (v->flags & kReadOnly) == 0)
-            say(c, c.cvars().reset(*v, a.source), v->name);
+        for (Cvar* v : c.cvars().sorted()) {
+          if (!hits(*re, v->name) || (v->flags & kReadOnly) != 0) continue;
+          const SetResult r = c.cvars().reset(*v, a.source);
+          if (r != SetResult::locked) say(c, r, v->name);  // held: its default waits under it
+        }
       });
   con.set_command_related("cvar_reset_re", "reset resetall");
   con.add_command("toggle_re",

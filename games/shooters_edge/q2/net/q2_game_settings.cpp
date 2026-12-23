@@ -60,7 +60,10 @@ bool net_settings(const gs::ServerConfig& c, const std::string& base, Q2NetConfi
   int lan_rate = 0;
   if (!endpoint_number(c, "sv_maxrate", 1000000, cfg.max_rate, error) ||
       !endpoint_number(c, "sv_minrate", 100000, cfg.min_rate, error) ||
-      !endpoint_number(c, "sv_lanrate", 1, lan_rate, error))
+      !endpoint_number(c, "sv_lanrate", 1, lan_rate, error) ||
+      !endpoint_number(c, "sv_download_maxrate", 1000000, cfg.download_max_rate, error) ||
+      !endpoint_number(c, "sv_join_minping", 10000, cfg.join_ping.min, error) ||
+      !endpoint_number(c, "sv_join_maxping", 10000, cfg.join_ping.max, error))
     return false;
   int zombie = 2, locked = 0;
   if (!endpoint_number(c, "sv_zombietime", 60, zombie, error) ||

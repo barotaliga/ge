@@ -8,6 +8,7 @@
 #include "shooters_edge/q2/client/q2_cvars.hpp"
 #include "shooters_edge/classic/lamp_glows_cvar.hpp"
 
+#include "shooters_edge/client/aimed_player.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/q2/client/q2_cvars_internal.hpp"
 #include "shooters_edge/q2/client/q2_net_cvars.hpp"
@@ -595,6 +596,7 @@ void add_q2_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   add_q2_session_cvars(c.cvars(), v.session);
   if (b.lamp_glows != nullptr) ge::classic::add_lamp_glows_cvar(c.cvars(), *b.lamp_glows);
   add_q2(c, v, b);
+  if (b.team_chat != nullptr) add_aimed_words(c, *b.team_chat, b.console_view);
 }
 
 }  // namespace shooters_edge::client

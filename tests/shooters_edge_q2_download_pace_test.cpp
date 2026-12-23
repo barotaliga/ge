@@ -154,7 +154,7 @@ TEST(one_piece_is_owed_at_a_time_and_the_rate_spaces_them) {
   c.address = gn::sim_address(1, 27901);
   cp::channel_setup(c.ch, false, 100, 0);
   c.msglen = 1390;
-  c.rate = 15000;
+  c.userinfo = "\\rate\\15000";
   CHECK(cn::q2_start_download(s, c, "players/male/red.pcx", 0).empty());
   // The first piece goes at once, filling the packet: 1386 bytes after its 4.
   CHECK(cn::q2_download_piece(s, c));
@@ -195,4 +195,37 @@ TEST(a_resume_at_the_very_end_is_one_empty_piece_at_100) {
   CHECK(c.ch.pending[0].data[0] == 16 && c.ch.pending[0].data[1] == 0 &&
         c.ch.pending[0].data[3] == 100);
   CHECK(!c.downloading && c.downloads == 1);
+}
+
+// sv_download_maxrate: a file goes down at no more bytes a second than it says, and the client is
+// sent its own rate again once the file is there.
+TEST(a_file_goes_down_at_no_more_than_sv_download_maxrate) {
+  const std::vector<uint8_t> red = skin(30000);
+  double took[2] = {};
+  for (const int capped : {0, 1}) {
+    cn::Q2NetConfig cfg = serving(red);
+    cfg.download_max_rate = capped ? 5000 : 0;
+    auto r = rig(cfg);
+    cn::Q2ClientEnd& c = join(*r, fetcher());
+    double began = 0, ended = 0;
+    for (int i = 0; i < 1200 && c.stage != cn::ClientStage::active; i++) {
+      run(*r, 1);
+      const double now = static_cast<double>(r->now) / 1e6;
+      const cn::Q2NetClient& held = r->server.clients[0];
+      if (began == 0 && held.downloading) {
+        began = now;
+        CHECK_MSG(held.rate == (capped ? 5000 : 15000), std::to_string(held.rate));
+      }
+      if (ended == 0 && c.downloaded.count("players/male/red.pcx") == 1) ended = now;
+    }
+    CHECK_MSG(c.stage == cn::ClientStage::active && began > 0 && ended > began, c.refused);
+    CHECK(c.downloaded["players/male/red.pcx"] == red);
+    CHECK_MSG(r->server.clients[0].rate == 15000, std::to_string(r->server.clients[0].rate));
+    took[capped] = ended - began;
+  }
+  const std::string at = std::to_string(took[0]) + " s, capped " + std::to_string(took[1]) + " s";
+  // The first piece goes at once, so the pauses are one short of the pieces.
+  CHECK_MSG(took[1] >= 0.95 * (30000 - 1386) / 5000, at);
+  CHECK_MSG(took[1] < 2.0 * 30000 / 5000, at);
+  CHECK_MSG(took[0] < took[1] / 2, at);
 }

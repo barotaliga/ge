@@ -33,13 +33,6 @@
 
 namespace ge::brush::app {
 
-// A moving brush model's light: worked out again when it has moved, carried over the frames.
-struct MoverLight {
-  relight::BodyLight now, shown;
-  double at[3] = {0, 0, 0};  // where its middle stood when `now` was worked out
-  bool made = false;
-};
-
 struct BspShare;  // bsp_views.hpp
 
 struct BspLiving {
@@ -59,7 +52,7 @@ struct BspLiving {
   std::vector<float> levels;                 // the lamps', this frame
   std::vector<float> glows;                  // and the glowing pieces' (level_lava_glows); empty: 1
   std::vector<int32_t> glow_bodies;          // the liquid slot each piece is of (-1: none)
-  std::vector<MoverLight> movers;            // one a brush model
+  std::vector<relight::BodyLight> movers;    // the seated brush models' lights of the moment
   std::vector<std::array<double, 6>> boxes;  // each brush model's middle and half size, at rest
   std::vector<render::RelightFigure> figures;  // this frame's: the brush models, then the rest
   double last_s = -1;                          // the last frame's clock

@@ -56,7 +56,6 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
-#include "shooters_edge/classic/enhance/upscalers.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
 #include "shooters_edge/classic/own_items.hpp"
@@ -83,27 +82,20 @@ using namespace detail::world_draw;
 
 namespace {
 
-// Where the enhanced textures are read from: the pack's cache folder, and the folder in it the
-// upscaler of r_upscaler fills (enhance/upscalers.hpp).
-struct TexturesRead {
-  std::filesystem::path cache;
-  std::string_view drawn_by;
-};
-
-// The pack's textures as classic-enhance left them in its cache (`user` a TexturesRead):
+// The pack's textures as classic-enhance left them in its cache (`user` its folder's path):
 // upscaled, with their glow; the map's own where the cache has none.
 bool from_cache(void* user, std::string_view name, uint32_t w, uint32_t h,
                 std::span<const uint8_t> /*indexed*/, std::span<const uint8_t> /*palette*/,
                 std::vector<uint8_t>* rgba) {
-  const auto& from = *static_cast<const TexturesRead*>(user);
-  return ge::classic::cached_texture(from.cache, name, w, h, rgba, from.drawn_by);
+  const auto& from = *static_cast<const std::filesystem::path*>(user);
+  return ge::classic::cached_texture(from, name, w, h, rgba);
 }
 
 // Their relief (normal, height, roughness) beside them, for the modern look to light them by.
 bool surface_from_cache(void* user, std::string_view name, uint32_t w, uint32_t h,
                         std::vector<uint8_t>* rgba) {
-  const auto& from = *static_cast<const TexturesRead*>(user);
-  return ge::classic::cached_surface(from.cache, name, w, h, rgba, from.drawn_by);
+  const auto& from = *static_cast<const std::filesystem::path*>(user);
+  return ge::classic::cached_surface(from, name, w, h, rgba);
 }
 
 // THE SKY THE MAP STANDS UNDER in the modern look (brush/app/sky_moods.hpp): the mood `word`
@@ -317,7 +309,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   // The enhanced cache, when this pack's were enhanced (the in-game menu's ENHANCE): keyed by the
   // packs' bytes, looked up once for the textures, the rebake and the skins.
   const bool any = picture.ce.textures || picture.ce.rebake || picture.ce.models;
-  const std::filesystem::path cache = any ? content_cache(files) : std::filesystem::path{};
+  std::filesystem::path cache = any ? content_cache(files) : std::filesystem::path{};
   // The map's light rebaked into the cache too (r_rebake: its lightmaps stage; the modern look adds
   // its bounce under the live lights), on a thread of its own: taken once the map is read.
   const bool modern = look::look_of(picture) != look::Look::classic;
@@ -361,21 +353,14 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   r->models = start_models(files, model_palette, load, game);
   r->models_cache = load.cache;
   r->listed = models.names.size();
-  // r_textures_upscale: the enhanced textures, as r_upscaler's upscaler drew them.
-  const ge::classic::UpscalerRow& upscaler = ge::classic::upscaler_row(picture.ce.upscaler);
-  TexturesRead textures_read{cache, upscaler.folder};
+  // r_textures_upscale: the enhanced textures.
   ba::TextureSource source;
   if (picture.ce.textures && !cache.empty()) {
     source.replace = from_cache;
     source.surface = surface_from_cache;
-    source.user = &textures_read;
+    source.user = &cache;
     ge::core::output::status("shooters_edge: the enhanced textures from " +
-                             (cache / upscaler.folder).string());
-    if (ge::classic::draws_apart(upscaler) &&
-        ge::classic::recorded_key(cache, std::string(upscaler.folder)).empty())
-      ge::core::output::status(
-          "shooters_edge: r_upscaler " + std::to_string(upscaler.value) +
-          ": its textures are not all made yet; the others are drawn. next: type enhance");
+                             (cache / "textures").string());
   }
   // The map's textures as the game's adapter reads them.
   part.begin(read_zone(1));
