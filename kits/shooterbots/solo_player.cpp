@@ -1,0 +1,537 @@
+// The solo player's step and his legs (solo_player.hpp).
+//
+// ge:summary The solo player's turn: the plan's step, the way to what he is after, doors, lifts
+// ge:keywords solo player turn step way walk press door lift wait held-up view keys
+// ge:skill shooterbots bots
+// ge:test tests/shooterbots_solo_player_test.cpp
+#include "shooterbots/solo_player.hpp"
+#include "core/libm/libm.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+#include "shooterbots/solo_sense.hpp"
+
+namespace ge::shooterbots {
+
+namespace {
+
+constexpr float kMidLift = 12;  // units off the middle of a floor that carries him
+constexpr float kAgainst =
+    16;  // so near a solid thing and he walks on till he is against it, units
+constexpr float kShootsFrom = 1100;  // the furthest he shoots at a thing from
+constexpr float kFightsFrom = 640;   // and goes up to a foe that hides
+constexpr float kPressed = 1.4f;     // s, his body against it with nothing to show for it
+constexpr float kWaysAgain = 0.3f, kWaysAgainMost = 8;  // s, between two looks for a way
+constexpr float kGoalMoved = 72;  // a goal that has gone so far wants another way, units
+constexpr float kBreaksAt = 320;  // what stands in his way is shot from here on
+
+}  // namespace
+
+void SoloPlayer::begin(const SoloPlan* plan, size_t step) {
+  *this = SoloPlayer(habits_);
+  plan_ = plan;
+  step_ = step;
+}
+
+void SoloPlayer::begin_again(double now, float seconds, uint32_t turn) {
+  wait_until_ = now + seconds;
+  salt_ = turn;
+  legs_.stale = true;
+}
+
+void SoloPlayer::next_step(double now) {
+  step_++;
+  at_.began = now;
+  at_.arrived = -1;
+  at_.thing = kSoloNobody;
+  at_.seen = at_.ready = at_.rode = false;
+  aims_.clear();
+  legs_.stale = true;
+  legs_.again = 0;
+  shut_since_ = -1;
+}
+
+void SoloPlayer::settle_steps(const SoloView& v) {
+  while (doing() != nullptr && step_done(v)) next_step(v.now);
+}
+
+// The thing the step is about: the one he is at already while it is still there, else the best of
+// those that go by its name: awake before asleep, near its spot (or near him) before far.
+const SoloThing* SoloPlayer::step_thing(const SoloView& v) {
+  const SoloStep& s = *doing();
+  const auto fits = [&](const SoloThing& t) {
+    if (s.what == SoloDo::leave && t.kind != SoloKind::exit) return false;
+    return (s.what == SoloDo::leave && s.who.empty()) || s.means(t);
+  };
+  const SoloThing* now = v.find(at_.thing);
+  if (now != nullptr && now->here() && fits(*now)) return now;
+  const Vec3f about = s.has_spot && s.what != SoloDo::ride ? s.spot : v.me.at;
+  const SoloThing* best = nullptr;
+  float nearest = 0;
+  for (const SoloThing& t : v.things) {
+    if (t.state == SoloState::gone || !fits(t)) continue;
+    // One he has made nothing of (a way out behind a wall) comes after the others.
+    const bool idle =
+        s.what == SoloDo::work && t.work == SoloWork::none;  // the door, not its switch
+    const float far = length(t.middle() - about) + (t.here() ? 0.f : 1e6f) + (idle ? 1e7f : 0.f) +
+                      (noted(tried_, t.id, v.now) ? 1e5f : 0.f);
+    if (best != nullptr && far >= nearest) continue;
+    best = &t;
+    nearest = far;
+  }
+  at_.thing = best != nullptr ? best->id : kSoloNobody;
+  return best;
+}
+
+bool SoloPlayer::step_done(const SoloView& v) {
+  const SoloStep& s = *doing();
+  const SoloSelf& me = v.me;
+  if (s.what == SoloDo::mood) {
+    mood_ = s.mood;
+    return true;
+  }
+  if (s.what == SoloDo::leave) return false;
+  if (s.what == SoloDo::stand) {
+    const Vec3f off = s.spot - me.at;
+    const bool there = length(Vec3f{off.x, off.y, 0}) < 28 && std::fabs(off.z) < 40;
+    if (!there) at_.arrived = -1;
+    if (there && at_.arrived < 0) at_.arrived = v.now;
+    return there && v.now - at_.arrived >= static_cast<double>(s.stay);
+  }
+  if (s.what == SoloDo::clear && s.who.empty())
+    return std::ranges::none_of(v.things, [](const SoloThing& t) {
+      return t.kind == SoloKind::foe && t.here() && t.health > 0;
+    });
+  const int32_t was = at_.thing;
+  const SoloThing* t = step_thing(v);
+  if (t != nullptr && s.what == SoloDo::ride) {
+    at_.rode = at_.rode || me.on == t->id;
+    const Vec3f off = s.spot - me.at;
+    return at_.rode && length(Vec3f{off.x, off.y, 0}) < 160 && std::fabs(off.z) < 12;
+  }
+  if (t != nullptr && s.what == SoloDo::slay) {
+    at_.seen = true;
+    return t->health <= 0;
+  }
+  if (t != nullptr && s.what == SoloDo::clear)
+    return t->state == SoloState::done || t->state == SoloState::going;
+  if (t == nullptr) return at_.seen;
+  // Gone as he stepped in: that was his touch, even if the name now finds its neighbour.
+  if (at_.seen && was != kSoloNobody && was != t->id && v.find(was) == nullptr) return true;
+  at_.seen = true;
+  if (t->state == SoloState::done) return true;
+  if (s.what == SoloDo::touch && t->here() && t->kind != SoloKind::door &&
+      solo_touches(v, t->lo, t->hi, 1))
+    return true;
+  if (t->state == SoloState::ready) at_.ready = true;
+  // Only a start he was there to see counts as his.
+  return at_.ready && t->state == SoloState::going;
+}
+
+bool SoloPlayer::climbs() const {
+  if (!legs_.found || feet_.next() >= legs_.way.steps.size()) return false;
+  const WayGait g = legs_.way.steps[feet_.next()].gait;
+  return g == WayGait::climb || g == WayGait::descend || g == WayGait::leap;
+}
+
+WayGoal SoloPlayer::goal_of(const SoloView& v, const SoloAim& aim) const {
+  const SoloThing* t = v.find(aim.thing);
+  if (t == nullptr || aim.how == SoloAim::How::spot || aim.here)
+    return way_to_spot(aim.spot, aim.slack, 40);
+  Vec3f lo = t->lo, hi = t->hi;
+  const bool solid = t->kind == SoloKind::lever || t->kind == SoloKind::door ||
+                     t->kind == SoloKind::wall || t->kind == SoloKind::foe;
+  float grow = solid ? kAgainst : 0;
+  if (aim.how == SoloAim::How::hand) grow = habits_.hand_reach * 0.6f;
+  const bool strikes = aim.how == SoloAim::How::fight && best_gun(v, 400, t->blast_only) == nullptr;
+  if (aim.how == SoloAim::How::shot || (aim.how == SoloAim::How::fight && !strikes)) {
+    WayGoal g;
+    g.aim = WayAim::sight;
+    g.mark = t->mark;
+    g.furthest = aim.how == SoloAim::How::shot ? kShootsFrom : kFightsFrom;
+    return g;
+  }
+  Vec3f by{grow, grow, grow};
+  // A plate thinner than his places are apart: near it is enough, he walks on from there.
+  if (!solid)
+    for (int k = 0; k < 2; k++) by[k] = std::max(by[k], (kAgainst - (hi[k] - lo[k])) * 0.5f);
+  WayGoal g = way_to_box(lo - by, hi + by);
+  g.seen = aim.how == SoloAim::How::hand;
+  return g;
+}
+
+// A way to the aim looked for. `keep`: when there is none, the one he has stays his.
+bool SoloPlayer::ask(Now& now, const SoloAim& aim, float most_s, bool keep) {
+  const SoloView& v = now.v;
+  SoloGround& g = now.g;
+  WayGoal goal = goal_of(v, aim);
+  goal.most_s = most_s;
+  g.asked++;
+  const Way& way = g.search.find(v.way, v.me.at, goal, v.me.health);
+  if (!way.found && keep) return false;
+  legs_.found = way.found;
+  legs_.way = way;
+  legs_.goal = aim;
+  if (const SoloThing* t = v.find(aim.thing)) legs_.goal.spot = t->middle();
+  legs_.asked = v.now;
+  legs_.stale = false;
+  legs_.press = -1;
+  if (way.found) feet_.set(way, v.body);
+  return way.found;
+}
+
+void SoloPlayer::look_at(const SoloView& v, Vec3f at, float near) {
+  aim_angles(v.me.eye(), at, eyes_.yaw, eyes_.pitch);
+  eyes_.near = near;
+  eyes_.taken = true;
+}
+
+// At the end of his way: what is done there.
+void SoloPlayer::at_the_end(Now& now, const SoloAim& aim) {
+  const SoloView& v = now.v;
+  SoloKeys& keys = now.keys;
+  if (legs_.press < 0) legs_.press = v.now;
+  const double pressed = v.now - legs_.press;
+  const SoloThing* t = v.find(aim.thing);
+  if (t == nullptr || aim.how == SoloAim::How::spot) {
+    const Vec3f off = aim.spot - v.me.at;
+    const float far = length(Vec3f{off.x, off.y, 0});
+    float unused = 0;
+    if (far > 6) aim_angles({}, Vec3f{off.x, off.y, 0}, keys.yaw, unused);
+    keys.ahead = far > 6 ? std::min(far / 60, 0.5f) : 0;
+    if (far > aim.slack * 1.5f) legs_.stale = true;
+    return;
+  }
+  switch (aim.how) {
+    case SoloAim::How::body: {
+      // Against it, and at what lies over his head with a hop.
+      const Vec3f off = t->middle() - v.me.at;
+      float unused = 0;
+      if (off.x != 0 || off.y != 0) aim_angles({}, Vec3f{off.x, off.y, 0}, keys.yaw, unused);
+      keys.ahead = 1;
+      keys.jump = t->lo.z > v.me.at.z + v.body.maxs.z - 2 && v.me.ground;
+      break;
+    }
+    case SoloAim::How::hand:
+      look_at(v, t->mark, 5);
+      eyes_.uses = true;
+      break;
+    case SoloAim::How::shot:
+      look_at(v, t->mark, 2);
+      eyes_.fires = t->state == SoloState::ready;
+      if (const SoloGun* g = best_gun(v, length(t->mark - v.me.eye()), false))
+        keys.gun = g->row->number;
+      break;
+    default:
+      break;
+  }
+  if (pressed < static_cast<double>(kPressed) * (aim.how == SoloAim::How::shot ? 4 : 1)) return;
+  // Nothing came of it: another place to do it from, and after a few of those it is let be.
+  legs_.stale = true;
+  if (aims_.size() > 1 && aside_.thing == kSoloNobody && legs_.pressed++ >= 4) {
+    tried_.push_back({aim.thing, v.now + 60});
+    aims_.resize(1);
+    legs_.pressed = 0;
+  }
+}
+
+// On a floor that is under way he stands.
+bool SoloPlayer::lifted(Now& now) const {
+  const SoloView& v = now.v;
+  SoloKeys& keys = now.keys;
+  const SoloThing* on = v.find(v.me.on);
+  if (on == nullptr || on->kind != SoloKind::lift || on->state != SoloState::going) return false;
+  // In the middle of it, where a shaft or a hole above is widest.
+  Vec3f off = on->middle() - v.me.at;
+  off.z = 0;
+  float unused = 0;
+  if (length(off) > kMidLift) aim_angles({}, off, keys.yaw, unused);
+  keys.ahead = length(off) > kMidLift ? std::min(length(off) / 60, 0.5f) : 0;
+  keys.side = 0;
+  keys.jump = false;
+  return true;
+}
+
+// The lift is not down yet: beside it, never under it.
+void SoloPlayer::wait_beside(Now& now, const SoloThing& lift) const {
+  const SoloView& v = now.v;
+  SoloKeys& keys = now.keys;
+  constexpr float kRoom = 12;
+  const Vec3f lo = v.me.at + v.body.mins, hi = v.me.at + v.body.maxs;
+  keys = {};
+  keys.yaw = v.me.yaw;
+  const bool under = hi.x > lift.lo.x - kRoom && lo.x < lift.hi.x + kRoom &&
+                     hi.y > lift.lo.y - kRoom && lo.y < lift.hi.y + kRoom;
+  if (!under || legs_.way.steps.empty()) return;
+  // Back the way he came, or straight away from its middle.
+  Vec3f off = v.me.at - lift.middle();
+  off.z = 0;
+  const Vec3f back = legs_.way.steps[0].at - lift.middle();
+  if (length(Vec3f{back.x, back.y, 0}) > length(off) + 8) off = legs_.way.steps[0].at - v.me.at;
+  float unused = 0;
+  aim_angles({}, Vec3f{off.x, off.y, 0}, keys.yaw, unused);
+  keys.ahead = 0.7f;
+}
+
+// What his way goes through and he has to see to. True: his legs wait for it.
+bool SoloPlayer::opens_ahead(Now& now) {
+  const SoloView& v = now.v;
+  SoloKeys& keys = now.keys;
+  for (size_t i = feet_.next(); i < std::min(feet_.next() + 3, legs_.way.steps.size()); i++) {
+    const WayPace& to = legs_.way.steps[i];
+    const SoloThing* t = v.find(to.thing);
+    if (t == nullptr) continue;
+    if (to.gait == WayGait::ride && t->kind == SoloKind::lift) {
+      if (t->state == SoloState::ready || v.me.on == t->id || i > feet_.next()) continue;
+      wait_beside(now, *t);
+      return true;
+    }
+    const float far = solo_apart(v, t->lo, t->hi);
+    if (t->work == SoloWork::hand && far < habits_.hand_reach) {
+      if (t->state != SoloState::ready && t->state != SoloState::going) continue;
+      look_at(v, t->mark, 6);
+      eyes_.uses = t->state == SoloState::ready;
+      keys.ahead = keys.side = 0;
+      keys.jump = false;
+      return true;
+    }
+    if (t->work == SoloWork::shot && t->state == SoloState::ready && far < kBreaksAt &&
+        v.clear(t->mark, t->id)) {
+      look_at(v, t->mark, 3);
+      eyes_.fires = true;
+      keys.ahead = keys.side = 0;
+      keys.jump = false;
+      return true;
+    }
+  }
+  return false;
+}
+
+void SoloPlayer::held_up(Now& now, bool waits) {
+  const SoloView& v = now.v;
+  SoloGround& g = now.g;
+  SoloKeys& keys = now.keys;
+  float left = 0;
+  for (size_t i = feet_.next(); i < legs_.way.steps.size(); i++) left += legs_.way.steps[i].seconds;
+  const HeldStep h = held_.see(static_cast<float>(v.now), legs_.goal.thing, v.me.at, left, waits);
+  switch (h.what) {
+    case HeldDo::go:
+      return;
+    case HeldDo::feet:
+      keys.side = static_cast<float>(((salt_ & 1) != 0 ? -1 : 1) * h.side);
+      keys.jump = keys.jump || (h.hop && v.me.ground);
+      return;
+    case HeldDo::another_way: {
+      const Vec3f by{96, 96, 96};
+      g.memory.forget(v.me.at - by, v.me.at + by);
+      legs_.stale = true;
+      return;
+    }
+    case HeldDo::another_goal:
+      legs_.stale = true;
+      if (aside_.thing != kSoloNobody) {
+        left_.push_back({aside_.thing, v.now + 60});
+        aside_.thing = kSoloNobody;
+        aside_.kind = solo_mind::Errand::none;
+      } else if (aims_.size() > 1) {
+        tried_.push_back({aims_.back().thing, v.now + 60});
+        aims_.resize(1);
+      }
+      return;
+  }
+}
+
+void SoloPlayer::walk(Now& now) {
+  const SoloView& v = now.v;
+  const float s = now.s;
+  SoloKeys& keys = now.keys;
+  if (lifted(now)) {
+    legs_.stale = true;
+    held_.let_go();
+    return;
+  }
+  const bool errand = aside_.kind != solo_mind::Errand::none;
+  if (!errand && aims_.empty()) return;
+  const SoloAim aim = errand ? aside_.aim : aims_.back();
+  // The level has moved, or what he is after: his way may be another, or there may be one now.
+  size_t moved = v.way.things.size();
+  for (const WayThing& t : v.way.things)
+    moved = moved * 31 + static_cast<size_t>(static_cast<uint32_t>(t.state * 7 + t.id));
+  if (moved != moved_) {
+    moved_ = moved;
+    if (!legs_.found) legs_.again = 0;
+  }
+  const SoloThing* t = v.find(aim.thing);
+  if (legs_.goal.thing != aim.thing || legs_.goal.how != aim.how) legs_.stale = true;
+  if (t != nullptr && !aim.here && length(t->middle() - legs_.goal.spot) > kGoalMoved &&
+      v.now - legs_.asked > 1)
+    legs_.stale = true;
+  const bool settled = v.me.ground || v.me.water || (!legs_.found && v.now - legs_.asked > 1);
+  if ((legs_.stale || !legs_.found || feet_.lost()) && settled &&
+      v.now - legs_.asked >= static_cast<double>(legs_.again)) {
+    if (aside_.kind != solo_mind::Errand::cover && ask(now, aim, kWayNever, false)) {
+      legs_.again = kWaysAgain;
+      if (!errand) shut_since_ = -1;
+    } else if (errand) {
+      if (aside_.kind == solo_mind::Errand::prize) left_.push_back({aside_.thing, v.now + 30});
+      aside_.kind = solo_mind::Errand::none;
+      aside_.thing = kSoloNobody;
+      legs_.stale = true;
+    } else {
+      legs_.again = std::clamp(legs_.again * 2, kWaysAgain, kWaysAgainMost);
+      if (v.now >= settling_) open_up(now, goal_of(v, aim));
+    }
+  }
+  if (!legs_.found) {
+    held_.let_go();
+    // Nowhere to go is no reason to drown.
+    if (v.me.under) keys.jump = true;
+    return;
+  }
+  const WaySelf self{v.me.at, v.me.velocity, v.me.ground, v.me.water};
+  static_cast<WayKeys&>(keys) = feet_.step(self, s);
+  if (feet_.there()) {
+    held_.let_go();
+    at_the_end(now, aim);
+    return;
+  }
+  const bool waits = opens_ahead(now);
+  held_up(now, waits);
+}
+
+// His view turned toward where he looks, and his keys to the view he then has.
+void SoloPlayer::look(Now& now) {
+  const SoloView& v = now.v;
+  const float s = now.s;
+  SoloKeys& keys = now.keys;
+  const float walks = keys.yaw;
+  const bool taken = eyes_.taken && !climbs();
+  const float yaw = taken ? eyes_.yaw : keys.yaw, pitch = taken ? eyes_.pitch : keys.pitch;
+  const float most = habits_.turn * s;
+  const float off = solo_turned(yaw - v.me.yaw);
+  keys.yaw = solo_turned(v.me.yaw + std::clamp(off, -most, most));
+  keys.pitch = v.me.pitch + std::clamp(pitch - v.me.pitch, -most, most);
+  const float rest =
+      std::max(std::fabs(solo_turned(yaw - keys.yaw)), std::fabs(pitch - keys.pitch));
+  if (taken && rest <= eyes_.near) {
+    keys.fire = eyes_.fires;
+    keys.use = eyes_.uses && !used_;
+  }
+  used_ = keys.use;
+  const float turned = (walks - keys.yaw) * (3.14159265f / 180);
+  const float a = keys.ahead, r = keys.side;
+  const auto cs = static_cast<float>(core::libm::cos(static_cast<double>(turned)));
+  const auto sn = static_cast<float>(core::libm::sin(static_cast<double>(turned)));
+  keys.ahead = std::clamp(a * cs + r * sn, -1.f, 1.f);
+  keys.side = std::clamp(r * cs - a * sn, -1.f, 1.f);
+}
+
+// A way out he does not mean is a place he keeps out of: to walk through it ends the level there.
+void SoloPlayer::keep_in(SoloView& v, SoloGround& g) const {
+  const SoloStep* s = doing();
+  const auto meant = [&](const SoloThing& t) {
+    return s != nullptr && (s->what == SoloDo::leave ? s->who.empty() || s->means(t) : s->means(t));
+  };
+  const auto shut = [&](const SoloThing& t) {
+    return t.kind == SoloKind::exit && t.here() && t.work == SoloWork::touch && !meant(t);
+  };
+  g.zones.assign(v.way.zones.begin(), v.way.zones.end());
+  g.things.assign(v.way.things.begin(), v.way.things.end());
+  for (const SoloThing& t : v.things) {
+    if (!shut(t)) continue;
+    g.zones.push_back({t.lo, t.hi, kWayNever, t.id, WayZoneKind::risk});
+    g.things.push_back({t.id, t.lo, t.hi, 1});
+  }
+  v.way.zones = g.zones;
+  v.way.things = g.things;
+}
+
+SoloKeys SoloPlayer::turn(const SoloView& told, SoloGround& ground, float seconds,
+                          ge::ai::Why* why) {
+  SoloView v = told;
+  SoloKeys keys;
+  keys.yaw = v.me.yaw;
+  keys.pitch = v.me.pitch;
+  if (v.me.dead || v.me.held || v.now < wait_until_) {
+    held_.let_go();
+    legs_.stale = true;
+    him_.since = him_.hurt = v.now;
+    my_health_ = v.me.health;
+    return keys;
+  }
+  if (!started_) {
+    started_ = true;
+    at_.began = v.now;
+    my_health_ = v.me.health;
+  }
+  eyes_.taken = eyes_.fires = eyes_.uses = false;
+  const size_t step = step_;
+  const int32_t after = aims_.empty() ? kSoloNobody : aims_.back().thing;
+  const auto gone = [&](const solo_mind::Noted& n) { return n.until < v.now; };
+  std::erase_if(tried_, gone);
+  std::erase_if(left_, gone);
+  Now now{v, ground, seconds, keys};
+  settle_steps(v);
+  keep_in(v, ground);
+  pick_foe(v);
+  settle_aims(now);
+  hide(now);
+  pick_prize(now);
+  if (stands_)
+    held_.let_go();
+  else
+    walk(now);
+  fight(now);
+  load(now);
+  look(now);
+  my_health_ = v.me.health;
+  if (why != nullptr && !aims_.empty() && (step != step_ || after != aims_.back().thing)) {
+    why->decide("solo.aim");
+    why->fact("step", static_cast<double>(step_));
+    why->fact("thing", aims_.back().thing);
+    why->fact("aims", static_cast<double>(aims_.size()));
+    why->choose(doing() != nullptr ? solo_do_name(doing()->what) : "over", aims_.back().why);
+  }
+  return keys;
+}
+
+std::string SoloPlayer::words(const SoloView& v) const {
+  std::string out = "step " + std::to_string(step_ + 1);
+  if (const SoloStep* s = doing()) out += std::string(" ") + solo_do_name(s->what) + " " + s->who;
+  char line[96];
+  std::snprintf(line, sizeof line, ", at %.0f %.0f %.0f, health %.0f",
+                static_cast<double>(v.me.at.x), static_cast<double>(v.me.at.y),
+                static_cast<double>(v.me.at.z), static_cast<double>(v.me.health));
+  out += line;
+  if (!v.me.ground) out += v.me.water ? ", swims" : ", in the air";
+  const auto tell = [&](const char* what, int32_t id) {
+    const SoloThing* t = v.find(id);
+    if (t == nullptr) return;
+    out += std::string(", ") + what + " " + std::string(t->sort) + " " + std::to_string(id);
+    if (!t->name.empty()) out += " (" + std::string(t->name) + ")";
+  };
+  for (const SoloAim& a : aims_) {
+    tell(a.why, a.thing);
+  }
+  tell("on an errand to", aside_.thing);
+  tell("against", him_.id);
+  if (const SoloThing* foe = v.find(him_.id)) {
+    std::snprintf(line, sizeof line, " %.0f away with %.0f left%s",
+                  static_cast<double>(length(foe->middle() - v.me.at)),
+                  static_cast<double>(foe->health), stands_ ? ", stands" : "");
+    out += line;
+  }
+  if (!legs_.found) return out + ", no way";
+  if (feet_.next() < legs_.way.steps.size()) {
+    const WayPace& p = legs_.way.steps[feet_.next()];
+    std::snprintf(line, sizeof line, ", %s to %.0f %.0f %.0f", way_gait_name(p.gait),
+                  static_cast<double>(p.at.x), static_cast<double>(p.at.y),
+                  static_cast<double>(p.at.z));
+    out += line;
+  }
+  return out;
+}
+
+}  // namespace ge::shooterbots

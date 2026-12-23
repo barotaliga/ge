@@ -405,6 +405,20 @@ void dress_sky(render::FrameView& v, const SkyPick& p, double top_y, double t) {
   v.style.nebula /= std::max(p.sky_seen, 1.0);
 }
 
+double clouds_open(const render::FrameView& view) {
+  constexpr double kSunsPart = 0.5;
+  double sun[3];
+  render::sun_direction(view, sun);
+  if (view.clouds.count == 0 || view.weather.sun_pass <= 0 || sun[1] < 0.02) return 1;
+  double tau = 0;
+  for (int i = 0; i < std::min(view.clouds.count, render::kCloudLayers); ++i) {
+    const render::CloudLayer& l = view.clouds.layers[i];
+    const double up = 0.5 * (l.base_m + l.top_m) / sun[1];
+    tau += render::cloud_cast(l, sun[0] * up, sun[2] * up) * l.shadow_tau;
+  }
+  return 1 - kSunsPart * std::min(view.weather.sun_pass, 1.0) * (1 - std::exp(-tau));
+}
+
 double own_light_gain(const render::FrameView& view) {
   if (view.adapt_cd > 0) return 1;  // the eye is on the rooms
   const double up = view.sun_elevation;

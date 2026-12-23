@@ -30,6 +30,7 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr uint64_t kSlabBytes = uint64_t{kSheetTexels} * kSheetTexels * 16;
 constexpr uint32_t kSlabs = 6;
 constexpr uint32_t kSlopeLayers = 4;  // the pictures before the net's
+constexpr uint32_t kNetLayers = 3;    // the net's, then as many of the sea's alone
 constexpr uint32_t kNetSlices = 12;   // wgsl/water_net_slices.wgsl's depths and heights
 constexpr int kWarmSteps = 10;        // a cut's: the last second run up
 // THE PACE: frames shorter than this, s, share a step of the water, and a throw of its light (and a
@@ -75,7 +76,7 @@ double far_from(const WaterGpuBody& b, const double eye[3]) {
   return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-// The bodies of one level that want a sheet, the nearest first.
+// The bodies of one level that want a sheet.
 struct Pool {
   std::vector<int> bodies;
   int nearest = -1;
@@ -111,7 +112,6 @@ std::vector<Pool> pools_of(const Water& water, const FrameView& view, int eye_in
   std::erase_if(pools, [](const Pool& p) { return p.nearest < 0; });
   std::stable_sort(pools.begin(), pools.end(),
                    [](const Pool& a, const Pool& b) { return a.far < b.far; });
-  if (pools.size() > size_t{kWaterSheets}) pools.resize(size_t{kWaterSheets});
   return pools;
 }
 
@@ -148,11 +148,16 @@ void make_sheet(gpu::Device& device, WaterSheets& sheets, WaterSheet& s, uint32_
   s.gather_group = make_group(
       device, "water.net.gather", sheets.gather_layout,
       {s.uniforms[0], level(0), sheets.landed, level(0), sheets.sampler, plan}, kGatherReads);
+  s.far_group = make_group(device, "water.net.far", sheets.gather_layout,
+                           {s.uniforms[0], level(0), sheets.landed, level(1), sheets.sampler, plan},
+                           kGatherReads);
   s.plan_group =
       make_group(device, "water.plan", sheets.plan_layout, {s.uniforms[0], s.pieces, plan});
-  for (uint32_t i = 0; i < 4; ++i) {
-    const uint32_t from = i % 2 * 3, layer = i < 2 ? 0 : kSlopeLayers;
-    const uint32_t layers = i < 2 ? kSlopeLayers : kSheetLayers - kSlopeLayers;
+  for (uint32_t i = 0; i < s.mip_groups.size(); ++i) {
+    // The sea's own net begins at the first mip: its first halvings are of that one.
+    const uint32_t from = i % 2 * 3 + (i == 4 ? 1 : 0);
+    const uint32_t layer = i < 2 ? 0 : i < 4 ? kSlopeLayers : kSlopeLayers + kNetLayers;
+    const uint32_t layers = i < 2 ? kSlopeLayers : kNetLayers;
     const auto at = [&](uint32_t m) { return level(from + m, 1, layer, layers); };
     s.mip_groups[i] =
         make_group(device, "water.sheet.mip", sheets.mip_layout, {at(0), at(1), at(2), at(3)});
@@ -214,6 +219,16 @@ SheetRing ring_of(const water::Ring& r) {
   put(out.gpu.more, {r.size, r.shortest, r.crater, r.depth});
   put(out.gpu.lean, {r.lean_x, r.lean_z, r.reach, r.edge > 0 ? 1.0 : 0.0});
   return out;
+}
+
+// Whether some of its water lies past where the fine window is read whole.
+bool past_window(const Water& water, const WaterSheet& s) {
+  constexpr double kWhole = 0.8 * 0.5 * kSheetTexels * kSheetFine;  // water_sheet_read.wgsl's
+  return std::any_of(s.bodies.begin(), s.bodies.end(), [&](int i) {
+    const float* b = water.bodies[static_cast<size_t>(i)].staged.box;
+    return b[0] < s.centre[0] - kWhole || b[2] > s.centre[0] + kWhole ||
+           b[1] < s.centre[1] - kWhole || b[3] > s.centre[1] + kWhole;
+  });
 }
 
 // The rings its bodies have been handed that the sheet has not set off yet.
@@ -377,11 +392,14 @@ SheetStep stage_step(const WaterSheet& s, const Water::Slot& slot, const Water& 
 // The slabs a step writes. A sea with no waves of its own has no ripples: their slab stays level.
 uint32_t slabs_of(const WaterSheet& s) { return s.sea[0] > 0 || s.sea[4] > 0 || s.fresh ? 3 : 2; }
 
-// Nothing runs on it: no sea of its own, and what the last body in it stirred up has died away. A
-// step then has no waves to turn: only its stir is drawn anew.
-bool still(const WaterSheet& s) {
-  return slabs_of(s) == 2 && s.time - s.stirred > kStillAfter[s.walls.sheer ? 0 : 1];
+// What the last body in it stirred up may still run on it.
+bool rings_on(const WaterSheet& s) {
+  return s.time - s.stirred <= kStillAfter[s.walls.sheer ? 0 : 1];
 }
+
+// Nothing runs on it: no sea of its own, and no ring. A step then has no waves to turn: only its
+// stir is drawn anew.
+bool still(const WaterSheet& s) { return slabs_of(s) == 2 && !rings_on(s); }
 
 void write_steps(gpu::Device& device, WaterSheet& s, SheetStep u, const Water::Slot& slot,
                  const FrameView& view) {
@@ -414,7 +432,7 @@ void write_steps(gpu::Device& device, WaterSheet& s, SheetStep u, const Water::S
 }
 
 void step_sheet(gpu::Device& device, WaterSheet& s, const Water& water, const Pool& pool,
-                const FrameView& view, int eye_in, double pace) {
+                const FrameView& view, int eye_in, double pace, bool borrowed) {
   const Water::Slot& slot = water.bodies[static_cast<size_t>(pool.nearest)];
   s.bodies = pool.bodies;
   s.level = slot.staged.info[0];
@@ -468,7 +486,11 @@ void step_sheet(gpu::Device& device, WaterSheet& s, const Water& water, const Po
   s.net = s.steps > 0 && s.slices[0] &&
           (s.fresh || changed ||
            std::fabs(s.time - s.net_time) >= kNetPace[water.quality.reflect ? 0 : 1] - 1e-6);
-  if (s.net) s.net_time = s.time;
+  if (!s.net) return;
+  s.net_time = s.time;
+  // Past the window the net comes round again: with nothing but the sea in it, that is the sea. A
+  // ring in it would be thrown on the bed every ten metres, so there the sea's own is read.
+  s.apart = rings_on(s) && (borrowed || past_window(water, s));
 }
 
 }  // namespace
@@ -519,6 +541,8 @@ void create_water_sheets(gpu::Device& device, gpu::PipelineSet& pipelines, Water
   sheets.p_clear = add(net, "cs_clear", "water.net.clear", sheets.gather_layout);
   sheets.p_throw = add(net, "cs_throw", "water.net.throw", sheets.throw_layout);
   sheets.p_gather = add(net, "cs_gather", "water.net.gather", sheets.gather_layout);
+  sheets.p_throw_far = add(net, "cs_throw_far", "water.net.throw_far", sheets.throw_layout);
+  sheets.p_gather_far = add(net, "cs_gather_far", "water.net.gather_far", sheets.gather_layout);
   sheets.p_plan = add(gpu::create_shader(device, wgsl::water_plan, "water.plan"), "cs_main",
                       "water.plan", sheets.plan_layout);
 
@@ -555,7 +579,9 @@ void place_water_sheets(gpu::Device& device, Water& water, const FrameView& view
   int first = -1;
   bool net = false;  // the nearest one's is thrown this frame
   const size_t cheap = water.quality.reflect ? 0 : 1;
-  for (const Pool& pool : pools) {
+  const size_t held = std::min(pools.size(), size_t{kWaterSheets});
+  for (size_t p = 0; p < held; ++p) {
+    const Pool& pool = pools[p];
     WaterSheet& s = sheet_for(sheets, pool, taken);
     const auto index = static_cast<uint32_t>(&s - sheets.at.data());
     make_sheet(device, sheets, s, index);
@@ -563,7 +589,7 @@ void place_water_sheets(gpu::Device& device, Water& water, const FrameView& view
     // thrown.
     double pace = first < 0 ? kSheetPace[cheap] : (net ? 2 : 1) * kNetPace[cheap];
     if (pool.far > kFarFrom) pace = std::max(pace, kFarPace);
-    step_sheet(device, s, water, pool, view, eye_in, pace);
+    step_sheet(device, s, water, pool, view, eye_in, pace, p == 0 && held < pools.size());
     if (first < 0) {
       first = static_cast<int>(index);
       net = s.net;
@@ -584,7 +610,7 @@ void place_water_sheets(gpu::Device& device, Water& water, const FrameView& view
     put(b.sheet, {s.centre[0], s.centre[1], double(at) * kSheetLayers, own ? 1.0 : 0.0});
     put(b.cells, {kSheetFine, s.wide, kSheetRipple[0], kSheetRipple[1]});
     std::copy(std::begin(s.sea), std::begin(s.sea) + 3, std::begin(b.chop));
-    b.chop[3] = 0;
+    b.chop[3] = s.apart ? 1.0f : 0.0f;
     std::copy(std::begin(s.sea) + 4, std::begin(s.sea) + 7, std::begin(b.wind));
     // The net's light: the sun's own share is worked out a pixel; a room's lamp is a share of it.
     const bool sun = s.key[3] < 0.01f;
@@ -637,7 +663,15 @@ void encode_water_sheets(const Water& water, const gpu::PipelineSet& pipelines, 
       run(sheets.p_throw, s.throw_group, kGroups, kGroups);
       run(sheets.p_gather, s.gather_group, kGroups, kGroups);
     }
-    if (s.net || s.fresh) halve(2, kSheetLayers - kSlopeLayers);
+    if (s.net || s.fresh) halve(2, kNetLayers);
+    if (s.net && s.apart) {
+      // Its texels are a quarter as many: the counters' first quarter emptied holds them.
+      run(sheets.p_clear, s.gather_group, kGroups, kGroups / 4);
+      run(sheets.p_throw_far, s.throw_group, kGroups, kGroups);
+      run(sheets.p_gather_far, s.far_group, kGroups / 2, kGroups / 2);
+      run(sheets.p_mip, s.mip_groups[4], kSheetTexels / 32, kSheetTexels / 32, kNetLayers);
+      run(sheets.p_mip, s.mip_groups[5], kSheetTexels / 128, kSheetTexels / 128, kNetLayers);
+    }
   }
   pass.End();
 }

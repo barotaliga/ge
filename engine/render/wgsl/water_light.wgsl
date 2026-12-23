@@ -216,14 +216,14 @@ fn fresnel(cos_t: f32) -> f32 {
 // resolve (`lost`), how far the normal bends the view in, the body's optics, and the foam's share.
 fn shade_water(n: vec3f, rel: vec3f, xz: vec2f, position: vec3f, level: f32, lost: f32,
                refract: f32, o: Optics, foam: f32) -> vec3f {
-  return shade_water_roofed(n, rel, xz, position, level, lost, refract, o, foam, 1.0, 0.0);
+  return shade_water_roofed(n, rel, xz, position, level, lost, refract, o, foam, 1.0, vec3f(0.0));
 }
 
 // The same under a roof (a cave's pool): the surface sees the sky through `open` of its dome and
 // the room's own light, `room` of a white face's, over the rest; the sun and the sky light the
 // water by `open`, the room by its own.
 fn shade_water_roofed(n: vec3f, rel: vec3f, xz: vec2f, position: vec3f, level: f32, lost: f32,
-                      refract: f32, o: Optics, foam: f32, open: f32, room_share: f32) -> vec3f {
+                      refract: f32, o: Optics, foam: f32, open: f32, room_share: vec3f) -> vec3f {
   return shade_water_lit(n, rel, xz, position, level, lost, refract, o, foam, open, room_share,
                          open, vec4f(0.0), 1.0, 1.0);
 }
@@ -235,7 +235,7 @@ fn shade_water_roofed(n: vec3f, rel: vec3f, xz: vec2f, position: vec3f, level: f
 // mirror shows a wall where the sun would be); `bed_light` scales what is seen through the water
 // (the caustics the surface throws on the bed: 1 none).
 fn shade_water_lit(n: vec3f, rel: vec3f, xz: vec2f, position: vec3f, level: f32, lost: f32,
-                   refract: f32, o: Optics, foam: f32, open: f32, room_share: f32, day: f32,
+                   refract: f32, o: Optics, foam: f32, open: f32, room_share: vec3f, day: f32,
                    mirror: vec4f, sun_seen: f32, bed_light: f32) -> vec3f {
   let dist = length(rel);
   let v = -rel / dist;
@@ -251,7 +251,7 @@ fn shade_water_lit(n: vec3f, rel: vec3f, xz: vec2f, position: vec3f, level: f32,
     mirrored = reflected_scene(rel, normalize(vec3f(r0.x, max(r0.y, 0.002), r0.z)),
                                max(0.02 * dist, 0.25));
   }
-  let room = vec3f(white_luminance() * room_share);
+  let room = white_luminance() * room_share;
   var walls = room * kRoomAlbedo;
   if (mirrored.a < 0.99 && open < 0.5) {
     // Under a roof what the march missed is still the room: what a glance finds of it.

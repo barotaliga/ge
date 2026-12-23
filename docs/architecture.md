@@ -387,7 +387,8 @@ read (a lab's harness, a tool's `main`) marks itself `// voice: agent (why)`.
 
 - Only `core/libm` provides transcendentals to simulation code. `<cmath>`'s `sin`, `exp`,
   `pow` and the rest are forbidden in `engine/core`, `engine/loop`, `genres/*` and `kits/*` (bar a plugin's `app/`) and
-  `games/*/sim`; `tools/check-libm.sh` (`make libm-check`, CI's `agents` job) fails a call.
+  a game's simulation folders, a game module's own included (`games/*/sim`, `games/*/<id>/server` and
+  the others the script's header lists); `tools/check-libm.sh` (`make libm-check`, CI's `agents` job) fails a call.
 - FP flags: `-ffp-contract=off -fno-fast-math` (GCC: `-fexcess-precision=standard`;
   MSVC: `/fp:strict`), set once on `ge_fp` in `cmake/Fp.cmake`
   (linked by `ge_core` and published with it as `ge::fp`, so a game built against a

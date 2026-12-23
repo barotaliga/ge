@@ -89,7 +89,7 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
   let face = -up;                                 // the bottom's face, toward the eye
   let v = -d;                                     // toward the eye
   let cos_v = max(dot(face, v), 1e-3);
-  let room = vec3f(white_luminance() * body.emission.w);
+  let room = white_luminance() * room_at(in.xz, body.emission.w);
   let walls = room * kRoomAlbedo;
   let open = body.rough.w;
   let refl = max(fresnel(cos_v), kSheen);

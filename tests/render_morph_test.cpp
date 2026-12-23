@@ -388,14 +388,17 @@ MorphModel square() {
   return m;
 }
 
-// The square drawn alone into targets of its own (depth kept from another draw would hide it).
+// The square drawn alone into targets of its own (depth kept from another draw would hide it), lit
+// from every side, or by a lamp at the eye's side alone.
 std::vector<uint8_t> draw_square(ge::gpu::Device& d, const ge::gpu::PipelineSet& set, Morph& morph,
-                                 const wgpu::BindGroup& frame, bool material = true) {
+                                 const wgpu::BindGroup& frame, bool material = true,
+                                 bool lamp = false) {
   const FrameTargets targets = create_targets(d, "test.morph", 32, 32);
   FrameView v;
   v.eye[2] = -4;
   MorphDraw draw;
-  draw.ambient[0] = draw.ambient[1] = draw.ambient[2] = 1;
+  for (int k = 0; k < 3; k++) (lamp ? draw.shade : draw.ambient)[k] = 1;
+  if (lamp) draw.shade_dir[1] = 0, draw.shade_dir[2] = -1;
   draw.light_in_white = true;
   draw.material = material;
   const MorphDraw draws[1] = {draw};
@@ -490,7 +493,15 @@ TEST(a_material_draws_by_its_own_pipelines_and_by_colour_alone_as_before) {
   const TintRamps ramps;
   MorphModel dull[1] = {steel[0]};
   dull[0].skin.reflects = 0;
-  Morph first, made, again, less;
+  // Black paint, no glow: a lamp shows on it by its highlight alone.
+  MorphModel black[1] = {steel[0]}, painted[1];
+  black[0].skin.emissive = {};
+  black[0].skin.surface.rgba = {255, 60, 0, 255};
+  for (size_t i = 0; i < black[0].skin.rgba.size(); i++)
+    black[0].skin.rgba[i] = i % 4 == 3 ? 255 : 0;
+  painted[0] = black[0];
+  painted[0].skin.reflects = 0;
+  Morph first, made, again, less, lacquer, paint;
   CHECK(create_morph(d, set, first, layout, plain, ramps));
   const size_t before = set.size();
   CHECK(create_morph(d, set, made, layout, steel, ramps));
@@ -498,6 +509,8 @@ TEST(a_material_draws_by_its_own_pipelines_and_by_colour_alone_as_before) {
   CHECK(create_morph(d, set, again, layout, steel, ramps));
   CHECK(set.size() == before + 2 && again.p_material == made.p_material);
   CHECK(create_morph(d, set, less, layout, dull, ramps));
+  CHECK(create_morph(d, set, lacquer, layout, black, ramps));
+  CHECK(create_morph(d, set, paint, layout, painted, ramps));
   CHECK(set.finish(d));
   const FrameGroup frame = frame_group(d, layout, uniforms, sky);
   FrameUniforms staged{};
@@ -514,10 +527,12 @@ TEST(a_material_draws_by_its_own_pipelines_and_by_colour_alone_as_before) {
   // The red of the picture's middle: the room's light in it goes with `reflects`, its glow stays.
   auto middle = [](const std::vector<uint8_t>& p) {
     uint16_t half = 0;
-    std::memcpy(&half, p.data() + size_t{(16 * 32 + 16) * 8}, 2);
+    std::memcpy(&half, p.data() + (size_t{16} * 32 + 16) * 8, 2);
     return ge::render::half_to_float(half);
   };
   const std::vector<uint8_t> bare = draw_square(d, set, less, frame.all);
   CHECK(middle(bare) > 0 && middle(bare) < middle(lit));
+  CHECK(middle(draw_square(d, set, lacquer, frame.all, true, true)) > 0);
+  CHECK(middle(draw_square(d, set, paint, frame.all, true, true)) == 0);
   CHECK(d.errors.load() == 0);
 }

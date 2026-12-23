@@ -73,7 +73,8 @@ void blow_push(A& q, int32_t targ, int32_t inflictor, float damage) {
   dir = q.normalize(dir);
   // Another game's weapon (common_q2_arms.cpp, common_q3_arms.cpp): its hit set's push; 1 Quake
   // II's, 2 Quake III Arena's shot along its line, 3 its blast from under its middle, 4 its
-  // missile's own hit along its flight.
+  // missile's own hit along its flight. A shot's pellets told as one blow (rules_pellets.hpp) each
+  // push by their own share, so the set's most a blow is a pellet's.
   if (on(q.g(g_q2_blow))) {
     const float kick = q.g(g_q2_kick) < 0 ? damage : q.g(g_q2_kick);
     const int32_t owner = q.i(inflictor, q.L.f.owner);
@@ -86,7 +87,9 @@ void blow_push(A& q, int32_t targ, int32_t inflictor, float damage) {
       from.z -= set.push_lift;
       dir = q.normalize(q.v(targ, q.L.f.origin) - from);
     }
-    const float push = ge::shooter::blow_push(set, static_cast<float>(static_cast<int>(kick)), own);
+    const float pellets = q.g(g_blow_pellets) > 1 ? q.g(g_blow_pellets) : 1.0f;
+    const float each = static_cast<float>(static_cast<int>(kick / pellets));
+    const float push = ge::shooter::blow_push(set, each, own) * pellets;
     q.set_v(targ, q.L.f.velocity, q.v(targ, q.L.f.velocity) + dir * push);
     return;
   }

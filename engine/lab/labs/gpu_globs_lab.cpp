@@ -152,11 +152,11 @@ void run(gl::Lab& lab) {
 
   // A lamp behind the eye, a dark room: every way a film can turn its side to it.
   for (const char* n : {"splat.flesh", "splat.acid", "splat.void"})
-    for (const double aside : {-1.6, -0.5, 0.5, 1.6}) {
+    for (const double aside : {-3.2, -1.6, 0.5, 3.2}) {
       gr::clear_splats(s.splats);
       gr::Splat x = landed(n, true, kMid, 1.8, kNight, 9);
-      x.light[0] = 1.2f, x.light[1] = 0.8f, x.light[2] = 0.5f;
-      x.toward[0] = 0.08f, x.toward[1] = 0.1f, x.toward[2] = -0.63f;
+      x.light[0] = 2.4f, x.light[1] = 1.7f, x.light[2] = 1.1f;
+      x.toward[0] = 0.1f, x.toward[1] = 0.12f, x.toward[2] = -0.8f;
       gr::add_splat(s.splats, x);
       gr::FrameView v = es::eye_at(kMid + aside, 1.7, es::kWallZ - 2.2, 0, kNight, 0, 0);
       v.heading = -libm::atan2(aside, 1.6);
