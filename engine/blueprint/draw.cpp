@@ -1,7 +1,8 @@
 // The whole way (draw.hpp).
 //
-// ge:summary The steps in order, the colour held to its source, the maps written off one height
-// ge:keywords grow back-projection occlusion normal roughness metal delight blueprint
+// ge:summary The steps in order: read, hold the colour to its source, redraw its lines, grow the
+// ge:summary grain, write the maps
+// ge:keywords grow reader redraw back-projection occlusion normal roughness metal delight blueprint
 // ge:skill textures
 // ge:test tests/blueprint_grow_test.cpp
 #include "blueprint/draw.hpp"
@@ -9,109 +10,151 @@
 #include <algorithm>
 #include <cmath>
 
+#include "blueprint/dither.hpp"
+#include "blueprint/flow.hpp"
 #include "blueprint/marks.hpp"
-#include "blueprint/relief.hpp"
-#include "blueprint/studs.hpp"
+#include "blueprint/reader.hpp"
+#include "core/libm/libm.hpp"
 
 namespace ge::blueprint {
 namespace {
-constexpr float kMerge = 0.002f;  // the least contrast times length a border is kept for
-constexpr int kLeastTexels = 6;
-constexpr float kBevel = 0.35f;  // the least slope that is an edge and not a face
-constexpr float kFace = 1.2f;    // how far a face levels out, texels
+constexpr float kHold = 0.6f;    // texels: colour is held to the source over about this much
+constexpr float kLoose = 0.7f;   // texels: how far the drawing is softened where it is grain
+constexpr float kCrisp = 1.2f;   // how far a soft edge is pulled apart, against the mean around it
+constexpr float kNear = 0.6f;    // texels: that mean
+constexpr float kFine = 1.2f;    // the grain finer than a texel, against the grain at a texel
+constexpr float kRelief = 1.4f;  // the reader draws a bump it is unsure of flatter than it is
+
+LabPlanes less(const LabPlanes& source, const LabPlanes& drawing, int scale) {
+  LabPlanes out(source.l.w, source.l.h);
+  const Plane l = shrunk(drawing.l, scale), a = shrunk(drawing.a, scale),
+              b = shrunk(drawing.b, scale);
+  for (size_t i = 0; i < l.v.size(); ++i) out.set(i, source.get(i) - Lab{l.v[i], a.v[i], b.v[i]});
+  return out;
+}
+
+// What the reader left soft, pulled apart: each point away from the mean around it, and no further
+// than the source's own texels go, so nothing rings.
+void crisp(LabPlanes& p, const LabPlanes& source, const Plane& line, int scale) {
+  Plane* to[] = {&p.l, &p.a, &p.b};
+  const Plane* from[] = {&source.l, &source.a, &source.b};
+  const int sw = source.l.w, sh = source.l.h;
+  Plane edge;  // 0 where the light only turns, as round a pipe: shading stays soft
+  for (int c = 0; c < 3; ++c) {
+    Plane low(sw, sh), high(sw, sh);
+    for (int y = 0; y < sh; ++y)
+      for (int x = 0; x < sw; ++x) {
+        float a = 1e9f, b = -1e9f;
+        for (int j = -1; j <= 1; ++j)
+          for (int i = -1; i <= 1; ++i) {
+            const float v = from[c]->wrapped(x + i, y + j);
+            a = std::min(a, v), b = std::max(b, v);
+          }
+        low.at(x, y) = a, high.at(x, y) = b;
+      }
+    if (c == 0) {
+      edge = high;
+      for (size_t i = 0; i < edge.v.size(); ++i)
+        edge.v[i] = ramp(0.05f, 0.2f, high.v[i] - low.v[i]);
+      edge = grown(edge, scale);
+    }
+    const Plane lo = grown(low, scale), hi = grown(high, scale),
+                soft = blurred(*to[c], kNear * static_cast<float>(scale));
+    for (size_t i = 0; i < soft.v.size(); ++i) {
+      const float v = to[c]->v[i];
+      to[c]->v[i] = std::clamp(v + kCrisp * edge.v[i] * (0.4f + 0.6f * line.v[i]) * (v - soft.v[i]),
+                               std::min(v, lo.v[i]), std::max(v, hi.v[i]));
+    }
+  }
+}
 }  // namespace
 
 Grown grow(const LabPlanes& given, const GrowOptions& o) {
-  const Studs studs = find_studs(given);
-  const LabPlanes source = undithered(without_studs(given, studs));
-  const LabPlanes lines = combed(source);
-  Shapes shapes = merge_regions(lines, kMerge, kLeastTexels);
-  LabPlanes between(source.l.w, source.l.h);
-  for (size_t i = 0; i < source.l.v.size(); ++i)
-    between.set(i, (source.get(i) + lines.get(i)) * 0.5f);
-  trace_borders(shapes, between);
-  find_shading(shapes, between);
-  const Structure s = build_structure(source, shapes, o.scale);
-  const Makeup m = read_makeup(source, s, o.kind);
-  Relief r = read_relief(s.drawing, s.noise, o.scale);
-  if (const float square = habit_of(m.kind).square; square > 0) {
-    const Plane flat = squared_off(r.height, kBevel, kFace, o.scale);
-    for (size_t i = 0; i < flat.v.size(); ++i)
-      r.height.v[i] = mix(r.height.v[i], flat.v[i], square);
+  // Everything is worked at the size asked for, or at the reader's own when more is asked.
+  const int work = std::min(o.scale, kReaderScale), more = o.scale / work;
+  const Reading r = Reader::standard().read(given, o.kind, work);
+  const Makeup m = makeup_of(given, r, o.kind);
+  Ground ground;
+  ground.drawing = r.colour;
+  Plane* drawn[] = {&ground.drawing.l, &ground.drawing.a, &ground.drawing.b};
+  // Held to the source as a whole, not texel by texel: a texel's own miss is dither or grain, and
+  // following it would bend the lines the reader has straightened.
+  {
+    const LabPlanes miss = less(given, ground.drawing, work);
+    const Plane* from[] = {&miss.l, &miss.a, &miss.b};
+    for (int c = 0; c < 3; ++c) {
+      const Plane back = grown(blurred(*from[c], kHold), work);
+      for (size_t i = 0; i < back.v.size(); ++i) drawn[c]->v[i] += back.v[i];
+    }
   }
-  const Marks marks = grow_marks(s, m, o.scale, o.seed);
+  Plane line = lines_of(ground.drawing, work);
+  {
+    Plane drawn_on(m.w, m.h);
+    for (size_t i = 0; i < m.habit.size(); ++i) drawn_on.v[i] = m.habit[i].drawn;
+    const Plane whole = grown(drawn_on, work);
+    for (size_t i = 0; i < line.v.size(); ++i) line.v[i] = std::max(line.v[i], whole.v[i]);
+  }
+  // A grain is not drawn but grown: what the reader made of it is let go, for the flakes to take.
+  for (Plane* p : drawn) {
+    const Plane soft = blurred(*p, kLoose * static_cast<float>(work));
+    for (size_t i = 0; i < p->v.size(); ++i) p->v[i] = mix(soft.v[i], p->v[i], line.v[i]);
+  }
+  ground.grain = less(undithered(given), ground.drawing, work);
+  ground.noise = grain_size(ground.grain);
+  for (float& v : ground.noise.v) v *= kFine;
+  // The reader draws an edge as soft as it is unsure of its place: smoothed along its line and
+  // pulled together across it. The bumps stay as they were read: smoothed
+  // along the colour's lines they came out creased where two lines meet.
+  redraw_lines(ground.drawing, work);
+  crisp(ground.drawing, given, line, work);
+  Plane light = grown(r.light, more);
+  for (Plane* p : drawn) *p = grown(*p, more);
+  const Marks marks = grow_marks(ground, m, o.scale, o.seed);
+  const Plane shape = grown(r.height, more);
+  Plane rough = grown(r.rough, more), metal = grown(r.metal, more);
+  {
+    const Plane rougher = grown(m.rougher, o.scale), metaller = grown(m.metaller, o.scale);
+    for (size_t i = 0; i < rough.v.size(); ++i)
+      rough.v[i] += rougher.v[i], metal.v[i] = clamp01(metal.v[i] + metaller.v[i]);
+  }
+
   Grown g;
   g.kind = m.kind;
-  g.w = s.drawing.l.w;
-  g.h = s.drawing.l.h;
-  const size_t count = s.drawing.l.v.size();
-  g.colour = s.drawing;
-  Plane* planes[] = {&g.colour.l, &g.colour.a, &g.colour.b};
-  // The marks lit as the painter lit the rest: bright on the side to the lamp, dark away and in
-  // the pits. Proud edges are rubbed bright.
-  const float px = static_cast<float>(o.scale);
-  Plane lit = marks.colour.l;
-  const Plane level = blurred(marks.height, 0.35f * px);
-  const Plane shape = blurred(r.height, 0.18f * px), around = blurred(r.height, 0.9f * px);
-  const Habit& habit = habit_of(m.kind);
-  Plane wear(g.w, g.h);
+  g.w = shape.w;
+  g.h = shape.h;
+  const size_t count = shape.v.size();
+  g.colour = std::move(ground.drawing);
+  g.height = Plane(g.w, g.h);
+  for (size_t i = 0; i < count; ++i)
+    g.height.v[i] = o.relief * (kRelief * shape.v[i] + marks.height.v[i]);
+  // The painter's lamp out of the colour, as far as asked; the marks go on after it.
+  if (o.delight > 0)
+    for (size_t i = 0; i < count; ++i) {
+      const float k = 1 / mix(1.0f, std::clamp(light.v[i], 0.45f, 1.6f), o.delight);
+      g.colour.set(i, g.colour.get(i) * k);
+    }
+  for (size_t i = 0; i < count; ++i) g.colour.set(i, g.colour.get(i) + marks.colour.get(i));
+  // Marks lit from above, as the painter lit the rest: bright on the side to the lamp.
+  const float k = static_cast<float>(o.scale);
   for (int y = 0; y < g.h; ++y)
     for (int x = 0; x < g.w; ++x) {
-      const size_t i = lit.index(x, y);
-      const float gx =
-          0.5f * px * (marks.height.wrapped(x + 1, y) - marks.height.wrapped(x - 1, y));
-      const float gy =
-          0.5f * px * (marks.height.wrapped(x, y + 1) - marks.height.wrapped(x, y - 1));
-      const float slope = 1.6f * (gx * r.lamp.x + gy * r.lamp.y);
-      const float pit = std::min(0.0f, marks.height.v[i] - level.v[i]) * 5.0f;
-      const float light = slope / (1 + std::fabs(slope)) + pit / (1 - pit);
-      wear.v[i] =
-          habit.wear * ramp(0.02f, 0.22f, shape.v[i] - around.v[i] + 0.5f * marks.colour.l.v[i]);
-      const float nook = ramp(0.02f, 0.25f, around.v[i] - shape.v[i]);
-      const float tone = std::min(1.0f, 0.35f + 1.3f * s.drawing.l.v[i]);
-      lit.v[i] += tone * (1.5f * marks.lamp.v[i] * light + 0.07f * wear.v[i] - 0.06f * nook +
-                          0.05f * marks.cut.v[i]);
+      const size_t i = shape.index(x, y);
+      const float slope =
+          0.8f * k * (marks.height.wrapped(x, y + 1) - marks.height.wrapped(x, y - 1)) +
+          0.4f * k * (marks.height.wrapped(x + 1, y) - marks.height.wrapped(x - 1, y));
+      const float tone = std::min(1.0f, 0.35f + 1.3f * g.colour.l.v[i]);
+      g.colour.l.v[i] += tone * (1 - o.delight) * marks.lamp.v[i] * slope / (1 + std::fabs(slope));
     }
-  // The studs lie on the rest: the finished ground first, then they and their shadows.
-  Plane dome(g.w, g.h), studded(g.w, g.h);
-  LabPlanes target = source;
-  if (!studs.all.empty()) {
-    const LabPlanes bare = without_studs(given, studs);
-    for (size_t i = 0; i < target.l.v.size(); ++i)
-      if (dot(given.get(i) - bare.get(i), given.get(i) - bare.get(i)) > 0)
-        target.set(i, given.get(i));
+  {
+    const LabPlanes miss = less(given, g.colour, o.scale);
+    for (const float v : miss.l.v) g.proof += std::fabs(v) / static_cast<float>(miss.l.v.size());
   }
-  const Plane* add[] = {&lit, &marks.colour.a, &marks.colour.b};
-  const Plane* from[] = {&target.l, &target.a, &target.b};
-  for (int c = 0; c < 3; ++c)
-    for (size_t i = 0; i < count; ++i) planes[c]->v[i] += add[c]->v[i];
-  stamp_studs(g.colour, dome, studded, studs, o.scale);
-  for (size_t i = 0; i < count; ++i)
-    g.colour.l.v[i] += studded.v[i] * (0.8f * marks.colour.l.v[i] + 0.02f * marks.fine.v[i]);
-  for (int c = 0; c < 3; ++c) {
-    // Held to the source: what is missing in a texel is given back smoothly.
-    for (int pass = 0; pass < 2; ++pass) {
-      Plane miss = shrunk(*planes[c], o.scale);
-      for (size_t i = 0; i < miss.v.size(); ++i) miss.v[i] = from[c]->v[i] - miss.v[i];
-      if (pass == 1)
-        for (const float x : miss.v) g.proof += std::fabs(x) / static_cast<float>(miss.v.size());
-      const Plane back = grown(miss, o.scale);
-      for (size_t i = 0; i < count; ++i) planes[c]->v[i] += back.v[i];
-    }
-  }
-  g.height = r.height;
-  for (size_t i = 0; i < count; ++i)
-    g.height.v[i] =
-        o.relief * (r.height.v[i] + marks.height.v[i] * (1 - 0.7f * studded.v[i]) + dome.v[i]);
-  if (o.delight > 0)
-    for (size_t i = 0; i < count; ++i) g.colour.l.v[i] -= o.delight * r.shade.v[i];
   // Occlusion: how far below its surroundings, near and wide.
-  const float k = static_cast<float>(o.scale);
   const Plane near = blurred(g.height, 0.7f * k), wide = blurred(g.height, 2.5f * k);
   g.occlusion = Plane(g.w, g.h);
   for (size_t i = 0; i < count; ++i) {
-    const float deep = 1.1f * std::max(0.0f, near.v[i] - g.height.v[i]) +
-                       0.8f * std::max(0.0f, wide.v[i] - g.height.v[i]);
+    const float deep = 0.6f * std::max(0.0f, near.v[i] - g.height.v[i]) +
+                       0.5f * std::max(0.0f, wide.v[i] - g.height.v[i]);
     g.occlusion.v[i] = 1.0f / (1.0f + deep);
   }
   g.normal.resize(3 * count);
@@ -123,20 +166,14 @@ Grown grow(const LabPlanes& given, const GrowOptions& o) {
       float* q = &g.normal[3 * g.height.index(x, y)];
       q[0] = -gx * n, q[1] = -gy * n, q[2] = n;
     }
-  const Plane rust = grown(m.rust, o.scale), growth = grown(m.growth, o.scale),
-              coat = grown(m.coat, o.scale);
   g.rough = Plane(g.w, g.h);
-  g.metal = Plane(g.w, g.h);
+  g.metal = metal;
   for (size_t i = 0; i < count; ++i) {
-    const float crust = std::max(rust.v[i], growth.v[i]);
-    const float grime = clamp01(3.0f * (1.0f - g.occlusion.v[i]));
-    const float swing = -habit.rough_swing * marks.colour.l.v[i] + 0.06f * marks.fine.v[i];
-    const float bare = habit.rough + swing + (0.95f - habit.rough) * 0.6f * grime -
-                       0.12f * wear.v[i] - 0.1f * marks.cut.v[i];
-    // Paint hides the metal but where an edge or a scratch has gone through it.
-    const float paint = coat.v[i] * (1 - 0.8f * clamp01(wear.v[i] + marks.cut.v[i]));
-    g.rough.v[i] = std::clamp(mix(mix(bare, bare + 0.12f, paint), 0.93f, crust), 0.04f, 1.0f);
-    g.metal.v[i] = habit.metal * (1 - 0.9f * crust) * (1 - 0.6f * grime) * (1 - paint);
+    const float grime = clamp01(2.0f * (1.0f - g.occlusion.v[i]));
+    const float swing =
+        -0.8f * marks.colour.l.v[i] + 0.06f * marks.fine.v[i] - 0.1f * marks.cut.v[i];
+    g.rough.v[i] =
+        std::clamp(rough.v[i] + swing + (0.95f - rough.v[i]) * 0.4f * grime, 0.04f, 1.0f);
   }
   return g;
 }

@@ -20,14 +20,17 @@
 #include <fstream>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "assets/pcx.hpp"
 #include "assets/sha256.hpp"
+#include "assets/tga.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/load_order.hpp"
+#include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -100,6 +103,30 @@ TEST(the_base_folder_layers_its_packs_and_loose_files) {
   CHECK_MSG(path.starts_with("Current search path:\n"), path);
   const size_t p1 = path.find("PAK1.PAK (1 files)"), p0 = path.find("pak0.pak (3 files)");
   CHECK_MSG(p1 != std::string::npos && p0 != std::string::npos && p1 < p0, path);
+  ge::test::clear_dir(root);
+}
+
+TEST(a_game_states_how_its_tga_rows_are_read) {
+  // Return to Castle Wolfenstein reads every .tga from the bottom row up; the others by the header.
+  const fs::path root = fs::temp_directory_path() / "ge_se_tga_rows";
+  const std::vector<uint8_t> top = {10, 20, 30, 255}, under = {1, 2, 3, 255};
+  ge::assets::Image img{1, 2, top};
+  img.rgba.insert(img.rgba.end(), under.begin(), under.end());
+  for (const char* id : {"q3", "rtcw"}) {
+    const ge::classic::content::Profile* p = ge::classic::content::find_profile(id);
+    CHECK(p != nullptr);
+    if (p == nullptr) continue;
+    const std::string base(p->base_dir);
+    write(root / base / "textures" / "sky.tga", ge::assets::encode_tga(img));
+    cl::SearchPath sp;
+    std::string error;
+    CHECK_MSG(cl::open_game_dir(root.string(), base, sp, error, *p), error);
+    const auto read = ge::classic::content::open_picture(sp, "textures/sky.tga");
+    CHECK(read && read->rgba.size() == 8);
+    if (!read || read->rgba.size() != 8) continue;
+    const std::vector<uint8_t> first(read->rgba.begin(), read->rgba.begin() + 4);
+    CHECK_MSG(first == (std::string_view(id) == "rtcw" ? under : top), id);
+  }
   ge::test::clear_dir(root);
 }
 

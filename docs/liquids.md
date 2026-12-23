@@ -229,6 +229,15 @@ skins over.
 loud as the pool is near, wide and open there now, a hiss, the skin's ticks, and each burst, blast,
 cracked plate and plunge where it happened. `lava_places` gives the pools to `lava_bed_update`.
 
+**In the classic games.** Every lava pool of a map is a body on the lake, those a map raises and
+drains too: each frame `move_liquids` (`kits/brush/app/bsp_liquids`) writes a moving pool's level, box
+and floor where its brush model stands, and its lamps and haze go with it. `level_lava_lamps` gives each
+of a pool's lights the level of the lake under it, so the walls flicker with what is seen
+(`BspDraw::lava_levels`, a frame behind). What goes in is what the acid is told
+(`shooters_edge/client/acid_things`): a body, a gib, an item, a shot or a blast breaks the crust as hard
+as it hits, what lies in it parts the plates, and a player's leap is a blow by how fast they fell. The
+sound is `client/lava_ear`: a bed for each lake, less behind a wall, gone 32 m off and in a paused game.
+
 **Exposure.** Lava is thousands of cd/m² in a night of 0.001. The frame has to adapt to the
 scene's emitters, not only to the sky. `FrameView::adapt_cd` is the luminance the eye adapts to
 from the scene's own lights. It is passed to the frame's white point and to the night's
