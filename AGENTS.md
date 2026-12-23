@@ -388,7 +388,7 @@ characters.
 | `engine/ragdoll/` | Limp bodies (`ge::ragdoll`, `docs/ragdoll.md`): shapes fitted to a mesh at death, Verlet points, rigid bones, joint ranges, fading tone, the blow, the game's sweep, the skin | `assets` |
 | `engine/bake/` | The light bake (`ge::bake`): charts and the atlas, a BVH ray tracer, direct light, colour bounce and the light's direction a luxel, worked out once on the CPU | `render` |
 | `engine/relight/` | The living light (`ge::relight`): tiles on a lattice that name the lamps they see, their shadows' edges, the bounce and its links, a figure's light; the GPU half is `engine/render/relight.hpp` | `render` |
-| `engine/particles/` | Particle effects as data (`ge::particles`): the effect text a game or a mod ships, read into a book with faults by line, and a burst or a trail thrown from it on a seed; no GPU | `render` |
+| `engine/particles/` | Particle effects as data (`ge::particles`): the effect text a game or a mod ships, a burst or a trail thrown from it on a seed; thrown fire and lightning that seeks its target; no GPU | `render` |
 | `engine/grass/` | The grass (`ge::grass`): kinds and recipes, covers from a heightfield's region or a mesh's floors, every blade scattered off its triangle's seed, a blade's sway in the engine's wind | `grass` |
 | `engine/toolkit/` | The commands `ge` and every game's player CLI share (`ge::toolkit`, `docs/gamecli.md` § The toolkit): the answer shape, rows run under the caller's name, a plugin's tool, pak, qc, mod, map | `agent-interface` |
 | `engine/cli/` | The `ge` command line for game repos (`cmake/Cli.cmake`): the command catalog, the answer shape and findings, and one file per command group | `agent-interface` |
