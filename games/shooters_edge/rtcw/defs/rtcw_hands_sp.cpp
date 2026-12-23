@@ -69,6 +69,10 @@ bool right_hand_turn(int32_t weapon, int32_t pair_clip, int32_t colt_clip) {
   return ((pair_clip + colt_clip) & 1) == 0;
 }
 
+constexpr float kSettles = 200;     // of the aim's spread, a second, over how steady the gun is
+constexpr double kKickSpreads = 3;  // the spread a point of kick adds
+constexpr int32_t kKickDice = 10;   // a submachine gun's kick: up to one less than this more
+
 // HOW EACH WEAPON HANDLES. `steady`: how slowly a turn spoils the aim (0: the aim does not care),
 // `kick`: the spread one shot adds (a third of it), `rifle_kick` the same away from the
 // campaign (-1: the same). A submachine gun's kick has a random part of 0..9 on top.
@@ -383,7 +387,7 @@ struct Hands {
         if (ps.ai_character != 0) {
           body(kRtcwBodyFire, true, true);
         } else if (left_to_fire(w) != 0) {  // the player lights the fuse and holds it
-          ps.grenade_time_left = w == kRtcwWeaponDynamite ? 50 : 4000;
+          ps.grenade_time_left = w == kRtcwWeaponDynamite ? 50 : kRtcwGrenadeLitMs;
           start(kRtcwHandsAttack1);
         }
         ps.weapon_delay = row.ready_ms;
@@ -448,7 +452,7 @@ struct Hands {
       if ((pair == 0 && !right_turn) || (colt == 0 && right_turn)) gap = 2 * row.next_shot_ms;
     }
     int32_t kick = h.rifle_kick >= 0 && rules.game_type != kRtcwGameSingle ? h.rifle_kick : h.kick;
-    if (h.random_kick && m.dice.roll != nullptr) kick += m.dice.roll(m.dice.ctx) % 10;
+    if (h.random_kick && m.dice.roll != nullptr) kick += m.dice.roll(m.dice.ctx) % kKickDice;
     const bool tireless = ps.ai_character == kAiProtoSoldier || ps.ai_character == kAiSuperSoldier;
     if (!tireless && row.heat_most_ms != 0 && keep.weapon_heats[w] != 0 &&
         keep.weapon_heats[w] >= row.heat_most_ms) {
@@ -457,7 +461,7 @@ struct Hands {
       gap = 2000;  // an overheated gun rests two seconds
     }
     if (ps.powerups[kRtcwPowerHaste] != 0) gap = int32_t(double(gap) / 1.3);
-    keep.aim_spread_float = float(double(keep.aim_spread_float) + 3.0 * kick);
+    keep.aim_spread_float = float(double(keep.aim_spread_float) + kKickSpreads * kick);
     if (keep.aim_spread_float > 255) keep.aim_spread_float = 255;
     ps.aim_spread = to_whole(keep.aim_spread_float);
     ps.weapon_time += gap;
@@ -603,11 +607,11 @@ void rtcw_aim_spread_sp(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove&
   const auto turn = [](int32_t a) { return double(a) * (360.0 / 65536); };
   const float command_s = float(double(m.cmd.server_time - m.old_cmd.server_time) / 1000.0);
   float steady = handling(ps.weapon).steady;
-  float grow = 0, settle = 200.0f;
+  float grow = 0, settle = kSettles;
   if (steady != 0) {
     if ((ps.entity_flags & kEfCrouching) != 0 && ps.ground_entity != kNoGround)
       steady = float(double(steady) * 0.5);  // steadier crouched on the ground
-    settle = command_s * 200.0f / steady;
+    settle = command_s * kSettles / steady;
     float moved = 0;
     for (int i = 0; i < 2; ++i)
       moved = float(double(moved) + std::abs(turn(m.cmd.angles[i]) - turn(m.old_cmd.angles[i])));
@@ -631,6 +635,17 @@ void rtcw_aim_spread_sp(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove&
   if (keep.aim_spread_float < 0) keep.aim_spread_float = 0;
   if (keep.aim_spread_float > 255) keep.aim_spread_float = 255;
   ps.aim_spread = to_whole(keep.aim_spread_float);
+}
+
+int32_t rtcw_gap_after_shot_sp(int32_t weapon) { return gap_after_shot(weapon, 0); }
+
+int32_t rtcw_held_aim_spread_sp(int32_t weapon) {
+  constexpr double kSecondMs = 1000;
+  const Handling h = handling(weapon);
+  if (h.steady == 0) return 0;
+  const double kick = h.kick + (h.random_kick ? (kKickDice - 1) / 2.0 : 0);
+  const double settled = gap_after_shot(weapon, 0) / kSecondMs * double(kSettles / h.steady);
+  return kKickSpreads * kick > settled ? 255 : 0;
 }
 
 int32_t rtcw_left_to_fire_sp(const RtcwPlayerState& ps, bool no_weapon_clips) {

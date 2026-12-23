@@ -22,15 +22,17 @@
 
 namespace ge::classic {
 
-inline constexpr float kRtcwShotReach = 8192;    // a round's flight; through a scope, twice it
-inline constexpr float kRtcwKnifeReach = 48;     // a blade's
-inline constexpr float kRtcwCastStray = 2048;    // the worst shot among the characters, sideways
-inline constexpr float kRtcwCastStrayUp = 2560;  // and up or down
-inline constexpr float kRtcwHeadHalf = 6;        // the head's box, each way from its middle
-inline constexpr float kRtcwHeadReach = 64;      // how far past the body's box a round finds it
-inline constexpr float kRtcwHeadRange = 1024;    // no headshot from further away
-inline constexpr int32_t kRtcwHeadKills = 200;   // what a headshot that kills outright takes
-inline constexpr int32_t kRtcwGibLine = -40;     // health at which a body is blown apart
+inline constexpr float kRtcwShotReach = 8192;     // a round's flight; through a scope, twice it
+inline constexpr float kRtcwKnifeReach = 48;      // a blade's
+inline constexpr int32_t kRtcwBladeLuck = 5;      // a stab takes up to one less than this more
+inline constexpr double kRtcwArmourShare = 0.66;  // of a blow, what armour takes
+inline constexpr float kRtcwCastStray = 2048;     // the worst shot among the characters, sideways
+inline constexpr float kRtcwCastStrayUp = 2560;   // and up or down
+inline constexpr float kRtcwHeadHalf = 6;         // the head's box, each way from its middle
+inline constexpr float kRtcwHeadReach = 64;       // how far past the body's box a round finds it
+inline constexpr float kRtcwHeadRange = 1024;     // no headshot from further away
+inline constexpr int32_t kRtcwHeadKills = 200;    // what a headshot that kills outright takes
+inline constexpr int32_t kRtcwGibLine = -40;      // health at which a body is blown apart
 
 struct RtcwGun {
   int32_t weapon = kRtcwWeaponNone;

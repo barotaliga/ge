@@ -289,11 +289,9 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   holograms_ = f.picture != nullptr && f.picture->ce.respawns && !f.classic;
   collect_lights(*scene, order_);
   list_.lights = lights_;
-  // Under r_fog_areas the fog brushes are the frame's area fog: no figure lays its own.
-  if (f.picture != nullptr && f.picture->ce.fog_areas && !f.classic)
-    list_.fogs = {};
-  else
-    list_.fogs = f.map->fogs;
+  // In the modern look the fog brushes are the frame's area fog: no figure lays its own.
+  list_.fogs = {};
+  if (f.classic) list_.fogs = f.map->fogs;
   // cg_shadows 2: every figure, item and piece casts, but for what the parts below leave out.
   list_.casts = f.picture != nullptr && f.picture->q3fx.shadows == 2;
   eyes_.eye = ba::eye_of(*f.eye);

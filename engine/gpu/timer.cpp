@@ -63,16 +63,18 @@ const wgpu::PassTimestampWrites* PassTimer::writes(uint32_t i) const {
   return active() && i < writes_.size() ? &writes_[i] : nullptr;
 }
 
-void PassTimer::resolve(wgpu::CommandEncoder& encoder) {
-  if (!active() || readings_->pending)
-    return;  // the last readings are still on their way: skip a frame
+bool PassTimer::resolve(wgpu::CommandEncoder& encoder) {
+  resolved_now_ = active() && !readings_->pending;
+  if (!resolved_now_) return false;  // the last readings are still on their way: skip a frame
   const uint32_t count = static_cast<uint32_t>(writes_.size() * 2);
   encoder.ResolveQuerySet(queries_, 0, count, resolved_, 0);
   encoder.CopyBufferToBuffer(resolved_, 0, readback_, 0, uint64_t{count} * sizeof(uint64_t));
+  return true;
 }
 
 void PassTimer::request(Device&) {
-  if (!active() || readings_->pending) return;
+  if (!resolved_now_) return;
+  resolved_now_ = false;
   readings_->pending = true;
   future_ = readback_.MapAsync(
       wgpu::MapMode::Read, 0, core::to_size(readback_.GetSize()),
@@ -82,6 +84,7 @@ void PassTimer::request(Device&) {
           const auto* t = static_cast<const uint64_t*>(buffer.GetConstMappedRange());
           r->begin_ns = t[0];
           pass_times(t, r->ms.size(), r->ms, r->span_ms, r->start_ms);
+          ++r->reads;
           buffer.Unmap();
         }
         r->pending = false;

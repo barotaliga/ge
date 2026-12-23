@@ -396,6 +396,7 @@ std::vector<uint8_t> draw_square(ge::gpu::Device& d, const ge::gpu::PipelineSet&
   v.eye[2] = -4;
   MorphDraw draw;
   draw.ambient[0] = draw.ambient[1] = draw.ambient[2] = 1;
+  draw.light_in_white = true;
   draw.material = material;
   const MorphDraw draws[1] = {draw};
   prepare_morph(d, morph, draws, v);
@@ -487,18 +488,22 @@ TEST(a_material_draws_by_its_own_pipelines_and_by_colour_alone_as_before) {
   steel[0].skin.emissive.width = steel[0].skin.emissive.height = 1;
   steel[0].skin.emissive.rgba = {255, 255, 255, 255};  // the test's sky is dark: seen by its glow
   const TintRamps ramps;
-  Morph first, made, again;
+  MorphModel dull[1] = {steel[0]};
+  dull[0].skin.reflects = 0;
+  Morph first, made, again, less;
   CHECK(create_morph(d, set, first, layout, plain, ramps));
   const size_t before = set.size();
   CHECK(create_morph(d, set, made, layout, steel, ramps));
   CHECK(set.size() == before + 2);
   CHECK(create_morph(d, set, again, layout, steel, ramps));
   CHECK(set.size() == before + 2 && again.p_material == made.p_material);
+  CHECK(create_morph(d, set, less, layout, dull, ramps));
   CHECK(set.finish(d));
   const FrameGroup frame = frame_group(d, layout, uniforms, sky);
   FrameUniforms staged{};
   FrameView v;
   v.eye[2] = -4;
+  v.lamp_lux = 1000;  // an eye that sees: the room is shown in its white
   fill_uniforms(staged, v, 32, 32);
   d.queue.WriteBuffer(uniforms, 0, &staged, sizeof staged);
   const std::vector<uint8_t> colour = draw_square(d, set, first, frame.all);
@@ -506,5 +511,13 @@ TEST(a_material_draws_by_its_own_pipelines_and_by_colour_alone_as_before) {
   const std::vector<uint8_t> lit = draw_square(d, set, made, frame.all);
   CHECK(lit != colour);
   CHECK(lit == draw_square(d, set, again, frame.all));
+  // The red of the picture's middle: the room's light in it goes with `reflects`, its glow stays.
+  auto middle = [](const std::vector<uint8_t>& p) {
+    uint16_t half = 0;
+    std::memcpy(&half, p.data() + size_t{(16 * 32 + 16) * 8}, 2);
+    return ge::render::half_to_float(half);
+  };
+  const std::vector<uint8_t> bare = draw_square(d, set, less, frame.all);
+  CHECK(middle(bare) > 0 && middle(bare) < middle(lit));
   CHECK(d.errors.load() == 0);
 }
