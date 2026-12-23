@@ -119,4 +119,8 @@ void place_water_sheets(gpu::Device& device, Water& water, const FrameView& view
 void encode_water_sheets(const Water& water, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                          wgpu::CommandEncoder& encoder);
 
+// MEASURING ONLY, never merged: GE_WATER_CUT leaves parts of the water out, a bit each: 1 the net
+// never thrown again, 2 its heights never, 4 the sheet frozen, 8 no dapples, 16 flat vertices.
+int water_cut();
+
 }  // namespace ge::render

@@ -246,7 +246,7 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) level: u32)
   let reach = select(0.0, kUnderReach, kUnderside);
   xz = clamp(xz, body.box.xy - reach, body.box.zw + reach);
   var y = select(body.info.x, body.sun.z, kUnderside) + height_at(xz, frame.time.x, 4.0 * s);
-  if (!kUnderside) {
+  if (!kUnderside && body.chop.w < 0.5) {
     y += sheet_height(xz, s);
   }
   if (level > 0u) {

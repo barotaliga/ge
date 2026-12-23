@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <initializer_list>
 
@@ -323,7 +324,8 @@ std::array<bool, kNetSlices> slices_of(const Water& water, const Water::Slot& sl
   for (int i = 0; i < 8; ++i) out[static_cast<size_t>(i)] = 0.35 * lm::pow(1.55, i - 1) < depth;
   // The shafts read the fourth whatever the depth (wgsl/water_sheet_read.wgsl's kShaftSlice).
   if (in) out[3] = true;
-  for (int i = 8; i < 12; ++i) out[static_cast<size_t>(i)] = water.quality.dapples && over;
+  for (int i = 8; i < 12; ++i)
+    out[static_cast<size_t>(i)] = water.quality.dapples && over && (water_cut() & 2) == 0;
   return out;
 }
 
@@ -442,6 +444,13 @@ void step_sheet(gpu::Device& device, WaterSheet& s, const Water& water, const Po
   }
   // What changed at a standing clock (its walls, the rain, a ring) takes a step of no time to be
   // seen.
+  if ((water_cut() & 4) != 0 && !s.fresh) {
+    s.steps = 0;
+    s.net = false;
+    s.centre[0] = s.was[0];
+    s.centre[1] = s.was[1];
+    return;
+  }
   const bool changed =
       s.plan_dirty || other_slices || !s.waiting.empty() || s.rain != view.weather.rain;
   s.rain = view.weather.rain;
@@ -452,10 +461,19 @@ void step_sheet(gpu::Device& device, WaterSheet& s, const Water& water, const Po
   s.net = s.steps > 0 && s.slices[0] &&
           (s.fresh || changed ||
            std::fabs(s.time - s.net_time) >= kNetPace[water.quality.reflect ? 0 : 1] - 1e-6);
+  if ((water_cut() & 1) != 0 && !s.fresh) s.net = false;
   if (s.net) s.net_time = s.time;
 }
 
 }  // namespace
+
+int water_cut() {
+  static const int cut = [] {
+    const char* v = std::getenv("GE_WATER_CUT");
+    return v ? std::atoi(v) : 0;
+  }();
+  return cut;
+}
 
 void create_water_sheets(gpu::Device& device, gpu::PipelineSet& pipelines, WaterSheets& sheets) {
   constexpr auto kCompute = wgpu::ShaderStage::Compute;
@@ -574,7 +592,7 @@ void place_water_sheets(gpu::Device& device, Water& water, const FrameView& view
     put(b.sheet, {s.centre[0], s.centre[1], double(at) * kSheetLayers, own ? 1.0 : 0.0});
     put(b.cells, {kSheetFine, s.wide, kSheetRipple[0], kSheetRipple[1]});
     std::copy(std::begin(s.sea), std::begin(s.sea) + 3, std::begin(b.chop));
-    b.chop[3] = 0;
+    b.chop[3] = (water_cut() & 16) != 0 ? 1.0f : 0.0f;
     std::copy(std::begin(s.sea) + 4, std::begin(s.sea) + 7, std::begin(b.wind));
     // The net's light: the sun's own share is worked out a pixel; a room's lamp is a share of it.
     const bool sun = s.key[3] < 0.01f;

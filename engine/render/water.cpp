@@ -681,7 +681,7 @@ void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int
     // The water's light on the room: only off a surface of its own with a key light on it, and
     // never for an eye under water, whose view up and scene were drawn before it.
     slot.dapples = water.quality.dapples && water.quality.sunlight && water.eye_under < 0 &&
-                   !slot.hidden && b.sheet[3] > 0 && b.wind[3] != 0 &&
+                   (water_cut() & 8) == 0 && !slot.hidden && b.sheet[3] > 0 && b.wind[3] != 0 &&
                    dapples_in_view(slot, cam, view.eye);
     slot.quiet = b.foam[1] <= 0 && b.surf[0] <= kSurfFrom;
     slot.churns = view.time_s < slot.churn_until;
