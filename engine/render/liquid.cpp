@@ -58,7 +58,7 @@ std::array<Named, 7> build() {
   crusted.lava.crust_hot = 720;
   // Over lava a thin soot hangs, its underside lit orange by the melt.
   for (LiquidLook* l : {&molten, &crusted}) {
-    l->fume.density = 1.2;
+    l->fume.density = 1.8;
     l->fume.scale_m = 2.8;
     l->fume.albedo = {0.40, 0.34, 0.28};
     l->fume.drift_mps = 1.15;

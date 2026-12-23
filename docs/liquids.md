@@ -420,6 +420,8 @@ the way up. Here the smoke rises where the melt is open now, and it is lit by th
      came from a foot off to one side, by a slow draught that is stronger higher up.
    - *Billows*: two reads of the cellular channel of the cloud's noise, climbing and rolling, carve
      round heads and folds into them.
+   - *Clear while hot*: the gas turns to smoke over its first metre and a half, so the lake under it stays
+     crisp and the columns stand in the air over it.
    - *Light from below*: a point reads the light map at the mip as wide as it is high, which is the melt
      as seen from there. So a seam lights a curtain over itself, a raft leaves a dark one, and high up
      all of the lake is one glow. The smoke under a point shades it: a billow is bright beneath and
