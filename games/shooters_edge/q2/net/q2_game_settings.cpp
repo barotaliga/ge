@@ -237,8 +237,8 @@ bool configured(void* g, const gs::ServerConfig& c, std::string& error) {
   if (c.cheats != game.match_cfg.cheats)  // held for the next map, as the game's own setting is
     game.rules.console(c.cheats != 0 ? "cheats 1" : "cheats 0");
   if (game.host == nullptr)
-    for (const std::string& line : cl::remix_rules_moved(
-             game.remix, game.remix_run, c.rules, game.rules->cvars, said))
+    for (const std::string& line :
+         cl::remix_rules_moved(game.remix, game.remix_run, c.rules, game.rules->cvars, said))
       game.rules.console(line);
   game.relay.cfg = std::move(relay);
   game.match_cfg = c;

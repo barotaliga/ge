@@ -323,10 +323,10 @@ bool configured(void* g, const gs::ServerConfig& c, std::string& error) {
     if (rule_fits(rule, value, error)) continue;
     // The running rules had the line as it was typed: back to what they played with.
     if (const ge::console::Cvar* v = game.rules ? game.rules->cvars.find(rule) : nullptr)
-      game.rules.console("set " + rule + " \"" +
-                         (was != game.typed.rules.end() && !was->second.empty() ? was->second
-                                                                                : v->fallback) +
-                         "\"");
+      game.rules.console(
+          "set " + rule + " \"" +
+          (was != game.typed.rules.end() && !was->second.empty() ? was->second : v->fallback) +
+          "\"");
     return false;
   }
   const ServerConfig& now = game.qw ? game.qw->cfg : game.cfg;
@@ -351,9 +351,8 @@ bool configured(void* g, const gs::ServerConfig& c, std::string& error) {
   game.vote.settings = gs::vote_settings(c);
   game.timeout.settings = gs::timeout_settings(c);
   if (game.host == nullptr && game.rules)
-    for (const std::string& line :
-         cl::remix_rules_moved(game.remix, game.remix_run, game.settings.rules, game.rules->cvars,
-                               game.repo_said))
+    for (const std::string& line : cl::remix_rules_moved(
+             game.remix, game.remix_run, game.settings.rules, game.rules->cvars, game.repo_said))
       game.rules.console(line);
   if (game.qw)
     qw_take_settings(*game.qw, next);

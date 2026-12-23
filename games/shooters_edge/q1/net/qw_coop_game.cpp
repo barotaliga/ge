@@ -37,7 +37,8 @@ std::string rule(const gs::ServerConfig& c, const char* name, const char* fallba
 void say_no_remix(CoopGame& g, const gs::ServerConfig& now, bool was_on) {
   if (was_on || std::atoi(rule(now, "cr_enabled", "0").c_str()) == 0) return;
   g.said.emplace_back(
-      "Classic remix plays in matches only: this co-op campaign stays the game's own. Set sv_coop 0 "
+      "Classic remix plays in matches only: this co-op campaign stays the game's own. Set sv_coop "
+      "0 "
       "for a remixed match.");
 }
 

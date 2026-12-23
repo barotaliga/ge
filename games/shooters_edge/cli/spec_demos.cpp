@@ -275,7 +275,8 @@ int refuse_format(gc::Ctx& ctx, const fs::path& file, const fs::path& out) {
     const std::string own = "." + std::string(m->record_ext);
     if (ext == own)
       return gc::refuse(ctx, 1, from + " does not convert to a " + own,
-                        "a " + own + " is written from a replay file: secli demos convert <a .ged> " +
+                        "a " + own +
+                            " is written from a replay file: secli demos convert <a .ged> " +
                             "<name>" + own + " --pov=<player>");
     if (all.find(own) == std::string::npos) all = own + ", " + all;
   }

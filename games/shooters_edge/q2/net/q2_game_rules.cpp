@@ -433,8 +433,8 @@ const gs::ServerGame& make() {
     };
     s.listing = shooters_edge::net::listing_protocol("q2");
     s.reopened = reopened;
-    s.tv_frame = tv_state;
-    s.tv_keyframe = tv_state;
+    s.tv_frame = tv_frame;
+    s.tv_keyframe = tv_keyframe;
     s.tv_commands = tv_commands;
     s.command_weapons = kQ2CommandWeapons;
     s.command_buttons = "attack use bit2 bit3 bit4 bit5 bit6 any";

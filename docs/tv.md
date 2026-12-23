@@ -819,8 +819,16 @@ to our `sesv +set fs_basegame q2` and to an unmodified server alike:
 
 ## Quake II's TV
 
-Quake II has no stream port and no TV of its own, and an unmodified client of Quake II knows
-only how to join a server. So our TV for it is a server to its viewers
+**Our own server's broadcast** (`sesv +set fs_basegame q2 --tvport=27985`, and every recording the
+server makes: `sv_autorecord`, `serverrecord`) carries the match as Quake II's multiview stream
+(`q2/net/q2_game_tv.hpp`): the game state at each keyframe, then a block of what changed ten times a
+second. `se -tv <host:port>` shows it through one player's eyes, `demo_track <slot>` moves to
+another, and a finished file opens the same way (`q2/client/q2_live_eye.hpp`). A server that runs a
+mod's own game library broadcasts no picture: watch it by joining.
+
+**For a server that is not ours, and for unmodified clients**, there is the relay. Quake II has no
+stream port and no TV of its own, and an unmodified client of Quake II knows only how to join a
+server. So that TV is a server to its viewers
 (`games/shooters_edge/q2/net/q2_tv_relay.hpp`):
 
 ```

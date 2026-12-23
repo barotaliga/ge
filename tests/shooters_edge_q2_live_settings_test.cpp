@@ -131,11 +131,12 @@ TEST(the_console_s_sv_cheats_is_a_quake_ii_server_s_cheats) {
 // The game's own names for the server's settings, as its server.cfg files write them.
 TEST(quake_ii_s_own_names_set_the_server_s_settings) {
   const sv::ServerGame game = cn::q2_game();
-  for (const auto& [name, setting] : {std::pair<std::string, std::string>{"password", "sv_password"},
-                                      {"hostname", "sv_hostname"},
-                                      {"maxclients", "sv_maxclients"},
-                                      {"timeout", "sv_timeout"},
-                                      {"cheats", "sv_cheats"}}) {
+  for (const auto& [name, setting] :
+       {std::pair<std::string, std::string>{"password", "sv_password"},
+        {"hostname", "sv_hostname"},
+        {"maxclients", "sv_maxclients"},
+        {"timeout", "sv_timeout"},
+        {"cheats", "sv_cheats"}}) {
     bool found = false;
     for (int i = 0; i < game.name_count; i++)
       found = found || (game.names[i].name == name && game.names[i].setting == setting);

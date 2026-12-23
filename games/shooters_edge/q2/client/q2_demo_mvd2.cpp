@@ -747,6 +747,17 @@ bool mvd2_reader_level(const DemoConvert& c, Mvd2Level& out) {
   return true;
 }
 
+int mvd2_view_player(const DemoConvert& c) {
+  const auto* view = dynamic_cast<const Mvd2ToQ2*>(c.stream.get());
+  return view != nullptr && view->pov >= 0 ? view->pov : -1;
+}
+
+bool mvd2_view_has(const DemoConvert& c, int slot) {
+  const auto* view = dynamic_cast<const Mvd2ToQ2*>(c.stream.get());
+  return view != nullptr && slot >= 0 && size_t(slot) < view->r.now.players.size() &&
+         view->r.now.players[size_t(slot)].in;
+}
+
 bool mvd2_view(std::span<const uint8_t> bytes, int slot, std::vector<uint8_t>& out,
                std::string& error, bool player_stats) {
   DemoConvert c;

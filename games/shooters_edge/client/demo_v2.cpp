@@ -419,6 +419,7 @@ struct DemoUnpacker::State {
   ReplayChunks* seen = nullptr;
   bool opened = false, started = false;
   bool server = false;  // the server core's recording of a match, not one `pack_demo` wrote
+  const ClientModule* from = nullptr;  // the game whose frames hold a part (server_block)
   ReplayChunks* module_of(uint32_t track) {
     for (auto& [t, u] : modules)
       if (t == track) return u.get();
@@ -443,25 +444,32 @@ bool server_recording(const gr::StreamHeader& h) {
   return state && frames;
 }
 
-// A block of it where the broadcast is a multiview stream (QuakeWorld's): the first keyframe opens
-// the match and every frame goes on from there, so the later keyframes say nothing new. False when
-// the game's broadcast is no such stream.
-bool server_block(const gr::Block& b, bool& started, std::vector<uint8_t>& out,
-                  std::string& error) {
+// A block of it as the match's multiview recording: the broadcast is that recording itself
+// (QuakeWorld's), or each frame holds a part of it (`ClientModule::broadcast_part`, `from` once
+// found). The first keyframe opens the match and every frame goes on from there, so the later
+// keyframes say nothing new. False when the broadcast has no such recording.
+bool server_block(const gr::Block& b, bool& started, const ClientModule*& from,
+                  std::vector<uint8_t>& out, std::string& error) {
   for (const gr::Chunk& c : b.chunks) {
-    if (c.track == ge::server::kRecordKeyframeTrack && !started) {
-      if (!is_multiview(c.bytes)) {
+    const bool keyframe = c.track == ge::server::kRecordKeyframeTrack;
+    if (keyframe ? started : !started || c.track != ge::server::kRecordFramesTrack) continue;
+    std::span<const uint8_t> bytes = c.bytes;
+    if (keyframe && !is_multiview(bytes)) {
+      for (const ClientModule* m : client_modules())
+        if (from == nullptr && m->broadcast_part != nullptr && m->broadcast_part(c.bytes, bytes))
+          from = m;
+      if (from == nullptr) {
         error =
             "a server's record of where every player was, which has no picture of the match: "
             "record matches to watch with sv_demo_pov 1 (each player's own demo) or the game's "
             "own server recording (Quake II: mvdrecord)";
         return false;
       }
-      started = true;
-      out.insert(out.end(), c.bytes.begin(), c.bytes.end());
-    } else if (c.track == ge::server::kRecordFramesTrack && started) {
-      out.insert(out.end(), c.bytes.begin(), c.bytes.end());
+    } else if (from != nullptr && !from->broadcast_part(c.bytes, bytes)) {
+      continue;  // a frame with nothing new
     }
+    started = true;
+    out.insert(out.end(), bytes.begin(), bytes.end());
   }
   return true;
 }
@@ -505,7 +513,7 @@ bool unpack_more(DemoUnpacker& u, std::span<const uint8_t> file, std::vector<uin
     }
     u.blocks++;
     if (st.server) {
-      if (!server_block(b, st.started, out, error)) return false;
+      if (!server_block(b, st.started, st.from, out, error)) return false;
       continue;
     }
     for (const gr::Chunk& c : b.chunks) {

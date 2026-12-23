@@ -168,6 +168,10 @@ struct ClientModule {
   CaptionGlyphsFn caption_glyphs = nullptr;
   // A multiview recording's view moved to the player in `slot`; false with the reason.
   bool (*demo_follow)(Demo& d, int slot, std::string& error) = nullptr;
+  // Its servers' own recordings of a match (`sv_autorecord`; demo_v2.hpp): the part of a broadcast
+  // frame that is its multiview recording's next bytes. False when the frame holds none.
+  bool (*broadcast_part)(std::span<const uint8_t> frame,
+                         std::span<const uint8_t>& recording) = nullptr;
   // A LIVE BROADCAST OF ITS SERVERS' that is no recording (Quake III Arena's match of every
   // player, tv_live.hpp) read as one player's eye: a reader of `stream` (its header whole so
   // far), null when the stream is not its game's.

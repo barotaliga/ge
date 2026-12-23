@@ -527,6 +527,8 @@ inline constexpr int kArsenalMoreRows = 0x80;
 // Every client told the server is going, and dropped.
 void q2_net_stop(Q2NetServer& s);
 int q2_net_clients(const Q2NetServer& s);
+// The 10 Hz rules frame it is in, counted from the level's start.
+int64_t q2_net_frame(const Q2NetServer& s);
 // The status text a `status` request is answered with (the server info, then a line a player):
 // what a heartbeat carries to the masters.
 std::string q2_status_text(const Q2NetServer& s);

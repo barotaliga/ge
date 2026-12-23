@@ -114,7 +114,8 @@ TEST(a_classic_match_plays_back_as_every_player_saw_it) {
   int read = 0;
   cl::DemoRead last = cl::DemoRead::frame;
   while ((last = cl::next_frame(demo, error)) == cl::DemoRead::frame) read++;
-  CHECK_MSG(last == cl::DemoRead::end && read > frames / 2, std::to_string(read) + " read " + error);
+  CHECK_MSG(last == cl::DemoRead::end && read > frames / 2,
+            std::to_string(read) + " read " + error);
   std::vector<cl::ExportedView> own;
   CHECK_MSG(cl::export_views(mvd, -1, cl::DemoFormat::client, own, error), error);
   CHECK_MSG(own.size() == 4, std::to_string(own.size()) + " players' recordings");
