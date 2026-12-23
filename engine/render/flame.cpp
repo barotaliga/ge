@@ -182,7 +182,8 @@ void create_flames(gpu::Device& device, gpu::PipelineSet& pipelines, Flames& fl,
   const wgpu::ShaderModule m = gpu::create_shader(device, wgsl::flame, "flame");
   // Light added to the picture; the motion target's reactive channel its largest.
   wgpu::BlendState add{};
-  add.color = {wgpu::BlendOperation::Add, wgpu::BlendFactor::One, wgpu::BlendFactor::One};
+  add.color = {wgpu::BlendOperation::Add, wgpu::BlendFactor::One,
+               wgpu::BlendFactor::OneMinusSrcAlpha};
   add.alpha = {wgpu::BlendOperation::Add, wgpu::BlendFactor::Zero, wgpu::BlendFactor::One};
   wgpu::BlendState most{};
   most.color = {wgpu::BlendOperation::Max, wgpu::BlendFactor::One, wgpu::BlendFactor::One};
