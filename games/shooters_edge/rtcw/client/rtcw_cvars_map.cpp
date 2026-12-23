@@ -66,6 +66,7 @@ void add_rtcw_map_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
          &on.ambient_scale);
   // The rest as its generation has them; a name registered above stays as it is there.
   ge::classic::add_gen3_map_cvars(v, on);
+  ge::classic::add_gen3_sun_cvar(v, on);
 }
 
 }  // namespace shooters_edge::client
