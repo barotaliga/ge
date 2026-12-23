@@ -304,8 +304,8 @@ TEST(quake_twos_bfg_lasers_strike_beside_its_line) {
             std::to_string(flying));
 }
 
-// A tap fires the chaingun's burst on: a bullet a step for its first five steps and two for the
-// next four, 13 in all, the clock running on after attack is let go.
+// A tap fires the chaingun's burst on: a bullet a step for its nine steps before the spin (two a
+// step for the last five only while held), the clock running on after attack is let go.
 TEST(quake_twos_chaingun_tapped_fires_its_burst_on) {
   Stage d("q2");
   d.at[1] = {-250, 300, 24};  // Bo out of the line
@@ -314,7 +314,7 @@ TEST(quake_twos_chaingun_tapped_fires_its_burst_on) {
   d.tick(sh::kButtonAttack, gc::kQ3LightningGun, 1);
   d.tick(0, 0, 120);
   const int spent = had - d.g().clients[0].ps.ammo[gc::kQ3LightningGun];
-  CHECK_MSG(spent == 13, std::to_string(spent));
+  CHECK_MSG(spent == 9, std::to_string(spent));
 }
 
 // Held into its round of three bullets and let go, it fires to the end of the round and spins

@@ -127,6 +127,20 @@ TEST(a_live_grenade_slips_out_of_a_dying_hand) {
   CHECK(f.me().grenade_time_left == 0);
 }
 
+// The one whose burst kills him is still at work while the other falls: no room was left for it.
+TEST(a_live_grenade_falls_as_another_bursts) {
+  Range f;
+  f.me().stats[gc::kRtcwStatHealth] = 1;
+  for (const float pitch : {80.0f, -80.0f}) f.launch(gc::kRtcwMpWeaponGrenadeLauncher, pitch);
+  f.rules->missiles.shrink_to_fit();
+  f.rules->missiles[0].bursts_ms = f.now;
+  f.me().grenade_time_left = 3000;
+  f.frames(50);
+  CHECK(f.me().stats[gc::kRtcwStatHealth] <= 0);
+  CHECK(f.rules->missiles.size() == 3);
+  CHECK(f.rules->missiles[0].burst_at >= 0 && f.rules->missiles[2].burst_at < 0);
+}
+
 TEST(a_rocket_flies_straight_and_kicks) {
   Range f;
   f.launch(gc::kRtcwMpWeaponPanzerfaust, 0);

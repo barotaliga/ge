@@ -16,7 +16,8 @@
 // - **The moment's lights** (a rocket going by, a blast, another's flash), each lit only when the
 //   line from the grip to it is clear; the player's own flash is the hand's (`HandFrame::flash`).
 // - **The roll-off**: the whole rolled off past the floor's light (kHeldMostShare), so no lamp
-//   washes the gun out to white.
+//   washes the gun out to white. A weapon that says what it is made of is held lower
+//   (world_models.hpp's kMaterialKnee), set by the caller.
 //
 // ge:summary The held weapon's draw: its placement and its light, lamps seen from the gun only
 // ge:keywords held_draw view-model-light r_viewmodel_light held-weapon gun-shadow lamp-sight

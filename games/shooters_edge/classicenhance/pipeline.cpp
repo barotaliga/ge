@@ -74,6 +74,30 @@ std::string network_key(const EnhanceOptions& e) {
   return key + " network " + e.network->digest + " on " + (e.device ? e.device->name() : "cpu");
 }
 
+// THE PROGRAMS OF A FULL-COLOUR GAME: its search path, and its second program's beside it.
+std::vector<const classic::content::SearchPath*> programs_of(const Source& src) {
+  std::vector<const classic::content::SearchPath*> out{src.files.get()};
+  if (src.second_files != nullptr) out.push_back(src.second_files.get());
+  return out;
+}
+
+// A name the programs hold and the first of them that does.
+struct Held {
+  std::string name;
+  const classic::content::SearchPath* files = nullptr;
+};
+
+// What `list` (a search path's names) gives over every program, a name once as `same` folds it.
+template <typename List, typename Same>
+std::vector<Held> held_by(const Source& src, const List& list, const Same& same) {
+  std::vector<Held> out;
+  std::set<std::string> seen;
+  for (const classic::content::SearchPath* files : programs_of(src))
+    for (std::string& name : list(*files))
+      if (seen.insert(same(name)).second) out.push_back({std::move(name), files});
+  return out;
+}
+
 std::string stage_key(Stage s, const RunOptions& o) {
   std::string text = stage_name(s);
   if (s == Stage::textures) {
@@ -187,10 +211,32 @@ std::string upscaled_by(const RunOptions& o) {
              : std::string("the kernel");
 }
 
+// The textures of every program's maps: a second one's from the maps only it holds, less the names
+// the first's use.
+bool program_textures(const Source& src, std::span<const std::string> asked,
+                      std::vector<PackTexture>* out, std::string* error) {
+  if (!files_textures(*src.files, *src.profile, out, error, asked)) return false;
+  if (src.second_files == nullptr) return true;
+  const std::vector<std::string> firsts = classic::content::map_names(*src.files, *src.profile);
+  std::vector<std::string> maps;
+  for (std::string& map : classic::content::map_names(*src.second_files, *src.profile))
+    if (std::find(firsts.begin(), firsts.end(), map) == firsts.end() &&
+        (asked.empty() || std::find(asked.begin(), asked.end(), map) != asked.end()))
+      maps.push_back(std::move(map));
+  if (maps.empty()) return true;
+  std::set<std::string> seen;
+  for (const PackTexture& t : *out) seen.insert(t.name);
+  std::vector<PackTexture> more;
+  if (!files_textures(*src.second_files, *src.profile, &more, error, maps)) return false;
+  for (PackTexture& t : more)
+    if (seen.count(t.name) == 0) out->push_back(std::move(t));
+  return true;
+}
+
 // The game's textures as the run asks for them: every one its maps draw, or the first few.
 bool textures_asked(const Source& src, const RunOptions& o, classic::Palette* palette,
                     std::vector<PackTexture>* textures, std::string* error) {
-  if (src.full_colour() ? !files_textures(*src.files, *src.profile, textures, error, o.maps)
+  if (src.full_colour() ? !program_textures(src, o.maps, textures, error)
                         : !pack_textures(src.content(), palette, textures, error, *src.profile))
     return false;
   if (o.texture_limit > 0 && textures->size() > o.texture_limit) textures->resize(o.texture_limit);
@@ -317,22 +363,32 @@ bool run_lightmaps(const Source& src, const fs::path& dir, const RunOptions& o, 
   if (src.full_colour()) {
     // A full-colour game: its maps through its search path; the means from the enhanced albedo.
     const classic::content::Profile& profile = *src.profile;
-    std::vector<std::string> names;
-    for (const std::string& name : classic::content::map_names(*src.files, profile))
-      if (o.maps.empty() || std::find(o.maps.begin(), o.maps.end(), name) != o.maps.end())
-        names.push_back(name);
+    std::vector<Held> names = held_by(
+        src,
+        [&](const classic::content::SearchPath& files) {
+          return classic::content::map_names(files, profile);
+        },
+        classic::content::folded);
+    std::erase_if(names, [&](const Held& h) {
+      return !o.maps.empty() && std::find(o.maps.begin(), o.maps.end(), h.name) == o.maps.end();
+    });
     rep.started(names.size());
-    // Its materials, read once for each rules its maps ask: which faces light, and the sky's sun.
-    std::map<brush::MaterialRules, classic::content::MaterialSet> materials;
-    const auto book_of = [&](const std::string& map) -> const brush::MaterialBook& {
+    // Its materials, read once for each program and rules its maps ask: which faces light, and the
+    // sky's sun.
+    std::map<std::pair<const classic::content::SearchPath*, brush::MaterialRules>,
+             classic::content::MaterialSet>
+        materials;
+    const auto book_of = [&](const Held& map) -> const brush::MaterialBook& {
       brush::MaterialOptions reads;
-      reads.rules = classic::content::material_rules_of_map(profile, map);
-      const auto at = materials.find(reads.rules);
+      reads.rules = classic::content::material_rules_of_map(profile, map.name);
+      const std::pair key{map.files, reads.rules};
+      const auto at = materials.find(key);
       if (at != materials.end()) return at->second.book;
-      return materials.emplace(reads.rules, classic::content::open_materials(*src.files, reads))
+      return materials.emplace(key, classic::content::open_materials(*map.files, reads))
           .first->second.book;
     };
-    for (const std::string& name : names) {
+    for (const Held& map : names) {
+      const std::string& name = map.name;
       bool failed = false;
       if (resumed_map(name, rep, r, luxels, bytes, &failed, error)) {
         if (failed) return false;
@@ -340,13 +396,13 @@ bool run_lightmaps(const Source& src, const fs::path& dir, const RunOptions& o, 
       }
       const std::string path = classic::content::asset_path(profile.maps, name);
       std::vector<uint8_t> store;
-      const std::span<const uint8_t> file = classic::content::find_file(*src.files, path, store);
+      const std::span<const uint8_t> file = classic::content::find_file(*map.files, path, store);
       if (file.empty()) {
         *error = "map '" + name + "' is listed but does not read; check the packs are whole";
         return false;
       }
-      if (!rebake_one(name, file, path, {}, dir, o, rep, r, luxels, bytes, error, &book_of(name),
-                      src.files.get()))
+      if (!rebake_one(name, file, path, {}, dir, o, rep, r, luxels, bytes, error, &book_of(map),
+                      map.files))
         return false;
     }
     r.note = std::to_string(r.files) + " maps rebaked, " + std::to_string(luxels / 1000) +
@@ -401,25 +457,32 @@ bool run_sounds(const Source& src, const fs::path& dir, const RunOptions& o, Rep
   // The sounds' paths and a reader of each: the pack's entries, or a full-colour game's files
   // through its search path.
   vfs::Pak pak;
-  std::vector<std::string> paths;
+  std::vector<Held> paths;
   if (src.full_colour()) {
-    tree_files(*src.files, std::string(src.profile->sounds.dir), src.profile->sounds.ext, &paths);
+    paths = held_by(
+        src,
+        [&](const classic::content::SearchPath& files) {
+          std::vector<std::string> found;
+          tree_files(files, std::string(src.profile->sounds.dir), src.profile->sounds.ext, &found);
+          return found;
+        },
+        classic::content::folded);
   } else {
     if (!vfs::read_pak(src.content(), &pak, error)) return false;
     for (const vfs::PakEntry* e : classic::content::assets_of(pak, src.profile->sounds))
-      paths.push_back(e->path);
+      paths.push_back({e->path});
   }
   std::vector<uint8_t> store;
-  const auto bytes_of = [&](const std::string& path) -> std::span<const uint8_t> {
-    if (src.full_colour()) return classic::content::find_file(*src.files, path, store);
-    const vfs::PakEntry* e = vfs::pak_find(pak, path);
+  const auto bytes_of = [&](const Held& path) -> std::span<const uint8_t> {
+    if (path.files != nullptr) return classic::content::find_file(*path.files, path.name, store);
+    const vfs::PakEntry* e = vfs::pak_find(pak, path.name);
     return e != nullptr ? vfs::pak_file(src.content(), *e) : std::span<const uint8_t>{};
   };
   reports.started(paths.size());
   std::string index = "# path seconds loop-start source-hz noise-db removed-db added-db\n";
   uint32_t unread = 0;
-  for (const std::string& path : paths) {
-    const std::string rel = path.substr(past);
+  for (const Held& path : paths) {
+    const std::string rel = path.name.substr(past);
     if (const std::string* kept = reports.resumed(rel)) {
       index += *kept + "\n";
       r.files++;
@@ -432,7 +495,7 @@ bool run_sounds(const Source& src, const fs::path& dir, const RunOptions& o, Rep
       // A palette game's pack holds only sounds its engine plays: one that does not read is
       // damage. A full-colour game's folders also hold files its engine never loads.
       if (!src.full_colour()) {
-        *error = path;
+        *error = path.name;
         *error += ": ";
         *error += why;
         return false;
@@ -486,6 +549,16 @@ std::vector<std::string> full_colour_pictures(const classic::content::SearchPath
 
 std::string stem_of(const std::string& path) { return path.substr(0, path.rfind('.')); }
 
+// The same over every program, a picture's name once.
+std::vector<Held> program_pictures(const Source& src, std::string_view folder) {
+  return held_by(
+      src,
+      [&](const classic::content::SearchPath& files) {
+        return full_colour_pictures(files, std::string(folder));
+      },
+      [](const std::string& path) { return classic::content::folded(stem_of(path)); });
+}
+
 // A full-colour game's model skins: every picture under the models' folder enhanced the textures'
 // way into skins/<its safe name>/ (skins/index.txt names them), read by the game that draws the
 // model by the picture's path.
@@ -493,10 +566,9 @@ bool run_skins(const Source& src, const fs::path& dir, const RunOptions& o, Repo
                StageResult& r, std::string* error) {
   std::vector<PackTexture> skins;
   uint32_t unread = 0;
-  for (const std::string& path :
-       full_colour_pictures(*src.files, std::string(src.profile->models.dir))) {
-    const std::string name = stem_of(path);
-    std::optional<assets::Image> picture = classic::content::open_picture(*src.files, path);
+  for (const Held& path : program_pictures(src, src.profile->models.dir)) {
+    const std::string name = stem_of(path.name);
+    std::optional<assets::Image> picture = classic::content::open_picture(*path.files, path.name);
     if (!picture || picture->width <= 0 || picture->height <= 0) {
       unread++;
       continue;
@@ -553,23 +625,21 @@ bool run_models(const Source& src, const fs::path& dir, const RunOptions& o, Rep
 // `cached_picture` is asked by; the source is left in the packs, unlike a paletted game's.
 bool run_full_colour_pictures(const Source& src, const fs::path& dir, const RunOptions& o,
                               Reports& rep, StageResult& r, std::string* error) {
-  std::vector<std::string> paths =
-      full_colour_pictures(*src.files, std::string(src.profile->pictures.dir));
+  std::vector<Held> paths = program_pictures(src, src.profile->pictures.dir);
   for (const std::string_view more : src.profile->more_pictures)
-    for (std::string& path : full_colour_pictures(*src.files, std::string(more)))
-      paths.push_back(std::move(path));
+    for (Held& path : program_pictures(src, more)) paths.push_back(std::move(path));
   rep.started(paths.size());
   std::string index = "# name width height\n";
   uint32_t unread = 0;
-  for (const std::string& path : paths) {
-    const std::string name = stem_of(path);
+  for (const Held& path : paths) {
+    const std::string name = stem_of(path.name);
     if (const std::string* kept = rep.resumed(name)) {
       index += *kept + "\n";
       r.files++;
       if (!rep.item(name, error)) return false;
       continue;
     }
-    std::optional<assets::Image> picture = classic::content::open_picture(*src.files, path);
+    std::optional<assets::Image> picture = classic::content::open_picture(*path.files, path.name);
     if (!picture || picture->width <= 0 || picture->height <= 0) {
       unread++;
       if (!rep.item(name, error)) return false;
@@ -800,8 +870,11 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
     const bool asked =
         opts.only.empty() || std::find(opts.only.begin(), opts.only.end(), s) != opts.only.end();
     const bool left = remade != nullptr && s == Stage::sounds;
-    const std::string key =
-        left ? fnv_hex(std::string(stage_name(s)) + " left as " + remade->id) : stage_key(s, opts);
+    const std::string key = left ? fnv_hex(std::string(stage_name(s)) + " left as " + remade->id)
+                            : source.second_files != nullptr
+                                // a cache made before both programs' packs were read is made again
+                                ? fnv_hex(stage_key(s, opts) + " second program")
+                                : stage_key(s, opts);
     auto skip = [&](const char* why) {
       r.note = why;
       report->stages.push_back(r);

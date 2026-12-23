@@ -55,6 +55,7 @@
 // ge:keywords breath r_viewmodel_switch r_viewmodel_switch_fire switch-speed rushed-raise
 // ge:keywords fire-during-switch gun_offset_m eye_drop switch-lowers-out-of-view
 // ge:keywords r_viewmodel_size r_viewmodel_offset cl_gun_x cl_gun_y cl_gun_z cl_gunfov
+// ge:keywords gun_moved_m shoulder-anchor sleeve
 // ge:keywords gun_next gun_prev gun_model add_gun_commands gun-frame-override
 // ge:skill render shooter
 // ge:test tests/shooters_edge_view_test.cpp
@@ -81,7 +82,7 @@ struct ViewSettings {
   double idle = 1;                  // r_viewmodel_idle
   double idle_rate = 15;            // r_viewmodel_idle_rate, breaths a minute at rest
   double idle_exertion = 1;         // r_viewmodel_idle_exertion
-  bool centre = true;               // r_viewmodel_center
+  int centre = 1;                   // r_viewmodel_center: 1 middle, 0 right, -1 left
   bool hands = true;                // r_viewmodel_hands
   bool shots = true;                // r_viewmodel_shots: his own shots drawn from its muzzle
   int hand = 0;      // Quake II's `hand` (user info): 1 left, 2 in the middle (no weapon drawn)
@@ -92,6 +93,7 @@ struct ViewSettings {
   bool lerp = true;  // r_lerpmodels (bound with the picture's): a clip's end flows back to rest
   double switch_s = 0.2;   // r_viewmodel_switch, s a whole switch takes (0: at once)
   double switch_fire = 4;  // r_viewmodel_switch_fire, a shot's speed-up of the raise
+  bool reload = true;      // r_viewmodel_reload: a weapon with a `reload` clip is loaded again
   double size = 1;         // r_viewmodel_size (Quake's): depth 0.5 + size / 2
   double unit_m = 0.025;   // a game unit, m (the brush maps')
   // THE CLASSIC LOOK'S MOTION (vid_classic 1: r_quality 0): a weapon at the eye turns with the
@@ -114,6 +116,7 @@ double classic_gun_lift(int viewsize);
 
 // The side the weapon is drawn on: 0 not drawn, 1 right, -1 mirrored to the left. `cl_gun` 1
 // follows `hand` (0 right, 1 left, 2 none); 2 and 3 force right and left whatever the hand.
+// `r_viewmodel_center` -1 is the left wherever nothing above asks a side of its own.
 int gun_side(const ViewSettings& s);
 
 // The player's move of the gun, m, right, up and forward: `r_viewmodel_x/y/z` in game units.
@@ -153,11 +156,25 @@ inline constexpr double kRushFrom = 0.7;
 // put-away, so the death reads as the hand letting go. It comes back up at the switch's pace.
 inline constexpr double kDeathLowerS = 0.6;
 
+// THE RELOAD (r_viewmodel_reload): a weapon whose model has a `reload` clip is loaded again once it
+// has been still this long after its last shot, s. It is a thing to see and nothing else: a shot, a
+// weapon change or a death ends it on that frame, so it never keeps a player from firing. A model
+// without the clip (every classic game's own) does nothing.
+inline constexpr double kReloadAfterS = 0.8;
+
 // How much nearer and higher a centred weapon is held than the place to the right, m
 // (r_viewmodel_center): seen down its length it would read as a thin stub, so it is brought in
 // and lifted until its body shows; its muzzle still sits under the crosshair, not on it.
 inline constexpr double kCentreRiseM = 0.01;
-inline constexpr double kCentreNearM = 0.06;
+inline constexpr double kCentreNearM = 0.01;
+// The most a centred weapon rises however high the player asks (r_viewmodel_y), m, neared
+// smoothly: it sits right under the eye, and any higher the view would be from inside it.
+inline constexpr double kCentreMostRaiseM = 0.014;
+
+// How far the player's own r_viewmodel_x, _y and _z move a weapon of the built set from its look's
+// place (right, up, forward, m; a centred one's raise under its cap). The arms' anchors stay out
+// of it (`Placement::moved_m`), so the sleeve's end never rises into the picture with the gun.
+void gun_moved_m(const WeaponLook& look, const ViewSettings& s, double out[3]);
 
 // `gun_next` and `gun_prev` (the frame shown, one on or back, held at 0; each says "frame <n>") and
 // `gun_model <name>` (the weapon of `held` named `models/<name>/tris.md2` shown in hand; no name:
@@ -192,7 +209,10 @@ struct Hand {
   // time since, while it settles back to rest.
   int settle_from = 0;
   double settle_t = -1;
-  int take = 0;  // the `fire` clip's take the last shot plays (a swing of two)
+  bool spent = false;    // fired since it was last loaded
+  double still_t = 0;    // s since its fire clip ended
+  double reload_t = -1;  // s into the `reload` clip (-1: not loading)
+  int take = 0;          // the `fire` clip's take the last shot plays (a swing of two)
   ge::core::Rng takes = ge::core::make_rng(0x5a1e);  // picks a take when the game does not say
   // The models are a classic game's own (GameAdapter::held_weapons), authored at the eye: placed
   // by `eye_row`, never on a look's offset.
@@ -247,6 +267,9 @@ struct HandFrame {
 HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& settings,
                     std::span<const vm::HeldModel> models, const ge::camera::Pose& view, double dt,
                     double motion = 1.0);
+
+// The `reload` clip on the frames `f` draws, for a hand at rest (above); `step_hand` steps it.
+void step_reload(Hand& hand, const vm::HeldModel& m, bool may, double dt, HandFrame& f);
 
 // The muzzle and the arc of `f` (world) found for the frames `f` now draws: `step_hand` ends on
 // it, and a caller that then gives `f` the game's own frames (a classic set's, sent by its rules

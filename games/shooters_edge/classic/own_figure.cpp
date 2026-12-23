@@ -199,30 +199,6 @@ void take_picture(const assets::Image& in, OwnFigure& out) {
   out.smaller = std::move(read.smaller);
 }
 
-// How many of the picture's texels a metre of the standing figure's skin takes, on the whole.
-double texels_over(const OwnFigure& f) {
-  const std::vector<float>& at = f.body.frames[f.parts.stand].positions;
-  double texels = 0, area = 0;
-  for (size_t t = 0; t + 2 < f.body.indices.size(); t += 3) {
-    std::array<std::array<double, 3>, 2> side{};
-    std::array<std::array<double, 2>, 2> flat{};
-    const size_t o = f.body.indices[t];
-    for (size_t e = 0; e < 2; e++) {
-      const size_t v = f.body.indices[t + e + 1];
-      for (size_t c = 0; c < 3; c++)
-        side[e][c] = double(at[v * 3 + c] - at[o * 3 + c]) / kOwnUnitsAMetre;
-      flat[e][0] = double(f.body.st[v * 2] - f.body.st[o * 2]) * f.picture.width;
-      flat[e][1] = double(f.body.st[v * 2 + 1] - f.body.st[o * 2 + 1]) * f.picture.height;
-    }
-    const double x = side[0][1] * side[1][2] - side[0][2] * side[1][1];
-    const double y = side[0][2] * side[1][0] - side[0][0] * side[1][2];
-    const double z = side[0][0] * side[1][1] - side[0][1] * side[1][0];
-    area += std::sqrt(x * x + y * y + z * z);
-    texels += std::abs(flat[0][0] * flat[1][1] - flat[0][1] * flat[1][0]);
-  }
-  return area > 0 ? std::sqrt(texels / area) : 0;
-}
-
 // The head as a gib: its standing frame's, over on its side, its lowest point on the floor.
 mo::Model fallen_head(const mo::Model& figure, const std::vector<bool>& of_head, size_t stand) {
   mo::Model one = figure;
@@ -321,7 +297,7 @@ bool make_own_figure(const assets::Model& model, std::string_view name, OwnFigur
   out->unarmed = mo::keep_vertices(out->body, trunk);
   out->head = fallen_head(out->body, of_head, out->parts.stand);
   take_picture(model.images.front(), *out);
-  out->texels_a_metre = texels_over(*out);
+  out->texels_a_metre = texels_over(out->body, out->parts.stand, out->picture, kOwnUnitsAMetre);
   return true;
 }
 
