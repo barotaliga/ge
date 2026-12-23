@@ -115,13 +115,12 @@ void detail::world_draw::as_faces_lit(const WorldDraw& f, const float albedo[3],
 }
 
 void detail::world_draw::gas_light_at(const WorldDraw& f, const double e[3], float light[3]) {
-  constexpr float kOpenSky = 0.8f;   // the open sky's light on smoke, whites
   constexpr float kGasShare = 0.6f;  // lit from one side and seen from any: its mean over a ball
   constexpr float kGrey[3] = {0.5f, 0.5f, 0.5f};
   const gr::BlastLight l = light_at(f, e);
   for (int k = 0; k < 3; ++k) light[k] = l.lit[k];
   as_faces_lit(f, kGrey, light);
-  for (int k = 0; k < 3; ++k) light[k] = kGasShare * std::max(light[k], kOpenSky * float(l.sky));
+  for (int k = 0; k < 3; ++k) light[k] = kGasShare * std::max(light[k], f.open_sky * float(l.sky));
 }
 
 namespace {
@@ -130,8 +129,8 @@ namespace {
 // (bsp.wgsl's fs_over_modern).
 constexpr double kFieldGlowAlpha = 0.9;
 
-// The open sky's light on a smoke puff, in whites, as `light_at`'s share of it.
-constexpr float kOpenWhites = 0.8f;
+// The open sky's light on smoke, in whites, by day and by night (the eye stays on the lit rooms).
+constexpr float kDayWhites = 0.8f, kNightWhites = 0.05f;
 
 // A view that moves further than this between two frames has cut (a teleport, a respawn, a
 // demo's jump): TAA-U's history starts over, m.
@@ -396,6 +395,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   }
   // The map's own sky (its pick), keeping the eye and the look the caller set.
   const ba::SkyPick sky = dress_world_sky(f, view);
+  f.open_sky = kDayWhites;
+  if (lk == look::Look::modern)
+    f.open_sky = sky.night ? kNightWhites : f.has_map && ba::no_air(f.sky) ? 0 : kDayWhites;
   view.altitude_m = 100;
   view.flat_fog = world_fog(f, fx);
   if (!f.own_sky) {  // a map's cloud seen through its sky faces: every pixel, every frame
@@ -762,7 +764,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       if (q.grow <= 0 || q.kelvin != 0) continue;
       const gr::BlastLight l = light_at(f, at);
       for (int k = 0; k < 3; ++k)
-        q.tint[k] *= q.albedo * (l.lit[k] + kOpenWhites * static_cast<float>(l.sky));
+        q.tint[k] *= q.albedo * (l.lit[k] + f.open_sky * static_cast<float>(l.sky));
       q.albedo = 0;
       q.kelvin = -1;
       q.cool_s = 0;

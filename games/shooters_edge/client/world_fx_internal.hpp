@@ -67,11 +67,16 @@ void engine_dir(const sh::Vec3f& d, double out[3]);
 constexpr float kNearSurfaceU = 40;
 
 // A map of brushes (the 38 family) has no clip hulls to trace: the face a line through `at` from
-// `back` units behind it along `dir` crosses there (face_hit), its normal (engine axes).
+// `back` units behind it along `dir` crosses there (face_hit), its normal (engine axes) and how far
+// off it `at` is, square to it.
 bool brush_face_near(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f& dir, float back,
-                     double normal[3]);
+                     double normal[3], double* off_m);
 
 bool surface_near(const LoadedMap& m, const sh::Vec3f& at, double normal[3], double* off_m);
+// The same along the way the shot that flew nearest `at` was going, which says which face it met;
+// `off_m` is how far off that face `at` is, square to it.
+bool struck_along(const LoadedMap& m, const std::unordered_map<int, FxState::Flight>& flights,
+                  const sh::Vec3f& at, double normal[3], double* off_m);
 
 // The floor under a hit at `at` (map units) by a round from `shooter`: the first solid a line
 // straight down from two units back along the round's line meets, as world y (m); far below when

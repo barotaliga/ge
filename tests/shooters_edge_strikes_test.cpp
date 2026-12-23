@@ -19,10 +19,12 @@
 #include "shooters_edge/app/weapon_fx.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/world_fx_internal.hpp"
 
 namespace cl = shooters_edge::client;
 namespace br = ge::brush;
 namespace sh = ge::shooter;
+namespace in = shooters_edge::client::detail::world_fx;
 
 namespace {
 
@@ -182,6 +184,42 @@ TEST(a_blast_against_a_wall_breaks_a_crater_out_of_it) {
   s.state.on.decals = false;  // r_decals off: no crater
   cl::strike_blast_mark(s.scene, s.state, blasts[0], {300, 370, 60}, {300, 384, 60}, s.out);
   CHECK(s.out.strikes.size() == 1);
+}
+
+// A rocket goes off 8 units back along its path: a shallow one is a hand over the floor and a long
+// way short of where it touched. Its crater is in the floor under it all the same.
+TEST(a_shallow_rocket_still_tears_its_crater) {
+  Stage s;
+  if (!s.map) return;
+  std::vector<ge::render::Blast> blasts;
+  shooters_edge::effects::Particles births;
+  const double origin[3] = {0, 0, 0};
+  shooters_edge::effects::blast(origin, nullptr, 7, 1.0, &blasts, &births);
+  const auto crater = [&](const sh::Vec3f& dir, const sh::Vec3f& hit, const double want[3]) {
+    const sh::Vec3f boom = sh::mad(hit, -8, dir);
+    s.state.flights.clear();
+    s.state.flights[7] = {sh::mad(hit, -20, dir), dir};
+    s.out = {};
+    double n[3], off = 0;
+    CHECK(in::struck_along(*s.map, s.state.flights, boom, n, &off));
+    const double p[3] = {boom.x * br::kUnitM, boom.z * br::kUnitM, boom.y * br::kUnitM};
+    const ge::camera::Vec3 on = {p[0] - n[0] * off, p[1] - n[1] * off, p[2] - n[2] * off};
+    cl::strike_blast_mark(s.scene, s.state, blasts[0], boom, in::map_point(on), s.out);
+    CHECK(s.out.strikes.size() == 1);
+    if (s.out.strikes.size() != 1) return;
+    const auto& k = s.out.strikes[0].strike;
+    for (int c = 0; c < 3; ++c) CHECK(std::abs(k.normal[c] - want[c]) < 0.01);
+    CHECK(std::abs((k.at[0] - on.x) * n[0] + (k.at[1] - on.y) * n[1] + (k.at[2] - on.z) * n[2]) <
+          0.01);
+  };
+  const double up[3] = {0, 1, 0}, south[3] = {0, 0, -1};
+  for (const double deg : {10.0, 20.0, 45.0, 80.0}) {
+    const float c = float(std::cos(deg * 0.017453292519943295)),
+                z = float(std::sin(deg * 0.017453292519943295));
+    crater({0, c, -z}, {300, 200, 0.1f}, up);                    // into the floor
+    crater({0, c, -z}, {300, 383.9f, 60}, south);                // and into a wall from above
+    crater({c * 0.6f, c * 0.8f, -z}, {500, 383.9f, 20}, south);  // near a corner of it
+  }
 }
 
 TEST(a_blast_under_water_is_a_globe_of_gas_with_the_surface_over_it) {

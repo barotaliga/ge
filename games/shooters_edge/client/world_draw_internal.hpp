@@ -301,6 +301,8 @@ struct WorldRead {
   ba::SkyPick sky;
   ba::SkyPick night;  // the map's own classic night, for an sv_hour after dusk
   bool dark = false;
+  // The open sky's light on a cloud of smoke, whites (this frame's): the day's, a night's or none.
+  float open_sky = 0.8f;
   double top_y = 0;
   std::vector<uint8_t> grade_palette;
   // The classic look's grade to the palette (look.hpp), a search of the palette for every entry:
