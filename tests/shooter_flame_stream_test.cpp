@@ -274,7 +274,8 @@ TEST(fire_touches_whom_it_holds_ten_times_a_second_whatever_the_step) {
     double next = 0;
     int touches = 0;
     double first = -1;
-    for (double t = 0; t < 1.0; t += step) {
+    for (int i = 0; i * step < 1; ++i) {
+      const double t = i * step;
       sh::feed_flames(s, ahead(long_jet()), t);
       sh::step_flames(s, t, open_air);
       if (!sh::touch_due(next, t) || sh::flames_on(s, rule, 2, {200, 0, 0}, clear) == nullptr)

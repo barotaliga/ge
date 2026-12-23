@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
@@ -78,8 +79,8 @@ void rings(const Thrown& thrown, gl::Trace& t) {
     const double r = static_cast<double>(sh::flame_width(thrown.law, f)) / 2;
     for (int k = 0; k <= kSides; ++k) {
       const double a = 2 * 3.14159265358979 * k / kSides;
-      t.x.push_back(static_cast<double>(f.at.x) + r * std::cos(a));
-      t.y.push_back(static_cast<double>(f.at.z) + r * std::sin(a));
+      t.x.push_back(static_cast<double>(f.at.x) + r * ge::core::libm::cos(a));
+      t.y.push_back(static_cast<double>(f.at.z) + r * ge::core::libm::sin(a));
     }
     t.x.push_back(kNan);
     t.y.push_back(kNan);
