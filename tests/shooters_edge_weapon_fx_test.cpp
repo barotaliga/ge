@@ -213,7 +213,18 @@ TEST(the_bolt_is_the_brightest_light_in_the_room) {
   }
   for (double c : ll[n - 1].colour) hit = std::max(hit, c);
   CHECK(hit >= 0.5);  // where it lands, near the classic's full strength whatever the flicker
-  // At r_fx_lights' default it lights as the classic's bolt does; let go, it is dark.
+  // The landing's lamp stands off the wall, up the bolt, so the wall is lit and not burnt white.
+  shot.normal[0] = 0, shot.normal[1] = 0, shot.normal[2] = -1;
+  fx::Light off[gr::kBeamLights];
+  CHECK(fx::bolt_lights(shot, 0.2, off) == n);
+  CHECK(off[n - 1].pos[2] > 4 && off[n - 1].pos[2] < 5);
+  // A bolt a third as long lights with a third of the air along it.
+  gr::BeamShot near = shot;
+  near.to[2] = 2;
+  fx::Light brief[gr::kBeamLights];
+  CHECK(fx::bolt_lights(near, 0.2, brief) == 3);
+  CHECK(brief[1].colour[2] < 0.6);
+  // Let go, it is dark.
   fx::Light none[gr::kBeamLights];
   shot.end_s = 0.1;
   CHECK(fx::bolt_lights(shot, 1.0, none) == 0);

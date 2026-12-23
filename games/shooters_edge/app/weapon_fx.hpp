@@ -206,9 +206,10 @@ void bolt_hit(const double at[3], const double normal[3], uint32_t seed, Particl
 // render/beam.hpp's lights at the gun, along the beam and at the hit as the brush world's dynamic
 // lights, each reaching kBoltReachM, at the beam's level this strike, and boosted by
 // kBoltBoost over the other effects' lights so at the default r_fx_lights it lights the room
-// brighter than the classic's bolt (a level of 1.6 at its middle) and more where it lands.
-inline constexpr double kBoltReachM = 7;  // the classic's bolt reaches about 215 units
-inline constexpr double kBoltBoost = 8;   // 1.6 / r_fx_lights' default
+// as the classic's bolt did (a level of 1.6 at its middle) and leaves the wall it lands on its
+// colours, so the fingers over it and the burn under them are seen.
+inline constexpr double kBoltReachM = 7;   // the classic's bolt reaches about 215 units
+inline constexpr double kBoltBoost = 3.5;  // 0.7 / r_fx_lights' default: the lamps along it add up
 int bolt_lights(const gr::BeamShot& shot, double t_s, Light* out);
 
 // QUAKE II'S SHOTS, by the kind of shot whoever fired it (a player or a monster): the light riding

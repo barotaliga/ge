@@ -24,6 +24,11 @@ using namespace detail::weapon_fx;
 namespace {
 
 constexpr double kBoltFullCd = 2500;  // a bolt light's candela at a level of 1
+// The world's lights grow with the square of nearness, so a lamp on the wall burns it white and
+// hides the bolt's fingers and its burn there: the landing's stands this far off the wall, back
+// up the bolt, and a bolt shorter than kBoltFullM has less glowing air to light with.
+constexpr double kBoltLandLampM = 1.5;
+constexpr double kBoltFullM = 6;
 
 }  // namespace
 
@@ -206,16 +211,29 @@ bool spark_light(const double at[3], double age, Light* out) {
 int bolt_lights(const gr::BeamShot& shot, double t_s, Light* out) {
   gr::LocalLight ll[gr::kBeamLights];
   const int n = gr::beam_lights(bolt_look(), shot, t_s, ll);
+  double way[3], len2 = 0, into = 0;  // back up the bolt; how squarely it left the wall, by length
+  for (int k = 0; k < 3; ++k) {
+    way[k] = shot.from[k] - shot.to[k];
+    len2 += way[k] * way[k];
+    into += way[k] * shot.normal[k];
+  }
+  const double air = std::min(1.0, std::sqrt(len2) / kBoltFullM);
   for (int i = 0; i < n; ++i) {
     Light& d = out[i];
+    const bool root = i == 0, land = i == n - 1;
     for (int k = 0; k < 3; ++k) d.pos[k] = ll[i].position[k];
+    if (land && into > 1e-6) {
+      const double back = std::min(kBoltLandLampM / into, 0.6);
+      for (int k = 0; k < 3; ++k) d.pos[k] = shot.to[k] + way[k] * back;
+    }
     d.radius = kBoltReachM;
-    const double level = std::min(static_cast<double>(ll[i].candela) / kBoltFullCd, 1.5);
+    double level = std::min(static_cast<double>(ll[i].candela) / kBoltFullCd, 1.5);
+    if (!root && !land) level *= air;
     for (int k = 0; k < 3; ++k) d.colour[k] = level * ll[i].colour[k];
     d.boost = kBoltBoost;
     // The light where it lands casts the walls' shadows (at the high shadow stop): the room's
     // pillars and ledges thrown across it, swinging as the beam sweeps.
-    d.casts = i == n - 1;
+    d.casts = land;
   }
   return n;
 }

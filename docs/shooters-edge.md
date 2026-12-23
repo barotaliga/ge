@@ -1901,8 +1901,9 @@ every pass, and judged by captioned screenshots:
   (no style to pick, so nobody plays with a worse one): as thin as the classic's bolt, a hair-thin
   white-hot core in a narrow blue sheath, its brightness keyed to the eye so it reads the same by
   day and in a dark room at night, rooted on the gun's own muzzle, and the brightest light in the
-  room along it and where it lands (`bolt_lights`, boosted over `r_fx_lights`' share). While it fires, the same bolt crackles
-  across the gun's two prongs (`prong_arc_look`, between the ends `find_arc` reads off the pack's
+  room along it and where it lands (`bolt_lights`, boosted over `r_fx_lights`' share; the landing's
+  lamp stands off the wall, up the bolt, since one on it burns the wall white and hides the fingers
+  there). While it fires, the same bolt crackles across the gun's two prongs (`prong_arc_look`, between the ends `find_arc` reads off the pack's
   own arc), in place of the file's flash; where it lands on the map its fingers crawl over the face,
   at its full reach it ends in the air, and in water it boils a line of bubbles.
   EVERYTHING ELSE A SHOT DOES IS AN EVENT of the engine's, written once and aged by the GPU
