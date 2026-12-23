@@ -46,7 +46,8 @@ struct LentPlaces {
 };
 
 #if SE_BUILT_Q1
-// What Return to Castle Wolfenstein lends for Quake's lightning gun: its arc of lightning.
+// What Return to Castle Wolfenstein lends for Quake's lightning gun: its arc of lightning. Its
+// "flamethrower" fits the place as well (cells, a stream of fire): this word is the whole choice.
 inline constexpr std::string_view kArcSlotTakes = "tesla";
 
 // Return to Castle Wolfenstein's in Quake's slots. The weapons that share an ammunition of Quake's
@@ -109,6 +110,8 @@ constexpr Fire fire_of(ge::classic::LentShot s) {
       return Fire::rocket;
     case ge::classic::LentShot::arc:
       return Fire::beam;
+    case ge::classic::LentShot::flame:
+      return Fire::flame;
   }
   return Fire::melee;
 }

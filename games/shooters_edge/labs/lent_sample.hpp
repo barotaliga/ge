@@ -1,4 +1,4 @@
-// A SAMPLE OF LENT THINGS for the labs and the tests (classic/lent_things.hpp): eight weapons, four
+// A SAMPLE OF LENT THINGS for the labs and the tests (classic/lent_things.hpp): nine weapons, four
 // boxes, two armours and three healths by the names profiles/lent_remix.hpp asks Return to Castle
 // Wolfenstein's module for, with the file names its packs spell. THE NUMBERS ARE ROUND ONES OF OUR
 // OWN, made to be told apart in a test; the game's are its module's (`GameModule::lends_things`).
@@ -112,6 +112,20 @@ inline constexpr ge::classic::LentArm kSampleArms[] = {
      .held = "models/weapons2/tesla/v_tesla.mdc",
      .lies = "models/weapons2/tesla/pu_tesla.mdc",
      .fire_sound = "weapons/tesla/zap2.wav"},
+    {.name = "flamethrower",
+     .shot = ge::classic::LentShot::flame,
+     .ammo = "cells",
+     .cost = 1,
+     .refire_s = 0.1f,
+     .damage = 10,
+     .spread = 0.22f,
+     .reach = 450,
+     .life_s = 0.9f,
+     .splash = 5,
+     .holds = 30,
+     .held = "models/weapons2/flamethrower/v_flamethrower.mdc",
+     .lies = "models/weapons2/flamethrower/pu_flamethrower.mdc",
+     .fire_sound = "weapons/flamethrower/fl_fire.wav"},
 };
 inline constexpr ge::classic::LentAmmo kSampleAmmo[] = {
     {"9mm", "models/powerups/ammo/am9mm_m.mdc", 32, 210},

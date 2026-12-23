@@ -1261,7 +1261,10 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   amounts are the lender's; there are no magazines and no reloading, as in Quake.
   - By slot: the knife, the Luger, the MP40, the FG42, the Venom, the grenade, the Panzerfaust and the Tesla
     gun. The shells become 9 mm rounds, the nails 7.92 mm, the rockets grenades, the cells stay cells.
-    `kArcSlotTakes` names what the lightning gun's place takes, in one word.
+    `kArcSlotTakes` names what the lightning gun's place takes, in one word: `flamethrower` fits it too.
+  - A row that fires `flame` throws the shooter module's fire (`genres/shooter/flame_stream.hpp`) in
+    Quake's rules (`q1/server/rules_common_flame.cpp`), and the window throws and draws the same fire
+    (`client/thrown_fire.hpp`). Quake itself has no flamethrower and no setting for one.
   - Its view models (`.mdc`) are hands with the gun and its moving pieces on their tags, one frame at rest
     and the shot's frames told by the `weapon.cfg` beside them (`classic/held_parts.hpp`).
 - **Another game's items** (`cr_items`: empty the played game's, `q1` Quake's, `q2`

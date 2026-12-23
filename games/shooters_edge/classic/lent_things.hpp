@@ -30,8 +30,11 @@
 namespace ge::classic {
 
 // How a weapon hits: a blade swung, rounds at once, a grenade thrown, a rocket, an arc held on a
-// target.
-enum class LentShot : uint8_t { blade, rounds, grenade, rocket, arc };
+// target, a stream of fire. A fire's `reach` is how far it goes, `spread` its width there as a
+// share of that (near 0.22), `life_s` how long a flame burns (near 0.9), `damage` a touch's,
+// `splash` what a burning body loses each half second, and `refire_s` between two flames (0.1 at
+// most).
+enum class LentShot : uint8_t { blade, rounds, grenade, rocket, arc, flame };
 
 struct LentArm {
   std::string_view name;

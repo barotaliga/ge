@@ -37,6 +37,7 @@
 #include "shooters_edge/classic/enhance/weapons.hpp"
 #include "shooters_edge/classic/held_parts.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
+#include "shooters_edge/client/drawn_sounds.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
@@ -246,6 +247,10 @@ bool crosshairs(const GameAdapter& self, const SearchPath& files, CrosshairMarks
   return true;
 }
 
+// Fire is thrown here only when another game's flamethrower is worn (classic remix), and it is
+// heard where it burns.
+constexpr DrawnSwitches kDrawn{.hums = true};
+
 const GameAdapter kClassic{.game = &pf::kGameProfiles[0],
                            .list_mods = parts::list_mods,
                            .find_program = parts::find_program,
@@ -263,7 +268,8 @@ const GameAdapter kClassic{.game = &pf::kGameProfiles[0],
                            .modes = parts::modes,
                            .list_demos = parts::list_demos,
                            .find_demo = parts::find_demo,
-                           .open_demo = open_demo_};
+                           .open_demo = open_demo_,
+                           .drawn = &kDrawn};
 
 }  // namespace
 

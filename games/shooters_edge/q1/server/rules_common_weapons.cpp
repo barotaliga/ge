@@ -783,8 +783,9 @@ float row_shot_from(A& q, float w) {
 // Fires the held weapon when attack is down and it is ready: its row says how.
 void weapon_frame(A& q) {
   const int32_t me = q.self();
-  if (q2_weapon_frame(q)) return;  // a Quake II weapon steps its own hand
-  if (q3_weapon_frame(q)) return;  // a Quake III Arena weapon runs its own clock
+  if (q2_weapon_frame(q)) return;     // a Quake II weapon steps its own hand
+  if (q3_weapon_frame(q)) return;     // a Quake III Arena weapon runs its own clock
+  if (flame_weapon_frame(q)) return;  // the flamethrower's, by any rules
   const bool by_row = on(q.g(g_arsenal_by_row));
   if (quake_rules(q) & !by_row) {
     quake_weapon_frame(q);

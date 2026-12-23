@@ -6,6 +6,6 @@ Labs: `se-client --remix-items=1`
 A session under version 3 of the licence, in the game's own folder. It sets `GameModule::lends_things` to a
 static `ge::classic::LentThings` (`classic/lent_things.hpp`) made from the module's tables, using these names
 (`profiles/lent_remix.hpp` looks them up): arms `knife`, `luger`, `mp40`, `fg42`, `venom`, `grenade`,
-`panzerfaust`, `tesla`; ammunition `9mm`, `7.92mm`, `grenades`, `cells`; armour `helmet`, `flak_jacket`; health
+`panzerfaust`, `tesla`, `flamethrower`; ammunition `9mm`, `7.92mm`, `grenades`, `cells`; armour `helmet`, `flak_jacket`; health
 `health_small`, `health_medium`, `health_large`. `labs/lent_sample.hpp` is a filled-in example with the packs' file
 names and made-up numbers; the lab stops using it once the module lends its own.
