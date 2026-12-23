@@ -92,6 +92,7 @@ struct WorldDraw {
   // A world made in the classic look: its extras (the modern look's water, lava, slime and flames,
   // hidden in the classic look) are made at the first frame that draws one (make_extras_late).
   bool extras_later = false;
+  bool sky_rows = false;  // its game keeps a table of its maps' skies (ClientModule::sky_rows)
   // A world made in the classic look: the modern frame's own passes that the classic frame never
   // runs (the cloud, the contact shade, the room probe, the far land) are made at the first frame
   // that asks for one (make_modern_late).
@@ -141,7 +142,6 @@ struct WorldDraw {
   // the same whatever mood the map stands under (r_quality 0 to the last bit).
   ba::SkyPick classic;
   ba::SkyPick sky, night;
-  bool sky_rows = false;  // its game keeps a table of its maps' skies (ClientModule::sky_rows)
   double water_lit = 1;   // the game's (GameProfile::water_lit)
   ge::brush::MapFog fog;  // the map's own fog (its worldspawn's `fog` and `skyfog`)
   double liquid_alpha[4] = {-1, -1, -1, -1};  // the map's own `wateralpha` and kin (-1: none)
