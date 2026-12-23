@@ -164,7 +164,7 @@ struct Doing {
         r.out.push_back({-1, "cp \"" + std::string(word(0)) + "\" 2"});
         return;
       case Act::kEndRound:
-        return rtcw_match_end_round(r);
+        return rtcw_match_end_round(r, "Wolf EndRound.");
       case Act::kRemove:
         return remove();
       default:
@@ -200,7 +200,7 @@ void rtcw_match_script_frame(RtcwGameRules& r) {
         break;
       }
   r.campaign.calls.clear();  // a match has no characters to call
-  rtcw_campaign_frame(r.game, r.campaign);
+  rtcw_campaign_frame(r.game, r.campaign, r.set.tells_scripts ? &r.printed : nullptr);
   carry_out(r);
 }
 
