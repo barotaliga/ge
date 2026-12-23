@@ -4,6 +4,8 @@
 // renders offline; its printed lines (the deaths, the players' chat and team chat, the pickups)
 // become console and feed lines, and its centre message the HUD's centre.
 //
+// What the drawn effects sound themselves is heard too (drawn_sounds.hpp).
+//
 // THE FILES: the sounds are read through the search path the demo's level loaded from (the mod's
 // own folder when the demo names one: timedemo.hpp's `demo_folder`), so a new folder makes the
 // sounds again.
