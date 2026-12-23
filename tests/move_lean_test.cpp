@@ -6,7 +6,8 @@
 // lowers the trace's end; and the knobs by name.
 //
 // ge:summary Tests: the lean's speed, limit, keys, wall cut, dropped strafe and the eye's shift
-// ge:keywords test move lean leaning peek lean_moved lean_step lean_shift lean_view_roll wall-cut knobs
+// ge:keywords test move lean leaning peek lean_moved lean-rule
+// ge:keywords lean_step lean_shift lean_view_roll wall-cut knobs
 // ge:skill move testing
 #include <cmath>
 #include <string>
