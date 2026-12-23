@@ -104,9 +104,9 @@ double off_skin(const std::vector<Flesh>& flesh, const Vec3& p) {
 }
 
 void grow_skin(const std::vector<Flesh>& flesh, double cell, Mannequin& m, std::vector<Vec3>& rest) {
-  const Vec3 lo{-6.3, -1.1, -20.2};
+  const Vec3 lo{-6.3, -2.6, -20.2};
   const std::array<int32_t, 3> n{static_cast<int32_t>(std::ceil(14.2 / cell)) + 1,
-                                 static_cast<int32_t>(std::ceil(59.2 / cell)) + 1,
+                                 static_cast<int32_t>(std::ceil(60.7 / cell)) + 1,
                                  static_cast<int32_t>(std::ceil(40.4 / cell)) + 1};
   const auto at = [&](int32_t x, int32_t y, int32_t z) {
     return static_cast<size_t>((x * n[1] + y) * n[2] + z);
