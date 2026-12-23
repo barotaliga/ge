@@ -252,6 +252,7 @@ void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::str
   if (s.name_rule != nullptr) s.name_rule(s.hook_ctx, slot, c.name, true);
   c.heard = s.now;
   channel_setup(c.ch, false, qport, s.now);
+  c.ch.payload_most = size_t(sv::kQ2MaxBlock);  // what a Quake II client reads
   channel_set_rate(c.ch, 0);
   c.protocol = ask.protocol;
   c.minor = ask.minor;

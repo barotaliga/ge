@@ -30,7 +30,7 @@ struct TilePoints {
 };
 
 // Fills the field's sheets, tri_sheet, table and tiles (their place and round), at `spacing` or the
-// first doubling step of it whose tiles fit the spec.
+// first doubling step of it whose tiles fit the spec. Half done once `spec.stop` is set.
 void build_lattice(const bake::Scene& scene, const Spec& spec, Field& field, Lattice& lattice);
 void tile_points(const bake::Scene& scene, const Field& field, const Lattice& lattice,
                  uint32_t tile, TilePoints& out);

@@ -20,6 +20,7 @@
 
 #include "bot/q3/squad_q3.hpp"
 #include "bot/squad/team.hpp"
+#include "bot/squad/tick_meter.hpp"
 #include "core/num_text.hpp"
 #include "gen3/text.hpp"
 #include "lab/chart.hpp"
@@ -74,7 +75,7 @@ void run(gl::Lab& lab) {
   gs::ServerConfig c;
   c.root = root.string();
   c.map = hall ? "hall" : lab.arg("map");
-  c.maxclients = 12;
+  c.maxclients = static_cast<int>(lab.arg_num("slots"));
   c.rules["sv_protocol"] = "classic";
   c.created["g_log"] = "";
   c.created["g_gametype"] = std::to_string(gametype);
@@ -87,6 +88,7 @@ void run(gl::Lab& lab) {
   gn::SimNetwork net = gn::make_sim_network(1, {});
   gn::Transport port;
   gn::open_sim_transport(port, net, gn::sim_address(0, kPortQ3));
+  TickMeter meter;  // before the server, which says goodbye through its port as it closes
   gs::Server server;
   std::string error;
   if (!gs::server_open(server, q3_dedicated_game(), c, &port, nullptr, error) ||
@@ -137,6 +139,7 @@ void run(gl::Lab& lab) {
               "t (s)", "frags"};
   ch.spikes = false;
   gl::Trace ours{"sebots", {}, {}}, theirs{"Quake III Arena's bots", {}, {}};
+  if (lab.arg_num("wire") != 0) watch_wire(meter, port);
   const int64_t start_us = server.now_us;
   int ours_frags = 0, theirs_frags = 0;
   const auto count = [&] {
@@ -152,7 +155,7 @@ void run(gl::Lab& lab) {
     if (t > seconds) break;
     gn::sim_advance(net, server.now_us);
     bot_team_tick(team, server.now_us);
-    gs::server_frame(server);
+    tick(meter, server);
     if (step % 200 == 0) {
       count();
       ours.x.push_back(t), ours.y.push_back(ours_frags);
@@ -190,6 +193,7 @@ void run(gl::Lab& lab) {
   lab.metric("sebots.per_minute", ours_frags / minutes, "frags/min");
   lab.metric("q3bots.per_minute", theirs_frags / minutes, "frags/min");
   lab.note(bot_team_report(team));
+  tick_report(meter, lab);
   ch.traces = {ours, theirs};
   lab.shot({"frags",
             "SEBOTS AGAINST QUAKE III ARENA'S BOTS",
@@ -226,6 +230,8 @@ const gl::LabSpec kSpec{
       "(captures counted; play a flag map such as q3ctf1)"},
      {"features", "", "the sebots' features over their skill's (\"-duelhunt,+hotspam\")"},
      {"ping", "40", "each sebot's round trip to the server, ms"},
+     {"wire", "0", "1: the report holds a hash of every datagram the server sent and heard"},
+     {"slots", "12", "the server's player slots"},
      {"seed", "1", "the sebots' hands' seed"},
      {"root", "", "a folder holding the game's baseq3 with its packs (none: the hall)"},
      {"map", "q3dm17", "the map played with --root"}},

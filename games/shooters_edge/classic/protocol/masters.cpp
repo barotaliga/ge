@@ -117,7 +117,8 @@ std::string masters_list_text(const Masters& m, double now_s, bool running) {
   return t;
 }
 
-void masters_frame(Masters& m, double now_s, int clients, const std::string& status, bool dedicated,
+void masters_frame(Masters& m, double now_s, int clients,
+                   const std::function<std::string()>& status, bool dedicated,
                    std::vector<MasterSend>& out, std::vector<std::string>& said) {
   if (m.family == MasterFamily::none) return;
   if (m.family == MasterFamily::qw) {
@@ -142,7 +143,7 @@ void masters_frame(Masters& m, double now_s, int clients, const std::string& sta
   if (m.round_next < m.list.size()) {  // one master a frame
     const net::Address& to = m.list[m.round_next++];
     said.push_back("Sending heartbeat to " + net::to_string(to));
-    out.push_back({to, q2_heartbeat(status)});
+    out.push_back({to, q2_heartbeat(status())});
   }
   if (m.round_next >= m.list.size()) m.in_round = false;
 }

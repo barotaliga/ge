@@ -118,7 +118,7 @@ void masters_turn(Game& game, int64_t now_us) {
     cp::masters_start(game.masters, cp::MasterFamily::qw, now_s);
   }
   std::vector<cp::MasterSend> out;
-  cp::masters_frame(game.masters, now_s, qw_count(*game.qw, ConnState::connected), "", true, out,
+  cp::masters_frame(game.masters, now_s, qw_count(*game.qw, ConnState::connected), {}, true, out,
                     game.masters_said);
   masters_send(game, out);
 }

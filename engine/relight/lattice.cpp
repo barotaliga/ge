@@ -9,10 +9,13 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <map>
 #include <utility>
 #include <vector>
+
+#include "relight/crew.hpp"
 
 namespace ge::relight {
 
@@ -303,45 +306,82 @@ Laid laid_on(const bake::Scene& scene, uint32_t t, const Sheet& sheet) {
   return l;
 }
 
-// The faces of one plane in the parts that hang together, walked face to face from the lowest
-// numbered one left. Hands `each` every face with its part's number, 0 the first face's.
-// `faces` is used up.
+// The faces of one plane by squares of it, about one face a square: who may touch whom.
+struct Squares {
+  std::array<double, 2> lo{0, 0};
+  double side = 1;
+  std::array<size_t, 2> count{1, 1};
+  std::vector<std::vector<uint32_t>> in;  // each square's faces, by their place in the list
+
+  explicit Squares(const std::vector<Laid>& faces) {
+    std::array<double, 2> hi = faces.front().hi;
+    lo = faces.front().lo;
+    for (const Laid& f : faces) {
+      for (size_t k = 0; k < 2; k++) {
+        lo[k] = std::min(lo[k], f.lo[k]);
+        hi[k] = std::max(hi[k], f.hi[k]);
+      }
+    }
+    const double area = (hi[0] - lo[0]) * (hi[1] - lo[1]);
+    side = std::max(std::sqrt(area / static_cast<double>(faces.size())), 4 * kTouch);
+    for (size_t k = 0; k < 2; k++) count[k] = static_cast<size_t>((hi[k] - lo[k]) / side) + 1;
+    in.resize(count[0] * count[1]);
+    for (uint32_t i = 0; i < faces.size(); i++)
+      under(faces[i], [&](std::vector<uint32_t>& square) { square.push_back(i); });
+  }
+
+  // Every square the face's box reaches into.
+  template <class Each>
+  void under(const Laid& f, const Each& each) {
+    const auto at = [&](double p, size_t k) { return static_cast<size_t>((p - lo[k]) / side); };
+    for (size_t y = at(f.lo[1], 1); y <= at(f.hi[1], 1); y++)
+      for (size_t x = at(f.lo[0], 0); x <= at(f.hi[0], 0); x++) each(in[y * count[0] + x]);
+  }
+};
+
+// The faces of one plane in the parts that hang together, walked neighbour by neighbour. Hands
+// `each` every face with its part's number, 0 the first face's.
 template <class Each>
-void walk_parts(std::vector<Laid>& faces, const Each& each) {
-  std::vector<Laid> edge;  // faces of this part whose neighbours are still to be asked for
-  for (uint32_t part = 0; !faces.empty(); part++) {
-    const auto first = std::min_element(faces.begin(), faces.end(),
-                                        [](const Laid& a, const Laid& b) { return a.t < b.t; });
-    edge.assign(1, *first);
-    *first = faces.back();
-    faces.pop_back();
-    while (!edge.empty()) {
-      const Laid from = edge.back();
+void walk_parts(const std::vector<Laid>& faces, const std::atomic<bool>* stop, const Each& each) {
+  Squares squares(faces);
+  std::vector<bool> known(faces.size(), false);
+  std::vector<uint32_t> edge;  // faces of this part whose neighbours are still to be asked for
+  uint32_t part = 0;
+  for (uint32_t first = 0; first < faces.size(); first++) {
+    if (known[first]) continue;
+    known[first] = true;
+    edge.assign(1, first);
+    while (!edge.empty() && !told(stop)) {
+      const Laid& from = faces[edge.back()];
       edge.pop_back();
       each(from.t, part);
-      const auto near = std::partition(faces.begin(), faces.end(), [&](const Laid& other) {
-        const bool apart = other.lo[0] > from.hi[0] || from.lo[0] > other.hi[0] ||
-                           other.lo[1] > from.hi[1] || from.lo[1] > other.hi[1];
-        return apart || !touches(from.tri, other.tri);
+      squares.under(from, [&](std::vector<uint32_t>& square) {
+        std::erase_if(square, [&](uint32_t i) {
+          if (!known[i] && touches(from.tri, faces[i].tri)) {
+            known[i] = true;
+            edge.push_back(i);
+          }
+          return known[i];
+        });
       });
-      edge.insert(edge.end(), near, faces.end());
-      faces.erase(near, faces.end());
     }
+    part++;
   }
 }
 
 // Faces of one plane that nothing joins get a sheet each, the first face's part the plane's own.
 // They lie in different rooms as often as not (a stair's riser over a wall of the cellar below),
 // and on one sheet a tile across the gap would name the lamps, and take the mood, of both.
-void part_sheets(const bake::Scene& scene, Field& field) {
+void part_sheets(const bake::Scene& scene, const std::atomic<bool>* stop, Field& field) {
   std::vector<std::vector<Laid>> planes(field.sheets.size());
   for (uint32_t t = 0; t < field.tri_sheet.size(); t++)
     if (const uint32_t s = field.tri_sheet[t]; s != kNone)
       planes[s].push_back(laid_on(scene, t, field.sheets[s]));
-  for (size_t s = 0; s < planes.size(); s++) {
+  for (size_t s = 0; s < planes.size() && !told(stop); s++) {
+    if (planes[s].size() < 2) continue;
     const Sheet plane = field.sheets[s];
     const auto more = static_cast<uint32_t>(field.sheets.size());  // the second part's sheet
-    walk_parts(planes[s], [&](uint32_t t, uint32_t part) {
+    walk_parts(planes[s], stop, [&](uint32_t t, uint32_t part) {
       if (part == 0) return;
       field.tri_sheet[t] = more + part - 1;
       field.sheets.resize(more + part, plane);
@@ -365,6 +405,7 @@ void build_lattice(const bake::Scene& scene, const Spec& spec, Field& field, Lat
   Planes planes;
   Edges edges;
   for (const auto& [less, t] : order) {
+    if (told(spec.stop)) return;
     const Face f = face_of(scene, t);
     const PlaneKey key(f);
     uint32_t sheet = key.known(planes);
@@ -381,15 +422,16 @@ void build_lattice(const bake::Scene& scene, const Spec& spec, Field& field, Lat
     field.tri_sheet[t] = sheet;
     for (size_t e = 0; e < 3; e++) edges.try_emplace(edge_of(scene, t, e), sheet);
   }
-  part_sheets(scene, field);
+  part_sheets(scene, spec.stop, field);
   double spacing = spec.spacing;
-  while (!lay(scene, spacing, spec.max_tiles, field)) spacing *= 1.25;
+  while (!told(spec.stop) && !lay(scene, spacing, spec.max_tiles, field)) spacing *= 1.25;
+  if (told(spec.stop)) return;
 
   // The triangles near each tile, by counting then filling.
   const double inv = 1 / spacing;
   lattice.tri_first.assign(field.tiles.size() + 1, 0);
   auto walk = [&](auto&& each) {
-    for (uint32_t t = 0; t < tris; t++) {
+    for (uint32_t t = 0; t < tris && !told(spec.stop); t++) {
       const uint32_t s = field.tri_sheet[t];
       if (s == kNone) continue;
       const Sheet& sh = field.sheets[s];
