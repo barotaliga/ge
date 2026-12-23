@@ -224,6 +224,23 @@ std::array<double, 3> middle_now(const BspDraw& d, size_t m) {
   return at;
 }
 
+// The boxes the brush models that stop light fill now. One turned at an angle fills no box.
+void place_doors(BspDraw& d) {
+  BspLiving& l = *d.living;
+  l.doors.clear();
+  for (size_t m = 1; m < d.mover_rows.size() && m < l.door.size(); ++m) {
+    const GpuMover& g = d.mover_rows[m];
+    if (l.door[m] == 0 || g.range[2] != 0 || std::fabs(g.rotation[3]) < 0.99999f) continue;
+    const std::array<double, 3> at = middle_now(d, m);
+    r::RelightDoor door;
+    for (size_t k = 0; k < 3; ++k) {
+      door.low[k] = float(at[k] - l.boxes[m][k + 3]);
+      door.high[k] = float(at[k] + l.boxes[m][k + 3]);
+    }
+    l.doors.push_back(door);
+  }
+}
+
 // The room's light on each side of brush model `m`, whose middle stands at `at`, and the lamps that
 // see it: asked of a point just off the side, for its middle lies in the wall it slides into. A
 // side against the solid takes none.
@@ -465,6 +482,9 @@ void set_bsp_living(gpu::Device& device, BspDraw& d, std::shared_ptr<const Livin
     device.queue.WriteBuffer(l.others, 0, others.data(), others.size() * sizeof(uint32_t));
   }
   l.boxes = model_boxes(*d.scene);
+  l.door.assign(l.boxes.size(), 0);
+  for (size_t m = 1; m < l.door.size() && m < d.scene->map.models.size(); ++m)
+    l.door[m] = fills_its_box(d.scene->map, m) ? 1 : 0;
   l.movers.clear();
   l.rooms.clear();
   l.glows.clear();
@@ -503,6 +523,7 @@ void stage_bsp_living(BspDraw& d, const r::FrameView& view, const Options& o) {
   l.figures.clear();
   std::copy_n(&view.eye[0], 3, l.eye);
   seat_movers(d, view);
+  place_doors(d);
 }
 
 void prepare_bsp_living(gpu::Device& device, BspDraw& d, std::span<const bake::Light> guests,
@@ -511,7 +532,7 @@ void prepare_bsp_living(gpu::Device& device, BspDraw& d, std::span<const bake::L
   BspLiving& l = *d.living;
   light_movers(l, guests);
   l.figures.insert(l.figures.end(), figures.begin(), figures.end());
-  r::prepare_relight(device, l.relight, guests, l.figures, seen);
+  r::prepare_relight(device, l.relight, guests, l.figures, seen, l.doors);
 }
 
 void encode_bsp_living(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
