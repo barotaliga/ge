@@ -168,6 +168,7 @@ void run(gl::Lab& lab) {
       return;
     }
     std::vector<std::string> ids;
+    ids.reserve(shots.size());
     for (const Wanted& s : shots) ids.emplace_back(s.id);
     placeholders(lab, ids, w, h);
     return;
