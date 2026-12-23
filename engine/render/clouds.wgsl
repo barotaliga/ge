@@ -35,6 +35,7 @@ struct Domes {
 @group(1) @binding(3) var columns: texture_2d_array<f32>;
 @group(1) @binding(4) var domes: texture_2d_array<f32>;
 #include "render/wgsl/cloud_shape.wgsl"
+#include "render/wgsl/cloud_square.wgsl"
 #include "render/wgsl/cloud_march.wgsl"
 #include "render/wgsl/cloud_glow.wgsl"
 #include "render/wgsl/high_air.wgsl"
@@ -183,6 +184,24 @@ fn finish(light: vec3f, through: f32, d: vec3f, uv: vec2f) -> vec4f {
   return local_fog_over(valley_fog_over(c, uv, 1e30), uv, 1e30);
 }
 
+// Every layer but `inside` along `d` before the scene `scene` m off, nearest first, behind `front`.
+fn layers_over(d: vec3f, scene: f32, inside: i32, front: Lit) -> Lit {
+  var out = front;
+  for (var n = 0; n < i32(domes_in.info.x); n++) {
+    let i = i32(domes_in.order[n]);
+    if (i == inside) {
+      continue;
+    }
+    let s = layer_seen(i, d, scene);
+    out.light += out.through * s.light;
+    out.through *= s.through;
+    if (out.through < 1e-6) {
+      break;
+    }
+  }
+  return out;
+}
+
 // The cloud on the ray at `uv` before the scene `scene` m off; `inside` the layer the eye is in
 // (-1 none), whose march starts `jitter` of a step in.
 fn cloud_over(uv: vec2f, scene: f32, inside: i32, jitter: f32) -> vec4f {
@@ -199,19 +218,26 @@ fn cloud_over(uv: vec2f, scene: f32, inside: i32, jitter: f32) -> vec4f {
       through = ray.through;
     }
   }
-  for (var n = 0; n < i32(domes_in.info.x); n++) {
-    let i = i32(domes_in.order[n]);
-    if (i == inside) {
-      continue;
-    }
-    let s = layer_seen(i, d, scene);
-    light += through * s.light;
-    through *= s.through;
-    if (through < 1e-6) {
-      break;
-    }
+  let c = layers_over(d, scene, inside, Lit(light, through));
+  return finish(c.light, c.through, d, uv);
+}
+
+// THE CLOUD FOR WHAT MIRRORS THE SKY (render/wgsl/clouded_sky.wgsl reads it): the lit cloud in every
+// direction over the horizon, on a small square of its own, its transmittance in alpha. Each texel
+// the mean of four rays; a layer the eye is in is left out.
+@fragment
+fn fs_seen(in: VertexOut) -> @location(0) vec4f {
+  sky_over = in.sky;
+  ground_under = in.ground;
+  zoomed = 1.0;
+  let texel = vec2f(dpdx(in.uv.x), dpdy(in.uv.y));
+  var sum = vec4f(0.0);
+  for (var k = 0; k < 4; k++) {
+    let at = in.uv + (vec2f(f32(k & 1), f32(k >> 1)) - 0.5) * 0.5 * texel;
+    let c = layers_over(dome_dir(at, 1.0), kSky, i32(domes_in.info.z), Lit(vec3f(0.0), 1.0));
+    sum += vec4f(c.light, c.through);
   }
-  return finish(light, through, d, uv);
+  return 0.25 * sum;
 }
 
 // THE CLOUD OVER THE OPEN SKY at half the frame's size, its transmittance in alpha: a dome's texel

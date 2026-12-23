@@ -11,6 +11,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <span>
 #include <vector>
@@ -23,6 +24,7 @@ namespace ge::relight {
 // `gain` and `left` (one each a node), the nearer the more. A corner with no such neighbour on
 // another plane keeps its own. The same bits on any number of workers.
 void share_round_bends(std::span<const Node> nodes, double reach, size_t workers,
-                       std::vector<float>& gain, std::vector<std::array<float, 3>>& left);
+                       const std::atomic<bool>* stop, std::vector<float>& gain,
+                       std::vector<std::array<float, 3>>& left);
 
 }  // namespace ge::relight

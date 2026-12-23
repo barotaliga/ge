@@ -27,11 +27,12 @@ struct Pass {
   SceneEye eye;
   float keep[4] = {0, 0, 0, -1};
   bool mirrored = false;
-  uint32_t frame = 0;              // MaterialDraw::frames
-  ViewFog fog;                     // the distance fogs it is drawn in (none over another frame)
-  std::span<const uint8_t> seen;   // the surfaces in sight; empty: every one
-  float sight_from[3] = {};        // where the map's visibility is read from
-  std::span<const uint8_t> areas;  // the areas shown
+  uint32_t frame = 0;                // MaterialDraw::frames
+  ViewFog fog;                       // the distance fogs it is drawn in (none over another frame)
+  std::span<const uint8_t> seen;     // the surfaces in sight; empty: every one
+  float sight_from[3] = {};          // where the map's visibility is read from
+  std::span<const uint8_t> areas;    // the areas shown
+  std::span<const uint32_t> leaves;  // MaterialDraw::MapSight's, beside `seen`
   // The portal (MaterialScene::portals) the view is through, or the frame's own looks through.
   int32_t through = -1;
 };
@@ -83,6 +84,7 @@ LeafView leaves_of(const Pass& pass, const MaterialView& view) {
   leaves.map = view.sight;
   leaves.leaf = leaf_at(*view.sight, pass.sight_from);
   leaves.areas = pass.areas;
+  leaves.among = pass.leaves;
   leaves.whole = view.whole;
   std::copy_n(pass.eye.at, 3, leaves.eye);
   view_edges(pass.eye, view.fov_x, view.fov_y, leaves.edges);
@@ -674,14 +676,25 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
 
 namespace detail::material_draw {
 
-// The surfaces of the view's map in sight from `at`, kept in `marks` (empty: every one).
+// The surfaces of the view's map in sight from `at` (empty: every one), kept in `kept`, which is
+// worked out again only when the leaf or the areas changed.
 std::span<const uint8_t> sight_of_map(const MaterialView& view, const float at[3],
-                                      std::vector<uint8_t>* marks) {
-  marks->clear();
-  if (view.sight != nullptr && !view.whole && !view.no_vis) {
-    potentially_visible(*view.sight, leaf_at(*view.sight, at), marks, view.areas);
+                                      MaterialDraw::MapSight* kept) {
+  if (view.sight == nullptr || view.whole || view.no_vis) return {};
+  const uint32_t leaf = leaf_at(*view.sight, at);
+  if (kept->map != view.sight || kept->leaf != leaf ||
+      !std::ranges::equal(kept->areas, view.areas)) {
+    kept->map = view.sight;
+    kept->leaf = leaf;
+    kept->areas.assign(view.areas.begin(), view.areas.end());
+    potentially_visible(*view.sight, leaf, &kept->surfaces, view.areas);
+    LeafView stands;
+    stands.map = view.sight;
+    stands.leaf = leaf;
+    stands.areas = kept->areas;
+    leaves_in_sight(stands, &kept->leaves);
   }
-  return *marks;
+  return kept->surfaces;
 }
 
 }  // namespace detail::material_draw
@@ -699,9 +712,9 @@ float clouds_away(const MaterialView& view, const float* from) {
 bool material_portal(MaterialDraw& d, const MaterialView& view, PortalView* out) {
   const MaterialScene& scene = *d.scene;
   const SceneEye eye = eye_of(view);
+  if (scene.portals.empty()) return false;
   const std::span<const uint8_t> seen =
       sight_of_map(view, view.sight_at != nullptr ? view.sight_at : eye.at, &d.seen[0]);
-  if (scene.portals.empty()) return false;
   float rows[4][4];
   eye_clip_rows(eye, view, far_from(scene, eye.at), rows);
   return portal_view(scene, view.portals, eye, rows, view.seconds, out, seen);
@@ -800,10 +813,11 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   // Over a frame a sky with no scene behind it is played whatever the air: its fog hides it.
   if (d.over && !has_scene) own.fog.draws_sky = true;
   PortalView seen;
-  const bool found = material_portal(d, view, &seen);  // and the eye's own sight of the map
+  const bool found = material_portal(d, view, &seen);
   const bool looks = found && (!d.over || view.portal_clip != nullptr);
-  own.seen = d.seen[0];
   std::copy_n(view.sight_at != nullptr ? view.sight_at : own.eye.at, 3, own.sight_from);
+  own.seen = sight_of_map(view, own.sight_from, &d.seen[0]);
+  if (!own.seen.empty()) own.leaves = d.seen[0].leaves;
   own.areas = view.areas;
   Pass first;
   if (looks) {
@@ -813,6 +827,7 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
     first.frame = 1;
     first.fog = own.fog;
     first.seen = sight_of_map(view, seen.sight_from, &d.seen[1]);
+    if (!first.seen.empty()) first.leaves = d.seen[1].leaves;
     std::copy_n(seen.sight_from, 3, first.sight_from);
     first.areas = view.areas;
     first.through = own.through = int32_t(seen.portal);
@@ -843,6 +858,7 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
     MaterialView open = view;
     open.areas = {};
     behind.seen = sight_of_map(open, far_land.eye, &d.seen[kSceneFrame]);
+    if (!behind.seen.empty()) behind.leaves = d.seen[kSceneFrame].leaves;
     std::copy_n(far_land.eye, 3, behind.sight_from);
     stage_pass(device, d, view, behind);
     d.scene_calls = d.portal_calls = uint32_t(d.calls.size());

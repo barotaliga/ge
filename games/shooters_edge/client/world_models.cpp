@@ -26,6 +26,7 @@
 #include "brush/survey.hpp"
 #include "core/output.hpp"
 #include "morph/read.hpp"
+#include "prof/zones.hpp"
 #include "render/sprite_shapes.hpp"
 #include "shooters_edge/app/effects.hpp"
 #include "shooters_edge/app/figure_frames.hpp"
@@ -307,6 +308,7 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
   m.palette = std::move(read.palette);
   m.skin_fullbrights = read.skin_fullbrights;
   m.map_flares = read.map_flares;
+  m.glow_lamps = read.glow_lamps;
   m.slots = {};
   m.figure_memo = {};  // it names the shapes about to go
   m.living_made = false;
@@ -382,6 +384,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
   const bool q2 = map.family == br::Family::v38;
   m.morph_draws.clear();
   m.sprite_draws.clear();
+  m.glow_bodies.clear();
   m.near.clear();
   m.slots.frame++;
   // The lamps a model is shaded by (model_lamps.hpp): every light the map placed, once a frame.
@@ -813,6 +816,13 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
         g.figure = living_figure(m.in_living, p.entity, lo, hi);
       }
     }
+    if (in_place.lamps.glows != nullptr && !p.shell_only && g.alpha >= 1 &&
+        g.model < m.shapes.size() && p.entity != in_place.self && !k.effect.starts_with("fire")) {
+      float lo[3], hi[3];
+      gr::GlowBody body;
+      pose_box(m.shapes[g.model], g.now, lo, hi);
+      if (glow_body(lo, hi, body)) m.glow_bodies.push_back(body);
+    }
     if (!p.shell_only) m.morph_draws.push_back(g);
     if (ragdolls != nullptr && k.ragdoll != nullptr) note_ragdoll_look(m.ragdolls, p.entity, g);
     if (in_place.shadows > 0 && !p.shell_only) add_shadow(m, p, k, lit, in_place.shadows, !q2, g);
@@ -837,7 +847,23 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
   }
   m.flash_tint = 0;
   if (in_place.flash_blend) add_glow_discs(m, view, dynamic, in_place.self);
-  if (in_place.flares) add_map_flares(m, view);
+  if (in_place.flares && in_place.lamps.glows == nullptr) add_map_flares(m, view);
+  if (in_place.lamps.glows != nullptr && m.has_sprites) {
+    GE_ZONE("world.lamp_glows");
+    const InPlace::Lamps& l = in_place.lamps;
+    if (!l.glows->begun) begin_lamp_glows(*l.glows, *l.scene, m.glow_lamps);
+    for (const ba::CasterBox& c : l.figures) {
+      gr::GlowBody body;
+      if (!c.lamp && glow_body(c.lo, c.hi, body)) m.glow_bodies.push_back(body);
+    }
+    const LampLook look{.view = view,
+                        .aspect = l.aspect,
+                        .movers = l.movers,
+                        .bodies = m.glow_bodies,
+                        .bonfires = l.bonfires,
+                        .fire_pace = l.fire_pace};
+    lamp_glow_sprites(*l.glows, *l.scene, look, m.map_flare, kFlarePx, m.sprite_draws);
+  }
   // r_gore: the bodies torn from their own models, drawn whatever their entities do.
   if (ragdolls != nullptr && m.has_morph)
     step_gore(&d, &m.morph, m.ragdolls, limp_world, t, m.morph_draws);
@@ -891,7 +917,8 @@ bool draw_model_sprites(const WorldModels& m, const ge::gpu::PipelineSet& pipeli
                         gr::OverPass& over, const wgpu::BindGroup& frame) {
   if (!m.has_sprites) return true;
   if (m.sprites.cutouts > 0) return false;
-  if (m.sprites.blended > 0) gr::draw_sprites(m.sprites, pipelines, over.rec, over.open(), frame);
+  if (m.sprites.blended + m.sprites.tops > 0)
+    gr::draw_sprites(m.sprites, pipelines, over.rec, over.open(), frame);
   return true;
 }
 

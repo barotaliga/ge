@@ -44,7 +44,8 @@ struct ClusterMemo {
 // The clusters a box touches, remembered by the box's exact bits as ClusterMemo's points are: most
 // of a map's entities never move. A box in more than `kMost` clusters holds `kMost + 1`.
 struct BoxMemo {
-  static constexpr uint32_t kSize = 1024;  // a power of two
+  static constexpr uint32_t kSize =
+      4096;  // 2^12: a level's few hundred things seldom share a place
   static constexpr int kMost = 16;
   uint32_t key[kSize][6] = {};
   int32_t cluster[kSize][kMost] = {};

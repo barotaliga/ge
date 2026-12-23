@@ -1321,3 +1321,21 @@ of 255 here and there. The same Mac, two rounds each, new light and old:
 
 The bounce by the clock (`kBounceEvery`) saves nothing in a demo timed on its own clock, whose frames
 are far apart; a game played past 150 frames a second gets it.
+
+## A full server's tick, and the walls the processor sorts
+
+2026-12-23, the 4-core container, release. Quake II's server: 16 of our bots for a minute
+(`labs sebot-q2-duel --size=8 --slots=16 --minutes=1 --wire=1`, new here: `--slots` fills the server and
+`--wire` prints every datagram's hash and the tick's mean, median and p99). The frames:
+`se-timedemo`, the modern look, r_quality 5, medians of a CPU zone; pictures byte for byte the same.
+
+| Change | Before | After | Where |
+| --- | --- | --- | --- |
+| Quake II's tick with 16 players, all below | mean 390 µs, median 251 | mean 250 µs, median 145 | the same 84,152 datagrams, byte for byte |
+| A move lists once the entities it can meet, and the fields it asks first share one cache line | | | `q2/server/q2_map_trace.cpp`, `q2_server.hpp` |
+| A frame compares the config strings as views and keeps an entity list only as far as the last one shown | | | `q2/server/q2_wire_state.cpp`, `q2/net/q2_net_server_frames.cpp` |
+| Quake's tick with 16 players (`se-load --map=dm3 --players=16 --servers=1`): four times the box sweeps remembered | 238 µs | 225 µs | `server/bsp_map.hpp` |
+| Quake II's visible set kept while the eye stays in its leaf; of the brush models only the moved ones' chunks sent | `bsp.cull` 0.71 ms | 0.06 ms | `kits/brush/app/bsp_cull.cpp` |
+| The sky texture's rectangle found once a map, not from every vertex each frame, with the row above | `world.bsp` 0.99 ms | 0.33 ms | `kits/brush/app/bsp_draw_prepare.cpp` |
+| Quake's demo1, the same two rows | `world.bsp` 0.25 ms | 0.18 ms | |
+| Quake III's materials: the surfaces and leaves in sight kept the same way | `world.bsp` 0.97 ms | 0.87 ms (the rest is its figures, gore and marks) | `kits/brush/app/material_draw_prepare.cpp` |

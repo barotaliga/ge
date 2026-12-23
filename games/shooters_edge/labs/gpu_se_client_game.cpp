@@ -42,6 +42,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/lamp_glows_cvar.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/classicenhance/pipeline.hpp"
 #include "shooters_edge/classicenhance/texture.hpp"
@@ -311,6 +312,12 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   // Quake II by default), so `--map` may name one of its maps, played here with this game's items.
   cl::RemixFiles remix;
   std::unique_ptr<cl::LoadedMap> map;
+  // `--remix-items=se` (`cr_items se`): our own weapons, ammunition, armour and health, with their
+  // own numbers in the rules; needs no `--remix`.
+  if (lab.arg("remix-items") == ge::classic::kOwnThings) {
+    remix.ours = shooters_edge::profiles::own_remix("q1");
+    lo.arsenal = cl::worn_lines(remix, lo.arsenal);
+  }
   if (const std::string& other = lab.arg("remix"); !other.empty() && folder != "fixture") {
     const size_t cut = folder.find_last_of('/');
     cl::RemixState state;
@@ -380,8 +387,10 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     shooters_edge::menu::add_quality(con[k]);  // `--cvars="r_quality 5"`: a level of the preset
     // `--cvars="r_showtris 1"`: the map's debugging views (r_novis, r_nocull, r_drawworld)
     shooters_edge::client::add_map_cheats(con[k].cvars(), looks[k].q3fx);
+    ge::classic::add_lamp_glows_cvar(con[k].cvars(), looks[k].lamp_glows);
     con[k].cvars().set("sv_cheats", "1", ge::console::Source::code);  // the lab's own server
     if (remix.figure != nullptr) looks[k].all_figures = remix.figure->folder;
+    looks[k].own_things = remix.ours != nullptr;
   }
   const std::string before = lab.arg("before");
   // `--light-match` holds the modern look to the game as it first looked (r_quality 0: the
@@ -447,10 +456,9 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         cl::load_worn_held(draw_game, remix, library.empty() ? remix.files : files, {}, weapons);
     if (library.empty()) std::swap(files, remix.files);
     if (!held.hand.at_eye) lab.note("no weapon is drawn: the game's held weapons did not load");
-    // `--cvars="r_weapon_models forge"`: ours in the hand, on both sides (own_held.hpp).
+    // `--remix-items=se`: ours in the hand (own_held.hpp).
     const std::string ours[] = {lab.arg("models")};
-    cl::held_for_world(own_held, looks[1].weapon_models, draw_game, remix.wears_items(), ours,
-                       weapons);
+    cl::held_for_world(own_held, looks[1].own_things, draw_game, ours, weapons);
     if (!own_held.models.empty()) {
       weapons = own_held.models;
       held.hand.at_eye = false;

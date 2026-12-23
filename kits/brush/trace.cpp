@@ -250,8 +250,8 @@ struct BrushTracer::Sweep {
         if (test_runs(leaf_brushes(l), leaf_surfaces(l))) return;
         continue;
       }
-      const Node& node = m.nodes[size_t(num)];
-      const Sides s = sides_of(m.planes[node.plane], lo, hi);
+      const BrushTracer::WalkNode& node = t.walk_[size_t(num)];
+      const Sides s = sides_of(node, lo, hi);
       // The front child is visited first: pushed last.
       if (s.back) stack.push_back(node.child[1]);
       if (s.front) stack.push_back(node.child[0]);
@@ -342,9 +342,8 @@ int32_t BrushTracer::contents(const float p[3], uint32_t model) const {
   if (m.family == Family::v46) return contents_brushes(p, model);
   int32_t at = m.models[model].head_node;
   for (size_t steps = 0; at >= 0 && steps <= m.nodes.size(); ++steps) {
-    const Node& n = m.nodes[size_t(at)];
-    const Plane& pl = m.planes[n.plane];
-    const float d = pl.type < 3 ? p[pl.type] - pl.d : dot(p, pl.n) - pl.d;
+    const WalkNode& n = walk_[size_t(at)];
+    const float d = n.type < 3 ? p[n.type] - n.d : dot(p, n.n) - n.d;
     at = n.child[d < 0 ? 1 : 0];
   }
   if (at >= 0) return 0;

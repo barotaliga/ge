@@ -6,7 +6,8 @@
 //   choice prefers); how it fires (`Fire`: a cut in front, pellets, a spike, a bouncing grenade,
 //   a rocket, a beam, a stream of fire; or one of Quake II's weapons whole, `q2_*`); the ammunition
 //   it spends and how much a shot; how often it fires; its pellets, the damage of each, their
-//   spread; its reach or its missile's speed; a missile's life (a grenade's fuse); the splash (a
+//   spread; its reach or its missile's speed; a missile's life (a grenade's fuse; a
+//   cut's, from the swing to its landing); the splash (a
 //   blast's radius damage; for a beam, what a discharge in water does per cell; for fire, what a
 //   burning body loses each half second); and by the content's names its view model, its fire
 //   sound, its missile's model, the sound its shot makes where it lands (a cut on a wall, a
@@ -99,7 +100,7 @@ struct WeaponRow {
   float spread = 0;   // the pellets' cone, a share of the forward line; fire's width at its end, a
                       // share of its reach
   float reach = 0;    // a cut's or a beam's reach, a pellet's range or a missile's speed, u
-  float life = 0;     // s a missile flies (a grenade's fuse)
+  float life = 0;     // s a missile flies (a grenade's fuse); from a swing to its cut's landing
   float splash = 0;   // a blast's radius damage; a beam's discharge in water, a cell
   std::string_view view;  // the content's names, "-" for none
   std::string_view fire_sound;
@@ -135,7 +136,7 @@ struct ArmourRow {
 // carries it (`arsenal_ammo1`..4: shells, nails, rockets, cells; `arsenal_health1`..3: the small,
 // the plain and the mega health), the model, the pickup sound ("-": the item's own) and how far
 // above the floor the model's origin stands, units (that game's items are measured from their
-// middle).
+// middle). A model "-" keeps the item's own look and place: only its amount is another's.
 struct ItemLook {
   std::string_view setting;
   std::string_view model;
@@ -143,6 +144,7 @@ struct ItemLook {
   int32_t lift = 0;
   int32_t amount = 0;  // a box's ammunition or a health item's points by that game's own rules (0:
                        // the rules' own)
+  int32_t limit = 0;   // the health a health item may take a player to (0: the rules' own)
 };
 
 struct Arsenal {
@@ -278,7 +280,8 @@ inline std::vector<std::string> arsenal_lines(const Arsenal& arsenal) {
   for (const ItemLook& l : arsenal.looks)
     lines.push_back("set " + std::string(l.setting) + " \"" + std::string(l.model) + " " +
                     std::string(l.sound) + " " + std::to_string(l.lift) +
-                    (l.amount > 0 ? " " + std::to_string(l.amount) : "") + "\"");
+                    (l.amount > 0 || l.limit > 0 ? " " + std::to_string(l.amount) : "") +
+                    (l.limit > 0 ? " " + std::to_string(l.limit) : "") + "\"");
   if (!arsenal.pickup_sound.empty())
     lines.push_back("set arsenal_pickup \"" + std::string(arsenal.pickup_sound) + "\"");
   return lines;

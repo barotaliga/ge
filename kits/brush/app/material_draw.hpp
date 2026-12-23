@@ -359,12 +359,21 @@ struct MaterialDraw {
   float far_units = 0;           // the last frame's own view's far plane (its depth is 1 there)
   float clear[3] = {};           // what the last frame prepared starts as (a linear fog's colour)
   uint32_t fog_passes = 0, sprites_drawn = 0;
-  uint32_t meshes_drawn = 0;     // meshes that are not the map
-  uint32_t light_draws = 0;      // draws of a moving light over a run
-  uint32_t runs_listed = 0;      // runs drawn by the frame's own indices
-  uint32_t runs_hidden = 0;      // runs with nothing in sight
-  uint32_t faces_hidden = 0;     // surfaces left out of the runs drawn
-  std::vector<uint8_t> seen[3];  // by view, in step with `frames`: the surfaces in sight
+  uint32_t meshes_drawn = 0;  // meshes that are not the map
+  uint32_t light_draws = 0;   // draws of a moving light over a run
+  uint32_t runs_listed = 0;   // runs drawn by the frame's own indices
+  uint32_t runs_hidden = 0;   // runs with nothing in sight
+  uint32_t faces_hidden = 0;  // surfaces left out of the runs drawn
+  // What each view sees of the map from the leaf it stands in, by view, in step with `frames`:
+  // kept while the view stays in that leaf and no area opens or shuts.
+  struct MapSight {
+    const Map* map = nullptr;
+    uint32_t leaf = 0;
+    std::vector<uint8_t> areas;
+    std::vector<uint8_t> surfaces;  // a byte a surface of the map, 1 when it may be seen
+    std::vector<uint32_t> leaves;   // view_reach.hpp's `leaves_in_sight`
+  };
+  MapSight seen[3];
   // The frame shown as it is made (material_lines.hpp): its lines, and the times its pixels
   // were painted on average when the view asked (`MaterialView::measure_overdraw`), else 0.
   MaterialLines lines;

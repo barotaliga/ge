@@ -78,4 +78,27 @@ TEST(a_shut_area_and_the_pictures_edges_shorten_it) {
   CHECK(ba::view_reach(v) == 0);
 }
 
+TEST(the_kept_leaves_reach_as_far_as_asking_every_leaf) {
+  const br::Map m = row_of_rooms();
+  ba::LeafView v = from_the_first(m);
+  ba::SceneEye eye;
+  std::copy_n(v.eye, 3, eye.at);
+  std::vector<uint32_t> kept;
+  const uint8_t shut[1] = {0b1011};
+  for (const bool door : {false, true}) {
+    v.areas = door ? std::span<const uint8_t>(shut) : std::span<const uint8_t>();
+    for (v.leaf = 0; v.leaf < m.leaves.size(); ++v.leaf) {
+      for (const float way : {1.0f, -1.0f}) {
+        eye.ahead[0] = way, eye.left[1] = way;
+        ba::view_edges(eye, 90, 90, v.edges);
+        ba::leaves_in_sight(v, &kept);
+        v.among = {};
+        const float asked = ba::view_reach(v);
+        v.among = kept;
+        CHECK_BITS(ba::view_reach(v), asked);
+      }
+    }
+  }
+}
+
 }  // namespace
