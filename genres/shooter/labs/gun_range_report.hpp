@@ -99,7 +99,8 @@ inline void range_report(lab::Lab& lab, const std::string& game, std::span<const
   if (fired == 0) {
     std::string names;
     for (const RangeGun& g : guns) names += (names.empty() ? "" : ", ") + g.name;
-    lab.fail("no gun is named \"" + asked + "\"", "Pass --guns=all or some of: " + names + ".");
+    lab.fail("no gun is named \"" + asked + "\"",
+             "Run it with --guns=all or some of: " + names + "; skill: labs");
     return;
   }
   lab.table(std::move(t));
