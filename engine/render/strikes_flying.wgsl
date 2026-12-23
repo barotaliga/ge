@@ -162,7 +162,8 @@ fn vs_flying(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32)
     let dist = length(f.p);
     // Never under two thirds of a pixel: thinner in what it covers instead.
     let seen = dist * clock.pixel * 0.7;
-    let size = max(big, seen) * (1.0 - smoothstep(s.over - 0.5, s.over, age));
+    // A piece that flies past the eye stays a chip: never more than a fortieth of its distance.
+    let size = max(min(big, dist * 0.025), seen) * (1.0 - smoothstep(s.over - 0.5, s.over, age));
     let cover = min(big / max(seen, 1e-6), 1.0);
     let alpha = cover * cover;
     let l = strike_light(s);

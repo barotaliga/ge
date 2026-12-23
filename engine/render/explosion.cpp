@@ -305,9 +305,15 @@ size_t blast_births(const Blast& b, std::span<Spark> out) {
     direction(rng, b, 0.6, d);
     const double speed = k.spark_speed * root * core::range(rng, 0.25, 0.55);
     const bool hot = core::chance(rng, k.debris_hot);
-    Spark s{
-        SparkKind::debris,  {}, {}, core::range(rng, 1.2, 2.2), core::range(rng, 0.05, 0.12) * root,
-        hot ? 1400.0 : 0.0, 0.7};
+    // Shrapnel, never a lump: a particle has no faces, so a big one near the eye is a grey pill.
+    // The lumps a blast tears out of a wall are its strike's (strike_blast), which have.
+    Spark s{SparkKind::debris,
+            {},
+            {},
+            core::range(rng, 1.2, 2.2),
+            core::range(rng, 0.012, 0.04) * root,
+            hot ? 1400.0 : 0.0,
+            0.7};
     for (int j = 0; j < 3; ++j) {
       s.p[j] = b.at[j] + d[j] * 0.1 * big;
       s.v[j] = d[j] * speed;

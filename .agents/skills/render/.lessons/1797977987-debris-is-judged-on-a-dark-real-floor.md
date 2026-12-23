@@ -11,3 +11,8 @@ pieces tiny), a steel dent's white gleam read as a coin (its gleam goes with the
 brightness), and dust in the wall's colour veiled the floor (dust is whiter than any face of what it
 came from, thick for a tenth of a second and gone by a quarter). The lab's `room` sheet stands the
 eye 2.2 m off dark stone and plate; look at it first.
+
+On the game's own dark floor two more showed: broken stone multiplied from a grimy texture stays
+grimy and the crater vanishes, so its inside is a pale colour of its own LAID OVER the picture
+(`strike_pale`); and marks that multiply or add compound where a stream of rounds lands on one spot
+(a nailgun built a white ring), so every mark must settle on one colour however many lie there.
