@@ -35,6 +35,7 @@ using detail::sub;
 
 constexpr double kHangsWide = 1.0;  // how much further a joint held by its skin goes, rad
 constexpr double kTurnBack = 2.5;   // rad/s: how fast a range turns a joint back into itself
+constexpr double kLetOut = 0.25;    // heights/s: how fast limbs inside each other come apart
 constexpr double kOval = 0.3;       // rad: ranges wider than this both ways are cut round
 
 struct Sym {  // a symmetric 3x3
@@ -208,7 +209,7 @@ void joint_muscle(Corpse& c, const CorpseSettings& set, const Small& m, size_t i
 }
 
 // Limbs against limbs: two parts as round-ended rods, kept from passing through each other.
-void meet(Corpse& c, const Small& m, size_t k) {
+void meet(Corpse& c, const Small& m, size_t k, double h) {
   const size_t ia = c.pair[k][0], ib = c.pair[k][1];
   if (!m.live[ia] && !m.live[ib]) return;
   const Solid &a = c.body->part[ia], &b = c.body->part[ib];
@@ -235,7 +236,16 @@ void meet(Corpse& c, const Small& m, size_t k) {
   // A resting piece does not give way.
   const double give_a = m.live[ia] ? a.inv_mass + dot(ca, times(m.inv[ia], ca)) : 0;
   const double give_b = m.live[ib] ? b.inv_mass + dot(cb, times(m.inv[ib], cb)) : 0;
-  const double l = 0.5 * (need - d) / (give_a + give_b);
+  // What this small step brought them nearer by is undone; what they were in each other by before
+  // eases out, or two limbs pressed together would keep throwing each other off.
+  const auto went = [&](const FleshPart& f, const Placed& was, const Vec3& r) {
+    return sub(add(f.at.p, r), add(was.p, turn_vec(was.q, unturn_vec(f.at.q, r))));
+  };
+  double nearer = 0;
+  if (m.live[ia]) nearer += dot(went(fa, m.was[ia], pa), n);
+  if (m.live[ib]) nearer -= dot(went(fb, m.was[ib], pb), n);
+  const double apart = std::min(need - d, std::max(nearer, 0.0) + kLetOut * c.height * h);
+  const double l = apart / (give_a + give_b);
   if (m.live[ia]) push_at(fa, a, m.inv[ia], pa, mul(n, -l));
   if (m.live[ib]) push_at(fb, b, m.inv[ib], pb, mul(n, l));
 }
@@ -278,7 +288,7 @@ Vec3 spun(const Solid& s, const Quat& q, const Vec3& v) {
   return turn_vec(q, l);
 }
 
-void small_step(Corpse& c, const CorpseSettings& set, double h, bool limbs_meet) {
+void small_step(Corpse& c, const CorpseSettings& set, double h) {
   Small m;
   const auto n = static_cast<size_t>(c.parts);
   const bool even = (c.steps & 1) == 0;
@@ -304,8 +314,8 @@ void small_step(Corpse& c, const CorpseSettings& set, double h, bool limbs_meet)
     joint_range(c, m, i, up, h);
     joint_point(c, m, i, up);
   }
-  if (limbs_meet)
-    for (size_t k = 0; k < static_cast<size_t>(c.pairs); ++k) meet(c, m, k);
+  for (size_t k = 0; k < static_cast<size_t>(c.pairs); ++k)
+    if (c.pair_near[k]) meet(c, m, k, h);
   for (size_t i = 0; i < n; ++i)
     if (m.live[i]) bear(c, set, m, i);
   const double per_s = 1 / h;

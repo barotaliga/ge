@@ -11,7 +11,7 @@
 
 namespace ge::ragdoll {
 
-void small_step(Corpse& c, const CorpseSettings& settings, double h, bool meet);
+void small_step(Corpse& c, const CorpseSettings& settings, double h);
 
 // The speed of the point `r` from part `i`'s centre (world axes).
 inline Vec3 speed_at(const FleshPart& f, const Vec3& r) {

@@ -111,16 +111,19 @@ struct Corpse {
   std::array<bool, kMostParts> touching{};                   // some ball of it bears on something
   std::array<double, kMostParts> landed_at{};                // when it last hit hard
   std::array<int32_t, kMostParts> island{};                  // the root part of its piece
+  std::array<double, kMostParts> lain_s{};                   // by island root: how long down
   std::array<double, kMostParts> still_s{};                  // by island root: how long still
   std::array<bool, kMostParts> asleep{};                     // by island root
   int32_t pairs = 0;                                        // parts that may meet each other
   std::array<std::array<uint8_t, 2>, kMaxPairs> pair{};
   std::array<double, kMaxPairs> pair_spare{};               // the overlap they died with
+  std::array<bool, kMaxPairs> pair_near{};                  // near enough to meet this step
   Nerves nerves;
   core::Rng rng{1};
   double time = 0;
   int32_t steps = 0;
   int32_t events_n = 0;  // since the step before the last one ended, blows' among them
+  bool lying = false;  // every piece is borne and slow: fewer small steps do
   int32_t told = 0;      // how many of them the last step left
   std::array<Event, kMaxEvents> events;
 };

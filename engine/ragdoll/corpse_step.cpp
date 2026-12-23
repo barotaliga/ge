@@ -8,7 +8,8 @@
 // again now and then.
 //
 // REST. A piece is still when all its parts are slow, none of its muscles pulls and it bears on
-// something. It then stops outright and costs nothing until something wakes it.
+// something. It then stops outright and costs nothing until something wakes it. One that lies on the ground and
+// only stirs takes half the small steps.
 //
 // ge:summary The corpse's step: world sweeps, small steps, landing and rest by piece
 // ge:keywords ragdoll step_corpse sweep touch broad-phase rest sleep island landed event
@@ -32,6 +33,8 @@ using detail::mad;
 using detail::mul;
 using detail::normalized;
 using detail::sub;
+
+constexpr double kLying = 0.6;  // heights/s: no part of a body lying down is faster
 
 struct Around {
   const World* world;
@@ -155,21 +158,26 @@ void settle(Corpse& c, const CorpseSettings& set, double dt) {
     const Muscle& m = c.nerves.muscle[i];
     pulled[r] = pulled[r] || (!c.joint[i].torn && (m.tone > 0.02 || m.jerk != 0));
   }
+  c.lying = true;
   for (size_t r = 0; r < n; ++r) {
     if (c.island[r] != static_cast<int32_t>(r) || c.asleep[r]) continue;
+    if (!borne[r] || fastest[r] > kLying) c.lying = false;
+    const double mean = std::sqrt(energy[r] / mass[r]);
+    // The longer it has lain, the more of a stir is only its own weight working in its joints.
+    c.lain_s[r] = borne[r] && mean < 0.5 ? c.lain_s[r] + dt : 0;
     if (!borne[r] || pulled[r]) {
       c.still_s[r] = 0;
       continue;
     }
-    const double mean = std::sqrt(energy[r] / mass[r]);
+    const double creep = (4 + 4 * c.lain_s[r]) * set.rest_speed;
     if (mean < set.rest_speed && fastest[r] < 5 * set.rest_speed)
       c.still_s[r] += dt;
-    else if (mean < 4 * set.rest_speed)
+    else if (mean < creep)
       c.still_s[r] += 0.5 * dt;  // creeping: it is stopped in the end
     else
       c.still_s[r] = 0;
     // Flesh lying down soaks up the last of its own motion.
-    const double calm = 1 - std::min(1.0, mean / (10 * set.rest_speed));
+    const double calm = 1 - std::min(1.0, mean / std::max(10 * set.rest_speed, creep));
     if (calm > 0) {
       const double keep = 1 / (1 + (14 * calm + 80 * c.still_s[r]) * dt);
       for (size_t i = 0; i < n; ++i)
@@ -216,10 +224,17 @@ void step_it(Corpse& c, const World& world, const CorpseSettings& set, double dt
       for (Touch& t : c.touch[i * kPartBalls + static_cast<size_t>(b)])
         t.sunk = std::max(0.0, t.sunk - 0.35 * c.height * dt);
   }
-  for (size_t k = 0; k < static_cast<size_t>(c.pairs); ++k)
+  for (size_t k = 0; k < static_cast<size_t>(c.pairs); ++k) {
+    const size_t a = c.pair[k][0], b = c.pair[k][1];
     c.pair_spare[k] *= 1 / (1 + dt / 0.5);
-  const int32_t small = std::max(set.substeps, 1);
-  for (int32_t k = 0; k < small; ++k) small_step(c, set, dt / small, (k & 1) == 0);
+    const double far = c.body->part[a].reach + c.body->part[b].reach +
+                       (length(sub(c.part[a].v, c.part[b].v)) + 0.5 * c.height) * dt;
+    const Vec3 gap = sub(c.part[b].at.p, c.part[a].at.p);
+    c.pair_near[k] = dot(gap, gap) < far * far;
+  }
+  // A body that lies there twitching needs no finer steps than its slow joints ask for.
+  const int32_t small = std::max(c.lying ? set.substeps / 2 : set.substeps, 1);
+  for (int32_t k = 0; k < small; ++k) small_step(c, set, dt / small);
   settle(c, set, dt);
   ++c.steps;
 }
