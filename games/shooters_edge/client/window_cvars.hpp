@@ -31,6 +31,7 @@ struct WindowCvars : ge::platform::WindowCvars {
   // vid_framegen: a frame made between two drawn (window_frame_gen.hpp): 0 off, 1 by the best
   // maker here, 2 by the engine's own.
   int frame_gen = 0;
+  bool frame_gen_always = false;  // vid_framegen_always: made even where it does not pay
 };
 
 // The engine's window cvars and scr_levelstats over `w` (it must outlive `con`).

@@ -16,6 +16,7 @@
 
 #include "brush/app/bsp_draw_internal.hpp"
 #include "brush/app/bsp_views.hpp"
+#include "brush/survey.hpp"
 #include "prof/zones.hpp"
 #include "shader/features.hpp"
 #include "shader/reach.hpp"
@@ -38,6 +39,9 @@ constexpr double kMoverSide = 0.6;
 constexpr double kCarryPace = 12;
 // The brush models lit a frame, the nearest: the rest of the light's bodies are the figures'.
 constexpr size_t kMoversLit = 20;
+// How far off a brush model's side its room's light is asked, and how far it moves before it is
+// asked again (m).
+constexpr double kSideOff = 0.3, kMoverStep = 0.5;
 
 struct Place {
   float cell[2];
@@ -129,6 +133,18 @@ void mark_painted(const Scene& scene, std::vector<Place>& places) {
       places[v].box[3] = kPaintedFace;
 }
 
+// The indices of the solid faces the walls' shader leaves out: the brush models' and the painted.
+std::vector<uint32_t> other_faces(const Scene& scene, std::span<const Place> places) {
+  std::vector<uint32_t> out;
+  for (size_t i = 0; i + 2 < scene.indices.size(); i += 3) {
+    const uint32_t v = scene.indices[i];
+    if ((scene.vertices[v].kind & 0xffu) != kSolid) continue;
+    if (places[v].box[3] == kMoverFace || places[v].box[3] == kPaintedFace)
+      out.insert(out.end(), &scene.indices[i], &scene.indices[i] + 3);
+  }
+  return out;
+}
+
 // The curved faces, the loose meshes and the bent flat faces of the world as triangles with
 // vertices of their own, each lit by its own sheet: their places here, their vertices in
 // `corners`. The shared ones are marked in `places`, so the world's draw leaves them out.
@@ -208,6 +224,54 @@ std::array<double, 3> middle_now(const BspDraw& d, size_t m) {
   return at;
 }
 
+// The room's light on each side of brush model `m`, whose middle stands at `at`, and the lamps that
+// see it: asked of a point just off the side, for its middle lies in the wall it slides into. A
+// side against the solid takes none.
+void light_sides(BspLiving& l, const Map& map, size_t m, const std::array<double, 3>& at) {
+  MoverRoom& room = l.rooms[m];
+  double gone2 = 0;
+  for (size_t k = 0; k < 3; ++k) gone2 += (at[k] - room.at[k]) * (at[k] - room.at[k]);
+  if (room.made && gone2 < kMoverStep * kMoverStep) return;
+  room = {};
+  room.made = true;
+  std::copy_n(at.data(), 3, room.at);
+  for (size_t side = 0; side < 6; ++side) {
+    const size_t axis = side / 2;
+    double off[3] = {at[0], at[1], at[2]};
+    off[axis] += (side % 2 == 0 ? 1 : -1) * (l.boxes[m][axis + 3] + kSideOff);
+    const float p[3] = {float(off[0] / kUnitM), float(off[2] / kUnitM), float(off[1] / kUnitM)};
+    if (cell_at(map, p) == Cell::solid) continue;
+    const double half = axis == 1 ? kSideOff : 0.9 * l.boxes[m][4];
+    const relight::BodyLight body = relight::light_body(l.light->field, l.light->world.scene,
+                                                        l.light->tree, off, half, l.levels, {});
+    std::copy_n(body.cube[side], 3, room.sides[side]);
+    for (size_t i = 0; i < size_t(relight::kBodyLamps); ++i) {
+      room.lamps[side][i].lamp = body.lamp[i];
+      std::copy_n(body.seen[i], 3, room.lamps[side][i].seen);
+    }
+  }
+}
+
+// The map's lamps that light the sides of a brush model turned to `eye`, the most turned side's
+// first, into the places of `body` the moment's lights left free.
+void seat_lamps(const MoverRoom& room, const double eye[3], size_t held, relight::BodyLight& body) {
+  std::array<size_t, 6> order = {0, 1, 2, 3, 4, 5};
+  const auto turned = [&](size_t side) {
+    return (eye[side / 2] - room.at[side / 2]) * (side % 2 == 0 ? 1 : -1);
+  };
+  std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return turned(a) > turned(b); });
+  for (const size_t side : order) {
+    for (const relight::BodySeen& s : room.lamps[side]) {
+      if (held >= size_t(relight::kBodyLamps) || turned(side) <= 0) return;
+      if (s.lamp == relight::kNoLamp ||
+          std::find(body.lamp, body.lamp + held, s.lamp) != body.lamp + held)
+        continue;
+      body.lamp[held] = s.lamp;
+      std::copy_n(s.seen, 3, body.seen[held++]);
+    }
+  }
+}
+
 // The brush models near the eye given a body each for the moment's lights (light_movers fills it):
 // their row of `movers` names it (its offset's w, 0 none).
 void seat_movers(BspDraw& d, const r::FrameView& view) {
@@ -232,12 +296,20 @@ void seat_movers(BspDraw& d, const r::FrameView& view) {
     near.resize(kMoversLit);
   }
   std::vector<float> body(d.mover_rows.size(), 0);
+  l.rooms.resize(l.boxes.size());
+  l.seated.clear();
   l.movers.assign(near.size(), {});  // whole before a figure points into it
   for (size_t i = 0; i < near.size(); ++i) {
     body[near[i].model] = float(l.figures.size() + 1);
     r::RelightFigure f;  // of no radius: it is lit, and casts nothing (its shades are not drawn)
     for (size_t k = 0; k < 3; ++k) f.centre[k] = float(near[i].at[k]);
     f.light = &l.movers[i];
+    light_sides(l, d.scene->map, near[i].model, near[i].at);
+    for (size_t side = 0; side < 6; ++side)
+      std::copy_n(l.rooms[near[i].model].sides[side], 3, l.movers[i].cube[side]);
+    l.movers[i].middle = float(near[i].at[1]);
+    l.movers[i].half = float(l.boxes[near[i].model][4]);
+    l.seated.push_back(uint32_t(near[i].model));
     l.figures.push_back(f);
   }
   for (size_t m = 1; m < d.mover_rows.size(); ++m) {
@@ -247,8 +319,8 @@ void seat_movers(BspDraw& d, const r::FrameView& view) {
   }
 }
 
-// The moment's lights on the seated brush models: those that see one from in front of it, the
-// first of `guests` (the strongest) first.
+// The lights on the seated brush models: the moment's that see one from in front of it, the first
+// of `guests` (the strongest) first, then the map's.
 void light_movers(BspLiving& l, std::span<const bake::Light> guests) {
   const size_t lamps = l.light->world.scene.lights.size();
   for (size_t i = 0; i < l.movers.size(); ++i) {
@@ -274,6 +346,7 @@ void light_movers(BspLiving& l, std::span<const bake::Light> guests) {
       for (float& part : body.seen[held]) part = 1;
       ++held;
     }
+    seat_lamps(l.rooms[l.seated[i]], l.eye, held, body);
   }
 }
 
@@ -292,7 +365,9 @@ void add_living_look(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
   std::vector<std::string_view> features = {"solid"};
   if (vt) features.push_back("vt");
   if (dull) features.push_back("dull");
-  l.reads = map_reads(text, features);
+  std::vector<std::string_view> walls = features;
+  walls.push_back("walls");
+  l.reads = map_reads(text, features) | map_reads(text, walls);
   l.layout = make_bsp_layout(device, "bsp.living", l.reads);
   make_bsp_group(device, d);
 
@@ -322,13 +397,17 @@ void add_living_look(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       device, "bsp.living",
       {r::frame_layout(device, r::kFrameGround), vt ? d.pages->layout() : d.trace.layout, l.layout,
        l.relight.layout});
-  for (int clear = 0; clear < 2; ++clear) {
-    std::vector<std::string_view> cut = features;
+  for (int which = 0; which < 4; ++which) {
+    const int clear = which & 1;
+    const bool wall = which < 2;
+    uint32_t& made = (wall ? l.p_solid : l.p_other)[clear];
+    std::vector<std::string_view> cut = wall ? walls : features;
     if (clear != 0) cut.push_back("clear");
-    const std::string label = std::string("bsp.living") + (dull ? ".dull" : "") +
-                              (clear != 0 ? ".clear" : "") + (vt ? "+vt" : "");
-    l.p_solid[clear] = pipelines.find(label.c_str());
-    if (l.p_solid[clear] != gpu::PipelineSet::kNone) continue;
+    const std::string label = std::string("bsp.living") + (wall ? "" : ".other") +
+                              (dull ? ".dull" : "") + (clear != 0 ? ".clear" : "") +
+                              (vt ? "+vt" : "");
+    made = pipelines.find(label.c_str());
+    if (made != gpu::PipelineSet::kNone) continue;
     const wgpu::ShaderModule module =
         gpu::create_shader(device, text, gpu::ShaderCut{cut, kEntries}, "bsp.living");
     wgpu::FragmentState fragment{};
@@ -346,7 +425,7 @@ void add_living_look(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
     desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
     desc.depthStencil = &depth;
     desc.fragment = &fragment;
-    l.p_solid[clear] = pipelines.add_render(device, desc);
+    made = pipelines.add_render(device, desc);
   }
   l.made = true;
 }
@@ -377,8 +456,17 @@ void set_bsp_living(gpu::Device& device, BspDraw& d, std::shared_ptr<const Livin
                      std::max<size_t>(places.size(), 1) * sizeof(Place), wgpu::BufferUsage::Vertex);
   if (!places.empty())
     device.queue.WriteBuffer(l.places, 0, places.data(), places.size() * sizeof(Place));
+  const std::vector<uint32_t> others = other_faces(*d.scene, places);
+  l.other_indices = static_cast<uint32_t>(others.size());
+  l.others = nullptr;
+  if (!others.empty()) {
+    l.others = r::make_buffer(device, "bsp.living.others", others.size() * sizeof(uint32_t),
+                              wgpu::BufferUsage::Index);
+    device.queue.WriteBuffer(l.others, 0, others.data(), others.size() * sizeof(uint32_t));
+  }
   l.boxes = model_boxes(*d.scene);
   l.movers.clear();
+  l.rooms.clear();
   l.glows.clear();
   l.glow_bodies.clear();
   l.last_s = -1;
@@ -413,6 +501,7 @@ void stage_bsp_living(BspDraw& d, const r::FrameView& view, const Options& o) {
   r::set_relight_levels(l.relight, l.levels);
   r::set_relight_glows(l.relight, l.glows);
   l.figures.clear();
+  std::copy_n(&view.eye[0], 3, l.eye);
   seat_movers(d, view);
 }
 
@@ -453,6 +542,15 @@ void draw_living_faces(const BspDraw& d, const gpu::PipelineSet& pipelines,
     pass.SetVertexBuffer(1, l.curves);
     pass.Draw(l.curve_vertices, 1, 0, 1);
     pass.SetVertexBuffer(0, d.vertices);
+  }
+  // The depth of the frame's own cull holds only what it drew, so the whole list may go: a door out
+  // of sight meets no depth of its own.
+  if (l.other_indices > 0) {
+    pass.SetPipeline(pipelines.render(l.p_other[d.options.clear_air ? 1 : 0]));
+    pass.SetVertexBuffer(1, l.places);
+    pass.SetIndexBuffer(l.others, wgpu::IndexFormat::Uint32);
+    pass.DrawIndexed(l.other_indices);
+    pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
   }
   // The groups every other kind is drawn with.
   pass.SetBindGroup(1, d.trace.group);

@@ -108,6 +108,16 @@ void add_window_cvars(ge::console::Console& con, WindowCvars& w) {
                         .related = "vid_vsync"},
                        &w.frame_gen),
       "0");
+  con.cvars().bind(
+      {.name = "vid_framegen_always",
+       .fallback = "0",
+       .help = "Whether frames are made with vid_framegen even when they would not raise the "
+               "number of frames shown, to look at them or to compare who makes them. It is "
+               "not saved.",
+       .kind = ge::console::CvarKind::boolean,
+       .values = "0: only while they raise it by a quarter (the default); 1: always",
+       .related = "vid_framegen vid_vsync"},
+      &w.frame_gen_always);
   // vid_restart: the window applies its video settings the moment they change, so a typed one is
   // refused and says why (a server's stuffed one is dropped quietly).
   con.add_command("vid_restart", "vid_restart: Not needed: video settings take effect at once.",
