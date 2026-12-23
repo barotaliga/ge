@@ -175,6 +175,7 @@ struct MaterialView {
   // view kept as it was); `no_world` the world's own surfaces and its sky not drawn (brush
   // models, meshes and the rest still are); `no_curves` no curved patch drawn.
   bool no_vis = false, no_cull = false, no_world = false, no_curves = false;
+  bool no_sky = false;  // no sky drawn: another stands behind the frame
   // The map without the light laid on it: a layer that asks for the surface's lightmap reads
   // white, no moving light is laid and no fog volume covers what lies in it. Vertex colours, the
   // meshes' own light and the fog that grows with distance stay. Over another frame too.

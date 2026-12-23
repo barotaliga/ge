@@ -136,10 +136,9 @@ bool piece_clear(const Map& map, int32_t node, std::array<double, 3> a,
 
 }  // namespace
 
-bool line_clear(const Map& map, const double from[3], const double to[3], uint32_t model) {
+bool line_clear(const Map& map, const double from[3], const double to[3]) {
   if (map.nodes.empty() || map.leaves.empty()) return true;
-  if (model > 0 && (map.family == Family::v46 || model >= map.models.size())) return true;
-  const int32_t head = map.models.empty() ? 0 : map.models[model].head_node;
+  const int32_t head = map.models.empty() ? 0 : map.models[0].head_node;
   return piece_clear(map, head, {from[0], from[1], from[2]}, {to[0], to[1], to[2]}, 0);
 }
 

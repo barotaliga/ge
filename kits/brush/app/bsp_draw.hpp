@@ -354,6 +354,9 @@ struct Options {
   // light in the rooms: over 1 a night sky lifted so its moonlit cloud reads to an eye adapted to
   // the torch-lit halls (bsp_sky.hpp's classic night), as a photograph's window is.
   double sky_seen = 1;
+  // How many times brighter the liquids' own light stands than set, for the hour (bsp_sky.hpp's
+  // `own_light_gain`); 0: worked out from the view's sun.
+  double own_light = 0;
   // r_bump: the relief the rebaked lighting reads off each texture's luminance, m from black to
   // white (0: flat faces). Only `Lighting::rebaked` draws it.
   double bump = 0.012;

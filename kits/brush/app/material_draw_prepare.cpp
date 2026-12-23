@@ -457,6 +457,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     const StageFog* fogged = in_fog ? &fog : nullptr;
     const bool fog_pass = in_fog && m.fog_pass != FogPass::none;
     if (m.sky) {
+      if (view.no_sky) continue;
       if (!pass.fog.draws_sky || place != nullptr || sky_runs++ >= d.sky_room) continue;
       if (sky_runs == 1) away = pass.fog.sky_near ? kSkyFogReach : clouds_of(pass, view, far_units);
       SkyFace faces[6];
