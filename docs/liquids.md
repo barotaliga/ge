@@ -231,8 +231,7 @@ cracked plate and plunge where it happened. `lava_places` gives the pools to `la
 
 **In the classic games.** Every lava pool of a map is a body on the lake, those a map raises and
 drains too: each frame `move_liquids` (`kits/brush/app/bsp_liquids`) writes a moving pool's level, box
-and floor where its brush model stands, and its lamps and haze go with it; a still pool sunk in one is
-not drawn until it has drained past it. `level_lava_lamps` gives each
+and floor where its brush model stands, and its lamps and haze go with it. `level_lava_lamps` gives each
 of a pool's lights the level of the lake under it, so the walls flicker with what is seen
 (`BspDraw::lava_levels`, a frame behind). What goes in is what the acid is told
 (`shooters_edge/client/acid_things`): a body, a gib, an item, a shot or a blast breaks the crust as hard

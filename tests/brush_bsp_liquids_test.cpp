@@ -377,37 +377,3 @@ TEST(a_lava_a_map_raises_and_drains_is_a_pool_that_goes_with_its_model) {
   CHECK(liquids.bodies[0].hidden);
   CHECK(near(liquids.bodies[0].floor, p.level - 2.5));  // the same place again moves nothing
 }
-
-TEST(a_still_lava_sunk_in_one_that_drains_shows_once_it_has_drained_past) {
-  // Quake II's fact1 keeps shallow pools under the lava it drains: drawn under it they tore the
-  // air over it open, down to the walls below.
-  const ba::Scene s = lava_floor_scene(true);
-  if (s.liquids.size() != 1) return;
-  const ba::LiquidRows rows;
-  ba::LiquidWorld world = ba::liquid_world(s, rows);
-  const auto still = [&](double level, double grow) {
-    world.world.bodies.push_back(world.world.bodies[0]);
-    ge::water::Body& b = world.world.bodies.back();
-    b.level = level;
-    b.box[2] += grow;
-    world.kinds.push_back(world.kinds[0]);
-    world.patches.push_back(world.patches[0]);
-    world.patches.back().model = 0;
-  };
-  const double top = s.liquids[0].level;
-  still(top - 0.5, 0);  // sunk in it
-  still(top - 0.5, 3);  // reaches out from under it
-  ge::render::Liquids liquids;
-  liquids.bodies.resize(3);
-  liquids.bodies[0].floor = top - 1;
-  ba::BspDraw draw;
-  draw.mover_rows.resize(2);
-  ba::move_liquids(draw, liquids, world, rows);
-  CHECK(!liquids.bodies[0].hidden);
-  CHECK(liquids.bodies[1].hidden);
-  CHECK(!liquids.bodies[2].hidden);
-  liquids.bodies[1].hidden = false;  // the next frame's, drained past it
-  draw.mover_rows[1].offset[1] = -0.75f;
-  ba::move_liquids(draw, liquids, world, rows);
-  CHECK(!liquids.bodies[1].hidden);
-}

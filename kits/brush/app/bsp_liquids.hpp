@@ -188,7 +188,7 @@ void relay_liquid_pace(gpu::Device& device, render::Water& water, const LiquidWo
                        double pace);
 // The lava and slime pools a map raises or drains (LiquidPatch::model) laid where their models
 // stand in `draw` (set_movers), in `world` and in the pass that draws them; a hidden model's is not
-// drawn, nor is a still pool sunk in one until it has drained past it.
+// drawn.
 void move_liquids(const BspDraw& draw, render::Liquids& liquids, LiquidWorld& world,
                   const LiquidRows& rows);
 // The lava's lights at the brightness of the lake under each as it is drawn (a bubble bursting, a

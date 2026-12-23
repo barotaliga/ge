@@ -470,31 +470,6 @@ void relay_liquid_pace(gpu::Device& device, render::Water& water, const LiquidWo
   }
 }
 
-namespace {
-// The world's still pools of the kind of `pool` (body `pool`, slot `at`) that stand sunk in it now
-// are not drawn: a map keeps the last of its lava under the lava it drains (Quake II's fact1), and
-// a pool under another would stir the air over the one that covers it.
-void hide_sunk(render::Liquids& liquids, const LiquidWorld& lw, const LiquidRows& rows, size_t pool,
-               size_t at) {
-  constexpr double kSlackM = 0.05;
-  const water::Body& over = lw.world.bodies[pool];
-  size_t slot = 0;
-  for (size_t i = 0; i < lw.world.bodies.size() && i < lw.patches.size(); ++i) {
-    if (lw.kinds[i] == kWater ||
-        !render::find_liquid_look(lw.kinds[i] == kLava ? rows.lava : rows.slime))
-      continue;
-    const size_t mine = slot++;
-    const water::Body& b = lw.world.bodies[i];
-    if (lw.patches[i].model != 0 || lw.kinds[i] != lw.kinds[pool] || mine >= liquids.bodies.size())
-      continue;
-    if (b.level < over.level && b.level > liquids.bodies[at].floor &&
-        b.box[0] > over.box[0] - kSlackM && b.box[1] > over.box[1] - kSlackM &&
-        b.box[2] < over.box[2] + kSlackM && b.box[3] < over.box[3] + kSlackM)
-      liquids.bodies[mine].hidden = true;
-  }
-}
-}  // namespace
-
 void move_liquids(const BspDraw& draw, render::Liquids& liquids, LiquidWorld& lw,
                   const LiquidRows& rows) {
   size_t at = 0;
@@ -520,7 +495,6 @@ void move_liquids(const BspDraw& draw, render::Liquids& liquids, LiquidWorld& lw
       b.box[k] = p.box[k] + double(m.offset[(k & 1) * 2]);
       slot.staged.box[k] = static_cast<float>(b.box[k]);
     }
-    if (!slot.hidden) hide_sunk(liquids, lw, rows, i, slot_at);
   }
 }
 
