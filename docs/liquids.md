@@ -279,12 +279,15 @@ The slime is an acid: it flows, and it reacts to what enters it. `SlimeLook::aci
 toxic slime 1, the sludge 0.6, the gel 0.4, the mucus 0.3, the tar 0.12).
 
 - **The field** (`engine/render/slime.hpp`, `slime_field.wgsl`). A torus of 384 × 384 cells of 5 cm
-  laid on the world round the eye, one a level of slime, the two nearest levels at most. A cell holds
+  laid on the world round the eye, one a level of slime, three levels at most. A cell holds
   the surface's height and its velocity, and what the stuff is doing there: the reaction, the froth,
-  the pigment (the marbling) and the stain. A step (60 a second, at most 6 a frame) carries it all
+  the pigment (the marbling) and the stain. A step (60 a second, half as
+  many for a pool over 8 m away or a late frame, at most 3 a frame) carries it all
   along its own flow, stirred by nine turning waves that push nothing together, held back by the
   liquid's own thickness, so the threads draw out, fold and never blur to one green. Moving the eye
   moves the window and nothing in it. A clock that jumps lays it anew, already turned.
+  A level nothing on the screen shows takes no step: it stands still, and goes on from there when it is
+  seen again, what a body did in it faded meanwhile.
 - **What touches it** (`engine/water/contacts.hpp`). A game notes what is in its liquids each frame
   with an id, a size, a speed and a matter. The list says what just went in, how long each has been
   in and what left. `acid_bite` is how each matter takes it: flesh fizzes, bleeds and is eaten, metal
