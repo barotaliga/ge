@@ -24,7 +24,7 @@ constexpr double kAhead_s = 1.2;    // one that arrives later is not his worry y
 constexpr double kForget_s = 0.3;   // not seen this long: gone, burst or out of view
 constexpr double kCourse_s = 0.02;  // its course is known once it is watched this long
 constexpr float kSeen = 50;         // in view: this far off the view's axis, degrees
-constexpr float kHeard = 250;       // a grenade this near is heard bouncing, units
+constexpr float kHeard = 320;       // a grenade this near is heard bouncing, units
 constexpr float kNail = 32;         // a shot no wider than this is a nail, units
 constexpr double kStruck_s = 3;     // struck this lately, he knows he stands in a line of fire, s
 constexpr float kFar = 1200;        // a shot farther off is not watched, units
@@ -33,8 +33,13 @@ constexpr float kSlow = 150;        // slower than this it has come to rest, uni
 constexpr float kLying = 100;       // one that hurts from this far blasts, and lies till it does
 constexpr float kLip = 32;          // over the lip of a stair it lies behind, units
 constexpr double kFuse_s = 2.5;     // a grenade lies this long at most, s
-constexpr float kLeave = 32;        // he runs until he is this much past its blast, units
-constexpr float kAcross = 0.38f;    // an axis is pressed with this much of the way along it
+constexpr float kLeave = 82;  // he runs until he is this much past its room: a blast's edge is
+                              // felt at 160 (18 runs: two thirds of his own burst there)
+constexpr double kOnward_s =
+    0.35;                         // and none is run on into: where he is this long from now counts
+constexpr double kAway_s = 0.4;   // his own is this long in getting clear of him, s
+constexpr float kOwn = 64;        // first seen this near his eye, it is one he threw himself, units
+constexpr float kAcross = 0.38f;  // an axis is pressed with this much of the way along it
 constexpr double kDeg = 180.0 / ge::core::kPi;
 
 float flat(sh::Vec3f v) { return std::sqrt(v.x * v.x + v.y * v.y); }
@@ -43,7 +48,7 @@ float flat(sh::Vec3f v) { return std::sqrt(v.x * v.x + v.y * v.y); }
 SeenShot& watch_of(Fighter& f, int ent, double t) {
   SeenShot* old = &f.shots[0];
   for (SeenShot& w : f.shots) {
-    if (w.ent == ent && t - w.last_t < kForget_s) return w;
+    if (w.ent == ent && t - w.last_t < (w.own ? kFuse_s : kForget_s)) return w;
     if (w.last_t < old->last_t) old = &w;
   }
   *old = {};
@@ -82,7 +87,10 @@ void watch_shots(Fighter& f, const BotView& s, sh::Vec3f eye, double t) {
         (!heard || room < kLying || !clear_line(s, eye, w.origin + sh::Vec3f{0, 0, kLip})))
       continue;
     SeenShot& shot = watch_of(f, e, t);
-    if (shot.first_t < 0) shot.first_t = t, shot.from = w.origin, shot.from_t = t;
+    if (shot.first_t < 0) {
+      shot.first_t = t, shot.from = w.origin, shot.from_t = t;
+      shot.own = flat(d) < kOwn;
+    }
     shot.last_t = t;
     shot.at = w.origin;
     shot.room = room;
@@ -94,10 +102,13 @@ void watch_shots(Fighter& f, const BotView& s, sh::Vec3f eye, double t) {
   }
 }
 
-// Whether a grenade seen come to rest may still lie there: it bursts when its fuse is out.
+// Whether a grenade seen come to rest may still lie there: it bursts when its fuse is out. One he
+// threw himself he knows of from the throw, and once it has left his hand he does not run on after
+// it, still bouncing or not: the monster he threw it at sets it off with him beside it.
 bool lies(const SeenShot& w, double t) {
-  return w.ent >= 0 && w.room >= kLying && t - w.first_t >= kReact_s && t - w.first_t < kFuse_s &&
-         flat(w.course) < kSlow;
+  const double age = t - w.first_t;
+  if (w.ent < 0 || w.room < kLying || age >= kFuse_s) return false;
+  return w.own ? age >= kAway_s : age >= kReact_s && flat(w.course) < kSlow;
 }
 
 // The run along `way` (degrees) on `cmd`'s keys, the view left where it is.
@@ -111,14 +122,17 @@ void run_along(sh::MoveCmd& cmd, double way) {
 
 // THE GRENADE AT HIS FEET: one come to rest within its blast of him is run from, his own as much
 // as an ogre's: straight away from it, else past it to the side that is clear.
-bool leave_lying(Fighter& f, const BotView& s, int me, sh::Vec3f self, double t, sh::MoveCmd& cmd) {
+bool leave_lying(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd) {
+  const ge::shooter::WorldEntity& him = s.world.entities[static_cast<size_t>(me)];
+  const sh::Vec3f self = him.origin;
+  const sh::Vec3f onward = self + him.velocity * static_cast<float>(kOnward_s);
   for (SeenShot& w : f.shots) {
     if (!lies(w, t) || s.world.entities[static_cast<size_t>(w.ent)].free) continue;
     const sh::Vec3f off = self - w.at;
     // (In a campaign from as far as he keeps his own blasts: with the quad on, or low on health,
     // the edge of one is enough: e2m2, 120 health at 117 units.)
     const float leave = std::fmax(w.room + kLeave, f.range_fall ? f.blast_near : 0);
-    if (flat(off) > leave || std::fabs(off.z) > kOver) continue;
+    if (std::fmin(flat(off), flat(onward - w.at)) > leave || std::fabs(off.z) > kOver) continue;
     const double out = ge::core::libm::atan2(off.y, off.x) * kDeg;
     for (const double turn : {0.0, 45.0, -45.0, 90.0, -90.0}) {
       if (!dodge_clear(s.sv, self, static_cast<float>(out + turn + 90), 1, me)) continue;
@@ -166,7 +180,7 @@ bool shot_dodge(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd
       continue;
     if (next == nullptr || p.in_s < pass.in_s) next = &w, pass = p;
   }
-  if (next == nullptr) return leave_lying(f, s, me, self.origin, t, cmd);
+  if (next == nullptr) return leave_lying(f, s, me, t, cmd);
   // Off its line: across its course, on the side he passes it already.
   const double line = ge::core::libm::atan2(next->course.y, next->course.x) * kDeg;
   if (next->side == 0)

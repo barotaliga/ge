@@ -9,7 +9,7 @@
 //
 // ge:summary A searchlight's sweep along its path, its beam's sheets, its disc of light, its dazzle
 // ge:keywords rtcw return-to-castle-wolfenstein searchlight spotlight beam cone sweep dazzle
-// ge:keywords rtcw_beam_way rtcw_beam_of rtcw_beam_sheets rtcw_beam_dazzle light-shaft client
+// ge:keywords rtcw_beam_way rtcw_beam_of rtcw_beam_sheets rtcw_beam_glare light-shaft client
 // ge:skill render
 // ge:test tests/rtcw_beams_test.cpp
 #pragma once
@@ -69,7 +69,7 @@ inline constexpr size_t kRtcwBeamSheets = 29;
 void rtcw_beam_sheets(const RtcwBeam& beam, const RtcwGlowEye& eye,
                       std::vector<RtcwBeamSheet>* out);
 
-// How large its glare is to the eye, 0: it does not look into the light.
-float rtcw_beam_dazzle(const RtcwBeam& beam, const RtcwGlowEye& eye);
+// How large its glare is to an eye that looks straight into it: the larger the nearer.
+float rtcw_beam_glare(const RtcwBeam& beam, const RtcwGlowEye& eye);
 
 }  // namespace shooters_edge::client

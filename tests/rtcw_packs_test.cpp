@@ -251,6 +251,25 @@ TEST(a_read_counts_unless_every_pack_is_read_alike) {
     CHECK_MSG(!cn::rtcw_pack_read_counts(name), name);
 }
 
+// What lies in `pak0` alone is the campaign's; the same map in another pack is a match's.
+TEST(a_match_plays_none_of_the_campaign_s_maps) {
+  Pair p("ge_rtcw_packs_campaign");
+  const fs::path main = p.root / "server" / "main";
+  keep(main / "pak0.pk3", zip_of({{"maps/cellar.bsp", hall()}, {"maps/yard.bsp", hall()}}));
+  keep(main / "zz_yard.pk3", zip_of({{"maps/yard.bsp", hall()}}));
+  keep(main / "zz_hall.pk3", added());
+  if (!p.serves()) return;
+  std::vector<std::string> maps;
+  cn::rtcw_match_game().maps(p.server.state, maps);
+  CHECK((maps == std::vector<std::string>{"mp_hall", "yard"}));
+  p.said();
+  CHECK(p.type("map cellar"));
+  CHECK(has(p.said(), "\"cellar\" is one of the campaign's"));
+  CHECK(has(cn::rtcw_match_game().status(p.server.state), "map=mp_hall "));
+  CHECK(p.type("map yard"));
+  CHECK(has(cn::rtcw_match_game().status(p.server.state), "map=yard "));
+}
+
 TEST(a_player_with_the_server_s_packs_comes_in) {
   Pair p("ge_rtcw_packs_same");
   keep(p.root / "server" / "main" / "hall.pk3", added());

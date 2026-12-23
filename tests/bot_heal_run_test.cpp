@@ -30,6 +30,7 @@ struct View {
 };
 
 // Him at the origin with a health box 640 to the east and one 640 to the north, each `run_s` away.
+// The way to the east one bends: by (320, -300).
 struct Room {
   ge::test::loop::Bench bench;
   View view{bench.sv};
@@ -37,15 +38,25 @@ struct Room {
   std::unique_ptr<sb::Fighter> f = std::make_unique<sb::Fighter>();
   Room(float east_s, float north_s) {
     bench.start();
-    g.nodes.resize(3);
-    g.nodes[0].links = 2;
+    g.nodes.resize(5);
+    g.nodes[0].origin = {0, 0, 24};
     g.nodes[1].origin = {640, 0, 24};
     g.nodes[2].origin = {0, 640, 24};
-    for (const auto& [to, run_s] : {std::pair{1, east_s}, {2, north_s}}) {
+    g.nodes[3].origin = {320, -300, 24};
+    g.nodes[4].origin = {0, 320, 24};
+    const auto link = [&](size_t from, int32_t to, float s) {
       sb::NavLink l;
       l.to = to;
-      l.time_s = run_s;
+      l.time_s = s;
+      if (g.nodes[from].links++ == 0)
+        g.nodes[from].first_link = static_cast<int32_t>(g.links.size());
       g.links.push_back(l);
+    };
+    link(0, 3, east_s / 2);
+    link(0, 4, north_s / 2);
+    link(3, 1, east_s / 2);
+    link(4, 2, north_s / 2);
+    for (const int to : {1, 2}) {
       sb::ItemSpot it;
       it.kind = sb::ItemKind::health;
       it.present = true;
@@ -56,6 +67,7 @@ struct Room {
       bench.ent(it.ent).modelindex = 1;
       f->items.push_back(it);
     }
+    f->bot.pilot.pilot.g = &g;
     sb::nav_reach(g, 0, f->reach);
     f->reach_at = 0;
     f->items_once = true;
@@ -87,11 +99,17 @@ TEST(the_weaker_he_is_the_farther_he_runs_and_fit_he_fights_on) {
 
 TEST(a_foe_on_the_way_to_the_box_or_at_it_sends_him_to_the_other) {
   Room way(3, 4);
-  way.foe({200, 10, 24});
+  way.foe({330, -290, 24});
   CHECK(way.run(20) == 1);
   Room at(3, 4);
   at.foe({640, 60, 24});
   CHECK(at.run(20) == 1);
+}
+
+TEST(a_foe_on_the_straight_line_but_off_the_way_there_does_not_keep_him) {
+  Room r(3, 4);
+  r.foe({330, 0, 24});
+  CHECK(r.run(20) == 0);
 }
 
 TEST(a_foe_beside_or_behind_him_is_run_from) {

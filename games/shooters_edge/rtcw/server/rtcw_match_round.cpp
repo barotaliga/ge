@@ -190,8 +190,11 @@ void rtcw_match_tell_scores(RtcwGameRules& r, int32_t slot) {
   constexpr size_t kMost = 32, kLongest = 1024;
   std::string board;
   size_t n = 0;
+  // Classes are told of one's own side; whoever watches a player is told what that one is.
+  const int32_t followed = r.match.players[size_t(slot)].follows;
+  const int32_t side = r.seats[size_t(followed >= 0 ? followed : slot)].team;
   for (const int who : rtcw_match_ranks(r)) {
-    const std::string line = score_of(r, who, r.seats[size_t(slot)].team);
+    const std::string line = score_of(r, who, side);
     if (n == kMost || board.size() + line.size() > kLongest) break;
     board += line;
     ++n;
