@@ -33,49 +33,45 @@ sh::FlameLaw pilot_of(const sh::FlameLaw& gun, float share, float pace, float ri
   return law;
 }
 
-RtcwFireLaws campaign_fire() {
-  RtcwFireLaws laws;
-  sh::FlameLaw& gun = laws.gun;
-  gun.launch = gun.drag = 950;
-  gun.launch_weak = gun.widest_weak = 0.3f;
-  gun.push = 0.5f;
-  gun.push_cone = 0.01f;
-  gun.life = 1300 / gun.launch;
-  gun.gap = 4;
-  gun.most = 30;
-  gun.widest = 140;
-  gun.throat = 230;
-  gun.swell = 0.6f;
-  gun.wall_most = 20;
-  laws.pilot = pilot_of(gun, 0.5f, 1, 300);
-  return laws;
-}
-
-RtcwFireLaws match_fire() {
-  RtcwFireLaws laws;
-  laws.single = false;
-  laws.meets_water = true;
-  sh::FlameLaw& gun = laws.gun;
-  gun.launch = 1200;
-  gun.launch_weak = 0.5f;
-  gun.drag = 2400;
-  gun.drag_after = 0.02f;
-  gun.life = 2550 / gun.launch;
-  gun.gap = 4;
-  gun.most = 50;
-  gun.widest = 140;
-  gun.widest_weak = 0;
-  gun.throat = 130;
-  gun.swell = 0.3f;
-  gun.turn = 2;
-  laws.pilot = pilot_of(gun, 0.1f, 4.5f, 0);
-  return laws;
-}
+// The two games' streams, as measured. Each burns until it would have gone so far unslowed.
+constexpr sh::FlameLaw kCampaign{.launch = 950,
+                                 .launch_weak = 0.3f,
+                                 .drag = 950,
+                                 .push = 0.5f,
+                                 .push_cone = 0.01f,
+                                 .life = 1300.0f / 950,
+                                 .gap = 4,
+                                 .most = 30,
+                                 .widest = 140,
+                                 .widest_weak = 0.3f,
+                                 .throat = 230,
+                                 .swell = 0.6f,
+                                 .wall_most = 20};
+constexpr sh::FlameLaw kMatch{.launch = 1200,
+                              .launch_weak = 0.5f,
+                              .drag = 2400,
+                              .drag_after = 0.02f,
+                              .life = 2550.0f / 1200,
+                              .gap = 4,
+                              .most = 50,
+                              .widest = 140,
+                              .widest_weak = 0,
+                              .throat = 130,
+                              .swell = 0.3f,
+                              .turn = 2};
 
 }  // namespace
 
 RtcwFireLaws rtcw_fire_laws(RtcwRelease release) {
-  return release == RtcwRelease::kSingle ? campaign_fire() : match_fire();
+  if (release == RtcwRelease::kSingle)
+    return {.single = true,
+            .gun = kCampaign,
+            .pilot = pilot_of(kCampaign, 0.5f, 1, 300),
+            .meets_water = false};
+  return {.single = false,
+          .gun = kMatch,
+          .pilot = pilot_of(kMatch, 0.1f, 4.5f, 0),
+          .meets_water = true};
 }
 
 void rtcw_fire_step(RtcwFire& fire, std::span<const RtcwNozzle> nozzles, int32_t now_ms,
