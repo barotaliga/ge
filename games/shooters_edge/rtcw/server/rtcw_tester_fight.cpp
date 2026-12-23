@@ -104,15 +104,27 @@ bool enemy(const RtcwGameRules& r, int32_t who) {
          r.game.clients[size_t(who)].stats[gc::kRtcwStatHealth] > 0;
 }
 
+// Whether it shocks all about it.
+bool shocks(const RtcwGameRules& r, int32_t who) {
+  return rtcw_cast_holds(r.game.clients[size_t(who)], gc::kRtcwWeaponMonsterAttack3);
+}
 // Whether it fights with its own hands.
 bool brawls(const RtcwGameRules& r, int32_t who) {
-  return rtcw_cast_holds(r.game.clients[size_t(who)], gc::kRtcwWeaponMonsterAttack1);
+  return shocks(r, who) ||
+         rtcw_cast_holds(r.game.clients[size_t(who)], gc::kRtcwWeaponMonsterAttack1);
 }
 
 // How near to it he had better not be.
-float arms(const RtcwGameRules& r, int32_t who) {
-  return rtcw_cast_holds(r.game.clients[size_t(who)], gc::kRtcwWeaponMonsterAttack3) ? kShocks
-                                                                                     : kArms;
+float arms(const RtcwGameRules& r, int32_t who) { return shocks(r, who) ? kShocks : kArms; }
+
+// Those that strike with their hands, or shock, near enough for it.
+std::vector<sh::Vec3f> upon_him(const RtcwGameRules& r, int32_t slot) {
+  std::vector<sh::Vec3f> near;
+  for (int32_t i = 0; i < kRtcwGameClients; ++i)
+    if (i != slot && enemy(r, i) && brawls(r, i) &&
+        sh::length(place(r, i) - place(r, slot)) < arms(r, i))
+      near.push_back(place(r, i));
+  return near;
 }
 
 }  // namespace
@@ -152,11 +164,8 @@ RtcwTesterFoe rtcw_tester_foe(const RtcwGameRules& r, int32_t slot, int32_t befo
 }
 
 sh::Vec3f rtcw_tester_backs(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe) {
-  std::vector<sh::Vec3f> near;
+  const std::vector<sh::Vec3f> near = upon_him(r, slot);
   const sh::Vec3f here = place(r, slot);
-  for (int32_t i = 0; i < kRtcwGameClients; ++i)
-    if (i != slot && enemy(r, i) && brawls(r, i) && sh::length(place(r, i) - here) < arms(r, i))
-      near.push_back(place(r, i));
   sh::Vec3f best;
   if (near.empty()) return best;
   const sh::Vec3f eye = rtcw_tester_eye(r.game.clients[size_t(slot)]);
@@ -358,13 +367,15 @@ bool rtcw_tester_hides(const RtcwGameRules& r, RtcwTester& t, int32_t slot) {
     const float(&o)[3] = ps.origin;
     const bool there =
         sh::length(sh::Vec3f{o[0], o[1], 0} - sh::Vec3f{t.hide_at.x, t.hide_at.y, 0}) < kThere;
-    if (now < t.hide_until && !(there && t.enemy >= 0 && !empty)) return true;
+    const bool found = there && t.enemy >= 0 && !empty;
+    if (now < t.hide_until && !found && upon_him(r, slot).empty()) return true;
     t.hides = false;
     t.hide_again_at = now + kHideAgainMs;
     return false;
   }
   if (t.enemy < 0 || now < t.hide_again_at || !(empty || ps.stats[gc::kRtcwStatHealth] < kHurt))
     return false;
+  if (!upon_him(r, slot).empty()) return false;  // they come after him: he keeps away from them
   const std::vector<sh::Vec3f> eyes = rtcw_tester_watchers(r, slot);
   const std::vector<RtcwWayPoint> way = rtcw_way_cover(r, t.ways, slot, eyes, kHideWithin);
   t.hide_again_at = now + 1000;
