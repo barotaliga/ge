@@ -117,7 +117,7 @@ sh::labs::LagRun play(int ping_ms, bool on, double seconds) {
     cc.qport = static_cast<uint16_t>(5000 + c);
     cc.info = std::string("\\name\\") + (c == 0 ? "Ana" : "Ben") + "\\rate\\25000\\snaps\\20";
     cn::q3_join_start(players[c].join, players[c].socket, cc, at, false,
-                      static_cast<uint64_t>(c + 1), c * 100000);  // Ana first: slot 0
+                      static_cast<uint64_t>(c) + 1, int64_t{c} * 100000);  // Ana first: slot 0
   }
   int32_t ready_ms = -1;
   sv::Q3Game& g = *serve->game;
