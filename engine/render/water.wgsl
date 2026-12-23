@@ -151,12 +151,14 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   let foot = max(length(px), length(py));
   if (any(in.xz < body.box.xy) || any(in.xz > body.box.zw)) {
     discard;
+    return FragmentOut();
   }
   // Inside the shore's mask (water.hpp's `shore_mask`): a lake's box beyond its shore is dry.
   let cells = vec2f(textureDimensions(shore));
   let on_box = (in.xz - body.box.xy) / max(body.box.zw - body.box.xy, vec2f(1e-3));
   if (textureLoad(shore, vec2i(clamp(on_box * cells, vec2f(0.0), cells - 1.0)), 0).r < 0.5) {
     discard;
+    return FragmentOut();
   }
   let t = frame.time.x;
   let sl = surface_slope(in.xz, t, px, py);
