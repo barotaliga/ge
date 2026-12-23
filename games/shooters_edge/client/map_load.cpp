@@ -251,6 +251,7 @@ int take_load(MapLoad& l, const LoadWindow& at, Listen& listen, ge::console::Con
       out::status("shooters_edge: " + listen.map->name + " drawn " +
                   ge::core::num::to_fixed(took.count(), 2) + " s after it was asked for");
       world = std::move(l.warming);
+      resize_world(*at.device, *world, at.width, at.height);  // the window's size as it warmed
       current = true;
       l.shown = std::move(l.what);
       l.what.clear();
@@ -327,6 +328,7 @@ bool step_demo_world(MapLoad& l, const LoadWindow& at, bool wait, WorldDrawPtr& 
     }
     if (step.world) {
       world = std::move(step.world);
+      resize_world(*at.device, *world, at.width, at.height);  // the window's size as it was made
       l.shown = std::move(l.what);
       l.what.clear();
       return true;

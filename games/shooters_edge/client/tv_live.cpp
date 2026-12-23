@@ -33,7 +33,9 @@ TvLiveTake tv_live_take(TvLive& live, const ge::tv::Watch& watch, Timedemo& t, s
     for (const ClientModule* m : client_modules())
       if (m->live_eye != nullptr) {
         live.eye = m->live_eye(watch.stream);
-        if (live.eye != nullptr) break;
+        if (live.eye == nullptr) continue;
+        live.eye_module = m;
+        break;
       }
   }
   // The viewer asked for another player's eye: from the blocks still to come.
@@ -52,7 +54,7 @@ TvLiveTake tv_live_take(TvLive& live, const ge::tv::Watch& watch, Timedemo& t, s
   if (live.open) return TvLiveTake::playing;
   const int64_t blocks = live.eye != nullptr ? live.eye->blocks() : live.unpacker.blocks;
   if (blocks < kLiveLead || live.opening.empty()) return TvLiveTake::waiting;
-  if (!open_demo(std::move(live.opening), t.demo, error)) {
+  if (!open_demo(std::move(live.opening), t.demo, error, live.eye_module)) {
     line = "This broadcast cannot be shown here.";
     return TvLiveTake::failed;
   }
