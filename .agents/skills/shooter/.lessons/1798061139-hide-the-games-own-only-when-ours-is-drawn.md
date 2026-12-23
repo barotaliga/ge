@@ -2,7 +2,7 @@
 title: What the game sent is hidden only once ours stands in its place
 date: 2026-12-23
 scope: games/shooters_edge/client/world_fx_corpses.cpp
-concepts: [gibs, r_gore, claim, fallback, ragdoll]
+concepts: [gibs, gore, claim, fallback, ragdoll]
 ---
 
 `claim_server_gibs` hid the game's gibs before the drawer had made the torn body, and the drawer may

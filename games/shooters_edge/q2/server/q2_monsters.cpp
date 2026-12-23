@@ -278,6 +278,7 @@ void die(Q2Server& s, Q2Monster& m, int attacker, int damage) {
     e.gone = true;
     gib_monster(s, m, damage);
   }
+  m.falling = true;
 }
 
 // The body once it lies (its death run played out, or none to play) takes the corpse's box
@@ -286,7 +287,9 @@ void die(Q2Server& s, Q2Monster& m, int attacker, int damage) {
 // it apart. `was`: its frame before this step.
 void lay_down(Q2Server& s, Q2Monster& m, int was) {
   const auto& p = m.pose;
+  if (!m.falling) return;
   if (p.act == gc::SqMonsterPose::Act::death && (p.frame < p.span.last || p.frame != was)) return;
+  m.falling = false;
   Q2Entity& e = body(s, m);
   float lo[3] = {e.mins.x, e.mins.y, e.mins.z}, hi[3] = {e.maxs.x, e.maxs.y, e.maxs.z};
   gc::q2_mind::corpse_box(looks_like(kind(m)), lo, hi);
