@@ -15,8 +15,8 @@
 // - What must be waited for (a lift, a door on its way) is no hold-up: the caller says so
 //   (`waits`) and the clocks stand, the last one but.
 //
-// ge:summary A bot under way watched: feet, another way, another goal; a goal gone for too long left
-// ge:keywords bot-stuck held-up unstick going-in-rounds circles no-progress another-way another-goal
+// ge:summary A bot on its way: feet, another way, another goal; a goal gone for too long left
+// ge:keywords bot-stuck held-up unstick going-in-rounds no-progress another-way another-goal
 // ge:keywords goal-timeout give-up held_up
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_held_up_test.cpp

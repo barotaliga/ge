@@ -1,6 +1,6 @@
 // A throw picked by flying it first (throw_pick.hpp).
 //
-// ge:summary A throw picked by flying each height to its burst, the best refined, wrong ones refused
+// ge:summary A throw picked by flying each height to its burst, the best refined, bad ones refused
 // ge:keywords bot-throw grenade throw-pick foresee-flight burst fuse pick_throw
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_throw_pick_test.cpp

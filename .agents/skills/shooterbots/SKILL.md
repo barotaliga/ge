@@ -1,6 +1,6 @@
 ---
 name: shooterbots
-description: "Use for kits/shooterbots in gameengine2: the bots any shooter on the kit links. The pilot and the nav proven by the move, the senses and the ears, the aim, the dodge, the escape and the brink, temperament and traits, features, team talk's meanings, the command-source seam a server slot reads, the movement recipes read off people (hops, gap and rocket jumps, hop starts, the view book), and the way search that needs no nav or bot map (WaySearch, WayLevel, WayFeet, the se-way lab). Load the bots skill beside it for how a bot is judged and debugged."
+description: "Use for kits/shooterbots in gameengine2: the bots any shooter on the kit links. The pilot and the nav proven by the move, the senses and the ears, the aim, the dodge, the escape and the brink, temperament and traits, features, throws flown ahead and hot ground, goals weighed by what lies behind a shut way and a bot that notices it gets nowhere, team talk's meanings, the command-source seam a server slot reads, the movement recipes read off people (hops, gap and rocket jumps, hop starts, the view book), and the way search that needs no nav or bot map (WaySearch, WayLevel, WayFeet, the se-way lab). Load the bots skill beside it for how a bot is judged and debugged."
 ---
 
 # The shooter's bots
@@ -38,6 +38,13 @@ plugin's layout and rules.
   lifts and broken walls as they are now.
 - **Fighting:** `bot` (the pilot with senses and aim, a slot's command source), `aim`,
   `intercept`, `dodge`, `senses`, `hearing`, `temper`, `traits`, `features`.
+- **Throwing and blasts** (M77dp): `throw_pick` (each of a few heights flown through the game's own
+  flight; the best that spares its own side, or why none), `hot_ground` (ground about to blow: left, or
+  not walked onto).
+- **What to go for, and noticing one gets nowhere** (M77dq): `goal_weigh` (goals by worth and way; the
+  best one there is no way to is what opening the way is worth), `held_up` (its feet, another way,
+  another goal), `bad_ways` (places a whole match's bots fail at). The walls themselves are the bot
+  map's: `kits/gen3/bot_walls`. A game turns each on behind its own setting, off by default.
 - **What a bot reads:** `bot_view` (a match by reference), `cmd_source` (the seam a server slot
   fills), `team_talk` (what a team message means; each game words it).
 - **Read off people:** `recipes`, `hops`, `gap_jumps`, `rocket_jumps`, `view_book`,

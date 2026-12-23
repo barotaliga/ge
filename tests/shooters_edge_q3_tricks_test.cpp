@@ -6,7 +6,7 @@
 // do nobody harm; ground one is about to burst on is left; a bot that gets nowhere tries its feet,
 // another way and another item. With all three off nothing of it happens.
 //
-// ge:summary Tests Quake III Arena's bots' tricks: the door opened, the lob foreseen, getting unstuck
+// ge:summary Quake III Arena's bots' tricks: the door opened, the lob foreseen, getting unstuck
 // ge:keywords test q3 bot-brain bot_walls bot_grenades bot_unstick missile-ahead opener-worth
 // ge:keywords hot-ground held-up
 // ge:skill bots shooter testing

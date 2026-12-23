@@ -3,7 +3,8 @@
 // is avoided for a while as one just taken is, so the next choice is another.
 //
 // ge:summary Quake III Arena's bots: held up on the way, their feet, another way, another item
-// ge:keywords q3 bot-brain bot_unstick q3_brain_tricks tricks-settings bot-stuck held-up another-way another-goal
+// ge:keywords q3 bot-brain bot_unstick q3_brain_tricks tricks-settings bot-stuck
+// ge:keywords held-up another-way another-goal
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_q3_tricks_test.cpp
 #include <cstdint>

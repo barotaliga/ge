@@ -14,7 +14,7 @@
 //
 // ge:summary Ways bots fail at: noted by all, barred the second time, leaps missed told
 // ge:keywords bad-way barred-place noted-area missed-leap jump-failed going-in-rounds
-// ge:keywords bot-stuck shared-memory BadWays LeapWatch
+// ge:keywords bot-stuck shared-memory bad_ways leap-watch
 // ge:skill shooterbots
 // ge:test tests/shooterbots_bad_ways_test.cpp
 #pragma once

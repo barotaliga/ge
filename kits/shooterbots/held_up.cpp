@@ -1,7 +1,7 @@
 // A bot under way, watched (held_up.hpp).
 //
 // ge:summary A bot held up: its feet tried, then another way, then another goal; rounds told
-// ge:keywords bot-stuck held-up unstick going-in-rounds no-progress another-way goal-timeout held_up
+// ge:keywords bot-stuck held-up unstick going-in-rounds no-progress another-way goal-timeout
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_held_up_test.cpp
 #include "shooterbots/held_up.hpp"
