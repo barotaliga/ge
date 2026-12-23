@@ -21,7 +21,8 @@
 // ge:keywords qc progs message sink writebyte writecoord writeangle writestring writeentity
 // ge:keywords multicast unreliable reliable signon broadcast events recipients sound stuffcmd
 // ge:keywords bprint sprint centerprint lightstyle particle ambientsound makestatic encode
-// ge:keywords console_told server-console told-everyone joins kills point-effect trail-effect pointparticles trailparticles
+// ge:keywords console_told server-console told-everyone joins kills point-effect trail-effect
+// ge:keywords pointparticles trailparticles
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_qc_messages_test.cpp
 #pragma once
