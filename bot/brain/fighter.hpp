@@ -149,6 +149,13 @@ struct ButtonSpot {
   // (`complete`) `press_nodes` are the places in time for its door (`way_shot_in_time`): shot from
   // no other while one of them can be had.
   bool in_time = false;
+  // (`complete`) It turns on a teleporter for a moment (`way_shot_teleports`): shot only from the
+  // `press_nodes`, which stand in it, and only while he is in its box.
+  bool within = false;
+  sh::Vec3f in_lo{0, 0, 0}, in_hi{0, 0, 0};
+  // A counter counts it (one of several to press): done by its own press alone, whatever stands
+  // open by another's.
+  bool counted = false;
   // The way a touch presses it in, on the floor plan (its `angle`: the way it moves when pressed),
   // a unit vector; zero for one pressed up or down. Its face is on the other side.
   sh::Vec3f push{0, 0, 0};
@@ -372,6 +379,10 @@ struct FighterStats {
   int64_t sound_chases = 0;       // commands spent going at an enemy it only heard
   int64_t harm_outs = 0;          // commands spent getting out of lava or slime (`harmout`)
   int64_t shots_dodged = 0;       // shots in flight stepped away from (`shotdodge`)
+  int64_t danced = 0;             // commands of the steps in and out (foe_dance.hpp)
+  int64_t leaps_stepped = 0;      // and aside from a leap
+  int64_t ducked = 0;          // behind a corner as a monster's bolt was wound up (foe_cover.hpp)
+  int64_t caught_open = 0;     // commands with one wound up and nothing to get behind
   int64_t kept_off = 0;        // commands backing off a monster that bites (BotArsenal::keep_off)
   int64_t ledge_kept = 0;      // a fight's keys given up for the route's at a ledge (`ledge_guard`)
   int64_t climbs_yielded = 0;  // climbs out of the water given up for the aim a while
@@ -469,6 +480,16 @@ struct KeyHand {
   double jump_until = -1;                 // the jump key wanted until then (a jump asked for)
 };
 
+// Where he waits out a monster's bolt, and where he fights it from (foe_cover.hpp).
+struct FoeCover {
+  ge::shooter::Vec3f spot, post;
+  double wound_at = -1;  // its arms went up in his sight, server time
+  double until = -1;     // behind the corner until then
+  double look_at = -1;   // the next look for a post
+  bool at_post = false, to_post = false;
+  bool running = false;  // off its claws, to `post`
+};
+
 struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a match, read by name
   // Ordered by size, largest first, so the struct packs tight.
   sb::Bot bot;
@@ -559,37 +580,39 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   int eyes_on = -1;  // a monster no shot of his hurts (a boss) he keeps in view, -1 none
   sh::Vec3f blow_at;
   double blow_from_t = -1e9, blow_until = -1e9;
-  bool blow_round = false;       // a hit whose way he was not told: he looks all round from
-  float blow_yaw = 0;            // this view on
-  double blow_fell_t = -1e9;     // when he last fell fast (a hard landing's hurt has no thrower)
-  int32_t shore = -1;            // (`harmout`, harm_out.hpp) the dry node he gets out of lava onto
-  std::vector<sh::Vec3f> dive;   // (`harmout`, harm_dive.hpp) or the swim out along its bed
-  double dive_again = 0;         // looked for anew then
-  double harm_since = 0;         // when he was last out of what burns
-  double shore_again = 0;        // chosen anew then
-  double burnt_at = -1e9;        // and when he was last in it
-  SeenShot shots[6];             // (`shotdodge`) the shots he watches
-  double quad_glow_t = -1e9;     // (`quadseen`) when the quad's glow was last seen or called
-  double spam_fired = -1e9;      // its last rocket at a spot
-  double poke_until = -1e9;      // a novice on a button until then (buttons.hpp)
-  double poke_seen_t = -1e9;     // (`pokelook`) the button last in sight
-  bool poke_looked = false;      // and the poke's look set this command
-  double unlock_seen_t = -1e9;   // (`unlocklook`) the goal item's shot button last in sight
-  bool unlock_looked = false;    // and its look set this command
-  double next_poke = 0;          // and his next whim
-  double next_think = 0;         // server time of the next choice
-  double ready_at = 0;           // the held weapon ready again (fighter_command: its rhythm)
-  double impulse_at = -1;        // when the last impulse went
-  double reach_at = -1;          // when `reach` was worked out (-1: never)
-  double climb_since = -1;       // when `climb_out` began its try at the edge (-1: none)
-  double climb_rest_until = -1;  // and the view the aim's again till then (the edge held)
-  int32_t reach_from = -1;       // and the node it was worked out from (where it stood)
-  double said_at = -1e9;         // its last team message
-  double called_at = -1e9;       // its last enemy callout
-  double under_since = -1;       // when its head last went under the water (-1: not under)
-  double dive_wet_since = -1;    // when the dive under way went into the water (-1: none)
-  double breathe_until = -1;     // up for air (water.hpp): at the surface until then (-1: rising)
-  double bore_until = -1e9;      // its own rocket at its feet for the quad's carrier (packs.hpp)
+  bool blow_round = false;      // a hit whose way he was not told: he looks all round from
+  float blow_yaw = 0;           // this view on
+  double blow_fell_t = -1e9;    // when he last fell fast (a hard landing's hurt has no thrower)
+  int32_t shore = -1;           // (`harmout`, harm_out.hpp) the dry node he gets out of lava onto
+  std::vector<sh::Vec3f> dive;  // (`harmout`, harm_dive.hpp) or the swim out along its bed
+  double dive_again = 0;        // looked for anew then
+  double harm_since = 0;        // when he was last out of what burns
+  double shore_again = 0;       // chosen anew then
+  double shore_since = 0;       // since when he makes for the one he has
+  std::vector<int32_t> shores_failed;  // the banks he did not get up on, this time in it
+  double burnt_at = -1e9;              // and when he was last in it
+  SeenShot shots[6];                   // (`shotdodge`) the shots he watches
+  double quad_glow_t = -1e9;           // (`quadseen`) when the quad's glow was last seen or called
+  double spam_fired = -1e9;            // its last rocket at a spot
+  double poke_until = -1e9;            // a novice on a button until then (buttons.hpp)
+  double poke_seen_t = -1e9;           // (`pokelook`) the button last in sight
+  bool poke_looked = false;            // and the poke's look set this command
+  double unlock_seen_t = -1e9;         // (`unlocklook`) the goal item's shot button last in sight
+  bool unlock_looked = false;          // and its look set this command
+  double next_poke = 0;                // and his next whim
+  double next_think = 0;               // server time of the next choice
+  double ready_at = 0;                 // the held weapon ready again (fighter_command: its rhythm)
+  double impulse_at = -1;              // when the last impulse went
+  double reach_at = -1;                // when `reach` was worked out (-1: never)
+  double climb_since = -1;             // when `climb_out` began its try at the edge (-1: none)
+  double climb_rest_until = -1;        // and the view the aim's again till then (the edge held)
+  int32_t reach_from = -1;             // and the node it was worked out from (where it stood)
+  double said_at = -1e9;               // its last team message
+  double called_at = -1e9;             // its last enemy callout
+  double under_since = -1;             // when its head last went under the water (-1: not under)
+  double dive_wet_since = -1;          // when the dive under way went into the water (-1: none)
+  double breathe_until = -1;  // up for air (water.hpp): at the surface until then (-1: rising)
+  double bore_until = -1e9;   // its own rocket at its feet for the quad's carrier (packs.hpp)
   double bored_at = -1e9;
   double pack_call_until = -1e9;  // a pack's call pending until then (packs.hpp)
   // Its own last shot (packs.hpp): when, and when the blast was heard nearest its line after it
@@ -702,10 +725,17 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   // Weapons judged for monsters at range (`weapon_score`'s `far`): the campaign's runners set it;
   // the matches keep the curves they were tuned on.
   bool range_fall = false;
+  // An item taken never comes back (a campaign), where a deathmatch's does after its time.
+  bool items_once = false;
   float lob_room = 160;     // a foe nearer than this gets no lob (`blast_rooms`)
   float blast_near = 160;   // and none nearer than this a blast
   bool foe_undead = false;  // only a blast puts his foe down (`undead_score`)
-  float foe_range = 400;    // the last foe's range, and when (`weapon_range`)
+  // A fight that gets nowhere (`fight_nowhere`): the foe and his health at the last look, the
+  // seconds one stood in sight since a shot last told, and when one was last seen.
+  int32_t nowhere_foe = -1;
+  float nowhere_health = 0;
+  double nowhere_s = 0, nowhere_seen = -1e9;
+  float foe_range = 400;  // the last foe's range, and when (`weapon_range`)
   double foe_range_t = -1e9;
   double landing_until = 0;
   // THE COMMITMENT (fighter.cpp `think`): its item goal is chosen again only on news (a new
@@ -734,6 +764,9 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   // This command's feet are taken away from harm (a monster's reach, a shot, a grenade lying): a
   // run at it is braked, never turned round at speed (`uturn` leaves the keys).
   bool backing = false;
+  bool dance_on = true;  // walking up to the monster he fights, else backing off (foe_dance.hpp)
+  FoeCover cover;
+  int leap_side = 0;  // the side he steps off its leap to: -1 left, 1 right
   // For the trace alone: the last piece of the command that changed the move's keys (forward,
   // side, jump): "bot" (the pilot and the aim's own), "item", "button", "dodge", "swim", "landing",
   // "lost", "spam", "packs", "poke", "trap", "escort", "uturn", "brink"; "-" none pressed (the

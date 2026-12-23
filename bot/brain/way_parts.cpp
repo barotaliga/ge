@@ -476,6 +476,7 @@ int32_t way_shot_spot(WayThrough& w, const NavGraph& g, const ge::shooterbots::B
   const sh::Vec3f at = d.origin + (d.mins + d.maxs) * 0.5f;  // its middle
   std::vector<std::pair<float, int32_t>> near;
   for (size_t n = 0; n < g.nodes.size(); n++) {
+    if (g.nodes[n].stop >= 0) continue;  // a moving platform's top: it carries him off
     const sh::Vec3f o = g.nodes[n].origin;
     const float dx = o.x - at.x, dy = o.y - at.y, dz = o.z - at.z;
     const float dd = dx * dx + dy * dy + dz * dz;
@@ -578,6 +579,15 @@ int64_t way_break_out(WayThrough& w, MapNav& nav, const ge::shooterbots::BotView
     any += reached[n];
   }
   if (any == 0) return 0;  // off the graph (in the air, in a liquid): nothing to leave from
+  if (const int64_t in = nav_wade(g, nav.wade_links, nav.shallow, reached); in > 0) {
+    if (w.log)
+      w.log->push_back("  boxed in: the shallow slime is waded, " + std::to_string(in) +
+                       " steps down into it open");
+    w.rev_first.clear();  // the incoming links built again (`reach_back`)
+    w.plan_at = -1;
+    w.broke_out += in;
+    return in;
+  }
   // Each stretch of the flight clear in the live world, its doors and plats where they stand.
   const auto clear = [&](sh::Vec3f a, sh::Vec3f b) {
     const sh::HullTrace tr =

@@ -1,0 +1,10 @@
+# e2m3: the buttons, keys and triggers that open the way, in order, and the way out.
+button -44 120 -72     # opens the door at -176 0 -32
+button -352 528 -80    # opens the door at -112 608 -152, opens the door at 192 688 -128 and 1 more
+button -1340 1120 -32  # opens the hidden door at -1232 672 -80, opens the hidden door at -1216 96 -72
+key -16 1456 -136      # the gold key
+trigger -16 1456 -160  # opens the door at -16 1328 -128, opens the door at -144 1456 -128 and 4 more
+button -16 1672 -128   # opens the door at 192 888 100
+trigger 1208 -288 304  # opens the door at 1008 -288 204, opens the hidden door at 1096 -288 304
+button 928 -304 368    # opens the door at 1008 -288 204, opens the hidden door at 1096 -288 304
+exit -688 -324 128     # to e2m4

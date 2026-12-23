@@ -172,8 +172,10 @@ struct MapNav {
   ge::shooterbots::NavGraph graph;
   ge::shooterbots::SwimField swim;
   std::vector<ge::shooterbots::NavMover> movers;
-  std::vector<uint8_t> wet;        // the nodes standing in water (swim nodes too)
-  std::vector<uint8_t> harm;       // the floor nodes in lava or slime: no way leads into them
+  std::vector<uint8_t> wet;      // the nodes standing in water (swim nodes too)
+  std::vector<uint8_t> harm;     // the floor nodes in lava or slime: no way leads into them
+  std::vector<uint8_t> shallow;  // of them, the ones in slime to the ankles (`nav_wade`)
+  std::vector<ge::shooterbots::NavExtraLink> wade_links;  // and the steps down into those
   std::vector<NavBox> hurt_boxes;  // the killing triggers' boxes (`hurt_boxes`), for the guard
   ge::shooterbots::SwimNavCounts swim_nav;        // the water in the graph
   ge::shooterbots::NavBridgeCounts bridges_made;  // the pockets bridged
@@ -223,6 +225,8 @@ struct MapNav {
   int64_t teleport_links = 0, closed_links = 0, harm_links = 0;
   int64_t hurt_nodes = 0;    // floor nodes in a killing trigger (`mark_hurt_harm`)
   int64_t hurt_links = 0;    // ways across one, cut (`cut_hurt_links`)
+  int64_t draft_falls = 0;   // falls down into an updraft, cut (`cut_draft_falls`)
+  int64_t lift_falls = 0;    // falls down a plat's shaft, cut (`cut_lift_falls`)
   int64_t ladder_links = 0;  // climbs up a ladder (Quake II's, `NavLink::ladder`)
   int64_t brink_links = 0;   // walks and drops along a lip over lava or slime (`nav_mark_harm`)
   // Walks and drops a side step off into it (`nav_mark_side_harm`), and walks along a beam
@@ -276,6 +280,17 @@ float new_plat_ride(const char* classname, const char* spawnflags, const char* h
 // passes harms nothing: whoever it pins goes free when it moves on. How many nodes it marked.
 int64_t mark_crusher_harm(const NavGraph& g, const std::vector<NavMover>& movers,
                           std::vector<uint8_t>& harm);
+
+// The walks that pass over lava or slime on the very tip of a floor's corner (a few units to one
+// side and he is in it: e3m1's catwalk, cut across its inner corner) cost more, so that a way with
+// room for the feet is taken where there is one. The links it made dearer.
+int64_t shy_of_tips(NavGraph& g, const ge::shooter::MoveWorld& w);
+
+// Takes the harm off the shaft floors a waiting plat covers: with its top over the lava or slime
+// down there, whoever boards stands on the plat (e3m6's way out rests 16 over the lava in its
+// shaft; marked, no way led onto it). Returns how many nodes it cleared.
+int64_t clear_covered_harm(const NavGraph& g, const std::vector<NavMover>& movers,
+                           const ge::shooter::MoveWorld& w, std::vector<uint8_t>& harm);
 // (`hurtbox`) A trigger that kills (a `trigger_hurt` of `kHurtKills` or more a touch: Ground
 // Zero's rboss has pits under its walkways that do 10000 through any protection): the box it is
 // touched in. One that starts off and is switched on by its name is left out (it may never be).
@@ -358,6 +373,10 @@ bool push_carries_into(const HurtBox& push, int angle, const HurtBox& kill);
 // run carries on.
 constexpr float kDropCarry = 96;
 int64_t cut_hurt_links(NavGraph& g, const std::vector<HurtBox>& boxes);
+
+// Cuts the ways down the shaft of a plat a touch calls (`NavMover::by_touch`): its field fills the
+// shaft, so it comes up under whoever falls in and carries him back. Returns how many.
+int64_t cut_lift_falls(NavGraph& g, std::span<const NavMover> movers);
 // The map's nav built into `out` (whose world and graph the movers point into: keep it where it
 // is), on either map family: the clip hulls of `spec.models` or the brushes of `spec.brushes`.
 // `book`: the game's people's tricks and routes by map (shooterbots/map_book.hpp), each proven by
@@ -370,12 +389,14 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
 // The grid a campaign's map is built on: its corridors narrower than the grid get nodes
 // (`NavSettings::squeeze`), so a narrow way out of a room does not seal a bot in it, and so do
 // its slots (`NavSettings::pockets`); its walks along a beam over a deep fall are lips
-// (`NavSettings::beams`).
+// (`NavSettings::beams`), and a gap narrower than the grid is hopped (`NavSettings::hops`).
 inline ge::shooterbots::NavSettings campaign_nav_settings() {
   ge::shooterbots::NavSettings set;
   set.squeeze = true;
   set.pockets = true;
   set.beams = true;
+  set.hops = true;
+  set.lift_leaps = true;
   return set;
 }
 // Quake II's campaign keeps the plain grid: the squeeze nodes were measured on Quake's packs

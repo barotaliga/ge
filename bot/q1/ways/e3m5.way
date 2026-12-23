@@ -1,0 +1,4 @@
+button -560 -2490 552
+trigger 64 -2284 870  # the higher of the two there
+button 1142 -2976 232
+exit 1204 -1572 -88

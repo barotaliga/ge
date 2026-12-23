@@ -188,7 +188,7 @@ void way_shot_sides(WayThrough& w, Fighter& f, const NavGraph& g, const BotView&
         if (w.search.reached(n) && (to < 0 || w.search.cost(n) < w.search.cost(to))) to = n;
       if (to >= 0) st.node = bs.node = to;
       if (to >= 0 || st.away_since < 0) st.away_since = t;
-      if (t - st.away_since < kInTimeWait_s) continue;
+      if (bs.within || t - st.away_since < kInTimeWait_s) continue;
     }
     // Reached only by riding what the shot opens (hip1m5's pillar, sunk by a shot at the ceiling
     // above its top): no way there, so shot from a place he reaches without it.

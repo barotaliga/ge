@@ -63,6 +63,9 @@ struct UnitOptions {
   // The 100% run (way_through.hpp): every monster he can reach and every secret before the exit;
   // the last quarter of `map_seconds` is for the way out.
   bool complete = false;
+  // (`complete`) the maps' charts (bot/brain/way_chart.hpp): empty the ones compiled in, else a
+  // folder's `<map>.way`; "off" none.
+  std::string ways;
   // THE PARTY (bot/brain/party.hpp): partners who run the way through beside him in
   // co-op (the rules' `coop` 1), one each, the map's work split among them (nearest takes it) and
   // the exit waiting for all of it.

@@ -132,6 +132,14 @@ std::vector<sb::NavExtraLink> teleport_links(const ge::shooterbots::BotView& s, 
     } else {
       continue;
     }
+    // One whose way out rides a train (the last map's round its boss) leads nowhere for good:
+    // `way_rift_init` has it.
+    const bool rides = std::any_of(blocks.begin(), blocks.end(), [&](const sb::EntityBlock& o) {
+      const char* oc = sb::block_value(o, "classname");
+      const char* on = sb::block_value(o, "targetname");
+      return oc && on && std::strcmp(oc, "misc_teleporttrain") == 0 && std::strcmp(on, target) == 0;
+    });
+    if (rides) continue;
     sh::Vec3f dest;
     if (!teleport_dest(blocks, target, dest)) continue;
     int32_t to = sb::nav_nearest(g, dest);
