@@ -1598,7 +1598,7 @@ maps, not held to it yet) while `r_living` is -1; what the player sets wins (`li
 | Part | Where |
 | --- | --- |
 | The map as a light world, its lamps by family, the field and its key | `kits/brush/map_scene.hpp`, `living_lamps.hpp`, `living.hpp` |
-| The walls: `vs_living` and `fs_living`, the lamps' levels, doors and lifts lit as figures | `kits/brush/app/bsp_living.hpp` |
+| The walls: `vs_living` and `fs_living` (the set `walls` for what stays, the plain one for brush models and painted faces), the lamps' levels, doors and lifts lit as figures | `kits/brush/app/bsp_living.hpp` |
 | The field worked out beside the load, kept in the player's cache folder under `living/` | `games/shooters_edge/client/world_living.hpp` |
 | Figures, the held weapon, the moment's lights as guests | `games/shooters_edge/client/figures_living.hpp` |
 

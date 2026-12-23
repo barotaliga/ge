@@ -133,6 +133,18 @@ void mark_painted(const Scene& scene, std::vector<Place>& places) {
       places[v].box[3] = kPaintedFace;
 }
 
+// The indices of the solid faces the walls' shader leaves out: the brush models' and the painted.
+std::vector<uint32_t> other_faces(const Scene& scene, std::span<const Place> places) {
+  std::vector<uint32_t> out;
+  for (size_t i = 0; i + 2 < scene.indices.size(); i += 3) {
+    const uint32_t v = scene.indices[i];
+    if ((scene.vertices[v].kind & 0xffu) != kSolid) continue;
+    if (places[v].box[3] == kMoverFace || places[v].box[3] == kPaintedFace)
+      out.insert(out.end(), &scene.indices[i], &scene.indices[i] + 3);
+  }
+  return out;
+}
+
 // The curved faces, the loose meshes and the bent flat faces of the world as triangles with
 // vertices of their own, each lit by its own sheet: their places here, their vertices in
 // `corners`. The shared ones are marked in `places`, so the world's draw leaves them out.
@@ -353,7 +365,9 @@ void add_living_look(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
   std::vector<std::string_view> features = {"solid"};
   if (vt) features.push_back("vt");
   if (dull) features.push_back("dull");
-  l.reads = map_reads(text, features);
+  std::vector<std::string_view> walls = features;
+  walls.push_back("walls");
+  l.reads = map_reads(text, features) | map_reads(text, walls);
   l.layout = make_bsp_layout(device, "bsp.living", l.reads);
   make_bsp_group(device, d);
 
@@ -383,13 +397,17 @@ void add_living_look(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       device, "bsp.living",
       {r::frame_layout(device, r::kFrameGround), vt ? d.pages->layout() : d.trace.layout, l.layout,
        l.relight.layout});
-  for (int clear = 0; clear < 2; ++clear) {
-    std::vector<std::string_view> cut = features;
+  for (int which = 0; which < 4; ++which) {
+    const int clear = which & 1;
+    const bool wall = which < 2;
+    uint32_t& made = (wall ? l.p_solid : l.p_other)[clear];
+    std::vector<std::string_view> cut = wall ? walls : features;
     if (clear != 0) cut.push_back("clear");
-    const std::string label = std::string("bsp.living") + (dull ? ".dull" : "") +
-                              (clear != 0 ? ".clear" : "") + (vt ? "+vt" : "");
-    l.p_solid[clear] = pipelines.find(label.c_str());
-    if (l.p_solid[clear] != gpu::PipelineSet::kNone) continue;
+    const std::string label = std::string("bsp.living") + (wall ? "" : ".other") +
+                              (dull ? ".dull" : "") + (clear != 0 ? ".clear" : "") +
+                              (vt ? "+vt" : "");
+    made = pipelines.find(label.c_str());
+    if (made != gpu::PipelineSet::kNone) continue;
     const wgpu::ShaderModule module =
         gpu::create_shader(device, text, gpu::ShaderCut{cut, kEntries}, "bsp.living");
     wgpu::FragmentState fragment{};
@@ -407,7 +425,7 @@ void add_living_look(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
     desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
     desc.depthStencil = &depth;
     desc.fragment = &fragment;
-    l.p_solid[clear] = pipelines.add_render(device, desc);
+    made = pipelines.add_render(device, desc);
   }
   l.made = true;
 }
@@ -438,6 +456,14 @@ void set_bsp_living(gpu::Device& device, BspDraw& d, std::shared_ptr<const Livin
                      std::max<size_t>(places.size(), 1) * sizeof(Place), wgpu::BufferUsage::Vertex);
   if (!places.empty())
     device.queue.WriteBuffer(l.places, 0, places.data(), places.size() * sizeof(Place));
+  const std::vector<uint32_t> others = other_faces(*d.scene, places);
+  l.other_indices = static_cast<uint32_t>(others.size());
+  l.others = nullptr;
+  if (!others.empty()) {
+    l.others = r::make_buffer(device, "bsp.living.others", others.size() * sizeof(uint32_t),
+                              wgpu::BufferUsage::Index);
+    device.queue.WriteBuffer(l.others, 0, others.data(), others.size() * sizeof(uint32_t));
+  }
   l.boxes = model_boxes(*d.scene);
   l.movers.clear();
   l.rooms.clear();
@@ -516,6 +542,15 @@ void draw_living_faces(const BspDraw& d, const gpu::PipelineSet& pipelines,
     pass.SetVertexBuffer(1, l.curves);
     pass.Draw(l.curve_vertices, 1, 0, 1);
     pass.SetVertexBuffer(0, d.vertices);
+  }
+  // The depth of the frame's own cull holds only what it drew, so the whole list may go: a door out
+  // of sight meets no depth of its own.
+  if (l.other_indices > 0) {
+    pass.SetPipeline(pipelines.render(l.p_other[d.options.clear_air ? 1 : 0]));
+    pass.SetVertexBuffer(1, l.places);
+    pass.SetIndexBuffer(l.others, wgpu::IndexFormat::Uint32);
+    pass.DrawIndexed(l.other_indices);
+    pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
   }
   // The groups every other kind is drawn with.
   pass.SetBindGroup(1, d.trace.group);

@@ -56,7 +56,12 @@ struct BspLiving {
   wgpu::BindGroupLayout layout;
   uint32_t reads = 0;
   wgpu::BindGroup group;
-  uint32_t p_solid[2] = {gpu::PipelineSet::kNone, gpu::PipelineSet::kNone};  // [1] no fog
+  // The solid faces that stay, [1] with no fog; and the brush models' and the painted ones, drawn
+  // after them from indices of their own.
+  uint32_t p_solid[2] = {gpu::PipelineSet::kNone, gpu::PipelineSet::kNone};
+  uint32_t p_other[2] = {gpu::PipelineSet::kNone, gpu::PipelineSet::kNone};
+  wgpu::Buffer others;
+  uint32_t other_indices = 0;
   std::vector<float> levels;                 // the lamps', this frame
   std::vector<float> glows;                  // and the glowing pieces' (level_lava_glows); empty: 1
   std::vector<int32_t> glow_bodies;          // the liquid slot each piece is of (-1: none)

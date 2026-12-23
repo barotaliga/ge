@@ -7,6 +7,8 @@
 //
 // Only these entries reach any of it, so no other look's shader holds a word of it, and these hold
 // nothing of the rebake, the cubes or the figures' own pass.
+// Nearly every pixel is a wall's, which is lit by its sheet alone: the set `walls` draws those with
+// no word of a mover's or a painted face's light in it, and the set without it draws those two.
 //
 // ge:summary The brush world's faces lit by the living light: vs_living, fs_living, a mover's body
 // ge:keywords bsp brush relight living-light vs_living fs_living world-shader mover-body bump
@@ -38,11 +40,15 @@ struct LivingIo {
   @invariant @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
   @location(1) st: vec2f,
+#if !walls
   @location(2) lm: vec2f,
+#endif
   @location(3) nrm: vec3f,
   @location(4) @interpolate(flat) rect: vec4f,
   @location(5) @interpolate(flat) kind: u32,
+#if !walls
   @location(7) @interpolate(flat) styles: u32,
+#endif
   @location(8) highlight: f32,
   @location(12) cell: vec2f,
   @location(13) @interpolate(flat) box: vec4i,
@@ -54,19 +60,27 @@ fn vs_living(v: VsIn, place: LivingPlace, @builtin(vertex_index) vi: u32,
   // A curve's own vertices are numbered apart from the map's, which say what moves: they stay.
   var o = vs_modern_of(v, select(vi, 0u, own != 0u));
   var box = place.box;
-  if (box.w == kCurveFace) {
+#if walls
+  if (box.w == kCurveFace || box.w == kMoverFace || box.w == kPaintedFace) {
     o.clip = kClippedAway;
   }
+  return LivingIo(o.clip, o.world, o.st, o.nrm, o.rect, o.kind, o.highlight, place.cell, box);
+#else
   if (box.w == kMoverFace) {
     box.x = i32(movers[u32(box.x)].offset.w) - 1;
   }
-  return LivingIo(o.clip, o.world, o.st, o.lm, o.nrm, o.rect, o.kind, o.styles, o.highlight, place.cell, box);
+  return LivingIo(o.clip, o.world, o.st, o.lm, o.nrm, o.rect, o.kind, o.styles, o.highlight,
+                  place.cell, box);
+#endif
 }
 
+#if !walls
 // A bump on a brush model, whose light has no way of its own: brighter leaning up, darker down.
 fn mover_lean(face: vec3f, n: vec3f) -> f32 {
   return clamp(1.0 + 0.6 * (n.y - face.y) - 0.5 * (1.0 - dot(face, n)), 0.4, 1.6);
 }
+
+#endif
 
 // Light `e` as `lit_face` takes it, which lays what a material adds to its face (`finish_lit`): what
 // it then shows is the colour times `e`, as the face's own is here.
@@ -79,6 +93,7 @@ fn painted_light(e: vec3f) -> vec3f {
   return l / select(1.0, max(lift, 1.0), bsp.faces.w < 0.0);
 }
 
+#if !walls
 struct MoverLights {
   still: vec3f,        // the room's light and the map's lamps'
   guests: RelightSum,  // the moment's lights
@@ -107,6 +122,7 @@ fn mover_lights(k: u32, s: Surface, at: vec3f, face: vec3f, n: vec3f, v: vec3f,
   }
   return MoverLights(still.diffuse, guests);
 }
+#endif
 
 @fragment
 fn fs_living(io: LivingIo) -> FsOut {
@@ -131,15 +147,20 @@ fn fs_living(io: LivingIo) -> FsOut {
     n = relief_normal(f.ng, f.st, in.rect, f.k.lod, f.k.dx, f.k.dy, f.k.dpx, f.k.dpy,
                       bsp.info4.x);
   }
+#if !walls
   if (io.box.w == kPaintedFace) {
     return modern_fogged(in, compose_modern(in, f, vec3f(1.0),
                                             f.albedo * (kLivingGlow * f.glow * f.k.white)));
   }
+#endif
   let turn = fract(52.9829189 * fract(dot(in.clip.xy, vec2f(0.06711056, 0.00583715))));
   var sum = RelightSum(vec3f(kLostLight), vec3f());
+#if walls
   if (io.box.w >= 0) {
     sum = relight_surface(RelightPlace(io.cell, io.box), s, in.world, f.ng, n, v, turn);
-  } else if (io.box.w == kMoverFace) {
+  }
+#else
+  if (io.box.w == kMoverFace) {
     // What the map's compile put on it where it was built, its bumps shaded by the way they lean,
     // never less than the walls beside it get here, and the moment's lights.
     sum = RelightSum(pow(lightmap(io.lm, io.styles), vec3f(kShownPower)) * mover_lean(f.ng, n),
@@ -150,6 +171,7 @@ fn fs_living(io: LivingIo) -> FsOut {
     }
     sum = relight_eye(sum);
   }
+#endif
   let shown = relight.sizes_c.z * white_luminance();
   let e = sum.diffuse * f.cavity;
   var c = (f.albedo * e + sum.specular) * shown + f.albedo * (kLivingGlow * f.glow * f.k.white);
