@@ -1407,6 +1407,13 @@ pixel. The M3 Max at 2560x1440, the modern look, whole demos, medians of four ro
 | Quake III Arena four | 5 | 248.0 / 248.9 | 125.7 / 127.3 | 3.406 / 3.389 ms | 1.733 / 1.723 ms |
 | Quake III Arena four | 10 | 220.8 / 222.0 | 122.7 / 123.6 | 4.002 / 3.952 ms | 2.035 / 2.020 ms |
 
+## The sky as a lamp
+
+What lighting the maps by the drawn sky costs a frame (`docs/rendering.md` § The living light): the
+walls' shader is unchanged, so it is `update_sky_lamp` on the CPU, 9 to 11 µs in the release build on
+the 4-core Linux container (the air kept while the sun stands, the clouds asked a few ways a
+frame), and `relight.bounce`, which runs only while the sky's light has changed by 1 % or more.
+
 ## One lamp's sums
 
 The still lamps' light is most of the walls, so five ways to write it were timed on the M3 Max
