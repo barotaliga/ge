@@ -37,6 +37,10 @@ constexpr std::string_view kWhoseValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's";
 
 // Every game's weapons, items and figures are drawn and played in every other's.
+constexpr std::string_view kItemsValues =
+    "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III "
+    "Arena's; se: Shooter's Edge's own weapons, ammunition, armour and health, in Quake and "
+    "QuakeWorld, with no second game needed";
 constexpr std::string_view kEveryGameValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III "
     "Arena's";
@@ -76,7 +80,8 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .fallback = "0",
               .flags = kServerSetting,
               .help = "Whether classic remix is on: one classic game played with another's maps "
-                      "and items, which needs two classic games loaded as full games.",
+                      "and items, which needs two classic games loaded as full games, or with "
+                      "Shooter's Edge's own items (cr_items se), which needs only the one.",
               .kind = ge::console::CvarKind::boolean,
               .values = "0: each game plays with its own maps and items alone (the default); 1: "
                         "the other full games' maps load too, and cr_items may swap the items"},
@@ -87,7 +92,7 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .help = "Whose items a map is played with under classic remix, from the next map; "
                       "the HUD follows them.",
               .kind = ge::console::CvarKind::text,
-              .values = kEveryGameValues,
+              .values = kItemsValues,
               .related = "cr_monsters cr_player cr_sounds"},
              &out->items);
   cvars.bind({.name = "cr_player",
@@ -310,6 +315,17 @@ bool remixed_in(std::string_view id) {
 
 }  // namespace
 
+bool asks_others(const RemixSettings& s) {
+  RemixSettings rest = s;
+  if (asks_ours(s)) rest.items.clear();
+  for (const std::string* part :
+       {&rest.items, &rest.player, &rest.physics, &rest.collision, &rest.sounds, &rest.monsters,
+        &rest.menu, &rest.crosshair, &rest.announcer, &rest.awards, &rest.bots, &rest.hurt,
+        &rest.hitsound})
+    if (!part->empty()) return true;
+  return !asks_ours(s);  // `cr_enabled 1` alone asks for the other games' maps
+}
+
 RemixState remix_check(const RemixSettings& s, std::string_view played,
                        std::span<const KnownGame> games) {
   RemixState st;
@@ -332,11 +348,13 @@ RemixState remix_check(const RemixSettings& s, std::string_view played,
     st.why = "Classic remix starts with a game: load one in SELECT GAME.";
     return st;
   }
+  if (!played_full && !asks_others(s)) return st;
   if (!played_full) {
     st.why = "Classic remix needs the full game: " + name + " is loaded from its " +
              "shareware or demo files. Load its full game in SELECT GAME.";
     return st;
   }
+  if (other == nullptr && !asks_others(s)) return st;  // ours alone needs no second game
   if (other == nullptr) {
     st.why =
         "Classic remix needs a second classic game loaded as a full game. Load one in SELECT "
@@ -421,6 +439,8 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   const profiles::RemixLooks* looks = r.mod_rules ? nullptr : worn_looks(s, r.state, played);
   const profiles::RemixArms* arms =
       r.mod_rules || !r.state.on ? nullptr : profiles::remix_arms(played, items_game(s, played));
+  const profiles::OwnRemix* ours =
+      r.mod_rules || !asks_ours(s) ? nullptr : profiles::own_remix(played);
   const profiles::RemixFigure* figure = worn_figure(s, r.state, played);
   const profiles::RemixPhysics* physics =
       r.mod_rules && !s.over_mods ? nullptr : worn_physics(s, r.state, played);
@@ -441,10 +461,11 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   const std::string_view hurt = voice_game(s.hurt, r.state, played);
   const std::string_view hitsound = voice_game(s.hitsound, r.state, played);
   const std::string_view body = worn_body(s, r.state, played, r.mod_rules);
-  if (worn == r.worn && looks == r.looks && arms == r.arms && figure == r.figure &&
-      physics == r.physics && heard == r.heard && monsters == r.monsters && menu == r.menu &&
-      charset == r.charset && crosshair == r.crosshair && voice == r.voice && awards == r.awards &&
-      bots == r.bots && body == r.body && hurt == r.hurt && hitsound == r.hitsound)
+  if (worn == r.worn && looks == r.looks && arms == r.arms && ours == r.ours &&
+      figure == r.figure && physics == r.physics && heard == r.heard && monsters == r.monsters &&
+      menu == r.menu && charset == r.charset && crosshair == r.crosshair && voice == r.voice &&
+      awards == r.awards && bots == r.bots && body == r.body && hurt == r.hurt &&
+      hitsound == r.hitsound)
     return false;
   r.body = body;
   r.hurt = hurt;
@@ -461,14 +482,16 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   r.worn = worn;
   r.looks = looks;
   r.arms = arms;
+  r.ours = ours;
   r.figure = figure;
   r.physics = physics;
   return true;
 }
 
 std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::string>& own) {
-  std::vector<std::string> lines =
-      r.worn != nullptr ? profiles::arsenal_lines(r.worn->arsenal) : own;
+  std::vector<std::string> lines = r.worn != nullptr   ? profiles::arsenal_lines(r.worn->arsenal)
+                                   : r.ours != nullptr ? profiles::own_remix_lines(*r.ours)
+                                                       : own;
   if (r.looks != nullptr) lines.push_back("set sv_wear \"" + std::string(r.looks->items) + "\"");
   if (r.arms != nullptr) lines.push_back("set sv_wear \"" + std::string(r.arms->items) + "\"");
   if (r.physics != nullptr)
@@ -514,7 +537,7 @@ std::vector<std::pair<std::string, std::string>> own_server_remix(const RemixSet
 
 std::vector<std::string> remix_info_lines(const RemixFiles& r) {
   std::vector<std::string> out;
-  if (!r.state.on) return out;
+  if (!r.state.on && r.ours == nullptr) return out;
   out.emplace_back("serverinfo cr_enabled 1");
   const auto tell = [&](std::string_view key, std::string_view game) {
     if (!game.empty() && game != r.played)
@@ -523,6 +546,7 @@ std::vector<std::string> remix_info_lines(const RemixFiles& r) {
   tell("cr_items", r.worn != nullptr    ? r.worn->items
                    : r.looks != nullptr ? r.looks->items
                    : r.arms != nullptr  ? r.arms->items
+                   : r.ours != nullptr  ? ge::classic::kOwnThings
                                         : std::string_view());
   tell("cr_player", r.figure != nullptr ? r.figure->player : std::string_view());
   tell("cr_physics", r.physics != nullptr ? r.physics->physics : std::string_view());
@@ -581,8 +605,10 @@ std::string worn_line(const RemixFiles& r) {
   const std::string_view items = r.worn != nullptr    ? r.worn->items
                                  : r.looks != nullptr ? r.looks->items
                                  : r.arms != nullptr  ? r.arms->items
+                                 : r.ours != nullptr  ? ge::classic::kOwnThings
                                                       : std::string_view();
   const auto whose = [](std::string_view id) {
+    if (id == ge::classic::kOwnThings) return std::string("Shooter's Edge's");
     const ge::classic::content::Profile* other = ge::classic::content::find_profile(id);
     const std::string_view named = other != nullptr ? other->what : profiles::physics_game(id);
     return std::string(named.empty() ? id : named) + "'s";

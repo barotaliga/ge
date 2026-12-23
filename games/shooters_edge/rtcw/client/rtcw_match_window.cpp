@@ -17,6 +17,7 @@
 #include "shooters_edge/rtcw/client/rtcw_match_loading.hpp"
 #include "shooters_edge/rtcw/client/rtcw_page_keys.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 
 namespace shooters_edge::client {
 
@@ -81,7 +82,9 @@ void RtcwMatchWindow::add_words() {
                         [this](Console&, const Args& a) {
                           constexpr size_t kWords = 4;
                           if (a.size() != kWords) return;
-                          told = "You will spawn as an " + a[1] + " " + a[2] + " with a " + a[3];
+                          told = hud::rtcw_say("You will spawn as an");
+                          for (const size_t n : {1, 2, 0, 3})
+                            told.append(" ").append(hud::rtcw_say(n == 0 ? "with a" : a[n]));
                           told += '.';
                           told_at = now_ms_;
                         });
@@ -90,7 +93,9 @@ void RtcwMatchWindow::add_words() {
 void RtcwMatchWindow::read(const g3::ScriptOpen& open) {
   open_ = open;
   films_ = {};
-  readable_ = pages.read(open, nullptr);  // the campaign's packs lay out none: nothing opens
+  language_ = hud::rtcw_language();
+  // The campaign's packs lay out none: nothing opens.
+  readable_ = pages.read(hud::rtcw_page_open(open), nullptr);
 }
 
 void RtcwMatchWindow::close() {
@@ -108,9 +113,13 @@ void RtcwMatchWindow::follow(const RtcwDemoView& view, int32_t now_ms) {
   const gc::RtcwPlayerState& me = view.player;
   joined_ = true;
   now_ms_ = now_ms;
+  if (language_ != hud::rtcw_language() && open_) {  // the pages again, in its words
+    read(g3::ScriptOpen(open_));
+    called_ = false;
+  }
   const int32_t side = me.persistant[kKeptSide];
   side_ = (me.move_flags & gc::kRtcwFlagFollow) != 0 ? 0 : side;
-  pages.tell(view.match.texts, view.match.chat);
+  pages.tell(view.match.texts, view.match.page_chat);
   const bool over = me.move_type == gc::kRtcwMoveIntermission;
   const bool begins = view.match.texts && view.match.texts->counts_to != 0;
   const bool wanted =

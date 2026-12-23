@@ -25,6 +25,9 @@ struct GrowOptions {
   Kind kind = Kind::unknown;  // what the caller knows, from a name or a table
   float delight = 0.0f;       // 0..1: how much of the painted light leaves the colour map
   float relief = 1.0f;        // the depth's strength
+  // All that is painted is meant, none of it grain: lettering and icons, that no marks should
+  // roughen.
+  bool drawn = false;
   uint32_t seed = 1;
 };
 
