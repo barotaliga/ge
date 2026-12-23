@@ -3224,14 +3224,16 @@ a dark spot; a strike breaks the surface. `engine/render/strike.hpp` says what a
 **One hit is one record.** `add_strike` folds the hit (the point, the normal, the round's way, the
 surface's word, the round, the wall's colour and light, a seed, the clock) into 160 bytes in a ring
 of 512 on the GPU, uploaded once. Everything after that is a function of the record and the clock:
-no particle is born, no triangle clipped, nothing is stepped. A frame costs one clock written and
-three draws. The hits with something still in the air are the ring's newest run, so the flying
-draw starts there and the CPU walks nothing.
+no particle is born, no triangle clipped, nothing is stepped. The hits with something still in the
+air are the ring's newest run, so the flying draw starts there. `prepare_strikes` asks of each
+record one ball against the view (`strike_in_view`, a microsecond for a full ring), and only the runs
+in sight are drawn: a frame with no crater in view opens no pass.
 
 **The crater is a height, not a picture.** Each hit draws a box whose pixels are put on the surface
 by the depth behind them, so a crater wraps the edge it lands on and needs no receivers. The eye's
 ray is marched seven steps into the crater's height, and its slope is lit by the light on the wall
-against how the flat wall is lit. The pass multiplies the picture by the ratio, so the wall's own
+against how the flat wall is lit. Most of a mark is its soot and its powder on level wall, and there
+the march, the slope and the shade are skipped (`untouched` in strikes.wgsl). The pass multiplies the picture by the ratio, so the wall's own
 texture, lightmap and shadows run on into the hole. How it breaks is the surface's
 (`StrikeBreak`): stone spalls in flat knapped faces round a small deep hole, with a few cracks past
 the rim and pale powder dusted round; metal dishes into a dark hole with a thin rolled lip, its bare steel no brighter than the plate;

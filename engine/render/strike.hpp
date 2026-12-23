@@ -44,8 +44,9 @@
 
 namespace ge::render {
 
-struct LocalLight;  // render/lights.hpp
-struct Blast;       // render/explosion.hpp
+struct LocalLight;      // render/lights.hpp
+struct Blast;           // render/explosion.hpp
+struct CameraMatrices;  // render/view.hpp
 
 // How a surface breaks: the shader's crater for it.
 enum class StrikeBreak : uint8_t { spall, dent, splinter, crumble, shatter };
@@ -148,10 +149,21 @@ inline constexpr uint32_t kStrikeWet = 1u << 4, kStrikeMolten = 1u << 5;
 // The hit as the GPU keeps it; `epoch` the pass's clock's zero.
 GpuStrike strike_record(const Strike& s, double epoch);
 
+// Whether anything of the crater of `g` can be on the screen of the camera `m` at `eye` (world m):
+// not behind the eye or off to its side, not seen from behind its wall, not under a pixel (`pixel`:
+// a pixel's size 1 m away, m). render/strikes.wgsl's vs_mark asks the last two of itself.
+bool strike_in_view(const GpuStrike& g, const CameraMatrices& m, const double eye[3], float pixel);
+// The same of the nail standing in it: false where none does.
+bool strike_nail_in_view(const GpuStrike& g, const CameraMatrices& m, const double eye[3]);
+
 // THE LAMPS ROUND A HIT, folded into it once as it lands: each one's light on the face added to
 // `s.light` and its way to `s.toward`. `white_lux` is the light on a white face the eye is adapted
 // to (what a `light` of 1 means), `t_s` the clock a flickering lamp is read at.
 void strike_lamps(Strike& s, std::span<const LocalLight> lamps, double white_lux, double t_s);
+
+// How far a crater's surround reaches, in its radii: a round's cracks and powder, a blast's soot
+// (render/strikes.wgsl's kStrikeApron and kStrikeBlastApron).
+inline constexpr float kStrikeApron = 2.6f, kStrikeBlastApron = 3.6f;
 
 // The most a strike throws of each (the shader draws no more).
 inline constexpr uint32_t kStrikeChips = 14, kStrikeSparks = 14;

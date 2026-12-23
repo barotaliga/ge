@@ -15,6 +15,7 @@
 #include "check.hpp"
 #include "render/explosion.hpp"
 #include "render/lights.hpp"
+#include "render/view.hpp"
 
 using namespace ge::render;
 
@@ -105,6 +106,37 @@ TEST(the_lamps_round_a_hit_turn_its_light) {
   lamp.position[2] = 1;
   strike_lamps(behind, {&lamp, 1}, 100, 0);
   CHECK(behind.light[0] == 0.1f);
+}
+
+TEST(only_what_the_screen_can_hold_is_drawn) {
+  // A wall 5 m ahead of an eye looking along +z, its face toward the eye.
+  FrameView view;
+  const double eye[3] = {0, 0, 0};
+  const CameraMatrices m = camera_matrices(view, 16.0 / 9);
+  const float pixel = 0.001f;
+  const auto at = [](double x, double y, double z, const char* round = "round.nail") {
+    Strike s = hit("wood", round);
+    s.at[0] = x;
+    s.at[1] = y;
+    s.at[2] = z;
+    return strike_record(s, 0);
+  };
+  CHECK(strike_in_view(at(0, 0, 5), m, eye, pixel));
+  CHECK(strike_nail_in_view(at(0, 0, 5), m, eye));
+  CHECK(!strike_in_view(at(0, 0, -5), m, eye, pixel));  // behind the eye
+  CHECK(!strike_nail_in_view(at(0, 0, -5), m, eye));
+  CHECK(!strike_in_view(at(60, 0, 5), m, eye, pixel));  // off to the side
+  CHECK(!strike_in_view(at(0, 0, 5), m, eye, 1.0f));    // under a pixel
+  CHECK(!strike_nail_in_view(at(0, 0, 5, "round.pellet"), m, eye));
+  GpuStrike turned = at(0, 0, 5);
+  turned.normal[2] = 1;
+  CHECK(!strike_in_view(turned, m, eye, pixel));  // the wall's other side
+
+  // One whose middle is just off the screen still shows its surround.
+  const double edge = 5 * std::tan(view.fov_y / 2);
+  const GpuStrike by = at(0, edge + 0.01, 5);
+  CHECK(strike_in_view(by, m, eye, pixel));
+  CHECK(!strike_in_view(at(0, edge + 1, 5), m, eye, pixel));
 }
 
 TEST(a_blast_leaves_a_sooted_crater_of_its_looks_size) {

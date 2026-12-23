@@ -45,6 +45,17 @@ void draw_run(wgpu::RenderPassEncoder& pass, FrameRecorder& rec, uint32_t verts,
   }
 }
 
+// How many unseen records a run draws through before another draw is cheaper.
+constexpr uint64_t kRunGap = 8;
+
+void see(std::vector<StrikeRun>& runs, uint64_t at) {
+  if (!runs.empty() && at - runs.back().to <= kRunGap) {
+    runs.back().to = at + 1;
+  } else {
+    runs.push_back({at, at + 1});
+  }
+}
+
 }  // namespace
 
 void create_strikes(gpu::Device& device, gpu::PipelineSet& pipelines, Strikes& s,
@@ -52,6 +63,8 @@ void create_strikes(gpu::Device& device, gpu::PipelineSet& pipelines, Strikes& s
   s.settings = settings;
   s.settings.capacity = std::max(settings.capacity, 1u);
   s.ring.assign(s.settings.capacity, GpuStrike{});
+  s.marks_seen.reserve(s.settings.capacity / kRunGap + 1);
+  s.nails_seen.reserve(s.settings.capacity / kRunGap + 1);
   float table[kBlackbodyRows][4];
   blackbody_table(table);
   s.params = make_buffer(device, "strikes.clock", sizeof(GpuClock) + sizeof table,
@@ -116,6 +129,7 @@ void create_strikes(gpu::Device& device, gpu::PipelineSet& pipelines, Strikes& s
 }
 
 void bind_strike_targets(gpu::Device& device, Strikes& s, const FrameTargets& targets) {
+  s.width = targets.width;
   s.height = targets.height;
   s.group = make_group(device, "strikes", s.layout, {s.params, s.list, targets.depth_view});
 }
@@ -136,6 +150,8 @@ void prepare_strikes(gpu::Device& device, Strikes& s, const FrameView& view) {
   const uint32_t cap = s.settings.capacity;
   s.now_s = view.time_s;
   s.live = static_cast<uint32_t>(std::min<uint64_t>(s.added, cap));
+  s.marks_seen.clear();
+  s.nails_seen.clear();
   if (s.live == 0) return;
   if (s.now_s - s.epoch > kEpochS) {
     // The one walk of the ring, once in a quarter of an hour: every hit's birth on the new clock.
@@ -164,26 +180,37 @@ void prepare_strikes(gpu::Device& device, Strikes& s, const FrameView& view) {
   c.now = now;
   c.pixel = static_cast<float>(2 * std::tan(view.fov_y / 2) / std::max(s.height, 1u));
   device.queue.WriteBuffer(s.params, 0, &c, sizeof c);
+  const CameraMatrices camera =
+      camera_matrices(view, static_cast<double>(s.width) / std::max(s.height, 1u));
+  for (uint64_t at = oldest; at < s.added; ++at) {
+    const GpuStrike& g = s.ring[core::to_size(at % cap)];
+    if (strike_in_view(g, camera, view.eye, c.pixel)) see(s.marks_seen, at);
+    if (strike_nail_in_view(g, camera, view.eye)) see(s.nails_seen, at);
+  }
 }
 
 void draw_strike_marks(const Strikes& s, const gpu::PipelineSet& pipelines, OverPass& over,
                        const wgpu::BindGroup& frame) {
-  if (s.live == 0) return;
+  if (s.live == 0 || s.marks_seen.empty()) return;
   wgpu::RenderPassEncoder& pass = over.open();
   pass.SetPipeline(pipelines.render(s.marks));
   pass.SetBindGroup(0, frame);
   pass.SetBindGroup(1, s.group);
-  draw_run(pass, over.rec, kMarkVerts, s.added - s.live, s.added, s.settings.capacity);
+  for (const StrikeRun& r : s.marks_seen)
+    draw_run(pass, over.rec, kMarkVerts, r.from, r.to, s.settings.capacity);
 }
 
 void draw_strike_flying(const Strikes& s, const gpu::PipelineSet& pipelines, OverPass& over,
                         const wgpu::BindGroup& frame) {
-  if (s.live == 0) return;
+  if (s.live == 0 || (s.nails_seen.empty() && s.flying_from >= s.added)) return;
   wgpu::RenderPassEncoder& pass = over.open();
   pass.SetBindGroup(0, frame);
   pass.SetBindGroup(1, s.group);
-  pass.SetPipeline(pipelines.render(s.nails));
-  draw_run(pass, over.rec, kNailVerts, s.added - s.live, s.added, s.settings.capacity);
+  if (!s.nails_seen.empty()) {
+    pass.SetPipeline(pipelines.render(s.nails));
+    for (const StrikeRun& r : s.nails_seen)
+      draw_run(pass, over.rec, kNailVerts, r.from, r.to, s.settings.capacity);
+  }
   if (s.flying_from < s.added) {
     pass.SetPipeline(pipelines.render(s.flying));
     draw_run(pass, over.rec, kFlyVerts, s.flying_from, s.added, s.settings.capacity);
