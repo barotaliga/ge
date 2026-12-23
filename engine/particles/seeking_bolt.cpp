@@ -87,7 +87,7 @@ Line probe_line(const SeekLaw& law, const SeekSource& s, core::Rng& r) {
   return {vec(s.from), vec(s.from) + way * law.probe_reach};
 }
 
-bool find_wall(const SeekLaw& law, const SeekSource& s, const SeekTrace& trace, double now_s,
+bool take_mark(const SeekLaw& law, const SeekSource& s, const SeekTrace& trace, double now_s,
                core::Rng& r, BoltMark& m) {
   for (int left = static_cast<int>(law.tries); left > 0; --left) {
     const Line line = probe_line(law, s, r);
@@ -317,7 +317,7 @@ void seek_bolts(const SeekLaw& law, const SeekSource& source, const SeekTrace& t
       m.kind = MarkKind::none;
     if (m.kind != MarkKind::none) {
       m.fresh = false;
-    } else if (!find_wall(law, source, trace, now_s, seeker.rng, m)) {
+    } else if (!take_mark(law, source, trace, now_s, seeker.rng, m)) {
       m.fresh = false;
       continue;
     }

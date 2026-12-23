@@ -3,16 +3,17 @@
 // this is handed its parts as they stand this frame, the newest first, and gives back flat pictures
 // and strips any renderer can draw (render/thrown_look.hpp makes the engine's sprites of them).
 //
-// - THE PILOT: a short blue cone at the nozzle, a strip through the parts younger than `pilot_s`.
-// - THE JET: a bright strip through the parts younger than `jet_s`, thin at the nozzle, its
+// - THE PILOT fills the gap before anything burns: the gas still blue, on a strip through the parts
+//   younger than `pilot_s`.
+// - THE JET: a bright strip through the parts younger than `jet_s`, thin where it leaves, its
 //   strength rising out of it and falling at its far end. Points a part would crowd are passed
 //   over. Let go, both fade over `let_go_s` instead of going out at once.
-// - THE BILLOWS: from `billow_s` on each part is one flat picture turned to the eye, as large as
-//   it is, showing a film of a burst of fire from its flash to its smoke once over the part's life.
-//   All of its colour and fading is the film's.
+// - THE BILLOWS: from `billow_s` each part is a sprite parallel to the screen, of the part's own
+//   size, whose film runs from a burst's flash to its smoke once in the part's life. All of its
+//   colour and fading is the film's.
 // - FEWER, WHERE FEWER DO: neighbours that have come to look alike are joined for good
-//   (`FireJoin`; `joined` tells the flight which to drop), and one the eye sees right behind the
-//   last one drawn is left out this frame (`crowd`).
+//   (`FireJoin`; `joined` tells the flight which to drop), and a billow that would add nothing over
+//   its neighbour from this view is saved (`crowd`).
 // - BY THE EYE: a billow over the eye is a square, at most `cover_most` a frame, and each fades as
 //   the eye goes into it (`near_fade`).
 // - THE LIGHT: `fire_hearts` gives the places a stream shines from, for a game's lamps.
@@ -74,11 +75,11 @@ struct FireLook {
   float cover = 0.6f;         // one nearer ahead of the eye than this share of its size covers it
   float cover_most = 6;       // of those, so many a frame
   float near_fade = 0.8f;     // it fades within this share of its size of the eye; 0: never
-  // One right behind the last drawn is left out: its gap to it (as the eye sees it, times the
-  // eye's distance over its size) under `crowd`, less for one smaller than `crowd_size`.
+  // The least gap across the view between two billows in turn, scaled by distance over size; one
+  // smaller than `crowd_size` needs less.
   float crowd = 0.1f;  // 0: none is left out
   float crowd_size = 0.75f;
-  float crowd_line = 0.1f;  // the share of the gap that counts when it is straight behind
+  float crowd_line = 0.1f;  // how much a gap along the line of sight counts beside one across it
   FireJoin join;
 };
 
@@ -98,7 +99,7 @@ struct FireEye {
   double ahead[3] = {0, 0, 1};  // the way it looks (unit)
 };
 
-// One flat picture turned to the eye, its middle at `at`.
+// One sprite parallel to the screen, its middle at `at`.
 struct FireBillow {
   double at[3];
   float tall, wide;  // its long side (the film's up, turned by `roll`) and its short

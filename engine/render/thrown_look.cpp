@@ -60,7 +60,7 @@ double gas_heat(double u, double v, double s) {
   const double tear = billows(u * back * 1.6 + 23 + 0.9 * fold, v * back * 1.6 + 5 - drift, 9);
   const double gas = 0.35 * torn(fold) + 0.65 * torn(tear);
   const double heat = 1.1 * (1 - r / ball) + 1.25 * gas - (0.35 + 0.75 * s);
-  const double rim = std::clamp((1 - r) / 0.18, 0.0, 1.0);
+  const double rim = std::clamp((0.95 - r) / 0.15, 0.0, 1.0);
   return std::clamp(heat, 0.0, 1.0) * rim;
 }
 

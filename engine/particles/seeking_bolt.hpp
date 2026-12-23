@@ -3,16 +3,16 @@
 // something to strike, holds on to it, and looks again. This is the look of it: which place each
 // bolt ends at, and the crooked line it takes there. Whom it harms is the game's own rule.
 //
-// - THE MARKS (`seek_bolts`): every `look_every_s` the foes the game hands in are weighed: near
-//   enough, ahead enough and in plain sight, the nearest first, one bolt each. A bolt with no foe
-//   PROBES the world with a line, one of three ways (`BoltProbe`): a cone round the aim (a gun's),
-//   the ground about its bearer (a creature's), or round the spot it aims at, ending in the air if
-//   nothing is met (a machine's). It stays on what it found for a while, creeping along the face if
-//   asked, and lets go when that is past its reach, off its aim or no longer in sight.
+// - THE MARKS (`seek_bolts`): a bolt ends on somebody, on a face of the world, or in open air. A
+//   free one sends lines out until something answers, by the source's kind (`BoltProbe`): a cone
+//   round a gun's aim, the ground about a creature, the surroundings of a machine's spot, where the
+//   air will do. It keeps a face for a while, creeping along it if asked, and gives it up when that
+//   is out of reach, off the aim or cut off. Foes take bolts from the world every `look_every_s`:
+//   those close, ahead and in clear view share them out by distance, no foe with two.
 // - THE LINE (`draw_bolt`): the way there cut into equal lengths, each bend pushed aside, less so
-//   toward the end. The shape is the DICE's alone, so a bolt keeps its bends while it holds one
-//   mark, and `writhe` turns them slowly round the line so it lives without jumping. One that
-//   struck somebody is whole to its end; one that found only a wall fades toward it and FORKS.
+//   toward the end. All bends come from one number fixed for the mark, so the shape lasts as long
+//   as the mark does, and `writhe` turns them slowly round the line so it lives without jumping. A
+//   bolt that holds a foe is whole to its end; one on a wall fades toward it and FORKS.
 //
 // Lengths are in the caller's own unit (the defaults are metres), up is +y, seconds and radians.
 // Presentation only: a `Seeker` is one source's memory from frame to frame, its randomness its own
