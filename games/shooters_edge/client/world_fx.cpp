@@ -3,7 +3,7 @@
 //
 // ge:summary The world's effects each frame: the stages in order, models, explosions, warps, held
 // ge:summary fire
-// ge:keywords world-fx step_fx explosions warps lerp-models holograms held-fire fire_held glow_mark
+// ge:keywords world-fx step_fx explosions warps lerp-models holograms held-fire fire_held
 // ge:keywords player_dust fx_switches
 // ge:skill render shooter
 #include "shooters_edge/client/world_fx.hpp"
@@ -56,30 +56,41 @@ void engine_dir(const sh::Vec3f& d, double out[3]) {
   if (n == 0) out[1] = 1;
 }
 
+constexpr float kShortU = 8;
+constexpr float kStruckU = 96;  // how near a blast its missile flew a frame ago
+
 bool brush_face_near(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f& dir, float back,
-                     double normal[3]) {
+                     double normal[3], double* off_m) {
   const sh::Vec3f from = {at.x - dir.x * back, at.y - dir.y * back, at.z - dir.z * back};
   uint32_t texture = 0;
-  sh::Vec3f n{};
+  sh::Vec3f n{}, on{};
   ge::detail::SurfaceClass sc = ge::detail::SurfaceClass::unknown;
   float light[3], st[2];
-  if (!face_hit(m.bsp.map, from, at, &texture, &n, &sc, light, st)) return false;
+  // A rocket goes off up to 13 units short of the face it met: looked for a step on as well.
+  if (!face_hit(m.bsp.map, from, at, &texture, &n, &sc, light, st, &on) &&
+      !face_hit(m.bsp.map, from, sh::mad(at, kShortU, dir), &texture, &n, &sc, light, st, &on))
+    return false;
   engine_dir(n, normal);
+  *off_m =
+      std::abs((on.x - at.x) * n.x + (on.y - at.y) * n.y + (on.z - at.z) * n.z) * ge::brush::kUnitM;
   return true;
 }
 
 bool surface_near(const LoadedMap& m, const sh::Vec3f& at, double normal[3], double* off_m) {
-  if (m.bsp.world.models.empty()) {  // brushes: the face a few units off along each axis
+  if (m.bsp.world.models.empty()) {  // brushes: the nearest face a few units off along an axis
+    bool found = false;
     for (int axis = 0; axis < 3; ++axis)
       for (const float sign : {-1.0f, 1.0f}) {
         const sh::Vec3f dir = {axis == 0 ? sign : 0.0f, axis == 1 ? sign : 0.0f,
                                axis == 2 ? sign : 0.0f};
-        if (brush_face_near(m, at, dir, kNearSurfaceU, normal)) {
-          *off_m = 0;
-          return true;
-        }
+        double n[3], off = 0;
+        if (!brush_face_near(m, at, dir, kNearSurfaceU, n, &off) || (found && off >= *off_m))
+          continue;
+        found = true;
+        *off_m = off;
+        std::copy(n, n + 3, normal);
       }
-    return false;
+    return found;
   }
   const sh::Hull& hull = m.bsp.world.models[0].hulls[0];
   float best = 1;
@@ -90,10 +101,45 @@ bool surface_near(const LoadedMap& m, const sh::Vec3f& at, double normal[3], dou
       const sh::HullTrace tr = sh::trace_hull(hull, at, to);
       if (tr.startsolid || tr.fraction >= best) continue;
       best = tr.fraction;
-      engine_dir(tr.plane.normal, normal);
+      const sh::Vec3f& n = tr.plane.normal;
+      engine_dir(n, normal);
+      const float across = std::abs(axis == 0 ? n.x : axis == 1 ? n.y : n.z);
+      *off_m = best * kNearSurfaceU * across * ge::brush::kUnitM;
     }
-  *off_m = best * kNearSurfaceU * ge::brush::kUnitM;
   return best < 1;
+}
+
+// The surface a missile flying into `at` (map units) struck: the nearest missile of a frame ago
+// within kStruckU, the line on along its flight from the blast for kNearSurfaceU; its normal
+// (engine axes) and how far off it the blast is (m). False for none (a grenade at rest, an air
+// burst).
+bool struck_along(const LoadedMap& m, const std::unordered_map<int, FxState::Flight>& flights,
+                  const sh::Vec3f& at, double normal[3], double* off_m) {
+  const FxState::Flight* best = nullptr;
+  float nearest = kStruckU * kStruckU;
+  for (const auto& [e, f] : flights) {
+    const float dx = f.at.x - at.x, dy = f.at.y - at.y, dz = f.at.z - at.z;
+    const float d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 < nearest && (f.dir.x != 0 || f.dir.y != 0 || f.dir.z != 0)) {
+      nearest = d2;
+      best = &f;
+    }
+  }
+  if (best == nullptr) return false;
+  if (m.bsp.world.models.empty()) {  // brushes: the face its flight crossed there
+    return brush_face_near(m, at, best->dir, kNearSurfaceU, normal, off_m);
+  }
+  const sh::Hull& hull = m.bsp.world.models[0].hulls[0];
+  const sh::Vec3f to = {at.x + best->dir.x * kNearSurfaceU, at.y + best->dir.y * kNearSurfaceU,
+                        at.z + best->dir.z * kNearSurfaceU};
+  const sh::HullTrace tr = sh::trace_hull(hull, at, to);
+  if (tr.startsolid || tr.fraction >= 1) return false;
+  engine_dir(tr.plane.normal, normal);
+  // How far off the surface it is, not how far along its path: a shallow shot flies on a long way.
+  const sh::Vec3f &n = tr.plane.normal, &d = best->dir;
+  *off_m =
+      tr.fraction * kNearSurfaceU * std::abs(n.x * d.x + n.y * d.y + n.z * d.z) * ge::brush::kUnitM;
+  return true;
 }
 
 double floor_under(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f& shooter) {
@@ -130,7 +176,7 @@ int press(FxState& s, const ge::detail::DecalAt& placed) {
 
 bool turned_own(const FxScene& l, const FxState& s, const HeldBeam& b) {
   return s.on.fake_shaft > 0 && l.own > 0 && b.entity == l.me.entity && l.map != nullptr &&
-         !b.grapple && !b.rail && !b.plasma && !b.q2_trail && !b.laser && !b.across;
+         !b.grapple && !b.q2_trail && !b.laser && !b.across;
 }
 
 void cross_edge(const FxScene& l, HeldBeam& b, const sh::Vec3f& from, const sh::Vec3f& dir) {
@@ -156,40 +202,6 @@ constexpr int kArcEntity = -(1 << 22);  // the arc across the player's gun's pro
 
 // A departing figure's entity in the models drawn: its own, moved out of every real one's way.
 constexpr int kLeavingBase = -1000000;
-
-// The surface a missile flying into `at` (map units) struck: the nearest missile of a frame ago
-// within kStruckU, the line on along its flight from the blast for kNearSurfaceU; its normal
-// (engine axes) and how far off it the blast is (m). False for none (a grenade at rest, an air
-// burst).
-constexpr float kStruckU = 96;
-
-bool struck_along(const LoadedMap& m, const std::unordered_map<int, FxState::Flight>& flights,
-                  const sh::Vec3f& at, double normal[3], double* off_m) {
-  const FxState::Flight* best = nullptr;
-  float nearest = kStruckU * kStruckU;
-  for (const auto& [e, f] : flights) {
-    const float dx = f.at.x - at.x, dy = f.at.y - at.y, dz = f.at.z - at.z;
-    const float d2 = dx * dx + dy * dy + dz * dz;
-    if (d2 < nearest && (f.dir.x != 0 || f.dir.y != 0 || f.dir.z != 0)) {
-      nearest = d2;
-      best = &f;
-    }
-  }
-  if (best == nullptr) return false;
-  if (m.bsp.world.models.empty()) {  // brushes: the face its flight crossed there
-    if (!brush_face_near(m, at, best->dir, kNearSurfaceU, normal)) return false;
-    *off_m = 0;
-    return true;
-  }
-  const sh::Hull& hull = m.bsp.world.models[0].hulls[0];
-  const sh::Vec3f to = {at.x + best->dir.x * kNearSurfaceU, at.y + best->dir.y * kNearSurfaceU,
-                        at.z + best->dir.z * kNearSurfaceU};
-  const sh::HullTrace tr = sh::trace_hull(hull, at, to);
-  if (tr.startsolid || tr.fraction >= 1) return false;
-  engine_dir(tr.plane.normal, normal);
-  *off_m = tr.fraction * kNearSurfaceU * ge::brush::kUnitM;
-  return true;
-}
 
 // Whether the shot that flew nearest `at` (map units), within kStruckU, was a grenade.
 bool grenade_near(const std::unordered_map<int, FxState::Flight>& flights, const sh::Vec3f& at) {
@@ -250,22 +262,6 @@ std::shared_ptr<const MarkFaces> receivers_of(const ge::brush::Map& m) {
 }
 
 }  // namespace
-
-void glow_mark(FxState& s, const double at[3], const double n[3], const ge::render::GlowMark& m,
-               double t) {
-  if (!s.on.decals) return;
-  ge::detail::DecalAt d;
-  d.at = {at[0], at[1], at[2]};
-  d.normal = {n[0], n[1], n[2]};
-  d.size_m = m.size_m;
-  d.ember_s = m.glow_s;
-  d.now_s = t;
-  const uint32_t own = s.seed++;  // its own variant and turn
-  d.variant = own;
-  d.spin_rad = static_cast<double>(own * 2654435761u % 360) * ge::core::kPi / 180;
-  d.kind = ge::detail::DecalKind::melt;
-  press(s, d);
-}
 
 void warp_dust(const Warp& w, const fx::Dust& d, double was, double age, uint32_t seed,
                fx::Particles* out) {
@@ -419,6 +415,13 @@ void step_fx_models(const FxScene& l, FxState& s, double t, FxFrame& out, Placed
   }
   out.births.clear();
   out.liquid_hits.clear();
+  out.strikes.clear();
+  out.trails.clear();
+  out.trail_lines.clear();
+  out.orbs.clear();
+  out.cases.clear();
+  out.globes.clear();
+  out.gusts.clear();
   out.areas = l.areas;
   for (size_t k = 0; k < out.light_styles.size();
        k++)  // assigned in place: no allocation once warm
@@ -456,6 +459,7 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
     s.last.clear();
     s.blasts.clear();
     s.mains.clear();
+    s.wet_flashes.clear();
     s.flights.clear();
     s.launched.clear();
     s.haze.clear();
@@ -477,6 +481,7 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
     const uint8_t code =
         s.explosions_seen < l.explosion_codes.size() ? l.explosion_codes[s.explosions_seen] : 0;
     s.blows.push_back(blast_blow(p, t));  // what pushes a limp body (v_ragdoll)
+    if (s.on.trails) out.gusts.push_back({p[0], p[1], p[2]});
     BlastSays says;
     l.arms_fx->blast_says(s, l, code, says);
     const bool no_specks = says.no_specks;
@@ -496,7 +501,9 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
                              : grenade_near(s.flights, boom) ? fx::BlastOf::grenade
                                                              : fx::BlastOf::common;
       fx::blast(p, against ? normal : nullptr, s.seed++, t, &s.blasts, &out.births, of);
-      if (no_specks) out.births.resize(thrown);
+      const bool wet =
+          !no_ball && blast_under_water(l, s, s.blasts[first], against ? normal : nullptr, t, out);
+      if (no_specks || wet) out.births.resize(thrown);
       // What it throws that falls meets what the frame draws (the pool collides); one flung out of
       // the view has the floor under the blast to come down on, and hops there.
       if (l.map) {
@@ -518,15 +525,14 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
           if (q.bounce <= 0) q.bounce = ge::render::kSurfaceBounce;
         }
       }
-      // Its scorch on the surface it went off against.
-      ge::render::Scorch sc;
-      if (against && s.on.decals && ge::render::scorch_of(s.blasts[first], sc)) {
-        const double on[3] = {p[0] - normal[0] * off, p[1] - normal[1] * off,
-                              p[2] - normal[2] * off};
-        blast_scorch(s, on, normal, p, sc, t);  // on every face round it that looks at it
+      // The crater it tears out of the surface it went off against, burnt black round it.
+      if (against) {
+        const ge::camera::Vec3 on = {p[0] - normal[0] * off, p[1] - normal[1] * off,
+                                     p[2] - normal[2] * off};
+        strike_blast_mark(l, s, s.blasts[first], boom, map_point(on), out);
       }
-      s.mains.push_back(s.blasts[first]);   // its light
-      if (no_ball) s.blasts.resize(first);  // and no ball of fire
+      if (!wet) s.mains.push_back(s.blasts[first]);  // its light
+      if (no_ball || wet) s.blasts.resize(first);    // and no ball of fire
     } else if (l.arms_fx->classic_blast(s, code, l.explosions[s.explosions_seen], p, no_specks, t,
                                         out)) {
       // the game's own: its specks, its ball or burst and its light
@@ -732,7 +738,7 @@ void fire_held(HeldFire& f, const view::HandFrame& hand, bool on, double now_s, 
   for (HeldFire::Left& l : f.left) l.drawn = false;
   for (HeldBeam& b : out.beams) {
     if (b.entity != out.own_entity) continue;
-    if (!(b.rail || b.q2_trail)) {  // held: it follows the muzzle
+    if (!b.q2_trail) {  // held: it follows the muzzle
       if (hand.drawn)
         for (int k = 0; k < 3; ++k) b.shot.from[k] = hand.muzzle_at[k];
       continue;
@@ -759,6 +765,7 @@ void fire_held(HeldFire& f, const view::HandFrame& hand, bool on, double now_s, 
     across.entity = kArcEntity;
     across.across = true;
     across.shot.seed ^= 0x5bd1e995u;
+    across.shot.lands = false;
     for (int k = 0; k < 3; ++k) {
       across.shot.from[k] = hand.arc_from[k];
       across.shot.to[k] = hand.arc_to[k];

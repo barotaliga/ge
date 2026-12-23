@@ -86,6 +86,7 @@ class RtcwAirDrawn {
   RtcwSnow snow_;
   std::vector<RtcwPuffLook> puffs_;  // the frame's, by picture
   std::vector<RtcwRibbonPiece> pieces_;
+  std::vector<RtcwEffectHum> hums_;  // the frame's
 };
 
 }  // namespace shooters_edge::client
