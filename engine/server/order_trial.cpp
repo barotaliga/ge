@@ -165,8 +165,7 @@ OrderTrial run_order_trial(const OrderTrialConfig& tc) {
       order_round(r.order);
       order_join_side(r.order, r.features, r.seat("Ana"), kRed);
       red_refused = !order_join_side(r.order, r.features, r.seat("Bo"), kRed);
-      r.out.side_refused =
-          red_refused && order_join_side(r.order, r.features, r.seat("Bo"), kBlue);
+      r.out.side_refused = red_refused && order_join_side(r.order, r.features, r.seat("Bo"), kBlue);
     }
     if (due(2, 4)) {
       for (int i = 1; i <= 5; i++) {

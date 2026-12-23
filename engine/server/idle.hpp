@@ -39,7 +39,8 @@ namespace ge::server {
 
 inline constexpr GameRule kIdleRules[] = {
     {"sv_idlekick_time", "The seconds a player may do nothing before being dropped.", nullptr,
-     "0: never (the default); N: that many seconds with no button, move or chat; \"N W\": the player "
+     "0: never (the default); N: that many seconds with no button, move or chat; \"N W\": the "
+     "player "
      "is warned W seconds before; \"N W watch\": he is moved to the spectators, not dropped"},
 };
 
@@ -49,7 +50,8 @@ struct IdleRule {
   bool watch = false;  // moved to the spectators, not dropped
 };
 
-// The rule from `text` onto `out` (empty: what it holds, a game's default), or from `c`'s. False with `error`.
+// The rule from `text` onto `out` (empty: what it holds, a game's default), or from `c`'s. False
+// with `error`.
 bool parse_idle_rule(std::string_view text, IdleRule& out, std::string& error);
 inline bool idle_settings(const ServerConfig& c, IdleRule& out, std::string& error) {
   return parse_idle_rule(rule_text(c, "sv_idlekick_time"), out, error);

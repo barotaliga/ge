@@ -5,8 +5,8 @@
 // Ana, Bo and Cy join and move about; Ana takes red and Bo is refused red (it would be two ahead)
 // and takes blue. Cy asks nothing and does nothing: warned, then removed. Bo talks five lines at
 // once and the last ones come back to him alone. Ana uses both her lives, leaves, and comes back in
-// the same round to none; the next round gives them back. Dee, the last to join, plays; with four in
-// the match a fifth would watch, which the caps' own test holds.
+// the same round to none; the next round gives them back. Dee, the last to join, plays; with four
+// in the match a fifth would watch, which the caps' own test holds.
 //
 // ge:summary The order trial: idle warned and removed, talk refused, lives kept, a side refused
 // ge:keywords server order trial idle talk-debt lives caps run_order_trial simulated-network

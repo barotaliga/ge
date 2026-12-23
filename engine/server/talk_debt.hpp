@@ -16,7 +16,7 @@
 //
 // ge:summary sv_talkdebt: each line a player sends adds to a debt that falls; past it, refused
 // ge:keywords sv_talkdebt talk-debt chat-limit voice-chat callout call-out spam talk_say
-// ge:keywords talk_settings talk_refusal TalkPrices price-per-line
+// ge:keywords talk_settings talk_refusal talk-prices price-per-line
 // ge:skill net
 // ge:test tests/server_order_test.cpp
 #pragma once

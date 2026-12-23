@@ -1,6 +1,6 @@
 // engine/server's rules that keep order (docs/servers.md § Keeping order): sv_talkdebt's debt that
-// falls by the second, sv_lives's counts kept when a player leaves, sv_playcaps's three numbers, and
-// all of them with the idle as features on the core's session over a simulated network.
+// falls by the second, sv_lives's counts kept when a player leaves, sv_playcaps's three numbers,
+// and all of them with the idle as features on the core's session over a simulated network.
 //
 // ge:summary Test: talk debt, lives kept over a leave, playing caps, and the order features' trial
 // ge:keywords test sv_talkdebt sv_lives sv_playcaps talk_say lives_enter caps_refuse order_trial
@@ -101,8 +101,8 @@ TEST(the_caps_shut_a_full_match_a_full_side_and_a_side_ahead) {
   CHECK(caps_refuse(rule, ahead, 0, -1) == CapWhy::side_ahead);
   CHECK(caps_refuse(rule, ahead, 1, -1) == CapWhy::none);
   CHECK(caps_refuse(rule, full, 0, -1) == CapWhy::full);
-  CHECK(caps_refuse(rule, full, 0, 0) == CapWhy::none);         // where he is
-  CHECK(caps_refuse(rule, full, 0, 1) == CapWhy::side_ahead);   // 4 against 2
+  CHECK(caps_refuse(rule, full, 0, 0) == CapWhy::none);        // where he is
+  CHECK(caps_refuse(rule, full, 0, 1) == CapWhy::side_ahead);  // 4 against 2
   CHECK(caps_refuse(rule, lone, 0, -1) == CapWhy::side_full);
   CHECK(caps_refuse(rule, lone, 1, 0) == CapWhy::none);
   CHECK(caps_refuse({}, lone, 0, -1) == CapWhy::none);
