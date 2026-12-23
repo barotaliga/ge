@@ -188,8 +188,6 @@ gr::FrameView view_of(const gr::FarLandKind& kind, const Light& light, double he
     l.warp = 1.0;
     v.clouds.count = 1;
   }
-  v.clouds.quarter = false;
-  v.clouds.spread = false;
   if (light.night) {
     const gr::Moon moon{light.moon_el * kDeg, heading + (light.sun_off - 180) * kDeg, 0.98,
                         gr::kMoonMeanKm};

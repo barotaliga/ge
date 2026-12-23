@@ -1,8 +1,8 @@
-// The cloud's noise made and read on the CPU, the frame block's rows, the noise's texture, and the
-// cloud pass's pipeline, group and encode.
+// The cloud's noise made and read on the CPU, the frame block's rows and the noise's texture. The
+// passes are cloud_dome.cpp's.
 //
-// ge:summary The cloud's noise, its rows in the frame block, its texture and its pass
-// ge:keywords render clouds cloud-noise value-noise fbm quantile cut cloud_rows encode_clouds
+// ge:summary The cloud's noise, its rows in the frame block and its texture
+// ge:keywords render clouds cloud-noise value-noise fbm quantile cut cloud_rows
 // ge:skill render
 // ge:test tests/render_clouds_test.cpp
 #include "render/clouds.hpp"
@@ -15,7 +15,6 @@
 #include "core/libm/libm.hpp"
 #include "core/parallel.hpp"
 #include "render/bakes.hpp"
-#include "render/clouds.wgsl.hpp"
 
 namespace ge::render {
 
@@ -370,178 +369,6 @@ bool fill_cloud_noise(CloudNoise& noise, bool wait) {
   write_cloud_noise(noise.queue, noise.texture);
   noise.filled = true;
   return true;
-}
-
-namespace {
-
-// A full-screen pipeline of the cloud's shader: `entry` into `targets`, premultiplied over the
-// first target when `over`.
-uint32_t add_cloud_pipeline(gpu::Device& device, gpu::PipelineSet& pipelines,
-                            const wgpu::ShaderModule& module, std::string_view label,
-                            const char* entry, const wgpu::PipelineLayout& layout,
-                            std::initializer_list<wgpu::TextureFormat> formats, bool over,
-                            int grain = 2) {
-  // Premultiplied over what is there: the cloud's light added, the rest kept by its
-  // transmittance.
-  wgpu::BlendState blend{};
-  blend.color = {wgpu::BlendOperation::Add, wgpu::BlendFactor::One,
-                 wgpu::BlendFactor::OneMinusSrcAlpha};
-  blend.alpha = blend.color;
-  std::array<wgpu::ColorTargetState, 2> colour{};
-  size_t n = 0;
-  for (wgpu::TextureFormat f : formats) {
-    colour[n].format = f;
-    if (over && n == 0) colour[n].blend = &blend;
-    ++n;
-  }
-  wgpu::FragmentState fragment{};
-  fragment.module = module;
-  fragment.entryPoint = entry;
-  fragment.targetCount = n;
-  fragment.targets = colour.data();
-  wgpu::ConstantEntry grain_constant{};
-  grain_constant.key = "kGrain";
-  grain_constant.value = grain;
-  fragment.constantCount = 1;
-  fragment.constants = &grain_constant;
-  wgpu::RenderPipelineDescriptor desc{};
-  desc.label = label;
-  desc.layout = layout;
-  desc.vertex.module = module;
-  desc.vertex.entryPoint = "vs_main";
-  desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
-  desc.fragment = &fragment;
-  return pipelines.add_render(device, desc);
-}
-
-// One full-screen triangle into `targets`, kept or cleared.
-void draw_full(FrameRecorder& rec, wgpu::CommandEncoder& encoder, std::string_view name,
-               std::initializer_list<wgpu::TextureView> targets, bool load,
-               const wgpu::RenderPipeline& pipeline, const wgpu::BindGroup& frame,
-               const wgpu::BindGroup& group) {
-  std::array<wgpu::RenderPassColorAttachment, 2> colour{};
-  size_t n = 0;
-  for (const wgpu::TextureView& v : targets) {
-    colour[n].view = v;
-    colour[n].loadOp = load ? wgpu::LoadOp::Load : wgpu::LoadOp::Clear;
-    colour[n].storeOp = wgpu::StoreOp::Store;
-    ++n;
-  }
-  wgpu::RenderPassDescriptor desc{};
-  desc.colorAttachmentCount = n;
-  desc.colorAttachments = colour.data();
-  wgpu::RenderPassEncoder pass = rec.render(encoder, desc, name);
-  pass.SetPipeline(pipeline);
-  pass.SetBindGroup(0, frame);
-  pass.SetBindGroup(1, group);
-  pass.Draw(3);
-  ++rec.current().draws;
-  pass.End();
-}
-
-}  // namespace
-
-void create_clouds(gpu::Device& device, gpu::PipelineSet& pipelines, CloudPass& clouds,
-                   const wgpu::BindGroupLayout& frame) {
-  clouds.layout = make_layout(device, "clouds.depth", {Slot::depth}, wgpu::ShaderStage::Fragment);
-  clouds.up_layout =
-      make_layout(device, "clouds.quarter", {Slot::depth, Slot::texture, Slot::texture_raw},
-                  wgpu::ShaderStage::Fragment);
-  const wgpu::ShaderModule draw = gpu::create_shader(device, wgsl::clouds, "clouds");
-  const wgpu::PipelineLayout full =
-      make_pipeline_layout(device, "clouds.draw", {frame, clouds.layout});
-  clouds.p_draw = add_cloud_pipeline(device, pipelines, draw, "clouds.draw", "fs_main", full,
-                                     {kHdrFormat}, true);
-  clouds.march_layout =
-      make_layout(device, "clouds.history",
-                  {Slot::depth, Slot::texture, Slot::texture_raw, Slot::texture, Slot::texture_raw},
-                  wgpu::ShaderStage::Fragment);
-  const wgpu::PipelineLayout march =
-      make_pipeline_layout(device, "clouds.march", {frame, clouds.march_layout});
-  const wgpu::PipelineLayout up =
-      make_pipeline_layout(device, "clouds.upsample", {frame, clouds.up_layout});
-  for (int grain = 1; grain <= 2; ++grain) {
-    const std::string at = grain == 2 ? "" : ".every";
-    clouds.p_fresh[grain - 1] =
-        add_cloud_pipeline(device, pipelines, draw, "clouds.fresh" + at, "fs_fresh", full,
-                           {kHdrFormat, wgpu::TextureFormat::RG32Float}, false, grain);
-    clouds.p_march[grain - 1] =
-        add_cloud_pipeline(device, pipelines, draw, "clouds.march" + at, "fs_march", march,
-                           {kHdrFormat, wgpu::TextureFormat::RGBA32Float}, false, grain);
-    clouds.p_upsample[grain - 1] =
-        add_cloud_pipeline(device, pipelines, draw, "clouds.upsample" + at, "fs_upsample", up,
-                           {kHdrFormat}, true, grain);
-  }
-}
-
-int cloud_grain(const Clouds& clouds) { return !clouds.quarter && clouds.spread ? 1 : 2; }
-
-void bind_cloud_targets(gpu::Device& device, CloudPass& clouds, const FrameTargets& targets,
-                        int grain) {
-  clouds.grain = grain == 1 ? 1 : 2;
-  const auto g = static_cast<uint32_t>(clouds.grain);
-  clouds.quarter_width = std::max(1u, (targets.width + g - 1) / g);
-  clouds.quarter_height = std::max(1u, (targets.height + g - 1) / g);
-  const auto usage = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
-  for (int k = 0; k < 2; ++k) {
-    clouds.quarter[k] = make_texture(device, "clouds.quarter", clouds.quarter_width,
-                                     clouds.quarter_height, 1, kHdrFormat, usage);
-    clouds.quarter_dist[k] =
-        make_texture(device, "clouds.quarter_dist", clouds.quarter_width, clouds.quarter_height, 1,
-                     wgpu::TextureFormat::RGBA32Float, usage);
-    clouds.quarter_view[k] = clouds.quarter[k].CreateView();
-    clouds.quarter_dist_view[k] = clouds.quarter_dist[k].CreateView();
-  }
-  const uint32_t fw = (clouds.quarter_width + 1) / 2, fh = (clouds.quarter_height + 1) / 2;
-  clouds.fresh = make_texture(device, "clouds.fresh", fw, fh, 1, kHdrFormat, usage);
-  clouds.fresh_dist =
-      make_texture(device, "clouds.fresh_dist", fw, fh, 1, wgpu::TextureFormat::RG32Float, usage);
-  clouds.fresh_view = clouds.fresh.CreateView();
-  clouds.fresh_dist_view = clouds.fresh_dist.CreateView();
-  clouds.group = make_group(device, "clouds.depth", clouds.layout, {targets.depth_view});
-  for (int k = 0; k < 2; ++k) {
-    clouds.march_group[k] =
-        make_group(device, "clouds.history", clouds.march_layout,
-                   {targets.depth_view, clouds.quarter_view[1 - k], clouds.quarter_dist_view[1 - k],
-                    clouds.fresh_view, clouds.fresh_dist_view});
-    clouds.up_group[k] =
-        make_group(device, "clouds.quarter", clouds.up_layout,
-                   {targets.depth_view, clouds.quarter_view[k], clouds.quarter_dist_view[k]});
-  }
-}
-
-void encode_clouds(const CloudPass& clouds, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
-                   wgpu::CommandEncoder& encoder, const FrameTargets& targets,
-                   const wgpu::BindGroup& frame, const FrameView& view,
-                   const FrameUniforms& block) {
-  // A pass with nothing to do: an empty compute pass keeps its row without loading and storing a
-  // target.
-  // Marched into the target (at a quarter, or every pixel spread over frames, on targets bound at
-  // its grain), or every pixel each frame; spread as fill_uniforms decided it (cloud_info.z: with
-  // the last frame's camera).
-  const bool on_target = view.clouds.count > 0 && (view.clouds.quarter || view.clouds.spread) &&
-                         cloud_grain(view.clouds) == clouds.grain;
-  const bool spread = on_target && block.cloud_info[2] > 0;
-  if (!spread) rec.idle(encoder, "clouds.fresh");
-  if (!on_target) rec.idle(encoder, "clouds.march");
-  if (view.clouds.count <= 0) {
-    rec.idle(encoder, "clouds");
-    return;
-  }
-  const size_t g = static_cast<size_t>(clouds.grain - 1);
-  if (spread)
-    draw_full(rec, encoder, "clouds.fresh", {clouds.fresh_view, clouds.fresh_dist_view}, false,
-              pipelines.render(clouds.p_fresh[g]), frame, clouds.group);
-  if (on_target) {
-    const size_t k = view.frame & 1;
-    draw_full(rec, encoder, "clouds.march", {clouds.quarter_view[k], clouds.quarter_dist_view[k]},
-              false, pipelines.render(clouds.p_march[g]), frame, clouds.march_group[k]);
-    draw_full(rec, encoder, "clouds", {targets.hdr_view}, true,
-              pipelines.render(clouds.p_upsample[g]), frame, clouds.up_group[k]);
-  } else {
-    draw_full(rec, encoder, "clouds", {targets.hdr_view}, true, pipelines.render(clouds.p_draw),
-              frame, clouds.group);
-  }
 }
 
 }  // namespace ge::render

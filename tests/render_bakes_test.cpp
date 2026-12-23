@@ -73,13 +73,12 @@ TEST(a_decal_atlas_made_empty_is_filled_once_the_bake_is_done) {
   CHECK(&later.atlas_later() == now.atlas);  // the same table, filled later
 }
 
-// The sky's star cells are worked once a process: every sky made after uploads the same bytes.
-TEST(the_star_cells_are_worked_once_and_every_sky_uploads_them) {
+// The stars' field is worked once a process: every sky made after uploads the same.
+TEST(the_stars_field_is_worked_once_and_every_sky_uploads_it) {
   r::start_bakes();
   r::wait_bakes();
-  const std::vector<uint8_t>& once = r::star_texture_bytes();
-  CHECK(&once == &r::star_texture_bytes());
-  CHECK(once.size() == size_t{6} * r::kStarCells * r::kStarCells * r::kStarSlots * 4);
+  const std::vector<float>& once = r::star_field();
+  CHECK(&once == &r::star_field());
   r::prepare_moon_maps();  // made already by the thread: returns at once
 }
 
@@ -94,13 +93,13 @@ TEST(a_sky_made_with_faces_later_has_none_until_asked) {
   r::Sky later;
   later.faces_later = true;
   r::create_sky(d, pipelines, later, uniforms, layout);
-  CHECK(later.star_group == nullptr && later.stars.texture == nullptr);
+  CHECK(later.star_group == nullptr && later.stars == nullptr);
   CHECK(later.moon.texture == nullptr && later.moons.albedo == nullptr);
   CHECK(later.star_layout != nullptr && later.draw_pipelines == &pipelines);
-  const size_t before = pipelines.size();  // the sky pass's pipeline not made yet
+  const size_t before = pipelines.size();  // the sky pass's pipelines not made yet
   r::create_sky_faces(d, later);
-  CHECK(later.star_group != nullptr && later.stars.texture != nullptr);
-  CHECK(pipelines.size() == before + 1 && later.p_draw == before);
+  CHECK(later.star_group != nullptr && later.stars != nullptr);
+  CHECK(pipelines.size() == before + 3 && later.p_draw == before);
   CHECK(later.draw_pipelines == nullptr && pipelines.finish(d));
   const wgpu::BindGroup made = later.star_group;
   r::create_sky_faces(d, later);  // once: nothing made again
@@ -109,7 +108,7 @@ TEST(a_sky_made_with_faces_later_has_none_until_asked) {
   r::Sky now;
   r::create_sky(d, pipelines_now, now, uniforms, layout);
   CHECK(now.star_group != nullptr && now.moon.texture != nullptr);
-  CHECK(now.draw_pipelines == nullptr && pipelines_now.size() == before + 1);
+  CHECK(now.draw_pipelines == nullptr && pipelines_now.size() == before + 3);
 }
 
 }  // namespace

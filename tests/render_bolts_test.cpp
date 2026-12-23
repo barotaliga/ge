@@ -33,26 +33,4 @@ TEST(flash_rows_carry_each_lamp) {
   CHECK(info[0] == gr::kFlashLamps);
 }
 
-TEST(a_flash_holds_the_cloud_spread_off_four_frames) {
-  gr::FrameView v;
-  v.clouds.count = 1;
-  v.clouds.layers[0].top_m = 1000;
-  gr::FrameHistory h;
-  gr::FrameUniforms u;
-  auto spread_at = [&](uint64_t frame, bool flash) {
-    v.frame = frame;
-    v.flashes.count = flash ? 1 : 0;
-    v.flashes.lamp[0].candela = 1e7;
-    gr::fill_uniforms(u, v, 64, 64, &h);
-    return u.cloud_info[2] > 0.5f;
-  };
-  CHECK(!spread_at(0, false));  // no history yet
-  CHECK(spread_at(1, false));
-  CHECK(!spread_at(2, true));
-  CHECK(u.flash_info[0] == 1);
-  CHECK(!spread_at(3, false) && !spread_at(4, false) && !spread_at(5, false));
-  CHECK(spread_at(6, false));
-  CHECK(u.flash_info[0] == 0);
-}
-
 TEST(a_segment_is_the_shaders) { CHECK(sizeof(gr::BoltSegment) == 32); }
