@@ -98,10 +98,11 @@ fn mover_lights(k: u32, s: Surface, at: vec3f, face: vec3f, n: vec3f, v: vec3f,
     let three = unpack4x8unorm(b.seen[i]);
     let seen = mix(three.y, select(three.z, three.x, high < 0.0), abs(high));
     if (who < relight.info.z) {
-      relight_lamp(&still, relight_lamps[who], seen * b.place.z, s, at, face, n, v, turn);
-    } else {
-      relight_lamp(&guests, relight.guests[(who - relight.info.z) & 15u], seen, s, at, face, n, v,
+      relight_lamp(&still, relight_lamps[who], seen * b.place.z, s, at, face, vec3f(), n, v,
                    turn);
+    } else {
+      relight_lamp(&guests, relight.guests[(who - relight.info.z) & 15u], seen, s, at, face, vec3f(), n,
+                   v, turn);
     }
   }
   return MoverLights(still.diffuse, guests);
