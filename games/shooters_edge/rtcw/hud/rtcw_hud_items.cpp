@@ -94,6 +94,11 @@ constexpr std::array kHintPictures = std::to_array<HintPicture>({
     {RtcwHint::kNoExit, "gfx/2d/exitHint"},
     {RtcwHint::kExitFar, "gfx/2d/exitHint"},
     {RtcwHint::kNoExitFar, "gfx/2d/exitHint"},
+    {RtcwHint::kBuild, "gfx/2d/buildHint"},
+    {RtcwHint::kDisarm, "gfx/2d/disarmHint"},
+    {RtcwHint::kRevive, "gfx/2d/reviveHint"},
+    {RtcwHint::kDynamite, "gfx/2d/dynamiteHint"},
+    {RtcwHint::kDynamiteOnly, "gfx/2d/dynamiteHint"},
 });
 
 int32_t carried(const gc::RtcwPlayerState& ps, int32_t weapon) {
