@@ -74,9 +74,9 @@
 #budget fs_modern_sky 47000
 #budget fs_modern_plain 40000
 #budget fs_over_modern 25000
-#budget vs_gl 6200
-#budget fs_gl 20000
-#budget fs_over_gl 21000
+#budget vs_gl 6800
+#budget fs_gl 23300
+#budget fs_over_gl 24300
 #budget vs_soft 5900
 #budget fs_soft 24500
 #budget fs_over_soft 26500
@@ -168,7 +168,9 @@ struct Bsp {
   // 8.8 light, z 1 a luxel's light the brightest of its colours (else their mean), w unused
   soft: vec4f,
   // the GL look (bsp_draw.hpp's Options::gl_*): x the texels' gamma, y the luxels' gain, z their
-  // cap (0 none), w flags: 1 no texel lights itself, 2 the mip nearest the footprint alone
+  // cap (0 none), w flags: 1 no texel lights itself, 2 the mip nearest the footprint alone, 4 the
+  // atlas holds the 3D card's own mips, 8 the liquids and the sky are cut on its grid, 16 its
+  // textures' sides were stretched to powers of two
   gl: vec4f,
   // the liquids' faces: x 1 each at its own opacity where its map marks one (`own_alpha`), y the GL
   // look's texture prescale an unlit warped or see-through face takes back (0 none), z 1 the
@@ -625,7 +627,8 @@ fn vs_live(v: VsIn, @builtin(vertex_index) vi: u32) -> ModernIo {
   return o;
 }
 
-// The GL look's: the ripple of a liquid's corner with it, when the scene has the look's grid.
+// The GL look's: the ripple of a liquid's corner with it, or the texel a sky's corner shows, when
+// the scene has the look's grid.
 @vertex
 fn vs_gl(v: VsIn, @builtin(vertex_index) vi: u32) -> GlIo {
   var o = vertex(v, vi);
@@ -637,7 +640,11 @@ fn vs_gl(v: VsIn, @builtin(vertex_index) vi: u32) -> GlIo {
   }
   var ripple = vec2f();
   if ((u32(bsp.gl.w) & 8u) != 0u) {
-    ripple = gl_ripple(v.st, bsp.sky_turn[0].w);
+    if ((v.kind & 0xffu) == kSky) {
+      ripple = sky_texel(o.world - frame.eye.xyz);
+    } else {
+      ripple = gl_ripple(v.st, bsp.sky_turn[0].w);
+    }
   }
   return GlIo(sky_set_back(o.clip, v.kind), o.world, o.st, o.lm, o.nrm, o.rect, o.kind, o.lm2, o.styles, ripple);
 }
@@ -745,10 +752,27 @@ fn gl_texel(c: vec4f) -> vec4f {
   return vec4f(clamp(g, vec3f(0.0), vec3f(255.0)) / 255.0, c.a);
 }
 
+// How many texels a side the 3D card held a texture of `size` in: each side the next power of two
+// up (TextureSource::box_stretch), or as it is.
+fn card_size(size: vec2f) -> vec2f {
+  if ((u32(bsp.gl.w) & 20u) != 20u) {
+    return size;
+  }
+  let below = max(vec2u(size), vec2u(1u)) - 1u;
+  return vec2f(vec2u(1u) << (vec2u(32u) - countLeadingZeros(below)));
+}
+
 // THE GL LOOK'S FILTER (bsp.gl.w's 2): `st` bilinear inside the one mip nearest the pixel's
 // footprint (its longer side), the texels' gamma applied first and blended in the display's
 // values, as the 3D-card renderers filtered the textures they uploaded.
-fn gl_filtered(st: vec2f, rect: vec4f, dx: vec2f, dy: vec2f) -> vec4f {
+fn gl_filtered(face_st: vec2f, face_rect: vec4f, face_dx: vec2f, face_dy: vec2f) -> vec4f {
+  // A texture the card held stretched is read, and its mip chosen, by the texels it had there.
+  let held = card_size(face_rect.zw);
+  let stretch = held / face_rect.zw;
+  let st = face_st * stretch;
+  let rect = vec4f(face_rect.xy, held);
+  let dx = face_dx * stretch;
+  let dy = face_dy * stretch;
   let big = max(length(dx), length(dy));
   let top = textureNumLevels(atlas) - 1u;
   let lod = clamp(max(log2(max(big, 1e-6)), bsp.detail.x), 0.0, f32(top));
@@ -1185,6 +1209,39 @@ fn lightmap(lm: vec2f, styles: u32) -> vec3f {
   return light_colour(e * (255.0 / 128.0));
 }
 
+// The same as the 3D-card renderers with a cap (`bsp.gl.z`) held it: each luxel clipped at `most`,
+// then blended with its neighbours, so a dark luxel beside one past the cap darkens the whole way
+// to it.
+fn capped_lightmap(lm: vec2f, styles: u32, most: f32) -> vec3f {
+  if (lm.x < 0.0) {
+    return lightmap(lm, styles);
+  }
+  let size = vec2f(textureDimensions(light_atlas));
+  let layer = i32(round(bsp.info5.x * size.y));
+  let p = lm * size - 0.5;
+  let at = vec2i(floor(p));
+  let f = p - floor(p);
+  var row: array<vec3f, 2>;
+  for (var y = 0; y < 2; y++) {
+    var luxel: array<vec3f, 2>;
+    for (var x = 0; x < 2; x++) {
+      var e = vec3f();
+      for (var k = 0u; k < 4u; k++) {
+        let id = (styles >> (8u * k)) & 255u;
+        if (id == 255u) {
+          break;
+        }
+        if (id < 64u) {
+          e += textureLoad(light_atlas, at + vec2i(x, y + i32(k) * layer), 0).rgb * style_level(id);
+        }
+      }
+      luxel[x] = min(light_colour(e * (255.0 / 128.0)), vec3f(most));
+    }
+    row[y] = mix(luxel[0], luxel[1], f.x);
+  }
+  return mix(row[0], row[1], f.y);
+}
+
 // Options::lightmap_saturation: the light `l` toward a grey of its brightest channel, 1 as it is
 // (r_colored_lights 0: every light grey, the lightmaps' and the lights' added to them alike, as
 // bright as the software renderers showed a coloured light).
@@ -1352,6 +1409,25 @@ fn soft_span(st: vec2f, q: f32, dsq: vec2f, dq: f32, at: vec2f, k: u32, face: u3
 // 16.16 fixed point at level k.
 fn soft_knots(st: vec2f, q: f32, dsq: vec2f, dq: f32, at: vec2f, k: u32, face: u32,
               bits: u32) -> vec2i {
+  let run = soft_run(at, face, bits);
+  let scale = 65536.0 / f32(1u << k);
+  let a = f32(run.x);
+  let n = f32(run.y);
+  let q0 = q + a * dq;
+  let q1 = q + (a + n) * dq;
+  if (abs(q0) < 1e-12 || abs(q1) < 1e-12) {
+    return vec2i(floor(st * scale));
+  }
+  let s0 = vec2i(floor((st * q + a * dsq) / q0 * scale));
+  let s1 = vec2i(floor((st * q + (a + n) * dsq) / q1 * scale));
+  let step = select((s1 - s0) / max(run.y, 1), (s1 - s0) >> vec2u(bits), run.z != 0);
+  return s0 - run.x * step;
+}
+
+// The span of 1 << `bits` pixels that pixel `at` of `face` lies in: x its first knot, in pixels
+// from this one (0 or less), y the pixels from there to the next knot, z 1 for a whole span (0: the
+// run's last, whose knot is its last pixel).
+fn soft_run(at: vec2f, face: u32, bits: u32) -> vec3i {
   let span = i32(1u << bits);
   let p = vec2i(floor(at));
   let size = vec2i(textureDimensions(face_ids));
@@ -1367,21 +1443,7 @@ fn soft_knots(st: vec2f, q: f32, dsq: vec2f, dq: f32, at: vec2f, k: u32, face: u
     }
     count = end - x0;
   }
-  let scale = 65536.0 / f32(1u << k);
-  let a = f32(x0 - p.x);
-  let n = f32(select(span, count - 1, count <= span));
-  let q0 = q + a * dq;
-  let q1 = q + (a + n) * dq;
-  if (abs(q0) < 1e-12 || abs(q1) < 1e-12) {
-    return vec2i(floor(st * scale));
-  }
-  let s0 = vec2i(floor((st * q + a * dsq) / q0 * scale));
-  let s1 = vec2i(floor((st * q + (a + n) * dsq) / q1 * scale));
-  var step = (s1 - s0) >> vec2u(bits);
-  if (count <= span) {
-    step = select(vec2i(0), (s1 - s0) / max(count - 1, 1), count > 1);
-  }
-  return s0 + (p.x - x0) * step;
+  return vec3i(x0 - p.x, select(span, count - 1, count <= span), select(0, 1, count > span));
 }
 
 // THE SOFTWARE LOOK'S MIP: the level a face's texels are read from, by how many screen pixels a
@@ -1470,12 +1532,26 @@ fn sky_box_at(eye_d: vec3f) -> vec3f {
 // unit of the way, plus the sky's clock in texels (8 a second, the clock run modulo 512 s). There
 // the near layer (the texture's left half) shows, moved a whole texel more each eighth of a
 // second, where its index is not 0; the far layer (the right half) shows under it, still.
-fn soft_sky(d: vec3f) -> vec3f {
+// Like a face's texels that point is found only at knots (`soft_run`, spans of 32 pixels) and
+// stepped between them in 16.16 fixed point, and the way to a pixel is the one through its top left
+// corner, not its middle.
+fn soft_sky(d: vec3f, at: vec2f, face: u32) -> vec3f {
   let rect = bsp.sky;
   let t = bsp.info2.x;
   let sky_t = t - floor(t / 512.0) * 512.0;
-  let e = normalize(vec3f(d.x, d.z, 3.0 * d.y));  // the map's axes, its up tripled
-  let c = vec2i(floor(vec2f(sky_t * 8.0) + 378.0 * e.xy)) & vec2i(127);
+  // The way at depth 1 through this pixel's corner, and how it moves a pixel to the right.
+  let vp = frame.view_proj;
+  let across = vec3f(vp[0].x, vp[1].x, vp[2].x);
+  let up = vec3f(vp[0].y, vp[1].y, vp[2].y);
+  let right = across / dot(across, across) * (2.0 / frame.size.x);
+  let down = -up / dot(up, up) * (2.0 / frame.size.y);
+  let way = d / dot(d, vec3f(vp[0].w, vp[1].w, vp[2].w)) - 0.5 * (right + down);
+  let run = soft_run(at, face, 5u);
+  let a = f32(run.x);
+  let s0 = vec2i((vec2f(sky_t * 8.0) + sky_texel(way + a * right)) * 65536.0);
+  let s1 = vec2i((vec2f(sky_t * 8.0) + sky_texel(way + (a + f32(run.y)) * right)) * 65536.0);
+  let step = select((s1 - s0) / max(run.y, 1), (s1 - s0) >> vec2u(5u), run.z != 0);
+  let c = ((s0 - run.x * step) >> vec2u(16u)) & vec2i(127);
   let shift = i32(floor(sky_t * 8.0));
   let near = rect.xy + vec2f((c + vec2i(shift)) & vec2i(127));
   let idx = i32(round(textureLoad(palette_indices, vec2i(near), 0).r * 255.0));
@@ -1485,6 +1561,12 @@ fn soft_sky(d: vec3f) -> vec3f {
   return atlas_texel(vec2i(rect.xy + vec2f(f32(c.x + 128), f32(c.y))), 0).rgb;
 }
 
+// The sky's texel (its two layers' alike, before they scroll) seen along `d`, engine axes, any
+// length.
+fn sky_texel(d: vec3f) -> vec2f {
+  return d.xz * (378.0 / max(length(vec3f(d.x, d.z, 3.0 * d.y)), 1e-6));
+}
+
 // THE CLASSIC SKY: a far layer and a near one over it (its texel 0 clear), scrolling 8 and 16
 // texels a second over a flattened dome: a direction's texel is 378 times its level parts over its
 // length with the height counted three times, so the clouds overhead are near and those at the
@@ -1492,8 +1574,8 @@ fn soft_sky(d: vec3f) -> vec3f {
 // GL look (`bsp.gl`) and the modern one each layer is filtered bilinear in the display's values
 // (the GL look's gamma on each tap), and the near layer laid over by its filtered cover, a clear
 // texel taking the far layer's colour; the classic look's software side reads each texel sharp.
-fn classic_sky(d: vec3f) -> vec3f {
-  let uv = d.xz * (378.0 / max(length(vec3f(d.x, d.z, 3.0 * d.y)), 1e-6));
+// `uv` the direction's texel (`sky_texel`).
+fn classic_sky(uv: vec2f) -> vec3f {
   // the GL look's own clock for it, when it has one
   let t = select(bsp.info2.x, bsp.sky_turn[0].w, (u32(bsp.gl.w) & 2u) != 0u);
   let half = vec4f(bsp.sky.x + bsp.sky.z * 0.5, bsp.sky.y, bsp.sky.z * 0.5, bsp.sky.w);
@@ -2672,7 +2754,11 @@ fn fast_sky(white: f32) -> vec4f {
 // The map's own sky box when it has one, else the sky texture's two scrolling layers: both
 // linear reads of sRGB textures, so neither is decoded again.
 fn map_sky(eye_dir: vec3f, white: f32) -> vec4f {
-  return vec4f(mix(classic_sky(eye_dir), sky_box_at(eye_dir), bsp.sky_box.x) * white, 1);
+  return map_sky_at(sky_texel(eye_dir), eye_dir, white);
+}
+// The same with the two layers' texel at hand.
+fn map_sky_at(uv: vec2f, eye_dir: vec3f, white: f32) -> vec4f {
+  return vec4f(mix(classic_sky(uv), sky_box_at(eye_dir), bsp.sky_box.x) * white, 1);
 }
 
 // The face's own normal, toward the eye.
@@ -3588,7 +3674,9 @@ fn shade_gl(in: Frag) -> FsOut {
     if (bsp.fast_sky.w > 0.5) {
       out.colour = fast_sky(white);
     } else {
-      out.colour = map_sky(k.eye_dir, white);
+      // on the look's grid, the texel its face's corners show, straight between them
+      let uv = select(sky_texel(k.eye_dir), in.ripple, (u32(bsp.gl.w) & 8u) != 0u);
+      out.colour = map_sky_at(uv, k.eye_dir, white);
     }
     return out;
   }
@@ -3614,12 +3702,18 @@ fn shade_gl(in: Frag) -> FsOut {
     out.colour = vec4f(albedo * white, 1.0);
     return out;
   }
-  let own = lightmap(in.lm, in.styles);
+  let lift = bsp.classic.y * (255.0 / 128.0);
+  var own: vec3f;
+  if (bsp.gl.z > 0.0) {
+    own = capped_lightmap(in.lm, in.styles, bsp.gl.z / max(bsp.classic.x * bsp.gl.y, 1e-6) - lift);
+  } else {
+    own = lightmap(in.lm, in.styles);
+  }
   var lit = light_colour(own + dynamic_light(in.world, flat_normal(k.dpx, k.dpy, -k.eye_dir), own));
   // The classic games' own light: the painted colour times the light, in the display's
   // values (their renderers multiplied the encoded colours), clipped per channel at white;
   // the post pass shows it as worked out (post.hpp's PostSettings::display).
-  lit = (lit + vec3f(bsp.classic.y * (255.0 / 128.0))) * bsp.classic.x;
+  lit = (lit + vec3f(lift)) * bsp.classic.x;
   // the look's rules: the luxels' gain and their cap, and no texel lighting itself
   lit *= bsp.gl.y;
   if (bsp.gl.z > 0.0) {
@@ -3685,7 +3779,7 @@ fn shade_soft(in: Frag) -> FsOut {
     if (bsp.fast_sky.w > 0.5) {
       out.colour = fast_sky(white);
     } else if (bsp.sky_box.x < 0.5) {
-      out.colour = vec4f(soft_sky(k.eye_dir) * white, 1);
+      out.colour = vec4f(soft_sky(k.eye_dir, in.clip.xy, in.face >> 2u) * white, 1);
     } else {
       out.colour = map_sky(k.eye_dir, white);
     }

@@ -22,6 +22,9 @@ Pixels within 4 and within 16 levels of 256 of the original's, averaged over the
 | Return to Castle Wolfenstein | 8 of the campaign's, 4 of the matches' | 96 | 99.4% | 99.7% | crypt1-3, castle-7 (no fault of ours, M77fe); escape1-2, escape1-8 (cloud ripple, M77dd) |
 | Quake III Arena | none | 0 | | | no packs at hand: M77fd |
 
+Quake's rows were scored before M77ez and M77fb; after them `vid_ref gl` holds 99.6% within 4 levels and
+99.7% within 16, `vid_ref soft` 99.0% and 99.6%.
+
 Quake is the shareware episode and Quake II the free demo, the packs that were at hand.
 
 Not faults of ours: e1m6-5 (82.1%, a trap's shot in flight lights the wall), the lava balls' glow in

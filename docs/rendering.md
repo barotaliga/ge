@@ -946,6 +946,9 @@ classic effects and pickups this way (M18i). The pass is generic. A game hands i
   fades with distance, because the air adds nothing to light that is itself added.
 - **Sharp or smooth**, per draw. Smooth is bilinear over premultiplied texels, so a cutout's
   edge never darkens.
+- **On top and out of the haze**, per draw. An `on_top` sprite (blended only) does not ask the
+  depth: it lies whole over what stands before it too, and is drawn after the others. One that is
+  not `hazed` is drawn as if there were no air between. Lamp glows use both.
 - The pass runs after the sky and the clouds, where the particles are drawn: the blended
   sprites lie over whatever is behind them, the sky included. At most `kMaxSprites` (4096) are
   drawn a frame. The sort allocates nothing.
@@ -962,6 +965,38 @@ ring just inside the rim, drawn `over`. Shooter's Edge draws them for the pack's
 bubble sprites under `r_flares` and `r_bubbles` (classic-enhance's replacement table names them),
 one ball a bubble, and of the bubbles the game blows only `r_bubbles_share` (0.3) is drawn in
 either look: a map's air vents blow one a second each, ten in a column at once.
+
+## Lamp glows
+
+A **lamp glow** (`engine/render/glows.hpp`) is the soft light an eye makes of a lamp it looks at. It
+lights nothing (`render/lights.hpp` does that) and is laid whole over the picture, so no edge ever
+cuts it: it is there, or on its way in or out. A game hands in the lamps near the eye, a line test
+of its own world, the boxes of its bodies and its numbers (`GlowLaw`), once a frame; `glow_sprites`
+gives back sprites.
+
+- **Size** (`glow_share`): a share of the picture's width, `steady * size + shrink_m / depth`. The
+  first part keeps a far lamp's glow visible, the second lets a near one swell. A scope enlarges
+  the lamp and not its glow, as a glow is the eye's.
+- **What hides it**: one line from the eye to the lamp, against the world (`GlowSight::clear`) and
+  then each body's box. Past the reach, or outside the cone (the view's corner and a little more),
+  a lamp is hidden with no line drawn.
+- **The fade** is straight in time and goes on from the strength reached when the sight changes, so
+  a lamp behind a moving crowd shimmers without a jump. A set's first frame and a camera cut show
+  every lamp as it is. `sudden` takes a game's list as it is: a lamp switched on or off changes at
+  once instead of fading.
+- **The budget** is lines a frame (32), not glows: the lamps that waited longest go first, then the
+  nearest, and one that waits keeps its last answer. A thousand lamps in view cost 32 lines a frame
+  and each is asked again within 32 frames.
+- **A lamp that shines one way** (`beam_rad`) glares at an eye in its beam and shrinks to nothing at
+  the beam's edge.
+
+Considered and not taken: reading the depth buffer at the lamp instead of drawing a line. It costs
+the CPU nothing, but it needs a readback (a frame or more late, so a lamp met round a corner glows
+late) and it sees the held weapon, smoke cards and glass as walls.
+
+`tests/render_glows_test.cpp` holds the laws; the `gpu-glows` lab draws a night street with its
+lamps seen, behind a wall, behind a figure, faded as it walks past, through a scope and from a
+searchlight.
 
 ## Terrain
 
@@ -1483,8 +1518,10 @@ out at the pixel, every frame, from the lamps as they are now.
   goes through the live bounce, so it names no lamp, takes no guest's place and costs the bounce.
 - **The bounce is live.** Each tile corner keeps links to the tiles it sees, worked out once. A
   lamp's change or a passing rocket is sent round over them on the GPU, once in two frames: the
-  tiles send in one, the corners gather in the next (`relight_bounce.wgsl`). Only the difference from the still light travels, so a room at rest
-  costs nothing.
+  tiles send in one, the corners gather in the next (`relight_bounce.wgsl`). Past 150 frames a
+  second the halves keep to the clock (`kBounceEvery`), not to the frames: a room at 210 frames a
+  second is sent round 53 times a second, not 105. Only the difference from the still light
+  travels, so a room at rest costs nothing.
 - **Guests** are lamps that move: up to 15 a frame, four a tile. Each tile in reach traces its own
   view of them through the world's tree (`relight_guests.wgsl`, `render/trace.hpp`), so a blast
   throws the pillar's shadow and its colour comes back off the far wall. A view is kept until its
@@ -1499,7 +1536,10 @@ out at the pixel, every frame, from the lamps as they are now.
   asked for every frame: on the move it looks at a quarter of the room each time and at the still
   lamps every fourth, at rest only at the guests. Each figure and lamp that
   matter to each other get a 256² depth tile, softened by the distance from what blocks, and the
-  tile takes away that lamp's light alone: on the floor, on the wall, on the figure itself. A figure
+  tile takes away that lamp's light alone: on the floor, on the wall, on the figure itself. A lamp
+  keeps which of them stand which way from it (`render/relight_ways.hpp`: the sphere folded onto
+  16 × 16 cells, a bit a figure, worked out on the CPU each frame), so a lit pixel reads one word
+  and asks the figures that way alone: in most of a room none. A figure
   with a material (`MorphSkin::has_material`) gleams from each of those lamps by its roughness and metal.
 - **The mood** (`Spec::mood`). 0, the default, is the lamps' own light. 1 holds the field to a
   lightmap the map came with: as bright as it was over a metre or two, with the edges, the colour

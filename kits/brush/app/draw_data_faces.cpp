@@ -248,8 +248,9 @@ void lay_vertices(Loading& L) {
     const uint32_t base = uint32_t(s.vertices.size());
     double box[4] = {1e30, 1e30, -1e30, -1e30}, level = 0;
     bool up = true;
-    // The face's corners and triangles: the map's own, or a liquid's cut on the grid the 3D-card
-    // look ripples it by (TextureSource::warp_grid; a cut's corner made of the face's first).
+    // The face's corners and triangles: the map's own, or a liquid's or a sky's cut on the grid the
+    // 3D-card look places its texels by (TextureSource::warp_grid; a cut's corner made of the
+    // face's first).
     std::vector<Vertex> corners(m.vertices.begin() + lo, m.vertices.begin() + hi + 1);
     std::vector<uint32_t> fan(m.indices.begin() + sf.first,
                               m.indices.begin() + sf.first + sf.count);
@@ -276,7 +277,9 @@ void lay_vertices(Loading& L) {
       corners = std::move(apart);
     }
     bool cut = false;
-    if (source.warp_grid > 0 && sf.kind == SurfaceKind::liquid && kind != kHidden) {
+    const bool clouds =
+        sf.kind == SurfaceKind::sky && (m.family == Family::v29 || m.family == Family::bsp2);
+    if (source.warp_grid > 0 && (sf.kind == SurfaceKind::liquid || clouds) && kind != kHidden) {
       std::vector<WarpPoint> outline(corners.size()), points;
       for (size_t i = 0; i < corners.size(); ++i) {
         std::copy_n(corners[i].pos, 3, outline[i].pos);

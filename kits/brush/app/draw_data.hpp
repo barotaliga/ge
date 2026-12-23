@@ -298,7 +298,11 @@ struct Scene {
   // (`TextureSource::box_gamma`): the row of mip 0 that copy starts at, half the atlas's height;
   // 0 with none. A texture's place there is its rectangle moved down by this.
   uint32_t box_row = 0;
-  // A liquid's faces are cut on the 3D-card renderers' ripple grid (TextureSource::warp_grid).
+  // That copy's textures are stretched to powers of two (`TextureSource::box_stretch`): a place
+  // there is as large as its rectangle's sides each rounded up to one.
+  bool box_stretched = false;
+  // The liquids' and the sky's faces are cut on the 3D-card renderers' grid
+  // (TextureSource::warp_grid).
   bool warp_grid = false;
   float warp_reach = 8;  // that ripple's most, texels (TextureSource::warp_reach)
   // THE RELIEF (TextureSource::surface): the textures' surfaces in the same places and mips as
@@ -443,10 +447,15 @@ struct TextureSource {
   // step), and each mip the mean of the four texels above it, a byte at a time, rounded down:
   // never the map's own mips, which are sharper.
   double box_gamma = 0;
+  // Those cards held no texture whose sides are not powers of two: with this one is stretched
+  // before its mips are made, each side to the next power of two up, a texel there the nearest of
+  // the painted ones (across from the texel's middle, down from its top edge).
+  bool box_stretch = false;
   // THE 3D-CARD RENDERERS' RIPPLE GRID (0: none), map units: a liquid's face is cut on it
   // (warp_grid.hpp) so the GL look can ripple the liquid at the pieces' corners alone, as those
-  // renderers did; `warp_centre`: each piece fanned from a point at its middle. Every other look
-  // draws the same face from more triangles.
+  // renderers did; `warp_centre`: each piece fanned from a point at its middle. A 29 or BSP2 map's
+  // sky is cut the same way, for its clouds were placed at the pieces' corners too. Every other
+  // look draws the same face from more triangles.
   double warp_grid = 0;
   bool warp_centre = false;
   double warp_reach = 8;  // the ripple's most, texels

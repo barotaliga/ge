@@ -1,18 +1,23 @@
-Status: open
+Status: done
 Milestone: **Return to Castle Wolfenstein's flamethrower on the shared stream**: its fire flown by the shooter module's law with its own numbers handed in
 Exit: `games/shooters_edge/rtcw/` holds the fire's numbers and what a touch does, and no flight of its own; `rtcw-weapons` and the weapon's tests read what they read before, or the change is explained here
 Labs: `rtcw-weapons`, `flame-stream`
 
-For a session on the GPL-3.0-or-later side. `genres/shooter/flame_stream.hpp` and
-`flame_reach.hpp` (M77ej) hold the stream; `tests/shooter_flame_stream_test.cpp` already flies both
-measured sets of the campaign's fire within 5 units of their tables, so its two `FlameLaw`s there
-are where to start.
+**Built (2026-12-23).** `rtcw/defs/rtcw_fire.cpp` is the numbers: a `FlameLaw` for the campaign and
+one for a match (the two measured sets `tests/shooter_flame_stream_test.cpp` flies), the pilot flame's
+law, and whether water puts it out. `RtcwFire` is the shared `FlameStream` with them;
+`rtcw_fire_step` feeds the open nozzles and passes a nozzle over whose mouth is in a wall.
+`rtcw/client/rtcw_flames.cpp` draws the stream's jets and flames, and `rtcw/server/rtcw_game_fires.cpp`
+reads whom it touches through `flame_reach.hpp`. The zombies' breath and the fires a level burns with
+are no stream and stay as they were.
 
-**What differs from the game's own, by design.** The drag is worked out smoothly over a step, not in
-lumps; every flame is swept every step; births are even at any frame rate; a nozzle let go is known
-by a step that does not feed it. The idle flame at the nozzle is a nozzle with a law of its own
-(`rise`).
+**The match server's own fire is on it too.** Its coarser puffs (`rtcw_match_flames.cpp`) fly by
+`fly_flame` under a law that slows and swells them as the server's frame did: 1200 units a second at the
+nozzle, 2400 a second lost from the first frame on, 200 a second wider. Whom a puff finds and what the
+burning costs are the module's, as before.
 
-**What it does not cover.** The multiplayer match's server has a second, coarser fire of its own,
-puffs that lose speed and grow by the server's frame. Either it gets a law whose drag and swell give
-the same reach and width by the same time, or it stays in the game's module.
+**What changed.** A flame's turn on the screen comes from when it was lit, not from a die thrown for
+each, so a flame drawn is not the same picture as before; the fire's place, reach and width are.
+`rtcw-weapons` reads the same line for line (its digest too), and every check of the fire's tests is the
+one it was. By the shared law's design the drag is worked out smoothly over a step, every flame is swept
+every step, and births are even at any frame rate.

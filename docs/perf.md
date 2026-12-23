@@ -1132,6 +1132,19 @@ machine, 1280x720, `r_quality 5`, two rounds of each build in turn:
 
 Three stills of e1m1's pools are the same to the bit.
 
+The things round the pools are measured each frame on the CPU: a figure within 3 m of a surface has its
+box and its pieces taken off its posed points (`client/figure_boxes.cpp`), for the water's rings and the
+slime. In demo2 that is ten figures a frame, eight of them barrels, items and corpses that had not moved.
+What stands as it stood a frame ago now keeps its box; the rest is posed a point once, not once a
+triangle's corner, and what is upright is measured in one pass fewer. `se-timedemo --demo=demo2
+--stride=1 --cvars="r_quality 5"` on the container, medians over 610 frames, the pictures the same bytes
+and every one of 1,549 boxes the same bits:
+
+| Zone | Before | After |
+| --- | --- | --- |
+| `world.extras` | 0.166 ms | 0.073 ms |
+| the figures' boxes in it | 0.102 ms | about 0.022 ms |
+
 ## The living crust
 
 Lava's surface before and after its rafts, on the Apple M3 Max at 2560x1440, `r_quality 10`, over the
@@ -1195,3 +1208,30 @@ In the games, on the Apple M3 Max at 2560x1440, the modern look, frames a second
 
 Of the figures' share, 4 to 40 % came from the engine's own work, the rest from every figure keeping a
 `BodyMemory` and being asked every frame.
+
+Then the walls. Parts of `relight_surface` left out one at a time, the same Mac, Quake II demo1, the
+whole at 213 frames a second:
+
+| Left out | Frames a second | `bsp` |
+| --- | --- | --- |
+| nothing | 213 | 1.66 ms |
+| the figures' shadows on the walls | 252 | 1.24 ms |
+| the lamps' highlights | 225 | 1.57 ms |
+| the live bounce's read | 217 | 1.62 ms |
+| the moving lamps | 218 | 1.60 ms |
+| every still lamp, its shadows with it | 275 | 0.98 ms |
+
+Eight figures in a room, counted: 73 % of the pixels asked three figures or more for a shadow, 24 %
+stood in the cone of one, 9 % found something before the lamp. So a lamp now says which figures stand
+which way (`render/relight_ways.hpp`), and a pixel asks those. The picture is the same but for a step
+of 255 here and there. The same Mac, two rounds each, new light and old:
+
+| Demo | `r_living 0` | `r_living 1` before | `r_living 1` after | slowest 1 %, `r_living 0` | after |
+| --- | --- | --- | --- | --- | --- |
+| Quake demo1 | 208 | 223 | 231 | 110 | 122 |
+| Quake II demo1 | 218 | 214 | 228 | 88 | 93 |
+| Quake II demo2 | 193 | 207 | 224 | 121 | 142 |
+| Quake III Arena four | 210, rebaked lightmaps | 243 | 249 | 121 | 131 |
+
+The bounce by the clock (`kBounceEvery`) saves nothing in a demo timed on its own clock, whose frames
+are far apart; a game played past 150 frames a second gets it.
