@@ -387,6 +387,10 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   // The way in as the game's own connecting screen shows it (client/join_shown.hpp), set by a
   // game's join that draws one; false (or unset): nothing to show, the console tells the join.
   std::function<bool(client::JoinShown&)> join_shown;
+  // The file coming while the console tells the join, since when and with what already here
+  // (`remote_console_foot` keeps it), for the words drawn over it (client/download_box.hpp).
+  std::optional<client::JoinShown> coming;
+  int64_t coming_since_us = 0;
   // Quake II's `net_clientport`: the port `own` is bound to (-1 any free one), opened again on
   // another the frame the setting moves; `port_note` says a port that would not open (the join
   // prints it), the socket then on any free port.
@@ -400,6 +404,10 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
 // channel or over the web ("" none): every game's join says it alike.
 std::string remote_coming(const std::string& name, int percent, double& progress);
 std::string remote_coming_by_web(const ge::classic::content::WebDownloads& h, double& progress);
+// The same for a module's `remote_fetching`: a file coming over the web, and a file's size worked
+// out from the share a server tells with each block (-1 before its first percent).
+void remote_fetching_web(const ge::classic::content::WebProgress& p, client::JoinShown& shown);
+int64_t remote_size_by_share(int64_t got, int percent);
 
 // Watches the broadcast at `address` ("host:port": a stream port, our TV node's or a relay's;
 // qw_watch.hpp) as `name`: drawn as a joined game is, its frames as they come, no hands.

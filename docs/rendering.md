@@ -1528,6 +1528,48 @@ as the shader does, for the tests. A world's shader takes group 3 (`kRelightGrou
 `RelightPlace` from its vertices (`relight_sheet` gives a face's) and calls `relight_surface`; the
 `gpu-relight` lab's `gpu_relight_world.wgsl` is the smallest such shader.
 
+**In the classic games** (`r_living 1`, the modern look; `r_quality 0` never draws it).
+
+| Part | Where |
+| --- | --- |
+| The map as a light world, its lamps by family, the field and its key | `kits/brush/map_scene.hpp`, `living_lamps.hpp`, `living.hpp` |
+| The walls: `vs_living` and `fs_living`, the lamps' levels, doors and lifts lit as figures | `kits/brush/app/bsp_living.hpp` |
+| The field worked out beside the load, kept in the player's cache folder under `living/` | `games/shooters_edge/client/world_living.hpp` |
+| Figures, the held weapon, the moment's lights as guests | `games/shooters_edge/client/figures_living.hpp` |
+
+- **Which lamps.** Quake's light entities stand at the source a player sees. Quake II's lamp panels and
+  Quake III Arena's lighting materials are lamps too: faces of one texture close together make one lamp
+  as wide as they are, a long strip a row of them, since a tile names few lamps and one split in
+  thirty would crowd out the rest. Their faces then glow no more for the solver.
+- **How strong, and which colour** (`living_lamps.cpp`). As the map's own compile had it. A Quake II
+  face gives its own light value times 0.4 times its area in its picture's mean colour, and a face
+  of a lit sky that gives none is a dark wall. A colour the map names was multiplied as it is shown,
+  so its hue is decoded before it is light. A bulb with no colour beside a lamp's panel takes the
+  panel's. A Quake III Arena sky with no light picture has its sun's colour.
+- **Carried off** (a teleporter, a new life): a figure or a held weapon more than 3 m from where it
+  was a frame ago takes the new place's lamps at once; one that walks fades from lamp to lamp.
+- **The view asks for less.** With one view in the frame, the moving lights ask fewer rays of the
+  walls out of it (`prepare_relight`'s `seen`); a teleporter's view is a second one, so all are asked.
+- **A game's own lights** (a Quake III Arena gun's flash, its rockets, a quad's glow) are told as a
+  share of what the wall holds; as guests they are light of their own, that share of an ordinarily lit
+  wall (`guest_of`).
+- **A game's light becomes light** (`guest_of`). Its colour was told in the display's values and
+  multiplied there, so as light it is deeper than told; a pure one is eased at the same luminance (no
+  flame is without blue, and an even yellow turned a violet wall olive); Quake II's are also raised
+  to look as bright as their brightest channel, as its renderer showed them.
+- **Curved walls** have a sheet a triangle, which a shared vertex cannot say, so they are drawn after
+  the flat ones from vertices of their own.
+- **What it replaces.** While it lights the map the lightmaps, the rebake, the figures' own shadow
+  pass, the lamps' shadow maps and the ambient occlusion are not run. Liquids and what shines by itself
+  keep their light.
+- **Until it is ready** the painted light shows; a map seen before is read from the cache.
+- **What suits a family** (`living_look`). A version 29 map's lights say how bright they are: the
+  lamps alone decide (`r_living_mood` 0) at `r_living_bright` 2. In 38 and 46 maps they learn it from
+  the painted light (`Spec::learn` 0.03), with a mood of 1, at 3 in 38 maps and at 2.6 in 46
+  maps. More light alone burns out the lit walls before it reaches the corners, so there the eye
+  opens too (`r_living_dark` 2 and 0.7). All three settings are -1, "what suits",
+  until the player types a number.
+
 ### Ray tracing (`render/trace.hpp`, M104)
 
 The modern look can answer light by rays (`r_raytrace`, M104). The world's still triangles are

@@ -43,11 +43,11 @@ FrameThings frame_things(const DemoState& s) {
 extern const ClientModule q3_client_module;
 const ClientModule q3_client_module{
     .id = "q3",
-    .demo_unwrap = &q3_demo_unwrap,
+    .demo_unwrap = &Q3DemoEyes::unwrap,
     .demo_begin = &demo_begin,
     .demo_next = &next_q3,
-    .demo_follow = &q3_demo_follow,
-    .live_eye = &q3_live_eye_open,
+    .demo_follow = &Q3DemoEyes::follow,
+    .live_eye = &Q3DemoEyes::live_eye,
     .effects_frame = &q3_effects_frame,
     .adapter = &q3_adapter,
     .frame_things = &frame_things,

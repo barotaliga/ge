@@ -415,8 +415,15 @@ struct Listen {
   // The easy jump (shooter/speedjump_assist.hpp): the aid strafing for him while his slot asks
   // (`cl_speedjump 1`), at the server's pm_speedjump; `speedjump_view` of its swing is drawn.
   sh::SpeedJumpAid jump_aid;
-  float speedjump_view = 0.5f;      // cl_speedjump_view
-  bool forced = false;              // the server turned the view in the last frame
+  float speedjump_view = 0.5f;  // cl_speedjump_view
+  bool forced = false;          // the server turned the view in the last frame
+  // The saves just written that wait for the picture of their moment, each with the map it was
+  // made on (save_shot.hpp); the window takes them with the next frame it draws of that map.
+  struct SaveDue {
+    std::string save, map;
+    double wait_s = 0;  // of play before the frame taken: an autosave's lets the arrival fade
+  };
+  std::vector<SaveDue> saves_due;
   bool load_menu_asked = false;     // the rules asked his client for the load menu (a death)
   uint8_t taps = 0;                 // buttons down in wall frames that ran no server frame
   int impulse = 0;                  // waiting for a frame

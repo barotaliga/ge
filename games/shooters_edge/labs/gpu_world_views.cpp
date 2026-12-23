@@ -60,6 +60,8 @@ std::vector<View> views_of(gl::Lab& lab, const std::string& folder, const std::s
     View v;
     v.id = file.stem().string();
     v.map = json.count("state.map") != 0 ? json["state.map"].text : std::string();
+    // The first game's program names the map by its file, maps/<name>.bsp.
+    if (fs::path(v.map).extension() == ".bsp") v.map = fs::path(v.map).stem().string();
     if (v.map.empty() || (!only_map.empty() && v.map != only_map)) continue;
     for (int k = 0; k < 3; ++k) {
       v.eye.eye[k] = float(number("state.eye." + std::to_string(k), 0));
@@ -69,6 +71,7 @@ std::vector<View> views_of(gl::Lab& lab, const std::string& folder, const std::s
     }
     v.eye_height = float(number("state.viewheight", standing_eye));
     v.dead = number("state.health", 100) <= 0;
+    v.program_clock = number("state.realtime", -1);
     v.eye.pitch = float(number("state.angles.0", 0));
     v.eye.yaw = float(number("state.angles.1", 0));
     v.eye.roll = float(number("state.angles.2", 0));

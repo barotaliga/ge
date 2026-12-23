@@ -193,6 +193,10 @@ bool parse_forced_colours(std::string_view top, std::string_view bottom, int* ou
 // under the open day.
 constexpr double kDayWhite = 0.78;
 
+// The living light's share of the frame's white (Options::living_bright) at r_living_bright 1: its
+// 1 is the painted light's 1, which the frame shows at kDayWhite.
+constexpr double kLivingWhite = 1 / kDayWhite;
+
 // r_fastsky's colour (0..255).
 constexpr double kFastSky[3] = {70, 90, 120};
 
@@ -296,6 +300,11 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
                                              : 0;
     base.raytrace_rays = std::clamp(int(picture.raytrace_rays), 1, 8);
     base.raytrace_half = picture.raytrace_half > 0.5;
+    // r_living: the lamps' own light, shown against the frame's white as brightly as the painted
+    // light is. Rays keep the light they were made for.
+    base.living = picture.living > 0.5 && base.raytrace == 0;
+    // How bright is the map's to say, or r_living_bright's (client/world_living.hpp).
+    base.living_bright = kLivingWhite * light_scale(picture);
   }
   return base;
 }

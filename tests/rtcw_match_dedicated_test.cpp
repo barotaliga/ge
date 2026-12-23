@@ -157,7 +157,7 @@ TEST(bots_are_asked_for_by_name_and_removed) {
   CHECK(m.type("status"));
   CHECK_MSG(m.told("Fritz") && m.told("Joe") && m.told("bot"), m.said);
   CHECK(m.type("kick Hans"));
-  CHECK_MSG(m.told("Nobody here is named Hans."), m.said);
+  CHECK_MSG(m.told("No player here is named Hans."), m.said);
   CHECK(m.type("kick fritz"));
   m.run(0.2);
   CHECK(m.on_side(sv::kRtcwTeamAxis) == 0);
@@ -305,6 +305,7 @@ using Mail = std::vector<uint8_t>;
 // A match on a socket of its own, and one player knocking from another machine.
 struct Door {
   std::deque<Mail> to_server, to_client;
+  std::string apart;  // the server's answers outside a connection
   gn::Address here = gn::ipv4(10, 0, 0, 1, 27960), from_away = gn::ipv4(10, 0, 0, 2, 27961);
   gn::Transport port;
   gs::Server server;
@@ -341,13 +342,26 @@ struct Door {
     });
     g3::client_connect(player, here, static_cast<int32_t>(server.now_us / 1000));
   }
+  // A line from the player's machine outside any connection: a browser's, a remote console's.
+  void ask(std::string_view line) {
+    apart.clear();
+    Mail mail(4, 0xff);
+    mail.insert(mail.end(), line.begin(), line.end());
+    to_server.push_back(std::move(mail));
+    run(0.2);
+  }
   void run(double seconds) {
     const int64_t until = server.now_us + static_cast<int64_t>(seconds * 1e6);
     while (server.now_us < until) {
       gs::server_frame(server);
       const auto now = static_cast<int32_t>(server.now_us / 1000);
-      for (; !to_client.empty(); to_client.pop_front())
-        g3::client_receive(player, here, to_client.front(), now);
+      for (; !to_client.empty(); to_client.pop_front()) {
+        const Mail& mail = to_client.front();
+        if (mail.size() > 4 &&
+            std::all_of(mail.begin(), mail.begin() + 4, [](uint8_t b) { return b == 0xff; }))
+          apart.append(mail.begin() + 4, mail.end());
+        g3::client_receive(player, here, mail, now);
+      }
       for (const g3::ClientEvent& e : player.events) heard += e.text + "\n";
       player.events.clear();
       g3::client_frame(player, now);
@@ -387,7 +401,7 @@ TEST(a_player_from_another_machine_gives_the_password_and_takes_a_bot_s_place) {
   CHECK(cn::rtcw_server_game().seated(d.server.state) == 2);
   CHECK(cn::rtcw_server_game().console(d.server.state, "say mind the gap"));
   d.run(0.5);
-  CHECK_MSG(d.heard.find("chat \"server: mind the gap\"") != std::string::npos, d.heard);
+  CHECK_MSG(d.heard.find("chat \"console: mind the gap\n\"") != std::string::npos, d.heard);
 }
 
 TEST(a_player_from_a_banned_address_is_not_let_in) {
@@ -408,6 +422,59 @@ TEST(a_player_from_a_banned_address_is_not_let_in) {
   d.run(4);
   CHECK(d.people() == 1);
   CHECK(d.player.stream.game.strings[4] == "Mind the gap");
+}
+
+TEST(the_owner_answers_from_afar_and_a_browser_hears_the_program) {
+  Door d;
+  gs::ServerConfig c = on(write_maps("ge_rtcw_match_owner_afar"));
+  c.offline = false;
+  c.rcon_password = "tulip";
+  if (!d.open(c)) return;
+  struct Asked {
+    const char* line;
+    const char* answer;
+    bool holds;  // whether the answer has it
+  };
+  for (const Asked& a :
+       {Asked{"getinfo xyz", "\\gamename\\wolfmp", true},
+        Asked{"rcon rose sv_timeout", "240", false}, Asked{"rcon tulip sv_timeout", "240", true}}) {
+    d.ask(a.line);
+    CHECK_MSG(!d.apart.empty() && (d.apart.find(a.answer) != std::string::npos) == a.holds,
+              d.apart);
+    d.run(1);
+  }
+  d.ask("rcon tulip addbot Fritz axis");
+  CHECK(cn::rtcw_server_game().seated(d.server.state) == 1);
+}
+
+// A player in the match, the text the server sent them before that forgotten.
+bool ann_plays(Door& d, const char* folder) {
+  gs::ServerConfig c = on(write_maps(folder));
+  c.offline = false;
+  c.rcon_password = "tulip";
+  if (!d.open(c)) return false;
+  d.knock("\\name\\Ann\\rate\\25000\\snaps\\20");
+  d.run(3);
+  d.heard.clear();
+  return d.people() == 1;
+}
+
+TEST(one_put_out_from_afar_is_told_so_in_the_game_s_words) {
+  Door d;
+  CHECK(ann_plays(d, "ge_rtcw_match_put_out"));
+  d.ask("rcon tulip kick ann");
+  CHECK(d.people() == 0);
+  CHECK_MSG(d.heard.find("[lof]Ann^7 [lon]player kicked") != std::string::npos, d.heard);
+}
+
+TEST(talk_waits_its_turn_and_a_side_is_picked_however_fast_it_comes) {
+  Door d;
+  CHECK(ann_plays(d, "ge_rtcw_match_pace"));
+  for (const char* typed : {"say first", "say second", "team red 0 0 0 0 0"})
+    g3::client_command(d.player, typed);
+  d.run(1);
+  const auto told = [&d](const char* text) { return d.heard.find(text) != std::string::npos; };
+  CHECK_MSG(told("first") && !told("second") && told("joined the Axis team"), d.heard);
 }
 
 TEST(the_warmup_over_the_match_is_fought_with_its_clock_told) {

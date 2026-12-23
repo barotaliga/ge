@@ -58,6 +58,11 @@ enum class RtcwHint : uint8_t {
   kUnknown,
   kBuild,
   kBadUser,  // a use area that names nothing
+  // A match's alone (defs/rtcw_mp_hints.hpp).
+  kDisarm,
+  kRevive,
+  kDynamite,
+  kDynamiteOnly,  // it breaks, but by nothing else
 };
 
 // The hint a map's word names (any case); none for a word that is no hint's.

@@ -8,6 +8,7 @@
 #include "brush/app/bsp_draw.hpp"
 
 #include "brush/app/bsp_draw_internal.hpp"
+#include "brush/app/bsp_living.hpp"
 
 namespace ge::brush::app {
 
@@ -229,8 +230,10 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
   // THE FIGURES' SHADOWS IN THEIR OWN PASS (BspDraw::figure_at): the modern look with the
   // figures' shadows over the lightmaps, in the frame's own view.
   const bool modern = world_look(d) == WorldLook::modern;
+  // The living light's solid faces (bsp_living.hpp) need none of it.
+  const bool living = modern && living_now(d, d.options);
   const bool own_ready =
-      !equal && modern && d.figure_group && d.p_figures != gpu::PipelineSet::kNone;
+      !equal && !living && modern && d.figure_group && d.p_figures != gpu::PipelineSet::kNone;
   const bool figures = own_ready && d.staged.detail[3] > 0.5f;
   // R_RAYTRACE'S SHADOWS AT HALF RESOLUTION (BspDraw::rays): over the same points, before the
   // faces.
@@ -295,7 +298,14 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
       pass.SetPipeline(pipelines.render(d.p_depth));
       draw_faces(pass, kDrawn);
     }
-    if (culled && world_classed(d)) {
+    if (living) {
+      if (drawn_here(d.options, kSolid) && !see_through(d.options, kSolid)) {
+        draw_living_faces(d, pipelines, pass, culled);
+        ++rec.current().draws;
+      }
+      pass.SetPipeline(pipelines.render(d.p_others));
+      draw_faces(pass, std::span(kDrawn).subspan(1));
+    } else if (culled && world_classed(d)) {
       // The solid faces a class at a time, the others (none lit by the moment's lights or the sky)
       // by the plain one's shader.
       if (d.range[kSolid][1] > 0 && drawn_here(d.options, kSolid) &&

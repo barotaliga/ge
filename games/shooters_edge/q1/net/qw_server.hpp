@@ -82,9 +82,9 @@
 #include "server/skew.hpp"
 #include "server/status.hpp"
 #include "server/web_files.hpp"
+#include "shooter/antilag.hpp"
 #include "shooters_edge/classic/protocol/challenges.hpp"
 #include "shooters_edge/classic/protocol/lag_turn.hpp"
-#include "shooters_edge/net/antilag.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/voice_route.hpp"
@@ -245,9 +245,10 @@ struct ServerConfig {
   int antilag = 0;                   // sv_antilag: 0 off, 1 the marked traces, 2 every line
   bool antilag_exact = false;        // sv_antilag_exact: rewind to the frame seen, with no lead
   bool antilag_projectiles = false;  // sv_antilag_projectiles: with 2, missiles in flight too
-  bool team_info = false;  // sv_teaminfo: players are told of their teammates (qw_frame.cpp)
-  int antilag_max_ms = 0;  // sv_antilag_max: no further back than this; 0 the history
-  bool voice = false;      // offer the voice bit and relay voice
+  bool team_info = false;      // sv_teaminfo: players are told of their teammates (qw_frame.cpp)
+  bool antilag_cover = false;  // sv_antilag_cover: nobody is hit behind the cover he has reached
+  int antilag_max_ms = 0;      // sv_antilag_max: no further back than this; 0 the history
+  bool voice = false;          // offer the voice bit and relay voice
   // sv_protocol hybrid or native: the socket runs the engine's node (net/tunnel.hpp), and the
   // challenge answers our client's `getchallenge native` with the ge family's native bit; our
   // clients then join through the node, everyone else as before on the same port (hybrid).
@@ -474,9 +475,8 @@ struct QwServer {
   std::vector<sh::Packet> packets;
   std::vector<std::string> log;  // connects, rejects and drops, in order (the lab, the tests)
   ServerCounts counts;
-  AntilagHistory antilag;
-  sh::Vec3f lag_saved[sh::kMaxClients];  // a lagged trace's moved players' own origins
-  bool lag_moved[sh::kMaxClients] = {};
+  sh::AntilagHistory antilag;
+  sh::AntilagMoved lag_moved;  // whom a lagged trace moved, and where each one is
   int64_t lag_rewinds = 0;
   MultiviewRecorder* mvd = nullptr;         // a multiview recording running (qw_record.hpp)
   std::vector<MultiviewRecorder*> streams;  // the relays' live streams (qw_qtv.hpp)

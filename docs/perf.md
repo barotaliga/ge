@@ -1115,9 +1115,44 @@ that a slime pool fills, the median frame and the liquid's own GPU time in it, m
 | The pool from its walk | 5.69, 5.67 | 3.99, 4.00 (-30%) | 2.95, 2.94 | 1.51, 1.50 |
 | The same pool, turned round | 5.96, 5.94 | 5.29, 5.11 (-13%) | 3.28, 3.30 | 2.66, 2.65 |
 
-That GPU is faster with the acid where the software one is slower. demo2, which hardly shows any slime,
-plays at 252 frames a second against 255.5, its slowest hundredth at 138 against 136; the field's steps
-take 0.003 ms a frame there on average.
+That GPU is faster with the acid where the software one is slower. Quake's demo2, which hardly shows
+any slime, plays at 252 frames a second against 255.5, its slowest hundredth at 138 against 136; the
+field's steps take 0.003 ms a frame there on average.
+
+A pool that is not on the screen takes no step of the field, one over 8 m away or a late frame takes
+wide steps, and no frame takes more than three. A recording played flat out shows it most: Quake II's
+demo2 moves 0.1 s a frame, so before this every frame with a liquid in it took twelve steps. The same
+machine, 1280x720, `r_quality 5`, two rounds of each build in turn:
+
+| demo2 | Before | Now |
+| --- | --- | --- |
+| Frames a second | 497.0, 499.5 | 563.4, 561.5 (+13%) |
+| The frame's GPU time, median | 1.568, 1.564 ms | 1.317, 1.318 ms |
+| The field's steps, a frame on average | 0.240, 0.238 ms | 0.036, 0.037 ms |
+
+Three stills of e1m1's pools are the same to the bit.
+
+## The living crust
+
+Lava's surface before and after its rafts, on the Apple M3 Max at 2560x1440, `r_quality 10`, over the
+first map's pool (`se-client`, two alternating rounds, the median; f72cbb4cf against 9f54dd841):
+
+| | Before | After |
+| --- | --- | --- |
+| The whole frame | 9.96, 9.93 ms | 8.66, 8.69 ms (−13%) |
+| The liquid pass | 5.12, 5.15 ms | 3.62, 3.56 ms (−30%) |
+| The lava's maps | none | 0.004 ms, the mean over all frames |
+
+The rafts move on the CPU, 30 steps a second whatever the frame rate. A step in the 4-core Linux
+container (`-O2`, the mean of 1200; every raft, cell, glow and melt value the same to the bit over
+twelve lakes with blows and legs in them):
+
+| Change | 2048 rafts of 0.6 m | 1188 of 1.6 m |
+| --- | --- | --- |
+| The pairs read from spots laid out in the cells' order, a row's three cells as one run; the rafts sorted again only when some were born or touched (five times a step before); the melt's waves summed a row at a time, so four at once | 0.59 ms → 0.42 ms (−30%) | 0.45 ms → 0.25 ms (−44%) |
+
+`gpu-lava` read the other way (1.5 ms a frame before, 3.9 ms after): its film moves the clock 0.2 s a
+frame, six steps for each picture. Its `steady.*` costs are now taken at 100 frames a second.
 
 ## The living light
 

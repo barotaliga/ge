@@ -32,6 +32,7 @@ struct JoinShown {
   // (-1: not told yet), and the seconds since it started.
   std::string file;
   int64_t got = 0, size = -1;
+  int64_t held = 0;  // of `got`, what was here before it started (a download taken up again)
   double for_s = 0;
 };
 

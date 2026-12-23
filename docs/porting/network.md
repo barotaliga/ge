@@ -24,7 +24,8 @@ server's behaviour is [`server.md`](server.md); recordings and TV are [`demos.md
 | Classic plugin | `games/shooters_edge/classic/content/web_serve.hpp` | What a classic server's web files answer: its game folder, the kinds it sends, its own download switches |
 | Shooter kit | `genres/shooter/usercmd.hpp`, `predict.hpp` | The client's commands and prediction (`movement.md`) |
 | Shell | `games/shooters_edge/net/protocol.hpp` | The family named in the game's net namespace |
-| Shell | `games/shooters_edge/net/antilag.hpp`, `qw_hits.hpp` | Lag compensation for hitscan (origin history, rewinds); shots and hits per weapon |
+| Genre | `genres/shooter/antilag.hpp` | Lag compensation: the past places, the moment, the rewound shot, cover |
+| Shell | `games/shooters_edge/net/qw_hits.hpp` | Shots and hits per weapon |
 | Shell | `games/shooters_edge/q1/net/qw_browse.hpp` | The classic status query and master list for the engine's server list |
 | Shell | `games/shooters_edge/q1/net/qw_trial.hpp` | One classic session over the simulated network, measured (`se-net`) |
 
@@ -82,7 +83,7 @@ The checklist for a new extension, in every game that gets it:
 | Benefit, now every game's | From | Layer |
 | --- | --- | --- |
 | Extensions negotiated by bit, stock ends untouched | Quake's later clients and servers | `qw_ext.hpp`, both games |
-| Lag compensation for hitscan and missiles (levels 1 and 2, the cap, the opt-out) | Quake's later servers; Quake II's modern servers (the cap, the box, the opt-out, `sv_antilag_interp`) | `antilag.hpp`; remix's weapons from the other game too (`FightLagScope`) |
+| Lag compensation for hitscan and missiles (levels 1 and 2, the cap, the opt-out) | Quake's later servers; Quake II's modern servers (the cap, the box, the opt-out, `sv_antilag_interp`) | `genres/shooter/antilag.hpp` (and Quake III Arena's `q3/server/q3_antilag.hpp`); remix's weapons from the other game too (`FightLagScope`) |
 | Chunked downloads into archives | Quake's later protocol | `content.md` |
 | Downloads from a web address, a GitHub repository too | Quake II's modern clients | `web_downloads.hpp`, both games |
 | Moves sent between the 10 Hz frames | ours, for Quake II | Quake II's server, by `other-moves` |
