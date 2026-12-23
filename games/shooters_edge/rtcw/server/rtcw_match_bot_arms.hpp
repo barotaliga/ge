@@ -1,9 +1,10 @@
 // WHAT A MULTIPLAYER BOT of Return to Castle Wolfenstein blows up and calls down: grenades, the
 // lieutenant's smoke and artillery, and the mounted guns.
 //
-// - **A throw** (`rtcw_bot_throws`) is foreseen before it is made: the rules' own flight for each
-//   of a few heights of its view, to where it bursts. It is made when one ends near enough to its
-//   target with nothing in between, no teammate about and itself out of reach. A grenade is lit
+// - **A throw** (`rtcw_bot_throws`) is foreseen before it is made (shooterbots/throw_pick.hpp),
+//   by the rules' own flight for each of a few heights of its view. It is made when the one that
+//   bursts nearest its target does so near enough, with nothing in between, no teammate about and
+//   itself out of reach. A grenade is lit
 //   first and held until little enough of its fuse is left for the enemy to run from; a bot that
 //   finds no way for it by then lets go of it all the same, where it harms least.
 // - **Whom it throws at**: an enemy it sees or has just lost, not too near and not too far, one

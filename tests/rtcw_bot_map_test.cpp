@@ -240,11 +240,13 @@ TEST(rtcw_bot_map_leap_missed_twice) {
   const int32_t opening = sv::rtcw_bot_ground(*h.bots->aas, {0, 0, 24}).area;
   for (int missed = 1; missed <= 2; ++missed) {
     CHECK(bot.gave_up == 0);
-    h.bots->all[2].leap = {.from = -1, .to = opening, .time = -1000, .goal = h.flag()};
+    // From where it never was, with no way left to go.
+    h.bots->all[2].leap.forget();
+    h.bots->all[2].leap.see(
+        {.on_feet = true, .place = -1, .leap_to = opening, .left = 0, .goal = h.flag()});
     h.plays(50);
-    CHECK(h.bots->snags.size() == 1);
   }
-  CHECK(bot.gave_up == 1 && !h.bots->snags[0].shut);
+  CHECK(bot.gave_up == 1 && !h.bots->bad_ways.barred(opening));
   h.plays(1000);
   CHECK(h.deed(2) != Deed::kSteal);
 }
