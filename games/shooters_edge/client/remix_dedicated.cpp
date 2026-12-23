@@ -17,6 +17,7 @@
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/installs.hpp"
 #include "shooters_edge/client/remix_live.hpp"
+#include "shooters_edge/server/game_module.hpp"
 
 namespace shooters_edge::client {
 
@@ -63,7 +64,10 @@ std::span<const gs::GameRule> remix_rules() {
       RemixState on;
       on.on = true;
       const bool lends_bots = p != nullptr && voice_game(id, on, "") == id;
-      if (p != nullptr && !remixes(*p) && !lends_bots) continue;
+      // A game whose module lends its things to another's rules (cr_items) is read for them.
+      const server::GameModule* module = server::game_module(id);
+      const bool lends_things = module != nullptr && module->lends_things != nullptr;
+      if (p != nullptr && !remixes(*p) && !lends_bots && !lends_things) continue;
       names.push_back(basedir_setting(id));
       helps.push_back(lends_bots ? "The folder " + whose(p, id) +
                                        " is installed in, read for its bots while cr_bots names "
