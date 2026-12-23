@@ -11,7 +11,7 @@
 // ge:summary The wind-up before a creature's attack: motes drawn in, a swelling light, arcs, heat
 // ge:keywords render gather gathers wind-up windup telegraph charge charging claws throat blade
 // ge:keywords motes arcs monster attack gather_looks gather_look create_gathers prepare_gathers
-// ge:keywords draw_gathers stage_gathers gather_power kGatherLetGo
+// ge:keywords draw_gathers stage_gathers gather_power gather-let-go
 // ge:skill render
 // ge:test tests/render_swipe_test.cpp
 #pragma once

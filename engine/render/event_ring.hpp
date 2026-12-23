@@ -11,7 +11,7 @@
 //
 // ge:summary A ring of events each uploaded once and aged on the GPU, and the see-through pipeline
 // ge:keywords render event ring record upload once epoch clock over pipeline premultiplied reactive
-// ge:keywords add_event send_events draw_events add_over_pipeline EventRing EventClock
+// ge:keywords add_event send_events draw_events add_over_pipeline event-ring event-clock
 // ge:skill render
 // ge:test tests/render_event_ring_test.cpp
 #pragma once

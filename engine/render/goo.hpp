@@ -13,7 +13,7 @@
 //
 // ge:summary Substances creatures throw: acid, lava, flesh, void, phlegm, as numbers for the GPU
 // ge:keywords render goo substance material acid lava flesh blood void phlegm wet translucent glow
-// ge:keywords crust monster projectile goo_kinds goo_kind GpuGooTable
+// ge:keywords crust monster projectile goo_kinds goo_kind goo-table
 // ge:skill render
 // ge:test tests/render_glob_test.cpp
 #pragma once

@@ -11,7 +11,7 @@
 // ge:summary A tongue, cable or tentacle between two creatures: a lit tube with pulses in it
 // ge:keywords render tether tethers tongue cable tentacle drain leech heal grapple tube pulse bulge
 // ge:keywords sag whip monster tether_looks tether_look create_tethers prepare_tethers
-// ge:keywords draw_tethers stage_tethers kTetherLetGo
+// ge:keywords draw_tethers stage_tethers tether-let-go
 // ge:skill render
 // ge:test tests/render_swipe_test.cpp
 #pragma once
