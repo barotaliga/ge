@@ -280,6 +280,20 @@ TEST(a_watcher_stays_with_one_who_falls) {
   f.until(kStart + 300);
   CHECK(f.waits(1));
   CHECK(f.ps(0).client == 1);
+  // It is no fallen fighter itself: the wave brings the other one back, and it looks on.
+  f.until(kStart + 400);
+  CHECK(!f.waits(0));
+  f.until(4100);
+  CHECK(!f.waits(1) && f.ps(1).client == 1);
+  CHECK(f.ps(0).client == 1 && !f.ent(0).r.linked);
+  CHECK(f.at(0, f.ps(1).origin[0], f.ps(1).origin[1]));
+  // The classes it is told are those the one it watches is told: Bill's, not Cleo's.
+  f.rules->seats[1].ping = f.rules->seats[2].ping = 40;
+  f.rules->match.players[1].play_as = gc::kRtcwMpMedic;
+  f.rules->match.players[2].play_as = gc::kRtcwMpMedic;
+  f.rules->out.clear();
+  f.type(0, {"score"});
+  CHECK_MSG(f.told(0, " 1 -1 0 0 0") && f.told(0, " 2 0 40 0 0 0 0 -1"), f.rules->out.front().text);
 }
 
 TEST(a_medic_mends_and_anyone_else_wears_down_to_full_health) {

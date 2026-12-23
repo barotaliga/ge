@@ -368,7 +368,7 @@ TEST(the_waters_pace_puts_its_motion_on_a_slower_clock) {
 
 // A body with nothing white on it, no rain and no rings to sum is drawn by the pipeline built
 // without their code (Water::Slot::quiet), the same picture to the bit; each of them takes it back.
-TEST(a_quiet_body_is_the_same_picture_without_the_code_of_foam_rain_and_rings) {
+TEST(a_quiet_body_is_the_same_picture_without_the_code_of_foam) {
   auto device = ge::test::test_device();
   if (!device) return;
   ge::gpu::Device& d = *device;
@@ -444,13 +444,12 @@ TEST(a_quiet_body_is_the_same_picture_without_the_code_of_foam_rain_and_rings) {
     return water.bodies[0].quiet;
   };
   v.weather.rain = 5;
-  CHECK(!quiet());
+  CHECK(quiet());  // its drops' rings are the sheet's
   v.weather.rain = 0;
-  CHECK(quiet());
   gw::Wakes wakes;
   wakes.rings.push_back({.x = 256, .z = 250, .t0 = 5, .volume = 0.05, .size = 0.5, .body = 0});
   r::set_water_wakes(d, water, 0, wakes, 0, 5);
-  CHECK(quiet() && !water.bodies[0].churns);  // its rings are read off its wakes' map
+  CHECK(quiet() && !water.bodies[0].churns);  // a swimmer's rings are the sheet's too
   wakes.rings.back().crater = 0.6;
   r::set_water_wakes(d, water, 0, wakes, 0, 5);
   CHECK(quiet() && water.bodies[0].churns);
