@@ -320,9 +320,14 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
         std::async(std::launch::async, look::palette_grade,
                    std::vector<uint8_t>(r->grade_palette));  // a copy: `r` may go before it is done
   // The enhanced cache, when this pack's were enhanced (the in-game menu's ENHANCE): keyed by the
-  // packs' bytes, looked up once for the textures, the rebake and the skins.
+  // packs' bytes, looked up once for the textures, the rebake and the skins. Another game's map
+  // and things (classic remix) come from that game's own cache.
   const bool any = picture.ce.textures || picture.ce.rebake || picture.ce.models;
-  std::filesystem::path cache = any ? content_cache(files) : std::filesystem::path{};
+  ge::classic::GameCaches caches(files, content);
+  const ge::classic::content::Profile* map_from =
+      map.from_game.empty() ? nullptr : ge::classic::content::find_profile(map.from_game);
+  std::filesystem::path cache =
+      any ? caches.of_game(map_from != nullptr ? *map_from : content) : std::filesystem::path{};
   // The map's light rebaked into the cache too (r_rebake: its lightmaps stage; the modern look adds
   // its bounce under the live lights), on a thread of its own: taken once the map is read.
   const bool modern = look::look_of(picture) != look::Look::classic;
@@ -334,7 +339,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   part.begin(read_zone(5));
   // r_models_upscale: the models' enhanced skins, when this pack's were enhanced.
   ModelLoad load = models;
-  if (picture.ce.models) load.cache = cache;
+  if (picture.ce.models) load.caches = &caches;
   std::string no_figure;  // r_player_model: a figure of our own for Quake's players
   load.own_figure = r->own_figure = ge::classic::own_figure(picture.player_model, &no_figure);
   if (!no_figure.empty())
@@ -365,7 +370,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
       c = static_cast<uint8_t>(std::clamp(
           std::floor(std::pow((c + 1) / 256.0, content.gl_gamma) * 255.0 + 0.5), 0.0, 255.0));
   r->models = start_models(files, model_palette, load, game);
-  r->models_cache = load.cache;
+  r->models_enhanced = load.caches != nullptr;
   r->listed = models.names.size();
   // r_textures_upscale: the enhanced textures.
   ba::TextureSource source;
@@ -507,7 +512,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (r->materials &&
       !read_materials_scene(*r->materials, files, r->scene.map, r->own, error, make_things,
                             models.figures, models.listed.empty() ? models.names : models.listed,
-                            picture.ce.models ? &cache : nullptr, r->own_items, r->own_weapons)) {
+                            picture.ce.models ? &caches : nullptr, r->own_items, r->own_weapons)) {
     error = "the map " + map.name + " cannot be drawn by its materials: " + error;
     return nullptr;
   }

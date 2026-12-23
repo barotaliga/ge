@@ -36,12 +36,15 @@
 // ge:keywords upscaled texture skin replace renderer atlas cached_rebake gerb rebake bounce
 // ge:keywords cached_picture pictures 2d-art hud menu conchars density
 // ge:keywords cached_sound enhanced-sounds s_upscale any-case cached_skin skin-albedo
+// ge:keywords content_cache GameCaches of_file remix other-game cache-by-file
 // ge:skill classic classicenhance
 // ge:test tests/classic_enhance_cached_test.cpp
 #pragma once
 
 #include <cstdint>
 #include <filesystem>
+#include <map>
+#include <mutex>
 #include <span>
 #include <string>
 #include <string_view>
@@ -77,6 +80,35 @@ std::filesystem::path find_cache(std::span<const std::span<const uint8_t>> packs
 // when there is one: every reader below, handed it, looks there first and then in the pack's.
 std::filesystem::path content_cache(const classic::content::SearchPath& path,
                                     const std::filesystem::path& root = {});
+// The same for the packs of `game` alone where the search path mounts several games' (classic
+// remix), its mission pack in the folder `pack` laid over them ("": those mounted).
+std::filesystem::path content_cache(const classic::content::SearchPath& path,
+                                    const classic::content::Profile& game,
+                                    std::string_view pack = {},
+                                    const std::filesystem::path& root = {});
+
+// EVERY GAME'S CACHE BEHIND ONE SEARCH PATH: a remix draws one game's things in another, and each
+// file's enhanced copy is in the cache of the game the file came from. Each game's cache is looked
+// for when its first file is asked about; any thread may ask. `files` is kept by address.
+class GameCaches {
+ public:
+  GameCaches(const classic::content::SearchPath& files, const classic::content::Profile& played,
+             std::filesystem::path root = {});
+  // The cache of the game the file `name` came from: the played game's for a file no other game's
+  // folder holds (a mod's); an empty path when that game was not enhanced. A picture's name finds
+  // its `.jpg` too, as the games' own lookup does.
+  std::filesystem::path of_file(std::string_view name);
+  // The cache of `game`, with its mission pack in the folder `pack` over it ("": those mounted).
+  std::filesystem::path of_game(const classic::content::Profile& game, std::string_view pack = {});
+  std::filesystem::path of_played() { return of_game(played_); }
+
+ private:
+  const classic::content::SearchPath& files_;
+  const classic::content::Profile& played_;
+  std::filesystem::path root_;
+  std::mutex lock_;
+  std::map<std::string, std::filesystem::path> found_;  // by "<game id>/<pack>"
+};
 
 // The folder texture `name`'s maps are read from: the second program's own when `dir` is its folder
 // and it holds the texture, else the pack's.

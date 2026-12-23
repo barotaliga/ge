@@ -174,6 +174,15 @@ std::optional<assets::Image> open_picture(const SearchPath& files, std::string_v
 
 namespace {
 
+// Whether the file `name` lies in the folder of Quake III Arena or of a mission pack of it.
+bool of_third_family(const SearchPath& files, std::string_view name) {
+  const vfs::FileRef* at = vfs::find(files.vfs, name);
+  const content::Profile* q3 = content::find_profile("q3");
+  if (at == nullptr || q3 == nullptr) return false;
+  const std::string folder = folded(files.vfs.sources[at->source].game);
+  return folder == q3->base_dir || content::find_pack(*q3, folder) != nullptr;
+}
+
 // A PNG or TGA in the files standing in for the texture `p.name` of map `map`, read into `p`.
 void replace_picture(const SearchPath& files, std::string_view map, brush::MapPicture& p) {
   std::string name = p.name;
@@ -314,6 +323,8 @@ bool open_model(const SearchPath& files, const std::string& name, OpenedModel& o
   if (kind == ".md3") {
     if (!morph::read_model(bytes, name, &out.morph, &error)) return false;
     out.form = ModelForm::morph;
+    out.own_colours = true;
+    const bool own = of_third_family(files, name);
     // Its skin is a full-colour picture, named by its first surface: read beside the model.
     // A surface that names none takes its picture from elsewhere (a skin file).
     for (const std::string& path : out.morph.skin_paths) {
@@ -330,6 +341,10 @@ bool open_model(const SearchPath& files, const std::string& name, OpenedModel& o
         said.append("; it is drawn without it");
         core::output::status(said);
       }
+      // The game's own pictures say in their alpha where a second picture shows under the paint
+      // (its boxes' chrome bands), not where the model is open: drawn alone, the paint is whole.
+      if (img && own)
+        for (size_t i = 3; i < img->rgba.size(); i += 4) img->rgba[i] = 255;
       out.skins.push_back(img ? std::move(*img) : assets::Image{});
     }
     return true;

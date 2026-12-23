@@ -268,8 +268,7 @@ std::span<const ge::render::FogVolume> materials_brush_fogs(const WorldMaterials
 bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::Map& map,
                           ba::SkyPick& sky, std::string& error, MakeThings make_things,
                           std::span<const std::string> figures, std::span<const std::string> models,
-                          const std::filesystem::path* skins,
-                          const ge::classic::OwnItems* own_items,
+                          ge::classic::GameCaches* skins, const ge::classic::OwnItems* own_items,
                           const ge::classic::OwnWeapons* own_weapons) {
   const ba::PictureSource source = [&files, skins](std::string_view name, ge::assets::Image* out) {
     if (name.ends_with(".roq") || name.ends_with(".RoQ")) return film_first_frame(files, name, out);
@@ -278,9 +277,9 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
     // A model's enhanced picture in its place: its stages' coordinates are shares of the
     // picture, so a finer one wraps the model the same.
     ge::assets::Image big;
-    if (skins != nullptr && !skins->empty() && img->width > 0 && img->height > 0 &&
-        ge::classic::cached_skin(*skins, name, uint32_t(img->width), uint32_t(img->height), &big) >
-            0)
+    if (skins != nullptr && img->width > 0 && img->height > 0 &&
+        ge::classic::cached_skin(skins->of_file(name), name, uint32_t(img->width),
+                                 uint32_t(img->height), &big) > 0)
       *img = std::move(big);
     *out = std::move(*img);
     return true;
@@ -296,6 +295,7 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
     read.map = &map;
     read.figures = figures;
     read.models = models;
+    read.caches = skins;
     read.own_items = own_items;
     read.own_weapons = own_weapons;
     r.things = make_things(read);

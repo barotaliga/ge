@@ -64,6 +64,7 @@ bool open_model_(const GameAdapter& self, const SearchPath& files, const std::st
   if (!parts::open_model(self, files, name, out, error)) return false;
   if (out.form != ModelForm::morph || !name.ends_with(".md2")) return true;
   out.skins.assign(out.morph.skins.size(), {});
+  out.own_colours = true;
   for (size_t s = 0; s < out.morph.skin_paths.size() && s < out.skins.size(); s++) {
     std::vector<uint8_t> store;
     const std::span<const uint8_t> bytes = find_file(files, out.morph.skin_paths[s], store);
