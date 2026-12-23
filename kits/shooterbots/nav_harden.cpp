@@ -148,7 +148,7 @@ int64_t nav_mark_tight_jumps(const MoveWorld& world, NavGraph& g, float aside) {
   int64_t marked = 0;
   for (NavNode& n : g.nodes)
     for (int32_t k = 0; k < n.links; k++) {
-      NavLink& l = g.links[static_cast<size_t>(n.first_link + k)];
+      NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
       if (l.kind != NavKind::jump || l.updraft || l.mover >= 0) continue;
       const Vec3f a = n.origin, b = g.nodes[static_cast<size_t>(l.to)].origin;
       Vec3f dir{b.x - a.x, b.y - a.y, 0};
