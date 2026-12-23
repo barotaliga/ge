@@ -32,7 +32,8 @@
 // whole frame with one thing gone can. `--price-stops=1` prices the dear rows' stops the same way
 // (shadows, water, skies: each lowered alone to each stop under its top, then the floor);
 // `--price-cvars` any set of the picture's cvars, a level of the quality preset among them
-// ("q5=r_quality 5").
+// ("q5=r_quality 5"). The fog's: `--fog="0.03 0.4 0.4 0.45" --price-cvars="no fog=r_fog_density
+// 0"`.
 //
 // ge:summary Lab: the demo benchmark headless: a demo played flat out, its frames and fps chart
 // ge:keywords lab se-timedemo timedemo benchmark demo fps frame-time one-percent-low chart gpu
@@ -50,6 +51,7 @@
 #include <string>
 #include <vector>
 
+#include "brush/map_fog.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
 #include "core/output.hpp"
@@ -180,15 +182,22 @@ struct Rig {
   ge::gpu::Target* out = nullptr;
   uint32_t w = 0, h = 0;
   int64_t total = 0;
+  std::string fog{};       // the `fog` command's words, given on every level (--fog)
   bool demo_clock = true;  // the effects live on the demo's own time (--clock)
   int stride = 1;          // draw every stride-th of the demo's frames (--stride, the price's runs)
   // The demo's game (the one whose folder --game names): its recordings, maps and models.
   const cl::GameAdapter* game = &cl::home_adapter();
 };
 
-bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bool shots,
-          Played& p) {
+bool play(Rig& rig, const shooters_edge::look::Picture& asked, bool no_hud, bool shots, Played& p) {
   gl::Lab& lab = rig.lab;
+  shooters_edge::look::Picture picture = asked;  // the world reads it every frame
+  // A level starts in its map's own fog, so a typed one is given again once its world stands.
+  const auto type_fog = [&] {
+    if (rig.fog.empty()) return;
+    picture.fog = rig.fog;
+    ++picture.fog_serial;
+  };
   std::string error;
   if (!cl::timedemo_start(rig.files, rig.name, p.bench, error, *rig.game)) {
     lab.fail(error, "Name a demo the packs hold (--demo=demo1). Skill: shooter.");
@@ -276,6 +285,7 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
           lab.fail(error, "Read the gpu: lines above. Skill: render.");
           return false;
         }
+        type_fog();
       }
     }
     // A client recording's model list may grow after its level started: the window's rule (the
@@ -293,6 +303,7 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
           lab.fail(error, "Read the gpu: lines above. Skill: render.");
           return false;
         }
+        type_fog();
       }
       world_models = bench.demo.state.models.size();
     }
@@ -654,6 +665,15 @@ void run(gl::Lab& lab) {
   Rig rig{lab, files, name, device ? device.get() : nullptr, &out, w, h, total};
   rig.game = game;
   rig.demo_clock = lab.arg("clock") != "wall";
+  if (!lab.arg("fog").empty()) {
+    ge::brush::MapFog typed;
+    if (!ge::brush::parse_fog(lab.arg("fog"), &typed)) {
+      lab.fail("--fog=" + lab.arg("fog") + " is no fog",
+               "Give a density and a colour: --fog=\"0.03 0.4 0.4 0.45\". Skill: brush.");
+      return;
+    }
+    rig.fog = ge::brush::fog_words(typed);
+  }
   Played base;
   base.zones = true;
   rig.stride = std::max(1, static_cast<int>(lab.arg_num("stride")));
@@ -916,6 +936,7 @@ const gl::LabSpec kSpec{
      {"clock", "demo",
       "the time the effects live by: demo (as many on screen as in the game) or wall (a fast run "
       "piles them up)"},
+     {"fog", "", "`density red green blue`: every level in this fog, as the `fog` command sets it"},
      {"particles", "",
       "sample: a mod's own blast and rocket trail as effect text over the game's (classic look)"},
      {"price", "0",
