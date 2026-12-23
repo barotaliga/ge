@@ -3,10 +3,11 @@
 //
 // ON FOOT, to the eight columns round him (way_look.cpp): lifted a step, across, down to the floor.
 // Where he does not get through so, the same without the lift (a beam overhead), then stooped. A
-// floor within a step is a walk, one too steep to stand on a slide, one lower a fall. Not through
-// at all: up by his jump's height, across and down, a hop.
-//   A GAP HARDLY WIDER THAN HE IS seldom lies on a column's middle. Where the way straight on is
-//   shut
+// floor within a step makes a walk, a lower one a fall, and a slope past his footing (its normal
+// under `WayWalker::floor`) a slide. Not through at all: up by his jump's height, across and down,
+// a hop.
+//
+// A GAP HARDLY WIDER THAN HE IS seldom lies on a column's middle. Where the way straight on is shut
 // to his body but open to a bare line, the walls to either side of that line are felt for, and the
 // spot square before the gap's own middle becomes a place, held to exactly (`kWayTight`); from
 // there he goes straight on. The same finds a hole in a floor hardly wider than he is.

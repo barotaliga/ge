@@ -42,3 +42,4 @@ One folder per topic, `docs/clean-room/<topic>/`, copied unchanged from the cros
 | `console-text-markup/` | the console's text markup: glyph escapes and colour codes (M21k) | audited: the escape table's order resembled, reordered by cell |
 | `gen3-bsp47-aas8-recordings/` | the gen3 kit reading version 47 maps, version 8 bot maps and route caches, and later recordings (M77b) | audited: no resemblance in the new lines; two older kit lines match the GPL-2.0 source they were written from |
 | `shooter-flame-stream/` | the shooter module's thrown fire and whom it reaches (M77ej) | audited: no resemblance |
+| `shooterbots-way-finding/` | the way search any shooter's bots use (M77df, M77dl) | audited: no resemblance after four comments were reworded |

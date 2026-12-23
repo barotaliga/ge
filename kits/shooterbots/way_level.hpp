@@ -60,7 +60,7 @@ struct WayWalker {
   float climb = 200, swim = 220;
   float run_up = 32;     // level floor behind him that takes him to full speed
   float waist = 4;       // liquid this far over the origin: he swims, else he wades
-  float afloat = 14;     // his origin under the water's top when he rests there
+  float afloat = 14;     // the origin's depth, afloat with no key held
   float bank_up = 48;    // the highest floor over that he climbs out of the water onto
   float bank_lip = 8;    // the kick out of the water needs the bank's face so high over him
   float air_s = 12;      // how long he stays under

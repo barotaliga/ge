@@ -112,7 +112,9 @@ struct Reader {
       if (!starts(e.get("classname"), "func_door") || model_of(e, map) == 0 || !there(e)) continue;
       const bool secret = starts(e.get("classname"), "func_door_secret");
       const int flags = static_cast<int>(number(e, "spawnflags", 0));
-      opened[i].named = !e.get("targetname").empty();
+      // A third-generation door on hinges opens to a hand, whatever else may work it by its name.
+      const bool by_hand = third && e.get("classname") == "func_door_rotating";
+      opened[i].named = !by_hand && !e.get("targetname").empty();
       opened[i].shot = number(e, "health", 0) > 0;
       opened[i].key = !brushes && !secret && (flags & (8 | 16)) != 0;
       if (!secret) doors.push_back(i);
@@ -150,15 +152,24 @@ struct Reader {
     const bool secret = starts(e.get("classname"), "func_door_secret");
     if (!secret && (flags & 1) != 0) return;  // starts open
     const auto& [group, named, shot, key] = opened[static_cast<size_t>(thing)];
-    if (key || (named && !shot) || (secret && !shot && brushes)) {
-      WayMap::Door d;
-      d.solid = solid(e);
-      d.thing = {thing, d.solid.origin + d.solid.mins, d.solid.origin + d.solid.maxs, 0};
-      out.doors.push_back(d);
-      zone(e, thing, sb::WayZoneKind::bar, 0);
-      return;
-    }
-    zone(e, thing, sb::WayZoneKind::open, shot || secret ? kShotDoorWait : kDoorWait);
+    if (key || (named && !shot) || (secret && !shot && brushes))
+      bar(e, thing);
+    else
+      zone(e, thing, sb::WayZoneKind::open, shot || secret ? kShotDoorWait : kDoorWait);
+  }
+  void bar(const br::Entity& e, int32_t thing) {
+    WayMap::Door d;
+    d.solid = solid(e);
+    d.thing = {thing, d.solid.origin + d.solid.mins, d.solid.origin + d.solid.maxs, 0};
+    out.doors.push_back(d);
+    zone(e, thing, sb::WayZoneKind::bar, 0);
+  }
+  // A wall that blows up: by a shot, or only when something else sets it off.
+  void breaks(const br::Entity& e, int32_t thing) {
+    if (e.get("targetname").empty())
+      zone(e, thing, sb::WayZoneKind::open, kShotDoorWait);
+    else
+      bar(e, thing);
   }
 
   // Its model stands at the top of its travel in the file and starts at the foot.
@@ -255,8 +266,9 @@ struct Reader {
       if (model == 0) continue;
       if (starts(name, "func_door"))
         door(e, thing);
-      else if (name == "func_wall" || name == "func_explosive" || name == "func_button" ||
-               (third && name == "func_static"))
+      else if (name == "func_explosive")
+        breaks(e, thing);
+      else if (name == "func_wall" || name == "func_button" || (third && name == "func_static"))
         stands(e);
       else if (name == "trigger_hurt" && e.get("targetname").empty())
         zone(e, thing, sb::WayZoneKind::risk,

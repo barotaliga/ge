@@ -52,7 +52,7 @@ bool WayFeet::reached(const WaySelf& self) const {
     return off < kBesideBrink;
   if (off < (then_edge ? 5 : kBeside)) return true;
   if (then_edge || next_ + 1 >= steps_.size()) return false;
-  // Past it: nearer to the next than it is itself.
+  // A corner cut: this step is behind him once the one after it lies closer by.
   return off < kBeside * 2.4f &&
          across(self.at, steps_[next_ + 1].at) < across(s.at, steps_[next_ + 1].at);
 }
@@ -211,6 +211,74 @@ void WayFeet::swim(const WaySelf& self, WayKeys& keys) const {
   keys.ahead = std::clamp(length(dir) / 24, 0.2f, 1.f);
 }
 
+// Over the edge and down to a place under him.
+void WayFeet::drop(const WaySelf& self, WayKeys& keys) const {
+  const WayPace& to = steps_[next_];
+  const bool over = across(self.at, to.at) < 3;
+  toward(to.at, self.ground ? body_.run * 0.4f : std::min(150.f, across(self.at, to.at) * 8), self,
+         keys);
+  if (over && self.ground) {
+    // Caught on the edge: on past the landing.
+    const Vec3f from = steps_[next_ - 1].at;
+    toward(mad(to.at, 1, to.at - from), body_.run * 0.4f, self, keys);
+  }
+}
+
+// On his feet to the next place: at a run, slower beside an edge and before a turn.
+void WayFeet::walk(const WaySelf& self, WayKeys& keys) const {
+  const WayPace& to = steps_[next_];
+  // Along an edge and before one, for he does not stop at once.
+  uint16_t near = 0;
+  for (size_t i = next_ - 1; i < std::min(next_ + 3, steps_.size()); i++)
+    near = static_cast<uint16_t>(near | steps_[i].marks);
+  const bool careful = (near & (kWayBrink | kWayTight)) != 0;
+  float speed = body_.run * (careful ? 0.6f : 1);
+  // A narrow gap's own line is come to at a creep.
+  if ((to.marks & kWayTight) != 0) speed = std::min(speed, across(self.at, to.at) * 6 + 12);
+  // Where he is to leap off to one side of how he comes, he stops first.
+  speed = std::min(speed, rest_to_turn(self.at) * 4 + 40);
+  Vec3f aim = to.at;
+  if (careful && (to.marks & kWayTight) == 0) {
+    // Along the line itself, slower the further he is off it.
+    const Vec3f from = steps_[next_ - 1].at;
+    Vec3f dir{to.at.x - from.x, to.at.y - from.y, 0};
+    const float far = normalize(dir);
+    const Vec3f rel = self.at - from;
+    const float along = rel.x * dir.x + rel.y * dir.y;
+    const float aside = std::fabs(rel.y * dir.x - rel.x * dir.y);
+    if (far > 1 && along < far) {
+      aim = mad(from, std::clamp(along + kLineAhead, 0.f, far), dir);
+      aim.z = to.at.z;
+      if (aside > 2) speed = std::min(speed, std::max(body_.run * 0.6f - aside * 20, 40.f));
+    }
+  }
+  toward(aim, speed, self, keys);
+}
+
+// Whether he still gets on: not stood still too long, nor thrown far off the way.
+bool WayFeet::headway(const WaySelf& self, float seconds, bool passed) {
+  const WayPace& to = steps_[next_];
+  // Headway, up and down only where that is the way to go.
+  Vec3f gone = self.at - stuck_at_;
+  const bool upright = self.water || to.gait == WayGait::climb || to.gait == WayGait::descend ||
+                       to.gait == WayGait::fall;
+  if (!upright) gone.z = 0;
+  if (length(gone) > kHeadway || passed) {
+    stuck_at_ = self.at;
+    stuck_s_ = 0;
+  } else {
+    stuck_s_ += seconds;
+    if (stuck_s_ > kPatience * (to.gait == WayGait::leap ? 2.5f : 1)) {
+      return false;
+    }
+  }
+  if (self.ground && across(self.at, to.at) > 96 && to.gait != WayGait::leap &&
+      to.gait != WayGait::climb && to.gait != WayGait::ride) {
+    return false;
+  }
+  return true;
+}
+
 WayKeys WayFeet::step(const WaySelf& self, float seconds) {
   WayKeys keys;
   if (lost_ || there()) return keys;
@@ -220,23 +288,7 @@ WayKeys WayFeet::step(const WaySelf& self, float seconds) {
   if (there()) return keys;
   const WayPace& to = steps_[next_];
 
-  // Headway, up and down only where that is the way to go.
-  Vec3f gone = self.at - stuck_at_;
-  const bool upright = self.water || to.gait == WayGait::climb || to.gait == WayGait::descend ||
-                       to.gait == WayGait::fall;
-  if (!upright) gone.z = 0;
-  if (length(gone) > kHeadway || was + 1 < next_) {
-    stuck_at_ = self.at;
-    stuck_s_ = 0;
-  } else {
-    stuck_s_ += seconds;
-    if (stuck_s_ > kPatience * (to.gait == WayGait::leap ? 2.5f : 1)) {
-      lost_ = true;
-      return keys;
-    }
-  }
-  if (self.ground && across(self.at, to.at) > 96 && to.gait != WayGait::leap &&
-      to.gait != WayGait::climb && to.gait != WayGait::ride) {
+  if (!headway(self, seconds, was + 1 < next_)) {
     lost_ = true;
     return keys;
   }
@@ -257,41 +309,9 @@ WayKeys WayFeet::step(const WaySelf& self, float seconds) {
     const bool needs = self.at.z < to.at.z - body_.step * 0.5f;
     keys.jump = needs && self.ground && !jumped_;
   } else if (to.gait == WayGait::fall) {
-    const bool over = across(self.at, to.at) < 3;
-    toward(to.at, self.ground ? body_.run * 0.4f : std::min(150.f, across(self.at, to.at) * 8),
-           self, keys);
-    if (over && self.ground) {
-      // Caught on the edge: on past the landing.
-      const Vec3f from = steps_[next_ - 1].at;
-      toward(mad(to.at, 1, to.at - from), body_.run * 0.4f, self, keys);
-    }
+    drop(self, keys);
   } else {
-    // Along an edge and before one, for he does not stop at once.
-    uint16_t near = 0;
-    for (size_t i = next_ - 1; i < std::min(next_ + 3, steps_.size()); i++)
-      near = static_cast<uint16_t>(near | steps_[i].marks);
-    const bool careful = (near & (kWayBrink | kWayTight)) != 0;
-    float speed = body_.run * (careful ? 0.6f : 1);
-    // A narrow gap's own line is come to at a creep.
-    if ((to.marks & kWayTight) != 0) speed = std::min(speed, across(self.at, to.at) * 6 + 12);
-    // Where he is to leap off to one side of how he comes, he stops first.
-    speed = std::min(speed, rest_to_turn(self.at) * 4 + 40);
-    Vec3f aim = to.at;
-    if (careful && (to.marks & kWayTight) == 0) {
-      // Along the line itself, slower the further he is off it.
-      const Vec3f from = steps_[next_ - 1].at;
-      Vec3f dir{to.at.x - from.x, to.at.y - from.y, 0};
-      const float far = normalize(dir);
-      const Vec3f rel = self.at - from;
-      const float along = rel.x * dir.x + rel.y * dir.y;
-      const float aside = std::fabs(rel.y * dir.x - rel.x * dir.y);
-      if (far > 1 && along < far) {
-        aim = mad(from, std::clamp(along + kLineAhead, 0.f, far), dir);
-        aim.z = to.at.z;
-        if (aside > 2) speed = std::min(speed, std::max(body_.run * 0.6f - aside * 20, 40.f));
-      }
-    }
-    toward(aim, speed, self, keys);
+    walk(self, keys);
   }
   keys.low = low;
   if (low) keys.jump = false;

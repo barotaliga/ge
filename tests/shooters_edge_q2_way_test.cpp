@@ -60,6 +60,16 @@ TEST(a_beam_and_a_narrow_gap_are_played) {
   plays(h, h.memory, {-160, -64, 24}, {200, -64, 24}, "through");
 }
 
+TEST(ledges_narrower_than_a_column_are_climbed) {
+  Hall h(quake2());
+  h.room(-256, -128, 0, 256, 128, 256);
+  h.solid(9, -128, 0, 19, 128, 36);  // two ledges 10 deep, then the top
+  h.solid(19, -128, 0, 29, 128, 72);
+  h.solid(29, -128, 0, 256, 128, 108);
+  h.build();
+  plays(h, h.memory, {-160, 0, 24}, {160, 0, 132}, "up the ledges");
+}
+
 TEST(a_pool_is_played_under_a_wall_and_out_over_the_bank) {
   Hall h(quake2());
   h.room(-256, -128, 0, 512, 128, 256);

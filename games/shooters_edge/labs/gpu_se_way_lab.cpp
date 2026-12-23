@@ -117,6 +117,150 @@ struct Games {
   std::vector<uint8_t> palette_store;
 };
 
+// One map while its trips are gone.
+struct Course {
+  gl::Lab& lab;
+  const std::string& name;
+  const br::Map& map;
+  gc::WayMap& m;
+  const sh::MoveSettings& set;
+  sb::WaySearch& search;
+  std::vector<Trip> trips;
+  std::set<int32_t> shut;  // the doors that shut a trip off
+  int found = 0, reached = 0, at_once = 0, barred = 0, opened = 0, by_nav = 0;
+};
+
+// From a start or an item to an item, spread evenly over the pairs; only from where a body has
+// room.
+std::vector<Trip> draw_trips(const gc::WayMap& m, size_t wanted) {
+  const auto room = [&](const gc::WayMap::Spot& s) {
+    const sh::Vec3f at = stand(s);
+    return !sh::player_trace(m.world, at, at, m.way.body.mins, m.way.body.maxs).startsolid;
+  };
+  // A level with nothing lying about: from start to start.
+  bool items = false;
+  for (const gc::WayMap::Spot& s : m.spots) items = items || !s.start;
+  std::vector<Trip> trips;
+  const size_t n = m.spots.size();
+  std::set<std::pair<size_t, size_t>> had;
+  for (size_t i = 0; n > 1 && trips.size() < wanted && i < wanted * 8; i++) {
+    Trip t;
+    t.from = (i * 7) % n;
+    t.to = (i * 13 + 5 + i / n) % n;
+    if (t.from == t.to || (items && m.spots[t.to].start) || !room(m.spots[t.from]) ||
+        !had.insert({t.from, t.to}).second)
+      continue;
+    trips.push_back(t);
+  }
+  return trips;
+}
+
+// The time all the trips take to find, one after the other.
+double search_ms(Course& c) {
+  const sb::WayLevel way = c.m.level();
+  const auto t = std::chrono::steady_clock::now();
+  for (const Trip& trip : c.trips) {
+    const gc::WayMap::Spot& to = c.m.spots[trip.to];
+    c.search.find(way, stand(c.m.spots[trip.from]), sb::way_to_box(to.lo, to.hi));
+  }
+  return ms_since(t);
+}
+
+// Finds a trip's way and plays it; one that a door shuts off again with that door opened, as he
+// goes once whatever opens it has been done.
+void go(Course& c, Trip& t) {
+  const gc::WayMap::Spot& to = c.m.spots[t.to];
+  const sh::Vec3f from = stand(c.m.spots[t.from]);
+  const sb::WayGoal goal = sb::way_to_box(to.lo, to.hi);
+  sb::WayPlaySettings how;
+  how.trail = true;
+  const auto play = [&] {
+    return sb::way_play(c.search, c.m.level(), c.m.way.body, c.m.world, c.set, from, goal, how);
+  };
+  t.played = play();
+  c.found += t.played.found ? 1 : 0;
+  c.reached += t.played.reached ? 1 : 0;
+  c.at_once += t.played.reached && t.played.asked == 1 ? 1 : 0;
+  if (t.played.found) return;
+  const sb::WayBars bars = sb::way_barred(c.m.level(), c.m.way.body, from, goal);
+  t.barred = bars.things;
+  c.shut.insert(bars.things.begin(), bars.things.end());
+  if (!bars.reached || bars.things.empty()) return;
+  c.barred++;
+  for (const int32_t thing : bars.things) gc::way_map_door(c.m, thing, true);
+  t.played = play();
+  for (const int32_t thing : bars.things) gc::way_map_door(c.m, thing, false);
+  t.opened = t.played.reached;
+  c.opened += t.opened ? 1 : 0;
+}
+
+const char* outcome(const Trip& t) {
+  if (t.opened) return "barred, reached with that door open";
+  if (t.played.reached) return "reached";
+  if (t.played.found) return "NOT reached";
+  return t.barred.empty() ? "no way" : "barred";
+}
+
+void tell(const Course& c, const Trip& t, int number) {
+  const gc::WayMap::Spot& to = c.m.spots[t.to];
+  const sh::Vec3f from = stand(c.m.spots[t.from]);
+  char line[256];
+  std::snprintf(line, sizeof line,
+                "%s trip %d: %s at %.0f %.0f %.0f to %s at %.0f %.0f %.0f: %s, %d asked, way %.1f "
+                "s, played %.1f s",
+                c.name.c_str(), number, c.m.spots[t.from].name.c_str(), from.x, from.y, from.z,
+                to.name.c_str(), to.lo.x, to.lo.y, to.lo.z, outcome(t), t.played.asked,
+                t.played.way_s, static_cast<double>(t.played.played_s));
+  c.lab.note(line);
+  if (t.played.reached || !t.played.found || t.played.trail.empty()) return;
+  const sh::Vec3f e = t.played.trail.back();
+  std::snprintf(line, sizeof line, "    he ended at %.0f %.0f %.0f", e.x, e.y, e.z);
+  c.lab.note(line);
+}
+
+// One trip's last way leg by leg, and where he was, step by step.
+void tell_steps(const Course& c, const Trip& t, size_t every) {
+  char line[160];
+  for (const int32_t thing : t.barred)
+    c.lab.note("  barred by " + c.map.entities[static_cast<size_t>(thing)].get("model"));
+  for (const sb::WayPace& s : t.played.last.steps) {
+    std::snprintf(line, sizeof line, "  leg %-10s %.0f %.0f %.0f marks %x",
+                  sb::way_gait_name(s.gait), s.at.x, s.at.y, s.at.z,
+                  static_cast<unsigned>(s.marks));
+    c.lab.note(line);
+  }
+  const std::vector<sh::Vec3f>& trail = t.played.trail;
+  for (size_t i = 0; i < trail.size(); i += std::max<size_t>(every, 1)) {
+    std::snprintf(line, sizeof line, "  at %5.2f s: %.1f %.1f %.1f", static_cast<double>(i) * 0.013,
+                  trail[i].x, trail[i].y, trail[i].z);
+    c.lab.note(line);
+  }
+}
+
+void draw(const Course& c, const Level& level, Games& games) {
+  shooters_edge::livemap::Plate plate;
+  std::span<const uint8_t> palette;
+  std::string error;
+  if (games.content != nullptr) palette = cl::game_palette(games.files, games.palette_store);
+  if (!shooters_edge::livemap::build_plate(
+          level.bytes, level.name, palette, static_cast<int>(c.lab.arg_num("size")), &plate, &error,
+          games.content != nullptr ? &games.files : nullptr, games.content)) {
+    c.lab.fail("se-way: " + level.name + " from above: " + error, "Skill: map-design.");
+    return;
+  }
+  gl::Picture p{plate.image.width, plate.image.height, plate.image.rgba};
+  for (size_t i = 3; i < p.rgba.size(); i += 4) p.rgba[i] = 255;
+  for (const Trip& t : c.trips) draw_trail(p, plate.frame, c.m, t);
+  c.lab.shot({level.name,
+              level.name + ": ways found and played with no bot map",
+              "The map from above. Each line is a trip as the player's own move went it: yellow on "
+              "the ground, red in the air, blue in water; a ring where it starts, a dot where it "
+              "ends (green: got there; magenta: did not).",
+              "lines along floors and stairs, red over gaps and down ledges, no magenta",
+              {{"map", level.name}, {"trips", std::to_string(c.trips.size())}}},
+             p);
+}
+
 void run_level(gl::Lab& lab, const Level& level, Games& games, gl::LabTable& table) {
   std::string error;
   br::Map map;
@@ -137,61 +281,22 @@ void run_level(gl::Lab& lab, const Level& level, Games& games, gl::LabTable& tab
     lab.fail("se-way: " + level.name + ": " + error, "Pass a Quake or a Quake II map.");
     return;
   }
-  // Only from where a body has room to start.
-  const auto room = [&](const gc::WayMap::Spot& s) {
-    const sh::Vec3f at = stand(s);
-    return !sh::player_trace(m.world, at, at, m.way.body.mins, m.way.body.maxs).startsolid;
-  };
-  // A level with nothing lying about: from start to start.
-  bool items = false;
-  for (const gc::WayMap::Spot& s : m.spots) items = items || !s.start;
-  if (m.spots.size() < 2) {
-    lab.fail("se-way: " + level.name + " has no two spots to go between",
-             "Pass a map with a start and items.");
-    return;
-  }
-
-  // The trips: from a start or an item to an item, spread evenly over the pairs.
-  std::vector<Trip> trips;
-  const size_t n = m.spots.size(), wanted = static_cast<size_t>(lab.arg_num("trips"));
-  std::set<std::pair<size_t, size_t>> had;
-  for (size_t i = 0; trips.size() < wanted && i < wanted * 8; i++) {
-    Trip t;
-    t.from = (i * 7) % n;
-    t.to = (i * 13 + 5 + i / n) % n;
-    if (t.from == t.to || (items && m.spots[t.to].start) || !room(m.spots[t.from]) ||
-        !had.insert({t.from, t.to}).second)
-      continue;
-    trips.push_back(t);
-  }
-
-  if (trips.empty()) {
-    lab.fail("se-way: " + level.name + ": no trip could be drawn", "Pass more --trips.");
-    return;
-  }
-
   sb::WayMemory memory(m.way.body);
   sb::WaySearch search(memory);
-  const sb::WayLevel way = m.level();
+  Course c{lab, level.name, map, m, set, search, {}, {}};
+  c.trips = draw_trips(m, static_cast<size_t>(lab.arg_num("trips")));
+  if (c.trips.empty()) {
+    lab.fail("se-way: " + level.name + ": no trip could be drawn",
+             "Pass a map with a start and items, or more --trips.");
+    return;
+  }
+
   // The first look: from the first start to somewhere nothing leads, so all of it is looked at.
   const auto t0 = std::chrono::steady_clock::now();
-  sb::WayGoal nowhere = sb::way_to_spot({1e6f, 1e6f, 1e6f});
-  search.find(way, stand(m.spots[trips[0].from]), nowhere);
+  search.find(m.level(), stand(m.spots[c.trips[0].from]), sb::way_to_spot({1e6f, 1e6f, 1e6f}));
   const double first_ms = ms_since(t0);
   const size_t known = memory.known();
-
-  const auto t1 = std::chrono::steady_clock::now();
-  for (const Trip& t : trips) {
-    const gc::WayMap::Spot& to = m.spots[t.to];
-    search.find(way, stand(m.spots[t.from]), sb::way_to_box(to.lo, to.hi));
-  }
-  const double all_ms = ms_since(t1);
-  const auto t2 = std::chrono::steady_clock::now();
-  for (const Trip& t : trips) {
-    const gc::WayMap::Spot& to = m.spots[t.to];
-    search.find(way, stand(m.spots[t.from]), sb::way_to_box(to.lo, to.hi));
-  }
-  const double again_ms = ms_since(t2);
+  const double all_ms = search_ms(c), again_ms = search_ms(c);
 
   // The made map of the same level.
   sb::NavGraph nav;
@@ -203,81 +308,23 @@ void run_level(gl::Lab& lab, const Level& level, Games& games, gl::LabTable& tab
   }
   ge::ai::Search nav_search;
 
-  int found = 0, reached = 0, at_once = 0, barred = 0, opened = 0, by_nav = 0, number = -1;
   const int only = static_cast<int>(lab.arg_num("trip"));
-  std::set<int32_t> shut;
-  for (Trip& t : trips) {
+  int number = -1;
+  for (Trip& t : c.trips) {
     if (++number != only && only >= 0) continue;
-    const gc::WayMap::Spot& to = m.spots[t.to];
-    const sh::Vec3f from = stand(m.spots[t.from]);
-    const sb::WayGoal goal = sb::way_to_box(to.lo, to.hi);
-    sb::WayPlaySettings how;
-    how.trail = true;
-    t.played = sb::way_play(search, way, m.way.body, m.world, set, from, goal, how);
-    found += t.played.found ? 1 : 0;
-    reached += t.played.reached ? 1 : 0;
-    at_once += t.played.reached && t.played.asked == 1 ? 1 : 0;
-    if (!t.played.found) {
-      const sb::WayBars bars = sb::way_barred(way, m.way.body, from, goal);
-      t.barred = bars.things;
-      for (const int32_t thing : bars.things) shut.insert(thing);
-      if (only >= 0)
-        for (const int32_t thing : bars.things)
-          lab.note("  barred by " + map.entities[static_cast<size_t>(thing)].get("model"));
-      if (bars.reached && !bars.things.empty()) {
-        // As he goes once whatever opens them has been done.
-        barred++;
-        for (const int32_t thing : bars.things) gc::way_map_door(m, thing, true);
-        t.played = sb::way_play(search, m.level(), m.way.body, m.world, set, from, goal, how);
-        for (const int32_t thing : bars.things) gc::way_map_door(m, thing, false);
-        t.opened = t.played.reached;
-        opened += t.opened ? 1 : 0;
-      }
-    }
+    go(c, t);
     if (!nav.nodes.empty()) {
-      const int32_t a = sb::nav_nearest(nav, from), b = sb::nav_nearest(nav, stand(to));
+      const int32_t a = sb::nav_nearest(nav, stand(m.spots[t.from])),
+                    b = sb::nav_nearest(nav, stand(m.spots[t.to]));
       t.by_nav = a >= 0 && b >= 0 && !sb::nav_route(nav, a, b, nav_search).nodes.empty();
-      by_nav += t.by_nav ? 1 : 0;
+      c.by_nav += t.by_nav ? 1 : 0;
     }
-    if (lab.arg_bool("each") || only >= 0 || (t.played.found && !t.played.reached)) {
-      char line[256];
-      std::snprintf(
-          line, sizeof line,
-          "%s trip %d: %s at %.0f %.0f %.0f to %s at %.0f %.0f %.0f: %s, %d asked, way %.1f s, "
-          "played %.1f s",
-          level.name.c_str(), number, m.spots[t.from].name.c_str(), from.x, from.y, from.z,
-          to.name.c_str(), to.lo.x, to.lo.y, to.lo.z,
-          t.opened           ? "barred, reached with that door open"
-          : t.played.reached ? "reached"
-          : t.played.found   ? "NOT reached"
-          : t.barred.empty() ? "no way"
-                             : "barred",
-          t.played.asked, t.played.way_s, static_cast<double>(t.played.played_s));
-      lab.note(line);
-      if (!t.played.reached && t.played.found && !t.played.trail.empty()) {
-        const sh::Vec3f e = t.played.trail.back();
-        std::snprintf(line, sizeof line, "    he ended at %.0f %.0f %.0f", e.x, e.y, e.z);
-        lab.note(line);
-      }
-    }
-  }
-  if (only >= 0) {  // that trip's last way leg by leg, and where he was, step by step
-    const sb::WayPlayed& p = trips[static_cast<size_t>(only) % trips.size()].played;
-    char line[160];
-    for (const sb::WayPace& s : p.last.steps) {
-      std::snprintf(line, sizeof line, "  leg %-10s %.0f %.0f %.0f marks %x",
-                    sb::way_gait_name(s.gait), s.at.x, s.at.y, s.at.z,
-                    static_cast<unsigned>(s.marks));
-      lab.note(line);
-    }
-    for (size_t i = 0; i < p.trail.size(); i += static_cast<size_t>(lab.arg_num("every"))) {
-      std::snprintf(line, sizeof line, "  at %5.2f s: %.1f %.1f %.1f",
-                    static_cast<double>(i) * 0.013, p.trail[i].x, p.trail[i].y, p.trail[i].z);
-      lab.note(line);
-    }
+    if (lab.arg_bool("each") || only >= 0 || (t.played.found && !t.played.reached))
+      tell(c, t, number);
+    if (only >= 0) tell_steps(c, t, static_cast<size_t>(lab.arg_num("every")));
   }
   std::string doors;
-  for (const int32_t thing : shut) {
+  for (const int32_t thing : c.shut) {
     const br::Entity& e = map.entities[static_cast<size_t>(thing)];
     if (!doors.empty()) doors += ", ";
     doors += e.get("classname") + " " + e.get("model");
@@ -285,44 +332,27 @@ void run_level(gl::Lab& lab, const Level& level, Games& games, gl::LabTable& tab
   if (!doors.empty()) lab.note(level.name + ": shut off by " + doors);
 
   const std::string k = "way." + level.name;
-  const double count = static_cast<double>(trips.size());
-  lab.metric(k + ".trips", count, "count");
-  lab.metric(k + ".found", found, "count");
-  lab.metric(k + ".barred", barred, "count");
-  lab.metric(k + ".reached-door-opened", opened, "count");
-  lab.metric(k + ".reached", reached, "count");
-  lab.metric(k + ".reached-first-asking", at_once, "count");
-  lab.metric(k + ".places", static_cast<double>(known), "count");
-  lab.metric(k + ".nav-routes", by_nav, "count");
-  lab.metric(k + ".first-look-ms", first_ms, "ms", gl::Det::measured);
-  lab.metric(k + ".trip-ms", all_ms / count, "ms", gl::Det::measured);
-  lab.metric(k + ".trip-again-ms", again_ms / count, "ms", gl::Det::measured);
-  lab.metric(k + ".nav-build-ms", nav_ms, "ms", gl::Det::measured);
-  table.rows.push_back({level.name, std::to_string(trips.size()), std::to_string(found),
-                        std::to_string(reached), std::to_string(at_once), std::to_string(barred),
-                        std::to_string(opened), std::to_string(by_nav), std::to_string(known)});
-
-  // From above.
-  shooters_edge::livemap::Plate plate;
-  std::span<const uint8_t> palette;
-  if (games.content != nullptr) palette = cl::game_palette(games.files, games.palette_store);
-  if (!shooters_edge::livemap::build_plate(
-          level.bytes, level.name, palette, static_cast<int>(lab.arg_num("size")), &plate, &error,
-          games.content != nullptr ? &games.files : nullptr, games.content)) {
-    lab.fail("se-way: " + level.name + " from above: " + error, "Skill: map-design.");
-    return;
-  }
-  gl::Picture p{plate.image.width, plate.image.height, plate.image.rgba};
-  for (size_t i = 3; i < p.rgba.size(); i += 4) p.rgba[i] = 255;
-  for (const Trip& t : trips) draw_trail(p, plate.frame, m, t);
-  lab.shot({level.name,
-            level.name + ": ways found and played with no bot map",
-            "The map from above. Each line is a trip as the player's own move went it: yellow on "
-            "the ground, red in the air, blue in water; a ring where it starts, a dot where it "
-            "ends (green: got there; magenta: did not).",
-            "lines along floors and stairs, red over gaps and down ledges, no magenta",
-            {{"map", level.name}, {"trips", std::to_string(trips.size())}}},
-           p);
+  const double count = static_cast<double>(c.trips.size());
+  const std::pair<const char*, double> counts[] = {{".trips", count},
+                                                   {".found", c.found},
+                                                   {".barred", c.barred},
+                                                   {".reached-door-opened", c.opened},
+                                                   {".reached", c.reached},
+                                                   {".reached-first-asking", c.at_once},
+                                                   {".places", static_cast<double>(known)},
+                                                   {".nav-routes", c.by_nav}};
+  for (const auto& [what, value] : counts) lab.metric(k + what, value, "count");
+  const std::pair<const char*, double> times[] = {{".first-look-ms", first_ms},
+                                                  {".trip-ms", all_ms / count},
+                                                  {".trip-again-ms", again_ms / count},
+                                                  {".nav-build-ms", nav_ms}};
+  for (const auto& [what, value] : times) lab.metric(k + what, value, "ms", gl::Det::measured);
+  std::vector<std::string> row{level.name};
+  for (const int n : {static_cast<int>(c.trips.size()), c.found, c.reached, c.at_once, c.barred,
+                      c.opened, c.by_nav, static_cast<int>(known)})
+    row.push_back(std::to_string(n));
+  table.rows.push_back(row);
+  draw(c, level, games);
 }
 
 void run(gl::Lab& lab) {

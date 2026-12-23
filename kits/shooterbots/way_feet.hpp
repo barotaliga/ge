@@ -59,6 +59,9 @@ class WayFeet {
   void leap(const WaySelf& self, float seconds, WayKeys& keys);
   void ladder(const WaySelf& self, WayKeys& keys);
   void swim(const WaySelf& self, WayKeys& keys) const;
+  void drop(const WaySelf& self, WayKeys& keys) const;
+  void walk(const WaySelf& self, WayKeys& keys) const;
+  bool headway(const WaySelf& self, float seconds, bool passed);
 
   std::vector<WayPace> steps_;
   WayWalker body_;

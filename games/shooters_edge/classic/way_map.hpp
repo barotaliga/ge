@@ -4,7 +4,8 @@
 //
 // What its entities make of the level, at rest as the map starts:
 //
-// - WALLS that are models of their own (`func_wall`, `func_explosive`, a button) are solid;
+// - WALLS that are models of their own (`func_wall`, a button) are solid; one that a shot blows up
+//   (`func_explosive`) is an open zone, one that only something else sets off a bar;
 // - A DOOR that opens to a touch is an open zone, a moment's wait, its entity the zone's thing. One
 //   opened from elsewhere (it has a `targetname`, or wants a key) stands shut, a bar: `way_barred`
 //   names it, and `way_map_door` opens it;

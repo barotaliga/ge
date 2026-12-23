@@ -10,7 +10,8 @@ module's own finder hold it to, answer 27 the numbers of its body.
 **How.**
 
 - The body is a `WayWalker`: half width 18, 24 below the origin, 48 above standing and 24 stooped,
-  eyes 40, step 18, jump 270 onto 56, 256 a second (352 at a sprint) and 80 stooped, floats 14 deep,
+  eyes 40, afloat from water 8 over the origin (`waist`), step 18, jump 270 onto 56, 256 a second
+  (352 at a sprint) and 80 stooped, floats 14 deep,
   a floor steeper than 0.8 only for want of better (`sure_floor`), 12 s of air, and what a fall does
   (242 units 10, 300 15, 362 25, 419 50, 481 all of it) as `fall_harm`.
 - The level is a `WayLevel`: one sweep over what the campaign's server holds solid, without bodies,
@@ -19,6 +20,8 @@ module's own finder hold it to, answer 27 the numbers of its body.
 - `WayFeet` gives the keys for the leg he is on, `WaySearch::find` with `WayAim::hidden` and `sight`
   the places to hide and to shoot from, `way_barred` what stands in the way.
 
-**What to look at first.** The feet were held to Quake's and Quake II's moves; this game's sprint, its
-stamina and its slow stooped step are not tried. A search asked in the middle of a fight should
+**What to look at first.** In single player 850 ms must pass between two jumps (500 in
+multiplayer), and the feet know no such rest: a leap asked for too soon walks him off the edge, so a
+leg that jumps waits for it before the run-up. The feet were held to Quake's and Quake II's moves;
+this game's sprint, its stamina and its slow stooped step are not tried. A search asked in the middle of a fight should
 use `begin` and `work`, a few hundred places a frame.

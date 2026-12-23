@@ -1,5 +1,6 @@
-// A WAY THROUGH ANY LEVEL, FELT OUT WITH THE PLAYER'S OWN BODY: from where he is to a place, over
-// the level as it stands at this moment, with nothing made ready for it. It complements the nav
+// THE WAY SEARCH. Given a start, a goal and what a sweep answers right now (way_level.hpp), it
+// gives back the quickest list of paces between them, or none; no file is built for the map. It
+// complements the nav
 // graph (nav.hpp), which is built for a map beforehand and proven by the move: this one is for the
 // places such a graph leaves out, for levels that have none, and for a level that doors, lifts and
 // breakable walls have changed since.

@@ -14,7 +14,8 @@ namespace ge::shooterbots {
 
 namespace {
 
-constexpr float kFlat = 4;    // a rise under this is no step
+constexpr float kFlat = 4;      // a rise under this is no step
+constexpr float kOntoEdge = 4;  // how far over a narrow ledge he comes down
 constexpr float kStride = 1;  // what he travels in a tick at the least, when he comes to it slowly
 
 // The eight ways round, the four square ones first.
@@ -200,6 +201,14 @@ void WayLook::hop(Vec3f to) {
         sweep(p_.at, p_.at + Vec3f{0, 0, body_.jump_onto}, WayPose::stand).share * body_.jump_onto;
   Landing l = across(to, raised_[1], WayPose::stand, 0);
   if (!l.ok && body_.stoops()) l = across(to, raised_[1], WayPose::low, 0);
+  // A ledge narrower than a column, with more wall behind it: just onto its edge.
+  if (!l.met.free()) {
+    Vec3f dir{to.x - p_.at.x, to.y - p_.at.y, 0};
+    normalize(dir);
+    const WayTouch face = sweep(p_.at, {to.x, to.y, p_.at.z}, WayPose::stand);
+    if (!face.free() && !face.inside)
+      l = across(mad(face.at, kOntoEdge, dir), raised_[1], WayPose::stand, 0);
+  }
   if (!l.ok || l.normal.z < body_.floor || swims(l.at)) return;
   const float rise = l.at.z - p_.at.z;
   add(l.at, marks_at(l.at, l.pose), WayGait::hop,
