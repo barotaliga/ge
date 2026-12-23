@@ -1,8 +1,8 @@
 // THE LIVE BOUNCE (render/relight.hpp): what the lamps' changes and the guests add to the light that
-// bounces round a room, over what the field was built with. Two passes a frame, over links worked
-// out once: every tile sends on what it now gets more (or less) of, then every tile corner sums what
-// the tiles it sees send it. The corners' light goes back into the tiles the next frame, so each
-// frame the light goes round once more.
+// bounces round a room, over what the field was built with. Two passes, a frame each, over links worked
+// out once: in one frame every tile sends on what it now gets more (or less) of, in the next every
+// tile corner sums what the tiles it sees send it. The corners' light goes back into the tiles after
+// that, so every second frame the light goes round once more.
 //
 // ge:summary The live bounce: tiles send their change of light, corners gather it over links
 // ge:keywords relight bounce radiosity delta links indirect-light flicker rocket-light compute
@@ -13,7 +13,7 @@
 @group(0) @binding(1) var<storage, read> grounds: array<vec4u>;
 @group(0) @binding(2) var<storage, read> book: array<u32>;
 @group(0) @binding(3) var<storage, read> changes: array<vec4f>;  // a lamp's colour now less its own
-@group(0) @binding(4) var<storage, read> means: array<vec4f>;    // the guests' mean light a tile
+@group(0) @binding(4) var<storage, read> means: array<vec4f>;    // the mean of each guest's light a tile
 @group(0) @binding(5) var<storage, read> links: array<u32>;      // nodes + 1 firsts, then the links
 @group(0) @binding(6) var<storage, read_write> live: array<u32>;
 @group(0) @binding(7) var<storage, read_write> sent: array<vec2u>;
@@ -37,10 +37,18 @@ fn send_main(@builtin(global_invocation_id) id: vec3u) {
     let lamp = (book[rec + (k >> 1u)] >> ((k & 1u) * 16u)) & 0xffffu;
     e += changes[lamp].rgb * unpack2x16float(shares[k >> 1u])[k & 1u];
   }
-  if (bitcast<u32>(means[t].w) == info.counts.w) {
+  if (info.rows.w > 0u && live[2u * t] != 0u) {
+    let names = live[2u * t + 1u];
+    var guests = vec3f(0.0);
+    for (var k = 0u; k < 4u; k++) {
+      let who = (names >> (k * 4u)) & 15u;
+      if (who != 15u) {
+        guests += info.guests[who].colour * means[t][k];
+      }
+    }
     // A guest shines past the mood's gain, which the shader puts on all that bounces.
     let g = 0.25 * dot(vec2f(1.0), unpack2x16float(book[rec + 7u]) + unpack2x16float(book[rec + 8u]));
-    e += means[t].rgb / max(g, 0.05);
+    e += guests / max(g, 0.05);
   }
   for (var c = 0u; c < 4u; c++) {
     e += 0.25 * node_light(book[rec + 9u + c]);

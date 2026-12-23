@@ -271,8 +271,8 @@ void run(gl::Lab& lab) {
     want.shot.bright = static_cast<float>(lab.arg_num("bright"));
     want.shot.dark = static_cast<float>(lab.arg_num("dark"));
     want.shot.lamps = want.lamps;
-    // The bounce steps once a frame, so a change needs a few to come round.
-    const int settle = want.shot.guests.empty() && want.lamps == 1 ? 0 : 16;
+    // The bounce goes round in two frames, so a change needs a few to come home.
+    const int settle = want.shot.guests.empty() && want.lamps == 1 ? 0 : 32;
     for (int i = 0; i < settle; i++) st::draw_stage(d, stage, world, field, want.shot, false);
     const gl::Picture p = st::draw_stage(d, stage, world, field, want.shot);
     lab.shot({want.id,

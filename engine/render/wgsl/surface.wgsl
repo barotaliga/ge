@@ -40,7 +40,8 @@ fn surface_f0(s: Surface) -> vec3f {
 
 // Schlick's Fresnel, with the lobe faded out under 2 % reflectance (none at all at f0 = 0).
 fn surface_fresnel(f0: vec3f, cos_h: f32) -> vec3f {
-  let k = pow(1.0 - clamp(cos_h, 0.0, 1.0), 5.0);
+  let away = 1.0 - clamp(cos_h, 0.0, 1.0);
+  let k = away * away * away * away * away;
   return f0 + (clamp(50.0 * f0.g, 0.0, 1.0) - f0) * k;
 }
 
@@ -78,6 +79,34 @@ fn surface_diffuse_weight(s: Surface, v: vec3f, l: vec3f) -> vec3f {
     return vec3f(1.0 - s.metal);
   }
   return (1.0 - surface_fresnel(f0, dot(v, normalize(l + v)))) * (1.0 - s.metal);
+}
+
+// Both at once, for a shader that sums many lamps: the way half between light and eye, and what the
+// surface is, are worked out once.
+struct SurfaceShares {
+  diffuse: vec3f,   // surface_diffuse_weight
+  specular: vec3f,  // surface_specular
+}
+
+fn surface_shares(s: Surface, n: vec3f, v: vec3f, l: vec3f) -> SurfaceShares {
+  let f0 = surface_f0(s);
+  if (max(f0.r, max(f0.g, f0.b)) <= 0.0) {
+    return SurfaceShares(vec3f(1.0 - s.metal), vec3f(0.0));
+  }
+  let h = normalize(l + v);
+  let f = surface_fresnel(f0, dot(v, h));
+  let diffuse = (1.0 - f) * (1.0 - s.metal);
+  let nl = dot(n, l);
+  if (nl <= 0.0) {
+    return SurfaceShares(diffuse, vec3f(0.0));
+  }
+  let nv = max(dot(n, v), 1e-4);
+  let nh = max(dot(n, h), 0.0);
+  let a = ggx_alpha(s.rough);
+  let a2 = a * a;
+  let dd = nh * nh * (a2 - 1.0) + 1.0;
+  let vis = nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2);
+  return SurfaceShares(diffuse, f * (0.5 * a2 * nl / (PI * dd * dd * vis)));
 }
 
 // THE WHOLE RESPONSE to light from `l` (unit): the radiance toward `v` per unit of irradiance
