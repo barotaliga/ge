@@ -39,6 +39,8 @@
 #include <vector>
 
 #include "console/console.hpp"
+#include "core/libm/libm.hpp"
+#include "core/math.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "net/address.hpp"
@@ -306,7 +308,8 @@ void aims(Player& p) {
   for (int i = 0; p.lies != 0 && i < stream.newest.entity_count; ++i) {
     const auto& e = stream.entity(stream.newest, i);
     if (e.number < cn::kRtcwMaxClients || e.weapon != p.lies) continue;
-    const float away = std::hypot(e.pos.base[0] - me.origin[0], e.pos.base[1] - me.origin[1]);
+    const float away =
+        float(ge::core::hypot(e.pos.base[0] - me.origin[0], e.pos.base[1] - me.origin[1]));
     if (away >= nearest) continue;
     nearest = away;
     at = {e.pos.base[0], e.pos.base[1], e.pos.base[2]};
@@ -315,23 +318,24 @@ void aims(Player& p) {
   const auto turn = [&me](int k) { return float(me.delta_angles[k]) * 360 / 65536; };
   if (aims) {
     const float x = at.x - me.origin[0], y = at.y - me.origin[1], z = at.z - me.origin[2] - kEye;
-    r.view.y = std::atan2(y, x) * kDegrees - turn(1);
-    r.view.x = -std::atan2(z, std::hypot(x, y)) * kDegrees - turn(0);
+    r.view.y = float(ge::core::libm::atan2(y, x)) * kDegrees - turn(1);
+    r.view.x = float(-ge::core::libm::atan2(z, ge::core::hypot(x, y))) * kDegrees - turn(0);
   }
   if (!p.walks) return;
-  const float x = p.to.x - me.origin[0], y = p.to.y - me.origin[1], far = std::hypot(x, y);
+  const float x = p.to.x - me.origin[0], y = p.to.y - me.origin[1],
+              far = float(ge::core::hypot(x, y));
   if (far < kNear) {
     r.hands.forward = r.hands.side = 0;
     p.walks = false;
     return;
   }
   if (!aims) {
-    r.view.y = std::atan2(y, x) * kDegrees - turn(1);
+    r.view.y = float(ge::core::libm::atan2(y, x)) * kDegrees - turn(1);
     r.view.x = -turn(0);
   }
-  const float way = std::atan2(y, x) - (r.view.y + turn(1)) / kDegrees;
-  r.hands.forward = int16_t(std::lround(std::cos(way) * float(kRun)));
-  r.hands.side = int16_t(std::lround(-std::sin(way) * float(kRun)));
+  const float way = float(ge::core::libm::atan2(y, x)) - (r.view.y + turn(1)) / kDegrees;
+  r.hands.forward = int16_t(std::lround(ge::core::libm::cos(way) * float(kRun)));
+  r.hands.side = int16_t(std::lround(-ge::core::libm::sin(way) * float(kRun)));
 }
 
 void reads_level(Run& run, size_t who) {
