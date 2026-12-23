@@ -14,4 +14,5 @@ own sky faces do hide what is behind them, in both its looks. So the draw is tol
 (`Options::sky_behind`), and the shader sets such a sky's depth past every wall (`sky_set_back`,
 `kits/brush/app/bsp.wgsl`), in all looks. At `r_quality` 7 the eight worst views of demo2 and demo3 are
 the same picture as before but for demo3-8's wall. demo3-8 is 99.95% within 16 levels with `vid_ref gl`;
-no view of the tour fell, and the 24 mean 99.87%.
+no view of the tour fell, and the 24 mean 99.87%. The engine's clouds are
+no longer drawn over a pack's own sky (`client/world_draw.cpp`): a low one hung in front of it.

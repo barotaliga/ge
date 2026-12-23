@@ -12,4 +12,6 @@ print the hit face's texinfo beside the other texinfos of the same name.
 
 A sky pushed behind everything needs a depth, not zero: the engine's own cloud pass fills every pixel
 whose depth is about zero, so a sky at 1e-9 is painted over with clouds. `sky_set_back` puts it far past
-the walls instead. Pushing it back is for maps of that family alone: Quake's sky faces hide what is behind.
+the walls instead. Pushing it back is for maps of that family alone: Quake's sky faces hide what is behind. And a distance does not keep
+clouds off for good (a low one hangs nearer): the frame draws no cloud over a pack's own sky at all.
+Run the map tour again after merging main when either side touched a sky.
