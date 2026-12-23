@@ -42,8 +42,7 @@ TEST(rtcw_a_loop_is_as_loud_at_each_distance_as_the_game_has_it) {
 
 TEST(rtcw_fires_that_sound_alike_are_one_voice_as_loud_as_all) {
   const ge::shooter::Vec3f eye{100, 50, 40};
-  std::vector<cl::RtcwLoop> loops;
-  for (int n = 0; n < 40; ++n) loops.push_back({.sound = 5, .at = {100, 250, 40}, .volume = 0.1F});
+  std::vector<cl::RtcwLoop> loops(40, {.sound = 5, .at = {100, 250, 40}, .volume = 0.1F});
   loops.push_back({.sound = 5, .at = {100, -150, 40}, .volume = 4});
   loops.push_back({.sound = 6, .at = {400, 50, 40}});
   loops.push_back({.sound = 7, .at = {4000, 50, 40}});
@@ -73,6 +72,7 @@ TEST(rtcw_a_voice_keeps_its_seat_while_others_come_and_go) {
   CHECK(seat_of(h, 9) == nullptr && seat_of(h, 4) == nullptr);
   // More than there are seats: the loudest have them.
   std::vector<cl::RtcwLoop> many;
+  many.reserve(40);
   for (int n = 1; n <= 40; ++n)
     many.push_back({.sound = n, .at = {}, .volume = 0.1F + float(n) * 0.01F});
   cl::rtcw_hear_loops(h, many, eye);

@@ -401,6 +401,7 @@ void RtcwThings::read(const ThingsRead& r) {
   hand_.read(r);
   const RtcwMapFogs fogs = rtcw_map_fogs(*r.map, *r.book);
   std::vector<ge::shooter::Vec3f> middles;
+  middles.reserve(r.map->models.size());
   for (const ge::brush::Model& m : r.map->models)
     middles.push_back(
         {(m.mins[0] + m.maxs[0]) / 2, (m.mins[1] + m.maxs[1]) / 2, (m.mins[2] + m.maxs[2]) / 2});
