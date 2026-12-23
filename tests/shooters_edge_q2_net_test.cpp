@@ -593,7 +593,7 @@ TEST(the_last_slot_is_kept_for_a_vip_or_the_servers_password) {
 // stays.
 TEST(an_idle_player_is_dropped) {
   cn::Q2NetConfig cfg;
-  cfg.idle_time = 2;
+  cfg.idle.limit_s = 2;
   auto r = rig(cfg);
   cn::Q2ClientConfig idle;
   idle.name = "idler";
@@ -612,6 +612,48 @@ TEST(an_idle_player_is_dropped) {
   bool told = false;
   for (const std::string& l : r->server.log) told = told || l == "idler dropped: idling";
   CHECK(told);
+}
+
+// sv_idlekick_time "3 2 watch" and sv_talkdebt 2: the idle is warned, then made a watcher and left
+// alone; a third line at once is refused to its sender alone.
+TEST(an_idle_player_is_warned_then_watches_and_a_talker_waits) {
+  cn::Q2NetConfig cfg;
+  cfg.idle = {3, 2, true};
+  cfg.talk_debt.limit_s = 2;
+  auto r = rig(cfg);
+  cn::Q2ClientConfig idle;
+  idle.name = "idler";
+  cn::Q2ClientEnd& a = join(*r, idle);
+  cn::Q2ClientConfig busy;
+  busy.name = "busy";
+  busy.brain = [](int tick) {
+    sh::MoveCmd m = forward(tick);
+    if ((tick / 40) % 2 == 1) m.forward = static_cast<int16_t>(-m.forward);
+    return m;
+  };
+  cn::Q2ClientEnd& b = join(*r, busy);
+  run(*r, 100);
+  for (const char* line : {"say one", "say two", "say three"}) cn::q2_client_command(b, line);
+  run(*r, 700);  // over 9 s: long past a second limit
+  auto heard = [](const cn::Q2ClientEnd& c, const std::string& part) {
+    int n = 0;
+    for (const std::string& l : c.prints) n += l.find(part) != std::string::npos;
+    return n;
+  };
+  CHECK(heard(b, "busy: one") == 1 && heard(b, "busy: three") == 0);
+  CHECK(heard(b, "You are talking too much. Wait ") == 1);
+  CHECK(heard(a, "You are talking too much.") == 0);
+  std::string told;
+  for (const std::string& l : a.prints) told += l;
+  CHECK_MSG(told.find("You will be moved to the spectators for idling in 2 seconds.") !=
+                std::string::npos,
+            told);
+  CHECK_MSG(heard(a, "You will be moved") == 1, told);
+  CHECK(heard(b, "idler was moved to the spectators for idling.") == 1);
+  CHECK(a.stage == cn::ClientStage::active && b.stage == cn::ClientStage::active);
+  int watching = 0;
+  for (const cn::Q2NetClient& c : r->server.clients) watching += c.spectator;
+  CHECK(watching == 1);
 }
 
 // sv_locked, set by the admin while the server runs: a newcomer is refused until it is unlocked.

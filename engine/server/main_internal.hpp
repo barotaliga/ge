@@ -30,6 +30,7 @@
 #include "server/error_storm.hpp"
 #include "server/hand_record.hpp"
 #include "server/main.hpp"
+#include "server/order.hpp"
 #include "server/record.hpp"
 #include "server/router.hpp"
 #include "server/server.hpp"
@@ -143,6 +144,7 @@ struct ServerProcess {
   ServerConfig c;
   ServerCfg cfg;
   AdminFeatures admin;
+  OrderFeatures order;
   Features features;
 };
 

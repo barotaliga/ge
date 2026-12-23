@@ -61,6 +61,7 @@ struct BspCull {
   // Each brush model's turn about the map's origin (a quaternion x y z w; `set_movers`).
   std::vector<std::array<float, 4>> turns;
   bool moved = false;
+  std::vector<uint8_t> moved_models;                           // which of them, a byte each
   wgpu::Buffer src, chunk_buf, pvs, dst, words, args, params;  // words: size, drawn a chunk
   std::vector<uint32_t> args_reset;
   wgpu::BindGroupLayout layout;
@@ -69,6 +70,24 @@ struct BspCull {
   // This frame's (prepare_bsp_cull).
   uint32_t eye_leaf = 0;
   uint32_t in_set = 0;  // chunks in the potentially visible set
+  // THE SETS KEPT. An eye that stays in its leaf sees the same faces: `seen` and the first row of
+  // `bits` are made again only when what they were made from changes. One for the frame's
+  // visibility and one for none, as a frame with a see-through liquid in view asks for both.
+  struct SetKey {
+    uint32_t leaf = 0, also = 0;
+    bool pvs = false, into_water = false, no_world = false;
+    std::vector<uint8_t> areas, removed;  // the areas shown; a byte a brush model, 1 when removed
+    bool operator==(const SetKey&) const = default;
+  };
+  struct Set {
+    SetKey of;
+    bool held = false;
+    uint32_t in_set = 0;
+    std::vector<uint8_t> seen;
+    std::vector<uint32_t> bits;
+  };
+  std::array<Set, 2> sets;  // by `pvs`
+  SetKey asked;             // this frame's (kept for its room)
   std::vector<uint8_t> seen;
   // Three rows of a bit a chunk (bsp_cull.wgsl's pvs): in the set, a light of the moment's
   // reaching it, the sky (`sky_seen`, when this frame lights by it).

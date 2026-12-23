@@ -265,10 +265,12 @@ int ServerProcess::configure(const std::vector<std::string>& args, const ServerG
   con.set_command_related("macrolist", "draw");
   // Each line the terminal prints, as it is.
   con.set_sink([](std::string_view line) { terminal_print("", line); });
-  if (game.serve == nullptr)
+  if (game.serve == nullptr) {
     features.list = admin_features(admin);
-  else
+    features.list.push_back(order_talk_feature(order));  // sv_talkdebt
+  } else {
     features.list.push_back(admin_log_feature(admin));  // the game's own: its lines, sv_log_file
+  }
   std::string error;
   if (!server_configure(con, args, c, cfg, game, error, &features)) {
     say(stderr, "%s: %s\n", game.binary, error.c_str());

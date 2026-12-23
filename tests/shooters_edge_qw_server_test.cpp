@@ -369,7 +369,7 @@ TEST(an_idle_client_is_dropped) {
   auto owned = std::make_unique<Rig>();
   Rig& rig = *owned;
   cn::ServerConfig cfg;
-  cfg.idle_time = 2;
+  cfg.idle.limit_s = 2;
   CHECK(rig.start(cfg));
   gn::Transport ct[2];
   auto c = std::make_unique<cn::QwClientEnd[]>(2);
@@ -392,6 +392,49 @@ TEST(an_idle_client_is_dropped) {
   bool told = false;
   for (const std::string& l : c[1].prints) told = told || l == "idler was dropped for idling.\n";
   CHECK(told);
+}
+
+// sv_idlekick_time "3 2" and sv_talkdebt 2: the idle is warned before the drop, and a third line
+// at once is refused to its sender alone.
+TEST(an_idle_client_is_warned_and_a_talker_told_to_wait) {
+  auto owned = std::make_unique<Rig>();
+  Rig& rig = *owned;
+  cn::ServerConfig cfg;
+  cfg.idle = {3, 2, false};
+  cfg.talk_debt.limit_s = 2;
+  CHECK(rig.start(cfg));
+  gn::Transport ct[2];
+  auto c = std::make_unique<cn::QwClientEnd[]>(2);
+  for (int i = 0; i < 2; i++) {
+    gn::open_sim_transport(ct[i], rig.net,
+                           gn::sim_address(static_cast<uint32_t>(i + 1), cn::kPortClient));
+    cn::ClientConfig cc;
+    cc.name = i == 0 ? "idler" : "talker";
+    cc.qport = static_cast<uint16_t>(100 + i);
+    cc.seed = i + 1;
+    if (i == 0) cc.script = [](int, int) { return sh::MoveCmd{}; };
+    cn::client_start(c[i], ct[i], gn::sim_address(0, cn::kPortServer), cc, 0);
+  }
+  auto run = [&](int frames) {
+    for (int f = 0; f < frames; f++) {
+      rig.frame();
+      for (int i = 0; i < 2; i++) cn::client_tick(c[i], rig.now);
+    }
+  };
+  auto heard = [&](int i, const std::string& part) {
+    int n = 0;
+    for (const std::string& l : c[i].prints) n += l.find(part) != std::string::npos;
+    return n;
+  };
+  run(120);
+  CHECK(c[1].stage == cn::ClientStage::active);
+  for (const char* line : {"say one", "say two", "say three"}) cn::client_command(c[1], line);
+  run(1000);
+  CHECK(heard(1, "one") == 1 && heard(1, "three") == 0);
+  CHECK(heard(1, "You are talking too much. Wait ") == 1);
+  CHECK(heard(0, "You are talking too much.") == 0);
+  CHECK(heard(0, "You will be dropped for idling in 2 seconds.") == 1);
+  CHECK(c[0].stage != cn::ClientStage::active);
 }
 
 TEST(renames_past_the_limit_are_refused_and_the_rest_told) {

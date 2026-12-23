@@ -123,7 +123,7 @@ fn fs_below(in: VertexOut) -> BelowOut {
     if (dot(tr, tr) < 1e-6) {
       tr = normalize(d - n * dot(d, n) + n * 0.02);
     }
-    let sky = mix(room * kRoomAlbedo, sky_luminance(normalize(vec3f(tr.x, max(tr.y, 0.01), tr.z))),
+    let sky = mix(room * kRoomAlbedo, clouded_sky(normalize(vec3f(tr.x, max(tr.y, 0.01), tr.z))),
                   open);
     if (body.view.y > 0.5) {
       // The game's view up, its camera on the surface straight over the eye: what the bent ray

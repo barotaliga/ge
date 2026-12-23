@@ -8,11 +8,12 @@
 // on a virtual clock off one seed. Then THE ADMINISTRATOR (server/admin_trial.hpp): a player
 // runs rcon (refused without the password), kicks and bans over the session, and a feature the
 // trial adds to the list answers with no edit in the core; her console and the server log are
-// drawn side by side.
+// drawn side by side. And KEEPING ORDER (server/order_trial.hpp): a player who does nothing warned
+// and removed, one who talks too much refused, lives kept over a leave, a side too far ahead shut.
 //
 // ge:summary Lab: the server core: dedicated, listen and networked runs, the LAN browser, seats
 // ge:keywords lab server server-core dedicated-server listen-server lan-browser seats join
-// ge:keywords digest picture preset admin rcon kick ban feature
+// ge:keywords digest picture preset admin rcon kick ban feature order idle
 // ge:skill net labs
 // ge:test tests/server_core_test.cpp
 #include <cstdio>
@@ -23,6 +24,7 @@
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "server/admin_trial.hpp"
+#include "server/order_trial.hpp"
 #include "server/trial.hpp"
 #include "ui/draw.hpp"
 #include "ui/font.hpp"
@@ -190,8 +192,34 @@ void run_admin(gl::Lab& lab) {
   lab.table(std::move(table));
 }
 
+// THE FEATURES THAT KEEP ORDER (server/order_trial.hpp), a row a preset.
+void run_order(gl::Lab& lab) {
+  gl::LabTable table{
+      "keeping order over the network (the order trial)",
+      {"preset", "idle: warned, removed", "who moves is left alone", "lines through of 5",
+       "side refused", "lives kept over a leave", "back next round", "digest"},
+      {}};
+  for (const std::string& name : split(lab.arg("presets"))) {
+    gs::OrderTrialConfig c;
+    c.seed = static_cast<uint32_t>(lab.arg_num("seed"));
+    if (!ge::net::conditions_preset(name, c.link)) continue;  // refused below
+    const gs::OrderTrial t = gs::run_order_trial(c);
+    if (!t.error.empty()) lab.fail(name + ": the order trial: " + t.error, "skill: net.");
+    if (t.error.empty() && !t.ok)
+      lab.fail(name + ": the order trial missed a step (the table's NO)",
+               "Run tests/server_order_test.cpp and read engine/server/order.cpp; skill: net.");
+    const auto yes = [](bool b) { return std::string(b ? "yes" : "NO"); };
+    table.rows.push_back({name, yes(t.idle_warned && t.idle_removed), yes(t.moving_kept),
+                          std::to_string(t.lines_through), yes(t.side_refused), yes(t.lives_kept),
+                          yes(t.lives_back), hex(t.digest)});
+    lab.metric(name + ".order_ok", t.ok ? 1 : 0, "");
+  }
+  lab.table(std::move(table));
+}
+
 void run(gl::Lab& lab) {
   run_admin(lab);
+  run_order(lab);
   gs::TrialConfig base;
   base.seed = static_cast<uint32_t>(lab.arg_num("seed"));
   base.server.hostname = "Ring Night";

@@ -28,9 +28,17 @@ struct Run {
   cl::RtcwBolts bolts;
   ge::core::Rng dice = ge::core::make_rng(5);
   cl::RtcwGlowEye eye;
+  bool classic = true;
   void step(const cl::RtcwBoltSource& s, std::vector<cl::RtcwBoltTarget> foes, int32_t now,
             const cl::RtcwBoltSweep& sweep) {
-    cl::step_rtcw_bolts(bolts, {&s, 1}, foes, eye, now, dice, sweep);
+    cl::step_rtcw_bolts(bolts, {&s, 1}, foes, eye, now, classic, dice, sweep);
+  }
+  const ge::particles::BoltMark& mark(int32_t entity, size_t n) const {
+    return bolts.held.at(entity).seeker.marks[n];
+  }
+  V3 at(int32_t entity, size_t n) const {  // the engine's up is y
+    const auto& a = mark(entity, n).at;
+    return {static_cast<float>(a[0]), static_cast<float>(a[2]), static_cast<float>(a[1])};
   }
   V3 end(size_t n) const {
     const auto& j = bolts.ribbons[n].joints.back();
@@ -66,15 +74,22 @@ TEST(rtcw_a_tesla_with_no_foe_stays_on_the_walls_it_finds) {
   const cl::RtcwBoltSource gun{.entity = 1};
   run.step(gun, {}, 1000, wall);
   std::vector<V3> first;
-  for (const auto& e : run.bolts.held.at(1).ends) first.push_back(e.at);
-  CHECK(first.size() == 4 && run.bolts.scorches.size() == 4);
+  for (size_t n = 0; n < 4; ++n) first.push_back(run.at(1, n));
+  CHECK(run.bolts.scorches.size() == 4);
   for (const auto& s : run.bolts.scorches) CHECK(s.way[0] < -0.5f);
   for (const V3& at : first) CHECK_MSG(std::fabs(at[0] - 200) < 0.1f, std::to_string(at[0]));
   run.step(gun, {}, 2000, wall);
-  CHECK(run.bolts.scorches.empty());
-  for (size_t n = 0; n < 4; ++n) CHECK(off(run.bolts.held.at(1).ends[n].at, first[n]) == 0);
+  // But for those too far off its aim, which look again.
+  size_t held = 0;
+  for (size_t n = 0; n < 4; ++n) {
+    const float far = std::hypot(first[n][0], first[n][1], first[n][2]);
+    if (first[n][0] < 0.7f * far) continue;
+    ++held;
+    CHECK(off(run.at(1, n), first[n]) == 0);
+  }
+  CHECK(held > 0 && run.bolts.scorches.size() == 4 - held);
   run.step(gun, {}, 6000, wall);
-  CHECK(off(run.bolts.held.at(1).ends[0].at, first[0]) > 0);
+  CHECK(off(run.at(1, 0), first[0]) > 0);
   CHECK(run.bolts.lights.size() == 1);
 }
 
@@ -109,17 +124,34 @@ TEST(rtcw_a_coils_bolts_stay_and_creep) {
                                 .round = 50,
                                 .stays_ms = 5000};
   run.step(coil, {}, 1000, wall);
-  const auto ends = run.bolts.held.at(7).ends;
+  V3 ends[4];
+  uint32_t serials[4];
+  for (size_t n = 0; n < 4; ++n) ends[n] = run.at(7, n), serials[n] = run.mark(7, n).serial;
   int32_t stay = 0;
   run.step(coil, {}, 1010, wall);
-  for (size_t n = 0; n < ends.size(); ++n) {
-    const auto& now = run.bolts.held.at(7).ends[n];
-    if (now.since_ms != ends[n].since_ms) continue;
+  for (size_t n = 0; n < 4; ++n) {
+    if (run.mark(7, n).serial != serials[n]) continue;
     ++stay;
-    CHECK(now.creeps[0] == 0);  // along the wall only
-    CHECK(now.creeps[1] != 0 || now.creeps[2] != 0);
+    const V3 now = run.at(7, n);
+    CHECK(std::fabs(now[0] - ends[n][0]) < 1e-3f);  // along the wall only
+    CHECK(now[1] != ends[n][1] || now[2] != ends[n][2]);
   }
   CHECK(stay > 0);
+}
+
+TEST(rtcw_a_bolt_stands_while_it_stays_and_writhes_in_the_modern_picture) {
+  for (const bool classic : {true, false}) {
+    Run run;
+    run.classic = classic;
+    run.step({.entity = 1}, {}, 1000, wall);
+    const auto bend = [&run] {
+      const auto& j = run.bolts.ribbons.front().joints[2];
+      return V3{j.at[0], j.at[1], j.at[2]};
+    };
+    const V3 was = bend();
+    run.step({.entity = 1}, {}, 1240, wall);  // the same rows, by the clock
+    CHECK((off(bend(), was) == 0) == classic);
+  }
 }
 
 TEST(rtcw_a_charged_loper_lights_the_ground_and_crackles_till_a_moment_after) {

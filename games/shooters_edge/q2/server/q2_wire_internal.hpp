@@ -11,7 +11,10 @@
 #include "shooters_edge/q2/server/q2_wire.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstring>
+#include <string>
+#include <string_view>
 
 #include "brush/areas.hpp"
 #include "brush/md4.hpp"
@@ -187,8 +190,14 @@ constexpr TeName kTeNames[] = {
 bool write_flash(Out& o, const NetEvent& e);
 bool write_temp_entity(Out& o, const NetEvent& e, bool quake_looks);
 int wire_model(int ours);
+struct ConfigViews {
+  std::array<std::string_view, kQ2ConfigStrings> cs;
+  std::array<std::string, sh::kMaxClients + 3> own;  // the size, the checksum, the map, the skins
+  void read(const RulesCommon& c, const Q2WireOptions& opt);
+};
 void config_strings(const RulesCommon& c, const Q2WireOptions& opt, std::vector<std::string>& cs);
 int packed_solid(const WorldEntity& e, bool brush);
+bool entity_shown(const RulesCommon& c, int n);
 Q2EntityState entity_state(const RulesCommon& c, int n);
 uint32_t delta_flags(const Q2EntityState& from, const Q2EntityState& to, int number, bool old);
 void sized(Out& o, uint32_t v, bool lo, bool hi);

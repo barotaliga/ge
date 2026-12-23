@@ -458,6 +458,7 @@ void string_command(Q2NetServer& s, int slot, const std::string& line) {
       s.rules->user_info(slot, "*ge_ext", info_get(c.userinfo, "*ge_ext"));
     c.stage = Q2Slot::active;
     ge::server::idle_start(c.idle, s.now);
+    c.idle_asked = false;
     c.acked = -1;
     sv::q2_resync(c.wire);
     if (c.told_voice) {  // voice taken here: the empty message the client waits for
@@ -479,7 +480,14 @@ void string_command(Q2NetServer& s, int slot, const std::string& line) {
   } else if (cmd == "disconnect") {
     drop(s, slot, "left");
   } else if (c.stage == Q2Slot::active) {
-    if (cmd == "say" || cmd == "say_team") ge::server::idle_chat(c.idle, s.now);
+    if (cmd == "say" || cmd == "say_team") {
+      ge::server::idle_chat(c.idle, s.now);
+      const auto kind = cmd == "say_team" ? ge::server::TalkKind::side : ge::server::TalkKind::all;
+      if (!ge::server::talk_say(c.talk_debt, s.cfg.talk_debt, kind, s.now)) {
+        q2_net_print(s, slot, ge::server::talk_refusal(c.talk_debt, s.cfg.talk_debt, kind, s.now));
+        return;
+      }
+    }
     s.rules->client_command(slot, line);
   }
 }

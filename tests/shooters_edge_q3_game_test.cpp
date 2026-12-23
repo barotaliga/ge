@@ -507,3 +507,28 @@ TEST(an_address_filtered_out_is_refused) {
   CHECK(sv::q3_client_connect(m.g, 4, true, false) == "Invalid password");
   CHECK(!m.console("no_such_word"));
 }
+
+// sv_talkdebt 3: a line costs a second and a voice line two, by the match's clock; past three the
+// speaker alone is told to wait. Unset, nothing is refused.
+TEST(a_player_who_talks_too_much_waits) {
+  Match m;
+  m.start();
+  m.join(0, "Anna");
+  m.join(1, "Bo");
+  m.frame(2);
+  for (int i = 0; i < 6; ++i) m.type(0, "say free");
+  CHECK(!m.sent(0, "print \"You are talking too much."));
+  m.g.set.talk.limit_s = 3;
+  size_t from = m.g.out.size();
+  m.type(0, "say one");
+  m.type(0, "vsay yes");
+  CHECK(m.sent(1, "chat \"", from));
+  from = m.g.out.size();
+  m.type(0, "say two");
+  CHECK(!m.sent(1, "chat \"", from));
+  CHECK(m.sent(0, "print \"You are talking too much. Wait 1 second.", from));
+  m.frame(21);
+  from = m.g.out.size();
+  m.type(0, "say later");
+  CHECK(m.sent(1, "chat \"", from));
+}

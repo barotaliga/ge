@@ -78,7 +78,8 @@ bool box_seen(void* ctx, sh::Vec3f eye, sh::Vec3f lo, sh::Vec3f hi) {
   std::memcpy(k, box, sizeof k);
   uint32_t h = 0;
   for (const uint32_t v : k) h = (h ^ v) * 0x9e3779b1u;
-  h >>= 22;
+  h >>= 20;
+  static_assert(BoxMemo::kSize == 1u << 12);
   BoxMemo& m = b.boxes;
   if (!m.held[h] || std::memcmp(m.key[h], k, sizeof k) != 0) {
     clusters_of_box(b, box, box + 3, h);

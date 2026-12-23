@@ -52,6 +52,10 @@ struct SkyLight {
   // the eye's adaptation (render/eye.hpp): x the stops it has opened
   eye: vec4f,
                          // past the sky's exposure; zero (the eye at rest) unless it runs
+  // THE CLOUD MIRRORED (clouded_sky.wgsl): x its square's texels a side (0: none made), then the
+  // texels, four half floats each
+  cloud_side: vec4f,
+  cloud: array<vec2u>,
 }
 @group(0) @binding(6) var<storage, read> sky_light: SkyLight;
 @group(0) @binding(7) var moon_view_lut: texture_2d<f32>;

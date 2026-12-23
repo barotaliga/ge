@@ -92,7 +92,8 @@ void force_heartbeat(Masters& m);
 // A server frame at `now_s`: what goes to the masters now. `clients` is Quake's count (connected
 // or playing), `status` Quake II's status text (its server info line and a line a player), and
 // `dedicated` whether Quake II's server may beat at all.
-void masters_frame(Masters& m, double now_s, int clients, const std::string& status, bool dedicated,
+void masters_frame(Masters& m, double now_s, int clients,
+                   const std::function<std::string()>& status, bool dedicated,
                    std::vector<MasterSend>& out, std::vector<std::string>& said);
 // The server quitting: Quake's `C`, Quake II's `shutdown` (a public one's), to every master.
 void masters_shutdown(const Masters& m, std::vector<MasterSend>& out,
