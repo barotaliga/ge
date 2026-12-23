@@ -99,7 +99,8 @@ RtcwTesterStride rtcw_tester_strides(const RtcwGameRules& r, RtcwTester& t, int3
       t.feet.step(self, float(r.game.level_time - r.game.previous_time) * 0.001f);
   if (t.feet.lost() || t.feet.there()) return out;
   const sb::WayPace& to = t.way.steps[t.feet.next()];
-  out.dir = sh::angle_vectors({0, keys.yaw, 0}).forward * keys.ahead;
+  const sh::ViewAxes faced = sh::angle_vectors({0, keys.yaw, 0});
+  out.dir = faced.forward * keys.ahead + faced.right * keys.side;
   out.want = {keys.pitch, keys.yaw, 0};
   if (to.gait == sb::WayGait::leap) {
     // The speed asked for is one of a sprint's: he runs at what a run is enough for.
