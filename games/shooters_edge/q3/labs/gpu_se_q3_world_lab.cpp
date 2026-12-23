@@ -1277,7 +1277,13 @@ void run(gl::Lab& lab) {
       // for until it has.
       if (drawn == 1) {
         picture.classic = std::string_view(kLooks[l == &kLooks[0] ? 1 : 0].word) == "classic";
-        const bool asked = cl::look_stale(world.get(), false) && !cl::look_stale(world.get(), true);
+        cl::ReloadWatch watch;
+        const bool early = cl::world_reload_due(watch, world.get(), false, false, 0);
+        const bool loading =
+            cl::world_reload_due(watch, world.get(), true, false, cl::kReloadSettle);
+        const bool asked =
+            !early && !loading &&
+            cl::world_reload_due(watch, world.get(), false, false, cl::kReloadSettle);
         cl::draw_world(d, *world, view, fx, nullptr, 1.0 / 60, overlay, out.view);
         ge::gpu::Image again = ge::gpu::read_now(d, out);
         picture.classic = std::string_view(l->word) == "classic";
@@ -1302,13 +1308,14 @@ void run(gl::Lab& lab) {
                    pair, Det::measured);
         }
         if (!asked || kept < 99)
-          lab.fail("se-q3-world: with the look changed under a world read for the " +
-                       std::string(l->word) + " look, " + ls::fixed(kept, 2) +
-                       "% of the frame stayed as it was and the world was " +
-                       (asked ? "" : "not ") + "asked for again",
-                   "A Quake III map is read for one look: draw_world keeps that look and "
-                   "look_stale asks the window for the other (client/world_draw.cpp). Skill: "
-                   "render.");
+          lab.fail(
+              "se-q3-world: with the look changed under a world read for the " +
+                  std::string(l->word) + " look, " + ls::fixed(kept, 2) +
+                  "% of the frame stayed as it was and the world was " + (asked ? "" : "not ") +
+                  "asked for again",
+              "A Quake III map is read for one look: draw_world keeps that look and "
+              "world_reload_due asks the window for the other (client/reload_watch.hpp). Skill: "
+              "render.");
       }
       // `r_skies` off under a map with its own sky: the sky is the map's materials' either way,
       // so the frame is the same (the sky's bare picture is never drawn under its layers).

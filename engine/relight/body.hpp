@@ -4,6 +4,10 @@
 // lights it by the same lamps, at the pixel, as the wall behind it (render/relight.hpp's
 // RelightFigure).
 //
+// A figure with a MEMORY (`BodyMemory`) can be asked for every frame: on the move it looks anew at
+// a quarter of the room each time and at the still lamps every fourth, at rest at next to nothing,
+// and always at the guests, which come and go in a frame.
+//
 // Frame by frame a figure's light is CARRIED (`carry_body`) toward what was read last, so a lamp
 // that goes behind a pillar fades instead of switching, and a figure at rest costs nothing.
 //
@@ -33,6 +37,29 @@ struct BodyLight {
   float cube[6][3] = {};  // irradiance on a face turned to +x -x +y -y +z -z, without those lamps
 };
 
+// A lamp a figure sees, and how much of it its feet, middle and head see.
+struct BodySeen {
+  uint16_t lamp = kNoLamp;
+  float seen[3] = {0, 0, 0};
+};
+
+// What a figure was lit by the last times, one a figure, the caller's to keep: a new one ({}) for a
+// new world or somebody else. It starts afresh by itself when the figure has jumped.
+struct BodyMemory {
+  static constexpr int kParts = 4;
+  struct Part {
+    uint32_t turn = 0;  // when it was looked at last, and from where
+    double at[3] = {0, 0, 0};
+    float room[6][3] = {};  // its rays' share of the six ways
+  };
+  uint32_t turn = 0;  // times asked, near enough
+  double at[3] = {0, 0, 0};
+  float gain = 1;
+  uint32_t lamps = 0;
+  BodySeen lamp[16];  // the still ones, the strongest first
+  Part part[kParts];
+};
+
 struct BodySpec {
   int rays = 32;        // sent round it for the room's light
   double faint = 0.01;  // a lamp giving it less than this is left out
@@ -43,7 +70,8 @@ struct BodySpec {
 // (bake::build_bvh); a face of the scene that takes no light sends back its own `emit`.
 BodyLight light_body(const Field& field, const bake::Scene& scene, const bake::Bvh& tree,
                      const double centre[3], double half, std::span<const float> levels,
-                     std::span<const bake::Light> guests, const BodySpec& spec = {});
+                     std::span<const bake::Light> guests, const BodySpec& spec = {},
+                     BodyMemory* memory = nullptr);
 
 // `shown` moved toward `now` by `share` (0..1): lamps matched by number, a new one faded in where
 // there is room, one no longer named faded out.

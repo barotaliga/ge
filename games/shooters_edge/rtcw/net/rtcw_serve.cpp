@@ -239,6 +239,9 @@ void RtcwServe<R>::rules_system_pairs(std::string& info) const {
   if constexpr (R == RtcwRelease::kMulti) {
     serve_pair(info, "pmove_fixed", rules.set.cuts_moves ? "1" : "0");
     serve_pair(info, "pmove_msec", std::to_string(rules.set.step_ms));
+    // The mod's folder, which a player's program changes to.
+    if (const std::string& mod = host.end.game_folder; !mod.empty())
+      serve_pair(info, "fs_game", mod);
   }
   // What the notebook's reports and marks go by.
   if constexpr (R == RtcwRelease::kSingle) {

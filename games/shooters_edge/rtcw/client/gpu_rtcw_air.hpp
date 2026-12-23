@@ -67,8 +67,7 @@ class RtcwAirDrawn {
   std::vector<RtcwBurningPiece> burning_pieces;  // the frame's
 
  private:
-  void step_flames(const RtcwScene& scene, ge::brush::BrushTracer& tracer, const RtcwGlowEye& eye,
-                   ge::core::Rng& dice);
+  void step_flames(const RtcwScene& scene, ge::brush::BrushTracer& tracer, const RtcwGlowEye& eye);
   void add_ribbons(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms);
   void add_puffs(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms,
                  const RtcwEffects& on);

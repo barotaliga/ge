@@ -1,14 +1,10 @@
-// The places kept of every body and the sweep among them (rtcw_match_past.hpp).
+// What a match hands the shared lag compensation (rtcw_match_past.hpp).
 //
-// ge:summary The bodies of a Return to Castle Wolfenstein match put where a shooter saw them
-// ge:keywords rtcw match antilag rewind past-places hitscan sweep
+// ge:summary A Return to Castle Wolfenstein match's bodies for the shared lag compensation
+// ge:keywords rtcw match antilag rewind past-places hitscan sweep bodies
 // ge:skill shooter net
 // ge:test tests/rtcw_match_ways_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_match_past.hpp"
-
-#include <algorithm>
-#include <utility>
-#include <vector>
 
 #include "gen3/space.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
@@ -23,91 +19,84 @@ namespace sh = ge::shooter;
 
 namespace {
 
-// Whether `slot` has a living body in the level to be met.
-bool stands(const RtcwGameRules& r, int32_t slot) {
-  const RtcwEnt& e = r.game.ents[size_t(slot)];
-  return r.seats[size_t(slot)].state == RtcwSeatState::kPlaying && e.r.linked &&
-         r.game.clients[size_t(slot)].stats[gc::kRtcwStatHealth] > 0;
-}
+constexpr double kMs = 1000;           // the history runs in seconds, the level in ms
+constexpr double kFurthestBack = 0.5;  // s
 
-RtcwPlace now_at(const RtcwGameRules& r, int32_t slot) {
-  const RtcwEnt& e = r.game.ents[size_t(slot)];
-  return {.at_ms = r.game.level_time, .origin = e.r.origin, .mins = e.r.mins, .maxs = e.r.maxs};
-}
+struct Bodies {
+  RtcwGameRules& r;
 
-RtcwPlace between(const RtcwPlace& a, const RtcwPlace& b, int32_t ms) {
-  const float share = float(ms - a.at_ms) / float(b.at_ms - a.at_ms);
-  const auto part = [share](sh::Vec3f from, sh::Vec3f to) { return from + (to - from) * share; };
-  return {.at_ms = ms,
-          .origin = part(a.origin, b.origin),
-          .mins = part(a.mins, b.mins),
-          .maxs = part(a.maxs, b.maxs)};
-}
-
-// The body of `slot` as it was at `ms`: as the oldest kept, for longer ago.
-RtcwPlace was_at(const RtcwGameRules& r, int32_t slot, int32_t ms) {
-  const std::vector<RtcwPlace>& kept = r.match.players[size_t(slot)].places;
-  RtcwPlace later = now_at(r, slot);
-  for (size_t back = kept.size(); back > 0; --back) {
-    const RtcwPlace& p = kept[back - 1];
-    if (p.at_ms <= ms) return later.at_ms > p.at_ms && ms < later.at_ms ? between(p, later, ms) : p;
-    later = p;
+  RtcwEnt& entity(int slot) const { return r.game.ents[size_t(slot)]; }
+  int count() const { return int(r.seats.size()); }
+  bool meets(int slot) const {
+    return r.seats[size_t(slot)].state == RtcwSeatState::kPlaying && entity(slot).r.linked &&
+           r.game.clients[size_t(slot)].stats[gc::kRtcwStatHealth] > 0;
   }
-  return later;
-}
-
-void put(RtcwGameRules& r, int32_t slot, const RtcwPlace& p) {
-  RtcwEnt& e = r.game.ents[size_t(slot)];
-  e.r.origin = p.origin;
-  e.r.mins = p.mins;
-  e.r.maxs = p.maxs;
-  g3::space_link(r.space, e);
-}
-
-RtcwTrace swept(const RtcwGameRules& r, sh::Vec3f from, sh::Vec3f to, int32_t past) {
-  return g3::space_trace(r.space, r.game.ents.data(), from, {}, {}, to, past,
-                         gc::rtcw_mask_shot(false));
-}
+  sh::AntilagPlace at(int slot) const {
+    const auto& body = entity(slot).r;
+    return {.origin = body.origin, .mins = body.mins, .maxs = body.maxs};
+  }
+  void put(int slot, const sh::AntilagPlace& place) const {
+    RtcwEnt& e = entity(slot);
+    e.r.origin = place.origin;
+    e.r.mins = place.mins;
+    e.r.maxs = place.maxs;
+    g3::space_link(r.space, e);
+  }
+};
 
 }  // namespace
 
 void rtcw_match_past_kept(RtcwGameRules& r) {
-  constexpr size_t kMost = 10;
-  if (!r.set.aims_at_seen) return;
-  for (int32_t slot = 0; slot < int32_t(r.seats.size()); ++slot) {
-    std::vector<RtcwPlace>& kept = r.match.players[size_t(slot)].places;
-    if (!stands(r, slot)) {
-      kept.clear();
+  if (!r.set.aims_at_seen) {
+    r.match.past.players.clear();
+    return;
+  }
+  const Bodies bodies{r};
+  for (int slot = 0; slot < bodies.count(); ++slot) {
+    if (!bodies.meets(slot)) {
+      rtcw_match_past_dropped(r, slot);
       continue;
     }
-    if (kept.size() == kMost) kept.erase(kept.begin());
-    kept.push_back(now_at(r, slot));
+    const sh::AntilagPlace now = bodies.at(slot);
+    sh::antilag_record(r.match.past, slot, r.game.level_time / kMs, now.origin, now.mins, now.maxs);
   }
 }
 
 void rtcw_match_past_dropped(RtcwGameRules& r, int32_t slot) {
-  r.match.players[size_t(slot)].places.clear();
+  sh::antilag_clear(r.match.past, slot);
 }
 
 RtcwTrace rtcw_match_round_met(RtcwGameRules& r, int32_t slot, sh::Vec3f from, sh::Vec3f to,
                                int32_t past) {
-  if (!r.set.aims_at_seen) return swept(r, from, to, past);
-  const int32_t seen_ms = std::min(r.match.players[size_t(slot)].aimed_ms, r.game.level_time);
-  std::vector<std::pair<int32_t, RtcwPlace>> moved;
-  for (int32_t other = 0; other < int32_t(r.seats.size()); ++other) {
-    if (other == slot || !stands(r, other) || r.match.players[size_t(other)].places.empty())
-      continue;
-    moved.emplace_back(other, now_at(r, other));
-    put(r, other, was_at(r, other, seen_ms));
-  }
-  RtcwTrace met = swept(r, from, to, past);
-  const bool body = met.fraction < 1 && rtcw_is_body(r, met.entity);
-  const sh::Vec3f then = body ? r.game.ents[size_t(met.entity)].r.origin : sh::Vec3f{};
-  for (const auto& [other, place] : moved) put(r, other, place);
-  if (!body) return met;
-  const sh::Vec3f now = r.game.ents[size_t(met.entity)].r.origin;
-  if (swept(r, from, now, past).entity != met.entity) return swept(r, from, to, past);
-  met.end = met.end + (now - then);
+  const auto line = [&](sh::Vec3f end) {
+    return g3::space_trace(r.space, r.game.ents.data(), from, {}, {}, end, past,
+                           gc::rtcw_mask_shot(false));
+  };
+  if (!r.set.aims_at_seen) return line(to);
+
+  constexpr int kAnyRate = 77;  // read for a lead alone, and a moment that is named has none
+  const double seen = sh::antilag_target(r.match.players[size_t(slot)].aimed_ms / kMs, 0, kAnyRate,
+                                         r.game.level_time / kMs, true, kFurthestBack);
+  Bodies bodies{r};
+  sh::Vec3f then, since;  // where whoever was met stood, and how far he has come from there
+  RtcwTrace met = sh::antilag_shot(
+      bodies, slot,
+      [&](int other, sh::AntilagPlace& place) {
+        return sh::antilag_past(sh::antilag_ring(r.match.past, other), seen, place);
+      },
+      [&] { return line(to); },
+      [&](const RtcwTrace& hit) {
+        if (hit.fraction >= 1 || !rtcw_is_body(r, hit.entity)) return -1;
+        then = bodies.at(hit.entity).origin;
+        return int(hit.entity);
+      },
+      [&](int other) {
+        const sh::Vec3f now = bodies.at(other).origin;
+        if (line(now).entity != other) return false;
+        since = now - then;
+        return true;
+      });
+  met.end = met.end + since;
   return met;
 }
 

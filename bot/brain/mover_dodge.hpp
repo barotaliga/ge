@@ -22,4 +22,9 @@ namespace ge::shooterbots {
 // The step clear on `cmd` (its axes alone); true when the keys are taken.
 bool mover_dodge(const Fighter& f, const BotView& s, int me, ge::shooter::MoveCmd& cmd);
 
+// One that came down in front of him and stands there: the plate he stands on calls it down for as
+// long as he is on it (e4m2's crusher door, pushed at for half a minute). He backs off it, watches
+// it rise and runs on under it. True when the keys are taken.
+bool crusher_back(Fighter& f, const BotView& s, int me, double t, ge::shooter::MoveCmd& cmd);
+
 }  // namespace ge::shooterbots

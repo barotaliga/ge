@@ -22,6 +22,7 @@
 #include "shooters_edge/rtcw/net/rtcw_dedicated_parts.hpp"
 #include "shooters_edge/rtcw/net/rtcw_match_owner.hpp"
 #include "shooters_edge/rtcw/net/rtcw_match_roster.hpp"
+#include "shooters_edge/rtcw/net/rtcw_packs.hpp"
 #include "shooters_edge/rtcw/net/rtcw_serve_level.hpp"
 #include "shooters_edge/rtcw/net/rtcw_tv.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_gate.hpp"
@@ -54,6 +55,7 @@ struct Game {
   RtcwServeTv tv;
   RtcwRoster roster;
   g3::MatchLog log;
+  ToldPacks packs;  // what the match's players are told of and sent
   std::unique_ptr<RtcwServeLevel> level;
   ge::net::Transport idle;  // an offline game's port: nothing comes, nothing leaves
   Words said, rotation;
@@ -167,6 +169,13 @@ bool start_map(Game& g, const std::string& name, bool cheats) {
   if (g.log.name.empty()) g.said.emplace_back("Not logging to disk.");
   g.serve.rules.rounds = {};
   g.serve.rules.match = {};
+  rtcw_tell_packs(g.packs,
+                  {.mod = g.told.mod,
+                   .map = fresh->name,
+                   .script = sv::rtcw_match_script_file(fresh->name, type),
+                   .pure = g.owner.set.pure,
+                   .sends = g.owner.set.sends},
+                  g.files, g.serve.host.end, g.said);
   const bool ok = rtcw_serve_level(g.serve, fresh->name, fresh->map.entity_text,
                                    sv::rtcw_brush_collide(*fresh->tracer), &fresh->map);
   g3::server_state_told(g.cvars, g.serve.running, "");
@@ -277,6 +286,7 @@ bool open_on(Game& g, ge::net::Transport& port, std::string& error) {
     return false;
   }
   g.open = true;
+  g.serve.host.end.game_folder = g.told.mod;
   g.serve.host.end.make_room = [&g](int slot) { return rtcw_serve_bot_leaves(g.serve, slot); };
   set_rules(g, g.told);
   if (!start_map(g, g.first_map, g.config.rules.cheats)) {

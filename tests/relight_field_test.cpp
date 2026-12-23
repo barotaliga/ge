@@ -329,6 +329,40 @@ TEST(a_body_is_lit_by_the_lamps_it_sees) {
   CHECK(near(shown.cube[2][0], c.cube[2][0], 1e-4));
 }
 
+// Asked again and again with a memory, a figure at rest is lit as one asked once for all of it; one
+// that has jumped is so at once, and a guest is seen the first time it is there.
+TEST(a_body_with_a_memory_is_lit_the_same) {
+  const b::Scene s = room();
+  const b::Bvh tree = b::build_bvh(s);
+  const rl::Field f = rl::build_field(s, lamps_alone());
+  const double open[3] = {-2, 0.9, 0}, hidden[3] = {1.8, 0.25, 0};
+  auto apart = [](const rl::BodyLight& x, const rl::BodyLight& y) {
+    double most = 0;
+    for (int w = 0; w < 6; w++)
+      for (int k = 0; k < 3; k++)
+        most = std::max(most, std::fabs(double{x.cube[w][k]} - double{y.cube[w][k]}));
+    for (int l = 0; l < rl::kBodyLamps; l++) {
+      if (x.lamp[l] != y.lamp[l]) most = 1e9;
+      for (int h = 0; h < 3; h++)
+        most = std::max(most, std::fabs(double{x.seen[l][h]} - double{y.seen[l][h]}));
+    }
+    return most;
+  };
+  const rl::BodyLight once = rl::light_body(f, s, tree, open, 0.9, {}, {});
+  rl::BodyMemory memory;
+  for (int i = 0; i < 9; i++)
+    CHECK(apart(rl::light_body(f, s, tree, open, 0.9, {}, {}, {}, &memory), once) < 1e-5);
+  const rl::BodyLight there = rl::light_body(f, s, tree, hidden, 0.25, {}, {});
+  CHECK(apart(rl::light_body(f, s, tree, hidden, 0.25, {}, {}, {}, &memory), there) < 1e-5);
+  b::Light flash = s.lights[0];
+  for (int k = 0; k < 3; k++) flash.pos[k] = hidden[k];
+  flash.pos[1] += 1;
+  const std::vector<b::Light> guests = {flash};
+  const rl::BodyLight lit = rl::light_body(f, s, tree, hidden, 0.25, {}, guests, {}, &memory);
+  CHECK(lit.lamp[0] == s.lights.size());
+  CHECK(lit.seen[0][1] == 1);
+}
+
 // The live bounce (render/relight.hpp) adds to the corners' light what it adds to the rest, so the
 // rest must be the corners' light times what is stored beside it, crevices and their corners too.
 TEST(the_rest_is_the_corners_light_by_the_openness) {

@@ -1,4 +1,4 @@
-Status: open
+Status: in progress
 Milestone: **Stencil shadows for every third-generation game**: `cg_shadows 2` casts a model's own shadow, away from the light where it stands, onto what lies behind it, in every game on the kit whose original has it
 Exit: the material renderer (`kits/brush/app`) has the pass, off unless a game asks; Quake III Arena and Return to Castle Wolfenstein ask at `cg_shadows 2` and match their originals run with a stencil; each game says which of a body's parts cast; the ledgers' `cg_shadows` rows are closed
 Labs: a picture lab with a figure beside a wall in both games; the frame's cost with sixteen figures
@@ -8,5 +8,26 @@ original: Return to Castle Wolfenstein needs `r_stencilbits` 4 or more and then 
 player holds, wears on the head and carries on the back, never the skeletal body; its
 `cg_shadows 3` draws nothing at all. So the pass is worth most to Quake III Arena and to later games.
 
-No session has built any of it. It is the kit's (GPL-2.0-or-later), so a session that has not read
-GPL-3.0 source builds it.
+**Built (2026-12-23).** `kits/brush/app/cast_shadows.hpp` has the pass: a game asks at load
+(`MeshRoom::casts`) and on a frame (`MaterialView::cast`), and a frame that does not ask encodes
+nothing. There is no stencil: the sides are counted in a picture of their own against the view's
+depth, so no pipeline or depth format of the other pictures changed. `gen3::MeshList::casts` says
+which models cast. Quake III Arena asks at `cg_shadows 2`: figures, what they hold and wear, items
+and pieces cast; shots, movers and what the eye itself holds do not. Its default stays 1, the blob.
+
+**Held to the original.** Lab `gen3-shadows` stands a model where the original's console stands one
+and lays the two shadows over each other. Return to Castle Wolfenstein's own program, run with 8
+stencil bits on `xlabs`, nine models from 220 to 65000 pixels of shadow: 97.3 to 100% of the two
+shadows are the same pixels. Its limit on a crowded batch is higher than Quake III Arena's
+(`CastRules::batch` 1000 there): every model tried casts, up to the largest it ships, 1549
+vertices, so its module asks with 4000.
+
+**The cost.** Sixteen figures of 828 vertices, every one near and casting (7692 sides), 640 x 480 on the
+software renderer in the debug build with its checks on: the CPU's part goes from 2.4 to 10.0 ms and the
+whole frame from 15 to 57 ms. Sixteen plain things (76 vertices, 632 sides): 2.2 to 2.5 ms and 13 to
+20 ms. Nothing is paid by a frame that does not ask. No GPU has timed it yet.
+
+**Left.** (1) Quake III Arena's frame laid beside its original's: its packs were not at hand. Run
+the original with `r_stencilbits 8` and `cg_shadows 2`, `testmodel` and a figure, one frame with the
+shadows off and one with them, and give the folder to `gen3-shadows --game=q3 --orig=`. (2) Return to
+Castle Wolfenstein's module asks for the pass: done in row M77ff.

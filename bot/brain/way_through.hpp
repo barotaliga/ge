@@ -455,6 +455,10 @@ void way_blast_steps(WayThrough& w, const Fighter& f, const MapNav& nav,
 // Whether no gun he carries has a shot left: the axe is all he has.
 bool way_dry(const Fighter& f, const ge::shooterbots::Stats& now);
 
+// Whether the thing `step` has him shoot is out of reach of all he holds: no gun with a round in it
+// but a lobber, and it is farther from where he would stand than the axe reaches.
+bool way_out_of_shot(const Fighter& f, const Stats& now, const WayStep& step);
+
 // With monsters left (`preys`, `complete`) or a button to shoot next (`to_shoot`) and no shot left
 // in any gun he holds: the nearest reached (`reach`) gun or ammunition lying there that he can fire
 // (its node; -1 none). An item gone to past kWayGiveUp_s and twice the walk to it, in all, is left

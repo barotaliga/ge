@@ -1,22 +1,22 @@
 // THE REAL STARS: the stars the eye can see (a bright-star catalogue's 9,096 with a magnitude, to
 // the eighth), each at its place on the celestial sphere (J2000), its visual magnitude and its
-// colour index B-V, as the sky pass draws them (render/sky.wgsl's `stars`).
+// colour index B-V, as the star pass draws them (render/stars.wgsl).
 //
 // - THE TABLE is generated (render/star_data.cpp, by the `stars` lab's --bake off the catalogue's
 //   text) and decoded once here: six bytes a star, brightest first.
-// - THE MAP the GPU reads is the sphere cut as a cube (the face whose axis is largest, each face
-//   kStarCells cells a side, gnomonic), each cell holding up to kStarSlots stars as their place in
-//   the cell (0..1 a side), magnitude and B-V; an empty slot's magnitude is kNoStar. The sky pass
-//   looks in the pixel's cell and the eight round it, so a star near an edge is whole. A cell with
-//   more stars than slots keeps its brightest (the `stars` lab counts the ones dropped).
+// - THE FIELD the GPU draws (`star_field`): every star of the catalogue, and after them
+//   kFaintStars more, fainter than it goes, dealt where the galaxy's light is (render/sky_maps.hpp)
+//   and as many more a magnitude as the sky has. Each is one small quad blended over the sky
+//   (render/stars.wgsl), so a night costs its stars and not a search of a map in every pixel.
 // - THE SPHERE turns with the sky as render/view.hpp's `Night` says (the sidereal angle about
 //   the pole the latitude lifts), so the constellations stand where the place and the hour put
 //   them. The positions are the catalogue's epoch's: the precession since then, under half a
 //   degree, is not applied.
 //
-// ge:summary The real stars: the catalogue decoded, cut into the cube map the sky pass reads
+// ge:summary Real stars: the catalogue decoded and the faint ones after it as the GPU draws them
 // ge:keywords render stars star-catalogue bright-star magnitude colour-index b-v constellations
-// ge:keywords celestial-sphere right-ascension declination star-map star_catalogue star_cells
+// ge:keywords celestial-sphere right-ascension declination star-field star_field faint-stars
+// ge:keywords star_catalogue
 // ge:skill render
 // ge:test tests/render_stars_test.cpp
 #pragma once
@@ -44,45 +44,21 @@ const std::vector<Star>& star_catalogue();
 // the north pole (render/sky.wgsl's `celestial` frame).
 void star_direction(const Star& s, double out[3]);
 
-// ── The map the sky pass reads ──
+// ── The field the star pass draws ──
 
-inline constexpr int kStarCells = 160;    // a cube face's cells a side
-inline constexpr int kStarSlots = 3;      // stars a cell holds
-inline constexpr double kNoStar = 10.75;  // an empty slot's magnitude (its byte's most)
+inline constexpr int kFaintStars = 24000;      // the stars dealt past the catalogue
+inline constexpr double kFaintestDealt = 8.3;  // their faintest magnitude
 
-struct StarCell {
-  float u = 0, v = 0;  // the star's place in its cell, 0..1 a side
-  float mag = static_cast<float>(kNoStar);
-  float bv = 0;
-};
+// Four floats a star, the catalogue's first: its direction on the celestial sphere, and its
+// magnitude (in 64ths over -2, whole) plus its B-V (over -0.5, in quarters: 0 up to 1). Worked once
+// a process (render/bakes.hpp starts it early); the same every run.
+const std::vector<float>& star_field();
+// Packs and unpacks the last of the four.
+float pack_star(double mag, double bv);
+void unpack_star(float packed, double* mag, double* bv);
 
-// The cube cell a direction falls in: the face (0..5: +x, +y, +z, -x, -y, -z) and the cell's
-// column and row, with the place in it.
-struct CubeCell {
-  int face = 0, col = 0, row = 0;
-  double u = 0, v = 0;
-};
-CubeCell cube_cell(const double d[3]);
-
-// The map: kStarSlots layers of 6 kStarCells x kStarCells cells (face-major along x), and how
-// many stars no slot held.
-struct StarMap {
-  std::vector<StarCell> cells;  // [slot][row][face * kStarCells + col]
-  int dropped = 0;
-};
-StarMap star_map(const std::vector<Star>& stars);
-
-// The map on the GPU: an RGBA8 2D array (kStarSlots layers), read with textureLoad: the place in
-// the cell in 255ths, the magnitude and B-V as the table holds them (a byte each).
-struct StarTexture {
-  wgpu::Texture texture;
-  wgpu::TextureView view;
-};
-// The texture's bytes ([slot][row][face * kStarCells + col], four a cell): the catalogue never
-// changes, so they are worked once a process (render/bakes.hpp starts them early) and every
-// world's sky only uploads them.
-const std::vector<uint8_t>& star_texture_bytes();
-StarTexture create_star_texture(gpu::Device& device);
+// The field on the GPU, a storage buffer.
+wgpu::Buffer create_star_buffer(gpu::Device& device);
 
 // ── The table's bake (the `stars` lab) ──
 

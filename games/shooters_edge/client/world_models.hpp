@@ -463,6 +463,7 @@ struct WorldModels {
   // bodies falling limp (v_ragdoll), written into their models' spare frames.
   std::vector<uint64_t> morph_base;
   Ragdolls ragdolls;
+  FigureMemo figure_memo;         // the figures by a liquid as they stood (figure_boxes)
   std::vector<LimpMover> movers;  // scratch: the brush models standing this frame, for the bodies
   std::unordered_map<uint32_t, float> radius;  // by morph model: its frame 0's radius, m (shadows)
   std::vector<ge::render::MorphDraw> morph_draws;
@@ -701,9 +702,10 @@ void shadow_casters(const WorldModels& m, std::span<const Placed> placed, const 
 // (figure_box.hpp, world m) of each alias model of `placed` and of `self` (the first-person player,
 // never drawn) as prepare_models poses it at `time_s` (a limp body where it lies), with its entity
 // number, for those whose origin `near` keeps (`near(ctx, origin)`, world m: by a liquid), and of
-// the pieces torn from a body (r_gore); into `out` (cleared).
-void figure_boxes(const WorldModels& m, std::span<const Placed> placed, const Placed* self,
-                  double time_s, bool (*near)(const void* ctx, const double at[3]), const void* ctx,
+// the pieces torn from a body (r_gore); into `out` (cleared). One that stands as it stood a frame
+// ago keeps its box (`m.figure_memo`).
+void figure_boxes(WorldModels& m, std::span<const Placed> placed, const Placed* self, double time_s,
+                  bool (*near)(const void* ctx, const double at[3]), const void* ctx,
                   std::vector<FigureBox>& out);
 // The eye's own player when `out` has no box of him (`own` his entity, 0 unknown: a demo's
 // player, no figure for him): the classic player's box round the eye, appended when `near` keeps

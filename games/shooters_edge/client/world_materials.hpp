@@ -11,7 +11,7 @@
 //   frame (brush/app/material_over.hpp): flames, beams and glows, fog volumes, the map's own sky
 //   with the sun where its material says, and the view in a mirror or a screen.
 //
-// A world is read for the look it is made in; `world_stale` asks for it again when the look
+// A world is read for the look it is made in; `world_reads_differ` asks for it again when the look
 // changes to the other.
 //
 //   MaterialsReadPtr m = read_materials(files, map.name, map.file, classic, 2.5f);   // any thread

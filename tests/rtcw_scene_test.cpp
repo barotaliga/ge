@@ -347,6 +347,7 @@ TEST(a_treasure_glows_a_hot_meal_steams_and_so_does_a_wreck) {
   if (s.models.size() != 3) return;
   CHECK(s.models[0].treasure && !s.models[0].steams && s.models[0].item);
   CHECK(s.models[1].steams && !s.models[1].treasure);
+  CHECK(s.models[0].casts && s.models[1].casts);
   CHECK(s.models[2].steams);
 }
 

@@ -3,9 +3,10 @@
 //
 // - THE GUESTS: lamps that move or last a moment (a rocket, a blast, a muzzle's flash). A compute
 //   pass gives each tile near one its view of it, by rays through the world's tree
-//   (render/trace.hpp), so a rocket's light has the same shadow edges a still lamp's has.
+//   (render/trace.hpp), so a rocket's light has the same shadow edges a still lamp's has. A tile
+//   keeps that view until the guest has gone far enough for its shadows to show it.
 // - THE BOUNCE: what the guests and the still lamps' changes send round the room, over the field's
-//   links, a round a frame. It runs only while something changed.
+//   links, a round in two frames. It runs only while something changed.
 // - THE FIGURES' SHADES: a figure and a lamp near it make a pair, and each pair a tile of one depth
 //   atlas: the figure alone, seen from that lamp, filling the tile. A shadow is as sharp as the
 //   pair is near, it takes away its own lamp's light and nothing else, and it falls on the figure
@@ -39,18 +40,21 @@ namespace ge::render {
 inline constexpr uint32_t kRelightGroup = 3;  // the bind group wgsl/relight.wgsl reads
 inline constexpr uint32_t kRelightGuests =
     15;  // moving lamps a frame (a fourth bit's worth, less none)
+inline constexpr uint32_t kRelightBlock = 32;        // tiles a guest is asked about at once
 inline constexpr uint32_t kRelightPairs = 64;        // figure-and-lamp pairs a frame
 inline constexpr uint32_t kRelightBodies = 64;       // figures lit a frame
 inline constexpr uint32_t kRelightShadeSide = 2048;  // the shade atlas, texels a side
 inline constexpr uint32_t kRelightShadeTile = 256;   // a pair's tile
 
 struct RelightSettings {
-  uint32_t max_guest_tiles = 16384;  // tiles the guests may light a frame; the farthest go without
+  uint32_t max_guest_tiles = 16384;  // tiles the guests may light a frame; those out of sight
+                                     // go without first
   double faint = 0.01;               // irradiance under which a guest leaves a tile alone
-  bool bounce = true;                // the live bounce
-  uint32_t pairs_a_figure = 3;       // the lamps that shade a figure most
-  float bright = 1;  // the field's light times this is shown, over the frame's white
-  float dark = 0;    // light worth nothing is shown up to 1 + this stronger, light near white not
+  double stale = 0.02;  // a tile asks a guest again when it has gone this share of its distance
+  bool bounce = true;   // the live bounce
+  uint32_t pairs_a_figure = 3;  // the lamps that shade a figure most
+  float bright = 1;             // the field's light times this is shown, over the frame's white
+  float dark = 0;  // light worth nothing is shown up to 1 + this stronger, light near white not
 };
 
 // A figure: the round about it that casts, m, and the light on it (relight/body.hpp; none: it casts
@@ -73,8 +77,29 @@ struct RelightPair {
 };
 
 struct RelightStats {
-  uint32_t guests = 0, jobs = 0, pairs = 0;
+  uint32_t guests = 0, pairs = 0;
+  uint32_t guest_tiles = 0;  // tiles lit by a guest
+  uint32_t jobs = 0;         // those of them that asked again, and those no guest lights any more
   bool bounce = false;
+};
+
+// A guest as the GPU holds it, in the same place for as long as it lasts.
+struct RelightGuest {
+  bool here = false;
+  float pos[3] = {0, 0, 0}, radius = 0;
+  float gone = 0;   // m it has gone since the world began: how old a tile's view of it is
+  uint32_t of = 0;  // which guest has had this place
+};
+
+// What a tile knows of the guests that light it: its page of the guests' atlas.
+struct RelightView {
+  static constexpr uint8_t kNobody = 15;
+  uint32_t tile = 0;
+  uint32_t asked = 0;  // the last frame a guest lit it
+  bool shown = false;  // traced for the eye, not for the bounce alone
+  uint8_t who[4] = {kNobody, kNobody, kNobody, kNobody};
+  uint32_t of[4] = {0, 0, 0, 0};
+  float gone[4] = {0, 0, 0, 0};
 };
 
 struct Relight {
@@ -84,7 +109,8 @@ struct Relight {
   // The atlas the pairs are drawn into.
   wgpu::Texture shade_atlas;
   wgpu::TextureView shade_view;
-  std::vector<RelightPair> pairs;  // this frame's
+  std::vector<RelightPair> pairs;     // this frame's
+  std::vector<uint32_t> staged_ways;  // where they stand from each lamp (render/relight_ways.hpp)
   RelightStats stats;
 
   // Its own.
@@ -97,13 +123,22 @@ struct Relight {
     float c[3], r, n[3], d;  // a tile's round and its plane
   };
   std::vector<Round> rounds;
+  std::vector<Round> blocks;       // a round about every kRelightBlock tiles in order
   std::vector<bake::Light> still;  // the field's lamps as they were built
   std::vector<float> level;        // as last set
-  std::vector<uint32_t> staged_jobs, staged_unseen;
+  std::vector<relight::Glow> glows;
+  std::vector<float> glow_level;
+  std::vector<RelightGuest> guest;  // kRelightGuests of them
+  std::vector<RelightView> views;   // by page
+  std::vector<uint32_t> view_of;    // a tile's page, ~0 for none
+  std::vector<uint32_t> free_views, held_views;
+  std::vector<uint32_t> staged_jobs;
   std::vector<uint8_t> staged_info, staged_lamps;
   uint32_t tiles = 0, nodes = 0;
   uint32_t stamp = 0;
-  int bounce_left = 0;  // frames the bounce still runs after the last change
+  int bounce_left = 0;        // half rounds the bounce still runs after the last change
+  float bounce_at = 0;        // the frame clock at the last half round, s
+  bool bounce_sends = false;  // this frame's half of a round: the tiles send, or the corners gather
   bool changed = false;
 };
 
@@ -125,10 +160,15 @@ RelightSheet relight_sheet(const relight::Field& field, uint32_t triangle);
 
 // Each still lamp's level (1: as built) for this frame; fewer than there are leave the others at 1.
 void set_relight_levels(Relight& relight, std::span<const float> levels);
+// The same for each piece of what glows (relight::Field::glows): a pool of lava that flickers. Its
+// light on the room is the live bounce's, soft and a frame or two late; the face itself is the
+// game's to draw.
+void set_relight_glows(Relight& relight, std::span<const float> levels);
 // The frame's guests and figures; writes the frame's buffers. Guests past kRelightGuests are
 // dropped, the last first, so hand the strongest over first. `seen`, the frame's own block: a wall
 // it doesn't show asks the guests with a fifth of the rays, enough for the light it throws on; a
 // caller that draws more views than one (a mirror, a split screen) leaves it out.
+// Each frame prepared is encoded: the tiles' views are kept from one to the next.
 // Before the first world's field it prepares nothing and leaves no pairs.
 void prepare_relight(gpu::Device& device, Relight& relight, std::span<const bake::Light> guests,
                      std::span<const RelightFigure> figures, const FrameUniforms* seen = nullptr);

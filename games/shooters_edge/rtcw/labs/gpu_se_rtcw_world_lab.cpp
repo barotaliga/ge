@@ -46,7 +46,6 @@
 #include "shooters_edge/rtcw/client/gpu_rtcw_view_fog.hpp"
 #include "shooters_edge/rtcw/client/rtcw_adapter.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_map.hpp"
-#include "shooters_edge/rtcw/client/rtcw_sky_haze.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "ui/draw.hpp"
 
@@ -222,12 +221,7 @@ void run(gl::Lab& lab) {
       const lm::View& v = views[i];
       const ge::render::FrameView view = lm::frame_view(v.eye, v.eye.seconds);
       cl::FxFrame fx;
-      ge::brush::app::FrameFog now = fog;
-      cl::RtcwHazeEye eye{.fov_x = v.eye.fov_x, .fov_y = v.eye.fov_y};
-      std::copy_n(v.eye.eye, 3, eye.at);
-      eye.angles[0] = v.eye.pitch, eye.angles[1] = v.eye.yaw, eye.angles[2] = v.eye.roll;
-      cl::rtcw_haze_clouds(map->bsp.map, eye, now);
-      if (lab.arg("fog") != "off") fx.distance_fog = &now;
+      if (lab.arg("fog") != "off") fx.distance_fog = &fog;
       if (!orig.empty()) fx.scene = &nothing;
       ge::ui::DrawList overlay;
       overlay.begin(int(w), int(h));

@@ -377,7 +377,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   GE_ZONE("world");
   // A 46 map is read for one look. One read for the modern look has no classic picture to show
   // (its materials' stages were never made): it stays in the modern look until the window has
-  // made it again (`look_stale`), as one read for the classic picture stays in that below.
+  // made it again (`world_reload_due`), as one read for the classic picture stays in that below.
   // One another game plays has no classic picture to wait for, and is drawn in either look.
   const bool waits = f.materials && materials_map(*f.materials) &&
                      !materials_classic(*f.materials) &&
@@ -422,8 +422,6 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   view.altitude_m = 100;
   view.flat_fog = world_fog(f, view, fx);
   if (!f.own_sky) {  // a map's cloud seen through its sky faces: every pixel, every frame
-    view.clouds.quarter = false;
-    view.clouds.spread = false;
   }
   ba::Options o = look::world_options(lk, {}, *f.picture, f.stops);
   // A sky with no air (a space map's): the map's own sky pictures through its sky faces in the

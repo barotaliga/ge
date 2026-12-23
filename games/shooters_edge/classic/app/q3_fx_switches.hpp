@@ -10,8 +10,9 @@
 //   shotgun's three times as long); 0 or less throws none.
 // - `cg_marks` 0: no marks at all, the ones already made unseen too: no bullet holes, scorches
 //   or blood on the walls, no stains under a body's pieces, no blob under a figure.
-// - `cg_shadows`: 1 the blob under a figure; 0 none; 2 and 3 none either (they ask the renderer
-//   for shadows of its own, which the classic picture does not cast).
+// - `cg_shadows`: 1 the blob under a figure; 0 none; 2 no blob, but every figure, weapon, item and
+//   piece casts its own shape on the classic picture (brush/app/cast_shadows.hpp), all but what
+//   the eye holds, a shot in flight and what a mover carries; 3 none.
 // - `cg_scorePlums` 0: no score rises over a kill.
 // - `cg_noProjectileTrail` 1: no smoke behind a rocket or a grenade.
 // - `cg_simpleItems` 1: an item lying about (all but a flag) is its icon facing the eye, still.
@@ -40,7 +41,7 @@ struct Q3FxSwitches : Gen3MapSwitches {
   bool friend_marks = true;      // cg_drawFriend
   int32_t shells_ms = 2500;      // cg_brassTime
   bool marks = true;             // cg_marks
-  int32_t shadows = 1;           // cg_shadows: the blob at 1 alone
+  int32_t shadows = 1;           // cg_shadows: the blob at 1, shapes cast at 2
   bool plums = true;             // cg_scorePlums
   bool no_trails = false;        // cg_noProjectileTrail
   bool simple_items = false;     // cg_simpleItems

@@ -191,6 +191,7 @@ bool Q3Things::read(const ThingsRead& r) {
   room_.vertices = all.vertices;
   room_.indices = all.indices;
   room_.lights = uint32_t(ba::kMostMovingLights);
+  room_.casts = true;  // cg_shadows 2
   return true;
 }
 
@@ -428,6 +429,7 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
     add_worn_view(f, scene, fig, *worn);
     return;
   }
+  const CastsNone none(list_);  // what the eye looks along casts no shadow
   const Arm& arm = arms_[size_t(fig.weapon)];
   if (arm.item == 0 || !arm.has_hands || arm.hands.model.levels.empty()) return;
   Size need = arm.size;
@@ -534,6 +536,7 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
 // or running its fire frames from the last shot (server::q3_worn_view_frame).
 void Q3Things::add_worn_view(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
                              const Q3WornArm& worn) {
+  const CastsNone none(list_);
   const mo::Model& level = worn.view.model.levels[0];
   if (!fits(q3_size_of(worn.view.model).times(3))) return;
   const profiles::WeaponRow& row = *wear_->arm[size_t(fig.weapon)];

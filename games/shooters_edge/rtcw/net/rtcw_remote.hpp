@@ -29,7 +29,6 @@
 #include <string>
 #include <vector>
 
-#include "gen3/packs.hpp"
 #include "shooters_edge/net/gen3_remote.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/rtcw/client/rtcw_select.hpp"
@@ -83,9 +82,6 @@ decltype(auto) rtcw_joined(R& q, F&& f) {
 
 RtcwRemote& rtcw_remote(Remote& r);
 const RtcwRemote& rtcw_remote(const Remote& r);
-
-// The game's packs, as the kit's lists of them need it.
-extern const ge::gen3::PackGame kRtcwPackGame;
 
 bool rtcw_remote_user_info(Remote& r);
 void rtcw_remote_start(Remote& r, const JoinConfig& cfg);

@@ -1,8 +1,8 @@
-// The real stars: the table decoded, the cube map built and uploaded, and the bake's parsing and
-// encoding.
+// The real stars: the table decoded, the field of quads made and uploaded, and the bake's parsing
+// and encoding.
 //
-// ge:summary The real stars' table, cube map and texture, and the catalogue's parse and encoding
-// ge:keywords render stars star-catalogue star-map parse encode decode base64 cube-cell
+// ge:summary The real stars: the table, the field drawn, its buffer, the catalogue parsed
+// ge:keywords render stars star-catalogue star-field parse encode decode base64 faint-stars
 // ge:skill render
 // ge:test tests/render_stars_test.cpp
 #include "render/stars.hpp"
@@ -12,6 +12,8 @@
 #include <cstdlib>
 
 #include "core/libm/libm.hpp"
+#include "core/prng.hpp"
+#include "render/sky_maps.hpp"
 
 namespace ge::render {
 
@@ -147,105 +149,79 @@ void star_direction(const Star& s, double out[3]) {
   out[2] = core::libm::sin(s.dec);
 }
 
-CubeCell cube_cell(const double d[3]) {
-  // render/sky.wgsl's `stars`, step for step.
-  const double ax = std::fabs(d[0]), ay = std::fabs(d[1]), az = std::fabs(d[2]);
-  int face = 0;
-  double u = d[1] / ax, v = d[2] / ax;
-  if (ay >= ax && ay >= az) {
-    face = 1;
-    u = d[0] / ay;
-    v = d[2] / ay;
-  } else if (az >= ax && az >= ay) {
-    face = 2;
-    u = d[0] / az;
-    v = d[1] / az;
-  }
-  if (d[face] < 0) face += 3;
-  const double gu = (u * 0.5 + 0.5) * kStarCells, gv = (v * 0.5 + 0.5) * kStarCells;
-  CubeCell c;
-  c.face = face;
-  c.col = std::min(static_cast<int>(std::floor(gu)), kStarCells - 1);
-  c.row = std::min(static_cast<int>(std::floor(gv)), kStarCells - 1);
-  c.u = gu - c.col;
-  c.v = gv - c.row;
-  return c;
+float pack_star(double mag, double bv) {
+  const double m = std::floor(std::clamp((mag + 2) * 64, 0.0, 1023.0));
+  return static_cast<float>(m + std::clamp((bv + 0.5) / 4, 0.0, 0.99));
 }
 
-StarMap star_map(const std::vector<Star>& stars) {
-  constexpr size_t kWidth = size_t{6} * kStarCells;
-  constexpr size_t kLayer = kWidth * kStarCells;
-  StarMap m;
-  m.cells.assign(kLayer * kStarSlots, StarCell{});
-  // Brightest first, so a full cell keeps its brightest.
-  std::vector<size_t> order(stars.size());
-  for (size_t i = 0; i < order.size(); ++i) order[i] = i;
-  std::stable_sort(order.begin(), order.end(),
-                   [&](size_t a, size_t b) { return stars[a].mag < stars[b].mag; });
-  for (size_t i : order) {
-    double d[3];
-    star_direction(stars[i], d);
-    const CubeCell c = cube_cell(d);
-    const size_t at = static_cast<size_t>(c.row) * kWidth +
-                      static_cast<size_t>(c.face) * kStarCells + static_cast<size_t>(c.col);
-    bool kept = false;
-    for (size_t slot = 0; slot < kStarSlots && !kept; ++slot) {
-      StarCell& cell = m.cells[slot * kLayer + at];
-      if (cell.mag >= kNoStar) {
-        cell = {static_cast<float>(c.u), static_cast<float>(c.v), static_cast<float>(stars[i].mag),
-                static_cast<float>(stars[i].bv)};
-        kept = true;
-      }
-    }
-    if (!kept) ++m.dropped;
-  }
-  return m;
+void unpack_star(float packed, double* mag, double* bv) {
+  const double whole = std::floor(static_cast<double>(packed));
+  *mag = whole / 64 - 2;
+  *bv = (static_cast<double>(packed) - whole) * 4 - 0.5;
 }
 
 namespace {
 
-std::vector<uint8_t> star_bytes() {
-  const StarMap m = star_map(star_catalogue());
-  std::vector<uint8_t> bytes(m.cells.size() * 4);
-  auto byte = [](double v) { return static_cast<uint8_t>(std::lround(std::clamp(v, 0.0, 255.0))); };
-  for (size_t i = 0; i < m.cells.size(); ++i) {
-    const StarCell& c = m.cells[i];
-    bytes[i * 4] = byte(c.u * 255);
-    bytes[i * 4 + 1] = byte(c.v * 255);
-    bytes[i * 4 + 2] = byte((c.mag + 2) * 20);
-    bytes[i * 4 + 3] = byte((c.bv + 0.5) * 70);
+// The faint stars, dealt: a place anywhere on the sphere, kept as often as the galaxy is bright
+// there; twice and a half as many a magnitude fainter; colours round a sun-like star's.
+void deal_faint(std::vector<float>& out) {
+  const std::vector<uint8_t> galaxy = galaxy_map();
+  core::Rng rng = core::make_rng(20190425);
+  int dealt = 0;
+  while (dealt < kFaintStars) {
+    const double z = core::next(rng) * 2 - 1, ra = core::next(rng) * 2 * kPi,
+                 keep = core::next(rng);
+    if (!galaxy.empty()) {
+      const double dec = core::libm::asin(z);
+      const double u = 0.5 - ra / (2 * kPi), v = 0.5 - dec / kPi;
+      const int x = static_cast<int>((u - std::floor(u)) * kGalaxyWidth) % kGalaxyWidth;
+      const int y = std::min(static_cast<int>(v * kGalaxyHeight), kGalaxyHeight - 1);
+      // The byte is the light's root: the count goes as it, so the band is thick with stars and
+      // the poles are not empty.
+      const double l =
+          galaxy[(static_cast<size_t>(y) * kGalaxyWidth + static_cast<size_t>(x)) * 3 + 1];
+      if (keep > 0.12 + l / 150) continue;
+    } else if (keep > 0.4) {
+      continue;
+    }
+    const double r = std::sqrt(std::max(1 - z * z, 0.0));
+    const double mag = kFaintestDealt + 1.0857362 * core::libm::log(std::max(core::next(rng), 0.2));
+    const double bv = 0.55 + 0.9 * (core::next(rng) + core::next(rng) - 1);
+    out.push_back(static_cast<float>(r * core::libm::cos(ra)));
+    out.push_back(static_cast<float>(r * core::libm::sin(ra)));
+    out.push_back(static_cast<float>(z));
+    out.push_back(pack_star(mag, bv));
+    ++dealt;
   }
-  return bytes;
 }
 
 }  // namespace
 
-const std::vector<uint8_t>& star_texture_bytes() {
-  static const std::vector<uint8_t> bytes = star_bytes();
-  return bytes;
+const std::vector<float>& star_field() {
+  static const std::vector<float> field = [] {
+    std::vector<float> f;
+    f.reserve((star_catalogue().size() + kFaintStars) * 4);
+    for (const Star& s : star_catalogue()) {
+      double d[3];
+      star_direction(s, d);
+      for (const double v : d) f.push_back(static_cast<float>(v));
+      f.push_back(pack_star(s.mag, s.bv));
+    }
+    deal_faint(f);
+    return f;
+  }();
+  return field;
 }
 
-StarTexture create_star_texture(gpu::Device& device) {
-  const std::vector<uint8_t>& bytes = star_texture_bytes();
-  const auto w = static_cast<uint32_t>(6 * kStarCells), h = static_cast<uint32_t>(kStarCells);
-  StarTexture t;
-  wgpu::TextureDescriptor td{};
-  td.label = "sky.stars";
-  td.size = {w, h, static_cast<uint32_t>(kStarSlots)};
-  td.format = wgpu::TextureFormat::RGBA8Unorm;
-  td.usage = wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst;
-  t.texture = device.device.CreateTexture(&td);
-  wgpu::TexelCopyTextureInfo dst{};
-  dst.texture = t.texture;
-  wgpu::TexelCopyBufferLayout layout{};
-  layout.bytesPerRow = w * 4;
-  layout.rowsPerImage = h;
-  const wgpu::Extent3D size{w, h, static_cast<uint32_t>(kStarSlots)};
-  device.queue.WriteTexture(&dst, bytes.data(), bytes.size(), &layout, &size);
-  wgpu::TextureViewDescriptor vd{};
-  vd.dimension = wgpu::TextureViewDimension::e2DArray;
-  t.view = t.texture.CreateView(&vd);
-  return t;
+wgpu::Buffer create_star_buffer(gpu::Device& device) {
+  const std::vector<float>& field = star_field();
+  wgpu::BufferDescriptor d{};
+  d.label = "sky.stars";
+  d.size = field.size() * sizeof(float);
+  d.usage = wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst;
+  wgpu::Buffer b = device.device.CreateBuffer(&d);
+  device.queue.WriteBuffer(b, 0, field.data(), static_cast<size_t>(d.size));
+  return b;
 }
 
 }  // namespace ge::render

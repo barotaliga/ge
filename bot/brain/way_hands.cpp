@@ -618,6 +618,16 @@ bool way_dry(const Fighter& f, const Stats& now) {
   return true;
 }
 
+bool way_out_of_shot(const Fighter& f, const Stats& now, const WayStep& step) {
+  constexpr float kAxe = 96;  // units: a thing to shoot this near is hit with the axe
+  if (step.button < 0 || step.node < 0 || f.bot.pilot.pilot.g == nullptr) return false;
+  for (const BotWeapon& bw : f.arsenal->weapons)
+    if (bw.ammo >= 0 && bw.curve != WeaponCurve::lob && loaded(now, bw)) return false;
+  const NavGraph& g = *f.bot.pilot.pilot.g;
+  return dist(g.nodes[static_cast<size_t>(step.node)].origin,
+              f.button_spots[static_cast<size_t>(step.button)].at) > kAxe;
+}
+
 int32_t way_arm(WayThrough& w, const Fighter& f, const BotView& s, const Stats& now, bool preys,
                 bool to_shoot, double t, const std::function<bool(int32_t)>& reach) {
   int32_t arm = -1;

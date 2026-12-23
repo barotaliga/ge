@@ -34,11 +34,13 @@ if(GE_GPU)
     foreach(moon phobos deimos io europa ganymede callisto titan enceladus miranda triton)
       ge_embed_binary(ge_render ge_moon_map_${moon} engine/render/moon_maps/${moon}.png)
     endforeach()
+    ge_embed_binary(ge_render ge_milky_way engine/render/milky_way.png)
     foreach(moon io ganymede triton)
       ge_embed_binary(ge_render ge_moon_colour_${moon} engine/render/moon_maps/${moon}_colour.png)
     endforeach()
   endif()
   ge_embed_wgsl(ge_render engine/render/sky_tables.wgsl engine/render/sky_shafts.wgsl engine/render/sky.wgsl
+    engine/render/stars.wgsl engine/render/aircraft.wgsl
     engine/render/terrain.wgsl engine/render/terrain_cull.wgsl engine/render/terrain_normals.wgsl
     engine/render/horizon.wgsl engine/render/hiz.wgsl engine/render/taa.wgsl engine/render/post.wgsl
     engine/render/instances.wgsl engine/render/instances_cull.wgsl engine/render/bloom.wgsl
@@ -46,7 +48,8 @@ if(GE_GPU)
     engine/render/strikes.wgsl engine/render/strikes_flying.wgsl engine/render/strands.wgsl engine/render/orbs.wgsl
     engine/render/casings.wgsl
     engine/render/gas_globe.wgsl
-    engine/render/clouds.wgsl engine/render/water.wgsl engine/render/water_below.wgsl
+    engine/render/clouds.wgsl engine/render/cloud_dome.wgsl engine/render/cloud_map.wgsl
+    engine/render/cloud_shapes.wgsl engine/render/water.wgsl engine/render/water_below.wgsl
     engine/render/water_underside.wgsl
     engine/render/water_shore.wgsl
     engine/render/water_copy.wgsl engine/render/water_wakes.wgsl engine/render/metalfx_pack.wgsl

@@ -7,6 +7,8 @@
 // - One removed reads "player kicked", from the console and by a vote alike.
 // - The short answer to a browser says the program ("wolfmp"), which its own lists ask for, and
 //   what they filter on: friendly fire, limited lives, sides that hold.
+// - Players' packs are checked and the ones they lack sent, at 42000 bytes a second at most
+//   (rtcw_packs.hpp); `sv_allowdownload` holds at once, `sv_pure` from the next map.
 // - `sv_floodprotect` holds only the words that may wait (`ServerConfig::words`).
 //
 // ge:summary Return to Castle Wolfenstein's match server: its owner's settings, lines and masters
