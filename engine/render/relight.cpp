@@ -15,6 +15,7 @@
 #include "render/relight_bounce.wgsl.hpp"
 #include "render/relight_guests.hpp"
 #include "render/relight_guests.wgsl.hpp"
+#include "render/relight_ways.hpp"
 
 namespace ge::render {
 
@@ -23,9 +24,12 @@ namespace {
 using BU = wgpu::BufferUsage;
 constexpr uint32_t kTileWords = 16;  // relight_types.wgsl's kRelightTileWords
 constexpr uint32_t kPageSide = relight::kPoints, kRestSide = relight::kRestPoints;
-constexpr uint32_t kAtlasWidth = 2048;
-constexpr uint32_t kPageRow = kAtlasWidth / kPageSide, kRestRow = kAtlasWidth / kRestSide;
-constexpr int kBounceTail = 24;  // frames the light goes on round after the last change
+// Pages a row of an atlas: powers of two, so the shader finds a page by a shift and not a division
+// (relight_types.wgsl's kRelightPageShift, kRelightRestShift).
+constexpr uint32_t kPageRow = 1u << 8, kRestRow = 1u << 9;
+constexpr uint32_t kPagesWidth = kPageRow * kPageSide, kRestWidth = kRestRow * kRestSide;
+constexpr int kBounceTail = 24;  // half rounds the light goes on round after the last change
+constexpr float kBounceEvery = 0.0065f;  // s between half rounds: every frame up to 150 a second
 constexpr uint32_t kDispatchRow = 256, kBounceRow = 16384;
 
 struct GpuLamp {
@@ -95,22 +99,23 @@ wgpu::Buffer upload(gpu::Device& device, const char* label, const void* data, si
 wgpu::Texture page_atlas(gpu::Device& device, const char* label, wgpu::TextureFormat format,
                          const uint8_t* texels, uint32_t count, uint32_t side, uint32_t row,
                          uint32_t* height) {
+  const uint32_t width = row * side;
   *height = std::max((count + row - 1) / row, 1u) * side;
-  wgpu::Texture t = make_texture(device, label, kAtlasWidth, *height, 1, format,
+  wgpu::Texture t = make_texture(device, label, width, *height, 1, format,
                                  wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst);
-  std::vector<uint8_t> all(size_t{kAtlasWidth} * *height * 4, 0);
+  std::vector<uint8_t> all(size_t{width} * *height * 4, 0);
   for (uint32_t p = 0; p < count; p++) {
     for (uint32_t y = 0; y < side; y++) {
-      const size_t to = (size_t{p / row * side + y} * kAtlasWidth + size_t{p % row} * side) * 4;
+      const size_t to = (size_t{p / row * side + y} * width + size_t{p % row} * side) * 4;
       std::memcpy(&all[to], &texels[(size_t{p} * side + y) * side * 4], size_t{side} * 4);
     }
   }
   wgpu::TexelCopyTextureInfo dst{};
   dst.texture = t;
   wgpu::TexelCopyBufferLayout lay{};
-  lay.bytesPerRow = kAtlasWidth * 4;
+  lay.bytesPerRow = width * 4;
   lay.rowsPerImage = *height;
-  const wgpu::Extent3D size{kAtlasWidth, *height, 1};
+  const wgpu::Extent3D size{width, *height, 1};
   device.queue.WriteTexture(&dst, all.data(), all.size(), &lay, &size);
   return t;
 }
@@ -228,7 +233,8 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
   // Made zeroed: no guest, no change of the bounce.
   const uint32_t kept_words = r.settings.max_guest_tiles * kPageSide * kPageSide;
   r.live = make_buffer(device, "relight.live",
-                       (uint64_t{r.tiles} + r.nodes) * 8 + uint64_t{kept_words} * 4,
+                       (uint64_t{r.tiles} + r.nodes) * 8 + uint64_t{kept_words} * 4 +
+                           uint64_t{kRelightPairs} * kRelightWays * 4,
                        BU::Storage | BU::CopySrc);
   r.means = make_buffer(device, "relight.means", uint64_t{r.tiles} * 16 + 16, BU::Storage);
   r.sent = make_buffer(device, "relight.sent", (uint64_t{r.tiles} + r.glows.size()) * 8 + 16,
@@ -252,7 +258,7 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
                       kRestRow, &rest_h);
   guest_h = (r.settings.max_guest_tiles + kPageRow - 1) / kPageRow * kPageSide;
   r.guest_pages = make_texture(
-      device, "relight.guest_pages", kAtlasWidth, guest_h, 1, wgpu::TextureFormat::RGBA8Unorm,
+      device, "relight.guest_pages", kPagesWidth, guest_h, 1, wgpu::TextureFormat::RGBA8Unorm,
       wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::StorageBinding);
 
   reset_relight_guests(r);
@@ -263,18 +269,17 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
   u.counts[1] = r.nodes;
   u.counts[2] = first_tile;
   u.counts[3] = (r.tiles + r.nodes) * 2;
-  u.rows[0] = kPageRow;
-  u.rows[1] = kRestRow;
   u.info[0] = r.tiles * 2;
   u.info[2] = static_cast<uint32_t>(lamps.size());
-  u.sizes_a[0] = 1.0f / kAtlasWidth;
+  u.info[3] = u.counts[3] + kept_words;
+  u.sizes_a[0] = 1.0f / kPagesWidth;
   u.sizes_a[1] = 1.0f / static_cast<float>(pages_h);
-  u.sizes_a[2] = 1.0f / kAtlasWidth;
+  u.sizes_a[2] = 1.0f / kRestWidth;
   u.sizes_a[3] = 1.0f / static_cast<float>(rest_h);
-  u.sizes_b[0] = 1.0f / kAtlasWidth;
+  u.sizes_b[0] = 1.0f / kPagesWidth;
   u.sizes_b[1] = kRelightShadeSide;
   u.sizes_b[2] = u.sizes_b[3] = 1.0f / kRelightShadeSide;
-  u.sizes_c[0] = static_cast<float>(kAtlasWidth) / static_cast<float>(guest_h);
+  u.sizes_c[0] = static_cast<float>(kPagesWidth) / static_cast<float>(guest_h);
   u.sizes_c[1] = static_cast<float>(field.spacing);
 
   wgpu::SamplerDescriptor sd{};
@@ -429,6 +434,7 @@ void stage_bodies(Relight& r, std::span<const RelightFigure> figures,
 void stage_pairs(Relight& r, std::span<const bake::Light> guests,
                  std::span<const RelightFigure> figures, const uint32_t place[kRelightGuests]) {
   r.pairs.clear();
+  r.staged_ways.clear();
   GpuInfo& u = info_of(r);
   GpuLamp* lamps = lamps_of(r);
   const size_t still = r.still.size();
@@ -463,11 +469,13 @@ void stage_pairs(Relight& r, std::span<const bake::Light> guests,
   std::stable_sort(wishes.begin(), wishes.end(),
                    [](const Wish& a, const Wish& b) { return a.lamp < b.lamp; });
   constexpr uint32_t across = kRelightShadeSide / kRelightShadeTile;
+  uint32_t of = relight::kNone, first = 0;  // the lamp in hand, its first pair
   for (const Wish& w : wishes) {
     const bake::Light& l = w.lamp < still ? r.still[w.lamp] : guests[w.lamp - still];
     const float from[3] = {static_cast<float>(l.pos[0]), static_cast<float>(l.pos[1]),
                            static_cast<float>(l.pos[2])};
     const auto at = static_cast<uint32_t>(r.pairs.size());
+    if (w.lamp == of && at - first >= kRelightWayPairs) continue;
     RelightPair p;
     GpuShade& s = u.shades[at];
     Cone cone;
@@ -482,8 +490,17 @@ void stage_pairs(Relight& r, std::span<const bake::Light> guests,
     s.place[2] = static_cast<float>(p.side) / kRelightShadeSide;
     s.place[3] = 0;
     GpuLamp& g = w.lamp < still ? lamps[w.lamp] : u.guests[place[w.lamp - still]];
-    if (g.shades == 0) g.shades = at;
-    g.shades += 1u << 16;
+    if (w.lamp != of) {
+      of = w.lamp;
+      first = at;
+      r.staged_ways.resize(r.staged_ways.size() + kRelightWays, 0);
+      g.shades = at | static_cast<uint32_t>(r.staged_ways.size() / kRelightWays) << 16;
+    }
+    // As far beside the figure's round as the shader looks for one: relight.wgsl's `reach`, at
+    // most.
+    const double reach = std::clamp(l.radius / (cone.near * cone.tan), 0.02, 0.4);
+    mark_relight_ways(std::span(r.staged_ways).last<kRelightWays>(), cone.axis,
+                      cone.tan * (1 + reach), 1u << (at - first));
     r.pairs.push_back(p);
   }
 }
@@ -520,13 +537,24 @@ void prepare_relight(gpu::Device& device, Relight& r, std::span<const bake::Ligh
     for (const float l : *levels) off = off || std::fabs(l - 1) > 1e-4f;
   r.stats.guests = static_cast<uint32_t>(guests.size());
   r.stats.pairs = static_cast<uint32_t>(r.pairs.size());
-  r.stats.bounce = r.settings.bounce && r.bounce_left > 0;
-  if (r.stats.bounce) r.bounce_sends = !r.bounce_sends;
+  // Light going round faster than an eye follows is worth nothing: past 150 frames a second a frame
+  // that comes too soon after a half round goes without. A clock that stands still or went back
+  // never holds it up.
+  const float now = seen != nullptr ? seen->time[0] : 0;
+  const bool due = now <= r.bounce_at || now - r.bounce_at >= kBounceEvery;
+  r.stats.bounce = r.settings.bounce && r.bounce_left > 0 && due;
+  if (r.stats.bounce) {
+    r.bounce_sends = !r.bounce_sends;
+    r.bounce_at = now;
+  }
   u.rows[2] = r.settings.bounce && (r.bounce_left > 0 || off) ? 1 : 0;
   u.rows[3] = r.stats.guest_tiles > 0 ? 1 : 0;
   u.info[1] = r.stats.jobs;
   device.queue.WriteBuffer(r.info, 0, r.staged_info.data(), r.staged_info.size());
   device.queue.WriteBuffer(r.lamps, 0, r.staged_lamps.data(), r.staged_lamps.size());
+  if (!r.staged_ways.empty())
+    device.queue.WriteBuffer(r.live, uint64_t{u.info[3]} * 4, r.staged_ways.data(),
+                             r.staged_ways.size() * 4);
   if (!r.staged_jobs.empty())
     device.queue.WriteBuffer(r.jobs, 0, r.staged_jobs.data(), r.staged_jobs.size() * 4);
   if (r.changed) {
@@ -548,7 +576,7 @@ void prepare_relight(gpu::Device& device, Relight& r, std::span<const bake::Ligh
       device.queue.WriteBuffer(r.sent, uint64_t{r.tiles} * 8, sent.data(), sent.size() * 4);
   }
   r.changed = false;
-  if (r.bounce_left > 0) r.bounce_left--;
+  if (r.stats.bounce || !r.settings.bounce) r.bounce_left = std::max(r.bounce_left - 1, 0);
 }
 
 void encode_relight(const Relight& r, const gpu::PipelineSet& pipelines, const TraceScene& trace,
