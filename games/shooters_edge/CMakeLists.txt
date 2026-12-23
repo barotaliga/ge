@@ -496,6 +496,8 @@ list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
 # Every module's client files that need the GPU, by their names: `<id>/client/<id>_world_fx.cpp`
 # and `<id>/client/gpu_<anything>.cpp` go into shooters_edge_client_gpu (below), never in here.
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/[a-z0-9]+/client/([a-z0-9]+_world_fx|gpu_[^/]*)\\.cpp$")
+# The rest of the GPU's own, a line each, so two branches that add a file do not meet on one line.
+list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/reload_watch\\.cpp$")
 list(REMOVE_ITEM SHOOTERS_EDGE_CLIENT_SOURCES ${se_netclient_files})
 se_module_table(client client_module ClientModule se_client_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLIENT_SOURCES ${se_client_modules_cpp})
@@ -550,7 +552,7 @@ set(se_client_gpu_files client/world_draw.cpp client/world_draw_read.cpp
       client/world_held.cpp client/own_held.cpp client/world_draw_build.cpp client/world_living.cpp
       client/figures_living.cpp client/world_extras.cpp
       client/world_extras_acid.cpp client/acid_strikes.cpp
-      client/window_frame_gen.cpp
+      client/window_frame_gen.cpp client/reload_watch.cpp
       client/world_fx.cpp client/world_fx_flights.cpp client/world_fx_effects.cpp
       client/world_fx_fire.cpp
       client/world_fx_lights.cpp client/world_fx_module.cpp client/world_fx_book.cpp

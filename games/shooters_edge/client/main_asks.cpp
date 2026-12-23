@@ -196,7 +196,6 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
   auto& world = r.world;
   auto& world_current = r.late.world_current;
   auto& forget_seen = r.forget_seen;
-  auto& load_listen_world = r.load_listen_world;
   auto& load_pictures = r.load_pictures;
   auto& open_folder = r.open_folder;
   auto& remix_sync = r.remix_sync;
@@ -256,10 +255,19 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
     console.print(ended->said);
     if (ended->wrote) {
       pictures_enhanced = load_pictures(false);
-      if (world && listen.server != nullptr && listen.map && !bench.active) load_listen_world(t);
+      if (world && (!bench.active || bench.paced))  // here, on a server joined, in a recording
+        render_words.reload_asked = true;
     }
   }
-  render_words.reload_asked |= cl::look_stale(world.get(), cl::busy(loader), cl::busy(demo_load));
+  // A setting the drawn world was read with changed, wherever it was: made again behind the window,
+  // the old one drawn meanwhile (a timed run keeps the world it is timed with).
+  const bool drawn_here = listen.server != nullptr && listen.map && world_current;
+  const bool drawn_there = bench_map && (remote.active || bench.paced);
+  const bool there = bench.active || remote.active;
+  if (there ? drawn_there : drawn_here)  // its own loader's: the other's may stand half done
+    render_words.reload_asked |=
+        cl::world_reload_due(r.late.reload_watch, world.get(), cl::busy(there ? demo_load : loader),
+                             con_view.open() && !con_view.input().empty(), t);
   // A map started on the window's own server: its place names read (the same map keeps them).
   if (!remote.active && !bench.active && listen.map) {
     place_seen.on = false;

@@ -478,7 +478,7 @@ pictures' mean levels; `--over=0`, `--own-sky=0` and `--through=0` turn the part
 world's frame by its materials; a map of another family answers null there and is drawn as
 before. The materials are read with the world, on the loader's thread, for the look in force
 (`read_materials`), and the world is asked for again when `r_quality` crosses between 0 and the
-rest (`world_stale`).
+rest (`world_reads_differ`).
 
 - **Quality 0**: the whole frame is the classic picture at the surface's size, copied into the
   window's surface as the display showed it (`app/material_show.hpp`: a doubling for each of

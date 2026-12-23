@@ -357,7 +357,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   GE_ZONE("world");
   // A 46 map is read for one look. One read for the modern look has no classic picture to show
   // (its materials' stages were never made): it stays in the modern look until the window has
-  // made it again (`look_stale`), as one read for the classic picture stays in that below.
+  // made it again (`world_reload_due`), as one read for the classic picture stays in that below.
   // One another game plays has no classic picture to wait for, and is drawn in either look.
   const bool waits = f.materials && materials_map(*f.materials) &&
                      !materials_classic(*f.materials) &&

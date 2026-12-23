@@ -577,7 +577,8 @@ struct GpuBsp {
   float soft[4];
   // The GL look: x the texels' gamma (Options::gl_gamma), y the luxels' gain (gl_light_gain), z
   // their cap (gl_light_cap, 0 none), w flags: 1 no texel lights itself (gl_glow off), 2 the mip
-  // nearest (gl_mip_nearest).
+  // nearest (gl_mip_nearest), 4 the 3D card's own mips (`boxed`), 8 its grid (`warp_grid`), 16 its
+  // stretched textures (`box_stretched`).
   float gl[4];
   // The liquids' faces: x 1 each at its own opacity where its map marks one (Options::face_alpha),
   // y the GL look's texture prescale an unlit warped or see-through face takes back (gl_intensity),
@@ -714,13 +715,14 @@ struct BspDraw {
   bool pages_wanted = false;
   std::shared_ptr<render::VirtualTexture> pages;
   std::shared_ptr<const std::vector<std::vector<uint8_t>>> page_mips;
-  gpu::FrameGate page_gate;  // the frames the stream's feedback is still on the GPU for
-  wgpu::Texture surface;     // the textures' relief (Scene::surface), or a 1 x 1 flat stand-in
-  wgpu::Texture cover;       // how solid each texel is (Scene::cover), or a 1 x 1 solid stand-in
-  bool warp_grid = false;    // the liquids' faces are cut on the GL look's ripple grid
-  float warp_reach = 8;      // that ripple's most, texels
-  bool boxed = false;        // the atlas holds the 3D-card renderers' mips too (Scene::box_row)
-  wgpu::Texture sky_box;     // the map's sky box (Scene::sky_box), or a 1 x 1 stand-in unread
+  gpu::FrameGate page_gate;    // the frames the stream's feedback is still on the GPU for
+  wgpu::Texture surface;       // the textures' relief (Scene::surface), or a 1 x 1 flat stand-in
+  wgpu::Texture cover;         // how solid each texel is (Scene::cover), or a 1 x 1 solid stand-in
+  bool warp_grid = false;      // the liquids' and the sky's faces are cut on the GL look's grid
+  float warp_reach = 8;        // that ripple's most, texels
+  bool boxed = false;          // the atlas holds the 3D-card renderers' mips too (Scene::box_row)
+  bool box_stretched = false;  // and those textures' sides are powers of two
+  wgpu::Texture sky_box;       // the map's sky box (Scene::sky_box), or a 1 x 1 stand-in unread
   // The software look's palette indices (Scene::palette_indices) and colourmap (Scene::colormap),
   // or 1 x 1 stand-ins unread (Options::software off for the scene).
   wgpu::Texture palette_indices, colormap;
