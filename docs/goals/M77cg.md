@@ -26,6 +26,7 @@ Labs: `se-rtcw-world` (29 maps, modern beside classic), `q3-look`
   It reads what each program mounts; where both hold a name, the first's is made.
 
 **Left.**
+- dam's clouds stand a little less in the haze than in the classic picture (within 10 levels of 255).
 - The mist along mp_beach's horizon is a little brighter than the classic picture's.
 - A picture both programs hold and differ in (25 of them) is enhanced from single player's.
 - The scene's view draws the whole map, with no cull of its own: it costs a second pass over the
