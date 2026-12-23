@@ -145,7 +145,7 @@ void run(gl::Lab& lab) {
         take(2.6, sun, t, std::string(l.id.substr(6)) + " " + fixed(t, 3) + " S");
       }
   show("swings", "THE SWING", "Over the head at night, then level by day: a fifth of a second.",
-       "one unbroken arc, streaks along it, a bright edge; claws as separate lines", 4);
+       "one unbroken arc, streaks along it, a bright edge; claws each a broad blur", 4);
   for (const double spread : {0.16, 0.38})
     for (const double t : {0.1, 0.15, 0.2, 0.28}) {
       gr::clear_swipes(s.swipes);

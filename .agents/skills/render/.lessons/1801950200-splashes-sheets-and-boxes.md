@@ -28,3 +28,7 @@ concepts: [splat, splash, fingers, swipe, edge-on, fwidth, comb, cull, depth-box
   glint through in spots (`GooRow::broken`). Look at it with the lamp behind the eye.
 - Claws drawn as thin lines read as threads of wire. Each claw is a blur as wide as itself, scored
   along its way, that begins softly behind the claw and thins to nothing.
+- An even sheet with a bright line along its whole edge reads as a pane of glass. Let the inside
+  narrow with age to a crescent, let streaks carry it, and light the edge only where it is new.
+- A film's normal that turns past the eye gives a fresnel of 1 over a whole side: hold `dot(n, v)`
+  over 0.4 there.
