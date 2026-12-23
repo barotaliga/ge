@@ -116,20 +116,25 @@ TEST(a_line_meets_a_box_or_passes_it) {
 }
 
 TEST(a_fade_runs_straight_in_time_whatever_the_frames) {
-  for (const double dt : {0.01, 0.05}) {
+  for (const int fps : {100, 20}) {
     Stage s;
+    const double dt = 1.0 / fps;
+    // The strength after `tenths` of a second more.
+    auto wait = [&](int tenths) {
+      float f = 0;
+      for (int i = 0; i < tenths * fps / 10; ++i) f = s.step(dt);
+      return f;
+    };
     CHECK(s.step(dt) == 1.0f);  // the set's first frame shows it as it is
     s.wall.open = false;
     CHECK(s.step(dt) == 1.0f);  // the frame that notices
-    float f = 0;
-    for (double run = dt; run < 0.1 + 1e-9; run += dt) f = s.step(dt);
-    CHECK_MSG(close(f, 0.75), std::to_string(f));
-    for (double run = dt; run < 0.4; run += dt) f = s.step(dt);
-    CHECK(f == 0.0f);
+    const float down = wait(1);
+    CHECK_MSG(close(down, 0.75), std::to_string(down));
+    CHECK(wait(4) == 0.0f);
     s.wall.open = true;
     CHECK(s.step(dt) == 0.0f);
-    for (double run = dt; run < 0.1 + 1e-9; run += dt) f = s.step(dt);
-    CHECK_MSG(close(f, 0.5), std::to_string(f));
+    const float up = wait(1);
+    CHECK_MSG(close(up, 0.5), std::to_string(up));
   }
 }
 

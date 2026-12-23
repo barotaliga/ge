@@ -33,3 +33,14 @@ The changes to the sprites code: no resemblance. (read)
 
 ## 7
 The changes to the sprites shader: no resemblance. (read)
+
+## 8
+Second reading, at d6e16fadd: files that resemble: none of 7. (read)
+The glows test: no resemblance. The box test is now a table of its own cases, and the gate no longer
+warns there. The new test of a lamp called hidden has no counterpart. (read)
+The glows header and code: no resemblance. The hidden word is the engine's own idea. The gate still
+flags the header's file scope, which stays noise as in section 1. Its new warning on the sprites
+function compares it with a routine of another subject altogether. (read)
+The sprites header changed in its keywords only. The lab, the sprites code and the shader are
+unchanged since the first reading. (read)
+Step 4 of row M77fk now covers what section 19 of the answers asked for. (read)

@@ -190,7 +190,7 @@ void cost(gl::Lab& lab) {
     g.key = i * 7919 % 1009;
     g.position[0] = kCx + static_cast<double>(i % 20) * 0.5 - 5;
     g.position[1] = 1 + static_cast<double>(i / 20 % 5);
-    g.position[2] = kCz + 10 + static_cast<double>(i / 100) * 2;
+    g.position[2] = kCz + 10 + static_cast<double>(i % 10) * 2;
     many.push_back(g);
   }
   gr::Glows g;
