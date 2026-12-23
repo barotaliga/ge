@@ -394,6 +394,7 @@ void Q3Things::add_prop(const ThingsFrame& f, const Q3SceneProp& prop) {
   const Thing* thing = props_[size_t(prop.model)].get();
   if (thing == nullptr) return;
   if (!fits(q3_size_of(thing->model).times(eyes_.through != nullptr ? 2 : 1))) return;
+  const CastsNone none(list_, prop.moves);
   ca::Q3ModelOnFrame on;
   on.model = &thing->model;
   on.look = &thing->look;
@@ -536,6 +537,7 @@ void Q3Things::add_wounds(const Q3Scene& scene) {
 void Q3Things::add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneShot& shot) {
   if (shot.weapon <= gc::kQ3WeaponNone || shot.weapon >= gc::kQ3TeamArenaWeaponCount) return;
   if (!fits(shot_size_.times(2))) return;
+  const CastsNone none(list_);  // nothing that flies as a shot casts a shadow
   // Another game's missile in the slot's place: its own model, along the way it flies.
   const Q3WornArm* worn = worn_arm(shot.weapon);
   if (worn != nullptr && !worn->has_missile) worn = nullptr;

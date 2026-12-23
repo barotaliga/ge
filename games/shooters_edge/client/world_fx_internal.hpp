@@ -52,6 +52,12 @@ void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& o
 void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out);  // world_fx_effects.cpp
 void step_fx_lights(const FxScene& l, FxState& s, double t, double dt,
                     FxFrame& out);  // world_fx_lights.cpp
+// A flamethrower's fire (world_fx_fire.cpp): a line the rules told, a burning body's flames thrown
+// at `at` (engine m), who holds a nozzle, and the frame of it all, after the effects are read.
+void take_flame_line(const FxScene& l, FxState& s, const Effect& e, double t);
+void throw_burning(const double at[3], FxState& s, effects::Particles& births);
+FireHolder fire_holder(const FxScene& l);
+void step_fx_fire(const FxScene& l, FxState& s, double t, double dt, FxFrame& out);
 
 namespace detail::world_fx {
 

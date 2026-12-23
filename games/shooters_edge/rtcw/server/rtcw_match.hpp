@@ -29,6 +29,7 @@
 #include <string_view>
 #include <vector>
 
+#include "shooter/antilag.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_flames.hpp"
@@ -38,12 +39,6 @@ namespace shooters_edge::server {
 struct RtcwGameRules;
 
 enum class RtcwWatching : uint8_t { kNone, kFree, kFollow, kScores };
-
-// Where a body was at one moment of the level (rtcw_match_past.hpp).
-struct RtcwPlace {
-  int32_t at_ms = 0;
-  sh::Vec3f origin, mins, maxs;
-};
 
 struct RtcwMatchPlayer {
   // As it was last given a body, and what it asked for since.
@@ -75,9 +70,8 @@ struct RtcwMatchPlayer {
   // doing nothing; and the level ms it is dropped at if it still has (0: not yet counted).
   bool at_home = false, idle_told = false;
   int32_t idle_until = 0;
-  int32_t place = 0;              // the named place it is near (rtcw_match_where.hpp), 0: none
-  std::vector<RtcwPlace> places;  // where its body was, oldest first (rtcw_match_past.hpp)
-  int32_t aimed_ms = 0;           // level ms its last command was made at, as it said
+  int32_t place = 0;     // the named place it is near (rtcw_match_where.hpp), 0: none
+  int32_t aimed_ms = 0;  // level ms its last command was made at, as it said
 };
 
 // A place to fight for that a player may ask to appear by.
@@ -191,6 +185,7 @@ struct RtcwMatch {
   int32_t sides_told_ms = 0;         // level ms each side was last told of its own players
   int32_t count_ends_ms = 0;         // level ms the warmup's count runs out; 0: none runs
   std::array<int32_t, 2> wave_ms{};  // between each side's waves: the settings' or the map's
+  sh::AntilagHistory past;           // where every body was lately (rtcw_match_past.hpp)
 };
 
 // The entities the fallen lie in: the first eight after the players'.
