@@ -36,6 +36,10 @@ using detail::sub;
 
 constexpr double kLying = 0.6;  // heights/s: no part of a body lying down is faster
 
+constexpr double kSquats = 0.27;  // heights: a chest this far over what bears it is not lying
+constexpr double kSquatS = 2.5;   // for so long it is tipped
+constexpr double kTips = 0.5;     // by this share of its weight
+
 struct Around {
   const World* world;
   Vec3 down;      // unit, the way gravity pulls
@@ -165,7 +169,7 @@ void settle(Corpse& c, const CorpseSettings& set, double dt) {
     const double mean = std::sqrt(energy[r] / mass[r]);
     // The longer it has lain, the more of a stir is only its own weight working in its joints.
     c.lain_s[r] = borne[r] && mean < 0.5 ? c.lain_s[r] + dt : 0;
-    if (!borne[r] || pulled[r]) {
+    if (!borne[r] || pulled[r] || (c.squats && r == 0)) {
       c.still_s[r] = 0;
       continue;
     }
@@ -198,11 +202,44 @@ void settle(Corpse& c, const CorpseSettings& set, double dt) {
   }
 }
 
+// A dead man does not squat. One whose folded legs happen to carry him in balance is tipped to the
+// side he leans to, as the least thing would do; the pull it takes, over his trunk. On what holds
+// him up in earnest (a wall, a stair) he is left alone after a while.
+Vec3 topples(Corpse& c, const Vec3& gravity, double dt) {
+  c.squats = false;
+  if (!c.body->stands || c.squat_s > kSquatS) return {0, 0, 0};
+  const auto n = static_cast<size_t>(c.parts);
+  const Vec3 up = normalized(mul(gravity, -1));
+  double low = 1e30;
+  size_t chest = n;
+  Vec3 under{0, 0, 0};
+  double under_n = 0;
+  for (size_t i = 0; i < n; ++i) {
+    if (c.body->part[i].kind == PartKind::chest) chest = i;
+    if (!c.touching[i]) continue;
+    low = std::min(low, dot(c.part[i].at.p, up) - 0.5 * c.body->part[i].half.x);
+    under = add(under, c.part[i].at.p), under_n += 1;
+  }
+  if (chest >= n || under_n < 1 || c.island[chest] != c.island[0]) return {0, 0, 0};
+  const FleshPart& f = c.part[chest];
+  if (dot(f.at.p, up) - low < kSquats * c.height || length(f.v) > 0.5 * c.height) return {0, 0, 0};
+  c.squats = true;
+  c.squat_s += dt;
+  // Across the way his chest is bent, to the side of his feet it is on.
+  Vec3 side = turn_vec(f.at.q, {1, 0, 0});
+  side = normalized(mad(side, up, -dot(side, up)));
+  // The side is kept, and the pull grows until he goes.
+  const Vec3 off = sub(f.at.p, mul(under, 1 / under_n));
+  if (c.squat_side == 0) c.squat_side = dot(off, side) < 0 ? -1 : 1;
+  return mul(side, c.squat_side * kTips * (1 + 4 * c.squat_s) * length(gravity));
+}
+
 void step_it(Corpse& c, const World& world, const CorpseSettings& set, double dt) {
   run_nerves(c, dt);
   c.time += dt;
   const auto n = static_cast<size_t>(c.parts);
   if (resting(c)) return;
+  const Vec3 tip = topples(c, set.gravity, dt);  // by what bore it in the last step
   const double g = length(set.gravity);
   Around a;
   a.world = &world;
@@ -234,7 +271,7 @@ void step_it(Corpse& c, const World& world, const CorpseSettings& set, double dt
   }
   // A body that lies there twitching needs no finer steps than its slow joints ask for.
   const int32_t small = std::max(c.lying ? set.substeps / 2 : set.substeps, 1);
-  for (int32_t k = 0; k < small; ++k) small_step(c, set, dt / small);
+  for (int32_t k = 0; k < small; ++k) small_step(c, set, dt / small, tip);
   settle(c, set, dt);
   ++c.steps;
 }

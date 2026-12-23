@@ -321,9 +321,23 @@ void strike(Corpse& c, const Blow& blow) {
     // Where it struck, no further out than the part is.
     where[static_cast<size_t>(hit)] = capped(sub(blow.at, p.at.p), 0.8 * s.reach);
   }
+  // No part is thrown much faster than the whole: what a light one cannot take, all take.
+  Vec3 left{0, 0, 0};
+  double taken_by = 0;
+  const auto takes = [&](size_t i) {
+    return blow.kind == Blow::blast || c.island[i] == c.island[static_cast<size_t>(hit)];
+  };
+  for (size_t i = 0; i < n; ++i) {
+    if (!takes(i)) continue;
+    const Vec3 kick = capped(mul(share[i], f.part[i].inv_mass), kMostKick * size);
+    left = add(left, sub(share[i], mul(kick, f.part[i].mass)));
+    taken_by += f.part[i].mass;
+  }
+  left = mul(left, 1 / taken_by);
   for (size_t i = 0; i < n; ++i) {
     const Solid& s = f.part[i];
-    const Vec3 kick = capped(mul(share[i], s.inv_mass), kMostKick * size);
+    const Vec3 kick = add(capped(mul(share[i], s.inv_mass), kMostKick * size),
+                          takes(i) ? left : Vec3{0, 0, 0});
     c.part[i].v = add(c.part[i].v, kick);
     const Vec3 turn = spun(s, c.part[i].at.q, cross(where[i], mul(kick, s.mass)));
     c.part[i].w = add(c.part[i].w, capped(turn, 14));

@@ -55,6 +55,7 @@ struct Joint {
   double wear = 0;                 // 0 whole .. 1 nothing left to tear
   std::array<double, 3> angle{};   // flex, side, twist now
   std::array<double, 3> spare_lo{}, spare_hi{};  // how far past its range the death pose had it
+  double over = 0;                 // how far past its range it was left, radians
   double pull = 0;                 // the impulse it carried in the last step, of mass 1
 };
 
@@ -124,6 +125,9 @@ struct Corpse {
   int32_t steps = 0;
   int32_t events_n = 0;  // since the step before the last one ended, blows' among them
   bool lying = false;  // every piece is borne and slow: fewer small steps do
+  bool squats = false;   // its folded legs hold its trunk up
+  double squat_s = 0;    // how long they have
+  double squat_side = 0; // and the side he is tipped to, -1 or 1
   int32_t told = 0;      // how many of them the last step left
   std::array<Event, kMaxEvents> events;
 };

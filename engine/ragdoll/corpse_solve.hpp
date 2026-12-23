@@ -11,7 +11,8 @@
 
 namespace ge::ragdoll {
 
-void small_step(Corpse& c, const CorpseSettings& settings, double h);
+// `tip` is a pull on the trunk alone, beside gravity.
+void small_step(Corpse& c, const CorpseSettings& settings, double h, const Vec3& tip);
 
 // The speed of the point `r` from part `i`'s centre (world axes).
 inline Vec3 speed_at(const FleshPart& f, const Vec3& r) {
