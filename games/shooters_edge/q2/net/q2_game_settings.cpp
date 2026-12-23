@@ -168,11 +168,12 @@ bool net_settings(const gs::ServerConfig& c, const std::string& base, Q2NetConfi
       !endpoint_number(c, "sv_earshot", 65536, cfg.earshot, error))
     return false;
   // Lag compensation, as on Quake's server: off unless 1 or 2; at most 250 ms back.
-  int antilag = 0, exact = 0, projectiles = 0, interp = 0, most = 250;
+  int antilag = 0, exact = 0, projectiles = 0, interp = 0, cover = 0, most = 250;
   if (!endpoint_number(c, "sv_antilag", 2, antilag, error) ||
       !endpoint_number(c, "sv_antilag_exact", 1, exact, error) ||
       !endpoint_number(c, "sv_antilag_projectiles", 1, projectiles, error) ||
       !endpoint_number(c, "sv_antilag_interp", 1, interp, error) ||
+      !endpoint_number(c, "sv_antilag_cover", 1, cover, error) ||
       !endpoint_number(c, "sv_antilag_max", 1000, most, error))
     return false;
   int team_info = 0;
@@ -182,6 +183,7 @@ bool net_settings(const gs::ServerConfig& c, const std::string& base, Q2NetConfi
   cfg.antilag_exact = exact == 1;
   cfg.antilag_projectiles = projectiles == 1;
   cfg.antilag_interp = interp == 1;
+  cfg.antilag_cover = cover == 1;
   cfg.antilag_max_ms = most;
   cfg.voice = voip == 1;
   cfg.voice_echo = echo == 1;

@@ -26,6 +26,7 @@
 
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -114,7 +115,10 @@ inline constexpr RangeBox kRangeBoxes[] = {{{-256, -64, -32}, {96, 64, 0}},
 inline constexpr Vec3f kRangeMark = {0, 0, 24.125f};
 inline constexpr Vec3f kRangeBody = {48, 0, 24.125f};    // the body in the way
 inline constexpr Vec3f kRangeAway = {-200, 0, 24.125f};  // and out of it, behind him
-// Those boxes as a read map (kits/brush), a start on the mark and one behind; null with the reason.
+// Boxes as a read map (kits/brush) with a start at each of `starts`; null with the reason.
+std::shared_ptr<const brush::Map> box_map(std::span<const RangeBox> boxes,
+                                          std::span<const Vec3f> starts, std::string* error);
+// The range's own, a start on the mark and one behind.
 std::shared_ptr<const brush::Map> range_map(std::string* error);
 
 }  // namespace ge::shooter

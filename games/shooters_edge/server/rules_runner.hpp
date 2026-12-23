@@ -182,11 +182,14 @@ struct RulesCommon {
   // Lag compensation: called before (`begin`) and after a trace a player shoots (traceline or
   // tracebox whose pass entity, or its owner, is a client) so the protocol's server can move the
   // other players to where the shooter saw them and back. Null: traces see the players as they
-  // are (games/shooters_edge/net/antilag.hpp). `lag_level` is sv_antilag: 1 rewinds
+  // are (genres/shooter/antilag.hpp). `lag_level` is sv_antilag: 1 rewinds
   // only the traces the rules mark (64 added to the trace's kind), 2 every traceline too.
   void (*lag_rewind)(void* ctx, int shooter, bool begin) = nullptr;
   void* lag_ctx = nullptr;
   int lag_level = 0;
+  // sv_antilag_cover: a rewound line that meets a player who has reached cover from it since is
+  // traced again with everyone where he is (`lag_trace`).
+  bool lag_cover = false;
 
   // A player's line neither the rules nor the server's own words took, asked of the host before
   // "Bad user command" is printed (the match's `stats`, `teamstats`, `laststats`): true when the

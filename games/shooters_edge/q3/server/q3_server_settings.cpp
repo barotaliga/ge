@@ -284,6 +284,33 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
           .values = "0: for ever (the default); else the seconds",
           .related = "g_forcerespawn"},
          &set.inactivity);
+  c.bind({.name = "sv_antilag",
+          .fallback = "0",
+          .flags = con::kServer | con::kServerInfo,
+          .help = "Whether a shot sees the others where the shooter saw them.",
+          .min = 0,
+          .max = 2,
+          .values = "0: off (the default); 1: bullets, pellets, bolts, slugs and the gauntlet; 2: "
+                    "the same",
+          .related = "sv_antilag_max sv_antilag_cover cl_antilag"},
+         &set.antilag);
+  c.bind({.name = "sv_antilag_max",
+          .fallback = "500",
+          .flags = con::kServer,
+          .help = "How far back a shot may see the others, in milliseconds.",
+          .min = 0,
+          .max = 1000,
+          .values = "0: as far as the history goes; 1..1000: that many (500 the default)",
+          .related = "sv_antilag"},
+         &set.antilag_max);
+  c.bind({.name = "sv_antilag_cover",
+          .fallback = "1",
+          .flags = con::kServer,
+          .help = "Whether a player who has reached cover from the shooter since he saw him is "
+                  "safe from the shot.",
+          .values = "0: he is hit where he was seen; 1: he is safe (the default)",
+          .related = "sv_antilag"},
+         &set.antilag_cover);
   c.bind({.name = "pmove_fixed",
           .fallback = "0",
           .flags = con::kServer,

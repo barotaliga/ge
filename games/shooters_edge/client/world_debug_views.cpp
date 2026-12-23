@@ -32,6 +32,7 @@ void classic_view_switches(WorldDraw& f, ba::MaterialView& eye) {
   eye.no_cull = on.no_cull;
   eye.no_world = !on.draw_world;
   eye.no_curves = on.no_curves;
+  eye.no_sun = !on.draw_sun;
   eye.show_tris = on.show_tris;
   eye.show_normals = on.show_normals;
   eye.measure_overdraw = on.measure_overdraw;

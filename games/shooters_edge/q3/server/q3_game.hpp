@@ -43,6 +43,7 @@
 #include <string_view>
 #include <vector>
 
+#include "shooter/antilag.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_config_strings.hpp"
 #include "shooters_edge/q3/defs/q3_entity.hpp"
@@ -114,6 +115,10 @@ struct Q3Settings {
   int32_t inactivity = 0;
   bool synchronous_clients = false;
   bool smooth_clients = true;
+  // Lag compensation (q3_antilag.hpp): on above 0; the most ms a shot goes back (0: any); whether
+  // cover reached since the shooter saw him saves a player.
+  int32_t antilag = 0, antilag_max = 500;
+  bool antilag_cover = true;
   bool pmove_fixed = false;
   int32_t pmove_msec = 8;
   bool allow_vote = true;
@@ -309,6 +314,14 @@ struct Q3ClientText {
   std::string text;
 };
 
+// Lag compensation's (q3_antilag.hpp): the players' past places, and whose shot is being traced
+// at which moment (s; `shooter` -1: nobody's, every line meets everyone where he is).
+struct Q3Lag {
+  ge::shooter::AntilagHistory history;
+  int32_t shooter = -1;
+  double moment = 0;
+};
+
 struct Q3Game {
   Q3Settings set;
   Q3Level level;
@@ -316,6 +329,7 @@ struct Q3Game {
   Q3Client clients[gc::kQ3MaxClients];
   Q3Space space;
   gc::Q3Rand rand;
+  Q3Lag lag;
 
   std::string config[kQ3CsCount];
   std::vector<int32_t> config_changed;  // the numbered texts changed since the server looked
