@@ -1143,13 +1143,15 @@ cell is the two runs' middle.
 
 | | Quake III | Quake II | Quake |
 | --- | --- | --- | --- |
-| Frames a second, mean | 678 → 685 | 585 → 590 | 604 → 669 |
-| The slowest 1% | 245 → 283 | 289 → 319 | 239 → 300 |
-| The GPU's frame, median | 0.83 → 0.91 ms | 1.24 → 1.21 ms | 1.14 → 0.99 ms |
-| The GPU's frame, 95% | 2.16 → 1.95 ms | 2.19 → 2.15 ms | 2.28 → 1.94 ms |
+| Frames a second, mean | 684 → 698 | 500 → 500 | 610 → 677 |
+| The slowest 1% | 257 → 295 | 265 → 290 | 246 → 296 |
+| The GPU's frame, median | 0.82 → 0.89 ms | 1.58 → 1.55 ms | 1.13 → 1.00 ms |
+| The GPU's frame, 95% | 2.10 → 2.00 ms | 2.49 → 2.41 ms | 2.26 → 1.92 ms |
+| Marks on walls, their pass | 0.02 → 0.09 ms | 0.03 → 0.05 ms | 0.02 → 0.04 ms |
 
-Quake's flames alone went from 0.126 to 0.020 ms a frame. Quake III's median was the one loss, and
-the marks on its walls the likeliest cause (0.10 ms a frame), so after this run they were cut:
+Quake's flames alone went from 0.127 to 0.020 ms a frame. Quake III's median is the one loss, and
+the marks on its walls most of it: they have depth, a slope and a light where the old ones were flat
+pictures. What keeps them there:
 
 - Most of a mark is soot and powder on a level wall. There the shader skips the march, the slope and
   the shade: 24 rocket craters over a 4 m wall went from 68 to 48 ms of the container's CPU
@@ -1157,5 +1159,8 @@ the marks on its walls the likeliest cause (0.10 ms a frame), so after this run 
   against the one before.
 - `prepare_strikes` tests each record against the view and draws the runs in sight only: a frame
   with no mark in view opens no pass.
+- A mark's box is drawn by its near faces against the depth, so the marks of the rooms behind a wall
+  shade nothing: 512 of them a metre behind the wall went from 0.38-1.00 to 0.12-0.24 ms of the
+  container's pass time (four runs each). This came after the table and is not timed on the Mac.
 
 The explosions march one ray a 2 x 2 block: a third of the cost at 960 x 540, the same picture.

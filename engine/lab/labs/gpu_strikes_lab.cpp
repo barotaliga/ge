@@ -21,6 +21,7 @@
 #include "core/libm/libm.hpp"
 #include "core/prng.hpp"
 #include "gpu/device.hpp"
+#include "lab/diff.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/explosion_scene.hpp"
 #include "lab/labs/water_scene.hpp"
@@ -281,6 +282,24 @@ void run(gl::Lab& lab) {
        "at the hit and gone by 0.2 s; the holes and the nails seen from here",
        3);
 
+  // A mark as wide as a player, the eye 40 cm off it and so inside its box, then the same mark a
+  // metre behind the wall: the share of the picture it changes, nearly all of it and none.
+  const auto share = [&](const gr::Strike& hit) {
+    const gr::FrameView v = eye_on(kFaces[0], 0.4, 0.6);
+    const ge::lab::Picture bare = still({}, v, 4).pic;
+    return ge::lab::diff_pictures(bare, still({hit}, v, 4).pic, nullptr, {}).all.changed;
+  };
+  gr::Strike great = aim(kFaces[0], "round.great", {}, 5, 0);
+  const double close = share(great);
+  for (int i = 0; i < 3; ++i) great.at[i] -= great.normal[i];
+  const double behind = share(great);
+  lab.metric("mark.close.share", close, "of the picture", Det::measured);
+  lab.metric("mark.behind.share", behind, "of the picture", Det::measured);
+  if (close < 0.5 || behind > 0) {
+    lab.fail("a mark is lost to an eye close to it, or seen through a wall",
+             "Look at vs_mark's lid and the depth test of strikes.marks. Skill: render.");
+  }
+
   const auto cost = [&](const std::vector<gr::Strike>& hits, const gr::FrameView& v, double t,
                         std::string_view pass) {
     std::vector<double> ms;
@@ -302,6 +321,12 @@ void run(gl::Lab& lab) {
              cost(spread(kFaces[0], "round.blast", 24, 1.6, 9, 0), eye_on(kFaces[0], 4, 0.6), 9,
                   "strikes.marks"),
              "ms", Det::measured);
+  // The next room's marks: in the view, a metre behind this wall.
+  std::vector<gr::Strike> hidden = full;
+  for (gr::Strike& one : hidden)
+    for (int i = 0; i < 3; ++i) one.at[i] -= one.normal[i];
+  lab.metric("pass.marks.hidden", cost(hidden, eye_on(kFaces[0], 4, 0.6), 9, "strikes.marks"), "ms",
+             Det::measured);
   lab.metric("pass.nails.full", cost(full, eye_on(kFaces[0], 4, 0.6), 9, "strikes.flying"), "ms",
              Det::measured);
   lab.metric("pass.flying.spread",
