@@ -9,7 +9,6 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
-#include <cstdlib>
 #include <cstring>
 #include <initializer_list>
 
@@ -328,8 +327,7 @@ std::array<bool, kNetSlices> slices_of(const Water& water, const Water::Slot& sl
   for (int i = 0; i < 8; ++i) out[static_cast<size_t>(i)] = 0.35 * lm::pow(1.55, i - 1) < depth;
   // The shafts read the fourth whatever the depth (wgsl/water_sheet_read.wgsl's kShaftSlice).
   if (in) out[3] = true;
-  for (int i = 8; i < 12; ++i)
-    out[static_cast<size_t>(i)] = water.quality.dapples && over && (water_cut() & 2) == 0;
+  for (int i = 8; i < 12; ++i) out[static_cast<size_t>(i)] = water.quality.dapples && over;
   return out;
 }
 
@@ -460,13 +458,6 @@ void step_sheet(gpu::Device& device, WaterSheet& s, const Water& water, const Po
   }
   // What changed at a standing clock (its walls, the rain, a ring) takes a step of no time to be
   // seen.
-  if ((water_cut() & 4) != 0 && !s.fresh) {
-    s.steps = 0;
-    s.net = false;
-    s.centre[0] = s.was[0];
-    s.centre[1] = s.was[1];
-    return;
-  }
   const bool changed =
       s.plan_dirty || other_slices || !s.waiting.empty() || s.rain != view.weather.rain;
   s.rain = view.weather.rain;
@@ -477,22 +468,12 @@ void step_sheet(gpu::Device& device, WaterSheet& s, const Water& water, const Po
   s.net = s.steps > 0 && s.slices[0] &&
           (s.fresh || changed ||
            std::fabs(s.time - s.net_time) >= kNetPace[water.quality.reflect ? 0 : 1] - 1e-6);
-  if ((water_cut() & 1) != 0 && !s.fresh) s.net = false;
   if (s.net) s.net_time = s.time;
 }
 
 }  // namespace
 
-int water_cut() {
-  static const int cut = [] {
-    const char* v = std::getenv("GE_WATER_CUT");
-    return v ? std::atoi(v) : 0;
-  }();
-  return cut;
-}
-
 void create_water_sheets(gpu::Device& device, gpu::PipelineSet& pipelines, WaterSheets& sheets) {
-  sheets.pipelines = &pipelines;
   constexpr auto kCompute = wgpu::ShaderStage::Compute;
   const auto layout = [&](std::string_view label, std::initializer_list<Slot> slots) {
     return make_layout(device, label, slots, kCompute);
@@ -603,7 +584,7 @@ void place_water_sheets(gpu::Device& device, Water& water, const FrameView& view
     put(b.sheet, {s.centre[0], s.centre[1], double(at) * kSheetLayers, own ? 1.0 : 0.0});
     put(b.cells, {kSheetFine, s.wide, kSheetRipple[0], kSheetRipple[1]});
     std::copy(std::begin(s.sea), std::begin(s.sea) + 3, std::begin(b.chop));
-    b.chop[3] = (water_cut() & 16) != 0 ? 1.0f : 0.0f;
+    b.chop[3] = 0;
     std::copy(std::begin(s.sea) + 4, std::begin(s.sea) + 7, std::begin(b.wind));
     // The net's light: the sun's own share is worked out a pixel; a room's lamp is a share of it.
     const bool sun = s.key[3] < 0.01f;
@@ -615,24 +596,24 @@ void place_water_sheets(gpu::Device& device, Water& water, const FrameView& view
   }
 }
 
-namespace {
-
-bool steps_now(const WaterSheets& sheets) {
-  return std::any_of(sheets.at.begin(), sheets.at.end(),
-                     [](const WaterSheet& s) { return s.shown && s.steps > 0; });
-}
-
-// This frame's steps into `pass`; how many dispatches.
-uint32_t run_sheets(const WaterSheets& sheets, const gpu::PipelineSet& pipelines,
-                    wgpu::ComputePassEncoder& pass) {
+void encode_water_sheets(const Water& water, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                         wgpu::CommandEncoder& encoder) {
+  const WaterSheets& sheets = water.sheets;
   constexpr uint32_t kGroups = kSheetTexels / 8;
-  uint32_t dispatches = 0;
+  if (std::none_of(sheets.at.begin(), sheets.at.end(),
+                   [](const WaterSheet& s) { return s.shown && s.steps > 0; })) {
+    rec.idle(encoder, "water.sheet");
+    return;
+  }
+  // One pass for them all: a pass's end is a stop of the GPU, and there is work for a millisecond's
+  // tenth.
+  wgpu::ComputePassEncoder pass = rec.compute(encoder, "water.sheet");
   const auto run = [&](uint32_t pipeline, const wgpu::BindGroup& group, uint32_t x, uint32_t y,
                        uint32_t z = 1) {
     pass.SetPipeline(pipelines.compute(pipeline));
     pass.SetBindGroup(0, group);
     pass.DispatchWorkgroups(x, y, z);
-    ++dispatches;
+    rec.current().dispatches += 1;
   };
   for (const WaterSheet& s : sheets.at) {
     if (!s.shown || s.steps == 0) continue;
@@ -658,32 +639,7 @@ uint32_t run_sheets(const WaterSheets& sheets, const gpu::PipelineSet& pipelines
     }
     if (s.net || s.fresh) halve(2, kSheetLayers - kSlopeLayers);
   }
-  return dispatches;
-}
-
-}  // namespace
-
-void encode_water_sheets(const Water& water, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
-                         wgpu::CommandEncoder& encoder) {
-  if (!steps_now(water.sheets) || (water_cut() & 32) != 0) {
-    rec.idle(encoder, "water.sheet");
-    return;
-  }
-  // One pass for them all: a pass's end is a stop of the GPU, and there is work for a millisecond's
-  // tenth.
-  wgpu::ComputePassEncoder pass = rec.compute(encoder, "water.sheet");
-  rec.current().dispatches += run_sheets(water.sheets, pipelines, pass);
   pass.End();
-}
-
-void submit_water_sheets(gpu::Device& device, const Water& water) {
-  if ((water_cut() & 32) == 0 || !steps_now(water.sheets)) return;
-  wgpu::CommandEncoder encoder = device.device.CreateCommandEncoder();
-  wgpu::ComputePassEncoder pass = encoder.BeginComputePass();
-  run_sheets(water.sheets, *water.sheets.pipelines, pass);
-  pass.End();
-  const wgpu::CommandBuffer commands = encoder.Finish();
-  device.queue.Submit(1, &commands);
 }
 
 }  // namespace ge::render

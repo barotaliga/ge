@@ -611,8 +611,7 @@ void place_dapples(Water& water, const CameraMatrices& cam, const double eye[3])
     WaterGpuBody& b = slot.staged;
     slot.dapples = false;
     if (!water.quality.dapples || !water.quality.sunlight || water.eye_under >= 0 || slot.hidden ||
-        (water_cut() & 8) != 0 || b.sheet[3] <= 0 || b.wind[3] == 0 ||
-        !dapples_in_view(slot, cam, eye))
+        b.sheet[3] <= 0 || b.wind[3] == 0 || !dapples_in_view(slot, cam, eye))
       continue;
     Water::Slot*& drawn = first[static_cast<size_t>(b.sheet[2]) / kSheetLayers];
     if (drawn == nullptr) {
@@ -659,7 +658,6 @@ void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int
   for (Water::Slot& slot : water.bodies) slot.seen = in_view(slot, cam, view.eye);
   place_water_sheets(device, water, view, water.eye_under);
   place_dapples(water, cam, view.eye);
-  submit_water_sheets(device, water);
   for (Water::Slot& slot : water.bodies) {
     WaterGpuBody& b = slot.staged;
     const int index = static_cast<int>(&slot - water.bodies.data());

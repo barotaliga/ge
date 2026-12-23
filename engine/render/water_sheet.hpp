@@ -99,7 +99,6 @@ struct WaterSheet {
 };
 
 struct WaterSheets {
-  const gpu::PipelineSet* pipelines = nullptr;
   wgpu::BindGroupLayout step_layout, out_layout, throw_layout, gather_layout, mip_layout,
       plan_layout;
   uint32_t p_walls = 0, p_waves = 0, p_rows = 0, p_sea = 0, p_out = 0, p_clear = 0, p_throw = 0,
@@ -119,11 +118,5 @@ void place_water_sheets(gpu::Device& device, Water& water, const FrameView& view
 // "water.sheet": the steps placed, the pictures and their light.
 void encode_water_sheets(const Water& water, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                          wgpu::CommandEncoder& encoder);
-
-// MEASURING ONLY, never merged: GE_WATER_CUT leaves parts of the water out, a bit each: 1 the net
-// never thrown again, 2 its heights never, 4 the sheet frozen, 8 no dapples, 16 flat vertices, 32
-// the steps submitted before the frame.
-int water_cut();
-void submit_water_sheets(gpu::Device& device, const Water& water);
 
 }  // namespace ge::render
