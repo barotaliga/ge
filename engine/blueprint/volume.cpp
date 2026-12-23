@@ -19,7 +19,7 @@ size_t n_of(int i) { return static_cast<size_t>(i); }
 constexpr int kGives = 4;   // points a side a tile gives
 constexpr int kTakes = 6;   // and reads
 constexpr int kTiles = 32;  // worked together, side by side
-constexpr size_t kSpots = kTakes * kTakes;
+constexpr size_t kSpots = size_t{kTakes} * size_t{kTakes};
 constexpr int kWide = kTiles * kGives + 2;
 
 // A kernel turned: six points of three, both ways.
@@ -136,7 +136,7 @@ void give(Volume& out, int c, int x0, int y0, int n, float bias, Bench& b) {
   }
   for (int j = 0; j < std::min(kGives, out.h - y0 * kGives); ++j)
     std::copy_n(b.rows[j], std::min(wide, out.w - x0 * kGives),
-                out.row(c, y0 * kGives + j) + x0 * kGives);
+                out.row(c, y0 * kGives + j) + n_of(x0 * kGives));
 }
 
 void slide_3x3(const Layer& l, const Volume& in, bool bent, Volume& out) {
