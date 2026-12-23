@@ -416,8 +416,8 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
     ge::core::parallel_bands(placed.size(), [&](size_t begin, size_t end) {
       for (size_t i = begin; i < end; ++i) levels_of(i);
     });
-    // A picture its material made says itself what glows (`MapPicture::glow`, or a stage played over
-    // it): by its brightness alone a pale trim beside a small lamp glowed too.
+    // A picture its material made says itself what glows (`MapPicture::glow`, or a stage played
+    // over it): by its brightness alone a pale trim beside a small lamp glowed too.
     for (size_t i = 0; i < n_tex && source.lamps; ++i)
       if (m.textures[i].lamp > 0 && !m.textures[i].sky &&
           !(i < mips.size() && !mips[i].rgba.empty()))

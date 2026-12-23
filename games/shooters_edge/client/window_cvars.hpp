@@ -28,7 +28,9 @@ struct WindowCvars : ge::platform::WindowCvars {
   double host_framerate = 0;  // host_framerate: game seconds a frame (0: the real time)
   double print_speed = 8;     // scr_printspeed: a finale's characters a second
   bool side_present = false;  // vid_sidepresent: frames shown by the Vulkan side device, at start
-  bool frame_gen = false;     // vid_framegen: a frame made between two drawn (window_frame_gen.hpp)
+  // vid_framegen: a frame made between two drawn (window_frame_gen.hpp): 0 off, 1 by the best
+  // maker here, 2 by the engine's own.
+  int frame_gen = 0;
 };
 
 // The engine's window cvars and scr_levelstats over `w` (it must outlive `con`).

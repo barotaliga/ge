@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -298,11 +299,11 @@ TEST(a_slime_takes_the_colour_its_map_paints_it) {
 
 namespace {
 
-// The sample halls as a version 38 map, the first one's floor lava and that floor a brush model of
-// its own (`*1`, the kind a map raises and drains) when `moves`.
-ba::Scene lava_floor_scene(bool moves) {
+// The sample halls as a version 38 map, the first one's floor a liquid (`paint`) and, when `moves`,
+// that floor a brush model of its own (`*1`, the kind a map raises and drains) `deep` units tall.
+ba::Scene liquid_floor_scene(bool moves, const char* paint = "*lava1", float deep = 64) {
   br::Fixture f = br::sample_fixture();
-  f.rooms[0].floor = "*lava1";
+  f.rooms[0].floor = paint;
   std::vector<uint8_t> file;
   std::string error;
   CHECK_MSG(br::write_bsp(f, br::Family::v38, &file, &error), error);
@@ -311,7 +312,7 @@ ba::Scene lava_floor_scene(bool moves) {
   if (moves) {
     int32_t floor = -1;
     for (size_t i = 0; i < map.surfaces.size(); ++i)
-      if (map.textures[map.surfaces[i].texture].liquid == br::Liquid::lava) floor = int32_t(i);
+      if (map.textures[map.surfaces[i].texture].liquid != br::Liquid::none) floor = int32_t(i);
     CHECK(floor >= 0);
     // A second row in the models' lump: its box, its origin, its head node, its one face.
     constexpr size_t kModels = 8 + 13 * 8, kRow = 48;
@@ -323,7 +324,7 @@ ba::Scene lava_floor_scene(bool moves) {
     file.insert(file.end(), world.begin(), world.end());
     uint8_t* row = &file[file.size() - kRow];
     const br::FixtureRoom& r = f.rooms[0];
-    const float box[6] = {float(r.min[0]), float(r.min[1]), float(r.min[2]) - 64,
+    const float box[6] = {float(r.min[0]), float(r.min[1]), float(r.min[2]) - deep,
                           float(r.max[0]), float(r.max[1]), float(r.min[2])};
     std::memcpy(row, box, sizeof box);
     std::memcpy(row + 40, &floor, 4);
@@ -345,7 +346,7 @@ ba::Scene lava_floor_scene(bool moves) {
 TEST(a_lava_a_map_raises_and_drains_is_a_pool_that_goes_with_its_model) {
   // Quake II's fact1: the factory's lava kept the pack's picture in the modern look, since only
   // the world's own tops were made pools.
-  const ba::Scene s = lava_floor_scene(true);
+  const ba::Scene s = liquid_floor_scene(true);
   CHECK(s.liquids.size() == 1);
   if (s.liquids.size() != 1) return;
   const ba::LiquidPatch& p = s.liquids[0];
@@ -376,6 +377,31 @@ TEST(a_lava_a_map_raises_and_drains_is_a_pool_that_goes_with_its_model) {
   ba::move_liquids(draw, liquids, world, rows);
   CHECK(liquids.bodies[0].hidden);
   CHECK(near(liquids.bodies[0].floor, p.level - 2.5));  // the same place again moves nothing
+}
+
+TEST(a_liquid_painted_on_a_floor_the_player_stands_on_is_a_pool) {
+  // Quake III's q3dm8: its floor's lava channels are the tops of plain solid brushes, and with
+  // neither a pool nor a painted face they were not there at all.
+  const ba::Scene s = liquid_floor_scene(false);
+  CHECK(s.liquids.size() == 1);
+  if (s.liquids.empty()) return;
+  CHECK(s.liquids[0].kind == ba::kLava && s.liquids[0].model == 0);
+}
+
+TEST(a_shallow_water_of_a_clear_look_holds_silt_and_a_deep_one_none) {
+  const ba::LiquidRows rows = ba::rows_of(br::Family::v46);
+  const ge::water::Constituents* clear = ge::water::find_look(rows.water_look);
+  const auto held = [&](float deep) {
+    const ba::Scene s = liquid_floor_scene(true, "*water1", deep);
+    const ba::LiquidWorld w = ba::liquid_world(s, rows);
+    CHECK(w.world.bodies.size() == 1);
+    return w.world.bodies.empty() ? std::nullopt : w.world.bodies[0].stuff.water;
+  };
+  const auto hand = held(4), knee = held(16);
+  CHECK(hand && knee && clear);
+  if (!hand || !knee || !clear) return;
+  CHECK(hand->sediment > knee->sediment && knee->sediment > clear->sediment);
+  CHECK(!held(64));  // 1.6 m: the look as it is
 }
 
 TEST(a_game_that_paints_its_water_gives_it_a_share_of_the_beds_light) {

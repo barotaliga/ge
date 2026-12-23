@@ -2402,7 +2402,8 @@ resolve stays.
 
 **Frame generation** (`vid_framegen`, M105i, `render/frame_gen.hpp`) shows a made frame between
 two drawn ones. MetalFX's interpolator makes it where the GPU has one; the engine's own compute
-passes (`render/frame_interp.hpp`) make it on every other GPU, and `frame_gen_maker` says which.
+passes (`render/frame_interp.hpp`) make it on every other GPU, and everywhere with
+`vid_framegen 2`; `frame_gen_maker` says which, and so does the window's log line.
 The engine's maker throws each drawn frame's depth and motion half-way along the motion into cells
 of 2 x 2 pixels, the nearest surface winning. A cell nothing reached takes the surface behind its
 neighbours. Each pixel then reads both frames at its place in them: both where both show its

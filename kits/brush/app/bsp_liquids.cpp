@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <vector>
 
 #include "brush/app/bsp_draw.hpp"
@@ -419,7 +420,8 @@ LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind
       const Model& m = scene.map.models[size_t(p.model)];
       site.depth = double(m.maxs[2] - m.mins[2]) * kUnitM;
     }
-    if (p.kind == kWater && rows.murk_depth > 0) stuff.water = thin_water(stuff.look, site.depth, rows);
+    if (p.kind == kWater && rows.murk_depth > 0)
+      stuff.water = thin_water(stuff.look, site.depth, rows);
     // The bed's light: the lightmaps under a grid of points just over the top.
     double sum[3] = {0, 0, 0};
     int lit = 0;
