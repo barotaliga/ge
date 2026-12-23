@@ -34,6 +34,7 @@
 // Deterministic like the synth: the same plays and updates give the same steering calls.
 //
 // ge:summary Sounds in a world: hear (distance gain, pan) and Channels (entity channels, stealing)
+// ge:keywords loudness-while-playing
 // ge:keywords spatial 3d positional listener attenuation distance pan channel
 // ge:keywords channel-limit steal replace entity loop source move update hear heard
 // ge:keywords doppler doppler_ratio s_doppler s_separation stereo-separation set_width
@@ -107,6 +108,9 @@ class Channels {
   SampleId play(const Pcm& pcm, const Emit& emit);
   // Move every sound `entity` is making (a rocket's flight, a player running while he fires).
   void move(int entity, core::Vec3 at, core::Vec3 vel = {0, 0, 0});
+  // What `entity` plays on `channel` is as loud as `volume` from the next update, falling off by
+  // `attenuation`: a fire that grows, a machine winding down. The voice goes on where it is.
+  void level(int entity, int channel, float volume, float attenuation);
   // The pan's width from now on (`s_separation`: 0 mono, 1 full).
   void set_width(float width) { width_ = width; }
   // The Doppler shift from the next update: `strength` (`s_doppler`, 0 off) at `sound_speed` world

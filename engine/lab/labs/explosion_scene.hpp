@@ -31,14 +31,19 @@
 #include "lab/labs/water_scene.hpp"
 #include "lab/raster.hpp"
 #include "render/beams.hpp"
+#include "render/casings.hpp"
 #include "render/explosion.hpp"
 #include "render/explosions.hpp"
 #include "render/frame.hpp"
+#include "render/gas_globe.hpp"
 #include "render/lights.hpp"
 #include "render/marks.hpp"
+#include "render/orb.hpp"
 #include "render/particles.hpp"
 #include "render/post.hpp"
 #include "render/sky.hpp"
+#include "render/strands.hpp"
+#include "render/strikes.hpp"
 #include "render/terrain.hpp"
 
 namespace ge::lab::explosion_scene {
@@ -85,6 +90,12 @@ struct Scene {
   gr::Explosions explosions;
   gr::Lights lights;
   gr::Beams beams;  // the marks' burns
+  gr::Orbs orbs;    // energy balls, and those in the air now
+  std::vector<gr::Orb> balls;
+  gr::Strands strands;   // trails, for the labs that lay any
+  gr::Strikes strikes;   // rounds' hits, for the labs that add any
+  gr::Casings casings;   // spent cases, likewise
+  gr::GasGlobes globes;  // blasts under water, likewise
   gr::Post post;
   gr::FrameRecorder rec;
   ge::core::Heightfield field;
@@ -103,7 +114,7 @@ struct Scene {
 };
 
 inline bool make_scene(ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h, uint32_t steps,
-                       uint32_t half_from = gr::ExplosionSettings{}.half_from) {
+                       uint32_t coarse_from = gr::ExplosionSettings{}.coarse_from[0]) {
   s.w = w;
   s.h = h;
   s.field = ge::core::create_heightfield(0, 0, 1, 257, 257);
@@ -134,9 +145,14 @@ inline bool make_scene(ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h, uin
   gr::create_terrain(d, s.pipelines, s.terrain, src, s.layout);
   gr::create_particles(d, s.pipelines, s.particles, s.layout, s.terrain, {.capacity = 4096});
   gr::create_explosions(d, s.pipelines, s.explosions, s.layout,
-                        {.steps = steps, .half_from = half_from});
+                        {.steps = steps, .coarse_from = {coarse_from, 2400, 3600}});
   gr::create_lights(d, s.lights);
   gr::create_beams(d, s.pipelines, s.beams, s.layout, gr::mark_beam_settings(kYardMarks));
+  gr::create_strikes(d, s.pipelines, s.strikes, s.layout);
+  gr::create_casings(d, s.pipelines, s.casings, s.layout);
+  gr::create_globes(d, s.pipelines, s.globes, s.layout);
+  gr::create_strands(d, s.pipelines, s.strands, s.layout);
+  gr::create_orbs(d, s.pipelines, s.orbs, s.layout);
   gr::create_post(d, s.pipelines, s.post, s.layout, wgpu::TextureFormat::RGBA8Unorm);
   if (!s.pipelines.finish(d)) return false;
   ge::gpu::end_load(d);
@@ -144,6 +160,11 @@ inline bool make_scene(ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h, uin
   gr::bind_particle_targets(d, s.particles, s.targets);
   gr::bind_explosion_targets(d, s.explosions, s.targets);
   gr::bind_beam_targets(d, s.beams, s.targets);
+  gr::bind_strike_targets(d, s.strikes, s.targets);
+  gr::bind_casing_targets(d, s.casings, s.targets);
+  gr::bind_globe_targets(d, s.globes, s.targets);
+  gr::bind_strand_targets(d, s.strands, s.targets);
+  gr::bind_orb_targets(d, s.orbs, s.targets);
   s.faces = yard_faces();
   s.receivers = ge::detail::bin_receivers(s.faces, 8);  // s is not moved: the pointer holds
   s.post_group = gr::post_group(d, s.post, s.targets.hdr_view);
@@ -207,6 +228,11 @@ inline Timed draw(ge::gpu::Device& d, Scene& s, gr::FrameView v,
   gr::prepare_lights(d, s.lights, s.lamps, v, s.w, s.h);
   mark_blasts(s, blasts, v.time_s);
   gr::prepare_beams(d, s.beams, {}, s.burns, v, gr::kHotEmberCd);
+  gr::prepare_strikes(d, s.strikes, v);
+  gr::prepare_casings(d, s.casings, v);
+  gr::prepare_globes(d, s.globes, v);
+  gr::prepare_strands(d, s.strands, v);
+  gr::prepare_orbs(d, s.orbs, s.balls, v);
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
   gr::encode_sky_tables(s.sky, s.pipelines, s.rec, e);
   gr::encode_particles_sim(s.particles, s.pipelines, s.rec, e);
@@ -217,6 +243,34 @@ inline Timed draw(ge::gpu::Device& d, Scene& s, gr::FrameView v,
   gr::encode_sky(s.sky, s.pipelines, s.rec, e, s.targets, s.frame);
   // The marks (blood, scorches) under everything see-through; a beam's ribbons over the smoke.
   gr::encode_beams(s.beams, s.pipelines, s.rec, e, s.targets, s.frame, gr::BeamParts::burns);
+  if (s.strikes.live > 0) {
+    gr::OverPass marks{s.rec, e, s.targets, "strikes.marks"};
+    gr::draw_strike_marks(s.strikes, s.pipelines, marks, s.frame);
+    marks.end();
+    gr::OverPass flying{s.rec, e, s.targets, "strikes.flying"};
+    gr::draw_strike_flying(s.strikes, s.pipelines, flying, s.frame);
+    flying.end();
+  }
+  if (gr::globes_live(s.globes)) {
+    gr::OverPass gas{s.rec, e, s.targets, "globes"};
+    gr::draw_globes(s.globes, s.pipelines, gas, s.frame);
+    gas.end();
+  }
+  if (gr::casings_live(s.casings)) {
+    gr::OverPass brass{s.rec, e, s.targets, "casings"};
+    gr::draw_casings(s.casings, s.pipelines, brass, s.frame);
+    brass.end();
+  }
+  if (gr::strands_live(s.strands)) {
+    gr::OverPass trails{s.rec, e, s.targets, "strands"};
+    gr::draw_strands(s.strands, s.pipelines, trails, s.frame);
+    trails.end();
+  }
+  if (s.orbs.count > 0) {
+    gr::OverPass flying{s.rec, e, s.targets, "orbs"};
+    gr::draw_orbs(s.orbs, s.pipelines, flying, s.frame);
+    flying.end();
+  }
   gr::encode_particles(s.particles, s.pipelines, s.rec, e, s.targets, s.frame);
   gr::encode_explosions(s.explosions, s.pipelines, s.rec, e, s.targets, s.frame);
   gr::encode_beams(s.beams, s.pipelines, s.rec, e, s.targets, s.frame, gr::BeamParts::ribbons);
