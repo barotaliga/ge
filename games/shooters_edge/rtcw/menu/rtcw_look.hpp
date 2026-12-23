@@ -21,7 +21,8 @@
 //
 // ge:summary Return to Castle Wolfenstein's menu look: the engine's pages in the packs' pictures
 // ge:keywords rtcw menu own-look rtcw_look rtcw_look_page root strip window rows main-menu
-// ge:keywords rtcw_look_servers server-browser ingame-menu blackgrad gold-line flame-logo fontimage pointer
+// ge:keywords rtcw_look_servers server-browser ingame-menu blackgrad gold-line flame-logo
+// ge:keywords fontimage pointer
 // ge:skill ui gen3
 // ge:test tests/rtcw_look_test.cpp
 #pragma once

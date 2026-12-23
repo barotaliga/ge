@@ -2,7 +2,6 @@ Status: done
 Milestone: **Return to Castle Wolfenstein's four server filters in its server list**: friendly fire, limited lives, tournament and lag compensation, on the shared list
 Exit: JOIN A GAME in the module shows the four, each its own setting kept by the config; a server is shown or hidden by what it answers; held by a test
 Labs: `se-rtcw-menu`
-Priority: 60
 
 ## What it does
 
