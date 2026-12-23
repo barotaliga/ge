@@ -3619,6 +3619,18 @@ nothing a frame. The great ball's (`round.great`) is a molten pool as wide as a 
 A new pool lies over the one under it, so a gun held on one spot never adds its heat up to white, and
 a round's own light is out before its heat shows.
 
+**A saw's blade** (`round.saw`, `StrikeRound::cut_m`) is held, not thrown. The game sends a strike every
+0.1 s while the teeth touch, with `dir` the way they travel along the surface. All it throws goes that
+way in the blade's own plane, and each piece leaves at its own moment of the tenth of a second
+(`kSawBeat`), so the strikes run into one steady stream: 58 long sparks a strike off metal, a few of
+them bursting on the way, skipping off the floor; dust, crumbs and chips off stone; slivers and sawdust
+and no spark off wood. The mark is a straight cut 20 cm long, laid over what is there: a pale groove in
+stone with its dust along it, a pale kerf in wood, bright scored steel in metal, hot while it is cut. A
+strike whose blade still stands in the last cut (`strike_same_cut`) leaves none of its own: `add_strike`
+keeps that cut hot and deepens it, so a blade held on one spot makes one cut that never flickers or adds
+up, and one drawn along leaves a cut every few centimetres. The game adds the stream's light: a warm
+lamp a hand's breadth off the contact.
+
 **Under water** (`Strike::wet`) nothing sparks or glows: silt instead of powder, chips that sink,
 a few bubbles.
 
@@ -3661,7 +3673,8 @@ the body has landed (`gone_s`, `glob_after_s`).
 **Splats** (`splat.hpp`, `splats.wgsl`) are the landings, each one record in a ring (`event_ring.hpp`)
 aged by the clock. The film lies on whatever the depth behind it holds, so it wraps an edge: a middle,
 thirteen fingers drawn thin on their way to the bead that pulled each out, and beads torn loose past
-them, all flung the way it came. It is a height, so its round wet edge catches the lamp. On a wall
+them, all flung the way it came. It is a height, so its round wet edge catches the lamp, and its
+skin is creased, so the lamp's glint comes in spots and never whitens a side of it. On a wall
 drops run down from it and slow; acid froths, fumes and eats a pit that is there when it has dried;
 lava skins over and its cracks go out; the dark stuff turns about its middle and draws itself in to
 nothing; blood dries to a stain. Up to 22 drops and five puffs fly from it. `on_body` throws only
@@ -3688,7 +3701,7 @@ Each part is one draw in a pass that is not opened when nothing of it lives. The
 ## Strands
 
 What a moving thing leaves in the air (M132): `engine/render/strand.hpp` holds the looks (rocket,
-grenade, plasma, bolt, nail, pellet, rail, ember, wisp, venom, void, fire) and `engine/render/strands.hpp` lays and
+grenade, plasma, bolt, nail, pellet, rail, ember, wisp, venom, void, fire, fuse) and `engine/render/strands.hpp` lays and
 draws them. A trail made of puffs shows its puffs. A strand is a line of nodes with the gas between
 them as one thing.
 
@@ -3722,6 +3735,10 @@ vertex stage, so a frame without a flash pays nothing. No shadow is looked up: t
 light with a wall between it and the smoke, and ranks more than eight by `gas_light_at`. Only
 `prepare_particles`'s view overload hands them to the pool. An explosion's own ball is lit by its
 `BlastLight::lit`, which a game may set anew every frame.
+
+**A burning fuse** (`strand.fuse`) also spits sparks from the thing itself (`StrandLook::fizz`): a dozen
+streaks born again and again out of the clock, one small draw a fuse, nothing written. It leaves a node
+every `rest_s` even where the thing lies still, so a bomb at rest smokes on.
 
 **Under water** the smoke is a short white boil and each node lets a few bubbles go, one ball each.
 

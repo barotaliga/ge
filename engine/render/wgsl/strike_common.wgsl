@@ -47,6 +47,8 @@ struct StrikeClock {
 
 const kStrikeWet = 16u;
 const kStrikeMolten = 32u;
+const kStrikeCut = 64u;       // a blade's
+const kStrikeCutHeld = 128u;  // its mark is an earlier strike's
 
 // How black a blast burns the wall round its crater, 0 for any other round.
 fn strike_soot(s: Strike) -> f32 {
@@ -81,7 +83,7 @@ fn strike_heat(kelvin: f32) -> vec3f {
 fn strike_axes(s: Strike) -> mat2x3f {
   let n = s.normal;
   var t = vec3f(0.0);
-  if ((s.kind & 15u) == 2u) {
+  if ((s.kind & 15u) == 2u && (s.kind & kStrikeCut) == 0u) {
     // Wood: along its grain, taken as up a wall and along x on a floor.
     t = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(n.y) > 0.7);
   } else {

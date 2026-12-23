@@ -33,8 +33,9 @@ struct Look {
   vein_scale: f32,
   turns: f32,
   grow: f32,
-  pad0: f32,
-  pad1: vec2f,
+  hot_r: f32,  // the heart's own colour
+  hot_g: f32,
+  hot_b: f32,
 }
 struct Params {
   pixel: f32,
@@ -168,7 +169,7 @@ fn fs_orb(in: OrbOut) -> OrbPixel {
   }
   air *= smoothstep(kReach, 1.3, b);
   let white = white_luminance();
-  let hot = mix(in.rgb.rgb, vec3f(1.0), 0.75);
+  let hot = mix(in.rgb.rgb, vec3f(l.hot_r, l.hot_g, l.hot_b), 0.75);
   let light = hot * (heart * l.heart_keys) + in.rgb.rgb * ((body + air) * l.body_keys);
   let k = soft * in.rgb.w * burn;
   var o: OrbPixel;
