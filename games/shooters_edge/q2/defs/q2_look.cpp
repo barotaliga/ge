@@ -46,6 +46,19 @@ void shell_colour(uint32_t rf, float rgb[3]) {
 
 }  // namespace
 
+uint32_t q2_bolt_tint(uint32_t effects) {
+  if ((effects & (kSqBlaster | kSqHyperblaster)) != 0)
+    return (effects & kSqTracker) != 0 ? 0x30ff40 : 0;
+  switch (q2_look(effects, 0).missile) {
+    case Q2Look::Missile::blue:
+      return 0x3068ff;
+    case Q2Look::Missile::plasma:
+      return 0xff6040;
+    default:
+      return 0;
+  }
+}
+
 int q2_texture_frame(uint32_t effects, int frame, double t) {
   const auto ms = static_cast<int64_t>(t * 1000);
   const int half = static_cast<int>(ms * 2 / 1000);
