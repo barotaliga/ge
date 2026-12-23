@@ -1118,3 +1118,25 @@ that a slime pool fills, the median frame and the liquid's own GPU time in it, m
 That GPU is faster with the acid where the software one is slower. demo2, which hardly shows any slime,
 plays at 252 frames a second against 255.5, its slowest hundredth at 138 against 136; the field's steps
 take 0.003 ms a frame there on average.
+
+## The living crust
+
+Lava's surface before and after its rafts, on the Apple M3 Max at 2560x1440, `r_quality 10`, over the
+first map's pool (`se-client`, two alternating rounds, the median; f72cbb4cf against 9f54dd841):
+
+| | Before | After |
+| --- | --- | --- |
+| The whole frame | 9.96, 9.93 ms | 8.66, 8.69 ms (−13%) |
+| The liquid pass | 5.12, 5.15 ms | 3.62, 3.56 ms (−30%) |
+| The lava's maps | none | 0.004 ms, the mean over all frames |
+
+The rafts move on the CPU, 30 steps a second whatever the frame rate. A step in the 4-core Linux
+container (`-O2`, the mean of 1200; every raft, cell, glow and melt value the same to the bit over
+twelve lakes with blows and legs in them):
+
+| Change | 2048 rafts of 0.6 m | 1188 of 1.6 m |
+| --- | --- | --- |
+| The pairs read from spots laid out in the cells' order, a row's three cells as one run; the rafts sorted again only when some were born or touched (five times a step before); the melt's waves summed a row at a time, so four at once | 0.59 ms → 0.42 ms (−30%) | 0.45 ms → 0.25 ms (−44%) |
+
+`gpu-lava` read the other way (1.5 ms a frame before, 3.9 ms after): its film moves the clock 0.2 s a
+frame, six steps for each picture. Its `steady.*` costs are now taken at 100 frames a second.

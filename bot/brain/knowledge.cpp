@@ -387,6 +387,8 @@ ItemNews knowledge_update(Fighter& f, const ge::shooterbots::BotView& s, int me,
       it.timed = false;
       it.back_at = it.present ? t : t + kNotThisLife_s;
     }
+    // A campaign's items lie there once: nobody waits where one was, or comes back for it.
+    if (f.items_once && !it.present) it.back_at = t + kNotThisLife_s;
   }
   return news;
 }

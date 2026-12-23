@@ -136,6 +136,8 @@ TEST(a_level_writes_the_settings_and_they_stay_the_players) {
   CHECK(w.picture.raytrace == 0);
   CHECK_MSG(w.con.output().back() == ge::classic::classic_mode_refusal("r_raytrace"),
             w.con.output().back());
+  w.con.execute("r_living 1");
+  CHECK(w.picture.living == 0);
   w.con.execute("r_bloom_strength 0.5");  // a strength: held at its default
   CHECK(w.con.cvars().find("r_bloom_strength")->is_default());
   // The crosshair's colour and see-through stay the game's own too, then come back as set.
@@ -145,6 +147,7 @@ TEST(a_level_writes_the_settings_and_they_stay_the_players) {
   w.con.execute("vid_classic 0");
   CHECK(w.crosshair.alpha == 0.5 && w.crosshair.colour == "79");
   CHECK(w.picture.raytrace == 2 && !w.picture.classic);  // the player's own, back
+  CHECK(w.picture.living == 1);
   w.con.execute("r_textures_upscale 1");  // the player's own change holds: no override
   CHECK(w.picture.ce.textures);
   const size_t before = w.con.output().size();

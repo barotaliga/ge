@@ -3,6 +3,8 @@
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_footwork_test.cpp
 #include "bot/brain/footwork.hpp"
+#include "bot/brain/foe_cover.hpp"
+#include "bot/brain/foe_dance.hpp"
 
 #include "bot/brain/dodge.hpp"
 #include "bot/brain/launcher_fire.hpp"
@@ -57,6 +59,56 @@ bool ledge_ahead(const sh::Server& sv, sh::Vec3f origin, float heading, float lo
       sh::trace_move(sv, end, sh::kPlayerMins, sh::kPlayerMaxs, {end.x, end.y, end.z - kLedgeDrop},
                      sh::kTraceNoMonsters, me);
   return down.fraction >= 1;
+}
+
+// (`range_fall`) A fight stood in this long with not a shot that told is one to leave, seconds of
+// a foe in sight; one out of sight this long is a new fight.
+constexpr double kNowhere_s = 10, kNowhereGone_s = 10;
+
+// Whether the fight with monster `ent`, in sight, gets nowhere: none of his foes hurt or dead for
+// kNowhere_s of having one in sight (e2m7: zombies on the floor below, seen through the hole he was
+// to drop down, held him at its rim for ten minutes with grenades that never got a line). One that
+// only a blast puts down heals as it rises: only its death tells.
+bool fight_nowhere(Fighter& f, const sh::Server& sv, int32_t ent, double t) {
+  const sh::Edict& foe = sv.edicts[static_cast<size_t>(ent)];
+  bool told = t - f.nowhere_seen > kNowhereGone_s;
+  if (f.nowhere_foe >= 0 && f.nowhere_foe < sv.num_edicts) {
+    const sh::Edict& last = sv.edicts[static_cast<size_t>(f.nowhere_foe)];
+    told |= last.free || last.health <= 0 ||
+            (f.nowhere_foe == ent && !f.foe_undead && foe.health < f.nowhere_health);
+  }
+  const double step = t - f.nowhere_seen;
+  f.nowhere_s = told ? 0 : f.nowhere_s + (step < 0.1 ? step : 0);
+  f.nowhere_seen = t;
+  f.nowhere_foe = ent;
+  f.nowhere_health = foe.health;
+  return f.nowhere_s > kNowhere_s;
+}
+
+// Waist deep or under, one only a blast puts down is backed off from until he may fire at it: it
+// wades no faster than he swims (e1m3's flooded passage: eighteen grenades in his pockets and the
+// axe in his hands, they had him in half a minute).
+void wet_keep_off(Fighter& f, const ge::shooterbots::BotView& s, int me, sh::MoveCmd& cmd) {
+  constexpr float kStroke = 48;  // units
+  if (!f.range_fall || !f.foe_undead || f.arsenal == nullptr ||
+      f.bot.target <= s.sv.set.maxclients ||
+      s.world.entities[static_cast<size_t>(me)].waterlevel < 2 ||
+      f.bot.aim_dist >= f.blast_near + kBlastStop || !sb::can_blast(read_stats(s, me, *f.arsenal)))
+    return;
+  const sh::Vec3f at = s.world.entities[static_cast<size_t>(me)].origin;
+  for (const float w : {180.f, 135.f, -135.f, 90.f, -90.f}) {  // degrees to his right of the view
+    const double h = static_cast<double>(f.bot.yaw - w) * (ge::core::kPi / 180.0);
+    const sh::Vec3f to{at.x + static_cast<float>(ge::core::libm::cos(h)) * kStroke,
+                       at.y + static_cast<float>(ge::core::libm::sin(h)) * kStroke, at.z};
+    if (sh::trace_move(s.sv, at, sh::kPlayerMins, sh::kPlayerMaxs, to, sh::kTraceNormal, me)
+            .fraction < 1)
+      continue;
+    cmd.forward = sh::quantize_axis(std::fabs(w) > 90 ? -400.0f : 0.0f);
+    cmd.side = sh::quantize_axis(w == 180 ? 0.0f : w > 0 ? 400.0f : -400.0f);
+    f.backing = true;
+    f.press_note = "wet-off";
+    return;
+  }
 }
 
 }  // namespace
@@ -217,8 +269,11 @@ void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double
                          ? f.arsenal->keep_off(s.models[static_cast<size_t>(foe.modelindex)])
                          : 0;
         // And no nearer than his own blast lets him fire: he ran on at ogres behind his grenades.
-        if (sb::blast_in_hand(f, read_stats(s, me, *f.arsenal), s.sv.time))
-          keep = std::fmax(keep, f.blast_near + kBlastStop);
+        const Stats st = read_stats(s, me, *f.arsenal);
+        const bool blast =
+            sb::blast_in_hand(f, st, s.sv.time) || (f.foe_undead && sb::can_blast(st));
+        if (blast) keep = std::fmax(keep, f.blast_near + kBlastStop);
+        if (sb::foe_dance(f, s, me, yaw, blast, cmd)) keep = 0;
         if (keep > 0 && f.bot.aim_dist < keep &&
             back_off_keys(s.sv, me_at, yaw, cmd.side < 0 ? -1 : 1, me, cmd)) {
           f.stats.kept_off++;
@@ -239,6 +294,13 @@ void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double
           cmd.side = route_s;
           f.press_note = "past";
         }
+      }
+      // A FIGHT THAT GETS NOWHERE is walked out of, the shots still his when they come.
+      if (f.range_fall && in_sight && f.bot.target > s.sv.set.maxclients &&
+          f.bot.target < s.sv.num_edicts && fight_nowhere(f, s.sv, f.bot.target, t) && routing) {
+        cmd.forward = route_f;
+        cmd.side = route_s;
+        f.press_note = "nowhere";
       }
       // (`ledge_guard`) The fight's keys with the route's under them, and the run he has: one that
       // takes him off a ledge gives way to the route's own (e2m5's walkway over its pool, left by
@@ -289,6 +351,13 @@ void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double
       }
     }
   }
+  if (f.bot.aiming) wet_keep_off(f, s, me, cmd);
+  // Behind a corner from a bolt that cannot be stepped out of, in its sight or out of it.
+  const sb::PilotMode mode = f.bot.pilot.pilot.mode;
+  if (f.range_fall && s.world.entities[static_cast<size_t>(me)].waterlevel < 2 &&
+      (mode == sb::PilotMode::walk || mode == sb::PilotMode::strafe ||
+       mode == sb::PilotMode::idle || mode == sb::PilotMode::arrived))
+    sb::foe_cover(f, s, me, cmd.angles.y, cmd);
 }
 
 bool back_off_keys(const sh::Server& sv, sh::Vec3f at, float yaw, int side, int me,

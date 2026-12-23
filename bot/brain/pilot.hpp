@@ -607,6 +607,7 @@ struct Pilot {
   // its flight: the view's owner keeps the swim's 3D wish off then).
   int32_t escape_on = -1;
   float escape_back_s = -1;
+  float escape_shot_s = 0;  // when the shot under the ledge went
   bool escaping = false;
   bool plan_on_landing = false;  // a goal given in its flight: planned once it lands
   // A GAP TRICK in the hop's stretch (nav_gaps.hpp, `NavLink::gap`): the route index of its
@@ -630,6 +631,8 @@ struct Pilot {
   // (pilot_movers.hpp `over_him`): his own keys step clear, and no one else's run him under it.
   bool crushing = false;
   int crush_try = 0;        // which of its sides he runs out of (the nearest first)
+  Vec3f rim_away{};         // the way he jumps out of the pit under it, over the rim
+  double rim_s = 0;         // and how much longer that way is held, s
   double crush_slow_s = 0;  // how long he has been held running out of that one, s
   bool gap_flight = false;
   // (`gapturn`) the gap turned to (its start node) and since when (`clock_s`)

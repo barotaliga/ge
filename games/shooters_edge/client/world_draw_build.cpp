@@ -227,6 +227,9 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     ba::create_bsp(d, f.pipelines, f.bsp, f.scene, f.layout,
                    pictured ? 0 : ba::looks_for(look::world_options(in, {}, made), f.scene));
     ba::free_uploaded(f.scene);
+    f.living.lights = std::move(read.lights);
+    if (look::world_options(in, {}, made).living)
+      start_living(f.living, f.scene, living_look(f.scene.map.family, *f.picture));
     if (f.pictured && read.materials) {  // its materials' picture and nothing of the modern frame
       f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
                                      f.skypass, f.format);
@@ -245,6 +248,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
   } else if (step == 3) {
     GE_ZONE("load.models");
     create_models(d, f.pipelines, f.models, f.layout, std::move(read.models));
+    add_living_models(d, f.pipelines, f.models, f.bsp, f.layout);
   } else if (look::look_of(made) == look::Look::classic) {
     // The classic look hides every extra: they are made at the first frame that draws one.
     f.extras_later = true;
@@ -285,6 +289,7 @@ bool remake_world_models(ge::gpu::Device& d, WorldDraw& f, const SearchPath& fil
   {
     GE_ZONE("load.models.upload");
     create_models(d, f.pipelines, f.models, f.layout, std::move(read));
+    add_living_models(d, f.pipelines, f.models, f.bsp, f.layout);
   }
   const bool ok = f.pipelines.finish(d);
   if (!in_load) ge::gpu::end_load(d);
@@ -433,6 +438,7 @@ WorldDrawPtr create_world_draw(ge::gpu::Device& d, const SearchPath& files, cons
   if (!read) return nullptr;
   WorldDrawPtr f = begin_world(d, std::move(read), width, height, format, picture, weapons, error);
   if (!f || !finish_world(d, *f, width, height, error)) return nullptr;
+  wait_living(f->living);  // a lab's first picture is lit as its last
   return f;
 }
 

@@ -1,0 +1,19 @@
+# e3m2: the buttons, keys and triggers that open the way, in order, and the way out.
+trigger 192 732 44     # opens the door at 272 672 64, opens the door at 112 672 64 and 2 more
+trigger 192 580 44     # opens the door at 192 320 -116, opens the door at 172 320 -8 and 1 more
+trigger 480 672 0      # opens the door at 480 592 56
+button 392 736 48      # opens the door at -224 512 56
+button -384 264 240    # opens the door at -384 -64 296
+button -384 -64 -4     # opens the door at -112 -128 -8, arms the teleporter at -872 -148 96 and 3 more
+trigger 192 -1288 -48  # opens the door at 192 -1280 72
+button 584 -1280 -232  # opens the hidden door at 192 -1392 -224
+button 456 -1536 -232  # opens the door at 416 -624 -200, opens the door at -112 -1312 -224
+button 192 -1000 -208  # opens the door at 512 -288 -200, opens the door at 544 -384 -440 and 1 more
+trigger 512 -64 -192   # opens the door at 48 432 56
+key 193 320 -208       # the silver key
+trigger 1072 -176 28   # opens the door at 880 72 64, opens the door at 1264 72 64 and 4 more
+button 1072 -224 56    # opens the door at 1072 -80 156
+button 1072 -80 -4     # opens the door at 1072 -164 -16, opens the door at 1156 -80 -16 and 2 more
+key 976 -160 -168      # the gold key
+button 1168 248 -152   # opens the door at 976 -240 -152
+exit 1788 496 80       # to e3m3

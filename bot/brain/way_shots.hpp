@@ -3,12 +3,15 @@
 //
 // ge:summary A shot button whose node is on a bridge still in: shot at its face from off it
 // ge:keywords way_face_shot_buttons way_shot_in_time timed-door e3m3 shot-button button-face
-// ge:keywords bridge func_button health r1m4
+// ge:keywords bridge func_button health r1m4 way_shot_teleports trigger_teleport e3m7
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_companion_test.cpp
 #pragma once
 
+#include <vector>
+
 #include "bot/brain/bot_view.hpp"
+#include "bot/brain/entities.hpp"
 #include "bot/brain/fighter.hpp"
 #include "bot/brain/map_nav.hpp"
 
@@ -29,5 +32,13 @@ void way_face_shot_buttons(Fighter& f, const MapNav& nav, const ge::shooterbots:
 // over a door open for 3 s, was shot from the lava below and from across the room, and the door
 // was shut again long before he got there. None in time: left as it was.
 void way_shot_in_time(Fighter& f, const MapNav& nav, const ge::shooterbots::BotView& s);
+
+// (`complete`) A shot button that does nothing but turn on a teleporter with a name (it carries
+// off whoever stands in it that moment, and nobody after) is shot from inside that teleporter:
+// `press_nodes` are the nodes that stand in it and see the button. e3m7's, at the bottom of a pit,
+// was shot from the water outside; he went down later and stood there for good. None inside sees
+// it: left as it was.
+void way_shot_teleports(Fighter& f, const MapNav& nav, const ge::shooterbots::BotView& s,
+                        const ge::shooter::MapSpec& spec, const std::vector<EntityBlock>& blocks);
 
 }  // namespace ge::shooterbots

@@ -52,10 +52,10 @@ bool take_userinfo(Q2NetServer& s, int slot, std::string info) {
     stuff(c, "set name \"" + c.name + "\"\n");
   }
   if (judge_userinfo(s, slot)) return false;  // a user info ban that kicks (server/settingban.hpp)
-  const bool rewound = antilag_wanted(info_get(c.userinfo, "cl_antilag"));
+  const bool rewound = sh::antilag_wanted(info_get(c.userinfo, "cl_antilag"));
   if (s.cfg.antilag > 0 && c.stage == Q2Slot::active &&
-      rewound != antilag_wanted(info_get(before, "cl_antilag")))
-    q2_net_print(s, slot, antilag_told(rewound));          // his own shots rewound or not
+      rewound != sh::antilag_wanted(info_get(before, "cl_antilag")))
+    q2_net_print(s, slot, sh::antilag_told(rewound));      // his own shots rewound or not
   if (c.stage == Q2Slot::active && s.native == nullptr) {  // what changed, to the rules
     std::vector<std::pair<std::string, std::string>> pairs;
     ge::classic::protocol::info_pairs(c.userinfo, pairs);

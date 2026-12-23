@@ -444,6 +444,9 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (r->materials && !by_materials)  // what lights those things where the map stores no grid
     r->scene.map.light_grid =
         ge::brush::floor_light_grid(ge::brush::make_light_probe(r->scene.map), r->scene.map);
+  if (modern && picture.living > 0.5)
+    r->lights = by_materials ? living_materials(r->scene.map, materials_book(*r->materials), files)
+                             : living_skies(r->scene.map, pictures, map_palette);
   if (r->materials)
     materials_area_fogs(*r->materials,
                         picture.ce.fog_areas && look::look_of(picture) != look::Look::classic);

@@ -177,6 +177,32 @@ struct Builder {
   }
 };
 
+// The materials the scene's skies draw their suns with, a name once, after the map's own. One with
+// nothing to show leaves its sky without a sun. The build's counts stay the map's.
+void add_suns(Builder& b) {
+  MaterialScene& scene = b.scene;
+  const uint32_t counts[4] = {scene.missing_pictures, scene.scripted, scene.plain, scene.stand_ins};
+  std::map<std::string, int32_t> made;
+  for (size_t i = 0, end = scene.materials.size(); i < end; ++i) {
+    const Material& sky = scene.materials[i].material;
+    if (!sky.sky || !sky.sun.set || sky.sun_material.empty()) continue;
+    const std::string name = material_key(sky.sun_material);
+    auto it = made.find(name);
+    if (it == made.end()) {
+      SceneMaterial sun = b.made_for(name, Lit::by_vertex);
+      const bool shows = !sun.material.sky && !sun.pictures.empty() &&
+                         sun.pictures[0][0] != std::vector<uint32_t>{kStandInPicture};
+      it = made.emplace(name, shows ? int32_t(scene.materials.size()) : -1).first;
+      if (shows) scene.materials.push_back(std::move(sun));
+    }
+    scene.materials[i].sun = it->second;
+  }
+  scene.missing_pictures = counts[0];
+  scene.scripted = counts[1];
+  scene.plain = counts[2];
+  scene.stand_ins = counts[3];
+}
+
 ScenePicture flat_picture(uint32_t side, uint8_t value) {
   ScenePicture p;
   p.width = p.height = side;
@@ -511,6 +537,7 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
     }
     scene.fogs.push_back(fog);
   }
+  add_suns(b);
   return true;
 }
 

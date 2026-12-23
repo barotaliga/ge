@@ -250,6 +250,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   void refresh_main(const Host& host);
   void update_figure(const ge::ui::MenuInput& in, const Host& host, double dt);
   void draw_figure(ge::ui::DrawList& list);
+  // The focused save's picture in the room a page of the classic set leaves, outside classic mode.
+  void draw_save_picture(ge::ui::DrawList& list, int width, int height) const;
   void show_gallery();
   void update_gallery(const ge::ui::MenuInput& in, Host& host);
   void show_servers();

@@ -28,6 +28,7 @@
 #include "shooters_edge/q1/net/qw_trial.hpp"
 #include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/q1/server/test_mod.hpp"
+#include "shooters_edge/server/lag_trace.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/partial.hpp"
@@ -208,7 +209,7 @@ TEST(lag_compensation_follows_its_level_the_player_s_choice_and_missiles) {
   w.edicts[static_cast<size_t>(m)].owner = shooter;
   CHECK(!w.lag_push(w.lag_push_ctx, w, m, true));
   CHECK(!moved());
-  w.edicts[static_cast<size_t>(m)].flags |= cn::kAntilagFlag;
+  w.edicts[static_cast<size_t>(m)].flags |= sh::kAntilagFlag;
   CHECK(w.lag_push(w.lag_push_ctx, w, m, true));
   CHECK_MSG(moved(), "the flagged missile's flight did not see the other where its owner did");
   w.lag_push(w.lag_push_ctx, w, m, false);
@@ -241,6 +242,47 @@ TEST(lag_compensation_follows_its_level_the_player_s_choice_and_missiles) {
   w2.lag_push(w2.lag_push_ctx, w2, m2, false);
   w2.edicts[static_cast<size_t>(m2)].movetype = sh::kMovetypeStep;  // a walker: never
   CHECK(!w2.lag_push(w2.lag_push_ctx, w2, m2, true));
+}
+
+// sv_antilag_cover: the rewound line meets the other player where the shooter saw him; under the
+// floor by now, he is hit only while the setting is off, and with it the line is traced again.
+TEST(a_rewound_line_spares_whoever_has_reached_cover) {
+  auto owned = std::make_unique<Rig>();
+  Rig& rig = *owned;
+  CHECK(rig.start(cn::ServerConfig{}));
+  gn::Transport ct[2];
+  cn::QwClientEnd c[2];
+  CHECK(play(rig, ct, c, 2));
+  struct Lag {
+    sh::Server* w;
+    int other;
+    sh::Vec3f then, now;
+  } lag{&rig.qc->sv, c[1].playernum + 1, {}, {}};
+  const int shooter = c[0].playernum + 1;
+  const sh::Vec3f from = lag.w->edicts[static_cast<size_t>(shooter)].origin;
+  lag.then = lag.w->edicts[static_cast<size_t>(lag.other)].origin;
+  rig.qc->lag_ctx = &lag;
+  rig.qc->lag_rewind = [](void* ctx, int, bool begin) {
+    Lag& l = *static_cast<Lag*>(ctx);
+    sh::set_origin(*l.w, l.other, begin ? l.then : l.now);
+  };
+  const auto met = [&](sh::Vec3f now, bool cover) {
+    lag.now = now;
+    sh::set_origin(*lag.w, lag.other, now);
+    rig.qc->lag_cover = cover;
+    int sweeps = 0;
+    const sh::HullTrace hit = sv::lag_trace(*rig.qc, shooter, from, shooter, [&] {
+      sweeps++;
+      return sh::trace_move(*lag.w, from, {}, {}, lag.then, sh::kTraceNormal, shooter);
+    });
+    CHECK(lag.w->edicts[static_cast<size_t>(lag.other)].origin == now);
+    return std::pair(hit.fraction < 1 && hit.ent == lag.other, sweeps);
+  };
+  const sh::Vec3f under = lag.then - sh::Vec3f{0, 0, 400};
+  const sh::Vec3f aside = lag.then + sh::Vec3f{0, 0, 80};
+  CHECK(met(under, false) == std::pair(true, 1));
+  CHECK(met(under, true) == std::pair(false, 2));
+  CHECK(met(aside, true) == std::pair(true, 1));
 }
 
 // sv_safestrafe 3: a reversal is zeroed until three commands of none lie between; the player's own

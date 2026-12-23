@@ -1,0 +1,7 @@
+# e2m5: the buttons, keys and triggers that open the way, in order, and the way out.
+button -128 940 -24     # opens the door at 252 640 -120
+button 580 704 0        # opens the doors at 592 1408 -4 and 568 896 60
+button -1020 1192 -72   # shot from the platform: slides the bridge out over the slime
+key 352 2304 224        # the gold key
+button 0 324 232        # opens the walls of the pool at -372 2944 32 and -244 1952 -96
+exit -1328 2944 -24     # to e2m6

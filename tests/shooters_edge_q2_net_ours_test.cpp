@@ -553,6 +553,11 @@ TEST(lag_compensation_on_our_server_of_q2_rewinds_to_the_shooters_frame) {
   CHECK(game.lag_place != nullptr);
   if (game.lag_place == nullptr) return;
   CHECK(r->server.clients[sa].acked > 0);
+  for (int i = 0; i < 20; i++) {  // the frame he acknowledges is kept by the number he read on it
+    run(*r, 1);
+    const cn::Q2NetClient& c = r->server.clients[sa];
+    CHECK(c.sent_frame[c.acked & 63] == c.acked);
+  }
   sh::Vec3f at, lo, hi;
   CHECK(game.lag_place(game.lag_ctx, sa, sb, at, lo, hi));
   const int32_t* o = game.players[sb].move.origin;

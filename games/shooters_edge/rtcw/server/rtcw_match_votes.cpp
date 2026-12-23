@@ -26,7 +26,7 @@ constexpr int32_t kVoteMs = 30000, kCarriedMs = 3000, kMostCalls = 3;
 constexpr int32_t kAnswerMs = 20500;
 constexpr int32_t kFlagVoted = 0x20000;  // on the player's own state: it is not asked again
 
-enum class Vote : uint8_t { kPlain, kNextMap, kMap, kType, kKickName, kKickSlot };
+enum class Vote : uint8_t { kPlain, kMatch, kNextMap, kMap, kType, kKickName, kKickSlot };
 
 struct VoteWord {
   std::string_view word;
@@ -37,8 +37,8 @@ constexpr VoteWord kVotes[] = {
     {"map_restart", 1, Vote::kPlain}, {"nextmap", 8, Vote::kNextMap},
     {"map", 128, Vote::kMap},         {"g_gametype", 32, Vote::kType},
     {"kick", 64, Vote::kKickName},    {"clientkick", 64, Vote::kKickSlot},
-    {"start_match", 4, Vote::kPlain}, {"reset_match", 2, Vote::kPlain},
-    {"swap_teams", 16, Vote::kPlain}};
+    {"start_match", 4, Vote::kMatch}, {"reset_match", 2, Vote::kMatch},
+    {"swap_teams", 16, Vote::kMatch}};
 
 void print(RtcwGameRules& r, int32_t slot, std::string_view words) {
   r.out.push_back({slot, "print \"" + std::string(words) + "\n\""});
@@ -77,14 +77,19 @@ Asked asked_for(const RtcwGameRules& r, const VoteWord& vote, std::string_view a
       a.line = vote.word;
       a.shown = in_quotes(vote.word, about);
       break;
+    case Vote::kMatch:  // what they do has no more to say, and is shown with that
+      a.line = vote.word;
+      a.shown = a.line + " \"" + std::string(about) + "\"";
+      break;
     case Vote::kNextMap:
       // With none set the level starts again, so there is always something to vote for.
       a.line = a.shown = "vstr nextmap";
       break;
     case Vote::kMap:
       a.line = a.shown = "map " + std::string(about);
-      if (!r.set.next_map.empty())  // the maps to come stay as they were
-        a.line = a.shown += "; set nextmap \"" + r.set.next_map + "\"";
+      // The maps to come stay as they were; with none set, that is the same level again.
+      if (!r.set.next_map.empty()) a.line += "; set nextmap \"" + r.set.next_map + "\"";
+      a.shown = r.set.next_map.empty() ? a.line + "; set nextmap \"map_restart 0\"" : a.line;
       break;
     case Vote::kType: {
       static constexpr std::string_view kNames[] = {"Wolf Multiplayer", "Wolf Stopwatch",

@@ -20,6 +20,7 @@
 #include "bot/brain/features.hpp"
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/way_body.hpp"
+#include "bot/brain/way_chart.hpp"
 #include "bot/runs/pilot_run.hpp"
 #include "shooterbots/aim.hpp"
 #include "shooterbots/bot_arsenal.hpp"
@@ -141,6 +142,7 @@ bool enter(OnMap& m, const sv::RulesRunner& r, const sv::MapSpec& map, const Uni
     f.features.set(sb::Feature::pressface, true);  // a button set in a wall, from its face
     f.features.set(sb::Feature::shotplace, true);  // a shot button, from where it is seen
     f.range_fall = true;                           // weapons judged for monsters at range
+    f.items_once = true;
     hunt_init(f, s);
     b.way.been = been;
     b.way.complete = opt.complete;
@@ -148,6 +150,7 @@ bool enter(OnMap& m, const sv::RulesRunner& r, const sv::MapSpec& map, const Uni
     if (opt.complete) way_complete_init(f, nav, s, spec);
     way_init(b.way, f, nav, s, spec);
     if (opt.plan && k == 0) b.way.log = &um.plan;
+    if (opt.complete) way_chart_load(b.way, f, nav, "q2", map.name, opt.ways);
     if (!opt.beside || k > 0) m.members.push_back({&b.way, k + 1, true});
   }
   for (const WayStep& st : m.bots[0].way.steps) {
