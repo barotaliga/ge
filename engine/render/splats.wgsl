@@ -263,10 +263,13 @@ fn fs_film(in: FilmOut) -> SplatPixel {
     // Its skin is creased, so it glistens in spots, and from far off as faintly as they add up to.
     let creased = textureSampleLevel(cloud_noise, linear_repeat, vec3f(q0 * s.radius * 4.5, 0.7) + seat, 0.0).rg;
     face = normalize(face + (t * (creased.r - 0.5) + b * (creased.g - 0.5)) * (0.5 * fine));
+    // Its steep side never turns past the eye: there it would be all mirror, and as white as the lamp.
+    let e_ = normalize(v + 0.8 * n);
+    face = normalize(face + e_ * max(0.42 - dot(face, e_), 0.0) * 1.2);
     g.broken = 1.0 - mix(0.07, 0.75 * smoothstep(0.56, 0.7, 0.5 * (creased.r + creased.g)), fine);
     let molten = exp(-age / l.cools) * (1.0 - 0.35 * smoothstep(0.7, 0.2, h3.x));
     // Seen low over the floor a film would be all rim and mirror: it is read as if from higher up.
-    let c = goo_shade(g, face, normalize(v + 0.8 * n), vec3f(q0 * 0.13 * s.radius / 0.4, 0.1) + seat, l.thick * h3.x,
+    let c = goo_shade(g, face, e_, vec3f(q0 * 0.13 * s.radius / 0.4, 0.1) + seat, l.thick * h3.x,
                       GooLit(s.light * white, s.to, s.share), molten) * film;
     // Its edge is where it works: brightest there, and the walls of its bubbles.
     let edge = film * (1.0 - smoothstep(0.1, 0.55, h3.x)) * l.eats;
@@ -363,7 +366,8 @@ fn vs_thrown(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32)
   o.ex = select(normalize(cross(vec3f(0.0, 1.0, 0.001), e)), flat_v / max(fast, 1e-4), fast > 0.05);
   o.ey = cross(e, o.ex);
   let big = goo_dealt(seed, 6u);
-  let r = l.drop_m * (0.3 + 0.7 * big * big) * (1.0 - smoothstep(0.8, 1.5, age));
+  // One that comes at the eye stays a drop.
+  let r = min(l.drop_m * (0.3 + 0.7 * big * big), 0.009 * dist) * (1.0 - smoothstep(0.8, 1.5, age));
   let wide = max(r, dist * goo.pixel * 0.55);
   let long = 1.0 + min(fast * 0.012 / max(r, 0.004), 2.8);
   o.position = frame.view_proj * vec4f(rel + o.ex * (q.x * wide * long) + o.ey * (q.y * wide), 1.0);

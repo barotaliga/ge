@@ -210,6 +210,7 @@ void monster(Io& io, Q2Monster& m) {
   io.since(11, m.lost_combat, std::string());
   io.since(14, m.anger, -1);
   if (io.version() >= 15) more_mind(io, m);
+  io.since(17, m.falling, false);
 }
 
 template <class Io>

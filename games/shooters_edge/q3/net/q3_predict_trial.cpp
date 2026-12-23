@@ -10,6 +10,7 @@
 #include <cmath>
 #include <map>
 
+#include "core/math.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -198,7 +199,7 @@ Q3PredictTrialReport run_q3_predict_trial(const Q3PredictTrialOptions& options) 
       gc::q3_move(ahead, move, world);
     }
     const double behind =
-        std::hypot(double(drawn.x - ahead.origin[0]), double(drawn.y - ahead.origin[1]));
+        ge::core::hypot(double(drawn.x - ahead.origin[0]), double(drawn.y - ahead.origin[1]));
     const float cx = predict.smooth.correction.x, cy = predict.smooth.correction.y,
                 cz = predict.smooth.correction.z;
     report.s.push_back(now / 1000.0);
@@ -214,8 +215,9 @@ Q3PredictTrialReport run_q3_predict_trial(const Q3PredictTrialOptions& options) 
     if (near_put) {
       report.put_glide = std::max(report.put_glide, report.correction.back());
       if (drew)
-        report.put_stride = std::max(report.put_stride, std::hypot(double(drawn.x - drawn_last.x),
-                                                                   double(drawn.y - drawn_last.y)));
+        report.put_stride = std::max(
+            report.put_stride,
+            ge::core::hypot(double(drawn.x - drawn_last.x), double(drawn.y - drawn_last.y)));
     }
     drawn_last = drawn;
     drew = true;
