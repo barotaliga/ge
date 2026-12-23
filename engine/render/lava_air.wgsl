@@ -90,7 +90,9 @@ fn gas_at(w: vec3f, h: f32, t: f32) -> Gas {
   let fold = textureSampleLevel(cloud_noise, linear_repeat, q2 / 3.1, 0.0).g;
   let carve = 0.62 * head + 0.38 * fold;
   let shape = smoothstep(0.0, 0.20, column - 0.43 - 1.15 * (0.60 - carve));
-  let fall = exp(-h / air.gas.y) * (1.0 - smoothstep(0.55, 1.0, h / air.size.z));
+  // Hot gas is clear: it turns to smoke as it cools on its way up, and the rock under it stays crisp.
+  let cooled = mix(0.3, 1.0, smoothstep(0.0, 1.5, h));
+  let fall = cooled * exp(-h / air.gas.y) * (1.0 - smoothstep(0.55, 1.0, h / air.size.z));
   // A thin shimmer of gas lies on the melt itself under all of it.
   let skin = 0.045 * from_melt * exp(-h / 0.35);
   g.sigma = air.gas.x * open * (shape * fall * (0.4 + 0.9 * from_melt) + skin);
