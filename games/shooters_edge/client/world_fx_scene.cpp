@@ -69,6 +69,11 @@ void fx_scene(const Listen& l, const ViewState& v, FxScene& out) {
   out.placed_of = nullptr;
   out.health_of = nullptr;
   out.corpse_of = nullptr;
+  listen_signs(l, out.signed_players);
+  out.carriers = game != nullptr ? game->carriers : std::span<const CarrierMark>();
+  out.sign_s = l.server != nullptr ? l.server->sv.time : 0;
+  out.prints = l.prints;
+  out.print_levels = l.print_levels;
   if (!l.server) return;
   const int clients = std::min(l.server->sv.num_edicts - 1, int(sh::kMaxClients));
   for (int e = 1; e <= clients; e++) {

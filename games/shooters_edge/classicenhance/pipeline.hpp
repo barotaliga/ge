@@ -115,6 +115,10 @@ struct RunOptions {
   // The game's pictures read from the bottom row up (its profile's `tga_from_bottom`, set by the
   // pipeline), recorded in the textures' key: a set made before the game stated it is made again.
   bool tga_from_bottom = false;
+  // The game's surfaces are materials whose own light the modern look plays over their pictures
+  // (set by the pipeline for a full-colour game), so that light is not painted into them; recorded
+  // in the textures' key: a set made with it painted in is made again.
+  bool light_played = false;
   // Called with each report, one at a time, from whichever worker made the item; none: no reports.
   std::function<void(const Progress&)> progress;
   // Checked between items: once true, the stage running fails with "cancelled".
@@ -161,9 +165,10 @@ bool pack_textures(std::span<const uint8_t> pack, classic::Palette* palette,
                    std::vector<PackTexture>* out, std::string* error,
                    const classic::content::Profile& profile = classic::content::q1_profile());
 // A full-colour game's textures (Quake III Arena's): every map the search path holds, each
-// texture the one picture its faces show (content/open.hpp's `map_textures`), hidden and
-// never-drawn ones left out, once each by name, maps in `map_names` order; false with the reason.
-// `maps` (not empty) keeps only those maps.
+// texture the one picture its faces show (content/open.hpp's `map_textures`, without the light a
+// material's later stages play over it: a sign that blinks), hidden and never-drawn ones left out,
+// once each by name, maps in `map_names` order; false with the reason. `maps` (not empty) keeps
+// only those maps.
 bool files_textures(const classic::content::SearchPath& files,
                     const classic::content::Profile& profile, std::vector<PackTexture>* out,
                     std::string* error, std::span<const std::string> maps = {});

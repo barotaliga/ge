@@ -8,8 +8,9 @@
 //   opening a gate leaves is ground of its own. What a shot breaks (a pane, a crate) is left out: a
 //   bot shoots its way through.
 // - **While something stands there** the ground cut out is shut to routes, and a goal that has no
-//   other way is no goal; as it goes or moves off, the way is open. A door that opens by hand or
-//   by touch never shuts any.
+//   other way is no goal; as it goes or moves off, the way is open (gen3/bot_ground.hpp puts a
+//   body there and counts what holds it shut). A door that opens by hand or by touch never shuts
+//   any.
 //
 // The file built from is the map's with those blocks changed, so a bot map kept from before is
 // taken only for the same map read the same way.
@@ -30,6 +31,7 @@
 #include <vector>
 
 #include "brush/map.hpp"
+#include "gen3/bot_ground.hpp"
 #include "gen3/botmap.hpp"
 #include "shooter/body_boxes.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_bots.hpp"
@@ -59,12 +61,16 @@ ge::gen3::BotMapFrom rtcw_bot_map_for(std::string_view name, const RtcwReadFile&
 // The bot map of a map that is in no file.
 bool rtcw_bot_map_build(ge::brush::Map map, ge::gen3::Aas& out, std::string& error);
 
-// Where a body let go at `at`, or a little above it when that is in the ground, comes to stand, and
-// the area it stands in; area 0: nowhere within a storey below.
-RtcwBotSpot rtcw_bot_ground(const ge::gen3::Aas& aas, sh::Vec3f at);
+// How a place is let down on: from `at` or a little above it when that is in the ground, to where a
+// body stands within a storey below. Area 0: nowhere.
+ge::gen3::BotPlaceAsk rtcw_bot_place_ask();
+ge::gen3::BotPlace rtcw_bot_ground(const ge::gen3::Aas& aas, sh::Vec3f at);
 
-// Shuts the areas of a new bot map that touch places a map apart: a way through one leads nowhere.
-void rtcw_bot_false_ground_shut(RtcwMatchBots& bots);
+// What holds ground shut on a new bot map: so far the areas that touch places a map apart, since a
+// way through one leads nowhere.
+void rtcw_bot_shut_begin(RtcwMatchBots& bots);
+// Opens what walls and failed ways hold shut, and forgets both.
+void rtcw_bot_shut_end(RtcwMatchBots& bots);
 // The walls that may go on the level just started, and the ground the bot map cut out for them.
 void rtcw_bot_walls_find(const RtcwGameRules& r, RtcwMatchBots& bots);
 // Shuts the ground something stands on and opens the rest, when a wall went, came or moved since it
@@ -72,7 +78,7 @@ void rtcw_bot_walls_find(const RtcwGameRules& r, RtcwMatchBots& bots);
 bool rtcw_bot_walls_mind(const RtcwGameRules& r, RtcwMatchBots& bots);
 // The nearest way past the wall that the bot of `slot` stands beside at `from`, where the wall has
 // moved half out of its place: the bot map only knows its ground as a whole.
-std::optional<RtcwBotGap> rtcw_bot_gap(const RtcwGameRules& r, const RtcwMatchBots& bots,
-                                       int32_t slot, sh::Vec3f from);
+std::optional<ge::gen3::BotBeside> rtcw_bot_gap(const RtcwGameRules& r, const RtcwMatchBots& bots,
+                                                int32_t slot, sh::Vec3f from);
 
 }  // namespace shooters_edge::server

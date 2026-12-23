@@ -23,7 +23,7 @@ namespace {
 constexpr double kRewindS = 1;  // a clock run back this far is another moment
 constexpr float kGustReachM = 2.5f, kGustPushM = 1.2f;  // a blast's wind on the smoke round it
 
-gr::StrandPoint point_at(const WorldDraw& f, const double at[3], uint32_t tint, double t) {
+gr::StrandPoint point_at(WorldDraw& f, const double at[3], uint32_t tint, double t) {
   gr::StrandPoint p;
   for (int k = 0; k < 3; ++k) p.at[k] = at[k];
   p.t_s = t;

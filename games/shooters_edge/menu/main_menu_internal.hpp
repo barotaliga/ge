@@ -24,6 +24,10 @@ std::string_view cvar_of(const Entry& e);
 long bits_of(const Entry& e);
 // A row the build and the console both have.
 bool shown(const Entry& e, const Host& host);
+// A setting classic mode or a ruleset holds at one value.
+bool held(const Entry& e, const Host& host);
+// A plain setting's value read into its row.
+void read_setting(const Entry& e, ge::ui::Item& it, const Host& host);
 // The book the game's table reads its figures by.
 const FigureBook& book_of(const Host& host);
 // The host page's EPISODE and LEVEL kept with its MAP row.

@@ -386,11 +386,24 @@ void snap_step(Remote& r, std::vector<std::string>& said) {
   client_upload_start(qj.end, std::move(picture));
 }
 
+constexpr double kTypingGapS = 1;  // between two words of it, so a menu flicked through is one
+
+// The others' signs over his head (client/signs.hpp) read the user info's `chat`: told as his keys
+// go to a chat line or a menu and as they come back, while he shows signs himself.
+void tell_typing(Remote& r, Q1Join& qj) {
+  const bool typing = r.keys_caught && r.setting("r_player_signs") == "1";
+  if (typing == qj.typing_told || std::abs(qj.end.now - qj.typing_told_s) < kTypingGapS) return;
+  qj.typing_told = typing;
+  qj.typing_told_s = qj.end.now;
+  client_command(qj.end, typing ? "setinfo chat 1" : "setinfo chat \"\"");
+}
+
 // `rate` and `password` as the window's settings now have them, told to the server joined when
 // they moved since the join (Quake's `setinfo`, Quake II's whole user info again).
 void quake_user_info(Remote& r) {
   Q1Join& qj = q1_join(r);
   if (!r.setting || q1_nq(r) != nullptr) return;
+  tell_typing(r, qj);
   const std::string rate_text = r.setting("rate");
   const int rate = rate_text.empty() ? 0 : std::atoi(rate_text.c_str());
   const std::string password = r.setting("password");
@@ -684,6 +697,8 @@ RemoteStep q1_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
 
 void q1_remote_start(Remote& r, const JoinConfig& cfg) {
   Q1Join& qj = q1_join(r);
+  qj.typing_told = false;  // a new server was told nothing
+  qj.typing_told_s = -1;
   ClientConfig c = quake_config(cfg);
   if (qj.given) {  // QuakeWorld's own asks kept as given, the join's part as the join passed it
     c = *qj.given;

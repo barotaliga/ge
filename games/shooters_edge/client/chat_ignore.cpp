@@ -11,6 +11,7 @@
 
 #include "console/cvar.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/client/signs.hpp"
 #include "shooters_edge/net/chat_queries.hpp"
 
 namespace shooters_edge::client {
@@ -213,6 +214,7 @@ void drop_ignored(QwIgnore& g, DemoState& s, std::vector<DemoPrint>& prints, dou
       ++kept;
     }
   prints.resize(kept);
+  note_calls(s, prints);  // each speaker left marked over his head (signs.hpp)
 }
 
 }  // namespace shooters_edge::client

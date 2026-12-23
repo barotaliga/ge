@@ -277,6 +277,16 @@ struct WorldDraw {
   // (world_held.cpp's sight), and the frame's time it was asked at.
   std::vector<float> held_sight;
   FiguresLiving::Kept held_living;  // its light under r_living
+  // The living light by the place and the way it faces (living_light_at), and the clock it was
+  // read at. For one world's light.
+  struct LitCell {
+    float light[3] = {0, 0, 0};
+    double at_s = 0;
+  };
+  std::unordered_map<uint64_t, LitCell> lit_cells;
+  const void* lit_cells_of = nullptr;
+  double lit_read_s = -1;  // the clock of the frame `lit_reads` counts for
+  int lit_reads = 0;       // places in the air read this frame
   double held_sight_t = -1;
   RoomEar ear;  // the room round the listener on the synth (s_acoustics)
   ge::audio::Synth* liquid_synth = nullptr;  // hear_liquids's (null: the rooms' own)
@@ -493,15 +503,21 @@ void prepare_world_globes(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
 // The frame's energy balls handed to their pass (world_draw_orbs.cpp).
 void prepare_world_orbs(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
                         const ge::render::FrameView& view);
+// Whether the map is lit by its own lamps this frame (r_living): what is drawn beside its faces
+// then takes `living_at`'s light, not the lightmaps' (figures_living.hpp).
+bool lit_living(const WorldDraw& f);
+// `living_at`'s light (figures_living.hpp), read once for a place and the way it faces and kept two
+// seconds: for everything a shot leaves, which asks for the same few places over and over.
+void living_light_at(WorldDraw& f, const double at[3], const double* normal, float light[3]);
 // The light at a point (engine metres), for the smoke there (world_draw.cpp).
-ge::render::BlastLight light_at(const WorldDraw& f, const double e[3]);
+ge::render::BlastLight light_at(WorldDraw& f, const double e[3]);
 // `light` (the lightmaps' units) made what the engine's passes take: in the frame's whites, as the
 // look lights the map's own faces (brush/app/bsp_draw.hpp's `face_light`), so what is drawn beside
 // a wall is as bright as it. `albedo`: the lit thing's own colour, linear.
 void as_faces_lit(const WorldDraw& f, const float albedo[3], float light[3]);
 // The light on gas at a point: `light_at`'s as the faces show it, the open sky's where it is more,
 // and the share of it gas lit from one side sends back.
-void gas_light_at(const WorldDraw& f, const double e[3], float light[3]);
+void gas_light_at(WorldDraw& f, const double e[3], float light[3]);
 
 // THE MAP'S DEBUG VIEWS (world_debug_views.cpp). Quake III Arena's cheats on its classic picture's
 // view, the eye's cluster and area noted while r_showcluster asks; r_measureOverdraw's line once

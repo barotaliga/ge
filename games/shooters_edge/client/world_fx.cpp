@@ -160,13 +160,17 @@ int press(FxState& s, const ge::detail::DecalAt& placed) {
   const double at[3] = {d.at.x, d.at.y, d.at.z};
   const int slot = ge::detail::place_decal(s.marks, s.receivers->receivers, d);
   if (slot < 0 || s.marked == nullptr) return slot;
-  // The light it lies in: the lightmap under it, a luxel of 128 a surface as painted.
+  // The light it lies in: the room's own where the map is lit by it, else the lightmap under it, a
+  // luxel of 128 a surface as painted.
   if (s.mark_light.size() < s.marks.capacity) s.mark_light.assign(s.marks.capacity, {1, 1, 1});
   const float p[3] = {static_cast<float>(at[0] / ge::brush::kUnitM),
                       static_cast<float>(at[2] / ge::brush::kUnitM),
                       static_cast<float>(at[1] / ge::brush::kUnitM)};
   float rgb[3];
   std::array<float, 3>& lit = s.mark_light[static_cast<size_t>(slot)];
+  const double off[3] = {d.normal.x, d.normal.y, d.normal.z};
+  if (s.models != nullptr && s.models->room_light && s.models->room_light(at, off, lit.data()))
+    return slot;
   if (ge::brush::light_below(s.receivers->probe, *s.marked, p, rgb))
     lit = {2 * rgb[0], 2 * rgb[1], 2 * rgb[2]};
   else
@@ -307,6 +311,7 @@ FxSwitches fx_switches(const look::Picture& picture) {
   s.lerp.moves = picture.lerp_move != 0;
   s.gibs_hidden = picture.gib_filter;  // cl_gibfilter (Quake II's cl_gibs 0)
   s.muzzle_flash = picture.muzzle_flash;
+  s.signs = picture.overhead;
   s.q2 = picture.q2fx;  // Quake II's cl_disable_particles, cl_dlight_hacks ...
   s.fake_shaft = std::clamp(picture.fake_shaft, 0.0, 1.0);
   if (look::look_of(picture) == look::Look::classic) return s;
@@ -686,6 +691,10 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   if (l.body.on && out.has_self) out.models.push_back(own_body_figure(out.self, l.body));
   step_fx_effects(l, s, t, out);
   step_fx_lights(l, s, t, dt, out);
+  thread_local std::vector<SignedPlayer> signed_players;
+  signed_players = l.signed_players;
+  if (!l.prints.empty()) hear_calls(s.calls, l.prints, l.print_levels, l.sign_s, signed_players);
+  place_signs(signed_players, out.models, l.own, l.sign_s, l.carriers, s.on.signs, out.signs);
   own_shots_end(s.own_shots);
 }
 

@@ -79,6 +79,7 @@ fn fs_air(in: AirVertex) -> FragmentOut {
   let t1 = min(min(min(far.x, far.y), far.z), behind_distance(pixel, uv));
   if (t1 <= t0) {
     discard;
+    return FragmentOut();
   }
   let t = frame.time.x;
   // Stretches that shrink toward the end nearer the surface: most of the gas lies on it.
@@ -170,6 +171,7 @@ fn fs_air(in: AirVertex) -> FragmentOut {
   let alpha = 1.0 - clear;
   if (alpha < 1.0 / 512.0) {
     discard;
+    return FragmentOut();
   }
   c += body.fume_albedo.rgb / PI * alpha *
        lamps_through(dir * mix(t0, t1, 0.4), dir, in.position.xyz, 0.3, 0.6);

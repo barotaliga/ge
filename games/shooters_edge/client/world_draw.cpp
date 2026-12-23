@@ -85,49 +85,6 @@ using namespace detail::world_draw;
 
 namespace {
 
-constexpr float kSkyStepU = 32;
-
-constexpr int kSkySteps = 128;  // 4096 units up
-
-}  // namespace
-
-// THE LIGHT AT A POINT: the open sky's share (1 when a march straight up the map's tree meets a sky
-// leaf before a solid one) and the lightmap's light on the floor under it, in whites (a luxel of
-// 128 a surface as painted). No map: the open air's.
-gr::BlastLight detail::world_draw::light_at(const WorldDraw& f, const double e[3]) {
-  gr::BlastLight l;
-  if (!f.has_map) return l;
-  const ge::brush::Map& m = f.scene.map;
-  float p[3] = {static_cast<float>(e[0] / ge::brush::kUnitM),
-                static_cast<float>(e[2] / ge::brush::kUnitM),
-                static_cast<float>(e[1] / ge::brush::kUnitM)};
-  float rgb[3];
-  if (ge::brush::light_below(f.probe, m, p, rgb))
-    for (int k = 0; k < 3; ++k) l.lit[k] = 2 * rgb[k];
-  const double from[3] = {p[0], p[1], p[2]}, up[3] = {0, 0, 1};
-  l.sky =
-      ge::brush::march(m, from, up, kSkyStepU * (kSkySteps - 1), kSkyStepU) == ge::brush::Cell::sky
-          ? 1
-          : 0;
-  return l;
-}
-
-void detail::world_draw::as_faces_lit(const WorldDraw& f, const float albedo[3], float light[3]) {
-  const float e[3] = {light[0], light[1], light[2]};
-  ba::face_light(f.bsp.options, albedo, e, light);
-}
-
-void detail::world_draw::gas_light_at(const WorldDraw& f, const double e[3], float light[3]) {
-  constexpr float kGasShare = 0.6f;  // lit from one side and seen from any: its mean over a ball
-  constexpr float kGrey[3] = {0.5f, 0.5f, 0.5f};
-  const gr::BlastLight l = light_at(f, e);
-  for (int k = 0; k < 3; ++k) light[k] = l.lit[k];
-  as_faces_lit(f, kGrey, light);
-  for (int k = 0; k < 3; ++k) light[k] = kGasShare * std::max(light[k], f.open_sky * float(l.sky));
-}
-
-namespace {
-
 // How strongly a 46 map's teleporter field adds its glow to what the room shows through it
 // (bsp.wgsl's fs_over_modern).
 constexpr double kFieldGlowAlpha = 0.9;
@@ -954,7 +911,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                            .soft_light = o.mode == ba::Mode::classic && f.picture->software(),
                            .grey_light = !coloured,
                            .own_light_items = o.mode == ba::Mode::classic,
-                           .relief = o.mode != ba::Mode::classic && f.picture->ce.relief};
+                           .relief = o.mode != ba::Mode::classic && f.picture->ce.relief,
+                           .signs = fx.signs};
     f.models.skin_choice = {.noskins = f.picture->noskins,
                             .stock = f.picture->stock_figures,
                             .base = f.picture->base_skin,

@@ -141,12 +141,17 @@ std::string only_game_install(const std::vector<FoundInstall>& installs, const B
 // after the release ("(registered) with Scourge of Armagon").
 std::string install_line(const FoundInstall& f, int n);
 
-// The console's `games`: the installs found listed; `games <n>` asks for the n-th's folder (into
-// `ask`, which the window opens at its next frame). And `gamedir`: the game folder playing and the
-// mods its install holds listed (a folder beside the game's with packs or programs of its own);
-// `gamedir <folder>` asks for the install playing (`menu.game()`) with that folder over it (`ask`
-// and `pack_ask`), as SELECT GAME asks for a mission pack (the menu lists no mods). All must
-// outlive `console`.
+// What `games` lists: the games added here, as SELECT GAME's rows give them, each with its packs,
+// then the installs `found` that none of them is.
+std::vector<FoundInstall> games_listed(const std::vector<shooters_edge::menu::GameRow>& added,
+                                       const std::vector<FoundInstall>& found);
+
+// The console's `games`: the added games and the installs found (`games_listed`); `games <n>` asks
+// for the n-th's folder (into `ask`, which the window opens at its next frame). And `gamedir`: the
+// game folder playing and the mods its install holds listed (a folder beside the game's with packs
+// or programs of its own); `gamedir <folder>` asks for the install playing (`menu.game()`) with
+// that folder over it (`ask` and `pack_ask`), as SELECT GAME asks for a mission pack (the menu
+// lists no mods). All must outlive `console`.
 void add_games_command(ge::console::Console& console, const std::vector<FoundInstall>& installs,
                        std::string& ask, std::string& pack_ask, const std::string& playing_folder,
                        const shooters_edge::menu::GameMenu& menu);

@@ -59,6 +59,7 @@
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/classic/app/q3_fx_switches.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
+#include "shooters_edge/classic/sign_switches.hpp"
 #include "shooters_edge/classic/sky_typed.hpp"
 
 namespace ge::classic::look {
@@ -243,6 +244,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // on in it, off in Quake, which never drew them (each game's default its own: the
   // window's cvar layers). Either look.
   bool power_shells = false, item_pulse = false;
+  // What shows over other players' heads (shooters_edge/classic/sign_switches.hpp): each game that
+  // has the settings binds them in its own layer. Either look.
+  SignSwitches overhead;
   // r_muzzleflash: the light a gun throws on the walls as it fires: 1 every gun's (the default),
   // 2 the others' alone (the own gun's flash still shows in the hand, unlit), 0 none. Either look.
   int muzzle_flash = 1;

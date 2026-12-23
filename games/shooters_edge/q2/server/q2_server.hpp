@@ -97,6 +97,10 @@ struct LightProbe;
 namespace shooters_edge::server {
 
 // One of the map's entities, as its text placed it.
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4324)  // padded to whole cache lines, as the alignment means it to be
+#endif
 struct alignas(64) Q2Entity {
   // WHAT A TRACE AND A TOUCH ASK OF EVERY ENTITY, first and in one cache line: each player's move
   // passes the whole list some ten times a frame, and most of it is neither solid nor near.
@@ -165,6 +169,9 @@ struct alignas(64) Q2Entity {
   bool accelerated = false;
   bool on = false;  // a laser's, a conveyor's or a looping speaker's on
 };
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
 
 // A monster of the single player (q2_monsters.hpp): its map entity and its mind.
 // Ground Zero's bosses (q2_gz_bosses.cpp: the carrier and the black widow's two stages): the move

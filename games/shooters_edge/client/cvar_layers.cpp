@@ -141,6 +141,7 @@ void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProf
   }
   con::CvarLayer layer(c.cvars(), v.layer);
   if (b.chat != nullptr) b.chat->named_sound.clear();  // only Quake II's cl_chat_sound sets it
+  if (b.overhead != nullptr) *b.overhead = {};         // the signs, for a game that offers them
   if (b.console_view != nullptr) {  // only Quake II's typed-line rule and stamps set them
     b.console_view->game_chat = -1;
     b.console_view->stamps = false;

@@ -445,6 +445,7 @@ TEST(the_player_model_page_lists_every_figure_by_its_head_and_wears_the_one_pick
     w.con.cvars().bind({.name = name, .kind = ge::console::CvarKind::text}, at);
   sm::Host host{.console = &w.con, .table = &sm::q3_menu(), .files = &sp};
   Menu m = sm::build_menu(sm::q3_menu());
+  sm::refresh(m, host);
   CHECK(m.open("setup") && m.focus("playermodel"));
   MenuInput enter;
   enter.accept = true;

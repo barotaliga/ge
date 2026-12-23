@@ -106,6 +106,7 @@
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/shells.hpp"
+#include "shooters_edge/client/signs.hpp"
 #include "shooters_edge/client/warps.hpp"
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/client/xray.hpp"
@@ -158,6 +159,8 @@ struct FxSwitches {
   // r_muzzleflash (either look): 1 every gun's flash lights the room, 2 the others' alone (the own
   // is the hand's: main.cpp), 0 none, a monster's neither.
   int muzzle_flash = 1;
+  // r_player_signs, r_carrier_mark (either look): the signs over players' heads (signs.hpp).
+  SignSwitches signs;
   // r_lerpmodels, r_lerpmove (either look): the models drawn between their frames (model_lerp.hpp)
   ModelLerpSwitches lerp;
   // cl_fakeshaft (either look): the own lightning beam turned this share of the way from the
@@ -536,6 +539,7 @@ struct FxState {
   int64_t own_hits = 0;
   float health = 0;  // the last frame's
   uint32_t seed = 1;
+  HeardCalls calls;                      // who said a line on the window's own server (signs.hpp)
   WarpWatch warps;                       // the players' arrivals and departures (warps.hpp)
   std::unordered_map<int, Placed> seen;  // each player as drawn last frame, by entity
   struct Leaving {
@@ -624,7 +628,8 @@ struct FxFrame {
   // whole of it in `blend`, and where the damage flash came apart (`damage`'s share above 0) the
   // rest in `apart`, for a window that draws the flash as a frame round the view.
   double apart[4] = {0, 0, 0, 0}, damage[4] = {0, 0, 0, 0};
-  std::vector<Placed> models;  // the entities with a model (world_models.hpp)
+  std::vector<Placed> models;   // the entities with a model (world_models.hpp)
+  std::vector<SignDraw> signs;  // the pictures over players' heads (signs.hpp)
   // The blood on each wounded body's skin this frame (r_blood), by entity: its wounds' soaked
   // patches and the runs down from them (render/morph.hpp's MorphBlood).
   std::vector<std::pair<int, ge::render::MorphBlood>> bloodied;
@@ -773,6 +778,13 @@ struct FxScene {
   std::vector<Returning> returning;
   ModelLerpClock clock;      // the listen server's clock for drawing places between its states
   std::vector<Body> bodies;  // the players: entity, place, alive
+  // The players as the signs over their heads read them (signs.hpp), the clock their facts are on,
+  // what their game marks over a carrier, and the window's own server's lines so far.
+  std::vector<SignedPlayer> signed_players;
+  double sign_s = 0;
+  std::span<const CarrierMark> carriers;
+  std::span<const std::string> prints;
+  std::span<const int> print_levels;
   // Warps a game's own events began this frame (DemoFx::game_warps), beside those read off
   // `bodies`.
   std::vector<Warp> game_warps;

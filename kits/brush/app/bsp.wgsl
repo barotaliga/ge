@@ -53,14 +53,20 @@
 // The modern look's solid faces, drawn apart from every other kind (bsp_draw.hpp's `p_solid`): the
 // set's text has no sky, liquid or teleporter in it; with `clear`, a frame with no fog in it
 // (Options::clear_air), no fog either; with `dull`, a map with no polished material in it
-// (kKindFinish), no finish.
+// (kKindFinish), no finish. The living light's (bsp_living.wgsl) come twice: with `walls` the faces
+// that stay, without it those of brush models and the painted ones, drawn after them.
 #feature solid
 #feature clear
 #feature dull
+#feature walls
 #set solid = solid
 #set solid_clear = solid clear
 #set solid_dull = solid dull
 #set solid_dull_clear = solid dull clear
+#set walls = solid walls
+#set walls_clear = solid clear walls
+#set walls_dull = solid dull walls
+#set walls_dull_clear = solid dull clear walls
 
 // WHAT EACH ENTRY MAY REACH, bytes of this text (`ge shader sizes`; make shaders-check holds
 // them): about an eighth over what each reached when its line was written. An entry past its
@@ -91,7 +97,7 @@
 #budget fs_figures_half_dry 18900
 #budget fs_rays 14000
 #budget vs_living 6700
-#budget fs_living 49500
+#budget fs_living 50000
 
 struct Bsp {
   // mode (0 classic, 1 v2), lighting (0 lightmaps, 1 lights, 2 rebaked), lights, ambient

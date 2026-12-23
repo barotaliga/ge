@@ -33,6 +33,8 @@ one game had and another did not is on in its own game and off in the others
 | Arrivals: spawn, respawn, teleport effects | `client/warps.hpp`, `app/effects.hpp`, `render/morph.hpp`'s `MorphWarp` | its own arrival effect (Quake II's lattice of specks, never another game's fog); `r_warps` adds dust | both | the game's own |
 | An item's return | `app/effects.hpp` | its item-return event | Quake II (a burst of greens) | the game's own |
 | A power's shell, an item's pulse (`r_powershells`, `r_itempulse`) | `games/shooters_edge/q2/defs/q2_look.hpp` | its powers' bits | both | on in Quake II, off in the first |
+| Signs over players' heads (`r_player_signs`) | `genres/shooter/signs.hpp`, `client/signs.hpp` | what its protocol tells of a player: who calls out, types, went quiet, cannot be hurt, waits for help (`demo_signs`, `listen_signs`) | every game (Quake II: calls only) | off; always on in Quake III Arena |
+| A mark over a flag's carrier (`r_carrier_mark`) | `client/signs.hpp` | `ClientModule::carriers`: the effect bit, the picture, its size and height | every game with a flag | off |
 | The landing dip (`v_landdip`) | `engine/camera/first_person.hpp` | its fall kick | both | 0 in Quake |
 | Gib, body and flame filters (`cl_gibfilter`, `cl_deadbodyfilter`) | `client/model_filters.hpp`, `games/shooters_edge/classic/app/look.hpp` | its gib bit and death frames | both | off |
 | Bodies burning in lava and slime (`r_burning`) | `client/burning.hpp`, `render/body_burn.hpp` | its contents codes through `brush::cell_at` | both | the switch |

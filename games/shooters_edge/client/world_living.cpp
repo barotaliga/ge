@@ -160,10 +160,12 @@ void start_living(Living& living, const gb::app::Scene& scene, const LivingLook&
       ge::relight::Spec spec;
       spec.mood = look.mood;
       spec.learn = look.learn;
+      spec.stop = &living.stop;
       const double from = now_ms();
       const gb::FieldStore store = field_store();
       auto light = std::make_shared<const gb::LivingLight>(
           gb::living_light(scene.map, *in, spec, now_ms, store.read ? &store : nullptr));
+      if (living.stop) return nullptr;  // the map has gone: nobody asks
       ge::core::output::status(
           "shooters_edge: the living light of " + scene.name + ": " +
           std::to_string(in->light.lights.size()) + " lamps, " +

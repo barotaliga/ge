@@ -574,7 +574,7 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
   const auto vf = wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment;
   morph.layout = make_layout(
       device, "morph",
-      {Slot::storage_read, Slot::storage_read, Slot::storage_read, Slot::storage_read,
+      {Slot::storage_read, Slot::storage_verts, Slot::storage_verts, Slot::storage_verts,
        Slot::storage_read, Slot::storage_read, Slot::texture, Slot::texture_array, Slot::depth},
       vf);
   morph.group =
