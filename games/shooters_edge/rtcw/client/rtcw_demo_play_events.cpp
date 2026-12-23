@@ -10,6 +10,7 @@
 #include <cmath>
 
 #include "gen3/oob.hpp"
+#include "gen3/text.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play_internal.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
@@ -127,11 +128,34 @@ float distance_of(const DemoState& s, const Happened& h) {
   return std::sqrt(x * x + y * y + z * z);
 }
 
-std::string_view item_name(const Play& p, int32_t row) {
-  const auto items =
-      p.release == gc::RtcwRelease::kSingle ? gc::rtcw_sp_items() : gc::rtcw_mp_items();
-  return row > 0 && size_t(row) < items.size() ? items[size_t(row)].pickup_name
-                                               : std::string_view();
+// How much of an item's kind one of it gives by the game's skill; 0: not told. A meal eaten in
+// parts is told without.
+int32_t amount_told(const Play& p, const gc::RtcwSpItem& item) {
+  constexpr size_t kTextSystem = 1, kAmounts = std::size(decltype(item.by_skill){});
+  const bool counted = item.kind == gc::kRtcwItemAmmo || item.kind == gc::kRtcwItemHealth ||
+                       item.kind == gc::kRtcwItemPowerup;
+  if (!counted || !item.models[2].empty()) return 0;
+  const bool campaign = p.release == gc::RtcwRelease::kSingle;
+  const std::string told{ge::gen3::packet_info_value((*p.texts)[kTextSystem], "g_gameskill")};
+  const int32_t skill = !told.empty() ? ge::gen3::read_int(told) : campaign ? 2 : 3;
+  const auto at = size_t(campaign ? skill : skill - 1);
+  const int32_t amount = at < kAmounts ? item.by_skill[at] : 0;
+  return campaign && amount <= 1 ? 0 : amount;
+}
+
+// An item taken, as the player is told: "20  Med Health".
+std::string item_told(const Play& p, int32_t row) {
+  const bool campaign = p.release == gc::RtcwRelease::kSingle;
+  const auto items = campaign ? gc::rtcw_sp_items() : gc::rtcw_mp_items();
+  if (row <= 0 || size_t(row) >= items.size()) return {};
+  const gc::RtcwSpItem& item = items[size_t(row)];
+  if (!campaign && item.kind == gc::kRtcwItemTeam && item.tag == gc::kRtcwMpPowerBlueflag)
+    return "Objective";
+  std::string name = campaign && p.files ? hud::rtcw_item_words(p.files->words, row)
+                                         : std::string(item.pickup_name);
+  if (const int32_t amount = amount_told(p, item); amount != 0 && !name.empty())
+    name.insert(0, std::to_string(amount).append("  "));
+  return name;
 }
 
 // The campaign's water has a fog of its own while the eyes are under it.
@@ -162,10 +186,10 @@ void own_felt(Play& p, const Happened& h) {
   }
   if (e == kEyesUnder || e == kEyesOut) return water_fog(p, e == kEyesUnder);
   if (e != kPickup && e != kPickupQuiet) return;
-  const std::string_view name = item_name(p, h.parm);
+  std::string name = item_told(p, h.parm);
   if (name.empty()) return;
   p.taken_item = h.parm;
-  p.hud.taken = name;
+  p.hud.taken = std::move(name);
   p.hud.taken_since = p.time_ms;
 }
 
