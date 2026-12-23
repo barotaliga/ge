@@ -342,6 +342,7 @@ void run(gl::Lab& lab) {
   opt.maps = static_cast<int>(lab.arg_num("maps"));
   opt.map_seconds = lab.arg_num("seconds");
   opt.plan = !lab.arg("plan").empty();
+  opt.frames = lab.arg("frames");
   opt.complete = !lab.arg("complete").empty();
   opt.ways = lab.arg("ways");
   opt.partners.assign(
@@ -573,6 +574,9 @@ const gl::LabSpec kSpec{
      {"plan", "", "any value: note every change of the script's plan"},
      {"track", "",
       "seconds: note where he was every so often (0.2 at the finest), to read beside --plan"},
+     {"frames", "",
+      "a file: every member's line five times a second added to its end (where he is, his keys, "
+      "his pilot's reason, his next nodes), to see what holds someone"},
      {"complete", "", "any value: the 100% run (every monster and secret, then the exit)"},
      {"partners", "0",
       "0..3 partners beside him in co-op, the map's work split among them "

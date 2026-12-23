@@ -52,9 +52,12 @@ constexpr float kEscapeRise_s = 0.3f;
 constexpr float kEscapeGiveUp_s = 3;
 constexpr float kEscapeAfloat_s =
     2;                            // shot off this long ago and still afloat: it threw him nowhere
-constexpr float kSwimOver = 16;   // (`swimdown`) this near over a node under him: straight down
-constexpr float kSwimPitch = 70;  // a swimmer's view pitched at most this far, degrees
-constexpr float kSwimRise = 16;   // the next node this much higher: jump held to rise, units
+constexpr float kSmallPlat = 96;  // a plat no wider than this either way is ridden at its middle
+constexpr float kNearTop = 32;    // a floor carried up this near its top: on to the top node, units
+constexpr float kSmallStill = 20;  // stood still on within this of it, units
+constexpr float kSwimOver = 16;    // (`swimdown`) this near over a node under him: straight down
+constexpr float kSwimPitch = 70;   // a swimmer's view pitched at most this far, degrees
+constexpr float kSwimRise = 16;    // the next node this much higher: jump held to rise, units
 // A script's keys are pressed in full only with the view within ~14 degrees of the way (the cos).
 constexpr double kScriptFacing = 0.97;
 // A ladder is climbed looking this far up (the move climbs at 15 or more), degrees, and left for
@@ -1194,6 +1197,32 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
               nm->absmin.z - rm->absmin.z >= -kPlatAtRest)
             spot = {(nm->absmin.x + nm->absmax.x) * 0.5f, (nm->absmin.y + nm->absmax.y) * 0.5f,
                     B.z};
+      // A small plat is ridden at its middle all the way: the top node may be at its edge, and the
+      // step to it as it rose took him off it (ware1's, 56 by 64, the node 16 from its side).
+      float still = p.set.arrive;
+      if (!platform && !press)
+        if (const NavMover* nm = mover_of(s.movers, l.mover);
+            nm != nullptr && nm->absmax.x - nm->absmin.x <= kSmallPlat &&
+            nm->absmax.y - nm->absmin.y <= kSmallPlat) {
+          spot = {(nm->absmin.x + nm->absmax.x) * 0.5f, (nm->absmin.y + nm->absmax.y) * 0.5f, B.z};
+          still = kSmallStill;
+        }
+      // A floor called down by its button too, all the way to its top where the shaft is open over
+      // its middle: the top node is a step from its side, and hunting for it as it rose took him
+      // off bunk1's again and again.
+      if (const NavMover* nm = mover_of(s.movers, l.mover);
+          nm != nullptr && still == p.set.arrive && sinks(g, l.mover) && s.world != nullptr &&
+          B.z - s.origin.z > kNearTop) {
+        const Vec3f mid{(nm->absmin.x + nm->absmax.x) * 0.5f, (nm->absmin.y + nm->absmax.y) * 0.5f,
+                        s.origin.z + 1};
+        const HullTrace up = player_trace(*s.world, mid, {mid.x, mid.y, B.z});
+        if (!up.startsolid && up.fraction >= 1) {
+          spot = {mid.x, mid.y, B.z};
+          still =
+              std::max(kSmallStill,
+                       std::min(nm->absmax.x - nm->absmin.x, nm->absmax.y - nm->absmin.y) * 0.25f);
+        }
+      }
       const bool over = !platform && !press && over_plat_edge(p, s, l.mover, spot);
       const float d = across(s.origin, spot);
       // Come onto a moving platform fast (off a hop): keys let go until friction has the run
@@ -1206,7 +1235,11 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         w.yaw = unwrap(yaw_at(s.origin, spot), p.yaw);
         w.forward = facing(w.yaw, p.yaw);
         because = "on an elevator, pressing its button";
-      } else if (d > p.set.arrive || over) {
+      } else if (s.onground && (d > still || over) && coasts_to(s, spot, d)) {
+        w.forward = 0;
+        w.side = 0;
+        because = "carried up, his run takes him to the middle";
+      } else if (d > still || over) {
         w.yaw = unwrap(yaw_at(s.origin, spot), p.yaw);
         w.forward = facing(w.yaw, p.yaw) * std::clamp(d / p.set.look, kBrake, 1.f);
         because = "carried up, stepping to the middle";
@@ -1379,6 +1412,9 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
                 p.crush_slow_s = 0;
               }
               away = sides[order[p.crush_try % 4]];
+              // Held once: down on his knees and out, as a person does (bunk1's floor stalled on
+              // him in its pit, his head under it with less room than the pit's rim is high).
+              w.duck = p.crush_try > 0;
             }
           }
           w.yaw = p.yaw;

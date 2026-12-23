@@ -363,14 +363,35 @@ std::vector<uint8_t> named_doors(const ge::shooterbots::BotView& s,
   return out;
 }
 
+// Whether a plat rises into plate `bm` (each plat is drawn raised): the plate is the lid of the
+// plat's shaft (jail1's, slid away by the trigger on the way to the plat; taken as a floor, no
+// ride up the shaft was found and the half of the map above it stayed unseen).
+bool shaft_lid(const ge::shooter::MapSpec& spec, const std::vector<sb::EntityBlock>& blocks,
+               const ModelBox& bm) {
+  for (const sb::EntityBlock& p : blocks) {
+    const char* cn = sb::block_value(p, "classname");
+    const char* model = sb::block_value(p, "model");
+    if (!cn || !model || model[0] != '*' || std::strcmp(cn, "func_plat") != 0) continue;
+    const int m = std::atoi(model + 1);
+    if (m <= 0 || static_cast<size_t>(m) >= model_count(spec)) continue;
+    const ModelBox pb = model_box(spec, m);
+    if (pb.maxs.x > bm.mins.x && pb.mins.x < bm.maxs.x && pb.maxs.y > bm.mins.y &&
+        pb.mins.y < bm.maxs.y && pb.maxs.z > bm.mins.z && pb.mins.z < bm.mins.z)
+      return true;
+  }
+  return false;
+}
+
 // A FLOOR DOOR: a plate resting shut that only a button (or a shot) moves: a floor to the nav at
-// rest, its nodes shut while it is away (dm2's big room and its entries, slid out by t1).
-bool floor_door(const sb::EntityBlock& b, const ModelBox& bm, const std::vector<uint8_t>& named,
+// rest, its nodes shut while it is away (dm2's big room and its entries, slid out by t1). Not a
+// plat's lid (`shaft_lid`).
+bool floor_door(const ge::shooter::MapSpec& spec, const std::vector<sb::EntityBlock>& blocks,
+                const sb::EntityBlock& b, const ModelBox& bm, const std::vector<uint8_t>& named,
                 int e) {
   const char* cn = sb::block_value(b, "classname");
   return cn && std::strcmp(cn, "func_door") == 0 && !start_open(b) && plate(bm) && e >= 0 &&
          static_cast<size_t>(e) < named.size() && named[static_cast<size_t>(e)] &&
-         !sink_lift(b, bm);
+         !sink_lift(b, bm) && !shaft_lid(spec, blocks, bm);
 }
 
 // A TRAP DOOR: floor door `door` (its block) whose name a touch trigger lying on its top fires
@@ -561,7 +582,7 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
       bridges.push_back(br);
       continue;
     }
-    if (!sinks && !floor_door(b, bm, named, e)) continue;
+    if (!sinks && !floor_door(spec, blocks, b, bm, named, e)) continue;
     if (!sinks && sb::covers_stair(bm.mins, bm.maxs, world)) {
       covers.push_back(e);  // a door to the nav, not a floor
       continue;
@@ -746,12 +767,20 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
     const int ent = edict_of(s, model);
     const ModelBox bm = model_box(spec, m);
     if (door &&
-        (floor_door(b, bm, named, ent) ||
+        (floor_door(spec, blocks, b, bm, named, ent) ||
          (sinks_for_good(b, bm) && trap_door(spec, blocks, b).on_top)) &&
         std::find(covers.begin(), covers.end(), ent) == covers.end())
       continue;                                                            // too
     if (std::find(sunk.begin(), sunk.end(), ent) != sunk.end()) continue;  // a sunk step: too
     if (ent < 0) continue;
+    // Quake II measures a mover's box a unit past its brushes each way, so it goes two units
+    // further than its height less its lip. Short of that, bunk1's sinking lift stood 2 under where
+    // the nav had it down, which read as not down yet: he watched it wait for him and go up again.
+    // (Not on one of Quake's maps.)
+    const float skin = spec.brushes && spec.brushes->family != ge::brush::Family::v29 &&
+                               spec.brushes->family != ge::brush::Family::bsp2
+                           ? 2.f
+                           : 0.f;
     sb::NavMover mv;
     mv.ent = ent;
     const AbsBox ab = abs_box(s, spec, ent, model);
@@ -768,10 +797,8 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
       const char* lp = spec.brushes ? sb::block_value(b, "lip") : nullptr;
       const float lip = lp ? static_cast<float>(std::atof(lp)) : plat2 ? 0.f : 8.f;
       const float hv = h ? static_cast<float>(std::atof(h)) : 0.f;
-      const float rise = new_plat ? new_rise
-                         : plat2  ? (h ? hv : bm.maxs.z - bm.mins.z) - lip
-                         : h      ? hv
-                                  : (bm.maxs.z - bm.mins.z) - lip;
+      const float tall = bm.maxs.z - bm.mins.z + skin;
+      const float rise = new_plat ? new_rise : plat2 ? (h ? hv : tall) - lip : h ? hv : tall - lip;
       const float fallback = spec.brushes ? 200.f : 150.f;
       const float speed = sp ? static_cast<float>(std::atof(sp)) : fallback;
       if (spec.brushes) {
@@ -819,7 +846,7 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
       const char* lp = sb::block_value(b, "lip");
       const char* an = sb::block_value(b, "angle");
       const float lip = lp ? static_cast<float>(std::atof(lp)) : 8.f;
-      const float way = (bm.maxs.z - bm.mins.z) - lip;
+      const float way = bm.maxs.z - bm.mins.z + skin - lip;
       const float speed = sp ? static_cast<float>(std::atof(sp)) : 100.f;
       if (spec.brushes) {
         mv.tracer = tracer;

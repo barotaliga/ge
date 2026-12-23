@@ -29,6 +29,11 @@ constexpr int kTriggerWaits = 4;  // a trigger's flag: it waits to be made live 
 // Whether trigger block `b` waits to be made live (spawnflags kTriggerWaits).
 bool trigger_waits(const EntityBlock& b);
 
+// Whether only running clocks fire what is named `name`: timers that start on, one at least, and
+// nothing else. A door on one opens and shuts by itself all map long, so it is waited for, never
+// a gate something must open.
+bool way_on_clock(const std::vector<EntityBlock>& blocks, const char* name);
+
 // Step `st` (a trigger named `name` that waits) gated on its name and every name that fires it in
 // turn (a trigger the button fires: bunk1's t97 wakes t98's strip through a trigger_once), and on
 // the monsters of `s` whose death fires one (`WayStep::gate_dead`), left for good until

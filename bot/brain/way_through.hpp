@@ -173,6 +173,10 @@ struct WayThrough {
   std::vector<uint8_t>
       locked_turns;  // and whether each is a turning bridge (map_nav.hpp; 2: slid out)
   std::vector<float> locked_back;  // and how long each stands open before it shuts, s (0: stays)
+  // What he went through such a door for (`way_brief_step`): the step, or the place not yet seen
+  // (-1: none), kept to once he is through while the door stands open.
+  int brief = -1;
+  int32_t brief_look = -1;
   // The maps he has played (set before way_init): an exit to one is taken last, once nothing else
   // is left (base3's way on is back through base2, by another exit than the one he came in by).
   std::vector<std::string> been;

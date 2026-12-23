@@ -60,6 +60,9 @@ struct UnitOptions {
   uint32_t seed = 1;
   bool god = true;
   bool plan = false;  // keep his changes of plan
+  // Every member's line five times a second, added to the end of this file (empty: none): the map,
+  // the time, the member (0 is him), where he is and how he moves, his keys, and his pilot's why.
+  std::string frames;
   // The 100% run (way_through.hpp): every monster he can reach and every secret before the exit;
   // the last quarter of `map_seconds` is for the way out.
   bool complete = false;

@@ -29,7 +29,11 @@ constexpr float kCageFloor = 32;  // feet this near a mover's bottom stand on it
                                   // 16 thick, the client lags), units
 constexpr float kClearIn = 8;     // a player's middle this far inside a mover's box is in it, units
 constexpr float kRideRest = 12;   // a ridden mover this far off its rest is away, units
-constexpr float kBoardRest = 1;   // a plat this near its rest is down, units
+// A rider's run at the middle of what he rides goes on this long after the key is let go (the
+// hand's lateness and the ground's friction): pressed until he was there he ran off ware1's plat,
+// 56 by 64.
+constexpr float kRideCoast_s = 0.2f;
+constexpr float kBoardRest = 1;    // a plat this near its rest is down, units
 constexpr double kSilent_s = 0.3;  // and still this long is silent: stepped onto, s
 constexpr float kOffTop = 80;      // feet this far over a platform's top: past a hop off it, units
 constexpr float kRideLag = 24;   // a moving plat's top this near a rider's feet carries him, units
@@ -126,6 +130,13 @@ static bool on_world_floor(const PilotSense& s) {
   return tr.fraction < 1 && !tr.startsolid;
 }
 
+bool coasts_to(const PilotSense& s, Vec3f spot, float d) {
+  if (d < 1) return true;
+  const float on =
+      ((spot.x - s.origin.x) * s.velocity.x + (spot.y - s.origin.y) * s.velocity.y) / d;
+  return on * kRideCoast_s >= d;
+}
+
 bool floor_all_along(const PilotSense& s, Vec3f go) {
   constexpr float kEvery = 16;  // units
   const float far = across({}, go);
@@ -158,14 +169,22 @@ bool rises(const NavMover& m, Vec3f by, Vec3f& lo, Vec3f& hi) {
   return best < 1e30f;
 }
 
+// Whether a mover standing still `up` off its rest is at neither end of its travel: held there by
+// whoever is under it (bunk1's crusher floor hung on a partner in its pit, who took it for one at
+// rest, with the leader on top of it, to the end of the map).
+static bool hung(const NavMover& m, float up) {
+  return std::abs(up) > kRideRest && std::abs(up - m.travel.z) > kRideRest;
+}
+
 const NavMover* over_him(const Pilot& p, const PilotSense& s, float margin) {
   if (!p.set.under_plat) return nullptr;
   const float feet = s.origin.z + kPlayerMins.z;
   for (const NavMover& rm : p.g->movers) {
-    if (!ridden(rm) || moving_platform(rm) || silent(p, rm.ent)) continue;
+    if (!ridden(rm) || moving_platform(rm)) continue;
     const NavMover* nm = mover_of(s.movers, rm.ent);
     if (nm == nullptr) continue;
     const float up = nm->absmin.z - rm.absmin.z;
+    if (silent(p, rm.ent) && !hung(rm, up)) continue;
     if ((up <= kRideRest && up >= -kRideRest) || aboard(p, s, rm.ent)) continue;
     // Standing on its bottom (a car's floor inside its box: base2's lift down to bunk1, ridden
     // in, is no plat coming down on him). Not on the map's own floor at its bottom: a slab on legs

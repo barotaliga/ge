@@ -416,3 +416,57 @@ TEST(past_the_node_in_an_open_doorway_he_is_on_the_next_link) {
   d.s.origin = {44, 0, 24};
   CHECK(!pp::nearer_on(d.p, d.s));
 }
+
+// ware1's plat, 56 by 64: keys held until he stood at its middle, his run took him off it.
+TEST(a_riders_run_at_the_middle_carries_him_there_with_the_keys_let_go) {
+  sb::PilotSense s;
+  s.origin = {0, 0, 24};
+  s.velocity = {200, 0, 0};
+  CHECK(pp::coasts_to(s, {30, 0, 24}, 30));
+  CHECK(!pp::coasts_to(s, {60, 0, 24}, 60));   // too far to coast
+  CHECK(!pp::coasts_to(s, {-30, 0, 24}, 30));  // running away from it
+  s.velocity = {};
+  CHECK(!pp::coasts_to(s, {30, 0, 24}, 30));
+  CHECK(pp::coasts_to(s, {0, 0, 24}, 0));
+}
+
+// jail1's flooded corridor: out of the water onto the floor beside the node, he is past it; turned
+// back for its point he ran into the water again.
+TEST(a_floor_hung_half_way_on_the_one_under_it_is_over_him_and_one_at_rest_is_not) {
+  // bunk1's crusher floor over the pit it fills: raised at rest, 120 down. Come down on a partner
+  // in the pit it stops on him; standing still there it is no lift at rest, and he gets out.
+  static const ge::shooter::BrushModel kModel{};
+  sb::NavMover rest;
+  rest.ent = 9;
+  rest.model = &kModel;
+  rest.absmin = {264, -1016, -128};
+  rest.absmax = {376, -904, 0};
+  rest.travel = {0, 0, -120};
+  sb::NavGraph g;
+  g.movers = {rest};
+  sb::Pilot p;
+  p.g = &g;
+  p.set.under_plat = true;
+  sb::PilotSense s;
+  s.origin = {368, -1008, -112};
+  s.onground = true;
+  sb::NavMover now = rest;
+  s.movers = {&now, 1};
+  CHECK(pp::over_him(p, s, 0) == nullptr);  // raised: nothing on its way
+  now.absmin.z -= 60;
+  now.absmax.z -= 60;
+  CHECK(pp::over_him(p, s, 0) == g.movers.data());  // held on him, never seen to move since
+}
+
+TEST(climbed_out_of_the_water_beside_the_node_he_is_past_it) {
+  Doorway d;
+  d.g.links[0].mover = -1;
+  d.g.nodes[0].swim = true;
+  d.s.origin = {32, 26, 24};
+  CHECK(pp::passed(d.p, d.s, 0));
+  d.s.waterlevel = 1;  // still in it
+  CHECK(!pp::passed(d.p, d.s, 0));
+  d.s.waterlevel = 0;
+  d.g.nodes[0].swim = false;  // a walk along the floor goes to its point as ever
+  CHECK(!pp::passed(d.p, d.s, 0));
+}

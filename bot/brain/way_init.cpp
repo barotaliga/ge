@@ -577,6 +577,9 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       gates.push_back(e);
       continue;
     } else if (std::strcmp(cn, "func_door") == 0 && name && brush) {
+      // One on a clock is never shut to him (jail1's crushers across a corridor: taken for gates,
+      // the way past them came and went at every tick, and he turned back each time).
+      if (way_on_clock(blocks, name)) continue;
       const char* sf = sb::block_value(b, "spawnflags");
       if (std::strcmp(cn, "func_door") == 0 && sf && (std::atoi(sf) & 1) != 0) {
         // Starts open: a bridge still in is shut to him (its nodes are where it slides out to);

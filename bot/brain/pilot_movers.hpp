@@ -100,6 +100,8 @@ void board_the_nearer(Pilot& p, const PilotSense& s);
 // Whether the link a -> b's mover keeps the pilot at its start now.
 // Where moving platform `rest` (the nav's) stands now, `now` its box as the player sees it.
 Vec3f platform_at(const NavMover& rest, const NavMover& now);
+// Whether a rider's run at `spot`, `d` across from him, takes him there with the keys let go.
+bool coasts_to(const PilotSense& s, Vec3f spot, float d);
 // Whether there is floor under him, a step up or down at most, all along `go` from where he is.
 bool floor_all_along(const PilotSense& s, Vec3f go);
 // Whether a moving platform goes straight up or down between two stops (more than a step): if so,

@@ -848,6 +848,7 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
                                                   sh::kTraceNoMonsters, me);
           if (tr.fraction >= 1) f.lost_to = near[k];
         }
+        if (f.lost_to < 0 && pool && swim) f.lost_to = rise_to(f, s, me, self.origin);
         if (f.lost_to < 0 && nn > 0) f.lost_to = near[0];
         if (!pool) f.reach_at = -1;  // worked out again once back on
       }

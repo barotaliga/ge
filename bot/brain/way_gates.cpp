@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "bot/brain/buttons.hpp"
@@ -91,14 +92,17 @@ void way_wake_gates(WayThrough& w, const BotView& s) {
   }
 }
 
-// Whether a trigger's box lies on `self`'s side of the upright door `de`, or across it: one wholly
-// on the far side opens it for whoever is in there alone.
+// Whether a trigger's box reaches `self`'s side of the upright door `de`: he touches it stood
+// against the shut door. One wholly on the far side opens it for whoever is in there alone, and so
+// does one that begins inside the door's own box (ware1's behind its warehouse door: he stood
+// before the door on the near side for two minutes).
 static bool trigger_this_side(const WayStep& st, const sh::Edict& de, sh::Vec3f self) {
+  constexpr float kTouch = 1;  // boxes this near touch, units
   const bool thin_x = de.absmax.x - de.absmin.x < de.absmax.y - de.absmin.y;
   const float lo = thin_x ? de.absmin.x : de.absmin.y, hi = thin_x ? de.absmax.x : de.absmax.y;
   const float at = thin_x ? self.x : self.y;
-  if ((thin_x ? st.hi.x : st.hi.y) <= lo) return at < hi;
-  if ((thin_x ? st.lo.x : st.lo.y) >= hi) return at > lo;
+  if (at < lo) return (thin_x ? st.lo.x : st.lo.y) <= lo + kTouch;
+  if (at > hi) return (thin_x ? st.hi.x : st.hi.y) >= hi - kTouch;
   return true;
 }
 
@@ -249,7 +253,26 @@ int way_brief_step(WayThrough& w, const Fighter& f, const MapNav& nav, const Bot
   std::vector<int32_t> without = w.barred;
   for (size_t k = 0; k < w.locked.size() && k < w.locked_back.size(); k++)
     if (w.locked_back[k] > 0 && way_parts::locked_moved(w, s, k)) without.push_back(w.locked[k]);
+  const int was = std::exchange(w.brief, -1);
+  const int32_t was_look = std::exchange(w.brief_look, -1);
   if (without.size() == w.barred.size()) return -1;
+  // What he came through for, kept to: with one side's button and the other side's rooms each
+  // only past the doors (bunk1's two lifts, held open by the party), he turned back at every
+  // crossing for what the other side had, for minutes.
+  const auto open_step = [&](size_t k) {
+    const WayStep& st = w.steps[k];
+    return !st.done && !st.ever && t >= st.left_until && reach(st.node);
+  };
+  const auto unseen_place = [&](int32_t n) {
+    const auto i = static_cast<size_t>(n);
+    return !w.seen[i] && w.search.reached(n) && !no_place(i);
+  };
+  if (was >= 0 && static_cast<size_t>(was) < w.steps.size() && open_step(static_cast<size_t>(was)))
+    return w.brief = was;
+  if (was_look >= 0 && unseen_place(was_look)) {
+    look = w.brief_look = was_look;
+    return -1;
+  }
   ge::ai::Search kept;
   way_parts::reach_past(nav.graph, from, without, w.node_door, f.bot.pilot.pilot.set.jumper, kept,
                         &w);
@@ -257,24 +280,21 @@ int way_brief_step(WayThrough& w, const Fighter& f, const MapNav& nav, const Bot
   int best = -1;
   for (size_t k = 0; k < w.steps.size(); k++) {
     const WayStep& st = w.steps[k];
-    if (st.done || st.ever || t < st.left_until || !reach(st.node) || kept.reached(st.node))
-      continue;
+    if (!open_step(k) || kept.reached(st.node)) continue;
     if (best < 0 || w.search.cost(st.node) < w.search.cost(w.steps[static_cast<size_t>(best)].node))
       best = static_cast<int>(k);
   }
-  if (best >= 0) return best;
-  const auto unseen = [&](int32_t n) {
-    const auto i = static_cast<size_t>(n);
-    return !w.seen[i] && w.search.reached(n) && !kept.reached(n) && !no_place(i);
-  };
+  if (best >= 0) return w.brief = best;
+  const auto unseen = [&](int32_t n) { return unseen_place(n) && !kept.reached(n); };
   if (w.explore >= 0 && unseen(w.explore)) {  // the one he is on, kept to
-    look = w.explore;
+    look = w.brief_look = w.explore;
     return -1;
   }
   for (size_t i = 0; i < nav.graph.nodes.size(); i++) {
     const auto n = static_cast<int32_t>(i);
     if (unseen(n) && (look < 0 || w.search.cost(n) < w.search.cost(look))) look = n;
   }
+  w.brief_look = look;
   return -1;
 }
 
@@ -395,6 +415,22 @@ std::vector<uint8_t> way_shut_trap(const NavGraph& g, const std::vector<uint8_t>
   }
   for (size_t n = 0; n < nn; n++) out[n] = back[n] ? 0 : 1;
   return out;
+}
+
+bool way_on_clock(const std::vector<EntityBlock>& blocks, const char* name) {
+  if (name == nullptr) return false;
+  bool clock = false;
+  for (const EntityBlock& b : blocks) {
+    const char* target = block_value(b, "target");
+    if (target == nullptr || std::strcmp(target, name) != 0) continue;
+    const char* cn = block_value(b, "classname");
+    const char* sf = block_value(b, "spawnflags");
+    if (cn == nullptr || std::strcmp(cn, "func_timer") != 0 || sf == nullptr ||
+        (std::atoi(sf) & 1) == 0)
+      return false;
+    clock = true;
+  }
+  return clock;
 }
 
 bool way_prey_trapped(const std::vector<uint8_t>& trap, const std::vector<uint8_t>& held, int32_t n,
