@@ -169,7 +169,7 @@ sh::labs::LagRun play(int ping_ms, bool on, double seconds) {
 
 void run(gl::Lab& lab) {
   sh::labs::lag_report(lab, "QUAKE III ARENA", "The lightning gun", play,
-                       "Read games/shooters_edge/q3/server/q3_antilag.hpp and run "
+                       "read games/shooters_edge/q3/server/q3_antilag.hpp and run "
                        "tests/shooters_edge_q3_antilag_test.cpp; skill: shooter.");
 }
 

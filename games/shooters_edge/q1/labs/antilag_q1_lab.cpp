@@ -141,7 +141,7 @@ sh::labs::LagRun play(int ping_ms, bool on, double seconds) {
 
 void run(gl::Lab& lab) {
   sh::labs::lag_report(lab, "QUAKE", "The lightning gun", play,
-                       "Read lag_move in games/shooters_edge/q1/net/qw_server_read.cpp and run "
+                       "read lag_move in games/shooters_edge/q1/net/qw_server_read.cpp and run "
                        "tests/shooters_edge_qw_server_play_test.cpp; skill: shooter.");
 }
 

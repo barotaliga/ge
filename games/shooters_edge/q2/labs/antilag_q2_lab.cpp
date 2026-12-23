@@ -129,7 +129,7 @@ sh::labs::LagRun play(int ping_ms, bool on, double seconds) {
 
 void run(gl::Lab& lab) {
   sh::labs::lag_report(lab, "QUAKE II", "The railgun", play,
-                       "Read lag_place in games/shooters_edge/q2/net/q2_net_server_frames.cpp and "
+                       "read lag_place in games/shooters_edge/q2/net/q2_net_server_frames.cpp and "
                        "run tests/shooters_edge_q2_net_ours_test.cpp; skill: shooter.");
 }
 

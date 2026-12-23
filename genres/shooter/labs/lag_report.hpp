@@ -108,7 +108,7 @@ inline void lag_report(lab::Lab& lab, const std::string& game, const std::string
       if (!r.error.empty() || r.shots == 0) {
         lab.fail("the course at " + std::to_string(ping) +
                      " ms was not played: " + (r.error.empty() ? "no shot was fired" : r.error),
-                 next);
+                 "next: " + next);
         return;
       }
       const double share = static_cast<double>(r.hits) / r.shots;
@@ -122,12 +122,12 @@ inline void lag_report(lab::Lab& lab, const std::string& game, const std::string
       if (on && share < kMostHit)
         lab.fail("with lag compensation on, only " + to_fixed(share * 100, 0) +
                      "% of the shots hit at " + std::to_string(ping) + " ms",
-                 next);
+                 "next: " + next);
       if (!on && ping >= kLagLongPing && share > kMostMiss)
         lab.fail("with lag compensation off, " + to_fixed(share * 100, 0) +
                      "% of the shots still hit at " + std::to_string(ping) +
                      " ms: the course tells the two apart no longer",
-                 next);
+                 "next: " + next);
     }
   lab.table(std::move(t));
   const lab::Chart drawn = lab::line_chart(c);
