@@ -286,10 +286,23 @@ void create_sky(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
   }
   sky.g_shafts[1] = out("sky.shafts.out", sky.out_3d, 1, sky.shafts_view, nullptr);
   zone.begin(kShafts);
-  sky.p_shafts =
-      add_table(device, pipelines, gpu::create_shader(device, wgsl::sky_shafts, "sky_shafts"),
-                make_pipeline_layout(device, "sky.shafts", {sky.shafts_in, sky.out_3d}),
-                "shafts_main", "sky.shafts");
+  {
+    const wgpu::ShaderModule shafts = gpu::create_shader(device, wgsl::sky_shafts, "sky_shafts");
+    wgpu::ConstantEntry slices{};
+    slices.key = "kSlices";
+    wgpu::ComputePipelineDescriptor desc{};
+    desc.layout = make_pipeline_layout(device, "sky.shafts", {sky.shafts_in, sky.out_3d});
+    desc.compute.module = shafts;
+    desc.compute.entryPoint = "shafts_main";
+    desc.compute.constantCount = 1;
+    desc.compute.constants = &slices;
+    slices.value = kShaftD;
+    desc.label = "sky.shafts";
+    sky.p_shafts[0] = pipelines.add_compute(device, desc);
+    slices.value = kShaftNearD;
+    desc.label = "sky.shafts.near";
+    sky.p_shafts[1] = pipelines.add_compute(device, desc);
+  }
   zone.begin(kGroups);
   sky.g_light[0] = in("sky.light.in", sky.sky_view_view, sky.transmittance_view);
   sky.g_light[1] = out("sky.light.out", sky.out_buffer, 2, nullptr, sky.light);
@@ -447,6 +460,7 @@ void prepare_sky(Sky& sky, const FrameView& view) {
     sky.aerial_age = 0;
   }
   sky.build_shafts = shafts_lit(view);
+  sky.near_shafts = view.air_reach_m > 0 && view.air_reach_m <= kShaftNearM;
   sky.draw_flights =
       sky.flights && view.weather.cover < 1 ? write_flights(sky.queue, sky.flights, view) : 0;
   // None under a whole deck, nor by day but in a style's sky that shows them.
@@ -501,7 +515,7 @@ void encode_sky_tables(Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorde
   }
   if (sky.build_shafts) {
     open("sky.shafts");
-    run(sky.p_shafts, sky.g_shafts, groups(kShaftW, 8), groups(kShaftH, 8));
+    run(sky.p_shafts[sky.near_shafts], sky.g_shafts, groups(kShaftW, 8), groups(kShaftH, 8));
   }
   pass.End();
   sky.build_tables = false;

@@ -105,6 +105,16 @@ struct CloudKey {
 inline constexpr int kCloudKeys = 3;
 // How long a key takes to make, and to take over from the one before it, s of the view's clock.
 inline constexpr double kKeySeconds = 3.0;
+// THE SKY OUT OF VIEW. A game draws no cloud while no sky shows, so the clock may step seconds
+// between two calls. The keys that stand are carried over the gap while the newest is at most
+// kKeyLasts old, and the next one is made at the frame's own pace, as if a gap were a frame of
+// kFrameMost, s: a whole key at once is tens of milliseconds on a fast GPU, a hitch each time the
+// sky came back into view.
+inline constexpr double kKeyLasts = 60.0;
+inline constexpr double kFrameMost = 0.25;
+// `encode_clouds_ahead` makes a key once the newest is this old, s, over this many frames.
+inline constexpr double kKeyRenew = 30.0;
+inline constexpr uint32_t kAheadFrames = 96;
 // How near a layer (m over or under it) the eye is in it: marched straight, not from its dome.
 inline constexpr double kInsideMargin = 60;
 struct CloudKeys {
@@ -154,5 +164,11 @@ void bind_cloud_targets(gpu::Device& device, CloudPass& clouds, const FrameTarge
 void encode_clouds(CloudPass& clouds, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                    wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                    const wgpu::BindGroup& frame, const FrameView& view, const FrameUniforms& block);
+// The same for a frame that shows no cloud, in a level that has a sky: the shapes, and a key kept
+// at most kKeyRenew old, a slice of it a frame ("clouds.ahead", no pass when nothing is due), so
+// the frame the sky comes into view has its domes. Call one of the two a frame.
+void encode_clouds_ahead(CloudPass& clouds, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                         wgpu::CommandEncoder& encoder, const wgpu::BindGroup& frame,
+                         const FrameView& view, const FrameUniforms& block);
 
 }  // namespace ge::render

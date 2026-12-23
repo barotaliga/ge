@@ -1771,7 +1771,9 @@ own pace:
   what the ray's cloud does with light: its share of the key light, its share of the sky's light,
   what it lets through, and how far off it lies (RGBA16F). A new key is due every three seconds of
   the view's clock and is marched a slice of rows a frame, so no frame pays for a whole sky; a cut
-  marches it all.
+  marches it all. A sky that comes back into view keeps the key it had, up to a minute old, and
+  fades to the next; `encode_clouds_ahead`, called in the frames that show none, makes the first
+  one and renews it a slice a frame, so its coming is no hitch.
 - THE COLUMNS FIRST. A key's march would read the columns' noise several times a step, so the
   layer's column, its thickness and its anvil are first written to a map round the eye
   (`cloud_map.wgsl`: 512 texels a side, 280 km across, fine under the eye and coarse far off);
