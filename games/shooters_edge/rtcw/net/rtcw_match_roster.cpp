@@ -21,6 +21,7 @@
 #include "gen3/oob.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
+#include "shooters_edge/rtcw/server/rtcw_bot_map.hpp"
 
 namespace shooters_edge::net {
 
@@ -105,7 +106,7 @@ std::string name_wanted(const RtcwMpServe& serve, std::string_view side) {
 std::unique_ptr<RtcwBotMapBuild> bot_map_for(const RtcwRoster& roster) {
   using Read = std::map<std::string, std::string>;
   Read held;
-  for (const char* ext : {".bsp", ".aas"}) {
+  for (const char* ext : {".bsp", ".aas", ".script", "_cp.script"}) {
     std::string path = "maps/";
     path.append(roster.map).append(ext);
     std::vector<uint8_t> store;
@@ -122,12 +123,10 @@ std::unique_ptr<RtcwBotMapBuild> bot_map_for(const RtcwRoster& roster) {
           bytes = it->second;
           return true;
         };
-        g3::BotSettings settings = g3::bot_settings();
-        settings.body = &sv::kRtcwBotBody;
         out.aas = std::make_unique<g3::Aas>();
         std::string why;
-        if (g3::botmap_for(map, g3::botmap_files(read, keep), settings, {}, *out.aas, out.said, why,
-                           watch.get()) == g3::BotMapFrom::none) {
+        if (sv::rtcw_bot_map_for(map, read, keep, *out.aas, out.said, why, watch.get()) ==
+            g3::BotMapFrom::none) {
           out.aas.reset();
           out.said.push_back("The bots stay where they are on " + map + ": " + why + ".");
         }
