@@ -8,16 +8,9 @@
 //                                      and which known set their files are (known_sets.hpp)
 //   manifest <path>                    the packs' files as a known set's rows, sorted by path
 //   run <path> [--cache=<dir>] [--only=<stage,...>] [--force] [--scale=<n>] [--limit=<n>]
-//       [--maps=<a,b>] [--upscaler=network|kernel|blueprint] [--weights=<file>]
-//       [--device=auto|gpu|cpu]
-//                                      verify, then run the stages into the cache
-//
-// The textures (and the models' skins) are upscaled by the trained network (upscaler.hpp) at 4×:
-// its weights are fetched once with curl into the cache's `weights/` folder and checked against
-// their published SHA-256, or read from --weights. --upscaler=kernel, or another --scale, uses
-// the edge-following kernel instead and fetches nothing. The network runs on the GPU
-// (app/upscaler_gpu.hpp) when the build has one and the adapter is not a software one, else on
-// the CPU; --device picks.
+//       [--maps=<a,b>]
+//                                      verify, then run the stages into the cache; --scale: how
+//                                      many times larger the pictures are drawn (1, 2, 4 or 8)
 //   setup <path|https-url> --basedir=<dir> [--cache=<dir>]
 //                                      a game folder laid out for --game in one step: the source
 //                                      verified (a URL fetched once with curl into the cache's
@@ -40,18 +33,13 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
-#include <memory>
 #include <string>
 #include <vector>
 
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classicenhance/pipeline.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
-#include "shooters_edge/classicenhance/upscaler.hpp"
 #include "vfs/pak.hpp"
-#ifdef GE_CLASSICENHANCE_GPU
-#include "shooters_edge/classicenhance/app/upscaler_gpu.hpp"
-#endif
 
 namespace fs = std::filesystem;
 using namespace ge::classicenhance;
@@ -66,19 +54,13 @@ constexpr const char* kHelp =
     "pak0.pak or pak0.pk3, with any later packs) and say which game (its profile) and release "
     "each is, and which known set their files are\n"
     "  manifest <path>   the packs' files as a known set's rows (\"rows\"), sorted by path\n"
-    "  run <path> [--cache=<dir>] [--only=pack,textures,redrawn,lightmaps,sounds,models,pictures] "
-    "[--force] "
-    "[--scale=<1..8>] [--limit=<n>] [--maps=<a,b>] [--upscaler=network|kernel|blueprint] "
-    "[--weights=<file>] [--device=auto|gpu|cpu]\n"
+    "  run <path> [--cache=<dir>] [--only=pack,textures,lightmaps,sounds,models,pictures] "
+    "[--force] [--scale=<1|2|4|8>] [--limit=<n>] [--maps=<a,b>]\n"
     "  setup <path|https-url> --basedir=<dir> [--cache=<dir>]   the source verified (a URL "
     "fetched once into the cache's downloads/ folder, refused unless a known release) and its "
     "packs written unchanged into the game's base folder under <dir>, ready for --game\n"
     "  status [--cache=<dir>]\n"
-    "The cache defaults to GE_CLASSIC_CACHE, else the platform's per-user cache folder.\n"
-    "The textures are upscaled by a trained network at 4x; its weights (CC0) are fetched once "
-    "into the cache's weights/ folder. --upscaler=kernel needs no download.\n"
-    "--upscaler=blueprint also draws the walls and floors anew from their shapes, kept beside the\n"
-    "network's; in the game, r_upscaler 2 shows them and r_upscaler 1 the network's.\n";
+    "The cache defaults to GE_CLASSIC_CACHE, else the platform's per-user cache folder.\n";
 
 std::string esc(const std::string& s) {
   std::string out = "\"";
@@ -135,7 +117,7 @@ std::string source_json(const Source& s) {
 
 struct Flags {
   std::vector<std::string> words;
-  std::string cache, only, upscaler = "network", weights, device = "auto", basedir;
+  std::string cache, only, basedir;
   bool force = false;
   int scale = 4;
   uint32_t limit = 0;
@@ -152,28 +134,15 @@ bool parse(int argc, char** argv, Flags* f, std::string* error) {
       return true;
     };
     std::string v;
-    if (value("cache", &f->cache) || value("only", &f->only) || value("weights", &f->weights) ||
-        value("basedir", &f->basedir)) {
+    if (value("cache", &f->cache) || value("only", &f->only) || value("basedir", &f->basedir)) {
       continue;
     }
     if (a == "--force") {
       f->force = true;
     } else if (value("scale", &v)) {
       f->scale = std::atoi(v.c_str());
-      if (f->scale < 1 || f->scale > 8) {
-        *error = "--scale takes 1 to 8";
-        return false;
-      }
-    } else if (value("device", &f->device)) {
-      if (f->device != "auto" && f->device != "gpu" && f->device != "cpu") {
-        *error = "--device takes auto (the GPU unless it is a software one), gpu or cpu";
-        return false;
-      }
-    } else if (value("upscaler", &f->upscaler)) {
-      if (ge::classic::find_upscaler(f->upscaler) == nullptr) {
-        *error =
-            "--upscaler takes network (the trained network), kernel (no download) or blueprint "
-            "(the network, and the walls drawn anew beside it)";
+      if (!drawable_scale(f->scale)) {
+        *error = "--scale takes 1, 2, 4 or 8";
         return false;
       }
     } else if (value("limit", &v)) {
@@ -288,42 +257,6 @@ int setup(const Flags& f) {
   return 0;
 }
 
-// The trained upscaler's weights: --weights, else the cache's copy, fetched when missing.
-bool network(const Flags& f, Upscaler* out, std::string* note, std::string* error) {
-  fs::path file = f.weights;
-  if (file.empty()) {
-    const fs::path root = f.cache.empty() ? ge::classic::default_cache_root() : fs::path(f.cache);
-    file = cached_weights(root);
-    std::error_code ec;
-    if (!fs::exists(file, ec)) {
-      fs::create_directories(file.parent_path(), ec);
-      const fs::path part = file.string() + ".part";
-      const std::string cmd = "curl -fsSL --retry 2 -o \"" + part.string() + "\" \"" +
-                              std::string(kUpscalerWeights.url) + "\"";
-      if (std::system(cmd.c_str()) != 0) {
-        fs::remove(part, ec);
-        *error = "could not fetch the upscaler's weights from " +
-                 std::string(kUpscalerWeights.url) +
-                 "; check the network and that curl is installed, give a copy with --weights, or "
-                 "run with --upscaler=kernel";
-        return false;
-      }
-      fs::rename(part, file, ec);
-    }
-  }
-  bool known = false;
-  if (!open_upscaler(file, *out, &known, *error)) return false;
-  if (f.weights.empty() && !known) {
-    std::error_code ec;
-    fs::remove(file, ec);
-    *error = "the fetched upscaler weights' SHA-256 is " + out->digest + ", not the published " +
-             std::string(kUpscalerWeights.sha256) + "; removed them, run again to fetch them again";
-    return false;
-  }
-  *note = file.string() + (known ? "" : " (not the published weights)");
-  return true;
-}
-
 }  // namespace
 
 static int run_main(int argc, char** argv) {
@@ -365,45 +298,13 @@ static int run_main(int argc, char** argv) {
     Stage s;
     if (!stage_named(f.only.substr(at, comma - at), &s)) {
       return fail("--only names an unknown stage '" + f.only.substr(at, comma - at) +
-                      "'; the stages are pack, textures, redrawn, lightmaps, sounds, "
+                      "'; the stages are pack, textures, lightmaps, sounds, "
                       "models, pictures",
                   2);
     }
     opts.only.push_back(s);
     at = comma + 1;
   }
-  Upscaler upscaler;
-  std::string weights;
-  const bool pictures =
-      opts.only.empty() ||
-      std::find(opts.only.begin(), opts.only.end(), Stage::textures) != opts.only.end() ||
-      std::find(opts.only.begin(), opts.only.end(), Stage::models) != opts.only.end() ||
-      std::find(opts.only.begin(), opts.only.end(), Stage::pictures) != opts.only.end();
-  opts.upscaler = ge::classic::find_upscaler(f.upscaler)->value;
-  if (f.upscaler != "kernel" && f.scale == 4 && pictures) {
-    if (!network(f, &upscaler, &weights, &error)) return fail(error);
-    opts.textures.network = &upscaler;
-  }
-#ifdef GE_CLASSICENHANCE_GPU
-  std::unique_ptr<ge::gpu::Device> gpu_device;
-  std::unique_ptr<GpuUpscaler> gpu;
-  if (opts.textures.network && f.device != "cpu") {
-    gpu_device = ge::gpu::create_device({.label = "classicenhance"});
-    if (gpu_device && (f.device == "gpu" || !gpu_device->report.software)) {
-      gpu = GpuUpscaler::create(*gpu_device, upscaler, error);
-      if (!gpu && f.device == "gpu") return fail(error);
-    }
-    if (!gpu && f.device == "gpu") {
-      return fail("--device=gpu but no GPU adapter could be made; run with --device=cpu");
-    }
-    if (gpu) {
-      opts.textures.device = gpu.get();
-      weights += " on " + ge::gpu::adapter_line(*gpu_device);
-    }
-  }
-#else
-  if (f.device == "gpu") return fail("--device=gpu but this build has no GPU (GE_GPU off)");
-#endif
   RunReport report;
   const bool ok = run_pipeline(src, f.cache, opts, &report, &error);
   std::string stages;
@@ -414,10 +315,9 @@ static int run_main(int argc, char** argv) {
               ",\"ran\":" + (r.ran ? "true" : "false") + ",\"files\":" + std::to_string(r.files) +
               ",\"seconds\":" + secs + ",\"note\":" + esc(r.note) + "}";
   }
-  std::printf("{\"ok\":%s,%s\"source\":%s,\"dir\":%s,\"upscaler\":%s,\"stages\":[%s]}\n",
-              ok ? "true" : "false", ok ? "" : ("\"error\":" + esc(error) + ",").c_str(),
-              source_json(src).c_str(), esc(report.dir.string()).c_str(),
-              opts.textures.network ? esc(weights).c_str() : "\"kernel\"", stages.c_str());
+  std::printf("{\"ok\":%s,%s\"source\":%s,\"dir\":%s,\"stages\":[%s]}\n", ok ? "true" : "false",
+              ok ? "" : ("\"error\":" + esc(error) + ",").c_str(), source_json(src).c_str(),
+              esc(report.dir.string()).c_str(), stages.c_str());
   return ok ? 0 : 1;
 }
 

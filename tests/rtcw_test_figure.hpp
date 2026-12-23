@@ -42,7 +42,8 @@ enum Clip : uint8_t {
 // Every figure's files are these, except that of `nobody`, which has none; `acrobat` rolls
 // too, and `beast<n>` fires with its swing `attack<n>`.
 inline bool read(void*, const std::string& path, std::string& text) {
-  if (path.find("nobody") != std::string::npos) return false;
+  if (path.find("nobody") != std::string::npos || path.find("wolfanim") == std::string::npos)
+    return false;
   const bool table = path.ends_with(".cfg");
   text = table ? R"(VERSION 2
 SKELETAL

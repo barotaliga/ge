@@ -147,3 +147,145 @@ TEST(he_faces_the_rungs_before_he_lets_himself_down) {
   CHECK(keys.yaw < 1 || keys.yaw > 359);  // the rungs lie toward +x, the edge toward -x
   CHECK(keys.ahead < 0);
 }
+
+TEST(a_short_hop_goes_over_a_gap_onto_a_higher_ledge) {
+  for (const float wide : {16.f, 24.f, 32.f, 44.f, 56.f})
+    for (const float edge : {0.f, 5.f, 11.f}) {
+      Hall h(tall());
+      h.room(-256, -64, -768, 384, 64, 256);
+      h.solid(-256, -64, -768, edge, 64, 0);
+      h.solid(edge + wide, -64, -768, 384, 64, 40);
+      h.build();
+      const sb::WayPlayed p =
+          plays(h, {-120, 0, 24}, {240, 0, 64},
+                "a gap " + std::to_string(wide) + " wide at " + std::to_string(edge));
+      CHECK(p.hurt == 0);
+    }
+}
+
+TEST(a_ladder_is_left_onto_a_floor_whose_edge_lies_further_on) {
+  for (const float back : {8.f, 30.f, 41.f, 48.f}) {  // the edge behind the rungs' face
+    Hall h(tall());
+    h.room(-256, -128, 0, 256, 128, 512);
+    h.ladder(60, -24, 0, 64, 24, 300);
+    h.solid(60 + back, -128, 0, 256, 128, 300);
+    h.build();
+    plays(h, {-128, 40, 24}, {200, -60, 324}, "an edge " + std::to_string(back) + " back");
+  }
+}
+
+TEST(off_a_ladder_whose_floor_is_no_landing_at_its_very_edge) {
+  Hall h(tall());
+  h.room(-256, -128, 0, 256, 128, 512);
+  h.ladder(60, -24, 0, 64, 24, 300);
+  h.solid(68, -128, 0, 256, 128, 300);
+  h.build();
+  // The first of the floor counts as too slick to come down on, as where its edge is worn round.
+  sb::WayLevel level = h.way.level();
+  static auto* const plain = level.sweep;
+  level.sweep = [](const void* ctx, sh::Vec3f from, sh::Vec3f to, sb::WayPose pose, bool open) {
+    sb::WayTouch t = plain(ctx, from, to, pose, open);
+    if (!t.free() && t.normal.z > 0.7f && t.at.z > 300 && t.at.x < 72) t.slick = true;
+    return t;
+  };
+  sb::WaySearch search(h.memory);
+  CHECK(search.find(level, {-128, 40, 24}, sb::way_to_spot({200, -60, 324})).found);
+}
+
+TEST(a_ladder_that_leans_back_is_climbed_along_its_face_and_gone_down) {
+  for (const float back : {0.05f, 0.176f, 0.36f})  // 87, 80 and 70 degrees steep
+    for (const float high : {142.f, 400.f}) {
+      Hall h(tall());
+      h.room(-256, -128, 0, 384, 128, high + 81);
+      h.leaning_ladder(60, -128, 0, 384, 128, high, back);
+      const float edge = 60 + back * high;
+      h.solid(edge + 42, -128, high + 56, 384, 128, high + 81);  // a duct he stoops in
+      h.build();
+      const std::string what = std::to_string(back) + " back, " + std::to_string(high) + " high";
+      plays(h, {-128, 40, 24}, {edge + 100, 0, high + 24}, "up " + what);
+      plays(h, {edge + 20, 0, high + 24}, {-128, 40, 24}, "down " + what, 4);
+    }
+}
+
+TEST(a_notch_whose_floor_is_a_strip_between_steep_sides_is_gone_through_on_the_strip) {
+  for (const float off : {-6.f, -4.f, -2.f, 2.f, 4.f, 6.f}) {  // its middle, off a column's
+    const float y = 6 + off;  // and there is 6 of play for him between the sides' feet
+    Hall h(tall());
+    h.room(-160, -160, 0, 240, 160, 192);
+    h.solid(0, -160, 0, 50, 160, 12);
+    h.bank(0, -160, 12, 50, y - 21 - 142, 192, y - 21);
+    h.bank(0, 160, 12, 50, y + 21 + 142, 192, y + 21);
+    h.build();
+    plays(h, {-120, 60, 24}, {200, 60, 24}, "a notch " + std::to_string(off) + " off");
+  }
+}
+
+TEST(wide_deep_water_with_the_goal_shut_off_is_felt_out_along_its_top_and_floor) {
+  Hall h(tall());
+  h.room(-1024, -1024, -1024, 1024, 1024, 128);
+  h.solid(-1024, -1024, -1024, -896, 1024, -700);  // a shelf on the floor
+  h.water(-1024, -1024, -1024, 1024, 1024, 0);
+  // Out of a side wall's middle a tunnel leads to a chamber; the box in the corner is shut.
+  h.solid(512, -1024, -1024, 1024, 1024, -560);
+  h.solid(512, -1024, -440, 1024, 1024, 128);
+  h.solid(512, -1024, -560, 1024, -64, -440);
+  h.solid(512, 64, -560, 1024, 1024, -440);
+  h.build();
+  sb::WaySearch search(h.memory);
+  const sb::Way in =
+      search.find(h.way.level(), {-800, 0, -14}, sb::way_to_spot({700, 0, -500}, 16, 40));
+  CHECK(in.found);
+  CHECK(!search.find(h.way.level(), {-800, 0, -14}, sb::way_to_spot({900, 900, 60})).found);
+  // A fifth of what every height of every column would be: what is left stands beside the walls.
+  CHECK_MSG(h.memory.known() < 80000, std::to_string(h.memory.known()) + " places");
+}
+
+TEST(a_leap_may_be_faster_than_his_run_and_he_stops_at_the_edge_before_its_run_up) {
+  // 180 across: more than he clears at his run.
+  for (const float leap : {0.f, 320.f}) {
+    Hall h(tall());
+    h.room(-384, -128, -768, 640, 128, 256);
+    h.solid(-384, -128, -768, 0, 128, 0);
+    h.solid(180, -128, -768, 640, 128, 0);
+    h.build();
+    h.way.body.run = 200;
+    h.way.body.leap = leap;
+    h.memory = sb::WayMemory(h.way.body);
+    if (leap == 0) {
+      sb::WaySearch search(h.memory);
+      CHECK(!search.find(h.way.level(), {-300, 0, 24}, sb::way_to_spot({500, 0, 24})).found);
+      continue;
+    }
+    const sb::WayPlayed p = plays(h, {-300, 0, 24}, {500, 0, 24}, "a leap at a sprint");
+    float lowest = 24;
+    for (const sh::Vec3f& at : p.trail) lowest = std::min(lowest, at.z);
+    CHECK_MSG(lowest > 0, "down to " + std::to_string(lowest));
+    CHECK(std::any_of(p.first.steps.begin(), p.first.steps.end(), [](const sb::WayPace& s) {
+      return s.gait == sb::WayGait::leap && s.speed > 200;
+    }));
+  }
+}
+
+TEST(a_place_flown_over_off_a_bump_is_behind_him) {
+  sb::Way way;
+  for (int i = 0; i < 4; i++) {
+    sb::WayPace s;
+    s.at = {static_cast<float>(i) * 16, 0, 24};
+    s.gait = i == 0 ? sb::WayGait::start : sb::WayGait::walk;
+    way.steps.push_back(s);
+  }
+  const sb::WayWalker body;
+  sb::WayFeet feet;
+  feet.set(way, body);
+  feet.step({{16, 0, 54}, {300, 0, 0}, false, false}, 0.013f);
+  CHECK(feet.next() == 2);
+  feet.set(way, body);
+  feet.step({{16, 0, 80}, {300, 0, 0}, false, false}, 0.013f);
+  CHECK(feet.next() == 1);  // that high he has only passed over it
+  // To and fro past a place he never gets hold of: lost in a few seconds.
+  feet.set(way, body);
+  int ticks = 0;
+  for (; ticks < 1000 && !feet.lost(); ticks++)
+    feet.step({{16, (ticks / 40) % 2 == 0 ? 30.f : -30.f, 24}, {}, true, false}, 0.013f);
+  CHECK(feet.lost() && ticks < 400);
+}

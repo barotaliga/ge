@@ -14,10 +14,13 @@
 //   left wanted too); the answer is `getserversResponse` and then, each after a `\`, six bytes a
 //   server: its IPv4 address and its port, high byte first. An end word closes a list; a master
 //   with many servers sends several answers.
+// - **The short info ask** (`ListedGame::asks_info`, off by default) is a second question to each
+//   server, the connectionless `getinfo`, for a game whose servers say in its short answer what
+//   the status leaves out. Its pairs join the status's own, which win where both say a word.
 //
 // ge:summary The engine's server list asked and answered for any game on the kit
 // ge:keywords server-list server-browser getstatus getservers master listed_query listedgame
-// ge:keywords game-mode gamename protocol
+// ge:keywords game-mode gamename protocol getinfo inforesponse second-question asks_info
 // ge:skill gen3 net
 // ge:test tests/gen3_server_list_test.cpp
 #pragma once
@@ -38,6 +41,7 @@ struct ListedGame {
   int protocol = 0;                             // the number its master files servers under
   std::span<const char* const> modes;           // the list's word for each `g_gametype`, from 0
   std::span<const std::string_view> own_names;  // `game` or `gamename` words that are no mod
+  bool asks_info = false;                       // the short info asked too (the header)
 };
 
 // The connectionless ask `words` into `out`; its size, or 0 when it does not fit.
@@ -45,10 +49,12 @@ size_t write_list_ask(std::string_view words, uint8_t* out, size_t cap);
 // A status answer read; false when it is none.
 bool read_listed_status(const ListedGame& game, const uint8_t* data, size_t size,
                         net::ServerInfo& out);
+// A short info answer's pairs, in the server's order; false when it is none.
+bool read_listed_info(const uint8_t* data, size_t size, net::ServerKeys& out);
 // A master's answer's servers added to `out`; false when it is none.
 bool read_master_list(const uint8_t* data, size_t size, std::vector<net::Address>& out);
 
-// The four together for `kGame`.
+// The four together for `kGame`, and the short info ask when it wants it.
 template <const ListedGame& kGame>
 net::ServerQuery listed_query() {
   net::ServerQuery q;
@@ -60,6 +66,10 @@ net::ServerQuery listed_query() {
     return write_list_ask("getservers " + std::to_string(kGame.protocol) + " empty full", out, cap);
   };
   q.read_master = read_master_list;
+  if (kGame.asks_info) {
+    q.more = [](uint8_t* out, size_t cap) { return write_list_ask("getinfo", out, cap); };
+    q.read_more = read_listed_info;
+  }
   return q;
 }
 

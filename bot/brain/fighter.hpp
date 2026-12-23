@@ -775,6 +775,11 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   int32_t crusher = 0;          // the one that stands in his way, backed off (mover_dodge.hpp)
   double crusher_until = -1e9;  // no longer than this,
   double crusher_again = -1e9;  // and no other before this
+  bool stepped_clear = false;   // this command's keys are out of a mover's way: nothing over them
+  double lane_way = 0;          // out of a mover's lane this way last (mover_dodge.hpp), degrees
+  double lane_next = 0;         // and this way
+  double lane_turn_at = -1e9;   // from here
+  double lane_until = -1e9;     // his way till then
   int leap_side = 0;            // the side he steps off its leap to: -1 left, 1 right
   // For the trace alone: the last piece of the command that changed the move's keys (forward,
   // side, jump): "bot" (the pilot and the aim's own), "item", "button", "dodge", "swim", "landing",

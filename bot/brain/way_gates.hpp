@@ -85,4 +85,10 @@ int way_brief_step(WayThrough& w, const Fighter& f, const MapNav& nav, const Bot
 // is no lit bridge (a force field instead).
 bool way_lit_bridge(WayThrough& w, const MapNav& nav, int e);
 
+// The toggled walls that started off and now stand up (`WayThrough::raised`): each joins the locked
+// doors, open while it is off, with the links through it shut while it stands, and the steps that
+// put it up take it for their door.
+void way_raised_walls(WayThrough& w, Fighter& f, const ge::shooterbots::NavGraph& g,
+                      const ge::shooterbots::BotView& s);
+
 }  // namespace ge::shooterbots

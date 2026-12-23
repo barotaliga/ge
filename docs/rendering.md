@@ -289,7 +289,7 @@ The order, with what each stage is for:
 7. **Water** (`render/water.hpp`, `docs/water.md` § Drawn): the opaque frame's colour and
    depth copied (`water.copy`), then every body drawn over it (`water`), reading the copies
    for what lies under it and what it mirrors, testing and writing the depth, so what follows
-   sits in front of or behind it; both rows run empty with no water in view (`box_in_view`, a body's box with room for its waves; a pool behind the eye costs nothing, and no scene copy). With the eye
+   sits in front of or behind it; both rows run empty with no water in view (`box_in_view`, a body's box with room for its waves; a pool behind the eye costs nothing, and no scene copy). A pool in the frustum behind a wall costs no copy either: the boxes round what reads it are drawn against the depth, and one visible pixel dispatches it (`render/scene_copy.hpp`; the lava's and the slime's `liquid.copy` the same). The same test turns on what is drawn over one box with no depth test, the air over a lava body and the light a pool throws on its room (`draw_shown`). With the eye
    under a body, `water.below` draws the surface seen from under it of every body the eye is
    under (Snell's window, the world above bent through it, total internal reflection past it;
    a flooded passage's far pool too, the depth test keeping the nearest) into targets of its own,
@@ -1000,14 +1000,6 @@ gives back sprites.
 Considered and not taken: reading the depth buffer at the lamp instead of drawing a line. It costs
 the CPU nothing, but it needs a readback (a frame or more late, so a lamp met round a corner glows
 late) and it sees the held weapon, smoke cards and glass as walls.
-
-**In the classic games** (`games/shooters_edge/client/lamp_glows.hpp`): behind `r_lamp_glows`, off by
-default at every `r_quality` and held off in classic mode. A game whose players should have it
-registers it (`add_lamp_glows_cvar`) and names its lamps in its profile (`GlowLamps`). Quake: torches, flames, globes and lit panels. Quake II: lit panels. Quake III Arena: flames,
-lit panels with a light entity in front, and the flares its maps' compiler set. A light with nothing
-to see at it never glows. A panel's glow sits on its glowing texels, found once a map: a lamp each,
-a row along a tube, in the lamp's own hue. The map's solids, its doors where they stand and the
-figures drawn hide one; glass does not. A teleporter's view has none.
 
 `tests/render_glows_test.cpp` holds the laws; the `gpu-glows` lab draws a night street with its
 lamps seen, behind a wall, behind a figure, faded as it walks past, through a scope and from a

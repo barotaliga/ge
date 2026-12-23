@@ -25,11 +25,11 @@ class Cvars;
 namespace shooters_edge::client {
 
 struct RtcwEffects {
-  int32_t cases_ms = -1;         // cg_brassTime
-  int32_t marks_ms = -1;         // cg_marktime
-  int32_t stains_s = 120;        // cg_bloodTime
-  int32_t shadows = 1;           // cg_shadows: 1 the soft one under a figure, 2 the cast ones
-  int32_t glows = 1;             // cg_coronas: 2 from however far
+  int32_t cases_ms = -1;   // cg_brassTime
+  int32_t marks_ms = -1;   // cg_marktime
+  int32_t stains_s = 120;  // cg_bloodTime
+  int32_t shadows = 1;  // cg_shadows: 1 the soft one under a figure, 2 the cast ones; 0: no ripples
+  int32_t glows = 1;    // cg_coronas: 2 from however far
   float glows_reach = 1536;      // cg_coronafardist
   bool particles = true;         // cg_wolfparticles
   float particles_reach = 1024;  // cg_particleDist

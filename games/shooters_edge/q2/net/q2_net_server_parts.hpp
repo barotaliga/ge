@@ -22,7 +22,9 @@ void note(Q2NetServer& s, std::string line);  // the server's log, while it has 
 void send_to(Q2NetServer& s, const gn::Address& to, const uint8_t* data, size_t size);
 void send_oob(Q2NetServer& s, const gn::Address& to, const std::string& text);
 void refuse(Q2NetServer& s, const gn::Address& to, const std::string& why);  // a print, counted
-int rate_of(const Q2NetServer& s, const std::string& info, const gn::Address& from);
+// The bytes a second `c` is sent: its `rate` held to the bounds, sv_download_maxrate in place of
+// sv_maxrate while a file goes down to it.
+int q2_rate_of(const Q2NetServer& s, const Q2NetClient& c);
 void reliable(Q2NetClient& c, const std::vector<uint8_t>& b);
 void stuff(Q2NetClient& c, const std::string& line);
 void rate_check(Q2NetServer& s, int slot);

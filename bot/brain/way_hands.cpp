@@ -213,26 +213,47 @@ namespace {
 // A body that blocks as a box (a monster, a barrel; not a player) alive against him: its box within
 // kWayAgainst of his.
 constexpr float kWayAgainst = 8;
-// The body's edict number, or -1: none.
+constexpr int kWaysOut = 16;         // the ways a wedge with neither side open is tried
+constexpr double kBodyHeld_s = 3;    // held up this long, its place is no way for a while, s
+constexpr double kBodyRound_s = 30;  // that while
+constexpr float kBodyMoved = 24;     // a body this far from there has made way, units
+constexpr float kBodyLinks = 200;    // links that start further from it do not reach it
+bool body_at(const ge::shooterbots::BotView& s, const sh::Edict& e, int k) {
+  const sh::Edict& o = s.sv.edicts[static_cast<size_t>(k)];
+  if (o.free || o.health <= 0 || (o.solid != sh::kSolidBbox && o.solid != sh::kSolidSlidebox))
+    return false;
+  const sh::Vec3f lo = o.origin + o.mins, hi = o.origin + o.maxs;
+  const sh::Vec3f mlo = e.origin + e.mins, mhi = e.origin + e.maxs;
+  return lo.x < mhi.x + kWayAgainst && hi.x > mlo.x - kWayAgainst && lo.y < mhi.y + kWayAgainst &&
+         hi.y > mlo.y - kWayAgainst && lo.z < mhi.z + kWayAgainst && hi.z > mlo.z - kWayAgainst;
+}
+// The body's edict number, a monster's before another's, or -1: none.
 int body_against(const ge::shooterbots::BotView& s, int me) {
   const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
+  int any = -1;
   for (int k = s.sv.set.maxclients + 1; k < s.sv.num_edicts; k++) {
-    const sh::Edict& o = s.sv.edicts[static_cast<size_t>(k)];
-    if (o.free || o.health <= 0 || (o.solid != sh::kSolidBbox && o.solid != sh::kSolidSlidebox))
-      continue;
-    const sh::Vec3f lo = o.origin + o.mins, hi = o.origin + o.maxs;
-    const sh::Vec3f mlo = e.origin + e.mins, mhi = e.origin + e.maxs;
-    if (lo.x < mhi.x + kWayAgainst && hi.x > mlo.x - kWayAgainst && lo.y < mhi.y + kWayAgainst &&
-        hi.y > mlo.y - kWayAgainst && lo.z < mhi.z + kWayAgainst && hi.z > mlo.z - kWayAgainst)
-      return k;
+    if (!body_at(s, e, k)) continue;
+    if ((s.sv.edicts[static_cast<size_t>(k)].flags & sh::kFlagMonster) != 0) return k;
+    if (any < 0) any = k;
   }
-  return -1;
+  return any;
+}
+
+// The bodies he is wedged by noted: the way goes round them for a while (`way_closed_floors`).
+void bodies_held(WayThrough& w, const ge::shooterbots::BotView& s, int me, double t) {
+  const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
+  for (int k = s.sv.set.maxclients + 1; k < s.sv.num_edicts; k++) {
+    if (!body_at(s, e, k)) continue;
+    const auto same = [&](const WayThrough::Body& b) { return b.ent == k; };
+    if (std::none_of(w.bodies.begin(), w.bodies.end(), same))
+      w.bodies.push_back({k, s.sv.edicts[static_cast<size_t>(k)].origin, t + kBodyRound_s});
+  }
 }
 
 }  // namespace
 
 void unwedge(Wedge& w, Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
-             sh::MoveCmd& cmd, bool held) {
+             sh::MoveCmd& cmd, bool held, WayThrough* way) {
   const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
   if (held || e.health <= 0 || dist(e.origin, w.still_at) > kWayStuck) {
     w.still_at = e.origin;
@@ -240,6 +261,7 @@ void unwedge(Wedge& w, Fighter& f, const ge::shooterbots::BotView& s, int me, do
     return;
   }
   if (t - w.still_since < kWayStuck_s || (cmd.forward == 0 && cmd.side == 0)) return;
+  if (way != nullptr && t - w.still_since >= kBodyHeld_s) bodies_held(*way, s, me, t);
   const int phase = static_cast<int>(t - w.still_since);  // a side a second
   // Never shoved over a drop or into a liquid: on boss1's walkway between two lava trenches the
   // shove and its jump threw him in, where there is no way out. The other side, else none.
@@ -249,6 +271,21 @@ void unwedge(Wedge& w, Fighter& f, const ge::shooterbots::BotView& s, int me, do
   if (side != 0) {
     w.shoves++;
     cmd.side = static_cast<int16_t>(side * 400);
+  } else {
+    // Neither side is open: whichever way is, each for a second (mintro, up against the bank under
+    // a rock in the shallows: he pressed at the bank for the rest of the map).
+    for (int k = 0; k < kWaysOut; k++) {
+      // By the map's own directions: out of a corner of slopes there may be one way only.
+      const float right = 360.0f / kWaysOut * static_cast<float>((phase + k) % kWaysOut);
+      if (!ge::shooterbots::dodge_clear(s.sv, e.origin, right, 1, me, e.waterlevel > 0)) continue;
+      const float turn = right - cmd.angles.y;
+      const double a = turn * (ge::core::kPi / 180.0);
+      cmd.side = static_cast<int16_t>(400 * ge::core::libm::cos(a));
+      cmd.forward = static_cast<int16_t>(400 * ge::core::libm::sin(a));
+      w.shoves++;
+      side = 1;
+      break;
+    }
   }
   // Held up by a body (a monster, a barrel), he steps round it but never jumps onto it: a jump
   // there left him standing on a pack of soldiers' heads in base1, as no person would.
@@ -317,6 +354,10 @@ bool way_edge(const MapNav& nav, const Fighter& f, const ge::shooterbots::BotVie
   const sb::Pilot& p = f.bot.pilot.pilot;
   for (size_t k = p.k; k < p.route.size() && k < p.k + 3; k++)
     if (trap(p.route[k])) return false;
+  // Nor the run at a jump the nav proved, while it heads down the jump's line, or off a mover's
+  // top, where there is no other way to run: turned back at the end of boss1's ferry, he rode it to
+  // and fro over the lava for the rest of the map, the ledge with the button a jump away.
+  if (sb::leaping_mode(p.mode) && (!p.off_jump || sb::route_on_mover(p))) return false;
   // The wish's heading under the view, and the floor a stride along it.
   const double yaw = cmd.angles.y * (ge::core::kPi / 180.0);
   const double c = ge::core::libm::cos(yaw), sn = ge::core::libm::sin(yaw);
@@ -520,6 +561,7 @@ bool way_closed_floors(WayThrough& w, const MapNav& nav, const ge::shooterbots::
   const sb::NavGraph& g = nav.graph;
   w.closed_shut.clear();
   w.closed_from.clear();
+  constexpr float kLeafSide = 14;
   constexpr float kStepOver = 18 + 1 - 24;  // a step above his feet, a door's box being 1 wider
   // Inside a leaf thicker than a person (e1m6's block pushed into the side room it empties), not
   // only across its middle.
@@ -527,7 +569,10 @@ bool way_closed_floors(WayThrough& w, const MapNav& nav, const ge::shooterbots::
     return at.x > lo.x && at.x < hi.x && at.y > lo.y && at.y < hi.y && at.z + 32 > lo.z &&
            at.z - 24 < hi.z;
   };
-  const auto shut_by = [&](WayThrough::Closer& c) {
+  // `side`: a person's half width, a few units let go. A leaf slid open lies over the edge of the
+  // floor beside its doorway: nowhere to stand, though no middle is in it (jail2's gate: he waited
+  // for it to move from the one place there it met, for the rest of the map).
+  const auto shut_by = [&](WayThrough::Closer& c, sh::Vec3f side) {
     const sh::Edict& d = s.sv.edicts[static_cast<size_t>(c.door)];
     if (dist(d.origin, c.spawn) < 1) return;
     // A raised pillar he stands on is a floor when it comes to rest, no wall (e2m6's stair: its
@@ -548,7 +593,7 @@ bool way_closed_floors(WayThrough& w, const MapNav& nav, const ge::shooterbots::
           if (!c.flat && d.absmax.z <= std::max(n.origin.z, to.z) + kStepOver) continue;
           if (c.flat ? !way_through_floor(n.origin, to, d.absmin, d.absmax)
                      : !way_parts::crosses(n.origin, to, d.absmin, d.absmax) &&
-                           !within(to, d.absmin, d.absmax))
+                           !within(to, d.absmin - side, d.absmax + side))
             continue;
           c.links.push_back(li);
           c.froms.push_back(static_cast<int32_t>(a));
@@ -558,8 +603,8 @@ bool way_closed_floors(WayThrough& w, const MapNav& nav, const ge::shooterbots::
     w.closed_shut.insert(w.closed_shut.end(), c.links.begin(), c.links.end());
     w.closed_from.insert(w.closed_from.end(), c.froms.begin(), c.froms.end());
   };
-  for (WayThrough::Closer& c : w.closers) shut_by(c);
-  for (WayThrough::Closer& c : w.leaves) shut_by(c);
+  for (WayThrough::Closer& c : w.closers) shut_by(c, {});
+  for (WayThrough::Closer& c : w.leaves) shut_by(c, {kLeafSide, kLeafSide, 0});
   // The walks over a pillar that has left its rest (map_nav.hpp `NavBridge::under`), and over a
   // floor door there or gone for good (`NavBridge::lost`, `NavBridge::gone`).
   for (const NavBridge& br : nav.bridges) {
@@ -577,6 +622,27 @@ bool way_closed_floors(WayThrough& w, const MapNav& nav, const ge::shooterbots::
   }
   way_rift_shut(w, nav, s);
   way_wall_links(g, s, w.closed_shut, w.closed_from);
+  // The walks through a body that held him up, while it stays put (`bodies_held`).
+  std::erase_if(w.bodies, [&](const WayThrough::Body& b) {
+    const sh::Edict& o = s.sv.edicts[static_cast<size_t>(b.ent)];
+    return s.sv.time > b.until || o.free || o.health <= 0 || dist(o.origin, b.at) > kBodyMoved;
+  });
+  for (const WayThrough::Body& b : w.bodies) {
+    const sh::Edict& o = s.sv.edicts[static_cast<size_t>(b.ent)];
+    const sh::Vec3f lo = o.origin + o.mins - sh::kPlayerMaxs;
+    const sh::Vec3f hi = o.origin + o.maxs - sh::kPlayerMins;
+    for (size_t a = 0; a < g.nodes.size(); a++) {
+      const sb::NavNode& n = g.nodes[a];
+      if (dist(n.origin, b.at) > kBodyLinks) continue;
+      for (int32_t li = n.first_link; li < n.first_link + n.links; li++) {
+        const sb::NavLink& l = g.links[static_cast<size_t>(li)];
+        const sh::Vec3f to = g.nodes[static_cast<size_t>(l.to)].origin;
+        if (l.kind != sb::NavKind::walk || !way_link_in_box(n.origin, to, lo, hi, true)) continue;
+        w.closed_shut.push_back(li);
+        w.closed_from.push_back(static_cast<int32_t>(a));
+      }
+    }
+  }
   const bool changed = w.closed_shut != w.closed_was;
   w.closed_was = w.closed_shut;
   return changed;
