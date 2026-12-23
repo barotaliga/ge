@@ -91,19 +91,28 @@ TEST(a_glow_keeps_its_own_part_far_away_and_swells_close_by) {
   CHECK(glow_share(law, 1, 0) == 0 && glow_share(law, 1, -4) == 0);
 }
 
-TEST(a_bodys_box_hides_what_the_line_to_it_crosses) {
-  const GlowBody b{{0, 0.9, 4.4}, {0.4, 0.9, 0.4}};
-  const double eye[3] = {0, 1.6, 0};
-  const double behind[3] = {0, 1.6, 9}, high[3] = {0, 8, 9}, before[3] = {0, 1.6, 3},
-               aside[3] = {5, 1.6, 9}, inside[3] = {0.1, 1, 4.2}, above[3] = {0, 1.9, 9};
-  CHECK(glow_body_hides(b, eye, behind) && glow_body_hides(b, behind, eye));
-  CHECK(glow_body_hides(b, eye, inside));
-  CHECK(!glow_body_hides(b, eye, high) && !glow_body_hides(b, eye, before));
-  CHECK(!glow_body_hides(b, eye, aside));
-  // A line along an edge's diagonal, past the corner but inside all three faces' spans.
-  const double from[3] = {-1, 1, 4.4}, past[3] = {0.2, 1, 5.8};
-  CHECK(!glow_body_hides(b, from, past));
-  CHECK(glow_body_hides(b, eye, above));  // 1.76 m high where it leaves the box
+TEST(a_line_meets_a_box_or_passes_it) {
+  // A crate 2 m wide, 1 m high and 4 m deep about (10, 5, 0), and lines past and through it.
+  const GlowBody crate{{10, 5, 0}, {1, 0.5, 2}};
+  struct Line {
+    double start[3], end[3];
+    bool meets;
+    const char* what;
+  };
+  const Line lines[] = {
+      {{8, 5, -3.5}, {9.5, 5, 3.5}, true, "slanting through a side"},
+      {{8, 5, 0}, {10, 5, 4.5}, false, "round a corner, within the span of every face"},
+      {{10, 4, 0}, {10, 9, 0}, true, "straight up through it"},
+      {{10, 5, 0}, {10.2, 5.1, 1}, true, "wholly inside"},
+      {{10, 5.6, -9}, {10, 5.6, 9}, false, "level, just over the lid"},
+      {{4, 5, 0}, {8.9, 5, 0}, false, "ending short of it"},
+      {{11, 0, 2}, {11, 9, 2}, true, "up along an edge"},
+      {{8.5, 5.2, 0}, {10.5, 7, 0}, false, "over the lid's edge, climbing"},
+  };
+  for (const Line& l : lines) {
+    CHECK_MSG(glow_body_hides(crate, l.start, l.end) == l.meets, l.what);
+    CHECK_MSG(glow_body_hides(crate, l.end, l.start) == l.meets, l.what);
+  }
 }
 
 TEST(a_fade_runs_straight_in_time_whatever_the_frames) {
@@ -263,6 +272,15 @@ TEST(a_body_hides_a_lamp_unless_the_lamp_says_not) {
   s.lamps.push_back(lamp_at(8, 0, 0, 10));
   s.lamps[1].past_bodies = true;
   CHECK(s.step(0.05) == 0.0f && strength_of(s.glows, 8) == 1.0f);
+}
+
+TEST(a_lamp_the_game_calls_hidden_fades_with_no_line_drawn) {
+  Stage s;
+  s.law.sudden = true;
+  CHECK(s.step(0.05) == 1.0f && s.wall.asked == 1);
+  s.lamps[0].hidden = true;
+  s.step(0.05);
+  CHECK(close(s.step(0.1), 0.75) && s.wall.asked == 1);
 }
 
 TEST(the_sprite_covers_the_laws_share_of_the_picture_at_any_view) {

@@ -14,10 +14,12 @@ per session). One map unit is 0.025 m, so the numbers are:
    teleport today); `reset_glows` on a new level; nothing handed in at the setting's value 0.
 3. `GlowSight::clear`: the line test it has (walls, doors and brush parts where they stand; not water, not
    what only bodies meet). `GlowSight::bodies`: the boxes it has for solid characters, as world metres.
-4. A second `Glows` for the searchlights' glare and the treasures, so they do not take the lamps' lines:
-   the same law with `reach_m` 38.4 always, `past_bodies` true; a searchlight has `beam` its direction,
-   `beam_rad` 0.6109 (35 degrees), and is brighter near: hand in its size already times
-   512 units / distance inside 512 units.
+4. A `Glows` each for the searchlights' glare and the treasures (each has a picture of its own, and
+   neither takes the lamps' lines): the same law with `reach_m` 38.4 always, `past_bodies` true.
+   A searchlight has `beam` its direction, `beam_rad` 0.6109 (35 degrees), and its size already times
+   512 units / distance inside 512 units. A treasure is placed at the middle of its model and stays on the
+   list while it is told of; `hidden` is the module's own answer (the eye does not rest on it, or its own
+   line to the place it stands at is stopped), and the set's `GlowSight` is left empty.
 5. Draw: the module's own picture as a frame in its sprites' atlas and `glow_sprites` into its list. If
    its classic look adds glows in the screen's own numbers and not in light, keep its own draw and take
    `KnownGlow::strength` and `share` from the set; hold the classic look to the original either way.

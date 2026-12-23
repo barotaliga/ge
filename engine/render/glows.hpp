@@ -55,6 +55,9 @@ struct Glow {
   float beam_rad = 0;
   float beam_whole_m = 0;
   bool past_bodies = false;  // bodies do not hide it, only the world
+  // The game's own word that it does not show this frame (a glow only for who looks at it, a line
+  // the game drew itself): no line is drawn and it fades like any hidden one.
+  bool hidden = false;
 };
 
 // A game's numbers.

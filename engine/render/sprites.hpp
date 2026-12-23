@@ -33,7 +33,8 @@
 //
 // ge:summary Sprites drawn: camera-facing and oriented pictures, cutout or blended, one atlas
 // ge:keywords render sprite sprites billboard quad facing parallel upright oriented atlas
-// ge:keywords on-top no-depth-test cutout alpha-test additive premultiplied glow fullbright frames animation
+// ge:keywords on-top no-depth-test hazed
+// ge:keywords cutout alpha-test additive premultiplied glow fullbright frames animation
 // ge:keywords create_sprites prepare_sprites encode_sprites sprite_basis pack_sprite_atlas
 // ge:skill render
 // ge:test tests/render_sprites_test.cpp

@@ -1,6 +1,6 @@
 // Lamp glows: which lamps the eye may see, whose turn a line is, the fades and the sprites.
 //
-// ge:summary Lamp glows' bookkeeping: the cone and reach, the turns, the line, the fade, the sprites
+// ge:summary Lamp glows' bookkeeping: cone and reach, turns, lines, fades, sprites
 // ge:keywords render glow lamp fade line-of-sight separating-axis budget round-robin
 // ge:keywords update_glows glow_sprites glow_body_hides glow_share
 // ge:skill render
@@ -161,7 +161,7 @@ void update_glows(Glows& glows, const GlowEye& eye, const GlowLaw& law, const Gl
     const double away = std::sqrt(dot(to, to)), depth = dot(to, lens.fwd);
     const double part = beam_part(k.lamp, to, away);
     k.share = glow_share(law, static_cast<float>(k.lamp.size * part), depth);
-    if (!k.held || away > law.reach_m || depth < least_cos * away || part <= 0) {
+    if (!k.held || k.lamp.hidden || away > law.reach_m || depth < least_cos * away || part <= 0) {
       answer(k, false);
     } else {
       glows.queue.push_back({k.asked, away, i});
