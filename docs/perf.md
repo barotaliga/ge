@@ -621,6 +621,20 @@ in them did work the picture never showed:
   light's shadow is now looked up first: where it is none, only a volume with a share of the sky's
   light still looks up.
 
+- **The bloom's reads.** The tent that brings a level up took nine bilinear reads a texel; the same
+  sum is four, two an axis, each pair of texels read between them by their weights. The 13 reads of a
+  level that is half its source are mostly its neighbours' as well: a workgroup of 8 x 8 texels reads
+  181 for all 64 (`bloom.wgsl`'s `first_halves`, `down_halves`), 2.8 a texel. Quake's demo1 is the
+  same to 97 dB.
+- **The cloud's shadow in the air, near only.** `sky.shafts` walked each of 128 x 72 rays 20 km out
+  in every frame, though most views of a walled level show no sky and nothing past a few hundred
+  metres. A game that knows so says how far its air is read (`FrameView::air_reach_m`): at 488 m or
+  less 5 of the 32 slices are walked, and the picture is the same bit for bit.
+- **The clouds' domes while no sky shows.** The first frame with sky in it baked the clouds' noise and
+  marched every dome whole, and so did each frame the sky came back in after 3 s. The key that
+  stands now serves for a minute and fades to the next one, marched a slice a frame;
+  `encode_clouds_ahead` makes the first in the frames before the sky comes.
+
 The same pictures: the post, explosion, muzzle, beam, bolt, particle, view-model and occlusion tests pass
 unchanged. The time is a hardware GPU's to show: `gpustats` on the Mac, before and after.
 
