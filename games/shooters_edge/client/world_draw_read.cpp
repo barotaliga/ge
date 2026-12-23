@@ -361,8 +361,9 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   // A 46 map's come by its materials, made for the look the world is read in; one another game
   // plays has no classic picture (that game's figures are the engine's own to draw).
   const bool foreign = !map.from_game.empty();
-  const ba::MaterialLook material_look =
+  ba::MaterialLook material_look =
       q3_material_look(picture.q3fx, look::lights_coloured(picture, ge::brush::Family::v46));
+  material_look.mist_as_shown = map_game.game != nullptr && map_game.game->mist_as_shown;
   r->materials = read_materials(files, map.name, map.file,
                                 look::look_of(picture) == look::Look::classic && !foreign,
                                 picture.q3fx.flame_pace, material_look, &map_game);

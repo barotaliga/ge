@@ -32,7 +32,8 @@ struct TextureSet {
 };
 
 // Every texture of `set` into <dir>/<folder>/<its safe name>/ (albedo, height, normal, roughness,
-// emissive, alpha: those it has) and <folder>/index.txt; `glowing` counts those with a glow. False
+// emissive, alpha: those it has; a second program's own below the folder it reads first) and
+// <folder>/index.txt; `glowing` counts those with a glow. False
 // with the reason in `*error`, what was made kept in the journal.
 bool enhance_set(const TextureSet& set, const RunOptions& o, Reports& rep, StageResult& r,
                  uint32_t* glowing, std::string* error);

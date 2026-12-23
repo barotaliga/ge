@@ -43,8 +43,8 @@ bool rgba_mean(const std::vector<uint8_t>& px, double mean[3], bool stored = fal
 // The mean of the cache's enhanced albedo of `name` in linear light; false when there is none.
 bool cached_mean(const std::filesystem::path& cache, std::string_view name, double mean[3]) {
   if (cache.empty() || name.empty()) return false;
-  const std::optional<lab::Picture> pic = lab::read_png(
-      (cache / "textures" / classic::safe_name(std::string(name)) / "albedo.png").string());
+  const std::optional<lab::Picture> pic =
+      lab::read_png((classic::texture_folder(cache, name) / "albedo.png").string());
   return pic && rgba_mean(pic->rgba, mean);
 }
 
