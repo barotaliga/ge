@@ -19,9 +19,9 @@
 #include "brush/trace.hpp"
 #include "check.hpp"
 #include "shooter/vec.hpp"
+#include "shooters_edge/client/drawn_sounds.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/q3/client/q3_effect_meshes.hpp"
-#include "shooters_edge/q3/client/q3_event_sounds.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
@@ -848,12 +848,13 @@ TEST(a_body_burst_apart_throws_pieces_that_fly_drip_and_are_gone) {
 
   // They bounce, lie still or fall off the floor's edge; none lasts past eight seconds, and
   // the last drip two more. About every other piece splats as it first strikes, once.
-  (void)sc::q3_take_effect_sounds();
+  (void)sc::drawn_sounds().take_once();
   for (int32_t ms = 6200; ms <= 9000; ms += 100) stage.frame(at_time(ms));
-  const std::vector<sc::Q3EffectSound> splats = sc::q3_take_effect_sounds();
+  const std::vector<sc::DemoSound> splats = sc::drawn_sounds().take_once();
   CHECK(!splats.empty() && splats.size() < size_t{10});
-  for (const sc::Q3EffectSound& splat : splats)
-    CHECK(std::string_view(splat.name).starts_with("player/gibimp") && near(splat.at.z, 0, 2.0f));
+  for (const sc::DemoSound& splat : splats)
+    CHECK(std::string_view(splat.name).starts_with("player/gibimp") &&
+          near(splat.origin.z, 0, 2.0f));
   for (const ba::PlacedMesh& mesh : stage.frame(at_time(13100)).meshes) {
     CHECK(mesh.vertices.size() == size_t{4});
   }

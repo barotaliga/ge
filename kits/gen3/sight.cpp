@@ -5,6 +5,8 @@
 #include "gen3/sight.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
 
 namespace ge::gen3 {
 namespace {
@@ -42,6 +44,17 @@ bool row_has(const gb::Map& map, int32_t from, int32_t cluster) {
   if (cluster < 0 || cluster >= map.clusters) return false;
   const uint8_t* row = map.pvs.data() + size_t(from) * map.row_bytes;
   return (row[cluster >> 3] >> (cluster & 7)) & 1;
+}
+
+// The cluster of the last leaf in the box that lies in one, of all `touched` leaves: a box may be
+// in more than are listed for its areas.
+int32_t last_cluster_of(const gb::Map& map, const float lo[3], const float hi[3],
+                        uint32_t touched) {
+  std::vector<uint32_t> all(touched);
+  gb::box_leaves(map, lo, hi, all.data(), touched);
+  for (size_t i = all.size(); i-- > 0;)
+    if (const int32_t cluster = map.leaves[all[i]].cluster; cluster >= 0) return cluster;
+  return 0;
 }
 
 }  // namespace
@@ -86,8 +99,13 @@ SightReach sight_reach(const Sight& sight, ge::shooter::Vec3f lo, ge::shooter::V
   }
   constexpr uint32_t kMost = 128;
   uint32_t leaves[kMost];
-  const float lo3[3] = {lo.x, lo.y, lo.z}, hi3[3] = {hi.x, hi.y, hi.z};
-  const uint32_t found = std::min(gb::box_leaves(*sight.map, lo3, hi3, leaves, kMost), kMost);
+  // A box whose far side only touches an axis's plane is behind it and not in front as well.
+  constexpr float kDown = -std::numeric_limits<float>::infinity();
+  const float lo3[3] = {lo.x, lo.y, lo.z};
+  const float hi3[3] = {std::nextafter(hi.x, kDown), std::nextafter(hi.y, kDown),
+                        std::nextafter(hi.z, kDown)};
+  const uint32_t touched = gb::box_leaves(*sight.map, lo3, hi3, leaves, kMost);
+  const uint32_t found = std::min(touched, kMost);
   if (found == 0) return reach;
   reach.anywhere = true;
   uint32_t kept_through = found;
@@ -105,7 +123,7 @@ SightReach sight_reach(const Sight& sight, ge::shooter::Vec3f lo, ge::shooter::V
       if (reach.clusters == kSightClusters) kept_through = i;
     }
   }
-  if (kept_through != found) reach.last_cluster = sight.map->leaves[leaves[found - 1]].cluster;
+  if (kept_through != found) reach.last_cluster = last_cluster_of(*sight.map, lo3, hi3, touched);
   return reach;
 }
 
@@ -127,11 +145,12 @@ bool sight_sees(const Sight& sight, const SightEye& eye, const SightReach& reach
   if (reach.clusters == 0 || eye.cluster < 0 || eye.cluster >= sight.map->clusters) return false;
   for (int i = 0; i < reach.clusters; i++)
     if (row_has(*sight.map, eye.cluster, reach.cluster[i])) return true;
-  // More clusters than were kept: the numbers from the last kept one up to the last leaf's.
-  if (reach.last_cluster > 0)
-    for (int32_t c = reach.cluster[reach.clusters - 1]; c < reach.last_cluster; c++)
-      if (row_has(*sight.map, eye.cluster, c)) return true;
-  return false;
+  // More clusters than were kept: sent, but for the one case the header names.
+  const int32_t last = reach.last_cluster;
+  if (last <= 0) return false;
+  for (int32_t c = reach.cluster[reach.clusters - 1]; c < last; c++)
+    if (row_has(*sight.map, eye.cluster, c)) return true;
+  return reach.cluster[reach.clusters - 1] > last || !row_has(*sight.map, eye.cluster, last);
 }
 
 int sight_show(const Sight& sight, const SightEye& eye, std::span<uint8_t> mask) {

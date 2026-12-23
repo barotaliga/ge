@@ -2,7 +2,7 @@
 // atlas in the shader's face order.
 //
 // ge:summary The sky box's six pictures resampled into one atlas, three faces wide and two high
-// ge:keywords sky-box skybox build_sky_box resample bilinear cube-map
+// ge:keywords sky-box skybox build_sky_box add_flat_sky resample bilinear nearest cube-map
 // ge:skill brush render
 // ge:test tests/brush_sky_box_test.cpp
 #include "brush/app/sky_box.hpp"
@@ -35,25 +35,33 @@ void read_bilinear(const assets::Image& p, double u, double v, uint8_t out[4]) {
   out[3] = 255;
 }
 
-}  // namespace
+// The picture's own texel at (u, v), none of its neighbours in it.
+void read_nearest(const assets::Image& p, double u, double v, uint8_t out[4]) {
+  const int x = std::clamp(static_cast<int>(u * p.width), 0, p.width - 1);
+  const int y = std::clamp(static_cast<int>(v * p.height), 0, p.height - 1);
+  const uint8_t* at = &p.rgba[(size_t(y) * size_t(p.width) + size_t(x)) * 4];
+  std::copy(at, at + 3, out);
+  out[3] = 255;
+}
 
-bool build_sky_box(const std::array<assets::Image, 6>& pictures, Scene* scene, std::string* why) {
-  scene->sky_box = {};
-  scene->sky_box_face = 0;
+using ReadPicture = void (*)(const assets::Image&, double, double, uint8_t[4]);
+
+bool whole(const std::array<assets::Image, 6>& pictures, std::string* why) {
   for (int i = 0; i < 6; ++i) {
     const assets::Image& p = pictures[size_t(i)];
-    if (p.width <= 0 || p.height <= 0 || p.rgba.size() < size_t(p.width) * size_t(p.height) * 4) {
-      if (why != nullptr) {
-        *why = std::string("the sky box's ") + kSkyBoxSuffixes[i] + " picture is empty";
-      }
-      return false;
-    }
+    if (p.width > 0 && p.height > 0 && p.rgba.size() >= size_t(p.width) * size_t(p.height) * 4)
+      continue;
+    if (why != nullptr)
+      *why = std::string("the sky box's ") + kSkyBoxSuffixes[i] + " picture is empty";
+    return false;
   }
-  const int n = std::min({pictures[0].width, pictures[0].height, kSkyBoxMaxFace});
-  Atlas atlas;
-  atlas.width = uint32_t(n) * 3;
-  atlas.height = uint32_t(n) * 2;
-  atlas.levels.emplace_back(size_t(atlas.width) * atlas.height * 4, uint8_t{0});
+  return true;
+}
+
+// The six faces of `n` texels, resampled from the pictures into the atlas's two rows from face row
+// `first` on.
+void lay_faces(const std::array<assets::Image, 6>& pictures, int n, uint32_t first,
+               ReadPicture read, Atlas& atlas) {
   Texels& texels = atlas.levels[0];
   for (int f = 0; f < 6; ++f) {
     const int* look = kSkyBoxLook[f];
@@ -69,7 +77,8 @@ bool build_sky_box(const std::array<assets::Image, 6>& pictures, Scene* scene, s
     }
     const SkyBoxPicture& q = kSkyBoxPictures[from];
     const assets::Image& p = pictures[size_t(from)];
-    const uint32_t ox = uint32_t(f % 3) * uint32_t(n), oy = uint32_t(f / 3) * uint32_t(n);
+    const uint32_t ox = uint32_t(f % 3) * uint32_t(n);
+    const uint32_t oy = (first + uint32_t(f / 3)) * uint32_t(n);
     for (int j = 0; j < n; ++j) {
       const double t = 1.0 - (j + 0.5) * 2.0 / n;
       for (int i = 0; i < n; ++i) {
@@ -79,12 +88,41 @@ bool build_sky_box(const std::array<assets::Image, 6>& pictures, Scene* scene, s
         // d meets the picture's plane at dot(d, look) = 1 already (the same axis).
         const double ps = dot(q.right, d), pt = dot(q.top, d);
         uint8_t* out = &texels[((size_t(oy) + size_t(j)) * atlas.width + ox + size_t(i)) * 4];
-        read_bilinear(p, ps * 0.5 + 0.5, 0.5 - pt * 0.5, out);
+        read(p, ps * 0.5 + 0.5, 0.5 - pt * 0.5, out);
       }
     }
   }
+}
+
+}  // namespace
+
+bool build_sky_box(const std::array<assets::Image, 6>& pictures, Scene* scene, std::string* why) {
+  scene->sky_box = {};
+  scene->sky_box_face = 0;
+  scene->sky_box_flat = false;
+  if (!whole(pictures, why)) return false;
+  const int n = std::min({pictures[0].width, pictures[0].height, kSkyBoxMaxFace});
+  Atlas atlas;
+  atlas.width = uint32_t(n) * 3;
+  atlas.height = uint32_t(n) * 2;
+  atlas.levels.emplace_back(size_t(atlas.width) * atlas.height * 4, uint8_t{0});
+  lay_faces(pictures, n, 0, read_bilinear, atlas);
   scene->sky_box = std::move(atlas);
   scene->sky_box_face = uint32_t(n);
+  return true;
+}
+
+bool add_flat_sky(const std::array<assets::Image, 6>& pictures, Scene* scene, std::string* why) {
+  if (scene->sky_box.levels.empty() || scene->sky_box_face == 0) {
+    if (why != nullptr) *why = "the scene has no sky box to add to; next: build_sky_box first";
+    return false;
+  }
+  if (!whole(pictures, why)) return false;
+  Atlas& atlas = scene->sky_box;
+  atlas.height = scene->sky_box_face * 4;
+  atlas.levels[0].resize(size_t(atlas.width) * atlas.height * 4);
+  lay_faces(pictures, int(scene->sky_box_face), 2, read_nearest, atlas);
+  scene->sky_box_flat = true;
   return true;
 }
 

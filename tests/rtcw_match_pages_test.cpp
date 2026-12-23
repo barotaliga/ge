@@ -45,6 +45,8 @@ constexpr const char* kFile = R"({
     itemDef { name window_objectivePic rect 0 200 60 20 visible 0 style 3 decoration }
     itemDef { name window_objectiveButton0 rect 200 0 9 9 visible 1 style 3 decoration }
     itemDef { name window_objectiveButton2 rect 210 0 9 9 visible 1 style 3 decoration }
+    itemDef { name said rect 5 300 419 104 visible 1 style 1 ownerdraw 259 textfont 1
+      textscale .25 forecolor 1 1 1 1 decoration }
     itemDef { name window_feeder_lieutweap type 6 rect 200 100 200 40 visible 0 style 1
       feeder 0x13 horizontalscroll elementwidth 50 elementheight 20 elementtype 1 } }
   menuDef { name "wm_quickmessage" visible 0 rect 0 0 640 480
@@ -114,6 +116,20 @@ TEST(a_side_and_a_class_picked_ask_the_server_once_the_page_is_put_away) {
   CHECK(m.asked == std::vector<std::string>({R"(limbomessage "Allied" "lieutenant" "Thompson")",
                                              "cmd team blue 3 4 0 0 1"}));
   CHECK(uint8_t(m.pages.pick.setup()) == (4 | 3 << 4 | 1 << 6));
+}
+
+TEST(what_waiting_players_say_stands_at_the_foot_of_its_place) {
+  Match m;
+  CHECK(m.pages.open_sides(hud::kRtcwWatchers));
+  const std::vector<hud::RtcwSaidLine> said = {{"Anna: first", 1}, {"Bo: second", 2}};
+  m.pages.tell(nullptr, said);
+  const auto row_of = [&](std::string_view text) {
+    for (const gn::MenuPiece& p : m.drawn())
+      if (p.text.text == text) return p.text.y;
+    return 0.0f;
+  };
+  CHECK(row_of("Bo: second") == 300 + 6 * 9);
+  CHECK(row_of("Anna: first") == 300 + 5 * 9);
 }
 
 TEST(the_game_is_seen_in_the_pages_own_place_while_it_is_up) {

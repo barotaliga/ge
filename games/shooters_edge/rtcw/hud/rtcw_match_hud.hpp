@@ -39,7 +39,7 @@ namespace shooters_edge::hud {
 struct RtcwMatchNow {
   const RtcwMatchTold* told = nullptr;  // with its texts
   std::span<const ge::classic::RtcwEntityState> entities;
-  // The key a word is bound to; "" when none is.
+  // The keys a word is bound to, as a line tells them (`rtcw_key_names`); "" when none is.
   std::function<std::string(std::string_view word)> key;
   int32_t looked_at = -1;    // the client last under the crosshair
   int32_t looked_since = 0;  // when he last was

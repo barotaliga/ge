@@ -180,6 +180,8 @@ the row when the file moves.
 | `games/shooters_edge/rtcw/hud/rtcw_hud_file.cpp` | `rtcw/RTCW-SP/src/cgame/cg_newDraw.c`, `cg_main.c` | CG_LoadHudMenu CG_OwnerDraw, the HUD's menu files |
 | `games/shooters_edge/rtcw/hud/rtcw_hud_items.cpp` | `rtcw/RTCW-SP/src/cgame/cg_newDraw.c` | the owner-drawn HUD items, their values and conditions |
 | `games/shooters_edge/rtcw/hud/rtcw_hud_screen.cpp` | `rtcw/RTCW-SP/src/cgame/cg_draw.c` | crosshair, reticles, centre and objective prints, screen flashes |
+| `games/shooters_edge/rtcw/hud/rtcw_key_names.cpp` | `rtcw/RTCW-MP/src/client/cl_keys.c` | keynames_d keynames_f keynames_s keynames_i: which name a key has |
+| `games/shooters_edge/rtcw/hud/rtcw_language.cpp` | `rtcw/RTCW-MP/src/client/cl_main.c`, `src/cgame/cg_servercmds.c` | CL_InitTranslation CL_TranslateString CG_LocalizeServerCommand |
 | `games/shooters_edge/rtcw/hud/rtcw_match_board.cpp` | `rtcw/RTCW-MP/src/cgame/cg_scoreboard.c` | WM_DrawObjectives WM_ScoreboardOverlay WM_DrawClientScore |
 | `games/shooters_edge/rtcw/hud/rtcw_match_deaths.cpp` | `rtcw/RTCW-MP/src/cgame/cg_event.c` | CG_Obituary |
 | `games/shooters_edge/rtcw/hud/rtcw_match_hud.cpp` | `rtcw/RTCW-MP/src/cgame/cg_draw.c` | compass, team overlay, vote, warmup, limbo message, timers, chat, notify |
