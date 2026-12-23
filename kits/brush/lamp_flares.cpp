@@ -7,7 +7,8 @@
 #include "brush/lamp_flares.hpp"
 
 #include <algorithm>
-#include <cmath>
+
+#include "core/math.hpp"
 
 namespace ge::brush {
 
@@ -18,7 +19,7 @@ constexpr float kClearance = 4;    // map units out of the shade
 constexpr float kNotClose = 0.5f;  // of the way to the eye at most, from right beside it
 
 float distance_of(const float a[3], const float b[3]) {
-  return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  return float(core::hypot3(double(a[0] - b[0]), double(a[1] - b[1]), double(a[2] - b[2])));
 }
 
 }  // namespace
@@ -53,7 +54,8 @@ std::vector<LampFlare> lamp_flares(std::span<const Flare> flares) {
     for (const size_t k : members)
       lamp.radius = std::max(lamp.radius, distance_of(flares[k].origin, lamp.flare.origin));
     const float* n = lamp.flare.normal;
-    if (std::hypot(n[0], n[1], n[2]) < kOneWay) std::fill_n(lamp.flare.normal, 3, 0.0f);
+    if (core::hypot3(double(n[0]), double(n[1]), double(n[2])) < double(kOneWay))
+      std::fill_n(lamp.flare.normal, 3, 0.0f);
   }
   return lamps;
 }
