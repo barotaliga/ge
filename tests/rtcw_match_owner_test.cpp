@@ -57,11 +57,10 @@ TEST(a_match_server_starts_with_its_own_patience_and_checks_no_packs) {
   CHECK(cn::rtcw_owner_frame_ms(o.owner) == 25);
 }
 
-TEST(flood_protection_leaves_the_words_that_cannot_wait_to_the_match) {
+TEST(flood_protection_is_the_owner_s_to_switch_off) {
   Owned o;
-  CHECK(!o.with().flood_protect && o.serve.paces_words);
-  o.with("sv_floodprotect", "0");
-  CHECK(!o.serve.paces_words);
+  CHECK(o.with().flood_protect);
+  CHECK(!o.with("sv_floodprotect", "0").flood_protect);
 }
 
 TEST(a_browser_is_told_what_its_lists_ask_for) {

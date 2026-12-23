@@ -63,8 +63,6 @@ void rtcw_owner_before(RtcwMatchOwner& owner, RtcwMpServe& serve, con::Cvars& cv
                        std::vector<std::string>& said) {
   g3::ServerConfig& end = serve.host.end.config;
   g3::server_settings_apply(owner.set, serve.paused, end);
-  // The end would hold every word; ours lets the ones that cannot wait through.
-  serve.paces_words = std::exchange(end.flood_protect, false);
   const auto& rules = serve.rules.set;
   const auto lives = cvars.find("g_maxlives");
   const auto holds = cvars.find("g_noTeamSwitching");

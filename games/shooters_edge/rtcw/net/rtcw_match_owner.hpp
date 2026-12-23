@@ -7,7 +7,7 @@
 // - One removed reads "player kicked", from the console and by a vote alike.
 // - The short answer to a browser says the program ("wolfmp"), which its own lists ask for, and
 //   what they filter on: friendly fire, limited lives, sides that hold.
-// - `sv_floodprotect` holds only the words that may wait (`RtcwServe::paces_words`).
+// - `sv_floodprotect` holds only the words that may wait (`ServerConfig::words`).
 //
 // ge:summary Return to Castle Wolfenstein's match server: its owner's settings, lines and masters
 // ge:keywords rtcw match server-settings sv_timeout sv_lanforcerate rcon masters heartbeat flatline

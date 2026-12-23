@@ -446,9 +446,17 @@ TEST(the_owner_answers_from_afar_and_a_browser_hears_the_program) {
   d.knock("\\name\\Ann\\rate\\25000\\snaps\\20");
   d.run(3);
   CHECK(d.people() == 1);
+  // Words that may wait are taken one at a time, and a side is picked however fast it comes.
+  g3::client_command(d.player, "say one");
+  g3::client_command(d.player, "say two");
+  g3::client_command(d.player, "team red 0 0 0 0 0");
+  d.run(1);
+  CHECK_MSG(d.heard.find("one") != std::string::npos, d.heard);
+  CHECK_MSG(d.heard.find("two") == std::string::npos, d.heard);
+  CHECK_MSG(d.heard.find("joined the Axis team") != std::string::npos, d.heard);
   d.ask("rcon tulip kick ann");
   CHECK(d.people() == 0);
-  CHECK_MSG(d.heard.find("player kicked") != std::string::npos, d.heard);
+  CHECK_MSG(d.heard.find("[lof]Ann^7 [lon]player kicked") != std::string::npos, d.heard);
 }
 
 TEST(the_warmup_over_the_match_is_fought_with_its_clock_told) {
