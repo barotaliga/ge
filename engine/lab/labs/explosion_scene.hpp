@@ -36,15 +36,20 @@
 #include "render/explosions.hpp"
 #include "render/frame.hpp"
 #include "render/gas_globe.hpp"
+#include "render/gather.hpp"
+#include "render/glob.hpp"
 #include "render/lights.hpp"
 #include "render/marks.hpp"
 #include "render/orb.hpp"
 #include "render/particles.hpp"
 #include "render/post.hpp"
 #include "render/sky.hpp"
+#include "render/splat.hpp"
 #include "render/strands.hpp"
 #include "render/strikes.hpp"
+#include "render/swipe.hpp"
 #include "render/terrain.hpp"
+#include "render/tether.hpp"
 
 namespace ge::lab::explosion_scene {
 
@@ -92,6 +97,14 @@ struct Scene {
   gr::Beams beams;  // the marks' burns
   gr::Orbs orbs;    // energy balls, and those in the air now
   std::vector<gr::Orb> balls;
+  gr::Globs globs;  // living projectiles, and those in the air now
+  std::vector<gr::Glob> thrown;
+  gr::Splats splats;    // where they landed
+  gr::Swipes swipes;    // swung edges
+  gr::Gathers gathers;  // wind-ups, and those going on now
+  std::vector<gr::Gather> charging;
+  gr::Tethers tethers;  // tongues and cables, and those out now
+  std::vector<gr::Tether> held;
   gr::Strands strands;   // trails, for the labs that lay any
   gr::Strikes strikes;   // rounds' hits, for the labs that add any
   gr::Casings casings;   // spent cases, likewise
@@ -153,6 +166,11 @@ inline bool make_scene(ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h, uin
   gr::create_globes(d, s.pipelines, s.globes, s.layout);
   gr::create_strands(d, s.pipelines, s.strands, s.layout);
   gr::create_orbs(d, s.pipelines, s.orbs, s.layout);
+  gr::create_globs(d, s.pipelines, s.globs, s.layout);
+  gr::create_splats(d, s.pipelines, s.splats, s.layout);
+  gr::create_swipes(d, s.pipelines, s.swipes, s.layout);
+  gr::create_gathers(d, s.pipelines, s.gathers, s.layout);
+  gr::create_tethers(d, s.pipelines, s.tethers, s.layout);
   gr::create_post(d, s.pipelines, s.post, s.layout, wgpu::TextureFormat::RGBA8Unorm);
   if (!s.pipelines.finish(d)) return false;
   ge::gpu::end_load(d);
@@ -165,10 +183,15 @@ inline bool make_scene(ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h, uin
   gr::bind_globe_targets(d, s.globes, s.targets);
   gr::bind_strand_targets(d, s.strands, s.targets);
   gr::bind_orb_targets(d, s.orbs, s.targets);
+  gr::bind_glob_targets(d, s.globs, s.targets);
+  gr::bind_splat_targets(d, s.splats, s.targets);
+  gr::bind_swipe_targets(d, s.swipes, s.targets);
+  gr::bind_gather_targets(d, s.gathers, s.targets);
+  gr::bind_tether_targets(d, s.tethers, s.targets);
   s.faces = yard_faces();
   s.receivers = ge::detail::bin_receivers(s.faces, 8);  // s is not moved: the pointer holds
   s.post_group = gr::post_group(d, s.post, s.targets.hdr_view);
-  s.rec.init(d, "gpu-explosion.timer", 16);
+  s.rec.init(d, "gpu-explosion.timer", 24);
   s.out = ge::gpu::create_target(d, "gpu-explosion.final", w, h);
   return true;
 }
@@ -233,6 +256,11 @@ inline Timed draw(ge::gpu::Device& d, Scene& s, gr::FrameView v,
   gr::prepare_globes(d, s.globes, v);
   gr::prepare_strands(d, s.strands, v);
   gr::prepare_orbs(d, s.orbs, s.balls, v);
+  gr::prepare_globs(d, s.globs, s.thrown, v);
+  gr::prepare_splats(d, s.splats, v);
+  gr::prepare_swipes(d, s.swipes, v);
+  gr::prepare_gathers(d, s.gathers, s.charging, v);
+  gr::prepare_tethers(d, s.tethers, s.held, v);
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
   gr::encode_sky_tables(s.sky, s.pipelines, s.rec, e);
   gr::encode_particles_sim(s.particles, s.pipelines, s.rec, e);
@@ -250,6 +278,34 @@ inline Timed draw(ge::gpu::Device& d, Scene& s, gr::FrameView v,
     gr::OverPass flying{s.rec, e, s.targets, "strikes.flying"};
     gr::draw_strike_flying(s.strikes, s.pipelines, flying, s.frame);
     flying.end();
+  }
+  if (gr::splats_live(s.splats)) {
+    gr::OverPass films{s.rec, e, s.targets, "splats.film"};
+    gr::draw_splat_films(s.splats, s.pipelines, films, s.frame);
+    films.end();
+    gr::OverPass flying{s.rec, e, s.targets, "splats.thrown"};
+    gr::draw_splat_thrown(s.splats, s.pipelines, flying, s.frame);
+    flying.end();
+  }
+  if (s.globs.count > 0) {
+    gr::OverPass flying{s.rec, e, s.targets, "globs"};
+    gr::draw_globs(s.globs, s.pipelines, flying, s.frame);
+    flying.end();
+  }
+  if (s.tethers.count > 0) {
+    gr::OverPass lines{s.rec, e, s.targets, "tethers"};
+    gr::draw_tethers(s.tethers, s.pipelines, lines, s.frame);
+    lines.end();
+  }
+  if (gr::swipes_live(s.swipes)) {
+    gr::OverPass air{s.rec, e, s.targets, "swipes"};
+    gr::draw_swipes(s.swipes, s.pipelines, air, s.frame);
+    air.end();
+  }
+  if (s.gathers.count > 0) {
+    gr::OverPass light{s.rec, e, s.targets, "gathers"};
+    gr::draw_gathers(s.gathers, s.pipelines, light, s.frame);
+    light.end();
   }
   if (gr::globes_live(s.globes)) {
     gr::OverPass gas{s.rec, e, s.targets, "globes"};

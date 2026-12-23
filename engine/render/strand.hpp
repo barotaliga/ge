@@ -47,7 +47,7 @@ struct StrandLook {
   uint32_t bubbles = 2;       // left a node under water, one ball each
 };
 
-// Every look: rocket, grenade, plasma, bolt, nail, pellet, rail, ember, wisp.
+// Every look: rocket, grenade, plasma, bolt, nail, pellet, rail, ember, wisp, venom, void, fire.
 std::span<const StrandLook> strand_looks();
 const StrandLook* strand_look(std::string_view id);  // null when there is none
 

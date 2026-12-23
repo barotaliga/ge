@@ -3594,10 +3594,56 @@ One blast is one 64-byte record; the vertex shader works out the rest from its a
 is the CPU's twin of the two beats, for a sound or a ring on the surface). Sixteen at once are one
 draw. The lab is `gpu-globes`.
 
+## Creatures' attacks
+
+What a creature does to those it fights (M136), in five parts that a game puts together a creature
+at a time. None of them hits anything: a game says what its own rules did, and these draw it.
+
+**The stuff** (`engine/render/goo.hpp`, `wgsl/goo.wgsl`) is stated once: acid, phlegm, lava, flesh,
+blood, a dark stuff and a cable's steel, each by its colour, how far light goes in it (`clear_m`), its
+own light, how wet it is, its heat and whether it swallows light and glows at its rim (`dark`). A thing
+in flight, its drops, what it leaves on the wall and a tongue are shaded by the one function
+(`goo_shade`), so what lands is plainly what flew.
+
+**Globs** (`glob.hpp`, `globs.wgsl`) are the bodies thrown, handed to `prepare_globs` each frame as
+energy balls are. Each is a real body: a distance field of a few lobes on one card, marched by the
+pixel's ray, wobbling as it goes (acid, phlegm), lumped and turning end over end with a bone through
+it (flesh), folded into twelve spikes that breathe (the dark pod), or a rock whose crust opens and
+closes over its heat (lava). Light goes through the thin of it and is lost in the thick. It sheds
+drops that fall behind it on their own arcs, all worked out from its age, and those still fall when
+the body has landed (`gone_s`, `glob_after_s`).
+
+**Splats** (`splat.hpp`, `splats.wgsl`) are the landings, each one record in a ring (`event_ring.hpp`)
+aged by the clock. The film lies on whatever the depth behind it holds, so it wraps an edge: a middle,
+thirteen fingers drawn thin on their way to the bead that pulled each out, and beads torn loose past
+them, all flung the way it came. It is a height, so its round wet edge catches the lamp. On a wall
+drops run down from it and slow; acid froths, fumes and eats a pit that is there when it has dried;
+lava skins over and its cracks go out; the dark stuff turns about its middle and draws itself in to
+nothing; blood dries to a stain. Up to 22 drops and five puffs fly from it. `on_body` throws only
+those.
+
+**Gathers** (`gather.hpp`, `gathers.wgsl`) are the wind-up, so an attack can be read before it comes:
+motes drawn in on spirals, sooner and thicker toward the end; threads of light wound into a heart that
+swells; arcs jumping between two hands; heat climbing a blade in tongues of flame. The game hands its
+two ends each frame with its age and how long it lasts; it lets go in a tenth of a second.
+
+**Swipes** (`swipe.hpp`, `swipes.wgsl`) are the sheet a blade, a set of claws, a saw or a tail sweeps.
+The game lays where its root and its tip are, a frame at a time, and the shader draws one curve
+through them, however few the frames: streaks along the swing, a bright edge at the tip, a glint
+that runs over it as it turns; claws are separate lines; a burning blade's sheet tears and goes from
+gold to red. A slow edge leaves nothing.
+
+**Tethers** (`tether.hpp`, `tethers.wgsl`) are what one creature holds another by: a tongue, a cable, a
+tentacle, a hook's line. A round lit tube on one curve, a wave running down it as it leaps, swellings
+or light passing through it toward whoever drinks, drawn back in when it lets go.
+
+Each part is one draw in a pass that is not opened when nothing of it lives. The labs are `gpu-globs`
+(bodies and landings) and `gpu-attacks` (the wind-up, the swing, the hold).
+
 ## Strands
 
 What a moving thing leaves in the air (M132): `engine/render/strand.hpp` holds the looks (rocket,
-grenade, plasma, bolt, nail, pellet, rail, ember, wisp) and `engine/render/strands.hpp` lays and
+grenade, plasma, bolt, nail, pellet, rail, ember, wisp, venom, void, fire) and `engine/render/strands.hpp` lays and
 draws them. A trail made of puffs shows its puffs. A strand is a line of nodes with the gas between
 them as one thing.
 
