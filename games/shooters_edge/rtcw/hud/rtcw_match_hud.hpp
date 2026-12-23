@@ -44,6 +44,7 @@ struct RtcwMatchNow {
   int32_t looked_at = -1;    // the client last under the crosshair
   int32_t looked_since = 0;  // when he last was
   bool board = false;        // the scoreboard is asked for
+  int32_t board_since = 0;   // when it last came up
   int32_t board_let_go = 0;  // when it last was no more; 0 never
   bool side_menu = false;    // the page to choose a side and a class is up
 };

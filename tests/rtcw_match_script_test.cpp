@@ -12,6 +12,7 @@
 #include "check.hpp"
 #include "gen3/text.hpp"
 #include "rtcw_match_field.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
 
 namespace {
@@ -178,4 +179,97 @@ TEST(the_checkpoint_modes_have_a_script_of_their_own) {
   CHECK(sv::rtcw_match_script_file("mp_sub", gc::kRtcwGameObjective) == "maps/mp_sub.script");
   CHECK(sv::rtcw_match_script_file("mp_sub", gc::kRtcwGameStopwatch) == "maps/mp_sub.script");
   CHECK(sv::rtcw_match_script_file("mp_sub", gc::kRtcwGameCheckpoint) == "maps/mp_sub_cp.script");
+}
+
+// A lift, a crate that is hung on it, and what a script does with them in a match.
+constexpr std::string_view kWorks = R"({
+"classname" "worldspawn"
+}
+{
+"classname" "team_CTF_redplayer"
+"origin" "0 0 24"
+}
+{
+"classname" "team_CTF_blueplayer"
+"origin" "-500 0 24"
+}
+{
+"classname" "path_corner"
+"targetname" "top"
+"origin" "0 0 300"
+}
+{
+"classname" "script_mover"
+"model" "*1"
+"scriptname" "lift"
+"spawnflags" "2"
+"health" "100"
+}
+)";
+
+// The script has to outlive the match, and to be there before the match begins.
+struct WorksScript {
+  std::string text;
+};
+
+struct Works : WorksScript, RtcwMatchField {
+  explicit Works(const std::string& at_start)
+      : WorksScript{"lift\n{\nspawn\n{\n" + at_start +
+                    "}\nactivate player\n{\nwm_announce \"Used\"\n}\n"
+                    "pain 60\n{\nwm_announce \"Hurt\"\n}\n}\n"},
+        RtcwMatchField(kWorks, "r", "b",
+                       [&](sv::RtcwRulesSettings& set) { set.entity_script = text; }) {}
+  int32_t number() {
+    for (const sv::RtcwSpEntity& e : rules->level.entities)
+      if (e.spawn == sv::kRtcwSpawnScriptMover) return e.number;
+    return 0;
+  }
+  sv::RtcwEnt& lift() { return rules->game.ents[size_t(number())]; }
+};
+
+TEST(a_maps_script_moves_turns_and_stops_its_things_in_a_match) {
+  Works up("gotomarker top 200\n");
+  up.frames(3000);
+  CHECK(up.lift().r.origin.z > 250);
+  Works halted("gotomarker top 100\nwait 400\nhalt\n");
+  halted.frames(3000);
+  CHECK(halted.lift().s.pos.duration == 0);
+  CHECK(halted.lift().r.origin.z < 250);
+  Works turned("faceangles 0 90 0 400\n");
+  turned.frames(1000);
+  CHECK(turned.lift().r.angles.y == 90);
+  Works loud("playsound sound/hum.wav looping\n");
+  loud.frames(200);
+  CHECK(loud.lift().s.loop_sound != 0);
+  Works quiet("playsound sound/hum.wav looping\nwait 200\nstopsound\n");
+  quiet.frames(600);
+  CHECK(quiet.lift().s.loop_sound == 0);
+}
+
+TEST(a_maps_script_hears_its_thing_used_and_hurt_in_a_match) {
+  Works m("wait 50\n");
+  m.frames(200);
+  m.stand(0, 100, 0);
+  gc::RtcwCommand cmd;
+  cmd.weapon = static_cast<uint8_t>(m.player(0).weapon);
+  cmd.server_time = m.now + 50;
+  cmd.buttons = gc::kRtcwButtonActivate;
+  sv::rtcw_rules_move(*m.rules, 0, cmd);
+  m.frames(100);
+  CHECK(m.told(-1, "Used"));
+  sv::rtcw_break_harm(*m.rules, m.number(), 0, 30, gc::kRtcwDeathGrenadeSplash);
+  m.frames(100);
+  CHECK(!m.told(-1, "Hurt"));  // seventy left: not yet as low as the script asks
+  sv::rtcw_break_harm(*m.rules, m.number(), 0, 30, gc::kRtcwDeathGrenadeSplash);
+  m.frames(100);
+  CHECK(m.told(-1, "Hurt"));
+}
+
+TEST(a_blast_takes_all_its_harm_from_a_thing_in_a_match) {
+  Works m("wait 50\n");
+  m.frames(200);
+  m.rules->game.skill = 1;  // the campaign would let the player's own blast do three quarters
+  sv::rtcw_break_harm(*m.rules, m.number(), 0, 41, gc::kRtcwDeathGrenadeSplash);
+  m.frames(100);
+  CHECK(m.told(-1, "Hurt"));
 }

@@ -184,6 +184,9 @@ template <RtcwRelease kRelease>
 bool rtcw_serve_level(RtcwServe<kRelease>& serve, std::string_view map_name,
                       std::string_view entities, const server::RtcwCollide& collide,
                       const ge::brush::Map* map);
+// What a client from another machine must have to be let in from now on ("": nothing).
+template <RtcwRelease kRelease>
+void rtcw_serve_password(RtcwServe<kRelease>& serve, const std::string& password);
 // Multiplayer, on a level started: the bots walk over `aas`, those already in come along.
 template <RtcwRelease kRelease>
 void rtcw_serve_bot_map(RtcwServe<kRelease>& serve, std::unique_ptr<ge::gen3::Aas> aas);
