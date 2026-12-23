@@ -247,7 +247,8 @@ void next_leg(Q3Game& g, Q3Ent& train) {
 }
 
 // A frame into the map: every corner of the train's track is given its next, the first path
-// corner among what it targets, until the track closes.
+// corner among what it targets, until the track closes: at its first corner, or at a later one it
+// comes round to (a run-in to a loop), or at one another train's track has laid.
 void lay_track(Q3Game& g, Q3Ent& train) {
   const int32_t first = q3_find_target_name(g, -1, train.target);
   train.next_train = first;
@@ -255,7 +256,7 @@ void lay_track(Q3Game& g, Q3Ent& train) {
     return q3_print(g, "The train at " + where(train.r.absmin) + " makes for " +
                            std::string(train.target) + ", which nothing is named.\n");
   int32_t at = first;
-  do {
+  while (g.ents[at].next_train < 0) {
     Q3Ent& corner = g.ents[at];
     const std::string here = "The train corner at " + where(gc::q3_vec(corner.s.origin));
     if (!q3_has(corner.target)) return q3_print(g, here + " names no next corner.\n");
@@ -265,7 +266,7 @@ void lay_track(Q3Game& g, Q3Ent& train) {
       if (next < 0) return q3_print(g, here + " targets nothing that is a path corner.\n");
     } while (g.ents[next].class_name != "path_corner");
     at = corner.next_train = next;
-  } while (at != first);
+  }
   next_leg(g, train);
 }
 

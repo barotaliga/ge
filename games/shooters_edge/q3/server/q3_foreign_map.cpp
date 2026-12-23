@@ -172,7 +172,10 @@ bool q3_foreign_entities(const ge::brush::Map& map, std::string_view game, std::
   if (!gc::hosted_movers(dressed, map, game, "q3", moved, error)) return false;
   std::vector<EntityBlock> blocks, made;
   if (!ge::progs::parse_entity_text(moved.c_str(), blocks, error)) return false;
-  std::erase_if(blocks, [](EntityBlock& b) { return (flags_of(b) & kNotInMatch) != 0; });
+  // The world is in every match, whatever flags its map gave it (Quake II's command has the bit).
+  std::erase_if(blocks, [](EntityBlock& b) {
+    return (flags_of(b) & kNotInMatch) != 0 && value_of(b, "classname") != "worldspawn";
+  });
   std::vector<bool> kept(blocks.size(), false);
   for (size_t i = 0; i < blocks.size(); i++) {
     EntityBlock& b = blocks[i];

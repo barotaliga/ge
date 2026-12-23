@@ -440,6 +440,58 @@ TEST(a_pad_throws_a_teleporter_moves_and_a_door_opens_and_shuts) {
   CHECK(!m.g.portals.back().open);
 }
 
+// Another game's train may ride a run-in before the loop its track closes on (Quake II's jail3), so
+// the track never comes back to its first corner. Laying it out ends all the same.
+TEST(a_train_s_track_may_have_a_run_in_to_its_loop) {
+  Match m;
+  m.start(R"({
+"classname" "worldspawn"
+}
+{
+"classname" "info_player_deathmatch"
+"origin" "-200 -200 32"
+}
+{
+"classname" "func_train"
+"model" "*3"
+"target" "run_in"
+"speed" "400"
+}
+{
+"classname" "path_corner"
+"targetname" "run_in"
+"target" "a"
+"origin" "0 0 200"
+}
+{
+"classname" "path_corner"
+"targetname" "a"
+"target" "b"
+"origin" "100 0 200"
+}
+{
+"classname" "path_corner"
+"targetname" "b"
+"target" "a"
+"origin" "100 100 200"
+}
+)");
+  int train = -1;
+  for (int n = gc::kQ3MaxClients; n < m.g.level.entity_count; ++n)
+    if (m.g.ents[n].in_use && m.g.ents[n].class_name == "func_train") train = n;
+  CHECK(train >= 0);
+  m.frame(20);  // a second: past the run-in and round the loop
+  bool at_b = false, at_a = false, back = false;
+  for (int i = 0; i < 40; ++i) {
+    m.frame();
+    const sh::Vec3f at = m.g.ents[train].r.origin;
+    at_b |= at.y > 90;
+    at_a |= at_b && at.y < 10;
+    back |= at.x < 90;
+  }
+  CHECK(at_b && at_a && !back);
+}
+
 TEST(a_vote_passes_and_what_is_said_reaches_who_should_hear_it) {
   Match m;
   m.start();
