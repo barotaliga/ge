@@ -34,9 +34,18 @@ RtcwSign rtcw_sign_over(const gc::RtcwEntityState& player, int32_t side, const R
   return {};
 }
 
+RtcwSign rtcw_documents_over(int32_t entity, bool crouches) {
+  constexpr float kOver = 56, kOverCrouched = 38, kHalf = 18.6F;
+  return {.entity = entity,
+          .picture = kRtcwDocuments,
+          .lift = crouches ? kOverCrouched : kOver,
+          .half = kHalf};
+}
+
 void rtcw_sign_corners(const RtcwSign& sign, const float (&at)[3], const RtcwGlowEye& eye,
                        gc::RtcwRelease release, float (&out)[4][3]) {
-  const float half = release == gc::RtcwRelease::kSingle ? 10.0F : 6.66F;
+  const float usual = release == gc::RtcwRelease::kSingle ? 10.0F : 6.66F;
+  const float half = sign.half > 0 ? sign.half : usual;
   constexpr float kSides[4][2] = {{1, 1}, {1, -1}, {-1, -1}, {-1, 1}};  // left, up
   for (size_t c = 0; c < 4; ++c)
     for (size_t i = 0; i < 3; ++i)

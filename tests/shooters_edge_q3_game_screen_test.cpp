@@ -32,6 +32,7 @@
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
+#include "shooters_edge/q3/client/q3_net_cvars.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_view.hpp"
 #include "shooters_edge/q3/net/q3_remote.hpp"
@@ -585,6 +586,7 @@ TEST(a_config_written_for_the_game_sets_ours_and_vstr_runs_a_settings_value) {
   v.bind({.name = "cl_maxfps", .fallback = "0", .min = 0, .max = 1000}, &cap);
   v.set_layer("game:q3");
   client::add_q3_config_names(c);
+  client::add_q3_net_cvars(c);
   CHECK(cap == 85 && v.find("snaps")->value == "20");
   c.execute("snaps 40\n");
   // The mouse, the look keys and the walls' detail at the game's defaults; the game's names write

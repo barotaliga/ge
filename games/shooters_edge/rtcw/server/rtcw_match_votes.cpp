@@ -78,7 +78,7 @@ Asked asked_for(const RtcwGameRules& r, const VoteWord& vote, std::string_view a
       a.shown = in_quotes(vote.word, about);
       break;
     case Vote::kNextMap:
-      if (r.set.next_map.empty()) a.why = "nextmap not set.";
+      // With none set the level starts again, so there is always something to vote for.
       a.line = a.shown = "vstr nextmap";
       break;
     case Vote::kMap:

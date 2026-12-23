@@ -50,6 +50,8 @@ if(GE_GPU)
     engine/render/vendor_upscale_pack.wgsl engine/render/frame_gen_show.wgsl
     engine/render/water_stream.wgsl
     engine/render/underwater.wgsl engine/render/liquid.wgsl engine/render/liquid_under.wgsl
+    engine/render/slime_field.wgsl engine/render/slime.wgsl engine/render/slime_air.wgsl
+    engine/render/slime_under.wgsl
     engine/render/grass.wgsl
     engine/render/grass_scatter.wgsl
     engine/render/ui_pass.wgsl engine/render/eye.wgsl engine/render/eye_adapt.wgsl engine/render/explosions.wgsl

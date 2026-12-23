@@ -31,8 +31,8 @@ namespace {
 using Goal = RtcwTesterGoal;
 
 constexpr float kNear = 40, kAhead = 56, kDetour = 400;
-constexpr float kFarDetour = 1800;  // for what heals
-constexpr int32_t kHurt = 80, kBadlyHurt = 60;
+constexpr float kFarDetour = 2400;  // for what heals
+constexpr int32_t kHurt = 80, kBadlyHurt = 60, kDying = 40;
 constexpr int32_t kGiveUpMs = 30'000;
 constexpr float kTurn = 500;        // degrees a second
 constexpr float kStillWithin = 24;  // about one place
@@ -42,7 +42,8 @@ constexpr int32_t kStillMs = 2000, kStillJumpMs = 400, kStillSideMs = 900, kSide
 constexpr float kSidestep = 48;
 constexpr size_t kFarRound = 80, kFarRoundHurt = 250;  // points of a way
 constexpr int32_t kWantsMs = 8000, kWantsHurtMs = 20'000;
-constexpr int32_t kHuntMs = 10'000, kSeeMs = 3000, kTryMs = 4000, kShutOffMs = 2000;
+constexpr int32_t kHuntMs = 10'000, kSeeMs = 3000, kTryMs = 4000, kShutOffMs = 2000,
+                  kKeepsMs = 2000;
 constexpr float kDoorNear = 160, kHandReach = 80, kBeside = 40, kAimed = 4;
 constexpr float kByBrink = 0.6f;  // of his speed, beside a deep fall
 constexpr float kStepBack = -0.3f, kSwing = 80;
@@ -51,6 +52,9 @@ constexpr float kBrake = 0.25f, kSwerve = 0.3f, kCareful = 48;
 constexpr float kLookUp = -60, kRungAside = 8, kHangs = 4;  // up a ladder
 constexpr float kStandoff = 700, kTooFar = 1100;  // past the first he shoots crouched and still
 constexpr int32_t kHoldMs = 4000;
+constexpr float kOnLip = 1.5f, kHangsHigh = 120, kExact = 6, kExactBrake = 0.04f, kLetDown = 0.4f,
+                kFaces = 5;  // down a ladder
+constexpr float kInWait = 48, kShotAt = 2000;
 constexpr int8_t kFull = 127;
 constexpr int32_t kHands =
     gc::kRtcwSolid | gc::kRtcwBody | gc::kRtcwCorpse | gc::kRtcwTrigger;  // what the use key meets
@@ -66,55 +70,100 @@ bool has(const gc::RtcwPlayerState& ps, int32_t weapon) {
 bool is_switch(const RtcwSpEntity& e) {
   return e.class_name == "func_invisible_user" || e.class_name == "func_button";
 }
+// A place that unlocks a door for whoever comes to it.
+bool is_unlocking(const RtcwGameRules& r, const RtcwSpEntity& e) {
+  if (e.class_name != "trigger_once" || e.target.empty()) return false;
+  const auto lock = [&](const RtcwSpEntity& o) {
+    return o.number >= 0 && o.class_name == "target_lock" && o.target_name == e.target;
+  };
+  return std::ranges::any_of(r.game.sp, lock);
+}
+bool is_alarm(const RtcwSpEntity& e) { return e.class_name == "alarm_box"; }
+bool is_breakable(const RtcwSpEntity& e) { return e.class_name == "func_explosive" || is_alarm(e); }
+bool after_one(const RtcwTesterStep& s) { return s.goal == Goal::kKill || s.goal == Goal::kSnipe; }
+bool anywhere(const RtcwTesterStep& s) { return s.at.x == 0 && s.at.y == 0 && s.at.z == 0; }
+// The character of the plan's name; null for none.
+const RtcwCampaignCast* wanted(const RtcwGameRules& r, const RtcwTesterStep& s) {
+  for (const RtcwCampaignCast& c : r.campaign.casts)
+    if (c.name == s.name) return &c;
+  return nullptr;
+}
+bool goes_by(const RtcwTesterStep& s, const RtcwSpEntity& e) {
+  if (s.goal == Goal::kTrigger) return e.class_name == "ai_trigger" && e.target == s.name;
+  if (s.goal == Goal::kBoard) return e.script_name == s.name;
+  return e.target_name == s.name || ((is_switch(e) || is_breakable(e)) && e.target == s.name);
+}
 // The entity of the plan's name: a trigger by what it sets off (one that is awake before one that
-// sleeps), a switch by that too, another by its own name.
+// sleeps, and of two the one by the step's place), a switch and what breaks by that too, a lift by
+// its script's, another by its own name.
 int32_t named(const RtcwGameRules& r, const RtcwTesterStep& s) {
+  constexpr float kAsleep = 1e6f;  // behind every one that is awake
   int32_t best = -1;
+  float least = std::numeric_limits<float>::max();
   for (const RtcwSpEntity& e : r.game.sp) {
-    if (e.number < 0) continue;
-    const bool found = s.goal == Goal::kTrigger
-                           ? e.class_name == "ai_trigger" && e.target == s.name
-                           : e.target_name == s.name || (is_switch(e) && e.target == s.name);
-    if (!found) continue;
-    if (r.game.ents[size_t(e.number)].r.linked) return e.number;
-    if (best < 0) best = e.number;
+    if (e.number < 0 || !goes_by(s, e)) continue;
+    const RtcwShared& box = r.game.ents[size_t(e.number)].r;
+    const float away = (box.linked ? 0 : kAsleep) +
+                       (anywhere(s) ? 0 : sh::length((box.absmin + box.absmax) * 0.5f - s.at));
+    if (away >= least) continue;
+    least = away;
+    best = e.number;
   }
   return best;
-}
-
-bool touches(const gc::RtcwPlayerState& ps, const RtcwShared& box) {
-  for (int i = 0; i < 3; ++i) {
-    const sh::Vec3f lo = box.absmin, hi = box.absmax;
-    const float at = ps.origin[i],
-                a = i == 0   ? lo.x
-                    : i == 1 ? lo.y
-                             : lo.z,
-                b = i == 0   ? hi.x
-                    : i == 1 ? hi.y
-                             : hi.z;
-    if (at + ps.maxs[i] < a || at + ps.mins[i] > b) return false;
-  }
-  return true;
 }
 
 // Where he goes, as a box: a trigger's own, or a small one about a place.
 struct Aim {
   sh::Vec3f lo, hi;
+  int32_t trigger = -1;  // and he must touch this one, which may fill but a part of its box
 };
 Aim about(sh::Vec3f at, float wide = 8) {
   return {at - sh::Vec3f{wide, wide, 8}, at + sh::Vec3f{wide, wide, 8}};
 }
 
+// A box of less than nothing: his own meets it only when his middle is within a few units of `at`.
+Aim right_on(sh::Vec3f at) { return about(at, -12); }
+
 bool placed(const RtcwTesterStep& s) { return s.goal == Goal::kPlace || s.goal == Goal::kRide; }
+bool manner(const RtcwTesterStep& s) { return s.goal == Goal::kQuiet || s.goal == Goal::kLoud; }
 
 // Everything the plan names must be in the level as he begins it.
 void check_plan(const RtcwGameRules& r, RtcwTester& t) {
   if (std::exchange(t.checked, true)) return;
   for (const RtcwTesterStep& s : t.plan)
-    if (!placed(s) && named(r, s) < 0) {
+    if (after_one(s) ? wanted(r, s) == nullptr : !placed(s) && !manner(s) && named(r, s) < 0) {
       t.fault = "the level has nothing of the name ";
       t.fault += s.name;
     }
+}
+
+// Whether the player touches the trigger `entity`; `to` is where he makes for.
+bool sets_off(const RtcwGameRules& r, const gc::RtcwPlayerState& ps, int32_t entity, Aim& to) {
+  const RtcwEnt& trigger = r.game.ents[size_t(entity)];
+  to = {trigger.r.absmin, trigger.r.absmax, entity};
+  const sh::Vec3f here = vec(ps.origin);
+  return trigger.r.linked && ge::gen3::space_contact_capsule(r.space, here + vec(ps.mins),
+                                                             here + vec(ps.maxs), trigger);
+}
+
+// Whether what the plan names is broken: gone, or an alarm's box a wreck.
+bool broken(const RtcwGameRules& r, int32_t entity) {
+  constexpr int32_t kWrecked = 2;
+  const RtcwEnt& e = r.game.ents[size_t(entity)];
+  return !e.r.linked || (is_alarm(r.game.sp[size_t(entity)]) && e.s.frame == kWrecked);
+}
+
+// Whether the one the step is after is dead, and where to go for him. One who is not in the level
+// yet, or sleeps, is awaited at the step's place.
+bool fallen(const RtcwGameRules& r, const RtcwTesterStep& s, int32_t& entity, Aim& to) {
+  const RtcwCampaignCast* who = wanted(r, s);
+  entity = who == nullptr ? -1 : who->slot;
+  if (who == nullptr) return true;
+  to = right_on(s.at);
+  if (entity < 0) return false;
+  const RtcwShared& box = r.game.ents[size_t(entity)].r;
+  if (s.goal == Goal::kKill && box.linked) to = about(box.origin, 18);
+  return r.game.clients[size_t(entity)].stats[gc::kRtcwStatHealth] <= 0;
 }
 
 // Where the step under way is, and its entity (-1 for a place). Steps done are left behind.
@@ -122,32 +171,52 @@ bool where(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps,
            int32_t& entity) {
   while (t.step < t.plan.size()) {
     const RtcwTesterStep& s = t.plan[t.step];
-    entity = placed(s) ? -1 : named(r, s);
+    entity = placed(s) || manner(s) ? -1 : named(r, s);
     bool done = false;
     to = about(s.at);
-    if (placed(s)) {
+    if (manner(s)) {
+      t.manner = s.goal == Goal::kQuiet ? RtcwTesterManner::kQuiet : RtcwTesterManner::kLoud;
+      done = true;
+    } else if (after_one(s)) {
+      done = fallen(r, s, entity, to);
+      // A tough one is got on with as long as he weakens.
+      const int32_t left =
+          entity < 0 ? 0 : r.game.clients[size_t(entity)].stats[gc::kRtcwStatHealth];
+      if (left > 0 && (t.prey_health == 0 || left < t.prey_health)) {
+        t.prey_health = left;
+        t.step_since = r.game.level_time;
+      }
+    } else if (placed(s)) {
       done = sh::length(vec(ps.origin) - s.at) < kNear;
     } else if (entity < 0) {
       done = true;  // set off already on his way, and gone
     } else {
       const RtcwShared& box = r.game.ents[size_t(entity)].r;
       const RtcwDoorPart* part = rtcw_door_of(r.door_parts, entity);
-      const bool anywhere = s.at.x == 0 && s.at.y == 0 && s.at.z == 0;
       if (s.goal == Goal::kTrigger) {
-        done = box.linked && touches(ps, box);
-        to = {box.absmin, box.absmax};
+        // One that goes off but once is gone the moment he is in it.
+        done = sets_off(r, ps, entity, to) || (t.awake == entity && !box.linked);
+        t.awake = box.linked ? entity : -1;
+      } else if (s.goal == Goal::kBreak) {
+        done = broken(r, entity);
+        to = right_on(s.at);
+      } else if (s.goal == Goal::kBoard) {
+        done = ps.ground_entity == entity && sh::length(vec(ps.origin) - s.at) < kNear;
+        to = right_on(s.at);
       } else {
         // A door is gone through, and so opened; a switch is stood beside.
         const bool door = part != nullptr && !is_switch(r.game.sp[size_t(entity)]);
-        done = door ? part->state != RtcwDoorState::kShut : t.used == entity;
+        done = door ? part->state != RtcwDoorState::kShut
+                    : t.used == entity || (t.used >= 0 && goes_by(s, r.game.sp[size_t(t.used)]));
         const float by = door ? 0 : kBeside;
-        if (anywhere) to = {box.absmin - sh::Vec3f{by, by, by}, box.absmax + sh::Vec3f{by, by, by}};
+        if (anywhere(s))
+          to = {box.absmin - sh::Vec3f{by, by, by}, box.absmax + sh::Vec3f{by, by, by}};
       }
     }
     if (!done) return true;
     t.step_ms.push_back(r.game.level_time);
     t.step_since = r.game.level_time;
-    t.hunts_until = 0;
+    t.hunts_until = t.prey_health = 0;
     ++t.step;
   }
   return false;
@@ -183,7 +252,8 @@ int32_t untried(const Eyes& eyes, const RtcwTester& t) {
   int32_t best = -1;
   float least = kFarDetour;
   for (const RtcwSpEntity& e : eyes.r.game.sp) {
-    if (e.number < 0 || !is_switch(e) || e.target.empty() || !e.target_name.empty()) continue;
+    if (e.number < 0 || e.target.empty() || !e.target_name.empty()) continue;
+    if (!is_switch(e) && !is_unlocking(eyes.r, e)) continue;
     const RtcwShared& box = eyes.r.game.ents[size_t(e.number)].r;
     const float away = sh::length((box.absmin + box.absmax) * 0.5f - eyes.eye);
     if (!box.linked || away >= least || gave_up(t, e.number)) continue;
@@ -206,20 +276,29 @@ int32_t prey(const Eyes& eyes, const RtcwTester& t) {
   return best;
 }
 
+bool heals(const RtcwGameRules& r, int32_t entity) {
+  const auto it = std::ranges::find(r.items.all, entity, &RtcwItemOut::entity);
+  return it != r.items.all.end() &&
+         gc::rtcw_sp_items()[size_t(it->item)].kind == gc::kRtcwItemHealth;
+}
+
 // Something lying about that he can use and has not given up on: its entity and where it is, or -1.
 // What he sees near by comes first; badly hurt, he remembers what heals further off too.
 int32_t worth_having(const Eyes& eyes, const RtcwTester& t, const gc::RtcwPlayerState& ps,
                      sh::Vec3f& at) {
   const int32_t health = ps.stats[gc::kRtcwStatHealth];
+  const bool spent = rtcw_tester_spent(ps);
   float least = std::numeric_limits<float>::max();
   int32_t best = -1;
   for (const RtcwItemOut& i : eyes.r.items.all) {
     if (!i.there || gave_up(t, i.entity)) continue;
     const gc::RtcwSpItem& row = gc::rtcw_sp_items()[size_t(i.item)];
     const RtcwEnt& lies = eyes.r.game.ents[size_t(i.entity)];
-    const bool heals = row.kind == gc::kRtcwItemHealth && health < kHurt &&
+    const bool mends = row.kind == gc::kRtcwItemHealth && health < kHurt &&
                        lies.s.density != gc::kRtcwItemSpent;  // no emptied plate
-    const bool wants = heals || (row.kind == gc::kRtcwItemWeapon && !has(ps, row.tag)) ||
+    const bool rounds = (row.kind == gc::kRtcwItemWeapon || row.kind == gc::kRtcwItemAmmo) &&
+                        rtcw_tester_short_of(ps, row.tag);
+    const bool wants = mends || rounds || (row.kind == gc::kRtcwItemWeapon && !has(ps, row.tag)) ||
                        (row.kind == gc::kRtcwItemArmor && ps.stats[gc::kRtcwStatArmor] < 60);
     if (!wants) continue;
     const sh::Vec3f place = lies.r.origin;
@@ -227,13 +306,21 @@ int32_t worth_having(const Eyes& eyes, const RtcwTester& t, const gc::RtcwPlayer
     const float away = under_way ? 0 : sh::length(place - eyes.eye);
     const bool near =
         under_way || (away < kDetour && eyes.to(place + sh::Vec3f{0, 0, 8}).fraction == 1);
-    const bool far = heals && health < kBadlyHurt && away < kFarDetour;
+    const bool far = ((mends && health < kBadlyHurt) || (rounds && spent)) && away < kFarDetour;
     if (away >= least || !(near || far)) continue;
     least = away;
     best = i.entity;
     at = place + sh::Vec3f{0, 0, 16};
   }
   return best;
+}
+
+// Whether he is in water he does not wade: over his middle.
+bool swims(const RtcwGameRules& r, sh::Vec3f eye, int32_t slot) {
+  constexpr float kMiddle = 32;  // under the eyes
+  return (ge::gen3::space_point_contents(r.space, r.game.ents.data(),
+                                         eye - sh::Vec3f{0, 0, kMiddle}, slot) &
+          gc::kRtcwWater) != 0;
 }
 
 // The view turned towards `want` by at most a frame's turn.
@@ -252,6 +339,19 @@ sh::Vec3f across(sh::Vec3f v, sh::Vec3f dir) {
   return v - dir * sh::dot(v, dir);
 }
 
+// Whether the point of his way he goes to is the edge he lets himself down a ladder from.
+bool to_ladder_down(const RtcwTester& t) {
+  return t.way_at + 1 < t.way.size() && t.way[t.way_at + 1].gait == RtcwGait::kDescend;
+}
+
+// Whether his way is up or down a ladder just now. In the air he then hangs on it, and sees it
+// through whatever else he would rather do.
+bool on_ladder(const RtcwTester& t) {
+  if (t.way_at >= t.way.size()) return false;
+  const RtcwGait gait = t.way[t.way_at].gait;
+  return gait == RtcwGait::kClimb || gait == RtcwGait::kDescend;
+}
+
 // The next point of his way to `aim`, the way found anew when he has none, strayed off it, or
 // goes elsewhere. False when there is none.
 bool follow(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps, int32_t slot,
@@ -261,8 +361,9 @@ bool follow(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps
   // A point is behind him once he is on it, or nearer to the next than it is.
   const auto passed = [&](size_t i) {
     const sh::Vec3f at = t.way[i].at;
-    if (std::fabs(at.z - here.z) >= kPassedHigh) return false;
-    if (flat(at) < kPassed) return true;
+    const bool lip = to_ladder_down(t);  // pushed off it he may hang under it already
+    if (std::fabs(at.z - here.z) >= (lip ? kHangsHigh : kPassedHigh)) return false;
+    if (flat(at) < (lip ? kOnLip : kPassed)) return true;
     if (i + 1 >= t.way.size() || t.way[i].gait != RtcwGait::kWalk ||
         t.way[i + 1].gait != RtcwGait::kWalk)
       return false;
@@ -279,13 +380,13 @@ bool follow(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps
     strayed = below || flat(on.at) > kStrayed;
   }
   if (elsewhere || strayed || t.way_at >= t.way.size()) {
-    if (ps.ground_entity == gc::kRtcwEntityNone && !elsewhere && !t.way.empty()) {
+    if (ps.ground_entity == gc::kRtcwEntityNone && (!elsewhere || on_ladder(t)) && !t.way.empty()) {
       next = t.way.back();
       if (t.way_at < t.way.size()) next = t.way[t.way_at];
       return true;
     }
     if (t.way.empty() && !elsewhere && r.game.level_time < t.ask_again_at) return false;
-    t.way = rtcw_way_find(r, t.ways, slot, aim.lo, aim.hi);
+    t.way = rtcw_way_find(r, t.ways, slot, aim.lo, aim.hi, aim.trigger);
     t.way_at = t.way.size() > 1 ? 1 : 0;
     t.way_lo = aim.lo;
     t.way_hi = aim.hi;
@@ -390,10 +491,18 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   const Eyes eyes{r, slot, vec(ps.origin) + sh::Vec3f{0, 0, float(ps.view_height)}};
   Aim to;
   int32_t goal = -1;
-  if (!where(r, t, ps, to, goal)) return cmd;
-  const RtcwTesterStep& step = t.plan[t.step];
+  const bool through = !where(r, t, ps, to, goal);
+  if (t.plan.empty() || (through && goal < 0)) return cmd;
+  // Through his plan, he goes on into what it ended with until the level lets him go.
+  const RtcwTesterStep& step = t.plan[std::min(t.step, t.plan.size() - 1)];
   const bool rides = step.goal == Goal::kRide;
-  const RtcwTesterFoe foe = rtcw_tester_foe(r, slot, t.enemy);
+  const bool waits = step.goal == Goal::kSnipe && sh::length(vec(ps.origin) - step.at) < kInWait;
+  const RtcwTesterManner manner = waits ? RtcwTesterManner::kWaits : t.manner;
+  // On a ladder he has eyes and hands for nothing else.
+  const bool hangs = ps.ground_entity == gc::kRtcwEntityNone && on_ladder(t);
+  const int32_t heeds = after_one(step) && (waits || step.goal == Goal::kKill) ? goal : -1;
+  const RtcwTesterFoe foe =
+      hangs ? RtcwTesterFoe{} : rtcw_tester_foe(r, slot, t.enemy, manner, heeds);
   const int32_t left =
       foe.slot < 0 ? 0 : r.game.clients[size_t(foe.slot)].stats[gc::kRtcwStatHealth];
   if (foe.slot != t.enemy || left < t.enemy_left) t.hurt_him_at = now;
@@ -401,14 +510,21 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   t.enemy_left = left;
   if (t.enemy >= 0) t.quiet_since = now;
   // One far off, or that his fire does nothing to, does not hold him up.
-  const bool goes_on = foe.away > kTooFar || now - t.hurt_him_at > kHoldMs;
+  const bool goes_on =
+      !waits && (foe.away > kTooFar || now - t.hurt_him_at > (foe.brawls ? kHoldMs * 3 : kHoldMs));
+  // The gun in his hands stays there while he reloads, and while one he fought may show again.
+  const bool keeps = rtcw_tester_reloads(ps) || now - t.quiet_since < kKeepsMs;
   const int32_t gun =
-      foe.slot < 0 && rtcw_tester_reloads(ps) ? ps.weapon : rtcw_tester_gun(ps, foe.away);
+      foe.slot < 0 && keeps ? ps.weapon : rtcw_tester_gun(ps, foe.away, manner, foe.stands);
   const bool knife = gun == gc::kRtcwWeaponKnife;
   cmd.weapon = uint8_t(gun);
-  const bool hides = rtcw_tester_hides(r, t, slot);
-  sh::Vec3f thing;
   std::erase_if(t.given_up, [&](const RtcwTesterGivenUp& g) { return now - g.at > kGiveUpMs; });
+  // Near his end he runs for what heals him, whoever is about.
+  sh::Vec3f thing;
+  const bool dying = ps.stats[gc::kRtcwStatHealth] < kDying && !hangs && !waits;
+  const int32_t saves = dying ? worth_having(eyes, t, ps, thing) : -1;
+  const bool runs = saves >= 0 && heals(r, saves);
+  const bool hides = !runs && rtcw_tester_hides(r, t, slot);
   const bool hurt = ps.stats[gc::kRtcwStatHealth] < kBadlyHurt;
   if (hides) {
     to = about(t.hide_at, 4);
@@ -417,30 +533,44 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
     if (foe.slot < 0 && !rtcw_tester_reloads(ps)) t.hide_until = now;
   } else if (t.enemy >= 0 && knife)
     to = about(r.game.ents[size_t(t.enemy)].r.origin, 18);
-  const int32_t wants = t.enemy >= 0 || hides ? -1 : worth_having(eyes, t, ps, thing);
+  const bool busy = t.enemy >= 0 || hides || hangs;
+  int32_t wants = runs ? saves : busy ? -1 : worth_having(eyes, t, ps, thing);
+  if (hangs && t.wants >= 0 && r.game.ents[size_t(t.wants)].r.linked) {
+    wants = t.wants;  // what he is on the ladder for
+    thing = r.game.ents[size_t(wants)].r.origin;
+  }
   if (wants >= 0) to = about(thing);
-  if (wants != t.wants) t.wants_since = now;
+  // What a fight or a look elsewhere takes from it does not count, nor begin its time anew.
+  if (wants >= 0 && wants != t.wanted) t.wants_for = 0;
+  if (wants >= 0) t.wants_for += now - r.game.previous_time;
+  if (wants >= 0) t.wanted = wants;
   t.wants = wants;
   // No way there: he tries what he can press. Asleep, or nothing to try: he hunts whoever is left.
   const bool asleep = step.goal == Goal::kTrigger && !r.game.ents[size_t(goal)].r.linked;
   if (asleep) t.hunts_until = now + kHuntMs;
-  const bool shut_off = now < t.hunts_until && wants < 0 && t.enemy < 0 && !rides;
-  if (!shut_off || asleep) t.tries = -1;
+  const bool shut_off = now < t.hunts_until && wants < 0 && t.enemy < 0 && !rides && !waits &&
+                        !hangs && t.manner == RtcwTesterManner::kLoud;
+  if (!shut_off || asleep || (t.tries >= 0 && !r.game.ents[size_t(t.tries)].r.linked)) t.tries = -1;
   if (shut_off && !asleep && t.tries < 0 && now - t.tried_at > kSeeMs) t.tries = untried(eyes, t);
   t.hunted = shut_off && t.tries < 0 && now - t.tried_at > kSeeMs ? prey(eyes, t) : -1;
   if (t.tries >= 0) {
     const RtcwShared& box = r.game.ents[size_t(t.tries)].r;
-    const sh::Vec3f beside{kBeside, kBeside, kBeside};
+    // A switch he reaches from beside it; a place he comes into.
+    const float by = is_switch(r.game.sp[size_t(t.tries)]) ? kBeside : 0;
+    const sh::Vec3f beside{by, by, by};
     to = {box.absmin - beside, box.absmax + beside};
   }
   if (t.hunted >= 0) to = about(r.game.ents[size_t(t.hunted)].r.origin, 18);
 
+  const bool breaks = step.goal == Goal::kBreak && t.enemy < 0 && wants < 0 && !hangs &&
+                      sh::length(vec(ps.origin) - step.at) < kNear;
   RtcwWayPoint next;
-  const bool leads = !rides && follow(r, t, ps, slot, to, next);
+  const bool leads = !rides && !breaks && follow(r, t, ps, slot, to, next);
   const bool one_way = std::ranges::find(t.way, RtcwGait::kClimb, &RtcwWayPoint::gait) !=
                        t.way.end();  // up a ladder for a thing, he may not come down again
   if (wants >= 0 && (!leads || one_way || t.way.size() > (hurt ? kFarRoundHurt : kFarRound) ||
-                     now - t.wants_since > (hurt ? kWantsHurtMs : kWantsMs))) {
+                     t.wants_for > (hurt ? kWantsHurtMs : kWantsMs))) {
+    t.wanted = -1;
     t.given_up.push_back({wants, now});  // no way there, or a long one
     t.way.clear();
   } else if ((t.hunted >= 0 && !leads) ||
@@ -448,10 +578,10 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
     // No way to it, or something stands between it and his hand.
     t.given_up.push_back({std::max(t.hunted, t.tries), now});
     t.tries = -1;
-  } else if (!leads && !rides && t.enemy < 0 && now - t.led_at > kShutOffMs) {
+  } else if (!leads && !rides && !breaks && !waits && t.enemy < 0 && now - t.led_at > kShutOffMs) {
     t.hunts_until = now + kHuntMs;
   }
-  if (leads || rides || t.enemy >= 0) t.led_at = now;
+  if (leads || rides || breaks || waits || t.enemy >= 0) t.led_at = now;
   if (t.tries < 0 || t.way_at + 1 < t.way.size()) t.tries_since = now;
   sh::Vec3f dir = leads ? next.at - vec(ps.origin) : sh::Vec3f{};
   if (leads && step.goal == Goal::kUse && goal >= 0 && t.way_at + 1 >= t.way.size() && wants < 0 &&
@@ -466,12 +596,17 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   const bool in_air =
       ps.ground_entity == gc::kRtcwEntityNone && std::fabs(ps.velocity[2]) > kHopSpeed;
   const bool careful = leads && !climbs && (next.gait == RtcwGait::kFall || in_air);
+  const bool descends = leads && next.gait == RtcwGait::kDescend && t.way_at > 0;
+  const bool exact = leads && to_ladder_down(t);
   if (careful) dir = dir - vec(ps.velocity) * kBrake;
+  if (exact) dir = dir - vec(ps.velocity) * kExactBrake;
+  if (descends) dir = next.at - t.way[t.way_at - 1].at;
   dir.z = 0;
   if (leads && !climbs && !careful) dir = dir - across(vec(ps.velocity), dir) * kSwerve;
   const float far = sh::normalize(dir);
   if (careful) dir = dir * std::min(1.0f, far / kCareful);
-  if (leads && next.brink) dir = dir * kByBrink;
+  if (exact) dir = dir * std::min(1.0f, far / kExact);
+  if (leads && next.brink && !exact && !descends) dir = dir * kByBrink;
   sh::Vec3f want = leads ? ge::gen3::to_angles(dir) : t.view;
   if (climbs) {
     // Square to its face, however far to the side of it he came.
@@ -485,42 +620,63 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
     sh::normalize(dir);
   }
 
+  if (descends) {  // backwards over the edge and down, his face to the rungs
+    want = {kLookUp, want.y + 180, 0};
+    const bool faces = std::fabs(half_turn(want.y - t.view.y)) < kFaces;
+    const bool off = ps.ground_entity == gc::kRtcwEntityNone;
+    dir = dir * (off ? 1.0f : faces ? kLetDown : 0.0f);
+  }
+
   // Down one he lets go of it: a fall his way counts on.
-  if (leads && !climbs && in_air && next.at.z < ps.origin[2] - kPassedHigh) {
+  if (leads && !climbs && !descends && in_air && next.at.z < ps.origin[2] - kPassedHigh) {
     const sh::Vec3f held = ladder_held(r, ps, slot);
     if (sh::length(held) > 0) dir = held * -1.0f;
   }
 
   sh::Vec3f bar_at;
-  t.barred = leads ? bar(r, ps, slot, dir, next, bar_at) : -1;
+  t.barred = leads && !descends ? bar(r, ps, slot, dir, next, bar_at) : -1;
   const RtcwDoorPart* door = t.barred >= 0 ? rtcw_door_of(r.door_parts, t.barred) : nullptr;
+  // Of two leaves only one may be unlocked, which he then takes hold of.
+  const RtcwDoorPart* leaf = door != nullptr ? rtcw_way_leaf(r, *door) : nullptr;
+  if (leaf != nullptr && leaf != door && door->state == RtcwDoorState::kShut) {
+    const RtcwShared& box = r.game.ents[size_t(leaf->entity)].r;
+    bar_at = {(box.absmin.x + box.absmax.x) * 0.5f, (box.absmin.y + box.absmax.y) * 0.5f, bar_at.z};
+  }
   if (t.barred >= 0) want = ge::gen3::to_angles(bar_at - eyes.eye);
+  if (breaks) {
+    const RtcwShared& box = r.game.ents[size_t(goal)].r;
+    want = ge::gen3::to_angles((box.absmin + box.absmax) * 0.5f - eyes.eye);
+  }
   // What he is to use is looked at within reach, and pressed.
   int32_t handles = -1;
   if (t.enemy < 0 && wants < 0 && t.hunted < 0 && step.goal == Goal::kUse &&
       is_switch(r.game.sp[size_t(goal)]))
     handles = goal;
-  if (t.tries >= 0) handles = t.tries;
+  if (t.tries >= 0 && is_switch(r.game.sp[size_t(t.tries)])) handles = t.tries;
   if (handles >= 0) {
     const RtcwShared& box = r.game.ents[size_t(handles)].r;
     const sh::Vec3f hand = (box.absmin + box.absmax) * 0.5f - eyes.eye;
     if (sh::length(hand) > kHandReach) handles = -1;
     if (handles >= 0) want = ge::gen3::to_angles(hand);
   }
-  if (t.enemy >= 0 && !(climbs && goes_on)) want = ge::gen3::to_angles(foe.aim - eyes.eye);
+  // One he lets be does not keep his eyes and hands from a rung or from what bars his way.
+  const bool fights = t.enemy >= 0 && !(goes_on && (climbs || t.barred >= 0));
+  if (fights) want = ge::gen3::to_angles(foe.aim - eyes.eye);
   turn(t.view, want, kTurn * float(now - r.game.previous_time) * 0.001f);
 
   const bool on_mover = ps.ground_entity >= 0 && ps.ground_entity < gc::kRtcwEntityWorld;
   bool fires = false;
-  if (t.enemy >= 0) {
+  if (fights) {
     fires = rtcw_tester_shoots(r, slot, foe, t.view);
-    if (hides || knife || goes_on) {
+    if (hides || runs || knife || goes_on) {
       // On his way.
     } else if (foe.away > kStandoff || rtcw_tester_scoped(gun)) {
       dir = {};
-      cmd.up_move = -kFull;
+      if (!waits) cmd.up_move = -kFull;  // where he lies in wait he may see over something
     } else if (on_mover) {
       dir = {};
+    } else if (const sh::Vec3f off = rtcw_tester_backs(r, slot, foe); sh::length(off) > 0) {
+      dir = off;
     } else {
       // He sidesteps, never to where the enemy is out of his sight.
       const float side = (now / kSideMs) % 2 == 0 ? 1.0f : -1.0f;
@@ -528,11 +684,14 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
       dir = {};
       for (const float way : {1.0f, -1.0f}) {
         const Eyes there{r, slot, eyes.eye + step_to * (way * kSidestep)};
-        if (there.to(foe.aim).entity != t.enemy) continue;
+        if (there.to(foe.aim).entity != t.enemy || rtcw_tester_room(r, slot, step_to * way) <= 0)
+          continue;
         dir = step_to * way;
         break;
       }
     }
+  } else if (breaks) {
+    fires = eyes.to(eyes.eye + sh::angle_vectors(t.view).forward * kShotAt).entity == goal;
   } else if (handles >= 0) {
     const bool aimed = std::fabs(half_turn(want.y - t.view.y)) < kAimed &&
                        std::fabs(half_turn(want.x - t.view.x)) < kAimed;
@@ -573,7 +732,8 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
     if (t.opened >= 0)
       dir = sh::length({away.x, away.y, 0}) < kSwing ? dir * kStepBack : sh::Vec3f{};
   }
-  if (const sh::Vec3f away = rtcw_tester_dodges(r, slot); sh::length(away) > 0 && !climbs) {
+  if (const sh::Vec3f away = rtcw_tester_dodges(r, slot);
+      sh::length(away) > 0 && !climbs && rtcw_tester_room(r, slot, away) > 0) {
     dir = away;
     cmd.up_move = 0;
   }
@@ -587,8 +747,11 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   }
   if (leads && next.gait == RtcwGait::kJump && next.at.z - ps.origin[2] > 18) cmd.up_move = kFull;
   if (leads && next.gait == RtcwGait::kCrouch) cmd.up_move = -kFull;
+  // Afloat he keeps his head up.
+  if (swims(r, eyes.eye, slot) && (!leads || next.at.z > ps.origin[2])) cmd.up_move = kFull;
 
-  if (sh::length(vec(ps.origin) - t.stood) > kStillWithin || t.enemy >= 0 || rides) {
+  if (sh::length(vec(ps.origin) - t.stood) > kStillWithin || (t.enemy >= 0 && !goes_on) || rides ||
+      waits) {
     t.stood = vec(ps.origin);
     t.stood_since = now;
   } else if (now - t.stood_since > kStillMs) {

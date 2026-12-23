@@ -12,8 +12,8 @@
 // - `r_quality <level>` WRITES the cvars and nothing else: each is the player's to change after,
 //   and a config saves them as it saves any. `r_quality` alone, and the menu's row, read the level
 //   back from the cvars (`preset_level`): the level they match, else CUSTOM.
-// - NOT IN IT: the switch that changes what is baked into the cache (the trained upscaler: a
-//   level must never start a bake) and the sound's.
+// - NOT IN IT: who drew the enhanced textures (r_upscaler: a level must never ask for a set that
+//   was not made) and the sound's.
 //
 // The table is the one place the level's cvars are named: a renamed cvar is one word here, and
 // tests/shooters_edge_quality_test.cpp fails a row the game's console does not register.

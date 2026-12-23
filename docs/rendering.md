@@ -692,6 +692,14 @@ to its side (`mirror_lighting`), and its muzzle, flash and arc are reflected int
 it (`mirror_world_point`). The `gpu-viewmodel` lab's `reference` shot holds a mirrored row to the
 CPU reference.
 
+**A gun held elsewhere** than its arms were built for (a player's own height or side) would carry
+the cut end of the sleeve into the picture. `HeldModel::anchor` says how firmly each vertex stays
+with the body (0 the gun and its hand, about 0.5 an elbow, 1 the shoulder) and
+`Placement::moved_m` how much of the placement is that set move, so the hand goes with the gun and
+the shoulder stays where it was. The muzzle and all that is read through the placement are where the
+gun is. A model with no anchor, or no move, is drawn as before. The `gpu-viewmodel` lab's
+`reference` shot holds an anchored row to the CPU reference.
+
 **A game's own set** sits on top of these three answers. Shooter's Edge's (`games/shooters_edge/view`,
 M48d) is its eight free models, each with its own mount (held length, grip), offset from the eye,
 kick, refire and muzzle light. Its hand switches weapons by putting one away and raising the

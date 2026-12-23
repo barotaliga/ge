@@ -89,6 +89,7 @@ void Q3Serve::rules_bounds(int n, ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi
   hi = game->ents[n].r.absmax;
 }
 Q3EntityState& Q3Serve::rules_state(int n) { return game->ents[n].s; }
+const Q3EntityState& Q3Serve::rules_state(int n) const { return game->ents[n].s; }
 
 ge::gen3::PickEnt Q3Serve::rules_pick(int n) const {
   const sv::Q3Ent& e = game->ents[n];

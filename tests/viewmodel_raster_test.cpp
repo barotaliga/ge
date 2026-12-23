@@ -193,6 +193,33 @@ TEST(coverage_counts_the_pixels_a_model_fills) {
   CHECK(vm::held_coverage(none, p, fov, 64, 64) == 0);
 }
 
+TEST(an_anchored_vertex_stays_out_of_the_guns_move) {
+  // An arm of three points: the hand, the elbow and the shoulder, the gun raised by 0.1 m.
+  vm::HeldModel m;
+  m.frames.emplace_back();
+  m.frames[0].positions = {0, 0, 0, 0.1f, -0.1f, -0.2f, 0.2f, -0.2f, -0.4f};
+  m.frames[0].normals = {0, 1, 0, 0, 1, 0, 0, 1, 0};
+  vm::Placement rest;
+  rest.m[7] = -0.16;
+  vm::Placement raised = rest;
+  raised.m[7] += 0.1;
+  raised.moved_m[1] = 0.1;
+  std::vector<float> at, up, n;
+  vm::place_held(m, rest, 0, 0, 0, at, n);
+  vm::place_held(m, raised, 0, 0, 0, up, n);
+  for (size_t v = 0; v < 3; ++v) CHECK(std::fabs(up[v * 3 + 1] - at[v * 3 + 1] - 0.1f) < 1e-6f);
+  m.anchor = {0, 0.5f, 1};
+  vm::place_held(m, raised, 0, 0, 0, up, n);
+  const float share[3] = {0.1f, 0.05f, 0};
+  for (size_t v = 0; v < 3; ++v) {
+    CHECK(std::fabs(up[v * 3 + 1] - at[v * 3 + 1] - share[v]) < 1e-6f);
+    CHECK(up[v * 3] == at[v * 3] && up[v * 3 + 2] == at[v * 3 + 2]);
+  }
+  // No move: an anchor changes nothing.
+  vm::place_held(m, rest, 0, 0, 0, up, n);
+  CHECK(up == at);
+}
+
 TEST(a_mirrored_draw_is_the_picture_flipped_left_for_right) {
   // A square off to the right: drawn mirrored, the same pixels on the left, its front still drawn.
   std::vector<float> p, n, c;
