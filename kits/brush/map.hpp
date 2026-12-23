@@ -106,6 +106,9 @@ struct Surface {
   // The face's own picture slides along it (38: its texinfo's flag 0x40). A texture's `flowing`
   // is the mark of any of its faces; this is the face's.
   bool flowing = false;
+  // How strongly the face lights the room (38: its texinfo's value under the light flag; 0 none).
+  // A texture's `lamp` is its strongest face's. Not in `map_digest`.
+  int32_t lamp = 0;
 };
 
 // What a liquid surface is, as the reader marks it: the renderer, the light bake and a game read
@@ -133,9 +136,9 @@ struct Texture {
   // - `alpha`: how opaque the face is drawn, where the family stores it (38: a third with the
   //   flag 0x10, two thirds with 0x20, else whole; the least of the name's faces); -1 where it
   //   stores none (29, BSP2, 46).
-  // - `lamp`: how strongly its faces light the room, where the family marks a texture as a
-  //   light's panel (38: the light flag 0x1 with its texinfo's value, the most of the name's
-  //   faces); 0 on any other (29 lights its rooms from entities alone).
+  // - `lamp`: how strongly its faces light the room, where the family marks a texture as a light's
+  //   panel, or how bright an open sky lights the ground (38: the light flag 0x1 with its
+  //   texinfo's value, the most of the name's faces); 0 on any other (29: entities alone).
   // - `flowing`: its faces' picture slides along them (38: the flag 0x40).
   // - `clear`: its faces are drawn but let light through, so they cast no shadow (46: its shader's
   //   translucent contents: a flame, a beam, a flare, a banner, a grate, glass).

@@ -110,6 +110,7 @@
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
 #include "shooters_edge/client/demo_video.hpp"
+#include "shooters_edge/client/download_box.hpp"
 #include "shooters_edge/client/entity_debug.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -142,6 +143,7 @@
 #include "shooters_edge/client/remix_pictures.hpp"
 #include "shooters_edge/client/remix_video.hpp"
 #include "shooters_edge/client/render_words.hpp"
+#include "shooters_edge/client/save_shot.hpp"
 #include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/client/settings.hpp"
 #include "shooters_edge/client/take_in.hpp"
@@ -532,6 +534,8 @@ int run_main(int argc, char** argv) {
   if (!device) return 1;
   if (!cl::open_surface(*device, *window, win.hdr, surface)) return 1;
   ge::render::WindowShots shot_copy(gpu_debug.shot);  // screenshot's and gpudebug's frames
+  cl::SaveShot save_shot(listen, files);              // each save's picture of its moment
+  ge::render::ScreenshotCopy save_copy;
   int w = 0, h = 0;
   window->pixel_size(w, h);
   // The pointer comes in the window's logical units; the menu is laid out in pixels.
@@ -616,6 +620,7 @@ int run_main(int argc, char** argv) {
     cl::draw_screens_joining(game_cvars.screens, overlay, sn::remote_join_shown(remote), t, w, h);
     con_view.frame(dt);
     cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
+    cl::draw_download_box(overlay, game_menu.art(), remote.coming, picture.classic, w, h);
     cl::draw_title_loading(overlay, loader, game_cvars.screens, caption, t - since, t, w, h);
     const wgpu::TextureView target = acquire_frame();
     if (!target) return;
@@ -660,7 +665,8 @@ int run_main(int argc, char** argv) {
 #ifdef SE_MODELS_DIR
   model_dirs.emplace_back(SE_MODELS_DIR);
 #endif
-  const bool weapons_at_eye = cl::load_held_set(adapter, files, model_dirs, weapons);
+  const bool weapons_at_eye = late.weapons_at_eye =
+      cl::load_held_set(adapter, files, model_dirs, weapons);
   // Each weapon's muzzle fire (world_fx.hpp) at its gun's size; a classic game's, its table's.
   const auto held_names = [&](bool at_eye) {
     return at_eye && adapter.game != nullptr ? adapter.game->held_weapons
@@ -852,6 +858,8 @@ int run_main(int argc, char** argv) {
                     .world = world,
                     .shots = shots,
                     .shot_copy = shot_copy,
+                    .save_shot = save_shot,
+                    .save_copy = save_copy,
                     .px_per_unit = px_per_unit,
                     .kDemoSettle = kDemoSettle,
                     .w = w,

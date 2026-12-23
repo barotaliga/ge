@@ -16,12 +16,22 @@
 // draw (MorphDraw::cut, `cut.w` 1) leaves out every fragment that stood above its level. ITS OWN
 // SHADOW (MorphDraw::self_shadow, `self_tile.x` a tile) darkens the shade where its own parts stand
 // between a point and the shade's way: `vs_self` draws the tile, `self_lit` reads it.
+// UNDER THE LIVING LIGHT (`living`, render/morph_living.hpp): a draw with a figure's number
+// (`self_tile.z`, one past it) takes its light from group 3 by `relight_body` in place of `ambient`
+// and `shade`, and `vs_shade` draws it into its lamps' shade tiles.
+// THE MATERIAL LOOK (`material`): a skin with a normal or a surface picture
+// (MorphSkin::has_material). The two go together.
+#feature living
+#feature material
+#set plain =
+#set living = living
+#set material = material
+#set living_material = living material
 #include "render/wgsl/frame.wgsl"
 #include "render/wgsl/warp.wgsl"
+#include "render/wgsl/relight.wgsl"
+#include "render/wgsl/relight_body.wgsl"
 #include "render/wgsl/skin_material.wgsl"
-// THE MATERIAL LOOK: a skin with a normal or a surface picture (MorphSkin::has_material).
-#feature material
-#set material = material
 
 struct Model {
   first_vertex: u32,  // the model's frame 0, vertex 0, in vertices (a vec4u each)
@@ -44,7 +54,7 @@ struct Draw {
   shade: vec4f,  // w: the share a face turned away loses
   shade_dir: vec4f,  // w: over 0 the share the dither leaves out, under 0 the alpha negated
   warp: Warp,  // render/wgsl/warp.wgsl (MorphWarp)
-  burn: vec4f,  // charred, embers, etched, seed (MorphBurn)
+  burn: vec4f,  // charred, burning, etched, seed (MorphBurn)
   // x: the model whose skin it wears (MorphDraw::skin); y: its slot + 1 (0: none); z: a shell's
   // colour, a byte a channel from bit 0, bit 24 set (0: not a shell); w: its push's bits, m
   skin: vec4u,
@@ -54,7 +64,8 @@ struct Draw {
   // A LEVEL CUT (MorphDraw::cut, w 1): x the height from the eye above which nothing is drawn, m
   cut: vec4f,
   // ITS OWN SHADOW (MorphDraw::self_shadow): the sphere round it (its centre from the eye, its
-  // radius, m); x the tile (-1: none), y the share of the shade's lit side a hidden part loses
+  // radius, m); x the tile (-1: none), y the share of the shade's lit side a hidden part loses;
+  // z the figure it is under the living light, plus one (0: none)
   self_box: vec4f,
   self_tile: vec4f,
   blood: array<vec4f, 12>,  // MorphBlood: a wound two: at (rest frame, m), size; run, wet, seed
@@ -216,6 +227,26 @@ fn vs_self(@builtin(vertex_index) vid: u32, @builtin(instance_index) k: u32) ->
   return vec4f(s.xy, clamp(s.z, 0.0, 1.0), 1.0);
 }
 
+#if living
+// A FIGURE SEEN FROM A LAMP (render/relight.hpp's RelightPair): one a draw of the figure a pair.
+struct Cast {
+  view: mat4x4f,  // a world point to the pair's tile
+  who: vec4u,     // x the draw
+}
+@group(2) @binding(0) var<storage, read> casts: array<Cast>;
+
+@vertex
+fn vs_shade(@builtin(vertex_index) vid: u32, @builtin(instance_index) k: u32) ->
+    @builtin(position) vec4f {
+  let d = draws[casts[k].who.x];
+  let m = models[d.info.x];
+  let now = posed(m, d.frames.x, d.frames.y, d.blends.x, indices[m.first_index + vid]);
+  let off = rotate(d.now_rotation, now.position * d.now_place.w);
+  let rel = d.now_place.xyz + warp_vertex(d.warp, frame.time.x, off);
+  return casts[k].view * vec4f(rel + frame.eye.xyz, 1.0);
+}
+#endif
+
 // How lit a point is by its own figure's shade (1 open to it, down to 1 - self_tile.y behind
 // another part): its depth against the tile's at the four nearest texels, blended.
 fn self_lit(d: Draw, rel: vec3f, n: vec3f) -> f32 {
@@ -303,20 +334,40 @@ fn hole_at(uv: vec2f, m: Model, d: Draw) -> bool {
 }
 
 // THE BURN (MorphBurn) on a texel's albedo `a` at the model-frame point `p` (m): the char's soot
-// in patches spreading as it grows, the etch's bleach in pits; and the embers' own light in the
-// char's cracks (w: 1 where a crack glows, its light added by the caller).
+// in patches spreading as it grows, its cracks glowing while it is hot; the acid's patches, eaten
+// down to raw pits, their edges alight and seething with the slime still on them.
+struct Burnt {
+  albedo: vec3f,
+  light: vec3f,  // its own, whites
+};
 const kCharSoot = 0.05;  // the albedo the char leaves of the skin's
-fn morph_burn(b: vec4f, a: vec3f, p: vec3f, t: f32) -> vec4f {
+fn morph_burn(b: vec4f, a: vec3f, p: vec3f, t: f32) -> Burnt {
   let q = p * 9.0 + b.w * 37.0;
   let n = warp_noise(q) * 0.65 + warp_noise(q * 2.7 + 5.3) * 0.35;
   var c = a;
-  var glow = 0.0;
+  var light = vec3f(0.0);
   if (b.z > 0.0) {
-    // The acid: the skin bleached toward a sick yellow and pitted, where its patches reach.
-    let e = smoothstep(1.05 - b.z, 1.25 - b.z, n);
-    let pits = smoothstep(0.55, 0.75, warp_noise(q * 4.1 + 1.7));
-    let bleach = mix(vec3f(dot(c, vec3f(0.3, 0.6, 0.1))), vec3f(0.55, 0.52, 0.22), 0.5);
-    c = mix(c, bleach * (1.0 - 0.6 * pits), e * min(b.z * 1.3, 1.0));
+    // How far inside a patch: 0 at its edge, which creeps on over the skin as the etch grows.
+    let reach = 1.0 - 0.8 * b.z;
+    let e = smoothstep(reach - 0.08, reach + 0.1, n);
+    // Eaten: bleached at the edge, raw and dark in the pits.
+    let pits = smoothstep(0.42, 0.72, warp_noise(q * 4.1 + 1.7)) * smoothstep(0.35, 1.0, e);
+    // The skin's own light goes with its colour, and what is left is the acid's green.
+    let grey = dot(c, vec3f(0.3, 0.6, 0.1));
+    let bleach = mix(c * 0.4, vec3f(0.30, 0.42, 0.07) * (0.35 + 0.65 * grey), 0.75);
+    c = mix(c, mix(bleach, vec3f(0.045, 0.030, 0.008), pits), e);
+    // THE SLIME STILL ON IT (`b.y` with no char: how wet it is) runs down it in streaks and
+    // seethes: cells of gas that swell and go, each on its own beat.
+    if (b.x <= 0.0 && b.y > 0.0) {
+      let run = warp_noise(vec3f(q.x * 2.2, q.y * 0.45 + t * 0.5, q.z * 2.2));
+      let film = b.y * smoothstep(0.75 - 0.6 * b.y, 1.0 - 0.5 * b.y, 0.5 * run + 0.6 * n);
+      let beat = warp_noise(q * 6.5 + vec3f(0.0, t * 1.7, t * 2.3));
+      let foam = smoothstep(0.62, 0.8, beat) * film;
+      let front = e * (1.0 - e) * 4.0 * b.y;  // the edge it is eating along
+      c = mix(c, vec3f(0.20, 0.42, 0.04), 0.75 * film);
+      c = mix(c, vec3f(0.62, 0.78, 0.30), 0.7 * foam);
+      light = vec3f(0.30, 0.85, 0.06) * (0.10 * film + (0.35 + 0.5 * beat) * front);
+    }
   }
   if (b.x > 0.0) {
     // The char: soot over the patches its level reaches, edged by a brown scorch.
@@ -325,14 +376,16 @@ fn morph_burn(b: vec4f, a: vec3f, p: vec3f, t: f32) -> vec4f {
     let scorch = smoothstep(reach - 0.2, reach, n) * (1.0 - soot);
     c = mix(c, c * vec3f(0.45, 0.32, 0.22), scorch * 0.8);
     c = mix(c, c * kCharSoot, soot);
-    // The embers: the cracks of the char glowing while it is hot, flickering.
+    // The embers: the cracks of the char glowing while it is hot, flickering: a deep orange-red, a
+    // few times the picture's white at their brightest.
     if (b.y > 0.0) {
       let crack = 1.0 - abs(warp_noise(q * 3.3 + vec3f(0.0, t * 0.7, 0.0)) * 2.0 - 1.0);
       let flicker = 0.6 + 0.4 * warp_noise(q * 0.8 + vec3f(t * 3.0));
-      glow = soot * smoothstep(0.82, 0.97, crack) * b.y * flicker;
+      light += vec3f(1.0, 0.32, 0.06) *
+               (3.0 * soot * smoothstep(0.82, 0.97, crack) * b.y * flicker);
     }
   }
-  return vec4f(c, glow);
+  return Burnt(c, light);
 }
 
 // THE BLOOD (MorphBlood; render/morph.cpp's `wound_cover` is the CPU twin): how much of the skin at
@@ -386,6 +439,13 @@ fn morph_blood(d: Draw, a: vec3f, p: vec3f) -> vec3f {
   }
   return c;
 }
+
+#if living
+// Cloth, leather and worn metal, painted into one skin. Any smoother, and the room's light on a
+// surface seen at a glance covers a dark skin's picture.
+const kFigureRough = 0.75;
+const kFigureSpec = 0.4;  // where the paint is bright; a black part gleams little
+#endif
 
 struct FragmentOut {
   @location(0) colour: vec4f,
@@ -468,11 +528,11 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
 #else
   var s = skin_at(in.uv, m, d);
 #endif
-  var ember = 0.0;
+  var ember = vec3f(0.0);
   if (any(d.burn.xyz > vec3f(0.0))) {
     let burnt = morph_burn(d.burn, s.rgb, in.local.xyz, frame.time.x);
-    s = vec4f(burnt.rgb, s.w);
-    ember = burnt.w;
+    s = vec4f(burnt.albedo, s.w);
+    ember = burnt.light;
   }
   if (d.blood[0].w > 0.0) {
     s = vec4f(morph_blood(d, s.rgb, in.rest), s.w);
@@ -482,28 +542,48 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
 #if material
   k.s.albedo = s.rgb;
   let v = -normalize(in.rel);
-  let l = normalize(d.shade_dir.xyz + vec3f(0.0, 1e-6, 0.0));
-  let open = self_lit(d, in.rel, k.face);
-  let unit = select(1.0, PI * white_luminance(), d.ambient.w > 0.5);
-  // Light from everywhere (the draw's ambient less what a face turned away loses, the sky's) and
-  // light from one way (the shade, the sun).
-  let turned = d.shade.rgb * (d.shade.w * min(dot(k.n, l), 0.0));
-  let even = max(d.ambient.rgb + turned, vec3f(0.0)) * unit;
-  var c = s.rgb / PI * (1.0 - k.s.metal) * (even + outdoor * sky_irradiance(k.n)) * k.occ;
-  c += skinned_lit(k, v, l, d.shade.rgb * (unit * open));
-  if (outdoor > 0.0) {
-    c += skinned_lit(k, v, frame.sun.xyz, sun_light_open(y) * outdoor);
+  // What it reflects (`other`): the room where the game drew one round the eye, else the light it
+  // stands in and outdoors the sky's.
+  let ray = reflect(-v, k.n);
+  var c: vec3f;
+  var other: vec3f;
+#if living
+  let figure = d.self_tile.z > 0.0;
+#else
+  let figure = false;
+#endif
+  if (figure) {
+#if living
+    let who = u32(d.self_tile.z) - 1u;
+    let turn = relight_turn(in.position.xy);
+    var sum = relight_body_lamps(who, k.s, in.rel + frame.eye.xyz, k.face, k.n, v, turn);
+    sum.diffuse += relight_room(relight.bodies[who], k.n) * ((1.0 - k.s.metal) * k.occ);
+    sum = relight_eye(sum);
+    let shown = relight.sizes_c.z * white_luminance();
+    c = (s.rgb * sum.diffuse + sum.specular) * shown;
+    other = relight_room(relight.bodies[who], ray) * shown;
+#endif
+  } else {
+    let l = normalize(d.shade_dir.xyz + vec3f(0.0, 1e-6, 0.0));
+    let open = self_lit(d, in.rel, k.face);
+    let unit = select(1.0, PI * white_luminance(), d.ambient.w > 0.5);
+    // Light from everywhere (the draw's ambient less what a face turned away loses, the sky's) and
+    // light from one way (the shade, the sun).
+    let turned = d.shade.rgb * (d.shade.w * min(dot(k.n, l), 0.0));
+    let even = max(d.ambient.rgb + turned, vec3f(0.0)) * unit;
+    c = s.rgb / PI * (1.0 - k.s.metal) * (even + outdoor * sky_irradiance(k.n)) * k.occ;
+    c += skinned_lit(k, v, l, d.shade.rgb * (unit * open));
+    if (outdoor > 0.0) {
+      c += skinned_lit(k, v, frame.sun.xyz, sun_light_open(y) * outdoor);
+    }
+    other = d.ambient.rgb * (unit / PI * room_shape(ray.y, k.s.rough));
+    if (outdoor > 0.0) {
+      let up = normalize(vec3f(ray.x, max(ray.y, 0.02), ray.z));
+      let blur = smoothstep(0.2, 0.75, k.s.rough);
+      other += mix(sky_luminance(up), sky_irradiance(up) / PI, blur) * outdoor;
+    }
   }
   c += local_lights(k.s, in.rel, k.n, v, in.position.xyz);
-  // What it reflects: the room where the game drew one round the eye, else the light it stands in
-  // and outdoors the sky's.
-  let ray = reflect(-v, k.n);
-  var other = d.ambient.rgb * (unit / PI * room_shape(ray.y, k.s.rough));
-  if (outdoor > 0.0) {
-    let up = normalize(vec3f(ray.x, max(ray.y, 0.02), ray.z));
-    let blur = smoothstep(0.2, 0.75, k.s.rough);
-    other += mix(sky_luminance(up), sky_irradiance(up) / PI, blur) * outdoor;
-  }
   let nv = max(dot(k.n, v), 1e-4);
   c += room_along(room, linear_clamp, in.rel, ray, k.s.rough, other, 16.0 * white_luminance()) *
        env_brdf(surface_f0(k.s), k.s.rough, nv) * skin_seen(k.occ, k.s.rough, nv, ray, k.face);
@@ -520,12 +600,27 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     own = own * (PI * white_luminance());  // in the scene's white (MorphDraw::light_in_white)
   }
   let light = outdoor * (sun + sky_irradiance(n)) + own;
+#if living
+  var c: vec3f;
+  if (d.self_tile.z > 0.0) {
+    var skin = matte(s.rgb);
+    skin.rough = kFigureRough;
+    skin.spec = kFigureSpec * clamp(dot(s.rgb, vec3f(0.2126, 0.7152, 0.0722)) * 6.0, 0.0, 1.0);
+    let turn = relight_turn(in.position.xy);
+    let sum = relight_body(u32(d.self_tile.z) - 1u, skin, in.rel + frame.eye.xyz, n,
+                           -normalize(in.rel), turn);
+    c = (s.rgb * (sum.diffuse * relight.sizes_c.z + s.w * d.blends.z) +
+         sum.specular * relight.sizes_c.z) * white_luminance();
+  } else {
+    c = s.rgb / PI * light + s.rgb * (s.w * d.blends.z * white_luminance());
+  }
+#else
   var c = s.rgb / PI * light + s.rgb * (s.w * d.blends.z * white_luminance());
+#endif
   // The lamps on its skin (a torch carried past, a muzzle's flash), on a matte face.
   c += local_lights(matte(s.rgb), in.rel, n, -normalize(in.rel), in.position.xyz);
 #endif
-  // The embers' light: a deep orange-red, a few times the picture's white at their brightest.
-  c += vec3f(1.0, 0.32, 0.06) * (ember * 3.0 * white_luminance());
+  c += ember * white_luminance();  // the burn's own light
   c = warp_shade(d.warp, c, burn);
   let gone = 1.0 - clamp(d.warp.a.x, 0.0, 1.0);
   var out: FragmentOut;

@@ -38,6 +38,7 @@
 #include "shooters_edge/q3/client/q3_marks.hpp"
 #include "shooters_edge/q3/client/q3_model_meshes.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
+#include "shooters_edge/q3/client/q3_strikes.hpp"
 #include "shooters_edge/q3/client/q3_team_arena_looks.hpp"
 #include "shooters_edge/q3/client/q3_team_bases.hpp"
 #include "shooters_edge/q3/client/q3_thing_read.hpp"
@@ -173,6 +174,22 @@ struct Remembered {
   ge::shooter::Vec3f at{};  // where it stood when last drawn (v_deathcam's burst is looked up here)
 };
 
+// While it stands the list's models cast no shadow (cg_shadows 2), then as before; `wanted` false:
+// it changes nothing.
+class CastsNone {
+ public:
+  explicit CastsNone(ca::Q3MeshList& list, bool wanted = true) : list_(list), was_(list.casts) {
+    if (wanted) list_.casts = false;
+  }
+  ~CastsNone() { list_.casts = was_; }
+  CastsNone(const CastsNone&) = delete;
+  CastsNone& operator=(const CastsNone&) = delete;
+
+ private:
+  ca::Q3MeshList& list_;
+  bool was_;
+};
+
 class Q3Things final : public WorldThings {
  public:
   bool read(const ThingsRead& r);
@@ -267,6 +284,8 @@ class Q3Things final : public WorldThings {
   // The items' and the shots' meshes, which throw theirs too: after the figures' in the frame's
   // list, so `cast_` keeps the figures' rows.
   std::vector<ThingsCaster> thing_casters_;
+  std::vector<FigureBox> touches_;     // what a slime meets that has no mesh of its own there
+  std::vector<LiquidStrike> strikes_;  // and the shots
   // Each caster's figure (by `casters_`' row): its entity and whether it lies dying or dead.
   struct Cast {
     int32_t client = -1, entity = 0;

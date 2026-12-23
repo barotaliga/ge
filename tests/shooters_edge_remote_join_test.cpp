@@ -308,10 +308,64 @@ TEST(the_console_covers_the_screen_while_a_joined_server_s_files_come) {
   CHECK_MSG(
       view.full() && view.foot() == "maps/aerowalk.bsp" && view.foot_progress() == 0.4,
       view.foot() + " " + std::to_string(view.foot_progress()) + " " + std::to_string(view.full()));
+  view.set_full(false);  // the game's own start ends meanwhile and lets the console go
+  cn::remote_console_foot(r, view);
+  CHECK(view.full());
   shooters_edge::net::q1_join(r).end.dl.active = false;
   shooters_edge::net::q1_join(r).end.stage = cn::ClientStage::active;
   cn::remote_console_foot(r, view);
   CHECK(!view.full() && view.foot().empty() && view.foot_progress() < 0);
+}
+
+// The file coming is kept with its bytes, its size and the time since it was first seen, for the
+// words drawn over the console, in a QuakeWorld and a Quake II join alike.
+TEST(a_file_coming_while_joining_is_told_with_its_bytes_and_how_long_it_has_taken) {
+  ge::console::Console con;
+  ge::console::ConsoleView view(con);
+  cn::Remote r;
+  r.active = true;
+  r.server_name = "arena";
+  r.joined = &cn::q1_net_module;
+  cn::QwClientEnd& qw = cn::q1_join(r).end;
+  qw.stage = cn::ClientStage::signon;
+  r.now_us = 5'000'000;
+  cn::remote_console_foot(r, view);
+  CHECK(!r.coming);
+  qw.dl.active = true;
+  qw.dl.name = "maps/dm2.bsp";
+  qw.dl.bytes.resize(20480);
+  qw.dl.percent = 25;  // blocks tell a share, no size
+  cn::remote_console_foot(r, view);
+  CHECK(r.coming && r.coming->for_s == 0 && r.coming->server == "arena");
+  r.now_us += 3'000'000;
+  qw.dl.bytes.resize(40960);
+  qw.dl.percent = 50;
+  cn::remote_console_foot(r, view);
+  CHECK(r.coming && r.coming->file == "maps/dm2.bsp" && r.coming->for_s == 3);
+  CHECK(r.coming && r.coming->got == 40960 && r.coming->size == 81108);
+  qw.dl.name = "progs/v_nail.mdl";  // the next file has its own clock
+  qw.dl.chunked = true;
+  qw.dl.size = 3000;
+  qw.dl.have = {true, true, true};
+  cn::remote_console_foot(r, view);
+  CHECK(r.coming && r.coming->for_s == 0 && r.coming->got == 3000 && r.coming->size == 3000);
+  qw.stage = cn::ClientStage::active;
+  cn::remote_console_foot(r, view);
+  CHECK(!r.coming);
+
+  cn::Remote two;
+  two.active = true;
+  two.joined = cn::net_module("q2");
+  cn::Q2Remote& q2 = cn::q2_remote(two);
+  q2.end = std::make_unique<cn::Q2ClientEnd>();
+  q2.end->stage = cn::ClientStage::signon;
+  q2.end->fetching = "maps/q2dm1.bsp";
+  q2.end->fetched_bytes.resize(30000);
+  q2.end->fetched_from = 10000;
+  q2.end->fetched_percent = 10;
+  cn::remote_console_foot(two, view);
+  CHECK(two.coming && two.coming->file == "maps/q2dm1.bsp" && two.coming->got == 30000);
+  CHECK(two.coming && two.coming->held == 10000 && two.coming->size == 285714);
 }
 
 TEST(net_clientport_binds_the_client_s_socket_and_moves_it_at_once) {

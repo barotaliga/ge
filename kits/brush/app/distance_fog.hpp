@@ -20,7 +20,9 @@
 // - **The sky**: `linear` air hides it: it is not drawn, the frame starts as the fog's colour, and
 //   nothing past the fog's end is drawn. Under exponential air the sky's clouds take the sky's own
 //   fog when one is given (`sky`), on a cube round the eye `kSkyFogReach` units to a face, else
-//   none: the air's never lies over the sky. The sky box's six pictures take none.
+//   none; or, when the frame asks (`FrameFog::air_over_sky`), the air's own by how far off the
+//   clouds hang, as far as the view reaches of the map (view_reach.hpp). The sky box's six
+//   pictures take none.
 //
 // THE SKY SCENE (`FrameFog::scene`): a small model of the far land somewhere in the map, drawn
 // behind everything: each frame the world is drawn from its point first, turned as the eye is, then
@@ -35,14 +37,14 @@
 //   there is fogged, its sky neither.
 // - Linear air still hides the sky, in the scene too.
 //
-// Only the classic picture draws it so: a draw played over another frame stands in that frame's
-// own fog (`MaterialView::flat_fog`), and the other looks take the air's as the nearest flat fog
-// (`flat_distance_fog`).
+// The classic picture draws it so. The modern look takes the air as the nearest flat fog
+// (`flat_distance_fog`), which what is played over its frame stands in too
+// (`MaterialView::flat_fog`), and draws the scene as a view of its own (sky_behind.hpp).
 //
 // ge:summary The classic picture's distance fog: its two forms, the passes that take it, the sky
 // ge:keywords distance-fog fog global-fog linear-fog exponential-fog fogvars skyfogvars map_fog
 // ge:keywords sky_fog no_fog fog_on fog-measure from-eye quality-0 classic-picture far-plane
-// ge:keywords flat_distance_fog modern-look
+// ge:keywords flat_distance_fog modern-look air_over_sky sky_share clouds
 // ge:keywords sky-scene sky-portal skybox-view second-view
 // ge:skill brush render
 // ge:test tests/brush_distance_fog_test.cpp
@@ -76,18 +78,23 @@ struct SkyScene {
   DistanceFog fog;    // its own, in place of the air's; none: nothing in it is fogged
 };
 
-// A frame's: the air's, and the sky's own (none: a clear sky), read only while the air has one.
+// A frame's: the air's, and the sky's own (none: a clear sky, or the air's where
+// `air_over_sky` asks), read only while the air has one.
 struct FrameFog {
   DistanceFog air, sky;
   FogMeasure measure = FogMeasure::from_eye;
+  // Exponential air lies over a sky that has no fog of its own, in the scene behind the map too
+  // where that scene's air is fogged, by whichever form.
+  bool air_over_sky = false;
   SkyScene scene;
 };
 
 // The fogs one view of a frame is drawn in, and whether its sky is drawn: the sky scene's view
 // (`scene`), or any other.
 struct ViewFog {
-  DistanceFog air, sky;
+  DistanceFog air, sky;  // `sky`: what its clouds stand in
   bool draws_sky = true;
+  bool sky_near = false;  // on the small cube of a sky's own fog, else as far as the view reaches
 };
 ViewFog view_fog(const FrameFog& frame, bool scene);
 
@@ -102,8 +109,12 @@ float fog_share(const DistanceFog& fog, float distance);
 // The renderer's flat fog (render/view.hpp) nearest to a frame's air: a linear one's half and nine
 // tenths, an exponential one's half, lie as far off. `brightening`: how many times the display
 // brightens a frame's colour, which the fog's is before. Its share of the sky: whole under linear
-// air (the sky is not to be seen), else what the sky's own fog hides at `kSkyFogReach`.
-render::FlatFog flat_distance_fog(const FrameFog& frame, float brightening);
+// air (the sky is not to be seen), else what the sky's own fog hides at `kSkyFogReach`, or the
+// air's own at `clouds_away` map units where it lies over the sky (`sky_share`).
+render::FlatFog flat_distance_fog(const FrameFog& frame, float brightening, float clouds_away = 0);
+// The share of a view's sky its fog hides, its clouds `clouds_away` map units off when they hang by
+// the view's reach.
+float sky_share(const ViewFog& view, float clouds_away);
 // Whether stage `stage` of a material takes the distance fog.
 bool stage_takes_fog(const Material& m, int stage);
 

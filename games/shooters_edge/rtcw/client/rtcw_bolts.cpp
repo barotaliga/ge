@@ -123,7 +123,7 @@ void look_for_foes(Frame& f, const RtcwBoltSource& s, std::span<const RtcwBoltTa
   std::vector<std::pair<float, int32_t>> foes;
   for (const RtcwBoltTarget& t : targets) {
     const float far = far_apart(s.at, t.at);
-    if (t.entity == s.entity || t.team == s.team || far >= s.reach ||
+    if (t.dead || t.entity == s.entity || t.team == s.team || far >= s.reach ||
         dot(ahead, way_to(s.body, t.at)) <= kAhead || f.sweep(s.body, t.at).part < 1)
       continue;
     foes.emplace_back(far, t.entity);
@@ -166,7 +166,7 @@ void throw_gun(Frame& f, const RtcwBoltSource& s, std::span<const RtcwBoltTarget
   for (size_t n = 0; n < held.ends.size(); ++n) {
     End& end = held.ends[n];
     const auto foe = std::ranges::find(targets, end.foe, &RtcwBoltTarget::entity);
-    if (end.foe >= 0 && foe != targets.end()) {
+    if (end.foe >= 0 && foe != targets.end() && !foe->dead) {
       end.at = scatter(f.dice, foe->at, 6, 20);
       end.at[2] -= 8;
     } else if (f.now >= end.until_ms || far_apart(s.at, end.at) > s.reach ||
@@ -188,13 +188,16 @@ void throw_gun(Frame& f, const RtcwBoltSource& s, std::span<const RtcwBoltTarget
     for (int32_t k = 0; k < at_once; ++k)
       run_bolt(f, s.at, end.at, wide, end.foe < 0, row * row * 3 + static_cast<uint32_t>(k) * 40);
   }
-  // It lights what it is aimed at, but for a frame here and there.
+  // It lights what it is aimed at, but for a frame here and there, and now and then twice over.
   constexpr float kLit = 300;
-  if (f.now / 50 % (4 + f.now % 4) == 1) return;
+  const int32_t flicker = f.now / 50 % (4 + f.now % 4);
+  if (flicker == 1) return;
   const V3 to = along(s.at, ahead, kLit);
   const float part = f.sweep(s.at, to).part;
-  RtcwTrailLight& light = f.bolts.lights.emplace_back(
-      RtcwTrailLight{.colour = {0.2f, 0.6f, 1}, .reach = 256 + 600 * part});
+  RtcwTrailLight& light =
+      f.bolts.lights.emplace_back(RtcwTrailLight{.colour = {0.2f, 0.6f, 1},
+                                                 .reach = 256 + 600 * part,
+                                                 .times = uint8_t(flicker == 0 ? 2 : 1)});
   std::ranges::copy(along(s.at, ahead, kLit * part), std::begin(light.at));
 }
 
@@ -209,9 +212,79 @@ constexpr LoperStorm kLoperIdles = {80, 3}, kLoperCharged = {360, 9};
 void shine_loper(Frame& f, const RtcwBoltSource& s) {
   const auto swing = static_cast<float>(core::libm::sin(f.now));
   const float pale = 0.2f + 0.3f * std::fabs(swing);
-  RtcwTrailLight& light = f.bolts.lights.emplace_back(RtcwTrailLight{
-      .colour = {pale, 0.3f + 0.7f * pale, 1}, .reach = kLoperIdles.reach * (2.75f + swing / 4)});
+  RtcwTrailLight& light =
+      f.bolts.lights.emplace_back(RtcwTrailLight{.colour = {pale, 0.3f + 0.7f * pale, 1},
+                                                 .reach = kLoperIdles.reach * (2.75f + swing / 4),
+                                                 .times = 2});
   std::ranges::copy(s.at, std::begin(light.at));
+}
+
+// Whether `every_ms` are over since `last`, which then is now.
+bool due(std::optional<int32_t>& last, int32_t now_ms, int32_t every_ms) {
+  if (last && now_ms >= *last && now_ms - *last <= every_ms) return false;
+  last = now_ms;
+  return true;
+}
+
+constexpr const char* kStruckHeard = "sound/world/electrocute.wav";
+
+// Its light when charged: how far it reaches at the least and the most, and how long it outlives
+// it.
+struct LoperCharge {
+  float nearest = 450, farthest = 750;
+  int32_t dies_ms = 400;
+};
+constexpr LoperCharge kCharge;
+
+// What is left of its charge, 1 to 0.
+float charge_left(RtcwBolts::Held& held, bool charged, int32_t now_ms) {
+  if (charged) held.charged_ms = now_ms;
+  const int32_t since = held.charged_ms ? now_ms - *held.charged_ms : kCharge.dies_ms;
+  if (since < kCharge.dies_ms)
+    return 1 - static_cast<float>(std::max(since, 0)) / static_cast<float>(kCharge.dies_ms);
+  held.charged_ms.reset();
+  return 0;
+}
+
+// The ground is lit far about it, wider and narrower over some seconds of its own.
+RtcwTrailLight charge_light(const RtcwBoltSource& s, float left, int32_t now_ms) {
+  const auto turn = static_cast<double>(now_ms % ((s.entity + 2) * 1000)) / 1000;
+  const auto wide = static_cast<float>((core::libm::sin(turn) + 1) / 2);
+  const float pale = 0.2f + 0.3f * std::fabs(static_cast<float>(core::libm::sin(now_ms)));
+  RtcwTrailLight light{.colour = {pale * left, (0.2f + 0.8f * pale) * left, left},
+                       .reach = std::lerp(kCharge.nearest, kCharge.farthest, wide),
+                       .times = 2};
+  std::ranges::copy(s.body, std::begin(light.at));
+  return light;
+}
+
+// It crackles somewhere round it, at its feet more than its head.
+void crackle(Frame& f, const V3& body, RtcwBolts::Held& held) {
+  constexpr int32_t kEveryMs = 30;
+  constexpr V3 kFeet{0, 0, -20};
+  if (!due(held.crackled_ms, f.now, kEveryMs)) return;
+  f.bolts.heard.push_back(
+      {.name = kStruckHeard, .at = scatter(f.dice, along(body, kFeet, 1), 256, 256)});
+}
+
+void charge_loper(Frame& f, const RtcwBoltSource& s, RtcwBolts::Held& held) {
+  const float left = charge_left(held, s.charged, f.now);
+  if (left <= 0) return;
+  f.bolts.lights.push_back(charge_light(s, left, f.now));
+  crackle(f, s.body, held);
+}
+
+// A bolt that found a new end snaps: where it strikes the viewer, or on a wall, and that is told
+// from thrice as far off, to be fainter.
+void snap(Frame& f, RtcwBolts::Held& held, const V3& at, bool strikes) {
+  constexpr int32_t kSnapsMs = 100;
+  constexpr const char* kOnWalls[] = {"sound/world/electzap1.wav", "sound/world/electzap2.wav",
+                                      "sound/world/electzap3.wav"};
+  if (!due(held.snapped_ms, f.now, kSnapsMs)) return;
+  if (strikes) return f.bolts.heard.push_back({.name = kStruckHeard, .at = at});
+  const V3 eye{f.eye.at[0], f.eye.at[1], f.eye.at[2]};
+  f.bolts.heard.push_back(
+      {.name = kOnWalls[core::int_in(f.dice, 0, 2)], .at = along(eye, along(at, eye, -1), 3)});
 }
 
 void throw_loper(Frame& f, const RtcwBoltSource& s, std::span<const RtcwBoltTarget> targets,
@@ -220,13 +293,14 @@ void throw_loper(Frame& f, const RtcwBoltSource& s, std::span<const RtcwBoltTarg
   const auto [reach, bolts] = s.charged ? kLoperCharged : kLoperIdles;
   held.ends.resize(bolts);
   const auto viewer = std::ranges::find(targets, true, &RtcwBoltTarget::viewer);
-  const bool strikes = s.strikes && viewer != targets.end();
+  const bool strikes = s.strikes && viewer != targets.end() && !viewer->dead;
   for (size_t n = 0; n < held.ends.size(); ++n) {
     End& end = held.ends[n];
     const bool away = far_apart(s.body, end.at) > reach;
     if (strikes && (away || f.now >= end.until_ms || f.now - end.since_ms > kStrikesMs)) {
       end = {.at = scatter(f.dice, viewer->at, 12, 32), .since_ms = f.now};
       end.until_ms = f.now + kStrikesMs;
+      snap(f, held, end.at, true);
     } else if (away || f.now >= end.until_ms) {
       const auto aim = [&] {
         V3 to = scatter(f.dice, s.body, reach, reach);
@@ -234,12 +308,26 @@ void throw_loper(Frame& f, const RtcwBoltSource& s, std::span<const RtcwBoltTarg
         return to;
       };
       if (!s.stands || !find_wall(f, s.body, kStaysMs, aim, end)) continue;
+      snap(f, held, end.at, false);
     }
     if (far_apart(s.body, end.at) > reach) continue;
     const auto row = static_cast<uint32_t>(n);
     run_bolt(f, s.at, end.at, static_cast<float>(core::range(f.dice, 25, 37)), !s.strikes, row * 7);
   }
   shine_loper(f, s);
+  charge_loper(f, s, held);
+}
+
+// One that lightning struck throws its light about, a new reach each frame, for as long as it
+// shines.
+void light_struck(Frame& f, std::span<const RtcwBoltTarget> targets) {
+  constexpr float kWidest = 256;
+  for (const RtcwBoltTarget& t : targets) {
+    if (rtcw_shocked(f.bolts, t.entity, f.now) <= 0) continue;
+    RtcwTrailLight& light = f.bolts.lights.emplace_back(RtcwTrailLight{
+        .colour = {0.2f, 0.6f, 1}, .reach = static_cast<float>(core::range(f.dice, 0, kWidest))});
+    std::ranges::copy(t.at, std::begin(light.at));
+  }
 }
 
 void throw_coil(Frame& f, const RtcwBoltSource& s, RtcwBolts::Held& held) {
@@ -282,6 +370,7 @@ void step_rtcw_bolts(RtcwBolts& bolts, std::span<const RtcwBoltSource> sources,
   bolts.ribbons.clear();
   bolts.lights.clear();
   bolts.scorches.clear();
+  bolts.heard.clear();
   Frame f{.bolts = bolts, .eye = eye, .now = now_ms, .dice = dice, .sweep = sweep};
   for (const RtcwBoltSource& s : sources) {
     RtcwBolts::Held& held = bolts.held[s.entity];
@@ -298,6 +387,7 @@ void step_rtcw_bolts(RtcwBolts& bolts, std::span<const RtcwBoltSource> sources,
         break;
     }
   }
+  light_struck(f, targets);
   // One that stopped, or a clock set back, begins afresh.
   std::erase_if(bolts.held, [now_ms](const auto& h) { return h.second.seen_ms != now_ms; });
   std::erase_if(bolts.shocked, [now_ms](const auto& s) {

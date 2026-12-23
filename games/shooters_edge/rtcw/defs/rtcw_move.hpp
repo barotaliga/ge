@@ -81,6 +81,8 @@ inline constexpr float kRtcwViewStand = 40, kRtcwViewCrouch = 16, kRtcwViewDead 
 inline constexpr float kRtcwRunSpeedScale = 0.8f, kRtcwSprintSpeedScale = 1.1f,
                        kRtcwCrouchSpeedScale = 0.25f;
 inline constexpr int32_t kRtcwSprintFull = 20000;  // the stamina a rested player has, ms
+// The yaw of a dead body that turns to nobody: its view goes where it looks.
+inline constexpr int32_t kRtcwLooksAbout = 999;
 inline constexpr int32_t kRtcwDefaultGravity = 800, kRtcwDefaultSpeed = 320;
 inline constexpr int kRtcwMaxTouch = 32;
 

@@ -157,6 +157,17 @@ bool shown_crouched(void* ctx, int shooter, int target, sh::Vec3f& at, sh::Vec3f
   return true;
 }
 
+// Shown standing in Ana's line at x 300, wherever he is.
+bool shown_ahead(void* ctx, int shooter, int target, sh::Vec3f& at, sh::Vec3f& mins,
+                 sh::Vec3f& maxs) {
+  const auto& s = *static_cast<const sv::Q2Server*>(ctx);
+  if (shooter != 0 || target != 1) return false;
+  at = {300, 0, float(s.players[0].move.origin[2]) * 0.125f};
+  mins = s.players[1].mins;
+  maxs = s.players[1].maxs;
+  return true;
+}
+
 }  // namespace
 
 // A gun's shot goes out as its muzzle flash (the value a client plays the sound and the tails
@@ -258,6 +269,32 @@ TEST(a_rail_meets_the_others_where_the_shooter_saw_them) {
   give(*c, sv::SqWeapon::railgun, 10);
   run(*c, 8, sh::kButtonAttack);
   CHECK_MSG(c->p(1).health == 100, std::to_string(c->p(1).health));
+}
+
+// sv_antilag_cover: Ben is shown in Ana's line and stands under the floor by now. Without it the
+// slug hits him there; with it the floor between them saves him, and only then.
+TEST(a_player_who_has_reached_cover_is_hit_only_without_the_cover_setting) {
+  for (const bool cover : {false, true}) {
+    auto a = facing(300);
+    give(*a, sv::SqWeapon::railgun, 10);
+    a->s().lag_place = &shown_ahead;
+    a->s().lag_ctx = &a->s();
+    a->s().lag_cover = cover;
+    a->p(1).move.origin[2] = -400 * 8;
+    run(*a, 8, sh::kButtonAttack);
+    CHECK(a->p(0).body.ammo[int(sv::SqAmmo::slugs)] == 9);
+    CHECK_MSG((a->p(1).health < 100) == !cover, std::to_string(a->p(1).health));
+    CHECK(a->s().lag_shooter == -1);
+  }
+  // In plain sight 60 units aside by now: hit where he was seen, cover or not.
+  auto b = facing(300);
+  give(*b, sv::SqWeapon::railgun, 10);
+  b->s().lag_place = &shown_ahead;
+  b->s().lag_ctx = &b->s();
+  b->s().lag_cover = true;
+  b->p(1).move.origin[1] = 60 * 8;
+  run(*b, 8, sh::kButtonAttack);
+  CHECK(b->p(1).health < 100);
 }
 
 TEST(the_aim_help_bends_a_granted_players_rail_onto_a_head_it_passes_over) {
@@ -378,7 +415,7 @@ TEST(a_rocket_at_the_floor_lifts_its_shooter_and_hurts_him_by_half) {
 }
 
 TEST(bullets_take_eight_each_and_a_number_key_changes_the_weapon) {
-  auto a = facing(200);
+  auto a = facing(-100);
   const sv::SqWeaponRow& mg = sv::kSqWeapons[int(sv::SqWeapon::machinegun)];
   a->p(0).body.counts[sv::sq_item(mg.item)] = 1;
   a->p(0).body.ammo[int(sv::SqAmmo::bullets)] = 3;

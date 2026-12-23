@@ -169,6 +169,7 @@ void q2_net_antilag(Q2NetServer& s) {
   const bool on = s.cfg.antilag > 0;
   s.game->lag_place = on ? &lag_place : nullptr;
   s.game->lag_ctx = on ? &s : nullptr;
+  s.game->lag_cover = s.cfg.antilag_cover;
   s.game->lag_missiles = s.cfg.antilag >= 2 && s.cfg.antilag_projectiles;
 }
 
@@ -338,14 +339,14 @@ void frame_body(Q2NetServer& s, int64_t now_us) {
   if (s.game != nullptr && s.cfg.antilag)  // where each player stands now, for the rewinds
     for (int i = 0; i < sh::kMaxClients; i++) {
       if (s.clients[i].stage != Q2Slot::active) {
-        antilag_clear(s.antilag, i);
+        sh::antilag_clear(s.antilag, i);
         continue;
       }
       const sv::Q2Player& p = s.game->players[i];
       const int32_t* o = p.move.origin;
-      antilag_record(s.antilag, i, s.now,
-                     {float(o[0]) * 0.125f, float(o[1]) * 0.125f, float(o[2]) * 0.125f}, p.mins,
-                     p.maxs);
+      sh::antilag_record(s.antilag, i, s.now,
+                         {float(o[0]) * 0.125f, float(o[1]) * 0.125f, float(o[2]) * 0.125f}, p.mins,
+                         p.maxs);
     }
   send_frames(s);
   record_multiview(s);

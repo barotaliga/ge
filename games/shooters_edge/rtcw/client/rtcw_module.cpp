@@ -11,12 +11,17 @@
 #include "shooters_edge/rtcw/client/rtcw_cvars.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_game_screen.hpp"
+#include "shooters_edge/rtcw/client/rtcw_match_eyes.hpp"
 
 namespace shooters_edge::client {
 
 extern const ClientModule rtcw_client_module;
 const ClientModule rtcw_client_module{.id = "rtcw",
+                                      .demo_unwrap = &RtcwDemoEyes::unwrap,
+                                      .demo_begin = &rtcw_play_open,
                                       .demo_next = &rtcw_play_next,
+                                      .demo_follow = &RtcwDemoEyes::follow,
+                                      .live_eye = &RtcwDemoEyes::live_eye,
                                       .adapter = &rtcw_adapter,
                                       .frame_things = &rtcw_frame_things,
                                       .view_between = &rtcw_view_between,

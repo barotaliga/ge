@@ -299,8 +299,9 @@ void send_frames(Q2NetServer& s) {
       send_to(s, c.address, c.last_out.data(), c.last_out.size());
       size += static_cast<int>(c.last_out.size());
     }
-    c.sent_frame[frame & 63] = frame;
-    c.sent_at[frame & 63] = s.now;
+    const int32_t number = c.wire.last_frame;  // as the client acknowledges it (they start at 1)
+    c.sent_frame[number & 63] = number;
+    c.sent_at[number & 63] = s.now;
     c.frames++;
   }
 }
@@ -317,16 +318,16 @@ bool lag_place(void* ctx, int shooter, int target, sh::Vec3f& at, sh::Vec3f& min
   const Q2NetClient& tc = s.clients[target];
   // A bot aims at where players are; a bot is never moved.
   if (sc.stage != Q2Slot::active || tc.stage != Q2Slot::active || tc.spectator) return false;
-  if (!antilag_wanted(info_get(sc.userinfo, "cl_antilag"))) return false;
+  if (!sh::antilag_wanted(info_get(sc.userinfo, "cl_antilag"))) return false;
   const bool known = sc.acked > 0 && sc.sent_frame[sc.acked & 63] == sc.acked;
   const double acked = known ? sc.sent_at[sc.acked & 63] : s.now;
   const double when =
-      antilag_target(acked, sc.ping_s, 77, s.now, s.cfg.antilag_exact,
-                     s.cfg.antilag_max_ms / 1000.0, s.cfg.antilag_interp ? s.game->step : 0.0);
+      sh::antilag_target(acked, sc.ping_s, 77, s.now, s.cfg.antilag_exact,
+                         s.cfg.antilag_max_ms / 1000.0, s.cfg.antilag_interp ? s.game->step : 0.0);
   const int32_t* v = s.game->players[target].move.velocity;
   const sh::Vec3f velocity{float(v[0]) * 0.125f, float(v[1]) * 0.125f, float(v[2]) * 0.125f};
-  AntilagPlace p;
-  if (!antilag_place(s.antilag.players[target], when, velocity, p)) return false;
+  sh::AntilagPlace p;
+  if (!sh::antilag_place(sh::antilag_ring(s.antilag, target), when, velocity, p)) return false;
   at = p.origin;
   mins = p.mins;
   maxs = p.maxs;

@@ -763,6 +763,28 @@ std::string q1_remote_foot(const Remote& r, double& progress) {
   return c.stage == ClientStage::signon ? loading : std::string();
 }
 
+bool q1_remote_fetching(const Remote& r, client::JoinShown& shown) {
+  const Q1Join& qj = q1_join(r);
+  if (qj.nq) return false;  // a single-player protocol server sends no files
+  const QwClientEnd& c = qj.end;
+  if (c.stage == ClientStage::active || c.stage == ClientStage::dropped) return false;
+  if (ge::classic::content::WebProgress web; ge::classic::content::web_progress(c.web, web)) {
+    remote_fetching_web(web, shown);
+    return true;
+  }
+  if (!c.dl.active) return false;
+  shown.file = c.dl.name;
+  if (c.dl.chunked) {
+    const auto have = std::count(c.dl.have.begin(), c.dl.have.end(), true);
+    shown.size = c.dl.size;
+    shown.got = std::min<int64_t>(int64_t{have} * kChunkBytes, std::max(c.dl.size, 0));
+  } else {
+    shown.got = static_cast<int64_t>(c.dl.bytes.size());
+    shown.size = remote_size_by_share(shown.got, c.dl.percent);
+  }
+  return true;
+}
+
 bool q1_remote_live_mic(const Remote& r) {
   const Q1Join& qj = q1_join(r);
   return !qj.nq && qj.end.cfg.live_mic && qj.end.ext.has(ExtFamily::x2, kX2Voice);

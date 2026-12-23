@@ -35,7 +35,10 @@
 #include "brush/app/material_scene.hpp"
 #include "brush/map.hpp"
 #include "brush/material.hpp"
+#include "shooters_edge/client/acid_things.hpp"
+#include "shooters_edge/client/figure_box.hpp"
 #include "shooters_edge/client/files.hpp"
+#include "water/contacts.hpp"
 
 namespace ge::classic {
 struct OwnItems;  // classic/own_items.hpp
@@ -111,7 +114,7 @@ struct ThingsFrame {
   // Who is burning (r_burning, burning.hpp) as the last frame left them; null: no one.
   const Burning* burning = nullptr;
   // The world was read for the classic picture: it draws that until it is read again, whatever
-  // look `picture` names now (world_draw.cpp's look_stale), and so do the things.
+  // look `picture` names now (reload_watch.hpp), and so do the things.
   bool classic = false;
 };
 
@@ -120,6 +123,8 @@ struct ThingsFrame {
 struct ThingsCaster {
   uint32_t first = 0, count = 0;
   int32_t entity = -1;  // a figure's entity (the water's rings track it); -1 an item or a shot
+  int32_t thing = -1;   // an item's or a shot's entity (a slime knows it by it), of `matter`
+  ge::water::Matter matter = ge::water::Matter::metal;
 };
 
 // What a frame came to; good until the things' next frame.
@@ -127,6 +132,17 @@ struct ThingsDrawn {
   std::span<const ge::brush::app::PlacedMesh> meshes;
   std::span<const ge::brush::app::MovingLight> lights;
   std::span<const ThingsCaster> casters;  // in the modern look, they join the moving casters
+  // What a slime meets that casts nothing: a body's pieces, a bolt in flight (world m, each its
+  // own number: an entity's, or one under 0 for what the game's client threw itself).
+  std::span<const FigureBox> touches;
+  // The shots and blasts a slime meets that the game keeps out of the frame's effects
+  // (acid_strikes.hpp reads those).
+  std::span<const LiquidStrike> strikes;
+  // The game asks for the shadows its bodies cast (brush/app/cast_shadows.hpp): in the classic
+  // picture alone.
+  bool casts = false;
+  // The game's limit on a casting body's vertices (brush::app::CastRules::batch).
+  uint32_t cast_batch = 1000;
 };
 
 // One row of what the things read (`WorldThings::list_models`): its name, its size in bytes (0

@@ -147,6 +147,35 @@ TEST(a_player_walks_into_a_flag_to_take_it) {
   CHECK(m.flag(0).side == sv::kRtcwTeamAxis);
 }
 
+TEST(a_flag_held_with_the_use_key_goes_over_press_by_press) {
+  Poles m;
+  m.flag(0).spawnflags = 2;
+  m.take(0, 0);  // walking into it does nothing
+  CHECK(m.flag(0).side == 0);
+  const auto press = [&](int slot) {
+    CHECK(sv::rtcw_flag_used(*m.rules, m.flag(0).entity, slot));
+    m.keep();
+    m.rules->out.clear();
+  };
+  press(0);  // nobody's: at once
+  CHECK(m.flag(0).side == sv::kRtcwTeamAxis);
+  m.frames(1050);
+  press(1);
+  CHECK(m.told(1, "Flag will be held in 5 seconds!"));
+  press(1);  // twice in one frame counts once
+  CHECK(m.flag(0).grip == 1);
+  m.frames(2050);
+  CHECK(m.flag(0).grip == 0);  // let go for too long
+  for (int n = 0; n < 10; ++n) {
+    press(1);
+    m.frames(50);
+  }
+  CHECK(m.told(1, "Flag will be held in 1 seconds!"));
+  CHECK(m.flag(0).side == sv::kRtcwTeamAxis);
+  press(1);
+  CHECK(m.flag(0).side == sv::kRtcwTeamAllies);
+}
+
 TEST(held_flags_count_in_capture_and_hold) {
   Poles m(gc::kRtcwGameCaptureHold);
   m.take(0, 1);

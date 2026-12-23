@@ -23,14 +23,30 @@ constexpr uint32_t kNextMap = con::kServer | con::kLatch;
 constexpr int32_t kUsualSkill = 3;
 
 // What the players are told of when it moves, in the words the operator set it by.
-constexpr std::string_view kTold[] = {"timelimit",         "g_friendlyFire",   "g_warmup",
-                                      "g_noTeamSwitching", "g_complaintlimit", "g_maxlives",
-                                      "g_knifeonly"};
+constexpr std::string_view kTold[] = {"timelimit",          "g_friendlyFire",   "g_warmup",
+                                      "g_noTeamSwitching",  "g_complaintlimit", "g_maxlives",
+                                      "g_knifeonly",        "g_axismaxlives",   "g_alliedmaxlives",
+                                      "g_maxGameClients",   "g_speed",          "g_gravity",
+                                      "g_knockback",        "g_fastres",        "g_fastResMsec",
+                                      "g_altStopwatchMode", "dmflags"};
 // What a browser shows beside what every server says of itself.
-constexpr std::string_view kShown[] = {
-    "g_redlimbotime", "g_bluelimbotime",     "g_medicChargeTime", "g_engineerChargeTime",
-    "g_LTChargeTime", "g_soldierChargeTime", "g_minGameClients",  "timelimit",
-    "g_friendlyFire", "g_voteFlags",         "g_maxlives"};
+constexpr std::string_view kShown[] = {"g_redlimbotime",
+                                       "g_bluelimbotime",
+                                       "g_medicChargeTime",
+                                       "g_engineerChargeTime",
+                                       "g_LTChargeTime",
+                                       "g_soldierChargeTime",
+                                       "g_minGameClients",
+                                       "timelimit",
+                                       "g_friendlyFire",
+                                       "g_voteFlags",
+                                       "g_maxlives",
+                                       "g_axismaxlives",
+                                       "g_alliedmaxlives",
+                                       "g_maxGameClients",
+                                       "dmflags",
+                                       "g_antilag",
+                                       "URL"};
 
 void add_waves(con::Cvars& v, RtcwRulesSettings& set) {
   v.bind({.name = "g_redlimbotime",
@@ -256,6 +272,224 @@ void add_stages(con::Cvars& v, RtcwRulesSettings& set) {
          &set.next_map);
 }
 
+void add_lives(con::Cvars& v, RtcwRulesSettings& set) {
+  v.bind({.name = "g_axismaxlives",
+          .fallback = "0",
+          .flags = kNextMap | con::kServerInfo,
+          .help = "How many lives a player of the Axis has in a round, from the next map on. With "
+                  "either side's set, g_maxlives counts for neither.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .values = "0: no end of them (the default); a count",
+          .related = "g_maxlives g_alliedmaxlives"},
+         &set.side_lives[0]);
+  v.bind({.name = "g_alliedmaxlives",
+          .fallback = "0",
+          .flags = kNextMap | con::kServerInfo,
+          .help = "How many lives a player of the Allies has in a round, from the next map on. "
+                  "With either side's set, g_maxlives counts for neither.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .values = "0: no end of them (the default); a count",
+          .related = "g_maxlives g_axismaxlives"},
+         &set.side_lives[1]);
+  v.bind({.name = "g_enforcemaxlives",
+          .fallback = "1",
+          .flags = con::kServer,
+          .help = "Whether a player whose lives are counted and who leaves is kept out until the "
+                  "next round.",
+          .kind = con::CvarKind::boolean,
+          .values = "1: kept out (the default); 0: let in again, with new lives",
+          .related = "g_maxlives"},
+         &set.lives_once);
+  v.bind({.name = "g_forcerespawn",
+          .fallback = "0",
+          .flags = con::kServer,
+          .help = "Seconds the fallen may lie and wait for a medic before they join the "
+                  "reinforcements.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 600,
+          .values = "0: as long as they like (the default); a number of seconds"},
+         &set.force_limbo_s);
+}
+
+void add_gate(con::Cvars& v, RtcwRulesSettings& set) {
+  v.bind({.name = "g_password",
+          .fallback = "",
+          .flags = con::kServer,
+          .help = "The password a player from another machine must have to join.",
+          .kind = con::CvarKind::text,
+          .values = "\"\" or none: no password (the default); a word"},
+         &set.password);
+  v.bind({.name = "g_banIPs",
+          .fallback = "",
+          .flags = con::kServer,
+          .help = "The addresses that may not join, as addip and removeip keep them.",
+          .kind = con::CvarKind::text,
+          .values = "\"\": nobody (the default); addresses with spaces between, * for any number, "
+                    "as \"10.0.0.* 192.168.1.7\"",
+          .related = "g_filterBan"},
+         &set.bans);
+  v.bind({.name = "g_filterBan",
+          .fallback = "1",
+          .flags = con::kServer,
+          .help = "Whether the addresses in g_banIPs are kept out, or are the only ones let in.",
+          .kind = con::CvarKind::boolean,
+          .values = "1: kept out (the default); 0: the only ones let in",
+          .related = "g_banIPs"},
+         &set.bans_shut_out);
+  v.bind({.name = "g_inactivity",
+          .fallback = "0",
+          .flags = con::kServer,
+          .help = "Seconds a player may do nothing before being removed.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 86400,
+          .values = "0: as long as they like (the default); a number of seconds"},
+         &set.idle_s);
+  v.bind({.name = "g_maxGameClients",
+          .fallback = "0",
+          .flags = kNextMap | con::kServerInfo,
+          .help = "How many may play on the two sides together, from the next map on; the others "
+                  "watch.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 64,
+          .values = "0: everyone (the default); a count of players",
+          .related = "g_minGameClients"},
+         &set.most_fighting);
+  v.bind({.name = "g_motd",
+          .fallback = "",
+          .flags = con::kServer,
+          .help = "A line for joining players to read, from the next map on.",
+          .kind = con::CvarKind::text,
+          .values = "\"\": none (the default); a line"},
+         &set.motd);
+}
+
+void add_bodies(con::Cvars& v, RtcwRulesSettings& set) {
+  v.bind({.name = "g_speed",
+          .fallback = "320",
+          .flags = con::kServer,
+          .help = "How fast a player runs, in units a second.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 10000,
+          .values = "320: the default; units a second"},
+         &set.run_speed);
+  v.bind({.name = "g_gravity",
+          .fallback = "0",
+          .flags = con::kServer,
+          .help = "How fast players fall faster, in place of what the map says.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 30000,
+          .values = "0: the map's own, 800 on most (the default); units a second, each second"},
+         &set.own_gravity);
+  v.bind({.name = "g_knockback",
+          .fallback = "1000",
+          .flags = con::kServer,
+          .help = "How hard blows and blasts drive a player.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 100000,
+          .values = "1000: the default; 0: not at all; 2000: twice as hard"},
+         &set.knockback);
+  v.bind({.name = "dmflags",
+          .fallback = "0",
+          .flags = con::kServer | con::kServerInfo,
+          .help = "What a match leaves out.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .values = "0: nothing (the default); the sum of 8: falls hurt nobody; 32: steps are "
+                    "silent; 64: guns are never reloaded"},
+         &set.play_flags);
+  v.bind({.name = "g_fastres",
+          .fallback = "0",
+          .flags = con::kServer,
+          .help = "Whether the revived are on their feet at once.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 2,
+          .values = "0: they take two seconds (the default); 1: at once, guarded for as long as "
+                    "g_fastResMsec says; 2: at once, guarded as after any start",
+          .related = "g_fastResMsec"},
+         &set.quick_revival);
+  v.bind({.name = "g_fastResMsec",
+          .fallback = "1000",
+          .flags = con::kServer,
+          .help = "Milliseconds nothing hurts a player who was revived at once.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 60000,
+          .values = "1000: the default; a number of milliseconds",
+          .related = "g_fastres"},
+         &set.quick_guard_ms);
+}
+
+void add_fairness(con::Cvars& v, RtcwRulesSettings& set) {
+  v.bind({.name = "g_antilag",
+          .fallback = "0",
+          .flags = con::kServer | con::kServerInfo,
+          .help = "Whether rounds meet players where whoever fired saw them, however long the "
+                  "way to the server.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: where they are now (the default); 1: where they were seen"},
+         &set.aims_at_seen);
+  v.add_synonym("sv_antilag", "g_antilag");  // as every other game's server has it
+  v.bind({.name = "g_altStopwatchMode",
+          .fallback = "0",
+          .flags = con::kServer,
+          .help = "Whether a stopwatch match's sides change places at every round.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: for the second round of two (the default); 1: at every round",
+          .related = "g_gametype"},
+         &set.swaps_always);
+  v.bind({.name = "pmove_fixed",
+          .fallback = "0",
+          .flags = con::kServer,
+          .help = "Whether everyone's moves are cut into steps of one length, so that a jump is "
+                  "as high at any frame rate.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: as each machine makes them (the default); 1: steps of pmove_msec",
+          .related = "pmove_msec"},
+         &set.cuts_moves);
+  v.bind({.name = "pmove_msec",
+          .fallback = "8",
+          .flags = con::kServer,
+          .help = "Milliseconds of each step that moves are cut into.",
+          .kind = con::CvarKind::integer,
+          .min = 8,
+          .max = 33,
+          .values = "8: the default; to 33",
+          .related = "pmove_fixed"},
+         &set.step_ms);
+  v.bind({.name = "g_smoothClients",
+          .fallback = "1",
+          .flags = con::kServer,
+          .help = "Whether clients are told how the other players move, so that one whose next "
+                  "place is late goes on for a moment instead of standing still.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: only where they are; 1: how they move too (the default)"},
+         &set.smooth_others);
+  v.bind({.name = "g_scriptDebug",
+          .fallback = "0",
+          .flags = con::kServer,
+          .help = "Whether each step the map's script comes to is printed on the server's console, "
+                  "for whoever builds a map.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: no (the default); 1: a line each"},
+         &set.tells_scripts);
+  v.bind({.name = "URL",
+          .fallback = "",
+          .flags = con::kServer | con::kServerInfo,
+          .help = "The server's page on the web, for browsers of servers to show.",
+          .kind = con::CvarKind::text,
+          .values = "\"\": none (the default); an address"},
+         &set.web_page);
+}
+
 }  // namespace
 
 void rtcw_match_settings_add(con::Cvars& v, RtcwRulesSettings& set) {
@@ -264,6 +498,10 @@ void rtcw_match_settings_add(con::Cvars& v, RtcwRulesSettings& set) {
   add_talk(v, set);
   add_match(v, set);
   add_stages(v, set);
+  add_lives(v, set);
+  add_gate(v, set);
+  add_bodies(v, set);
+  add_fairness(v, set);
 }
 
 void rtcw_match_settings_start(con::Cvars& v, std::vector<std::string>& told) {

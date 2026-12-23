@@ -206,7 +206,9 @@ struct FrameRecorder {
   wgpu::ComputePassEncoder compute(wgpu::CommandEncoder& encoder, std::string_view name);
   // Part `part` of `parts` compute passes timed and counted as ONE pass: the first opens the
   // stat and its start time, the last its end. For a chain whose every step reads what the step
-  // before wrote, where a pass boundary is the barrier every backend keeps.
+  // before wrote, where a pass boundary is the barrier every backend keeps. For a dozen parts at
+  // the most: Metal lost the device over a frame with fifty. A long chain shares one `compute`
+  // pass, its dispatches ordered by what each reads and writes.
   wgpu::ComputePassEncoder compute_part(wgpu::CommandEncoder& encoder, std::string_view name,
                                         int part, int parts);
   wgpu::RenderPassEncoder render(wgpu::CommandEncoder& encoder, wgpu::RenderPassDescriptor desc,
@@ -283,6 +285,7 @@ enum class Slot : uint8_t {
   texture_array,  // a filterable float 2D-array texture
   cube,           // a filterable float cube texture
   sampler_point,  // a sampler that never filters (textureGather off a depth or a raw texture)
+  store_rgba8,    // a write-only RGBA8Unorm 2D storage texture
 };
 
 // `only` (a bit a binding) keeps just those bindings, each at its own number: a pass that reads

@@ -222,20 +222,27 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   mark_lamps(d.caster_boxes, d.lamp_points);
   if (lights || overlay) {
     // The pools' lights at the options' strengths, copied before any is offered.
-    const auto scaled = [](const std::vector<PointLight>& from, double k,
-                           std::vector<PointLight>& to) {
+    const auto scaled = [&d](const std::vector<PointLight>& from, double k,
+                             const std::vector<float>& levels, std::vector<PointLight>& to) {
       to.clear();
       if (k <= 0) return;
-      for (PointLight l : from) {
-        for (double& c : l.colour) c *= k;
+      for (size_t i = 0; i < from.size(); ++i) {
+        PointLight l = from[i];
+        const double level = i < levels.size() ? double(levels[i]) : 1;
+        for (double& c : l.colour) c *= k * level;
+        if (l.model > 0 && size_t(l.model) < d.mover_rows.size()) {  // where its pool stands now
+          const GpuMover& m = d.mover_rows[size_t(l.model)];
+          if (m.range[2] != 0) continue;
+          for (int c = 0; c < 3; ++c) l.pos[c] += double(m.offset[c]);
+        }
         to.push_back(l);
       }
     };
     // By day as many times brighter as the eye is darker than by the rooms' light, as their
     // surfaces are drawn (bsp_sky.hpp's `own_light_gain`).
     const double own = own_light_gain(view);
-    scaled(d.lava, o.lava_lights ? o.lava_glow * own : 0, d.lava_points);
-    scaled(d.slime, o.slime_glow * own, d.slime_points);
+    scaled(d.lava, o.lava_lights ? o.lava_glow * own : 0, d.lava_levels, d.lava_points);
+    scaled(d.slime, o.slime_glow * own, {}, d.slime_points);
     // The dynamic lights as point lights of the classic's brightness: the radius its reach.
     for (const DynamicLight& dl : d.dynamic) {
       PointLight l;
@@ -667,7 +674,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   set4(d.staged.flat_floor, lin(o.floor_colour[0]), lin(o.floor_colour[1]), lin(o.floor_colour[2]),
        o.flat_floors ? 1 : 0);
   set4(d.staged.fast_sky, lin(o.sky_colour[0]), lin(o.sky_colour[1]), lin(o.sky_colour[2]),
-       o.fast_sky ? 1 : (o.sky_played ? -1 : 0));
+       o.fast_sky ? 1 : (o.sky_played ? (o.cull && o.pvs ? -2 : -1) : 0));
   // w: 1 the figures' shadows over the lightmaps by the picked lights.
   set4(d.staged.detail, std::max(o.picmip, 0), o.fullbright ? 1 : 0, o.from_above ? 1 : 0,
        lightmap_overlay(o) && d.caster_lights > 0 ? 1 : 0);
@@ -682,7 +689,8 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   set4(d.staged.gl, gl ? std::max(o.gl_gamma, 0.01) : 1, gl ? std::max(o.gl_light_gain, 0.0) : 1,
        gl ? std::max(o.gl_light_cap, 0.0) : 0,
        (gl && !o.gl_glow ? 1 : 0) + (gl && o.gl_mip_nearest ? 2 : 0) +
-           (gl && o.gl_mip_nearest && d.boxed ? 4 : 0) + (gl && d.warp_grid ? 8 : 0));
+           (gl && o.gl_mip_nearest && d.boxed ? 4 : 0) + (gl && d.warp_grid ? 8 : 0) +
+           (gl && d.box_stretched ? 16 : 0));
   set4(d.staged.faces, o.face_alpha && (o.mode == Mode::classic || o.mode == Mode::v2) ? 1 : 0,
        gl && o.gl_intensity > 1 ? o.gl_intensity : 0, display_blend(d) ? 1 : 0,
        o.painted_light && o.mode == Mode::v2

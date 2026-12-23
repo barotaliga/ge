@@ -27,13 +27,15 @@ namespace ai = ge::ai;
 
 // The actions: the four move keys, the jump, the weapons 1 to 8 (impulse = action - kWeapon1 + 1).
 enum Act : uint8_t { kFwd, kBack, kLeft, kRight, kJump, kWeapon1 };
-constexpr float kPressMin = 0.3f;  // in the air, a wish under this share of a run: no key
-constexpr float kCreep = 0.03f;    // on the ground, a wish under this share: no key
-constexpr double kHold = 4;        // the set held until the wish is this far past its edge, deg
-constexpr float kKeySpeed = 400;   // a key's axis, units/s (cl_forwardspeed)
-constexpr double kFull = 0.9;      // a wish of this share of a run or more is held, not feathered
-constexpr double kBand = 12;       // feathering's band round the speed wished, units/s
-constexpr double kSlide = 40;      // and the whole speed past the wished by this lets go, units/s
+constexpr float kAirKeysFrom = 100;  // the keys in the air: at this speed or more, units/s
+constexpr double kAirBrake = 100;    // a wish further off the velocity than this brakes, degrees
+constexpr float kPressMin = 0.3f;    // in the air, a wish under this share of a run: no key
+constexpr float kCreep = 0.03f;      // on the ground, a wish under this share: no key
+constexpr double kHold = 4;          // the set held until the wish is this far past its edge, deg
+constexpr float kKeySpeed = 400;     // a key's axis, units/s (cl_forwardspeed)
+constexpr double kFull = 0.9;        // a wish of this share of a run or more is held, not feathered
+constexpr double kBand = 12;         // feathering's band round the speed wished, units/s
+constexpr double kSlide = 40;        // and the whole speed past the wished by this lets go, units/s
 constexpr double kJumpLatch_s = 0.15;  // a jump asked for is wanted this long until its key lands
 constexpr double kCounterOn = 60;    // `counter`: the body this far off the velocity wished presses
 constexpr double kCounterOff = 25;   // and this near it lets go, units/s
@@ -48,7 +50,9 @@ constexpr double kMashFrom = 100;  // and the run at least this fast, units/s
 // the run looked along this long (s), no further than this (units), from this speed (units/s).
 constexpr float kBrinkNear = 192;
 constexpr float kBrinkStep = 64;
-constexpr float kBrinkMoat = 40;  // a step longer than this looks at its middle too, units
+constexpr float kBrinkMoat = 40;   // a step longer than this is looked along too, units
+constexpr float kBrinkProbe = 8;   // every this far
+constexpr float kBrinkCrack = 16;  // and a crack this wide is walked over
 constexpr float kBrinkRun_s = 0.25f;
 constexpr float kBrinkRunMost = 80;
 constexpr float kBrinkRunMin = 60;
@@ -97,6 +101,22 @@ double wrap(double deg) {
   return deg;
 }
 
+// THE KEYS IN THE AIR NEVER BRAKE a wish that does not: of the eight sets the one nearest a wish
+// across the velocity can lie behind it (S with the side key), and a flight over a pit was stopped
+// dead by it and fell in (e2m5's jump over the slime, 270 units/s to 30). The set a step nearer the
+// velocity then, as a person in a strafe leaves S alone.
+int air_set(int set, const sh::MoveCmd& cmd, sh::Vec3f velocity) {
+  const float speed2 = velocity.x * velocity.x + velocity.y * velocity.y;
+  if (speed2 < kAirKeysFrom * kAirKeysFrom) return set;
+  const double deg = 180.0 / ge::core::kPi;
+  // The velocity's way clockwise of the view, as the sets are counted.
+  const double way = wrap(cmd.angles.y - ge::core::libm::atan2(velocity.y, velocity.x) * deg);
+  const double wish = wrap(ge::core::libm::atan2(cmd.side, cmd.forward) * deg - way);
+  const double off = wrap(set * 45.0 - way);
+  if (std::fabs(wish) > kAirBrake || std::fabs(off) <= kAirBrake) return set;
+  return (set + (off > 0 ? 7 : 1)) % 8;
+}
+
 // `brinkkeys`: the movement keys of `want` near lava or slime (keyboard.hpp `KeysNear`): one whose
 // step under the view ends over it let go of; a run carried over it within a quarter second
 // answered with the keys against the run (the set nearest its back).
@@ -115,10 +135,19 @@ uint32_t keys_off_brink(const KeysNear& n, const sh::MoveCmd& cmd, sh::Vec3f vel
   const auto falls = [&](float dx, float dy, float d) {
     const sh::Vec3f to{o.x + dx * d, o.y + dy * d, o.z};
     if (sb::nav_falls_in_harm(*n.world, o, to) && !sb::nav_on_mover_top(n.movers, to)) return true;
-    // (`thinfloor`) The far side of a moat stands dry: the pit before it.
-    const sh::Vec3f half{o.x + dx * d / 2, o.y + dy * d / 2, o.z};
-    return moats && d > kBrinkMoat && sb::nav_falls_in_harm(*n.world, o, half) &&
-           !sb::nav_on_mover_top(n.movers, half);
+    // (`thinfloor`) The far side of a moat stands dry: the pit before it. A crack no wider than
+    // kBrinkCrack is walked over (e3m6's basin, two floors that meet at a corner).
+    if (!moats || d <= kBrinkMoat) return false;
+    int wet = 0;  // probes on end over the pit
+    for (int k = 1; static_cast<float>(k) * kBrinkProbe < d; k++) {
+      const float q = static_cast<float>(k) * kBrinkProbe;
+      const sh::Vec3f at{o.x + dx * q, o.y + dy * q, o.z};
+      const bool pit =
+          sb::nav_falls_in_harm(*n.world, o, at) && !sb::nav_on_mover_top(n.movers, at);
+      wet = pit ? wet + 1 : 0;
+      if (static_cast<float>(wet) * kBrinkProbe > kBrinkCrack) return true;
+    }
+    return false;
   };
   // Each key's step: forward along the view, right a quarter turn clockwise of it.
   const struct {
@@ -169,10 +198,11 @@ void fighter_keyboard(Fighter& f, sh::MoveCmd& cmd, sh::Vec3f velocity, bool ong
       std::fabs(wrap(static_cast<double>(cmd.angles.y) - p.yaw)) < kCurveView)
     curve = p.curve_keys;
   // (`walkmash`) A walk's mashed strafe key, with W, while the view lies along the run: whatever
-  // writes the view (a look, an aim), W and a side key speed only a run the view follows.
+  // writes the view (a look, an aim), W and a side key speed only a run the view follows. Not over
+  // keys that no longer run on: backing off a fiend he was running at, he mashed W into its claws.
   const double run = std::sqrt(velocity.x * velocity.x + velocity.y * velocity.y);
-  if (p.curve_keys != sb::kNoCurveKeys && p.set.walk_mash && p.mode == sb::PilotMode::walk &&
-      !brinked && onground && run > kMashFrom &&
+  if (p.curve_keys != sb::kNoCurveKeys && p.set.walk_mash && !f.backing &&
+      p.mode == sb::PilotMode::walk && !brinked && onground && run > kMashFrom &&
       std::fabs(wrap(static_cast<double>(cmd.angles.y) -
                      ge::core::libm::atan2(velocity.y, velocity.x) * (180 / ge::core::kPi))) <
           kMashView)
@@ -189,7 +219,9 @@ void fighter_keyboard(Fighter& f, sh::MoveCmd& cmd, sh::Vec3f velocity, bool ong
                          pm == sb::PilotMode::arrived || pm == sb::PilotMode::wait;
   // Nor on a jump's run at its start (the nav proved it, over lava or not): the run at a jump over
   // a lava pit let go of W short of the start, and stood there for 50 s (Ground Zero's rmine1).
-  bool at_jump = onground && pm == sb::PilotMode::jump;
+  // nor once the jump is asked for and its key still on the way down: the W let go of then cost the
+  // run a fifth of its speed before it left the ground, and e2m5's jump over the slime fell short.
+  bool at_jump = onground && (pm == sb::PilotMode::jump || pm == sb::PilotMode::air);
   // Nor on the walk's last steps to such a jump's start at the lip (a step of the guard's length
   // ends in the pit the jump crosses): e1m4's walk off the sunk gate t72 to the jump over the
   // slime let go of W there and walked to and fro on the gate to the end of the run.
@@ -257,6 +289,7 @@ void press_keys(KeyHand& keys, const sb::Features& features, sh::MoveCmd& cmd, s
       if (keys.set >= 0 && std::fabs(wrap(ang - keys.set * 45.0)) <= 22.5 + kHold) set = keys.set;
     }
   }
+  if (set >= 0 && !onground && !held_curve) set = air_set(set, cmd, velocity);
   keys.set = set;
   // Feathering a wish short of a run on the ground: on under the speed wished, off over it.
   if (set >= 0 && onground && m < kFull && !held_curve) {

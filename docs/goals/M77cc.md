@@ -7,15 +7,15 @@ Out by its exit, and the saves he went on from (goldens in `rtcw-play`):
 
 | Level | skill 0 | 1 | 2 | 3 |
 | --- | --- | --- | --- | --- |
-| escape1 | out, 0 | out, 0 | out, 0 | out, 0 |
-| escape2 | out, 0 | out, 0 | out, 0 | out, 1 |
-| dam | out, 0 | out, 0 | out, 0 | out, 13 |
-| village2 | out, 1 | out, 1 | out, 1 | out, 9 |
-| chateau | out, 1 | out, 2 | out, 6 | out, 3 |
-| dark | out, 22 | out, 3 | out, 5 | out, 7 |
-| dig | out, 5 | out, 0 | out, 5 | out, 20 |
-| castle | out, 7 | out, 3 | out, 14 | out, 27 |
-| end | out, 7 | out, 1 | out, 11 | out, 7 |
+| escape1 | out, 0 | out, 0 | out, 1 | out, 1 |
+| escape2 | out, 0 | out, 0 | out, 0 | out, 0 |
+| dam | out, 0 | out, 0 | out, 3 | out, 15 |
+| village2 | out, 0 | out, 20 | out, 0 | out, 0 |
+| chateau | out, 0 | out, 1 | out, 0 | out, 13 |
+| dark | out, 1 | out, 19 | out, 289 | out, 13 |
+| dig | out, 3 | out, 19 | out, 63 | out, 219 |
+| castle | out, 5 | out, 3 | out, 29 | out, 43 |
+| end | out, 17 | out, 23 | out, 42 | out, 38 |
 
 **What a run begins with.** A level of the sixth mission or later begins with what a player has
 found by then: his guns, each with half his pockets' worth of rounds, and full health. Like the

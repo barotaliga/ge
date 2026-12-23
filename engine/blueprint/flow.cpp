@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "core/parallel.hpp"
 
@@ -86,49 +87,71 @@ Flow flow_of(const LabPlanes& p, float near, float scale) {
   return f;
 }
 
-void redraw_lines(LabPlanes& p, int scale, const Redraw& how, float grain) {
+Plane lines_of(const LabPlanes& p, int scale) {
+  const float k = static_cast<float>(scale);
+  Plane line = flow_of(p, 1.4f * k, k).sure;
+  for (float& v : line.v) v = ramp(0.3f, 0.65f, v);
+  return line;
+}
+
+void redraw_lines(LabPlanes& p, int scale, const Redraw& how) {
   const int w = p.l.w, h = p.l.h;
   const float k = static_cast<float>(scale);
-  const float low = std::max(how.least, 0.9f * grain), high = 2.6f * low;
+  const float low = how.least, high = 2.6f * low;
   Plane* planes[] = {&p.l, &p.a, &p.b};
   for (int pass = 0; pass < how.passes; ++pass) {
     const Flow f = flow_of(p, how.near * k, k);
+    const Plane line = lines_of(p, scale);
     LabPlanes out = p;
     Plane* to[] = {&out.l, &out.a, &out.b};
-    const int steps = std::max(1, static_cast<int>(how.along * k));
+    // Half a texel a step: finer finds nothing new.
+    const float stride = std::max(1.0f, 0.5f * k);
+    const int steps = std::max(1, static_cast<int>(how.along * k / stride));
     each_row(h, [&](int y) {
       for (int x = 0; x < w; ++x) {
         const size_t i = p.l.index(x, y);
-        const float amount =
-            ramp(low * 0.7f, high * 0.8f, f.slope.v[i]) * ramp(0.25f, 0.7f, f.sure.v[i]);
+        const float amount = line.v[i] * ramp(low * 0.35f, high * 0.4f, f.slope.v[i]) *
+                             ramp(0.25f, 0.7f, f.sure.v[i]);
         if (amount <= 0) continue;
         float sum[3] = {p.l.v[i], p.a.v[i], p.b.v[i]}, n = 1;
+        float ahead[2] = {};  // the lightness each way along the line
         for (int side = -1; side <= 1; side += 2) {
           float px = static_cast<float>(x), py = static_cast<float>(y);
-          float tx = f.x.v[i] * static_cast<float>(side), ty = f.y.v[i] * static_cast<float>(side);
+          const float sx = f.x.v[i] * static_cast<float>(side),
+                      sy = f.y.v[i] * static_cast<float>(side);
+          float tx = sx, ty = sy;
+          const float sum_before = sum[0], n_before = n;
           for (int s = 1; s <= steps; ++s) {
-            px += tx;
-            py += ty;
+            px += stride * tx;
+            py += stride * ty;
             const Spot at = spot(px, py, w, h);
             const float g = 1.0f - static_cast<float>(s) / static_cast<float>(steps + 1);
             for (int c = 0; c < 3; ++c) sum[c] += g * read(*planes[c], at);
             n += g;
-            // The next step's way, turned to go on forwards; a line that turns hard stops there.
+            // The next step's way, turned to go on forwards; a line that turns hard stops there,
+            // and so does one that has bent too far from where it set out: a straight line is
+            // followed far, a ring only a little.
             const size_t j = at.k[0] > 0.25f   ? at.i[0]
                              : at.k[1] > 0.25f ? at.i[1]
                              : at.k[2] > 0.25f ? at.i[2]
                                                : at.i[3];
             float nx = f.x.v[j], ny = f.y.v[j];
             const float dot = nx * tx + ny * ty;
-            if (std::fabs(dot) < 0.85f) break;
+            if (std::fabs(dot) < 0.85f || std::fabs(nx * sx + ny * sy) < how.straight) break;
             tx = dot < 0 ? -nx : nx;
             ty = dot < 0 ? -ny : ny;
           }
+          ahead[side > 0] = (sum[0] - sum_before) / (n - n_before);
         }
-        for (int c = 0; c < 3; ++c) to[c]->v[i] = mix(planes[c]->v[i], sum[c] / n, amount);
+        // A stair on an edge lies between what is ahead and what is behind; a nail or a joint
+        // across the line lies outside both, and stays.
+        const float out_of = std::max(p.l.v[i] - std::max(ahead[0], ahead[1]),
+                                      std::min(ahead[0], ahead[1]) - p.l.v[i]);
+        const float taken = amount * (1 - ramp(how.mark, 3 * how.mark, out_of));
+        for (int c = 0; c < 3; ++c) to[c]->v[i] = mix(planes[c]->v[i], sum[c] / n, taken);
       }
     });
-    p = out;
+    p = std::move(out);
     // The shock: every pixel goes to the brighter or the darker side of its edge, a pixel a step.
     const Plane soft = blurred(p.l, how.edge * k);
     const int reach = std::max(1, scale / 4);
@@ -138,7 +161,8 @@ void redraw_lines(LabPlanes& p, int scale, const Redraw& how, float grain) {
       each_row(h, [&](int y) {
         for (int x = 0; x < w; ++x) {
           const size_t i = p.l.index(x, y);
-          const float amount = ramp(low, high, f.slope.v[i]) * ramp(0.35f, 0.75f, f.sure.v[i]);
+          const float amount =
+              line.v[i] * ramp(low, high, f.slope.v[i]) * ramp(0.35f, 0.75f, f.sure.v[i]);
           if (amount <= 0) continue;
           const float ax = -f.y.v[i], ay = f.x.v[i];
           const float fx = static_cast<float>(x), fy = static_cast<float>(y);

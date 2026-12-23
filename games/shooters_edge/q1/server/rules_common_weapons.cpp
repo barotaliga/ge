@@ -26,7 +26,7 @@ namespace gc = ge::classic;
 namespace {
 
 // Added to a hitscan trace's kind: the server rewinds it to what the shooter saw under
-// sv_antilag 1 as well as 2 (games/shooters_edge/net/antilag.hpp's kAntilagMarked).
+// sv_antilag 1 as well as 2 (genres/shooter/antilag.hpp's sh::kAntilagMarked).
 constexpr float kLagged = 64;
 
 // Our own rows: what a slot holds when the game gives none.
@@ -61,6 +61,7 @@ Gl missile_global(int slot) { return static_cast<Gl>(g_arsenal_missile1 + slot -
 // Slot `slot`'s row from the game's setting, else ours, kept (with its two models).
 void arsenal_keep(A& q, float slot) {
   int32_t row = q.cvar_string(arsenal_key(q, slot));
+  if ((slot == 8) && (q.cvar(q.s(s_sv_flamethrower)) != 0)) row = q.s(s_row_flame);
   if (q.is(row, "")) row = weapon_own_row(q, slot);
   row = q.strzone(row);
   const float words = q.tokenize(row);
@@ -527,10 +528,12 @@ void quake_blade(A& q) {
   }
 }
 
-// A pellet blast with its own spread across and up, its pellets summed per target in a row.
+// A pellet blast from the gun, 10 ahead at chest height, with its own spread across and up, its
+// pellets summed per target in a row.
 void quake_pellets(A& q, float pellets, float across, float up) {
   const int32_t me = q.self();
-  const Vec3 from = q.v(me, q.L.f.origin) + q.v(me, q.L.f.view_ofs);
+  const Vec3 out = q.v(me, q.L.f.origin) + q.v_forward() * gc::kQ1PelletForward;
+  const Vec3 from{out.x, out.y, q.v(me, q.L.f.origin).z + gc::kQ1PelletLift};
   int32_t struck = q.world();
   float summed = 0;
   for (int i = 0; static_cast<float>(i) < pellets; i++) {
@@ -606,7 +609,10 @@ void quake_weapon_frame(A& q) {
     q.set_f(me, f_blade_at, 0);
     if (q.f(me, q.L.f.deadflag) == kDeadNo) quake_blade(q);
   }
-  if (q.f(me, q.L.f.button0) == 0) q.set_f(me, f_beam_held, 0);
+  if (q.f(me, q.L.f.button0) == 0) {
+    q.set_f(me, f_beam_held, 0);
+    q.set_f(me, f_run_of, 0);
+  }
   if (q.time() < q.f(me, f_attack_finished)) return;
   if (q.f(me, q.L.f.deadflag) != kDeadNo) return;
   const float w = q.f(me, q.L.f.weapon);
@@ -624,7 +630,13 @@ void quake_weapon_frame(A& q) {
     return;
   }
   q.makevectors(q.v(me, q.L.f.v_angle));
-  q.set_f(me, f_attack_finished, q.time() + weapon_delay(q, w));
+  // Held, the spikers and the arc gun fire every tenth of a second whatever the steps' length: a
+  // shot that waited for its step gives the wait back to the next.
+  const bool runs = (w == kWSpiker) | (w == kWHeavySpiker) | (w == kWArc);
+  const float due = q.f(me, f_attack_finished);
+  const bool on_time = runs & (q.f(me, f_run_of) == w) & (q.time() - due < gc::kQ1RunSlack);
+  q.set_f(me, f_attack_finished, (on_time ? due : q.time()) + weapon_delay(q, w));
+  q.set_f(me, f_run_of, runs ? w : 0);
   q.set_f(me, f_show_hostile, q.time() + 1);
   q.set_f(me, q.L.f.effects, bor(q.f(me, q.L.f.effects), kEfMuzzleflash));
   quake_fire_frames(q, w, true);
@@ -675,6 +687,7 @@ void quake_weapon_frame(A& q) {
     }
     q.set_v(m, q.L.f.velocity, v);
     q.set_v(m, q.L.f.angles, q.vectoangles(v));
+    q.setorigin(m, q.v(me, q.L.f.origin));  // thrown from the player's middle, not the eye
   } else if (w == kWRockets) {
     ammo_spend(q, w, 1);
     weapon_sound(q, me, w, 11);
@@ -729,8 +742,9 @@ float body_weapon_of(A& q, int32_t fire) {
 // Fires the held weapon when attack is down and it is ready: its row says how.
 void weapon_frame(A& q) {
   const int32_t me = q.self();
-  if (q2_weapon_frame(q)) return;  // a Quake II weapon steps its own hand
-  if (q3_weapon_frame(q)) return;  // a Quake III Arena weapon runs its own clock
+  if (q2_weapon_frame(q)) return;     // a Quake II weapon steps its own hand
+  if (q3_weapon_frame(q)) return;     // a Quake III Arena weapon runs its own clock
+  if (flame_weapon_frame(q)) return;  // the flamethrower's, by any rules
   if (quake_rules(q)) {
     quake_weapon_frame(q);
     return;

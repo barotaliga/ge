@@ -4,6 +4,7 @@
 // ge:summary Tests: Return to Castle Wolfenstein's decorations, statues, placed models and leaks
 // ge:keywords rtcw props_decoration props_statue misc_gamemodel func_leaky decoration topple leak
 // ge:skill shooter
+#include <cmath>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -111,8 +112,8 @@ TEST(a_radio_breaks_into_metal_uses_what_it_names_and_is_gone) {
   CHECK(room.hit(15));
   CHECK(!room.thing().r.linked && !room.lit());
   const sv::RtcwEnt* pieces = room.told(sv::kRtcwSpEventShards);
-  CHECK(pieces != nullptr && pieces->s.density == int32_t(sv::RtcwStuff::kMetal));
-  CHECK(pieces->s.frame == 7);
+  CHECK(pieces != nullptr && pieces->s.density == int32_t(sv::RtcwStuff::kMetal) &&
+        pieces->s.frame == 7);
   CHECK(!room.hit(15));
 }
 
@@ -155,6 +156,14 @@ TEST(a_suit_of_armour_walked_into_comes_down_on_who_stands_before_it) {
   CHECK(room.thing().s.frame == 39 && room.thing().r.linked);
 }
 
+TEST(a_marker_stands_on_the_floor_unless_it_hangs) {
+  Room room(R"("classname" "ai_marker" "targetname" "post" "origin" "200 0 70")");
+  CHECK(std::fabs(room.thing().r.origin.z - 24.125f) < 0.01f);
+  CHECK(room.r->game.sp[size_t(kThing)].origin[2] == room.thing().r.origin.z);
+  Room high(R"("classname" "ai_marker" "targetname" "post" "origin" "200 0 70" "spawnflags" "1")");
+  CHECK(high.thing().r.origin.z == 70);
+}
+
 TEST(a_tree_stands_at_its_own_size_with_its_trunk_in_the_way) {
   Room room(R"("classname" "misc_gamemodel" "origin" "100 0 0" "model" "models/tree.md3"
                "modelscale" "1.5" "trunk" "24" "spawnflags" "1")");
@@ -188,4 +197,12 @@ TEST(an_effect_spot_belongs_to_the_character_of_its_name_once_it_is_in) {
   CHECK(room.thing().r.linked && room.thing().s.type == sv::kRtcwTypeCastEffect);
   CHECK((room.thing().r.sv_flags & sv::kRtcwSvBroadcast) != 0);
   CHECK(room.r->dressings.spots.empty());
+}
+
+TEST(a_marker_for_characters_stands_on_the_floor_unless_it_hangs) {
+  const std::string marker = R"("classname" "ai_marker" "targetname" "spot" "origin" "200 0 90")";
+  const Room stands(marker), hangs(marker + R"( "spawnflags" "1")");
+  CHECK_MSG(std::fabs(stands.thing().r.origin.z - 24) < 0.5f,
+            std::to_string(stands.thing().r.origin.z));
+  CHECK(hangs.thing().r.origin.z == 90);
 }

@@ -216,6 +216,23 @@ void own_spots(RtcwGameRules& r) {
   }
 }
 
+// A marker characters are sent to stands on the floor under it, unless the map says it hangs: the
+// bot map's floor lies a hair over the level's own, and a marker placed right on that is nowhere.
+void stand_marker(RtcwGameRules& r, const RtcwSpEntity& e) {
+  constexpr int32_t kHangs = 1;
+  constexpr float kFar = 4096, kSide = 17, kFoot = 24, kHead = 48;
+  if ((e.spawnflags & kHangs) != 0) return;
+  RtcwEnt& ent = ent_of(r, e.number);
+  sh::Vec3f at = ent.r.origin + sh::Vec3f{0, 0, 1};
+  const RtcwTrace down = ge::gen3::space_trace(
+      r.space, r.game.ents.data(), at, {-kSide, -kSide, -kFoot}, {kSide, kSide, kHead},
+      at - sh::Vec3f{0, 0, kFar}, e.number, gc::kRtcwMaskPlayerSolid | gc::kRtcwMonsterClip);
+  if (!down.start_solid) at = down.end;
+  ent.r.origin = at;
+  for (int i = 0; i < 3; ++i)
+    ent.s.origin[i] = ent.s.pos.base[i] = r.game.sp[size_t(e.number)].origin[i] = at[i];
+}
+
 }  // namespace
 
 bool rtcw_dressing_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
@@ -225,6 +242,9 @@ bool rtcw_dressing_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
       return true;
     case kRtcwSpawnFuncLeaky:
       set_leaking(r, e);
+      return true;
+    case kRtcwSpawnAiMarker:
+      stand_marker(r, e);
       return true;
     case kRtcwSpawnAiEffect:
       r.dressings.spots.push_back(e.number);

@@ -77,6 +77,19 @@ constexpr float kAmbientShare = 0.75f;  // of the floor's light, from every side
 
 constexpr float kShadeShare = 0.6f;  // and from above and ahead
 
+// A material's light eased past kMaterialKnee (world_models.hpp), its colour kept.
+void ease_material_light(gr::MorphDraw& g) {
+  float top = 0;
+  for (int c = 0; c < 3; c++) top = std::max(top, g.ambient[c] + g.shade[c]);
+  if (top <= kMaterialKnee) return;
+  const float past = top - kMaterialKnee;
+  const float eased = kMaterialKnee + past / (1 + past / (kMaterialMost - kMaterialKnee));
+  for (int c = 0; c < 3; c++) {
+    g.ambient[c] *= eased / top;
+    g.shade[c] *= eased / top;
+  }
+}
+
 constexpr float kRelightUnits = 1;  // a move that takes the light again
 
 // How far from a lamp toward a model its line to the model starts (units): a torch's light stands
@@ -105,6 +118,7 @@ void add_shell(WorldModels& m, const Placed& p, const PowerLook& look, const gr:
                double t) {
   if (m.morph_draws.size() >= gr::kMaxMorphDraws) return;
   gr::MorphDraw shell = plain;
+  shell.figure = -1;
   shell.shell_push = float(kShellPushUnits * br::kUnitM) * p.scale;
   for (int c = 0; c < 3; c++) shell.shell[c] = look.shell_rgb[c];
   if (look.pulse) power_pulse(shell.shell, t);
@@ -130,6 +144,7 @@ void hologram_light(gr::MorphDraw& g, float blue) {
 void add_hologram_shell(WorldModels& m, const Placed& p, const gr::MorphDraw& plain) {
   if (m.morph_draws.size() >= gr::kMaxMorphDraws) return;
   gr::MorphDraw shell = plain;
+  shell.figure = -1;
   shell.shell_push = float(kHologramShellUnits * br::kUnitM) * p.scale;
   for (int c = 0; c < 3; c++) shell.shell[c] = ge::classic::kHologramBlue[c];
   shell.alpha = p.holo_shell;
@@ -168,6 +183,7 @@ void add_shadow(WorldModels& m, const Placed& p, const ModelKind& k, const World
                               .fixed_light = quake_light});
   if (s.alpha <= 0) return;
   gr::MorphDraw shadow = plain;
+  shadow.figure = -1;
   shadow.flat = true;
   shadow.cut = false;  // the own body's shadow is the whole figure's
   shadow.flat_y = float(double(lit.floor.z + kShadowLiftUnits) * br::kUnitM);
@@ -224,42 +240,45 @@ void add_glow_discs(WorldModels& m, const gr::FrameView& view,
   }
 }
 
-// The map's own flares under r_flares (46's billboards at its lights): each within reach whose
-// light faces the eye, nearest first while the sprites have room, as a glow in its light's colour.
-void add_map_flares(WorldModels& m, const br::Map& map, const gr::FrameView& view) {
+// The map's own flares under r_flares (46's billboards at its lights, one a lamp): each within
+// reach whose light faces the eye, nearest first while the sprites have room, as a glow in its
+// light's colour.
+void add_map_flares(WorldModels& m, const gr::FrameView& view) {
   if (!m.has_sprites || m.map_flare == ModelKind::kNone) return;
+  const float eye[3] = {float(view.eye[0] / br::kUnitM), float(view.eye[2] / br::kUnitM),
+                        float(view.eye[1] / br::kUnitM)};
   thread_local std::vector<std::pair<double, size_t>> near;
   near.clear();
-  for (size_t i = 0; i < map.flares.size(); i++) {
-    const br::Flare& fl = map.flares[i];
-    double w[3];
-    to_world({fl.origin[0], fl.origin[1], fl.origin[2]}, w);
-    const double d[3] = {view.eye[0] - w[0], view.eye[1] - w[1], view.eye[2] - w[2]};
-    const double dist_sq = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
-    const double reach = kMapFlareReach * br::kUnitM;
-    if (dist_sq > reach * reach) continue;
-    // Its light's way in the engine's axes (z up becomes y up): seen from behind, it is dark.
-    const double facing = d[0] * fl.normal[0] + d[1] * fl.normal[2] + d[2] * fl.normal[1];
-    if (facing < 0) continue;
+  for (size_t i = 0; i < m.lamp_flares.size(); i++) {
+    const br::LampFlare& lamp = m.lamp_flares[i];
+    double dist_sq = 0;
+    for (size_t a = 0; a < 3; a++) {
+      const double d = double(eye[a]) - double(lamp.flare.origin[a]);
+      dist_sq += d * d;
+    }
+    if (dist_sq > kMapFlareReach * kMapFlareReach || !br::lamp_faces(lamp, eye)) continue;
     near.push_back({dist_sq, i});
   }
   std::sort(near.begin(), near.end());
   for (const auto& [dist_sq, i] : near) {
     if (m.sprite_draws.size() >= gr::kMaxSprites) break;
-    const br::Flare& fl = map.flares[i];
+    const br::LampFlare& lamp = m.lamp_flares[i];
     gr::SpriteDraw s;
     s.frame = m.map_flare;
     s.facing = gr::SpriteFacing::parallel;
     s.blend = gr::SpriteBlend::add;
     s.outdoor = 0;
     s.smooth = true;
-    s.glow = float(kMapFlareGlow);
-    s.scale = float(kMapFlareM / kFlarePx);
-    const float top = std::max({fl.colour[0], fl.colour[1], fl.colour[2], 1e-3f});
+    s.glow = float(kMapFlareGlow * m.map_flares);
+    s.scale = float(kMapFlareM * m.map_flares / kFlarePx);
+    const float* colour = lamp.flare.colour;
+    const float top = std::max({colour[0], colour[1], colour[2], 1e-3f});
     for (int c = 0; c < 3; c++)
-      s.colour[c] = float(kMapFlareWhite + (1 - kMapFlareWhite) * fl.colour[c] / top);
+      s.colour[c] = float(kMapFlareWhite + (1 - kMapFlareWhite) * colour[c] / top);
+    float at[3];
+    br::lamp_flare_at(lamp, eye, at);
     double w[3];
-    to_world({fl.origin[0], fl.origin[1], fl.origin[2]}, w);
+    to_world({at[0], at[1], at[2]}, w);
     for (int a = 0; a < 3; a++) s.position[a] = s.last[a] = float(w[a]);
     m.sprite_draws.push_back(s);
   }
@@ -282,16 +301,21 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
   m.vweps = read.vweps;
   m.glow_disc = read.glow_disc;
   m.map_flare = read.map_flare;
+  m.lamp_flares = std::move(read.lamp_flares);
   m.skin_files = std::move(read.skin_files);
   m.files = read.files;
   m.palette = std::move(read.palette);
   m.skin_fullbrights = read.skin_fullbrights;
+  m.map_flares = read.map_flares;
   m.slots = {};
+  m.figure_memo = {};  // it names the shapes about to go
+  m.living_made = false;
   std::vector<gr::MorphModel>& morphs = read.morphs;
   const std::vector<gr::SpriteFrame>& frames = read.frames;
   if (!morphs.empty()) {
     m.has_morph = gr::create_morph(d, pipelines, m.morph, frame, morphs, read.ramps,
                                    m.skin_files.empty() ? 0 : uint32_t(kSkinSlots));
+    m.room_in_morph = false;
     if (!m.has_morph)
       ge::core::output::status(
           "shooters_edge: the models' skins do not fit the atlas; models not drawn");
@@ -571,14 +595,14 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     models::forced_colours(m.skin_choice, p.side, &g.tint[0], &g.tint[1]);
     g.skin = worn.model;
     g.material = in_place.relief;
-    const bool own_copies = in_place.relief && k.worn_material;  // a material's own smaller ones
-    if (k.worn_texels_m > 0 && worn.model == k.worn && in_place.view_px > 0 && !own_copies) {
+    const bool by_material = k.worn_material && in_place.relief;
+    if (k.worn_texels_m > 0 && worn.model == k.worn && in_place.view_px > 0 && !by_material) {
       const double off = std::hypot(w[0] - view.eye[0], w[1] - view.eye[1], w[2] - view.eye[2]);
       const double px_m = in_place.view_px / (2 * std::tan(view.fov_y / 2) * std::max(off, 0.1));
       g.skin += uint32_t(ge::classic::own_picture_step(k.worn_texels_m, px_m));
     }
     // Your own body in your eyes (v_body): a Quake figure without the gun it holds, in its skin.
-    if (p.cut && k.unarmed != ModelKind::kNone && g.model >= k.first) {
+    if (p.cut && p.cut_y > kShadowAlone && k.unarmed != ModelKind::kNone && g.model >= k.first) {
       if (g.skin == gr::kOwnSkin) g.skin = g.model;
       g.model = k.unarmed + (g.model - k.first);
     }
@@ -754,6 +778,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       g.shade_back = 0;
       g.self_shadow = 0;
     }
+    if (by_material && !p.full_bright && fullbright == 0) ease_material_light(g);
     g.outdoor = 0;
     // Quake II's software renderer has no glowing texels on a model (its colour map keeps no
     // fullbright colours), so its skins' marks stay as lit as the rest of the skin. A figure or an
@@ -776,6 +801,18 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     const PowerLook power = power_look(power_in, in_place.power_shells, in_place.item_pulse);
     if (power.pulse && !power.shell) power_pulse(g.ambient, t);  // an item's glow
     if (p.holo_blue > 0) hologram_light(g, p.holo_blue);
+    // The living light: the figure it is lit and shades as. What shines by itself (a flame, a bolt,
+    // a hologram, full light) keeps its own.
+    const bool shines = p.infra_red || p.full_bright || (in_place.full_lit_once && p.bolt) ||
+                        p.holo_blue > 0 || fullbright > 0 || k.effect.starts_with("fire");
+    if (m.in_living.world != nullptr) {
+      g.self_shadow = 0;
+      if (!shines && g.alpha >= 1 && g.model < m.shapes.size()) {
+        float lo[3], hi[3];
+        pose_box(m.shapes[g.model], g.now, lo, hi);
+        g.figure = living_figure(m.in_living, p.entity, lo, hi);
+      }
+    }
     if (!p.shell_only) m.morph_draws.push_back(g);
     if (ragdolls != nullptr && k.ragdoll != nullptr) note_ragdoll_look(m.ragdolls, p.entity, g);
     if (in_place.shadows > 0 && !p.shell_only) add_shadow(m, p, k, lit, in_place.shadows, !q2, g);
@@ -800,7 +837,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
   }
   m.flash_tint = 0;
   if (in_place.flash_blend) add_glow_discs(m, view, dynamic, in_place.self);
-  if (in_place.flares) add_map_flares(m, map, view);
+  if (in_place.flares) add_map_flares(m, view);
   // r_gore: the bodies torn from their own models, drawn whatever their entities do.
   if (ragdolls != nullptr && m.has_morph)
     step_gore(&d, &m.morph, m.ragdolls, limp_world, t, m.morph_draws);
@@ -811,7 +848,37 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
 void encode_models(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
                    gr::FrameRecorder& rec, wgpu::CommandEncoder& e, const gr::FrameTargets& targets,
                    const wgpu::BindGroup& frame) {
-  if (m.has_morph) gr::encode_morph(m.morph, pipelines, rec, e, targets, frame);
+  if (!m.has_morph) return;
+  if (m.in_living.world == nullptr || !m.living_made) {
+    gr::encode_morph(m.morph, pipelines, rec, e, targets, frame);
+    return;
+  }
+  if (m.morph.drawn == 0) return;
+  wgpu::RenderPassEncoder pass = gr::open_over_pass(rec, e, targets, "morph");
+  gr::draw_morph_living(m.living, m.morph, m.in_living.world->relight, pipelines, rec, pass, frame);
+  pass.End();
+}
+
+void add_living_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldModels& m,
+                       const ba::BspDraw& bsp, const wgpu::BindGroupLayout& frame) {
+  if (!m.has_morph || m.living_made || !bsp.living || !bsp.living->made) return;
+  gr::create_morph_living(d, pipelines, m.living, m.morph, frame, bsp.living->relight);
+  m.living_made = true;
+}
+
+void prepare_models_living(ge::gpu::Device& d, WorldModels& m, ba::BspDraw& bsp,
+                           const gr::FrameUniforms* seen) {
+  if (m.in_living.world == nullptr) return;
+  ba::prepare_bsp_living(d, bsp, m.in_living.guests.lights, m.in_living.figures, seen);
+  if (m.has_morph && m.living_made)
+    gr::prepare_morph_shades(d, m.living, m.morph, bsp.living->relight);
+}
+
+void encode_models_living(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
+                          gr::FrameRecorder& rec, wgpu::CommandEncoder& e,
+                          const wgpu::BindGroup& frame) {
+  if (m.in_living.world == nullptr || !m.has_morph || !m.living_made) return;
+  gr::encode_morph_shades(m.living, m.morph, m.in_living.world->relight, pipelines, rec, e, frame);
 }
 
 void encode_model_sprites(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,

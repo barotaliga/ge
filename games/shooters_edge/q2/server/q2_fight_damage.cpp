@@ -6,6 +6,7 @@
 // ge:keywords q2 fight radius-damage can-damage armour knockback midair explosion gib muzzle-flash
 // ge:skill shooter
 // ge:test tests/shooters_edge_q2_fight_test.cpp
+#include "shooter/antilag.hpp"
 #include "shooters_edge/q2/server/q2_fight_internal.hpp"
 
 namespace shooters_edge::server {
@@ -121,23 +122,39 @@ void print_all(Q2Server& s, std::string text, int level) {
   event(s, std::move(ev));
 }
 
+// Whether the walls hide player `p`, where he is now, from a line's start.
+static bool covered(const Q2Server& s, sh::Vec3f from, const Q2Player& p, int skip_entity) {
+  const sh::AntilagPlace at{unpack(p.move.origin), p.mins, p.maxs};
+  for (int i = 0; i < sh::kAntilagSeenPoints; i++)
+    if (map_trace(s, from, {}, {}, sh::antilag_seen_at(at, i), kWorldMask, skip_entity).fraction >=
+        1)
+      return false;
+  return true;
+}
+
 // A line from `from` to `to` through the walls and the living players (not those in `skip`, a
 // bit per slot).
+// (lag compensation, q2_server.hpp's lag_place: each met where the shooter saw him; with
+// `lag_cover`, one met there who has reached cover since is not hit, and the line is drawn again
+// with everyone where he is.)
 constexpr float kStandingTop = 32;  // a standing player's box over his place
 Line shoot_line(Q2Server& s, sh::Vec3f from, sh::Vec3f to, uint32_t skip, int skip_entity) {
   Line out;
   const gc::Q2Trace t = map_trace(s, from, {}, {}, to, kShotMask, skip_entity);
   out.fraction = t.start_solid ? 0 : t.fraction;
   out.normal = t.normal;
+  bool met_then = false;  // the player it met was put where the shooter saw him
   out.sky = t.fraction < 1 && (t.surface_flags & kSurfSky) != 0;
   if (t.fraction < 1) out.mover = map_entity_of_row(s, t.entity);
   for (int i = 0; i < sh::kMaxClients; i++) {
     if (((skip >> i) & 1) != 0 || !fightable(s, i)) continue;
     const Q2Player& p = s.players[i];
     sh::Vec3f at = unpack(p.move.origin), mins = p.mins, maxs = p.maxs;
+    bool moved = false;
     if (s.lag_shooter >= 0 && s.lag_place != nullptr) {  // where the shooter saw him
       sh::Vec3f then, lo, hi;
       if (s.lag_place(s.lag_ctx, s.lag_shooter, i, then, lo, hi)) {
+        moved = true;
         at = then;
         mins = lo;
         maxs = hi;
@@ -155,7 +172,14 @@ Line shoot_line(Q2Server& s, sh::Vec3f from, sh::Vec3f to, uint32_t skip, int sk
       out.fraction = f;
       out.player = i;
       out.sky = false;
+      met_then = moved;
     }
+  }
+  if (met_then && s.lag_cover && covered(s, from, s.players[out.player], skip_entity)) {
+    const int shooter = std::exchange(s.lag_shooter, -1);
+    const Line now = shoot_line(s, from, to, skip, skip_entity);
+    s.lag_shooter = shooter;
+    return now;
   }
   if (out.player >= 0) {  // a body: the hit faces back along the line
     out.mover = -1;

@@ -154,6 +154,7 @@ struct WorldMaterials {
   const ge::classic::look::Picture* picture = nullptr;  // the player's, for the game's things
   const Burning* burning = nullptr;                     // who burns, for the game's figures
   std::unique_ptr<ba::BspPortal> portal;                // the modern frame's view through a portal
+  std::unique_ptr<ba::SkyBehind> behind;                // the modern frame's, under its own sky
   bool made_over = false;
   bool looks_through = false;
   // The modern frame between its two halves (begin_materials_over, prepare_materials_over).
@@ -162,6 +163,8 @@ struct WorldMaterials {
   ba::PortalView through;
   std::span<const ba::PlacedMesh> over_meshes;
   std::span<const ThingsCaster> over_casters;
+  std::span<const FigureBox> over_touches;
+  std::span<const LiquidStrike> over_strikes;
   std::vector<ba::DynamicLight> over_lit;
   uint32_t things_meshes = 0, things_lights = 0;  // the last frame's
 };
@@ -185,7 +188,6 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
   MaterialsReadPtr r(new MaterialsRead);
   r->classic = classic;
   r->look = look;
-  if (!classic) r->look.picture_gamma = 1;  // the modern frame's light is graded whole
   // The modern look's pictures are made without the light its played stages add, from the scripts
   // as the map's own game reads them.
   br::MaterialOptions reads;
@@ -401,6 +403,10 @@ WorldMaterialsPtr create_materials(ge::gpu::Device& device, ge::gpu::PipelineSet
   ba::create_over(device, pipelines, r.played, r.over,
                   w->portal != nullptr ? &w->portal->view.colour_view : nullptr,
                   r.things ? r.things->room() : ba::MeshRoom{});
+  if (r.own_sky) {
+    w->behind = std::make_unique<ba::SkyBehind>();
+    ba::create_sky_behind(device, pipelines, *w->behind);
+  }
   w->made_over = true;
   return w;
 }
@@ -521,29 +527,35 @@ std::array<float, 3> in_world(const ba::ScenePlace& at, const float p[3]) {
 
 void materials_figures(const WorldMaterials& w, bool (*near)(const void* ctx, const double at[3]),
                        const void* ctx, std::vector<FigureBox>& out) {
-  if (!w.begun) return;
+  thread_local std::vector<float> points;
   for (const ThingsCaster& c : w.over_casters) {
-    if (c.entity < 0 || size_t(c.first) + c.count > w.over_meshes.size()) continue;
-    FigureBox box{.entity = c.entity,
-                  .player = true,
-                  .lo = {1e30f, 1e30f, 1e30f},
-                  .hi = {-1e30f, -1e30f, -1e30f}};
+    const bool thing = c.entity < 0;
+    if ((thing && c.thing < 0) || size_t(c.first) + c.count > w.over_meshes.size()) continue;
+    points.clear();
     for (uint32_t m = c.first; m < c.first + c.count; ++m) {
       const ba::PlacedMesh& mesh = w.over_meshes[m];
+      if (mesh.vertices.empty()) continue;
+      if (points.empty()) {  // by its first point: a figure is a step or two about it
+        const std::array<float, 3> p = in_world(mesh.place, mesh.vertices[0].pos);
+        const double at[3] = {p[0], p[1], p[2]};
+        if (!near(ctx, at)) break;
+      }
       for (const ba::SceneVertex& v : mesh.vertices) {
-        const std::array<float, 3> world = in_world(mesh.place, v.pos);
-        for (size_t k = 0; k < 3; ++k) {
-          box.lo[k] = std::min(box.lo[k], world[k]);
-          box.hi[k] = std::max(box.hi[k], world[k]);
-        }
+        const std::array<float, 3> p = in_world(mesh.place, v.pos);
+        points.insert(points.end(), p.begin(), p.end());
       }
     }
-    if (box.lo[0] > box.hi[0]) continue;
-    const double mid[3] = {0.5 * (box.lo[0] + box.hi[0]), 0.5 * (box.lo[1] + box.hi[1]),
-                           0.5 * (box.lo[2] + box.hi[2])};
-    if (near(ctx, mid)) out.push_back(box);
+    FigureBox box{.entity = (thing ? c.thing : c.entity) + 1, .player = !thing, .crate = thing};
+    if (thing) box.matter = c.matter;
+    if (measure_figure(points, box)) out.push_back(box);
+  }
+  for (const FigureBox& t : w.over_touches) {
+    const double at[3] = {t.lo[0], t.lo[1], t.lo[2]};
+    if (near(ctx, at)) out.push_back(t);
   }
 }
+
+std::span<const LiquidStrike> materials_strikes(const WorldMaterials& w) { return w.over_strikes; }
 
 void materials_casters(const WorldMaterials& w, const double eye_m[3], double reach_m,
                        std::vector<float>& triangles, std::vector<ba::CasterBox>& boxes) {
@@ -630,6 +642,8 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   w.looks_through = false;
   w.over_meshes = {};
   w.over_casters = {};
+  w.over_touches = {};
+  w.over_strikes = {};
   w.over_lit.clear();
   w.begun = w.made_over;
   if (!w.made_over) return {};
@@ -652,6 +666,8 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   const ThingsDrawn drawn = r.things->frame(frame);
   w.over_meshes = drawn.meshes;
   w.over_casters = drawn.casters;
+  w.over_touches = drawn.touches;
+  w.over_strikes = drawn.strikes;
   w.things_meshes = uint32_t(drawn.meshes.size());
   w.things_lights = uint32_t(drawn.lights.size());
   for (const ba::MovingLight& l : drawn.lights) {
@@ -683,12 +699,27 @@ void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const br
   if (films_play(w))
     play_world_films(device, r.over_films, r.over.draw, r.over.scene.look, double(eye.seconds));
   ba::prepare_over(device, r.over, from, staged, white_share,
-                   w.looks_through ? &w.portal->view.staged : nullptr);
+                   w.looks_through ? &w.portal->view.staged : nullptr,
+                   w.behind != nullptr ? ba::sky_scene_frame(*w.behind) : nullptr);
+}
+
+void prepare_materials_behind(ge::gpu::Device& device, WorldMaterials& w,
+                              const ba::SkyBehindRoom& room, const gr::FrameUniforms& staged,
+                              const ba::FrameFog* fog, float brightening, bool sky_shown,
+                              float clouds_away) {
+  if (w.behind == nullptr) return;
+  ba::prepare_sky_behind(device, *w.behind, room, staged, fog, brightening, sky_shown, clouds_away);
 }
 
 void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w, const ba::BspDraw& bsp,
                              const ge::gpu::PipelineSet& pipelines, gr::FrameRecorder& rec,
                              wgpu::CommandEncoder& encoder, const gr::FrameGroup& frame) {
+  if (w.behind != nullptr && ba::sky_scene_frame(*w.behind) != nullptr) {
+    ba::encode_sky_scene(bsp, *w.behind, pipelines, rec, encoder, frame);
+    const ba::BspView& scene = w.behind->scene->view;
+    ba::encode_over_scene(device, w.read->over, pipelines, rec, encoder, scene.colour_view,
+                          scene.depth_view, frame);
+  }
   if (!w.made_over || w.portal == nullptr) return;
   ba::encode_bsp_portal(bsp, *w.portal, pipelines, rec, encoder);
   ba::encode_over_portal(device, w.read->over, pipelines, rec, encoder, w.portal->view.colour_view,
@@ -700,6 +731,8 @@ void encode_materials_over(ge::gpu::Device& device, WorldMaterials& w,
                            wgpu::CommandEncoder& encoder, const gr::FrameTargets& targets,
                            const gr::FrameGroup& frame) {
   if (!w.made_over) return;
+  if (w.behind != nullptr)
+    ba::encode_sky_behind(*w.behind, pipelines, rec, encoder, targets, frame);
   ba::encode_over(device, w.read->over, pipelines, rec, encoder, targets, frame);
 }
 
@@ -728,6 +761,8 @@ void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w, const
     const ThingsDrawn drawn = r.things->frame(frame);
     eye.meshes = drawn.meshes;
     eye.lights = drawn.lights;
+    eye.cast.on = drawn.casts;
+    eye.cast.batch = drawn.cast_batch;
     w.over_meshes = drawn.meshes;  // the figures seen through walls read them (materials_bodies)
     w.over_casters = drawn.casters;
     w.begun = true;

@@ -9,6 +9,7 @@
 #include "brush/app/material_draw.hpp"
 
 #include "brush/app/material_draw_internal.hpp"
+#include "brush/app/material_surface.hpp"
 
 namespace ge::brush::app {
 
@@ -190,6 +191,65 @@ std::pair<uint32_t, uint32_t> stage_sky_face(MaterialDraw& d, int face, const Sk
     }
   }
   return {first, uint32_t(d.own_index_staged.size()) - first};
+}
+
+MaterialDraw::State sky_state(MaterialDraw::State state) {
+  std::get<2>(state) = false;
+  return state;
+}
+
+MaterialDraw::State sun_state(MaterialDraw::State state) {
+  std::get<2>(state) = false;
+  std::get<3>(state) = 1;
+  std::get<4>(state) = uint8_t(Cull::none);
+  std::get<5>(state) = false;
+  return state;
+}
+
+void stage_sun(MaterialDraw& d, const SceneMaterial& sky, const SunPlace& at) {
+  const MaterialScene& scene = *d.scene;
+  if (sky.sun < 0) return;
+  const SceneMaterial& sm = scene.materials[size_t(sky.sun)];
+  const Material& m = sm.material;
+  if (d.staged.size() + records_of(sm, d.over) > d.record_room ||
+      d.own_staged.size() + kSunVertices > d.own_vertex_room ||
+      d.own_index_staged.size() + kSunIndices > d.own_index_room)
+    return;
+  double dir[3];
+  sun_direction(sky.material.sun, dir);
+  const auto base = uint32_t(d.own_staged.size());
+  d.own_staged.resize(base + kSunVertices);
+  sun_quad(at.eye, dir, at.away, &d.own_staged[base]);
+  const auto first = uint32_t(d.own_index_staged.size());
+  for (const uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) d.own_index_staged.push_back(base + i);
+  const SceneRun unlit;  // no lightmap page: a layer asking for one reads white
+  const float seconds = material_seconds(m, at.seconds);
+  for (int s = 0; s < m.drawn(); ++s) {
+    const Stage& stage = m.stages[size_t(s)];
+    MaterialDraw::Call call;
+    call.first_picture = shown(scene, unlit, stage.layers[0], sm.pictures[size_t(s)][0], seconds);
+    call.second_picture = kWhitePicture;
+    if (s == 0 && m.combine != Combine::none) {
+      call.second_picture =
+          shown(scene, unlit, stage.layers[1], sm.pictures[size_t(s)][1], seconds);
+    }
+    call.first = first;
+    call.count = kSunIndices;
+    call.from = 1;
+    StageRecord record = fill_stage(m, s, at.seconds, scene.look);
+    record.at_far = 1;
+    StagePart parts[kStageParts];
+    const int count = stage_parts(d.over, m, stage, parts);
+    for (int p = 0; p < count; ++p) {
+      const MaterialDraw::State state = sun_state(parts[p].state);
+      call.pipeline = d.pipelines.at(state);
+      d.calls.push_back(call);
+      record.over = parts[p].over;
+      record.fog.flat = !stage_takes_fog(m, s) ? 0 : d.over ? flat_fade(state) : at.fog;
+      place_record(at.eye, nullptr, &record);
+      d.staged.push_back(record);
+    }
+  }
 }
 
 uint32_t add_pipeline(gpu::Device& device, gpu::PipelineSet& pipelines, const MaterialDraw& draw,
@@ -400,6 +460,8 @@ size_t records_of(const SceneMaterial& m, bool over) {
 size_t records_of_view(const MaterialScene& scene, const MeshRoom& meshes, bool over) {
   // A record a drawn stage of every run and one for its fog, and six more for a sky's box.
   size_t most = 1;
+  for (const SceneMaterial& m : scene.materials)
+    if (m.sun >= 0) most += records_of(scene.materials[size_t(m.sun)], over);
   for (const SceneRun& run : scene.runs) most += records_of(scene.materials[run.material], over);
   // And the meshes that are not the map, each drawn by any material the scene holds but a sky's,
   // which no mesh is drawn by (`stage_mesh`).
@@ -414,7 +476,8 @@ size_t records_of_view(const MaterialScene& scene, const MeshRoom& meshes, bool 
     widest_added = std::max(widest_added, records_of(scene.materials[row], over));
   if (widest_added > 0)
     most += std::min<size_t>(scene.runs.size(), kSwappedRunsRoom) * widest_added;
-  // The lights that move: a draw a light a run it reaches, some sixty runs a light.
+  // The lights that move: a draw a light a run it reaches, some sixty runs a light (one laid
+  // twice over takes the room of two).
   if (!over) most += size_t(std::min<uint32_t>(meshes.lights, uint32_t(kMostMovingLights))) * 64;
   if (over) most += scene.portals.size();  // their windows
   return most;
@@ -592,7 +655,10 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
                                  wgpu::ShaderStage::Fragment);
   send_morphs(device, scene.morphs, d.morph);
 
-  const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::material, "material");
+  std::vector<std::string_view> features;
+  if (d.over && wears_surfaces(scene)) features.push_back("surface");
+  const wgpu::ShaderModule module =
+      gpu::create_shader(device, wgsl::material, {features, {}}, "material");
   const auto need = [&](const MaterialDraw::State& state) {
     // A mirror's view draws the same state with the other face culled.
     for (const MaterialDraw::State& one : {state, flipped(state)}) {
@@ -606,13 +672,22 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
       StagePart parts[kStageParts];
       const Stage& stage = m.material.stages[size_t(s)];
       const int count = stage_parts(d.over, m.material, stage, parts);
-      for (int p = 0; p < count; ++p) need(parts[p].state);
+      for (int p = 0; p < count; ++p)
+        need(m.material.sky ? sky_state(parts[p].state) : parts[p].state);
       if (d.over) {  // and as a mesh's
         stage_parts(true, m.material, stage, parts, true);
         need(parts[0].state);
       }
     }
     if (m.sky_box) need(kSkyBoxState);
+    if (m.sun >= 0) {
+      const Material& sun = scene.materials[size_t(m.sun)].material;
+      for (int s = 0; s < sun.drawn(); ++s) {
+        StagePart parts[kStageParts];
+        const int count = stage_parts(d.over, sun, sun.stages[size_t(s)], parts);
+        for (int p = 0; p < count; ++p) need(sun_state(parts[p].state));
+      }
+    }
     if (d.light_room > 0 && takes_moving_lights(m.material)) {
       need(light_state(m.material, {}));
       need(light_state(m.material, {.additive = true}));
@@ -632,18 +707,21 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
     if (!scene.fogs.empty() && m.fog_pass != FogPass::none) need(fog_state(m, d.over));
   }
   d.view_vertices = uint64_t(std::max(d.sky_room, 1u)) * kSkyRunVertices +
-                    uint64_t(d.sprite_room) * 4 + meshes.vertices;
+                    uint64_t(d.sprite_room) * 4 + kSunVertices + meshes.vertices;
   // Any run may be drawn by indices of its own: what of it is in sight, its patches thinned.
   uint64_t thinned_room = 0;
   for (const SceneRun& run : scene.runs) thinned_room += run.count;
   // And once more for the surfaces the moving lights are drawn over.
   const uint64_t lit_room = d.light_room > 0 ? thinned_room : 0;
   d.view_indices = uint64_t(std::max(d.sky_room, 1u)) * kSkyRunIndices +
-                   uint64_t(d.sprite_room) * 6 + thinned_room + lit_room + meshes.indices;
+                   uint64_t(d.sprite_room) * 6 + kSunIndices + thinned_room + lit_room +
+                   meshes.indices;
   make_view_room(device, d, views);
   make_frame_groups(device, d);
   create_material_lines(device, pipelines, d.lines, d.over ? d.over_made.colour : d.colour.format,
                         d.over ? d.over_made.depth : kDepth);
+  if (meshes.casts && !d.over)
+    create_cast_shadows(device, pipelines, d.cast, d.colour.format, kDepth);
   create_material_sheet(device, pipelines, d.sheet, d.over ? d.over_made.colour : d.colour.format,
                         d.over ? d.over_made.depth : kDepth, d.pair_layout);
 }
@@ -735,6 +813,9 @@ void encode_material_draw(gpu::Device& device, MaterialDraw& d, const gpu::Pipel
     wgpu::RenderPassEncoder pass = gpu::begin_render_pass(encoder, desc);
     encode_calls(device, d, pipelines, pass, part.frame, part.from, part.to, d.width, d.height);
     pass.End();
+    if (part.frame != 2)
+      encode_cast_shadows(device, d.cast, pipelines, encoder, uint32_t(part.frame), d.colour,
+                          d.depth_view);
     over = true;
   }
 }
@@ -761,7 +842,13 @@ void encode_material_portal_calls(gpu::Device& device, MaterialDraw& d,
                                   const gpu::PipelineSet& pipelines,
                                   wgpu::RenderPassEncoder& pass) {
   // Nothing the eye holds is seen through a portal: the pass keeps its whole depth.
-  if (d.portal_calls != 0) encode_calls(device, d, pipelines, pass, 1, 0, d.portal_calls, 0, 0);
+  if (d.portal_calls > d.scene_calls)
+    encode_calls(device, d, pipelines, pass, 1, d.scene_calls, d.portal_calls, 0, 0);
+}
+
+void encode_material_scene_calls(gpu::Device& device, MaterialDraw& d,
+                                 const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass) {
+  if (d.scene_calls != 0) encode_calls(device, d, pipelines, pass, 2, 0, d.scene_calls, 0, 0);
 }
 
 }  // namespace ge::brush::app

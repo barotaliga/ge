@@ -1,0 +1,90 @@
+// THE LIVING-LIGHT LABS' STAGE: a relight_scene::World on a GPU device of its own, drawn through
+// the frame's targets and the post pass and read back as a picture. The faces are lit live by the
+// field (render/relight.hpp) or, to compare, by the lightmap the world came with.
+//
+// ge:summary The living-light labs' stage: a world's faces lit live, drawn and read back
+// ge:keywords lab relight stage create_stage draw_stage lightmap-compare guest figure film
+// ge:skill render labs
+#pragma once
+
+#include <span>
+#include <string>
+#include <vector>
+
+#include "gpu/device.hpp"
+#include "gpu/pipeline.hpp"
+#include "gpu/target.hpp"
+#include "lab/raster.hpp"
+#include "relight_scene.hpp"
+#include "render/bloom.hpp"
+#include "render/frame.hpp"
+#include "render/morph.hpp"
+#include "render/morph_living.hpp"
+#include "render/post.hpp"
+#include "render/relight.hpp"
+#include "render/sky.hpp"
+#include "render/trace.hpp"
+
+namespace ge::lab::relight_stage {
+
+enum class Show : uint8_t { picture, light, old_picture, old_light };
+
+struct Skin {
+  wgpu::BindGroup group;
+  wgpu::Buffer block;
+  wgpu::Buffer vertices;
+  uint32_t count = 0;
+};
+
+// Someone or something stood in the world: a model of the stage's.
+struct Figure {
+  uint32_t model = 0, pose = 0;
+  double at[3] = {0, 0, 0};  // the model's origin
+  double turn = 0;           // about the upright, rad
+};
+
+struct Stage {
+  gpu::PipelineSet pipelines;
+  render::FrameTargets targets;
+  wgpu::Buffer uniforms, block;
+  render::FrameUniforms staged{};
+  wgpu::BindGroupLayout frame_layout, lab_layout, skin_layout;
+  render::FrameGroup frame;
+  wgpu::BindGroup lab_group, post_group;
+  render::Sky sky;
+  render::Post post;
+  render::Bloom bloom;
+  render::FrameRecorder rec;
+  render::Relight relight;
+  render::TraceScene trace;
+  std::vector<Skin> skins;
+  bake::Bvh tree;  // the world's, for the figures' light
+  std::vector<render::MorphModel> models;
+  render::Morph morph;
+  render::MorphLiving living;
+  gpu::Target out;
+  uint32_t p_world = 0;
+};
+
+struct Shot {
+  double eye[3] = {0, 0, 0};
+  double heading = 0, pitch = 0, fov_y = 1.15;
+  Show show = Show::picture;
+  float bump = 1, bright = 1, dark = 0;
+  float lamps = 1;  // every lamp at this times its level
+  double time = 0;  // the lamps' styles
+  std::vector<bake::Light> guests;
+  std::vector<Figure> figures;
+};
+
+bool create_stage(gpu::Device& device, Stage& stage, const relight_scene::World& world,
+                  const relight::Field& field, uint32_t width, uint32_t height,
+                  std::vector<render::MorphModel> models = {});
+// Another field over the same world (another mood).
+void set_stage_field(gpu::Device& device, Stage& stage, const relight_scene::World& world,
+                     const relight::Field& field);
+// One frame; the picture read back when `read`.
+Picture draw_stage(gpu::Device& device, Stage& stage, const relight_scene::World& world,
+                   const relight::Field& field, const Shot& shot, bool read = true);
+
+}  // namespace ge::lab::relight_stage

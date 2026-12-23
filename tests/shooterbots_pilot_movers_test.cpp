@@ -90,14 +90,14 @@ TEST(a_platform_that_rises_is_waited_for_clear_of_its_whole_way_and_a_ferry_is_n
   pillar.rest = {1720, 832, 0};
   pillar.stops = {{1720, 832, 0}, {1720, 832, -484}};
   Vec3f lo, hi;
-  CHECK(pp::rises(pillar, lo, hi));
+  CHECK(pp::rises(pillar, {-1060, -64, 700}, lo, hi));
   CHECK(lo.x == -1128 && hi.x == -992 && lo.z == 644 && hi.z == 1624);
   // A ferry between its stops on the level (boss1's to the button ledges) does not.
   sb::NavMover ferry;
   ferry.absmin = {-1156, 180, 1104};
   ferry.absmax = {-928, 246, 1120};
   ferry.stops = {{0, 0, 0}, {192, 0, 0}};
-  CHECK(!pp::rises(ferry, lo, hi));
+  CHECK(!pp::rises(ferry, {-1040, 210, 1150}, lo, hi));
 }
 
 TEST(a_raised_slab_over_his_way_down_is_waited_for_by_who_stands_on_it) {
@@ -165,7 +165,8 @@ TEST(a_ride_whose_plat_stands_raised_over_its_rider_is_waited_for_off_its_shaft_
   l.to = 1;
   l.kind = sb::NavKind::ride;
   l.mover = 38;
-  CHECK(!pp::mover_in_way(p, s, l, 0, 1));  // by default ridden as it stands: he never rises
+  p.set.ride_out_from_under = false;
+  CHECK(!pp::mover_in_way(p, s, l, 0, 1));  // ridden as it stands: he never rises
   p.set.ride_out_from_under = true;
   CHECK(pp::mover_in_way(p, s, l, 0, 1));
   CHECK(pp::under_raised(p, s, 38));
@@ -322,4 +323,75 @@ TEST(before_a_shut_door_he_starts_from_the_floor_on_his_own_side_of_it) {
   CHECK(pp::beside_shut(g, 1, {0, 41, 24}, shut) == 2);  // and north of it
   CHECK(pp::beside_shut(g, 1, {0, 23, 24}, {}) == 1);    // open: the doorway's own node
   CHECK(pp::beside_shut(g, 0, {0, 10, 24}, shut) == 0);  // a way off left: as it was
+}
+
+TEST(of_a_lift_that_goes_on_level_only_the_straight_leg_by_him_is_in_the_way) {
+  // e3m4's well: up it, level over the wall, and down on the far side.
+  sb::NavMover m;
+  m.absmin = {-32, -32, 0};
+  m.absmax = {32, 32, 16};
+  m.stops = {{0, 0, 0}, {0, 0, 400}, {600, 0, 400}, {600, 0, 100}};
+  Vec3f lo, hi;
+  CHECK(pp::rises(m, {50, 0, 0}, lo, hi));
+  CHECK(lo.x == -32 && hi.x == 32 && lo.z == 0 && hi.z == 416);
+  CHECK(pp::rises(m, {580, 0, 0}, lo, hi));
+  CHECK(lo.x == 568 && lo.z == 100);
+  m.stops = {{0, 0, 0}, {600, 0, 0}};
+  CHECK(!pp::rises(m, {0, 0, 0}, lo, hi));  // a ferry on the level
+}
+
+TEST(a_teleporter_that_has_just_sent_him_is_behind_him_on_the_route) {
+  sb::NavGraph g;
+  for (const Vec3f at : {Vec3f{0, 0, 24}, Vec3f{1000, 0, 24}}) {
+    sb::NavNode n;
+    n.origin = at;
+    g.nodes.push_back(n);
+  }
+  sb::Pilot p;
+  p.g = &g;
+  p.route = {0, 1};
+  sb::PilotSense s;
+  s.origin = {1010, 0, 24};
+  CHECK(pp::sent_there(p, s, 0));
+  s.origin = {40, 0, 24};
+  CHECK(!pp::sent_there(p, s, 0));
+}
+
+namespace {
+
+// A walk east through a doorway: three nodes 32 apart, the door the mover of the first link.
+struct Doorway {
+  sb::NavGraph g;
+  sb::Pilot p;
+  sb::PilotSense s;
+  Doorway() {
+    g.nodes.resize(3);
+    for (int32_t i = 0; i < 3; i++) {
+      g.nodes[static_cast<size_t>(i)].origin = {static_cast<float>(32 * i), 0, 24};
+      g.nodes[static_cast<size_t>(i)].first_link = i;
+      g.nodes[static_cast<size_t>(i)].links = i < 2 ? 1 : 0;
+    }
+    for (int32_t i = 0; i < 2; i++) {
+      sb::NavLink l;
+      l.to = i + 1;
+      l.mover = i == 0 ? 7 : -1;
+      g.links.push_back(l);
+    }
+    p.g = &g;
+    p.route = {0, 1, 2};
+    s.onground = true;
+  }
+};
+
+}  // namespace
+
+TEST(past_the_node_in_an_open_doorway_he_is_on_the_next_link) {
+  Doorway d;
+  d.s.origin = {44, 0, 24};
+  CHECK(pp::nearer_on(d.p, d.s));
+  d.s.origin = {20, 0, 24};  // not through it yet
+  CHECK(!pp::nearer_on(d.p, d.s));
+  d.g.nodes[1].ride = 0;  // a lift's: ridden, not walked through
+  d.s.origin = {44, 0, 24};
+  CHECK(!pp::nearer_on(d.p, d.s));
 }

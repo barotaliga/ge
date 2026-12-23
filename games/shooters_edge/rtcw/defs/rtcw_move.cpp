@@ -280,7 +280,7 @@ void turn_view(Step& s) {
     if (ps.move_type == kRtcwMoveIntermission || (ps.move_flags & kRtcwFlagTimeLoad)) return;
     if (!alive) {  // the dead face where they fell, once
       const auto yaw = static_cast<int16_t>(s.m.cmd.angles[1] + ps.delta_angles[1]);
-      if (ps.stats[kRtcwStatDeadYaw] == 999)
+      if (ps.stats[kRtcwStatDeadYaw] == kRtcwLooksAbout)
         ps.stats[kRtcwStatDeadYaw] = static_cast<int32_t>(yaw * (360.0 / 65536));
       return;
     }

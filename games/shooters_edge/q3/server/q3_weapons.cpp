@@ -18,6 +18,8 @@
 // - **A missile** is launched as its row says; its flight to its end is q3_missile_flight.cpp's.
 // - **Team Arena's sphere**: a line that meets it glances off and goes on from there
 //   (q3_team_arena_sphere.cpp).
+// - **Lag compensation** (sv_antilag, off unless set): while a shot is fired its lines meet the
+//   others where the shooter's screen showed them (q3_antilag.hpp).
 // - **Accuracy**: a shot counts once when fired (not the gauntlet's, nor the hook's) and a hit
 //   once when it hurts a living player of another side.
 //
@@ -40,6 +42,7 @@
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/q3/server/q3_antilag.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
 
@@ -433,8 +436,8 @@ constexpr float kQ2Up = gc::kQ2BulletSpreadV / gc::kQ2ShotRange;
 constexpr float kQ2SuperAcross = gc::kQ2SuperSpreadH / gc::kQ2ShotRange;
 constexpr float kQ2SuperUp = gc::kQ2SuperSpreadV / gc::kQ2ShotRange;
 // THE CHAINGUN'S HAND, a step each tenth of a second by Quake II's own fire frames
-// (`q2_fire_frame`): a bullet a step, two from its sixth step, three from its eleventh, round its
-// last seven steps while attack is held. Let go before its eleventh step, it fires on to it; let
+// (`q2_fire_frame`): a bullet a step, two from its fifth step, three from its tenth, round its
+// last seven steps while attack is held. Let go before its tenth step, it fires on to it; let
 // go later, it fires to the end of its round and spins down for a second before it fires again.
 // `attack`: the step is the player's own shot (its first round already taken by his clock); else
 // a step his burst still owes, all its rounds taken here. The bullets it fires, 0 for none.
@@ -653,8 +656,11 @@ bool q3_counts_as_hit(const Q3Game& g, const Q3Ent& target, int32_t attacker) {
   return alive && !q3_same_team(g, target, by);
 }
 
-gc::Q3Trace q3_shot_trace(Q3Game& g, const sh::HitRules& hits, sh::Vec3f start, sh::Vec3f end,
-                          int32_t pass) {
+namespace {
+
+// A shot's line with everyone where he stands in the space.
+gc::Q3Trace line_as_placed(Q3Game& g, const sh::HitRules& hits, sh::Vec3f start, sh::Vec3f end,
+                           int32_t pass) {
   const auto own = [&] {
     return q3_trace(g.space, g.ents, start, {}, {}, end, pass, gc::kQ3MaskShot);
   };
@@ -687,8 +693,28 @@ gc::Q3Trace q3_shot_trace(Q3Game& g, const sh::HitRules& hits, sh::Vec3f start, 
   return best;
 }
 
+}  // namespace
+
+gc::Q3Trace q3_shot_trace(Q3Game& g, const sh::HitRules& hits, sh::Vec3f start, sh::Vec3f end,
+                          int32_t pass) {
+  const auto line = [&] { return line_as_placed(g, hits, start, end, pass); };
+  if (g.lag.shooter < 0) return line();
+  Q3LagBodies bodies{g};
+  return sh::antilag_shot(
+      bodies, g.lag.shooter,
+      [&g](int n, sh::AntilagPlace& then) {
+        return sh::antilag_past(sh::antilag_ring(g.lag.history, n), g.lag.moment, then);
+      },
+      line,
+      [&g](const gc::Q3Trace& hit) {
+        return hit.fraction < 1 && hit.entity < g.level.max_clients ? hit.entity : -1;
+      },
+      [&](int n) { return !g.set.antilag_cover || bodies.clear(n, start, pass); });
+}
+
 bool q3_check_gauntlet_attack(Q3Game& g, Q3Ent& e) {
   const gc::Q3Arm& fist = gc::q3_arm(gc::kQ3Gauntlet);
+  const Q3LagScope lag(g, e);
   Shot shot = take_aim(g, e);
   const gc::Q3Trace hit = shot.reach(fist.reach);
   Q3Ent& target = g.ents[hit.entity];
@@ -702,6 +728,7 @@ bool q3_check_gauntlet_attack(Q3Game& g, Q3Ent& e) {
 void q3_fire_weapon(Q3Game& g, Q3Ent& e) {
   const int32_t weapon = e.s.weapon;
   const gc::Q3Arm& arm = gc::q3_arm(weapon);
+  const Q3LagScope lag(g, e);
   Shot shot = take_aim(g, e);
   const profiles::WeaponRow* worn =
       g.set.wear != nullptr && weapon >= 0 && weapon < gc::kQ3WeaponCount ? g.set.wear->arm[weapon]
@@ -796,6 +823,7 @@ void chain_burst(Q3Game& g, Q3Ent& e) {
 
 void q3_fire_charged(Q3Game& g, Q3Ent& e) {
 #if SE_REMIX_Q2_Q3
+  const Q3LagScope lag(g, e);
   chain_burst(g, e);
   Q3Client& c = g.client_of(e);
   if (c.worn_ball_at == 0 || c.ps.command_time < c.worn_ball_at) return;

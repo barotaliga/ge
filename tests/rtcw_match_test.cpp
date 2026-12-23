@@ -118,7 +118,7 @@ struct Field {
 TEST(a_side_is_joined_as_a_class_and_everyone_is_told) {
   Field f;
   f.come(0, "Anna");
-  CHECK(f.ps(0).move_type == gc::kRtcwMoveSpectator);
+  CHECK(f.ps(0).move_type == gc::kRtcwMoveSpectator && f.ps(0).weapon == 0);
   f.type(0, {"team", "r", "1", "3", "0", "0", "2"});
   CHECK(f.rules->seats[0].team == sv::kRtcwTeamAxis);
   CHECK(f.at(0, -1500, 0));  // not from the place that is no start

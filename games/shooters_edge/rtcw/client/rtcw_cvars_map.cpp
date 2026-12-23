@@ -8,6 +8,7 @@
 #include "shooters_edge/rtcw/client/rtcw_cvars_map.hpp"
 
 #include "console/cvar.hpp"
+#include "shooters_edge/classic/gen3_map_switches.hpp"
 
 namespace shooters_edge::client {
 
@@ -15,16 +16,6 @@ namespace con = ge::console;
 
 void add_rtcw_map_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
   on = {};
-  v.bind({.name = "r_mapOverBrightBits",
-          .fallback = "2",
-          .flags = con::kArchive,
-          .help = "How many times the map's light is doubled, from the next map on.",
-          .kind = con::CvarKind::integer,
-          .min = 0,
-          .max = 4,
-          .values = "0..4: that many doublings (2 the default)",
-          .related = "r_overBrightBits r_ignorehwgamma"},
-         &on.map_bright_bits);
   v.add({.name = "r_overBrightBits",
          .fallback = "1",
          .flags = con::kArchive,
@@ -73,15 +64,9 @@ void add_rtcw_map_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .values = "0..10: times the map's own (0.5 the default)",
           .related = "r_directedScale"},
          &on.ambient_scale);
-  v.bind({.name = "r_directedScale",
-          .fallback = "1",
-          .flags = con::kCheat,
-          .help = "How strong the light from one side is on what moves.",
-          .min = 0,
-          .max = 10,
-          .values = "0..10: times the map's own (1 the default)",
-          .related = "r_ambientScale"},
-         &on.directed_scale);
+  // The rest as its generation has them; a name registered above stays as it is there.
+  ge::classic::add_gen3_map_cvars(v, on);
+  ge::classic::add_gen3_sun_cvar(v, on);
 }
 
 }  // namespace shooters_edge::client

@@ -51,6 +51,12 @@ Kind kind_of(Liquid l) {
   return kWarp;  // another warped surface: drawn as it is
 }
 
+// Whether a level face at `level` (m) is `model`'s top: its other faces that look up are the inside
+// of its bottom.
+bool on_top_of(const Model& model, double level) {
+  return std::fabs(level - model.maxs[2] * kUnitM) < 0.1;
+}
+
 // Whether a texture's name says a hard face, stone or metal: any name but a soft material's.
 // The classic maps' faces are nearly all stone and metal under names of their own (`sfloor4_2`,
 // `met5_1`, `tech01_1`), so the soft ones are the ones named.
@@ -242,8 +248,9 @@ void lay_vertices(Loading& L) {
     const uint32_t base = uint32_t(s.vertices.size());
     double box[4] = {1e30, 1e30, -1e30, -1e30}, level = 0;
     bool up = true;
-    // The face's corners and triangles: the map's own, or a liquid's cut on the grid the 3D-card
-    // look ripples it by (TextureSource::warp_grid; a cut's corner made of the face's first).
+    // The face's corners and triangles: the map's own, or a liquid's or a sky's cut on the grid the
+    // 3D-card look places its texels by (TextureSource::warp_grid; a cut's corner made of the
+    // face's first).
     std::vector<Vertex> corners(m.vertices.begin() + lo, m.vertices.begin() + hi + 1);
     std::vector<uint32_t> fan(m.indices.begin() + sf.first,
                               m.indices.begin() + sf.first + sf.count);
@@ -270,7 +277,9 @@ void lay_vertices(Loading& L) {
       corners = std::move(apart);
     }
     bool cut = false;
-    if (source.warp_grid > 0 && sf.kind == SurfaceKind::liquid && kind != kHidden) {
+    const bool clouds =
+        sf.kind == SurfaceKind::sky && (m.family == Family::v29 || m.family == Family::bsp2);
+    if (source.warp_grid > 0 && (sf.kind == SurfaceKind::liquid || clouds) && kind != kHidden) {
       std::vector<WarpPoint> outline(corners.size()), points;
       for (size_t i = 0; i < corners.size(); ++i) {
         std::copy_n(corners[i].pos, 3, outline[i].pos);
@@ -423,7 +432,10 @@ void lay_vertices(Loading& L) {
         faces.push_back(f);
       }
     }
-    if ((kind == kWater || kind == kSlime || kind == kLava) && up && model_of[si] == 0) {
+    // The world's tops, and those of a lava or a slime a map raises or drains (a model's).
+    const int32_t model = model_of[si];
+    const bool pool = kind == kSlime || kind == kLava || (kind == kWater && model == 0);
+    if (pool && up && (model == 0 || on_top_of(m.models[size_t(model)], level))) {
       double cx = 0, cz = 0;
       for (uint32_t v = base; v < uint32_t(s.vertices.size()); ++v) {
         cx += s.vertices[v].pos[0];
@@ -439,13 +451,14 @@ void lay_vertices(Loading& L) {
         const Cell c = cell_at(m, f);
         return c == Cell::water || c == Cell::slime || c == Cell::lava;
       };
-      if (!liquid(-0.1) || liquid(0.1)) continue;
+      if (model == 0 && (!liquid(-0.1) || liquid(0.1))) continue;
       tops.push_back(Top{kind,
                          level,
                          {box[0], box[1], box[2], box[3]},
                          area,
                          {cx / nv, cz / nv},
-                         m.textures[sf.texture].alpha});
+                         m.textures[sf.texture].alpha,
+                         model});
     }
   }
   for (auto& run : s.model_vertices)
@@ -470,7 +483,7 @@ void group_pools(Loading& L) {
     for (size_t j = i + 1; j < tops.size(); ++j) {
       const Top& a = tops[i];
       const Top& b = tops[j];
-      if (a.kind != b.kind || std::fabs(a.level - b.level) > 0.02) continue;
+      if (a.kind != b.kind || a.model != b.model || std::fabs(a.level - b.level) > 0.02) continue;
       const double g = 0.05;
       if (a.box[0] > b.box[2] + g || b.box[0] > a.box[2] + g || a.box[1] > b.box[3] + g ||
           b.box[1] > a.box[3] + g)
@@ -529,7 +542,7 @@ void group_pools(Loading& L) {
         box_of(members[r], rb);
         for (size_t q = r + 1; q < tops.size() && !joined; ++q) {
           if (members[q].empty() || tops[q].kind != tops[r].kind ||
-              std::fabs(tops[q].level - tops[r].level) > 0.02)
+              tops[q].model != tops[r].model || std::fabs(tops[q].level - tops[r].level) > 0.02)
             continue;
           double qb[4];
           box_of(members[q], qb);
@@ -601,6 +614,7 @@ void group_pools(Loading& L) {
       LiquidPatch lp;
       lp.kind = tops[i].kind;
       lp.level = tops[i].level;
+      lp.model = tops[i].model;
       lp.box[0] = lp.box[1] = 1e30;
       lp.box[2] = lp.box[3] = -1e30;
       s.liquids.push_back(lp);
@@ -618,6 +632,9 @@ void group_pools(Loading& L) {
     lp.area += tops[i].area;
     lp.alpha = lp.alpha < 0 ? tops[i].alpha : std::min(lp.alpha, tops[i].alpha);
   }
+  s.model_pools.assign(m.models.size(), 0);
+  for (const LiquidPatch& p : s.liquids)
+    if (p.model > 0) s.model_pools[size_t(p.model)] = 1;
   std::sort(s.liquids.begin(), s.liquids.end(),
             [](const LiquidPatch& a, const LiquidPatch& b) { return a.area > b.area; });
 }

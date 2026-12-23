@@ -22,8 +22,8 @@
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play_internal.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
-#include "shooters_edge/rtcw/client/rtcw_sky_haze.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_fire.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_hints.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
@@ -451,17 +451,6 @@ void view_fog_now(RtcwDemoView& v) {
   if (!v.map) return;
   v.fog = rtcw_frame_fog(v.fade.at(v.time_ms), v.map->sky);
   v.fog.scene = v.map->scene;
-  if (!v.map->sight) return;
-  RtcwHazeEye eye;
-  if (v.camera) {
-    eye = {{v.camera_at.x, v.camera_at.y, v.camera_at.z},
-           {v.camera_angles.x, v.camera_angles.y, v.camera_angles.z}};
-  } else {
-    std::copy_n(v.player.origin, 3, eye.at);
-    eye.at[2] += float(v.player.view_height);
-    std::copy_n(v.player.view_angles, 3, eye.angles);
-  }
-  rtcw_haze_clouds(*v.map->sight, eye, v.fog);
 }
 
 // What the guns sound like as long as they are held or fire: each loop on a slot past the
@@ -525,6 +514,8 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   }
   Player copy = ps;
   gc::rtcw_player_to_entity(copy, p.keep, p.own, p.release, false);
+  if (p.release == gc::RtcwRelease::kMulti)
+    copy.cursor_hint = int32_t(gc::rtcw_mp_hint_of(copy.cursor_hint));
 
   for (const Entity& e : shot.entities) {
     float at[3], turn[3];
@@ -567,7 +558,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   view->scene.breath = breath_told(s);
   view->scene.signs = signs_of(p, *view);
   fades_of_camera(p);
-  hud::rtcw_hud_watch(ps, p.time_ms, p.hud);
+  hud::rtcw_hud_watch(copy, p.time_ms, p.hud);
   p.hud.chosen = ps.weapon;
   view->hud = p.hud;
   view->match = p.match;
@@ -693,7 +684,11 @@ std::string rtcw_play_greeting(std::string_view map) {
 
 void rtcw_play_starts() { ++shared_starts(); }
 
-bool rtcw_play_reads(std::span<const uint8_t> bytes) { return release_of(bytes).has_value(); }
+bool rtcw_play_open(std::span<const uint8_t> bytes, Demo& d) {
+  const std::optional<gc::RtcwRelease> release = release_of(bytes);
+  if (release) rtcw_play_begin(d, *release);
+  return release.has_value();
+}
 
 void rtcw_play_begin(Demo& d, gc::RtcwRelease release) {
   auto p = std::make_unique<Play>();
@@ -710,6 +705,12 @@ void rtcw_play_begin(Demo& d, gc::RtcwRelease release) {
 
 void rtcw_play_begin(Demo& d) {
   rtcw_play_begin(d, release_of(d.bytes).value_or(gc::RtcwRelease::kSingle));
+}
+
+const g3::ServerStream<net::RtcwMpRecords>* rtcw_match_stream(const Demo& d) {
+  const auto* p = dynamic_cast<const Play*>(d.module_state.state.get());
+  const auto* match = p ? std::get_if<1>(&p->reader) : nullptr;
+  return match ? &match->stream : nullptr;
 }
 
 DemoRead rtcw_play_next(Demo& d, std::string& error) {
@@ -805,6 +806,7 @@ void rtcw_view_between(const DemoModuleView& from, const DemoModuleView& to, flo
   const auto& b = static_cast<const RtcwDemoView&>(to);
   RtcwDemoView& out = own_copy(drawn, b);
   if (!out.book || a.time_ms > b.time_ms) return;
+  constexpr int32_t kPlayers = 64;  // the numbers of theirs
   // Both lists are in the order of the entities' numbers but for the player's own, the last.
   size_t at = 0;
   for (Entity& e : out.entities) {
@@ -813,7 +815,11 @@ void rtcw_view_between(const DemoModuleView& from, const DemoModuleView& to, flo
     if (at >= a.entities.size() || a.entities[at].number != e.number) continue;
     const Entity& was = a.entities[at];
     if (((was.flags ^ e.flags) & kJumpedBit) != 0) continue;
-    glide(e.pos, was.pos, f, false);
+    gc::RtcwTrajectory from_there = was.pos;
+    if (e.number < kPlayers && e.pos.kind == gc::kRtcwTrLinearStop &&
+        was.pos.kind == gc::kRtcwTrLinearStop)  // a player told with its way ahead
+      e.pos.kind = from_there.kind = gc::kRtcwTrInterpolate;
+    glide(e.pos, from_there, f, false);
     glide(e.apos, was.apos, f, true);
   }
   // What the hands do is the earlier frame's until the later one is reached.

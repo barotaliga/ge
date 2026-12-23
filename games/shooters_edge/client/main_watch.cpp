@@ -69,6 +69,7 @@
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
 #include "shooters_edge/client/demo_video.hpp"
+#include "shooters_edge/client/download_box.hpp"
 #include "shooters_edge/client/entity_debug.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -175,7 +176,6 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   auto& adapter = r.adapter;
   auto& world = r.world;
   auto& win = r.early.win;
-  auto& weapons = r.late.weapons;
   auto& view_settings = r.early.view_settings;
   auto& view_from = r.early.view_from;
   auto& told = r.late.told;
@@ -199,7 +199,6 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   auto& mouse = r.late.mouse;
   auto& kDemoSettle = r.kDemoSettle;
   auto& in_hand = r.late.in_hand;
-  auto& held_fire = r.late.held_fire;
   auto& held = r.late.held;
   auto& w = r.w;
   auto& h = r.h;
@@ -367,7 +366,8 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   if (paced && bench_map && hearing.heard() != remix.heard)
     hearing.level(ds, level_files, &bench_map->bsp.map, remix.heard, remix.heard_theirs());
   // A client recording's model list may grow after its level started: the world made again
-  // (and `r_reload`'s, read from the files again).
+  // (and `r_reload`'s and a typed `sky`'s, read from the files again).
+  if (bench_map && std::exchange(render_words.sky_asked, false)) render_words.reload_asked = true;
   const bool remade = bench_map && (cl::remake_asked(playback, render_words.reload_asked) ||
                                     cl::figures_due(world.get(), demo_load, ds, paced));
   if (bench_map && (ds.models.size() > bench_models || remade)) {
@@ -495,6 +495,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     game_menu.draw(overlay, w, h, t);
     con_view.frame(wall);
     cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
+    cl::draw_download_box(overlay, game_menu.art(), remote.coming, picture.classic, w, h);
   }
   // Every frame is drawn, but only one in kBenchShowNs is shown, the rest offscreen in the
   // surface's format: a window's present waits for the display (macOS's compositor hands an
@@ -543,6 +544,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   bench_fx.xray = watching ? &playback.xray : nullptr;  // demo_xray: never a live player's
   // See-through liquids on a joined server where its `watervis` allows; a demo always may.
   bench_fx.see_through = !drawn_remote || shooters_edge::look::watervis_allowed(ds.serverinfo);
+  const auto set = hand_set(r);
   // The quick weapon's preview held in place of the game's weapon (quick_fire.hpp).
   in_hand.show = drawn_remote ? cl::quick_show(controls.quick, cl::demo_status(ds, t), t) : -1;
   in_hand.recording = watching;  // r_viewmodel_lastfired
@@ -550,10 +552,10 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   view_settings.classic = ge::classic::look::look_of(picture) == ge::classic::look::Look::classic;
   view_settings.classic_lift = shooters_edge::view::classic_gun_lift(hud.viewsize);
   auto hand =
-      cl::step_demo_held(ds, in_hand, view_settings, weapons, view, fx_t, fx_dt, &demo_eyes);
+      cl::step_demo_held(ds, in_hand, view_settings, set.models, view, fx_t, fx_dt, &demo_eyes);
   if (drawn_remote) cl::quick_hand(controls.quick, hand);
   // The hand's flash lit, its fire and cases, as on a map played here (r_muzzleflash...).
-  cl::hand_fx(bench_fx_state, held_fire, hand, picture.muzzle_flash == 1, view.time_s, fx_t,
+  cl::hand_fx(bench_fx_state, set.fire, hand, picture.muzzle_flash == 1, view.time_s, fx_t,
               bench_fx);
   cl::own_muzzle_fx(r.late.own_hand, cl::fx_of(adapter.game->id), cl::world_own_muzzle(world.get()),
                     view, bench_fx_state.on.muzzles, bench_fx);
@@ -575,6 +577,11 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
       surface.present();  // a timedemo's shown frame: unpaced, untimed
     }
   }
+  if (const int asked = std::exchange(render_words.refresh_asked, 0); asked > 0 && paced)
+    console.print(
+        cl::refresh_line(cl::time_refresh(*device, *world, view, bench_fx, cl::kTimeRefreshFrames,
+                                          asked == 2, w, h, acquire_frame, present_frame),
+                         cl::kTimeRefreshFrames));
   if (paced) {  // playback: every frame shown, nothing timed
     if (demo_world && t - demo_level_t >= kDemoSettle) {
       demo_shown = true;

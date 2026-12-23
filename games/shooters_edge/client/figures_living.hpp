@@ -1,0 +1,80 @@
+// THE FIGURES IN THE LIVING LIGHT (r_living): every player, monster, item and gib lit by the lamps
+// it sees and shading the walls, the others and itself from them (render/morph_living.hpp). Each
+// keeps its light between the frames: worked out again when it has moved, while a moving light
+// reaches it, and now and then besides; carried smoothly toward what was worked out.
+//
+// ge:summary The window's figures in the living light: each one's lamps kept, carried and handed on
+// ge:keywords r_living living-light figures body-light living_figure guests moving-lights blast
+// ge:keywords rocket muzzle guest-slot held-weapon living_held
+// ge:skill shooter brush
+// ge:test tests/shooters_edge_living_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <unordered_map>
+#include <vector>
+
+#include "bake/scene.hpp"
+#include "brush/app/bsp_draw.hpp"
+#include "brush/app/bsp_living.hpp"
+#include "relight/body.hpp"
+#include "render/morph.hpp"
+#include "render/relight.hpp"
+#include "viewmodel/light.hpp"
+
+namespace shooters_edge::client {
+
+// A light of the moment as the living light's guest: the same fall-off and brightness the modern
+// look gives it (bsp.wgsl's modern_dynamic_light), its shadows as soft as a flame's size. Its
+// colour is told in the display's values and turned into light: deeper than told, and a pure one
+// eased (no flame is without blue). `as_grey`: the map's game shows a coloured light as bright as
+// its brightest channel (Options::software_brightest).
+ge::bake::Light guest_of(const ge::brush::app::DynamicLight& light, double strength, bool as_grey);
+
+// THE GUESTS IN THEIR SEATS: the brightest of the moment's lights at the eye, each kept at the
+// number it had the frame before (the entity it rides on, or the nearest place), so what is lit by
+// guest 3 stays lit by the same rocket. An empty seat is a light of no brightness.
+struct GuestSeats {
+  std::vector<ge::bake::Light> lights;
+  std::vector<int> entity;  // whom each rides on, 0 none
+};
+void seat_guests(GuestSeats& seats, std::span<const ge::brush::app::DynamicLight> lights,
+                 double strength, bool as_grey, const double eye[3]);
+
+struct FiguresLiving {
+  struct Kept {
+    ge::relight::BodyLight now, shown;
+    ge::relight::BodyMemory memory;  // what `now` is made of, read anew a part at a time
+    double at[3] = {0, 0, 0};
+    double asked_s = -1;  // the clock when it was last asked for; under 0: never
+    uint32_t frame = 0;   // the last frame that asked for it
+    int32_t figure = -1;  // its number that frame
+  };
+  std::unordered_map<int, Kept> kept;  // by entity
+  std::vector<ge::render::RelightFigure> figures;
+  GuestSeats guests;
+  uint32_t frame = 0;
+  // This frame's, by begin_living_figures; null: the figures keep the old light.
+  const ge::brush::app::BspLiving* world = nullptr;
+  double time_s = 0;
+};
+
+// A frame's figures begun in `world`'s light (null: none are lit by it).
+void begin_living_figures(FiguresLiving& f, const ge::brush::app::BspLiving* world, double time_s);
+// The figure that stands in the box `lo`..`hi` (engine metres): the number its draws carry
+// (MorphDraw::figure), or -1 past the most a frame lights. An entity asked for twice in a frame is
+// one figure.
+int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const float hi[3]);
+// THE HELD WEAPON at `gun` (engine metres): the light all round it into `probe`, and the lamps it
+// sees most of into `lamps`, each giving the gun what it gives a figure there. The moment's lights
+// are the caller's. `kept` carries it between the frames; it stands for one world's.
+void living_held(FiguresLiving::Kept& kept, const ge::brush::app::BspLiving& world,
+                 const double gun[3], double time_s, ge::viewmodel::Probe& probe,
+                 std::vector<ge::viewmodel::PointLight>& lamps);
+// The box of `pose` in `shape` (its frame nearest shown; one past the shape's own frames, a body
+// falling limp: the ball the model turns in).
+void pose_box(const ge::render::MorphModel& shape, const ge::render::MorphPose& pose, float lo[3],
+              float hi[3]);
+
+}  // namespace shooters_edge::client

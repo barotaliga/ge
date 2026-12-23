@@ -12,12 +12,13 @@
 
 #include "gen3/oob.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_gate.hpp"
 
 namespace shooters_edge::server {
 
 namespace {
 
-constexpr int32_t kTextCount = 5, kTextStage = 36;
+constexpr int32_t kTextGreeting = 4, kTextCount = 5, kTextStage = 36;
 
 // How many are in and on a side.
 int32_t players_in(const RtcwGameRules& r) {
@@ -96,6 +97,7 @@ void rtcw_match_stage_opens(RtcwGameRules& r) {
     }
   }
   rtcw_set_text(r, kTextCount, "");
+  rtcw_set_text(r, kTextGreeting, r.set.motd);
   tell_stage(r);
 }
 
@@ -150,7 +152,7 @@ bool rtcw_match_ordered(RtcwGameRules& r, const std::vector<std::string_view>& w
   else if (is("swap_teams"))
     swap_teams(r);
   else
-    return false;
+    return rtcw_match_gate_ordered(r, words);
   return true;
 }
 

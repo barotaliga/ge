@@ -11,6 +11,9 @@
 //   pool and its slime pool and stopping, as it draws another player, from over the bank: pictures
 //   at `--moments` with r_wade 0 (the still surface) and 1, the same moments, an animated film of
 //   each, and the liquid pass's GPU time with the wading off and on (`--frames` each).
+// - WHAT ELSE GOES IN (`--things=<map>`): an armour, a gib and a body let fall into the map's
+//   slime, a rail shot through it and a rocket's blast on it (slime_cast.hpp), pictures at each, a
+//   film and what is heard of it.
 //
 // ge:summary Lab: a player wading through lava and slime on real maps; the furrow, bow and rings
 // ge:keywords lab se-wade wade wading lava slime viscosity furrow bow rings crust-torn r_wade
@@ -44,7 +47,10 @@
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/labs/liquid_spot.hpp"
+#include "shooters_edge/labs/slime_cast.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q2/client/q2_adapter.hpp"
 
 namespace {
 
@@ -56,8 +62,14 @@ namespace num = ge::core::num;
 namespace libm = ge::core::libm;
 
 constexpr double kDt = 1.0 / 30;  // the frames drawn
-constexpr double kPi = 3.14159265358979323846;
-constexpr int kSolid = -2, kEmpty = -1, kSlime = -4, kLava = -5;
+// The last frames of a death: Quake's player on his back, Quake II's soldier.
+constexpr int kPlayerDead = 60, kSoldierDead = 305;
+using namespace shooters_edge::labs;  // liquid_spot.hpp
+
+// Whose colours and files a map is drawn with.
+const cl::GameAdapter& adapter_of(const br::Map& m) {
+  return m.family == br::Family::v38 ? cl::q2_adapter() : cl::home_adapter();
+}
 
 std::string fixed(double v, int places) { return num::to_fixed(v, places); }
 
@@ -218,150 +230,6 @@ void cpu_half(gl::Lab& lab) {
 
 // ---- ON A REAL MAP --------------------------------------------------------------------------
 
-// A cell's contents in Quake's codes, whatever the map's family (survey.hpp's cells), so
-// the lab finds a pool on either game's maps.
-int code_of(br::Cell c) {
-  switch (c) {
-    case br::Cell::solid:
-      return kSolid;
-    case br::Cell::water:
-      return -3;
-    case br::Cell::slime:
-      return kSlime;
-    case br::Cell::lava:
-      return kLava;
-    case br::Cell::sky:
-      return -6;
-    case br::Cell::empty:
-      break;
-  }
-  return kEmpty;
-}
-
-int contents(const br::Map& m, float x, float y, float z) {
-  const float q[3] = {x, y, z};
-  return code_of(br::cell_at(m, q));
-}
-
-// THE WALK: the longest straight line through the map's liquid `c` a body can wade along waist
-// deep (feet 24 units under the surface, the liquid there all along and 40 units either side, air
-// 24 units over it), up to
-// 320 units long, searched round the points of its pools on a 32-unit lattice in eight ways. `a`
-// and `b` its ends (z the surface). False when there is none 96 units long.
-bool find_walk(const br::Map& m, int c, float a[3], float b[3]) {
-  float best = 0;
-  for (const br::Leaf& leaf : m.leaves) {
-    if (code_of(br::leaf_cell(m, leaf)) != c) continue;
-    const int nx = static_cast<int>((leaf.maxs[0] - leaf.mins[0]) / 32);
-    const int ny = static_cast<int>((leaf.maxs[1] - leaf.mins[1]) / 32);
-    for (int i = 0; i < nx; ++i)
-      for (int j = 0; j < ny; ++j) {
-        const float x = leaf.mins[0] + 16 + 32.f * static_cast<float>(i);
-        const float y = leaf.mins[1] + 16 + 32.f * static_cast<float>(j);
-        // The surface over this point of the leaf.
-        float z = leaf.maxs[2] - 1;
-        if (contents(m, x, y, z) != c) {
-          z = leaf.mins[2] + 1;
-          if (contents(m, x, y, z) != c) continue;
-        }
-        while (contents(m, x, y, z + 2) == c) z += 2;
-        if (contents(m, x, y, z + 2) != kEmpty) continue;
-        for (int k = 0; k < 8; ++k) {
-          const double ang = k * kPi / 4;
-          const float dx = static_cast<float>(libm::cos(ang)),
-                      dy = static_cast<float>(libm::sin(ang));
-          float len = 0;
-          for (int step = 1; step <= 40; ++step) {
-            const float s = 8.f * static_cast<float>(step);
-            const float px = x + dx * s, py = y + dy * s;
-            // Liquid a body's width and more either side, so the furrow lies in open liquid.
-            const float sx = -dy * 40, sy = dx * 40;
-            if (contents(m, px, py, z - 22) != c || contents(m, px, py, z - 2) != c ||
-                contents(m, px, py, z + 24) != kEmpty ||
-                contents(m, px + sx, py + sy, z - 2) != c ||
-                contents(m, px - sx, py - sy, z - 2) != c)
-              break;
-            len = s;
-          }
-          if (len > best) {
-            best = len;
-            a[0] = x, a[1] = y, a[2] = z;
-            b[0] = x + dx * len, b[1] = y + dy * len, b[2] = z;
-          }
-        }
-      }
-  }
-  return best >= 96;
-}
-
-// Whether the segment from `a` to `b` (units) passes no solid.
-bool clear(const br::Map& m, const float a[3], const float b[3]) {
-  const float dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
-  const int steps = std::max(1, static_cast<int>(std::sqrt(dx * dx + dy * dy + dz * dz) / 8));
-  for (int i = 0; i <= steps; i++) {
-    const float f = static_cast<float>(i) / static_cast<float>(steps);
-    if (contents(m, a[0] + dx * f, a[1] + dy * f, a[2] + dz * f) == kSolid) return false;
-  }
-  return true;
-}
-
-// AN EYE on the walk's middle `target`: `lift` units over it, `near` to `far` units off, beside
-// the walk rather than along it, with clear lines to both its ends and the middle. With `margin`
-// units of room round it, the eye that sees the most of the liquid round `target` instead.
-struct Eye {
-  float at[3] = {0, 0, 0};
-  float yaw = 0, pitch = 0;
-};
-bool find_eye(const br::Map& m, const float target[3], const float a[3], const float b[3], int near,
-              int far, float lift, Eye& out, int margin = 0) {
-  const double along = libm::atan2(b[1] - a[1], b[0] - a[0]);
-  int best = -1;
-  // Beside the walk first, then round it; the nearer the better.
-  for (const bool both_ends : {true, false})
-    for (int d = near; d <= far; d += 16)
-      for (int k = 0; k < 16; ++k) {
-        const double off = (k % 2 == 0 ? 1 : -1) * (0.5 - 0.03125 * static_cast<double>(k - k % 2));
-        const double ang = along + off * kPi;
-        for (const float rise : {lift, lift * 0.6f, lift * 1.5f}) {
-          const float e[3] = {target[0] + static_cast<float>(d * libm::cos(ang)),
-                              target[1] + static_cast<float>(d * libm::sin(ang)), target[2] + rise};
-          if (contents(m, e[0], e[1], e[2]) == kSolid) continue;
-          // Room round the eye: no wall within `margin` units either way (an eye against a wall
-          // sees half its picture black).
-          bool room = true;
-          for (int ax = 0; ax < 3 && margin > 0; ++ax)
-            for (const int sg : {-1, 1}) {
-              float q[3] = {e[0], e[1], e[2]};
-              q[ax] += static_cast<float>(sg * margin);
-              if (!clear(m, e, q)) room = false;
-            }
-          if (!room) continue;
-          if (!clear(m, e, target)) continue;
-          if (both_ends && (!clear(m, e, a) || !clear(m, e, b))) continue;
-          // With a margin, every eye is weighed by how much of the liquid round the target it
-          // sees (a grid of points 16 units under the level, 160 units either way), the best kept.
-          int score = 0;
-          if (margin > 0)
-            for (int gx = -160; gx <= 160; gx += 32)
-              for (int gy = -160; gy <= 160; gy += 32) {
-                const float g[3] = {target[0] + static_cast<float>(gx),
-                                    target[1] + static_cast<float>(gy), target[2] - 16};
-                const float over[3] = {g[0], g[1], target[2] + 4};
-                if (contents(m, g[0], g[1], g[2]) < kSolid && clear(m, e, over)) score++;
-              }
-          if (margin > 0 && score <= best) continue;
-          best = score;
-          for (int i = 0; i < 3; i++) out.at[i] = e[i];
-          out.yaw = static_cast<float>(libm::atan2(target[1] - e[1], target[0] - e[0]) * 180 / kPi);
-          const float dx = target[0] - e[0], dy = target[1] - e[1];
-          out.pitch = static_cast<float>(
-              libm::atan2(e[2] - target[2], std::sqrt(dx * dx + dy * dy)) * 180 / kPi);
-          if (margin == 0) return true;
-        }
-      }
-  return best >= 0;
-}
-
 double median(std::vector<double> v) {
   if (v.empty()) return std::nan("");
   std::sort(v.begin(), v.end());
@@ -441,7 +309,7 @@ void run_pool(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_
   con.execute(lab.cvars());
   cl::WorldDrawPtr world =
       cl::create_world_draw(*device, files, *l.map, w, h, wgpu::TextureFormat::RGBA8Unorm, look, {},
-                            error, {l.server->models, {}, {}});
+                            error, {l.server->models, {}, {}}, adapter_of(l.map->bsp.map));
   if (!world) {
     lab.fail("se-wade: " + error, "Read the gpu: lines above. Skill: render.");
     return;
@@ -655,7 +523,7 @@ void run_fireball(gl::Lab& lab, const cl::SearchPath& files, const std::string& 
   con.execute(lab.cvars());
   cl::WorldDrawPtr world =
       cl::create_world_draw(*device, files, *l.map, w, h, wgpu::TextureFormat::RGBA8Unorm, look, {},
-                            error, {names, {}, {}});
+                            error, {names, {}, {}}, adapter_of(l.map->bsp.map));
   if (!world) {
     lab.fail("se-wade: " + error, "Read the gpu: lines above. Skill: render.");
     return;
@@ -778,6 +646,50 @@ void run_fireball(gl::Lab& lab, const cl::SearchPath& files, const std::string& 
   }
 }
 
+// AN ARMOUR, A GIB AND A BODY IN THE SLIME, a rail and a rocket on it (slime_cast.hpp), with the
+// models of whichever game the map is of.
+void run_things(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_name) {
+  std::string error;
+  const std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, map_name, error);
+  if (!map) {
+    lab.fail("se-wade: " + error, "Pass --things=<a map of the folder>. Skill: shooter.");
+    return;
+  }
+  const bool second = map->bsp.map.family == br::Family::v38;
+  SlimeStage s;
+  s.lava = lab.arg("things-in") == "lava";
+  s.id = std::string(second ? "things-q2" : "things-q1") + (s.lava ? "-lava" : "");
+  s.game = second ? "Quake II" : "Quake";
+  s.map = map_name;
+  s.adapter = &adapter_of(map->bsp.map);
+  s.models = {"", "maps/" + map_name + ".bsp"};
+  // The body lies on its last frame of dying, so its origin is a man's hips over its back.
+  if (second)
+    s.models.insert(s.models.end(),
+                    {"models/items/armor/body/tris.md2", "models/objects/gibs/chest/tris.md2",
+                     "models/monsters/soldier/tris.md2"});
+  else
+    s.models.insert(s.models.end(), {"progs/armor.mdl", "progs/gib2.mdl", "progs/player.mdl"});
+  const int dead = second ? kSoldierDead : kPlayerDead;
+  s.item_rest = second ? 6.0f : -10.0f;
+  s.gib_rest = second ? 0.0f : 2.0f;
+  s.body_rest = 20;
+  s.place = [dead](const SlimeCast& c, double, cl::FxFrame& fx) {
+    const SlimeFall* falls[] = {&c.item, &c.gib, &c.body};
+    for (int i = 0; i < 3; ++i) {
+      if (!falls[i]->there) continue;
+      cl::Placed p;
+      p.entity = 200 + i;
+      p.modelindex = 2 + i;
+      p.origin = falls[i]->now;
+      p.angles = {0, 40.0f * float(i), 0};
+      if (i == 2) p.frame = dead, p.top = 4, p.bottom = 12;
+      fx.models.push_back(p);
+    }
+  };
+  film_slime(lab, files, s);
+}
+
 void run(gl::Lab& lab) {
   cpu_half(lab);
   const std::string folder = lab.arg("game");
@@ -795,6 +707,7 @@ void run(gl::Lab& lab) {
   if (!lab.arg("lava").empty()) run_pool(lab, files, lab.arg("lava"), kLava, costs);
   if (!lab.arg("slime").empty()) run_pool(lab, files, lab.arg("slime"), kSlime, costs);
   if (!lab.arg("fireball").empty()) run_fireball(lab, files, lab.arg("fireball"), costs);
+  if (!lab.arg("things").empty()) run_things(lab, files, lab.arg("things"));
   if (costs.empty()) return;
   gl::LabTable table{"the GPU's time a frame through the walk (medians, ms, " + lab.arg("width") +
                          "x" + lab.arg("height") + ")",
@@ -819,9 +732,14 @@ const gl::LabSpec kSpec{
         {"lava", "start", "with --game: a map with a lava pool"},
         {"slime", "e1m1", "with --game: a map with a slime pool"},
         {"fireball", "start", "with --game: a map with a fire spout in lava (misc_fireball)"},
+        {"things", "",
+         "with --game: a map with a slime pool things are thrown in (slime_cast.hpp)"},
+        {"things-in", "slime", "with --things: slime or lava, the pool they are thrown in"},
         {"moments", "3", "with --game: pictures through the walk and the stand after"},
         {"width", "800", "with --game: the frame's width, px"},
         {"height", "500", "with --game: the frame's height, px"},
+        {"film-frames", "0",
+         "1: the film's every frame as a PNG too, at the frame's size, 30 a second"},
     },
     "",
     run,

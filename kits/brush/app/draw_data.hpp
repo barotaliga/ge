@@ -124,7 +124,8 @@ struct DrawVertex {
   uint32_t anim;
 };
 static_assert(sizeof(DrawVertex) == 80);
-// Whether draw `k` holds the face with corner `v`, a moving model's when `moves`: its own kind's,
+// Whether draw `k` holds the face with corner `v`, a moving model's when `moves` (one with no pool
+// of its own, Scene::model_pools): its own kind's,
 // and a liquid's face no pool covers its fall's too (the classic looks draw the one, the modern
 // look the other).
 inline bool in_draw(const DrawVertex& v, bool moves, Kind k) {
@@ -188,6 +189,9 @@ struct LiquidPatch {
   // How opaque its tops are drawn where the map says (the least of their textures' alpha);
   // -1 where it says nothing. A water patch whose map says 1 is opaque: mud, a dark tank.
   float alpha = -1;
+  // The brush model it is of: a pool a map raises or drains (a mover, its offset added to the
+  // level and the box), standing where the map was built; 0 the world's.
+  int32_t model = 0;
 };
 
 // A teleporter's face as one panel: its middle (engine metres), the way it faces (unit, level),
@@ -243,6 +247,7 @@ struct PointLight {
   // `home` is where the map placed it; `pos` is moved to its source when the light is handed.
   LightSource source = LightSource::fill;
   double home[3] = {0, 0, 0};
+  int32_t model = 0;  // the brush model it stands on (a pool that rises or drains), 0 the world
   // Its fall-off and its cone, as the entity's (brush/lights.hpp's LightEntity).
   double gain = 1;
   double soft_m = 0;
@@ -293,7 +298,11 @@ struct Scene {
   // (`TextureSource::box_gamma`): the row of mip 0 that copy starts at, half the atlas's height;
   // 0 with none. A texture's place there is its rectangle moved down by this.
   uint32_t box_row = 0;
-  // A liquid's faces are cut on the 3D-card renderers' ripple grid (TextureSource::warp_grid).
+  // That copy's textures are stretched to powers of two (`TextureSource::box_stretch`): a place
+  // there is as large as its rectangle's sides each rounded up to one.
+  bool box_stretched = false;
+  // The liquids' and the sky's faces are cut on the 3D-card renderers' grid
+  // (TextureSource::warp_grid).
   bool warp_grid = false;
   float warp_reach = 8;  // that ripple's most, texels (TextureSource::warp_reach)
   // THE RELIEF (TextureSource::surface): the textures' surfaces in the same places and mips as
@@ -341,6 +350,8 @@ struct Scene {
   // Each brush model's run of `vertices` (first, end; 0 0 a model with nothing drawn), [0] the
   // world's: a moving model's faces are moved by their run (bsp_draw.hpp's `set_movers`).
   std::vector<std::array<uint32_t, 2>> model_vertices;
+  // 1 for a model whose level liquid is a pool of `liquids`, which the modern look draws there.
+  std::vector<uint8_t> model_pools;
   std::vector<LiquidPatch> liquids;
   // A byte a texture of the map, 1 when its faces are seen from both sides
   // (MapPicture::both_sides); empty when none is.
@@ -433,10 +444,15 @@ struct TextureSource {
   // step), and each mip the mean of the four texels above it, a byte at a time, rounded down:
   // never the map's own mips, which are sharper.
   double box_gamma = 0;
+  // Those cards held no texture whose sides are not powers of two: with this one is stretched
+  // before its mips are made, each side to the next power of two up, a texel there the nearest of
+  // the painted ones (across from the texel's middle, down from its top edge).
+  bool box_stretch = false;
   // THE 3D-CARD RENDERERS' RIPPLE GRID (0: none), map units: a liquid's face is cut on it
   // (warp_grid.hpp) so the GL look can ripple the liquid at the pieces' corners alone, as those
-  // renderers did; `warp_centre`: each piece fanned from a point at its middle. Every other look
-  // draws the same face from more triangles.
+  // renderers did; `warp_centre`: each piece fanned from a point at its middle. A 29 or BSP2 map's
+  // sky is cut the same way, for its clouds were placed at the pieces' corners too. Every other
+  // look draws the same face from more triangles.
   double warp_grid = 0;
   bool warp_centre = false;
   double warp_reach = 8;  // the ripple's most, texels
@@ -445,6 +461,10 @@ struct TextureSource {
   // (material_scene.hpp's `lift_light`). The atlas then reads as every family's: 255 is twice
   // the painted colour.
   int light_lift = 1;
+  // THE PICTURES BRIGHTENED as they go into the atlas, an enhanced copy as the map's own
+  // (material_scene.hpp's `brighten_picture`), for a game whose brightness works on its pictures;
+  // 1 leaves every byte. Full-colour pictures alone, never their alpha, glow or shine.
+  float picture_gamma = 1;
 };
 // A texel of `Scene::surface` where a texture has no relief: flat, at the top, fairly rough.
 inline constexpr uint8_t kFlatSurface[4] = {128, 128, 255, 191};

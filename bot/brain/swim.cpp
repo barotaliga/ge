@@ -109,6 +109,11 @@ bool proven_out(const MoveWorld& world, const MoveSettings& set, Vec3f from, Vec
 
 }  // namespace
 
+float swim_out_time(const MoveWorld& world, const MoveSettings& set, Vec3f from, Vec3f to,
+                    float seconds) {
+  return out_time(world, set, from, to, seconds);
+}
+
 MoveCmd swim_out(const MoveState& s, Vec3f exit, int msec, const MoveSettings* set) {
   MoveCmd c;
   c.msec = static_cast<uint8_t>(msec);

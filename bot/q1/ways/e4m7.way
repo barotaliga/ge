@@ -1,0 +1,15 @@
+trigger 608 -968 88
+trigger 576 420 48
+button 192 -320 -188
+trigger 576 748 -156
+button 104 840 -136
+button 1048 840 -136
+button -2332 -1152 180
+button -2336 -916 -80
+button -992 -2016 244
+button -992 -2016 -284
+key -992 -2016 -64
+trigger -32 -1756 24
+go 352 -1856 216  # off the lift; the ones here dead open the gate
+go 1000 -1850 216
+exit 1448 -1856 64

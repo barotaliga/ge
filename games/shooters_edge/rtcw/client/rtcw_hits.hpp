@@ -110,7 +110,10 @@ struct RtcwHitBody {
   int32_t character = 0;
   bool own = false, large = false;
   bool hat = false, bare = false;  // it came with one, and has lost it
-  float mouth[3] = {};             // where a hat hangs
+  // Alight: since when and until when it will be; `for_good`: it burns as long as it is there.
+  int32_t fire_from_ms = 0, fire_until_ms = 0;
+  bool alight = false, for_good = false;
+  float mouth[3] = {};  // where a hat hangs
   float origin[3] = {}, torso[3] = {}, head[3] = {};
   std::vector<Part> parts;  // the first joints of kRtcwPieceJoints it has, unbroken
 };
@@ -217,16 +220,20 @@ struct RtcwHits {
     int32_t fades_ms = 1000;  // how long before `until_ms` it begins to thin out; 0: it does not
     int32_t breaks = 0;       // how many times over it may yet break as it strikes
     int32_t ribbon = -1;
-    RtcwLanding lands = RtcwLanding::kSilent;  // how its first landing sounds; then silent
-    bool wet = false;                          // it trails blood, until it first lands
-    bool hurts = false;                        // who it falls upon, once
-    bool smokes = false;                       // a spent tube (rtcw_spent.hpp)
+    int32_t number = 0;                           // no other piece's
+    int32_t fire_from_ms = 0, fire_until_ms = 0;  // it burns down between them; alike: not alight
+    std::array<float, 3> rise{0, 0, 1};           // the way its flames go: up, or behind it
+    RtcwLanding lands = RtcwLanding::kSilent;     // how its first landing sounds; then silent
+    bool wet = false;                             // it trails blood, until it first lands
+    bool hurts = false;                           // who it falls upon, once
+    bool smokes = false;                          // a spent tube (rtcw_spent.hpp)
   };
   ge::classic::RtcwRelease release = ge::classic::RtcwRelease::kSingle;
   RtcwEffects effects{};                       // the player's, as of this frame
   std::unordered_map<int32_t, int32_t> heard;  // by entity: the turn last told
   std::vector<Thrown> thrown;
   std::vector<Piece> pieces;
+  int32_t numbered = 0;          // pieces so far
   int32_t stained_ms = -100000;  // when a hit last left a stain
   std::vector<RtcwStreak> streaks;
   std::vector<RtcwRing> rings;
@@ -246,6 +253,9 @@ void step_rtcw_hits(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwScen
 
 // How much of a piece is still to be seen: all of it, till it thins out before it goes.
 float rtcw_piece_left(const RtcwHits::Piece& piece, int32_t now_ms);
+
+// How strong its flames are: they only burn down.
+float rtcw_piece_fire(const RtcwHits::Piece& piece, int32_t now_ms);
 
 // The sparks and the smoke of what is broken.
 void step_rtcw_wrecks(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSceneWreck> wrecks,

@@ -85,29 +85,8 @@ std::string record_warning(const Remote& r) {
   return "^3WARNING: You should set 'g_synchronousClients 1' for smoother demo recording";
 }
 
-// ONE EYE OF A MATCH A SERVER KEPT, for the demo reader (q3/client/q3_demo_play.hpp): handed to
-// it when this file is linked, since the reader may not reach up to the broadcast's code.
-int replay_eye(std::span<const uint8_t> replay, int player, std::vector<uint8_t>& out,
-               std::string& error) {
-  std::vector<int> players;
-  std::string why;
-  if (!q3_replay_players(replay, players, why)) return 0;
-  if (players.empty()) {
-    error = "no one plays in the match the replay file holds";
-    return -1;
-  }
-  Q3ConvertNotes notes;
-  if (q3_replay_to_demo(replay, player, out, notes, error)) return 1;
-  error += "; the match holds players";
-  for (const int p : players) error += " " + std::to_string(p);
-  return -1;
-}
-const struct EyeHandedOver {
-  EyeHandedOver() {
-    client::q3_set_replay_eye(&replay_eye);
-    client::q3_set_live_eye(&q3_live_eye);
-  }
-} kEyeHandedOver;
+// The eyes of a match a server kept or sends live, for the demo reader (gen3_demo_eyes.hpp).
+const bool kEyesHandedOver = client::Q3DemoEyes::hand_over(&q3_replay_eye, &q3_live_eye);
 
 // EVERY PLAYER'S RECORDING OUT OF A REPLAY FILE, A LEVEL AT A TIME (q3_demo_convert.hpp).
 int demo_export(std::span<const uint8_t> in, int pov, std::vector<DemoPiece>& out,

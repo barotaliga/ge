@@ -44,6 +44,7 @@
 
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/rtcw/client/rtcw_demo.hpp"
 #include "shooters_edge/rtcw/client/rtcw_eye.hpp"
 #include "shooters_edge/rtcw/client/rtcw_frame_fog.hpp"
 #include "shooters_edge/rtcw/client/rtcw_grounds.hpp"
@@ -77,7 +78,6 @@ struct RtcwPlayMap {
   ge::brush::app::SkyScene scene;
   ge::classic::RtcwNamedFog water;  // while the player's eyes are under, single player only
   std::vector<RtcwGroundBrush> grounds;
-  std::shared_ptr<const ge::brush::Map> sight;  // how far a view reaches (rtcw_sky_haze.hpp)
 };
 // The map last read. A playback takes it on with its next snapshot.
 void rtcw_play_map(std::shared_ptr<const RtcwPlayMap> map);
@@ -127,8 +127,8 @@ struct RtcwDemoView final : DemoModuleView {
   std::vector<std::string> to_server;
 };
 
-// Whether `bytes` are a recording of either release.
-bool rtcw_play_reads(std::span<const uint8_t> bytes);
+// `d` begun on `bytes` when they are a recording of either release (ClientModule's `demo_begin`).
+bool rtcw_play_open(std::span<const uint8_t> bytes, Demo& d);
 // `d` begun with nothing read; its bytes are set. The release is the one whose reader takes the
 // first message, told by the protocol the server names in it.
 void rtcw_play_begin(Demo& d);
@@ -137,6 +137,9 @@ void rtcw_play_begin(Demo& d, ge::classic::RtcwRelease release);
 
 // The next snapshot that can be drawn.
 DemoRead rtcw_play_next(Demo& d, std::string& error);
+
+// What a playback of a multiplayer match keeps of its server's stream; null for any other demo.
+const ge::gen3::ServerStream<net::RtcwMpRecords>* rtcw_match_stream(const Demo& d);
 
 // The view of the frame last read; null when `s` is no frame of this game's.
 const RtcwDemoView* rtcw_demo_view(const DemoState& s);

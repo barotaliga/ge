@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "gen3/lines.hpp"
+#include "gen3/match_log.hpp"
 #include "gen3/oob.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -19,9 +20,13 @@
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
 #include "shooters_edge/rtcw/net/rtcw_dedicated_parts.hpp"
+#include "shooters_edge/rtcw/net/rtcw_match_owner.hpp"
 #include "shooters_edge/rtcw/net/rtcw_match_roster.hpp"
+#include "shooters_edge/rtcw/net/rtcw_packs.hpp"
 #include "shooters_edge/rtcw/net/rtcw_serve_level.hpp"
 #include "shooters_edge/rtcw/net/rtcw_tv.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_gate.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_log.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_settings.hpp"
 
@@ -46,8 +51,11 @@ struct Game {
   con::Cvars cvars;  // outlives the match, whose rules it is bound to
   RtcwServeConfig config;
   RtcwMpServe serve;
-  RtcwTv tv;
+  RtcwMatchOwner owner;
+  RtcwServeTv tv;
   RtcwRoster roster;
+  g3::MatchLog log;
+  ToldPacks packs;  // what the match's players are told of and sent
   std::unique_ptr<RtcwServeLevel> level;
   ge::net::Transport idle;  // an offline game's port: nothing comes, nothing leaves
   Words said, rotation;
@@ -85,6 +93,15 @@ void bind_bot_settings(con::Cvars& v, RtcwRoster& roster) {
          &roster.skill);
 }
 
+// What the match logged since the last look, added to the file's end (gen3's `keep_match_log`).
+void keep_log(Game& g) {
+  std::string& log = g.serve.rules.match.log;
+  g3::keep_match_log(g.log, &log, log, g.said);
+  log.clear();
+  g.log.at = 0;
+  g.serve.rules.set.keeps_log = !g.log.name.empty();
+}
+
 Words words_apart(const std::string& text) {
   Words out;
   for (const std::string_view w : g3::split_words(text)) out.emplace_back(w);
@@ -115,7 +132,10 @@ bool laid_out(const Game& g, const std::string& map, int32_t flags, int32_t type
 int32_t type_for(Game& g, const std::string& map, int32_t flags) {
   const con::Cvar* asked = g.cvars.find("g_gametype");
   const std::string& text = asked->has_latched ? asked->latched : asked->value;
-  int32_t type = gc::rtcw_multi_game_type(std::atoi(text.c_str()));
+  const int32_t number = std::atoi(text.c_str());
+  int32_t type = gc::rtcw_multi_game_type(number);
+  if (type != number)
+    g.said.push_back("There is no kind of match " + text + ", so the objectives are played.");
   if (!asked->has_latched && g.set_aside != 0) type = g.set_aside;
   g.set_aside = 0;
   if (laid_out(g, map, flags, type)) return type;
@@ -144,12 +164,24 @@ bool start_map(Game& g, const std::string& name, bool cheats) {
   sv::RtcwRulesSettings& set = g.serve.rules.set;
   set.cheats = cheats;
   rtcw_match_files(g.files, fresh->name, type, set);
+  g.serve.config.frame_ms = rtcw_owner_frame_ms(g.owner);
+  keep_log(g);
+  if (g.log.name.empty()) g.said.emplace_back("Not logging to disk.");
   g.serve.rules.rounds = {};
   g.serve.rules.match = {};
+  rtcw_tell_packs(g.packs,
+                  {.mod = g.told.mod,
+                   .map = fresh->name,
+                   .script = sv::rtcw_match_script_file(fresh->name, type),
+                   .pure = g.owner.set.pure,
+                   .sends = g.owner.set.sends},
+                  g.files, g.serve.host.end, g.said);
   const bool ok = rtcw_serve_level(g.serve, fresh->name, fresh->map.entity_text,
                                    sv::rtcw_brush_collide(*fresh->tracer), &fresh->map);
+  g3::server_state_told(g.cvars, g.serve.running, "");
   g.level = std::move(fresh);  // the one before goes only now that the match has left it
   g.levels_served++;
+  g.owner.desk.map = g.level->name;
   g.said.push_back(ok ? "Playing " + g.level->name + "."
                       : g.level->name + " cannot be played: " + g.serve.fault + ".");
   if (ok) rtcw_roster_level(g.roster, g.serve, g.level->name, g.said);
@@ -177,11 +209,6 @@ void go_on(Game& g) {
   start_map(g, std::string(g.level->name), g.serve.rules.set.cheats);
 }
 
-void say_setting(Game& g, const con::Cvar& c) {
-  g.said.push_back(c.name + " is \"" + c.value + "\"" +
-                   (c.has_latched ? ", and \"" + c.latched + "\" from the next map on." : "."));
-}
-
 void change_map(Game& g, const Words& words, bool dev) {
   if (words.size() < 2) {
     g.said.push_back("The map is " + g.level->name + ". Name another after the word.");
@@ -196,101 +223,19 @@ void change_map(Game& g, const Words& words, bool dev) {
   start_map(g, words[1], dev || g.told.cheats != 0);
 }
 
-std::string rest_of(const Words& words, size_t from) {
-  std::string out;
-  for (size_t i = from; i < words.size(); ++i) out.append(i > from ? " " : "").append(words[i]);
-  return out;
-}
-
-// Whoever sits in `slot` out of the match: a bot at once, a person told why.
-bool put_out(Game& g, int slot) {
-  auto& end = g.serve.host.end;
-  if (slot < 0 || size_t(slot) >= end.slots.size()) return false;
-  if (rtcw_serve_bot_leaves(g.serve, slot)) {
-    g.serve.serve_carry();
-    return true;
-  }
-  if (end.slots[size_t(slot)].state < g3::SlotState::connected) return false;
-  if (g3::this_machine(end.slots[size_t(slot)].address)) {
-    g.said.emplace_back("The player at this machine cannot be removed.");
-    return true;
-  }
-  g3::server_drop(end, slot, "You were removed from the match.");
-  return true;
-}
-
-void kick(Game& g, const Words& words) {
-  if (words.size() < 2) {
-    g.said.emplace_back("Name the player after the word, or all, or allbots.");
-    return;
-  }
-  const std::string who = g3::clean_text(rest_of(words, 1));
-  const bool bots = g3::same_word(who, "allbots"), all = bots || g3::same_word(who, "all");
-  bool found = false;
-  const auto& seats = g.serve.rules.seats;
-  for (size_t n = 0; n < seats.size(); ++n) {
-    if (!g.serve.rules_has(int(n))) continue;
-    const bool is_bot = g.serve.bots && g.serve.bots->all[n].in;
-    if (all ? bots && !is_bot : !g3::same_word(g3::clean_text(seats[n].name), who)) continue;
-    if (all && !is_bot && g3::this_machine(g.serve.host.end.slots[n].address)) continue;
-    found = put_out(g, int(n)) || found;
-  }
-  if (!found && !all) g.said.push_back("Nobody here is named " + who + ".");
-}
-
-void say_who(Game& g) {
-  constexpr std::string_view kSides[] = {"", "Axis", "Allies", "watching"};
-  g.said.push_back("Map " + g.level->name + ", " + std::to_string(rtcw_people(g.serve)) + " of " +
-                   std::to_string(g.serve.rules.set.max_clients) + " seats taken by people.");
-  for (size_t n = 0; n < g.serve.rules.seats.size(); ++n) {
-    if (!g.serve.rules_has(int(n))) continue;
-    const sv::RtcwSeat& s = g.serve.rules.seats[n];
-    const bool bot = g.serve.bots && g.serve.bots->all[n].in;
-    std::string row = std::to_string(n) + "  " + g3::clean_text(s.name) + "  ";
-    if (s.team > 0 && size_t(s.team) < std::size(kSides)) row.append(kSides[s.team]).append("  ");
-    row += "score " + std::to_string(g.serve.rules_score(int(n))) + "  ";
-    row += bot ? "bot"
-               : "ping " + std::to_string(s.ping) + "  " +
-                     ge::net::to_string(g.serve.host.end.slots[n].address);
-    g.said.push_back(std::move(row));
-  }
-}
-
 // A line that is the server's to run, whoever asked: the console, a vote, `nextmap`.
 bool run_own(Game& g, const std::string& line) {
   Words words;
   g3::line_words(line, words);
   if (words.empty()) return true;
   const auto is = [&words](std::string_view word) { return g3::same_word(words[0], word); };
-  if (is("map") || is("devmap")) {
+  if (is("map") || is("devmap"))
     change_map(g, words, is("devmap"));
-  } else if (is("status")) {
-    say_who(g);
-  } else if (is("kick")) {
-    kick(g, words);
-  } else if (is("clientkick")) {
-    const bool number =
-        words.size() == 2 && words[1].find_first_not_of("0123456789") == std::string::npos;
-    if (!number || !put_out(g, std::atoi(words[1].c_str())))
-      g.said.emplace_back("Give the number of a player in the match, as status lists them.");
-  } else if (is("addbot")) {
+  else if (is("addbot"))
     rtcw_roster_add(g.roster, g.serve, words, g.said);
-  } else if (is("say")) {
-    if (words.size() > 1) {
-      std::string told = rest_of(words, 1);
-      std::erase(told, '"');
-      g3::server_command(g.serve.host.end, -1, "chat \"server: " + told + "\"");
-    }
-  } else if (is("set") && words.size() == 3 && g.cvars.find(words[1]) != nullptr) {
-    g.cvars.set(words[1], words[2], con::Source::local);
-  } else if (const con::Cvar* setting = g.cvars.find(words[0])) {
-    if (words.size() < 2)
-      say_setting(g, *setting);
-    else
-      g.cvars.set(words[0], words[1], con::Source::local);
-  } else {
-    return false;
-  }
+  else
+    return g3::server_line(g.serve.host.end, g.owner.desk, words, g.said) ||
+           g3::setting_line(g.cvars, words, g.said);
   return true;
 }
 
@@ -307,13 +252,25 @@ void look_after(Game& g) {
   rtcw_take_printed(g.serve, g.said);
 }
 
+bool console_line(void* game, const std::string& line);
+
 void pass(Game& g, int64_t now_us) {
   // The match's end asks for the next map only where there is one, and once.
   if (!g.serve.rules.match.round.over)
     g.serve.goes_on = !g.rotation.empty() || !g.cvars.find("nextmap")->value.empty();
+  rtcw_owner_before(g.owner, g.serve, g.cvars, g.said);
+  if (g.serve.running && g.serve.time > g3::kServerClockEndMs) {  // before the clock runs out
+    g3::server_empty(g.serve.host.end, "Restarting server due to time wrapping", g.said);
+    g.serve.time = 0;
+    start_map(g, std::string(g.level->name), g.serve.rules.set.cheats);
+  }
   g.serve.serve_frame(now_us);
   look_after(g);
+  keep_log(g);
   rtcw_roster_frame(g.roster, g.serve, g.said);
+  rtcw_owner_after(
+      g.owner, g.serve, now_us, g.serve.host.socket == &g.idle,
+      [&g](const std::string& line) { return console_line(&g, line); }, g.said);
 }
 
 void set_rules(Game& g, const gs::ServerConfig& c) {
@@ -329,6 +286,7 @@ bool open_on(Game& g, ge::net::Transport& port, std::string& error) {
     return false;
   }
   g.open = true;
+  g.serve.host.end.game_folder = g.told.mod;
   g.serve.host.end.make_room = [&g](int slot) { return rtcw_serve_bot_leaves(g.serve, slot); };
   set_rules(g, g.told);
   if (!start_map(g, g.first_map, g.config.rules.cheats)) {
@@ -350,9 +308,14 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   }
   if (!gc::content::open_game_dir(c.root, c.mod, g->files, error, *content, true)) return nullptr;
   bind_bot_settings(g->cvars, g->roster);
+  rtcw_owner_bind(g->owner, g->cvars);
+  rtcw_owner_serves(g->owner, g->serve);
+  g3::bind_match_log(g->cvars, g->log, "");
   g->roster.files = &g->files;
   g->roster.keep = c.root + "/" + std::string(content->base_dir);
-  g->roster.waits = c.offline;
+  g->log.folder = g->roster.keep;
+  // A run whose clock is not the wall's but has players (a lab's) asks to wait for it as well.
+  g->roster.waits = c.offline || c.rules.contains("bot_map_waits");
   g->told = c;
   g->first_map = c.map.empty() ? kFirstMatchMap : c.map;
   g->rotation = words_apart(c.maprotation);
@@ -370,6 +333,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   to.host_name = c.hostname;
   to.version = kProgramVersion;
   to.password = c.password;
+  if (!c.motd.empty()) g->cvars.set("g_motd", c.motd, con::Source::code, true);
   to.settings = &g->cvars;
   if (c.offline && !open_on(*g, g->idle, error)) return nullptr;
   return g.release();
@@ -449,7 +413,9 @@ std::string drop_error(void* game) {
 
 void quit(void* game, const std::string& reason, bool restart) {
   Game& g = of(game);
-  if (g.open) rtcw_say_goodbye(g.serve, reason, restart);
+  if (!g.open) return;
+  rtcw_say_goodbye(g.serve, reason, restart);
+  rtcw_owner_closes(g.owner, g.serve);
 }
 
 void maps(const void* game, std::vector<std::string>& out) {
@@ -482,7 +448,7 @@ void fill_status(const void* game, ge::net::Status& st) {
   st.keys.emplace_back("*game", "rtcw");
   st.mode = type_name(g.serve.rules.set.game_type);
   st.max_players = g.config.host.server.max_clients;
-  st.locked = !g.serve.config.password.empty();
+  st.locked = sv::rtcw_match_asks_password(g.serve.rules.set);
   for (size_t n = 0; n < g.serve.rules.seats.size() && g.serve.running; ++n) {
     if (!g.serve.rules_has(int(n))) continue;
     ge::net::StatusPlayer p;
@@ -495,8 +461,9 @@ void fill_status(const void* game, ge::net::Status& st) {
 
 bool configured(void* game, const gs::ServerConfig& c, std::string& /*error*/) {
   Game& g = of(game);
-  g.serve.config.password = c.password;
+  if (c.password != g.told.password) rtcw_serve_password(g.serve, c.password);
   g.serve.config.host_name = c.hostname;
+  if (c.motd != g.told.motd) g.cvars.set("g_motd", c.motd, con::Source::code);
   g.serve.host.end.config.rcon_password = c.rcon_password;
   if (c.cheats != g.told.cheats) g.serve.rules.set.cheats = c.cheats != 0;
   if (c.maprotation != g.told.maprotation) {
@@ -522,13 +489,13 @@ Game& watched(const void* game) { return of(const_cast<void*>(game)); }
 void add_tv(gs::ServerGame& s) {
   rtcw_tv_watch_hooks(s);
   s.tv_frame = [](const void* game, std::vector<uint8_t>& out) {
-    rtcw_tv_frame(watched(game).tv, watched(game).serve, out);
+    ge::gen3::serve_tv_frame(watched(game).tv, watched(game).serve, out);
   };
   s.tv_keyframe = [](const void* game, std::vector<uint8_t>& out) {
-    rtcw_tv_keyframe(watched(game).tv, watched(game).serve, out);
+    ge::gen3::serve_tv_keyframe(watched(game).tv, watched(game).serve, out);
   };
   s.player_view = [](const void* game, int player, std::vector<uint8_t>& out) {
-    rtcw_tv_player_view(watched(game).serve, player, out);
+    ge::gen3::serve_player_view<RtcwMpEndGame>(watched(game).serve, player, out);
   };
   s.tv_commands = [](const void* game, std::vector<ge::replay::PlayerCommand>& out) {
     const auto& ran = of(game).serve.commands;  // the bots' among them
@@ -546,7 +513,15 @@ gs::ServerGame made() {
   s.default_map = kFirstMatchMap;
   s.base_dir = "main";
   s.create = create;
-  s.destroy = [](void* game) { delete static_cast<Game*>(game); };
+  s.destroy = [](void* game) {
+    Game& g = of(game);
+    if (g.serve.running) {
+      sv::rtcw_match_logs(g.serve.rules, "ShutdownGame:");
+      sv::rtcw_match_logs(g.serve.rules, sv::kRtcwLogRule);
+      keep_log(g);
+    }
+    delete &g;
+  };
   s.frame_seconds = [](const void*) { return double(kPassUs) / 1e6; };
   s.frame = frame;
   s.seated = seated;
@@ -564,7 +539,7 @@ gs::ServerGame made() {
   s.fill_status = fill_status;
   s.rule_now = rule_now;
   s.configured = configured;
-  s.default_timeout_s = 200;
+  s.default_timeout_s = 240;
   s.variant = [](const void*) { return std::string("rtcw"); };
   s.serve = serve;
   s.net_frame = net_frame;
@@ -584,6 +559,7 @@ RtcwMpServe& rtcw_match_serve(void* game) { return of(game).serve; }
 std::vector<con::ManualEntry> rtcw_match_manual(std::string_view layer) {
   const auto g = std::make_unique<Game>();
   bind_bot_settings(g->cvars, g->roster);
+  rtcw_owner_bind(g->owner, g->cvars);
   sv::rtcw_match_settings_add(g->cvars, g->serve.rules.set);
   return con::describe_settings(g->cvars, layer);
 }

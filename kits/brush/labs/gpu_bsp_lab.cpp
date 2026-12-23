@@ -349,11 +349,7 @@ void run(gl::Lab& lab) {
   knob("film", &g.film);
   knob("bubbles", &g.bubbles);
   knob("glow", &g.glow);
-  knob("lava-plate", &rows.lava_plate);
-  knob("lava-crack", &rows.lava_crack);
-  knob("lava-cover", &rows.lava_cover);
   knob("lava-ropes", &rows.lava_ropes);
-  knob("lava-patch", &rows.lava_patch);
   knob("lava-rough", &rows.lava_rough);
   // The rebake (rebake.hpp): each map's light worked out again from its lights, a sun through its
   // sky faces and the open sky, before the renderer uploads it.
@@ -732,10 +728,6 @@ const gl::LabSpec kSpec{
      {"film", "300", "the slime's oily sheen, nm (0 none)"},
      {"bubbles", "1.5", "the slime's bubbles a square metre a second"},
      {"glow", "0.4", "the slime's own green light, a share of the murky slime's"},
-     {"lava-plate", "0.25", "the lava's crust plates' size, m"},
-     {"lava-crack", "0.02", "a young plate's crack, m (the glow's fall-off from its line)"},
-     {"lava-cover", "0.3", "the share of the lava crusted over"},
-     {"lava-patch", "0.6", "the lava's open melt patches' size, m"},
      {"lava-ropes", "0", "the ropy folds on the lava's crust, 0 none"},
      {"lava-rough", "0.7", "the lava crust's roughness (0.35 a glassy rind)"},
      {"sky", "",

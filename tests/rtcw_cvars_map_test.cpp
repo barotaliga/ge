@@ -33,6 +33,11 @@ TEST(the_display_takes_no_share_of_the_light_until_its_ramp_is_used) {
   CHECK(on.picture_gamma == 1.3f);
   c.execute("r_gamma 1");
   CHECK(on.picture_gamma == 1);
+  c.execute("r_subdivisions 8");  // its generation's
+  CHECK(on.subdivisions == 8);
+  CHECK(on.draw_sun);
+  c.execute("r_drawSun 0");
+  CHECK(!on.draw_sun);
 }
 
 }  // namespace

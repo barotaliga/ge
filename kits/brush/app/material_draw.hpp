@@ -48,10 +48,10 @@
 //   `forget()` it for a frame that stands alone).
 // - **What is not the map** (`MaterialView::meshes`): a game's meshes on a frame, each with a
 //   material added to the scene for it (`add_entity_material`), its vertices in its own space
-//   with the light on each worked out by the game (grid_light.hpp), and where it stands. Its
-//   stages are drawn in its turn among the map's (after the map's surfaces of its material's
-//   sort, an earlier mesh before a later one), from the frame's own buffers, which hold as many
-//   as `MeshRoom` asked for at load.
+//   with the light on each worked out by the game (grid_light.hpp), and where it stands. Drawn
+//   in its turn among the map's (after the map's surfaces of its material's sort, an earlier
+//   mesh before a later one), from the frame's own buffers, as large as `MeshRoom` asked for.
+// - **The shadows they cast** (`MaterialView::cast`, cast_shadows.hpp): off unless a game asks.
 //
 // ge:summary A 46 map drawn by its materials on the GPU: a draw a stage, display space, 8 bits
 // ge:keywords material draw material-draw quality-0 classic-picture stage blend pipeline sampler
@@ -67,6 +67,7 @@
 #include <tuple>
 #include <vector>
 
+#include "brush/app/cast_shadows.hpp"
 #include "brush/app/distance_fog.hpp"
 #include "brush/app/material_light.hpp"
 #include "brush/app/material_lines.hpp"
@@ -101,6 +102,10 @@ struct PlacedMesh {
   // 0: in every view; 1: in the frame's own view alone (what the eye itself holds); 2: only
   // through a portal or a mirror (the figure the eye looks out of).
   uint8_t shown = 0;
+  // The body it belongs to, whose meshes stand together in the list: it casts a shadow
+  // (cast_shadows.hpp); 0: it casts none. `light_from`: the unit way to its light, in its own axes.
+  uint32_t cast = 0;
+  float light_from[3] = {0, 0, 1};
   // Played on the GPU (material_morph.hpp): the surface, frames and light the vertex stage
   // blends and lights it by; its own `vertices` are then read only by what the CPU does with
   // it (a shadow), never drawn.
@@ -120,6 +125,7 @@ struct PlacedMesh {
 struct MeshRoom {
   uint32_t meshes = 0, vertices = 0, indices = 0;
   uint32_t lights = 0;
+  bool casts = false;  // a frame may ask for shadows (MaterialView::cast)
 };
 
 // A material drawn in another's place while the map plays (a game's swap of one map texture for
@@ -152,6 +158,9 @@ struct MaterialView {
   // (`MeshRoom::lights`) and given the map (`sight`). A draw over another frame draws none:
   // that frame has its own.
   std::span<const MovingLight> lights;
+  // The shadows its bodies cast (cast_shadows.hpp), on a draw made to (`MeshRoom::casts`). A draw
+  // over another frame casts none: that frame has its own.
+  CastRules cast;
   // The scene's map, asked what each eye may see (brush/map.hpp's `potentially_visible`): the
   // world's surfaces out of sight are not drawn. Null: only the picture's edges leave any out.
   // `areas`: the areas shown (one bit an area; empty: every area).
@@ -166,6 +175,7 @@ struct MaterialView {
   // view kept as it was); `no_world` the world's own surfaces and its sky not drawn (brush
   // models, meshes and the rest still are); `no_curves` no curved patch drawn.
   bool no_vis = false, no_cull = false, no_world = false, no_curves = false;
+  bool no_sun = false;  // a sky's sun or moon left out (material_scene.hpp, THE SUN)
   const float* sight_at = nullptr;
   // How the frame is made, shown over it (material_lines.hpp): every drawn triangle's edges,
   // each drawn vertex's normal, and the frame's overdraw counted (`MaterialDraw::overdraw`).
@@ -186,12 +196,20 @@ struct MaterialView {
   // stage as the stage's blend takes it (`flat_fade`), so a mark, a glow or a figure stands in
   // the same fog as the surfaces under it. Zero: none.
   float flat_fog[2][4] = {};
+  // And the rows and the flat fog of the sky scene's view (`distance.scene`), when that frame drew
+  // one (sky_behind.hpp): its stages, its sky's among them, are then played over that view and
+  // the frame's own calls draw no sky. Null: no scene is drawn.
+  const float (*scene_clip)[4] = nullptr;
+  float scene_fog[2][4] = {};
   // And its fog in areas (render/frame.hpp's `FrameUniforms::fog`: the froxel volume's range in
   // metres, 0 none, and its slices), read from the volume `material_fog_volume` bound and laid
   // over each stage as its blend takes it, as the flat fog is; and 1 over that frame's width and
   // height, the volume's column read at a pixel's place on it.
   float area_fog[2] = {};
   float area_screen[2] = {};
+  // And its meshes whose material has a surface (material_surface.hpp) lit as what they are made
+  // of.
+  bool surfaces = false;
   // The fog that grows with distance and the scene behind the sky (distance_fog.hpp), of the
   // classic picture alone: a draw played over another frame stands in that frame's own.
   FrameFog distance;
@@ -223,6 +241,11 @@ void eye_clip_rows(const SceneEye& eye, const MaterialView& view, float far_unit
 
 // The view's rows: map units to clip space (depth 0 at the near plane, 1 at `far_units`).
 void material_clip_rows(const MaterialView& view, float far_units, float rows[4][4]);
+
+// How far off the clouds hang in `view` seen from `from` (null: its own eye), by the map it is
+// given
+// (`sight`), or 0 with none (`cloud_distance` of its `view_reach`, view_reach.hpp).
+float clouds_away(const MaterialView& view, const float* from = nullptr);
 
 // The finished frame brightened as the display does it: every colour byte shifted up `bits`,
 // clamped at 255; alpha left.
@@ -263,6 +286,7 @@ struct MaterialDraw {
   LightMemory light_memory;
   std::vector<LightTurn> light_turns[3];  // the sky scene's stays empty
   std::vector<MovingLight> lights;
+  CastShadows cast;
   wgpu::Sampler samplers[2][2];  // [clamped][through its levels]
   wgpu::BindGroupLayout frame_layout, pair_layout;
   wgpu::BindGroup frame_groups[3];  // in step with `frames`
@@ -392,5 +416,8 @@ size_t first_under_call(const MaterialDraw& draw);
 // the caller opened over that view's own colour and depth.
 void encode_material_portal_calls(gpu::Device& device, MaterialDraw& draw,
                                   const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass);
+// And those of the sky scene's view.
+void encode_material_scene_calls(gpu::Device& device, MaterialDraw& draw,
+                                 const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass);
 
 }  // namespace ge::brush::app

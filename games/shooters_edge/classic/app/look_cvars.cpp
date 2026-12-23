@@ -479,6 +479,57 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
            &picture.raytrace_half));
   ge::classic::classic_mode(
       bind(cv,
+           {.name = "r_living",
+            .flags = gc::kArchive,
+            .help = "Whether the modern look lights the rooms by the map's lamps as they burn, "
+                    "in place of the light painted on its walls: shadows as sharp as they are "
+                    "near, light that turns round every bump, and rockets, blasts and players "
+                    "that light and shade the room for real. The map's light is worked out when "
+                    "it loads.",
+            .min = 0,
+            .max = 1,
+            .values = "0: the light painted on the walls (the default); 1: the lamps' own light",
+            .related = "r_living_mood r_raytrace r_rebake"},
+           &picture.living),
+      "0");
+  ge::classic::classic_mode(
+      bind(cv,
+           {.name = "r_living_mood",
+            .flags = gc::kArchive,
+            .help = "How closely the light of r_living keeps each room as bright or as dark as "
+                    "the map's maker painted it. A change is worked out over the next seconds.",
+            .min = -1,
+            .max = 1,
+            .values = "-1: what suits the game's maps (the default): 0 in Quake, 1 in Quake II and "
+                      "Quake III Arena; 0: the lamps alone decide; 1: as bright as painted",
+            .related = "r_living"},
+           &picture.living_mood));
+  ge::classic::classic_mode(
+      bind(cv,
+           {.name = "r_living_bright",
+            .flags = gc::kArchive,
+            .help = "How bright the light of r_living is shown, everywhere alike.",
+            .min = -1,
+            .max = 8,
+            .values = "-1: what suits the game's maps (the default): 2 in Quake, 3 in Quake II, "
+                      "2.6 in Quake III Arena; 1: half as bright as 2",
+            .related = "r_living r_living_mood r_living_dark"},
+           &picture.living_bright));
+  ge::classic::classic_mode(
+      bind(cv,
+           {.name = "r_living_dark",
+            .flags = gc::kArchive,
+            .help = "How far your eye opens in the dark corners of a room lit by r_living. What "
+                    "a lamp lights well stays as it is.",
+            .min = -1,
+            .max = 8,
+            .values = "-1: what suits the game's maps (the default): 0 in Quake, 2 in Quake II, "
+                      "0.7 in Quake III Arena; 0: as dark as the lamps leave them; 2: the darkest "
+                      "three times as bright",
+            .related = "r_living r_living_bright"},
+           &picture.living_dark));
+  ge::classic::classic_mode(
+      bind(cv,
            {.name = "r_reflections_strength",
             .flags = gc::kArchive,
             .help = "How strongly shiny floors mirror the room, with r_reflections on.",
@@ -496,7 +547,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .max = 1,
         .values = "0: shiny floors, wet blood and water mirror only what is on the screen, the "
                   "reflection fading as the view turns away (the default); 1: the room round "
-                  "the eye is drawn six more times a frame, small, and fills in the rest"},
+                  "the eye is drawn six more times a frame, small, and fills in the rest, the "
+                  "steel of a held weapon too"},
        &picture.reflect_probe);
   ge::classic::classic_mode(
       bind(cv,
@@ -539,6 +591,17 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
             .values = "classic: the game's own (the default), in the skins players choose; warden: "
                       "a battle-worn warrior in plate, in each player's shirt and pants colours"},
            &picture.player_model),
+      "classic");
+  ge::classic::classic_mode(
+      bind(cv,
+           {.name = "r_weapon_models",
+            .flags = gc::kArchive,
+            .help = "The weapons and ammunition boxes drawn in Quake and QuakeWorld: on the floor, "
+                    "in the other players' hands and in your own. What each does is the same.",
+            .kind = gc::CvarKind::text,
+            .values = "classic: the game's own (the default); forge: Shooter's Edge's own eight, "
+                      "built, lit and reloaded in detail, and boxes to match"},
+           &picture.weapon_models),
       "classic");
   ge::classic::classic_mode(
       bind(cv,

@@ -6,14 +6,15 @@ weapons, no single player and no free stand-in for any classic game. What a play
 over the moon backdrop; from there it loads Quake, QuakeWorld or Quake II from the player's own
 folders, enhances them (classic-enhance) and remixes them (classic remix), and it is compatible with
 the mods, maps, servers and clients of those games, whose formats and protocol it speaks. A multiplayer
-base game of its own, whose weapons also mix into the classic games, is planned and not started
-(M126, `docs/goals/M126.md`); this page describes what is built. It starts
+base game of its own, whose weapons also mix into the classic games, is planned (M126,
+`docs/goals/M126.md`; its first weapons and ammunition boxes play in Quake and QuakeWorld with
+`r_weapon_models forge`); this page describes what is built. It starts
 once Fall Line is on the engine (`docs/goals.md` M18 follows M10–M13 and M17k). Until a row lands,
 this page is the plan; change it in the same PR that changes the plan.
 
 **The built-in arena is a fixture, not a game.** The classic packs are never committed, so the
 headless tests and labs run a free match of their own: the arena rules in C++ (`rules/arena*.cpp`),
-the plans in `content/maps/`, the free sounds and the eight built held weapons in `content/`. No
+the plans in `content/maps/`, the free sounds and the built held weapons in `content/`. No
 player starts it, and nothing of it is ever shown in place of a classic game's own content.
 
 The game lives in `games/shooters_edge/`. The games it plays are called by their names (§ The
@@ -378,8 +379,11 @@ models, switched with the number keys, kicked and lit by its muzzle flash as the
 lit by the map's baked light under the player, every shot firing the engine's muzzle flame and
 sparks, no smoke (`app/muzzle.hpp`; `r_muzzleflash_smoke 0` leaves the light alone); `r_viewmodel`,
 `r_viewmodel_fov`, `r_viewmodel_x`, `r_viewmodel_y`, `r_viewmodel_z`, `r_viewmodel_sway`, `r_viewmodel_center` (1 by
-default: centred under the crosshair; 0 to the right) and `r_viewmodel_hands` (0: the weapon
-without its hands) in the console); the HUD (`hud_style
+default: centred under the crosshair; 0 to the right; -1 to the left, mirrored) and `r_viewmodel_hands` (0: the weapon
+without its hands), `r_viewmodel_reload` (1: a set with reload animations plays one once the weapon has
+been still after firing; seen only, a shot ends it) and `r_weapon_models classic|forge` (whose weapons
+and ammunition boxes a Quake match shows: the game's own, or the set made for Shooter's Edge, in the
+hand, in other players' hands and on the floor; `client/own_held.hpp`) in the console); the HUD (`hud_style
 classic|modern|compact|arena|tactical|minimal`, the classic status bar by default; `hud_sbar 0`
 its pieces without the panels, `hud_vitals left|right` the side health and armour stand on in every other look, `hud_guns
 ammo|pairs|row`, `hud_guns_all`, `hud_ammo_all`; the weapon in hand raised over the classic bars
@@ -828,7 +832,7 @@ server's frames go on under it). Its pages are Quake's:
 | OPTIONS | CUSTOMIZE CONTROLS, GO TO CONSOLE, RESET TO DEFAULTS, SCREEN SIZE, BRIGHTNESS (`gamma`), MOUSE SPEED (`sensitivity`), MUSIC VOLUME, SOUND VOLUME, INVERT MOUSE (`m_invert`), LOOKSPRING, LOOKSTRAFE, VIDEO OPTIONS, SCREENSHOTS, CLASSIC REMIX, RULESET, SERVER SETTINGS |
 | CUSTOMIZE CONTROLS | ATTACK, MOVE FORWARD, MOVE BACK, STEP LEFT, STEP RIGHT, JUMP, WALK / RUN (`+speed`), SIDESTEP (`+strafe`), TURN LEFT, TURN RIGHT, NEXT WEAPON: each the keys bound to it; ENTER, then the key (BACKSPACE clears, ESCAPE leaves it, a third key replaces both) |
 | VIDEO | QUALITY (`r_quality`, 0 to 10; only when classic enhance is built in), HUD (`hud_style`), MENU LOOK (`menu_look`), FULLSCREEN, HELD WEAPON, ARMOR AND HEALTH (`r_item_models`: the game's own or ours) |
-| HELD WEAPON | SHOW WEAPON (`r_viewmodel`), HANDS AND ARMS, CENTRED, SWAY (`r_viewmodel_sway`), MUZZLE FIRE (`r_muzzleflash_smoke`), SPENT SHELLS (`r_shells`) |
+| HELD WEAPON | SHOW WEAPON (`r_viewmodel`), HANDS AND ARMS, HELD (`r_viewmodel_center`), SWAY (`r_viewmodel_sway`), MUZZLE FIRE (`r_muzzleflash_smoke`), SPENT SHELLS (`r_shells`) |
 | HELP | no row: the free episode's end shows it (in the classic look, the pack's help pages) |
 | QUIT | YES (`quit`), NO |
 
@@ -1699,7 +1703,8 @@ session (`qw_trial`):
   Otherwise they use the classic block a `nextdl`.
 - **The rewind.** `traceline` and `tracebox` call `QcServer::lag_rewind` around the trace when
   the shooter is a client and `antilag` is on. The other players move to where the shooter saw
-  them, then are restored.
+  them, then are restored (`games/shooters_edge/server/lag_trace.hpp`). With `sv_antilag_cover` one
+  who has reached cover from the gun since is spared, and the line is traced again.
 
 `se-net` runs the session under every preset. `se-interop` is a stub until the dedicated
 server's classic flag and existing programs are at hand.

@@ -1095,3 +1095,156 @@ On the container, then: the simulation leaves the CPU idle, the frame is all GPU
 open is the one place the CPU's spread matters. There, about two thirds of the time runs on one
 thread. `ge load`'s open is short (0.8 ms) because the play contract reuses the map its pilot
 built, so the open's spread is measured by the `gpu-load` lab, which builds the map itself.
+
+## The slime
+
+What the liquid adds to a 1280x720 frame: the process's CPU milliseconds with the pool less those
+without it, the best of ten frames, the middle of three runs of each build taken in turn, on the
+4-core Linux x86-64 container's software adapter (llvmpipe; `docs/liquids.md` § The acid). The scene
+without the pool costs 280 to 310 ms there.
+
+| View | The painted slime before | The acid |
+| --- | --- | --- |
+| Across the pool, from its rim | 344 ms | 367 ms (+7%) |
+| Close up, standing over it | 414 ms | 522 ms (+26%) |
+| Under it | 104 ms | 175 ms |
+
+The acid's numbers hold the field's two steps a frame (384 by 384 cells), which the slime before had
+not. What kept the rest near the old price, each found by leaving it out and measuring:
+
+- The light (sun through the clouds, sky, room) once a vertex, not once a pixel.
+- The gas as exact stretches of an exponential, five over calm slime and nine over any that reacts,
+  not a march of samples.
+- A stretch with too little gas to see reads nothing.
+- The scraps look in the cells their size can reach (two on average), not in nine.
+- The sun's highlight only where the sun is, the screen's reflection only where the surface mirrors.
+
+On an M3 Max (Metal, 1920x1080, the modern look, each build run twice in turn), three views of e1m1
+that a slime pool fills, the median frame and the liquid's own GPU time in it, milliseconds:
+
+| View | Frame before | Frame now | The liquid before | The liquid now |
+| --- | --- | --- | --- | --- |
+| The first pool | 6.10, 6.06 | 5.26, 5.16 (-14%) | 3.36, 3.37 | 2.52, 2.51 |
+| The pool from its walk | 5.69, 5.67 | 3.99, 4.00 (-30%) | 2.95, 2.94 | 1.51, 1.50 |
+| The same pool, turned round | 5.96, 5.94 | 5.29, 5.11 (-13%) | 3.28, 3.30 | 2.66, 2.65 |
+
+That GPU is faster with the acid where the software one is slower. Quake's demo2, which hardly shows
+any slime, plays at 252 frames a second against 255.5, its slowest hundredth at 138 against 136; the
+field's steps take 0.003 ms a frame there on average.
+
+A pool that is not on the screen takes no step of the field, one over 8 m away or a late frame takes
+wide steps, and no frame takes more than three. A recording played flat out shows it most: Quake II's
+demo2 moves 0.1 s a frame, so before this every frame with a liquid in it took twelve steps. The same
+machine, 1280x720, `r_quality 5`, two rounds of each build in turn:
+
+| demo2 | Before | Now |
+| --- | --- | --- |
+| Frames a second | 497.0, 499.5 | 563.4, 561.5 (+13%) |
+| The frame's GPU time, median | 1.568, 1.564 ms | 1.317, 1.318 ms |
+| The field's steps, a frame on average | 0.240, 0.238 ms | 0.036, 0.037 ms |
+
+Three stills of e1m1's pools are the same to the bit.
+
+The things round the pools are measured each frame on the CPU: a figure within 3 m of a surface has its
+box and its pieces taken off its posed points (`client/figure_boxes.cpp`), for the water's rings and the
+slime. In demo2 that is ten figures a frame, eight of them barrels, items and corpses that had not moved.
+What stands as it stood a frame ago now keeps its box; the rest is posed a point once, not once a
+triangle's corner, and what is upright is measured in one pass fewer. `se-timedemo --demo=demo2
+--stride=1 --cvars="r_quality 5"` on the container, medians over 610 frames, the pictures the same bytes
+and every one of 1,549 boxes the same bits:
+
+| Zone | Before | After |
+| --- | --- | --- |
+| `world.extras` | 0.166 ms | 0.073 ms |
+| the figures' boxes in it | 0.102 ms | about 0.022 ms |
+
+## The living crust
+
+Lava's surface before and after its rafts, on the Apple M3 Max at 2560x1440, `r_quality 10`, over the
+first map's pool (`se-client`, two alternating rounds, the median; f72cbb4cf against 9f54dd841):
+
+| | Before | After |
+| --- | --- | --- |
+| The whole frame | 9.96, 9.93 ms | 8.66, 8.69 ms (−13%) |
+| The liquid pass | 5.12, 5.15 ms | 3.62, 3.56 ms (−30%) |
+| The lava's maps | none | 0.004 ms, the mean over all frames |
+
+The rafts move on the CPU, 30 steps a second whatever the frame rate. A step in the 4-core Linux
+container (`-O2`, the mean of 1200; every raft, cell, glow and melt value the same to the bit over
+twelve lakes with blows and legs in them):
+
+| Change | 2048 rafts of 0.6 m | 1188 of 1.6 m |
+| --- | --- | --- |
+| The pairs read from spots laid out in the cells' order, a row's three cells as one run; the rafts sorted again only when some were born or touched (five times a step before); the melt's waves summed a row at a time, so four at once | 0.59 ms → 0.42 ms (−30%) | 0.45 ms → 0.25 ms (−44%) |
+
+`gpu-lava` read the other way (1.5 ms a frame before, 3.9 ms after): its film moves the clock 0.2 s a
+frame, six steps for each picture. Its `steady.*` costs are now taken at 100 frames a second.
+
+## The living light
+
+What a flying or standing guest (a rocket's light, a blast), the bounce and a lit body cost, before
+and after (docs/rendering.md § The living light). The passes: a view of a deathmatch room (50,776
+tiles, 227 lamps) at 320 pixels wide with guests in it, one of them flying 12 cm a frame, on the
+4-core Linux container's software adapter. The bodies: `light_body` in the same container, microseconds
+a body, two maps.
+
+| What | Before | After |
+| --- | --- | --- |
+| `relight.guests`, one guest flying | 134.7 ms, 1145 tiles traced | 48.8 ms, 531 tiles |
+| `relight.guests`, guests standing | the same as flying | nothing: their shadows are kept |
+| `relight.bounce` | 17.9 ms | 8.2 ms |
+| The world lit by it | 43.1 ms | 38.7 ms |
+| A body lit, alone | 53, 113 µs | 45, 82 µs |
+| A body lit, with a `BodyMemory`, walking | the same as alone | 13, 23 µs |
+| A body lit, with a `BodyMemory`, standing | the same as alone | 0.1 µs |
+
+What was taken out, each found by leaving it out and measuring:
+
+- A guest's shadow is traced again only once it has gone 2 % of its distance to the tile (10 % for a
+  tile out of sight), so a far wall is traced once for many frames of a rocket's flight.
+- A tile looks at 26 rays first; where they agree, the tile takes their answer.
+- The bounce sends in one frame and gathers in the next.
+- A figure's shade turns one table of points by one rotation, instead of a sine and cosine a sample.
+- A highlight's powers are products.
+
+Still light is the same to the bit; a figure's and a blast's differ by 0.1 of 255 on average.
+
+In the games, on the Apple M3 Max at 2560x1440, the modern look, frames a second and the CPU's
+`living.body` (every figure's light) a frame. "Before" is the living light as it first landed:
+
+| Demo | `r_living 0` | `r_living 1` before | `r_living 1` after | `living.body` before | after |
+| --- | --- | --- | --- | --- | --- |
+| Quake demo1 | 208 | 221 | 223 | 0.27 ms | 0.07 ms |
+| Quake II demo1 | 217 | 204 | 214 | 0.69 ms | 0.22 ms |
+| Quake II demo2 | 193 | 196 | 207 | 0.72 ms | 0.19 ms |
+| Quake III Arena four | 210, rebaked lightmaps | 227 | 243 | 0.61 ms | 0.15 ms |
+
+Of the figures' share, 4 to 40 % came from the engine's own work, the rest from every figure keeping a
+`BodyMemory` and being asked every frame.
+
+Then the walls. Parts of `relight_surface` left out one at a time, the same Mac, Quake II demo1, the
+whole at 213 frames a second:
+
+| Left out | Frames a second | `bsp` |
+| --- | --- | --- |
+| nothing | 213 | 1.66 ms |
+| the figures' shadows on the walls | 252 | 1.24 ms |
+| the lamps' highlights | 225 | 1.57 ms |
+| the live bounce's read | 217 | 1.62 ms |
+| the moving lamps | 218 | 1.60 ms |
+| every still lamp, its shadows with it | 275 | 0.98 ms |
+
+Eight figures in a room, counted: 73 % of the pixels asked three figures or more for a shadow, 24 %
+stood in the cone of one, 9 % found something before the lamp. So a lamp now says which figures stand
+which way (`render/relight_ways.hpp`), and a pixel asks those. The picture is the same but for a step
+of 255 here and there. The same Mac, two rounds each, new light and old:
+
+| Demo | `r_living 0` | `r_living 1` before | `r_living 1` after | slowest 1 %, `r_living 0` | after |
+| --- | --- | --- | --- | --- | --- |
+| Quake demo1 | 208 | 223 | 231 | 110 | 122 |
+| Quake II demo1 | 218 | 214 | 228 | 88 | 93 |
+| Quake II demo2 | 193 | 207 | 224 | 121 | 142 |
+| Quake III Arena four | 210, rebaked lightmaps | 243 | 249 | 121 | 131 |
+
+The bounce by the clock (`kBounceEvery`) saves nothing in a demo timed on its own clock, whose frames
+are far apart; a game played past 150 frames a second gets it.

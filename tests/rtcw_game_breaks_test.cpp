@@ -107,6 +107,15 @@ TEST(a_pane_is_set_up_with_its_stuff_and_the_sound_of_it) {
   }
 }
 
+// Its angle says where its pieces fly: the pane itself stands as it was built, in a box no wider.
+TEST(a_pane_with_an_angle_stands_unturned) {
+  Lane plain({kPane}), angled({kPane + R"("angle" "360")"});
+  const sv::RtcwEnt &a = plain.pane(1), &b = angled.pane(1);
+  CHECK((b.r.angles == decltype(b.r.angles){}));
+  CHECK(b.s.angles[1] == 360);
+  CHECK(a.r.absmin == b.r.absmin && a.r.absmax == b.r.absmax);
+}
+
 // A rifle round through a frail pane meets the next as hard as if it had flown free.
 TEST(a_round_goes_on_through_what_it_breaks) {
   Lane free({"\"classname\" \"func_none\"", kPane}),
@@ -196,6 +205,18 @@ TEST(what_breaks_uses_what_it_names) {
   // The box round the player starts 18 units nearer, but a body's distance is to its middle.
   const int32_t health = t.r->game.clients[0].stats[gc::kRtcwStatHealth];
   CHECK_MSG(health < 90 && health > 0, "the player has " + std::to_string(health));
+}
+
+// One used to pieces, as dynamite does to an objective's: a match's map script hears it fell.
+TEST(a_match_script_hears_of_what_is_used_to_pieces) {
+  for (const gc::RtcwRelease release : {gc::RtcwRelease::kSingle, gc::RtcwRelease::kMulti}) {
+    Lane t({kPane + R"("targetname" "radar" "scriptname" "radar")"});
+    t.r->set.release = release;
+    if (release == gc::RtcwRelease::kMulti) t.r->game.game_type = gc::kRtcwGameObjective;
+    sv::rtcw_use_named(*t.r, "radar", -1, 0);
+    CHECK(t.broken(1));
+    CHECK(t.r->campaign.things.size() == size_t(release == gc::RtcwRelease::kMulti ? 1 : 0));
+  }
 }
 
 // What only touches is no wall: the player's own triggers, the characters' and a scripted brush.

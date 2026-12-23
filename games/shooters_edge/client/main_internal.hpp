@@ -82,6 +82,7 @@
 #include "shooters_edge/client/demo_playback.hpp"
 #include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/directed_music.hpp"
+#include "shooters_edge/client/download_box.hpp"
 #include "shooters_edge/client/entity_debug.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -104,10 +105,12 @@
 #include "shooters_edge/client/manual.hpp"
 #include "shooters_edge/client/map_load.hpp"
 #include "shooters_edge/client/menu_sound.hpp"
+#include "shooters_edge/client/own_held.hpp"
 #include "shooters_edge/client/own_sounds.hpp"
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/place_seen.hpp"
 #include "shooters_edge/client/present.hpp"
+#include "shooters_edge/client/reload_watch.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/remix_live.hpp"
 #include "shooters_edge/client/remix_pictures.hpp"
@@ -115,6 +118,7 @@
 #include "shooters_edge/client/remix_voice.hpp"
 #include "shooters_edge/client/render_words.hpp"
 #include "shooters_edge/client/room_ear.hpp"
+#include "shooters_edge/client/save_shot.hpp"
 #include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/client/settings.hpp"
@@ -360,6 +364,8 @@ struct MainLate {
   std::string load_ask;  // a save the console asked to load (loaded where a map change is made)
   // The held weapons (held.hpp): a classic game's own, else ours (the folder given, or the tree's).
   std::vector<ge::viewmodel::HeldModel> weapons;
+  bool weapons_at_eye = false;  // `weapons` is a classic game's own (held.hpp's load_held_set)
+  OwnHeld own_held;             // ours in their place (r_weapon_models: own_held.hpp)
   std::vector<std::string> model_dirs;
   HeldFire held_fire;
   OwnHandFire own_hand;        // the fire on a gun the game draws itself (Quake III's)
@@ -375,6 +381,7 @@ struct MainLate {
   // Who has the mouse (input/mouse_capture.hpp): the look, whenever the window has the focus and
   // nothing in `m_release` asks for the pointer. Taken below on the first frame.
   ge::input::MouseCapture mouse;
+  ReloadWatch reload_watch;         // the settings the drawn world was read with (reload_watch.hpp)
   bool paused_before_menu = false;  // a played demo's pause when the menu opened over it
   bool vsync = true;  // false while a timedemo runs unlocked; the player's vid_vsync otherwise
   DemoFolder bench_folder;      // the demo's game folder (timedemo.hpp's demo_folder)
@@ -442,6 +449,8 @@ struct MainRun {
   std::unique_ptr<WorldDraw, WorldDrawDeleter>& world;
   ge::capture::Screenshots& shots;
   ge::render::WindowShots& shot_copy;
+  SaveShot& save_shot;  // each save's picture of its moment (save_shot.hpp), and its copy
+  ge::render::ScreenshotCopy& save_copy;
   const float& px_per_unit;
   const double& kDemoSettle;
   int& w;
@@ -621,6 +630,13 @@ bool remix_wear(MainRun& r, const RemixSettings& asked, bool reopened, bool star
 
 // The new map's first view: where the player stands.
 LoadWindow window_at(MainRun& r, double t);
+// The set the hand is stepped with this frame, the world drawn's (own_held.hpp), and its fire; the
+// hand told where that set is held.
+struct HandSet {
+  std::span<const ge::viewmodel::HeldModel> models;
+  HeldFire& fire;
+};
+HandSet hand_set(MainRun& r);
 
 // The pack's palette and effects' book for the classic effects, read once a folder, handed to `s`.
 void ready_fx(MainRun& r, client::FxState& s);

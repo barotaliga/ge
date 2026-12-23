@@ -46,3 +46,22 @@ TEST(each_body_hums_on_its_own_and_the_viewers_is_loudest) {
     }
   CHECK(hums == 7 && causes.size() == hums);
 }
+
+TEST(a_burning_piece_crackles_fainter_as_it_burns_down_and_blows_as_it_flies) {
+  const auto hums_of = [](const cl::RtcwBurningPiece& piece, RtcwRelease release) {
+    std::vector<cl::RtcwEffectHum> hums;
+    cl::rtcw_piece_heard(piece, release, &hums);
+    return hums;
+  };
+  const auto flies = hums_of({.number = 3, .flies = true}, RtcwRelease::kMulti);
+  const auto lies = hums_of({.number = 3, .strength = 0.1F}, RtcwRelease::kMulti);
+  const auto other = hums_of({.number = 4, .flies = true}, RtcwRelease::kSingle);
+  CHECK(flies.size() == 2 && lies.size() == 1 && other.size() == 2);
+  if (flies.size() != 2 || lies.size() != 1 || other.size() != 2) return;
+  CHECK(std::string_view(flies[1].name).ends_with("fl_blow.wav"));
+  CHECK(lies[0].loud < flies[0].loud && lies[0].loud > 0 && other[0].loud < flies[0].loud);
+  // The playback reads a hum's loudness as it begins: a fainter one is another hum.
+  CHECK(lies[0].cause != flies[0].cause);
+  std::set<int32_t> causes{flies[0].cause, flies[1].cause, other[0].cause, other[1].cause};
+  CHECK(causes.size() == 4);
+}

@@ -30,6 +30,8 @@
 
 namespace ge::shooterbots::pilot_parts {
 
+inline constexpr float kHopGravity = 800;  // a hop's landing reckoned under this, units/s/s
+inline constexpr float kDegToRad = static_cast<float>(core::kPi / 180);
 inline constexpr float kSlow = 50;        // under this a velocity's way is not read, units/s
 inline constexpr float kLipSpeed = 200;   // `lipjump`: a hop at this speed or more jumps at a lip
 inline constexpr float kUpdraft = 400;    // rising faster than this on a walk or a jump: an updraft
@@ -159,10 +161,21 @@ bool land_walled(const MoveWorld& world, Vec3f o, Vec3f v, float dt, float horiz
 bool circling(Pilot& p, const PilotSense& s, float vh, float speed, float err, float dt, int msec,
               Want& w);
 
+// (`hopland`) The strafe side and the view's lead of a hop in flight, the side swapped with the
+// jump at the landing (`vh` the velocity's way, `err` the aim off it, degrees).
+void hop_land_side(Pilot& p, const PilotSense& s, float err, float vh, float speed, float dt);
+
 // THE RUN-UP AND THE JUMP (pilot_jump.cpp).
 void missed_jump(Pilot& p, NavExtraLink j);
 bool over_harm(const NavGraph& g, Vec3f S, Vec3f T);  // its way over lava or slime
 float flip_lead_s(const Pilot& p);
+// About to land at `B` from a jump, well off the way to the next jump's far side `next`: true with
+// the braking keys pressed early enough to bite at the touchdown (a person lands on a narrow ledge
+// already stopping; the flight's side key still down there carried him off e4m2's).
+bool lands_to_turn(const Pilot& p, const PilotSense& s, Vec3f B, Vec3f next, int msec, Want& w);
+// In a jump's air beside its line `A` to `B`, with a wall ahead that the line passes (a pillar's
+// corner): true with `aim` a point of the line a little ahead, to steer back onto first.
+bool round_the_wall(const PilotSense& s, Vec3f A, Vec3f B, Vec3f& aim);
 float view_when_keys_land(const Pilot& p, float want, int msec);
 bool flip_ahead(const Pilot& p, const PilotSense& s, float& back, float& v);
 float d_to_flip(const Pilot& p, const PilotSense& s);
@@ -177,6 +190,8 @@ bool approach_jump(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, Wan
                    bool still = false);
 
 // THE PLAN MADE, RESTARTED AND ADVANCED (pilot_plan.cpp).
+// Whether the teleporter link from route node `j` has just sent him: by its far end, far from here.
+bool sent_there(const Pilot& p, const PilotSense& s, size_t j);
 bool landed_out(const Pilot& p, const PilotSense& s);
 // `why` counts a copied hop start under way that it ends (PilotStats::recipe_ends).
 void restart(Pilot& p, const PilotSense& s, RecipeEnd why = RecipeEnd::other);

@@ -35,6 +35,15 @@ TEST(a_saved_setting_moves_its_switch_and_a_cheat_waits_for_cheats) {
   CHECK(on.no_curves && on.show_tris);
 }
 
+TEST(a_game_whose_skies_name_a_sun_may_leave_it_out) {
+  con::Console c;
+  gc::Gen3MapSwitches on;
+  gc::add_gen3_sun_cvar(c.cvars(), on);
+  CHECK(on.draw_sun);
+  c.execute("r_drawSun 0\n");
+  CHECK(!on.draw_sun);
+}
+
 TEST(the_walls_brightness_is_our_light_twice_over) {
   con::Console c;
   double light = 2;

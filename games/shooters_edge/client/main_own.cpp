@@ -68,6 +68,7 @@
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
 #include "shooters_edge/client/demo_video.hpp"
+#include "shooters_edge/client/download_box.hpp"
 #include "shooters_edge/client/entity_debug.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -168,7 +169,6 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   auto& game_start = r.early.game_start;
   auto& gpu_debug = r.early.gpu_debug;
   auto& h = r.h;
-  auto& held_fire = r.late.held_fire;
   auto& hud = r.hud;
   auto& in_hand = r.late.in_hand;
   auto& listen = r.early.listen;
@@ -200,7 +200,6 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   auto& view_settings = r.early.view_settings;
   auto& voice = r.voice;
   auto& w = r.w;
-  auto& weapons = r.late.weapons;
   auto& win = r.early.win;
   auto& world = r.world;
   auto& world_current = r.late.world_current;
@@ -373,16 +372,17 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   // See-through liquids where the server allows them (its `watervis`).
   fx.see_through =
       listen.server == nullptr || shooters_edge::look::watervis_allowed(listen.server->serverinfo);
+  const auto set = hand_set(r);
   // The quick weapon's preview held in place of the game's weapon (quick_fire.hpp).
   in_hand.show =
       listen.server != nullptr ? cl::quick_show(controls.quick, cl::status_of(listen, t), t) : -1;
   // The classic look's weapon moves as the game first moved it (view/hand.hpp).
   view_settings.classic = ge::classic::look::look_of(picture) == ge::classic::look::Look::classic;
   view_settings.classic_lift = shooters_edge::view::classic_gun_lift(hud.viewsize);
-  auto hand = cl::step_held(listen, shown, in_hand, view_settings, weapons, drawn_t, drawn_dt);
+  auto hand = cl::step_held(listen, shown, in_hand, view_settings, set.models, drawn_t, drawn_dt);
   if (listen.server != nullptr) cl::quick_hand(controls.quick, hand);
   // The hand's flash lit (r_muzzleflash 1), its fire (r_muzzleflash_smoke) and cases (r_shells).
-  cl::hand_fx(fx_state, held_fire, hand, picture.muzzle_flash == 1, view.time_s, drawn_t, fx,
+  cl::hand_fx(fx_state, set.fire, hand, picture.muzzle_flash == 1, view.time_s, drawn_t, fx,
               &listen.sounds, cl::kMostListenSounds);
   cl::own_muzzle_fx(r.late.own_hand, cl::fx_of(adapter.game->id), cl::world_own_muzzle(world.get()),
                     view, fx_state.on.muzzles, fx);
@@ -429,9 +429,12 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   voice.draw(overlay, w, h);  // cr_awards' medal (remix_medals.hpp)
   cl::draw_screens_page(game_cvars.screens, overlay, t, w, h);
   cl::draw_cinematic(overlay, listen.film, w, h);
-  game_menu.draw(overlay, w, h, t);
+  // A save waiting for its picture: this frame is it, with the menu and the console left out.
+  const bool moment = r.save_shot.wants(!movie && !cl::busy(loader), wall);
+  if (!moment) game_menu.draw(overlay, w, h, t);
   con_view.frame(wall);
-  cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
+  cl::draw_console_shown(moment || gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
+  cl::draw_download_box(overlay, game_menu.art(), remote.coming, picture.classic, w, h);
   cl::draw_loading(overlay, loader, listen, game_menu.art(), w, h, t, &game_cvars.screens);
   wgpu::TextureView target = acquire_frame();
   if (!target) return kNextFrame;
@@ -444,6 +447,8 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   ge::render::speeds_frame(r.early.speeds_watch, r.early.speeds, cl::world_stats(*world), wall,
                            console);  // r_speeds
   shot_copy.frame(*device, cl::shown_target(r.late.frame_gen.get(), surface), shots, console);
+  r.save_copy.frame(*device, cl::shown_target(r.late.frame_gen.get(), surface), r.save_shot,
+                    console);
   present_frame();
   ++presented;
   if (const int asked = std::exchange(render_words.refresh_asked, 0); asked > 0)

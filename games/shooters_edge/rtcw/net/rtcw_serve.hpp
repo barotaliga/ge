@@ -26,7 +26,6 @@
 // ge:test tests/rtcw_serve_test.cpp
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -79,10 +78,6 @@ struct RtcwServe
   server::RtcwGameRules rules;
   server::RtcwCollide collide;
   std::vector<std::string> settings_told;  // what the players know the settings to be
-  // A match paces its players' words itself: those that pick a side, a place or the scores are
-  // taken however fast they come. When each player's next other word is taken; a level's ms.
-  bool paces_words = false;
-  std::array<int32_t, kRtcwMaxClients> next_word_ms{};
   // Multiplayer: the server's own players (null: none has been let in yet).
   std::unique_ptr<server::RtcwMatchBots> bots;
   // Multiplayer, set by the host while another map follows: a match whose end has been shown
@@ -184,6 +179,9 @@ template <RtcwRelease kRelease>
 bool rtcw_serve_level(RtcwServe<kRelease>& serve, std::string_view map_name,
                       std::string_view entities, const server::RtcwCollide& collide,
                       const ge::brush::Map* map);
+// What a client from another machine must have to be let in from now on ("": nothing).
+template <RtcwRelease kRelease>
+void rtcw_serve_password(RtcwServe<kRelease>& serve, const std::string& password);
 // Multiplayer, on a level started: the bots walk over `aas`, those already in come along.
 template <RtcwRelease kRelease>
 void rtcw_serve_bot_map(RtcwServe<kRelease>& serve, std::unique_ptr<ge::gen3::Aas> aas);

@@ -67,6 +67,31 @@ TEST(linear_air_hides_the_sky_and_exponential_air_leaves_it_its_own_fog) {
   CHECK(!ba::view_fog(frame, false).draws_sky && ba::view_fog(frame, false).air.on());
 }
 
+TEST(the_air_lies_over_a_sky_with_no_fog_of_its_own_when_the_frame_asks) {
+  ba::FrameFog frame;
+  frame.air_over_sky = true;
+  frame.air = {ba::FogForm::exponential, {0.1f, 0.1f, 0.1f}, 0, 0, 0.001f};
+  ba::ViewFog view = ba::view_fog(frame, false);
+  CHECK(view.sky.density == 0.001f && !view.sky_near);
+  CHECK(near(ba::sky_share(view, 2000), 1 - std::exp(-2.0)));  // by how far off its clouds hang
+  CHECK(near(ba::flat_distance_fog(frame, 1, 2000).sky, 1 - std::exp(-2.0)));
+  // A scene behind the map with no fog of its own keeps its sky clear, one with some does not
+  // (below).
+  frame.scene.on = true;
+  CHECK(!ba::view_fog(frame, true).sky.on());
+  // A scene of near and far fog under exponential air: its sky lies in the air.
+  frame.scene.fog = {ba::FogForm::linear, {}, 100, 200, 0};
+  CHECK(ba::view_fog(frame, true).sky.density == 0.001f);
+  frame.scene = {};
+  // The sky's own fog stands in the air's place, on its small cube.
+  frame.sky = {ba::FogForm::exponential, {}, 0, 0, 0.1f};
+  view = ba::view_fog(frame, false);
+  CHECK(view.sky.density == 0.1f && view.sky_near);
+  CHECK(near(ba::sky_share(view, 2000), 1 - std::exp(-0.8)));
+  frame.air.form = ba::FogForm::linear;  // hidden whole
+  CHECK(ba::sky_share(ba::view_fog(frame, false), 2000) == 1);
+}
+
 TEST(a_sky_scene_has_the_sky_to_itself_in_a_fog_of_its_own) {
   ba::FrameFog frame;
   frame.air.form = ba::FogForm::exponential;
@@ -104,6 +129,13 @@ TEST(the_other_looks_take_the_nearest_flat_fog) {
   const ge::render::FlatFog thin = ba::flat_distance_fog(frame, 1);
   CHECK(std::abs(share(thin, std::log(2.0) / 0.001) - 0.5) < 1e-4);
   CHECK(thin.sky == 0);  // the sky has no fog of its own
+  // A sky with one stands in it, but behind a scene that has none it is clear (view_fog).
+  frame.sky = {ba::FogForm::exponential, {0.1f, 0.1f, 0.1f}, 0, 0, 1};
+  CHECK(ba::flat_distance_fog(frame, 1).sky > 0.99);
+  frame.scene.on = true;
+  CHECK(ba::flat_distance_fog(frame, 1).sky == 0);
+  frame.scene.fog = frame.sky;
+  CHECK(ba::flat_distance_fog(frame, 1).sky > 0.99);
 }
 
 TEST(a_material_without_fog_keeps_it_for_the_stages_that_ask) {

@@ -94,6 +94,7 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
   std::vector<std::array<float, 4>> cones;                // each chunk's normal cone (axis, cutoff)
   std::vector<uint8_t> moves(scene.face_runs.size(), 0);  // a face of a model that moves
   for (size_t m = 1; m < scene.map.models.size(); ++m) {
+    if (m < scene.model_pools.size() && scene.model_pools[m]) continue;  // drawn as a pool
     const Model& model = scene.map.models[m];
     for (uint32_t i = 0; i < model.surface_count; ++i)
       if (model.first_surface + i < moves.size()) moves[model.first_surface + i] = 1;
@@ -153,6 +154,7 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
     upload(device, d.atlas, scene.textures);
   }
   d.boxed = scene.box_row > 0;
+  d.box_stretched = scene.box_stretched;
   d.warp_grid = scene.warp_grid;
   d.warp_reach = scene.warp_reach;
   {
@@ -381,16 +383,7 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
 
   using r::Slot;
   const auto both = wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment;
-  d.layout = r::make_layout(
-      device, "bsp",
-      {Slot::uniform,      Slot::texture,      Slot::texture,      Slot::sampler,
-       Slot::storage_read, Slot::depth_array,  Slot::compare,      Slot::depth_array,
-       Slot::texture,      Slot::texture,      Slot::storage_read, Slot::storage_read,
-       Slot::texture,      Slot::texture,      Slot::texture,      Slot::storage_read,
-       Slot::depth_array,  Slot::texture,      Slot::cube,         Slot::texture,
-       Slot::texture,      Slot::storage_read, Slot::texture_raw,  Slot::texture_raw,
-       Slot::texture_raw,  Slot::texture_raw},
-      both);
+  d.layout = make_bsp_layout(device, "bsp");
   d.face_ids_blank = r::make_texture(device, "bsp.ids.blank", 1, 1, 1, kFaceIdFormat,
                                      wgpu::TextureUsage::TextureBinding);
   if (soft_scene(

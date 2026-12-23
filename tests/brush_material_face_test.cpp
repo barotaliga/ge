@@ -353,6 +353,41 @@ textures/t/steel_pane
 		blendFunc GL_DST_COLOR GL_ZERO
 	}
 }
+// a plate that mirrors where its picture is clear, one where it is solid, and one of two pictures
+textures/t/plate_pane
+{
+	{
+		map textures/t/plate_pane.tga
+	}
+	{
+		map textures/t/chrome.tga
+		tcGen environment
+		blendFunc GL_ONE_MINUS_DST_ALPHA GL_ONE
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ONE_MINUS_DST_ALPHA
+	}
+}
+textures/t/worn_plate_pane
+{
+	{
+		map textures/t/plate_pane.tga
+	}
+	{
+		map textures/t/chrome.tga
+		tcGen environment
+		blendFunc GL_DST_ALPHA GL_ONE
+	}
+	{
+		map textures/t/sheen.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+	}
+}
 textures/t/tin_pane
 {
 	{
@@ -823,6 +858,29 @@ TEST(a_reflection_that_later_stages_multiply_is_carried_with_the_face) {
   const br::MaterialFace last = face_of(b, "textures/t/chrome_last");
   CHECK(last.reflection.empty() && last.light_stages != 0);
   CHECK(br::face_picture("l", last, picture).shine.empty());
+}
+
+// A plate whose reflection is blended by the alpha its picture left in the frame mirrors only
+// there: laid whole, a painted wall is as bright as its metal.
+TEST(a_reflection_takes_the_part_the_picture_under_it_leaves) {
+  const br::MaterialBook b = book();
+  const int alpha[4] = {60, 100, 140, 180};  // the picture's, as `picture` writes it
+  const br::MaterialFace plate = face_of(b, "textures/t/plate_pane");
+  CHECK(plate.kind == br::FaceKind::solid && plate.reflection == "textures/t/chrome.tga");
+  CHECK(plate.reflection_share == br::ReflectionShare::by_clear);
+  const br::MapPicture clear = br::face_picture("p", plate, picture);
+  CHECK(clear.shine.size() == 4);
+  for (size_t i = 0; i < clear.shine.size(); ++i) CHECK(clear.shine[i] == uint8_t(255 - alpha[i]));
+  // and by how solid it is, under a picture that then multiplies both
+  const br::MaterialFace worn = face_of(b, "textures/t/worn_plate_pane");
+  CHECK(worn.reflection_share == br::ReflectionShare::by_solid);
+  const br::MapPicture solid = br::face_picture("w", worn, picture);
+  const auto over = int(std::string_view("textures/t/sheen.tga").size() * 3);
+  CHECK(solid.shine.size() == 4);
+  for (size_t i = 0; i < solid.shine.size(); ++i)
+    CHECK(std::abs(int(solid.shine[i]) - alpha[i] * over / 255) <= 1);
+  // A stage that takes no such part lays its reflection whole.
+  CHECK(face_of(b, "textures/t/chromed").reflection_share == br::ReflectionShare::whole);
 }
 
 // A flag's cloth over a sliding sheen (one stage of two pictures with the cloth's first), both

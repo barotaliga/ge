@@ -4,12 +4,13 @@
 //
 // ge:summary Draws a material scene on the GPU: a frame prepared, pass by pass, a stage a draw
 // ge:keywords material draw prepare_material_draw stage-pass portal mirror lights-pass
-// ge:keywords video-frame sight far-plane
+// ge:keywords video-frame sight far-plane sun moon clouds_away
 // ge:skill brush render
 // ge:test tests/brush_material_scene_test.cpp
 #include "brush/app/material_draw.hpp"
 
 #include "brush/app/material_draw_internal.hpp"
+#include "brush/app/material_surface.hpp"
 
 namespace ge::brush::app {
 
@@ -26,9 +27,11 @@ struct Pass {
   SceneEye eye;
   float keep[4] = {0, 0, 0, -1};
   bool mirrored = false;
-  uint32_t frame = 0;             // MaterialDraw::frames
-  ViewFog fog;                    // the distance fogs it is drawn in (none over another frame)
-  std::span<const uint8_t> seen;  // the surfaces in sight; empty: every one
+  uint32_t frame = 0;              // MaterialDraw::frames
+  ViewFog fog;                     // the distance fogs it is drawn in (none over another frame)
+  std::span<const uint8_t> seen;   // the surfaces in sight; empty: every one
+  float sight_from[3] = {};        // where the map's visibility is read from
+  std::span<const uint8_t> areas;  // the areas shown
   // The portal (MaterialScene::portals) the view is through, or the frame's own looks through.
   int32_t through = -1;
 };
@@ -72,6 +75,29 @@ float far_from(const MaterialScene& scene, const float at[3]) {
     far_sq = std::max(far_sq, sq);
   }
   return float(std::sqrt(far_sq)) + 64.0f;
+}
+
+// The view of the map's leaves a pass has (view_reach.hpp).
+LeafView leaves_of(const Pass& pass, const MaterialView& view) {
+  LeafView leaves;
+  leaves.map = view.sight;
+  leaves.leaf = leaf_at(*view.sight, pass.sight_from);
+  leaves.areas = pass.areas;
+  leaves.whole = view.whole;
+  std::copy_n(pass.eye.at, 3, leaves.eye);
+  view_edges(pass.eye, view.fov_x, view.fov_y, leaves.edges);
+  return leaves;
+}
+
+// How far off a pass's clouds hang: by what it sees of the map, or with no map to ask by
+// `far_units`. A map's visibility and the picture's edges switched off count for nothing here too.
+float clouds_of(const Pass& pass, const MaterialView& view, float far_units) {
+  if (view.sight == nullptr) return cloud_distance(far_units);
+  LeafView leaves = leaves_of(pass, view);
+  leaves.whole = view.whole || view.no_vis;
+  if (view.no_cull) std::fill_n(&leaves.edges[0][0], 16, 0.0f);
+  const float reach = view_reach(leaves);
+  return cloud_distance(reach > 0 ? reach : far_units);
 }
 
 // Whether fog volume `row` of the map (-1: none) is laid over what lies in it.
@@ -177,6 +203,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
     return d.pipelines.at(pass.mirrored ? flipped(state) : state);
   };
   const uint32_t own_light = d.over ? uint32_t(OverColour::light) : 0;
+  const bool solid = d.over && view.surfaces && played && sm.surface >= 0;
   for (int s = 0; s < m.drawn(); ++s) {
     const Stage& stage = m.stages[size_t(s)];
     call.first_picture = shown(scene, unlit, stage.layers[0], sm.pictures[size_t(s)][0], seconds);
@@ -186,6 +213,12 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
           shown(scene, unlit, stage.layers[1], sm.pictures[size_t(s)][1], seconds);
     }
     StageRecord record = fill_stage(m, s, clock, scene.look, in_fog ? &fog : nullptr, &entity);
+    if (s == 0 && solid) {
+      call.second_picture = uint32_t(sm.surface);
+      record.combine = kCombineSurface;
+      record.layers[1] = record.layers[0];
+      record.warp[15] = float(kUnitM);
+    }
     StagePart parts[kStageParts];
     const int count = stage_parts(d.over, m, stage, parts, true);
     for (int p = 0; p < count; ++p) {
@@ -260,25 +293,20 @@ void stage_run_lights(MaterialDraw& d, const MaterialView& view, const Pass& pas
       call.first = mark;
       call.count = listed;
       call.from = 2;
-      d.calls.push_back(call);
       StageRecord lit = fill_light_pass(m, view.seconds, at, light.radius, light.colour);
       lit.fog.flat = fade_of(d, pass, m, light_state(m, light), false);
-      keep(lit);
-      ++d.light_draws;
+      for (int n = 0; n < light.times && d.staged.size() < d.record_room; ++n) {
+        d.calls.push_back(call);
+        keep(lit);
+        ++d.light_draws;
+      }
     }
   }
 }
 
 // A view's turn at the moving lights: the world's surfaces walked, then each placed model's.
-void walk_lights(MaterialDraw& d, const MaterialView& view, const Pass& pass,
-                 const float sight_from[3]) {
-  LightView lit;
-  lit.map = view.sight;
-  lit.leaf = leaf_at(*view.sight, sight_from);
-  lit.areas = view.areas;
-  lit.whole = view.whole;
-  std::copy_n(pass.eye.at, 3, lit.eye);
-  view_edges(pass.eye, view.fov_x, view.fov_y, lit.edges);
+void walk_lights(MaterialDraw& d, const MaterialView& view, const Pass& pass) {
+  const LightView lit = leaves_of(pass, view);
   std::vector<LightTurn>& turns = d.light_turns[pass.frame];
   walk_world_lights(lit, d.light_surfaces, d.lights, &d.light_memory, &turns);
   for (size_t p = 0; p < view.models.size() && p < d.places.size(); ++p) {
@@ -299,7 +327,10 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
   eye_clip_rows(pass.eye, view, far_units, rows);
   if (pass.frame == 0) d.far_units = far_units;
   // Over another frame, that frame's own rows: its depth is what the stages are tested against.
-  const float(*given)[4] = pass.frame == 0 ? view.clip : view.portal_clip;
+  const bool behind = pass.frame == kSceneFrame;
+  const float(*given)[4] = pass.frame == 0 ? view.clip
+                           : behind        ? view.scene_clip
+                                           : view.portal_clip;
   const float(*clip)[4] = d.over && given != nullptr ? given : rows;
   GpuFrame frame{};
   for (size_t col = 0; col < 4; ++col) {
@@ -314,9 +345,10 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     frame.over[3] = kOverLift;
     // The frame's flat fog, its density from a metre to a map unit (the stages measure the eye's
     // distance in map units).
-    std::copy_n(view.flat_fog[0], 4, frame.flat_fog);
-    std::copy_n(view.flat_fog[1], 4, frame.flat_more);
-    frame.flat_fog[3] = view.flat_fog[0][3] * float(kUnitM);
+    const float(&fog)[2][4] = behind ? view.scene_fog : view.flat_fog;
+    std::copy_n(fog[0], 4, frame.flat_fog);
+    std::copy_n(fog[1], 4, frame.flat_more);
+    frame.flat_fog[3] = fog[0][3] * float(kUnitM);
     // Its fog in areas, read at this frame's pixels: none in a portal's view.
     if (pass.frame == 0 && view.area_fog[0] > 0 && d.fog_view) {
       frame.area[0] = view.area_fog[0];
@@ -345,6 +377,12 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     return d.pipelines.at(pass.mirrored ? flipped(state) : state);
   };
   const SceneSight sight = sight_of(pass, view);
+  if (view.cast.on && !behind) {
+    const CastView caster{pass.frame, clip, pass.keep, pass.mirrored, &sight};
+    stage_cast_view(d.cast, view.cast, scene,
+                    view.meshes.first(std::min<size_t>(view.meshes.size(), d.mesh_room.meshes)),
+                    caster);
+  }
   // Over another frame every portal's surface is a window first: the one the frame looks
   // through shows that view's picture, the others nothing (their material's stages are then
   // played over black, as over a frame that started cleared). The view's own portal is not in
@@ -373,6 +411,15 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     }
   }
   uint32_t sky_runs = 0;
+  // The sun follows the last sky of the frame, drawn by the first one that shows.
+  const MaterialDraw::Item* last_sky = nullptr;
+  for (const MaterialDraw::Item& item : d.items) {
+    if (item.mesh < 0 && item.placed < 0 &&
+        scene.materials[scene.runs[item.run].material].material.sky)
+      last_sky = &item;
+  }
+  const SceneMaterial* sun_of = nullptr;
+  float away = 0;  // the clouds, once a sky is met
   for (const MaterialDraw::Item& item : d.items) {
     // The scene behind the sky holds the world's own surfaces alone.
     if (pass.frame == kSceneFrame && (item.mesh >= 0 || item.placed >= 0)) continue;
@@ -401,9 +448,12 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     const bool fog_pass = in_fog && m.fog_pass != FogPass::none;
     if (m.sky) {
       if (!pass.fog.draws_sky || place != nullptr || sky_runs++ >= d.sky_room) continue;
+      if (sky_runs == 1) away = pass.fog.sky_near ? kSkyFogReach : clouds_of(pass, view, far_units);
       SkyFace faces[6];
       sky_faces(scene, run, eye, faces);
-      const float box_units = far_units / 1.75f;  // its corners inside the far plane
+      const bool shows = std::any_of(faces, faces + 6, [](const SkyFace& f) { return f.drawn; });
+      if (shows && sun_of == nullptr && sm.sun >= 0 && !view.no_sun) sun_of = &sm;
+      const float box_units = far_units / kSkyInside;  // its corners inside the far plane
       if (sm.sky_box) {
         for (int f = 0; f < 6; ++f) {
           if (!faces[f].drawn) continue;
@@ -427,13 +477,11 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
           keep(box);
         }
       }
-      // The cloud layers: every face but the one underfoot, on a cube whose distance only a fog
-      // reads.
-      const float cloud_units = pass.fog.sky.on() ? kSkyFogReach : box_units;
+      // The cloud layers: every face but the one underfoot, on a cube whose distance a fog and a
+      // layer that ripples read.
       for (int f = 0; f < 5 && m.cloud_height != 0 && m.drawn() > 0; ++f) {
         if (!faces[f].drawn) continue;
-        const auto [first, count] =
-            stage_sky_face(d, f, faces[f], eye, cloud_units, true, m.cloud_height);
+        const auto [first, count] = stage_sky_face(d, f, faces[f], eye, away, true, m.cloud_height);
         for (int s = 0; s < m.drawn(); ++s) {
           const Stage& stage = m.stages[size_t(s)];
           MaterialDraw::Call call;
@@ -452,7 +500,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
           StagePart parts[kStageParts];
           const int part_count = stage_parts(d.over, m, stage, parts);
           for (int p = 0; p < part_count; ++p) {
-            call.pipeline = pipe(parts[p].state);
+            call.pipeline = pipe(sky_state(parts[p].state));
             d.calls.push_back(call);
             layer.over = parts[p].over;
             layer.fog.flat = fade_of(d, pass, m, parts[p].state, stage_takes_fog(m, s));
@@ -476,6 +524,8 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
           ++d.fog_passes;
         }
       }
+      if (&item == last_sky && sun_of != nullptr)
+        stage_sun(d, *sun_of, {eye, away, view.seconds, pass.fog.sky.on() ? kSkyFog : 0});
       continue;
     }
     // A sprite run's faces are built for this eye; any other run draws the map's own.
@@ -609,6 +659,16 @@ std::span<const uint8_t> sight_of_map(const MaterialView& view, const float at[3
 
 }  // namespace detail::material_draw
 
+float clouds_away(const MaterialView& view, const float* from) {
+  if (view.sight == nullptr) return 0;
+  Pass pass;
+  pass.eye = eye_of(view);
+  if (from != nullptr) std::copy_n(from, 3, pass.eye.at);
+  std::copy_n(pass.eye.at, 3, pass.sight_from);
+  pass.areas = view.areas;
+  return clouds_of(pass, view, 0);
+}
+
 bool material_portal(MaterialDraw& d, const MaterialView& view, PortalView* out) {
   const MaterialScene& scene = *d.scene;
   const SceneEye eye = eye_of(view);
@@ -649,9 +709,10 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   d.light_draws = 0;
   d.runs_listed = d.runs_hidden = d.faces_hidden = 0;
   d.portal_calls = d.scene_calls = 0;
+  clear_cast_shadows(d.cast);
   d.portal_drawn = -1;
   const SkyScene& far_land = view.distance.scene;
-  const bool has_scene = far_land.on && !d.over;
+  const bool has_scene = far_land.on && (!d.over || view.scene_clip != nullptr);
   if (has_scene) {
     const uint32_t views = scene.portals.empty() ? 2 : 3;
     if (d.views_room < views) {
@@ -708,11 +769,13 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   // frame a view is looked through only when that frame drew it too (its rows are given).
   Pass own;
   own.eye = eye_of(view);
-  if (!d.over) own.fog = view_fog(view.distance, false);
+  if (!d.over || has_scene) own.fog = view_fog(view.distance, false);
   PortalView seen;
   const bool found = material_portal(d, view, &seen);  // and the eye's own sight of the map
   const bool looks = found && (!d.over || view.portal_clip != nullptr);
   own.seen = d.seen[0];
+  std::copy_n(view.sight_at != nullptr ? view.sight_at : own.eye.at, 3, own.sight_from);
+  own.areas = view.areas;
   Pass first;
   if (looks) {
     first.eye = seen.eye;
@@ -721,6 +784,8 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
     first.frame = 1;
     first.fog = own.fog;
     first.seen = sight_of_map(view, seen.sight_from, &d.seen[1]);
+    std::copy_n(seen.sight_from, 3, first.sight_from);
+    first.areas = view.areas;
     first.through = own.through = int32_t(seen.portal);
   }
   // The frame's moving lights: the eye's own view walks the map first, then the view looked
@@ -737,8 +802,8 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   }
   if (!d.lights.empty()) {
     if (d.light_surfaces.empty()) d.light_surfaces = light_surfaces(*view.sight, scene);
-    walk_lights(d, view, own, own.eye.at);
-    if (looks) walk_lights(d, view, first, seen.sight_from);
+    walk_lights(d, view, own);
+    if (looks) walk_lights(d, view, first);
   }
   if (has_scene) {
     Pass behind;
@@ -749,6 +814,7 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
     MaterialView open = view;
     open.areas = {};
     behind.seen = sight_of_map(open, far_land.eye, &d.seen[kSceneFrame]);
+    std::copy_n(far_land.eye, 3, behind.sight_from);
     stage_pass(device, d, view, behind);
     d.scene_calls = d.portal_calls = uint32_t(d.calls.size());
   }
@@ -773,11 +839,13 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   d.overdraw = 0;
   d.lines.count = 0;
   d.sheet.count = 0;
+  send_cast_shadows(device, d.cast);
   if (view.show_images > 0) {
     std::vector<std::pair<uint32_t, uint32_t>> sizes;
     sizes.reserve(scene.pictures.size());
     for (const ScenePicture& p : scene.pictures) sizes.emplace_back(p.width, p.height);
     prepare_material_sheet(device, d.sheet, sizes, view.show_images);
+    clear_cast_shadows(d.cast);  // the sheet stands in the frame's place
   }
   if (view.show_tris || view.show_normals || view.measure_overdraw) {
     float rows[4][4];

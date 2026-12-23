@@ -117,6 +117,9 @@ struct RtcwSceneFigure {
   // The walking dead that breathe fire: how hard, 0 not at all; `burning` or only its pilot flame.
   float fire = 0;
   float alight = 0;  // flames all over it, 0 none .. 1
+  // When it caught fire and will be out; `fire_until_ms` 0: it burns for good.
+  int32_t fire_from_ms = 0, fire_until_ms = 0;
+  bool carries = false;  // a match's: a side's documents, seen over its head
   int32_t team = 0;
   float girth = 0;  // how wide against a common body; 0: nothing bumps into it
   bool stands = false;
@@ -146,6 +149,7 @@ struct RtcwSceneModel {
   bool steams = false;    // a hot meal, or a wreck that smokes
   RtcwPlane plane = RtcwPlane::kNone;
   bool scenery = false;  // a map's model that only stands there
+  bool casts = false;    // at cg_shadows 2; what flies, moves or breaks does not
   int32_t gunner = -1;   // a match's mounted gun: who is at it
   RtcwSceneStand stand;
   // Drawn in its place where the game's packs lack `model`: most guns have none made to lie about.

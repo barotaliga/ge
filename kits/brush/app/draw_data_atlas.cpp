@@ -7,6 +7,7 @@
 // ge:skill brush labs
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstring>
 #include <fstream>
@@ -96,6 +97,22 @@ struct Shelf {
 
 uint32_t up_to(uint32_t v, uint32_t m) { return (v + m - 1) / m * m; }
 
+// `from` (w x h RGBA) stretched to tw x th, as the 3D-card renderers stretched a texture their
+// cards could not hold: the nearest texel, across from each texel's middle, down from its top.
+std::vector<uint8_t> stretched(const std::vector<uint8_t>& from, uint32_t w, uint32_t h,
+                               uint32_t tw, uint32_t th) {
+  if (w == tw && h == th) return from;
+  std::vector<uint8_t> out(size_t(tw) * th * 4);
+  const uint32_t step = uint32_t((uint64_t(w) << 16) / tw);  // 16.16 fixed point
+  for (uint32_t y = 0; y < th; ++y) {
+    const uint8_t* row = &from[size_t(uint64_t(y) * h / th) * w * 4];
+    for (uint32_t x = 0; x < tw; ++x)
+      std::memcpy(&out[(size_t(y) * tw + x) * 4], row + ((step / 2 + uint64_t(x) * step) >> 16) * 4,
+                  4);
+  }
+  return out;
+}
+
 }  // namespace
 
 std::pair<uint32_t, uint32_t> Loading::size_of(size_t i) const {
@@ -175,6 +192,7 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
   shines_of.assign(n_tex, false);
   for (size_t r = 0; r < reflections.size(); ++r) {
     own[n_tex + r] = reflections[r]->reflection;
+    brighten_picture(own[n_tex + r], source.picture_gamma);
     if (reflections[r]->reflection_blends) continue;  // its alpha is how it blends
     for (size_t at = 3; at < own[n_tex + r].size(); at += 4) own[n_tex + r][at] = 0;  // no glow
   }
@@ -221,6 +239,7 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
         cover[size_t(y) * tw + x] = src[3];
       }
     }
+    brighten_picture(rgba, source.picture_gamma);
     own[i] = std::move(rgba);
     own_cover[i] = std::move(cover);
     scale_of[i] = k;
@@ -294,24 +313,34 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
   }
   const bool scaled =
       std::any_of(scale_of.begin(), scale_of.end(), [](uint32_t k) { return k > 1; });
-  s.textures.mips = scaled ? 6 : 4;
+  // Two more under the four the map carries: an upscaled copy's, or the 3D card's, which held
+  // every level (a long wall's far end is drawn from its fifth).
+  s.textures.mips = scaled || (source.box_gamma > 0 && source.box_stretch) ? 6 : 4;
   const uint32_t align = 1u << (s.textures.mips - 1);
+  // A texture's place in the 3D-card renderers' copy, which its place in the atlas has room for.
+  const bool stretch = source.box_gamma > 0 && source.box_stretch;
+  const auto card = [&](const Placed& p) {
+    Placed held = p;
+    if (stretch) held.w = std::bit_ceil(p.w), held.h = std::bit_ceil(p.h);
+    return held;
+  };
   {
     std::vector<size_t> order(entries);
     std::iota(order.begin(), order.end(), size_t{0});
-    std::sort(order.begin(), order.end(), [&](size_t a, size_t b) {
-      return L.size_of(a).second * scale_of[a] > L.size_of(b).second * scale_of[b];
-    });
+    for (size_t i = 0; i < entries; ++i) {
+      const auto [w, h] = L.size_of(i);
+      placed[i].w = w * scale_of[i];
+      placed[i].h = h * scale_of[i];
+    }
+    std::sort(order.begin(), order.end(),
+              [&](size_t a, size_t b) { return card(placed[a]).h > card(placed[b]).h; });
     // The narrowest atlas, 2048 texels and up, whose height stays in a GPU's limits.
     uint32_t width = 2048;
     for (;; width *= 2) {
       Shelf shelf(width);
       for (size_t i : order) {
-        const auto [w, h] = L.size_of(i);
-        placed[i].w = w * scale_of[i];
-        placed[i].h = h * scale_of[i];
-        shelf.place(up_to(placed[i].w, align), up_to(placed[i].h, align), &placed[i].x,
-                    &placed[i].y);
+        const Placed room = card(placed[i]);
+        shelf.place(up_to(room.w, align), up_to(room.h, align), &placed[i].x, &placed[i].y);
       }
       s.textures.height = up_to(std::max(shelf.height(), align), align);
       if (s.textures.height <= 8192 || width >= 8192) break;
@@ -403,8 +432,8 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
         ramp[c] = uint8_t(std::clamp(
             std::floor(std::pow((c + 1) / 256.0, source.box_gamma) * 255.0 + 0.5), 0.0, 255.0));
       const auto box_of = [&](size_t i) {
-        const Placed& p = placed[i];
-        box[i][0] = rgba[i][0];
+        const Placed p = card(placed[i]);
+        box[i][0] = stretched(rgba[i][0], placed[i].w, placed[i].h, p.w, p.h);
         for (size_t at = 0; at < box[i][0].size(); ++at)
           if (at % 4 != 3) box[i][0][at] = ramp[box[i][0][at]];
         for (uint32_t k = 1; k < levels; ++k) {
@@ -412,13 +441,16 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
           halve(box[i][k - 1], std::max(p.w >> (k - 1), 1u), std::max(p.h >> (k - 1), 1u),
                 box[i][k], tw, th);
           // the marks a texel's alpha carries stay the level's own
-          for (size_t at = 3; at < box[i][k].size(); at += 4) box[i][k][at] = rgba[i][k][at];
+          const std::vector<uint8_t> own_marks = stretched(
+              rgba[i][k], std::max(placed[i].w >> k, 1u), std::max(placed[i].h >> k, 1u), tw, th);
+          for (size_t at = 3; at < box[i][k].size(); at += 4) box[i][k][at] = own_marks[at];
         }
       };
       ge::core::parallel_bands(placed.size(), [&](size_t begin, size_t end) {
         for (size_t i = begin; i < end; ++i) box_of(i);
       });
       s.box_row = s.textures.height;
+      s.box_stretched = stretch;
       s.textures.height *= 2;
     }
     const bool relief = std::any_of(own_surface.begin(), own_surface.end(),
@@ -458,7 +490,11 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
         for (uint32_t k = 0; k < levels; ++k) {
           const uint32_t tw = std::max(p.w >> k, 1u), th = std::max(p.h >> k, 1u);
           lay(s.textures, k, p, 0, tw, th, rgba[i][k]);
-          if (boxed) lay(s.textures, k, p, s.box_row, tw, th, box[i][k]);
+          if (boxed) {
+            const Placed held = card(p);
+            lay(s.textures, k, held, s.box_row, std::max(held.w >> k, 1u),
+                std::max(held.h >> k, 1u), box[i][k]);
+          }
           if (!has) continue;
           if (k > 0) {  // the relief's mips, each halved from the one above
             halve(above, std::max(p.w >> (k - 1), 1u), std::max(p.h >> (k - 1), 1u), here, tw, th);

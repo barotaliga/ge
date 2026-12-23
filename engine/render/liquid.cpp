@@ -11,9 +11,9 @@
 #include <cmath>
 #include <cstring>
 #include <utility>
+#include <vector>
 
 #include "render/liquid.wgsl.hpp"
-#include "render/liquid_under.wgsl.hpp"
 #include "render/water_copy.wgsl.hpp"
 #include "water/glow.hpp"
 #include "water/liquid.hpp"
@@ -25,16 +25,14 @@ namespace {
 constexpr double kKelvin = 273.15;
 constexpr uint32_t kRippleSeed = 0x5117u;
 
-LiquidLook lava(double cover, double crack, double plate, double ropes, double cold,
-                double age_rate) {
+LiquidLook lava(double cover, double plate, double ropes, double cold, double life) {
   LiquidLook l;
   l.kind = LiquidKind::lava;
   l.lava.cover = cover;
-  l.lava.crack = crack;
   l.lava.plate = plate;
   l.lava.ropes = ropes;
   l.lava.crust_cold = cold;
-  l.lava.age_rate = age_rate;
+  l.lava.life = life;
   return l;
 }
 
@@ -55,8 +53,8 @@ struct Named {
 std::array<Named, 7> build() {
   // Lava: a molten lake with its crust breaking into plates; the same crusted over near its
   // solidus.
-  LiquidLook molten = lava(0.62, 0.07, 1.6, 1, 380, 0.02);
-  LiquidLook crusted = lava(0.93, 0.035, 2.4, 0.3, 300, 0.008);
+  LiquidLook molten = lava(0.45, 1.0, 1, 380, 50);
+  LiquidLook crusted = lava(0.93, 1.8, 0.3, 300, 125);
   crusted.lava.core = 1100;
   crusted.lava.crust_hot = 720;
   // Over lava a thin soot hangs, its underside lit orange by the melt.
@@ -74,9 +72,9 @@ std::array<Named, 7> build() {
   toxic.slime.bubbles = 1.5;
   toxic.slime.bubble_size = 0.08;
   // Its acid fumes: a pale yellow-green vapour clinging to the surface, lit by its own glow.
-  toxic.fume.density = 0.12;
+  toxic.fume.density = 0.07;
   toxic.fume.scale_m = 0.3;
-  toxic.fume.albedo = {0.6, 0.68, 0.45};
+  toxic.fume.albedo = {0.42, 0.66, 0.22};
   toxic.fume.drift_mps = 0.12;
   toxic.fume.glow_lit = 0.01;
   // A clear gel: little scattering, a green-cyan tint over what lies in it, glassy.
@@ -101,6 +99,11 @@ std::array<Named, 7> build() {
   tar.slime.film = 420;
   tar.slime.bubbles = 0.08;
   tar.slime.bubble_size = 0.14;
+  // How hard each bites: the toxic one is an acid, a sewer's sludge a weak one, the rest hardly.
+  sludge.slime.acid = 0.6;
+  gel.slime.acid = 0.4;
+  mucus.slime.acid = 0.3;
+  tar.slime.acid = 0.12;
   // How thick each surface moves when a body wades through it (render/liquid_wade.hpp): lava
   // four times water, a slime twice, a gel and a sludge a little more, tar the thickest.
   molten.wade.viscosity = 4;
@@ -146,21 +149,22 @@ double floor_of(const water::Body& body) {
 
 void stage_body(Liquids::Slot& slot, const water::Body& body, const LiquidLook& look, int ripples) {
   slot.floor = floor_of(body);
+  slot.place = body.level;
   LiquidGpuBody& b = slot.staged;
   put(b.info, body.level, look.kind == LiquidKind::lava ? 0 : 1, ripples, 0);
   for (int i = 0; i < 4; ++i) b.box[i] = static_cast<float>(body.box[i]);
   put(b.flow, look.flow[0], look.flow[1], look.open_sky, look.room);
   const LavaLook& l = look.lava;
   put(b.lava0, l.core + kKelvin, l.crust_hot + kKelvin, l.crust_cold + kKelvin, l.cover);
-  put(b.lava1, l.plate, l.crack, l.ropes, l.age_rate);
-  put(b.lava2, l.emissivity, l.crust_rough, l.melt_rough, l.patch > 0 ? l.patch : 7 * l.plate);
+  put(b.lava1, l.plate, 0, l.ropes, 0);
+  put(b.lava2, l.emissivity, l.crust_rough, l.melt_rough, 0);
   put(b.crust, l.crust_albedo);
   const SlimeLook& s = look.slime;
   put(b.absorb, s.absorb);
   put(b.scatter, s.scatter);
   put(b.glow, s.glow, s.pulse);
   put(b.slime0, s.rough, s.film, s.scum, s.bubbles);
-  put(b.slime1, s.bubble_size, s.grime, s.debris, 0);
+  put(b.slime1, s.bubble_size, s.grime, s.debris, b.slime1[3]);
   put(b.scum, s.scum_albedo);
   b.fx[1] = static_cast<float>(look.kind == LiquidKind::lava ? l.shimmer : 0);
   const FumeLook& f = look.fume;
@@ -170,6 +174,7 @@ void stage_body(Liquids::Slot& slot, const water::Body& body, const LiquidLook& 
   slot.shimmer = b.fx[1];  // staged each frame as the switches say (prepare_liquid)
   slot.fume_density = b.fume[0];
   slot.wade = look.wade;
+  slot.acid = s.acid;
   const WadeWaves w = wade_waves(look.wade);
   put(b.wade0, b.wade0[0], look.wade.leg_m, w.depth_m, w.amp_m);
   put(b.wade1, w.speed_mps, w.wavelength_m, w.ring_s, w.furrow_s);
@@ -198,6 +203,12 @@ int upload_ripples(gpu::Device& device, Liquids::Slot& slot, const water::Body& 
   return n;
 }
 
+// The lake of rafts a look shows (lava), or -1.
+int lake_of(gpu::Device& device, Liquids& liquids, const LiquidLook& look) {
+  if (look.kind != LiquidKind::lava) return -1;
+  return lava_lake(device, liquids.lava, look.lava.plate, look.lava.cover, look.lava.life);
+}
+
 const std::array<std::string_view, 7>& names() {
   static const std::array<std::string_view, 7> out = [] {
     std::array<std::string_view, 7> n{};
@@ -205,6 +216,26 @@ const std::array<std::string_view, 7>& names() {
     return n;
   }();
   return out;
+}
+
+// The other bodies drawn this frame, the nearest to the eye first, to a lava's uniform (its air
+// leaves the rays that land on them alone).
+void list_others(const Liquids& liquids, Liquids::Slot& slot, const FrameView& view) {
+  std::vector<std::pair<double, const LiquidGpuBody*>> near;
+  for (const Liquids::Slot& other : liquids.bodies) {
+    if (&other == &slot || !other.shown || !other.seen) continue;
+    const float* b = other.staged.box;
+    const double dx = view.eye[0] - std::clamp<double>(view.eye[0], b[0], b[2]);
+    const double dz = view.eye[2] - std::clamp<double>(view.eye[2], b[1], b[3]);
+    near.emplace_back(dx * dx + dz * dz, &other.staged);
+  }
+  const size_t n = std::min<size_t>(near.size(), kLiquidOthers);
+  std::partial_sort(near.begin(), near.begin() + static_cast<std::ptrdiff_t>(n), near.end());
+  for (size_t i = 0; i < n; ++i) {
+    std::memcpy(slot.staged.others[i], near[i].second->box, sizeof slot.staged.others[i]);
+    slot.staged.other_levels[i / 4][i % 4] = near[i].second->info[0];
+  }
+  slot.staged.lava_tile[2] = static_cast<float>(n);
 }
 
 }  // namespace
@@ -301,79 +332,43 @@ void create_liquid(gpu::Device& device, gpu::PipelineSet& pipelines, Liquids& li
     liquids.p_copy = pipelines.add_render(device, desc);
   }
   {
-    const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::liquid, "liquid");
-    wgpu::ConstantEntry grid{};
-    grid.key = "kGrid";
-    grid.value = kLiquidGrid;
-    wgpu::ColorTargetState colours[2] = {};
-    colours[0].format = kHdrFormat;
-    colours[1].format = kMotionFormat;
-    wgpu::FragmentState fragment{};
-    fragment.module = module;
-    fragment.entryPoint = "fs_main";
-    fragment.constantCount = 1;
-    fragment.constants = &grid;
-    fragment.targetCount = 2;
-    fragment.targets = colours;
-    wgpu::DepthStencilState depth{};
-    depth.format = kDepthFormat;
-    depth.depthWriteEnabled = true;
-    depth.depthCompare = wgpu::CompareFunction::Greater;
-    wgpu::RenderPipelineDescriptor desc{};
-    desc.label = "liquid.draw";
-    desc.layout = make_pipeline_layout(device, "liquid.draw", {frame, liquids.layout});
-    desc.vertex.module = module;
-    desc.vertex.entryPoint = "vs_main";
-    desc.vertex.constantCount = 1;
-    desc.vertex.constants = &grid;
-    desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
-    desc.primitive.cullMode = wgpu::CullMode::None;
-    desc.depthStencil = &depth;
-    desc.fragment = &fragment;
-    liquids.p_draw = pipelines.add_render(device, desc);
-    // The air over a body: the box of hot air and gas over it, its far faces only (one fragment a
+    // The air over a lava: the box of hot air and gas over it, its far faces only (one fragment a
     // pixel; they are wound so the back-face cull keeps them, from outside and inside alike), no
     // depth test (the fragment clips its ray by the scene's depth copy), the motion kept, laid over
     // the picture premultiplied (the haze's bent pixel opaque, the gas alone over the melt).
+    const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::liquid, "liquid");
     wgpu::BlendState over{};
     over.color = {wgpu::BlendOperation::Add, wgpu::BlendFactor::One,
                   wgpu::BlendFactor::OneMinusSrcAlpha};
     over.alpha = over.color;
+    wgpu::ColorTargetState colours[2] = {};
+    colours[0].format = kHdrFormat;
     colours[0].blend = &over;
+    colours[1].format = kMotionFormat;
     colours[1].writeMask = wgpu::ColorWriteMask::None;
+    wgpu::FragmentState fragment{};
+    fragment.module = module;
+    fragment.entryPoint = "fs_air";
+    fragment.targetCount = 2;
+    fragment.targets = colours;
+    wgpu::DepthStencilState depth{};
+    depth.format = kDepthFormat;
     depth.depthWriteEnabled = false;
     depth.depthCompare = wgpu::CompareFunction::Always;
-    fragment.constantCount = 0;
-    fragment.entryPoint = "fs_air";
+    wgpu::RenderPipelineDescriptor desc{};
     desc.label = "liquid.air";
+    desc.layout = make_pipeline_layout(device, "liquid.air", {frame, liquids.layout});
+    desc.vertex.module = module;
     desc.vertex.entryPoint = "vs_shimmer";
-    desc.vertex.constantCount = 0;
+    desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
     desc.primitive.cullMode = wgpu::CullMode::Back;
+    desc.depthStencil = &depth;
+    desc.fragment = &fragment;
     liquids.p_air = pipelines.add_render(device, desc);
-    colours[0].blend = nullptr;
-    desc.primitive.cullMode = wgpu::CullMode::None;
-    // The view from under a body: one triangle over the screen, the same targets and depth, a
-    // shader of its own (one string literal stays under 64 KB).
-    const wgpu::ShaderModule under = gpu::create_shader(device, wgsl::liquid_under, "liquid.under");
-    fragment.module = under;
-    fragment.entryPoint = "fs_under";
-    desc.label = "liquid.under";
-    desc.vertex.module = under;
-    desc.vertex.entryPoint = "vs_under";
-    liquids.p_under = pipelines.add_render(device, desc);
   }
-  std::vector<uint32_t> idx;
-  idx.reserve(size_t{kLiquidGrid} * kLiquidGrid * 6);
-  const uint32_t n = kLiquidGrid + 1;
-  for (uint32_t y = 0; y < kLiquidGrid; ++y) {
-    for (uint32_t x = 0; x < kLiquidGrid; ++x) {
-      const uint32_t a = y * n + x, b = a + 1, c = a + n, d = c + 1;
-      idx.insert(idx.end(), {a, c, b, b, c, d});
-    }
-  }
-  liquids.indices = make_buffer(device, "liquid.indices", idx.size() * sizeof(uint32_t),
-                                wgpu::BufferUsage::Index);
-  device.queue.WriteBuffer(liquids.indices, 0, idx.data(), idx.size() * sizeof(uint32_t));
+  create_lava(device, pipelines, liquids.lava, frame, liquids.layout);
+  create_slime(device, pipelines, liquids, frame);
+  liquids.indices = make_grid_indices(device, "liquid.indices", kLiquidGrid);
 }
 
 void create_liquid_targets(gpu::Device& device, Liquids& liquids, const FrameTargets& targets) {
@@ -402,6 +397,7 @@ int add_liquid_body(gpu::Device& device, Liquids& liquids, const water::Body& bo
                              wgpu::BufferUsage::Storage);
   const int n = upload_ripples(device, slot, body, look, wind, toward, fetch);
   stage_body(slot, body, look, n);
+  slot.lake = lake_of(device, liquids, look);
   if (liquids.scene_colour_view) {
     slot.group = make_group(
         device, "liquid", liquids.layout,
@@ -416,6 +412,7 @@ void set_liquid_body(gpu::Device& device, Liquids& liquids, int index, const wat
   Liquids::Slot& slot = liquids.bodies[static_cast<size_t>(index)];
   const int n = upload_ripples(device, slot, body, look, wind, toward, fetch);
   stage_body(slot, body, look, n);
+  slot.lake = lake_of(device, liquids, look);
 }
 
 void prepare_liquid(gpu::Device& device, Liquids& liquids, const FrameView& view) {
@@ -423,6 +420,8 @@ void prepare_liquid(gpu::Device& device, Liquids& liquids, const FrameView& view
   const double width = liquids.scene_colour ? liquids.scene_colour.GetWidth() : 1;
   const double height = liquids.scene_colour ? liquids.scene_colour.GetHeight() : 1;
   const CameraMatrices cam = camera_matrices(view, width / height);
+  std::vector<LavaPool> pools;
+  std::vector<Liquids::Slot*> pooled;
   for (Liquids::Slot& slot : liquids.bodies) {
     const LiquidGpuBody& b = slot.staged;
     slot.shown = !slot.hidden && view.eye[1] > b.info[0];
@@ -443,7 +442,33 @@ void prepare_liquid(gpu::Device& device, Liquids& liquids, const FrameView& view
     slot.staged.fume[0] = liquids.fumes ? slot.fume_density : 0.0f;
     slot.staged.fume_light[3] = liquids.fumes ? 1.0f : 0.0f;
     slot.staged.fx[3] = static_cast<float>(liquids.under_reach);
+    if (slot.lake >= 0) {
+      const std::array<double, 2> tile = lava_offset(slot.place, b.flow[0], b.flow[1], view.time_s);
+      put(slot.staged.lava_tile, tile[0], tile[1], 0, 0);
+      slot.blobs = 0;
+      const bool round = liquids.eye_under == static_cast<int>(&slot - liquids.bodies.data());
+      if ((slot.shown && slot.seen) || round) {
+        const bool cover = b.cover_info[2] > 0;
+        pools.push_back({.lake = slot.lake,
+                         .box = {b.box[0], b.box[1], b.box[2], b.box[3]},
+                         .level = b.info[0],
+                         .offset = tile,
+                         .cover = cover ? &b.cover[0][0] : nullptr,
+                         .cover_x = static_cast<int>(b.cover_info[0]),
+                         .cover_z = static_cast<int>(b.cover_info[1])});
+        pooled.push_back(&slot);
+      }
+    }
+  }
+  prepare_slime(device, liquids, view);
+  for (Liquids::Slot& slot : liquids.bodies) {
+    if (slot.lake >= 0) list_others(liquids, slot, view);
     device.queue.WriteBuffer(slot.uniform, 0, &slot.staged, sizeof slot.staged);
+  }
+  prepare_lava(device, liquids.lava, view, pools);
+  for (size_t i = 0; i < pools.size(); ++i) {
+    pooled[i]->first_blob = pools[i].first;
+    pooled[i]->blobs = pools[i].blobs;
   }
 }
 
@@ -494,11 +519,37 @@ void set_liquid_stirs(Liquids& liquids, std::span<const LiquidStir> stirs) {
   }
 }
 
-void break_liquid_crust(Liquids& liquids, int index, double x, double z, double radius, double t) {
+void break_liquid_crust(Liquids& liquids, int index, double x, double z, double radius, double) {
+  touch_lava_body(liquids, index, {.x = x, .z = z, .radius = radius, .hit = true});
+}
+
+void touch_lava_body(Liquids& liquids, int index, water::LavaTouch touch) {
   Liquids::Slot& slot = liquids.bodies[static_cast<size_t>(index)];
-  put(slot.staged.breaks[slot.next_break], x, z, radius, t);
-  slot.next_break = (slot.next_break + 1) % kLiquidBreaks;
-  slot.staged.fx[2] = std::min(slot.staged.fx[2] + 1.0f, static_cast<float>(kLiquidBreaks));
+  if (slot.lake < 0) return;
+  Lava::Lake& lake = liquids.lava.lakes[static_cast<size_t>(slot.lake)];
+  touch.x = water::tile_wrap(touch.x + slot.staged.lava_tile[0]);
+  touch.z = water::tile_wrap(touch.z + slot.staged.lava_tile[1]);
+  (touch.hit ? lake.hits : lake.wades).push_back(touch);
+}
+
+double lava_lamp_level(const Liquids& liquids, int index, double x, double z, double radius) {
+  const Liquids::Slot& slot = liquids.bodies[static_cast<size_t>(index)];
+  if (slot.lake < 0) return 1;
+  return water::lava_level(liquids.lava.lakes[static_cast<size_t>(slot.lake)].lake,
+                           x + slot.staged.lava_tile[0], z + slot.staged.lava_tile[1], radius);
+}
+
+std::vector<water::LavaPlace> lava_places(const Liquids& liquids, int lake) {
+  std::vector<water::LavaPlace> places;
+  for (const Liquids::Slot& slot : liquids.bodies) {
+    if (slot.lake != lake || slot.hidden) continue;
+    const LiquidGpuBody& b = slot.staged;
+    places.push_back({.box = {b.box[0], b.box[1], b.box[2], b.box[3]},
+                      .level = b.info[0],
+                      .floor = slot.floor,
+                      .offset = {b.lava_tile[0], b.lava_tile[1]}});
+  }
+  return places;
 }
 
 void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
@@ -508,10 +559,14 @@ void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, Fr
                      std::any_of(liquids.bodies.begin(), liquids.bodies.end(),
                                  [](const Liquids::Slot& s) { return s.shown && s.seen; });
   if (!drawn) {
+    rec.idle(encoder, "lava.maps");
+    rec.idle(encoder, "liquid.field");
     rec.idle(encoder, "liquid.copy");
     rec.idle(encoder, "liquid");
     return;
   }
+  encode_lava_maps(liquids.lava, pipelines, rec, encoder);
+  encode_slime_field(liquids, pipelines, rec, encoder);
   {
     wgpu::RenderPassColorAttachment colours[2]{};
     colours[0].view = liquids.scene_colour_view;
@@ -547,34 +602,52 @@ void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, Fr
   desc.colorAttachments = colours;
   desc.depthStencilAttachment = &depth;
   wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "liquid");
-  pass.SetPipeline(pipelines.render(liquids.p_draw));
   pass.SetBindGroup(0, frame);
-  pass.SetIndexBuffer(liquids.indices, wgpu::IndexFormat::Uint32);
-  for (const Liquids::Slot& slot : liquids.bodies) {
-    if (!slot.shown || !slot.seen) continue;
+  // Body `i`'s pipeline by its kind, its own group, and what its kind reads: its lake or its field.
+  const auto bind = [&](size_t i, uint32_t lava, uint32_t slime) {
+    const Liquids::Slot& slot = liquids.bodies[i];
+    const bool lake = slot.lake >= 0;
+    pass.SetPipeline(pipelines.render(lake ? lava : slime));
     pass.SetBindGroup(1, slot.group);
-    pass.DrawIndexed(kLiquidGrid * kLiquidGrid * 6);
+    pass.SetBindGroup(
+        2, lake ? lava_group(liquids.lava, slot.lake) : slime_read(liquids, static_cast<int>(i)));
+  };
+  for (size_t i = 0; i < liquids.bodies.size(); ++i) {
+    const Liquids::Slot& slot = liquids.bodies[i];
+    if (!slot.shown || !slot.seen) continue;
+    const bool lava = slot.lake >= 0;
+    const uint32_t side = lava ? kLavaGrid : kLiquidGrid;
+    bind(i, liquids.lava.p_draw, liquids.slime.p_draw);
+    pass.SetIndexBuffer(lava ? liquids.lava.indices : liquids.indices, wgpu::IndexFormat::Uint32);
+    pass.DrawIndexed(side * side * 6);
+    ++rec.current().draws;
+  }
+  // Lava's bubbles and drops, solid over the surfaces.
+  for (size_t i = 0; i < liquids.bodies.size(); ++i) {
+    const Liquids::Slot& slot = liquids.bodies[i];
+    if (!slot.shown || !slot.seen || slot.blobs == 0) continue;
+    bind(i, liquids.lava.p_blob, liquids.lava.p_blob);
+    pass.Draw(kLavaBlobVertices, slot.blobs, 0, slot.first_blob);
     ++rec.current().draws;
   }
   // The air over each body with any (the heat haze over lava, the gas, a stir's plume): the scene
   // across it seen again through the bent rays, the gas over that, in one box. Then the view from
   // under a body, over it all. Both read the copy, never the targets, so they draw on in the
   // surfaces' pass: another pass would only load and store the same three targets again.
-  pass.SetPipeline(pipelines.render(liquids.p_air));
-  for (const Liquids::Slot& slot : liquids.bodies) {
+  for (size_t k = 0; k < liquids.bodies.size(); ++k) {
+    const Liquids::Slot& slot = liquids.bodies[k];
     const LiquidGpuBody& b = slot.staged;
     const bool haze = b.info[1] == 0 && b.fx[1] > 0;
     const bool gas = b.fume[0] > 0 || (b.fume_light[3] > 0 && b.fume[3] > 0);
     if (!slot.shown || !slot.seen || !(haze || gas)) continue;
-    pass.SetBindGroup(1, slot.group);
+    bind(k, liquids.p_air, liquids.slime.p_air);
     for (int i = 0; i < std::max(liquids.air_draws, 1); ++i) {
       pass.Draw(36);
       ++rec.current().draws;
     }
   }
   if (liquids.eye_under >= 0) {
-    pass.SetPipeline(pipelines.render(liquids.p_under));
-    pass.SetBindGroup(1, liquids.bodies[static_cast<size_t>(liquids.eye_under)].group);
+    bind(static_cast<size_t>(liquids.eye_under), liquids.lava.p_under, liquids.slime.p_under);
     pass.Draw(3);
     ++rec.current().draws;
   }
