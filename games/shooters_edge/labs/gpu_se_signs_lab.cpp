@@ -54,7 +54,7 @@ namespace lm = ge::core::libm;
 
 constexpr double kRad = 3.14159265358979 / 180;
 constexpr double kNow = 100;
-constexpr const char* kWho[] = {"calls out", "types", "not heard from", "cannot be hurt",
+constexpr const char* kWho[] = {"calls out", "types", "went quiet", "cannot be hurt",
                                 "waits for help"};
 
 cl::SignedPlayer player(int entity) {
@@ -79,9 +79,8 @@ std::vector<cl::SignedPlayer> five(bool ally) {
   return out;
 }
 
-const cl::CarrierMark kFixtureFlags[] = {
-    {.effect = 1, .picture = int(cl::SignArt::red_flag)},
-    {.effect = 2, .picture = int(cl::SignArt::blue_flag)}};
+const cl::CarrierMark kFixtureFlags[] = {{.effect = 1, .picture = int(cl::SignArt::red_flag)},
+                                         {.effect = 2, .picture = int(cl::SignArt::blue_flag)}};
 
 // The rules on players made up here, and the pictures as painted.
 void made(gl::Lab& lab) {
@@ -112,8 +111,8 @@ void made(gl::Lab& lab) {
   carriers[0].facts.typing = true;
   told("carrier-types", carriers, 0, both);
   std::vector<gl::Picture> pictures;
-  std::vector<std::string> labels = {"call", "typing", "quiet", "guarded", "waiting", "red flag",
-                                     "blue flag"};
+  std::vector<std::string> labels = {"call",    "typing",   "quiet",    "guarded",
+                                     "waiting", "red flag", "blue flag"};
   for (const ge::render::SpriteFrame& f : cl::sign_frames()) {
     gl::Picture p{int(f.width) * 3, int(f.height) * 3, {}};
     p.rgba.resize(size_t(p.width) * size_t(p.height) * 4);
@@ -128,11 +127,12 @@ void made(gl::Lab& lab) {
       }
     pictures.push_back(std::move(p));
   }
-  lab.shot({"pictures", "THE PICTURES OVER PLAYERS' HEADS",
+  lab.shot({"pictures",
+            "THE PICTURES OVER PLAYERS' HEADS",
             "Each picture as it is painted, three times its size, on a grey ground.",
             "seven pictures, each told apart at a glance, dark edges round them",
             {}},
-           es::sheet_of(pictures, labels, 4), gl::Det::exact);
+           es::sheet_of(pictures, labels, 4), gl::Det::deterministic);
 }
 
 struct Stage {
@@ -217,9 +217,9 @@ void real(gl::Lab& lab, const std::string& folder) {
                                           q2 ? "players/male/tris.md2" : "progs/player.mdl"};
   shooters_edge::look::Picture look;
   look.classic = lab.arg("look") != "modern";
-  cl::WorldDrawPtr world = cl::create_world_draw(
-      *device, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, look, {}, error,
-      cl::ModelLoad{names, {}, {}}, game->adapter());
+  cl::WorldDrawPtr world =
+      cl::create_world_draw(*device, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, look, {},
+                            error, cl::ModelLoad{names, {}, {}}, game->adapter());
   if (!world) {
     lab.fail("se-signs: " + error, "Read the gpu: lines above. Skill: render.");
     return;
@@ -239,7 +239,7 @@ void real(gl::Lab& lab, const std::string& folder) {
     p.top = p.bottom = entity % 2 == 0 ? 13 : 4;
     return p;
   };
-  const auto from = [&](double ahead, double side, double up, double (&eye)[3]) {
+  const auto from = [&](double ahead, double side, double up, double(&eye)[3]) {
     eye[0] = at[0] + fwd[0] * ahead + right[0] * side;
     eye[1] = at[1] + fwd[1] * ahead + right[1] * side;
     eye[2] = at[2] + up;
@@ -251,7 +251,8 @@ void real(gl::Lab& lab, const std::string& folder) {
 
   // THE ROW, to a team mate, to an enemy and with the settings off.
   cl::FxFrame fx;
-  for (int i = 0; i < 5; i++) fx.models.push_back(figure(i + 1, (i - 2) * 44, at[3], false));
+  // Facing the eye, so his left is its right: the first stands at its left.
+  for (int i = 0; i < 5; i++) fx.models.push_back(figure(i + 1, (2 - i) * 44, at[3], false));
   from(150, 0, 26, eye);
   std::vector<gl::Picture> sheet;
   std::vector<std::string> labels;
@@ -263,7 +264,7 @@ void real(gl::Lab& lab, const std::string& folder) {
     sheet.push_back(draw(s, fx, eye, mid, 55));
     labels.emplace_back(label);
   }
-  std::string row = "Left to right each player";
+  std::string row = "From left to right a player who";
   for (const char* who : kWho) row += std::string(who == kWho[0] ? " " : ", ") + who;
   lab.shot({"signs", "WHO WEARS WHICH SIGN", row + ".",
             "a sign over each head for a team mate, none over the last for an enemy, none at all "
@@ -319,7 +320,8 @@ const gl::LabSpec kSpec{
     "shooter",
     "Does each player wear the sign he should, seen by whom it should, and does a carrier stand "
     "out from every side?",
-    {{"game", "", "a game folder of packs (<base>/<folder>): its map and figures, private pictures"},
+    {{"game", "",
+      "a game folder of packs (<base>/<folder>): its map and figures, private pictures"},
      {"rules", "q1", "whose folder it is: q1 or q2"},
      {"map", "", "the map with --game (default e1m1, Quake II's demo1)"},
      {"at", "", "x,y,z,yaw: where they stand (default: before the first deathmatch spawn)"},

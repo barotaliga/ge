@@ -12,7 +12,6 @@
 #include <string_view>
 
 #include "shooter/body_boxes.hpp"
-#include "shooters_edge/app/classic_models.hpp"
 #include "shooters_edge/client/chat_ignore.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -23,12 +22,19 @@ namespace {
 
 constexpr std::string_view kEyes = "progs/eyes.mdl";  // Quake's figure of an unseen player
 constexpr int kChatLevel = 3;
-// A Quake II player's crouching frames: standing, walking, shooting and hurt (q2/defs/q2_poses.hpp's
-// kCrouchStand to kCrouchPain). His box is not sent, so they tell how high his head is.
+// A Quake II player's crouching frames: standing, walking, shooting and hurt
+// (q2/defs/q2_poses.hpp's kCrouchStand to kCrouchPain). His box is not sent, so they tell how high
+// his head is.
 constexpr int kFirstCrouch = 135, kLastCrouch = 172;
 
 bool eyes_alone(std::span<const std::string> models, int index) {
   return index > 0 && size_t(index) < models.size() && models[size_t(index)] == kEyes;
+}
+
+// A team mate: the same side in a team game (app/classic_models.hpp's `side_of` says the same for
+// the skins, behind the GPU).
+bool team_mate(bool teamplay, std::string_view mine, std::string_view theirs) {
+  return teamplay && !mine.empty() && mine == theirs;
 }
 
 }  // namespace
@@ -50,7 +56,7 @@ void demo_signs(const DemoState& s, std::vector<SignedPlayer>& out) {
     p.entity = int(k) + 1;
     p.effects = e.effects;
     p.dead = e.dead;
-    p.ally = models::side_of(teamplay, mine, s.teams[k]) == models::Side::own;
+    p.ally = team_mate(teamplay, mine, s.teams[k]);
     p.unseen = eyes_alone(s.models, e.model);
     p.facts.called_s = s.called_s[k];
     p.facts.typing = s.typing[k];
@@ -69,8 +75,9 @@ void listen_signs(const Listen& l, std::vector<SignedPlayer>& out) {
   const bool teamplay = tp != nullptr && tp->on();
   const int me = player_state(l).entity;
   const auto info = [&s](int entity, std::string_view key) {
-    return entity >= 1 && size_t(entity) <= s.clients.size()
-               ? std::string(server::info_value(s.clients[size_t(entity - 1)].userinfo, key))
+    return entity >= 1 && size_t(entity) <= std::size(s.clients)
+               ? std::string(
+                     server::info_value(s.clients[size_t(entity - 1)].userinfo, std::string(key)))
                : std::string();
   };
   const std::string mine = info(me, "team");
@@ -85,7 +92,7 @@ void listen_signs(const Listen& l, std::vector<SignedPlayer>& out) {
                     : int(field_named(l, e, "effects"));
     if (ed.maxs.z > ed.mins.z) p.top = ed.maxs.z;
     p.dead = field_named(l, e, "health") <= 0;
-    p.ally = models::side_of(teamplay, mine, info(e, "team")) == models::Side::own;
+    p.ally = team_mate(teamplay, mine, info(e, "team"));
     p.unseen = eyes_alone(s.models, ed.modelindex);
     const std::string chat = info(e, "chat");
     p.facts.typing = !chat.empty() && chat != "0";

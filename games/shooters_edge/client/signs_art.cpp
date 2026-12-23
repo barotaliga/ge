@@ -10,6 +10,7 @@
 #include <span>
 #include <vector>
 
+#include "render/sprites.hpp"
 #include "shooters_edge/client/signs.hpp"
 #include "ui/draw.hpp"
 #include "ui/image.hpp"
@@ -82,17 +83,24 @@ void guarded(ui::DrawList& d) {
   d.polygon(shield(5), ui::solid(ui::hex(0x2f7fd0)));
 }
 
+// White on green, first aid's own colours: a red cross on white is a protected emblem.
 void waiting(ui::DrawList& d) {
   disc(d, 32, 32, 29, kInk);
-  disc(d, 32, 32, 26, kPaper);
-  d.rect({26, 13, 12, 38}, ui::hex(0xc9241c), 1);
-  d.rect({13, 26, 38, 12}, ui::hex(0xc9241c), 1);
+  disc(d, 32, 32, 26, ui::hex(0x1f9a4c));
+  d.rect({26, 14, 12, 36}, kPaper, 1);
+  d.rect({14, 26, 36, 12}, kPaper, 1);
 }
 
 void flag(ui::DrawList& d, ui::Color cloth, ui::Color fold) {
-  const ui::Vec2 sheet[] = {{16, 9}, {30, 12}, {44, 8}, {58, 12}, {58, 36}, {44, 32}, {30, 36},
-                            {16, 33}};
-  edged(d, sheet, cloth);
+  const ui::Vec2 sheet[] = {{16, 9},  {30, 12}, {44, 8},  {58, 12},
+                            {58, 36}, {44, 32}, {30, 36}, {16, 33}};
+  d.polyline(sheet, 6, kInk, true);
+  // The cloth in its three folds, each convex (as `polygon` asks), the lit ones a little under the
+  // dark one so that no seam shows.
+  const ui::Vec2 left[] = {{16, 9}, {31, 12}, {31, 36}, {16, 33}};
+  const ui::Vec2 right[] = {{43, 8}, {58, 12}, {58, 36}, {43, 32}};
+  d.polygon(left, ui::solid(cloth));
+  d.polygon(right, ui::solid(cloth));
   const ui::Vec2 dark[] = {{30, 12}, {44, 8}, {44, 32}, {30, 36}};
   d.polygon(dark, ui::solid(fold));
   edged_box(d, {10, 6, 5, 53}, ui::hex(0xd8c79a), 2);
@@ -107,14 +115,29 @@ std::vector<ge::render::SpriteFrame> sign_frames() {
     ui::DrawList d;
     d.begin(int(kSignPx), int(kSignPx));
     switch (k) {
-      case size_t(sh::SignPicture::call): call(d); break;
-      case size_t(sh::SignPicture::typing): typing(d); break;
-      case size_t(sh::SignPicture::quiet): quiet(d); break;
-      case size_t(sh::SignPicture::guarded): guarded(d); break;
-      case size_t(sh::SignPicture::waiting): waiting(d); break;
-      case size_t(SignArt::red_flag): flag(d, ui::hex(0xe23a2a), ui::hex(0xb32318)); break;
-      case size_t(SignArt::blue_flag): flag(d, ui::hex(0x3a78f0), ui::hex(0x2453bd)); break;
-      default: break;
+      case size_t(sh::SignPicture::call):
+        call(d);
+        break;
+      case size_t(sh::SignPicture::typing):
+        typing(d);
+        break;
+      case size_t(sh::SignPicture::quiet):
+        quiet(d);
+        break;
+      case size_t(sh::SignPicture::guarded):
+        guarded(d);
+        break;
+      case size_t(sh::SignPicture::waiting):
+        waiting(d);
+        break;
+      case size_t(SignArt::red_flag):
+        flag(d, ui::hex(0xe23a2a), ui::hex(0xb32318));
+        break;
+      case size_t(SignArt::blue_flag):
+        flag(d, ui::hex(0x3a78f0), ui::hex(0x2453bd));
+        break;
+      default:
+        break;
     }
     ui::Image img = ui::make_image(int(kSignPx), int(kSignPx), {0, 0, 0, 0});
     ui::render(d, img);

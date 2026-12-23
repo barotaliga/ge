@@ -249,9 +249,9 @@ bool offers_vweps(const DemoState& s) {
   return false;
 }
 
-// When a player's machine was last heard from, by the age his moves are sent with. The byte stops at
-// 255 ms: from there his silence is counted from the first frame that said so, and one who was out
-// of sight comes back as silent as the byte says, no more.
+// When a player's machine was last heard from, by the age his moves are sent with. The byte stops
+// at 255 ms: from there his silence is counted from the first frame that said so, and one who was
+// out of sight comes back as silent as the byte says, no more.
 constexpr int kAgeFull = 255;
 constexpr double kSentGap = 0.25;  // s without his state: he was out of sight
 
@@ -273,8 +273,8 @@ void player_info(Demo& d, DemoMsg& m) {
   p.origin = {x, y, z};
   p.frame = m.u8();
   const int age_ms = (flags & 0x1) != 0 ? m.u8() : 0;  // since his last move (255: that or more)
-  int impulse = 0;                 // the visible weapon, when the server offers them
-  if ((flags & 0x2) != 0) {        // a delta usercmd from the null command
+  int impulse = 0;           // the visible weapon, when the server offers them
+  if ((flags & 0x2) != 0) {  // a delta usercmd from the null command
     const int bits = m.u8();
     // Protocol 26 and older: the yaw always there, the moves a byte each (times 8), the msec only
     // under bit 0x80; 27 and 28: the yaw under 0x80, the moves shorts, the msec always.

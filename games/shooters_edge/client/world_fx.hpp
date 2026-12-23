@@ -571,9 +571,9 @@ struct FxFrame {
   // whole of it in `blend`, and where the damage flash came apart (`damage`'s share above 0) the
   // rest in `apart`, for a window that draws the flash as a frame round the view.
   double apart[4] = {0, 0, 0, 0}, damage[4] = {0, 0, 0, 0};
-  std::vector<Placed> models;  // the entities with a model (world_models.hpp)
+  std::vector<Placed> models;   // the entities with a model (world_models.hpp)
   std::vector<SignDraw> signs;  // the pictures over players' heads (signs.hpp)
-  int own_entity = 1;          // the player whose eyes these are (FxScene::own), 0 none
+  int own_entity = 1;           // the player whose eyes these are (FxScene::own), 0 none
   // The blood on each wounded body's skin this frame (r_blood), by entity: its wounds' soaked
   // patches and the runs down from them (render/morph.hpp's MorphBlood).
   std::vector<std::pair<int, ge::render::MorphBlood>> bloodied;

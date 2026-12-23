@@ -22,8 +22,8 @@
 #include "console/lex.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/signs.hpp"
+#include "shooters_edge/client/view.hpp"
 #if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #endif

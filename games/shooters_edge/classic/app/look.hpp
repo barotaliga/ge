@@ -239,8 +239,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // on in it, off in Quake, which never drew them (each game's default its own: the
   // window's cvar layers). Either look.
   bool power_shells = false, item_pulse = false;
-  // r_player_signs: a sign over a player who calls out, types or was not heard from; r_carrier_mark:
-  // a picture over whoever carries a flag (games/shooters_edge/client/signs.hpp). Either look.
+  // r_player_signs: a sign over a player who calls out, types or was not heard from;
+  // r_carrier_mark: a picture over whoever carries a flag (games/shooters_edge/client/signs.hpp).
+  // Either look.
   bool player_signs = false, carrier_mark = false;
   // r_muzzleflash: the light a gun throws on the walls as it fires: 1 every gun's (the default),
   // 2 the others' alone (the own gun's flash still shows in the hand, unlit), 0 none. Either look.

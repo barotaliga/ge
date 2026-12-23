@@ -14,7 +14,8 @@
 //   the box he is in now, so it comes down with him as he crouches; `below` is the height of
 //   whatever already hangs there (a carried objective's mark), which it clears too.
 //
-// How the pictures look and how they are drawn is the game's (games/shooters_edge/client/signs.hpp).
+// How the pictures look and how they are drawn is the game's
+// (games/shooters_edge/client/signs.hpp).
 //
 // ge:summary Signs over players' heads: calling, typing, quiet, unhurtable, waiting; who sees each
 // ge:keywords signs player-signs overhead sign_over sign_marks sign_lift call-out typing balloon
@@ -30,9 +31,9 @@
 namespace ge::shooter {
 
 // The shared bits; a game's own marks may use any others.
-inline constexpr uint32_t kSignCall = 1u << 0;     // he called something out just now
-inline constexpr uint32_t kSignTyping = 1u << 1;   // a chat line, a menu or the console has his keys
-inline constexpr uint32_t kSignQuiet = 1u << 2;    // his machine was not heard from
+inline constexpr uint32_t kSignCall = 1u << 0;    // he called something out just now
+inline constexpr uint32_t kSignTyping = 1u << 1;  // a chat line, a menu or the console has his keys
+inline constexpr uint32_t kSignQuiet = 1u << 2;   // his machine was not heard from
 inline constexpr uint32_t kSignGuarded = 1u << 3;  // he cannot be hurt yet
 inline constexpr uint32_t kSignWaiting = 1u << 4;  // he waits for someone's help
 

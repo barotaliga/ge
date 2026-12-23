@@ -5,9 +5,9 @@
 // ge:keywords q3 q3-things figure item missile shell barrel wounds r_gore gore-pieces caps
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_q3_things_test.cpp
-#include "shooters_edge/q3/client/q3_things_internal.hpp"
 #include "shooter/body_boxes.hpp"
 #include "shooter/signs.hpp"
+#include "shooters_edge/q3/client/q3_things_internal.hpp"
 
 #include <bit>
 #include <cmath>
@@ -283,10 +283,14 @@ void Q3Things::add_carried_flags(const ThingsFrame& f, const Q3SceneFigure& fig)
 void Q3Things::add_mark(const ThingsFrame& f, const Q3SceneFigure& fig) {
   namespace sh = ge::shooter;
   static constexpr sh::SignRule kRules[kMarkCount] = {
-      {gc::kQ3EfConnection, 0},    {gc::kQ3EfTalk, 1},
-      {gc::kQ3EfAwardImpressive, 2}, {gc::kQ3EfAwardExcellent, 3},
-      {gc::kQ3EfAwardGauntlet, 4}, {gc::kQ3EfAwardDefend, 5},
-      {gc::kQ3EfAwardAssist, 6},   {gc::kQ3EfAwardCapture, 7},
+      {gc::kQ3EfConnection, 0},
+      {gc::kQ3EfTalk, 1},
+      {gc::kQ3EfAwardImpressive, 2},
+      {gc::kQ3EfAwardExcellent, 3},
+      {gc::kQ3EfAwardGauntlet, 4},
+      {gc::kQ3EfAwardDefend, 5},
+      {gc::kQ3EfAwardAssist, 6},
+      {gc::kQ3EfAwardCapture, 7},
       {0, int(kMarkCount) - 1, sh::SignSeen::side, true}};  // a team mate's own
   const auto hang = [&](int32_t material, float lift, float radius) {
     if (material < 0 || !fits(shot_size_.times(2))) return;
