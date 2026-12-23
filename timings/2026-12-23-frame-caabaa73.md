@@ -129,6 +129,32 @@ Six builds in turn, the order swapped each round: one warm-up and six timed roun
 | gpu.pass.sky.shafts | 0.202 | 0.202 | 0.200 | 0.069 | 0.070 | 0.070 |
 | cpu.world.extras | 0.005 | 0.005 | 0.004 | 0.004 | 0.479 | 0.503 |
 
+## Quake demo1 and Quake II demo2 at r_quality 5, commit by commit
+
+Six builds in turn as above, medians of six timed rounds.
+
+| demo | row | 37f76c98b | 978959242 | 05ea327cd | 49150df18 | 59e8847cf | caabaa733 |
+|---|---|---|---|---|---|---|---|
+| Quake demo1 | fps | 297.1 | 299.0 | 297.3 | 305.4 | 292.8 | 285.0 |
+| Quake demo1 | slowest 1% fps | 174.8 | 173.3 | 170.4 | 176.8 | 170.3 | 167.8 |
+| Quake demo1 | GPU span p50 (ms) | 2.718 | 2.728 | 2.737 | 2.605 | 2.751 | 2.863 |
+| Quake demo1 | gpu.pass.bsp (ms) | 1.417 | 1.421 | 1.411 | 1.411 | 1.519 | 1.578 |
+| Quake II demo2 | fps | 266.4 | 270.6 | 265.0 | 277.2 | 268.1 | 261.0 |
+| Quake II demo2 | slowest 1% fps | 165.5 | 170.6 | 165.8 | 166.8 | 157.8 | 153.4 |
+| Quake II demo2 | GPU span p50 (ms) | 3.230 | 3.237 | 3.286 | 3.057 | 3.182 | 3.290 |
+| Quake II demo2 | gpu.pass.bsp (ms) | 1.412 | 1.410 | 1.470 | 1.476 | 1.558 | 1.627 |
+
+The step after 59e8847cf, split in a second round of the same kind (44810342c is PR 3342, 9b27c1b44 its parent):
+
+| demo | row | 59e8847cf | 9b27c1b44 | 44810342c | caabaa733 |
+|---|---|---|---|---|---|
+| Quake demo1 | fps | 293.4 | 293.4 | 285.6 | 285.5 |
+| Quake demo1 | gpu.pass.bsp (ms) | 1.515 | 1.514 | 1.579 | 1.579 |
+| Quake II demo2 | fps | 268.5 | 269.5 | 261.2 | 261.9 |
+| Quake II demo2 | gpu.pass.bsp (ms) | 1.557 | 1.551 | 1.626 | 1.624 |
+| Quake III four | fps | 244.3 | 244.4 | 241.6 | 242.2 |
+| Quake III four | gpu.pass.bsp (ms) | 1.702 | 1.701 | 1.737 | 1.732 |
+
 ## Full tables
 
 The second timed run of a round of caabaa73 alone, less than an hour before the ones above.
