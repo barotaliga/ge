@@ -194,8 +194,10 @@ void throw_gun(Frame& f, const RtcwBoltSource& s, std::span<const RtcwBoltTarget
   if (flicker == 1) return;
   const V3 to = along(s.at, ahead, kLit);
   const float part = f.sweep(s.at, to).part;
-  RtcwTrailLight& light = f.bolts.lights.emplace_back(RtcwTrailLight{
-      .colour = {0.2f, 0.6f, 1}, .reach = 256 + 600 * part, .again = int32_t{flicker == 0}});
+  RtcwTrailLight& light =
+      f.bolts.lights.emplace_back(RtcwTrailLight{.colour = {0.2f, 0.6f, 1},
+                                                 .reach = 256 + 600 * part,
+                                                 .times = uint8_t(flicker == 0 ? 2 : 1)});
   std::ranges::copy(along(s.at, ahead, kLit * part), std::begin(light.at));
 }
 
@@ -213,7 +215,7 @@ void shine_loper(Frame& f, const RtcwBoltSource& s) {
   RtcwTrailLight& light =
       f.bolts.lights.emplace_back(RtcwTrailLight{.colour = {pale, 0.3f + 0.7f * pale, 1},
                                                  .reach = kLoperIdles.reach * (2.75f + swing / 4),
-                                                 .again = 1});
+                                                 .times = 2});
   std::ranges::copy(s.at, std::begin(light.at));
 }
 
@@ -251,7 +253,7 @@ RtcwTrailLight charge_light(const RtcwBoltSource& s, float left, int32_t now_ms)
   const float pale = 0.2f + 0.3f * std::fabs(static_cast<float>(core::libm::sin(now_ms)));
   RtcwTrailLight light{.colour = {pale * left, (0.2f + 0.8f * pale) * left, left},
                        .reach = std::lerp(kCharge.nearest, kCharge.farthest, wide),
-                       .again = 1};
+                       .times = 2};
   std::ranges::copy(s.body, std::begin(light.at));
   return light;
 }

@@ -148,6 +148,9 @@ struct Profile {          // NOLINT(clang-analyzer-optin.performance.Padding): f
   // The grid the GL look ripples a liquid by, map units (brush/app/warp_grid.hpp; Quake's 128,
   // Quake II's 64 with each piece fanned from its middle; 0 none).
   double gl_warp_grid = 0;
+  // Whether its 3D-card renderer stretched a texture to powers of two up, texels copied as painted
+  // (brush/app/draw_data.hpp's TextureSource::box_stretch).
+  bool gl_stretch = false;
   bool gl_warp_centre = false;
   double gl_warp_reach = 8;  // the ripple's most, texels (Quake II's 4)
   // Whether its maps mark a liquid's faces see-through one by one (Quake II's third and two
@@ -270,6 +273,7 @@ inline constexpr Profile kProfiles[] = {
         .gl_light_gain = 264.0 / 255.0,
         .gl_light_cap = 1,
         .gl_warp_grid = 128,
+        .gl_stretch = true,
     },
     {
         // Quake II: its maps keep their textures in wall texture files (`textures/*.wal`,

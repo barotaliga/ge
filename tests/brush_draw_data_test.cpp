@@ -852,6 +852,75 @@ TEST(the_3d_card_mips_sit_under_the_textures_gamma_first_then_a_mean_of_four) {
       }
 }
 
+TEST(a_texture_of_an_odd_size_is_stretched_to_powers_of_two_in_the_3d_cards_copy_alone) {
+  const ba::Pack pack = fixture_pack();
+  const std::vector<uint8_t> palette = grey_palette();
+  // Texture 0 taken as 48 x 40 texels of its own: held 64 x 64.
+  std::vector<ge::brush::MapPicture> pics = ge::brush::read_map_pictures(pack.bytes);
+  CHECK(!pics.empty() && pics[0].width == 64 && pics[0].height == 64);
+  pics[0].width = 48, pics[0].height = 40;
+  ba::TextureSource source;
+  source.pictures = &pics;
+  source.box_gamma = 1;
+  ba::Scene plain, s;
+  std::string error;
+  CHECK_MSG(ba::load_scene(pack, "maps/hall.bsp", palette, &plain, &error, source), error);
+  source.box_stretch = true;
+  CHECK_MSG(ba::load_scene(pack, "maps/hall.bsp", palette, &s, &error, source), error);
+  CHECK(!plain.box_stretched && s.box_stretched && s.box_row > 0);
+  CHECK(plain.textures.mips == 4 && s.textures.mips == 6);
+  const auto& l0 = s.textures.levels[0];
+  const auto& l1 = s.textures.levels[1];
+  const size_t w = s.textures.width;
+  bool seen = false;
+  for (const ba::DrawVertex& v : s.vertices) {
+    if (v.rect[2] != 48) continue;  // the face's own rectangle keeps the painted size
+    CHECK(v.rect[3] == 40);
+    seen = true;
+    const auto x0 = size_t(v.rect[0]), y0 = size_t(v.rect[1]);
+    for (size_t y = 0; y < 64; ++y)
+      for (size_t x = 0; x < 64; ++x) {
+        // 48 across 64: from the texel's middle; 40 down 64: from its top.
+        const size_t fx = (2 * x + 1) * 48 / 128, fy = y * 40 / 64;
+        const double c = l0[((y0 + fy) * w + x0 + fx) * 4];
+        CHECK(l0[((y0 + s.box_row + y) * w + x0 + x) * 4] ==
+              uint8_t(std::floor((c + 1) / 256.0 * 255.0 + 0.5)));  // through the gamma, 1 here
+      }
+    // Its mips come from the stretched texels: the last of level 1 too.
+    const size_t px = x0 + 62, py = y0 + s.box_row + 62;
+    const int sum = l0[(py * w + px) * 4] + l0[(py * w + px + 1) * 4] +
+                    l0[((py + 1) * w + px) * 4] + l0[((py + 1) * w + px + 1) * 4];
+    CHECK(l1[(py / 2 * (w / 2) + px / 2) * 4] == sum / 4);
+    break;
+  }
+  CHECK(seen);
+}
+
+TEST(a_29_map_s_sky_is_cut_on_the_grid_and_a_38_map_s_is_left) {
+  for (const ge::brush::Family family : {ge::brush::Family::v29, ge::brush::Family::v38}) {
+    std::vector<uint8_t> map;
+    std::string error;
+    CHECK_MSG(ge::brush::write_bsp(ge::brush::yard_fixture(), family, &map, &error), error);
+    ba::Pack pack;
+    pack.bytes = map;
+    pack.files.push_back({"maps/yard.bsp", 0, uint32_t(map.size())});
+    ba::Scene plain, cut;
+    CHECK_MSG(ba::load_scene(pack, "maps/yard.bsp", grey_palette(), &plain, &error), error);
+    ba::TextureSource source;
+    source.warp_grid = 128;
+    CHECK_MSG(ba::load_scene(pack, "maps/yard.bsp", grey_palette(), &cut, &error, source), error);
+    size_t skies = 0;
+    for (size_t si = 0; si < cut.face_runs.size(); ++si) {
+      const bool sky = cut.map.surfaces[si].kind == ge::brush::SurfaceKind::sky;
+      const uint32_t was = plain.face_runs[si][1], now = cut.face_runs[si][1];
+      skies += sky ? 1 : 0;
+      // the yard's sky is 640 units wide at the least: more pieces than its two triangles
+      CHECK(sky && family == ge::brush::Family::v29 ? now > was : now == was);
+    }
+    CHECK(skies > 0);
+  }
+}
+
 TEST(a_liquid_s_face_is_cut_on_the_ripple_grid_and_every_other_face_is_left) {
   ge::brush::Fixture f = ge::brush::sample_fixture();
   f.rooms[1].floor = "*water1";

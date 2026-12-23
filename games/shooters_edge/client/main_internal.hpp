@@ -110,6 +110,7 @@
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/place_seen.hpp"
 #include "shooters_edge/client/present.hpp"
+#include "shooters_edge/client/reload_watch.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/remix_live.hpp"
 #include "shooters_edge/client/remix_pictures.hpp"
@@ -380,6 +381,7 @@ struct MainLate {
   // Who has the mouse (input/mouse_capture.hpp): the look, whenever the window has the focus and
   // nothing in `m_release` asks for the pointer. Taken below on the first frame.
   ge::input::MouseCapture mouse;
+  ReloadWatch reload_watch;         // the settings the drawn world was read with (reload_watch.hpp)
   bool paused_before_menu = false;  // a played demo's pause when the menu opened over it
   bool vsync = true;  // false while a timedemo runs unlocked; the player's vid_vsync otherwise
   DemoFolder bench_folder;      // the demo's game folder (timedemo.hpp's demo_folder)

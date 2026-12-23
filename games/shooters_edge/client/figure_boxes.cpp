@@ -1,0 +1,107 @@
+// The frame's figures boxed for the liquids (world_models.hpp's figure_boxes and own_figure). A
+// figure that stands as it stood a frame ago (an item, a barrel, a corpse: most of what lies by a
+// pool) keeps its box; only what moved is posed and measured again.
+//
+// ge:summary The frame's figures by a liquid boxed, those at rest kept from the frame before
+// ge:keywords figure_boxes own_figure figure-memo figure-box liquid resting kept
+// ge:skill render shooter water
+#include <algorithm>
+#include <vector>
+
+#include "shooters_edge/client/acid_things.hpp"
+#include "shooters_edge/client/ragdoll_gore.hpp"
+#include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/client/world_models_internal.hpp"
+
+namespace shooters_edge::client {
+
+using namespace detail::world_models;
+
+void figure_boxes(WorldModels& m, std::span<const Placed> placed, const Placed* self, double time_s,
+                  bool (*near)(const void* ctx, const double at[3]), const void* ctx,
+                  std::vector<FigureBox>& out) {
+  out.clear();
+  FigureMemo& memo = m.figure_memo;
+  memo.was.swap(memo.now);
+  memo.now.clear();
+  memo.next = 0;
+  thread_local std::vector<float> body, world;
+  const auto box = [&](const Placed& p) {
+    if (p.modelindex <= 0 || size_t(p.modelindex) >= m.kinds.size()) return;
+    if (p.warp.shown <= 0 || p.alpha <= 0) return;  // not in the world this frame
+    if (p.cut) return;  // the own body seen from his eyes: the whole self is boxed
+    double w[3];
+    to_world(p.origin, w);
+    if (!near(ctx, w)) return;
+    Worn worn_skin;
+    const ModelKind& k = drawn_kind(m, p, &worn_skin);
+    const bool crate = k.is == ModelKind::Is::brush;
+    if ((k.is != ModelKind::Is::alias && !crate) || k.effect.starts_with("fire")) return;
+    BodyPose pose;
+    if (crate) {  // a brush model of its own file: its one frame
+      if (k.first >= m.shapes.size() || m.shapes[k.first].positions.empty()) return;
+      pose.shape = &m.shapes[k.first];
+      pose.a = pose.b = pose.shape->positions[0].data();
+    } else if (!body_pose(m, p, k, time_s, pose)) {
+      return;
+    }
+    if (pose.shape->indices.empty()) return;
+    FigureMemo::Stand stand{.entity = p.entity,
+                            .kind = &k,
+                            .a = pose.a,
+                            .b = pose.b,
+                            .f = pose.f,
+                            .at = {p.origin.x, p.origin.y, p.origin.z},
+                            .angles = {p.angles.x, p.angles.y, p.angles.z}};
+    if (pose.limp == nullptr) {
+      if (const FigureBox* kept = memo.find(stand)) {
+        memo.now.push_back({stand, *kept});
+        out.push_back(memo.now.back().box);
+        return;
+      }
+    }
+    pose_points(m, p, pose, body);
+    world.clear();
+    placed_in_world(m, p, !crate, body, world);
+    FigureBox b{.entity = p.entity, .player = k.player, .crate = crate};
+    b.matter = matter_of_model(k.path);
+    if (k.player) b.matter = ge::water::Matter::flesh;  // whatever his figure's file is called
+    if (p.entity >= kCarriedEntity) b.matter.reset();   // in a hand: the hand's own is the body
+    measure_figure(world, b, pose.shape->indices);
+    out.push_back(b);
+    if (pose.limp == nullptr) memo.now.push_back({stand, b});
+  };
+  for (const Placed& p : placed) box(p);
+  if (self != nullptr) {
+    box(*self);
+    // The first-person player is a person whatever figure he is drawn as.
+    if (!out.empty() && out.back().entity == self->entity) out.back().player = true;
+  }
+  gore_figures(m.ragdolls, near, ctx, out);
+}
+
+void own_figure(const Placed* self, int own, const gr::FrameView& view, bool from_above,
+                bool (*near)(const void* ctx, const double at[3]), const void* ctx,
+                std::vector<FigureBox>& out) {
+  // The eye's player as the classic box stands round his eye: his feet 46 units under it, his
+  // head 10 over, 32 across.
+  constexpr double kFeetUnits = 46, kHeadUnits = 10, kHalfUnits = 16;
+  constexpr int kOwnEntity = -1000;  // no entity's number
+  if (from_above) return;
+  if (self != nullptr) own = self->entity;
+  if (own > 0 &&
+      std::any_of(out.begin(), out.end(), [&](const FigureBox& b) { return b.entity == own; }))
+    return;
+  if (!near(ctx, view.eye)) return;
+  const double u = ge::brush::kUnitM;
+  FigureBox b{.entity = own > 0 ? own : kOwnEntity, .player = true};
+  b.lo[0] = float(view.eye[0] - kHalfUnits * u);
+  b.hi[0] = float(view.eye[0] + kHalfUnits * u);
+  b.lo[1] = float(view.eye[1] - kFeetUnits * u);
+  b.hi[1] = float(view.eye[1] + kHeadUnits * u);
+  b.lo[2] = float(view.eye[2] - kHalfUnits * u);
+  b.hi[2] = float(view.eye[2] + kHalfUnits * u);
+  out.push_back(b);
+}
+
+}  // namespace shooters_edge::client
