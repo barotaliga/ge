@@ -373,6 +373,24 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
   if (shelled_ms_.size() > 256) shelled_ms_.clear();
 }
 
+void Q3EffectMeshes::keep_drip(const Vec3f& at, int32_t born_ms, int32_t life_ms) {
+  Kept blood;
+  blood.shown.kind = Q3EffectKind::blood;
+  blood.shown.at = at;
+  blood.born_ms = born_ms;
+  blood.life_ms = life_ms;
+  blood.drip = true;
+  if (modern_ && world_ != nullptr) {
+    // As far down as a drip sinks and its picture grows.
+    const float reach = kDripSinks + q3_drip_look(1).radius;
+    const float from[3] = {at.x, at.y, at.z}, to[3] = {at.x, at.y, at.z - reach};
+    const float point[3] = {0, 0, 0};
+    const ge::brush::Trace down = world_->trace(from, to, point, point, gc::kQ3Solid);
+    if (!down.start_solid && down.fraction < 1) blood.floor = at.z - reach * down.fraction;
+  }
+  keep(blood);
+}
+
 // Every piece in flight brought to this frame: a drip for each step of the clock it flew
 // clear, a stain where it first struck.
 void Q3EffectMeshes::fall(const ge::brush::Map& map) {
@@ -416,13 +434,7 @@ void Q3EffectMeshes::fall(const ge::brush::Map& map) {
     if (!step.flew) continue;
     const Q3GibDrips drips = q3_gib_drips(was_ms, now_ms_);
     for (int32_t t = drips.first; t <= drips.to_ms; t += kQ3GibDripMs) {
-      Kept blood;
-      blood.shown.kind = Q3EffectKind::blood;
-      blood.shown.at = q3_gib_on_leg(gib, t);
-      blood.born_ms = t;
-      blood.life_ms = kDripMs;
-      blood.drip = true;
-      keep(blood);
+      keep_drip(q3_gib_on_leg(gib, t), t, kDripMs);
     }
   }
   std::erase_if(gibs_, [&](const Q3Gib& gib) { return now_ms_ >= gib.ends_ms; });
@@ -518,15 +530,7 @@ void Q3EffectMeshes::gib_blood(const Vec3f& at) {
 }
 
 void Q3EffectMeshes::gib_blood_fall(const ge::brush::Map& map) {
-  const auto speck = [&](const Vec3f& p, int32_t born) {
-    Kept blood;
-    blood.shown.kind = Q3EffectKind::blood;
-    blood.shown.at = p;
-    blood.born_ms = born;
-    blood.life_ms = kSpeckLifeMs;
-    blood.drip = true;
-    keep(blood);
-  };
+  const auto speck = [&](const Vec3f& p, int32_t born) { keep_drip(p, born, kSpeckLifeMs); };
   const auto stain = [&](const Vec3f& p, const Vec3f& facing, float half, uint32_t roll) {
     if (on_.marks) marks_.stain(map, p, facing, half, float(roll % 360u), now_ms_);
   };

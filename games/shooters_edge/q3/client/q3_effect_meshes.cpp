@@ -265,7 +265,8 @@ void Q3EffectMeshes::puff(Draw& d, const Kept& kept) {
 void Q3EffectMeshes::drip(Draw& d, const Kept& kept) {
   const float age = float(now_ms_ - kept.born_ms) / float(std::max(1, kept.life_ms));
   const Q3PictureLook look = q3_drip_look(age);
-  const Vec3f at = {kept.shown.at.x, kept.shown.at.y, kept.shown.at.z - kDripSinks * age};
+  const Vec3f at = {kept.shown.at.x, kept.shown.at.y,
+                    std::max(kept.shown.at.z - kDripSinks * age, kept.floor + look.radius)};
   const Vec3f off = at - Vec3f{d.eyes.eye.at[0], d.eyes.eye.at[1], d.eyes.eye.at[2]};
   if (ge::shooter::length(off) < kDripNear) return;
   ba::PlacedMesh mesh;
@@ -335,11 +336,11 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
     traced_ = f.map;
   }
   on_ = f.picture != nullptr ? f.picture->q3fx : ge::classic::Q3FxSwitches{};
+  modern_ = f.picture != nullptr &&
+            ge::classic::look::look_of(*f.picture) == ge::classic::look::Look::modern;
   // r_blood_gibs: the modern look's blood of a body burst apart, under r_blood (none in the
   // classic picture).
-  gib_blood_ = f.picture != nullptr &&
-                       ge::classic::look::look_of(*f.picture) == ge::classic::look::Look::modern &&
-                       f.picture->ce.blood
+  gib_blood_ = modern_ && f.picture->ce.blood
                    ? f.picture->blood_gibs * std::clamp(f.picture->blood_amount, 0.0, 1.0)
                    : 0;
   if (gib_blood_ <= 0 || !on_.blood) {
@@ -348,9 +349,7 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
   }
   shared_ = q3_shared_fx(f.picture, f.classic);
   // v_ragdoll_gibs: a body the game bursts is thrown by the blow's energy (q3_corpse_gibs.hpp).
-  corpse_gibs_ = f.picture != nullptr &&
-                 ge::classic::look::look_of(*f.picture) == ge::classic::look::Look::modern &&
-                 f.picture->ce.ragdolls && f.picture->ragdoll_gibs;
+  corpse_gibs_ = modern_ && f.picture->ce.ragdolls && f.picture->ragdoll_gibs;
   // Blood switched off takes the pieces in flight and their drips with it.
   if (!on_.blood) {
     gibs_.clear();

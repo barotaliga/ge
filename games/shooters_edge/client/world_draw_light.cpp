@@ -5,7 +5,8 @@
 // lamp near: so the living light is read once a place and kept.
 //
 // ge:summary The room's light at a point for smoke, trails and gas, living or off the lightmaps
-// ge:keywords light_at gas_light_at flashes_in_view as_faces_lit lit_living living_light_at smoke-light black-smoke
+// ge:keywords light_at gas_light_at flashes_in_view as_faces_lit lit_living living_light_at
+// ge:keywords smoke-light black-smoke
 // ge:skill render shooter
 // ge:test tests/shooters_edge_living_test.cpp
 #include <algorithm>
