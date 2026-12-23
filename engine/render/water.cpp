@@ -601,30 +601,40 @@ bool dapples_in_view(const Water::Slot& slot, const CameraMatrices& cam, const d
   return box_in_view(cam, eye, lo, hi);
 }
 
+bool over_plan(const WaterGpuBody& b, const double eye[3]) {
+  return eye[0] >= b.box[0] && eye[0] <= b.box[2] && eye[2] >= b.box[1] && eye[2] <= b.box[3];
+}
+
+// The body the eye is under, -1 none: the game's word (`eye_in`), else by the boxes. A pool's box
+// is only its plan: an eye under the level but below the floor (a room under another pool) is not
+// in it.
+int body_round_eye(const Water& water, const double eye[3], int eye_in) {
+  const int count = static_cast<int>(water.bodies.size());
+  for (int i = 0; i < count; ++i) {
+    const Water::Slot& slot = water.bodies[static_cast<size_t>(i)];
+    if (slot.hidden) continue;
+    if (i == eye_in) return i;
+    if (eye_in == kEyeFromBoxes && eye[1] <= slot.staged.info[0] && eye[1] > slot.floor &&
+        over_plan(slot.staged, eye))
+      return i;
+  }
+  return -1;
+}
+
 }  // namespace
 
 void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int eye_in) {
   const CameraMatrices cam = camera_matrices(
       view, static_cast<double>(std::max(water.width, 1u)) / std::max(water.height, 1u));
-  water.eye_under = -1;
+  water.eye_under = body_round_eye(water, view.eye, eye_in);
   water.eye_near = -1;
-  if (eye_in >= 0 && eye_in < static_cast<int>(water.bodies.size()) &&
-      !water.bodies[static_cast<size_t>(eye_in)].hidden)
-    water.eye_under = eye_in;
   for (Water::Slot& slot : water.bodies) slot.seen = in_view(slot, cam, view.eye);
-  place_water_sheets(device, water, view, eye_in);
+  place_water_sheets(device, water, view, water.eye_under);
   for (Water::Slot& slot : water.bodies) {
     WaterGpuBody& b = slot.staged;
     const int index = static_cast<int>(&slot - water.bodies.data());
     slot.shown = !slot.hidden && view.eye[1] > b.info[0];
-    const bool inside = view.eye[0] >= b.box[0] && view.eye[0] <= b.box[2] &&
-                        view.eye[2] >= b.box[1] && view.eye[2] <= b.box[3];
-    // A pool's box is only its plan: an eye under the level but below the floor (a room under
-    // another pool) is not in it. The game's word (`eye_in`) stands over both.
-    if (eye_in == kEyeFromBoxes && !slot.hidden && !slot.shown && inside &&
-        view.eye[1] > slot.floor && water.eye_under < 0) {
-      water.eye_under = index;
-    }
+    const bool inside = over_plan(b, view.eye);
     if (index == water.eye_under) slot.shown = false;
     const WaterViews& v = water.views;
     const bool ours = v.body == index;
