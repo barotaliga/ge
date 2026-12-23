@@ -201,6 +201,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
     std::string pack;     // a mission pack's folder to play over it, "" the game itself
   };
   GamesPage& games() { return games_; }
+  const GamesPage& games() const { return games_; }
   bool in_games() const { return in_games_; }
   GameAsk take_game() { return std::exchange(game_ask_, GameAsk{}); }
 
