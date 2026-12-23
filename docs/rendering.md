@@ -1521,9 +1521,15 @@ out at the pixel, every frame, from the lamps as they are now.
   turns to the wall as if it stood a quarter of its near limit further out (`lamp_turn`,
   `relight_facing`), so the wall behind a torch is its brightest part and the highlight is as broad
   as the glow.
+- **A sheet is one wall.** Faces of one plane share a grid only where they touch
+  (`lattice.cpp`, `part_sheets`): a stair's riser over a wall of the cellar below lies on a sheet of
+  its own, so no tile names the lamps or takes the mood of two rooms.
 - **Points inside a wall** (a floor that runs on under a block) are asked nothing and take the light
   of the nearest one in the open; a corner that sees next to nothing takes its neighbour's links. So
   no dark line runs along a seam.
+- **Nothing is black for want of an answer.** A pixel that asks its sheet where no face lay (a face
+  drawn on a sheet that isn't its own) is lit as the middle of the sheet's nearest tile
+  (`relight::lent_table`, marked `kLent`). Only a face with no sheet at all takes no light.
 - **The rest** is what no named lamp gives: bounced light, open sky, the glow of lava, held at 5 × 5
   points a tile with the way it mostly comes from, so a bump shows in the shade too.
 - **What glows can flicker.** The faces that light the room by themselves (lava, a lit panel) are cut
@@ -1550,8 +1556,11 @@ out at the pixel, every frame, from the lamps as they are now.
   asked for every frame: on the move it looks at a quarter of the room each time and at the still
   lamps every fourth, at rest only at the guests. Each figure and lamp that
   matter to each other get a 256² depth tile, softened by the distance from what blocks, and the
-  tile takes away that lamp's light alone: on the floor, on the wall, on the figure itself. A lamp
-  keeps which of them stand which way from it (`render/relight_ways.hpp`: the sphere folded onto
+  tile takes away that lamp's light alone: on the floor, on the wall, on the figure itself. A
+  figure's own flat face is held against its slope across the disc, off the triangle's plane, so it
+  never shades itself; and the search for what stands between starts at the pixel's own place, and
+  counts in full only from three finds, so the noise that turns it leaves no single dark pixels. A
+  lamp keeps which of them stand which way from it (`render/relight_ways.hpp`: the sphere folded onto
   16 × 16 cells, a bit a figure, worked out on the CPU each frame), so a lit pixel reads one word
   and asks the figures that way alone: in most of a room none. A figure
   with a material (`MorphSkin::has_material`) gleams from each of those lamps by its roughness and metal.

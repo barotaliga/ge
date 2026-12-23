@@ -69,6 +69,8 @@ bool is_game_layer(std::string_view layer);
 // folder's name, as a player types it before a colon (`<folder>:gamma 0`; `game:` the loaded).
 std::string game_scope(const profiles::GameProfile& game);
 
+struct TeamChat;
+
 // What a game's own settings write: the window's structs they bind to.
 struct GameBindings {
   // The game's files: `crosshair_image`'s picture is read from them (picture_files.hpp).
@@ -111,6 +113,9 @@ struct GameBindings {
   ge::classic::Q3FxSwitches* q3fx = nullptr;
   // The chat's extras: Quake II's own `cl_chat_sound` (chat_lines.hpp), "" in every other game.
   ChatExtras* chat = nullptr;
+  // The player's chat (team_chat.hpp): Quake's and Quake II's words for the player aimed at and for
+  // whoever hurt you last (aimed_player.hpp).
+  TeamChat* team_chat = nullptr;
   // The console's view: Quake II's `con_auto_chat` (console/view.hpp's game_chat; -1 in every other
   // game, our `con_chat` rules) and its stamps on every line (`con_timestamps`,
   // `con_timestampsformat`, `con_timestampscolor`; off in every other game).

@@ -1,15 +1,19 @@
 // The kit's run ahead (gen3/run_ahead.hpp) over a toy game that walks a line: its move keeps a
 // count beside the state and raises an event a move, so a replay from the wrong place, a copy
-// started from the wrong move and an event told twice each show in a number.
+// started from the wrong move and an event told twice each show in a number. And the record of what
+// was told ahead (gen3/own_events.hpp), and things walked over taken in the guess.
 //
 // ge:summary Test: the kit's run ahead over a toy game: replay, beside state, misses, puts, lifts
+// ge:keywords test own-events told-once run_ahead_take
 // ge:keywords test run-ahead prediction replay beside-state miss glide put lift-carries events
 // ge:skill gen3 net testing
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <vector>
 
 #include "check.hpp"
+#include "gen3/own_events.hpp"
 #include "gen3/run_ahead.hpp"
 
 namespace gn = ge::gen3;
@@ -212,4 +216,69 @@ TEST(a_watched_player_the_switch_off_and_a_lost_oldest_move_draw_the_snapshot) {
   CHECK(g.step() && g.p.predicted && g.drawn.x == 3);
   for (int i = 0; i < gn::kMovesHeld; i++) g.walk(3);
   CHECK(g.step() && !g.p.predicted && g.drawn.x == 0);
+}
+
+// WHAT THE RUN AHEAD RAISED IS TOLD ONCE: the same guess again and the answer that agrees say
+// nothing; another answer is news, and so is a guess that went another way.
+TEST(an_own_event_is_told_ahead_once_and_again_only_when_answered_with_another) {
+  constexpr int32_t kFlip = 0x100;
+  gn::OwnEvents own;
+  std::vector<int32_t> told;
+  const auto tell = [&](int32_t event, int32_t) { told.push_back(event); };
+  ToyPlayer guess;
+  guess.event_sequence = 2;
+  guess.events[0] = 7;
+  guess.events[1] = 8 | kFlip;
+  CHECK(gn::own_events_ahead(own, guess, kFlip, tell) == 2);
+  CHECK(gn::own_events_ahead(own, guess, kFlip, tell) == 0);
+  CHECK((told == std::vector<int32_t>{7, 8}));
+  ToyPlayer answer = guess;
+  answer.event_sequence = 1;
+  answer.events[0] = 7 | kFlip;  // the flip bit says nothing of which event it is
+  CHECK(gn::own_events_answered(own, answer, kFlip, tell) == 0);
+  answer.event_sequence = 2;
+  answer.events[1] = 9;  // the server says another
+  CHECK(gn::own_events_answered(own, answer, kFlip, tell) == 1 && told.back() == 9);
+  // What was never told ahead (the run ahead off) is told off the answer.
+  answer.event_sequence = 3;
+  answer.events[2] = 5;
+  CHECK(gn::own_events_answered(own, answer, kFlip, tell) == 1 && told.back() == 5);
+  // A replay that went another way.
+  guess = answer;
+  guess.event_sequence = 4;
+  guess.events[3] = 6;
+  CHECK(gn::own_events_ahead(own, guess, kFlip, tell) == 1);
+  guess.events[3] = 4;
+  CHECK(gn::own_events_ahead(own, guess, kFlip, tell) == 1 && told.back() == 4);
+  // Another life counts from the start: its first event is told though its count was told before.
+  ToyPlayer born;
+  gn::own_events_answered(own, born, kFlip, tell);
+  born.event_sequence = 1;
+  born.events[0] = 3;
+  CHECK(gn::own_events_ahead(own, born, kFlip, tell) == 1 && told.back() == 3);
+  CHECK(gn::own_events_answered(own, born, kFlip, tell) == 0);
+}
+
+TEST(things_walked_over_are_taken_once_a_step_by_the_game_s_own_rule) {
+  struct Takes {
+    static bool takes(const ToyAhead&, const ToyEntity& e, const ToyPlayer& ps, int32_t) {
+      return e.model == 5 && std::abs(e.at.x - ps.origin[0]) < 3;
+    }
+    static void took(ToyAhead&, const ToyEntity& e, ToyPlayer& ps) {
+      ps.events[ps.event_sequence++ & 3] = e.number;
+    }
+  };
+  Play g;
+  g.end.stream.newest.entity_count = 3;
+  g.end.stream.entities[0] = {11, 0, 5, {10, 0, 0}, {}};
+  g.end.stream.entities[1] = {12, 0, 0, {10, 0, 0}, {}};  // nothing to take
+  g.end.stream.entities[2] = {13, 0, 5, {40, 0, 0}, {}};
+  ToyPlayer ps;
+  for (int x = 0; x < 20; x++) {
+    ps.origin[0] = float(x);
+    gn::run_ahead_take<Takes>(g.p, g.end.stream, g.end.stream.newest, ps, 1000);
+  }
+  CHECK((g.p.taken == std::vector<int32_t>{11}) && ps.event_sequence == 1 && ps.events[0] == 11);
+  g.step();
+  CHECK(g.p.taken.empty());  // the next step's guess starts over
 }

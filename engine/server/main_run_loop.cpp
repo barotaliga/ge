@@ -162,6 +162,7 @@ void ServerRun::log_check() {
 }
 
 void ServerRun::loop_begin() {
+  if (!hosted) stop_signals();
   // The commands file (`--commands`, console/commands_file.hpp): its present lines are old.
   commands = console::commands_file_open(c.commands);
   terminal = hosted || c.offline || !terminal_ours() ? nullptr : &terminal_lines();
@@ -240,11 +241,10 @@ int ServerRun::frame() {
   const auto reads_terminal = [] { return g_host == nullptr || g_host->terminal == g_index; };
   log_check();
   // What the console set since the last frame, told to the game: a created setting or a rule as its
-  // line (sync_created), the core's own settings whole (server_take_settings).
+  // line, the core's own settings whole, a refused one put back (server_follow_console).
   if (cfg.sets != created_seen) {
     created_seen = cfg.sets;
-    sync_created(con, c, game, s.state);
-    if (const std::string why = server_take_settings(s, c, con.cvars(), taken); !why.empty())
+    if (const std::string why = server_follow_console(s, con, c, taken); !why.empty())
       con.print(why);
   }
   s.config.bots_rest = c.bots_rest;  // read each frame, as the console may change it
@@ -373,6 +373,12 @@ int ServerRun::frame() {
   demo_master_update(demo_master, static_cast<double>(wall_unix_us()) / 1e6,
                      wall_unix_us() / 1000000, master_lines);
   master_say();
+  if (!hosted && !quit_asked && stop_asked()) {
+    say(stdout, "stopped by a signal: the server ends as quit ends it (again: at once)\n");
+    quit_asked = true;
+    quit_restart = false;
+    quit_reason.clear();
+  }
   if (quit_asked) {
     if (game.quit != nullptr && s.state != nullptr) game.quit(s.state, quit_reason, quit_restart);
     print_lines();  // what the game said as it ended

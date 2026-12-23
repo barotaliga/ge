@@ -271,7 +271,7 @@ void add_game_look(ge::console::Cvars& cvars, std::string_view game) {
 void keep_overlays_only(Hud& hud) {
   gh::Layout& L = hud.layout;
   for (size_t i = 0; i < L.size(); ++i)
-    if (i != chat && i != fragfeed && i != team && i != watching && i != teamscores)
+    if (i != chat && i != fragfeed && i != team && i != watching && i != teamscores && i != place)
       L[i].content.on = false;
 }
 
@@ -298,12 +298,17 @@ bool told_frag(Hud& hud, std::string_view line, double t) {
   if (hud.obituaries.size() == 0) return false;
   std::optional<ge::shooter::Obituary> o = hud.obituaries.read(line, hud.names);
   if (!o) return false;
+  if (hud.me >= 0 && size_t(hud.me) < hud.names.size() && o->victim == hud.names[size_t(hud.me)] &&
+      o->killer != o->victim && !o->killer.empty())
+    hud.killed_by = o->killer;
   hud.fragfeed.push(std::move(*o), ge::shooter::Roster{hud.names, hud.teams, hud.me, hud.teamplay},
                     t);
   return hud.layout[fragfeed].place.show;
 }
 
 bool team_overlay_on(const Hud& hud) { return hud.layout[team].place.show; }
+
+bool place_line_on(const Hud& hud) { return hud.layout[place].place.show; }
 
 gh::ElementPlace place_chat_px(Hud& hud, const gh::Frame& f, double x, double y, int scale) {
   gh::Element& e = hud.layout[chat];
