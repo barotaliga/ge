@@ -1,12 +1,13 @@
 // engine/ragdoll's corpse: whatever kills it, a body comes down, lies on the floor and not in it,
 // comes to rest and stays there, its joints closed and inside their ranges the whole way; a blow
-// gives the body its push and nothing inside the body adds to it; a knee never folds forward; a
-// torn arm keeps its elbow and its wrist; a burst tears more the harder it is and tells of every
-// tear once; a limb hanging by its skin stays; a hand that dies lets go of its rifle. A set of
-// deaths is held bit for bit by tests/golden/ragdoll_corpse.txt.
+// gives the body its push, nothing inside the body adds to it and its energy only ever falls; a
+// knee never folds forward; a torn arm keeps its elbow and its wrist; a burst tears more the harder
+// it is and tells of every tear once; a limb hanging by its skin stays; a hand that dies lets go of
+// its rifle. A set of deaths is held bit for bit by tests/golden/ragdoll_corpse.txt.
 //
 // ge:summary Test: the corpse falls, rests, keeps its joints and momentum, tears and hangs; golden
-// ge:keywords test ragdoll corpse fall rest joint range momentum tear burst hang gear golden
+// ge:keywords test ragdoll corpse fall rest energy wobble joint range momentum
+// ge:keywords tear burst hang gear golden
 // ge:skill assets testing
 #include <algorithm>
 #include <cmath>
@@ -143,6 +144,84 @@ TEST(a_blow_is_the_bodys_push_and_nothing_inside_it_adds_to_that) {
     CHECK_MSG(gd::length(gd::sub(push_of(c), b.push)) < 0.01 * gd::length(b.push),
               "joints and muscles push both their sides alike");
     CHECK_MSG(gr::liveliness(c) < 1.05 * before, "nothing in a dead body makes it faster");
+  }
+}
+
+int32_t pose_of(size_t k) {
+  return static_cast<int32_t>(k % static_cast<size_t>(dummy().frames()));
+}
+
+// Legs are not springs: once the blow is dealt nothing in a body makes energy, on its feet, on the
+// way down, on the floor or torn apart. The one push from outside, on a dead man who squats in
+// balance, is told by `squats` and may add no more than it takes to tip him.
+TEST(a_dead_body_only_ever_loses_energy) {
+  const gr::BoxWorld floor;
+  const gr::World world = gr::world_of(floor);
+  const gr::CorpseSettings set;
+  for (size_t d = 0; d < 2 * deaths().size(); ++d)
+    for (uint32_t seed = 1; seed <= 3; ++seed) {
+      const gr::Blow& blow = deaths()[d % deaths().size()];
+      const bool torn = d >= deaths().size();
+      gr::Corpse c = dead(dummy(), pose_of(4 * d + seed), seed);
+      if (torn)
+        gr::burst(c, blow.at, blow.push, 1.5);
+      else
+        gr::strike(c, blow);
+      double was = gr::energy(c, set.gravity), most = 0, tipped = 0, at = 0;
+      for (int i = 0; i < 5 * 120; ++i) {
+        gr::step_corpse(c, world, set, kDt);
+        const double now = gr::energy(c, set.gravity);
+        if (c.squats)
+          tipped += std::max(now - was, 0.0);
+        else if (now - was > most)
+          most = now - was, at = c.time;
+        was = now;
+      }
+      const std::string which = "death " + std::to_string(d) + " seed " + std::to_string(seed);
+      CHECK_MSG(most < 0.001, which + ": made " + std::to_string(most) +
+                                  " of its weight x height in the step at " + std::to_string(at) +
+                                  " s; no correction in small_step may add energy (speeds_after)");
+      CHECK_MSG(tipped < 0.02, which + ": tipping it gave it " + std::to_string(tipped));
+    }
+}
+
+// And what it has left goes at once into the floor: from half a second after he lies on his chest
+// or back a limb may still sink or the body roll over, one way, but none swings to and fro. That is
+// how far a joint turned in all beyond how far it ended from where it began.
+TEST(a_body_that_is_down_does_not_wobble) {
+  const gr::BoxWorld floor;
+  const gr::World world = gr::world_of(floor);
+  const auto between = [](const gr::Quat& a, const gr::Quat& b) {
+    return gd::length(gr::turn_of(ge::core::multiply(b, gr::inverse(a))));
+  };
+  const auto chest = static_cast<size_t>(dummy().part("chest"));
+  for (size_t d = 0; d < deaths().size(); ++d) {
+    if (deaths()[d].kind == gr::Blow::blast) continue;  // still tumbling
+    for (uint32_t seed = 1; seed <= 3; ++seed) {
+      gr::Corpse c = dead(dummy(), pose_of(4 * d + seed), seed);
+      gr::strike(c, deaths()[d]);
+      const auto n = static_cast<size_t>(c.parts);
+      std::vector<gr::Quat> first(n), was(n);
+      double lain_s = 0, turned = 0;
+      for (int i = 0; i < 5 * 120; ++i) {
+        gr::step_corpse(c, world, {}, kDt);
+        lain_s = lain_s > 0 || c.touching[chest] ? lain_s + kDt : 0;
+        for (size_t k = 1; k < n; ++k) {
+          const auto up = static_cast<size_t>(c.body->part[k].parent);
+          const gr::Quat now = ge::core::multiply(gr::inverse(c.part[up].at.q), c.part[k].at.q);
+          if (lain_s <= 0.5)
+            first[k] = now;
+          else
+            turned += between(was[k], now);
+          was[k] = now;
+        }
+      }
+      for (size_t k = 1; k < n; ++k) turned -= between(first[k], was[k]);
+      const double each = turned / static_cast<double>(n - 1);
+      CHECK_MSG(each < 0.1, "death " + std::to_string(d) + " seed " + std::to_string(seed) +
+                                ": its joints swung " + std::to_string(each) +
+                                " rad each after he lay");
+    }
   }
 }
 

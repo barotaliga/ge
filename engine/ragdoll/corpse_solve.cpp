@@ -7,12 +7,16 @@
 // - A RANGE is one turn: from where the child is to the nearest place its angles allow.
 // - A TOUCH pushes a ball out along its surface's normal and then holds the skin against sliding
 //   with at most `grip` of that push: under it the body sticks, over it it slides and slows.
-// - A SLACK JOINT resists being turned (flesh, tendon and fat do), more on a body lying down.
-// - WHAT IT BEARS ON takes energy out and never puts any in (speeds_after).
-// - MUSCLES are turns toward the angles their nerve wants, never stronger than the muscle is.
+// - A SLACK JOINT resists being turned (flesh, tendon and fat do), more on a body lying down, and
+//   holds a small share of the weight that hangs on it, so nothing creeps or swings on.
+// - A MUSCLE is a brake on its joint, never stronger than the muscle is. It cannot pull.
+// - ENERGY only falls (speeds_after): a small step that left a piece with more, speed and height
+//   together, than it began with gives the surplus back, first out of the parts that gained it. A
+//   piece in the air keeps its flight: only what its parts do about each other is slowed.
 //
 // ge:summary The corpse solver: joints, ranges, muscles, limbs meeting, contact and friction
-// ge:keywords ragdoll solver xpbd joint range swing twist muscle torque friction contact capsule
+// ge:keywords ragdoll solver xpbd joint range swing twist muscle brake friction contact capsule
+// ge:keywords energy budget damping momentum
 // ge:skill assets
 // ge:test tests/ragdoll_corpse_test.cpp
 #include "ragdoll/corpse_solve.hpp"
@@ -34,13 +38,22 @@ using detail::mad;
 using detail::mul;
 using detail::sub;
 
-constexpr double kHangsWide = 1.0;  // how much further a joint held by its skin goes, rad
-constexpr double kTurnBack = 2.5;   // rad/s: how fast a range turns a joint back into itself
-constexpr double kLeanBack = 100;   // rad/s: and at most how fast what weight pushed it out by
-constexpr double kWhips = 20;       // rad/s: a turn this fast is fast for a joint
-constexpr double kPinned = 0.12;    // rad past its range: put right again after the ground
-constexpr double kLetOut = 0.25;    // heights/s: how fast limbs inside each other come apart
-constexpr double kOval = 0.3;       // rad: ranges wider than this both ways are cut round
+constexpr double kHangsWide = 1.0;    // how much further a joint held by its skin goes, rad
+constexpr double kTurnBack = 2.5;     // rad/s: how fast a range turns a joint back into itself
+constexpr double kLeanBack = 100;     // rad/s: and at most how fast what weight pushed it out by
+constexpr double kWhips = 20;         // rad/s: a turn this fast is fast for a joint
+constexpr double kDrag = 4;           // of a slack joint's turn, the share lost a second
+constexpr double kDragPressed = 2.5;  // times that for a part something presses on
+constexpr double kDragDown = 5;       // and for a body whose trunk is on the ground
+constexpr double kDry = 0.12;         // what a slack joint holds of the weight hanging on it
+constexpr double kDryDown = 0.2;      // and in a body whose trunk is on the ground
+constexpr double kEnd = 0.04;         // what a hand, a foot or a head holds, share of its muscle
+constexpr double kEndDown = 0.3;      // and there
+constexpr double kArched = 0.1;       // under one who has landed and arches: nothing props him up
+constexpr double kSlips = 0.05;       // the grip under a dead man who squats: his feet slide out
+constexpr double kPinned = 0.12;      // rad past its range: put right again after the ground
+constexpr double kLetOut = 0.25;      // heights/s: how fast limbs inside each other come apart
+constexpr double kOval = 0.3;         // rad: ranges wider than this both ways are cut round
 
 struct Sym {  // a symmetric 3x3
   double xx = 0, yy = 0, zz = 0, xy = 0, xz = 0, yz = 0;
@@ -94,10 +107,18 @@ bool is_trunk(PartKind k) {
   return k == PartKind::belly || k == PartKind::chest || k == PartKind::neck || k == PartKind::head;
 }
 
+bool is_end(PartKind k) {
+  return k == PartKind::neck || k == PartKind::head || k == PartKind::jaw || k == PartKind::hand ||
+         k == PartKind::foot || k == PartKind::toe || k == PartKind::tail;
+}
+
 struct Small {
   std::array<Placed, kMostParts> was;
+  std::array<Vec3, kMostParts> start;  // where each centre was; `was` moves with what is eased
   std::array<Sym, kMostParts> inv;
   std::array<bool, kMostParts> live{};
+  std::array<double, kMostParts> hangs{};   // the mass of a part and of all beyond it
+  std::array<Vec3, kMostParts> hangs_at{};  // and where its centre is, times that mass
 };
 
 void push_at(FleshPart& f, const Solid& s, const Sym& inv, const Vec3& r, const Vec3& push) {
@@ -174,53 +195,47 @@ void joint_range(Corpse& c, const Small& m, size_t i, size_t up, double h) {
   const Vec3 n = mul(turn, 1 / size);
   const Vec3 went = sub(turn_of(core::multiply(c.part[i].at.q, inverse(m.was[i].q))),
                         turn_of(core::multiply(c.part[up].at.q, inverse(m.was[up].q))));
-  // Weight that leans on the joint after it was put right adds a little each time: that goes too.
+  const double undone = std::min(size, std::max(0.0, -dot(went, n)));
+  share_turn(c, m, i, up, mul(n, undone));
+  // What the pose or the weight on it has it out by eases back without any speed of its own.
   const double leant = std::clamp(size - was_over, 0.0, kLeanBack * h);
-  const double back = std::min(size, std::max(0.0, -dot(went, n)) + kTurnBack * h + leant);
-  share_turn(c, m, i, up, mul(n, back));
-  j.over = size - back;
+  const double eased = std::min(size - undone, kTurnBack * h + leant);
+  if (eased > 0) share_turn(c, m, i, up, mul(n, eased));
+  j.over = size - undone - eased;
 }
 
-// The muscle's turn on joint `i` over a small step, and the flesh's own resistance.
-void joint_muscle(Corpse& c, const CorpseSettings& set, const Small& m, size_t i, size_t up,
-                  double h) {
+// What the flesh of joint `i` and its muscle take out of its turn over a small step. A muscle that
+// is dying only holds: up to its strength it lets the joint not turn at all, over it the joint
+// turns against that much drag. It never turns the joint itself, so it never puts energy in.
+void joint_holds(Corpse& c, const CorpseSettings& set, const Small& m, size_t i, size_t up,
+                 double h) {
   const Solid& b = c.body->part[i];
-  const Joint& j = c.joint[i];
-  const Muscle& u = c.nerves.muscle[i];
   const Vec3 rel = sub(c.part[i].w, c.part[up].w);
-  // Flesh resists the turn by itself: a share of it lost a second.
   const double spin = length(rel);
-  if (spin > 1e-9) {
-    const bool down = c.touching[i] || c.touching[up];
-    // Much more of one no living joint reaches: a hand is not a whip's end.
-    const double wild = spin / kWhips;
-    const double rate = (3.0 / b.loose) * (down ? 2.5 : 1.0) * (1 + wild * wild * wild);
-    const Vec3 n = mul(rel, 1 / spin);
-    const double turns = dot(n, times(m.inv[i], n)) + dot(n, times(m.inv[up], n));
-    spin_share(c, m, i, up, n, -spin * (rate * h / (1 + rate * h)) / turns);
-  }
-  const double most = b.muscle * length(set.gravity) * c.height;
-  if (most <= 0 || (u.tone <= 0 && u.jerk == 0 && u.jerk_side == 0)) return;
-  const Quat base = core::multiply(c.part[up].at.q, b.neutral);
-  const Vec3 bend = turn_vec(base, {1, 0, 0}), swing = turn_vec(base, {0, 0, 1});
-  const Vec3 bone = turn_vec(c.part[i].at.q, {0, 1, 0});
-  if (u.tone > 0) {
-    const Vec3 off = add(mad(mul(bend, u.now[0] - j.angle[0]), swing, u.now[1] - j.angle[1]),
-                         mul(bone, u.now[2] - j.angle[2]));
-    const double full = most * u.tone;
-    const double stiff = full / 0.22, damp = 0.09 * stiff;  // full strength at 13 degrees off
-    const Vec3 w = sub(c.part[i].w, c.part[up].w);
-    const Vec3 ask = mad(mul(off, stiff), w, -damp);
-    const double size = length(ask);
-    if (size > 1e-12) {
-      const Vec3 n = mul(ask, 1 / size);
-      const double turns = dot(n, times(m.inv[i], n)) + dot(n, times(m.inv[up], n));
-      const double soft = size / (1 + h * turns * (damp + h * stiff));
-      spin_share(c, m, i, up, n, h * std::min(soft, full));
-    }
-  }
-  if (u.jerk != 0) spin_share(c, m, i, up, bend, h * most * u.jerk);
-  if (u.jerk_side != 0) spin_share(c, m, i, up, swing, h * most * u.jerk_side);
+  if (spin < 1e-9) return;
+  const Vec3 n = mul(rel, 1 / spin);
+  const double turns = dot(n, times(m.inv[i], n)) + dot(n, times(m.inv[up], n));
+  // Flesh resists the turn by itself: a share of it lost a second, and much more of one no living
+  // joint reaches: a hand is not a whip's end.
+  const bool pressed = c.touching[i] || c.touching[up];
+  const bool down = c.down[static_cast<size_t>(c.island[i])];
+  const double wild = spin / kWhips;
+  const double rate = (kDrag / b.loose) *
+                      (down      ? kDragDown
+                       : pressed ? kDragPressed
+                                 : 1.0) *
+                      (1 + wild * wild * wild);
+  const double soaked = spin * (rate * h / (1 + rate * h));
+  // And what is dry in it holds a share of what hangs on it, so no limb goes on creeping, never
+  // enough to hold an arm up. The ends of a body weigh next to nothing: they stay as they fell.
+  const Vec3 lever = sub(mul(m.hangs_at[i], 1 / m.hangs[i]),
+                         add(c.part[i].at.p, turn_vec(c.part[i].at.q, b.at_self)));
+  const double weighs = m.hangs[i] * length(cross(lever, n));  // the most it can turn this way
+  const double dry = weighs * (down ? kDryDown : kDry) +
+                     (is_end(b.kind) ? b.muscle * c.height * (down ? kEndDown : kEnd) : 0.0);
+  const double holds = b.muscle * c.nerves.muscle[i].tone * c.height + dry;
+  const double held = h * holds * length(set.gravity) * turns;
+  spin_share(c, m, i, up, n, -std::min(spin, soaked + held) / turns);
 }
 
 // Limbs against limbs: two parts as round-ended rods, kept from passing through each other.
@@ -279,6 +294,8 @@ void meet(Corpse& c, Small& m, size_t k, double h) {
 void bear(Corpse& c, const CorpseSettings& set, const Small& m, size_t i) {
   const Solid& s = c.body->part[i];
   FleshPart& f = c.part[i];
+  const bool arched = c.nerves.landed >= 0 && !c.down[static_cast<size_t>(c.island[i])];
+  const double grip = c.squats ? kSlips : arched ? kArched : set.grip;
   for (int32_t b = 0; b < s.balls; ++b) {
     const Vec3& own = s.ball[static_cast<size_t>(b)];
     for (Touch& t : c.touch[i * kPartBalls + static_cast<size_t>(b)]) {
@@ -301,7 +318,7 @@ void bear(Corpse& c, const CorpseSettings& set, const Small& m, size_t i) {
       const Vec3 n = mul(slid, -1 / way);
       const Vec3 rt = cross(r2, n);
       const double hold = way / (s.inv_mass + dot(rt, times(m.inv[i], rt)));
-      push_at(f, s, m.inv[i], r2, mul(n, std::min(hold, set.grip * push)));
+      push_at(f, s, m.inv[i], r2, mul(n, std::min(hold, grip * push)));
     }
   }
 }
@@ -312,39 +329,75 @@ double energy_of(const Solid& s, const FleshPart& f) {
          s.inertia.z * w.z * w.z;
 }
 
-// The speeds the parts really had, from how far they got. A piece that bears on something can only
-// have lost by that: what several corrections at once put in on top is taken out again, so weight
-// on a folded leg never sets it shaking. It is taken from the parts that gained, or a shaking foot
-// would hold up the trunk falling over it.
-void speeds_after(Corpse& c, const Small& m, double h) {
+// The speeds the parts really had, from how far they got, and THE ENERGY BUDGET. What a piece has,
+// its speed and its height together, was given it by its life and by the blow; nothing in it makes
+// more. So it may never come out of a small step with more than it went in with: what several
+// corrections at once put in on top is taken out again, first from the parts that gained, or a
+// shaking foot would hold up the trunk falling over it. A piece in the air is judged about its own
+// centre, or it would be held up there.
+void speeds_after(Corpse& c, const CorpseSettings& set, const Small& m, double h) {
   const auto n = static_cast<size_t>(c.parts);
-  std::array<double, kMostParts> had{}, has{}, grew{}, grown{};
-  std::array<bool, kMostParts> borne{};
+  struct Piece {
+    double mass = 0, over = 0, grown = 0, moves = 0;
+    Vec3 went{0, 0, 0}, goes{0, 0, 0}, left{0, 0, 0};
+    bool borne = false;
+  };
+  std::array<Piece, kMostParts> piece;
+  std::array<double, kMostParts> before{}, grew{};
   const double per_s = 1 / h;
+  for (size_t i = 0; i < n; ++i) {
+    if (!m.live[i]) continue;
+    Piece& p = piece[static_cast<size_t>(c.island[i])];
+    const double mass = c.body->part[i].mass;
+    p.mass += mass;
+    p.went = mad(p.went, c.part[i].v, mass);
+    p.goes = mad(p.goes, mul(sub(c.part[i].at.p, m.was[i].p), per_s), mass);
+    p.borne = p.borne || c.touching[i];
+  }
   for (size_t i = 0; i < n; ++i) {
     if (!m.live[i]) continue;
     const Solid& s = c.body->part[i];
     FleshPart& f = c.part[i];
-    const auto r = static_cast<size_t>(c.island[i]);
-    const double before = energy_of(s, f);
-    had[r] += before;
-    borne[r] = borne[r] || c.touching[i];
-    f.v = mul(sub(f.at.p, m.was[i].p), per_s);
+    Piece& p = piece[static_cast<size_t>(c.island[i])];
+    const Vec3 went = p.borne ? Vec3{0, 0, 0} : mul(p.went, 1 / p.mass);
+    const Vec3 goes = p.borne ? Vec3{0, 0, 0} : mul(p.goes, 1 / p.mass);
+    f.v = sub(f.v, went);
+    before[i] = energy_of(s, f);
+    // What the corrections lifted it by over where it was going: height is energy too.
+    const Vec3 lifted = mad(sub(f.at.p, m.start[i]), add(f.v, went), -h);
+    const double height = -2 * s.mass * dot(set.gravity, lifted);
+    f.v = sub(mul(sub(f.at.p, m.was[i].p), per_s), goes);
     const Quat d = core::multiply(f.at.q, inverse(m.was[i].q));
     const double k = (d.w < 0 ? -2.0 : 2.0) * per_s;
     f.w = {d.x * k, d.y * k, d.z * k};
     const double after = energy_of(s, f);
-    has[r] += after;
-    grew[i] = std::max(after - before, 0.0);
-    grown[r] += grew[i];
+    p.over += after - before[i] + height;
+    p.moves += after;
+    grew[i] = std::max(after - before[i], 0.0);
+    p.grown += grew[i];
   }
   for (size_t i = 0; i < n; ++i) {
-    const auto r = static_cast<size_t>(c.island[i]);
-    if (!m.live[i] || !borne[r] || has[r] <= had[r] || grew[i] <= 0) continue;
-    const double lost = (has[r] - had[r]) * grew[i] / grown[r];
-    const double keep = std::sqrt(std::max(0.0, 1 - lost / energy_of(c.body->part[i], c.part[i])));
-    c.part[i].v = mul(c.part[i].v, keep);
-    c.part[i].w = mul(c.part[i].w, keep);
+    if (!m.live[i]) continue;
+    Piece& p = piece[static_cast<size_t>(c.island[i])];
+    FleshPart& f = c.part[i];
+    if (p.over > 0 && grew[i] > 0) {
+      const double lost = std::min(p.over / p.grown, 1.0) * grew[i];
+      const double keep = std::sqrt(std::max(0.0, 1 - lost / energy_of(c.body->part[i], f)));
+      f.v = mul(f.v, keep);
+      f.w = mul(f.w, keep);
+    }
+    if (p.over > p.grown && p.moves > p.grown) {  // more than they gained: all of it slows
+      const double keep = std::sqrt(std::max(0.0, 1 - (p.over - p.grown) / (p.moves - p.grown)));
+      f.v = mul(f.v, keep);
+      f.w = mul(f.w, keep);
+    }
+    p.left = mad(p.left, f.v, c.body->part[i].mass);
+  }
+  // What was taken from single parts of a piece in the air may not change the way it flies.
+  for (size_t i = 0; i < n; ++i) {
+    if (!m.live[i]) continue;
+    const Piece& p = piece[static_cast<size_t>(c.island[i])];
+    if (!p.borne) c.part[i].v = add(c.part[i].v, mul(sub(p.goes, p.left), 1 / p.mass));
   }
 }
 
@@ -364,13 +417,22 @@ void small_step(Corpse& c, const CorpseSettings& set, double h, const Vec3& tip)
     m.live[i] = !c.asleep[static_cast<size_t>(c.island[i])];
     if (m.live[i]) m.inv[i] = inertia_in_world(c.body->part[i], c.part[i].at.q);
   }
+  for (size_t i = n; i-- > 0;) {
+    m.hangs[i] += c.body->part[i].mass;
+    m.hangs_at[i] = mad(m.hangs_at[i], c.part[i].at.p, c.body->part[i].mass);
+    if (c.body->part[i].parent < 0 || c.joint[i].torn) continue;
+    const auto up = static_cast<size_t>(c.body->part[i].parent);
+    m.hangs[up] += m.hangs[i];
+    m.hangs_at[up] = add(m.hangs_at[up], m.hangs_at[i]);
+  }
   for (size_t i = 1; i < n; ++i)
     if (m.live[i] && c.body->part[i].parent >= 0 && !c.joint[i].torn)
-      joint_muscle(c, set, m, i, static_cast<size_t>(c.body->part[i].parent), h);
+      joint_holds(c, set, m, i, static_cast<size_t>(c.body->part[i].parent), h);
   for (size_t i = 0; i < n; ++i) {
     if (!m.live[i]) continue;
     FleshPart& f = c.part[i];
     m.was[i] = f.at;
+    m.start[i] = f.at.p;
     f.v = mad(f.v, set.gravity, h);
     if (c.squats && is_trunk(c.body->part[i].kind)) f.v = mad(f.v, tip, h);
     f.at.p = mad(f.at.p, f.v, h);
@@ -397,7 +459,7 @@ void small_step(Corpse& c, const CorpseSettings& set, double h, const Vec3& tip)
     if (pinned) joint_range(c, m, i, up, h);
     joint_point(c, m, i, up);
   }
-  speeds_after(c, m, h);
+  speeds_after(c, set, m, h);
 }
 
 }  // namespace ge::ragdoll

@@ -451,4 +451,13 @@ double liveliness(const Corpse& c) {
   return 0.5 * e / (c.height * c.height);
 }
 
+double energy(const Corpse& c, const Vec3& gravity) {
+  const double g = length(gravity);
+  if (g <= 0) return liveliness(c);
+  double lifted = 0;
+  for (size_t i = 0; i < static_cast<size_t>(c.parts); ++i)
+    lifted -= c.body->part[i].mass * dot(c.part[i].at.p, gravity);
+  return liveliness(c) * c.height / g + lifted / (g * c.height);
+}
+
 }  // namespace ge::ragdoll

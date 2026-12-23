@@ -9,12 +9,14 @@
 //
 // The numbers a death owes: when it came down and to rest, the widest a joint came open and the
 // farthest it went past its range, how far the skin went into the floor, the share of the skin's
-// edges stretched past 1.6 times. A corpse that never rests, lies with a joint past its range or
-// has its chest up when it is over fails the lab. `--film=1` attaches each death as a GIF.
+// edges stretched past 1.6 times, the most energy a step added and how far the joints swung
+// to and fro once it lay. A corpse that never rests, makes energy, wobbles, lies with a joint
+// past its range or has its chest up when it is over fails the lab. `--film=1` attaches each death
+// as a GIF.
 //
 // ge:summary Lab: a corpse's deaths by each blow, its tears by force, its joints' ranges
 // ge:keywords lab ragdoll corpse death falls blow burst tear gib hang joint range filmstrip gif
-// ge:keywords muscles nerves manner mannequin
+// ge:keywords muscles nerves manner mannequin energy wobble
 // ge:skill assets labs
 // ge:test tests/ragdoll_corpse_test.cpp
 #include <algorithm>
@@ -254,6 +256,34 @@ double past_range(const gr::Corpse& c) {
   return most * 57.29577951308232;
 }
 
+// How far the joints swing to and fro on the floor: all they turn from half a second after he lies
+// on his chest or his back, beyond how far they end from where they were.
+struct Swing {
+  std::array<gr::Quat, gr::kMostParts> first{}, was{};
+  double lain_s = 0, turned = 0;
+
+  static double between(const gr::Quat& a, const gr::Quat& b) {
+    return gd::length(gr::turn_of(ge::core::multiply(b, gr::inverse(a))));
+  }
+  void step(const gr::Corpse& c, size_t chest) {
+    lain_s = lain_s > 0 || c.touching[chest] ? lain_s + kDt : 0;
+    for (size_t i = 1; i < static_cast<size_t>(c.parts); ++i) {
+      const auto up = static_cast<size_t>(c.body->part[i].parent);
+      const gr::Quat now = ge::core::multiply(gr::inverse(c.part[up].at.q), c.part[i].at.q);
+      if (lain_s <= 0.5 || c.joint[i].torn)
+        first[i] = now;
+      else
+        turned += between(was[i], now);
+      was[i] = now;
+    }
+  }
+  double each(int32_t parts) const {  // radians a joint
+    double sum = turned;
+    for (size_t i = 1; i < static_cast<size_t>(parts); ++i) sum -= between(first[i], was[i]);
+    return sum / (parts - 1);
+  }
+};
+
 double stretched_share(const Dead& d) {
   int64_t edges = 0, far = 0;
   const std::vector<uint32_t>& t = d.index.skin;
@@ -273,6 +303,7 @@ void deaths(gl::Lab& lab, const Figure& fig) {
   std::vector<std::vector<std::string>> rows;
   const gr::BoxWorld floor;
   const gr::World world = gr::world_of(floor);
+  const gr::CorpseSettings set;
   double step_us = 0;
   int64_t steps = 0;
   for (int r = 0; r < rows_n; ++r) {
@@ -283,6 +314,9 @@ void deaths(gl::Lab& lab, const Figure& fig) {
     gr::strike(d.corpse, b);
     const int32_t chest = fig.man.skeleton.find("chest");
     double gap = 0, past = 0, low = 0, lies = 0, stretch = 0, rest = -1, down = -1;
+    // The most energy a step ever added, and how far the joints swing on the floor.
+    double made = 0, had = gr::energy(d.corpse, set.gravity);
+    Swing swing;
     std::vector<gl::Picture> film;
     size_t shown = 0;
     gl::draw_text(sheet, 4, r * (kH + 14) + 3,
@@ -310,12 +344,16 @@ void deaths(gl::Lab& lab, const Figure& fig) {
         draw(film.back(), 0, 0, d);
       }
       const auto t0 = std::chrono::steady_clock::now();
-      gr::step_corpse(d.corpse, world, {}, kDt);
+      gr::step_corpse(d.corpse, world, set, kDt);
       if (t < 1.5) {
         step_us += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0)
                        .count();
         ++steps;
       }
+      const double has = gr::energy(d.corpse, set.gravity);
+      if (!d.corpse.squats) made = std::max(made, has - had);
+      had = has;
+      swing.step(d.corpse, static_cast<size_t>(chest));
       gap = std::max(gap, widest_gap(d.corpse));
       past = std::max(past, past_range(d.corpse));
       const bool low_now = d.corpse.part[static_cast<size_t>(chest)].at.p.y < 0.2 * d.corpse.height;
@@ -325,20 +363,28 @@ void deaths(gl::Lab& lab, const Figure& fig) {
     const std::string which = std::string("death '") + death.id + "'";
     if (rest < 0) lab.fail(which + " is not at rest after 6 s", "see settle in corpse_step.cpp");
     if (down < 0) lab.fail(which + " ends with its chest up", "see topples in corpse_step.cpp");
+    if (made > 0.001)
+      lab.fail(which + " gained " + num(100 * made, 2) + "% of its weight x height in one step",
+               "a dead body makes no energy: see speeds_after in corpse_solve.cpp");
+    const double wobble = swing.each(d.corpse.parts);
+    if (wobble > 0.1)
+      lab.fail(which + " wobbles on the floor: its joints swung " + num(wobble, 2) + " rad each",
+               "see joint_holds in corpse_solve.cpp");
     if (past_range(d.corpse) > 15)
       lab.fail(which + " lies with a joint past its range", "see joint_range in corpse_solve.cpp");
     // A heel may dip for a moment as a leg gives way; what lies there lies on the floor.
     if (low < -0.04 * d.corpse.height || lies < -0.01 * d.corpse.height)
       lab.fail(which + " has its skin in the floor", "see bear in corpse_solve.cpp and press.hpp");
     rows.push_back({death.id, gr::manner_name(d.corpse.nerves.manner), num(down, 2), num(rest, 2),
-                    num(gap, 2), num(past, 0), num(-low, 2), num(stretch, 2)});
+                    num(gap, 2), num(past, 0), num(-low, 2), num(stretch, 2), num(100 * made, 3),
+                    num(wobble, 2)});
     lab.metric(std::string(death.id) + "-rest", rest, "s");
     if (!film.empty())
       lab.attach(std::string(death.id) + ".gif", gl::encode_gif_frames(film, 3), gl::Det::measured);
   }
   lab.table({"every death",
              {"death", "manner", "down-s", "rest-s", "gap-units", "past-range-deg", "sunk-units",
-              "skin-stretched-%"},
+              "skin-stretched-%", "energy-made-%", "wobble-rad"},
              rows});
   lab.metric("step", step_us / static_cast<double>(std::max<int64_t>(steps, 1)), "us",
              gl::Det::measured);

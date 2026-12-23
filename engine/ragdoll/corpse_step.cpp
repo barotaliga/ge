@@ -7,7 +7,7 @@
 // pulls through a wall stays there. A ball lying still on something keeps what it knows and looks
 // again now and then.
 //
-// REST. A piece is still when all its parts are slow, none of its muscles pulls and it bears on
+// REST. A piece is still when all its parts are slow, none of its muscles holds and it bears on
 // something. It then stops outright and costs nothing until something wakes it. One that lies on
 // the ground and only stirs takes half the small steps.
 //
@@ -36,11 +36,18 @@ using detail::sub;
 
 constexpr double kLying = 0.6;  // heights/s: no part of a body lying down is faster
 
+// heights/s: a limb nothing holds up that sinks faster is falling.
+constexpr double kFalls = 0.05;
+constexpr double kFallS = 1.5;      // and how long a body that lies waits for one
+constexpr double kStillIn = 0.003;  // heights: deeper in the floor than this it may not stop
+
 constexpr double kSquats = 0.27;  // heights: a chest this far over what bears it is not lying
 constexpr double kSits = 0.15;    // nor one this far over it with his back
 constexpr double kUpright = 0.4;  // up by more than this (a sine)
 constexpr double kSquatS = 2.5;   // for so long it is tipped
-constexpr double kTips = 0.5;     // by this share of its weight
+constexpr double kTips = 0.25;    // by this share of its weight
+
+bool is_core(PartKind k) { return k == PartKind::belly || k == PartKind::chest; }
 
 struct Around {
   const World* world;
@@ -57,13 +64,17 @@ void meet_surface(Corpse& c, size_t part, std::array<Touch, 2>& ts, const Contac
   const bool known = slot != nullptr;
   if (slot == nullptr) slot = !ts[0].on ? &ts[0] : !ts[1].on ? &ts[1] : &ts[c.steps & 1];
   const double inside = dot(sub(hit.at, centre), hit.normal);
-  const double kept = known ? slot->sunk : 0;
+  // A surface looked at again is the same one: what presses the ball into it has not been let in.
+  const bool same =
+      known || (slot->age > 0 && dot(slot->normal, hit.normal) > 0.95 &&
+                std::abs(dot(sub(slot->at, hit.at), hit.normal)) < 0.2 * c.body->part[part].ball_r);
+  const double kept = same ? slot->sunk : 0;
   slot->on = true;
   slot->at = hit.at;
   slot->normal = hit.normal;
   slot->age = 0;
   // Found inside: it is let out at its own pace, not thrown out.
-  slot->sunk = inside > 0 ? (known ? std::min(kept, inside) : inside) : 0;
+  slot->sunk = inside > 0 ? (same ? std::min(kept, inside) : inside) : 0;
   const double fast = -dot(v, hit.normal);
   if (!known && fast > 0.9 * c.height && c.time - c.landed_at[part] > 0.12 &&
       c.events_n < kMaxEvents) {
@@ -148,7 +159,10 @@ void look_round(Corpse& c, const Around& a, size_t i) {
 void settle(Corpse& c, const CorpseSettings& set, double dt) {
   const auto n = static_cast<size_t>(c.parts);
   std::array<double, kMostParts> fastest{}, energy{}, mass{};
-  std::array<bool, kMostParts> borne{}, pulled{};
+  std::array<bool, kMostParts> borne{}, pulled{}, trunk{};
+  c.down.fill(false);
+  for (size_t i = 0; i < n; ++i)
+    trunk[static_cast<size_t>(c.island[i])] |= is_core(c.body->part[i].kind);
   for (size_t i = 0; i < n; ++i) {
     const auto r = static_cast<size_t>(c.island[i]);
     const Solid& s = c.body->part[i];
@@ -157,12 +171,26 @@ void settle(Corpse& c, const CorpseSettings& set, double dt) {
     energy[r] += s.mass * v * v / (c.height * c.height);
     mass[r] += s.mass;
     borne[r] = borne[r] || c.touching[i];
+    c.down[r] |= c.touching[i] && (!trunk[r] || is_core(s.kind));
     // What lies on something is pressed flat there, so it rolls hard and not for long.
     const double spin = length(c.part[i].w);
     if (c.touching[i] && spin > 1e-9)
       c.part[i].w = mul(c.part[i].w, std::max(0.0, 1 - dt * (2 + 10 / spin)));
     const Muscle& m = c.nerves.muscle[i];
-    pulled[r] = pulled[r] || (!c.joint[i].torn && (m.tone > 0.02 || m.jerk != 0));
+    pulled[r] = pulled[r] || (!c.joint[i].torn && m.tone > 0.02);
+    // Nor does it stop while the floor still lets it out.
+    for (int32_t b = 0; b < s.balls; ++b)
+      for (const Touch& t : c.touch[i * kPartBalls + static_cast<size_t>(b)])
+        pulled[r] = pulled[r] || (t.on && t.sunk > kStillIn * c.height && c.lain_s[r] < 1);
+  }
+  // A limb that nothing holds up is still on its way down, however still the rest of him lies.
+  std::array<bool, kMostParts> held{}, falls{};
+  for (size_t i = n; i-- > 1;) {
+    held[i] = held[i] || c.touching[i];
+    if (c.body->part[i].parent < 0 || c.joint[i].torn) continue;
+    held[static_cast<size_t>(c.body->part[i].parent)] |= held[i];
+    falls[static_cast<size_t>(c.island[i])] |=
+        !held[i] && dot(c.part[i].v, set.gravity) > kFalls * c.height * length(set.gravity);
   }
   c.lying = true;
   for (size_t r = 0; r < n; ++r) {
@@ -178,7 +206,7 @@ void settle(Corpse& c, const CorpseSettings& set, double dt) {
     const double creep = (4 + 4 * c.lain_s[r]) * set.rest_speed;
     if (mean < set.rest_speed && fastest[r] < 5 * set.rest_speed)
       c.still_s[r] += dt;
-    else if (mean < creep)
+    else if (mean < creep && !(falls[r] && c.lain_s[r] < kFallS))
       c.still_s[r] += 0.5 * dt;  // creeping: it is stopped in the end
     else
       c.still_s[r] = 0;
@@ -187,7 +215,7 @@ void settle(Corpse& c, const CorpseSettings& set, double dt) {
     if (calm > 0) {
       const double keep = 1 / (1 + (14 * calm + 80 * c.still_s[r]) * dt);
       for (size_t i = 0; i < n; ++i)
-        if (c.island[i] == static_cast<int32_t>(r))
+        if (c.island[i] == static_cast<int32_t>(r) && (held[i] || c.lain_s[r] > kFallS))
           c.part[i].v = mul(c.part[i].v, keep), c.part[i].w = mul(c.part[i].w, keep);
     }
     if (c.still_s[r] < set.rest_s) continue;
@@ -206,7 +234,8 @@ void settle(Corpse& c, const CorpseSettings& set, double dt) {
 
 // A dead man does not squat. One whose folded legs happen to carry him in balance is tipped to the
 // side he leans to, as the least thing would do; the pull it takes, over his trunk. On what holds
-// him up in earnest (a wall, a stair) he is left alone after a while.
+// him up in earnest (a wall, a stair) he is left alone after a while. It is the one push a dead
+// body gets that is not a blow, a fall or a floor (`squats` tells); his feet slide out meanwhile.
 Vec3 topples(Corpse& c, const Vec3& gravity, double dt) {
   c.squats = false;
   if (!c.body->stands || c.squat_s > kSquatS) return {0, 0, 0};
@@ -240,7 +269,7 @@ Vec3 topples(Corpse& c, const Vec3& gravity, double dt) {
 }
 
 void step_it(Corpse& c, const World& world, const CorpseSettings& set, double dt) {
-  run_nerves(c, dt);
+  run_nerves(c);
   c.time += dt;
   const auto n = static_cast<size_t>(c.parts);
   if (resting(c)) return;
@@ -264,7 +293,7 @@ void step_it(Corpse& c, const World& world, const CorpseSettings& set, double dt
     }
     for (int32_t b = 0; b < c.body->part[i].balls; ++b)
       for (Touch& t : c.touch[i * kPartBalls + static_cast<size_t>(b)])
-        t.sunk = std::max(0.0, t.sunk - 0.35 * c.height * dt);
+        t.sunk = std::max(0.0, t.sunk - 0.2 * c.height * dt);
   }
   for (size_t k = 0; k < static_cast<size_t>(c.pairs); ++k) {
     const size_t one = c.pair[k][0], two = c.pair[k][1];
@@ -274,7 +303,7 @@ void step_it(Corpse& c, const World& world, const CorpseSettings& set, double dt
     const Vec3 gap = sub(c.part[two].at.p, c.part[one].at.p);
     c.pair_near[k] = dot(gap, gap) < far * far;
   }
-  // A body that lies there twitching needs no finer steps than its slow joints ask for.
+  // A body that lies there needs no finer steps than its slow joints ask for.
   const int32_t small = std::max(c.lying ? set.substeps / 2 : set.substeps, 1);
   for (int32_t k = 0; k < small; ++k) small_step(c, set, dt / small, tip);
   settle(c, set, dt);

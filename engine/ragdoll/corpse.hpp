@@ -1,5 +1,5 @@
 // A BODY THAT HAS DIED: every part of a physique (engine/ragdoll/physique.hpp) as a solid with its
-// own place, turn and speed, held together by its joints, with muscles that still pull for a while
+// own place, turn and speed, held together by its joints, with muscles that still hold for a while
 // and joints that tear. The game makes one from the pose its creature died in, strikes it with the
 // killing blow, and steps it through its world; the mesh follows the parts
 // (engine/ragdoll/hide.hpp).
@@ -8,7 +8,7 @@
 // parts move freely, then every joint, range and touch is put right once, and the speeds are what
 // the parts then did. That is the whole trick to a body with no wobble: a joint is as stiff as the
 // steps are small, nothing is a spring, and what a solid keeps (its spin, its weight at the hip
-// and not at the ankle) it keeps by itself.
+// and not at the ankle) it keeps by itself. From the blow on its energy only falls (`energy`).
 //
 // PIECES. A torn joint is only a joint no longer held. Both sides stay in the same corpse, so an
 // arm that comes off keeps its elbow and its wrist, and a body in five pieces costs what it did in
@@ -113,6 +113,7 @@ struct Corpse {
   std::array<bool, kMostParts> touching{};                    // some ball of it bears on something
   std::array<double, kMostParts> landed_at{};                 // when it last hit hard
   std::array<int32_t, kMostParts> island{};                   // the root part of its piece
+  std::array<bool, kMostParts> down{};                        // by island root: its trunk lies
   std::array<double, kMostParts> lain_s{};                    // by island root: how long down
   std::array<double, kMostParts> still_s{};                   // by island root: how long still
   std::array<bool, kMostParts> asleep{};                      // by island root
@@ -159,5 +160,10 @@ void wake(Corpse& c);
 
 // How fast the body's own parts and pieces move: kinetic energy, per unit of mass, heights^2/s^2.
 double liveliness(const Corpse& c);
+
+// All the energy it has, its speed and its height over the world's origin, as a share of its
+// weight times its height. After the blow it only ever falls: a step that raises it is a bug,
+// unless `squats` says the body was tipped over.
+double energy(const Corpse& c, const Vec3& gravity);
 
 }  // namespace ge::ragdoll

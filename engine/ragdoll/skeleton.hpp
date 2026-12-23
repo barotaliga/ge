@@ -60,7 +60,7 @@ enum class PartKind : uint8_t {
 inline constexpr int32_t kPartKinds = static_cast<int32_t>(PartKind::kCount);
 
 enum class Tissue : uint8_t {
-  flesh,    // skin, fat and muscle round a bone: bleeds, twitches, tears ragged
+  flesh,    // skin, fat and muscle round a bone: bleeds, tears ragged
   bone,     // bare bone or horn: no muscle, breaks clean
   machine,  // metal: heavy, stiff joints, breaks with no blood
   gear,     // not the creature at all: falls from it when its grip goes
