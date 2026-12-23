@@ -154,10 +154,10 @@ bool in_niche(const bake::Bvh& bvh, const V3& p, const V3& n) {
 // wall would light nothing but its own niche from there, so its light stands as far out as clears
 // the niche's mouth.
 V3 out_of_niche(const bake::Bvh& bvh, const V3& at, const V3& n) {
-  constexpr double kStep = 0.1;
+  constexpr int kSteps = 12;
   if (!in_niche(bvh, at, n)) return at;
-  for (double out = kStep; out <= kNicheDeepM; out += kStep) {
-    const V3 q = add_scaled(at, n, out);
+  for (int i = 1; i <= kSteps; ++i) {
+    const V3 q = add_scaled(at, n, kNicheDeepM * i / kSteps);
     if (!sees(bvh, at, q)) break;
     if (in_niche(bvh, q, n)) continue;
     const V3 clear = add_scaled(q, n, kOutM);
