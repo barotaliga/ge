@@ -1,6 +1,6 @@
 // The pictures beside the saves (save_pictures.hpp).
 //
-// ge:summary A save's picture found by the names its game gives, read once and kept
+// ge:summary A save's picture out of the save, else by the names its game gives, read once and kept
 // ge:keywords menu save-picture load-page read cache
 // ge:skill ui
 // ge:test tests/shooters_edge_menu_slots_test.cpp
@@ -14,6 +14,7 @@
 
 #include "assets/image.hpp"
 #include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/classic/content/save_picture.hpp"
 
 namespace shooters_edge::menu {
 
@@ -31,11 +32,27 @@ const ge::ui::Image* SavePictures::picture(const std::string& name,
   return read_.emplace(name, std::move(made)).first->second.get();
 }
 
+const ge::ui::Image* SavePictures::own(const std::string& slot,
+                                       const ge::classic::content::SearchPath& files) {
+  std::string stamp = ge::classic::content::save_stamp(files, slot);
+  if (stamp.empty()) return nullptr;
+  Own& kept = own_[slot];
+  if (kept.stamp == stamp) return kept.image.get();
+  kept = {.stamp = std::move(stamp), .image = nullptr};
+  if (ge::assets::Image file; ge::classic::content::read_save_picture(files, slot, file)) {
+    kept.image = std::make_unique<ge::ui::Image>();
+    kept.image->width = file.width;
+    kept.image->height = file.height;
+    kept.image->rgba = std::move(file.rgba);
+  }
+  return kept.image.get();
+}
+
 void SavePictures::dress(ge::ui::Menu& menu, const Host& host,
                          const ge::classic::content::SearchPath* files) {
   const MenuTable& table = table_of(host);
   const auto names_of = game_table(table).save_pictures;
-  if (names_of == nullptr || files == nullptr) return;
+  if (files == nullptr) return;
   const std::vector<std::string> slots = slot_names(table);
   for (const std::string_view id : {"load", "save"}) {
     ge::ui::Page* page = menu.page(id);
@@ -45,12 +62,37 @@ void SavePictures::dress(ge::ui::Menu& menu, const Host& host,
       if (i >= slots.size()) continue;  // BACK, a gap
       it.picture = nullptr;
       if (i >= host.saves.size() || host.saves[i].empty()) continue;
+      it.picture = own(it.id, *files);
+      if (it.picture != nullptr || names_of == nullptr) continue;
       for (const std::string& name : names_of(it.id, host.saves[i])) {
         it.picture = picture(name, *files);
         if (it.picture != nullptr) break;
       }
     }
   }
+}
+
+ge::ui::Rect save_picture_box(const std::vector<ge::ui::Rect>& rows, const ge::ui::Image& image,
+                              int width, int height) {
+  const auto w = static_cast<float>(width), h = static_cast<float>(height);
+  float top = h, right = 0, foot = 0;
+  for (const ge::ui::Rect& r : rows) {
+    if (r.w <= 0 || r.h <= 0) continue;
+    top = std::min(top, r.y), right = std::max(right, r.right()), foot = std::max(foot, r.bottom());
+  }
+  if (image.empty() || foot <= 0 || width <= 0 || height <= 0) return {};
+  const float gap = h / 50;
+  const auto fit = [&](const ge::ui::Rect& room) {
+    const float k = std::min(room.w / static_cast<float>(image.width),
+                             room.h / static_cast<float>(image.height));
+    const float pw = std::max(k, 0.0f) * static_cast<float>(image.width);
+    return ge::ui::Rect{room.x + (room.w - pw) / 2, room.y, pw,
+                        std::max(k, 0.0f) * static_cast<float>(image.height)};
+  };
+  const ge::ui::Rect under = fit({gap, foot + gap, w - 2 * gap, h - foot - 2 * gap});
+  const ge::ui::Rect beside = fit({right + gap, top, w - right - 2 * gap, h - top - gap});
+  const ge::ui::Rect& best = under.w >= beside.w ? under : beside;
+  return best.w >= w / 10 ? best : ge::ui::Rect{};
 }
 
 }  // namespace shooters_edge::menu

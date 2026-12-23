@@ -59,6 +59,7 @@ void q1_remote_stop(Remote& r);
 JoinedEnd* q1_remote_end(Remote& r);
 void q1_remote_command(Remote& r, const std::string& line);
 std::string q1_remote_foot(const Remote& r, double& progress);
+bool q1_remote_fetching(const Remote& r, client::JoinShown& shown);
 bool q1_remote_live_mic(const Remote& r);
 bool q1_remote_spectator(const Remote& r);
 void q1_remote_user_info(Remote& r);
