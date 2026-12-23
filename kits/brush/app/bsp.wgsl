@@ -64,7 +64,7 @@
 // them): about an eighth over what each reached when its line was written. An entry past its
 // line grew: see that the growth is its own look's, then move the line. A look added to this
 // shader moves no other look's line.
-#budget vs_modern 5400
+#budget vs_modern 5500
 #budget vs_baked 5700
 #budget vs_live 5700
 #budget fs_lit 58700
@@ -133,7 +133,8 @@ struct Bsp {
   // drawn in the see-through pass (`fs_over_*`), a warped face not named for one as water
   liquid_alpha: vec4f,
   // the flat colours (Options::flat_walls and kin): rgb linear, w 1 on; the walls', the floors'
-  // and the sky's (w -1: in a coarse view alone, `flat_sky`)
+  // and the sky's (w -1: in a coarse view alone, `flat_sky`; -2: that, and
+  // a sky played over the frame hides nothing behind it, `vs_modern_of`)
   flat_wall: vec4f,
   flat_floor: vec4f,
   fast_sky: vec4f,
@@ -565,8 +566,15 @@ fn vs_modern(v: VsIn, @builtin(vertex_index) vi: u32) -> ModernIo {
 }
 // Outside the view, whole triangles of it clipped away.
 const kClippedAway = vec4f(2.0, 2.0, 2.0, 1.0);
+// A sky the map plays itself hides nothing the map's visibility let through: in the frame's own
+// view its faces stand behind all else, so a tower that rises through one is seen whole. A second
+// view is drawn without that set, and the rooms past a sky's wall stay hidden in it.
+const kSkyBehind = 1e-9;
 fn vs_modern_of(v: VsIn, vi: u32) -> ModernIo {
-  let o = vertex(v, vi);
+  var o = vertex(v, vi);
+  if ((v.kind & 0xffu) == kSky && bsp.fast_sky.w < -1.5 && !second_view()) {
+    o.clip.z = o.clip.w * kSkyBehind;
+  }
   var lit = 0.0;
   if (((v.kind >> 8u) & 2u) != 0u) {
     lit = highlight(o.world, o.nrm);

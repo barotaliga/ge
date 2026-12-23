@@ -175,6 +175,7 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
   shines_of.assign(n_tex, false);
   for (size_t r = 0; r < reflections.size(); ++r) {
     own[n_tex + r] = reflections[r]->reflection;
+    brighten_picture(own[n_tex + r], source.picture_gamma);
     if (reflections[r]->reflection_blends) continue;  // its alpha is how it blends
     for (size_t at = 3; at < own[n_tex + r].size(); at += 4) own[n_tex + r][at] = 0;  // no glow
   }
@@ -221,6 +222,7 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
         cover[size_t(y) * tw + x] = src[3];
       }
     }
+    brighten_picture(rgba, source.picture_gamma);
     own[i] = std::move(rgba);
     own_cover[i] = std::move(cover);
     scale_of[i] = k;
