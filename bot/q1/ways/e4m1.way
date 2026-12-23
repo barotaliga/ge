@@ -1,0 +1,11 @@
+# e4m1: the buttons, keys and triggers that open the way, in order, and the way out.
+trigger 960 544 -16    # starts the platform at 1584 1376 312
+trigger 960 468 450    # opens the door at 880 416 482
+button 696 416 482     # opens the door at 1556 784 -136, opens the door at 1564 464 112 and 1 more
+key 1408 1408 392      # the gold key
+trigger 1976 1708 188  # opens the door at 1920 1864 204, arms the teleporter at 1560 2016 196
+button 1312 408 312    # opens the door at 1556 784 -136, opens the door at 1564 464 112 and 1 more
+trigger 1664 572 -132  # opens the door at 1416 2020 208
+button 2072 -104 296   # opens the door at 2440 128 144
+button 2368 440 120    # opens the door at 2080 472 -216, opens the door at 2080 392 -216
+exit 2072 -860 116     # to e4m2

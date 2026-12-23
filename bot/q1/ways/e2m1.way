@@ -1,0 +1,15 @@
+# e2m1: the buttons, keys and triggers that open the way, in order, and the way out.
+key 1848 1320 88       # the gold key
+trigger 1848 1316 76   # opens the door at 1848 848 144
+trigger 1216 232 24    # opens the door at 1216 184 -8, opens the door at 1216 184 24 and 1 more
+trigger 264 136 56     # opens the door at 1216 184 -8, opens the door at 1216 184 24 and 1 more
+button 576 1064 -247   # opens the door at 256 1568 76
+trigger 1940 -116 136  # opens the door at 2296 -416 176
+button 1296 1084 240   # opens the door at 1296 1024 112
+button 1192 1084 64    # opens the door at 1296 1024 112
+key 576 -96 40         # the silver key
+key 1744 424 152       # the silver key
+button 920 1976 48     # opens the hidden door at 976 1656 72
+button 256 1492 200    # opens the door at 256 1568 76
+button 384 1644 48     # opens the door at 256 1568 76
+exit -64 -24 44        # to e2m2

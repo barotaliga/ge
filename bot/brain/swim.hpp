@@ -71,6 +71,11 @@ struct SwimSettings {
 // surface before he climbs: Quake II's bank is out of a level swimmer's reach.
 MoveCmd swim_out(const MoveState& s, Vec3f exit, int msec, const MoveSettings* set = nullptr);
 
+// That climb run on the move from `from` to the node at `to`: its time when there within `seconds`,
+// else -1.
+float swim_out_time(const MoveWorld& world, const MoveSettings& set, Vec3f from, Vec3f to,
+                    float seconds);
+
 // Fills `f` over the water of `world` inside the graph's bounds; `exits` marks the nav nodes a
 // swimmer may leave the water at (its size the graph's node count).
 // `same_water`, a field built over the same world and graph, lends its wet cells (another set of

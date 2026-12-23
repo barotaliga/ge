@@ -60,10 +60,11 @@ struct SkyBehindRoom {
 };
 
 // This frame's, from its own block: the scene of `fog` (null: none) where `sky_shown`, and the
-// fog's colour. `brightening` as `flat_distance_fog` takes it.
+// fog's colour. `brightening` as `flat_distance_fog` takes it; `clouds_away` how far off the
+// scene's clouds hang (material_draw.hpp's `clouds_away` from the scene's eye).
 void prepare_sky_behind(gpu::Device& device, SkyBehind& behind, const SkyBehindRoom& room,
                         const render::FrameUniforms& frame, const FrameFog* fog, float brightening,
-                        bool sky_shown);
+                        bool sky_shown, float clouds_away = 0);
 
 // "bsp.portal", again: the scene into its own picture; nothing when the frame has none.
 void encode_sky_scene(const BspDraw& draw, const SkyBehind& behind,

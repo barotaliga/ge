@@ -22,6 +22,7 @@
 #include "bot/brain/launcher_fire.hpp"
 #include "bot/brain/water.hpp"
 #include "bot/brain/way_keys.hpp"
+#include "bot/brain/way_parts.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "shooter/trace.hpp"
@@ -380,6 +381,26 @@ void shot_doors_init(Fighter& f, const sb::NavGraph& g, const ge::shooterbots::B
 
 }  // namespace
 
+float door_open_s(const ge::shooterbots::EntityBlock& door, const ge::shooter::WorldEntity& at) {
+  const char* wait = sb::block_value(door, "wait");
+  const float w = wait ? static_cast<float>(std::atof(wait)) : 3.f;
+  if (w <= 0) return 0;
+  const char* angle = sb::block_value(door, "angle");
+  const char* speed = sb::block_value(door, "speed");
+  const char* lip = sb::block_value(door, "lip");
+  const float a = angle ? static_cast<float>(std::atof(angle)) : 0.f;
+  const sh::Vec3f size = at.absmax - at.absmin;
+  float along = size.z;
+  if (a != -1 && a != -2) {
+    const double r = static_cast<double>(a) * ge::core::kPi / 180.0;
+    along = static_cast<float>(std::fabs(ge::core::libm::cos(r) * size.x) +
+                               std::fabs(ge::core::libm::sin(r) * size.y));
+  }
+  const float travel = std::fmax(0.f, along - (lip ? static_cast<float>(std::atof(lip)) : 8.f));
+  const float v = speed && std::atof(speed) > 0 ? static_cast<float>(std::atof(speed)) : 100.f;
+  return w + travel / v;
+}
+
 std::vector<std::string> button_fires(const std::vector<sb::EntityBlock>& blocks,
                                       const char* target) {
   std::vector<std::string> names;
@@ -553,6 +574,13 @@ void buttons_init(Fighter& f, const sb::NavGraph& g, const ge::shooterbots::BotV
       button_behind(g, s, bs, doors, 900);
     }
     const std::vector<std::string> fired = button_fires(blocks, target);
+    for (const sb::EntityBlock& c : blocks) {
+      const char* kind = sb::block_value(c, "classname");
+      const char* name = sb::block_value(c, "targetname");
+      if (kind && name && std::strcmp(kind, "trigger_counter") == 0 &&
+          std::find(fired.begin(), fired.end(), name) != fired.end())
+        bs.counted = true;
+    }
     const auto fires = [&](const sb::EntityBlock& d) {
       const char* dm = sb::block_value(d, "model");
       return dm && button_opens(fired, d) ? entity_on(s, dm) : -1;
@@ -569,35 +597,9 @@ void buttons_init(Fighter& f, const sb::NavGraph& g, const ge::shooterbots::BotV
       const int door = fires(d);
       if (door < 0) continue;
       bs.doors.push_back(door);
-      // A door's wait (3 s unless it says; -1: it stays open): the button's doors open as long as
-      // the shortest.
-      // and its travel each way (its speed, 100 unless it says, over its size along the way it
-      // moves less its lip, 8 unless it says): passable from soon after it starts to soon after
-      // it starts back.
-      const char* wait = sb::block_value(d, "wait");
-      const float w = wait ? static_cast<float>(std::atof(wait)) : 3.f;
-      {
-        const ge::shooter::WorldEntity& de = s.world.entities[static_cast<size_t>(door)];
-        const char* angle = sb::block_value(d, "angle");
-        const char* speed = sb::block_value(d, "speed");
-        const char* lip = sb::block_value(d, "lip");
-        const float a = angle ? static_cast<float>(std::atof(angle)) : 0.f;
-        const sh::Vec3f size = de.absmax - de.absmin;
-        float along = 0;
-        if (a == -1 || a == -2) {
-          along = size.z;
-        } else {
-          const double r = static_cast<double>(a) * ge::core::kPi / 180.0;
-          along = static_cast<float>(std::fabs(ge::core::libm::cos(r) * size.x) +
-                                     std::fabs(ge::core::libm::sin(r) * size.y));
-        }
-        const float travel =
-            std::fmax(0.f, along - (lip ? static_cast<float>(std::atof(lip)) : 8.f));
-        const float v =
-            speed && std::atof(speed) > 0 ? static_cast<float>(std::atof(speed)) : 100.f;
-        const float open = w > 0 ? w + travel / v : 0;
-        if (open > 0 && (bs.open_s <= 0 || open < bs.open_s)) bs.open_s = open;
-      }
+      // The button's doors stay open as long as the shortest.
+      const float open = door_open_s(d, s.world.entities[static_cast<size_t>(door)]);
+      if (open > 0 && (bs.open_s <= 0 || open < bs.open_s)) bs.open_s = open;
       // (`fields`) A WAY when fired: not one that starts open (a bridge's) nor one that hurts more
       // than a door's push (dm2's crusher walls by the pillar armours: a trap, not a way).
       const char* sf = sb::block_value(d, "spawnflags");
@@ -848,7 +850,16 @@ void poke_trigger(Fighter& f, const ge::shooterbots::BotView& s, int me, const B
                   double t, sh::MoveCmd& cmd) {
   if (!b.shoot) return;
   const Stats st = read_stats(s, me, *f.arsenal);
-  if (blast_in_hand(f, st, t) && blast_bursts_near(f, s, me, cmd.angles, kPokeFar)) {
+  const bool too_near = blast_bursts_near(f, s, me, cmd.angles, kPokeFar);
+  // The launcher is not taken up again meanwhile: asked for at every chance, it was back in his
+  // hands before the other gun went off (e3m7: ten seconds at a button four feet away).
+  for (const BotWeapon& w : st.arsenal->weapons)
+    if (too_near && w.blast && w.number == cmd.impulse) {
+      cmd.impulse = 0;
+      f.asked_weapon = 0;
+      f.impulse_at = -1e9;
+    }
+  if (too_near && blast_in_hand(f, st, t)) {
     cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonAttack);
     if (const int gun = close_gun(st); gun > 0 && t - f.impulse_at >= kCloseAsk_s) {
       cmd.impulse = static_cast<uint8_t>(gun);
@@ -893,6 +904,9 @@ void button_poke_cmd(Fighter& f, const ge::shooterbots::BotView& s, int me, doub
   if (sb::leaping_mode(f.bot.pilot.pilot.mode) || sb::route_on_mover(f.bot.pilot.pilot)) return;
   const ButtonSpot& b = f.button_spots[static_cast<size_t>(f.poke)];
   const sh::Vec3f self = s.world.entities[static_cast<size_t>(me)].origin;
+  // One that turns on the teleporter round him for a moment: not before he is in it (e3m7's, shot
+  // on the way down into the pit, was over again as he landed).
+  if (b.within && !way_parts::touches(self, b.in_lo, b.in_hi)) return;
   const sh::Vec3f eye{self.x, self.y, self.z + 22};
   const bool by_look = f.features[sb::Feature::pokelook];
   if (by_look ? !f.poke_looked : !sees(s, eye, b)) return;

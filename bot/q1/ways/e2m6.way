@@ -1,0 +1,17 @@
+# e2m6: the buttons, keys and triggers that open the way, in order, and the way out.
+trigger 608 48 -480     # opens the door at 608 200 -536, opens the door at 608 360 -648 and 3 more
+button 1124 408 -456    # opens the hidden door at 1744 384 -524
+button 2512 468 -360    # opens the door at 2872 -72 -584
+trigger 2480 280 -384   # opens the door at 608 792 -536, opens the door at 608 632 -648 and 4 more
+trigger 128 1292 -608   # starts the platform at 128 1280 -824, starts the platform at 608 1280 -784
+trigger 232 1280 -956   # starts the platform at 128 1280 -824, starts the platform at 608 1280 -784
+button 772 1272 -936    # opens the door at 608 1200 -720
+button 944 1064 -720    # opens the door at 608 1200 -720
+button 1184 1348 -736   # opens the door at 1040 1152 -704
+button 1328 964 -720    # opens the door at 608 1360 -520
+key 800 1312 -536       # the gold key
+trigger 800 1312 -548   # opens the door at 960 1064 -528
+trigger 1384 1272 -992  # opens the door at 312 496 -536, opens the door at 472 496 -648 and 2 more
+trigger 16 496 -888     # opens the door at -120 1000 -392
+trigger -140 500 -1032  # starts the platform at -200 544 -984, starts the platform at -200 448 -984
+exit -968 496 -952      # to start

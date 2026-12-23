@@ -50,6 +50,7 @@
 
 #include "brush/app/material_portal.hpp"
 #include "brush/app/material_scene.hpp"
+#include "brush/app/view_reach.hpp"
 #include "brush/map.hpp"
 #include "brush/material.hpp"
 
@@ -101,17 +102,8 @@ struct LightMemory {
   void forget() { held.clear(); }
 };
 
-// One view of a frame, for the walk.
-struct LightView {
-  const Map* map = nullptr;
-  uint32_t leaf = 0;               // where the view sees the map from
-  std::span<const uint8_t> areas;  // as `potentially_visible` takes them
-  bool whole = false;              // every leaf is in the view
-  float eye[3] = {};
-  // The picture's four edges through the eye: a point is inside edge e when its dot with
-  // edges[e], less edges[e][3], is over 0.
-  float edges[4][4] = {};
-};
+// One view of a frame, for the walk (view_reach.hpp).
+using LightView = LeafView;
 // The edges of a picture seen from `eye` (its fields of view in degrees).
 void view_edges(const SceneEye& eye, float fov_x, float fov_y, float out[4][4]);
 

@@ -8,14 +8,17 @@ Out by its exit, and the saves he went on from (goldens in `rtcw-play`):
 | Level | skill 0 | 1 | 2 | 3 |
 | --- | --- | --- | --- | --- |
 | escape1 | out, 0 | out, 0 | out, 0 | out, 0 |
-| escape2 | out, 0 | out, 0 | out, 0 | out, 1 |
-| dam | out, 0 | out, 0 | out, 0 | out, 13 |
-| village2 | out, 1 | out, 1 | out, 1 | out, 9 |
-| chateau | out, 1 | out, 2 | out, 6 | out, 3 |
-| dark | out, 22 | out, 3 | out, 5 | out, 7 |
-| dig | out, 5 | out, 0 | out, 5 | out, 20 |
-| castle | out, 7 | out, 3 | out, 14 | out, 27 |
-| end | out, 7 | out, 1 | out, 11 | out, 7 |
+| escape2 | out, 0 | out, 0 | out, 1 | out, 0 |
+| dam | out, 11 | out, 0 | out, 36 | out, 27 |
+| village2 | out, 46 | out, 0 | out, 15 | out, 24 |
+| chateau | out, 0 | out, 26 | out, 7 | out, 11 |
+| dark | out, 0 | out, 7 | out, 23 | out, 30 |
+| dig | out, 18 | out, 42 | not recorded | out, 48 |
+| castle | out, 12 | out, 2 | out, 59 | out, 52 |
+| end | out, 6 | out, 5 | out, 12 | out, 0 |
+
+Dig on skill 2 has no trail: its giant at the head of the ladder kills him more than two hundred
+times there. M77cb's bot gets by him and records it.
 
 **What a run begins with.** A level of the sixth mission or later begins with what a player has
 found by then: his guns, each with half his pockets' worth of rounds, and full health. Like the

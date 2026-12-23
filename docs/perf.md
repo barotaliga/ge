@@ -1099,6 +1099,36 @@ open is the one place the CPU's spread matters. There, about two thirds of the t
 thread. `ge load`'s open is short (0.8 ms) because the play contract reuses the map its pilot
 built, so the open's spread is measured by the `gpu-load` lab, which builds the map itself.
 
+## The weapon effects
+
+Every hit, trail, ball, case and flame made anew (M132) against what they replace. An Apple M3 Max,
+1280x720, `r_quality 5`, a recorded match of each game played twice with each build in turn; each
+cell is the two runs' middle.
+
+| | Quake III | Quake II | Quake |
+| --- | --- | --- | --- |
+| Frames a second, mean | 684 → 698 | 500 → 500 | 610 → 677 |
+| The slowest 1% | 257 → 295 | 265 → 290 | 246 → 296 |
+| The GPU's frame, median | 0.82 → 0.89 ms | 1.58 → 1.55 ms | 1.13 → 1.00 ms |
+| The GPU's frame, 95% | 2.10 → 2.00 ms | 2.49 → 2.41 ms | 2.26 → 1.92 ms |
+| Marks on walls, their pass | 0.02 → 0.09 ms | 0.03 → 0.05 ms | 0.02 → 0.04 ms |
+
+Quake's flames alone went from 0.127 to 0.020 ms a frame. Quake III's median is the one loss, and
+the marks on its walls most of it: they have depth, a slope and a light where the old ones were flat
+pictures. What keeps them there:
+
+- Most of a mark is soot and powder on a level wall. There the shader skips the march, the slope and
+  the shade: 24 rocket craters over a 4 m wall went from 68 to 48 ms of the container's CPU
+  (llvmpipe, 640x360, the frame less the same frame without them), the picture 73 dB or better
+  against the one before.
+- `prepare_strikes` tests each record against the view and draws the runs in sight only: a frame
+  with no mark in view opens no pass.
+- A mark's box is drawn by its near faces against the depth, so the marks of the rooms behind a wall
+  shade nothing: 512 of them a metre behind the wall went from 0.38-1.00 to 0.12-0.24 ms of the
+  container's pass time (four runs each). This came after the table and is not timed on the Mac.
+
+The explosions march one ray a 2 x 2 block: a third of the cost at 960 x 540, the same picture.
+
 ## The slime
 
 What the liquid adds to a 1280x720 frame: the process's CPU milliseconds with the pool less those
@@ -1135,32 +1165,24 @@ That GPU is faster with the acid where the software one is slower. demo2, which 
 plays at 252 frames a second against 255.5, its slowest hundredth at 138 against 136; the field's steps
 take 0.003 ms a frame there on average.
 
-## The weapon effects
+## The living crust
 
-Every hit, trail, ball, case and flame made anew (M132) against what they replace. An Apple M3 Max,
-1280x720, `r_quality 5`, a recorded match of each game played twice with each build in turn; each
-cell is the two runs' middle.
+Lava's surface before and after its rafts, on the Apple M3 Max at 2560x1440, `r_quality 10`, over the
+first map's pool (`se-client`, two alternating rounds, the median; f72cbb4cf against 9f54dd841):
 
-| | Quake III | Quake II | Quake |
-| --- | --- | --- | --- |
-| Frames a second, mean | 684 → 698 | 500 → 500 | 610 → 677 |
-| The slowest 1% | 257 → 295 | 265 → 290 | 246 → 296 |
-| The GPU's frame, median | 0.82 → 0.89 ms | 1.58 → 1.55 ms | 1.13 → 1.00 ms |
-| The GPU's frame, 95% | 2.10 → 2.00 ms | 2.49 → 2.41 ms | 2.26 → 1.92 ms |
-| Marks on walls, their pass | 0.02 → 0.09 ms | 0.03 → 0.05 ms | 0.02 → 0.04 ms |
+| | Before | After |
+| --- | --- | --- |
+| The whole frame | 9.96, 9.93 ms | 8.66, 8.69 ms (−13%) |
+| The liquid pass | 5.12, 5.15 ms | 3.62, 3.56 ms (−30%) |
+| The lava's maps | none | 0.004 ms, the mean over all frames |
 
-Quake's flames alone went from 0.127 to 0.020 ms a frame. Quake III's median is the one loss, and
-the marks on its walls most of it: they have depth, a slope and a light where the old ones were flat
-pictures. What keeps them there:
+The rafts move on the CPU, 30 steps a second whatever the frame rate. A step in the 4-core Linux
+container (`-O2`, the mean of 1200; every raft, cell, glow and melt value the same to the bit over
+twelve lakes with blows and legs in them):
 
-- Most of a mark is soot and powder on a level wall. There the shader skips the march, the slope and
-  the shade: 24 rocket craters over a 4 m wall went from 68 to 48 ms of the container's CPU
-  (llvmpipe, 640x360, the frame less the same frame without them), the picture 73 dB or better
-  against the one before.
-- `prepare_strikes` tests each record against the view and draws the runs in sight only: a frame
-  with no mark in view opens no pass.
-- A mark's box is drawn by its near faces against the depth, so the marks of the rooms behind a wall
-  shade nothing: 512 of them a metre behind the wall went from 0.38-1.00 to 0.12-0.24 ms of the
-  container's pass time (four runs each). This came after the table and is not timed on the Mac.
+| Change | 2048 rafts of 0.6 m | 1188 of 1.6 m |
+| --- | --- | --- |
+| The pairs read from spots laid out in the cells' order, a row's three cells as one run; the rafts sorted again only when some were born or touched (five times a step before); the melt's waves summed a row at a time, so four at once | 0.59 ms → 0.42 ms (−30%) | 0.45 ms → 0.25 ms (−44%) |
 
-The explosions march one ray a 2 x 2 block: a third of the cost at 960 x 540, the same picture.
+`gpu-lava` read the other way (1.5 ms a frame before, 3.9 ms after): its film moves the clock 0.2 s a
+frame, six steps for each picture. Its `steady.*` costs are now taken at 100 frames a second.

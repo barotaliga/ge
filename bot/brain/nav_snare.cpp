@@ -25,12 +25,13 @@ namespace {
 
 namespace sh = ge::shooter;
 
-constexpr float kLineRoom = 24;   // his box's half and a nail's width off the line, units
-constexpr float kLineFar = 1024;  // the line is followed this far, units
-constexpr float kCrushDmg = 10;   // a mover that hurts this much where it blocks is a crusher
-constexpr float kHalf = 16;       // his box about his origin: half its width,
-constexpr float kFeet = 24;       // its feet under it
-constexpr float kHead = 32;       // and its head over it, units
+constexpr float kLineRoom = 24;    // his box's half and a nail's width off the line, units
+constexpr float kLineFar = 1024;   // the line is followed this far, units
+constexpr float kPlateBeside = 7;  // a trap's plate is walked round this near its line, units
+constexpr float kCrushDmg = 10;    // a mover that hurts this much where it blocks is a crusher
+constexpr float kHalf = 16;        // his box about his origin: half its width,
+constexpr float kFeet = 24;        // its feet under it
+constexpr float kHead = 32;        // and its head over it, units
 
 struct Box {
   sh::Vec3f lo, hi;
@@ -70,6 +71,27 @@ bool box_of(const EntityBlock& b, const sh::MapSpec& spec, Box& out) {
   return m.ok;
 }
 
+// The plates that fire `name` with `harm` coming to whoever stands on them, added to `out`: as much
+// of each as lies within `beside` of it.
+void plates_under(const std::vector<EntityBlock>& blocks, const sh::MapSpec& spec, const char* name,
+                  const Box& harm, float beside, std::vector<Box>& out) {
+  for (const EntityBlock& p : blocks) {
+    Box plate;
+    const char* pn = block_value(p, "classname");
+    if (pn == nullptr || std::strncmp(pn, "trigger_", 8) != 0 || !named(p, "target", name) ||
+        !box_of(p, spec, plate))
+      continue;
+    const Box stood{{plate.lo.x - kHalf, plate.lo.y - kHalf, plate.lo.z},
+                    {plate.hi.x + kHalf, plate.hi.y + kHalf, plate.hi.z + kFeet + kHead}};
+    if (!meet(harm, stood)) continue;
+    plate.lo.x = std::max(plate.lo.x, harm.lo.x - beside);
+    plate.lo.y = std::max(plate.lo.y, harm.lo.y - beside);
+    plate.hi.x = std::min(plate.hi.x, harm.hi.x + beside);
+    plate.hi.y = std::min(plate.hi.y, harm.hi.y + beside);
+    out.push_back(plate);
+  }
+}
+
 }  // namespace
 
 std::vector<const char*> crusher_models(const std::vector<EntityBlock>& blocks) {
@@ -96,9 +118,15 @@ int64_t nav_snares(const std::vector<EntityBlock>& blocks, const sh::MapSpec& sp
       const sh::HullTrace tr =
           sh::point_trace(world, from + way * kLineRoom, from + way * kLineFar);
       const sh::Vec3f to = tr.startsolid ? from + way * kLineFar : tr.endpos;
-      struck.push_back(
-          {{std::min(from.x, to.x) - 8, std::min(from.y, to.y) - 8, std::min(from.z, to.z)},
-           {std::max(from.x, to.x) + 8, std::max(from.y, to.y) + 8, std::max(from.z, to.z)}});
+      const Box line{
+          {std::min(from.x, to.x) - 8, std::min(from.y, to.y) - 8, std::min(from.z, to.z)},
+          {std::max(from.x, to.x) + 8, std::max(from.y, to.y) + 8, std::max(from.z, to.z)}};
+      struck.push_back(line);
+      // The plate that fires it at whoever steps there is walked round, by the line: a foot on the
+      // edge of a small one is in it by the time the nail comes down. A strip the length of a
+      // hall is walked along its side (e1m5's: down its middle he ran in the beam all the way).
+      if (const char* fired_by = block_value(b, "targetname"))
+        plates_under(blocks, spec, fired_by, line, kPlateBeside, struck);
       continue;
     }
     Box crusher;
@@ -116,17 +144,7 @@ int64_t nav_snares(const std::vector<EntityBlock>& blocks, const sh::MapSpec& sp
               {std::max(crusher.hi.x, crusher.hi.x + moved.x),
                std::max(crusher.hi.y, crusher.hi.y + moved.y),
                std::max(crusher.hi.z, crusher.hi.z + moved.z)}};
-    for (const EntityBlock& p : blocks) {
-      Box plate;
-      const char* pn = block_value(p, "classname");
-      if (pn == nullptr || std::strncmp(pn, "trigger_", 8) != 0 || !named(p, "target", name) ||
-          !box_of(p, spec, plate))
-        continue;
-      // Only where the crusher comes to whoever stands on its plate.
-      const Box stood{{plate.lo.x - kHalf, plate.lo.y - kHalf, plate.lo.z},
-                      {plate.hi.x + kHalf, plate.hi.y + kHalf, plate.hi.z + kFeet + kHead}};
-      if (meet(sweep, stood)) struck.push_back(plate);
-    }
+    plates_under(blocks, spec, name, sweep, 1e6f, struck);
   }
   if (struck.empty()) return 0;
   int64_t marked = 0;

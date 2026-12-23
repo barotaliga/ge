@@ -211,11 +211,22 @@ void handle_packet(QwServer& s, int slot, const uint8_t* data, size_t size) {
   }
 }
 
+// The players a rewind moves (sh::antilag_rewind's bodies), by slot.
+struct LagBodies {
+  QwServer& s;
+  sh::Edict& body(int j) const { return s.game->sv.edicts[static_cast<size_t>(j) + 1]; }
+  int count() const { return sh::kMaxClients; }
+  bool meets(int j) const {
+    return s.clients[j].rules_active && !s.clients[j].spectator && body(j).health > 0;
+  }
+  sh::AntilagPlace at(int j) const { return {body(j).origin, body(j).mins, body(j).maxs}; }
+  void put(int j, const sh::AntilagPlace& p) const { sh::set_origin(s.game->sv, j + 1, p.origin); }
+};
+
 // Puts the players a rewind moved back where they are.
 void lag_restore(QwServer& s) {
-  for (int j = 0; j < sh::kMaxClients; j++)
-    if (s.lag_moved[j]) sh::set_origin(s.game->sv, j + 1, s.lag_saved[j]);
-  for (bool& m : s.lag_moved) m = false;
+  LagBodies bodies{s};
+  sh::antilag_restore(bodies, s.lag_moved);
 }
 
 // Moves each other live player to where client `me` saw him; false when `me` is not rewound (a
@@ -224,24 +235,18 @@ bool lag_move(QwServer& s, int me) {
   if (me < 0 || me >= sh::kMaxClients) return false;
   const QwClient& sc = s.clients[me];
   if (sc.state != ConnState::spawned || sc.local) return false;  // a bot aims at where players are
-  if (!antilag_wanted(info_get(sc.userinfo, "cl_antilag"))) return false;
+  if (!sh::antilag_wanted(info_get(sc.userinfo, "cl_antilag"))) return false;
   const ServerFrame& f = sc.frames[sc.ch.incoming_acknowledged & 63];
   const double acked = f.sequence == sc.ch.incoming_acknowledged ? f.server_time : s.game->sv.time;
   const std::string maxfps = info_get(s.serverinfo, "maxfps");
   const double target =
-      antilag_target(acked, sc.ping_s, maxfps.empty() ? 77 : std::atoi(maxfps.c_str()),
-                     s.game->sv.time, s.cfg.antilag_exact, s.cfg.antilag_max_ms / 1000.0);
+      sh::antilag_target(acked, sc.ping_s, maxfps.empty() ? 77 : std::atoi(maxfps.c_str()),
+                         s.game->sv.time, s.cfg.antilag_exact, s.cfg.antilag_max_ms / 1000.0);
   s.lag_rewinds++;
-  for (int j = 0; j < sh::kMaxClients; j++) {
-    if (j == me || !s.clients[j].rules_active || s.clients[j].spectator) continue;
-    sh::Edict& e = s.game->sv.edicts[static_cast<size_t>(j) + 1];
-    if (e.health <= 0) continue;
-    sh::Vec3f at;
-    if (!antilag_position(s.antilag.players[j], target, e.velocity, at)) continue;
-    s.lag_saved[j] = e.origin;
-    s.lag_moved[j] = true;
-    sh::set_origin(s.game->sv, j + 1, at);
-  }
+  LagBodies bodies{s};
+  sh::antilag_rewind(bodies, s.lag_moved, me, [&](int j, sh::AntilagPlace& at) {
+    return sh::antilag_place(sh::antilag_ring(s.antilag, j), target, bodies.body(j).velocity, at);
+  });
   return true;
 }
 
@@ -268,7 +273,7 @@ bool lag_push(void* ctx, sh::Server& sv, int e, bool begin) {
   if (m.movetype != sh::kMovetypeToss && m.movetype != sh::kMovetypeBounce &&
       m.movetype != sh::kMovetypeFly && m.movetype != sh::kMovetypeFlyMissile)
     return false;
-  const bool flagged = (m.flags & kAntilagFlag) != 0;
+  const bool flagged = (m.flags & sh::kAntilagFlag) != 0;
   if (!flagged && !(s.cfg.antilag >= 2 && s.cfg.antilag_projectiles)) return false;
   if (m.owner < 1 || m.owner > sh::kMaxClients) return false;
   return lag_move(s, m.owner - 1);
