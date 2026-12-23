@@ -50,6 +50,16 @@ TEST(guest_falls_as_the_modern_look) {
   CHECK(ge::relight::lamp_fall(g, 6) == 0);
 }
 
+// A light told as a share of what a wall holds lights an ordinary wall by that share: a full one,
+// not the third that left a rocket's glow unseen on the wall beside it.
+TEST(guest_told_by_the_wall_lights_a_whole_walls_share) {
+  DynamicLight l = light_at(0, 1);
+  l.of_wall = true;
+  const ge::bake::Light g = guest_of(l, 1, false);
+  const double eased = std::pow(1 - std::pow(0.5, 4), 2);
+  CHECK(std::fabs(g.colour[0] * ge::relight::lamp_fall(g, 3) - 0.5 * eased) < 1e-9);
+}
+
 TEST(guests_keep_their_seats) {
   GuestSeats seats;
   const double eye[3] = {0, 0, 0};

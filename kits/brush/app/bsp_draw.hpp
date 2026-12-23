@@ -608,6 +608,8 @@ struct GpuBsp {
   // The box those shadows lie in (figure_cells.hpp): its corner; its cells a metre each way. In
   // w, a bit a light: those in a pool's water; those that reach one's.
   float figure_corner[4], figure_per_m[4];
+  // x 1 when a pass after the world's reads the faces' motion (Options::motion_read).
+  float after[4];
 };
 
 struct BspDraw;
