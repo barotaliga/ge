@@ -71,7 +71,7 @@ struct Sky {  // NOLINT(clang-analyzer-optin.performance.Padding): one a view, f
       aerial_view, shafts_view, blank_view;
   wgpu::TextureView no_fog_view;  // group 0's fog volume without render/fog.hpp: clear air
   wgpu::Buffer light;             // frame.wgsl's SkyLight: the sky's four rows, then the eye's
-                       // (render/eye.hpp), then the cloud a mirror shows
+                                  // (render/eye.hpp), then the cloud a mirror shows
   wgpu::Buffer no_lights;  // an empty local light list (render/lights.hpp), for a frame with none
   // Group 0's lamps' shadow atlas without render/lamp_shadows.hpp (1 x 1, nothing cast), and the
   // comparison sampler every atlas is read with (frame.wgsl's 13 and 14).

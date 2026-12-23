@@ -35,7 +35,8 @@
 // ge:summary Sky types: a world's air, extra suns, a planet, a nebula, a glow; named and tunable
 // ge:keywords render sky sky-type sky-style alien-sky other-world rayleigh mie dust air-colour
 // ge:keywords second-sun twin-suns planet ring nebula stars-by-day horizon-glow hellish void
-// ge:keywords floating no-horizon space sky_types sky_style_named with_knobs style_rows sky-knobs sky_moons_named
+// ge:keywords floating no-horizon space sky_types sky_style_named with_knobs style_rows
+// ge:keywords sky-knobs sky_moons_named
 // ge:skill render
 // ge:test tests/render_sky_style_test.cpp
 #pragma once
