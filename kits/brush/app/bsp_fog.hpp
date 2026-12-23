@@ -32,7 +32,7 @@
 // ge:summary A classic map's own areas of fog: placed fog volumes, the haze over its slime
 // ge:keywords bsp brush fog fog-volume fog_volume dust haze slime-haze sky-share
 // ge:keywords bsp_fog sun-map casters shafts window bsp_fog_shadow steam-fog pool_mist climate
-// ge:keywords map_flat_fog flat-fog map-fog skyfog brush_fogs fog-brush fogparms r_fog_areas
+// ge:keywords map_flat_fog flat-fog map-fog skyfog brush_fogs fog-brush fogparms fog-areas
 // ge:keywords lid_hazes haze-lids mover-lid bridge-over-slime
 // ge:skill brush render
 // ge:test tests/brush_bsp_fog_test.cpp

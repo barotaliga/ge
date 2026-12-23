@@ -1558,8 +1558,14 @@ out at the pixel, every frame, from the lamps as they are now.
   counts in full only from three finds, so the noise that turns it leaves no single dark pixels. A
   lamp keeps which of them stand which way from it (`render/relight_ways.hpp`: the sphere folded onto
   16 × 16 cells, a bit a figure, worked out on the CPU each frame), so a lit pixel reads one word
-  and asks the figures that way alone: in most of a room none. A figure
+  and asks the figures that way alone: in most of a room none. The three lamps that light a figure
+  most throw its shadow, held from frame to frame (`render/relight_holds.hpp`): a lamp must be worth
+  a third more to take another's place, and the two shadows cross-fade. A figure
   with a material (`MorphSkin::has_material`) gleams from each of those lamps by its roughness and metal.
+- **Doors** (`RelightDoor`). The field is built without what moves. The game hands over the box each
+  door, lift or train fills this frame, a lamp keeps those in its reach, and a lit pixel cuts its way
+  to that lamp by them, a little softly at the edge. A lamp near no door asks nothing. What goes
+  round by the walls still passes a closed door.
 - **The mood** (`Spec::mood`). 0, the default, is the lamps' own light. 1 holds the field to a
   lightmap the map came with: as bright as it was over a metre or two, with the edges, the colour
   and the bounce the field's own. The narrow flat faces of a curve share what each was given
@@ -2320,7 +2326,9 @@ hides it: the light that lies in the air before it.
 - **`airfog.sky`** (compute): the sky as drawn, clouds and all, read in 256 directions into two
   lobes, 24 texels a side: a narrow one, so fog under a sunset is gold toward it, and a wide one.
 - **`airfog.guests`** (compute): which cells the moving lamps (rockets, flashes) see, by rays, only in the
-  cells they reach.
+  cells they reach. A cell new to them asks at once, the others one in four a frame; never more than
+  1024 asks (a cell and a guest, three rays, each its own lane: a GPU waits for its slowest lane, so
+  rays traced one after another cost their sum).
 - **`airfog.light`** (compute): 96 x 54 froxels, the slices growing with the distance. Each takes the
   sky by how open its place is, the room's light, and every named lamp with a forward lobe, so a
   lamp glows more when looked toward. One froxel in four is worked out a frame, one of each

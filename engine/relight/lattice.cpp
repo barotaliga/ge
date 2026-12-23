@@ -23,6 +23,7 @@ namespace {
 
 constexpr double kReach = 1.45;  // cells: a face reads a point no farther than a cell's diagonal
 constexpr double kInset = 0.08;  // cells: a point moved onto a face's edge steps this far inside
+constexpr double kRim = 0.01;    // cells: a gap between two faces that is no rim
 constexpr uint32_t kMostAcross =
     0xffff;  // tiles a sheet has each way: the shader packs both in a word
 
@@ -457,6 +458,34 @@ void build_lattice(const bake::Scene& scene, const Spec& spec, Field& field, Lat
   walk([&](uint32_t tile, uint32_t t) { lattice.tris[at[tile]++] = t; });
 }
 
+namespace {
+
+// A point on the very rim of the faces steps kInset inside: a wall that stands there, at a line of
+// the lattice, would have it on its own plane, and half the rays from it start behind the wall.
+void off_the_rim(const std::vector<Tri2>& faces, double at[2]) {
+  const auto covered = [&](double x, double y) {
+    const double q[2] = {x, y};
+    double near[2];
+    return std::any_of(faces.begin(), faces.end(),
+                       [&](const Tri2& t) { return nearest(t, q, near) <= kRim * kRim; });
+  };
+  int away[2] = {0, 0};
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      if ((x == 0 && y == 0) || covered(at[0] + x * kInset, at[1] + y * kInset)) continue;
+      away[0] -= x;
+      away[1] -= y;
+    }
+  }
+  const auto step = [](int d) { return d > 0 ? kInset : d < 0 ? -kInset : 0.0; };
+  const double to[2] = {at[0] + step(away[0]), at[1] + step(away[1])};
+  if (!covered(to[0], to[1])) return;
+  at[0] = to[0];
+  at[1] = to[1];
+}
+
+}  // namespace
+
 void tile_points(const bake::Scene& scene, const Field& field, const Lattice& lattice,
                  uint32_t tile, TilePoints& out) {
   const Tile& ti = field.tiles[tile];
@@ -491,6 +520,8 @@ void tile_points(const bake::Scene& scene, const Field& field, const Lattice& la
           at[0] += cx / len * step;
           at[1] += cy / len * step;
         }
+      } else {
+        off_the_rim(flat, at);
       }
       const int o = j * kPoints + i;
       out.used[o] = best <= kReach * kReach;

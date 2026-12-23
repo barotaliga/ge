@@ -283,12 +283,18 @@ double FrameStats::gpu_span_ms() const {
   // nothing in it unstamped, and the starts then count from what an earlier frame left there.
   double first = std::numeric_limits<double>::infinity();
   double last = -first;
-  for (int i = 0; i < count; ++i) {
+  auto add = [&](bool worked, double ms, double start) {
+    if (!worked || !std::isfinite(ms) || !std::isfinite(start)) return;
+    first = std::min(first, start);
+    last = std::max(last, start + ms);
+  };
+  for (int i = 0; i < timed_count; ++i) {
+    const TimedPass& p = timed[static_cast<size_t>(i)];
+    add(p.worked, p.gpu_ms, p.gpu_start_ms);
+  }
+  for (int i = 0; i < count && timed_count == 0; ++i) {
     const PassStat& p = passes[static_cast<size_t>(i)];
-    if (p.draws + p.dispatches == 0 || !std::isfinite(p.gpu_ms) || !std::isfinite(p.gpu_start_ms))
-      continue;
-    first = std::min(first, p.gpu_start_ms);
-    last = std::max(last, p.gpu_start_ms + p.gpu_ms);
+    add(p.draws + p.dispatches > 0, p.gpu_ms, p.gpu_start_ms);
   }
   return last >= first ? last - first : std::numeric_limits<double>::quiet_NaN();
 }
@@ -299,17 +305,45 @@ static int64_t steady_ns() {
       .count();
 }
 
+void take_gpu_times(FrameStats& s, int i) {
+  PassStat& p = s.passes[static_cast<size_t>(i)];
+  p.gpu_ms = p.gpu_start_ms = std::numeric_limits<double>::quiet_NaN();
+  // As TimedPass keeps it.
+  const std::string_view name = p.name.substr(0, sizeof(TimedPass::name) - 1);
+  int before = 0;
+  for (int k = 0; k < i; ++k) before += s.passes[static_cast<size_t>(k)].name == p.name;
+  for (int k = 0; k < s.timed_count; ++k) {
+    const TimedPass& t = s.timed[static_cast<size_t>(k)];
+    if (name != t.name || before-- > 0) continue;
+    p.gpu_ms = t.gpu_ms;
+    p.gpu_start_ms = t.gpu_start_ms;
+    return;
+  }
+}
+
+// The readings that came back since the last call, joined to the passes of their own frame.
+static void take_readings(FrameRecorder& r) {
+  if (r.timer.reads() == r.reads) return;
+  r.reads = r.timer.reads();
+  for (int i = 0; i < r.sent_count; ++i) {
+    TimedPass& p = r.sent[static_cast<size_t>(i)];
+    p.gpu_ms = r.timer.ms(static_cast<uint32_t>(i));
+    p.gpu_start_ms = r.timer.start_ms(static_cast<uint32_t>(i));
+  }
+  r.stats.timed = r.sent;
+  r.stats.timed_count = r.sent_count;
+  r.stats.timed_frame = r.sent_frame;
+  r.stats.gpu_begin_ns = r.timer.begin_ns();
+}
+
 void FrameRecorder::init(gpu::Device& device, std::string_view label, int passes) {
   timed = timer.init(device, label, static_cast<uint32_t>(passes));
 }
 
 void FrameRecorder::begin_frame(gpu::Device& device) {
   if (timed) timer.ready(device);
-  for (int i = 0; i < stats.count; ++i) {
-    stats.passes[static_cast<size_t>(i)].gpu_ms = timer.ms(static_cast<uint32_t>(i));
-    stats.passes[static_cast<size_t>(i)].gpu_start_ms = timer.start_ms(static_cast<uint32_t>(i));
-  }
-  stats.gpu_begin_ns = timer.begin_ns();
+  take_readings(*this);
+  ++frame;
   stats.count = 0;
   mark_ns = steady_ns();
 }
@@ -335,6 +369,7 @@ static PassStat& open_stat(FrameStats& stats, int64_t& mark_ns, std::string_view
   p.cpu_ms = 0;
   p.draws = 0;
   p.dispatches = 0;
+  take_gpu_times(stats, stats.count - 1);
   return p;
 }
 
@@ -433,7 +468,18 @@ void OverPass::end() {
 
 void FrameRecorder::end_frame(wgpu::CommandEncoder& encoder) {
   close_cpu(stats, mark_ns);
-  if (timed) timer.resolve(encoder);
+  take_readings(*this);  // any that came back during the frame, before `sent` is this one's
+  if (timed && timer.resolve(encoder)) {
+    sent_count = stats.count;
+    sent_frame = frame;
+    for (int i = 0; i < stats.count; ++i) {
+      const PassStat& p = stats.passes[static_cast<size_t>(i)];
+      TimedPass& t = sent[static_cast<size_t>(i)];
+      t = {};
+      p.name.copy(t.name, sizeof t.name - 1);
+      t.worked = p.draws + p.dispatches > 0;
+    }
+  }
   encoded_ns = steady_ns();
 }
 
@@ -445,11 +491,8 @@ void FrameRecorder::after_submit(gpu::Device& device) {
 void FrameRecorder::wait(gpu::Device& device) {
   if (!timed) return;
   timer.wait(device);
-  for (int i = 0; i < stats.count; ++i) {
-    stats.passes[static_cast<size_t>(i)].gpu_ms = timer.ms(static_cast<uint32_t>(i));
-    stats.passes[static_cast<size_t>(i)].gpu_start_ms = timer.start_ms(static_cast<uint32_t>(i));
-  }
-  stats.gpu_begin_ns = timer.begin_ns();
+  take_readings(*this);
+  for (int i = 0; i < stats.count; ++i) take_gpu_times(stats, i);
 }
 
 wgpu::BindGroupLayout make_layout(gpu::Device& device, std::string_view label,

@@ -167,27 +167,47 @@ inline constexpr int kMaxPasses = 48;
 
 struct PassStat {
   std::string_view name;
-  double gpu_ms = 0;        // NaN when not measured
+  // The last measured frame's pass of this name (FrameStats::timed); NaN when it had none.
+  double gpu_ms = 0;
   double gpu_start_ms = 0;  // when it began on the GPU, after the frame's first pass; NaN as gpu_ms
   double cpu_ms = 0;        // encoding it: from its open to the next pass's (or the frame's end)
   uint32_t draws = 0;
   uint32_t dispatches = 0;
 };
 
+// A pass of the frame whose GPU times were read last, under the name it had in THAT frame.
+struct TimedPass {
+  char name[40] = {};  // cut to fit; its own copy, as the frame that named it is gone
+  double gpu_ms = 0;   // as PassStat's
+  double gpu_start_ms = 0;
+  bool worked = false;  // it drew or dispatched
+};
+
 struct FrameStats {
   std::array<PassStat, kMaxPasses> passes{};
   int count = 0;
+  // THE FRAME THE GPU'S TIMES ARE OF, a frame or more before this one: its own passes, as passes
+  // come and go. Its number counts begin_frame's calls from 1; 0 while nothing was read. A frame
+  // can be read once, twice or not at all: whoever sums over frames looks at the number.
+  std::array<TimedPass, kMaxPasses> timed{};
+  int timed_count = 0;
+  uint64_t timed_frame = 0;
   double cpu_ms = 0;          // every prepare and encode of the frame, wall clock
   double prepare_ms = 0;      // from begin_frame to the first pass's open: the frame's decisions
   uint64_t gpu_begin_ns = 0;  // the GPU's clock as the first pass began (gpu/clock.hpp); 0 unread
   uint32_t draws() const;
   uint32_t dispatches() const;
-  // The frame's time on the GPU: from its first pass's start to the end of the last pass that
-  // drew or dispatched; NaN when nothing was timed. Never the sum of the passes' times: on a
+  // The measured frame's time on the GPU: from its first pass's start to the end of the last pass
+  // that drew or dispatched; NaN when nothing was timed. Never the sum of the passes' times: on a
   // tiled GPU one pass's vertex work runs under the last one's fragments, so the sum counts the
-  // overlap twice. An empty pass is left out, as its timestamps may not be written.
+  // overlap twice. An empty pass is left out, as its timestamps may not be written. With no
+  // `timed` frame it reads `passes` (stats made by hand).
   double gpu_span_ms() const;
 };
+
+// The GPU's times for `s`'s pass `i`, from the measured frame's pass of the same name (its second
+// of a name from that frame's second): NaN where that frame had none.
+void take_gpu_times(FrameStats& s, int i);
 
 // THE RECORDER a frame's passes are opened through: each pass gets its timestamp pair (when
 // the tier is on) and its row in the stats, in the order the pass table runs them.
@@ -195,6 +215,7 @@ struct FrameRecorder {
   gpu::PassTimer timer;
   FrameStats stats;
   bool timed = false;
+  uint64_t frame = 0;     // begin_frame's calls
   int64_t mark_ns = 0;    // when the last pass opened (begin_frame's time before the first)
   int64_t submit_ns = 0;  // the steady clock at after_submit: the frame's work handed to the GPU
   // The steady clock at end_frame: the commands recorded, before the finish and the submit. A
@@ -231,6 +252,12 @@ struct FrameRecorder {
   void after_submit(gpu::Device& device);
   // Labs and tests: wait for this frame's GPU times.
   void wait(gpu::Device& device);
+
+  // The passes of the frame whose stamps are on their way back, until its times join them.
+  std::array<TimedPass, kMaxPasses> sent{};
+  int sent_count = 0;
+  uint64_t sent_frame = 0;
+  uint64_t reads = 0;  // the timer's readings taken so far
 };
 
 // A render pass over the frame's targets: the picture and the motion target loaded and stored

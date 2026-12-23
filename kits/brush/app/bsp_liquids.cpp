@@ -544,13 +544,13 @@ void lid_lava_air(const Map& map, std::span<const Mover> movers, render::Liquids
 }
 
 void relay_liquid_amounts(render::Liquids& liquids, const LiquidRows& rows, double lava_bright,
-                          double slime_fumes, bool lava_smoke) {
+                          double slime_fumes) {
   const render::LiquidLook* slime = render::find_liquid_look(rows.slime);
   const render::LiquidLook* lava = render::find_liquid_look(rows.lava);
   for (render::Liquids::Slot& slot : liquids.bodies) {
     if (slot.staged.info[1] == 0) {
       slot.staged.lava2[0] = static_cast<float>(rows.lava_emissivity * std::max(lava_bright, 0.0));
-      slot.fume_density = lava && lava_smoke ? static_cast<float>(lava->fume.density) : 0.0f;
+      slot.fume_density = lava ? static_cast<float>(lava->fume.density) : 0.0f;
     } else if (slime) {
       const double share = std::max(slime_fumes, 0.0);
       slot.staged.fume[1] =

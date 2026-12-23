@@ -78,6 +78,9 @@ inline constexpr int32_t kRtcwGrenadeFuseMs = 2500, kRtcwDynamiteFuseMs = 5000; 
 // The reach of what `weapon` (a grenade or dynamite) bursts with, in single player.
 float rtcw_grenade_blast(int32_t weapon);
 
+// How fast `weapon` leaves the hand at a view `pitch` (degrees, up below 0).
+float rtcw_throw_speed(int32_t weapon, float pitch);
+
 struct RtcwThrower {
   sh::Vec3f origin, view;
   float view_height = 0;
