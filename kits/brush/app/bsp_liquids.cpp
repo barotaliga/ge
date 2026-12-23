@@ -516,7 +516,7 @@ void move_liquids(const BspDraw& draw, render::Liquids& liquids, LiquidWorld& lw
     slot.floor += level - b.level;
     b.level = level;
     slot.staged.info[0] = static_cast<float>(level);
-    for (int k = 0; k < 4; ++k) {
+    for (size_t k = 0; k < 4; ++k) {
       b.box[k] = p.box[k] + double(m.offset[(k & 1) * 2]);
       slot.staged.box[k] = static_cast<float>(b.box[k]);
     }
