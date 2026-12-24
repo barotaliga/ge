@@ -376,8 +376,8 @@ void run(gl::Lab& lab) {
   std::vector<gl::Picture> gif;
   std::vector<std::vector<gl::Picture>> moments;
   const auto end_ms = int32_t(seconds * 1000);
-  // The fallen body's sprays of blood are every game's (client/world_fx_corpses.cpp), stepped beside
-  // the scene as the window's effects step does.
+  // The fallen body's sprays of blood are every game's (client/world_fx_corpses.cpp), stepped
+  // beside the scene as the window's effects step does.
   cl::FxState blood;
   blood.on = cl::fx_switches(pictures[1]);
   blood.models = &cl::world_models(*drawn[1]);

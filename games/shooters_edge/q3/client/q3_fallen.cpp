@@ -53,7 +53,7 @@ constexpr double kPushMost = 6;     // m/s
 constexpr double kPushLeast = 0.3;  // so the blow counts as one
 constexpr double kBlastLift = 0.3;  // a blast throws up as well as away
 constexpr int32_t kClipSamples = 4;  // the frames of a clip the bones are found from
-constexpr double kDripMs = 1.2;    // a torn piece slower than this drips no blood
+constexpr double kDripMs = 1.2;      // a torn piece slower than this drips no blood
 constexpr double kKeepLookS = 0.5;
 
 // Every figure of the game is one kind of body: a corpse left where a player lay is his.
@@ -326,8 +326,8 @@ void Q3Fallen::begin(const ThingsFrame& f, const Q3Scene& scene) {
 }
 
 void Q3Fallen::bleed(double from_t) {
-  const Q3GibDrips due = q3_gib_drips(int32_t(std::lround(from_t * 1000)),
-                                      int32_t(std::lround(t_ * 1000)));
+  const Q3GibDrips due =
+      q3_gib_drips(int32_t(std::lround(from_t * 1000)), int32_t(std::lround(t_ * 1000)));
   if (due.first > due.to_ms) return;
   for (const Fallen& b : bodies_.bodies) {
     if (!b.used || !b.burst) continue;
