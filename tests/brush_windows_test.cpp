@@ -250,6 +250,34 @@ TEST(a_view_that_sees_a_face_with_corners_of_its_own_draws_them) {
 // A pane's mirror takes its edges from the map's bare triangles: the walls first, each brush
 // model's in a run of its own, no pane among them and no grate, whose holes show what stands behind
 // it.
+// A teleporter's volume at x under 0 and its room past it: each sees only its own faces by the
+// map's visibility, as maps with opaque teleporters are compiled.
+TEST(a_stand_inside_a_teleporter_sees_the_room_outside_it) {
+  br::Map m;
+  m.family = br::Family::v29;
+  m.models.resize(1);
+  m.surfaces.resize(2);
+  m.planes = {{{1, 0, 0}, 0}};
+  m.nodes = {{0, {-2, -3}}};
+  m.leaves.resize(3);
+  m.leaves[0].solid = true, m.leaves[0].contents = -2;
+  m.leaves[1].contents = -1, m.leaves[1].cluster = 0;
+  m.leaves[2].contents = -3, m.leaves[2].cluster = 1;
+  m.leaves[1].first_mark = 0, m.leaves[1].marks = 1;
+  m.leaves[2].first_mark = 1, m.leaves[2].marks = 1;
+  m.marks = {0, 1};
+  m.clusters = 2, m.row_bytes = 1;
+  m.pvs = {0b01, 0b10};
+  std::vector<uint8_t> seen;
+  const float inside[3] = {-12, 0, 0}, deep[3] = {-300, 0, 0}, room[3] = {12, 0, 0};
+  br::stand_sees(m, inside, &seen);
+  CHECK(seen == (std::vector<uint8_t>{1, 1}));
+  br::stand_sees(m, deep, &seen);
+  CHECK(seen == (std::vector<uint8_t>{0, 1}));
+  br::stand_sees(m, room, &seen);
+  CHECK(seen == (std::vector<uint8_t>{1, 0}));
+}
+
 TEST(a_rooms_shape_is_its_walls_then_each_models) {
   br::app::Scene scene;
   scene.map.models.resize(3);

@@ -100,4 +100,10 @@ WindowPlan plan_windows(const Map& map, std::span<const MapPicture> pictures,
 // Whether an eye in leaf `eye_leaf` may see sheet `sheet`, by the map's visibility.
 bool window_may_show(const Map& map, const WindowPlan& plan, uint32_t sheet, uint32_t eye_leaf);
 
+// What a room kept from `at` (map units) may show: `seen`, a byte a surface, as
+// `potentially_visible` gives it. A stand inside a liquid sees out of it: the map's visibility
+// ends at a teleporter's or a pool's own faces, which the kept rooms leave out, so what the open
+// leaves around see is in it too.
+void stand_sees(const Map& map, const float at[3], std::vector<uint8_t>* seen);
+
 }  // namespace ge::brush

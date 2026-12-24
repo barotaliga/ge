@@ -11,6 +11,8 @@
 #include <cstdlib>
 #include <string>
 
+#include "brush/survey.hpp"
+
 namespace ge::brush {
 
 namespace {
@@ -21,6 +23,7 @@ constexpr int32_t kSolidBit = 1;              // a 38 or a 46 brush's contents: 
 constexpr int32_t kLiquidBits = 8 | 16 | 32;  // and lava, slime, water
 constexpr int32_t kLightThrough = 1 << 29;    // a 46 brush light passes: a pane, a grate
 constexpr float kLookRound = 4;               // units off a sheet its rooms' clusters are taken
+constexpr float kStandRound = 48;  // units round a stand in a liquid its way out is sought
 constexpr uint32_t kLeavesMost = 64;
 // Common window glass, for a pane whose picture says nothing of it.
 constexpr uint32_t kPaleSide = 8;
@@ -383,6 +386,34 @@ bool window_may_show(const Map& map, const WindowPlan& plan, uint32_t sheet, uin
   for (uint32_t i = first; i < end; ++i)
     if (cluster_sees(map, from, plan.sheet_clusters[i])) return true;
   return false;
+}
+
+void stand_sees(const Map& map, const float at[3], std::vector<uint8_t>* seen) {
+  if (map.leaves.empty()) {
+    seen->assign(map.surfaces.size(), 1);
+    return;
+  }
+  const auto in_liquid = [&](uint32_t leaf) {
+    const Cell c = leaf_cell(map, map.leaves[leaf]);
+    return c == Cell::water || c == Cell::slime || c == Cell::lava;
+  };
+  const uint32_t own = leaf_at(map, at);
+  potentially_visible(map, own, seen);
+  if (own >= map.leaves.size() || !in_liquid(own)) return;
+  float lo[3], hi[3];
+  for (int k = 0; k < 3; ++k) lo[k] = at[k] - kStandRound, hi[k] = at[k] + kStandRound;
+  uint32_t leaves[kLeavesMost];
+  const uint32_t found = std::min(box_leaves(map, lo, hi, leaves, kLeavesMost), kLeavesMost);
+  std::vector<uint8_t> more;
+  std::vector<int32_t> asked;
+  for (uint32_t i = 0; i < found; ++i) {
+    const Leaf& l = map.leaves[leaves[i]];
+    if (l.solid || l.cluster < 0 || in_liquid(leaves[i])) continue;
+    if (std::ranges::find(asked, l.cluster) != asked.end()) continue;
+    asked.push_back(l.cluster);
+    potentially_visible(map, leaves[i], &more);
+    for (size_t s = 0; s < more.size(); ++s) (*seen)[s] |= more[s];
+  }
 }
 
 }  // namespace ge::brush

@@ -119,6 +119,8 @@ struct WorldDraw {
   bool orbs_later = false;    // nor the energy balls (world_draw_orbs.cpp)
   bool globes_later = false;  // nor the blasts under water (world_draw_orbs.cpp)
   bool cases_later = false;   // nor the guns' spent cases (world_draw_casings.cpp)
+  bool exits_read = false;    // `exits` holds this map's
+  bool held_plain = false;    // his weapon stopped being built: he fired it or put it away
   // This frame's stops of the dear rows (look.hpp's Stops: each switch and its level as set) and
   // the switches as drawn, which the extras read.
   look::Stops stops;
@@ -282,9 +284,7 @@ struct WorldDraw {
   std::vector<gr::MuzzleFire> lit_flames;
   WorldModels models;
   std::vector<ge::shooter::Vec3f> exits;  // WorldModels::exits
-  bool exits_read = false;
-  bool held_plain = false;        // his weapon stopped being built: he fired it or put it away
-  std::vector<ba::Mover> movers;  // this frame's (place_brushes)
+  std::vector<ba::Mover> movers;          // this frame's (place_brushes)
   gr::HeldModels held;
   ge::viewmodel::Placement last_place;                 // the weapon's placement a frame ago
   std::vector<ge::viewmodel::PointLight> held_lights;  // the lights on it this frame
