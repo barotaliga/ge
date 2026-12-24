@@ -309,13 +309,21 @@ TEST(a_fog_keeps_its_maps_hue) {
 
 TEST(a_family_is_lit_as_suits_it) {
   using ge::brush::Family;
+  const auto map_of = [](Family family, int32_t version) {
+    ge::brush::Map map;
+    map.family = family, map.version = version;
+    return map;
+  };
   ge::classic::look::Picture picture;
-  const LivingLook old = living_look(Family::v29, picture);
+  const LivingLook old = living_look(map_of(Family::v29, 29), picture);
   CHECK(old.learn == 0 && old.mood == 0 && old.bright == 2 && old.dark == 0);
-  const LivingLook later = living_look(Family::v46, picture);
+  const LivingLook later = living_look(map_of(Family::v46, 46), picture);
   CHECK(later.learn > 0 && later.mood == 1 && later.bright == 2.6 && later.dark == 0.7);
+  // Open ground painted dark takes far less of the sky, and is alike in the rest.
+  const LivingLook night = living_look(map_of(Family::v46, 47), picture);
+  CHECK(night.sky < later.sky / 5 && night.learn == later.learn && night.bright == later.bright);
   picture.living_mood = 0, picture.living_bright = 1.5, picture.living_dark = 0;
-  const LivingLook asked = living_look(Family::v38, picture);
+  const LivingLook asked = living_look(map_of(Family::v38, 38), picture);
   CHECK(asked.learn == later.learn && asked.mood == 0 && asked.bright == 1.5 && asked.dark == 0);
 }
 

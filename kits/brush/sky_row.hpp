@@ -20,6 +20,10 @@ struct SkyRow {
   // With `map` empty, the row is for every map whose own sky has this name: its sky texture's, its
   // sky box's or its sky material's, in lower case.
   std::string_view sky = {};
+  // Where in the map the painting's brightest light stands: a yaw in the map's own degrees, 0 ..
+  // 360, as its entities' angles have it. Every light and moon of the painting turns with it, and
+  // the light on the ground. Below 0: as painted.
+  double light_yaw = -1;
 };
 
 // The row of `map`, whose own sky is named `sky`, in `rows`: the map's own row before its sky's;
