@@ -232,11 +232,11 @@ namespace {
 // Whether whoever lands on `B` at the speed he flies at slides on over a lip: no floor a little
 // way on along his flight within a fall he walks away from.
 bool slides_off(const PilotSense& s, Vec3f B) {
-  constexpr float kSlow = 120;  // slower than this he stops where he lands
-  constexpr float kSlide = 48;  // how far on he slides, units
-  constexpr float kUnder = 40;  // a floor no lower than this is walked down to
+  constexpr float kStops = 120;  // slower than this he stops where he lands
+  constexpr float kSlide = 48;   // how far on he slides, units
+  constexpr float kUnder = 40;   // a floor no lower than this is walked down to
   const float v = root_of(s.velocity.x * s.velocity.x + s.velocity.y * s.velocity.y);
-  if (s.world == nullptr || v < kSlow) return false;
+  if (s.world == nullptr || v < kStops) return false;
   const Vec3f on{B.x + s.velocity.x * (kSlide / v), B.y + s.velocity.y * (kSlide / v), B.z + 1};
   if (player_trace(*s.world, {B.x, B.y, B.z + 1}, on).fraction < 1) return false;  // a wall
   return player_trace(*s.world, on, {on.x, on.y, on.z - kUnder}).fraction >= 1;
