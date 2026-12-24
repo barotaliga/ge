@@ -1,6 +1,6 @@
 // Our own things on the status bar (own_art.hpp).
 //
-// ge:summary Changes a HUD set's guns, ammunition and armour for pictures of our own things
+// ge:summary Changes a HUD set's guns, ammunition, armour and powers for pictures of our own things
 // ge:keywords hud-art own-icons cr_items-se wear_own_things gun-flash
 // ge:skill ui classic
 // ge:test tests/classic_own_icons_test.cpp
@@ -26,6 +26,9 @@ constexpr std::array<std::string_view, kAmmoKinds> kAmmoThings = {"shells_small"
                                                                   "rockets_small", "cells_small"};
 constexpr std::array<std::string_view, 3> kArmourThings = {"armour_light", "armour_medium",
                                                            "armour_heavy"};
+// The cloak, the shield, the suit, the damage (status.hpp's Power).
+constexpr std::array<std::string_view, kPowers> kPowerThings = {"power_veil", "power_ward",
+                                                                "power_suit", "power_damage"};
 
 // `img` `times` as bright with `warm` added to red and half of it to green, its shape kept.
 ui::Image lit(ui::Image img, float times, float warm) {
@@ -59,6 +62,7 @@ void wear_own_things(HudArt& art) {
   }
   for (size_t k = 0; k < kAmmoThings.size(); k++) wear(art.ammo[k], kAmmoThings[k]);
   for (size_t k = 0; k < kArmourThings.size(); k++) wear(art.armour[k], kArmourThings[k]);
+  for (size_t k = 0; k < kPowerThings.size(); k++) wear(art.power[k], kPowerThings[k]);
 }
 
 }  // namespace shooters_edge::hud

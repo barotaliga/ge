@@ -1,26 +1,23 @@
-# The vitals' surface: what any point of the sculpt is made of and what use did to it, worked out
-# from the sculpt itself (its material, how sharp it is there, how open it lies) and noise. A
-# colour, how rough and how metal it is, the light it gives off, and a height in centimetres for
-# what the sculpt is too coarse to hold: rings, weave, grain, chips, scratches. Nothing is drawn by
-# hand or read from a picture. The palette is kit/palette.py's, the warden's own.
+# The surface of the things a player picks up: what any point of a sculpt is made of and what use did
+# to it, worked out from the sculpt itself (its material, how sharp it is there, how open it lies)
+# and noise. A colour, how rough and how metal it is, the light it gives off, and a height in
+# centimetres for what the sculpt is too coarse to hold: rings, weave, grain, chips, scratches.
+# Nothing is drawn by hand or read from a picture. The palette is kit/palette.py's, the warden's own.
 #
-# ge:summary The health and armour items' surface from their sculpt: colour, roughness, metal, height, ember
+# ge:summary The pick-up items' surface from their sculpt: colour, roughness, metal, height, ember
 # ge:keywords item pickup health armour texture paint wear rust chip mail weave leather wood glass ember pbr
 # ge:skill original-assets assets textures
 
 import numpy as np
 
-import sculpt as s
+import fittings as s
 from light import openness, sharpness
 from palette import BARE, DULL, MUD, RUST, SOOT, mix, tone
 from sdf import cloud, meet, noise, slope, smooth, unit
 
 F = np.float32
 
-# What cloth and paint are dyed with, an item each: the colours players call the worn armours by.
-DYE = {"armour_light": tone((0.050, 0.086, 0.030)), "armour_medium": tone((0.245, 0.132, 0.024)), "armour_heavy": tone((0.170, 0.020, 0.012)),
-       "health_mega": tone((0.150, 0.022, 0.014))}
-PLAIN = tone((0.090, 0.070, 0.048))
+PLAIN = tone((0.090, 0.070, 0.048))  # paint and cloth nobody dyed
 # The coal and the flame: the fire behind the warden's visor.
 COAL, FLAME = tone((0.95, 0.11, 0.010)), tone((1.0, 0.36, 0.055))
 
@@ -55,7 +52,8 @@ def coat(part, p, n, m, sharp, sky):
     ridge = smooth(0.10, 0.75, sharp + 0.5 * (mid - 0.5))
     groove = smooth(0.05, 0.7, -sharp + 0.3 * (mid - 0.5))
     scratch = scratches(p, mid, seed)
-    dye = DYE.get(part.name, PLAIN)
+    dye = PLAIN if part.dye is None else part.dye
+    coal, flame = part.burns or (COAL, FLAME)
 
     def metal(on, base, bright, rusty, rough=0.58):
         worn = np.clip(0.45 * (mid[on] - 0.40) + 0.14 * (fine[on] - 0.5) + 0.75 * ridge[on] + 0.45 * scratch[on], 0, 1)
@@ -100,6 +98,15 @@ def coat(part, p, n, m, sharp, sky):
             c.rgb[on] = mix(rgb, SOOT, 0.30 * crease + 0.55 * groove[on])
             c.rough[on] = np.clip(0.60 - 0.16 * ridge[on] + 0.18 * (mid[on] - 0.5) + 0.20 * groove[on], 0.35, 0.95)
             c.high[on] = 0.050 * (grit[on] - 0.5) - 0.085 * crease - 0.040 * scratch[on]
+        elif k == s.WOOD:
+            # Boards run upright; their grain is long and thin, split here and there.
+            g = cloud(q * tone((1, 1, 0.09)), 1.5, seed + 71, 3)
+            split = smooth(0.035, 0.0, np.abs(cloud(q * tone((1, 1, 0.05)), 3.4, seed + 72, 2) - 0.5))
+            rgb = tone((0.170, 0.090, 0.042)) * (0.45 + 0.95 * g + 0.25 * (mid[on] - 0.5))[:, None]
+            rgb = mix(rgb, tone((0.260, 0.165, 0.090)), 0.45 * ridge[on] + 0.25 * scratch[on])
+            c.rgb[on] = mix(rgb, SOOT, 0.55 * split + 0.55 * groove[on])
+            c.rough[on] = np.clip(0.78 - 0.12 * ridge[on] + 0.12 * split, 0.4, 0.95)
+            c.high[on] = 0.09 * (g - 0.5) - 0.10 * split
         elif k == s.WRAP:
             u, w = q @ unit((0.10, 0.98, 0.08)), q @ unit((0.65, -0.1, 0.75))
             weave = np.sin(u * 5.2) * np.sin(w * 5.2)
@@ -121,17 +128,20 @@ def coat(part, p, n, m, sharp, sky):
             c.high[on] = 0.05 * fine[on]
         elif k == s.GLOW:
             # A fire seen in thick glass: slow tongues over coals, dying toward the edge the eye skims.
-            roil = cloud(q * tone((1, 1, 0.55)), 7.5 if part.name == "health_mega" else 3.6, seed + 31, 3)
+            roil = cloud(q * tone((1, 1, 0.55)), part.roil, seed + 31, 3)
             hot = smooth(0.40, 0.74, roil)
-            c.glow[on] = mix(COAL * 0.42, FLAME, hot) * (0.55 + 0.45 * hot)[:, None]
-            c.rgb[on] = mix(tone((0.30, 0.040, 0.010)), tone((0.62, 0.22, 0.050)), hot)
+            c.glow[on] = mix(tone(coal) * 0.42, tone(flame), hot) * (0.55 + 0.45 * hot)[:, None]
+            if part.burns:
+                c.rgb[on] = mix(tone(coal) * 0.32, tone(flame) * 0.62, hot)
+            else:
+                c.rgb[on] = mix(tone((0.30, 0.040, 0.010)), tone((0.62, 0.22, 0.050)), hot)
             c.rough[on] = 0.10 + 0.05 * mid[on]
         elif k == s.PLATE:
             # Paint over iron, chipped along every edge and worn off in patches.
             chip = smooth(0.42, 0.50, 0.55 * ridge[on] + 0.42 * smooth(0.55, 0.72, cloud(q, 3.2, seed + 61)) + 0.55 * scratch[on]
                           + 0.25 * smooth(0.60, 0.74, cloud(q, 1.3, seed + 62)))
-            metal(on, DULL * 1.6, BARE * 1.4, 0.03 if part.name != "armour_shard" else -0.02)
-            if part.name in DYE:
+            metal(on, DULL * 1.6, BARE * 1.4, part.rust)
+            if part.dye is not None:
                 l = 0.92 + 0.75 * (mid[on] - 0.45) + 0.25 * (fine[on] - 0.5) - 0.60 * groove[on] - 0.55 * smooth(0.42, 0.72, big[on])
                 paint = dye * np.clip(l, 0.18, 1.6)[:, None]
                 c.rgb[on] = mix(paint, c.rgb[on], chip)
