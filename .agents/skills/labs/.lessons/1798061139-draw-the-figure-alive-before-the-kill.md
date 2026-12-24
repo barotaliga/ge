@@ -2,7 +2,7 @@
 title: Film a kill from before the shot, and after others like it, or the lab plays another path than the window
 date: 2026-12-23
 scope: games/shooters_edge/labs/gpu_se_deaths_lab.cpp
-concepts: [se-deaths, v_ragdoll, gibs, before-after, ragdoll]
+concepts: [se-deaths, ragdoll, gibs, before-after]
 ---
 
 `se-deaths` first drew the frame after the shot, so the drawer never saw the soldier alive and never tore
