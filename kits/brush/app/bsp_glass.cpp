@@ -73,7 +73,7 @@ uint32_t kinds_in_rooms(const BspDraw& d) {
 RoomShape room_shape(const Scene& s, uint32_t kinds, std::span<const uint8_t> holes) {
   RoomShape out;
   const auto put = [&](size_t f, std::vector<float>& into) {
-    const auto [first, count] = s.face_runs[f];
+    const uint32_t first = s.face_runs[f][0], count = s.face_runs[f][1];
     for (uint32_t i = first; i < first + count; ++i) {
       const float* p = s.vertices[s.indices[i]].pos;
       into.insert(into.end(), p, p + 3);
