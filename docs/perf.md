@@ -1533,3 +1533,20 @@ view). Median of the pass at 320x180 on the container's software renderer, moder
 | Quake III Arena four | 22.6 ms | 7.8 ms |
 
 The timedemos' pictures and seven rooms of e1m1 and base2 (`se-client`) are byte for byte the same.
+
+## A large map's first frame
+
+2026-12-24. `mge2m1`, one of the newest Quake maps, was drawn 42.9 s after it was asked for on the
+M3 Max, 25.7 s of them one frame that stood still: a sample of its main thread showed the haze over
+its slime (`bsp_fog`), whose rays straight up tried every triangle of the map. Another 15 s went to the
+hearing table (`build_phs`) on the loader's thread. The container has no such map, so these are maps
+it has, `-O2`, a build running beside:
+
+| Change | Before | After | Where |
+| --- | --- | --- | --- |
+| The faces over a point found through a grid of the plan (`hip2m3`: 57 volumes, 30k triangles) | 1296 ms | 1.8 ms, the grid 4.1 ms | `kits/brush/app/plan_faces.hpp` |
+| The same on `r2m7`, 118 volumes | 2360 ms | 3.4 ms, the grid 4.2 ms | |
+| Each distinct visible row summed once, over its bytes that hold anything, on threads of its own (`hip2m3`: 2439 clusters) | 82.9 ms | 38.4 ms | `kits/brush/map.cpp` |
+| The same on `r2m1`, 2195 clusters | 62.9 ms | 12.4 ms | |
+
+The answers are the same, bit for bit, on the 40 largest maps of the first game and its two packs.
