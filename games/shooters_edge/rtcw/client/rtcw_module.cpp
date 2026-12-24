@@ -11,6 +11,7 @@
 #include "shooters_edge/rtcw/client/rtcw_cvars.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_game_screen.hpp"
+#include "shooters_edge/rtcw/client/rtcw_heard_as.hpp"
 #include "shooters_edge/rtcw/client/rtcw_match_eyes.hpp"
 
 namespace shooters_edge::client {
@@ -23,6 +24,8 @@ const ClientModule rtcw_client_module{.id = "rtcw",
                                       .demo_follow = &RtcwDemoEyes::follow,
                                       .live_eye = &RtcwDemoEyes::live_eye,
                                       .adapter = &rtcw_adapter,
+                                      .heard_as = &rtcw_heard_as,
+                                      .voice_standing = &rtcw_voice_standing,
                                       .frame_things = &rtcw_frame_things,
                                       .view_between = &rtcw_view_between,
                                       .view_late = &rtcw_view_late,

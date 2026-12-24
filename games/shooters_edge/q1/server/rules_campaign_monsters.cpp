@@ -128,11 +128,11 @@ namespace {
 
 void army_fire(A& q) {
   const int32_t me = q.self();
-  aim_along(q, enemy_origin(q) + q.v(q.i(me, q.L.f.enemy), q.L.f.view_ofs) -
-                   (q.v(me, q.L.f.origin) + q.v(me, q.L.f.view_ofs)));
+  const Vec3 from = q1_weapon_at(q, "monster_army");
+  aim_along(q, enemy_origin(q) + q.v(q.i(me, q.L.f.enemy), q.L.f.view_ofs) - from);
   q.sound(me, kChanWeapon, q.s(s_soldier_sattck1_wav), 1, kAttnNorm);
   q.set_f(me, q.L.f.effects, bor(q.f(me, q.L.f.effects), kEfMuzzleflash));
-  fire_pellets(q, 4, 4, 0.1f);
+  fire_pellets_from(q, from, 4, 4, 0.1f, 2048);
 }
 
 void no_flash(A& q) {
@@ -366,7 +366,8 @@ void ogre_throw(A& q) {
   if (anim_step(q) <= 2) face_enemy(q);
   if (anim_step(q) == 3) {
     q.sound(q.self(), kChanWeapon, q.s(s_weapons_grenade_wav), 1, kAttnNorm);
-    const int32_t g = monster_missile(q, q.s(s_grenade_mdl), 600, 0, 200);
+    const int32_t g =
+        monster_missile_from(q, q1_weapon_at(q, "monster_ogre"), q.s(s_grenade_mdl), 600, 0, 200);
     q.set_f(g, q.L.f.movetype, kMovetypeBounce);
     q.set_v(g, q.L.f.avelocity, {300, 300, 300});
     q.set_i(g, q.L.f.touch, q.fn(fn_ogre_grenade_touch));
@@ -434,7 +435,8 @@ void ghoul_throw(A& q) {
   if (anim_step(q) <= 3) face_enemy(q);
   if (anim_step(q) == 4) {
     q.sound(q.self(), kChanWeapon, q.s(s_zombie_z_shot1_wav), 1, kAttnNorm);
-    const int32_t m = monster_missile(q, q.s(s_zom_gib_mdl), 600, 10, 200);
+    const int32_t m = monster_missile_from(q, q1_weapon_at(q, "monster_zombie"), q.s(s_zom_gib_mdl),
+                                           600, 10, 200);
     q.set_i(m, f_deathtype, q.s(s_hit_by_flesh));
   }
   if (anim_step(q) >= 6) monster_run(q);
@@ -553,7 +555,8 @@ void wizard_spit(A& q) {
   face_enemy(q);
   if ((anim_step(q) == 4) | (anim_step(q) == 9)) {  // 0.3 s and 0.8 s in
     q.sound(q.self(), kChanWeapon, q.s(s_wizard_wattack_wav), 1, kAttnNorm);
-    const int32_t m = monster_missile(q, q.s(s_w_spike_mdl), 600, 9, 0);
+    const Vec3 from = q1_weapon_at(q, "monster_wizard", anim_step(q) == 4 ? 0 : 1);
+    const int32_t m = monster_missile_from(q, from, q.s(s_w_spike_mdl), 600, 9, 0);
     q.set_i(m, f_deathtype, q.s(s_spat_on));
   }
   if (anim_step(q) < 10) return;

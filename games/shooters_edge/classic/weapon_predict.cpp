@@ -8,13 +8,16 @@
 
 #include <cstdlib>
 
+#include "shooters_edge/classic/own_arsenal.hpp"
+
 namespace ge::classic {
 
 namespace {
 
-constexpr float kThink = 0.1f;    // s between a weapon's thinks
-constexpr float kPart = 0.05f;    // s: a command longer than this is split
-constexpr float kFrozen = 0.05f;  // s the refire is held past the clock while frozen
+constexpr float kThink = 0.1f;     // s between a weapon's thinks
+constexpr float kPart = 0.05f;     // s: a command longer than this is split
+constexpr float kFrozen = 0.05f;   // s the refire is held past the clock while frozen
+constexpr float kOwnLate = 0.05f;  // s: a held shot of ours at most this late keeps its pace
 
 enum Ammo : uint8_t { kShells, kNails, kRockets, kCells };
 
@@ -347,11 +350,67 @@ void attack(WeaponState& s, const WeaponWorld& w, int waterlevel, bool held, Wea
   sound(out, room, n, shot.what, at);
 }
 
+// Ours in the place of Quake's weapon `weapon` (kOwnArms' first eight, by number key); null for a
+// value that is none of them.
+const OwnArm* own_arm_in(int weapon) {
+  for (int k = 0; k < 8; k++)
+    if (kByImpulse[k] == weapon) return &kOwnArms[k];
+  return nullptr;
+}
+
+WeaponSound own_sound(int weapon) {
+  switch (weapon) {
+    case kItAxe:
+      return WeaponSound::axe;
+    case kItNailgun:
+      return WeaponSound::nailgun;
+    case kItSuperNailgun:
+      return WeaponSound::super_nailgun;
+    case kItLightning:
+      return WeaponSound::lightning_hit;
+    default:
+      return shot_of(R::quake, weapon).what;
+  }
+}
+
+// One part of a command under our own weapons' rules (weapon_predict.hpp).
+void run_part_own(WeaponState& s, const WeaponCmd& c, const WeaponWorld& w, WeaponEvent* out,
+                  int room, int& n) {
+  if (!c.attack) s.step = 0;
+  if (s.clock < s.attack_finished) return;
+  if (s.impulse != 0) take_impulse(s, w);
+  const OwnArm* arm = own_arm_in(s.weapon);
+  if (!c.attack || arm == nullptr) return;
+  const int a = ammo_index(w.rules, s.weapon);
+  if (a >= 0 && s.ammo[a] < arm->cost) {
+    change_to(s, weapon_best(s, w, c.waterlevel));
+    return;
+  }
+  const bool beam = arm->shot == OwnShot::beam;
+  const bool runs = beam || arm->shot == OwnShot::nail;
+  const bool running = runs && s.step == 1;
+  const float at = running && s.clock - s.attack_finished < kOwnLate ? s.attack_finished : s.clock;
+  s.attack_finished = at + arm->refire_s;
+  s.step = runs ? 1 : 0;
+  if (beam) {
+    if (!running) sound(out, room, n, WeaponSound::lightning_start, at);
+    sound(out, room, n, WeaponSound::none, at);
+  }
+  sound(out, room, n, own_sound(s.weapon), at);
+  if (a < 0) return;
+  s.ammo[a] -= arm->cost;
+  if (s.ammo[a] < arm->cost) change_to(s, weapon_best(s, w, c.waterlevel));
+}
+
 void run_part(WeaponState& s, const WeaponCmd& c, const WeaponWorld& w, float dt, bool first,
               WeaponEvent* out, int room, int& n) {
   s.clock += dt;
   if (first && c.impulse != 0) s.impulse = c.impulse;
   if (s.weapon == kWeaponUnknown) return;
+  if (w.rules == R::own) {
+    run_part_own(s, c, w, out, room, n);
+    return;
+  }
   // An empty weapon is changed at the frame's start (Dissolution leaves it to the next press).
   if (w.rules != R::dissolution && s.clock > s.attack_finished && runs_dry(w.rules, s.weapon) &&
       weapon_current_ammo(s, w.rules) <= 0) {
@@ -441,6 +500,12 @@ int weapon_sound_bit_of_sample(std::string_view sample) {
 int weapon_current_ammo(const WeaponState& s, WeaponRules rules) {
   const int a = ammo_index(rules, s.weapon);
   return a < 0 ? 0 : s.ammo[a];
+}
+
+float weapon_own_speed(WeaponSound s) {
+  for (const int weapon : kByImpulse)
+    if (own_sound(weapon) == s) return own_arm_in(weapon)->speed;
+  return 0;
 }
 
 const char* weapon_view_model(int weapon, WeaponRules rules) {
@@ -562,6 +627,8 @@ int weapon_best(const WeaponState& s, const WeaponWorld& w, int waterlevel) {
       return first_ready(kScourgeOrder, s, w.items, waterlevel);
     case R::dissolution:
       return kWeaponUnknown;  // its counts are not all known here
+    case R::own:
+      return first_ready(kPlainOrder, s, w.items, waterlevel);
     default:
       break;
   }

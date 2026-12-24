@@ -104,6 +104,10 @@ struct NavSettings {
   // neighbour on its far side. Off by default: Quake's campaign turns it on (e3m7's ledge by
   // its pit, where the teleporter sets him down: 20 units from the floor and no link off it).
   bool hops = false;
+  // A pit that jumps in a row cross from beam to beam is tried in one jump as well, where one
+  // proves (e4m2's hall of beams before its exit: the row's beams are hard to stop on). Off by
+  // default: Quake's campaign turns it on.
+  bool one_leap = false;
   // A free-standing lift's top is jumped off to the floors it lifts him to (e4m8's block before
   // the side galleries). Off by default: Quake's campaign turns it on.
   bool lift_leaps = false;
@@ -637,6 +641,7 @@ int64_t nav_mark_side_harm(NavGraph& g, const MoveWorld& world, float side = 72,
 // floor within 10 units of its middle somewhere along it: a diagonal across a corner, held by 3
 // units of the beam) costs 10 s more, so the route keeps to the beam's arms. Only level walks
 // (their ends within a step). Returns how many links it marked.
+// A jump down onto such an edge costs the same more.
 int64_t nav_mark_beams(NavGraph& g, const MoveWorld& world, float width = 64, float deep = 64);
 // Whether the player's box swept from `p` toward `to` (a wall stops it; a stair's step or two
 // climbed), then dropped to the floor (400 units at most), stands in lava or slime.

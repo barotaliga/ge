@@ -182,6 +182,40 @@ TEST(a_jump_over_a_pit_is_steered_to_come_down_on_its_target_where_the_air_lets_
   CHECK(!sb::pilot_parts::fly_home(q2, p, s, home, w));
 }
 
+// Quake's air adds no speed and takes it off: a jump too long for the ledge is braked, one that
+// comes down on it, or against the wall behind it, is left alone.
+TEST(a_jump_that_would_land_past_its_ledge_in_quakes_air_is_braked) {
+  for (const bool wall : {false, true}) {
+    sh::ModelData data = sh::build_brush_model(
+        {box({-512, -512, -320}, {1024, 512, -256}), box({160, -64, -256}, {240, 64, 0}),
+         box({wall ? 240.f : 900.f, -64, -256}, {1000, 64, 256})});
+    sh::BrushModel model = data.model();
+    sh::MoveWorld world;
+    sh::client_world(model, nullptr, 0, nullptr, 0, world);
+    sb::NavGraph g;
+    g.nodes.resize(1);
+    sb::Pilot p;
+    sb::pilot_init(p, g, sb::PilotSettings{}, sb::pilot_hands(sb::PilotHands::none), 77, 1);
+    const sh::MoveSettings quake;
+    const sh::Vec3f ledge{200, 0, 24};
+    sb::PilotSense s;
+    s.world = &world;
+    s.origin = {0, 0, 60};
+    s.velocity = {300, 0, 200};  // 0.62 s to come down: 186 on, on the ledge
+    sb::pilot_parts::Want w;
+    CHECK(!sb::pilot_parts::fly_back(quake, p, s, ledge, 13, w));
+    s.velocity.x = 480;  // 300 on: past it, or into the wall
+    CHECK(sb::pilot_parts::fly_back(quake, p, s, ledge, 13, w) == !wall);
+    if (!wall) {
+      const double yaw = w.yaw / kDeg;
+      CHECK(w.forward * lm::cos(yaw) + w.side * lm::sin(yaw) < -0.9);
+    }
+    sh::MoveSettings free_air;
+    free_air.air_wish_cap = 0;  // `fly_home`'s
+    CHECK(!sb::pilot_parts::fly_back(free_air, p, s, ledge, 13, w));
+  }
+}
+
 // bunk1's gate beam over the lava, 330 under the walk above: come down on it with the walk's speed
 // on him he slid off.
 TEST(a_drop_onto_a_beam_over_a_killing_box_is_told_from_one_onto_a_floor) {

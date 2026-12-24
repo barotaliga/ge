@@ -489,13 +489,16 @@ std::string passes_over(const Played& p, size_t i, double least, size_t most) {
   return over_line(over, most);
 }
 
-std::string span_text(const Played& p, size_t i) {  // "-": skipped, or no adapter
+// The GPU's span of timed frame `i`: "-" where its times skipped the frame, and for every frame of
+// a run with no GPU, which keeps no spans at all.
+std::string span_text(const Played& p, size_t i) {
   return i >= p.frame_span.size() || std::isnan(p.frame_span[i]) ? "-" : fixed(p.frame_span[i], 1);
 }
 
 // THE SLOW FRAMES: every timed frame over twice the median, counted, and the dearest of them with
-// the GPU's own span and the zones that ran longest past their own medians: a frame slow on the CPU
-// names its zone, one slow on the GPU shows a long span with no zone past its usual.
+// the GPU's own span of it beside it (none where the GPU's times skipped it) and the zones that ran
+// longest past their own medians: a frame slow on the CPU names its zone, one slow on the GPU shows
+// a long span with no zone past its usual.
 void slow_frames(gl::Lab& lab, const Played& p, const std::vector<double>& frame_s, double p50_ms) {
   if (p.frame_zones.size() != frame_s.size() || frame_s.empty()) return;
   std::vector<size_t> slow;
