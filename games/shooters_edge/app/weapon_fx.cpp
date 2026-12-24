@@ -306,6 +306,39 @@ gr::BlastLook make_dark() {
   return l;
 }
 
+// The void ball's: a burst of violet light, its smoke near black with the same violet in it.
+gr::BlastLook make_void() {
+  gr::BlastLook l = make_blast();
+  l.id = "se.blast.void";
+  l.fire_rgb[0] = 0.32f, l.fire_rgb[1] = 0.05f, l.fire_rgb[2] = 0.85f;
+  l.fire_s = 0.2;
+  l.core_k = 1950;  // deep violet, never white
+  l.cool_k = 1300;
+  l.flash = 0.35;
+  l.smoke = 0.9;
+  l.smoke_albedo = 0.05;
+  l.smoke_s = 1.8;
+  l.smoke_tint[0] = 0.75f, l.smoke_tint[1] = 0.55f, l.smoke_tint[2] = 1.0f;
+  l.debris = 0;
+  return l;
+}
+
+// A ball of lava's: fire and thrown embers, its smoke thin enough to see what it splashed over.
+gr::BlastLook make_lava() {
+  gr::BlastLook l = make_blast();
+  l.id = "se.blast.lava";
+  l.fire_s = 0.6;
+  l.core_k = 2000;
+  l.cool_k = 1250;
+  l.smoke = 0.35;
+  l.smoke_in_s = 0.5;
+  l.smoke_s = 1.6;
+  l.sparks = 90;
+  l.spark_k = 1900;
+  l.debris = 4;
+  return l;
+}
+
 gr::MuzzleLook make_exhaust() {
   gr::MuzzleLook l = *gr::muzzle_look_by_id("muzzle.rocket");
   l.id = "se.exhaust";
@@ -398,6 +431,16 @@ const gr::BlastLook& dark_look() {
   return l;
 }
 
+const gr::BlastLook& void_look() {
+  static const gr::BlastLook l = make_void();
+  return l;
+}
+
+const gr::BlastLook& lava_look() {
+  static const gr::BlastLook l = make_lava();
+  return l;
+}
+
 const gr::BlastLook& plasma_look() {
   static const gr::BlastLook l = *gr::blast_look_by_id("explosion.plasma");
   return l;
@@ -469,11 +512,13 @@ void blast(const double p[3], const double* normal, uint32_t seed, double now_s,
                       : of == BlastOf::huge                             ? kHugeBlast
                       : varied                                          ? jitter
                                                                         : 1;
-  const gr::BlastLook& look = of == BlastOf::huge   ? huge_look()
-                              : of == BlastOf::dark ? dark_look()
-                              : plasma              ? plasma_look()
-                              : varied              ? pick
-                                                    : blast_look();
+  const gr::BlastLook& look = of == BlastOf::huge        ? huge_look()
+                              : of == BlastOf::dark      ? dark_look()
+                              : of == BlastOf::void_ball ? void_look()
+                              : of == BlastOf::lava_ball ? lava_look()
+                              : plasma                   ? plasma_look()
+                              : varied                   ? pick
+                                                         : blast_look();
   const gr::BlastLook& billow = grenade ? grenade_billow_look() : billow_look();
   gr::Blast main;
   for (int k = 0; k < 3; ++k) main.at[k] = p[k];
@@ -503,7 +548,7 @@ void blast(const double p[3], const double* normal, uint32_t seed, double now_s,
     for (int k = 0; k < 3; ++k) b.v[k] = d[k] * rnd(r, 0.8, 1.8) * size;
     if (blasts) blasts->push_back(b);
   }
-  if (!births || of == BlastOf::bare) return;
+  if (!births || of == BlastOf::bare || of == BlastOf::void_ball) return;
   if (plasma) {  // its own shining motes, thrown clear of what it went off against
     bfg_burst(p, normal, seed, births, of == BlastOf::plasma ? kPlasmaMotes : kGreatPlasmaMotes);
     return;

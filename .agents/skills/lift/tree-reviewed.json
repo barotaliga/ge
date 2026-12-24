@@ -38,12 +38,6 @@
       "why": "struct: ours is the older side (2026-10-30; games/shooters_edge/labs/se_viewmodel_lab.cpp sheet, 2026-10-30): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
-      "file": "engine/render/sprites.cpp",
-      "name": "rotate",
-      "level": "fail",
-      "why": "struct: ours is the older side (2026-10-29; games/shooters_edge/client/world_fx_wounds.cpp turn_by, 2026-11-05): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
-    },
-    {
       "file": "engine/lab/labs/assets_models_lab.cpp",
       "name": "fill_triangle",
       "level": "fail",

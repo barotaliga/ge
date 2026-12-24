@@ -62,8 +62,29 @@ struct BirthsCut {
 // The hot air a rocket's motor leaves (render/haze.hpp's preset).
 const ge::render::HazeLook* const kRocketHaze = ge::render::haze_look("haze.rocket");
 
-// The smoke and embers a burning stone trails.
-const ge::render::StrandLook* const kEmber = ge::render::strand_look("strand.ember");
+// What a monster's shot leaves along its way: a thread of what it is made of. A torn piece's are
+// the drops its glob lets fall.
+const ge::render::StrandLook* shot_strand(fx::MonsterShot kind) {
+  static const ge::render::StrandLook* const kVenom = ge::render::strand_look("strand.venom");
+  static const ge::render::StrandLook* const kFire = ge::render::strand_look("strand.fire");
+  static const ge::render::StrandLook* const kVoid = ge::render::strand_look("strand.void");
+  static const ge::render::StrandLook* const kEmber = ge::render::strand_look("strand.ember");
+  static const ge::render::StrandLook* const kBolt = ge::render::strand_look("strand.bolt");
+  switch (kind) {
+    case fx::MonsterShot::acid:
+      return kVenom;
+    case fx::MonsterShot::flame:
+      return kFire;
+    case fx::MonsterShot::void_ball:
+      return kVoid;
+    case fx::MonsterShot::lava:
+      return kEmber;
+    case fx::MonsterShot::laser:
+      return kBolt;
+    default:
+      return nullptr;
+  }
+}
 
 constexpr double kBleedJumpM = 10;  // a piece that moved this far in a frame jumped: no trail
 // A piece's size: half the widest side of its model's first frame's box (m); a head counts as too
@@ -90,6 +111,7 @@ constexpr double kHeldS = 0.3;   // a piece still longer than this has come to r
 
 // A shot this many units back from its last place, against its way, is another shot in its number.
 constexpr float kNextShotU = 24;
+constexpr double kGlobBack = 1.25;   // a glob's back behind its middle, its radii
 constexpr double kNozzleM = 0.35;    // a rocket's nozzle behind its middle
 constexpr double kOwnRocketM = 1.5;  // a rocket first seen this near the eye is the eye's own
 
@@ -99,6 +121,8 @@ constexpr double kOwnRocketM = 1.5;  // a rocket first seen this near the eye is
 // gone this frame is kept for the splash where it landed, and a laser gone throws its sparks there.
 // The monsters' shots are taken out of `missiles`, so the player's weapons' trails pass them by.
 constexpr double kMonsterJumpM = 10;  // a shot that moved this far in a frame jumped: no trail
+constexpr double kFromHandS = 0.4;    // a shot is drawn this long coming from the hand to its way
+constexpr double kOnItsWayM = 0.2;    // this near its way it lays its trail: before, a hook stands
 
 // A monster's gun, from its origin (map units: ahead, up), and a flash again after this long.
 constexpr float kMonsterGunU = 22, kMonsterGunUpU = 10;
@@ -113,12 +137,15 @@ void monster_missiles(const FxScene& l, FxState& s, double t, double dt, FxFrame
                       std::vector<Missile>& missiles) {
   s.monster_next.clear();
   s.monster_gone.clear();
-  // The balls of light among them, flown once the models are walked (each takes its model's place).
+  // The globs and balls of light among them, flown once the models are walked (each takes its
+  // model's place).
   struct Flying {
     int entity;
     ShotOrb orb;
     ge::camera::Vec3 at;
     double dir[3];
+    fx::MonsterShot kind;
+    double speed, held_s;
   };
   thread_local std::vector<Flying> flying;
   flying.clear();
@@ -139,12 +166,18 @@ void monster_missiles(const FxScene& l, FxState& s, double t, double dt, FxFrame
       now.at = engine_point(m.origin);
       now.map_at = m.origin;
       now.kind = kind;
+      now.born = t;
+      now.told = (kind == fx::MonsterShot::acid || kind == fx::MonsterShot::flame) &&
+                 k.path.starts_with("progs/");
       double to[3];
-      put(now.at, to);
+      put(now.at, to);  // where it is drawn: it comes from the hand onto its way (kFromHandS)
       const auto was = s.monster_flights.find(m.entity);
       if (was != s.monster_flights.end() && was->second.kind == kind) {
         double from[3];
-        put(was->second.at, from);
+        put(engine_point(was->second.map_at), from);
+        now.born = was->second.born;
+        std::copy_n(was->second.hand, 3, now.hand);
+        now.held_s = was->second.held_s;
         const double d[3] = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};
         const double len = ge::core::hypot3(d[0], d[1], d[2]);
         now.count = was->second.count;
@@ -154,37 +187,41 @@ void monster_missiles(const FxScene& l, FxState& s, double t, double dt, FxFrame
           if (!modern)
             now.count =
                 fx::classic_tracer(kind, from, to, now.count, s.seed++, s.palette, &out.births);
-          else if (kind != fx::MonsterShot::lava || kEmber == nullptr)  // a burning stone's: below
-            fx::monster_trail(kind, from, to, s.seed++, &out.births);
         }
       }
       if (modern) {
+        double hand[3];
+        if (now.born == t && leave_hand(s, kind, to, t, hand, &now.held_s))
+          for (int c = 0; c < 3; ++c) now.hand[c] = hand[c] - to[c];
+        const double left = std::clamp(1 - (t - now.born) / kFromHandS, 0.0, 1.0);
+        const double share = left * left * (3 - 2 * left);
+        for (int c = 0; c < 3; ++c) to[c] += now.hand[c] * share;
+        now.at = {to[0], to[1], to[2]};
         double speed = 0;
         if (was != s.monster_flights.end() && dt > 0) {
           const ge::camera::Vec3 a = was->second.at;
           speed =
               std::min(ge::core::hypot3(now.at.x - a.x, now.at.y - a.y, now.at.z - a.z) / dt, 60.0);
         }
-        if (const ShotOrb orb = monster_orb(kind); orb.look != nullptr)
-          flying.push_back({m.entity, orb, now.at, {now.dir[0], now.dir[1], now.dir[2]}});
-        else
-          fx::monster_head(kind, to, now.dir, speed, &out.births);
+        flying.push_back({m.entity,
+                          monster_orb(kind),
+                          now.at,
+                          {now.dir[0], now.dir[1], now.dir[2]},
+                          kind,
+                          speed,
+                          now.held_s});
+        const double off = share * ge::core::hypot3(now.hand[0], now.hand[1], now.hand[2]);
+        if (const ge::render::StrandLook* const strand = shot_strand(kind);
+            strand != nullptr && off < kOnItsWayM) {
+          // From its back, so the thread never lies over the body it comes off.
+          const double back = kGlobBack * glob_radius(kind);
+          const double tail[3] = {to[0] - now.dir[0] * back, to[1] - now.dir[1] * back,
+                                  to[2] - now.dir[2] * back};
+          lay_trail(out, m.entity, *strand, tail);
+        }
         fx::Light light;
         if (fx::monster_glow(kind, to, now.dir, uint32_t(m.entity), t, &light))
           out.lights.push_back(light);
-        // A burning stone's flame streams behind it in the air and rises as it burns: its tail
-        // along the air's flow past it (against its flight) plus a hot gas's lift, so it swings
-        // up smoothly as the stone slows at the top of its arc instead of turning over there.
-        double flame_dir[3] = {now.dir[0], now.dir[1], now.dir[2]};
-        if (kind == fx::MonsterShot::lava) {
-          if (kEmber != nullptr) lay_trail(out, m.entity, *kEmber, to);
-          constexpr double kFlameLiftMps = 4;
-          for (int c = 0; c < 3; ++c) flame_dir[c] = now.dir[c] * speed;
-          flame_dir[1] -= kFlameLiftMps;  // engine y is up; the head points against the tail
-        }
-        ge::render::MuzzleFire flame;
-        if (fx::monster_flame(kind, to, flame_dir, uint32_t(m.entity), t, &flame))
-          out.flames.push_back(flame);
       } else if (kind == fx::MonsterShot::lava) {
         out.lights.push_back(fx::rocket_light(to));  // the classic's light on a rocket's trail
       }
@@ -194,7 +231,13 @@ void monster_missiles(const FxScene& l, FxState& s, double t, double dt, FxFrame
   for (const Flying& f : flying) {
     double at[3];
     put(f.at, at);
-    fly_orb(s, out, f.entity, f.orb, at, f.dir, t);
+    if (glob_radius(f.kind) <= 0) {
+      fly_orb(s, out, f.entity, f.orb, at, f.dir, t);
+      continue;
+    }
+    // One that came to rest lands there: a piece of flesh lies until the game takes it away.
+    if (fly_glob(s, out, f.entity, f.kind, at, f.dir, f.speed, t, f.held_s))
+      land_splat(l, s, f.kind, map_point(f.at), f.dir, t, out);
   }
   // A monster's flash (the entity's muzzle-flash bit: a soldier's or an enforcer's shot, a caster's
   // throw): a light at its hands, and under r_missiles the muzzle fire at a gun's (`monster.gun`).
@@ -256,6 +299,12 @@ void monster_missiles(const FxScene& l, FxState& s, double t, double dt, FxFrame
   for (const int entity : gone) {
     const FxState::MonsterFlight& f = s.monster_flights[entity];
     s.monster_gone.push_back(f);
+    // What it was made of, where it ended: unless the server says where, or it lay there already.
+    if (modern && !f.told && glob_radius(f.kind) > 0) {
+      const auto was = s.creatures.thrown.find(entity);
+      if (was == s.creatures.thrown.end() || !was->second.landed)
+        land_splat(l, s, f.kind, f.map_at, f.dir, t, out);
+    }
     // A laser leaves no message where it ends: its sparks where it was last seen, off the face it
     // was flying into.
     if (f.kind != fx::MonsterShot::laser || !modern || !l.map) continue;
@@ -265,6 +314,7 @@ void monster_missiles(const FxScene& l, FxState& s, double t, double dt, FxFrame
     const double floor_y = floor_under(*l.map, f.map_at, f.map_at);
     fx::monster_splash(f.kind, p, face ? normal : nullptr, f.dir, floor_y, s.seed++, t, &s.blasts,
                        &out.births);
+    burn_in(l, s, f.map_at, f.dir, t, out);
     FxState::MonsterSplash sp;
     put(f.at, sp.at);
     sp.t = t;

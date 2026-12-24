@@ -72,6 +72,9 @@ enum class EffectKind : uint8_t {
   named_trail,
   burst  // a program's burst in a colour other than blood's
 };
+// The code of a spawn's burst, among an explosion's (Effect::code): it burns as what it is made of
+// and leaves it round it.
+inline constexpr int kSpawnBlast = 4;
 struct Effect {
   EffectKind kind = EffectKind::impact;
   int code = 0;            // the temporary entity's kind byte (-1: a particle burst)

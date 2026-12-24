@@ -390,10 +390,17 @@ TEST(a_demo_s_temporary_entities_read_as_a_game_s_and_a_new_level_starts_them_ag
   cl::DemoFx fx;
   cl::demo_fx_frame(s, fx);
   CHECK(fx.explosions.size() == 1 && fx.effects.size() == 1);
+  CHECK(fx.explosion_codes.empty());
+  // A spawn's burst says what it is, and goes to the effects too: what it leaves round it.
+  blast.code = cl::kSpawnBlast;
+  s.effects = {blast};
+  cl::demo_fx_frame(s, fx);
+  CHECK(fx.explosions.size() == 2 && fx.effects.size() == 2);
+  CHECK(fx.explosion_codes.size() == 2 && fx.explosion_codes[1] == cl::kSpawnBlast);
   s.effects.clear();
   s.levels = 2;
   cl::demo_fx_frame(s, fx);
-  CHECK(fx.explosions.empty() && fx.effects.empty());
+  CHECK(fx.explosions.empty() && fx.effects.empty() && fx.explosion_codes.empty());
 }
 
 TEST(a_gun_s_flash_is_kept_by_its_slot_at_the_demo_s_time) {
