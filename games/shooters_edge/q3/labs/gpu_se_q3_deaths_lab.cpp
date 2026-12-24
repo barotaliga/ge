@@ -38,6 +38,7 @@
 #include "camera/to_view.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
+#include "detail/vec.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
 #include "lab/gif.hpp"
@@ -82,6 +83,7 @@ constexpr int32_t kBurstShowMs = 600;
 constexpr float kAside = 40;      // and to its left
 constexpr float kPushBack = 220;  // units a second the first blast throws it back
 constexpr float kPushUp = 160;    // and up
+constexpr double kFollow = 0.2;   // of the way to the body the eye turns a frame (--follow)
 
 using lm::frame_view;
 
@@ -282,6 +284,22 @@ void film_deathcam(gl::Lab& lab, ge::gpu::Device& d, ge::gpu::Target& out,
   lab.attach("deathcam.gif", gl::encode_gif_frames(gif, 5), gl::Det::measured);
 }
 
+// The eye of `view` turned after the first body lying or falling in `bodies` (--follow=1); `look`,
+// world m, comes after it with a little lag.
+void turn_after(const cl::FallenBodies* bodies, ge::core::Vec3& look, ge::render::FrameView& view) {
+  if (bodies != nullptr) {
+    const auto body = std::ranges::find_if(bodies->bodies, [](const auto& b) { return b.used; });
+    if (body != bodies->bodies.end()) {
+      const ge::core::Vec3 m = cl::fallen_middle(*body);
+      look = ge::detail::add(look, ge::detail::mul(ge::detail::sub(m, look), kFollow));
+    }
+  }
+  const ge::core::Vec3 way =
+      ge::detail::sub(look, ge::core::Vec3{view.eye[0], view.eye[1], view.eye[2]});
+  view.heading = ge::core::libm::atan2(way.x, way.z);
+  view.pitch = ge::core::libm::atan2(way.y, std::hypot(way.x, way.z));
+}
+
 void run(gl::Lab& lab) {
   const std::string basedir = lab.arg("basedir");
   std::string map_name = lab.arg("map");
@@ -358,17 +376,27 @@ void run(gl::Lab& lab) {
   std::vector<gl::Picture> gif;
   std::vector<std::vector<gl::Picture>> moments;
   const auto end_ms = int32_t(seconds * 1000);
+  // The fallen body's blood is every game's own (client/world_fx_corpses.cpp), stepped beside the
+  // scene as the window's effects step does.
+  cl::FxState blood;
+  blood.on = cl::fx_switches(pictures[1]);
+  cl::read_fx_palette(files, blood.palette);
+  blood.models = &cl::world_models(*drawn[1]);
+  const bool follow = lab.arg_num("follow") > 0;
+  ge::core::Vec3 look = cl::q3_to_world(staged(v, 0, 0, ahead, 0).figures.front().origin);
   for (int32_t now = 0; now <= end_ms; now += kStepMs) {
     const cl::Q3Scene scene = staged(v, now, 0, ahead, gib);
     cl::FxFrame fx;
     fx.q3 = &scene;
     fx.q3_figures = figure_names;
     fx.q3_skins = figure_skins;
-    const ge::render::FrameView view = frame_view(v.eye, double(now) / 1000);
+    ge::render::FrameView view = frame_view(v.eye, double(now) / 1000);
+    if (follow) turn_after(blood.models->things_fallen, look, view);
     ge::ui::DrawList overlay;
     overlay.begin(int(w), int(h));
     std::vector<gl::Picture> row;
     for (int k = 0; k < kLooks; ++k) {
+      if (k == 1) cl::step_corpses({}, blood, double(now) / 1000, fx);
       cl::draw_world(d, *drawn[k], view, fx, nullptr, double(kStepMs) / 1000, overlay, out.view);
       if (now % 50 != 0) continue;
       const ge::gpu::Image img = ge::gpu::read_now(d, out);
@@ -421,6 +449,7 @@ const gl::LabSpec kSpec{
      {"ahead", "160", "units from the eye to the figure"},
      {"gib", "0", "1: the second rocket bursts the corpse, 2: the first bursts it outright"},
      {"pitch", "0", "degrees the eye looks further down than the start's"},
+     {"follow", "0", "1: the eye turns after the fallen body"},
      {"deathcam", "0",
       "1: the figure is the viewer's own, seen from his eyes at v_deathcam 0, 1 and 2"},
      {"fill-shadows", "0", "1: every map light throws the figures' shadows (r_fill_shadows)"},
