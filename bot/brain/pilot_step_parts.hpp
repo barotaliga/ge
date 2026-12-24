@@ -12,6 +12,7 @@
 // ge:test tests/shooterbots_pilot_test.cpp
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 

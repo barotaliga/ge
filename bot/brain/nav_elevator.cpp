@@ -11,6 +11,7 @@
 // ge:keywords nav_cut_shafts new-plat dissolution
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_nav_test.cpp
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <span>

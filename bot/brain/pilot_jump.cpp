@@ -7,6 +7,8 @@
 // ge:keywords lip_ahead lipjump jumpfly backstep runupkeys view_when_keys_land shot_view_ready
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_pilot_test.cpp
+#include <algorithm>
+#include <cmath>
 #include "bot/brain/pilot_gaps.hpp"
 #include "bot/brain/pilot_movers.hpp"
 #include "bot/brain/pilot_step_parts.hpp"
