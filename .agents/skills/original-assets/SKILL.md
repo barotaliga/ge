@@ -29,7 +29,7 @@ the kind.
 | --- | --- | --- | --- |
 | A player figure, a creature | `assets` (a Blender builder, a skeleton, clips) | `content/players/<name>/` to `players/SPEC.md`; creatures open their own folder and spec | `se-vweps`, `se-deaths`, `models`, `model-views`; the judge: `se-figure-judge` |
 | A held weapon | `held-weapons` (the kit and the shared hands) | `content/models/view/<name>/` | `se-weapon-stage`, `se-viewmodel`; the judge: `se-item-judge --items=weapons` |
-| A pickup, a prop, a projectile | `assets` | `content/models/<kind>/<name>/` to that kind's `SPEC.md` (`vitals/`: armour and health, `powers/`; their kit is `content/kit/item_bake.py`) | `models`, `model-views`, then on a map of each game; the judge: `se-item-judge` (`--items=vitals`, `powers` or `weapons`) |
+| A pickup, a prop, a projectile | `assets` | `content/models/<kind>/<name>/` to that kind's `SPEC.md` (`vitals/`: armour and health, `powers/`, `gear/`; their kit is `content/kit/item_bake.py`) | `models`, `model-views`, then on a map of each game; the judge: `se-item-judge` (`--items=vitals`, `powers`, `gear` or `weapons`) |
 | A wall or floor texture | `textures` (a `.tex` recipe) | where the `textures` skill keeps recipes | `texgen-specimens` |
 | A sound | `audio` (voices on the synth) | `content/sounds/<group>/<name>.wav` | the `synth` lab's meters and pictures |
 | A map | `map-design` (a plan or a Python script) | `content/maps/` | `map-intent`, `map-moves` |

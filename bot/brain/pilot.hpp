@@ -710,6 +710,7 @@ struct Pilot {
   Vec3f harm_from, harm_to;     // the jump last looked at for that, and what was found
   bool harm_far = false;
   bool deep_jump = false;  // or over a deep pit
+  int lip_brake_ms = 0;    // braking at a jump's lip this long, the keys down
   bool off_jump = false;   // a jump's run over lava or slime heads off its line: the brink guard's
   // A CURVE ON THE GROUND this command (a circle jump's, a run to a gap's lip): the keys it means,
   // forward and the side key (-1 left, 1 right, 0 forward alone); `kNoCurveKeys` none. A keyboard

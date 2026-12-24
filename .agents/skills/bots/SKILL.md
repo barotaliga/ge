@@ -146,7 +146,7 @@ The traits say how WELL a bot does a thing; a feature says WHETHER it does it.
 
 ## Shooter's Edge's bot plan, worked headless
 
-The shooter bots' plan is a checklist in `docs/goals/M18r.md` § M18r14g: what is done with its
+The shooter bots' plan (row M18r16) is a checklist in `docs/goals/M18r.md` § M18r14g: what is done with its
 numbers, what is open in order with its yardstick, and what was tried and dropped (never tried
 again blind). "Continue the bot work" means: the first open item there, built, judged as below,
 its entry updated with the before and after.

@@ -744,8 +744,9 @@ switched and moved by the cvars; `se-muzzle` fires each one in the explosions' y
 **The GPU pass** ("viewmodel") draws after the world and its transparent effects and before the TAA
 and post, so the HUD lands over it.
 
-- **Upload.** Every frame of every held model goes up once, as the morph meshes' do: positions and
-  normals in one buffer, the triangles, the UVs or vertex colours, a flag per triangle for the
+- **Upload.** Every frame of every held model goes up once, as the morph meshes' do: positions
+  (floats) and normals (folded into one word) in one buffer, 16 bytes a vertex a frame
+  (`kHeldVertexBytes`; the whole set must stay under a small card's 128 MiB), the triangles, the UVs or vertex colours, a flag per triangle for the
   model's own flash and one for the hands holding it, and the skins in one atlas with the glow in alpha. A frame writes only its
   draws.
 - **Lens and depth.** The gun is projected through its own lens at the frame's aspect and TAA

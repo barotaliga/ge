@@ -192,7 +192,8 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
   if (!pack_morph_atlas(sizes, rects)) return false;
 
   std::vector<GpuModel> table(models.size());
-  std::vector<float> vertices, attrs;
+  std::vector<uint32_t> vertices;  // four words a vertex a frame (pack_morph_vertex)
+  std::vector<float> attrs;
   std::vector<uint32_t> indices, tri_flags;
   uint32_t atlas_h = 1;
   held.index_counts.clear();
@@ -201,7 +202,7 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
     const viewmodel::HeldModel& hm = models[m];
     const uint32_t n = hm.vertex_count();
     const bool skinned = !hm.skin.image.rgba.empty() && hm.uv.size() >= size_t{n} * 2;
-    table[m].at[0] = static_cast<uint32_t>(vertices.size() / 8);
+    table[m].at[0] = static_cast<uint32_t>(vertices.size() / 4);
     table[m].at[1] = n;
     table[m].at[2] = static_cast<uint32_t>(indices.size());
     table[m].at[3] = static_cast<uint32_t>(attrs.size() / 4);
@@ -216,9 +217,9 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
     std::memcpy(&table[m].more[1], hm.skin.emissive_rgb, sizeof hm.skin.emissive_rgb);
     for (const viewmodel::HeldFrame& f : hm.frames) {
       for (uint32_t v = 0; v < n; ++v) {
-        const float* p = &f.positions[size_t{v} * 3];
-        const float* q = &f.normals[size_t{v} * 3];
-        vertices.insert(vertices.end(), {p[0], p[1], p[2], 0, q[0], q[1], q[2], 0});
+        uint32_t w[4];
+        pack_morph_vertex(&f.positions[size_t{v} * 3], &f.normals[size_t{v} * 3], w);
+        vertices.insert(vertices.end(), w, w + 4);
       }
     }
     for (uint32_t v = 0; v < n; ++v) {
@@ -267,7 +268,7 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
     return b;
   };
   held.models = upload("viewmodel.models", table.data(), table.size() * sizeof(GpuModel));
-  held.vertices = upload("viewmodel.vertices", vertices.data(), vertices.size() * sizeof(float));
+  held.vertices = upload("viewmodel.vertices", vertices.data(), vertices.size() * sizeof(uint32_t));
   held.attrs = upload("viewmodel.attrs", attrs.data(), attrs.size() * sizeof(float));
   held.indices = upload("viewmodel.indices", indices.data(), indices.size() * sizeof(uint32_t));
   held.flags = upload("viewmodel.flags", tri_flags.data(), tri_flags.size() * sizeof(uint32_t));

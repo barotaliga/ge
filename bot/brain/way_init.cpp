@@ -145,10 +145,11 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   w.prey_tries.assign(s.sv.edicts.size(), 0);
   w.prey_spent.assign(s.sv.edicts.size(), 0);
   w.prey_full.assign(s.sv.edicts.size(), 0);
-  w.arm_ent = w.tend_ent = -1;
+  w.arm_ent = w.tend_ent = w.tend_last = -1;
   w.arm_tick = 0;
   w.arm_spent.assign(s.sv.edicts.size(), 0);
   w.arm_left.assign(s.sv.edicts.size(), 0);
+  w.tend_falls.assign(s.sv.edicts.size(), 0);
   w.prey_tick = -1;
   w.prey_last = -1;
   w.spots_on = false;
