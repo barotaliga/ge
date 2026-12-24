@@ -219,7 +219,7 @@ std::vector<LightAt> lights_at(std::span<const LightEntity> lights) {
     LightAt a;
     for (int k = 0; k < 3; ++k) a.pos[k] = l.pos[k];
     a.reach = l.reach;
-    a.fixture = l.flame || l.globe;
+    a.fixture = l.flame || l.globe || l.fitted;
     out.push_back(a);
   }
   return out;

@@ -378,3 +378,14 @@ gone when the pane is shot out.
   for the pane that fills the most of the view.
 - **`r_glass`** 1 to 3: how many rooms are mirrored and how finely, by `r_quality`. The modern look always
   has the glass; the flat windows are the original look's (`r_quality 0`, `vid_classic 1`).
+
+## The lamps
+
+A classic map lights its rooms with points in the air, most with nothing to show where the light
+comes from. `r_lamps 1` (off by default; the modern look under the living light, Quake's maps) hangs
+a caged lamp of our own at each: on the ceiling over the light or the wall beside it, warm or cold as
+the light is, its glass flickering with the light's style. `brush/fittings.hpp` finds a flat, clear
+place, never lower than a head's height on a wall, and moves the light into it in the renderer's copy
+of the map; `client/hung_lamps.hpp` draws the nearest 64 the eye may see. They are drawn and nothing
+more: no one bumps into one, and the server never hears of them. A light by one of the map's own lamp
+textures stays there (`brush/light_sources.hpp`).

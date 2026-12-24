@@ -362,6 +362,17 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .values = "0: no; 1: a small glow of their colour, throwing no shadow (the modern look's)",
         .related = "r_light_sources"},
        &picture.light_accents);
+  bind(cv,
+       {.name = "r_lamps",
+        .flags = gc::kArchive,
+        .help = "Whether lamps hang where the map lights a room from an empty spot in the air, in "
+                "the modern look. They are only seen: nothing bumps into one.",
+        .min = 0,
+        .max = 1,
+        .values = "0: the map's own lamps alone (the default); 1: a caged lamp on the ceiling or "
+                  "the wall nearest each light without one, and the light comes from it",
+        .related = "r_light_sources r_living"},
+       &picture.lamps);
   ge::classic::classic_mode(
       bind(cv,
            {.name = "r_figure_shadows",

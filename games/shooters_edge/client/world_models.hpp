@@ -94,6 +94,9 @@ namespace shooters_edge::client {
 struct Burning;  // client/burning.hpp: each body's burn, drawn on its skin
 
 // One entity as the server holds it, map units and degrees.
+// The first lamp's `entity` (hung_lamps.hpp), the rest counting down from it: past every static's.
+inline constexpr int kHungLamp = -1000000;
+
 struct Placed {
   int entity = 0;  // a static: -1 - its index
   int modelindex = 0;
@@ -135,6 +138,8 @@ struct Placed {
   bool full_bright = false, min_light = false;
   bool bolt = false;       // a Quake II blaster's bolt (its trail bit): InPlace::full_lit_once
   bool no_shadow = false;  // Quake II's render bit: it casts no ground shadow (model_shadow.hpp)
+  bool hung = false;       // a lamp of the room itself (hung_lamps.hpp): lit, and shades nothing
+  float glow = 1;          // how strongly its glowing texels shine (a hung lamp's glass)
   // Seen through infra-red goggles: its skin times pure red, no light of the room, no glow.
   bool infra_red = false;
   // The player's own body seen from his eyes (v_body, own_body.hpp): drawn only below `cut_y`
@@ -302,6 +307,8 @@ struct ModelLoad {
   // Our own armour and health drawn in the game's places (`cr_items se`,
   // shooters_edge/classic/own_items.hpp); null: the game's own. Kept past the read.
   const ge::classic::OwnItems* own_items = nullptr;
+  // Our lamps for the map's unseen lights (r_lamps, hung_lamps.hpp); null: none. Kept past the read.
+  const ge::classic::OwnItems* lamps = nullptr;
 };
 
 // THE VISIBLE WEAPONS LOADED (shooters_edge/classic/vweps.hpp): entry `i` of the server's list is
@@ -504,6 +511,7 @@ struct WorldModels {
   std::unordered_map<std::string, uint32_t> player_skins;
   SkinChoice skin_choice;
   Vweps vweps;
+  uint32_t lamp_kinds = ModelKind::kNone;  // the first of our lamps' kinds (hung_lamps.hpp)
   // r_fullbrightskins this frame: how far a player (Quake's figure, a figure from a
   // folder) is lifted toward full light, unshaded at 1 (0..1).
   double fullbright = 0;
@@ -565,6 +573,7 @@ struct ModelsRead {
   std::vector<ModelKind> figure_kinds;
   std::vector<std::string> player_frames;  // the game's figure's frames' names, in order
   Vweps vweps;
+  uint32_t lamp_kinds = ModelKind::kNone;  // the first of our lamps' kinds (hung_lamps.hpp)
   std::vector<SkinFile> skin_files;
   const SearchPath* files = nullptr;  // where the skins are read from (it outlives the models)
   std::vector<uint8_t> palette;

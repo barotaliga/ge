@@ -1,0 +1,59 @@
+// Our own lamps (content/models/lamps, client/hung_lamps.hpp): the four of the set read from the
+// content folder, flat-backed on their origin, small enough to hang anywhere the kit finds a place
+// for one, light enough to draw many of, their glass marked as glowing; and each turned so that it
+// shines the way its fitting looks.
+//
+// ge:summary Tests our hung lamps: the built set's size, back, triangles and glow, and their turn
+// ge:keywords test r_lamps hung-lamp lamps placed_lamp with_lamps ceiling-lamp wall-lamp
+// ge:skill classic testing
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+#include "shooters_edge/classic/own_items.hpp"
+#include "shooters_edge/client/hung_lamps.hpp"
+
+namespace cl = ge::classic;
+using namespace shooters_edge::client;
+
+TEST(the_four_lamps_are_built_to_their_brief) {
+  std::string error;
+  const cl::OwnItems* set = cl::own_items(kLampSet, &error);
+  CHECK_MSG(set != nullptr, error);
+  if (set == nullptr) return;
+  for (const char* name :
+       {"lamp_ceiling_warm", "lamp_ceiling_cold", "lamp_wall_warm", "lamp_wall_cold"}) {
+    const cl::OwnItem* i = set->find(name);
+    CHECK_MSG(i != nullptr, name);
+    if (i == nullptr) continue;
+    const auto& f = i->body.frames[0];
+    CHECK_MSG(std::fabs(f.min[2]) < 0.5, name);  // its back on the wall
+    // Map units: within the place fit_lamps holds clear, the light inside or just past the glass.
+    const float side = std::string(name).find("wall") != std::string::npos ? 8.8f : 14.4f;
+    CHECK_MSG(std::max(f.max[1], -f.min[1]) <= side, name);
+    CHECK_MSG(std::max(f.max[0], -f.min[0]) <= 14.4f, name);
+    CHECK_MSG(f.max[2] <= ge::brush::kFitOutM / ge::brush::kUnitM, name);
+    CHECK_MSG(i->body.indices.size() / 3 <= 1600, name);
+    const std::vector<uint8_t>& marks = set->pictures[i->picture].whole.marks;
+    CHECK_MSG(std::count(marks.begin(), marks.end(), cl::kOwnGlow) > 1000, name);
+  }
+}
+
+TEST(a_lamp_is_turned_the_way_its_fitting_looks) {
+  ge::brush::LampFitting f;
+  f.pos[0] = 1, f.pos[1] = 2, f.pos[2] = 3;
+  const Placed up = placed_lamp(f, 2, 10, true);
+  CHECK(up.modelindex == 10 && up.entity == kHungLamp - 2 && up.hung);
+  CHECK(std::fabs(up.origin.x - 40) < 1e-4 && std::fabs(up.origin.z - 80) < 1e-4);
+  f.ceiling = false;
+  f.cold = true;
+  f.normal[0] = 0, f.normal[1] = 0, f.normal[2] = 1;
+  // A game whose models tip nose-up is given the other sign: the same turn.
+  CHECK(placed_lamp(f, 0, 10, true).angles.x == -90);
+  const Placed wall = placed_lamp(f, 0, 10, false);
+  CHECK(wall.modelindex == 13 && wall.angles.x == 90);
+  CHECK(std::fabs(wall.angles.y - 90) < 1e-4);
+}

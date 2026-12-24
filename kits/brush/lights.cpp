@@ -16,6 +16,7 @@
 #include <span>
 #include <string>
 
+#include "brush/fittings.hpp"
 #include "core/libm/libm.hpp"
 
 namespace ge::brush {
@@ -85,6 +86,8 @@ std::vector<LightEntity> light_entities(const Map& map) {
     const int falloff = int(number(e.get("delay"), kLinear));
     if (falloff == kFloor || !e.get("_surface").empty()) continue;
     LightEntity l;
+    l.entity = size_t(&e - map.entities.data());
+    l.fitted = !e.get(kFittedKey).empty();
     const float f[3] = {float(o[0]), float(o[1]), float(o[2])};
     to_engine(f, l.pos);
     l.value = number(e.get("light"), 300);

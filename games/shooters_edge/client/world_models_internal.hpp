@@ -101,6 +101,10 @@ gr::MorphModel own_item_morph(const ge::classic::OwnItem& item, const float at[3
 bool own_item_kind(const ge::classic::OwnItems* set, std::string_view path,
                    std::vector<gr::MorphModel>& morphs, std::vector<uint32_t>& pictures,
                    ModelKind& k);
+// Our four lamps (hung_lamps.hpp) as kinds after `kinds`, ceiling warm and cold, then wall warm and
+// cold: the first's place, or kNone where the set lacks one.
+uint32_t lamp_kinds(const ge::classic::OwnItems& set, std::vector<gr::MorphModel>& morphs,
+                    std::vector<uint32_t>& pictures, std::vector<ModelKind>& kinds);
 // The picture a sheet of our own weapons (`made`) or, with none, our own figure is in, listed in
 // `morphs` with its smaller copies after it: the first's place.
 uint32_t list_own_sheet(const ge::classic::OwnSheet* made, const ge::classic::OwnFigure* figure,

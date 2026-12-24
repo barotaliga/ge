@@ -32,6 +32,7 @@
 #include "brush/app/draw_data.hpp"
 #include "brush/app/sky_box.hpp"
 #include "brush/app/world_rays.hpp"
+#include "brush/fittings.hpp"
 #include "brush/light_probe.hpp"
 #include "brush/map.hpp"
 #include "brush/survey.hpp"
@@ -140,6 +141,8 @@ struct WorldDraw {
   const ge::classic::OwnFigure* own_figure = nullptr;  // r_player_model's, as the models were read
   const ge::classic::OwnWeapons* own_weapons = nullptr;  // `cr_items se`'s, the same
   const ge::classic::OwnItems* own_items = nullptr;      // and our own items, the same
+  const ge::classic::OwnItems* lamp_set = nullptr;       // and our lamps (ModelLoad::lamps)
+  std::vector<ge::brush::LampFitting> lamps;  // where they hang (r_lamps, hung_lamps.hpp)
   std::unique_ptr<ModelMemo> models_memo;  // the files the models were read from, kept
   size_t listed = 0;  // the server's model list's length the models were read for
   ba::BspDraw bsp;
@@ -252,6 +255,7 @@ struct WorldDraw {
   gr::Haze haze;                    // the hot air behind a nail or a rocket (r_trails)
   std::vector<Placed> stood;        // scratch: the models drawn and the player's own (r_living)
   BehindSky behind_sky;             // Quake II's things its sky stands before
+  std::vector<Placed> lamp_models;  // scratch: the frame's models with the lamps hung
   std::vector<Placed> kept_models;  // this frame's models less those the player hides
   std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
   std::vector<float> casters;  // this frame's models as world triangles, for their shadows
@@ -363,6 +367,8 @@ struct WorldRead {
   bool models_enhanced = false;  // the models were read with their enhanced skins
   const ge::classic::OwnFigure* own_figure = nullptr;    // ModelLoad::own_figure
   const ge::classic::OwnItems* own_items = nullptr;      // ModelLoad::own_items
+  const ge::classic::OwnItems* lamp_set = nullptr;       // ModelLoad::lamps
+  std::vector<ge::brush::LampFitting> lamps;             // WorldDraw's
   const ge::classic::OwnWeapons* own_weapons = nullptr;  // ModelLoad::own_weapons
   std::unique_ptr<ModelMemo> models_memo;  // what the models' read opened (ModelLoad::memo)
   size_t listed = 0;  // the server's model list's length its models were read for

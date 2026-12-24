@@ -31,6 +31,7 @@
 // ge:test tests/brush_lights_test.cpp
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -59,6 +60,8 @@ struct LightEntity {
   double dir[3] = {0, -1, 0};  // spot: the way it points (unit, engine frame)
   double cone_cos[2] = {-1, -1};  // spot: full inside the first's cosine, none outside the second's
   bool own_colour = false;        // the map gives its colour (`_color`)
+  bool fitted = false;  // moved into a lamp the renderer hangs for it (fittings.hpp)
+  size_t entity = 0;    // its Map::entities entry
 };
 
 // Every light entity of `map` with an origin, in the order the file lists them, but the floors

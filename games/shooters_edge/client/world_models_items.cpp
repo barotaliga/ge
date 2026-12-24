@@ -10,6 +10,7 @@
 #include "shooters_edge/client/world_models_internal.hpp"
 
 #include <algorithm>
+#include <array>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -108,6 +109,34 @@ bool own_item_kind(const ge::classic::OwnItems* set, std::string_view path,
   for (const ClientModule* cm : client_modules())  // a game's items that turn where they lie
     k.q2_turns = k.q2_turns || (cm->item_turns != nullptr && cm->item_turns(path));
   return true;
+}
+
+uint32_t lamp_kinds(const ge::classic::OwnItems& set, std::vector<gr::MorphModel>& morphs,
+                    std::vector<uint32_t>& pictures, std::vector<ModelKind>& kinds) {
+  constexpr std::array<const char*, 4> kNames = {"lamp_ceiling_warm", "lamp_ceiling_cold",
+                                                 "lamp_wall_warm", "lamp_wall_cold"};
+  for (const char* name : kNames)
+    if (set.find(name) == nullptr) return ModelKind::kNone;
+  const auto first = uint32_t(kinds.size());
+  constexpr float kAt[3] = {0, 0, 0};
+  mo::Model still;  // one frame, one skin
+  still.frames.resize(1);
+  still.skins.resize(1);
+  for (const char* name : kNames) {
+    const ge::classic::OwnItem& item = *set.find(name);
+    ModelKind k;
+    k.path = name;
+    k.worn = own_picture(set, item.picture, morphs, pictures);
+    k.worn_texels_m = item.texels_a_metre;
+    k.worn_material = morphs[k.worn].skin.has_material();
+    k.is = ModelKind::Is::alias;
+    k.first = uint32_t(morphs.size());
+    morphs.push_back(own_item_morph(item, kAt));
+    k.frames = models::frame_groups(still);
+    k.skins = models::skin_groups(still);
+    kinds.push_back(std::move(k));
+  }
+  return first;
 }
 
 uint32_t list_own_sheet(const ge::classic::OwnSheet* made, const ge::classic::OwnFigure* figure,
