@@ -4,7 +4,7 @@
 // errand and the way he is on.
 //
 // ge:summary The solo player's memory in groups: ground learnt, habits, aim, step, foe, errand
-// ge:keywords solo player memory state ground habits aim foe errand way solo_mind solo_ground undoing
+// ge:keywords solo player memory state ground habits aim foe errand way solo_mind undoing
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_solo_player_test.cpp
 #pragma once
