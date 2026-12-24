@@ -133,6 +133,8 @@ constexpr PresetRow kRows[] = {
     {"r_reflections",     "0      0      0      0      0      0      1      1      1      1      1"},
     // The room probe stays off at every level: at 10 it cost 0.44-0.77 ms on a Mac and changed
     // no pixel of any game's demo. The setting is still there to turn on by hand.
+    // The windows as real glass: how many rooms they keep and how finely.
+    {"r_glass",           "1      1      1      1      2      2      2      3      3      3      3"},
     {"r_reflections_probe", "0     0      0      0      0      0      0      0      0      0      0"},
     {"r_ao",              "0      0      0      0      0      0      0      1      1      1      1"},
 };

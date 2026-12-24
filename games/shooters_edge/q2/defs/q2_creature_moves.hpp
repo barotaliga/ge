@@ -22,11 +22,14 @@ namespace q2_creatures {
 using Does = CreatureDoes;
 
 inline constexpr CreatureMove kMoves[] = {
-    // The berserker's blade and club.
-    creature_move("models/monsters/berserk/tris.md2", Does::swing, "swipe.blade", 49, 50,
-                  {50, {14.3f, 2.9f, 27.5f}}, {50, {24.3f, 17.4f, 43.2f}}),
-    creature_move("models/monsters/berserk/tris.md2", Does::swing, "swipe.tail", 66, 69,
-                  {62, {-24.3f, 17.2f, 21.1f}}, {62, {-38.6f, 29.2f, 33.4f}}),
+    // The berserker's blade up out of its spike, and its club: across from behind, then back
+    // as it lands.
+    creature_move("models/monsters/berserk/tris.md2", Does::swing, "swipe.blade", 79, 80,
+                  {80, {10.4f, 8.2f, 39.4f}}, {80, {12.7f, 22.8f, 58.9f}}),
+    creature_move("models/monsters/berserk/tris.md2", Does::swing, "swipe.tail", 89, 90,
+                  {89, {17.9f, 17.7f, 14.6f}}, {89, {38.0f, 15.1f, 23.8f}}),
+    creature_move("models/monsters/berserk/tris.md2", Does::swing, "swipe.tail", 92, 93,
+                  {89, {17.9f, 17.7f, 14.6f}}, {89, {38.0f, 15.1f, 23.8f}}),
     // The gladiator's claw, and the railgun that charges across its mouth. He aims for too few
     // frames
     // for a charge to be seen, so it starts as if a quarter of a second on.

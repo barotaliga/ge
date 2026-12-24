@@ -179,7 +179,7 @@ constexpr Kind kKinds[] = {
      {-1, -1},
      false,
      "monster_supertank"},
-    blow("berserk", "monster_berserk", "bunk1,power2,mintro,city2", "blade and club", 42, 75),
+    blow("berserk", "monster_berserk", "bunk1,power2,mintro,city2", "blade and club", 76, 95),
     blow("brain", "monster_brain", "hangar2,city2,fact1,lab", "tentacles and hands", 53, 87),
     blow("mutant", "monster_mutant", "jail5,mine1,mine2,mine3", "claws", 0, 14),
     blow("chick-slash", "monster_chick", "power1,cool1,power2,city3", "slash", 32, 47),

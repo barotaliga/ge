@@ -128,6 +128,11 @@ void player(MvState& s, gn::Reader& r) {
     if ((bits & (kMvAngles << i)) != 0) *a[i] = read_angle16(r);
   if ((bits & kMvModel) != 0) p.model = read_byte(r);
   if ((bits & kMvSkin) != 0) p.skin = read_byte(r);
+  // A model past 255 has its bit 256 on the skin's high bit.
+  if (s.ext.has(ExtFamily::x, kXModelDbl) && (bits & kMvModel) != 0 && (p.skin & 128) != 0) {
+    p.model += 256;
+    p.skin &= 127;
+  }
   if ((bits & kMvEffects) != 0) p.effects = read_byte(r);
   if ((bits & kMvWeaponFrame) != 0) p.weaponframe = read_byte(r);
   p.dead = (bits & kMvDead) != 0;
@@ -150,8 +155,8 @@ void write_player(gn::Writer& w, int slot, const MvPlayer& p, Coords c) {
   write_angle16(w, p.angles.x);
   write_angle16(w, p.angles.y);
   write_angle16(w, p.angles.z);
-  write_byte(w, p.model);
-  write_byte(w, p.skin);
+  write_byte(w, p.model & 255);
+  write_byte(w, p.model > 255 ? p.skin | 128 : p.skin);
   write_byte(w, p.effects);
   write_byte(w, p.weaponframe);
 }

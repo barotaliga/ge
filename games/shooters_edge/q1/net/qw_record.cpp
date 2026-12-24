@@ -95,7 +95,14 @@ void signon(QwServer& s, MultiviewRecorder& r) {
   // Where each message (or run of baselines) ends: a stream's signon is cut there into records a
   // relay takes (qw_mv_state.hpp's kMostCatchUpBody).
   std::vector<size_t> ends;
-  write_byte(w, svc::serverdata);  // no extension families: shorts for coordinates
+  r.ext = Ext{};
+  if (q.models.size() > 256 || q.sv.num_edicts > 512)
+    r.ext[ExtFamily::x] = kXModelDbl | kXEntityDbl | kXEntityDbl2 | kXSpawnStatic2;
+  write_byte(w, svc::serverdata);  // no float extension: shorts for coordinates
+  if (r.ext[ExtFamily::x] != 0) {
+    write_long(w, static_cast<int32_t>(kMagicX));
+    write_long(w, static_cast<int32_t>(r.ext[ExtFamily::x]));
+  }
   write_long(w, kProtocolVersion);
   write_long(w, s.spawncount);
   write_string(w, s.cfg.gamedir.c_str());
@@ -111,12 +118,18 @@ void signon(QwServer& s, MultiviewRecorder& r) {
   // indexes when the sound list comes after it ("bad modelindex", measured against one).
   for (const bool models : {false, true}) {
     const std::vector<std::string>& names = models ? q.models : q.sounds;
-    write_byte(w, models ? svc::modellist : svc::soundlist);
-    write_byte(w, 0);
-    for (size_t i = 1; i < names.size() && i < 256; i++) write_string(w, names[i].c_str());
-    write_byte(w, 0);
-    write_byte(w, 0);
-    ends.push_back(w.size);
+    const size_t limit = models && r.ext.has(ExtFamily::x, kXModelDbl) ? names.size() : 256;
+    size_t i = 1;
+    do {  // 255 names a list; the ones after it say their start in two bytes
+      SvcMsg m;
+      m.id = !models ? svc::soundlist : i == 1 ? svc::modellist : svc::modellistshort;
+      m.ints = {static_cast<int32_t>(i - 1), 0};
+      for (const size_t end = i + 255; i < std::min({names.size(), limit, end}); i++)
+        m.strings.push_back(names[i]);
+      if (i < std::min(names.size(), limit)) m.ints[1] = static_cast<int32_t>((i - 1) & 0xff);
+      write_svc(w, m, WireCtx{r.ext});
+      ends.push_back(w.size);
+    } while (i < std::min(names.size(), limit));
   }
   for (const EntityState& b : s.baselines) {
     if (b.modelindex == 0) continue;
@@ -124,7 +137,12 @@ void signon(QwServer& s, MultiviewRecorder& r) {
     m.id = svc::spawnbaseline;
     m.ints = {b.number, b.modelindex, b.frame, b.colormap, b.skin};
     m.floats = {b.origin.x, b.angles.x, b.origin.y, b.angles.y, b.origin.z, b.angles.z};
-    write_svc(w, m, WireCtx{});
+    if (b.modelindex > 255) {
+      m.id = svc::spawnbaseline2;
+      m.ints = {b.number};
+      m.ents.emplace_back().state = b;
+    }
+    write_svc(w, m, WireCtx{r.ext});
     ends.push_back(w.size);
   }
   if (r.stream) {
@@ -170,7 +188,11 @@ void statics(QwServer& s, MultiviewRecorder& r) {
     m.ints = {st.modelindex, static_cast<int>(st.frame), static_cast<int>(st.colormap),
               static_cast<int>(st.skin)};
     m.floats = {st.origin.x, st.angles.x, st.origin.y, st.angles.y, st.origin.z, st.angles.z};
-    write_svc(o.w, m, WireCtx{});
+    if (st.modelindex > 255) {
+      m.id = svc::spawnstatic2;
+      m.ents.push_back(static_record(st));
+    }
+    write_svc(o.w, m, WireCtx{r.ext});
   }
   const int ns = static_cast<int>(s.static_sounds.size());
   for (; r.static_sounds < ns; r.static_sounds++) {
@@ -185,7 +207,7 @@ void statics(QwServer& s, MultiviewRecorder& r) {
 }
 
 // A player in the recorder's form: every field, every frame.
-void player(const QwServer& s, int k, gn::Writer& w) {
+void player(const QwServer& s, int k, const Ext& ext, gn::Writer& w) {
   const sh::Edict& e = s.game->sv.edicts[static_cast<size_t>(k) + 1];
   const sh::MoveCmd& cmd = s.game->sv.clients[static_cast<size_t>(k)].last_cmd;
   const sv::RulesWorld& world = s.game->world;
@@ -201,8 +223,10 @@ void player(const QwServer& s, int k, gn::Writer& w) {
   write_byte(w, row.frame);
   for (int i = 0; i < 3; i++) write_coord(w, e.origin[i]);
   for (int i = 0; i < 3; i++) write_angle16(w, cmd.angles[i]);
-  write_byte(w, row.modelindex);
-  write_byte(w, row.skin);
+  // A model past 255: its bit 256 on the skin's high bit, as a player's own message has it.
+  const bool past = row.modelindex > 255 && ext.has(ExtFamily::x, kXModelDbl);
+  write_byte(w, row.modelindex & 255);
+  write_byte(w, past ? row.skin | 128 : row.skin);
   write_byte(w, row.effects);
   write_byte(w, static_cast<int>(world.clients[k].numbers.weapon_frame));
 }
@@ -359,16 +383,17 @@ void mvd_frame(QwServer& s, MultiviewRecorder& r) {
   r.written_ms += ms;
   Scratch o;
   for (int k = 0; k < sh::kMaxClients; k++)
-    if (playing(s, k)) player(s, k, o.w);
+    if (playing(s, k)) player(s, k, r.ext, o.w);
   std::vector<EntityState> ents;
   const sh::Server& sv = s.game->sv;
-  for (int e = sv.set.maxclients + 1; e < sv.num_edicts && e < 512; e++) {
+  const int most = r.ext.has(ExtFamily::x, kXEntityDbl2) ? 2048 : 512;
+  for (int e = sv.set.maxclients + 1; e < sv.num_edicts && e < most; e++) {
     if (sv.edicts[static_cast<size_t>(e)].free) continue;
     const EntityState st = entity_state(s, e);
     if (st.modelindex != 0) ents.push_back(grid_entity(st, Coords::shorts));
   }
   write_byte(o.w, svc::packetentities);
-  write_packet_entities(o.w, nullptr, ents, s.baselines, Ext{});
+  write_packet_entities(o.w, nullptr, ents, s.baselines, r.ext);
   put_record(r.bytes, ms, kRecAll, 0, 0, o.bytes());
   for (int k = 0; k < sh::kMaxClients; k++) {
     if (!playing(s, k)) continue;

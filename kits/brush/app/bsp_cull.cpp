@@ -91,16 +91,6 @@ bool one_side(const Scene& scene, std::span<const uint32_t> ids, uint32_t first,
   return true;
 }
 
-// Chunk `i` where its brush model stands now.
-GpuChunk chunk_now(const BspCull& c, uint32_t i) {
-  const uint32_t mi = c.model[i];
-  GpuChunk g = c.placed[i];
-  if (mi == 0 || mi >= c.moves.size()) return g;
-  if (mi < c.turns.size() && c.turns[mi][3] != 1.0f) turned_box(c.turns[mi], g.lo, g.hi);
-  for (int k = 0; k < 3; ++k) g.lo[k] += c.moves[mi][size_t(k)], g.hi[k] += c.moves[mi][size_t(k)];
-  return g;
-}
-
 // The box every light of `lights` ends within.
 struct Reached {
   std::array<float, 3> lo, hi;
@@ -175,6 +165,15 @@ void sort_by_light(BspCull& c, const CullAsks& asks) {
 }
 
 }  // namespace
+
+GpuChunk chunk_now(const BspCull& c, uint32_t i) {
+  const uint32_t mi = c.model[i];
+  GpuChunk g = c.placed[i];
+  if (mi == 0 || mi >= c.moves.size()) return g;
+  if (mi < c.turns.size() && c.turns[mi][3] != 1.0f) turned_box(c.turns[mi], g.lo, g.hi);
+  for (int k = 0; k < 3; ++k) g.lo[k] += c.moves[mi][size_t(k)], g.hi[k] += c.moves[mi][size_t(k)];
+  return g;
+}
 
 bool seen_both_sides(const Scene& scene, uint32_t surface) {
   if (surface >= scene.map.surfaces.size()) return false;

@@ -126,8 +126,10 @@ inline bool display_blend(const BspDraw& d) {
 inline bool see_through_pass(const BspDraw& d) {
   const uint32_t liquids = see_through_liquids(d.options);
   if ((liquids & ~kFallKinds) != 0) return true;
-  for (Kind k : {kGlass, kGlassThin, kWarpGlass, kWarpGlassThin})
+  for (Kind k : {kWarpGlass, kWarpGlassThin})
     if (d.range[k][1] > 0) return true;
+  if (d.panes_taken ? !d.panes_left.empty() : d.range[kGlass][1] + d.range[kGlassThin][1] > 0)
+    return true;
   for (Kind k : {kWaterFall, kSlimeFall, kLavaFall})
     if (d.range[k][1] > 0 && (liquids & 1u << k) != 0) return true;
   return false;

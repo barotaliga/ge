@@ -18,7 +18,10 @@
 // attenuation / 1000)` in map units (audio/channels.hpp's `hear` with attenuation / 1000 a unit);
 // its entity's channel replaces what that channel played (channel 0 stacks); the listener's own
 // entity (the demo's view entity, or the recording player's) is heard centred; a sound on an
-// entity that moves follows it frame by frame. `volume` is the player's master volume over it all.
+// entity that moves follows it frame by frame. A game may state its own fall-off for them
+// (`GameAdapter::once`). The loops the entities carry follow the law their game states
+// (`GameAdapter::loops`), every copy of one recording one voice (classic/loop_law.hpp). `volume` is
+// the player's master volume over it all.
 //
 // WHAT ONLY THE DRAWING KNOWS (drawn_sounds.hpp): each frame takes what this thread's effects told
 // since the last, a sound once or a hum for as long as it is told, and plays it as an effect.
@@ -52,6 +55,7 @@
 #include "brush/map.hpp"
 #include "brush/trace.hpp"
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
+#include "shooters_edge/classic/loop_law.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/drawn_sounds.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -151,18 +155,23 @@ class DemoSounds {
   void relist(bool count);  // the list's recordings read again, missing ones counted when `count`
   // The loops the entities carry (DemoEntity::loop): each started, changed or stopped with them,
   // as loud as its entity says now.
-  void entity_loops(const DemoState& s, int listener);
+  void entity_loops(const DemoState& s, int listener, float dt);
   void stop_entity_loops();
-  // Quake II's loops merged (al_merge_looping: shooters_edge/q2/defs/q2_loop_merge.hpp): each
-  // sound's copies one voice, on the pseudo-entity kMergedEntity0 - its index, below the static
-  // loops'.
-  void merged_loops(const DemoState& s, int listener);
+  // Loops merged, each sound's copies one voice on the pseudo-entity kMergedEntity0 - its index,
+  // below the static loops': by the law the game states (GameAdapter::loops, classic/loop_law.hpp),
+  // else Quake II's (al_merge_looping: shooters_edge/q2/defs/q2_loop_merge.hpp).
+  void merged_loops(const DemoState& s, int listener, float dt);
   void stop_merged_loops();
   static constexpr int kMergedEntity0 = -1000000;
-#if SE_BUILT_Q2
-  std::vector<ge::classic::Q2Ears> merged_sum_;  // by sound index: the ears' summed shares
-#endif
-  std::vector<uint8_t> merged_on_;  // by sound index: its merged voice plays
+  // By sound index: the ears' summed shares, and under a stated law with the Doppler shift on how
+  // loud its loudest copy is and how fast that one leaves the ear (units a second).
+  struct MergedSum {
+    ge::classic::LoopEars ears;
+    double loudest = 0, leaving = 0;
+  };
+  std::vector<MergedSum> merged_sum_;
+  std::vector<ge::core::Vec3> loop_was_;  // by entity: where its loop was last frame (x inf: none)
+  std::vector<uint8_t> merged_on_;        // by sound index: its merged voice plays
 
   ge::audio::Synth& synth_;
   const SearchPath& files_;
@@ -202,6 +211,7 @@ class DemoSounds {
   const float* doppler_ = nullptr;
   const DrawnSwitches* drawn_ = nullptr;
   float sound_speed_ = 0;
+  int listener_ = -1;  // whose ears this frame is heard by
   // Where each entity riding a sound was the last frame (by entity number; `seen_` 0: not then).
   std::vector<ge::core::Vec3> last_at_;
   std::vector<uint8_t> seen_;

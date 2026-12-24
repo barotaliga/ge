@@ -71,15 +71,17 @@ void rocket(Q2Server& s, Q2Monster& m, const Attack& a, sh::Vec3f from, float ey
     fight_monster_launch(s, m.entity, SqShot::rocket, from, dir, a.damage, speed, cause_of(m));
 }
 
-// The hornet's four rockets. At a player, nine volleys in ten bracket his path: 750 units/s, each
-// aimed where he will be after its flight and −0.3, −0.15, 0 or +0.15 s. Otherwise 500 at his
-// origin, the outer two 15 lower and fanned 0.4 to each side, the inner two 0.025.
-void hornet(Q2Server& s, Q2Monster& m, const Attack& a, sh::Vec3f from) {
+// The hornet's four rockets, each from its own tube. At a player, nine volleys in ten bracket his
+// path: 750 units/s, each aimed where he will be after its flight and −0.3, −0.15, 0 or +0.15 s.
+// Otherwise 500 at his origin, the outer two 15 lower and fanned 0.4 to each side, the inner two
+// 0.025.
+void hornet(Q2Server& s, Q2Monster& m, const Attack& a) {
   const sh::Vec3f at = foe_at(s, m.enemy);
   const Q2Entity& e = body(s, m);
   if (m.enemy >= 0 && random01(s) < 0.9) {
     constexpr float kOffsets[4] = {-0.3f, -0.15f, 0, 0.15f};
     for (int i = 0; i < 4; i++) {
+      const sh::Vec3f from = muzzle_of(s, m, a, 0, i).from;
       const float flight = sh::length(at - from) / 750.0f + kOffsets[i];
       sh::Vec3f dir = at + foe_velocity(s, m.enemy) * flight - from;
       if (sh::normalize(dir) <= 0) continue;
@@ -90,6 +92,7 @@ void hornet(Q2Server& s, Q2Monster& m, const Attack& a, sh::Vec3f from) {
   const sh::Vec3f right = forward_of(e.angles.y - 90);
   constexpr float kFan[4] = {0.4f, 0.025f, -0.025f, -0.4f};
   for (int i = 0; i < 4; i++) {
+    const sh::Vec3f from = muzzle_of(s, m, a, 0, i).from;
     const sh::Vec3f to = at - sh::Vec3f{0, 0, i == 0 || i == 3 ? 15.0f : 0.0f};
     sh::Vec3f dir = to - from;
     if (sh::normalize(dir) <= 0) continue;
@@ -123,7 +126,7 @@ bool lob_clear(Q2Server& s, const Q2Monster& m) {
   foe_box(s, m.enemy, lo, hi);
   const sh::Vec3f at = foe_at(s, m.enemy);
   if (at.z + lo.z >= e.origin.z + e.maxs.z) return false;
-  const sh::Vec3f from = eye(e, kind(m));
+  const sh::Vec3f from = muzzle_of(s, m, kind(m).missile[1], 0).from;
   if (sh::length(at - from) < 100) return false;
   const Line l = fight_line(s, from, at, 0, m.entity);
   if (l.fraction >= 1) return true;
@@ -156,7 +159,7 @@ bool gz_base_shoot(Q2Server& s, Q2Monster& m, const Attack& a, sh::Vec3f from) {
     return true;
   }
   if (named(m, "monster_boss2")) {
-    hornet(s, m, a, from);
+    hornet(s, m, a);
     return true;
   }
   return false;

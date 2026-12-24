@@ -23,6 +23,7 @@ place the player stands, the room's reverb, the soundtrack, the menu's clicks, a
 | Shell | `games/shooters_edge/profiles/remix_sounds.hpp` | Remix's sound pairs by role |
 | Classic | `games/shooters_edge/q2/defs/q2_footsteps.hpp` | Footsteps by surface: a texture's `.mat` material, its step set, the surface under the stepper, never the same step twice running |
 | Classic | `games/shooters_edge/q2/defs/q2_loop_merge.hpp` | Copies of one looped sound merged into one voice, each ear held to full: Quake II's entity loops (`al_merge_looping`), Quake's level loops (always) |
+| Classic | `games/shooters_edge/classic/loop_law.hpp` | How far a game's entity loops carry, by the law its adapter states (`GameAdapter::loops`): whole within a distance, then down a part a unit; copies of one recording one voice, as loud as they are together; the same line for its sounds played once (`GameAdapter::once`) |
 | Classic | `games/shooters_edge/classic/content/soundtrack.hpp` (`music_file`) | A track by its file's name under `music/` (`ogg play <name>`, a server's music by text) |
 
 ## Each game's
@@ -41,7 +42,9 @@ place the player stands, the room's reverb, the soundtrack, the menu's clicks, a
 
 1. `open_sound` in the adapter; every sound by the game's own names. Loops: a file looped whole
    needs `Loop::whole` (`Loop::file` loops only with a cue point).
-2. Its ambience and entity loop sounds through the shared beds.
+2. Its ambience and entity loop sounds through the shared beds, and the distances its loops carry in
+   the adapter (`GameAdapter::loops`): measure them at the original's mixer, since a game that
+   states none has Quake's static sounds' (gone at 333 units).
 3. Its voice and chat on our server through `qw_talk.hpp`'s route: the game supplies only its
    protocol ids and what a TEAM is (Quake's `team` user info key; Quake II's skin or
    model by its deathmatch flags). The voice server setting is off by default where the game never

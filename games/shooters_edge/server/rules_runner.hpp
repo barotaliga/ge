@@ -165,6 +165,8 @@ struct RulesCommon {
   std::vector<std::string> frag_log;  // the rules' frag lines (logfrag), one a frag
 
   std::string stop_reason;  // why the map stopped (error / objerror)
+  // What of the map did not start as made ("" all of it did), a line for whoever plays or hosts it.
+  std::string load_note;
   std::string pending_map;  // a `map`, `changelevel` or `restart` console line: the change made
   MapChange pending_change = MapChange::new_game;  // which of the three `pending_map` is
 

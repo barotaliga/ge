@@ -15,11 +15,12 @@
 //   A bare name's search is told as the game tells it: "Not found: demos/four.dm_68" for each
 //   protocol's file that is not there, "Demo file: demos/four.dm_66" for the one that is
 //   (`q3_demo_tries`); a name in a protocol it cannot play first says so.
+// - SOUNDS, those that go round and those played once, carry as far as the game's (`kCarry`).
 //
 // ge:summary Quake III Arena's game adapter: shared parts, no shared HUD art, its own recordings
 // ge:keywords q3 q3_adapter game-adapter pictures held-weapons open-demo recording
 // ge:keywords console console-look bigchars console-background console-scroll console-turb
-// ge:keywords demo-file not-found demo_tries
+// ge:keywords demo-file not-found demo_tries looping-sounds loop-reach
 // ge:skill shooter
 // ge:test tests/shooters_edge_q3_adapter_test.cpp
 #include "shooters_edge/q3/client/q3_adapter.hpp"
@@ -37,6 +38,7 @@
 #include "gen3/screen_parts.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/loop_law.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
@@ -256,6 +258,11 @@ void q3_demo_tries(const GameAdapter& self, const SearchPath& files, const std::
 
 namespace {
 
+// A sound is whole within 80 units and gone at 1330; an ear holds two loops at the most
+// (its loudest is 255, one loop 127).
+constexpr ge::classic::LoopLaw kCarry{
+    .full_units = 80, .fall_per_unit = 0.0008, .ear_most = 255.0 / 127};
+
 const GameAdapter kAdapter{.game = profiles::find_game("q3"),
                            .pitch_down = true,
                            .list_mods = parts::list_mods,
@@ -279,7 +286,9 @@ const GameAdapter kAdapter{.game = profiles::find_game("q3"),
                            .open_demo = own_recording,
                            // s_doppler (q3_cvars_speed.cpp); sound at 343 m/s, a unit an inch
                            .doppler = &q3_doppler_strength(),
-                           .sound_speed = 13500};
+                           .sound_speed = 13500,
+                           .loops = &kCarry,
+                           .once = &kCarry};
 
 }  // namespace
 
