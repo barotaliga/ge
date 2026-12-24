@@ -6,13 +6,16 @@
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/own_held.hpp"
 
+#include <algorithm>
 #include <iterator>
 #include <string>
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/view/held_run.hpp"
 #include "shooters_edge/view/skins.hpp"
 #include "shooters_edge/view/weapons.hpp"
 
@@ -95,10 +98,23 @@ TEST(quake_iiis_window_holds_ours_when_it_has_no_set_of_its_own) {
   CHECK(!cl::own_held_asked(true, q3.game, given));
 }
 
+// Return to Castle Wolfenstein has sixteen places, each a weapon of ours of its own.
+TEST(return_to_castle_wolfensteins_window_holds_sixteen_of_ours) {
+  const Window rtcw("rtcw");
+  CHECK(cl::own_held_asked(true, rtcw.game, {}));
+  CHECK(!cl::own_held_asked(false, rtcw.game, {}));
+  std::vector<const view::WeaponLook*> looks = cl::own_looks("rtcw");
+  CHECK(looks.size() == std::size(ge::classic::kOwnInRtcw));
+  std::sort(looks.begin(), looks.end());
+  CHECK(!looks.empty() && looks.front() != nullptr);
+  CHECK(std::adjacent_find(looks.begin(), looks.end()) == looks.end());
+}
+
 // Every game's set of ours is on disk, a weapon a place, and goes to the graphics card whole: its
 // frames in one storage buffer, its skins in one atlas.
 TEST(each_games_set_of_ours_reads_and_fits_the_graphics_card) {
-  for (const auto& [game, places] : {std::pair{"q2", 11}, std::pair{"q3", 9}}) {
+  for (const auto& [game, places] :
+       {std::pair{"q2", 11}, std::pair{"q3", 9}, std::pair{"rtcw", 16}}) {
     const std::vector<const view::WeaponLook*> looks = cl::own_looks(game);
     CHECK_MSG(looks.size() == static_cast<size_t>(places), game);
     if (std::find(looks.begin(), looks.end(), nullptr) != looks.end()) {
@@ -112,13 +128,14 @@ TEST(each_games_set_of_ours_reads_and_fits_the_graphics_card) {
                   set, &error),
               error);
     CHECK_MSG(set.size() == looks.size(), game);
+    view::fit_poses(set);
     size_t frames = 0;
     int64_t skins = 0;
     for (const ge::viewmodel::HeldModel& m : set) {
-      for (const auto& f : m.frames) frames += f.positions.size() / 3 * 32;
+      for (const auto& f : m.frames) frames += f.positions.size() / 3 * view::kPoseVertexBytes;
       skins += int64_t{m.skin.image.width} * m.skin.image.height;
     }
-    CHECK_MSG(frames < size_t{128} << 20, std::string(game) + ": " + std::to_string(frames));
+    CHECK_MSG(frames <= view::kSetBytes, std::string(game) + ": " + std::to_string(frames));
     CHECK_MSG(skins <= int64_t{view::kHeldAtlasPx} * view::kHeldAtlasPx, game);
   }
 }

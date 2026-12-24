@@ -98,16 +98,18 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .values = "0: each game plays with its own maps and items alone (the default); 1: "
                         "the other full games' maps load too, and cr_items may swap the items"},
              &out->enabled);
-  cvars.bind({.name = "cr_items",
-              .fallback = "",
-              .flags = kServerSetting,
-              .help = "Whose items a map is played with under classic remix, from the next map; "
-                      "the HUD follows them. Return to Castle Wolfenstein takes the others' "
-                      "weapons only, fired from its own guns.",
-              .kind = ge::console::CvarKind::text,
-              .values = kItemsValues,
-              .related = "cr_monsters cr_player cr_sounds"},
-             &out->items);
+  cvars.bind(
+      {.name = "cr_items",
+       .fallback = "",
+       .flags = kServerSetting,
+       .help = "Whose items a map is played with under classic remix, from the next map; "
+               "the HUD follows them. Return to Castle Wolfenstein takes the others' "
+               "weapons only, fired from its own guns; with se there, its things look and sound "
+               "like ours and its rules stay.",
+       .kind = ge::console::CvarKind::text,
+       .values = kItemsValues,
+       .related = "cr_monsters cr_player cr_sounds"},
+      &out->items);
   cvars.bind({.name = "cr_player",
               .fallback = "",
               .flags = kServerSetting,
@@ -558,6 +560,10 @@ std::vector<std::pair<std::string, std::string>> own_server_remix(const RemixFil
       {"sv_body", std::string(r.state.on ? r.body : std::string_view())},
       {"cr_enabled", r.state.on ? "1" : "0"},
       {"cr_expansions", r.state.expansions ? "1" : "0"}};
+  // A game that draws ours and keeps its rules: its server says so to who joins.
+  if (r.played == "rtcw")
+    out.emplace_back("cr_items_look", r.ours != nullptr && r.ours->drawn ? ge::classic::kOwnThings
+                                                                         : std::string_view());
   // The installs whose maps the server may play, each by the setting that names it.
   if (!r.state.on) return out;
   out.emplace_back(basedir_setting(r.state.other), r.state.other_basedir);
