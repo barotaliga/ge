@@ -123,7 +123,7 @@ fn fs_below(in: VertexOut) -> BelowOut {
   // Half the slope variance lost to the footprint tilts the normal in the plane of incidence.
   let refl3 = fresnel_exit_rough(cos_i, sqrt(0.5 * sl.z));
   let refl = refl3.g;
-  let room = vec3f(white_luminance() * body.emission.w);
+  let room = white_luminance() * room_at(in.xz, body.emission.w);
   let open = body.rough.w;
 
   // OUT THROUGH THE WINDOW: the ray bent away from the normal by Snell's law; past the critical

@@ -69,6 +69,7 @@
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
 #include "render/frame.hpp"
+#include "render/pool_light.hpp"
 #include "render/scene_copy.hpp"
 #include "render/water_sheet.hpp"
 #include "water/waves.hpp"
@@ -249,6 +250,7 @@ struct WaterGpuBody {
   float room[4];   // the plan (x0, z0, x1, z1) of every body its dapples are drawn for
   float up_view_proj[16];
   float levels[kWaterLevels][4];
+  PoolGpu pool;  // the living light on it (`set_water_light`)
 };
 
 // THE WATER'S QUALITY (a game's ladder stop, read by `prepare_water` each frame, every body):
@@ -365,6 +367,9 @@ int add_water_body(gpu::Device& device, Water& water, const water::Body& body,
 void set_water_sunlit(Water& water, int index, double share);
 // The body read again (a lake whose waves were laid again, a new look).
 void set_water_body(gpu::Device& device, Water& water, int index, const water::Body& body);
+// The living light on it this frame (render/pool_light.hpp), in place of `WaterDraw::room`; kept
+// over `set_water_body` until it is set again. An empty PoolGpu: `room` again.
+void set_water_light(Water& water, int index, const PoolGpu& light);
 // The body's pace (`WaterDraw::pace`) changed: its waves staged again at it (a phase jump once).
 void set_water_pace(gpu::Device& device, Water& water, int index, const water::Body& body,
                     double pace);
