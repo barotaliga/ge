@@ -12,7 +12,7 @@
 // - THE PICTURE is read once a texture, from the game's own pixels, never an enlarged copy.
 //
 // ge:summary A classic map's windows found by its game's table and planned as real panes of glass
-// ge:keywords brush window glass pane plan_windows WindowRow window_of painted-window breakable
+// ge:keywords brush window glass pane plan_windows window-row window_of painted-window breakable
 // ge:keywords func_explosive sheet_model per-game table
 // ge:skill brush
 // ge:test tests/brush_windows_test.cpp
