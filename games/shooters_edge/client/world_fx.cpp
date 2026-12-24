@@ -561,11 +561,10 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
     const bool no_ball = says.no_ball;
     if (s.on.explosions) {
       burn_blast(l, s, l.explosions[s.explosions_seen], says, t, out);
-    } else if (take_lent_blast(l, s, l.explosions[s.explosions_seen], out)) {
-      // the game's that lends the weapon
-    } else if (l.arms_fx->classic_blast(s, code, l.explosions[s.explosions_seen], p, no_specks, t,
+    } else if (take_lent_blast(l, s, l.explosions[s.explosions_seen], out) ||
+               l.arms_fx->classic_blast(s, code, l.explosions[s.explosions_seen], p, no_specks, t,
                                         out)) {
-      // the game's own: its specks, its ball or burst and its light
+      // the lending game's, or the game's own: its specks, its ball or burst and its light
     } else if (no_specks || !throw_scripted(s, "explosion", p, kUpWay, 1, -1e9, t, out)) {
       if (!no_specks) fx::explosion(p, s.seed++, first_shades(s), &out.births);
       s.lit.push_back({at, t, l.explosions[s.explosions_seen], no_ball});  // its light, its sprite

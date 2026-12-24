@@ -103,7 +103,8 @@ struct WorldDraw {
   // A world made in the classic look: its extras (the modern look's water, lava, slime and flames,
   // hidden in the classic look) are made at the first frame that draws one (make_extras_late).
   bool extras_later = false;
-  bool sky_rows = false;  // its game keeps a table of its maps' skies (ClientModule::sky_rows)
+  bool sky_rows = false;     // its game keeps a table of its maps' skies (ClientModule::sky_rows)
+  bool lent_specks = false;  // Quake's specks may fly in Quake II (WorldRead's)
   // A world made in the classic look: the modern frame's own passes that the classic frame never
   // runs (the cloud, the contact shade, the room probe, the far land) are made at the first frame
   // that asks for one (make_modern_late).
@@ -275,7 +276,6 @@ struct WorldDraw {
   // in the pack's palette.
   shooters_edge::effects::ClassicParticles classic_specks;
   std::vector<uint8_t> speck_palette;
-  bool lent_specks = false;  // Quake's specks may fly in Quake II (WorldRead's)
   // The same raised to the 3D-card renderer's gamma (the content row's gl_gamma), made once.
   double speck_gamma = 0;
   std::vector<uint8_t> speck_gl_palette;
@@ -349,6 +349,7 @@ struct WorldRead {
   ba::Scene scene;
   ba::SkyPick own, classic, sky, night;  // WorldDraw's
   bool sky_rows = false;
+  bool lent_specks = false;       // both paletted games' files are open: the specks are Quake's
   ge::brush::WindowPlan windows;  // the map's, by its game's table (ClientModule::window_rows)
   double water_lit = 1;
   double top_y = 0;
@@ -357,7 +358,6 @@ struct WorldRead {
   // on a thread of its own beside the read. Always valid.
   std::future<std::vector<float>> classic_grade;
   std::vector<uint8_t> speck_palette;  // the pack's, for the classic specks (WorldDraw's)
-  bool lent_specks = false;  // both paletted games' files are open: the specks are Quake's
   ge::brush::LightProbe probe;
   ge::render::TracePack trace;  // the map's faces for r_raytrace's rays (world_rays.hpp)
   MaterialsReadPtr materials;   // a 46 map's (world_materials.hpp)

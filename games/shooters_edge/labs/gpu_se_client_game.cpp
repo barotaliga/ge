@@ -820,13 +820,12 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
           lent_screen->draw_listen(overlay, l.rules, files, remix, listen_status, !l.campaign_host,
                                    &crosshair, {}, t, static_cast<int>(w), static_cast<int>(h));
       if (library.empty()) std::swap(files, remix.files);
-      if (lent_hud) {
-        view.shift_y = 0;  // Quake III Arena's HUD, over the rules wearing its things
-      } else if (cl::draw_q2_bars(overlay, own_bar, worn_bar, l.rules, files, remix,
-                                  sq != nullptr ? cl::worn_status(*sq, t) : cl::status_of(l, t),
-                                  !l.campaign_host, &crosshair, {}, t, static_cast<int>(w),
-                                  static_cast<int>(h))) {
-        view.shift_y = 0;  // Quake II's bar
+      if (lent_hud ||
+          cl::draw_q2_bars(overlay, own_bar, worn_bar, l.rules, files, remix,
+                           sq != nullptr ? cl::worn_status(*sq, t) : cl::status_of(l, t),
+                           !l.campaign_host, &crosshair, {}, t, static_cast<int>(w),
+                           static_cast<int>(h))) {
+        view.shift_y = 0;  // Quake III Arena's HUD or Quake II's bar
       } else {
         se::fill_hud(hud, sq != nullptr ? cl::worn_status(*sq, t) : cl::status_of(l, t), art);
         // Drawn twice: the first places the bars, the view's shift over them raises the crosshair.

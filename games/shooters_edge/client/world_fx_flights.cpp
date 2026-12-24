@@ -568,10 +568,8 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
     if (was != s.last.end()) {
       double from[3];
       put(was->second, from);
-      if (lent(m)) {
-        // the lending game's own
-      } else if (!s.on.trails && own.flight(FlightStage::rocket, l, s, m, from, to, t, out)) {
-        // the game's own: thinning smoke, a rocket's fire beside it
+      if (lent(m) || (!s.on.trails && own.flight(FlightStage::rocket, l, s, m, from, to, t, out))) {
+        // the lending game's, or the game's own: thinning smoke, a rocket's fire beside it
       } else if (!s.on.trails) {
         if (trail_scripted(s, m.grenade ? "grenade_trail" : "rocket_trail", from, to, out)) {
         } else if (m.grenade) {
