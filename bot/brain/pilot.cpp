@@ -30,18 +30,12 @@ namespace {
 // (`liftbrake`) The run's stop on the ground: ~v/4 under friction, the hands' lag on top, s; plus
 // units.
 constexpr float kLiftStop_s = 0.35f, kLiftStopPad = 16, kRimStopPad = 56;
+constexpr float kStirs = 0.25f;  // the least share of a run that starts a body from a stand
+constexpr float kOntoLine = 96, kSlowest = 0.1f;  // a step back onto the line: slowed inside this
 
 using namespace pilot_parts;
 
 constexpr float kFellIn = 48;  // in the water this far under his link's start: fell in
-
-// Whether mover `m` is a floor that sinks when its button is pressed (`NavMover::sinks`): raised
-// till then whoever waits under it, so it is never waited out from off its shaft (e1m1's start
-// lift, waited for at its foot for six minutes while its button went unpressed).
-bool sinks(const NavGraph& g, int32_t m) {
-  const NavMover* rest = mover_of(g.movers, m);
-  return rest != nullptr && rest->sinks;
-}
 
 // Out of a pit (escape.hpp): the takeoff reached within this across, units; the rise to the
 // surface from under it reckoned this long for the hand's stroke down, s; given up after this
@@ -52,12 +46,9 @@ constexpr float kEscapeRise_s = 0.3f;
 constexpr float kEscapeGiveUp_s = 3;
 constexpr float kEscapeAfloat_s =
     2;                            // shot off this long ago and still afloat: it threw him nowhere
-constexpr float kSmallPlat = 96;  // a plat no wider than this either way is ridden at its middle
-constexpr float kNearTop = 32;    // a floor carried up this near its top: on to the top node, units
-constexpr float kSmallStill = 20;  // stood still on within this of it, units
-constexpr float kSwimOver = 16;    // (`swimdown`) this near over a node under him: straight down
-constexpr float kSwimPitch = 70;   // a swimmer's view pitched at most this far, degrees
-constexpr float kSwimRise = 16;    // the next node this much higher: jump held to rise, units
+constexpr float kSwimOver = 16;   // (`swimdown`) this near over a node under him: straight down
+constexpr float kSwimPitch = 70;  // a swimmer's view pitched at most this far, degrees
+constexpr float kSwimRise = 16;   // the next node this much higher: jump held to rise, units
 // A script's keys are pressed in full only with the view within ~14 degrees of the way (the cos).
 constexpr double kScriptFacing = 0.97;
 // A ladder is climbed looking this far up (the move climbs at 15 or more), degrees, and left for
@@ -395,6 +386,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
     // this command, and the route read again there ran past its end.
     const int32_t after_next = p.k + 2 < p.route.size() ? p.route[p.k + 2] : -1;
     const NavLink* l2 = after_next >= 0 ? link_of(g, b, after_next) : nullptr;
+    watch_platform(p, s, l.mover, dt);
     // (`swim_waits`) In the water with a lift over the node swum to (parked over the pool's floor
     // it is boarded from): waited for clear of it as a walker does, never swum round.
     const bool wet_wait =
@@ -1146,6 +1138,9 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         replan(p, s);
         because = "no nearer in the water: plan again";
       }
+    } else if (call_beside(p, s, w)) {
+      because = "to the elevator's button beside it";
+      p.best_s = t;
     } else if (lifted_soon(p, s, l, a, b, w)) {
       because = "over the platform's way, waiting for it";
     } else if (l.kind == NavKind::ride && off_platform(p, s, l.mover) && plan_from(p, s) != a) {
@@ -1183,7 +1178,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
             const bool up = want > at.z + kAtFloor, down = want < at.z - kAtFloor;
             for (const NavMover::Call& c : rm->calls) {
               const Vec3f d = at - rm->stops[static_cast<size_t>(c.stop)];
-              if (dot(d, d) > kAtFloor * kAtFloor || !(c.up ? up : down)) continue;
+              if (c.beside || dot(d, d) > kAtFloor * kAtFloor || !(c.up ? up : down)) continue;
               spot = {(c.lo.x + c.hi.x) * 0.5f, (c.lo.y + c.hi.y) * 0.5f, spot.z};
               press = true;
             }
@@ -1199,32 +1194,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
               nm->absmin.z - rm->absmin.z >= -kPlatAtRest)
             spot = {(nm->absmin.x + nm->absmax.x) * 0.5f, (nm->absmin.y + nm->absmax.y) * 0.5f,
                     B.z};
-      // A small plat is ridden at its middle all the way: the top node may be at its edge, and the
-      // step to it as it rose took him off it (ware1's, 56 by 64, the node 16 from its side).
-      float still = p.set.arrive;
-      if (!platform && !press)
-        if (const NavMover* nm = mover_of(s.movers, l.mover);
-            nm != nullptr && nm->absmax.x - nm->absmin.x <= kSmallPlat &&
-            nm->absmax.y - nm->absmin.y <= kSmallPlat) {
-          spot = {(nm->absmin.x + nm->absmax.x) * 0.5f, (nm->absmin.y + nm->absmax.y) * 0.5f, B.z};
-          still = kSmallStill;
-        }
-      // A floor called down by its button too, all the way to its top where the shaft is open over
-      // its middle: the top node is a step from its side, and hunting for it as it rose took him
-      // off bunk1's again and again.
-      if (const NavMover* nm = mover_of(s.movers, l.mover);
-          nm != nullptr && still == p.set.arrive && sinks(g, l.mover) && s.world != nullptr &&
-          B.z - s.origin.z > kNearTop) {
-        const Vec3f mid{(nm->absmin.x + nm->absmax.x) * 0.5f, (nm->absmin.y + nm->absmax.y) * 0.5f,
-                        s.origin.z + 1};
-        const HullTrace up = player_trace(*s.world, mid, {mid.x, mid.y, B.z});
-        if (!up.startsolid && up.fraction >= 1) {
-          spot = {mid.x, mid.y, B.z};
-          still =
-              std::max(kSmallStill,
-                       std::min(nm->absmax.x - nm->absmin.x, nm->absmax.y - nm->absmin.y) * 0.25f);
-        }
-      }
+      const float still = ride_middle(p, s, l.mover, !platform && !press, B, spot);
       const bool over = !platform && !press && over_plat_edge(p, s, l.mover, spot);
       const float d = across(s.origin, spot);
       // Come onto a moving platform fast (off a hop): keys let go until friction has the run
@@ -1434,8 +1404,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         }
         // In a pit under it with a rim over a step high all round (e3m6's lift: he ran along the
         // pit's side to the end of the map, its field held touched): out over the rim.
-        if (p.rim_s <= 0 && s.onground && over_pit_rim(s, way_lo, way_hi, p.rim_away))
-          p.rim_s = kRimHeld_s;
+        leave_pit(p, s, way_lo, way_hi, w);
         because = "a mover in the way: stepping clear of it";
       } else if (let_out(p, s, l.mover, w)) {
         because = "a mover in the way: room for the one under it";
@@ -1605,6 +1574,9 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
           w.yaw = unwrap(yaw_at(s.origin, B), p.yaw);
           flip_keys(w.yaw, view_when_keys_land(p, w.yaw, msec), w.forward, w.side);
           because = "in the flip: the view back to the target";
+        } else if (p.set.air_home && l.kind == NavKind::jump && (p.harm_far || p.deep_jump) &&
+                   fly_home(g.move, p, s, B, w)) {
+          because = "in the air: the keys bringing the landing onto the target";
         } else if (!p.set.air_steer || speed < kAirSlow || err_abs > kAirGiveUp) {
           // Slow (straight up off a standing jump), or the aim behind (passed over it): the view
           // at the aim and forward, as the proof flew.
@@ -1702,6 +1674,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
           w.jump = false;
           because = "a rocket jump: the launcher not ready";
         }
+        if (const char* held = landing_held(p, s, T, dt, jumped_now, w)) because = held;
         if (jumped_now) {
           // A rocket jump: the shot at the feet with the jump (its blast does the rest); the flip's
           // behind, down at the floor it runs off.
@@ -1769,6 +1742,10 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       if (body && !wait_body) target = round;
       if (across(ahead, target) > 1) w.yaw = unwrap(yaw_at(ahead, target), p.yaw);
       w.forward = wait_body ? 0.f : facing(w.yaw, p.yaw);
+      // Stepping back onto the line before a narrow mouth: slower the nearer, or the run takes him
+      // past it, and back past it (jail5's doorway: 280 s to and fro before it).
+      if (foreseeing && !body && onto_line(p, s.origin, ahead, target))
+        w.forward *= std::clamp(across(s.origin, target) / kOntoLine, kSlowest, 1.f);
       bool fall_seen = false;
       const WalkWay seen =
           foreseeing ? foresee(p, s, target, B, w, why, fall_seen) : WalkWay::pursue;
@@ -1792,11 +1769,16 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
           lift_brake = true;
         }
       }
+      bool drop_home = false;
       if (!s.onground && s.waterlevel == 0 && !p.airborne) {
-        p.walk_air = true;
+        // Down onto a narrow place beside lava: his speed reckoned with, not the way there alone.
+        drop_home = p.set.air_home && l.kind == NavKind::drop && drops_by_harm(p, s, B) &&
+                    fly_home(g.move, p, s, B, w);
+        p.walk_air = !drop_home;
         p.walk_air_yaw = yaw_at(s.origin, target);
       }
-      because = lift_brake                ? "a lift not there ahead: braking short of it"
+      because = drop_home                 ? "falling: the keys bringing the landing onto the target"
+                : lift_brake              ? "a lift not there ahead: braking short of it"
                 : wait_body               ? "a player standing in the way: waiting for him"
                 : body                    ? "a player standing in the way: round him"
                 : seen != WalkWay::pursue ? walk_way_because(seen, fall_seen)
@@ -1805,7 +1787,12 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       // (`lipwalk`) Along a lip, and onto one, at a walk's pace: a run cuts a beam's corners and
       // falls off.
       const bool lip_walk = eased < 1;
-      w.forward *= eased;
+      w.forward *= eased * drop_pace(p, s, a, b);
+      // Slowed for two reasons at once, or for one much, never under what moves a body from a
+      // stand: the ground's friction holds a wish under some 60 units/s where it is (fact2's
+      // ledge, a step back onto the line before a deep drop: he stood on it for five minutes).
+      if (s.onground && w.forward > 0 && w.forward < kStirs && speed < kStirs * s.maxspeed)
+        w.forward = kStirs;
       if (fall_onto(p, s, w)) because = "falling: onto the ledge below";
       if (hangs_on_ladder(s, B)) w.jump = true, because = "hanging on a ladder: up off it";
       // (`walkmash`) A full run on dry ground, nothing ahead to brake for: forward and a strafe
@@ -1902,6 +1889,8 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
     platform_ahead = pl != nullptr && pl->stop >= 0;
   }
   hold_rim(p, s, dt, w);
+  if (land_brake_on(p, s, w)) because = "landed: braking on a short ledge";
+  if (hop_the_belt(p, s, dt, platform_ahead, w)) because = "carried back by the ground: a hop";
   // AT A LIP (`lipjump`): a hop on the ground about to run off its floor jumps there: a person
   // never runs off a lip without the jump (it carries him furthest; on a trick map, across).
   if (platform_ahead && s.world != nullptr && p.mode == PilotMode::hop && s.onground && w.jump &&

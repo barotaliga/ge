@@ -32,6 +32,12 @@ ModelBox model_box(const ge::shooter::MapSpec& spec, int m);
 // "x y z" as a point (an entity's `origin`).
 ge::shooter::Vec3f origin_of(const char* org);
 
+// Whether a train is one car of a conveyor belt (map_lifts.cpp): its ring runs level and jumps back
+// from the belt's end to its start (a corner with Quake II's teleport flag, 1), so nobody rides it
+// round (fact2's eight cars over a pool of slime). It drags whoever stands on it along:
+// `belt_drags` (pilot_movers.hpp).
+bool belt_car(const std::vector<EntityBlock>& blocks, const EntityBlock& train);
+
 // The ways every push that is on from the start carries a player (map_nav_push.cpp).
 std::vector<NavExtraLink> push_links(const NavGraph& g, const ge::shooter::MapSpec& spec,
                                      const std::vector<EntityBlock>& blocks,

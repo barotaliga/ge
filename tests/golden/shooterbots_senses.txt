@@ -1,2 +1,2 @@
 # bot/brain/bot.hpp watched on the arena, novice and expert aim, seed 3, 1200 frames: both players' origins, the seer's view and its sight folded (tests/shooterbots_senses_test.cpp)
-df445a3db2291680
+91f529b1d96d368c

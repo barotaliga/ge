@@ -62,6 +62,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <vector>
 
@@ -167,14 +168,21 @@ struct NavMover {
   float dmg = 0;          // what it does to whoever it is blocked by (a crusher's), per blow
   int32_t end_stop = -1;  // the stop it stays at for good once there (a corner's wait -1), or -1
   // An ELEVATOR: a moving platform with a stop at each floor that moves only when its rider
-  // presses one of the buttons beside its top. Each button's box, the stop it is pressed at, and
+  // presses one of the buttons beside its top. Its car may have a rim, or a roof, over its floor:
+  // `rim` is how far its model goes on past that floor, and `absmax` is the floor's, here and as
+  // it stands now. Each button's box, the stop it is pressed at, and
   // whether it sends the car a floor up or a floor down. Empty for a train, which moves by itself.
   struct Call {
     Vec3f lo, hi;
     int32_t stop = 0;
     bool up = true;
+    // Which way it is pushed in (level, a unit long), and whether that is only done from off the
+    // car, by the floor beside it: pressed first and then stepped on (ware1's at its foot).
+    Vec3f into{};
+    bool beside = false;
   };
   std::vector<Call> calls;
+  float rim = 0;
 };
 
 // Whether the mover carries a player (a plat of either map family), not only blocks one.
@@ -384,6 +392,9 @@ struct NavGraph {
   // The boxes of the triggers that kill (map_nav.hpp's `hurt_boxes`): pits the world's contents do
   // not show, which the brink guard keeps off (`nav_hurt_at`); empty: none.
   std::vector<NavBox> hurt_boxes;
+  // Which of them are off now, one for each (a field its name turned off: the way through sets it
+  // as it sees one gone; shared by the bots of a match). Null: all of them stand for good.
+  std::shared_ptr<std::vector<std::atomic<uint8_t>>> hurt_off;
 };
 
 // Whether link `l` from node `a` may wait for its mover, the time a route adds for one
@@ -594,6 +605,10 @@ int64_t nav_close_harm(NavGraph& g, std::span<const uint8_t> harm);
 int64_t nav_mark_harm(NavGraph& g, std::span<const uint8_t> harm, float reach = 40);
 // Whether a harm node lies within `reach` across of `p` and under it (8 units or more).
 bool nav_harm_near(const NavGraph& g, Vec3f p, float reach);
+// Whether the floor a player at rest at `p` stands on is a harm node's: the node nearest him within
+// a cell and a jump's height is one. It knows what the liquid in the pit now does not show
+// (waste3's slime tank, drained as the map begins, with no way out of it).
+bool nav_harm_floor(const NavGraph& g, Vec3f p);
 // Whether a player standing at `p` (16 round, 24 down, 32 up) touches one of `NavGraph::hurt_boxes`
 // (a pit a killing trigger fills, which no contents show).
 bool nav_hurt_at(const NavGraph& g, Vec3f p);
@@ -648,6 +663,10 @@ int64_t nav_add_squeezes(const MoveWorld& world, const NavGraph& g,
 // platform's run straight up, the platform coming up through that floor, to its top at the run's
 // upper stop; how many. After every node is in (the water's too).
 int32_t nav_add_lifted(NavGraph& g);
+// PASSED FLOORS (`nav_pass_floors`, nav_lifted.cpp): a moving platform that waits nowhere on its
+// round gets a stop more for each floor of `nodes` its top passes level with, beside a run straight
+// up or down (never past 32 stops). One that waits anywhere, or an elevator, is left as it is.
+void nav_pass_floors(NavMover& m, std::span<const NavNode> nodes);
 
 // REPAIRING POCKETS (`nav_bridge_pockets`): after the build (and the water, the teleporters),
 // a POCKET is a set of nodes, joined by links among themselves, that the map's main part (the
@@ -744,6 +763,8 @@ NavTrickCounts nav_add_tricks(const MoveWorld& world, const MoveSettings& move, 
 struct ElevatorButton {
   Vec3f lo, hi;
   bool down = false;
+  Vec3f into{};  // `NavMover::Call`'s
+  bool beside = false;
 };
 bool make_elevator(NavMover& m, int floors, float apart, bool at_top, float speed, float car_mid_z,
                    std::span<const ElevatorButton> buttons);

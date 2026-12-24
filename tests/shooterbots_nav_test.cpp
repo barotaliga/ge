@@ -10,6 +10,7 @@
 // ge:keywords test nav nav-graph prove_link build_nav nav_route nav_nearest nav_reach golden
 // ge:keywords pocket column_floors escape-pod boss2 elevator make_elevator
 // ge:skill shooter bots testing
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -894,6 +895,37 @@ TEST(a_train_whose_stops_fall_between_the_columns_is_ridden) {
   CHECK_MSG(rides > 0, "no ride between the train's two stops");
 }
 
+TEST(a_plate_as_wide_as_he_is_has_its_middle_to_stand_on) {
+  // fact1's plates between two floors: 34 across, so no column of the grid stands clear of both
+  // its sides, and it was no floor at all.
+  const std::vector<sh::Brush> brushes = {solid_box({-256, -600, -64}, {256, -200, 0}),
+                                          solid_box({-256, 200, -64}, {256, 600, 0}),
+                                          solid_box({-256, -200, -512}, {256, 200, -448}),
+                                          solid_box({-256, -600, 256}, {256, 600, 320})};
+  const sh::ModelData map = sh::build_brush_model(brushes);
+  sh::MoveWorld world;
+  const sh::BrushModel world_model = map.model();
+  sb::map_world(world_model, world);
+  const sh::ModelData plate_data =
+      sh::build_brush_model({solid_box({-13, -199, -16}, {21, 199, 0})});
+  const sh::BrushModel plate_model = plate_data.model();
+  sb::NavMover plate;
+  plate.ent = 4;
+  plate.model = &plate_model;
+  plate.absmin = plate_model.mins;
+  plate.absmax = plate_model.maxs;
+  plate.stops = {{0, 0, 0}, {0, 0, 128}};
+  plate.stop_wait_s = {3, 3};
+  plate.speed = 100;
+  sb::NavGraph g;
+  sb::build_nav(world, std::span<const sb::NavMover>(&plate, 1), sh::MoveSettings{},
+                sb::NavSettings{}, g);
+  const auto on = std::find_if(g.nodes.begin(), g.nodes.end(),
+                               [&](const sb::NavNode& n) { return n.mover == plate.ent; });
+  CHECK_MSG(on != g.nodes.end(), "read `middle` in nav.cpp: no node on the narrow plate");
+  if (on != g.nodes.end()) CHECK(std::fabs(on->origin.x - 4) <= 1.5f);
+}
+
 namespace {
 
 // Two floors and a pit 200 deep between them, `gap` across, with `more` in it.
@@ -939,4 +971,54 @@ TEST(a_jump_over_a_pit_with_a_wall_a_few_units_from_its_way_is_tight) {
   sb::NavJumper jumper;
   jumper.tight_s = 1.5f;
   CHECK(jumper.cost_s(by.links[0]) == jumper.cost_s(clear.links[0]) + 1.5f);
+}
+
+// waste3's slime tank, drained before he comes: its floor is still the slime's, and only its nodes
+// say so.
+TEST(the_floor_of_a_drained_tank_is_known_for_harm_by_the_node_nearest) {
+  sb::NavGraph g;
+  g.set.spacing = 32;
+  g.lo = {0, 0, 0};
+  g.cols = 2;
+  g.rows = 1;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {16, 16, 24};
+  g.nodes[1].origin = {48, 16, 24};
+  g.col_first = {0, 1};
+  g.col_n = {1, 1};
+  g.harm = {1, 0};
+  CHECK(sb::nav_harm_floor(g, {18, 16, 20}));
+  CHECK(!sb::nav_harm_floor(g, {46, 16, 20}));  // the dry floor beside it
+  CHECK(!sb::nav_harm_floor(g, {18, 16, 90}));  // a ledge over it
+  g.harm.clear();                               // no harm marked on the map
+  CHECK(!sb::nav_harm_floor(g, {18, 16, 20}));
+}
+
+// fact2's two plates, round and round a shaft past a hall: neither end of the round is a floor.
+TEST(a_platform_that_never_waits_stops_for_the_nav_at_the_floors_it_passes) {
+  const sh::ModelData plate_data = sh::build_brush_model({solid_box({-40, -40, -16}, {40, 40, 0})});
+  const sh::BrushModel plate_model = plate_data.model();
+  sb::NavMover plate;
+  plate.ent = 9;
+  plate.model = &plate_model;
+  plate.absmin = plate_model.mins;
+  plate.absmax = plate_model.maxs;
+  plate.stops = {{0, 0, 0}, {0, 0, 200}, {200, 0, 200}, {200, 0, 0}};
+  plate.stop_wait_s = {0, 0, 0, 0};
+  plate.speed = 70;
+  // The hall's floor at 100 beside the way up, one node of it on a slope a little higher, and a
+  // floor too far off to step from.
+  std::vector<sb::NavNode> nodes(4);
+  nodes[0].origin = {-64, 0, 124};
+  nodes[1].origin = {-64, 32, 124};
+  nodes[2].origin = {-64, -32, 136};
+  nodes[3].origin = {-200, 0, 60};
+  sb::NavMover waits = plate;
+  sb::nav_pass_floors(plate, nodes);
+  CHECK(plate.stops.size() == 5);
+  CHECK(plate.stops[1].z == 100 && plate.stops[1].x == 0);  // where most of the hall lies
+  CHECK(plate.stop_wait_s.size() == 5);
+  waits.stop_wait_s[1] = 3;  // one that waits somewhere is ridden from there
+  sb::nav_pass_floors(waits, nodes);
+  CHECK(waits.stops.size() == 4);
 }

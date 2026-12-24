@@ -8,6 +8,7 @@
 #include "bot/brain/way_through.hpp"
 
 #include "bot/brain/fighter_parts.hpp"
+#include "bot/brain/jam.hpp"
 #include "bot/brain/pilot_movers.hpp"
 #include "bot/brain/way_bosses.hpp"
 #include "bot/brain/way_chart.hpp"
@@ -139,6 +140,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
               int me, double t) {
   const sb::NavGraph& g = nav.graph;
   const sh::Vec3f self = s.sv.edicts[static_cast<size_t>(me)].origin;
+  find_jam(w, f, s, me, t);
   // At a button of the plan: pressed (or shot) by the fighter's own hands, while a gun he goes
   // for has the plan's say too (hangar1's secret wall, beside him, held his way to the gun past it
   // shut for six minutes: the hands only ever pressed a button the plan was going to).
@@ -234,7 +236,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       // (e2m2's two over the pool and the trigger behind them: walked through, both passed for
       // pressed, and the bridge that waits for two never came out).
       bool all = !bs.doors.empty() && !bs.counted;
-      for (const int d : bs.doors) all = all && door_open(d);
+      for (const int d : bs.doors) all = all && (door_open(d) || train_passing(w, s, d));
       // A breakable that calms a current or lids a way (`way_shot_currents`) is done once it is
       // gone.
       const bool calms = bs.calm_lo.x != bs.calm_hi.x || bs.lid;
@@ -284,7 +286,9 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
           st.done = st.done || k.free || k.modelindex <= 0 ||
                     touches(self, k.origin - kItem, k.origin + kItem);
         } else {
-          st.done = (items & st.key_bit) != 0;
+          // One of no such bit that lay nowhere as he came in was taken the last time he was here
+          // (jail2's blue key, stood on for minutes the second time through).
+          st.done = st.key_bit == 0 || (items & st.key_bit) != 0;
         }
         break;
       case WayKind::secret:
@@ -334,7 +338,15 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   w.barred.clear();
   w.held_shut.clear();
   for (size_t k = 0; k < w.locked.size(); k++) {
-    if (locked_moved(w, s, k)) continue;
+    const bool moved = locked_moved(w, s, k);
+    for (size_t q = 0; q < w.fields.size(); q++)  // (the lip guard's box with it)
+      if (w.fields[q] == w.locked[k] && w.field_boxes[q] >= 0 && g.hurt_off != nullptr)
+        (*g.hurt_off)[static_cast<size_t>(w.field_boxes[q])].store(moved ? 1 : 0,
+                                                                   std::memory_order_relaxed);
+    way_door_opened(w, f, s, k, moved, t);
+    // One a train on its way opens is waited for beside it.
+    if (train_passing(w, s, w.locked[k])) continue;
+    if (!shuts_first(w, s, k, moved, static_cast<float>(t), self) && moved) continue;
     // A key door with its key held opens to his touch; without it never, hopeful or not (e4m5's
     // gold doors stood him at them for minutes).
     bool held = false, keyed = false;
@@ -344,7 +356,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
         held = held || (items & kd.bit) != 0;
       }
     held = held ||
-           way_touch_opened(w, s.sv.edicts[static_cast<size_t>(w.locked[k])], w.locked[k], self);
+           way_touch_opened(w, g, s.sv.edicts[static_cast<size_t>(w.locked[k])], w.locked[k], self);
     // A killing field is never hoped open (boss1's before its wall button: walked into, he died).
     const bool field = std::find(w.fields.begin(), w.fields.end(), w.locked[k]) != w.fields.end();
     // Nor, at first, one a button not yet pressed opens (`way_button_opens`): unless he has had
@@ -543,7 +555,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   // strips the countdown arms, left as work, kept it out of reach until the base blew.
   bool doomed = false;
   for (const WayStep& st : w.steps) doomed = doomed || (st.dooms && st.done);
-  bool key_held = false;
+  bool key_held = w.keys_carried;  // (ware2's first lock takes the cube ware1 gave him)
   for (const WayStep& st : w.steps) key_held = key_held || (st.kind == WayKind::key && st.done);
   // Whether step `st` waits for a key he does not hold yet: no work of his till then (e4m5's
   // silver lock kept him from the one-way drop to the keys while it counted).
@@ -653,6 +665,11 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       if (d.free || !monster || d.health <= 0 || d.solid == sh::kSolidNot || e == f.eyes_on ||
           static_cast<size_t>(e) >= w.prey_left.size() || t < w.prey_left[static_cast<size_t>(e)])
         continue;
+      // A prisoner is no foe (jail2's in their cells: hunted for eight minutes of fifteen).
+      if (f.arsenal->harmless != nullptr && d.modelindex > 0 &&
+          static_cast<size_t>(d.modelindex) < s.models.size() &&
+          f.arsenal->harmless(s.models[static_cast<size_t>(d.modelindex)]))
+        continue;
       // One only a blast puts down (a zombie) waits until he carries one: before that he stood
       // knocking e1m3's down again and again for the rest of the map.
       const bool undead = f.arsenal->blast_only != nullptr && d.modelindex > 0 &&
@@ -733,7 +750,9 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     const sb::Pilot& pp = f.bot.pilot.pilot;
     int32_t lift = -1;
     if (pp.mode == sb::PilotMode::wait && pp.k + 1 < pp.route.size()) {
-      const int32_t m = g.nodes[static_cast<size_t>(pp.route[pp.k + 1])].mover;
+      // (Or the fall past it that he waits for: jail4's pillar, sunk by the button beside it.)
+      int32_t m = g.nodes[static_cast<size_t>(pp.route[pp.k + 1])].mover;
+      if (m < 0) m = way_link_mover(g, pp.route[pp.k], pp.route[pp.k + 1]);
       if (m != w.wait_lift || t - w.wait_lift_at > kWayWaitGap_s) w.wait_lift_since = t;
       w.wait_lift = m;
       w.wait_lift_at = t;
@@ -831,7 +850,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       const WayStep& st = w.steps[k];
       if (!st.revisit || st.node < 0 || !reach(st.node) || t < st.left_until) continue;
       const double c = w.search.cost(st.node);
-      if (pick < 0 || c < best) {
+      if (pick < 0 || way_back_first(st, c, w.steps[static_cast<size_t>(pick)], best)) {
         pick = static_cast<int>(k);
         best = c;
       }
