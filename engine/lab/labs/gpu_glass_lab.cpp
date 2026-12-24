@@ -183,7 +183,8 @@ void run(gl::Lab& lab) {
   settings.dirt = lab.arg_num("dirt");
   settings.waver = lab.arg_num("waver");
   settings.sky = lab.arg_num("sky");
-  if (!gs::create_glass_stage(d, stage, world, plan, pictures, settings, w, h, figure)) {
+  if (!gs::create_glass_stage(d, stage, world, plan, pictures, settings, w, h, figure,
+                              lab.arg_num("shape") > 0)) {
     lab.fail("the windows' pipelines failed",
              "next: read the error lines above; run make shaders-check; skill: render");
     return;
@@ -255,6 +256,7 @@ const gl::LabSpec kSpec{
      {"rooms", "6", "rooms kept at once"},
      {"reflect", "1.6", "the mirror against bare window glass's"},
      {"dirt", "1", "dust and grime"},
+     {"shape", "1", "0: the mirrored rays are searched for in the kept rooms, not off the level"},
      {"waver", "0.0032", "how far from flat the panes are, rad"},
      {"sky", "1", "the sky the panes mirror, times this"},
      {"burst", "",

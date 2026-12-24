@@ -2561,14 +2561,32 @@ window on a solid wall. Both are drawn as glass here, over the finished world.
   which doubles a mirrored lamp as thick glass does.
 - **What it mirrors: still rooms.** Each window has a stand inside its pane, and the level seen from
   there is kept in a cube with how near each surface is (1/m; `render/room_probe.hpp`'s `still`
-  rooms). The ray is searched for the wall it meets (`wall_along` in `glass.wgsl`), so the mirror
-  slides right as one walks past and an opening onto the sky has its true shape and a straight edge.
-  By s = 1 / the way along the ray a flat wall is a straight line: the softened levels keep the
-  nearest of what they cover, so empty stretches are skipped whole, two looks side by side give the
-  wall's line, one half way checks it and the next lands on it, about ten looks a pixel. Settling on
-  the wall with a few looks each at the last one's distance is cheaper to write and wrong at every
-  edge: stairs, bright outlines, openings too big. `GlassSettings::fine` 2 draws a room twice as
-  finely as it is kept, which smooths its own edges at no cost while one looks. No second view is drawn while one looks: a new room takes a face a frame,
+  rooms). The cube says what colour a place in the room has; where along a pixel's mirrored ray that
+  place lies is asked of the level itself.
+- **The level's own edges** (`glass.shape`, `GlassShape`, `set_glass_level`): the level's bare
+  triangles, turned over a pane's plane, are drawn from the frame's own eye into a depth picture of
+  the frame's size, no colour, and only where the pane is the nearest one (its plane's number in the
+  stencil). The depth at a pixel is how far its mirrored ray goes, so a silhouette in a pane is as
+  sharp as one in the room, and nothing is searched for. A pane that leans (waves, carving) reads
+  the depth beside its pixel, at most three times. A plane sorts the still triangles once, the first
+  time it is seen; the parts that move are drawn where they stand. At most four planes a frame, those
+  that fill the most of the view, of at most 127 a level.
+- **The sky's faces hide what lies behind them.** A level shows its sky on faces that have rooms
+  behind them, which no eye sees. They are handed over apart (`set_glass_level`'s `sky`), drawn after
+  the level and mark the stencil's top bit, which ends the ray in the sky. A game's kept rooms must
+  hold them as sky too (nearness 0). Left out, the rooms behind the sky show in the pane.
+- **The colour there** (`room_shown` in `glass.wgsl`): the place is looked up in the cubes of the
+  pane's stands. Along an edge a cube's texels hold one thing or the other, so only those as near as
+  the place is count. What no stand sees, behind a pillar or a statue, takes the colour of what is
+  seen round the thing: rings of looks, softer the farther out, none with anything nearer in it
+  (a softened texel keeps the nearest of what it covers; where it has, the sharp room is asked), and
+  what lies far behind the place only where nothing at its own distance is found, so that the sky's
+  colour stays off a wall beside it.
+- **Without the level's triangles** the ray is searched for in the cube (`wall_along`): dearer, and
+  ragged along far edges at 1440p, since a texel of the cube is then wider than a pixel. Following
+  hidden rays there until they came out cost 1.6 ms more on the Mac and was ragged still.
+- **How the rooms are kept**: `GlassSettings::fine` 2 draws a room twice as finely as it is kept, which
+  smooths its own edges at no cost while one looks. No second view of its colours is drawn while one looks: a new room takes a face a frame,
   then a face every 12 frames keeps it true to lamps and doors. The screen's own reflections were not
   used: from most places what a window mirrors is behind the player. A level whose sky is a painted
   picture, no brighter than its walls, has it kept brighter (`GlassSettings::sky`), as a real one is.
@@ -2576,7 +2594,10 @@ window on a solid wall. Both are drawn as glass here, over the finished world.
   glows with the lamp behind it, blurred, with no copy of the frame.
 - **Who stands before it** (`GlassMirror`): the kept rooms are empty, so the pane that fills most of the
   view has the figures alone drawn as its mirror image sees them, at half size, and laid over its room
-  where they stand nearer than its walls.
+  where they stand nearer than its walls. A see-through draw that the frame shows as shifting dots
+  (`shade_dir.w` in `morph.wgsl`) is laid over by its share there, since nothing blends the dots. Each of
+  the four texels round a look is asked apart whether it stands before the wall, so nothing hidden
+  shows its rim.
 - **Painted windows** keep their picture, shine over it piece by piece, and are lit from behind
   (`GlassSettings::behind`) in their own deepened colour.
 - **A still room holds only numbers**: the keep pass drops a texel that is no number, since one would be
