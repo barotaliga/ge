@@ -48,9 +48,9 @@ time in seconds:
 | xlabs | 289 | 68 | 32, 4, 5, 27 | 1576 | 1640 |
 | **all** | **1647** | **1380** | | **26078** | **26712** |
 
-All 88 runs reach their exits and are recorded anew. The sum is lower; castle, chateau, sfm and dig
-cost more than before. One small change moves every fight, so a level's number swings, but castle's
-yard and corridor and chateau's last battle are truly the weak places: he fights there in the open.
+All 88 runs reach their exits and are recorded anew. The sum is lower. **Four levels cost more than
+before:** castle, chateau, sfm and dig. One small change moves every fight, so a level's number swings, but
+these are truly the weak places; row M77gs has where he dies in them.
 
 **What the shared player lacked** was worked round on this side and is asked for, as behaviour only, in
 M77gp.
