@@ -42,12 +42,11 @@
 //   reflected (`set_viewmodel_probe`). Its pictures are one texture array with mips
 //   (render/material_maps.hpp) and its pipelines are cut apart from the plain ones, so a model
 //   without one, or a draw with `HeldDraw::material` off, is drawn by the shader it always was.
-// - THROUGH A LIQUID'S SURFACE (`HeldDraw::liquid`): a player wading holds the gun half under
-//   the water, whose surface, drawn first and nearer than the guard, would cover it. A draw that
-//   names the liquid goes through a second pipeline ("viewmodel.wet"): where a pixel's ray
-//   crosses the surface the gun's depth is lifted in front of the surface's, and what is under
-//   the level is seen through the water (dimmed, tinted, the surface's glitter over it, lifted
-//   and wavering, a bright waterline). A draw with no liquid is untouched; `HeldLiquid` says more.
+// - THROUGH A LIQUID'S SURFACE (`HeldDraw::liquid`): a gun held half under the water a player
+//   wades in goes through a second pipeline ("viewmodel.wet"), which lifts its depth in front of
+//   the surface's and shows what is under the level through the water; `HeldLiquid` says more.
+// - CLOAKED (`HeldDraw::cloak`): an unseen player's gun as clear, rippling glass over a copy of the
+//   finished world, made and taken only in a frame that draws one ("viewmodel.cloak" pipelines).
 // Every pipeline and buffer is made by `create_viewmodel`; a frame makes nothing.
 //
 // ge:summary The view-model pass: the held weapon on the GPU, its own lens and depth, its light
@@ -57,10 +56,12 @@
 // ge:keywords encode_viewmodel encode_viewmodel_resolved cpu-reference flame-hidden warp dissolve
 // ge:keywords material pbr normal-map roughness metalness occlusion reflection set_viewmodel_probe
 // ge:keywords liquid water wading under-water waterline held-liquid wet held-warp anchor
+// ge:keywords cloak invisible invisibility see-through transparent translucent glass refraction
 // ge:skill render
 // ge:test tests/render_viewmodel_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -140,6 +141,16 @@ struct HeldDraw {
   // held frame; pinch and shimmer are not drawn here.
   MorphWarp warp;
   HeldLiquid liquid;  // the liquid it dips into (off: none)
+  // CLOAKED: how far the gun and its hands have turned to clear glass, as an unseen player's do
+  // (0: not at all, the pipelines and the picture of a draw that never heard of it; 1: whole).
+  // Glass is the world behind the gun, bent toward the gun's edges and by slow ripples, about a
+  // quarter of the gun's own colours and most of its highlights and glow over it (so it still says
+  // which gun it is), and the room mirrored in its edges. The nearest surface alone shows, and it
+  // does not shimmer as `opacity` does. Between 0 and 1 the change sweeps from the arms to the
+  // muzzle. `cloak_falter` 0..1: patches of the gun that show for a moment, as the power runs
+  // out. viewmodel/cloak.hpp times both. The resolved twin draws the gun solid.
+  float cloak = 0;
+  float cloak_falter = 0;
 };
 
 // The reversed-z depth the gun's nearest point may take least: what the world at `guard_m` has
@@ -168,7 +179,7 @@ struct GpuHeldDraw {
   float right[4];    // the view's right in the world (camera-relative); the lens ratio
   float up[4];       // and its up; the view's shift in NDC (FrameView::shift_y)
   float forward[4];  // and its forward; 1 - the opacity
-  float tone[4];     // the light's roll-off: knee, most (viewmodel::tone_held); 0; 0
+  float tone[4];  // the light's roll-off: knee, most (viewmodel::tone_held); the cloak, its falter
   float lights[viewmodel::kHeldLights][8];  // at (view, m), range; rgb, radius
   float warp[16];                           // render/wgsl/warp.wgsl's Warp
   // The liquid (HeldLiquid): its level over the eye (m; under it: below 0), its rise, the
@@ -178,7 +189,8 @@ struct GpuHeldDraw {
   float liquid_kd[4];       // kd, /m; the waterline
   float liquid_veil[4];     // the veil; the bend
   float liquid_through[4];  // the share let through, a colour each; the shimmer
-  float liquid_at[4];       // the eye's x and z within a metre (the shimmer stays put); 0; 0
+  // The eye's x and z within a metre (the shimmer stays put); the model's reach along the held z, m
+  float liquid_at[4];
   // The placement's set move (viewmodel::Placement::moved_m), which each vertex stays out of by its
   // anchor's share (viewmodel::HeldModel::anchor), so an arm reaches from a shoulder left in place.
   float moved[4];
@@ -190,9 +202,10 @@ static_assert(sizeof(GpuHeldDraw) == 704, "match viewmodel.wgsl's HeldDraw");
 GpuHeldDraw pack_held_draw(const HeldDraw& d, const FrameView& view, uint32_t width,
                            uint32_t height, double guard_m);
 
-// A look's pipelines: the pass, a draw that dips into a liquid, the reference's twin.
+// A look's pipelines: the pass, a draw that dips into a liquid, the two cloaked, the reference's
+// twin.
 struct HeldPipelines {
-  uint32_t draw = 0, wet = 0, resolved = 0;
+  uint32_t draw = 0, wet = 0, cloak = 0, cloak_wet = 0, resolved = 0;
 };
 
 struct HeldModels {
@@ -215,8 +228,16 @@ struct HeldModels {
   std::vector<uint32_t> frame_counts;
   std::vector<GpuHeldDraw> staged;  // kMaxHeldDraws
   std::vector<uint32_t> staged_models;
-  std::vector<uint8_t> staged_wet;       // a draw with a liquid: the wet pipeline's
-  std::vector<uint8_t> staged_material;  // a draw lit as a material
+  std::vector<uint8_t> staged_wet;          // a draw with a liquid: the wet pipeline's
+  std::vector<uint8_t> staged_material;     // a draw lit as a material
+  std::vector<uint8_t> staged_cloak;        // a cloaked draw: the cloak's pipelines and group
+  std::vector<std::array<float, 2>> reach;  // a model each: its least and most z (no flame), m
+  // The finished world a cloaked gun shows: made by the first frame that draws one (30 MB at
+  // 2560 x 1440) and copied in the frames that do.
+  wgpu::Texture behind;
+  wgpu::BindGroupLayout cloak_layout;
+  wgpu::BindGroup cloak_group;
+  bool cloaked = false;  // this frame draws one
   uint32_t drawn = 0;
   uint32_t dropped = 0;  // past kMaxHeldDraws this frame
   float depth_floor = 0.4f;
@@ -237,7 +258,8 @@ void set_viewmodel_probe(gpu::Device& device, HeldModels& held, const wgpu::Text
 // This frame's draws, seen through `view` on the targets' size.
 void prepare_viewmodel(gpu::Device& device, HeldModels& held, std::span<const HeldDraw> draws,
                        const FrameView& view, uint32_t width, uint32_t height);
-// The pass ("viewmodel"): the draws over the HDR and motion targets and into the depth.
+// The pass ("viewmodel"): the draws over the HDR and motion targets and into the depth. A cloaked
+// draw shows the HDR target as it stands when this is called.
 void encode_viewmodel(const HeldModels& held, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                       wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                       const wgpu::BindGroup& frame);

@@ -18,8 +18,49 @@ constexpr float kSmallCar =
     72;  // a moving top a player is hardly narrower than, its margins in, units
 constexpr float kSmallStill = 20;  // stood still on within this of it, units
 constexpr float kPlatAtRest = 12;  // a plat this near its rest has not started up, units
+constexpr size_t kOffAhead = 12;   // nodes along his route looked at for one beside a raised lift
+constexpr float kOffFall = 240;  // the most he steps off it down, units (a fall that hurts nobody)
+
+// Whether `at` is clear of the box by a player's half width across: a step to it leaves the top.
+bool off_top(Vec3f at, Vec3f lo, Vec3f hi) {
+  return at.x + kPlayerMins.x >= hi.x || at.x + kPlayerMaxs.x <= lo.x ||
+         at.y + kPlayerMins.y >= hi.y || at.y + kPlayerMaxs.y <= lo.y;
+}
 
 }  // namespace
+
+size_t off_raised_lift(const Pilot& p, const PilotSense& s) {
+  const NavGraph& g = *p.g;
+  if (s.world == nullptr || !s.onground || s.waterlevel >= 2 || p.k + 2 >= p.route.size())
+    return p.k;
+  const NavMover* now = nullptr;
+  for (const NavMover& m : s.movers) {
+    const NavMover* rest = mover_of(g.movers, m.ent);
+    if (rest == nullptr || !ridden(*rest) || moving_platform(*rest) || !aboard(p, s, m.ent) ||
+        m.absmin.z - rest->absmin.z <= kStepHeight)
+      continue;
+    now = &m;
+    break;
+  }
+  if (now == nullptr) return p.k;
+  for (size_t j = p.k + 1; j < p.route.size() && j <= p.k + kOffAhead; j++) {
+    // Only along the floor under him: a ride, a jump or a drop has a start of its own.
+    const NavLink* l = link_of(g, p.route[j - 1], p.route[j]);
+    if (l == nullptr || l->kind != NavKind::walk || l->teleport) return p.k;
+    const Vec3f to = node(g, p.route[j]).origin;
+    const float down = s.origin.z - to.z;
+    if (down <= kStepHeight || down > kOffFall) return p.k;
+    if (!off_top(to, now->absmin, now->absmax)) continue;
+    if (static_cast<size_t>(p.route[j]) < g.harm.size() &&
+        g.harm[static_cast<size_t>(p.route[j])] != 0)
+      return p.k;
+    const Vec3f over{to.x, to.y, s.origin.z};
+    if (ge::shooter::player_trace(*s.world, s.origin, over).fraction < 1) continue;
+    if (ge::shooter::player_trace(*s.world, over, to).fraction < 1) continue;
+    return j - 1;
+  }
+  return p.k;
+}
 
 const char* ride_along(const Pilot& p, const PilotSense& s, const NavLink& l, Vec3f B, Want& w) {
   const NavGraph& g = *p.g;
