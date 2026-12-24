@@ -6,8 +6,10 @@
 // ge:keywords q3 client-module q3_client_module demo_begin demo_next dm_68 recording-extension
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_q3_demo_play_test.cpp
+#include <iterator>
 #include <span>
 
+#include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/q3/client/q3_adapter.hpp"
@@ -41,14 +43,11 @@ FrameThings frame_things(const DemoState& s) {
           .material_swaps = view->material_swaps};
 }
 
-// One of ours in the slot of the weapon held (server/q3_worn_arms.hpp): its place in our held set.
+// The weapon held's place in our held set (classic/own_arsenal.hpp's kOwnInQ3: the gauntlet's
+// first, in the game's own order).
 int q3_demo_weapon(const DemoState& s) {
   const int32_t held = s.stats[kStatActiveWeapon];
-  if (held <= 0 || held >= ge::classic::kQ3WeaponCount) return 0;
-  const std::string_view ours = server::kQ3WearsOwn.own[size_t(held)];
-  for (int w = 0; w < view::kWeapons; ++w)
-    if (ours == view::weapon_look(static_cast<view::Weapon>(w)).name) return w;
-  return 0;
+  return held > 0 && size_t(held) <= std::size(ge::classic::kOwnInQ3) ? held - 1 : 0;
 }
 
 }  // namespace

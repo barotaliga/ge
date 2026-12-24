@@ -68,6 +68,9 @@ constexpr double kHotLightOffM = 0.3, kHotReachM = 5, kGreatReachM = 9, kHotNear
 constexpr double kHotFlashS = 0.14, kGreatFlashS = 0.4, kHotGlowMostS = 1.2;
 constexpr double kHotFlashLevel = 5, kHotGlowLevel = 2.2;
 constexpr float kGreatHoleM = 0.3f;  // a crater this wide is a great ball's
+// A saw's stream lights the room off metal: a warm lamp this far off the cut, a little longer than
+// the tenth of a second between its strikes, so it burns on while the blade is held there.
+constexpr double kSawLightOffM = 0.35, kSawLightM = 4.5, kSawLightS = 0.22, kSawLightLevel = 1.3;
 constexpr float kWhiteHot[3] = {1.0f, 0.78f, 0.5f}, kEmberRgb[3] = {1.0f, 0.44f, 0.15f};
 constexpr double kGlobeShare = 0.65;  // a blast's gas under water against its ball in the air
 constexpr float kDeepestU = 4096;     // the water's surface looked for this far over a blast
@@ -250,6 +253,35 @@ void hot_light(FxState& s, const gr::StrikeRound& r, const double at[3], const d
   light_glow(s, g, kHotNearM);
 }
 
+// THE SAW'S CUT (`StrikeRound::cut_m`) `h`, the blade upright in the view along `ahead` (map
+// units): its teeth travel in the blade's own plane along the face, down a wall and toward whoever
+// holds it on a floor, and off metal its sparks light the room.
+void steer_saw(FxState& s, const sh::Vec3f& ahead, double t, RoundHit& h) {
+  const float flat = std::sqrt(ahead.x * ahead.x + ahead.y * ahead.y);
+  const sh::Vec3f right =
+      flat > 1e-3f ? sh::Vec3f{ahead.y / flat, -ahead.x / flat, 0} : sh::Vec3f{1, 0, 0};
+  double side[3];
+  engine_dir(right, side);
+  const double* n = h.strike.normal;
+  const double way[3] = {n[1] * side[2] - n[2] * side[1], n[2] * side[0] - n[0] * side[2],
+                         n[0] * side[1] - n[1] * side[0]};
+  const double len = std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
+  if (len > 1e-3)  // a wall met edge on keeps the line's own way
+    for (int k = 0; k < 3; ++k) h.strike.dir[k] = way[k] / len;
+  if (!s.on.hits || h.strike.wet || h.strike.surface == nullptr || h.strike.surface->id != "metal")
+    return;
+  LitGlow g;
+  g.born = t;
+  for (int k = 0; k < 3; ++k) {
+    g.glow.at[k] = h.strike.at[k] + n[k] * kSawLightOffM;
+    g.glow.rgb[k] = kWhiteHot[k];
+  }
+  g.glow.radius_m = kSawLightM;
+  g.glow.fade_s = kSawLightS;
+  g.level = kSawLightLevel;
+  light_glow(s, g, kHotNearM);
+}
+
 }  // namespace
 
 const gr::StrikeRound& struck_round(const Effect& e) {
@@ -282,7 +314,7 @@ bool strike_map(const FxScene& l, FxState& s, const sh::Vec3f& from, const sh::V
     for (int k = 0; k < 3; ++k) h.strike.normal[k] = -h.strike.dir[k];
     f.on = at;
   }
-  if (!fixed || !s.on.decals) h.round.crater_m = h.round.nail_m = 0;
+  if (!fixed || !s.on.decals) h.round.crater_m = h.round.nail_m = h.round.cut_m = 0;
   if (!s.on.hits) h.round.throws = 0;
   put(engine_point(f.on), h.strike.at);
   meet_face(l, s, f, fixed, from, h);
@@ -301,7 +333,8 @@ bool strike_map(const FxScene& l, FxState& s, const sh::Vec3f& from, const sh::V
       off.z = h.strike.at[2] + h.strike.normal[2] * 0.1;
       s.sparked.push_back({off, t, f.on});
     }
-    if (fixed) hot_light(s, h.round, h.strike.at, h.strike.normal, t);
+    // A blade's cut is lit by its sparks (steer_saw), not by a hot hole.
+    if (fixed && round.cut_m <= 0) hot_light(s, h.round, h.strike.at, h.strike.normal, t);
   }
   out.strikes.push_back(h);
   return true;
@@ -362,7 +395,11 @@ void strike_effect(const FxScene& l, FxState& s, const Effect& e, const sh::Vec3
                    double t, FxFrame& out, const gr::StrikeRound* as) {
   const gr::StrikeRound& round = as != nullptr ? *as : struck_round(e);
   const sh::Vec3f from = shot_from(l, s, e, eye_map);
-  strike_map(l, s, from, e.at, round, t, out);
+  const bool met = strike_map(l, s, from, e.at, round, t, out);
+  if (round.cut_m > 0) {  // a blade held to it: no round flew
+    if (met) steer_saw(s, e.at - from, t, out.strikes.back());
+    return;
+  }
   const bool line = round.nail_m <= 0 && round.melt <= 0;  // a pellet or a bullet: too fast to see
   if (line) round_line(l, s, from, e.at, out);
   if (e.kind == EffectKind::spike || e.count <= 1) return;

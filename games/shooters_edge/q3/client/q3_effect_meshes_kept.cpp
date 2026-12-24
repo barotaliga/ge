@@ -357,8 +357,8 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
     smoke.shown.weapon = fig.weapon;
     smoke.shown.at = ge::shooter::mad(from, kMuzzleSmokeAhead, ahead);
     smoke.born_ms = now_ms_;
-    smoke.life_ms = kMuzzleSmokeMs;
-    smoke.full = kMuzzleSmoke;
+    smoke.life_ms = modern_ ? kMuzzleBreathMs : kMuzzleSmokeMs;
+    smoke.full = modern_ ? kMuzzleBreath : kMuzzleSmoke;
     smoke.muzzle = true;
     keep(smoke);
   }

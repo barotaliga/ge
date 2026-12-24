@@ -65,6 +65,7 @@
 #include "render/xray.hpp"
 #include "shooters_edge/app/classic_models.hpp"
 #include "shooters_edge/classic/enhance/hologram.hpp"
+#include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/client/fallen_draw.hpp"
 #include "shooters_edge/client/figure_box.hpp"
 #include "shooters_edge/client/figures_living.hpp"
@@ -84,6 +85,7 @@ namespace ge::classic {
 struct OwnFigure;  // classic/own_figure.hpp
 struct OwnItem;    // classic/own_items.hpp
 struct OwnItems;
+struct OwnSheet;    // classic/own_weapons.hpp
 struct OwnWeapons;  // classic/own_weapons.hpp
 }  // namespace ge::classic
 
@@ -359,6 +361,9 @@ struct ModelKind {
   uint32_t plain = kNone;
   std::vector<bool> resting;  // a player's figure: each frame a body lies still on (a death's last)
   std::string carried;
+  // One of our own weapons carried in Quake II (`carried`): one still model, where it is in each
+  // of the figure's frames (`frames` counts those); empty: a model with the frames of its own.
+  std::vector<ge::classic::HeldPose> held_at;
   // Drawn for Quake's players (a `model` naming its folder): the frame of its own drawn
   // for each frame of the game's figure, by the frames' names (app/figure_frames.hpp); empty: the
   // same frame.
@@ -537,6 +542,8 @@ struct ModelsRead {
   std::vector<uint32_t> brush_of;
   uint32_t brushes = 0;
   std::vector<ge::render::MorphModel> morphs;
+  // The pictures of our own things among them, each with its smaller copies after it (fit_atlas).
+  std::vector<uint32_t> own_sheets;
   std::vector<ge::render::SpriteFrame> frames;
   uint32_t glow_disc = ModelKind::kNone;  // the glow disc's frame among them (gl_flashblend)
   uint32_t map_flare = ModelKind::kNone;  // the flare's, for the map's own flares (r_flares)

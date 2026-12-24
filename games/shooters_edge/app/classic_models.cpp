@@ -8,6 +8,7 @@
 #include "brush/srgb.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <map>
 
@@ -317,6 +318,11 @@ gr::MorphModel morph_from_brush_lit(const br::Map& item, std::span<const uint8_t
 namespace {
 
 constexpr uint32_t kSkinWidth = 512;  // an item box's skin across, texels
+// The texels between two faces' rects, half of them round the sheet (a material's sampler comes
+// round to its far side). An enhanced skin fills them with each face's edge
+// (enhanced_brush_skin): a material is read through smaller levels, so with less room a face's
+// edge takes the colour and the slope of the next one, a bright line where a lamp catches it.
+constexpr uint32_t kSkinGap = 4;
 
 // One textured face's rect of the skin: its first texel in its texture (s0, t0), its size and where
 // it lies.
@@ -333,7 +339,8 @@ std::vector<Piece> lay_pieces(const br::Map& item, uint32_t* height) {
   if (item.models.empty()) return pieces;
   const br::Model& world = item.models[0];
   constexpr uint32_t kMostSide = 256;
-  uint32_t shelf_x = 0, shelf_y = 0, shelf_h = 0;
+  constexpr uint32_t kRim = kSkinGap / 2;
+  uint32_t shelf_x = kRim, shelf_y = kRim, shelf_h = 0;
   for (uint32_t s = world.first_surface; s < world.first_surface + world.surface_count; s++) {
     if (s >= item.surfaces.size()) break;
     const br::Surface& surf = item.surfaces[s];
@@ -356,17 +363,18 @@ std::vector<Piece> lay_pieces(const br::Map& item, uint32_t* height) {
     p.t0 = int32_t(std::floor(lo[1]));
     p.w = std::clamp(uint32_t(std::ceil(hi[0]) - p.s0), 1u, kMostSide);
     p.h = std::clamp(uint32_t(std::ceil(hi[1]) - p.t0), 1u, kMostSide);
-    if (shelf_x + p.w > kSkinWidth) {
-      shelf_y += shelf_h + 1;
-      shelf_x = shelf_h = 0;
+    if (shelf_x + p.w + kRim > kSkinWidth) {
+      shelf_y += shelf_h + kSkinGap;
+      shelf_x = kRim;
+      shelf_h = 0;
     }
     p.x = shelf_x;
     p.y = shelf_y;
-    shelf_x += p.w + 1;
+    shelf_x += p.w + kSkinGap;
     shelf_h = std::max(shelf_h, p.h);
     pieces.push_back(p);
   }
-  *height = shelf_y + shelf_h;
+  *height = shelf_y + shelf_h + kRim;
   return pieces;
 }
 
@@ -448,44 +456,71 @@ BrushSkin brush_skin(const br::Map& item) {
   return out;
 }
 
-bool enhanced_brush_skin(const BrushSkin& skin, const EnhancedTexture& read,
-                         ge::assets::Image* out) {
+bool enhanced_brush_skin(const BrushSkin& skin, const EnhancedTexture& read, BrushSkinMaps* out) {
   struct Got {
     uint32_t scale = 0;
-    std::vector<uint8_t> colour;
+    std::vector<uint8_t> colour, relief;
   };
   std::map<std::string, Got> got;
   uint32_t k = 0;
+  bool relief = true;
   for (const BrushSkin::Face& f : skin.faces) {
     const auto [at, fresh] = got.try_emplace(f.texture);
     Got& g = at->second;
     if (fresh) {
       const size_t own = size_t(f.texture_w) * f.texture_h * 4;
-      if (own == 0 || !read(f.texture, f.texture_w, f.texture_h, &g.colour)) return false;
+      if (own == 0 || !read(f.texture, f.texture_w, f.texture_h, &g.colour, &g.relief))
+        return false;
       while (size_t(g.scale + 1) * (g.scale + 1) * own <= g.colour.size()) g.scale++;
       if (g.scale == 0 || g.colour.size() != own * g.scale * g.scale) return false;
+      relief = relief && g.relief.size() == g.colour.size();
     }
     k = std::max(k, g.scale);
   }
   if (k < 2) return false;
   const int w = int(skin.width * k), h = int(skin.height * k);
-  out->width = w;
-  out->height = h;
-  out->rgba.assign(size_t(w) * size_t(h) * 4, 0);
-  // The texel between two rects is each one's own face going on, half and half, so neither reads
-  // the other's colour at its edge.
-  const int pad = int(k / 2);
+  const auto blank = [&](ge::assets::Image& img, std::array<uint8_t, 4> texel) {
+    img.width = w;
+    img.height = h;
+    img.rgba.resize(size_t(w) * size_t(h) * 4);
+    for (size_t i = 0; i < img.rgba.size(); i += 4) std::copy_n(texel.data(), 4, &img.rgba[i]);
+  };
+  *out = {};
+  blank(out->colour, {0, 0, 0, 0});
+  if (relief) {
+    blank(out->normal, {128, 128, 255, 255});
+    blank(out->surface, {255, 200, 0, 255});
+  }
+  // The gap between two rects is each one's own edge held, half and half, so neither reads the
+  // other's colour at its edge. Held from half a pack's texel in: an enhanced texture's outermost
+  // texels lean over to its far side, for a wall that repeats it, and a box ends there.
+  const auto held = [k](int at, int n) {
+    const int in = int(k / 2);
+    return std::clamp(at, in, std::max(in, n - 1 - in));
+  };
+  const int pad = int(k * kSkinGap / 2);
   for (const BrushSkin::Face& f : skin.faces) {
     const Got& g = got.at(f.texture);
     const int tw = int(f.texture_w * g.scale), th = int(f.texture_h * g.scale);
     const auto wrapped = [](int v, int n) { return ((v % n) + n) % n; };
     const int x0 = int(f.x * k), y0 = int(f.y * k);
     for (int y = std::max(y0 - pad, 0); y < std::min(y0 + int(f.h * k) + pad, h); y++) {
-      const int ty = wrapped((f.t0 * int(k) + y - y0) * int(g.scale) / int(k), th);
+      const int ty =
+          wrapped((f.t0 * int(k) + held(y - y0, int(f.h * k))) * int(g.scale) / int(k), th);
       for (int x = std::max(x0 - pad, 0); x < std::min(x0 + int(f.w * k) + pad, w); x++) {
-        const int tx = wrapped((f.s0 * int(k) + x - x0) * int(g.scale) / int(k), tw);
-        std::copy_n(&g.colour[(size_t(ty) * size_t(tw) + size_t(tx)) * 4], 4,
-                    &out->rgba[(size_t(y) * size_t(w) + size_t(x)) * 4]);
+        const int tx =
+            wrapped((f.s0 * int(k) + held(x - x0, int(f.w * k))) * int(g.scale) / int(k), tw);
+        const size_t from = (size_t(ty) * size_t(tw) + size_t(tx)) * 4;
+        const size_t to = (size_t(y) * size_t(w) + size_t(x)) * 4;
+        std::copy_n(&g.colour[from], 4, &out->colour.rgba[to]);
+        if (!relief) continue;
+        const uint8_t* in = &g.relief[from];  // the normal's x and y, the height, the roughness
+        const double nx = in[0] / 127.5 - 1, ny = in[1] / 127.5 - 1;
+        out->normal.rgba[to] = in[0];
+        out->normal.rgba[to + 1] = in[1];
+        out->normal.rgba[to + 2] =
+            uint8_t(std::lround(127.5 + 127.5 * std::sqrt(std::max(0.0, 1 - nx * nx - ny * ny))));
+        out->surface.rgba[to + 1] = in[3];
       }
     }
   }

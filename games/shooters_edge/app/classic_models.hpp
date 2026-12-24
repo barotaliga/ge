@@ -23,7 +23,7 @@
 //
 // ge:summary Classic models, sprites and brush items as the engine's morph meshes and sprites
 // ge:keywords classic-models mdl spr brush-item morph_from_alias morph_from_brush sprite_frames_of
-// ge:keywords brush_skin enhanced_brush_skin enhanced-box upscaled-box
+// ge:keywords brush_skin enhanced_brush_skin enhanced-box upscaled-box relief
 // ge:keywords morph_from_brush_lit own-lightmap item-box-light health-box ammo-box
 // ge:keywords palette tint shirt pants fullbright glow skin frame-group light-probe light_under
 // ge:keywords entity-pose items armour health weapons flames frames_between frame-lerp
@@ -169,11 +169,17 @@ struct BrushSkin {
   std::vector<Face> faces;
 };
 BrushSkin brush_skin(const ge::brush::Map& item);
-// A texture's enhanced copy: its colours at a whole multiple of `w` x `h`.
-using EnhancedTexture = std::function<bool(const std::string& name, uint32_t w, uint32_t h,
-                                           std::vector<uint8_t>* colour)>;
-bool enhanced_brush_skin(const BrushSkin& skin, const EnhancedTexture& read,
-                         ge::assets::Image* out);
+// A texture's enhanced copy: its colours at a whole multiple of `w` x `h`, and its relief at the
+// same size (the normal's x and y, the height, the roughness; left empty: none).
+using EnhancedTexture =
+    std::function<bool(const std::string& name, uint32_t w, uint32_t h,
+                       std::vector<uint8_t>* colour, std::vector<uint8_t>* relief)>;
+// The skin's pictures: `normal` and `surface` as render/morph.hpp's MorphSkin has them, empty when
+// a texture has no relief.
+struct BrushSkinMaps {
+  ge::assets::Image colour, normal, surface;
+};
+bool enhanced_brush_skin(const BrushSkin& skin, const EnhancedTexture& read, BrushSkinMaps* out);
 // THE ITEM IN ITS OWN LIGHT (the classic look's brush items: a health box, an ammo crate): the
 // same, each face's texels darkened by the item map's own light on that face (its lightmap's mean,
 // a face with none at full light), so the box looks as the originals drew it whatever the floor

@@ -433,9 +433,12 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
   // where its shots leave it.
   if (const Q3WornArm* ours = worn_arm(fig.weapon);
       ours != nullptr && ours->gripped && ours->has_held) {
-    const Vec3f tip = at_eye + view.forward * kOwnMuzzle[0] + view.right * kOwnMuzzle[1] +
-                      view.up * kOwnMuzzle[2] + gun_shift_;
+    const Vec3f under = at_eye + view.forward * kOwnMuzzle[0] + view.right * kOwnMuzzle[1] +
+                        view.up * kOwnMuzzle[2] + gun_shift_;
+    const Vec3f tip = f.fx->hand_tip_drawn ? f.fx->hand_tip : under;
     effects_.muzzle(fig.client, {tip.x, tip.y, tip.z});
+    tip_now_ = tip;
+    tip_drawn_now_ = true;
     return;
   }
   // Another game's weapon in the slot: its own view model at the eye, as its own game draws it.

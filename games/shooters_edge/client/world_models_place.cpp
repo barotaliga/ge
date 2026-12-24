@@ -25,6 +25,7 @@
 #include "brush/light_probe.hpp"
 #include "brush/read.hpp"
 #include "core/output.hpp"
+#include "core/quat.hpp"
 #include "morph/read.hpp"
 #include "render/sprite_shapes.hpp"
 #include "shooters_edge/app/effects.hpp"
@@ -522,6 +523,15 @@ bool detail::world_models::body_pose(const WorldModels& m, const Placed& placed,
     frames_of(k, q2_cycled(placed, time_s), at, a, b, pose.f);
   else
     frames_of(k, placed, at, a, b, pose.f);
+  if (!k.held_at.empty()) {  // one still model, moved with its holder's frames
+    pose.held = true;
+    pose.in_hand.frame_a = a;
+    pose.in_hand.frame_b = b;
+    pose.in_hand.blend = pose.f;
+    hold_in_place(k.held_at, pose.in_hand);
+    a = b = 0;
+    pose.f = 0;
+  }
   const auto last = uint32_t(shape.positions.size() - 1);
   pose.a = shape.positions[std::min(a, last)].data();
   pose.b = pose.f > 0 ? shape.positions[std::min(b, last)].data() : pose.a;
@@ -536,6 +546,16 @@ void detail::world_models::pose_points(const WorldModels& m, const Placed& p, co
   if (pose.fallen == nullptr) {
     for (size_t i = 0; i < out.size(); ++i)
       put[i] = pose.f > 0 ? pa[i] + (pose.b[i] - pa[i]) * pose.f : pa[i];
+    if (!pose.held) return;
+    const gr::MorphPose& h = pose.in_hand;
+    const ge::core::Quat turn{h.rotation[0], h.rotation[1], h.rotation[2], h.rotation[3]};
+    for (size_t i = 0; i + 2 < out.size(); i += 3) {
+      const double s = h.scale;
+      const ge::core::Vec3 v = ge::core::rotate(turn, {put[i] * s, put[i + 1] * s, put[i + 2] * s});
+      put[i] = float(v.x + h.position[0]);
+      put[i + 1] = float(v.y + h.position[1]);
+      put[i + 2] = float(v.z + h.position[2]);
+    }
     return;
   }
   // A fallen body (v_ragdoll) is where its bones carry it, not where its animation stands: turned

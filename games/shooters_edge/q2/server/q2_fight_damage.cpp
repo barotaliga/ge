@@ -428,7 +428,7 @@ void explode(Q2Server& s, Q2Missile& m, sh::Vec3f at, int ignore, int ignore_ent
     effect(s, m.kind == SqShot::bfg ? "te_bfg_bigexplosion" : "te_explosion", at);
   blast(s, at, m.owner, m.radius_damage, m.radius, ignore, m.weapon, m.kind == SqShot::bfg,
         ignore_entity, m.from);
-  if (m.kind != SqShot::bfg) return;
+  if (m.kind != SqShot::bfg || (s.worn_ours && m.owner >= 0)) return;  // ours only bursts
   const float strength = float(m.burst > 0 ? m.burst : m.damage);
   const sh::Vec3f from = m.owner >= 0 ? unpack(s.players[m.owner].move.origin) : at;
   for (size_t e = 0; e < s.entities.size(); e++) {  // the monsters it and its owner both see

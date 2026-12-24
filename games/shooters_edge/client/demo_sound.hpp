@@ -114,6 +114,9 @@ class DemoSounds {
   // the played game's), so a name both games ship is read as that game's copy, not the played
   // game's over it (`items/damage.wav`, `player/gasp1.wav`); 0 when it is the played game.
   void hear_as(std::string_view game, size_t theirs = 0);
+  // Our own weapons' sounds (classic/own_sounds.hpp) in place of the game's while `*on`: the rules
+  // play with our own things (`cr_items se`); null: never. Followed as it changes.
+  void own_from(const bool* on) { own_things_ = on; }
   // Quake II's sound switches (null: all on): `cl_footsteps` 0 starts no footstep
   // (`player/step*`), 1 a step by the surface under it (shooters_edge/q2/defs/q2_footsteps.hpp: the
   // level's
@@ -212,11 +215,13 @@ class DemoSounds {
   std::string last_step_;
   uint32_t steps_heard_ = 0;
   const ge::audio::Pcm* step_sound(const DemoState& s, const DemoSound& d);
-  bool listed_enhanced_ = false;  // the switch as the list was read
-  std::filesystem::path cache_;   // the packs' cache folder ("" none)
-  bool cache_known_ = false;      // looked for (or given)
-  std::string heard_;             // the game every sound is heard as ("" each its own)
-  size_t theirs_ = 0;             // the heard game's own sources, first on the path (hear_as)
+  bool listed_enhanced_ = false;      // the switch as the list was read
+  const bool* own_things_ = nullptr;  // own_from's
+  bool listed_own_ = false;           // the same as the list was read
+  std::filesystem::path cache_;       // the packs' cache folder ("" none)
+  bool cache_known_ = false;          // looked for (or given)
+  std::string heard_;                 // the game every sound is heard as ("" each its own)
+  size_t theirs_ = 0;                 // the heard game's own sources, first on the path (hear_as)
 };
 
 // SOUNDS STOPPED BUT NOT YET SILENT: a stopped voice fades for a while on the render thread,

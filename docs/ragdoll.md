@@ -60,11 +60,18 @@ friction is dry, and a part also rolls with a little of it (flesh is not round).
 is slow takes half the small steps. A piece still for 0.35 s sleeps and costs nothing until something
 wakes it. A limb that nothing holds up is waited for until it is down.
 
-**Nobody dies squatting.** Folded legs under a trunk are a stable stool to a solver and to no dead
-man. A body that sits on its own legs, slow and upright, has no grip under its feet, so they slide
-out, and is tipped to one side, a little more the longer it takes (`topples` in `corpse_step.cpp`).
-Nor does one arch on his head and his heels: until his trunk is down what he landed on slides
-(`kArched`).
+**Nobody dies squatting or kneeling.** Folded legs under a trunk are a stable stool to a solver and to
+no dead man. A body that sits or kneels on its own legs, slow and upright, holds nothing in its joints
+and has no grip under its feet, so they slide out, and is tipped over them the narrow way, harder the
+longer it takes (`topples` in `corpse_step.cpp`). A beast that stands on folded legs is tipped for a
+second at most, since it may well lie on them. Only what bears the trunk's own piece counts, his seat
+before his feet: a man lying on stairs, or one with a leg torn off and lying a floor below, does not
+squat.
+
+**Nor does one arch** on his head and his heels: for 0.6 s after he lands, what he landed on slides
+(`kArched`) until his trunk is down. After that he lies on whatever bears him and grips it as a body
+on its back does, so a beast that never puts its trunk down does not slip on for ever, nor does one
+who lands at speed.
 
 ## How it dies
 

@@ -540,6 +540,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     g.now.frame_b = frame_b;
     g.now.blend = blend;
     g.now.scale = p.scale;
+    if (!k.held_at.empty()) hold_in_place(k.held_at, g.now);
     const auto last = m.last_pose.find(p.entity);
     // A fallen body: its own mesh in the pool, in the skin of the figure it was.
     const FallenMesh* fallen =

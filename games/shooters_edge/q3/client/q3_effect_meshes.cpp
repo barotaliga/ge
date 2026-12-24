@@ -244,7 +244,7 @@ void Q3EffectMeshes::puff(Draw& d, const Kept& kept) {
   const float left = std::clamp(1.0f - age, 0.0f, 1.0f);
   const Q3PictureLook look = kept.haste    ? Q3PictureLook{kept.full * (2.0f - left), byte_of(left)}
                              : kept.still  ? Q3PictureLook{kept.full, byte_of(left * kSmokeSolid)}
-                             : kept.muzzle ? q3_muzzle_smoke_look(age)
+                             : kept.muzzle ? q3_muzzle_smoke_look(age, modern_)
                                            : q3_puff_look(age, kept.full);
   const Vec3f at =
       kept.muzzle ? q3_muzzle_smoke_at(kept.shown.at, now_ms_ - kept.born_ms) : kept.shown.at;
