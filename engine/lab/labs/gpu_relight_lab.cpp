@@ -15,6 +15,7 @@
 // ge:keywords lab gpu relight living-light light-field shadow figure blast bounce lamps solve-time
 // ge:skill render labs
 // ge:test tests/render_relight_test.cpp
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstring>
