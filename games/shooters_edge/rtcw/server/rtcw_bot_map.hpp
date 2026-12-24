@@ -53,11 +53,13 @@ std::vector<std::string> rtcw_bot_map_markers(std::string_view scripts, std::str
 
 using RtcwReadFile = std::function<bool(const std::string& path, std::string& bytes)>;
 // The bot map of map `name`, the game's files (the map and its two scripts) through `read`, bot
-// maps kept under the folder `keep` (empty: none), as `ge::gen3::botmap_for` tells of it.
+// maps kept under the folder `keep` (empty: none), as `ge::gen3::botmap_for` tells of it. Another
+// game's map (`foreign`, rtcw_foreign_map.hpp) is built as it stands: its doors and movers the bot
+// map's maker knows.
 ge::gen3::BotMapFrom rtcw_bot_map_for(std::string_view name, const RtcwReadFile& read,
                                       const std::string& keep, ge::gen3::Aas& out,
                                       std::vector<std::string>& said, std::string& error,
-                                      ge::gen3::BotMapWatch* watch = nullptr);
+                                      ge::gen3::BotMapWatch* watch = nullptr, bool foreign = false);
 // The bot map of a map that is in no file.
 bool rtcw_bot_map_build(ge::brush::Map map, ge::gen3::Aas& out, std::string& error);
 

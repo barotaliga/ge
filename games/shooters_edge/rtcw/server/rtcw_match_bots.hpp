@@ -71,7 +71,8 @@ enum class RtcwBotDeed : uint8_t {
   kOpen,     // a lever, when a way is shut
   kMan,      // a mounted gun
   kLeave,    // out of the reach of dynamite about to blow
-  kGuard
+  kGuard,
+  kRoam  // on a map with nothing to fight over: to what lies there, and where the enemy sets out
 };
 std::string_view rtcw_bot_deed_name(RtcwBotDeed deed);
 
@@ -159,6 +160,10 @@ struct RtcwBot {
   float aside = 0;  // -1 left, 1 right
   RtcwBotGap gap;   // it squeezes through until then
   int32_t squeezes_until = 0;
+  // On another game's map: where it last gave up, how often there, and that it sees no way out.
+  sh::Vec3f trapped_at;
+  int32_t trapped = 0;
+  bool despairs = false;
   // What it did, for whoever watches.
   int32_t reached = 0, gave_up = 0;
   int32_t tossed = 0, called = 0, manned = 0, pulled = 0;
@@ -230,6 +235,10 @@ void rtcw_match_bots_think(RtcwGameRules& r, RtcwMatchBots& bots, std::vector<Rt
 // What the bot in `slot` goes for now, held from then on (rtcw_match_bot_goals.cpp).
 RtcwBotGoal rtcw_bot_wish(const RtcwGameRules& r, RtcwMatchBots& bots, int32_t slot,
                           ge::ai::Why* why = nullptr);
+
+// The ways a match's bot may use: a character's; on another game's map jump pads
+// too, and not through slime.
+int32_t rtcw_match_ways(const RtcwGameRules& r);
 
 // The time from `from` to a thing of the map (hundredths of a second) for a bot; -1: no way.
 int32_t rtcw_bot_way(const RtcwGameRules& r, RtcwMatchBots& bots, sh::Vec3f from, int32_t entity);

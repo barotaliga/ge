@@ -18,6 +18,8 @@
 
 #include "core/deflate.hpp"
 #include "core/inflate.hpp"
+#include "core/libm/libm.hpp"
+#include "core/prng.hpp"
 #include "shooters_edge/bots/talk.hpp"
 #include "shooters_edge/client/demo_caption.hpp"
 
@@ -445,14 +447,62 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error, const
   return true;
 }
 
-void rows_of_track(const sh::MoveWorld& world, const RowTrack& track, RowSet& out, float least) {
+namespace {
+
+constexpr double kRadians = 3.14159265358979323846 / 180.0;
+
+float drawn(ge::core::Rng& rng, float lo, float hi) {
+  return static_cast<float>(ge::core::range(rng, lo, hi));
+}
+
+// `self` knocked off the way he was on, and `action` the answer that brings him back to where
+// `back` has him `ahead` seconds on. False when the knock lands in a wall or a pit, or he is in
+// the air, where no key brings him back.
+bool knocked(const sh::MoveWorld& world, const RowSample& back, float ahead, ge::core::Rng& rng,
+             sb::NetSelf& self, sb::NetAction& action) {
+  constexpr float kStep = 24;  // a floor this much lower is one he fell off
+  const auto floor_at = [&](sh::Vec3f at) {
+    return sh::player_trace(world, at, at - sh::Vec3f{0, 0, kStep});
+  };
+  if (floor_at(self.origin).fraction >= 1) return false;
+  const float side = drawn(rng, -kKnockAside, kKnockAside);
+  const double round = ge::core::range(rng, 0, 180) * kRadians;
+  const sh::Vec3f aside{static_cast<float>(ge::core::libm::cos(round)),
+                        static_cast<float>(ge::core::libm::sin(round)), 0};
+  const sh::HullTrace over = sh::player_trace(world, self.origin, self.origin + aside * side);
+  if (over.startsolid) return false;
+  const sh::HullTrace down = floor_at(over.endpos);
+  if (down.fraction >= 1) return false;
+  self.origin = down.endpos;
+  self.yaw = turn(0, self.yaw + drawn(rng, -kKnockTurn, kKnockTurn));
+  // Half of them held up too: against a wall, or standing where the person ran.
+  if (ge::core::chance(rng, 0.5)) self.velocity = self.velocity * drawn(rng, 0, 1);
+  const sh::Vec3f way = back.origin - self.origin;
+  if (sh::length(sh::Vec3f{way.x, way.y, 0}) < 16) return false;  // he is there: nothing to teach
+  action.yaw_rate = turn(self.yaw, back.yaw) / ahead;
+  action.pitch_rate = turn(self.pitch, back.pitch) / ahead;
+  action.fire = -1;
+  // The keys as the view lies half way through the turn they are held over.
+  const float view = self.yaw + action.yaw_rate * 0.5f * static_cast<float>(sb::kNetTurnS);
+  const float lies = turn(view, static_cast<float>(ge::core::libm::atan2(way.y, way.x) / kRadians));
+  const float off = lies < 0 ? -lies : lies;
+  action.forward = off < 67.5f ? 1 : off > 112.5f ? -1 : 0;
+  action.side = off < 22.5f || off > 157.5f ? 0 : lies < 0 ? 1 : -1;
+  return true;
+}
+
+}  // namespace
+
+void rows_of_track(const sh::MoveWorld& world, const RowTrack& track, RowSet& out, float least,
+                   const RowKnock& knock) {
+  ge::core::Rng rng = ge::core::make_rng(knock.seed);
   const std::vector<RowSample>& v = track.samples;
   size_t begin = 0;
   while (begin < v.size()) {
     size_t end = begin;
     while (end < v.size() && v[end].segment == v[begin].segment) ++end;
     if (v[end - 1].t - v[begin].t >= kRowLeastS) {
-      size_t near = begin, far = begin, soon = begin;  // each only ever moves on
+      size_t near = begin, far = begin, soon = begin, back = begin;  // each only ever moves on
       for (size_t i = begin; i < end; ++i) {
         while (soon + 1 < end && v[soon].t < v[i].t + sb::kNetTurnS) ++soon;
         const sb::NetAction& held = v[i].action;
@@ -489,6 +539,22 @@ void rows_of_track(const sh::MoveWorld& world, const RowTrack& track, RowSet& ou
         }
         const sb::NetLabels l = sb::net_labels(action);
         for (int pick : l.pick) out.picks.push_back(static_cast<uint8_t>(pick));
+        if (knock.share <= 0 || !ge::core::chance(rng, knock.share)) continue;
+        while (back + 1 < end && v[back].t < v[i].t + kKnockAhead_s) ++back;
+        const float ahead = static_cast<float>(v[back].t - v[i].t);
+        if (ahead < 0.5f * static_cast<float>(kKnockAhead_s)) continue;  // the segment ends
+        if (!knocked(world, v[back], ahead, rng, self, action)) continue;
+        const auto on_from = [&](size_t from, float far_off) {
+          while (from + 1 < end && sh::length(v[from].origin - self.origin) < far_off) ++from;
+          return v[from].origin;
+        };
+        self.goal_near = on_from(i, sb::kNetGoalNear);
+        self.goal_far = on_from(i, sb::kNetGoalFar);
+        out.views.resize(out.views.size() + static_cast<size_t>(sb::kNetInputs));
+        sb::net_view(world, self,
+                     std::span<float>(out.views).last(static_cast<size_t>(sb::kNetInputs)));
+        for (int pick : sb::net_labels(action).pick)
+          out.picks.push_back(static_cast<uint8_t>(pick));
       }
     }
     begin = end;
