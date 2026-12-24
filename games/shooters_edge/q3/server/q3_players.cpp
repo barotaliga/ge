@@ -91,29 +91,25 @@ int32_t select_initial_spawn_point(Q3Game& g, sh::Vec3f& origin, sh::Vec3f& angl
 // with nothing to show is "UnnamedPlayer".
 std::string clean_name(std::string_view in) {
   constexpr size_t kRoom = kQ3NameChars - 1;
-  constexpr int kSpacesInARow = 3;
-  std::string out;
-  int shown = 0, spaces = 0;
-  for (size_t i = 0; i < in.size() && in[i]; ++i) {
-    const char ch = in[i];
-    if (ch == '^') {
-      // A caret at the very end ends the name.
-      if (i + 1 >= in.size() || !in[i + 1]) break;
-      const char colour = in[++i];
-      if (((colour - '0') & 7) == 0) continue;
-      if (out.size() + 2 > kRoom) break;
-      out.append({ch, colour});
-      continue;
-    }
-    if (ch != ' ')
-      spaces = 0;
-    else if (out.empty() || ++spaces > kSpacesInARow)
-      continue;
-    if (out.size() + 1 > kRoom) break;
-    out += ch;
-    ++shown;
+  constexpr size_t kSpacesInARow = 3;
+  in = in.substr(0, in.find('\0'));
+  std::string kept;
+  bool shows = false;
+  size_t gap = 0;  // the spaces on end so far
+  // Piece by piece: a colour is two bytes, all else one; half a colour ends the name.
+  while (!in.empty() && in != "^") {
+    const std::string_view piece = in.substr(0, in.front() == '^' ? 2 : 1);
+    in.remove_prefix(piece.size());
+    const bool colour = piece.size() == 2, space = piece == " ";
+    if (space) gap = kept.empty() ? 0 : gap + 1;
+    if (!space && !colour) gap = 0;
+    const bool black = colour && (piece.back() & 7) == ('0' & 7);
+    if (black || (space && (kept.empty() || gap > kSpacesInARow))) continue;
+    if (kept.size() + piece.size() > kRoom) break;
+    kept += piece;
+    shows = shows || !colour;
   }
-  return shown ? out : "UnnamedPlayer";
+  return shows ? kept : "UnnamedPlayer";
 }
 
 constexpr int32_t kFullHealth = 100;
