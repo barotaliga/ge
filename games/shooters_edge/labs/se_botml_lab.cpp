@@ -35,6 +35,7 @@
 #if SE_BUILT_Q1
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -127,7 +128,7 @@ std::string did_next(const std::vector<cl::RowSample>& v, size_t at, size_t last
 // Whose hands: the net's picks drawn by its odds (`net_draw`, a fixed seed), its best alone, or a
 // plain walker's (ahead, the view turned straight at the near goal, a jump where he gets nowhere):
 // what the way itself allows a body with no lift, door or blast to help it.
-enum class Hands { drawn, best, walker };
+enum class Hands : uint8_t { drawn, best, walker };
 
 constexpr float kWalkerTurn = 600;  // his hand's fastest turn, degrees/s
 
