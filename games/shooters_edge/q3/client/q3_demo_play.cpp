@@ -67,6 +67,9 @@ void take_back(Play& p, Q3Scene& scene, const std::array<bool, gc::kQ3MaxEntitie
   }
 }
 
+// A speaker's loop beside a moving thing's (90 to 127), as DemoEntity::loop_volume's byte.
+constexpr int kSpeakerLoop = 181;
+
 void read_snapshot(Demo& d, Play& p) {
   DemoState& s = d.state;
   const net::Q3ServerStream& stream = p.reader.stream;
@@ -286,6 +289,10 @@ void read_snapshot(Demo& d, Play& p) {
         x.present = true;
         break;
       case gc::kQ3KindSpeaker:  // nothing drawn; one that sounds by itself is heard
+        // One that goes round (a torch, a machine) is present for its loop alone, a little under a
+        // moving thing's: 90 to its 127.
+        x.present = x.loop != 0;
+        x.loop_volume = kSpeakerLoop;
         if (!p.hosted) speak(s, p, e, at, snap.server_time);
         break;
       default:  // a beam, a portal, a trigger: nothing the shared state draws
@@ -327,11 +334,11 @@ void read_snapshot(Demo& d, Play& p) {
     if (const int hum = hum_index(flying                 ? q3_flight_hum()
                                   : worn_slot(me.weapon) ? std::string_view()
                                                          : q3_weapon_hum(me.weapon, firing));
-        hum != 0) {
+        hum != 0 || me.loop_sound != 0) {
       DemoEntity& own = s.entities[size_t(me.client)];
       own = DemoEntity{};
       own.origin = {me.origin[0], me.origin[1], me.origin[2]};
-      own.loop = hum;
+      own.loop = hum != 0 ? hum : me.loop_sound;  // else what the server says: lava's hiss
       own.present = true;
     }
   }
