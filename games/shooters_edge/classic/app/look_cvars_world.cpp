@@ -345,8 +345,9 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
       "map.",
       [&picture](gc::Console& k, const gc::Args& a) {
         if (a.size() < 2) {
-          k.print(picture.fog_serial == 0 ? "The fog is the map's own."
-                                          : "The fog was last set to " + picture.fog + ".");
+          k.print(picture.fog_serial == picture.fog_level
+                      ? "The fog is the map's own."
+                      : "The fog was last set to " + picture.fog + ".");
           return;
         }
         ge::brush::MapFog f;

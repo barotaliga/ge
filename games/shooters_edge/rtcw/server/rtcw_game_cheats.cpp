@@ -23,6 +23,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_pickup.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
@@ -61,12 +62,22 @@ void give_held(gc::RtcwPlayerState& ps) {
   }
 }
 
+// The same out of another game, as it lies in this one's place: whether `row` stands for one.
+bool give_worn(RtcwGameRules& r, int32_t slot, int32_t row) {
+  const gc::RtcwWorn* worn = gc::rtcw_worn(r.set.wear, r.set.release);
+  if (gc::rtcw_worn_item(worn, row) == nullptr) return false;
+  gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  if (gc::rtcw_worn_take({.worn = worn, .row = row, .now = r.game.level_time}, ps, r.dice))
+    gc::rtcw_add_event(ps, kRtcwSpEventPickup, row);
+  return true;
+}
+
 // An item by its name on the screen, taken as if it lay underfoot.
 void give_item(RtcwGameRules& r, int32_t slot, const std::vector<std::string_view>& words) {
   std::string name;
   for (size_t i = 1; i < words.size(); ++i) name += (i > 1 ? " " : "") + std::string(words[i]);
   const int32_t row = gc::rtcw_sp_find_item_by_pickup(name);
-  if (row == 0) return;
+  if (row == 0 || give_worn(r, slot, row)) return;
   gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   const gc::RtcwOffer offer{
       .item = &gc::rtcw_sp_items()[size_t(row)], .skill = r.game.skill, .now = r.game.level_time};
@@ -98,6 +109,7 @@ void give_match_item(RtcwGameRules& r, int32_t slot, const std::vector<std::stri
     return same_word(item.pickup_name, name);
   });
   if (row == rows.end() || row->kind == gc::kRtcwItemTeam) return;
+  if (give_worn(r, slot, int32_t(row - rows.begin()))) return;
   gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   const gc::RtcwMpOffer offer{.item = &*row, .skill = r.game.skill, .now = r.game.level_time};
   if (!gc::rtcw_mp_wants(offer, ps)) return;

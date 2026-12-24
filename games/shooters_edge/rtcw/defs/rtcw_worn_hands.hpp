@@ -24,6 +24,10 @@ namespace ge::classic {
 int32_t rtcw_worn_rounds(const RtcwPlayerState& ps, int32_t weapon, RtcwRelease release);
 // `rounds` of them gone.
 void rtcw_worn_spend(RtcwPlayerState& ps, int32_t weapon, RtcwRelease release, int32_t rounds);
+// `rounds` more for it, while all there are of them stay within `most`: in the weapon where none
+// are carried beside it, else carried.
+void rtcw_worn_carry(RtcwPlayerState& ps, int32_t weapon, RtcwRelease release, int32_t rounds,
+                     int32_t most);
 
 // `arm` in free hands: fired when the button is down.
 void rtcw_worn_trigger(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove& m,

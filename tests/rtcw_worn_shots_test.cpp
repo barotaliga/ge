@@ -13,6 +13,10 @@
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#if SE_BUILT_Q2
+#include "shooters_edge/q2/defs/q2_arms.hpp"
+#endif
+#include "shooters_edge/rtcw/defs/rtcw_built.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
@@ -75,9 +79,9 @@ struct Yard {
 
   gc::RtcwPlayerState& ps(int slot) { return rules->game.clients[size_t(slot)]; }
   int32_t& health(int slot) { return ps(slot).stats[gc::kRtcwStatHealth]; }
-  void stand(int slot, float x) {
+  void stand(int slot, float x, float y = 0) {
     gc::RtcwPlayerState& p = ps(slot);
-    p.origin[0] = x, p.origin[1] = 0, p.origin[2] = 24;
+    p.origin[0] = x, p.origin[1] = y, p.origin[2] = 24;
     p.view_angles[0] = p.view_angles[1] = p.view_angles[2] = 0;
     p.ground_entity = gc::kRtcwEntityWorld;
     sv::rtcw_show_player(*rules, slot, true);
@@ -178,6 +182,19 @@ TEST(a_rail_goes_through_everyone_on_its_way) {
   y.fire(gc::kRtcwMpWeaponMauser);
   CHECK_MSG(y.health(2) == 200, std::to_string(y.health(2)));
   CHECK_MSG(y.health(1) == 200, std::to_string(y.health(1)));
+}
+
+TEST(quake_twos_ball_burns_all_it_passes_and_sweeps_as_it_bursts) {
+  Yard y("q2");
+  y.stand(2, 200, 120);  // beside its way
+  y.health(2) = 900;
+  y.fire(gc::kRtcwMpWeaponTesla);
+  y.run(10);
+  const int32_t passing = 900 - y.health(2);
+  CHECK(passing > 0 && passing % gc::kQ2BfgLaserDm == 0);
+  CHECK(y.health(0) == 100);
+  y.run(40);  // it has met the wall
+  CHECK(900 - y.health(2) > passing + 50);
 }
 #endif
 

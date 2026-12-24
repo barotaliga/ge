@@ -20,6 +20,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_pickup.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_choice.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_camera.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_hints.hpp"
 #include "shooters_edge/rtcw/server/rtcw_tester_feet.hpp"
@@ -203,6 +204,7 @@ bool heals(const RtcwGameRules& r, int32_t entity) {
 int32_t worth_having(const Eyes& eyes, const RtcwTester& t, const gc::RtcwPlayerState& ps,
                      sh::Vec3f& at) {
   const int32_t health = ps.stats[gc::kRtcwStatHealth];
+  const bool worn = gc::rtcw_worn(eyes.r.set.wear, eyes.r.set.release) != nullptr;
   const bool spent = rtcw_tester_spent(ps);
   float least = std::numeric_limits<float>::max();
   int32_t best = -1;
@@ -213,7 +215,8 @@ int32_t worth_having(const Eyes& eyes, const RtcwTester& t, const gc::RtcwPlayer
     const bool mends = row.kind == gc::kRtcwItemHealth && health < kHurt &&
                        lies.s.density != gc::kRtcwItemSpent;  // no emptied plate
     const bool rounds = (row.kind == gc::kRtcwItemWeapon || row.kind == gc::kRtcwItemAmmo) &&
-                        rtcw_tester_short_of(ps, row.tag);
+                        (worn ? rtcw_tester_worn_short(eyes.r, eyes.slot, i.item)
+                              : rtcw_tester_short_of(ps, row.tag));
     const bool guards = row.kind == gc::kRtcwItemArmor && ps.stats[gc::kRtcwStatArmor] < 60;
     const bool wants =
         mends || rounds || guards || (row.kind == gc::kRtcwItemWeapon && !has(ps, row.tag));
@@ -501,20 +504,33 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   // One far off, or that his fire does nothing to, does not hold him up.
   // Through a scope he takes his time, and sees further; on his way it is of no use to him.
   const int32_t stands = foe.slot < 0 ? rtcw_tester_expects(r, slot) : foe.stands;
+  // Another game's weapons are chosen by their own numbers, and none of them has a scope.
+  const gc::RtcwWorn* worn = gc::rtcw_worn(r.set.wear, r.set.release);
+  constexpr float kNobodyNear = 400;
+  const int32_t worn_gun = worn == nullptr
+                               ? 0
+                               : gc::rtcw_worn_best(*worn, gc::RtcwRelease::kSingle, ps,
+                                                    foe.slot < 0 ? kNobodyNear : foe.away);
+  const gc::RtcwWornArm* arm = gc::rtcw_worn_arm(worn, worn_gun);
   const int32_t far_gun = rtcw_tester_gun(ps, foe.away, manner, stands, true, foe.brawls);
-  const bool scopes = rtcw_tester_scoped(far_gun);
+  const bool scopes = arm == nullptr && rtcw_tester_scoped(far_gun);
+  const bool nearer = foe.slot >= 0 && arm != nullptr && gc::rtcw_worn_nearer(*arm, foe.away);
   const int32_t holds_for = scopes ? kScopeMs : foe.brawls ? kHoldMs * kBrawlTimes : kHoldMs;
   const bool haste = manner == RtcwTesterManner::kInHaste;
   const bool goes_on =
-      !waits && (haste || (!scopes && foe.away > kTooFar) || now - t.hurt_him_at > holds_for ||
-                 now - t.vain_since > holds_for * 2);  // now this one, now that one, all in vain
+      !waits &&
+      (haste || nearer || (!scopes && foe.away > kTooFar) || now - t.hurt_him_at > holds_for ||
+       now - t.vain_since > holds_for * 2);  // now this one, now that one, all in vain
   // The gun in his hands stays there while he reloads, and while one he fought may show again.
-  const bool keeps = rtcw_tester_reloads(ps) || now - t.quiet_since < kKeepsMs;
+  const bool reloads = arm == nullptr && rtcw_tester_reloads(ps);
+  const bool keeps = reloads || now - t.quiet_since < kKeepsMs;
   const bool settles = !(goes_on && scopes);
-  const int32_t gun = foe.slot < 0 && keeps
-                          ? ps.weapon
+  const int32_t gun = foe.slot < 0 && keeps ? ps.weapon
+                      : arm != nullptr
+                          ? worn_gun
                           : rtcw_tester_gun(ps, foe.away, manner, foe.stands, settles, foe.brawls);
-  const bool knife = gun == gc::kRtcwWeaponKnife;
+  const bool knife =
+      arm != nullptr ? arm->shot == gc::RtcwWornShot::kCut : gun == gc::kRtcwWeaponKnife;
   cmd.weapon = uint8_t(gun);
   // From elsewhere the way to it may be short.
   std::erase_if(t.given_up, [&](const RtcwTesterGivenUp& g) {
@@ -531,9 +547,9 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   const bool hurt = ps.stats[gc::kRtcwStatHealth] < kBadlyHurt;
   if (hides) {
     to = rtcw_aim_about(t.hide_at, kRightOn);
-    if (rtcw_tester_reloads(ps) && (foe.slot < 0 || rtcw_tester_empty(ps)))
+    if (reloads && (foe.slot < 0 || rtcw_tester_empty(ps)))
       cmd.weapon_buttons |= gc::kRtcwWeaponReload;
-    if (foe.slot < 0 && !rtcw_tester_reloads(ps) && now - t.hit_at > kPeekMs) t.hide_until = now;
+    if (foe.slot < 0 && !reloads && now - t.hit_at > kPeekMs) t.hide_until = now;
   } else if (t.enemy >= 0 && knife && !haste)
     to = rtcw_aim_about(r.game.ents[size_t(t.enemy)].r.origin, 18);
   const bool busy = t.enemy >= 0 || hides || hangs || step.goal == Goal::kDrop;
@@ -720,7 +736,10 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   }
   // One he lets be does not keep his eyes and hands from a rung or from what bars his way.
   const bool fights = t.enemy >= 0 && !(goes_on && (climbs || t.barred >= 0));
-  if (fights) want = ge::gen3::to_angles(foe.aim - eyes.eye) - rtcw_tester_sway(r, ps);
+  const gc::RtcwWornArm* in_hand = rtcw_tester_worn(r, ps.weapon);
+  if (fights)
+    want = in_hand != nullptr ? rtcw_tester_worn_view(r, slot, foe, *in_hand)
+                              : ge::gen3::to_angles(foe.aim - eyes.eye) - rtcw_tester_sway(r, ps);
   const sh::Vec3f to_charge = t.charge_at - eyes.eye;
   const bool aims = t.charge >= 0 && foe.slot < 0 && t.barred < 0 && !breaks && !hangs &&
                     sh::length(to_charge) > kClearOfCharge - kRtcwThere &&
@@ -737,10 +756,11 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   if (fights) {
     // The big gun he keeps turning for a tough one near by, or it takes its time anew.
     fires = rtcw_tester_shoots(r, slot, foe, t.view) ||
-            (ps.weapon == gc::kRtcwWeaponVenom && foe.stands >= kTurnsFor && foe.away < kTurnsNear);
+            (in_hand == nullptr && ps.weapon == gc::kRtcwWeaponVenom && foe.stands >= kTurnsFor &&
+             foe.away < kTurnsNear);
     if (hides || runs || knife || goes_on || tops_out) {
       // On his way.
-    } else if (foe.away > kStandoff || rtcw_tester_scoped(gun)) {
+    } else if (foe.away > kStandoff || (arm == nullptr && rtcw_tester_scoped(gun))) {
       dir = {};
       // Where he lies in wait he may see over something.
       if (!waits && rtcw_tester_low_enough(r, slot, foe)) cmd.up_move = -kFull;
@@ -807,8 +827,8 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   if (now - t.seen_at < kKeepsMs && t.barred < 0 && rtcw_tester_spins(r, slot, t.fought))
     fires = true;
   // The big gun takes a while to turn: it does when he comes up to where a tough one waits.
-  if (climbs && foe.slot < 0 && stands >= kTurnsFor && ps.weapon == gc::kRtcwWeaponVenom &&
-      ps.origin[2] > next.at.z - kTurnsUp)
+  if (climbs && foe.slot < 0 && in_hand == nullptr && stands >= kTurnsFor &&
+      ps.weapon == gc::kRtcwWeaponVenom && ps.origin[2] > next.at.z - kTurnsUp)
     fires = true;
   if (const RtcwDoorPart* part = rtcw_door_of(r.door_parts, t.opened);
       t.opened >= 0 && part != nullptr && t.barred != t.opened && t.enemy < 0) {
@@ -826,7 +846,7 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   }
   t.pressed = (cmd.buttons & gc::kRtcwButtonActivate) != 0;
   // In a quiet moment the clip is filled.
-  if (foe.slot < 0 && !fires && rtcw_tester_reloads(ps) && rtcw_tester_low(ps))
+  if (foe.slot < 0 && !fires && reloads && rtcw_tester_low(ps))
     cmd.weapon_buttons |= gc::kRtcwWeaponReload;
   if (fires) {
     cmd.buttons |= gc::kRtcwButtonAttack;

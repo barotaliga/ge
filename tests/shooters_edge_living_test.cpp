@@ -290,3 +290,20 @@ TEST(a_family_is_lit_as_suits_it) {
   const LivingLook asked = living_look(Family::v38, picture);
   CHECK(asked.learn == later.learn && asked.mood == 0 && asked.bright == 1.5 && asked.dark == 0);
 }
+
+// Until its light is worked out a fog is no brighter than what stands round the eye, and never more
+// than the colour its map gave it: a red fog in a dark hall is dark from the first frame.
+TEST(a_fog_waiting_for_its_light_takes_the_light_round_the_eye) {
+  const double tint[3] = {0.3, 0.2, 0.1};
+  const double dark[3] = {0.1, 0.1, 0.1}, bright[3] = {50, 50, 50}, none[3] = {0, -1, 0};
+  double c[3] = {0.97, 0.27, 0.05};
+  waiting_fog(dark, tint, c);
+  CHECK(std::abs(c[0] - 0.03) < 1e-12);
+  CHECK(std::abs(c[1] - 0.02) < 1e-12);
+  CHECK(std::abs(c[2] - 0.01) < 1e-12);
+  double full[3] = {0.97, 0.27, 0.05};
+  waiting_fog(bright, tint, full);
+  CHECK(full[0] == 0.97 && full[1] == 0.27 && full[2] == 0.05);
+  waiting_fog(none, tint, full);
+  CHECK(full[0] == 0 && full[1] == 0 && full[2] == 0);
+}

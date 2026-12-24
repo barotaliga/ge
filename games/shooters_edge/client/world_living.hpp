@@ -64,6 +64,9 @@ LivingLook living_look(ge::brush::Family family, const ge::classic::look::Pictur
 // The share of the light in the air each colour of a fog gives back there (render::FlatFog::tint),
 // leaning to the hue of the `colour` its map gave it: a green mist stays green under white lamps.
 void fog_tint(const LivingLook& look, const double colour[3], double tint[3]);
+// The `colour` of a fog whose light is not worked out yet: what it would give back of the `light`
+// round the eye (whites), never more than the colour its map gave it.
+void waiting_fog(const double light[3], const double tint[3], double colour[3]);
 // Whether `map` is lit so where the world is drawn in `look` (the picture's may have changed under
 // it): only in the modern look and never under r_raytrace (rays keep the light they were made
 // for); there as r_living says, and where the player never set

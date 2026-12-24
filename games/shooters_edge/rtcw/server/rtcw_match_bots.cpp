@@ -18,6 +18,8 @@
 #include "gen3/bot_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_choice.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_hands.hpp"
 #include "shooters_edge/rtcw/server/rtcw_bot_map.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hands.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
@@ -66,6 +68,24 @@ int32_t best_gun(const gc::RtcwPlayerState& ps) {
   return gc::kRtcwMpWeaponKnife;
 }
 
+// The same with another game's weapons worn, for a body `away` units off.
+constexpr float kNobodyNear = 500;
+int32_t gun_for(const RtcwGameRules& r, const gc::RtcwPlayerState& ps, float away = kNobodyNear) {
+  const gc::RtcwWorn* worn = gc::rtcw_worn(r.set.wear, r.set.release);
+  const int32_t gun =
+      worn == nullptr ? 0 : gc::rtcw_worn_best(*worn, gc::RtcwRelease::kMulti, ps, away);
+  return gun != 0 ? gun : best_gun(ps);
+}
+
+// Whether it has few shots left for it.
+bool runs_short(const RtcwGameRules& r, const gc::RtcwPlayerState& ps) {
+  constexpr int32_t kShort = 60, kFewShots = 15;
+  const int32_t gun = gun_for(r, ps);
+  const int32_t rounds = gc::rtcw_worn_rounds(ps, gun, gc::RtcwRelease::kMulti);
+  const gc::RtcwWornArm* arm = gc::rtcw_worn_arm(gc::rtcw_worn(r.set.wear, r.set.release), gun);
+  return arm != nullptr ? rounds < kFewShots * arm->cost : rounds < kShort;
+}
+
 // The nearest enemy it sees, and the one it already fights before any other.
 void look_about(Turn& t) {
   constexpr float kFar = 2600, kClose = 220, kHalfView = 0.34f;  // the cosine of 70 degrees
@@ -98,7 +118,7 @@ bool fight(Turn& t) {
   constexpr float kChest = 12, kKnife = 56;
   constexpr int32_t kWandersMs = 350;
   const RtcwEnt& foe = t.r.game.ents[size_t(t.bot.enemy)];
-  t.weapon = best_gun(t.ps);
+  t.weapon = gun_for(t.r, t.ps, sh::length(foe.r.origin - t.eye));
   t.looks_at = foe.r.origin + sh::Vec3f{0, 0, kChest};
   if (t.now >= t.bot.errs_ms) {
     const float off = skill_of(t.bot).off;
@@ -111,7 +131,13 @@ bool fight(Turn& t) {
   }
   const float away = sh::length(*t.looks_at - t.eye);
   const bool in_sight = t.bot.enemy_seen == t.now;
-  const bool in_reach = t.weapon != gc::kRtcwMpWeaponKnife || away < kKnife;
+  bool in_reach = t.weapon != gc::kRtcwMpWeaponKnife || away < kKnife;
+  const gc::RtcwWorn* worn = gc::rtcw_worn(t.r.set.wear, t.r.set.release);
+  if (const gc::RtcwWornArm* arm = gc::rtcw_worn_arm(worn, t.weapon); arm != nullptr) {
+    in_reach = gc::rtcw_worn_reaches(*arm, away);
+    const gc::RtcwPlayerState& his = t.r.game.clients[size_t(t.bot.enemy)];
+    t.looks_at = gc::rtcw_worn_aim(*arm, t.eye, *t.looks_at, rtcw_vec(his.velocity));
+  }
   t.fires = in_sight && in_reach && t.now - t.bot.enemy_since >= skill_of(t.bot).react_ms;
   return true;
 }
@@ -212,7 +238,7 @@ bool use_tools(Turn& t) {
 // A pack for a teammate at hand who needs it, when nothing else is on.
 void hand_out(Turn& t) {
   constexpr float kNear = 160;
-  constexpr int32_t kHurt = 60, kShort = 60;
+  constexpr int32_t kHurt = 60;
   const int32_t play_as = t.r.match.players[size_t(t.slot)].play_as;
   const bool medic = play_as == gc::kRtcwMpMedic;
   if (!medic && play_as != gc::kRtcwMpLieutenant) return;
@@ -220,9 +246,7 @@ void hand_out(Turn& t) {
   for (int32_t n = 0; n < int32_t(t.r.seats.size()); ++n) {
     if (n == t.slot || t.r.seats[size_t(n)].team != t.team || !rtcw_bot_stands(t.r, n)) continue;
     const gc::RtcwPlayerState& mate = t.r.game.clients[size_t(n)];
-    const gc::RtcwMpWeaponRow& row = gc::rtcw_mp_weapon(best_gun(mate));
-    const bool needs = medic ? mate.stats[gc::kRtcwStatHealth] < kHurt
-                             : mate.ammo[row.ammo_of] + mate.ammo_clip[row.clip_of] < kShort;
+    const bool needs = medic ? mate.stats[gc::kRtcwStatHealth] < kHurt : runs_short(t.r, mate);
     const sh::Vec3f at = t.r.game.ents[size_t(n)].r.origin;
     if (needs && work_at(t, medic ? gc::kRtcwMpWeaponMedkit : gc::kRtcwMpWeaponAmmo, at, kNear))
       return;
@@ -423,7 +447,7 @@ gc::RtcwCommand command_of(Turn& t, sh::Vec3f ideal) {
   if (t.ducks) ge::gen3::bot_act(hands, ge::gen3::botact::kCrouch);
   if (t.fires) hands.actions |= ge::gen3::botact::kAttack;
   hands.view = b.view;
-  hands.weapon = t.weapon != 0 ? t.weapon : best_gun(t.ps);
+  hands.weapon = t.weapon != 0 ? t.weapon : gun_for(t.r, t.ps);
   RtcwHandsOf of;
   of.now = t.now;
   of.view = b.view;
@@ -475,8 +499,8 @@ gc::RtcwCommand think(Turn& t, ge::ai::Why* why) {
   if (!working && !rtcw_bot_throws(t) && !fight(t)) {
     hand_out(t);
     const gc::RtcwMpWeaponRow& row = gc::rtcw_mp_weapon(best_gun(t.ps));
-    t.reloads =
-        row.clip_most > 0 && t.ps.ammo_clip[row.clip_of] < kLowClip && t.ps.ammo[row.ammo_of] > 0;
+    t.reloads = gc::rtcw_worn(t.r.set.wear, t.r.set.release) == nullptr && row.clip_most > 0 &&
+                t.ps.ammo_clip[row.clip_of] < kLowClip && t.ps.ammo[row.ammo_of] > 0;
   }
   sh::Vec3f ideal = b.view;
   const bool stays = working || b.goal.deed == RtcwBotDeed::kNone || (there(t) && arrived(t));
