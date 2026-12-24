@@ -165,6 +165,9 @@ struct NavMover {
   std::vector<Vec3f> stops;
   std::vector<float> stop_wait_s;
   float speed = 100;
+  // Its box's top this far over the floor on it (a rail or a crate riding along, ware1's platform):
+  // `absmax` is that floor's height, here and in what the pilot sees of it now.
+  float rim = 0;
   float dmg = 0;          // what it does to whoever it is blocked by (a crusher's), per blow
   int32_t end_stop = -1;  // the stop it stays at for good once there (a corner's wait -1), or -1
   // An ELEVATOR: a moving platform with a stop at each floor that moves only when its rider
@@ -182,7 +185,6 @@ struct NavMover {
     bool beside = false;
   };
   std::vector<Call> calls;
-  float rim = 0;
 };
 
 // Whether the mover carries a player (a plat of either map family), not only blocks one.

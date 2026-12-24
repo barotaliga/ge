@@ -61,10 +61,11 @@ int64_t clear_covered_harm(const NavGraph& g, const std::vector<NavMover>& mover
 }
 
 int64_t shy_of_tips(NavGraph& g, const ge::shooter::MoveWorld& w) {
-  constexpr float kOff = 6;        // a walker is no surer of his feet than this, units
-  constexpr float kStair = 20;     // floor this far down is still the way's
-  constexpr float kPit = 400;      // how far down a pit is looked for
-  constexpr float kTipCost_s = 3;  // rather this much further round
+  constexpr float kOff = 6;         // a walker is no surer of his feet than this, units
+  constexpr float kStair = 20;      // floor this far down is still the way's
+  constexpr float kPit = 400;       // how far down a pit is looked for
+  constexpr float kTipCost_s = 3;   // rather this much further round
+  constexpr float kGapCost_s = 12;  // and this much sooner than a step with the pit under it
   const auto falls = [&](Vec3f o) {
     const ge::shooter::HullTrace d = ge::shooter::player_trace(w, o, {o.x, o.y, o.z - kPit});
     if (d.startsolid || d.fraction >= 1 || o.z - d.endpos.z <= kStair) return false;
@@ -74,6 +75,16 @@ int64_t shy_of_tips(NavGraph& g, const ge::shooter::MoveWorld& w) {
   const auto tip = [&](Vec3f o) {
     return falls(o + Vec3f{kOff, 0, 0}) || falls(o + Vec3f{-kOff, 0, 0}) ||
            falls(o + Vec3f{0, kOff, 0}) || falls(o + Vec3f{0, -kOff, 0});
+  };
+  // A corner cut over the pit itself, from one floor's edge to the next one's (city1's trapdoor,
+  // hung open: from the floor's edge slantwise to the lip, with the lava between).
+  const auto gap = [&](Vec3f a, Vec3f b) {
+    const float z = std::fmax(a.z, b.z);
+    for (const float s : {0.25f, 0.5f, 0.75f}) {
+      const Vec3f at = a + (b - a) * s;
+      if (falls({at.x, at.y, z})) return true;
+    }
+    return false;
   };
   std::vector<uint8_t> on_tip(g.nodes.size(), 0);
   for (size_t n = 0; n < g.nodes.size(); n++)
@@ -86,7 +97,7 @@ int64_t shy_of_tips(NavGraph& g, const ge::shooter::MoveWorld& w) {
       const Vec3f a = g.nodes[n].origin, b = g.nodes[static_cast<size_t>(l.to)].origin;
       const bool level = std::fabs(a.z - b.z) < 1;
       if (on_tip[static_cast<size_t>(l.to)] == 0 && !(level && tip((a + b) * 0.5f))) continue;
-      l.time_s += kTipCost_s;
+      l.time_s += gap(a, b) ? kGapCost_s : kTipCost_s;
       shy++;
     }
   return shy;

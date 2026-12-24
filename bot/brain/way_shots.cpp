@@ -54,9 +54,17 @@ bool sees(const ge::shooterbots::BotView& s, sh::Vec3f o, const ButtonSpot& bs) 
 
 // How long node after node takes to door `ents` by the graph's links (blast jumps and rides
 // aside), from the door back, s; none further than `most`.
-std::vector<float> times_to(const NavGraph& g, const std::vector<int>& ents, float most) {
+std::vector<float> times_to(const MapNav& nav, const std::vector<int>& ents, float most) {
+  const NavGraph& g = nav.graph;
   const auto of_door = [&](int32_t e) {
     return e >= 0 && std::find(ents.begin(), ents.end(), e) != ents.end();
+  };
+  // A ramp swung up into a way is gone onto at its foot: the places on it at rest swing with it
+  // (train's red key, the button shot from the ramp's own lower end).
+  const auto swung = [&](int32_t e) {
+    for (const MapNav::Hatch& h : nav.hatches)
+      if (h.span && h.door == e) return true;
+    return false;
   };
   std::vector<std::vector<std::pair<int32_t, float>>> into(g.nodes.size());
   std::vector<float> time(g.nodes.size(), 1e9f);
@@ -64,14 +72,16 @@ std::vector<float> times_to(const NavGraph& g, const std::vector<int>& ents, flo
   std::priority_queue<Row, std::vector<Row>, std::greater<>> open;
   for (size_t n = 0; n < g.nodes.size(); n++) {
     const NavNode& a = g.nodes[n];
-    bool at = of_door(a.mover);
+    bool at = of_door(a.mover) && !swung(a.mover);
     for (int32_t j = 0; j < a.links; j++) {
       const NavLink& l = g.links[static_cast<size_t>(a.first_link) + static_cast<size_t>(j)];
       if (l.kind == NavKind::rocket || l.kind == NavKind::grenade || l.kind == NavKind::ride)
         continue;
-      at = at || of_door(l.mover);
+      at = at || (of_door(l.mover) && !swung(l.mover));
       into[static_cast<size_t>(l.to)].push_back({static_cast<int32_t>(n), l.time_s});
     }
+    for (const MapNav::Hatch& h : nav.hatches)  // the foot of a ramp it swings up
+      at = at || (h.span && h.from == static_cast<int32_t>(n) && of_door(h.door));
     if (!at) continue;
     time[n] = 0;
     open.push({0.f, static_cast<int32_t>(n)});
@@ -91,12 +101,14 @@ std::vector<float> times_to(const NavGraph& g, const std::vector<int>& ents, flo
 }
 
 // Whether a player at `o` stands on level floor (a buttress's steep face over e3m3's lava holds
-// nodes too, and he slid off it as he aimed).
-bool level_footing(const ge::shooterbots::BotView& s, sh::Vec3f o) {
+// nodes too, and he slid off it as he aimed), and not on one of the `doors` the button moves
+// (train's ramp: it threw him off).
+bool level_footing(const ge::shooterbots::BotView& s, sh::Vec3f o, const std::vector<int>& doors) {
   constexpr float kLevelZ = 0.9f;  // the floor's normal, up
   const sh::HullTrace tr = sh::trace_move(s.sv, o, sh::kPlayerMins, sh::kPlayerMaxs,
                                           {o.x, o.y, o.z - 20}, sh::kTraceNoMonsters, -1);
-  return tr.fraction < 1 && !tr.startsolid && tr.plane.normal.z >= kLevelZ;
+  return tr.fraction < 1 && !tr.startsolid && tr.plane.normal.z >= kLevelZ &&
+         std::find(doors.begin(), doors.end(), tr.ent) == doors.end();
 }
 
 }  // namespace
@@ -106,13 +118,13 @@ void way_shot_in_time(Fighter& f, const MapNav& nav, const ge::shooterbots::BotV
   for (ButtonSpot& bs : f.button_spots) {
     if (!bs.shoot || bs.within || bs.open_s <= 0 || bs.doors.empty()) continue;
     const float most = bs.open_s;
-    const std::vector<float> time = times_to(g, bs.doors, most);
+    const std::vector<float> time = times_to(nav, bs.doors, most);
     std::vector<std::pair<double, int32_t>> places;
     for (size_t n = 0; n < g.nodes.size(); n++) {
       const sh::Vec3f o = g.nodes[n].origin;
       if (time[n] > most || g.nodes[n].mover >= 0 || (n < g.harm.size() && g.harm[n] != 0) ||
           !nav.main.reached(static_cast<int32_t>(n)) || dist(o, bs.at) >= kShotFrom ||
-          !sees(s, o, bs) || !level_footing(s, o))
+          !sees(s, o, bs) || !level_footing(s, o, bs.doors))
         continue;
       places.push_back({nav.main.cost(static_cast<int32_t>(n)), static_cast<int32_t>(n)});
     }
@@ -129,6 +141,34 @@ void way_shot_in_time(Fighter& f, const MapNav& nav, const ge::shooterbots::BotV
     for (const auto& [cost, n] : places) bs.press_nodes.push_back(n);
     bs.node = bs.press_nodes.front();
     bs.in_time = true;
+  }
+}
+
+void way_shot_spans(Fighter& f, const MapNav& nav, const ge::shooterbots::BotView& s,
+                    const std::vector<EntityBlock>& blocks) {
+  for (const EntityBlock& b : blocks) {
+    const char* cn = block_value(b, "classname");
+    const char* model = block_value(b, "model");
+    const char* target = block_value(b, "target");
+    if (!cn || !model || !target || std::strcmp(cn, "func_button") != 0) continue;
+    const int e = way_parts::edict_of(s, model);
+    const auto spot = std::find_if(f.button_spots.begin(), f.button_spots.end(),
+                                   [&](const ButtonSpot& bs) { return bs.shoot && bs.ent == e; });
+    if (e < 0 || spot == f.button_spots.end()) continue;
+    const std::vector<std::string> fired = button_fires(blocks, target);
+    for (const EntityBlock& d : blocks) {
+      const char *dm = block_value(d, "model"), *dn = block_value(d, "targetname");
+      if (!dm || !dn || std::find(fired.begin(), fired.end(), dn) == fired.end()) continue;
+      const int ramp = way_parts::edict_of(s, dm);
+      if (std::none_of(nav.hatches.begin(), nav.hatches.end(),
+                       [&](const MapNav::Hatch& h) { return h.span && h.door == ramp; }))
+        continue;
+      if (std::find(spot->doors.begin(), spot->doors.end(), ramp) == spot->doors.end())
+        spot->doors.push_back(ramp);
+      const char* wait = block_value(d, "wait");  // it stands up that long
+      const float open = wait ? static_cast<float>(std::atof(wait)) : 3.f;
+      if (open > 0 && (spot->open_s <= 0 || open < spot->open_s)) spot->open_s = open;
+    }
   }
 }
 

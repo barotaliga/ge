@@ -5,15 +5,17 @@
 //
 // ge:summary Tests: the stop at a dry ledge, the aim off a beam's rim, a lift from under
 // ge:keywords test ledge ledgestop kept_ledge brink brink-hand mid_floor beam nav_add_lifted lifted
-// ge:keywords platform rises
+// ge:keywords platform rises ledge_ahead ledge_beside walkway side-step bank
 // ge:skill shooterbots testing
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "bot/brain/brink.hpp"
+#include "bot/brain/footwork.hpp"
 #include "bot/brain/look_ahead.hpp"
 #include "bot/brain/pilot.hpp"
+#include "bot/brain/pilot_movers.hpp"
 #include "bot/brain/pilot_rim.hpp"
 #include "bot/brain/pilot_step_parts.hpp"
 #include "check.hpp"
@@ -262,6 +264,49 @@ TEST(a_player_hung_on_a_ladder_under_his_way_goes_up_it) {
   CHECK(!sb::pilot_parts::hangs_on_ladder(s, {8, 0, 64}));  // afloat
 }
 
+// A ladder climbed, fallen from near its top and climbed again: the second climb is not held
+// against the height of the first (let go of two thirds up, climbing as fast as ever), and a way
+// planned halfway up starts from the ladder's foot.
+TEST(a_ladder_climbed_again_after_a_fall_is_a_new_climb) {
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {0, 0, 24};
+  g.nodes[1].origin = {40, 0, 424};
+  sb::NavLink l;
+  l.to = 1;
+  l.ladder = true;
+  l.kind = sb::NavKind::walk;
+  l.time_s = 3;
+  g.links = {l};
+  g.nodes[0].links = 1;
+  g.lo = {-64, -64, 0};
+  g.hi = {64, 64, 512};
+  sb::Pilot p;
+  sb::pilot_init(p, g, {}, sb::pilot_hands(sb::PilotHands::none), 77, 1);
+  sb::PilotSense s;
+  s.maxspeed = 300;
+  s.onground = true;
+  s.origin = g.nodes[0].origin;
+  p.goal = 1;
+  p.route = {0, 1};
+  p.mode = sb::PilotMode::walk;
+  const auto climb = [&](float to) {
+    for (int up = 0; 24 + 2 * up < static_cast<int>(to); up++) {
+      const auto z = static_cast<float>(24 + 2 * up);
+      s.origin = {16, 0, z};
+      s.velocity = {0, 0, 154};
+      s.onground = z < 25;
+      sb::pilot_step(p, s, 13);
+      if (p.route.empty()) return z;
+    }
+    return to;
+  };
+  CHECK(climb(350) == 350);
+  const float let_go = climb(400);
+  CHECK_MSG(let_go == 400, "let go of the ladder at " + std::to_string(let_go));
+  CHECK(p.climbing && sb::pilot_parts::plan_from(p, s) == 0);
+}
+
 TEST(a_run_across_a_beam_s_mouth_is_braked_before_its_edge) {
   const Beam beam(16);
   sb::Pilot p;
@@ -293,4 +338,25 @@ TEST(a_run_across_a_beam_s_mouth_is_braked_before_its_edge) {
   st.origin = {-400, 128, 24};
   CHECK(sb::foresee_walk(beam.world, st, {-300, 128, 24}, {-300, 128, 24}, keys, seen, flown) ==
         sb::WalkWay::pursue);
+}
+
+// A bank 30 over a strip of floor 128 wide, and a shaft 300 deep past the strip.
+TEST(a_run_off_a_low_bank_sees_the_shaft_past_where_he_lands) {
+  auto b = std::make_unique<Bench>();
+  b->start({box({-512, -256, -64}, {0, 256, 30}), box({0, -256, -64}, {128, 256, 0}),
+            box({128, -256, -400}, {1024, 256, -336})});
+  const sh::Vec3f on{-40, 0, 54.1f};
+  // From a stand the strip under the bank holds him; at a run he comes down by its far side.
+  CHECK(!sb::ledge_ahead(b->sv, on, 0, 60, -1, 0, 0));
+  CHECK(sb::ledge_ahead(b->sv, on, 0, 60, -1, 0, 320));
+  // Back over the bank there is only floor.
+  CHECK(!sb::ledge_ahead(b->sv, on, 180, 60, -1, 0, 320));
+}
+
+TEST(a_walkway_has_a_ledge_beside_it_and_a_floor_has_none) {
+  auto b = std::make_unique<Bench>();
+  b->start({box({-512, -256, -64}, {0, 256, 0}), box({0, -32, -16}, {512, 32, 0}),
+            box({0, -256, -400}, {512, 256, -336})});
+  CHECK(sb::ledge_beside(b->sv, {256, 0, 24.1f}, -1));
+  CHECK(!sb::ledge_beside(b->sv, {-256, 0, 24.1f}, -1));
 }

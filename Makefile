@@ -5,7 +5,7 @@ PRESET ?= debug
 SOURCES := $(shell git ls-files --cached --others --exclude-standard '*.cpp' '*.hpp' 2>/dev/null)
 
 .PHONY: help setup run build build-lean test fmt fmt-check lint clang-syntax agents-check dead-code odr-check test-coverage clean-room lift similarity gpl-audit gpl-trace gpl-tree index find lessons labs lab sim play labs-smoke \
-	bot-video bot-why \
+	bot-video bot-why bot-judge \
 	labs-digests libm-check se-games-check release-check manual mapsdk-check shaders-check precheck ge clean
 
 # make help (and a bare make): every target, one line each. A new target adds its line here.
@@ -42,6 +42,7 @@ Labs, bots and debugging
   make labs-smoke | labs-digests        every lab at its smoke flags against tests/digests/ | rewrite the digests
   make sim SEEDS=<n>          the bot down a seed (Fall Line)
   make bot-video | bot-why    a bot match video | why a bot did something (bots skill)
+  make bot-judge JUDGE=+trial a change to a bot before and after, and head to head, by map
 
 Finding things and docs
   make find Q="words"         files, skills, lessons and the porting map matching any word
@@ -416,6 +417,14 @@ bot-video:
 # default): make bot-why ARGS="--bot=red2 --at=4:12 [--video=<name>]" (tools/bot-why.sh).
 bot-why:
 	tools/bot-why.sh $(ARGS)
+
+# A change to a bot judged (a feature, or `trial` for one not yet named), one table of before and
+# after and one of the head to head: make bot-judge JUDGE=+trial MAPS=dm6,dm2 SIZE=2 SEEDS=1-12
+# ARGS="--basedir=<a folder holding id1>" (without --basedir: on the free halls).
+bot-judge:
+	@$(MAKE) --no-print-directory build PRESET=release >&2
+	build/release/labs se-team --judge=$(or $(JUDGE),+trial) --seeds=$(or $(SEEDS),1-6) \
+	  --size=$(or $(SIZE),2) --skills=expert --minutes=$(or $(MINUTES),5) $(if $(MAPS),--map=$(MAPS)) $(ARGS)
 
 # The play protocol on stdio (Fall Line's `play` executable, engine/play/main.hpp): the build's
 # output goes to stderr, so stdout is the protocol alone. ARGS="--seed=38 --rivals=3", or a

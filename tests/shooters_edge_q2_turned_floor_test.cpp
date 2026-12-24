@@ -7,6 +7,8 @@
 // ge:summary Test: a wall that turns down across a pit is a floor in the bots' nav
 // ge:keywords test turned_floors turned_floor_nodes ramp drawbridge func_door_rotating map-nav q2
 // ge:skill bots shooterbots testing
+#include <algorithm>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
@@ -42,9 +44,15 @@ br::Entity entity(std::vector<std::pair<std::string, std::string>> pairs) {
 // edge a wall 368 high and `width` wide (model 1) hinged at its foot, that turns 90 degrees down to
 // the east. With `ramp` it is a ramp instead that rests from the pit's floor up to the east floor's
 // edge, its hinge, and swings up 33 degrees for `wait` seconds (-1: for good).
-std::shared_ptr<const br::Map> pit(float width, bool ramp, const char* wait) {
+// With `trap` it is the floor over the pit, a leaf hinged along the south wall that falls when the
+// trigger on it (model 3) is stepped in.
+// With `hung` it is a bridge across the pit on four posts, let down for a time by its name.
+enum class Door : uint8_t { wall, ramp, trap, hung };
+std::shared_ptr<const br::Map> pit(float width, Door door, const char* wait) {
+  const bool ramp = door == Door::ramp, trap = door == Door::trap;
+  const bool hung = door == Door::hung;
   br::BrushWorld w;
-  w.models.resize(3);
+  w.models.resize(trap ? 4 : 3);
   auto& m = w.models[0];
   m.push_back(box(-256, -128, -216, 0, 128, 0));       // the west floor
   m.push_back(box(384, -128, -216, 640, 128, 0));      // the east floor
@@ -63,18 +71,40 @@ std::shared_ptr<const br::Map> pit(float width, bool ramp, const char* wait) {
     slab.sides.push_back(top);
     slab.sides.push_back(under);
     w.models[1].push_back(slab);
+  } else if (trap) {
+    w.models[1].push_back(box(-192, -8, -16, 192, 248, 8));
+    w.models[3].push_back(box(-32, -128, 0, 384, 128, 64));
+    w.entities.push_back(
+        entity({{"classname", "trigger_multiple"}, {"model", "*3"}, {"target", "down"}}));
+  } else if (hung) {
+    w.models[1].push_back(box(0, -width / 2, -16, 384, width / 2, 0));
+    for (const float x : {8.f, 368.f})
+      for (const float y : {-width / 2, width / 2 - 8})
+        w.models[1].push_back(box(x, y, 0, x + 8, y + 8, 200));
   } else {
     w.models[1].push_back(box(-8, -width / 2, 0, 8, width / 2, 368));
   }
   w.entities.push_back(entity({{"classname", "info_player_start"}, {"origin", "-128 0 24"}}));
   w.entities.push_back(entity({{"classname", "info_player_deathmatch"}, {"origin", "-128 0 24"}}));
-  w.entities.push_back(entity({{"classname", "func_door_rotating"},
-                               {"model", "*1"},
-                               {"origin", ramp ? "384 0 0" : "8 0 -8"},
-                               {"spawnflags", "128"},
-                               {"distance", ramp ? "33" : "90"},
-                               {"wait", wait},
-                               {"targetname", "down"}}));
+  if (hung)
+    w.entities.push_back(entity({{"classname", "func_door"},
+                                 {"model", "*1"},
+                                 {"angle", "-2"},
+                                 {"lip", "100"},
+                                 {"wait", "4"},
+                                 {"targetname", "down"}}));
+  else
+    w.entities.push_back(entity({{"classname", "func_door_rotating"},
+                                 {"model", "*1"},
+                                 {"origin", ramp   ? "384 0 0"
+                                            : trap ? "192 -120 -8"
+                                                   : "8 0 -8"},
+                                 {"spawnflags", trap ? "64" : "128"},
+                                 {"distance", ramp   ? "33"
+                                              : trap ? "-90"
+                                                     : "90"},
+                                 {"wait", wait},
+                                 {"targetname", "down"}}));
   // A fan turning under the ceiling, its model drawn round its axis.
   w.models[2].push_back(box(-48, -48, 4, 48, 48, 20));
   w.entities.push_back(entity({{"classname", "func_rotating"},
@@ -94,10 +124,11 @@ struct Built {
   sv::RulesRunner r = sv::q2_runner(sv::make_q2_server({}));
   sv::MapSpec spec;
   std::unique_ptr<sb::MapNav> nav = std::make_unique<sb::MapNav>();
-  explicit Built(float width, bool ramp = false, const char* wait = "-1") {
+  explicit Built(float width, Door door = Door::wall, const char* wait = "-1") {
     r.console("deathmatch 1");
     spec.name = "pit";
-    spec.brushes = pit(width, ramp, wait);
+    spec.brushes = pit(width, door, wait);
+    nav->hatch_drops = true;  // as in a campaign
     std::string error;
     CHECK_MSG(r.start(spec, error), error);
     CHECK_MSG(sb::build_map_nav(*r, spec, bt::quake_maps(), "info_player_deathmatch", *nav, error),
@@ -136,7 +167,7 @@ TEST(a_beam_too_narrow_to_walk_on_is_no_floor) {
 
 // train's ramp by the pools: the nav held it swung up, so the hall below it had no way out.
 TEST(a_ramp_that_swings_up_when_used_is_walked_up_where_it_rests) {
-  const Built b(96, true, "6");
+  const Built b(96, Door::ramp, "6");
   CHECK_MSG(b.ramp() == nullptr && b.nav->rest_ramps.size() == 1,
             "a ramp lying in the way is shut until something turns it");
   const int32_t low = sb::nav_nearest(b.nav->graph, {60, 0, -176});
@@ -149,10 +180,52 @@ TEST(a_ramp_that_swings_up_when_used_is_walked_up_where_it_rests) {
   CHECK_MSG(east >= 0 && b.nav->main.reached(east), "the floor at its top is not reached");
 }
 
+// train's again: the red key's room is walked to over it for the seconds a shot button holds it up.
+TEST(a_ramp_swung_up_is_a_way_over_just_then) {
+  const Built b(96, Door::ramp, "6");
+  const auto& hatches = b.nav->hatches;
+  const auto span = std::find_if(hatches.begin(), hatches.end(),
+                                 [](const sb::MapNav::Hatch& h) { return h.span; });
+  CHECK_MSG(span != hatches.end(), "no way over the ramp swung up");
+  if (span == hatches.end()) return;
+  CHECK(span->door == b.nav->rest_ramps.front() && span->rest.x == 33);
+  const auto& g = b.nav->graph;
+  CHECK(g.nodes[static_cast<size_t>(span->from)].origin.x > 350);
+  CHECK(g.nodes[static_cast<size_t>(span->to)].origin.x < 0);
+  CHECK(g.links[static_cast<size_t>(span->link)].to == span->to);
+}
+
+// bunk1's over the lava: read as a gate, with the button that drops it for the one that opens it.
+TEST(a_bridge_hung_on_posts_is_a_floor_where_it_rests) {
+  const Built b(192, Door::hung);
+  const auto& bridges = b.nav->bridges;
+  const auto hung =
+      std::find_if(bridges.begin(), bridges.end(), [](const sb::NavBridge& br) { return br.hung; });
+  CHECK_MSG(hung != bridges.end() && hung->floor && !hung->nodes.empty(), "no floor on the bridge");
+  const int32_t east = sb::nav_nearest(b.nav->graph, {520, 0, 24});
+  CHECK_MSG(east >= 0 && b.nav->main.reached(east), "the floor past the bridge is not reached");
+}
+
+// city1's floor over the lava: both leaves fall as he steps on, and the way on is along the edge
+// the open leaf leaves by the wall.
+TEST(a_floor_that_falls_from_under_him_is_crossed_along_its_hinge) {
+  const Built b(256, Door::trap);
+  CHECK_MSG(b.nav->trap_lips.size() == 1, "the trapdoor is taken for a door that shuts the way");
+  const int32_t east = sb::nav_nearest(b.nav->graph, {520, 0, 24});
+  CHECK_MSG(east >= 0 && b.nav->main.reached(east), "the floor past the trapdoor is not reached");
+  int over = 0;
+  for (const sb::NavNode& n : b.nav->graph.nodes) {
+    if (n.origin.x < 32 || n.origin.x > 352 || n.origin.z < 16) continue;
+    over++;
+    CHECK_MSG(n.origin.y < -90, "a node over the open pit at y " + std::to_string(n.origin.y));
+  }
+  CHECK(over > 0);
+}
+
 // power2's ramp to the data disc, swung down for good as its guard dies: held as it rested, he took
 // the disc and knew no way back up.
 TEST(a_ramp_that_swings_for_good_is_walked_where_it_ends) {
-  const Built b(96, true, "-1");
+  const Built b(96, Door::ramp, "-1");
   CHECK_MSG(b.ramp() != nullptr && b.nav->rest_ramps.empty(),
             "a ramp turned for good is kept where it rested before");
 }

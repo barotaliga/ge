@@ -309,6 +309,31 @@ TEST(a_member_stuck_far_from_everyone_asks_for_a_new_start_now_and_then) {
   for (t = 0; t <= 100; t++) CHECK(!sb::party_stranded(dead, f, nav, s, 2, t, opt));
 }
 
+TEST(a_member_left_behind_at_the_nearest_place_he_can_reach_asks_for_a_new_start) {
+  // bunk1's two helpers, at their goal in the pit under a lift the leader had ridden up.
+  std::unique_ptr<Rules> r = rules_with(2, 4);
+  sh::Edict& e = r->sv.edicts[2];
+  e.free = false;
+  e.health = 100;
+  e.origin = {-440, 298, -168};
+  sb::MapNav nav;
+  nav.graph.nodes.resize(1);
+  nav.graph.nodes[0].origin = {-448, 296, -168};
+  sb::Fighter f;
+  f.objective = 0;
+  f.bot.pilot.pilot.mode = sb::PilotMode::arrived;
+  f.bot.pilot.pilot.route = {0};
+  sb::PartyOptions opt;
+  opt.humans = {{-1700, 1452, 24}};
+  const sb::BotView s(*r);
+  const int left = static_cast<int>(sb::kPartyLeft_s);
+  sb::PartyStrand st, near;
+  for (int t = 0; t < left; t++) CHECK(!sb::party_stranded(st, f, nav, s, 2, t, opt));
+  CHECK(sb::party_stranded(st, f, nav, s, 2, left, opt));
+  opt.humans = {{-440, 900, 24}};  // within the leash: he waits there
+  for (int t = 0; t <= 2 * left; t++) CHECK(!sb::party_stranded(near, f, nav, s, 2, t, opt));
+}
+
 TEST(a_leader_whose_way_ran_out_where_he_stands_asks_for_a_new_start) {
   std::unique_ptr<Rules> r = rules_with(2, 4);
   sh::Edict& e = r->sv.edicts[1];
@@ -320,10 +345,12 @@ TEST(a_leader_whose_way_ran_out_where_he_stands_asks_for_a_new_start) {
   sb::PartyStrand st, busy, moving;
   for (int t = 0; t < stood; t++) CHECK(!sb::party_leader_stranded(st, 20, s, 1, t));
   CHECK(sb::party_leader_stranded(st, 20, s, 1, stood) && st.kills == 1);
-  // His way still has something to reach (it last ran out before he came here), or he moves on:
-  // never.
+  // His way still has something to reach (it last ran out before he came here): only once he has
+  // stood there longer than any map makes him wait. Moving on: never.
+  const int rooted = static_cast<int>(sb::kLeaderRooted_s);
   for (int t = 100; t <= 300; t++) {
-    CHECK(!sb::party_leader_stranded(busy, 20, s, 1, t));
+    if (t <= 100 + rooted)
+      CHECK(sb::party_leader_stranded(busy, 20, s, 1, t) == (t == 100 + rooted));
     e.origin.x = static_cast<float>(t) * 8;
     CHECK(!sb::party_leader_stranded(moving, 1e9, s, 1, t));
     e.origin.x = -3;
@@ -530,4 +557,36 @@ TEST(a_member_waiting_in_the_field_of_a_door_he_holds_open_steps_out_of_it) {
     r->sv.time = t;
     CHECK(!sb::party_clear_door(on_its_way, f, 2, nav, s, cmd));
   }
+}
+
+TEST(a_member_stuck_against_a_rides_side_asks_for_a_new_start_however_near_the_people_are) {
+  // mine4's track: an ore cart with a leader in it stands still for the partner beside it.
+  std::unique_ptr<Rules> r = rules_with(2, 4);
+  sh::Edict& e = r->sv.edicts[2];
+  e.free = false;
+  e.health = 100;
+  sh::Edict& cart = r->sv.edicts[3];
+  cart.free = false;
+  cart.absmin = {17, -40, -24};
+  cart.absmax = {97, 40, 40};
+  const sh::BrushModel box;
+  sb::MapNav nav;
+  nav.graph.nodes.resize(2);
+  nav.graph.nodes[1].origin = {200, 0, 0};
+  nav.graph.movers.resize(1);
+  nav.graph.movers[0].ent = 3;
+  nav.graph.movers[0].model = &box;
+  sb::Fighter f;
+  f.objective = 1;
+  sb::PartyOptions opt;
+  opt.humans = {{57, 0, 0}};
+  const sb::BotView s(*r);
+  const int stranded = static_cast<int>(sb::kPartyStranded_s);
+  sb::PartyStrand st, clear, aboard;
+  for (int t = 0; t < stranded; t++) CHECK(!sb::party_stranded(st, f, nav, s, 2, t, opt));
+  CHECK(sb::party_stranded(st, f, nav, s, 2, stranded, opt));
+  e.origin = {-40, 0, 0};  // off its way: he waits by them
+  for (int t = 0; t <= 2 * stranded; t++) CHECK(!sb::party_stranded(clear, f, nav, s, 2, t, opt));
+  e.origin = {57, 0, 64};  // stood on it
+  for (int t = 0; t <= 2 * stranded; t++) CHECK(!sb::party_stranded(aboard, f, nav, s, 2, t, opt));
 }

@@ -652,10 +652,14 @@ struct Pilot {
     int32_t ent = -1;
     float z = 0;
     double moved_at = -1e9;
+    bool up = false;  // that move was upward
   };
   // (Room for every ridden mover of a big map: with 8, bunk1's ninth and later were never seen
   // moving, so its sinking floor was walked under on its way down.)
   MoverSeen movers_seen[48];
+  // The jump ahead lands on a platform that would be away from its stop by then
+  // (pilot_movers.hpp `jump_out_of_step`): its run is not begun yet.
+  bool jump_held = false;
   // (`under_plat`) A ridden mover on its way within reach of him at the last command
   // (pilot_movers.hpp `over_him`): his own keys step clear, and no one else's run him under it.
   bool crushing = false;
@@ -810,6 +814,9 @@ struct PilotBot {
   Pilot pilot;
   std::vector<int32_t> goals;
   size_t next_goal = 0;
+  int32_t no_way_to = -1;  // the one goal the last search found no way to, and how long ago, ms
+  int32_t no_way_ms = 0;
+  Vec3f no_way_at;  // where he stood for that search
   // Chained on past the goal planned next (`pilot_chain`) through the point `then_at`; -1: none.
   int32_t then = -1;
   Vec3f then_at;

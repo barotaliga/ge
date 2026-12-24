@@ -19,6 +19,8 @@ namespace ge::shooterbots {
 
 namespace {
 
+constexpr int32_t kNoWayRest_ms = 250;  // a goal with no way to it is looked for again after this
+constexpr float kNoWayStir = 8;      // unless he has moved further than this from where he looked
 constexpr float kOthersReach = 400;  // the players within this of the feet go in the walk's flight
 
 MoveCmd pilot_next(void* ctx, const Server& sv, int slot, int msec) {
@@ -86,7 +88,19 @@ MoveCmd pilot_next(void* ctx, const Server& sv, int slot, int msec) {
     b.retarget = -1;
     b.then = -1;
   }
-  if ((p.mode == PilotMode::idle || p.mode == PilotMode::arrived) && !b.goals.empty()) {
+  // Stood on the same spot, the one goal no way led to is looked for again after kNoWayRest_ms, not
+  // at every command: the search that finds none reads all he can reach (two partners behind their
+  // leader's shut door took ten times the rest of the match's time). In the air, on a lift or
+  // walking he looks at once: the next command's floor may have a way.
+  const Vec3f stir = s.origin - b.no_way_at;
+  const bool resting = p.mode == PilotMode::idle && b.goals.size() == 1 &&
+                       b.goals.front() == b.no_way_to && b.no_way_ms < kNoWayRest_ms &&
+                       s.onground && dot(stir, stir) < kNoWayStir * kNoWayStir;
+  b.no_way_ms += msec;
+  if ((p.mode == PilotMode::idle || p.mode == PilotMode::arrived) && !b.goals.empty() && !resting) {
+    b.no_way_to = b.goals.front();
+    b.no_way_ms = 0;
+    b.no_way_at = s.origin;
     if (p.mode == PilotMode::arrived) b.arrivals++;
     for (int32_t& d : p.barred) d = -1;
     p.cut = p.failed;
@@ -96,6 +110,7 @@ MoveCmd pilot_next(void* ctx, const Server& sv, int slot, int msec) {
       const int32_t goal = b.goals[b.next_goal];
       b.next_goal = (b.next_goal + 1) % b.goals.size();
       if (pilot_go(p, goal, s)) {
+        b.no_way_to = -1;
         if (b.then >= 0 && pilot_chain(p, b.then, b.then_at)) {
           b.goals.assign(1, b.then);
           b.next_goal = 0;

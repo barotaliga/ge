@@ -200,6 +200,8 @@ struct MapNav {
   // The turning doors that rest as a ramp and swing up only while used (their entities; train's
   // out of the hall by the pools): floors of the nav's world, never a door on his way.
   std::vector<int32_t> rest_ramps;
+  // The trapdoors held as they hang open, for the lip they leave (`turned_floors`).
+  std::vector<int32_t> trap_lips;
   // The map's scripted routes to key items (the book's), each proven or refused.
   struct ScriptMade {
     std::string name;
@@ -231,6 +233,8 @@ struct MapNav {
     ge::shooter::Vec3f rest;  // where it rests (shut)
     bool trap = false;        // a trap door: a trigger on its top opens it under the walker
     ge::shooterbots::NavKind kind = ge::shooterbots::NavKind::drop;  // or a swim up from below
+    // A walk over a ramp swung up (map_nav_parts.hpp `swung_spans`): `rest` its angles then.
+    bool span = false;
   };
   std::vector<Hatch> hatches;
   int64_t teleport_links = 0, closed_links = 0, harm_links = 0;
@@ -380,12 +384,13 @@ bool raised_step(const EntityBlock& b, ge::shooter::Vec3f mins, ge::shooter::Vec
 // in `move`; a bridge from then on, as one that slides out.
 bool lowered_span(const EntityBlock& b, ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs,
                   const MoveWorld& world, ge::shooter::Vec3f& move);
-// Whether the last solid of `world`, a door drawn from `mins` to `maxs`, is a HUNG BRIDGE: walked
-// over from one end to the other at rest, with a drop beside its middle on both sides (bunk1's on
-// its four cables, let down into the pit for four seconds by the button at either end). A floor to
-// the nav then, its nodes shut while it is down, and no lift out of the pit: he stood before it
-// for good, with no way over.
-bool hung_bridge(ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs, const MoveWorld& world);
+// A HUNG BRIDGE: a named door drawn at rest as a deck across a gap, dropped away for a time by a
+// button (angle -2), its chains or posts making its box too tall for a plate (bunk1's over the
+// lava, let down into it for four seconds by the button at either end). `deck` is the door alone,
+// `world` the map without it: a player stands on it all along its longer way, in steps he walks,
+// and hardly anywhere under it. A floor to the nav, shut only while it is away.
+bool hung_bridge(const EntityBlock& b, ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs,
+                 const ge::shooter::Solid& deck, const MoveWorld& world);
 // Which of `doors` (`mins`/`maxs` their boxes at rest, one each) are a FOLDED STAIR: two or more of
 // one name at different heights, each a step high or less, slid level for good out of one recess
 // (a wait of -1), a lower one further, with room to stand on its front edge there (boss1's six out
@@ -455,6 +460,8 @@ inline ge::shooterbots::NavSettings campaign_nav_settings() {
 inline ge::shooterbots::NavSettings q2_campaign_nav_settings() {
   ge::shooterbots::NavSettings set;
   set.pockets = true;  // its slots keep their nodes: boss2's escape pods are the way out
+  // fact1's lift rises free in its hall, a jump short of the ledge that leads to the ladder up.
+  set.lift_leaps = true;
   return set;
 }
 // Quake II's move as the nav and the pilot read it: its top speed (300) and friction (6) (its

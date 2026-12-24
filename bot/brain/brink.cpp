@@ -41,6 +41,8 @@ constexpr float kStepUp = 18;         // a stair's step the move climbs, units
 constexpr float kTaken = 0.15f;       // a wish with less of it left than this was taken whole
 constexpr float kSlide = 24;          // a step looked down a slope too steep to stand on, units
 constexpr int kSlides = 8;            // and this many of them at most
+constexpr float kToward = 0.7f;       // a wish within 45 degrees of the way (the cos)
+constexpr float kCareful = 120;       // the pace of a step to a corner on the rim, units/s
 constexpr float kClimb = 40;          // a run that rises faster than this is up a ramp, units/s
 constexpr float kCrack = 16;          // a way's pit narrower than this along it is walked across
 
@@ -223,6 +225,24 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
       const float pace = std::fmin(asked, hand.thin_run);
       wx = ux * pace;
       wy = uy * pace;
+    }
+  }
+  // THE CORNER his way turns at, nearer than a step: the ways beside and past it took the wish, yet
+  // the floor is dry all the way to it.
+  if (hand.step_to != nullptr && out.ways > 0 && asked > 1 && speed < kRunMin &&
+      std::sqrt(wx * wx + wy * wy) < kTaken * asked) {
+    const float tx = hand.step_to->x - origin.x, ty = hand.step_to->y - origin.y;
+    const float far = std::sqrt(tx * tx + ty * ty);
+    constexpr float kEach = 4;
+    bool dry = far > 1 && far <= kLook && want_x * tx + want_y * ty > kToward * asked * far;
+    for (float d = kEach; dry && d < far + kEach; d += kEach) {
+      const float at = std::fmin(d, far) / far;
+      dry = !over_harm(sv, origin, {origin.x + tx * at, origin.y + ty * at, origin.z}, me, &g);
+    }
+    if (dry) {
+      const float pace = std::fmin(asked, kCareful);
+      wx = tx / far * pace;
+      wy = ty / far * pace;
     }
   }
   // A thin floor, the pit on most sides of him: gone along at an easy pace, as a person does on a

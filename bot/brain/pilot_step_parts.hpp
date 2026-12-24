@@ -38,7 +38,12 @@ inline constexpr float kLipSpeed = 200;   // `lipjump`: a hop at this speed or m
 inline constexpr float kUpdraft = 400;    // rising faster than this on a walk or a jump: an updraft
 inline constexpr float kUpdraftHeld = 6;  // and held within this of the link's start across, units
 inline constexpr float kPlatformBrake = 120;  // faster than this on a moving platform: keys let go
-inline constexpr float kAtFloor = 2;  // an elevator this near a floor's stop stands at it, units
+// A ladder is left for its top node once the feet are within this of the top node's height, units.
+inline constexpr float kLadderOver = 8;
+constexpr float kLadderAgain = 64;       // this far back from the best height: a climb begun anew
+inline constexpr float kAtFloor = 2;     // an elevator this near a floor's stop stands at it, units
+inline constexpr float kSwimPitch = 70;  // a swimmer's view pitched at most this far, degrees
+inline constexpr float kBrake = 0.25f;   // the least share of maxspeed walked into the goal
 
 // How much of a run toward `want` the view at `now` already faces: all of it within 60 degrees
 // (a hand does not ease off for the lag of its own view round a corner), none past 120, between
@@ -87,6 +92,10 @@ struct Want {
   bool jump = false, attack = false;
   bool duck = false;  // held down (a crawlway's scripted way)
 };
+
+// (pilot_ride.cpp) Carried on `l`'s mover toward its top node `B`: the keys that keep him on it,
+// into `w`; what for (null: he stands still).
+const char* ride_along(const Pilot& p, const PilotSense& s, const NavLink& l, Vec3f B, Want& w);
 
 // A leap off the ground at its start: a jump, or a rocket jump played the same way.
 inline bool leaps(NavKind k) { return k == NavKind::jump || k == NavKind::rocket; }
