@@ -7,6 +7,7 @@
 // ge:keywords test viewmodel held_depth_floor held_candela lamp_of pack_held_draw basis lens
 // ge:skill render testing
 #include <cmath>
+#include <cstring>
 
 #include "check.hpp"
 #include "render/lights.hpp"
@@ -141,4 +142,17 @@ TEST(a_draw_with_no_liquid_packs_none_and_one_with_it_its_level_over_the_eye) {
   // Everything else of the draw is the dry draw's.
   for (int k = 0; k < 12; ++k) CHECK(wet.now[k] == dry.now[k]);
   for (int k = 0; k < 4; ++k) CHECK(wet.lens[k] == dry.lens[k] && wet.right[k] == dry.right[k]);
+}
+
+TEST(a_cloak_changes_its_own_two_words_alone) {
+  const FrameView view;
+  HeldDraw d;
+  const GpuHeldDraw solid = pack_held_draw(d, view, 1600, 900, 0.25);
+  CHECK(solid.tone[2] == 0 && solid.tone[3] == 0);
+  d.cloak = 0.5f;
+  d.cloak_falter = 2;  // past whole: held to it
+  GpuHeldDraw g = pack_held_draw(d, view, 1600, 900, 0.25);
+  CHECK(g.tone[2] == 0.5f && g.tone[3] == 1);
+  g.tone[2] = g.tone[3] = 0;
+  CHECK(std::memcmp(&g, &solid, sizeof g) == 0);
 }
