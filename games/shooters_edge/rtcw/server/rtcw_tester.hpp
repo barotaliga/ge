@@ -95,17 +95,18 @@ class RtcwTester {
   int32_t scene_ends_ = 0;  // level ms
   int32_t watched_ = 0;     // since when he has watched a scene, and when he asks for its end anew
   int32_t cut_again_ = 0;
-  int32_t breathed_ = 0, hovers_ = 0;  // when he last had air; since when he holds still under water
-  int32_t hung_ = 0;                   // when he last had a floor under him, or a way to go
-  int32_t pushed_ = 0;                 // when he last got anywhere, or had no wish to
-  sh::Vec3f pushed_at_;                // where that was
-  int32_t met_ = 0;                    // when he last knew of one to fight
-  int32_t health_ = 0;                 // his health a moment ago
-  int32_t hosed_ = -1000;              // when a big gun last hit him
-  int32_t cools_ = 0;                  // until then the big gun, run hot, is put away
-  uint32_t loads_ = 0;                 // how often he has gone back to a save
-  int32_t saved_ = 0;                  // when he last saved, or went on from there
-  int32_t holds_since_ = -1;           // he waits before what hurts now and then
+  int32_t breathed_ = 0,
+          hovers_ = 0;        // when he last had air; since when he holds still under water
+  int32_t hung_ = 0;          // when he last had a floor under him, or a way to go
+  int32_t pushed_ = 0;        // when he last got anywhere, or had no wish to
+  sh::Vec3f pushed_at_;       // where that was
+  int32_t met_ = 0;           // when he last knew of one to fight
+  int32_t health_ = 0;        // his health a moment ago
+  int32_t hosed_ = -1000;     // when a big gun last hit him
+  int32_t cools_ = 0;         // until then the big gun, run hot, is put away
+  uint32_t loads_ = 0;        // how often he has gone back to a save
+  int32_t saved_ = 0;         // when he last saved, or went on from there
+  int32_t holds_since_ = -1;  // he waits before what hurts now and then
   struct Hurt {
     int32_t entity = 0, at = 0;  // last seen on, level ms
   };

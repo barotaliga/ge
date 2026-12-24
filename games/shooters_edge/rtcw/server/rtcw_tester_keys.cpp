@@ -102,7 +102,7 @@ bool RtcwTester::fires(const sb::SoloKeys& keys) const {
 // of the way of what flies at him.
 void RtcwTester::waits_or_shies(sh::Vec3f& dir, gc::RtcwCommand& cmd) {
   constexpr int32_t kStillsMs = 1200, kHoldsMs = 15'000;
-  constexpr float kSeesHurt = 130;
+  constexpr float kStep = 12, kStopsIn = 0.25f;  // seconds, at the speed he has
   const RtcwGameRules& r = *rules_;
   const gc::RtcwPlayerState& ps = r.game.clients[kMe];
   const int32_t now = r.game.level_time;
@@ -115,6 +115,7 @@ void RtcwTester::waits_or_shies(sh::Vec3f& dir, gc::RtcwCommand& cmd) {
     else
       known->at = now;
   }
+  const float stops = kStep + sh::length(vec(ps.velocity)) * kStopsIn;
   bool holds = false;
   for (const Hurt& h : hurts_) {
     if (now - h.at > kStillsMs || sh::length(dir) == 0) continue;
@@ -125,7 +126,7 @@ void RtcwTester::waits_or_shies(sh::Vec3f& dir, gc::RtcwCommand& cmd) {
     }
     sh::Vec3f way = dir;
     sh::normalize(way);
-    for (float on = 12; on <= kSeesHurt; on += 12) holds |= within(box, here + way * on);
+    for (float on = kStep; on <= stops; on += kStep) holds |= within(box, here + way * on);
   }
   if (!holds) holds_since_ = -1;
   if (holds && holds_since_ < 0) holds_since_ = now;
