@@ -348,8 +348,13 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         o.sky_colour[k] = ge::brush::srgb_encode(c.back[k] * (1 - c.cover) + c.cloud[k] * c.cover);
     }
   }
-  // Quake II's renderers drew the sky last, behind all the map's visibility let through.
-  o.sky_behind = f.has_map && f.scene.map.family == ge::brush::Family::v38;
+  // Quake II's renderers drew the sky last, behind all the map's visibility let through. So does
+  // the engine's sky with a far land in it: a chimney of the map's rises past the sky's faces
+  // whole.
+  const bool sky_last = f.has_map && f.scene.map.family == ge::brush::Family::v38;
+  const bool far_land = f.materials && f.sky_rows && !o.pack_sky && fx.distance_fog != nullptr &&
+                        fx.distance_fog->scene.on;
+  o.sky_behind = sky_last || far_land;
   // r_colored_lights: the light's colour, or every light grey (the lightmaps here, the moment's
   // lights below).
   const bool coloured = !f.has_map || look::lights_coloured(*f.picture, f.scene.map.family);
@@ -477,7 +482,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                     o.reflections > 0 || o.motion_read ? &f.history : nullptr,
                     smooth ? jitter : nullptr);
   o.unlit = fx.unlit && f.materials ? static_cast<double>(frame_brightening(f)) : 0;
-  if (f.has_map) f.behind_sky.see(f.scene.map, o.sky_behind && o.mode == ba::Mode::v2);
+  if (f.has_map) f.behind_sky.see(f.scene.map, sky_last && o.mode == ba::Mode::v2);
   const bool in_fog = o.mode == ba::Mode::v2 && o.unlit <= 0;
   light_air_fog(d, f, view, in_fog && o.living);
   prepare_area_fog(d, f, view, in_fog, o.own_light);
