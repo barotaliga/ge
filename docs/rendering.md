@@ -2633,6 +2633,12 @@ teleporter leads.
   one water (`set_portals`).
 - **Every portal in view is drawn**, at any distance. The nearest four within `see_m` move; the rest share one
   layer of the fields that lies flat, a single cell each, and still have the view, the mirror and the threads.
+- **A round column** (`glass::add_column`, before the plan is handed to `set_glass` and `set_portals`) is the
+  same sheet bent round an axis until its two edges meet; its foot and top may differ in width. To the
+  kept rooms and the one mirror's figures it is a flat pane through it that turns to the eye each frame
+  (`turn_column`), so they need nothing new; the water's own shader bends the grid, and round it the light's
+  nets, which do not repeat, are blended over the seam. A shot splashes where it goes in and where it
+  comes out.
 - **The surface** (`water::StandingWater`, `docs/water.md` § Standing water) is stepped on the CPU for the
   nearest four in view and uploaded as a field of 128 x 128 at most: height, two slopes, and how far the
   water leans in toward the body it holds. The sheet is a grid of the field's own cells pushed out along

@@ -7,16 +7,18 @@
 //   REACHES  somebody right before it: arms of water stand out round them
 //   SHOT     a tenth of a second after a bullet: a dent, a ring, drops out of both faces
 //   ENTERED  a tenth of a second after somebody went in: the crown on the side they went in by
+//   COLUMN   the same water standing as a round column in the room, and one shot through
 //
 // The water's own numbers (the heights, the drops) are deterministic and held by the digest; the
 // pictures and the times are the machine's.
 //
 // ge:summary Lab: a teleporter's water: facing, aslant, reaching for a player, shot, entered
-// ge:keywords lab gpu portal teleporter water standing reach arms splash shot crossing film
+// ge:keywords lab gpu portal teleporter water standing reach arms splash shot crossing film column
 // ge:skill render water labs
 // ge:test tests/render_portal_water_test.cpp
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <vector>
@@ -48,7 +50,8 @@ struct Moment {
   double heading = 0, pitch = 0;
   bool own = true;                 // the eye's own body stands under it
   double other[4] = {0, 0, 0, 0};  // else somebody else's feet, and how they are turned
-  enum What { nothing, shot, entered, left } what = nothing;
+  enum What : uint8_t { nothing, shot, entered, left } what = nothing;
+  double column[6] = {0, 0, 0, 0, 0, 0};  // its middle, radius at the foot and the top, half height
 };
 
 rs::World portal_rooms() {
@@ -114,7 +117,25 @@ std::vector<Moment> built_in_moments() {
                  0.85,
                  -0.05};
   entered.what = Moment::entered;
-  return {facing, aslant, reaches, shot, entered};
+  Moment column{"column",
+                "COLUMN",
+                "The same water as a round column in the room.",
+                "a pillar of water, the room bent through it, no seam round it",
+                {-3.1, 1.6, -1.6},  // where its edges meet is the middle of the picture
+                1.43,
+                -0.02};
+  const double stands[6] = {-1.0, 1.3, -1.3, 0.55, 0.5, 1.3};
+  std::copy_n(stands, 6, column.column);
+  Moment pierced = column;
+  pierced.id = "column-shot";
+  pierced.title = "COLUMN, SHOT";
+  pierced.caption = "A tenth of a second after a bullet through the column.";
+  pierced.look_for = "drops out of its near side, a dent with a ring round it";
+  pierced.what = Moment::shot;
+  pierced.eye[0] = -1.2;
+  pierced.eye[2] = -3.1;
+  pierced.heading = 0.1;
+  return {facing, aslant, reaches, shot, entered, column, pierced};
 }
 
 // The water alone, the same on every platform: a push's ring, a body's arms, a splash's drops.
@@ -219,7 +240,8 @@ struct Run {
     for (int i = 0; i < count; i++) {
       if (shots.size() == 8 && i % 4 == 0 && i / 4 < static_cast<int>(shots[6])) {
         // A little beside one another, as a burst goes.
-        const double turn = 2.4 * (i / 4), off = i / 4 == 0 ? 0 : 0.6;
+        const int nth = i / 4;
+        const double turn = 2.4 * nth, off = nth == 0 ? 0 : 0.6;
         const double to[3] = {shots[3] + off * libm::sin(turn), shots[4] + off * libm::cos(turn),
                               shots[5] + off * libm::sin(turn)};
         gr::shoot_portals(stage.portals, shots.data(), to, shots[7]);
@@ -344,6 +366,8 @@ void run(gl::Lab& lab) {
         m.own = false;
         for (int k = 0; k < 4; k++) m.other[k] = o[static_cast<size_t>(k)];
       }
+      if (const std::vector<double> c = lab.arg_nums("column"); c.size() == 6)
+        std::copy_n(c.data(), 6, m.column);
       moments.push_back(m);
     }
   }
@@ -371,6 +395,7 @@ void run(gl::Lab& lab) {
       return;
     }
     std::vector<std::string> ids;
+    ids.reserve(moments.size());
     for (const Moment& m : moments) ids.push_back(m.id);
     placeholders(lab, ids, w, h);
     return;
@@ -391,7 +416,10 @@ void run(gl::Lab& lab) {
       gs::set_down(body, m.other[0], m.other[1], m.other[2], m.other[3]);
     d.loading = true;
     gs::Stage stage;
-    if (!gs::create_glass_stage(d, stage, world, plan, pictures, settings, w, h, body, true)) {
+    ge::glass::Plan stood = plan;
+    if (const double* c = m.column; c[3] > 0)
+      ge::glass::add_column(stood, {{c[0], c[1], c[2]}, c[3], c[4], c[5]});
+    if (!gs::create_glass_stage(d, stage, world, stood, pictures, settings, w, h, body, true)) {
       lab.fail("the water's pipelines failed",
                "next: read the error lines above; run make shaders-check; skill: render");
       return;
@@ -423,6 +451,8 @@ const gl::LabSpec kSpec{
      {"view", "", "eyes in a scene file's world: x,y,z,heading,pitch (m, rad), one after another"},
      {"what", "", "in a scene file's views: shot, entered or left"},
      {"other", "", "somebody else before the water: their feet x,y,z and how they turn"},
+     {"column", "",
+      "a round column too: its middle x,y,z, radius at its foot and top, half height"},
      {"tall", "1.6", "the eye over the feet, m"},
      {"figure", "", "a scene file of one figure, feet at the origin, looking along +z"},
      {"fov", "1.1", "the view's height, rad"},

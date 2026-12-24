@@ -85,6 +85,7 @@ struct StandingWater {
   double speed = 0;
   // Of the world's down, what lies along x and y: 0, 0 on a sheet that lies flat.
   double down[2] = {0, -1};
+  bool round = false;  // a column's: its left and right edges are one (set before the first step)
   std::vector<float> h, was;
   struct Held {
     uint32_t id = 0;
