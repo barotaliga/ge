@@ -76,8 +76,8 @@ std::vector<MapNav::Flood> flood_nodes(const BotView& s, const ge::shooter::MapS
     const Vec3f mid = (box.mins + box.maxs) * 0.5f;
     const int nx = static_cast<int>((box.maxs.x - mid.x) / kCell);
     const int ny = static_cast<int>((box.maxs.y - mid.y) / kCell);
-    const size_t row = static_cast<size_t>(2 * nx + 1);
-    std::vector<int32_t> grid(row * static_cast<size_t>(2 * ny + 1), -1);
+    const size_t row = 2 * static_cast<size_t>(nx) + 1;
+    std::vector<int32_t> grid(row * (2 * static_cast<size_t>(ny) + 1), -1);
     const auto fits = [&](Vec3f a, Vec3f to) {
       const ge::shooter::HullTrace tr = ge::shooter::player_trace(world, a, to);
       return !tr.startsolid && tr.fraction >= 1;
