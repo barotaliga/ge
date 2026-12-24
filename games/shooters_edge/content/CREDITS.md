@@ -6,12 +6,25 @@ Every sound and model in this directory, the pack it came from, its author and i
 
 - Id: `ge/built`
 - Author: this repository's own builders (Blender Python run by `ge asset build`; each texture baked from procedural materials, no picture taken from anyone)
-- Source: the builder beside each model: `models/view/<name>/build.py` over `models/view/weapon_kit.py` and `models/forge.py`, and `models/items/build.py`, `models/arms/build.py` and `models/shots/build.py` over the same, from the specification `models/SPEC.md`, `models/vitals/build.py`, `models/powers/build.py` and `models/gear/build.py` over the pick-ups' kit (`kit/item_bake.py`) from the specifications `models/vitals/SPEC.md`, `models/powers/SPEC.md` and `models/gear/SPEC.md`, `players/<name>/build.py` from the specification `players/SPEC.md`; the last two over `kit/`
+- Source: the builder beside each model: `models/view/<name>/build.py` over `models/view/weapon_kit.py` and `models/forge.py`, and `models/items/build.py`, `models/arms/build.py`, `models/shots/build.py`, `models/armory/build.py` and `models/thrown/build.py` over the same, from the specification `models/SPEC.md`, `models/vitals/build.py`, `models/powers/build.py`, `models/gear/build.py` and `models/spoils/build.py` over the pick-ups' kit (`kit/item_bake.py`) from the specifications `models/vitals/SPEC.md`, `models/powers/SPEC.md`, `models/gear/SPEC.md` and `models/spoils/SPEC.md`, `players/<name>/build.py` from the specification `players/SPEC.md`; the last two over `kit/`
 - Licence: the repository's own (`LICENSE` at its root)
 
 | Our file | Source file |
 | --- | --- |
+| `models/armory/armory.glb` | `models/armory/build.py` |
 | `models/arms/arms.glb` | `models/arms/build.py` |
+| `models/view/automatic_rifle/automatic_rifle.glb` | `models/view/automatic_rifle/build.py` |
+| `models/view/flamethrower/flamethrower.glb` | `models/view/flamethrower/build.py` |
+| `models/view/heavy_pistol/heavy_pistol.glb` | `models/view/heavy_pistol/build.py` |
+| `models/view/iron_grenade/iron_grenade.glb` | `models/view/iron_grenade/build.py` |
+| `models/view/mine_launcher/mine_launcher.glb` | `models/view/mine_launcher/build.py` |
+| `models/view/night_rifle/night_rifle.glb` | `models/view/night_rifle/build.py` |
+| `models/view/planted_charge/planted_charge.glb` | `models/view/planted_charge/build.py` |
+| `models/view/pulse_cannon/pulse_cannon.glb` | `models/view/pulse_cannon/build.py` |
+| `models/view/ricochet_gun/ricochet_gun.glb` | `models/view/ricochet_gun/build.py` |
+| `models/view/scoped_rifle/scoped_rifle.glb` | `models/view/scoped_rifle/build.py` |
+| `models/view/silent_gun/silent_gun.glb` | `models/view/silent_gun/build.py` |
+| `models/view/submachine_gun/submachine_gun.glb` | `models/view/submachine_gun/build.py` |
 | `models/view/axe/axe.glb` | `models/view/axe/build.py` |
 | `models/view/double_shotgun/double_shotgun.glb` | `models/view/double_shotgun/build.py` |
 | `models/view/grenade_launcher/grenade_launcher.glb` | `models/view/grenade_launcher/build.py` |
@@ -32,6 +45,8 @@ Every sound and model in this directory, the pack it came from, its author and i
 | `models/powers/powers.glb` | `models/powers/build.py` |
 | `models/gear/gear.glb` | `models/gear/build.py` |
 | `models/shots/shots.glb` | `models/shots/build.py` |
+| `models/spoils/spoils.glb` | `models/spoils/build.py` |
+| `models/thrown/thrown.glb` | `models/thrown/build.py` |
 | `models/vitals/vitals.glb` | `models/vitals/build.py` |
 | `players/warden/warden.glb` | `players/warden/build.py` |
 

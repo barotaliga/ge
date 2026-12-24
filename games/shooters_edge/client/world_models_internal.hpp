@@ -105,11 +105,14 @@ bool own_item_kind(const ge::classic::OwnItems* set, std::string_view path,
 // `morphs` with its smaller copies after it: the first's place.
 uint32_t list_own_sheet(const ge::classic::OwnSheet* made, const ge::classic::OwnFigure* figure,
                         std::vector<gr::MorphModel>& morphs);
-// Whether one atlas holds every skin of `morphs`. While it does not, the largest of our own
-// pictures not halved yet (`sheets`: each one's first place) is drawn from its half-size copy, so
-// that a game with all of ours keeps its players' own figures. A material's other pictures stay
-// whole.
-bool fit_atlas(std::vector<gr::MorphModel>& morphs, std::span<const uint32_t> sheets);
+// Whether one atlas holds every skin of `morphs`. While it does not, our own picture halved the
+// fewest times, the largest first (`sheets`: each one's first place), takes its next smaller copy
+// for its own, so that a game with all of ours keeps its players' own figures; each at most `most`
+// times. A material's other pictures stay whole.
+bool fit_atlas(std::vector<gr::MorphModel>& morphs, std::span<const uint32_t> sheets,
+               uint32_t most = 1);
+// How many of its smaller copies the sheet at `at` took: what those copies' places no longer hold.
+uint32_t sheet_halvings(std::span<const gr::MorphModel> morphs, uint32_t at);
 // One of our own weapons a player of Quake II carries: its kind in the list, its model as built.
 struct OwnCarried {
   size_t kind = 0;

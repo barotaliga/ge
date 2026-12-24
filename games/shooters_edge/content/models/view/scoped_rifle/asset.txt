@@ -1,0 +1,9 @@
+# The scoped rifle: a hunter's rifle in one length of wood, a bolt, a long telescope on tall brass feet.
+# In the forge style (../../STYLE.md); built by `ge asset build scoped_rifle`.
+builder: build.py
+source: ../weapon_kit.py
+source: ../jpeg_full.py
+source: ../../forge.py
+source: ../../rounds.py
+data: se_view_packs
+budget-kib: 4608

@@ -268,6 +268,9 @@ std::vector<std::span<const uint8_t>> content_packs_with_mission(const SearchPat
                                                                  const Profile& game,
                                                                  std::string_view folder = {});
 
+// One of `game`'s mission packs is mounted: its folder, or a mod's over it.
+bool plays_mission_pack(const SearchPath& path, const Profile& game);
+
 // The folder the player's own files go in: `path.own`, else the game folder.
 std::string own_folder(const SearchPath& path);
 

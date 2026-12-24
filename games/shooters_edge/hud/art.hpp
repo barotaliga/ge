@@ -75,6 +75,8 @@ struct HudArt {
 
   // The game's fill for its items word (items_bar.hpp); empty: the status drawn as it is.
   ItemsBarFill items_bar;
+  // The same with its own pictures changed (own_art.hpp); empty: it has none.
+  ItemsBarDressed items_bar_dressed;
   // The classic palette's 256 colours (768 bytes) when the set came from the packs; empty for the
   // free set (crosshair.hpp's colours by index).
   std::vector<uint8_t> palette;
