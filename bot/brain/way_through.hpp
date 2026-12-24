@@ -411,6 +411,7 @@ struct WayThrough {
   // looks for longer drops and jumps out (nav_breakout.hpp), at most every kWayBoxed_s.
   bool boxed = false;
   double boxed_at = -kWayForever;
+  int boxed_turns = 0;    // the searches since one found a way out
   int64_t broke_out = 0;  // the links it added
   std::vector<int32_t> prey_spot;
   std::vector<double> prey_spot_at;

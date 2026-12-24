@@ -83,7 +83,8 @@ void q2_teleport_burst(const double p[3], uint32_t seed, Palette pal, Particles*
           v[2] = k / l * speed;
         }
         const double x = i + pick(r, 4), y = j + pick(r, 4), z = k + pick(r, 4);
-        out->push_back(q2_speck(p, x, y, z, v, 80, pal, 7 + pick(r, 8), 0.30 + 0.02 * pick(r, 8)));
+        const double life = 0.30 + 0.02 * pick(r, 8);
+        out->push_back(q2_speck(p, x, y, z, v, 80, pal, 7 + pick(r, 8), life));
       }
 }
 
@@ -95,7 +96,8 @@ void q2_boss_teleport(const double p[3], uint32_t seed, Palette pal, Particles* 
     const double d = pick(r, 32), out_v = 70 + pick(r, 64);
     const double v[3] = {c * out_v, sn * out_v, -100.0 + pick(r, 32)};
     const double life = (0.5 + 0.3 * rnd(r, 0, 1)) / 0.3;
-    Particle s = q2_speck(p, c * d, sn * d, 8 + pick(r, 90), v, 0, pal, kColours[pick(r, 4)], life);
+    const int colour = kColours[pick(r, 4)];
+    Particle s = q2_speck(p, c * d, sn * d, 8 + pick(r, 90), v, 0, pal, colour, life);
     s.accel[0] = float(-c * 100 * kUnit);  // the plan is x/z, y up
     s.accel[1] = float(160 * kUnit);
     s.accel[2] = float(-sn * 100 * kUnit);
@@ -108,7 +110,8 @@ void q2_item_back(const double p[3], uint32_t seed, Palette pal, Particles* out)
   for (int n = 0; n < 64; ++n) {
     const double x = rnd(r, -8, 8), y = rnd(r, -8, 8), z = rnd(r, -8, 8);
     const double v[3] = {rnd(r, -8, 8), rnd(r, -8, 8), rnd(r, -8, 8)};
-    out->push_back(q2_speck(p, x, y, z, v, 16, pal, 212 + pick(r, 4), rnd(r, 1.0, 1.3)));
+    const double life = rnd(r, 1.0, 1.3);
+    out->push_back(q2_speck(p, x, y, z, v, 16, pal, 212 + pick(r, 4), life));
   }
 }
 
@@ -132,7 +135,8 @@ void q2_player_flash(const double p[3], Q2Arrival kind, uint32_t seed, Palette p
   for (int n = 0; n < 500; ++n) {
     const double x = rnd(r, -16, 16), y = rnd(r, -16, 16), z = rnd(r, -24, 32);
     const double v[3] = {rnd(r, -20, 20), rnd(r, -20, 20), rnd(r, -20, 20)};
-    out->push_back(q2_speck(p, x, y, z, v, 80, pal, base + pick(r, 8), rnd(r, 1.0, 1.3)));
+    const double life = rnd(r, 1.0, 1.3);
+    out->push_back(q2_speck(p, x, y, z, v, 80, pal, base + pick(r, 8), life));
   }
 }
 
@@ -154,8 +158,8 @@ void q2_blaster_specks(const double p[3], const double normal[3], uint32_t seed,
                  z = pick(r, 8) - 4 + d * normal[2];
     const double v[3] = {normal[0] * 30 + rnd(r, -40, 40), normal[1] * 30 + rnd(r, -40, 40),
                          normal[2] * 30 + rnd(r, -40, 40)};
-    out->push_back(
-        q2_speck(p, x, y, z, v, 80, pal, (colour + pick(r, 8)) & 0xff, rnd(r, 0.5, 0.8)));
+    const double life = rnd(r, 0.5, 0.8);
+    out->push_back(q2_speck(p, x, y, z, v, 80, pal, (colour + pick(r, 8)) & 0xff, life));
   }
 }
 
@@ -164,8 +168,8 @@ void q2_blast_specks(const double p[3], int colour, uint32_t seed, Palette pal, 
   for (int n = 0; n < 256; ++n) {
     const double x = pick(r, 32) - 16, y = pick(r, 32) - 16, z = pick(r, 32) - 16;
     const double v[3] = {pick(r, 384) - 192.0, pick(r, 384) - 192.0, pick(r, 384) - 192.0};
-    out->push_back(
-        q2_speck(p, x, y, z, v, 80, pal, (colour + pick(r, 8)) & 0xff, rnd(r, 0.625, 1.0)));
+    const double life = rnd(r, 0.625, 1.0);
+    out->push_back(q2_speck(p, x, y, z, v, 80, pal, (colour + pick(r, 8)) & 0xff, life));
   }
 }
 
@@ -247,8 +251,8 @@ void q2_steam(const double p[3], const double jet[3], int count, int colour, dou
     const double cu = rnd(r, -1, 1) * mag / 3, cw = rnd(r, -1, 1) * mag / 3;
     double v[3];
     for (int k = 0; k < 3; ++k) v[k] = d[k] * mag + cu * u[k] + cw * w[k];
-    out->push_back(
-        q2_speck(p, x, y, z, v, fall, pal, (colour + pick(r, 8)) & 0xff, rnd(r, 0.5, 0.8)));
+    const double life = rnd(r, 0.5, 0.8);
+    out->push_back(q2_speck(p, x, y, z, v, fall, pal, (colour + pick(r, 8)) & 0xff, life));
   }
 }
 
@@ -261,7 +265,8 @@ void q2_blue_hit(const double p[3], const double way[3], uint32_t seed, Palette 
                  z = pick(r, 8) - 4 + d * way[2];
     double v[3];
     for (int k = 0; k < 3; ++k) v[k] = way[k] * 30 + rnd(r, -40, 40);
-    out->push_back(q2_speck(p, x, y, z, v, 80, pal, 224 + pick(r, 8), rnd(r, 0.5, 0.8)));
+    const double life = rnd(r, 0.5, 0.8);
+    out->push_back(q2_speck(p, x, y, z, v, 80, pal, 224 + pick(r, 8), life));
   }
 }
 
@@ -274,8 +279,9 @@ void q2_widow_splash(const double p[3], uint32_t seed, Palette pal, Particles* o
     const double flat = std::sqrt(std::max(0.0, 1 - h * h));
     const double d[3] = {flat * std::cos(turn), flat * std::sin(turn), h};
     const double v[3] = {d[0] * 40, d[1] * 40, d[2] * 40};
-    out->push_back(q2_speck(p, d[0] * 45, d[1] * 45, d[2] * 45, v, 0, pal, kColours[pick(r, 4)],
-                            rnd(r, 0.625, 1.0)));
+    const double life = rnd(r, 0.625, 1.0);
+    out->push_back(
+        q2_speck(p, d[0] * 45, d[1] * 45, d[2] * 45, v, 0, pal, kColours[pick(r, 4)], life));
   }
 }
 
@@ -302,8 +308,9 @@ void q2_ion_trail(const double from[3], const double to[3], int& side, uint32_t 
     const double d = i * 5;
     side = -side;
     const double v[3] = {10.0 * (side < 0 ? -1 : 1), 0, 0};
-    out->push_back(q2_speck(from, d * way[0], d * way[1], d * way[2], v, 0, pal, 228 + pick(r, 4),
-                            rnd(r, 0.15, 0.25)));
+    const double life = rnd(r, 0.15, 0.25);
+    out->push_back(
+        q2_speck(from, d * way[0], d * way[1], d * way[2], v, 0, pal, 228 + pick(r, 4), life));
   }
 }
 
@@ -313,8 +320,9 @@ void q2_trap(const double p[3], uint32_t seed, Palette pal, Particles* out) {
   Rng r = ge::core::make_rng(seed);
   for (int i = 0; i < 13; ++i) {
     const double v[3] = {rnd(r, -15, 15), rnd(r, -15, 15), rnd(r, -15, 15)};
-    out->push_back(q2_speck(p, rnd(r, -1, 1), rnd(r, -1, 1), -14 + 5 * i + rnd(r, -1, 1), v, -80,
-                            pal, 224, rnd(r, 0.3, 0.5)));
+    const double life = rnd(r, 0.3, 0.5);
+    const double z = -14 + 5 * i + rnd(r, -1, 1), y = rnd(r, -1, 1), x = rnd(r, -1, 1);
+    out->push_back(q2_speck(p, x, y, z, v, -80, pal, 224, life));
   }
   for (int i = 0; i < 8; ++i) {
     const double o[3] = {(i & 1) != 0 ? 2.0 : -2.0, (i & 2) != 0 ? 2.0 : -2.0,
@@ -323,9 +331,14 @@ void q2_trap(const double p[3], uint32_t seed, Palette pal, Particles* out) {
     const double len = std::sqrt(o[0] * o[0] + o[1] * o[1] + o[2] * o[2]);
     const double speed = 50 + pick(r, 64);
     const double v[3] = {o[1] / len * speed, o[0] / len * speed, o[2] / len * speed};
-    out->push_back(q2_speck(p, o[0] + pick(r, 24) * rnd(r, -1, 1),
-                            o[1] + pick(r, 24) * rnd(r, -1, 1), o[2] + pick(r, 24) * rnd(r, -1, 1),
-                            v, 80, pal, 224 + pick(r, 4), 0.30 + 0.02 * pick(r, 8)));
+    const double life = 0.30 + 0.02 * pick(r, 8);
+    const int colour = 224 + pick(r, 4);
+    double at[3];
+    for (int k = 2; k >= 0; --k) {
+      const int far = pick(r, 24);
+      at[k] = o[k] + far * rnd(r, -1, 1);
+    }
+    out->push_back(q2_speck(p, at[0], at[1], at[2], v, 80, pal, colour, life));
   }
 }
 
@@ -447,9 +460,11 @@ void q2_trail(const double from[3], const double to[3], Q2Trail kind, int& count
     double v[3] = {rnd(r, -drift, drift), rnd(r, -drift, drift), rnd(r, -drift, drift)};
     if (blood) {
       v[2] -= 40;  // thrown down, then no gravity
-      out->push_back(q2_speck(from, x, y, z, v, 0, pal, reds + pick(r, 8), rnd(r, 1.0, 1.4)));
+      const double life = rnd(r, 1.0, 1.4);
+      out->push_back(q2_speck(from, x, y, z, v, 0, pal, reds + pick(r, 8), life));
     } else {  // smoke, rising
-      out->push_back(q2_speck(from, x, y, z, v, -40, pal, 4 + pick(r, 8), rnd(r, 1.0, 1.2)));
+      const double life = rnd(r, 1.0, 1.2);
+      out->push_back(q2_speck(from, x, y, z, v, -40, pal, 4 + pick(r, 8), life));
     }
   }
 }
@@ -465,7 +480,8 @@ void q2_rocket_fire(const double from[3], const double to[3], uint32_t seed, Pal
     const double x = gone * way[0] + rnd(r, -5, 5), y = gone * way[1] + rnd(r, -5, 5),
                  z = gone * way[2] + rnd(r, -5, 5);
     const double v[3] = {rnd(r, -20, 20), rnd(r, -20, 20), rnd(r, -20, 20)};
-    out->push_back(q2_speck(from, x, y, z, v, 80, pal, 220 + pick(r, 4), rnd(r, 1.0, 1.2)));
+    const double life = rnd(r, 1.0, 1.2);
+    out->push_back(q2_speck(from, x, y, z, v, 80, pal, 220 + pick(r, 4), life));
   }
 }
 

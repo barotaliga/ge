@@ -278,10 +278,11 @@ void liquid_splash(const Liquids& liquids, int index, const double at[3], double
     for (int i = 0; i < 2 * n; ++i) {
       const double a = core::range(r, 0, kTwoPi), k = core::next(r);
       const double out_mps = core::range(r, 0.35, 1.1) * (1.1 - 0.5 * k);
-      Particle d =
-          slime_drop(at[0] + 0.12 * libm::cos(a), level + 0.02, at[2] + 0.12 * libm::sin(a),
-                     out_mps * libm::cos(a), up * (0.45 + 0.6 * k), out_mps * libm::sin(a),
-                     0.016 + 0.07 * (1 - k) * core::next(r), core::range(r, 0.6, 1.1));
+      const double life_s = core::range(r, 0.6, 1.1);
+      const double size = 0.016 + 0.07 * (1 - k) * core::next(r);
+      Particle d = slime_drop(at[0] + 0.12 * libm::cos(a), level + 0.02,
+                              at[2] + 0.12 * libm::sin(a), out_mps * libm::cos(a),
+                              up * (0.45 + 0.6 * k), out_mps * libm::sin(a), size, life_s);
       d.floor_y = static_cast<float>(level);
       out.push_back(d);
     }

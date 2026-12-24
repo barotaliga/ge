@@ -51,6 +51,12 @@ bool from_take_off(NavKind k, Vec3f b, Vec3f lo, Vec3f hi);
 // door, lowered into the slime pit it is jumped across, held the bot at the ledge for good).
 bool leaf_in_way(Vec3f a, Vec3f b, bool leap, Vec3f lo, Vec3f hi);
 
+// Whether a walk from `a` to `b` that only grazes a shut door's box (`lo`..`hi`) goes through a
+// slot between the door and a wall of map `w`: his box has no `kSlotRoom` further from the door.
+// Nobody threads one (e4m2's barred gate: he pressed at the post beside the shut half of it for two
+// minutes at a time), so the door shuts it with its own doorway.
+bool slot_beside(const MoveWorld& w, Vec3f a, Vec3f b, Vec3f lo, Vec3f hi);
+
 // How far aside (x or y) to walk link `l` from `a` to `b` past the edge of its open door's leaf,
 // which stands a little into the way; none when nothing stands in it, or too much, or a wall stands
 // where he would go. A sliding door that keeps a lip leaves a doorway narrower than its frame, and
@@ -168,6 +174,10 @@ constexpr float kCrushNear = 48;  // a mover on its way is stepped clear of this
 bool over_plat_edge(const Pilot& p, const PilotSense& s, int32_t m, Vec3f& spot);
 // Whether the player is under ridden mover `m`, raised off its rest.
 bool under_raised(const Pilot& p, const PilotSense& s, int32_t m);
+
+// A plan made anew to get off `from` that begins there again, or steps back onto it at once (from
+// beside e4m8's lift onto it: he planned at every command, stood there and held the lift up).
+bool leads_back(std::span<const int32_t> route, int32_t from);
 
 // Whether he stands on the floor of mover `m`'s car (its box's foot), its roof or upper deck over
 // him.

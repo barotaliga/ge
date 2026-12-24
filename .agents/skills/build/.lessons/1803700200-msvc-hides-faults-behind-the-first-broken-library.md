@@ -11,3 +11,6 @@ red on main, label the fix `full-ci`: its Windows job shows what was hidden befo
 What GCC and Clang let through: comparing an unsigned with a signed constant (C4018), dropping
 `std::frexp`'s result (C4834: MSVC's `<cmath>` is `[[nodiscard]]`), a local filled through a pointer in a branch
 (C4701: give it a value).
+Number conversions (C4244) are `tools/msvc-narrowing.mjs`'s: when Windows names one it missed, add the shape
+there, prove it on the file as it was before the mend, then run it over the whole tree: Windows compiles that
+tree, so any other hit is a false alarm (`on ? 1 : 0` kept in a byte is one MSVC takes).

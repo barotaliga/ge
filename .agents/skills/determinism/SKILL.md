@@ -30,8 +30,9 @@ and a deliberate behaviour change rewrites them in its PR (the `testing` skill).
    `max`/`min` with NaN or −0, `sign` and `mod` all go through `ge::core::num::*`
    (`engine/core/num.hpp`), never a `<cmath>` or `<algorithm>` look-alike.
 4. **Randomness**: only `ge::core::Rng` (`engine/core/prng.hpp`), owned by the state.
-   The order of draws is part of the result: hoist draws out of function arguments,
-   because C++ does not define their evaluation order.
+   The order of draws is part of the result: one draw a statement, never two in
+   one call's arguments or one product, because C++ leaves which comes first to the compiler
+   (Linux, macOS and Windows each choose differently). `&&`, `?:` and a braced list are in order.
 5. **Order**: no `unordered_map` or `unordered_set` iteration feeds a result. Sort with
    `std::stable_sort`.
 6. **No clock and no thread-timing dependence** in the simulation. A bake whose outputs are

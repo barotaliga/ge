@@ -299,8 +299,9 @@ void turret_fire(Q2Server& s, Q2Monster& m) {
     case Gun::machine_gun: {
       sound(s, m.entity, "infantry/infatck1.wav");
       const auto d = sh::angle_vectors(bearing(start, at));
-      const sh::Vec3f end =
-          start + d.forward * 8192.0f + d.right * (crandom(s) * 300) + d.up * (crandom(s) * 500);
+      const float high = crandom(s) * 500;
+      const float wide = crandom(s) * 300;
+      const sh::Vec3f end = start + d.forward * 8192.0f + d.right * wide + d.up * high;
       fight_monster_bullet(s, m.entity, start, end, 4, 0, cause_of(m));
       break;
     }

@@ -57,10 +57,11 @@ struct Shot {
 // The world's glass and painted windows as faces, and each picture they wear read as glass.
 glass::Plan panes_of(const relight_scene::World& world, std::vector<glass::Picture>& pictures);
 
+// `shape`: the level handed to the panes too, so their mirrored rays need no search.
 bool create_glass_stage(gpu::Device& device, Stage& stage, const relight_scene::World& world,
                         const glass::Plan& plan, const std::vector<glass::Picture>& pictures,
                         const render::GlassSettings& settings, uint32_t width, uint32_t height,
-                        const relight_scene::World& figure = {});
+                        const relight_scene::World& figure = {}, bool shape = true);
 // One frame; the picture read back when `read`.
 Picture draw_glass_stage(gpu::Device& device, Stage& stage, const Shot& shot, bool read);
 

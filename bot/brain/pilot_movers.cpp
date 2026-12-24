@@ -13,6 +13,7 @@
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_pilot_test.cpp
 #include "bot/brain/pilot_movers.hpp"
+#include "bot/brain/pilot_rim.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -438,6 +439,21 @@ bool piston_goes(const Pilot& p, const NavMover& m, size_t k, float up) {
 
 }  // namespace
 
+bool slot_beside(const MoveWorld& w, Vec3f a, Vec3f b, Vec3f lo, Vec3f hi) {
+  constexpr float kSlotRoom = 3;
+  if (!leaf_in_way(a, b, false, lo, hi)) return false;
+  Vec3f dir{b.x - a.x, b.y - a.y, 0};
+  const float len = normalize(dir);
+  if (len == 0) return false;
+  const Vec3f mid = (lo + hi) * 0.5f;
+  const float along = (mid.x - a.x) * dir.x + (mid.y - a.y) * dir.y;
+  if (along <= 0 || along >= len) return false;  // the door is beside one of its ends only
+  const float right = (mid.x - a.x) * dir.y - (mid.y - a.y) * dir.x;
+  const float off = right > 0 ? -kSlotRoom : kSlotRoom;
+  const Vec3f p{a.x + dir.x * along, a.y + dir.y * along, a.z + (b.z - a.z) * (along / len) + 1};
+  return player_trace(w, p, {p.x + dir.y * off, p.y - dir.x * off, p.z}).fraction < 1;
+}
+
 bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b) {
   return mover_in_way(p, s, l, a, b, p.set.under_plat);
 }
@@ -609,7 +625,8 @@ bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t
   if (!leaf_in_way(na.origin, nb.origin,
                    from_take_off(l.kind, nb.origin, now->absmin + kSkin, now->absmax - kSkin),
                    now->absmin + kSkin, now->absmax - kSkin))
-    return false;
+    return l.kind == NavKind::walk && s.world != nullptr &&
+           slot_beside(*s.world, na.origin, nb.origin, now->absmin, now->absmax);
   // The link starts at the leaf's face, and he stands clear of it with the rest of his way clear
   // too (jail2's gate, shut for good beside his node: he waited for it for the rest of the map).
   if (l.kind == NavKind::walk && s.onground &&
@@ -821,6 +838,11 @@ bool under_raised(const Pilot& p, const PilotSense& s, int32_t m) {
   const bool inside = now->absmin.z < feet && now->absmax.z > feet + kStepHeight;
   return (up > kRideRest || up < -kRideRest) &&
          (feet < std::min(now->absmin.z + kStepHeight, now->absmax.z - kStepHeight) || inside);
+}
+
+bool leads_back(std::span<const int32_t> route, int32_t from) {
+  const auto first = route.first(std::min<size_t>(route.size(), 2));
+  return std::find(first.begin(), first.end(), from) != first.end();
 }
 
 bool on_car_floor(const PilotSense& s, int32_t m) {
@@ -1151,6 +1173,13 @@ int32_t plan_from(const Pilot& p, const PilotSense& s) {
   int32_t from = nav_nearest(*p.g, s.origin);
   if (from < 0) return s.onground && s.world != nullptr ? floor_beside(p, s) : from;
   if (const int32_t below = off_ledge(p, s, from); below >= 0) return below;
+  if (s.onground && s.world != nullptr) {
+    const int32_t beside = off_lid(*p.g, from, s.origin, [&](Vec3f a, Vec3f b) {
+      const HullTrace tr = player_trace(*s.world, a, b);
+      return !tr.startsolid && tr.fraction >= 1;
+    });
+    if (beside != from) return beside;
+  }
   from = from_the_water(p, s, from);
   if (s.onground) {
     std::vector<int32_t> shut(p.shut.begin(), p.shut.end());

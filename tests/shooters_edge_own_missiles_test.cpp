@@ -77,6 +77,23 @@ TEST(a_rocket_flies_twice_as_fast_under_the_midair_rule) {
   CHECK(near(m.flying[1].velocity.x, cl::kRocketSpeedU) && near(m.flying[1].origin.y, kAt.y));
 }
 
+TEST(our_own_leave_as_the_server_launches_them_by_their_rows) {
+  cl::OwnMissiles m;
+  cl::OwnShot shot;
+  shot.origin = kAt;
+  shot.side = 1;  // no barrel to a side
+  shot.speed = 1200;
+  shot.kind = cl::OwnMissileKind::nail;
+  CHECK(cl::own_missile_fire(m, shot, 0, 0.05, 50, kAt));
+  shot.speed = 650;
+  shot.kind = cl::OwnMissileKind::grenade;
+  CHECK(cl::own_missile_fire(m, shot, 0, 0.05, 50, kAt));
+  for (const cl::OwnMissile& o : m.flying)
+    CHECK(near(o.origin.x, kAt.x + 8) && near(o.origin.y, kAt.y) && near(o.origin.z, kAt.z + 14));
+  CHECK(near(m.flying[0].velocity.x, 1200) && near(m.flying[0].velocity.z, 0));
+  CHECK(near(m.flying[1].velocity.x, 650) && near(m.flying[1].velocity.z, 200));
+}
+
 TEST(none_off_or_with_no_ping) {
   cl::OwnMissiles m;
   cl::OwnShot shot;

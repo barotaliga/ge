@@ -594,6 +594,10 @@ wgpu::BindGroupLayout make_layout(gpu::Device& device, std::string_view label,
         e.texture.sampleType = wgpu::TextureSampleType::Float;
         e.texture.viewDimension = wgpu::TextureViewDimension::CubeArray;
         break;
+      case Slot::texture_uint:
+        e.texture.sampleType = wgpu::TextureSampleType::Uint;
+        e.texture.viewDimension = wgpu::TextureViewDimension::e2D;
+        break;
     }
     entries.push_back(e);
   }

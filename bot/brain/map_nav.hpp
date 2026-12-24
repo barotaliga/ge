@@ -461,6 +461,7 @@ inline ge::shooterbots::NavSettings campaign_nav_settings() {
   set.pockets = true;
   set.beams = true;
   set.hops = true;
+  set.one_leap = true;
   set.lift_leaps = true;
   return set;
 }

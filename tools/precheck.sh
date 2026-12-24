@@ -35,7 +35,7 @@
 #      clang-syntax  Clang's front end (-fsyntax-only, the tree's warnings, -Werror) over what
 #                    the change reaches: warnings GCC lacks and the macOS build has
 #                    (tools/clang-syntax.mjs; build/clang is configured for it, never built)
-#      narrowing     the int-to-float conversions only MSVC refuses (tools/msvc-narrowing.mjs)
+#      narrowing     the number conversions only MSVC refuses (tools/msvc-narrowing.mjs)
 #      shaders       every embedded WGSL shader through Tint (incremental: only what changed)
 #      web           the browser build, when the change reaches the GPU, web or build files and
 #                    Emscripten is installed (tools/emsdk.sh)

@@ -96,9 +96,17 @@ void weapon_predict(RemoteWeapon& w, const QwClientEnd& c, dc::DemoState& d, int
   if (static_cast<int32_t>(w.played_to - acked) < 0) w.played_to = acked;
   cl::WeaponState s = own.weapon;
   s.frame = own.weaponframe;
-  // A mission pack's rules when the level lists its guns (cl::weapon_rules_of).
+  // Our own weapons' rules when the server says so, else a mission pack's when the level lists its
+  // guns (cl::weapon_rules_of).
+  const bool ours = (s.flags & cl::kWeaponFlagOwn) != 0;
   const cl::WeaponWorld world{static_cast<int>(d.stats[dc::kStatItems]), w_rank,
-                              cl::weapon_rules_of(d.models)};
+                              ours ? cl::WeaponRules::own : cl::weapon_rules_of(d.models)};
+  // Whether a nail or a beam of ours runs at the acknowledged command: its attack button held.
+  if (ours)
+    s.step = c.sent_seq[acked & 63] == acked &&
+                     (c.sent[acked & 63].buttons & ge::shooter::kButtonAttack) != 0
+                 ? 1
+                 : 0;
   const bool frozen = own.dead || own.pm == PmType::none || own.pm == PmType::lock;
   int run = 0;
   for (uint32_t q = acked + 1; static_cast<int32_t>(q - shown) <= 0 && run < kMostCommands; q++) {
@@ -119,7 +127,9 @@ void weapon_predict(RemoteWeapon& w, const QwClientEnd& c, dc::DemoState& d, int
     const bool replayed = static_cast<int32_t>(q - w.played_to) <= 0;
     for (int i = 0; i < n; i++) {
       if (replayed) {
-        if (ev[i].sound == cl::WeaponSound::lightning_hit || !plays(w, ev[i].sound)) continue;
+        if (ev[i].sound == cl::WeaponSound::none || ev[i].sound == cl::WeaponSound::lightning_hit ||
+            !plays(w, ev[i].sound))
+          continue;
         const int kind = sound_index(d, cl::weapon_sound_sample(ev[i].sound));
         if (kind == 0 || weapon_played_near(w.played, static_cast<int32_t>(q), kind, kMovedBy))
           continue;
@@ -131,7 +141,7 @@ void weapon_predict(RemoteWeapon& w, const QwClientEnd& c, dc::DemoState& d, int
       }
       w.fired.push_back({ev[i], q, (s.flags & 1) != 0, s.weapon, world.rules});
       if (ev[i].sound != cl::WeaponSound::lightning_hit) weapon_shot_fired(d, s.frame);
-      if (!plays(w, ev[i].sound)) continue;
+      if (ev[i].sound == cl::WeaponSound::none || !plays(w, ev[i].sound)) continue;
       dc::DemoSound snd;
       snd.entity = me + 1;
       snd.channel = cl::weapon_sound_channel(ev[i].sound);

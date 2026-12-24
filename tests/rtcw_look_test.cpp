@@ -223,6 +223,16 @@ TEST(every_page_a_row_opens_is_there_and_every_key_has_its_tab) {
   CHECK(menu::controls_tabs(menu::controls_of(t)).size() == 5);
 }
 
+TEST(the_sounds_row_offers_all_three_older_games) {
+  const menu::MenuTable& t = menu::rtcw_menu();
+  const auto row = std::ranges::find(t.entries, "cr_sounds", &menu::Entry::id);
+  CHECK(row != t.entries.end());
+  if (row == t.entries.end()) return;
+  for (const std::string_view game : {"q1", "q2", "q3"})
+    CHECK_MSG(std::ranges::find(row->choices, game, &menu::Choice::value) != row->choices.end(),
+              std::string(game));
+}
+
 TEST(a_save_is_shown_with_its_mission_s_picture) {
   const menu::MenuTable& t = menu::rtcw_menu();
   const auto named = t.save_pictures("s0", "Mission 3: baseout, 4:05");

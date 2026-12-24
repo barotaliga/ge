@@ -14,3 +14,7 @@ of its attacks it was. The same dumps show a blow's frames.
   `--ents-filter monster_` gives both); try several of its kind, many never fire in 3 s.
 - `se-q2-monster-fx` films a blow (`berserk`, `mutant`) only with `--film=1`: without it the camera
   can end outside the map. Use the release build, a debug one takes over ten minutes.
+- Quake: the same options of its `tools/agentshot.py`, but its game runs 72 frames a second: find
+  the missile with dumps 0.1 s apart, then run again (`--fixed` repeats it) with dumps 0.0139 s
+  apart, and take one step of its velocity off its first place. A bolt that is only drawn
+  (the shambler's) is in no dump: `+record` a demo and read the lightning message's start.

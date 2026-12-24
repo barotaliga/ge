@@ -193,6 +193,12 @@ bool round_the_wall(const PilotSense& s, Vec3f A, Vec3f B, Vec3f& aim);
 // that lands there less the one he has, in `w`. False where it is no such flight (no harm or deep
 // fall under it, an air that caps the wish, never down to `B`'s height).
 bool fly_home(const MoveSettings& move, Pilot& p, const PilotSense& s, Vec3f B, Want& w);
+// (`airhome`) The same in Quake's air, whose cap on the wish leaves a flight's speed to be taken
+// off but not added to: a jump that would come down past `B`, off the floor it stands on, braked
+// with the keys against it until it no longer does (pilot_rim.cpp). The keys already on their way
+// down are flown first. False where it lands well, or where they would come too late.
+bool fly_back(const MoveSettings& move, const Pilot& p, const PilotSense& s, Vec3f B, int msec,
+              Want& w);
 
 // Whether lava, slime or a killing box lies a step to a side of `B`, where a drop comes down: the
 // fall onto it is flown home as a jump is (bunk1's gate beam over the lava, 330 under the walk).

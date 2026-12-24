@@ -134,8 +134,10 @@ void player_precache(A& q);
 void brush_start(A& q);
 void trigger_start(A& q);
 void trigger_fire(A& q);
+void fire_pellets_from(A& q, Vec3 from, float pellets, float points, float spread, float reach);
 void fire_pellets_far(A& q, float pellets, float points, float spread, float reach);
 void fire_pellets(A& q, float pellets, float points, float spread);
+int32_t launch_from(A& q, Vec3 from, int32_t mdl, float mtype, float spd, float life);
 int32_t launch(A& q, int32_t mdl, float mtype, float spd, float life);
 
 // THE GLUE, each variant's own.
