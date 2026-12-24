@@ -95,7 +95,8 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .fallback = "",
               .flags = kServerSetting,
               .help = "Whose items a map is played with under classic remix, from the next map; "
-                      "the HUD follows them.",
+                      "the HUD follows them. Return to Castle Wolfenstein takes the others' "
+                      "weapons only, fired from its own guns.",
               .kind = ge::console::CvarKind::text,
               .values = kItemsValues,
               .related = "cr_monsters cr_player cr_sounds"},

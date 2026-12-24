@@ -4,7 +4,7 @@ Exit: with `cr_enabled 1; cr_items q1` (`q2`, `q3`) a match hosted from the wind
 Labs: `se-client --game=rtcw --remix-items=1`
 
 Needs M77gj, whose rules fire them already. `cr_items` reaches the server as `sv_wear` through the rows `rtcw` has with
-each game in `profiles/remix_arsenal.hpp`. The held model, the gun in others' hands, the shot's sound and the
+each game in `profiles/remix_arsenal.hpp` (in place). The held model, the gun in others' hands, the shot's sound and the
 missile's look follow the worn arm's `name` (`rtcw/defs/rtcw_worn_arms.hpp`); Quake III Arena's
 `q3/client/q3_worn_things.*` is the nearest pattern. Until then the window draws this game's own guns, a nail
 or a bolt as a small rocket with no trail (`rtcw/client/rtcw_scene.cpp`), and the rounds left as clip and reserve.
