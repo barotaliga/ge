@@ -515,6 +515,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   // The same with what the game's own things light (a Quake III Arena gun's flash), for the living
   // light's guests.
   std::span<const effects::Light> moving = lights;
+  bool mirrored = false;  // a window's pane mirrors who stands before it
   if (f.has_map) {
     GE_ZONE("world.bsp");
     // gl_flashblend: the moment's lights glow as discs (prepare_models) and light no wall, door or
@@ -529,6 +530,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     if (f.materials) over_eye.swaps = materials_swaps(*f.materials, fx.material_swaps);
     if (fx.distance_fog != nullptr) over_eye.distance = *fx.distance_fog;
     over_eye.unlit = fx.unlit;
+    if (f.glass) over_eye.left_out = f.glass->left_out;
     if (f.materials) {
       materials_movers(*f.materials, f.models.fallen.movers);
       const std::span<const effects::Light> more =
@@ -589,6 +591,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                   running, view.time_s, f.movers);
     f.behind_sky.movers(view, f.movers);
     ba::set_movers(f.bsp, f.movers);
+    take_world_glass(d, f, o);
+    if (f.glass) over_eye.left_out = f.glass->left_out;
     // Quake II's world turns its textures twice a second.
     ba::set_texture_rate(f.bsp, f.scene.map.family == ge::brush::Family::v38 ? 2 : ba::kFrameRate);
     world_look_step(d, f,
@@ -598,13 +602,15 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     ba::stage_bsp_living(f.bsp, view, o);
     ba::prepare_bsp(d, f.bsp, view, o);
     prepare_bsp_tris(d, f, view, o);  // r_showtris: the edges of the cull's set
+    mirrored = prepare_world_glass(d, f, fx, view, o, drawn, moving);
     if (f.materials) {
       // The game's scene behind the sky, in the scene's own fog.
       prepare_materials_behind(d, *f.materials, {f.layout, f.skypass, f.bsp, f.w, f.h}, f.staged,
                                fx.distance_fog, frame_brightening(f),
                                f.bsp.sky_shown && !o.no_world, sky_away(f, view, fx));
       prepare_materials_over(d, *f.materials, f.scene.map, over_eye, f.staged, o.brightness,
-                             f.area_fog_made ? &f.area_fog.volume_view : nullptr);
+                             f.area_fog_made ? &f.area_fog.volume_view : nullptr,
+                             mirrored ? &f.glass->glass.mirror : nullptr);
     }
     // The far land shows through the sky faces where our sky does (the modern look's own sky), at
     // the skies' top stop, and never under a 46 map's own sky (encode_far_land is skipped there).
@@ -912,7 +918,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // and the player's own round the eye there for its shadow alone.
     begin_living_figures(f.models.in_living, o.living ? f.bsp.living.get() : nullptr, view.time_s);
     std::span<const Placed> stood = drawn;
-    if (o.living) {
+    // Nor does he see himself, but the living light throws his shadow and a window mirrors him.
+    if (o.living || mirrored) {
       if (fx.has_self && f.picture->draw_entities &&
           std::ranges::none_of(drawn,
                                [&](const Placed& it) { return it.entity == fx.self.entity; })) {
@@ -928,7 +935,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     prepare_models(d, f.models, f.scene.map, stood, view, o.brightness, modern ? o.minlight : 0,
                    !o.crisp && f.picture->ce.smooth, in_place, lights, o.dynamic_strength,
                    &f.burning, fx.bloodied, modern && !o.living ? &way : nullptr);
-    if (o.living) prepare_models_living(d, f.models, f.bsp, f.tele.panel < 0 ? &f.staged : nullptr);
+    if (o.living)
+      prepare_models_living(d, f.models, f.bsp,
+                            f.tele.panel < 0 && !mirrored ? &f.staged : nullptr);
   }
   prepare_air_fog(d, f, view);  // after the moment's lights, which light it
   // Under a lava's or a slime's level the modern look draws the liquid round the eye itself.
@@ -1030,6 +1039,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     }
     encode_air_fog(f, e);  // lit by the lamps' levels and the guests those two just sent
     if (f.has_map) ba::encode_bsp_probe(f.bsp, f.room, f.pipelines, f.rec, e);
+    encode_world_glass(d, f, e);
     if (f.materials)
       encode_materials_portal(d, *f.materials, f.bsp, f.pipelines, f.rec, e, f.frame);
     if (f.has_map) {
@@ -1115,7 +1125,12 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     gr::encode_explosion_march(f.explosions, f.pipelines, f.rec, e, f.frame);
     // What is see-through and writes no depth, in one pass: each pass costs its loads and stores.
     gr::OverPass smoke{f.rec, e, f.targets, "over"};
-    if (marks_later) draw_marks(smoke);
+    // The windows first: the smoke, the sparks and the beams pass before them. The marks lie under
+    // panes one sees through, and on a stained window, whose own light would drown them.
+    const bool stained = f.glass && f.glass->on && f.glass->windows.all_painted();
+    if (marks_later && !stained) draw_marks(smoke);
+    if (f.glass && f.glass->on) gr::draw_glass(f.glass->glass, f.pipelines, smoke, f.frame);
+    if (marks_later && stained) draw_marks(smoke);
     if (flames_later) draw_extras_flames(*f.extras, f.pipelines, smoke, f.frame);
     if (struck) gr::draw_strike_flying(f.strikes, f.pipelines, smoke, f.frame);
     draw_world_creatures(f, smoke);

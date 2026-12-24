@@ -35,6 +35,7 @@ struct Pass {
   std::span<const uint32_t> leaves;  // MaterialDraw::MapSight's, beside `seen`
   // The portal (MaterialScene::portals) the view is through, or the frame's own looks through.
   int32_t through = -1;
+  bool meshes_only = false;  // what a pane mirrors (MaterialView::mirror_clip)
 };
 
 // The planes a view's picture lies within: its four edges through the eye, half a unit out,
@@ -247,6 +248,16 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
   }
 }
 
+// Whether none of a brush model's run is drawn (the world's surfaces are left out by its sight).
+bool all_left_out(const MaterialScene& scene, const SceneRun& run,
+                  std::span<const uint8_t> left_out) {
+  if (left_out.empty() || run.face_count == 0) return false;
+  for (uint32_t f = run.first_face; f < run.first_face + run.face_count; ++f)
+    if (const uint32_t s = scene.faces[f].surface; s >= left_out.size() || left_out[s] == 0)
+      return false;
+  return true;
+}
+
 // The moving lights' draws over a run a view has just staged (`first`, `count` and `from` its
 // draw's): for its surfaces in the view with no light given, and again for those given some,
 // every light any of them holds, over those surfaces' triangles.
@@ -333,9 +344,10 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
   if (pass.frame == 0) d.far_units = far_units;
   // Over another frame, that frame's own rows: its depth is what the stages are tested against.
   const bool behind = pass.frame == kSceneFrame;
-  const float(*given)[4] = pass.frame == 0 ? view.clip
-                           : behind        ? view.scene_clip
-                                           : view.portal_clip;
+  const float(*given)[4] = pass.frame == 0    ? view.clip
+                           : behind           ? view.scene_clip
+                           : pass.meshes_only ? view.mirror_clip
+                                              : view.portal_clip;
   const float(*clip)[4] = d.over && given != nullptr ? given : rows;
   GpuFrame frame{};
   for (size_t col = 0; col < 4; ++col) {
@@ -395,7 +407,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
   // through shows that view's picture, the others nothing (their material's stages are then
   // played over black, as over a frame that started cleared). The view's own portal is not in
   // its view: it lies on the plane the view is cut by.
-  if (d.over && d.pipelines.count(kWindowState) != 0) {
+  if (d.over && !pass.meshes_only && d.pipelines.count(kWindowState) != 0) {
     for (size_t i = 0; i < scene.portals.size() && d.staged.size() < d.record_room; ++i) {
       const bool through = int32_t(i) == pass.through;
       if (through && pass.frame != 0) continue;
@@ -436,6 +448,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       stage_mesh(d, view, pass, view.meshes[size_t(item.mesh)], axes.forward);
       continue;
     }
+    if (pass.meshes_only) continue;
     const SceneRun& run = scene.runs[item.run];
     // The material that draws it: its own, or the one a swap puts in its place.
     const MaterialSwap* swap = swap_of(view, scene, run.material);
@@ -446,6 +459,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     if (d.staged.size() + records_of(sm, d.over) > d.record_room) break;
     const ScenePlace* place = item.placed >= 0 ? &d.places[size_t(item.placed)] : nullptr;
     if (place == nullptr && view.no_world) continue;  // the world's own runs and its sky
+    if (place != nullptr && all_left_out(scene, run, view.left_out)) continue;
     const auto keep = [&](StageRecord record) {
       place_record(eye, place, &record);
       d.staged.push_back(record);
@@ -684,11 +698,15 @@ std::span<const uint8_t> sight_of_map(const MaterialView& view, const float at[3
   if (view.sight == nullptr || view.whole || view.no_vis) return {};
   const uint32_t leaf = leaf_at(*view.sight, at);
   if (kept->map != view.sight || kept->leaf != leaf ||
-      !std::ranges::equal(kept->areas, view.areas)) {
+      !std::ranges::equal(kept->areas, view.areas) ||
+      !std::ranges::equal(kept->left_out, view.left_out)) {
     kept->map = view.sight;
     kept->leaf = leaf;
     kept->areas.assign(view.areas.begin(), view.areas.end());
     potentially_visible(*view.sight, leaf, &kept->surfaces, view.areas);
+    kept->left_out.assign(view.left_out.begin(), view.left_out.end());
+    for (size_t s = 0; s < std::min(kept->surfaces.size(), kept->left_out.size()); ++s)
+      if (kept->left_out[s] != 0) kept->surfaces[s] = 0;
     LeafView stands;
     stands.map = view.sight;
     stands.leaf = leaf;
@@ -750,16 +768,16 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   d.light_draws = 0;
   d.runs_listed = d.runs_hidden = d.faces_hidden = 0;
   d.portal_calls = d.scene_calls = 0;
+  d.mirrors = false;
   clear_cast_shadows(d.cast);
   d.portal_drawn = -1;
   const SkyScene& far_land = view.distance.scene;
   const bool has_scene = far_land.on && (!d.over || view.scene_clip != nullptr);
-  if (has_scene) {
-    const uint32_t views = scene.portals.empty() ? 2 : 3;
-    if (d.views_room < views) {
-      make_view_room(device, d, views);
-      make_frame_groups(device, d);
-    }
+  const uint32_t views =
+      1 + (has_scene ? 1 : 0) + (!scene.portals.empty() || view.mirror_clip != nullptr ? 1 : 0);
+  if ((has_scene || view.mirror_clip != nullptr) && d.views_room < views) {
+    make_view_room(device, d, views);
+    make_frame_groups(device, d);
   }
   const DistanceFog& air = has_scene ? far_land.fog : view.distance.air;
   for (int k = 0; k < 3; ++k) {
@@ -868,6 +886,17 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
     stage_pass(device, d, view, first);
     d.portal_calls = uint32_t(d.calls.size());
     d.portal_drawn = int32_t(seen.portal);
+  }
+  if (d.over && !looks && view.mirror_clip != nullptr && !view.meshes.empty()) {
+    Pass mirror;
+    mirror.eye = view.mirror_eye;
+    std::copy_n(view.mirror_keep, 4, mirror.keep);
+    mirror.frame = 1;
+    mirror.fog = own.fog;
+    mirror.meshes_only = true;
+    stage_pass(device, d, view, mirror);
+    d.portal_calls = uint32_t(d.calls.size());
+    d.mirrors = true;
   }
   stage_pass(device, d, view, own);
   if (!d.staged.empty()) {

@@ -829,6 +829,10 @@ struct BspDraw {
   std::vector<std::vector<std::array<uint32_t, 2>>> over_layers;
   // Each map surface's run of the drawn `indices` (first, count; 0 0 a surface not drawn).
   std::vector<std::array<uint32_t, 2>> face_draws;
+  // THE WINDOWS DRAWN AS REAL GLASS (bsp_glass.hpp): while `panes_taken`, the see-through faces
+  // (kGlass, kGlassThin) are these runs of `indices` alone, the ones no pane of glass replaces.
+  bool panes_taken = false;
+  std::vector<std::array<uint32_t, 2>> panes_left;
   // The scene's rebaked light (RGB9E5) and its direction (RGBA8), or 1 x 1 stand-ins.
   wgpu::Texture rebake_rgb, rebake_dir, rebake_bounce;
   wgpu::Buffer uniform, lights, jobs;

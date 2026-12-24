@@ -513,6 +513,22 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
        &picture.reflect_probe);
   ge::classic::classic_mode(
       bind(cv,
+           {.name = "r_glass",
+            .flags = gc::kArchive,
+            .help = "How finely the windows of the modern look, real panes of glass, mirror the "
+                    "room, the sky and you. They glow with the light behind them and leave with "
+                    "the pane when it is shot out.",
+            .min = 1,
+            .max = 3,
+            .values = "1: three rooms mirrored at a time, small, without the people in them; 2: "
+                      "six rooms, finer, looked at again "
+                      "as doors open and lamps change, and whoever stands before the pane; 3: "
+                      "eight rooms, finest (the default)",
+            .related = "r_reflections"},
+           &picture.glass),
+      "1");
+  ge::classic::classic_mode(
+      bind(cv,
            {.name = "r_fire_speed",
             .flags = gc::kArchive,
             .help = "How fast the torches', braziers' and bonfires' flames puff, churn and flicker "

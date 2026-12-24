@@ -104,6 +104,9 @@ struct BspCull {
   bool into_water_made = false;
 };
 
+// Chunk `i`, its box where its brush model stands now (`moves`, `turns`).
+GpuChunk chunk_now(const BspCull& cull, uint32_t i);
+
 // Whether a face of `kinds` (a bit a Kind) in this frame's set can be on screen (after
 // prepare_bsp_cull; `planes` as box_may_show's). True too where the set is no answer: an eye in the
 // solid or outside the map sees past the faces.
