@@ -16,6 +16,7 @@
 #include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/defs/q2_monster_mind.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
+#include "shooters_edge/q2/defs/q2_muzzles.hpp"
 #include "shooters_edge/q2/server/q2_event.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
@@ -119,6 +120,25 @@ void hurt_foe(Q2Server& s, const Q2Monster& m, int dmg, sh::Vec3f dir);
 const Attack& attack_at(const Q2Monster& m, int i);
 const Attack& attack_of(const Q2Monster& m);
 bool blow(Q2Server& s, Q2Monster& m, const Attack& a);
+// ---- Muzzles (q2_monster_muzzle.cpp) ----
+// Where a shot leaves from, and the flash value it sends (0 none).
+struct Muzzle {
+  sh::Vec3f from;
+  int value = 0;
+};
+// The place of a gun on monster entity `e`, as it faces.
+sh::Vec3f gun_at(const Q2Entity& e, const gc::Q2Muzzle& gun);
+// The muzzle of shot `n` of attack `a`'s loop, barrel `barrel` of those fired together: the gun's
+// own, or the eye for a kind that has none.
+Muzzle muzzle_of(const Q2Server& s, const Q2Monster& m, const Attack& a, int n, int barrel = 0);
+// The laser guard's: held across the way to its enemy, not the way it faces.
+sh::Vec3f beam_muzzle(const Q2Server& s, const Q2Monster& m, const Attack& a);
+// The shot's flash at its muzzle, toward `to`.
+void show_flash(Q2Server& s, const Q2Monster& m, const Attack& a, const Muzzle& gun, sh::Vec3f to);
+// A bullet or a bolt of `a` from the muzzle `from` along `dir`; what stands between the monster and
+// its muzzle takes it instead.
+void fire_bullet(Q2Server& s, const Q2Monster& m, const Attack& a, sh::Vec3f from, sh::Vec3f dir);
+void fire_bolt(Q2Server& s, const Q2Monster& m, const Attack& a, sh::Vec3f from, sh::Vec3f dir);
 // One frame's shots of attack `a` (`n` the shot's number in its loop).
 void shoot(Q2Server& s, Q2Monster& m, const Attack& a, int n);
 int frames(float seconds);

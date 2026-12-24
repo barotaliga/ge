@@ -241,6 +241,9 @@ constexpr Cue kCues[] = {
     {"monster_parasite", 100, 107, {"parasite/paridle2.wav"}, 1, 2},
     {"monster_parasite", 100, 110, {"parasite/paridle2.wav"}, 1, 2},
     {"monster_medic", 12, 12, {"medic/idle.wav"}, 2, 2},
+    // The berserker's swings: the spike's as its third frame comes, the club's as its fifth.
+    {"monster_berserk", 76, 78, {"berserk/attack.wav"}, 1, 1},
+    {"monster_berserk", 84, 88, {"berserk/attack.wav"}, 1, 1},
     // The tanks: the thud as the body lands, the windup and the blow stamping on a corpse.
     {"monster_tank", 222, 249, {"tank/tnkdeth2.wav"}, 4, 1},
     {"monster_tank_commander", 222, 249, {"tank/tnkdeth2.wav"}, 4, 1},
