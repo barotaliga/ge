@@ -6,7 +6,7 @@
 //
 // ge:summary The blows a fallen body takes: rounds, slugs and blasts, their push, harm and damage
 // ge:keywords ragdoll blow body-blow round_blow blast_blow slug mark_slug_blows knockback damage
-// ge:keywords blow_damage blast_damage_at kBurstDamage v_ragdoll
+// ge:keywords blow_damage blast_damage_at burst-damage v_ragdoll
 // ge:skill shooter
 // ge:test tests/shooters_edge_fallen_test.cpp
 #pragma once

@@ -441,8 +441,8 @@ struct FallenFigures {
   FallenPool pool;
   std::vector<FallenLook> looks;  // a place each
   std::unordered_map<int, LivingFigure> living;
-  std::vector<Placed> placed;       // the frame's list, the dead in it the bodies they are
-  std::vector<FallenMover> movers;  // the brush models standing this frame
+  std::vector<Placed> placed;               // the frame's list, the dead in it the bodies they are
+  std::vector<FallenMover> movers;          // the brush models standing this frame
   std::vector<ge::core::Vec3> now, before;  // scratch
 };
 
@@ -450,7 +450,7 @@ struct WorldModels {
   std::vector<ModelKind> kinds;  // by modelindex
   // The dead a game's own things draw (WorldThings::fallen), as of the last frame; null: `fallen`.
   const FallenBodies* things_fallen = nullptr;
-  std::vector<Lamp> lamps;       // this frame's lamps a model is shaded by (model_lamps.hpp)
+  std::vector<Lamp> lamps;  // this frame's lamps a model is shaded by (model_lamps.hpp)
   // A vertex-animated model's pitch tips its nose up (Quake's entities), so it is drawn reversed;
   // false for a game whose every entity pitches nose-down (Quake II: GameAdapter::pitch_down).
   bool alias_pitch_up = true;
@@ -489,8 +489,8 @@ struct WorldModels {
   std::unordered_map<int, ge::render::MorphPose> last_pose;  // by entity
   // Each morph model's frames and triangles kept on the CPU (no skin): where a warp's ash lands.
   std::vector<ge::render::MorphModel> shapes;
-  FallenFigures fallen;           // the dead as bodies (v_ragdoll)
-  FigureMemo figure_memo;         // the figures by a liquid as they stood (figure_boxes)
+  FallenFigures fallen;    // the dead as bodies (v_ragdoll)
+  FigureMemo figure_memo;  // the figures by a liquid as they stood (figure_boxes)
   std::unordered_map<uint32_t, float> radius;  // by morph model: its frame 0's radius, m (shadows)
   std::vector<ge::render::MorphDraw> morph_draws;
   std::vector<ge::render::SpriteDraw> sprite_draws;
@@ -733,9 +733,9 @@ void shadow_casters(const WorldModels& m, std::span<const Placed> placed, const 
 
 // THE FIGURES IN THE LIQUIDS (world_extras.hpp's swim_extras and acid_extras): the box
 // (figure_box.hpp, world m) of each alias model of `placed` and of `self` (the first-person player,
-// never drawn) as prepare_models poses it at `time_s` (a fallen body where it lies), with its entity
-// number, for those whose origin `near` keeps (`near(ctx, origin)`, world m: by a liquid), and of
-// each piece of a body torn apart; into `out` (cleared). One that stands as it stood a frame
+// never drawn) as prepare_models poses it at `time_s` (a fallen body where it lies), with its
+// entity number, for those whose origin `near` keeps (`near(ctx, origin)`, world m: by a liquid),
+// and of each piece of a body torn apart; into `out` (cleared). One that stands as it stood a frame
 // ago keeps its box (`m.figure_memo`).
 void figure_boxes(WorldModels& m, std::span<const Placed> placed, const Placed* self, double time_s,
                   bool (*near)(const void* ctx, const double at[3]), const void* ctx,

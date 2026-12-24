@@ -190,9 +190,8 @@ TEST(ten_gibbed_in_five_seconds_all_lie_there) {
   world.hull = &floor.hull;
   Film film;
   for (int n = 0; n < 10; ++n) {
-    const int32_t place = ge::test::drop_man(film.bodies, world,
-                                             {(n % 5) * 1.5 - 3, 0.01, n < 5 ? 0.0 : 2.0}, film.t,
-                                             20 + n);
+    const int32_t place = ge::test::drop_man(
+        film.bodies, world, {(n % 5) * 1.5 - 3, 0.01, n < 5 ? 0.0 : 2.0}, film.t, 20 + n);
     CHECK(place >= 0);
     cl::burst_fallen(film.bodies, world, place, film.t);
     film.run(world, 0.5);

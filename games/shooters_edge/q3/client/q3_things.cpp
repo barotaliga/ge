@@ -1,4 +1,5 @@
-// Quake III Arena's things in the classic picture (q3_things.hpp): the rail's glow, the frame drawn, and the item clock, barrel spin and shot axes the pictures share.
+// Quake III Arena's things in the classic picture (q3_things.hpp): the rail's glow, the frame
+// drawn, and the item clock, barrel spin and shot axes the pictures share.
 //
 // ge:summary Quake III's scene as the classic picture's meshes and lights: the frame
 // ge:keywords q3 q3-things make_q3_things item-clock barrel-spin
@@ -23,9 +24,7 @@ void q3_rail_glow(const Q3SceneFigure& fig, uint8_t colour[4]) {
   colour[3] = 255;
 }
 
-namespace detail::q3_things {
-
-}  // namespace detail::q3_things
+namespace detail::q3_things {}  // namespace detail::q3_things
 
 namespace detail::q3_things {
 

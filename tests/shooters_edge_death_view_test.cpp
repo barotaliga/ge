@@ -1,6 +1,6 @@
 // The death camera (games/shooters_edge/client/death_view.hpp, v_deathcam): off, the view is the
-// classic one; on, a dead player's eye moves onto his fallen body's head and rides it, level at 1 and
-// turning with the head at 2; living again, the classic view comes back; the view's angles read
+// classic one; on, a dead player's eye moves onto his fallen body's head and rides it, level at 1
+// and turning with the head at 2; living again, the classic view comes back; the view's angles read
 // back from its axes.
 //
 // ge:summary Tests: v_deathcam's eye on the fallen body's head, level or turning, and its angles

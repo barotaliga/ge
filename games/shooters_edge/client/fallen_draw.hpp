@@ -13,7 +13,7 @@
 //
 // ge:summary The fallen bodies' meshes: carried, torn and capped into the morph pass's pool models
 // ge:keywords ragdoll fallen pool stump gib flesh write_fallen draw_fallen list_fallen_pool
-// ge:keywords FallenPool FallenMesh index_counts
+// ge:keywords fallen-pool fallen-mesh index_counts
 // ge:skill render shooter
 // ge:test tests/shooters_edge_fallen_test.cpp
 #pragma once
@@ -28,8 +28,8 @@
 
 namespace shooters_edge::client {
 
-inline constexpr uint32_t kFallenFrames = 3;    // a skin model's: its rest, and two that take turns
-inline constexpr uint32_t kFallenCutVerts = 2048;    // the most a carving adds to a skin
+inline constexpr uint32_t kFallenFrames = 3;  // a skin model's: its rest, and two that take turns
+inline constexpr uint32_t kFallenCutVerts = 2048;  // the most a carving adds to a skin
 inline constexpr uint32_t kFallenCutIndices = 24000;
 inline constexpr uint32_t kFallenStumpVerts = 14000;  // all of a body's stumps laid bare
 inline constexpr uint32_t kFallenStumpIndices = 72000;

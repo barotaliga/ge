@@ -398,8 +398,7 @@ void living_held(FiguresLiving::Kept& kept, const ba::BspLiving& world, const do
 
 void pose_box(const gr::MorphModel& shape, const gr::MorphPose& pose, float lo[3], float hi[3]) {
   const uint32_t shown = pose.blend < 0.5f ? pose.frame_a : pose.frame_b;
-  const Extent e =
-      shape.positions.empty() ? Extent{} : extent_of(shape.positions[shown]);
+  const Extent e = shape.positions.empty() ? Extent{} : extent_of(shape.positions[shown]);
   std::array<float, 3> middle = {0, 0, 0}, half = {0, 0, 0};
   // Each side of its box turned: together they are the box round the turned one.
   const float* q = pose.rotation;

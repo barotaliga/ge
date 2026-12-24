@@ -103,16 +103,16 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   }
   // The body he left: drawn with the others (add_fallen).
   const int32_t anim = fig.pose.legs_anim & ~gc::kQ3AnimToggle;
-  const bool dying = anim == gc::kQ3AnimDeath1 || anim == gc::kQ3AnimDeath2 ||
-                     anim == gc::kQ3AnimDeath3;
-  const int32_t body = fallen_.meet(
-      {.entity = fig.entity,
-       .look = look->fallen,
-       .pose = &pose,
-       .origin = fig.origin,
-       .velocity = {fig.pose.velocity[0], fig.pose.velocity[1], fig.pose.velocity[2]},
-       .dead = anim >= gc::kQ3AnimDeath1 && anim <= gc::kQ3AnimDead3,
-       .dying = dying && scene.time_ms - memory.figure.legs.clip_from < kDyingMs});
+  const bool dying =
+      anim == gc::kQ3AnimDeath1 || anim == gc::kQ3AnimDeath2 || anim == gc::kQ3AnimDeath3;
+  const int32_t body =
+      fallen_.meet({.entity = fig.entity,
+                    .look = look->fallen,
+                    .pose = &pose,
+                    .origin = fig.origin,
+                    .velocity = {fig.pose.velocity[0], fig.pose.velocity[1], fig.pose.velocity[2]},
+                    .dead = anim >= gc::kQ3AnimDeath1 && anim <= gc::kQ3AnimDead3,
+                    .dying = dying && scene.time_ms - memory.figure.legs.clip_from < kDyingMs});
   // Whoever can be seen casts a shadow, the viewer's own figure too.
   if ((fig.powers & 1 << gc::kQ3PowerInvisibility) == 0) {
     // A fallen body's lies under its middle.
@@ -143,8 +143,7 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   // The viewer's own stands where the eye is: seen in a mirror or through a portal alone. With
   // v_body (FxFrame::body) and no such view this frame, he sees it below him: no head, nothing
   // held but the gun in his hands.
-  const bool own_body =
-      fig.own && eyes_.through == nullptr && f.fx != nullptr && f.fx->body.on;
+  const bool own_body = fig.own && eyes_.through == nullptr && f.fx != nullptr && f.fx->body.on;
   on.shown = fig.own && !own_body ? 2 : 0;
   on.headless = own_body;
   if (own_body) {  // cut at the neck and the arms left out (the held weapon's hands are there)

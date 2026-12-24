@@ -5,7 +5,8 @@
 // - A FIGURE IS THREE MODELS hung on each other's tags. One body is made of all three as they stand
 //   (`q3_figure_points`' order: legs, trunk, head), its waist and nape where the tags are
 //   (`add_look`, once a look, on a thread of its own).
-// - WHO FALLS: a player whose death began this moment (`meet`), from the pose and with the speed the
+// - WHO FALLS: a player whose death began this moment (`meet`), from the pose and with the speed
+// the
 //   game gave him. That speed holds the killing blow's push already: the part of it along the blow
 //   is given to his body where the blow struck instead, so he turns with it.
 // - TORN APART: a body the game bursts (its `gibs` effect) comes apart where it lies; one it burst
@@ -13,11 +14,11 @@
 //   own pieces are then not thrown (`torn`).
 // - DRAWN (`draw`): the figure's own surfaces in their materials, first as they were with the
 //   triangles a cut goes through folded away, so what is pinned to the skin (q3_wounds.hpp) stays
-//   where it is, then the cut triangles, then what is inside, laid bare. The meshes of one that lies
-//   still are kept and only lit again.
+//   where it is, then the cut triangles, then what is inside, laid bare. The meshes of one that
+//   lies still are kept and only lit again.
 //
 // ge:summary Quake III Arena's dead players as falling, tearing bodies in its own drawer's meshes
-// ge:keywords ragdoll fallen q3 q3-figure Q3Fallen v_ragdoll gib burst corpse stump killing-blow
+// ge:keywords ragdoll fallen q3 q3-figure q3-fallen v_ragdoll gib burst corpse stump killing-blow
 // ge:skill render shooter
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #pragma once
@@ -110,7 +111,7 @@ class Q3Fallen {
   };
   struct Look {
     const ge::classic::content::Q3FigureFiles* files = nullptr;
-    std::vector<Surface> surfaces;  // the drawn ones, in the joined mesh
+    std::vector<Surface> surfaces;    // the drawn ones, in the joined mesh
     std::vector<int32_t> surface_of;  // each of its triangles' row above, -1: not drawn
     std::vector<float> st;
     MakeupLater makeup;

@@ -87,7 +87,7 @@ namespace es = ge::lab::explosion_scene;
 
 constexpr float kFlMonster = 32, kFlGod = 64, kFlNoTarget = 128;  // the program's `flags` bits
 constexpr float kItShotgun = 1, kItSuperShotgun = 2, kItRocketLauncher = 32,  // its `items` bits
-                kItQuad = 4194304;
+    kItQuad = 4194304;
 
 // The fixture halls with a start in the hall facing east and one soldier across it, in a pack.
 bool fixture_files(cl::SearchPath& files, std::string& error) {
@@ -262,11 +262,11 @@ struct Setup {
   // as itself.
   std::string as_model;
   int as_frame = 0;
-  std::string wear;  // `--wear`: the game whose weapons are fired; empty: Quake's own
-  int gib_gun = 3;   // `--gun`: the weapon key of the gibbing's shot
-  sh::Vec3f cam{};     // `--cam`: units to the side, up and back from the body
+  std::string wear;     // `--wear`: the game whose weapons are fired; empty: Quake's own
+  int gib_gun = 3;      // `--gun`: the weapon key of the gibbing's shot
+  sh::Vec3f cam{};      // `--cam`: units to the side, up and back from the body
   bool filmed = false;  // from there; else from the player's eyes
-  int before = 0;    // `--before`: how many of its kind are gibbed on the spot first
+  int before = 0;       // `--before`: how many of its kind are gibbed on the spot first
   double seconds = 2.5;
   ge::gpu::Device* device = nullptr;  // null: no pictures
   std::vector<uint8_t> palette;       // the pack's (gfx/palette.lmp)
@@ -347,8 +347,9 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
   sh::MoveCmd cmd;
   cmd.msec = static_cast<uint8_t>(std::lround(tic * 1000));
   cmd.angles = {pitch, yaw, 0};
-  cmd.impulse = static_cast<uint8_t>(shot.gib() ? s.gib_gun
-                                     : shot.manner == Manner::rocket ? 7 : 2);  // the gun
+  cmd.impulse = static_cast<uint8_t>(shot.gib()                      ? s.gib_gun
+                                     : shot.manner == Manner::rocket ? 7
+                                                                     : 2);  // the gun
   cl::ViewState shown;
   cl::FxState fx_state;
   fx_state.on = cl::fx_switches(s.look);  // as the window sets them: pieces stick, blood splashes
@@ -550,9 +551,9 @@ void report(gl::Lab& lab, const Shot& shot, const std::string& map) {
 
   gl::LineChart ch;
   ch.spikes = false;
-  ch.frame = {(shot.kind + (shot.gib()                         ? " GIBBED (QUAD, DOUBLE SHOTGUN)"
-                             : shot.manner == Manner::rocket ? " HIT BY A ROCKET"
-                                                             : " SHOT DEAD")),
+  ch.frame = {(shot.kind + (shot.gib()                      ? " GIBBED (QUAD, DOUBLE SHOTGUN)"
+                            : shot.manner == Manner::rocket ? " HIT BY A ROCKET"
+                                                            : " SHOT DEAD")),
               map + ": the body's frame, its pieces' height and the blood thrown", "t (s)",
               "frame / units / specks"};
   gl::Trace fr{"body frame", {}, {}}, tp{"highest piece / 10 (units)", {}, {}},
@@ -572,7 +573,7 @@ void report(gl::Lab& lab, const Shot& shot, const std::string& map) {
             "highest of its flying pieces above where it stood (a tenth), and the red specks the "
             "window's effects threw that frame.",
             shot.gib() ? "the pieces rise and fall, specks all through their flight"
-                     : "the frame climbing through the death frames and holding the last",
+                       : "the frame climbing through the death frames and holding the last",
             {{"map", map}}},
            gl::to_picture(gl::line_chart(ch).plot));
 
@@ -586,17 +587,17 @@ void report(gl::Lab& lab, const Shot& shot, const std::string& map) {
     names.push_back(ge::core::num::to_fixed(double(i) / 30.0, 2) + " s");
   }
   for (const gl::Picture& p : shot.film) gif.push_back(gl::shrink(p, std::min(p.width, 960)));
-  lab.shot({id + ".sheet",
-            id,
-            (shot.gib() ? "The quad and the double shotgun at a " + shot.kind
-             : shot.manner == Manner::rocket
-                 ? "One rocket at a " + shot.kind + " on 90 health"
-                 : "One shotgun shot at a " + shot.kind + " on 1 health") +
-                ": the moments after the shot.",
-            shot.gib() ? "the body gone in a burst of blood, its pieces flying with red trails"
-                     : "the body falling through its death frames and lying",
-            {{"map", map}}},
-           es::sheet_of(sheet, names, 4), gl::Det::measured);
+  lab.shot(
+      {id + ".sheet",
+       id,
+       (shot.gib()                      ? "The quad and the double shotgun at a " + shot.kind
+        : shot.manner == Manner::rocket ? "One rocket at a " + shot.kind + " on 90 health"
+                                        : "One shotgun shot at a " + shot.kind + " on 1 health") +
+           ": the moments after the shot.",
+       shot.gib() ? "the body gone in a burst of blood, its pieces flying with red trails"
+                  : "the body falling through its death frames and lying",
+       {{"map", map}}},
+      es::sheet_of(sheet, names, 4), gl::Det::measured);
   lab.attach(id + ".gif", gl::encode_gif_frames(gif, 3), gl::Det::measured);
 }
 
@@ -718,8 +719,8 @@ void run(gl::Lab& lab) {
   const int blows = std::max(1, static_cast<int>(lab.arg_num("blows")));
   for (const std::string& kind : kinds)
     for (const Manner manner : {Manner::death, Manner::rocket, Manner::gib}) {
-      if (("," + lab.arg("manners") + ",").find("," + std::string(kMannerNames[int(manner)]) + ",") ==
-          std::string::npos)
+      if (("," + lab.arg("manners") + ",")
+              .find("," + std::string(kMannerNames[int(manner)]) + ",") == std::string::npos)
         continue;
       Shot shot;
       shot.kind = kind;
@@ -756,7 +757,8 @@ const gl::LabSpec kSpec{
          "so its body falls from there (over a pool: the splash a body makes)"},
         {"manners", "death,gib", "death (one shot), rocket, gib (quad, double shotgun)"},
         {"cam", "",
-         "with --game: side,up,back units from the body the film is taken from; empty: the player's "
+         "with --game: side,up,back units from the body the film is taken from; empty: the "
+         "player's "
          "eyes"},
         {"seconds", "2.5", "seconds read (and filmed) after the shot"},
         {"blows", "1",

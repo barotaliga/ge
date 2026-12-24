@@ -2,8 +2,8 @@
 // stands side on to the eye at one of the map's player starts; a rocket bursts at its chest and it
 // dies, the push of the blast in its speed as the server sends it; over a second later a second
 // rocket bursts by the corpse. Its death is filmed from where the eye stands, the dying animation
-// (`v_ragdoll 0`) beside the fallen body (`v_ragdoll 1`, q3/client/q3_fallen.hpp: legs, torso and head
-// one body, the limbs swept through the map's brushes): a GIF and a sheet of moments.
+// (`v_ragdoll 0`) beside the fallen body (`v_ragdoll 1`, q3/client/q3_fallen.hpp: legs, torso and
+// head one body, the limbs swept through the map's brushes): a GIF and a sheet of moments.
 //
 // The scene is staged as a frame's scene (q3/client/q3_scene.hpp), the way the window's client
 // fills it from a snapshot: the figure's clips turn to the first death, its speed is the blast's
@@ -276,7 +276,7 @@ void film_deathcam(gl::Lab& lab, ge::gpu::Device& d, ge::gpu::Target& out,
                 (gib == 2 ? " burst outright by a rocket" : " killed by a rocket at the chest") +
                 ", seen from his own eyes: a row a v_deathcam (0, 1, 2), moments across.",
             gib == 2 ? "1: on the flying skull, level; 2: tumbling with it"
-                      : "1: on the fallen body's head, level; 2: turning with it",
+                     : "1: on the fallen body's head, level; 2: turning with it",
             {{"map", map_name}, {"figure", figure}}},
            es::sheet_of(sheet, names, 5), gl::Det::measured);
   lab.attach("deathcam.gif", gl::encode_gif_frames(gif, 5), gl::Det::measured);

@@ -113,7 +113,8 @@ void write_rest(const Out& out, FallenPool& pool, const Fallen& b, const gr::Mor
   pool.pose.at.resize(all);
   pool.uv.assign(all * 2, 0.0f);
   const std::vector<float>& at = rest.positions[0];
-  for (size_t v = 0; v < n; v++) pool.pose.at[v] = mirrored({at[v * 3], at[v * 3 + 1], at[v * 3 + 2]});
+  for (size_t v = 0; v < n; v++)
+    pool.pose.at[v] = mirrored({at[v * 3], at[v * 3 + 1], at[v * 3 + 2]});
   if (rest.uv.size() >= n * 2) std::copy_n(rest.uv.begin(), n * 2, pool.uv.begin());
   for (size_t i = 0; i < g.cut.size(); i++) {
     const rg::CutVertex& c = g.cut[i];

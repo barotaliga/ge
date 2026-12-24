@@ -72,7 +72,8 @@ TEST(the_figures_body_is_a_man_at_its_own_joints_with_its_weapons_as_gear) {
     CHECK_MSG(skin[size_t(p)] > 8, "part " + std::to_string(p) + " has " +
                                        std::to_string(skin[size_t(p)]) + " vertices");
   // What he holds and carries is gear.
-  CHECK(std::ranges::any_of(s.part, [](const rg::Part& p) { return p.tissue == rg::Tissue::gear; }));
+  CHECK(
+      std::ranges::any_of(s.part, [](const rg::Part& p) { return p.tissue == rg::Tissue::gear; }));
 
   // Laid on a death's frames the skin is where the frame has it: his bones follow his own.
   for (const size_t frame : {size_t{44}, size_t{54}, size_t{70}, size_t{94}}) {
@@ -81,8 +82,8 @@ TEST(the_figures_body_is_a_man_at_its_own_joints_with_its_weapons_as_gear) {
     rg::place_parts(made->hide, pose, at);
     const rg::Pelt pelt = rg::tie_skin(made->hide, pose, at);
     std::vector<Vec3> skinned(mesh.verts);
-    rg::carry_skin(made->hide, pelt,
-                   rg::make_corpse(made->hide.physique, at, {}, 0, {0, 0, 0}, 1), skinned);
+    rg::carry_skin(made->hide, pelt, rg::make_corpse(made->hide.physique, at, {}, 0, {0, 0, 0}, 1),
+                   skinned);
     double off = 0;
     for (size_t v = 0; v < skinned.size(); ++v) off = std::max(off, apart(skinned[v], pose[v]));
     CHECK_MSG(off < 0.01, f.body.frames[frame].name + ": skin " + std::to_string(off) + " m off");

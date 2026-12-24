@@ -302,7 +302,7 @@ class Q3Things final : public WorldThings {
   bool stood_in_ = false;
   int32_t before_ms_ = 0, now_ms_ = 0;  // the frame before this one's clock, and this one's
 
-  Q3Fallen fallen_;  // the dead as they fall (v_ragdoll)
+  Q3Fallen fallen_;          // the dead as they fall (v_ragdoll)
   Q3SharedFx shared_;        // what the shared effects light in place of ours this frame
   ThingsMuzzle own_muzzle_;  // the viewer's gun's muzzle the shared fire burns on (own_muzzle)
   // v_deathcam: where `entity`'s (0: the viewer's) head is: his fallen body's, else the

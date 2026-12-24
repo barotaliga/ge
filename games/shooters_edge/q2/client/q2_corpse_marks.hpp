@@ -1,7 +1,7 @@
 // Quake II's figures' corpse marks (q2_corpse_marks.cpp), as the module's row gives them
 // (ClientModule::corpse_marks).
 //
-// ge:summary Quake II's figures' corpse marks by model file: which fall when they die, and their bones
+// ge:summary Quake II's figures' corpse marks by model file: which fall when they die, their bones
 // ge:keywords corpse-marks q2_corpse_marks ragdoll marks
 // ge:skill assets shooter
 // ge:test tests/shooters_edge_fallen_test.cpp

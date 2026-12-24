@@ -26,8 +26,8 @@ void fallen_boxes(const WorldModels& m, const Placed& p, const BodyPose& pose,
   const int32_t place = p.fallen >= 0 ? p.fallen : fallen_of(m.fallen.bodies, p.entity);
   const Fallen& b = m.fallen.bodies.bodies[size_t(place)];
   const std::vector<uint8_t>& owner = b.makeup->hide.owner;
-  const std::vector<float>& at = m.shapes[m.fallen.pool.skin(place)].positions[size_t(
-      pose.fallen->now.frame_a)];
+  const std::vector<float>& at =
+      m.shapes[m.fallen.pool.skin(place)].positions[size_t(pose.fallen->now.frame_a)];
   int pieces = 0;
   for (int32_t i = 0; i < b.corpse.parts; i++) pieces += b.corpse.island[size_t(i)] == i;
   thread_local std::vector<float> piece;

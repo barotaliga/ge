@@ -58,10 +58,8 @@ void list_movers(const WorldModels& m, const br::Map& map, std::span<const Place
     const uint32_t n = m.brush_of[size_t(p.modelindex)];
     if (n == 0 || n >= map.models.size()) continue;
     const br::Model& bm = map.models[n];
-    const float lo[3] = {bm.mins[0] + p.origin.x, bm.mins[1] + p.origin.y,
-                         bm.mins[2] + p.origin.z};
-    const float hi[3] = {bm.maxs[0] + p.origin.x, bm.maxs[1] + p.origin.y,
-                         bm.maxs[2] + p.origin.z};
+    const float lo[3] = {bm.mins[0] + p.origin.x, bm.mins[1] + p.origin.y, bm.mins[2] + p.origin.z};
+    const float hi[3] = {bm.maxs[0] + p.origin.x, bm.maxs[1] + p.origin.y, bm.maxs[2] + p.origin.z};
     double a[3], b[3];
     br::to_engine(lo, a);
     br::to_engine(hi, b);
@@ -327,8 +325,8 @@ std::span<const Placed> fall_models(ge::gpu::Device* d, WorldModels& m, const br
     const Fallen& b = f.bodies.bodies[i];
     if (!b.used) continue;
     any = true;
-    write_fallen(m.has_morph ? d : nullptr, m.has_morph ? &m.morph : nullptr, m.shapes, f.pool, b, int32_t(i),
-                 m.shapes[f.looks[i].rest]);
+    write_fallen(m.has_morph ? d : nullptr, m.has_morph ? &m.morph : nullptr, m.shapes, f.pool, b,
+                 int32_t(i), m.shapes[f.looks[i].rest]);
   }
   if (!any) return placed;
 

@@ -1,5 +1,5 @@
-// WHAT THE DEATH LABS SAY OF A FALLEN BODY (client/fallen.hpp), whichever game's it is: read off the
-// bodies after every frame drawn.
+// WHAT THE DEATH LABS SAY OF A FALLEN BODY (client/fallen.hpp), whichever game's it is: read off
+// the bodies after every frame drawn.
 //
 // - THE SKIN: the worst any edge of a whole body's mesh is stretched against the pose it fell in.
 // - THE GROUND: how far its deepest vertex lies under the lowest ball of its flesh, which rests on
@@ -89,8 +89,8 @@ inline void note_fallen(const client::FallenBodies& f, FallenNotes& n) {
     const ge::ragdoll::FleshPart& at = b.corpse.part[size_t(p)];
     const ge::ragdoll::Solid& solid = b.corpse.body->part[size_t(p)];
     for (int32_t i = 0; i < solid.balls; ++i)
-      ball = std::min(ball, at.at.p.y + ge::core::rotate(at.at.q, solid.ball[size_t(i)]).y -
-                                solid.ball_r);
+      ball = std::min(
+          ball, at.at.p.y + ge::core::rotate(at.at.q, solid.ball[size_t(i)]).y - solid.ball_r);
   }
   n.sunk = std::max(0.0, ball - low);
 }

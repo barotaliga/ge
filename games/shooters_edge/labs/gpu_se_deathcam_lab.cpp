@@ -12,8 +12,9 @@
 // classic view, 1 the eyes on the head kept level, 2 turning with the head), a sheet of moments
 // with the three side by side and a GIF of each; and, measured off the frames drawn, how far the
 // eye is from the head at the end (a gibbed head's eye rides 8 units, 0.2 m, over its origin), how
-// far the view rolls, and the fallen body's spin (its trunk's) and the head's turn. Without `--game` it is the fixture halls (kits/brush): the
-// numbers alone (no models, so no body and no pictures), so the smoke run checks the deaths.
+// far the view rolls, and the fallen body's spin (its trunk's) and the head's turn. Without
+// `--game` it is the fixture halls (kits/brush): the numbers alone (no models, so no body and no
+// pictures), so the smoke run checks the deaths.
 //
 // ge:summary Lab: the player killed and gibbed by his own rocket, his eyes at each v_deathcam
 // ge:keywords lab se-deathcam v_deathcam death-camera head gib ragdoll spin avelocity tumble

@@ -25,7 +25,7 @@
 //
 // ge:summary The dead as jointed bodies: laid down from their last pose, struck, stepped, torn
 // ge:keywords ragdoll fallen corpse v_ragdoll lay_down step_fallen burst_fallen meet_figure gib
-// ge:keywords FallenBodies FallenWorld FallenEvent mover lift hand-over respawn crowd places
+// ge:keywords fallen-bodies fallen-world fallen-event mover lift hand-over respawn crowd places
 // ge:skill shooter assets
 // ge:test tests/shooters_edge_fallen_test.cpp
 #pragma once

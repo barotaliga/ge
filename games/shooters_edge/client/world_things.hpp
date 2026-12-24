@@ -96,8 +96,8 @@ struct ThingsMuzzle {
 };
 
 // v_deathcam (death_view.hpp): where the viewer's head is as a frame drew it, a game that draws its
-// own figures writing it into `FxFrame::own_head`: his fallen body's head bone (`body`: the eye on it
-// out of the face, its turn since death and the body's centre of mass, world m), or the head his
+// own figures writing it into `FxFrame::own_head`: his fallen body's head bone (`body`: the eye on
+// it out of the face, its turn since death and the body's centre of mass, world m), or the head his
 // burst threw (`piece`: where, world m, and how it lies, the map's angles in degrees).
 struct ThingsHead {
   bool body = false, piece = false;

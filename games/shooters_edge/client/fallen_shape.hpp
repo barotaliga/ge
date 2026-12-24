@@ -1,12 +1,13 @@
-// A FALLEN BODY'S MESH AS IT LIES NOW, whoever draws it: its skin carried by its bones, cut where it
-// came apart, and what was inside it laid bare at each stump. The vertex-model pass writes it into
-// its buffers (fallen_draw.hpp); Quake III Arena's drawer into its frame's meshes (q3_fallen.hpp).
+// A FALLEN BODY'S MESH AS IT LIES NOW, whoever draws it: its skin carried by its bones, cut where
+// it came apart, and what was inside it laid bare at each stump. The vertex-model pass writes it
+// into its buffers (fallen_draw.hpp); Quake III Arena's drawer into its frame's meshes
+// (q3_fallen.hpp).
 //
 //   if (cut_fallen(body, shape)) ...;   // its triangles are others now
 //   carry_fallen(body, shape, pose);    // and its vertices, wherever it moved
 //
-// ge:summary A fallen body's triangles as it is torn now and its vertices as it lies, for any drawer
-// ge:keywords ragdoll fallen cut_fallen carry_fallen FallenShape FallenPose stump gib normals weld
+// ge:summary A fallen body's triangles as torn now and its vertices as it lies, for any drawer
+// ge:keywords ragdoll fallen cut_fallen carry_fallen fallen-shape fallen-pose stump gib weld
 // ge:skill render shooter
 // ge:test tests/shooters_edge_fallen_test.cpp
 #pragma once

@@ -7,6 +7,9 @@
 #include "shooters_edge/client/own_skeleton.hpp"
 
 #include <algorithm>
+#include <array>
+#include <numeric>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -25,10 +28,10 @@ using cl::OwnJoint;
 using ge::core::Vec3;
 using rg::PartKind;
 
-constexpr int kBodyPiece = 0;          // FigureParts::piece_of
-constexpr double kFootM = 0.17;        // a foot forward of its ankle, and a hand past its fist's
-constexpr double kHandM = 0.06;        // middle: the figure's joints end there
-constexpr double kFootDropM = 0.05;    // the toes this far under the ankle
+constexpr int kBodyPiece = 0;        // FigureParts::piece_of
+constexpr double kFootM = 0.17;      // a foot forward of its ankle, and a hand past its fist's
+constexpr double kHandM = 0.06;      // middle: the figure's joints end there
+constexpr double kFootDropM = 0.05;  // the toes this far under the ankle
 
 struct Row {
   std::string_view name, parent;
@@ -69,27 +72,28 @@ std::vector<uint32_t> taken(const cl::OwnFigure& f, const ge::morph::Model& mode
   return {};
 }
 
-// The piece `piece` of the mesh as gear on part `parent`: a bone along its longest side.
+// Held gear on part `parent`: a straight bone through the middle of the mesh `at`, as long as the
+// mesh is along the axis it reaches furthest on.
 void add_gear(rg::Skeleton& s, std::string_view name, std::string_view parent,
               std::span<const Vec3> at) {
   if (at.empty()) return;
-  Vec3 mid{0, 0, 0}, lo = at[0], hi = at[0];
-  for (const Vec3& p : at) {
-    mid = ge::detail::add(mid, ge::detail::mul(p, 1.0 / double(at.size())));
-    lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)};
-    hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
+  constexpr std::array<double Vec3::*, 3> kAxes{&Vec3::x, &Vec3::y, &Vec3::z};
+  Vec3 mid{0, 0, 0}, half{0, 0, 0};
+  double most = -1;
+  for (const auto axis : kAxes) {
+    const auto [least, furthest] = std::ranges::minmax(at, {}, axis);
+    const double reach = furthest.*axis - least.*axis;
+    mid.*axis = std::accumulate(at.begin(), at.end(), 0.0,
+                                [&](double sum, const Vec3& p) { return sum + p.*axis; }) /
+                double(at.size());
+    if (reach <= most) continue;
+    most = reach;
+    half = {0, 0, 0};
+    half.*axis = reach / 2;
   }
-  const Vec3 size = ge::detail::sub(hi, lo);
-  Vec3 half{0, 0, 0};
-  if (size.x >= size.y && size.x >= size.z)
-    half.x = size.x / 2;
-  else if (size.y >= size.z)
-    half.y = size.y / 2;
-  else
-    half.z = size.z / 2;
-  const int32_t i = s.add(name, s.find(parent), PartKind::gear, 0, ge::detail::sub(mid, half),
-                          ge::detail::add(mid, half));
-  if (i >= 0) s.part[size_t(i)].pieces.push_back(mid);
+  const int32_t bone = s.add(name, s.find(parent), PartKind::gear, 0, ge::detail::sub(mid, half),
+                             ge::detail::add(mid, half));
+  if (bone >= 0) s.part[size_t(bone)].pieces.push_back(mid);
 }
 
 }  // namespace

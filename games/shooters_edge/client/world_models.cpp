@@ -543,8 +543,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     if (!k.held_at.empty()) hold_in_place(k.held_at, g.now);
     const auto last = m.last_pose.find(p.entity);
     // A fallen body: its own mesh in the pool, in the skin of the figure it was.
-    const FallenMesh* fallen =
-        p.fallen >= 0 ? &m.fallen.pool.mesh[size_t(p.fallen)] : nullptr;
+    const FallenMesh* fallen = p.fallen >= 0 ? &m.fallen.pool.mesh[size_t(p.fallen)] : nullptr;
     if (fallen != nullptr) {
       g.model = m.fallen.pool.skin(p.fallen);
       g.now = fallen->now;
@@ -820,8 +819,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     if (p.holo_shell > 0) add_hologram_shell(m, p, g);
     // The weapon in a copied-in figure's hand: the same place, light and frame, its own picture.
     if (k.held != ModelKind::kNone && k.held < m.figure_kinds.size() && !p.cut &&
-        fallen == nullptr &&
-        m.morph_draws.size() < gr::kMaxMorphDraws) {
+        fallen == nullptr && m.morph_draws.size() < gr::kMaxMorphDraws) {
       const ModelKind& h = m.figure_kinds[k.held];
       gr::MorphDraw hw = g;
       hw.model = h.first;

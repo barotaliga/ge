@@ -3,9 +3,9 @@
 // one of its maps and the player stood `--range` units off it, kept alive. A second later the
 // monster is shot dead from where the player stands: its blood thrown where the round went in and
 // the killing blow along the round's way, as the server sends both for a hitscan kill. Its death
-// is filmed from beside the line between them, the dying animation (`v_ragdoll 0`) beside the fallen
-// body (`v_ragdoll 1`, client/fallen.hpp: the limbs swept through the map's brushes): a GIF and
-// a sheet of moments.
+// is filmed from beside the line between them, the dying animation (`v_ragdoll 0`) beside the
+// fallen body (`v_ragdoll 1`, client/fallen.hpp: the limbs swept through the map's brushes): a GIF
+// and a sheet of moments.
 //
 // With `--game=<folder>` (the folder holding Quake II's base folder) it is the player's own maps,
 // for PRIVATE pictures only. Without it, the lab has nothing to film and says so: the fallen body

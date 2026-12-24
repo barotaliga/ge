@@ -574,20 +574,18 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                                  .movers = {},  // fall_models lists this frame's
                                  .burst_damage = fx.burst_damage};
   const bool falls = f.has_map && f.picture && f.picture->ce.ragdolls;
-  const std::span<const Placed> with_fallen =
-      fall_models(&d, f.models, f.scene.map, fx.models,
-                  {.world = falls ? &fallen_world : nullptr,
-                   .gibbed = fx.burst_now,
-                   .own = fx.has_own ? fx.own.entity : 0,
-                   .t = view.time_s,
-                   .eye = view.eye});
+  const std::span<const Placed> with_fallen = fall_models(&d, f.models, f.scene.map, fx.models,
+                                                          {.world = falls ? &fallen_world : nullptr,
+                                                           .gibbed = fx.burst_now,
+                                                           .own = fx.has_own ? fx.own.entity : 0,
+                                                           .t = view.time_s,
+                                                           .eye = view.eye});
   std::span<const Placed> drawn =
-      f.picture
-          ? filtered_models(
-                f.models,
-                {f.picture->gib_filter, f.picture->dead_body_filter, !f.picture->draw_flame},
-                look::drawn_models(*f.picture, with_fallen), f.kept_models)
-          : with_fallen;
+      f.picture ? filtered_models(
+                      f.models,
+                      {f.picture->gib_filter, f.picture->dead_body_filter, !f.picture->draw_flame},
+                      look::drawn_models(*f.picture, with_fallen), f.kept_models)
+                : with_fallen;
   drawn = f.behind_sky.models(view, drawn);
   // The same with what the game's own things light (a Quake III Arena gun's flash), for the living
   // light's guests.

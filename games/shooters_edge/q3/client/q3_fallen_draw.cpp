@@ -2,7 +2,7 @@
 // tore, else only lit.
 //
 // ge:summary Quake III Arena's fallen bodies drawn: whole and cut surfaces, stumps, kept at rest
-// ge:keywords ragdoll fallen q3 Q3Fallen stump flesh placed-mesh entity-light kept
+// ge:keywords ragdoll fallen q3 q3-fallen stump flesh placed-mesh entity-light kept
 // ge:skill render shooter
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include <algorithm>
@@ -10,8 +10,8 @@
 #include <utility>
 
 #include "assets/image.hpp"
-#include "prof/zones.hpp"
 #include "detail/vec.hpp"
+#include "prof/zones.hpp"
 #include "ragdoll/carve.hpp"
 #include "shooters_edge/q3/client/q3_fallen.hpp"
 
@@ -29,7 +29,8 @@ constexpr std::string_view kFlesh = "fallen/flesh";  // no file: rg::flesh_textu
 constexpr float kBodyRadius = 40;                    // units: what of it a fog volume may hold
 
 // What a body's cuts and stumps come to over its figure's own mesh, at most. Torn at every joint
-// the game's own figures come to 7,094 vertices and 32,670 indices (visor's), and a mod's may to more.
+// the game's own figures come to 7,094 vertices and 32,670 indices (visor's), and a mod's may to
+// more.
 constexpr Q3ThingSize kTornRoom{1, 12000, 56000};
 
 bool same_light(const ba::EntityLight& a, const ba::EntityLight& b) {

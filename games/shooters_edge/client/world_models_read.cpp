@@ -8,8 +8,8 @@
 #include "shooters_edge/client/world_models.hpp"
 
 #include "shooters_edge/client/burning.hpp"
-#include "shooters_edge/client/own_skeleton.hpp"
 #include "shooters_edge/client/fallen_figures.hpp"
+#include "shooters_edge/client/own_skeleton.hpp"
 
 #include <algorithm>
 #include <atomic>

@@ -3,7 +3,7 @@
 // q3_fallen_draw.cpp.
 //
 // ge:summary Quake III Arena's dead: bones worked out, blows read off the scene, laid down, burst
-// ge:keywords ragdoll fallen q3 Q3Fallen makeup killing-blow rail gib burst corpse mover
+// ge:keywords ragdoll fallen q3 q3-fallen makeup killing-blow rail gib burst corpse mover
 // ge:skill shooter
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include "shooters_edge/q3/client/q3_fallen.hpp"
@@ -14,8 +14,8 @@
 #include <string>
 #include <utility>
 
-#include "prof/zones.hpp"
 #include "detail/vec.hpp"
+#include "prof/zones.hpp"
 #include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/q3/client/q3_corpse_marks.hpp"
@@ -39,19 +39,19 @@ using ge::shooter::Vec3f;
 namespace {
 
 constexpr double kUnitM = ge::brush::kUnitM;
-constexpr double kAliveS = 0.5;        // a figure last drawn standing this long ago is dying now
-constexpr double kStampS = 0.1;        // the poses kept of the living are this far apart
-constexpr double kBeforeS = 0.04;      // the least time a limb's way is measured over
-constexpr double kLyingM = 3;          // a burst this near a body's middle is that body's
-constexpr float kStoodUnits = 48;      // a burst this near where a figure stood is that figure's
-constexpr double kKillS = 0.3;         // the blow that killed him landed within this long
-constexpr double kKillM = 1.6;         // and a round this near his middle
-constexpr double kRailM = 1.0;         // a rail this near a body's middle went through it
-constexpr double kPushShare = 0.7;     // how much of the push along that blow is given where it struck
-constexpr double kPushMost = 6;        // m/s
-constexpr double kPushLeast = 0.3;     // so the blow counts as one
-constexpr double kBlastLift = 0.3;     // a blast throws up as well as away
-constexpr int32_t kClipSamples = 4;    // the frames of a clip the bones are found from
+constexpr double kAliveS = 0.5;     // a figure last drawn standing this long ago is dying now
+constexpr double kStampS = 0.1;     // the poses kept of the living are this far apart
+constexpr double kBeforeS = 0.04;   // the least time a limb's way is measured over
+constexpr double kLyingM = 3;       // a burst this near a body's middle is that body's
+constexpr float kStoodUnits = 48;   // a burst this near where a figure stood is that figure's
+constexpr double kKillS = 0.3;      // the blow that killed him landed within this long
+constexpr double kKillM = 1.6;      // and a round this near his middle
+constexpr double kRailM = 1.0;      // a rail this near a body's middle went through it
+constexpr double kPushShare = 0.7;  // how much of the push along that blow is given where it struck
+constexpr double kPushMost = 6;     // m/s
+constexpr double kPushLeast = 0.3;  // so the blow counts as one
+constexpr double kBlastLift = 0.3;  // a blast throws up as well as away
+constexpr int32_t kClipSamples = 4;  // the frames of a clip the bones are found from
 constexpr double kKeepLookS = 0.5;
 
 // Every figure of the game is one kind of body: a corpse left where a player lay is his.
@@ -104,16 +104,16 @@ std::vector<gc::Q3FigurePose> poses_of(const gc::Q3AnimTable& table) {
   };
   std::vector<gc::Q3FigurePose> out{pose(gc::kQ3LegsIdle, 0, gc::kQ3TorsoStand, 0)};
   static constexpr std::pair<int32_t, int32_t> kWith[] = {
-      {gc::kQ3AnimDeath1, gc::kQ3AnimDeath1},     {gc::kQ3AnimDeath2, gc::kQ3AnimDeath2},
-      {gc::kQ3AnimDeath3, gc::kQ3AnimDeath3},     {gc::kQ3LegsRun, gc::kQ3TorsoAttack},
+      {gc::kQ3AnimDeath1, gc::kQ3AnimDeath1},         {gc::kQ3AnimDeath2, gc::kQ3AnimDeath2},
+      {gc::kQ3AnimDeath3, gc::kQ3AnimDeath3},         {gc::kQ3LegsRun, gc::kQ3TorsoAttack},
       {gc::kQ3LegsWalkCrouched, gc::kQ3TorsoAttack2}, {gc::kQ3LegsJump, gc::kQ3TorsoGesture},
-      {gc::kQ3LegsSwim, gc::kQ3TorsoRaise},       {gc::kQ3LegsBack, gc::kQ3TorsoDrop}};
+      {gc::kQ3LegsSwim, gc::kQ3TorsoRaise},           {gc::kQ3LegsBack, gc::kQ3TorsoDrop}};
   for (const auto& [legs, torso] : kWith) {
     const int32_t ln = std::max(table.clips[size_t(legs)].count, 1);
     const int32_t tn = std::max(table.clips[size_t(torso)].count, 1);
     for (int32_t s = 0; s < kClipSamples; ++s)
-      out.push_back(pose(legs, s * (ln - 1) / (kClipSamples - 1), torso,
-                         s * (tn - 1) / (kClipSamples - 1)));
+      out.push_back(
+          pose(legs, s * (ln - 1) / (kClipSamples - 1), torso, s * (tn - 1) / (kClipSamples - 1)));
   }
   return out;
 }
@@ -330,7 +330,8 @@ void Q3Fallen::burst(const Vec3f& at) {
     if (!b.used || b.burst) continue;
     // By where the game has it as well: a body thrown far lies elsewhere than its corpse does.
     double d = length(sub(fallen_middle(b), w));
-    if (b.entity != 0) d = std::min(d, length(sub({b.entity_at[0], b.entity_at[1], b.entity_at[2]}, w)));
+    if (b.entity != 0)
+      d = std::min(d, length(sub({b.entity_at[0], b.entity_at[1], b.entity_at[2]}, w)));
     if (d < best) best = d, place = int32_t(i);
   }
   auto stood = living_.end();
@@ -389,9 +390,8 @@ int32_t Q3Fallen::lay(int32_t entity, const Stand& now, const Stand* before, boo
     }
     if (most > 0) {
       const Vec3 from{killer.at[0], killer.at[1], killer.at[2]};
-      const Vec3 way =
-          killer.blast() ? unit_or_up(add(sub(middle, from), Vec3{0, kBlastLift, 0}))
-                         : Vec3{killer.dir[0], killer.dir[1], killer.dir[2]};
+      const Vec3 way = killer.blast() ? unit_or_up(add(sub(middle, from), Vec3{0, kBlastLift, 0}))
+                                      : Vec3{killer.dir[0], killer.dir[1], killer.dir[2]};
       const double push = std::clamp(dot(born.velocity, way), 0.0, kPushMost) * kPushShare;
       born.velocity = sub(born.velocity, mul(way, push));
       const double share =
@@ -430,8 +430,8 @@ int32_t Q3Fallen::meet(const Figure& figure) {
     l.now = now;
     return -1;
   }
-  const bool known = it != living_.end() && it->second.now.look == now.look &&
-                     t_ - it->second.now.t <= kAliveS;
+  const bool known =
+      it != living_.end() && it->second.now.look == now.look && t_ - it->second.now.t <= kAliveS;
   if (!known && !figure.dying) return -1;
   const Living l = known ? it->second : Living{};
   if (it != living_.end()) living_.erase(it);

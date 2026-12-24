@@ -4,8 +4,8 @@
 //
 // - **Who says when.** A game whose rules leave their dead whole has our own count: the blows since
 //   its death, kBurstDamage of them. One whose rules gib their own dead (FxModule::gibs_its_dead)
-//   says it: a body's entity turned a piece (its head) bursts it at once (`FxFrame::burst_now`), and
-//   so does Quake's own server when a blast takes a figure below its gib line, living or dead.
+//   says it: a body's entity turned a piece (its head) bursts it at once (`FxFrame::burst_now`),
+//   and so does Quake's own server when a blast takes a figure below its gib line, living or dead.
 // - **The game's pieces.** Those of a figure that has a body are hidden while they are what they
 //   came as (`FxState::claimed`): the body's own are what flies. One that no body came of (no
 //   skeleton, every place taken) keeps the game's, given back the frame after.
@@ -73,8 +73,8 @@ void middle_and_way(const Fallen& b, double mid[3], double way[3]) {
     v[0] += p.v.x * m, v[1] += p.v.y * m, v[2] += p.v.z * m;
     sum += m;
   }
-  const ge::core::Vec3 out = way_out({v[0] / std::max(sum, 1e-9), v[1] / std::max(sum, 1e-9),
-                                      v[2] / std::max(sum, 1e-9)});
+  const ge::core::Vec3 out =
+      way_out({v[0] / std::max(sum, 1e-9), v[1] / std::max(sum, 1e-9), v[2] / std::max(sum, 1e-9)});
   const ge::core::Vec3 at = fallen_middle(b);
   mid[0] = at.x, mid[1] = at.y, mid[2] = at.z;
   way[0] = out.x, way[1] = out.y, way[2] = out.z;
@@ -238,8 +238,8 @@ void step_corpses(const FxScene& l, FxState& s, double t, FxFrame& out) {
   }
   if (s.body_blood.empty()) return;
   std::erase_if(s.body_blood, [&](const auto& kv) {
-    return std::ranges::none_of(
-        f.bodies, [&](const Fallen& b) { return b.used && b.serial == kv.first; });
+    return std::ranges::none_of(f.bodies,
+                                [&](const Fallen& b) { return b.used && b.serial == kv.first; });
   });
   for (const Fallen& b : f.bodies) {
     if (!b.used || !b.burst || !bleeds) continue;
