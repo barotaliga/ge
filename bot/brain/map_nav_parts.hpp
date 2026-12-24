@@ -1,6 +1,7 @@
-// THE MAP NAV'S PARTS SHARED BETWEEN ITS FILES (map_nav.cpp, map_nav_push.cpp): a model's box off
-// the map, an entity's origin off its text, and the ways the pushes (`trigger_push`) carry a
-// player. Not for callers outside the map nav: build_map_nav (map_nav.hpp) is its interface.
+// THE MAP NAV'S PARTS SHARED BETWEEN ITS FILES (map_nav.cpp, map_nav_push.cpp, map_nav_ramps.cpp):
+// a model's box off the map, an entity's origin off its text, and the ways the pushes
+// (`trigger_push`) carry a player. Not for callers outside the map nav: build_map_nav (map_nav.hpp)
+// is its interface.
 //
 // ge:summary The map nav's shared parts: a model's box, an origin from text, the pushes' links
 // ge:keywords map_nav_parts model_box origin_of push_links trigger-push jump-pad pad_launch
@@ -12,6 +13,8 @@
 
 #include "bot/brain/bot_view.hpp"
 #include "bot/brain/entities.hpp"
+#include "bot/brain/map_nav.hpp"
+#include "brush/trace.hpp"
 #include "shooter/map_spec.hpp"
 #include "shooter/pmove.hpp"
 #include "shooter/world.hpp"
@@ -28,6 +31,12 @@ struct ModelBox {
 ModelBox model_box(const ge::shooter::MapSpec& spec, int m);
 // "x y z" as a point (an entity's `origin`).
 ge::shooter::Vec3f origin_of(const char* org);
+
+// Whether a train is one car of a conveyor belt (map_lifts.cpp): its ring runs level and jumps back
+// from the belt's end to its start (a corner with Quake II's teleport flag, 1), so nobody rides it
+// round (fact2's eight cars over a pool of slime). It drags whoever stands on it along:
+// `belt_drags` (pilot_movers.hpp).
+bool belt_car(const std::vector<EntityBlock>& blocks, const EntityBlock& train);
 
 // The ways every push that is on from the start carries a player (map_nav_push.cpp).
 std::vector<NavExtraLink> push_links(const NavGraph& g, const ge::shooter::MapSpec& spec,
@@ -46,5 +55,26 @@ std::vector<NavExtraLink> teleport_links(const BotView& s, NavGraph& g,
                                          const ge::shooter::MapSpec& spec,
                                          const std::vector<EntityBlock>& blocks,
                                          const ge::shooter::MoveWorld& world, bool client_view);
+
+// The doors that turn down into a floor or a ramp (map_nav_ramps.cpp): each a solid of `world`
+// where it lies once turned, and a bridge of `bridges` (`NavBridge::ramp`). One that rests as a
+// ramp already is a solid where it rests, its entity in `rest_ramps`;
+// a trapdoor that falls when stepped on is held as it hangs, for the lip it leaves (`trap_lips`).
+void turned_floors(const BotView& s, const ge::shooter::MapSpec& spec,
+                   ge::brush::BrushTracer* tracer, const std::vector<EntityBlock>& blocks,
+                   ge::shooter::MoveWorld& world, std::vector<NavBridge>& bridges,
+                   std::vector<int32_t>& rest_ramps, std::vector<int32_t>& trap_lips);
+// THE WAY OVER A RAMP WHILE IT IS SWUNG UP (`rest_ramps`, train's: at rest it slopes down to the
+// pools, and for the six seconds a shot button holds it up it lies across to the room with the red
+// key): a walk from the floor at its hinge to the floor past its free end, each pace proven with
+// the ramp turned, put in `links`; open only while the ramp is turned (`MapNav::Hatch::span`).
+std::vector<MapNav::Hatch> swung_spans(const BotView& s, const ge::shooter::MapSpec& spec,
+                                       ge::brush::BrushTracer* tracer,
+                                       const std::vector<EntityBlock>& blocks,
+                                       const ge::shooter::MoveWorld& world,
+                                       const std::vector<int32_t>& ramps, const NavGraph& g,
+                                       std::vector<NavExtraLink>& links);
+// The nodes of `g` standing on `br` where it lies turned, whatever the slope.
+void turned_floor_nodes(const ge::shooter::MoveWorld& world, const NavGraph& g, NavBridge& br);
 
 }  // namespace ge::shooterbots::map_nav_parts

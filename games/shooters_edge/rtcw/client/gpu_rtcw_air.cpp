@@ -61,6 +61,7 @@ void RtcwAirDrawn::read(const ThingsRead& r, gc::RtcwRelease release) {
   ribbon_materials_ = {material("smokeTrail"), material("sparkParticle"), material("bloodTrail"),
                        material("flamethrowerFireStream")};
   ribbon_materials_[static_cast<size_t>(RtcwRibbonLook::kBolt)] = material("lightningBolt");
+  ribbon_materials_[static_cast<size_t>(RtcwRibbonLook::kRail)] = material("railCore");
   ribbon_materials_[static_cast<size_t>(RtcwRibbonLook::kSpirit)] = material("zombieSpiritTrail");
   for (const std::string& name : rtcw_puff_pictures()) puff_materials_.push_back(material(name));
   flame_materials_ = puff_materials_.size();
@@ -81,6 +82,7 @@ void RtcwAirDrawn::begin() {
   sources.clear();
   burning.clear();
   burning_pieces.clear();
+  lines = {};
 }
 
 void RtcwAirDrawn::step_flames(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
@@ -200,6 +202,7 @@ void RtcwAirDrawn::add_ribbons(g3::MeshList& list, const RtcwGlowEye& eye, int32
   pieces_.clear();
   for (const auto* ribbons : {&trails.ribbons, &flames_.ribbons, &bolts_.ribbons})
     for (const RtcwRibbon& r : *ribbons) rtcw_ribbon_strip(r, eye, now_ms, &pieces_);
+  for (const RtcwRibbon& r : lines) rtcw_ribbon_strip(r, eye, now_ms, &pieces_);
   ribbon_materials_[static_cast<size_t>(RtcwRibbonLook::kCone)] =
       puff_materials_[flame_materials_ + rtcw_cone_picture(now_ms)];
   if (pieces_.size() > kRibbonPieces) pieces_.resize(kRibbonPieces);
@@ -231,6 +234,13 @@ void RtcwAirDrawn::add_ribbons(g3::MeshList& list, const RtcwGlowEye& eye, int32
           to.rgba[0] = static_cast<uint8_t>(0.8f * lit);
           to.rgba[1] = static_cast<uint8_t>(0.9f * lit);
           to.rgba[2] = static_cast<uint8_t>(lit * (2 - lit / 255));
+          to.rgba[3] = 255;
+        }
+        if (look == RtcwRibbonLook::kRail) {
+          const float lit = static_cast<float>(p.strength[end]);
+          to.rgba[0] = static_cast<uint8_t>(0.4f * lit);
+          to.rgba[1] = static_cast<uint8_t>(0.5f * lit);
+          to.rgba[2] = p.strength[end];
           to.rgba[3] = 255;
         }
         if (look != RtcwRibbonLook::kSpark) continue;

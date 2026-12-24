@@ -109,11 +109,19 @@ std::string own_sky_name(const ba::Scene& scene) {
   return name;
 }
 
-// THE SKY THE MAP STANDS UNDER in the modern look (brush/app/sky_moods.hpp): the mood `word`
-// (r_skies_pick) names, else its own game's row for it or for the sky it asks for, else one dealt
-// to suit its sky's colours.
-void read_map_sky(WorldRead& r, const std::string& map, const GameAdapter& game,
-                  const std::string& word) {
+// THE MAP'S WINDOWS by its own game's table (ClientModule::window_rows), planned as panes of glass.
+ge::brush::WindowPlan read_windows(const ge::brush::Map& map,
+                                   std::span<const ge::brush::MapPicture> pictures,
+                                   std::span<const uint8_t> palette, const GameAdapter& game) {
+  for (const ClientModule* m : client_modules())
+    if (m->window_rows != nullptr && m->adapter != nullptr && m->adapter().game == game.game)
+      return ge::brush::plan_windows(map, pictures, palette, m->window_rows());
+  return {};
+}
+
+// THE SKY THE MAP STANDS UNDER in the modern look (brush/app/sky_moods.hpp): the mood of
+// its own game's row for it or for the sky it asks for, else one dealt to suit its sky's colours.
+void read_map_sky(WorldRead& r, const std::string& map, const GameAdapter& game) {
   std::span<const ge::brush::SkyRow> rows;
   for (const ClientModule* m : client_modules()) {
     if (m->sky_rows == nullptr || m->adapter == nullptr || m->adapter().game != game.game) continue;
@@ -123,16 +131,10 @@ void read_map_sky(WorldRead& r, const std::string& map, const GameAdapter& game,
   r.sky = ba::pick_sky(r.scene.sky_colours, map);
   r.classic = r.sky;
   if (ba::dark_sky(r.sky)) ba::night_over(r.classic, map);
-  const ba::SkyMood* mood = word == "auto" ? nullptr : ba::mood_named(word);
-  if (mood == nullptr && word != "auto")
-    ge::core::output::status("shooters_edge: r_skies_pick " + word +
-                             " names no sky; next: set it to auto or one of " + ba::mood_list());
-  const ge::brush::SkyRow row =
-      mood == nullptr ? ge::brush::row_for(rows, map, own_sky_name(r.scene)) : ge::brush::SkyRow{};
-  if (mood == nullptr) mood = ba::mood_named(row.mood);
+  const ba::SkyMood* mood =
+      ba::mood_named(ge::brush::row_for(rows, map, own_sky_name(r.scene)).mood);
   if (mood == nullptr) mood = ba::mood_named(ba::mood_for(r.sky, map));
   r.own = ba::mood_over(r.sky, *mood);
-  r.land = row.land.empty() ? mood->land : row.land;
   ba::with_type(r.sky, r.own.type);  // the server's hour keeps the mood's air
   r.night = r.sky;
   ba::night_over(r.night, map);
@@ -405,7 +407,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   material_look.sky_as_shown = map_game.game != nullptr && map_game.game->sky_as_shown;
   r->materials = read_materials(files, map.name, map.file,
                                 look::look_of(picture) == look::Look::classic && !foreign,
-                                picture.q3fx.flame_pace, material_look, &map_game);
+                                picture.q3fx.flame_pace, material_look, &map_game, &game);
   const bool by_materials = r->materials != nullptr;
   const std::vector<ge::brush::MapPicture> pictures =
       by_materials ? std::vector<ge::brush::MapPicture>{}
@@ -499,7 +501,11 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   // A Quake II map's sky is its box: our sky's style is picked by what the box shows.
   if (r->scene.map.family == ge::brush::Family::v38 && r->scene.sky_box_face > 0)
     r->scene.sky_colours = ba::sky_box_colours(r->scene);
-  read_map_sky(*r, map.name, map_game, picture.skies_pick);
+  read_map_sky(*r, map.name, map_game);
+  {
+    GE_ZONE("load.read.windows");
+    r->windows = read_windows(r->scene.map, *source.pictures, map_palette, map_game);
+  }
   r->water_lit = double(game.game->water_lit);
   r->top_y = r->scene.maxs[1];
   if (r->materials && !by_materials)  // what lights those things where the map stores no grid
@@ -516,8 +522,9 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     return nullptr;
   }
   bool known = true;
+  // A painted sky holds its own land: one of ours stands round the map only where it is named.
   r->far_kind = ba::far_land_for(
-      r->own, map.name, picture.far_land == "auto" ? r->land : std::string_view(picture.far_land),
+      r->own, map.name, picture.far_land == "auto" ? "off" : std::string_view(picture.far_land),
       &known);
   if (!known) {
     ge::core::output::status("shooters_edge: r_farland " + picture.far_land +

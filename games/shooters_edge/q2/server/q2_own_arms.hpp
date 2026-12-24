@@ -32,6 +32,7 @@
 
 #include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/q2/defs/q2_weapon_table.hpp"
+#include "shooters_edge/q2/server/q2_lent_arms.hpp"
 
 namespace shooters_edge::server {
 
@@ -71,9 +72,11 @@ constexpr float sq_own_blast_reach(const gc::OwnArm& a) { return a.splash > 0 ? 
 
 // Weapon `w`'s runs of frames: the game's, or (`ours` worn) with a fire run as long as our clock:
 // the hand stands one frame ready between two runs, so the run is a frame shorter than the clock. A
-// gun that fires as it is held and the grenade in the hand keep the game's runs.
-inline gc::Q2ArmFrames sq_worn_runs(int w, bool ours) {
+// gun that fires as it is held and the grenade in the hand keep the game's runs. A `lent` weapon's
+// is its own (q2_lent_arms.hpp).
+inline gc::Q2ArmFrames sq_worn_runs(int w, bool ours, const SqLent* lent = nullptr) {
   gc::Q2ArmFrames f = sq_runs(kSqWeapons[w]);
+  if (const SqLentArm* l = sq_lent_arm(lent, w)) f.last_fire = f.last_activate + l->run;
   const bool once = sq_held_fire(w) == gc::Q2Held::once && w != int(SqWeapon::hand_grenade);
   if (const gc::OwnArm* a = ours && once ? sq_own_arm(w) : nullptr)
     f.last_fire = f.last_activate + static_cast<int>(std::lround(a->refire_s * 10)) - 1;

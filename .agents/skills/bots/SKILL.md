@@ -257,6 +257,10 @@ own server, in process (`se-team`), headless.
   One side alone is a draw (dm2: -7.4 on blue, -0.3 on red, for a change even over 24 seeds).
   10-minute matches, 12 seeds. Both sides with it only says whether the game got faster or more
   violent. Each side's speed and bumps: `team.side.<side>.*`.
+- **The whole judgement in one command**: `make bot-judge JUDGE=+<name> MAPS=dm6,dm2 SIZE=2
+  SEEDS=1-12 ARGS="--basedir=<basedir>"` (`se-team --judge`): before and after with everybody on the
+  change, and the head to head from both colours with its give or take and "better", "worse" or
+  "luck". The sets below are for the questions it does not ask.
 - **Six seeds, never one, in one call**: `se-team --seeds=1-6 --variants="on:--sides=1;off:
   --features=-<name> --sides=1;h2h:--features-red=-<name> --sides=1" --client-fed=1 --minutes=10
   --basedir=<basedir> --map=e1m2` plays every variant on every seed in parallel (`--jobs`, one a

@@ -17,6 +17,7 @@
 
 #include "check.hpp"
 #include "ragdoll/box_world.hpp"
+#include "ragdoll/turn.hpp"
 #include "ragdoll_support.hpp"
 
 namespace {
@@ -65,6 +66,48 @@ TEST(every_vertex_goes_with_its_own_limb) {
   CHECK_MSG(other < man.verts / 8,
             std::to_string(other) + " vertices sit on the wrong side of a joint");
   CHECK_MSG(h.worst < 0.04, "a vertex moves " + std::to_string(h.worst) + " heights off its part");
+}
+
+TEST(a_plate_worn_on_the_chest_is_no_arms) {
+  // Armour close to an arm: a sheet that goes with the chest and passes the right elbow by, its
+  // points far denser than the arm's own, so by nearness it would drag the arm along with it.
+  const auto& d = dummy();
+  gr::MeshFrames mesh = d.man.mesh();
+  const int32_t chest = d.part("chest"), fore = d.part("fore.r");
+  const Vec3 elbow = d.hide.skeleton.part[static_cast<size_t>(fore)].from;
+  constexpr int32_t kSide = 32;
+  std::vector<Vec3> sheet;
+  for (int32_t i = 0; i < kSide; ++i)
+    for (int32_t k = 0; k < kSide; ++k)
+      sheet.push_back({elbow.x + 2, elbow.y + 0.35 * i, elbow.z - 0.5 * k});
+  std::array<gr::Placed, gr::kMostParts> home, now;
+  gr::place_parts(d.hide, d.pose(0), home);
+  std::vector<Vec3> at;
+  for (int32_t f = 0; f < d.man.frames; ++f) {
+    const std::vector<Vec3> pose = d.pose(f);
+    gr::place_parts(d.hide, pose, now);
+    at.insert(at.end(), pose.begin(), pose.end());
+    const gr::Placed &from = home[static_cast<size_t>(chest)],
+                     &to = now[static_cast<size_t>(chest)];
+    for (const Vec3& p : sheet)
+      at.push_back(gd::add(to.p, gr::turn_vec(to.q, gr::unturn_vec(from.q, gd::sub(p, from.p)))));
+  }
+  std::vector<uint32_t> tris = d.man.tris;
+  const auto first = static_cast<uint32_t>(d.man.verts);
+  for (uint32_t i = 0; i + 1 < kSide; ++i)
+    for (uint32_t k = 0; k + 1 < kSide; ++k) {
+      const uint32_t a = first + i * kSide + k;
+      tris.insert(tris.end(), {a, a + 1, a + kSide, a + 1, a + kSide + 1, a + kSide});
+    }
+  mesh.at = at, mesh.tris = tris, mesh.verts = d.man.verts + kSide * kSide;
+  const gr::Hide h = gr::make_hide(d.man.skeleton, mesh);
+  int strayed = 0;
+  for (size_t v = first; v < h.owner.size(); ++v) {
+    const gr::PartKind kind = h.skeleton.part[h.owner[v]].kind;
+    strayed +=
+        kind != gr::PartKind::chest && kind != gr::PartKind::belly && kind != gr::PartKind::pelvis;
+  }
+  CHECK_MSG(strayed == 0, std::to_string(strayed) + " of the sheet's vertices went to a limb");
 }
 
 TEST(the_parts_stand_where_the_mesh_does) {

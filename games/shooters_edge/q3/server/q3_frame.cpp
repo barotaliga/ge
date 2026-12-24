@@ -31,6 +31,7 @@
 
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/server/q3_antilag.hpp"
+#include "shooters_edge/q3/server/q3_lent_wear.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 
@@ -253,6 +254,7 @@ void q3_game_frame(Q3Game& g, int32_t time) {
   for (int32_t n = 0; n < level.max_clients; ++n)
     if (g.ents[n].in_use) q3_client_end_frame(g, g.ents[n]);
 
+  q3_lent_frame(g);
   q3_lag_keep(g);
 
   q3_check_warmup(g);

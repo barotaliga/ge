@@ -59,6 +59,7 @@
 #include "render/debug_views.hpp"
 #include "render/fog.hpp"
 #include "render/frame.hpp"
+#include "render/glass.hpp"
 #include "render/sky.hpp"
 #include "render/view.hpp"
 #include "render/xray.hpp"
@@ -83,11 +84,13 @@ using MaterialsReadPtr = std::unique_ptr<MaterialsRead, MaterialsReadDeleter>;
 // look, its flames played at `flame_pace` (1 as scripted), its light and curves as `look` says;
 // null when it is not a 46 map. `game`: the game whose map it is, its scripts read by the rules
 // its content row and the map's name ask (`content::material_rules_of_map`) and its adapter's
-// `material_options`; null: the first rules.
+// `material_options`; null: the first rules. `played`: the game it is played in when that is
+// another (classic remix), whose own scripts lie over the map's game's and are read by its rules.
 MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
                                 std::span<const uint8_t> file, bool classic, float flame_pace,
                                 const ge::brush::app::MaterialLook& look = {},
-                                const GameAdapter* game = nullptr);
+                                const GameAdapter* game = nullptr,
+                                const GameAdapter* played = nullptr);
 // What the loaded `game` needs to stand its own things (ClientModule::make_things) in a map of
 // another family (`name`), which is drawn as every such map is: its materials, and none of the
 // map's. Read for either look, and played over the frame in both.
@@ -149,6 +152,9 @@ void size_materials(ge::gpu::Device& device, WorldMaterials& w, const ge::brush:
 // (ThingsFrame::burning), which must outlive the draws; null: as made, none.
 void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* picture,
                        const Burning* burning = nullptr);
+// The map's brushes that move, as they stand (ThingsFrame::movers): each frame before
+// begin_materials_over, outliving it.
+void materials_movers(WorldMaterials& w, std::span<const FallenMover> movers);
 // What the read holds, for the window's lists: the pictures (`imagelist`), the materials
 // (`shaderlist`), and the game's things' models and skins (`modellist`, `skinlist`).
 void materials_list(const WorldMaterials& w, std::vector<ge::render::AssetRow>* images,
@@ -169,6 +175,8 @@ bool materials_stood_in(const WorldMaterials& w);
 ThingsMuzzle materials_own_muzzle(const WorldMaterials& w);
 // The muzzle a held beam leaves, as the things last drew it (WorldThings::beam_muzzle).
 bool materials_beam_muzzle(const WorldMaterials& w, int entity, float at[3]);
+// The things' dead (WorldThings::fallen); null when they have none.
+const FallenBodies* materials_fallen(const WorldMaterials& w);
 void materials_engine_sky(WorldMaterials& w, bool on);  // this frame's sky is the engine's
 bool materials_own_sky(const WorldMaterials& w);  // the map's own sky is played: no engine sky
 // The same, known once read_materials_scene has read the map (the far land waits on it).
@@ -219,11 +227,22 @@ bool materials_classic_depth(const WorldMaterials& w, ge::render::XrayDepth& dep
 // over the frame from the same `eye`, the things with it, and the view through the portal.
 // `white_share`: bsp_draw.hpp's `Options::brightness`. A frame that began nothing has no things.
 // `fog_volume`: the frame's fog in areas (render/fog.hpp's `Fog::volume_view`), which every stage
-// stands in as the frame's own surfaces do; null: none.
+// stands in as the frame's own surfaces do; null: none. `glass`: the pane that mirrors who stands
+// before it this frame (render/glass.hpp), null or off: none.
 void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const ge::brush::Map& map,
                             const ge::brush::app::MaterialView& eye,
                             const ge::render::FrameUniforms& staged, double white_share,
-                            const wgpu::TextureView* fog_volume = nullptr);
+                            const wgpu::TextureView* fog_volume = nullptr,
+                            const ge::render::GlassMirror* glass = nullptr);
+// The game's figures as a pane of glass mirrors them, into its picture (after the engine's own).
+void encode_materials_mirror(ge::gpu::Device& device, WorldMaterials& w,
+                             const ge::gpu::PipelineSet& pipelines, ge::render::FrameRecorder& rec,
+                             wgpu::CommandEncoder& encoder, const ge::render::GlassMirror& glass,
+                             const ge::render::FrameGroup& frame);
+// The frame's living fog over them, once `staged` has it (brush/app/material_draw.hpp's
+// `material_living_fog`).
+void materials_living_fog(ge::gpu::Device& device, WorldMaterials& w,
+                          const ge::render::FrameUniforms& staged);
 // The view through a portal, before the map's own passes.
 // Before that: what lies behind the map's own sky this frame (brush/app/sky_behind.hpp), the scene
 // of `fog` (null: none), its clouds `clouds_away` map units off, and the flat fog's colour; nothing

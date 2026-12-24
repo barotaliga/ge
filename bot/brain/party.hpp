@@ -66,7 +66,9 @@ constexpr float kPartyStep = 32;       // and looks this far for a way that is o
 constexpr float kPartyFloor = 72;      // with a floor this far under a step up from his height
 constexpr float kPartyOverhead =
     256;  // a ridden mover's bottom this far over his feet stands over him
-constexpr double kPartyStranded_s = 20;   // no way to his goal this long, far from all: stranded
+constexpr double kPartyStranded_s = 20;  // no way to his goal this long, far from all: stranded
+constexpr double kPartyLeft_s =
+    45;  // stood as near as he gets, the people past the leash: left behind
 constexpr double kPartyKillEvery_s = 60;  // and asks for a new start at most this often
 constexpr float kPartyOwnNeed = 40;  // at or under this health a bot heals beside a hurt person
 
@@ -141,14 +143,31 @@ void party_heal_tally(PartyHealTally& t, std::span<const PartyHeld> before,
 // leads out (e1m2: a helper on a ledge at 866,282,320 stood there the last 357 s of the map). As a
 // person in co-op does, he asks for a new start (`kill`: back at a start, the game's own rules for
 // a player's death, Quake's level-start gear or Quake II's), at most once each kPartyKillEvery_s.
-// True on the frame he asks; the host sends the command.
+// LEFT BEHIND is the same: at his goal, the nearest place to the people he can reach, with every
+// one of them past kPartyLeash for kPartyLeft_s (bunk1: two helpers stood 420 s in the pit under a
+// lift the leader had long ridden up). With no route and against a ride's side he asks however near
+// they and his goal are: he may be what holds it (mine4: a helper down on the cart track, the
+// leader on the cart he stopped, 200 s). True on the frame he asks; the host sends the command.
 struct PartyStrand {
   double since = -1;    // standing with no route since (-1: moving)
   double asked = -1e9;  // when he last asked
   int64_t kills = 0;    // times he asked
+  sh::Vec3f at{};       // (party_leader_stranded) the place he has been round since then
 };
 bool party_stranded(PartyStrand& st, const Fighter& f, const MapNav& nav, const BotView& s, int me,
                     double t, const PartyOptions& opt);
+
+// THE LEADER STRANDED: he has kept within kLeaderRound of one place for kLeaderStranded_s, and in
+// that time his way through the map ran out of things to reach (`boxed_at`, WayThrough::boxed_at:
+// when a longer way out was last looked for). A drop into a room whose way out is long shut again
+// (fact1's railgun room, where he stood the last 520 s of the map) or a pit no jump leaves
+// (city1's, 300 s): a new start, asked for as party_stranded's member asks. So is standing there
+// for kLeaderRooted_s whatever his way says: it can plan by a train that never comes back (mine4's
+// shaft, 200 s), and nothing a map makes a player wait for takes that long.
+constexpr float kLeaderRound = 96;        // units round a place that count as staying there
+constexpr double kLeaderStranded_s = 45;  // stood there this long
+constexpr double kLeaderRooted_s = 90;    // or this long, with things left to reach
+bool party_leader_stranded(PartyStrand& st, double boxed_at, const BotView& s, int me, double t);
 
 // LIFT TURNS: members of a party whose routes go onto the same ridden mover (a lift) within
 // their next few nodes take it one at a time. The one aboard it, else the one nearest it, has

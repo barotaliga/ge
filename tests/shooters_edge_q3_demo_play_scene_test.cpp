@@ -182,6 +182,9 @@ std::vector<uint8_t> fought(bool armour = false, bool flying = false, bool speak
       quiet.number = 81, quiet.client = 0;
       entities.push_back(bell);
       entities.push_back(quiet);
+      cn::Q3EntityState torch = bell;  // goes round for as long as it is in the frame
+      torch.number = 82, torch.client = 0, torch.loop_sound = 9;
+      if (k < 3) entities.push_back(torch);
     }
     cn::Q3SnapshotOut to{5000 + k * 200, 0, {}, &me, entities};
     cn::q3_write_snapshot(w, to, nullptr, 0, game.baselines);
@@ -470,13 +473,26 @@ TEST(a_speaker_that_sounds_by_itself_is_heard_each_time_its_wait_is_up) {
   for (int k = 0; k < 5; k++) {
     CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
     for (const cl::DemoSound& x : s.started) {
-      CHECK(x.entity != 81);  // the one waiting for a trigger is silent
+      CHECK(x.entity != 81 && x.entity != 82);  // one waiting for a trigger, one that goes round
       if (x.entity == 80 && x.sound == 9 && x.origin.x == 40.0f) rang.push_back(k);
     }
   }
   // At once, then after 0.4 to 0.6 s: the third or fourth frame of 0.2 s each, and no more.
   CHECK_MSG(rang.size() == 2 && rang[0] == 0 && (rang[1] == 2 || rang[1] == 3),
             std::to_string(rang.size()));
+}
+
+TEST(a_speaker_that_goes_round_is_there_for_its_loop_while_the_server_sends_it) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(fought(false, false, true), d, error));
+  for (int k = 0; k < 5; k++) {
+    CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+    const cl::DemoEntity& torch = d.state.entities[82];
+    CHECK(torch.present == (k < 3));
+    if (k < 3) CHECK(torch.loop == 9 && torch.loop_volume == 181 && torch.model == 0);
+    CHECK(!d.state.entities[80].present && !d.state.entities[81].present);  // no loop of theirs
+  }
 }
 
 TEST(with_cg_debugevents_every_event_is_printed_by_entity_number_and_name) {

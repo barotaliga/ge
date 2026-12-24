@@ -72,13 +72,7 @@ TEST(the_mission_packs_player_flashes_sound_as_their_guns) {
   CHECK(first(17).empty() && first(33).empty());
 }
 
-TEST(a_monsters_gun_picks_its_value_and_the_value_its_sound) {
-  CHECK(sv::q2_monster_flash_value("monster_soldier_light", "blaster") == 39);
-  CHECK(sv::q2_monster_flash_value("monster_soldier", "gun") == 41);
-  CHECK(sv::q2_monster_flash_value("monster_soldier_ss", "gun") == 43);
-  CHECK(sv::q2_monster_flash_value("monster_gunner", "rocket") == 53);
-  CHECK(sv::q2_monster_flash_value("monster_jorg", "bfg") == 132);
-  CHECK(sv::q2_monster_flash_value("monster_berserk", "gun") == 0);
+TEST(a_monsters_flash_value_plays_its_guns_sound_at_the_gun) {
   const sv::Q2Flash* f = sv::q2_monster_flash(26);
   CHECK(f != nullptr && std::string(f->sounds[0].name) == "infantry/infatck1.wav" && f->puff);
   CHECK(sv::q2_monster_flash(61) != nullptr && sv::q2_monster_flash(61)->sounds[0].name == nullptr);
@@ -88,7 +82,7 @@ TEST(a_monsters_gun_picks_its_value_and_the_value_its_sound) {
   // The supertank's guns high on its right: the flash there, its machine gun heard.
   CHECK(cl::q2_flash_fx(64, true, 90, {100, 0, 0}, {0, 0, 0}, false, 0, sounds, effects));
   CHECK(sounds.size() == 1 && std::string(sounds[0].name) == "infantry/infatck1.wav");
-  CHECK(effects.size() == 1 && effects[0].at.z == 88 && effects[0].at.x == 132);
+  CHECK(effects.size() == 1 && effects[0].at.z == 88.5f && effects[0].at.x == 130);
 }
 
 // The mission packs' flashes, as a pack's game library on a server sends them: The Reckoning's

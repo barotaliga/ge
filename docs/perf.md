@@ -776,6 +776,24 @@ pixels in llvmpipe's raster (`material.show`); 240x135 plays at 277 fps, 960x540
 modern look's `sky.tables` is 22.4 ms a frame on lavapipe, 21.4 of it the shafts' volume (128 x
 72 x 32 rays' cloud shadow): any cut there changes the picture, so it waits for a decision.
 
+### Our things in a full match
+
+One recording (q3dm17, sixteen bots under `cr_items se`, a free spectator above the map with about
+twelve of them and most of its items in view) played by `se -timedemo` at 640x360 in the modern look, in
+the container on Mesa's llvmpipe: 845 frames, two runs of each but the parts, medians.
+
+| Drawn with | Frame | GPU span |
+| --- | --- | --- |
+| The game's own weapons and items | 51.6-52.5 ms | 45.0-45.8 ms |
+| Ours, whole at every distance | 60.5-61.0 ms | 56.3-56.5 ms |
+| ... with the game's own items on the floor | 52.4 ms | 48.0 ms |
+| ... with the game's own weapons in the players' hands | 57.4 ms | 53.5 ms |
+| ... without their normals and roughness | 59.4 ms | 55.4 ms |
+| Ours, two coarser levels for where they are small (45% and 25% of the triangles, `morph::coarser`, `q3/client/q3_own_items.cpp`) | 53.9-54.1 ms | 49.3-49.4 ms |
+
+The parts were found with each switched off in a scratch build. `r_lodbias -2` draws every level
+whole again. At 15% the last level cost 1 ms less and lost the painted band off a box of shells.
+
 ### Ours against the originals: the 95% line
 
 The bar (Niclas, 2026-12-12): each game's classic build at `r_quality 0` plays its demos and loads
@@ -1050,6 +1068,55 @@ its shape, three small turns a bone a pass:
 
 Not taken: a turn found exactly in one step (33 µs). The slow approach about a long bone's own line
 is what stops a landed body ringing, and its skin stretched further.
+
+## A torn body's inside
+
+`carry_raw`, a call a frame for each body with a joint torn, carried every stump a tear could ever lay
+bare: 7,600 to 12,800 vertices on seven creatures of 250 to 870 vertices, of which one to three joints'
+worth are drawn. Now it carries those, and the rest wait at their part's centre. The best of 300 calls,
+`-O2`, the container:
+
+| Creature | Its own skin | The inside before | After |
+| --- | --- | --- | --- |
+| 254 vertices, 2 joints torn | 10 µs | 155 µs | 17 µs |
+| 271 vertices, 3 joints torn | 7 µs | 73 µs | 13 µs |
+| 495 vertices, 1 joint torn | 12 µs | 104 µs | 19 µs |
+| 865 vertices, 1 joint torn | 19 µs | 154 µs | 21 µs |
+
+Every vertex that is drawn keeps its bits. Where: `engine/ragdoll/carve.cpp`.
+
+## Bodies in the frame
+
+Shooter's Edge's dearest frames with fallen bodies, by `se-timedemo --frames=209,225,349` on Quake's
+demo1 and `--frames=557,891` on Quake III Arena's `four` (a frame's zones past the run's median).
+
+A thing out of sight for one frame forgot its light, so a view that jumped to a full room worked out
+some 20 things' at once. It keeps it now while it stays where it was. `living.body`, the container:
+
+| Frame of demo1 | Before | After |
+| --- | --- | --- |
+| 209 | +1.8 ms | +0.3 ms |
+| 225 | +1.2 ms | not listed |
+| 349 | +1.1 ms | not listed |
+
+Quake III Arena placed, lit and copied every body each frame: 47,000 vertices and 198,000 indices with
+14 down, 2.5 ms of it the copy. It takes only those in a cluster one of the frame's views sees (on
+the mean 4.6 of ten on `four`), written once. The pictures are the same.
+
+The whole frame on the M3 Max at 2560x1440, ms, two runs of each:
+
+| Frame | Before | After | No bodies |
+| --- | --- | --- | --- |
+| demo1, 209 | 7.69, 8.24 | 4.37, 3.54 | 3.39, 3.40 |
+| demo1, 225 | 5.63, 4.59 | 3.09, 2.62 | 2.54, 2.68 |
+| demo1, 349 | 6.05, 5.26 | 3.45, 3.79 | 2.55, 2.82 |
+| `four`, 557 | 7.09, 4.54 | 5.53, 5.59 | 3.71, 3.80 |
+| `four`, 891 | 9.1 (one run) | 5.00, 5.20 | 4.61, 4.56 |
+
+The median frame with bodies is 0.03 ms over the one without in both. What is left is the bodies'
+physics (`fallen.step`): a recording's frame holds six steps and more, a frame of play about one.
+
+Where: `games/shooters_edge/client/figures_living.cpp`, `fallen_shape.cpp`, `q3/client/q3_fallen_draw.cpp`.
 
 ## The upscalers from half size
 
@@ -1414,6 +1481,18 @@ walls' shader is unchanged, so it is `update_sky_lamp` on the CPU, 9 to 11 µs i
 the 4-core Linux container (the air kept while the sun stands, the clouds asked a few ways a
 frame), and `relight.bounce`, which runs only while the sky's light has changed by 1 % or more.
 
+The games with it, 2026-12-24, M3 Max, release, 2560x1440, r_quality 10, medians of four rounds, each
+map's light cached first; before is main without it:
+
+| Demo | Frame | GPU | `relight.bounce` (GPU) | `living.body` (CPU, mean) | fps |
+| --- | --- | --- | --- | --- | --- |
+| Quake demo1 | 4.22 -> 4.24 ms | 3.54 -> 3.55 ms | 0.043 -> 0.043 ms | 0.17 -> 0.26 ms | 229 -> 230 |
+| Quake II demo1 | 3.83 -> 3.85 ms | 3.32 -> 3.33 ms | 0.148 -> 0.156 ms | 0.19 -> 0.26 ms | 259 -> 258 |
+| Quake III Arena four | 3.67 -> 3.65 ms | 3.05 -> 3.06 ms | 0.094 -> 0.109 ms | none in sight | 259 -> 256 |
+
+With `bsp.living`'s part (`update_sky_lamp`) the processor's work grows by 0.10 ms in Quake and 0.13 ms
+in Quake II; the frame waits for the GPU there, so it does not show.
+
 ## One lamp's sums
 
 The still lamps' light is most of the walls, so five ways to write it were timed on the M3 Max
@@ -1503,3 +1582,35 @@ view). Median of the pass at 320x180 on the container's software renderer, moder
 | Quake III Arena four | 22.6 ms | 7.8 ms |
 
 The timedemos' pictures and seven rooms of e1m1 and base2 (`se-client`) are byte for byte the same.
+
+## The software look's see-through layers
+
+Quake II's software look blends its see-through faces a layer at a time. A face the map's visibility
+hides from the eye now joins no layer (windows behind walls did), and a layer's passes touch only the
+box of pixels its faces cover (`over_boxes`, `kits/brush/app/screen_box.hpp`); `bsp_runs.wgsl` stops at
+a run's start instead of reading its whole piece. base1's window, 2560x1440, M3 Max, GPU span, the
+median of three runs of each build in swapped order (`se-client --spans=120`, the `classic` picture):
+
+| Eye | Before | After | `bsp.ids.runs` |
+| --- | --- | --- | --- |
+| `60,20,60`, yaw 115 | 7.44 ms | 4.74 ms | 4.03 to 1.17 ms |
+| `60,20,60`, yaw 25 | 6.45 ms | 3.45 ms | 4.00 to 0.94 ms |
+
+The picture is the same to the pixel there and in 54 pictures from eleven maps.
+
+## A large map's first frame
+
+2026-12-24. `mge2m1`, one of the newest Quake maps, was drawn 42.9 s after it was asked for on the
+M3 Max, 25.7 s of them one frame that stood still: a sample of its main thread showed the haze over
+its slime (`bsp_fog`), whose rays straight up tried every triangle of the map. Another 15 s went to the
+hearing table (`build_phs`) on the loader's thread. The container has no such map, so these are maps
+it has, `-O2`, a build running beside:
+
+| Change | Before | After | Where |
+| --- | --- | --- | --- |
+| The faces over a point found through a grid of the plan (`hip2m3`: 57 volumes, 30k triangles) | 1296 ms | 1.8 ms, the grid 4.1 ms | `kits/brush/app/plan_faces.hpp` |
+| The same on `r2m7`, 118 volumes | 2360 ms | 3.4 ms, the grid 4.2 ms | |
+| Each distinct visible row summed once, over its bytes that hold anything, on threads of its own (`hip2m3`: 2439 clusters) | 82.9 ms | 38.4 ms | `kits/brush/map.cpp` |
+| The same on `r2m1`, 2195 clusters | 62.9 ms | 12.4 ms | |
+
+The answers are the same, bit for bit, on the 40 largest maps of the first game and its two packs.

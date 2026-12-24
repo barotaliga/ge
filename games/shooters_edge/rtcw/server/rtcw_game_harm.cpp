@@ -6,6 +6,7 @@
 // ge:skill shooter
 // ge:test tests/rtcw_game_harm_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_opening.hpp"
 
 #include <algorithm>
@@ -19,6 +20,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_anims.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
@@ -117,7 +119,8 @@ void die(RtcwGameRules& r, const RtcwBlow& blow) {
   ++ps.persistant[kRtcwKeptDeaths];
   std::fill(std::begin(ps.powerups), std::end(ps.powerups), 0);
   ps.weapon = gc::kRtcwWeaponNone;
-  ps.maxs[2] = e.r.maxs.z = kLyingTop;
+  const sh::BodyBoxes* body = cast ? nullptr : sh::body_boxes(r.set.body);
+  ps.maxs[2] = e.r.maxs.z = body != nullptr ? body->dead_top : kLyingTop;
   e.r.contents = gc::kRtcwCorpse;
   e.s.loop_sound = 0;
   // It lies level, facing as it did.
@@ -271,8 +274,10 @@ int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow) {
   damage = std::max(damage, 1);
 
   int32_t& armour = ps.stats[gc::kRtcwStatArmor];
-  const int32_t kept =
-      blow.cause == gc::kRtcwDeathWater ? 0 : gc::rtcw_armour_keeps(damage, armour);
+  const gc::RtcwWorn* worn = cast ? nullptr : gc::rtcw_worn(r.set.wear, r.set.release);
+  const int32_t kept = blow.cause == gc::kRtcwDeathWater ? 0
+                       : worn != nullptr ? gc::rtcw_worn_armour_keeps(*worn, ps, damage)
+                                         : gc::rtcw_armour_keeps(damage, armour);
   armour -= kept;
   gc::RtcwHit hit{.target = who,
                   .by_cast = by_cast,

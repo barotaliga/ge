@@ -59,6 +59,14 @@ inline constexpr Replacement kReplacements[] = {
      "a bare model; the engine's laser is a streak of red light that lights the walls it passes"},
     {"progs/zom_gib.mdl", "missile.flesh", true,
      "blood specks; the engine's flesh drips dark drops that fall"},
+    {"progs/w_ball.mdl", "missile.void", true,
+     "a bare model; the engine's ball is a dark knot with violet light in its cracks"},
+    {"progs/fireball.mdl", "missile.lava", true,
+     "a bare model; the engine's lava ball burns, smokes and drips molten drops"},
+    {"models/objects/loogy/tris.md2", "missile.acid", true,
+     "a bare model; the engine's acid drips, glows green and splashes off the wall"},
+    {"progs/s_light.mdl", "monster.charge", true,
+     "a bare model between his claws; the engine's sparks crawl in to a growing light there"},
     // The monsters that fire a gun: the model drawn as it is, with the engine's muzzle fire at its
     // gun when it shoots (a caster's flash stays a light alone).
     {"progs/soldier.mdl", "monster.gun", true,

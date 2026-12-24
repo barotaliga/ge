@@ -6,7 +6,7 @@
 //
 // ge:summary Test: a map's lights sorted by the sources the player sees; lamp and accent textures
 // ge:keywords test light-sources sort_lights glow_of palette_glows accent_lights fill-light handed
-// ge:keywords sourced_bake_lights lamp-texture accent sky-light
+// ge:keywords sourced_bake_lights lamp-texture accent sky-light living_lamps sky-dome
 // ge:skill brush
 #include "brush/light_sources.hpp"
 
@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "brush/living_lamps.hpp"
 #include "check.hpp"
 
 using namespace ge::brush;
@@ -320,4 +321,33 @@ TEST(fold_source_gain_smooths_the_bakes_grain_and_keeps_the_plain_lights_edges) 
   CHECK(fold_source_gain(&edge, plain));
   CHECK(std::abs(int(edge.dir[7 * 4 + 3]) - 128) <= 12);  // the lit side: near none
   CHECK(int(edge.dir[8 * 4 + 3]) > 128 + 32);             // the shadow's side: well up
+}
+
+TEST(under_a_sky_that_lights_no_lamp_stands_in_for_it) {
+  Map m = room();
+  Entity e;
+  e.pairs = {{"classname", "light"}, {"origin", "700 0 200"}, {"light", "300"}};
+  m.entities.push_back(e);
+  e.pairs = {{"classname", "light"}, {"origin", "32 32 150"}, {"light", "200"}};
+  m.entities.push_back(e);
+  e.pairs = {{"classname", "light"}, {"origin", "700 0 200"}, {"light", "300"}, {"style", "2"}};
+  m.entities.push_back(e);
+  const std::vector<std::array<float, 3>> albedo(m.textures.size(), {0.5f, 0.5f, 0.5f});
+  const LivingInput was = living_lamps(m, albedo, room_glows());
+  ge::bake::SkyDome dome;
+  for (auto& piece : dome.light) piece = {1, 1, 1};
+  const LivingInput now = living_lamps(m, albedo, room_glows(), nullptr, dome);
+  CHECK(!was.dome.has_value() && now.dome.has_value());
+  // The lamp under the sky goes; the room's stays, and so does one that flickers.
+  CHECK(now.light.lights.size() + 1 == was.light.lights.size());
+  CHECK(now.style.size() == now.light.lights.size());
+  CHECK(was.style.size() == 3 && now.style[0] == 0 && now.style[1] == 2);
+  CHECK(now.light.lights[0].pos[0] == was.light.lights[1].pos[0]);
+  // A map that shows no sky is lit as it was.
+  for (Surface& s : m.surfaces)
+    if (s.kind == SurfaceKind::sky) s.kind = SurfaceKind::planar;
+  m.textures[2].sky = false;
+  const LivingInput shut = living_lamps(m, albedo, room_glows(), nullptr, dome);
+  CHECK(!shut.dome.has_value());
+  CHECK(shut.light.lights.size() == living_lamps(m, albedo, room_glows()).light.lights.size());
 }

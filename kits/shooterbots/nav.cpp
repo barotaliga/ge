@@ -26,6 +26,7 @@ namespace ge::shooterbots {
 
 namespace {
 
+constexpr float kCarRim = 9;       // how wide a car's rim is taken to be, units
 constexpr float kStepHeight = 18;  // the move climbs a step this high without a jump
 constexpr float kArriveUp = 2;     // a proof arrives within this up or down, units
 constexpr float kStall_s = 0.25f;  // a proof getting no nearer for this long is refused
@@ -44,7 +45,6 @@ constexpr float kUpAcross = 2.5f;  // a jump up is tried only this many columns 
 constexpr float kJumpShares[3] = {1, 0.5f, 0.25f};  // a jump's speeds, of maxspeed
 constexpr double kDetour = 1.5;  // a walk this many times a straight run's time needs no jump
 constexpr double kDetourSlack_s = 0.25;
-constexpr float kFloorNormal = kNavFloorNormal;
 constexpr float kTreadStep = 4;  // a tread's search between two columns samples this often, units
 constexpr float kTreadUp = 4;    // a tread stands this far off both columns' floors, units
 
@@ -87,16 +87,15 @@ int32_t mover_holding(std::span<const NavMover> movers, Vec3f p) {
   return -1;
 }
 
-// Free, level floor straight back from `from`, away from `to`, for `dist` units.
-bool room_to_run_up(const MoveWorld& world, Vec3f from, Vec3f to, float dist) {
-  Vec3f dir{from.x - to.x, from.y - to.y, 0};
-  if (normalize(dir) == 0) return false;
-  const Vec3f back = mad(from, dist, dir);
-  const HullTrace along = player_trace(world, from, back);
-  if (along.fraction < 1 || along.startsolid) return false;
-  const HullTrace down = player_trace(world, back, {back.x, back.y, back.z - 2});
-  return down.fraction < 1 && !down.startsolid && down.plane.normal.z >= kFloorNormal &&
-         down.endpos.z >= from.z - 1 && down.endpos.z <= from.z + 1;
+// Whether an elevator's buttons send it a floor at a time from stop `k` to stop `j`.
+bool sent_all_the_way(const NavMover& m, size_t k, size_t j) {
+  const bool up = j > k;
+  for (size_t at = k; at != j; at = up ? at + 1 : at - 1)
+    if (std::none_of(m.calls.begin(), m.calls.end(), [&](const NavMover::Call& c) {
+          return c.stop == static_cast<int32_t>(at) && c.up == up;
+        }))
+      return false;
+  return true;
 }
 
 }  // namespace
@@ -125,7 +124,8 @@ const char* nav_kind_name(NavKind k) {
 
 Solid mover_solid(const NavMover& m, Vec3f origin) {
   if (m.tracer != nullptr)
-    return brushes_solid(*m.tracer, m.brush_model, origin, m.absmin - m.rest, m.absmax - m.rest);
+    return brushes_solid(*m.tracer, m.brush_model, origin, m.absmin - m.rest,
+                         m.absmax - m.rest + Vec3f{0, 0, m.rim});
   Solid s;
   s.kind = SolidKind::brush;
   s.origin = origin;
@@ -761,6 +761,19 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
         prove_in(there, a, b, tries, n, out[a]);
       });
     }
+    // One that stands at its top until a button calls it down (`sinks`) is walked onto there: its
+    // button may be in the wall over it (jail1's way out: planned to from the hall beside it by the
+    // drop down its shaft and the ride up, a way that is shut while it stands there).
+    for (size_t a = rest; m.sinks && a < g.nodes.size(); a++) {
+      const NavNode na = g.nodes[a];
+      each_column(na, kTopGap, [&](int32_t, int32_t, int32_t b) {
+        const NavNode& nb = g.nodes[static_cast<size_t>(b)];
+        const float rise = na.origin.z - nb.origin.z;
+        if (nb.mover == m.ent || rise > kStepHeight || rise < -kStepHeight) return;
+        prove_in(there, static_cast<size_t>(b), static_cast<int32_t>(a), &walk, 1,
+                 out[static_cast<size_t>(b)]);
+      });
+    }
     // Across the top: from each top node to its neighbours there, so one in a wide top's middle
     // (a cage's floor, base3's, its every neighbour on the mover too) walks to an edge and off.
     for (size_t a = rest; a < g.nodes.size(); a++)
@@ -786,7 +799,8 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
   // onto from the nodes beside it and off to them (links kept for that stop: the pilot waits for
   // the platform to be there), and a ride from each to the same spot on its top at every other
   // stop (its run round the track and the waits on the way).
-  for (const NavMover& m : movers) {
+  for (NavMover& m : g.movers) nav_pass_floors(m, g.nodes);
+  for (const NavMover& m : g.movers) {
     if (!moving_platform(m)) continue;
     const size_t ns = m.stops.size();
     std::vector<std::vector<std::pair<Vec3f, int32_t>>> tops(ns);  // (spot on its top, node)
@@ -801,19 +815,40 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
       const int32_t i1 = static_cast<int32_t>((hi.x - g.lo.x) / set.spacing);
       const int32_t j0 = static_cast<int32_t>((lo.y - g.lo.y) / set.spacing);
       const int32_t j1 = static_cast<int32_t>((hi.y - g.lo.y) / set.spacing);
+      // Along a side so narrow that no column fits on it (fact1's plates, as wide as he is), the
+      // middle of the top is stood on. A car's rim takes some of it (mine4's ore carts).
+      const float inside = kPlayerMaxs.x + (m.rim > 0 ? kCarRim : 0);
+      const auto middle = [&](float lo_at, float a0, float a1, int32_t c0, int32_t c1) {
+        for (int32_t c = c0; c <= c1; c++) {
+          const float at = lo_at + set.spacing * (static_cast<float>(c) + 0.5f);
+          if (at - a0 >= inside && a1 - at >= inside) return int32_t{-1};
+        }
+        if (a1 - a0 < 2 * kPlayerMaxs.x) return int32_t{-1};
+        return static_cast<int32_t>(((a0 + a1) * 0.5f - lo_at) / set.spacing);
+      };
+      const int32_t mid_i = middle(g.lo.x, lo.x, hi.x, i0, i1);
+      const int32_t mid_j = middle(g.lo.y, lo.y, hi.y, j0, j1);
       for (int32_t i = i0; i <= i1; i++)
         for (int32_t j = j0; j <= j1; j++) {
           if (i < 0 || j < 0 || i >= g.cols || j >= g.rows) continue;
-          const float x = g.lo.x + set.spacing * (static_cast<float>(i) + 0.5f);
-          const float y = g.lo.y + set.spacing * (static_cast<float>(j) + 0.5f);
-          if (x - lo.x < kPlayerMaxs.x || hi.x - x < kPlayerMaxs.x || y - lo.y < kPlayerMaxs.y ||
-              hi.y - y < kPlayerMaxs.y)
+          const float x = i == mid_i ? (lo.x + hi.x) * 0.5f
+                                     : g.lo.x + set.spacing * (static_cast<float>(i) + 0.5f);
+          const float y = j == mid_j ? (lo.y + hi.y) * 0.5f
+                                     : g.lo.y + set.spacing * (static_cast<float>(j) + 0.5f);
+          if ((i != mid_i && (x - lo.x < kPlayerMaxs.x || hi.x - x < kPlayerMaxs.x)) ||
+              (j != mid_j && (y - lo.y < kPlayerMaxs.y || hi.y - y < kPlayerMaxs.y)))
             continue;
-          column_floors(there, x, y, top, bottom, floors);
           const float stand = hi.z - kPlayerMins.z;  // a player standing on its top
           const Vec3f* on = nullptr;
-          for (const Vec3f& f : floors)
-            if (f.z >= stand - 2 && f.z <= stand + 2) on = &f;
+          // A top that fills its shaft from wall to wall is stood on a hair to a side of the
+          // middle.
+          for (const float aside : {0.0f, -1.0f, 1.0f}) {
+            if (on != nullptr || (aside != 0 && i != mid_i && j != mid_j)) break;
+            column_floors(there, i == mid_i ? x + aside : x, j == mid_j ? y + aside : y, top,
+                          bottom, floors);
+            for (const Vec3f& f : floors)
+              if (f.z >= stand - 2 && f.z <= stand + 2) on = &f;
+          }
           if (on == nullptr) continue;
           NavNode t;
           t.origin = *on;
@@ -974,6 +1009,10 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
           const float lift_s =
               root_of(dot(dz, dz)) / (m.speed > 0 ? m.speed : 150.f) + floors_on * kElevatorPress_s;
           const float ride_s = elevator(m) ? lift_s : run;
+          // Only where a button beside its top sends it on at every floor of the way: one with a
+          // button at its top alone goes down and stays there (ware1's: he stood on it at the
+          // bottom to the end of the map).
+          if (elevator(m) && !sent_all_the_way(m, k, j)) continue;
           int32_t b = -1;
           float best_d = kDockLand * kDockLand;
           for (const auto& [spot2, c] : tops[j]) {

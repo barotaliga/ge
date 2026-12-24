@@ -526,6 +526,59 @@ TEST(every_classic_game_installed_lends_the_others_its_maps_and_parts) {
 #endif
 }
 
+#if SE_BUILT_RTCW
+// `cr_items` reaches Return to Castle Wolfenstein's rules as `sv_wear`, for each game built with
+// it, and is taken off again.
+TEST(return_to_castle_wolfenstein_takes_the_others_weapons) {
+  for (const std::string_view items : {"q1", "q2", "q3"}) {
+    if (!pf::built_game(items)) continue;
+    cl::RemixSettings s;
+    s.enabled = true;
+    s.items = std::string(items);
+    cl::RemixFiles r;
+    r.state.on = true;
+    CHECK_MSG(cl::remix_dress(r, s, "rtcw"), std::string(items));
+    CHECK(r.arms != nullptr && r.worn == nullptr && r.looks == nullptr);
+    CHECK(cl::own_server_remix(r)[0] == std::make_pair(std::string("sv_wear"), std::string(items)));
+    s.items.clear();
+    CHECK(cl::remix_dress(r, s, "rtcw") && r.arms == nullptr);
+  }
+}
+
+// `cr_physics` and `cr_player_collision` reach the same rules as `sv_physics` and `sv_body`.
+TEST(return_to_castle_wolfenstein_takes_the_others_physics_and_boxes) {
+  for (const std::string_view game : {"q1", "q2", "q3"}) {
+    if (!pf::built_game(game)) continue;
+    cl::RemixSettings s;
+    s.enabled = true;
+    s.physics = std::string(game);
+    s.collision = std::string(game);
+    cl::RemixFiles r;
+    r.state.on = true;
+    CHECK_MSG(cl::remix_dress(r, s, "rtcw"), std::string(game));
+    CHECK(r.physics == pf::remix_physics("rtcw", game) && r.physics != nullptr);
+    const std::string line = "set sv_physics \"" + std::string(game) + "\"";
+    CHECK(r.physics->lines.size() == 1 && r.physics->lines[0] == line);
+    const std::vector<std::pair<std::string, std::string>> set = cl::own_server_remix(r);
+    CHECK(set[1] == std::make_pair(std::string("sv_physics"), std::string(game)));
+    CHECK(set[2] == std::make_pair(std::string("sv_body"), std::string(game)));
+  }
+}
+
+// `cr_player`: its players wear each older game's figure, never the other way.
+TEST(return_to_castle_wolfensteins_players_wear_the_others_figures) {
+  if (const pf::RemixFigure* ranger = pf::remix_figure("rtcw", "q1"); pf::built_game("q1"))
+    CHECK(ranger != nullptr && ranger->folder == "q1" && ranger->file == "progs/player.mdl");
+  if (const pf::RemixFigure* grunt = pf::remix_figure("rtcw", "q2"); pf::built_game("q2"))
+    CHECK(grunt != nullptr && grunt->folder == "male" && grunt->file.empty() &&
+          grunt->skin == "grunt");
+  if (const pf::RemixFigure* sarge = pf::remix_figure("rtcw", "q3"); pf::built_game("q3"))
+    CHECK(sarge != nullptr && sarge->folder == "sarge" && sarge->file == "models/players/sarge/");
+  for (const std::string_view played : {"q1", "q2", "q3", "rtcw"})
+    CHECK(pf::remix_figure(played, "rtcw") == nullptr);
+}
+#endif
+
 #if SE_REMIX_Q1_Q3
 // The settings a map asked for inside a running match sends are the ones typed since it started,
 // not the ones the window last opened its files for.
@@ -686,4 +739,57 @@ TEST(cr_sounds_pairs_each_games_multiplayer_sounds) {
     CHECK(!m.q2.empty() && !m.what.empty() && m.classic != m.q2);
     CHECK(m.classic.empty() || pf::heard_as(pf::heard_as(m.classic, "q2"), "q1") != "");
   }
+}
+
+// Another game's map for Return to Castle Wolfenstein (M77gn): its server makes the entities its
+// own, so the window's copy keeps the map's text, whatever game it is of. Quake's map gets brushes
+// off its point tree; Quake III Arena's has them, and they stay as they are.
+TEST(a_map_for_rtcw_has_brushes_and_keeps_its_own_entity_text) {
+  namespace br = ge::brush;
+  br::Fixture f = br::sample_fixture();
+  br::Entity start;
+  start.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "256 192 32"}};
+  br::Entity rocket;
+  rocket.pairs = {{"classname", "weapon_rocketlauncher"}, {"origin", "300 300 24"}};
+  f.entities = {start, rocket};
+  std::string error;
+  const auto load = [&](const std::vector<uint8_t>& bytes, const std::string& other) {
+    std::vector<uint8_t> archive;
+    CHECK_MSG(ge::vfs::write_pak({{"maps/yard.bsp", bytes}}, &archive, &error), error);
+    cl::RemixFiles remix;
+    remix.played = "rtcw";
+    remix.state.on = true;
+    remix.state.other = other;
+    CHECK(cl::add_archive(remix.files, "pak0.pak", archive, error));
+    std::string said = "before";
+    std::unique_ptr<cl::LoadedMap> map = cl::load_remixed_map({}, "yard", &remix, error, &said);
+    CHECK_MSG(map != nullptr, error);
+    CHECK(said.empty());  // nothing swapped here
+    return map;
+  };
+
+  std::vector<uint8_t> bytes;
+  CHECK_MSG(br::write_bsp(f, br::Family::v29, &bytes, &error), error);
+  const std::unique_ptr<cl::LoadedMap> quake = load(bytes, "q1");
+  if (quake == nullptr) return;
+  CHECK(quake->from_game == "q1" && quake->played_by == "rtcw" && !quake->program_rules);
+  CHECK(quake->bsp.map.brushes.empty());  // the file holds none
+  CHECK(quake->spec.brushes != nullptr && !quake->spec.brushes->brushes.empty());
+  CHECK(quake->spec.entities == quake->bsp.map.entity_text);
+  CHECK(quake->spec.entities.find("weapon_rocketlauncher") != std::string::npos);
+
+  br::BrushWorld floor;
+  floor.models.resize(1);
+  const float lo[3] = {-512, -512, -16}, hi[3] = {512, 512, 0};
+  floor.models[0].push_back(br::box_brush(lo, hi, 1, "textures/hall/floor"));
+  floor.entities = f.entities;
+  CHECK_MSG(br::write_brush_world(floor, &bytes, &error, br::Family::v46), error);
+  const std::unique_ptr<cl::LoadedMap> arena = load(bytes, "q3");
+  if (arena == nullptr || arena->spec.brushes == nullptr) return;
+  CHECK(arena->from_game == "q3" && arena->played_by == "rtcw" && !arena->program_rules);
+  CHECK(arena->spec.entities == arena->bsp.map.entity_text);
+  const br::Map &has = arena->bsp.map, &gets = *arena->spec.brushes;
+  CHECK(!has.brushes.empty() && gets.brushes.size() == has.brushes.size());
+  for (size_t i = 0; i < std::min(has.brushes.size(), gets.brushes.size()); i++)
+    CHECK(gets.brushes[i].contents == has.brushes[i].contents);
 }

@@ -19,6 +19,7 @@
 
 #include "bot/brain/look_ahead.hpp"
 #include "bot/brain/pilot.hpp"
+#include "bot/brain/pilot_rim.hpp"
 #include "bot/runs/pilot_run.hpp"
 #include "check.hpp"
 #include "golden.hpp"
@@ -355,6 +356,16 @@ TEST(a_player_standing_on_the_way_is_walked_round_or_waited_for) {
   CHECK_MSG(sb::body_on_way(corridor.world, {0, 0, 24}, {400, 0, 24}, others, round) &&
                 round.x == 0 && round.y == 0,
             "no room round him in a corridor, yet the walk did not wait");
+  // Waited for two seconds he is walked at for two, and waited for again.
+  sb::Pilot p;
+  int walked = 0;
+  for (p.clock_s = 0; p.clock_s < 4; p.clock_s += 0.1) {
+    const bool at_him = sb::pilot_parts::walks_at_body(p, true);
+    CHECK_MSG(!at_him || p.clock_s > 1.9, "a player standing in the way was not waited for");
+    walked += at_him ? 1 : 0;
+  }
+  CHECK_MSG(walked > 15, "a player who never moves was waited for for good (" +
+                             std::to_string(walked) + " of 40 commands walked at him)");
 }
 
 TEST(a_goal_chained_past_a_pickup_is_run_through_not_stopped_at) {
@@ -564,4 +575,34 @@ TEST(a_hop_steps_off_a_deep_narrow_drop_on_its_way_and_walks_on_from_its_foot) {
     CHECK_MSG(lip_jumps_up_top == 0,
               who + ": the well's lip was jumped " + std::to_string(lip_jumps_up_top) + " times");
   }
+}
+
+TEST(a_goal_with_no_way_to_it_is_searched_for_now_and_then_while_he_stands) {
+  sh::Server sv;
+  sv.edicts.assign(2, sh::Edict{});
+  sh::Edict& me = sv.edicts[1];
+  me.origin = {0, 0, 24};
+  me.flags = sh::kFlagOnGround;
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {0, 0, 24};
+  g.nodes[1].origin = {400, 0, 24};  // no link to it
+  const auto searches = [&](bool walks) {
+    sb::PilotBot b;
+    b.pilot.g = &g;
+    b.goals = {1};
+    const sb::CmdSource next = sb::pilot_source(b);
+    int n = 0;
+    for (int k = 0; k < 100; k++) {  // a second of commands
+      if (walks) me.origin.y += 10;
+      next.next(next.ctx, sv, 0, 10);
+      n += b.no_way_ms == 0 ? 1 : 0;
+    }
+    me.origin.y = 0;
+    return n;
+  };
+  CHECK(searches(false) == 4);
+  CHECK(searches(true) == 100);
+  me.flags = 0;  // in the air he may land by a way at any moment
+  CHECK(searches(false) == 100);
 }

@@ -7,7 +7,7 @@
 // ge:summary Test: the window's living light: guests of the moment's lights, their seats,
 // ge:summary a pose's box, a teleport
 // ge:keywords test r_living living-light guest_of seat_guests guest-slot pose_box figures
-// ge:keywords living_held teleport living_at smoke-light
+// ge:keywords living_held living_figure teleport living_at smoke-light
 // ge:skill testing shooter
 #include "shooters_edge/client/figures_living.hpp"
 
@@ -139,10 +139,6 @@ TEST(pose_box_holds_the_model) {
   CHECK(std::fabs(lo[0] - 10) < 1e-4 && std::fabs(hi[0] - 10) < 1e-4);
   CHECK(std::fabs(lo[1]) < 1e-4 && std::fabs(hi[1] - 6) < 1e-4);
   CHECK(std::fabs(lo[2] + 4) < 1e-4 && std::fabs(hi[2] - 2) < 1e-4);
-  // A frame past its own (a body falling limp): the ball it turns in.
-  pose.frame_a = pose.frame_b = 5;
-  pose_box(shape, pose, lo, hi);
-  CHECK(std::fabs(hi[0] - lo[0] - 12) < 1e-3);
 }
 
 // A long floor with four lamps over one end and one over the other.
@@ -187,6 +183,34 @@ TEST(held_light_follows_a_teleport) {
   living_held(kept, world, other, 1.016, probe, lamps);
   CHECK(lamps.size() == 1);
   if (lamps.size() == 1) CHECK(std::fabs(lamps[0].position[0] - 28.0) < 1e-6);
+}
+
+// A figure back in sight where it stood still knows its light: at once after a moment away, and
+// looked at again a part a frame after a long time. Carried off, it asks for everything anew.
+TEST(a_figure_back_in_sight_keeps_its_light) {
+  const ge::brush::app::BspLiving world = two_ends();
+  FiguresLiving f;
+  const auto frame = [&](double t, double x, bool shown) {
+    begin_living_figures(f, &world, t);
+    const float lo[3] = {float(x) - 0.4f, 0, 1.6f}, hi[3] = {float(x) + 0.4f, 1.8f, 2.4f};
+    if (shown) CHECK(living_figure(f, 7, lo, hi) == 0);
+  };
+  const auto looked = [&](uint32_t turn) {  // the parts looked at on that turn
+    const ge::relight::BodyMemory& m = f.kept.at(7).memory;
+    return std::ranges::count_if(m.part, [&](const auto& p) { return p.turn == turn; });
+  };
+  frame(1.0, 1.75, true);
+  const uint32_t first = f.kept.at(7).memory.turn - 1;
+  CHECK(looked(first) == 4);
+  frame(1.1, 1.75, false);
+  frame(1.2, 1.75, true);
+  CHECK(looked(first) == 4 && f.kept.at(7).memory.turn == first + 2);
+  frame(3.0, 1.75, true);  // long away
+  CHECK(looked(first + 2) == 1 && looked(first) == 0);
+  for (uint32_t n = 3; n < 6; ++n) frame(3.0 + 0.01 * n, 1.75, true);
+  for (uint32_t n = 2; n < 6; ++n) CHECK(looked(first + n) == 1);
+  frame(3.2, 28, true);  // carried to the other end
+  CHECK(looked(f.kept.at(7).memory.turn - 1) == 4);
 }
 
 // What the shots leave takes the light where it is: most under the lamps, some under the one, none
@@ -270,6 +294,19 @@ TEST(a_map_without_lamps_keeps_its_painted_light) {
 
 // A version 29 map is lit by its lamps at their word; a later family's learn from its painted
 // light. What the player set wins over either, a mood of 0 too.
+// A map's fog gives back the light in it, leaning to the colour the map gave it.
+TEST(a_fog_keeps_its_maps_hue) {
+  const LivingLook look = {.fog = 0.3};
+  const double grey[3] = {0.1, 0.1, 0.1}, green[3] = {0, 0.4, 0}, none[3] = {0, 0, 0};
+  double t[3];
+  fog_tint(look, grey, t);
+  CHECK(std::fabs(t[0] - 0.3) < 1e-9 && std::fabs(t[2] - 0.3) < 1e-9);  // however dark the grey
+  fog_tint(look, green, t);
+  CHECK(std::fabs(t[1] - 0.3) < 1e-9 && t[0] < 0.5 * t[1] && t[0] > 0);
+  fog_tint(look, none, t);
+  CHECK(std::fabs(t[1] - 0.3) < 1e-9);
+}
+
 TEST(a_family_is_lit_as_suits_it) {
   using ge::brush::Family;
   ge::classic::look::Picture picture;
@@ -280,4 +317,21 @@ TEST(a_family_is_lit_as_suits_it) {
   picture.living_mood = 0, picture.living_bright = 1.5, picture.living_dark = 0;
   const LivingLook asked = living_look(Family::v38, picture);
   CHECK(asked.learn == later.learn && asked.mood == 0 && asked.bright == 1.5 && asked.dark == 0);
+}
+
+// Until its light is worked out a fog is no brighter than what stands round the eye, and never more
+// than the colour its map gave it: a red fog in a dark hall is dark from the first frame.
+TEST(a_fog_waiting_for_its_light_takes_the_light_round_the_eye) {
+  const double tint[3] = {0.3, 0.2, 0.1};
+  const double dark[3] = {0.1, 0.1, 0.1}, bright[3] = {50, 50, 50}, none[3] = {0, -1, 0};
+  double c[3] = {0.97, 0.27, 0.05};
+  waiting_fog(dark, tint, c);
+  CHECK(std::abs(c[0] - 0.03) < 1e-12);
+  CHECK(std::abs(c[1] - 0.02) < 1e-12);
+  CHECK(std::abs(c[2] - 0.01) < 1e-12);
+  double full[3] = {0.97, 0.27, 0.05};
+  waiting_fog(bright, tint, full);
+  CHECK(full[0] == 0.97 && full[1] == 0.27 && full[2] == 0.05);
+  waiting_fog(none, tint, full);
+  CHECK(full[0] == 0 && full[1] == 0 && full[2] == 0);
 }

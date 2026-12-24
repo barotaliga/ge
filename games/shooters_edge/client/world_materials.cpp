@@ -152,6 +152,7 @@ struct WorldMaterials {
   ba::MaterialShow show;
   const ge::classic::look::Picture* picture = nullptr;  // the player's, for the game's things
   const Burning* burning = nullptr;                     // who burns, for the game's figures
+  std::span<const FallenMover> movers;                  // the brushes that move, for its dead
   std::unique_ptr<ba::BspPortal> portal;                // the modern frame's view through a portal
   std::unique_ptr<ba::SkyBehind> behind;                // the modern frame's, under its own sky
   bool made_over = false;
@@ -182,7 +183,8 @@ bool films_play(const WorldMaterials& w) {
 
 MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
                                 std::span<const uint8_t> file, bool classic, float flame_pace,
-                                const ba::MaterialLook& look, const GameAdapter* game) {
+                                const ba::MaterialLook& look, const GameAdapter* game,
+                                const GameAdapter* played) {
   bool known = false;
   if (br::family_of(file, &known) != br::Family::v46 || !known) return nullptr;
   MaterialsReadPtr r(new MaterialsRead);
@@ -190,9 +192,17 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
   r->look = look;
   // The modern look's pictures are made without the light its played stages add, from the scripts
   // as the map's own game reads them.
-  br::MaterialOptions reads;
-  if (game != nullptr) parts::material_reading(*game, files, name, reads);
-  r->pictures = cc::map_textures(files, name, file, r->store, !classic, reads);
+  // Another game's map (classic remix): the played game's scripts are read as the played game
+  // reads them, the map's own game's, which lie under them, as that game does.
+  const bool foreign = game != nullptr && played != nullptr && game->game != played->game;
+  const auto read_as = [&](br::MaterialOptions& own, br::MaterialOptions& theirs) {
+    if (foreign) parts::material_reading(*played, files, name, own);
+    if (game != nullptr) parts::material_reading(*game, files, name, foreign ? theirs : own);
+  };
+  br::MaterialOptions reads, their_reads;
+  read_as(reads, their_reads);
+  r->pictures = cc::map_textures(files, name, file, r->store, !classic, reads,
+                                 foreign ? &their_reads : nullptr);
   br::MaterialOptions options;
   options.merge_add = !classic;  // the classic renderer multiplies two layers, never adds them
   options.vertex_light = look.vertex_light;
@@ -209,8 +219,9 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
     };
   else
     options.pace_of = [flame_of](const br::Material& m) { return modern_pace(m, flame_of(m)); };
-  if (game != nullptr) parts::material_reading(*game, files, name, options);
-  r->set = cc::open_materials(files, options, name);
+  br::MaterialOptions their_options = options;
+  read_as(options, their_options);
+  r->set = cc::open_materials(files, options, name, foreign ? &their_options : nullptr);
   return r;
 }
 
@@ -427,6 +438,8 @@ void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* pict
   w.burning = burning;
 }
 
+void materials_movers(WorldMaterials& w, std::span<const FallenMover> movers) { w.movers = movers; }
+
 void materials_list(const WorldMaterials& w, std::vector<ge::render::AssetRow>* images,
                     std::vector<ge::render::AssetRow>* shaders,
                     std::vector<ge::render::AssetRow>* models,
@@ -486,6 +499,10 @@ ThingsMuzzle materials_own_muzzle(const WorldMaterials& w) {
 
 bool materials_beam_muzzle(const WorldMaterials& w, int entity, float at[3]) {
   return w.read->things != nullptr && w.read->things->beam_muzzle(entity, at);
+}
+
+const FallenBodies* materials_fallen(const WorldMaterials& w) {
+  return w.read->things != nullptr ? w.read->things->fallen() : nullptr;
 }
 
 void materials_engine_sky(WorldMaterials& w, bool on) { w.engine_sky = on; }
@@ -664,6 +681,7 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   frame.look = &r.look;
   frame.picture = w.picture;
   frame.burning = w.burning;
+  frame.movers = w.movers;
   frame.classic = materials_classic(w);
   frame.eye = &from;
   frame.through = w.looks_through ? &w.through.eye : nullptr;
@@ -682,7 +700,8 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
 
 void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const br::Map& map,
                             const ba::MaterialView& eye, const gr::FrameUniforms& staged,
-                            double white_share, const wgpu::TextureView* fog_volume) {
+                            double white_share, const wgpu::TextureView* fog_volume,
+                            const gr::GlassMirror* glass) {
   if (!w.begun) begin_materials_over(w, map, eye, nullptr);
   w.begun = false;
   if (!w.made_over) return;
@@ -703,9 +722,29 @@ void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const br
   }
   if (films_play(w))
     play_world_films(device, r.over_films, r.over.draw, r.over.scene.look, double(eye.seconds));
+  ba::OverMirror pane;
+  if (glass != nullptr && glass->on) {
+    pane.view = &glass->view;
+    std::copy_n(glass->normal, 3, pane.normal);
+    pane.from = glass->from;
+  }
   ba::prepare_over(device, r.over, from, staged, white_share,
                    w.looks_through ? &w.portal->view.staged : nullptr,
-                   w.behind != nullptr ? ba::sky_scene_frame(*w.behind) : nullptr);
+                   w.behind != nullptr ? ba::sky_scene_frame(*w.behind) : nullptr, &pane);
+}
+
+void encode_materials_mirror(ge::gpu::Device& device, WorldMaterials& w,
+                             const ge::gpu::PipelineSet& pipelines, gr::FrameRecorder& rec,
+                             wgpu::CommandEncoder& encoder, const gr::GlassMirror& glass,
+                             const gr::FrameGroup& frame) {
+  if (!w.made_over || !glass.on) return;
+  ba::encode_over_mirror(device, w.read->over, pipelines, rec, encoder, glass.colour_view,
+                         glass.depth_view, frame);
+}
+
+void materials_living_fog(ge::gpu::Device& device, WorldMaterials& w,
+                          const gr::FrameUniforms& staged) {
+  if (w.made_over) ba::material_living_fog(device, w.read->over.draw, staged);
 }
 
 void prepare_materials_behind(ge::gpu::Device& device, WorldMaterials& w,
@@ -713,7 +752,10 @@ void prepare_materials_behind(ge::gpu::Device& device, WorldMaterials& w,
                               const ba::FrameFog* fog, float brightening, bool sky_shown,
                               float clouds_away) {
   if (w.behind == nullptr) return;
-  ba::prepare_sky_behind(device, *w.behind, room, staged, fog, brightening, sky_shown, clouds_away);
+  // The engine's own sky, drawn in place of the materials', has the fog on it already.
+  const bool stands = materials_own_sky(w) || (fog != nullptr && fog->scene.on);
+  ba::prepare_sky_behind(device, *w.behind, room, staged, fog, brightening, sky_shown && stands,
+                         clouds_away);
 }
 
 void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w, const ba::BspDraw& bsp,

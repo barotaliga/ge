@@ -11,11 +11,16 @@
 // ge:keywords pit-lip func_rotating wheel ladder ladder_climb_clear overhang boss2
 // ge:keywords blade_sweep blade new_plat_ride func_new_plat dissolution
 // ge:keywords sunk_step sunk_stair sinking-stair pillar e1m6 e1m3 wait-forever
+// ge:keywords clear_take_offs subway-tracks ware1 hung_bridge belt_car conveyor-belt
 // ge:skill shooterbots testing
 #include <cstdint>
+#include <string>
 #include <vector>
 
+#include "bot/brain/entities.hpp"
 #include "bot/brain/map_nav.hpp"
+#include "bot/brain/map_nav_parts.hpp"
+#include "bot/brain/way_parts.hpp"
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/hull.hpp"
@@ -529,4 +534,94 @@ TEST(nobody_falls_down_the_shaft_of_a_plat_a_touch_calls) {
   plat.by_touch = true;
   CHECK(sb::cut_lift_falls(g, {&plat, 1}) == 1);
   CHECK(g.nodes[1].links == 1 && g.links[static_cast<size_t>(g.nodes[1].first_link)].to == 2);
+}
+
+TEST(a_fall_through_a_pillar_that_sinks_waits_for_it) {
+  // jail4's pillar *24: sunk its top is level with the floor below, raised it fills the fall.
+  sb::NavGraph g;
+  for (const sh::Vec3f at : {sh::Vec3f{0, 0, 280}, {0, 0, 24}, {200, 0, 24}}) {
+    sb::NavNode n;
+    n.origin = at;
+    g.nodes.push_back(n);
+  }
+  const sb::NavExtraLink links[] = {{0, 1, sb::NavKind::drop, 1}, {1, 2, sb::NavKind::walk, 1}};
+  sb::nav_add_links(g, links);
+  sb::NavMover pillar;
+  pillar.ent = 7;
+  pillar.absmin = {-32, -32, -128};
+  pillar.absmax = {32, 32, 0};
+  pillar.travel = {0, 0, 128};
+  CHECK(sb::tag_sunk_falls(g, {&pillar, 1}) == 0);  // a lift that rests down: ridden, not a pillar
+  pillar.sinks = true;
+  CHECK(sb::tag_sunk_falls(g, {&pillar, 1}) == 2);  // the fall, and the walk off where it stands
+  CHECK(sb::way_parts::way_link_mover(g, 0, 1) == 7);
+  CHECK(sb::way_parts::way_link_mover(g, 1, 0) == -1);  // no such link
+  CHECK(sb::tag_sunk_falls(g, {&pillar, 1}) == 0);      // told once
+}
+
+TEST(a_subway_platforms_edge_is_jumped_from_and_its_tracks_still_harm) {
+  // ware1's tracks, a killing box 72 under two platforms: the nodes at the edge the jump over them
+  // leaves are no harm, the one at the edge nothing is jumped from and the one down there are.
+  sb::NavGraph g;
+  g.nodes.resize(5);
+  g.nodes[0].origin = {-120, 0, 24};   // well back
+  g.nodes[1].origin = {-60, 0, 24};    // the edge
+  g.nodes[2].origin = {0, 0, -44};     // on the tracks
+  g.nodes[3].origin = {160, 0, 24};    // the platform beyond
+  g.nodes[4].origin = {-60, 200, 24};  // the edge, nowhere to jump to
+  const std::vector<sb::HurtBox> tracks{{{-30, -512, -72}, {100, 512, -40}}};
+  const auto link = [&](int32_t from, int32_t to, sb::NavKind kind) {
+    sb::NavLink l;
+    l.to = to;
+    l.kind = kind;
+    if (g.nodes[static_cast<size_t>(from)].links++ == 0)
+      g.nodes[static_cast<size_t>(from)].first_link = static_cast<int32_t>(g.links.size());
+    g.links.push_back(l);
+  };
+  link(1, 0, sb::NavKind::walk);
+  link(1, 3, sb::NavKind::jump);
+  link(4, 0, sb::NavKind::walk);
+  std::vector<uint8_t> harm = {0, 1, 1, 0, 1};
+  CHECK(sb::clear_take_offs(g, tracks, harm) == 1);
+  CHECK(harm[1] == 0 && harm[2] == 1 && harm[4] == 1);
+}
+
+TEST(a_deck_hung_across_a_gap_is_a_bridge_and_a_block_let_down_or_one_in_a_shaft_a_lift) {
+  // bunk1's gangway on its posts, floor past either end; jail1's lift floor, walls at its ends.
+  const auto far_pit = ge::test::loop::box({-128, -512, -640}, {128, 512, -600});
+  std::vector<sh::Brush> brushes = {ge::test::loop::box({-512, -512, -640}, {-128, 512, 0}),
+                                    ge::test::loop::box({128, -512, -640}, {512, 512, 0}), far_pit};
+  const std::vector<sh::Brush> plank = {ge::test::loop::box({-128, -48, -16}, {128, 48, 0})};
+  std::vector<sh::HullData> keep, keep_deck, keep_shaft;
+  const sh::MoveWorld deck = hulls_world(plank, plank, keep_deck);
+  const sb::EntityBlock b = pillar("4", "-2");
+  const sh::Vec3f lo{-128, -48, -16}, hi{128, 48, 120};  // the posts over it in its box
+  CHECK(sb::hung_bridge(b, lo, hi, deck.solids[0], hulls_world(brushes, brushes, keep)));
+  // e1m1's first floor: a block as tall as the drop its button lets it down.
+  const std::vector<sh::Brush> thick = {ge::test::loop::box({-128, -48, -238}, {128, 48, 0})};
+  std::vector<sh::HullData> keep_thick, keep_under;
+  CHECK(!sb::hung_bridge(b, {-128, -48, -238}, {128, 48, 0},
+                         hulls_world(thick, thick, keep_thick).solids[0],
+                         hulls_world(brushes, brushes, keep_under)));
+  brushes.push_back(ge::test::loop::box({-512, -512, 0}, {-128, 512, 256}));
+  CHECK(!sb::hung_bridge(b, lo, hi, deck.solids[0], hulls_world(brushes, brushes, keep_shaft)));
+}
+
+// fact2's belt over the slime: its cars jump from its end back to its start.
+TEST(a_level_ring_that_jumps_back_is_a_belt_and_a_ride_is_not) {
+  const auto told = [](const char* back, const char* high) {
+    const std::string text =
+        std::string(R"({ "classname" "func_train" "target" "a" })") +
+        R"({ "classname" "path_corner" "targetname" "a" "target" "b" "origin" "0 0 0" )" + back +
+        R"( }{ "classname" "path_corner" "targetname" "b" "target" "a" "origin" "512 0 )" + high +
+        R"(" })";
+    std::vector<sb::EntityBlock> blocks;
+    std::string error;
+    CHECK_MSG(sb::parse_entity_text(text.c_str(), blocks, error), error);
+    return sb::map_nav_parts::belt_car(blocks, blocks[0]);
+  };
+  constexpr const char* kJumps = R"("spawnflags" "1")";
+  CHECK(told(kJumps, "0"));
+  CHECK(!told("", "0"));       // rides back: a ferry
+  CHECK(!told(kJumps, "96"));  // goes up: a lift
 }

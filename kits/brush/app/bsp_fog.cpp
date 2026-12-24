@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -110,43 +111,21 @@ bool fog_volume_of(const Map& map, const Entity& e, r::FogVolume* out) {
   return true;
 }
 
-double sky_share(const Scene& s, const r::FogVolume& v) {
+double sky_share(const PlanFaces& faces, const r::FogVolume& v) {
   // The floor's points, a little over it; each ray straight up meets the scene's faces.
   const double y0 = v.centre[1] - v.half[1] + 0.1;
-  int seen = 0, open = 0;
+  int open = 0;
   for (int i = 0; i < 8; ++i) {
     for (int j = 0; j < 8; ++j) {
       const double x = v.centre[0] + ((i + 0.5) / 8 * 2 - 1) * v.half[0];
       const double z = v.centre[2] + ((j + 0.5) / 8 * 2 - 1) * v.half[2];
-      double best = 1e30;
-      int kind = -1;
-      for (size_t t = 0; t + 2 < s.indices.size(); t += 3) {
-        const DrawVertex& a = s.vertices[s.indices[t]];
-        if (a.kind != kSolid && a.kind != kSky) continue;
-        const DrawVertex& b = s.vertices[s.indices[t + 1]];
-        const DrawVertex& c = s.vertices[s.indices[t + 2]];
-        // The point in the triangle's plan (x, z) by its barycentric weights.
-        const double d = (b.pos[2] - c.pos[2]) * (a.pos[0] - c.pos[0]) +
-                         (c.pos[0] - b.pos[0]) * (a.pos[2] - c.pos[2]);
-        if (std::fabs(d) < 1e-12) continue;
-        const double wa =
-            ((b.pos[2] - c.pos[2]) * (x - c.pos[0]) + (c.pos[0] - b.pos[0]) * (z - c.pos[2])) / d;
-        const double wb =
-            ((c.pos[2] - a.pos[2]) * (x - c.pos[0]) + (a.pos[0] - c.pos[0]) * (z - c.pos[2])) / d;
-        const double wc = 1 - wa - wb;
-        if (wa < 0 || wb < 0 || wc < 0) continue;
-        const double y = wa * a.pos[1] + wb * b.pos[1] + wc * c.pos[1];
-        if (y > y0 && y < best) {
-          best = y;
-          kind = int(a.kind);
-        }
-      }
-      ++seen;
-      if (kind != kSolid) ++open;
+      if (first_over(faces, x, z, y0).kind != kSolid) ++open;
     }
   }
-  return seen > 0 ? double(open) / seen : 1.0;
+  return double(open) / 64;
 }
+
+double sky_share(const Scene& s, const r::FogVolume& v) { return sky_share(plan_faces(s), v); }
 
 namespace {
 
@@ -157,31 +136,13 @@ constexpr double kHazeBleedM = 0.5;
 // The room over a pool: at 6 by 6 points of its box, how far up from its surface (m) the
 // first wall or sky face lies, the middle of those heights. A pool under a floor (slime run
 // beneath a walkway, a glimpse through a grate) has a few units; an open pit, the room's height.
-double room_over(const Scene& s, const LiquidPatch& p) {
+double room_over(const PlanFaces& faces, const LiquidPatch& p) {
   std::vector<double> ups;
   for (int i = 0; i < 6; ++i) {
     for (int j = 0; j < 6; ++j) {
       const double x = p.box[0] + (i + 0.5) / 6 * (p.box[2] - p.box[0]);
       const double z = p.box[1] + (j + 0.5) / 6 * (p.box[3] - p.box[1]);
-      double best = 1e30;
-      for (size_t t = 0; t + 2 < s.indices.size(); t += 3) {
-        const DrawVertex& a = s.vertices[s.indices[t]];
-        if (a.kind != kSolid && a.kind != kSky) continue;
-        const DrawVertex& b = s.vertices[s.indices[t + 1]];
-        const DrawVertex& c = s.vertices[s.indices[t + 2]];
-        const double d = (b.pos[2] - c.pos[2]) * (a.pos[0] - c.pos[0]) +
-                         (c.pos[0] - b.pos[0]) * (a.pos[2] - c.pos[2]);
-        if (std::fabs(d) < 1e-12) continue;
-        const double wa =
-            ((b.pos[2] - c.pos[2]) * (x - c.pos[0]) + (c.pos[0] - b.pos[0]) * (z - c.pos[2])) / d;
-        const double wb =
-            ((c.pos[2] - a.pos[2]) * (x - c.pos[0]) + (a.pos[0] - c.pos[0]) * (z - c.pos[2])) / d;
-        const double wc = 1 - wa - wb;
-        if (wa < 0 || wb < 0 || wc < 0) continue;
-        const double y = wa * a.pos[1] + wb * b.pos[1] + wc * c.pos[1];
-        if (y > p.level + 0.02 && y < best) best = y;
-      }
-      ups.push_back(best - p.level);
+      ups.push_back(first_over(faces, x, z, p.level + 0.02).y - p.level);
     }
   }
   std::nth_element(ups.begin(), ups.begin() + long(ups.size() / 2), ups.end());
@@ -225,11 +186,17 @@ std::vector<r::FogVolume> brush_fogs(const Map& map, const FogRows& rows) {
 
 std::vector<r::FogVolume> bsp_fog(const Scene& s, const FogRows& rows) {
   std::vector<r::FogVolume> out;
+  // Sorted when the first pool or volume asks: most maps have none.
+  std::optional<PlanFaces> sorted;
+  const auto faces = [&]() -> const PlanFaces& {
+    if (!sorted) sorted = plan_faces(s);
+    return *sorted;
+  };
   if (rows.placed) {
     for (const Entity& e : s.map.entities) {
       r::FogVolume v;
       if (!fog_volume_of(s.map, e, &v)) continue;
-      if (v.sky < 0) v.sky = float(sky_share(s, v));
+      if (v.sky < 0) v.sky = float(sky_share(faces(), v));
       out.push_back(v);
     }
   }
@@ -242,7 +209,7 @@ std::vector<r::FogVolume> bsp_fog(const Scene& s, const FogRows& rows) {
     // No taller than the room over it, less the depth a haze reaches past its box as it is
     // drawn: rising through the floor laid over a pool (slime run beneath a walkway) it would fill
     // the room above. None where that leaves too little.
-    const double h = std::min(rows.slime_height, room_over(s, p) - kHazeBleedM);
+    const double h = std::min(rows.slime_height, room_over(faces(), p) - kHazeBleedM);
     if (h < 0.25) continue;
     v.centre[0] = (p.box[0] + p.box[2]) / 2;
     v.centre[1] = p.level + h / 2;
@@ -268,7 +235,7 @@ std::vector<r::FogVolume> bsp_fog(const Scene& s, const FogRows& rows) {
       }
     }
     v.wind[1] = 0.1;
-    v.sky = float(sky_share(s, v));
+    v.sky = float(sky_share(faces(), v));
     // Over the liquid alone, and only as high as the room over each spot of it: none on a walkway
     // or a bank inside the pool's box, none under a floor laid a hand over the liquid nor in its
     // grate's slits.
@@ -289,7 +256,7 @@ std::vector<r::FogVolume> bsp_fog(const Scene& s, const FogRows& rows) {
       probe.half[2] = (p.box[3] - p.box[1]) / 2;
       probe.half[1] = 1;
       probe.centre[1] = p.level + 1;
-      const double sky = sky_share(s, probe);
+      const double sky = sky_share(faces(), probe);
       const wind::Mist mist = pool_mist(p, *rows.air, rows.hour, sky);
       if (mist.kind == wind::MistKind::none) continue;
       r::MistPlace at;
@@ -370,6 +337,12 @@ r::FlatFog map_flat_fog(const MapFog& fog, double player_sky) {
   const double sky = fog.sky_share >= 0 ? fog.sky_share : player_sky;
   g.sky = std::clamp(sky, 0.0, 1.0) * g.alpha;
   return g;
+}
+
+void thicken_fog(r::FlatFog& fog, double times) {
+  if (times == 1 || !(fog.density > 0)) return;
+  fog.thick = std::max(times, 0.0);
+  fog.sky = 1 - std::pow(1 - std::clamp(fog.sky, 0.0, 1.0), fog.thick);
 }
 
 void lid_hazes(const Map& map, std::span<const Mover> movers, std::span<const r::FogVolume> made,

@@ -15,6 +15,7 @@
 #include "gen3/oob.hpp"
 #include "gen3/path.hpp"
 #include "shooters_edge/classic/protocol/directions.hpp"
+#include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_fire.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
@@ -23,6 +24,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_items.hpp"
 
 namespace shooters_edge::client {
 
@@ -332,6 +334,20 @@ void add_figure(Told& t) {
   t.out.figures.push_back(f);
 }
 
+// What of the game worn lies in this item's place: upright, going round where its game has it so.
+RtcwSceneWornItem worn_lying(const Told& t) {
+  RtcwSceneWornItem out;
+  const gc::RtcwWornItem* row = gc::rtcw_worn_item(t.in.worn, t.s.model);
+  if (row == nullptr || row->gift == gc::RtcwWornGift::kPack) return out;
+  constexpr int32_t kRoundMs = 2048;
+  const float round = static_cast<float>(t.in.time_ms % kRoundMs) * 360.0f / kRoundMs;
+  const float angles[3] = {0, row->turns ? round : t.angles[1], 0};
+  out.item = t.s.model;
+  out.lift = row->lift;
+  out.axes = g3::figure_axes(angles);
+  return out;
+}
+
 void add_item(Told& t) {
   const std::span<const gc::RtcwSpItem> rows = items_of(t.book.release);
   if (t.s.model <= 0 || static_cast<size_t>(t.s.model) >= rows.size()) return;
@@ -371,6 +387,7 @@ void add_item(Told& t) {
   add_model(t, model, axes, false, true);
   if (t.out.models.size() == before) return;
   t.out.models.back().item = t.out.models.back().casts = true;
+  t.out.models.back().lies = worn_lying(t);
   t.out.models.back().treasure = item.kind == gc::kRtcwItemTreasure;
   t.out.models.back().stand = stand;
   t.out.models.back().instead = instead;
@@ -450,6 +467,23 @@ void add_bat(Told& t) {
   add_model(t, t.book.bat, g3::figure_axes(t.angles), false, true);
 }
 
+// What sent it, when that was another game's weapon worn over this one's.
+const RtcwWornLook* worn_sender(const RtcwSceneIn& in, const RtcwEntityState& s) {
+  return s.damage_flags == gc::kRtcwWornMissile ? rtcw_worn_look(in.worn, s.weapon) : nullptr;
+}
+
+void add_worn_flight(Told& t, const RtcwWornLook& look) {
+  constexpr float kLit = 200;
+  if (!look.smokes && look.shines[0] + look.shines[1] + look.shines[2] <= 0) return;
+  RtcwSceneFlight& f = t.out.flights.emplace_back();
+  f.entity = t.s.number;
+  f.path = path_of(t.s.pos);
+  if (look.smokes) f.trail = RtcwTrailKind::kSmoke;
+  std::ranges::copy(look.shines, std::begin(f.light));
+  f.reach = kLit;
+  std::copy_n(t.origin, 3, f.origin);
+}
+
 // What a missile leaves behind it and the light it carries, by its kind or its weapon.
 void add_flight(Told& t) {
   const bool single = t.book.release == RtcwRelease::kSingle;
@@ -505,7 +539,11 @@ int32_t rocket_of(RtcwRelease release) {
 }
 
 void add_missile(Told& t) {
-  add_flight(t);
+  const RtcwWornLook* worn = t.type == Type::kMissile ? worn_sender(t.in, t.s) : nullptr;
+  if (worn != nullptr)
+    add_worn_flight(t, *worn);
+  else
+    add_flight(t);
   if (t.type == Type::kColumn || t.type == Type::kSmokyColumn || t.type == Type::kJet) return;
   int32_t model = 0;
   if (t.type == Type::kPart || t.type == Type::kFlying) {
@@ -519,7 +557,9 @@ void add_missile(Told& t) {
   }
   const bool still = t.s.pos.kind == gc::kRtcwTrStationary;
   const float roll = static_cast<float>((still ? t.s.time : t.in.time_ms / 4) % 360);
+  const size_t before = t.out.models.size();
   add_model(t, model, flying(t.s.pos.delta, roll), false, false);
+  if (worn != nullptr && t.out.models.size() > before) t.out.models.back().worn = t.s.weapon;
 }
 
 void add_mover(Told& t) {
@@ -721,6 +761,12 @@ void add_hit(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityS
     case kMissileHit:
     case kMissileMiss:
       if (event == kMissileHit) h.body = s.other_entity;
+      if (const RtcwWornLook* worn = own ? nullptr : worn_sender(in, s); worn != nullptr) {
+        h.kind = !worn->blast.empty() && worn->smokes
+                     ? worn->bounce.empty() ? RtcwHitKind::kRocket : RtcwHitKind::kGrenade
+                     : RtcwHitKind::kBlade;
+        break;
+      }
       if (blast_of(book.release, s.weapon, &h.kind)) break;
       if (!own && event != kMissileHit) return;
       h.kind = RtcwHitKind::kBlade;
@@ -949,6 +995,7 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
   out->flames.clear();
   out->coils.clear();
   out->columns = book.columns;
+  out->worn = in.worn;
   out->flights.clear();
   out->hits.clear();
   out->beams.clear();

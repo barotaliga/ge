@@ -32,3 +32,7 @@ version read them after and did nothing.
 Start test deaths from random animation frames: from the marked pose alone nobody sat, and the films
 showed that they did. Compare builds over deaths x seeds in one small program linked to the module's objects (seconds a
 round), not over one film.
+
+Count outcomes over random frames, one number each: slid on (path of the pelvis after landing), ends
+sitting (chest over pelvis), hangs still above where it ends. A film from one side makes a man lying
+along the view look as if he sat: film a suspect from a second side before changing a rule for him.

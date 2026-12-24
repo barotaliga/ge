@@ -26,6 +26,7 @@
 // ge:test tests/rtcw_move_test.cpp
 #include <cmath>
 
+#include "brush/trace.hpp"
 #include "core/libm/libm.hpp"
 #include "gen3/body_move.hpp"
 #include "shooter/collision_sets.hpp"
@@ -90,6 +91,10 @@ CollideBody& hand_over(Step& s) {
   b.fall = static_cast<float>(ps.gravity) * s.seconds;
   b.timed = ps.move_time != 0;
   b.options = sh::kCollideWalkWide;
+  if (const RtcwWornMove* worn = s.worn_ground(); worn != nullptr) {
+    b.options = worn->collision().options;
+    b.settle = s.m.water_level < 2;
+  }
   b.ground = !s.ground_plane ? CollideGround::none
              : s.walking     ? CollideGround::walk
                              : CollideGround::steep;
@@ -99,6 +104,21 @@ CollideBody& hand_over(Step& s) {
 
 void hear_step(Step& s, float rise) {
   if (const int32_t size = g3::step_size_class(rise); size > 0) s.event(kEvStep4 + size - 1);
+}
+
+// By Quake's and Quake II's rules a box may come to touch a wall, which their own bodies shake off
+// before they move and Quake III Arena's look at the ground does by itself: a box caught is set
+// free at the first open place an eighth of a unit from it, the nearest looks sideways first.
+void shake_free(CollideBody& b) {
+  constexpr float kEighths[] = {0, 0.125f, -0.125f};
+  if (!b.sweep(b.origin, b.origin).all_solid) return;
+  for (int place = 1; place < 27; ++place) {
+    const Vec3f near =
+        b.origin + Vec3f{kEighths[place % 3], kEighths[place / 3 % 3], kEighths[place / 9]};
+    if (b.sweep(near, near).all_solid) continue;
+    b.origin = near;
+    return;
+  }
 }
 
 // Multiplayer's mounted gun looks a whole unit under the feet; the rest is the set's look.
@@ -249,14 +269,18 @@ void touch(RtcwMove& m, int32_t entity) {
   m.touch[m.touch_count++] = entity;
 }
 
-void carry(Step& s, bool gravity, bool slide_only) {
+void carry(Step& s, sh::CollideMedium medium, bool gravity) {
   RtcwPlayerState& ps = s.ps;
   const float start_z = ps.origin[2];
   CollideBody& b = hand_over(s);
-  // A slide alone, or the slide and a whole step up or none (the set's ground medium steps).
-  b.options = sh::kCollideFullStep | sh::kCollideWalkWide;
-  sh::q3_collision().move(b, slide_only ? sh::CollideMedium::water : sh::CollideMedium::ground,
-                          gravity);
+  if (const RtcwWornMove* worn = s.worn_ground(); worn != nullptr) {
+    worn->collision().move(b, medium, gravity);
+  } else {
+    // A slide alone, or the slide and a whole step up or none (the set's ground medium steps).
+    const bool swims = medium == sh::CollideMedium::water;
+    b.options = sh::kCollideFullStep | sh::kCollideWalkWide;
+    sh::q3_collision().move(b, swims ? medium : sh::CollideMedium::ground, gravity);
+  }
   put(ps.origin, b.origin);
   put(ps.velocity, b.velocity);
   if (b.stepped && (s.multi() || !(ps.entity_flags & kEfDead)))
@@ -266,10 +290,13 @@ void carry(Step& s, bool gravity, bool slide_only) {
 void find_ground(Step& s) {
   RtcwPlayerState& ps = s.ps;
   CollideBody& b = hand_over(s);
+  const RtcwWornMove* worn = s.worn_ground();
+  const sh::CollisionSet& set = worn != nullptr ? worn->collision() : sh::q3_collision();
+  if (set.trace_rules != ge::brush::TraceRules::q3) shake_free(b);
   if (s.multi() && (ps.entity_flags & kEfMountedGun))
     look_down_far(b);
   else
-    sh::q3_collision().find_ground(b);
+    set.find_ground(b);
   put(ps.origin, b.origin);
   s.ground = b.ground_traced ? to_body(b.ground_trace) : RtcwTrace{};
   s.ground_plane = b.ground != CollideGround::none;
@@ -303,6 +330,8 @@ void find_ground(Step& s) {
     if (s.previous_velocity.z < -200) {  // a real fall: the next jump waits
       ps.move_flags |= kRtcwFlagTimeLand;
       ps.move_time = 250;
+      if (worn != nullptr && worn->lands_ms > 0)
+        ps.move_time = s.previous_velocity.z < -400 ? worn->hard_ms : worn->lands_ms;
     }
   }
   ps.ground_entity = s.ground.entity;

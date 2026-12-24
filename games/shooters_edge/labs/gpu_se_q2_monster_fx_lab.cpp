@@ -41,6 +41,7 @@
 #include "lab/gif.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/explosion_scene.hpp"
+#include "lab/png.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/app/monster_fx.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -52,9 +53,11 @@
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/labs/attack_film.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -70,6 +73,7 @@ namespace pf = shooters_edge::profiles;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 namespace es = ge::lab::explosion_scene;
+namespace af = shooters_edge::attack_film;
 
 constexpr int kLooks = 2;
 const char* const kLookNames[kLooks] = {"classic", "modern"};
@@ -87,7 +91,31 @@ struct Kind {  // NOLINT(clang-analyzer-optin.performance.Padding): a few rows, 
   bool pack = false;    // The Reckoning's (`--mod=xatrix`)
   float far = 1;        // the player stood this many times `--range` off (a big one, a beam's)
   bool big = false;     // filmed over the player's shoulder: from beside its gun it fills the frame
+  // Struck by hand: the first and last frame of its swing, which begin the film; -1: a shot does.
+  int swing[2] = {-1, -1};
+  bool gz = false;                // Ground Zero's (`--mod=rogue`)
+  const char* instead = nullptr;  // put in this one's place on the map: it has none in the open
 };
+constexpr Kind blow(const char* name, const char* classname, const char* maps, const char* attack,
+                    int first, int last, float far = 0.3f) {
+  Kind k{name, classname, maps, attack, nullptr};
+  k.far = far;
+  k.swing[0] = first;
+  k.swing[1] = last;
+  return k;
+}
+constexpr Kind packs_blow(Kind k, bool gz) {
+  (gz ? k.gz : k.pack) = true;
+  return k;
+}
+constexpr Kind gz_shot(const char* name, const char* classname, const char* maps,
+                       const char* attack, const char* effect, float far = 1, bool big = false) {
+  Kind k{name, classname, maps, attack, effect};
+  k.far = far;
+  k.big = big;
+  k.gz = true;
+  return k;
+}
 constexpr Kind kKinds[] = {
     {"parasite", "monster_parasite", "base3,train,jail2,ware2,fact2", "draining tongue",
      "te_parasite_attack"},
@@ -113,6 +141,66 @@ constexpr Kind kKinds[] = {
      false, true},
     {"boss5", "monster_boss5", "industry,xintell", "rockets' and guns' flash", "te_monster_flash",
      false, true, 1, true},
+    {"soldier-blaster", "monster_soldier_light", "base1,base2,base3,mintro", "blaster",
+     "te_monster_flash"},
+    {"gunner", "monster_gunner", "mine1,hangar2,waste1,power2", "chaingun and grenades",
+     "te_monster_flash"},
+    {"flyer", "monster_flyer", "jail1,train,space,strike", "bolts", "te_monster_flash"},
+    {"hover", "monster_hover", "city1,mine1,hangar2", "bolts", "te_monster_flash"},
+    {"floater", "monster_floater", "city2,mine4,waste3,space", "bolt", "te_monster_flash"},
+    {"chick", "monster_chick", "power1,cool1,city3,lab,power2", "rockets", "te_monster_flash"},
+    {"commander", "monster_tank_commander", "city2,city1", "blaster", "te_monster_flash", false,
+     false, 1, true},
+    {"supertank", "monster_supertank", "power1,security", "guns and rockets", "te_monster_flash",
+     false, false, 1, true},
+    {"hornet", "monster_boss2", "hangar2,biggun,space", "guns and rockets", "te_monster_flash",
+     false, false, 1.2f, true},
+    {"jorg",
+     "monster_jorg",
+     "power1",
+     "guns",
+     "te_monster_flash",
+     false,
+     false,
+     1.2f,
+     true,
+     {-1, -1},
+     false,
+     "monster_supertank"},
+    {"makron",
+     "monster_makron",
+     "power1",
+     "great ball",
+     "te_monster_flash",
+     false,
+     false,
+     0.75f,
+     true,
+     {-1, -1},
+     false,
+     "monster_supertank"},
+    blow("berserk", "monster_berserk", "bunk1,power2,mintro,city2", "blade and club", 76, 95),
+    blow("brain", "monster_brain", "hangar2,city2,fact1,lab", "tentacles and hands", 53, 87),
+    blow("mutant", "monster_mutant", "jail5,mine1,mine2,mine3", "claws", 0, 14),
+    blow("chick-slash", "monster_chick", "power1,cool1,power2,city3", "slash", 32, 47),
+    blow("gladiator-claw", "monster_gladiator", "power2,city1,mine1,cool1", "claw", 29, 45),
+    blow("infantry-fist", "monster_infantry", "train,ware2,jail2,base2", "fist", 199, 206),
+    blow("flyer-blades", "monster_flyer", "jail1,train,space,strike", "wing blades", 79, 95),
+    blow("floater-claws", "monster_floater", "city2,mine4,waste3,space", "claws", 45, 103),
+    blow("shark", "monster_flipper", "train,strike,hangar1", "bite", 0, 19),
+    packs_blow(blow("gekk-claws", "monster_gekk", "xswamp,badlands,xcompnd2", "claws", 45, 89),
+               false),
+    packs_blow(blow("stalker-claws", "monster_stalker", "rware2,rbase2,rware1", "claws", 53, 65),
+               true),
+    gz_shot("stalker", "monster_stalker", "rware2,rbase2,rware1", "bolt", "te_monster_flash"),
+    gz_shot("daedalus", "monster_daedalus", "rbase1,rware2,rware1", "bolts", "te_monster_flash"),
+    gz_shot("turret", "monster_turret", "rbase1,rbase2,rammo1", "bolts", nullptr),
+    gz_shot("medic-commander", "monster_medic_commander", "rbase1,rbase2,rammo1", "bolts",
+            "te_monster_flash"),
+    gz_shot("carrier", "monster_carrier", "rhangar1", "guns and rockets", "te_monster_flash", 1.5f,
+            true),
+    gz_shot("widow", "monster_widow", "rboss", "beam", nullptr, 1.2f, true),
+    gz_shot("widow2", "monster_widow2", "rboss", "beams and tongue", nullptr, 1.2f, true),
 };
 
 void pack(int32_t v[3], sh::Vec3f p) {
@@ -130,12 +218,17 @@ struct Setup {
   uint32_t w = 400, h = 250;
   std::string map;    // --map, over each kind's own
   bool pack = false;  // --mod=xatrix: the pack's rules play (its files the search path)
+  bool gz = false;    // --mod=rogue: Ground Zero's
+  bool film = false;  // --film: the modern look alone, whole, from the attack's own cameras
+  double back = 1.4;  // --back: with --film, s after it lands it looks back at the monster
 };
 
 struct Staged {
   cl::Listen l;
   int monster = -1;  // its entity in the server's list
   sh::Vec3f stand, at;
+  sh::Vec3f act, land;           // the monster as its attack let go, and where its shot ended
+  double lands = 0;              // and how long after it let go
   sh::Vec3f shot_from, shot_to;  // the first attack's line, where the camera frames it
   float yaw = 0, pitch = 0;
 };
@@ -161,7 +254,9 @@ bool clear_line(const cl::Listen& l, sh::Vec3f a, sh::Vec3f b) {
 // Where the player stands: `range` units off the monster along the first clear way (from the one
 // it faces, turning out); his yaw toward it.
 bool stand_off(const cl::Listen& l, sh::Vec3f at, float facing, float range, sh::Vec3f& out,
-               float& yaw) {
+               float& yaw, bool film = false) {
+  const af::Clear clear_to = [&l](sh::Vec3f a, sh::Vec3f b) { return clear_line(l, a, b); };
+  float best = 1e9f;
   for (const int turn : {0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6}) {
     const double a = (facing + turn * 30.0) * 3.14159265358979 / 180;
     const float dx = static_cast<float>(ge::core::libm::cos(a)),
@@ -171,12 +266,21 @@ bool stand_off(const cl::Listen& l, sh::Vec3f at, float facing, float range, sh:
     for (const float z : {0.f, 24.f, -16.f})
       clear = clear && clear_line(l, {at.x, at.y, at.z + z}, {p.x, p.y, p.z + z});
     if (!clear) continue;
+    if (film) {  // the way with a wall nearest 100 units behind him, for a shot to land on
+      const float open = af::wall_along(clear_to, p, static_cast<float>(facing + turn * 30.0), 640);
+      const float off = std::abs(open - 100);
+      if (off >= best) continue;
+      best = off;
+    }
     out = p;
     yaw = static_cast<float>(facing + turn * 30.0 + 180);
-    return true;
+    if (!film) return true;
   }
-  return false;
+  return best < 1e9f;
 }
+
+constexpr float kCorpseU = 150;    // a medic's corpse: this far from it,
+constexpr float kCorpseTurn = 60;  // this far round from the way to the player
 
 // The player kept where he was stood, alive.
 void hold(Staged& g) {
@@ -193,7 +297,11 @@ bool stage(gl::Lab& lab, const Setup& s, const Kind& k, const std::string& map_n
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(*s.files, map_name, error);
   cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
   opt.console = {"deathmatch 0"};
-  if (s.pack) opt.files = s.files;  // the game folder: a mission pack's plays its rules
+  if (s.pack || s.gz) opt.files = s.files;  // the game folder: a mission pack's plays its rules
+  if (map && k.instead != nullptr)
+    for (ge::brush::Entity& e : map->bsp.map.entities)
+      for (auto& [key, value] : e.pairs)
+        if (key == "classname" && value == k.instead) value = k.classname;
   if (!map || !cl::listen_start(g.l, progs(), std::move(map), opt, error)) {
     lab.note(std::string("se-q2-monster-fx: ") + k.name + ": " + error);
     return false;
@@ -206,8 +314,11 @@ bool stage(gl::Lab& lab, const Setup& s, const Kind& k, const std::string& map_n
     const sv::Q2Entity& e = sq->entities[size_t(m.entity)];
     if (m.dead || m.waiting || e.classname != k.classname) continue;
     found++;
+    // As high off the floor as the player's own middle, whatever its own is (a big one's its feet).
+    const sh::Vec3f level = {e.origin.x, e.origin.y, e.origin.z + e.mins.z + 24};
     for (const float share : {1.f, 0.75f, 0.5f})
-      if (stand_off(g.l, e.origin, e.angles.y, s.range * k.far * share, g.stand, g.yaw)) {
+      if (stand_off(g.l, level, e.angles.y, s.range * k.far * share, g.stand, g.yaw,
+                    s.film && k.swing[0] < 0)) {
         g.monster = m.entity;
         g.at = e.origin;
         break;
@@ -220,32 +331,62 @@ bool stage(gl::Lab& lab, const Setup& s, const Kind& k, const std::string& map_n
                " in the open (" + std::to_string(found) + " there)");
     return false;
   }
-  if (k.corpse) {  // the nearest other monster, killed where it stands, for the medic to raise
-    int best = -1;
+  int corpse = -1;
+  if (k.corpse) {  // the nearest other monster, laid dead to one side of the medic for it to raise
     float best_d = 1e9f;
     for (const sv::Q2Monster& m : sq->monsters) {
-      if (m.entity == g.monster || m.dead) continue;
-      const sh::Vec3f o = sq->entities[size_t(m.entity)].origin;
-      const float d = sh::length(o - g.at);
-      if (d < best_d && clear_line(g.l, g.at, o)) {
+      if (m.entity == g.monster || m.dead || m.waiting) continue;
+      if (gc::roster::kKinds[m.kind].end != gc::roster::End::corpse) continue;
+      const float d = sh::length(sq->entities[size_t(m.entity)].origin - g.at);
+      if (d < best_d) {
         best_d = d;
-        best = m.entity;
+        corpse = m.entity;
       }
     }
-    if (best < 0 || best_d > 900) {
+    sh::Vec3f lies;
+    float way = 0;
+    if (corpse < 0 || !stand_off(g.l, g.at, g.yaw + 180 + kCorpseTurn, kCorpseU, lies, way)) {
       if (!quiet)
-        lab.note(std::string("se-q2-monster-fx: no corpse near the medic on ") + map_name);
+        lab.note(std::string("se-q2-monster-fx: no room for a corpse by the medic on ") + map_name);
       g.monster = -1;
       return false;
     }
-    const int health = sq->entities[size_t(best)].health;
-    sv::map_damage(*sq, best, 0, health + 10);  // dead, not thrown apart
+    sv::Q2Entity& dead = sq->entities[size_t(corpse)];
+    dead.origin = lies;
+    for (int blow = 0; blow < 2 && dead.health > 0; blow++)  // dead, not thrown apart: one that
+      sv::map_damage(*sq, corpse, 0, dead.health / 2 + 1);   // has seen no one takes it doubled
   }
+  if (s.film)  // the others gone, so nothing crosses the picture or fights beside it
+    for (sv::Q2Monster& m : sq->monsters) {
+      if (m.entity == g.monster || m.entity == corpse || m.dead || m.waiting) continue;
+      m.waiting = true;
+      sq->entities[size_t(m.entity)].hidden = true;
+      sq->entities[size_t(m.entity)].box = false;
+    }
   const float range = static_cast<float>(ge::core::hypot(g.stand.x - g.at.x, g.stand.y - g.at.y));
   g.pitch = -static_cast<float>(ge::core::libm::atan2(g.at.z - (g.stand.z + 22), range) * 180.0 /
                                 3.14159265358979);
   g.l.view = {g.pitch, g.yaw, 0};
   return true;
+}
+
+// The model frame the monster shows.
+int shown_frame(const Staged& g) {
+  for (const sv::Q2Monster& m : sv::q2_of(*g.l.rules)->monsters)
+    if (m.entity == g.monster) return m.pose.frame;
+  return -1;
+}
+
+// One still asleep 3 s in (an ambusher facing off, a repair bot at work) is woken by a blow of 1
+// from the player: at frame `i` of every run of it, so that each run is the same again.
+void wake(const Staged& g, int i) {
+  if (i != int(3 / kTic)) return;
+  sv::Q2Server* sq = sv::q2_of(*g.l.rules);
+  for (const sv::Q2Monster& m : sq->monsters)
+    if (m.entity == g.monster && m.enemy < 0) {
+      sv::map_damage(*sq, g.monster, 0, 1);
+      return;
+    }
 }
 
 // The frame (after the staging) its attack is first sent near it, or -1 within `wait` s.
@@ -261,9 +402,12 @@ int first_attack(const Setup& s, const Kind& k, Staged& g) {
     hold(g);
     cl::listen_frame(g.l, cmd);
     const sh::Vec3f me = sq->entities[size_t(g.monster)].origin;
-    if (i == int(3 / kTic))  // still asleep (an ambusher facing off, a repair bot at work): a
-      for (const sv::Q2Monster& m : sq->monsters)  // blow of 1 from the player wakes it
-        if (m.entity == g.monster && m.enemy < 0) sv::map_damage(*sq, g.monster, 0, 1);
+    wake(g, i);
+    if (k.swing[0] >= 0) {
+      const int frame = shown_frame(g);
+      if (frame >= k.swing[0] && frame <= k.swing[1]) return i;
+      continue;
+    }
     if (k.effect == nullptr) {  // no flash: its first missile, or its first blow (a laser)
       g.shot_to = {g.stand.x, g.stand.y, g.stand.z + 22};
       for (size_t j = 0; j < was.size(); j++) {
@@ -287,7 +431,8 @@ int first_attack(const Setup& s, const Kind& k, Staged& g) {
     for (size_t j = std::min(first, g.l.effects.size()); j < g.l.effects.size(); j++) {
       const cl::Effect& e = g.l.effects[j];
       if (!e.name.starts_with(k.effect)) continue;
-      if (e.kind != cl::EffectKind::named_trail || sh::length(e.at - me) >= 96) continue;
+      if (e.kind != cl::EffectKind::named_trail) continue;
+      if (e.entity != g.monster && sh::length(e.at - me) >= 96) continue;
       g.shot_from = e.at;
       g.shot_to = e.end;
       return i;
@@ -362,10 +507,120 @@ ge::camera::Pose side_camera(const Staged& g, bool big) {
   return pose;
 }
 
+// Plays on from the first attack until its missile is gone: where the monster stood as it let go,
+// and where the missile was last seen (a bullet or a beam: its line's end).
+void follow_shot(Staged& g) {
+  sv::Q2Server* sq = sv::q2_of(*g.l.rules);
+  g.act = sq->entities[size_t(g.monster)].origin;
+  g.land = {g.stand.x, g.stand.y, g.stand.z + 12};
+  int shot = -1;
+  for (size_t j = 0; j < std::size(sq->missiles); j++)
+    if (sq->missiles[j].live && sq->missiles[j].from == g.monster) shot = int(j);
+  if (shot < 0) return;
+  sh::MoveCmd cmd;
+  cmd.msec = 13;
+  cmd.angles = {g.pitch, g.yaw, 0};
+  for (int i = 0; i < int(4 / kTic); i++) {
+    const sv::Q2Missile& m = sq->missiles[size_t(shot)];
+    if (!m.live || m.from != g.monster) return;
+    g.land = m.origin;
+    g.lands = i * kTic;
+    hold(g);
+    cl::listen_frame(g.l, cmd);
+  }
+}
+
+// THE FILM (`--film=1`): the modern look alone at the picture's own size, 30 frames a second, each
+// a PNG to be joined outside: close on the monster while it winds up and lets go, beside the place
+// its shot lands while it flies in, then on the monster again. The player is in the picture.
+void film_attack(gl::Lab& lab, const Setup& s, const Kind& k, const std::string& map_name,
+                 Staged& g, int shot_at) {
+  const af::Clear clear = [&g](sh::Vec3f a, sh::Vec3f b) { return clear_line(g.l, a, b); };
+  const bool thrown = k.swing[0] < 0;
+  const bool held = k.corpse || (k.effect != nullptr && std::string_view(k.effect).starts_with(
+                                                            "te_parasite"));  // a line between two
+  const sv::Q2Entity& him = sv::q2_of(*g.l.rules)->entities[size_t(g.monster)];
+  const af::Frame framed = af::frame_of(him.mins.z, him.maxs.z);
+  const sh::Vec3f end = k.corpse ? g.shot_to : g.stand;
+  const sh::Vec3f mid = {(g.act.x + end.x) / 2, (g.act.y + end.y) / 2, g.act.z + 14};
+  const sh::Vec3f body = {g.act.x, g.act.y, g.act.z + framed.mid};
+  const float span = static_cast<float>(ge::core::hypot(g.act.x - end.x, g.act.y - end.y));
+  const ge::camera::Pose near_it =
+      held ? af::beside_camera(clear, g.act, end, mid, body, std::max(120.f, span * 0.62f), 90, 24,
+                               1.0)
+      : thrown ? af::beside_camera(clear, g.act, g.stand, body, body, framed.far, 55, 14, 0.95)
+               : af::beside_camera(clear, g.act, g.stand, mid, body, std::max(110.f, framed.far),
+                                   90, 20, 0.95);
+  const ge::camera::Pose landing =
+      af::beside_camera(clear, g.land, g.act, g.land, g.act, 160, 60, 22, 1.0, &g.stand);
+  std::string error;
+  const cl::WorldDrawPtr drawn = cl::create_world_draw(
+      *s.device, *s.files, *g.l.map, s.w, s.h, wgpu::TextureFormat::RGBA8Unorm, s.looks[1], {},
+      error, {g.l.server->models, {}, {}}, *s.adapter);
+  if (!drawn) {
+    lab.note("se-q2-monster-fx: no pictures: " + error);
+    return;
+  }
+  ge::gpu::Target out = ge::gpu::create_target(*s.device, "se-q2-monster-fx.film", s.w, s.h);
+  cl::ViewState shown;
+  cl::FxState state;
+  cl::FxFrame frame;
+  state.on = cl::fx_switches(s.looks[1]);
+  state.models = &cl::world_models(*drawn);
+  sh::MoveCmd cmd;
+  cmd.msec = 13;
+  cmd.angles = {g.pitch, g.yaw, 0};
+  const int start = std::max(0, shot_at - int(af::kLeadS / kTic));
+  const int end_at = shot_at + int(af::runs_for(s.seconds, g.lands, s.back) / kTic);
+  double t = 0, last = 0, next = -1;
+  int shots = 0;
+  af::Follow follow;
+  af::Cost cost;
+  for (int i = 0; i <= end_at; i++) {
+    hold(g);
+    cl::listen_frame(g.l, cmd);
+    wake(g, i);
+    t += kTic;
+    if (i == start) next = t;
+    if (i >= start ? t + 1e-9 < next : i % 3 != 0) continue;
+    next += 1 / af::kFps;
+    cl::frame_view(g.l, shown, 1, t, t - last);
+    cl::step_fx(g.l, shown, state, t, t - last, frame);
+    if (i >= start) {
+      ge::render::FrameView view = cl::frame_view(g.l, shown, 0, t, 0);
+      const double since = (i - shot_at) * kTic;
+      const bool there = thrown && !held && af::at_landing(since, g.lands, s.back);
+      const sh::Vec3f he = sv::q2_of(*g.l.rules)->entities[size_t(g.monster)].origin;
+      const sh::Vec3f aim =
+          thrown ? sh::Vec3f{he.x, he.y, he.z + framed.mid}
+                 : sh::Vec3f{(he.x + g.stand.x) / 2, (he.y + g.stand.y) / 2, he.z + framed.mid};
+      const ge::camera::Pose close =
+          held ? near_it : af::followed(follow, near_it, aim, 1 / af::kFps);
+      ge::camera::to_frame_view(there ? landing : close, view);
+      view.time_s = t;
+      af::no_tint(frame);
+      if (frame.has_self) frame.models.push_back(frame.self);
+      cost.begin();
+      cl::draw_world(*s.device, *drawn, view, frame, nullptr, t - last, {}, out.view);
+      const ge::gpu::Image img = ge::gpu::read_now(*s.device, out);
+      cost.end();
+      lab.attach(af::frame_name(k.name, shots++),
+                 gl::encode_png(gl::Picture{int(img.width), int(img.height), img.rgba}),
+                 gl::Det::measured);
+    }
+    last = t;
+  }
+  cost.report(lab, k.name);
+  lab.note(std::string("se-q2-monster-fx: ") + k.name + " filmed on " + map_name + ": " +
+           std::to_string(shots) + " frames");
+  cl::listen_stop(g.l);
+}
+
 void film(gl::Lab& lab, const Setup& s, const Kind& k) {
   std::string map_name;
   int shot_at = -1;
-  sh::Vec3f shot_from{}, shot_to{};
+  sh::Vec3f shot_from{}, shot_to{}, act{}, land{};
+  double lands = 0;
   const std::string maps = s.map.empty() ? k.maps : s.map;
   for (size_t a = 0; a < maps.size() && shot_at < 0;) {
     const size_t b = std::min(maps.find(',', a), maps.size());
@@ -377,8 +632,23 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
       continue;
     }
     shot_at = first_attack(s, k, probe);
+    if (shot_at < 0)
+      for (const sv::Q2Monster& m : sv::q2_of(*probe.l.rules)->monsters)
+        if (m.entity == probe.monster) {
+          const sh::Vec3f o = sv::q2_of(*probe.l.rules)->entities[size_t(m.entity)].origin;
+          lab.note(std::string("se-q2-monster-fx: on ") + map_name + " the " + k.name +
+                   " did not: its frame " + std::to_string(m.pose.frame) + ", its enemy " +
+                   std::to_string(m.enemy) + (m.dead ? ", dead, " : ", ") +
+                   std::to_string(int(sh::length(o - probe.stand))) + " units off");
+        }
     shot_from = probe.shot_from;
     shot_to = probe.shot_to;
+    if (shot_at >= 0 && s.film) {
+      follow_shot(probe);
+      act = probe.act;
+      land = probe.land;
+      lands = probe.lands;
+    }
     cl::listen_stop(probe.l);
   }
   if (shot_at < 0) {
@@ -390,6 +660,13 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
   if (!stage(lab, s, k, map_name, g, false)) return;
   g.shot_from = shot_from;  // the run is the same again, so the probe's line is this run's
   g.shot_to = shot_to;
+  if (s.film) {
+    g.act = act;
+    g.land = land;
+    g.lands = lands;
+    film_attack(lab, s, k, map_name, g, shot_at);
+    return;
+  }
   std::string error;
   cl::WorldDrawPtr drawn[kLooks];
   for (int v = 0; v < kLooks; ++v) {
@@ -436,6 +713,7 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
   for (int i = 0; i <= end; i++) {
     hold(g);
     cl::listen_frame(g.l, cmd);
+    wake(g, i);
     t += kTic;
     cl::frame_view(g.l, shown, 1, t, kTic);
     for (int v = 0; v < kLooks; ++v) {
@@ -504,16 +782,14 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
   lab.attach(std::string(k.name) + ".gif", gl::encode_gif_frames(gif, 4), gl::Det::measured);
 }
 
-// Without a game folder: each cable and flash thrown straight off monster_fx, counted.
+// Without a game folder: each classic cable and each flash thrown straight off monster_fx, counted.
 void numbers(gl::Lab& lab) {
   const double from[3] = {0, 1, 0}, to[3] = {3, 1, 0}, dir[3] = {1, 0, 0};
   for (const fx::Cable c : {fx::Cable::drain, fx::Cable::heal}) {
     const std::string name = c == fx::Cable::drain ? "drain" : "heal";
-    fx::Particles classic, modern;
+    fx::Particles classic;
     fx::classic_cable(c, from, to, 1, &classic);
-    fx::monster_cable(c, from, to, 1, 0.25, &modern);
     lab.metric(name + ".classic.specks", double(classic.size()), "count");
-    lab.metric(name + ".modern.specks", double(modern.size()), "count");
   }
   for (const char* id : {"blaster", "gun", "rocket", "rail", "bfg"}) {
     const fx::Flash f = fx::flash_of(std::string("te_monster_flash.") + id);
@@ -538,9 +814,11 @@ void run(gl::Lab& lab) {
   cl::SearchPath files;
   const std::string mod = lab.arg("mod");
   const bool pack = gc::q2_pack_of_folder(mod) == gc::Q2Pack::reckoning;
-  if (!mod.empty() && !pack) {
+  const bool gz = gc::q2_pack_of_folder(mod) == gc::Q2Pack::ground_zero;
+  if (!mod.empty() && !pack && !gz) {
     lab.fail("--mod=" + mod + " is not a pack this lab films",
-             "Pass --mod=xatrix (The Reckoning) or leave it out. Skill: shooter.");
+             "Pass --mod=xatrix (The Reckoning), --mod=rogue (Ground Zero) or leave it out. "
+             "Skill: shooter.");
     return;
   }
   if (!cl::open_game_dir(lab.arg("game"), mod.empty() ? std::string(content.base_dir) : mod, files,
@@ -560,6 +838,9 @@ void run(gl::Lab& lab) {
   s.device = device.get();
   s.map = lab.arg("map");
   s.pack = pack;
+  s.gz = gz;
+  s.film = lab.arg("film") == "1";
+  s.back = lab.arg_num("back");
   s.range = static_cast<float>(lab.arg_num("range"));
   s.seconds = lab.arg_num("seconds");
   s.wait = lab.arg_num("wait");
@@ -576,7 +857,8 @@ void run(gl::Lab& lab) {
   std::string list = lab.arg("kinds");
   if (list.empty()) {  // every kind the game plays: the base's, and with the pack its own
     for (const Kind& c : kKinds)
-      if (pack || !c.pack) list += (list.empty() ? "" : ",") + std::string(c.name);
+      if ((pack || !c.pack) && (gz || !c.gz))
+        list += (list.empty() ? "" : ",") + std::string(c.name);
   }
   for (size_t a = 0; a < list.size();) {
     const size_t b = std::min(list.find(',', a), list.size());
@@ -604,6 +886,11 @@ void run(gl::Lab& lab) {
                " is The Reckoning's: pass --mod=xatrix to film it");
       continue;
     }
+    if (k->gz && !gz) {
+      lab.note(std::string("se-q2-monster-fx: ") + k->name +
+               " is Ground Zero's: pass --mod=rogue to film it");
+      continue;
+    }
     film(lab, s, *k);
   }
 }
@@ -622,11 +909,15 @@ const gl::LabSpec kSpec{
         {"map", "", "with --game: the map for every kind; empty: each kind's own"},
         {"mod", "",
          "with --game: a mission pack's folder beside the base one (xatrix: The Reckoning's "
-         "rules, and its kinds filmed on its maps)"},
+         "rules, and its kinds filmed on its maps; rogue: Ground Zero's)"},
         {"kinds", "",
-         "with --game: the monsters by name (empty: every kind; parasite, medic, soldier, "
-         "infantry, tank, gladiator, and with --mod=xatrix ripper-guard, hyper-guard, "
-         "laser-guard, gekk, fixbot, gladb, brain-beta, chick-heat, boss5)"},
+         "with --game: the monsters by name (empty: every kind the game plays; an unknown one "
+         "lists "
+         "them)"},
+        {"film", "0",
+         "1: the modern look alone, whole, 30 PNGs a second, close on the monster and then where "
+         "its shot lands"},
+        {"back", "1.4", "with --film: seconds after it lands the film looks back at the monster"},
         {"range", "320", "units from the monster the player stands"},
         {"seconds", "2.2", "seconds filmed after the attack begins"},
         {"wait", "10", "seconds the monster is given to attack"},

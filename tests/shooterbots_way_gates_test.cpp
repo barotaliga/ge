@@ -10,13 +10,17 @@
 // ge:keywords button_dooms killbox biggun button_spins func_rotating boss2
 // ge:keywords door_is_lever lever mine4 hurt_gate killing-field boss1
 // ge:keywords button_opens func_door_secret secret-door hip1m1
+// ge:keywords way_laser_opens target_laser way_tough_wall find_jam jammed-train ware1
 // ge:skill shooterbots testing
+#include <initializer_list>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 
 #include "bot/brain/buttons.hpp"
 #include "bot/brain/entities.hpp"
+#include "bot/brain/jam.hpp"
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/way_gates.hpp"
 #include "bot/brain/way_parts.hpp"
@@ -121,6 +125,7 @@ TEST(a_trigger_armed_by_a_monsters_death_wakes_once_it_dies) {
 // behind it opens it by touch, who stands before it never does.
 TEST(a_door_whose_trigger_lies_behind_it_is_opened_by_touch_from_that_side_alone) {
   sb::WayThrough w;
+  sb::NavGraph g;
   sb::WayStep st;
   st.kind = sb::WayKind::trigger;
   st.repeats = true;
@@ -131,10 +136,32 @@ TEST(a_door_whose_trigger_lies_behind_it_is_opened_by_touch_from_that_side_alone
   sh::Edict door{};
   door.absmin = {-1536, -560, -128};
   door.absmax = {-1408, -528, 0};
-  CHECK(!sb::way_touch_opened(w, door, 5, {-1472, -590, -104}));
-  CHECK(sb::way_touch_opened(w, door, 5, {-1472, -500, -104}));
+  CHECK(!sb::way_touch_opened(w, g, door, 5, {-1472, -590, -104}));
+  CHECK(sb::way_touch_opened(w, g, door, 5, {-1472, -500, -104}));
+  // With a plan, by its way to the trigger: past the door from the hall before it, or round it.
+  g.nodes.resize(3);
+  g.nodes[1].mover = 5;
+  w.steps[0].node = 2;
+  w.search.reset(3);
+  w.search.seed(0);
+  w.search.reach(1, 1, 0);
+  w.search.reach(2, 2, 1);
+  CHECK(!sb::way_touch_opened(w, g, door, 5, {-1472, -500, -204}));  // in a room under the far side
+  w.search.reset(3);
+  w.search.seed(0);
+  w.search.reach(2, 3, 0);
+  CHECK(sb::way_touch_opened(w, g, door, 5, {-1472, -590, -104}));
+  w.search.reset(0);
+  // From two rooms off its side of the door says nothing: held open till he has seen it shut, and
+  // then once the last plan came to the trigger with the door shut.
+  const sh::Vec3f far{-900, -1700, 88};
+  CHECK(sb::way_touch_opened(w, g, door, 5, far));
+  w.held_shut_was = {5};
+  CHECK(!sb::way_touch_opened(w, g, door, 5, far));
+  w.steps[0].reached = true;
+  CHECK(sb::way_touch_opened(w, g, door, 5, far));
   w.steps[0].lo.y = -600;  // and one that reaches out before the door, from both
-  CHECK(sb::way_touch_opened(w, door, 5, {-1472, -590, -104}));
+  CHECK(sb::way_touch_opened(w, g, door, 5, {-1472, -590, -104}));
 }
 
 TEST(through_a_door_that_stands_open_he_finishes_what_he_came_through_it_for) {
@@ -180,6 +207,10 @@ TEST(through_a_door_that_stands_open_he_finishes_what_he_came_through_it_for) {
         [](size_t) { return false; }, look);
   };
   int32_t look = -1;
+  // fact2: an exit past it is nothing to hurry to, he left with rooms unseen each time it opened.
+  w.steps[0].kind = sb::WayKind::exit;
+  CHECK(brief(1, look) == -1 && look == -1);
+  w.steps[0].kind = sb::WayKind::button;
   CHECK(brief(1, look) == 0 && look == -1);  // the button, only past the open door
   CHECK(brief(2, look) == 0 && look == -1);  // through: the button still, not back for node 0
   w.steps[0].done = true;
@@ -216,6 +247,37 @@ TEST(a_door_only_a_running_timer_works_is_on_its_clock) {
   CHECK(!sb::way_on_clock(blocks, "t98"));
   CHECK(!sb::way_on_clock(blocks, "t99"));  // nothing fires it
   CHECK(!sb::way_on_clock(blocks, nullptr));
+}
+
+// Entities said short, a class and its `key=value` words each.
+static std::vector<sb::EntityBlock> entities_said(std::initializer_list<const char*> said) {
+  std::string text;
+  for (const char* one : said) {
+    std::istringstream words(one);
+    std::string word;
+    words >> word;
+    text += "{\n\"classname\" \"" + word + "\"\n";
+    while (words >> word)
+      text +=
+          '"' + word.substr(0, word.find('=')) + "\" \"" + word.substr(word.find('=') + 1) + "\"\n";
+    text += "}\n";
+  }
+  return blocks_of(text.c_str());
+}
+
+// train's shuttle: the corners it passes open and shut the walls at both ends of its hall.
+TEST(a_door_a_running_train_works_is_on_its_clock) {
+  const auto works = [](const char* train, const char* door) {
+    return sb::way_on_clock(entities_said({train, "path_corner targetname=c1 target=c2",
+                                           "path_corner targetname=c2 target=c1 pathtarget=arrives",
+                                           "path_corner targetname=elsewhere pathtarget=patrol",
+                                           "trigger_relay targetname=arrives target=wall"}),
+                            door);
+  };
+  constexpr const char* kRuns = "func_train target=c1 spawnflags=1";
+  CHECK(works(kRuns, "wall") && works(kRuns, "arrives"));
+  CHECK(!works("func_train target=c1", "wall"));  // the train waits to be called
+  CHECK(!works(kRuns, "patrol"));                 // no train passes that corner
 }
 
 TEST(a_button_whose_relays_reach_a_killbox_dooms_and_one_that_opens_a_door_does_not) {
@@ -455,4 +517,88 @@ TEST(a_killing_field_something_removes_is_a_gate_and_one_nothing_removes_is_not)
   CHECK(!sb::hurt_gate(blocks, blocks[4]));  // starts off
   CHECK(!sb::hurt_gate(blocks, blocks[6]));  // does not kill
   CHECK(!sb::hurt_gate(blocks, blocks[2]));  // not a field
+}
+
+// mine4's way on, cut down: a button whose relay turns on a laser that burns through the thick wall
+// in its beam. The wall falls to nothing he holds, so the button is what opens it.
+TEST(a_button_opens_the_thick_walls_its_laser_cuts) {
+  auto r = with_boss();
+  r->models = {"", "*29", "*30", "*31"};
+  const auto wall = [&](int e, sh::Vec3f lo, sh::Vec3f hi) {
+    sh::Edict& d = r->sv.edicts[static_cast<size_t>(e)];
+    d.free = false;
+    d.solid = sh::kSolidBsp;
+    d.modelindex = e - 1;
+    d.absmin = lo;
+    d.absmax = hi;
+  };
+  wall(2, {456, -601, 8}, {472, -448, 160});  // in the beam
+  wall(3, {456, 0, 8}, {472, 100, 160});      // beside it
+  wall(4, {500, -601, 8}, {516, -448, 160});  // in it, and shot down by hand
+  const std::vector<sb::EntityBlock> blocks = blocks_of(R"({
+"classname" "worldspawn"
+}
+{
+"classname" "target_laser"
+"targetname" "t736"
+"origin" "318 -516 44"
+"angle" "0"
+}
+{
+"classname" "func_explosive"
+"model" "*29"
+"health" "3800"
+}
+{
+"classname" "func_explosive"
+"model" "*30"
+"health" "3800"
+}
+{
+"classname" "func_explosive"
+"model" "*31"
+"health" "60"
+}
+)");
+  const sb::BotView s(*r);
+  CHECK(sb::way_tough_wall(blocks[2]) && !sb::way_tough_wall(blocks[4]));
+  std::vector<int> opened;
+  CHECK(sb::way_laser_opens(s, blocks, "t736", opened));
+  CHECK_MSG(opened == std::vector<int>{2}, "read way_laser_opens in way_gates.cpp");
+  CHECK(!sb::way_laser_opens(s, blocks, "t1", opened));
+}
+
+// ware1's crate: sent round by a button, it stands still short of its stops with a dead berserk
+// against it, and nothing opens its door again until the body is shot apart.
+TEST(a_train_standing_against_a_body_off_its_stops_is_jammed_by_it) {
+  auto r = with_boss();
+  r->sv.set.maxclients = 1;
+  r->models = {"", "models/monsters/berserk/tris.md2"};
+  r->world.entities.assign(8, sh::WorldEntity{});
+  for (sh::WorldEntity& e : r->world.entities) e.free = true;
+  sh::WorldEntity& train = r->world.entities[2];
+  train.free = false;
+  train.origin = {100, 0, 0};
+  train.absmin = {100, 0, 0};
+  train.absmax = {164, 64, 64};
+  sh::WorldEntity& body = r->world.entities[3];
+  body.free = false;
+  body.modelindex = 1;
+  body.health = -20;
+  body.origin = {184, 32, 24};
+  sb::WayThrough w;
+  sb::WayThrough::Passing p;
+  p.train = 2;
+  p.rest = {0, 0, 0};
+  p.end = {400, 0, 0};
+  w.passing.push_back(p);
+  sb::Fighter f;
+  const sb::BotView s(*r);
+  sb::find_jam(w, f, s, 1, 10);  // seen there for the first time: moving, for all he knows
+  CHECK(f.jam_body == -1);
+  sb::find_jam(w, f, s, 1, 12);
+  CHECK(f.jam_body == 3);
+  body.origin.x = 240;  // clear of it
+  sb::find_jam(w, f, s, 1, 12.5);
+  CHECK(f.jam_body == -1);
 }

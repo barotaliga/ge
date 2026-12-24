@@ -52,16 +52,18 @@
 
 namespace ge::shooterbots {
 
-constexpr double kWayPlan_s = 0.5;       // he plans again this often, s
-constexpr double kWayGiveUp_s = 25;      // a step not done in this long past twice its walk is left
-constexpr double kWayPreySpent_s = 45;   // a monster chased this long in all, spells added, is left
-constexpr double kWayFinish_s = 6;       // a wounded monster within this walk goes first, s
-constexpr float kWayFinishFit = 60;      // unless he has less health and armour than this
-constexpr double kWayPreyGap_s = 4;      // and a spell's time runs on through a break this short, s
-constexpr double kWayRetry_s = 60;       // and tried again after this
-constexpr double kWayNoRoute_s = 5;      // an exit his pilot finds no route to this long is left
-constexpr double kWayCall_s = 1.5;       // waited this long for a lift its button calls: pressed
-constexpr double kWayButtonAway_s = 20;  // a button's node not reached this long: another
+constexpr double kWayPlan_s = 0.5;      // he plans again this often, s
+constexpr double kWayGiveUp_s = 25;     // a step not done in this long past twice its walk is left
+constexpr double kWayPreySpent_s = 45;  // a monster chased this long in all, spells added, is left
+constexpr double kWayFinish_s = 6;      // a wounded monster within this walk goes first, s
+constexpr float kWayFinishFit = 60;     // unless he has less health and armour than this
+constexpr double kWayPreyGap_s = 4;     // and a spell's time runs on through a break this short, s
+constexpr double kWayRetry_s = 60;      // and tried again after this
+constexpr double kWayNoRoute_s = 5;     // an exit his pilot finds no route to this long is left
+constexpr double kWayForgive_s = 1;     // with none, a jump he gave up on is tried again after this
+constexpr double kWayForgiveAgain_s = 60;  // and within this of the last time, kWayNoRoute_s
+constexpr double kWayCall_s = 1.5;         // waited this long for a lift its button calls: pressed
+constexpr double kWayButtonAway_s = 20;    // a button's node not reached this long: another
 constexpr double kWayDone_s = 10;  // (`complete`) the exit waits this long past the last thing left
 constexpr float kWayTouchBy = 48;  // (`complete`) a node this near a step's box stands by it, units
 constexpr float kWayTouchFrom = 96;  // and from this near its node he goes into the box, units
@@ -79,6 +81,8 @@ constexpr float kWaySeen = 192;     // a node this near where he has stood is ex
 constexpr uint8_t kLockedOut = 2;    // `locked_turns`: a bridge open only once all the way out
 constexpr uint8_t kLockedGone = 3;   // `locked_turns`: a wall open once it is no longer solid
 constexpr uint8_t kLockedShown = 5;  // `locked_turns`: a wall open while the server shows none
+constexpr uint8_t kLockedRest = 6;   // `locked_turns`: a ramp open while it lies where it rests
+constexpr uint8_t kLockedAway = 7;   // `locked_turns`: a floor open while it is where it rests
 constexpr uint8_t kLockedLit = 4;    // `locked_turns`: a lit bridge open once it is solid
 constexpr double kWayTour_s = 30;    // (`complete`) the tour worked out again this often, s
 constexpr int kWayTourMax = 96;      // and over the nearest this many stops at most
@@ -89,12 +93,20 @@ constexpr double kWayStill_s = 15;   // this long with work to do: what he is on
 // while the climb out failed, never tried from the floor beside it once he was out).
 constexpr float kWayGivenFar = 256;
 constexpr double kWayHopeful_s = 20;  // (`complete`) and for this long the doors taken as open
-constexpr int kWayTries = 2;  // (`complete`) a step or a monster left this often is given up
+// A door hoped open and found shut is hoped open no more for this long (ware1's, opened only from
+// the floor behind it: the nearest of every hope, walked up to every half minute to the end).
+constexpr double kWayFoundShut_s = 150;
+constexpr float kWayFoundIn_s = 3;  // and stood at this long, walked into, it is found shut
+constexpr int kWayTries = 2;        // (`complete`) a step or a monster left this often is given up
 constexpr double kWayForever = 1e30;  // the time a thing given up for good is left until
 
 enum class WayKind : uint8_t { exit, button, key, trigger, explore, monster, secret, arm, tend };
 inline constexpr int kWayKinds = 9;
 const char* way_kind_name(WayKind k);
+
+// A breakable wall of this much health is not shot through: something else breaks it (mine4's
+// slabs, a laser's).
+inline constexpr int kToughPane = 1000;
 
 struct WayStep {
   sh::Vec3f lo, hi;  // its box (the item's spot grown a little)
@@ -107,6 +119,8 @@ struct WayStep {
   // And the monsters whose death fires one of those names (a `deathtarget`: biggun's boss, whose
   // death wakes the strip that opens the way north): any of them dead wakes it too.
   std::vector<int> gate_dead;
+  bool unshut = false;        // a button whose door starts open and has not been shut yet
+  bool reached = false;       // a trigger with doors: the last plan's search reached its node
   bool repeats = false;       // a trigger_multiple: it fires each time he walks in
   bool once = false;          // a trigger_once: met, it never fires again
   double shot_sought = -1e9;  // a shot button's place last sought among those he reaches, s
@@ -125,6 +139,7 @@ struct WayStep {
   bool opens = false;    // it opens a door that only something else opens (or counts toward one)
   bool keyed = false;    // a trigger that opens only for a key held: done once its doors open
   bool revisit = false;  // an exit to a map he has played: taken last
+  int been_at = -1;      // which of `WayThrough::been` it leads to, the last time he was there
   bool leaves = false;   // a button that leads to a level change (base2's lift down to bunk1)
   bool drains = false;   // a button that moves water (it strands him in the pool): pressed last
   bool dooms = false;    // a button that sets off a killbox or a lethal blast (biggun's, the base
@@ -168,11 +183,32 @@ struct WayThrough {
   WayBody body;                         // the monster stood in his way
   std::vector<std::string> avoid;  // maps an exit to is no way on (a secret level; before way_init)
   std::vector<WayStep> steps;
-  std::vector<int> locked;           // doors something else opens: their entities
-  std::vector<int> fields;           // those of them that kill (`hurt_gate`): never taken as open
+  std::vector<int> locked;  // doors something else opens: their entities
+  std::vector<int> fields;  // those of them that kill (`hurt_gate`): never taken as open
+  // For each of `fields`, its box among the nav's `hurt_boxes` (-1 none): off for the lip guard
+  // once it is gone, on again when it is back.
+  std::vector<int32_t> field_boxes;
+  // A locked door that has opened and shut again by itself: since when it stands open (-1: shut),
+  // and the longest it has stood so, s (`shuts_first`).
+  struct Brief {
+    int32_t ent = -1;
+    float since = -1, open_s = 0;
+    int shuts = 0;
+  };
+  std::vector<Brief> openings;
+  // A door a train opens in passing (a corner's `pathtarget`), and that train: once the train has
+  // been sent off its rest the door is on its way open (`train_passing`).
+  struct Passing {
+    int32_t door = -1, train = -1;
+    sh::Vec3f rest, end;  // the corners it stands on till it is sent, and stops on for good
+    sh::Vec3f at;         // where it was last seen moving to, and since when it stands there
+    double still_since = 0;
+  };
+  std::vector<Passing> passing;
   std::vector<sh::Vec3f> locked_at;  // and where each stands shut (a turning bridge: its angles)
   std::vector<uint8_t>
       locked_turns;  // and whether each is a turning bridge (map_nav.hpp; 2: slid out)
+  std::vector<uint8_t> locked_opened;  // by `locked`: seen away from its shut place
   std::vector<float> locked_back;  // and how long each stands open before it shuts, s (0: stays)
   // What he went through such a door for (`way_brief_step`): the step, or the place not yet seen
   // (-1: none), kept to once he is through while the door stands open.
@@ -180,8 +216,11 @@ struct WayThrough {
   int32_t brief_look = -1;
   // The maps he has played (set before way_init): an exit to one is taken last, once nothing else
   // is left (base3's way on is back through base2, by another exit than the one he came in by).
+  // In the order he left them: of several such ways, the map left longest ago first (jail3's four
+  // maps round it: from jail4 he went back there for good, the red key in his hand jail2's).
   std::vector<std::string> been;
-  std::vector<int> turners;  // turning doors a step opens (`func_door_rotating`): their entities
+  bool keys_carried = false;  // he came in with keys of an earlier map: a lock is worth a try
+  std::vector<int> turners;   // turning doors a step opens (`func_door_rotating`): their entities
   std::vector<sh::Vec3f> turners_at;  // and the angles each rests shut at
   std::vector<int> hatches;  // turners lying over an exit (base2's floor hatch over its shaft)
   std::vector<int> cars;     // doors a button moves that bar no one (a lift's car)
@@ -271,11 +310,18 @@ struct WayThrough {
   std::vector<int> chart;
   int chart_at = -1;
   bool chart_open = false;
+  // The stop a door was opened anew for with no way to it seen behind that door, and how often.
+  int chart_blind = -1;
+  int chart_blinds = 0;
   std::vector<std::string>* log = nullptr;  // each change of plan said, when given
   double plan_at = -1, step_since = 0;
   double step_for = kWayGiveUp_s;  // how long the step he is on is given (its walk's worth more)
   int step = -1;                   // the step he is on, -1 none (exploring)
   int calling = -1;                // a button step pressed to call the lift he waited for, -1
+  // The lift he waits for over his last plans, whichever goal lay past it: which, since when, and
+  // when he last did.
+  int32_t wait_lift = -1;
+  double wait_lift_since = 0, wait_lift_at = -1e9;
   // (`complete`) A boss only the map's lightning hurts (Quake's Chthon): the electrodes (the
   // doors whose target is `lightning`) and where each rests, the button steps that move each, the
   // button step that fires the bolt, and the doors the boss's death opens and where they rest.
@@ -303,6 +349,7 @@ struct WayThrough {
   double idle_since = -1;        // nothing to do since then, -1 something
   double no_route_since = -1;    // the exit chosen and his pilot with no route to it since then
   double stuck_since = -1;       // (`complete`) his pilot with no route to what he is on since then
+  double forgiven_at = -1e9;     // when the jumps he gave up on were last given another try
   int dive = -1;                 // the water's entry (MapNav::entries) he goes back in by, -1 none
   int out = -1;                  // and the one on the far side he swims to and climbs out by
   std::vector<uint8_t> trapped;  // the nodes he could walk to when he went back in
@@ -335,6 +382,7 @@ struct WayThrough {
   sh::Vec3f still_at;         // (`complete`) where he last moved from with work to do
   double still_since = -1;    // and since when (-1: no work, or moving)
   double hopeful_until = -1;  // (`complete`) nothing to do: every door taken as open until then
+  std::vector<double> found_shut;  // by `locked`: hoped open in vain, till when no hope is on it
   std::vector<double> prey_left;
   std::vector<uint8_t> prey_tries;
   std::vector<float> prey_full;    // the most health each has been seen with

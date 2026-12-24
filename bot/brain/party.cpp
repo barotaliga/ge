@@ -225,23 +225,66 @@ bool party_stay(Fighter& f, const MapNav& nav, const BotView& s, int me, const P
   return f.objective >= 0;
 }
 
+namespace {
+
+// Whether the player `e` stands against a ride's side, in its way or under it (never aboard it).
+bool in_rides_way(const NavGraph& g, const BotView& s, const sh::Edict& e) {
+  constexpr float kBy = 4;  // against it: this near its side, units
+  for (const NavMover& m : g.movers) {
+    if (!ridden(m) || m.ent <= 0 || static_cast<size_t>(m.ent) >= s.sv.edicts.size()) continue;
+    const sh::Edict& r = s.sv.edicts[static_cast<size_t>(m.ent)];
+    if (!r.free && e.origin.x + sh::kPlayerMaxs.x + kBy > r.absmin.x &&
+        e.origin.x + sh::kPlayerMins.x - kBy < r.absmax.x &&
+        e.origin.y + sh::kPlayerMaxs.y + kBy > r.absmin.y &&
+        e.origin.y + sh::kPlayerMins.y - kBy < r.absmax.y &&
+        e.origin.z + sh::kPlayerMaxs.z + kBy > r.absmin.z &&
+        e.origin.z + sh::kPlayerMins.z + kBy < r.absmax.z)
+      return true;
+  }
+  return false;
+}
+
+}  // namespace
+
 bool party_stranded(PartyStrand& st, const Fighter& f, const MapNav& nav, const BotView& s, int me,
                     double t, const PartyOptions& opt) {
   const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
   const sb::Pilot& pp = f.bot.pilot.pilot;
   const NavGraph& g = nav.graph;
-  bool stuck =
-      e.health > 0 && pp.mode == sb::PilotMode::idle && pp.route.size() < 2 && f.objective >= 0 &&
-      static_cast<size_t>(f.objective) < g.nodes.size() &&
-      dist2(g.nodes[static_cast<size_t>(f.objective)].origin, e.origin) > kPartyNear * kPartyNear;
-  for (const sh::Vec3f& h : opt.humans)
-    stuck = stuck && dist2(h, e.origin) > kPartyNear * kPartyNear;
-  if (!stuck) {
+  bool stuck = e.health > 0 && pp.mode == sb::PilotMode::idle && pp.route.size() < 2 &&
+               f.objective >= 0 && static_cast<size_t>(f.objective) < g.nodes.size();
+  const bool in_way = stuck && in_rides_way(g, s, e);
+  stuck = stuck && (in_way || dist2(g.nodes[static_cast<size_t>(f.objective)].origin, e.origin) >
+                                  kPartyNear * kPartyNear);
+  // At his goal, and no goal of his is nearer to them.
+  bool left = !stuck && !opt.humans.empty() && e.health > 0 && pp.mode == sb::PilotMode::arrived &&
+              pp.route.size() < 2;
+  for (const sh::Vec3f& h : opt.humans) {
+    stuck = stuck && (in_way || dist2(h, e.origin) > kPartyNear * kPartyNear);
+    left = left && dist2(h, e.origin) > kPartyLeash * kPartyLeash;
+  }
+  if (!stuck && !left) {
     st.since = -1;
     return false;
   }
   if (st.since < 0) st.since = t;
-  if (t - st.since < kPartyStranded_s || t - st.asked < kPartyKillEvery_s) return false;
+  if (t - st.since < (left ? kPartyLeft_s : kPartyStranded_s) || t - st.asked < kPartyKillEvery_s)
+    return false;
+  st.asked = t;
+  st.since = -1;
+  st.kills++;
+  return true;
+}
+
+bool party_leader_stranded(PartyStrand& st, double boxed_at, const BotView& s, int me, double t) {
+  const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
+  if (e.health <= 0 || st.since < 0 || dist2(st.at, e.origin) > kLeaderRound * kLeaderRound) {
+    st.since = e.health > 0 ? t : -1;
+    st.at = e.origin;
+    return false;
+  }
+  const double stood = t - st.since;
+  if (stood < kLeaderStranded_s || (boxed_at < st.since && stood < kLeaderRooted_s)) return false;
   st.asked = t;
   st.since = -1;
   st.kills++;

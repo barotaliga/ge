@@ -14,7 +14,6 @@
 #include "core/prng.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_fight_kit.hpp"
-#include "shooters_edge/q2/server/q2_flash.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -103,13 +102,15 @@ bool blow(Q2Server& s, Q2Monster& m, const Attack& a) {
   return true;
 }
 
-// A beam of a laser from `m`'s eye `i` (one of two side by side when it has two) at its enemy's
+// A beam of a laser from `m`'s gun, or its eye `i` of two side by side, at its enemy's
 // middle: through every body on it to the first wall, `a.damage` to each, sparks where it stops,
 // drawn as the monster's beam for this frame and the next.
 void laser(Q2Server& s, Q2Monster& m, const Attack& a, int i) {
   const Q2Entity& e = body(s, m);
-  sh::Vec3f from = eye(e, kind(m));
-  if (a.count > 1) {
+  sh::Vec3f from;
+  if (a.count == 1) {
+    from = beam_muzzle(s, m, a);
+  } else {
     const sh::ViewAxes ax = sh::angle_vectors({0, e.angles.y, 0});
     from = e.origin + ax.forward * 8.0f + ax.right * (i == 0 ? -4.0f : 4.0f) + sh::Vec3f{0, 0, 32};
   }
@@ -167,77 +168,41 @@ void tongue(Q2Server& s, Q2Monster& m, const Attack& a) {
 void shoot(Q2Server& s, Q2Monster& m, const Attack& a, int n) {
   if (!foe_alive(s, m.enemy)) return;
   Q2Entity& e = body(s, m);
-  const sh::Vec3f from = eye(e, kind(m));
   m.ideal_yaw = yaw_to(foe_at(s, m.enemy) - e.origin);
   if (a.fire != Fire::sweep) e.angles.y = m.ideal_yaw;
-  // The shot leaving: its flash at the gun along the aim (a burst's every frame).
-  const char* flash = nullptr;
-  switch (a.fire) {
-    case Fire::bolt:
-    case Fire::sweep:
-      flash = "te_monster_flash.blaster";
-      break;
-    case Fire::pellets:
-    case Fire::burst:
-    case Fire::guns:
-      flash = "te_monster_flash.gun";
-      break;
-    case Fire::grenade:
-    case Fire::rockets:
-      flash = "te_monster_flash.rocket";
-      break;
-    case Fire::rail:
-      flash = "te_monster_flash.rail";
-      break;
-    case Fire::bfg:
-      flash = "te_monster_flash.bfg";
-      break;
-    default:
-      break;
-  }
-  if (a.shot == gc::roster::Shot::plasma || a.shot == gc::roster::Shot::spit)
-    flash = nullptr;  // unlit
-  if (flash != nullptr) {
-    const sh::Vec3f to = foe_at(s, m.enemy);
-    sh::Vec3f d = to - from;
-    sh::normalize(d);
-    fight_monster_line(
-        s, flash, m.entity, from, from + d * 16.0f,
-        kind(m).flash != 0
-            ? kind(m).flash
-            : q2_monster_flash_value(looks_like(kind(m)), std::string_view(flash).substr(17)));
-  }
+  if (m.loops > 0 && a.again_loop > 0) n++;  // a later loop starts past the first shot
+  // The barrels that fire together: two guns, a rack of rockets.
+  const bool rack = a.fire == Fire::rockets && a.every > 0;  // on a loop: all at once
+  const int barrels = a.fire == Fire::guns || rack ? a.count : 1;
+  for (int i = 0; i < barrels; i++)
+    show_flash(s, m, a, muzzle_of(s, m, a, n, i), foe_at(s, m.enemy));
+  const sh::Vec3f from = muzzle_of(s, m, a, n).from;
   if (gz_base_shoot(s, m, a, from)) return;  // Ground Zero's own aim (q2_gz_base_monsters.cpp)
   switch (a.fire) {
     case Fire::bolt:
-      for (int i = 0; i < a.count; i++)
-        fight_monster_launch(s, m.entity, shot_of(a, SqShot::bolt), from, aim(s, m, a, from),
-                             a.damage, a.speed, cause_of(m));
+      for (int i = 0; i < a.count; i++) fire_bolt(s, m, a, from, aim(s, m, a, from));
       return;
     case Fire::grenade:
       fight_monster_launch(s, m.entity, SqShot::grenade, from, aim(s, m, a, from), a.damage,
                            a.speed, cause_of(m));
       return;
-    case Fire::rockets: {
-      const int volley = a.every > 0 ? a.count : 1;  // on a loop: all at once
-      for (int i = 0; i < volley; i++)
-        fight_monster_launch(s, m.entity, shot_of(a, SqShot::rocket), from, aim(s, m, a, from),
+    case Fire::rockets:
+      for (int i = 0; i < barrels; i++) {
+        const sh::Vec3f at = muzzle_of(s, m, a, n, i).from;
+        fight_monster_launch(s, m.entity, shot_of(a, SqShot::rocket), at, aim(s, m, a, at),
                              a.damage, a.speed, cause_of(m));
+      }
       return;
-    }
     case Fire::pellets: {
       const sh::Vec3f to = aim_point(s, m, a, from);  // one aim, each pellet spread about it
-      for (int i = 0; i < a.count; i++) {
-        const sh::Vec3f d = aim_at(s, a, from, to);
-        fight_monster_bullet(s, m.entity, from, from + d * 8192, a.damage, a.kick, cause_of(m));
-      }
+      for (int i = 0; i < a.count; i++) fire_bullet(s, m, a, from, aim_at(s, a, from, to));
       return;
     }
     case Fire::burst:
     case Fire::guns:
-      for (int i = 0; i < (a.fire == Fire::guns ? a.count : 1); i++) {
-        const sh::Vec3f d = aim(s, m, a, from);
-        fight_monster_bullet(s, m.entity, from, from + d * 8192, a.damage, a.kick, cause_of(m));
+      for (int i = 0; i < barrels; i++) {
+        const sh::Vec3f at = muzzle_of(s, m, a, n, i).from;
+        fire_bullet(s, m, a, at, aim(s, m, a, at));
       }
       return;
     case Fire::drain: {  // a tongue that holds while the line is clear, within 256, ±30° of pitch
@@ -245,7 +210,9 @@ void shoot(Q2Server& s, Q2Monster& m, const Attack& a, int n) {
       const sh::Vec3f d = foe_at(s, m.enemy) - from;
       const float flat = sh::length(sh::Vec3f{d.x, d.y, 0});
       if (sh::length(d) > 256 || std::abs(d.z) > 0.57735f * flat) return;  // tan 30°
-      fight_monster_line(s, "te_parasite_attack", m.entity, from, foe_at(s, m.enemy));
+      // Drawn from its mouth, 24 ahead and 6 up of it.
+      const sh::Vec3f mouth = e.origin + forward_of(e.angles.y) * 24.0f + sh::Vec3f{0, 0, 6};
+      fight_monster_line(s, "te_parasite_attack", m.entity, mouth, foe_at(s, m.enemy));
       const int dmg = m.burst_frame == 0 ? a.damage : a.damage_max;
       hurt_foe(s, m, dmg, {});
       return;
@@ -278,8 +245,7 @@ void shoot(Q2Server& s, Q2Monster& m, const Attack& a, int n) {
       const sh::Vec3f across = forward_of(e.angles.y + offset) * level;
       d = sh::Vec3f{across.x, across.y, d.z};
       sh::normalize(d);
-      fight_monster_launch(s, m.entity, shot_of(a, SqShot::bolt), from, d, a.damage, a.speed,
-                           cause_of(m));
+      fire_bolt(s, m, a, from, d);
       return;
     }
     case Fire::leap: {  // off the ground at the enemy

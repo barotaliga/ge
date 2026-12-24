@@ -166,6 +166,9 @@ struct MaterialView {
   // `areas`: the areas shown (one bit an area; empty: every area).
   const Map* sight = nullptr;
   std::span<const uint8_t> areas;
+  // A flag a surface of that map: 1 is not drawn, since the frame draws something of its own there
+  // (a window's real glass, bsp_glass.hpp). Empty: every surface is.
+  std::span<const uint8_t> left_out;
   // Every surface drawn, in sight or not (a lab's measure of what sight saves); curved patches
   // still thin.
   bool whole = false;
@@ -196,6 +199,12 @@ struct MaterialView {
   // And the rows of the view through a portal, when that frame drew one (`material_portal`
   // says which; its picture is `MaterialOver::window`). Null: no view is looked through.
   const float (*portal_clip)[4] = nullptr;
+  // THE MESHES ALONE AS A PANE OF GLASS MIRRORS THEM (bsp_glass.hpp): the rows of that picture, its
+  // eye behind the pane and the plane before which a thing is mirrored. It takes the place of the
+  // view through a portal, so a frame that looks through one mirrors no meshes. Null: none.
+  const float (*mirror_clip)[4] = nullptr;
+  SceneEye mirror_eye;
+  float mirror_keep[4] = {0, 0, 0, -1};
   // And that frame's flat fog (render/frame.hpp's `FrameUniforms::flat_fog`: its colour at the
   // white and its density a metre; its share over the sky, its alpha, its bias), laid over each
   // stage as the stage's blend takes it (`flat_fade`), so a mark, a glow or a figure stands in
@@ -207,10 +216,11 @@ struct MaterialView {
   const float (*scene_clip)[4] = nullptr;
   float scene_fog[2][4] = {};
   // And its fog in areas (render/frame.hpp's `FrameUniforms::fog`: the froxel volume's range in
-  // metres, 0 none, and its slices), read from the volume `material_fog_volume` bound and laid
+  // metres, 0 none, its slices, and 1 over the volume's), read from the volume
+  // `material_fog_volume` bound and laid
   // over each stage as its blend takes it, as the flat fog is; and 1 over that frame's width and
   // height, the volume's column read at a pixel's place on it.
-  float area_fog[2] = {};
+  float area_fog[3] = {};
   float area_screen[2] = {};
   // And its meshes whose material has a surface (material_surface.hpp) lit as what they are made
   // of.
@@ -335,6 +345,7 @@ struct MaterialDraw {
   // And of those the first are the sky scene's view (FrameFog::scene), under all else.
   uint32_t scene_calls = 0;
   int32_t portal_drawn = -1;
+  bool mirrors = false;  // those calls are the meshes a pane mirrors (`mirror_clip`), no portal's
   // What a frame draws before it is ordered: a run, for the world (`placed` −1) or a placed
   // model; or a mesh that is not the map (`mesh` its row in the view's, `run` unused), in its
   // turn after the runs of its sort: `order` is twice a run's own plus two, or twice the count
@@ -372,6 +383,7 @@ struct MaterialDraw {
     const Map* map = nullptr;
     uint32_t leaf = 0;
     std::vector<uint8_t> areas;
+    std::vector<uint8_t> left_out;  // MaterialView's
     std::vector<uint8_t> surfaces;  // a byte a surface of the map, 1 when it may be seen
     std::vector<uint32_t> leaves;   // view_reach.hpp's `leaves_in_sight`
   };
@@ -423,6 +435,13 @@ void encode_material_calls(gpu::Device& device, MaterialDraw& draw,
 // The froxel volume of the fog in areas of the frame a draw is played over (render/fog.hpp's
 // `Fog::volume_view`), bound for its stages; null: none (`MaterialView::area_fog` then 0).
 void material_fog_volume(gpu::Device& device, MaterialDraw& draw, const wgpu::TextureView& volume);
+
+// THAT FRAME'S LIVING FOG (render/living_fog.hpp), once the frame's own block has it: its first
+// view's stages take the fog's light along each pixel's ray from the same volume, in place of its
+// one colour. After `prepare_material_draw` in the same frame, which leaves the one colour (as
+// every other view keeps).
+void material_living_fog(gpu::Device& device, MaterialDraw& draw,
+                         const render::FrameUniforms& frame);
 // The copy of the frame under a draw over it made `width` by `height` (the frame's), and bound.
 void size_material_under(gpu::Device& device, MaterialDraw& draw, uint32_t width, uint32_t height);
 // The first of the calls `from` up to `to` that reads the frame under it, or `to`.

@@ -78,11 +78,12 @@ gb::FieldStore field_store() {
 }  // namespace
 
 std::optional<gb::LivingInput> living_input(const gb::app::Scene& scene,
-                                            const gb::MaterialLights* lights) {
+                                            const gb::MaterialLights* lights,
+                                            const std::optional<ge::bake::SkyDome>& dome) {
   gb::LivingInput in = gb::living_lamps(scene.map, gb::app::texture_means(scene),
-                                        gb::app::atlas_glows(scene), lights);
+                                        gb::app::atlas_glows(scene), lights, dome);
   const float* sky = in.light.sky;
-  if (in.light.lights.empty() && !(sky[0] + sky[1] + sky[2] > 0)) return std::nullopt;
+  if (in.light.lights.empty() && !in.dome && !(sky[0] + sky[1] + sky[2] > 0)) return std::nullopt;
   return in;
 }
 
@@ -125,12 +126,25 @@ gb::MaterialLights living_skies(const gb::Map& map, std::span<const gb::MapPictu
 
 LivingLook living_look(gb::Family family, const ge::classic::look::Picture& picture) {
   LivingLook look;
-  if (family == gb::Family::v38) look = {.learn = 0.03, .mood = 1, .bright = 3, .dark = 2};
-  if (family == gb::Family::v46) look = {.learn = 0.03, .mood = 1, .bright = 2.6, .dark = 0.7};
+  if (family == gb::Family::v38)
+    look = {.learn = 0.03, .mood = 1, .bright = 3, .dark = 2, .fog = 0.35, .sky = 40};
+  if (family == gb::Family::v46)
+    look = {.learn = 0.03, .mood = 1, .bright = 2.6, .dark = 0.7, .fog = 0.35, .sky = 46};
   if (picture.living_mood >= 0) look.mood = picture.living_mood;
   if (picture.living_bright > 0) look.bright = picture.living_bright;
   if (picture.living_dark >= 0) look.dark = picture.living_dark;
   return look;
+}
+
+void fog_tint(const LivingLook& look, const double colour[3], double tint[3]) {
+  constexpr double kOwnHue = 0.6;  // the rest is the light as it comes
+  const double top = std::max({colour[0], colour[1], colour[2]});
+  for (int k = 0; k < 3; k++)
+    tint[k] = look.fog * (1 - kOwnHue + kOwnHue * (top > 0 ? colour[k] / top : 1));
+}
+
+void waiting_fog(const double light[3], const double tint[3], double colour[3]) {
+  for (int k = 0; k < 3; k++) colour[k] = std::min(colour[k], std::max(light[k], 0.0) * tint[k]);
 }
 
 namespace {
@@ -157,8 +171,10 @@ bool living_wanted(ge::classic::look::Look look, std::span<const uint8_t> map_fi
   return wanted(look, version, picture);
 }
 
-void start_living(Living& living, const gb::app::Scene& scene, const LivingLook& look) {
+void start_living(Living& living, const gb::app::Scene& scene, const LivingLook& look,
+                  const LivingSky& sky) {
   living.mood = look.mood;
+  living.domed = sky.ours;
   if (!kHasThreads) {  // minutes of work would hold the picture still
     living.unlit = true;
     return;
@@ -166,12 +182,14 @@ void start_living(Living& living, const gb::app::Scene& scene, const LivingLook&
   const auto keeps_painted = [&scene](const std::string& why) {
     ge::core::output::status("shooters_edge: " + scene.name + " keeps its painted light: " + why);
   };
-  const auto work = [&scene, &living, look,
+  std::optional<ge::bake::SkyDome> dome;
+  if (sky.ours && sky.dome) dome = sky.dome();
+  const auto work = [&scene, &living, look, dome,
                      keeps_painted]() -> std::shared_ptr<const gb::LivingLight> {
     GE_ZONE("load.living");
     try {
       const std::optional<gb::LivingInput> in =
-          living_input(scene, living.lights ? &*living.lights : nullptr);
+          living_input(scene, living.lights ? &*living.lights : nullptr, dome);
       if (!in) {
         keeps_painted("it has no lamp or sky r_living knows");
         return nullptr;
@@ -191,7 +209,7 @@ void start_living(Living& living, const gb::app::Scene& scene, const LivingLook&
       };
       auto light = std::make_shared<const gb::LivingLight>(
           gb::living_light(scene.map, *in, spec, now_ms, store.read ? &store : nullptr, draft));
-      if (living.stop) return nullptr;  // the map has gone: nobody asks
+      if (living.stop) return nullptr;  // the map has gone, or another light is asked for
       ge::core::output::status(
           "shooters_edge: the living light of " + scene.name + ": " +
           std::to_string(in->light.lights.size()) + " lamps, " +
@@ -213,17 +231,44 @@ void start_living(Living& living, const gb::app::Scene& scene, const LivingLook&
   }
 }
 
+// The light being worked out is not wanted any more: told to stop, it does within a few hundredths
+// of a second.
+static void drop_job(Living& living) {
+  if (living.job.valid()) {
+    living.stop = true;
+    living.job.wait();
+    living.job = {};
+    living.stop = false;
+  }
+  const std::scoped_lock lock(living.draft_lock);
+  living.draft = nullptr;
+}
+
 void step_living(ge::gpu::Device& d, Living& living, gb::app::BspDraw& bsp,
-                 const gb::app::Scene& scene, const LivingLook& look, gb::app::Options& o) {
+                 const gb::app::Scene& scene, const LivingLook& look, const LivingSky& sky,
+                 gb::app::Options& o) {
   living.asked = o.living && !living.unlit;
   if (!living.asked) {
     o.living = false;
     return;
   }
+  if (living.mood != look.mood || living.domed != sky.ours) {
+    drop_job(living);
+    if (living.mood != look.mood)
+      living.shown = living.other = nullptr;
+    else
+      std::swap(living.shown, living.other);
+    living.domed = sky.ours;
+    if (living.shown == nullptr)
+      start_living(living, scene, look, sky);
+    else if (bsp.living && bsp.living->light != living.shown)
+      gb::app::set_bsp_living(d, bsp, living.shown);
+  }
   if (living.job.valid()) {
     if (living.job.wait_for(std::chrono::seconds(0)) == std::future_status::ready && bsp.living &&
         bsp.living->made) {
       if (std::shared_ptr<const gb::LivingLight> light = living.job.get()) {
+        living.shown = light;
         gb::app::set_bsp_living(d, bsp, std::move(light));
       } else {
         living.unlit = true;
@@ -238,11 +283,10 @@ void step_living(ge::gpu::Device& d, Living& living, gb::app::BspDraw& bsp,
       }
       if (draft) gb::app::set_bsp_living(d, bsp, std::move(draft));
     }
-  } else if (living.mood != look.mood) {
-    start_living(living, scene, look);
   }
   o.living_bright *= look.bright;
   o.living_dark = look.dark;
+  o.living_sky = sky.ours ? look.sky : 0;  // the light under the map's own sky is on its way
   o.living = gb::app::living_now(bsp, o);
   if (o.living) gb::app::living_options(o);
 }

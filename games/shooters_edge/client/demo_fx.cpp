@@ -94,11 +94,13 @@ void demo_fx_frame(const DemoState& s, DemoFx& fx) {
     if (e.kind == DemoEffectKind::explosion && (q2 || e.code != 12)) {
       fx.explosions.push_back(e.at);
       // Quake II's kind byte: its model, light and specks (q2_model_fx.hpp), and which of
-      // cl_disable_explosions' bits reach it.
-      if (q2 && e.code > 0 && e.code < 256) {
+      // cl_disable_explosions' bits reach it. Of Quake's, a spawn's burst alone.
+      const bool spawn = !q2 && e.code == kSpawnBlast;
+      if ((q2 && e.code > 0 && e.code < 256) || spawn) {
         fx.explosion_codes.resize(fx.explosions.size());
         fx.explosion_codes.back() = static_cast<uint8_t>(e.code);
       }
+      if (spawn) fx.effects.push_back(effect_of(e));  // and what it leaves round it
     } else
       fx.effects.push_back(effect_of(e));
   }

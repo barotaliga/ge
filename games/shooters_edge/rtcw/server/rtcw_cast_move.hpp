@@ -191,6 +191,7 @@ struct RtcwMoveGoal {
   int32_t entity = -1;
   int32_t area = 0;
   bool marker = false;
+  int32_t ways = 0;  // the ways it may use (tfl::k*); 0: a character's
 };
 struct RtcwMoveOut {
   bool failure = false;

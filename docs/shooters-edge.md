@@ -1267,6 +1267,21 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
     (`client/thrown_fire.hpp`). Quake itself has no flamethrower and no setting for one.
   - Its view models (`.mdc`) are hands with the gun and its moving pieces on their tags, one frame at rest
     and the shot's frames told by the `weapon.cfg` beside them (`classic/held_parts.hpp`).
+  - In Quake II and Quake III Arena (M77gh) the rules wear them by the server's `sv_wear rtcw`, a table made
+    from the records at the map's start. Quake II (`q2/server/q2_lent_arms.hpp`): the blaster's place takes the
+    knife, the shotgun's the Luger, the super shotgun's the MP40, the machinegun's the FG42, the chaingun's the
+    Venom, the hyperblaster's the arc; its hand steps ten times a second, so a weapon's fire run is as long as
+    its shots, spread evenly, need. Quake III Arena (`q3/server/q3_lent_wear.hpp`): the gauntlet's the knife,
+    the machinegun's the Luger, the shotgun's the MP40, the plasma gun's the FG42, the railgun's the Venom,
+    the lightning gun's the arc. In both the grenade and the Panzerfaust take the launchers', and the BFG, the
+    powers, the mega health and Quake II's railgun stay the game's.
+- **What the worn things are called** (`profiles/thing_labels.hpp`, M77gh): a table from each game's models to
+  the name and the bar picture that game has for them; lent things carry their own (`title`, `icon`), ours have
+  names alone. Each bar and pickup line reads it: Quake's (`client/remix_names.hpp`: the server's `localinfo`
+  names, the pictures put over the status bar's), Quake II's (`q2/server/q2_bar.cpp`: the item names and
+  pictures the server lists, so a joined player sees them too) and Quake III Arena's
+  (`q3/client/q3_worn_names.hpp`: the weapon bar and the pickup line). A picture whose file is not there
+  leaves the played game's.
 - **Another game's items** (`cr_items`: empty the played game's, `q1` Quake's, `q2`
   Quake II's): a game's own maps played with the other game's items, and the HUD that shows them is
   that game's (M18u4). The played game's rules keep their numbers and the map its class names;
@@ -1285,8 +1300,9 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   `classic`) renames every model and sound as the players are told it, stands each item where
   that game stands it, and the window colours the classic models through the classic palette
   and spreads Quake II hand's firing frames over the classic view models' own.
-  Return to Castle Wolfenstein's rules wear them as shots alone so far (`sv_wear q1`, `q2` or `q3`,
-  `rtcw/defs/rtcw_worn_arms.hpp`): its own guns in the hands, the other game's numbers out of them.
+  Return to Castle Wolfenstein's rules fire them with nothing renamed (`sv_wear q1`, `q2` or `q3`,
+  set by `cr_items`; `rtcw/defs/rtcw_worn_arms.hpp`), and its window draws and sounds each by the arm's name off the
+  remix's packs (`rtcw/client/rtcw_worn_looks.hpp`): in every hand, in the air and on the bar.
   The players' figure is a part of its own: `cr_player` (empty each game's own, `q1`
   Quake's, `q2` Quake II's) draws every player as that game's figure, its frames
   played from the played game's by kind (Quake II's marine with its weapon in hand on the
@@ -1302,7 +1318,9 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   (the classic rules by the settings `sv_maxspeed`, `sv_friction`, `pm_airaccel`, `pm_airwish`,
   `pm_landpause`, `sv_waterfriction`, `pm_swimscale`, `pm_waterjump`, `pm_collision` and the
   arena's `sv_falldamage`; Quake II's and Quake III Arena's by `sv_physics`), each move keeping
-  its own code, and nothing a weapon does. The collision is a game's whole set
+  its own code, and nothing a weapon does. Return to Castle Wolfenstein's rules take both settings too
+  (`rtcw/defs/rtcw_worn_move.hpp`: its lean, ladder and crouch stay, its sprint and stamina go; lab
+  `rtcw-worn-moves`). The collision is a game's whole set
   (`shooter/collision.hpp`): how a blocked slide turns, where a step is climbed (Quake II's stair
   jump: a ledge reached still rising climbed and the rise kept), how far under the feet the
   ground is looked for, and the rules its trace keeps on a map of brushes. Lab
@@ -1831,7 +1849,14 @@ every pass, and judged by captioned screenshots:
   by every material): a surface z units out is alpha x (1 - e^-(t^2)) fog, t = max(density / 64 x
   z - bias, 0), by its distance from the eye (not its depth along the view, so turning on the
   spot changes nothing); the sky takes its fixed share; a glow added over the scene fades to
-  black.
+  black. **In the modern look it is the living fog** (M138, `docs/rendering.md` § The living fog;
+  `client/world_draw_fog.hpp`): the light in it is the sky's, the lamps' and the rockets' where it
+  lies, leaning to the hue of the map's colour (`client/world_living.hpp`'s `fog_tint`). The map's
+  air is worked out beside the frames from its living light, and the light comes into the fog over
+  0.6 s; a map lit by its painted light alone, and the classic picture, keep the one colour. No
+  setting brings that colour back. **`r_fog_density`** (1: the level's own, 0 clears the air, 2
+  shows it at half the distance, up to 4) is the player's, in the modern look alone; a map with no
+  fog has none at any density.
 - **See-through liquids** (M18i14): `r_wateralpha` (1: solid; slime, lava and a
   teleporter's face follow it), or the map's own `wateralpha` and kin; a server
   that sets `watervis` 0 keeps every liquid solid, the window's own match or a server joined with
@@ -1917,12 +1942,9 @@ every pass, and judged by captioned screenshots:
   pack's shot models named in classic-enhance's replacement table (`missile.<kind>`), or a model's
   tracer bits, are drawn by `client/world_fx.cpp`'s `monster_missiles`. The classic look lays the
   classic tracer specks (green, orange or purple either side of the line, the lava ball the
-  rocket's trail) and the spit's coloured splash (codes 7 and 8). Under `r_missiles` in the modern
-  look: the flier's acid drips and glows green and splashes off the wall, the knight's fire bolt
-  streams flame and embers and bursts, the caster's ball is a knot of violet light with motes
-  spiralling off it, the boss's lava ball burns, smokes and drips molten drops, the enforcer's
-  laser is a red streak that lights the walls and sparks where it ends, a zombie's flesh drips dark
-  drops; each shot carries a bright head and its light. Lab `se-monster-fx`.
+  rocket's trail) and the spit's coloured splash (codes 7 and 8). The modern look draws them, and
+  what every creature does with its body, as THE CREATURES' ATTACKS below (`r_missiles`). Lab
+  `se-monster-fx`.
 - **Effects, enhanced** (`games/shooters_edge/app/weapon_fx.hpp`, the modern look, each behind
   its classic-enhance switch: `r_muzzleflash_smoke`, `r_explosions`, `r_trails`, `r_hits`, `r_beams`): a
   LAYERED fireball of the engine's (`render/explosion.hpp`: the main ball, then three smaller
@@ -1965,6 +1987,19 @@ every pass, and judged by captioned screenshots:
     which; the flight is solved whole against the map's faces the moment a case leaves its gun, so
     its landings are known ahead and heard on time. A nail has no case.
   - A BLAST UNDER WATER (`blast_under_water`): a globe of gas in place of the fireball.
+  - THE CREATURES' ATTACKS (`client/world_fx_creatures.cpp`, `client/world_draw_creatures.cpp`,
+    `r_missiles`; docs/rendering.md § Creatures' attacks), each read three times: before, during and
+    where it lands. What a creature does with its BODY is a row of its game's module
+    (`q1/defs/q1_creature_moves.hpp`, `q2/defs/q2_creature_moves.hpp`, the mission packs' own among
+    them): over which of its model's frames it draws its power in, swings something, holds something,
+    tears something off itself or reaches out, and where on the model, named as a point of one of its
+    frames and followed through every pose (`nearest_corner`, `posed_spot`); a row may wait for a
+    skin (`wearing`: the eel that brightens as it charges). A new monster is new rows. What it THROWS
+    is a glob of its stuff in its model's place (`fly_glob`; a fire bolt and a laser are energy balls) with a strand behind it, and leaves a splat on the face it flew into
+    (`land_splat`) or a scald (`burn_in`); on a body, only what it throws up. A tongue or a cable is
+    held from its first message until it is not told again (`hold_tether`), out of the spot and in the
+    look of its creature's `grip` row where it has one. A rail or a laser is seen to leave the barrel
+    that has just drawn its charge in (`leave_barrel`). No rule reads any of it.
 
   Under `r_decals` the weapons leave
   their MARKS too (`client/world_fx.hpp`): engine/detail's decals pressed onto the map's own faces,

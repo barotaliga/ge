@@ -27,6 +27,7 @@
 #include "core/prng.hpp"
 #include "gen3/app/model_meshes.hpp"
 #include "shooters_edge/client/world_things.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_worn_things.hpp"
 #include "shooters_edge/rtcw/client/rtcw_held.hpp"
 
 namespace shooters_edge::client {
@@ -34,9 +35,12 @@ namespace shooters_edge::client {
 class RtcwHeldThings {
  public:
   void read(const ThingsRead& r);
+  void read(const RtcwWornThings& worn);  // after the first: room for the others' models
   ge::brush::app::MeshRoom room() const { return room_; }
   // False when nothing is in the hand to see.
-  bool step(const RtcwHeldTold& told, const ThingsFrame& f, int32_t now_ms);
+  // `worn`: another game's view model drawn in this one's place, at the same spot (null: none).
+  bool step(const RtcwHeldTold& told, const ThingsFrame& f, int32_t now_ms,
+            const RtcwWornThing* worn = nullptr);
   void add(const RtcwHeldTold& told, const ThingsFrame& f, ge::gen3::MeshList& list) const;
   bool drawn() const { return drawn_; }  // by the last `step`
   const RtcwHeldPose& pose() const { return pose_; }
@@ -49,6 +53,9 @@ class RtcwHeldThings {
     std::vector<std::pair<const ge::gen3::LodModel*, ge::gen3::ModelLook>> looks;
   };
 
+  void put_worn(const RtcwWornThing& worn, const RtcwHeldTold& told, const ge::morph::TagPose& at,
+                int32_t now_ms);
+
   std::vector<Weapon> weapons_;  // by weapon; one with no model has no looks
   ge::brush::app::MeshRoom room_;
   RtcwHeldClock clock_;
@@ -56,6 +63,7 @@ class RtcwHeldThings {
   RtcwHeldPose pose_;
   ge::core::Rng dice_ = ge::core::make_rng(7);
   bool drawn_ = false;
+  const RtcwWornThing* worn_ = nullptr;  // drawn by the last `step` in the weapon's place
 };
 
 }  // namespace shooters_edge::client

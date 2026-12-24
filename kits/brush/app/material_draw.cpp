@@ -533,6 +533,13 @@ void material_fog_volume(gpu::Device& device, MaterialDraw& d, const wgpu::Textu
   make_frame_groups(device, d);
 }
 
+void material_living_fog(gpu::Device& device, MaterialDraw& d, const r::FrameUniforms& frame) {
+  if (!d.over || !d.fog_view || !(frame.fog[3] > 0)) return;
+  const float living[4] = {frame.fog[1], frame.fog[2], frame.fog[3] * float(kUnitM),
+                           frame.flat_fog[1][3]};
+  device.queue.WriteBuffer(d.frames[0], offsetof(GpuFrame, living), living, sizeof living);
+}
+
 void size_material_under(gpu::Device& device, MaterialDraw& d, uint32_t width, uint32_t height) {
   if (d.under_width == width && d.under_height == height) return;
   d.under_width = width;

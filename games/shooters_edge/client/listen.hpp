@@ -437,7 +437,7 @@ struct Listen {
   std::vector<std::string> centres;  // its centre prints, in order ("" clears the last)
   // The lines a single-player program stuffed into his console other than `bf` (counted in
   // `bonuses`) and the load menu's, for the window's console to run.
-  std::vector<std::string> stuffed;
+  std::vector<std::string> stuffed;  // take them with `listen_stuffed`
   // A save of Quake II's game the next match started loads (ListenHost::load), and its name.
   std::vector<uint8_t> load;
   std::string load_name;
@@ -683,6 +683,10 @@ bool listen_command(Listen& l, const std::string& line);
 void listen_frame(Listen& l, sh::MoveCmd cmd);
 // The frames `wall_s` more wall time makes due, each with `cmd`; returns how many ran.
 int listen_advance(Listen& l, double wall_s, const sh::MoveCmd& cmd);
+
+// What the program stuffed into the player's console since the last take, as one text: a line may
+// come in pieces (classic/protocol/stuff_filter.hpp), each an event of its own.
+std::string listen_stuffed(Listen& l);
 
 // What the camera and the HUD read of the player, in map units.
 struct PlayerState {

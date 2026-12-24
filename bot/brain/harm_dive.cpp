@@ -132,7 +132,7 @@ std::vector<sh::Vec3f> floor_out(const NavGraph& g,
   std::vector<float> cost(count, -1);
   std::vector<int32_t> from(count, -1);
   cost[static_cast<size_t>(start)] = 0;
-  open.push({0, start});
+  open.push({0.0F, start});
   while (!open.empty()) {
     const auto [so_far, at_node] = open.top();
     open.pop();

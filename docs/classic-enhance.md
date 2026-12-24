@@ -334,27 +334,19 @@ level's air and fog by the hour.
 ## The skies
 
 In the modern look each map stands under a new sky that matches the one the game gave it. A sky is a
-**mood** (`brush/app/sky_moods.hpp`): an air, where the sun and the moon stand, its clouds
-from the lowest to the highest, the far land that goes with it. There are Earth's hours (fair, gold,
-sunset, dusk, blue-hour, moonlit, milky-way, storm, overcast), a violet world's (violet-day,
-violet-dusk, violet-night), a burning one's (ember, burning, ember-night, furnace, ash), a few other
-worlds' (amber, toxic, alien, frost) and space. A map's own seed (its name's) turns the sun, the stars
-and the wind, so two maps under one mood are two skies.
-
-The rest are **painted** (`SkyMood::paint`, `render/sky_paint.hpp`): one for each look the games' own
-skies have, the same at any hour, with no cloud, land or moon of the engine's before it. Quake's are
-maroon, lavender and moss; Quake II's blaze (and blaze-walls, -cliffs, -stacks, -towers, -city),
+**mood** (`brush/app/sky_moods.hpp`): a **painted** sky (`SkyMood::paint`, `render/sky_paint.hpp`), one
+for each look the games' own skies have, the same at any hour, with no cloud, land or moon of the
+engine's before it. Quake's are maroon, lavender and moss; Quake II's blaze (and blaze-walls, -cliffs, -stacks, -towers, -city),
 embers, cinders, maw, airless and asteroids; Quake III Arena's murk, smoky-gold, blood, violet-storm,
 brown-lid, slate, pitch, furnaces, orbit, wisps, void, starfield and moonlight. A painted mood's air
 and sun light only what is under the sky: the haze, the grass, the water.
 
 Which mood a map gets, first found:
 
-1. `r_skies_pick`, when the player names one (`auto` by default).
-2. The game's own table: `games/shooters_edge/<id>/client/<id>_skies.cpp`, a row for
+1. The game's own table: `games/shooters_edge/<id>/client/<id>_skies.cpp`, a row for
    each of its own skies by name, and one for a map whose sky goes by a name another picture has
    (`brush/sky_row.hpp`); so a player's own map gets the match of the sky it asks for. It is handed to the window by `ClientModule::sky_rows`. A new game brings its own.
-3. The rule for a map in no table (`mood_for`): one of three moods that suit the colours of the map's
+2. The rule for a map in no table (`mood_for`): one of three moods that suit the colours of the map's
    own sky, dealt off its name.
 
 The sun's bearing is the map's own where it names one (Quake III Arena's sky materials), so the light
@@ -363,4 +355,23 @@ clock. No airliner crosses a classic sky unless `r_skies_airliners` asks for som
 the original's sky, untouched by any of this.
 
 To see them: `labs gpu-bsp --maps=<map> --skies=all --skies-on=<view>` draws a view under every mood,
-and `se-client --cvars="r_quality 10; r_skies_pick sunset"` a map in the game under one.
+and `se-client --cvars="r_quality 10"` a map in the game under its own.
+
+## The windows
+
+In the modern look a map's windows are real panes of glass (`r_glass`; `docs/rendering.md` § Glass): they
+mirror the room, the sky and whoever stands before them, glow with the light of the room behind, and are
+gone when the pane is shot out.
+
+- **Which pictures are windows** is each game's table, `games/shooters_edge/<id>/client/<id>_windows.cpp`
+  (`ClientModule::window_rows`): a row a picture, `clear` for a pane one sees through, `mirror` for one
+  whose picture is a painted reflection, `painted` for a window on a solid wall. A new game brings its own.
+- **Finding them** (`brush/windows.hpp`, `plan_windows`): the faces of those pictures in the world and in
+  every brush model, where its entity stands it. A sheet belongs to one model, so a pane that breaks or a
+  glass door that slides takes its own glass with it. The pictures are the pack's own pixels.
+- **Drawing them** (`brush/app/bsp_glass.hpp`, `client/world_draw_glass.cpp`): the map's own see-through
+  face is left out while glass stands in its place, a 46 map's materials too (`MaterialView::left_out`);
+  the rooms the panes keep are second views of the map, a face a frame; the figures are drawn once more
+  for the pane that fills the most of the view.
+- **`r_glass`** 1 to 3: how many rooms are mirrored and how finely, by `r_quality`. The modern look always
+  has the glass; the flat windows are the original look's (`r_quality 0`, `vid_classic 1`).

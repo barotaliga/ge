@@ -29,6 +29,7 @@
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
 #include "shooters_edge/q3/client/q3_hud_figures.hpp"
 #include "shooters_edge/q3/client/q3_loading.hpp"
+#include "shooters_edge/q3/client/q3_worn_names.hpp"
 #include "shooters_edge/q3/hud/q3_hud_feed.hpp"
 #include "shooters_edge/q3/hud/q3_lagometer.hpp"
 #include "shooters_edge/q3/hud/q3_roster.hpp"
@@ -70,6 +71,7 @@ class Q3GameScreen final : public GameScreen {
   // classic-enhance's cache under scr_upscale (`pics.cache`, ClassicPictures), else the packs'
   // own: the HUD's pictures and figures are read again from the one now named.
   void pictures(const ClassicPictures& pics) override;
+  void remix_reset(const RemixFiles& remix) override;
   // The lens held at 90 degrees across where the game holds it: over the scores at a match's end,
   // and on a server whose rules fix it for everyone (its `dmflags` 16). Otherwise the player's.
   // With the eye in water, slime or lava the lens breathes slowly (q3_wet_lens).
@@ -121,7 +123,8 @@ class Q3GameScreen final : public GameScreen {
   bool level_shot_taken_ = false;  // the server's ask for the level's picture already taken
   double fps_from_ = 0;            // s: the window's clock when the frames began to be counted
   int fps_frames_ = 0, fps_ = 0;
-  int killed_at_ = 0;  // the death the board last named a killer for
+  Q3WornNames worn_names_;  // another game's things worn: their names and pictures
+  int killed_at_ = 0;       // the death the board last named a killer for
   std::string fragged_by_;
   std::string last_centre_;
   int32_t team_said_ = 0;              // the view's count of team lines as last taken

@@ -226,7 +226,7 @@ void send(RtcwGameRules& r, const Shot& s) {
   go.path.time = r.game.level_time - kAhead;
   put(go.path.base, go.at);
   put(go.path.delta, speed);
-  rtcw_missile_send(r, m, go);
+  rtcw_missile_send(r, m, go).s.damage_flags = gc::kRtcwWornMissile;
 }
 
 // Fired in the water, every round left goes at once, into the one who holds it as well.

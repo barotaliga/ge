@@ -422,7 +422,7 @@ void run(gl::Lab& lab) {
                "healed: his/helpers' in his need",
                "armour in his need",
                "left to him",
-               "stranded"};
+               "stranded leader/helper/pinned"};
   int keys = 0, keys_taken = 0, goals = 0, goals_found = 0, finished = 0, maps_played = 0;
   int killed = 0, monsters = 0, secrets_found = 0, secrets = 0;
   bool unit_done = false;
@@ -454,16 +454,19 @@ void run(gl::Lab& lab) {
                    r.arrived.c_str());
     }
     for (const bt::UnitMap& m : r.maps) {
-      t.rows.push_back({m.name, ge::core::num::to_fixed(m.seconds, 1), m.finished ? m.next : m.end,
-                        std::to_string(m.keys_taken) + " of " + std::to_string(m.keys),
-                        std::to_string(m.goals_found) + " of " + std::to_string(m.goals),
-                        std::to_string(m.secrets_found) + " of " + std::to_string(m.secrets),
-                        std::to_string(m.helps),
-                        std::to_string(m.killed) + " of " + std::to_string(m.monsters),
-                        std::to_string(m.way.steps_done)});
+      t.rows.push_back(
+          {m.name, ge::core::num::to_fixed(m.seconds, 1), m.finished && !m.back ? m.next : m.end,
+           std::to_string(m.keys_taken) + " of " + std::to_string(m.keys),
+           std::to_string(m.goals_found) + " of " + std::to_string(m.goals),
+           std::to_string(m.secrets_found) + " of " + std::to_string(m.secrets),
+           std::to_string(m.helps), std::to_string(m.killed) + " of " + std::to_string(m.monsters),
+           std::to_string(m.way.steps_done)});
       std::fprintf(stderr, "se-q2-unit: %s done: out %s, kills %d/%d, secrets %d/%d, %.0f s, %s\n",
-                   m.name.c_str(), m.finished ? "yes" : "no", m.killed, m.monsters, m.secrets_found,
-                   m.secrets, m.seconds, m.end.c_str());
+                   m.name.c_str(),
+                   m.back       ? "back"
+                   : m.finished ? "yes"
+                                : "no",
+                   m.killed, m.monsters, m.secrets_found, m.secrets, m.seconds, m.end.c_str());
       std::fflush(stderr);
       keys += m.keys;
       keys_taken += m.keys_taken;
@@ -473,7 +476,7 @@ void run(gl::Lab& lab) {
       monsters += m.monsters;
       secrets_found += m.secrets_found;
       secrets += m.secrets;
-      finished += m.finished ? 1 : 0;
+      finished += m.finished && !m.back ? 1 : 0;
       maps_played++;
       if (opt.beside)
         h.rows.push_back(
@@ -484,7 +487,9 @@ void run(gl::Lab& lab) {
              ge::core::num::to_fixed(m.leader_healed, 0) + "/" +
                  ge::core::num::to_fixed(m.helper_heal_needed, 0),
              ge::core::num::to_fixed(m.helper_armour_needed, 0),
-             std::to_string(m.helper_left_items), std::to_string(m.helper_strand_kills)});
+             std::to_string(m.helper_left_items),
+             std::to_string(m.leader_strand_kills) + "/" + std::to_string(m.helper_strand_kills) +
+                 "/" + std::to_string(m.pinned_kills)});
       for (const std::string& line : m.plan) notes.emplace_back(m.name, line);
       if (!lab.arg("track").empty()) {
         // The track holds a point every 0.2 s (bot/q2/runs/q2_unit.hpp); --track=1 notes one a
@@ -503,7 +508,9 @@ void run(gl::Lab& lab) {
       const bt::UnitMap& m = r.maps[k];
       shots.emplace_back(
           gl::Shot{m.name,
-                   m.name + (m.finished ? " played through" : " not finished"),
+                   m.name + (m.back       ? " left by the way back"
+                             : m.finished ? " played through"
+                                          : " not finished"),
                    m.name +
                        " from above as the live map draws it, with the way he took from "
                        "his start (a blue square): blue at the start to red at the end, or with "

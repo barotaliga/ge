@@ -11,6 +11,7 @@
 // ge:keywords test record stop listen-record mvdz multiview packed playback round-trip
 // ge:skill shooter replay testing
 #include <algorithm>
+#include <bit>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -21,8 +22,11 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
+#include "progs/layout.hpp"
+#include "progs/vm.hpp"
 #include "replay/series.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/listen_record.hpp"
@@ -37,6 +41,7 @@ namespace {
 namespace cl = shooters_edge::client;
 namespace br = ge::brush;
 namespace sh = ge::shooter;
+namespace sv = shooters_edge::server;
 namespace fs = std::filesystem;
 
 br::Entity entity(std::initializer_list<std::pair<std::string, std::string>> pairs) {
@@ -183,8 +188,79 @@ TEST(a_recording_plays_back_as_the_server_had_it) {
                 std::abs(o.z - s.z) <= 0.125f,
             std::to_string(o.x) + " " + std::to_string(o.y) + " " + std::to_string(o.z));
   CHECK(d.state.stats[0] == static_cast<int32_t>(packed().last_health));
-  CHECK(d.state.stats[10] != 0);  // the launcher in hand
+  CHECK(d.state.stats[10] != 0);                                          // the launcher in hand
+  const auto view = static_cast<size_t>(d.state.stats[cl::kStatWeapon]);  // and drawn there
+  CHECK_MSG(view > 0 && view < d.state.models.size() &&
+                d.state.models[view].find("v_rock2") != std::string::npos,
+            std::to_string(view));
   CHECK(!d.state.names[0].empty());
+}
+
+TEST(a_level_of_more_than_256_models_records_and_plays_back_whole) {
+  // The halls with 600 models listed, the player drawn as number 300, a thing numbered past 512
+  // with a model past 255, one with a model a byte holds, and a static.
+  constexpr int kHisModel = 300, kFar = 700, kFarther = 1000, kModel = 599;
+  const cl::SearchPath files = halls_files();
+  cl::Listen l;
+  if (!start(l, files)) return;
+  sv::RulesCommon& s = *l.server;
+  while (s.models.size() < 600)
+    s.models.push_back("progs/thing" + std::to_string(s.models.size()) + ".mdl");
+  for (int e = s.sv.num_edicts; e <= kFarther; e++) s.sv.edicts[static_cast<size_t>(e)].free = true;
+  s.sv.num_edicts = kFarther + 1;
+  const auto put = [&](int e, int model, sh::Vec3f origin) {
+    sh::Edict& ed = s.sv.edicts[static_cast<size_t>(e)];
+    ed.free = false;
+    ed.modelindex = model;
+    ed.origin = origin;
+    ge::progs::Vm& vm = *cl::program_vm(l);  // drawn when the program names a model for it too
+    *ge::progs::entity_field(vm, e, ge::progs::kFModelindex) =
+        std::bit_cast<uint32_t>(static_cast<float>(model));
+    *ge::progs::entity_field(vm, e, ge::progs::kFModel) =
+        static_cast<uint32_t>(ge::progs::engine_string(vm, "progs/thing.mdl"));
+  };
+  put(kFar, kModel, {64, 32, 16});
+  put(kFar + 1, 7, {80, 32, 16});
+  put(kFarther, 256, {96, 32, 16});
+  sv::StaticEntity torch;
+  torch.modelindex = 400;
+  torch.origin = {8, 16, 24};
+  s.statics.push_back(torch);
+  s.sv.edicts[1].modelindex = kHisModel;
+  cl::ListenRecorder r;
+  std::vector<uint8_t> bytes;
+  cl::record_listen_begin(r, l, 0);
+  for (int i = 0; i < 4; i++) {
+    s.sv.time += 0.05;
+    cl::record_listen_frame(r, l);
+  }
+  cl::record_listen_end(r);
+  bytes.insert(bytes.end(), r.ready.begin(), r.ready.end());
+
+  cl::Demo d;
+  std::string error;
+  CHECK_MSG(cl::open_demo(bytes, d, error), error);
+  cl::DemoRead read = cl::DemoRead::frame;
+  while (read == cl::DemoRead::frame) read = cl::next_frame(d, error);
+  CHECK_MSG(read == cl::DemoRead::end, error);
+  CHECK_MSG(d.state.models.size() == 600, std::to_string(d.state.models.size()));
+  CHECK(d.state.models == s.models);
+  CHECK_MSG(d.state.players[0].model == kHisModel, std::to_string(d.state.players[0].model));
+  CHECK(d.state.players[0].skin == 0);
+  const auto held = [&](int e, int model, float x) {
+    const auto at = static_cast<size_t>(e);
+    if (at >= d.state.entities.size()) return false;
+    const cl::DemoEntity& t = d.state.entities[at];
+    return t.present && t.model == model && t.origin.x == x;
+  };
+  CHECK(held(kFar, kModel, 64) && held(kFar + 1, 7, 80) && held(kFarther, 256, 96));
+  CHECK(!d.state.statics.empty() && d.state.statics.back().model == 400 &&
+        d.state.statics.back().origin.z == 24);
+  // The replay file it is kept in gives back every byte.
+  std::vector<uint8_t> file, back;
+  CHECK_MSG(cl::pack_demo(bytes, file, error), error);
+  CHECK_MSG(cl::unpack_demo(file, back, error), error);
+  CHECK(back == bytes);
 }
 
 TEST(record_and_stop_write_a_file_that_plays_by_name) {

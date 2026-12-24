@@ -1587,6 +1587,12 @@ out at the pixel, every frame, from the lamps as they are now.
   lightmap the map came with: as bright as it was over a metre or two, with the edges, the colour
   and the bounce the field's own. The narrow flat faces of a curve share what each was given
   (`relight/bend.hpp`), so a pipe reads as round; flat walls and square corners keep theirs.
+- **Light no lamp says** (`relight/unsaid.hpp`). With a mood of 0 and a lightmap to read, a room is held
+  against its paint: where the lamps give the few metres about a corner under an eighth of what the
+  map painted there, the lightmap brings the rest, fading out to nothing at three tenths. A map lit
+  by textures that shine, a sun, a lowest light or lamps whose reach their entities tell in a way of
+  their own is then as bright as painted instead of black. A room its lamps do light keeps its
+  shade, and what sees a sky drawn by the hour is left to that sky.
 - **Lamps that learn** (`Spec::learn`, `relight/learn.hpp`). Many maps name their lamps but not how
   bright each really was: that was their compiler's to say. Their lightmap holds the answer summed.
   Taken apart over every tile a lamp reaches, by least squares with nothing below zero, it gives
@@ -1675,6 +1681,17 @@ maps, not held to it yet) while `r_living` is -1; what the player sets wins (`li
   maps. More light alone burns out the lit walls before it reaches the corners, so there the eye
   opens too (`r_living_dark` 2 and 0.7). All four settings are -1, "what suits",
   until the player types a number.
+- **Under a sky of ours a classic map has no lamp for its sky** (`living_lamps` with a dome): the
+  lamps hung under its sky faces, a 46 map's sun and its sky's panels go, and `stage_bsp_living`
+  hands the field the drawn sky every frame (`sky_on_map`). How much light it gives is
+  `LivingLook::sky`, 120 over the family's `bright`, and level ground gets at most a fifth of that:
+  one sky lights a yard alike in every game, and dm3's yard is about as light as its lamps had it. A sky of
+  one strong colour (q3dm1's red, q2dm1's fire) gives 35 per cent of its light as grey, as an eye
+  under it takes a part of its colour for white, and its strongest channel gives no more than a grey
+  sky's of its luminance would. Where a map keeps its mood the lightmap may brighten what the sky
+  lights, never dim it. A door's light is worked out again when the sky's has moved by 4 per cent. The
+  light under our sky and the one under the map's own are both kept once made, so `r_skies` turned
+  off and on again changes nothing.
 
 ### Ray tracing (`render/trace.hpp`, M104)
 
@@ -2206,7 +2223,8 @@ winter, dolomites, sierra, volcano and arctic, and other worlds' xeno (violet me
 green-glass lakes), ember (black crags, lava lakes) and rime (an ice moon). Nothing is built on
 them: no houses. A classic map's land is dealt off its name among the kinds that suit its sky's type
 (`brush/app/bsp_sky.hpp`'s `far_land_for`: an Earth air one of the eight, a violet or alien air
-xeno, a hellish or ashen one ember), and the player picks one with `r_farland`.
+xeno, a hellish or ashen one ember) in the `gpu-bsp` lab. The games' painted skies hold their own land,
+so there a map has one of these only where the player names it with `r_farland`.
 
 The `far-land` lab draws every kind from 60 m over a site by day, at a low sun and by night, each
 kind with open water under the moon's glade (the moon 7 degrees up over the way the land is
@@ -2374,11 +2392,16 @@ hides it: the light that lies in the air before it.
   slice shows. One slice more is the sky's: a ray that has been under the sky and then
   crosses rock has left by the sky, and from there on it takes the sky's light, not that of the
   rooms it passes over. The fog lies thick on the horizon and thin overhead.
+- **Over a frame** (`kits/brush/app/material.wgsl`'s `flat_seen`): a third-family map's materials, its
+  own sky and its glows are played over the finished frame, and read the same volume. A sky the
+  engine draws in its place has the fog on it already, so nothing is laid behind it.
 - **The read**: `flat_fog_seen` in `frame.wgsl`, one sample of the volume the fog in areas already
   has (binding 11), so no material gained a texture. With `live` 0 nothing is dispatched.
 
 `tint` (0.6) is the share of the light the fog gives back: a white mist outshines a classic map's
-dark walls. The `living-fog` lab draws one place with one colour, living, twice as thick and with a
+dark walls. The lamps' part goes by the light's own `bright`, so a game that shows its lamps
+brighter sets less: Shooter's Edge gives 0.24 in Quake's maps and 0.35 in the later games'
+(`client/world_living.hpp`), leaning to the hue of the colour the map gave its fog. The `living-fog` lab draws one place with one colour, living, twice as thick and with a
 rocket in it; `--frames=12` times its passes. At 32 slices in the GPU-less container the fog is
 35 ms beside a wall pass of 71 ms at 640 x 360; it does not grow with the picture.
 
@@ -2537,9 +2560,15 @@ window on a solid wall. Both are drawn as glass here, over the finished world.
   in a dark level. Both surfaces mirror, the far one shifted by the slab's thickness and the slant,
   which doubles a mirrored lamp as thick glass does.
 - **What it mirrors: still rooms.** Each window has a stand inside its pane, and the level seen from
-  there is kept in a cube with distances (`render/room_probe.hpp`'s `still` rooms). The ray leaves
-  the pane next to the cube's middle, so three looks find the wall it meets and the mirror slides
-  right as one walks past. No second view is drawn while one looks: a new room takes a face a frame,
+  there is kept in a cube with how near each surface is (1/m; `render/room_probe.hpp`'s `still`
+  rooms). The ray is searched for the wall it meets (`wall_along` in `glass.wgsl`), so the mirror
+  slides right as one walks past and an opening onto the sky has its true shape and a straight edge.
+  By s = 1 / the way along the ray a flat wall is a straight line: the softened levels keep the
+  nearest of what they cover, so empty stretches are skipped whole, two looks side by side give the
+  wall's line, one half way checks it and the next lands on it, about ten looks a pixel. Settling on
+  the wall with a few looks each at the last one's distance is cheaper to write and wrong at every
+  edge: stairs, bright outlines, openings too big. `GlassSettings::fine` 2 draws a room twice as
+  finely as it is kept, which smooths its own edges at no cost while one looks. No second view is drawn while one looks: a new room takes a face a frame,
   then a face every 12 frames keeps it true to lamps and doors. The screen's own reflections were not
   used: from most places what a window mirrors is behind the player. A level whose sky is a painted
   picture, no brighter than its walls, has it kept brighter (`GlassSettings::sky`), as a real one is.

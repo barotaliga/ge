@@ -16,6 +16,7 @@
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
+#include "shooters_edge/q3/server/q3_lent_wear.hpp"
 
 namespace shooters_edge::client {
 
@@ -152,7 +153,24 @@ float q3_line_meets_box(const Vec3f& from, const Vec3f& to, const Vec3f& origin,
   return enter;
 }
 
+namespace {
+
+// How far the weapon held firing in the lightning gun's slot reaches (0: another game's, whose
+// shots draw no line), and whether it is a stream of fire (a lent flamethrower's).
+float held_reach(const Q3Scene& scene, bool& fire) {
+  fire = false;
+  if (const ge::classic::LentArm* lent = server::q3_lent_arm(scene.wear, gc::kQ3LightningGun)) {
+    fire = lent->shot == ge::classic::LentShot::flame;
+    return fire || lent->shot == ge::classic::LentShot::arc ? lent->reach : 0;
+  }
+  return gc::kQ3LightningReach;
+}
+
+}  // namespace
+
 void q3_scene_lines(Q3Scene& scene) {
+  bool fire = false;
+  const float reach = held_reach(scene, fire);
   constexpr int32_t kStandingEye = 26;  // units above a figure's place
   for (const Q3SceneEffect& e : scene.effects) {
     if (e.kind != Q3EffectKind::spread || !e.fresh) continue;
@@ -160,14 +178,15 @@ void q3_scene_lines(Q3Scene& scene) {
       scene.lines.push_back({.weapon = gc::kQ3Shotgun, .owner = e.owner, .from = e.at, .to = end});
   }
   for (const Q3SceneFigure& f : scene.figures) {
-    if (!f.firing || f.pose.dead || f.weapon != gc::kQ3LightningGun) continue;
+    if (!f.firing || f.pose.dead || f.weapon != gc::kQ3LightningGun || reach <= 0) continue;
     const Vec3f aim =
         ge::shooter::angle_vectors({f.pose.view[0], f.pose.view[1], f.pose.view[2]}).forward;
     const Vec3f from = gc::q3_muzzle(f.origin, kStandingEye, aim);
     scene.lines.push_back({.weapon = gc::kQ3LightningGun,
                            .owner = f.client,
                            .from = from,
-                           .to = ge::shooter::mad(from, gc::kQ3LightningReach, aim)});
+                           .to = ge::shooter::mad(from, reach, aim),
+                           .fire = fire});
   }
   // A grapple's hook out past arm's reach: a bolt back to its holder, from a little under the
   // eye.
@@ -204,6 +223,8 @@ void q3_scene_run_on(Q3Scene& scene, int32_t late_ms) {
 void q3_scene_true_bolt(Q3Scene& scene, const Vec3f& view, float truth) {
   if (truth == 0) return;
   constexpr int32_t kStandingEye = 26;
+  bool fire = false;
+  const float reach = held_reach(scene, fire);
   for (const Q3SceneFigure& f : scene.figures) {
     if (!f.own || !f.firing || f.pose.dead || f.weapon != gc::kQ3LightningGun) continue;
     float turned[3] = {};
@@ -218,7 +239,7 @@ void q3_scene_true_bolt(Q3Scene& scene, const Vec3f& view, float truth) {
     for (Q3SceneLine& l : scene.lines)
       if (l.weapon == gc::kQ3LightningGun && l.owner == f.client) {
         l.from = from;
-        l.to = ge::shooter::mad(from, gc::kQ3LightningReach, aim);
+        l.to = ge::shooter::mad(from, reach, aim);
       }
   }
 }

@@ -1,17 +1,16 @@
-// games/shooters_edge/classic/enhance/shells.hpp: each case is one of the engine's cases, drawn a
-// little larger than life; its sound lands loud and ends silent, the same variant the same sound, a
-// soft floor duller than a hard one, metal ringing longer; the sounds' names round-trip and a
-// stranger's name is refused.
+// games/shooters_edge/classic/enhance/shells.hpp: a case's sound lands loud and ends silent, the
+// same variant the same sound, a soft floor duller than a hard one, metal ringing longer; the
+// sounds' names round-trip and a stranger's name is refused. (The cases' looks are the engine's,
+// so their test is shooters_edge_shells_test.cpp, built with the GPU: this one builds without.)
 //
-// ge:summary Test: the spent cases' looks, landing sounds and their names
-// ge:keywords test classicenhance shells casing look sound name
+// ge:summary Test: the spent cases' landing sounds and their names
+// ge:keywords test classicenhance shells casing sound name
 // ge:skill classicenhance testing
 #include <cmath>
 #include <cstdint>
-#include <vector>
+#include <string>
 
 #include "check.hpp"
-#include "render/casing.hpp"
 #include "shooters_edge/classic/enhance/shells.hpp"
 
 namespace {
@@ -41,17 +40,6 @@ double bright(const ge::audio::Pcm& p) {
 }
 
 }  // namespace
-
-TEST(each_case_is_one_of_the_engines_a_little_larger_than_life) {
-  for (int k = 0; k < ge::classic::kCasings; ++k) {
-    const ge::classic::CasingSize z = ge::classic::casing_size(static_cast<ge::classic::Casing>(k));
-    const ge::render::CasingLook* look = ge::render::casing_look(z.look);
-    CHECK_MSG(look != nullptr, std::string(z.look));
-    if (look == nullptr) continue;
-    const double scale = z.length_u * 0.025 / look->length_m;
-    CHECK(scale >= 1 && scale < 1.4);
-  }
-}
 
 TEST(a_case_lands_loud_rings_by_what_it_lands_on_and_ends_silent) {
   for (int k = 0; k < ge::classic::kCasings; ++k) {

@@ -157,7 +157,9 @@ bool walks_to(const ge::shooterbots::BotView& s, sh::Vec3f o, const ButtonSpot& 
 // button itself, so a node behind the wall the button is set in is never chosen. A button pressed
 // by touch is pressed from a node a standing body reaches it from (its middle within
 // kPressRise of the node's): a floor under a raised button sees it but cannot touch it.
+constexpr float kAcrossReach = 384;  // a button over a lift's floor is looked for this far, units
 constexpr float kPressRise = 72;
+constexpr float kStoodOn = 4;       // a body's feet this near a button's top press it, units
 constexpr size_t kPressNodes = 16;  // the nodes kept for a button, nearest first
 constexpr float kPressNear = 40;    // and a touch button's middle this near one but the first
 // A shot button's: the nearest few, then places apart from each other out to its reach. The nearest
@@ -188,6 +190,16 @@ int32_t button_node(const sb::NavGraph& g, const ge::shooterbots::BotView& s, co
     }
     std::stable_sort(near.begin(), near.end(),
                      [](const auto& x, const auto& y) { return x.first < y.first; });
+    // After every other: a node nothing leads off (in the button's own niche: no way leads to it
+    // either), and one where a body stands clear over or under a button pressed by touch (mine4's,
+    // that turns the beams off, in a desk whose top is a floor too). One pushed down is stood on.
+    const ge::shooter::WorldEntity& e = s.world.entities[static_cast<size_t>(b.ent)];
+    const float over = b.push.x == 0 && b.push.y == 0 ? kStoodOn : -kStoodOn;
+    std::stable_partition(near.begin(), near.end(), [&](const auto& x) {
+      const sb::NavNode& n = g.nodes[static_cast<size_t>(x.second)];
+      return n.links > 0 && (b.shoot || (n.origin.z + sh::kPlayerMins.z <= e.absmax.z + over &&
+                                         n.origin.z + sh::kPlayerMaxs.z >= e.absmin.z - over));
+    });
     int32_t best = -1;
     if (press_nodes) press_nodes->clear();
     bool walked = false;  // some node's walk comes to it: one that only sees it is none
@@ -221,6 +233,35 @@ int32_t button_node(const sb::NavGraph& g, const ge::shooterbots::BotView& s, co
     if (best >= 0) return best;
   }
   return sb::nav_nearest(g, b.at);
+}
+
+// A button by the far side of a lift's floor, which has no node of its own (ware1's, 260 past the
+// ledge the lift is boarded from): the nearest node whose straight walk comes to it with a floor
+// under every step, as the map starts; -1 none.
+int32_t across_node(const sb::NavGraph& g, const ge::shooterbots::BotView& s, const ButtonSpot& b,
+                    float reach) {
+  const auto floored = [&](sh::Vec3f from) {
+    const float d = dist(from, {b.at.x, b.at.y, from.z});
+    for (int k = 1; static_cast<float>(k) * 16 < d - 32; k++) {
+      const float f = static_cast<float>(k) * 16 / d;
+      const sh::Vec3f o{from.x + (b.at.x - from.x) * f, from.y + (b.at.y - from.y) * f, from.z + 1};
+      const sh::HullTrace tr = sh::trace_move(s.sv, o, sh::kPlayerMins, sh::kPlayerMaxs,
+                                              {o.x, o.y, o.z - 20}, sh::kTraceNoMonsters, -1);
+      if (tr.fraction >= 1) return false;
+    }
+    return true;
+  };
+  int32_t best = -1;
+  float best_d = reach;
+  for (size_t n = 0; n < g.nodes.size(); n++) {
+    const sh::Vec3f o = g.nodes[n].origin;
+    const float d = dist(o, b.at);
+    if (d >= best_d || std::fabs(b.at.z - o.z) > kPressRise) continue;
+    if (!sees(s, {o.x, o.y, o.z + 22}, b) || !walks_to(s, o, b) || !floored(o)) continue;
+    best = static_cast<int32_t>(n);
+    best_d = d;
+  }
+  return best;
 }
 
 // (`doorway`) A shot button seen from nowhere, for a door in front of it that something else
@@ -561,6 +602,7 @@ void buttons_init(Fighter& f, const sb::NavGraph& g, const ge::shooterbots::BotV
                  static_cast<float>(ge::core::libm::sin(a)), 0};
     }
     bs.node = button_node(g, s, bs, bs.shoot ? 900.f : 256.f, &bs.press_nodes);
+    if (bs.node < 0 && !bs.shoot) bs.node = across_node(g, s, bs, kAcrossReach);
     if (bs.shoot && bs.press_nodes.empty()) {
       std::vector<int> doors;  // the doors something else opens, shut at the start
       for (const sb::EntityBlock& d : blocks) {

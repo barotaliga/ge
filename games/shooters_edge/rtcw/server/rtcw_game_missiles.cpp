@@ -77,6 +77,38 @@ void warn(RtcwGameRules& r, const RtcwMissileInAir& m) {
                          .name = m.charge->name});
 }
 
+// Everyone but its shooter within `reach` of `at` who can be seen from there, and by the shooter
+// too where `both`, takes `damage`: all of it, or less the further away where `both`.
+struct Rays {
+  int32_t missile, shooter, cause, damage;
+  float reach;
+  bool both;
+};
+void sweep(RtcwGameRules& r, const Rays& ray, sh::Vec3f at) {
+  for (int32_t n = 0; n < kRtcwGameClients; ++n) {
+    if (n == ray.shooter || !rtcw_is_body(r, n)) continue;
+    if (r.game.clients[size_t(n)].stats[gc::kRtcwStatHealth] <= 0) continue;
+    const sh::Vec3f way = r.game.ents[size_t(n)].r.origin - at;
+    const float away = sh::length(way);
+    if (away > ray.reach || !rtcw_open_between(r, at, n)) continue;
+    if (ray.both && ray.shooter < kRtcwGameClients &&
+        !rtcw_open_between(r, r.game.ents[size_t(ray.shooter)].r.origin, n))
+      continue;
+    const float share = ray.both ? 1 - std::sqrt(away / ray.reach) : 1;
+    const auto damage = int32_t(float(ray.damage) * share);
+    if (damage <= 0) continue;
+    rtcw_harm(r, {.target = n,
+                  .attacker = ray.shooter,
+                  .way = way * (1 / std::max(away, 1.0f)),
+                  .at = r.game.ents[size_t(n)].r.origin,
+                  .damage = damage,
+                  .cause = ray.cause,
+                  .inflictor = ray.missile,
+                  .blast = ray.both,
+                  .headless = true});
+  }
+}
+
 // The missile over: `spared` struck by it already. It is left where it is, telling of it.
 void burst(RtcwGameRules& r, RtcwMissileInAir& m, sh::Vec3f at, int32_t spared) {
   RtcwEnt& e = r.game.ents[size_t(m.entity)];
@@ -90,6 +122,12 @@ void burst(RtcwGameRules& r, RtcwMissileInAir& m, sh::Vec3f at, int32_t spared) 
   const bool planted = m.charge->laid && !r.game.single(), smoke = m.charge->burst_death == 0;
   const int32_t planter = m.shooter, side = e.s.team;
   const sh::Vec3f lo = e.r.absmin, hi = e.r.absmax;
+  const Rays last{.missile = m.entity,
+                  .shooter = m.shooter,
+                  .cause = m.charge->burst_death,
+                  .damage = m.charge->sweeps,
+                  .reach = m.charge->sweeps_reach,
+                  .both = true};
   // The blast may set off others, and so add to nothing here: `m` is not used after it.
   rtcw_blast(r, {.at = at,
                  .shooter = m.shooter,
@@ -99,6 +137,7 @@ void burst(RtcwGameRules& r, RtcwMissileInAir& m, sh::Vec3f at, int32_t spared) 
                  .cause = m.charge->burst_death,
                  .missile = m.entity,
                  .spared = spared});
+  if (last.damage > 0) sweep(r, last, at);
   if (!r.game.single() && !smoke) rtcw_match_shake(r, at, shakes);
   if (planted) rtcw_grounds_blown(r, lo, hi, side, planter);
 }
@@ -227,6 +266,17 @@ bool go_on(RtcwGameRules& r, RtcwMissileInAir& m) {
   } else if (e.s.pos.delta[0] != 0 || e.s.pos.delta[1] != 0 || e.s.pos.delta[2] != 0) {
     e.s.ground_entity = gc::kRtcwEntityNone;
   }
+  constexpr int32_t kRaysMs = 100;
+  if (m.charge->rays > 0 && m.burst_at < 0 &&
+      r.game.level_time / kRaysMs != r.game.previous_time / kRaysMs)
+    sweep(r,
+          {.missile = m.entity,
+           .shooter = m.shooter,
+           .cause = m.charge->strike_death,
+           .damage = m.charge->rays,
+           .reach = m.charge->rays_reach,
+           .both = false},
+          e.r.origin);
   if (r.game.level_time < m.bursts_ms) return true;
   if (m.lid || m.trail || m.charge->inert) return false;
   if (m.calls) {

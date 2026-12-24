@@ -28,6 +28,7 @@
 #include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
 #include "shooters_edge/rtcw/client/rtcw_loops_heard.hpp"
 #include "shooters_edge/rtcw/client/rtcw_sound_scripts.hpp"
+#include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
@@ -478,5 +479,31 @@ TEST(a_scene_that_began_before_the_packs_were_open_is_seen_when_they_are) {
   };
   cl::rtcw_play_files(files);
   CHECK(w.next().camera && w.demo.state.eye.y == 20);
+  cl::rtcw_play_files(nullptr);
+}
+
+TEST(a_player_who_wears_another_games_weapon_is_heard_and_told_with_it) {
+  const std::span<const std::string_view> games = cl::rtcw_worn_games();
+  if (games.empty()) return;
+  const std::string id(games.back());
+  const std::string& fire =
+      cl::rtcw_worn_look(gc::rtcw_worn(id, Release::kSingle), gc::kRtcwWeaponMp40)->fire;
+  for (const bool there : {true, false}) {  // its packs open, or not
+    auto files = std::make_shared<cl::RtcwPlayFiles>();
+    files->has = [there](const std::string&) { return there; };
+    cl::rtcw_play_files(files);
+    Tape<cn::RtcwSpRecords> t(49);
+    t.game.strings[1] += "\\sv_wear\\" + id;
+    t.now.player.weapon = gc::kRtcwWeaponMp40;
+    t.begin();
+    t.tick();
+    t.now.player.event_sequence = 1;
+    t.now.player.events[0] = gc::kRtcwSpEventFire;
+    t.tick();
+    Watch w(std::move(t.file));
+    w.next();
+    CHECK(w.next().worn == gc::rtcw_worn(id, Release::kSingle));
+    CHECK_MSG(heard(w.demo.state, fire.substr(fire.find('/') + 1)) == int32_t(there), fire);
+  }
   cl::rtcw_play_files(nullptr);
 }

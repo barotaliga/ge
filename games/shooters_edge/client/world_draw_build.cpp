@@ -92,8 +92,9 @@ constexpr int kBuildSteps = 4 + kExtrasParts;
 // (r_ao's, run only while it is on).
 void detail::world_draw::create_modern(ge::gpu::Device& d, WorldDraw& f) {
   gr::create_clouds(d, f.pipelines, f.clouds, f.layout);
-  gr::create_fog(d, f.pipelines, f.area_fog, f.layout, nullptr);
-  f.area_fog_made = true;
+  const bool lit = brings_lit_fog(f);  // its fog's light is made with the map (create_modern_map)
+  if (!lit) gr::create_fog(d, f.pipelines, f.area_fog, f.layout, nullptr);
+  f.area_fog_made = !lit;
   gr::create_ao_pipelines(d, f.pipelines, f.ao);
   gr::create_ao_apply(d, f.pipelines, f.ao);
 }
@@ -104,6 +105,8 @@ void detail::world_draw::create_modern_map(ge::gpu::Device& d, WorldDraw& f) {
   gr::create_ao_traced(d, f.pipelines, f.ao, f.bsp.trace.layout, f.bsp.trace.group);
   ba::create_bsp_probe(d, f.pipelines, f.room, f.layout, f.skypass);
   gr::create_far_land(d, f.pipelines, f.far, f.layout);
+  make_world_glass(d, f);
+  if (!f.area_fog_made) create_air_fog(d, f);
 }
 
 namespace {
@@ -208,6 +211,10 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
       GE_ZONE("load.effects.orbs");
       gr::create_orbs(d, f.pipelines, f.orbs, f.layout);
     }
+    if (!f.modern_later) {  // else each by the first creature that needs it
+      GE_ZONE("load.effects.creatures");
+      create_world_creatures(d, f);
+    }
     {
       // The marks' burns too (world_fx.hpp's marks, render/marks.hpp); their atlas is filled once
       // the bake thread has made it, or on the first frame with a burn.
@@ -255,7 +262,10 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
                    pictured ? 0 : ba::looks_for(first, f.scene));
     ba::free_uploaded(f.scene);
     f.living.lights = std::move(read.lights);
-    if (first.living) start_living(f.living, f.scene, living_look(f.scene.map.family, *f.picture));
+    if (first.living) {
+      const LivingLook lit = living_look(f.scene.map.family, *f.picture);
+      start_living(f.living, f.scene, lit, living_sky(f, first, lit));
+    }
     if (f.pictured && read.materials) {  // its materials' picture and nothing of the modern frame
       f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
                                      f.skypass, f.format);
@@ -365,6 +375,7 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   WorldDrawPtr f(new WorldDraw);
   f->picture = &picture;
   f->made = read->picture;
+  f->fog_level = f->made.fog_serial;
   f->w = std::max(1u, width);
   f->h = std::max(1u, height);
   f->has_map = read->has_map;
@@ -391,6 +402,7 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   f->sky = read->sky;
   f->night = read->night;
   f->sky_rows = read->sky_rows;
+  f->windows = std::move(read->windows);
   f->water_lit = read->water_lit;
   f->top_y = read->top_y;
   f->format = format;
@@ -478,6 +490,7 @@ WorldDrawPtr create_world_draw(ge::gpu::Device& d, const SearchPath& files, cons
   if (!f || !finish_world(d, *f, width, height, error)) return nullptr;
   wait_living(f->living);  // a lab's first picture is lit as its last
   if (f->extras) wait_extras_living(*f->extras);
+  f->air_fog.wait = true;  // and its fog
   return f;
 }
 
@@ -541,6 +554,9 @@ double time_refresh(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const 
   if (one_frame) present();
   return std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();
 }
+
+int world_fog_level(const WorldDraw& w) { return w.fog_level; }
+void keep_world_fog(WorldDraw& next, const WorldDraw& last) { next.fog_level = last.fog_level; }
 
 bool world_reload_due(ReloadWatch& watch, const WorldDraw* w, bool busy, bool typing, double t) {
   if (w == nullptr || !w->has_map || busy) return false;

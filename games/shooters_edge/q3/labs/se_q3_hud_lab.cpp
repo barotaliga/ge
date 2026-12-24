@@ -16,13 +16,18 @@
 // (q3/hud/q3_lagometer.hpp) once, over a troubled connection. With the packs, the connecting
 // screen (q3/client/q3_connect.hpp) twice: a challenge asked, and a pack coming down.
 //
+// `--remix=<install> --remix-game=<id>` with `--pack`: every staged moment with that game's things
+// worn (classic remix's `cr_items`): its names and icons in the weapon bar, beside the rounds and
+// on the pickup's line, as the game's screen puts them (q3/client/q3_worn_names.hpp).
+//
 // ge:summary The se-q3-hud lab: Quake III Arena's HUD staged moment by moment, drawn with the packs
 // ge:keywords lab se-q3-hud q3 hud status-bar weapon-bar powerups scores warm-up spectator pk3
 // ge:keywords backdrop outlined-places q3_hud_layout draw_q3_hud q3_hud_fill recording game-screen
-// ge:keywords enhanced-cache connecting-screen
+// ge:keywords enhanced-cache connecting-screen cr_items remix worn-icons
 // ge:skill labs ui
 // ge:test tests/shooters_edge_q3_hud_test.cpp
 #include <cstdio>
+#include <filesystem>
 #include <span>
 #include <string>
 #include <vector>
@@ -34,16 +39,19 @@
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen_record.hpp"
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/q3/client/q3_connect.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
 #include "shooters_edge/q3/client/q3_hud_figures.hpp"
+#include "shooters_edge/q3/client/q3_worn_names.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/hud/q3_hud_feed.hpp"
 #include "shooters_edge/q3/hud/q3_lagometer.hpp"
 #include "shooters_edge/q3/hud/q3_scoreboard.hpp"
+#include "shooters_edge/q3/server/q3_worn_arms.hpp"
 #include "ui/raster.hpp"
 
 namespace {
@@ -561,6 +569,23 @@ void run(gl::Lab& lab) {
     }
     have_pack = true;
   }
+  const shooters_edge::server::Q3Wear* wear = nullptr;
+  client::RemixFiles remix;
+  if (const std::string& other = lab.arg("remix"); have_pack && !other.empty()) {
+    const std::filesystem::path pack(lab.arg("pack").substr(0, lab.arg("pack").find(',')));
+    const std::filesystem::path folder = pack.parent_path();
+    client::RemixState state;
+    state.on = true;
+    state.other = lab.arg("remix-game");
+    state.other_basedir = other;
+    std::string error;
+    if (!client::open_remix(remix, state, "q3", folder.parent_path().string(),
+                            folder.filename().string(), error))
+      return lab.fail("se-q3-hud: the remix does not open: " + error,
+                      "next: pass --remix=<the install's folder> --remix-game=<its profile id>");
+    files = std::move(remix.files);
+    wear = shooters_edge::server::q3_wear(state.other);
+  }
   if (have_pack) {
     materials = cl::content::open_materials(files);
     art.files = &files;
@@ -574,7 +599,9 @@ void run(gl::Lab& lab) {
   gl::LabTable table{"What each moment draws",
                      {"moment", "pictures", "lines", "fills", "figures", "places with no art"},
                      {}};
-  for (const Scene& s : scenes(lab.arg("icons") == "flat")) {
+  client::Q3WornNames worn;
+  for (Scene& s : scenes(lab.arg("icons") == "flat")) {
+    client::q3_worn_names(wear, s.memory.pickup_item, art, worn, s.in);
     std::vector<hud::Q3HudOp> ops;
     hud::q3_hud_layout(s.in, ops);
     ge::assets::Image behind;
@@ -618,6 +645,8 @@ const gl::LabSpec kSpec{
     "the moments a match passes through?",
     {{"pack", "", "the game's packs to draw with (comma-separated paths to .pk3 files)"},
      {"cache", "", "classic-enhance's cache of the packs, read in their pictures' place"},
+     {"remix", "", "with --pack: another game's install, whose things are worn (cr_items)"},
+     {"remix-game", "rtcw", "with --remix: that game's profile id"},
      {"icons", "turned", "turned: figures where the game turns a model; flat: its flat icons"},
      {"size", "640x480",
       "the screen drawn, WIDTHxHEIGHT, where no backdrop sizes it (1280x720: wide)"},

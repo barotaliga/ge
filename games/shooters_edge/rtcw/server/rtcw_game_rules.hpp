@@ -59,6 +59,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
+#include "shooters_edge/rtcw/server/rtcw_foreign_parts.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_bats.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
@@ -91,6 +92,14 @@ inline constexpr const char* kRtcwWearHelp =
 inline constexpr const char* kRtcwWearValues =
     "empty: this game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III Arena's";
 
+// The settings `sv_physics` and `sv_body` (rtcw_worn_move.hpp), in both as well.
+inline constexpr const char* kRtcwPhysicsHelp =
+    "Whose physics the players run, jump and collide by, at once: another classic game's or this "
+    "game's own.";
+inline constexpr const char* kRtcwBodyHelp =
+    "Whose player's box the players have, and how they crouch in it, from the next map on: another "
+    "classic game's or this game's own.";
+
 struct RtcwRulesSettings {
   gc::RtcwRelease release = gc::RtcwRelease::kSingle;
   int32_t game_type = gc::kRtcwGameSingle;
@@ -99,7 +108,12 @@ struct RtcwRulesSettings {
   std::string map_name;
   // Whose weapons the players' fire as: "q1", "q2" or "q3", empty: their own (rtcw_worn_arms.hpp).
   std::string wear;
+  // Whose movement the players have, and whose box (rtcw_worn_move.hpp): named the same way.
+  std::string physics, body;
   bool cheats = false;  // the player may type them (rtcw_game_cheats.hpp)
+  // Multiplayer: the map is another game's (rtcw_foreign_map.hpp), which the sides fight over for
+  // kills alone, and does what no map of this game's does (rtcw_foreign_parts.hpp).
+  bool foreign = false;
   // Multiplayer (rtcw_match.hpp): how often each side's fallen come back (the Axis, the Allies),
   // how many bodies a player has in all (0: no end), and a fight with knives alone.
   std::array<int32_t, 2> wave_ms{30000, 30000};
@@ -248,6 +262,7 @@ struct RtcwGameRules {
   RtcwRulesSettings set;
   RtcwGame game;
   RtcwSpace space;
+  ge::brush::BrushTracer* tracer = nullptr;  // what sweeps the map in `space` (null: no brushes)
   RtcwCampaign campaign;
   RtcwSpLevel level;  // what the map spawned
   // Single player: a level read from a save (rtcw_save.hpp) stands still until its player is back.
@@ -278,6 +293,7 @@ struct RtcwGameRules {
   RtcwDevices devices;          // turning brushes, wall rockets, emitters
   std::vector<RtcwHung> hung;   // what level scripts hung on other things
   RtcwSwarms swarms;            // single player: bats and the spirits' gates
+  RtcwForeignParts foreign;     // multiplayer: what another game's map does
   RtcwTargets targets;          // moving parts a shot uses or hurts
   RtcwMatch match;              // multiplayer: sides, waves, the fallen (rtcw_match.hpp)
   RtcwRounds rounds;            // kept from one round to the next

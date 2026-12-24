@@ -57,6 +57,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_fire.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_arms.hpp"
 
 namespace shooters_edge::client {
 
@@ -128,6 +129,13 @@ struct RtcwSceneStand {
   ge::gen3::FigureAxes axes{};
 };
 
+// Another game's item lying where one of this game's does (rtcw_worn_items.hpp).
+struct RtcwSceneWornItem {
+  int32_t item = 0;  // this game's own row; 0: it is itself
+  float lift = 0;
+  ge::gen3::FigureAxes axes{};
+};
+
 struct RtcwSceneModel {
   int32_t entity = 0, model = 0;
   float origin[3] = {};
@@ -139,9 +147,11 @@ struct RtcwSceneModel {
   bool treasure = false;  // glows when it is looked at
   bool steams = false;    // a hot meal, or a wreck that smokes
   RtcwPlane plane = RtcwPlane::kNone;
-  bool scenery = false;  // a map's model that only stands there
-  bool casts = false;    // at cg_shadows 2; what flies, moves or breaks does not
-  int32_t gunner = -1;   // a match's mounted gun: who is at it
+  bool scenery = false;    // a map's model that only stands there
+  bool casts = false;      // at cg_shadows 2; what flies, moves or breaks does not
+  int32_t gunner = -1;     // a match's mounted gun: who is at it
+  RtcwSceneWornItem lies;  // drawn so where the packs of the game worn are open
+  int32_t worn = 0;        // sent by another game's weapon worn over this one; 0: by none
   RtcwSceneStand stand;
   // Drawn in its place where the game's packs lack `model`: most guns have none made to lie about.
   int32_t instead = 0;
@@ -191,17 +201,19 @@ struct RtcwScene : GameScene {
   std::vector<RtcwGate> gates;       // that let one through
   // Whose breath is seen; `rtcw_scene` leaves it as it is.
   RtcwBreath breath = RtcwBreath::kInTheCold;
-  bool night = false;           // through the night scope (rtcw_night.hpp); left as it is too
-  RtcwHead head;                // the player's own; `rtcw_scene` leaves it as it is
+  bool night = false;  // through the night scope (rtcw_night.hpp); left as it is too
+  RtcwHead head;       // the player's own; `rtcw_scene` leaves it as it is
+  const ge::classic::RtcwWorn* worn = nullptr;  // the other game whose weapons players hold
   std::vector<RtcwSign> signs;  // over players' heads; `rtcw_scene` leaves them as they are
 };
 
 struct RtcwSceneIn {
   std::span<const ge::classic::RtcwEntityState> entities;
   int32_t time_ms = 0;
-  int32_t own_client = -1;        // the viewer's, -1 none
-  float between = 1;              // the share of the way from the last server frame to this one
-  bool wire = false;              // `entities` carry a multiplayer client's type numbers
+  int32_t own_client = -1;  // the viewer's, -1 none
+  float between = 1;        // the share of the way from the last server frame to this one
+  bool wire = false;        // `entities` carry a multiplayer client's type numbers
+  const ge::classic::RtcwWorn* worn = nullptr;
   RtcwTagModels* tags = nullptr;  // null: hung things stand at their owners' middles
 };
 

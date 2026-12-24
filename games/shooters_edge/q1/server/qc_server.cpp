@@ -517,6 +517,11 @@ bool load_map(QcServer& s, const MapSpec& map, std::string& error) {
     error = "the map " + map.name + " has no models to play on";
     return false;
   }
+  if (models.size() >= kMaxModels) {
+    error = "the map " + map.name + " has " + std::to_string(models.size()) +
+            " models, more than the " + std::to_string(kMaxModels - 1) + " a game has room for";
+    return false;
+  }
   sh::create_server(s.sv, set, models, sim::qc_program(s.q));
   brush_solids(s.sv, s.tracer.get(), models);
   apply_settings(s);
@@ -533,6 +538,7 @@ bool load_map(QcServer& s, const MapSpec& map, std::string& error) {
   for (std::string& l : s.lightstyles) l.clear();
   s.out = MessageSink{};
   s.map_messages.clear();
+  s.load_note.clear();
   s.spawned_as.clear();
   s.loading = true;
   s.map_stopped = false;
@@ -552,6 +558,13 @@ bool load_map(QcServer& s, const MapSpec& map, std::string& error) {
   const bool deathmatch = s.cvars.find("deathmatch")->on();
   const int skill = s.cvars.find("skill")->integer();
   pg::Vm& vm = s.q.vm;
+  // The spawn functions the program could not finish, said once on the console when the map is up:
+  // such a thing stands half made (a full list, a call the program got wrong).
+  int failed = 0;
+  std::string first_failed;
+  const auto why = [](const std::string& fault) {
+    return " (" + fault.substr(0, fault.find('\n')) + ")";
+  };
 
   for (size_t i = 0; i < blocks.size(); i++) {
     const pg::EntityBlock& b = blocks[i];
@@ -636,7 +649,8 @@ bool load_map(QcServer& s, const MapSpec& map, std::string& error) {
     pg::set_global_int(vm, s.q.layout->g.other, 0);
     pg::set_global_float(vm, s.q.layout->g.time, static_cast<float>(s.sv.time));
     note_hook(s, HookId::spawn_function, e);
-    sim::run_qc(s.q, fn);
+    if (!sim::run_qc(s.q, fn) && ++failed == 1)
+      first_failed = s.spawned_as[static_cast<size_t>(e)] + why(s.q.last_fault);
     sim::leave_qc(s.q);
     if (s.map_stopped) {
       error = "load_map: " + s.stop_reason;
@@ -644,6 +658,11 @@ bool load_map(QcServer& s, const MapSpec& map, std::string& error) {
     }
   }
   s.loading = false;
+  if (failed > 0) {
+    s.load_note = map.name + ": " + std::to_string(failed) + (failed == 1 ? " thing" : " things") +
+                  " on the map did not start as made. The first: " + first_failed;
+    console_print(s, s.load_note);
+  }
   vm.world_locked = true;
   fill_world(s, s.world, true);
   return true;

@@ -22,6 +22,7 @@
 #include "bot/brain/way_body.hpp"
 #include "bot/brain/way_chart.hpp"
 #include "bot/brain/way_flood.hpp"
+#include "bot/brain/way_parts.hpp"
 #include "bot/runs/pilot_run.hpp"
 #include "shooterbots/aim.hpp"
 #include "shooterbots/bot_arsenal.hpp"
@@ -42,8 +43,10 @@ namespace sv = shooters_edge::server;
 
 constexpr int kHz = 1000 / kPilotMsec;  // the rules' frames a second
 constexpr int32_t kLava = 8;            // a liquid's contents (Q2Player::water_type)
-constexpr double kBurned_s = 6;         // a god this long in lava is given a new start
-constexpr int kSampleEvery = kHz / 5;   // frames between the track's points (0.2 s)
+constexpr double kPinned_s = 5;         // and one held fast by a train or a door for this long
+constexpr double kCrushGap_s = 1;  // its crushes no further apart (a train's come twice a second)
+constexpr double kBurned_s = 6;    // a god this long in lava is given a new start
+constexpr int kSampleEvery = kHz / 5;  // frames between the track's points (0.2 s)
 
 uint64_t fold(uint64_t h, uint32_t w) { return (h ^ w) * 1099511628211ull; }
 
@@ -90,6 +93,9 @@ struct Bot {
   Wedge wedge;
   Breaking breaking;
   sh::MoveCmd cmds[3];
+  // His own packets' count: one count shared by a party read as two packets lost each time, and the
+  // two older commands were run again with the new one, three moves a frame for each of them.
+  uint32_t sequence = 0;
   double no_route_since = -1;  // the pilot with a goal and no way to it since, s
 };
 
@@ -105,6 +111,9 @@ bool enter(OnMap& m, const sv::RulesRunner& r, const sv::MapSpec& map, const Uni
   const sv::RulesCommon& s = *r;
   m.nav = std::make_unique<MapNav>();
   m.nav->move = q2_nav_move(0);
+  // The map's own pull (space's 100): its jumps are proven at it.
+  m.nav->move.gravity = s.sv.set.move.gravity;
+  m.nav->hatch_drops = true;  // the campaign's floor doors open drops (map_nav.hpp)
   if (!build_map_nav(s, map, built_map_book(), "info_player_start", *m.nav, error,
                      q2_campaign_nav_settings()))
     return false;
@@ -146,6 +155,9 @@ bool enter(OnMap& m, const sv::RulesRunner& r, const sv::MapSpec& map, const Uni
     f.features.set(sb::Feature::shotplace, true);  // a shot button, from where it is seen
     f.range_fall = true;                           // weapons judged for monsters at range
     f.items_once = true;
+    f.ledge_guard = true;                    // a fall off a climb costs the whole climb
+    f.bot.pilot.pilot.set.lip_walk = 0.5f;   // a beam walked, not run
+    f.bot.pilot.pilot.set.fall_walk = 0.6f;  // and an open climb, whose turns a run misses
     hunt_init(f, s);
     b.way.been = been;
     b.way.complete = opt.complete;
@@ -174,12 +186,17 @@ bool enter(OnMap& m, const sv::RulesRunner& r, const sv::MapSpec& map, const Uni
 // his box, carried `kBodyAhead` along the move he means, would meet is shot to pieces (base2's by
 // the south pool held him against it for good; base3's behind a wall beside his way, shot at from
 // where he stood, held him there for good). True while he shoots.
+// So is a mad prisoner (`misc_insane`) who stands where he means to walk: lab's keeps to a doorway
+// 32 units from its jambs for good, and nobody can pass him.
+// And a dead monster caught on the edge of the lift he rides, half over its shaft (bunk1's, by the
+// doorway halfway up: the lift met it and turned back each time, for good).
 // One shot at for kBreakGiveUp_s that still stands (a body some weapon will not mark) is let be
 // for good, and he steps round it (base2's by the trench, the second time through).
 constexpr float kBreakReach = 192;
 constexpr float kBodyReach = 80;
 constexpr float kBodyAhead = 32;
 constexpr double kBreakGiveUp_s = 5;
+constexpr float kOnLift = 8;  // his feet this near a lift's top: he rides it
 
 bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breaking& br, double now,
                sh::MoveCmd& cmd) {
@@ -193,17 +210,34 @@ bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breakin
   const sh::Vec3f ahead = me + wish * kBodyAhead;
   const sh::Vec3f box_lo{std::min(me.x, ahead.x) - 16, std::min(me.y, ahead.y) - 16, me.z - 24};
   const sh::Vec3f box_hi{std::max(me.x, ahead.x) + 16, std::max(me.y, ahead.y) + 16, me.z + 32};
+  const sv::Q2Entity* lift = nullptr;  // the one he stands on
+  for (const sv::Q2Entity& e : q.entities)
+    if (e.classname == "func_plat" && !e.gone && me.x > e.origin.x + e.mins.x &&
+        me.x < e.origin.x + e.maxs.x && me.y > e.origin.y + e.mins.y &&
+        me.y < e.origin.y + e.maxs.y && std::abs(me.z - 24 - (e.origin.z + e.maxs.z)) < kOnLift)
+      lift = &e;
+  const auto caught = [&](const sv::Q2Entity& e) {
+    if (lift == nullptr || !e.box || e.gone || e.health > 0 || !e.classname.starts_with("monster_"))
+      return false;
+    const sh::Vec3f lo = lift->origin + lift->mins, hi = lift->origin + lift->maxs;
+    return e.origin.x + e.maxs.x > lo.x && e.origin.x + e.mins.x < hi.x &&
+           e.origin.y + e.maxs.y > lo.y && e.origin.y + e.mins.y < hi.y &&
+           e.origin.z + e.maxs.z > hi.z + kOnLift;
+  };
   int best = -1;
   float nearest = kBreakReach;
   sh::Vec3f aim;
   for (size_t i = 0; i < q.entities.size(); i++) {
     const sv::Q2Entity& e = q.entities[i];
-    const bool body = e.classname == "misc_deadsoldier" && e.box && !e.gone;
+    const bool prisoner = e.classname == "misc_insane" && e.solid && !e.gone && e.health > 0;
+    const bool body = prisoner || (e.classname == "misc_deadsoldier" && e.box && !e.gone);
     // One only named (a crate a trigger blows up, base3's by its first hall) takes no blows.
     const bool named_only = (e.spawnflags & 1) == 0 && !e.targetname.empty();
     if (std::find(br.left.begin(), br.left.end(), static_cast<int>(i)) != br.left.end()) continue;
-    if (!body && (e.classname != "func_explosive" || e.gone || e.hidden || !e.solid ||
-                  e.health <= 0 || named_only))
+    const bool stuck = caught(e);
+    if (!body && !stuck &&
+        (e.classname != "func_explosive" || e.gone || e.hidden || !e.solid || e.health <= 0 ||
+         e.health >= sb::kToughPane || named_only))
       continue;
     const sh::Vec3f lo = e.origin + e.mins, hi = e.origin + e.maxs;
     if (body && (!moving || box_hi.x <= lo.x || box_lo.x >= hi.x || box_hi.y <= lo.y ||
@@ -220,7 +254,9 @@ bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breakin
     sh::normalize(way);
     const ge::classic::Q2Trace t =
         sv::map_trace(q, eye, {}, {}, p + way * 8,
-                      sh::kSqSolid | sh::kSqWindow | (body ? sh::kSqMonster : 0), -1);
+                      sh::kSqSolid | sh::kSqWindow | (body ? sh::kSqMonster : 0) |
+                          (stuck ? sh::kSqMonster | sh::kSqDeadMonster : 0),
+                      -1);
     if (t.fraction >= 1 || t.entity != sv::map_row(static_cast<int>(i))) continue;  // not seen
     best = static_cast<int>(i);
     nearest = d;
@@ -267,14 +303,15 @@ void write_frames(std::FILE* out, const UnitMap& um, double t, const sv::RulesCo
     std::fprintf(
         out,
         "%s %.1f b%zu at %.0f %.0f %.0f v %.0f %.0f %.0f hp %.0f cmd %.0f %.0f %d %d %d %d "
-        "%s %zu/%zu goal %d swim %d by %s | %s | next",
+        "%s %zu/%zu goal %d swim %d by %s | %s | want %.0f %.1f %.1f %s | next",
         um.name.c_str(), t, k, static_cast<double>(e.origin.x), static_cast<double>(e.origin.y),
         static_cast<double>(e.origin.z), static_cast<double>(e.velocity.x),
         static_cast<double>(e.velocity.y), static_cast<double>(e.velocity.z),
         static_cast<double>(e.health), static_cast<double>(c.angles.x),
         static_cast<double>(c.angles.y), c.forward, c.side, c.up, c.buttons,
         sb::pilot_mode_name(p.mode), p.k, p.route.size(), b.f.goal_node, b.f.swimming ? 1 : 0,
-        b.f.keys_by, p.because != nullptr ? p.because : "");
+        b.f.keys_by, p.because != nullptr ? p.because : "", p.wanted[0], p.wanted[1], p.wanted[2],
+        (e.flags & sh::kFlagOnGround) != 0 ? "ground" : "air");
     for (size_t i = p.k; p.g != nullptr && i < p.route.size() && i < p.k + 3; i++) {
       const sh::Vec3f& o = p.g->nodes[static_cast<size_t>(p.route[i])].origin;
       std::fprintf(out, " (%.0f %.0f %.0f)", static_cast<double>(o.x), static_cast<double>(o.y),
@@ -333,6 +370,9 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
     r.error = "run_q2_unit: " + opt.first + ": " + r.error;
     return r;
   }
+  // He comes in at the start named after `first`'s `$`, as by the exit that names it.
+  if (const size_t d = opt.first.find('$'); d != std::string::npos)
+    sv::q2_of(rules)->spawn_name = opt.first.substr(d + 1);
   rules.connect(0, "player", false, false);
   for (size_t k = 0; k < opt.partners.size(); k++)
     rules.connect(static_cast<int>(k) + 1, "partner" + std::to_string(k + 1), false, false);
@@ -347,12 +387,14 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
     r.arrived = q2_gear_text(p.body, opt.pack);
   }
   uint64_t h = 1469598103934665603ull;
-  uint32_t sequence = 0;
-  // The maps played before this one: on the first, the one `first` names after its `$` (a start
-  // as if arrived from there, `base2$base1`), then each one he leaves.
-  std::vector<std::string> been;
-  if (const size_t d = opt.first.find('$'); d != std::string::npos)
+  // The maps played before this one, the last one last: on the first, those a playthrough plays
+  // before it (`before`) and the one `first` names after its `$` (a start as if arrived from there,
+  // `base2$base1`), then each one he leaves.
+  std::vector<std::string> been = opt.before;
+  if (const size_t d = opt.first.find('$'); d != std::string::npos) {
+    std::erase(been, opt.first.substr(d + 1));
     been.push_back(opt.first.substr(d + 1));
+  }
   for (int mi = 0; mi < opt.maps; mi++) {
     OnMap m;
     UnitMap um;
@@ -361,6 +403,12 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
       return r;
     }
     for (int k = 0; k < n; k++) q->players[static_cast<size_t>(k)].god = opt.god;
+    for (int k = 0; k < n; k++) {
+      const sv::SqBody& body = q->players[static_cast<size_t>(k)].body;
+      bool& carried = m.bots[static_cast<size_t>(k)].way.keys_carried;
+      for (int i = 0; i < sv::kSqItemCount; i++)
+        carried = carried || (sv::kSqItems[i].kind == sv::SqKind::key && body.counts[i] > 0);
+    }
     um.party.assign(static_cast<size_t>(n) - 1, {});
     const int helped = q->help_changed;
     const int frames = static_cast<int>(opt.map_seconds * kHz);
@@ -375,6 +423,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
     sb::PartyHealTally heals;
     std::vector<sb::PartyStrand> strands(static_cast<size_t>(n));
     std::vector<double> burning_s(static_cast<size_t>(n), -1);  // in lava since (-1 out of it)
+    std::vector<double> pinned_s(static_cast<size_t>(n), -1);   // held up a mover since (-1: not)
     std::vector<sb::PartyDoorOut> door_outs(static_cast<size_t>(n));
     std::vector<const sb::Fighter*> lift_fighters(static_cast<size_t>(n));
     std::vector<int> lift_ents(static_cast<size_t>(n));
@@ -466,6 +515,12 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
           rules.client_command(k, "kill");
           um.helper_strand_kills++;
         }
+        // The leader where his way ran out (party.hpp). Alone his death ends the map: left there.
+        if (opt.unstick && k == 0 && n > 1 &&
+            sb::party_leader_stranded(strands[0], b.way.boxed_at, s, me, t)) {
+          rules.client_command(k, "kill");
+          um.leader_strand_kills++;
+        }
         // A new start is a mortal one (the kill takes god off): his god is given back.
         if (q->players[static_cast<size_t>(k)].alive)
           q->players[static_cast<size_t>(k)].god = opt.god;
@@ -482,6 +537,21 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
           um.lava_kills++;
           since = -1;
         }
+        // A mover that would have crushed him is held up by a god for good (mine4's digging train;
+        // its ore carts, two run together, a leader in both: 90 s): spared kPinned_s on end, he
+        // starts anew too.
+        {
+          const sv::Q2Player& qp = q->players[static_cast<size_t>(k)];
+          double& pin = pinned_s[static_cast<size_t>(k)];
+          const bool held_fast =
+              opt.god && n > 1 && qp.alive && q->level_time - qp.crush_spared_at <= kCrushGap_s;
+          pin = !held_fast ? -1 : pin < 0 ? t : pin;
+          if (held_fast && t - pin >= kPinned_s) {
+            rules.client_command(k, "kill");
+            um.pinned_kills++;
+            pin = -1;
+          }
+        }
         // A turned view is taken as sent, whatever else turned him this step: the rules let go of
         // the turn only when the command's view is the one they set (a helper at a co-op spot
         // facing back, else ever turned half round from what he sends).
@@ -490,7 +560,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
         if (q->intermission_at > 0) b.cmds[2].buttons = (frame & 8) ? sh::kButtonAttack : 0;
         sh::Packet& pk = packets[static_cast<size_t>(k)];
         pk.client = k;
-        pk.sequence = ++sequence;
+        pk.sequence = ++b.sequence;
         for (int i = 0; i < 3; i++) pk.cmds[i] = b.cmds[i];
       }
       // A lift taken one at a time (party.hpp): the others hold back from it.
@@ -608,6 +678,10 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
     um.finished = true;
     um.next = asked;
     um.end = asked.empty() ? std::string("the exit, the game's end") : "the exit, to " + asked;
+    if (!q->next_unit && std::find(been.begin(), been.end(), bare(asked)) != been.end())
+      for (const WayStep& st : m.bots[0].way.steps)
+        um.back = um.back || (way_exit(st) && !st.revisit);
+    if (um.back) um.end = "the way back, to " + asked;
     r.maps.push_back(std::move(um));
     if (q->next_unit || asked.empty() || asked[0] == '*') {
       r.unit_done = true;

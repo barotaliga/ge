@@ -32,6 +32,7 @@
 // ge:keywords bsp water planar-mirror planar-reflection mirror view-up snell-window bsp-views
 // ge:keywords create_bsp_views prepare_bsp_views encode_bsp_views water_views clip-plane
 // ge:keywords share_of_view bsp-share still-eye view-cull
+// ge:keywords create_bsp_face prepare_bsp_face encode_bsp_face kept-room
 // ge:keywords portal mirror bsp-portal create_bsp_portal prepare_bsp_portal encode_bsp_portal
 // ge:skill brush render water
 #pragma once
@@ -118,23 +119,44 @@ const wgpu::TextureView* probe_cube(const BspProbe& probe);
 // with the eye, render/water.hpp's set_water_up_view), for this frame's body.
 render::WaterViews water_views(const BspViews& views);
 
-// THE VIEW THROUGH A PORTAL: its block, group and (once `draw`'s own are made, and again when
-// the render's size changes) its targets, the frame's size.
 // ONE VIEW'S SHARE OF THE MAP, for an eye that stands still (the sky scene's): the world's faces
 // the map's visibility lets it see, its doors and figures left out, worked out once an eye, and of
 // those the ones inside the frame's planes, each frame: runs of the renderer's indices.
 struct BspShare {
   const BspDraw* of = nullptr;  // the map `faces` were worked out in, and from where (m)
   double eye[3] = {0, 0, 0};
+  bool models = false;          // the brush models' faces too, where they stand (doors, lifts)
   std::vector<uint32_t> faces;  // the cull's chunks (bsp_cull.hpp)
   std::array<std::vector<std::array<uint32_t, 2>>, kKinds> runs;  // first index, count
   uint32_t in_view = 0;                                           // chunks in this frame's runs
-  bool curved = false;                                            // a curved face among them
+  bool loose = false;  // a face the living light draws by corners of its own among them
 };
 // `share` for this frame, from `eye` (m) through `planes` (render/view.hpp's CameraMatrices).
 void share_of_view(const BspDraw& draw, BspShare& share, const double eye[3],
                    const float planes[5][4]);
 
+// A VIEW INTO A PICTURE OF THE READER'S OWN (a face of a room render/glass.hpp keeps): its colour
+// and depth targets and its block are handed in, its motion and mask targets are the caller's to
+// share; coarse, as the probe's faces are. `main` is the frame's own block, `view_proj` and
+// `inverse` the camera at `eye` (m).
+void create_bsp_face(gpu::Device& device, BspView& view, const wgpu::BindGroupLayout& layout,
+                     const render::Sky& sky, uint32_t size, const wgpu::Buffer& uniforms,
+                     const wgpu::TextureView& colour, const wgpu::TextureView& depth);
+void prepare_bsp_face(gpu::Device& device, BspView& view, const render::FrameUniforms& main,
+                      const float view_proj[16], const float inverse[16], const float eye[3]);
+// The engine's sky past the view's open sky faces (`sky` null: none), and the group its mask is
+// read by, which bsp_face_sky makes (again when `draw`'s own are made).
+struct BspFaceSky {
+  const render::Sky* sky = nullptr;
+  wgpu::BindGroup fix;
+};
+void encode_bsp_face(const BspDraw& draw, const BspView& view, const gpu::PipelineSet& pipelines,
+                     render::FrameRecorder& rec, wgpu::CommandEncoder& encoder, const char* label,
+                     int part, int parts, const BspShare* share, const BspFaceSky* open = nullptr);
+wgpu::BindGroup bsp_face_sky(gpu::Device& device, const BspDraw& draw, const BspView& view);
+
+// THE VIEW THROUGH A PORTAL: its block, group and (once `draw`'s own are made, and again when
+// the render's size changes) its targets, the frame's size.
 struct BspPortal {
   BspView view;
   wgpu::BindGroup fix;  // the sky fix-up over the view's own mask

@@ -110,6 +110,11 @@ inline uint32_t see_through_liquids(const Options& o) {
 inline constexpr uint32_t kGlassKinds =
     1u << kGlass | 1u << kGlassThin | 1u << kWarpGlass | 1u << kWarpGlassThin;
 
+// The most see-through layers the software look blends (over_layers), and the bytes from one box of
+// BspDraw::runs_boxes to the next (a dynamic offset's step).
+inline constexpr size_t kOverLayers = 24;
+inline constexpr uint32_t kRunsBox = 256;
+
 // The liquids' standing faces, which few maps have.
 inline constexpr uint32_t kFallKinds = 1u << kWaterFall | 1u << kSlimeFall | 1u << kLavaFall;
 
@@ -126,8 +131,10 @@ inline bool display_blend(const BspDraw& d) {
 inline bool see_through_pass(const BspDraw& d) {
   const uint32_t liquids = see_through_liquids(d.options);
   if ((liquids & ~kFallKinds) != 0) return true;
-  for (Kind k : {kGlass, kGlassThin, kWarpGlass, kWarpGlassThin})
+  for (Kind k : {kWarpGlass, kWarpGlassThin})
     if (d.range[k][1] > 0) return true;
+  if (d.panes_taken ? !d.panes_left.empty() : d.range[kGlass][1] + d.range[kGlassThin][1] > 0)
+    return true;
   for (Kind k : {kWaterFall, kSlimeFall, kLavaFall})
     if (d.range[k][1] > 0 && (liquids & 1u << k) != 0) return true;
   return false;

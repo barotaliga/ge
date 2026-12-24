@@ -576,6 +576,7 @@ bool open_remix(RemixFiles& r, const RemixState& state, std::string_view played,
     return false;
   }
   r.files.folder = own.folder;
+  r.files.guest_sources = r.other_sources;
   r.files.multiplayer = own.multiplayer;
   r.state = state;
   return true;
@@ -662,7 +663,7 @@ std::unique_ptr<LoadedMap> load_remixed_map(const SearchPath& files, const std::
   if (from.empty() || from == remix->played) return nullptr;
   const ge::classic::content::Profile* mine = ge::classic::content::find_profile(remix->played);
   const std::string whose = mine != nullptr ? std::string(mine->what) : remix->played;
-  // Quake II's and Quake III Arena's rules trace brushes: a map of the classic family is given
+  // Every game's rules but Quake's trace brushes: a map of the classic family is given
   // them, its point tree's cells made brushes (brush/cells.hpp).
   std::shared_ptr<ge::brush::Map> cells;
   if (m->spec.brushes == nullptr && remix->played != "q1") {
@@ -675,9 +676,10 @@ std::unique_ptr<LoadedMap> load_remixed_map(const SearchPath& files, const std::
   }
   m->from_game = from;
   m->played_by = remix->played;
-  // Quake III Arena's own server makes the entities its own as it reads the map, and tells the
-  // window what stands there: the window's copy is what the players collide with.
-  if (remix->played == "q3") {
+  // Quake III Arena's own server, and Return to Castle Wolfenstein's, make the entities their own
+  // as they read the map, and tell the window what stands there: the window's copy is what the
+  // players collide with.
+  if (remix->played == "q3" || remix->played == "rtcw") {
     if (!cells) cells = std::make_shared<ge::brush::Map>(*m->spec.brushes);
     ge::brush::rule_bits(*cells, ge::brush::Family::v46);  // the server's copy says the same
     m->spec.brushes = std::move(cells);

@@ -1021,7 +1021,9 @@ void run(gl::Lab& lab) {
       }
       v.map = map_name;
       v.id = map_name + "-eye-" + std::to_string(views.size());
-      for (int k = 0; k < 3; ++k) v.eye.eye[k] = float(n[k]);
+      for (int k = 0; k < 3; ++k) v.eye.eye[k] = v.origin[k] = float(n[k]);
+      v.origin[2] -= kStandingEye;  // the staged figures stand on the same floor
+      v.eye_height = kStandingEye;
       v.eye.yaw = float(n[3]);
       v.eye.pitch = float(n[4]);
       views.push_back(std::move(v));
@@ -1223,6 +1225,8 @@ void run(gl::Lab& lab) {
                "Skill: render.");
       return;
     }
+    // `--loaded="fog 0.03 0.4 0.4 0.4"`: typed once the map stands, so the fog is the player's.
+    if (l == &kLooks[1]) con.execute(lab.arg("loaded"));
     lab.metric(pre + "world-made",
                std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count(), "s",
                Det::measured);
@@ -1294,7 +1298,21 @@ void run(gl::Lab& lab) {
         cl::draw_world(d, *world, earlier, fx, nullptr, 1.0 / 20, overlay, out.view);
       }
       if (things || by_rules || bare) fx.q3 = &scene;
+      for (const cl::Q3SceneFigure& figure : scene.figures) {  // what the window's step hands on
+        cl::Placed at;
+        at.origin = figure.origin;
+        if (figure.own)
+          fx.self = at, fx.has_self = true;
+        else
+          fx.game_bodies.push_back(at);
+      }
       // Twice: the modern frame's history (its exposure, its temporal filter) settles on the eye.
+      // --settle: the frames before, for what a view gathers over many (the panes' kept rooms).
+      for (int left = l == &kLooks[0] ? 0 : int(lab.arg_num("settle")); left > 0; --left) {
+        ge::render::FrameView earlier = view;
+        earlier.time_s = at_s - double(left) / 30;
+        cl::draw_world(d, *world, earlier, fx, nullptr, 1.0 / 30, overlay, out.view);
+      }
       for (int pass = 0; pass < (l == &kLooks[0] ? 1 : 2); ++pass)
         cl::draw_world(d, *world, view, fx, nullptr, 1.0 / 60, overlay, out.view);
       ge::gpu::Image img = ge::gpu::read_now(d, out);
@@ -1507,6 +1525,8 @@ const gl::LabSpec kSpec{
      {"eyes", "", "eyes to draw from instead: x,y,z,yaw,pitch;... (map units, pitch > 0 down)"},
      {"look", "both", "classic, modern or both"},
      {"cvars", "", "the modern look's cvars, as the console takes them (r_quality 5)"},
+     {"settle", "0", "frames drawn before each view in the modern look, for the panes' rooms"},
+     {"loaded", "", "console commands the modern look runs once its world is made (fog ...)"},
      {"viewsize", "100", "the game's cg_viewsize: the view's share of the screen, 30..100"},
      {"view-box", "",
       "the view drawn in a part of the screen, as a game's page asks (x y w h, pixels)"},

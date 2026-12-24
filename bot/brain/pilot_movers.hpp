@@ -6,7 +6,7 @@
 // ge:summary The pilot on the movers: a plat boarded at rest and silent, on its top or under it
 // ge:keywords pilot plat mover ride board silent at-rest under raised plan_from mover_in_way
 // ge:keywords leaf_aside on_mover_top see_movers stepping-clear legs slab rider client-lag
-// ge:keywords boards_platform board_free
+// ge:keywords boards_platform board_free over_pit_rim leave_pit pit-rim stands_in_fall
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_pilot_test.cpp
 #pragma once
@@ -65,9 +65,13 @@ Vec3f leaf_aside(const PilotSense& s, const NavGraph& g, const NavLink& l, int32
 Vec3f pillar_by(const Pilot& p, const PilotSense& s, const NavMover& rest, int32_t a, int32_t b);
 Vec3f pillar_aside(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b);
 // Standing in a pit no wider than the mover over it (box `lo`..`hi`), its rim over a step's height
-// all round: the way out over the rim nearest to him, by a jump. False with a side open at his
+// all round: the way out over the rim nearest to him, by a jump (`jump`), or along the pit to where
+// one clears it (`along`: the way over is narrower than the pit). `none` with a side open at his
 // feet, or none open to a jump.
-bool over_pit_rim(const PilotSense& s, Vec3f lo, Vec3f hi, Vec3f& away);
+enum class PitRim : uint8_t { none, along, jump };
+PitRim over_pit_rim(const PilotSense& s, Vec3f lo, Vec3f hi, Vec3f& away);
+// His keys for it (`Pilot::rim_away`, `rim_s`): the jump begun, or the walk along the pit.
+void leave_pit(Pilot& p, const PilotSense& s, Vec3f lo, Vec3f hi, Want& w);
 inline constexpr double kRimHeld_s = 0.8;  // a jump's time in the air and a little
 // The jump out over that rim, once begun, held its way till he is down again (in the air every way
 // is open, and each command's plan had another).
@@ -83,10 +87,30 @@ bool off_platform(const Pilot& p, const PilotSense& s, int32_t m);
 bool lifted_soon(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b,
                  Want& w);
 
+// Whether an elevator the route rides next stands at his floor with the button that sends it on in
+// the wall beside it, out of reach from its floor (`NavMover::Call::beside`), and he is by it and
+// has not pushed it in just now; then `w` takes him to it. Pushed, he goes aboard at once: the car
+// starts as the button is home.
+bool call_beside(Pilot& p, const PilotSense& s, Want& w);
+
+// Keeps what the platform `ent` (-1: none) does while he waits for it: the way it moves, how long
+// it has stood.
+void watch_platform(Pilot& p, const PilotSense& s, int32_t ent, float dt);
+
 // The keys while he waits for mover `ent` at node `a`: in the water he keeps to the surface (he
 // sank to the bottom under e4m4's raft), and on a platform under way he walks along its top to
 // where the route leaves it, not left where he climbed on, half over its edge.
+// The plat a swimmer's route rides a few links on, away from its rest while he swims into its way
+// (b, the node swum to, or he himself lies in it): waited for beside it, as a touch in its field
+// under it holds it up for good (train's flooded shaft: three swimmers under its lift kept it at
+// the top to the end of the map). -1 for none.
+int32_t swum_under(const Pilot& p, const PilotSense& s, int32_t b);
 void wait_afloat(Pilot& p, const PilotSense& s, int32_t ent, int32_t a, Want& w);
+
+// Whether the box `mins`..`maxs` fills a part of what a player sweeps from `a` to `b`, by more
+// than its skin.
+bool stands_in_fall(ge::shooter::Vec3f a, ge::shooter::Vec3f b, ge::shooter::Vec3f mins,
+                    ge::shooter::Vec3f maxs);
 
 // Each ridden mover's height noted, and when it moved (`Pilot::movers_seen`): once a command.
 void see_movers(Pilot& p, const PilotSense& s);
@@ -109,12 +133,24 @@ void board_the_nearer(Pilot& p, const PilotSense& s);
 Vec3f platform_at(const NavMover& rest, const NavMover& now);
 // Whether a rider's run at `spot`, `d` across from him, takes him there with the keys let go.
 bool coasts_to(const PilotSense& s, Vec3f spot, float d);
+// (`belthop`) Whether the ground under him carries him back against his run (a conveyor belt), felt
+// as a person feels it: he gets on slower than his legs go. Called once a command.
+bool belt_drags(Pilot& p, const PilotSense& s, float dt);
+// (`belthop`) Hops along a belt that carries him back, unless he stands for a platform (waiting for
+// it, on it, or with one coming up on his way): whether it did.
+bool hop_the_belt(Pilot& p, const PilotSense& s, float dt, bool platform_ahead, Want& w);
 // Whether there is floor under him, a step up or down at most, all along `go` from where he is.
 bool floor_all_along(const PilotSense& s, Vec3f go);
 // Whether a moving platform goes straight up or down between two stops (more than a step): if so,
 // `lo` and `hi` are its box over that leg, the one nearest `by` where it has several.
 bool rises(const NavMover& m, Vec3f by, Vec3f& lo, Vec3f& hi);
 bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b);
+// Whether jump `l` onto the top of a pump (a platform up and down, a moment at the stop it is
+// boarded at) would, begun now from the run-up's start, come down with it away from there.
+bool jump_out_of_step(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b);
+// Standing on a mover afloat over the water his way goes straight down into (bunk1's barrels, a
+// pool swum between them): walks off its nearest side. False when he stands on none.
+bool off_what_floats(Pilot& p, const PilotSense& s, Want& w);
 // Whether walk or drop `l` from node `a` to `b` steps onto a moving platform's top from off it
 // (what the move proved at its stop: `board_free` keeps the brink guard off it).
 bool boards_platform(const NavGraph& g, const NavLink& l, int32_t a, int32_t b);
@@ -138,9 +174,25 @@ bool under_raised(const Pilot& p, const PilotSense& s, int32_t m);
 bool on_car_floor(const PilotSense& s, int32_t m);
 // The node a plan starts from: the nearest, or the nearest off a ridden mover he is under.
 int32_t plan_from(const Pilot& p, const PilotSense& s);
+// Whether node `a`, in the frame of a door slid away from its rest, is held by the door where it
+// stands now, open: no place to start a way from. A hatch that opens only part of its
+// hole (cool1's over the fans: 88 of 220 units) keeps such a node for good, and a bot who came down
+// on the slid leaf waited there for it, "a mover in the way", to the end of the map.
+bool held_by_open_door(const Pilot& p, const PilotSense& s, int32_t a);
 // Its first half: afloat under a floor too high to step on to (`from`), the nearest water node he
 // can swim straight to; `from` itself otherwise.
 int32_t from_the_water(const Pilot& p, const PilotSense& s, int32_t from);
+
+// Whether mover `m` is a floor that sinks when its button is pressed (`NavMover::sinks`): raised
+// till then whoever waits under it, so it is never waited out from off its shaft (e1m1's start
+// lift, waited for at its foot for six minutes while its button went unpressed).
+bool sinks(const NavGraph& g, int32_t m);
+
+// Where a rider of `mover`, carried up to `top`, stands: `spot` moved to the middle of a small plat
+// (`lift`: no platform on a course, no button to press) or of a floor sunk well under its top; how
+// near it he stands still, units.
+float ride_middle(const Pilot& p, const PilotSense& s, int32_t mover, bool lift, Vec3f top,
+                  Vec3f& spot);
 
 // Waiting at the foot of a raised lift (`m`) with another player under it: he stands in that one's
 // way out, and the lift turns back up off him each time it comes down. The keys step him back from

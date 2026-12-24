@@ -87,6 +87,54 @@ bool stands_at(const sh::MoveWorld& w, sh::Vec3f p) {
   return !crawl_trace(w, p, p, sh::kPlayerMins, sh::kPlayerMaxs).startsolid;
 }
 
+// The part of `g` each node belongs to: the nodes that reach each other both ways share a number.
+std::vector<int32_t> parts_of(const sb::NavGraph& g) {
+  struct Visit {
+    int32_t node, next;
+  };
+  const size_t n = g.nodes.size();
+  std::vector<int32_t> part(n, -1), seen(n, -1), low(n, 0), open;
+  std::vector<Visit> path;
+  int32_t count = 0, parts = 0;
+  const auto enter = [&](int32_t a) {
+    seen[static_cast<size_t>(a)] = low[static_cast<size_t>(a)] = count++;
+    open.push_back(a);
+    path.push_back({a, 0});
+  };
+  for (size_t start = 0; start < n; start++) {
+    if (seen[start] >= 0) continue;
+    enter(static_cast<int32_t>(start));
+    while (!path.empty()) {
+      const int32_t a = path.back().node;
+      const auto ai = static_cast<size_t>(a);
+      const sb::NavNode& node = g.nodes[ai];
+      if (path.back().next < node.links) {
+        const int32_t way = node.first_link + path.back().next++;
+        const int32_t to = g.links[static_cast<size_t>(way)].to;
+        const auto ti = static_cast<size_t>(to);
+        if (seen[ti] < 0)
+          enter(to);
+        else if (part[ti] < 0)
+          low[ai] = std::min(low[ai], seen[ti]);
+        continue;
+      }
+      path.pop_back();
+      if (!path.empty()) {
+        int32_t& up = low[static_cast<size_t>(path.back().node)];
+        up = std::min(up, low[ai]);
+      }
+      if (low[ai] != seen[ai]) continue;
+      for (int32_t b = -1; b != a;) {
+        b = open.back();
+        open.pop_back();
+        part[static_cast<size_t>(b)] = parts;
+      }
+      parts++;
+    }
+  }
+  return part;
+}
+
 }  // namespace
 
 std::vector<sh::Vec3f> crawl_path(const MapCrawl& cr, int a, int b) {
@@ -169,22 +217,12 @@ int add_crawlways(const sh::MoveWorld& w, sb::NavGraph& g, std::vector<MapCrawl>
     links.push_back(e);
     made.push_back({a, b});
   };
-  // The places the graph already joins (undirected): a crawl is a way only between two of them.
+  // The places the graph joins both ways: a crawl is a way only between two of them. (ware1's
+  // train tracks: he drops off the rail to either side of it, and gets from one side to the other
+  // only under it, ducked.)
   const size_t nodes = g.nodes.size();
-  std::vector<int32_t> comp(nodes);
-  for (size_t n = 0; n < nodes; n++) comp[n] = static_cast<int32_t>(n);
-  const auto root = [&](int32_t a) {
-    while (comp[static_cast<size_t>(a)] != a)
-      a = comp[static_cast<size_t>(a)] = comp[static_cast<size_t>(comp[static_cast<size_t>(a)])];
-    return a;
-  };
-  for (size_t n = 0; n < nodes; n++) {
-    const sb::NavNode& nn = g.nodes[n];
-    for (int32_t k = nn.first_link; k < nn.first_link + nn.links; k++) {
-      const int32_t a = root(static_cast<int32_t>(n)), b = root(g.links[static_cast<size_t>(k)].to);
-      if (a != b) comp[static_cast<size_t>(a)] = b;
-    }
-  }
+  const std::vector<int32_t> part = parts_of(g);
+  const auto root = [&](int32_t a) { return part[static_cast<size_t>(a)]; };
   // The best way a crawl gives between two places: (crawl, from place, to place) -> the pair.
   struct Way {
     int32_t a, b;

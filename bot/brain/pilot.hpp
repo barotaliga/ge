@@ -162,10 +162,19 @@ struct PilotSettings {
   bool whole_ride = false;
   // `landfirst`: a goal given in a jump's flight is planned on landing, the jump steered home.
   bool land_first = false;
+  // `airhome`: in an air with no cap on the wish (Quake II's, Quake III's) a jump's flight is
+  // steered by the keys to come down on its target: whatever it would land long, short or beside
+  // it is what the keys push against (the side key alone added speed, and he flew on over it).
+  bool air_home = false;
+  // `belthop`: ground that carries him back as he runs is hopped along (`belt_drags`).
+  bool belt_hop = false;
   // `lipwalk`: along a lip (`lip`: a walk over lava or slime, or with `brink_side` a beam over a
   // deep fall) the forward key is this share of the run's (0: the whole run). The campaign's bots
   // walk e1m6's zigzag beam at half the run; at the full run they cut its corners and fell off.
   float lip_walk = 0;
+  // `fallwalk`: beside a deep fall (a balcony, an open climb), or running at one, the forward key
+  // is this share of the run's (0: the whole run), so its turns are made and a shove is stood.
+  float fall_walk = 0;
   // `curvekeys`: the keys are a keyboard's (a caller's, held on `curve_keys`): the run to a gap's
   // lip rolled out as keys, forward and the side key full at once a command late, not through the
   // hands' slew of the side axis.
@@ -484,6 +493,9 @@ struct PilotSense {
   // The other players alive near, as the client was sent them (look_ahead.hpp `OtherBox`): the
   // walk foreseen flies them as boxes (`ahead_bodies`).
   std::span<const OtherBox> others;
+  // The monsters standing near (a campaign's), as many as there is room for: where one stands no
+  // jump comes down.
+  std::span<const OtherBox> monsters;
 };
 
 // Why a copied hop start under way ended on the ground (PilotStats::recipe_ends): a node passed
@@ -536,6 +548,8 @@ struct PilotStats {
   double time_s = 0;        // the commands' time since the last pilot_go
 };
 
+constexpr int32_t kFellKept = 4;  // the places fallen from a pilot remembers
+
 struct Pilot {
   const NavGraph* g = nullptr;
   PilotSettings set;
@@ -543,10 +557,16 @@ struct Pilot {
   size_t k = 0;                // on the link route[k] -> route[k + 1]
   int32_t goal = -1;
   PilotMode mode = PilotMode::idle;
-  float yaw = 0;                 // the view's yaw last pressed, degrees, unwrapped
-  float best = 0, best_s = 0;    // the nearest the target has been and when (the stuck check)
-  float wait_s = 0;              // waiting at a mover this long
-  Vec3f wait_at{};               // where the mover waited for stood when the wait began
+  float yaw = 0;               // the view's yaw last pressed, degrees, unwrapped
+  float best = 0, best_s = 0;  // the nearest the target has been and when (the stuck check)
+  float wait_s = 0;            // waiting at a mover this long
+  Vec3f wait_at{};             // where the mover waited for stood when the wait began
+  // The platform the next link boards as last seen: which, where, the way it last moved (one
+  // step's) and how long it has stood (`watch_platform`).
+  int32_t plat_seen = -1;
+  Vec3f plat_at{}, plat_way{};
+  float plat_still_s = 0;
+  double called_at = -1e9;  // when he pushed an elevator's button from beside it (`call_beside`)
   int32_t strafe_end_node = -1;  // the route index a strafe or hop stretch ends at
   int8_t strafe_side = 0;        // the side axis's sign in the air, -1 left, 1 right
   float side_s = 0;              // the hop's side held this long, s
@@ -569,20 +589,25 @@ struct Pilot {
   // lands, degrees, and the view's lead into the turn the bot's hand is asked for (`hop_lead_on`).
   float hop_floor_z = 0, hop_rate = 0, hop_vh_was = 0, hop_arc_end = 20, hop_lead = 0;
   bool hop_lead_on = false;
-  float circle_s = -1;        // on the circle jump's curve this long, s (-1: not on it)
-  int8_t circle_side = 0;     // and the side key it curves on (0: not chosen yet)
-  bool circling_now = false;  // this command curves for a circle jump (bot.cpp `circlekeys`)
-  bool no_circle = false;     // the caller's: no curve now, the hop's jump at once (`circleaim`)
-  bool jump_pressed = false;  // the jump button in the last command
-  int8_t mash_side = 1;       // `walkmash`: the strafe key held now (+1 right, -1 left)
-  double mash_at = -1e9;      // and when it went down (`clock_s`)
-  double mash_from = -1e9;    // and when this walk's mashing began (`mashstart`)
-  bool airborne = false;      // left the ground on the current jump link
-  double leap_s = -1e9;       // when that jump was asked for (`clock_s`; `liftoff`)
-  double under_s = -1e9;      // when last planned again from a raised car's lower deck (`clock_s`)
-  float grenade_s = -1;       // a grenade jump's: since its shot, s (-1: not fired yet)
-  Vec3f grenade_stand;        // and where the jumper stands for its blast
-  float grenade_yaw = 0;      // and the view's yaw at the shot, held through the fuse
+  float circle_s = -1;         // on the circle jump's curve this long, s (-1: not on it)
+  int8_t circle_side = 0;      // and the side key it curves on (0: not chosen yet)
+  bool circling_now = false;   // this command curves for a circle jump (bot.cpp `circlekeys`)
+  bool no_circle = false;      // the caller's: no curve now, the hop's jump at once (`circleaim`)
+  bool jump_pressed = false;   // the jump button in the last command
+  int8_t mash_side = 1;        // `walkmash`: the strafe key held now (+1 right, -1 left)
+  double mash_at = -1e9;       // and when it went down (`clock_s`)
+  double mash_from = -1e9;     // and when this walk's mashing began (`mashstart`)
+  bool airborne = false;       // left the ground on the current jump link
+  double leap_s = -1e9;        // when that jump was asked for (`clock_s`; `liftoff`)
+  double land_held_s = 0;      // held at a jump's start for a monster on its landing, s so far
+  double land_brake_s = -1e9;  // when `fly_home` last pressed a landing's brake, by the clock
+  Vec3f belt_from;             // `belt_drags`: where he was a command ago,
+  bool belt_on = false;        // on the ground then,
+  Vec3f belt;                  // and how fast the ground carries him, units/s, felt over a while
+  double under_s = -1e9;       // when last planned again from a raised car's lower deck (`clock_s`)
+  float grenade_s = -1;        // a grenade jump's: since its shot, s (-1: not fired yet)
+  Vec3f grenade_stand;         // and where the jumper stands for its blast
+  float grenade_yaw = 0;       // and the view's yaw at the shot, held through the fuse
   int32_t barred[4] = {-1, -1, -1, -1};      // doors found shut: planned round
   std::vector<NavExtraLink> cut;             // links an open door's leaf stands across: round
   std::vector<NavExtraLink> short_jumps;     // jumps missed (short, or no nearer), one entry a time
@@ -619,16 +644,22 @@ struct Pilot {
   std::vector<NavExtraLink> gaps_off;  // gap tricks given up, off every route until `gaps_off_s`
   std::vector<double> gaps_off_s;      // (the pilot's own clock, `clock_s`)
   double clock_s = 0;                  // the commands' time, never reset
+  double body_from_s = -1e9;  // since when he waits for a player he has no room round (`clock_s`)
+  double body_at_s = -1e9;    // and when he last did
   // Each ridden mover's height at the last command and when it last moved (`clock_s`): a plat is
   // stepped onto only at its rest and silent, still a beat (pilot.cpp `mover_in_way`).
   struct MoverSeen {
     int32_t ent = -1;
     float z = 0;
     double moved_at = -1e9;
+    bool up = false;  // that move was upward
   };
   // (Room for every ridden mover of a big map: with 8, bunk1's ninth and later were never seen
   // moving, so its sinking floor was walked under on its way down.)
   MoverSeen movers_seen[48];
+  // The jump ahead lands on a platform that would be away from its stop by then
+  // (pilot_movers.hpp `jump_out_of_step`): its run is not begun yet.
+  bool jump_held = false;
   // (`under_plat`) A ridden mover on its way within reach of him at the last command
   // (pilot_movers.hpp `over_him`): his own keys step clear, and no one else's run him under it.
   bool crushing = false;
@@ -666,10 +697,15 @@ struct Pilot {
   float lip_yaw = 0;  // and the heading across to the nearest floor beyond (`lip_crossing`)
   // A COPY flying a forecast (`hop_cast`): its own forecasts off, its first landing's jump pressed.
   bool forecasting = false;
-  bool brink_free = false;   // this command's keys are a flight the move proved: no brink guard
-  bool no_jump = false;      // a hop's jump asked for and not to be pressed: its latched key let go
-  bool harm_jump = false;    // the jump lined up, run at or flown goes over lava or slime
-  Vec3f harm_from, harm_to;  // the jump last looked at for that, and what was found
+  bool brink_free = false;  // this command's keys are a flight the move proved: no brink guard
+  bool no_jump = false;     // a hop's jump asked for and not to be pressed: its latched key let go
+  bool harm_jump = false;   // the jump lined up, run at or flown goes over lava or slime
+  bool ledge = false;       // walking beside a deep fall (`fall_walk`): eyes on the way
+  double ledge_s = -1e9;    // when last on the ground there (`clock_s`)
+  Vec3f ledge_at{0, 0, -1e9f};  // and where, the way on then no way down
+  Vec3f fell_at[kFellKept];     // where he last fell from (`note_fall`): taken slowly from then on
+  int32_t falls = 0;            // how many falls that is
+  Vec3f harm_from, harm_to;     // the jump last looked at for that, and what was found
   bool harm_far = false;
   bool deep_jump = false;  // or over a deep pit
   bool off_jump = false;   // a jump's run over lava or slime heads off its line: the brink guard's
@@ -778,13 +814,17 @@ struct PilotBot {
   Pilot pilot;
   std::vector<int32_t> goals;
   size_t next_goal = 0;
+  int32_t no_way_to = -1;  // the one goal the last search found no way to, and how long ago, ms
+  int32_t no_way_ms = 0;
+  Vec3f no_way_at;  // where he stood for that search
   // Chained on past the goal planned next (`pilot_chain`) through the point `then_at`; -1: none.
   int32_t then = -1;
   Vec3f then_at;
   // A new goal to run on to from the route under way (`retarget`); -1: none.
   int32_t retarget = -1;
-  std::vector<NavMover> now;                   // the movers as they stand (reused)
-  std::array<OtherBox, kWalkOthers> others{};  // the players near (`PilotSense::others`)
+  std::vector<NavMover> now;                     // the movers as they stand (reused)
+  std::array<OtherBox, kWalkOthers> others{};    // the players near (`PilotSense::others`)
+  std::array<OtherBox, kWalkOthers> monsters{};  // the monsters near (`PilotSense::monsters`)
   MoveWorld* world = nullptr;  // the map's solids the hop looks ahead through (null: none)
   bool grenade_ready = true;   // the grenade launcher in hand (the caller's say, each command)
   bool rocket_ready = true;    // the rocket launcher in hand (the caller's say, each command)

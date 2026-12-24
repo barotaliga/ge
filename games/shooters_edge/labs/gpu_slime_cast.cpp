@@ -215,11 +215,9 @@ bool film_slime(gl::Lab& lab, const cl::SearchPath& files, const SlimeStage& sta
         fx.trail_lines.push_back(rail);
       }
       if (!stage.own_shots && cast.rocket.there) {
-        cl::LimpBlow blow;
-        blow.blast = true;
-        blow.t = t - (rt - kBlastS);
-        blow.reach = 3, blow.speed = 4;
-        metres(cast.rocket.to.x, cast.rocket.to.y, cast.rocket.to.z, blow.at);
+        double heart[3];
+        metres(cast.rocket.to.x, cast.rocket.to.y, cast.rocket.to.z, heart);
+        const cl::BodyBlow blow = cl::blast_blow(heart, t - (rt - kBlastS));
         fx.blows.push_back(blow);
         if (blasts.empty())
           shooters_edge::effects::blast(blow.at, nullptr, 7, t, &blasts, &fx.births);

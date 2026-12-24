@@ -17,7 +17,7 @@
 // along the ground's links; a planned jump over a gap, a lift, water, a blast jump, an arrival, a
 // fight's view (the aim) and a route with no points ahead are the pilot's, as before. And when the
 // net STALLS (over `kNetStallS` the bot ends up less than `kNetStallUnits` from where it began,
-// the route still running on), the pilot takes over for `kNetBackS`, counted as a hand-back.
+// the route's end not reached), the pilot takes over for `kNetBackS`, counted as a hand-back.
 //
 // Deterministic: floats, core's libm, the bot's own random stream; allocation-free after the first
 // command (the scratch and the view are kept).

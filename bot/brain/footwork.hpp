@@ -39,6 +39,18 @@ namespace ge::shooterbots {
 void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
                    ge::ai::Why* why, sh::MoveCmd& cmd);
 
+// Whether the box at `origin` going `look` units along `heading` (degrees) meets a ledge: no
+// floor within 40 units under it where it stops (a wall first: the floor at the wall). `rise`:
+// swept that much higher and the floor looked for that much further down, for a run up a ramp
+// (swept level, the ramp's own face stops the box and no ledge past it is seen). `run`: his speed;
+// a lip lower than a step on the way is flown off, with no foot down to brake with till he lands,
+// so the ledge past where he comes down counts too (mine4's bank beside the train's shaft).
+bool ledge_ahead(const ge::shooter::Server& sv, ge::shooter::Vec3f origin, float heading,
+                 float look, int me, float rise, float run);
+
+// Whether a ledge lies within 64 units of him on any of four sides: he stands on a walkway.
+bool ledge_beside(const ge::shooter::Server& sv, ge::shooter::Vec3f origin, int me);
+
 // The keys that take player `me` at `at`, viewing along `yaw`, away from what is before him:
 // straight back (the side key left as it is), else back and across, else across, the side `side`
 // (-1 left, +1 right) first; false and nothing changed with a wall, a drop or a liquid on every

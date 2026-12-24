@@ -183,9 +183,42 @@ void portal_frame(const render::FrameUniforms& frame, const SceneEye& own,
   plane[3] = -through.keep[3] * unit;
 }
 
+namespace {
+
+// The view of the meshes in `mirror`'s pane, from `view`'s own eye.
+void mirror_meshes(OverDraw& over, const OverMirror& mirror, MaterialView* view) {
+  const SceneEye own = eye_of(*view);
+  const double n[3] = {mirror.normal[0], mirror.normal[2], mirror.normal[1]};  // the map's axes
+  const double from = mirror.from / kUnitM;
+  double before = -from;
+  for (int k = 0; k < 3; ++k) before += n[k] * double(own.at[k]);
+  const auto turned = [&](const float v[3], double sign, float out[3]) {
+    const double along = n[0] * double(v[0]) + n[1] * double(v[1]) + n[2] * double(v[2]);
+    for (int k = 0; k < 3; ++k) out[k] = float(sign * (double(v[k]) - 2 * along * n[k]));
+  };
+  // The eye's image behind the pane; its left turned back, as the picture's sides are swapped.
+  SceneEye& eye = view->mirror_eye;
+  turned(own.ahead, 1, eye.ahead);
+  turned(own.left, -1, eye.left);
+  turned(own.up, 1, eye.up);
+  for (int k = 0; k < 3; ++k) {
+    eye.at[k] = float(double(own.at[k]) - 2 * before * n[k]);
+    view->mirror_keep[k] = float(n[k]);
+  }
+  view->mirror_keep[3] = float(from);
+  // The block's places are from the frame's eye, a stage's from its own.
+  frame_clip_rows(mirror.view->view_proj, over.mirror_rows);
+  for (float(&row)[4] : over.mirror_rows)
+    for (int k = 0; k < 3; ++k) row[3] += row[k] * (eye.at[k] - own.at[k]);
+  view->mirror_clip = over.mirror_rows;
+}
+
+}  // namespace
+
 void prepare_over(gpu::Device& device, OverDraw& over, const MaterialView& eye,
                   const render::FrameUniforms& frame, double white_share,
-                  const render::FrameUniforms* portal, const render::FrameUniforms* scene) {
+                  const render::FrameUniforms* portal, const render::FrameUniforms* scene,
+                  const OverMirror* mirror) {
   frame_clip_rows(frame.view_proj, over.rows);
   MaterialView view = eye;
   view.models = {};
@@ -193,7 +226,7 @@ void prepare_over(gpu::Device& device, OverDraw& over, const MaterialView& eye,
   view.clip = over.rows;
   view.white_share = float(white_share);
   for (int row = 0; row < 2; ++row) std::copy_n(frame.flat_fog[row], 4, view.flat_fog[row]);
-  std::copy_n(frame.fog, 2, view.area_fog);
+  std::copy_n(frame.fog, 3, view.area_fog);
   std::copy_n(frame.size + 2, 2, view.area_screen);
   if (portal != nullptr) {
     frame_clip_rows(portal->view_proj, over.portal_rows);
@@ -206,6 +239,7 @@ void prepare_over(gpu::Device& device, OverDraw& over, const MaterialView& eye,
     for (int row = 0; row < 2; ++row) std::copy_n(scene->flat_fog[row], 4, view.scene_fog[row]);
     if (!(frame.flat_fog[0][3] > 0)) view.distance.air = view.distance.sky = {};  // r_fog 0
   }
+  if (mirror != nullptr && mirror->view != nullptr) mirror_meshes(over, *mirror, &view);
   over.white_written = false;
   prepare_material_draw(device, over.draw, view);
 }
@@ -244,12 +278,24 @@ void encode_over_portal(gpu::Device& device, OverDraw& over, const gpu::Pipeline
                         render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                         const wgpu::TextureView& colour, const wgpu::TextureView& depth,
                         const render::FrameGroup& frame) {
-  const uint32_t draws = over.draw.portal_calls - over.draw.scene_calls;
+  const uint32_t draws = over.draw.mirrors ? 0 : over.draw.portal_calls - over.draw.scene_calls;
   if (draws == 0) {
     rec.compute(encoder, "material.over.portal").End();
     return;
   }
   encode_view_over(over, pipelines, rec, encoder, colour, depth, frame, "material.over.portal",
+                   draws, [&](wgpu::RenderPassEncoder& pass) {
+                     encode_material_portal_calls(device, over.draw, pipelines, pass);
+                   });
+}
+
+void encode_over_mirror(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,
+                        render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                        const wgpu::TextureView& colour, const wgpu::TextureView& depth,
+                        const render::FrameGroup& frame) {
+  const uint32_t draws = over.draw.portal_calls - over.draw.scene_calls;
+  if (!over.draw.mirrors || draws == 0) return;
+  encode_view_over(over, pipelines, rec, encoder, colour, depth, frame, "material.over.glass",
                    draws, [&](wgpu::RenderPassEncoder& pass) {
                      encode_material_portal_calls(device, over.draw, pipelines, pass);
                    });

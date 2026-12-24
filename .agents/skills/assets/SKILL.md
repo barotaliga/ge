@@ -1,6 +1,6 @@
 ---
 name: assets
-description: "Use for engine/assets in gameengine2 and anything that brings an authored model into a game: the glTF 2.0 loader (cgltf, cmake/Cgltf.cmake), the Model it fills (skinned meshes, the skeleton, materials, baked clips), the engine's frame and the mirror from glTF's, posing and the bone palette, CPU skinning and the reach box, GPU skinning into an instance family (render/skinning.hpp), the `models` lab (bind, filmstrips, onion skins, joint-angle graphs), the `model-views` and `skier-views` labs (turntable, axes with a ruler, topology, close-ups, LODs at their sizes) and reference sheets (photographs, kept temporary, cropped beside the model posed and turned to match), building a model in headless Blender with `ge asset` (the manifest, the builder and ge_asset.py, GE_ASSET_DATA, the stamp, the size budget, the assets_check test), and a model's size in the repository; bodies that die (engine/ragdoll: the marks file, the corpse of jointed solids, how muscles let go, energy that only falls, the hide, joints that tear and what is inside, crowds, the `ragdoll-falls` lab; the older limp body, the `ragdoll` lab)."
+description: "Use for engine/assets in gameengine2 and anything that brings an authored model into a game: the glTF 2.0 loader (cgltf, cmake/Cgltf.cmake), the Model it fills (skinned meshes, the skeleton, materials, baked clips), the engine's frame and the mirror from glTF's, posing and the bone palette, CPU skinning and the reach box, GPU skinning into an instance family (render/skinning.hpp), the `models` lab (bind, filmstrips, onion skins, joint-angle graphs), the `model-views` and `skier-views` labs (turntable, axes with a ruler, topology, close-ups, LODs at their sizes) and reference sheets (photographs, kept temporary, cropped beside the model posed and turned to match), building a model in headless Blender with `ge asset` (the manifest, the builder and ge_asset.py, GE_ASSET_DATA, the stamp, the size budget, the assets_check test), and a model's size in the repository; bodies that die (engine/ragdoll: the marks file, the corpse of jointed solids, how muscles let go, energy that only falls, the hide, joints that tear and what is inside, crowds, the `ragdoll-falls` lab)."
 ---
 
 # Assets
@@ -176,7 +176,7 @@ its own lab: load the `held-weapons` skill. Its texture is kept whole by the loa
 
 ## Bodies that die: `engine/ragdoll`
 
-`docs/ragdoll.md` is the design. THE CORPSE (`corpse.hpp`, row M139) is the one to build on:
+`docs/ragdoll.md` is the design; `corpse.hpp` (row M139) is the body:
 `read_marks` or `draft_human`, `make_hide`, `carve` once a model; `place_parts`, `make_corpse`,
 `tie_skin`, `strike` (or `burst`) at a death; `step_corpse` a step, `carry_skin` a frame.
 
@@ -191,12 +191,10 @@ its own lab: load the `held-weapons` skill. Its texture is kept whole by the loa
   each joint at both ends of its range.
 - **Judge a change over many deaths** (blows x seeds: share at rest, share lying down, time), then
   look at a few; one death proves nothing.
+- **The draft** (`draft_human` over `part_tree`): a change to it is judged by the skeletons of every
+  model at hand before and after; two that share an animation must come out alike.
 - **A creature's marks**: the points are where bones are; who owns a vertex comes from the frames,
   so mend a wrong owner with `piece`, not by moving bones.
-
-The limp body (`body.hpp`, row M94) is what the games fall with until M139b-d: every rule there is a
-distance between points, `friction_per_s` and `sleep_*` decide when it rests, `tone` against
-`slack_s` how long it stands; run `tests/ragdoll_body_test` and the `ragdoll` lab round a change.
 
 ## Images: PNG, JPEG and PCX
 

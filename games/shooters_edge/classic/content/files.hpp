@@ -77,6 +77,9 @@ struct SearchPath {
   // screenshots): "" the game folder (`own_folder`).
   std::string own;
   ge::vfs::SearchPath vfs;  // every source mounted, the last winning
+  // How many of them, from the first, are another game's, under the played game's (classic remix):
+  // its scripts are read apart from the played game's and only add to them (materials.hpp).
+  size_t guest_sources = 0;
   bool loose_first = true;  // the game folder's loose files on disk win (client/load_order.hpp)
   // Joined to a server that checks packs: a file outside the packs is read only when it is of the
   // kinds such a server lets through (`pure_loose_kind`); every other name comes from a pack.
@@ -231,9 +234,11 @@ std::vector<std::string> folders_in(const SearchPath& path, std::string_view dir
 // scripts' definitions of one material is found): the source searched first first, an
 // archive's files in the order its directory holds them, a folder's by name; each name once, the
 // first source's spelling kept, by path as that source spells it. An archive also gives the files
-// one folder further down (`scripts/sky/day.shader`), which a folder on disk does not.
+// one folder further down (`scripts/sky/day.shader`), which a folder on disk does not. The sources
+// from `first` up to `last` alone, in mount order (all of them).
 std::vector<std::string> files_as_listed(const SearchPath& path, std::string_view dir,
-                                         std::string_view ext);
+                                         std::string_view ext, size_t first = 0,
+                                         size_t last = std::string::npos);
 
 // Every archive mounted (packs and zips), by its path, in mount order.
 std::vector<std::string> archive_paths(const SearchPath& path);

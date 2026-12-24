@@ -66,6 +66,7 @@
 #include "shooters_edge/app/classic_models.hpp"
 #include "shooters_edge/classic/enhance/hologram.hpp"
 #include "shooters_edge/classic/vweps.hpp"
+#include "shooters_edge/client/fallen_draw.hpp"
 #include "shooters_edge/client/figure_box.hpp"
 #include "shooters_edge/client/figures_living.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -74,8 +75,6 @@
 #include "shooters_edge/client/model_filters.hpp"
 #include "shooters_edge/client/model_lamps.hpp"
 #include "shooters_edge/client/own_body.hpp"
-#include "shooters_edge/client/ragdoll_rigs.hpp"
-#include "shooters_edge/client/ragdolls.hpp"
 #include "shooters_edge/client/signs.hpp"
 
 namespace shooters_edge::effects {
@@ -161,6 +160,9 @@ struct Placed {
   std::string model_name;
   // Its side as the viewer sees it (teamskin, enemycolor: `models::side_of`); none: not a player.
   models::Side side = models::Side::none;
+  // A fallen body (fallen_figures.hpp): its place in the pool, drawn there about its middle
+  // (`origin`) whatever its angles and frame say; -1: a figure as its game animates it.
+  int fallen = -1;
   // Its warp (world_fx.hpp, warps.hpp): short of whole an alias model is drawn dissolving to ash
   // or out of it (render/morph.hpp's MorphWarp).
   ge::render::MorphWarp warp;
@@ -196,14 +198,7 @@ enum class EffectModel : uint8_t {
   place_q2,
   figure_q2,
   q2_fx,
-  bubble = q2_fx + 9,
-  // A dead body's pieces where the server's list lacks them (v_ragdoll_gibs: world_fx_corpses.cpp):
-  // Quake's three, and Quake II's meat and bone to borrow.
-  gib1,
-  gib2,
-  gib3,
-  q2_meat,
-  q2_bone
+  bubble = q2_fx + 9
 };
 inline constexpr const char* kEffectModels[] = {"progs/s_explod.spr",
                                                 "progs/bolt.mdl",
@@ -221,13 +216,8 @@ inline constexpr const char* kEffectModels[] = {"progs/s_explod.spr",
                                                 "sprites/s_bfg2.sp2",
                                                 "models/proj/lightning/tris.md2",
                                                 "models/proj/beam/tris.md2",
-                                                "progs/s_bubble.spr",
-                                                "progs/gib1.mdl",
-                                                "progs/gib2.mdl",
-                                                "progs/gib3.mdl",
-                                                "models/objects/gibs/sm_meat/tris.md2",
-                                                "models/objects/gibs/bone/tris.md2"};
-static_assert(std::size(kEffectModels) == size_t(EffectModel::q2_bone) + 1);
+                                                "progs/s_bubble.spr"};
+static_assert(std::size(kEffectModels) == size_t(EffectModel::bubble) + 1);
 inline int effect_model(int listed, EffectModel m) { return listed + static_cast<int>(m); }
 inline int effect_model(const Listen& l, EffectModel m) {
   return effect_model(l.server ? static_cast<int>(l.server->models.size()) : 0, m);
@@ -241,6 +231,8 @@ inline constexpr int kGlow = 8, kGlowBlue = 64, kGlowRed = 128;
 // A carried model's entity number: its holder's plus this, so its last pose is its own.
 inline constexpr int kCarriedEntity = 1 << 20;
 inline constexpr int kPlateEntity = 1 << 21;  // a power screen's plate: its bearer + this
+// A fallen body nobody is any more (its player lives again): this plus its place.
+inline constexpr int kFallenEntity = 1 << 22;
 
 // v_body (own_body.hpp): the player's own figure as drawn from his eyes: `self` stood upright,
 // turned to the cut's yaw, cut above its height, its shadow left to `self`.
@@ -278,8 +270,8 @@ struct ModelMemo {
   std::unordered_map<std::string, ge::render::MorphModel>
       morphs;                               // name#skin, as made from the file
   std::unordered_set<std::string> missing;  // names the files do not hold (or that did not read)
-  // A figure's ragdoll rig derived from its frames, by its file (ragdoll_rigs.hpp).
-  std::unordered_map<std::string, RigLater> rigs;
+  // What a figure is made of for the body it leaves, by its file (fallen_makeup.hpp).
+  std::unordered_map<std::string, MakeupLater> makeups;
 };
 
 struct ModelLoad {
@@ -329,6 +321,10 @@ struct ModelKind {
   uint32_t first = 0;  // its first morph model (a skin each) or sprite frame
   static constexpr uint32_t kNone = ~0u;
   uint32_t bare = kNone;  // a flame's first morph model without its painted flame
+  // A gunman whose file paints his gun's flash (ge::classic::painted_flash): the frame that shows
+  // it, and the spare frame that is the same without it, shown instead where the engine's muzzle
+  // fire burns there (InPlace::guns).
+  uint32_t flash_frame = kNone, quiet_frame = kNone;
   // A Quake player's first morph model without what he holds (his gun, his axe: pieces of their
   // own, ge::classic::largest_piece), drawn as your own body in your eyes (v_body); kNone: none.
   uint32_t unarmed = kNone;
@@ -389,17 +385,12 @@ struct ModelKind {
   double worn_texels_m = 0;
   std::string path;  // its file in the game's files ("progs/soldier.mdl"), as the list names it
   std::vector<std::string> frame_names;  // the players' own figure's frames' names (`player`)
-  // A figure that falls limp at death (v_ragdoll, ragdolls.hpp): its shape (null: it keeps its
-  // death animation), each frame's step in a run of death frames and that run's length, and the
-  // first of the kRagdollFrames spare frames each of its morph models carries after its own.
-  const ge::ragdoll::Shape* ragdoll = nullptr;
-  // Its bones derived from its own frames (ragdoll_rigs.hpp; null or not `derived`: `ragdoll`).
-  RigLater rig;
-  // A figure of our own (own_rig.hpp, `rig` its skeleton): the piece each vertex is in, 0 the body,
-  // another number each thing it holds or carries; empty: all body.
-  std::vector<uint8_t> pieces;
-  std::vector<uint8_t> death_step, death_length;
-  uint32_t spare = kNone;
+  // A figure that leaves a body when it dies (v_ragdoll, fallen_figures.hpp): what it is made of,
+  // once that is worked out (not valid: it keeps its game's death), what tells figures of one kind
+  // from others (its marks), and each frame's step in a run of death frames (0: none).
+  MakeupLater makeup;
+  const void* kin = nullptr;
+  std::vector<uint8_t> death_step;
 };
 
 // THE PLAYERS' SKINS: the figure every player is drawn as, and the most pictures under `skins/`
@@ -431,9 +422,39 @@ struct Worn {
 };
 using models::SkinChoice;
 
+// THE FALLEN AS PLACED (fallen_figures.hpp): the bodies, what each is drawn as, and every living
+// figure's last poses, which its body starts from.
+struct FallenLook {
+  Placed placed;      // as its entity was last drawn
+  uint32_t rest = 0;  // the morph model it fell in: its rest frame, coordinates and skin
+  ge::render::MorphBlood blood;
+  ge::render::MorphBurn burn;
+};
+struct LivingFigure {
+  struct Stamp {
+    ge::render::MorphPose pose;
+    uint32_t model = ge::render::kNoMaterial;  // the morph model; that: none yet
+    double t = 0;
+  };
+  Placed placed;
+  const void* kin = nullptr;
+  Stamp now, before, long_before;  // the last drawn, and two at least kStampS apart
+};
+struct FallenFigures {
+  FallenBodies bodies;
+  FallenPool pool;
+  std::vector<FallenLook> looks;  // a place each
+  std::unordered_map<int, LivingFigure> living;
+  std::vector<Placed> placed;               // the frame's list, the dead in it the bodies they are
+  std::vector<FallenMover> movers;          // the brush models standing this frame
+  std::vector<ge::core::Vec3> now, before;  // scratch
+};
+
 struct WorldModels {
   std::vector<ModelKind> kinds;  // by modelindex
-  std::vector<Lamp> lamps;       // this frame's lamps a model is shaded by (model_lamps.hpp)
+  // The dead a game's own things draw (WorldThings::fallen), as of the last frame; null: `fallen`.
+  const FallenBodies* things_fallen = nullptr;
+  std::vector<Lamp> lamps;  // this frame's lamps a model is shaded by (model_lamps.hpp)
   // A vertex-animated model's pitch tips its nose up (Quake's entities), so it is drawn reversed;
   // false for a game whose every entity pitches nose-down (Quake II: GameAdapter::pitch_down).
   bool alias_pitch_up = true;
@@ -469,15 +490,12 @@ struct WorldModels {
     models::FloorUnder floor;
   };
   std::unordered_map<int, Lit> lit;                          // by entity
+  bool quiet_guns = false;                                   // InPlace::guns, as last drawn
   std::unordered_map<int, ge::render::MorphPose> last_pose;  // by entity
   // Each morph model's frames and triangles kept on the CPU (no skin): where a warp's ash lands.
   std::vector<ge::render::MorphModel> shapes;
-  // Each morph model's first vertex in the morph buffer (its frames one after another), and the
-  // bodies falling limp (v_ragdoll), written into their models' spare frames.
-  std::vector<uint64_t> morph_base;
-  Ragdolls ragdolls;
-  FigureMemo figure_memo;         // the figures by a liquid as they stood (figure_boxes)
-  std::vector<LimpMover> movers;  // scratch: the brush models standing this frame, for the bodies
+  FallenFigures fallen;    // the dead as bodies (v_ragdoll)
+  FigureMemo figure_memo;  // the figures by a liquid as they stood (figure_boxes)
   std::unordered_map<uint32_t, float> radius;  // by morph model: its frame 0's radius, m (shadows)
   std::vector<ge::render::MorphDraw> morph_draws;
   std::vector<ge::render::SpriteDraw> sprite_draws;
@@ -536,7 +554,7 @@ struct ModelsRead {
   uint32_t map_flare = ModelKind::kNone;  // the flare's, for the map's own flares (r_flares)
   uint32_t signs = ModelKind::kNone;      // the signs' over players' heads, the first (signs.hpp)
   std::vector<ge::brush::LampFlare> lamp_flares;
-  uint32_t gore_caps = ModelKind::kNone;  // r_gore's cap model among the morphs (ragdoll_gore.hpp)
+  FallenPool fallen;  // the fallen bodies' models among the morphs (fallen_draw.hpp)
   ge::render::TintRamps ramps;
   models::LightProbe probe;
   std::unordered_map<std::string, uint32_t> player_skins;  // skin key -> its `skin_files` row
@@ -596,6 +614,8 @@ struct InPlace {
   // explosions: the engine's blast is drawn where the game shows the pack's explosion sprite (an
   // entity the game's own logic turns into one as its shot bursts), so the sprite is left out.
   bool flames = false, flares = false, bubbles = false, explosions = false;
+  bool guns =
+      false;  // the monsters' muzzle fire is the engine's: their painted flashes stay folded
   double bubbles_share = 1;
   // r_powershells and r_itempulse (power_shells.hpp's power_look): a power's coloured shell over
   // its carrier and an item's pulsing light, in either game.
@@ -643,8 +663,7 @@ struct InPlace {
 // shade together) lit as `own` (world_models.cpp).
 void lift_to_own_light(ge::render::MorphDraw& g, const float own[3]);
 
-// `ragdolls` (v_ragdoll; null: off, every body dropped): a figure of the table that starts to die
-// falls limp in its world (ragdolls.hpp), and what it carries is not drawn while it lies.
+// The fallen bodies among `placed` (fall_models) are drawn from the pool.
 // `dynamic` is the frame's dynamic lights (a muzzle's flash, a rocket's glow, an explosion, a
 // power's glow: what bsp_draw adds to the walls' lightmaps), at `dynamic_strength`: each adds to
 // every model in its reach as it adds to the floor under it (effects.hpp's `dynamic_light_at`),
@@ -656,7 +675,7 @@ void prepare_models(ge::gpu::Device& device, WorldModels& m, const ge::brush::Ma
                     std::span<const ge::brush::app::DynamicLight> dynamic = {},
                     double dynamic_strength = 1, const Burning* burning = nullptr,
                     std::span<const std::pair<int, ge::render::MorphBlood>> bloodied = {},
-                    const RagdollWorld* ragdolls = nullptr, const effects::LightWay* way = nullptr);
+                    const effects::LightWay* way = nullptr);
 // The models' pipelines in the living light, once the world's own are made (kLooksLiving).
 void add_living_models(ge::gpu::Device& device, ge::gpu::PipelineSet& pipelines, WorldModels& m,
                        const ge::brush::app::BspDraw& bsp, const wgpu::BindGroupLayout& frame);
@@ -675,7 +694,10 @@ inline constexpr float kShadowAlone = -1e9f;
 
 // The triangles of `p`'s model as `prepare_models` draws it at `time_s` (its frame and skin
 // group): nine floats a triangle, its model's own frame (m). False for a sprite, a brush or none.
-bool body_triangles(const WorldModels& m, const Placed& p, double time_s, std::vector<float>& out);
+// A fallen body's (fallen_figures.hpp) are its model's own too, in their order, one torn through
+// shrunk to a point; `as_torn`: the triangles it is drawn in, cut and all.
+bool body_triangles(const WorldModels& m, const Placed& p, double time_s, std::vector<float>& out,
+                    bool as_torn = false);
 // The point `a`, `b` (barycentric from its first corner) of triangle `tri` of `p`'s model as it
 // stands in its REST frame (frame 0), times its scale (m): where render/morph.hpp's MorphWound
 // sits.
@@ -718,9 +740,9 @@ void shadow_casters(const WorldModels& m, std::span<const Placed> placed, const 
 
 // THE FIGURES IN THE LIQUIDS (world_extras.hpp's swim_extras and acid_extras): the box
 // (figure_box.hpp, world m) of each alias model of `placed` and of `self` (the first-person player,
-// never drawn) as prepare_models poses it at `time_s` (a limp body where it lies), with its entity
-// number, for those whose origin `near` keeps (`near(ctx, origin)`, world m: by a liquid), and of
-// the pieces torn from a body (r_gore); into `out` (cleared). One that stands as it stood a frame
+// never drawn) as prepare_models poses it at `time_s` (a fallen body where it lies), with its
+// entity number, for those whose origin `near` keeps (`near(ctx, origin)`, world m: by a liquid),
+// and of each piece of a body torn apart; into `out` (cleared). One that stands as it stood a frame
 // ago keeps its box (`m.figure_memo`).
 void figure_boxes(WorldModels& m, std::span<const Placed> placed, const Placed* self, double time_s,
                   bool (*near)(const void* ctx, const double at[3]), const void* ctx,
@@ -736,6 +758,12 @@ void own_figure(const Placed* self, int own, const ge::render::FrameView& view, 
 void encode_models(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
                    ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                    const ge::render::FrameTargets& targets, const wgpu::BindGroup& frame);
+// "glass.figures": the models and their blended sprites alone over a cleared picture (`targets`),
+// as a pane of glass mirrors them (world_draw_glass.cpp).
+void draw_mirrored_models(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
+                          ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                          const ge::render::FrameTargets& targets,
+                          const ge::render::FrameGroup& frame);
 void encode_model_sprites(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
                           ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                           const ge::render::FrameTargets& targets, const wgpu::BindGroup& frame);

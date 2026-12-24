@@ -114,6 +114,12 @@ struct GameModes {
 
 struct DrawnSwitches;  // drawn_sounds.hpp
 
+}  // namespace shooters_edge::client
+namespace ge::classic {
+struct LoopLaw;  // classic/loop_law.hpp
+}
+namespace shooters_edge::client {
+
 struct GameAdapter {
   const profiles::GameProfile* game = nullptr;  // the rows the calls read
   // How the game's entities pitch: true, positive tips the nose down for every model (Quake II's
@@ -205,6 +211,12 @@ struct GameAdapter {
   // What it asks of the drawn effects' hums and its loops' loudness (drawn_sounds.hpp); null:
   // neither.
   const DrawnSwitches* drawn = nullptr;
+  // How far the loops its entities carry are heard, copies of one recording one voice
+  // (classic/loop_law.hpp); null: as a static sound of Quake's.
+  const ge::classic::LoopLaw* loops = nullptr;
+  // The same for its sounds that play once (a shot, a step, a door) of attenuation 1, another's
+  // that much steeper; null: as the sound message says, gone at 1000 units.
+  const ge::classic::LoopLaw* once = nullptr;
 };
 
 // The home game's adapter: the first client row (client_module.hpp, in SE_GAMES's order) with

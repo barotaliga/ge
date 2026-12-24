@@ -113,25 +113,29 @@ std::unique_ptr<RtcwBotMapBuild> bot_map_for(const RtcwRoster& roster) {
     const auto bytes = gc::content::find_file(*roster.files, path, store);
     if (!bytes.empty()) held[path] = std::string(bytes.begin(), bytes.end());
   }
+  const std::string file = "maps/" + roster.map + ".bsp";
+  std::vector<uint8_t> theirs;
+  const bool foreign = !held.contains(file) && roster.other && roster.other(roster.map, theirs);
+  if (foreign) held[file] = std::string(theirs.begin(), theirs.end());
   auto build = std::make_unique<RtcwBotMapBuild>();
-  std::packaged_task<RtcwBotMapMade()> make(
-      [held = std::move(held), keep = roster.keep, map = roster.map, watch = build->watch] {
-        RtcwBotMapMade out;
-        const auto read = [&held](const std::string& path, std::string& bytes) {
-          const auto it = held.find(path);
-          if (it == held.end()) return false;
-          bytes = it->second;
-          return true;
-        };
-        out.aas = std::make_unique<g3::Aas>();
-        std::string why;
-        if (sv::rtcw_bot_map_for(map, read, keep, *out.aas, out.said, why, watch.get()) ==
-            g3::BotMapFrom::none) {
-          out.aas.reset();
-          out.said.push_back("The bots stay where they are on " + map + ": " + why + ".");
-        }
-        return out;
-      });
+  std::packaged_task<RtcwBotMapMade()> make([held = std::move(held), keep = roster.keep,
+                                             map = roster.map, watch = build->watch, foreign] {
+    RtcwBotMapMade out;
+    const auto read = [&held](const std::string& path, std::string& bytes) {
+      const auto it = held.find(path);
+      if (it == held.end()) return false;
+      bytes = it->second;
+      return true;
+    };
+    out.aas = std::make_unique<g3::Aas>();
+    std::string why;
+    if (sv::rtcw_bot_map_for(map, read, keep, *out.aas, out.said, why, watch.get(), foreign) ==
+        g3::BotMapFrom::none) {
+      out.aas.reset();
+      out.said.push_back("The bots stay where they are on " + map + ": " + why + ".");
+    }
+    return out;
+  });
   build->made = make.get_future();
   // Nobody waits for the thread: once its map is given up it ends within a moment, by itself.
   if (roster.waits)

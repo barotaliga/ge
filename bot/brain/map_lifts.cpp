@@ -2,15 +2,23 @@
 // `cut_lift_falls`): the field that calls the plat runs up its whole shaft, so it rises to meet
 // whoever drops in. A way planned down one sent a bot onto its top again and again (e4m8's stair
 // of four plats), or had him wait on it for it to go, which it does not with him in its field.
+// And the trains that are no ride: a conveyor belt's cars (`belt_car`); and the falls through a
+// pillar that sinks when called, told to wait for it (`tag_sunk_falls`).
 //
-// ge:summary The map nav's falls down a touch-called plat's shaft, cut
-// ge:keywords map_lifts cut_lift_falls plat shaft fall by_touch lift e4m8
+// ge:summary The map nav's falls down a touch-called plat's shaft, cut; a conveyor belt's cars told
+// ge:keywords map_lifts cut_lift_falls plat shaft fall by_touch lift e4m8 belt_car conveyor-belt
+// ge:keywords tag_sunk_falls sinking-pillar jail4
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_map_nav_test.cpp
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
 #include <utility>
 #include <vector>
 
 #include "bot/brain/map_nav.hpp"
+#include "bot/brain/map_nav_parts.hpp"
+#include "bot/brain/pilot_movers.hpp"
 
 namespace ge::shooterbots {
 
@@ -54,6 +62,49 @@ int64_t cut_lift_falls(NavGraph& g, std::span<const NavMover> movers) {
   }
   g.links = std::move(links);
   return cut;
+}
+
+int64_t tag_sunk_falls(NavGraph& g, std::span<const NavMover> movers) {
+  int64_t told = 0;
+  for (const NavMover& m : movers) {
+    if (!m.sinks) continue;
+    for (const NavNode& n : g.nodes)
+      for (int32_t k = 0; k < n.links; k++) {
+        NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
+        const NavNode& to = g.nodes[static_cast<size_t>(l.to)];
+        if (l.mover >= 0 || n.mover == m.ent || to.mover == m.ent ||
+            (l.kind != NavKind::walk && l.kind != NavKind::drop && l.kind != NavKind::jump) ||
+            !pilot_parts::stands_in_fall(n.origin, to.origin, m.absmin + m.travel,
+                                         m.absmax + m.travel))
+          continue;
+        l.mover = m.ent;
+        told++;
+      }
+  }
+  return told;
+}
+
+bool map_nav_parts::belt_car(const std::vector<EntityBlock>& blocks, const EntityBlock& train) {
+  constexpr int kCorners = 32, kTeleport = 1;
+  const char* tg = block_value(train, "target");
+  bool jumps = false;
+  float z = 0;
+  for (int k = 0; tg != nullptr && k < kCorners; k++) {
+    const EntityBlock* at = nullptr;
+    for (const EntityBlock& c : blocks) {
+      const char* tn = block_value(c, "targetname");
+      if (tn != nullptr && std::strcmp(tn, tg) == 0) at = &c;
+    }
+    if (at == nullptr || block_value(*at, "origin") == nullptr) return false;
+    const float here = origin_of(block_value(*at, "origin")).z;
+    if (k > 0 && std::fabs(here - z) > 1) return false;
+    z = here;
+    const char* flags = block_value(*at, "spawnflags");
+    jumps = jumps || (flags != nullptr && (std::atoi(flags) & kTeleport) != 0);
+    tg = block_value(*at, "target");
+    if (tg != nullptr && std::strcmp(tg, block_value(train, "target")) == 0) break;
+  }
+  return jumps;
 }
 
 }  // namespace ge::shooterbots

@@ -78,6 +78,7 @@ struct RtcwServe
   server::RtcwGameRules rules;
   server::RtcwCollide collide;
   std::vector<std::string> settings_told;  // what the players know the settings to be
+  std::string physics_told;                // and whose movement they were last told of
   // Multiplayer: the server's own players (null: none has been let in yet).
   std::unique_ptr<server::RtcwMatchBots> bots;
   // Multiplayer, set by the host while another map follows: a match whose end has been shown

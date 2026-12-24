@@ -61,6 +61,18 @@ TEST(the_last_classic_enhance_switches_reach_the_modern_looks_options) {
   CHECK(lk::world_options(lk::Look::classic, {}, p).ao == 0);
 }
 
+// A level's program changes the fog as the player walks: the `fog` line it stuffs him is run, one
+// that reads as no fog changes nothing.
+TEST(a_server_may_change_the_fog) {
+  con::Console c;
+  lk::Picture p;
+  add_both(c, p);
+  c.execute("\nfog 0.03 0.8 0.5 0.25\n", con::Source::server);
+  CHECK(p.fog_serial == 1 && p.fog == "0.03 0.8 0.5 0.25 1 0");
+  c.execute("fog thick", con::Source::server);
+  CHECK(p.fog_serial == 1);
+}
+
 // The modern look keeps the classic's light at every quality level: the map's lightmaps,
 // multiplied with the painted colours as the classic games multiplied them, a fully lit face
 // showing its painted colour. r_shadows_live only adds the figures' shadows to it, so a level
@@ -95,4 +107,17 @@ TEST(the_shadowing_lights_follow_their_cvars_at_medium_and_high) {
   // Low: the walls' cubes alone, no figure's shadow and no moving light's.
   c.execute("r_shadows_live_quality low");
   CHECK(modern().caster_lights == 0 && modern().moving_casters == 0);
+}
+
+// A fog belongs to the level it was given on: on the next one the command says the map's own again.
+TEST(the_fog_command_answers_for_the_level_drawn) {
+  lk::Picture p;
+  con::Console c;
+  add_both(c, p);
+  c.execute("fog 0.03 0.8 0.5 0.25; fog");
+  CHECK_MSG(c.output().back() == "The fog was last set to 0.03 0.8 0.5 0.25 1 0.",
+            c.output().back());
+  p.fog_level = p.fog_serial;  // the next level's world shown (client/map_load.cpp)
+  c.execute("fog");
+  CHECK_MSG(c.output().back() == "The fog is the map's own.", c.output().back());
 }

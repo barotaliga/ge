@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdint>
 #include <string>
+#include <utility>
 
 #include "bot/q1/runs/q1_coop_run.hpp"
 #include "check.hpp"
@@ -97,7 +98,7 @@ TEST(the_campaign_builds_as_a_native_program) {
 TEST(the_campaign_in_cpp_plays_the_qc_coop_hall) {
   sb::CoopOptions o;
   o.seconds = 45;
-  same_run(o, {3240, 3, 3, 13042, 13347, 0, false, 15790990922859977435ull});
+  same_run(o, {3240, 3, 3, 13125, 13431, 0, false, 11603401495340790807ull});
 }
 
 TEST(the_campaign_in_cpp_plays_the_qc_coop_hall_with_two_companions_on_hard) {
@@ -106,7 +107,7 @@ TEST(the_campaign_in_cpp_plays_the_qc_coop_hall_with_two_companions_on_hard) {
   o.skill = 3;
   o.seed = 7;
   o.seconds = 45;
-  same_run(o, {3240, 3, 3, 13111, 13417, 0, false, 17425137719777384850ull});
+  same_run(o, {3240, 3, 3, 13111, 13417, 0, false, 10449484051592000151ull});
 }
 
 TEST(the_campaign_in_cpp_plays_the_qc_coop_hall_to_its_exit) {
@@ -114,7 +115,7 @@ TEST(the_campaign_in_cpp_plays_the_qc_coop_hall_to_its_exit) {
   o.exit = true;
   o.seed = 3;
   o.seconds = 45;
-  same_run(o, {3240, 3, 3, 13139, 13444, 0, false, 8948365914047282482ull});
+  same_run(o, {3240, 3, 3, 13097, 13403, 0, false, 15195343468001306787ull});
 }
 
 // Classic remix's `cr_monsters q2`: Quake II's monsters spawn in the classic campaign with the
@@ -157,6 +158,19 @@ namespace {
 }
 
 }  // namespace
+
+// Ziggurat Vertigo was played at the pull of every other map: its jumps fell short.
+TEST(ziggurat_vertigo_hangs_at_an_eighth_of_the_pull) {
+  for (const auto& [map, pull] : {std::pair{"e1m8", 100.f}, std::pair{"e1m1", 800.f}}) {
+    sv::Campaign c;
+    sv::CampaignOptions o;
+    o.load = &q2_hall;
+    o.settings = {"deathmatch 0"};
+    std::string error;
+    CHECK_MSG(sv::campaign_new_game(c, native(), o, map, error), error);
+    CHECK(sv::qc_of(c.server)->sv.set.move.gravity == pull);
+  }
+}
 
 #if SE_BUILT_Q2  // Quake II's parts remixed in
 TEST(q2_monsters_run_in_the_classic_campaign) {

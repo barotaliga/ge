@@ -139,6 +139,8 @@ bool named(const FxHit& h, FxState& s, double t, FxFrame& out) {
   return false;
 }
 
+constexpr double kBiteBlood = 0.25;  // a server frame's drink against a round's hit
+
 // The monsters' cables (a parasite's tongue, a medic's line), their shots leaving, and the rail.
 bool trail(const FxHit& h, FxState& s, double t, FxFrame& out) {
   const Effect& e = h.e;
@@ -146,9 +148,17 @@ bool trail(const FxHit& h, FxState& s, double t, FxFrame& out) {
   const double from[3] = {a.x, a.y, a.z}, to[3] = {b.x, b.y, b.z};
   if (const fx::Cable c = fx::cable_of(e.name); c != fx::Cable::none) {
     if (s.on.monsters) {
-      fx::monster_cable(c, from, to, s.seed++, t, &out.births);
-      fx::Light light;
-      if (fx::cable_light(c, to, t, &light)) out.lights.push_back(light);
+      hold_tether(s, e.entity, c == fx::Cable::drain ? "tether.tongue" : "tether.cable", from, to,
+                  t);
+      if (c == fx::Cable::drain && s.on.blood && s.on.blood_amount > 0) {  // what it drinks
+        fx::BloodHit bite;
+        double back[3] = {from[0] - to[0], from[1] - to[1], from[2] - to[2]};
+        const double len = std::max(ge::core::hypot3(back[0], back[1], back[2]), 1e-6);
+        for (int k = 0; k < 3; ++k) bite.at[k] = to[k], bite.dir[k] = back[k] / len;
+        bite.amount = kBiteBlood * s.on.blood_amount;
+        bite.floor_y = h.l.map ? map_floor_under(*h.l.map, e.end, e.end) : -1e9;
+        fx::blood_spray(bite, s.seed++, &out.births);
+      }
     } else {
       fx::classic_cable(c, from, to, s.seed++, &out.births);
     }
@@ -171,15 +181,16 @@ bool trail(const FxHit& h, FxState& s, double t, FxFrame& out) {
     return true;
   }
   if (e.name != "te_railtrail") return false;
-  SlugLine slug;  // its round's blow is a beam's (ragdolls.hpp's mark_slug_blows)
+  SlugLine slug;  // its round's blow is a beam's (fallen_blows.hpp's mark_slug_blows)
   for (int k = 0; k < 3; ++k) slug.from[k] = from[k], slug.to[k] = to[k];
   slug.t = t;
   s.slugs.push_back(slug);
   // The rail: one thread of light and vapour with a bright line wound round it (r_beams).
   static const ge::render::StrandLook* const kRail = ge::render::strand_look("strand.rail");
   if (s.on.beams) {
-    trail_line(h.l, *kRail, drawn_root(s, e.at), e.end, s.seed++, out);
-    rail_light(s, drawn_root(s, e.at), e.end, t);
+    const sh::Vec3f root = fired_root(s, e.at, t);
+    trail_line(h.l, *kRail, root, e.end, s.seed++, out);
+    rail_light(s, root, e.end, t);
   } else {
     fx::rail_spiral(from, to, s.seed++, &out.births);  // the classic coil of specks
   }

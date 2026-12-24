@@ -85,8 +85,8 @@ int colour_of(const std::string& v) {
 // Extension families' tags, the four letters read little-endian.
 constexpr uint32_t kFamilyFte = 0x58455446, kFamilyFte2 = 0x32455446, kFamilyMvd = 0x3144564D;
 // Their bits that change how a message reads.
-constexpr uint32_t kFteScale = 0x2, kFteTrans = 0x8, kFteFloatCoords = 0x8000,
-                   kFteChunkedDownloads = 0x20000000;
+constexpr uint32_t kFteScale = 0x2, kFteTrans = 0x8, kFteModelDbl = 0x1000,
+                   kFteFloatCoords = 0x8000, kFteChunkedDownloads = 0x20000000;
 constexpr size_t kChunkBytes = 1024;  // a chunked download's chunk
 constexpr uint32_t kMvdFloatCoords = 0x1, kMvdHighLagTeleport = 0x2, kMvdWeaponPred = 0x80;
 
@@ -155,10 +155,11 @@ int delta_flags(DemoMsg& m, int word, const Wire& w, int& number) {
 
 // An entity delta's fields onto `e`.
 void delta_fields(DemoMsg& m, int bits, const Wire& w, DemoEntity& e) {
+  // The model: a byte, 256 on under the wide bit beside it; the wide bit alone is a whole short.
   if ((bits & kModel) != 0)
-    e.model = (bits & kModelDbl) != 0 ? m.u16() : m.u8();
+    e.model = m.u8() + ((bits & kModelDbl) != 0 ? 256 : 0);
   else if ((bits & kModelDbl) != 0)
-    e.model = m.u8() + 256;
+    e.model = m.u16();
   if ((bits & kFrame) != 0) e.frame = m.u8();
   if ((bits & kColormap) != 0) m.u8();
   if ((bits & kSkin) != 0) e.skin = m.u8();
@@ -173,6 +174,13 @@ void delta_fields(DemoMsg& m, int bits, const Wire& w, DemoEntity& e) {
   if ((bits & kTrans) != 0) e.alpha = byte_alpha(m.u8());
   if ((bits & kColourMod) != 0)
     for (float& c : e.colormod) c = byte_colormod(m.u8());
+}
+
+// A player's model just read whose bit 256 is on his skin's high bit (under model-double).
+void wide_player_model(const Demo& d, DemoEntity& p) {
+  if ((d.ext_fte & kFteModelDbl) == 0 || (p.skin & 128) == 0) return;
+  p.model += 256;
+  p.skin &= 127;
 }
 
 DemoEntity read_spawn(DemoMsg& m, const Wire& w) {
@@ -301,6 +309,7 @@ void player_info(Demo& d, DemoMsg& m) {
   // A model left out is the server's player model (`progs/player.mdl`), not none.
   p.model = (flags & 0x20) != 0 ? m.u8() : d.player_model;
   if ((flags & 0x40) != 0) p.skin = m.u8();
+  if ((flags & 0x20) != 0) wide_player_model(d, p);
   if ((flags & 0x80) != 0) p.effects = m.u8();
   ge::classic::WeaponState weapon;
   if ((flags & 0x100) != 0) {
@@ -368,6 +377,7 @@ void multiview_player(Demo& d, DemoMsg& m) {
     if ((bits & (kMvAngles << i)) != 0) *a[i] = angle16(m);
   if ((bits & kMvModel) != 0) p.model = m.u8();
   if ((bits & kMvSkin) != 0) p.skin = m.u8();
+  if ((bits & kMvModel) != 0) wide_player_model(d, p);
   if ((bits & kMvEffects) != 0) p.effects = m.u8();
   if ((bits & kMvWeaponFrame) != 0) p.weapon_frame = m.u8();
   p.dead = (bits & kMvDead) != 0;

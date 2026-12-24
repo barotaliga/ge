@@ -152,11 +152,11 @@ TEST(the_packs_kinds_play_only_under_it) {
 }
 
 TEST(the_three_guards_numbers_and_guns) {
-  auto h = open_hall({monster("monster_soldier_ripper", "-200 0 24", "180")});
+  auto h = open_hall({monster("monster_soldier_ripper", "200 0 24", "180")});
   run(*h, 2);
   CHECK(h->e().health == 50 && h->e().max_health == 50);
   CHECK(fires(*h, sv::SqShot::ripper, 10));  // ion ripper discs
-  auto g = open_hall({monster("monster_soldier_hypergun", "-200 0 24", "180")});
+  auto g = open_hall({monster("monster_soldier_hypergun", "200 0 24", "180")});
   run(*g, 2);
   CHECK(g->e().health == 60);
   CHECK(fires(*g, sv::SqShot::blue_bolt, 10));  // blue bolts

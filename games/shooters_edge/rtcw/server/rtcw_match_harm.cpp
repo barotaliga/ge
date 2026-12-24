@@ -16,6 +16,8 @@
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_items.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_flags.hpp"
@@ -153,7 +155,8 @@ void rtcw_match_die(RtcwGameRules& r, const RtcwBlow& blow) {
   if (ps.persistant[kRtcwMpKeptMountedGun] != 0) r.match.players[size_t(blow.target)].held = 0;
   rtcw_match_let_go(r, blow.target);
   std::fill(std::begin(ps.powerups), std::end(ps.powerups), 0);
-  ps.maxs[2] = e.r.maxs.z = kLyingTop;
+  const sh::BodyBoxes* body = sh::body_boxes(r.set.body);
+  ps.maxs[2] = e.r.maxs.z = body != nullptr ? body->dead_top : kLyingTop;
   e.r.contents = gc::kRtcwCorpse;
   // It lies level, facing whoever did it.
   ps.view_angles[2] = 0;
@@ -198,6 +201,12 @@ int32_t rtcw_match_harm(RtcwGameRules& r, const RtcwBlow& blow) {
     if ((ps.entity_flags & kRtcwFlagHatOff) == 0)
       gc::rtcw_add_event(ps, kRtcwSpEventHatOff, way_byte(blow.way));
     ps.entity_flags |= kRtcwFlagHatOff;
+  }
+  if (const gc::RtcwWorn* worn = gc::rtcw_worn(r.set.wear, r.set.release);
+      worn != nullptr && !dead && blow.cause != gc::kRtcwMpDeathWater) {
+    const int32_t kept = gc::rtcw_worn_armour_keeps(*worn, ps, take);
+    ps.stats[gc::kRtcwStatArmor] -= kept;
+    take -= kept;
   }
   RtcwWounds& w = r.wounds[size_t(blow.target)];
   w.taken += take;

@@ -95,11 +95,13 @@ bool map_info(const SearchPath& files, const classic::content::Profile& content,
 // `light_played`: for a renderer that plays a 46 map's light-adding stages over its frame
 // (brush/material_face.hpp's `material_pictures`). `reads`: how a 46 map's scripts are read, its
 // own game's rules (materials.hpp's `material_rules_of_map`): read by another game's, a name that
-// only the map's game finds comes back with no picture.
+// only the map's game finds comes back with no picture. `guests`: another game's scripts under the
+// played game's read by these (materials.hpp's `open_materials`); null: by `reads` too.
 std::vector<brush::MapPicture> map_textures(const SearchPath& files, std::string_view map,
                                             std::span<const uint8_t> map_file,
                                             std::vector<uint8_t>& store, bool light_played = false,
-                                            const brush::MaterialOptions& reads = {});
+                                            const brush::MaterialOptions& reads = {},
+                                            const brush::MaterialOptions* guests = nullptr);
 // The model `name` ("progs/armor.mdl"): false with `error` empty when the files do not hold it,
 // else with why it did not read.
 bool open_model(const SearchPath& files, const std::string& name, OpenedModel& out,

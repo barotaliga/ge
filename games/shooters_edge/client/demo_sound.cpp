@@ -10,13 +10,16 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <limits>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "core/math.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/shells.hpp"
 #include "shooters_edge/classic/own_sounds.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/profiles/remix_sounds.hpp"
 #if SE_BUILT_Q1
 #include "shooters_edge/q1/defs/q1_static_merge.hpp"
@@ -82,11 +85,22 @@ const au::Pcm* DemoSounds::load(const std::string& named) {
       return it->second.get();
     }
   // Heard as another game's (`cr_sounds`): loaded, and kept, by that game's name.
-  const std::string_view heard = profiles::heard_as(named, heard_);
+  const ClientModule* own_pairs = pairs();
+  const std::string_view heard =
+      own_pairs != nullptr ? own_pairs->heard_as(named, heard_) : profiles::heard_as(named, heard_);
   if (heard.empty()) return nullptr;  // that game makes no such sound
-  const std::string name(heard);
+  return read_named(std::string(heard), own_pairs != nullptr && heard != named);
+}
+
+const ClientModule* DemoSounds::pairs() const {
+  if (module_ == nullptr || module_->heard_as == nullptr) return nullptr;
+  return heard_.empty() || heard_ == module_->id ? nullptr : module_;
+}
+
+const au::Pcm* DemoSounds::read_named(const std::string& name, bool paired) {
   const bool enhanced = enhanced_ != nullptr && *enhanced_;
-  const std::string key = enhanced ? "+" + name : name;  // each copy kept apart
+  // Each copy kept apart: the enhanced one, and the heard game's own.
+  const std::string key = (enhanced ? "+" : "") + (paired ? heard_ + ":" : "") + name;
   auto it = loaded_.find(key);
   if (it != loaded_.end()) return it->second.get();
   auto pcm = std::make_unique<au::Pcm>();
@@ -94,7 +108,7 @@ const au::Pcm* DemoSounds::load(const std::string& named) {
   bool read = false;
   // Heard as the other game's (`theirs_`): its own copy of a name both games ship, which the
   // played game's hides; a weapon's sound stays the one its weapon's game names.
-  if (theirs_ > 0 && !profiles::weapon_sound(name)) {
+  if (theirs_ > 0 && (paired || !profiles::weapon_sound(name))) {
     const std::string path = "sound/" + name;
     const ge::vfs::FileRef* won = ge::vfs::find(files_.vfs, path);
     if (won != nullptr && won->source >= theirs_)
@@ -145,7 +159,11 @@ const au::Pcm* DemoSounds::by_name(const DemoState& s, const DemoSound& d) {
 const au::Pcm* DemoSounds::own(const DemoState& s, const std::string& name, int entity) {
   if (name.size() < 2 || name[0] != '*') return nullptr;
   const std::string file = name.substr(1);
-  if (!heard_.empty()) {  // heard as another game's: by the base voice's row
+  if (const ClientModule* m = pairs()) {  // heard as another game's, by the module's own pairs
+    const std::string_view heard = m->heard_as(name, heard_);
+    if (heard.empty()) return nullptr;
+    if (heard != name) return read_named(std::string(heard), true);
+  } else if (!heard_.empty()) {  // ... or by the base voice's row
     const std::string base = "player/male/" + file;
     if (profiles::heard_as(base, heard_) != base) return load(base);
   }
@@ -190,7 +208,9 @@ void DemoSounds::relist(bool count) {
 }
 
 void DemoSounds::level(const DemoState& s, const ge::brush::Map* map) {
-  if (s.sounds != names_) {
+  const ClientModule* before = pairs();
+  module_ = s.module;
+  if (s.sounds != names_ || pairs() != before) {
     names_ = s.sounds;
     relist(true);
   }
@@ -257,16 +277,21 @@ void DemoSounds::stop_entity_loops() {
   stop_merged_loops();
 }
 
-void DemoSounds::merged_loops(const DemoState& s, int listener) {
-#if SE_BUILT_Q2
+void DemoSounds::merged_loops(const DemoState& s, int listener, float dt) {
   // Every copy heard on its own stopped first (the switch turned): they come back merged.
   for (size_t n = 1; n < entity_loop_.size(); n++)
     if (std::exchange(entity_loop_[n], 0) != 0) loops_.stop(static_cast<int>(n), kLoopChannel);
-  std::fill(merged_sum_.begin(), merged_sum_.end(), ge::classic::Q2Ears{});
+  const ge::classic::LoopLaw* law = game_.loops;  // null: Quake II's own (q2_loop_merge.hpp)
+  std::fill(merged_sum_.begin(), merged_sum_.end(), MergedSum{});
   if (merged_sum_.size() < list_.size()) merged_sum_.resize(list_.size());
+  const bool doppler =
+      law != nullptr && doppler_ != nullptr && *doppler_ > 0 && sound_speed_ > 0 && dt > 0;
+  const std::vector<ge::core::Vec3> was = doppler ? std::move(loop_was_) : decltype(loop_was_){};
+  const ge::core::Vec3 nowhere{std::numeric_limits<double>::infinity(), 0, 0};
+  loop_was_.assign(doppler ? s.entities.size() : 0, nowhere);
   const double yaw = s.angles.y * (3.14159265358979323846 / 180.0);
   const double right[3] = {std::sin(yaw), -std::cos(yaw), 0};
-  const int ambient = q2_->ambient;  // s_ambient
+  const int ambient = q2_ != nullptr ? q2_->ambient : 1;  // s_ambient
   for (size_t n = 1; n < s.entities.size(); n++) {
     const DemoEntity& d = s.entities[n];
     const bool kept = ambient == 1 || (ambient == 2 && d.model != 0) ||
@@ -278,48 +303,80 @@ void DemoSounds::merged_loops(const DemoState& s, int listener) {
     const double dist = ge::core::hypot3(dx, dy, dz);
     const double side = dist > 0 ? (dx * right[0] + dy * right[1] + dz * right[2]) / dist : 0;
     const double volume = d.loop_volume >= 0 ? d.loop_volume / 255.0 : 1.0;
+    MergedSum& sum = merged_sum_[size_t(d.loop)];
+    if (law != nullptr) {
+      const ge::classic::LoopEars e = ge::classic::loop_ear(*law, volume, dist, side);
+      sum.ears.left += e.left;
+      sum.ears.right += e.right;
+      if (!doppler) continue;
+      loop_was_[n] = at_of(d.origin);
+      if (e.left + e.right <= sum.loudest) continue;
+      // The voice shifts as its loudest copy does: how fast that one leaves the ear.
+      sum.loudest = e.left + e.right;
+      sum.leaving = 0;
+      if (n >= was.size() || !std::isfinite(was[n].x) || dist <= 0) continue;
+      const double mx = d.origin.x - was[n].x, my = d.origin.y - was[n].y,
+                   mz = d.origin.z - was[n].z;
+      if (ge::core::hypot3(mx, my, mz) <= double(kDopplerMostSpeed) * dt)
+        sum.leaving = (mx * dx + my * dy + mz * dz) / (dist * dt);
+      continue;
+    }
+#if SE_BUILT_Q2
     const double mult =
         ge::classic::q2_loop_multiplier(d.loop_attenuation >= 0, d.loop_attenuation / 64.0);
     const ge::classic::Q2Ears e =
         ge::classic::q2_loop_ear(volume, dist, side, mult, static_cast<int>(n) == listener);
-    merged_sum_[size_t(d.loop)].left += e.left;
-    merged_sum_[size_t(d.loop)].right += e.right;
+    sum.ears.left += e.left;
+    sum.ears.right += e.right;
+#endif
   }
   // Each sound's one voice, placed where the channels hear it at the merged gain and pan: on the
-  // pan's side of the ear, as far as the gain's fall-off asks at a thousandth a unit.
+  // pan's side of the ear, as far as the gain's fall-off asks at a thousandth a unit. A stated
+  // law's is a unit away with no fall-off, as loud as its gain (which several copies take past 1).
   for (size_t k = 1; k < merged_sum_.size(); k++) {
-    const ge::classic::Q2Merged m = ge::classic::q2_merge(merged_sum_[k]);
+    ge::classic::LoopVoice m;
+    if (law != nullptr) {
+      m = ge::classic::loop_merge(*law, merged_sum_[k].ears);
+    } else {
+#if SE_BUILT_Q2
+      const ge::classic::Q2Merged q =
+          ge::classic::q2_merge({merged_sum_[k].ears.left, merged_sum_[k].ears.right});
+      m = {q.gain, q.pan};
+#endif
+    }
     const int entity = kMergedEntity0 - static_cast<int>(k);
     const bool on = merged_on_.size() > k && merged_on_[k] != 0;
     if (m.gain <= 0) {
       if (on) loops_.stop(entity, kLoopChannel), merged_on_[k] = 0;
       continue;
     }
-    const double far = (1 - m.gain) * 1000;
+    const double far = law != nullptr ? 1 : (1 - m.gain) * 1000;
     const double up = std::sqrt(std::max(0.0, 1 - m.pan * m.pan));
     const ge::core::Vec3 at{s.eye.x + (right[0] * m.pan) * far, s.eye.y + (right[1] * m.pan) * far,
                             s.eye.z + up * far};
+    const double leaving = merged_sum_[k].leaving;
+    const ge::core::Vec3 vel{right[0] * m.pan * leaving, right[1] * m.pan * leaving, up * leaving};
+    const float volume = law != nullptr ? static_cast<float>(m.gain) * volume_ : volume_;
     bool sounding = false;
     for (const au::Channels::Slot& slot : loops_.slots())
       sounding = sounding || (slot.voice.valid() && slot.entity == entity);
     if (on && sounding) {
-      loops_.move(entity, at);
+      loops_.move(entity, at, vel);
+      if (law != nullptr) loops_.level(entity, kLoopChannel, volume, 0);
       continue;
     }
     au::Emit e;
     e.entity = entity;
     e.channel = kLoopChannel;
     e.at = at;
-    e.volume = volume_;
-    e.attenuation = 0.001f;
+    e.vel = vel;
+    e.volume = volume;
+    e.attenuation = law != nullptr ? 0 : 0.001f;
     e.loop = au::Loop::whole;
     if (merged_on_.size() <= k) merged_on_.resize(k + 1, 0);
     merged_on_[k] = loops_.play(*list_[k], e).valid() ? 1 : 0;
     if (merged_on_[k] != 0) stats_.entity_loops++;
   }
-#else
-  (void)s, (void)listener;
-#endif
 }
 
 void DemoSounds::stop_merged_loops() {
@@ -328,13 +385,16 @@ void DemoSounds::stop_merged_loops() {
       loops_.stop(kMergedEntity0 - static_cast<int>(k), kLoopChannel);
 }
 
-void DemoSounds::entity_loops(const DemoState& s, int listener) {
+void DemoSounds::entity_loops(const DemoState& s, int listener, float dt) {
+  bool merges = game_.loops != nullptr;
 #if SE_BUILT_Q2
-  if (q2_ != nullptr && ge::classic::q2_merges(q2_->merge_looping, q2_->plain_stereo)) {
-    merged_loops(s, listener);
+  merges =
+      merges || (q2_ != nullptr && ge::classic::q2_merges(q2_->merge_looping, q2_->plain_stereo));
+#endif
+  if (merges) {
+    merged_loops(s, listener, dt);
     return;
   }
-#endif
   stop_merged_loops();
   if (entity_loop_.size() < s.entities.size()) {
     entity_loop_.resize(s.entities.size(), 0);
@@ -578,6 +638,12 @@ void DemoSounds::start(const DemoState& s, const DemoSound& d) {
   e.at = at_of(d.origin);
   e.volume = d.volume * volume_;
   e.attenuation = d.attenuation / kUnitsPerAttenuation;
+  // By the law the game states; the listener's own, heard whole wherever it is, is left alone.
+  if (game_.once != nullptr && d.attenuation > 0 && (d.entity < 0 || d.entity != listener_)) {
+    const ge::classic::OnceFall fall = ge::classic::once_fall(*game_.once);
+    e.volume *= static_cast<float>(fall.volume);
+    e.attenuation = d.attenuation * static_cast<float>(fall.attenuation);
+  }
   e.loop = au::Loop::once;
   channels_.play(*pcm, e);
   stats_.started++;
@@ -589,6 +655,7 @@ void DemoSounds::frame(const DemoState& s, int listener, float dt) {
 
 void DemoSounds::frame(const DemoState& s, std::span<const DemoSound> started,
                        std::span<const std::pair<int, int>> stopped, int listener, float dt) {
+  listener_ = listener;
   // s_upscale turned since the list was read: each sound read again from the copy it now names
   // (already playing ones finish as they are).
   if ((enhanced_ != nullptr && *enhanced_) != listed_enhanced_ ||
@@ -618,7 +685,7 @@ void DemoSounds::frame(const DemoState& s, std::span<const DemoSound> started,
   }
   if (!s.takes_drawn_once)
     for (const DemoSound& d : drawn_sounds().take_once()) start(s, d);
-  entity_loops(s, listener);
+  entity_loops(s, listener, dt);
   // Sounds ride their entities: a door grinding as it opens, a rocket's roar in flight; with the
   // Doppler shift on, at the speed they moved since the last frame.
   const bool doppler = doppler_ != nullptr && *doppler_ > 0 && sound_speed_ > 0 && dt > 0;

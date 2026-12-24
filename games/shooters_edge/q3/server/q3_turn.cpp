@@ -36,6 +36,7 @@
 #include "shooters_edge/q3/defs/q3_body.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/q3/server/q3_lent_wear.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
@@ -342,6 +343,7 @@ void run(Turn& t) {
   e.r.origin = gc::q3_vec(e.s.pos.base);
   act_on_events(t, events_before);
   q3_fire_charged(g, e);
+  q3_lent_turn(g, e);
   q3_link(g.space, e);
   if (!c.noclip) q3_touch_triggers(g, e);
   e.r.origin = gc::q3_vec(ps.origin);

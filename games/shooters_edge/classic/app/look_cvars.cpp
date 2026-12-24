@@ -230,47 +230,6 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
        .values = "0: none beyond the pieces' own trails; 1: a body's worth, about two and a half "
                  "litres (the default); 2: four times that, far more than any body holds"},
       &picture.blood_gibs));
-  ge::classic::classic_mode(
-      bind(
-          cv,
-          {.name = "v_ragdoll_gibs",
-           .flags = gc::kArchive,
-           .help =
-               "With v_ragdoll on, a dead body shot or blasted again bursts into pieces once the "
-               "shots since its death have done a body's worth of damage. The pieces fly by the "
-               "blow that burst it: a nail barely tips them out, a rocket throws them across the "
-               "room; each bleeds and bounces as flesh does. In games that gib their own dead, the "
-               "game decides when a body bursts and its pieces fly the same way.",
-           .kind = gc::CvarKind::boolean,
-           .values = "0: a dead body shot only moves; 1: it bursts (the default)",
-           .related = "v_ragdoll"},
-          &picture.ragdoll_gibs),
-      "0");
-  bind(cv,
-       {.name = "v_ragdoll_start",
-        .flags = gc::kArchive,
-        .help = "With v_ragdoll on, how much of its death animation a body plays before it goes "
-                "limp: the stagger and the start of the fall as the game drew them, then the body "
-                "falls the rest of the way as it would. A share of the animation.",
-        .min = 0,
-        .max = 1,
-        .values = "0: limp at the first frame of the death; 0.35: about a third of it first (the "
-                  "default); 1: the whole animation, then limp where it ends",
-        .related = "v_ragdoll"},
-       &picture.ragdoll_start);
-  ge::classic::classic_mode(bind(
-      cv,
-      {.name = "r_gore",
-       .flags = gc::kArchive,
-       .help = "With v_ragdoll_gibs on, a dead body that bursts is torn apart from its own model "
-               "where it was hit instead of turning into the game's gib models: a shot tears off "
-               "the limb or head nearest it with a ragged edge, a rocket tears off as much as it "
-               "reaches, and the lightning gun's beam slices the body cleanly along its line. "
-               "Every cut shows skin, fat, flesh and bone, and every piece falls and bleeds.",
-       .kind = gc::CvarKind::boolean,
-       .values = "0: the game's own gib models; 1: torn from the body's own model (the default)",
-       .related = "v_ragdoll_gibs"},
-      &picture.gore));
   bind(cv,
        {.name = "r_particles_scale",
         .flags = gc::kArchive,
@@ -554,6 +513,22 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
        &picture.reflect_probe);
   ge::classic::classic_mode(
       bind(cv,
+           {.name = "r_glass",
+            .flags = gc::kArchive,
+            .help = "How finely the windows of the modern look, real panes of glass, mirror the "
+                    "room, the sky and you. They glow with the light behind them and leave with "
+                    "the pane when it is shot out.",
+            .min = 1,
+            .max = 3,
+            .values = "1: three rooms mirrored at a time, small, without the people in them; 2: "
+                      "six rooms, finer, looked at again "
+                      "as doors open and lamps change, and whoever stands before the pane; 3: "
+                      "eight rooms, finest (the default)",
+            .related = "r_reflections"},
+           &picture.glass),
+      "1");
+  ge::classic::classic_mode(
+      bind(cv,
            {.name = "r_fire_speed",
             .flags = gc::kArchive,
             .help = "How fast the torches', braziers' and bonfires' flames puff, churn and flicker "
@@ -575,26 +550,6 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
       &picture.water_pace));
   ge::classic::classic_mode(
       bind(cv,
-           {.name = "r_skies_pick",
-            .flags = gc::kArchive,
-            .help = "The sky over the map in the modern look.",
-            .kind = gc::CvarKind::text,
-            .values = "auto: the one that matches the map's own sky (the default); maroon, "
-                      "lavender or moss: Quake's; blaze, blaze-walls, blaze-cliffs, "
-                      "blaze-stacks, blaze-towers, blaze-city, embers, cinders, maw, airless or "
-                      "asteroids: Quake II's; murk, smoky-gold, blood, violet-storm, brown-lid, "
-                      "slate, pitch, furnaces, orbit, wisps, void, starfield or moonlight: Quake "
-                      "III Arena's; fair, gold, sunset, dusk, "
-                      "blue-hour, moonlit, milky-way, storm or overcast: the Earth's; violet-day, "
-                      "violet-dusk or violet-night: a violet world's; ember, burning, "
-                      "ember-night, furnace or ash: a burning one's; amber, toxic, alien or frost: "
-                      "other worlds'; "
-                      "space: none at all, stars and a nebula",
-            .related = "r_skies"},
-           &picture.skies_pick),
-      "auto");
-  ge::classic::classic_mode(
-      bind(cv,
            {.name = "r_skies_airliners",
             .flags = gc::kArchive,
             .help = "Airliners crossing the modern sky high over the map, with their vapour trails "
@@ -611,10 +566,11 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
             .flags = gc::kArchive,
             .help = "The land round the map seen over its walls from high up.",
             .kind = gc::CvarKind::text,
-            .values = "auto: one to suit the map's sky (the default); off: none; alps: alpine "
-                      "peaks; fjord: a fjord; highlands: highlands; winter: a winter land; "
-                      "dolomites: dolomites; sierra: a sierra; volcano: volcanoes; arctic: arctic "
-                      "ice; xeno: an alien land; ember: an ember land; rime: a rime land"},
+            .values =
+                "auto: only what the map's sky holds (the default); off: the same; alps: alpine "
+                "peaks; fjord: a fjord; highlands: highlands; winter: a winter land; "
+                "dolomites: dolomites; sierra: a sierra; volcano: volcanoes; arctic: arctic "
+                "ice; xeno: an alien land; ember: an ember land; rime: a rime land"},
            &picture.far_land),
       "off");
   ge::classic::classic_mode(

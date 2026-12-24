@@ -153,6 +153,10 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // (render/room_probe.hpp) for the reflections to fall back to where the screen's picture ends
   // (a floor looked down on mirrors the wall behind the eye's view); 0 (the default) none.
   double reflect_probe = 0;
+  // r_glass: the maps' windows as real panes that mirror and are lit by the rooms on both their
+  // sides (brush/windows.hpp, brush/app/bsp_glass.hpp); 1 to 3 how many rooms the panes
+  // keep and how finely (glass_settings).
+  double glass = 3;
   // r_ao_radius: how far, in map units, a wall or a figure still shades a surface beside it under
   // r_ao; r_ao_strength: how much of the light the closed corners lose (0..1).
   double ao_radius = 48;
@@ -169,16 +173,6 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_blood_gibs: how much blood a body bursting into pieces throws under r_blood, 1 a body's own
   // (about 2.5 litres), 2 four times it; 0 none beyond the classic pieces' trails.
   double blood_gibs = 1;
-  // v_ragdoll_gibs: a limp body (v_ragdoll) shot or blasted again bursts into pieces once the blows
-  // after its death have done a body's worth of damage (app/corpse_burst.hpp); off, it only moves.
-  bool ragdoll_gibs = true;
-  // v_ragdoll_start: how far into its death animation a body plays before it goes limp (v_ragdoll),
-  // a share of the animation: 0 limp at once, 1 the whole animation first.
-  double ragdoll_start = 0.35;
-  // r_gore: under v_ragdoll_gibs a body that bursts is torn from its own model where it was struck
-  // (a limb, the head, half a torso, the lightning gun's beam slicing it), each cut opened onto
-  // flesh and bone, instead of thrown as the game's pieces.
-  bool gore = true;
   // The classic-enhance switches: each enhancement the modern look draws over the pack, on or off;
   // with r_enhance 0 every one reads off (`apply_enhance`), the switches' cvars keeping the
   // player's.
@@ -196,12 +190,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   std::string shadows_quality = "high", water_quality = "high", skies_quality = "high";
   ge::brush::app::AirCvars air;  // sv_wind and its kin, sv_hour: the wind and the sun's hour
   // r_farland: the land round the map seen over its walls from high up (render/far_land.hpp):
-  // auto (a kind dealt to suit the map's sky), off, or a kind's name; read when the world is made.
-  std::string far_land = "auto";
-  // r_skies_pick: the sky the map stands under in the modern look (brush/app/sky_moods.hpp): auto
-  // (the map's own row, or one dealt to suit its sky) or a mood's name; read when the world is
+  // auto or off (what the map's sky holds and no more) or a kind's name; read when the world is
   // made.
-  std::string skies_pick = "auto";
+  std::string far_land = "auto";
   // r_skies_airliners: how many airliners fly over at once with their trails (render/aircraft.hpp);
   // none by default, as no classic world has them.
   int airliners = 0;
@@ -346,6 +337,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_skyfog: the share of a map's fog laid over its sky, where the map's own `skyfog` does not
   // say (0..1, either look).
   double sky_fog = 0.5;
+  // r_fog_density: how many times as thick as its map or its game made it a fog in the air is
+  // (0 none .. 4), in the modern look.
+  double fog_density = 1;
   // The `fog` command's words (density red green blue alpha bias) and how many times it was given:
   // drawn over the map's own fog when given since the world was made, so a new map is its own.
   std::string fog;
@@ -368,6 +362,7 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // fading as it rises (the client's model_shadow.hpp).
   int model_shadows = 0;
   int fog_serial = 0;  // how many times the `fog` command was given (above)
+  int fog_level = 0;   // and how many before the level drawn: it is in its own fog while they agree
   std::string base_skin = "base", all_skins, all_figures;
   // teamskin, enemyskin: every teammate's or every enemy's skin ("": their own); the teamcolor and
   // enemycolor commands' shirt and pants colours (-1: their own). A teammate shares your team

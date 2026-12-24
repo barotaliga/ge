@@ -1,10 +1,8 @@
-// Quake III Arena's things in the classic picture (q3_things.hpp): the rail's glow, a body gone
-// limp, the frame drawn, and the item clock, barrel spin and shot axes the pictures share.
+// Quake III Arena's things in the classic picture (q3_things.hpp): the rail's glow, the frame
+// drawn, and the item clock, barrel spin and shot axes the pictures share.
 //
-// ge:summary Quake III's scene as the classic picture's meshes and lights: the frame, the limp
-// ge:summary bodies
-// ge:keywords q3 q3-things make_q3_things ragdoll begin-limp item-clock barrel-spin
-// ge:keywords r_gore begin-gore
+// ge:summary Quake III's scene as the classic picture's meshes and lights: the frame
+// ge:keywords q3 q3-things make_q3_things item-clock barrel-spin
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include "shooters_edge/q3/client/q3_things.hpp"
@@ -26,48 +24,9 @@ void q3_rail_glow(const Q3SceneFigure& fig, uint8_t colour[4]) {
   colour[3] = 255;
 }
 
-namespace detail::q3_things {
-
-constexpr double kUnitM = 0.025;       // a map unit, m
-constexpr int32_t kLimpStartMs = 200;  // a death seen this soon after it began falls limp
-
-// The map's units and axes (z up) to the world's metres (y up), and back.
-ge::core::Vec3 world_of(float x, float y, float z) {
-  return {double(x) * kUnitM, double(z) * kUnitM, double(y) * kUnitM};
-}
-
-}  // namespace detail::q3_things
+namespace detail::q3_things {}  // namespace detail::q3_things
 
 namespace detail::q3_things {
-
-void Q3Things::begin_limp(const ThingsFrame& f, const Q3Scene& scene) {
-  limp_on_ = f.picture != nullptr && f.picture->ce.ragdolls;
-  if (!limp_on_) {
-    if (!ragdolls_.bodies.empty()) clear_ragdolls(ragdolls_);
-    return;
-  }
-  const double t = double(scene.time_ms) / 1000;
-  if (t < ragdolls_.t) clear_ragdolls(ragdolls_);  // the clock went back: a demo sought
-  begin_ragdolls(ragdolls_, t);
-  if (tracer_map_ != f.map || tracer_ == nullptr) {
-    clear_ragdolls(ragdolls_);
-    tracer_ = std::make_unique<ge::brush::BrushTracer>(*f.map);
-    tracer_map_ = f.map;
-  }
-  // An explosion pushes the bodies near it, a corpse already lying too.
-  std::erase_if(blows_, [t](const LimpBlow& b) { return b.t > t || t - b.t > kBlowKeepS; });
-  for (const Q3SceneEffect& e : scene.effects) {
-    if (e.kind != Q3EffectKind::burst || !e.ball || !e.fresh) continue;
-    const ge::core::Vec3 at = world_of(e.at.x, e.at.y, e.at.z);
-    const double p[3] = {at.x, at.y, at.z};
-    blows_.push_back(blast_blow(p, t));
-  }
-  limp_world_.hull = nullptr;
-  limp_world_.brushes = tracer_.get();
-  limp_world_.brush_mask = uint32_t(gc::kQ3MaskDeadSolid);
-  limp_world_.blows = blows_;
-  limp_world_.gravity_m = kGravityUnits * kUnitM;
-}
 
 // A burst this near where a player last stood (units) is his (v_deathcam's head).
 constexpr float kHeadBurstReach = 64;
@@ -75,173 +34,23 @@ constexpr float kHeadBurstReach = 64;
 bool Q3Things::head_of(int entity, ThingsHead& out) const {
   const int32_t e = entity > 0 ? entity : own_entity_;
   if (e <= 0) return false;
-  RagdollHead bone;
-  if (ragdoll_head(ragdolls_, e, bone)) {
+  DeadHead head;
+  if (dead_head(fallen_.bodies(), e + 1, head)) {
     out.body = true;
-    out.eye[0] = bone.eye.x, out.eye[1] = bone.eye.y, out.eye[2] = bone.eye.z;
-    out.centre[0] = bone.centre.x, out.centre[1] = bone.centre.y, out.centre[2] = bone.centre.z;
-    out.turn[0] = bone.turn.x, out.turn[1] = bone.turn.y, out.turn[2] = bone.turn.z;
-    out.turn[3] = bone.turn.w;
+    out.eye[0] = head.eye.x, out.eye[1] = head.eye.y, out.eye[2] = head.eye.z;
+    out.centre[0] = head.centre.x, out.centre[1] = head.centre.y, out.centre[2] = head.centre.z;
+    out.turn[0] = head.turn.x, out.turn[1] = head.turn.y, out.turn[2] = head.turn.z;
+    out.turn[3] = head.turn.w;
     return true;
   }
   // Burst: the skull of the burst where he last stood.
   const auto seen = memory_.find(e);
   if (seen == memory_.end()) return false;
   ge::shooter::Vec3f at{}, angles{};
-  bool spun = false;
-  if (!effects_.skull_near(seen->second.at, kHeadBurstReach, at, angles, spun)) return false;
+  if (!effects_.skull_near(seen->second.at, kHeadBurstReach, at, angles)) return false;
   out.piece = true;
-  out.spun = spun;
   for (int k = 0; k < 3; ++k) out.at[k] = at[k], out.angles[k] = angles[k];
   return true;
-}
-
-// A figure that has started to die: its three parts' vertices as the animation stands them, fallen
-// limp (`limp_positions_`, `limp_directions_` in the map's units). False: drawn as animated.
-bool Q3Things::limp_pose(const Q3Scene& scene, const Q3SceneFigure& fig, const Figure& look,
-                         const gc::Q3FigurePose& pose, const Remembered& memory) {
-  const int32_t anim = fig.pose.legs_anim & ~gc::kQ3AnimToggle;
-  const bool dying = anim >= gc::kQ3AnimDeath1 && anim <= gc::kQ3AnimDead3;
-  const bool falling =
-      anim == gc::kQ3AnimDeath1 || anim == gc::kQ3AnimDeath2 || anim == gc::kQ3AnimDeath3;
-  LimpPoints in;
-  in.entity = fig.entity;
-  in.key = uint32_t(&look - figures_.data());
-  in.step = !dying                                                                   ? 0
-            : falling && scene.time_ms - memory.figure.legs.clip_from < kLimpStartMs ? 1
-                                                                                     : 3;
-  if (in.step == 0 && !ragdoll_falling(ragdolls_, fig.entity)) return false;
-  const std::array<float, 3> origin{fig.origin.x, fig.origin.y, fig.origin.z};
-  ca::q3_figure_points(look.files, pose, origin, limp_points_, limp_tris_, limp_scratch_);
-  const size_t n = limp_points_.size() / 3;
-  limp_in_.resize(n);
-  for (size_t v = 0; v < n; ++v) {
-    limp_in_[v] = world_of(limp_points_[v * 3], limp_points_[v * 3 + 1], limp_points_[v * 3 + 2]);
-  }
-  in.shape = &ge::ragdoll::biped();
-  in.verts = limp_in_;
-  in.tris = limp_tris_;
-  in.origin = world_of(origin[0], origin[1], origin[2]);
-  in.up = {0, 1, 0};
-  const std::array<float, 3>& ahead = pose.legs[0];
-  in.forward = ge::detail::normalized(world_of(ahead[0], ahead[1], 0));
-  in.has_velocity = true;  // the game's own speed of it, the killing blow's push in it
-  in.velocity = world_of(fig.pose.velocity[0], fig.pose.velocity[1], fig.pose.velocity[2]);
-  if (!ragdoll_points(ragdolls_, limp_world_, in, double(scene.time_ms) / 1000, limp_out_,
-                      limp_normals_)) {
-    return false;
-  }
-  limp_positions_.resize(n * 3);
-  limp_directions_.resize(n * 3);
-  for (size_t v = 0; v < n; ++v) {
-    const ge::core::Vec3& p = limp_out_[v];
-    const ge::core::Vec3& d = limp_normals_[v];
-    limp_positions_[v * 3] = float(p.x / kUnitM);
-    limp_positions_[v * 3 + 1] = float(p.z / kUnitM);
-    limp_positions_[v * 3 + 2] = float(p.y / kUnitM);
-    limp_directions_[v * 3] = float(d.x);
-    limp_directions_[v * 3 + 1] = float(d.z);
-    limp_directions_[v * 3 + 2] = float(d.y);
-  }
-  return true;
-}
-
-void Q3Things::note_alive(const Q3SceneFigure& fig, const Figure& look,
-                          const gc::Q3FigurePose& pose) {
-  if (!gore_on_) return;
-  Alive& a = alive_[fig.entity];
-  a.key = uint32_t(&look - figures_.data());
-  a.pose = pose;
-  a.origin = fig.origin;
-  a.velocity = {fig.pose.velocity[0], fig.pose.velocity[1], fig.pose.velocity[2]};
-  a.seen_ms = now_ms_;
-}
-
-// r_gore: each body the game bursts this frame (its gibs) torn from its own figure where the
-// blow struck: a limp body lying there, else the figure last drawn standing there (a gib kill
-// tears it from that pose). Its burst then throws its blood and none of the game's pieces.
-void Q3Things::begin_gore(const ThingsFrame& f, const Q3Scene& scene) {
-  gore_on_ = limp_on_ &&
-             ge::classic::look::look_of(*f.picture) == ge::classic::look::Look::modern &&
-             f.picture->ragdoll_gibs && f.picture->gore;
-  if (!gore_on_) {
-    if (f.picture && f.picture->gore) alive_.clear();
-    return;
-  }
-  constexpr double kLyingM = 3;      // a burst this near a limp body's middle is that body's
-  constexpr float kStoodUnits = 48;  // a burst this near where a figure stood is that figure's
-  const double t = double(scene.time_ms) / 1000;
-  std::erase_if(alive_, [&](const auto& a) {
-    return a.second.seen_ms > now_ms_ || now_ms_ - a.second.seen_ms > 1000;
-  });
-  for (const Q3SceneEffect& e : scene.effects) {
-    if (e.kind != Q3EffectKind::gibs || !e.fresh) continue;
-    const ge::core::Vec3 at = world_of(e.at.x, e.at.y, e.at.z);
-    // A limp body of a figure lying there.
-    size_t body = ragdolls_.bodies.size();
-    double best = kLyingM;
-    for (size_t i = 0; i < ragdolls_.bodies.size(); ++i) {
-      const Ragdoll& b = ragdolls_.bodies[i];
-      if (b.gore || b.mesh != nullptr || b.body.points == 0) continue;
-      ge::core::Vec3 mid{0, 0, 0};
-      for (int32_t k = 0; k < b.body.points; ++k) {
-        mid.x += b.body.at[size_t(k)].x, mid.y += b.body.at[size_t(k)].y;
-        mid.z += b.body.at[size_t(k)].z;
-      }
-      const double n = double(b.body.points);
-      const double d =
-          ge::core::hypot(ge::core::hypot(mid.x / n - at.x, mid.y / n - at.y), mid.z / n - at.z);
-      if (d < best) best = d, body = i;
-    }
-    gc::Q3FigurePose pose;
-    uint32_t key = body < ragdolls_.bodies.size() ? ragdolls_.bodies[body].model : ~0u;
-    if (body == ragdolls_.bodies.size()) {
-      // Else the figure last drawn standing there, laid limp in that pose this moment.
-      auto near = alive_.end();
-      for (auto a = alive_.begin(); a != alive_.end(); ++a)
-        if (a->second.seen_ms >= before_ms_ &&
-            ge::shooter::length(a->second.origin - e.at) < kStoodUnits)
-          near = a;
-      if (near == alive_.end() || near->second.key >= figures_.size()) continue;
-      const Alive& was = near->second;
-      const Figure& look = figures_[was.key];
-      const std::array<float, 3> origin{was.origin.x, was.origin.y, was.origin.z};
-      ca::q3_figure_points(look.files, was.pose, origin, limp_points_, limp_tris_, limp_scratch_);
-      const size_t n = limp_points_.size() / 3;
-      limp_in_.resize(n);
-      for (size_t v = 0; v < n; ++v)
-        limp_in_[v] =
-            world_of(limp_points_[v * 3], limp_points_[v * 3 + 1], limp_points_[v * 3 + 2]);
-      LimpPoints in;
-      in.entity = near->first;
-      in.key = was.key;
-      in.step = 1;
-      in.shape = &ge::ragdoll::biped();
-      in.verts = limp_in_;
-      in.tris = limp_tris_;
-      in.origin = world_of(origin[0], origin[1], origin[2]);
-      const std::array<float, 3>& ahead = was.pose.legs[0];
-      in.forward = ge::detail::normalized(world_of(ahead[0], ahead[1], 0));
-      in.has_velocity = true;
-      in.velocity = world_of(was.velocity[0], was.velocity[1], was.velocity[2]);
-      if (!ragdoll_points(ragdolls_, limp_world_, in, t, limp_out_, limp_normals_)) continue;
-      const auto made = std::find_if(ragdolls_.bodies.begin(), ragdolls_.bodies.end(),
-                                     [&](const Ragdoll& b) { return b.entity == near->first; });
-      if (made == ragdolls_.bodies.end()) continue;
-      body = size_t(made - ragdolls_.bodies.begin());
-      key = was.key;
-      pose = was.pose;
-      alive_.erase(near);
-    }
-    if (key >= figures_.size()) continue;
-    // The look's triangles, the same in every pose.
-    std::vector<uint32_t>& tris = gore_tris_[key];
-    if (tris.empty()) {
-      ca::q3_figure_points(figures_[key].files, pose, {0, 0, 0}, limp_points_, tris, limp_scratch_);
-    }
-    const LimpBlow blow = q3_burst_blow(scene, e.at, t);
-    if (tear_points(ragdolls_, body, tris, blow, blow.damage, t)) effects_.torn(e.at);
-  }
 }
 
 ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
@@ -298,8 +107,9 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   eyes_.fov_y = f.eye->fov_y;
   eyes_.through = f.through;
   effects_.begin(*scene);
-  begin_limp(f, *scene);
-  begin_gore(f, *scene);
+  fallen_.begin(f, *scene);
+  for (const Vec3f& at : fallen_.torn()) effects_.torn(at);
+  for (const Vec3f& at : fallen_.drips()) effects_.bleeds(at);
   for (const size_t at : order_) {
     if (at < figures) {
       add_figure(f, *scene, scene->figures[at]);
@@ -309,6 +119,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
       add_shot(f, *scene, scene->shots[at - figures - items]);
     }
   }
+  add_fallen(f);
   warp_arrivals(f);
   char_burning(f);
   add_returning(f, *scene);
@@ -316,7 +127,6 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   bases_.add(f, *scene, eyes_, list_, room_);
   looks_.add_blasts(f, *scene, eyes_, list_, room_);
   add_wounds(*scene);
-  add_gore(f);
   // What the frame's events left, after everything that stands in it.
   effects_.add(f, *scene, eyes_, list_, room_);
   // A figure gone from the match is forgotten after a while.

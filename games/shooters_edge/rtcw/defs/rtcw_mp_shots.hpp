@@ -21,8 +21,9 @@ namespace ge::classic {
 // Multiplayer's own numbers for what killed a player, where single player's differ.
 inline constexpr int32_t kRtcwMpDeathKnife = 12, kRtcwMpDeathKnifeBehind = 14,
                          kRtcwMpDeathVenom = 32, kRtcwMpDeathAirstrike = 46, kRtcwMpDeathWater = 50,
-                         kRtcwMpDeathLava = 52, kRtcwMpDeathCrush = 53, kRtcwMpDeathFalling = 55,
-                         kRtcwMpDeathSuicide = 56, kRtcwMpDeathTriggerHurt = 58;
+                         kRtcwMpDeathSlime = 51, kRtcwMpDeathLava = 52, kRtcwMpDeathCrush = 53,
+                         kRtcwMpDeathFalling = 55, kRtcwMpDeathSuicide = 56,
+                         kRtcwMpDeathTriggerHurt = 58;
 
 // Health: at or under the first a body comes apart, under the second it waits at once.
 inline constexpr int32_t kRtcwMpGibLine = -175, kRtcwMpLimboLine = -150;

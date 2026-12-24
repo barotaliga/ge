@@ -59,7 +59,8 @@ inline constexpr uint32_t kMaxGlassLamps = 8;
 inline constexpr uint32_t kMaxGlassRooms = 16;
 
 struct GlassSettings {
-  uint32_t size = 384;      // texels a face of a kept room
+  uint32_t size = 384;      // texels a face of a room is drawn with
+  uint32_t fine = 1;        // times finer it is drawn than kept, each way: 2 smooths its edges
   uint32_t rooms = 6;       // rooms kept at once, at most kMaxGlassRooms
   int faces_a_frame = 1;    // of a room being drawn for the first time
   int refresh_frames = 12;  // frames between two faces looked at again; 0: never

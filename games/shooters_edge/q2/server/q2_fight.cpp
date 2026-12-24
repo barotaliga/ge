@@ -8,6 +8,7 @@
 // ge:skill shooter
 // ge:test tests/shooters_edge_q2_fight_test.cpp
 #include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/classic/lent_deaths.hpp"
 
 #include "shooters_edge/q2/server/q2_fight_internal.hpp"
 
@@ -69,6 +70,7 @@ void fight_precache(Q2Server& s) {
     for (const char* name : kQuakeArmSounds) add_sound(name);
   if (s.worn_arms == SqArsenal::arena)
     for (const char* name : kArenaArmSounds) add_sound(name);
+  lent_arms_precache(s);
   for (const char* name :
        {kClick, kBoom, kGrenadeBoom, kBounce, kHandBounce, kFuse, kGib, kSqHandSound[0].sample,
         kSqHandSound[1].sample, kSqHandSound[2].sample, kSqHandSound[3].sample})
@@ -114,6 +116,9 @@ void fight_spawn(Q2Server& s, int slot) {
   p.view = {};
   quake_arms_spawn(s, slot);
   arena_arms_spawn(s, slot);
+  p.lent_cut_at = p.lent_roar_at = 0;
+  if (sq_lent_arm(s.lent, int(SqWeapon::shotgun)) != nullptr)
+    p.hand.weapon = int(SqWeapon::shotgun);
 }
 
 namespace detail::q2_fight {
@@ -386,6 +391,8 @@ void fight_kill(Q2Server& s, int slot, int killer, int weapon) {
     bool by_killer = false;
     if (!deathmatch(s) && !s.cvars.find("coop")->on())
       line = victim + " died.";
+    else if (const SqLentArm* lent = killer >= 0 ? sq_lent_arm(s.lent, weapon) : nullptr)
+      line = gc::lent_death_line(*lent->row, victim, name_of(s, killer), !other), by_killer = other;
     else
       line = sq_obituary(victim, other ? name_of(s, killer) : std::string(), killer == slot, weapon,
                          s.blow_how, gender, &by_killer);

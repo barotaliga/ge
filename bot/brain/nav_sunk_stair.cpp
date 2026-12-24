@@ -5,7 +5,8 @@
 // its floor (`nav_bridge_under`).
 //
 // ge:summary Which doors are a stair: sinking ones of one name, or steps raised out of a liquid
-// ge:keywords covers_stair slab nav_bridge_under under start-open e2m6
+// ge:keywords hung_bridge drawbridge cables bunk1 covers_stair slab nav_bridge_under under
+// ge:keywords start-open e2m6
 // ge:keywords raised_step raised-stair lowered_span drawbridge lava e3m3
 // ge:keywords folded_stair fold-out steps plinth boss1
 // ge:keywords sunk_stair sunk_step sinking-stair pillar e1m6 e1m3
@@ -81,6 +82,55 @@ bool lowered_span(const EntityBlock& b, ge::shooter::Vec3f mins, ge::shooter::Ve
   return sh::box_free(world, {x, y, maxs.z - way + 25}) &&
          sh::box_free(world, {x, y, mins.z - way - 33}) &&
          sh::box_free(world, {x, y, mins.z - way - 33 - kSpanDeep});
+}
+
+bool hung_bridge(const EntityBlock& b, ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs,
+                 const ge::shooter::Solid& deck, const MoveWorld& world) {
+  namespace sh = ge::shooter;
+  const char* cn = block_value(b, "classname");
+  const char* an = block_value(b, "angle");
+  const char* sf = block_value(b, "spawnflags");
+  if (!cn || std::strcmp(cn, "func_door") != 0 || !an || std::atoi(an) != -2 ||
+      (sf && (std::atoi(sf) & 1) != 0) || !block_value(b, "targetname"))
+    return false;
+  const sh::Vec3f size = maxs - mins;
+  if (size.z <= kSpanThick || size.x < kSpanWide || size.y < kSpanWide) return false;
+  constexpr float kLong = 128;  // a deck at least this long, units
+  constexpr float kEvery = 16;  // looked at this often along it
+  const bool along_x = size.x >= size.y;
+  const float length = along_x ? size.x : size.y;
+  if (length < kLong) return false;
+  sh::MoveWorld alone;
+  alone.solids[0] = deck;
+  alone.count = 1;
+  int over_gap = 0, looks = 0;
+  float first = 0, last = 0;
+  for (; 24 + kEvery * static_cast<float>(looks) <= length - 24; looks++) {
+    const float at = 24 + kEvery * static_cast<float>(looks);
+    const float x = along_x ? mins.x + at : (mins.x + maxs.x) * 0.5f;
+    const float y = along_x ? (mins.y + maxs.y) * 0.5f : mins.y + at;
+    const sh::HullTrace on = sh::player_trace(alone, {x, y, maxs.z + 40}, {x, y, mins.z - 40});
+    if (on.startsolid || on.fraction >= 1) return false;
+    const float z = on.endpos.z;
+    // Its deck well below its top, or it is a block, the lift its button lets down (e1m1's first).
+    if (maxs.z - (z + sh::kPlayerMins.z) <= kSpanThick) return false;
+    if (looks > 0 && std::fabs(z - last) > kStepUp) return false;
+    if (looks == 0) first = z;
+    last = z;
+    if (!sh::box_free(world, {x, y, z + 1})) return false;
+    if (sh::player_trace(world, {x, y, z + 1}, {x, y, z - kSpanDeep}).fraction >= 1) over_gap++;
+  }
+  // Room to walk on past either end, or it is a lift's floor filling its shaft (jail1's way out).
+  constexpr float kPast = 40;
+  const auto on_past = [&](float at, float z) {
+    const float x = along_x ? mins.x + at : (mins.x + maxs.x) * 0.5f;
+    const float y = along_x ? (mins.y + maxs.y) * 0.5f : mins.y + at;
+    // A step up from its end or down off it (bunk1's far end leads down in under a beam).
+    for (int steps = 1; steps >= -3; steps--)
+      if (sh::box_free(world, {x, y, z + kStepUp * static_cast<float>(steps)})) return true;
+    return false;
+  };
+  return over_gap * 2 > looks && on_past(-kPast, first) && on_past(length + kPast, last);
 }
 
 bool covers_stair(ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs, const MoveWorld& world) {

@@ -154,6 +154,13 @@ inline void frames_of(const ModelKind& k, const Placed& p, double at, uint32_t& 
   f = 0;
 }
 
+// The frame that shows the figure's painted flash changed for the one without (ModelKind's).
+inline void without_flash(const ModelKind& k, uint32_t& a, uint32_t& b) {
+  if (k.quiet_frame == ModelKind::kNone) return;
+  if (a == k.flash_frame) a = k.quiet_frame;
+  if (b == k.flash_frame) b = k.quiet_frame;
+}
+
 // A Quake II entity's frame cycled by its animation bits (`q2_texture_frame`) on the picture's
 // clock `t`, shared so every such entity steps together; its own flow between frames set aside.
 inline Placed q2_cycled(const Placed& p, double t) {
@@ -185,14 +192,14 @@ inline void stand_in_skin(gr::MorphSkin& skin, const ge::assets::Image& img) {
 }
 
 // A BODY AS IT IS DRAWN: `placed`'s model (`shape`, of `k`, its drawn_kind) and the frames it
-// stands between at `time_s`, or where its last draw laid it limp (`limp`; `a` the spare frame).
-// False for a sprite, a brush or none.
+// stands between at `time_s`, or the body it fell as (`fallen`, its mesh in the pool: `a` its
+// pose). False for a sprite, a brush or none.
 struct BodyPose {
   const gr::MorphModel* shape = nullptr;
   const float* a = nullptr;  // the frame's points, three floats each; `b` the next's, `f` the way
   const float* b = nullptr;
   float f = 0;
-  const gr::MorphPose* limp = nullptr;
+  const FallenMesh* fallen = nullptr;
   bool held = false;  // one of our own weapons in its holder's hands: `in_hand` from his place
   gr::MorphPose in_hand;
 };

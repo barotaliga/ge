@@ -569,6 +569,20 @@ TEST(classic_remix_is_one_page_of_the_cr_settings) {
   CHECK(w.con.cvars().find("cr_items")->value.empty());
 }
 
+// The figures may be any game's; the sounds are paired by table, so the shared row offers two games
+// and a game that pairs Quake III Arena's too gives its own row the whole list.
+TEST(classic_remix_offers_the_games_each_part_can_wear) {
+  Menu m = sm::build_menu();
+  const auto offers = [&](const char* id, const char* name) {
+    const Item* row = item(m, "remix", id);
+    return row != nullptr && std::ranges::count(row->choices, std::string(name)) == 1;
+  };
+  CHECK(offers("cr_player", "QUAKE III ARENA"));
+  CHECK(offers("cr_sounds", "QUAKE II"));
+  CHECK(!offers("cr_sounds", "QUAKE III ARENA"));
+  CHECK(std::ranges::count(sm::remix_choices(), "q3", &sm::Choice::value) == 1);
+}
+
 TEST(a_row_shows_what_its_setting_is_whoever_set_it_and_dims_while_it_is_held) {
   World w;
   sm::GameMenu g;

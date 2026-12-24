@@ -2,7 +2,7 @@
 // a demo, TV, a demo's video): when the player whose eyes the view is dies, the eye moves smoothly
 // to his HEAD and rides it (engine/camera/head_view.hpp).
 //
-// - THE HEAD: his limp body's head bone (v_ragdoll, `ragdoll_head`: the eye a little out of the
+// - THE HEAD: his fallen body's head (v_ragdoll, `dead_head`: the eye a little out of the
 //   face); gibbed, his entity is his head (a figure that wears a model no body falls as: Quake's
 //   head, Quake II's skull), its origin with the classic view's 8 units over it turned with it:
 //   its angles' turn where its server turns it, else a tumble of its own by how fast it flies
@@ -13,20 +13,19 @@
 // - `v_deathcam 2`: the view held at death turns with the head: it rolls and tumbles with the body
 //   or the flying head.
 // - His own body is drawn while the camera rides its head (`death_view_draws_own`): the classic
-//   view never draws it, and the ragdoll is made from what is drawn. A head the camera is inside is
+//   view never draws it, and the body is made from what is drawn. A head the camera is inside is
 //   not drawn.
 //
 // ge:summary The death camera (v_deathcam): the eye eased onto your head, level or tumbling with it
 // ge:keywords v_deathcam death-camera deathcam head gib ragdoll head-view tumble dead-view
-// ge:keywords death_view death_view_draws_own own-body ragdoll_head
+// ge:keywords death_view death_view_draws_own own-body dead_head
 // ge:skill camera shooter
 // ge:test tests/shooters_edge_death_view_test.cpp
 #pragma once
 
 #include "camera/head_view.hpp"
-#include "ragdoll/head.hpp"
 #include "render/view.hpp"
-#include "shooters_edge/client/ragdolls.hpp"
+#include "shooters_edge/client/fallen.hpp"
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/client/world_things.hpp"
 
@@ -61,26 +60,26 @@ inline constexpr double kHeadLyingMs = 0.5;
 
 // What the death camera rides this frame: `entity` (the player whose eyes the view is), `own` his
 // entity as placed this frame (null: not placed), the models (to tell a head from a body) and the
-// limp bodies (null: none).
+// fallen bodies (null: none).
 struct DeathScene {
   int entity = 0;
   bool dead = false;
   const Placed* own = nullptr;
   const WorldModels* models = nullptr;
-  const Ragdolls* ragdolls = nullptr;
+  const FallenBodies* fallen = nullptr;
   // A game that draws its own figures (Quake III Arena's): where it last drew his head
   // (`DeathView::drawn`, through FxFrame::own_head); null: none.
   const ThingsHead* things = nullptr;
 };
 
-// v_deathcam: where `entity`'s limp body's head is (world m): an eye on its head bone, set a
-// share of the head's girth out toward the face so it looks out of it, the head's turn since death
-// and the body's centre of mass. False: no body for it.
-struct RagdollHead {
+// v_deathcam: where the head of `entity`'s fallen body is (world m), torn off or not: an eye a
+// little out of its face, the head's turn since death and the middle of the body. False: no body
+// for it.
+struct DeadHead {
   ge::core::Vec3 eye{0, 0, 0}, centre{0, 0, 0};
   ge::core::Quat turn{0, 0, 0, 1};
 };
-bool ragdoll_head(const Ragdolls& r, int entity, RagdollHead& out);
+bool dead_head(const FallenBodies& bodies, int entity, DeadHead& out);
 
 // Whether `own` wears a model a body falls as (a figure), not a head.
 bool wears_figure(const WorldModels& m, const Placed& own);
@@ -90,7 +89,7 @@ bool wears_figure(const WorldModels& m, const Placed& own);
 void death_view(DeathView& d, int mode, const DeathScene& s, double t, ge::render::FrameView& view);
 
 // Whether his own figure is drawn this frame: dead with the camera on and wearing a figure (his
-// body, for its ragdoll), never a head the camera rides.
+// body, for it to fall), never a head the camera rides.
 bool death_view_draws_own(int mode, const DeathScene& s);
 inline bool death_view_wants_body(int mode, bool dead) { return mode != 0 && dead; }
 // The drawer's last answer for his head, when it has one.

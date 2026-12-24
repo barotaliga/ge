@@ -31,13 +31,14 @@ void unread_targets(const BspDraw& d, wgpu::RenderPassColorAttachment (&colours)
 }
 
 // After a face numbers' pass: each number beside where its face's run on the row starts
-// (bsp_runs.wgsl), a workgroup a row.
+// (bsp_runs.wgsl), a workgroup a row of the box `box` of BspDraw::runs_boxes (0: the whole screen).
 void encode_runs(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
-                 wgpu::CommandEncoder& encoder) {
+                 wgpu::CommandEncoder& encoder, uint32_t box, uint32_t rows) {
   wgpu::ComputePassEncoder pass = rec.compute(encoder, "bsp.ids.runs");
   pass.SetPipeline(pipelines.compute(d.p_runs));
-  pass.SetBindGroup(0, d.runs_group);
-  pass.DispatchWorkgroups(d.face_ids.GetHeight());  // a workgroup a row
+  const uint32_t at = box * kRunsBox;
+  pass.SetBindGroup(0, d.runs_group, 1, &at);
+  pass.DispatchWorkgroups(rows);
   ++rec.current().dispatches;
   pass.End();
 }
@@ -399,7 +400,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
       ++rec.current().draws;
     }
     pass.End();
-    encode_runs(d, pipelines, rec, encoder);
+    encode_runs(d, pipelines, rec, encoder, 0, d.face_ids.GetHeight());
   }
   if (own) {
     // The faces' depth and points, the figures' light over them, then the faces over that depth.
@@ -561,7 +562,15 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
     // and, with no layers, every see-through face.
     const bool layered = display && d.staged.soft[3] > 0.5f && d.face_ids_view && d.runs_group &&
                          !d.over_layers.empty();
-    const auto blend = [&](const std::vector<std::array<uint32_t, 2>>* layer, bool rest) {
+    // Nothing of a layer lies past its box (`over_boxes`), so no pass of it touches more.
+    const auto blend = [&](const std::vector<std::array<uint32_t, 2>>* layer, size_t at,
+                           bool rest) {
+      const std::array<int32_t, 4> box = layer ? d.over_boxes[at] : std::array<int32_t, 4>{};
+      const auto cut = [&](const wgpu::RenderPassEncoder& to) {
+        if (layer)
+          to.SetScissorRect(uint32_t(box[0]), uint32_t(box[1]), uint32_t(box[2] - box[0]),
+                            uint32_t(box[3] - box[1]));
+      };
       if (layer) {
         wgpu::RenderPassColorAttachment ids{};
         ids.view = d.face_raw_view;
@@ -573,6 +582,7 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
         ids_desc.colorAttachments = &ids;
         ids_desc.depthStencilAttachment = &depth;
         wgpu::RenderPassEncoder ip = rec.render(encoder, ids_desc, "bsp.ids.over");
+        cut(ip);
         ip.SetPipeline(pipelines.render(d.p_ids_over));
         ip.SetBindGroup(0, frame.ground);
         ip.SetBindGroup(1, d.trace.group);
@@ -585,7 +595,7 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
           ++rec.current().draws;
         }
         ip.End();
-        encode_runs(d, pipelines, rec, encoder);
+        encode_runs(d, pipelines, rec, encoder, uint32_t(at) + 1, uint32_t(box[3] - box[1]));
       }
       if (display) {  // the frame behind the see-through faces, for their blend
         wgpu::RenderPassColorAttachment copy{};
@@ -597,6 +607,7 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
         copy_desc.colorAttachmentCount = 1;
         copy_desc.colorAttachments = &copy;
         wgpu::RenderPassEncoder cp = rec.render(encoder, copy_desc, "bsp.scene_copy");
+        cut(cp);
         cp.SetPipeline(pipelines.render(d.p_copy));
         cp.SetBindGroup(0, d.copy_group);
         cp.Draw(3);
@@ -604,6 +615,7 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
         cp.End();
       }
       wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "bsp.liquids");
+      cut(pass);
       pass.SetPipeline(pipelines.render(d.p_liquid[size_t(world_look(d))]));
       pass.SetBindGroup(0, frame.ground);
       pass.SetBindGroup(1, d.trace.group);
@@ -617,6 +629,7 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
           const bool glass =
               k == kGlass || k == kGlassThin || k == kWarpGlass || k == kWarpGlassThin;
           if (!drawn_here(d.options, k) || d.range[k][1] == 0 || (glass && layered) ||
+              (d.panes_taken && (k == kGlass || k == kGlassThin)) ||
               (!own_alpha(d.options, k) &&
                (!see_through(d.options, k) || alpha_of(d.options, k) <= 0)))
             continue;
@@ -625,6 +638,13 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
           else
             pass.DrawIndexed(d.range[k][1], 1, d.range[k][0], 0, 0);
           ++rec.current().draws;
+        }
+        if (d.panes_taken && !layered && !d.panes_left.empty()) {
+          pass.SetIndexBuffer(d.indices, wgpu::IndexFormat::Uint32);
+          for (const auto& [first, count] : d.panes_left) {
+            pass.DrawIndexed(count, 1, first, 0, 0);
+            ++rec.current().draws;
+          }
         }
       }
       if (layer) {
@@ -639,9 +659,9 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
     // The software look blends its see-through faces one layer over another, the farthest first
     // (`over_layers`), each over the frame as the layers before it left it.
     if (layered) {
-      for (size_t i = 0; i < d.over_layers.size(); ++i) blend(&d.over_layers[i], i == 0);
+      for (size_t i = 0; i < d.over_layers.size(); ++i) blend(&d.over_layers[i], i, i == 0);
     } else {
-      blend(nullptr, true);
+      blend(nullptr, 0, true);
     }
   }
 }

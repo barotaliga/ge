@@ -98,6 +98,9 @@ struct UnitOptions {
 struct UnitMap {
   std::string name, next;  // the map, and the one its exit led to ("" none)
   bool finished = false;
+  // Left by a way back to a map he has been to though it has a way on to one he has not: over, but
+  // not played through.
+  bool back = false;
   double seconds = 0;  // on this map, s
   std::string end;     // why it ended (the exit, the time)
   int keys = 0, keys_taken = 0;
@@ -130,8 +133,10 @@ struct UnitMap {
   // use it, and the plans a helper left an item to him.
   double leader_healed = 0, helper_heal_needed = 0, helper_armour_needed = 0;
   int64_t helper_left_items = 0;
+  int64_t pinned_kills = 0;         // and one held fast by a mover for good (kPinned_s)
   int64_t lava_kills = 0;           // new starts a god burning in lava was given (kBurned_s)
   int64_t helper_strand_kills = 0;  // new starts a stranded helper asked for (party_stranded)
+  int64_t leader_strand_kills = 0;  // new starts the leader asked for (party_leader_stranded)
   int64_t helper_door_steps = 0;    // times a helper stepped out of an open door's field
   int64_t lift_holds = 0;  // a member's frames held back from a lift a mate had the turn at
 };

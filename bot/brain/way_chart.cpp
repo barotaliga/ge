@@ -45,6 +45,10 @@ sh::Vec3f spot_of(const Fighter& f, const WayStep& st) {
   return (st.lo + st.hi) * 0.5f;
 }
 
+// Doors opened anew on the chart's word alone, none of them seen to lead to its stop (e4m2's
+// button above its shaft: no way to it was seen till the door had stood open twice).
+constexpr int kBlindTries = 3;
+
 }  // namespace
 
 std::vector<ChartStop> way_chart_read(std::string_view text, std::vector<std::string>& faults) {
@@ -96,6 +100,8 @@ void way_chart_apply(WayThrough& w, const Fighter& f, const MapNav& nav,
         best_d = d;
       }
     }
+    // An exit this run leaves alone (a secret level's) is no place to pass: walked to, it is taken.
+    if (best < 0 && stop.kind == WayKind::exit) continue;
     if (best < 0) {
       // A place passed: a step of its own at the point.
       constexpr sh::Vec3f kWide{kPlaceWide, kPlaceWide, kPlaceWide};
@@ -136,7 +142,8 @@ void way_chart_load(WayThrough& w, const Fighter& f, const MapNav& nav, const st
   for (const std::string& fault : faults) w.log->push_back(said + fault);
 }
 
-int way_chart_step(WayThrough& w, const Fighter& f, double t) {
+int way_chart_step(WayThrough& w, const Fighter& f, double t,
+                   const std::function<bool(int, int32_t)>& leads) {
   for (size_t k = 0; k < w.chart.size(); k++) {
     WayStep& st = w.steps[static_cast<size_t>(w.chart[k])];
     if (st.done || st.ever || way_exit(st)) continue;
@@ -154,13 +161,21 @@ int way_chart_step(WayThrough& w, const Fighter& f, double t) {
     w.chart_open = open;
     if (!open) {
       // The way there shut again since (e4m2's doorway, shot open once in passing long before he
-      // had both keys): the last such door before it is opened anew.
+      // had both keys): the last such door before it is opened anew, when the way there is behind
+      // it (e3m3's stop past a door the chart says nothing of: he shot another one open, came back
+      // for the button, found the first shut again, and went to and fro till the time was out).
       for (size_t j = k; j-- > 0;) {
         WayStep& shut = w.steps[static_cast<size_t>(w.chart[j])];
         if (shut.kind != WayKind::button || shut.done || shut.button < 0 ||
             !f.button_spots[static_cast<size_t>(shut.button)].in_time || shut.node < 0 ||
             !w.search.reached(shut.node))
           continue;
+        if (leads && !leads(w.chart[j], st.node)) {
+          if (w.chart_blind != w.chart[k]) w.chart_blinds = 0;
+          if (shut.ever && w.chart_blinds >= kBlindTries) continue;
+          w.chart_blind = w.chart[k];
+          w.chart_blinds += shut.ever ? 1 : 0;
+        }
         shut.ever = false;
         return t < shut.left_until ? -1 : w.chart[j];
       }

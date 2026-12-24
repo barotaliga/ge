@@ -9,6 +9,10 @@
 // - **46**: the light entities, the sky and its sun as the map's compile reads them
 //   (`map46_bake_lights`), and the faces whose material lights as panels too.
 //
+// UNDER A SKY OF OURS the whole drawn sky is one lamp (LivingInput::dome), so none of what stood in
+// for it is there: the lights hung under a sky's face, but those with a light style of their own (a
+// storm's flashes), and a 46 map's sun.
+//
 // A tile of the field names its few strongest lamps, so what one lamp can stand for is one lamp:
 // faces of one texture facing one way are joined where they lie close together (`lit_panels`), a
 // long strip cut into a row of lamps kStripUnits apart.
@@ -22,6 +26,7 @@
 
 #include <array>
 #include <functional>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -53,9 +58,11 @@ MaterialLights material_lights(const Map& map, const MaterialBook& book,
 inline constexpr double kStripUnits = 128;  // the longest piece of a panel that is one lamp
 
 // `map`'s lamps, with `albedo` (a texture's mean colour, linear) and the textures' glows. `lights`:
-// a 46 map's (null: its entities alone); a 38 map's skies' colours (null: white).
+// a 46 map's (null: its entities alone); a 38 map's skies' colours (null: white). `dome`: the sky
+// it is seen under, laid on its sky faces (none, or a map that shows no sky: lit by the lamps that
+// stand in for its own).
 LivingInput living_lamps(const Map& map, std::vector<std::array<float, 3>> albedo,
-                         std::span<const TextureGlow> glows,
-                         const MaterialLights* lights = nullptr);
+                         std::span<const TextureGlow> glows, const MaterialLights* lights = nullptr,
+                         const std::optional<bake::SkyDome>& dome = {});
 
 }  // namespace ge::brush

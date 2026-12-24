@@ -259,16 +259,19 @@ Mannequin make_mannequin(int32_t frames, double cell, bool armed) {
     m.limb.push_back(best);
   }
   const int32_t rifle = m.skeleton.find("rifle");
-  if (armed)
+  if (armed) {
     add_rifle(rifle, m, rest);
-  else
+  } else {
+    // Without it, every part after it is one place earlier.
     --m.skeleton.parts;
-  if (!armed)
     for (int32_t i = rifle; i < m.skeleton.parts; ++i) {
       Part& p = m.skeleton.part[static_cast<size_t>(i)];
       p = m.skeleton.part[static_cast<size_t>(i) + 1];
       if (p.parent > rifle) --p.parent;
     }
+    for (uint8_t& limb : m.limb)
+      if (limb > rifle) --limb;
+  }
   m.verts = static_cast<int32_t>(rest.size());
   m.frames = frames;
   m.at.reserve(static_cast<size_t>(frames) * rest.size());

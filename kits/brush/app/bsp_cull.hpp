@@ -104,6 +104,12 @@ struct BspCull {
   bool into_water_made = false;
 };
 
+// The point `v` turned by the quaternion `q` about the origin, into `w`.
+void turned_point(const std::array<float, 4>& q, const float v[3], float w[3]);
+
+// Chunk `i`, its box where its brush model stands now (`moves`, `turns`).
+GpuChunk chunk_now(const BspCull& cull, uint32_t i);
+
 // Whether a face of `kinds` (a bit a Kind) in this frame's set can be on screen (after
 // prepare_bsp_cull; `planes` as box_may_show's). True too where the set is no answer: an eye in the
 // solid or outside the map sees past the faces.

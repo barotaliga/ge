@@ -17,12 +17,18 @@ namespace detail::qw_client {
 
 void on_stufftext(QwClientEnd& c, const std::string& text) {
   c.stufftexts++;
-  size_t at = 0;
-  while (at < text.size()) {
-    size_t end = text.find('\n', at);
-    if (end == std::string::npos) end = text.size();
-    const std::string line = text.substr(at, end - at);
-    at = end + 1;
+  c.stuff_held += text;
+  run_stuffed(c);
+}
+
+void end_stufftext(QwClientEnd& c) {
+  if (c.stuff_held.empty()) return;
+  c.stuff_held += '\n';
+  run_stuffed(c);
+}
+
+void run_stuffed(QwClientEnd& c) {
+  for (const std::string& line : ge::classic::take_stuff_lines(c.stuff_held)) {
     if (c.stuffed.size() < kStuffedKept) c.stuffed.push_back(line);
     pg::Words w;
     pg::tokenize_words(line.c_str(), w);

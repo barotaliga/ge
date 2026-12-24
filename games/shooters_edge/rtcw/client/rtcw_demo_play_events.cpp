@@ -7,10 +7,12 @@
 // ge:skill shooter replay audio
 // ge:test tests/rtcw_demo_play_test.cpp
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 
 #include "gen3/oob.hpp"
 #include "gen3/text.hpp"
+#include "shooters_edge/profiles/thing_labels.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play_internal.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
@@ -19,6 +21,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_items.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_match_deaths.hpp"
 
 namespace shooters_edge::client::rtcw_play {
@@ -131,7 +134,7 @@ float distance_of(const DemoState& s, const Happened& h) {
 // How much of an item's kind one of it gives by the game's skill; 0: not told. A meal eaten in
 // parts is told without.
 int32_t amount_told(const Play& p, const gc::RtcwSpItem& item) {
-  constexpr size_t kTextSystem = 1, kAmounts = std::size(decltype(item.by_skill){});
+  constexpr size_t kAmounts = std::size(decltype(item.by_skill){});
   const bool counted = item.kind == gc::kRtcwItemAmmo || item.kind == gc::kRtcwItemHealth ||
                        item.kind == gc::kRtcwItemPowerup;
   if (!counted || !item.models[2].empty()) return 0;
@@ -143,12 +146,33 @@ int32_t amount_told(const Play& p, const gc::RtcwSpItem& item) {
   return campaign && amount <= 1 ? 0 : amount;
 }
 
+// What lies in an item's place out of the game worn; null: this game's own.
+const gc::RtcwWornItem* worn_item(const Play& p, int32_t row) {
+  return p.worn_heard ? gc::rtcw_worn_item(p.worn, row) : nullptr;
+}
+
+// Another game's item in its own words, and how much of it there is: "25  Health".
+std::string worn_item_told(const Play& p, const gc::RtcwWornItem& item, int32_t row) {
+  std::string_view model = item.model;
+  if (item.gift == gc::RtcwWornGift::kWeapon) {
+    const RtcwWornLook* look = rtcw_worn_look(p.worn, gc::rtcw_worn_item_weapon(p.worn, row));
+    if (look != nullptr) model = look->view;
+  }
+  std::string name(profiles::thing_label(model, item.skin).name);
+  const bool says = !name.empty() && std::isdigit(static_cast<unsigned char>(name[0])) != 0;
+  if (!name.empty() && !says && item.gift != gc::RtcwWornGift::kWeapon)
+    name.insert(0, std::to_string(item.amount).append("  "));
+  return name;
+}
+
 // An item taken, as the player is told: "20  Med Health".
 std::string item_told(const Play& p, int32_t row) {
   const bool campaign = p.release == gc::RtcwRelease::kSingle;
   const auto items = campaign ? gc::rtcw_sp_items() : gc::rtcw_mp_items();
   if (row <= 0 || size_t(row) >= items.size()) return {};
   const gc::RtcwSpItem& item = items[size_t(row)];
+  if (const gc::RtcwWornItem* worn = worn_item(p, row); worn != nullptr)
+    if (std::string name = worn_item_told(p, *worn, row); !name.empty()) return name;
   if (!campaign && item.kind == gc::kRtcwItemTeam && item.tag == gc::kRtcwMpPowerBlueflag)
     return "Objective";
   std::string name = campaign && p.files ? hud::rtcw_item_words(p.files->words, row)
@@ -227,6 +251,22 @@ bool page_told(Play& p, const Happened& h) {
   return true;
 }
 
+bool shoots(int32_t event) {
+  return event >= gc::kRtcwSpEventFire && event <= gc::kRtcwSpEventFireLast;
+}
+
+// Whether a worn beam goes on from its last shot, and is due to be heard again.
+void worn_beam_told(const Play& p, Seen& was, RtcwSoundAsk& ask) {
+  constexpr int32_t kStillOnMs = 250;
+  if (ask.worn->line != RtcwWornLine::kBeam) return;
+  ask.already_firing =
+      was.burned_ms != 0 && p.time_ms >= was.burned_ms && p.time_ms - was.burned_ms <= kStillOnMs;
+  was.burned_ms = p.time_ms;
+  if (ask.worn->again.empty() || ask.worn->again_ms <= 0) return;
+  ask.hisses = !ask.already_firing || p.time_ms - was.hissed_ms >= ask.worn->again_ms;
+  if (ask.hisses) was.hissed_ms = p.time_ms;
+}
+
 void event_heard(DemoState& s, Play& p, const Happened& h) {
   const Entity& e = *h.who;
   Seen& was = p.seen[size_t(e.number)];
@@ -254,6 +294,10 @@ void event_heard(DemoState& s, Play& p, const Happened& h) {
     ask.mounted = (e.flags & gc::kRtcwFlagMountedGun) != 0;
     ask.scripted_gun = h.scripted_gun;
     ask.already_firing = was.burned_ms != 0 && p.time_ms - was.burned_ms <= kStillBurningMs;
+    ask.worn = worn_by(p, e);
+    if (const gc::RtcwWornItem* took = worn_item(p, h.parm); took != nullptr)
+      ask.picked = took->sound;
+    if (ask.worn != nullptr && shoots(h.event)) worn_beam_told(p, was, ask);
     ask.low_throw = e.apos.base[0] > 0;
     ask.match = p.release == gc::RtcwRelease::kMulti;
     ask.distance = distance_of(s, h);
@@ -281,6 +325,14 @@ int32_t event_of(gc::RtcwRelease release, int32_t told) {
        {kRtcwMatchGunMended, kRtcwMatchToldOne, kRtcwMatchGunFlesh, kRtcwMatchGunWall})
     if (e - kRtcwMatchOnly == told) return e;
   return 0;
+}
+
+const RtcwWornLook* worn_by(const Play& p, const Entity& e) {
+  if (!p.worn_heard) return nullptr;
+  const bool holds = e.type == gc::kRtcwTypePlayer && e.ai_character == 0 &&
+                     (e.flags & gc::kRtcwFlagMountedGun) == 0;
+  const bool sent = e.type != gc::kRtcwTypePlayer && e.damage_flags == gc::kRtcwWornMissile;
+  return holds || sent ? rtcw_worn_look(p.worn, e.weapon) : nullptr;
 }
 
 int32_t weapon_of(gc::RtcwRelease release, int32_t told) {

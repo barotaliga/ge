@@ -10,10 +10,49 @@
 #include "brush/app/atlas_pages.hpp"
 #include "brush/app/bsp_draw_internal.hpp"
 #include "brush/app/bsp_sky.hpp"
+#include "brush/app/screen_box.hpp"
 
 namespace ge::brush::app {
 
 using namespace detail::bsp_draw;
+
+// A traced moving light that moved less than this since the last frame keeps its slot's history
+// (BspDraw::rays), m: a blast stands still, a shot in flight starts afresh every frame.
+constexpr float kRaysStillM = 0.02f;
+
+// The leaves the eye sees, for the brush models, which mark no surface of the set.
+struct ModelSight {
+  const brush::Map& map;
+  const BspCull& cull;
+  uint32_t leaf = ~0u, also = ~0u;  // the eye's; ~0u: every model may be seen
+
+  bool gone(size_t model) const { return model < cull.moves.size() && cull.moves[model][3] > 0.5f; }
+  bool stands(size_t model) const {  // where the map built it
+    if (model >= cull.moves.size()) return true;
+    const auto& at = cull.moves[model];
+    return at[0] == 0 && at[1] == 0 && at[2] == 0 &&
+           (model >= cull.turns.size() || std::fabs(cull.turns[model][3]) == 1.0f);
+  }
+  bool may_show(size_t model) const {
+    if (leaf == ~0u || !stands(model)) return true;
+    const brush::Model& m = map.models[model];
+    float lo[3], hi[3];
+    for (int k = 0; k < 3; ++k) lo[k] = m.mins[k] - 2, hi[k] = m.maxs[k] + 2;
+    uint32_t in[64];
+    const uint32_t n = box_leaves(map, lo, hi, in, 64);
+    if (n > 64) return true;
+    bool open = false;  // a leaf that isn't solid
+    for (uint32_t i = 0; i < n; ++i) {
+      const int32_t c = map.leaves[in[i]].cluster;
+      if (c < 0) continue;
+      open = true;
+      if (cluster_sees(map, map.leaves[leaf].cluster, c) ||
+          (also != ~0u && cluster_sees(map, map.leaves[also].cluster, c)))
+        return true;
+    }
+    return !open;
+  }
+};
 
 // THE SOFTWARE LOOK'S SEE-THROUGH LAYERS (BspDraw::over_layers): the see-through faces that face
 // the eye, in the order Quake II's software renderer blended them: the brush models' faces first
@@ -22,105 +61,99 @@ using namespace detail::bsp_draw;
 // Cut into layers: a face joins the first layer it can, never before a face it may cover on the
 // screen (their boxes there meet): it goes in the layer after the last such one. Faces off the
 // screen are left out. Past kOverLayers layers the rest share the last.
-constexpr size_t kOverLayers = 24;
-// A traced moving light that moved less than this since the last frame keeps its slot's history
-// (BspDraw::rays), m: a blast stands still, a shot in flight starts afresh every frame.
-constexpr float kRaysStillM = 0.02f;
-void over_layers(BspDraw& d, const Scene& s, const r::FrameView& view) {
+//
+// Every layer costs its passes over the pixels it covers, so faces no pixel can show are left out
+// too: those the map's visibility hides from the eye (this frame's set, bsp_cull.hpp, so after the
+// cull), a brush model's when no leaf it touches is seen, and a model's that is gone. Each layer
+// keeps the box of pixels its faces cover (`over_boxes`). `liquids`: a see-through
+// liquid may be in the view, and goes with the first.
+void over_layers(BspDraw& d, const Scene& s, const r::FrameView& view, bool by_sight,
+                 bool liquids) {
   d.over_layers.clear();
+  d.over_boxes.clear();
   if (d.staged.soft[3] < 0.5f) return;
   bool any = false;
   for (Kind k : {kGlass, kGlassThin, kWarpGlass, kWarpGlassThin})
     any = any || (drawn_here(d.options, k) && d.range[k][1] > 0);
   const brush::Map& m = s.map;
   if (!any || m.models.empty() || m.node_surfaces.size() != m.nodes.size()) return;
-  // The view's own axes (heading 0 along +z, clockwise from above; pitch up; the roll left out:
-  // boxes on a turned screen overlap as they do on the level one, a little more).
-  const double fwd[3] = {std::sin(view.heading) * std::cos(view.pitch), std::sin(view.pitch),
-                         std::cos(view.heading) * std::cos(view.pitch)};
-  const double right[3] = {std::cos(view.heading), 0, -std::sin(view.heading)};
-  const double up[3] = {fwd[1] * right[2] - fwd[2] * right[1],
-                        fwd[2] * right[0] - fwd[0] * right[2],
-                        fwd[0] * right[1] - fwd[1] * right[0]};
-  // The screen's half size at a metre ahead, for a picture up to 2.4 wide a unit tall.
-  const double tall = std::tan(0.5 * view.fov_y), wide = tall * 2.4;
-  struct Box {
-    double lo[2], hi[2];
-  };
-  std::vector<std::vector<Box>> boxes;  // each layer's faces on the screen
-  // The face's box on the screen when it is a see-through one facing the eye and in the view.
-  const auto facing = [&](size_t si, Box* box) {
-    if (si >= s.face_runs.size() || si >= d.face_draws.size() || s.face_runs[si][1] < 3)
-      return false;
+  const int32_t width = d.mask ? int32_t(d.mask.GetWidth()) : 1;
+  const int32_t height = d.mask ? int32_t(d.mask.GetHeight()) : 1;
+  const r::Mat4 view_proj = r::camera_matrices(view, double(width) / height).view_proj;
+  std::vector<std::vector<ScreenBox>> boxes;  // each layer's faces on the screen
+  // What the screen shows of face `si` of brush model `mi` where the model stands now: empty unless
+  // it is a see-through one facing the eye.
+  const auto shown = [&](size_t si, size_t mi) {
+    ScreenBox box;
+    if (si >= s.face_runs.size() || si >= d.face_draws.size() || s.face_runs[si][1] < 3) return box;
     const uint32_t first = s.face_runs[si][0], count = s.face_runs[si][1];
     const DrawVertex& v = s.vertices[s.indices[first]];
-    if (v.kind != kGlass && v.kind != kGlassThin && v.kind != kWarpGlass &&
-        v.kind != kWarpGlassThin)
-      return false;
-    double side = 0;
-    for (int a = 0; a < 3; ++a) side += double(v.nrm[a]) * (view.eye[a] - double(v.pos[a]));
-    if (side <= 0) return false;
-    // Its corners in the view's frame, its edges cut at the near plane.
-    *box = {{1e30, 1e30}, {-1e30, -1e30}};
-    const double near = std::max(view.near_m, 1e-3);
-    const auto seen = [&](const double p[3]) {
-      const double at[2] = {p[0] / p[2], p[1] / p[2]};
-      for (int a = 0; a < 2; ++a)
-        box->lo[a] = std::min(box->lo[a], at[a]), box->hi[a] = std::max(box->hi[a], at[a]);
+    if ((kGlassKinds >> v.kind & 1u) == 0) return box;
+    const bool moves = mi > 0 && mi < d.cull.moves.size();
+    const bool turns = moves && mi < d.cull.turns.size() && d.cull.turns[mi][3] != 1.0f;
+    const auto from_eye = [&](const float at[3], double to[3]) {
+      float p[3] = {at[0], at[1], at[2]};
+      if (turns) turned_point(d.cull.turns[mi], at, p);
+      for (size_t a = 0; a < 3; ++a)
+        to[a] = double(p[a]) + (moves ? double(d.cull.moves[mi][a]) : 0.0) - view.eye[a];
     };
+    float nrm[3] = {v.nrm[0], v.nrm[1], v.nrm[2]};
+    if (turns) turned_point(d.cull.turns[mi], v.nrm, nrm);
+    double to[3];
+    from_eye(v.pos, to);
+    if (double(nrm[0]) * to[0] + double(nrm[1]) * to[1] + double(nrm[2]) * to[2] >= 0) return box;
     for (uint32_t i = first; i + 2 < first + count; i += 3) {
-      double c[3][3];
-      for (int k = 0; k < 3; ++k) {
-        const DrawVertex& p = s.vertices[s.indices[i + uint32_t(k)]];
-        double to[3];
-        for (int a = 0; a < 3; ++a) to[a] = double(p.pos[a]) - view.eye[a];
-        c[k][0] = to[0] * right[0] + to[1] * right[1] + to[2] * right[2];
-        c[k][1] = to[0] * up[0] + to[1] * up[1] + to[2] * up[2];
-        c[k][2] = to[0] * fwd[0] + to[1] * fwd[1] + to[2] * fwd[2];
+      std::array<double, 4> c[3];
+      for (uint32_t k = 0; k < 3; ++k) {
+        from_eye(s.vertices[s.indices[i + k]].pos, to);
+        for (size_t row = 0; row < 4; ++row)
+          c[k][row] = view_proj.m[0 + row] * to[0] + view_proj.m[4 + row] * to[1] +
+                      view_proj.m[8 + row] * to[2] + view_proj.m[12 + row];
       }
-      for (int k = 0; k < 3; ++k) {
-        const double* a = c[k];
-        const double* b = c[(k + 1) % 3];
-        if (a[2] >= near) seen(a);
-        if ((a[2] >= near) != (b[2] >= near)) {
-          const double t = (near - a[2]) / (b[2] - a[2]);
-          const double cut[3] = {a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), near};
-          seen(cut);
-        }
-      }
+      box.add(c, width, height);
     }
-    return box->lo[0] < wide && box->hi[0] > -wide && box->lo[1] < tall && box->hi[1] > -tall;
+    return box;
   };
   // A face goes in the layer after the last one holding a face it may cover.
-  const auto add = [&](size_t si) {
-    Box box{};
-    if (!facing(si, &box)) return;
-    size_t at = 0;
-    for (size_t l = boxes.size(); l-- > 0 && at == 0;) {
-      for (const Box& b : boxes[l]) {
-        if (b.lo[0] < box.hi[0] && box.lo[0] < b.hi[0] && b.lo[1] < box.hi[1] &&
-            box.lo[1] < b.hi[1]) {
-          at = l + 1;
-          break;
-        }
-      }
-    }
+  const auto add = [&](size_t si, size_t mi) {
+    const ScreenBox box = shown(si, mi);
+    if (box.empty()) return;
+    size_t at = boxes.size();
+    while (at > 0 && std::none_of(boxes[at - 1].begin(), boxes[at - 1].end(),
+                                  [&](const ScreenBox& b) { return b.meets(box); }))
+      --at;
     at = std::min(at, kOverLayers - 1);
     if (at >= boxes.size()) {
       boxes.resize(at + 1);
       d.over_layers.resize(at + 1);
+      d.over_boxes.resize(at + 1, {width, height, 0, 0});
     }
     d.over_layers[at].push_back(d.face_draws[si]);
     boxes[at].push_back(box);
+    std::array<int32_t, 4>& all = d.over_boxes[at];
+    const int32_t size[2] = {width, height};
+    for (size_t k = 0; k < 2; ++k) {  // with two pixels to spare
+      all[k] = std::min(all[k], std::max(int32_t(std::floor(box.lo[k])) - 2, 0));
+      all[k + 2] = std::max(all[k + 2], std::min(int32_t(std::ceil(box.hi[k])) + 2, size[k]));
+    }
   };
   // The eye in the map's frame (map.hpp's to_engine, back).
   const double eye[3] = {view.eye[0] / brush::kUnitM, view.eye[2] / brush::kUnitM,
                          view.eye[1] / brush::kUnitM};
+  const std::vector<uint8_t>& seen = d.cull.seen;
+  by_sight = by_sight && seen.size() == m.surfaces.size();
+  ModelSight sight{m, d.cull};
+  if (by_sight && d.cull.eye_leaf < m.leaves.size() && m.leaves[d.cull.eye_leaf].cluster >= 0) {
+    const float p[3] = {float(eye[0]), float(eye[1]), float(eye[2])};
+    sight.leaf = d.cull.eye_leaf;
+    sight.also = second_view_leaf(m, p, sight.leaf);
+  }
   // The brush models' first, the last model's before the others', each one's faces from its last
   // to its first.
   for (size_t mi = m.models.size(); mi-- > 1;) {
     const brush::Model& model = m.models[mi];
-    for (uint32_t k = model.surface_count; k-- > 0;) add(model.first_surface + k);
+    if (sight.gone(mi) || !sight.may_show(mi)) continue;
+    for (uint32_t k = model.surface_count; k-- > 0;) add(model.first_surface + k, mi);
   }
   // Then the world's, back to front: a node's far child, its own faces from the last to the first,
   // its near child.
@@ -139,9 +172,13 @@ void over_layers(BspDraw& d, const Scene& s, const r::FrameView& view) {
       continue;
     }
     const auto [first, count] = m.node_surfaces[size_t(node)];
-    for (uint32_t k = count; k-- > 0;) add(first + k);
+    for (uint32_t k = count; k-- > 0;)
+      if (!by_sight || (first + k < seen.size() && seen[first + k] != 0)) add(first + k, 0);
     stack.push_back({n.child[near], false});
   }
+  // The see-through liquids go with the first layer, over the whole screen, and read its numbers.
+  if (liquids && d.over_layers.empty()) d.over_layers.resize(1), d.over_boxes.resize(1);
+  if (liquids) d.over_boxes[0] = {0, 0, width, height};
 }
 
 // The map's lights that throw a figure's shadow over the lightmaps (bsp.wgsl's figures_hidden),
@@ -716,7 +753,10 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     d.grid_refs = 0;
     set4(d.staged.grid, 0, 0, 0, 0);
   }
-  over_layers(d, s, view);
+  bool liquids_shown = false;  // whether a see-through liquid may be in the view
+  for (Kind k : {kWarp, kTele, kWater, kSlime, kLava, kWaterFall, kSlimeFall, kLavaFall})
+    liquids_shown = liquids_shown || ((see_through_liquids(o) >> k & 1u) != 0 && d.range[k][1] > 0);
+  bool by_sight = o.cull && o.pvs;  // whether the frame's set is the map's visibility
   if (o.cull) {
     GE_ZONE("bsp.cull");
     // The modern water drawn by its own pass is see-through too: the set sees on into it.
@@ -744,12 +784,22 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     // The visibility of a map before 46 was often worked out with its liquids solid: with one seen
     // through in view, what lies past it may be missing from the set, so every face is drawn.
     const uint32_t liquids = see_through_liquids(o);
-    if (o.pvs && s.map.family != Family::v46 && liquids != 0 && may_show(liquids))
+    if (o.pvs && s.map.family != Family::v46 && liquids != 0 && may_show(liquids)) {
+      by_sight = false;
       prepare_bsp_cull(device, d.cull, s, view.eye, false, d.areas, own_water, asks);
+    }
     d.sky_shown = may_show(1u << kSky);
-    d.over_shown = may_show(liquids | kGlassKinds);
+    liquids_shown = liquids_shown && may_show(liquids);
+    d.over_shown = liquids_shown || may_show(kGlassKinds);
   } else {
     d.sky_shown = d.over_shown = true;
+  }
+  {
+    GE_ZONE("bsp.over_layers");
+    over_layers(d, s, view, by_sight, liquids_shown);
+    for (size_t i = 0; i < d.over_boxes.size() && d.runs_boxes; ++i)
+      device.queue.WriteBuffer(d.runs_boxes, (i + 1) * kRunsBox, d.over_boxes[i].data(),
+                               sizeof d.over_boxes[i]);
   }
   if (face_mips) {
     // After the cull: a world face outside the potentially visible set is never drawn.

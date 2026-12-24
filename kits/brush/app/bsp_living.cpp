@@ -43,6 +43,7 @@ constexpr size_t kMoversLit = 20;
 // How far off a brush model's side its room's light is asked, and how far it moves before it is
 // asked again (m).
 constexpr double kSideOff = 0.3, kMoverStep = 0.5;
+constexpr float kSkyMoved = 0.04f;  // of its light: a change of the sky a standing door shows
 // A brush model this near where it rests is lit as at rest, and past the second not at all so, m.
 constexpr double kAtRest = 0.05, kOffRest = 0.5;
 
@@ -163,9 +164,11 @@ std::vector<uint32_t> other_faces(const Scene& scene, std::span<const Place> pla
 
 // The curved faces, the loose meshes and the bent flat faces of the world as triangles with
 // vertices of their own, each lit by its own sheet: their places here, their vertices in
-// `corners`. The shared ones are marked in `places`, so the world's draw leaves them out.
+// `corners`. The shared ones are marked in `places`, so the world's draw leaves them out, and their
+// surfaces in `loose`, so a view that draws a share of the map knows it needs these too.
 std::vector<Place> corner_places(const Scene& scene, const LivingLight& light,
-                                 std::vector<Place>& places, std::vector<DrawVertex>& corners) {
+                                 std::vector<Place>& places, std::vector<DrawVertex>& corners,
+                                 std::vector<uint8_t>& loose) {
   std::vector<Place> out;
   const MapScene& w = light.world;
   const size_t faces = std::min(scene.face_runs.size(), w.flat.size());
@@ -182,6 +185,7 @@ std::vector<Place> corner_places(const Scene& scene, const LivingLight& light,
     size_t held = 0;
     while (tri + held < w.surface.size() && w.surface[tri + held] == f) ++held;
     if (held == 0 || held != count / 3) continue;  // left out, or drawn otherwise than it is lit
+    loose[f] = 1;
     for (uint32_t i = first; i + 2 < first + count; i += 3, ++tri) {
       Place at{{0, 0}, {0, 0, 0, -1}};
       r::RelightSheet sheet{};
@@ -276,8 +280,9 @@ void light_sides(BspLiving& l, const Map& map, size_t m, const std::array<double
     const float p[3] = {float(off[0] / kUnitM), float(off[2] / kUnitM), float(off[1] / kUnitM)};
     if (cell_at(map, p) == Cell::solid) continue;
     const double half = axis == 1 ? kSideOff : 0.9 * l.boxes[m][4];
-    const relight::BodyLight body = relight::light_body(l.light->field, l.light->world.scene,
-                                                        l.light->tree, off, half, l.levels, {});
+    const relight::BodyLight body =
+        relight::light_body(l.light->field, l.light->world.scene, l.light->tree, off, half,
+                            l.levels, {}, {.sky = l.sky ? &*l.sky : nullptr});
     std::copy_n(body.cube[side], 3, room.sides[side]);
     for (size_t i = 0; i < size_t(relight::kBodyLamps); ++i) {
       room.lamps[side][i].lamp = body.lamp[i];
@@ -497,7 +502,8 @@ void set_bsp_living(gpu::Device& device, BspDraw& d, std::shared_ptr<const Livin
   std::vector<Place> places = face_places(*d.scene, *l.light);
   mark_painted(*d.scene, places);
   std::vector<DrawVertex> corners;
-  const std::vector<Place> curves = corner_places(*d.scene, *l.light, places, corners);
+  l.loose.assign(d.scene->map.surfaces.size(), 0);
+  const std::vector<Place> curves = corner_places(*d.scene, *l.light, places, corners, l.loose);
   l.curve_vertices = static_cast<uint32_t>(corners.size());
   l.curves = l.curve_corners = nullptr;
   if (!corners.empty()) {
@@ -557,7 +563,21 @@ void stage_bsp_living(BspDraw& d, const r::FrameView& view, const Options& o) {
   l.share = static_cast<float>(1 - std::exp(-dt * kCarryPace));
   std::array<float, kLightStyles> styles;
   for (size_t k = 0; k < styles.size(); ++k) styles[k] = style_now(d, o, k, view.time_s);
-  lamp_levels(*l.light, styles, &l.levels, static_cast<float>(clouds_open(view)));
+  lamp_levels(*l.light, styles, &l.levels);
+  if (!l.light->world.scene.dome) {
+    l.sky.reset();
+  } else if (o.living_sky > 0 || !l.sky) {
+    const r::SkyLampSpec lamp = sky_lamp_spec(o.living_sky);
+    const r::SkyLight& now = r::update_sky_lamp(l.sky_lamp, view, lamp);
+    l.sky = sky_on_map(now, view, o.sky_tint);
+    r::set_relight_sky(l.relight, *l.sky);
+    // A door that stands still keeps its light until the sky over it has changed.
+    const auto level = static_cast<float>(now.level);
+    if (std::fabs(level - l.rooms_sky) > kSkyMoved * std::max(level, l.rooms_sky)) {
+      l.rooms.clear();
+      l.rooms_sky = level;
+    }
+  }
   l.relight.settings.bright = float(o.living_bright);
   l.relight.settings.dark = float(o.living_dark);
   r::set_relight_levels(l.relight, l.levels);
@@ -600,7 +620,7 @@ void draw_living_faces(const BspDraw& d, const gpu::PipelineSet& pipelines,
     pass.DrawIndexedIndirect(d.cull.args, cull_args_at(kSolid));
   else
     pass.DrawIndexed(d.range[kSolid][1], 1, d.range[kSolid][0], 0, 0);
-  if (l.curve_vertices > 0 && (share == nullptr || share->curved)) {
+  if (l.curve_vertices > 0 && (share == nullptr || share->loose)) {
     pass.SetVertexBuffer(0, l.curve_corners);
     pass.SetVertexBuffer(1, l.curves);
     pass.Draw(l.curve_vertices, 1, 0, 1);

@@ -1,17 +1,17 @@
-// What a limp body's limbs sweep through (ragdolls.hpp): the map's point hull (Quake's family) or
+// What a limp body's limbs sweep through (fallen.hpp): the map's point hull (Quake's family) or
 // its brushes (Quake II's family), and the level ground under a figure that died on something that
 // moves.
 //
 // ge:summary v_ragdoll: a ball swept through the map's hull or brushes for the limp bodies' limbs
 // ge:keywords ragdoll sweep ragdoll_sweep limb-trace ground hull brushes
 // ge:skill shooter
-// ge:test tests/shooters_edge_ragdolls_test.cpp
+// ge:test tests/shooters_edge_fallen_test.cpp
 #pragma once
 
 #include <cstdint>
 
 #include "brush/trace.hpp"
-#include "ragdoll/body.hpp"
+#include "ragdoll/world.hpp"
 #include "shooter/hull.hpp"
 
 namespace shooters_edge::client {

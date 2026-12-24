@@ -33,7 +33,10 @@ namespace {
 constexpr int kAll = 6, kStats = 5;        // the record kinds written
 constexpr int kMultiviewTag = 0x3144564D;  // the multiview extension family's tag
 constexpr int kProtocol = 28;              // the protocol's version
-constexpr int kMostNumbered = 512;         // entities above are left out (no extension byte)
+constexpr int kMostNumbered = 512;         // entities above are left out of a plain recording
+constexpr int kMostWide = 2048;            // and of one with the wide forms
+constexpr int kWideTag = 0x58455446;       // the wide forms' extension family's tag
+constexpr int kWideBits = 0x1000 | 0x2000 | 0x4000 | 0x400000;  // model, entity x2, spawnstatic2
 
 struct Out {
   std::vector<uint8_t> b;
@@ -119,13 +122,50 @@ std::string who_of(const sv::ClientInfo& c) {
   return c.active ? std::to_string(c.userid) + user_info(c) : std::string();
 }
 
-// The list message `id` (the model or sound list) of `names` past their empty first.
-void name_list(Out& m, int id, const std::vector<std::string>& names) {
-  m.u8(id);
-  m.u8(0);
-  for (size_t i = 1; i < names.size() && i < 256; i++) m.str(names[i]);
-  m.str("");
-  m.u8(0);
+// The list message `id` (the model or sound list) of `names` past their empty first; with `wide_id`
+// the names past 255 follow, 255 a message, each message's start in two bytes.
+void name_list(Out& m, int id, const std::vector<std::string>& names, int wide_id = 0) {
+  size_t i = 1;
+  const size_t limit = wide_id != 0 ? names.size() : std::min<size_t>(names.size(), 256);
+  do {
+    m.u8(i == 1 ? id : wide_id);
+    if (i == 1)
+      m.u8(0);
+    else
+      m.i16(static_cast<int>(i - 1));
+    for (const size_t end = i + 255; i < std::min(limit, end); i++) m.str(names[i]);
+    m.str("");
+    m.u8(i < limit ? static_cast<int>((i - 1) & 0xFF) : 0);  // where the next starts, 0 the last
+  } while (i < limit);
+}
+
+// An entity's number, every origin and angle and its look, all its fields: the word (origins,
+// angle 2, the frame, the more byte), the more byte (angles 1 and 3, the model, the skin, the
+// effects), and in the wide forms the byte for a number past 511 or a model past 255 (that model
+// a whole short in place of the byte).
+struct Row {
+  int model = 0, frame = 0, skin = 0, effects = 0;
+  sh::Vec3f origin, angles;
+};
+void entity_row(Out& m, int number, const Row& r) {
+  const int more =
+      (r.model > 255 ? 8 : 0) | ((number & 1023) >= 512 ? 0x20 : 0) | (number >= 1024 ? 0x40 : 0);
+  m.i16((number & 511) | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13 | 1 << 15);
+  m.u8(1 | 2 | (r.model > 255 ? 0 : 4) | 16 | 32 | (more != 0 ? 128 : 0));
+  if (more != 0) m.u8(more);
+  if (r.model > 255)
+    m.i16(r.model);
+  else
+    m.u8(r.model);
+  m.u8(r.frame);
+  m.u8(r.skin);
+  m.u8(r.effects);
+  m.coord(r.origin.x);
+  m.angle(r.angles.x);
+  m.coord(r.origin.y);
+  m.angle(r.angles.y);
+  m.coord(r.origin.z);
+  m.angle(r.angles.z);
 }
 
 }  // namespace
@@ -155,10 +195,15 @@ void record_listen_begin(ListenRecorder& r, const Listen& l, int pack_level) {
   r.explosions_seen = l.explosions.size();
   r.frags.fill(-100000);
   for (auto& st : r.stats) st.fill(-100000);
+  r.wide = s.models.size() > 256 || s.sv.num_edicts > kMostNumbered;
   Out sign;
   sign.u8(11);  // serverdata: the multiview tag and its bits, the protocol, the server count
   sign.i32(kMultiviewTag);
   sign.i32(0);
+  if (r.wide) {
+    sign.i32(kWideTag);
+    sign.i32(kWideBits);
+  }
   sign.i32(kProtocol);
   sign.i32(1);
   sign.str(r.game_dir);  // the game folder, which the reader opens the demo's files from
@@ -167,8 +212,8 @@ void record_listen_begin(ListenRecorder& r, const Listen& l, int pack_level) {
   for (int k = 0; k < 10; k++) sign.f32(k == 0 ? 800.0f : 320.0f);  // gravity, the rest
   record(r, 0, kAll, 0, sign);
   Out lists;
-  name_list(lists, 45, s.models);  // modellist
-  name_list(lists, 46, s.sounds);  // soundlist
+  name_list(lists, 45, s.models, r.wide ? 60 : 0);  // modellist
+  name_list(lists, 46, s.sounds);                   // soundlist
   for (int k = 0; k < sv::kLightStyles; k++) {
     if (s.lightstyles[k].empty()) continue;
     lists.u8(12);
@@ -176,7 +221,14 @@ void record_listen_begin(ListenRecorder& r, const Listen& l, int pack_level) {
     lists.str(s.lightstyles[k]);
   }
   for (const sv::StaticEntity& st : s.statics) {
-    if (st.modelindex <= 0 || st.modelindex > 255) continue;
+    if (st.modelindex <= 0 || (st.modelindex > 255 && !r.wide)) continue;
+    if (st.modelindex > 255) {
+      lists.u8(21);  // spawnstatic2: an entity's row, of no number
+      entity_row(lists, 0,
+                 {st.modelindex, static_cast<int>(st.frame), static_cast<int>(st.skin), 0,
+                  st.origin, st.angles});
+      continue;
+    }
     lists.u8(20);  // spawnstatic: model, frame, colormap, skin, then each origin and angle
     lists.u8(st.modelindex);
     lists.u8(static_cast<int>(st.frame));
@@ -244,31 +296,23 @@ void record_listen_frame(ListenRecorder& r, const Listen& l) {
     m.angle16(a.x);
     m.angle16(a.y);
     m.angle16(a.z);
-    m.u8(std::clamp(ed.modelindex, 0, 255));
-    m.u8(field_int(l, e, "skin"));
+    const bool past = r.wide && ed.modelindex > 255;  // its bit 256 on the skin's high bit
+    m.u8(past ? ed.modelindex & 255 : std::clamp(ed.modelindex, 0, 255));
+    m.u8(field_int(l, e, "skin") | (past ? 128 : 0));
     m.u8(field_int(l, e, "effects"));
     m.u8(field_int(l, e, "weaponframe"));
   }
   m.u8(47);  // packetentities: the whole list
   const int models = static_cast<int>(s.models.size());
-  for (int e = sh::kMaxClients + 1; e < std::min(s.sv.num_edicts, kMostNumbered); e++) {
+  const int most = std::min(s.sv.num_edicts, r.wide ? kMostWide : kMostNumbered);
+  for (int e = sh::kMaxClients + 1; e < most; e++) {
     const sh::Edict& ed = s.sv.edicts[static_cast<size_t>(e)];
-    if (ed.free || ed.modelindex <= 0 || ed.modelindex >= models || ed.modelindex > 255) continue;
+    if (ed.free || ed.modelindex <= 0 || ed.modelindex >= models) continue;
+    if (ed.modelindex > 255 && !r.wide) continue;
     if (!model_shown(l, e)) continue;  // a taken item: its model text emptied
-    // The number, every origin and angle, the frame, then the more byte: angles 1 and 3, the
-    // model, the skin, the effects.
-    m.i16(e | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13 | 1 << 15);
-    m.u8(1 | 2 | 4 | 16 | 32);
-    m.u8(ed.modelindex);
-    m.u8(field_int(l, e, "frame"));
-    m.u8(field_int(l, e, "skin"));
-    m.u8(field_int(l, e, "effects"));
-    m.coord(ed.origin.x);
-    m.angle(ed.angles.x);
-    m.coord(ed.origin.y);
-    m.angle(ed.angles.y);
-    m.coord(ed.origin.z);
-    m.angle(ed.angles.z);
+    entity_row(m, e,
+               {ed.modelindex, field_int(l, e, "frame"), field_int(l, e, "skin"),
+                field_int(l, e, "effects"), ed.origin, ed.angles});
   }
   m.i16(0);
   for (int k = 0; k < sh::kMaxClients; k++) {
@@ -302,15 +346,16 @@ void record_listen_frame(ListenRecorder& r, const Listen& l) {
   for (int k = 0; k < sh::kMaxClients; k++) {
     if (!s.clients[k].active) continue;
     Out st;
-    for (const auto& [stat, name] : kStatFields) {
-      const int32_t v = field_int(l, k + 1, name);
+    const auto tell = [&](int stat, int32_t v) {
       int32_t& last = r.stats[static_cast<size_t>(k)][static_cast<size_t>(stat)];
-      if (v == last) continue;
+      if (v == last) return;
       last = v;
       st.u8(38);  // updatestatlong
       st.u8(stat);
       st.i32(v);
-    }
+    };
+    for (const auto& [stat, name] : kStatFields) tell(stat, field_int(l, k + 1, name));
+    tell(kStatWeapon, s.world.clients[k].numbers.weapon_model);  // the hand drawn in playback
     if (!st.b.empty()) record(r, 0, kStats, k, st);
   }
   r.frames++;

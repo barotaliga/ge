@@ -66,8 +66,8 @@ constexpr Choice kRemixWhose[] = {{"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2
 // Whose the items are: Shooter's Edge's own too, which need no second game.
 constexpr Choice kRemixItems[] = {
     {"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}, {"SHOOTER'S EDGE", "se"}};
-// Whose the movement or the crosshair is: every game's is offered (a body needs none of its game's
-// content; a crosshair is a picture alone).
+// Whose the figures, the movement or the crosshair are: every game's is offered (a body needs none
+// of its game's content; a crosshair is a picture alone).
 constexpr Choice kRemixMoves[] = {
     {"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}, {"QUAKE III ARENA", "q3"}};
 // The announcer and the awards: Quake III Arena's alone, or the played game's own.
@@ -547,7 +547,7 @@ constexpr Entry kEntries[] = {
      .hint = "Whose figure every player is drawn as.",
      .needs = "cr_player",
      .target = Target::client,
-     .choices = kRemixWhose},
+     .choices = kRemixMoves},
     {.page = "remix",
      .id = "cr_player_collision",
      .text = "PLAYER BOXES",
@@ -907,6 +907,8 @@ constexpr PageTitle kPages[] = {
 };
 
 }  // namespace
+
+std::span<const Choice> remix_choices() { return kRemixMoves; }
 
 const MenuTable& classic_menu() {
   static const MenuTable table{kPages, kEntries, kEmptySlot};
