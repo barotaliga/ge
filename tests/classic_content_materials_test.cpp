@@ -174,6 +174,43 @@ TEST(another_games_scripts_only_add_to_the_played_games) {
   CHECK(theirs != nullptr && theirs->file == "scripts/guest.shader");
 }
 
+// Two games of one family share script names: each game's own copy is read, by its own rules.
+TEST(another_games_script_of_a_name_both_have_is_read_by_its_own_rules) {
+  ct::SearchPath files;
+  std::string error;
+  CHECK_MSG(ct::add_archive(
+                files, "pak0.pk3",
+                ge::vfs::write_stored_zip(
+                    {{"scripts/sky.shader", bytes_of("textures/t/lava { { map $whiteimage } }\n"
+                                                     "textures/t/both { cull none\n"
+                                                     "{ map $whiteimage } }\n")}}),
+                error),
+            error);
+  CHECK_MSG(
+      ct::add_archive(
+          files, "pak1.pk3",
+          ge::vfs::write_stored_zip(
+              {{"scripts/sky.shader", bytes_of("shadow { nofog { map $whiteimage } }\n"
+                                               "textures/t/both { { map $whiteimage } }\n")}}),
+          error),
+      error);
+  files.guest_sources = 1;
+  br::MaterialOptions own, theirs;
+  own.rules = br::MaterialRules::rtcw_multi;
+  const ct::MaterialSet set = ct::open_materials(files, own, {}, &theirs);
+  CHECK(set.book.files == 2 && set.scripts.size() == 2);
+  const br::Material* lava = set.book.find("textures/t/lava");
+  CHECK(lava != nullptr && !lava->refused());
+  const br::Material* both = set.book.find("textures/t/both");
+  CHECK(both != nullptr && both->cull != br::Cull::none);  // the played game's
+  const br::Material* shadow = set.book.find("shadow");
+  CHECK_MSG(shadow != nullptr && !shadow->refused(), shadow != nullptr ? shadow->fault : "");
+  // By the other game's rules the played game's own word is refused.
+  const ct::MaterialSet wrong = ct::open_materials(files, theirs);
+  const br::Material* refused = wrong.book.find("shadow");
+  CHECK(refused != nullptr && refused->refused());
+}
+
 TEST(a_script_counts_on_the_pictures_and_videos_the_files_hold) {
   const ct::SearchPath files = make_files();
   const ct::MaterialSet set = ct::open_materials(files);
