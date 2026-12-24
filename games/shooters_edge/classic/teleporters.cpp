@@ -6,6 +6,7 @@
 // ge:test tests/classic_teleporters_test.cpp
 #include "shooters_edge/classic/teleporters.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 #include <string>
 
@@ -147,6 +148,25 @@ sh::Teleporters level_pushers(const ge::brush::Map& map) {
 
 sh::Teleporters level_teleporters(const ge::brush::Map& map) {
   return map.family == ge::brush::Family::v38 ? q2_teleporters(map) : q1_teleporters(map);
+}
+
+std::vector<sh::Vec3f> teleport_exits(const ge::brush::Map& map) {
+  std::vector<sh::Vec3f> out;
+  for (const ge::brush::Entity& e : map.entities) {
+    const std::string& is = e.get("classname");
+    if (is != "trigger_teleport" && is != "misc_teleporter" && is != "target_teleporter") continue;
+    const std::string& target = e.get("target");
+    if (target.empty()) continue;
+    for (const ge::brush::Entity& to : map.entities) {
+      if (to.get("targetname") != target) continue;
+      const sh::Vec3f at = vec_of(to.get("origin"));
+      if (std::ranges::none_of(out, [&](const sh::Vec3f& o) {
+            return o.x == at.x && o.y == at.y && o.z == at.z;
+          }))
+        out.push_back(at);
+    }
+  }
+  return out;
 }
 
 }  // namespace ge::classic

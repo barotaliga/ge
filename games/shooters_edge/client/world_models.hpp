@@ -462,6 +462,8 @@ struct WorldModels {
   // The map's teleporters where they are drawn as standing water now (world_draw_glass.cpp), for
   // the effects that stir it; null: they are not.
   const ge::glass::Plan* portals = nullptr;
+  // Where the level's teleporters send (classic/teleporters.hpp's teleport_exits, map units).
+  std::span<const ge::shooter::Vec3f> exits;
   std::vector<Lamp> lamps;  // this frame's lamps a model is shaded by (model_lamps.hpp)
   // A vertex-animated model's pitch tips its nose up (Quake's entities), so it is drawn reversed;
   // false for a game whose every entity pitches nose-down (Quake II: GameAdapter::pitch_down).

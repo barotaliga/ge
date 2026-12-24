@@ -50,7 +50,8 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out);
 void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& out,
                    const Placed& self, bool has_self);
 // The teleporters' water (world_fx_portals.cpp): a round's way to the wall it struck, this frame's
-// warps through one, and what flew, after every other stage.
+// warps told the way each came or went (WarpWay) with its splash, and what flew, after every
+// other stage.
 void portal_round(const FxState& s, const sh::Vec3f& from, const sh::Vec3f& at,
                   const ge::render::StrikeRound& round, FxFrame& out);
 void portal_warps(const FxScene& l, FxState& s, FxFrame& out);

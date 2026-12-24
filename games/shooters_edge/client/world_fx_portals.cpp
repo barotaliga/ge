@@ -7,11 +7,12 @@
 //   (FxState::slugs), a held bolt some ten times a second, a missile by the way it flew since the
 //   last frame, and the last one on past its end: the wall it met may lie right behind the face.
 // - WHO GOES IN is a player who left (warps.hpp) within reach of a teleporter's face. Who comes OUT
-//   of one arrived with a face close by, or behind his back.
+//   of one arrived with a face close by, or behind his back. Whoever comes out where there is no
+//   water is built up there (WarpWay::built).
 //
 // ge:summary What stirs a teleporter's water: shots, missiles, blasts, who goes in and comes out
 // ge:keywords portal teleporter water splash world-fx step_fx_portals portal_round came_through
-// ge:keywords portal-shot crossing slipgate arrival departure
+// ge:keywords warp-way built dry-pad teleport_exits portal-shot crossing slipgate arrival departure
 // ge:skill render shooter water
 // ge:test tests/shooters_edge_world_fx_portals_test.cpp
 #include <algorithm>
@@ -36,6 +37,7 @@ constexpr double kJumpM = 10;        // a missile that moved this far in a frame
 constexpr double kPastEndM = 0.8;    // how far a missile's last way runs on, at most
 constexpr double kTakenM = 2;        // who left this near a face went into it
 constexpr double kOutBackM = 4, kOutNearM = 1.2;  // who came out of one stands no farther off
+constexpr float kExitUnits = 48;  // who appears this near a teleporter's way out came by it
 constexpr double kInMs = 5, kOutMs = 6;           // how fast, m/s
 
 void shot(FxFrame& out, const double from[3], const double to[3], double weight) {
@@ -133,14 +135,15 @@ bool came_through(const ge::glass::Plan& plan, const double at[3], double yaw,
 }
 
 void portal_warps(const FxScene& l, FxState& s, FxFrame& out) {
-  if (s.models == nullptr || s.models->portals == nullptr) return;
-  const ge::glass::Plan& plan = *s.models->portals;
-  for (const Warp& w : s.began) {
+  if (s.models == nullptr) return;
+  const ge::glass::Plan* plan = s.models->portals;
+  for (Warp& w : s.began) {
     double at[3];
     put(engine_point(w.at), at);
     PortalCrossing c;
     if (!w.arriving) {
-      const ge::brush::PortalNear n = ge::brush::near_portal(plan, at, kTakenM);
+      if (plan == nullptr) continue;
+      const ge::brush::PortalNear n = ge::brush::near_portal(*plan, at, kTakenM);
       if (n.sheet < 0) continue;
       const double off = std::max(n.off, 0.05);
       for (int k = 0; k < 3; ++k) {
@@ -150,11 +153,20 @@ void portal_warps(const FxScene& l, FxState& s, FxFrame& out) {
         c.way[k] = toward ? (n.at[k] - at[k]) / off * kInMs : -n.out[k] * kInMs;
       }
       out.portals.crossings.push_back(c);
+      set_way(s.warps, w, WarpWay::water);
       continue;
     }
-    if (!teleported(s.warps, w) || !l.placed_of) continue;
-    const double yaw = double(l.placed_of(w.entity).angles.y) * ge::core::kPi / 180;
-    if (came_through(plan, at, yaw, c)) out.portals.crossings.push_back(c);
+    // A teleport whose near end is out of sight shows its far end alone: known by the place.
+    const bool by_place = std::ranges::any_of(s.models->exits, [&](const sh::Vec3f& e) {
+      return std::fabs(e.x - w.at.x) < kExitUnits && std::fabs(e.y - w.at.y) < kExitUnits &&
+             std::fabs(e.z - w.at.z) < kExitUnits;
+    });
+    if (!by_place && !teleported(s.warps, w)) continue;
+    const double yaw =
+        l.placed_of ? double(l.placed_of(w.entity).angles.y) * ge::core::kPi / 180 : 0;
+    const bool wet = plan != nullptr && l.placed_of && came_through(*plan, at, yaw, c);
+    if (wet) out.portals.crossings.push_back(c);
+    set_way(s.warps, w, wet ? WarpWay::water : WarpWay::built);
   }
 }
 

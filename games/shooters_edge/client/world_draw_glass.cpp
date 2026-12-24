@@ -23,6 +23,7 @@
 #include "prof/zones.hpp"
 #include "render/glass.hpp"
 #include "render/portal_water.hpp"
+#include "shooters_edge/classic/teleporters.hpp"
 #include "shooters_edge/client/figure_box.hpp"
 #include "shooters_edge/client/figures_living.hpp"
 #include "shooters_edge/client/view.hpp"
@@ -106,6 +107,9 @@ void bind_world_glass(ge::gpu::Device& d, WorldDraw& f) {
 }
 
 void take_world_glass(ge::gpu::Device& d, WorldDraw& f, ba::Options& o) {
+  if (!f.exits_read) f.exits = ge::classic::teleport_exits(f.scene.map);
+  f.exits_read = true;
+  f.models.exits = f.exits;
   const int level = level_of(f);
   const bool on = level > 0 && o.mode == ba::Mode::v2 && !o.no_world && o.unlit <= 0;
   if (on && !f.modern_later && level != f.glass_level &&

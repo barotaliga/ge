@@ -281,6 +281,9 @@ struct WorldDraw {
   std::vector<gr::Blast> lit_puffs;
   std::vector<gr::MuzzleFire> lit_flames;
   WorldModels models;
+  std::vector<ge::shooter::Vec3f> exits;  // WorldModels::exits
+  bool exits_read = false;
+  bool held_plain = false;  // his weapon stopped being built: he fired it or put it away
   std::vector<ba::Mover> movers;  // this frame's (place_brushes)
   gr::HeldModels held;
   ge::viewmodel::Placement last_place;                 // the weapon's placement a frame ago

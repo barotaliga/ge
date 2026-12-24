@@ -15,7 +15,10 @@
 //   blown in as ash from ahead of him, each flake on a way of its own landing on his skin as it
 //   appears there (FxState::models), whole after kArriveS. The local player's own arrival throws
 //   no ash and keeps the weapon whole (`held_shown` 1); only his view's edges are touched
-//   (`arrival_s`, r_arrival). That is the enhanced warp (`FxSwitches::warps`: r_warps in the
+//   (`arrival_s`, r_arrival). One who comes out of a teleporter at a DRY far end is BUILT there
+//   instead, feet first, of dust and glowing flakes (render/assemble.hpp), a lamp in his middle
+//   while he glows, and the local player's weapon in his hands with him (`held_built_s`); one who
+//   goes into or comes out of a teleporter's WATER only splashes (world_fx_portals.cpp). That is the enhanced warp (`FxSwitches::warps`: r_warps in the
 //   modern look); off, the original: the figure there or gone at once and the teleport's fog at
 //   each end (in a campaign the program's own; with the dust on, the program's fog at a player's
 //   warp is left out).
@@ -129,6 +132,7 @@ struct ThingsHead;
 // The enhanced effects asked for (all off: the classic effects).
 struct FxSwitches {
   bool muzzles = false, explosions = false, trails = false, beams = false, hits = false;
+  float flakes = 1;     // the share of its flakes a body built at a dry pad throws (r_particles)
   bool warps = false;   // r_warps: a player's teleport and spawn as dust (warps.hpp)
   double arrival = 0;   // r_arrival under r_warps: the own arrival's warp of the view, 0 none
   bool decals = false;  // r_decals: the marks the weapons leave (scorches, holes, the bolt's burns)
@@ -714,6 +718,9 @@ struct FxFrame {
   // starts a held bolt and the player's shots there while the hand holds one of ours in its slot.
   bool hand_tip_drawn = false;
   ge::shooter::Vec3f hand_tip{};
+  // His own arrival at a teleport's dry far end: s into it (below 0: none). His weapon is built up
+  // in his hands with him, until he fires it or puts it away.
+  double held_built_s = -1;
   float held_shown = 1;      // the weapon in hand's warp: the local player's arrival
   bool rules_blend = false;  // the rules' own tint is what `blend` holds (above)
   // Whether the server allows see-through liquids (look.hpp's `watervis_allowed`; a demo always).
