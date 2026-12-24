@@ -100,9 +100,14 @@ bool hurt_gate(std::span<const EntityBlock> blocks, const EntityBlock& b) {
   if (!cn || std::strcmp(cn, "trigger_hurt") != 0 || !name || !name[0] || !dmg ||
       std::atof(dmg) < kHurtKills || (sf && (std::atoi(sf) & 1) != 0))
     return false;
+  const auto named = [&](const EntityBlock& d, const char* key) {
+    const char* v = block_value(d, key);
+    return v != nullptr && std::strcmp(v, name) == 0;
+  };
+  // One that its name turns on and off (flag 2) is as good as taken away by what fires it.
+  const bool turns_off = sf != nullptr && (std::atoi(sf) & 2) != 0;
   for (const EntityBlock& d : blocks)
-    if (const char* kt = block_value(d, "killtarget"); kt && std::strcmp(kt, name) == 0)
-      return true;
+    if (named(d, "killtarget") || (turns_off && named(d, "target"))) return true;
   return false;
 }
 
@@ -144,6 +149,52 @@ bool push_carries_into(const HurtBox& push, int angle, const HurtBox& kill) {
   return !apart(landed.mins.x, landed.maxs.x, kill.mins.x, kill.maxs.x) &&
          !apart(landed.mins.y, landed.maxs.y, kill.mins.y, kill.maxs.y) &&
          !apart(landed.mins.z, landed.maxs.z, kill.mins.z, kill.maxs.z);
+}
+
+int64_t clear_take_offs(const NavGraph& g, const std::vector<HurtBox>& boxes,
+                        std::vector<uint8_t>& harm) {
+  // Whether his own box, stood at `o`, is clear of every killing box seen from above, or high
+  // enough over it that no slope beside him leads down to it.
+  const auto on_the_lip = [&](Vec3f o) {
+    for (const HurtBox& b : boxes)
+      if (o.z + 32 > b.mins.z && o.z - 24 < b.maxs.z + kTakeOffOver && o.x + 16 > b.mins.x - 8 &&
+          o.x - 16 < b.maxs.x + 8 && o.y + 16 > b.mins.y - 8 && o.y - 16 < b.maxs.y + 8)
+        return false;
+    return true;
+  };
+  // Whether `o` stands on something laid across the killing box: well over it, and it under him.
+  const auto on_a_bridge = [&](Vec3f o) {
+    bool under = false;
+    for (const HurtBox& b : boxes) {
+      if (o.x < b.mins.x || o.x > b.maxs.x || o.y < b.mins.y || o.y > b.maxs.y ||
+          o.z + 32 <= b.mins.z)
+        continue;
+      if (o.z - 24 < b.maxs.z + kTakeOffOver) return false;
+      under = true;
+    }
+    return under;
+  };
+  int64_t bridges = 0;
+  for (size_t n = 0; n < g.nodes.size() && n < harm.size(); n++)
+    if (harm[n] != 0 && on_a_bridge(g.nodes[n].origin)) {
+      harm[n] = 0;
+      bridges++;
+    }
+  std::vector<int32_t> clear;
+  for (size_t n = 0; n < g.nodes.size() && n < harm.size(); n++) {
+    if (harm[n] == 0 || !on_the_lip(g.nodes[n].origin)) continue;
+    bool stands = false, over = false;  // floor beside it that is no lip, a jump to such a floor
+    for (int32_t k = 0; k < g.nodes[n].links; k++) {
+      const NavLink& l =
+          g.links[static_cast<size_t>(g.nodes[n].first_link) + static_cast<size_t>(k)];
+      if (harm[static_cast<size_t>(l.to)] != 0) continue;
+      stands = stands || l.kind == NavKind::walk;
+      over = over || l.kind == NavKind::jump;
+    }
+    if (stands && over) clear.push_back(static_cast<int32_t>(n));
+  }
+  for (const int32_t n : clear) harm[static_cast<size_t>(n)] = 0;
+  return bridges + static_cast<int64_t>(clear.size());
 }
 
 int64_t cut_hurt_links(NavGraph& g, const std::vector<HurtBox>& boxes) {

@@ -5,7 +5,8 @@
 // its floor (`nav_bridge_under`).
 //
 // ge:summary Which doors are a stair: sinking ones of one name, or steps raised out of a liquid
-// ge:keywords covers_stair slab nav_bridge_under under start-open e2m6
+// ge:keywords hung_bridge drawbridge cables bunk1 covers_stair slab nav_bridge_under under
+// ge:keywords start-open e2m6
 // ge:keywords raised_step raised-stair lowered_span drawbridge lava e3m3
 // ge:keywords folded_stair fold-out steps plinth boss1
 // ge:keywords sunk_stair sunk_step sinking-stair pillar e1m6 e1m3
@@ -81,6 +82,46 @@ bool lowered_span(const EntityBlock& b, ge::shooter::Vec3f mins, ge::shooter::Ve
   return sh::box_free(world, {x, y, maxs.z - way + 25}) &&
          sh::box_free(world, {x, y, mins.z - way - 33}) &&
          sh::box_free(world, {x, y, mins.z - way - 33 - kSpanDeep});
+}
+
+bool hung_bridge(ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs, const MoveWorld& world) {
+  namespace sh = ge::shooter;
+  constexpr float kStride = 16;  // walked over in strides of this, units
+  constexpr float kPast = 24;    // from and to this far past its ends, and looked down this far
+                                 // past its sides
+  constexpr float kDrop = 64;    // the drop beside it, at least
+  const bool along_x = maxs.x - mins.x >= maxs.y - mins.y;
+  const float mid = along_x ? (mins.y + maxs.y) * 0.5f : (mins.x + maxs.x) * 0.5f;
+  const float from = (along_x ? mins.x : mins.y) - kPast, to = (along_x ? maxs.x : maxs.y) + kPast;
+  const auto at = [&](float run, float side, float z) {
+    return along_x ? sh::Vec3f{run, side, z} : sh::Vec3f{side, run, z};
+  };
+  // The floor before its near end.
+  float z = maxs.z + kPast + 1;
+  while (z > mins.z && !sh::box_free(world, at(from, mid, z))) z -= kStride;
+  const sh::HullTrace first =
+      sh::player_trace(world, at(from, mid, z), at(from, mid, mins.z - kStepUp));
+  if (first.startsolid || first.fraction >= 1) return false;
+  z = first.endpos.z;
+  const int strides = static_cast<int>(std::ceil((to - from) / kStride));
+  for (int i = 1; i <= strides; i++) {
+    const float a = from + kStride * static_cast<float>(i - 1), b = a + kStride;
+    const sh::HullTrace up = sh::player_trace(world, at(a, mid, z), at(a, mid, z + kStepUp));
+    const sh::HullTrace on = sh::player_trace(world, up.endpos, at(b, mid, up.endpos.z));
+    if (on.startsolid || on.fraction < 1) return false;
+    const sh::HullTrace down = sh::player_trace(world, on.endpos, at(b, mid, z - kStepUp));
+    if (down.fraction >= 1) return false;
+    z = down.endpos.z;
+    if (i != strides / 2) continue;
+    for (const float side :
+         {(along_x ? mins.y : mins.x) - kPast, (along_x ? maxs.y : maxs.x) + kPast}) {
+      const sh::Vec3f beside = at(b, side, z + 1);
+      if (!sh::box_free(world, beside) ||
+          sh::player_trace(world, beside, at(b, side, z - kDrop)).fraction < 1)
+        return false;
+    }
+  }
+  return true;
 }
 
 bool covers_stair(ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs, const MoveWorld& world) {

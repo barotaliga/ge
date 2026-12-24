@@ -16,6 +16,8 @@
 #include <cstdint>
 #include <functional>
 #include <span>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -54,6 +56,9 @@ int edict_of(const ge::shooterbots::BotView& s, const char* model);
 int way_edict_by_box(const ge::shooterbots::BotView& s, ge::shooter::Vec3f lo,
                      ge::shooter::Vec3f hi);
 
+// Which of the graph's killing boxes (`NavGraph::hurt_boxes`) the field `d` is; -1 none.
+int32_t way_hurt_box(const ge::shooterbots::NavGraph& g, const ge::shooter::Edict& d);
+
 // Quake's doors that touch move as one, and a group with a name opens only to what fires it: an
 // unnamed leaf of a named group is as shut as its named mate (e4m1's flood gate, opened by the
 // button that fires its partner, kept him pressing on it for the whole map). Each unnamed leaf
@@ -73,6 +78,25 @@ sh::Vec3f spawned_at(const EntityBlock& b);
 // one still rising or sinking again, as e2m6's pool bridges do on their clock, is still shut), or
 // is gone.
 bool locked_moved(const WayThrough& w, const ge::shooterbots::BotView& s, size_t k);
+// Exit `st` leads to map `goes`: whether he has played it, and which of `been` (in the order he
+// left them) it was the last time.
+void way_note_been(const std::vector<std::string>& been, std::string_view goes, WayStep& st);
+// Whether of two ways back to maps he has played `a`, `a_cost` away, is taken before `b`: the map
+// left longest ago first, the nearer of two to the same.
+bool way_back_first(const WayStep& a, double a_cost, const WayStep& b, double b_cost);
+
+// Whether train `p.train` is on its way now, off the corners it stands on.
+bool off_its_stops(const ge::shooterbots::BotView& s, const WayThrough::Passing& p);
+// Whether door `ent` is one a train opens in passing and that train is off its rest now.
+bool train_passing(const WayThrough& w, const ge::shooterbots::BotView& s, int32_t ent);
+// Whether locked door `k`, open at `t` or not (`moved`), shuts again before he gets to it from
+// `self`: it has done so by itself more than once, and what is left of the time it stands open is
+// less than the run there takes.
+bool shuts_first(WayThrough& w, const ge::shooterbots::BotView& s, size_t k, bool moved, float t,
+                 ge::shooter::Vec3f self);
+
+// The mover the link from node `a` to node `b` goes through or past, -1: none.
+int32_t way_link_mover(const ge::shooterbots::NavGraph& g, int32_t a, int32_t b);
 
 // Every node a player at `from` gets to past no door in `barred` (nav_reach with the doors), on
 // the links his `jumper` takes (no rocket jump without a launcher: base1's exit, reached by one

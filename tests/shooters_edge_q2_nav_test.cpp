@@ -250,6 +250,13 @@ TEST(afloat_under_a_ledge_he_rises_to_the_node_the_water_takes_him_to) {
   CHECK(bt::rise_to(*f, *h.r, 1, {-300, 0, 40}) == -1);  // no ledge near
 }
 
+TEST(q2_prisoners_are_left_in_peace_and_hunters_are_not) {
+  const bt::BotArsenal& a = bt::q2_arsenal();
+  CHECK(a.harmless("models/monsters/insane/tris.md2"));
+  CHECK(!a.harmless("models/monsters/infantry/tris.md2"));
+  CHECK(!a.harmless("models/objects/barrels/tris.md2"));
+}
+
 TEST(q2_arsenal_reads_a_players_numbers_and_the_maps_items) {
   const bt::BotArsenal& a = bt::q2_arsenal();
   CHECK(a.weapons.size() == 10 && a.ammo_count == 6);

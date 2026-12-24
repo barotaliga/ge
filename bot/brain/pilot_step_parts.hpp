@@ -136,6 +136,7 @@ Vec3f pursue(const Pilot& p, Vec3f at, float look);
 Vec3f via_aim(const Pilot& p, const PilotSense& s, Vec3f at, float look, Vec3f aim);
 void via_check(Pilot& p, const PilotSense& s, float speed);
 Vec3f aim_clear(const Pilot& p, const MoveWorld& world, Vec3f o, Vec3f at, Vec3f aim, Vec3f target);
+bool onto_line(const Pilot& p, Vec3f o, Vec3f at, Vec3f target);
 WalkWay foresee(const Pilot& p, const PilotSense& s, Vec3f aim, Vec3f near, Want& w, ai::Why* why,
                 bool& fall);
 
@@ -177,6 +178,27 @@ bool lands_to_turn(const Pilot& p, const PilotSense& s, Vec3f B, Vec3f next, int
 // In a jump's air beside its line `A` to `B`, with a wall ahead that the line passes (a pillar's
 // corner): true with `aim` a point of the line a little ahead, to steer back onto first.
 bool round_the_wall(const PilotSense& s, Vec3f A, Vec3f B, Vec3f& aim);
+
+// (`airhome`) A jump's flight at `s` over a pit brought down on `B`: the keys toward the velocity
+// that lands there less the one he has, in `w`. False where it is no such flight (no harm or deep
+// fall under it, an air that caps the wish, never down to `B`'s height).
+bool fly_home(const MoveSettings& move, Pilot& p, const PilotSense& s, Vec3f B, Want& w);
+
+// Whether lava, slime or a killing box lies a step to a side of `B`, where a drop comes down: the
+// fall onto it is flown home as a jump is (bunk1's gate beam over the lava, 330 under the walk).
+bool drops_by_harm(const Pilot& p, const PilotSense& s, Vec3f B);
+// Whether one of the monsters he sees stands on `T`, where a jump comes down.
+bool landing_taken(const PilotSense& s, Vec3f T);
+// A jump over a pit about to be run at or pressed (`now`), held a while: a monster on its landing
+// is shot first, and a landing's brake is let finish. `now` false and the reason, else null.
+const char* landing_held(Pilot& p, const PilotSense& s, Vec3f T, float dt, bool& now, Want& w);
+
+// The keys that take the speed off a player who is to stand where he is (none once he stands).
+void brake_keys(const Pilot& p, const PilotSense& s, Want& w);
+
+// Just landed on a ledge he would slide off (`fly_home`): the brake held until he is slow, whatever
+// the way on is by then. Whether it is.
+bool land_brake_on(const Pilot& p, const PilotSense& s, Want& w);
 float view_when_keys_land(const Pilot& p, float want, int msec);
 bool flip_ahead(const Pilot& p, const PilotSense& s, float& back, float& v);
 float d_to_flip(const Pilot& p, const PilotSense& s);
@@ -186,6 +208,10 @@ float lip_crossing(const MoveWorld& world, Vec3f o, float vh, float way);
 void strafe_across(Pilot& p, float vh, float off, Want& w, float dt);
 bool lip_ahead(const MoveWorld& world, Vec3f o, Vec3f v, int msec);
 bool deep_drop_here(const Pilot& p, const PilotSense& s);
+// How much of a run steps off the link `a` -> `b` here, 0..1: 1 for any but a deep drop with harm
+// beside where it lands, which is stepped off at the pace that lands on it, 0 until the run is down
+// to it (bunk1's from the high walk onto the bridge hung over the lava: run off, he flew past it).
+float drop_pace(const Pilot& p, const PilotSense& s, int32_t a, int32_t b);
 // The wait for a moving platform the route jumps onto: at the jump's run-up, the view down it, so
 // that he goes when it stops (it stands there for a second or two).
 void await_platform(const Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, int msec,

@@ -767,6 +767,11 @@ namespace ge::shooterbots {
 //   braked before it, not at it (look_ahead.hpp `WalkStart::pit_z`).
 // - `handarc`: a sweep of the view at ease (a hop start's and a hop's too) moves the pitch a
 //   little with it, as an arm's arc does, not dead level (bot.hpp `handarc`).
+// - `airhome`: a jump's flight is steered by the keys to come down on its target, where the air
+//   lets a key push at any speed (Quake II, Quake III; pilot_jump.cpp `fly_home`).
+// - `brinkstill`: no dodge for a moment after the brink guard held him on a ledge.
+// - `belthop`: on ground that carries him back (a conveyor belt), he hops along it: in the air it
+//   has no hold on him (pilot_movers.hpp `belt_drags`).
 // - `blowlook`: hit by someone he does not see, he turns to the way it came from (blow_look.hpp).
 // - `runupkeys`, `underway`: judging, in no preset. The numbers: docs/goals/M18r.md.
 enum class Feature : uint8_t {
@@ -983,9 +988,12 @@ enum class Feature : uint8_t {
   moverdodge,
   edgeseen,
   handarc,
+  airhome,
+  brinkstill,
+  belthop,
   trial,
 };
-constexpr size_t kFeatures = 214;
+constexpr size_t kFeatures = 217;
 // The feature's name as a command line or a console writes it ("swimaim").
 const char* feature_name(Feature f);
 
