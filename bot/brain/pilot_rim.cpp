@@ -271,9 +271,12 @@ bool hop_out(Pilot& p, const PilotSense& s, float t, Want& w) {
   Vec3f to = across(s.origin, a) > across(a, b) ? a : b;
   // Not at the end a jump does not reach: with one rim 48 over him and the other 32, he jumped at
   // the higher one until the time ran out.
-  if (to.z - s.origin.z > kHopOutMost) to = a.z < b.z ? a : b;
-  p.pocket_to = to;
-  p.pocket_s = p.clock_s;
+  if (to.z - s.origin.z > kHopOutMost) {
+    to = a.z < b.z ? a : b;
+    // In the air the keys stay on it, off his way (`hop_on`).
+    p.pocket_to = to;
+    p.pocket_s = p.clock_s;
+  }
   w.yaw = unwrap(yaw_at(s.origin, to), p.yaw);
   w.forward = 1;
   w.side = 0;

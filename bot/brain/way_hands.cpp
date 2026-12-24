@@ -257,7 +257,8 @@ namespace {
 // A body that blocks as a box (a monster, a barrel; not a player) alive against him: its box within
 // kWayAgainst of his.
 constexpr float kWayAgainst = 8;
-constexpr double kPinned_s = 4;      // still for this long: long commands too (`long_pull`), s
+constexpr double kPinned_s = 4;      // not moved at all this long: long commands (`long_pull`), s
+constexpr float kPinnedIn = 1;       // or by less than this, units
 constexpr int kPullTicks = 4;        // the time of this many
 constexpr int kPullMost = 60;        // and no longer than this, ms
 constexpr int kWaysOut = 16;         // the ways a wedge with neither side open is tried
@@ -338,10 +339,14 @@ void unwedge(Wedge& w, Fighter& f, const ge::shooterbots::BotView& s, int me, do
              sh::MoveCmd& cmd, bool held, WayThrough* way) {
   const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
   if (way != nullptr && !held && e.health > 0) body_sways(w, *way, f, s, me, t);
+  if (held || e.health <= 0 || dist(e.origin, w.pinned_at) > kPinnedIn) {
+    w.pinned_at = e.origin;
+    w.pinned_since = t;
+    w.pull_ms = w.pulls = 0;
+  }
   if (held || e.health <= 0 || dist(e.origin, w.still_at) > kWayStuck) {
     w.still_at = e.origin;
     w.still_since = t;
-    w.pull_ms = w.pulls = 0;
     return;
   }
   if (t - w.still_since < kWayStuck_s || (cmd.forward == 0 && cmd.side == 0)) return;
@@ -372,8 +377,9 @@ void unwedge(Wedge& w, Fighter& f, const ge::shooterbots::BotView& s, int me, do
     }
   }
   // Two seconds in four, a side open or not: the look aside is from a step over the floor, and
-  // over the crack that holds him.
-  if (t - w.still_since >= kPinned_s && phase % 4 >= 2 && body_against(s, me) < 0) {
+  // over the crack that holds him. Only where nothing moves him: e3m4's shaft was not climbed by
+  // one who swayed there with half his commands empty.
+  if (t - w.pinned_since >= kPinned_s && phase % 4 >= 2 && body_against(s, me) < 0) {
     long_pull(w, phase / 4 * 2 + phase % 2, cmd);
     return;
   }

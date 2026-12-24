@@ -581,8 +581,8 @@ struct Pilot {
   // And, for "end" and "room", what the stretch ended at (`hop_stretch_end`): "goal", "climb",
   // "leap", "mover", "teleport", "lip", "side", "link", "" none.
   const char* hop_end_at = "";
-  // The hop out of a pocket under the way (`hop_out` in pilot_rim.hpp): the end it is for, and
-  // since when; under 0 none.
+  // The hop out of a pocket at the end his way does not go to first (`hop_out` in pilot_rim.hpp):
+  // that end, and since when; under 0 none.
   Vec3f pocket_to;
   double pocket_s = -1;
   bool hop_out =

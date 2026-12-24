@@ -26,9 +26,10 @@ Vec3f mid_floor(const Pilot& p, const MoveWorld& world, Vec3f from, Vec3f aim);
 // A POCKET he has fallen into a little deeper than a stair's step, the way just over its rim (its
 // two nodes over his feet by more than the move climbs and less than a jump rises) and no nearer
 // to it for a moment, `t` the route's clock: `w` jumps at it, true (cool1's pool rim, 20 units
-// deep: he and a helper walked at its side for minutes).
+// deep: he and a helper walked at its side for minutes). With one end out of a jump's reach, the
+// other.
 bool hop_out(Pilot& p, const PilotSense& s, float t, Want& w);
-// That jump flown: `w` toward the end it was for until he is over it or down again, true.
+// Such a jump at the other end flown: `w` toward it until he is over it or down again, true.
 bool hop_on(Pilot& p, const PilotSense& s, Want& w);
 
 // A NARROW LANDING (a rail, a beam) flown onto: where he comes down on it, the node `b` moved back

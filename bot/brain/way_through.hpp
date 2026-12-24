@@ -592,6 +592,8 @@ struct Wedge {
   int body = -1;                         // the body he is up against, no fight of his (-1: none)
   double body_since = 0, body_seen = 0;  // since when, and last
   sh::Vec3f body_at;                     // and where he stood as he came up against it
+  sh::Vec3f pinned_at;                   // where no key has moved him from at all
+  double pinned_since = 0;               // since when
   // The time of the commands held back for one long one (`long_pull`), ms, and how many.
   int pull_ms = 0, pulls = 0;
 };
