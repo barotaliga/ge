@@ -559,7 +559,7 @@ const GlassWork& prepare_glass(gpu::Device& device, Glass& g, const FrameView& v
   for (uint32_t i = 0; i < g.plan.sheets.size(); ++i) {
     const glass::Sheet& s = g.plan.sheets[i];
     if (i < hidden.size() && hidden[i]) continue;
-    if (s.picture >= g.picture_groups.size()) continue;
+    if (s.kind != glass::Kind::portal && s.picture >= g.picture_groups.size()) continue;
     const Vec3 to{view.eye[0] - s.middle.x, view.eye[1] - s.middle.y, view.eye[2] - s.middle.z};
     if (dot(to, s.normal) <= 1e-4) continue;
     const Glass::Bounds& b = g.bounds[i];
@@ -671,11 +671,14 @@ void encode_glass_soften(const Glass& g, const gpu::PipelineSet& pipelines, Fram
 
 void draw_glass(const Glass& g, const gpu::PipelineSet& pipelines, OverPass& over,
                 const FrameGroup& frame) {
-  if (g.order.empty()) return;
+  // The portals' water is drawn by its own pass (render/portal_water.hpp).
+  const auto pane = [&](uint32_t i) { return g.plan.sheets[i].kind != glass::Kind::portal; };
+  if (std::none_of(g.order.begin(), g.order.end(), pane)) return;
   wgpu::RenderPassEncoder& pass = over.open();
   pass.SetBindGroup(0, frame.surface);
   pass.SetBindGroup(1, g.pane_group);
   for (const uint32_t i : g.order) {
+    if (!pane(i)) continue;
     const glass::Sheet& s = g.plan.sheets[i];
     pass.SetBindGroup(2, g.picture_groups[s.picture]);
     pass.SetPipeline(pipelines.render(g.p_through));

@@ -22,7 +22,7 @@ struct LabBlock {
 @group(1) @binding(2) var old_sampler: sampler;
 @group(2) @binding(0) var skin: texture_2d<f32>;
 @group(2) @binding(1) var skin_sampler: sampler;
-@group(2) @binding(2) var<uniform> stuff: vec4f;  // relight_scene.hpp's Stuff
+@group(2) @binding(2) var<uniform> stuff: vec4f;  // relight_scene.hpp's Stuff; yzw: how far a figure has walked
 
 struct VertexIn {
   @location(0) at: vec3f,
@@ -40,7 +40,8 @@ struct VertexOut {
 
 @vertex
 fn vs_main(in: VertexIn) -> VertexOut {
-  return VertexOut(frame.view_proj * vec4f(in.at - frame.eye.xyz, 1.0), in.at, in.normal, in.uv, in.light_uv);
+  let at = in.at + stuff.yzw;
+  return VertexOut(frame.view_proj * vec4f(at - frame.eye.xyz, 1.0), at, in.normal, in.uv, in.light_uv);
 }
 
 struct FragmentOut {

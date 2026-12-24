@@ -1,0 +1,531 @@
+// A teleporter's water on the GPU (portal_water.hpp): which portals are stepped and drawn, their
+// fields and drops uploaded, what goes through them, the copy and the two draws.
+//
+// ge:summary A teleporter's water on the GPU: pools stepped, fields uploaded, shots, the draws
+// ge:keywords render portal teleporter water create_portal_water shoot_portals cross_portal pool
+// ge:skill render water
+// ge:test tests/render_portal_water_test.cpp
+#include "render/portal_water.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+#include "render/portal_copy.wgsl.hpp"
+#include "render/portal_water.wgsl.hpp"
+#include "render/sky.hpp"
+
+namespace ge::render {
+
+namespace {
+
+using BU = wgpu::BufferUsage;
+using core::Vec3;
+using water::StandingDrop;
+
+constexpr uint32_t kCells = water::kStandingCells;
+constexpr uint32_t kMaxFaces = 2 * kMaxPortalWaters;
+constexpr uint32_t kMaxDrops = 1536;
+constexpr uint32_t kThreads = 64;  // texels a side of the threads' volume
+constexpr uint32_t kThreadLevels = 5;
+constexpr size_t kDropFloats = 16;
+
+struct Row {
+  float hold[4], size[4];
+  uint32_t cells[4];
+  float front[4];
+};
+struct LookRow {
+  float keep[4], thread[4], mote[4], who[4], more[4];
+};
+
+double dot(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+
+// A world point in a pool's own frame: along, up, out of the front.
+void in_frame(const glass::Sheet& s, const double at[3], double out[3]) {
+  const Vec3 d{at[0] - s.middle.x, at[1] - s.middle.y, at[2] - s.middle.z};
+  out[0] = dot(d, s.across);
+  out[1] = dot(d, s.up);
+  out[2] = dot(d, s.normal);
+}
+void way_in_frame(const glass::Sheet& s, const double way[3], double out[3]) {
+  const Vec3 d{way[0], way[1], way[2]};
+  out[0] = dot(d, s.across);
+  out[1] = dot(d, s.up);
+  out[2] = dot(d, s.normal);
+}
+
+// A small number as a half float: 0 below 2^-14, for fields that lie well inside a half's range.
+uint16_t half_of(float f) {
+  uint32_t b;
+  std::memcpy(&b, &f, 4);
+  const uint32_t sign = (b >> 16) & 0x8000u, size = b & 0x7fffffffu;
+  const uint32_t kept = ((size + 0x1000u) >> 13) - 0x1c000u;
+  return static_cast<uint16_t>(sign | (size < 0x38800000u ? 0u : kept));
+}
+
+// Where on the picture a face's water may lie, px, widened for what it bends in; false: nowhere.
+void take_rect(const FrameUniforms& u, const glass::Sheet& s, double stands, double lo[2],
+               double hi[2]) {
+  for (int k = 0; k < 8; ++k) {
+    const double a = (k & 1 ? 1 : -1) * (s.half[0] + 0.05),
+                 b = (k & 2 ? 1 : -1) * (s.half[1] + 0.05);
+    const double c = k & 4 ? stands : -s.thick - 0.05;
+    const double at[3] = {
+        s.middle.x + s.across.x * a + s.up.x * b + s.normal.x * c - static_cast<double>(u.eye[0]),
+        s.middle.y + s.across.y * a + s.up.y * b + s.normal.y * c - static_cast<double>(u.eye[1]),
+        s.middle.z + s.across.z * a + s.up.z * b + s.normal.z * c - static_cast<double>(u.eye[2])};
+    double clip[4];
+    for (int r = 0; r < 4; ++r) {
+      clip[r] = static_cast<double>(u.view_proj[12 + r]);
+      for (int i = 0; i < 3; ++i) clip[r] += static_cast<double>(u.view_proj[i * 4 + r]) * at[i];
+    }
+    if (clip[3] < 0.05) {  // a corner beside or behind the eye: the whole picture
+      lo[0] = lo[1] = -1;
+      hi[0] = hi[1] = 1;
+      return;
+    }
+    for (int i = 0; i < 2; ++i) {
+      lo[i] = std::min(lo[i], clip[i] / clip[3]);
+      hi[i] = std::max(hi[i], clip[i] / clip[3]);
+    }
+  }
+}
+
+void bind_water(gpu::Device& device, PortalWater& w) {
+  w.group = make_group(device, "portal.water", w.layout,
+                       {w.rows, w.look, w.drops, w.fields_view, w.threads_view, w.behind_view,
+                        w.clamped, w.repeated});
+}
+
+void upload_field(gpu::Device& device, PortalWater& w, const water::StandingWater& s,
+                  uint32_t layer) {
+  water::standing_field(s, w.field);
+  w.halves.resize(w.field.size());
+  for (size_t i = 0; i < w.field.size(); ++i) w.halves[i] = half_of(w.field[i]);
+  wgpu::TexelCopyTextureInfo dst{};
+  dst.texture = w.fields;
+  dst.origin = {0, 0, layer};
+  wgpu::TexelCopyBufferLayout lay{};
+  lay.bytesPerRow = static_cast<uint32_t>(s.nx) * 8;
+  lay.rowsPerImage = static_cast<uint32_t>(s.ny);
+  const wgpu::Extent3D size{static_cast<uint32_t>(s.nx), static_cast<uint32_t>(s.ny), 1};
+  device.queue.WriteTexture(&dst, w.halves.data(), w.halves.size() * 2, &lay, &size);
+}
+
+void take_drops(PortalWater& w, const water::StandingWater& s, uint32_t row) {
+  for (const StandingDrop& d : s.drops) {
+    if (w.drop_count == kMaxDrops) return;
+    const auto since = static_cast<float>(s.time + s.left - d.born);
+    if (since >= d.life) continue;
+    for (const auto& [v, last] :
+         {std::pair{d.from, d.size}, std::pair{d.leaves, since}, std::pair{d.to, d.life},
+          std::pair{d.lands, static_cast<float>(row)}}) {
+      w.drop_rows.insert(w.drop_rows.end(), v, v + 3);
+      w.drop_rows.push_back(last);
+    }
+    ++w.drop_count;
+  }
+}
+
+void add_draws(gpu::Device& device, gpu::PipelineSet& pipelines, PortalWater& w,
+               const Glass& glass) {
+  const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::portal_water, "portal_water");
+  wgpu::ColorTargetState colours[2]{};
+  colours[0].format = kHdrFormat;
+  colours[1].format = kMotionFormat;
+  wgpu::FragmentState fragment{};
+  fragment.module = module;
+  fragment.entryPoint = "fs_sheet";
+  fragment.targetCount = 2;
+  fragment.targets = colours;
+  wgpu::DepthStencilState depth{};
+  depth.format = kDepthFormat;
+  depth.depthWriteEnabled = true;
+  depth.depthCompare = wgpu::CompareFunction::GreaterEqual;  // reversed-z: nearer is greater
+  wgpu::RenderPipelineDescriptor desc{};
+  desc.label = "portal.sheet";
+  desc.layout = make_pipeline_layout(
+      device, "portal.water", {frame_layout(device, kFrameSurface), glass.pane_layout, w.layout});
+  desc.vertex.module = module;
+  desc.vertex.entryPoint = "vs_sheet";
+  desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+  desc.primitive.cullMode = wgpu::CullMode::None;
+  desc.depthStencil = &depth;
+  desc.fragment = &fragment;
+  w.p_sheet = pipelines.add_render(device, desc);
+  desc.label = "portal.drops";
+  desc.vertex.entryPoint = "vs_drop";
+  fragment.entryPoint = "fs_drop";
+  w.p_drop = pipelines.add_render(device, desc);
+}
+
+// A volume of half the side: each texel the mean of eight.
+std::vector<uint8_t> halved(const std::vector<uint8_t>& from, uint32_t side) {
+  const uint32_t to = side / 2;
+  std::vector<uint8_t> out(size_t{4} * to * to * to);
+  for (uint32_t i = 0; i < to * to * to; ++i) {
+    const uint32_t at[3] = {i % to * 2, i / to % to * 2, i / (to * to) * 2};
+    for (uint32_t k = 0; k < 4; ++k) {
+      uint32_t sum = 4;
+      for (uint32_t c = 0; c < 8; ++c)
+        sum +=
+            from[(((at[2] + (c >> 2)) * side + at[1] + ((c >> 1) & 1)) * side + at[0] + (c & 1)) *
+                     size_t{4} +
+                 k];
+      out[size_t{i} * 4 + k] = static_cast<uint8_t>(sum / 8);
+    }
+  }
+  return out;
+}
+
+wgpu::Texture threads_texture(gpu::Device& device) {
+  wgpu::TextureDescriptor td{};
+  td.label = "portal.threads";
+  td.dimension = wgpu::TextureDimension::e3D;
+  td.size = {kThreads, kThreads, kThreads};
+  td.format = wgpu::TextureFormat::RGBA8Unorm;
+  td.usage = wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst;
+  td.mipLevelCount = kThreadLevels;
+  wgpu::Texture t = device.device.CreateTexture(&td);
+  std::vector<uint8_t> px = portal_threads(kThreads);
+  for (uint32_t level = 0, side = kThreads; level < kThreadLevels; ++level, side /= 2) {
+    wgpu::TexelCopyTextureInfo dst{};
+    dst.texture = t;
+    dst.mipLevel = level;
+    wgpu::TexelCopyBufferLayout lay{};
+    lay.bytesPerRow = side * 4;
+    lay.rowsPerImage = side;
+    const wgpu::Extent3D size{side, side, side};
+    device.queue.WriteTexture(&dst, px.data(), px.size(), &lay, &size);
+    px = halved(px, side);
+  }
+  return t;
+}
+
+}  // namespace
+
+void create_portal_water(gpu::Device& device, gpu::PipelineSet& pipelines, PortalWater& w,
+                         const Glass& glass, const PortalSettings& settings) {
+  w.settings = settings;
+  w.layout =
+      make_layout(device, "portal.water",
+                  {Slot::storage_read, Slot::uniform, Slot::storage_verts, Slot::texture_array,
+                   Slot::texture_3d, Slot::texture, Slot::sampler, Slot::sampler},
+                  wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
+  w.copy_layout = make_layout(device, "portal.copy",
+                              {Slot::uniform, Slot::texture, Slot::depth, Slot::store_2d},
+                              wgpu::ShaderStage::Compute);
+  w.rows = make_buffer(device, "portal.rows", kMaxFaces * sizeof(Row), BU::Storage | BU::CopyDst);
+  w.look = make_buffer(device, "portal.look", sizeof(LookRow), BU::Uniform | BU::CopyDst);
+  w.drops = make_buffer(device, "portal.drops", size_t{kMaxDrops} * kDropFloats * 4,
+                        BU::Storage | BU::CopyDst);
+  w.corner = make_buffer(device, "portal.corner", 16, BU::Uniform | BU::CopyDst);
+  const auto use = wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst;
+  wgpu::TextureDescriptor td{};
+  td.label = "portal.fields";
+  td.size = {kCells, kCells, static_cast<uint32_t>(kMaxPortalWaters)};
+  td.format = wgpu::TextureFormat::RGBA16Float;
+  td.usage = use;
+  w.fields = device.device.CreateTexture(&td);
+  wgpu::TextureViewDescriptor vd{};
+  vd.dimension = wgpu::TextureViewDimension::e2DArray;
+  w.fields_view = w.fields.CreateView(&vd);
+  w.threads = threads_texture(device);
+  w.threads_view = w.threads.CreateView();
+  wgpu::SamplerDescriptor sd{};
+  sd.label = "portal.clamped";
+  sd.magFilter = sd.minFilter = wgpu::FilterMode::Linear;
+  w.clamped = device.device.CreateSampler(&sd);
+  sd.label = "portal.repeated";
+  sd.mipmapFilter = wgpu::MipmapFilterMode::Linear;
+  sd.addressModeU = sd.addressModeV = sd.addressModeW = wgpu::AddressMode::Repeat;
+  w.repeated = device.device.CreateSampler(&sd);
+  w.behind = make_texture(device, "portal.behind", 1, 1, 1, kHdrFormat,
+                          wgpu::TextureUsage::StorageBinding | wgpu::TextureUsage::TextureBinding);
+  w.behind_view = w.behind.CreateView();
+  bind_water(device, w);
+  add_draws(device, pipelines, w, glass);
+  wgpu::ComputePipelineDescriptor cd{};
+  cd.label = "portal.copy";
+  cd.layout = make_pipeline_layout(device, "portal.copy", {w.copy_layout});
+  cd.compute.module = gpu::create_shader(device, wgsl::portal_copy, "portal_copy");
+  cd.compute.entryPoint = "cs_copy";
+  w.p_copy = pipelines.add_compute(device, cd);
+}
+
+void bind_portal_targets(gpu::Device& device, PortalWater& w, const FrameTargets& t) {
+  // A level with no portal keeps no copy.
+  const bool any = !w.pools.empty();
+  w.width = any ? t.width : 1;
+  w.height = any ? t.height : 1;
+  w.behind = make_texture(device, "portal.behind", w.width, w.height, 1, kHdrFormat,
+                          wgpu::TextureUsage::StorageBinding | wgpu::TextureUsage::TextureBinding);
+  w.behind_view = w.behind.CreateView();
+  w.copy_group = make_group(device, "portal.copy", w.copy_layout,
+                            {w.corner, t.hdr_view, t.depth_view, w.behind_view});
+  bind_water(device, w);
+}
+
+void set_portals(PortalWater& w, const glass::Plan& plan) {
+  w.plan = plan;
+  w.pools.clear();
+  w.faces.clear();
+  w.drop_count = 0;
+  w.started = false;
+  for (uint32_t i = 0; i < plan.sheets.size(); ++i) {
+    const glass::Sheet& s = plan.sheets[i];
+    if (s.kind != glass::Kind::portal) continue;
+    const auto front =
+        std::find_if(w.pools.begin(), w.pools.end(), [&](const PortalWater::Pool& p) {
+          const glass::Sheet& f = plan.sheets[p.front];
+          return p.back < 0 && f.window == s.window && dot(f.normal, s.normal) < -0.999 &&
+                 std::fabs(dot(f.normal, {f.middle.x - s.middle.x, f.middle.y - s.middle.y,
+                                          f.middle.z - s.middle.z}) -
+                           f.thick) < 0.01;
+        });
+    if (front != w.pools.end()) {
+      front->back = static_cast<int>(i);
+      continue;
+    }
+    PortalWater::Pool p;
+    p.front = i;
+    p.water = water::make_standing(s.half[0], s.half[1], w.settings.water, 7919 * (i + 1));
+    w.pools.push_back(std::move(p));
+  }
+}
+
+int shoot_portals(PortalWater& w, const double from[3], const double to[3], double weight) {
+  int met = 0;
+  for (PortalWater::Pool& p : w.pools) {
+    const glass::Sheet& s = w.plan.sheets[p.front];
+    double a[3], b[3];
+    in_frame(s, from, a);
+    in_frame(s, to, b);
+    const double mid = p.back >= 0 ? -s.thick / 2 : 0;
+    const double before = a[2] - mid, after = b[2] - mid;
+    if ((before > 0) == (after > 0) || before == after) continue;
+    const double k = before / (before - after);
+    const double at[2] = {a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k};
+    if (std::fabs(at[0]) > s.half[0] || std::fabs(at[1]) > s.half[1]) continue;
+    ++met;
+    const double wide = 0.050 * std::cbrt(weight);
+    const double long_way =
+        std::sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]) +
+                  (b[2] - a[2]) * (b[2] - a[2]));
+    water::StandingSplash out;
+    out.at[0] = at[0];
+    out.at[1] = at[1];
+    out.wide = wide;
+    out.size = 0.0085 * std::cbrt(weight);
+    // On through the far face, along the shot; and a smaller crown back out of the near one.
+    for (int i = 0; i < 3; ++i) out.way[i] = (b[i] - a[i]) / long_way;
+    out.speed = 5.2 * std::pow(weight, 0.2);
+    out.drops = static_cast<int>(std::lround(40 * std::sqrt(weight)));
+    const double go = after > 0 ? 1 : -1;
+    out.push = go * 3.6 * std::cbrt(weight);
+    // And the whole sheet gives: it bellies out after the shot and swings back.
+    water::stir_standing(p.water, at[0], at[1], go * 0.9 * std::sqrt(weight), 0.30);
+    water::splash_standing(p.water, out);
+    for (double& c : out.way) c = -c;
+    out.speed *= 0.75;
+    out.drops = static_cast<int>(std::lround(28 * std::sqrt(weight)));
+    out.push = 0;
+    water::splash_standing(p.water, out);
+  }
+  return met;
+}
+
+bool cross_portal(PortalWater& w, const double at[3], const double way[3], bool leaving,
+                  double half_wide) {
+  PortalWater::Pool* best = nullptr;
+  double nearest = 2;
+  for (PortalWater::Pool& p : w.pools) {
+    const glass::Sheet& s = w.plan.sheets[p.front];
+    double q[3];
+    in_frame(s, at, q);
+    const double d =
+        std::sqrt(std::pow(std::max(std::fabs(q[0]) - s.half[0], 0.0), 2) +
+                  std::pow(std::max(std::fabs(q[1]) - s.half[1], 0.0), 2) + q[2] * q[2]);
+    if (d >= nearest) continue;
+    nearest = d;
+    best = &p;
+  }
+  if (!best) return false;
+  const glass::Sheet& s = w.plan.sheets[best->front];
+  double q[3], v[3];
+  in_frame(s, at, q);
+  way_in_frame(s, way, v);
+  // The splash meets who goes in, so it flies against their way; who comes out carries it along.
+  double side = v[2] > 0 ? 1 : -1;
+  if (!leaving) side = -side;
+  if (std::fabs(v[2]) < 0.2) side = q[2] < 0 ? -1 : 1;
+  if (best->back < 0) side = 1;
+  const double fast = std::clamp(std::fabs(v[2]), 2.0, 9.0);
+  water::StandingSplash out;
+  out.at[0] = std::clamp(q[0], -s.half[0] * 0.7, s.half[0] * 0.7);
+  out.at[1] = std::clamp(q[1], -s.half[1] * 0.7, s.half[1] * 0.7);
+  out.wide = half_wide * 0.8;
+  out.way[0] = 0.12 * v[0] / fast;
+  out.way[1] = 0.10;
+  out.way[2] = side;
+  out.speed = 1.6 + 0.38 * fast;
+  out.size = 0.010;
+  out.drops = 230;
+  out.push = (leaving ? 1 : -1) * side * (0.9 + 0.16 * fast);
+  water::splash_standing(best->water, out);
+  // The body breaks the surface over all its height, not at one point.
+  out.drops = 60;
+  out.wide = half_wide * 0.55;
+  const double middle = out.at[1];
+  for (const double up : {-0.5, 0.45}) {
+    out.at[1] = std::clamp(middle + up, -s.half[1] * 0.85, s.half[1] * 0.85);
+    water::splash_standing(best->water, out);
+  }
+  return true;
+}
+
+void prepare_portal_water(gpu::Device& device, PortalWater& w, const Glass& glass,
+                          const FrameView& view, const FrameUniforms& frame,
+                          std::span<const PortalBody> bodies, std::span<const uint8_t> hidden) {
+  w.faces.clear();
+  w.drop_rows.clear();
+  w.drop_count = 0;
+  const double dt = w.started ? std::clamp(view.time_s - w.clock, 0.0, 0.1) : 0;
+  w.clock = view.time_s;
+  w.started = true;
+  if (w.pools.empty() || w.width != static_cast<uint32_t>(frame.size[0])) return;
+
+  // The pools the glass has in view, and those whose face lies turned away but whose drops fly.
+  std::vector<std::pair<double, uint32_t>> near;
+  for (uint32_t i = 0; i < w.pools.size(); ++i) {
+    PortalWater::Pool& p = w.pools[i];
+    p.in_view = false;
+    if (p.front < hidden.size() && hidden[p.front]) continue;
+    const auto drawn = [&](int sheet) {
+      return sheet >= 0 && std::find(glass.order.begin(), glass.order.end(),
+                                     static_cast<uint32_t>(sheet)) != glass.order.end();
+    };
+    if (!drawn(static_cast<int>(p.front)) && !drawn(p.back)) continue;
+    const Vec3& m = w.plan.sheets[p.front].middle;
+    const double d = std::sqrt((m.x - view.eye[0]) * (m.x - view.eye[0]) +
+                               (m.y - view.eye[1]) * (m.y - view.eye[1]) +
+                               (m.z - view.eye[2]) * (m.z - view.eye[2]));
+    if (d < w.settings.see_m) near.emplace_back(d, i);
+  }
+  std::stable_sort(near.begin(), near.end(),
+                   [](const auto& a, const auto& b) { return a.first < b.first; });
+  if (near.size() > kMaxPortalWaters) near.resize(kMaxPortalWaters);
+
+  // A splash behind one's back goes on, or it would wait there to be seen.
+  for (uint32_t i = 0; i < w.pools.size(); ++i) {
+    water::StandingWater& s = w.pools[i].water;
+    if (s.drops.empty() && s.crowns.empty()) continue;
+    if (std::none_of(near.begin(), near.end(), [&](const auto& n) { return n.second == i; }))
+      water::step_standing(s, dt, {});
+  }
+
+  double lo[2] = {1e9, 1e9}, hi[2] = {-1e9, -1e9};
+  Row rows[kMaxFaces]{};
+  std::vector<water::StandingBody> about;
+  for (size_t k = near.size(); k-- > 0;) {  // the farthest first
+    PortalWater::Pool& p = w.pools[near[k].second];
+    p.in_view = true;
+    const glass::Sheet& f = w.plan.sheets[p.front];
+    about.clear();
+    for (const PortalBody& b : bodies) {
+      water::StandingBody o;
+      o.id = b.id;
+      in_frame(f, b.at, o.at);
+      if (p.back >= 0)
+        o.at[2] += o.at[2] < -f.thick / 2 ? f.thick : 0;  // from the face it is before
+      if (p.back < 0 && o.at[2] < 0) continue;
+      o.half[0] = b.half_wide;
+      o.half[1] = b.half_high;
+      about.push_back(o);
+    }
+    std::stable_sort(about.begin(), about.end(), [](const auto& a, const auto& b) {
+      return std::fabs(a.at[2]) + std::fabs(a.at[0]) < std::fabs(b.at[2]) + std::fabs(b.at[0]);
+    });
+    if (about.size() > water::kMaxStandingBodies) about.resize(water::kMaxStandingBodies);
+    water::step_standing(p.water, dt, about);
+    const auto layer = static_cast<uint32_t>(k);
+    upload_field(device, w, p.water, layer);
+    double hold[2];
+    water::standing_holds(p.water, hold);
+    bool drops_taken = false;
+    for (const uint32_t i : glass.order) {
+      const bool front = i == p.front;
+      if (!front && static_cast<int>(i) != p.back) continue;
+      const glass::Sheet& s = w.plan.sheets[i];
+      const auto r = static_cast<uint32_t>(w.faces.size());
+      const auto nx = static_cast<uint32_t>(p.water.nx), ny = static_cast<uint32_t>(p.water.ny);
+      rows[r] = {
+          {static_cast<float>(hold[0]), static_cast<float>(hold[1]), front ? 1.0f : -1.0f, 0},
+          {static_cast<float>(f.half[0]), static_cast<float>(f.half[1]),
+           static_cast<float>(nx) / static_cast<float>(kCells),
+           static_cast<float>(ny) / static_cast<float>(kCells)},
+          {nx, ny, layer, i},
+          {static_cast<float>(f.across.x), static_cast<float>(f.across.y),
+           static_cast<float>(f.across.z), 0}};
+      w.faces.push_back({near[k].second, layer, i, front ? 1.0f : -1.0f, nx * ny * 6});
+      take_rect(frame, s, p.water.drops.empty() ? 0.2 + w.settings.water.reach : 1.6, lo, hi);
+      if (!drops_taken) take_drops(w, p.water, r);
+      drops_taken = true;
+    }
+  }
+  if (w.faces.empty()) return;
+  const uint32_t size[2] = {w.width, w.height};
+  for (int k = 0; k < 2; ++k) {
+    // The clip's up is the picture's down; the view through bends a little beyond the water.
+    const double a = k == 0 ? lo[0] : -hi[1], b = k == 0 ? hi[0] : -lo[1];
+    const double from = std::clamp(a * 0.5 + 0.5 - 0.06, 0.0, 1.0);
+    const double to = std::clamp(b * 0.5 + 0.5 + 0.06, 0.0, 1.0);
+    w.rect[k] = static_cast<uint32_t>(from * size[k]);
+    w.rect[k + 2] = static_cast<uint32_t>(std::ceil(to * size[k])) - w.rect[k];
+  }
+  device.queue.WriteBuffer(w.corner, 0, w.rect, sizeof w.rect);
+  device.queue.WriteBuffer(w.rows, 0, rows, w.faces.size() * sizeof(Row));
+  if (w.drop_count > 0)
+    device.queue.WriteBuffer(w.drops, 0, w.drop_rows.data(), w.drop_rows.size() * sizeof(float));
+  const PortalLook& l = w.settings.look;
+  const LookRow row{
+      {l.keep[0], l.keep[1], l.keep[2], l.milk},
+      {l.thread[0], l.thread[1], l.thread[2], l.deep},
+      {l.mote[0], l.mote[1], l.mote[2], l.bend},
+      {l.mirror_who, 0, 0, 0},
+      {l.mirror, l.ripple, l.spread, static_cast<float>(std::fmod(view.time_s, 4096.0))}};
+  device.queue.WriteBuffer(w.look, 0, &row, sizeof row);
+}
+
+void encode_portal_water(const PortalWater& w, const Glass& glass,
+                         const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                         wgpu::CommandEncoder& encoder, const FrameTargets& targets,
+                         const FrameGroup& frame) {
+  if (w.faces.empty() || w.rect[2] == 0 || w.rect[3] == 0) return;
+  {
+    wgpu::ComputePassEncoder pass = rec.compute(encoder, "portal.copy");
+    pass.SetPipeline(pipelines.compute(w.p_copy));
+    pass.SetBindGroup(0, w.copy_group);
+    pass.DispatchWorkgroups((w.rect[2] + 7) / 8, (w.rect[3] + 7) / 8);
+    ++rec.current().dispatches;
+    pass.End();
+  }
+  wgpu::RenderPassEncoder pass = open_over_pass(rec, encoder, targets, "portal.water");
+  pass.SetBindGroup(0, frame.surface);
+  pass.SetBindGroup(1, glass.pane_group);
+  pass.SetBindGroup(2, w.group);
+  pass.SetPipeline(pipelines.render(w.p_sheet));
+  for (uint32_t i = 0; i < w.faces.size(); ++i) {
+    pass.Draw(w.faces[i].vertices, 1, 0, i);
+    ++rec.current().draws;
+  }
+  if (w.drop_count > 0) {
+    pass.SetPipeline(pipelines.render(w.p_drop));
+    pass.Draw(6, w.drop_count);
+    ++rec.current().draws;
+  }
+  pass.End();
+}
+
+}  // namespace ge::render
