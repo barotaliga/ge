@@ -103,7 +103,9 @@ void run(gl::Lab& lab) {
     if (!br::read_bsp(file("maps/" + name + ".bsp"), &map, &error) ||
         !gc::rtcw_map_entities({"", map.entity_text, script}, map, "q3", text, error) ||
         !br::parse_entities(text, &map.entities, &error)) {
-      lab.fail("se-lay-items: " + name + ": " + error, "next: pass --map=<names under maps/>.");
+      std::string what = "se-lay-items: ";
+      what.append(name).append(": ").append(error);
+      lab.fail(what, "next: pass --map=<names under maps/>.");
       return;
     }
     // What a map with no set of its own gets at its starts is no part of the new one.

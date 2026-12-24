@@ -194,6 +194,7 @@ bool figure_bones(const content::SearchPath& files, std::string_view folder, std
       if (!hat_named.empty() &&
           mo::tag_between(on->opened.morph, "tag_mouth", 0, 0, 1, &at_mouth)) {
         std::vector<mo::TagPose> places;
+        places.reserve(on->places.size());
         for (const mo::TagPose& p : on->places) places.push_back(mo::hung_on(p, at_mouth));
         hang(dir + std::string(hat_named), std::move(places), nullptr);
       }
