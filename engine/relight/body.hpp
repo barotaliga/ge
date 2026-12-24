@@ -61,7 +61,10 @@ struct BodyMemory {
 };
 
 struct BodySpec {
-  int rays = 32;        // sent round it for the room's light
+  int rays = 32;      // sent round it for the room's light
+  int sky_rays = 64;  // the same in a scene whose sky has pieces: a bright hole overhead is small
+  // The sky as it is drawn now, in place of the scene's own (bake/dome.hpp); null: as built.
+  const bake::SkyDome* sky = nullptr;
   double faint = 0.01;  // a lamp giving it less than this is left out
 };
 

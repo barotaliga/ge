@@ -234,6 +234,45 @@ TEST(what_glows_can_flicker) {
   CHECK(d->errors.load() == 0u);
 }
 
+// Another sky over an open box: what the field is off by at the corners is what it would have held
+// had it been built under that sky, and nothing once the old one is back.
+TEST(the_sky_can_change) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  World w;
+  w.scene.tri_material[2] = w.scene.tri_material[3] = 2;  // the lid is open
+  w.scene.materials.push_back({{0, 0, 0}, {0, 0, 0}, true});
+  b::SkyDome noon, dusk;
+  for (size_t p = 0; p < noon.light.size(); p++) {
+    const auto n = static_cast<float>(p);
+    noon.light[p] = {0.6f, 0.8f, 1.2f};
+    dusk.light[p] = {0.1f + n * 0.03f, 0.1f, 0.05f};
+  }
+  rl::Spec spec;
+  spec.occlusion = 0;
+  w.scene.dome = dusk;
+  const rl::Field late = rl::build_field(w.scene, spec);
+  w.scene.dome = noon;
+  CHECK(make(*d, w));
+  r::set_relight_sky(w.relight, dusk);
+  const std::vector<float> now = run(*d, w, 1, {}, 48);
+  CHECK(now.size() == late.nodes.size() * 3);
+  double moved = 0, wrong = 0;
+  for (size_t i = 0; i < now.size(); i++) {
+    const double was = double{w.field.nodes[i / 3].light[i % 3]},
+                 want = double{late.nodes[i / 3].light[i % 3]};
+    moved += std::fabs(want - was);
+    wrong += std::fabs(was + double{now[i]} - want);
+  }
+  CHECK(moved > 0);
+  CHECK_MSG(wrong < moved * 0.06, "dusk is " + std::to_string(wrong / moved) + " wrong");
+  r::set_relight_sky(w.relight, noon);
+  double rest = 0;
+  for (const float x : run(*d, w, 1, {}, 48)) rest += std::fabs(double{x});
+  CHECK_MSG(rest < moved * 0.02, "noon again is off by " + std::to_string(rest / moved));
+  CHECK(d->errors.load() == 0u);
+}
+
 // A guest that stands still is traced once, one that goes a little no more, one that goes far
 // again; when it has gone its tiles are let go in one frame.
 TEST(a_guest_that_stands_still_is_not_traced_again) {

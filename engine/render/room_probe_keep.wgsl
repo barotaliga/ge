@@ -42,9 +42,13 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
 
 // A room that stands still keeps its sky too, far off: what a pane there mirrors past the world.
 const kFarOff = 2000.0;  // room_probe.hpp's kRoomProbeFar
+override kSky: f32 = 1.0;  // RoomProbeSettings::sky
 
 @fragment
 fn fs_still(in: VertexOut) -> @location(0) vec4f {
   let c = kept(in);
-  return vec4f(c.rgb, select(kFarOff, c.a, c.a > 0.0));
+  if (c.a > 0.0) {
+    return c;
+  }
+  return vec4f(min(c.rgb * kSky, vec3f(6e4)), kFarOff);
 }

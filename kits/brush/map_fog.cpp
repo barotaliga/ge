@@ -6,6 +6,7 @@
 // ge:test tests/brush_map_fog_test.cpp
 #include "brush/map_fog.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 #include <sstream>
 #include <vector>
@@ -40,6 +41,24 @@ const std::string& value_of(const Entity& world, std::string_view key) {
   return exact;
 }
 
+// The fog of the entity the worldspawn's `fog_info_entity` names by its targetname (the header has
+// its keys): false, and `out` untouched, when there is none or its keys do not read.
+bool named_fog(const Map& map, MapFog* out) {
+  const std::string& name = map.entities[0].get("fog_info_entity");
+  if (name.empty()) return false;
+  for (const Entity& e : map.entities) {
+    if (e.get("classname") != "info_fog" || e.get("targetname") != name) continue;
+    std::vector<double> density, colour;
+    if (!numbers(e.get("fog_density"), &density) || density.size() != 1) return false;
+    if (!numbers(e.get("fog_color"), &colour) || colour.size() != 3) return false;
+    const double full = *std::max_element(colour.begin(), colour.end()) > 1 ? 255 : 1;
+    out->density = density[0];
+    for (size_t i = 0; i < 3; ++i) out->colour[i] = colour[i] / full;
+    return true;
+  }
+  return false;
+}
+
 }  // namespace
 
 bool parse_fog(std::string_view words, MapFog* out) {
@@ -69,13 +88,16 @@ MapFog map_fog(const Map& map) {
   MapFog f;
   if (map.entities.empty()) return f;
   const Entity& world = map.entities[0];
+  bool own = false;
   for (const char* key : {"fog", "_fog", "airfog"}) {
     const std::string& words = world.get(key);
     if (!words.empty()) {
+      own = true;
       parse_fog(words, &f);
       break;
     }
   }
+  if (!own) named_fog(map, &f);
   for (const char* key : {"skyfog", "_skyfog"}) {
     const std::string& words = value_of(world, key);
     std::vector<double> v;
