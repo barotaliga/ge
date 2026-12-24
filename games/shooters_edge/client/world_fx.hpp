@@ -1299,14 +1299,14 @@ struct OwnHandFire {
   bool drawn = false;
 };
 struct ThingsMuzzle;
+// The muzzle the things drew a frame ago (kept while they hand none) as it stands for `eye` now.
+ge::render::MuzzlePose carry_muzzle(OwnHandFire& h, const ThingsMuzzle& muzzle,
+                                    const ge::camera::Pose& eye);
 // A shot new to the gun's muzzle this frame starts its fire there (`on` false, r_muzzleflash_smoke
 // 0: none), and every fire still burning rides the muzzle, staged into `out` at `now_s`. A game
 // with no gun of its own throws nothing.
 // `view` is the frame's eye, the one this frame's world is drawn with: the muzzle the things drew
 // a frame ago is carried from that frame's eye to this one, as the gun is.
-// The muzzle the things drew a frame ago (kept while they hand none) as it stands for `eye` now.
-ge::render::MuzzlePose carry_muzzle(OwnHandFire& h, const ThingsMuzzle& muzzle,
-                                    const ge::camera::Pose& eye);
 void own_muzzle_fx(OwnHandFire& h, const FxModule& game, const ThingsMuzzle& muzzle,
                    const ge::render::FrameView& view, FxState& s, FxFrame& out);
 

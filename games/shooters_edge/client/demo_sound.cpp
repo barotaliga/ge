@@ -110,8 +110,11 @@ const au::Pcm* DemoSounds::read_named(const std::string& name, bool paired, size
   const bool enhanced = enhanced_ != nullptr && *enhanced_;
   // Each copy kept apart: the enhanced one, and the heard game's own.
   const bool thing = things_ > 0 && theirs == things_ && profiles::item_sound(name);
-  const std::string key =
-      (enhanced ? "+" : "") + (thing ? "thing:" : paired ? heard_ + ":" : "") + name;
+  const std::string key = (enhanced ? "+" : "") +
+                          (thing    ? "thing:"
+                           : paired ? heard_ + ":"
+                                    : "") +
+                          name;
   auto it = loaded_.find(key);
   if (it != loaded_.end()) return it->second.get();
   auto pcm = std::make_unique<au::Pcm>();

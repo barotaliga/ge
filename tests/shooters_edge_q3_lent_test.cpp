@@ -63,7 +63,7 @@ TEST(lent_scene_sorts_a_frame) {
   CHECK(scene.items.size() == size_t(1));  // the health alone: the player is not a thing of its
   CHECK(scene.items[0].entity == 7);
   CHECK(scene.items[0].back_ms == -1);  // there from the start: it does not grow
-  CHECK(scene.shots.empty());            // a missile's way is known from its first move
+  CHECK(scene.shots.empty());           // a missile's way is known from its first move
   CHECK(scene.figures.empty());
 
   // The rocket moved 10 units in 10 ms; the health is away and shows as a hologram.
@@ -94,12 +94,13 @@ TEST(lent_blasts_are_its_own) {
   cl::Q3Scene scene;
   std::vector<size_t> holograms;
   cl::FxFrame fx;
-  fx.lent_hits.push_back({.kind = cl::LentHit::Kind::blast,
-                          .model = 1,
-                          .at = {10, 20, 30},
-                          .normal = {0, 0, 1}});
   fx.lent_hits.push_back(
-      {.kind = cl::LentHit::Kind::bolt, .own = true, .entity = 1, .at = {0, 0, 0}, .end = {9, 0, 0}});
+      {.kind = cl::LentHit::Kind::blast, .model = 1, .at = {10, 20, 30}, .normal = {0, 0, 1}});
+  fx.lent_hits.push_back({.kind = cl::LentHit::Kind::bolt,
+                          .own = true,
+                          .entity = 1,
+                          .at = {0, 0, 0},
+                          .end = {9, 0, 0}});
   cl::q3_lent_scene(state, table, fx, 1000, {}, {}, scene, holograms);
   CHECK(scene.effects.size() == 1);
   CHECK(scene.effects[0].weapon == gc::kQ3RocketLauncher && scene.effects[0].ball);

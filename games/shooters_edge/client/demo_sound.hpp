@@ -121,9 +121,9 @@ class DemoSounds {
   // game's over it (`items/damage.wav`, `player/gasp1.wav`); 0 when it is the played game.
   // The played game's module may pair its sounds itself (`ClientModule::heard_as`, taken from the
   // state's module at each `level`).
-  // `things`: how many first sources are the game's whose items are worn (`cr_items`): the sounds of
-  // taking them, of their coming back and of their powers are its own copies, as they are named; 0:
-  // heard as the rest.
+  // `things`: how many first sources are the game's whose items are worn (`cr_items`): the sounds
+  // of taking them, of their coming back and of their powers are its own copies, as they are named;
+  // 0: heard as the rest.
   void hear_as(std::string_view game, size_t theirs = 0, size_t things = 0);
   // Our own weapons' sounds (classic/own_sounds.hpp) in place of the game's while `*on`: the rules
   // play with our own things (`cr_items se`); null: never. Followed as it changes.

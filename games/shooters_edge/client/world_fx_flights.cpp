@@ -344,8 +344,7 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
   const FxModule& own = *l.arms_fx;
   // A lent missile's own smoke is its game's to draw in the classic look (world_fx_lent.cpp).
   const auto lent = [&](const Missile& m) {
-    return s.lent != nullptr && !s.on.trails &&
-           std::ranges::any_of(l.models, [&](const Placed& p) {
+    return s.lent != nullptr && !s.on.trails && std::ranges::any_of(l.models, [&](const Placed& p) {
              return p.entity == m.entity && s.lent->draws_missile(p.modelindex);
            });
   };

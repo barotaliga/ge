@@ -196,10 +196,10 @@ TEST(a_thing_worn_from_another_game_is_taken_with_its_own_sound) {
   cl::SearchPath files;
   std::vector<uint8_t> theirs, mine;
   std::string error;
-  CHECK_MSG(ge::vfs::write_pak({{"sound/misc/w_pkup.wav", wav(4410)},
-                                {"sound/misc/door.wav", wav(4410)}},
-                               &theirs, &error),
-            error);
+  CHECK_MSG(
+      ge::vfs::write_pak({{"sound/misc/w_pkup.wav", wav(4410)}, {"sound/misc/door.wav", wav(4410)}},
+                         &theirs, &error),
+      error);
   CHECK_MSG(ge::vfs::write_pak({{"sound/misc/w_pkup.wav", wav(1100)},
                                 {"sound/items/key.wav", wav(1100)},
                                 {"sound/misc/door.wav", wav(1100)}},

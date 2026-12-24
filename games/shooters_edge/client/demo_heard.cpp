@@ -90,8 +90,7 @@ DemoHearing::DemoHearing(ge::audio::Synth& synth, const bool* enhanced,
     : synth_(synth), enhanced_(enhanced), q2_(q2) {}
 
 void DemoHearing::level(const DemoState& s, const SearchPath& files, const ge::brush::Map* map,
-                        std::string_view heard, size_t theirs,
-                        size_t things) {
+                        std::string_view heard, size_t theirs, size_t things) {
   // The recording's own game opens its sounds (a step by its figure's kind, a voice's stand-in).
   const GameAdapter& game =
       s.module != nullptr && s.module->adapter != nullptr ? s.module->adapter() : home_adapter();

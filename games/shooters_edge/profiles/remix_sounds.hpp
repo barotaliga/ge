@@ -351,10 +351,12 @@ constexpr bool weapon_pickup(std::string_view name) {
   return false;
 }
 
-// Whether `name` is a sound of a thing on the floor: taken, coming back, or a power's while it runs.
+// Whether `name` is a sound of a thing on the floor: taken, coming back, or a power's while it
+// runs.
 constexpr bool item_sound(std::string_view name) {
   return remix_sounds_detail::same_name(name.substr(0, 6), "items/") ||
-         (name.size() > 9 && remix_sounds_detail::same_name(name.substr(name.size() - 9), "_pkup.wav")) ||
+         (name.size() > 9 &&
+          remix_sounds_detail::same_name(name.substr(name.size() - 9), "_pkup.wav")) ||
          weapon_pickup(name);
 }
 

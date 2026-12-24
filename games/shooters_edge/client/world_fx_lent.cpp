@@ -1,11 +1,11 @@
-// WHAT A LENT WEAPON LEAVES WHERE IT STRIKES (client/world_fx.hpp's `LentHit`): while the rules play
-// with another game's weapons (`cr_items`) and that game draws its own things under them, a blast, a
-// round on a wall, blood and a bolt of theirs are handed to that game's drawer in place of the played
-// game's own classic effect. Under a modern effect's switch the shared effect stands, as it does in
-// every game.
+// WHAT A LENT WEAPON LEAVES WHERE IT STRIKES (client/world_fx.hpp's `LentHit`): while the rules
+// play with another game's weapons (`cr_items`) and that game draws its own things under them, a
+// blast, a round on a wall, blood and a bolt of theirs are handed to that game's drawer in place of
+// the played game's own classic effect. Under a modern effect's switch the shared effect stands, as
+// it does in every game.
 //
-// In a match every shot is a lent weapon's. A campaign's monsters keep their game's: there only what
-// lies on the player's own aim, or where a lent missile just was, is taken.
+// In a match every shot is a lent weapon's. A campaign's monsters keep their game's: there only
+// what lies on the player's own aim, or where a lent missile just was, is taken.
 //
 // ge:summary Another game's blasts, hits, blood and bolts handed to it to draw, under cr_items
 // ge:keywords world-fx lent-hit take_lent_blast take_lent_hit cr_items remix explosion bullet-hole

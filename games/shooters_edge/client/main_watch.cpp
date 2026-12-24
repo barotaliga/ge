@@ -346,8 +346,9 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     if (drawn_remote)
       sn::remote_world(remote, &bench_map->spec.models, bench_map->spec.brushes.get(),
                        &bench_map->bsp.map);
-    if (paced) hearing.level(ds, from, &bench_map->bsp.map, remix.heard, remix.heard_theirs(),
-                                remix.heard_things());
+    if (paced)
+      hearing.level(ds, from, &bench_map->bsp.map, remix.heard, remix.heard_theirs(),
+                    remix.heard_things());
   } else if (step != cl::TimedemoStep::frame) {
     const bool next = attract && step != cl::TimedemoStep::error;  // the next one, in turn
     if (!end_bench(step == cl::TimedemoStep::error ? error : "", t, attract)) return exit_with(1);
@@ -371,7 +372,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
                                                           : files;
   if (paced && bench_map && hearing.heard() != remix.heard)
     hearing.level(ds, level_files, &bench_map->bsp.map, remix.heard, remix.heard_theirs(),
-                                remix.heard_things());
+                  remix.heard_things());
   // A client recording's model list may grow after its level started: the world made again
   // (and `r_reload`'s and a typed `sky`'s, read from the files again).
   if (bench_map && std::exchange(render_words.sky_asked, false)) render_words.reload_asked = true;
