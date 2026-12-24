@@ -7,7 +7,7 @@
 // ge:summary Test: the window's living light: guests of the moment's lights, their seats,
 // ge:summary a pose's box, a teleport
 // ge:keywords test r_living living-light guest_of seat_guests guest-slot pose_box figures
-// ge:keywords living_held teleport living_at smoke-light
+// ge:keywords living_held living_figure teleport living_at smoke-light
 // ge:skill testing shooter
 #include "shooters_edge/client/figures_living.hpp"
 
@@ -183,6 +183,34 @@ TEST(held_light_follows_a_teleport) {
   living_held(kept, world, other, 1.016, probe, lamps);
   CHECK(lamps.size() == 1);
   if (lamps.size() == 1) CHECK(std::fabs(lamps[0].position[0] - 28.0) < 1e-6);
+}
+
+// A figure back in sight where it stood still knows its light: at once after a moment away, and
+// looked at again a part a frame after a long time. Carried off, it asks for everything anew.
+TEST(a_figure_back_in_sight_keeps_its_light) {
+  const ge::brush::app::BspLiving world = two_ends();
+  FiguresLiving f;
+  const auto frame = [&](double t, double x, bool shown) {
+    begin_living_figures(f, &world, t);
+    const float lo[3] = {float(x) - 0.4f, 0, 1.6f}, hi[3] = {float(x) + 0.4f, 1.8f, 2.4f};
+    if (shown) CHECK(living_figure(f, 7, lo, hi) == 0);
+  };
+  const auto looked = [&](uint32_t turn) {  // the parts looked at on that turn
+    const ge::relight::BodyMemory& m = f.kept.at(7).memory;
+    return std::ranges::count_if(m.part, [&](const auto& p) { return p.turn == turn; });
+  };
+  frame(1.0, 1.75, true);
+  const uint32_t first = f.kept.at(7).memory.turn - 1;
+  CHECK(looked(first) == 4);
+  frame(1.1, 1.75, false);
+  frame(1.2, 1.75, true);
+  CHECK(looked(first) == 4 && f.kept.at(7).memory.turn == first + 2);
+  frame(3.0, 1.75, true);  // long away
+  CHECK(looked(first + 2) == 1 && looked(first) == 0);
+  for (uint32_t n = 3; n < 6; ++n) frame(3.0 + 0.01 * n, 1.75, true);
+  for (uint32_t n = 2; n < 6; ++n) CHECK(looked(first + n) == 1);
+  frame(3.2, 28, true);  // carried to the other end
+  CHECK(looked(f.kept.at(7).memory.turn - 1) == 4);
 }
 
 // What the shots leave takes the light where it is: most under the lamps, some under the one, none

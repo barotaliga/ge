@@ -164,6 +164,15 @@ MeshList::Open MeshList::add(const ba::PlacedMesh& mesh, uint32_t vertex_count,
           {indices_.data() + ranges_.back().first_index, index_count}};
 }
 
+void MeshList::add(const ba::PlacedMesh& mesh, std::span<const ba::SceneVertex> vertices,
+                   std::span<const uint32_t> indices) {
+  ranges_.push_back({uint32_t(vertices_.size()), uint32_t(vertices.size()),
+                     uint32_t(indices_.size()), uint32_t(indices.size())});
+  meshes_.push_back(mesh);
+  vertices_.insert(vertices_.end(), vertices.begin(), vertices.end());
+  indices_.insert(indices_.end(), indices.begin(), indices.end());
+}
+
 std::span<ba::SceneVertex> MeshList::append(const MeshList& from, size_t first) {
   const size_t start = vertices_.size();
   for (size_t m = first; m < from.meshes_.size(); ++m) {

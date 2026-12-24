@@ -216,7 +216,7 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
 }
 
 void Q3Things::add_fallen(const ThingsFrame& f) {
-  fallen_.draw(f, list_, room_, eyes_.through != nullptr, own_entity_, f.fx->own_body);
+  fallen_.draw(f, list_, room_, eyes_, own_entity_, f.fx->own_body);
   for (const Q3Fallen::Laid& l : fallen_.laid())  // the wounds he had are his body's
     for (Wound& w : wounds_)
       if (w.entity == l.entity) w.entity = body_id(l.serial);

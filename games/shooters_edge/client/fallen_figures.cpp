@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "morph/model.hpp"
+#include "prof/zones.hpp"
 #include "shooters_edge/app/figure_frames.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
 #include "shooters_edge/client/client_module.hpp"
@@ -317,14 +318,21 @@ std::span<const Placed> fall_models(ge::gpu::Device* d, WorldModels& m, const br
   world.movers = f.movers;
 
   Faller faller{m, f, world, in};
-  for (const Placed& p : placed) faller.meet(p);
-  for (const int entity : in.gibbed) faller.tear(entity);
-  step_fallen(f.bodies, world, in.eye, in.t);
+  {
+    GE_ZONE("fallen.meet");
+    for (const Placed& p : placed) faller.meet(p);
+    for (const int entity : in.gibbed) faller.tear(entity);
+  }
+  {
+    GE_ZONE("fallen.step");
+    step_fallen(f.bodies, world, in.eye, in.t);
+  }
   bool any = false;
   for (size_t i = 0; i < f.bodies.bodies.size(); i++) {
     const Fallen& b = f.bodies.bodies[i];
     if (!b.used) continue;
     any = true;
+    GE_ZONE("fallen.write");
     write_fallen(m.has_morph ? d : nullptr, m.has_morph ? &m.morph : nullptr, m.shapes, f.pool, b,
                  int32_t(i), m.shapes[f.looks[i].rest]);
   }
