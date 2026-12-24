@@ -132,6 +132,20 @@ TEST(a_net_that_stands_still_hands_back_to_the_pilot) {
   CHECK(driven < static_cast<int>(3.0 * 1000 / 13));
 }
 
+TEST(a_net_that_stands_a_few_steps_short_of_the_routes_end_hands_back) {
+  const OpenFloor f;
+  sb::NetPilot p;
+  sb::net_pilot_init(p, constant(4), 1);  // no key at all
+  const std::vector<sh::Vec3f> path = {{120, 0, 24}};
+  sh::MoveCmd cmd;
+  int driven = 0;
+  const int commands = static_cast<int>(3.0 * 1000 / 13);
+  for (int k = 0; k < commands; ++k)
+    driven += sb::net_pilot_step(p, f.world, {0, 0, 24}, {}, path, 0, 0, true, 13, cmd) ? 1 : 0;
+  CHECK(p.stats.hand_backs == 1);
+  CHECK(driven > 0 && driven < commands * 2 / 3);
+}
+
 TEST(the_net_names_the_weapon_it_would_fire_with_among_those_loaded) {
   const OpenFloor f;
   sb::NetPilot p;

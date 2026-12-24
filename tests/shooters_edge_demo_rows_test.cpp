@@ -131,6 +131,52 @@ TEST(a_scripted_walk_reads_into_samples_and_rows) {
   CHECK(!cl::read_rows(file, back, error) && error.find("GEROWS2") != std::string::npos);
 }
 
+TEST(knocked_rows_answer_with_the_way_back) {
+  cl::Demo d = walk();
+  cl::RowRead r;
+  std::string error;
+  CHECK_MSG(cl::demo_row_tracks(d, r, error), error.c_str());
+  ge::brush::Map map;
+  sh::BspWorld bsp;
+  sh::MoveWorld world;
+  std::vector<uint8_t> bytes;
+  CHECK(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes, &error));
+  CHECK(ge::brush::read_bsp(bytes, &map, &error));
+  CHECK(sh::bsp_world(map, &bsp, &error));
+  sb::map_world(bsp.models[0], world);
+  cl::RowSet plain, all, again, other;
+  cl::rows_of_track(world, r.tracks[0], plain);
+  cl::rows_of_track(world, r.tracks[0], all, 0, {1, 7});
+  cl::rows_of_track(world, r.tracks[0], again, 0, {1, 7});
+  cl::rows_of_track(world, r.tracks[0], other, 0, {1, 8});
+  CHECK(all.rows() > plain.rows() * 3 / 2 && all.rows() <= 2 * plain.rows());
+  CHECK(all.views == again.views && all.picks == again.picks);
+  CHECK(all.views != other.views);
+  // The person's own rows stand among them untouched, in their order; every other row is a knocked
+  // one: its fire is not told, a key is down, and the near goal lies the way the keys go.
+  const auto row = [](const cl::RowSet& s, size_t k) {
+    return s.views.data() + k * sb::kNetInputs;
+  };
+  size_t own = 0, knocked = 0, toward = 0;
+  for (size_t k = 0; k < static_cast<size_t>(all.rows()); ++k) {
+    const uint8_t* pick = all.picks.data() + k * sb::kNetHeads;
+    if (own < static_cast<size_t>(plain.rows()) &&
+        std::equal(row(all, k), row(all, k) + sb::kNetInputs, row(plain, own))) {
+      ++own;
+      continue;
+    }
+    ++knocked;
+    CHECK(pick[2] == sb::kNetPickUnknown);
+    const int forward = pick[0] / 3 - 1, side = pick[0] % 3 - 1;
+    CHECK(forward != 0 || side != 0);
+    // View 46 and 47: the near goal along his yaw and to its left; `side` is to the right.
+    const float ahead = row(all, k)[46], left = row(all, k)[47];
+    toward += static_cast<float>(forward) * ahead - static_cast<float>(side) * left > 0 ? 1 : 0;
+  }
+  CHECK(own == static_cast<size_t>(plain.rows()));
+  CHECK(knocked > 200 && toward * 10 > knocked * 7);
+}
+
 TEST(a_half_rounds_to_nearest_even_and_keeps_the_edges) {
   CHECK(cl::half_of(1.0f) == 0x3c00 && cl::half_of(-2.0f) == 0xc000 && cl::half_of(0.0f) == 0);
   CHECK(cl::half_of(65504.0f) == 0x7bff && cl::half_of(1e6f) == 0x7c00);
