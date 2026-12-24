@@ -60,22 +60,23 @@ cl::DemoState told_by(const gc::RtcwPlayerState& ps, RtcwRelease release, bool o
 }  // namespace
 
 TEST(every_row_names_a_thing_of_ours_and_none_is_there_twice) {
-  std::string why;
-  const gc::OwnWeapons* weapons = gc::own_weapons(&why, true);
-  CHECK_MSG(weapons != nullptr, why);
-  const gc::OwnItems* items = gc::own_items(gc::kOwnThings, &why, true);
-  CHECK_MSG(items != nullptr, why);
-  if (weapons == nullptr || items == nullptr) return;
-  std::set<std::string> files;
+  std::string why, unbuilt, twice, empty;
+  std::set<std::string> files, wanted;
   for (const cl::RtcwOwnThing& t : cl::rtcw_own_things()) {
-    CHECK_MSG(files.insert(lower(t.file)).second, std::string(t.file));
-    CHECK_MSG(!t.lies.empty() || !t.flies.empty(), std::string(t.file));
-    if (!t.lies.empty())
-      CHECK_MSG(weapons->things.contains(t.lies) || items->find(t.lies) != nullptr,
-                std::string(t.lies));
-    if (!t.flies.empty()) CHECK_MSG(weapons->things.contains(t.flies), std::string(t.flies));
+    if (!files.insert(lower(t.file)).second) twice += std::string(t.file) + " ";
+    if (t.lies.empty() && t.flies.empty()) empty += std::string(t.file) + " ";
+    wanted.emplace(t.lies), wanted.emplace(t.flies);
     CHECK(cl::rtcw_own_thing(t.file) == &t);
   }
+  CHECK_MSG(twice.empty(), twice);
+  CHECK_MSG(empty.empty(), empty);
+  wanted.erase("");  // a place it is never seen in
+  const gc::OwnWeapons* guns = gc::own_weapons(&why, true);
+  const gc::OwnItems* rest = gc::own_items(gc::kOwnThings, &why, true);
+  for (const std::string& name : wanted)
+    if (!(guns && guns->things.contains(name)) && !(rest && rest->find(name)))
+      unbuilt += name + " ";
+  CHECK_MSG(unbuilt.empty(), unbuilt + why);
   CHECK(cl::rtcw_own_thing("MODELS/weapons2/MP40/mp40.md3")->lies == "machine_gun");
 }
 

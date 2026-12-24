@@ -7,6 +7,7 @@
 #include "shooters_edge/rtcw/client/gpu_rtcw_own_things.hpp"
 
 #include <algorithm>
+#include <array>
 #include <span>
 #include <string>
 #include <utility>
@@ -126,35 +127,43 @@ std::string script_of(const std::string& name, bool glows) {
   return text + "}\n";
 }
 
-// `s` as a thing of one surface in its own material, at three levels of detail.
-void paint(const ThingsRead& r, Shape&& s, g3::LodModel& lod, g3::ModelLook& look) {
-  constexpr float kFewer[] = {0.45f, 0.25f};
-  mo::Model& m = s.body;
-  mo::Frame& f = m.frames[0];
-  if (s.normals.empty()) s.normals = mo::frame_normals(m, f);
-  f.packed_normals.resize(m.vertex_count());
-  for (size_t v = 0; v < f.packed_normals.size(); ++v)
-    f.packed_normals[v] = mo::pack_normal(&s.normals[v * 3]);
-  mo::Surface all;
-  all.name = "own";
-  all.materials = {s.material};
-  all.vertex_count = m.vertex_count();
-  all.index_count = static_cast<uint32_t>(m.indices.size());
-  m.surfaces = {all};
+// The whole of `body` in one material, each vertex turned as `normals` says (its frame's own when
+// there are none).
+void join_surfaces(mo::Model& body, std::vector<float> normals, const std::string& material) {
+  mo::Frame& pose = body.frames.front();
+  if (normals.empty()) normals = mo::frame_normals(body, pose);
+  pose.packed_normals.clear();
+  for (auto at = normals.cbegin(); at != normals.cend(); at += 3)
+    pose.packed_normals.push_back(mo::pack_normal(&*at));
+  mo::Surface joined{.name = "own"};
+  joined.materials.push_back(material);
+  joined.index_count = static_cast<uint32_t>(body.indices.size());
+  joined.vertex_count = body.vertex_count();
+  body.surfaces.assign(1, std::move(joined));
+}
 
+// The scene's materials for `s`, whose two pictures come from ours and not from the packs.
+g3::ModelLook look_of(const ThingsRead& r, const Shape& s, const g3::LodModel& lod) {
   const ge::assets::Image glow = embers(*s.picture);
-  const ge::brush::ScriptFile file{"own_things.shader", script_of(s.material, !glow.rgba.empty())};
-  const ge::brush::MaterialBook book = ge::brush::read_materials({&file, 1});
-  const ge::brush::app::PictureSource pictures = [&](std::string_view name, ge::assets::Image* to) {
-    if (!name.starts_with(s.material)) return (*r.pictures)(name, to);
-    *to = name.substr(s.material.size()).starts_with("_embers") ? glow : s.picture->image;
-    return true;
+  const std::array scripts{
+      ge::brush::ScriptFile{"own_things.shader", script_of(s.material, !glow.rgba.empty())}};
+  const std::string lit_by = s.material + "_embers";
+  const auto hand_out = [&](std::string_view name, ge::assets::Image* to) {
+    const bool ours = name.starts_with(s.material);
+    if (ours) *to = name.starts_with(lit_by) ? glow : s.picture->image;
+    return ours || (*r.pictures)(name, to);
   };
-  lod.levels.clear();
-  lod.levels.push_back(std::move(m));
-  for (const float share : kFewer) lod.levels.push_back(mo::coarser(lod.levels[0], share));
-  look = g3::model_look(*r.scene, book, pictures, lod, nullptr);
-  if (!s.relief->rgba.empty() && !s.made_of->rgba.empty())
+  return g3::model_look(*r.scene, ge::brush::read_materials(scripts), hand_out, lod, nullptr);
+}
+
+// `s` in its own material, at three levels of detail.
+void paint(const ThingsRead& r, Shape&& s, g3::LodModel& lod, g3::ModelLook& look) {
+  join_surfaces(s.body, std::move(s.normals), s.material);
+  mo::Model half = mo::coarser(s.body, 0.45f), quarter = mo::coarser(s.body, 0.25f);
+  lod.levels = {std::move(s.body), std::move(half), std::move(quarter)};
+  look = look_of(r, s, lod);
+  const bool has_relief = !s.relief->rgba.empty(), has_make = !s.made_of->rgba.empty();
+  if (has_relief && has_make)
     ge::brush::app::wear_surface(
         *r.scene, look.rows[0][0],
         {.colour = &s.picture->image, .normal = s.relief, .surface = s.made_of});
