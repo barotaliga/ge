@@ -2558,10 +2558,18 @@ window on a solid wall. Both are drawn as glass here, over the finished world.
   slides right as one walks past and an opening onto the sky has its true shape and a straight edge.
   By s = 1 / the way along the ray a flat wall is a straight line: the softened levels keep the
   nearest of what they cover, so empty stretches are skipped whole, two looks side by side give the
-  wall's line, one half way checks it and the next lands on it, about ten looks a pixel. Settling on
-  the wall with a few looks each at the last one's distance is cheaper to write and wrong at every
-  edge: stairs, bright outlines, openings too big. `GlassSettings::fine` 2 draws a room twice as
-  finely as it is kept, which smooths its own edges at no cost while one looks. No second view is drawn while one looks: a new room takes a face a frame,
+  wall's line, one half way checks it and the next lands on it: some ten looks in an open room, three
+  or four times that along the edges of things. A line is only trusted where nothing of the room
+  stands out in front of it: open sky lies on one straight line to the horizon, and a wall beside
+  the opening is stepped over on it otherwise. Settling on the wall with a few looks each at the last
+  one's distance is cheaper to write and wrong at every edge: stairs, bright outlines, openings too
+  big.
+  **What the stand can't see**: a ray that passes behind a pillar or a statue is hidden from the stand
+  until that thing's other edge. It is no hit, though the thing lies nearer the stand than the ray
+  does. A ray that never comes out again shows what the stand sees round the thing, from its four
+  sides (`beside_it`); one side alone pulls the sky out in streaks.
+  `GlassSettings::fine` 2 draws a room twice as finely as it is kept, which smooths its own edges at
+  no cost while one looks. No second view is drawn while one looks: a new room takes a face a frame,
   then a face every 12 frames keeps it true to lamps and doors. The screen's own reflections were not
   used: from most places what a window mirrors is behind the player. A level whose sky is a painted
   picture, no brighter than its walls, has it kept brighter (`GlassSettings::sky`), as a real one is.
