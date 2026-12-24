@@ -36,9 +36,10 @@ namespace shooters_edge::view {
 inline constexpr std::string_view kRunPiece = "+";  // the clip name of a run's later pieces
 inline constexpr double kKeyM = 0.004;              // how far off a blended pose may be left, m
 // What a game's whole set may weigh on the GPU: a vertex is kPoseVertexBytes a pose (the frames'
-// buffer of engine/render/viewmodel.cpp), and the smallest limit we draw on is 128 MiB.
+// buffer, engine/render/viewmodel.hpp kHeldVertexBytes), and the smallest limit we draw on is 128
+// MiB.
 inline constexpr size_t kSetBytes = size_t{127} << 20;
-inline constexpr size_t kPoseVertexBytes = 32;
+inline constexpr size_t kPoseVertexBytes = 16;
 
 // The frames of `clip` to keep, in order, its first and last among them; at most `most` (>= 2).
 std::vector<uint32_t> key_frames(const ge::assets::Model& model, const ge::assets::Clip& clip,

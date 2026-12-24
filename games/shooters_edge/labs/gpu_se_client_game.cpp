@@ -251,7 +251,8 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     const size_t cut = folder.find_last_of('/');
     const std::string base = cut == std::string::npos ? "." : folder.substr(0, cut);
     const std::string game = cut == std::string::npos ? folder : folder.substr(cut + 1);
-    if (!cl::open_game_dir(base, game, files, error)) {
+    if (!cl::open_game_dir(base, game, files, error,
+                           *ge::classic::content::find_profile(game_of_folder(folder)))) {
       lab.fail(error, "Read the reason above. Skill: shooter.");
       return;
     }

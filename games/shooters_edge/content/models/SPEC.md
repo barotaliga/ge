@@ -158,7 +158,7 @@ the others by outline alone; the trail, the light and the blast are the engine's
 | A held weapon | 4608 KiB, 2040 x 1020 pictures, JPEG inside the .glb (the glow PNG) | eight colour pictures fill the view model's 4096 atlas |
 | A held weapon in triangles | 28000 | every baked frame holds every vertex, and the set shares one GPU buffer of 128 MiB |
 | A weapon on the floor | 2300 triangles | 16 players carry one, each in 143 stored poses |
-| A box | 2700 triangles | a map holds thirty |
+| A box | 2800 triangles | a map holds thirty |
 | `items.glb`, `arms.glb` | 6400 KiB, 2048 x 2048 pictures | packed beside the game's own skins; `arms.glb` holds rows 9 to 16 and the last three boxes, read only by the games that have them |
 | `shots.glb` | 1536 KiB, 1024 x 1024 pictures | read by every game |
 

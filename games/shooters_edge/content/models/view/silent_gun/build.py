@@ -1,11 +1,11 @@
 # The silent gun's builder (held weapon 23), in the forge style (../../STYLE.md): a thin bare tube of a
-# gun that is mostly SILENCER, a long fat roll of felt and leather corded round the barrel, and a
-# shoulder stock bent from one rod. Its outline: a bolster on a wire.
+# gun that is mostly SILENCER, a long fat roll of felt and leather corded round the barrel, and an axe's
+# haft for a shoulder stock, its end in a felt boot. Its outline: a bolster on a haft.
 #
 # THE CLIP `fire`: the bolt runs in its slot and the roll shivers, in the 0.1 s between shots.
 #
-# ge:summary The silent gun's Blender builder: the corded silencer, the slotted tube, the rod stock
-# ge:keywords silent-gun silencer felt cord rod-stock tube bolt magazine forge builder blender clip
+# ge:summary The silent gun's Blender builder: the corded silencer, the slotted tube, the haft
+# ge:keywords silent-gun silencer felt cord haft-stock felt-boot tube bolt magazine forge builder blender clip
 # ge:skill held-weapons original-assets
 import math
 import os
@@ -77,14 +77,27 @@ def parts(kit):
         y = a + (b - a) * 3 / 6
         kit.cable("cord_end", [(-r * 0.90, y, BORE_Z - 0.010), (-r * 1.02, y + 0.004, BORE_Z - 0.030),
                                (-r * 0.98, y - 0.004, BORE_Z - 0.052)], 0.0030, s.cord, sides=6)
-    # The stock: one steel rod bent back and round, leather wound where the cheek lies.
-    pts = [(0, -0.096, BORE_Z - 0.006), (0, -0.140, BORE_Z - 0.008), (0, -0.226, BORE_Z - 0.010),
-           (0, -0.247, BORE_Z - 0.020), (0, -0.252, BORE_Z - 0.044), (0, -0.250, BORE_Z - 0.086),
-           (0, -0.236, BORE_Z - 0.100), (0, -0.214, BORE_Z - 0.092), (0, -0.150, BORE_Z - 0.046),
-           (0, -0.104, BORE_Z - 0.026)]
-    kit.cable("rod", pts, 0.0070, s.steel, sides=10)
-    s.wrap("cheek", -0.216, -0.150, BORE_Z - 0.0095, 0.0108, 0.0108, 0.005)
-    s.block("butt", -0.262, -0.248, BORE_Z - 0.056, 0.0150, 0.0400, s.iron, cut=0.006, bevel=0.0026)
+    # The stock: an axe's ash haft, bowed as they are, its end shod in a felt boot tied on with cord, so
+    # it is set down as quietly as it shoots.
+    ash = s.timber("Y")
+    kit.loft("haft", [(-0.262, 0, BORE_Z - 0.066, 0.0150, 0.0330), (-0.246, 0, BORE_Z - 0.060, 0.0145, 0.0270),
+                      (-0.216, 0, BORE_Z - 0.047, 0.0128, 0.0205), (-0.176, 0, BORE_Z - 0.036, 0.0125, 0.0185),
+                      (-0.140, 0, BORE_Z - 0.024, 0.0135, 0.0200), (-0.112, 0, BORE_Z - 0.010, 0.0145, 0.0215),
+                      (-0.092, 0, BORE_Z - 0.004, 0.0150, 0.0220)], ash, sides=20, power=2.5)
+    s.block("haft_socket", -0.112, -0.090, BORE_Z - 0.006, 0.0205, 0.0265, s.iron, cut=0.009, bevel=0.0022)
+    for side in (-1, 1):
+        s.rivet("haft_r%d" % side, (side * 0.0205, -0.101, BORE_Z - 0.006), "X" if side > 0 else "-X", r=0.0044)
+    boot = []
+    for y, sink, rx, rz in ((-0.279, -0.073, 0.0120, 0.0300), (-0.272, -0.071, 0.0190, 0.0390),
+                            (-0.256, -0.064, 0.0215, 0.0400), (-0.241, -0.058, 0.0175, 0.0315),
+                            (-0.231, -0.053, 0.0205, 0.0310), (-0.222, -0.049, 0.0170, 0.0265)):
+        boot.append((y, 0, BORE_Z + sink, rx, rz))
+    kit.loft("boot", boot, s.wound, sides=24, power=2.4, bevel=0.0)
+    for j in ((0,) if kit.light else (-1, 0, 1)):
+        y = -0.241 + j * 0.0052
+        kit.loft("boot_cord%d" % (j + 1), [(y + d, 0, BORE_Z - 0.058 - j * 0.002, 0.0190 + g, 0.0330 + g)
+                                           for d, g in ((-0.0026, -0.0010), (0, 0.0014), (0.0026, -0.0010))],
+                 s.cord, sides=24, power=2.4)
     s.grip(-0.001)
 
 

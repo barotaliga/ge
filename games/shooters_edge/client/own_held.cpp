@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "core/output.hpp"
+#include "render/viewmodel.hpp"
 #include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/view/held_run.hpp"
@@ -21,6 +22,8 @@ namespace {
 namespace gc = ge::classic;
 
 constexpr size_t kEight = static_cast<size_t>(view::kWeapons);
+// What the poses that fit were counted by (view/held_run.hpp) is what the engine draws them from.
+static_assert(view::kPoseVertexBytes == ge::render::kHeldVertexBytes);
 
 // Place `i` of Quake's `held`, past the eight, holds a pack's own gun and not the one of the eight
 // that stands in for it.

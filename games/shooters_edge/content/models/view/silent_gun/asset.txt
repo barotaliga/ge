@@ -1,4 +1,4 @@
-# The silent gun: a bare tube, a long corded roll of felt and leather for a silencer, a stock bent from one rod.
+# The silent gun: a bare tube, a long corded roll of felt and leather for a silencer, an axe's haft for a stock.
 # In the forge style (../../STYLE.md); built by `ge asset build silent_gun`.
 builder: build.py
 source: ../weapon_kit.py

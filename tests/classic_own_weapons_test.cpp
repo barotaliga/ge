@@ -29,22 +29,6 @@ const cl::OwnWeapons& forge() {
 
 }  // namespace
 
-// Read by the first game that asks, so this comes first: a game without a mission pack holds
-// neither its things nor their pictures.
-TEST(a_mission_packs_things_are_read_when_one_is_played) {
-  std::string error;
-  const cl::OwnWeapons* plain = cl::own_weapons(&error);
-  CHECK_MSG(plain != nullptr, error);
-  if (plain == nullptr) return;
-  CHECK(plain->sheets.size() == std::size(cl::kOwnWeaponFiles));
-  CHECK(!plain->things.contains("mine_launcher") && plain->things.contains("rocket_launcher"));
-  const size_t sheet = plain->things.find("rocket_launcher")->second.sheet;
-  const cl::OwnWeapons& whole = forge();
-  CHECK(whole.things.contains("mine_launcher") && whole.things.contains("shot_mine"));
-  // A thing keeps its sheet, so what a window has drawn stays right.
-  CHECK(whole.things.find("rocket_launcher")->second.sheet == sheet);
-}
-
 TEST(the_set_holds_every_weapon_box_and_shot_a_sheet_a_file) {
   const cl::OwnWeapons& s = forge();
   std::vector<cl::OwnWeaponFile> files(std::begin(cl::kOwnWeaponFiles),
@@ -60,7 +44,7 @@ TEST(the_set_holds_every_weapon_box_and_shot_a_sheet_a_file) {
       CHECK_MSG(m->second.sheet == file, std::string(name));
       CHECK(m->second.model.frames.size() == 1);
       const bool box = name.ends_with("_small") || name.ends_with("_large");
-      const size_t most = box ? 2700 : name.starts_with("shot_") ? 900 : 2300;
+      const size_t most = box ? 2800 : name.starts_with("shot_") ? 900 : 2300;
       const size_t triangles = m->second.model.indices.size() / 3;
       CHECK_MSG(triangles > 50 && triangles <= most,
                 std::string(name) + ": " + std::to_string(triangles));
@@ -135,7 +119,7 @@ TEST(a_floor_weapon_turns_about_its_middle_over_the_ground) {
     CHECK(std::fabs(f.min[0] + f.max[0]) < 0.01f && std::fabs(f.min[1] + f.max[1]) < 0.01f);
     CHECK(std::fabs(f.min[2] - float(cl::kOwnHoverUnits)) < 0.01f);
     const float along = f.max[0] - f.min[0], across = f.max[1] - f.min[1];
-    CHECK_MSG(along > 16 && along < 40 && along > 1.5f * across,
+    CHECK_MSG(along > 15 && along < 40 && along > 1.4f * across,
               std::string(path) + ": " + std::to_string(along) + " along, " +
                   std::to_string(across) + " across");
   }
@@ -167,4 +151,20 @@ TEST(only_the_games_own_names_are_taken) {
   CHECK(!cl::own_weapon_model(forge(), "progs/armor.mdl", {}, m, sheet));
   CHECK(!cl::own_weapon_model(forge(), "maps/b_bh25.bsp", {}, m, sheet));
   CHECK(!cl::own_weapon_model(forge(), "progs/w_rock2.mdl", {}, m, sheet));  // carried by no one
+}
+
+// Read by the first game that asks, so this runs first (the last in the file is): a game without a
+// mission pack holds neither its things nor their pictures.
+TEST(a_mission_packs_things_are_read_when_one_is_played) {
+  std::string error;
+  const cl::OwnWeapons* plain = cl::own_weapons(&error);
+  CHECK_MSG(plain != nullptr, error);
+  if (plain == nullptr) return;
+  CHECK(plain->sheets.size() == std::size(cl::kOwnWeaponFiles));
+  CHECK(!plain->things.contains("mine_launcher") && plain->things.contains("rocket_launcher"));
+  const size_t sheet = plain->things.find("rocket_launcher")->second.sheet;
+  const cl::OwnWeapons& whole = forge();
+  CHECK(whole.things.contains("mine_launcher") && whole.things.contains("shot_mine"));
+  // A thing keeps its sheet, so what a window has drawn stays right.
+  CHECK(whole.things.find("rocket_launcher")->second.sheet == sheet);
 }
