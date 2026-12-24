@@ -283,7 +283,8 @@ void rtcw_use_entity(RtcwGameRules& r, int32_t entity, int32_t user, int32_t by)
   } else if (rtcw_item_use(r, entity) || rtcw_mounted_use(r, entity) ||
              rtcw_switch_use(r, entity, user) || rtcw_fitting_use(r, entity, user) ||
              rtcw_furniture_use(r, entity) || rtcw_dressing_use(r, entity) ||
-             rtcw_device_use(r, entity) || rtcw_swarm_use(r, entity)) {
+             rtcw_device_use(r, entity) || rtcw_swarm_use(r, entity) ||
+             rtcw_foreign_use(r, entity)) {
     return;
   } else if (e.spawn == kRtcwSpawnScriptMover) {
     // One that waited is there from now on.
