@@ -252,10 +252,9 @@ void given_back(const Field& field, const bake::Scene& scene, uint32_t t,
   double sum[3] = {0, 0, 0};
   for (int s = 0; s < tile.named; s++) {
     const size_t lamp = tile.lamps[s];
-    const double* colour = lamp < field.learnt.lamps.size() ? field.learnt.lamps[lamp].colour.data()
-                                                            : scene.lights[lamp].colour;
+    const bake::Light l = field_lamp(field, scene.lights, lamp);
     const double level = lamp < levels.size() ? double{levels[lamp]} : 1.0;
-    for (int k = 0; k < 3; k++) sum[k] += colour[k] * level * double{tile.share[s]};
+    for (int k = 0; k < 3; k++) sum[k] += l.colour[k] * level * double{tile.share[s]};
   }
   const double gain = 0.25 * (double{tile.gain[0]} + tile.gain[1] + tile.gain[2] + tile.gain[3]);
   for (int k = 0; k < 3; k++)

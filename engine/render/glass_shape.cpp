@@ -152,7 +152,7 @@ void plan_glass_shape(gpu::Device& device, GlassShape& s, const glass::Plan& pla
   s.picked.clear();
   for (size_t i = 0; i < plan.sheets.size(); ++i) {
     const glass::Sheet& sheet = plan.sheets[i];
-    if (sheet.kind == glass::Kind::rim) continue;
+    if (sheet.kind == glass::Kind::rim || sheet.round[0] > 0) continue;
     const double n[3] = {sheet.normal.x, sheet.normal.y, sheet.normal.z};
     const double from = n[0] * sheet.middle.x + n[1] * sheet.middle.y + n[2] * sheet.middle.z;
     const auto had = std::find_if(s.planes.begin(), s.planes.end(), [&](const auto& p) {

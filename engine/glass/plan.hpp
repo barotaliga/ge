@@ -16,11 +16,15 @@
 //   to the cube it is looked up in. A painted window's stand a little before its wall. Windows that
 //   lie close in one plane share theirs.
 //
+// - PORTALS: a teleporter's standing water (render/portal_water.hpp) is planned with the windows,
+// as
+//   sheets of kind `portal`: it stands in a level as a pane does and mirrors by the same rooms.
+//
 // Deterministic: the same faces in the same order give the same plan, on every platform.
 //
 // ge:summary A level's window faces planned as panes: sheets, thickness, free and framed rims
 // ge:keywords glass window pane plan_glass sheet slab thickness rim broken-edge outline stand
-// ge:keywords reflection painted-window
+// ge:keywords reflection painted-window portal teleporter column add_column turn_column
 // ge:skill render
 // ge:test tests/glass_plan_test.cpp
 #pragma once
@@ -47,12 +51,14 @@ struct Face {
   core::Vec3 normal;       // unit, out of the glass, toward who may see this face
   uint32_t picture = 0;    // the caller's
   bool painted = false;    // a picture of a window on a solid wall: nothing behind it
+  bool portal = false;     // a teleporter's standing water
 };
 
 enum class Kind : uint8_t {
   pane,     // glass seen through its face
   rim,      // a slab's narrow side
   painted,  // a picture of a window on a wall
+  portal,   // a teleporter's standing water, seen through its face
 };
 
 // A length of a sheet's outline, in the sheet's frame (m).
@@ -81,6 +87,9 @@ struct Sheet {
   // the next.
   core::Vec3 stand_way;
   double stand_from = 0;
+  // A column's (add_column): its axis's middle and its radius at the foot and the top; 0: flat.
+  core::Vec3 axis;
+  double round[2] = {0, 0};
 };
 
 struct Plan {
@@ -97,5 +106,16 @@ using Solid = std::function<bool(const core::Vec3&)>;
 // `solid` tells a rim that stands in the air from one set in a wall (a level often draws both);
 // without it a length is free wherever the slab's side has a face.
 Plan plan_glass(std::span<const Face> faces, const Solid& solid = {});
+
+// A teleporter that stands as an upright column of water, open at its foot and top.
+struct Column {
+  core::Vec3 middle;
+  double foot = 0.6, top = 0.6;  // m: its radius there
+  double half = 1.4;             // m: half its height
+};
+// The column as one more sheet of the plan, of kind `portal`: a pane through it that always faces
+// the eye (turn_column), with a stand in its middle.
+void add_column(Plan& plan, const Column& column);
+void turn_column(Sheet& sheet, const double eye[3]);
 
 }  // namespace ge::glass

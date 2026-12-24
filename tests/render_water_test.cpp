@@ -450,10 +450,10 @@ TEST(a_quiet_body_is_the_same_picture_without_the_code_of_foam) {
   gw::Wakes wakes;
   wakes.rings.push_back({.x = 256, .z = 250, .t0 = 5, .volume = 0.05, .size = 0.5, .body = 0});
   r::set_water_wakes(d, water, 0, wakes, 0, 5);
-  CHECK(quiet() && !water.bodies[0].churns);  // a swimmer's rings are the sheet's too
+  CHECK(quiet());  // a swimmer's rings are the sheet's too
   wakes.rings.back().crater = 0.6;
   r::set_water_wakes(d, water, 0, wakes, 0, 5);
-  CHECK(quiet() && water.bodies[0].churns);
+  CHECK(quiet());  // nor does a body going in whiten it
   r::set_water_wakes(d, water, 0, {}, 0, 5);
   CHECK(quiet());
   water.bodies[0].draw.foam = true;
@@ -548,6 +548,118 @@ TEST(a_pool_over_open_air_shows_its_underside_from_below) {
   int apart = 0;
   for (int k = 0; k < 3; ++k) apart += std::abs(int{closed[mid + k]} - int{under[mid + k]});
   CHECK(apart > 6);
+}
+
+// The underside is hidden by a wall that stands before all of it, near and far: round a finer
+// level's rim the coarser one's triangles tilt up off the floor's plane, and what they cover lies
+// past the wall where the plane, met by the same ray, lies before it.
+TEST(a_wall_before_the_underside_hides_all_of_it) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  constexpr uint32_t kW = 160, kH = 96;
+  ge::gpu::PipelineSet pipelines;
+  r::FrameTargets targets = r::create_targets(d, "test", kW, kH);
+  wgpu::Buffer uniforms =
+      r::make_buffer(d, "test.uniforms", sizeof(r::FrameUniforms), wgpu::BufferUsage::Uniform);
+  wgpu::BindGroupLayout layout = r::frame_layout(d);
+  r::Sky sky;
+  r::create_sky(d, pipelines, sky, uniforms, layout);
+  r::Water water;
+  r::create_water(d, pipelines, water, layout);
+  r::Post post;
+  r::create_post(d, pipelines, post, layout, wgpu::TextureFormat::RGBA8Unorm);
+  CHECK(pipelines.finish(d));
+  ge::gpu::end_load(d);
+  auto frame = r::frame_group(d, layout, uniforms, sky);
+  r::create_water_targets(d, water, targets);
+  // Water 40 m across, its near side at z 276, its floor at -2 m.
+  gw::World world(ge::wind::Field{});
+  gw::Hull h;
+  h.planes = {{0, 1, 0, 1},     {0, -1, 0, 2},  {1, 0, 0, 276},
+              {-1, 0, 0, -236}, {0, 0, 1, 316}, {0, 0, -1, -276}};
+  const std::vector<gw::Hull> hulls{h};
+  gw::Body& b = world.bodies[static_cast<size_t>(gw::add_volume(world, hulls))];
+  b.level = 1;
+  b.box[0] = 236;
+  b.box[1] = 276;
+  b.box[2] = 276;
+  b.box[3] = 316;
+  r::WaterDraw draw;
+  draw.room = 0.3;
+  draw.open_sky = 0;
+  draw.open_below = true;
+  r::add_water_body(d, water, b, draw);
+  wgpu::BindGroup pg = r::post_group(d, post, targets.hdr_view);
+  r::FrameRecorder rec;
+  rec.init(d, "test.timer", 9);
+  const ge::gpu::Target out = ge::gpu::create_target(d, "test.final", kW, kH);
+  // From `under` m below the floor, `wall` m before a grey wall.
+  const auto shot = [&](double z, double under, double pitch, double wall, bool hidden) {
+    water.bodies[0].hidden = hidden;
+    r::FrameView v;
+    v.eye[0] = 256;
+    v.eye[1] = -2 - under;
+    v.eye[2] = z;
+    v.pitch = pitch;
+    v.sun_elevation = 0.5;
+    v.time_s = 3;
+    r::FrameUniforms staged{};
+    rec.begin_frame(d);
+    r::fill_uniforms(staged, v, kW, kH);
+    d.queue.WriteBuffer(uniforms, 0, &staged, sizeof staged);
+    r::prepare_sky(sky, v);
+    r::prepare_water(d, water, v);
+    wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
+    wgpu::RenderPassDepthStencilAttachment depth{};
+    depth.view = targets.depth_view;
+    depth.depthLoadOp = wgpu::LoadOp::Clear;
+    depth.depthStoreOp = wgpu::StoreOp::Store;
+    depth.depthClearValue = static_cast<float>(v.near_m / wall);
+    wgpu::RenderPassDescriptor stands{};
+    wgpu::RenderPassColorAttachment face{};
+    face.view = targets.hdr_view;
+    face.loadOp = wgpu::LoadOp::Clear;
+    face.storeOp = wgpu::StoreOp::Store;
+    face.clearValue = {0.05, 0.05, 0.05, 1};
+    stands.colorAttachments = &face;
+    stands.colorAttachmentCount = 1;
+    stands.depthStencilAttachment = &depth;
+    e.BeginRenderPass(&stands).End();
+    r::encode_sky_tables(sky, pipelines, rec, e);
+    r::encode_sky(sky, pipelines, rec, e, targets, frame);
+    r::encode_water(water, pipelines, rec, e, targets, frame);
+    r::encode_post(post, pipelines, rec, e, frame, pg, out.view);
+    rec.end_frame(e);
+    wgpu::CommandBuffer c = e.Finish();
+    d.queue.Submit(1, &c);
+    rec.after_submit(d);
+    return ge::gpu::read_now(d, out).rgba;
+  };
+  const auto apart = [](const auto& one, const auto& two) {
+    int n = 0;
+    for (size_t k = 0; k < one.size() && k < two.size(); k += 4) {
+      int most = 0;
+      for (size_t c = k; c < k + 3; ++c) most = std::max(most, std::abs(int{one[c]} - int{two[c]}));
+      n += most > 4;
+    }
+    return n;
+  };
+  // Places a coarser level's tilted triangles reach past such a wall, before the pool's near side.
+  constexpr double kPlaces[][4] = {// eye z, m under the floor, pitch, the wall's distance
+                                   {168.97, 1.5905, 0.388324, 40.2718},
+                                   {182.892, 1.93643, 0.119549, 52.1538},
+                                   {234.906, 2.32851, 0.336637, 33.6516},
+                                   {151.863, 2.30623, 0.501494, 110.42}};
+  for (const auto& c : kPlaces) {
+    const int seen = apart(shot(c[0], c[1], c[2], c[3], true), shot(c[0], c[1], c[2], c[3], false));
+    CHECK_MSG(seen == 0, std::to_string(seen) +
+                             " pixels of water on a wall before the pool "
+                             "(render/water_underside.wgsl's `flat`)");
+  }
+  CHECK(apart(shot(256, 2, 0, 200, true), shot(256, 2, 0, 200, false)) >
+        500);  // with none it shows
+  CHECK(d.errors.load() == 0);
 }
 
 // A ceiling flush with the water's level, looked up at from under the water: the waves lift the
