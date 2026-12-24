@@ -34,3 +34,13 @@ TEST(cl_ignore_stufftext_lets_the_signon_and_the_whitelist_through) {
   f.level = 2;
   CHECK(gc::stuff_ignored_line(f, "alias x y") == "Ignored stufftext: alias x y");
 }
+
+TEST(a_line_sent_in_pieces_is_whole_when_its_break_comes) {
+  std::string held = "\nfog ";
+  CHECK(gc::take_stuff_lines(held) == std::vector<std::string>{""} && held == "fog ");
+  held += "0.03 1 1 1";
+  CHECK(gc::take_stuff_lines(held).empty());
+  held += "\nbf\necho";
+  CHECK((gc::take_stuff_lines(held) == std::vector<std::string>{"fog 0.03 1 1 1", "bf"}));
+  CHECK(held == "echo");
+}

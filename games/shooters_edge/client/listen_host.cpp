@@ -578,4 +578,10 @@ const sv::RunnerCalls* runner_calls(const Listen& l) {
 
 }  // namespace detail::listen
 
+std::string listen_stuffed(Listen& l) {
+  std::string text;
+  for (const std::string& piece : std::exchange(l.stuffed, {})) text += piece;
+  return text;
+}
+
 }  // namespace shooters_edge::client
