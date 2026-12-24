@@ -376,7 +376,8 @@ const gl::LabSpec kSpec{
       "units, so the player is seen moving off (with --swim: the wake behind him)"},
      {"fields", "",
       "with --game: the player's fields set by name first, ';' between (`items 8388735; weapon "
-      "8388608`): a mission pack's weapons and items on the status bar"},
+      "8388608`): a mission pack's weapons and items on the status bar; `items 524288; "
+      "invisible_finished 40` the ring worn until the server's second 40"},
      {"weapon", "0",
       "with --game: every weapon and its ammunition given and this impulse's taken in hand first "
       "(7: the rocket launcher; Quake II: its weapon key's, 3 the super shotgun)"},
