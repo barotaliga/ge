@@ -435,6 +435,42 @@ TEST(a_level_is_read_out_of_a_map_file_and_another_games_is_refused) {
   CHECK(!q3_serve_read_level(junk, "junk", refused, error));
 }
 
+// Return to Castle Wolfenstein's maps are of the same family: refused like any other game's, and
+// with classic remix on played in these rules' words, its script heard.
+TEST(a_return_to_castle_wolfenstein_map_is_played_only_with_the_remix) {
+  namespace br = ge::brush;
+  br::BrushWorld w;
+  w.models.resize(3);
+  const float lo[3] = {-512, -512, -16}, hi[3] = {512, 512, 0};
+  const float gate_lo[3] = {64, 0, 0}, gate_hi[3] = {128, 64, 96};
+  w.models[0].push_back(br::box_brush(lo, hi, 1, "textures/hall/floor"));
+  for (size_t m = 1; m < 3; m++)
+    w.models[m].push_back(br::box_brush(gate_lo, gate_hi, 1, "textures/hall/floor"));
+  const auto put = [&](std::vector<std::pair<std::string, std::string>> pairs) {
+    br::Entity e;
+    e.pairs = std::move(pairs);
+    w.entities.push_back(std::move(e));
+  };
+  put({{"classname", "team_CTF_redspawn"}, {"origin", "0 0 24"}});
+  put({{"classname", "weapon_mp40"}, {"origin", "200 200 15"}});
+  put({{"classname", "func_door"}, {"model", "*1"}, {"angle", "90"}});
+  put({{"classname", "func_static"}, {"model", "*2"}, {"scriptname", "wreck"}});
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK_MSG(br::write_brush_world(w, &bytes, &error, br::Family::v46), error);
+  bytes[4] = 47;  // the version, after the four letters
+  Q3ServeLevel level;
+  CHECK(!q3_serve_read_level(bytes, "yard", level, error));
+  CHECK(error.find("not a Quake III Arena map") != std::string::npos);
+  CHECK_MSG(q3_serve_read_level(bytes, "yard", level, error, true, "wreck { spawn { remove } }"),
+            error);
+  const std::string& text = level.map.entity_text;
+  CHECK(level.remixed && text.find("info_player_deathmatch") != std::string::npos);
+  CHECK(text.find("func_door") != std::string::npos);
+  CHECK(text.find("func_static") == std::string::npos);
+  CHECK(text.find("weapon_mp40") == std::string::npos && text.find("weapon_") != std::string::npos);
+}
+
 // The server info carries the match's phase as `status`, in the words every game's server says it
 // (Standby, Countdown, In progress, End), told again as it moves: a client records the match on
 // its own from it (client/match_auto.hpp), and a stock client passes a key it does not know.

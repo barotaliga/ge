@@ -18,6 +18,7 @@
 #include "brush/map.hpp"
 #include "brush/material.hpp"
 #include "brush/read.hpp"
+#include "core/output.hpp"
 #include "morph/read.hpp"
 #include "morph/smooth.hpp"
 #include "shooters_edge/app/classic_models.hpp"
@@ -27,6 +28,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/models.hpp"
+#include "shooters_edge/classic/figure_bones.hpp"
 #include "shooters_edge/classic/held_parts.hpp"
 #include "shooters_edge/q3/client/q3_model_meshes.hpp"
 #include "shooters_edge/q3/client/q3_own_items.hpp"
@@ -213,6 +215,17 @@ bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& ou
                        const std::string& picture_file) {
   if (name.empty() || name == "-") return false;
   if (name.ends_with(".md3")) return q3_read_thing(r, name, out);
+  if (name.ends_with('/')) {  // a figure's folder: its body on bones, in the skin `picture_file`
+    cc::OpenedModel baked;
+    std::string error;
+    if (!ge::classic::figure_bones(*r.files, name, picture_file, baked, error)) {
+      if (!error.empty()) ge::core::output::status("shooters_edge: " + error);
+      return false;
+    }
+    pack_normals(baked.morph);
+    one_surface(r, std::move(baked.morph), name + "baked", baked.skins[0], out);
+    return true;
+  }
   if (compressed(name)) {
     std::optional<cc::MaterialSet> book;
     return read_compressed(r, name, false, book, out);

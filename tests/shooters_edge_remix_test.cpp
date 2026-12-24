@@ -565,7 +565,7 @@ TEST(return_to_castle_wolfenstein_takes_the_others_physics_and_boxes) {
   }
 }
 
-// `cr_player`: its players wear each older game's figure, never the other way.
+// `cr_player`: its players wear each older game's figure, and theirs its soldier.
 TEST(return_to_castle_wolfensteins_players_wear_the_others_figures) {
   if (const pf::RemixFigure* ranger = pf::remix_figure("rtcw", "q1"); pf::built_game("q1"))
     CHECK(ranger != nullptr && ranger->folder == "q1" && ranger->file == "progs/player.mdl");
@@ -574,8 +574,13 @@ TEST(return_to_castle_wolfensteins_players_wear_the_others_figures) {
           grunt->skin == "grunt");
   if (const pf::RemixFigure* sarge = pf::remix_figure("rtcw", "q3"); pf::built_game("q3"))
     CHECK(sarge != nullptr && sarge->folder == "sarge" && sarge->file == "models/players/sarge/");
-  for (const std::string_view played : {"q1", "q2", "q3", "rtcw"})
-    CHECK(pf::remix_figure(played, "rtcw") == nullptr);
+  for (const std::string_view played : {"q1", "q2", "q3"}) {
+    const pf::RemixFigure* soldier = pf::remix_figure(played, "rtcw");
+    CHECK((soldier != nullptr) == pf::built_game(played));
+    if (soldier != nullptr)
+      CHECK(soldier->file == "models/players/multi/" && soldier->skin == "bluesoldier1");
+  }
+  CHECK(pf::remix_figure("rtcw", "rtcw") == nullptr);
 }
 #endif
 
@@ -738,6 +743,65 @@ TEST(cr_sounds_pairs_each_games_multiplayer_sounds) {
   for (const pf::SoundMatch& m : pf::kSoundMatches) {
     CHECK(!m.q2.empty() && !m.what.empty() && m.classic != m.q2);
     CHECK(m.classic.empty() || pf::heard_as(pf::heard_as(m.classic, "q2"), "q1") != "");
+  }
+}
+
+// Return to Castle Wolfenstein's sounds in the older games: each of its rows is a sound of those
+// games, and a sound it has no answer to stays the game's own.
+TEST(cr_sounds_hears_the_older_games_as_return_to_castle_wolfenstein) {
+  for (const auto& row : pf::kHeardAsRtcw) {
+    const std::string heard(pf::heard_as(row.named, "rtcw"));
+    CHECK_MSG(heard == row.heard, heard);
+  }
+  CHECK(pf::heard_as("weapons/rocklf1a.wav", "rtcw") == "weapons/rocklf1a.wav");
+}
+
+// One of Return to Castle Wolfenstein's maps under an older game's rules (M77gi): told from Quake
+// III Arena's by its version, its entities put in those rules' words, the played game's items at
+// its own.
+TEST(a_return_to_castle_wolfenstein_map_is_played_by_the_older_games) {
+  namespace br = ge::brush;
+  br::BrushWorld floor;
+  floor.models.resize(2);
+  const float lo[3] = {-512, -512, -16}, hi[3] = {512, 512, 0};
+  floor.models[0].push_back(br::box_brush(lo, hi, 1, "textures/hall/floor"));
+  const float door_lo[3] = {64, 0, 0}, door_hi[3] = {72, 64, 96};
+  floor.models[1].push_back(br::box_brush(door_lo, door_hi, 1, "textures/hall/floor"));
+  const auto put = [&](std::vector<std::pair<std::string, std::string>> pairs) {
+    br::Entity e;
+    e.pairs = std::move(pairs);
+    floor.entities.push_back(std::move(e));
+  };
+  put({{"classname", "team_CTF_redspawn"}, {"origin", "0 0 24"}});
+  put({{"classname", "team_CTF_bluespawn"}, {"origin", "300 0 24"}});
+  put({{"classname", "weapon_mp40"}, {"origin", "200 200 15"}});
+  put({{"classname", "func_door"}, {"model", "*1"}, {"angle", "90"}});
+  put({{"classname", "ai_soldier"}, {"origin", "100 100 24"}});
+  std::string error;
+  std::vector<uint8_t> bytes;
+  CHECK_MSG(br::write_brush_world(floor, &bytes, &error, br::Family::v46), error);
+  bytes[4] = 47;  // the version, after the four letters
+  std::vector<uint8_t> archive;
+  CHECK_MSG(ge::vfs::write_pak({{"maps/yard.bsp", bytes}}, &archive, &error), error);
+  for (const std::string_view played : {"q1", "q2", "q3"}) {
+    cl::RemixFiles remix;
+    remix.played = std::string(played);
+    remix.state.on = true;
+    remix.state.other = "rtcw";
+    CHECK(cl::add_archive(remix.files, "pak0.pak", archive, error));
+    const std::unique_ptr<cl::LoadedMap> map =
+        cl::load_remixed_map({}, "yard", &remix, error, nullptr);
+    CHECK_MSG(map != nullptr, error);
+    if (map == nullptr) continue;
+    CHECK(map->from_game == "rtcw" && map->played_by == played && map->spec.brushes != nullptr);
+    if (played == "q3") continue;  // its own server makes the entities its own
+    const std::string& text = map->spec.entities;
+    CHECK(text.find("info_player_deathmatch") != std::string::npos);
+    CHECK(text.find("func_door") != std::string::npos);
+    CHECK(text.find("team_CTF") == std::string::npos && text.find("ai_") == std::string::npos);
+    CHECK_MSG(
+        text.find(played == "q1" ? "weapon_nailgun" : "weapon_machinegun") != std::string::npos,
+        text);
   }
 }
 

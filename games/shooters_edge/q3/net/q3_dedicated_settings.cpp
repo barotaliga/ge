@@ -23,12 +23,12 @@ void bind_other_games(Game& g) {
   g.cvars.bind({.name = "cr_enabled",
                 .fallback = "0",
                 .flags = con::kServer,
-                .help = "Whether the server plays Quake's and Quake II's maps too: one asked for "
-                        "that this game does not have is read out of theirs, its items made this "
-                        "game's.",
+                .help = "Whether the server plays Quake's, Quake II's and Return to Castle "
+                        "Wolfenstein's maps too: one asked for that this game does not have is "
+                        "read out of theirs, its items made this game's.",
                 .kind = con::CvarKind::boolean,
                 .values = "0: this game's maps alone (the default); 1: the other games' too",
-                .related = "fs_basedir_q1 fs_basedir_q2 cr_expansions"},
+                .related = "fs_basedir_q1 fs_basedir_q2 fs_basedir_rtcw cr_expansions"},
                &g.remix);
   g.cvars.bind({.name = "cr_expansions",
                 .fallback = "1",
@@ -40,7 +40,8 @@ void bind_other_games(Game& g) {
                 .related = "cr_enabled"},
                &g.remix_packs);
   constexpr const char* kValues =
-      "\"\": this game's own (the default); q1: Quake's; q2: Quake II's";
+      "\"\": this game's own (the default); q1: Quake's; q2: Quake II's; rtcw: Return to Castle "
+      "Wolfenstein's";
   struct Word {
     std::string_view name, help, related;
   };
@@ -67,11 +68,12 @@ void bind_other_games(Game& g) {
                   .related = kWords[i].related},
                  &g.remix_words[i]);
   for (size_t i = 0; i < std::size(g.installs); i++) {
-    const std::string id = i == 0 ? "q1" : "q2";
+    const std::string id(kRemixInstalls[i]);
+    const gc::content::Profile* game = gc::content::find_profile(id);
     g.cvars.bind({.name = client::basedir_setting(id),
                   .fallback = "",
                   .flags = con::kServer,
-                  .help = std::string("The folder ") + (i == 0 ? "Quake" : "Quake II") +
+                  .help = "The folder " + std::string(game != nullptr ? game->what : id) +
                           " is installed in, whose maps are read while cr_enabled is on.",
                   .kind = con::CvarKind::text,
                   .values = "\"\": none (the default); FOLDER: that install",
@@ -83,7 +85,12 @@ void bind_other_games(Game& g) {
 // The console told whose maps the server plays as `cr_enabled` or an install moves, in the words
 // Quake's and Quake II's servers have; or which folder is not a whole game's.
 void tell_remix(Game& g) {
-  const std::string now = g.remix ? "on\n" + g.installs[0] + "\n" + g.installs[1] : "";
+  const std::string now = [&g] {
+    std::string all = g.remix ? "on" : "";
+    for (const std::string& at : g.installs)
+      if (g.remix) all.append("\n").append(at);
+    return all;
+  }();
   if (now == g.remix_said) return;
   g.remix_said = now;
   if (now.empty()) return;
@@ -104,8 +111,9 @@ void tell_remix(Game& g) {
     }
   }
   g.said.push_back(st.other.empty()
-                       ? "Classic remix has no other game's maps to play: set fs_basedir_q1 or "
-                         "fs_basedir_q2 to the folder Quake or Quake II is installed in."
+                       ? "Classic remix has no other game's maps to play: set fs_basedir_q1, "
+                         "fs_basedir_q2 or fs_basedir_rtcw to the folder that game is installed "
+                         "in."
                        : client::remix_on_line(st));
 }
 

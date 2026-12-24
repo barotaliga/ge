@@ -29,7 +29,8 @@
 
 namespace shooters_edge::server {
 
-// The entities of `map`, a map of game `game` ("q1", "q2"), as Quake III Arena's rules read them,
+// The entities of `map`, a map of game `game` ("q1", "q2", or "rtcw" once `rtcw_map_entities` has
+// written its text in this family's words), as Quake III Arena's rules read them,
 // into `out`. False with `error` when the game is not known or the text does not read.
 bool q3_foreign_entities(const ge::brush::Map& map, std::string_view game, std::string& out,
                          std::string& error);

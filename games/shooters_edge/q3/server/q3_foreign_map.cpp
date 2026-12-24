@@ -171,6 +171,11 @@ bool q3_foreign_entities(const ge::brush::Map& map, std::string_view game, std::
   std::string dressed;
   if (!q3_dressed_entities(map.entity_text, game, dressed, error)) return false;
   // Quake's doors that touch made teams, and its movers' own words (classic/hosted_movers.hpp).
+  // A Return to Castle Wolfenstein map is in these rules' own words already (classic/rtcw_map.hpp).
+  if (game == "rtcw") {
+    out = std::move(dressed);
+    return true;
+  }
   std::string moved;
   if (!gc::hosted_movers(dressed, map, game, "q3", moved, error)) return false;
   std::vector<EntityBlock> blocks, made;

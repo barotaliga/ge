@@ -227,6 +227,57 @@ inline constexpr ItemSpawn kQ2Spawns[] = {
     {ItemRole::quiet, "item_silencer", 0},
 };
 
+// Return to Castle Wolfenstein's items, read only: its maps are played by the other games' rules,
+// and its own rules take theirs in its module. Its pistols are the scatter's place (what a set
+// starts from), its submachine guns the rapid one, the automatic rifle and the minigun the heavy
+// rapid one, the scoped and bolt rifles the beam, the panzerfaust the launcher, the flamethrower
+// the energy weapon and the Tesla gun the one that clears a room. Food and the cabinet on a wall
+// are health by how much they give; drink, treasure, papers and a rifle's scope play no part and
+// drop.
+inline constexpr ItemReading kRtcwReads[] = {
+    {"weapon_luger", 0, ItemRole::scatter},
+    {"weapon_silencer", 0, ItemRole::scatter},
+    {"weapon_colt", 0, ItemRole::scatter_heavy},
+    {"weapon_mp40", 0, ItemRole::rapid},
+    {"weapon_sten", 0, ItemRole::rapid},
+    {"weapon_thompson", 0, ItemRole::rapid},
+    {"weapon_fg42", 0, ItemRole::rapid_heavy},
+    {"weapon_venom", 0, ItemRole::rapid_heavy},
+    {"weapon_mauserRifle", 0, ItemRole::beam},
+    {"weapon_snooperrifle", 0, ItemRole::beam},
+    {"weapon_grenades", 0, ItemRole::lobber},
+    {"weapon_panzerfaust", 0, ItemRole::launcher},
+    {"weapon_flamethrower", 0, ItemRole::energy},
+    {"weapon_tesla", 0, ItemRole::blast},
+    {"ammo_9mm_small", 0, ItemRole::ammo_scatter},
+    {"ammo_9mm", 0, ItemRole::ammo_rapid},
+    {"ammo_9mm_large", 0, ItemRole::ammo_rapid},
+    {"ammo_45cal_small", 0, ItemRole::ammo_scatter},
+    {"ammo_45cal", 0, ItemRole::ammo_scatter},
+    {"ammo_45cal_large", 0, ItemRole::ammo_scatter_large},
+    {"ammo_792mm_small", 0, ItemRole::ammo_beam},
+    {"ammo_792mm", 0, ItemRole::ammo_beam},
+    {"ammo_792mm_large", 0, ItemRole::ammo_beam},
+    {"ammo_30cal_small", 0, ItemRole::ammo_beam},
+    {"ammo_30cal", 0, ItemRole::ammo_beam},
+    {"ammo_30cal_large", 0, ItemRole::ammo_beam},
+    {"ammo_127mm", 0, ItemRole::ammo_rapid},
+    {"ammo_grenades", 0, ItemRole::ammo_lobber},
+    {"ammo_dynamite", 0, ItemRole::ammo_lobber},
+    {"ammo_panzerfaust", 0, ItemRole::ammo_explosive},
+    {"ammo_fuel", 0, ItemRole::ammo_energy},
+    {"ammo_cell", 0, ItemRole::ammo_energy},
+    {"item_health_small", 0, ItemRole::health_small},
+    {"item_health", 0, ItemRole::health_small},
+    {"item_health_breadandmeat", 0, ItemRole::health_small},
+    {"item_health_turkey", 0, ItemRole::health_small},
+    {"item_health_large", 0, ItemRole::health_large},
+    {"item_health_wall", 0, ItemRole::health_large},
+    {"item_armor_head", 0, ItemRole::armour_light},
+    {"item_armor_body", 0, ItemRole::armour_heavy},
+    {"item_armor_body_hang", 0, ItemRole::armour_heavy},
+};
+
 // Every game's items, by its content profile id.
 inline constexpr GameItems kGameItems[] = {
     {"q1", kQ1Reads, kQ1Spawns},
@@ -234,6 +285,7 @@ inline constexpr GameItems kGameItems[] = {
 #if SE_BUILT_Q3
     ge::classic::kQ3GameItems,
 #endif
+    {"rtcw", kRtcwReads, {}},
 };
 
 // The items of `game`, or nullptr.
@@ -400,6 +452,7 @@ inline constexpr ItemFoot kItemFeet[] = {
     {"q1", "", {0, 0, 0}},
     {"q2", "", {0, 0, -15}},
     {"q3", "", {0, 0, -15}},
+    {"rtcw", "", {0, 0, -15}},
 };
 inline constexpr float kFootLift = 1;
 
