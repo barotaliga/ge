@@ -510,12 +510,24 @@ fn with_figures(s: Sheet, room: vec4f, rel: vec3f, r: vec3f, depth: f32) -> vec4
   if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) {
     return room;
   }
-  let z = textureLoad(figures_depth, vec2i(uv * size), 0);
-  let c = textureSampleLevel(figures, room_sampler, uv, 0.0);
-  // Its distance past the pane along this ray, against the wall's.
-  let far = (settings.mirror_at.y / max(z, 1e-7) / depth - 1.0) * length(rel);
-  if (z > 0.0 && (far < 0.0 || far > met + 0.3)) {
-    return room;
+  // Of the four texels round the point, those that stand before the wall: one that is behind it lends
+  // no colour, not even at its rim. A glow holds no depth (0) and always shows.
+  let at = uv * size - 0.5;
+  let low = floor(at);
+  let part = at - low;
+  let last = vec2i(size) - 1;
+  var c = vec4f(0.0);
+  for (var i = 0; i < 4; i++) {
+    let step = vec2i(i & 1, i >> 1);
+    let texel = clamp(vec2i(low) + step, vec2i(0), last);
+    let z = textureLoad(figures_depth, texel, 0);
+    // Its distance past the pane along this ray, against the wall's.
+    let far = (settings.mirror_at.y / max(z, 1e-7) / depth - 1.0) * length(rel);
+    if (z > 0.0 && (far < 0.0 || far > met + 0.3)) {
+      continue;
+    }
+    let side = select(1.0 - part, part, step == vec2i(1));
+    c += textureLoad(figures, texel, 0) * (side.x * side.y);
   }
   let a = clamp(c.a, 0.0, 1.0);
   return vec4f(room.rgb * (1.0 - a) + c.rgb, max(room.a, a));
