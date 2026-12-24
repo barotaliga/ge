@@ -494,7 +494,6 @@ void rtcw_match_give_up(RtcwGameRules& r, int slot) {
 
 void rtcw_match_revive(RtcwGameRules& r, int slot) {
   constexpr int32_t kRisesMs = 2100;
-  constexpr float kStanding = 48;
   const gc::RtcwPlayerState was = state_of(r, slot);
   std::array<int32_t, gc::kRtcwListEntries> kept{};
   std::ranges::copy(was.persistant, kept.begin());
@@ -515,7 +514,7 @@ void rtcw_match_revive(RtcwGameRules& r, int slot) {
   ps.stats[gc::kRtcwStatHealth] = was.stats[gc::kRtcwStatMaxHealth] / 2;
   const RtcwTrace room = g3::space_trace(
       r.space, r.game.ents.data(), here.origin, {ps.mins[0], ps.mins[1], ps.mins[2]},
-      {ps.maxs[0], ps.maxs[1], kStanding}, here.origin, slot, gc::kRtcwMaskPlayerSolid);
+      {ps.maxs[0], ps.maxs[1], ps.maxs[2]}, here.origin, slot, gc::kRtcwMaskPlayerSolid);
   if (room.all_solid) ps.move_flags |= gc::kRtcwFlagDucked;
   if (r.set.quick_revival > 0) {
     rtcw_anims_event(r.game.anims, ps, gc::kRtcwEventJump, false, true);

@@ -368,6 +368,20 @@ void add_bodies(con::Cvars& v, RtcwRulesSettings& set) {
           .kind = con::CvarKind::text,
           .values = kRtcwWearValues},
          &set.wear);
+  v.bind({.name = "sv_physics",
+          .fallback = "",
+          .flags = con::kServer,
+          .help = kRtcwPhysicsHelp,
+          .kind = con::CvarKind::text,
+          .values = kRtcwWearValues},
+         &set.physics);
+  v.bind({.name = "sv_body",
+          .fallback = "",
+          .flags = kNextMap,
+          .help = kRtcwBodyHelp,
+          .kind = con::CvarKind::text,
+          .values = kRtcwWearValues},
+         &set.body);
   v.bind({.name = "g_speed",
           .fallback = "320",
           .flags = con::kServer,

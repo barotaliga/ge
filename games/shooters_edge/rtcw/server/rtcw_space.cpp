@@ -48,7 +48,18 @@ namespace shooters_edge::server {
 
 RtcwCollide rtcw_brush_collide(ge::brush::BrushTracer& tracer) {
   tracer.set_held_contents(false);
-  return {ge::gen3::brush_collide<RtcwSpaceGame>(tracer), &tracer.map()};
+  return {ge::gen3::brush_collide<RtcwSpaceGame>(tracer), &tracer.map(), &tracer};
+}
+
+RtcwRulesHeld::RtcwRulesHeld(ge::brush::BrushTracer* tracer, ge::brush::TraceRules rules)
+    : tracer_(tracer) {
+  if (tracer_ == nullptr) return;
+  was_ = tracer_->rules();
+  tracer_->set_rules(rules);
+}
+
+RtcwRulesHeld::~RtcwRulesHeld() {
+  if (tracer_ != nullptr) tracer_->set_rules(was_);
 }
 
 }  // namespace shooters_edge::server

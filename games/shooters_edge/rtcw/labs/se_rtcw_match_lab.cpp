@@ -58,6 +58,11 @@ struct Ground {
   std::string kept;                            // the folder its bot map is kept in; empty: none
 };
 
+// What of another game the players are lent.
+struct Lent {
+  std::string wear, physics, body;
+};
+
 struct News {
   double at_s = 0;
   std::string words;
@@ -164,7 +169,7 @@ std::vector<std::string> ways_of(const br::Map& map, const sv::RtcwGameRules& r,
 }
 
 Played play(const Ground& ground, double seconds, int32_t per_side, int32_t watch,
-            const std::string& wear) {
+            const Lent& lent) {
   Played out;
   auto bots = std::make_unique<sv::RtcwMatchBots>();
   std::unique_ptr<g3::Aas> aas = bot_map_of(ground, out.fault);
@@ -181,7 +186,9 @@ Played play(const Ground& ground, double seconds, int32_t per_side, int32_t watc
   r.set.entity_script = ground.script;
   r.set.max_clients = per_side * 2;
   r.set.wave_ms = {10000, 10000};
-  r.set.wear = wear;
+  r.set.wear = lent.wear;
+  r.set.physics = lent.physics;
+  r.set.body = lent.body;
   if (!sv::rtcw_rules_start(r, ground.map->entity_text, sv::rtcw_brush_collide(tracer), kStartMs,
                             7)) {
     out.fault = r.fault;
@@ -423,14 +430,14 @@ void run(gl::Lab& lab) {
   const double seconds = std::max(1.0, std::atof(lab.arg("seconds").c_str()));
   const int32_t per_side = std::clamp(std::atoi(lab.arg("bots").c_str()), 1, 16);
   const int32_t watch = lab.arg("watch").empty() ? -1 : std::atoi(lab.arg("watch").c_str());
-  const std::string wear = lab.arg("wear");
+  const Lent lent{lab.arg("wear"), lab.arg("physics"), lab.arg("body")};
   gl::LabTable table{"Matches played by " + std::to_string(per_side) + " bots a side",
                      {"map", "areas", "lasted (s)", "winner", "score A / B", "deaths A / B",
                       "posts reached", "ways given up", "walked A / B (u)"},
                      {}};
   const br::Map vault = vault_map();
   const Ground own{"vault", &vault, kVaultScript, gc::kRtcwGameObjective, nullptr, {}};
-  report(lab, table, own, play(own, seconds, per_side, -1, wear));
+  report(lab, table, own, play(own, seconds, per_side, -1, lent));
 
   const std::string root = lab.arg("content");
   content::SearchPath files;
@@ -455,7 +462,7 @@ void run(gl::Lab& lab) {
         content::find_file(files, sv::rtcw_match_script_file(name, game_type), kept);
     const Ground ground{name,      &map,   {script.begin(), script.end()},
                         game_type, &files, lab.arg("bot-maps")};
-    report(lab, table, ground, play(ground, seconds, per_side, watch, wear));
+    report(lab, table, ground, play(ground, seconds, per_side, watch, lent));
   }
   lab.table(table);
 }
@@ -477,6 +484,8 @@ const gl::LabSpec kSpec{
         {"bot-maps", "build/botmaps-rtcw", "where the game's maps' bot maps are kept once built"},
         {"watch", "", "a bot's slot, whose every change of mind on the game's maps is told"},
         {"wear", "", "whose weapons the players' fire as: q1, q2 or q3; empty: their own"},
+        {"physics", "", "whose movement they have: q1, q2 or q3; empty: their own"},
+        {"body", "", "whose box they have: q1, q2 or q3; empty: their own"},
         {"game-type", "5", "5 objective, 6 stopwatch, 7 checkpoint, 8 capture and hold"},
     },
     "--seconds=150",
