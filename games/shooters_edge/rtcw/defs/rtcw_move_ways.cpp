@@ -82,31 +82,41 @@ void face_legs(Step& s) {
                     cmd.forward_move, cmd.right_move, ps.ground_entity != kRtcwEntityNone);
 }
 
+// What a press of the jump key comes to.
+enum class Press : uint8_t { nothing, dropped, leaps };
+
 // A jump off the ground: not too soon after the last (single player always, multiplayer off the
 // campaign), not before the buttons came up after a respawn, never on a held jump. Under another
 // game's movement there is no wait but that game's pause after a landing.
-bool jump(Step& s) {
-  RtcwPlayerState& ps = s.ps;
-  RtcwCommand& cmd = s.m.cmd;
+Press jump_press(const Step& s) {
+  const RtcwCommand& cmd = s.m.cmd;
   const RtcwWornMove* worn = s.worn();
-  const bool timed = worn == nullptr && (!s.multi() || !s.campaign());
-  if (timed && cmd.server_time - s.keep.jump_time < s.n.jump_wait_ms) return false;
-  if (ps.move_flags & kRtcwFlagRespawned) return false;
-  if (cmd.up_move < 10) return false;
-  const bool pauses =
-      worn != nullptr && worn->lands_ms > 0 && (ps.move_flags & kRtcwFlagTimeLand) != 0;
-  if ((ps.move_flags & kRtcwFlagJumpHeld) || pauses) {
-    cmd.up_move = 0;
-    return false;
-  }
-  s.ground_plane = s.walking = false;
-  ps.move_flags |= kRtcwFlagJumpHeld;
+  const int32_t flags = s.ps.move_flags;
+  const bool timed = worn == nullptr && !(s.multi() && s.campaign());
+  const bool too_soon = timed && cmd.server_time - s.keep.jump_time < s.n.jump_wait_ms;
+  if (too_soon || (flags & kRtcwFlagRespawned) || cmd.up_move < 10) return Press::nothing;
+  const int32_t lands = worn != nullptr && worn->lands_ms > 0 ? kRtcwFlagTimeLand : 0;
+  return flags & (kRtcwFlagJumpHeld | lands) ? Press::dropped : Press::leaps;
+}
+
+// Off the ground at the jump's speed, on top of a rise it had where the worn movement adds them.
+void leap(Step& s) {
+  RtcwPlayerState& ps = s.ps;
+  float& up = ps.velocity[2];
+  const bool adds = s.worn() != nullptr && s.worn()->jump_adds && up > 0;
+  up = adds ? up + kJumpVelocity : kJumpVelocity;
   ps.ground_entity = kRtcwEntityNone;
-  const float rise = worn != nullptr && worn->jump_adds ? std::max(ps.velocity[2], 0.0f) : 0.0f;
-  ps.velocity[2] = rise + kJumpVelocity;
+  ps.move_flags |= kRtcwFlagJumpHeld;
+  s.ground_plane = s.walking = false;
   s.event(kEvJump);
   jump_animation(s, true);
-  return true;
+}
+
+bool jump(Step& s) {
+  const Press press = jump_press(s);
+  if (press == Press::dropped) s.m.cmd.up_move = 0;
+  if (press == Press::leaps) leap(s);
+  return press == Press::leaps;
 }
 
 // What a jump costs: single player's campaign takes a stamina power first, then the stamina,
@@ -207,33 +217,32 @@ float command_scale(Step& s, RtcwCommand& cmd) {
   return worth == 0 ? 0 : carried_speed(s, worth);
 }
 
+// The keys' wish along the ground, held to what the crouch and the water's depth let a walker.
+static g3::MoveWish walkers_wish(Step& s) {
+  RtcwCommand cmd = s.m.cmd;
+  g3::MoveWish wish = g3::move_wish(g3::ground_wish(s.forward, s.right, s.ground.normal, kOverclip,
+                                                    static_cast<float>(cmd.forward_move),
+                                                    static_cast<float>(cmd.right_move)));
+  wish.speed *= command_scale(s, cmd);
+  hold_crouched(s, wish);
+  const int32_t depth = s.m.water_level;  // wading slows the walk toward the swim
+  if (depth != 0)
+    g3::cap_wish(wish,
+                 static_cast<float>(s.ps.speed) * g3::wade_scale_wide(depth, swim_of(s).share));
+  return wish;
+}
+
 void walk_move(Step& s) {
   RtcwPlayerState& ps = s.ps;
-  if (s.m.water_level > 2 && sh::dot(s.forward, s.ground.normal) > 0) {
-    water_move(s);  // facing up out of deep water
-    return;
-  }
+  const bool swims_up = s.m.water_level > 2 && sh::dot(s.forward, s.ground.normal) > 0;
+  if (swims_up) return water_move(s);  // facing up out of deep water
   if (jump(s)) {
     const bool swam = s.m.water_level > 1;
-    if (swam)
-      water_move(s);
-    else
-      air_move(s);
-    pay_for_jump(s, swam);
-    return;
+    swam ? water_move(s) : air_move(s);
+    return pay_for_jump(s, swam);
   }
   friction(s);
-  const auto fmove = static_cast<float>(s.m.cmd.forward_move);
-  const auto smove = static_cast<float>(s.m.cmd.right_move);
-  RtcwCommand cmd = s.m.cmd;
-  const float scale = command_scale(s, cmd);
-  g3::MoveWish wish =
-      g3::move_wish(g3::ground_wish(s.forward, s.right, s.ground.normal, kOverclip, fmove, smove));
-  wish.speed *= scale;
-  const auto speed = static_cast<float>(ps.speed);
-  hold_crouched(s, wish);
-  if (s.m.water_level)  // wading slows the walk toward the swim
-    g3::cap_wish(wish, speed * g3::wade_scale_wide(s.m.water_level, swim_of(s).share));
+  const g3::MoveWish wish = walkers_wish(s);
   const bool slick = slick_underfoot(s);
   const float grips = s.worn() != nullptr ? s.worn()->ground_pull : kAccelerate;
   pull(s, wish, slick ? kAirAccelerate : grips);

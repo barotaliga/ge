@@ -2,7 +2,7 @@
 title: A lent move whose trace rules let a box touch a wall needs its own way out, and only a real map shows it
 date: 2026-12-24
 scope: games/shooters_edge/rtcw/defs, genres/shooter/collision_sets.hpp, games/shooters_edge/rtcw/net/rtcw_ahead.cpp
-concepts: [remix, sv_physics, collision-set, trace-rules, stuck, prediction, correction, objective]
+concepts: [remix, collision-set, trace-rules, stuck, prediction, correction, objective]
 ---
 
 Quake's and Quake II's trace rules leave a box touching the wall it met; a move written for

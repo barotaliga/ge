@@ -174,17 +174,17 @@ struct Match {
 // set right, by any movement.
 bool beside_a_mover(const Match& m) {
   constexpr float kBeside = 48;
-  const gc::RtcwPlayerState& me = m.me();
-  for (const auto& e : m.serve->rules.game.ents) {
-    const bool moves =
-        e.s.pos.kind != gc::kRtcwTrStationary || e.s.apos.kind != gc::kRtcwTrStationary;
-    if (!e.r.linked || !e.r.brush_model || !moves) continue;
-    if (me.origin[0] > e.r.absmin.x - kBeside && me.origin[0] < e.r.absmax.x + kBeside &&
-        me.origin[1] > e.r.absmin.y - kBeside && me.origin[1] < e.r.absmax.y + kBeside &&
-        me.origin[2] > e.r.absmin.z - kBeside && me.origin[2] < e.r.absmax.z + kBeside)
-      return true;
-  }
-  return false;
+  const auto still = [](const auto& way) { return way.kind == gc::kRtcwTrStationary; };
+  const auto gap = [](float at, float low, float high) {  // how far outside the span, 0 within
+    return std::max({low - at, at - high, 0.0f});
+  };
+  const float(&at)[3] = m.me().origin;
+  return std::ranges::any_of(m.serve->rules.game.ents, [&](const auto& e) {
+    if (!(e.r.linked && e.r.brush_model) || (still(e.s.pos) && still(e.s.apos))) return false;
+    const auto &low = e.r.absmin, &high = e.r.absmax;
+    return std::max({gap(at[0], low.x, high.x), gap(at[1], low.y, high.y),
+                     gap(at[2], low.z, high.z)}) < kBeside;
+  });
 }
 
 // The angle between the way a body flies at `speed` and the wish that speeds it up the most.
@@ -223,7 +223,7 @@ Went go(const Ground& ground, const std::string& physics, const std::string& bod
     // The weave: off the ground the strafe key alone, held where this movement gains the most.
     const int side = (n / 60) % 2 == 0 ? 1 : -1;
     const bool off = me.ground_entity == gc::kRtcwEntityNone;
-    const double now = std::hypot(double(me.velocity[0]), double(me.velocity[1]));
+    const double now = ge::core::hypot(double(me.velocity[0]), double(me.velocity[1]));
     const bool weaves = hops && off && now > 40;
     if (weaves) yaw = static_cast<float>(lm::atan2(me.velocity[1], me.velocity[0]) * kDegrees);
     cn::Remote& r = m.remote;
@@ -243,8 +243,9 @@ Went go(const Ground& ground, const std::string& physics, const std::string& bod
       out.at_movers += ahead.misses - missed;
     else if (ahead.misses != missed)
       out.worst = std::max(out.worst, ahead.worst_miss);
-    out.distance += std::hypot(double(me.origin[0]) - double(x), double(me.origin[1]) - double(y));
-    const double speed = std::hypot(double(me.velocity[0]), double(me.velocity[1]));
+    out.distance +=
+        ge::core::hypot(double(me.origin[0]) - double(x), double(me.origin[1]) - double(y));
+    const double speed = ge::core::hypot(double(me.velocity[0]), double(me.velocity[1]));
     double& most = low ? out.crouched : hops ? out.hops : out.run;
     // The hop's last speed is not the crouch's.
     if (!low || part > 0.85) most = std::max(most, speed);
