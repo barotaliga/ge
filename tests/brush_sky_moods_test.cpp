@@ -99,6 +99,16 @@ TEST(a_map_with_no_row_is_dealt_a_mood_of_its_own_colours) {
         ba::mood_for(picked(0.004, 0.004, 0.004, "void1"), "void1") == "asteroids");
 }
 
+TEST(the_moons_light_comes_from_the_moon) {
+  // Its cloud is lit from behind the eye, 180 degrees from the moon in the picture.
+  const ba::SkyPick moonlit =
+      ba::mood_over(picked(0.1, 0.1, 0.22, "dm2"), *ba::mood_named("moonlit-cloud"));
+  CHECK(moonlit.sun_azimuth == 60);
+  const ba::SkyPick summer =
+      ba::mood_over(picked(0.1, 0.1, 0.22, "dm2"), *ba::mood_named("summer-day"));
+  CHECK(std::abs(summer.sun_azimuth - 130) < 1e-6);
+}
+
 TEST(the_maps_own_sun_turns_a_moods_and_leaves_its_height) {
   ba::SkyPick p = ba::mood_over(picked(0.1, 0.1, 0.22, "dm2"), *ba::mood_named("blood"));
   const double height = p.sun_elevation;

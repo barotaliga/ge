@@ -29,25 +29,28 @@ void write_fill(gpu::Device& device, const wgpu::Buffer& uniform, const r::Frame
   device.queue.WriteBuffer(uniform, 0, fill, sizeof fill);
 }
 
-// A view's empty pixels filled.
+// A view's empty pixels filled; with `motion`, the sky's written there too.
 void encode_fill(const SkyBehind& behind, const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
                  wgpu::CommandEncoder& encoder, const wgpu::TextureView& colour,
                  const wgpu::TextureView& depth, const wgpu::BindGroup& block,
-                 const wgpu::BindGroup& fill) {
-  wgpu::RenderPassColorAttachment into{};
-  into.view = colour;
-  into.loadOp = wgpu::LoadOp::Load;
-  into.storeOp = wgpu::StoreOp::Store;
+                 const wgpu::BindGroup& fill, const wgpu::TextureView* motion = nullptr) {
+  wgpu::RenderPassColorAttachment into[2]{};
+  into[0].view = colour;
+  if (motion != nullptr) into[1].view = *motion;
+  for (auto& a : into) {
+    a.loadOp = wgpu::LoadOp::Load;
+    a.storeOp = wgpu::StoreOp::Store;
+  }
   wgpu::RenderPassDepthStencilAttachment under{};
   under.view = depth;
   under.depthLoadOp = wgpu::LoadOp::Load;
   under.depthStoreOp = wgpu::StoreOp::Store;
   wgpu::RenderPassDescriptor desc{};
-  desc.colorAttachmentCount = 1;
-  desc.colorAttachments = &into;
+  desc.colorAttachmentCount = motion != nullptr ? 2 : 1;
+  desc.colorAttachments = into;
   desc.depthStencilAttachment = &under;
   wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "sky.behind");
-  pass.SetPipeline(pipelines.render(behind.pipeline));
+  pass.SetPipeline(pipelines.render(motion != nullptr ? behind.moving : behind.pipeline));
   pass.SetBindGroup(0, block);
   pass.SetBindGroup(1, fill);
   pass.Draw(3);
@@ -74,13 +77,14 @@ void create_sky_behind(gpu::Device& device, gpu::PipelineSet& pipelines, SkyBehi
   behind.empty = filled_by(behind.uniform);
   behind.scene_empty = filled_by(behind.scene_uniform);
   const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::sky_behind, "sky.behind");
-  wgpu::ColorTargetState target{};
-  target.format = r::kHdrFormat;
+  wgpu::ColorTargetState targets[2]{};
+  targets[0].format = r::kHdrFormat;
+  targets[1].format = r::kMotionFormat;
   wgpu::FragmentState fragment{};
   fragment.module = module;
   fragment.entryPoint = "fs_main";
   fragment.targetCount = 1;
-  fragment.targets = &target;
+  fragment.targets = targets;
   wgpu::DepthStencilState depth{};
   depth.format = r::kDepthFormat;
   depth.depthWriteEnabled = false;
@@ -95,6 +99,10 @@ void create_sky_behind(gpu::Device& device, gpu::PipelineSet& pipelines, SkyBehi
   desc.fragment = &fragment;
   desc.depthStencil = &depth;
   behind.pipeline = pipelines.add_render(device, desc);
+  fragment.entryPoint = "fs_moving";
+  fragment.targetCount = 2;
+  desc.label = "sky.behind.moving";
+  behind.moving = pipelines.add_render(device, desc);
 }
 
 void prepare_sky_behind(gpu::Device& device, SkyBehind& behind, const SkyBehindRoom& room,
@@ -103,6 +111,7 @@ void prepare_sky_behind(gpu::Device& device, SkyBehind& behind, const SkyBehindR
   behind.shows = sky_shown && fog != nullptr && fog->scene.on;
   const float share = frame.flat_fog[0][3] > 0 ? frame.flat_fog[1][0] : 0.0f;
   behind.draws = sky_shown && (behind.shows || share > 0);
+  behind.engine_sky = room.engine_sky;
   if (!behind.draws) return;
   if (behind.shows) {
     if (behind.scene == nullptr) {
@@ -121,14 +130,17 @@ void prepare_sky_behind(gpu::Device& device, SkyBehind& behind, const SkyBehindR
     own.air = fog->scene.fog;
     r::FlatFog flat = flat_distance_fog(own, brightening);
     // Its sky is the frame's to hide: linear air does whole, else the sky's own fog by its share.
-    flat.sky = double(sky_share(view_fog(*fog, true), clouds_away));
+    // The engine's stands clear of linear air, which hid a sky picture that would not match it.
+    const bool clear = room.engine_sky && fog->air.form == FogForm::linear;
+    flat.sky = clear ? 0.0 : double(sky_share(view_fog(*fog, true), clouds_away));
     for (size_t k = 0; k < 3; ++k) from.flat_fog[0][k] = float(flat.colour[k]);
     from.flat_fog[0][3] = float(flat.density);
     from.flat_fog[1][0] = float(flat.sky);
     from.flat_fog[1][1] = float(flat.alpha);
     from.flat_fog[1][2] = float(flat.bias);
     from.fog[0] = 0;
-    behind.scene_fogged = flat.density > 0 && flat.sky > 0;
+    // The engine's sky takes the fog as it is drawn.
+    behind.scene_fogged = !room.engine_sky && flat.density > 0 && flat.sky > 0;
     if (behind.scene_fogged) write_fill(device, behind.scene_uniform, from, false);
     const float* at = fog->scene.eye;
     const auto unit = float(kUnitM);
@@ -141,16 +153,27 @@ void prepare_sky_behind(gpu::Device& device, SkyBehind& behind, const SkyBehindR
   write_fill(device, behind.uniform, frame, behind.shows);
 }
 
+bool sky_in_scene(const SkyBehind& behind) { return behind.shows && behind.engine_sky; }
+
 const r::FrameUniforms* sky_scene_frame(const SkyBehind& behind) {
   return behind.shows ? &behind.scene->view.staged : nullptr;
 }
 
-void encode_sky_scene(const BspDraw& draw, const SkyBehind& behind,
+void encode_sky_scene(const BspDraw& draw, const SkyBehind& behind, const r::Sky& sky,
                       const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
                       wgpu::CommandEncoder& encoder, const r::FrameGroup& frame) {
   if (!behind.shows) return;
   encode_bsp_portal(draw, *behind.scene, pipelines, rec, encoder, &behind.share);
   const BspView& view = behind.scene->view;
+  if (behind.engine_sky) {
+    r::FrameTargets into;
+    into.width = view.width;
+    into.height = view.height;
+    into.hdr_view = view.colour_view;
+    into.depth_view = view.depth_view;
+    into.motion_view = view.motion_view;
+    r::encode_sky(sky, pipelines, rec, encoder, into, view.frame);
+  }
   if (behind.scene_fogged)
     encode_fill(behind, pipelines, rec, encoder, view.colour_view, view.depth_view, frame.block,
                 behind.scene_empty);
@@ -161,7 +184,8 @@ void encode_sky_behind(const SkyBehind& behind, const gpu::PipelineSet& pipeline
                        const r::FrameTargets& targets, const r::FrameGroup& frame) {
   if (!behind.draws) return;
   encode_fill(behind, pipelines, rec, encoder, targets.hdr_view, targets.depth_view, frame.block,
-              behind.shows ? behind.group : behind.empty);
+              behind.shows ? behind.group : behind.empty,
+              sky_in_scene(behind) ? &targets.motion_view : nullptr);
 }
 
 }  // namespace ge::brush::app
