@@ -343,8 +343,9 @@ struct DemoEffect {
 };
 
 inline constexpr double kNeverFlashed = -1e9;
-inline std::array<double, 32> never_flashed() {
-  std::array<double, 32> a;
+template <size_t N = 32>
+std::array<double, N> never_flashed() {
+  std::array<double, N> a;
   a.fill(kNeverFlashed);
   return a;
 }
@@ -536,8 +537,9 @@ struct DemoState {
   std::array<double, 32> heard_s = always_heard();
   std::array<double, 32> state_sent_s = never_flashed();  // client: his last player state
   // Quake III Arena: when each slot last fired (the game's fire event, the demo's clock;
-  // kNeverFlashed: not yet). Nothing is drawn from it: who shot is read from it.
-  std::array<double, 32> fired = never_flashed();
+  // kNeverFlashed: not yet), as many as a match of any game seats. The hand's own fire is read from
+  // it, and who shot.
+  std::array<double, 64> fired = never_flashed<64>();
   std::string game;  // client, multiview: the game folder the server ran ("fortress"; "" unnamed)
   // Client, multiview: the server's info keys in the order first seen (the signon's
   // `fullserverinfo`, then each `serverinfo` change): `hostname`, `teamplay`, `maxclients` ...

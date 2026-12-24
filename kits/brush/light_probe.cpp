@@ -40,6 +40,17 @@ float luxel(const Map& map, const Lightmap& lm, int x, int y, int c) {
   return at + 2 < map.light_rgb.size() ? map.light_rgb[at + static_cast<size_t>(c)] / 255.0f : 0;
 }
 
+// Whether the triangle at `first` is a floor lit by its vertices: colours stored, and not white
+// at all three corners, which is how a map's compiler writes a face it never lit.
+bool vertex_lit(const Map& map, uint32_t first) {
+  if (map.vertex_rgba.size() < map.vertices.size() * 4) return false;
+  for (int k = 0; k < 3; ++k) {
+    const uint8_t* rgba = &map.vertex_rgba[static_cast<size_t>(map.indices[first + k]) * 4];
+    if (std::min({rgba[0], rgba[1], rgba[2]}) < 255) return true;
+  }
+  return false;
+}
+
 // A surface's lightmap coordinates (`lm`) at `p`, a point on its plane but not always inside it:
 // `lm` is affine on the plane, so the corners of its largest triangle give it anywhere (a
 // polygon's first corners can lie on one line). False when every triangle is degenerate.
@@ -133,7 +144,7 @@ bool light_point(const Map& map, const float p[3], float rgb[3]) {
 
 LightProbe make_light_probe(const Map& map) {
   LightProbe p;
-  if (map.models.empty() || map.lightmaps.empty()) return p;
+  if (map.models.empty() || (map.lightmaps.empty() && map.vertex_rgba.empty())) return p;
   const Model& world = map.models[0];
   std::vector<uint32_t> firsts;
   std::vector<int32_t> maps;
@@ -141,12 +152,16 @@ LightProbe make_light_probe(const Map& map) {
   for (uint32_t s = world.first_surface; s < world.first_surface + world.surface_count; ++s) {
     if (s >= map.surfaces.size()) break;
     const Surface& sf = map.surfaces[s];
-    if (sf.lightmap < 0 || sf.kind == SurfaceKind::sky || sf.kind == SurfaceKind::liquid) continue;
+    if (sf.kind == SurfaceKind::sky || sf.kind == SurfaceKind::liquid) continue;
     if (const float a = sf.alpha; a >= 0 && a < 1) continue;  // a window
+    // A flame, a flare or a grate in the air is no floor, though its vertices are lit.
+    if (sf.lightmap < 0 && sf.texture < map.textures.size() && map.textures[sf.texture].clear)
+      continue;
     for (uint32_t i = sf.first; i + 2 < sf.first + sf.count; i += 3) {
       const float* c[3];
       corners(map, i, c);
       if (!upward(c)) continue;
+      if (sf.lightmap < 0 && !vertex_lit(map, i)) continue;
       firsts.push_back(i);
       maps.push_back(sf.lightmap);
       for (int k = 0; k < 3; ++k)
@@ -198,8 +213,9 @@ bool light_below(const LightProbe& probe, const Map& map, const float p[3], floa
                    static_cast<size_t>(static_cast<int>(gx));
   float best_z = p[2] - reach;
   bool found = false;
-  float uv[2] = {0, 0};
+  float uv[2] = {0, 0}, weight[3] = {0, 0, 0};
   int32_t best_map = -1;
+  uint32_t best_first = 0;
   for (uint32_t e = probe.start[k]; e < probe.start[k + 1]; ++e) {
     const uint32_t first = probe.tris[e];
     const float* c[3];
@@ -220,12 +236,26 @@ bool light_below(const LightProbe& probe, const Map& map, const float p[3], floa
     best_z = z;
     found = true;
     best_map = probe.lightmap[e];
+    best_first = first;
+    weight[0] = w0;
+    weight[1] = w1;
+    weight[2] = w2;
     const float* l[3];
     for (int i = 0; i < 3; ++i) l[i] = map.vertices[map.indices[first + i]].lm;
     uv[0] = w0 * l[0][0] + w1 * l[1][0] + w2 * l[2][0];
     uv[1] = w0 * l[0][1] + w1 * l[1][1] + w2 * l[2][1];
   }
-  return found && lightmap_at(map, best_map, uv, rgb);
+  if (!found) return false;
+  if (best_map >= 0) return lightmap_at(map, best_map, uv, rgb);
+  for (int ch = 0; ch < 3; ++ch) {
+    rgb[ch] = 0;
+    for (int i = 0; i < 3; ++i) {
+      const size_t v = map.indices[best_first + static_cast<uint32_t>(i)];
+      rgb[ch] += weight[i] * map.vertex_rgba[v * 4 + static_cast<size_t>(ch)] / 255.0f;
+    }
+    rgb[ch] = std::clamp(rgb[ch], 0.0f, 1.0f);
+  }
+  return true;
 }
 
 bool lightmap_at(const Map& map, int32_t lightmap, const float uv[2], float rgb[3]) {
