@@ -309,26 +309,27 @@ TEST(a_lamp_learnt_at_the_end_of_its_reach_is_not_a_glare) {
 }
 
 // The lightmap covers only the floor's far end, and the lamp is as strong as that light there
-// needs: the ceiling half a metre over it, which no lightmap covers, is bright and no white glare.
+// needs: the ceiling a hand over it, which no lightmap covers, would be 54 times as bright as the
+// floor ever is. The tiles learnt from are 1.9 m wide and held at their middles: 8 times there.
 TEST(a_face_without_a_lightmap_is_not_burnt_out) {
   b::Scene s = room();
-  s.lights[0].pos[1] = 3.5;
+  s.lights[0].pos[1] = 3.75;
   rl::Spec spec = lamps_alone();
   spec.learn = 0.03;
   double most = 0;
   spec.workers = 1;
   const rl::Field f = rl::build_field(s, spec, [&](uint32_t, const double p[3], float rgb[3]) {
-    if (p[1] > 0.01 || p[2] < 2) return false;
-    const double x = p[0] + 1, d2 = x * x + 3.5 * 3.5 + p[2] * p[2];
-    const double e = 20 * 3.5 / (d2 * std::sqrt(d2));  // a bulb of 20 there
+    if (p[1] > 0.01 || p[2] < 3) return false;
+    const double x = p[0] + 1, d2 = x * x + 3.75 * 3.75 + p[2] * p[2];
+    const double e = 20 * 3.75 / (d2 * std::sqrt(d2));  // a bulb of 20 there
     most = std::max(most, e);
     rgb[0] = rgb[1] = rgb[2] = static_cast<float>(e);
     return true;
   });
   const b::Light lamp = rl::field_lamp(f, s.lights, 0);
-  const double over = lamp.colour[1] * rl::lamp_fall(lamp, 0.5);
+  const double over = lamp.colour[1] * rl::lamp_fall(lamp, 0.25);
   CHECK(over > most);
-  CHECK(over < 8.5 * most);
+  CHECK(over < 25 * most);
 }
 
 // Two lamps of other colours than the map says, seen through the lightmap they made: worked back
