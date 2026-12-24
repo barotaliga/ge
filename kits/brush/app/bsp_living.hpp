@@ -54,6 +54,7 @@ struct BspLiving {
   // sheet each: their places and their own vertices.
   wgpu::Buffer curves, curve_corners;
   uint32_t curve_vertices = 0;
+  std::vector<uint8_t> loose;  // by surface: whether it is among them
   // Group 2 with only what the living entries read, each at its own number.
   wgpu::BindGroupLayout layout;
   uint32_t reads = 0;
