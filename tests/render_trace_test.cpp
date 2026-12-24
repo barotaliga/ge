@@ -9,6 +9,7 @@
 // ge:skill render testing
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 #include "bake/scene.hpp"
@@ -113,6 +114,30 @@ TEST(the_gpu_walk_answers_every_ray_as_the_cpu_tracer_does) {
   }
   CHECK(hits > 150 && hits < 1900);
   CHECK(wrong_hit == 0 && wrong_t == 0 && wrong_any == 0);
+  CHECK(d.errors.load() == 0);
+}
+
+// A ray made of a surface that isn't there passes every box test: left to walk, one such pixel visits
+// the whole tree and holds the frame for a third of a second.
+TEST(a_ray_that_is_no_number_visits_nothing) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  r::TraceScene scene;
+  r::create_trace_scene(d, scene, r::pack_trace(ge::bake::build_bvh(scattered())));
+  constexpr float kNone = std::numeric_limits<float>::quiet_NaN();
+  constexpr float kEndless = std::numeric_limits<float>::infinity();
+  std::vector<r::TraceProbeRay> rays(6);
+  for (float& x : rays[1].d) x = kNone;
+  rays[2].d[0] = kNone;
+  rays[3].d[1] = -kEndless;
+  for (float& x : rays[4].o) x = kNone;
+  rays[5].o[2] = kEndless;
+  for (const bool any : {false, true}) {
+    const auto hits = r::probe_trace(d, scene, rays, any);
+    CHECK(hits[0].visits > 0);
+    for (size_t i = 1; i < rays.size(); i++) CHECK(!hits[i].hit() && hits[i].visits == 0);
+  }
   CHECK(d.errors.load() == 0);
 }
 

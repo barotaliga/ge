@@ -134,6 +134,11 @@ std::vector<TraceProbeHit> probe_trace(gpu::Device& device, const TraceScene& sc
   desc.layout = make_pipeline_layout(device, "trace.probe", {layout, scene.layout});
   desc.compute.module = gpu::create_shader(device, wgsl::trace_probe, "trace_probe");
   desc.compute.entryPoint = "probe_main";
+  wgpu::ConstantEntry count{};
+  count.key = "kTraceCount";
+  count.value = 1;
+  desc.compute.constantCount = 1;
+  desc.compute.constants = &count;
   const wgpu::ComputePipeline pipeline = device.device.CreateComputePipeline(&desc);
   wgpu::BufferDescriptor rb_desc{};
   rb_desc.label = "trace.probe.readback";
@@ -162,6 +167,7 @@ std::vector<TraceProbeHit> probe_trace(gpu::Device& device, const TraceScene& sc
       out[i].t = h[0];
       out[i].normal[0] = h[1], out[i].normal[1] = h[2], out[i].normal[2] = h[3];
       out[i].body = h[4] > 0.5f;
+      out[i].visits = static_cast<uint32_t>(h[5]);
     }
   }
   rb.Unmap();

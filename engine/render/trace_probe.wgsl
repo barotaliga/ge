@@ -17,7 +17,7 @@ struct ProbeParams {
 }
 
 @group(0) @binding(0) var<storage, read> rays: array<ProbeRay>;
-@group(0) @binding(1) var<storage, read_write> hits: array<vec4f>;  // t, normal xyz (w: 1 a body)
+@group(0) @binding(1) var<storage, read_write> hits: array<vec4f>;  // t, normal xyz; 1 a body, visits
 @group(0) @binding(2) var<uniform> probe: ProbeParams;
 
 @compute @workgroup_size(64)
@@ -30,10 +30,10 @@ fn probe_main(@builtin(global_invocation_id) id: vec3u) {
   if (probe.any == 1u) {
     let blocked = trace_any(r.o.xyz, r.d.xyz, r.o.w, r.d.w);
     hits[i * 2u] = vec4f(select(kTraceMiss, 0.0, blocked), 0.0, 0.0, 0.0);
-    hits[i * 2u + 1u] = vec4f(0.0);
+    hits[i * 2u + 1u] = vec4f(0.0, f32(trace_visits), 0.0, 0.0);
     return;
   }
   let h = trace_nearest(r.o.xyz, r.d.xyz, r.o.w, r.d.w);
   hits[i * 2u] = vec4f(h.t, h.normal);
-  hits[i * 2u + 1u] = vec4f(select(0.0, 1.0, h.body), 0.0, 0.0, 0.0);
+  hits[i * 2u + 1u] = vec4f(select(0.0, 1.0, h.body), f32(trace_visits), 0.0, 0.0);
 }
