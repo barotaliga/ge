@@ -69,12 +69,12 @@ std::string_view below_sound(std::string_view file) {
   return file;
 }
 
-// The picture's file: the table leaves its ending out. Its packs hold none for the armour, the
-// large health and the cells, whose rows name one all the same: empty there, so the played game's
+// The picture's file: the table leaves its ending out. Its packs hold none for the armour and
+// the large health, whose rows name one all the same: empty there, so the played game's
 // own stays.
 std::string_view picture(Lent& lent, std::string_view icon) {
   constexpr std::string_view kNone[] = {"icons/iconr_body", "icons/iconr_bodyh", "icons/iconr_head",
-                                        "icons/iconh_large", "icons/icona_cell"};
+                                        "icons/iconh_large"};
   if (icon.empty() || std::ranges::find(kNone, icon) != std::end(kNone)) return {};
   return lent.names.emplace_back(std::string(icon).append(".tga"));
 }
@@ -185,10 +185,13 @@ int32_t most_of(int32_t weapon) {
   return charge ? row.clip_most : row.ammo_most;
 }
 
+// Its picture is the one its weapon shows its rounds by: the box's own row names a weapon's, or one
+// the packs hold empty.
 LentAmmo box(Lent& lent, std::string_view name, std::string_view class_name) {
   const gc::RtcwSpItem& i = item(class_name);
-  return {name,          packed(lent, i.models[0]), i.by_skill[kRtcwLentSkill], most_of(i.tag),
-          i.pickup_name, picture(lent, i.icon)};
+  const gc::RtcwSpItem& fed = item(gc::rtcw_sp_find_weapon_item(i.tag));
+  return {name,          packed(lent, i.models[0]),   i.by_skill[kRtcwLentSkill], most_of(i.tag),
+          i.pickup_name, picture(lent, fed.ammo_icon)};
 }
 
 LentArmour plate(Lent& lent, std::string_view name, std::string_view class_name) {
