@@ -5,7 +5,7 @@
 //
 // ge:summary Tests fallen.hpp: falls, lifts, edges, blows, bursts, ten gibbed, hand-over, drawing
 // ge:keywords test ragdoll fallen v_ragdoll lay_down step_fallen burst_fallen meet_figure gib
-// ge:keywords vanish crowd lift ledge death_steps cut_fallen carry_fallen mark_slug_blows
+// ge:keywords vanish crowd lift ledge death_steps cut_fallen carry_fallen mark_slug_blows fallen_in_sight
 // ge:skill shooter
 #include <algorithm>
 #include <cmath>
@@ -256,4 +256,31 @@ TEST(a_round_on_a_rails_line_is_a_beams_blow_along_it_and_no_other_is) {
   CHECK(blows[0].damage >= cl::kSlugDamage);
   CHECK(blows[1].kind != ge::ragdoll::Blow::beam);  // off its line
   CHECK(blows[2].kind != ge::ragdoll::Blow::beam);  // another moment
+}
+
+// Two rooms that do not see each other, a wall between them at x = 0.
+TEST(a_body_is_in_sight_from_the_room_it_lies_in) {
+  br::Map map;
+  map.planes.push_back({});
+  map.planes[0].n[0] = 1;
+  map.nodes.push_back({});
+  map.nodes[0].child[0] = -1, map.nodes[0].child[1] = -2;
+  map.leaves.resize(2);
+  map.leaves[0].cluster = 0, map.leaves[1].cluster = 1;
+  map.clusters = 2;
+  map.row_bytes = 1;
+  map.pvs = {1, 2};
+  const ge::test::Floor floor;
+  cl::FallenWorld world;
+  world.hull = &floor.hull;
+  cl::FallenBodies bodies;
+  CHECK(ge::test::drop_man(bodies, world, {5, 0.01, 0}, 0) == 0);
+  CHECK(ge::test::drop_man(bodies, world, {0.2, 0.01, 0}, 0) == 1);  // on the threshold
+  const std::vector<uint8_t> right{1}, left{2};
+  CHECK(cl::fallen_in_sight(bodies.bodies[0], map, right));
+  CHECK(!cl::fallen_in_sight(bodies.bodies[0], map, left));
+  CHECK(cl::fallen_in_sight(bodies.bodies[1], map, right));
+  CHECK(cl::fallen_in_sight(bodies.bodies[1], map, left));
+  map.pvs.clear();
+  CHECK(cl::fallen_in_sight(bodies.bodies[0], map, left));
 }
