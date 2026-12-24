@@ -62,7 +62,7 @@ cl::SearchPath packs() {
   const auto picture = [](int w, int h) {
     ge::vfs::IndexedPicture p;
     p.width = w, p.height = h;
-    p.indices.assign(static_cast<size_t>(w * h), 1);
+    p.indices.assign(static_cast<size_t>(w) * static_cast<size_t>(h), 1);
     p.indices[0] = 255;
     return p;
   };
@@ -74,7 +74,7 @@ cl::SearchPath packs() {
             error);
   ge::assets::IndexedImage pcx;
   pcx.width = 24, pcx.height = 24;
-  pcx.indices.assign(24 * 24, 1);
+  pcx.indices.assign(size_t{24} * 24, 1);
   pcx.indices[0] = 255;
   pcx.palette = palette;
   CHECK_MSG(ge::vfs::write_pak({{"gfx/palette.lmp", palette},
@@ -137,9 +137,9 @@ TEST(pictures_are_read_and_fitted) {
   const auto square = gc::thing_picture(files, name);
   CHECK(square && square->width == 24 && square->height == 24);
   if (!square) return;
-  CHECK(square->rgba[3] == 0 && square->rgba[(12 * 24 + 12) * 4 + 3] == 255);
+  CHECK(square->rgba[3] == 0 && square->rgba[(size_t{12} * 24 + 12) * 4 + 3] == 255);
   const ge::ui::Image half = gc::fitted(*wad, 12, 12);
-  CHECK(half.width == 12 && half.height == 12 && half.rgba[(6 * 12 + 6) * 4] == 200);
+  CHECK(half.width == 12 && half.height == 12 && half.rgba[(size_t{6} * 12 + 6) * 4] == 200);
 }
 
 TEST(quakes_rules_name_what_is_worn) {
@@ -182,7 +182,7 @@ TEST(quakes_bar_shows_what_is_worn) {
   for (auto& g : art.gun) g = grey(24, 16);
   for (auto& g : art.gun_lit) g = grey(24, 16);
   cl::dress_bar(r, art);
-  const size_t middle = (8 * 24 + 12) * 4;
+  const size_t middle = (size_t{8} * 24 + 12) * 4;
   CHECK(art.gun_lit[0].width == 24 && art.gun_lit[0].height == 16);
   CHECK(art.gun_lit[0].rgba[middle] == 200 && art.gun[0].rgba[middle] == 120);
   CHECK(art.gun_lit[1].rgba[middle] == 0);  // no such file here: Quake's own stays
