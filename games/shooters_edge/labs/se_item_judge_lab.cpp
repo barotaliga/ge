@@ -380,7 +380,7 @@ void run(gl::Lab& lab) {
   const cl::OwnItems* own = arms ? nullptr : cl::own_items(lab.arg("items"), &error);
   if (own == nullptr && weapons == nullptr) {
     lab.fail("se-item-judge: " + (error.empty() ? "no set of items of that name" : error),
-             "Pass --items=vitals, powers or weapons. Skill: original-assets.");
+             "Pass --items=vitals, powers, gear or weapons. Skill: original-assets.");
     return;
   }
   const float light = float(lab.arg_num("light"));
@@ -459,7 +459,7 @@ const gl::LabSpec kSpec{
     {{"base", "", "an install (the folder holding the game's own); empty: ours in both rows"},
      {"content", "q1", "whose files: q1, q2 or q3"},
      {"items", "vitals",
-      "our set: vitals or powers (content/models/<set>), or weapons (their floor forms)"},
+      "our set: vitals, powers or gear (content/models/<set>), or weapons (their floor forms)"},
      {"light", "1.6", "how much brighter than its picture each is drawn"}},
     "off",  // no smoke run: private pictures for a judge; the items' own test holds their numbers
     run,
