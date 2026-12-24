@@ -1,7 +1,7 @@
 ---
 title: A fight lost over and over is watched by the enemy's health, not by the count of deaths
 date: 2026-12-23
-scope: games/shooters_edge/rtcw/server/rtcw_tester_fight.cpp
+scope: games/shooters_edge/rtcw/server/rtcw_tester_guns.cpp
 concepts: [giant, venom, spin-up, rockets, trace, lost-fight, save]
 ---
 

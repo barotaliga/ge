@@ -16,6 +16,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_flags.hpp"
@@ -198,6 +199,12 @@ int32_t rtcw_match_harm(RtcwGameRules& r, const RtcwBlow& blow) {
     if ((ps.entity_flags & kRtcwFlagHatOff) == 0)
       gc::rtcw_add_event(ps, kRtcwSpEventHatOff, way_byte(blow.way));
     ps.entity_flags |= kRtcwFlagHatOff;
+  }
+  if (const gc::RtcwWorn* worn = gc::rtcw_worn(r.set.wear, r.set.release);
+      worn != nullptr && !dead && blow.cause != gc::kRtcwMpDeathWater) {
+    const int32_t kept = gc::rtcw_worn_armour_keeps(*worn, ps, take);
+    ps.stats[gc::kRtcwStatArmor] -= kept;
+    take -= kept;
   }
   RtcwWounds& w = r.wounds[size_t(blow.target)];
   w.taken += take;

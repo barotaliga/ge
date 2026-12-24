@@ -24,6 +24,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_items.hpp"
 
 namespace shooters_edge::client {
 
@@ -333,6 +334,20 @@ void add_figure(Told& t) {
   t.out.figures.push_back(f);
 }
 
+// What of the game worn lies in this item's place: upright, going round where its game has it so.
+RtcwSceneWornItem worn_lying(const Told& t) {
+  RtcwSceneWornItem out;
+  const gc::RtcwWornItem* row = gc::rtcw_worn_item(t.in.worn, t.s.model);
+  if (row == nullptr || row->gift == gc::RtcwWornGift::kPack) return out;
+  constexpr int32_t kRoundMs = 2048;
+  const float round = static_cast<float>(t.in.time_ms % kRoundMs) * 360.0f / kRoundMs;
+  const float angles[3] = {0, row->turns ? round : t.angles[1], 0};
+  out.item = t.s.model;
+  out.lift = row->lift;
+  out.axes = g3::figure_axes(angles);
+  return out;
+}
+
 void add_item(Told& t) {
   const std::span<const gc::RtcwSpItem> rows = items_of(t.book.release);
   if (t.s.model <= 0 || static_cast<size_t>(t.s.model) >= rows.size()) return;
@@ -372,6 +387,7 @@ void add_item(Told& t) {
   add_model(t, model, axes, false, true);
   if (t.out.models.size() == before) return;
   t.out.models.back().item = t.out.models.back().casts = true;
+  t.out.models.back().lies = worn_lying(t);
   t.out.models.back().treasure = item.kind == gc::kRtcwItemTreasure;
   t.out.models.back().stand = stand;
   t.out.models.back().instead = instead;
