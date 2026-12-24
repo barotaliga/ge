@@ -9,6 +9,9 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
 #include <utility>
 
 namespace ge::brush {
@@ -70,7 +73,64 @@ void face_front(const Map& map, bake::Scene& scene, uint32_t i) {
   if (x[0] * n[0] + x[1] * n[1] + x[2] * n[2] < 0) std::swap(t[1], t[2]);
 }
 
+// How far under where the file draws it a lift waits, map units: its `height`, or all of its own
+// but a lip.
+double lift_drop(const Map& map, const Entity& e, const Model& model) {
+  const double height = std::atof(e.get_any_case("height").c_str());
+  if (height != 0) return height;
+  const std::string& told = e.get_any_case("lip");
+  const double lip = map.family == Family::v29 || told.empty() ? 8 : std::atof(told.c_str());
+  float low = 1e30f, high = -1e30f;
+  for (uint32_t i = 0; i < model.surface_count; i++) {
+    const Surface& s = map.surfaces[model.first_surface + i];
+    for (uint32_t k = s.first; k < s.first + s.count; k++) {
+      low = std::min(low, map.vertices[map.indices[k]].pos[2]);
+      high = std::max(high, map.vertices[map.indices[k]].pos[2]);
+    }
+  }
+  return std::max(double{high} - double{low} - lip, 0.0);
+}
+
+// Whether a brush model's face takes light where it rests: flat, solid, painted.
+bool lit_at_rest(const Map& map, const Surface& s) {
+  if (s.kind != SurfaceKind::planar) return false;
+  if (s.texture >= map.textures.size()) return true;
+  const Texture& t = map.textures[s.texture];
+  return !t.sky && t.liquid == Liquid::none;
+}
+
 }  // namespace
+
+std::vector<ModelRest> models_at_rest(const Map& map) {
+  std::vector<ModelRest> out(map.models.size());
+  for (const Entity& e : map.entities) {
+    const std::string& named = e.get_any_case("model");
+    if (named.size() < 2 || named[0] != '*') continue;
+    const long m = std::atol(named.c_str() + 1);
+    if (m < 1 || size_t(m) >= out.size()) continue;
+    const std::string& kind = e.get("classname");
+    if (kind.starts_with("trigger_") || kind == "func_train") continue;
+    // One built round a point of its own is drawn off it, turned: no place to be read here.
+    float at[3] = {0, 0, 0};
+    std::sscanf(e.get_any_case("origin").c_str(), "%f %f %f", &at[0], &at[1], &at[2]);
+    if (at[0] != 0 || at[1] != 0 || at[2] != 0) continue;
+    ModelRest& rest = out[size_t(m)];
+    rest.known = true;
+    // A lift is drawn at its top and waits at its foot; in the first two families one that is
+    // called waits where it is drawn.
+    if (kind == "func_plat" && (map.family == Family::v46 || e.get_any_case("targetname").empty()))
+      rest.off[1] = static_cast<float>(-lift_drop(map, e, map.models[size_t(m)]) * kUnitM);
+  }
+  return out;
+}
+
+size_t model_of(const Map& map, uint32_t surface) {
+  for (size_t m = 1; m < map.models.size(); m++)
+    if (surface >= map.models[m].first_surface &&
+        surface - map.models[m].first_surface < map.models[m].surface_count)
+      return m;
+  return 0;
+}
 
 MapScene map_scene(const Map& map, const LightInput& input, const MapSceneOptions& options) {
   MapScene out;
@@ -92,11 +152,28 @@ MapScene map_scene(const Map& map, const LightInput& input, const MapSceneOption
     if (s.kind == SurfaceKind::liquid) left[si] = t == nullptr || glow_of(t->liquid) == 0;
     if (options.pass_clear && t != nullptr && t->clear && !t->sky) left[si] = 1;
   }
+  std::vector<uint8_t> open(map.surfaces.size(), 0);  // those that take light and stop none
   if (options.world_only) {
+    if (options.resting) out.rest = models_at_rest(map);
     for (size_t m = 1; m < map.models.size(); m++) {
       const Model& model = map.models[m];
-      for (uint32_t i = 0; i < model.surface_count; i++)
-        if (model.first_surface + i < left.size()) left[model.first_surface + i] = 1;
+      const bool rests = options.resting && out.rest[m].known;
+      for (uint32_t i = model.first_surface; i < model.first_surface + model.surface_count; i++) {
+        if (i >= left.size()) break;
+        if (!rests || !lit_at_rest(map, map.surfaces[i])) {
+          left[i] = 1;
+          continue;
+        }
+        open[i] = 1;
+        const Surface& s = map.surfaces[i];
+        for (uint32_t k = s.first; k < s.first + s.count; k++) {
+          const size_t v = map.indices[k];
+          double p[3];
+          to_engine(map.vertices[v].pos, p);
+          for (size_t a = 0; a < 3; a++)
+            scene.positions[v * 3 + a] = static_cast<float>(p[a]) + out.rest[m].off[a];
+        }
+      }
     }
   }
   std::vector<uint32_t>& first = out.first;
@@ -110,6 +187,10 @@ MapScene map_scene(const Map& map, const LightInput& input, const MapSceneOption
     scene.indices.insert(scene.indices.end(), from,
                          from + static_cast<std::ptrdiff_t>(s.count / 3) * 3);
     out.surface.insert(out.surface.end(), s.count / 3, static_cast<uint32_t>(si));
+  }
+  if (std::find(open.begin(), open.end(), 1) != open.end()) {
+    scene.tri_open.reserve(out.surface.size());
+    for (const uint32_t s : out.surface) scene.tri_open.push_back(open[s]);
   }
   out.flat.assign(map.surfaces.size(), 0);
   scene.tri_material.assign(scene.triangles(), 0);
