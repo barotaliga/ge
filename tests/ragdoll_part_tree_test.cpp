@@ -77,7 +77,9 @@ TEST(the_joints_are_laid_out_in_the_marked_frame) {
     for (int side = 0; side < 2; ++side)
       if (t.part[v] == (side == 0 ? shin : thigh))
         near[side] = std::min(
-            near[side], gd::length(gd::sub(man.at[static_cast<size_t>(17 * man.verts + v)], knee)));
+            near[side],
+            gd::length(gd::sub(man.at[17 * static_cast<size_t>(man.verts) + static_cast<size_t>(v)],
+                               knee)));
   CHECK_MSG(near[0] < 5 && near[1] < 5, "the knee is " + std::to_string(near[0]) + " and " +
                                             std::to_string(near[1]) + " from its two sides");
 }
