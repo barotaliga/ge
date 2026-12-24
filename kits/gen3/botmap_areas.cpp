@@ -192,7 +192,8 @@ Winding inside(const Work& k, int room, const PlaneD& plane) {
   Winding w = mapc::base_winding(plane), spare;
   for (const int p : k.rooms[static_cast<size_t>(room)].panes)
     if (!mapc::clip_in_place(&w, mapc::flip(k.inward(p, room)), 0, &spare)) return w;
-  auto [fork, side] = k.hung[static_cast<size_t>(room)];
+  int fork = k.hung[static_cast<size_t>(room)].first;
+  int side = k.hung[static_cast<size_t>(room)].second;
   while (fork > 0) {  // forks[0] only holds the top
     const Fork& f = k.forks[static_cast<size_t>(fork)];
     // Facing out of the room: a hair's play, as its corners are already on the planes beside it.
@@ -332,7 +333,8 @@ void cut_room(Work& k, int room, int plane) {
   k.room(room).gone = true;
   k.room(room).panes.clear();
   // The tree: the room's place becomes a fork between the halves.
-  const auto [fork, side] = k.hung[static_cast<size_t>(room)];
+  const int fork = k.hung[static_cast<size_t>(room)].first;
+  const int side = k.hung[static_cast<size_t>(room)].second;
   const int fork_id = static_cast<int>(k.forks.size());
   k.forks.push_back({plane, {room_code(halves[0]), room_code(halves[1])}, fork, side});
   k.forks[static_cast<size_t>(fork)].child[side] = fork_id;

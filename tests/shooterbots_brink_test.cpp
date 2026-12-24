@@ -145,6 +145,34 @@ TEST(a_key_over_the_lip_is_let_go_of_and_a_key_along_it_kept) {
   CHECK(c.forward == sh::quantize_axis(320));
 }
 
+TEST(a_crack_his_way_leads_over_is_run_across_with_room_and_stepped_back_from_without) {
+  // Two floors that meet at a corner over lava: 14 units of it on the line between them (yaw 45),
+  // twice that a step beside it.
+  Bench b;
+  sh::Brush lava = box({-1024, -1024, -128}, {1024, 1024, -64});
+  lava.contents = sh::kContentsLava;
+  b.start({box({-1024, -1024, -64}, {0, 0, 0}), box({42, 42, -64}, {1024, 1024, 0}),
+           box({-1024, -1024, -192}, {1024, 1024, -128}), lava});
+  const sb::NavGraph g =
+      graph({{-4, -4, 24}, {24, -8, -104}, {-8, 24, -104}, {24, 24, -104}, {40, 40, 24}}, {});
+  const sh::Vec3f from{-4, -4, 24}, to{32, 32, 24};
+  const sb::BrinkHand way{.way = {&from, &to, nullptr}};
+  // Room for the speed before it: the forward key held over it.
+  sh::MoveCmd c = keys(45, 320, 0);
+  const sb::BrinkGuard run = sb::brink_guard(b.sv, g, -1, from, {}, c, false, {}, way);
+  CHECK(run.crossing);
+  CHECK(c.forward > 200);
+  // Stood at its lip: back to where the way starts.
+  c = keys(45, 320, 0);
+  const sb::BrinkGuard lip = sb::brink_guard(b.sv, g, -1, {12, 12, 24}, {}, c, false, {}, way);
+  CHECK(!lip.crossing);
+  CHECK(c.forward < 0);
+  // No way of his over it: a pit like any other.
+  c = keys(45, 320, 0);
+  CHECK(!sb::brink_guard(b.sv, g, -1, {12, 12, 24}, {}, c).crossing);
+  CHECK(c.forward <= 0);
+}
+
 TEST(a_run_into_the_pit_is_braked_and_far_from_harm_nothing_changes) {
   Bench b;
   pit(b);

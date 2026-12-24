@@ -19,7 +19,10 @@ namespace {
 constexpr double kDying_s = 45, kWeak_s = 25, kHurt_s = 8, kScratch_s = 3;  // walks to a health box
 constexpr float kDying = 40, kWeak = 60, kHurt = 80;  // with less health and armour than this
 constexpr double kMega_s = 15, kArmour_s = 10, kGun_s = 12, kAmmo_s = 5;
-constexpr double kKept = 1.5;  // the one he is on its way to: worth this much more
+constexpr double kFallNoted_s = 3;  // a fall is his way's this long after he was last on it
+constexpr float kFalling = 350;     // and at least this fast, units/s: 80 units down
+constexpr int kFallsLeft = 2;       // an item fallen on the way to this often is left
+constexpr double kKept = 1.5;       // the one he is on its way to: worth this much more
 
 // Lying there: a taken item keeps its model in some games but stops touching.
 bool lies(const BotView& s, const ItemSpot& it) {
@@ -47,6 +50,16 @@ double ammo_worth(const ItemSpot& it, const Stats& now) {
 }
 
 }  // namespace
+
+void way_tend_fall(WayThrough& w, float up_speed, double t) {
+  const auto e = static_cast<size_t>(w.tend_last);
+  if (w.tend_last < 0 || e >= w.tend_falls.size() || t - w.tend_last_at > kFallNoted_s) return;
+  if (up_speed > -kFalling) return;
+  w.tend_last = -1;
+  if (++w.tend_falls[e] < kFallsLeft) return;
+  w.arm_left[e] = 1;
+  w.stats.given_up++;
+}
 
 double way_tend_worth(const ItemSpot& it, const Stats& now) {
   switch (it.kind) {
@@ -93,7 +106,8 @@ int32_t way_tend(WayThrough& w, const Fighter& f, const BotView& s, const Stats&
       return -1;
     }
   }
-  w.tend_ent = best->ent;
+  w.tend_ent = w.tend_last = best->ent;
+  w.tend_last_at = t;
   return best->node;
 }
 

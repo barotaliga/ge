@@ -71,3 +71,25 @@ TEST(a_gun_he_lacks_and_ammunition_he_is_short_of_are_worth_a_detour) {
   CHECK(m.worth(sb::ItemKind::shells) > 0);
   CHECK(m.worth(sb::ItemKind::nails) == 0);  // no gun fires them
 }
+
+TEST(an_item_he_falls_off_the_way_to_twice_is_left) {
+  sb::WayThrough w;
+  w.tend_falls.assign(8, 0);
+  w.arm_left.assign(8, 0);
+  const auto fall = [&](double t) {
+    w.tend_last = 5;
+    w.tend_last_at = t;
+    sb::way_tend_fall(w, -200, t + 0.2);  // a step down is no fall
+    sb::way_tend_fall(w, -600, t + 0.7);
+    sb::way_tend_fall(w, -800, t + 1.2);  // the same one
+  };
+  fall(10);
+  CHECK(w.arm_left[5] == 0);
+  fall(40);
+  CHECK(w.arm_left[5] == 1);
+  // Long after he last went to one, a fall is not its way's.
+  w.tend_last = 3;
+  w.tend_last_at = 50;
+  sb::way_tend_fall(w, -600, 60);
+  CHECK(w.tend_falls[3] == 0);
+}

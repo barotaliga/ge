@@ -138,13 +138,15 @@ TEST(the_powers_of_the_first_two_games_wear_one_picture) {
   CHECK(picture("power_haste") != picture("power_damage"));
 }
 
-TEST(a_power_has_a_title_and_turns_in_quake_alone) {
+TEST(a_power_and_the_gear_have_titles_and_turn_in_quake_alone) {
   for (const cl::OwnItem& i : ours().items) {
-    const bool power = i.name.starts_with("power_") || i.name.starts_with("carry_");
+    const bool power = i.name.starts_with("power_") || i.name.starts_with("carry_") ||
+                       i.name.starts_with("guard_") || i.name.starts_with("load_") ||
+                       i.name == "heal_cuff" || i.name == "heal_hearth";
     CHECK_MSG((cl::own_power(i.name) != nullptr) == power, i.name);
   }
   for (const cl::OwnItemRow& row : cl::own_item_rows())
-    CHECK_MSG(row.turns == (row.set == "powers" && row.path.ends_with(".mdl")),
+    CHECK_MSG(row.turns == (row.set != "vitals" && row.path.ends_with(".mdl")),
               std::string(row.path));
 }
 
