@@ -89,7 +89,8 @@ void spend_rtcw_cases(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSh
     if (p.smokes) smoke_on(s, p, passed);
   const int32_t lies_ms = rtcw_case_ms(hits.effects, hits.release);
   if (lies_ms <= 0) return;
-  for (const RtcwShooter& from : shooters) spend(s, from, lies_ms);
+  for (const RtcwShooter& from : shooters)
+    if (from.throws != RtcwSpent::kCase || !hits.effects.shared.shells) spend(s, from, lies_ms);
 }
 
 }  // namespace shooters_edge::client

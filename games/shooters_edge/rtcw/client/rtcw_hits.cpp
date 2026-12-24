@@ -279,7 +279,9 @@ void burst(Scene& s, const RtcwSceneHit& hit) {
   const bool single = s.hits.release == gc::RtcwRelease::kSingle;
   const Blast& look = (single ? kCampaign : kMatch)[static_cast<size_t>(hit.kind)];
   const V3 at = of(hit.at), way = of(hit.way);
-  s.mark(RtcwMarkKind::kBurn, at, way, kBurn);
+  const RtcwShared& shared = s.hits.effects.shared;
+  if (!shared.scorches) s.mark(RtcwMarkKind::kBurn, at, way, kBurn);
+  if (shared.explosions) return;
   if (!single && look.ring > 0 && s.wet(at)) {
     constexpr float kSky = 10000;
     const RtcwHitTrace top = s.trace(along(at, {0, 0, 1}, kSky), at, true);
@@ -371,9 +373,10 @@ void strike(Scene& s, const RtcwSceneHit& hit, int32_t surface) {
   const V3 at = of(hit.at), way = of(hit.way);
   const Ground& ground = kGrounds[single ? 0 : 1];
   const bool snow = (surface & gc::kRtcwSurfSnow) != 0, loose = (surface & kLoose) != 0;
-  if (snow) splash(s, Puff::kSpray, ground.snow, at, way);
-  if (loose && (single || !snow)) splash(s, Puff::kEarth, ground.earth, at, way);
-  if (!loose && (single || !snow)) {
+  const RtcwShared& shared = s.hits.effects.shared;
+  if (snow && !shared.hits) splash(s, Puff::kSpray, ground.snow, at, way);
+  if (loose && (single || !snow) && !shared.hits) splash(s, Puff::kEarth, ground.earth, at, way);
+  if (!loose && (single || !snow) && !shared.hits) {
     haze(s, along(at, way, 12), 20, 500, 255);
     grit(s, at, way);
     // Few of the campaign's rounds may spark, three in four of a match's.
@@ -381,7 +384,7 @@ void strike(Scene& s, const RtcwSceneHit& hit, int32_t surface) {
     if (may && s.whole(2) == 0) sparks(s, at, way);
   }
   const V3 off{at[0] - s.world.eye[0], at[1] - s.world.eye[1], at[2] - s.world.eye[2]};
-  if (!hit.scoped && dot(off, off) >= kHolesSeen * kHolesSeen) return;
+  if (shared.holes || (!hit.scoped && dot(off, off) >= kHolesSeen * kHolesSeen)) return;
   float half = 1.5f + static_cast<float>(s.whole(1));
   const RtcwMarkKind kind = hole_in(surface, &half);
   s.mark(kind, at, way, half);
@@ -390,7 +393,8 @@ void strike(Scene& s, const RtcwSceneHit& hit, int32_t surface) {
 // A match's round leaves bubbles along what it went of water.
 void bubble(Scene& s, const V3& from, const V3& at) {
   constexpr float kHalf = 0.5f, kSeen = 1024;
-  if (s.hits.release == gc::RtcwRelease::kSingle) return;
+  // The shared trails boil where they go through water.
+  if (s.hits.release == gc::RtcwRelease::kSingle || s.hits.effects.shared.trails) return;
   const bool leaves = s.wet(from), enters = s.wet(at);
   if (!leaves && !enters) return;
   const V3 off{at[0] - s.world.eye[0], at[1] - s.world.eye[1], at[2] - s.world.eye[2]};
@@ -462,14 +466,15 @@ void effect(Scene& s, const RtcwSceneHit& hit) {
                          .grown = 160};
   const V3 at = of(hit.at);
   const auto asked = [&hit](int32_t word) { return (hit.shows & word) != 0; };
-  if (asked(kFire)) {
+  const RtcwShared& shared = s.hits.effects.shared;
+  if (asked(kFire) && !shared.explosions) {
     plume(s, kCampaignSmoke, at, kUp, {});
     plume(s, kFlare, at, kUp, {});
     chips(s, kFewChips, at, kUp);
   }
-  if (asked(kSmoke | kBlast)) plume(s, kCampaignSmoke, at, kUp, {});
-  if (asked(kBlast)) plume(s, kFlash, at, kUp, {});
-  if (asked(kFire | kBlast)) s.mark(RtcwMarkKind::kBurn, at, kUp, kBurn);
+  if (asked(kSmoke) || (asked(kBlast) && !shared.explosions)) plume(s, kCampaignSmoke, at, kUp, {});
+  if (asked(kBlast) && !shared.explosions) plume(s, kFlash, at, kUp, {});
+  if (asked(kFire | kBlast) && !shared.scorches) s.mark(RtcwMarkKind::kBurn, at, kUp, kBurn);
   if (asked(kRubble)) fall_apart(s, hit);
   if (asked(kChips)) chips(s, kFewChips, at, kUp);
 }
