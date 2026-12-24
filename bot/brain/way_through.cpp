@@ -10,6 +10,7 @@
 #include "bot/brain/fighter_parts.hpp"
 #include "bot/brain/jam.hpp"
 #include "bot/brain/pilot_movers.hpp"
+#include "bot/brain/pilot_rim.hpp"
 #include "bot/brain/way_bosses.hpp"
 #include "bot/brain/way_chart.hpp"
 #include "bot/brain/way_exits.hpp"
@@ -437,8 +438,14 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     way_shut_body(w.body, g, t, sl);
   }
   int32_t from = sb::nav_nearest(g, self);
-  if ((me_e.flags & sh::kFlagOnGround) != 0)
+  if ((me_e.flags & sh::kFlagOnGround) != 0) {
     from = sb::pilot_parts::beside_shut(g, from, self, w.barred, f.bot.pilot.pilot.shut_links);
+    from = sb::pilot_parts::off_lid(g, from, self, [&](sh::Vec3f a, sh::Vec3f b) {
+      const sh::HullTrace tr =
+          sh::trace_move(s.sv, a, {-16, -16, -24}, {16, 16, 32}, b, sh::kTraceNoMonsters, me);
+      return !tr.startsolid && tr.fraction >= 1;
+    });
+  }
   // None near (in the air, falling: `end` starts him high over its water): the nearest node at all
   // within kWayAfloat, the one below him first, so the plan has somewhere to start.
   if (from < 0) {

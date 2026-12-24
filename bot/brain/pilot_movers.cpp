@@ -13,6 +13,7 @@
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_pilot_test.cpp
 #include "bot/brain/pilot_movers.hpp"
+#include "bot/brain/pilot_rim.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -1160,6 +1161,13 @@ int32_t plan_from(const Pilot& p, const PilotSense& s) {
   int32_t from = nav_nearest(*p.g, s.origin);
   if (from < 0) return s.onground && s.world != nullptr ? floor_beside(p, s) : from;
   if (const int32_t below = off_ledge(p, s, from); below >= 0) return below;
+  if (s.onground && s.world != nullptr) {
+    const int32_t beside = off_lid(*p.g, from, s.origin, [&](Vec3f a, Vec3f b) {
+      const HullTrace tr = player_trace(*s.world, a, b);
+      return !tr.startsolid && tr.fraction >= 1;
+    });
+    if (beside != from) return beside;
+  }
   from = from_the_water(p, s, from);
   if (s.onground) {
     std::vector<int32_t> shut(p.shut.begin(), p.shut.end());

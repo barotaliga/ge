@@ -425,3 +425,18 @@ TEST(a_proved_walk_through_slime_at_the_ankles_is_waded_and_one_through_lava_is_
     CHECK(!sb::pilot_parts::wades_over(p, s, walk, {-16, 0, 24}, {64, 0, 8}));
   }
 }
+
+// e2m7's trap doors shut over the zombies' trench: on their tops the node nearest him is the
+// trench's floor, and planned from there he had no way anywhere. The floor beside the lid is where
+// he starts; on a ledge with the fall open before him the node below stays his.
+TEST(on_a_lid_over_a_trench_the_way_starts_at_the_floor_beside_it) {
+  sb::NavGraph g = graph({{0, -96, 24}, {0, 0, -96}, {0, 96, 32}}, {{0, 1}, {1, 0}, {2, 1}});
+  const auto open = [](sh::Vec3f, sh::Vec3f) { return true; };
+  // A lid at z 0, 64 to each side: nothing passes through it.
+  const auto lid = [](sh::Vec3f a, sh::Vec3f b) { return (a.z < 24) == (b.z < 24); };
+  CHECK(sb::pilot_parts::off_lid(g, 1, {8, -8, 24}, lid) == 0);
+  CHECK(sb::pilot_parts::off_lid(g, 1, {8, -8, 24}, open) == 1);
+  CHECK(sb::pilot_parts::off_lid(g, 0, {8, -90, 24}, lid) == 0);
+  g.nodes[0].origin.z = g.nodes[2].origin.z = 100;  // no floor at his height
+  CHECK(sb::pilot_parts::off_lid(g, 1, {8, -8, 24}, lid) == 1);
+}

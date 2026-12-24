@@ -8,6 +8,8 @@
 // ge:test tests/shooterbots_brink_test.cpp
 #pragma once
 
+#include <functional>
+
 #include "bot/brain/pilot.hpp"
 
 #include "shooterbots/kit.hpp"
@@ -67,6 +69,14 @@ float kept_ledge(const Pilot& p, Vec3f at);
 // a ledge's drop under the lowest node that far on; `kNoPit` when the way does not only walk there
 // (its own drop, jump or ride goes off the edge).
 float way_floor(const Pilot& p, Vec3f at, float reach);
+
+// STANDING ON A LID (a trap door shut over a trench, his feet on it and the node nearest him on the
+// trench's floor under it): the nearest node at his own height that he can walk straight to, `from`
+// itself when he stands on no lid or none is there. `clear`: whether his box goes from one place to
+// another. Planned from the node under the lid he had no way anywhere (e2m7's zombie trench: he
+// stood on its doors for minutes, boxed in).
+using ClearWay = std::function<bool(Vec3f, Vec3f)>;
+int32_t off_lid(const NavGraph& g, int32_t from, Vec3f at, const ClearWay& clear);
 
 // A node standing in lava or slime itself.
 bool nav_harm_at(const NavGraph& g, int32_t node);

@@ -1,7 +1,7 @@
 // The middle of a thin floor (pilot_rim.hpp).
 //
 // ge:summary The pilot's aim on a floor beside lava or slime moved off its lip: the sides looked at
-// ge:keywords pilot fly_back air-brake overshoot wades_over ankle-slime
+// ge:keywords pilot fly_back air-brake overshoot wades_over ankle-slime off_lid trap-door
 // ge:keywords rim beam ledge lip middle centre thin-floor thinfloor lava slime mid_floor
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_brink_test.cpp
@@ -168,6 +168,28 @@ Vec3f mid_floor(const Pilot& p, const MoveWorld& world, Vec3f from, Vec3f aim) {
   else if (room[0] < clear)
     off = std::fmax(room[0] - clear, middle);
   return {aim.x + rx * off, aim.y + ry * off, aim.z};
+}
+
+int32_t off_lid(const NavGraph& g, int32_t from, Vec3f at, const ClearWay& clear) {
+  constexpr float kUnderLid = 32;  // the node this far under him or more, units
+  constexpr float kAside = 128;    // the floor beside it looked for this far across, units
+  if (from < 0) return from;
+  const NavNode& n = node(g, from);
+  if (n.swim || at.z - n.origin.z < kUnderLid) return from;
+  // Off a ledge's edge the fall to it is open: that node is where he goes.
+  if (clear({n.origin.x, n.origin.y, at.z}, n.origin)) return from;
+  const Vec3f up{0, 0, kStepHeight};
+  int32_t best = from;
+  float best_d = kAside;
+  for (size_t k = 0; k < g.nodes.size(); k++) {
+    const NavNode& c = g.nodes[k];
+    const float dz = c.origin.z - at.z, d = across(at, c.origin);
+    if (c.swim || c.links == 0 || dz > kStepHeight || dz < -kStepHeight || d >= best_d) continue;
+    if (!clear(at + up, c.origin + up)) continue;
+    best = static_cast<int32_t>(k);
+    best_d = d;
+  }
+  return best;
 }
 
 bool nav_harm_at(const NavGraph& g, int32_t node) {
