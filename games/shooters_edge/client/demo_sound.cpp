@@ -19,6 +19,7 @@
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/shells.hpp"
 #include "shooters_edge/classic/own_sounds.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/profiles/remix_sounds.hpp"
 #if SE_BUILT_Q1
 #include "shooters_edge/q1/defs/q1_static_merge.hpp"
@@ -84,11 +85,22 @@ const au::Pcm* DemoSounds::load(const std::string& named) {
       return it->second.get();
     }
   // Heard as another game's (`cr_sounds`): loaded, and kept, by that game's name.
-  const std::string_view heard = profiles::heard_as(named, heard_);
+  const ClientModule* own_pairs = pairs();
+  const std::string_view heard =
+      own_pairs != nullptr ? own_pairs->heard_as(named, heard_) : profiles::heard_as(named, heard_);
   if (heard.empty()) return nullptr;  // that game makes no such sound
-  const std::string name(heard);
+  return read_named(std::string(heard), own_pairs != nullptr && heard != named);
+}
+
+const ClientModule* DemoSounds::pairs() const {
+  if (module_ == nullptr || module_->heard_as == nullptr) return nullptr;
+  return heard_.empty() || heard_ == module_->id ? nullptr : module_;
+}
+
+const au::Pcm* DemoSounds::read_named(const std::string& name, bool paired) {
   const bool enhanced = enhanced_ != nullptr && *enhanced_;
-  const std::string key = enhanced ? "+" + name : name;  // each copy kept apart
+  // Each copy kept apart: the enhanced one, and the heard game's own.
+  const std::string key = (enhanced ? "+" : "") + (paired ? heard_ + ":" : "") + name;
   auto it = loaded_.find(key);
   if (it != loaded_.end()) return it->second.get();
   auto pcm = std::make_unique<au::Pcm>();
@@ -96,7 +108,7 @@ const au::Pcm* DemoSounds::load(const std::string& named) {
   bool read = false;
   // Heard as the other game's (`theirs_`): its own copy of a name both games ship, which the
   // played game's hides; a weapon's sound stays the one its weapon's game names.
-  if (theirs_ > 0 && !profiles::weapon_sound(name)) {
+  if (theirs_ > 0 && (paired || !profiles::weapon_sound(name))) {
     const std::string path = "sound/" + name;
     const ge::vfs::FileRef* won = ge::vfs::find(files_.vfs, path);
     if (won != nullptr && won->source >= theirs_)
@@ -147,7 +159,11 @@ const au::Pcm* DemoSounds::by_name(const DemoState& s, const DemoSound& d) {
 const au::Pcm* DemoSounds::own(const DemoState& s, const std::string& name, int entity) {
   if (name.size() < 2 || name[0] != '*') return nullptr;
   const std::string file = name.substr(1);
-  if (!heard_.empty()) {  // heard as another game's: by the base voice's row
+  if (const ClientModule* m = pairs()) {  // heard as another game's, by the module's own pairs
+    const std::string_view heard = m->heard_as(name, heard_);
+    if (heard.empty()) return nullptr;
+    if (heard != name) return read_named(std::string(heard), true);
+  } else if (!heard_.empty()) {  // ... or by the base voice's row
     const std::string base = "player/male/" + file;
     if (profiles::heard_as(base, heard_) != base) return load(base);
   }
@@ -192,7 +208,9 @@ void DemoSounds::relist(bool count) {
 }
 
 void DemoSounds::level(const DemoState& s, const ge::brush::Map* map) {
-  if (s.sounds != names_) {
+  const ClientModule* before = pairs();
+  module_ = s.module;
+  if (s.sounds != names_ || pairs() != before) {
     names_ = s.sounds;
     relist(true);
   }

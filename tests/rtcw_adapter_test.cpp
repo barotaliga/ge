@@ -18,6 +18,7 @@
 #include "check.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
@@ -47,6 +48,14 @@ cl::SearchPath packs_of(const Files& files) {
       ge::classic::content::add_archive(path, "pak0.pk3", ge::vfs::write_stored_zip(files), error),
       error);
   return path;
+}
+
+TEST(the_window_asks_the_game_for_its_sounds_as_another_s) {
+  const cl::ClientModule* m = cl::client_module("rtcw");
+  CHECK(m != nullptr);
+  if (m == nullptr) return;
+  CHECK(m->heard_as != nullptr && m->voice_standing != nullptr);
+  if (m->heard_as != nullptr) CHECK(m->heard_as("*jump1.wav", "q3") == "player/sarge/jump1.wav");
 }
 
 TEST(the_game_has_a_row_and_its_adapter_answers_every_call) {

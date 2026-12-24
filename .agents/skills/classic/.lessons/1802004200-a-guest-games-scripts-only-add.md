@@ -14,5 +14,8 @@ game's scripts apart and add only the names the played game lacks (`MaterialBook
 - A placeholder row for a missing model takes a one-pixel skin. A copy of a real one fills the atlas.
 - For the worn things themselves it is the other way round: the played game's script can hold a name
   left over from the technology they share, whose pictures it does not ship, and a guest's script of
-  the same file name is passed over whole. Read what is worn by its own game's book first
+  the same file name was passed over whole. Read what is worn by its own game's book first
   (`rtcw_worn_materials`); a white or grey item is the sign.
+- A map of the guest's has two rule books: the played game's scripts are read by the played game's
+  rules and the guest's by the map's game's, from the guest's own sources, so a script file name both
+  games have is read twice (`open_materials`' `guests`).

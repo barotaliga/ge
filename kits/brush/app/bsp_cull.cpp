@@ -18,12 +18,6 @@ namespace ge::brush::app {
 namespace r = ge::render;
 using BU = wgpu::BufferUsage;
 
-namespace {
-
-constexpr uint32_t kStatsAt = kCullDraws * 5;  // words before the counters (bsp_cull.wgsl)
-constexpr uint32_t kStats = 4;
-
-// The point `v` turned by the quaternion `q` about the origin, into `w`.
 void turned_point(const std::array<float, 4>& q, const float v[3], float w[3]) {
   // v + 2w(u x v) + 2u x (u x v), u the quaternion's vector part
   const float t[3] = {2 * (q[1] * v[2] - q[2] * v[1]), 2 * (q[2] * v[0] - q[0] * v[2]),
@@ -32,6 +26,11 @@ void turned_point(const std::array<float, 4>& q, const float v[3], float w[3]) {
   w[1] = v[1] + q[3] * t[1] + (q[2] * t[0] - q[0] * t[2]);
   w[2] = v[2] + q[3] * t[2] + (q[0] * t[1] - q[1] * t[0]);
 }
+
+namespace {
+
+constexpr uint32_t kStatsAt = kCullDraws * 5;  // words before the counters (bsp_cull.wgsl)
+constexpr uint32_t kStats = 4;
 
 // The box `lo`..`hi` turned by `q` about the origin: the box round its eight corners turned.
 void turned_box(const std::array<float, 4>& q, float lo[3], float hi[3]) {

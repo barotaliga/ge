@@ -84,11 +84,13 @@ using MaterialsReadPtr = std::unique_ptr<MaterialsRead, MaterialsReadDeleter>;
 // look, its flames played at `flame_pace` (1 as scripted), its light and curves as `look` says;
 // null when it is not a 46 map. `game`: the game whose map it is, its scripts read by the rules
 // its content row and the map's name ask (`content::material_rules_of_map`) and its adapter's
-// `material_options`; null: the first rules.
+// `material_options`; null: the first rules. `played`: the game it is played in when that is
+// another (classic remix), whose own scripts lie over the map's game's and are read by its rules.
 MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
                                 std::span<const uint8_t> file, bool classic, float flame_pace,
                                 const ge::brush::app::MaterialLook& look = {},
-                                const GameAdapter* game = nullptr);
+                                const GameAdapter* game = nullptr,
+                                const GameAdapter* played = nullptr);
 // What the loaded `game` needs to stand its own things (ClientModule::make_things) in a map of
 // another family (`name`), which is drawn as every such map is: its materials, and none of the
 // map's. Read for either look, and played over the frame in both.

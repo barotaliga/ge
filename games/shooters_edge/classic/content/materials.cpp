@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <span>
 #include <string_view>
@@ -84,31 +85,38 @@ brush::MaterialFiles material_files(const SearchPath& files) {
 }
 
 MaterialSet open_materials(const SearchPath& files, const brush::MaterialOptions& options,
-                           std::string_view map) {
+                           std::string_view map, const brush::MaterialOptions* guests) {
   MaterialSet out;
-  const auto read = [&](std::span<const std::string> scripts) {
+  // A guest's script is its own file of the name, also where the played game has one of the same
+  // name over it (two games of one family share a dozen: "sky", "liquid", "common").
+  const auto text_of = [&](const std::string& path, bool guest, std::vector<uint8_t>& store) {
+    if (const auto below = guest ? ge::vfs::find_below(files.vfs, path, files.guest_sources)
+                                 : std::optional<ge::vfs::FileRef>();
+        below && ge::vfs::read(files.vfs, *below, &store, nullptr))
+      return std::string(store.begin(), store.end());
+    const std::span<const uint8_t> bytes = find_file(files, path, store);
+    return std::string(bytes.begin(), bytes.end());
+  };
+  const auto read = [&](std::span<const std::string> scripts, bool guest,
+                        const brush::MaterialOptions& as) {
     std::vector<brush::ScriptFile> texts;
     texts.reserve(scripts.size());
     for (const std::string& path : scripts) {
       std::vector<uint8_t> store;
-      const std::span<const uint8_t> bytes = find_file(files, path, store);
-      texts.push_back({path, std::string(bytes.begin(), bytes.end())});
+      texts.push_back({path, text_of(path, guest, store)});
     }
-    return brush::read_materials(texts, material_files(files), options);
+    return brush::read_materials(texts, material_files(files), as);
   };
   out.scripts = files_as_listed(files, "scripts/", ".shader", files.guest_sources);
   add_pack_scripts(files, map, out.scripts);
-  out.book = read(out.scripts);
+  out.book = read(out.scripts, false, options);
   if (files.guest_sources == 0) return out;
   // Another game's scripts apart: in one text a definition of theirs would be met before the played
   // game's, and a brace one of them leaves open would hide every script after it.
-  std::set<std::string> listed;
-  for (const std::string& path : out.scripts) listed.insert(folded(path));
-  std::vector<std::string> guests =
+  const std::vector<std::string> theirs =
       files_as_listed(files, "scripts/", ".shader", 0, files.guest_sources);
-  std::erase_if(guests, [&](const std::string& path) { return listed.contains(folded(path)); });
-  out.book.fill_in(read(guests));
-  out.scripts.insert(out.scripts.end(), guests.begin(), guests.end());
+  out.book.fill_in(read(theirs, true, guests != nullptr ? *guests : options));
+  out.scripts.insert(out.scripts.end(), theirs.begin(), theirs.end());
   return out;
 }
 

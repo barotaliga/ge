@@ -550,26 +550,6 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
       &picture.water_pace));
   ge::classic::classic_mode(
       bind(cv,
-           {.name = "r_skies_pick",
-            .flags = gc::kArchive,
-            .help = "The sky over the map in the modern look.",
-            .kind = gc::CvarKind::text,
-            .values = "auto: the one that matches the map's own sky (the default); maroon, "
-                      "lavender or moss: Quake's; blaze, blaze-walls, blaze-cliffs, "
-                      "blaze-stacks, blaze-towers, blaze-city, embers, cinders, maw, airless or "
-                      "asteroids: Quake II's; murk, smoky-gold, blood, violet-storm, brown-lid, "
-                      "slate, pitch, furnaces, orbit, wisps, void, starfield or moonlight: Quake "
-                      "III Arena's; fair, gold, sunset, dusk, "
-                      "blue-hour, moonlit, milky-way, storm or overcast: the Earth's; violet-day, "
-                      "violet-dusk or violet-night: a violet world's; ember, burning, "
-                      "ember-night, furnace or ash: a burning one's; amber, toxic, alien or frost: "
-                      "other worlds'; "
-                      "space: none at all, stars and a nebula",
-            .related = "r_skies"},
-           &picture.skies_pick),
-      "auto");
-  ge::classic::classic_mode(
-      bind(cv,
            {.name = "r_skies_airliners",
             .flags = gc::kArchive,
             .help = "Airliners crossing the modern sky high over the map, with their vapour trails "
@@ -586,10 +566,11 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
             .flags = gc::kArchive,
             .help = "The land round the map seen over its walls from high up.",
             .kind = gc::CvarKind::text,
-            .values = "auto: one to suit the map's sky (the default); off: none; alps: alpine "
-                      "peaks; fjord: a fjord; highlands: highlands; winter: a winter land; "
-                      "dolomites: dolomites; sierra: a sierra; volcano: volcanoes; arctic: arctic "
-                      "ice; xeno: an alien land; ember: an ember land; rime: a rime land"},
+            .values =
+                "auto: only what the map's sky holds (the default); off: the same; alps: alpine "
+                "peaks; fjord: a fjord; highlands: highlands; winter: a winter land; "
+                "dolomites: dolomites; sierra: a sierra; volcano: volcanoes; arctic: arctic "
+                "ice; xeno: an alien land; ember: an ember land; rime: a rime land"},
            &picture.far_land),
       "off");
   ge::classic::classic_mode(
