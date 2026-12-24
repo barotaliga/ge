@@ -16,3 +16,4 @@ at their rims; drops with a bright rim read as bubbles, with a bright foot as dr
 To iterate on one GPU lab, link it alone: its object, `engine/lab/main.cpp.o`, the stage's objects and the
 engine's libraries (take the `labs` link line from `ninja -t commands labs` and drop the other objects): 4 s a
 round, not the minutes of the whole `labs`.
+A round mirror does the same harm by its shape: a column of water squeezed whoever looked into it to a sliver. Their look-up now takes a normal turned 85% of the way to the eye, while the walls keep the true round one.
