@@ -39,6 +39,8 @@ constexpr Row kFloor[] = {
     {"progs/g_shot.mdl", "double_shotgun"},   {"progs/g_nail.mdl", "nailgun"},
     {"progs/g_nail2.mdl", "heavy_nailgun"},   {"progs/g_rock.mdl", "grenade_launcher"},
     {"progs/g_rock2.mdl", "rocket_launcher"}, {"progs/g_light.mdl", "lightning_gun"},
+    {"progs/g_laserg.mdl", "ricochet_gun"},   {"progs/g_hammer.mdl", "power_saw"},
+    {"progs/g_prox.mdl", "mine_launcher"},
 };
 // Quake II's, placed 15 over the floor by their middle: a weapon hovers there (the server turns
 // it), a box lies on the floor.
@@ -52,6 +54,13 @@ constexpr Row kFloor2[] = {
     {"models/weapons/g_hyperb/tris.md2", "plasma_rifle"},
     {"models/weapons/g_rail/tris.md2", "railgun"},
     {"models/weapons/g_bfg/tris.md2", "room_clearer"},
+    {"models/weapons/g_boom/tris.md2", "ricochet_gun"},
+    {"models/weapons/g_shotx/tris.md2", "pulse_cannon"},
+    {"models/weapons/g_chainf/tris.md2", "power_saw"},
+    {"models/weapons/g_etf_rifle/tris.md2", "nailgun"},
+    {"models/weapons/g_plaunch/tris.md2", "mine_launcher"},
+    {"models/weapons/g_beamer/tris.md2", "lightning_gun"},
+    {"models/weapons/g_dist/tris.md2", "pulse_cannon"},
 };
 constexpr Row kBoxes2[] = {
     {"models/items/ammo/shells/medium/tris.md2", "shells_small"},
@@ -60,6 +69,12 @@ constexpr Row kBoxes2[] = {
     {"models/items/ammo/cells/medium/tris.md2", "cells_small"},
     {"models/items/ammo/slugs/medium/tris.md2", "slugs_small"},
     {"models/items/ammo/grenades/medium/tris.md2", "bombs_small"},
+    {"models/objects/ammo/tris.md2", "pulses_small"},
+    {"models/ammo/am_disr/tris.md2", "pulses_small"},
+    {"models/ammo/am_flechette/tris.md2", "nails_small"},
+    {"models/ammo/am_prox/tris.md2", "mines_small"},
+    {"models/ammo/am_tesl/tris.md2", "charges_small"},
+    {"models/weapons/g_trap/tris.md2", "charges_small"},
 };
 // What a player of Quake II carries, by the name its server lists (a file in his figure's folder).
 constexpr Row kCarried2[] = {
@@ -73,13 +88,23 @@ constexpr Row kCarried2[] = {
     {"#w_hyperblaster.md2", "plasma_rifle"},
     {"#w_railgun.md2", "railgun"},
     {"#w_bfg.md2", "room_clearer"},
+    {"#w_ripper.md2", "ricochet_gun"},
+    {"#w_phalanx.md2", "pulse_cannon"},
+    {"#w_etfrifle.md2", "nailgun"},
+    {"#w_plasma.md2", "lightning_gun"},
+    {"#w_plauncher.md2", "mine_launcher"},
+    {"#w_disrupt.md2", "pulse_cannon"},
+    {"#w_chainfist.md2", "power_saw"},
 };
 constexpr float kPlacedOver = 15;
 constexpr Row kBoxes[] = {
-    {"maps/b_shell0.bsp", "shells_small"}, {"maps/b_shell1.bsp", "shells_large"},
-    {"maps/b_nail0.bsp", "nails_small"},   {"maps/b_nail1.bsp", "nails_large"},
-    {"maps/b_rock0.bsp", "rockets_small"}, {"maps/b_rock1.bsp", "rockets_large"},
-    {"maps/b_batt0.bsp", "cells_small"},   {"maps/b_batt1.bsp", "cells_large"},
+    {"maps/b_shell0.bsp", "shells_small"},   {"maps/b_shell1.bsp", "shells_large"},
+    {"maps/b_nail0.bsp", "nails_small"},     {"maps/b_nail1.bsp", "nails_large"},
+    {"maps/b_rock0.bsp", "rockets_small"},   {"maps/b_rock1.bsp", "rockets_large"},
+    {"maps/b_batt0.bsp", "cells_small"},     {"maps/b_batt1.bsp", "cells_large"},
+    {"maps/b_lnail0.bsp", "brands_small"},   {"maps/b_lnail1.bsp", "brands_large"},
+    {"maps/b_mrock0.bsp", "clusters_small"}, {"maps/b_mrock1.bsp", "clusters_large"},
+    {"maps/b_plas0.bsp", "pulses_small"},    {"maps/b_plas1.bsp", "pulses_large"},
 };
 constexpr Row kCarried[] = {
     {"progs/w_shot.mdl", "shotgun"},          {"progs/w_shot2.mdl", "double_shotgun"},
@@ -96,6 +121,10 @@ constexpr Row kShots[] = {
     {"models/objects/rocket/tris.md2", "shot_rocket"},
     {"models/objects/grenade/tris.md2", "shot_bomb"},
     {"models/objects/grenade2/tris.md2", "shot_grenade"},
+    {"progs/proxbomb.mdl", "shot_mine"},
+    {"models/weapons/g_prox/tris.md2", "shot_mine"},
+    {"models/weapons/z_trap/tris.md2", "shot_charge"},
+    {"models/weapons/g_tesla/tris.md2", "shot_charge"},
 };
 constexpr float kBoxCorner = 16;  // from a box's origin, its corner, to its middle
 
@@ -210,6 +239,23 @@ std::string file_path(std::string_view file) {
   return "";
 }
 
+// `files` added to `items`, in their order; `fault` says which one does not read and why.
+void read_files(std::span<const OwnWeaponFile> files, OwnWeapons* items, std::string* fault) {
+  assets::LoadOptions keep;
+  keep.keep_textures = true;
+  for (const OwnWeaponFile& file : files) {
+    const std::string path = file_path(file.path);
+    if (path.empty()) {
+      *fault = "content/models/" + std::string(file.path) + " is not there";
+    } else if (const assets::LoadResult read = assets::load_gltf_file(path, keep); !read.ok) {
+      *fault = path + ": " + read.error;
+    } else {
+      add_own_weapons(read.model, file.names, items, fault);
+    }
+    if (!fault->empty()) return;
+  }
+}
+
 const mo::Model* item(const OwnWeapons& items, std::span<const Row> rows, std::string_view path,
                       size_t& sheet) {
   for (const Row& r : rows)
@@ -266,34 +312,31 @@ bool add_own_weapons(const assets::Model& model, std::span<const std::string_vie
   return true;
 }
 
-const OwnWeapons* own_weapons(std::string* error) {
-  // Read once a run, on whichever thread reads the first map.
+const OwnWeapons* own_weapons(std::string* error, bool packs) {
+  // Each set read once a run, on whichever thread reads the first map that asks for it; the whole
+  // one answers for both once it is there.
+  struct Kept {
+    std::unique_ptr<const OwnWeapons> set;
+    std::string fault;
+  };
   static std::mutex guard;
-  static std::unique_ptr<const OwnWeapons> kept;
-  static std::string fault;
+  static Kept plain, whole;
   const std::lock_guard<std::mutex> lock(guard);
-  if (kept) return kept.get();
-  if (fault.empty()) {
-    assets::LoadOptions keep;
-    keep.keep_textures = true;
-    auto items = std::make_unique<OwnWeapons>();
-    for (const OwnWeaponFile& file : kOwnWeaponFiles) {
-      const std::string path = file_path(file.path);
-      if (path.empty()) {
-        fault = "content/models/" + std::string(file.path) + " is not there";
-      } else if (const assets::LoadResult read = assets::load_gltf_file(path, keep); !read.ok) {
-        fault = path + ": " + read.error;
-      } else {
-        add_own_weapons(read.model, file.names, items.get(), &fault);
-      }
-      if (!fault.empty()) break;
-    }
-    if (fault.empty()) {
-      kept = std::move(items);
-      return kept.get();
+  if (whole.set) return whole.set.get();
+  Kept& kept = packs ? whole : plain;
+  if (kept.set) return kept.set.get();
+  if (kept.fault.empty()) {
+    // The whole one starts from what is read already.
+    auto items = packs && plain.set ? std::make_unique<OwnWeapons>(*plain.set)
+                                    : std::make_unique<OwnWeapons>();
+    if (items->sheets.empty()) read_files(kOwnWeaponFiles, items.get(), &kept.fault);
+    if (packs && kept.fault.empty()) read_files(kOwnPackFiles, items.get(), &kept.fault);
+    if (kept.fault.empty()) {
+      kept.set = std::move(items);
+      return kept.set.get();
     }
   }
-  *error = fault;
+  *error = kept.fault;
   return nullptr;
 }
 

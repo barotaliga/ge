@@ -14,6 +14,7 @@
 #include "core/output.hpp"
 #include "shooters_edge/classic/weapon_predict.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/own_held.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
@@ -228,8 +229,8 @@ view::HandFrame step_held(const Listen& l, const ViewState& v, HeldState& s,
     return f;
   }
   auto game = static_cast<view::Weapon>(status_of(l, t).weapon);
-  if (const int pack =
-          pack_held_weapon(string_field_named(l, p.entity, "weaponmodel"), models.size());
+  if (const int pack = pack_held_weapon(string_field_named(l, p.entity, "weaponmodel"),
+                                        models.size(), s.hand.is_ours(game));
       pack >= 0)
     game = static_cast<view::Weapon>(pack);
   in.weapon = s.show >= 0 ? static_cast<view::Weapon>(s.show) : game;
@@ -260,11 +261,13 @@ view::HandFrame step_held(const Listen& l, const ViewState& v, HeldState& s,
   return f;
 }
 
-int pack_held_weapon(std::string_view model, size_t held) {
+int pack_held_weapon(std::string_view model, size_t held, bool ours) {
   const auto& packs = profiles::q1_game().pack_held_weapons;
-  if (held != size_t{view::kWeapons} + packs.size()) return -1;  // not a Quake set with the packs'
+  // Not a Quake set with the packs'.
+  if (!ours && held != size_t{view::kWeapons} + packs.size()) return -1;
   for (size_t k = 0; k < packs.size(); ++k)
-    if (packs[k] == model) return view::kWeapons + static_cast<int>(k);
+    if (packs[k] == model)
+      return ours ? own_pack_place(k, held) : view::kWeapons + static_cast<int>(k);
   return -1;
 }
 
@@ -288,7 +291,8 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
     game = static_cast<view::Weapon>(s.module->demo_weapon(s));
   if (const int gun = s.stats[kStatWeapon];
       s.format != DemoFormat::q2 && gun > 0 && static_cast<size_t>(gun) < s.models.size())
-    if (const int pack = pack_held_weapon(s.models[static_cast<size_t>(gun)], models.size());
+    if (const int pack = pack_held_weapon(s.models[static_cast<size_t>(gun)], models.size(),
+                                          h.hand.is_ours(game));
         pack >= 0)
       game = static_cast<view::Weapon>(pack);
   // r_viewmodel_lastfired, played back: the weapon that last fired stays drawn while the player

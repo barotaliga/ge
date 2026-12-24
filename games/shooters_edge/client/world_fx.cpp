@@ -767,8 +767,8 @@ bool load_held_fire(HeldFire& f, std::string* error,
   std::vector<fx::FireRow> rows;
   f.ejects.clear();
   for (const view::WeaponLook* look : looks) {
-    f.ejects.push_back(own_ejection(look->name));
-    rows.push_back({look->muzzle, look->muzzle_knobs});
+    f.ejects.push_back(look != nullptr ? own_ejection(look->name) : nullptr);
+    rows.push_back(look != nullptr ? fx::FireRow{look->muzzle, look->muzzle_knobs} : fx::FireRow{});
   }
   return fx::fire_looks(rows, view::kBuiltScale, f.looks, error);
 }

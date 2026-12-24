@@ -1,6 +1,6 @@
 // When Quake's eight held weapons give way to ours (`cr_items se`), and when not.
 //
-// ge:summary Our own held weapons take the place of Quake's eight, never of a mission pack's set
+// ge:summary Our own held weapons take the place of a game's and of its mission packs', by place
 // ge:keywords own-held own_held_asked cr_items forge held-set mission-pack
 // ge:skill classic held-weapons
 #include "shooters_edge/client/own_held.hpp"
@@ -50,14 +50,30 @@ TEST(ours_are_held_for_quakes_eight_when_asked_for) {
   CHECK(!cl::own_held_asked(false, quake.game, set));
 }
 
-TEST(another_games_rules_and_a_packs_own_guns_keep_theirs) {
+TEST(another_games_rules_and_a_set_cut_short_keep_theirs) {
   auto set = quake_set();
   const Window quake("q1"), other("doom");
   CHECK(!cl::own_held_asked(true, other.game, set));  // another game's rules
-  set.back().indices = {7, 8, 9};                     // a mission pack's own gun in its place
-  CHECK(!cl::own_held_asked(true, quake.game, set));
   set.resize(3);
   CHECK(!cl::own_held_asked(true, quake.game, set));
+}
+
+// Quake's packs' guns: what one of ours of the eight is already is held as that one, and the three
+// that are kinds of their own have a place each, filled only when the pack that has them plays.
+TEST(quakes_packs_guns_are_held_as_ours) {
+  auto set = quake_set();
+  CHECK(cl::own_looks("q1", set).size() == static_cast<size_t>(view::kWeapons));
+  for (size_t k = 0; k < 3; k++) set[static_cast<size_t>(view::kWeapons) + k].indices = {7, 8, 9};
+  const std::vector<const view::WeaponLook*> looks = cl::own_looks("q1", set, true);
+  CHECK(looks.size() == static_cast<size_t>(view::kWeapons) + 3);
+  for (const view::WeaponLook* look : looks) CHECK(look != nullptr);
+  for (size_t k = 0; k < std::size(view::kPackKinds); k++) {
+    const int place = cl::own_pack_place(k, looks.size());
+    CHECK(place == (k < 3 ? view::kWeapons + int(k) : int(view::kPackKinds[k])));
+  }
+  // With the eight alone (the pack is not played), a pack's gun is the nearest of them.
+  CHECK(cl::own_pack_place(0, size_t(view::kWeapons)) == int(view::kPackKinds[0]));
+  CHECK(cl::own_pack_place(std::size(view::kPackKinds), looks.size()) == -1);
 }
 
 // Quake II has eleven weapons and one of ours for each: a set of its own is taken whole.

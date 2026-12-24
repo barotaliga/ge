@@ -38,6 +38,25 @@ constexpr OwnIconRow kRows[] = {
     {"q1", "sb_invuln", "power_ward"},
     {"q1", "sb_suit", "power_suit"},
     {"q1", "sb_quad", "power_damage"},
+    // Scourge of Armagon's, then Dissolution of Eternity's, whose pictures of plasma and of many
+    // rockets are named crosswise (q1/hud/q1_hud_items.cpp).
+    {"q1", "inv_laser", "ricochet_gun"},
+    {"q1", "inv_mjolnir", "power_saw"},
+    {"q1", "inv_gren_prox", "grenade_launcher"},
+    {"q1", "inv_prox_gren", "mine_launcher"},
+    {"q1", "inv_prox", "mine_launcher"},
+    {"q1", "sb_wsuit", "power_breath"},
+    {"q1", "sb_eshld", "power_thorns"},
+    {"q1", "r_lava", "nailgun"},
+    {"q1", "r_superlava", "heavy_nailgun"},
+    {"q1", "r_gren", "grenade_launcher"},
+    {"q1", "r_multirock", "rocket_launcher"},
+    {"q1", "r_plasma", "lightning_gun"},
+    {"q1", "r_ammolava", "brands_small"},
+    {"q1", "r_ammomulti", "pulses_small"},
+    {"q1", "r_ammoplasma", "clusters_small"},
+    {"q1", "r_shield1", "guard_parasol"},
+    {"q1", "r_agrav1", "power_flight"},
     {"q2", "w_blaster", "pistol"},
     {"q2", "w_shotgun", "shotgun"},
     {"q2", "w_sshotgun", "double_shotgun"},
@@ -69,6 +88,27 @@ constexpr OwnIconRow kRows[] = {
     {"q2", "p_bandolier", "load_yoke"},
     {"q2", "i_pack", "load_frame"},
     {"q2", "i_fixme", "heal_hearth"},
+    // The Reckoning's, then Ground Zero's.
+    {"q2", "w_ripper", "ricochet_gun"},
+    {"q2", "w_phallanx", "pulse_cannon"},
+    {"q2", "a_trap", "charges_small"},
+    {"q2", "a_mslugs", "pulses_small"},
+    {"q2", "p_quadfire", "power_double"},
+    {"q2", "w_etf_rifle", "nailgun"},
+    {"q2", "w_proxlaunch", "mine_launcher"},
+    {"q2", "w_heatbeam", "lightning_gun"},
+    {"q2", "w_chainfist", "power_saw"},
+    {"q2", "w_disintegrator", "pulse_cannon"},
+    {"q2", "a_flechettes", "nails_small"},
+    {"q2", "a_prox", "mines_small"},
+    {"q2", "a_tesla", "charges_small"},
+    {"q2", "p_nuke", "power_keg"},
+    {"q2", "a_disruptor", "pulses_small"},
+    {"q2", "p_ir", "power_sight"},
+    {"q2", "p_double", "power_double"},
+    {"q2", "p_vengeance", "call_hive"},
+    {"q2", "p_hunter", "call_hawk"},
+    {"q2", "p_defender", "call_horn"},
     {"q3", "icons/iconw_gauntlet", "power_saw"},
     {"q3", "icons/iconw_machinegun", "machine_gun"},
     {"q3", "icons/iconw_shotgun", "double_shotgun"},
@@ -110,6 +150,23 @@ constexpr OwnIconRow kRows[] = {
     {"q3", "icons/flight", "power_flight"},
     {"q3", "icons/teleporter", "carry_door"},
     {"q3", "icons/medkit", "carry_case"},
+    // Team Arena's.
+    {"q3", "icons/iconw_nailgun", "nailgun"},
+    {"q3", "icons/iconw_proxlauncher", "mine_launcher"},
+    {"q3", "icons/iconw_chaingun", "minigun"},
+    {"q3", "icons/icona_nailgun", "nails_small"},
+    {"q3", "icons/icona_proxlauncher", "mines_small"},
+    {"q3", "icons/icona_chaingun", "belts_small"},
+    {"q3", "models/powerups/ammo/nailgunam.md3", "nails_small"},
+    {"q3", "models/powerups/ammo/proxmineam.md3", "mines_small"},
+    {"q3", "models/powerups/ammo/chaingunam.md3", "belts_small"},
+    {"q3", "icons/kamikaze", "power_keg"},
+    {"q3", "icons/portal", "carry_door"},
+    {"q3", "icons/invulnerability", "power_ward"},
+    {"q3", "icons/scout", "trait_scout"},
+    {"q3", "icons/guard", "trait_guard"},
+    {"q3", "icons/doubler", "power_double"},
+    {"q3", "icons/ammo_regen", "trait_feed"},
 };
 
 struct View {
@@ -121,8 +178,8 @@ constexpr float kBright = 1.35f;  // a dark iron thing on a dark bar
 
 // A box says its size in its name, armour and health their kind; the rest is a weapon.
 bool is_gun(std::string_view thing) {
-  constexpr std::string_view kKinds[] = {"armour_", "health_", "power_", "carry_",
-                                         "guard_",  "heal_",   "load_"};
+  constexpr std::string_view kKinds[] = {"armour_", "health_", "power_", "carry_", "guard_",
+                                         "heal_",   "load_",   "trait_", "call_"};
   return !thing.ends_with("_small") && !thing.ends_with("_large") &&
          std::ranges::none_of(kKinds, [&](std::string_view k) { return thing.starts_with(k); });
 }
@@ -169,17 +226,21 @@ overview::Mesh own_icon_mesh(std::string_view thing, bool fine) {
   std::string error;
   const morph::Model* model = nullptr;
   const MarkedPicture* sheet = nullptr;
-  if (const OwnWeapons* arms = own_weapons(&error))
-    if (const auto it = arms->things.find(thing); it != arms->things.end()) {
-      model = &it->second.model;
-      sheet = &arms->sheets[it->second.sheet].picture;
-    }
-  if (model == nullptr)
-    if (const OwnItems* items = own_items(kOwnThings, &error))
-      if (const OwnItem* item = items->find(thing)) {
-        model = &item->body;
-        sheet = &items->pictures[item->picture];
+  // The mission packs' things are read only when one is asked for.
+  for (const bool packs : {false, true}) {
+    if (model != nullptr) break;
+    if (const OwnWeapons* arms = own_weapons(&error, packs))
+      if (const auto it = arms->things.find(thing); it != arms->things.end()) {
+        model = &it->second.model;
+        sheet = &arms->sheets[it->second.sheet].picture;
       }
+    if (model == nullptr)
+      if (const OwnItems* items = own_items(kOwnThings, &error, packs))
+        if (const OwnItem* item = items->find(thing)) {
+          model = &item->body;
+          sheet = &items->pictures[item->picture];
+        }
+  }
   if (model == nullptr) return {};
   // A halved copy of its picture: an icon reads far fewer texels than the whole has.
   const assets::Image& skin = sheet->smaller[fine ? 0 : 1].image;

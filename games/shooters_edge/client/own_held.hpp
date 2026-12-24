@@ -4,12 +4,13 @@
 // classic/own_weapons.hpp's, by the same choice (`Picture::own_things`), so a world never mixes
 // the two.
 //
-// - WHEN: Quake's rules playing with our things (profiles/own_remix.hpp). A mission pack's guns are
-// its own, so a folder that has them keeps the whole set; a
-//   folder without lists the eight again in their places (qw_adapter's held set), and ours is held.
-//   Quake II's rules: one of ours for each of its own eleven, a mission pack's guns the pack's.
-//   Quake III Arena's: one for each of its nine, Team Arena's guns drawn by its own drawer.
-//   Which one: classic/own_arsenal.hpp's kOwnInQ2 and kOwnInQ3.
+// - WHEN: a classic game's rules playing with our things (profiles/own_remix.hpp), a mission pack's
+//   too. Which one of ours stands in which weapon's place: classic/own_arsenal.hpp's kOwnInQ2,
+//   kOwnInQ3 and the packs' beside them; Quake's eight are the first eight looks.
+// - A MISSION PACK'S GUNS: Quake II's set has a place for each; one its files lack keeps the
+//   game's (never held). Quake's packs reuse ours of the eight where they can (`own_pack_place`):
+//   a model is then in the set once, whichever of the two guns is held. Quake III Arena's: one for
+//   each of its nine, and Team Arena's three after them when it is played.
 // - BOTH SETS ARE KEPT: a world is made with one of them (`held_for_world`) and drawn until the
 //   next one is ready, so the hand follows the world drawn (`holds_own`), not the choice.
 //
@@ -36,23 +37,30 @@ struct OwnHeld {
   HeldFire fire;
   bool tried = false;  // read once, found or not
   std::string of;      // the game it was read for, by its rules' id
-  // Its looks, where they are not our first eight in their order (view::Hand::looks).
+  // Its looks, a place each (view::Hand::looks); null where the place keeps the game's.
   std::vector<const view::WeaponLook*> looks;
   uint32_t ours = 0;  // some of `models` alone are ours, a bit each; the rest the game's (0: all)
 };
 
-// The one of ours in each of `game`'s weapons' places (its rules' id), in their order.
-std::vector<const view::WeaponLook*> own_looks(std::string_view game);
+// The one of ours in each of `game`'s weapons' places (its rules' id), in their order: a mission
+// pack's too where `held`, the game's own set, has them, null for a place that has none. `packs`:
+// Quake III Arena's, whose window has no set of the game's to ask, plays Team Arena.
+std::vector<const view::WeaponLook*> own_looks(std::string_view game,
+                                               std::span<const ge::viewmodel::HeldModel> held = {},
+                                               bool packs = false);
+
+// Where ours for the `pack`th of Quake's packs' guns (kOwnInQ1Packs) stands in our set of `held`.
+int own_pack_place(size_t pack, size_t held);
 
 // True when ours take the place of `game`'s `held` set; `own`: its rules play with our things.
 bool own_held_asked(bool own, const GameAdapter& game,
                     std::span<const ge::viewmodel::HeldModel> held);
 
 // The set a world made now holds: ours (read from the first of `dirs` that has it, once), or
-// `held`, the game's.
+// `held`, the game's. `packs`: a mission pack is played (content/files.hpp).
 std::span<const ge::viewmodel::HeldModel> held_for_world(
     OwnHeld& kept, bool own, const GameAdapter& game, std::span<const std::string> dirs,
-    std::span<const ge::viewmodel::HeldModel> held);
+    std::span<const ge::viewmodel::HeldModel> held, bool packs = false);
 
 // `world` was made with ours.
 bool holds_own(const OwnHeld& own, const WorldDraw& world);

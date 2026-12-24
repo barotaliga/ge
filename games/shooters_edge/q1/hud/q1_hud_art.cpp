@@ -116,8 +116,9 @@ bool classic_art(const PictureFind& find, std::string_view where, HudArt* out, s
   if (!ok) return false;
   find("turtle", &a.turtle);  // the corner's icons: drawn when the pack has them
   find("net", &a.net);
-  find("backtile", &a.backtile);     // the tiles beside the bar (cl_sbar_fill)
-  a.items_bar = q1_items_bar(find);  // its items word, its mission packs' pictures
+  find("backtile", &a.backtile);  // the tiles beside the bar (cl_sbar_fill)
+  // Its items word, its mission packs' pictures.
+  a.items_bar = q1_items_bar(find, &a.items_bar_dressed);
   // The sheet's gold figures are its cells 18 to 27. The crosshair is the sheet's '+' cell, as
   // Quake drew it; there is no health icon (the modern looks show the portrait).
   a.digits_at = 18;

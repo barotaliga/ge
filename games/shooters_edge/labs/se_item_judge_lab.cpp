@@ -315,6 +315,27 @@ constexpr ArmRow kArms[] = {
     {"models/powerups/ammo/railgunam.md3", "slugs_large"},
     {"models/ammo/rocket/rocket.md3", "shot_rocket"},
     {"models/ammo/grenade1.md3", "shot_bomb"},
+    // The mission packs' (link a pack's files into the base folder as its last).
+    {"progs/g_laserg.mdl", "ricochet_gun"},
+    {"progs/g_prox.mdl", "mine_launcher"},
+    {"progs/proxbomb.mdl", "shot_mine"},
+    {"maps/b_lnail0.bsp", "brands_small"},
+    {"maps/b_mrock0.bsp", "clusters_small"},
+    {"maps/b_plas0.bsp", "pulses_small"},
+    {"models/weapons/g_boom/tris.md2", "ricochet_gun"},
+    {"models/weapons/g_shotx/tris.md2", "pulse_cannon"},
+    {"models/weapons/g_plaunch/tris.md2", "mine_launcher"},
+    {"models/weapons/g_dist/tris.md2", "pulse_cannon"},
+    {"models/objects/ammo/tris.md2", "pulses_small"},
+    {"models/ammo/am_disr/tris.md2", "pulses_small"},
+    {"models/ammo/am_prox/tris.md2", "mines_small"},
+    {"models/ammo/am_tesl/tris.md2", "charges_small"},
+    {"models/weapons/g_prox/tris.md2", "shot_mine"},
+    {"models/weapons/z_trap/tris.md2", "shot_charge"},
+    {"models/weapons/g_tesla/tris.md2", "shot_charge"},
+    {"models/weapons/proxmine/proxmine.md3", "mine_launcher"},
+    {"models/weaphits/proxmine.md3", "shot_mine"},
+    {"models/powerups/ammo/proxmineam.md3", "mines_large"},
 };
 
 // One of ours as it was built, in the model view's space, wearing its picture.
@@ -376,11 +397,11 @@ void show_pictures(gl::Lab& lab, const std::vector<const as::Image*>& pictures) 
 void run(gl::Lab& lab) {
   std::string error;
   const bool arms = lab.arg("items") == "weapons";
-  const cl::OwnWeapons* weapons = arms ? cl::own_weapons(&error) : nullptr;
-  const cl::OwnItems* own = arms ? nullptr : cl::own_items(lab.arg("items"), &error);
+  const cl::OwnWeapons* weapons = arms ? cl::own_weapons(&error, true) : nullptr;
+  const cl::OwnItems* own = arms ? nullptr : cl::own_items(lab.arg("items"), &error, true);
   if (own == nullptr && weapons == nullptr) {
     lab.fail("se-item-judge: " + (error.empty() ? "no set of items of that name" : error),
-             "Pass --items=vitals, powers, gear or weapons. Skill: original-assets.");
+             "Pass --items=vitals, powers, gear, spoils or weapons. Skill: original-assets.");
     return;
   }
   const float light = float(lab.arg_num("light"));
@@ -452,7 +473,7 @@ const gl::LabSpec kSpec{
     "se-item-judge",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "games/shooters_edge/content/models/{vitals,powers} (items of our own) beside the games' own",
+    "games/shooters_edge/content/models/{vitals,powers,gear,spoils} (items of our own) beside the games' own",
     "original-assets",
     "Is anything in our armour, health, powers or weapons taken from a game's own? (For the judge "
     "alone.)",

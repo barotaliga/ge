@@ -81,6 +81,8 @@ struct RemixSettings {
   bool enabled = false;    // cr_enabled
   std::string items;       // cr_items: "" the played game's; a game's id (q1, q2) that game's; se
                            // Shooter's Edge's own
+  bool items_drawn = false;  // a server says (`cr_items_look`): `items` are what is seen and heard
+                             // alone, its rules a mission pack's own
   std::string player;      // cr_player: the same for the players' figure
   std::string physics;     // cr_physics: the same for the players' bodies' physics
   std::string collision;   // cr_player_collision: the same for the players' boxes
@@ -207,7 +209,9 @@ struct RemixFiles {
   SearchPath files;          // the other games', the played game's over them (empty while off)
   size_t other_sources = 0;  // how many of `files`' first sources are the other games'
   profiles::RemixBalance balance;  // the settings' (the window copies them before a load)
-  std::string pack;  // the played game's mission pack folder, lower case ("" the base game)
+  // The played game's mission pack folder, lower case ("" the base game, or `cr_expansions 0`
+  // while another game is mixed in).
+  std::string pack;
   // The other game's weapons and armour the played game's rules wear (`cr_items`,
   // profiles/remix_arsenal.hpp), or null: its models and sounds are read from `files`.
   const profiles::RemixArsenal* worn = nullptr;
@@ -216,8 +220,8 @@ struct RemixFiles {
   // The other game's weapons the played game's own rules fire with nothing renamed (`sv_wear`),
   // or null.
   const profiles::RemixArms* arms = nullptr;
-  // Our own weapons, ammunition, armour and health on the played game's rules (`cr_items se`), or
-  // null: under the game's own names, so nothing is read from `files`, and whether or not another
+  // Our own weapons, ammunition, armour and health on the played game's rules (`cr_items se`; in
+  // the picture alone over a mission pack's own program, `OwnRemix::drawn`), or null: under the game's own names, so nothing is read from `files`, and whether or not another
   // game is there (`state.on`).
   const profiles::OwnRemix* ours = nullptr;
   // The figure every player is drawn as (`cr_player`), or null: each their own.
