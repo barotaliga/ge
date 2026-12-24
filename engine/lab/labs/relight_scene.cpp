@@ -228,6 +228,53 @@ World built_in_world() {
   return w;
 }
 
+World yard_world() {
+  World w;
+  const double grey[3] = {0.72, 0.7, 0.66}, grass[3] = {0.36, 0.5, 0.24},
+               white[3] = {0.95, 0.95, 0.95};
+  w.textures = {stone(1, grey, true), stone(2, grass, false), stone(3, white, false),
+                stone(4, white, false)};
+  w.textures[3].stuff = Stuff::sky;
+  w.scene.materials = {{{0.4f, 0.38f, 0.34f}, {0, 0, 0}, false},
+                       {{0.09f, 0.17f, 0.045f}, {0, 0, 0}, false},
+                       {{0.75f, 0.75f, 0.75f}, {0, 0, 0}, false},
+                       {{0, 0, 0}, {0, 0, 0}, true}};
+  constexpr int kLid = 3;  // `box`'s number for the face overhead
+  const double lo[3] = {-7, 0, -6}, hi[3] = {7, 5, 6};
+  box(w, lo, hi, 0, true, 1, kLid);
+  const double lid[4][3] = {{-6, 5, 7}, {6, 5, 7}, {6, 5, -7}, {-6, 5, -7}};
+  double over[4][3];
+  for (int i = 0; i < 4; i++) {
+    over[i][0] = lid[i][2];
+    over[i][1] = lid[i][1];
+    over[i][2] = lid[i][0];
+  }
+  quad(w, over, 3, 4);
+  const double roof_lo[3] = {-7, 3, -6}, roof_hi[3] = {-2, 5, 6};
+  box(w, roof_lo, roof_hi, 0, false, 0, kLid);
+  const double wall_lo[3] = {-2.4, 0, -6}, wall_hi[3] = {-2, 3, 0.5};
+  box(w, wall_lo, wall_hi, 0, false, 0);
+  const double post_lo[3] = {1.4, 0, -1.8}, post_hi[3] = {2, 3.6, -1.2};
+  box(w, post_lo, post_hi, 2, false, 2);
+  const double crate_lo[3] = {3.2, 0, 0.6}, crate_hi[3] = {4.1, 0.9, 1.5};
+  box(w, crate_lo, crate_hi, 2, false, 2);
+  bake::Light l;
+  l.pos[0] = -5.6;
+  l.pos[1] = 2.3;
+  l.pos[2] = -3.5;
+  l.colour[0] = 2.4;
+  l.colour[1] = 1.5;
+  l.colour[2] = 0.8;
+  l.radius = 0.12;
+  l.core = 0.6;
+  l.reach = 8;
+  w.scene.lights.push_back(l);
+  w.styles.push_back(0);
+  w.flames.push_back(0);
+  w.scene.tri_chart.assign(w.scene.triangles(), bake::kNoChart);
+  return w;
+}
+
 relight::MoodSample mood_of(const World& w) {
   if (w.light.empty()) return {};
   return [&w](uint32_t tri, const double p[3], float rgb[3]) {

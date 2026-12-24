@@ -79,13 +79,13 @@
 #budget fs_modern 62000
 #budget fs_modern_sky 47000
 #budget fs_modern_plain 40000
-#budget fs_over_modern 25400
+#budget fs_over_modern 25900
 #budget vs_gl 6800
 #budget fs_gl 23300
 #budget fs_over_gl 24300
 #budget vs_soft 5900
-#budget fs_soft 25200
-#budget fs_over_soft 27000
+#budget fs_soft 25800
+#budget fs_over_soft 27600
 #budget fs_ids 600
 #budget fs_ids_over 1400
 #budget fs_figure_at 8000
@@ -97,7 +97,7 @@
 #budget fs_figures_half_dry 18900
 #budget fs_rays 14000
 #budget vs_living 6800
-#budget fs_living 51000
+#budget fs_living 51600
 
 struct Bsp {
   // mode (0 classic, 1 v2), lighting (0 lightmaps, 1 lights, 2 rebaked), lights, ambient
@@ -2638,13 +2638,15 @@ fn storable(in: Frag, shaded: FsOut) -> FsOut {
 }
 
 // THE FOG every look draws: the map's flat fog (render/view.hpp's `FlatFog`) over every face but
-// the sky's mask, a sky face taking its share over the sky. With none the colour comes back as it
-// came, so a map with no fog draws the bits it drew.
+// the sky's mask, a sky face taking its share over the sky: the light in it along this pixel's ray
+// where it is a living one (render/living_fog.hpp), else its one colour. With none the colour comes
+// back as it came, so a map with no fog draws the bits it drew.
 fn flat_fogged(in: Frag, shaded: FsOut) -> FsOut {
   var out = storable(in, shaded);
   if (out.mask.x < 0.5) {
     let d = length(in.world - frame.eye.xyz);
-    out.colour = vec4f(flat_fog(out.colour.rgb, select(d, 1e30, in.kind == kSky)), out.colour.a);
+    let far = select(d, 1e30, in.kind == kSky);
+    out.colour = vec4f(flat_fog_at(out.colour.rgb, in.clip.xy * frame.size.zw, far), out.colour.a);
   }
   return out;
 }

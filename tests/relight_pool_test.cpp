@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -156,6 +157,19 @@ TEST(the_day_is_left_out_when_asked) {
   CHECK(s.lit(with)[far * 3] > 2.5f);
   CHECK(s.lit(without)[far * 3] < 1.5f);  // what the walls send back of the day, no more
   CHECK(without.points[far].lamp[0] == rl::kNoLamp);
+}
+
+TEST(a_sky_in_pieces_lights_the_pool_in_its_own_colours) {
+  b::Scene scene = room(true);
+  scene.lights.clear();
+  scene.dome.emplace();
+  scene.dome->light[b::kDomeUnder - 1] = {0, 0, 2};  // blue overhead, dark all round
+  const Stage s(std::move(scene));
+  const rl::PoolLight pool = rl::build_pool(s.field, s.scene, s.tree, whole_floor());
+  const std::vector<float> lit = s.lit(pool);
+  const size_t mid = nearest(pool, -1, 0) * 3;
+  CHECK_MSG(lit[mid + 2] > 0.2f && lit[mid] < 0.01f,
+            std::to_string(lit[mid]) + ", " + std::to_string(lit[mid + 2]));
 }
 
 TEST(the_grid_is_the_same_for_any_worker_count) {

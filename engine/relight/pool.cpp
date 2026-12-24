@@ -171,7 +171,9 @@ void find_room(const Asked& a, const double p[3], double room[3]) {
     const bake::Material& m = a.scene.materials[a.scene.tri_material[hit.tri]];
     float shown[3] = {0, 0, 0};
     if (m.sky && !a.spec.day) continue;
-    if (m.sky) {
+    if (m.sky && a.field.dome) {
+      std::copy_n(a.field.dome->light[static_cast<size_t>(bake::dome_piece(way))].data(), 3, shown);
+    } else if (m.sky) {
       for (size_t k = 0; k < 3; k++)
         shown[k] = a.field.learnt.lamps.empty() ? a.scene.sky[k]
                                                 : static_cast<float>(a.field.learnt.sky[k]);

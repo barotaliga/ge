@@ -53,10 +53,15 @@ struct Frame {
   flat_fog: vec4f,
   flat_more: vec4f,
   // And its fog in areas (render/fog.hpp's froxel volume, `fog_volume`): x the last slice's far
-  // edge in metres (0: none), y the slices, z metres a map unit; `screen` 1 over the frame's
-  // width and height, the volume's column read at the pixel's place on it.
+  // edge in metres (0: none), y the slices, z metres a map unit, w their share of the volume's
+  // depth; `screen` 1 over the frame's width and height, the volume's column read at the pixel's
+  // place on it.
   area: vec4f,
   screen: vec4f,
+  // And its flat fog where it is a living one (render/living_fog.hpp), whose slices lie behind the
+  // areas' in that volume: x theirs, y 1 over all the volume's, z the living ones' squared over
+  // how far they reach in map units (0: the one colour), w the lift its sky's slice is divided by.
+  living: vec4f,
   // The classic picture's distance fog (distance_fog.hpp): the air's, then the sky's own (over a
   // frame that keeps light the second's colour alone is read).
   distance: array<DistanceFog, 2>,
@@ -573,7 +578,7 @@ fn area_fogged(in: VertexOut, c: vec4f) -> vec4f {
   let s = sqrt(clamp(min(in.far, 1e8) * frame.area.z / frame.area.x, 0.0, 1.0));
   let w = max(s - 0.5 / n, 0.5 / n);
   let uv = in.clip.xy * frame.screen.xy;
-  let v = textureSampleLevel(fog_volume, fog_sampler, vec3f(uv, w), 0.0);
+  let v = textureSampleLevel(fog_volume, fog_sampler, vec3f(uv, w * frame.area.w), 0.0);
   let k = clamp(s * n, 0.0, 1.0);
   let scatter = v.rgb * k;
   let kept = mix(1.0, v.a, k);
@@ -587,10 +592,24 @@ fn area_fogged(in: VertexOut, c: vec4f) -> vec4f {
   return vec4f(mix(vec3f(1.0), c.rgb, kept), c.a);
 }
 
-// The share the frame's flat fog hides of what lies as far off as the draw, or of the sky.
-fn flat_share(in: VertexOut) -> f32 {
-  let t = max(frame.flat_fog.w * min(in.far, 1e8) - frame.flat_more.z, 0.0);
-  return select(frame.flat_more.y * (1.0 - exp(-t * t)), frame.flat_more.x, in.far >= 1e29);
+// The frame's flat fog out to the draw, or over the sky: its light (rgb), and its share of what is
+// seen (a), the surfaces' own (render/frame.wgsl's `flat_fog_seen`).
+fn flat_seen(in: VertexOut) -> vec4f {
+  let far = in.far >= 1e29;
+  let white = textureLoad(frame_white, vec2i(0, 0), 0).r;
+  var v = vec4f(frame.flat_fog.rgb * white, select(1.0, frame.flat_more.x, far));
+  if (frame.living.z > 0.0) {
+    let n = 1.0 / frame.living.y;  // the volume's slices
+    let s = max(sqrt(in.far * frame.living.z), 1.0) + frame.living.x - 0.5;
+    let at = vec3f(in.clip.xy * frame.screen.xy, min(s, select(n - 1.5, n, far)) * frame.living.y);
+    v = textureSampleLevel(fog_volume, fog_sampler, at, 0.0);
+    v = vec4f(v.rgb * select(1.0, frame.living.w, far), v.a);
+  }
+  if (!far) {
+    let t = max(frame.flat_fog.w * min(in.far, 1e8) - frame.flat_more.z, 0.0);
+    v.a = frame.flat_more.y * (1.0 - exp(-t * t * v.a));
+  }
+  return v;
 }
 
 // The same over a display value, as the classic picture lays its fog: the sky's own over the sky.
@@ -598,18 +617,22 @@ fn fog_shown(in: VertexOut, shown: vec3f) -> vec3f {
   if (frame.flat_fog.w <= 0.0 || records[in.record].fog.flat == 0u) {
     return shown;
   }
+  let seen = flat_seen(in);
   var fog = as_display(frame.flat_fog.rgb / frame.over.z);
+  if (frame.living.z > 0.0) {
+    let white = textureLoad(frame_white, vec2i(0, 0), 0).r;
+    fog = as_display(seen.rgb / max(white * frame.over.z, 1e-9));
+  }
   if (in.far >= 1e29 && frame.distance[1].span.x > 0.5) {
     fog = min(frame.distance[1].colour.rgb * frame.over.y, vec3f(1.0));
   }
-  return mix(shown, fog, flat_share(in));
+  return mix(shown, fog, seen.a);
 }
 
 // The frame's flat fog over a draw's colour, as its blend takes it (`Fog::flat`): laid over, it
 // turns toward the fog's colour (premultiplied: that colour times its alpha); added or lifting
 // what is there, toward nothing; multiplying it, toward 1. What is under it took the fog when it
-// was drawn, so each comes out as the fogged surface would. The share is the surfaces' own
-// (render/frame.wgsl's `flat_fog_share`), the sky's its share over the sky.
+// was drawn, so each comes out as the fogged surface would.
 fn flat_fogged(in: VertexOut, c: vec4f) -> vec4f {
   let how = records[in.record].fog.flat;
   if (frame.flat_fog.w <= 0.0 || how == 0u) {
@@ -618,8 +641,9 @@ fn flat_fogged(in: VertexOut, c: vec4f) -> vec4f {
   if (records[in.record].over >= 14u) {
     return c;  // fogged already, in display values (`fog_shown`)
   }
-  let share = flat_share(in);
-  let fog = frame.flat_fog.rgb * textureLoad(frame_white, vec2i(0, 0), 0).r;
+  let seen = flat_seen(in);
+  let share = seen.a;
+  let fog = seen.rgb;
   if (how == 1u) {
     return vec4f(mix(c.rgb, fog, share), c.a);
   } else if (how == 2u) {

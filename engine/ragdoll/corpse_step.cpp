@@ -27,6 +27,7 @@ namespace ge::ragdoll {
 namespace {
 
 using detail::add;
+using detail::cross;
 using detail::dot;
 using detail::length;
 using detail::mad;
@@ -44,10 +45,17 @@ constexpr double kStillIn = 0.003;  // heights: deeper in the floor than this it
 constexpr double kSquats = 0.27;  // heights: a chest this far over what bears it is not lying
 constexpr double kSits = 0.15;    // nor one this far over it with his back
 constexpr double kUpright = 0.4;  // up by more than this (a sine)
-constexpr double kSquatS = 2.5;   // for so long it is tipped
-constexpr double kTips = 0.25;    // by this share of its weight
+constexpr double kSquatS = 4;     // for so long it is tipped
+constexpr double kBeastS = 1;     // and a beast on its folded legs for so long
+constexpr double kTips = 0.5;     // by this share of its weight at first
+constexpr double kTipsGrow = 8;   // and so much more of that each second
+
+constexpr double kArchS = 0.6;     // so long after landing nothing props his trunk up
+constexpr double kArchSlow = 1.5;  // heights/s: unless he slides along faster than this
 
 bool is_core(PartKind k) { return k == PartKind::belly || k == PartKind::chest; }
+
+bool is_trunk(PartKind k) { return is_core(k) || k == PartKind::neck || k == PartKind::head; }
 
 struct Around {
   const World* world;
@@ -192,6 +200,14 @@ void settle(Corpse& c, const CorpseSettings& set, double dt) {
     falls[static_cast<size_t>(c.island[i])] |=
         !held[i] && dot(c.part[i].v, set.gravity) > kFalls * c.height * length(set.gravity);
   }
+  // For a moment after he lands nothing props his trunk up, unless he slides along. After that he
+  // lies on his limbs, and lies there as on his back: else a beast on its legs would slip on.
+  const bool landed = c.nerves.landed >= 0, late = landed && c.time - c.nerves.landed > kArchS;
+  const auto root = static_cast<size_t>(c.island[0]);
+  if (late && borne[root] && !c.squats) c.down[root] = true;
+  const Vec3 up = mul(set.gravity, -1 / std::max(length(set.gravity), 1e-9));
+  const Vec3 along = mad(c.part[0].v, up, -dot(c.part[0].v, up));
+  c.arched = landed && !late && !c.down[root] && length(along) < kArchSlow * c.height;
   c.lying = true;
   for (size_t r = 0; r < n; ++r) {
     if (c.island[r] != static_cast<int32_t>(r) || c.asleep[r]) continue;
@@ -232,40 +248,80 @@ void settle(Corpse& c, const CorpseSettings& set, double dt) {
   }
 }
 
-// A dead man does not squat. One whose folded legs happen to carry him in balance is tipped to the
-// side he leans to, as the least thing would do; the pull it takes, over his trunk. On what holds
-// him up in earnest (a wall, a stair) he is left alone after a while. It is the one push a dead
-// body gets that is not a blow, a fall or a floor (`squats` tells); his feet slide out meanwhile.
+// The way across what bears a body along which it is the narrowest, a unit vector square to `up`:
+// {0, 0, 0} when it stands on a point.
+Vec3 narrow_way(const Corpse& c, const Vec3& mid, const Vec3& up) {
+  const Vec3 one =
+      normalized(std::abs(up.x) < 0.8 ? mad({1, 0, 0}, up, -up.x) : mad({0, 0, 1}, up, -up.z));
+  const Vec3 two = cross(up, one);
+  double aa = 0, bb = 0, ab = 0;
+  for (size_t i = 0; i < static_cast<size_t>(c.parts); ++i) {
+    if (!c.touching[i] || c.island[i] != c.island[0]) continue;
+    for (int32_t b = 0; b < c.body->part[i].balls; ++b) {
+      const std::array<Touch, 2>& ts = c.touch[i * kPartBalls + static_cast<size_t>(b)];
+      if (!ts[0].on && !ts[1].on) continue;
+      const Vec3 at = sub(ts[ts[0].on ? 0 : 1].at, mid);
+      const double x = dot(at, one), y = dot(at, two);
+      aa += x * x, bb += y * y, ab += x * y;
+    }
+  }
+  // The lesser axis of the spread (aa ab; ab bb), by the row that does not vanish.
+  const double half = 0.5 * (aa - bb), far = std::sqrt(half * half + ab * ab);
+  const Vec3 way = half > 0 ? add(mul(one, -ab), mul(two, half + far))
+                            : add(mul(one, far - half), mul(two, -ab));
+  return length(way) > 1e-9 ? normalized(way) : Vec3{0, 0, 0};
+}
+
+// A dead man does not squat or kneel. One whose folded legs happen to carry him in balance is
+// tipped over them the narrow way, to the side his weight is on, as the least thing would do; the
+// pull is over his trunk and grows until he goes. A beast is tipped too while no part of its trunk
+// is down, for a moment: it may lie on its legs. On what holds him up in earnest (a wall, a stair)
+// he is left alone after a while. It is the one push a dead body gets that is not a blow, a fall or
+// a floor (`squats` tells); his joints and feet hold nothing meanwhile.
 Vec3 topples(Corpse& c, const Vec3& gravity, double dt) {
   c.squats = false;
-  if (!c.body->stands || c.squat_s > kSquatS) return {0, 0, 0};
+  const bool stands = c.body->stands;
+  if (c.squat_s > (stands ? kSquatS : kBeastS)) return {0, 0, 0};
   const auto n = static_cast<size_t>(c.parts);
   const Vec3 up = normalized(mul(gravity, -1));
-  double low = 1e30;
+  // Only what bears the piece his trunk is in counts, not a leg or a gun torn off, and his own seat
+  // before his limbs: one who lies over an edge or on stairs has his feet far below him.
+  double low = 1e30, seat = 1e30, under_n = 0;
   size_t chest = n;
   Vec3 under{0, 0, 0};
-  double under_n = 0;
+  bool leans = false;  // his chest or his head lies on something
   for (size_t i = 0; i < n; ++i) {
-    if (c.body->part[i].kind == PartKind::chest) chest = i;
-    if (!c.touching[i]) continue;
-    low = std::min(low, dot(c.part[i].at.p, up) - 0.5 * c.body->part[i].half.x);
+    const PartKind k = c.body->part[i].kind;
+    if (k == PartKind::chest) chest = i;
+    if (!c.touching[i] || c.island[i] != c.island[0]) continue;
+    const double foot = dot(c.part[i].at.p, up) - 0.5 * c.body->part[i].half.x;
+    if (is_core(k) || i == 0) seat = std::min(seat, foot);
+    leans = leans || (is_trunk(k) && k != PartKind::belly);
+    low = std::min(low, foot);
     under = add(under, c.part[i].at.p), under_n += 1;
   }
   if (chest >= n || under_n < 1 || c.island[chest] != c.island[0]) return {0, 0, 0};
+  const bool seated = seat < 1e30;  // some of his trunk is down
+  if (c.touching[chest] || (!stands && seated)) return {0, 0, 0};
   const FleshPart& f = c.part[chest];
-  const double high = (dot(f.at.p, up) - low) / c.height;
+  const double high = (dot(f.at.p, up) - (seated ? seat : low)) / c.height;
   const Vec3 back = sub(f.at.p, c.part[0].at.p);
-  const bool sits = high > kSits && dot(back, up) > kUpright * length(back);
+  const bool sits = stands && !leans && high > kSits && dot(back, up) > kUpright * length(back);
   if ((high < kSquats && !sits) || length(f.v) > 0.5 * c.height) return {0, 0, 0};
   c.squats = true;
   c.squat_s += dt;
-  // Across the way his chest is bent, to the side of his feet it is on.
-  Vec3 side = turn_vec(f.at.q, {1, 0, 0});
-  side = normalized(mad(side, up, -dot(side, up)));
-  // The side is kept, and the pull grows until he goes.
-  const Vec3 off = sub(f.at.p, mul(under, 1 / under_n));
-  if (c.squat_side == 0) c.squat_side = dot(off, side) < 0 ? -1 : 1;
-  return mul(side, c.squat_side * kTips * (1 + 4 * c.squat_s) * length(gravity));
+  if (length(c.squat_way) < 0.5) {  // the way is kept once he has begun to go
+    const Vec3 mid = mul(under, 1 / under_n);
+    Vec3 off{0, 0, 0};
+    for (size_t i = 0; i < n; ++i)
+      if (c.island[i] == c.island[0])
+        off = mad(off, sub(c.part[i].at.p, mid), c.body->part[i].mass);
+    const Vec3 way = narrow_way(c, mid, up);
+    c.squat_way = length(way) < 0.5   ? normalized(mad(off, up, -dot(off, up)))
+                  : dot(off, way) < 0 ? mul(way, -1)
+                                      : way;
+  }
+  return mul(c.squat_way, kTips * (1 + kTipsGrow * c.squat_s) * length(gravity));
 }
 
 void step_it(Corpse& c, const World& world, const CorpseSettings& set, double dt) {

@@ -97,8 +97,7 @@ void read_snapshot(Demo& d, Play& p) {
   s.stats[kStatActiveWeapon] = me.weapon;
   // The view model's number, none in this game: 1 while one of ours fills the slot, for the
   // window's own hand to hold (q3_demo_weapon); this game's drawer holds any other.
-  s.stats[kStatWeapon] = p.wear != nullptr && me.weapon > gc::kQ3WeaponNone &&
-                         me.weapon < gc::kQ3WeaponCount && !p.wear->own[size_t(me.weapon)].empty();
+  s.stats[kStatWeapon] = server::q3_holds_ours(p.wear, me);
   s.stats[kStatAmmo] =
       me.weapon >= 0 && me.weapon < gc::kQ3MaxWeapons ? me.ammo[size_t(me.weapon)] : 0;
   if (me.client >= 0 && size_t(me.client) < kSlots)

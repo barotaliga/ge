@@ -242,7 +242,7 @@ void bind_switches(console::Cvars& cvars, Switches* values, console::Overlap ove
       {"r_teleports_view", "r_teleports"},
       {"r_textures_upscale", "r_relief r_parallax scr_upscale"},
       {"r_clouds", "r_fog"},
-      {"r_fog", "r_clouds"},
+      {"r_fog", "r_fog_density r_clouds"},
       {"r_trails", "r_missiles r_explosions"},
       {"r_warps", "r_teleports r_respawns"},
       {"s_acoustics", "volume"},

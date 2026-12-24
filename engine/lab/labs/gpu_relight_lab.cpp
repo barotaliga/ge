@@ -15,6 +15,7 @@
 // ge:keywords lab gpu relight living-light light-field shadow figure blast bounce lamps solve-time
 // ge:skill render labs
 // ge:test tests/render_relight_test.cpp
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -50,65 +51,6 @@ uint32_t mix(uint32_t h, const std::vector<T>& v) {
   const auto* p = reinterpret_cast<const unsigned char*>(v.data());
   for (size_t i = 0; i < v.size() * sizeof(T); i++) h = (h ^ p[i]) * 16777619u;
   return h;
-}
-
-struct Ball {
-  double at[3], size[3];
-};
-
-// A ball as rings of quads, its middle and half sizes in the model's frame.
-void add_ball(ge::render::MorphModel& m, const Ball& b) {
-  constexpr int kAround = 20, kUp = 12;
-  const auto first = static_cast<uint32_t>(m.uv.size() / 2);
-  for (int j = 0; j <= kUp; j++) {
-    for (int i = 0; i <= kAround; i++) {
-      const double a = i * 6.283185307179586 / kAround,
-                   e = (j / double{kUp} - 0.5) * 3.141592653589793;
-      const double way[3] = {libm::cos(e) * libm::sin(a), libm::sin(e),
-                             libm::cos(e) * libm::cos(a)};
-      double n[3], len = 0;
-      for (int k = 0; k < 3; k++) {
-        m.positions[0].push_back(static_cast<float>(b.at[k] + way[k] * b.size[k]));
-        n[k] = way[k] / b.size[k];
-        len += n[k] * n[k];
-      }
-      for (const double k : n) m.normals[0].push_back(static_cast<float>(k / std::sqrt(len)));
-      m.uv.push_back(static_cast<float>(i) / kAround);
-      m.uv.push_back(static_cast<float>(j) / kUp);
-    }
-  }
-  for (uint32_t j = 0; j < kUp; j++) {
-    for (uint32_t i = 0; i < kAround; i++) {
-      const uint32_t p = first + j * (kAround + 1) + i, q = p + kAround + 1;
-      for (const uint32_t k : {p, p + 1, q + 1, p, q + 1, q}) m.indices.push_back(k);
-    }
-  }
-}
-
-// Somebody 1.8 m tall made of balls, one arm held out before the chest: a figure that shades
-// itself.
-ge::render::MorphModel stand_in() {
-  ge::render::MorphModel m;
-  m.positions.resize(1);
-  m.normals.resize(1);
-  const Ball parts[] = {
-      {{0, 1.62, 0}, {0.13, 0.17, 0.14}},    {{0, 1.15, 0}, {0.24, 0.36, 0.17}},
-      {{-0.12, 0.42, 0}, {0.1, 0.44, 0.11}}, {{0.12, 0.42, 0}, {0.1, 0.44, 0.11}},
-      {{-0.33, 1.1, 0}, {0.08, 0.36, 0.09}}, {{0.2, 1.3, 0.34}, {0.07, 0.07, 0.36}}};
-  for (const Ball& b : parts) add_ball(m, b);
-  m.skin.width = m.skin.height = 4;
-  for (int i = 0; i < 16; i++) m.skin.rgba.insert(m.skin.rgba.end(), {172, 166, 156, 255});
-  m.skin.marks.assign(16, 0);
-  return m;
-}
-
-// The same body in brushed metal: a figure whose skin has a material.
-ge::render::MorphModel in_metal() {
-  ge::render::MorphModel m = stand_in();
-  auto& s = m.skin.surface;
-  s.width = s.height = 4;
-  for (int i = 0; i < 16; i++) s.rgba.insert(s.rgba.end(), {255, 90, 255, 255});
-  return m;
 }
 
 struct Wanted {
@@ -293,7 +235,7 @@ void run(gl::Lab& lab) {
     for (const char* liquid : {"slime-sludge", "", "lava-crusted"})
       stage.pools.push_back({{-6, -5, 2, 5}, 0.35, liquid, {}, 0});
   }
-  if (!st::create_stage(d, stage, world, field, w, h, {stand_in(), in_metal()})) {
+  if (!st::create_stage(d, stage, world, field, w, h, {st::stand_in(), st::in_metal()})) {
     lab.fail("the living light's pipelines failed",
              "next: read the error lines above; run make shaders-check; skill: render");
     return;

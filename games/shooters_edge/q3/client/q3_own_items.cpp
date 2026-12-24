@@ -14,6 +14,7 @@
 #include "assets/image.hpp"
 #include "brush/app/material_surface.hpp"
 #include "brush/material.hpp"
+#include "morph/coarser.hpp"
 #include "morph/smooth.hpp"
 #include "shooters_edge/classic/own_items.hpp"
 #include "shooters_edge/classic/own_weapons.hpp"
@@ -30,6 +31,9 @@ using ge::classic::OwnPicture;
 // A thing of ours lies this far under where the game places its items, on the floor; a weapon this
 // much higher, for it turns as it floats and has no flat foot.
 constexpr float kFloor = -15, kWeaponLow = -9;
+
+// How much of its triangles a thing of ours keeps in its middle and its far level of detail.
+constexpr float kFar[] = {0.45f, 0.25f};
 
 bool glows(const OwnPicture& p) {
   return std::ranges::find(p.marks, ge::classic::kOwnGlow) != p.marks.end();
@@ -90,6 +94,9 @@ void one_surface(const ThingsRead& r, mo::Model m, std::span<const float> normal
   };
   out.model.levels.clear();
   out.model.levels.push_back(std::move(m));
+  // Drawn small it is one of the coarser two, as the game's own things are.
+  for (const float share : kFar)
+    out.model.levels.push_back(mo::coarser(out.model.levels[0], share));
   out.look = ge::classic::app::q3_model_look(*r.scene, book, own, out.model, nullptr);
   if (!skin.normal.rgba.empty() && !skin.surface.rgba.empty())
     ge::brush::app::wear_surface(

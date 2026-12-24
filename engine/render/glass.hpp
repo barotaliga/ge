@@ -41,6 +41,7 @@
 #pragma once
 
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <vector>
 
@@ -67,6 +68,8 @@ struct GlassSettings {
   double waver = 0.0032;    // rad: how far from flat the panes are
   double behind = 0.5;      // the light behind a painted window, of the brightest white's; 0: none
   double fade_s = 0.35;     // a new room's fade in
+  double sky = 1;           // the sky in a kept room, times this: above 1 where a level's sky is a
+                            // picture no brighter than its walls, as no real one is
   bool figures = true;      // the figures mirrored in the pane most in view
 };
 
@@ -76,6 +79,9 @@ struct GlassLamp {
   double size = 0.05;     // m
   float light[3];         // candela over the sun's lux, as every lamp's (render/lights.hpp)
   bool in_white = false;  // `light` 1: at 1 m as bright as a white wall lit as painted
+  // The share of `light` its image shines with; ground glass and dust keep it whole. Below 1 where
+  // what gives the light is drawn dimmer than its light says, as a burst is.
+  float image = 1;
 };
 
 // The faces the game draws this frame: `count` faces of one room from `first` on.
@@ -128,7 +134,8 @@ struct Glass {
     int next = 0;   // the face looked at again next
     bool ready = false;
     double since = 0;  // when it was
-    double age = 0;    // when it was last wanted
+    // When it was last wanted; one never given out is older than any clock, below 0 too.
+    double age = -std::numeric_limits<double>::infinity();
   };
   std::vector<Kept> kept;
   GlassWork work;
