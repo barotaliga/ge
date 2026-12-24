@@ -151,6 +151,38 @@ glass::Picture read(const MapPicture* p, std::span<const uint8_t> palette, Windo
   return glass::read_picture(rgba, w, h, how);
 }
 
+// A teleporter's field drawn as an upright round mesh, open at its foot and top: its axis and its
+// radius at each end. False: the mesh is no such column.
+bool column_of(const Map& m, const Surface& s, const std::array<float, 3>& origin,
+               glass::Column& out) {
+  constexpr double kRoundWithin = 0.2;  // how far off its mean a corner may stand, of the radius
+  constexpr uint32_t kCornersLeast = 12;
+  if (s.kind != SurfaceKind::mesh || s.count < kCornersLeast) return false;
+  std::vector<Vec3> at;
+  double lo[3] = {1e30, 1e30, 1e30}, hi[3] = {-1e30, -1e30, -1e30};
+  for (uint32_t i = 0; i < s.count; ++i) {
+    at.push_back(engine_of(m.vertices[m.indices[s.first + i]].pos, origin));
+    const double p[3] = {at.back().x, at.back().y, at.back().z};
+    for (int k = 0; k < 3; ++k) lo[k] = std::min(lo[k], p[k]), hi[k] = std::max(hi[k], p[k]);
+  }
+  out.middle = {(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2};
+  out.half = (hi[1] - lo[1]) / 2;
+  double sum[2] = {0, 0};
+  int count[2] = {0, 0};
+  const auto end_of = [&](const Vec3& p) { return p.y > out.middle.y ? 1 : 0; };
+  const auto radius = [&](const Vec3& p) {
+    return core::hypot3(p.x - out.middle.x, 0, p.z - out.middle.z);
+  };
+  for (const Vec3& p : at) sum[end_of(p)] += radius(p), ++count[end_of(p)];
+  if (count[0] == 0 || count[1] == 0) return false;
+  const double mean[2] = {sum[0] / count[0], sum[1] / count[1]};
+  for (const Vec3& p : at)
+    if (const double r = mean[end_of(p)]; std::fabs(radius(p) - r) > kRoundWithin * r) return false;
+  out.foot = mean[0];
+  out.top = mean[1];
+  return out.foot > 0 && out.top > 0 && out.half > std::max(out.foot, out.top);
+}
+
 // `part`, one brush model's, joined onto `whole`.
 void join(glass::Plan& whole, const glass::Plan& part) {
   const auto corners = uint32_t(whole.corners.size()), edges = uint32_t(whole.edges.size()),
@@ -179,6 +211,14 @@ void look_round(const Map& m, WindowPlan& out, const glass::Sheet& s) {
     for (int k = 0; k < 3; ++k) {
       lo[k] = std::min(lo[k], at[k] - kLookRound);
       hi[k] = std::max(hi[k], at[k] + kLookRound);
+    }
+  }
+  if (s.round[0] > 0) {
+    const double r = std::max(s.round[0], s.round[1]);
+    const double mid[3] = {s.axis.x, s.axis.z, s.axis.y}, half[3] = {r, r, s.half[1]};
+    for (int k = 0; k < 3; ++k) {
+      lo[k] = float((mid[k] - half[k]) / kUnitM) - kLookRound;
+      hi[k] = float((mid[k] + half[k]) / kUnitM) + kLookRound;
     }
   }
   uint32_t leaves[kLeavesMost];
@@ -237,6 +277,7 @@ WindowPlan plan_windows(const Map& map, std::span<const MapPicture> pictures,
   for (uint32_t mi = 0; mi < map.models.size(); ++mi) {
     const Model& model = map.models[mi];
     std::vector<glass::Face> faces;
+    std::vector<glass::Column> columns;
     for (uint32_t i = 0; i < model.surface_count; ++i) {
       const uint32_t si = model.first_surface + i;
       if (si >= map.surfaces.size()) break;
@@ -244,7 +285,10 @@ WindowPlan plan_windows(const Map& map, std::span<const MapPicture> pictures,
       const Texture& x = map.textures[s.texture];
       if (portal_face(x) && s.count >= 3) {
         if (s.kind != SurfaceKind::planar && s.kind != SurfaceKind::liquid) {
-          ++out.portals_left;
+          if (glass::Column c; column_of(map, s, at[mi], c))
+            columns.push_back(c), ++out.portals;
+          else
+            ++out.portals_left;
           continue;
         }
         if (from_within(map, s, mi)) continue;
@@ -285,14 +329,15 @@ WindowPlan plan_windows(const Map& map, std::span<const MapPicture> pictures,
       ++out.faces;
       if (kind != Window::painted) out.taken[si] = 1;
     }
-    if (faces.empty()) continue;
-    const glass::Plan part = glass::plan_glass(faces, [&](const Vec3& p) {
+    if (faces.empty() && columns.empty()) continue;
+    glass::Plan part = glass::plan_glass(faces, [&](const Vec3& p) {
       const float in[3] = {float(p.x / kUnitM), float(p.z / kUnitM), float(p.y / kUnitM)};
       if (stone_at(map, in, 0)) return true;
       if (mi == 0 || map.family == Family::v46) return false;
       const float own[3] = {in[0] - at[mi][0], in[1] - at[mi][1], in[2] - at[mi][2]};
       return stone_at(map, own, mi);
     });
+    for (const glass::Column& c : columns) glass::add_column(part, c);
     const size_t from = out.plan.sheets.size();
     join(out.plan, part);
     out.sheet_model.resize(out.plan.sheets.size(), mi);
@@ -308,17 +353,23 @@ PortalNear near_portal(const glass::Plan& plan, const double at[3], double withi
   for (size_t i = 0; i < plan.sheets.size(); ++i) {
     const glass::Sheet& s = plan.sheets[i];
     if (s.kind != glass::Kind::portal) continue;
-    const Vec3 d{at[0] - s.middle.x, at[1] - s.middle.y, at[2] - s.middle.z};
-    const double x = std::clamp(along(d, s.across), -s.half[0], s.half[0]);
-    const double y = std::clamp(along(d, s.up), -s.half[1], s.half[1]);
-    const double p[3] = {s.middle.x + s.across.x * x + s.up.x * y,
-                         s.middle.y + s.across.y * x + s.up.y * y,
-                         s.middle.z + s.across.z * x + s.up.z * y};
-    const double off = core::hypot3(at[0] - p[0], at[1] - p[1], at[2] - p[2]);
+    Vec3 p, out = s.normal;
+    if (s.round[0] > 0) {  // the column's side, all round its axis
+      const double dx = at[0] - s.axis.x, dz = at[2] - s.axis.z, far = core::hypot3(dx, 0, dz);
+      if (far > 1e-6) out = {dx / far, 0, dz / far};
+      const double y = std::clamp(at[1] - s.axis.y, -s.half[1], s.half[1]);
+      const double r = s.round[0] + (s.round[1] - s.round[0]) * (y / s.half[1] + 1) / 2;
+      p = {s.axis.x + out.x * r, s.axis.y + y, s.axis.z + out.z * r};
+    } else {
+      const Vec3 d{at[0] - s.middle.x, at[1] - s.middle.y, at[2] - s.middle.z};
+      const double x = std::clamp(along(d, s.across), -s.half[0], s.half[0]);
+      const double y = std::clamp(along(d, s.up), -s.half[1], s.half[1]);
+      p = {s.middle.x + s.across.x * x + s.up.x * y, s.middle.y + s.across.y * x + s.up.y * y,
+           s.middle.z + s.across.z * x + s.up.z * y};
+    }
+    const double off = core::hypot3(at[0] - p.x, at[1] - p.y, at[2] - p.z);
     if (off > best.off) continue;
-    best.sheet = int(i);
-    best.off = off;
-    std::copy_n(p, 3, best.at);
+    best = {int(i), {p.x, p.y, p.z}, {out.x, out.y, out.z}, off, s.round[0] > 0};
   }
   return best;
 }

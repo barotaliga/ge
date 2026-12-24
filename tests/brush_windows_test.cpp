@@ -16,6 +16,7 @@
 #include "brush/app/bsp_views.hpp"
 #include "brush/windows.hpp"
 #include "check.hpp"
+#include "core/math.hpp"
 
 namespace {
 
@@ -151,6 +152,49 @@ TEST(a_teleporters_face_is_planned_as_water_once) {
   CHECK(near.sheet == 0);
   CHECK(std::abs(near.off - 40 * u) < 1e-6);
   CHECK(br::near_portal(plan.plan, off, 2).sheet == -1);
+}
+
+// One drawn as an upright round mesh, wider at its foot, stands as a column of water: reached for
+// all round it, its way out away from its axis.
+TEST(a_round_teleporter_is_planned_as_a_column) {
+  br::Map m;
+  br::Texture t;
+  t.portal = true;
+  m.textures.push_back(t);
+  constexpr int kSides = 10;
+  for (int i = 0; i < kSides; ++i)
+    for (int top = 0; top < 2; ++top) {
+      const double a = 2 * ge::core::kPi * i / kSides, r = top != 0 ? 22 : 26;
+      br::Vertex v;
+      v.pos[0] = float(100 + r * std::cos(a));
+      v.pos[1] = float(200 + r * std::sin(a));
+      v.pos[2] = float(top * 118);
+      m.vertices.push_back(v);
+    }
+  for (uint32_t i = 0; i < kSides; ++i) {
+    const uint32_t a = i * 2, b = (i + 1) % kSides * 2;
+    for (const uint32_t v : {a, b, b + 1, a, b + 1, a + 1}) m.indices.push_back(v);
+  }
+  br::Surface s;
+  s.count = uint32_t(m.indices.size());
+  s.kind = br::SurfaceKind::mesh;
+  m.surfaces = {s};
+  br::Model world;
+  world.surface_count = 1;
+  m.models = {world};
+  const br::WindowPlan plan = br::plan_windows(m, {}, {}, {});
+  CHECK(plan.portals == 1 && plan.portals_left == 0);
+  CHECK(plan.plan.sheets.size() == 1 && plan.first_cluster.size() == 2);
+  if (plan.plan.sheets.empty()) return;
+  const double u = br::kUnitM;
+  const ge::glass::Sheet& c = plan.plan.sheets[0];
+  CHECK(std::abs(c.round[0] - 26 * u) < 0.02 && std::abs(c.round[1] - 22 * u) < 0.02);
+  CHECK(std::abs(c.half[1] - 59 * u) < 1e-4);
+  const double left[3] = {60 * u, 59 * u, 200 * u}, in[3] = {105 * u, 59 * u, 200 * u};
+  const br::PortalNear by = br::near_portal(plan.plan, left, 2);
+  CHECK(by.sheet == 0 && by.round && by.out[0] < -0.99);
+  CHECK(std::abs(by.off - 16 * u) < 0.03);
+  CHECK(br::near_portal(plan.plan, in, 2).out[0] > 0.99);
 }
 
 TEST(a_pane_away_from_its_place_is_drawn_as_the_map_draws_it) {

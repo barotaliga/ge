@@ -253,8 +253,9 @@ void prepare_bsp_glass(gpu::Device& device, const BspDraw& d, BspGlass& g, const
   g.lamps.clear();
   for (const r::GlassLamp& l : lamps)
     for (size_t i = 0; i < std::min(sheets, g.glass.bounds.size()); ++i) {
+      // The glass's own sheets: a column's is turned to the eye there.
       if (g.hidden[i] != 0 ||
-          !lamp_on(map, g.windows.plan.sheets[i], g.glass.bounds[i], l.at, view.eye))
+          !lamp_on(map, g.glass.plan.sheets[i], g.glass.bounds[i], l.at, view.eye))
         continue;
       g.lamps.push_back(l);
       break;

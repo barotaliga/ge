@@ -143,11 +143,11 @@ void portal_warps(const FxScene& l, FxState& s, FxFrame& out) {
       const ge::brush::PortalNear n = ge::brush::near_portal(plan, at, kTakenM);
       if (n.sheet < 0) continue;
       const double off = std::max(n.off, 0.05);
-      const ge::core::Vec3& normal = plan.sheets[size_t(n.sheet)].normal;
-      const double in[3] = {normal.x, normal.y, normal.z};
       for (int k = 0; k < 3; ++k) {
         c.at[k] = at[k];
-        c.way[k] = n.off > 0.05 ? (n.at[k] - at[k]) / off * kInMs : -in[k] * kInMs;
+        // Taken inside a column already, or on the face: the way in is against the way out.
+        const bool toward = n.off > 0.05 && !n.round;
+        c.way[k] = toward ? (n.at[k] - at[k]) / off * kInMs : -n.out[k] * kInMs;
       }
       out.portals.crossings.push_back(c);
       continue;

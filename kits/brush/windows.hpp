@@ -13,12 +13,13 @@
 // - THE TELEPORTERS' FACES (`portal_face`: a teleporter's liquid, a field a map's reader marked) come
 //   along as standing water (glass::Face::portal), with or without a window in the map: the two
 //   share the kept rooms and the mirror. A map stores a liquid's face twice, seen from without and
-//   from within; the water has the outer one alone. One drawn as a curve or a mesh stays the map's
+//   from within; the water has the outer one alone. A field drawn as an upright round mesh is planned
+//   as a column of water (glass::add_column); any other curve or mesh stays the map's
 //   (`WindowPlan::portals_left`).
 //
 // ge:summary A classic map's windows and teleporters planned as panes of glass and standing water
 // ge:keywords brush window glass pane plan_windows window-row window_of painted-window breakable
-// ge:keywords teleporter portal standing-water portal_face near_portal
+// ge:keywords teleporter portal standing-water portal_face near_portal column
 // ge:keywords func_explosive sheet_model per-game table
 // ge:skill brush
 // ge:test tests/brush_windows_test.cpp
@@ -80,12 +81,14 @@ struct WindowPlan {
 
 // Whether the map's texture is a teleporter's face.
 inline bool portal_face(const Texture& t) { return t.portal || t.liquid == Liquid::teleport; }
-// The teleporter's sheet nearest `at` (world m), none farther than `within`: the point of it
-// nearest, and how far off that is; sheet -1: none.
+// The teleporter's sheet nearest `at` (world m), none farther than `within`: the point of its face
+// nearest, the way out of the water there, and how far off that is; sheet -1: none.
 struct PortalNear {
   int sheet = -1;
   double at[3] = {0, 0, 0};
+  double out[3] = {0, 0, 0};
   double off = 0;
+  bool round = false;  // a column's: `at` may be all round it, the place asked for within it
 };
 PortalNear near_portal(const glass::Plan& plan, const double at[3], double within);
 
