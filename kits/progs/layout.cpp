@@ -316,7 +316,8 @@ const char* type_name(uint16_t type) {
                                            "entity", "field",  "function", "pointer"};
   static_assert(kTypeVoid == 0 && kTypePointer == 7);
   const uint16_t plain = type & kTypeMask;
-  return plain < std::size(kNames) ? kNames[plain] : "bad";
+  if (plain < std::size(kNames)) return kNames[plain];
+  return plain <= kTypeOpaqueLast ? "opaque" : "bad";
 }
 
 constexpr Layout kMultiplayerLayout = {
