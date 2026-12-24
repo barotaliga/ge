@@ -44,8 +44,8 @@ struct TetherLook {
   float glow[3] = {0, 0, 0};  // a pulse's light
   float glow_keys = 0;
 };
-// "tether.tongue" (drinks), "tether.cable" (a machine's, light running out along it),
-// "tether.tentacle", "tether.hook" (a taut line).
+// "tether.tongue" (drinks), "tether.lick" (a thin one that drinks), "tether.cable" (a machine's,
+// light running out along it), "tether.tentacle", "tether.hook" (a taut line).
 std::span<const TetherLook> tether_looks();
 const TetherLook* tether_look(std::string_view id);  // null: none by that name
 
