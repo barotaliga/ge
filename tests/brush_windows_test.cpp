@@ -3,7 +3,8 @@
 // ones beside them, and which of the map's see-through faces are still drawn once glass stands in.
 //
 // ge:summary Tests a map's windows: names, panes a brush model, the faces its glass takes
-// ge:keywords test teleporter portal near_portal window glass pane window_of plan_windows runs_left sheet_model
+// ge:keywords test teleporter portal near_portal window glass pane window_of
+// ge:keywords plan_windows runs_left sheet_model
 // ge:skill brush testing
 #include <array>
 #include <cmath>

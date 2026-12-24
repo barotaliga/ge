@@ -18,7 +18,8 @@
 //
 // ge:summary The players who arrived or left this frame (spawn, respawn, teleport) and how shown
 // ge:keywords warps warp watch_warps warp_shown arrival departure spawn respawn teleport jump
-// ge:keywords warp-way built water-teleport arrival_of teleported materialize dematerialize spawn-effect teleport-effect arrival_time
+// ge:keywords warp-way built water-teleport arrival_of teleported materialize
+// ge:keywords dematerialize spawn-effect teleport-effect arrival_time
 // ge:skill render shooter
 // ge:test tests/shooters_edge_warps_test.cpp
 #pragma once

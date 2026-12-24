@@ -105,8 +105,8 @@ bool corpse_struck(const FxScene& l, FxState& s, const sh::Vec3f& eye_map, const
   return true;
 }
 
-void shot_into_liquid(const ge::brush::Map& map, const sh::Vec3f& eye_map, const sh::Vec3f& at,
-                      FxFrame& out) {
+void shot_into_liquid(const FxState& s, const ge::brush::Map& map, const sh::Vec3f& eye_map,
+                      const sh::Vec3f& at, FxFrame& out) {
   sh::Vec3f in_at;
   ge::brush::Cell cell = ge::brush::Cell::empty;
   if (!into_liquid(map, eye_map, at, in_at, cell)) return;

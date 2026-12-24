@@ -15,13 +15,10 @@
 //   blown in as ash from ahead of him, each flake on a way of its own landing on his skin as it
 //   appears there (FxState::models), whole after kArriveS. The local player's own arrival throws
 //   no ash and keeps the weapon whole (`held_shown` 1); only his view's edges are touched
-//   (`arrival_s`, r_arrival). One who comes out of a teleporter at a DRY far end is BUILT there
-//   instead, feet first, of dust and glowing flakes (render/assemble.hpp), a lamp in his middle
-//   while he glows, and the local player's weapon in his hands with him (`held_built_s`); one who
-//   goes into or comes out of a teleporter's WATER only splashes (world_fx_portals.cpp). That is
-//   the enhanced warp (`FxSwitches::warps`: r_warps in the modern look); off, the original: the
-//   figure there or gone at once and the teleport's fog at each end (in a campaign the program's
-//   own; with the dust on, the program's fog at a player's warp is left out).
+//   (`arrival_s`, r_arrival). Out of a teleporter at a DRY end he is BUILT, feet first, of glowing
+//   flakes (render/assemble.hpp), a lamp in his middle, his own weapon too (`held_built_s`); by its
+//   WATER he only splashes (world_fx_portals.cpp). Off (`FxSwitches::warps`: r_warps,
+//   modern look), he is there or gone at once in the teleport's fog (a campaign's program's own).
 // - THE SCREEN'S BLEND: the liquid round the eye (the player's `waterlevel` and `watertype`), and
 //   a hit's flash, fading: in a campaign off the blows the program reported (Listen::blows: the
 //   blood red, what the armour took a duller amber), in a match off the health lost.
@@ -59,8 +56,7 @@
 // ge:keywords r_trails r_hits r_decals marks scorch bullet-hole burns mark_burns r_arrival
 // ge:keywords pointparticles trailparticles named-effect warp spawn-effect teleport-effect
 // ge:keywords respawn ghost materialize dematerialize player_dust dust ash held_shown
-// ge:keywords built_warp building_light held_built_s dry-pad
-// ge:keywords fx-scene fx_scene demo-effects load_effects particles-fx scripted-effects
+// ge:keywords built_warp building_light dry-pad fx_scene demo-effects load_effects particles-fx
 // ge:skill render shooter
 #pragma once
 
@@ -883,8 +879,8 @@ double wall_floor_under(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f
 // A round of the viewer's from `eye_map` to its hit `at` (map units) that went into a liquid on
 // its way: the place at the surface into `out.liquid_hits` for the world's liquids to ring or
 // crater (client/world_fx_shot.cpp); no drops are thrown up.
-void shot_into_liquid(const ge::brush::Map& map, const sh::Vec3f& eye_map, const sh::Vec3f& at,
-                      FxFrame& out);
+void shot_into_liquid(const FxState& s, const ge::brush::Map& map, const sh::Vec3f& eye_map,
+                      const sh::Vec3f& at, FxFrame& out);
 // A ROUND STRIKING THE MAP (r_hits, r_decals; client/world_fx_strikes.cpp): the line from `from`
 // to `at` (map units) met with the face it crosses there, as a strike into `out.strikes`: what it
 // throws under r_hits, its hole and the nail left in it under r_decals. A line that meets no face
