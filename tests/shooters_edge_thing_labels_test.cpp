@@ -24,6 +24,7 @@
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/remix_live.hpp"
 #include "shooters_edge/client/remix_names.hpp"
+#include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/labs/lent_sample.hpp"
 #include "shooters_edge/profiles/own_remix.hpp"
 #include "shooters_edge/profiles/thing_labels.hpp"
