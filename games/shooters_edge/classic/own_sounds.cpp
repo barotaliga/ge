@@ -92,6 +92,9 @@ constexpr OwnSoundRow kFiles[] = {
     {"misc/ar2_pkup.wav", "armour_taken", "q3"},
     {"misc/ar1_pkup.wav", "armour_taken"},
     {"misc/ar2_pkup.wav", "armour_shard_taken"},
+    {"misc/ar3_pkup.wav", "guard_taken"},
+    {"misc/power1.wav", "guard_lit"},
+    {"misc/power2.wav", "guard_out"},
     // The powers. Quake's and Quake II's ward is by the name Quake III Arena gives its suit.
     {"items/damage.wav", "damage_taken"},
     {"items/quaddamage.wav", "damage_taken"},

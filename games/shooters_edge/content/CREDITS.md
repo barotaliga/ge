@@ -6,7 +6,7 @@ Every sound and model in this directory, the pack it came from, its author and i
 
 - Id: `ge/built`
 - Author: this repository's own builders (Blender Python run by `ge asset build`; each texture baked from procedural materials, no picture taken from anyone)
-- Source: the builder beside each model: `models/view/<name>/build.py` over `models/view/weapon_kit.py` and `models/forge.py`, and `models/items/build.py`, `models/arms/build.py` and `models/shots/build.py` over the same, from the specification `models/SPEC.md`, `models/vitals/build.py` and `models/powers/build.py` over the pick-ups' kit (`kit/item_bake.py`) from the specifications `models/vitals/SPEC.md` and `models/powers/SPEC.md`, `players/<name>/build.py` from the specification `players/SPEC.md`; the last two over `kit/`
+- Source: the builder beside each model: `models/view/<name>/build.py` over `models/view/weapon_kit.py` and `models/forge.py`, and `models/items/build.py`, `models/arms/build.py` and `models/shots/build.py` over the same, from the specification `models/SPEC.md`, `models/vitals/build.py`, `models/powers/build.py` and `models/gear/build.py` over the pick-ups' kit (`kit/item_bake.py`) from the specifications `models/vitals/SPEC.md`, `models/powers/SPEC.md` and `models/gear/SPEC.md`, `players/<name>/build.py` from the specification `players/SPEC.md`; the last two over `kit/`
 - Licence: the repository's own (`LICENSE` at its root)
 
 | Our file | Source file |
@@ -30,6 +30,7 @@ Every sound and model in this directory, the pack it came from, its author and i
 | `models/view/room_clearer/room_clearer.glb` | `models/view/room_clearer/build.py` |
 | `models/view/shotgun/shotgun.glb` | `models/view/shotgun/build.py` |
 | `models/powers/powers.glb` | `models/powers/build.py` |
+| `models/gear/gear.glb` | `models/gear/build.py` |
 | `models/shots/shots.glb` | `models/shots/build.py` |
 | `models/vitals/vitals.glb` | `models/vitals/build.py` |
 | `players/warden/warden.glb` | `players/warden/build.py` |

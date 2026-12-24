@@ -36,8 +36,8 @@ constexpr float kFloor = -15, kHover = -11;
 // Quake's powers are placed 24 over the floor; ours turn a hand over it.
 constexpr float kPower = -20;
 
-constexpr std::string_view kVitals = "vitals", kPowers = "powers";
-constexpr std::string_view kSets[] = {kVitals, kPowers};
+constexpr std::string_view kVitals = "vitals", kPowers = "powers", kGear = "gear";
+constexpr std::string_view kSets[] = {kVitals, kPowers, kGear};
 
 // How much of a surface's metalness counts, by eye.
 constexpr float kMetalShare = 0.4f;
@@ -54,6 +54,8 @@ constexpr OwnItemRow kOwnItemRows[] = {
     {"progs/invulner.mdl", "power_ward", 0, {0, 0, kPower}, kPowers, true},
     {"progs/invisibl.mdl", "power_veil", 0, {0, 0, kPower}, kPowers, true},
     {"progs/suit.mdl", "power_suit", 0, {0, 0, kPower}, kPowers, true},
+    // A dead player's pack is let go 24 over the floor.
+    {"progs/backpack.mdl", "load_frame", 0, {0, 0, kPower}, kGear, true},
 
     {"models/items/healing/stimpack/tris.md2", "stim", 0, {0, 0, kFloor}},
     {"models/items/healing/medium/tris.md2", "health_small", 0, {0, 0, kFloor}},
@@ -68,6 +70,12 @@ constexpr OwnItemRow kOwnItemRows[] = {
     {"models/items/enviro/tris.md2", "power_suit", 0, {0, 0, kHover}, kPowers},
     {"models/items/breather/tris.md2", "power_breath", 0, {0, 0, kHover}, kPowers},
     {"models/items/silencer/tris.md2", "power_hush", 0, {0, 0, kHover}, kPowers},
+    {"models/items/armor/screen/tris.md2", "guard_screen", 0, {0, 0, kHover}, kGear},
+    {"models/items/armor/shield/tris.md2", "guard_parasol", 0, {0, 0, kHover}, kGear},
+    {"models/items/adrenal/tris.md2", "heal_cuff", 0, {0, 0, kHover}, kGear},
+    {"models/items/c_head/tris.md2", "heal_hearth", 0, {0, 0, kHover}, kGear},
+    {"models/items/band/tris.md2", "load_yoke", 0, {0, 0, kHover}, kGear},
+    {"models/items/pack/tris.md2", "load_frame", 0, {0, 0, kHover}, kGear},
 
     // Quake III Arena's window draws ours by name (q3/client/q3_own_items.hpp); these pair each
     // with the game's own for the judge's sheets (labs/se_item_judge_lab.cpp).
