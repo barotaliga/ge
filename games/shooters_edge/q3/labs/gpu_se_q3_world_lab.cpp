@@ -1326,6 +1326,12 @@ void run(gl::Lab& lab) {
       // is asked to make the world again, and the frame stays in the look the world was read
       // for until it has. Another game's map (classic remix) is never read for the classic look.
       if (drawn == 1 && map->from_game.empty()) {
+        // Compared crisp: edges smoothed over time still settle from frame to frame, and that
+        // drift is not the look's.
+        const int smooth = std::exchange(picture.scale_smooth, 0);
+        cl::draw_world(d, *world, view, fx, nullptr, 1.0 / 60, overlay, out.view);
+        ge::gpu::Image still = ge::gpu::read_now(d, out);
+        const gl::Picture crisp{int(still.width), int(still.height), std::move(still.rgba)};
         picture.classic = std::string_view(kLooks[l == &kLooks[0] ? 1 : 0].word) == "classic";
         cl::ReloadWatch watch;
         const bool early = cl::world_reload_due(watch, world.get(), false, false, 0);
@@ -1337,9 +1343,10 @@ void run(gl::Lab& lab) {
         cl::draw_world(d, *world, view, fx, nullptr, 1.0 / 60, overlay, out.view);
         ge::gpu::Image again = ge::gpu::read_now(d, out);
         picture.classic = std::string_view(l->word) == "classic";
+        picture.scale_smooth = smooth;
         const gl::Picture crossed{int(again.width), int(again.height), std::move(again.rgba)};
         double kept = 0, loose = 0, off = 0;
-        lm::parted(ours, crossed, &kept, &loose, &off);
+        lm::parted(crisp, crossed, &kept, &loose, &off);
         lab.metric(pre + "look-crossed.asked", asked ? 1 : 0, "0 or 1", Det::measured);
         lab.metric(pre + "look-crossed.within-4", kept, "%", Det::measured);
         if (kept < 99) {  // what it fell to, beside the frame it should have stayed
@@ -1347,7 +1354,7 @@ void run(gl::Lab& lab) {
               gl::create_picture(ours.width * 2 + 30, ours.height + 30, {24, 26, 30});
           gl::draw_text(pair, 10, 8, "THE WORLD'S OWN LOOK", {236, 236, 236});
           gl::draw_text(pair, 20 + ours.width, 8, "THE LOOK CHANGED UNDER IT", {236, 236, 236});
-          ls::paste(pair, ours, 10, 22);
+          ls::paste(pair, crisp, 10, 22);
           ls::paste(pair, crossed, 20 + ours.width, 22);
           lab.shot({id + "-crossed",
                     v.id + ": THE LOOK CHANGED UNDER THE WORLD",
@@ -1378,11 +1385,13 @@ void run(gl::Lab& lab) {
           ge::gpu::Image i = ge::gpu::read_now(d, out);
           return gl::Picture{int(i.width), int(i.height), std::move(i.rgba)};
         };
+        const int smooth = std::exchange(picture.scale_smooth, 0);  // crisp, as above
         const gl::Picture before = after_two();
         const bool was = std::exchange(picture.ce.skies, !picture.ce.skies);
         const gl::Picture other = after_two();
         picture.ce.skies = was;
         const gl::Picture back = after_two();
+        picture.scale_smooth = smooth;
         double kept = 0, loose = 0, off = 0;
         lm::parted(before, other, &kept, &loose, &off);
         lab.metric(pre + "skies-turned.within-4", kept, "%", Det::measured);

@@ -139,25 +139,40 @@ void learn_falling(const std::vector<LearnTile>& tiles, std::span<const bake::Li
   }
 }
 
+void forget_unseen(const std::vector<LearnTile>& tiles, const Learnt& said, Learnt& at) {
+  std::vector<bool> seen(at.lamps.size(), false);
+  for (const LearnTile& t : tiles) {
+    if (t.area <= 0) continue;
+    for (const LearnTile::Lit& l : t.lamps)
+      if (l.light > 0) seen[l.lamp] = true;
+  }
+  for (size_t i = 0; i < at.lamps.size(); i++)
+    if (!seen[i]) at.lamps[i] = said.lamps[i];
+}
+
 void dim_near(const std::vector<LearnTile>& tiles, Learnt& at) {
-  constexpr double kOver = 1.25;
+  constexpr double kOver = 1.25, kBare = 8;
   struct Reach {
-    double most = 0, nearest = 1e9;
+    double most = 0;
+    double nearest = 1e9, bare = 1e9;  // the tiles the lightmap covers, and those it does not
   };
   std::vector<Reach> reach(at.lamps.size());
   for (const LearnTile& t : tiles) {
-    if (t.area <= 0) continue;
-    const double want = lum({t.want[0], t.want[1], t.want[2]});
+    const double want = t.area > 0 ? lum({t.want[0], t.want[1], t.want[2]}) : 0;
     for (const LearnTile::Lit& l : t.lamps) {
-      reach[l.lamp].most = std::max(reach[l.lamp].most, want);
-      reach[l.lamp].nearest = std::min(reach[l.lamp].nearest, double{l.dist});
+      Reach& r = reach[l.lamp];
+      r.most = std::max(r.most, want);
+      double& nearest = t.area > 0 ? r.nearest : r.bare;
+      nearest = std::min(nearest, double{l.dist});
     }
   }
   for (size_t i = 0; i < at.lamps.size(); i++) {
     LearntLamp& l = at.lamps[i];
-    if (reach[i].most <= 0) continue;
+    const Reach& r = reach[i];
+    if (r.most <= 0) continue;
+    const double full = lum(l.colour) / r.most;
     const double wide =
-        lum(l.colour) / (reach[i].most * kOver) - reach[i].nearest * reach[i].nearest;
+        std::max(full / kOver - r.nearest * r.nearest, full / kBare - r.bare * r.bare);
     if (wide > l.core * l.core) l.core = std::sqrt(wide);
   }
 }

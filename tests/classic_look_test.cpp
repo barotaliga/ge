@@ -145,21 +145,30 @@ TEST(the_classic_look_is_shown_as_worked_out_and_neither_has_the_toe) {
   CHECK(o.classic_light == 1 && o.classic_lift == 0);
 }
 
-// The sharpen after the upscale is on only while r_scale is under 1, at r_scale_sharpen's strength
-// held to 0..1; at r_scale 1 it is 0, which the post pass skips (the picture as it was).
-TEST(the_upscale_sharpen_is_on_only_under_r_scale_1) {
+// The sharpen is on only while the picture is smoothed (r_scale_smooth), at r_scale_sharpen's
+// strength held to 0..1; else it is 0, which the post pass skips. At full size the modern look
+// alone is smoothed, and only by a way that works there.
+TEST(the_sharpen_is_on_only_while_the_picture_is_smoothed) {
   namespace look = ge::classic::look;
   look::Picture p;
-  CHECK(look::upscale_sharpen(p) == 0);
+  CHECK(look::resolves(p) && look::upscale_sharpen(p) == 0.5);  // full size, smoothed over time
+  p.scale_smooth = 2;                                           // enlarging alone: nothing to do
+  CHECK(!look::resolves(p) && look::upscale_sharpen(p) == 0);
+  p.scale_smooth = 1;
+  p.classic = true;
+  CHECK(!look::resolves(p));                     // the classic look keeps its edges
+  CHECK(look::resolves(p, look::Look::modern));  // a modern world until it is made again
+  p.classic = false;
+  p.scale_smooth = 0;
+  CHECK(!look::resolves(p) && look::upscale_sharpen(p) == 0);
   p.render_scale = 0.5;
-  CHECK(look::upscale_sharpen(p) == 0);  // crisp squares (r_scale_smooth 0): never sharpened
-  p.scale_smooth = true;
+  CHECK(look::resolves(p) &&
+        look::upscale_sharpen(p) == 0);  // crisp squares (r_scale_smooth 0): never sharpened
+  p.scale_smooth = 1;
   CHECK(look::upscale_sharpen(p) == 0.5);
   p.scale_sharpen = 3;
   CHECK(look::upscale_sharpen(p) == 1);
   p.scale_sharpen = 0;
-  CHECK(look::upscale_sharpen(p) == 0);
-  p.render_scale = 0.75;  // drawn at the window's size: nothing upscaled
   CHECK(look::upscale_sharpen(p) == 0);
 }
 
