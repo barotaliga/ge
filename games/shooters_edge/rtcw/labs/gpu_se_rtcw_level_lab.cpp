@@ -65,6 +65,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
+#include "shooters_edge/rtcw/net/rtcw_serve_level.hpp"
 #include "shooters_edge/rtcw/server/rtcw_bot_map.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
@@ -127,6 +128,8 @@ struct Staged {
   int carrying = 0, charged = 0;
   std::string wear;  // whose weapons the players' fire as
   int fallen = 0;
+  const shooters_edge::net::RtcwServeLevel* other = nullptr;  // another game's map, as it is played
+  const std::vector<uint8_t>* file = nullptr;                 // and as its own game ships it
 };
 
 struct Level {
@@ -250,8 +253,13 @@ void launch(Level& level, int32_t weapon, Aim aim) {
 }
 
 std::unique_ptr<g3::Aas> bot_map_of(const cl::SearchPath& files, const std::string& name,
-                                    const std::string& kept, std::string& error) {
+                                    const std::string& kept, const std::vector<uint8_t>* other,
+                                    std::string& error) {
   const auto read = [&](const std::string& path, std::string& out) {
+    if (other != nullptr && path.ends_with(".bsp")) {
+      out.assign(other->begin(), other->end());
+      return true;
+    }
     std::vector<uint8_t> store;
     const auto file = content::find_file(files, path, store);
     out.assign(file.begin(), file.end());
@@ -259,7 +267,8 @@ std::unique_ptr<g3::Aas> bot_map_of(const cl::SearchPath& files, const std::stri
   };
   std::vector<std::string> said;
   auto aas = std::make_unique<g3::Aas>();
-  if (sv::rtcw_bot_map_for(name, read, kept, *aas, said, error) == g3::BotMapFrom::none)
+  if (sv::rtcw_bot_map_for(name, read, kept, *aas, said, error, nullptr, other != nullptr) ==
+      g3::BotMapFrom::none)
     return nullptr;
   return aas;
 }
@@ -374,7 +383,9 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
   Level out;
   out.staged = std::move(staged);
   out.kept = out.lead_in = out.staged.lead_in;
-  out.tracer = std::make_unique<ge::brush::BrushTracer>(map.bsp.map);
+  const shooters_edge::net::RtcwServeLevel* other = out.staged.other;
+  const ge::brush::Map& ground = other != nullptr ? other->map : map.bsp.map;
+  out.tracer = std::make_unique<ge::brush::BrushTracer>(ground);
   out.tags =
       std::make_unique<cl::RtcwTagModels>([&files](const std::string& path, std::string& text) {
         std::vector<uint8_t> store;
@@ -387,6 +398,8 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
   if (multiplayer) {
     r.set.release = gc::RtcwRelease::kMulti;
     shooters_edge::labs::rtcw_lab_match(files, name, gc::kRtcwGameObjective, r.set);
+    if (other != nullptr)
+      shooters_edge::net::rtcw_match_files(files, *other, gc::kRtcwGameObjective, r.set);
     r.set.max_clients = std::max(per_side * 2, 1);
     r.set.wave_ms = {5000, 5000};
   } else {
@@ -394,14 +407,14 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
     r.set.max_clients = 8;
   }
   r.set.wear = out.staged.wear;
-  if (!sv::rtcw_rules_start(r, map.bsp.map.entity_text, sv::rtcw_brush_collide(*out.tracer),
-                            kStartMs, 1)) {
+  if (!sv::rtcw_rules_start(r, ground.entity_text, sv::rtcw_brush_collide(*out.tracer), kStartMs,
+                            1)) {
     out.fault = r.fault;
     return out;
   }
   wake_named(r, out.staged.used);
   if (multiplayer && per_side > 0) {
-    std::unique_ptr<g3::Aas> aas = bot_map_of(files, name, kept, out.fault);
+    std::unique_ptr<g3::Aas> aas = bot_map_of(files, name, kept, out.staged.file, out.fault);
     if (!aas) return out;
     out.fault.clear();
     out.bots = std::make_unique<sv::RtcwMatchBots>();
@@ -645,10 +658,11 @@ std::vector<Eye> eyes_of(const Level& level, int most, int first, float far, flo
   return out;
 }
 
-// The game `--remix` holds: the one whose weapons are worn, or whose figure.
+// The game `--remix` holds: the one whose map it is, whose weapons are worn, or whose figure.
 std::string other_game(gl::Lab& lab) {
-  const std::string wear = lab.arg("wear");
-  return wear.empty() ? lab.arg("figures") : wear;
+  for (const char* by : {"map-of", "wear", "figures"})
+    if (!lab.arg(by).empty()) return lab.arg(by);
+  return {};
 }
 
 // The figure of game `id` every player is drawn as.
@@ -663,7 +677,8 @@ void run(gl::Lab& lab) {
     return;
   }
   const std::string name = lab.arg("map");
-  const bool multiplayer = name.rfind("mp_", 0) == 0;
+  const bool theirs = !lab.arg("map-of").empty();
+  const bool multiplayer = theirs || name.rfind("mp_", 0) == 0;
   const auto w = uint32_t(lab.arg_num("width")), h = uint32_t(lab.arg_num("height"));
   cl::SearchPath files;
   std::string error;
@@ -698,10 +713,24 @@ void run(gl::Lab& lab) {
     lab.table(lacks);
   }
   const cl::SearchPath& drawn = remix.state.on ? remix.files : files;
-  const std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, name, error);
+  const std::unique_ptr<cl::LoadedMap> map = theirs
+                                                 ? cl::load_remixed_map(files, name, &remix, error)
+                                                 : cl::load_named_map(files, name, error);
   if (!map) {
     lab.fail("se-rtcw-level: " + error, "next: name a map the packs hold (--map=escape1)");
     return;
+  }
+  std::vector<uint8_t> file;
+  std::unique_ptr<shooters_edge::net::RtcwServeLevel> other;
+  if (theirs) {
+    std::vector<uint8_t> store;
+    const auto bytes = content::find_file(remix.files, "maps/" + name + ".bsp", store);
+    file.assign(bytes.begin(), bytes.end());
+    other = shooters_edge::net::rtcw_read_foreign_level(file, name, error);
+    if (!other) {
+      lab.fail("se-rtcw-level: " + error, "next: name a map with a place to start from");
+      return;
+    }
   }
   const Level level =
       play(files, *map, name, multiplayer, lab.arg_num("seconds"),
@@ -713,7 +742,7 @@ void run(gl::Lab& lab) {
             int(lab.arg_num("calling")), lab.arg_num("stands") != 0, int32_t(lab.arg_num("holds")),
             std::max(kLeadIn, size_t(lab.arg_num("lead-in") * 1000) / size_t(kStepMs)),
             lab.arg_num("signs") != 0, int(lab.arg_num("carrying")), int(lab.arg_num("charged")),
-            lab.arg("wear"), int(lab.arg_num("fallen"))});
+            lab.arg("wear"), int(lab.arg_num("fallen")), other.get(), theirs ? &file : nullptr});
   if (!level.fault.empty() || level.scenes.empty()) {
     lab.fail("se-rtcw-level: " + name + " did not play: " + level.fault,
              "next: run the rtcw-levels lab on the map alone");
@@ -863,6 +892,7 @@ const gl::LabSpec kSpec{
          "rounds"},
         {"wear", "", "whose weapons the players' fire as: q1, q2 or q3; empty: their own"},
         {"figures", "", "who every player is drawn as: q1, q2 or q3 (with --remix)"},
+        {"map-of", "", "the game --map is of: q1, q2 or q3 (with --remix); empty: this one"},
         {"remix", "", "the install of --wear's or --figures' game; empty: not in the picture"},
         {"at-body", "0",
          "N: that is done to another body, client N or after, from close by; the bodies looked at "

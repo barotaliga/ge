@@ -173,7 +173,9 @@ pixel behind it are found in the palette and the table names the colour shown (`
 two-thirds face reads it one way round, a third the other), so the water holds only the palette's
 colours. The faces are blended a layer at a time, farthest first (`over_layers`: a face goes in the
 layer after the last one that holds a face it overlaps on the screen), each layer's face numbers
-drawn first so its texels step in 16-pixel spans from the face's own row start. A face's picture
+drawn first so its texels step in 16-pixel spans from the face's own row start. A layer costs four
+passes, so a face the map's visibility hides from the eye joins none, and a layer's passes touch only
+the box of pixels its faces cover (`over_boxes`, `kits/brush/app/screen_box.hpp`). A face's picture
 slides only when the face's own flag says so (`Surface::flowing`): one texture may flow on one
 face and stand on another.
 

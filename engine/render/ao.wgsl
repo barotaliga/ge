@@ -38,11 +38,16 @@ fn depth_at(p: vec2i) -> f32 {
   return textureLoad(depth, clamp(p, vec2i(0), vec2i(frame.size.xy) - 1), 0);
 }
 
-// The nearer of the two differences beside a point, so an edge takes the side it belongs to.
-fn nearer(c: vec3f, a: vec3f, b: vec3f) -> vec3f {
+// The difference across a point from the nearer neighbour of a pair that something was drawn at
+// (`za`, `zb` their depths), so an edge takes the side it belongs to. Neither (a thing one pixel
+// wide before the sky): none, since a place no surface is at is not a number to work with.
+fn nearer(c: vec3f, a: vec3f, za: f32, b: vec3f, zb: f32) -> vec3f {
+  if (za <= 0.0 && zb <= 0.0) {
+    return vec3f(0.0);
+  }
   let da = c - a;
   let db = b - c;
-  return select(db, da, dot(da, da) < dot(db, db));
+  return select(db, da, zb <= 0.0 || (za > 0.0 && dot(da, da) < dot(db, db)));
 }
 
 // The surface a step of `stride` render pixels lands on at `x` (w 0: nothing drawn there). A step
@@ -91,11 +96,19 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let p = point_at(pc, z);
   let v = normalize(-p);
   // The normal off the depth beside the pixel, turned to face the eye.
-  let l = point_at(pc - vec2f(1.0, 0.0), depth_at(px - vec2i(1, 0)));
-  let r = point_at(pc + vec2f(1.0, 0.0), depth_at(px + vec2i(1, 0)));
-  let u = point_at(pc - vec2f(0.0, 1.0), depth_at(px - vec2i(0, 1)));
-  let d = point_at(pc + vec2f(0.0, 1.0), depth_at(px + vec2i(0, 1)));
-  var n = normalize(cross(nearer(p, l, r), nearer(p, u, d)));
+  // Beside it left, right, up and down.
+  let zs = vec4f(depth_at(px - vec2i(1, 0)), depth_at(px + vec2i(1, 0)), depth_at(px - vec2i(0, 1)),
+                 depth_at(px + vec2i(0, 1)));
+  let l = point_at(pc - vec2f(1.0, 0.0), zs.x);
+  let r = point_at(pc + vec2f(1.0, 0.0), zs.y);
+  let u = point_at(pc - vec2f(0.0, 1.0), zs.z);
+  let d = point_at(pc + vec2f(0.0, 1.0), zs.w);
+  let face = cross(nearer(p, l, zs.x, r, zs.y), nearer(p, u, zs.z, d, zs.w));
+  if (dot(face, face) <= 0.0) {
+    textureStore(dst, t, vec4f(0.0, z, 0.0, 1.0));  // no surface to shade
+    return;
+  }
+  var n = normalize(face);
   if (dot(n, v) < 0.0) {
     n = -n;
   }

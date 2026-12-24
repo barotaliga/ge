@@ -127,8 +127,19 @@ fn trace_inverse(d: vec3f) -> vec3f {
   return 1.0 / select(d, vec3f(e), abs(d) < vec3f(e));
 }
 
+// Whether a ray is no ray: a number of it infinite or not a number. Every box test then passes, and
+// the walk would visit the whole tree. Read off the bits, since a compiler may take it that no
+// number is ever such a one and drop the plain comparison.
+fn trace_lost(o: vec3f, d: vec3f) -> bool {
+  let top = vec3u(0x7f800000u);
+  return any((bitcast<vec3u>(o) & top) == top) || any((bitcast<vec3u>(d) & top) == top);
+}
+
 // Whether anything (the world or a body) lies along the ray within (t_min, t_max).
 fn trace_any(o: vec3f, d: vec3f, t_min: f32, t_max: f32) -> bool {
+  if (trace_lost(o, d)) {
+    return false;
+  }
   // Guarded by a test every ray passes: the software adapter (lavapipe) otherwise runs this loop
   // with no lanes active (all of them left the shader early) and its read of the bodies
   // follows a null buffer pointer.
@@ -174,6 +185,9 @@ fn trace_nearest(o: vec3f, d: vec3f, t_min: f32, t_max_in: f32) -> TraceHit {
   var hit = TraceHit(kTraceMiss, vec3f(0.0, 1.0, 0.0), false);
   var t_max = t_max_in;
   var best_tri = 0xffffffffu;
+  if (trace_lost(o, d)) {
+    return hit;
+  }
   // Guarded by a test every ray passes: the software adapter (lavapipe) otherwise runs this loop
   // with no lanes active (all of them left the shader early) and its read of the bodies
   // follows a null buffer pointer.

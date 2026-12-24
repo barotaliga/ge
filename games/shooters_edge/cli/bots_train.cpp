@@ -714,6 +714,8 @@ int cmd_train(gc::Ctx& ctx) {
     guess->least = static_cast<float>(std::atof(ctx.flag("keys-least", "0.5").c_str()));
   }
   const float least = guess ? guess->least : 0.0f;
+  const cl::RowKnock knock{
+      static_cast<float>(std::clamp(std::atof(ctx.flag("knock", "1").c_str()), 0.0, 1.0))};
 
   Maps maps{ctx, {}, false, {}, {}, {}, false, {}};
   std::map<std::string, MapCount> counts;
@@ -831,7 +833,7 @@ int cmd_train(gc::Ctx& ctx) {
           skip(f, std::string("its map ").append(map).append(": ").append(error));
           continue;
         }
-        cl::rows_of_track(*world, track, per_map[map], least);
+        cl::rows_of_track(*world, track, per_map[map], least, knock);
       }
       if (!kept) {
         filtered++;
@@ -913,7 +915,7 @@ int cmd_train(gc::Ctx& ctx) {
       }
       cl::RowSet set;
       for (const cl::RowTrack& track : tracks)
-        if (lower(track.map) == e.map) cl::rows_of_track(*world, track, set, least);
+        if (lower(track.map) == e.map) cl::rows_of_track(*world, track, set, least, knock);
       fs::create_directories(file.parent_path(), ec);
       std::vector<uint8_t> out = cl::rows_header();
       cl::append_rows(set, out);
@@ -1097,6 +1099,9 @@ std::vector<gc::CommandFlags> bots_train_flags() {
          "deathmatch)"},
         {"skip-games", "<a,b>",
          "leave out recordings of these game folders (ctf, fortress, arena, frogbots ...)"},
+        {"knock", "<share>",
+         "the share of the rows that give one more, the player knocked off his way with the way "
+         "back as the answer (default 1; 0: none)"},
         {"seed", "<n>", "draws the old share (default: the day's number)"},
         {"no-train", "", "the rows and the store's lines alone"},
         {"most", "<n>", "read at most this many new recordings this run (the rest wait)"},

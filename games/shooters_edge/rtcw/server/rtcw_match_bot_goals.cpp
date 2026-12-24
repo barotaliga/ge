@@ -30,7 +30,7 @@ namespace sb = ge::shooterbots;
 
 // What each deed is worth; kRtcwBotGoals says what the way there takes off it.
 constexpr float kDeliver = 1000, kDefuse = 700, kLeave = 690, kReturn = 600, kBlow = 450,
-                kRevive = 420, kSteal = 320, kCapture = 260, kGuard = 60, kMan = 50;
+                kRevive = 420, kSteal = 320, kCapture = 260, kGuard = 60, kMan = 50, kRoam = 60;
 constexpr float kGuardsByNature = 330;        // more, to one of the guards
 constexpr float kClear = 0.9f, kOpen = 0.7f;  // of the worth of what lies behind
 constexpr float kSoon = 8;  // seconds within which a blast makes its ground none to go to
@@ -69,17 +69,17 @@ struct Weigh {
 };
 
 // The time to `area` (hundredths of a second); nothing when there is no way.
-std::optional<int32_t> way_between(RtcwMatchBots& bots, int32_t start, sh::Vec3f from,
-                                   int32_t area) {
+std::optional<int32_t> way_between(const RtcwGameRules& r, RtcwMatchBots& bots, int32_t start,
+                                   sh::Vec3f from, int32_t area) {
   if (start == 0 || area == 0) return std::nullopt;
   if (start == area) return 1;
   int32_t time = 0, way = 0;
-  if (!ge::gen3::aas_route(bots.lib->routes, start, &from, area, rtcw_cast_ways(), time, way))
+  if (!ge::gen3::aas_route(bots.lib->routes, start, &from, area, rtcw_match_ways(r), time, way))
     return std::nullopt;
   return time;
 }
 std::optional<int32_t> way_to(Weigh& w, int32_t area) {
-  return way_between(w.bots, w.area, w.from, area);
+  return way_between(w.r, w.bots, w.area, w.from, area);
 }
 
 // The places of a thing of the map, found once: a field's or a ground's box is its brush model's,
@@ -344,6 +344,54 @@ void weigh_guard(Weigh& w) {
   if (!own.empty()) weigh_guns(w, own);
 }
 
+// On another game's map there is nothing to blow up or carry: it goes from one thing that lies
+// there to another, to what heals it first when it is hurt, and now and then to where the enemy
+// sets out.
+void weigh_roaming(Weigh& w) {
+  constexpr int32_t kHurt = 60, kOneIn = 4;  // to the enemy's starts
+  if (!w.r.set.foreign) return;
+  const std::string_view theirs =
+      w.team == kRtcwTeamAxis ? "team_CTF_bluespawn" : "team_CTF_redspawn";
+  const auto place = [&](int32_t entity) {
+    const RtcwSpEntity& e = w.r.game.sp[size_t(entity)];
+    if (e.class_name != theirs) return w.r.game.ents[size_t(entity)].r.origin;
+    return sh::Vec3f{e.origin[0], e.origin[1], e.origin[2]};
+  };
+  const auto offer = [&](int32_t entity) {
+    weigh_loose(w, RtcwBotDeed::kRoam, kRoam, entity, place(entity));
+  };
+  const bool hurt = w.r.game.clients[size_t(w.slot)].stats[ge::classic::kRtcwStatHealth] < kHurt;
+  std::vector<int32_t> lies, heals, starts;
+  for (const RtcwItemOut& i : w.r.items.all) {
+    if (!i.there) continue;
+    lies.push_back(i.entity);
+    if (ge::classic::rtcw_mp_items()[size_t(i.item)].kind == ge::classic::kRtcwItemHealth)
+      heals.push_back(i.entity);
+  }
+  for (size_t i = 0; i < w.r.game.sp.size(); ++i)
+    if (w.r.game.sp[i].class_name == theirs) starts.push_back(int32_t(i));
+  // What it is on its way to, until it comes there or somebody else takes it.
+  if (w.bot.goal.deed == RtcwBotDeed::kRoam) {
+    const int32_t on = w.bot.goal.entity;
+    const std::vector<int32_t>& still = hurt && !heals.empty() ? heals : lies;
+    if (std::ranges::find(still, on) != still.end() ||
+        (!hurt && std::ranges::find(starts, on) != starts.end()))
+      return offer(on);
+  }
+  const bool visits = lies.empty() || ge::core::int_in(w.bots.dice, 1, kOneIn) == 1;
+  const std::vector<int32_t>& from = hurt && !heals.empty()      ? heals
+                                     : visits && !starts.empty() ? starts
+                                                                 : lies;
+  constexpr int kTries = 6;  // many a thing is out of reach: on a ledge, behind a secret door
+  for (int i = 0; i < kTries && !from.empty(); ++i) {
+    const int32_t entity = from[size_t(ge::core::int_in(w.bots.dice, 0, int32_t(from.size()) - 1))];
+    const bool last = i + 1 == kTries;
+    if (last || (!w.bot.goals.goal_left(entity, w.now) &&
+                 way_to(w, rtcw_bot_ground(*w.bots.aas, place(entity)).area)))
+      return offer(entity);
+  }
+}
+
 void weigh_delivery(Weigh& w) {
   constexpr int32_t kAxis = 1, kAllies = 2;
   const ge::classic::RtcwPlayerState& ps = w.r.game.clients[size_t(w.slot)];
@@ -359,12 +407,17 @@ void weigh_delivery(Weigh& w) {
 
 }  // namespace
 
+int32_t rtcw_match_ways(const RtcwGameRules& r) {
+  if (!r.set.foreign) return rtcw_cast_ways();
+  return (rtcw_cast_ways() | g3::tfl::kJumpPad) & ~g3::tfl::kSlime;  // slime burns there
+}
+
 int32_t rtcw_bot_way(const RtcwGameRules& r, RtcwMatchBots& bots, sh::Vec3f from, int32_t entity) {
   if (!bots.lib) return -1;
   const int32_t start = rtcw_bot_ground(*bots.aas, from).area;
   int32_t least = -1;
   for (const g3::BotPlace& s : spots_of(r, bots, entity, 96)) {
-    const std::optional<int32_t> time = way_between(bots, start, from, s.area);
+    const std::optional<int32_t> time = way_between(r, bots, start, from, s.area);
     if (time && (least < 0 || *time < least)) least = *time;
   }
   return least;
@@ -373,7 +426,7 @@ int32_t rtcw_bot_way(const RtcwGameRules& r, RtcwMatchBots& bots, sh::Vec3f from
 std::string_view rtcw_bot_deed_name(RtcwBotDeed deed) {
   static constexpr std::string_view kNames[] = {"none",   "deliver", "return",  "defuse", "blow",
                                                 "revive", "steal",   "capture", "clear",  "open",
-                                                "man",    "leave",   "guard"};
+                                                "man",    "leave",   "guard",   "roam"};
   return kNames[size_t(deed)];
 }
 
@@ -393,6 +446,7 @@ RtcwBotGoal rtcw_bot_wish(const RtcwGameRules& r, RtcwMatchBots& bots, int32_t s
   weigh_fallen(w);
   weigh_flags(w);
   weigh_guard(w);
+  weigh_roaming(w);
   weigh_leaving(w);
   weigh_ways(w);
   const sb::GoalChoice choice = w.bot.goals.choose(w.now);

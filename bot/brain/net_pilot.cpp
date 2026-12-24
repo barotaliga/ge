@@ -116,15 +116,15 @@ bool net_pilot_step(NetPilot& p, const MoveWorld& world, Vec3f origin, Vec3f vel
     p.pitch_rate = 0;
   }
   // The stall: over each window, the bot got hardly anywhere from where it began (standing, or
-  // circling in one place) while the route still runs on.
+  // circling in one place) with the route's end still to reach, however near it is: people's
+  // recordings always run on past a goal, so a net a few steps short of its last one may stand.
   if (!p.stalling) {
     p.stall_from = p.clock;
     p.stall_at = origin;
     p.stalling = true;
   }
   if (p.clock - p.stall_from >= kNetStallS) {
-    const bool stalled =
-        dist(origin, p.stall_at) < kNetStallUnits && dist(far, origin) > kNetGoalNear;
+    const bool stalled = dist(origin, p.stall_at) < kNetStallUnits;
     p.stall_from = p.clock;
     p.stall_at = origin;
     if (stalled) {

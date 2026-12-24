@@ -83,6 +83,7 @@ struct TraceProbeHit {
   float t = 0;  // kTraceMissT for none; with `any`, 0 for a hit
   float normal[3] = {0, 0, 0};
   bool body = false;
+  uint32_t visits = 0;  // the tree's nodes it looked into
   bool hit() const;
 };
 inline constexpr float kTraceMissT = 3.0e38f;  // wgsl/trace.wgsl's kTraceMiss

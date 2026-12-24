@@ -221,10 +221,10 @@ std::string rtcw_bot_map_file(std::string bytes, std::string_view scripts) {
 g3::BotMapFrom rtcw_bot_map_for(std::string_view name, const RtcwReadFile& read,
                                 const std::string& keep, g3::Aas& out,
                                 std::vector<std::string>& said, std::string& error,
-                                g3::BotMapWatch* watch) {
-  const auto as_built = [&read](const std::string& path, std::string& bytes) {
+                                g3::BotMapWatch* watch, bool foreign) {
+  const auto as_built = [&read, foreign](const std::string& path, std::string& bytes) {
     if (!read(path, bytes)) return false;
-    if (!path.ends_with(".bsp")) return true;
+    if (foreign || !path.ends_with(".bsp")) return true;
     std::string scripts;
     for (const char* which : {".script", "_cp.script"}) {
       std::string one;

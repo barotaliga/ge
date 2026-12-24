@@ -827,6 +827,10 @@ struct BspDraw {
   // The software look's see-through faces in the layers they are blended in, the farthest first
   // (bsp_draw.cpp's over_layers, each frame): runs of `indices` (first, count).
   std::vector<std::vector<std::array<uint32_t, 2>>> over_layers;
+  // The pixels each of them covers (x0, y0, x1, y1, the last two outside): all its passes touch.
+  std::vector<std::array<int32_t, 4>> over_boxes;
+  // The boxes "bsp.ids.runs" works in, kRunsBox bytes apart: the whole screen, then a layer each.
+  wgpu::Buffer runs_boxes;
   // Each map surface's run of the drawn `indices` (first, count; 0 0 a surface not drawn).
   std::vector<std::array<uint32_t, 2>> face_draws;
   // THE WINDOWS DRAWN AS REAL GLASS (bsp_glass.hpp): while `panes_taken`, the see-through faces
