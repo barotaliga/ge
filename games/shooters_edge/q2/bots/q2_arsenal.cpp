@@ -44,6 +44,13 @@ int q2_monster(std::string_view model) {
   return 0;
 }
 
+// Its good guys: the prisoners.
+bool q2_harmless(std::string_view model) {
+  for (const gc::roster::Kind& k : gc::roster::kKinds)
+    if (k.good && model == k.model) return q2_monster(model) == 0;
+  return false;
+}
+
 // Quake II's ammunitions by their index in its rules, less one: shells 0, bullets 1, grenades 2,
 // rockets 3, cells 4, slugs 5.
 int q2_ammo(server::SqAmmo a) { return static_cast<int>(a) - 1; }
@@ -264,6 +271,7 @@ Q2Arsenal make_q2(gc::Q2Pack pack, bool ours = false) {
   a.armour[1] = {0.6f, 50};
   a.armour[2] = {0.8f, 100};
   a.monster = q2_monster;
+  a.harmless = q2_harmless;
   a.shot_room = q2_shot_room;
   a.heard = &shooters_edge::profiles::kQ1Tables;  // as before the seam; its own words next
   a.fire_sounds = built_fire_sounds();

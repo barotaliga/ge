@@ -40,7 +40,7 @@ MoveCmd pilot_next(void* ctx, const Server& sv, int slot, int msec) {
     // visibility set: a free slot in a client's world) is taken as the graph planned it.
     if (!e.free) {
       b.now[i].absmin = e.absmin;
-      b.now[i].absmax = e.absmax;
+      b.now[i].absmax = e.absmax - Vec3f{0, 0, m.rim};  // (an elevator: its floor)
     }
   }
   s.movers = b.now;
@@ -59,6 +59,18 @@ MoveCmd pilot_next(void* ctx, const Server& sv, int slot, int msec) {
     }
   }
   s.others = std::span<const OtherBox>(b.others.data(), others);
+  size_t monsters = 0;
+  for (size_t i = static_cast<size_t>(sv.set.maxclients) + 1;
+       i < sv.edicts.size() && monsters < b.monsters.size(); i++) {
+    const Edict& e = sv.edicts[i];
+    const bool monster =
+        (e.flags & shooter::kFlagMonster) != 0 || e.solid == shooter::kSolidSlidebox;
+    if (e.free || !monster || e.solid == shooter::kSolidNot || e.health <= 0) continue;
+    const float dx = e.origin.x - me.origin.x, dy = e.origin.y - me.origin.y;
+    if (dx * dx + dy * dy > kOthersReach * kOthersReach) continue;
+    b.monsters[monsters++] = {e.origin, e.velocity};
+  }
+  s.monsters = std::span<const OtherBox>(b.monsters.data(), monsters);
   s.grenade_ready = b.grenade_ready;
   s.rocket_ready = b.rocket_ready;
   s.aimed = b.aimed;

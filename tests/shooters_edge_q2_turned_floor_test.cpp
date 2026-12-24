@@ -41,8 +41,8 @@ br::Entity entity(std::vector<std::pair<std::string, std::string>> pairs) {
 // Two floors with a pit 384 wide (past any jump) and 200 deep between them, and at the pit's west
 // edge a wall 368 high and `width` wide (model 1) hinged at its foot, that turns 90 degrees down to
 // the east. With `ramp` it is a ramp instead that rests from the pit's floor up to the east floor's
-// edge, its hinge, and swings up 33 degrees while it is used.
-std::shared_ptr<const br::Map> pit(float width, bool ramp) {
+// edge, its hinge, and swings up 33 degrees for `wait` seconds (-1: for good).
+std::shared_ptr<const br::Map> pit(float width, bool ramp, const char* wait) {
   br::BrushWorld w;
   w.models.resize(3);
   auto& m = w.models[0];
@@ -73,7 +73,7 @@ std::shared_ptr<const br::Map> pit(float width, bool ramp) {
                                {"origin", ramp ? "384 0 0" : "8 0 -8"},
                                {"spawnflags", "128"},
                                {"distance", ramp ? "33" : "90"},
-                               {"wait", "-1"},
+                               {"wait", wait},
                                {"targetname", "down"}}));
   // A fan turning under the ceiling, its model drawn round its axis.
   w.models[2].push_back(box(-48, -48, 4, 48, 48, 20));
@@ -94,10 +94,10 @@ struct Built {
   sv::RulesRunner r = sv::q2_runner(sv::make_q2_server({}));
   sv::MapSpec spec;
   std::unique_ptr<sb::MapNav> nav = std::make_unique<sb::MapNav>();
-  explicit Built(float width, bool ramp = false) {
+  explicit Built(float width, bool ramp = false, const char* wait = "-1") {
     r.console("deathmatch 1");
     spec.name = "pit";
-    spec.brushes = pit(width, ramp);
+    spec.brushes = pit(width, ramp, wait);
     std::string error;
     CHECK_MSG(r.start(spec, error), error);
     CHECK_MSG(sb::build_map_nav(*r, spec, bt::quake_maps(), "info_player_deathmatch", *nav, error),
@@ -136,7 +136,7 @@ TEST(a_beam_too_narrow_to_walk_on_is_no_floor) {
 
 // train's ramp by the pools: the nav held it swung up, so the hall below it had no way out.
 TEST(a_ramp_that_swings_up_when_used_is_walked_up_where_it_rests) {
-  const Built b(96, true);
+  const Built b(96, true, "6");
   CHECK_MSG(b.ramp() == nullptr && b.nav->rest_ramps.size() == 1,
             "a ramp lying in the way is shut until something turns it");
   const int32_t low = sb::nav_nearest(b.nav->graph, {60, 0, -176});
@@ -147,6 +147,14 @@ TEST(a_ramp_that_swings_up_when_used_is_walked_up_where_it_rests) {
             "no floor half way up the ramp");
   const int32_t east = sb::nav_nearest(b.nav->graph, {520, 0, 24});
   CHECK_MSG(east >= 0 && b.nav->main.reached(east), "the floor at its top is not reached");
+}
+
+// power2's ramp to the data disc, swung down for good as its guard dies: held as it rested, he took
+// the disc and knew no way back up.
+TEST(a_ramp_that_swings_for_good_is_walked_where_it_ends) {
+  const Built b(96, true, "-1");
+  CHECK_MSG(b.ramp() != nullptr && b.nav->rest_ramps.empty(),
+            "a ramp turned for good is kept where it rested before");
 }
 
 // bunk1's fans: harm was marked round the map's middle, where their models are drawn, and the floor

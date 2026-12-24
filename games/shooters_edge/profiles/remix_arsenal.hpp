@@ -523,11 +523,13 @@ struct RemixFigure {
   std::string_view skin;
 };
 
-// Quake III Arena's players wear the others' one-piece figures (its window draws them,
-// q3/client/q3_worn_figure.hpp); the others wear its default figure, its three parts joined into
-// one (a `file` ending in a slash names the figure's folder: classic/figure_parts.hpp).
+// Quake III Arena's and Return to Castle Wolfenstein's players wear the others' one-piece figures
+// (its window draws them, q3/client/q3_worn_figure.hpp); the others wear its default figure, its
+// three parts joined into one (a `file` ending in a slash names the figure's folder:
+// classic/figure_parts.hpp).
 inline constexpr std::array<RemixFigure,
-                            remix_rows(2, SE_REMIX_Q1_Q2, SE_REMIX_Q1_Q3, SE_REMIX_Q2_Q3)>
+                            remix_rows(2, SE_REMIX_Q1_Q2, SE_REMIX_Q1_Q3, SE_REMIX_Q2_Q3) +
+                                remix_rows(1, SE_REMIX_RTCW_Q1, SE_REMIX_RTCW_Q2, SE_REMIX_RTCW_Q3)>
     kRemixFigures{
 #if SE_REMIX_Q1_Q2
         RemixFigure{"q1", "q2", "male", "", ""},
@@ -540,6 +542,15 @@ inline constexpr std::array<RemixFigure,
 #if SE_REMIX_Q2_Q3
         RemixFigure{"q3", "q2", "male", "", "grunt"},
         RemixFigure{"q2", "q3", "sarge", "models/players/sarge/", ""},
+#endif
+#if SE_REMIX_RTCW_Q1
+        RemixFigure{"rtcw", "q1", "q1", "progs/player.mdl", ""},
+#endif
+#if SE_REMIX_RTCW_Q2
+        RemixFigure{"rtcw", "q2", "male", "", "grunt"},
+#endif
+#if SE_REMIX_RTCW_Q3
+        RemixFigure{"rtcw", "q3", "sarge", "models/players/sarge/", ""},
 #endif
     };
 
@@ -557,8 +568,8 @@ constexpr const RemixFigure* remix_figure(std::string_view played, std::string_v
 // collision set under the body (shooter/collision_sets.hpp: the other game's slide, steps, ground
 // check and trace rules). `lines` are the played game's server lines, set at once: Quake's
 // rules' move told Quake II's (300 and 6, the air steered at 1 by the whole wish, the landing
-// pause, `pm_collision 2`) or Quake III Arena's; Quake II's and Quake III Arena's told another
-// game's by `sv_physics` (`q2_feel_as`, `q3_physics_as`).
+// pause, `pm_collision 2`) or Quake III Arena's; Quake II's, Quake III Arena's and Return to Castle
+// Wolfenstein's told another game's by `sv_physics` (`q2_feel_as`, `q3_physics_as`).
 struct RemixPhysics {
   std::string_view played;   // the game whose rules play
   std::string_view physics;  // the game whose physics they take (it needs none of its content)
@@ -583,18 +594,37 @@ inline constexpr std::string_view kQ3PhysicsAsQ1[] = {"set sv_physics \"q1\""};
 inline constexpr std::string_view kQ2PhysicsAsQ3[] = {"set sv_physics \"q3\""};
 inline constexpr std::string_view kQ3PhysicsAsQ2[] = {"set sv_physics \"q2\""};
 #endif
+#if SE_REMIX_RTCW_Q1
+inline constexpr std::string_view kRtcwPhysicsAsQ1[] = {"set sv_physics \"q1\""};
+#endif
+#if SE_REMIX_RTCW_Q2
+inline constexpr std::string_view kRtcwPhysicsAsQ2[] = {"set sv_physics \"q2\""};
+#endif
+#if SE_REMIX_RTCW_Q3
+inline constexpr std::string_view kRtcwPhysicsAsQ3[] = {"set sv_physics \"q3\""};
+#endif
 
 inline constexpr std::array<RemixPhysics,
-                            remix_rows(2, SE_REMIX_Q1_Q2, SE_REMIX_Q1_Q3, SE_REMIX_Q2_Q3)>
+                            remix_rows(2, SE_REMIX_Q1_Q2, SE_REMIX_Q1_Q3, SE_REMIX_Q2_Q3) +
+                                remix_rows(1, SE_REMIX_RTCW_Q1, SE_REMIX_RTCW_Q2, SE_REMIX_RTCW_Q3)>
     kRemixPhysics{
 #if SE_REMIX_Q1_Q2
-        RemixPhysics{"q1", "q2", kQ1PhysicsAsQ2}, RemixPhysics{"q2", "q1", kQ2PhysicsAsQ1},
+        RemixPhysics{"q1", "q2", kQ1PhysicsAsQ2},     RemixPhysics{"q2", "q1", kQ2PhysicsAsQ1},
 #endif
 #if SE_REMIX_Q1_Q3
-        RemixPhysics{"q1", "q3", kQ1PhysicsAsQ3}, RemixPhysics{"q3", "q1", kQ3PhysicsAsQ1},
+        RemixPhysics{"q1", "q3", kQ1PhysicsAsQ3},     RemixPhysics{"q3", "q1", kQ3PhysicsAsQ1},
 #endif
 #if SE_REMIX_Q2_Q3
-        RemixPhysics{"q2", "q3", kQ2PhysicsAsQ3}, RemixPhysics{"q3", "q2", kQ3PhysicsAsQ2},
+        RemixPhysics{"q2", "q3", kQ2PhysicsAsQ3},     RemixPhysics{"q3", "q2", kQ3PhysicsAsQ2},
+#endif
+#if SE_REMIX_RTCW_Q1
+        RemixPhysics{"rtcw", "q1", kRtcwPhysicsAsQ1},
+#endif
+#if SE_REMIX_RTCW_Q2
+        RemixPhysics{"rtcw", "q2", kRtcwPhysicsAsQ2},
+#endif
+#if SE_REMIX_RTCW_Q3
+        RemixPhysics{"rtcw", "q3", kRtcwPhysicsAsQ3},
 #endif
     };
 

@@ -8,6 +8,7 @@
 #include "bot/brain/nav_breakout.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -92,6 +93,7 @@ constexpr float kHatchDrop = 64;    // a floor door's drop: the floor under it t
 constexpr float kHatchAcross = 24;  // and the node under within this across, units
 constexpr float kOwnDrop = 24;  // a bridge's own node: no floor of the map's within this under it
 
+using map_nav_parts::belt_car;
 using map_nav_parts::cut_draft_falls;
 using map_nav_parts::model_box;
 using map_nav_parts::ModelBox;
@@ -128,8 +130,10 @@ bool start_open(const sb::EntityBlock& b) {
   return sf && (std::atoi(sf) & 1) != 0;
 }
 
-constexpr int kDoorToggle = 32;  // a door's flag: it stays where a press sends it
-constexpr float kSinkWide = 64;  // a sinking floor's top this wide each way is stood on, units
+constexpr int kDoorToggle = 32;    // a door's flag: it stays where a press sends it
+constexpr float kSinkWide = 64;    // a sinking floor's top this wide each way is stood on, units
+constexpr float kSinkNarrow = 48;  // or this narrow, when it is `kSinkLong` the other way
+constexpr float kSinkLong = 96;
 constexpr float kPressDmg = 50;  // a door's `dmg` this much or more: made to crush who is under it
 constexpr float kStepWide = 24;  // a sunk step's top this wide each way is stood on, units
 
@@ -147,7 +151,9 @@ bool sink_lift(const sb::EntityBlock& b, const ModelBox& bm) {
   if (dmg != nullptr && std::atof(dmg) >= kPressDmg) return false;  // e4m8's, over its floor pad
   const char* sf = sb::block_value(b, "spawnflags");
   if (sf && (std::atoi(sf) & kDoorToggle) != 0) return false;  // stays where it went
-  return bm.maxs.x - bm.mins.x >= kSinkWide && bm.maxs.y - bm.mins.y >= kSinkWide;
+  const float x = bm.maxs.x - bm.mins.x, y = bm.maxs.y - bm.mins.y;
+  return std::min(x, y) >= kSinkWide ||
+         (std::min(x, y) >= kSinkNarrow && std::max(x, y) >= kSinkLong);
 }
 
 // Whether door `b` (model box `bm`) is a floor that sinks for good: named, straight down, never
@@ -600,8 +606,18 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
       bridges.push_back(br);
       continue;
     }
-    if (!sinks && !floor_door(spec, blocks, b, bm, named, e)) continue;
-    if (!sinks && sb::covers_stair(bm.mins, bm.maxs, world)) {
+    // A bridge hung over a pit, let down by its button and back after its wait.
+    bool hung = false;
+    const char* down = sb::block_value(b, "angle");
+    if (e >= 0 && !sinks && down != nullptr && std::atoi(down) == -2 && sink_lift(b, bm)) {
+      const sh::Vec3f rest = s.sv.edicts[static_cast<size_t>(e)].origin;
+      world.solids[world.count++] = model_solid(spec, tracer, m, rest);
+      hung = sb::hung_bridge(bm.mins + rest, bm.maxs + rest, world);
+      world.count--;
+      if (hung) sunk.push_back(e);  // no lift (`movers_of`)
+    }
+    if (!sinks && !hung && !floor_door(spec, blocks, b, bm, named, e)) continue;
+    if (!sinks && !hung && sb::covers_stair(bm.mins, bm.maxs, world)) {
       covers.push_back(e);  // a door to the nav, not a floor
       continue;
     }
@@ -611,6 +627,7 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
     br.ent = e;
     br.spawn = so.origin;
     br.floor = true;
+    br.hung = hung;
     if (sinks) {
       const char* sp = sb::block_value(b, "speed");
       const float speed = sp ? static_cast<float>(std::atof(sp)) : 0.f;
@@ -791,6 +808,7 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
       continue;                                                            // too
     if (std::find(sunk.begin(), sunk.end(), ent) != sunk.end()) continue;  // a sunk step: too
     if (ent < 0) continue;
+    if (train && belt_car(blocks, b)) continue;  // no ride: the ground under it is the way
     // Quake II measures a mover's box a unit past its brushes each way, so it goes two units
     // further than its height less its lip. Short of that, bunk1's sinking lift stood 2 under where
     // the nav had it down, which read as not down yet: he watched it wait for him and go up again.
@@ -841,6 +859,17 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
       mv.rest = s.sv.edicts[static_cast<size_t>(ent)].origin;
       if (sb::elevator_of(mv, b, blocks, spec.models))
         mv.model = &spec.models[static_cast<size_t>(m)];
+    }
+    if (door && (!spec.brushes || tracer != nullptr)) {
+      mv.rest = s.sv.edicts[static_cast<size_t>(ent)].origin;
+      sb::NavMover up = mv;
+      if (spec.brushes) {
+        up.tracer = tracer;
+        up.brush_model = static_cast<uint32_t>(m);
+      } else {
+        up.model = &spec.models[static_cast<size_t>(m)];
+      }
+      if (sb::door_elevator(up, b, blocks, spec)) mv = up;
     }
     // A car whose own button rides inside it (base1's exit) is a hollow door, not a floor.
     bool car = false;
@@ -922,6 +951,7 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
         mv.speed = sp ? static_cast<float>(std::atof(sp)) : 100.f;
         const char* dm = sb::block_value(b, "dmg");
         mv.dmg = dm ? static_cast<float>(std::atof(dm)) : 0.f;
+        sb::find_car_floor(mv);
       } else {
         mv.stops.clear();
         mv.stop_wait_s.clear();
@@ -947,26 +977,15 @@ constexpr int32_t kLadderContents = 0x20000000;
 
 struct LadderBox {
   sh::Vec3f mins, maxs;
+  int32_t door = -1;  // the door it is on, once that is open (`door_ladders`), or -1
 };
 
-// The brushes in the game: the world's, and those of each brush model an edict of `s` wears (a
-// ladder of a model the mode never spawns, base2's trench ladder for deathmatch only, is none).
-std::vector<uint8_t> brushes_in_game(const ge::shooterbots::BotView& s, const ge::brush::Map& m) {
+// The brushes of brush models `models` of map `m`, a byte each.
+std::vector<uint8_t> brushes_of(const ge::brush::Map& m, const std::vector<size_t>& models) {
   std::vector<uint8_t> in(m.brushes.size(), 0);
-  std::vector<uint8_t> models(m.models.size(), 0);
-  if (!models.empty()) models[0] = 1;
-  for (int e = 1; e < s.sv.num_edicts; e++) {
-    const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
-    if (d.free || d.modelindex <= 0 || static_cast<size_t>(d.modelindex) >= s.models.size())
-      continue;
-    const std::string& name = s.models[static_cast<size_t>(d.modelindex)];
-    if (name.size() < 2 || name[0] != '*') continue;
-    const size_t k = static_cast<size_t>(std::atoi(name.c_str() + 1));
-    if (k < models.size()) models[k] = 1;
-  }
   std::vector<int32_t> stack;
-  for (size_t k = 0; k < models.size(); k++) {
-    if (!models[k]) continue;
+  for (const size_t k : models) {
+    if (k >= m.models.size()) continue;
     stack.assign(1, m.models[k].head_node);
     while (!stack.empty()) {
       const int32_t at = stack.back();
@@ -988,6 +1007,22 @@ std::vector<uint8_t> brushes_in_game(const ge::shooterbots::BotView& s, const ge
     }
   }
   return in;
+}
+
+// The brushes in the game: the world's, and those of each brush model an edict of `s` wears (a
+// ladder of a model the mode never spawns, base2's trench ladder for deathmatch only, is none).
+std::vector<uint8_t> brushes_in_game(const ge::shooterbots::BotView& s, const ge::brush::Map& m) {
+  std::vector<size_t> models{0};
+  for (int e = 1; e < s.sv.num_edicts; e++) {
+    const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
+    if (d.free || d.modelindex <= 0 || static_cast<size_t>(d.modelindex) >= s.models.size())
+      continue;
+    const std::string& name = s.models[static_cast<size_t>(d.modelindex)];
+    if (name.size() < 2 || name[0] != '*') continue;
+    const size_t k = static_cast<size_t>(std::atoi(name.c_str() + 1));
+    models.push_back(k);
+  }
+  return brushes_of(m, models);
 }
 
 std::vector<LadderBox> ladder_boxes(const ge::brush::Map& m, const std::vector<uint8_t>& in) {
@@ -1033,10 +1068,45 @@ std::vector<LadderBox> ladder_boxes(const ge::brush::Map& m, const std::vector<u
   return boxes;
 }
 
+// The ladders on doors that slide up out of the floor when they are opened (ware1's, out of the
+// tracks' bed up to the hall over them), each where its door stands open: climbed once it is.
+std::vector<LadderBox> door_ladders(const ge::shooterbots::BotView& s, const ge::brush::Map& m,
+                                    const std::vector<sb::EntityBlock>& blocks) {
+  constexpr float kLip = 8;  // a door's lip unless it says, units
+  std::vector<LadderBox> out;
+  for (const sb::EntityBlock& b : blocks) {
+    const char* cn = sb::block_value(b, "classname");
+    const char* an = sb::block_value(b, "angle");
+    const char* model = sb::block_value(b, "model");
+    if (!cn || std::strcmp(cn, "func_door") != 0 || start_open(b) || !an || std::atoi(an) != -1 ||
+        !model || model[0] != '*')
+      continue;
+    const size_t k = static_cast<size_t>(std::atoi(model + 1));
+    const int e = edict_of(s, model);
+    if (e < 0 || k == 0 || k >= m.models.size()) continue;
+    const ge::brush::Model& bm = m.models[k];
+    const char* lp = sb::block_value(b, "lip");
+    const float lip = lp ? static_cast<float>(std::atof(lp)) : kLip;
+    const float up = s.sv.edicts[static_cast<size_t>(e)].origin.z + bm.maxs[2] - bm.mins[2] - lip;
+    for (LadderBox L : ladder_boxes(m, brushes_of(m, {k}))) {
+      L.mins.z += up;
+      L.maxs.z += up;
+      L.door = e;
+      out.push_back(L);
+    }
+  }
+  return out;
+}
+
 std::vector<sb::NavExtraLink> ladder_links(const ge::shooterbots::BotView& s, const sb::NavGraph& g,
-                                           const ge::brush::Map& m) {
+                                           const ge::brush::Map& m,
+                                           const std::vector<sb::EntityBlock>& blocks) {
+  constexpr float kOverhead = 64;  // a door's ladder reaches at most this over the floor it goes to
   std::vector<sb::NavExtraLink> out;
-  for (const LadderBox& L : ladder_boxes(m, brushes_in_game(s, m))) {
+  std::vector<LadderBox> all = ladder_boxes(m, brushes_in_game(s, m));
+  const std::vector<LadderBox> on_doors = door_ladders(s, m, blocks);
+  all.insert(all.end(), on_doors.begin(), on_doors.end());
+  for (const LadderBox& L : all) {
     if (L.maxs.z - L.mins.z < kLadderMin) continue;
     for (size_t a = 0; a < g.nodes.size(); a++) {
       const sh::Vec3f o = g.nodes[a].origin;
@@ -1052,7 +1122,15 @@ std::vector<sb::NavExtraLink> ladder_links(const ge::shooterbots::BotView& s, co
       for (size_t b = 0; b < g.nodes.size(); b++) {
         const sb::NavNode& nb = g.nodes[b];
         const sh::Vec3f t = nb.origin;
-        if (nb.swim || t.z < L.maxs.z - 18 || t.z > L.maxs.z + kLadderAbove) continue;
+        const float under = L.door >= 0 ? kOverhead : 18;
+        if (nb.swim || t.z < L.maxs.z - under || t.z > L.maxs.z + kLadderAbove) continue;
+        if (L.door >= 0) {  // over it and on, the way he faces on it
+          const float on = face == 0.f     ? t.x - L.maxs.x
+                           : face == 90.f  ? t.y - L.maxs.y
+                           : face == 180.f ? L.mins.x - t.x
+                                           : L.mins.y - t.y;
+          if (on < -sh::kPlayerMaxs.x) continue;
+        }
         const float tx = t.x < L.mins.x ? L.mins.x - t.x : t.x > L.maxs.x ? t.x - L.maxs.x : 0;
         const float ty = t.y < L.mins.y ? L.mins.y - t.y : t.y > L.maxs.y ? t.y - L.maxs.y : 0;
         if (tx > kLadderTop || ty > kLadderTop) continue;
@@ -1067,6 +1145,7 @@ std::vector<sb::NavExtraLink> ladder_links(const ge::shooterbots::BotView& s, co
       sb::NavExtraLink e{static_cast<int32_t>(a), best, sb::NavKind::walk, 0.5f + rise / 200.f};
       e.ladder = true;
       e.face = face;
+      e.mover = L.door;
       out.push_back(e);
     }
   }
@@ -1131,20 +1210,25 @@ float box_gap(sh::Vec3f alo, sh::Vec3f ahi, sh::Vec3f blo, sh::Vec3f bhi) {
                    std::fmax(gap(alo.y, ahi.y, blo.y, bhi.y), gap(alo.z, ahi.z, blo.z, bhi.z)));
 }
 
-// Where a turning brush stands: its model is drawn round its axis, its `origin` (bunk1's fans under
-// the roof, taken where they were drawn, made the floor before a button in the middle of the map
-// harm, and nobody ever got to it).
-sh::Vec3f turns_about(const sb::EntityBlock& b) {
+// Brush model `m` of entity `b` where it stands: moved by its `origin`, which a wheel or a door
+// that turns has (the box is round its axis then, not in the world).
+ModelBox placed_box(const ge::shooter::MapSpec& spec, const sb::EntityBlock& b, int m) {
+  ModelBox box = model_box(spec, m);
   sh::Vec3f at{};
   const char* org = sb::block_value(b, "origin");
-  if (!org || std::sscanf(org, "%f %f %f", &at.x, &at.y, &at.z) != 3) return {};
-  return at;
+  if (org && std::sscanf(org, "%f %f %f", &at.x, &at.y, &at.z) == 3) {
+    box.mins = box.mins + at;
+    box.maxs = box.maxs + at;
+  }
+  return box;
 }
 
 // The killing triggers' boxes (`HurtBox`): a `trigger_hurt` brush whose `dmg` reaches
 // `kHurtKills`, not one that starts off (flag 1) waiting for its name.
+// Those something takes away (`hurt_gate`) go into `gates` instead.
 std::vector<sb::HurtBox> hurt_boxes(const ge::shooter::MapSpec& spec,
-                                    const std::vector<sb::EntityBlock>& blocks) {
+                                    const std::vector<sb::EntityBlock>& blocks,
+                                    std::vector<sb::HurtBox>& gates) {
   std::vector<sb::HurtBox> out;
   for (const sb::EntityBlock& b : blocks) {
     const char* cn = sb::block_value(b, "classname");
@@ -1153,11 +1237,11 @@ std::vector<sb::HurtBox> hurt_boxes(const ge::shooter::MapSpec& spec,
     if (!dmg || std::atof(dmg) < sb::kHurtKills) continue;
     const char* sf = sb::block_value(b, "spawnflags");
     if (sf && (std::atoi(sf) & 1) && sb::block_value(b, "targetname")) continue;
-    if (sb::hurt_gate(blocks, b)) continue;  // the way through's to shut while it stands
     const char* model = sb::block_value(b, "model");
     if (!model || model[0] != '*' || std::atoi(model + 1) <= 0) continue;
     const ModelBox box = model_box(spec, std::atoi(model + 1));
-    if (box.ok) out.push_back({box.mins, box.maxs});
+    // One something removes is the way through's to shut while it stands, the lip guard's too.
+    if (box.ok) (sb::hurt_gate(blocks, b) ? gates : out).push_back({box.mins, box.maxs});
   }
   // (`hurtbox`) A wheel that turns from the start (a `func_rotating` on, flag 1) is no floor: it
   // throws whoever stands on it (rboss's grinders, turning over the strips in their pits). A node
@@ -1169,9 +1253,12 @@ std::vector<sb::HurtBox> hurt_boxes(const ge::shooter::MapSpec& spec,
     const char* model = sb::block_value(b, "model");
     if (!sf || !(std::atoi(sf) & 1) || !model || model[0] != '*' || std::atoi(model + 1) <= 0)
       continue;
-    const ModelBox box = model_box(spec, std::atoi(model + 1));
-    const sh::Vec3f at = turns_about(b);
-    if (box.ok) out.push_back({at + box.mins, at + box.maxs, false});
+    const ModelBox box = placed_box(spec, b, std::atoi(model + 1));
+    // A roller lying down (turning round x or y, flags 4 and 8) that hurts is a grinder, harm from
+    // beside it too: its pit is no way down (mine1's rock crusher, no way out from between them).
+    const char* dmg = sb::block_value(b, "dmg");
+    const bool grinds = (std::atoi(sf) & 12) != 0 && dmg != nullptr && std::atof(dmg) > 0;
+    if (box.ok) out.push_back({box.mins, box.maxs, grinds});
   }
   // (`hurtbox`) A blade a button starts (a `func_rotating` off, named): the disc it sweeps once
   // turning, round its axis (flag 4 x, 8 y, else z). boss2's gallery blade turns across a doorway
@@ -1213,10 +1300,8 @@ std::vector<sb::HurtBox> hurt_boxes(const ge::shooter::MapSpec& spec,
       if (!dc || std::strcmp(dc, "func_rotating") != 0 || !dm || dm[0] != '*' ||
           std::atoi(dm + 1) <= 0)
         continue;
-      const ModelBox blade = model_box(spec, std::atoi(dm + 1));
-      const sh::Vec3f at = turns_about(d);
-      near = near || (blade.ok &&
-                      box_gap(box.mins, box.maxs, at + blade.mins, at + blade.maxs) < kBladeNear);
+      const ModelBox blade = placed_box(spec, d, std::atoi(dm + 1));
+      near = near || (blade.ok && box_gap(box.mins, box.maxs, blade.mins, blade.maxs) < kBladeNear);
     }
     if (box.ok && near)
       out.push_back({{box.mins.x - 16, box.mins.y - 16, box.mins.z},
@@ -1249,12 +1334,22 @@ std::vector<sb::HurtBox> hurt_boxes(const ge::shooter::MapSpec& spec,
 
 bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec& spec,
                    const sb::MapBook& book, const char* start_class, MapNav& out,
-                   std::string& error, const sb::NavSettings& set) {
+                   std::string& error, const sb::NavSettings& asked) {
   if (model_count(spec) == 0) {
     error = "the map " + spec.name + " has no world for bots to walk on";
     return false;
   }
   const std::vector<sb::EntityBlock> blocks = entity_blocks(spec);
+  // A map whose worldspawn sets its own gravity (space's is an eighth of the usual): walked, fallen
+  // and jumped under it, a flight given as much longer as it lasts.
+  sb::NavSettings set = asked;
+  const char* own = blocks.empty() ? nullptr : sb::block_value(blocks[0], "gravity");
+  const float gravity = own != nullptr ? static_cast<float>(std::atof(own)) : 0.f;
+  if (gravity > 0 && out.move.gravity > 0) {
+    constexpr float kUpDown = 2 * 270;  // a jump's speed up, and as much again down, units/s
+    if (gravity < out.move.gravity) set.limit_s += kUpDown / gravity - kUpDown / out.move.gravity;
+    out.move.gravity = gravity;
+  }
   const auto t0 = std::chrono::steady_clock::now();
   out.tracer.reset();
   out.brushes = spec.brushes;
@@ -1282,6 +1377,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   sb::build_nav(out.world, out.movers, out.move, set, out.graph);
   out.graph.set.stop = nullptr;  // the caller's, gone once this returns
   if (stopped()) return false;
+  out.movers = out.graph.movers;  // (a platform's stops at the floors it passes)
   std::vector<sb::NavExtraLink> teleports =
       teleport_links(s, out.graph, spec, blocks, out.world, set.client_view);
   const std::vector<sb::NavExtraLink> pushes =
@@ -1289,7 +1385,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   teleports.insert(teleports.end(), pushes.begin(), pushes.end());
   sb::nav_add_links(out.graph, teleports);
   if (spec.brushes) {
-    const std::vector<sb::NavExtraLink> ladders = ladder_links(s, out.graph, *spec.brushes);
+    const std::vector<sb::NavExtraLink> ladders = ladder_links(s, out.graph, *spec.brushes, blocks);
     sb::nav_add_links(out.graph, ladders);
     out.ladder_links = static_cast<int64_t>(ladders.size());
   }
@@ -1413,11 +1509,17 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
     // cannot die stood pinned under it the rest of the map. e1m3's ceiling comes down and goes
     // back up, and harms nothing here.
     sb::mark_crusher_harm(g, out.movers, out.harm);
-    const std::vector<sb::HurtBox> hurts = hurt_boxes(spec, blocks);
+    std::vector<sb::HurtBox> gates;
+    const std::vector<sb::HurtBox> hurts = hurt_boxes(spec, blocks, gates);
+    // Harm that is there anyway (lava at a lip) is never cleared with a lip's.
+    const std::vector<uint8_t> before = out.harm;
     out.hurt_nodes = sb::mark_hurt_harm(g, hurts, out.harm);
+    out.hurt_nodes -= sb::clear_take_offs(g, hurts, out.harm);
+    for (size_t n = 0; n < before.size(); n++) out.harm[n] = out.harm[n] || before[n] ? 1 : 0;
     // The guard at a lip keeps off the killing boxes themselves (a wheel is no pit).
     for (const sb::HurtBox& h : hurts)
       if (h.near) out.hurt_boxes.push_back({h.mins, h.maxs});
+    for (const sb::HurtBox& h : gates) out.hurt_boxes.push_back({h.mins, h.maxs});
     out.hurt_links = sb::cut_hurt_links(g, hurts);
     out.lift_falls = sb::cut_lift_falls(g, out.movers);
     out.draft_falls = cut_draft_falls(g, spec, blocks, out.move);
@@ -1718,6 +1820,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   }
   sb::nav_mark_tight_jumps(out.world, graph);
   sb::nav_cut_shafts(out.world, out.move, graph, out.movers);
+  sb::tag_sunk_falls(graph, out.movers);
   // THE GAP TRICKS (the book's): people's speed jumps over a pit as jump links at a hopper's
   // speed, landing where a way back on foot leads to the main part; after the hardening, which
   // would price a jump over lava as a run's miss.
@@ -1764,6 +1867,8 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   // THE BRINK (shooterbots/brink.hpp): the harm kept on the graph, the walks along its lips marked.
   out.brink_links = sb::nav_mark_harm(graph, out.harm);
   graph.hurt_boxes = out.hurt_boxes;
+  if (!graph.hurt_boxes.empty())
+    graph.hurt_off = std::make_shared<std::vector<std::atomic<uint8_t>>>(graph.hurt_boxes.size());
   out.side_brink_links = sb::nav_mark_side_harm(graph, out.world);
   if (set.beams) out.side_brink_links += sb::nav_mark_beams(graph, out.world);
   sb::nav_room(graph);  // the room either side a walker strays into (pilot.hpp's lane)

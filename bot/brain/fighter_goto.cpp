@@ -4,7 +4,7 @@
 //
 // ge:summary The fighter's goal handed to the pilot: a node, an item, a chain, the items passed
 // ge:keywords fighter go_to go_item item_passed chains chain-goal goal-node dive button-first
-// ge:keywords trap-guard pass-reasons item-passed
+// ge:keywords trap-guard pass-reasons item-passed brink_hold
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_fight_test.cpp
 #include <cmath>
@@ -12,6 +12,7 @@
 #include <iterator>
 
 #include "bot/brain/bot.hpp"
+#include "bot/brain/brink.hpp"
 #include "bot/brain/fighter_parts.hpp"
 #include "shooterbots/bot_arsenal.hpp"
 
@@ -184,6 +185,23 @@ void go_item(Fighter& f, const ge::shooterbots::BotView& s, int32_t i, int32_t t
   }
   f.chain_item = then_node >= 0 ? then : -1;
   go_to(f, unlock ? it.button_node : it.node, then_node, it.at);
+}
+
+bool brink_hold(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, sh::MoveCmd& cmd) {
+  f.brink_note = -1;
+  if (!f.features[Feature::brink]) return false;
+  const sh::Edict& d = s.sv.edicts[static_cast<size_t>(me)];
+  // A flight the pilot proved lands safe (a gap trick's, or a hop by one) is not braked.
+  if (!brink_feet_free(f, cmd) || d.waterlevel != 0 || f.bot.pilot.pilot.brink_free) return false;
+  const BrinkGuard bg = brink_guard(s.sv, *f.bot.pilot.pilot.g, me, d.origin, d.velocity, cmd,
+                                    f.features[Feature::brinkfall], f.bot.pilot.now,
+                                    brink_hand(f, d.flags, d.origin));
+  if (bg.ran)
+    f.brink_note = bg.ways + (bg.fall_in ? 20 : bg.run_in ? 10 : 0) + (bg.changed ? 100 : 0);
+  if (!bg.changed) return false;
+  f.stats.brink++;
+  f.brinked_at = t;
+  return true;
 }
 
 }  // namespace ge::shooterbots::fighter_parts

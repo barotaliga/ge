@@ -83,6 +83,9 @@ void way_fall_steps(WayThrough& w, const MapNav& nav, const ge::shooterbots::Bot
     if ((st.kind != WayKind::trigger && st.kind != WayKind::secret) || st.reach_in ||
         (st.node >= 0 && touches(g.nodes[static_cast<size_t>(st.node)].origin, st.lo, st.hi)))
       continue;
+    // One that opens nothing is not worth a fall no one knows the end of (mine1's in the shaft of
+    // its rock crusher: he went in after it, and stood under the rollers for good).
+    if (st.kind == WayKind::trigger && !st.opens) continue;
     // Under a floor door (e3m7's lid over the pit): the drop through its hole passes it, so it is
     // reached where that drop lands, once the door is open.
     int32_t lands = -1;

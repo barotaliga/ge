@@ -112,8 +112,8 @@ bool near_spot(const sv::RtcwEnt& e, const std::string& spot) {
 // A level being played, and what was seen of it last.
 // What the last frames kept say that the game did not: client `firing` holds `weapon` and fires it,
 // client `burning` is alight, `calling` calls its spirits, `carrying` has the other side's
-// documents and `charged`, a loper, is about to let go. The player `stands` at the spot, unhurt,
-// when asked.
+// documents, `charged`, a loper, is about to let go and `fallen` is dead. The player `stands` at
+// the spot, unhurt, when asked.
 struct Staged {
   std::string used;       // fired by name as the level begins, a comma between
   std::string broken;     // the fittings of this class are shot to bits a while before the picture
@@ -126,6 +126,7 @@ struct Staged {
   bool signs = false;  // over everyone's head, each its own
   int carrying = 0, charged = 0;
   std::string wear;  // whose weapons the players' fire as
+  int fallen = 0;
 };
 
 struct Level {
@@ -311,6 +312,7 @@ void keep_scene(Level& level) {
       s.fire_start = game.level_time - kLongMs, s.fire_end = game.level_time + kLongMs;
     constexpr int32_t kChargedFlag = 0x10000;
     if (s.number > 0 && s.number == staged.charged) s.flags |= kChargedFlag;
+    if (s.number > 0 && s.number == staged.fallen) s.flags |= gc::kRtcwFlagDead;
     if (s.number > 0 && s.number == staged.carrying) s.powerups |= 1 << gc::kRtcwMpPowerRedflag;
   }
   cl::RtcwSceneIn in;
@@ -643,6 +645,17 @@ std::vector<Eye> eyes_of(const Level& level, int most, int first, float far, flo
   return out;
 }
 
+// The game `--remix` holds: the one whose weapons are worn, or whose figure.
+std::string other_game(gl::Lab& lab) {
+  const std::string wear = lab.arg("wear");
+  return wear.empty() ? lab.arg("figures") : wear;
+}
+
+// The figure of game `id` every player is drawn as.
+std::string figure_of(std::string_view id) {
+  return id == "q2" ? "male" : id == "q3" ? "sarge" : std::string(id);
+}
+
 void run(gl::Lab& lab) {
   const std::string root = lab.arg("content");
   if (root.empty()) {
@@ -663,7 +676,7 @@ void run(gl::Lab& lab) {
   cl::RemixFiles remix;
   if (const std::string other = lab.arg("remix"); !other.empty()) {
     cl::RemixState asked;
-    asked.on = true, asked.other = lab.arg("wear"), asked.other_basedir = other;
+    asked.on = true, asked.other = other_game(lab), asked.other_basedir = other;
     if (!cl::open_remix(remix, asked, "rtcw", root, "main", error, multiplayer)) {
       lab.fail("se-rtcw-level: " + error,
                "next: point --remix at the folder that holds the packs folder of --wear's game");
@@ -700,7 +713,7 @@ void run(gl::Lab& lab) {
             int(lab.arg_num("calling")), lab.arg_num("stands") != 0, int32_t(lab.arg_num("holds")),
             std::max(kLeadIn, size_t(lab.arg_num("lead-in") * 1000) / size_t(kStepMs)),
             lab.arg_num("signs") != 0, int(lab.arg_num("carrying")), int(lab.arg_num("charged")),
-            lab.arg("wear")});
+            lab.arg("wear"), int(lab.arg_num("fallen"))});
   if (!level.fault.empty() || level.scenes.empty()) {
     lab.fail("se-rtcw-level: " + name + " did not play: " + level.fault,
              "next: run the rtcw-levels lab on the map alone");
@@ -753,6 +766,7 @@ void run(gl::Lab& lab) {
     if (looks != "both" && looks != look) continue;
     shooters_edge::look::Picture picture;
     picture.classic = classic;
+    picture.all_figures = figure_of(lab.arg("figures"));
     ge::console::Console con;
     cl::add_rtcw_map_cvars(con.cvars(), picture.q3fx);
     cl::add_rtcw_blood_cvar(con.cvars(), picture.q3fx);
@@ -848,7 +862,8 @@ const gl::LabSpec kSpec{
          "half a second before the end a missile of this weapon number is sent off, or eight "
          "rounds"},
         {"wear", "", "whose weapons the players' fire as: q1, q2 or q3; empty: their own"},
-        {"remix", "", "the install of --wear's game; empty: its weapons are not in the picture"},
+        {"figures", "", "who every player is drawn as: q1, q2 or q3 (with --remix)"},
+        {"remix", "", "the install of --wear's or --figures' game; empty: not in the picture"},
         {"at-body", "0",
          "N: that is done to another body, client N or after, from close by; the bodies looked at "
          "begin there too"},
@@ -870,6 +885,7 @@ const gl::LabSpec kSpec{
         {"burning", "0", "N: client N is drawn on fire"},
         {"carrying", "0", "N: client N has the other side's documents"},
         {"charged", "0", "N: client N, a loper, is charged"},
+        {"fallen", "0", "N: client N lies dead"},
         {"signs", "0", "1: a sign hangs over everyone's head, each its own"},
         {"calling", "0", "N: client N, a zombie or Helga, sends its spirits after the player"},
         {"stands", "0", "1: the player stands at --spot, unhurt, for what hunts them to come"},

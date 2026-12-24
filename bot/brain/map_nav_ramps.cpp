@@ -89,15 +89,19 @@ void turned_floors(const BotView& s, const sh::MapSpec& spec, ge::brush::BrushTr
                                       box.maxs, angles);
     };
     // One that rests as a ramp is walked on where it rests, and swings up off its way only while it
-    // is used (train's ramp out of the hall by the pools, a button under it).
+    // is used (train's ramp out of the hall by the pools, a button under it). Not one that swings
+    // for good and lies as a ramp there too: that is where it is once he has been by (power2's,
+    // down to the data disc as its guard dies: he took the disc and knew no way back up).
     const sh::Solid rests = lying({0, 0, 0});
-    if (floor_spots(world, rests, kLevel) >= kFloorSpots) {
+    const sh::Solid turned = lying(open);
+    const bool lies = floor_spots(world, turned, 1) >= kFloorSpots;
+    const bool for_good = number_of(b, "wait", 3) < 0;
+    if (!(for_good && lies) && floor_spots(world, rests, kLevel) >= kFloorSpots) {
       world.solids[world.count++] = rests;
       rest_ramps.push_back(e);
       continue;
     }
-    const sh::Solid turned = lying(open);
-    if (floor_spots(world, turned, 1) < kFloorSpots) continue;
+    if (!lies) continue;
     NavBridge br;
     br.ent = e;
     br.spawn = de.origin;
