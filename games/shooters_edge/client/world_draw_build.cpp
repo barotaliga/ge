@@ -479,6 +479,7 @@ WorldDrawPtr create_world_draw(ge::gpu::Device& d, const SearchPath& files, cons
   WorldDrawPtr f = begin_world(d, std::move(read), width, height, format, picture, weapons, error);
   if (!f || !finish_world(d, *f, width, height, error)) return nullptr;
   wait_living(f->living);  // a lab's first picture is lit as its last
+  if (f->extras) wait_extras_living(*f->extras);
   return f;
 }
 
@@ -644,11 +645,16 @@ ge::render::AssetLists world_asset_lists(const WorldDrawPtr& world) {
   return lists;
 }
 
+uint64_t world_frame(const WorldDraw& f) { return f.rec.frame; }
+
 void record_span(const WorldDraw& f, PassTimes& p) {
-  span_add(p, f.rec.stats.gpu_span_ms());
-  for (int i = 0; i < f.rec.stats.count; i++) {
-    const gr::PassStat& s = f.rec.stats.passes[size_t(i)];
-    if (s.draws > 0 || s.dispatches > 0) pass_add(p, s.name, s.gpu_ms);
+  const gr::FrameStats& stats = f.rec.stats;
+  if (stats.timed_count == 0 || stats.timed_frame == p.timed_frame) return;
+  p.timed_frame = stats.timed_frame;
+  span_add(p, stats.gpu_span_ms());
+  for (int i = 0; i < stats.timed_count; i++) {
+    const gr::TimedPass& s = stats.timed[size_t(i)];
+    if (s.worked) pass_add(p, s.name, s.gpu_ms);
   }
 }
 

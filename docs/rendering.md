@@ -1598,6 +1598,8 @@ out at the pixel, every frame, from the lamps as they are now.
   the walls it mirrors. With no grid the picture is the grey one to the bit. A body whose shader
   is given the day (`open_sky`) builds its grid without it (`PoolSpec::day`), and a moment's light
   that is already among the frame's lamps (`render/lights.hpp`) is no guest: each counts once.
+  The classic maps lay it on water alone (`kits/brush/app/bsp_pools_living.hpp`): lava and slime
+  glow, and a room's light washed their colours out.
 
 The solver gives the same bits on any number of workers. Its long stages run on threads of their own
 in many small parts (`relight/crew.hpp`): while a map loads, the shared pool is busy with its

@@ -319,7 +319,8 @@ TEST(a_still_walls_shader_holds_nothing_of_a_movers_light) {
   CHECK(wall.find("relight_surface(") != std::string::npos);
   CHECK(wall.find("mover_lights(") == std::string::npos);
   CHECK(wall.find("lightmap(") == std::string::npos);
-  CHECK(other.find("relight_surface(") == std::string::npos);
+  // A door at rest takes the light of the sheet it lies on, and its own as it moves off.
+  CHECK(other.find("relight_surface(") != std::string::npos);
   CHECK(other.find("mover_lights(") != std::string::npos);
 }
 
