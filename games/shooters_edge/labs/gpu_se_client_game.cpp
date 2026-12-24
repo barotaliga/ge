@@ -469,7 +469,9 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     if (!held.hand.at_eye) lab.note("no weapon is drawn: the game's held weapons did not load");
     // `--remix-items=se`: ours in the hand (own_held.hpp).
     const std::string ours[] = {lab.arg("models")};
-    cl::held_for_world(own_held, looks[1].own_things, draw_game, ours, weapons);
+    cl::held_for_world(own_held, looks[1].own_things, draw_game, ours, weapons,
+                       ge::classic::content::plays_mission_pack(
+                           files, *ge::classic::content::find_profile(draw_game.game->id)));
     if (!own_held.models.empty()) {
       weapons = own_held.models;
       held.hand.at_eye = own_held.ours != 0;

@@ -10,6 +10,7 @@
 
 #include "core/output.hpp"
 #include "shooters_edge/classic/own_arsenal.hpp"
+#include "shooters_edge/view/held_run.hpp"
 #include "shooters_edge/view/weapons.hpp"
 
 namespace shooters_edge::client {
@@ -145,6 +146,7 @@ std::span<const ge::viewmodel::HeldModel> held_for_world(
     } else if (game.game->id == "q2") {
       mix(kept, game, held);
     }
+    view::fit_poses(kept.models);
   }
   return kept.models.empty() ? held : std::span<const ge::viewmodel::HeldModel>(kept.models);
 }
