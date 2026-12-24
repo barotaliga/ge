@@ -1,12 +1,14 @@
-// The standing water's waves, reach and drops (standing.hpp).
+// The standing water's waves, reach and drops (standing.hpp); its surface for a drawer is
+// standing_field.cpp's.
 //
-// ge:summary Defines standing water: the wave steps, the arms round a body, the drops' ways
+// ge:summary Defines standing water: the wave steps, the hold on a body, the drops' ways
 // ge:keywords water standing teleporter portal wave-step neumann arms hold spring drops hermite
 // ge:skill water
 // ge:test tests/water_standing_test.cpp
 #include "water/standing.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include "core/libm/libm.hpp"
@@ -25,65 +27,7 @@ constexpr double kStiff = 0.62;    // of the longest step the grid takes (Couran
 constexpr double kSpring = 13.0;   // rad/s: how fast the arms follow a body
 constexpr double kSettles = 0.55;  // of critical damping: they overshoot a little
 constexpr double kNearest = 0.55;  // m from the sheet a body's middle is when it is in its grip
-constexpr double kRimHeld = 0.09;  // m from the frame over which the arms die out
 constexpr double kDropFall = 3.0;  // m/s^2: how a drop sags on its way
-
-size_t cell_of(const StandingWater& w, int i, int j) {
-  return static_cast<size_t>(j) * static_cast<size_t>(w.nx) + static_cast<size_t>(i);
-}
-
-// From one x to another, the short way round a column.
-double along(const StandingWater& w, double dx) {
-  const double about = 2 * w.half[0];
-  return w.round ? dx - about * std::floor(dx / about + 0.5) : dx;
-}
-
-double bell(double x) { return libm::exp(-x * x); }
-
-// How far the arms round a held body reach at (x, y), m, and how much they lean in.
-double arms(const StandingWater& w, const StandingWater::Held& b, double x, double y,
-            double& close) {
-  const double dx = along(w, x - b.at[0]) / (b.half[0] * 1.02),
-               dy = (y - b.at[1]) / (b.half[1] * 1.0);
-  const double r = core::hypot(dx, dy);
-  if (r > 2.6) return 0;
-  const double grip = clamp(b.hold, 0.0, 1.3);
-  const double swell = 0.13 * grip * (1 - 0.65 * smoothstep(0.35, 0.95, grip)) * bell(r / 0.95);
-  const double near = smoothstep(0.22, 1.0, grip);
-  if (near <= 0) return swell;
-  // Arms at uneven places round the outline, each its own length, all swaying.
-  const double turn = libm::atan2(dy, dx), own = b.id * 1.7;
-  const double sway = 0.35 * libm::sin(2.3 * w.time + own);
-  const double five = 0.5 + 0.5 * libm::cos(5 * turn + sway + 0.6 * libm::sin(turn + own));
-  const double long_ones = 0.72 + 0.28 * libm::sin(3 * turn + 1.9 * w.time + 2 * own);
-  const double arm = (0.34 + 0.66 * five * five) * long_ones;
-  const double wall = bell((r - 1.06) / 0.27);
-  close = std::max(close, near * wall * arm);
-  return swell + w.settings.reach * near * wall * arm - 0.05 * near * bell(r / 0.55);
-}
-
-constexpr double kCrownLife = 0.62;  // s
-
-// How far a crown stands out at (x, y), m, along its own side.
-double crown_at(const StandingWater& w, const StandingCrown& c, double now, double x, double y) {
-  const double t = now - c.born;
-  if (t <= 0 || t >= kCrownLife) return 0;
-  const double dx = along(w, x - c.at[0]), dy = y - c.at[1];
-  const double r = core::hypot(dx, dy);
-  // The wall opens fast and then slower, and is up in a few hundredths of a second.
-  const double out = c.wide * (1 + 1.5 * (1 - libm::exp(-6 * t)));
-  if (r > out + 3 * c.wide + 0.1) return 0;
-  const double up = smoothstep(0, 0.07, t) * (1 - smoothstep(0.12, 0.50, t));
-  const double thick = 0.022 + 0.20 * c.wide;
-  const double turn = libm::atan2(dy, dx) + c.turn;
-  const double points = 0.5 + 0.5 * libm::cos(9 * turn + 1.3 * libm::sin(2 * turn));
-  const double ragged = 0.42 + 0.40 * points * points + 0.18 * libm::sin(4 * turn + 2.1 * c.turn);
-  double z = c.high * up * ragged * bell((r - out) / thick);
-  // The hole closes and its middle leaps up after the wall has begun to sink.
-  const double leap = smoothstep(0.13, 0.24, t) * (1 - smoothstep(0.30, 0.60, t));
-  z += 0.85 * c.high * leap * bell(r / (0.022 + 0.24 * c.wide));
-  return z - 0.35 * c.high * (1 - smoothstep(0.0, 0.16, t)) * bell(r / std::max(out, 0.03));
-}
 
 void wave_step(StandingWater& w) {
   const double dt = kStandingStep;
@@ -92,19 +36,20 @@ void wave_step(StandingWater& w) {
   const auto keep = static_cast<float>(1 - w.settings.drag * dt);
   const auto back = static_cast<float>(w.settings.pull * dt * dt);
   const auto nx = static_cast<size_t>(w.nx), ny = static_cast<size_t>(w.ny);
-  const size_t before = w.round ? nx - 1 : 0, after = w.round ? 0 : nx - 1;
   // `was` becomes the next state in place: each cell needs only its own older height.
   for (size_t j = 0; j < ny; ++j) {
     const float* row = &w.h[j * nx];
     const float* down = j > 0 ? row - nx : row;
     const float* up = j + 1 < ny ? row + nx : row;
     float* next = &w.was[j * nx];
-    for (size_t i = 0; i < nx; ++i) {
+    const auto cell = [&](size_t i, float l, float r) {
       const float c = row[i];
-      const float l = row[i > 0 ? i - 1 : before], r = row[i + 1 < nx ? i + 1 : after];
       next[i] = c + keep * (c - next[i]) + ax * (l + r - 2 * c) + ay * (down[i] + up[i] - 2 * c) -
                 back * c;
-    }
+    };
+    cell(0, row[w.round ? nx - 1 : 0], row[1]);
+    for (size_t i = 1; i + 1 < nx; ++i) cell(i, row[i - 1], row[i + 1]);
+    cell(nx - 1, row[nx - 2], row[w.round ? 0 : nx - 1]);
   }
   w.h.swap(w.was);
 }
@@ -224,15 +169,27 @@ void stir_standing(StandingWater& w, double x, double y, double push, double wid
   }
   const int j0 = std::max(static_cast<int>(std::floor((y + w.half[1] - out) / w.cell[1])), 0);
   const int j1 = std::min(static_cast<int>(std::ceil((y + w.half[1] + out) / w.cell[1])), w.ny - 1);
+  if (i1 < i0) return;
+  // exp(-(x^2 + y^2)) is one along x times one along y.
+  std::array<float, kStandingCells> fall, off;
+  const auto n = static_cast<size_t>(i1 - i0 + 1);
+  for (size_t k = 0; k < n; ++k) {
+    const double dx = ((i0 + static_cast<int>(k) + 0.5) * w.cell[0] - w.half[0] - x) / wide;
+    off[k] = static_cast<float>(dx * dx);
+    fall[k] = static_cast<float>(libm::exp(-dx * dx));
+  }
+  const auto from = static_cast<size_t>(((i0 % w.nx) + w.nx) % w.nx);
+  const size_t before_seam = std::min(n, static_cast<size_t>(w.nx) - from);
   for (int j = j0; j <= j1; ++j) {
-    const double dy = (j + 0.5) * w.cell[1] - w.half[1] - y;
-    for (int i = i0; i <= i1; ++i) {
-      const double dx = (i + 0.5) * w.cell[0] - w.half[0] - x;
-      const double r2 = (dx * dx + dy * dy) / (wide * wide);
-      const double shape = (1 - 0.55 * r2) * libm::exp(-r2);
-      w.was[cell_of(w, w.round ? ((i % w.nx) + w.nx) % w.nx : i, j)] -=
-          static_cast<float>(push * shape * kStandingStep);
-    }
+    const double dy = ((j + 0.5) * w.cell[1] - w.half[1] - y) / wide;
+    const auto high = static_cast<float>(push * libm::exp(-dy * dy) * kStandingStep);
+    const auto y2 = static_cast<float>(dy * dy);
+    const auto shove = [&](float* row, size_t a, size_t b) {
+      for (size_t k = a; k < b; ++k) row[k - a] -= high * fall[k] * (1 - 0.55f * (off[k] + y2));
+    };
+    float* row = &w.was[static_cast<size_t>(j) * static_cast<size_t>(w.nx)];
+    shove(row + from, 0, before_seam);
+    shove(row, before_seam, n);
   }
 }
 
@@ -247,7 +204,7 @@ void splash_standing(StandingWater& w, const StandingSplash& s) {
   crown.high = 0.034 * s.speed + 0.42 * s.wide;
   crown.side = side;
   crown.born = w.time + w.left;
-  crown.turn = kTau * core::next(w.rng);
+  crown_points(kTau * core::next(w.rng), crown.points);
   w.crowns.push_back(crown);
   const double long_way = std::max(core::hypot3(s.way[0], s.way[1], s.way[2]), 1e-9);
   const double way[3] = {s.way[0] / long_way, s.way[1] / long_way, s.way[2] / long_way};
@@ -304,49 +261,9 @@ void step_standing(StandingWater& w, double dt, std::span<const StandingBody> bo
     breathe(w);
     hold_step(w);
     land_drops(w);
-    std::erase_if(w.crowns, [&](const StandingCrown& c) { return w.time > c.born + kCrownLife; });
+    std::erase_if(w.crowns,
+                  [&](const StandingCrown& c) { return w.time > c.born + kStandingCrownLife; });
     wave_step(w);
-  }
-}
-
-void standing_field(const StandingWater& w, std::vector<float>& out) {
-  const size_t cells = w.h.size();
-  out.assign(cells * 4, 0.0f);
-  const double part = w.left / kStandingStep;  // between the last two steps
-  for (int j = 0; j < w.ny; ++j) {
-    const double y = (j + 0.5) * w.cell[1] - w.half[1];
-    for (int i = 0; i < w.nx; ++i) {
-      const double x = (i + 0.5) * w.cell[0] - w.half[0];
-      const size_t c = cell_of(w, i, j);
-      double z = core::lerp(static_cast<double>(w.was[c]), static_cast<double>(w.h[c]), part);
-      double close = 0;
-      if (!w.held.empty() || !w.crowns.empty()) {
-        const double rim = (w.round ? 1 : smoothstep(0, kRimHeld, w.half[0] - std::fabs(x))) *
-                           smoothstep(0, kRimHeld, w.half[1] - std::fabs(y));
-        for (const StandingWater::Held& b : w.held)
-          if (b.hold > 1e-3) z += b.side * arms(w, b, x, y, close) * rim;
-        for (const StandingCrown& o : w.crowns)
-          z += o.side * crown_at(w, o, w.time + w.left, x, y) * rim;
-        close *= rim;
-      }
-      out[c * 4] = static_cast<float>(z);
-      out[c * 4 + 3] = static_cast<float>(close);
-    }
-  }
-  for (int j = 0; j < w.ny; ++j) {
-    for (int i = 0; i < w.nx; ++i) {
-      const int l = i > 0 ? i - 1 : w.round ? w.nx - 1 : 0;
-      const int r = i + 1 < w.nx ? i + 1 : w.round ? 0 : i;
-      const int between = w.round ? 2 : r - l;
-      const int d = std::max(j - 1, 0), u = std::min(j + 1, w.ny - 1);
-      const size_t c = cell_of(w, i, j) * 4;
-      out[c + 1] = static_cast<float>(
-          static_cast<double>(out[cell_of(w, r, j) * 4] - out[cell_of(w, l, j) * 4]) /
-          (between * w.cell[0]));
-      out[c + 2] = static_cast<float>(
-          static_cast<double>(out[cell_of(w, i, u) * 4] - out[cell_of(w, i, d) * 4]) /
-          ((u - d) * w.cell[1]));
-    }
   }
 }
 
