@@ -1893,7 +1893,7 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
     }
   }
   // Kept for a button to shoot: no more of them at a foe while the axe is on its way up.
-  if (held && f.bot.aiming && !spends(f, st, *held))
+  if (held && f.bot.aiming && loaded(st, *held) && !spends(f, st, *held))
     cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonAttack);
   if (!clicked) f.bot.finger.step(msec / 1000.0, false, false, 0);  // nothing to fire at: let go
   if (clicked) f.after_left = kAfterShots;  // in sight: a loss earns its rockets again
