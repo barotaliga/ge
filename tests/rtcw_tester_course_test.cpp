@@ -34,7 +34,7 @@ std::vector<Box> flooded() {
                         {400, 700, -64, 64, -232, -80},
                         {400, 700, -64, 64, 8, 500}});
 }
-constexpr Vec3f kBottom{300, 0, -176}, kSluice{600, 0, -56};
+constexpr Vec3f kSluice{600, 0, -56};
 
 TEST(he_dives_to_the_bottom_and_rises_to_a_sluice) {
   Course c(flooded(), {}, "");
