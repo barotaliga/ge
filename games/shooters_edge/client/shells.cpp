@@ -109,7 +109,8 @@ void throw_case(Cases& c, const Ejection& e, const double port[3], const double 
   const double u = e.up_mps * ge::core::range(rng, 0.7, 1.3);
   const double b = e.back_mps * ge::core::range(rng, 0.6, 1.4);
   // Flicked out sideways: end over end about the gun's top, and tipping a little.
-  const double over = ge::core::range(rng, 12, 30) * (ge::core::chance(rng, 0.5) ? 1 : -1);
+  const double turns = ge::core::range(rng, 12, 30);
+  const double over = ge::core::chance(rng, 0.5) ? turns : -turns;
   const double tip = ge::core::range(rng, -6, 6);
   const ge::classic::CasingSize size = ge::classic::casing_size(e.casing);
   ThrownCase out;

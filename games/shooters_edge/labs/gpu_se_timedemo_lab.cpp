@@ -489,12 +489,13 @@ std::string passes_over(const Played& p, size_t i, double least, size_t most) {
   return over_line(over, most);
 }
 
-std::string span_text(double span) { return std::isnan(span) ? "-" : fixed(span, 1); }
+std::string span_text(const Played& p, size_t i) {  // "-": skipped, or no adapter
+  return i >= p.frame_span.size() || std::isnan(p.frame_span[i]) ? "-" : fixed(p.frame_span[i], 1);
+}
 
 // THE SLOW FRAMES: every timed frame over twice the median, counted, and the dearest of them with
-// the GPU's own span of it beside it (none where the GPU's times skipped it) and the zones that ran
-// longest past their own medians: a frame slow on the CPU names its zone, one slow on the GPU shows
-// a long span with no zone past its usual.
+// the GPU's own span and the zones that ran longest past their own medians: a frame slow on the CPU
+// names its zone, one slow on the GPU shows a long span with no zone past its usual.
 void slow_frames(gl::Lab& lab, const Played& p, const std::vector<double>& frame_s, double p50_ms) {
   if (p.frame_zones.size() != frame_s.size() || frame_s.empty()) return;
   std::vector<size_t> slow;
@@ -516,7 +517,7 @@ void slow_frames(gl::Lab& lab, const Played& p, const std::vector<double>& frame
                  {}};
   for (size_t k = 0; k < slow.size() && k < 24; k++)
     t.rows.push_back({std::to_string(slow[k]), fixed(frame_s[slow[k]] * 1e3, 1),
-                      span_text(p.frame_span[slow[k]]), zones_over(p, slow[k], 0.5, 4)});
+                      span_text(p, slow[k]), zones_over(p, slow[k], 0.5, 4)});
   lab.note("slow frames: " + std::to_string(slow.size()) + " of " + std::to_string(frame_s.size()) +
            " over twice the median (" + fixed(2 * p50_ms, 1) + " ms)");
   lab.table(t, gl::Det::measured);
@@ -539,7 +540,7 @@ void asked_frames(gl::Lab& lab, const Played& p, const std::vector<double>& fram
   std::sort(rows.begin(), rows.end());
   rows.erase(std::unique(rows.begin(), rows.end()), rows.end());
   for (const size_t i : rows)
-    t.rows.push_back({std::to_string(i), fixed(frame_s[i] * 1e3, 2), span_text(p.frame_span[i]),
+    t.rows.push_back({std::to_string(i), fixed(frame_s[i] * 1e3, 2), span_text(p, i),
                       zones_over(p, i, 0.05, 8), passes_over(p, i, 0.05, 6)});
   if (!t.rows.empty()) lab.table(t, gl::Det::measured);
 }
