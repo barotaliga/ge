@@ -195,6 +195,13 @@ void create_room_probe(gpu::Device& device, gpu::PipelineSet& pipelines, RoomPro
   fragment.entryPoint = probe.still ? "fs_still" : "fs_main";
   fragment.targetCount = 1;
   fragment.targets = &colour;
+  wgpu::ConstantEntry sky{};
+  sky.key = "kSky";
+  sky.value = settings.sky;
+  if (probe.still) {
+    fragment.constantCount = 1;
+    fragment.constants = &sky;
+  }
   wgpu::RenderPipelineDescriptor desc{};
   desc.label = "room_probe.keep";
   desc.layout = make_pipeline_layout(device, "room_probe.keep", {probe.layout});
