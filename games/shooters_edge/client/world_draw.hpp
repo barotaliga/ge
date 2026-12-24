@@ -203,8 +203,11 @@ bool warm_world(ge::gpu::Device& device, WorldDraw& w, const ge::render::FrameVi
 // own sky, at the picture's sv_hour.
 void world_sun(const WorldDraw& w, ge::render::FrameView view, double out[3]);
 
-// The last GPU reading of the frame's span (a frame or more late) into `p`; nothing when the GPU
-// has no timestamp queries.
+// The number of the frame `w` drew last, from 1: what a GPU reading names its frame by.
+uint64_t world_frame(const WorldDraw& w);
+// The GPU's newest reading into `p`: the span and the passes of the frame it is OF, a frame or more
+// before the last one drawn (p.timed_frame says which). Nothing when that frame is in `p` already,
+// or the GPU has no timestamp queries.
 void record_span(const WorldDraw& w, PassTimes& p);
 // The last frame's stats (its passes, their CPU and GPU times): what gpustats reads
 // (render/gpu_watch.hpp).
