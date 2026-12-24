@@ -88,15 +88,17 @@ One unit of the game is 0.025 m.
 | `bullets_small`, `bullets_large` | cartridges | 50 | 100 |
 | `slugs_small`, `slugs_large` | slugs | 10 | 20 |
 | `bombs_small`, `bombs_large` | pipe bombs and hand grenades | 5 | 10 |
-
 | `mines_small`, `mines_large` | mines | 5 | 10 |
 | `charges_small`, `charges_large` | planted charges | 1 | 3 |
 | `heavy_small`, `heavy_large` | heavy rounds | 30 | 60 |
 | `rifle_small`, `rifle_large` | rifle rounds | 10 | 30 |
 | `fuel_small`, `fuel_large` | fuel for the flamethrower | 50 | 100 |
+| `pulses_small`, `pulses_large` | the pulse cannon's capsules | 10 | 50 |
+| `belts_small`, `belts_large` | the minigun's belts, where cartridges lie beside them | 100 | 100 |
 
-Bullets, slugs and bombs are Quake II's and Quake III Arena's; mines and charges their mission
-packs' and Quake's; the last three, with charges and bullets, Return to Castle Wolfenstein's.
+Bullets, slugs and bombs are Quake II's and Quake III Arena's; mines, charges, pulses and belts their
+mission packs' and Quake's; heavy rounds, rifle rounds and fuel, with charges and bullets, Return to
+Castle Wolfenstein's.
 
 - The small one and the large one of a kind are told apart by size and outline; the kinds by what
   shows in them, not by colour alone.
@@ -115,7 +117,7 @@ the others by outline alone; the trail, the light and the blast are the engine's
 | `shot_grenade` | hand grenade | 11 to 14 | 900 | the same; it is the one the hand held |
 | `shot_nail` | nailgun | 10 to 13 | 120 | point first; fifty in the air at once |
 | `shot_mine` | mine launcher | 9 to 12 across | 900 | flat, spinning like a thrown plate; then still, its foot on a floor, a wall or a ceiling |
-| `shot_charge` | planted charge | 11 to 14 | 900 | tumbles, then lies or stands |
+| `shot_charge` | planted charge | 15 to 19 with its stake | 900 | tumbles, then lies or stands |
 | `shot_iron` | iron grenade | 7 to 9 | 900 | rolls and bounces as a ball does |
 | `shot_spike` | heavy nailgun | 14 to 18 | 200 | point first; told from the nail by its size and its fins |
 
