@@ -23,10 +23,10 @@
 //   shoot_portals(water, from, to, ...)      a shot's or a missile's way this frame
 //   cross_portal(water, at, way, ...)        somebody taken by one, or come out of one
 //
-// ge:summary A teleporter's standing water: seen through, mirroring, reaching for whoever comes near
-// ge:keywords render portal teleporter water standing-water reflection refraction volume splash grab
-// ge:keywords create_portal_water set_portals prepare_portal_water encode_portal_water shoot_portals
-// ge:keywords cross_portal PortalLook PortalBody arms threads motes
+// ge:summary A teleporter's standing water: seen through, mirroring, reaching for whoever is near
+// ge:keywords render portal teleporter water standing-water reflection refraction volume splash
+// ge:keywords grab create_portal_water set_portals prepare_portal_water encode_portal_water
+// ge:keywords shoot_portals cross_portal arms threads motes
 // ge:skill render water
 // ge:test tests/render_portal_water_test.cpp
 #pragma once

@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "core/libm/libm.hpp"
+#include "core/math.hpp"
 #include "gpu_glass_stage.hpp"
 #include "gpu_glass_world.hpp"
 #include "lab/lab.hpp"
@@ -194,7 +195,7 @@ struct Run {
       for (const gr::PortalWater::Pool& p : stage.portals.pools) {
         const ge::glass::Sheet& c = stage.portals.plan.sheets[p.front];
         const double away =
-            std::hypot(c.middle.x - eye[0], c.middle.y - eye[1], c.middle.z - eye[2]);
+            ge::core::hypot3(c.middle.x - eye[0], c.middle.y - eye[1], c.middle.z - eye[2]);
         if (away < best) s = &c, best = away;
       }
       if (!s) return;
@@ -255,7 +256,8 @@ struct Run {
     double best = 1e9, off = 0;
     for (const gr::PortalWater::Pool& p : stage.portals.pools) {
       const ge::glass::Sheet& c = stage.portals.plan.sheets[p.front];
-      const double d2 = std::hypot(c.middle.x - at[0], c.middle.y - at[1], c.middle.z - at[2]);
+      const double d2 =
+          ge::core::hypot3(c.middle.x - at[0], c.middle.y - at[1], c.middle.z - at[2]);
       if (d2 >= best) continue;
       best = d2;
       off = (at[0] - c.middle.x) * c.normal.x + (at[1] - c.middle.y) * c.normal.y +
