@@ -2,7 +2,7 @@
 title: A white spot under the living light is a learnt lamp no measured wall holds: replay the solve apart
 date: 2026-12-24
 scope: engine/relight/learn.cpp, engine/relight/solve.cpp
-concepts: [living-light, glare, learn_lamps, forget_unseen, dim_near, lightmap, replay, outlier]
+concepts: [living-light, glare, learnt-lamp, unseen-lamp, lightmap, replay, outlier]
 ---
 
 A least-squares fit says nothing of a lamp whose tiles give it almost no light: any colour, however
