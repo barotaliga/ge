@@ -57,6 +57,32 @@ sb::NavMover crusher(bool stays) {
   return mv;
 }
 
+// A box of `contents` as a brush.
+sh::Brush block_of(sh::Vec3f lo, sh::Vec3f hi, int contents) {
+  sh::Brush b;
+  b.contents = contents;
+  b.planes = {{{1, 0, 0}, hi.x},   {{-1, 0, 0}, -lo.x}, {{0, 1, 0}, hi.y},
+              {{0, -1, 0}, -lo.y}, {{0, 0, 1}, hi.z},   {{0, 0, -1}, -lo.z}};
+  return b;
+}
+
+// The links into and out of the floors marked `harm` cut, and with `walks` every jump and drop.
+void cut_links(sb::NavGraph& g, const std::vector<uint8_t>& harm, bool walks) {
+  std::vector<sb::NavLink> kept;
+  for (size_t n = 0; n < g.nodes.size(); n++) {
+    const int32_t first = static_cast<int32_t>(kept.size());
+    for (int32_t k = 0; k < g.nodes[n].links; k++) {
+      const sb::NavLink& l =
+          g.links[static_cast<size_t>(g.nodes[n].first_link) + static_cast<size_t>(k)];
+      if (!harm[n] && !harm[static_cast<size_t>(l.to)] && (!walks || l.kind == sb::NavKind::walk))
+        kept.push_back(l);
+    }
+    g.nodes[n].first_link = first;
+    g.nodes[n].links = static_cast<int32_t>(kept.size()) - first;
+  }
+  g.links = kept;
+}
+
 }  // namespace
 
 TEST(the_floor_under_a_crusher_that_stays_down_harms_and_its_top_does_not) {
@@ -469,19 +495,12 @@ TEST(steps_slid_out_from_under_a_plinth_are_a_stair_and_one_slab_alone_is_not) {
 
 TEST(a_pit_of_slime_is_jumped_down_over_where_the_way_round_is_long_or_none) {
   // e2m5's: a ledge, slime far under it, and a platform 96 lower a run and a jump across.
-  const auto brush = [](sh::Vec3f lo, sh::Vec3f hi, int contents) {
-    sh::Brush b;
-    b.contents = contents;
-    b.planes = {{{1, 0, 0}, hi.x},   {{-1, 0, 0}, -lo.x}, {{0, 1, 0}, hi.y},
-                {{0, -1, 0}, -lo.y}, {{0, 0, 1}, hi.z},   {{0, 0, -1}, -lo.z}};
-    return b;
-  };
   const std::vector<sh::Brush> brushes = {
-      brush({-160, -512, -320}, {-128, 512, 256}, sh::kContentsSolid),
-      brush({-128, 128, -320}, {128, 512, 0}, sh::kContentsSolid),
-      brush({-128, -512, -320}, {128, -96, -96}, sh::kContentsSolid),
-      brush({-128, -96, -320}, {128, 128, -192}, sh::kContentsSolid),
-      brush({-128, -96, -192}, {128, 128, -150}, sh::kContentsSlime)};
+      block_of({-160, -512, -320}, {-128, 512, 256}, sh::kContentsSolid),
+      block_of({-128, 128, -320}, {128, 512, 0}, sh::kContentsSolid),
+      block_of({-128, -512, -320}, {128, -96, -96}, sh::kContentsSolid),
+      block_of({-128, -96, -320}, {128, 128, -192}, sh::kContentsSolid),
+      block_of({-128, -96, -192}, {128, 128, -150}, sh::kContentsSlime)};
   const sh::ModelData map = sh::build_brush_model(brushes);
   const sh::BrushModel model = map.model();
   sh::MoveWorld world;
@@ -498,23 +517,45 @@ TEST(a_pit_of_slime_is_jumped_down_over_where_the_way_round_is_long_or_none) {
   };
   for (size_t n = 0; n < g.nodes.size(); n++) harm[n] = g.nodes[n].origin.z < -120 ? 1 : 0;
   // The pit's floor is no way: its links in and out are cut as harm's are.
-  std::vector<sb::NavLink> kept;
-  for (size_t n = 0; n < g.nodes.size(); n++) {
-    const int32_t first = static_cast<int32_t>(kept.size());
-    for (int32_t k = 0; k < g.nodes[n].links; k++) {
-      const sb::NavLink& l =
-          g.links[static_cast<size_t>(g.nodes[n].first_link) + static_cast<size_t>(k)];
-      if (!harm[n] && !harm[static_cast<size_t>(l.to)]) kept.push_back(l);
-    }
-    g.nodes[n].first_link = first;
-    g.nodes[n].links = static_cast<int32_t>(kept.size()) - first;
-  }
-  g.links = kept;
+  cut_links(g, harm, false);
   CHECK(!over(sb::nav_route(g, ledge, low, search)));
   CHECK(sb::nav_pit_jumps(world, sh::MoveSettings{}, sb::NavSettings{}, harm, g) == 1);
   CHECK(over(sb::nav_route(g, ledge, low, search)));
   // Once it is a link the others would save nothing.
   CHECK(sb::nav_pit_jumps(world, sh::MoveSettings{}, sb::NavSettings{}, harm, g) == 0);
+}
+
+// lab's alcoves, a switch in each, over the slime beside its bridge: a run's jump comes down 20
+// units past the node by their edge, between two, and the build kept none of them.
+TEST(a_jump_over_slime_that_lands_between_two_nodes_leads_to_the_floor_past_it) {
+  const std::vector<sh::Brush> brushes = {
+      block_of({-160, -400, -320}, {-128, 400, 256}, sh::kContentsSolid),
+      block_of({-128, 72, -320}, {128, 400, 0}, sh::kContentsSolid),
+      block_of({-128, -400, -320}, {128, -72, 0}, sh::kContentsSolid),
+      block_of({-128, -72, -320}, {128, 72, -192}, sh::kContentsSolid),
+      block_of({-128, -72, -192}, {128, 72, -150}, sh::kContentsSlime)};
+  const sh::ModelData map = sh::build_brush_model(brushes);
+  const sh::BrushModel model = map.model();
+  sh::MoveWorld world;
+  sb::map_world(model, world);
+  sb::NavGraph g;
+  sb::build_nav(world, {}, sh::MoveSettings{}, sb::NavSettings{}, g);
+  std::vector<uint8_t> harm(g.nodes.size(), 0);
+  for (size_t n = 0; n < g.nodes.size(); n++) harm[n] = g.nodes[n].origin.z < -120 ? 1 : 0;
+  cut_links(g, harm, true);
+  const int32_t north = sb::nav_nearest(g, {0, 300, 24}), south = sb::nav_nearest(g, {0, -300, 24});
+  ge::ai::Search search;
+  CHECK(sb::nav_route(g, north, south, search).nodes.empty());
+  const sh::MoveSettings move{};
+  CHECK(sb::nav_pocket_jumps(world, move, sb::NavSettings{}, harm, g) > 0);
+  CHECK(!sb::nav_route(g, north, south, search).nodes.empty());
+  CHECK(!sb::nav_route(g, south, north, search).nodes.empty());
+  // Reached now, no more are wanted; and a floor too far for a run is left alone.
+  CHECK(sb::nav_pocket_jumps(world, move, sb::NavSettings{}, harm, g) == 0);
+  cut_links(g, harm, true);
+  sh::MoveSettings slow{};
+  slow.maxspeed = 160;
+  CHECK(sb::nav_pocket_jumps(world, slow, sb::NavSettings{}, harm, g) == 0);
 }
 
 TEST(nobody_falls_down_the_shaft_of_a_plat_a_touch_calls) {

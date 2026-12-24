@@ -1374,6 +1374,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   open_doors_as_floor(s, spec, out.tracer.get(), blocks, out.world, out.bridges, sunk, covers);
   map_nav_parts::turned_floors(s, spec, out.tracer.get(), blocks, out.world, out.bridges,
                                out.rest_ramps, out.trap_lips);
+  map_nav_parts::walls_put_up(s, spec, out.tracer.get(), blocks, out.world, out.bridges);
   add_walls(s, spec, out.tracer.get(), blocks, out.world);
   out.movers = movers_of(s, spec, out.tracer.get(), blocks, sunk, covers);
   sb::nav_trap_floors(out.movers, out.world, out.bridges);
@@ -1405,8 +1406,9 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
                             ? s.models[static_cast<size_t>(mi)].c_str()
                             : nullptr;
     AbsBox ab = abs_box(s, spec, br.ent, model);
-    if ((br.turns || br.lit) && model != nullptr) {  // turned up or off now: as the map drew it
-      const ModelBox mb = model_box(spec, std::atoi(model + 1));
+    if (br.wall > 0 || ((br.turns || br.lit) && model != nullptr)) {
+      // Turned up or off now: as the map drew it.
+      const ModelBox mb = model_box(spec, br.wall > 0 ? br.wall : std::atoi(model + 1));
       ab = {br.spawn + mb.mins, br.spawn + mb.maxs};
     }
     // Out, and a player's half-width beyond its edge (a node there stands on it too).
@@ -1855,7 +1857,10 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
       out.gaps_made = sb::nav_add_gap_tricks(out.world, out.move, graph, gaps, back);
     }
   }
-  if (out.hatch_drops) sb::nav_pit_jumps(out.world, out.move, set, out.harm, graph);
+  if (out.hatch_drops) {
+    sb::nav_pit_jumps(out.world, out.move, set, out.harm, graph);
+    sb::nav_pocket_jumps(out.world, out.move, set, out.harm, graph);
+  }
   // OUT OF A PIT BY ROCKET (shooterbots/escape.hpp): from every liquid at least waist deep, a
   // rocket fired down at the surface throws a swimmer backed against the wall onto the ledge behind
   // him (dm2's lava under the red armour has no other way out); landing on the main part's dry

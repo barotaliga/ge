@@ -158,6 +158,8 @@ sh::Vec3f spawned_at(const sb::EntityBlock& b) {
 bool locked_moved(const WayThrough& w, const ge::shooterbots::BotView& s, size_t k) {
   const sh::Edict& d = s.sv.edicts[static_cast<size_t>(w.locked[k])];
   const uint8_t kind = k < w.locked_turns.size() ? w.locked_turns[k] : 0;
+  if (kind == kLockedUnmet)
+    return std::find(w.met.begin(), w.met.end(), static_cast<int>(w.locked[k])) != w.met.end();
   if (d.free) return true;  // gone: a field turned off, a wall blown away
   // Out, or a pillar on its way up: he goes to it at once, for it stands only its wait (e2m6's
   // stair, up for ten seconds, was set out for once it stood, and sank under him near its top).

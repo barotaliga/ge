@@ -69,6 +69,11 @@ void turned_floors(const BotView& s, const ge::shooter::MapSpec& spec,
                    ge::brush::BrushTracer* tracer, const std::vector<EntityBlock>& blocks,
                    ge::shooter::MoveWorld& world, std::vector<NavBridge>& bridges,
                    std::vector<int32_t>& rest_ramps, std::vector<int32_t>& trap_lips);
+// THE WALLS PUT UP AS A FLOOR (map_nav_ramps.cpp): a named `func_wall` that starts off and lies
+// flat with room on it, a floor of `world` where the map drew it and a bridge (`NavBridge::wall`).
+void walls_put_up(const BotView& s, const ge::shooter::MapSpec& spec,
+                  ge::brush::BrushTracer* tracer, const std::vector<EntityBlock>& blocks,
+                  ge::shooter::MoveWorld& world, std::vector<NavBridge>& bridges);
 // THE WAY OVER A RAMP WHILE IT IS SWUNG UP (`rest_ramps`, train's: at rest it slopes down to the
 // pools, and for the six seconds a shot button holds it up it lies across to the room with the red
 // key): a walk from the floor at its hinge to the floor past its free end, each pace proven with

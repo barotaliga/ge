@@ -114,6 +114,9 @@ int way_brief_step(WayThrough& w, const Fighter& f, const MapNav& nav, const Bot
 // keycard: left out of the nav, the keycard and all past it were out of his reach). False when `e`
 // is no lit bridge (a force field instead).
 bool way_lit_bridge(WayThrough& w, const MapNav& nav, int e);
+// A WALL PUT UP AS A FLOOR (`NavBridge::wall`), not up yet: shut to him with its nodes until it is
+// met (`WayThrough::met`). The slot it is known by, -1 when the wall of `model` is no floor.
+int way_wall_floor(WayThrough& w, const MapNav& nav, const char* model);
 
 // The toggled walls that started off and now stand up (`WayThrough::raised`): each joins the locked
 // doors, open while it is off, with the links through it shut while it stands, and the steps that

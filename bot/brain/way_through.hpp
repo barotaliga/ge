@@ -83,6 +83,7 @@ constexpr uint8_t kLockedGone = 3;   // `locked_turns`: a wall open once it is n
 constexpr uint8_t kLockedShown = 5;  // `locked_turns`: a wall open while the server shows none
 constexpr uint8_t kLockedRest = 6;   // `locked_turns`: a ramp open while it lies where it rests
 constexpr uint8_t kLockedAway = 7;   // `locked_turns`: a floor open while it is where it rests
+constexpr uint8_t kLockedUnmet = 8;  // `locked_turns`: a wall put up as a floor, open once met
 constexpr uint8_t kLockedLit = 4;    // `locked_turns`: a lit bridge open once it is solid
 constexpr double kWayTour_s = 30;    // (`complete`) the tour worked out again this often, s
 constexpr int kWayTourMax = 96;      // and over the nearest this many stops at most
@@ -266,11 +267,15 @@ struct WayThrough {
   // A toggled wall that starts off (security's field across the way to its boss): its model and the
   // steps that put it up. The server shows no wall that is off, so it joins `locked` once it is
   // seen up (`way_raised_walls`).
+  // (`floor`) Or one that is a floor (map_nav.hpp `NavBridge::wall`), shut from the start and in
+  // `met` once it is seen up or the step that puts it up is done.
   struct RaisedWall {
     std::string model;
     std::vector<int> steps;
+    int floor = -1;
   };
   std::vector<RaisedWall> raised;
+  std::vector<int> met;
   // Monsters whose death opens one of `locked` (way_gates.hpp) or brings a key (way_keys.hpp).
   std::vector<int> key_monsters;
   // A floor door that starts open and closes when fired (e3m2's over the key's pillar, shut as the
@@ -553,10 +558,13 @@ std::string way_prey_note(const WayThrough& w, const Fighter& f, const ge::shoot
 constexpr float kWayStuck = 24;
 constexpr double kWayStuck_s = 1.5;
 struct Wedge {
-  sh::Vec3f still_at;      // where he last moved from
-  double still_since = 0;  // and since when he has not
-  int64_t shoves = 0;      // commands he jumped and stepped aside to come free
-  int64_t shots = 0;       // commands he fired at a monster that held him up
+  sh::Vec3f still_at;                    // where he last moved from
+  double still_since = 0;                // and since when he has not
+  int64_t shoves = 0;                    // commands he jumped and stepped aside to come free
+  int64_t shots = 0;                     // commands he fired at a monster that held him up
+  int body = -1;                         // the body he is up against, no fight of his (-1: none)
+  double body_since = 0, body_seen = 0;  // since when, and last
+  sh::Vec3f body_at;                     // and where he stood as he came up against it
 };
 // `held`: his pilot keeps him there on purpose (waiting for a mover, lining up a jump, flying it):
 // no wedge, the stillness counted from now (`way_held`). Shoved off boss1's ledge as the ferry he

@@ -5,12 +5,13 @@
 // shuts them until it has turned. And the trapdoor that falls from under whoever steps on it
 // (city1's, two leaves over lava, 0.1 s after the trigger at its mouth): what is left to walk on is
 // the edge of the leaf hanging from its hinge, a lip along the wall, and the world holds that. And
-// a ramp's second way, over it while a button holds it swung up (`swung_spans`).
+// a ramp's second way, over it while a button holds it swung up (`swung_spans`). And the walls put
+// up as a floor over a gap (`walls_put_up`).
 //
 // ge:summary The map nav's turned floors: doors that turn down into a ramp or a plate
 // ge:keywords turned_floors turned_floor_nodes ramp drawbridge func_door_rotating hinge
 // ge:keywords swung_spans raised-ramp six-seconds shot-button
-// ge:keywords map-nav trapdoor trap-lip hanging-leaf
+// ge:keywords map-nav trapdoor trap-lip hanging-leaf walls_put_up func_wall appears lab bridge
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_q2_turned_floor_test.cpp
 #include <algorithm>
@@ -36,6 +37,9 @@ constexpr float kGrid = 16;        // the turned door's top looked at this often
 constexpr float kTrapOver = 24;    // a trap's trigger starts at most this far over its floor, units
 constexpr float kLipDown = 8;      // a hanging leaf's top this near its floor's height is a lip
 constexpr float kLipWide = 16;     // and this wide at least
+constexpr float kWallFloor = 64;   // a wall put up is a floor this wide each way or more, units
+constexpr float kWallThick = 96;   // at most this thick
+constexpr float kWallOver = 64;    // and with this much room under it: over a gap, units
 constexpr int kFloorSpots = 6;     // and stood on in this many spots or more
 
 float number_of(const EntityBlock& b, const char* key, float none) {
@@ -153,6 +157,46 @@ void turned_floors(const BotView& s, const sh::MapSpec& spec, ge::brush::BrushTr
     br.spawn_angles = {};  // shut as the map drew it, however it lies on a map come back to
     br.solid = world.count;
     world.solids[world.count++] = turned;
+    bridges.push_back(br);
+  }
+}
+
+void walls_put_up(const BotView& s, const sh::MapSpec& spec, ge::brush::BrushTracer* tracer,
+                  const std::vector<EntityBlock>& blocks, sh::MoveWorld& world,
+                  std::vector<NavBridge>& bridges) {
+  constexpr int kAppears = 1, kToggle = 2, kStartOn = 4;
+  if (tracer == nullptr || !spec.brushes) return;
+  int unseen = static_cast<int>(s.sv.edicts.size());  // slots no entity has, from the last
+  for (const EntityBlock& b : blocks) {
+    const char* cn = block_value(b, "classname");
+    const char* model = block_value(b, "model");
+    const int flags = static_cast<int>(number_of(b, "spawnflags", 0));
+    if (cn == nullptr || model == nullptr || model[0] != '*' || std::strcmp(cn, "func_wall") != 0 ||
+        (flags & (kAppears | kToggle)) == 0 || (flags & kStartOn) != 0 ||
+        block_value(b, "targetname") == nullptr || world.count >= sh::kMaxSolids)
+      continue;
+    const int m = std::atoi(model + 1);
+    const ModelBox box = model_box(spec, m);
+    if (m <= 0 || !box.ok) continue;
+    const sh::Vec3f d = box.maxs - box.mins;
+    if (d.x < kWallFloor || d.y < kWallFloor || d.z > kWallThick) continue;
+    const sh::Solid drawn =
+        sh::brushes_solid(*tracer, static_cast<uint32_t>(m), {}, box.mins, box.maxs);
+    if (floor_spots(world, drawn, 1) < kFloorSpots) continue;
+    // One that stands on the map's floor (a crate, a wall across a way) is no bridge.
+    const sh::Vec3f under{(box.mins.x + box.maxs.x) / 2, (box.mins.y + box.maxs.y) / 2,
+                          box.mins.z - sh::kPlayerMaxs.z - 1};
+    const sh::HullTrace room =
+        sh::player_trace(world, under, {under.x, under.y, under.z - kWallOver});
+    if (room.startsolid || room.fraction < 1) continue;
+    NavBridge br;
+    br.ent = way_parts::edict_of(s, model);  // up already, on a map come back to
+    if (br.ent < 0) br.ent = --unseen;
+    if (unseen < s.sv.num_edicts) break;  // no slot left that no entity has
+    br.lit = true;
+    br.wall = m;
+    br.solid = world.count;
+    world.solids[world.count++] = drawn;
     bridges.push_back(br);
   }
 }

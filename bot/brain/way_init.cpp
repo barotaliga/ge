@@ -162,6 +162,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   w.crossings.clear();
   w.walls.clear();
   w.raised.clear();
+  w.met.clear();
   w.closers.clear();
   w.bodies.clear();
   w.leaves.clear();
@@ -1183,13 +1184,17 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   for (const EntityBlock& b : blocks) {
     const char* name = sb::block_value(b, "targetname");
     const char* model = sb::block_value(b, "model");
-    if (!toggled_wall(b) || !name || !model || edict_of(s, model) >= 0) continue;
-    WayThrough::RaisedWall r{model, {}};
+    if (!name || !model || edict_of(s, model) >= 0) continue;
+    const int floor = way_wall_floor(w, nav, model);
+    if (!toggled_wall(b) && floor < 0) continue;
+    WayThrough::RaisedWall r{model, {}, floor};
     for (size_t k = 0; k < w.steps.size(); k++) {
       if (w.steps[k].target.empty()) continue;
       const std::vector<std::string> names = button_fires(blocks, w.steps[k].target.c_str());
       if (std::find(names.begin(), names.end(), name) != names.end())
         r.steps.push_back(static_cast<int>(k));
+      if (floor >= 0 && !r.steps.empty() && r.steps.back() == static_cast<int>(k))
+        w.steps[k].doors.push_back(floor);
     }
     w.raised.push_back(std::move(r));
   }

@@ -2,10 +2,12 @@
 // a wall hinged at a pit's edge that falls across it once named is a bridge whose nodes stand on
 // it where it lies turned, and the far side is reached over it; one too narrow to walk on is none.
 // One that rests as a ramp is a floor where it rests. And a fan is harm where it turns, not where
-// its model is drawn.
+// its model is drawn. And a wall a name puts up across a pit is a floor too, one standing on the
+// pit's floor is not.
 //
 // ge:summary Test: a wall that turns down across a pit is a floor in the bots' nav
-// ge:keywords test turned_floors turned_floor_nodes ramp drawbridge func_door_rotating map-nav q2
+// ge:keywords test walls_put_up func_wall turned_floors turned_floor_nodes ramp drawbridge
+// ge:keywords func_door_rotating map-nav q2
 // ge:skill bots shooterbots testing
 #include <algorithm>
 #include <cstdint>
@@ -53,10 +55,13 @@ br::Entity entity(std::vector<std::pair<std::string, std::string>> pairs) {
 // trigger on it (model 3) is stepped in.
 // With `hung` it is a bridge across the pit on four posts, let down for a time by its name.
 // With `plate` it is drawn lying across the pit, and starts turned up.
-enum class Door : uint8_t { wall, ramp, trap, hung, plate };
+// With `put_up` it is a slab across it that is not there until named, with `block` one as wide that
+// stands on the pit's floor.
+enum class Door : uint8_t { wall, ramp, trap, hung, plate, put_up, block };
 std::shared_ptr<const br::Map> pit(float width, Door door, const char* wait) {
   const bool ramp = door == Door::ramp, trap = door == Door::trap;
   const bool hung = door == Door::hung, plate = door == Door::plate;
+  const bool block = door == Door::block, put_up = door == Door::put_up || block;
   br::BrushWorld w;
   w.models.resize(trap ? 4 : 3);
   auto& m = w.models[0];
@@ -84,6 +89,9 @@ std::shared_ptr<const br::Map> pit(float width, Door door, const char* wait) {
         entity({{"classname", "trigger_multiple"}, {"model", "*3"}, {"target", "down"}}));
   } else if (plate) {
     w.models[1].push_back(box(0, -width / 2, -8, 376, width / 2, 8));
+  } else if (put_up) {
+    const float top = block ? -128.0f : 0.0f, under = block ? -200.0f : -72.0f;
+    w.models[1].push_back(box(0, -width / 2, under, 384, width / 2, top));
   } else if (hung) {
     w.models[1].push_back(box(0, -width / 2, -16, 384, width / 2, 0));
     for (const float x : {8.f, 368.f})
@@ -100,6 +108,11 @@ std::shared_ptr<const br::Map> pit(float width, Door door, const char* wait) {
                                  {"angle", "-2"},
                                  {"lip", "100"},
                                  {"wait", "4"},
+                                 {"targetname", "down"}}));
+  else if (put_up)
+    w.entities.push_back(entity({{"classname", "func_wall"},
+                                 {"model", "*1"},
+                                 {"spawnflags", "3"},
                                  {"targetname", "down"}}));
   else
     w.entities.push_back(entity({{"classname", "func_door_rotating"},
@@ -300,4 +313,20 @@ TEST(a_landing_over_a_bridge_is_none_of_the_bridge) {
   CHECK(stands_over(world, {-64, 0, 33}, 0));
   CHECK_MSG(!stands_over(world, {64, 0, 33}, 0), "over the bridge alone nothing else holds him up");
   CHECK_MSG(!stands_over(world, {-64, 0, 33}, 8), "a floor flush with the bridge is its own");
+}
+
+// lab's maintenance bridge: not there until its button is pressed, it was no floor to the nav, and
+// the two switches past it were out of his reach for the whole map.
+TEST(a_wall_put_up_across_a_pit_is_a_floor_shut_till_then) {
+  const Built b(176, Door::put_up);
+  const auto& bridges = b.nav->bridges;
+  const auto up = std::find_if(bridges.begin(), bridges.end(),
+                               [](const sb::NavBridge& br) { return br.wall == 1; });
+  CHECK_MSG(up != bridges.end() && up->lit && !up->own.empty(), "no floor on the wall put up");
+  const int32_t east = sb::nav_nearest(b.nav->graph, {520, 0, 24});
+  CHECK_MSG(east >= 0 && b.nav->main.reached(east), "the floor past it is not reached over it");
+  const Built low(176, Door::block);
+  CHECK_MSG(std::none_of(low.nav->bridges.begin(), low.nav->bridges.end(),
+                         [](const sb::NavBridge& br) { return br.wall > 0; }),
+            "a block on the pit's floor was taken for a bridge over it");
 }

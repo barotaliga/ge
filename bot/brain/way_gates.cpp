@@ -555,6 +555,19 @@ bool way_lit_bridge(WayThrough& w, const MapNav& nav, int e) {
   return false;
 }
 
+int way_wall_floor(WayThrough& w, const MapNav& nav, const char* model) {
+  for (const NavBridge& br : nav.bridges)
+    if (br.wall > 0 && br.wall == std::atoi(model + 1)) {
+      w.locked.push_back(br.ent);
+      w.locked_at.push_back(br.spawn);
+      w.locked_turns.push_back(kLockedUnmet);
+      w.locked_back.push_back(0);
+      for (const int32_t n : br.nodes) w.node_door[static_cast<size_t>(n)] = br.ent;
+      return br.ent;
+    }
+  return -1;
+}
+
 std::vector<uint8_t> way_shut_trap(const NavGraph& g, const std::vector<uint8_t>& core,
                                    const std::vector<int32_t>& barred) {
   const size_t nn = g.nodes.size();
@@ -665,6 +678,12 @@ bool way_prey_trapped(const std::vector<uint8_t>& trap, const std::vector<uint8_
 void way_raised_walls(WayThrough& w, Fighter& f, const NavGraph& g, const BotView& s) {
   std::erase_if(w.raised, [&](const WayThrough::RaisedWall& r) {
     const int e = way_parts::edict_of(s, r.model.c_str());
+    if (r.floor >= 0) {
+      const bool put_up = std::any_of(r.steps.begin(), r.steps.end(),
+                                      [&](int k) { return w.steps[static_cast<size_t>(k)].done; });
+      if (e >= 0 || put_up) w.met.push_back(r.floor);
+      return e >= 0 || put_up;
+    }
     if (e < 0) return false;
     const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
     w.locked.push_back(e);

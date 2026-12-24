@@ -260,6 +260,8 @@ constexpr float kWayAgainst = 8;
 constexpr int kWaysOut = 16;         // the ways a wedge with neither side open is tried
 constexpr double kBodyHeld_s = 3;    // held up this long, its place is no way for a while, s
 constexpr double kBodyRound_s = 30;  // that while
+constexpr double kBodyGap_s = 0.5;   // off it for longer, he is no longer against it
+constexpr float kBodySway = 64;      // further than this from where he met it he gets on
 constexpr float kBodyMoved = 24;     // a body this far from there has made way, units
 constexpr float kBodyLinks = 200;    // links that start further from it do not reach it
 bool body_at(const ge::shooterbots::BotView& s, const sh::Edict& e, int k) {
@@ -294,11 +296,30 @@ void bodies_held(WayThrough& w, const ge::shooterbots::BotView& s, int me, doubl
   }
 }
 
+// The same body against him for kBodyHeld_s, not a yard won meanwhile: held up by it though never
+// still (lab's hanging prisoner in the middle of a corridor: the shoves aside and the walk back at
+// him swayed him to and fro before it till the way there was given up).
+void body_sways(Wedge& w, WayThrough& way, const Fighter& f, const ge::shooterbots::BotView& s,
+                int me, double t) {
+  const sh::Vec3f at = s.sv.edicts[static_cast<size_t>(me)].origin;
+  const int k = body_against(s, me);
+  if (k >= 0 && k != f.bot.target) {
+    if (k != w.body || t - w.body_seen > kBodyGap_s || dist(at, w.body_at) > kBodySway) {
+      w.body = k;
+      w.body_since = t;
+      w.body_at = at;
+    }
+    w.body_seen = t;
+    if (t - w.body_since >= kBodyHeld_s) bodies_held(way, s, me, t);
+  }
+}
+
 }  // namespace
 
 void unwedge(Wedge& w, Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
              sh::MoveCmd& cmd, bool held, WayThrough* way) {
   const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
+  if (way != nullptr && !held && e.health > 0) body_sways(w, *way, f, s, me, t);
   if (held || e.health <= 0 || dist(e.origin, w.still_at) > kWayStuck) {
     w.still_at = e.origin;
     w.still_since = t;

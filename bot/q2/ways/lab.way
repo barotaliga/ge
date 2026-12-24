@@ -7,5 +7,11 @@ trigger -380 68 24    # starts the platform at 0 -480 -100, starts the platform 
 button -1450 -744 60  # blows the wall open at -1440 -608 12, opens the door at -1440 -608 -88 and 3 more
 key -1440 -608 -16    # the blue key
 trigger -1828 216 32  # the blue lock: opens the door at -1848 224 64
+go -2040 160 -424     # down the elevator behind it
+button -2790 1216 -390  # the maintenance bridge
+button -1696 1938 -440  # half of the force fields
+button -1440 1938 -464  # and the other half
+button -1582 1124 -408  # calls the second elevator
+trigger -1660 1032 48  # up it, by the turbines
 key -1896 510 28      # the commander's head, for the hangar's scanner
 exit 64 204 52        # to hangar1

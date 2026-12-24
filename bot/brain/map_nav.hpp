@@ -95,6 +95,11 @@ struct NavBridge {
   // a plate across a gap (hip1m2's force bridge over the flooded hall, lit by the button up the
   // lift from the tunnel). Its nodes stand where the map drew it, shut while it is not solid.
   bool lit = false;
+  // A WALL PUT UP AS A FLOOR (`walls_put_up`; Quake II's `func_wall` that appears when fired: the
+  // Laboratory's maintenance bridge, turned out by the button at its foot): its inline model, 0 for
+  // any other bridge. The server shows no wall that is off, so until it is seen `ent` is a slot no
+  // entity ever has, and its nodes are shut (`way_raised_walls`).
+  int wall = 0;
   // Where its origin stands all the way out: where the map drew it ({0}), or (a SLIDE-OUT
   // bridge, `slides_out`: a slab drawn in its slot that a button runs out over a gap) its rest
   // plus its travel.
@@ -130,6 +135,11 @@ int64_t nav_floor_gone(const MoveWorld& world, const ge::shooter::MoveSettings& 
 // floors in it (one byte a node). How many it added.
 int64_t nav_pit_jumps(const MoveWorld& world, const ge::shooter::MoveSettings& move,
                       const NavSettings& set, std::span<const uint8_t> harm, NavGraph& g);
+// (nav_pit_jumps.cpp) Adds to `g` the running jumps over slime or lava onto a floor no way leads
+// to (or one seconds longer) that come down between two of its nodes, a walk from the one jumped
+// for: the build keeps only a flight that ends on a node. How many it added.
+int64_t nav_pocket_jumps(const MoveWorld& world, const ge::shooter::MoveSettings& move,
+                         const NavSettings& set, std::span<const uint8_t> harm, NavGraph& g);
 
 // (nav_sunk_stair.cpp) A copy of the nav's `world` with every pillar of `bridges` that starts sunk
 // in its floor down there (`world` holds it raised), or null when there is none.
