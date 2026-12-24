@@ -16,13 +16,15 @@
 #include "server/main.hpp"
 #include "server/sample.hpp"
 
-#if !defined(_WIN32)
-
 namespace {
 
+// Whether `sig` has a handler. Windows can only tell by setting one: the default is put in and what
+// was there put back; one that comes in between is left alone.
 bool handled(int sig) {
-  struct sigaction now {};
-  return sigaction(sig, nullptr, &now) == 0 && now.sa_handler != SIG_DFL;
+  void (*const was)(int) = std::signal(sig, SIG_DFL);
+  if (was == SIG_DFL || was == SIG_ERR) return false;
+  std::signal(sig, was);
+  return true;
 }
 
 }  // namespace
@@ -59,5 +61,3 @@ TEST(a_terminate_signal_ends_the_server_as_quit_does) {
   CHECK(fs::exists(rec) && fs::file_size(rec) > 0);
   fs::remove_all(root);
 }
-
-#endif

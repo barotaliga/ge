@@ -588,7 +588,8 @@ void blast(const double p[3], const double* normal, uint32_t seed, double now_s,
     if (normal != nullptr) away_from(normal, d);
     const double q[3] = {p[0] + d[0] * 0.2 * size, p[1] + d[1] * 0.2 * size,
                          p[2] + d[2] * 0.2 * size};
-    Particle e = ember(q, d, rnd(r, 4, 10) * size, 2500, rnd(r, 0.4, 0.6), rnd(r, 0.6, 1.2), r);
+    const double life = rnd(r, 0.6, 1.2), cool = rnd(r, 0.4, 0.6);
+    Particle e = ember(q, d, rnd(r, 4, 10) * size, 2500, cool, life, r);
     e.size = float(rnd(r, 0.035, 0.055));
     births->push_back(e);
   }
@@ -598,7 +599,8 @@ void blast(const double p[3], const double* normal, uint32_t seed, double now_s,
     if (normal != nullptr) away_from(normal, d);
     const double q[3] = {p[0] + d[0] * 0.4 * size, p[1] + d[1] * 0.4 * size,
                          p[2] + d[2] * 0.4 * size};
-    Particle e = ember(q, d, rnd(r, 1.5, 4.5) * size, 2300, rnd(r, 0.6, 0.9), rnd(r, 0.9, 1.6), r);
+    const double life = rnd(r, 0.9, 1.6), cool = rnd(r, 0.6, 0.9);
+    Particle e = ember(q, d, rnd(r, 1.5, 4.5) * size, 2300, cool, life, r);
     e.drag = 2.6f;
     e.fall = 0.2f;
     e.size = float(rnd(r, 0.045, 0.07));
@@ -609,7 +611,8 @@ void blast(const double p[3], const double* normal, uint32_t seed, double now_s,
     double d[3];
     unit(r, d);
     if (normal != nullptr) away_from(normal, d);
-    Particle s = ember(p, d, rnd(r, 12, 26) * size, 2900, 0.18, rnd(r, 0.25, 0.55), r);
+    const double life = rnd(r, 0.25, 0.55);
+    Particle s = ember(p, d, rnd(r, 12, 26) * size, 2900, 0.18, life, r);
     s.size = 0.02f;
     s.drag = 0.8f;
     s.fall = 1;

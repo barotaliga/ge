@@ -358,7 +358,8 @@ void monster_splash(MonsterShot k, const double p[3], const double* normal, cons
         double d[3];
         unit(r, d);
         away_from(n, d);
-        Particle e = ember(off, d, rnd(r, 1, 4), 2300, 0.25, rnd(r, 0.3, 0.8), r);
+        const double life = rnd(r, 0.3, 0.8);
+        Particle e = ember(off, d, rnd(r, 1, 4), 2300, 0.25, life, r);
         e.floor_y = float(floor_y);
         e.bounce = 0.3f;
         births->push_back(e);
