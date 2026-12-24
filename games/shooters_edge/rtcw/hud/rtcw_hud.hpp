@@ -191,11 +191,18 @@ struct RtcwCorner {
 struct RtcwWords;     // rtcw_words.hpp
 struct RtcwMatchNow;  // rtcw_match_hud.hpp
 
+// Another game's weapon worn over the one in the hand (rtcw_worn_arms.hpp): one count, no clip.
+struct RtcwHudWorn {
+  int32_t rounds = -1;  // what it may still fire; -1: it takes none
+  std::string icon;     // the picture beside it; "": the held weapon's own
+};
+
 struct RtcwHudInput {
   const ge::classic::RtcwPlayerState* player = nullptr;
   const RtcwHudMemory* memory = nullptr;
   const RtcwWords* words = nullptr;     // the packs' texts; none: their names are shown
   const RtcwMatchNow* match = nullptr;  // a multiplayer match's; none: the campaign's HUD
+  const RtcwHudWorn* worn = nullptr;    // none: the hand holds its own
   int32_t time = 0;                     // ms: the client's clock
   int32_t game_type = 2;                // 2 one player alone, 3 and up teams, 1 a duel
   bool camera = false;                  // a scene's camera is watched
@@ -233,6 +240,9 @@ void rtcw_hud_bars(const RtcwHudInput& in, RtcwHudOps& out);
 bool rtcw_hud_choosing_held(const RtcwHudInput& in);
 // The picture of a held item with that many uses left; "" for none.
 std::string rtcw_held_picture(int32_t held, int32_t uses);
+
+// The worn weapon's icon in the middle of `at`, square; false when nothing worn has one.
+bool rtcw_hud_worn_icon(const RtcwHudInput& in, const RtcwRect& at, RtcwHudOps& out);
 
 // The icon under the crosshair for a hint; "" for one with none.
 std::string_view rtcw_hint_picture(ge::classic::RtcwHint hint);

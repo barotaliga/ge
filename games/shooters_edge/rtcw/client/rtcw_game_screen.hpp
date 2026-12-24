@@ -41,6 +41,8 @@ class RtcwGameScreen final : public GameScreen {
 
   void set_aside() override;
   void pictures(const ClassicPictures& pics) override;
+  // The other games' packs: what their weapons are heard and pictured with (`sv_wear`).
+  void remix_reset(const RemixFiles& remix) override;
   bool demo_fov_y(const DemoState& ds, double own, bool recording, int width, int height,
                   double& out) const override;
   bool draw_recorded(ge::ui::DrawList& dl, const DemoState& ds, const ge::hud::NetHistory* lag,
@@ -90,6 +92,7 @@ class RtcwGameScreen final : public GameScreen {
   const Screen2D* shared_2d_ = nullptr;
   const std::map<std::string, std::string>* binds_ = nullptr;
   ge::console::Console* console_ = nullptr;
+  std::shared_ptr<const SearchPath> worn_files_;  // null: no other game's are open
   std::filesystem::path cache_;
   bool opened_ = false, level_over_ = false;
   int32_t told_ms_ = 0;  // the newest snapshot's time, and the window's clock when it came

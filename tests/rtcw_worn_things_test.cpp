@@ -1,0 +1,101 @@
+// Another game's weapon on Return to Castle Wolfenstein's status bar and in a hand: its icon off a
+// picture file or a wad, its one count, and the muzzle a model without one is given.
+//
+// ge:summary Tests: worn weapons' icons, counts and muzzles
+// ge:keywords rtcw classic-remix sv_wear worn-pictures worn-icon wad muzzle tag_flash test
+// ge:skill classic ui
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "check.hpp"
+#include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_worn_things.hpp"
+#include "shooters_edge/rtcw/client/rtcw_worn_pictures.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "vfs/wad.hpp"
+#include "vfs/zip.hpp"
+
+namespace cc = ge::classic::content;
+namespace cl = shooters_edge::client;
+namespace gc = ge::classic;
+namespace hud = shooters_edge::hud;
+
+namespace {
+
+// A palette whose colour N is N, N, 1, and a wad of one picture: colour 7 beside a clear pixel.
+std::shared_ptr<const cc::SearchPath> packs() {
+  std::vector<uint8_t> palette(768, 1), wad;
+  for (size_t i = 0; i < 256; ++i) palette[i * 3] = palette[i * 3 + 1] = uint8_t(i);
+  std::string error;
+  CHECK_MSG(ge::vfs::write_wad(
+                {{.name = "inv_gun",
+                  .bytes = ge::vfs::write_picture({.width = 2, .height = 1, .indices = {7, 255}})}},
+                &wad, &error),
+            error);
+  auto path = std::make_shared<cc::SearchPath>();
+  const auto zip = ge::vfs::write_stored_zip(
+      {{"gfx.wad", wad},
+       {"gfx/palette.lmp", palette},
+       {"icons/one.tga", {0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 24, 0, 9, 8, 7}}});
+  CHECK_MSG(cc::add_archive(*path, "pak0.pk3", zip, error), error);
+  return path;
+}
+
+}  // namespace
+
+TEST(a_worn_icon_is_a_file_or_a_picture_in_a_wad_and_all_else_is_the_games_own) {
+  std::string asked;
+  const ge::gen3::OpenPicture open = cl::rtcw_worn_pictures(
+      packs(), [&asked](const std::string& name) -> std::optional<ge::ui::Image> {
+        asked = name;
+        return std::nullopt;
+      });
+  const auto lump = open("worn:gfx.wad:inv_gun");
+  CHECK(lump && lump->width == 2 && lump->height == 1);
+  if (lump) CHECK(lump->rgba == std::vector<uint8_t>({7, 7, 1, 255, 255, 255, 1, 0}));
+  const auto file = open("worn:icons/one");
+  CHECK(file && file->rgba == std::vector<uint8_t>({7, 8, 9, 255}));
+  CHECK(!open("worn:gfx.wad:inv_none") && !open("worn:other.wad:inv_gun") && !open("worn:none"));
+  CHECK(asked.empty());
+  CHECK(!open("icons/one") && asked == "icons/one");
+}
+
+TEST(the_status_bar_is_told_one_count_and_the_icon) {
+  cl::RtcwDemoView view;
+  view.release = gc::RtcwRelease::kSingle;
+  view.player.weapon = gc::kRtcwWeaponMp40;
+  hud::RtcwHudWorn out;
+  CHECK(!cl::rtcw_worn_told(view, true, &out));
+  for (const std::string_view id : cl::rtcw_worn_games()) {
+    view.worn = gc::rtcw_worn(id, view.release);
+    view.player.weapon = gc::kRtcwWeaponMp40;
+    view.player.ammo[gc::kRtcwWeaponLuger] = 90;
+    view.player.ammo_clip[gc::kRtcwWeaponMp40] = 8;
+    CHECK(cl::rtcw_worn_told(view, true, &out));
+    CHECK_MSG(out.rounds == 98, std::to_string(out.rounds));
+    CHECK(out.icon.starts_with("worn:"));
+    CHECK(cl::rtcw_worn_told(view, false, &out) && out.icon.empty());
+    view.player.weapon = gc::kRtcwWeaponKnife;
+    if (cl::rtcw_worn_told(view, true, &out)) CHECK(out.rounds == -1);
+    view.player.weapon = gc::kRtcwWeaponMp40;
+    view.player.entity_flags = gc::kRtcwFlagMountedGun;
+    CHECK(!cl::rtcw_worn_told(view, true, &out));
+    view.player.entity_flags = 0;
+  }
+}
+
+TEST(a_model_with_no_muzzle_gets_one_at_its_far_end) {
+  ge::morph::Model m;
+  ge::morph::Frame& f = m.frames.emplace_back();
+  f.positions = {0, 0, 0, 20, 2, 4, 20, 4, 4};
+  f.min = {0, 0, 0}, f.max = {20, 4, 4};
+  cl::rtcw_worn_grip(m, true);
+  CHECK(m.tag_names == std::vector<std::string>{"tag_flash"});
+  const auto at = m.frames[0].tags.at(0).origin;
+  CHECK(at[0] == 10 && at[1] == 1 && at[2] == 2);
+  cl::rtcw_worn_grip(m, false);
+  CHECK(m.tag_names.size() == 1 && m.frames[0].tags.size() == 1);
+}

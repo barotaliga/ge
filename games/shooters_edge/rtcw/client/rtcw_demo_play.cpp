@@ -149,6 +149,7 @@ RtcwSceneIn scene_ask(const RtcwDemoView& v, int32_t time_ms, float between) {
           .own_client = v.player.client,
           .between = between,
           .wire = v.release == gc::RtcwRelease::kMulti,
+          .worn = v.worn,
           .tags = v.tags.get()};
 }
 
@@ -167,6 +168,7 @@ int32_t listed_sound(DemoState& s, std::string_view name) {
 // the shared list; 0: none.
 int32_t flight_sound(DemoState& s, const Play& p, const Entity& e) {
   constexpr int32_t kUnarmed = 4;  // added to the side of a stick only laid down
+  if (const RtcwWornLook* worn = worn_by(p, e)) return listed_sound(s, worn->flight);
   const int32_t weapon = weapon_of(p.release, e.weapon);
   std::string_view name = rtcw_weapon_sounds(weapon).flight;
   if (p.release == gc::RtcwRelease::kMulti && weapon == gc::kRtcwWeaponDynamite &&
@@ -347,7 +349,7 @@ void own_state_heard(DemoState& s, Play& p, const Player& ps) {
   const RtcwOwnAsk ask{.time_ms = p.time_ms,
                        .match = match,
                        .firing_state = ps.weapon_state == shooting,
-                       .big_gun = weapon == gc::kRtcwWeaponVenom,
+                       .big_gun = weapon == gc::kRtcwWeaponVenom && worn_by(p, p.own) == nullptr,
                        .dynamite = weapon == gc::kRtcwWeaponDynamite};
   for (const RtcwCue& c : rtcw_own_heard(p.own_sounds, ps, ask))
     start_sound(s, p, c.name, c.channel, c.from, h);
@@ -449,7 +451,9 @@ void guns_heard(DemoState& s, Play& p, const RtcwDemoView& v) {
     const bool body = e.type == gc::kRtcwTypePlayer;
     if (!body && e.type != gc::kRtcwTypeFireTrap && e.type != gc::kRtcwTypeFireEmitter) continue;
     RtcwGunHolder& g = who.emplace_back(RtcwGunHolder{
-        .told = &e, .weapon = body ? weapon_of(p.release, e.weapon) : 0, .body = body});
+        .told = &e,
+        .weapon = body && worn_by(p, e) == nullptr ? weapon_of(p.release, e.weapon) : 0,
+        .body = body});
     float at[3], turn[3];
     place_at(e, v.time_ms, at, turn);
     std::ranges::copy(at, g.at.begin());
@@ -480,6 +484,25 @@ int32_t lasting_sound(DemoState& s, Play& p, const Entity& e) {
   return named ? listed_sound(s, script->recordings.front().file) : e.loop_sound;
 }
 
+// What a worn weapon hums with, as it is held or only while it fires.
+int32_t worn_hum(DemoState& s, const Play& p, const Entity& e) {
+  const RtcwWornLook* worn = e.type == gc::kRtcwTypePlayer ? worn_by(p, e) : nullptr;
+  if (worn == nullptr || (e.flags & gc::kRtcwFlagDead) != 0) return 0;
+  return worn->hums_held || (e.flags & kFiringBit) != 0 ? listed_sound(s, worn->hum) : 0;
+}
+
+// Which game's weapons are worn, off the server's words, and whether they can be heard.
+void worn_told(Play& p) {
+  const gc::RtcwWorn* worn =
+      gc::rtcw_worn(g3::packet_info_value(text_of(p, kTextSystem), "sv_wear"), p.release);
+  if (worn == p.worn && p.files.get() == p.worn_files) return;
+  p.worn = worn;
+  p.worn_files = p.files.get();
+  p.worn_heard = worn != nullptr && p.files && p.files->has &&
+                 std::ranges::all_of(rtcw_worn_looks(gc::rtcw_worn_id(*worn)),
+                                     [&p](const auto& l) { return p.files->has(l.fire); });
+}
+
 // Everything that lasts, as it reaches the eye: a voice a recording, on the slots past the
 // snapshot's entities.
 void loops_heard(DemoState& s, Play& p, const RtcwDemoView& v) {
@@ -497,6 +520,13 @@ void loops_heard(DemoState& s, Play& p, const RtcwDemoView& v) {
     } else if (e.solid == kBrushSolid && p.map && size_t(e.model) < p.map->middles.size()) {
       l.at = l.at + p.map->middles[size_t(e.model)];  // a part of the map is built in its place
     }
+  }
+  for (const Entity& e : v.entities) {
+    const int32_t hum = worn_hum(s, p, e);
+    if (hum == 0) continue;
+    float at[3], turn[3];
+    place_at(e, v.time_ms, at, turn);
+    loops.push_back({.sound = hum, .at = {at[0], at[1], at[2]}});
   }
   for (const RtcwGunLoop& l : p.gun_voices.loops)
     loops.push_back(
@@ -519,6 +549,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   const int32_t frame_ms = p.time_ms > 0 ? shot.time_ms - p.time_ms : kFirstFrameMs;
   p.time_ms = shot.time_ms;
   camera_opens(s, p);
+  worn_told(p);
   if (p.book_due) write_book(s, p);
   if (p.match_due) write_match(p);
   if (auto map = shared_map().held(); map != p.map) {
@@ -563,6 +594,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   view->release = p.release;
   view->time_ms = p.time_ms;
   view->texts = p.texts;
+  view->worn = p.worn;
   view->swaps = text_of(p, kTextSwaps) + p.swaps;
   view->message = shot.message;
   view->command = shot.command;
