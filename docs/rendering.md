@@ -2524,7 +2524,8 @@ window on a solid wall. Both are drawn as glass here, over the finished world.
   the pane next to the cube's middle, so three looks find the wall it meets and the mirror slides
   right as one walks past. No second view is drawn while one looks: a new room takes a face a frame,
   then a face every 12 frames keeps it true to lamps and doors. The screen's own reflections were not
-  used: from most places what a window mirrors is behind the player.
+  used: from most places what a window mirrors is behind the player. A level whose sky is a painted
+  picture, no brighter than its walls, has it kept brighter (`GlassSettings::sky`), as a real one is.
 - **Frosted parts** look the cube's softened levels up, behind the pane and before it: an etched emblem
   glows with the lamp behind it, blurred, with no copy of the frame.
 - **Who stands before it** (`GlassMirror`): the kept rooms are empty, so the pane that fills most of the

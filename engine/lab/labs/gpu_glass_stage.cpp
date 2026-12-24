@@ -204,13 +204,17 @@ void draw_skins(Stage& s, wgpu::RenderPassEncoder& pass, uint32_t pipeline,
   }
 }
 
+// The sky the kept rooms see past a scene's walls: a dim one, as a painted sky is.
+constexpr wgpu::Color kDusk{0.05, 0.025, 0.015, 0};
+
 wgpu::RenderPassEncoder open(Stage& s, wgpu::CommandEncoder& e, const wgpu::TextureView* colours,
                              size_t count, const wgpu::TextureView& depth_view, const char* name,
-                             int part, int parts) {
+                             int part, int parts, const wgpu::Color& clear = {}) {
   wgpu::RenderPassColorAttachment colour[2]{};
   for (size_t i = 0; i < count; i++) {
     colour[i].view = colours[i];
     colour[i].loadOp = wgpu::LoadOp::Clear;
+    colour[i].clearValue = clear;
     colour[i].storeOp = wgpu::StoreOp::Store;
   }
   wgpu::RenderPassDepthStencilAttachment depth{};
@@ -364,7 +368,7 @@ Picture draw_glass_stage(gpu::Device& d, Stage& s, const Shot& shot, bool read) 
   gr::encode_sky_tables(s.sky, s.pipelines, s.rec, e);
   for (int f = work.first; f < work.first + work.count; f++) {
     wgpu::RenderPassEncoder pass = open(s, e, &s.glass.face_colour_view, 1, s.glass.face_depth_view,
-                                        "glass.face", f - work.first, work.count);
+                                        "glass.face", f - work.first, work.count, kDusk);
     draw_skins(s, pass, s.p_face, s.face_frame[f], s.skins);
     pass.End();
     gr::encode_glass_keep(s.glass, s.pipelines, s.rec, e, f);
