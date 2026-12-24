@@ -149,3 +149,60 @@ TEST(a_jump_flown_beside_its_line_steers_back_onto_it_before_a_pillar) {
   s.origin.y = -12;  // the open side
   CHECK(!sb::pilot_parts::round_the_wall(s, from, to, aim));
 }
+
+TEST(a_jump_over_a_pit_is_steered_to_come_down_on_its_target_where_the_air_lets_it) {
+  sb::NavGraph g;
+  g.nodes.resize(1);
+  sb::Pilot p;
+  sb::pilot_init(p, g, sb::PilotSettings{}, sb::pilot_hands(sb::PilotHands::none), 77, 1);
+  sh::MoveSettings q2;
+  q2.air_wish_cap = 0;  // no cap on the air's wish
+  q2.air_accel = 1;
+  const sh::Vec3f home{200, 0, 24};
+  sb::PilotSense s;
+  s.origin = {0, 0, 60};
+  s.velocity = {300, 0, 200};  // 0.62 s to come down: 186 on by then, well enough
+  const auto push = [&](sb::pilot_parts::Want& w) {
+    const double yaw = w.yaw / kDeg;
+    return sh::Vec3f{static_cast<float>(w.forward * lm::cos(yaw) + w.side * lm::sin(yaw)),
+                     static_cast<float>(w.forward * lm::sin(yaw) - w.side * lm::cos(yaw)), 0};
+  };
+  sb::pilot_parts::Want w;
+  s.velocity.x = 450;  // long
+  CHECK(sb::pilot_parts::fly_home(q2, p, s, home, w));
+  CHECK(push(w).x < -0.3);
+  s.velocity.x = 150;  // short
+  CHECK(sb::pilot_parts::fly_home(q2, p, s, home, w));
+  CHECK(push(w).x > 0.3);
+  s.velocity = {330, 120, 200};  // beside it
+  CHECK(sb::pilot_parts::fly_home(q2, p, s, home, w));
+  CHECK(push(w).y < -0.3);
+  s.origin.z = 0;  // under it, and not to rise so far
+  s.velocity.z = 0;
+  CHECK(!sb::pilot_parts::fly_home(q2, p, s, home, w));
+}
+
+// bunk1's gate beam over the lava, 330 under the walk above: come down on it with the walk's speed
+// on him he slid off.
+TEST(a_drop_onto_a_beam_over_a_killing_box_is_told_from_one_onto_a_floor) {
+  sh::ModelData data = sh::build_brush_model({box({-512, -512, -320}, {1024, 512, -256}),
+                                              box({-512, -16, -256}, {200, 16, 0}),
+                                              box({400, -512, -256}, {1024, 512, 0})});
+  sh::BrushModel model = data.model();
+  sh::MoveWorld world;
+  sh::client_world(model, nullptr, 0, nullptr, 0, world);
+  sb::NavGraph g;
+  g.nodes.resize(1);
+  g.harm = {0};
+  g.set.spacing = 32;
+  g.cols = g.rows = 1;
+  g.col_first = {0};
+  g.col_n = {1};
+  g.hurt_boxes.push_back({{-512, -512, -256}, {400, 512, -200}});
+  sb::Pilot p;
+  p.g = &g;
+  sb::PilotSense s;
+  s.world = &world;
+  CHECK(sb::pilot_parts::drops_by_harm(p, s, {0, 0, 24}));
+  CHECK(!sb::pilot_parts::drops_by_harm(p, s, {700, 0, 24}));
+}

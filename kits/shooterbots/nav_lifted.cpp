@@ -6,18 +6,77 @@
 // button). Each floor and water node over such a run is joined by a ride to the platform's top at
 // the run's upper stop: he waits there and is lifted.
 //
+// And the platforms that never stand still (fact2's two, round and round a shaft past two
+// halls): a stop is added at each floor beside a run straight up or down, where the top passes
+// level with it, so the build finds the step on and the step off there.
+//
 // ge:summary Rides on a platform that rises through the floor or water he stands in: lifted by it
-// ge:keywords nav lifted platform func-train rises through-floor wait-over ride nav_add_lifted e4m1
+// ge:keywords nav lifted platform func-train rises through-floor wait-over ride nav_add_lifted
+// ge:keywords nav_pass_floors paternoster passing-platform
 // ge:skill shooterbots
 // ge:test tests/shooterbots_nav_gaps_test.cpp
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <vector>
 
 #include "core/math.hpp"
 #include "shooterbots/nav.hpp"
 
 namespace ge::shooterbots {
+
+void nav_pass_floors(NavMover& m, std::span<const NavNode> nodes) {
+  constexpr float kPlumb = 1;     // a run this near straight up or down, units across
+  constexpr float kBeside = 40;   // a floor this near its side is stepped onto it from
+  constexpr float kFromEnd = 24;  // a floor this near a corner's height is docked at there
+  constexpr float kApart = 32;    // floors nearer each other than this are one stop
+  constexpr size_t kMostStops = 32;
+  if (!moving_platform(m) || elevator(m) || m.end_stop >= 0) return;
+  for (const float w : m.stop_wait_s)
+    if (w > 0) return;
+  std::vector<Vec3f> stops;
+  const size_t ns = m.stops.size();
+  size_t spare = kMostStops > ns ? kMostStops - ns : 0;
+  for (size_t k = 0; k < ns; k++) {
+    const Vec3f from = m.stops[k], run = m.stops[(k + 1) % ns] - from;
+    stops.push_back(from);
+    if (std::fabs(run.x) > kPlumb || std::fabs(run.y) > kPlumb) continue;
+    const Vec3f lo = m.absmin + (from - m.rest), hi = m.absmax + (from - m.rest);
+    const float stand = hi.z - kPlayerMins.z;  // a rider's origin on its top at this corner
+    const float low = std::min(run.z, 0.f), high = std::max(run.z, 0.f);
+    std::vector<float> at;  // how far along the run (up or down) its top is level with a floor
+    for (const NavNode& n : nodes) {
+      const Vec3f o = n.origin;
+      const float up = o.z - stand;
+      if (n.mover == m.ent || up < low + kFromEnd || up > high - kFromEnd) continue;
+      const float dx = std::max(lo.x - o.x, o.x - hi.x), dy = std::max(lo.y - o.y, o.y - hi.y);
+      if (std::max(dx, dy) < 0 || std::max(dx, dy) > kBeside) continue;
+      at.push_back(up);
+    }
+    // Floors within a stop's length of each other are one: the height most of its nodes stand at.
+    std::vector<float> floors;
+    while (!at.empty() && floors.size() < spare) {
+      float most = at[0];
+      std::ptrdiff_t count = 0;
+      for (const float up : at) {
+        const std::ptrdiff_t c = std::count(at.begin(), at.end(), up);
+        if (c > count) {
+          count = c;
+          most = up;
+        }
+      }
+      floors.push_back(most);
+      std::erase_if(at, [&](float up) { return std::fabs(up - most) < kApart; });
+    }
+    std::sort(floors.begin(), floors.end());
+    if (run.z < 0) std::reverse(floors.begin(), floors.end());
+    for (const float up : floors) stops.push_back({from.x, from.y, from.z + up});
+    spare -= floors.size();
+  }
+  if (stops.size() == ns) return;
+  m.stops = std::move(stops);
+  m.stop_wait_s.assign(m.stops.size(), 0.f);
+}
 
 int32_t nav_add_lifted(NavGraph& g) {
   constexpr float kPlumb = 1;       // a run this near straight up, units across

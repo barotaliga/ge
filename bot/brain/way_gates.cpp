@@ -21,6 +21,8 @@
 #include "bot/brain/way_bosses.hpp"
 #include "bot/brain/way_parts.hpp"
 #include "bot/brain/way_through.hpp"
+#include "core/libm/libm.hpp"
+#include "core/math.hpp"
 #include "shooter/trace.hpp"
 #include "shooterbots/nav.hpp"
 
@@ -106,6 +108,39 @@ static bool trigger_this_side(const WayStep& st, const sh::Edict& de, sh::Vec3f 
   return true;
 }
 
+// Whether the last plan reached node `to` by a way that passes neither over door `e` nor through
+// it.
+static bool reached_round(const WayThrough& w, const NavGraph& g, int32_t to, int32_t e) {
+  if (!w.search.reached(to)) return false;
+  for (int32_t n = to; n >= 0; n = w.search.prev(n)) {
+    const auto i = static_cast<size_t>(n);
+    if (g.nodes[i].mover == e || (i < w.node_door.size() && w.node_door[i] == e)) return false;
+    const int32_t before = w.search.prev(n);
+    for (const WayThrough::Crossing& c : w.crossings)
+      if (c.door == e && c.from == before && g.links[static_cast<size_t>(c.link)].to == n)
+        return false;
+  }
+  return true;
+}
+
+// Whether he gets to touch trigger `st`, wholly on one side of door `de`, before the door: the
+// last plan reached it some other way. With no plan yet it is told by the side he stands on.
+// (The side alone opened power2's door in the hall above to him in the room under it: a trigger
+// behind it, a hundred and eighty nodes off, dropped again each time he crossed below the door.)
+static bool trigger_reached(const WayThrough& w, const NavGraph& g, const WayStep& st,
+                            const sh::Edict& de, int32_t e, sh::Vec3f self) {
+  const bool thin_x = de.absmax.x - de.absmin.x < de.absmax.y - de.absmin.y;
+  const bool both = trigger_this_side(st, de,
+                                      thin_x ? sh::Vec3f{de.absmin.x - 1, self.y, self.z}
+                                             : sh::Vec3f{self.x, de.absmin.y - 1, self.z}) &&
+                    trigger_this_side(st, de,
+                                      thin_x ? sh::Vec3f{de.absmax.x + 1, self.y, self.z}
+                                             : sh::Vec3f{self.x, de.absmax.y + 1, self.z});
+  if (both) return true;
+  if (st.node < 0 || w.search.nodes() != g.nodes.size()) return trigger_this_side(st, de, self);
+  return reached_round(w, g, st.node, e);
+}
+
 // Whether he is near enough to the door `de` for the side he stands on to be its side.
 static bool beside_door(const sh::Edict& de, sh::Vec3f self) {
   constexpr float kNear = 256, kLevel = 96;  // across the floor and up or down, units
@@ -118,7 +153,8 @@ static bool beside_door(const sh::Edict& de, sh::Vec3f self) {
 // of a door two rooms away ran across the hall he walked, and at each step over it he turned for
 // another goal, five minutes long): held open from there till he has seen it shut, and then once
 // the last plan reached the trigger with the door shut.
-bool way_touch_opened(const WayThrough& w, const sh::Edict& de, int32_t e, sh::Vec3f self) {
+bool way_touch_opened(const WayThrough& w, const NavGraph& g, const sh::Edict& de, int32_t e,
+                      sh::Vec3f self) {
   const bool beside = beside_door(de, self);
   const bool was_shut =
       std::find(w.held_shut_was.begin(), w.held_shut_was.end(), e) != w.held_shut_was.end();
@@ -134,7 +170,7 @@ bool way_touch_opened(const WayThrough& w, const sh::Edict& de, int32_t e, sh::V
     if (its && st.lo.x < de.absmax.x + kAcross && st.hi.x > de.absmin.x - kAcross &&
         st.lo.y < de.absmax.y + kAcross && st.hi.y > de.absmin.y - kAcross &&
         st.lo.z < de.absmax.z + kAcross && st.hi.z > de.absmin.z - kAcross &&
-        (beside ? trigger_this_side(st, de, self) : !was_shut || st.reached))
+        (beside ? trigger_reached(w, g, st, de, e, self) : !was_shut || st.reached))
       return true;
   }
   return false;
@@ -263,6 +299,112 @@ void way_shot_sides(WayThrough& w, Fighter& f, const NavGraph& g, const BotView&
   }
 }
 
+void way_door_opened(WayThrough& w, const Fighter& f, const BotView& s, size_t k, bool moved,
+                     double t) {
+  constexpr float kBeside = 64;  // a step this near the door's box is behind it, or by it
+  w.locked_opened.resize(w.locked.size(), 0);
+  const bool was = w.locked_opened[k] != 0;
+  w.locked_opened[k] = moved ? 1 : 0;
+  if (!moved || was) return;
+  const sh::WorldEntity& door = s.world.entities[static_cast<size_t>(w.locked[k])];
+  for (WayStep& st : w.steps) {
+    if (st.done || st.left_until <= t || st.left_until >= kWayForever) continue;
+    // A button's step keeps no box: it is where the button is.
+    const bool button = st.button >= 0;
+    const sh::Vec3f lo = button ? f.button_spots[static_cast<size_t>(st.button)].at : st.lo;
+    const sh::Vec3f hi = button ? lo : st.hi;
+    if (lo.x > door.absmax.x + kBeside || hi.x < door.absmin.x - kBeside ||
+        lo.y > door.absmax.y + kBeside || hi.y < door.absmin.y - kBeside ||
+        lo.z > door.absmax.z + kBeside || hi.z < door.absmin.z - kBeside)
+      continue;
+    st.left_until = -1;
+    st.tries = 0;
+  }
+}
+
+bool way_tough_wall(const EntityBlock& b) {
+  const char* cn = sb::block_value(b, "classname");
+  const char* health = sb::block_value(b, "health");
+  return cn != nullptr && health != nullptr && std::strcmp(cn, "func_explosive") == 0 &&
+         std::atof(health) >= kToughWall;
+}
+
+bool way_laser_opens(const BotView& s, const std::vector<EntityBlock>& blocks, const char* name,
+                     std::vector<int>& out) {
+  constexpr double kBeam = 2048;  // how far a beam reaches, units
+  bool any = false;
+  for (const EntityBlock& b : blocks) {
+    const char* cn = sb::block_value(b, "classname");
+    const char* named = sb::block_value(b, "targetname");
+    const char* org = sb::block_value(b, "origin");
+    if (cn == nullptr || named == nullptr || org == nullptr ||
+        std::strcmp(cn, "target_laser") != 0 || std::strcmp(named, name) != 0)
+      continue;
+    const char* angle = sb::block_value(b, "angle");
+    const double yaw = angle != nullptr ? std::atof(angle) : 0;
+    if (yaw < 0) continue;  // straight up or down
+    const double turn = yaw * (core::kPi / 180.0);
+    const sh::Vec3f from = way_parts::origin_of(org);
+    const sh::Vec3f to{from.x + static_cast<float>(core::libm::cos(turn) * kBeam),
+                       from.y + static_cast<float>(core::libm::sin(turn) * kBeam), from.z};
+    for (const EntityBlock& wall : blocks) {
+      const char* model = sb::block_value(wall, "model");
+      const int e = model != nullptr && way_tough_wall(wall) ? way_parts::edict_of(s, model) : -1;
+      if (e < 0) continue;
+      const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
+      if (!way_parts::crosses(from, to, d.absmin, d.absmax)) continue;
+      any = true;
+      if (std::find(out.begin(), out.end(), e) == out.end()) out.push_back(e);
+    }
+  }
+  return any;
+}
+
+bool way_train_opens(WayThrough& w, const BotView& s, const std::vector<EntityBlock>& blocks,
+                     const EntityBlock& train,
+                     const std::function<bool(const std::string&, std::vector<int>&)>& names_door,
+                     std::vector<int>& out) {
+  constexpr int kMostCorners = 32;
+  const char* model = sb::block_value(train, "model");
+  const int e = model ? way_parts::edict_of(s, model) : -1;
+  if (e < 0) return false;
+  WayThrough::Passing p;
+  p.train = e;
+  std::vector<int> doors;
+  const char* first = sb::block_value(train, "target");
+  bool stops = false;
+  const char* next = first;
+  for (int guard = 0; next != nullptr && guard < kMostCorners; guard++) {
+    if (guard > 0 && std::strcmp(next, first) == 0) break;  // round the chain
+    const EntityBlock* corner = nullptr;
+    for (const EntityBlock& c : blocks) {
+      const char* cn = sb::block_value(c, "classname");
+      const char* name = sb::block_value(c, "targetname");
+      if (cn != nullptr && name != nullptr && std::strcmp(cn, "path_corner") == 0 &&
+          std::strcmp(name, next) == 0)
+        corner = &c;
+    }
+    if (corner == nullptr || sb::block_value(*corner, "origin") == nullptr) break;
+    const sh::Vec3f at = way_parts::origin_of(sb::block_value(*corner, "origin"));
+    if (guard == 0) p.rest = p.end = at;
+    const char* wait = sb::block_value(*corner, "wait");
+    if (!stops && wait != nullptr && std::atof(wait) < 0) {
+      stops = true;
+      p.end = at;
+    }
+    if (const char* names = sb::block_value(*corner, "pathtarget")) names_door(names, doors);
+    next = sb::block_value(*corner, "target");
+  }
+  for (const int d : doors) {
+    if (d == e || std::find(out.begin(), out.end(), d) != out.end()) continue;
+    out.push_back(d);
+    p.door = d;
+    const auto same = [&](const WayThrough::Passing& q) { return q.door == d && q.train == e; };
+    if (std::none_of(w.passing.begin(), w.passing.end(), same)) w.passing.push_back(p);
+  }
+  return !doors.empty();
+}
+
 int way_brief_step(WayThrough& w, const Fighter& f, const MapNav& nav, const BotView& s,
                    int32_t from, double t, const std::function<bool(int32_t)>& reach,
                    const std::function<bool(size_t)>& no_place, int32_t& look) {
@@ -310,7 +452,10 @@ int way_brief_step(WayThrough& w, const Fighter& f, const MapNav& nav, const Bot
   int best = -1;
   for (size_t k = 0; k < w.steps.size(); k++) {
     const WayStep& st = w.steps[k];
-    if (!open_step(k) || kept.reached(st.node)) continue;
+    // Not a way out of the map: it is taken once all else is done, whatever stands open (fact2's
+    // way back to fact1 past a door of its own: he turned to it at every crossing and back to the
+    // monster he was after, for eight minutes).
+    if (way_exit(st) || !open_step(k) || kept.reached(st.node)) continue;
     if (best < 0 || w.search.cost(st.node) < w.search.cost(w.steps[static_cast<size_t>(best)].node))
       best = static_cast<int>(k);
   }

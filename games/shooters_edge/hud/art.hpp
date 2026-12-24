@@ -32,6 +32,7 @@
 #include <cstdint>
 #include <functional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -54,6 +55,10 @@ struct HudArt {
   std::array<ge::ui::Image, 3> armour;  // light, medium, heavy
   ge::ui::Image armour_shield;          // the armour's icon while the shield runs
   std::array<ge::ui::Image, kAmmoKinds> ammo;
+  // The words under the ammunition's count and in the melee weapon's place, in capitals, while the
+  // rules wear another game's things (client/remix_names.hpp); empty: the HUD's own.
+  std::array<std::string, kAmmoKinds> ammo_word;
+  std::string melee_word;
   std::array<std::array<ge::ui::Image, 2>, kFaceBands> face;  // [band][0 calm, 1 wincing]
   ge::ui::Image face_cloak, face_shield, face_cloak_shield, face_damage;
   // The guns on the inventory bar: as held, lit (the one in hand), and the pickup's flash frames.

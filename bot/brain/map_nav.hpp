@@ -109,6 +109,9 @@ struct NavBridge {
   // shut while it is away) and the ones only its going makes (`gone`: a jump up out of the trench
   // it leaves, shut while it rests). Its other links hold either way.
   bool for_good = false;
+  // HUNG over a pit (`hung_bridge`): floor from the start, which its button only takes away for a
+  // while. Never shut to him, and its buttons are no steps.
+  bool hung = false;
   int floor_solid = -1;
   std::vector<NavExtraLink> lost, gone;
   // A floor that sinks for good under whoever stands on its trigger (e2m6's last hall): how long
@@ -280,6 +283,17 @@ std::vector<ge::shooterbots::NavMover> map_movers(const ge::shooterbots::BotView
 // by `make_elevator`; false when it has none.
 bool elevator_of(NavMover& m, const EntityBlock& b, std::span<const EntityBlock> blocks,
                  std::span<const ge::shooter::BrushModel> models);
+// The floor a rider stands on in a mover with a rim or a roof over it (`NavMover::rim`): the lowest
+// place in it, at its middle, a player stands at (ware1's elevator with a rim 64 units high round
+// its floor, its underground car, walked through from platform to platform). `m.absmax` is brought
+// down to it; a mover with no such place keeps its top.
+void find_car_floor(NavMover& m);
+// Door `b` as an elevator: one that stays where it is sent (a toggle), straight up or down, wide
+// enough to stand on, with a button of its own beside it at each of its two ends (ware1's between
+// its halls: a wall to the nav, he stood on it above the button he was after). `m.rest` is where
+// it was built; false when it is no such door.
+bool door_elevator(NavMover& m, const EntityBlock& b, std::span<const EntityBlock> blocks,
+                   const ge::shooter::MapSpec& spec);
 float new_plat_ride(const char* classname, const char* spawnflags, const char* height,
                     const char* targetname, float built_height);
 // (`crusher`) Marks in `harm` the nodes of `g` a crushing train (one with a `dmg` and an
@@ -328,11 +342,20 @@ constexpr float kHurtOnTop = 8;
 constexpr float kHurtFloor = 128;
 int64_t mark_hurt_harm(const NavGraph& g, const std::vector<HurtBox>& boxes,
                        std::vector<uint8_t>& harm);
+// A LIP TO JUMP FROM: a node harmed only as a pit's lip (level floor behind it, his box clear of
+// the killing one) that a jump leaves for floor beyond the pit is no harm: ware1's subway tracks,
+// 72 under a platform, are jumped from its edge. Nor is what lies across the pit well over the
+// box (the car parked over those tracks). Returns how many were cleared.
+constexpr float kTakeOffOver = 56;  // nearer over the box than this, he stands in the pit
+int64_t clear_take_offs(const NavGraph& g, const std::vector<HurtBox>& boxes,
+                        std::vector<uint8_t>& harm);
 // (`hurtgate`) Whether `b` is a killing trigger something takes away (a named `trigger_hurt` of
 // `kHurtKills` or more, on from the start, that a `killtarget` in `blocks` names): boss1's fields
 // in front of the two wall buttons the exit counts, each removed by the floor plate across the
-// floor. The nav keeps its ways (no harm, no cut); the way through shuts them while it stands
-// (way_through.cpp's gates) and makes what removes it a step.
+// floor. Or turns off: one with flag 2 that a `target` names (ware1's train tracks, dead once the
+// power cube is taken, and the way on lies across them). The nav keeps its ways (no harm, no cut);
+// the way through shuts them while it stands (way_through.cpp's gates) and makes what removes it a
+// step.
 bool hurt_gate(std::span<const EntityBlock> blocks, const EntityBlock& b);
 // (`sunkstep`) Whether door `b`, drawn from `mins` to `maxs`, is a SUNK STEP: named, not started
 // open, straight down (angle -2) once and for good (a wait under 0), at least `kStepWide` (24)
@@ -357,6 +380,12 @@ bool raised_step(const EntityBlock& b, ge::shooter::Vec3f mins, ge::shooter::Vec
 // in `move`; a bridge from then on, as one that slides out.
 bool lowered_span(const EntityBlock& b, ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs,
                   const MoveWorld& world, ge::shooter::Vec3f& move);
+// Whether the last solid of `world`, a door drawn from `mins` to `maxs`, is a HUNG BRIDGE: walked
+// over from one end to the other at rest, with a drop beside its middle on both sides (bunk1's on
+// its four cables, let down into the pit for four seconds by the button at either end). A floor to
+// the nav then, its nodes shut while it is down, and no lift out of the pit: he stood before it
+// for good, with no way over.
+bool hung_bridge(ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs, const MoveWorld& world);
 // Which of `doors` (`mins`/`maxs` their boxes at rest, one each) are a FOLDED STAIR: two or more of
 // one name at different heights, each a step high or less, slid level for good out of one recess
 // (a wait of -1), a lower one further, with room to stand on its front edge there (boss1's six out
@@ -394,6 +423,10 @@ int64_t cut_hurt_links(NavGraph& g, const std::vector<HurtBox>& boxes);
 // Cuts the ways down the shaft of a plat a touch calls (`NavMover::by_touch`): its field fills the
 // shaft, so it comes up under whoever falls in and carries him back. Returns how many.
 int64_t cut_lift_falls(NavGraph& g, std::span<const NavMover> movers);
+// Tells each fall or walk through a pillar that sinks when called (`NavMover::sinks`), where it
+// stands raised, that mover (`NavLink::mover`), so the pilot waits for it to go down. The nav's
+// proofs hold it sunk, its top level with the floor they land on. Returns how many.
+int64_t tag_sunk_falls(NavGraph& g, std::span<const NavMover> movers);
 // The map's nav built into `out` (whose world and graph the movers point into: keep it where it
 // is), on either map family: the clip hulls of `spec.models` or the brushes of `spec.brushes`.
 // `book`: the game's people's tricks and routes by map (shooterbots/map_book.hpp), each proven by

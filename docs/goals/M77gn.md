@@ -7,6 +7,9 @@ The other way round from M77gi, and best after it: the item roles and the maps' 
 need a side, a spawn and an objective from maps that have none, so a plain match without objectives comes
 first.
 
+`cr_player`'s rows are in (`kRemixFigures`, `profiles/remix_arsenal.hpp`): Quake's player, Quake II's male in the
+grunt skin and Quake III Arena's sarge.
+
 **The figures are in.** `cr_player` q1, q2 or q3 draws every player of a match, and the campaign's own soldier, as
 Quake's, Quake II's or Quake III Arena's man: `rtcw/client/rtcw_worn_figure.*` picks and poses,
 `gpu_rtcw_worn_things.*` reads them. The Axis are in red and the Allies in blue, and each is drawn as tall as the

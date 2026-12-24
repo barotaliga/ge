@@ -89,7 +89,10 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   w.steps.clear();
   w.locked.clear();
   w.fields.clear();
+  w.field_boxes.clear();
   w.plats.clear();
+  w.openings.clear();
+  w.passing.clear();
   w.locked_at.clear();
   w.locked_turns.clear();
   w.cars.clear();
@@ -169,7 +172,8 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     const char* dm = sb::block_value(d, "model");
     const char* dsf = sb::block_value(d, "spawnflags");
     const int flags = dsf ? std::atoi(dsf) : 0;
-    if (!dc || !dm || dm[0] != '*' || (!tough && !sb::block_value(d, "targetname"))) return -1;
+    if (!dc || !dm || dm[0] != '*') return -1;
+    if (!tough && !sb::block_value(d, "targetname") && !way_tough_wall(d)) return -1;
     const bool wall = std::strcmp(dc, "func_wall") == 0;
     const bool blast = std::strcmp(dc, "func_explosive") == 0;
     const bool train = std::strcmp(dc, "func_train") == 0 && (flags & 1) == 0;
@@ -250,8 +254,12 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       } else if ((std::strcmp(dc, "func_door") == 0 && !(sf && (std::atoi(sf) & 1) != 0)) ||
                  std::strcmp(dc, "func_door_secret") == 0 || std::strcmp(dc, "func_plat") == 0 ||
                  std::strcmp(dc, "func_plat2") == 0 || toggled_wall(d)) {
-        any = true;
         const int e = dm ? edict_of(s, dm) : -1;
+        // (bunk1's bridge on its cables: pressed, it only goes from under him.)
+        const bool hung = std::any_of(nav.bridges.begin(), nav.bridges.end(),
+                                      [&](const NavBridge& br) { return br.ent == e && br.hung; });
+        if (hung) continue;
+        any = true;
         if (e >= 0) out.push_back(e);
       } else if (std::strcmp(dc, "func_door") == 0) {
         // One that starts open and is a floor once it is moved (map_nav.hpp: a bridge in its slot,
@@ -288,6 +296,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   const auto opens = [&](const char* t, std::vector<int>& out) {
     if (!t) return false;
     bool any = names_door(t, out);
+    any = way_laser_opens(s, blocks, t, out) || any;
     for (const sb::EntityBlock& d : blocks) {
       const char* dc = sb::block_value(d, "classname");
       const char* dn = sb::block_value(d, "targetname");
@@ -298,6 +307,10 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       const bool relays = is("trigger_counter") || is("trigger_relay") || is("trigger_key");
       if (dt && (relays || is("func_door_rotating") || is("func_door")))
         any = names_door(dt, out) || any;
+      if (dt && relays) any = way_laser_opens(s, blocks, dt, out) || any;
+      // A train opens in passing what its corners name (ware1's crate, on its way through a door
+      // that shuts behind it: he waited at that door for minutes with nothing on its way to it).
+      if (dt && is("func_train") && way_train_opens(w, s, blocks, d, names_door, out)) any = true;
       // What a counter or a relay removes opens too (boss1's wall before the lift to the boss).
       if (dk && relays) any = names_door(dk, out) || any;
       for (const sb::EntityBlock& c : blocks) {  // a relay into a counter (r1m7's floor)
@@ -451,7 +464,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       std::string_view goes(to);
       if (!goes.empty() && goes[0] == '*') goes.remove_prefix(1);
       goes = goes.substr(0, goes.find('$'));
-      for (const std::string& was : w.been) st.revisit = st.revisit || goes == was;
+      way_note_been(w.been, goes, st);
       if (avoided(goes)) continue;
     } else if (trigger && target && (!fired(name) || trigger_waits(b)) && !way_shot_only(b)) {
       if (way_fires_traps(blocks, target)) continue;
@@ -520,6 +533,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       st.hi = {at.x + 16, at.y + 16, at.z + 32};
       st.node = way_node_in(g, st.lo, st.hi);
       st.name = cn;
+      if (target) opens(target, st.doors);  // (ware1's cube turns the tracks' current off)
       w.steps.push_back(st);
       continue;
     } else if ((std::strcmp(cn, "func_plat") == 0 || std::strcmp(cn, "func_plat2") == 0) && name &&
@@ -535,7 +549,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
         w.plats.push_back(e);
       }
       continue;
-    } else if (brush && name && gate_of(b) >= 0) {
+    } else if (brush && (name || way_tough_wall(b)) && gate_of(b) >= 0) {
       // A wall with a name standing at the start (a force field something turns off) and one that
       // something blows up: shut to him until they are gone (bunk1's field across the door of its
       // button room, walked into for minutes; the rubble a button blows open). The nav leaves them
@@ -546,7 +560,10 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       // (e2m5: the frame round the button that starts it; shut, he never got to it, and neither the
       // frame nor the walls it opens moved.)
       if (std::strcmp(cn, "func_train") == 0 && round_its_button(e, name)) continue;
-      if (sb::hurt_gate(blocks, b)) w.fields.push_back(e);
+      if (sb::hurt_gate(blocks, b)) {
+        w.fields.push_back(e);
+        w.field_boxes.push_back(way_hurt_box(g, s.sv.edicts[static_cast<size_t>(e)]));
+      }
       gone_walls.push_back(e);
       {  // (its rest)
         // A train rests with its least corner on its first corner's place: it may not stand
@@ -669,7 +686,8 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       // A floor that sinks for good once called (map_nav's `sinks_for_good`): floor until then, and
       // what lies below is reached through it, so it is never shut to him.
       bool slab = false;
-      for (const NavBridge& br : nav.bridges) slab = slab || (br.ent == e && br.sink_s > 0);
+      for (const NavBridge& br : nav.bridges)
+        slab = slab || (br.ent == e && (br.sink_s > 0 || br.hung));
       if (slab) continue;
       // A floor that sinks under its button and comes back (the nav rides it from where it
       // sinks to, map_nav's sink lift) is a lift, not a barrier: barred, its top kept him on it for
@@ -799,6 +817,12 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
         if (best >= 0) st.node = best;
       }
     }
+    // One hung in a shaft under the floors round it opens nothing worth the fall (mine1's between
+    // the rock crusher's lips: he went in after it, and stood under its rollers for good).
+    constexpr float kSunk = 24 + 40;  // its top this far under his middle on the nearest floor
+    if (st.kind == WayKind::trigger && !st.opens && st.node >= 0 &&
+        st.hi.z < g.nodes[static_cast<size_t>(st.node)].origin.z - kSunk)
+      continue;
     if (st.name.empty()) st.name = cn;
     w.steps.push_back(st);
   }
@@ -818,6 +842,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
         w.node_door[n] = bs.ent;
     }
   }
+  std::vector<std::pair<size_t, int>> car_exits;  // the steps that send his car back, and the car
   for (size_t k = 0; k < f.button_spots.size(); k++) {
     const ButtonSpot& bs = f.button_spots[k];
     WayStep st;
@@ -862,7 +887,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
           std::string_view goes(to);
           if (!goes.empty() && goes[0] == '*') goes.remove_prefix(1);
           goes = goes.substr(0, goes.find('$'));
-          for (const std::string& was : w.been) st.revisit = st.revisit || goes == was;
+          way_note_been(w.been, goes, st);
           break;
         }
         const char* next = nullptr;
@@ -893,17 +918,31 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       st.name = "secret wall";
     }
     // Arrived from another map in a car (base2's start: the lift down from base1), the car's
-    // button sends him back up to the way back: no step of his.
-    bool car_back = false;
-    if (!w.been.empty()) {
+    // button sends him back up to the way back: pressed last, once nothing else is left (train's
+    // only way on is the car he came by). The strip it carries him through is no step of its own:
+    // nowhere he can stand is in it, and he jumped at it off the crates beside the shaft.
+    for (const int d : w.been.empty() ? std::vector<int>{} : st.doors) {
+      const sh::Edict& de = s.sv.edicts[static_cast<size_t>(d)];
       const sh::Vec3f at = s.sv.edicts[1].origin;
-      for (const int d : st.doors) {
-        const sh::Edict& de = s.sv.edicts[static_cast<size_t>(d)];
-        car_back = car_back || (at.x > de.absmin.x && at.x < de.absmax.x && at.y > de.absmin.y &&
-                                at.y < de.absmax.y && at.z > de.absmin.z && at.z < de.absmax.z);
-      }
+      if (at.x <= de.absmin.x || at.x >= de.absmax.x || at.y <= de.absmin.y ||
+          at.y >= de.absmax.y || at.z <= de.absmin.z || at.z >= de.absmax.z)
+        continue;
+      car_exits.push_back({w.steps.size(), d});
+      st.leaves = st.revisit = true;
     }
-    if (!car_back && (st.opens || !button_spins(blocks, target))) w.steps.push_back(st);
+    if (st.opens || !button_spins(blocks, target)) w.steps.push_back(st);
+  }
+  for (auto& [k, d] : car_exits) {
+    const sh::Edict& de = s.sv.edicts[static_cast<size_t>(d)];
+    for (size_t e = w.steps.size(); e-- > 0;) {
+      const WayStep& st = w.steps[e];
+      if (st.kind != WayKind::exit || !st.revisit || st.hi.x < de.absmin.x ||
+          st.lo.x > de.absmax.x || st.hi.y < de.absmin.y || st.lo.y > de.absmax.y)
+        continue;
+      w.steps[k].name = st.name;
+      w.steps.erase(w.steps.begin() + static_cast<std::ptrdiff_t>(e));
+      if (e < k) k--;
+    }
   }
   // (`complete`) Quake's boss the lightning kills: the electrodes, the buttons that move them, the
   // button that fires the bolt and the doors his death opens.
@@ -997,6 +1036,16 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   }
   // How long each stands open: a sliding door's wait (3 s unless it says; under 0, or one that
   // toggles, it stays).
+  // A door he rides as an elevator is no door in his way: its button is by whoever stands on it.
+  for (const sb::NavMover& mv : g.movers)
+    if (sb::elevator(mv))
+      for (size_t k = w.locked.size(); k-- > 0;)
+        if (w.locked[k] == mv.ent) {
+          const auto at = static_cast<std::ptrdiff_t>(k);
+          w.locked.erase(w.locked.begin() + at);
+          w.locked_at.erase(w.locked_at.begin() + at);
+          w.locked_turns.erase(w.locked_turns.begin() + at);
+        }
   w.locked_back.assign(w.locked.size(), 0);
   for (const EntityBlock& b : blocks) {
     const char* cn = sb::block_value(b, "classname");

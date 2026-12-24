@@ -26,7 +26,8 @@ namespace {
 constexpr std::string_view kWad = "gfx.wad/";
 constexpr std::string_view kPics = "pics/";
 constexpr std::string_view kSquare = "square/";
-constexpr uint8_t kClear = 255;  // the see-through colour of both games' pictures
+constexpr std::string_view kLit = "_select";  // a picture's lit twin, before its ending
+constexpr uint8_t kClear = 255;               // the see-through colour of both games' pictures
 
 std::optional<ui::Image> from_wad(const content::SearchPath& files, std::string_view name) {
   std::vector<uint8_t> palette_store, wad_store;
@@ -85,7 +86,11 @@ std::optional<ui::Image> thing_picture(const content::SearchPath& files, std::st
   }
   if (name.starts_with(kWad)) return from_wad(files, name.substr(kWad.size()));
   if (name.ends_with(".pcx")) return from_pcx(files, std::string(name));
-  std::optional<assets::Image> read = content::open_picture(files, name);
+  std::optional<assets::Image> read;
+  if (const size_t dot = name.rfind('.'); dot != std::string_view::npos)
+    read = content::open_picture(files, std::string(name.substr(0, dot)) + std::string(kLit) +
+                                            std::string(name.substr(dot)));
+  if (!read) read = content::open_picture(files, name);
   if (!read) return {};
   ui::Image out;
   out.width = read->width;

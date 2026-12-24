@@ -18,6 +18,7 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "lab/png.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/thing_picture.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -26,6 +27,7 @@
 #include "shooters_edge/client/remix_names.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/labs/lent_sample.hpp"
+#include "shooters_edge/profiles/lent_remix.hpp"
 #include "shooters_edge/profiles/own_remix.hpp"
 #include "shooters_edge/profiles/thing_labels.hpp"
 #include "shooters_edge/q1/hud/q1_hud_items.hpp"
@@ -138,6 +140,26 @@ TEST(pictures_are_read_and_fitted) {
   CHECK(square && square->width == 24 && square->height == 24);
   if (!square) return;
   CHECK(square->rgba[3] == 0 && square->rgba[(size_t{12} * 24 + 12) * 4 + 3] == 255);
+  // A picture with a lit twin beside it is read as the twin; one without, as itself.
+  const auto png = [](uint8_t level) {
+    ge::lab::Picture p;
+    p.width = p.height = 4;
+    p.rgba.assign(size_t{4} * 4 * 4, level);
+    return ge::lab::encode_png(p);
+  };
+  std::vector<uint8_t> icons;
+  std::string error;
+  CHECK_MSG(
+      ge::vfs::write_pak(
+          {{"icons/a.png", png(20)}, {"icons/a_select.png", png(200)}, {"icons/b.png", png(30)}},
+          &icons, &error),
+      error);
+  cl::SearchPath lit;
+  CHECK(cl::add_archive(lit, "pak0.pak", std::move(icons), error));
+  const auto twin = gc::thing_picture(lit, "icons/a.png");
+  const auto alone = gc::thing_picture(lit, "icons/b.png");
+  CHECK(twin && twin->rgba[0] == 200);
+  CHECK(alone && alone->rgba[0] == 30);
   const ge::ui::Image half = gc::fitted(*wad, 12, 12);
   CHECK(half.width == 12 && half.height == 12 && half.rgba[(size_t{6} * 12 + 6) * 4] == 200);
 }
@@ -186,6 +208,38 @@ TEST(quakes_bar_shows_what_is_worn) {
   CHECK(art.gun_lit[0].width == 24 && art.gun_lit[0].height == 16);
   CHECK(art.gun_lit[0].rgba[middle] == 200 && art.gun[0].rgba[middle] == 120);
   CHECK(art.gun_lit[1].rgba[middle] == 0);  // no such file here: Quake's own stays
+  CHECK(art.ammo_word[1] == "CELLS" && art.ammo_word[0] == "BULLETS");
+  CHECK(art.melee_word == "GAUNTLET");
+}
+
+// Under the count stands the worn ammunition's name in every look with a word there, and Quake's
+// own with nothing worn.
+TEST(quakes_bar_names_the_ammunition_worn) {
+  hud::Status s;
+  s.weapon = hud::Weapon::nailgun;
+  s.owned = 0xff;
+  s.ammo[1] = 30;
+  const auto caption = [&s](const hud::HudArt& art, std::string_view element) {
+    hud::Hud h = hud::make_hud();
+    hud::fill_hud(h, s, art);
+    return h.layout.content(h.layout.find(element)).caption;
+  };
+  hud::HudArt art = hud::free_art();
+  for (const std::string_view id : {"ammo", "ring_ammo", "tac_ammo", "min_ammo"})
+    CHECK_MSG(caption(art, id) == "NAILS", std::string(id));
+  sv::lend_things("rtcw", &labs::kLentSample);
+  cl::RemixFiles r;
+  r.played = "q1";
+  const auto lent = pr::lent_remix(*pr::lent_places("q1", "rtcw"), labs::kLentSample);
+  r.worn = &lent->row;
+  cl::dress_bar(r, art);
+  const std::string_view title =
+      gc::lent_named(labs::kLentSample.ammo, std::string_view("7.92mm"))->title;
+  CHECK(title == "7.92mm Box" && art.ammo_word[1] == "7.92MM" && art.ammo_word[0] == "9MM ROUNDS");
+  for (const std::string_view id : {"ammo", "ring_ammo", "tac_ammo", "min_ammo"})
+    CHECK_MSG(caption(art, id) == art.ammo_word[1], std::string(id));
+  CHECK(art.melee_word == "KNIFE");
+  sv::lend_things("rtcw", nullptr);
 }
 
 std::shared_ptr<const br::Map> floor() {

@@ -9,13 +9,15 @@
 //   drawn from the other game's own bar, each fitted into the space Quake's picture had; a gun
 //   carried but not in the hand is darker, as Quake's are (`dress_bar`). Quake II's things need
 //   none of it: their own bar is drawn (client/game_screen.hpp). Ours have names and no pictures.
+// - **The words on the bar**: the one under the ammunition's count and the melee weapon's, in
+//   capitals as Quake's stand there (`HudArt::ammo_word`, `HudArt::melee_word`).
 //
 // Quake II's and Quake III Arena's bars put their own right: q2/server/q2_bar.cpp and
 // q3/client/q3_worn_names.hpp.
 //
 // ge:summary Another game's names and bar pictures in Quake's pickup words and status bar
 // ge:keywords worn_name_lines own_name_line dress_bar localinfo pickup-words bar-icons cr_items
-// ge:keywords remix-names inventory-bar
+// ge:keywords remix-names inventory-bar ammo-word ammo_word melee_word
 // ge:skill classic ui
 // ge:test tests/shooters_edge_thing_labels_test.cpp
 #pragma once
@@ -34,7 +36,7 @@ namespace shooters_edge::client {
 std::vector<std::string> worn_name_lines(const RemixFiles& r);
 // The line that gives class `class_name` its own name again.
 std::string own_name_line(std::string_view class_name);
-// `r`'s things' pictures over Quake's in `art`; each one its files do not hold stays.
+// `r`'s things' pictures and words over Quake's in `art`; each one its files do not hold stays.
 void dress_bar(const RemixFiles& r, hud::HudArt& art);
 
 }  // namespace shooters_edge::client

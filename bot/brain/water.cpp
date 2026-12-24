@@ -156,6 +156,21 @@ void lid_look(Fighter& f, const ge::shooterbots::BotView& s, int me, double t) {
   f.bot.look_by = "lid";
 }
 
+bool gun_for_close(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
+                   sh::MoveCmd& cmd) {
+  if (f.arsenal == nullptr) return true;
+  const Stats st = read_stats(s, me, *f.arsenal);
+  const int gun = blast_in_hand(f, st, t) ? close_gun(st) : -1;
+  if (gun > 0) {  // never a rocket at arm's length while he holds another gun
+    if (t - f.impulse_at < kCloseAsk_s) return false;
+    cmd.impulse = static_cast<uint8_t>(gun);
+    f.asked_weapon = gun;
+    f.impulse_at = t;
+    return false;
+  }
+  return true;
+}
+
 bool shoot_lid(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, sh::MoveCmd& cmd) {
   constexpr float kUp = -60;  // the view this far up is on it, degrees
   if (!under_lid(f, s, me, t)) return false;
@@ -164,17 +179,7 @@ bool shoot_lid(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, 
   cmd.angles.x = f.bot.pitch;
   cmd.angles.y = f.bot.yaw;
   if (cmd.angles.x > kUp) return false;
-  if (f.arsenal != nullptr) {
-    const Stats st = read_stats(s, me, *f.arsenal);
-    const int gun = blast_in_hand(f, st, t) ? close_gun(st) : -1;
-    if (gun > 0) {  // never a rocket at arm's length while he holds another gun
-      if (t - f.impulse_at < kCloseAsk_s) return false;
-      cmd.impulse = static_cast<uint8_t>(gun);
-      f.asked_weapon = gun;
-      f.impulse_at = t;
-      return false;
-    }
-  }
+  if (!gun_for_close(f, s, me, t, cmd)) return false;
   cmd.buttons = static_cast<uint8_t>(cmd.buttons | sh::kButtonAttack);
   return true;
 }

@@ -14,6 +14,7 @@ characters keep their own.
   jump on a rise, the pause after a landing, the leap out of water, the slide, the step and the ground check.
 - **Stays**: the lean, the ladder, the crouch and its share of the speed (the box's own where it has one), the walk key,
   gravity, what a fall hurts, sounds and animations, flying and watching.
+- **From the remix**: `cr_physics` sends `sv_physics` by the rows of `kRemixPhysics`, `cr_player_collision` sends `sv_body`.
 - **A joined window** reads both out of the server's system info and predicts with them, a change in play too.
 - **A box that rests against a wall** stuck there for good under Quake's and Quake II's trace rules, which
   let it stand touching: the move now looks an eighth of a unit about for a free place (`shake_free`).
@@ -37,6 +38,5 @@ Quake II's and Quake III Arena's; in one match with Quake II's movement and weap
 his dynamite outside the ground from the same spot for five minutes. With neither setting the recorded moves
 and every lab's digest are unchanged.
 
-Tests: `rtcw_worn_move_test`, and two cases in `rtcw_remote_test`. Left: the `cr_physics` rows for this game in
-`profiles/remix_arsenal.hpp` (shared code), which set the two settings from the remix; a bot engineer who
-moves when his dynamite falls outside the ground.
+Tests: `rtcw_worn_move_test`, and two cases in `rtcw_remote_test`. Left: a bot engineer who moves when his dynamite falls
+outside the ground.
