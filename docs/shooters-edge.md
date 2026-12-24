@@ -1832,7 +1832,14 @@ every pass, and judged by captioned screenshots:
   by every material): a surface z units out is alpha x (1 - e^-(t^2)) fog, t = max(density / 64 x
   z - bias, 0), by its distance from the eye (not its depth along the view, so turning on the
   spot changes nothing); the sky takes its fixed share; a glow added over the scene fades to
-  black.
+  black. **In the modern look it is the living fog** (M138, `docs/rendering.md` § The living fog;
+  `client/world_draw_fog.hpp`): the light in it is the sky's, the lamps' and the rockets' where it
+  lies, leaning to the hue of the map's colour (`client/world_living.hpp`'s `fog_tint`). The map's
+  air is worked out beside the frames from its living light, and the light comes into the fog over
+  0.6 s; a map lit by its painted light alone, and the classic picture, keep the one colour. No
+  setting brings that colour back. **`r_fog_density`** (1: the level's own, 0 clears the air, 2
+  shows it at half the distance, up to 4) is the player's, in the modern look alone; a map with no
+  fog has none at any density.
 - **See-through liquids** (M18i14): `r_wateralpha` (1: solid; slime, lava and a
   teleporter's face follow it), or the map's own `wateralpha` and kin; a server
   that sets `watervis` 0 keeps every liquid solid, the window's own match or a server joined with

@@ -207,9 +207,6 @@ std::vector<LiquidPatch> cut_to_liquid(const Map& map, const LiquidPatch& pool, 
     piece.box[0] = pool.box[0] + i0 * plan.dx, piece.box[2] = pool.box[0] + i1 * plan.dx;
     piece.box[1] = pool.box[1] + j0 * plan.dz, piece.box[3] = pool.box[1] + j1 * plan.dz;
     piece.area = piece.largest = here * plan.dx * plan.dz;
-    if (pool.kind == kLava &&
-        std::min(piece.box[2] - piece.box[0], piece.box[3] - piece.box[1]) < kCutLavaLeastM)
-      return {pool};
     double nearest = 1e300;  // its centre: the wet cell nearest its middle
     for (int j = j0; j < j1; ++j) {
       for (int i = i0; i < i1; ++i) {

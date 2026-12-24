@@ -130,21 +130,6 @@ TEST(a_dry_corridor_through_a_pool_has_no_liquid_over_its_floor) {
   for (const char* liquid : {"*water1", "*slime1", "*lava1"}) check_corridor(liquid);
 }
 
-TEST(a_lava_is_not_cut_into_slivers) {
-  // xreactor: dark steps ran across the lava between the slivers along its slanted rim.
-  const br::Map room = pool_room("*lava1", true, 8);  // thin walls: short stairs
-  ba::LiquidPatch pool = whole_pool();
-  const auto thinnest = [](const std::vector<ba::LiquidPatch>& pieces) {
-    double least = 1e9;
-    for (const ba::LiquidPatch& p : pieces)
-      least = std::min({least, p.box[2] - p.box[0], p.box[3] - p.box[1]});
-    return least;
-  };
-  CHECK_MSG(thinnest(ba::cut_to_liquid(room, pool)) < ba::kCutLavaLeastM, "no sliver to refuse");
-  pool.kind = ba::kLava;
-  CHECK(thinnest(ba::cut_to_liquid(room, pool)) >= ba::kCutLavaLeastM);
-}
-
 TEST(a_pool_that_fills_its_box_stays_whole) {
   const ba::LiquidPatch pool = whole_pool();
   const std::vector<ba::LiquidPatch> pieces = ba::cut_to_liquid(pool_room("*water1", false), pool);
