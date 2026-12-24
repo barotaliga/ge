@@ -357,12 +357,13 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   }
   {  // v_deathcam: dead, the eyes on his head, his body drawn for it to fall as one
     const int entity = fx.has_own ? fx.own.entity : 0;
-    const cl::DeathScene death{.entity = entity,
-                               .dead = fx.own_dead,
-                               .own = fx.has_own ? &fx.own : nullptr,
-                               .models = fx_state.models,
-                               .ragdolls = fx_state.models ? &fx_state.models->ragdolls : nullptr,
-                               .things = cl::death_view_drawn(death_cam)};
+    const cl::DeathScene death{
+        .entity = entity,
+        .dead = fx.own_dead,
+        .own = fx.has_own ? &fx.own : nullptr,
+        .models = fx_state.models,
+        .fallen = fx_state.models ? &fx_state.models->fallen.bodies : nullptr,
+        .things = cl::death_view_drawn(death_cam)};
     const bool own_eyes = behind <= cl::kOwnFigureUnits;
     if (own_eyes && cl::death_view_draws_own(game_cvars.session.death_cam, death))
       fx.models.push_back(fx.own);

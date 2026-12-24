@@ -38,6 +38,7 @@ struct Top {
 };
 // A face lit by its vertices gets kBlock x kBlock luxels a triangle, kStrip blocks a strip.
 constexpr uint32_t kBlock = 4, kStrip = 2048 / kBlock;
+constexpr uint32_t kMostSide = 8192;  // of an atlas: what every GPU takes
 
 // What load_scene's stages hand on to the next, in the order they fill it.
 struct Loading {

@@ -332,8 +332,7 @@ FxSwitches fx_switches(const look::Picture& picture) {
   s.blood_life_s = picture.blood_time > 0 ? picture.blood_time : -1;
   s.blood_amount = std::clamp(picture.blood_amount, 0.0, 3.0);
   s.blood_gibs = std::clamp(picture.blood_gibs, 0.0, 2.0);
-  s.ragdoll_gibs = picture.ce.ragdolls && picture.ragdoll_gibs;
-  s.gore = s.ragdoll_gibs && picture.gore;
+  s.ragdolls = picture.ce.ragdolls;
   s.respawns = picture.ce.respawns;
   s.shells = picture.ce.shells;
   s.own_things = picture.own_things;
@@ -552,7 +551,7 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
     // The game's word on it by its kind: its specks or its ball left out, what it burns as.
     const uint8_t code =
         s.explosions_seen < l.explosion_codes.size() ? l.explosion_codes[s.explosions_seen] : 0;
-    s.blows.push_back(blast_blow(p, t));  // what pushes a limp body (v_ragdoll)
+    s.blows.push_back(blast_blow(p, t));  // what pushes a dead body (v_ragdoll)
     if (s.on.trails) out.gusts.push_back({p[0], p[1], p[2]});
     BlastSays says;
     l.arms_fx->blast_says(s, l, code, says);

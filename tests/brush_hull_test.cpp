@@ -17,6 +17,7 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "core/prng.hpp"
 
 namespace {
 
@@ -99,6 +100,33 @@ TEST(a_cluster_hears_what_the_clusters_it_sees_can_see) {
       if (br::cluster_sees(m, a, b)) CHECK(br::cluster_hears(m, a, b));
     }
   }
+}
+
+TEST(a_large_maps_hearing_is_the_plain_sum_of_what_its_clusters_see) {
+  // Clusters in crowds that see the same, some that see nothing, a row's spare bits set.
+  constexpr size_t kClusters = 1003, kBytes = 126;
+  br::Map m;
+  m.clusters = int32_t(kClusters);
+  m.row_bytes = kBytes;
+  m.pvs.assign(kClusters * kBytes, 0);
+  ge::core::Rng rng = ge::core::make_rng(7);
+  for (size_t a = 0; a < kClusters; ++a) {
+    uint8_t* row = m.pvs.data() + a * kBytes;
+    if (a % 5 != 0) {
+      std::memcpy(row, row - kBytes, kBytes);
+      continue;
+    }
+    if (a % 35 == 0) continue;
+    for (int k = 0; k < 9; ++k) row[size_t(ge::core::next(rng) * 40) + a / 12] |= 0x21;
+  }
+  m.pvs[kBytes * 11 - 1] |= 0x80;  // past the last cluster
+  std::vector<uint8_t> plain(m.pvs.size(), 0);
+  for (size_t a = 0; a < kClusters; ++a)
+    for (size_t b = 0; b < kClusters; ++b)
+      if ((m.pvs[a * kBytes + b / 8] >> (b % 8)) & 1)
+        for (size_t k = 0; k < kBytes; ++k) plain[a * kBytes + k] |= m.pvs[b * kBytes + k];
+  br::build_phs(&m);
+  CHECK(m.phs == plain);
 }
 
 TEST(a_clip_hull_that_loops_is_refused) {

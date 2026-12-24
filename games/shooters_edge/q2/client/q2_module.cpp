@@ -21,6 +21,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/q2/client/q2_adapter.hpp"
+#include "shooters_edge/q2/client/q2_corpse_marks.hpp"
 #include "shooters_edge/q2/client/q2_cvars.hpp"
 #include "shooters_edge/q2/client/q2_demo_convert.hpp"
 #include "shooters_edge/q2/client/q2_demo_dm2.hpp"
@@ -245,6 +246,7 @@ const ClientModule q2_client_module{
 #endif
     .q2_look_bits = true,
     .item_turns = &q2_item_turns,
+    .corpse_marks = &q2_corpse_marks,
     .held_view_models = &q2_held_view_models,
     .carriers = kFlags,
     .rules_words = true,
