@@ -134,7 +134,9 @@ void shot_into_liquid(FxState& s, const ge::brush::Map& map, const sh::Vec3f& ey
   const ge::water::Splash sp{
       .x = w.x, .y = w.y, .z = w.z, .speed = kShotSplashSpeed, .size = kShotSplashM};
   ge::core::Rng rng = ge::core::make_rng(s.seed++);
+  const size_t from = out.births.size();
   ge::render::splash_spray(sp, rng, out.births, kShotDrops);
+  out.water_drops.emplace_back(from, out.births.size());
 }
 
 }  // namespace shooters_edge::client

@@ -420,6 +420,7 @@ void step_fx_models(const FxScene& l, FxState& s, double t, FxFrame& out, Placed
   }
   out.births.clear();
   out.liquid_hits.clear();
+  out.water_drops.clear();
   out.strikes.clear();
   out.trails.clear();
   out.trail_lines.clear();

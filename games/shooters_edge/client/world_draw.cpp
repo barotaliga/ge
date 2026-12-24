@@ -799,6 +799,14 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       }
       if ((q.grow > 0 || i >= burnt_from) && q.kelvin == 0) shade(q);
     }
+    // A round's splash in water under a roof: its drops in the room's light, not the open sky's.
+    if (lk != look::Look::classic && f.extras)
+      for (const auto& [from, to] : fx.water_drops) {
+        if (from >= to || to > fx.births.size()) continue;
+        const double at[3] = {fx.births[from].p[0], fx.births[from].p[1], fx.births[from].p[2]};
+        if (!extras_water_roofed(*f.extras, at)) continue;
+        for (size_t i = from; i < to; ++i) shade(f.lit_births[i]);
+      }
     f.lit_puffs.assign(fx.puffs.begin(), fx.puffs.end());
     // A gun's flash or another blast lights the smoke that hangs there, for as long as it shines.
     for (gr::Blast& b : f.lit_puffs) {
@@ -814,9 +822,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     if (f.picture->particles) gr::emit_particles(f.particles, f.lit_births);
     if (f.extras && f.picture->particles) {
       f.fire_births.clear();
-      const size_t thick = extras_births(*f.extras, view.time_s, f.fire_births);
-      for (size_t i = 0; i < thick; ++i)
-        if (f.fire_births[i].kelvin == 0) shade(f.fire_births[i]);  // the slime's drops
+      const size_t in_room = extras_births(*f.extras, view.time_s, f.fire_births);
+      for (size_t i = 0; i < in_room; ++i)
+        if (f.fire_births[i].kelvin == 0) shade(f.fire_births[i]);  // slime's, a pool's drops
       gr::emit_particles(f.particles, f.fire_births);
     }
     f.particles.settings.glow = static_cast<float>(look::effects_glow(lk, *f.picture));

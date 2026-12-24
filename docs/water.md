@@ -210,6 +210,8 @@ is seen of it is evaluated. From the kinetic energy E = ½mv² down through the 
   joule's square root, 8 to 160) with a little mist, and the jet's column of drops when the crater
   closes (`render/water_stream.hpp`'s `entry_spray` and `jet_spray`). A body coming out sets off a
   ring of its volume's share and a curtain of drops, no crater.
+  The frame's day lights the drops; a game lights those off a pool under a roof itself, by the
+  room where they fly, or they shine the sky's blue indoors.
 - **Running in.** A body moving across the surface pushes the water ahead of it rather than
   dropping into it. Its angle off the vertical, a, leans the ring by 0.75 sin a toward where it is
   going (`Ring::lean_x`, `lean_z`): everything the ring does is multiplied by 1 + |lean| cos φ,

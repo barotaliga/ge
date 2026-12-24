@@ -616,7 +616,9 @@ struct FxFrame {
   // a recording, a spectator's seat), never for a player in a live match; null draws none.
   const XraySettings* xray = nullptr;
   effects::Particles births;
-  std::vector<LiquidHit> liquid_hits;        // this frame's rounds into a liquid
+  std::vector<LiquidHit> liquid_hits;  // this frame's rounds into a liquid
+  // The rounds' splashes in water: each one's drops among `births`, from one index to another.
+  std::vector<std::pair<size_t, size_t>> water_drops;
   std::vector<RoundHit> strikes;             // this frame's rounds into anything solid
   std::vector<TrailPoint> trails;            // what is in flight this frame
   std::vector<TrailLine> trail_lines;        // the lines laid this frame

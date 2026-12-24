@@ -42,6 +42,8 @@ constexpr double kDegree = 3.14159265358979323846 / 180;
 constexpr double kPoolChop = 0.02;
 // A round's ring goes on the water body whose level is within this of where it went in, m.
 constexpr double kWaterLevelReachM = 0.5;
+// A pool with the sky over less of it than this has a roof: its drops shine the room's light.
+constexpr double kOpenPoolShare = 0.95;
 // Drawn over a liquid: a lava's smoke, a slime's gas, a lump thrown up.
 constexpr double kLavaAirM = gr::kAirTop, kSlimeAirM = gr::kShimmerHeight + 0.5;
 
@@ -668,6 +670,36 @@ void swim_extras(WorldExtras& x, std::span<const FigureBox> figures, double t_s)
   std::erase_if(x.swims, [](const WorldExtras::Swim& w) { return !w.seen; });
 }
 
+namespace {
+// The water body (an index in the world's) whose surface `at` (m) is on: the one whose box holds
+// the point and whose level is nearest it; -1: none.
+int water_body_at(const WorldExtras& x, const double at[3]) {
+  int best = -1;
+  double best_d = kWaterLevelReachM;
+  for (size_t i = 0; i < x.world.world.bodies.size(); ++i) {
+    if (x.world.kinds[i] != ba::kWater) continue;
+    const ge::water::Body& b = x.world.world.bodies[i];
+    const bool inside =
+        at[0] >= b.box[0] && at[0] <= b.box[2] && at[2] >= b.box[1] && at[2] <= b.box[3];
+    const double d = std::abs(b.level - at[1]);
+    if (inside && d < best_d) {
+      best_d = d;
+      best = static_cast<int>(i);
+    }
+  }
+  return best;
+}
+
+bool body_roofed(const WorldExtras& x, int body) {
+  return body >= 0 && size_t(body) < x.world.open.size() &&
+         x.world.open[size_t(body)] < kOpenPoolShare;
+}
+}  // namespace
+
+bool extras_water_roofed(const WorldExtras& x, const double at[3]) {
+  return body_roofed(x, water_body_at(x, at));
+}
+
 void shot_extras(WorldExtras& x, std::span<const LiquidHit> hits, double t_s) {
   // A round is a small, fast body: a crater in lava; on water a ring the size of a
   // pellet's splash that dies within a few seconds, so it ripples the water round it and eases
@@ -686,21 +718,7 @@ void shot_extras(WorldExtras& x, std::span<const LiquidHit> hits, double t_s) {
                               uint32_t(t_s * 1000) * 2654435761u ^ uint32_t(x.splashes.size())});
       continue;
     }
-    // The water body the round went into: the one whose box holds the point and whose level is
-    // nearest it.
-    int best = -1;
-    double best_d = kWaterLevelReachM;
-    for (size_t i = 0; i < x.world.world.bodies.size(); ++i) {
-      if (x.world.kinds[i] != ba::kWater) continue;
-      const ge::water::Body& b = x.world.world.bodies[i];
-      const bool inside =
-          h.at[0] >= b.box[0] && h.at[0] <= b.box[2] && h.at[2] >= b.box[1] && h.at[2] <= b.box[3];
-      const double d = std::abs(b.level - h.at[1]);
-      if (inside && d < best_d) {
-        best_d = d;
-        best = static_cast<int>(i);
-      }
-    }
+    const int best = water_body_at(x, h.at);
     if (best < 0) continue;
     // The ring on that body and on every body of the same surface within its reach.
     const ge::water::Splash sp{
@@ -749,20 +767,21 @@ size_t extras_births(WorldExtras& x, double t_s, std::vector<gr::Particle>& out)
   // The acid's own: a crown off each bubble that burst, spits off what it is eating.
   if (x.heard_t == t_s && t_s > t0 && t_s - t0 < 1)
     gr::slime_spatter(x.liquids, t_s - t0, uint32_t(int64_t(t_s * 1000)) * 2654435761u, out);
-  const size_t thick = out.size() - before;
   // The water's: a crown the frame after a body went in (a curtain off one coming out), the jet
   // when its crater closes. A jump back in time drops them all.
+  std::vector<gr::Particle> open;  // a pool's under the sky: the frame's own day lights them
   for (WorldExtras::Plunge& p : x.plunges) {
+    std::vector<gr::Particle>& drops = body_roofed(x, p.entry.ring.body) ? out : open;
     ge::core::Rng rng = ge::core::make_rng(p.seed);
     // Each drop that comes back down dimples the water where it lands.
     std::vector<ge::water::Ring> landed;
     if (!p.crowned) {
-      gr::entry_spray(p.entry, rng, out, &landed);
+      gr::entry_spray(p.entry, rng, drops, &landed);
       p.crowned = true;
       p.seed = rng.a;
     }
     if (p.entry.jet_at > 0 && t_s >= p.entry.ring.t0 + p.entry.jet_at) {
-      gr::jet_spray(p.entry, rng, out, &landed);
+      gr::jet_spray(p.entry, rng, drops, &landed);
       p.entry.jet_at = 0;
     }
     for (ge::water::Ring& r : landed) {
@@ -773,9 +792,11 @@ size_t extras_births(WorldExtras& x, double t_s, std::vector<gr::Particle>& out)
   std::erase_if(x.plunges, [&](const WorldExtras::Plunge& p) {
     return (p.crowned && p.entry.jet_at <= 0) || t_s < p.entry.ring.t0;
   });
-  if (t0 < 0 || t_s <= t0 || t_s - t0 > 1) return thick;
+  const size_t in_room = out.size() - before;
+  out.insert(out.end(), open.begin(), open.end());
+  if (t0 < 0 || t_s <= t0 || t_s - t0 > 1) return in_room;
   ba::bonfire_sparks(*x.scene, t0, t_s, x.fire_look, out);
-  return thick;
+  return in_room;
 }
 
 void set_extras_probe(ge::gpu::Device& d, WorldExtras& x, const wgpu::TextureView* cube) {

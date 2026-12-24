@@ -166,9 +166,12 @@ double extras_level_at(const void* x, const double at[3]);
 // After prepare_extras: the bonfires' sparks since the last call, to `t_s`, appended to `out` for
 // the frame's particle pool (none when r_bonfires is off, or on the first call), and the drops
 // of this frame's splashes (wade_extras, acid_extras) and those the acid spits. Returns how many
-// of the first appended came off the lava and the slime: the caller lights the cold ones by the
+// of the first appended the room lights: those off the lava and the slime, and off a pool under a
+// roof, which would shine the open sky's blue indoors. The caller lights the cold ones by the
 // map's light where they fly, as it does the smoke.
 size_t extras_births(WorldExtras& x, double t_s, std::vector<ge::render::Particle>& out);
+// Whether `at` (m) is on the surface of water under a roof (a shot's splash asks).
+bool extras_water_roofed(const WorldExtras& x, const double at[3]);
 // After prepare_extras: the water the held weapon dips into, for the view-model pass
 // (render/viewmodel.hpp's HeldLiquid): the drawn body over or round `eye` (m) whose surface is
 // within a metre under it, its level and optics, its veil at `lit` (the share of white the gun's
