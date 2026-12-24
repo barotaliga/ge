@@ -13,7 +13,7 @@
 // - **Out of the way** (`rtcw_tester_dodges`): aside from a rocket that comes at him, and away from
 //   what lies near and is about to burst.
 //
-// ge:summary Return to Castle Wolfenstein's guns for the shared campaign player: choice, stray, sway
+// ge:summary Return to Castle Wolfenstein's guns for the shared player: choice, stray, sway
 // ge:keywords rtcw tester gun-by-distance solo_gun arsenal aim stray scope sway dodge venom panzer
 // ge:skill shooter bots shooterbots
 // ge:test tests/rtcw_tester_test.cpp

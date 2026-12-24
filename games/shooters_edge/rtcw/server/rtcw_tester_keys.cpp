@@ -130,7 +130,8 @@ void RtcwTester::waits_or_shies(sh::Vec3f& dir, gc::RtcwCommand& cmd) {
     sh::Vec3f way = dir;
     sh::normalize(way);
     const float sees = h.goes_off ? kSeesHurt : stops;
-    for (float on = kStep; on <= sees; on += kStep) holds |= within(box, here + way * on);
+    for (int k = 1; float(k) * kStep <= sees; ++k)
+      holds |= within(box, here + way * (float(k) * kStep));
   }
   if (!holds) holds_since_ = -1;
   if (holds && holds_since_ < 0) holds_since_ = now;
