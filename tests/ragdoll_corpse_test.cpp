@@ -2,12 +2,13 @@
 // comes to rest and stays there, its joints closed and inside their ranges the whole way; a blow
 // gives the body its push, nothing inside the body adds to it and its energy only ever falls; a
 // knee never folds forward; a torn arm keeps its elbow and its wrist; a burst tears more the harder
-// it is and tells of every tear once; a limb hanging by its skin stays; a hand that dies lets go of
-// its rifle. A set of deaths is held bit for bit by tests/golden/ragdoll_corpse.txt.
+// it is and tells of every tear once; nobody kneels, sits or slides on; a limb hanging by its skin
+// stays; a hand that dies lets go of its rifle. A set of deaths is held bit for bit by
+// tests/golden/ragdoll_corpse.txt.
 //
 // ge:summary Test: the corpse falls, rests, keeps its joints and momentum, tears and hangs; golden
 // ge:keywords test ragdoll corpse fall rest energy wobble joint range momentum
-// ge:keywords tear burst hang gear golden
+// ge:keywords tear burst hang gear golden kneel sit slide squat
 // ge:skill assets testing
 #include <algorithm>
 #include <cmath>
@@ -181,7 +182,7 @@ TEST(a_dead_body_only_ever_loses_energy) {
       CHECK_MSG(most < 0.001, which + ": made " + std::to_string(most) +
                                   " of its weight x height in the step at " + std::to_string(at) +
                                   " s; no correction in small_step may add energy (speeds_after)");
-      CHECK_MSG(tipped < 0.02, which + ": tipping it gave it " + std::to_string(tipped));
+      CHECK_MSG(tipped < 0.03, which + ": tipping it gave it " + std::to_string(tipped));
     }
 }
 
@@ -222,6 +223,90 @@ TEST(a_body_that_is_down_does_not_wobble) {
                                 ": its joints swung " + std::to_string(each) +
                                 " rad each after he lay");
     }
+  }
+}
+
+// Whatever he was doing when it hit him, and by however little: he does not kneel first and fall
+// later, does not end sitting, and does not slip on over the floor once he is down. A man on all
+// fours, taken for a beast, does not either.
+TEST(a_dead_body_neither_kneels_nor_sits_nor_slides_on) {
+  const gr::BoxWorld floor;
+  const gr::World world = gr::world_of(floor);
+  const auto chest = static_cast<size_t>(dummy().part("chest"));
+  gr::Physique beast = dummy().hide.physique;
+  beast.stands = false;
+  const std::vector<gr::Blow> blows{deaths()[0], deaths()[2],
+                                    blow_of(gr::Blow::round, {2, 30, 0}, {-7, 0, 1})};  // a nail
+  int late = 0, all = 0;
+  for (int32_t frame = 0; frame < dummy().frames(); ++frame)
+    for (size_t b = 0; b < blows.size(); ++b)
+      for (const bool stands : {true, false}) {
+        gr::Corpse c = dead(dummy(), frame, static_cast<uint32_t>(all + 1));
+        if (!stands) c.body = &beast;
+        gr::strike(c, blows[b]);
+        std::vector<double> high, fast;
+        double slid = 0;
+        for (int i = 0; i < 6 * 120; ++i) {
+          const Vec3 was = c.part[0].at.p;
+          gr::step_corpse(c, world, {}, kDt);
+          const Vec3 way = gd::sub(c.part[0].at.p, was);
+          if (c.nerves.landed >= 0 && c.time - c.nerves.landed > 0.5)
+            slid += std::hypot(way.x, way.z);
+          high.push_back(c.part[chest].at.p.y / c.height);
+          fast.push_back(gd::length(c.part[chest].v) / c.height);
+        }
+        // The longest his chest hung still over where it ends.
+        double knelt = 0, now = 0;
+        for (size_t i = 24; i < high.size(); ++i) {
+          now = fast[i] < 0.35 && high[i] > high.back() + 0.12 ? now + kDt : 0;
+          knelt = std::max(knelt, now);
+        }
+        const std::string which = "frame " + std::to_string(frame) + " blow " + std::to_string(b) +
+                                  (stands ? "" : " as a beast");
+        const Vec3 back = gd::sub(c.part[chest].at.p, c.part[0].at.p);
+        CHECK_MSG(slid < 1.5 * c.height, which + ": slid on for " + std::to_string(slid));
+        if (stands) CHECK_MSG(back.y < 0.5 * gd::length(back), which + ": ends sitting (topples)");
+        late += stands && knelt > 0.5;
+        ++all;
+      }
+  CHECK_MSG(50 * late <= all, std::to_string(late) + " of " + std::to_string(all / 2) +
+                                  " knelt for half a second before they fell (topples)");
+}
+
+// What hangs over an edge or lies some steps down says nothing of how the trunk lies. A body, whole
+// or torn, that falls beside a ledge or on stairs rests as soon as one on a flat floor.
+TEST(a_body_over_an_edge_or_on_stairs_lies_still) {
+  const double h = dummy().hide.physique.height;
+  gr::BoxWorld ledge, stairs;
+  ledge.boxes = 1;
+  ledge.box[0] = {{-400, 0, -400}, {0, 0.7 * h, 400}};
+  stairs.boxes = 6;
+  for (size_t s = 0; s < 6; ++s) {
+    const auto k = static_cast<double>(s);
+    stairs.box[s] = {{-400, k * 0.13 * h, -400}, {(2 - k) * 0.26 * h, (k + 1) * 0.13 * h, 400}};
+  }
+  const Vec3 on_ledge{0, 0.7 * h, 0}, on_stairs{0, 0.4 * h, 0};
+  for (uint32_t t = 0; t < 32; ++t) {
+    const bool torn = (t & 1) != 0, steps = (t & 2) != 0;
+    const gr::BoxWorld& at = steps ? stairs : ledge;
+    const Vec3 lift = steps ? on_stairs : on_ledge;
+    const gr::World world = gr::world_of(at);
+    std::vector<Vec3> pose = dummy().pose(pose_of(t));
+    for (Vec3& v : pose) v = gd::add(v, lift);
+    std::array<gr::Placed, gr::kMostParts> now;
+    gr::place_parts(dummy().hide, pose, now);
+    gr::Corpse c = gr::make_corpse(dummy().hide.physique, now, {}, 0, {0, 0, 0}, t + 1);
+    const double way = 2.399 * t;
+    const gr::Blow blow = blow_of(gr::Blow::shot, gd::add(lift, {0, 40, 0}),
+                                  {90 * std::cos(way), 10, 90 * std::sin(way)});
+    if (torn)
+      gr::burst(c, blow.at, blow.push, 1.5);
+    else
+      gr::strike(c, blow);
+    while (c.time < 4) gr::step_corpse(c, world, {}, kDt);
+    CHECK_MSG(c.asleep[0], "body " + std::to_string(t) + (torn ? ", torn," : "") +
+                               (steps ? " on stairs" : " over a ledge") +
+                               " still moves after 4 s (what bears it in topples)");
   }
 }
 

@@ -107,6 +107,9 @@ bool is_trunk(PartKind k) {
   return k == PartKind::belly || k == PartKind::chest || k == PartKind::neck || k == PartKind::head;
 }
 
+// Whether part `i` is of the piece that squats: what was torn off it lies where it lies.
+bool squats(const Corpse& c, size_t i) { return c.squats && c.island[i] == c.island[0]; }
+
 bool is_end(PartKind k) {
   return k == PartKind::neck || k == PartKind::head || k == PartKind::jaw || k == PartKind::hand ||
          k == PartKind::foot || k == PartKind::toe || k == PartKind::tail;
@@ -231,8 +234,11 @@ void joint_holds(Corpse& c, const CorpseSettings& set, const Small& m, size_t i,
   const Vec3 lever = sub(mul(m.hangs_at[i], 1 / m.hangs[i]),
                          add(c.part[i].at.p, turn_vec(c.part[i].at.q, b.at_self)));
   const double weighs = m.hangs[i] * length(cross(lever, n));  // the most it can turn this way
-  const double dry = weighs * (down ? kDryDown : kDry) +
-                     (is_end(b.kind) ? b.muscle * c.height * (down ? kEndDown : kEnd) : 0.0);
+  // None at all in one who squats: it would carry his trunk on his folded legs.
+  const double dry =
+      squats(c, i) ? 0.0
+                   : weighs * (down ? kDryDown : kDry) +
+                         (is_end(b.kind) ? b.muscle * c.height * (down ? kEndDown : kEnd) : 0.0);
   const double holds = b.muscle * c.nerves.muscle[i].tone * c.height + dry;
   const double held = h * holds * length(set.gravity) * turns;
   spin_share(c, m, i, up, n, -std::min(spin, soaked + held) / turns);
@@ -294,8 +300,8 @@ void meet(Corpse& c, Small& m, size_t k, double h) {
 void bear(Corpse& c, const CorpseSettings& set, const Small& m, size_t i) {
   const Solid& s = c.body->part[i];
   FleshPart& f = c.part[i];
-  const bool arched = c.nerves.landed >= 0 && !c.down[static_cast<size_t>(c.island[i])];
-  const double grip = c.squats ? kSlips : arched ? kArched : set.grip;
+  const bool arched = c.arched && c.island[i] == c.island[0];
+  const double grip = squats(c, i) ? kSlips : arched ? kArched : set.grip;
   for (int32_t b = 0; b < s.balls; ++b) {
     const Vec3& own = s.ball[static_cast<size_t>(b)];
     for (Touch& t : c.touch[i * kPartBalls + static_cast<size_t>(b)]) {
@@ -434,7 +440,7 @@ void small_step(Corpse& c, const CorpseSettings& set, double h, const Vec3& tip)
     m.was[i] = f.at;
     m.start[i] = f.at.p;
     f.v = mad(f.v, set.gravity, h);
-    if (c.squats && is_trunk(c.body->part[i].kind)) f.v = mad(f.v, tip, h);
+    if (squats(c, i) && is_trunk(c.body->part[i].kind)) f.v = mad(f.v, tip, h);
     f.at.p = mad(f.at.p, f.v, h);
     f.at.q = nudged(f.at.q, mul(f.w, h));
   }
