@@ -159,8 +159,14 @@ struct MorphWarp {
   float pinch = 0;    // 0..1: drawn into a column round the upright line, stretched up from `low`
   float shimmer = 0;  // 0..1: bands that climb it (pinch and shimmer read the axis as up)
   float seed = 0;     // the noise's offset: two figures differ
+  // Over 0: BUILT FROM PIECES (render/assemble.hpp, which fills all of this): irregular chips in
+  // place of the noise, glowing in `edge` as they land, the rest seen as sparse specks, and flakes
+  // of `ash` flying in, this share of them (0..1).
+  float flakes = 0;
+  float chips = 34;  // how many of its chips stand along the span, whole
 };
-inline constexpr float kWarpEdge = 0.08f;  // the band at the cut, a share of the field's 0..1
+inline constexpr float kWarpEdge = 0.08f;   // the band at the cut, a share of the field's 0..1
+inline constexpr float kPieceEdge = 0.25f;  // the same for one built from pieces
 
 // A figure's burns, each 0..1 (render/body_burn.hpp's BurnSkin). `embers`: how much it is still
 // burning: the glow in a charred skin's cracks, or on one that is only etched the acid still wet.
@@ -301,9 +307,10 @@ void morph_texel(const MorphSkin& skin, const TintRamps& ramps, const uint32_t t
 void warp_vertex(const MorphWarp& w, float time_s, const float v[3], float out[3]);
 // The share at which a point appears: `local` its place in the model's own frame times the scale
 // (m), `along` its offset from the draw's position along `w.axis` (m). Drawn while under
-// `shown * (1 + kWarpEdge)`.
+// `shown * (1 + kWarpEdge)` (kPieceEdge from pieces).
 float warp_field(const MorphWarp& w, const float local[3], float along);
-// Whether that point is drawn under `w`, and its burn 0..1 in `edge` (1 at the cut).
+// Whether that point is drawn under `w`, and its burn 0..1 in `edge` (1 at the cut). The specks
+// of what is not built yet are not counted as drawn.
 bool warp_cut(const MorphWarp& w, const float local[3], float along, float* edge);
 // The warp as the shaders read it (render/wgsl/warp.wgsl's Warp): four vec4.
 void pack_warp(const MorphWarp& w, float out[16]);
@@ -341,6 +348,9 @@ struct Morph {
   wgpu::BindGroupLayout layout;
   wgpu::BindGroup group;
   uint32_t p_draw = 0, p_blend = 0;
+  uint32_t p_flakes = 0;                // the flakes of a draw built from pieces
+  std::vector<uint32_t> staged_flakes;  // how many a staged draw has
+  std::vector<uint8_t> landable;        // a model each: it has triangles for flakes to land on
   // THE MATERIAL LOOK, made when a skin has one: each such skin's pictures and what a draw wearing
   // it binds, its own two pipelines (the plain ones draw every other skin as they always have),
   // and the skin each staged draw is lit by (kNoMaterial: none).
@@ -386,6 +396,13 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
 void add_morph_draws(gpu::Device& device, gpu::PipelineSet& pipelines, std::string_view label,
                      const wgpu::ShaderModule& module, const wgpu::PipelineLayout& layout,
                      uint32_t* solid, uint32_t* blend);
+// The pipeline that draws `module`'s flakes (vs_flake, fs_flake): both faces, over the same
+// targets.
+uint32_t add_flakes(gpu::Device& device, gpu::PipelineSet& pipelines, const char* label,
+                    const wgpu::ShaderModule& module, const wgpu::PipelineLayout& layout);
+// The flakes of this frame's draws into the pass draw_morph's groups are bound in.
+void draw_morph_flakes(const Morph& morph, const wgpu::RenderPipeline& pipeline, FrameRecorder& rec,
+                       wgpu::RenderPassEncoder& pass);
 // Writes `skin` into slot `slot`, stretched to the slot by the nearest texel (each keeps its mark).
 // False for a slot past the count or an empty skin.
 bool set_morph_slot(gpu::Device& device, Morph& morph, uint32_t slot, const MorphSkin& skin);

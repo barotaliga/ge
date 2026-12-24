@@ -138,7 +138,9 @@ struct HeldDraw {
   // light of its own, so it reads in a dark room.
   float opacity = 1;
   // Coming into being or going out of it (render/morph.hpp's MorphWarp): its axis and span in the
-  // held frame; pinch and shimmer are not drawn here.
+  // held frame; pinch and shimmer are not drawn here. From pieces: render/assemble.hpp's
+  // `assemble_held`; a gun that dips into a liquid or is cloaked gets its pieces and
+  // no flakes.
   MorphWarp warp;
   HeldLiquid liquid;  // the liquid it dips into (off: none)
   // CLOAKED: how far the gun and its hands have turned to clear glass, as an unseen player's do
@@ -206,6 +208,7 @@ GpuHeldDraw pack_held_draw(const HeldDraw& d, const FrameView& view, uint32_t wi
 // twin.
 struct HeldPipelines {
   uint32_t draw = 0, wet = 0, cloak = 0, cloak_wet = 0, resolved = 0;
+  uint32_t flakes = 0;  // the plain look's, for either: of a gun built from pieces
 };
 
 struct HeldModels {
@@ -228,6 +231,8 @@ struct HeldModels {
   std::vector<uint32_t> frame_counts;
   std::vector<GpuHeldDraw> staged;  // kMaxHeldDraws
   std::vector<uint32_t> staged_models;
+  std::vector<uint32_t> staged_flakes;      // how many flakes a staged draw has
+  std::vector<uint8_t> landable;            // a model each: it has triangles for them to land on
   std::vector<uint8_t> staged_wet;          // a draw with a liquid: the wet pipeline's
   std::vector<uint8_t> staged_material;     // a draw lit as a material
   std::vector<uint8_t> staged_cloak;        // a cloaked draw: the cloak's pipelines and group

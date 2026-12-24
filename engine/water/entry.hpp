@@ -16,7 +16,7 @@
 //   high over the surface (the thin column of drops thrown up with it goes higher).
 // - THE RING: the waves the crater sends out are the far field of the water it pushed aside,
 //   a share `kWaveShare` of the cavity's volume (2/3 pi R^2 x its depth; the rest goes up the jet
-//   and into the churn), set off over a SHARP-EDGED source as wide as the crater (wake.hpp's
+//   and into the spray), set off over a SHARP-EDGED source as wide as the crater (wake.hpp's
 //   `edge`): the rim's sharp edge sends a train of many crests, the long ones ahead and ever
 //   shorter ones behind, not the one smooth swell a soft source makes. A heavier or faster body
 //   throws longer, higher waves, a pebble short ripples.

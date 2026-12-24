@@ -214,7 +214,7 @@ fn light_shafts(ray: vec3f, path: f32, pixel: vec2f, px_angle: f32) -> vec3f {
     if (depth <= 0.0) {
       continue;
     }
-    let focus = net_shaft(p.xz, depth, along * px_angle);
+    let focus = net_shaft(p.xz, depth, along * px_angle) * light_reaches(p.xz, depth, 2);
     sum += focus * exp(-under.c.rgb * under.fog.x * (along + depth / max(-down.y, 0.2))) * step;
   }
   // Henyey-Greenstein, g 0.8: a water's particles scatter mostly forward.
@@ -375,14 +375,16 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   let point_depth = level_over(point.xz) - point.y;
   seen *= exp(-under.kd.rgb * max(point_depth, 0.0));
   // THE NET OF LIGHT on what stands under the surface: the key light's share of its light gathered
-  // and spread by the living surface over it (`net_under`), a wall's at its slant to the light.
+  // and spread by the living surface over it (`net_under`), a wall's at its slant to the light; none
+  // on a ceiling, which looks away from it, and none where a roof keeps it off (`light_reaches`).
   if (under.lit.y > 0.0 && !through && point_depth > 0.0 && dist < 1e5 && body.wind.w != 0.0) {
     let p = frame.eye.xyz + ray * path;
     let down = body.key.xyz;
-    let slant = clamp(abs(dot(face_n, down)) / max(-down.y, 0.2), 0.0, 1.0);
+    let toward = -sign(dot(face_n, ray0)) * dot(face_n, -down);
+    let slant = clamp(abs(toward) / max(-down.y, 0.2), 0.0, 1.0) * smoothstep(-0.6, -0.25, toward);
     let foot = path * 2.0 * tan_half / frame.size.y / max(abs(dot(face_n, ray)), 0.2);
     seen *= 1.0 + (net_under(p.xz, point_depth, foot, 0.0) - 1.0) * net_share(p.xz, point_depth) *
-                      slant * under.lit.y;
+                      light_reaches(p.xz, point_depth, 5) * slant * under.lit.y;
   }
   let tr = exp(-under.c.rgb * under.fog.x * path);
   var colour = seen * tr + veil * (1.0 - tr);
