@@ -48,7 +48,7 @@ struct Q3WornLook {
 // row (q3/defs/q3_worn_items.hpp).
 struct Q3WornSet {
   const server::Q3Wear* wear = nullptr;
-  std::array<Q3WornArm, ge::classic::kQ3WeaponCount> arms{};
+  std::array<Q3WornArm, ge::classic::kQ3TeamArenaWeaponCount> arms{};
   std::vector<Q3WornLook> items;
 };
 

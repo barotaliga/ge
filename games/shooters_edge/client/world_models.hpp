@@ -391,6 +391,7 @@ struct ModelKind {
   // (ge::classic::own_picture_step picks one by how large the figure is on the screen). 0: one
   // alone.
   double worn_texels_m = 0;
+  uint32_t worn_halved = 0;  // so many of those copies are in `worn` itself (fit_atlas)
   std::string path;  // its file in the game's files ("progs/soldier.mdl"), as the list names it
   std::vector<std::string> frame_names;  // the players' own figure's frames' names (`player`)
   // A figure that leaves a body when it dies (v_ragdoll, fallen_figures.hpp): what it is made of,

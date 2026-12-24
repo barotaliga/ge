@@ -10,6 +10,8 @@
 //   keeps its weapons' numbers in itself, steps aside for the code that reads the rows. Rules that
 //   put on another game's weapons by name (`sv_wear`, Quake III Arena's) put on ours the same way
 //   (`worn`): their rows are theirs (q3/server/q3_worn_arms.hpp), made by `own_in_slot`.
+// - **A mission pack's own program** keeps its rules (`own_drawn`): its campaign is played by the
+//   pack's numbers, and ours are what its weapons and items look and sound like.
 // - **No second game is needed**: nothing is read from another game's files, and no map is changed.
 //
 // ge:summary Our own weapons, ammunition, armour and health in the places of a classic game's
@@ -34,6 +36,7 @@ struct OwnRemix {
   std::string_view played;  // the content profile id whose rules play
   Arsenal arsenal;          // for rules that read their weapons and items from an arsenal's lines
   bool worn = false;        // for rules that hold ours themselves, by name (`sv_wear se`)
+  bool drawn = false;       // seen and heard alone: the rules keep their own things and numbers
 };
 
 namespace own_detail {
@@ -160,11 +163,13 @@ inline constexpr ItemLook kQ1AsOwnLooks[] = {
     own_detail::own_healing("arsenal_health3", "health_mega"),
 };
 inline constexpr OwnRemix kQ1OwnRemix{"q1", {kQ1AsOwnWeapons, kQ1AsOwnArmour, kQ1AsOwnLooks}};
+inline constexpr OwnRemix kQ1OwnDrawn{.played = "q1", .arsenal = {}, .drawn = true};
 
 #endif  // SE_BUILT_Q1
 
 #if SE_BUILT_Q2
 inline constexpr OwnRemix kQ2OwnRemix{.played = "q2", .arsenal = {}, .worn = true};
+inline constexpr OwnRemix kQ2OwnDrawn{.played = "q2", .arsenal = {}, .drawn = true};
 #endif
 #if SE_BUILT_Q3
 inline constexpr OwnRemix kQ3OwnRemix{.played = "q3", .arsenal = {}, .worn = true};
@@ -184,8 +189,22 @@ constexpr const OwnRemix* own_remix([[maybe_unused]] std::string_view played) {
   return nullptr;
 }
 
+// Ours in the picture alone, for a mission pack's own program in the rules of the game `played`:
+// the pack's weapons do what it made them do, and what is seen and heard of them is ours. Null
+// where the game's packs play by rules that hold ours themselves.
+constexpr const OwnRemix* own_drawn([[maybe_unused]] std::string_view played) {
+#if SE_BUILT_Q1
+  if (played == kQ1OwnDrawn.played) return &kQ1OwnDrawn;
+#endif
+#if SE_BUILT_Q2
+  if (played == kQ2OwnDrawn.played) return &kQ2OwnDrawn;
+#endif
+  return nullptr;
+}
+
 // The server's lines that put `own` in its rules.
 inline std::vector<std::string> own_remix_lines(const OwnRemix& own) {
+  if (own.drawn) return {};
   if (own.worn) return {"set sv_wear \"" + std::string(ge::classic::kOwnThings) + "\""};
   std::vector<std::string> lines = arsenal_lines(own.arsenal);
   lines.emplace_back("set arsenal_by_row 1");

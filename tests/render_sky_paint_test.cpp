@@ -2,7 +2,7 @@
 // horizon; its rows fill the shader's block and stay the same however long the clock has run; its
 // light is what its colours say.
 //
-// ge:summary Tests for the painted skies: the catalogue, the rows, a long clock, the light
+// ge:summary Tests for the painted skies: the catalogue, rows, a long clock, a walk, the light
 // ge:keywords test render sky painted-sky sky-paint paint_rows paint_light paint_rgb drift
 // ge:skill render testing
 #include <algorithm>
@@ -66,6 +66,62 @@ TEST(the_drift_stays_smooth_after_a_day) {
       CHECK_MSG(std::min(off, std::fabs(off - 16)) < 1e-4, "row " + std::to_string(i));
     }
   CHECK(moved);
+}
+
+TEST(the_sky_shifts_as_the_eye_walks_and_comes_back_with_it) {
+  const r::SkyPaint& p = paint_of("maroon");
+  float home[r::kPaintRows][4], away[r::kPaintRows][4], back[r::kPaintRows][4];
+  double eye[3] = {31, 4, -57};
+  r::paint_rows(p, 5, true, home, eye);
+  eye[0] += 8, eye[2] += 3;
+  r::paint_rows(p, 5, true, away, eye);
+  eye[0] -= 8, eye[2] -= 3;
+  r::paint_rows(p, 5, true, back, eye);
+  int moved = 0;
+  for (int i = 0; i < r::kPaintRows; ++i)
+    for (int k = 0; k < 4; ++k) {
+      moved += away[i][k] != home[i][k];
+      CHECK_MSG(back[i][k] == home[i][k], "row " + std::to_string(i));
+    }
+  CHECK(moved == 4);  // two sheets, along and across; nothing else reads the eye
+  // The near sheet shifts by the walk over its height, in its features over its
+  // eighths of a tile.
+  const r::PaintSheet& near = p.sheets[1];
+  const int row = 3 + 8 + 5;
+  CHECK(near.heading == 0);
+  CHECK(std::fabs(away[row][0] - home[row][0] - 8 / near.height * near.cells / near.stretch / 8) <
+        1e-5);
+  CHECK(std::fabs(away[row][1] - home[row][1] - 3 / near.height * near.cells / 8) < 1e-5);
+}
+
+TEST(a_sky_with_no_height_never_shifts) {
+  for (std::string_view name : {"wisps", "furnaces", "orbit", "asteroids", "starfield"}) {
+    const r::SkyPaint& p = paint_of(name);
+    for (const r::PaintSheet& s : p.sheets) CHECK_MSG(s.height == 0, std::string(name));
+    float home[r::kPaintRows][4], away[r::kPaintRows][4];
+    const double eye[3] = {310, 40, -570};
+    r::paint_rows(p, 5, true, home);
+    r::paint_rows(p, 5, true, away, eye);
+    for (int i = 0; i < r::kPaintRows; ++i)
+      for (int k = 0; k < 4; ++k) CHECK_MSG(home[i][k] == away[i][k], std::string(name));
+  }
+}
+
+TEST(the_shift_stays_smooth_far_from_the_origin) {
+  for (const r::SkyType& t : r::painted_sky_types()) {
+    float at[4][r::kPaintRows][4];
+    for (int k = 0; k < 4; ++k) {
+      const double eye[3] = {(k < 2 ? 0 : 20000) + 0.25 * (k % 2), 0, k < 2 ? 0.0 : -20000.0};
+      r::paint_rows(t.style.paint, 0, true, at[k], eye);
+    }
+    for (int i = 0; i < r::kPaintRows; ++i)
+      for (int k = 0; k < 4; ++k) {
+        const double near = at[1][i][k] - at[0][i][k], far = at[3][i][k] - at[2][i][k];
+        // The same step, or one that crossed the tile's edge.
+        const double off = std::fabs(near - far);
+        CHECK_MSG(std::min(off, std::fabs(off - 16)) < 1e-4, std::string(t.name));
+      }
+  }
 }
 
 TEST(a_paints_light_is_its_mood) {

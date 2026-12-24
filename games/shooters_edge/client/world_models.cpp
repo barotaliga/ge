@@ -580,7 +580,8 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     if (k.worn_texels_m > 0 && worn.model == k.worn && in_place.view_px > 0 && !by_material) {
       const double off = std::hypot(w[0] - view.eye[0], w[1] - view.eye[1], w[2] - view.eye[2]);
       const double px_m = in_place.view_px / (2 * std::tan(view.fov_y / 2) * std::max(off, 0.1));
-      g.skin += uint32_t(ge::classic::own_picture_step(k.worn_texels_m, px_m));
+      const auto step = uint32_t(ge::classic::own_picture_step(k.worn_texels_m, px_m));
+      g.skin += step > k.worn_halved ? step : 0;
     }
     // Your own body in your eyes (v_body): a Quake figure without the gun it holds, in its skin.
     if (p.cut && p.cut_y > kShadowAlone && k.unarmed != ModelKind::kNone && g.model >= k.first) {

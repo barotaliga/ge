@@ -60,6 +60,28 @@ constexpr std::string_view kRailgunFire =
     "length=0.03,width=0.03,glow=0,flash=0,sparks=0,light_range=0,smoke.smoke=0.08,"
     "smoke_speed=1.5";
 
+// The mission packs' and Wolfenstein's kinds.
+constexpr std::string_view kSlingFire =  // a sling and a coil: nothing burns
+    "length=0.03,width=0.03,glow=0,flash=0,sparks=0,light_range=0,smoke.smoke=0,smoke_speed=1.5";
+constexpr std::string_view kPulseFire =
+    "life=0.05,length=0.22,width=0.24,heat=2300,glow=0.12,flash=0.2,sparks=6,light_range=4.5,"
+    "smoke.smoke=0.09,smoke_speed=1.5";
+constexpr std::string_view kHeavyPistolFire =
+    "life=0.045,length=0.42,width=0.22,heat=2500,glow=0.16,billows=0.4,fray=0.35,flash=0.28,"
+    "sparks=6,light_range=5,smoke.smoke=0.13,smoke_speed=1.5";
+constexpr std::string_view kSubmachineFire =
+    "life=0.035,length=0.28,width=0.2,heat=2600,glow=0.15,flash=0.22,prongs=3,sparks=3,"
+    "light_range=4,smoke.smoke=0.06,smoke_speed=1.5";
+constexpr std::string_view kSilencedFire =  // what gets out of a silencer: a breath of smoke
+    "length=0.03,width=0.03,glow=0,flash=0,sparks=0,light_range=0,smoke.smoke=0.05,"
+    "smoke_speed=1.2";
+constexpr std::string_view kRifleFire =
+    "life=0.038,length=0.44,width=0.18,heat=2600,glow=0.15,flash=0.24,prongs=2,sparks=3,"
+    "light_range=4.5,smoke.smoke=0.06,smoke_speed=1.5";
+constexpr std::string_view kScopedFire =
+    "life=0.045,length=0.56,width=0.2,heat=2500,glow=0.16,fray=0.35,flash=0.28,sparks=4,"
+    "light_range=5,smoke.smoke=0.12,smoke_speed=1.5";
+
 // clang-format off
 constexpr WeaponLook kLooks[kWeapons] = {
     // name, held length m, offset from the eye (right, up, forward m), kick, refire s, flash s,
@@ -116,8 +138,27 @@ constexpr WeaponLook kMoreLooks[] = {
 
 std::span<const WeaponLook> more_looks() { return kMoreLooks; }
 
+// clang-format off
+constexpr WeaponLook kPackLooks[] = {
+    {"mine_launcher",     0.46, {0.10, -0.15, 0.10}, 0.9, 0.6, 0.0, {0, 0, 0}, 0.0f, 0.0f, Weapon::grenade_launcher, false, "muzzle.grenade", kSlingFire},
+    {"planted_charge",    0.24, {0.12, -0.14, 0.22}, 0.5, 1.0, 0.0, {0, 0, 0}, 0.0f, 0.0f, Weapon::grenade_launcher, false, "", ""},
+    {"ricochet_gun",      0.50, {0.09, -0.13, 0.09}, 0.3, 0.1, 0.06, {1.0f, 0.62f, 0.25f}, 0.25f, 4.5f, Weapon::nailgun, false, "muzzle.nailgun", kSlingFire},
+    {"pulse_cannon",      0.46, {0.10, -0.14, 0.09}, 1.6, 0.8, 0.14, {1.0f, 0.55f, 0.85f}, 0.5f, 7.0f, Weapon::rocket_launcher, false, "muzzle.rocket", kPulseFire},
+    {"heavy_pistol",      0.34, {0.09, -0.11, 0.16}, 1.2, 0.4, 0.1, {1.0f, 0.78f, 0.42f}, 0.35f, 5.5f, Weapon::shotgun, false, "muzzle.nailgun", kHeavyPistolFire},
+    {"submachine_gun",    0.42, {0.09, -0.14, 0.09}, 0.35, 0.1, 0.05, {1.0f, 0.70f, 0.35f}, 0.24f, 4.2f, Weapon::nailgun, false, "muzzle.nailgun", kSubmachineFire},
+    {"silent_gun",        0.50, {0.10, -0.15, 0.10}, 0.15, 0.1, 0.0, {0, 0, 0}, 0.0f, 0.0f, Weapon::nailgun, false, "muzzle.nailgun", kSilencedFire},
+    {"automatic_rifle",   0.58, {0.09, -0.12, 0.09}, 0.35, 0.1, 0.05, {1.0f, 0.70f, 0.35f}, 0.25f, 4.5f, Weapon::nailgun, false, "muzzle.nailgun", kRifleFire},
+    {"scoped_rifle",      0.66, {0.09, -0.155, 0.09}, 1.3, 1.2, 0.1, {1.0f, 0.78f, 0.42f}, 0.35f, 5.5f, Weapon::shotgun, false, "muzzle.nailgun", kScopedFire},
+    {"night_rifle",       0.46, {0.10, -0.16, 0.10}, 0.4, 0.4, 0.0, {0, 0, 0}, 0.0f, 0.0f, Weapon::shotgun, false, "muzzle.nailgun", kSilencedFire},
+    {"flamethrower",      0.60, {0.10, -0.14, 0.09}, 0.1, 0.1, 0.1, {1.0f, 0.55f, 0.18f}, 0.4f, 6.0f, Weapon::beam_gun, false, "", ""},
+    {"iron_grenade",      0.20, {0.12, -0.15, 0.20}, 0.5, 0.9, 0.0, {0, 0, 0}, 0.0f, 0.0f, Weapon::grenade_launcher, false, "", ""},
+};
+// clang-format on
+
+std::span<const WeaponLook> pack_looks() { return kPackLooks; }
+
 const WeaponLook* look_named(std::string_view name) {
-  for (std::span<const WeaponLook> looks : {weapon_looks(), more_looks()})
+  for (std::span<const WeaponLook> looks : {weapon_looks(), more_looks(), pack_looks()})
     for (const WeaponLook& look : looks)
       if (look.name == name) return &look;
   return nullptr;

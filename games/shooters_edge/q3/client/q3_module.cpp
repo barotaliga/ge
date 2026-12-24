@@ -49,10 +49,13 @@ FrameThings frame_things(const DemoState& s) {
 }
 
 // The weapon held's place in our held set (classic/own_arsenal.hpp's kOwnInQ3: the gauntlet's
-// first, in the game's own order).
+// first, in the game's own order; Team Arena's three after them).
 int q3_demo_weapon(const DemoState& s) {
   const int32_t held = s.stats[kStatActiveWeapon];
-  return held > 0 && size_t(held) <= std::size(ge::classic::kOwnInQ3) ? held - 1 : 0;
+  constexpr int32_t kGames = int32_t(std::size(ge::classic::kOwnInQ3));
+  if (held >= ge::classic::kQ3WeaponCount && held < ge::classic::kQ3TeamArenaWeaponCount)
+    return kGames + held - ge::classic::kQ3WeaponCount;
+  return held > 0 && held <= kGames ? held - 1 : 0;
 }
 
 // Another game's lent things in Quake III Arena's places (server/q3_lent_wear.hpp).

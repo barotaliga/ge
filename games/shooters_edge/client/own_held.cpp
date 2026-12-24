@@ -9,44 +9,98 @@
 #include <utility>
 
 #include "core/output.hpp"
+#include "render/viewmodel.hpp"
 #include "shooters_edge/classic/own_arsenal.hpp"
+#include "shooters_edge/client/held.hpp"
+#include "shooters_edge/view/held_run.hpp"
 #include "shooters_edge/view/weapons.hpp"
 
 namespace shooters_edge::client {
+
+namespace {
+
+namespace gc = ge::classic;
+
+constexpr size_t kEight = static_cast<size_t>(view::kWeapons);
+// What the poses that fit were counted by (view/held_run.hpp) is what the engine draws them from.
+static_assert(view::kPoseVertexBytes == ge::render::kHeldVertexBytes);
+
+// Place `i` of Quake's `held`, past the eight, holds a pack's own gun and not the one of the eight
+// that stands in for it.
+bool q1_pack_has(std::span<const ge::viewmodel::HeldModel> held, size_t i) {
+  const size_t k = i - kEight;
+  if (i >= held.size() || k >= std::size(view::kPackKinds)) return false;
+  const auto& eight = held[static_cast<size_t>(view::kPackKinds[k])];
+  return held[i].indices != eight.indices || held[i].uv != eight.uv;
+}
+
+// Place `i` of Quake II's `held` holds a pack's own weapon: one its files lack is kept by a copy
+// that has one texel of a skin (q2/client/q2_adapter.cpp).
+bool q2_pack_has(std::span<const ge::viewmodel::HeldModel> held, size_t i) {
+  return i < held.size() && held[i].skin.image.width > 1;
+}
+
+}  // namespace
 
 bool own_held_asked(bool own, const GameAdapter& game,
                     std::span<const ge::viewmodel::HeldModel> held) {
   if (!own || game.game == nullptr) return false;
   // Quake III Arena has no held set of this kind: its drawer holds what ours do not replace.
   if (game.game->id == "q3") return held.empty();
-  if (game.game->id == "q2") return held.size() >= std::size(ge::classic::kOwnInQ2);
-  constexpr size_t kOurs = static_cast<size_t>(view::kWeapons);
-  if (game.game->id != "q1" || held.size() < kOurs) return false;
-  // Past the eight: each place a pack's own gun, or the one of the eight that stands in for it.
-  for (size_t i = kOurs; i < held.size(); ++i) {
-    if (i - kOurs >= std::size(view::kPackKinds)) return false;
-    const auto& eight = held[static_cast<size_t>(view::kPackKinds[i - kOurs])];
-    if (held[i].indices != eight.indices || held[i].uv != eight.uv) return false;
-  }
-  return true;
+  if (game.game->id == "q2") return held.size() >= std::size(gc::kOwnInQ2);
+  return game.game->id == "q1" && held.size() >= kEight;
 }
 
-std::vector<const view::WeaponLook*> own_looks(std::string_view game) {
+std::vector<const view::WeaponLook*> own_looks(std::string_view game,
+                                               std::span<const ge::viewmodel::HeldModel> held,
+                                               bool packs) {
   std::vector<const view::WeaponLook*> out;
-  std::span<const std::string_view> names;
-  if (game == "q2") names = ge::classic::kOwnInQ2;
-  if (game == "q3") names = ge::classic::kOwnInQ3;
-  for (const std::string_view name : names) out.push_back(view::look_named(name));
-  if (names.empty())
-    for (const view::WeaponLook& look : view::weapon_looks()) out.push_back(&look);
+  const auto add = [&](std::string_view name) { out.push_back(view::look_named(name)); };
+  if (game == "q2") {
+    for (const std::string_view name : gc::kOwnInQ2) add(name);
+    for (const std::string_view name : gc::kOwnInQ2Packs)
+      if (q2_pack_has(held, out.size()))
+        add(name);
+      else
+        out.push_back(nullptr);
+    while (!out.empty() && out.back() == nullptr) out.pop_back();
+    return out;
+  }
+  if (game == "q3") {
+    for (const std::string_view name : gc::kOwnInQ3) add(name);
+    if (packs)
+      for (const std::string_view name : gc::kOwnInQ3Packs) add(name);
+    return out;
+  }
+  for (const view::WeaponLook& look : view::weapon_looks()) out.push_back(&look);
+  bool more = false;
+  for (size_t k = 0; k < kOwnPackGuns; ++k) more = more || q1_pack_has(held, kEight + k);
+  for (size_t k = 0; more && k < kOwnPackGuns; ++k) add(gc::kOwnInQ1Packs[k]);
   return out;
 }
 
 namespace {
 
-// The game's set with ours in the places `ours` says, and each one's fire and cases with it.
-void mix(OwnHeld& kept, const GameAdapter& game, std::span<const ge::viewmodel::HeldModel> held,
-         uint32_t ours) {
+// `looks` read from the first of `dirs` that has them all, one a place, an empty model where a
+// place has no look of ours.
+bool read_looks(std::span<const std::string> dirs, std::span<const view::WeaponLook* const> looks,
+                std::vector<ge::viewmodel::HeldModel>& out, std::string& why) {
+  std::vector<const view::WeaponLook*> named;
+  for (const view::WeaponLook* look : looks)
+    if (look != nullptr) named.push_back(look);
+  std::vector<ge::viewmodel::HeldModel> read;
+  why = "no folder of view models is known";
+  for (const std::string& dir : dirs)
+    if (view::load_weapon_models(dir, named, read, &why)) break;
+  if (read.size() != named.size()) return false;
+  out.assign(looks.size(), {});
+  for (size_t i = 0, k = 0; i < looks.size(); ++i)
+    if (looks[i] != nullptr) out[i] = std::move(read[k++]);
+  return true;
+}
+
+// The game's set with ours in the places that have a look, and each one's fire and cases with it.
+void mix(OwnHeld& kept, const GameAdapter& game, std::span<const ge::viewmodel::HeldModel> held) {
   std::vector<ge::viewmodel::HeldModel> all(held.begin(), held.end());
   HeldFire fire;
   std::string why;
@@ -54,41 +108,41 @@ void mix(OwnHeld& kept, const GameAdapter& game, std::span<const ge::viewmodel::
   fire.looks.resize(all.size());
   fire.ejects.resize(all.size());
   for (size_t i = 0; i < kept.models.size() && i < all.size(); ++i) {
-    if (((ours >> i) & 1u) == 0) continue;
+    if (kept.looks[i] == nullptr) continue;
     all[i] = std::move(kept.models[i]);
     fire.looks[i] = kept.fire.looks[i];
     fire.ejects[i] = kept.fire.ejects[i];
+    kept.ours |= 1u << i;
   }
   kept.models = std::move(all);
   kept.fire = std::move(fire);
-  kept.ours = ours;
 }
 
 }  // namespace
 
 std::span<const ge::viewmodel::HeldModel> held_for_world(
     OwnHeld& kept, bool own, const GameAdapter& game, std::span<const std::string> dirs,
-    std::span<const ge::viewmodel::HeldModel> held) {
+    std::span<const ge::viewmodel::HeldModel> held, bool packs) {
   if (!own_held_asked(own, game, held)) return held;
-  if (!kept.tried || kept.of != game.game->id) {
+  std::vector<const view::WeaponLook*> looks = own_looks(game.game->id, held, packs);
+  if (!kept.tried || kept.of != game.game->id || kept.looks != looks) {
     // Read into its own memory: the world drawn until the next one is ready was made with the last.
     std::vector<ge::viewmodel::HeldModel> read;
     kept.tried = true;
     kept.of = game.game->id;
-    kept.looks = own_looks(game.game->id);
+    kept.looks = std::move(looks);
     kept.ours = 0;
-    std::string why = "no folder of view models is known";
-    for (const std::string& dir : dirs)
-      if (view::load_weapon_models(dir, kept.looks, read, &why)) break;
+    std::string why;
+    const bool found = read_looks(dirs, kept.looks, read, why);
     kept.models = std::move(read);
-    if (kept.models.size() != kept.looks.size() || !load_held_fire(kept.fire, &why, kept.looks)) {
+    if (!found || !load_held_fire(kept.fire, &why, kept.looks)) {
       kept.models.clear();
-      kept.ours = 0;
       ge::core::output::status("shooters_edge: cr_items se: the game's own weapons are held: " +
                                why + "; next: pass -models <the folder of ours>");
     } else if (game.game->id == "q2") {
-      mix(kept, game, held, (1u << std::size(ge::classic::kOwnInQ2)) - 1);
+      mix(kept, game, held);
     }
+    view::fit_poses(kept.models);
   }
   return kept.models.empty() ? held : std::span<const ge::viewmodel::HeldModel>(kept.models);
 }

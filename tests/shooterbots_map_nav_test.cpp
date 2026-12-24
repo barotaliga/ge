@@ -13,6 +13,7 @@
 // ge:keywords sunk_step sunk_stair sinking-stair pillar e1m6 e1m3 wait-forever
 // ge:keywords clear_take_offs subway-tracks ware1 hung_bridge belt_car conveyor-belt
 // ge:skill shooterbots testing
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -333,6 +334,19 @@ TEST(a_pillar_flush_in_a_floor_that_sinks_for_good_is_a_step_where_it_sinks_to) 
   CHECK(!sb::sunk_step(pillar("-1", "-1"), lo, hi, world, way));  // rises
   // Too narrow to stand on.
   CHECK(!sb::sunk_step(pillar("-1", "-2"), {-8, -63, -174}, {8, 63, 0}, world, way));
+}
+
+TEST(a_thin_wall_set_slantwise_has_no_room_on_its_top_and_a_slab_has) {
+  using ge::test::loop::box;
+  const sh::Vec3f lo{0, 0, 0}, hi{128, 128, 64};
+  const sh::HullData slab = sh::build_point_hull({box(lo, hi)});
+  CHECK(sb::room_on_top(slab.hull(), lo, hi));
+  // The same box filled by a wall from corner to corner, 16 thick, in steps of 8.
+  std::vector<sh::Brush> steps;
+  for (float at = 0; at < 128; at += 8)
+    steps.push_back(box({at, at, 0}, {at + 8, std::fmin(at + 16, 128.f), 64}));
+  const sh::HullData wall = sh::build_point_hull(steps);
+  CHECK(!sb::room_on_top(wall.hull(), lo, hi));
 }
 
 TEST(a_gate_that_sinks_into_the_floor_under_a_lintel_is_no_step) {

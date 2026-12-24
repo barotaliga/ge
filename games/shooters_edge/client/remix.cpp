@@ -471,8 +471,12 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
                                                          r.state.on && rules != nullptr &&
                                                          rules->lent_arms != nullptr)
     arms = rules->lent_arms(items_game(s, played));
-  const profiles::OwnRemix* ours =
-      r.mod_rules || !asks_ours(s) ? nullptr : profiles::own_remix(played);
+  // A mission pack's own program keeps its rules, and a server that plays one says so.
+  const bool drawn = s.items_drawn || (r.mod_rules && !r.pack.empty());
+  const profiles::OwnRemix* ours = !asks_ours(s) ? nullptr
+                                   : drawn       ? profiles::own_drawn(played)
+                                   : r.mod_rules ? nullptr
+                                                 : profiles::own_remix(played);
   const profiles::RemixFigure* figure = worn_figure(s, r.state, played);
   const profiles::RemixPhysics* physics =
       r.mod_rules && !s.over_mods ? nullptr : worn_physics(s, r.state, played);
@@ -520,10 +524,22 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   return true;
 }
 
+namespace {
+
+// The game whose monsters Return to Castle Wolfenstein's campaign wears over its own people, for
+// its server's `sv_monsters`; "" its own.
+std::string_view monsters_worn_over(const RemixFiles& r) {
+  const bool worn = r.state.on && !r.mod_rules && r.monsters != r.played;
+  return worn && profiles::lends_monsters(r.monsters) ? r.monsters : std::string_view();
+}
+
+}  // namespace
+
 std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::string>& own) {
-  std::vector<std::string> lines = r.worn != nullptr   ? profiles::arsenal_lines(r.worn->arsenal)
-                                   : r.ours != nullptr ? profiles::own_remix_lines(*r.ours)
-                                                       : own;
+  std::vector<std::string> lines = r.worn != nullptr ? profiles::arsenal_lines(r.worn->arsenal)
+                                   : r.ours != nullptr && !r.ours->drawn
+                                       ? profiles::own_remix_lines(*r.ours)
+                                       : own;
   if (r.worn != nullptr && r.worn->by_row) lines.emplace_back("set arsenal_by_row 1");
   for (std::string& line : worn_name_lines(r)) lines.push_back(std::move(line));
   if (r.looks != nullptr) lines.push_back("set sv_wear \"" + std::string(r.looks->items) + "\"");
@@ -531,6 +547,9 @@ std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::
   if (r.physics != nullptr)
     for (const std::string_view line : r.physics->lines) lines.emplace_back(line);
   if (!r.body.empty()) lines.push_back("set sv_body \"" + std::string(r.body) + "\"");
+  if (const std::string_view worn = monsters_worn_over(r);
+      !worn.empty() && !profiles::renames_monsters(r.played))
+    lines.push_back("set sv_monsters \"" + std::string(worn) + "\"");
   // Quake II's or Return to Castle Wolfenstein's sounds on rules of another game: their footsteps
   // too, at each stride of a run.
   if ((r.heard == "q2" && r.played != "q2") || (r.heard == "rtcw" && r.played == "q1"))
@@ -553,6 +572,8 @@ std::vector<std::pair<std::string, std::string>> own_server_remix(const RemixFil
       {"sv_body", std::string(r.state.on ? r.body : std::string_view())},
       {"cr_enabled", r.state.on ? "1" : "0"},
       {"cr_expansions", r.state.expansions ? "1" : "0"}};
+  if (!profiles::renames_monsters(r.played))
+    out.emplace_back("sv_monsters", std::string(monsters_worn_over(r)));
   // The installs whose maps the server may play, each by the setting that names it.
   if (!r.state.on) return out;
   out.emplace_back(basedir_setting(r.state.other), r.state.other_basedir);
@@ -580,11 +601,13 @@ std::vector<std::string> remix_info_lines(const RemixFiles& r) {
     if (!game.empty() && game != r.played)
       out.push_back("serverinfo " + std::string(key) + " " + std::string(game));
   };
-  tell("cr_items", r.worn != nullptr    ? r.worn->items
-                   : r.looks != nullptr ? r.looks->items
-                   : r.arms != nullptr  ? r.arms->items
-                   : r.ours != nullptr  ? ge::classic::kOwnThings
-                                        : std::string_view());
+  const bool drawn = r.ours != nullptr && r.ours->drawn;  // not in the rules: told apart
+  tell("cr_items", r.worn != nullptr             ? r.worn->items
+                   : r.looks != nullptr          ? r.looks->items
+                   : r.arms != nullptr           ? r.arms->items
+                   : r.ours != nullptr && !drawn ? ge::classic::kOwnThings
+                                                 : std::string_view());
+  tell("cr_items_look", drawn ? ge::classic::kOwnThings : std::string_view());
   tell("cr_player", r.figure != nullptr ? r.figure->player : std::string_view());
   tell("cr_physics", r.physics != nullptr ? r.physics->physics : std::string_view());
   tell("cr_player_collision", r.body);
@@ -601,6 +624,7 @@ RemixSettings remix_told(std::span<const std::pair<std::string, std::string>> in
   for (const auto& [k, v] : info) {
     if (k == "cr_enabled") s.enabled = v == "1";
     if (k == "cr_items") s.items = v;
+    if (k == "cr_items_look" && !v.empty()) s.items = v, s.items_drawn = true;
     if (k == "cr_player") s.player = v;
     if (k == "cr_physics") s.physics = v;
     if (k == "cr_player_collision") s.collision = v;
@@ -652,13 +676,15 @@ std::string worn_line(const RemixFiles& r) {
   };
   std::string line = items.empty() ? "The weapons and armour are the game's own"
                                    : "The weapons and armour are " + whose(items);
+  if (r.ours != nullptr && r.ours->drawn) line += " and hit as the game's own";
   line += r.figure == nullptr ? "; the players are the game's own"
                               : "; the players are " + whose(r.figure->player);
   line += r.physics == nullptr ? " and move as its own."
                                : " and move as " + whose(r.physics->physics) + ".";
   if (!r.heard.empty() && r.heard != r.played) line += " The sounds are " + whose(r.heard) + ".";
   if (r.monsters != r.played && profiles::lends_monsters(r.monsters) &&
-      profiles::lends_monsters(r.played))
+      profiles::lends_monsters(r.played) &&
+      (r.monsters != "rtcw" || server::lent_monsters(r.monsters) != nullptr))
     line += " The monsters are " + whose(r.monsters) + ".";
   return line;
 }

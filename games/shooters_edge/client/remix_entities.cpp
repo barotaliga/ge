@@ -552,9 +552,12 @@ bool open_remix(RemixFiles& r, const RemixState& state, std::string_view played,
   r = RemixFiles{};
   r.balance = keep;
   r.played = std::string(played);
+  const ge::classic::content::Profile* mine = ge::classic::content::find_profile(played);
+  if (mine != nullptr && (state.expansions || !state.on))
+    if (const auto* p = ge::classic::content::find_pack(*mine, game); p != nullptr)
+      r.pack = std::string(p->folder);
   if (!state.on) return true;
   const ge::classic::content::Profile* other = ge::classic::content::find_profile(state.other);
-  const ge::classic::content::Profile* mine = ge::classic::content::find_profile(played);
   if (other == nullptr || mine == nullptr) {
     error = "Classic remix does not know the game " + state.other + ".";
     return false;
@@ -583,8 +586,6 @@ bool open_remix(RemixFiles& r, const RemixState& state, std::string_view played,
     return false;
   }
   r.other_sources = r.files.vfs.sources.size() + base.vfs.sources.size();
-  for (const ge::classic::content::MissionPack& p : mine->packs)
-    if (state.expansions && lower_ascii(game) == p.folder) r.pack = std::string(p.folder);
   if (!add_sources(r.files, std::move(base.vfs.sources), why) ||  // the other's base, then the
       !add_sources(r.files, std::move(own.vfs.sources), why)) {   // played game's over it
     error = "Classic remix could not open the games' files: " + why;
@@ -613,6 +614,10 @@ bool remix_monsters(std::string_view text, std::string_view played, std::string_
   std::vector<ge::progs::EntityBlock> blocks;
   const std::string owned(text);
   if (!ge::progs::parse_entity_text(owned.c_str(), blocks, error)) return false;
+  if (!pf::renames_monsters(played)) {
+    out = owned;
+    return true;
+  }
   out.clear();
   out.reserve(text.size());
   for (ge::progs::EntityBlock& b : blocks) {

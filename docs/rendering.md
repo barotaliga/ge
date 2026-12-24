@@ -787,6 +787,27 @@ and post, so the HUD lands over it.
   is lifted: the view under water fogs the gun with the rest. A draw that names no liquid goes
   through the first pipeline, untouched; the resolved twin never draws the liquid.
 
+- **Cloaked** (`HeldDraw::cloak`, 0 to 1). The gun of a player nobody can see turns to clear glass,
+  its hands with it, and still says which gun it is. Such a draw goes through pipelines of its own
+  ("viewmodel.cloak", and "viewmodel.cloak-wet" in a liquid, plain or material). A frame that draws
+  one first copies the finished world, and each pixel of the gun then shows:
+  - **The world behind**, sought a little to the side: more toward the gun's edges, less in its
+    middle, by slow ripples that climb it, and each colour a little apart from the next.
+  - **A quarter of the gun's own light**, and most of its highlights and glowing parts.
+  - **Lines of light** where the surface turns fast from one pixel to the next: outlines and
+    bevels. They carry the room's light (its cube where there is one, the world on that side of the
+    picture), so a dark room has dim lines, with the colours of a soap film. A Fresnel rim over
+    every grazing face was tried first: a low-poly gun is mostly such faces and turned to milk.
+
+  The draw is opaque and depth tested, so only the nearest surface shows and nothing needs sorting.
+  It asks TAA for 0.35 of each new frame, because the gun stands still while the world behind it
+  moves. Between 0 and 1 the change sweeps from the arms to the muzzle (the held
+  frame's z over the model's reach); `HeldDraw::cloak_falter` lets patches of the gun show for a moment.
+  `viewmodel/cloak.hpp:step_cloak` times both from "the power is on" and the seconds left. A frame
+  with no cloaked draw makes no texture and no copy and draws the same bits as before. The resolved
+  twin draws the gun solid. The `gpu-held-cloak` lab pictures it solid and cloaked by day, by lamps,
+  in the left hand and in water, and films a power from pick-up to its end.
+
 The `gpu-viewmodel` lab holds the pass to its CPU reference under the stage's six lights, first
 with the lights as the gun's own list and then as the frame's clustered lamps. The stated
 difference is a mean under 1 level of 255 and a 99th centile under 16 (where a pixel's centre falls
@@ -1819,7 +1840,12 @@ curve, and the frame's clouds, stars, flights and shafts stay out of it. Back to
   turn about an axis;
 - up to three SHEETS of cloud on a shell over the eye: colours from thin through body to lit, the
   share they cover, how torn, curled, billowed, stretched and pitted they are, and their drift. A
-  sheet that adds its light is a FOG: two of them sliding over each other have no edge at all;
+  sheet that adds its light is a FOG: two of them sliding over each other have no edge at all. A
+  sheet hangs at a HEIGHT (`PaintSheet::height`: 60 m close overhead, 120 m behind it, 150 to 250
+  over land), so it shifts against the walls as one walks and does not follow the eye; the eye's
+  place goes in with the drift, on the CPU. The pass writes the motion of the sheet that shows, so
+  the temporal pass keeps it sharp. Gas in space has none and is endlessly far, as are the stars,
+  the balls, the lights and the land;
 - the LAND: three ranges of hills or crags with what is built on them (domes, towers, stacks, masts,
   blocks with lit windows, arches, pillars, spires), and the ground under the eye.
 
@@ -1833,7 +1859,8 @@ what is seen (`maroon`, `lavender`, `blaze` and its skylines, `embers`, `maw`, `
 `murk`, `blood`, `storm`, `dusk`, `orbit`, ...). Six are weather over a real land
 (`sky_paints_earth.cpp`): `moonlit-cloud`, `silver-night`, `overcast`, `summer-day`, `burning-dusk`,
 `last-light`. A new one is a function in `sky_paints.cpp` and a row in its
-list. The `sky-paint` lab draws each from every side, films one, and holds noon against midnight.
+list. The `sky-paint` lab draws each from every side, films one, and holds noon against midnight;
+`--walk=2` walks under each and holds the motion it writes against the picture.
 
 It is worked out from the front back, and nothing hidden is: under the nearest range that hides all
 behind it no cloud is read, a sheet stops where a nearer one is thick, and a sheet with no cloud at a
