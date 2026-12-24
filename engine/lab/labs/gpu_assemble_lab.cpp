@@ -324,7 +324,7 @@ bool set_up(gl::Lab& lab, Stage& s, std::vector<gr::MorphModel>& models) {
   if (const std::string& file = lab.arg("weapon"); !file.empty()) {
     const ge::assets::LoadResult r = ge::assets::load_gltf_file(file, {.keep_textures = true});
     if (!r.ok) {
-      lab.fail("the weapon could not be read", r.error);
+      lab.fail("the weapon could not be read", r.error + "; next: leave --weapon out");
       return false;
     }
     s.stage.weapons[0] = vm::held_from_model(r.model);

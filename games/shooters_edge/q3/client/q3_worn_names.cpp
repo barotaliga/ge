@@ -43,7 +43,7 @@ void q3_worn_names(const server::Q3Wear* wear, int pickup_item, Q3HudArt& art, Q
   if (kept.wear != wear) {
     kept = {};
     kept.wear = wear;
-    for (int w = 1; w < cl::kQ3WeaponCount && w < hud::kQ3HudSlots; ++w) {
+    for (int w = 1; w < cl::kQ3TeamArenaWeaponCount && w < hud::kQ3HudSlots; ++w) {
       const auto at = static_cast<size_t>(w);
       const profiles::ThingLabel label = arm_label(*wear, w);
       kept.weapon[at] =

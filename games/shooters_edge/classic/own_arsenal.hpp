@@ -216,6 +216,17 @@ inline constexpr std::string_view kOwnInQ2[] = {
 inline constexpr std::string_view kOwnInQ3[] = {
     "power_saw",     "machine_gun", "double_shotgun", "grenade_launcher", "rocket_launcher",
     "lightning_gun", "railgun",     "plasma_rifle",   "room_clearer"};
+// And in the mission packs' own weapons' places, after the game's, in the order the game's tables
+// list them: Quake's (profiles/game_profile.hpp `kQ1PackHeld`), Quake II's (its rules' order) and
+// Quake III Arena's (Team Arena's). These places keep the pack's own numbers: ours is what is seen
+// and heard there.
+inline constexpr std::string_view kOwnInQ1Packs[] = {
+    "ricochet_gun",  "power_saw",        "mine_launcher",   "nailgun",
+    "heavy_nailgun", "grenade_launcher", "rocket_launcher", "lightning_gun"};
+inline constexpr std::string_view kOwnInQ2Packs[] = {
+    "ricochet_gun",  "pulse_cannon",  "planted_charge", "power_saw",     "nailgun",
+    "mine_launcher", "lightning_gun", "pulse_cannon",   "planted_charge"};
+inline constexpr std::string_view kOwnInQ3Packs[] = {"nailgun", "mine_launcher", "minigun"};
 
 struct OwnAmmoRow {
   OwnAmmoKind kind = OwnAmmoKind::none;
@@ -281,6 +292,20 @@ inline constexpr OwnPowerRow kOwnPowers[] = {
     {"heal_hearth", "Hearth"},
     {"load_yoke", "Yoke and Pails"},
     {"load_frame", "Pack"},
+    {"power_double", "Double"},
+    {"power_keg", "Powder Keg"},
+    {"power_thorns", "Thorns"},
+    {"power_lucky", "Lucky Dip"},
+    {"power_sight", "Night Sight"},
+    {"call_horn", "War Horn"},
+    {"call_hawk", "Hawk"},
+    {"call_hive", "Hive"},
+    {"trait_scout", "Scout"},
+    {"trait_guard", "Guard"},
+    {"trait_feed", "Feed"},
+    {"guard_helm", "Helmet"},
+    {"heal_bread", "Bread"},
+    {"heal_roast", "Roast"},
 };
 
 // A row by its name or kind; null for one no row has.

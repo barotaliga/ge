@@ -508,13 +508,15 @@ shooters_edge::client::LoadWindow window_at(MainRun& r, double t) {
   auto& picture = r.early.picture;
   auto& surface = r.late.surface;
   auto& w = r.w;
+  const auto* row = ge::classic::content::find_profile(adapter.game->id);
+  const bool packs = row != nullptr && ge::classic::content::plays_mission_pack(files, *row);
   cl::LoadWindow at{device.get(),
                     static_cast<uint32_t>(w),
                     static_cast<uint32_t>(h),
                     cl::world_format(r.late.frame_gen.get(), surface.format()),
                     &picture,
                     cl::held_for_world(r.late.own_held, picture.own_things, adapter,
-                                       r.late.model_dirs, r.late.weapons),
+                                       r.late.model_dirs, r.late.weapons, packs),
                     &files,
                     &adapter,
                     &game_content,

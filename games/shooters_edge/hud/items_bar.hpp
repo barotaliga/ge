@@ -16,6 +16,7 @@
 
 #include <array>
 #include <functional>
+#include <string_view>
 #include <vector>
 
 #include "hud/pictures.hpp"
@@ -47,6 +48,11 @@ struct ItemsBar {
 // in (its base pictures); `hud.rose_at` times each bit's rise (its pickup flash).
 using ItemsBarFill =
     std::function<void(const Status& s, const HudArt& art, const Hud& hud, ItemsBar& bar)>;
+
+// A picture of the set changed for another of its size, by its name in the game's files.
+using PictureDress = std::function<void(ge::ui::Image& picture, std::string_view name)>;
+// A game's fill with the pictures it holds of its own changed by `dress`.
+using ItemsBarDressed = std::function<ItemsBarFill(const PictureDress& dress)>;
 
 // A cell of `image`, shown or not.
 inline ge::hud::Cell bar_cell(const ge::ui::Image* image, bool show = true) {

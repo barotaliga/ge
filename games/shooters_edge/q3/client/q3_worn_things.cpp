@@ -209,6 +209,13 @@ bool read_compressed(const ThingsRead& r, const std::string& name, bool at_eye,
 
 bool compressed(std::string_view name) { return name.ends_with(".mdc"); }
 
+// What our weapon `name` throws, by its own name; "" for one whose shot has no body. The mine
+// launcher has no numbers of ours: only a pack's own gun looks like it.
+std::string_view own_missile(std::string_view name) {
+  if (const ge::classic::OwnArm* arm = ge::classic::own_arm(name)) return arm->missile;
+  return name == "mine_launcher" ? "shot_mine" : "";
+}
+
 }  // namespace
 
 bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& out, int skin,
@@ -260,20 +267,20 @@ std::vector<Q3WornSet> q3_read_worn(const ThingsRead& r) {
     set.wear = wear;
     bool any = false;
     for (size_t w = 0; w < set.arms.size(); ++w) {
-      const profiles::WeaponRow* row = wear->arm[w];
-      if (row == nullptr) continue;
+      const profiles::WeaponRow* row = w < std::size(wear->arm) ? wear->arm[w] : nullptr;
       Q3WornArm& arm = set.arms[w];
       // One of ours: the window's own hand holds it before the eye (client/own_held.hpp). What it
       // throws is ours too; one that throws light has no model, and the slot's own light flies.
       if (!wear->own[w].empty()) {
         arm.has_held = q3_read_own_thing(r, wear->own[w], Q3OwnPlace::held, arm.held);
         arm.gripped = true;
-        const ge::classic::OwnArm* ours = ge::classic::own_arm(wear->own[w]);
-        arm.has_missile = ours != nullptr && !ours->missile.empty() &&
-                          q3_read_own_thing(r, ours->missile, Q3OwnPlace::shot, arm.missile);
+        const std::string_view thrown = own_missile(wear->own[w]);
+        arm.has_missile =
+            !thrown.empty() && q3_read_own_thing(r, thrown, Q3OwnPlace::shot, arm.missile);
         any = any || arm.has_held;
         continue;
       }
+      if (row == nullptr) continue;
       arm.has_view = read_any(row->view, true, arm.view);
       arm.has_held = read_any(row->pickup, false, arm.held);
       arm.has_missile = read_any(row->missile, false, arm.missile);
@@ -287,7 +294,9 @@ std::vector<Q3WornSet> q3_read_worn(const ThingsRead& r) {
         Q3WornLook& look = set.items[row];
         // A weapon lies on the map as its slot's worn weapon does.
         if (own.kind == ge::classic::kQ3ItemWeapon && own.tag > 0 &&
-            own.tag < ge::classic::kQ3WeaponCount && wear->arm[size_t(own.tag)] != nullptr) {
+            own.tag < ge::classic::kQ3TeamArenaWeaponCount &&
+            (!wear->own[size_t(own.tag)].empty() ||
+             (own.tag < ge::classic::kQ3WeaponCount && wear->arm[size_t(own.tag)] != nullptr))) {
           const std::string_view ours = wear->own[size_t(own.tag)];
           look.has = ours.empty() ? read_any(wear->arm[size_t(own.tag)]->pickup, false, look.thing)
                                   : q3_read_own_thing(r, ours, Q3OwnPlace::weapon, look.thing);
@@ -312,7 +321,9 @@ std::vector<Q3WornSet> q3_read_worn(const ThingsRead& r) {
 const Q3WornArm* q3_worn_arm(const std::vector<Q3WornSet>& sets, const server::Q3Wear* wear,
                              int32_t weapon) {
   if (wear == nullptr || weapon <= ge::classic::kQ3WeaponNone ||
-      weapon >= ge::classic::kQ3WeaponCount || wear->arm[size_t(weapon)] == nullptr)
+      weapon >= ge::classic::kQ3TeamArenaWeaponCount ||
+      (wear->own[size_t(weapon)].empty() &&
+       (weapon >= ge::classic::kQ3WeaponCount || wear->arm[size_t(weapon)] == nullptr)))
     return nullptr;
   for (const Q3WornSet& s : sets)
     if (s.wear == wear) return &s.arms[size_t(weapon)];

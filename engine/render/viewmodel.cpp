@@ -4,7 +4,7 @@
 //
 // ge:summary The view-model pass: the upload, the packed draw, the pipelines and the encodes
 // ge:keywords render viewmodel upload atlas pack_held_draw held_depth_floor held_candela lamp_of
-// ge:keywords pipelines encode viewport depth-range liquid wet
+// ge:keywords pipelines encode viewport depth-range liquid wet cloak scene-copy
 // ge:skill render
 // ge:test tests/render_viewmodel_test.cpp
 #include "render/viewmodel.hpp"
@@ -38,6 +38,20 @@ static_assert(sizeof(GpuModel) == 64, "match viewmodel.wgsl's HeldModel");
 
 void rows_of(const viewmodel::Placement& p, float out[12]) {
   for (int i = 0; i < 12; ++i) out[i] = static_cast<float>(p.m[i]);
+}
+
+// How far a model reaches along the held frame's z in its first frame, its flash left out.
+std::array<float, 2> reach_of(const viewmodel::HeldModel& m) {
+  std::array<float, 2> r{0, 0};
+  bool first = true;
+  for (size_t i = 0; i < m.indices.size(); ++i) {
+    if (i / 3 < m.flame.size() && m.flame[i / 3] != 0) continue;
+    const float z = m.frames[0].positions[size_t{m.indices[i]} * 3 + 2];
+    r = first ? std::array<float, 2>{z, z}
+              : std::array<float, 2>{std::min(r[0], z), std::max(r[1], z)};
+    first = false;
+  }
+  return r;
 }
 
 // Each model's material pictures and what a draw binds of them (none for a model without).
@@ -124,6 +138,8 @@ GpuHeldDraw pack_held_draw(const HeldDraw& d, const FrameView& view, uint32_t wi
   }
   g.tone[0] = l.knee;
   g.tone[1] = l.most;
+  g.tone[2] = std::clamp(d.cloak, 0.0f, 1.0f);
+  g.tone[3] = std::clamp(d.cloak_falter, 0.0f, 1.0f);
   g.ambient[3] = l.gloss;
   g.direct[3] = static_cast<float>(l.shininess);
   const int count = std::clamp(l.count, 0, viewmodel::kHeldLights);
@@ -201,6 +217,7 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
   held.index_counts.clear();
   held.landable.clear();
   held.frame_counts.clear();
+  held.reach.clear();
   for (size_t m = 0; m < models.size(); ++m) {
     const viewmodel::HeldModel& hm = models[m];
     const uint32_t n = hm.vertex_count();
@@ -238,6 +255,7 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
     }
     indices.insert(indices.end(), hm.indices.begin(), hm.indices.end());
     const size_t tris = hm.indices.size() / 3;
+    held.reach.push_back(reach_of(hm));
     for (size_t t = 0; t < tris; ++t) {
       const bool flame = t < hm.flame.size() && hm.flame[t] != 0;
       const bool hand = t < hm.hand.size() && hm.hand[t] != 0;
@@ -298,6 +316,7 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
   held.staged_flakes.assign(kMaxHeldDraws, 0);
   held.staged_wet.assign(kMaxHeldDraws, 0);
   held.staged_material.assign(kMaxHeldDraws, 0);
+  held.staged_cloak.assign(kMaxHeldDraws, 0);
   upload_materials(device, held, models);
 
   const auto vf = wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment;
@@ -309,6 +328,13 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
   held.group = make_group(device, "viewmodel", held.layout,
                           {held.models, held.vertices, held.attrs, held.indices, held.flags,
                            held.draws, held.atlas.CreateView()});
+  held.cloak_layout =
+      make_layout(device, "viewmodel.cloak",
+                  {Slot::storage_read, Slot::storage_read, Slot::storage_read, Slot::storage_read,
+                   Slot::storage_read, Slot::storage_read, Slot::texture, Slot::texture},
+                  vf);
+  held.behind = nullptr;
+  held.cloak_group = nullptr;
   held.shadows = no_sun_shadows(device);
   wgpu::ShaderModule module = gpu::create_shader(device, wgsl::viewmodel, "viewmodel");
   wgpu::PipelineLayout pipeline_layout =
@@ -353,7 +379,13 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
   held.has_resolved = settings.resolved;
   held.plain.draw = build("viewmodel.draw", "fs_main", hdr);
   held.plain.wet = build("viewmodel.wet", "fs_wet", hdr, "vs_wet", true);
+  pipeline_layout = make_pipeline_layout(device, "viewmodel.cloak",
+                                         {frame, held.cloak_layout, sun_shadow_layout(device)});
+  held.plain.cloak_wet = build("viewmodel.cloak-wet", "fs_cloak_wet", hdr, "vs_wet", true);
   hdr[0].blend = nullptr;
+  held.plain.cloak = build("viewmodel.cloak", "fs_cloak", hdr);
+  pipeline_layout =
+      make_pipeline_layout(device, "viewmodel", {frame, held.layout, sun_shadow_layout(device)});
   held.plain.flakes = add_flakes(device, pipelines, "viewmodel.flakes", module, pipeline_layout);
   if (settings.resolved) held.plain.resolved = build("viewmodel.resolved", "fs_resolved", bytes);
   held.material = held.plain;
@@ -370,6 +402,13 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
     if (settings.resolved) {
       held.material.resolved = build("viewmodel.resolved[material]", "fs_resolved", bytes);
     }
+    pipeline_layout = make_pipeline_layout(
+        device, "viewmodel.cloak[material]",
+        {frame, held.cloak_layout, sun_shadow_layout(device), held.material_layout});
+    held.material.cloak_wet =
+        build("viewmodel.cloak-wet[material]", "fs_cloak_wet", hdr, "vs_wet", true);
+    hdr[0].blend = nullptr;
+    held.material.cloak = build("viewmodel.cloak[material]", "fs_cloak", hdr);
   }
   return true;
 }
@@ -391,6 +430,7 @@ void prepare_viewmodel(gpu::Device& device, HeldModels& held, std::span<const He
                        const FrameView& view, uint32_t width, uint32_t height) {
   held.drawn = 0;
   held.dropped = 0;
+  held.cloaked = false;
   held.depth_floor = static_cast<float>(held_depth_floor(view.near_m, held.settings.guard_m));
   for (const HeldDraw& d : draws) {
     if (d.model >= held.index_counts.size()) continue;
@@ -403,16 +443,30 @@ void prepare_viewmodel(gpu::Device& device, HeldModels& held, std::span<const He
     clamped.frame_a = std::clamp(d.frame_a, 0, last);
     clamped.frame_b = std::clamp(d.frame_b, 0, last);
     held.staged[held.drawn] = pack_held_draw(clamped, view, width, height, held.settings.guard_m);
+    std::copy(held.reach[d.model].begin(), held.reach[d.model].end(),
+              &held.staged[held.drawn].liquid_at[2]);
     held.staged_models[held.drawn] = d.model;
+    held.staged_cloak[held.drawn] = held.staged[held.drawn].tone[2] > 0 ? 1 : 0;
+    held.cloaked = held.cloaked || held.staged_cloak[held.drawn] != 0;
     held.staged_wet[held.drawn] = d.liquid.on ? 1 : 0;
     // Always near: as many as it is short of whole for.
     held.staged_flakes[held.drawn] =
-        d.liquid.on || !held.landable[d.model] ? 0 : flake_count(d.warp, 0, 1, kHeldFlakes);
+        d.liquid.on || held.staged_cloak[held.drawn] != 0 || !held.landable[d.model]
+            ? 0
+            : flake_count(d.warp, 0, 1, kHeldFlakes);
     held.staged_material[held.drawn] = d.material && held.materials[d.model] ? 1 : 0;
     ++held.drawn;
   }
   if (held.drawn > 0) {
     device.queue.WriteBuffer(held.draws, 0, held.staged.data(), held.drawn * sizeof(GpuHeldDraw));
+  }
+  if (held.cloaked &&
+      (!held.behind || held.behind.GetWidth() != width || held.behind.GetHeight() != height)) {
+    held.behind = make_texture(device, "viewmodel.behind", width, height, 1, kHdrFormat,
+                               wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst);
+    held.cloak_group = make_group(device, "viewmodel.cloak", held.cloak_layout,
+                                  {held.models, held.vertices, held.attrs, held.indices, held.flags,
+                                   held.draws, held.atlas.CreateView(), held.behind.CreateView()});
   }
 }
 
@@ -422,14 +476,17 @@ namespace {
 void draw_all(const HeldModels& held, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
               wgpu::RenderPassEncoder& pass, bool resolved, const wgpu::BindGroup& frame) {
   pass.SetBindGroup(0, frame);
-  pass.SetBindGroup(1, held.group);
   pass.SetBindGroup(2, held.shadows);
   for (uint32_t k = 0; k < held.drawn; ++k) {
     const bool material = held.staged_material[k] != 0;
     const HeldPipelines& look = material ? held.material : held.plain;
-    pass.SetPipeline(pipelines.render(resolved                  ? look.resolved
-                                      : held.staged_wet[k] != 0 ? look.wet
-                                                                : look.draw));
+    const bool cloak = !resolved && held.staged_cloak[k] != 0;
+    const bool wet = held.staged_wet[k] != 0;
+    pass.SetPipeline(pipelines.render(resolved ? look.resolved
+                                      : cloak  ? (wet ? look.cloak_wet : look.cloak)
+                                      : wet    ? look.wet
+                                               : look.draw));
+    pass.SetBindGroup(1, cloak ? held.cloak_group : held.group);
     if (material) pass.SetBindGroup(3, held.materials[held.staged_models[k]]);
     pass.Draw(held.index_counts[held.staged_models[k]], 1, 0, k);
     ++rec.current().draws;
@@ -446,6 +503,14 @@ void encode_viewmodel(const HeldModels& held, const gpu::PipelineSet& pipelines,
                       wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                       const wgpu::BindGroup& frame) {
   if (held.drawn == 0) return rec.idle(encoder, "viewmodel");
+  if (held.cloaked) {
+    wgpu::TexelCopyTextureInfo src{}, dst{};
+    src.texture = targets.hdr;
+    dst.texture = held.behind;
+    const wgpu::Extent3D size{std::min(targets.width, held.behind.GetWidth()),
+                              std::min(targets.height, held.behind.GetHeight()), 1};
+    encoder.CopyTextureToTexture(&src, &dst, &size);
+  }
   wgpu::RenderPassColorAttachment colours[2]{};
   colours[0].view = targets.hdr_view;
   colours[1].view = targets.motion_view;

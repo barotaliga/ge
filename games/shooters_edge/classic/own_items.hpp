@@ -9,9 +9,10 @@
 // where
 //   that is from the origin the game places its own by: a corner of a box, the floor, or the middle
 //   of a thing that floats.
-// - **The sets**: the armour and health (`vitals`), and what makes a player more than the rest for
-// a
-//   while or is carried for later (`powers`); the window reads both as one, `own_items("se")`.
+// - **The sets**: the armour and health (`vitals`), what makes a player more than the rest for a
+//   while or is carried for later (`powers`, `gear`), and what only a mission pack or a later game
+//   has (`spoils`); the window reads them as one, `own_items("se")`, the last only when it plays
+//   such a game.
 // - **The picture**: one a group of items (the armour's, the health's), each with what glows marked
 //   from the file's glow picture (own_picture.hpp).
 //
@@ -77,6 +78,7 @@ bool make_own_items(const assets::Model& model, std::string_view name, OwnItems*
                     std::string* error);
 // The set `name` ("se": every one of them as one) read once and kept for the run; null for
 // "classic" or "", and for one that does not read (`error` set, said again each time asked).
-const OwnItems* own_items(std::string_view name, std::string* error);
+// `packs`: "se" with the mission packs' things too (once read, every "se" has them).
+const OwnItems* own_items(std::string_view name, std::string* error, bool packs = false);
 
 }  // namespace ge::classic

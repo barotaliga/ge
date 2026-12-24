@@ -10,6 +10,7 @@
 // A draw that dips into a liquid (flag 8) goes through `vs_wet` and `fs_wet`: what is under the
 // liquid's level is lifted and wavered as the surface bends the sight of it, lit as seen through
 // the water, and every pixel whose ray crosses the surface takes a depth in front of the surface.
+// A cloaked draw (`fs_cloak`, `fs_cloak_wet`) is clear, rippling glass over the finished world.
 #include "render/wgsl/frame.wgsl"
 #include "render/wgsl/folded_normal.wgsl"
 #include "render/wgsl/warp.wgsl"
@@ -42,7 +43,8 @@ struct HeldDraw {
   right: vec4f,           // the view's right (camera-relative world); the lens ratio
   up: vec4f,              // and its up; the lift, in NDC (the gun raised over a status bar)
   forward: vec4f,         // and its forward; 1 - the opacity (a ghost's dither)
-  tone: vec4f,            // the light's roll-off: knee, most (viewmodel::tone_held); 0; 0
+  // the light's roll-off: knee, most (viewmodel::tone_held); the cloak's share, its falter
+  tone: vec4f,
   lights: array<vec4f, 16>,  // a light: at (view), range; rgb, radius
   warp: Warp,                // the held frame's: its axis in the held frame
   // The liquid the gun dips into (render/viewmodel.hpp's HeldLiquid): its level over the eye (m;
@@ -52,7 +54,7 @@ struct HeldDraw {
   liquid_kd: vec4f,    // daylight's by depth, /m; the waterline's brightness
   liquid_veil: vec4f,  // the water's own light (the held unit); the bend
   liquid_through: vec4f,  // the share of each colour the surface lets through; the shimmer
-  liquid_at: vec4f,       // the eye's x and z within a metre; 0; 0
+  liquid_at: vec4f,       // the eye's x and z within a metre; the model's reach, held z, m
   moved: vec4f,       // the game's set move of the gun (view, m), which an anchored vertex stays out of
   last_moved: vec4f,  // a frame ago
 }
@@ -64,6 +66,7 @@ struct HeldDraw {
 @group(1) @binding(4) var<storage, read> flags: array<u32>;
 @group(1) @binding(5) var<storage, read> draws: array<HeldDraw>;
 @group(1) @binding(6) var atlas: texture_2d<f32>;
+@group(1) @binding(7) var behind: texture_2d<f32>;  // the finished world (the cloak's alone)
 @group(2) @binding(0) var<uniform> shadow: SunShadow;
 @group(2) @binding(1) var shadow_maps: texture_depth_2d_array;
 @group(2) @binding(2) var shadow_cmp: sampler_comparison;
@@ -446,6 +449,13 @@ fn ghost_cut(d: HeldDraw, pixel: vec2f) -> bool {
   return n < d.forward.w;
 }
 
+// Where the point was a frame ago through the gun's lens, unjittered; `fresh`: the mask at rest.
+fn held_motion(d: HeldDraw, q: vec3f, pixel: vec2f, fresh: f32) -> vec4f {
+  let was = vec2f(q.x * d.lens.x / q.z * 0.5 + 0.5, 0.5 - (q.y * d.lens.y / q.z + d.up.w) * 0.5);
+  let reactive = select(fresh, 1.0, d.warp.a.x < 1.0);
+  return vec4f(pixel * frame.size.zw - frame.jitter.zw - was, reactive, 0.0);
+}
+
 @fragment
 fn fs_main(in: VertexOut) -> FragmentOut {
   let d = draws[in.draw];
@@ -460,11 +470,123 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   var colour = held_colour(in);
   colour += ghost_glow(d);  // a ghost reads in the dark: a cool light of its own
   out.colour = vec4f(warp_shade(d.warp, colour * held_white(d), burn), 1.0);
-  // Where the point was a frame ago through the gun's lens, unjittered.
-  let q = in.last_view;
-  let was = vec2f(q.x * d.lens.x / q.z * 0.5 + 0.5, 0.5 - (q.y * d.lens.y / q.z + d.up.w) * 0.5);
-  let reactive = select(0.0, 1.0, d.warp.a.x < 1.0);
-  out.motion = vec4f(in.position.xy * frame.size.zw - frame.jitter.zw - was, reactive, 0.0);
+  out.motion = held_motion(d, in.last_view, in.position.xy, 0.0);
+  return out;
+}
+
+// ── Cloaked: a gun turned to clear glass (render/viewmodel.hpp's HeldDraw::cloak) ──
+
+const kCloakOwn = 0.24;     // the share of the gun's own colours kept
+const kCloakBright = 0.8;   // and of its highlights and glowing parts
+const kCloakBend = 0.06;    // how far its edges bend the sight of the world, of the picture's height
+const kCloakSpread = 0.12;  // the bend's difference from red to green and from green to blue
+const kCloakRipple = 0.09;  // the ripples' tilt of the surface
+const kCloakFront = 0.2;    // the sweep's soft front, of its whole way
+// The least share of each new frame the history takes: the gun stands still on the screen while the
+// world behind it moves.
+const kCloakFresh = 0.35;
+
+// How far the pixel at `held` has turned to glass: the sweep up the gun from the arms to the
+// muzzle, its front uneven; and, faltering, patches of the gun that show for a moment (x). y: how
+// near the sweep's front it is.
+fn cloak_share(d: HeldDraw, held: vec3f) -> vec2f {
+  let along = clamp((held.z - d.liquid_at.z) / max(d.liquid_at.w - d.liquid_at.z, 1e-3), 0.0, 1.0);
+  let at = 0.75 * along + 0.25 * warp_noise(held * 24.0);
+  let turned = smoothstep(0.0, kCloakFront, d.tone.z * (1.0 + kCloakFront) - at);
+  let t = frame.time.x;
+  let patches = warp_noise(held * 13.0 + vec3f(0.0, 0.7 * t, -2.3 * t));
+  let beat = warp_noise(vec3f(6.5 * t, 3.7, 1.9));
+  let lost = smoothstep(0.5, 0.75, 0.5 * patches + 0.5 * beat);
+  let near = 4.0 * turned * (1.0 - turned);
+  return vec2f(turned * (1.0 - 0.7 * d.tone.w * lost), near * near * near);
+}
+
+// The surface's normal the glass bends by (view, unit): the fine one where there is a picture.
+fn cloak_normal(in: VertexOut) -> vec3f {
+  let face = normalize(in.normal);
+#if material
+  let ux = dpdx(in.attr.xy);
+  let uy = dpdy(in.attr.xy);
+  let feel = textureSampleGrad(maps, maps_sampler, in.attr.xy, 1, ux, uy);
+  return skin_normal(skin_unpack(feel.rg), face, dpdx(in.view), dpdy(in.view), ux, uy);
+#else
+  return face;
+#endif
+}
+
+// The world behind at `uv`; past the picture's edge the sight turns back into it.
+fn cloak_behind(uv: vec2f) -> vec3f {
+  return textureSampleLevel(behind, linear_clamp, 1.0 - abs(1.0 - abs(uv)), 0.0).rgb;
+}
+
+// The pixel turned to glass by `share` (`cloak_share`), frame units; `own`: the gun's own light
+// there, the same. What is behind it, bent toward the edges and by ripples that climb the gun, a colour a little apart
+// from the next; over that a share of the gun itself, most of its highlights; and along its edges
+// what they mirror: the room.
+fn cloak_over(d: HeldDraw, in: VertexOut, normal: vec3f, own: vec3f, share: vec2f) -> vec3f {
+  let white = held_white(d);
+  let v = normalize(-in.view);
+  let t = frame.time.x;
+  let h = in.held;
+  let wave = vec3f(sin(61.0 * h.z - 2.3 * t + 17.0 * h.y) + sin(37.0 * h.y + 1.7 * t),
+                   sin(53.0 * h.z - 1.9 * t - 23.0 * h.x) + sin(41.0 * h.x - 1.3 * t), 0.0);
+  let n = normalize(normal + kCloakRipple * wave);
+  let edge = 1.0 - clamp(dot(n, v), 0.0, 1.0);
+  // The gun's side to side on the screen (a mirrored one's is the other way), down the picture.
+  let across = vec2f(n.x * sign(d.lens.x) * frame.size.y * frame.size.z, -n.y);
+  let uv = in.position.xy * frame.size.zw;
+  let bend = -across * (kCloakBend * (0.3 + 0.7 * edge));
+  let through = vec3f(cloak_behind(uv + bend * (1.0 - kCloakSpread)).r, cloak_behind(uv + bend).g,
+                      cloak_behind(uv + bend * (1.0 + kCloakSpread)).b);
+  // What the surface mirrors: the world on that side of it, and the light round the gun.
+  let ray = reflect(-v, n);
+  var round = max(d.ambient.rgb * room_shape(ray.y, 0.2), vec3f(d.mix.w)) * white;
+  round += sky_irradiance(to_world(d, ray)) * (d.mix.y / PI);
+#if material
+  round = room_along(room, linear_clamp, seen_at(d, in.view), to_world(d, ray), 0.2, round,
+                     16.0 * white);
+#endif
+  let beside = cloak_behind(uv + 0.25 * across);
+  // A thin line of light where the surface turns quickly from one pixel to the next: its outline
+  // and its bevels, never a broad face that happens to be seen along itself.
+  let face = normalize(in.normal);
+  let turn = length(vec2f(length(dpdx(face)), length(dpdy(face))));
+  let facing = abs(dot(face, v));
+  let outline = 1.0 - smoothstep(0.5, 2.5, facing / max(fwidth(facing), 1e-4));
+  let line = 0.8 * smoothstep(0.03, 0.55, turn) + 0.6 * outline * smoothstep(0.004, 0.05, turn);
+  // Brightest where it mirrors the light the gun stands in, and never still along its length.
+  let lit = 0.35 + 0.65 * pow(clamp(0.5 + 0.5 * dot(ray, d.toward.xyz), 0.0, 1.0), 3.0);
+  let play = 0.75 + 0.25 * sin(34.0 * h.z + 19.0 * h.y - 2.6 * t);
+  // Its colours part as they do in a soap film, slowly along the gun.
+  let phase = 1.6 * edge + 0.12 * (wave.x + wave.y) + 2.2 * h.z;
+  let film = 0.5 + 0.5 * cos(2.0 * PI * (phase + vec3f(0.0, 0.33, 0.67)));
+  let tint = mix(vec3f(0.8, 1.0, 1.15), 1.7 * film, 0.35);
+  let bright = smoothstep(0.5, 2.0, dot(own, kLuma) / white);
+  var glass = mix(through * (1.0 - 0.35 * edge * edge), own, kCloakOwn);
+  glass += own * ((kCloakBright - kCloakOwn) * bright);
+  glass += tint * (beside * (0.2 * pow(edge, 4.0)) + round * (0.05 * pow(edge, 3.0)) +
+                   (0.7 * round + 0.6 * beside) * (line * lit * play));
+  let mirrored = max(round, beside);
+  // The front of the sweep, a line of the room's light.
+  return mix(own, glass, share.x) + share.y * 0.4 * (mirrored + 0.04 * white);
+}
+
+@fragment
+fn fs_cloak(in: VertexOut) -> FragmentOut {
+  let d = draws[in.draw];
+  let normal = cloak_normal(in);
+  if (ghost_cut(d, in.position.xy)) {
+    discard;
+  }
+  let burn = warp_burn(d.warp, in.held, dot(in.held, d.warp.b.xyz));
+  if (burn < 0.0) {
+    discard;
+  }
+  let share = cloak_share(d, in.held);
+  let own = (held_colour(in) + ghost_glow(d)) * held_white(d);
+  var out: FragmentOut;
+  out.colour = vec4f(warp_shade(d.warp, cloak_over(d, in, normal, own, share), burn), 1.0);
+  out.motion = held_motion(d, in.last_view, in.position.xy, kCloakFresh * share.x);
   return out;
 }
 
@@ -526,6 +648,27 @@ struct WetFragment {
   @builtin(frag_depth) depth: f32,
 }
 
+fn dry_part(in: WetOut) -> VertexOut {
+  var v: VertexOut;
+  v.position = in.position;
+  v.view = in.view;
+  v.last_view = in.last_view;
+  v.normal = in.normal;
+  v.attr = in.attr;
+  v.draw = in.draw;
+  v.held = in.held;
+  return v;
+}
+
+// Under the level, seen from over it, a share of the surface's own picture stays over the gun
+// (the pipeline blends by 1 less this): its glitter and the sky in it.
+fn surface_kept(d: HeldDraw, under: f32, pixel: f32) -> f32 {
+  if (d.liquid.x >= 0.0) {
+    return 0.0;
+  }
+  return d.liquid_c.w * smoothstep(0.0, max(0.004, 1.5 * pixel), under);
+}
+
 @fragment
 fn fs_wet(in: WetOut) -> WetFragment {
   let pixel = fwidth(in.under);  // m of depth a pixel
@@ -537,28 +680,38 @@ fn fs_wet(in: WetOut) -> WetFragment {
   if (burn < 0.0) {
     discard;
   }
-  var v: VertexOut;
-  v.position = in.position;
-  v.view = in.view;
-  v.last_view = in.last_view;
-  v.normal = in.normal;
-  v.attr = in.attr;
-  v.draw = in.draw;
-  v.held = in.held;
+  let v = dry_part(in);
   var out: WetFragment;
   var colour = wet_colour(d, held_colour(v), in.under, pixel, in.view, to_world(d, normalize(in.normal)).y);
   colour += ghost_glow(d);
-  // Under the level, seen from over it, a share of the surface's own picture stays over the gun
-  // (the pipeline blends by this alpha): its glitter and the sky in it.
-  var kept = 0.0;
-  if (d.liquid.x < 0.0) {
-    kept = d.liquid_c.w * smoothstep(0.0, max(0.004, 1.5 * pixel), in.under);
+  out.colour = vec4f(warp_shade(d.warp, colour * held_white(d), burn), 1.0 - surface_kept(d, in.under, pixel));
+  out.motion = held_motion(d, in.last_view, in.position.xy, 0.0);
+  out.depth = wet_depth(d, in.position.z, in.view);
+  return out;
+}
+
+// Both at once. The glass shows the surface itself, which is in the world behind it, so nothing of
+// it is kept over the glass a second time.
+@fragment
+fn fs_cloak_wet(in: WetOut) -> WetFragment {
+  let pixel = fwidth(in.under);
+  let d = draws[in.draw];
+  let v = dry_part(in);
+  let normal = cloak_normal(v);
+  if (ghost_cut(d, in.position.xy)) {
+    discard;
   }
-  out.colour = vec4f(warp_shade(d.warp, colour * held_white(d), burn), 1.0 - kept);
-  let q = in.last_view;
-  let was = vec2f(q.x * d.lens.x / q.z * 0.5 + 0.5, 0.5 - (q.y * d.lens.y / q.z + d.up.w) * 0.5);
-  let reactive = select(0.0, 1.0, d.warp.a.x < 1.0);
-  out.motion = vec4f(in.position.xy * frame.size.zw - frame.jitter.zw - was, reactive, 0.0);
+  let burn = warp_burn(d.warp, in.held, dot(in.held, d.warp.b.xyz));
+  if (burn < 0.0) {
+    discard;
+  }
+  let share = cloak_share(d, in.held);
+  let lit = wet_colour(d, held_colour(v), in.under, pixel, in.view, to_world(d, normalize(in.normal)).y);
+  let own = (lit + ghost_glow(d)) * held_white(d);
+  var out: WetFragment;
+  out.colour = vec4f(warp_shade(d.warp, cloak_over(d, v, normal, own, share), burn),
+                     1.0 - surface_kept(d, in.under, pixel) * (1.0 - share.x));
+  out.motion = held_motion(d, in.last_view, in.position.xy, kCloakFresh * share.x);
   out.depth = wet_depth(d, in.position.z, in.view);
   return out;
 }
