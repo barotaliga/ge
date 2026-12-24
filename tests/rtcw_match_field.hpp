@@ -38,9 +38,14 @@ struct RtcwMatchField {
   std::vector<sv::RtcwClientText> heard;
   int32_t now = 1000;
 
-  // `setup` changes the settings the level starts with.
+  struct Block {
+    sh::Vec3f lo, hi;
+  };
+
+  // `setup` changes the settings the level starts with; `blocks` stand on the floor besides.
   RtcwMatchField(std::string_view entities, std::string_view first, std::string_view second,
-                 const std::function<void(sv::RtcwRulesSettings&)>& setup = {}) {
+                 const std::function<void(sv::RtcwRulesSettings&)>& setup = {},
+                 const std::vector<Block>& blocks = {}) {
     br::BrushWorld world;
     world.models.resize(2);
     const auto box = [&](size_t model, sh::Vec3f lo, sh::Vec3f hi) {
@@ -49,6 +54,7 @@ struct RtcwMatchField {
     };
     box(0, {-3000, -3000, -64}, {3000, 3000, 0});
     box(0, {1500, -3000, 500}, {3000, 3000, 520});
+    for (const Block& b : blocks) box(0, b.lo, b.hi);
     box(1, {150, -100, 0}, {250, 100, 100});
     std::string fault;
     CHECK_MSG(br::parse_entities(entities, &world.entities, &fault), fault);
