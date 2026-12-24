@@ -45,8 +45,9 @@ bool q2_pack_has(std::span<const ge::viewmodel::HeldModel> held, size_t i) {
 bool own_held_asked(bool own, const GameAdapter& game,
                     std::span<const ge::viewmodel::HeldModel> held) {
   if (!own || game.game == nullptr) return false;
-  // Quake III Arena has no held set of this kind: its drawer holds what ours do not replace.
-  if (game.game->id == "q3") return held.empty();
+  // Quake III Arena and Return to Castle Wolfenstein have no held set of this kind: their drawers
+  // hold what ours do not replace.
+  if (game.game->id == "q3" || game.game->id == "rtcw") return held.empty();
   if (game.game->id == "q2") return held.size() >= std::size(gc::kOwnInQ2);
   return game.game->id == "q1" && held.size() >= kEight;
 }
@@ -70,6 +71,10 @@ std::vector<const view::WeaponLook*> own_looks(std::string_view game,
     for (const std::string_view name : gc::kOwnInQ3) add(name);
     if (packs)
       for (const std::string_view name : gc::kOwnInQ3Packs) add(name);
+    return out;
+  }
+  if (game == "rtcw") {
+    for (const std::string_view name : gc::kOwnInRtcw) add(name);
     return out;
   }
   for (const view::WeaponLook& look : view::weapon_looks()) out.push_back(&look);
