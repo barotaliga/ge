@@ -53,7 +53,7 @@ TEST(a_brush_item_in_a_bright_place_keeps_the_light_it_stands_in) {
 }
 
 // Our own pictures and the players' own figures share one atlas: ours, the largest first, are drawn
-// from their half-size copies while they do not all go in, and never more than once.
+// from their half-size copies while they do not all go in, once each, and once more when asked.
 TEST(our_own_pictures_are_halved_until_every_skin_fits) {
   std::vector<ge::render::MorphModel> morphs;
   const auto add = [&](uint32_t side, uint8_t colour) {
@@ -65,18 +65,29 @@ TEST(our_own_pictures_are_halved_until_every_skin_fits) {
   const auto sheet = [&](uint32_t side) {
     const uint32_t at = add(side, 1);
     add(side / 2, 2);
+    add(side / 4, 3);
     return at;
   };
   const uint32_t sheets[] = {sheet(1024), sheet(2048)};
   CHECK(wm::fit_atlas(morphs, sheets));
   CHECK(morphs[sheets[1]].skin.width == 2048u);  // with room for all they stay whole
-  for (int i = 0; i < 8; i++) add(1000, 3);      // the players' own
+  CHECK(wm::sheet_halvings(morphs, sheets[1]) == 0u);
+  for (int i = 0; i < 8; i++) add(1000, 4);  // the players' own
   CHECK(wm::fit_atlas(morphs, sheets));
   CHECK(morphs[sheets[0]].skin.width == 1024u);
   CHECK(morphs[sheets[1]].skin.width == 1024u);
   CHECK(int{morphs[sheets[1]].skin.rgba[0]} == 2);
   CHECK(morphs[sheets[1]].skin.rgba.size() == size_t{4} * 1024 * 1024);
-  for (int i = 0; i < 16; i++) add(1000, 3);
-  CHECK(!wm::fit_atlas(morphs, sheets));  // full of the game's: the caller leaves one out
+  CHECK(morphs[sheets[1] + 1].skin.width == 1u);  // the copy it took holds no room of its own
+  CHECK(wm::sheet_halvings(morphs, sheets[1]) == 1u);
+  for (int i = 0; i < 6; i++) add(1000, 4);
+  CHECK(!wm::fit_atlas(morphs, sheets));  // halved once each and no further unless asked
+  CHECK(morphs[sheets[0]].skin.width == 512u);
   CHECK(morphs[sheets[1]].skin.width == 1024u);
+  CHECK(wm::fit_atlas(morphs, sheets, 2));
+  CHECK(morphs[sheets[1]].skin.width == 512u);
+  CHECK(int{morphs[sheets[1]].skin.rgba[0]} == 3);
+  CHECK(wm::sheet_halvings(morphs, sheets[1]) == 2u);
+  for (int i = 0; i < 16; i++) add(1000, 4);
+  CHECK(!wm::fit_atlas(morphs, sheets, 2));  // full of the game's: the caller leaves one out
 }

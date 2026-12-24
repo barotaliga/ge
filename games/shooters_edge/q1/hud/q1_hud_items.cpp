@@ -30,6 +30,16 @@ inline constexpr int kArmagonGuns = 5;
 
 enum class Pack : uint8_t { none, armagon, eternity };
 
+// The packs' own pictures of things, by their names in the files, in PackArt's order.
+constexpr std::array<std::string_view, kArmagonGuns> kArmagonNames = {
+    "laser", "mjolnir", "gren_prox", "prox_gren", "prox"};
+constexpr std::array<std::string_view, 2> kArmagonItems = {"sb_wsuit", "sb_eshld"};
+constexpr std::array<std::string_view, 5> kEternityGuns = {"r_lava", "r_superlava", "r_gren",
+                                                           "r_multirock", "r_plasma"};
+constexpr std::array<std::string_view, 3> kEternityAmmo = {"r_ammolava", "r_ammomulti",
+                                                           "r_ammoplasma"};
+constexpr std::array<std::string_view, 2> kEternityItems = {"r_shield1", "r_agrav1"};
+
 // A mission pack's own pictures, held by the fill (a set is copied and moved; these stay put).
 struct PackArt {
   Pack pack = Pack::none;
@@ -103,17 +113,16 @@ void eternity_bar(const Status& s, const PackArt& art, const HudArt& base, Items
 // A mission pack's own pictures, loaded only when each of a pack's set is there: a set with one
 // missing stays the base game's.
 PackArt pack_art(const PictureFind& find) {
-  constexpr std::array<std::string_view, kArmagonGuns> kArmagon = {"laser", "mjolnir", "gren_prox",
-                                                                   "prox_gren", "prox"};
   PackArt a;
   bool ok = true;
   for (size_t k = 0; ok && k < kArmagonGuns; ++k) {
-    const std::string g(kArmagon[k]);
+    const std::string g(kArmagonNames[k]);
     ok = find("inv_" + g, &a.armagon_gun[k].plain) && find("inv2_" + g, &a.armagon_gun[k].lit);
     for (size_t f = 0; ok && f < kFlashFrames; ++f)
       ok = find("inva" + std::to_string(f + 1) + "_" + g, &a.armagon_gun[k].flash[f]);
   }
-  ok = ok && find("sb_wsuit", &a.armagon_item[0]) && find("sb_eshld", &a.armagon_item[1]);
+  ok = ok && find(kArmagonItems[0], &a.armagon_item[0]) &&
+       find(kArmagonItems[1], &a.armagon_item[1]);
   if (ok) {
     a.pack = Pack::armagon;
     return a;
@@ -121,21 +130,20 @@ PackArt pack_art(const PictureFind& find) {
   PackArt e;
   ok = find("r_invbar1", &e.eternity_bar[0]) && find("r_invbar2", &e.eternity_bar[1]) &&
        find("r_teambord", &e.team_border);
-  constexpr std::array<std::string_view, 5> kGun = {"r_lava", "r_superlava", "r_gren",
-                                                    "r_multirock", "r_plasma"};
-  for (size_t k = 0; ok && k < kGun.size(); ++k) ok = find(kGun[k], &e.eternity_gun[k]);
-  constexpr std::array<std::string_view, 3> kAmmo = {"r_ammolava", "r_ammomulti", "r_ammoplasma"};
-  for (size_t k = 0; ok && k < kAmmo.size(); ++k) ok = find(kAmmo[k], &e.eternity_ammo[k]);
-  ok = ok && find("r_shield1", &e.eternity_item[0]) && find("r_agrav1", &e.eternity_item[1]);
+  for (size_t k = 0; ok && k < kEternityGuns.size(); ++k)
+    ok = find(kEternityGuns[k], &e.eternity_gun[k]);
+  for (size_t k = 0; ok && k < kEternityAmmo.size(); ++k)
+    ok = find(kEternityAmmo[k], &e.eternity_ammo[k]);
+  for (size_t k = 0; ok && k < kEternityItems.size(); ++k)
+    ok = find(kEternityItems[k], &e.eternity_item[k]);
   if (!ok) return {};
   e.pack = Pack::eternity;
   return e;
 }
 
-}  // namespace
-
-ItemsBarFill q1_items_bar(const PictureFind& find) {
-  auto art = std::make_shared<const PackArt>(pack_art(find));
+// The bar filled from `art`'s pictures.
+ItemsBarFill filled_from(PackArt pictures) {
+  auto art = std::make_shared<const PackArt>(std::move(pictures));
   return [art](const Status& s, const HudArt& base, const Hud& hud, ItemsBar& b) {
     if (art->pack == Pack::armagon) armagon_bar(s, *art, hud, b);
     if (art->pack == Pack::eternity) eternity_bar(s, *art, base, b);
@@ -145,6 +153,36 @@ ItemsBarFill q1_items_bar(const PictureFind& find) {
       for (size_t k = 0; k < kAmmoKinds && b.ammo == nullptr; ++k)
         if (has_bit(s.items, 8 + static_cast<int>(k))) b.ammo = &base.ammo[k];
   };
+}
+
+// A pack's pictures of things changed for others; its panels stay.
+void dress_pack(PackArt& a, const PictureDress& dress) {
+  for (size_t k = 0; a.pack == Pack::armagon && k < kArmagonGuns; ++k) {
+    const std::string g(kArmagonNames[k]);
+    dress(a.armagon_gun[k].plain, "inv_" + g);
+    dress(a.armagon_gun[k].lit, "inv2_" + g);
+    for (size_t f = 0; f < kFlashFrames; ++f)
+      dress(a.armagon_gun[k].flash[f], "inva" + std::to_string(f + 1) + "_" + g);
+  }
+  for (size_t k = 0; a.pack == Pack::armagon && k < kArmagonItems.size(); ++k)
+    dress(a.armagon_item[k], kArmagonItems[k]);
+  if (a.pack != Pack::eternity) return;
+  for (size_t k = 0; k < kEternityGuns.size(); ++k) dress(a.eternity_gun[k], kEternityGuns[k]);
+  for (size_t k = 0; k < kEternityAmmo.size(); ++k) dress(a.eternity_ammo[k], kEternityAmmo[k]);
+  for (size_t k = 0; k < kEternityItems.size(); ++k) dress(a.eternity_item[k], kEternityItems[k]);
+}
+
+}  // namespace
+
+ItemsBarFill q1_items_bar(const PictureFind& find, ItemsBarDressed* dressed) {
+  PackArt art = pack_art(find);
+  if (dressed != nullptr && art.pack != Pack::none)
+    *dressed = [art](const PictureDress& dress) {
+      PackArt other = art;
+      dress_pack(other, dress);
+      return filled_from(std::move(other));
+    };
+  return filled_from(std::move(art));
 }
 
 }  // namespace shooters_edge::hud

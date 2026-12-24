@@ -293,7 +293,13 @@ void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double
       // THE MONSTER'S REACH (BotArsenal::keep_off): one that bites or leaps (a dog, a fiend, a
       // knight's sword) is fought backing off while it is nearer than its reach, as a person
       // keeps a dog off with the shotgun, whatever the route or the press says.
-      if (!healing && in_sight && f.arsenal->keep_off != nullptr &&
+      const bool axing = f.axes_down >= 0 && f.axes_down == f.bot.target && !f.foe_undead;
+      if (axing && in_sight && !healing) {
+        cmd.forward = 400;
+        cmd.side = 0;
+        f.press_note = "axe";
+      }
+      if (!axing && !healing && in_sight && f.arsenal->keep_off != nullptr &&
           f.bot.target > s.sv.set.maxclients && f.bot.target < s.sv.num_edicts) {
         const sh::Edict& foe = s.sv.edicts[static_cast<size_t>(f.bot.target)];
         float keep = foe.modelindex > 0 && static_cast<size_t>(foe.modelindex) < s.models.size()
@@ -394,7 +400,8 @@ void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double
   if (f.bot.aiming) wet_keep_off(f, s, me, cmd);
   // Behind a corner from a bolt that cannot be stepped out of, in its sight or out of it.
   const sb::PilotMode mode = f.bot.pilot.pilot.mode;
-  if (f.range_fall && s.world.entities[static_cast<size_t>(me)].waterlevel < 2 &&
+  if (f.range_fall && (f.axes_down < 0 || f.axes_down != f.bot.target) &&
+      s.world.entities[static_cast<size_t>(me)].waterlevel < 2 &&
       (mode == sb::PilotMode::walk || mode == sb::PilotMode::strafe ||
        mode == sb::PilotMode::idle || mode == sb::PilotMode::arrived))
     sb::foe_cover(f, s, me, cmd.angles.y, cmd);

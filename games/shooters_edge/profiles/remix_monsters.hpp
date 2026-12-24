@@ -9,11 +9,17 @@
 //   game's; a monster no row knows is kept as it is.
 // - **Many to one**: Quake II has three guards and Quake one rifleman; the extra rows
 //   follow the first, so going back the first row's monster is taken.
+// - **Return to Castle Wolfenstein's** are its module's rows (classic/lent_monsters.hpp), named by
+//   its own words for them; the rules of Quake and Quake II run whatever its module lends
+//   (server/game_module.hpp's `lent_monsters`). It has no swimmer: the map's own stay. Its own
+//   campaign keeps its people as the map has them and dresses them itself (`sv_monsters`), so no
+//   map's text is changed for it (`renames_monsters`).
 // - **Bosses** (each game's end-of-episode fights, which a map's own triggers drive) are not rows:
 //   they stay the map's own.
 //
-// ge:summary Classic remix's monsters: Quake's and Quake II's paired by role
+// ge:summary Classic remix's monsters: three games' paired by role
 // ge:keywords remix classic-remix cr_monsters monster-swap monster_as monster-match campaign
+// ge:keywords rtcw lent-monsters renames_monsters
 // ge:keywords remix_monsters runs-monsters single-player
 // ge:skill shooter
 // ge:test tests/shooters_edge_remix_test.cpp
@@ -27,34 +33,35 @@
 namespace shooters_edge::profiles {
 
 // The games the table's columns are, by content profile id.
-inline constexpr std::array<std::string_view, 2> kMonsterGames = {"q1", "q2"};
+inline constexpr std::array<std::string_view, 3> kMonsterGames = {"q1", "q2", "rtcw"};
 
 struct MonsterMatch {
   std::string_view classic;
   std::string_view q2;
+  std::string_view rtcw;  // empty: it has none that plays the part
   std::string_view what;  // the part both play, for the lab and the docs
 };
 
 inline constexpr MonsterMatch kMonsterMatches[] = {
-    {"monster_army", "monster_soldier", "rifleman and guard (shotgun)"},
-    {"monster_dog", "monster_soldier_light", "the weakest: hound and light guard"},
-    {"monster_enforcer", "monster_infantry", "trooper and enforcer (rapid fire)"},
-    {"monster_knight", "monster_berserk", "swordsman and berserker (blades)"},
-    {"monster_ogre", "monster_gunner", "brute and gunner (grenades)"},
-    {"monster_ogre_marksman", "monster_gunner", "the brute's marksman"},
-    {"monster_hell_knight", "monster_gladiator", "death knight and gladiator"},
-    {"monster_wizard", "monster_flyer", "flyers"},
-    {"monster_zombie", "monster_parasite", "the slow ones that wear you down"},
-    {"monster_demon1", "monster_mutant", "leapers with claws"},
-    {"monster_shalrath", "monster_chick", "homing and rocket throwers"},
-    {"monster_shambler", "monster_tank", "the heaviest walkers"},
-    {"monster_fish", "monster_flipper", "swimmers"},
-    {"monster_tarbaby", "monster_floater", "the odd ones"},
-    {"monster_enforcer", "monster_soldier_ss", "heavy guard (machinegun)"},
-    {"monster_hell_knight", "monster_medic", "medic"},
-    {"monster_shalrath", "monster_brain", "brains"},
-    {"monster_wizard", "monster_hover", "hover"},
-    {"monster_shambler", "monster_tank_commander", "tank commander"},
+    {"monster_army", "monster_soldier", "ai_soldier", "rifleman and guard (shotgun)"},
+    {"monster_dog", "monster_soldier_light", "ai_officer", "the weakest: hound and light guard"},
+    {"monster_enforcer", "monster_infantry", "ai_eliteguard", "trooper and enforcer (rapid fire)"},
+    {"monster_knight", "monster_berserk", "ai_warzombie", "swordsman and berserker (blades)"},
+    {"monster_ogre", "monster_gunner", "ai_venom", "brute and gunner (grenades)"},
+    {"monster_ogre_marksman", "monster_gunner", "ai_venom", "the brute's marksman"},
+    {"monster_hell_knight", "monster_gladiator", "ai_blackguard", "death knight and gladiator"},
+    {"monster_wizard", "monster_flyer", "ai_sniper", "flyers"},
+    {"monster_zombie", "monster_parasite", "ai_zombie", "the slow ones that wear you down"},
+    {"monster_demon1", "monster_mutant", "ai_loper", "leapers with claws"},
+    {"monster_shalrath", "monster_chick", "ai_protosoldier", "homing and rocket throwers"},
+    {"monster_shambler", "monster_tank", "ai_supersoldier", "the heaviest walkers"},
+    {"monster_fish", "monster_flipper", "", "swimmers"},
+    {"monster_tarbaby", "monster_floater", "ai_loper", "the odd ones"},
+    {"monster_enforcer", "monster_soldier_ss", "ai_eliteguard", "heavy guard (machinegun)"},
+    {"monster_hell_knight", "monster_medic", "ai_officer", "medic"},
+    {"monster_shalrath", "monster_brain", "ai_warzombie", "brains"},
+    {"monster_wizard", "monster_hover", "ai_sniper", "hover"},
+    {"monster_shambler", "monster_tank_commander", "ai_supersoldier", "tank commander"},
 };
 
 // The other game's monsters each game's rules can run whole, by the played game's profile id: the
@@ -89,33 +96,38 @@ constexpr int column(std::string_view game) {
 }
 }  // namespace remix_monsters_detail
 
-// Whether `game` has monsters to lend, and runs another's: Quake III Arena does neither.
+// Whether `game` has monsters of its own to lend, or to play another's in place of: Quake III
+// Arena has none.
 constexpr bool lends_monsters(std::string_view game) {
   return remix_monsters_detail::column(game) >= 0;
 }
 
-// Whether `classname` is a monster of the table (either game's).
+// Whether `game`'s maps have their monsters renamed for a remix.
+constexpr bool renames_monsters(std::string_view game) { return game != "rtcw"; }
+
+// Whether `classname` is a monster of the table (any game's).
 constexpr bool is_matched_monster(std::string_view classname) {
   for (const MonsterMatch& m : kMonsterMatches)
-    if (m.classic == classname || m.q2 == classname) return true;
+    if (m.classic == classname || m.q2 == classname || (!m.rtcw.empty() && m.rtcw == classname))
+      return true;
   return false;
 }
 
-// The monster `classname` (either game's) as game `game`'s: that game's by the first row whose
-// other column names it, else `classname`.
+// The monster `classname` (any game's) as game `game`'s: that game's by the first row whose
+// other column names it, else `classname` (also where that game has none for the part).
 constexpr std::string_view monster_as(std::string_view classname, std::string_view game) {
   const int to = remix_monsters_detail::column(game);
   if (to < 0) return classname;
   for (const MonsterMatch& m : kMonsterMatches) {
-    const std::string_view cols[2] = {m.classic, m.q2};
-    for (int c = 0; c < 2; c++)
-      if (c != to && cols[c] == classname) return cols[to];
+    const std::string_view cols[] = {m.classic, m.q2, m.rtcw};
+    for (int c = 0; c < static_cast<int>(kMonsterGames.size()); c++)
+      if (c != to && cols[c] == classname) return cols[to].empty() ? classname : cols[to];
   }
   return classname;
 }
 
 // Whether `played`'s rules run the monster `classname`: one of its own (its column), or one of
-// the other game's it has learnt (`kRunsMonsters`).
+// the other game's it has learnt (`kRunsMonsters`). A lent one is asked of its module instead.
 constexpr bool runs_monster(std::string_view played, std::string_view classname) {
   const int mine = remix_monsters_detail::column(played);
   for (const MonsterMatch& m : kMonsterMatches)

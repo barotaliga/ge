@@ -769,8 +769,12 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       most_indices = std::max(most_indices, uint32_t(morphs[k.first].indices.size()));
     }
   if (most_verts > 0) list_fallen_pool(morphs, most_verts, most_indices, m.fallen);
-  if (!fit_atlas(morphs, m.own_sheets))
+  // Ours halved once more is better than no model at all.
+  if (!fit_atlas(morphs, m.own_sheets, 2))
     ge::core::output::status("shooters_edge: the models' skins do not fit the atlas");
+  for (std::vector<ModelKind>* kinds : {&m.kinds, &m.figure_kinds})
+    for (ModelKind& k : *kinds)
+      if (k.worn_texels_m > 0) k.worn_halved = sheet_halvings(morphs, k.worn);
   m.ramps = models::palette_ramps(palette);
   if (!m.skin_files.empty()) {
     m.files = &files;
