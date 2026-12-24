@@ -1,0 +1,8 @@
+# What the mission packs' and Wolfenstein's weapons throw: the mine, the planted charge and the iron
+# grenade, a node each in one file. In the forge style (../STYLE.md); built by `ge asset build thrown`.
+builder: build.py
+source: ../view/weapon_kit.py
+source: ../view/jpeg_full.py
+source: ../forge.py
+source: ../rounds.py
+budget-kib: 2048

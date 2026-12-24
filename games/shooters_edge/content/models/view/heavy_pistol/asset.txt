@@ -1,0 +1,9 @@
+# The heavy pistol: a revolver that breaks in the middle, a fluted drum, a long eight-sided barrel, a big hammer.
+# In the forge style (../../STYLE.md); built by `ge asset build heavy_pistol`.
+builder: build.py
+source: ../weapon_kit.py
+source: ../jpeg_full.py
+source: ../../forge.py
+source: ../../rounds.py
+data: se_view_packs
+budget-kib: 4608

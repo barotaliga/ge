@@ -88,6 +88,7 @@ void swap_picture(const SearchPath& files, std::string_view icon, ge::ui::Image&
 std::vector<std::string> worn_name_lines(const RemixFiles& r) {
   std::vector<std::string> out;
   if (r.played != "q1") return out;
+  if (r.ours != nullptr && r.ours->drawn) return out;  // the pack's program says its own
   if (r.ours != nullptr) {
     static_assert(std::size(ge::classic::kOwnArms) >=
                   kSlotClass.size());  // the slots' first, in order

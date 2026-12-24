@@ -20,7 +20,7 @@ numbers (`classic/own_arsenal.hpp`).
 
 ## The weapons
 
-Sixteen, so that no two weapons of one game are the same one of ours; `docs/goals/M126a.md` says
+Twenty-eight, so that no two weapons of one game (with one of its mission packs) are the same one of ours; `docs/goals/M126a.md` says
 which stands in for which. Each must say what it does by its shape. The numbers played by are
 `classic/own_arsenal.hpp`'s; the clip `fire` has to fit the shortest time here.
 
@@ -42,12 +42,27 @@ which stands in for which. Each must say what it does by its shape. The numbers 
 | 14 | `room_clearer` | one great slow ball that empties a room | every 1.2 s | 40 cells |
 | 15 | `hand_grenade` | thrown by hand, bounces, goes off by its fuse | every 0.9 s | 1 bomb |
 | 16 | `power_saw` | cuts for as long as it touches | every 0.1 s | nothing |
+| 17 | `mine_launcher` | throws a mine that holds on where it lands and goes off when someone comes near | every 0.6 s | 1 mine |
+| 18 | `planted_charge` | laid or thrown by hand, lies there, goes off in its own time | every 1.0 s | 1 charge |
+| 19 | `ricochet_gun` | bolts of light that fly off walls | every 0.1 s | 1 cell |
+| 20 | `pulse_cannon` | one heavy ball with a blast of its own | every 0.8 s | 1 slug |
+| 21 | `heavy_pistol` | one heavy bullet, slower and harder than the pistol's | every 0.4 s | 1 heavy round |
+| 22 | `submachine_gun` | a stream of heavy bullets, held, at a short way | every 0.1 s | 1 heavy round |
+| 23 | `silent_gun` | a stream of bullets nobody hears; too hot, it stops | every 0.1 s | 1 bullet |
+| 24 | `automatic_rifle` | a stream of rifle bullets, true a long way | every 0.1 s | 1 rifle round |
+| 25 | `scoped_rifle` | one rifle bullet, aimed through a glass | every 1.2 s | 1 rifle round |
+| 26 | `night_rifle` | one quiet bullet, aimed through a glass that sees in the dark | every 0.4 s | 1 rifle round |
+| 27 | `flamethrower` | a stream of fire, held, at arm's length and some | every 0.05 s | fuel |
+| 28 | `iron_grenade` | thrown by hand, rolls far, goes off by its fuse | every 0.9 s | 1 of its own |
 
 The slot here is our own order; each game puts ours where its own weapon was.
 
 These are one player's at the same time, so each is told from the others of its group by outline,
 in grey, at 40 pixels: the two nailguns; the two shotguns; the machine gun and the minigun; the
-plasma rifle, the lightning gun and the room clearer; the launchers and the hand grenade.
+plasma rifle, the lightning gun, the ricochet gun, the pulse cannon and the room clearer; the launchers,
+the mine launcher and the hand grenade; the machine gun, the submachine gun, the silent gun and the
+automatic rifle; the scoped rifle, the night rifle and the automatic one; the two pistols; the two
+grenades and the planted charge.
 
 ## Space
 
@@ -73,8 +88,19 @@ One unit of the game is 0.025 m.
 | `bullets_small`, `bullets_large` | cartridges | 50 | 100 |
 | `slugs_small`, `slugs_large` | slugs | 10 | 20 |
 | `bombs_small`, `bombs_large` | pipe bombs and hand grenades | 5 | 10 |
+| `mines_small`, `mines_large` | mines | 5 | 10 |
+| `charges_small`, `charges_large` | planted charges | 1 | 3 |
+| `heavy_small`, `heavy_large` | heavy rounds | 30 | 60 |
+| `rifle_small`, `rifle_large` | rifle rounds | 10 | 30 |
+| `fuel_small`, `fuel_large` | fuel for the flamethrower | 50 | 100 |
+| `pulses_small`, `pulses_large` | the pulse cannon's capsules | 10 | 50 |
+| `belts_small`, `belts_large` | the minigun's belts, where cartridges lie beside them | 100 | 100 |
+| `brands_small`, `brands_large` | nails that arrive glowing hot, where plain nails lie beside them | 25 | 50 |
+| `clusters_small`, `clusters_large` | rockets and bombs that burst into more, where plain ones lie beside them | 5 | 10 |
 
-The last three are Quake II's and Quake III Arena's alone.
+Bullets, slugs and bombs are Quake II's and Quake III Arena's; mines, charges, pulses and belts their
+mission packs' and Quake's; heavy rounds, rifle rounds and fuel, with charges and bullets, Return to
+Castle Wolfenstein's.
 
 - The small one and the large one of a kind are told apart by size and outline; the kinds by what
   shows in them, not by colour alone.
@@ -92,6 +118,9 @@ the others by outline alone; the trail, the light and the blast are the engine's
 | `shot_bomb` | grenade launcher | 9 to 13 | 900 | tumbles on every axis, bounces, lies |
 | `shot_grenade` | hand grenade | 11 to 14 | 900 | the same; it is the one the hand held |
 | `shot_nail` | nailgun | 10 to 13 | 120 | point first; fifty in the air at once |
+| `shot_mine` | mine launcher | 9 to 12 across | 900 | flat, spinning like a thrown plate; then still, its foot on a floor, a wall or a ceiling |
+| `shot_charge` | planted charge | 15 to 19 with its stake | 900 | tumbles, then lies or stands |
+| `shot_iron` | iron grenade | 7 to 9 | 900 | rolls and bounces as a ball does |
 | `shot_spike` | heavy nailgun | 14 to 18 | 200 | point first; told from the nail by its size and its fins |
 
 - The nose is the way it flies; the origin is the middle of its length, on its axis: a bomb's and a
@@ -105,7 +134,7 @@ the others by outline alone; the trail, the light and the blast are the engine's
 - **In the hand**: at rest, and a clip `fire` no longer than the time between shots above. The shot
   leaves on the clip's first frame. Those that fire every 0.1 s end their clip where it began, so it
   runs on without a seam.
-- **Loading**: every weapon but the axe, the saw and the hand grenade has a clip `reload`, 1 to 2 s, that ends where it began: the
+- **Loading**: every weapon but the axe, the saw and what is thrown by hand has a clip `reload`, 1 to 2 s, that ends where it began: the
   weapon tilted to the eye, the left hand bringing what the weapon is fed with. The game has no
   reload, so it is only seen: played once the weapon has been still for 0.8 s after a shot, ended on
   the spot by a shot or a weapon change, and turned off by `r_viewmodel_reload 0`.
@@ -129,7 +158,7 @@ the others by outline alone; the trail, the light and the blast are the engine's
 | A held weapon | 4608 KiB, 2040 x 1020 pictures, JPEG inside the .glb (the glow PNG) | eight colour pictures fill the view model's 4096 atlas |
 | A held weapon in triangles | 28000 | every baked frame holds every vertex, and the set shares one GPU buffer of 128 MiB |
 | A weapon on the floor | 2300 triangles | 16 players carry one, each in 143 stored poses |
-| A box | 2700 triangles | a map holds thirty |
+| A box | 2800 triangles | a map holds thirty |
 | `items.glb`, `arms.glb` | 6400 KiB, 2048 x 2048 pictures | packed beside the game's own skins; `arms.glb` holds rows 9 to 16 and the last three boxes, read only by the games that have them |
 | `shots.glb` | 1536 KiB, 1024 x 1024 pictures | read by every game |
 

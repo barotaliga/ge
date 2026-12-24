@@ -27,6 +27,7 @@ namespace shooters_edge::hud {
 
 // Quake's fill for the set `find` reads: the mission pack's pictures when a pack's whole set is
 // there, else the base game's reading alone.
-ItemsBarFill q1_items_bar(const PictureFind& find);
+// `dressed`: set to make the same with its pack's pictures changed, when a pack has some.
+ItemsBarFill q1_items_bar(const PictureFind& find, ItemsBarDressed* dressed = nullptr);
 
 }  // namespace shooters_edge::hud
