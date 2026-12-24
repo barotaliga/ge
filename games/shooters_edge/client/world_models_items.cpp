@@ -113,8 +113,10 @@ bool own_item_kind(const ge::classic::OwnItems* set, std::string_view path,
 
 uint32_t lamp_kinds(const ge::classic::OwnItems& set, std::vector<gr::MorphModel>& morphs,
                     std::vector<uint32_t>& pictures, std::vector<ModelKind>& kinds) {
-  constexpr std::array<const char*, 4> kNames = {"lamp_ceiling_warm", "lamp_ceiling_cold",
-                                                 "lamp_wall_warm", "lamp_wall_cold"};
+  constexpr std::array<const char*, 10> kNames = {
+      "lamp_ceiling_warm",  "lamp_ceiling_cold",     "lamp_wall_warm",        "lamp_wall_cold",
+      "torch_wall",         "lamp_ceiling_warm_far", "lamp_ceiling_cold_far", "lamp_wall_warm_far",
+      "lamp_wall_cold_far", "torch_wall_far"};
   for (const char* name : kNames)
     if (set.find(name) == nullptr) return ModelKind::kNone;
   const auto first = uint32_t(kinds.size());

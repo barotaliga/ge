@@ -19,12 +19,19 @@
 // stands within its outline; the spots round the first are tried in rings. A light with no fit
 // place stays as it was.
 //
+// FIRE (`Fitting::torch`): a castle's light is a torch on a wall, never on a ceiling, looked for
+// farther (kTorchAsideM) and with room over it for its flame. Torches stand well apart: one serves
+// every light within kTorchJoinM that sees it, and a light that already sees one of the map's own
+// fires so near stays as it was, as does one
+// whose place is within kTorchApartM of one.
+//
 // WHAT CHANGES IN THE MAP (the renderer's copy): the moved light's `origin`, and a key kFittedKey
-// of "1", which light_entities reads as LightEntity::fitted (a light at a source the game draws).
+// of "1", which light_entities reads as LightEntity::fitted (a light at a source the game draws);
+// of kFittedTorch for a torch, read as a wall torch too: the flame's colour, flicker and gas.
 //
 // ge:summary Places for lamps where a map's lights hang in the air, the lights moved into them
 // ge:keywords lamp fitting fit_lamps fill-light invisible-light ceiling-lamp wall-lamp r_lamps
-// ge:keywords hung-lamp light-without-source lamp-fitting fitted-key
+// ge:keywords hung-lamp light-without-source lamp-fitting fitted-key wall-torch hung-torch
 // ge:skill brush
 // ge:test tests/brush_fittings_test.cpp
 #pragma once
@@ -46,7 +53,15 @@ inline constexpr double kFitHeadM = 2.1;   // a wall lamp's middle over the floo
 inline constexpr double kFitLeast = 60;    // a light's value, at least
 inline constexpr double kFitOutM = 0.28;   // the light in front of the lamp's back: past its glass
 
+inline constexpr double kTorchJoinM = 5.0;   // lights this near a torch are its own
+inline constexpr double kTorchApartM = 3.0;  // none is hung nearer one of the map's own fires
+inline constexpr double kTorchAsideM = 4.5;  // the farthest wall for one
+
 inline constexpr const char* kFittedKey = "_fitted";
+inline constexpr const char* kFittedTorch = "torch";  // the key's value for one hung in a torch
+
+// What is hung: a lamp on the ceiling or a wall, or a torch on a wall.
+enum class Fitting : uint8_t { lamp, torch };
 
 struct LampFitting {
   double pos[3] = {0, 0, 0};      // engine m: the middle of its back, on the face
@@ -54,12 +69,14 @@ struct LampFitting {
   double colour[3] = {1, 1, 1};   // its strongest light's, luminance 1
   bool ceiling = true;            // else a wall
   bool cold = false;              // more blue than red: a tube, not a bulb
+  bool torch = false;             // a wall torch, its fire drawn by the light it holds
   int style = 0;                  // its strongest light's style number
   uint32_t lights = 0;            // how many lights hang in it
 };
 
 // Finds the places in `map` (29 and BSP2; none in another family) and moves the lights there;
 // `glows` one a Map::textures entry, as sort_lights'.
-std::vector<LampFitting> fit_lamps(Map* map, std::span<const TextureGlow> glows);
+std::vector<LampFitting> fit_lamps(Map* map, std::span<const TextureGlow> glows,
+                                   Fitting what = Fitting::lamp);
 
 }  // namespace ge::brush

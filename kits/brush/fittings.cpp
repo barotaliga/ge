@@ -32,7 +32,8 @@ constexpr double kRoomM = 9.0;      // a passage or a small room: its lamp hangs
 constexpr double kShiftM = 1.6;     // the farthest a ceiling lamp is drawn to the middle
 constexpr double kRingM = 0.25;     // the rings of spots tried round the first
 constexpr int kRings = 4;
-constexpr double kUnderCeilingM = 0.5;  // a wall lamp's middle under the ceiling, at least
+constexpr double kUnderCeilingM = 0.5;      // a wall lamp's middle under the ceiling, at least
+constexpr double kUnderCeilingFireM = 1.0;  // and a torch's: its flame stands 0.65 m
 constexpr double kWallCost = 0.6;  // m a wall is farther than it is: a ceiling is a lamp's place
 
 V3 at(const V3& p, const V3& d, double k) {
@@ -191,7 +192,9 @@ bool ceiling_place(const Faces& f, const V3& light, Place* out, double* cost) {
   return false;
 }
 
-bool wall_place(const Faces& f, const V3& light, Place* out, double* cost) {
+bool wall_place(const Faces& f, const V3& light, bool torch, Place* out, double* cost) {
+  const double aside = torch ? kTorchAsideM : kFitAsideM;
+  const double lid = torch ? kUnderCeilingFireM : kUnderCeilingM;
   constexpr double kDiagonal = 0.70710678118654752;
   *cost = kFarM;
   for (int k = 0; k < 8; ++k) {
@@ -204,7 +207,7 @@ bool wall_place(const Faces& f, const V3& light, Place* out, double* cost) {
                                    {-kDiagonal, -kDiagonal},
                                    {kDiagonal, -kDiagonal}};
     const V3 way = {kWay[k][0], 0, kWay[k][1]};
-    const bake::Hit h = f.along(light, way, kFitAsideM);
+    const bake::Hit h = f.along(light, way, aside);
     if (!h.hit() || double(h.t) + kWallCost >= *cost) continue;
     const V3& n = f.normal[h.tri];
     if (std::fabs(n[1]) > 0.001 || dot(n, way) > -0.9) continue;
@@ -216,8 +219,8 @@ bool wall_place(const Faces& f, const V3& light, Place* out, double* cost) {
     const double over = f.way_clear(front, {0, -1, 0}, kFarM);
     const double under = f.way_clear(front, {0, 1, 0}, kFarM);
     double rise = std::max(kFitHeadM - over, 0.0);
-    if (over + under < kFitHeadM + kUnderCeilingM) continue;
-    if (under - rise < kUnderCeilingM) rise = under - kUnderCeilingM;
+    if (over + under < kFitHeadM + lid) continue;
+    if (under - rise < lid) rise = under - lid;
     p.pos[1] += rise;
     if (!settle(f, light, &p)) continue;
     *out = p;
@@ -228,11 +231,13 @@ bool wall_place(const Faces& f, const V3& light, Place* out, double* cost) {
 
 }  // namespace
 
-std::vector<LampFitting> fit_lamps(Map* map, std::span<const TextureGlow> glows) {
+std::vector<LampFitting> fit_lamps(Map* map, std::span<const TextureGlow> glows, Fitting what) {
   std::vector<LampFitting> out;
   if (map->family != Family::v29 && map->family != Family::bsp2) return out;
   const std::vector<LightEntity> lights = light_entities(*map);
   const std::vector<SourcedLight> sorted = sort_lights(*map, lights_at(lights), glows);
+  const bool torch = what == Fitting::torch;
+  const double join = torch ? kTorchJoinM : kFitJoinM;
   std::vector<size_t> bare;  // the lights nothing near gives
   for (size_t i = 0; i < lights.size(); ++i) {
     const LightEntity& l = lights[i];
@@ -246,25 +251,35 @@ std::vector<LampFitting> fit_lamps(Map* map, std::span<const TextureGlow> glows)
   std::stable_sort(bare.begin(), bare.end(),
                    [&](size_t a, size_t b) { return lights[a].value > lights[b].value; });
   const Faces faces(*map, glows);
+  const auto by_a_fire = [&](const V3& from) {
+    return std::any_of(lights.begin(), lights.end(), [&](const LightEntity& o) {
+      return o.flame && apart(from, v3(o.pos)) < join && faces.sees(from, v3(o.pos));
+    });
+  };
   for (const size_t i : bare) {
     const LightEntity& l = lights[i];
     const V3 from = v3(l.pos);
+    if (torch && by_a_fire(from)) continue;
     LampFitting* in = nullptr;
-    double near = kFitJoinM;
+    double near = join;
     for (LampFitting& f : out) {
       const V3 lamp = at(v3(f.pos), v3(f.normal), kFitOutM);
       const double d = apart(from, lamp);
-      if (d >= near || f.style != l.style || !faces.sees(from, lamp)) continue;
+      if (d >= near || (!torch && f.style != l.style) || !faces.sees(from, lamp)) continue;
       near = d;
       in = &f;
     }
     if (in == nullptr) {
       Place up, side;
       double up_cost = 0, side_cost = 0;
-      const bool has_up = ceiling_place(faces, from, &up, &up_cost);
-      const bool has_side = wall_place(faces, from, &side, &side_cost);
+      const bool has_up = !torch && ceiling_place(faces, from, &up, &up_cost);
+      const bool has_side = wall_place(faces, from, torch, &side, &side_cost);
       if (!has_up && !has_side) continue;
       const Place& p = !has_side || (has_up && up_cost <= side_cost) ? up : side;
+      const auto beside = [&](const LightEntity& o) {
+        return o.flame && apart(p.pos, v3(o.pos)) < kTorchApartM;
+      };
+      if (torch && std::any_of(lights.begin(), lights.end(), beside)) continue;
       LampFitting f;
       std::copy_n(p.pos.data(), 3, f.pos);
       std::copy_n(p.normal.data(), 3, f.normal);
@@ -272,6 +287,7 @@ std::vector<LampFitting> fit_lamps(Map* map, std::span<const TextureGlow> glows)
       f.ceiling = p.ceiling;
       f.cold = l.colour[2] > l.colour[0];
       f.style = l.style;
+      f.torch = torch;
       out.push_back(f);
       in = &out.back();
     }
@@ -284,7 +300,7 @@ std::vector<LampFitting> fit_lamps(Map* map, std::span<const TextureGlow> glows)
     auto& pairs = map->entities[l.entity].pairs;
     for (auto& [key, value] : pairs)
       if (key == "origin") value = origin;
-    pairs.emplace_back(kFittedKey, "1");
+    pairs.emplace_back(kFittedKey, torch ? kFittedTorch : "1");
   }
   return out;
 }

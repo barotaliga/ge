@@ -9,6 +9,8 @@ sizes. The look is `../STYLE.md`'s iron, brass and glass; nothing of any game's 
 | --- | --- | --- |
 | `lamp_ceiling_warm`, `lamp_ceiling_cold` | flat on a ceiling | a bulb's, a tube's |
 | `lamp_wall_warm`, `lamp_wall_cold` | flat on a wall, above a head | a bulb's, a tube's |
+| `torch_wall` | on a wall, above a head, in castles and temples | the renderer's fire on its head |
+| each with `_far` | from 9 m on | the same |
 
 - **Told as a lamp at once**, lit or in grey, from across a hall and from straight below.
 - **Flat.** It is only drawn: a player, a shot and a grenade pass through it, so it stands out 8 units
@@ -22,7 +24,7 @@ side at the most, a unit 0.025 m.
 
 ## Size
 
-1600 triangles for one at the most. 4 MiB for the file.
+Many are in sight at once: 1400 triangles for one at the most, 320 for its `_far`. 4 MiB for the file.
 
 ## Checks
 

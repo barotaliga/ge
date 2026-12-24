@@ -136,6 +136,33 @@ TEST(lights_side_by_side_share_a_lamp) {
   CHECK(lamps.size() == 1 && lamps[0].lights == 2);
 }
 
+TEST(a_castles_light_moves_into_a_torch_on_a_wall) {
+  Map m = room(200);
+  light(m, "200 0 120", "200");
+  light(m, "200 90 120", "150");  // beside it: the same torch's
+  const auto torches = fit_lamps(&m, glows(), Fitting::torch);
+  CHECK(torches.size() == 1);
+  if (torches.size() != 1) return;
+  CHECK(torches[0].torch && !torches[0].ceiling && torches[0].lights == 2);
+  CHECK(std::fabs(torches[0].pos[0] - 320 * kUnitM) < 1e-3);
+  for (const LightEntity& l : light_entities(m)) {
+    CHECK(l.fitted && l.torch && l.flame);
+    CHECK(l.colour[0] > 2 * l.colour[2]);  // a flame's
+  }
+}
+
+TEST(no_torch_is_hung_by_one_of_the_maps_own) {
+  Map m = room(200);
+  light(m, "200 0 120", "200");
+  Entity own;
+  own.pairs = {{"classname", "light_torch_small_walltorch"}, {"origin", "300 60 120"}};
+  m.entities.push_back(own);
+  CHECK(fit_lamps(&m, glows(), Fitting::torch).empty());
+  Map far = room(200);
+  light(far, "0 0 120", "200");  // out of reach of every wall
+  CHECK(fit_lamps(&far, glows(), Fitting::torch).empty());
+}
+
 TEST(another_family_is_left_alone) {
   Map m = room(200);
   m.family = Family::v38;
