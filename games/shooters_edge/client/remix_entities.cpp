@@ -672,7 +672,8 @@ std::string_view game_of_map(const ge::brush::Map& map) {
     case ge::brush::Family::v38:
       return "q2";
     case ge::brush::Family::v46:
-      return map.version == ge::classic::kRtcwMapVersion ? "rtcw" : "q3";
+      if (map.version == ge::classic::kRtcwMapVersion) return "rtcw";
+      return "q3";
   }
   return "";
 }

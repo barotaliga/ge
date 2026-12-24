@@ -9,7 +9,7 @@
 // neither, a room compiled here.
 //
 // ge:summary Lab: a set of items laid on a match map that has none, printed as the table's rows
-// ge:keywords lab se-lay-items lay_items laid-items kRtcwLaidItems rtcw match-map rows
+// ge:keywords lab se-lay-items lay_items laid-items laid-items rtcw match-map rows
 // ge:skill classic shooterbots labs
 // ge:test tests/classic_lay_items_test.cpp
 #include <cstdio>
