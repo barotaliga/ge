@@ -19,7 +19,7 @@ constexpr double kDeg = 3.14159265358979 / 180.0;
 
 // How high the sheets hang, m: the one close overhead and the one behind it, and the same under a
 // sky with land at its horizon, whose cloud is a landscape's.
-constexpr double kNear = 100, kFar = 200, kNearOverLand = 300, kFarOverLand = 500;
+constexpr double kNear = 100, kFar = 200, kNearOverLand = 150, kFarOverLand = 250;
 
 // A sponge of cloud close overhead, torn through with pits, sliding over a darker streaked sheet
 // that moves half as fast: no light, no horizon, no land.

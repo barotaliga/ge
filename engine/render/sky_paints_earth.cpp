@@ -11,7 +11,7 @@ namespace ge::render {
 namespace {
 
 constexpr double kDeg = 3.14159265358979 / 180.0;
-constexpr double kNear = 300, kFar = 500;  // how high the cloud hangs, m
+constexpr double kNear = 150, kFar = 250;  // how high the cloud hangs, m
 
 // A small full moon at `heading`, `elevation` (degrees), `radius` rad across its half, in its glow:
 // a bright ring close round it (lobe 0) and a wide faint one (lobe 1), which the sheets that take
