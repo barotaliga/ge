@@ -42,6 +42,21 @@ namespace ge::brush::app {
 // Where a brush model stands, against where its glass was planned.
 enum class PaneState : uint8_t { home, away, gone };
 
+// THE MAP'S BARE TRIANGLES, by which a pane's mirror takes its edges (render::set_glass_level): the
+// corners (x y z, world m) of every face of `kinds` (a bit a Kind) a room's picture shows, the
+// world's own first (`still` corners), then each brush model's in one run (`models`: the first
+// corner and how many, a model of the map) at its own place. `holes` (BspDraw::face_holes): the
+// faces left out, for what shows through a grate stands behind it. `sky`: the faces the map shows
+// its sky on, apart, for rooms lie behind them that no mirror may show.
+struct RoomShape {
+  std::vector<float> corners, sky;
+  uint32_t still = 0;
+  std::vector<std::array<uint32_t, 2>> models;
+};
+RoomShape room_shape(const Scene& scene, uint32_t kinds, std::span<const uint8_t> holes);
+// The models of `shape` that stand somewhere now, each where `rows` (BspDraw::mover_rows) has it.
+std::vector<render::GlassMover> room_movers(const RoomShape& shape, std::span<const GpuMover> rows);
+
 struct BspGlass {
   WindowPlan windows;
   render::Glass glass;
@@ -56,6 +71,8 @@ struct BspGlass {
   std::vector<uint8_t> hidden;    // a sheet
   std::vector<uint8_t> in_sight;  // a sheet: by the map's visibility, from `sight_leaf`
   uint32_t sight_leaf = ~0u;
+  RoomShape shape;                       // its corners let go once the glass has them
+  uint32_t shape_kinds = 0;              // what it was made of; 0: not made
   std::vector<render::GlassLamp> lamps;  // the frame's that shine on a pane in sight
 };
 
@@ -82,9 +99,10 @@ void prepare_bsp_glass(gpu::Device& device, const BspDraw& draw, BspGlass& g,
                        std::span<const render::GlassLamp> lamps,
                        std::span<const std::array<double, 3>> bodies, bool own_body);
 // "glass.face", "glass.keep": the room's faces drawn and kept, `sky` (the engine's; null: the map
-// plays its own) past their sky faces. Before the world.
-void encode_bsp_glass(const BspDraw& draw, BspGlass& g, const gpu::PipelineSet& pipelines,
-                      render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
-                      const render::Sky* sky);
+// plays its own) past their sky faces; "glass.shape": the map turned over in the panes in view,
+// with its doors and lifts where they stand. Before the world.
+void encode_bsp_glass(gpu::Device& device, const BspDraw& draw, BspGlass& g,
+                      const gpu::PipelineSet& pipelines, render::FrameRecorder& rec,
+                      wgpu::CommandEncoder& encoder, const render::Sky* sky);
 
 }  // namespace ge::brush::app
