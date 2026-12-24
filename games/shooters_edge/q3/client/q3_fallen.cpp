@@ -19,6 +19,7 @@
 #include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/q3/client/q3_corpse_marks.hpp"
+#include "shooters_edge/q3/client/q3_gibs.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_figure.hpp"
 #include "shooters_edge/q3/defs/q3_figure_files.hpp"
@@ -52,6 +53,7 @@ constexpr double kPushMost = 6;     // m/s
 constexpr double kPushLeast = 0.3;  // so the blow counts as one
 constexpr double kBlastLift = 0.3;  // a blast throws up as well as away
 constexpr int32_t kClipSamples = 4;  // the frames of a clip the bones are found from
+constexpr double kDripMs = 1.2;    // a torn piece slower than this drips no blood
 constexpr double kKeepLookS = 0.5;
 
 // Every figure of the game is one kind of body: a corpse left where a player lay is his.
@@ -285,6 +287,7 @@ void Q3Fallen::note_blows(const Q3Scene& scene) {
 
 void Q3Fallen::begin(const ThingsFrame& f, const Q3Scene& scene) {
   torn_.clear();
+  drips_.clear();
   laid_.clear();
   drawn_.clear();
   on_ = f.picture != nullptr && f.map != nullptr && f.picture->ce.ragdolls && !f.classic &&
@@ -296,6 +299,7 @@ void Q3Fallen::begin(const ThingsFrame& f, const Q3Scene& scene) {
     return;
   }
   GE_ZONE("world.fallen");
+  const double was_t = t_;
   t_ = double(scene.time_ms) / 1000;
   const bool wound = t_ < bodies_.t - 1e-3;  // the clock went back: a recording sought
   if (map_ != f.map || tracer_ == nullptr) {
@@ -318,6 +322,23 @@ void Q3Fallen::begin(const ThingsFrame& f, const Q3Scene& scene) {
   for (const Q3SceneEffect& e : scene.effects)
     if (e.kind == Q3EffectKind::gibs && e.fresh) burst(e.at);
   step_fallen(bodies_, world_, eye_, t_);
+  bleed(was_t);
+}
+
+void Q3Fallen::bleed(double from_t) {
+  const Q3GibDrips due = q3_gib_drips(int32_t(std::lround(from_t * 1000)),
+                                      int32_t(std::lround(t_ * 1000)));
+  if (due.first > due.to_ms) return;
+  for (const Fallen& b : bodies_.bodies) {
+    if (!b.used || !b.burst) continue;
+    for (int32_t i = 0; i < b.corpse.parts; ++i) {
+      const size_t at = size_t(i);
+      if (b.corpse.island[at] != i || b.corpse.asleep[at]) continue;
+      if (b.corpse.body->part[at].tissue != ge::ragdoll::Tissue::flesh) continue;
+      const ge::ragdoll::FleshPart& p = b.corpse.part[at];
+      if (length(p.v) > kDripMs) drips_.push_back(q3_to_map(out_of_body(b, p.at.p)));
+    }
+  }
 }
 
 // The body the game bursts at `at`: one lying there, else the figure it killed so.

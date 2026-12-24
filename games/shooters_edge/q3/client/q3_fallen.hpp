@@ -69,6 +69,9 @@ class Q3Fallen {
   bool on() const { return on_; }
   // A burst of this frame whose body is torn from the player's own figure.
   std::span<const ge::shooter::Vec3f> torn() const { return torn_; }
+  // Where the torn pieces in flight let a drip of blood fall this frame, map units: the game's own
+  // pieces' moments (q3_gib_drips).
+  std::span<const ge::shooter::Vec3f> drips() const { return drips_; }
 
   struct Figure {
     int32_t entity = 0;  // the game's number
@@ -147,6 +150,7 @@ class Q3Fallen {
 
   void note_blows(const Q3Scene& scene);
   void burst(const ge::shooter::Vec3f& at);
+  void bleed(double from_t);
   int32_t lay(int32_t entity, const Stand& now, const Stand* before, bool blows);
   bool points(const Stand& s, std::vector<ge::core::Vec3>& out);
   void build(const Fallen& b, const Look& look, Kept& k) const;
@@ -164,7 +168,7 @@ class Q3Fallen {
   std::vector<BodyBlow> blows_;
   std::unordered_map<int32_t, Living> living_;  // by entity
   std::vector<Kept> kept_;                      // by place
-  std::vector<ge::shooter::Vec3f> torn_;
+  std::vector<ge::shooter::Vec3f> torn_, drips_;
   std::vector<Drawn> drawn_;
   std::vector<Laid> laid_;
   // Scratch.

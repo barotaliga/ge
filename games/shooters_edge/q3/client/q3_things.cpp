@@ -109,6 +109,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   effects_.begin(*scene);
   fallen_.begin(f, *scene);
   for (const Vec3f& at : fallen_.torn()) effects_.torn(at);
+  for (const Vec3f& at : fallen_.drips()) effects_.bleeds(at);
   for (const size_t at : order_) {
     if (at < figures) {
       add_figure(f, *scene, scene->figures[at]);

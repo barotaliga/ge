@@ -80,9 +80,9 @@ void middle_and_way(const Fallen& b, double mid[3], double way[3]) {
   way[0] = out.x, way[1] = out.y, way[2] = out.z;
 }
 
-// What the event `e` of the body `b` leaves in blood.
+// What the event `e` of the body `b` leaves in blood. `own`: the game throws the burst's itself.
 void event_blood(FxState& s, const Fallen& b, FxState::BodyBlood& blood, const FallenEvent& e,
-                 double t, FxFrame& out) {
+                 bool own, double t, FxFrame& out) {
   if (!e.flesh) return;
   if (e.kind == rg::Event::landed) {
     if (e.speed < kStruckMs || blood.strikes >= kMostStrikes) return;
@@ -95,6 +95,7 @@ void event_blood(FxState& s, const Fallen& b, FxState::BodyBlood& blood, const F
   if (e.kind == rg::Event::tore && !blood.burst) {
     blood.burst = true;
     blood.burst_t = t;
+    if (own) return;
     double mid[3], way[3];
     middle_and_way(b, mid, way);
     body_burst_blood(s, mid, way, t, out);
@@ -225,6 +226,9 @@ void step_corpses(const FxScene& l, FxState& s, double t, FxFrame& out) {
   const FallenBodies& f =
       s.models->things_fallen != nullptr ? *s.models->things_fallen : s.models->fallen.bodies;
   if (f.event_serial < s.fallen_seen) s.fallen_seen = 0;  // a new map's bodies
+  // A game that drops its own bodies among its things bleeds them in its own pictures (its burst's
+  // blood and its pieces' trails: q3_effect_meshes); the sprays, stains and sounds are everyone's.
+  const bool own = s.models->things_fallen != nullptr;
   const bool bleeds = s.on.blood && !s.on.gibs_hidden && s.on.blood_amount > 0;
   for (const FallenEvent& e : f.events) {
     if (e.serial <= s.fallen_seen) continue;
@@ -234,7 +238,7 @@ void step_corpses(const FxScene& l, FxState& s, double t, FxFrame& out) {
     if (e.kind == rg::Event::landed && l.game_fx != nullptr)
       strike_sound(s, b, l.game_fx->body_sounds, e, out);
     if (!bleeds) continue;
-    event_blood(s, b, s.body_blood[e.body], e, t, out);
+    event_blood(s, b, s.body_blood[e.body], e, own, t, out);
   }
   if (s.body_blood.empty()) return;
   std::erase_if(s.body_blood, [&](const auto& kv) {
@@ -242,7 +246,7 @@ void step_corpses(const FxScene& l, FxState& s, double t, FxFrame& out) {
                                 [&](const Fallen& b) { return b.used && b.serial == kv.first; });
   });
   for (const Fallen& b : f.bodies) {
-    if (!b.used || !b.burst || !bleeds) continue;
+    if (own || !b.used || !b.burst || !bleeds) continue;
     const auto it = s.body_blood.find(b.serial);
     if (it != s.body_blood.end()) trail_blood(s, b, it->second, t, out);
   }

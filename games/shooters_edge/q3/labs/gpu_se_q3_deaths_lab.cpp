@@ -297,7 +297,7 @@ void turn_after(const cl::FallenBodies* bodies, ge::core::Vec3& look, ge::render
   const ge::core::Vec3 way =
       ge::detail::sub(look, ge::core::Vec3{view.eye[0], view.eye[1], view.eye[2]});
   view.heading = ge::core::libm::atan2(way.x, way.z);
-  view.pitch = ge::core::libm::atan2(way.y, std::hypot(way.x, way.z));
+  view.pitch = ge::core::libm::atan2(way.y, ge::core::hypot(way.x, way.z));
 }
 
 void run(gl::Lab& lab) {
@@ -376,11 +376,10 @@ void run(gl::Lab& lab) {
   std::vector<gl::Picture> gif;
   std::vector<std::vector<gl::Picture>> moments;
   const auto end_ms = int32_t(seconds * 1000);
-  // The fallen body's blood is every game's own (client/world_fx_corpses.cpp), stepped beside the
-  // scene as the window's effects step does.
+  // The fallen body's sprays of blood are every game's (client/world_fx_corpses.cpp), stepped beside
+  // the scene as the window's effects step does.
   cl::FxState blood;
   blood.on = cl::fx_switches(pictures[1]);
-  cl::read_fx_palette(files, blood.palette);
   blood.models = &cl::world_models(*drawn[1]);
   const bool follow = lab.arg_num("follow") > 0;
   ge::core::Vec3 look = cl::q3_to_world(staged(v, 0, 0, ahead, 0).figures.front().origin);

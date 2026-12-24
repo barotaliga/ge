@@ -178,6 +178,8 @@ class Q3EffectMeshes {
   // A body the game burst at `at` this frame came apart as the figure it was, drawn by the
   // things' drawer (q3_fallen.hpp): its burst throws its blood and none of the game's pieces.
   void torn(const ge::shooter::Vec3f& at) { torn_.push_back(at); }
+  // A piece of such a body flying through `at` as a drip is due (Q3Fallen::drips).
+  void bleeds(const ge::shooter::Vec3f& at) { bled_.push_back(at); }
   // A figure (by its entity) running or running backwards under haste, standing at `origin`: a
   // puff at its feet every tenth of a second, widening and thinning over half a second.
   void hurries(int32_t entity, const ge::shooter::Vec3f& origin);
@@ -270,6 +272,7 @@ class Q3EffectMeshes {
   std::vector<Q3Gib> gibs_;
   int32_t gib_serial_ = 0;                // the last thrown's
   std::vector<ge::shooter::Vec3f> torn_;  // this frame's bursts torn from their figures (`torn`)
+  std::vector<ge::shooter::Vec3f> bled_;  // this frame's drips off torn pieces (`bleeds`)
   double gib_blood_ = 0;  // r_blood_gibs as the frame has it (0: the classic picture, r_blood off)
   struct GibFlight {
     effects::GibDrop drop;
