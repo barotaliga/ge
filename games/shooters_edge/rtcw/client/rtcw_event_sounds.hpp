@@ -41,6 +41,7 @@
 #include <vector>
 
 #include "shooters_edge/rtcw/client/rtcw_sound_scripts.hpp"
+#include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_anim_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 
@@ -95,8 +96,11 @@ struct RtcwSoundAsk {
   bool scripted_gun = false;    // the player's mounted gun makes its own sounds (`gun_fx`)
   bool already_firing = false;  // a flamethrower that burned a frame ago
   bool low_throw = false;       // a grenade rolled, not thrown
-  bool match = false;           // multiplayer: its items and its own sounds
-  float distance = 0;           // from the eye
+  bool hisses = false;          // a worn beam that is due to be heard again
+  // Another game's weapon worn over `weapon` (rtcw_worn_looks.hpp); null: none.
+  const RtcwWornLook* worn = nullptr;
+  bool match = false;  // multiplayer: its items and its own sounds
+  float distance = 0;  // from the eye
   uint32_t roll = 0;
 };
 

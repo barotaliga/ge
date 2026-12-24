@@ -217,3 +217,25 @@ TEST(a_match_tells_what_the_campaign_has_not) {
       CHECK(only(heard({.event = 30, .parm = int32_t(n), .match = true})) ==
             "sound/misc/w_pkup.wav");
 }
+
+TEST(a_worn_weapon_is_heard_as_its_own_game_has_it) {
+  se::RtcwWornLook look;
+  look.fire = "sound/f.wav", look.bounce = "sound/b.wav", look.blast = "sound/x.wav";
+  look.again = "sound/a.wav";
+  se::RtcwSoundAsk ask;
+  ask.event = gc::kRtcwSpEventFire, ask.weapon = gc::kRtcwWeaponMauser, ask.worn = &look;
+  ask.distance = 900;  // no echo from afar
+  CHECK(only(heard(ask)) == look.fire);
+  ask.quad = true;
+  CHECK(heard(ask).cues.size() == 2);
+  ask.quad = false;
+  look.line = se::RtcwWornLine::kBeam;
+  ask.hisses = true;
+  CHECK(heard(ask).cues.size() == 2);
+  ask.already_firing = true;
+  CHECK(only(heard(ask)) == look.again);
+  ask.hisses = false;
+  CHECK(heard(ask).cues.empty());
+  ask.event = gc::kRtcwSpEventFillClip;  // nothing of it is loaded
+  CHECK(heard(ask).cues.empty());
+}

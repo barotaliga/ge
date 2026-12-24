@@ -61,6 +61,18 @@ TEST(the_last_classic_enhance_switches_reach_the_modern_looks_options) {
   CHECK(lk::world_options(lk::Look::classic, {}, p).ao == 0);
 }
 
+// A level's program changes the fog as the player walks: the `fog` line it stuffs him is run, one
+// that reads as no fog changes nothing.
+TEST(a_server_may_change_the_fog) {
+  con::Console c;
+  lk::Picture p;
+  add_both(c, p);
+  c.execute("\nfog 0.03 0.8 0.5 0.25\n", con::Source::server);
+  CHECK(p.fog_serial == 1 && p.fog == "0.03 0.8 0.5 0.25 1 0");
+  c.execute("fog thick", con::Source::server);
+  CHECK(p.fog_serial == 1);
+}
+
 // The modern look keeps the classic's light at every quality level: the map's lightmaps,
 // multiplied with the painted colours as the classic games multiplied them, a fully lit face
 // showing its painted colour. r_shadows_live only adds the figures' shadows to it, so a level

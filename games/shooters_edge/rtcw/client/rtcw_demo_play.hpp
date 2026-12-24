@@ -110,6 +110,8 @@ struct RtcwDemoView final : DemoModuleView {
   ge::classic::RtcwPlayerState player;
   // The snapshot's, the watched player's own among them (never the one of an event at a place).
   std::vector<ge::classic::RtcwEntityState> entities;
+  // The other game whose weapons the players hold (the server's `sv_wear`); null: none.
+  const ge::classic::RtcwWorn* worn = nullptr;
   RtcwScene scene;
   RtcwHeldSway sway;
   hud::RtcwHudMemory hud;

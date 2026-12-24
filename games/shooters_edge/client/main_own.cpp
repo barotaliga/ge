@@ -297,9 +297,6 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   const double drawn_dt = frozen ? 0 : wall, drawn_t = t - (game_paused += wall - drawn_dt);
   cl::record_tick(recorder, listen, frames, console);
   hear_here(wall);
-  // What the program stuffed into the player's console runs there, as the original's does.
-  for (const std::string& line : std::exchange(listen.stuffed, {}))
-    console.execute(line, ge::console::Source::server);
   cl::direct_music(r.directed, music, game_cvars.screens, {.rules = listen.rules, .t = t}, files);
   // A track the program asked for (the intermission's, an episode's end) plays, looping.
   if (const int track = std::exchange(listen.campaign.cdtrack, -1); track >= 0)
@@ -317,6 +314,10 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
     return kNextFrame;
   }
   if (std::exchange(listen.restarted, false)) forget_seen();  // the lobby's match restarted
+  // What the program stuffed into the player's console runs there, as the original's does; a new
+  // map's once its world is made (above), or a fog it sets would be the last map's.
+  if (const std::string stuffed = cl::listen_stuffed(listen); !stuffed.empty())
+    console.execute(stuffed, ge::console::Source::server);
   const bool sky_typed = std::exchange(render_words.sky_asked, false);  // `sky`'s box
   if (std::exchange(render_words.reload_asked, false) || sky_typed) load_listen_world(t);
   if (listen.campaign.sellscreen) {  // the shareware episode's end: the help pages
