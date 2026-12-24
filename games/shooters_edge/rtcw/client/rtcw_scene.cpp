@@ -359,6 +359,7 @@ void add_item(Told& t) {
     angles[0] = angles[2] = 0;
     angles[1] = static_cast<float>(t.in.time_ms & 2047) * 360.0f / 2048.0f;
   }
+  const g3::FigureAxes upright = g3::figure_axes(angles);
   float on_side[3] = {angles[0], angles[1], angles[2]};
   int32_t model = models[0];
   float size = 1;
@@ -387,6 +388,7 @@ void add_item(Told& t) {
   add_model(t, model, axes, false, true);
   if (t.out.models.size() == before) return;
   t.out.models.back().item = t.out.models.back().casts = true;
+  t.out.models.back().upright = upright;
   t.out.models.back().lies = worn_lying(t);
   t.out.models.back().treasure = item.kind == gc::kRtcwItemTreasure;
   t.out.models.back().stand = stand;
@@ -559,7 +561,12 @@ void add_missile(Told& t) {
   const float roll = static_cast<float>((still ? t.s.time : t.in.time_ms / 4) % 360);
   const size_t before = t.out.models.size();
   add_model(t, model, flying(t.s.pos.delta, roll), false, false);
-  if (worn != nullptr && t.out.models.size() > before) t.out.models.back().worn = t.s.weapon;
+  if (t.out.models.size() == before) return;
+  if (worn != nullptr) t.out.models.back().worn = t.s.weapon;
+  const int32_t smoke = t.book.release == RtcwRelease::kSingle
+                            ? int32_t{gc::kRtcwWeaponGrenadeSmoke}
+                            : gc::kRtcwMpWeaponSmokeGrenade;
+  t.out.models.back().flies = t.type == Type::kMissile && t.s.weapon != smoke;
 }
 
 void add_mover(Told& t) {

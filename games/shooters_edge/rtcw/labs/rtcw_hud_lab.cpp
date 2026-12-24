@@ -29,6 +29,7 @@
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hud_draw.hpp"
+#include "shooters_edge/rtcw/client/rtcw_own_pictures.hpp"
 #include "shooters_edge/rtcw/client/rtcw_select.hpp"
 #include "shooters_edge/rtcw/client/rtcw_worn_pictures.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
@@ -181,6 +182,7 @@ void run(lab::Lab& l) {
            "next: pass --content=<the game's folder of .pk3 files>");
     return;
   }
+  if (l.arg("items") == "se") art.open = cl::rtcw_own_pictures(std::move(art.open));
   cl::RemixFiles remix;
   const std::string wear = l.arg("wear");
   if (!wear.empty()) {
@@ -257,6 +259,7 @@ const lab::LabSpec kSpec{
     {
         {"content", "", "the game's base folder of .pk3 files"},
         {"original", "", "a folder of the game's own pictures, <scene>.png and <scene>-plain.png"},
+        {"items", "", "se: the bar shows Shooter's Edge's own things (`cr_items se`)"},
         {"wear", "", "whose weapon is in the hand: q1, q2 or q3; empty: the game's own"},
         {"remix", "", "the install of --wear's game"},
     },

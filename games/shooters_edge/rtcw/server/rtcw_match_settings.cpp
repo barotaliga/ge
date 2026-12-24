@@ -368,6 +368,13 @@ void add_bodies(con::Cvars& v, RtcwRulesSettings& set) {
           .kind = con::CvarKind::text,
           .values = kRtcwWearValues},
          &set.wear);
+  v.bind({.name = "cr_items_look",
+          .fallback = "",
+          .flags = con::kServer,
+          .help = kRtcwLookHelp,
+          .kind = con::CvarKind::text,
+          .values = kRtcwLookValues},
+         &set.items_look);
   v.bind({.name = "sv_physics",
           .fallback = "",
           .flags = con::kServer,

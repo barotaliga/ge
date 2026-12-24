@@ -24,6 +24,7 @@
 #include "shooters_edge/rtcw/client/rtcw_demo_play_internal.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
 #include "shooters_edge/rtcw/client/rtcw_night.hpp"
+#include "shooters_edge/rtcw/client/rtcw_own_gun.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_fire.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_hints.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
@@ -420,6 +421,7 @@ RtcwHeldTold hand_of(const Play& p, const RtcwDemoView& v, HandsPlayed& played) 
   told.owns_scope = (uint32_t(ps.weapons[scope / 32]) >> (scope % 32) & 1) != 0;
   told.second_pistol = p.second_pistol;
   std::copy_n(ps.origin, 3, told.lit_at);
+  rtcw_reload_told(p.release, ps, told);
   told.sway = v.sway;
   return told;
 }
@@ -629,6 +631,8 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   view->waits = p.waits;
   view->to_server = std::exchange(p.camera.words, {});
   s.module_view = std::move(view);
+  rtcw_tell_own_hand(s);
+  rtcw_tell_own_shot(s, p.shot_ms);
   ++s.frames;
 }
 
@@ -824,6 +828,8 @@ void rtcw_look_ahead(Demo& d, const gc::RtcwPlayerState& ahead, ge::shooter::Vec
   v.sway.now_ms = v.time_ms;
   v.scene.hand = hand_of(*p, v, run.hands);
   if (p->shot_ms != 0) v.scene.hand.shot_at_ms = p->shot_ms - (now_ms - v.time_ms);
+  v.scene.hand.reloaded_at_ms -= now_ms - v.time_ms;
+  rtcw_tell_own_shot(s, p->shot_ms);
 }
 
 void rtcw_look_told(Demo& d) {

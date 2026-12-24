@@ -25,6 +25,7 @@
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_own_hands.hpp"
+#include "shooters_edge/rtcw/client/rtcw_own_pictures.hpp"
 #include "shooters_edge/rtcw/client/rtcw_worn_pictures.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_hud_connection.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_language.hpp"
@@ -98,6 +99,7 @@ void RtcwGameScreen::set_aside() {
 
 void RtcwGameScreen::pictures(const ClassicPictures& pics) {
   cache_ = pics.enhanced ? pics.cache : std::filesystem::path{};
+  own_things_ = pics.own_things;
   opened_ = false;  // the files are another game's, or their pictures are
   tell_language_files();
 }
@@ -113,6 +115,7 @@ void RtcwGameScreen::open_files() {
   if (opened_ || files_ == nullptr) return;
   opened_ = true;
   open_rtcw_hud_art(art, *files_, cache_);
+  if (own_things_) art.open = rtcw_own_pictures(std::move(art.open));
   if (worn_files_) art.open = rtcw_worn_pictures(worn_files_, std::move(art.open));
   auto files = std::make_shared<RtcwPlayFiles>();
   files->open = [from = *files_](const std::string& name, std::string& out) {

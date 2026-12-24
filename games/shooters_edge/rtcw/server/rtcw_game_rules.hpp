@@ -100,6 +100,12 @@ inline constexpr const char* kRtcwBodyHelp =
     "Whose player's box the players have, and how they crouch in it, from the next map on: another "
     "classic game's or this game's own.";
 
+// The setting `cr_items_look`, in both too: told to who joins, and nothing the rules read.
+inline constexpr const char* kRtcwLookHelp =
+    "What the weapons and items look and sound like to the players, by rules that stay as they are.";
+inline constexpr const char* kRtcwLookValues =
+    "empty: this game's own (the default); se: Shooter's Edge's own";
+
 struct RtcwRulesSettings {
   gc::RtcwRelease release = gc::RtcwRelease::kSingle;
   int32_t game_type = gc::kRtcwGameSingle;
@@ -110,6 +116,7 @@ struct RtcwRulesSettings {
   std::string wear;
   // Whose movement the players have, and whose box (rtcw_worn_move.hpp): named the same way.
   std::string physics, body;
+  std::string items_look;  // "se": the players see Shooter's Edge's own things; empty: the game's
   bool cheats = false;  // the player may type them (rtcw_game_cheats.hpp)
   // Multiplayer: the map is another game's (rtcw_foreign_map.hpp), which the sides fight over for
   // kills alone, and does what no map of this game's does (rtcw_foreign_parts.hpp).
