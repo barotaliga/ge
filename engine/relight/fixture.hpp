@@ -9,9 +9,9 @@
 // AND WHAT COLOUR. Maps set a plain lamp into a torch to make it brighter. Two lamps in one place
 // are one flame, so the plain one takes the hue of the one that has most, as bright as it was.
 //
-// ge:summary Sizes a lamp stated as a point by the face it hangs before; lamps in one place share a hue
-// ge:keywords relight lamp size radius fixture panel spotlight highlight hot-spot soft-shadow torch flame hue
-// ge:keywords warm cold-light
+// ge:summary Sizes a lamp stated as a point by the face it hangs before; one hue a flame
+// ge:keywords relight lamp size radius fixture panel spotlight highlight hot-spot soft-shadow
+// ge:keywords torch flame hue warm cold-light
 // ge:skill render
 // ge:test tests/relight_field_test.cpp
 #pragma once
