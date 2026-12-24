@@ -189,7 +189,7 @@ bool red(const ge::render::Particle& p) {
   return p.tint[0] > 1.5f * p.tint[1] && p.tint[0] > 1.5f * p.tint[2];
 }
 
-enum class Manner { death, rocket, gib };
+enum class Manner : uint8_t { death, rocket, gib };
 constexpr const char* kMannerNames[] = {"death", "rocket", "gib"};
 
 struct Shot {
@@ -218,13 +218,14 @@ sh::Vec3f camera_place(const cl::Listen& l, const sh::Vec3f& cam, const sh::Vec3
   for (const float hand : {1.f, -1.f}) {
     const sh::Vec3f way = side * (cam.x * hand) + sh::Vec3f{0, 0, cam.y} + back * cam.z;
     const float whole = std::max(1e-3f, sh::length(way));
-    float far = 0;
-    for (; far < whole + kOffWall; far += kStep) {
-      const sh::Vec3f p = at + way * (far / whole);
+    const int most = int(std::ceil((whole + kOffWall) / kStep));
+    int clear = 0;
+    for (; clear < most; ++clear) {
+      const sh::Vec3f p = at + way * (float(clear) * kStep / whole);
       const float q[3] = {p.x, p.y, p.z};
       if (br::hull_contents(l.map->bsp.map, q, 0, 0) == -2 || in_mover(l, q)) break;
     }
-    far = std::min(whole, std::max(0.f, far - kOffWall));
+    const float far = std::min(whole, std::max(0.f, float(clear) * kStep - kOffWall));
     if (far > best_far) best_far = far, best = at + way * (far / whole);
   }
   return best;

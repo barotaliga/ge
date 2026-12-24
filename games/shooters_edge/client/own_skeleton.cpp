@@ -35,23 +35,23 @@ constexpr double kFootDropM = 0.05;  // the toes this far under the ankle
 
 struct Row {
   std::string_view name, parent;
-  PartKind kind;
   int32_t side;
+  PartKind kind;
   OwnJoint from, to;
 };
 constexpr Row kRows[] = {
-    {"pelvis", "", PartKind::pelvis, 0, OwnJoint::pelvis, OwnJoint::waist},
-    {"belly", "pelvis", PartKind::belly, 0, OwnJoint::waist, OwnJoint::chest},
-    {"chest", "belly", PartKind::chest, 0, OwnJoint::chest, OwnJoint::neck},
-    {"head", "chest", PartKind::head, 0, OwnJoint::neck, OwnJoint::crown},
-    {"arm.r", "chest", PartKind::upper_arm, -1, OwnJoint::shoulder_r, OwnJoint::elbow_r},
-    {"fore.r", "arm.r", PartKind::forearm, -1, OwnJoint::elbow_r, OwnJoint::fist_r},
-    {"arm.l", "chest", PartKind::upper_arm, 1, OwnJoint::shoulder_l, OwnJoint::elbow_l},
-    {"fore.l", "arm.l", PartKind::forearm, 1, OwnJoint::elbow_l, OwnJoint::fist_l},
-    {"thigh.r", "pelvis", PartKind::thigh, -1, OwnJoint::hip_r, OwnJoint::knee_r},
-    {"shin.r", "thigh.r", PartKind::shin, -1, OwnJoint::knee_r, OwnJoint::foot_r},
-    {"thigh.l", "pelvis", PartKind::thigh, 1, OwnJoint::hip_l, OwnJoint::knee_l},
-    {"shin.l", "thigh.l", PartKind::shin, 1, OwnJoint::knee_l, OwnJoint::foot_l},
+    {"pelvis", "", 0, PartKind::pelvis, OwnJoint::pelvis, OwnJoint::waist},
+    {"belly", "pelvis", 0, PartKind::belly, OwnJoint::waist, OwnJoint::chest},
+    {"chest", "belly", 0, PartKind::chest, OwnJoint::chest, OwnJoint::neck},
+    {"head", "chest", 0, PartKind::head, OwnJoint::neck, OwnJoint::crown},
+    {"arm.r", "chest", -1, PartKind::upper_arm, OwnJoint::shoulder_r, OwnJoint::elbow_r},
+    {"fore.r", "arm.r", -1, PartKind::forearm, OwnJoint::elbow_r, OwnJoint::fist_r},
+    {"arm.l", "chest", 1, PartKind::upper_arm, OwnJoint::shoulder_l, OwnJoint::elbow_l},
+    {"fore.l", "arm.l", 1, PartKind::forearm, OwnJoint::elbow_l, OwnJoint::fist_l},
+    {"thigh.r", "pelvis", -1, PartKind::thigh, OwnJoint::hip_r, OwnJoint::knee_r},
+    {"shin.r", "thigh.r", -1, PartKind::shin, OwnJoint::knee_r, OwnJoint::foot_r},
+    {"thigh.l", "pelvis", 1, PartKind::thigh, OwnJoint::hip_l, OwnJoint::knee_l},
+    {"shin.l", "thigh.l", 1, PartKind::shin, OwnJoint::knee_l, OwnJoint::foot_l},
 };
 
 Vec3 place(const float* p) {
