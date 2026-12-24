@@ -2,7 +2,7 @@
 // the words): the events their scripts wait for, in order, and what a level does not tell one who
 // plays it. What each name stands for is in rtcw_tester_things.hpp.
 //
-// ge:summary The steps by which the shared campaign player plays Return to Castle Wolfenstein's levels
+// ge:summary Steps by which the shared player plays Return to Castle Wolfenstein's levels
 // ge:keywords rtcw tester solo_plan steps levels escape1 crypt1 dam castle action exit
 // ge:skill shooter bots shooterbots
 // ge:test tests/rtcw_tester_test.cpp

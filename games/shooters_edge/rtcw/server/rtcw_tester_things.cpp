@@ -1,7 +1,7 @@
 // The level's triggers, switches, doors, lifts, cast, items and objectives, read for the shared
 // campaign player (rtcw_tester_things.hpp).
 //
-// ge:summary Triggers, switches, doors, lifts, cast and items of a level as the solo player's things
+// ge:summary A level's triggers, switches, doors, lifts, cast and items as solo things
 // ge:keywords rtcw tester solo_thing state ready going done off gone target relay lock charge
 // ge:skill shooter bots shooterbots
 // ge:test tests/rtcw_tester_test.cpp

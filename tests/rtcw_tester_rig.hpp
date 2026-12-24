@@ -2,7 +2,7 @@
 // (rtcw/server/rtcw_tester.hpp) in it, played by the steps a test gives: what the tests of him
 // share.
 //
-// ge:summary Test rig: a level of boxes and entities played by Return to Castle Wolfenstein's tester
+// ge:summary A level of boxes and entities played by Return to Castle Wolfenstein's tester
 // ge:keywords rtcw tester rig level-of-boxes solo_player steps test
 // ge:skill shooter bots testing
 // ge:test tests/rtcw_tester_test.cpp
