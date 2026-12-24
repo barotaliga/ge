@@ -2620,6 +2620,40 @@ window on a solid wall. Both are drawn as glass here, over the finished world.
 Not yet: a pane that moves (a glass door), glass seen through glass in the mirror, light coloured by a
 stained window on the floor before it.
 
+## Portal water
+
+**A teleporter's face as standing water** (M143; `engine/water/standing`, `engine/render/portal_water.hpp`,
+the `gpu-portal-water` lab). The room behind is seen through it, the room before it and the player are
+mirrored on it, and it moves for whoever comes near or goes through. It is not a view of where the
+teleporter leads.
+
+- **Planned with the windows** (`glass::Face::portal`): a portal is a sheet of the glass's plan with its own
+  kind, so the kept rooms, the level's true mirrored edges and the one mirror's figures (§ Glass) serve it
+  as they do a pane, and a level's portals and windows compete for the same few. A slab's two faces are
+  one water (`set_portals`).
+- **The surface** (`water::StandingWater`, `docs/water.md` § Standing water) is stepped on the CPU for the
+  nearest four in view and uploaded as a field of 128 x 128 at most: height, two slopes, and how far the
+  water leans in toward the body it holds. The sheet is a grid of the field's own cells pushed out along
+  its normal, so arms and splashes are shapes with a silhouette, and depth is written for them.
+- **The view through** reads a copy of the picture, made by a compute pass over the portals' rectangle on
+  the screen only (`portal.copy`). The ray is bent in at the surface and lands on what is behind at that
+  thing's own distance; red, green and blue bend a little apart. A look-up that would land on something
+  before the water falls back to the pixel's own.
+- **The mirror** is a teleporter's, not a pond's: it gives back a third of the room straight on
+  (`PortalLook::mirror`) where bare water gives a fiftieth, and two thirds of whoever stands before it
+  (`mirror_who`), who is also looked up by a calmer surface than the walls are. So a player sees himself.
+- **Its depth** is false and deeper than the frame (`PortalLook::deep`): twelve steps through a small
+  repeating volume of threads (`portal_threads`), carried round one slow whirl. The whirl's coordinates are the
+  angle and the logarithm of the distance, so it falls inward for ever and never winds up; whole numbers of
+  repeats round the circle leave no seam. A step reads the volume as softly as the steps lie apart along
+  the sheet, or threads show once a step in an aslant view.
+- **Two nets of light** at two depths slide over each other and brighten what is seen through them.
+- **Water that stands out glows at its rims**, which is what draws an arm or a crown in a dark room.
+- **Drops** are small lenses, one instanced draw, flying the curve `water::drop_at` gives.
+- The water writes picture and depth outright, before the glass and every other see-through draw.
+- The threads' light follows the light of the rooms round the portal, down to two fifths in the dark, so
+  they do not drown the mirror there.
+
 ## Anti-aliasing and resolution
 
 **Temporal anti-aliasing with upscaling (TAA-U)** is the default. Each frame's

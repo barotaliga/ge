@@ -145,3 +145,20 @@ TEST(the_same_again) {
     CHECK_BITS(a.corners[i].place[0], b.corners[i].place[0]);
   }
 }
+
+// A teleporter's faces are portals, a window's beside them in the same plane stay panes.
+TEST(portals_are_apart_from_panes) {
+  std::vector<gl::Face> faces = slab();
+  faces.pop_back();  // no narrow side
+  for (gl::Face& f : faces) f.portal = true;
+  faces.push_back(wall(3, 4, 0, 2, 0, -1));
+  const gl::Plan plan = gl::plan_glass(faces);
+  int portals = 0, panes = 0;
+  for (const gl::Sheet& s : plan.sheets) {
+    portals += s.kind == gl::Kind::portal ? 1 : 0;
+    panes += s.kind == gl::Kind::pane ? 1 : 0;
+    if (s.kind == gl::Kind::portal) CHECK(near(s.half[0], 1.5));
+  }
+  CHECK(portals == 2);
+  CHECK(panes == 1);
+}

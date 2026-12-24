@@ -29,7 +29,7 @@ struct LabBlock {
   float lamp[8][8];
 };
 
-bool is_glass(Stuff s) { return s == Stuff::glass; }
+bool is_glass(Stuff s) { return s == Stuff::glass || s == Stuff::portal; }
 
 wgpu::TextureView upload(gpu::Device& d, const Texture& t) {
   uint32_t w = t.width, h = t.height, mips = 1;
@@ -178,9 +178,11 @@ void upload_walls(gpu::Device& d, Stage& s, const World& w, std::vector<Skin>& o
     if (corners[m].empty()) continue;
     const float stuff[4] = {static_cast<float>(w.textures[m].stuff), 0, 0, 0};
     const wgpu::Buffer kind =
-        gr::make_buffer(d, "glass-lab.stuff", sizeof stuff, wgpu::BufferUsage::Uniform);
+        gr::make_buffer(d, "glass-lab.stuff", sizeof stuff,
+                        wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst);
     d.queue.WriteBuffer(kind, 0, stuff, sizeof stuff);
     Skin skin;
+    skin.stuff = kind;
     skin.group = gr::make_group(d, "glass-lab.skin", s.skin_layout,
                                 {upload(d, w.textures[m]), repeat, kind});
     skin.count = static_cast<uint32_t>(corners[m].size());
@@ -274,7 +276,7 @@ glass::Plan panes_of(const World& w, std::vector<glass::Picture>& pictures) {
   for (uint32_t t = 0; t < w.scene.triangles(); t++) {
     const uint32_t m = w.scene.tri_material[t];
     const Texture& tex = w.textures[m];
-    if (tex.stuff != Stuff::glass && tex.stuff != Stuff::window) continue;
+    if (!is_glass(tex.stuff) && tex.stuff != Stuff::window) continue;
     const bool painted = tex.stuff == Stuff::window;
     if (number[m] < 0) {
       number[m] = static_cast<int>(pictures.size());
@@ -284,6 +286,7 @@ glass::Plan panes_of(const World& w, std::vector<glass::Picture>& pictures) {
     glass::Face f;
     f.picture = static_cast<uint32_t>(number[m]);
     f.painted = painted;
+    f.portal = tex.stuff == Stuff::portal;
     for (const Vertex& v : triangle(w, t)) {
       f.points.push_back({v.at[0], v.at[1], v.at[2]});
       f.uv.push_back(v.uv[0]);
@@ -313,12 +316,15 @@ bool create_glass_stage(gpu::Device& d, Stage& s, const World& w, const glass::P
                                  wgpu::ShaderStage::Fragment);
   s.skin_layout =
       gr::make_layout(d, "glass-lab.skin", {Slot::texture, Slot::sampler, Slot::uniform},
-                      wgpu::ShaderStage::Fragment);
+                      wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
   add_world_pipelines(d, s);
   gr::create_glass(d, s.pipelines, s.glass, settings);
+  gr::create_portal_water(d, s.pipelines, s.portals, s.glass, s.portals.settings);
   if (!s.pipelines.finish(d)) return false;
   gpu::end_load(d);
   gr::set_glass(d, s.glass, plan, pictures);
+  gr::set_portals(s.portals, plan);
+  gr::bind_portal_targets(d, s.portals, s.targets);
   if (shape) {
     std::vector<float> level, sky;
     for (uint32_t t = 0; t < w.scene.triangles(); t++) {
@@ -356,6 +362,12 @@ bool create_glass_stage(gpu::Device& d, Stage& s, const World& w, const glass::P
   return true;
 }
 
+void move_figures(gpu::Device& d, const Stage& s, const double by[3]) {
+  const float moved[3] = {static_cast<float>(by[0]), static_cast<float>(by[1]),
+                          static_cast<float>(by[2])};
+  for (const Skin& skin : s.figures) d.queue.WriteBuffer(skin.stuff, 4, moved, sizeof moved);
+}
+
 Picture draw_glass_stage(gpu::Device& d, Stage& s, const Shot& shot, bool read) {
   gr::FrameView v;
   for (int k = 0; k < 3; k++) v.eye[k] = shot.eye[k];
@@ -374,6 +386,7 @@ Picture draw_glass_stage(gpu::Device& d, Stage& s, const Shot& shot, bool read) 
   const bool figures = shot.figures && !s.figures.empty();
   const gr::GlassWork work =
       shot.glass ? gr::prepare_glass(d, s.glass, v, u, shot.lamps, {}, figures) : gr::GlassWork{};
+  if (shot.glass) gr::prepare_portal_water(d, s.portals, s.glass, v, u, shot.bodies);
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
   gr::encode_sky_tables(s.sky, s.pipelines, s.rec, e);
   for (int f = work.first; f < work.first + work.count; f++) {
@@ -396,11 +409,12 @@ Picture draw_glass_stage(gpu::Device& d, Stage& s, const Shot& shot, bool read) 
     const wgpu::TextureView views[2] = {s.targets.hdr_view, s.targets.motion_view};
     wgpu::RenderPassEncoder pass = open(s, e, views, 2, s.targets.depth_view, "world", 0, 1);
     draw_skins(s, pass, s.p_world, s.frame, s.skins);
-    if (figures) draw_skins(s, pass, s.p_world, s.frame, s.figures);
+    if (figures && !shot.own) draw_skins(s, pass, s.p_world, s.frame, s.figures);
     pass.End();
   }
   gr::encode_sky(s.sky, s.pipelines, s.rec, e, s.targets, s.frame);
   if (shot.glass) {
+    gr::encode_portal_water(s.portals, s.glass, s.pipelines, s.rec, e, s.targets, s.frame);
     gr::OverPass over{s.rec, e, s.targets, "glass"};
     gr::draw_glass(s.glass, s.pipelines, over, s.frame);
     over.end();

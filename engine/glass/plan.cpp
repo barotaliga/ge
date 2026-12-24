@@ -110,7 +110,7 @@ struct Builder {
     for (uint32_t i = 0; i < faces.size(); i++) {
       for (uint32_t j = i + 1; j < faces.size(); j++) {
         const Face &a = faces[i], &b = faces[j];
-        if (a.painted != b.painted || a.picture != b.picture) continue;
+        if (a.painted != b.painted || a.portal != b.portal || a.picture != b.picture) continue;
         if (dot(a.normal, b.normal) < kSameWay || one.of(i) == one.of(j)) continue;
         if (std::fabs(dot(sub(b.points[0], a.points[0]), a.normal)) > kSamePlane) continue;
         if (boxes[i].near(boxes[j], kTouch) && touching(a, b)) one.join(i, j);
@@ -134,7 +134,7 @@ struct Builder {
   Sheet sheet(const std::vector<uint32_t>& of) {
     Sheet s;
     const Face& f = faces[of[0]];
-    s.kind = f.painted ? Kind::painted : Kind::pane;
+    s.kind = f.portal ? Kind::portal : f.painted ? Kind::painted : Kind::pane;
     s.picture = f.picture;
     s.normal = f.normal;
     frame_of(s.normal, s.across, s.up);
@@ -179,7 +179,7 @@ struct Builder {
       double nearest = kThickest + kTouch;
       for (uint32_t j = 0; j < plan.sheets.size(); j++) {
         const Sheet& b = plan.sheets[j];
-        if (i == j || b.kind == Kind::painted) continue;
+        if (i == j || b.kind != a.kind) continue;
         if (dot(a.normal, b.normal) < -kSameWay) {
           const double behind = dot(sub(a.middle, b.middle), a.normal);
           if (behind > kTouch && behind < nearest &&
