@@ -249,3 +249,26 @@ The two tests: no resemblance. (read)
 
 - The foe behind a sill who ducks, and the one gone from sight as his shot kills, have no counterpart.
 - The gate fails only `played`, judged in round 1.
+
+# campaign-habits: audit, round 6
+
+Read: the lines changed between 99e9132f and b95a689c in two files of the solo run and in the test,
+beside what the reference does about when to save, as it was before and as it is now. The gate was run
+again over the three files against both. (measured)
+
+Result: 0 of 3 files resemble. Nothing is asked for: the three files pass as they stand at b95a689c.
+(read)
+
+## 25
+
+`won` in `play`, and its sentence in the header of solo_run: no resemblance. (read)
+
+- The reference saves by the clock, by his health and by how long it has been quiet. A step that is done,
+  or a foe that is dead, never brings a save about there.
+
+## 26
+
+The test: no resemblance. (read)
+
+- The one slain whose friend then wins has no counterpart. The gate fails only `played`, judged in
+  round 1.
