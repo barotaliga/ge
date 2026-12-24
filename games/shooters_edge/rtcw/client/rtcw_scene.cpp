@@ -499,6 +499,11 @@ void add_flight(Told& t) {
   t.out.flights.push_back(f);
 }
 
+int32_t rocket_of(RtcwRelease release) {
+  return release == RtcwRelease::kSingle ? int32_t{gc::kRtcwWeaponPanzerfaust}
+                                         : gc::kRtcwMpWeaponPanzerfaust;
+}
+
 void add_missile(Told& t) {
   add_flight(t);
   if (t.type == Type::kColumn || t.type == Type::kSmokyColumn || t.type == Type::kJet) return;
@@ -509,6 +514,8 @@ void add_missile(Told& t) {
     model = t.book.thrown[0];
   } else if (t.s.weapon > 0 && static_cast<size_t>(t.s.weapon) < t.book.thrown.size()) {
     model = t.book.thrown[static_cast<size_t>(t.s.weapon)];
+    // Only another game's weapon sends something from a gun that sends nothing itself.
+    if (model == 0) model = t.book.thrown[static_cast<size_t>(rocket_of(t.book.release))];
   }
   const bool still = t.s.pos.kind == gc::kRtcwTrStationary;
   const float roll = static_cast<float>((still ? t.s.time : t.in.time_ms / 4) % 360);

@@ -26,7 +26,7 @@ fn vs_under(@builtin(vertex_index) vid: u32) -> UnderOut {
   var out: UnderOut;
   out.position = vec4f(p * 2.0 - 1.0, 0.0, 1.0);
   let white = white_luminance();
-  var down = vec3f(white * body.flow.w * PI);
+  var down = white * room_at(frame.eye.xz, body.flow.w) * PI;
   if (body.flow.z > 0.0) {
     down += sky_irradiance(vec3f(0.0, 1.0, 0.0)) * body.flow.z;
     if (frame.sun.y > 0.0) {

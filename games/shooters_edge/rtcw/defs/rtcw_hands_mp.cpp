@@ -552,11 +552,15 @@ void rtcw_hands_step_mp(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove&
     return;
   }
 
+  // Another game's weapon (a zoom's trigger stays this one's own).
+  const RtcwWornArm* worn =
+      (ps.entity_flags & kEfZooming) != 0 ? nullptr : rtcw_worn_arm(m.worn, ps.weapon);
+
   // The clocks.
   if (keep.venom_time > 0) keep.venom_time -= msec;
   h.cool(float(msec * 0.001));
   if (h.use_item()) return;
-  if (thrown(ps.weapon) && h.burn_fuse(msec)) return;
+  if (worn == nullptr && thrown(ps.weapon) && h.burn_fuse(msec)) return;
   bool delayed = false;
   if (ps.weapon_delay > 0) {
     ps.weapon_delay -= msec;
@@ -572,7 +576,7 @@ void rtcw_hands_step_mp(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove&
   }
   if (ps.weapon_time > 0) {
     ps.weapon_time = ps.weapon_time > msec ? ps.weapon_time - msec : 0;
-    if (!h.campaign()) h.tapped_pistol();
+    if (worn == nullptr && !h.campaign()) h.tapped_pistol();
   }
 
   // A change of weapon, a reload.
@@ -580,7 +584,7 @@ void rtcw_hands_step_mp(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove&
       ps.weapon_state == kRtcwMpHandsFiring || ps.weapon_state == kRtcwMpHandsFiringAlt;
   if ((ps.weapon_time <= 0 || (!firing && ps.weapon_delay <= 0)) && ps.weapon != m.cmd.weapon)
     h.begin_change(ps.weapon, m.cmd.weapon);
-  h.consider_reload(ps.weapon);
+  if (worn == nullptr) h.consider_reload(ps.weapon);
   if (ps.weapon_time > 0 || ps.weapon_delay > 0) return;
 
   if (ps.weapon_state == kRtcwMpHandsReloading) {
@@ -594,6 +598,10 @@ void rtcw_hands_step_mp(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove&
   if (ps.weapon_state == kRtcwMpHandsRaising) {
     ps.weapon_state = kRtcwMpHandsReady;
     h.start(kRtcwHandsIdle1);
+    return;
+  }
+  if (worn != nullptr) {
+    rtcw_worn_trigger(ps, keep, m, rules, anim, *worn);
     return;
   }
   if (ps.weapon == 0 || h.charging()) return;

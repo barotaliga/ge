@@ -174,6 +174,8 @@ LivingLight living_light(const Map& map, const LivingInput& input, const relight
     for (float& s : scene.sky) s = 0;  // no face shows a sky: nothing may take a crack for one
   out.style = input.style;
   out.style.resize(out.world.scene.lights.size(), 0);
+  out.sky = input.sky;
+  out.sky.resize(out.style.size(), 0);
   std::string key;
   if (store) {
     key = living_key(map, out.world, input.mood_gain, spec);
@@ -235,7 +237,8 @@ bool fills_its_box(const Map& map, size_t model) {
   return true;
 }
 
-void lamp_levels(const LivingLight& light, std::span<const float> styles, std::vector<float>* out) {
+void lamp_levels(const LivingLight& light, std::span<const float> styles, std::vector<float>* out,
+                 float open) {
   std::vector<float> linear(styles.size());
   for (size_t k = 0; k < styles.size(); k++)
     linear[k] = styles[k] <= 0 ? 0.0f : static_cast<float>(libm::pow(styles[k], kShown));
@@ -243,6 +246,7 @@ void lamp_levels(const LivingLight& light, std::span<const float> styles, std::v
   for (size_t i = 0; i < light.style.size(); i++) {
     const int s = light.style[i];
     if (s >= 0 && size_t(s) < linear.size()) (*out)[i] = linear[size_t(s)];
+    if (i < light.sky.size() && light.sky[i] != 0) (*out)[i] *= open;
   }
 }
 

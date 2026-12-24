@@ -15,6 +15,7 @@
 #include <string_view>
 
 #include "brush/app/bsp_draw_internal.hpp"
+#include "brush/app/bsp_sky.hpp"
 #include "brush/app/bsp_views.hpp"
 #include "brush/survey.hpp"
 #include "prof/zones.hpp"
@@ -515,7 +516,7 @@ void stage_bsp_living(BspDraw& d, const r::FrameView& view, const Options& o) {
   l.share = static_cast<float>(1 - std::exp(-dt * kCarryPace));
   std::array<float, kLightStyles> styles;
   for (size_t k = 0; k < styles.size(); ++k) styles[k] = style_now(d, o, k, view.time_s);
-  lamp_levels(*l.light, styles, &l.levels);
+  lamp_levels(*l.light, styles, &l.levels, static_cast<float>(clouds_open(view)));
   l.relight.settings.bright = float(o.living_bright);
   l.relight.settings.dark = float(o.living_dark);
   r::set_relight_levels(l.relight, l.levels);
