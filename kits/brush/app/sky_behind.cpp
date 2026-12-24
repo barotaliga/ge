@@ -29,6 +29,9 @@ void write_fill(gpu::Device& device, const wgpu::Buffer& uniform, const r::Frame
   device.queue.WriteBuffer(uniform, 0, fill, sizeof fill);
 }
 
+// The most of the engine's sky a map's fog hides behind its far land.
+constexpr double kMostOverEngineSky = 0.55;
+
 // A view's empty pixels filled; with `motion`, the sky's written there too.
 void encode_fill(const SkyBehind& behind, const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
                  wgpu::CommandEncoder& encoder, const wgpu::TextureView& colour,
@@ -130,9 +133,9 @@ void prepare_sky_behind(gpu::Device& device, SkyBehind& behind, const SkyBehindR
     own.air = fog->scene.fog;
     r::FlatFog flat = flat_distance_fog(own, brightening);
     // Its sky is the frame's to hide: linear air does whole, else the sky's own fog by its share.
-    // The engine's stands clear of linear air, which hid a sky picture that would not match it.
-    const bool clear = room.engine_sky && fog->air.form == FogForm::linear;
-    flat.sky = clear ? 0.0 : double(sky_share(view_fog(*fog, true), clouds_away));
+    // The engine's is tinted at most: a fog made to hide a sky picture would leave nothing of it.
+    flat.sky = double(sky_share(view_fog(*fog, true), clouds_away));
+    if (room.engine_sky) flat.sky = std::min(flat.sky, kMostOverEngineSky);
     for (size_t k = 0; k < 3; ++k) from.flat_fog[0][k] = float(flat.colour[k]);
     from.flat_fog[0][3] = float(flat.density);
     from.flat_fog[1][0] = float(flat.sky);
