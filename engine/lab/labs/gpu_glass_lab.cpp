@@ -184,9 +184,23 @@ void run(gl::Lab& lab) {
   settings.reflect = lab.arg_num("reflect");
   settings.dirt = lab.arg_num("dirt");
   settings.waver = lab.arg_num("waver");
+  settings.sky = lab.arg_num("sky");
   if (!gs::create_glass_stage(d, stage, world, plan, pictures, settings, w, h, figure)) {
     lab.fail("the windows' pipelines failed",
              "next: read the error lines above; run make shaders-check; skill: render");
+    return;
+  }
+  stage.time = lab.arg_num("start");
+  std::vector<ge::render::GlassLamp> bursts;
+  if (const std::vector<double> b = lab.arg_nums("burst"); b.size() == 6) {
+    const auto light = static_cast<float>(b[4]);
+    bursts.push_back({.at = {b[0], b[1], b[2]},
+                      .size = b[3],
+                      .light = {light, light * 0.6f, light * 0.3f},
+                      .in_white = true,
+                      .image = static_cast<float>(b[5])});
+  } else if (!b.empty()) {
+    lab.fail("a burst is six numbers", "next: --burst=x,y,z,size,whites,image");
     return;
   }
   const int frames = static_cast<int>(lab.arg_num("frames"));
@@ -194,6 +208,7 @@ void run(gl::Lab& lab) {
     if (!lab.wants(want.id)) continue;
     want.shot.bright = static_cast<float>(lab.arg_num("bright"));
     want.shot.glass = lab.arg_num("glass") > 0;
+    want.shot.lamps = bursts;
     want.shot.figures = want.id == "met" || !who.empty();
     want.shot.fov_y = lab.arg_num("fov");
     // Until every room the view asks for is kept and has faded in.
@@ -207,8 +222,7 @@ void run(gl::Lab& lab) {
          want.look_for,
          {{"size", std::to_string(w) + "x" + std::to_string(h)}, {"reflect", lab.arg("reflect")}}},
         p, Det::measured);
-    lab.metric(want.id + ".rooms-kept", ge::render::glass_rooms_ready(stage.glass), "count",
-               Det::measured);
+    lab.metric(want.id + ".rooms-kept", ge::render::glass_rooms_ready(stage.glass), "count");
     if (frames > 0) pass_metrics(lab, d, stage, want, frames);
   }
   const int errors = static_cast<int>(d.errors.load());
@@ -243,6 +257,10 @@ const gl::LabSpec kSpec{
      {"reflect", "1.6", "the mirror against bare window glass's"},
      {"dirt", "1", "dust and grime"},
      {"waver", "0.0032", "how far from flat the panes are, rad"},
+     {"sky", "1", "the sky the panes mirror, times this"},
+     {"burst", "",
+      "a light no kept room holds: x,y,z,size (m), whites it gives at 1 m, its image's share"},
+     {"start", "-5", "the clock at the first frame, s (a level may start below 0)"},
      {"bright", "1", "the light shown, times this"},
      {"frames", "0", "frames a view is timed over (0: untimed)"}},
     "--width=256 --size=64 --rooms=3",

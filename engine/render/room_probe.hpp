@@ -60,6 +60,7 @@ struct RoomProbeSettings {
   uint32_t soft = 0;  // softened levels under the sharp one, at most kRoomProbeMostSoft
   uint32_t rooms = 1;
   bool still = false;  // rooms at places of their own: `cube_view` is a cube array, the sky is kept
+  double sky = 1;      // a still room's sky, times this
 };
 
 struct RoomProbe {

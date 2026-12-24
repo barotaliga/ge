@@ -51,6 +51,7 @@ struct Lamp {
   at: vec4f,     // world m; w: its size, m
   light: vec4f,  // its luminance times its size's square (candela), the frame's units; w 1: it
                  // lights a white wall 1 m off as `rgb` whites
+  image: vec4f,  // x: the share of `light` its image in the pane shines with
 }
 
 @group(1) @binding(0) var<storage, read> corners: array<Corner>;
@@ -434,7 +435,7 @@ fn fs_light(in: VertexOut) -> LightOut {
     let wide = size * size / (2.0 * d2) + 2e-5;
     let seen = exp(-miss / wide) + 0.012 * exp(-miss / (wide * 40.0 + 0.002));
     let e = lamps[i].light.rgb * select(1.0, PI * white_luminance(), lamps[i].light.w > 0.5);
-    light += e * (seen * (glancing + second) * polish / (size * size));
+    light += e * (lamps[i].image.x * seen * (glancing + second) * polish / (size * size));
     light += e * (dot(normalize(l), n0) / (PI * max(d2, 0.02))) *
              (o.etched * 0.4 + o.dirt * 0.25);
   }

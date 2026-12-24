@@ -35,7 +35,7 @@ struct Params {
   float mirror_at[4];  // 1 when there is one, the near plane
 };
 struct LampRow {
-  float at[4], light[4];
+  float at[4], light[4], image[4];
 };
 constexpr float kFree = 1000.0f;  // glass.wgsl's mark of a broken length
 
@@ -287,9 +287,12 @@ void create_glass(gpu::Device& device, gpu::PipelineSet& pipelines, Glass& g,
   g.settings.rooms = std::clamp(settings.rooms, 1u, kMaxGlassRooms);
   uint32_t soft = 0;
   while ((g.settings.size >> (soft + 1)) >= 3) ++soft;
-  create_room_probe(
-      device, pipelines, g.rooms,
-      {.size = g.settings.size, .soft = soft, .rooms = g.settings.rooms, .still = true});
+  create_room_probe(device, pipelines, g.rooms,
+                    {.size = g.settings.size,
+                     .soft = soft,
+                     .rooms = g.settings.rooms,
+                     .still = true,
+                     .sky = g.settings.sky});
   g.kept.assign(g.settings.rooms, {});
   const auto use = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
   const uint32_t n = g.settings.size;
@@ -588,6 +591,7 @@ const GlassWork& prepare_glass(gpu::Device& device, Glass& g, const FrameView& v
     }
     rows[i].light[3] = lamps[i].in_white ? 1.0f : 0.0f;
     rows[i].at[3] = static_cast<float>(std::max(lamps[i].size, 0.005));
+    rows[i].image[0] = lamps[i].image;
   }
   device.queue.WriteBuffer(g.lamps, 0, rows, sizeof rows);
   const Params p{
