@@ -47,10 +47,27 @@ fn vs_main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
   return vec4f(xy * 2.0 - 1.0, 0.0, 1.0);
 }
 
-@fragment
-fn fs_main(@builtin(position) at: vec4f) -> @location(0) vec4f {
+fn behind_at(at: vec2f) -> vec4f {
   if (behind.w > 0.5) {
-    return scene_at(vec2i(at.xy));
+    return scene_at(vec2i(at));
   }
   return vec4f(behind.rgb * white_luminance(), 0.0);
+}
+
+@fragment
+fn fs_main(@builtin(position) at: vec4f) -> @location(0) vec4f {
+  return behind_at(at.xy);
+}
+
+struct Moving {
+  @location(0) colour: vec4f,
+  @location(1) motion: vec4f,
+}
+
+// The same with the motion of what is endlessly far, which the scene's land is too: its eye stands
+// still and only turns.
+@fragment
+fn fs_moving(@builtin(position) at: vec4f) -> Moving {
+  let d = view_ray(frame, at.xy * frame.size.zw);
+  return Moving(behind_at(at.xy), vec4f(screen_motion(frame, vec4f(d, 0.0), at.xy), 0.0, 0.0));
 }

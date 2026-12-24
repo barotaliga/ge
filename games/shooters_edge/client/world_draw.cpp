@@ -605,9 +605,11 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     mirrored = prepare_world_glass(d, f, fx, view, o, drawn, moving);
     if (f.materials) {
       // The game's scene behind the sky, in the scene's own fog.
-      prepare_materials_behind(d, *f.materials, {f.layout, f.skypass, f.bsp, f.w, f.h}, f.staged,
-                               fx.distance_fog, frame_brightening(f),
-                               f.bsp.sky_shown && !o.no_world, sky_away(f, view, fx));
+      prepare_materials_behind(
+          d, *f.materials,
+          {f.layout, f.skypass, f.bsp, f.w, f.h, !materials_own_sky(*f.materials) || f.own_sky},
+          f.staged, fx.distance_fog, frame_brightening(f), f.bsp.sky_shown && !o.no_world,
+          sky_away(f, view, fx));
       prepare_materials_over(d, *f.materials, f.scene.map, over_eye, f.staged, o.brightness,
                              f.area_fog_made ? &f.area_fog.volume_view : nullptr,
                              mirrored ? &f.glass->glass.mirror : nullptr);
@@ -1041,7 +1043,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     if (f.has_map) ba::encode_bsp_probe(f.bsp, f.room, f.pipelines, f.rec, e);
     encode_world_glass(d, f, e);
     if (f.materials)
-      encode_materials_portal(d, *f.materials, f.bsp, f.pipelines, f.rec, e, f.frame);
+      encode_materials_portal(d, *f.materials, f.bsp, f.pipelines, f.rec, e, f.frame, f.skypass);
     if (f.has_map) {
       const bool engine_sky = !(f.materials && materials_own_sky(*f.materials) && !f.own_sky);
       encode_tele_view(f.tele, f.bsp, f.pipelines, f.rec, e, engine_sky ? &f.skypass : nullptr);
@@ -1095,12 +1097,14 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     const bool packs_sky = o.mode != ba::Mode::v2 || o.pack_sky;
     const bool clouds =
         f.picture->ce.clouds && (f.own_sky || (!packs_sky && look::cloud_at(f.stops.skies)));
-    if (!sky_shown) {
+    // Under the far land's own view: the engine's sky was drawn there, behind that land.
+    const bool in_scene = f.materials && materials_sky_in_scene(*f.materials);
+    if (!sky_shown || in_scene) {
       for (const char* pass : {"far_land", "sky", "clouds", "bsp.veil"})
         f.rec.compute(e, pass).End();
       // Its cloud is made ready in slices meanwhile, in a map with sky faces to show it: made whole
       // on the frame they come into view, it was a hitch of tens of milliseconds.
-      if (clouds && !map_sky && !o.no_world && f.bsp.range[ba::kSky][1] > 0)
+      if (clouds && !in_scene && !map_sky && !o.no_world && f.bsp.range[ba::kSky][1] > 0)
         gr::encode_clouds_ahead(f.clouds, f.pipelines, f.rec, e, f.frame, view, f.staged);
     } else if (!map_sky && !o.no_world) {  // r_drawworld 0: no sky
       gr::encode_far_land(f.far, f.pipelines, f.rec, e, f.targets, f.frame, false);

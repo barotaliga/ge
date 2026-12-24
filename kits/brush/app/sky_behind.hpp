@@ -6,6 +6,9 @@
 //   fog (a `BspPortal`, bsp_views.hpp), the faces its eye can see alone (`BspShare`), the map's
 //   materials played over it as over the frame, its sky with them (`encode_over_scene`), and the
 //   whole shown where the frame has no surface. The frame plays no sky of its own then.
+//   Where the map stands under the ENGINE'S sky (`SkyBehindRoom::engine_sky`) that sky is drawn in
+//   the scene's picture instead, past its far land and in the scene's fog, and the frame draws
+//   none: `encode_sky_behind` then writes the sky's motion too, which that pass would have.
 // - THE FOG: under a flat fog that hides some of the sky (all of it under a linear one) a view's
 //   empty pixels start as the fog's colour by that share. A sky whose layers only add light gives
 //   way to the fog, and would leave them black.
@@ -44,10 +47,12 @@ struct SkyBehind {
   wgpu::Texture no_colour, no_depth;  // a texel each, bound where no scene is read
   wgpu::BindGroup empty, scene_empty, group;
   uint32_t pipeline = gpu::PipelineSet::kNone;
+  uint32_t moving = gpu::PipelineSet::kNone;  // the same with the sky's motion
   // This frame's.
   bool draws = false;         // the pixels are filled
   bool shows = false;         // from the scene's view
   bool scene_fogged = false;  // whose own empty pixels are filled first
+  bool engine_sky = false;    // or hold the engine's sky
 };
 
 void create_sky_behind(gpu::Device& device, gpu::PipelineSet& pipelines, SkyBehind& behind);
@@ -58,6 +63,7 @@ struct SkyBehindRoom {
   const render::Sky& sky;
   const BspDraw& bsp;
   uint32_t width = 0, height = 0;  // the render's
+  bool engine_sky = false;         // the map stands under `sky`, not its own
 };
 
 // This frame's, from its own block: the scene of `fog` (null: none) where `sky_shown`, and the
@@ -67,10 +73,13 @@ void prepare_sky_behind(gpu::Device& device, SkyBehind& behind, const SkyBehindR
                         const render::FrameUniforms& frame, const FrameFog* fog, float brightening,
                         bool sky_shown, float clouds_away = 0);
 
-// "bsp.portal", again: the scene into its own picture; nothing when the frame has none.
-void encode_sky_scene(const BspDraw& draw, const SkyBehind& behind,
+// "bsp.portal", again: the scene into its own picture, then "sky", `sky` past it where the map
+// stands under the engine's; nothing when the frame has none.
+void encode_sky_scene(const BspDraw& draw, const SkyBehind& behind, const render::Sky& sky,
                       const gpu::PipelineSet& pipelines, render::FrameRecorder& rec,
                       wgpu::CommandEncoder& encoder, const render::FrameGroup& frame);
+// Whether this frame's engine sky is drawn in the scene's picture: the frame's own pass draws none.
+bool sky_in_scene(const SkyBehind& behind);
 // The scene view's block, null when this frame has none.
 const render::FrameUniforms* sky_scene_frame(const SkyBehind& behind);
 // "sky.behind": the frame's empty pixels filled; nothing when there is nothing to put there.
