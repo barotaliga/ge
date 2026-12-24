@@ -1774,6 +1774,7 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
                (!taken && !crusher_back(f, s, me, t, cmd) && shot_dodge(f, s, me, t, cmd));
   keys_mark(f, cmd, keys_was, "trap");
   if (!dead && f.escort.leader >= 0) escort_command(f, s, me, t, msec, cmd);
+  if (!dead) f.backing |= car_boarded(f, s, me, t, cmd);
   keys_mark(f, cmd, keys_was, "escort");
 
   // The trigger: a contact in sight, the view on the aim within the weapon's width at the range.

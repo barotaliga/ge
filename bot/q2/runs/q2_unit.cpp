@@ -44,8 +44,9 @@ namespace sv = shooters_edge::server;
 constexpr int kHz = 1000 / kPilotMsec;  // the rules' frames a second
 constexpr int32_t kLava = 8;            // a liquid's contents (Q2Player::water_type)
 constexpr double kPinned_s = 5;         // and one held fast by a train or a door for this long
-constexpr double kBurned_s = 6;         // a god this long in lava is given a new start
-constexpr int kSampleEvery = kHz / 5;   // frames between the track's points (0.2 s)
+constexpr double kCrushGap_s = 1;  // its crushes no further apart (a train's come twice a second)
+constexpr double kBurned_s = 6;    // a god this long in lava is given a new start
+constexpr int kSampleEvery = kHz / 5;  // frames between the track's points (0.2 s)
 
 uint64_t fold(uint64_t h, uint32_t w) { return (h ^ w) * 1099511628211ull; }
 
@@ -112,6 +113,7 @@ bool enter(OnMap& m, const sv::RulesRunner& r, const sv::MapSpec& map, const Uni
   m.nav->move = q2_nav_move(0);
   // The map's own pull (space's 100): its jumps are proven at it.
   m.nav->move.gravity = s.sv.set.move.gravity;
+  m.nav->hatch_drops = true;  // the campaign's floor doors open drops (map_nav.hpp)
   if (!build_map_nav(s, map, built_map_book(), "info_player_start", *m.nav, error,
                      q2_campaign_nav_settings()))
     return false;
@@ -186,12 +188,15 @@ bool enter(OnMap& m, const sv::RulesRunner& r, const sv::MapSpec& map, const Uni
 // where he stood, held him there for good). True while he shoots.
 // So is a mad prisoner (`misc_insane`) who stands where he means to walk: lab's keeps to a doorway
 // 32 units from its jambs for good, and nobody can pass him.
+// And a dead monster caught on the edge of the lift he rides, half over its shaft (bunk1's, by the
+// doorway halfway up: the lift met it and turned back each time, for good).
 // One shot at for kBreakGiveUp_s that still stands (a body some weapon will not mark) is let be
 // for good, and he steps round it (base2's by the trench, the second time through).
 constexpr float kBreakReach = 192;
 constexpr float kBodyReach = 80;
 constexpr float kBodyAhead = 32;
 constexpr double kBreakGiveUp_s = 5;
+constexpr float kOnLift = 8;  // his feet this near a lift's top: he rides it
 
 bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breaking& br, double now,
                sh::MoveCmd& cmd) {
@@ -205,6 +210,20 @@ bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breakin
   const sh::Vec3f ahead = me + wish * kBodyAhead;
   const sh::Vec3f box_lo{std::min(me.x, ahead.x) - 16, std::min(me.y, ahead.y) - 16, me.z - 24};
   const sh::Vec3f box_hi{std::max(me.x, ahead.x) + 16, std::max(me.y, ahead.y) + 16, me.z + 32};
+  const sv::Q2Entity* lift = nullptr;  // the one he stands on
+  for (const sv::Q2Entity& e : q.entities)
+    if (e.classname == "func_plat" && !e.gone && me.x > e.origin.x + e.mins.x &&
+        me.x < e.origin.x + e.maxs.x && me.y > e.origin.y + e.mins.y &&
+        me.y < e.origin.y + e.maxs.y && std::abs(me.z - 24 - (e.origin.z + e.maxs.z)) < kOnLift)
+      lift = &e;
+  const auto caught = [&](const sv::Q2Entity& e) {
+    if (lift == nullptr || !e.box || e.gone || e.health > 0 || !e.classname.starts_with("monster_"))
+      return false;
+    const sh::Vec3f lo = lift->origin + lift->mins, hi = lift->origin + lift->maxs;
+    return e.origin.x + e.maxs.x > lo.x && e.origin.x + e.mins.x < hi.x &&
+           e.origin.y + e.maxs.y > lo.y && e.origin.y + e.mins.y < hi.y &&
+           e.origin.z + e.maxs.z > hi.z + kOnLift;
+  };
   int best = -1;
   float nearest = kBreakReach;
   sh::Vec3f aim;
@@ -215,8 +234,10 @@ bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breakin
     // One only named (a crate a trigger blows up, base3's by its first hall) takes no blows.
     const bool named_only = (e.spawnflags & 1) == 0 && !e.targetname.empty();
     if (std::find(br.left.begin(), br.left.end(), static_cast<int>(i)) != br.left.end()) continue;
-    if (!body && (e.classname != "func_explosive" || e.gone || e.hidden || !e.solid ||
-                  e.health <= 0 || e.health >= sb::kToughPane || named_only))
+    const bool stuck = caught(e);
+    if (!body && !stuck &&
+        (e.classname != "func_explosive" || e.gone || e.hidden || !e.solid || e.health <= 0 ||
+         e.health >= sb::kToughPane || named_only))
       continue;
     const sh::Vec3f lo = e.origin + e.mins, hi = e.origin + e.maxs;
     if (body && (!moving || box_hi.x <= lo.x || box_lo.x >= hi.x || box_hi.y <= lo.y ||
@@ -233,7 +254,9 @@ bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breakin
     sh::normalize(way);
     const ge::classic::Q2Trace t =
         sv::map_trace(q, eye, {}, {}, p + way * 8,
-                      sh::kSqSolid | sh::kSqWindow | (body ? sh::kSqMonster : 0), -1);
+                      sh::kSqSolid | sh::kSqWindow | (body ? sh::kSqMonster : 0) |
+                          (stuck ? sh::kSqMonster | sh::kSqDeadMonster : 0),
+                      -1);
     if (t.fraction >= 1 || t.entity != sv::map_row(static_cast<int>(i))) continue;  // not seen
     best = static_cast<int>(i);
     nearest = d;
@@ -364,11 +387,14 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
     r.arrived = q2_gear_text(p.body, opt.pack);
   }
   uint64_t h = 1469598103934665603ull;
-  // The maps played before this one: on the first, the one `first` names after its `$` (a start
-  // as if arrived from there, `base2$base1`), then each one he leaves.
-  std::vector<std::string> been;
-  if (const size_t d = opt.first.find('$'); d != std::string::npos)
+  // The maps played before this one, the last one last: on the first, those a playthrough plays
+  // before it (`before`) and the one `first` names after its `$` (a start as if arrived from there,
+  // `base2$base1`), then each one he leaves.
+  std::vector<std::string> been = opt.before;
+  if (const size_t d = opt.first.find('$'); d != std::string::npos) {
+    std::erase(been, opt.first.substr(d + 1));
     been.push_back(opt.first.substr(d + 1));
+  }
   for (int mi = 0; mi < opt.maps; mi++) {
     OnMap m;
     UnitMap um;
@@ -397,11 +423,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
     sb::PartyHealTally heals;
     std::vector<sb::PartyStrand> strands(static_cast<size_t>(n));
     std::vector<double> burning_s(static_cast<size_t>(n), -1);  // in lava since (-1 out of it)
-    struct Pinned {  // pushing at where he is, and not moving
-      sh::Vec3f at;
-      double since = -1;
-    };
-    std::vector<Pinned> pinned(static_cast<size_t>(n));
+    std::vector<double> pinned_s(static_cast<size_t>(n), -1);   // held up a mover since (-1: not)
     std::vector<sb::PartyDoorOut> door_outs(static_cast<size_t>(n));
     std::vector<const sb::Fighter*> lift_fighters(static_cast<size_t>(n));
     std::vector<int> lift_ents(static_cast<size_t>(n));
@@ -515,19 +537,19 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
           um.lava_kills++;
           since = -1;
         }
-        // A mover that would have crushed him holds a god fast in its way for good (mine4's digging
-        // train): running and not moving for kPinned_s, he starts anew too.
+        // A mover that would have crushed him is held up by a god for good (mine4's digging train;
+        // its ore carts, two run together, a leader in both: 90 s): spared kPinned_s on end, he
+        // starts anew too.
         {
-          const sh::Edict& me_e = s.sv.edicts[static_cast<size_t>(me)];
-          Pinned& pin = pinned[static_cast<size_t>(k)];
-          const float run = me_e.velocity.x * me_e.velocity.x + me_e.velocity.y * me_e.velocity.y;
-          const bool held_fast = opt.god && n > 1 && me_e.health > 0 && run > 100 * 100 &&
-                                 pin.since >= 0 && sb::way_parts::dist(me_e.origin, pin.at) < 1;
-          if (!held_fast) pin = {me_e.origin, t};
-          if (held_fast && t - pin.since >= kPinned_s) {
+          const sv::Q2Player& qp = q->players[static_cast<size_t>(k)];
+          double& pin = pinned_s[static_cast<size_t>(k)];
+          const bool held_fast =
+              opt.god && n > 1 && qp.alive && q->level_time - qp.crush_spared_at <= kCrushGap_s;
+          pin = !held_fast ? -1 : pin < 0 ? t : pin;
+          if (held_fast && t - pin >= kPinned_s) {
             rules.client_command(k, "kill");
             um.pinned_kills++;
-            pin.since = -1;
+            pin = -1;
           }
         }
         // A turned view is taken as sent, whatever else turned him this step: the rules let go of
@@ -656,6 +678,10 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
     um.finished = true;
     um.next = asked;
     um.end = asked.empty() ? std::string("the exit, the game's end") : "the exit, to " + asked;
+    if (!q->next_unit && std::find(been.begin(), been.end(), bare(asked)) != been.end())
+      for (const WayStep& st : m.bots[0].way.steps)
+        um.back = um.back || (way_exit(st) && !st.revisit);
+    if (um.back) um.end = "the way back, to " + asked;
     r.maps.push_back(std::move(um));
     if (q->next_unit || asked.empty() || asked[0] == '*') {
       r.unit_done = true;

@@ -26,9 +26,12 @@ constexpr float kJumpAim = 0.95f;   // with the velocity within this cosine of t
 constexpr float kOffJump = 0.87f;   // `jumpbrink`: a run off the jump's way by more than 30 degrees
 constexpr float kPastStart = 24;    // past a jump's start this far without its speed: run up
 constexpr float kPastFoot = 32;     // past a standing jump's foot this far: walked back to
-constexpr float kFootNear = 64;  // by a pit, a standing jump's foot this near is slowed to, units
-constexpr float kProud = 8;      // a button stands this far proud of its floor at most
-constexpr float kFlyFrom = 24;   // `jumpfly`: a jump flown from this far before its start
+constexpr const char* kHeldTill = "at a jump's start till the platform is back";
+constexpr float kStoppedAt = 30;  // stopped short of its foot: slower than this, units/s
+constexpr float kHopOnto = 44;    // and the foot this far over him at most, a jump's height, units
+constexpr float kFootNear = 64;   // by a pit, a standing jump's foot this near is slowed to, units
+constexpr float kProud = 8;       // a button stands this far proud of its floor at most
+constexpr float kFlyFrom = 24;    // `jumpfly`: a jump flown from this far before its start
 constexpr float kFlyFromProud = 56;  // off a button: from its edge, not from the step down past it
 constexpr float kProudLeast = 0.5f;  // this far over the floor he is on a button, not on it
 constexpr float kSlowSpare = 0.9f;   // `slow_jump_flies`: the share of the run left
@@ -691,6 +694,15 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
       const double rs = static_cast<double>(yaw_at(s.origin, S) - p.yaw) * (core::kPi / 180);
       w.forward = static_cast<float>(core::libm::cos(rs)) * k;
       w.side = static_cast<float>(-core::libm::sin(rs)) * k;
+      because = "to the foot of a standing jump";
+      // Its foot on a step too high to walk up, and stopped at it: hopped up onto (cool1's pump:
+      // the way on planned from the tread over him, he walked at its side for fifty seconds).
+      const float over = S.z - s.origin.z;
+      if (s.onground && !p.jump_pressed && speed < kStoppedAt && over > kStepHeight &&
+          over < kHopOnto) {
+        w.jump = true;
+        because = "a hop onto the step a standing jump starts from";
+      }
       return false;
     }
     w.yaw = unwrap(up, p.yaw);
@@ -709,6 +721,12 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     p.shot_in_s = ((off < 0 ? -off : off) - kFacing) / kTurnRate;
     if (p.shot_in_s < 0) p.shot_in_s = 0;
     const bool facing = off < kFacing && off > -kFacing;
+    if (p.jump_held) {
+      w.forward = 0;
+      because = kHeldTill;
+      return false;
+    }
+    if (v > 0 && !facing) w.forward = 0;  // no step off a narrow ledge before the hop
     // Beside a pit or lava he turns on the spot, the run in stopped first (mine1's crusher shaft:
     // turning to a leap at its lip, he slid on in).
     const bool lip = s.world != nullptr && speed > kStillJump &&
@@ -783,7 +801,8 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     const bool ready =
         lat_abs <= kOnLine && (along <= p.set.arrive - back_up ||
                                (along < 0 && along_v >= kJumpAlong * v && cosv >= kJumpAim));
-    if (plain && (p.harm_jump || p.deep_jump) && p.set.backstep && s.onground && near && !ready) {
+    if (p.jump_held ||
+        (plain && (p.harm_jump || p.deep_jump) && p.set.backstep && s.onground && near && !ready)) {
       p.mode = PilotMode::run_up;
       p.stats.run_ups++;
       p.best = 1e30f;
@@ -878,9 +897,9 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     }
   }
   // THE RUN ON (`backstep`): moving down the jump's line behind its start, it runs on from here.
-  if (p.mode == PilotMode::run_up && p.set.backstep && !flip && s.onground && along < -kRunOnFrom &&
-      along > -(back_up + p.set.look) && lat_abs <= kOnLine && speed > kSlow && cosv >= kJumpAim &&
-      along_v <= kJumpOver * v + 16) {
+  if (p.mode == PilotMode::run_up && !p.jump_held && p.set.backstep && !flip && s.onground &&
+      along < -kRunOnFrom && along > -(back_up + p.set.look) && lat_abs <= kOnLine &&
+      speed > kSlow && cosv >= kJumpAim && along_v <= kJumpOver * v + 16) {
     p.mode = PilotMode::jump;
     p.best = 1e30f;
   }
@@ -917,6 +936,10 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     because = "lining up behind the jump";
     const float off = wrap(p.yaw - down);
     if (d <= 2 * p.set.arrive && speed < kSlow && off < kFacing && off > -kFacing) {
+      if (p.jump_held) {
+        because = kHeldTill;
+        return false;
+      }
       p.mode = PilotMode::jump;
       p.best = 1e30f;
     }
@@ -972,7 +995,9 @@ bool approach_jump(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, Wan
                    const char*& because, bool flip, int msec, bool plain, bool still) {
   // Off a moving platform or onto one: the world he looks for a lip and flies the jump in holds it
   // where it stands now. Without it all of a raft read as the lip (e4m4: jumped into the sea while
-  // still lining up), no flight onto a ferry landed, and off one he ran with no jump (boss1).
+  // still lining up), no flight onto a ferry landed, and off one he ran with no jump (boss1). The
+  // lift he stands on as well (e4m8's shaft: its top read as the lip, he jumped from its middle at
+  // a walk, fell to the bottom and rode up again, for the whole map).
   int32_t on[3] = {-1, -1, -1};
   int n = 0;
   for (size_t j = p.k; j <= p.k + 2 && j < p.route.size(); j++) {
@@ -984,7 +1009,7 @@ bool approach_jump(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, Wan
   MoveWorld with = *s.world;
   for (int k = 0; k < n && with.count < kMaxSolids; k++) {
     const NavMover *rest = mover_of(p.g->movers, on[k]), *now = mover_of(s.movers, on[k]);
-    if (rest != nullptr && now != nullptr && moving_platform(*rest))
+    if (rest != nullptr && now != nullptr && (moving_platform(*rest) || aboard(p, s, on[k])))
       with.solids[with.count++] = mover_solid(*rest, platform_at(*rest, *now));
   }
   PilotSense seen = s;

@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "core/num_text.hpp"
+#include "shooters_edge/labs/team_judge.hpp"
 
 namespace shooters_edge::labs::se_team {
 
@@ -36,22 +37,8 @@ using ge::core::num::to_fixed;
 // row a seed. `{seed}` and `{variant}` in any flag's value (`--trace=<work>/t{variant}{seed}.tsv`,
 // `--save`) are replaced per run. A head to head reads red-blue against the both-with variant's
 // red-blue: the sides are not even.
-// The row files a set gathers from its matches (each row behind its variant and seed).
-constexpr const char* kRowFiles[2] = {"deaths.tsv", "shows.tsv"};
+}  // namespace
 
-struct SetRun {
-  std::string variant;
-  int seed = 0;
-  std::vector<std::pair<std::string, std::string>> args;
-  std::vector<gl::Metric> metrics;
-  std::vector<std::string> failures;
-  // The match's row files (deaths.tsv, shows.tsv), each with its header line left out, and those
-  // lines, by the file's place in kRowFiles.
-  std::string rows[2];
-  std::string header[2];
-};
-
-// "1-6", "1,3,5" or "7-9,12" as the seeds, in order; empty when it does not read.
 std::vector<int> parse_seeds(const std::string& text) {
   std::vector<int> out;
   size_t at = 0;
@@ -67,6 +54,8 @@ std::vector<int> parse_seeds(const std::string& text) {
   }
   return out;
 }
+
+namespace {
 
 // A variant's flags ("--features=-hop --sides=1") as name/value pairs; false on a word that is no
 // `--name=value` or `--name`.
@@ -100,55 +89,35 @@ std::string replaced(std::string v, const std::string& variant, int seed) {
 
 }  // namespace
 
-void run_set(gl::Lab& lab, void (*run)(gl::Lab&)) {
-  const std::vector<int> seeds =
-      parse_seeds(lab.arg("seeds").empty() ? lab.arg("seed") : lab.arg("seeds"));
-  if (seeds.empty()) {
-    lab.fail("se-team: --seeds=" + lab.arg("seeds") + " reads as no seeds",
-             "next: --seeds=1-6, --seeds=1,3,5 or --seeds=7-12 (seeds from 1)");
-    return;
+SetRun set_run_of(const gl::Lab& lab, const std::string& name, const SetFlags& flags, int seed) {
+  SetRun s{name, seed, {}, {}, {}, {}, {}};
+  for (const auto& [k, v] : lab.args()) {
+    if (k == "seeds" || k == "variants" || k == "jobs" || k == "judge") continue;
+    s.args.emplace_back(k, k == "seed" ? std::to_string(seed) : v);
   }
-  // The variants, in the order given; none: one variant of this run's own flags.
-  std::vector<std::pair<std::string, std::vector<std::pair<std::string, std::string>>>> variants;
-  const std::string& list = lab.arg("variants");
-  for (size_t at = 0; at < list.size();) {
-    const size_t end = std::min(list.find(';', at), list.size());
-    const std::string item = list.substr(at, end - at);
-    const size_t colon = item.find(':');
-    std::vector<std::pair<std::string, std::string>> flags;
-    if (colon == 0 || colon == std::string::npos || !parse_flags(item.substr(colon + 1), flags)) {
-      lab.fail("se-team: --variants: '" + item + "' is no name:flags",
-               "next: --variants=\"on:--sides=1;off:--features=-hop --sides=1\" (a name, a colon, "
-               "then the flags the variant changes; variants apart by ';')");
-      return;
-    }
-    variants.emplace_back(item.substr(0, colon), std::move(flags));
-    at = end + 1;
+  for (const auto& [k, v] : flags) {
+    bool found = false;
+    for (auto& [ak, av] : s.args)
+      if (ak == k) {
+        av = v;
+        found = true;
+      }
+    if (!found) s.args.emplace_back(k, v);
   }
-  const bool named = !variants.empty();
-  if (!named) variants.emplace_back("set", std::vector<std::pair<std::string, std::string>>{});
+  for (auto& [k, v] : s.args) v = replaced(v, name, seed);
+  return s;
+}
 
-  std::vector<SetRun> runs;
-  for (const auto& [name, flags] : variants) {
-    for (const int seed : seeds) {
-      SetRun s{name, seed, {}, {}, {}, {}, {}};
-      for (const auto& [k, v] : lab.args()) {
-        if (k == "seeds" || k == "variants" || k == "jobs") continue;
-        s.args.emplace_back(k, k == "seed" ? std::to_string(seed) : v);
-      }
-      for (const auto& [k, v] : flags) {
-        bool found = false;
-        for (auto& [ak, av] : s.args)
-          if (ak == k) {
-            av = v;
-            found = true;
-          }
-        if (!found) s.args.emplace_back(k, v);
-      }
-      for (auto& [k, v] : s.args) v = replaced(v, name, seed);
-      runs.push_back(std::move(s));
+bool set_value(const SetRun& s, const std::string& key, double& out) {
+  for (const gl::Metric& m : s.metrics)
+    if (m.key == key) {
+      out = m.value;
+      return true;
     }
-  }
+  return false;
+}
+
+void play_set(gl::Lab& lab, void (*run)(gl::Lab&), std::vector<SetRun>& runs) {
   // Each run on the next free thread; a child draws no pictures (only_shots of none).
   const int jobs =
       std::max(1, lab.arg_num("jobs") > 0 ? static_cast<int>(lab.arg_num("jobs"))
@@ -179,6 +148,46 @@ void run_set(gl::Lab& lab, void (*run)(gl::Lab&)) {
     work();
     for (std::thread& t : pool) t.join();
   }
+  for (const SetRun& s : runs)
+    for (const std::string& f : s.failures)
+      lab.fail("se-team: variant " + s.variant + ", seed " + std::to_string(s.seed) + ": " + f,
+               "next: run that one alone: se-team --seed=" + std::to_string(s.seed) +
+                   " with the variant's flags");
+}
+
+void run_set(gl::Lab& lab, void (*run)(gl::Lab&)) {
+  if (!lab.arg("judge").empty()) return run_judge(lab, run);
+  const std::vector<int> seeds =
+      parse_seeds(lab.arg("seeds").empty() ? lab.arg("seed") : lab.arg("seeds"));
+  if (seeds.empty()) {
+    lab.fail("se-team: --seeds=" + lab.arg("seeds") + " reads as no seeds",
+             "next: --seeds=1-6, --seeds=1,3,5 or --seeds=7-12 (seeds from 1)");
+    return;
+  }
+  // The variants, in the order given; none: one variant of this run's own flags.
+  std::vector<std::pair<std::string, std::vector<std::pair<std::string, std::string>>>> variants;
+  const std::string& list = lab.arg("variants");
+  for (size_t at = 0; at < list.size();) {
+    const size_t end = std::min(list.find(';', at), list.size());
+    const std::string item = list.substr(at, end - at);
+    const size_t colon = item.find(':');
+    std::vector<std::pair<std::string, std::string>> flags;
+    if (colon == 0 || colon == std::string::npos || !parse_flags(item.substr(colon + 1), flags)) {
+      lab.fail("se-team: --variants: '" + item + "' is no name:flags",
+               "next: --variants=\"on:--sides=1;off:--features=-hop --sides=1\" (a name, a colon, "
+               "then the flags the variant changes; variants apart by ';')");
+      return;
+    }
+    variants.emplace_back(item.substr(0, colon), std::move(flags));
+    at = end + 1;
+  }
+  const bool named = !variants.empty();
+  if (!named) variants.emplace_back("set", std::vector<std::pair<std::string, std::string>>{});
+
+  std::vector<SetRun> runs;
+  for (const auto& [name, flags] : variants)
+    for (const int seed : seeds) runs.push_back(set_run_of(lab, name, flags, seed));
+  play_set(lab, run, runs);
   // EVERY DEATH AND EVERY SHOWING OF THE SET (deaths.tsv, shows.tsv): each match's rows behind its
   // variant and seed, so where and how the players die, and what they did as a key item showed,
   // is read across the set as in one match.
@@ -197,21 +206,7 @@ void run_set(gl::Lab& lab, void (*run)(gl::Lab&)) {
       }
     lab.attach(kRowFiles[k], std::vector<uint8_t>(all.begin(), all.end()), gl::Det::deterministic);
   }
-  for (const SetRun& s : runs)
-    for (const std::string& f : s.failures)
-      lab.fail("se-team: variant " + s.variant + ", seed " + std::to_string(s.seed) + ": " + f,
-               "next: run that one alone: se-team --seed=" + std::to_string(s.seed) +
-                   " with the variant's flags");
-
   // Each variant's mean of every metric all its seeds report, in the first run's order.
-  const auto value = [](const SetRun& s, const std::string& key, double& out) {
-    for (const gl::Metric& m : s.metrics)
-      if (m.key == key) {
-        out = m.value;
-        return true;
-      }
-    return false;
-  };
   std::map<std::string, std::map<std::string, double>> means;
   for (const auto& [name, flags] : variants) {
     const SetRun* first = nullptr;
@@ -222,7 +217,7 @@ void run_set(gl::Lab& lab, void (*run)(gl::Lab&)) {
       int n = 0;
       for (const SetRun& s : runs) {
         double v = 0;
-        if (s.variant == name && value(s, m.key, v)) {
+        if (s.variant == name && set_value(s, m.key, v)) {
           sum += v;
           n++;
         }
@@ -272,7 +267,7 @@ void run_set(gl::Lab& lab, void (*run)(gl::Lab&)) {
     for (const char* key :
          {"team.red.frags", "team.blue.frags", "team.frags-per-minute", "team.speed-avg"}) {
       double v = 0;
-      row.push_back(value(s, key, v) ? to_fixed(v, 2) : "-");
+      row.push_back(set_value(s, key, v) ? to_fixed(v, 2) : "-");
     }
     each.rows.push_back(std::move(row));
   }

@@ -100,6 +100,11 @@ void watch_platform(Pilot& p, const PilotSense& s, int32_t ent, float dt);
 // The keys while he waits for mover `ent` at node `a`: in the water he keeps to the surface (he
 // sank to the bottom under e4m4's raft), and on a platform under way he walks along its top to
 // where the route leaves it, not left where he climbed on, half over its edge.
+// The plat a swimmer's route rides a few links on, away from its rest while he swims into its way
+// (b, the node swum to, or he himself lies in it): waited for beside it, as a touch in its field
+// under it holds it up for good (train's flooded shaft: three swimmers under its lift kept it at
+// the top to the end of the map). -1 for none.
+int32_t swum_under(const Pilot& p, const PilotSense& s, int32_t b);
 void wait_afloat(Pilot& p, const PilotSense& s, int32_t ent, int32_t a, Want& w);
 
 // Whether the box `mins`..`maxs` fills a part of what a player sweeps from `a` to `b`, by more
@@ -140,6 +145,12 @@ bool floor_all_along(const PilotSense& s, Vec3f go);
 // `lo` and `hi` are its box over that leg, the one nearest `by` where it has several.
 bool rises(const NavMover& m, Vec3f by, Vec3f& lo, Vec3f& hi);
 bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b);
+// Whether jump `l` onto the top of a pump (a platform up and down, a moment at the stop it is
+// boarded at) would, begun now from the run-up's start, come down with it away from there.
+bool jump_out_of_step(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b);
+// Standing on a mover afloat over the water his way goes straight down into (bunk1's barrels, a
+// pool swum between them): walks off its nearest side. False when he stands on none.
+bool off_what_floats(Pilot& p, const PilotSense& s, Want& w);
 // Whether walk or drop `l` from node `a` to `b` steps onto a moving platform's top from off it
 // (what the move proved at its stop: `board_free` keeps the brink guard off it).
 bool boards_platform(const NavGraph& g, const NavLink& l, int32_t a, int32_t b);

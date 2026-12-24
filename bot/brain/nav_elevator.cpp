@@ -8,7 +8,7 @@
 // ge:summary Elevators in the nav: a stop per floor and the buttons that send the car, and the
 // ge:summary links across its shaft kept only where they hold with the car at every floor
 // ge:keywords nav elevator car floor button call shaft moving-platform stop make_elevator
-// ge:keywords nav_cut_shafts new-plat dissolution
+// ge:keywords nav_cut_shafts new-plat dissolution toggle-door
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_nav_test.cpp
 #include <algorithm>
@@ -170,15 +170,9 @@ bool door_elevator(NavMover& m, const EntityBlock& b, std::span<const EntityBloc
   if (!make_elevator(m, 2, way, at_top, sp ? static_cast<float>(std::atof(sp)) : kDoorSpeed,
                      (car.mins.z + car.maxs.z) * 0.5f, buttons))
     return false;
-  // Both ways or none: with one button he would be left where it took him.
-  if (m.calls.size() >= 2) {
-    find_car_floor(m);
-    return true;
-  }
-  m.stops.clear();
-  m.stop_wait_s.clear();
-  m.calls.clear();
-  return false;
+  // With one button it is ridden that way alone (`sent_all_the_way`): ware1's, down to the yard.
+  find_car_floor(m);
+  return true;
 }
 
 int64_t nav_cut_shafts(const MoveWorld& world, const MoveSettings& move, NavGraph& g,

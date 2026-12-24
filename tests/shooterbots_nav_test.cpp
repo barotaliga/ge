@@ -18,6 +18,7 @@
 #include <string>
 
 #include "bot/brain/map_nav.hpp"
+#include "bot/brain/map_nav_parts.hpp"
 #include "bot/brain/nav_script.hpp"
 #include "check.hpp"
 #include "golden.hpp"
@@ -802,6 +803,42 @@ TEST(a_stepping_stone_no_floor_walks_onto_is_jumped_onto_and_off) {
         jumps_by_raft++;
   CHECK_MSG(jumps_by_raft == 2,
             "the way north jumps " + std::to_string(jumps_by_raft) + " times by the raft, not 2");
+}
+
+TEST(a_platform_with_a_button_at_its_top_alone_is_ridden_down_and_never_up) {
+  // ware1's lift to the yard: sent down by the button beside its top up there, nothing at the
+  // bottom within reach of its rider sends it back up.
+  const std::vector<sh::Brush> brushes = {
+      solid_box({-256, -512, -264}, {256, 512, -200}),  // the yard
+      solid_box({-256, -512, -200}, {256, -64, 0}),     // the floor over it
+      solid_box({-256, -512, 256}, {256, 512, 320})};   // roof
+  const sh::ModelData map = sh::build_brush_model(brushes);
+  const sh::BrushModel world_model = map.model();
+  sh::MoveWorld world;
+  sb::map_world(world_model, world);
+  const sh::ModelData car_data = sh::build_brush_model({solid_box({-64, -64, -16}, {64, 64, 0})});
+  const sh::BrushModel car_model = car_data.model();
+  const auto rides = [&](std::span<const sb::ElevatorButton> buttons, bool up) {
+    sb::NavMover car;
+    car.ent = 9;
+    car.model = &car_model;
+    car.absmin = car_model.mins;
+    car.absmax = car_model.maxs;
+    CHECK(sb::make_elevator(car, 2, 184, true, 100, -8, buttons));
+    sb::NavGraph g;
+    sb::build_nav(world, std::span<const sb::NavMover>(&car, 1), sh::MoveSettings{},
+                  sb::NavSettings{}, g);
+    int n = 0;
+    for (size_t a = 0; a < g.nodes.size(); a++)
+      for (const sb::NavLink& l : links_of(g, static_cast<int32_t>(a)))
+        n += l.kind == sb::NavKind::ride && l.mover == car.ent && (l.stop == 1) == up ? 1 : 0;
+    return n;
+  };
+  const sb::ElevatorButton top{{64, -16, 16}, {72, 16, 48}, true};
+  const sb::ElevatorButton low{{64, -16, -168}, {72, 16, -136}, false};
+  CHECK(rides(std::vector<sb::ElevatorButton>{top}, false) > 0);
+  CHECK(rides(std::vector<sb::ElevatorButton>{top}, true) == 0);
+  CHECK(rides(std::vector<sb::ElevatorButton>{top, low}, true) > 0);  // one at the bottom too
 }
 
 TEST(a_top_no_column_stands_well_on_is_ridden_from_its_edge_moved_in) {

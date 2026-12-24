@@ -124,6 +124,14 @@ TEST(a_key_over_the_lip_is_let_go_of_and_a_key_along_it_kept) {
   CHECK(in.changed);
   CHECK(c.forward <= 0);
   CHECK((c.buttons & sh::kButtonJump) == 0);
+  // The spot his way turns at, short of the pit, is stepped to with care; one over it is not.
+  const sh::Vec3f corner{12, 0, 24}, over{36, 0, 24};
+  c = keys(0, 320, 0);
+  sb::brink_guard(b.sv, g, -1, {-16, 0, 24}, {}, c, false, {}, {.step_to = &corner});
+  CHECK(c.forward > 0 && c.forward < 200);
+  c = keys(0, 320, 0);
+  sb::brink_guard(b.sv, g, -1, {0, 0, 24}, {}, c, false, {}, {.step_to = &over});
+  CHECK(c.forward <= 0);
   // Along the lip (yaw 90, +y): the forward key kept, a side key into the pit (right is +x) let go.
   c = keys(90, 320, 320);
   sb::brink_guard(b.sv, g, -1, lip, {}, c);

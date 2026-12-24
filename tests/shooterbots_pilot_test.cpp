@@ -576,3 +576,33 @@ TEST(a_hop_steps_off_a_deep_narrow_drop_on_its_way_and_walks_on_from_its_foot) {
               who + ": the well's lip was jumped " + std::to_string(lip_jumps_up_top) + " times");
   }
 }
+
+TEST(a_goal_with_no_way_to_it_is_searched_for_now_and_then_while_he_stands) {
+  sh::Server sv;
+  sv.edicts.assign(2, sh::Edict{});
+  sh::Edict& me = sv.edicts[1];
+  me.origin = {0, 0, 24};
+  me.flags = sh::kFlagOnGround;
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {0, 0, 24};
+  g.nodes[1].origin = {400, 0, 24};  // no link to it
+  const auto searches = [&](bool walks) {
+    sb::PilotBot b;
+    b.pilot.g = &g;
+    b.goals = {1};
+    const sb::CmdSource next = sb::pilot_source(b);
+    int n = 0;
+    for (int k = 0; k < 100; k++) {  // a second of commands
+      if (walks) me.origin.y += 10;
+      next.next(next.ctx, sv, 0, 10);
+      n += b.no_way_ms == 0 ? 1 : 0;
+    }
+    me.origin.y = 0;
+    return n;
+  };
+  CHECK(searches(false) == 4);
+  CHECK(searches(true) == 100);
+  me.flags = 0;  // in the air he may land by a way at any moment
+  CHECK(searches(false) == 100);
+}

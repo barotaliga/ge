@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <vector>
 
 #include "bot/brain/pilot_step_parts.hpp"
@@ -78,7 +79,10 @@ void see_movers(Pilot& p, const PilotSense& s) {
       if (slot == nullptr && v.ent < 0) slot = &v;
     }
     if (slot == nullptr) continue;
-    if (slot->ent == now.ent && slot->z != now.absmin.z) slot->moved_at = p.clock_s;
+    if (slot->ent == now.ent && slot->z != now.absmin.z) {
+      slot->moved_at = p.clock_s;
+      slot->up = now.absmin.z > slot->z;
+    }
     slot->ent = now.ent;
     slot->z = now.absmin.z;
   }
@@ -305,6 +309,87 @@ void board_the_nearer(Pilot& p, const PilotSense& s) {
   }
 }
 
+// Whether the jump `l` onto the top of a platform that rises and sinks between two stops, a moment
+// at the one it is boarded at, comes down with the platform there when it is begun now, from the
+// run-up's start or a standing jump's foot (cool1's pumps: half a second at the bottom, his flight
+// two thirds of one; jumped at as they stood there, he met their side seven times in ten). Nothing
+// for any other link or platform.
+static std::optional<bool> lands_in_step(const Pilot& p, const PilotSense& s, const NavLink& l,
+                                         int32_t a, int32_t b) {
+  constexpr float kMoment_s = 1;      // a longer wait is caught as it stands there
+  constexpr float kRun = 300;         // the run to the lip and the flight, units a second
+  constexpr float kOff_s = 0.1f;      // getting up to it
+  constexpr float kStand_s = 0.5f;    // a standing jump up and onto it, at the least
+  constexpr float kMoving_s = 0.15f;  // it moves when its height changed this lately
+  constexpr float kNear = 12;         // this near the stop as he lands is at it, units
+  if (l.kind != NavKind::jump || l.mover < 0 || l.stop < 0 || node(*p.g, a).mover == l.mover)
+    return std::nullopt;
+  const NavMover* rest = mover_of(p.g->movers, l.mover);
+  const NavMover* now = mover_of(s.movers, l.mover);
+  if (rest == nullptr || now == nullptr || rest->stops.size() != 2 || l.stop > 1 ||
+      rest->stop_wait_s.size() != 2 || rest->speed <= 0 || elevator(*rest))
+    return std::nullopt;
+  const auto k = static_cast<size_t>(l.stop);
+  const float wait = rest->stop_wait_s[k], over = rest->stop_wait_s[1 - k];
+  const Vec3f far = rest->stops[1 - k] - rest->stops[k];
+  if (wait <= 0 || wait > kMoment_s || across({}, far) > 1 || far.z == 0) return std::nullopt;
+  const Pilot::MoverSeen* seen = nullptr;
+  for (const Pilot::MoverSeen& v : p.movers_seen)
+    if (v.ent == l.mover) seen = &v;
+  if (seen == nullptr || seen->moved_at < 0) return std::nullopt;
+  const Vec3f S = node(*p.g, a).origin, T = node(*p.g, b).origin;
+  const float flight = across(S, T) / kRun;
+  const float lead = l.speed > 0 ? across(s.origin, S) / kRun + kOff_s + flight
+                                 : std::max(kStand_s, flight + kOff_s);
+  // Until it is at the stop next, and gone from it again.
+  const float still = static_cast<float>(p.clock_s - seen->moved_at);
+  const float dz = platform_at(*rest, *now).z - rest->stops[k].z;
+  const float way = far.z < 0 ? -far.z : far.z, off = dz < 0 ? -dz : dz;
+  float in = 0, out = wait - still;
+  if (still < kMoving_s) {
+    const bool away = seen->up == (far.z > 0);
+    in = (away ? 2 * way - off : off) / rest->speed + (away ? over : 0.f);
+    out = in + wait;
+  } else if (off > way * 0.5f) {  // stood at its other stop
+    in = way / rest->speed + std::max(0.f, over - still);
+    out = in + wait;
+  }
+  const float slack = kNear / rest->speed;
+  const float round = 2 * way / rest->speed + wait + over;
+  float at = lead;
+  while (at >= 0) {
+    if (at >= in - slack && at <= out + slack) return true;
+    at -= round;
+  }
+  return false;
+}
+
+bool jump_out_of_step(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b) {
+  return !lands_in_step(p, s, l, a, b).value_or(true);
+}
+
+bool off_what_floats(Pilot& p, const PilotSense& s, Want& w) {
+  const Vec3f lo = s.origin + kPlayerMins, hi = s.origin + kPlayerMaxs;
+  for (const NavMover& m : s.movers) {
+    if (lo.x >= m.absmax.x || hi.x <= m.absmin.x || lo.y >= m.absmax.y || hi.y <= m.absmin.y ||
+        lo.z < m.absmax.z - kStepHeight || lo.z > m.absmax.z + kStandUp)
+      continue;
+    // The side least far to his box's far edge.
+    const float side[4] = {m.absmax.x - lo.x, hi.x - m.absmin.x, m.absmax.y - lo.y,
+                           hi.y - m.absmin.y};
+    const float yaws[4] = {0, 180, 90, 270};
+    size_t near = 0;
+    for (size_t k = 1; k < 4; k++)
+      if (side[k] < side[near]) near = k;
+    w.yaw = unwrap(yaws[near], p.yaw);
+    w.forward = 1;
+    w.side = 0;
+    p.brink_free = true;  // the water under it is where he goes
+    return true;
+  }
+  return false;
+}
+
 // Whether a platform waits at none of its stops.
 bool never_waits(const NavMover& m) {
   return std::none_of(m.stop_wait_s.begin(), m.stop_wait_s.end(), [](float w) { return w > 0; });
@@ -416,6 +501,8 @@ bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t
       const float in = passing_s(*rest, static_cast<size_t>(l.stop)) > 0 || never_waits(*rest)
                            ? std::max(kAtStop, rest->speed * kStepOn_s)
                            : kAtStop;
+      // Jumped onto: held at the jump's start till it would land in step (`jump_out_of_step`).
+      if (lands_in_step(p, s, l, a, b)) return false;
       const size_t stop = static_cast<size_t>(l.stop);
       if (l.kind == NavKind::jump && piston(*rest, stop)) {
         if (!piston_goes(p, *rest, stop, d.z)) return true;
@@ -1006,9 +1093,57 @@ bool held_by_open_door(const Pilot& p, const PilotSense& s, int32_t a) {
          leaf_in_way(n.origin, n.origin, false, now->absmin, now->absmax);
 }
 
+// Hung halfway up the ladder he was climbing, its foot's node: planned from there, a way that goes
+// up starts with the same climb and he keeps the rungs. No node is near him there, or only the
+// top's, walked at from under it: with a new goal in mid climb (fact1's ladder, a monster over its
+// top seen and lost from sight in turn) he let go and fell, nine climbs in a row.
+int32_t climbs_from(const Pilot& p, const PilotSense& s) {
+  constexpr float kOnRungs = 40;  // this near the climb's line across, units
+  if (p.ladder_from < 0 || p.ladder_to < 0 || s.onground || s.waterlevel >= 2) return -1;
+  const Vec3f foot = node(*p.g, p.ladder_from).origin, top = node(*p.g, p.ladder_to).origin;
+  const bool between = s.origin.z > foot.z && s.origin.z < top.z - kLadderOver;
+  return between && std::min(across(s.origin, foot), across(s.origin, top)) < kOnRungs
+             ? p.ladder_from
+             : -1;
+}
+
+// Come down on a ledge between two floors (a rail's foot, a sill), the node nearest him the one
+// on the floor he fell from, over a step up: the way starts at the nearest floor below he drops to
+// straight off it, or the pilot walks at the wall under the one above (bunk1's shaft, half a
+// minute and more each time he missed its lift). -1: no such ledge, or no such floor.
+int32_t off_ledge(const Pilot& p, const PilotSense& s, int32_t from) {
+  constexpr float kAside = 96;  // the floor below looked for this far aside
+  constexpr float kUnder = 96;  // and this far under him
+  constexpr float kOver = 4;    // the node over him more than this past a step up
+  const NavGraph& g = *p.g;
+  const NavNode& n = node(g, from);
+  if (!s.onground || s.world == nullptr || s.waterlevel > 0 || n.swim ||
+      n.origin.z <= s.origin.z + kStepHeight + kOver)
+    return -1;
+  int32_t best = -1;
+  float best_d = kAside * kAside;
+  for (size_t k = 0; k < g.nodes.size(); k++) {
+    const NavNode& c = g.nodes[k];
+    const float dz = s.origin.z - c.origin.z;
+    if (c.swim || c.mover >= 0 || dz < 0 || dz > kUnder) continue;
+    const float d = across(s.origin, c.origin);
+    if (d * d >= best_d) continue;
+    const Vec3f over{c.origin.x, c.origin.y, s.origin.z};
+    const HullTrace out = player_trace(*s.world, s.origin, over);
+    if (out.startsolid || out.fraction < 1) continue;
+    const HullTrace down = player_trace(*s.world, over, c.origin);
+    if (down.fraction < 1 && down.endpos.z > c.origin.z + 1) continue;
+    best = static_cast<int32_t>(k);
+    best_d = d * d;
+  }
+  return best;
+}
+
 int32_t plan_from(const Pilot& p, const PilotSense& s) {
+  if (const int32_t foot = climbs_from(p, s); foot >= 0) return foot;
   int32_t from = nav_nearest(*p.g, s.origin);
   if (from < 0) return s.onground && s.world != nullptr ? floor_beside(p, s) : from;
+  if (const int32_t below = off_ledge(p, s, from); below >= 0) return below;
   from = from_the_water(p, s, from);
   if (s.onground) {
     std::vector<int32_t> shut(p.shut.begin(), p.shut.end());
@@ -1077,6 +1212,29 @@ void ladder_line(const PilotSense& s, Vec3f A, float face, Want& w) {
     w.jump = false;
     w.side = past > 0 ? -1.f : 1.f;
   }
+}
+
+int32_t swum_under(const Pilot& p, const PilotSense& s, int32_t b) {
+  constexpr size_t kSoon = 8;  // links on that the ride is looked for in
+  constexpr float kField = 8;  // clear of the mover's sides by this much is clear of its field
+  if (!p.set.swim_waits || s.waterlevel < 2) return -1;
+  for (size_t k = p.k; k + 1 < p.route.size() && k < p.k + kSoon; k++) {
+    const NavLink* l = link_of(*p.g, p.route[k], p.route[k + 1]);
+    if (l == nullptr || l->kind != NavKind::ride) continue;
+    const NavMover* rest = mover_of(p.g->movers, l->mover);
+    const NavMover* now = mover_of(s.movers, l->mover);
+    if (rest == nullptr || now == nullptr || moving_platform(*rest) || rest->top_called) return -1;
+    const float up = now->absmin.z - rest->absmin.z;
+    if (up <= kRideRest || aboard(p, s, l->mover)) return -1;
+    const auto in_its_way = [&](Vec3f o) {
+      return o.x + kPlayerMaxs.x > rest->absmin.x - kField &&
+             o.x + kPlayerMins.x < rest->absmax.x + kField &&
+             o.y + kPlayerMaxs.y > rest->absmin.y - kField &&
+             o.y + kPlayerMins.y < rest->absmax.y + kField && o.z < now->absmin.z;
+    };
+    return in_its_way(s.origin) || in_its_way(node(*p.g, b).origin) ? l->mover : -1;
+  }
+  return -1;
 }
 
 void wait_afloat(Pilot& p, const PilotSense& s, int32_t ent, int32_t a, Want& w) {
