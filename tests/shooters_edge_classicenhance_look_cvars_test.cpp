@@ -108,3 +108,16 @@ TEST(the_shadowing_lights_follow_their_cvars_at_medium_and_high) {
   c.execute("r_shadows_live_quality low");
   CHECK(modern().caster_lights == 0 && modern().moving_casters == 0);
 }
+
+// A fog belongs to the level it was given on: on the next one the command says the map's own again.
+TEST(the_fog_command_answers_for_the_level_drawn) {
+  lk::Picture p;
+  con::Console c;
+  add_both(c, p);
+  c.execute("fog 0.03 0.8 0.5 0.25; fog");
+  CHECK_MSG(c.output().back() == "The fog was last set to 0.03 0.8 0.5 0.25 1 0.",
+            c.output().back());
+  p.fog_level = p.fog_serial;  // the next level's world shown (client/map_load.cpp)
+  c.execute("fog");
+  CHECK_MSG(c.output().back() == "The fog is the map's own.", c.output().back());
+}

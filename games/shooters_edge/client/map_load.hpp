@@ -184,7 +184,7 @@ struct LoadWindow {
   ge::gpu::Device* device = nullptr;
   uint32_t width = 0, height = 0;
   wgpu::TextureFormat format = wgpu::TextureFormat::Undefined;
-  const look::Picture* picture = nullptr;
+  look::Picture* picture = nullptr;  // its `fog_level` written as a world is shown
   std::span<const ge::viewmodel::HeldModel> weapons;
   const SearchPath* files = nullptr;
   const GameAdapter* adapter = nullptr;
