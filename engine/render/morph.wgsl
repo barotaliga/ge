@@ -29,6 +29,7 @@
 #set material = material
 #set living_material = living material
 #include "render/wgsl/frame.wgsl"
+#include "render/wgsl/folded_normal.wgsl"
 #include "render/wgsl/warp.wgsl"
 #include "render/wgsl/relight.wgsl"
 #include "render/wgsl/relight_body.wgsl"
@@ -132,16 +133,6 @@ fn rotate(q: vec4f, v: vec3f) -> vec3f {
 struct Posed {
   position: vec3f,
   normal: vec3f,
-}
-
-// The normal folded onto the octahedron, unfolded (render/morph.hpp's unfold_normal).
-fn unfold_normal(word: u32) -> vec3f {
-  let f = unpack2x16snorm(word);
-  var n = vec3f(f, 1.0 - abs(f.x) - abs(f.y));
-  let t = max(-n.z, 0.0);
-  n.x += select(t, -t, n.x >= 0.0);
-  n.y += select(t, -t, n.y >= 0.0);
-  return normalize(n);
 }
 
 fn posed(m: Model, a: u32, b: u32, t: f32, idx: u32) -> Posed {
