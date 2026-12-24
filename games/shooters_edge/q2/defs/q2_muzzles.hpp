@@ -304,6 +304,8 @@ enum class Q2Stance : uint8_t { first, second, ducked, burst, prone, falling, fa
 
 // The gekk's mouth as it spits: no gun, so no value.
 inline constexpr Q2Muzzle kQ2SpitMouth{-18, -0.8f, 26};
+// The parasite's, its tongue out.
+inline constexpr Q2Muzzle kQ2ParasiteMouth{24, 0, 6};
 
 struct Q2GunShot {
   int at = 0;     // the value whose place it leaves from; 0: no gun of its own (it has only an eye)
