@@ -523,11 +523,13 @@ struct RemixFigure {
   std::string_view skin;
 };
 
-// Quake III Arena's players wear the others' one-piece figures (its window draws them,
-// q3/client/q3_worn_figure.hpp); the others wear its default figure, its three parts joined into
-// one (a `file` ending in a slash names the figure's folder: classic/figure_parts.hpp).
+// Quake III Arena's and Return to Castle Wolfenstein's players wear the others' one-piece figures
+// (its window draws them, q3/client/q3_worn_figure.hpp); the others wear its default figure, its
+// three parts joined into one (a `file` ending in a slash names the figure's folder:
+// classic/figure_parts.hpp).
 inline constexpr std::array<RemixFigure,
-                            remix_rows(2, SE_REMIX_Q1_Q2, SE_REMIX_Q1_Q3, SE_REMIX_Q2_Q3)>
+                            remix_rows(2, SE_REMIX_Q1_Q2, SE_REMIX_Q1_Q3, SE_REMIX_Q2_Q3) +
+                                remix_rows(1, SE_REMIX_RTCW_Q1, SE_REMIX_RTCW_Q2, SE_REMIX_RTCW_Q3)>
     kRemixFigures{
 #if SE_REMIX_Q1_Q2
         RemixFigure{"q1", "q2", "male", "", ""},
@@ -540,6 +542,15 @@ inline constexpr std::array<RemixFigure,
 #if SE_REMIX_Q2_Q3
         RemixFigure{"q3", "q2", "male", "", "grunt"},
         RemixFigure{"q2", "q3", "sarge", "models/players/sarge/", ""},
+#endif
+#if SE_REMIX_RTCW_Q1
+        RemixFigure{"rtcw", "q1", "q1", "progs/player.mdl", ""},
+#endif
+#if SE_REMIX_RTCW_Q2
+        RemixFigure{"rtcw", "q2", "male", "", "grunt"},
+#endif
+#if SE_REMIX_RTCW_Q3
+        RemixFigure{"rtcw", "q3", "sarge", "models/players/sarge/", ""},
 #endif
     };
 

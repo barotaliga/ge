@@ -6,3 +6,6 @@ Labs: `se-remix`, `se-client --game=rtcw --remix-items=1`
 The other way round from M77gi, and best after it: the item roles and the maps' words it writes serve both. The rules
 need a side, a spawn and an objective from maps that have none, so a plain match without objectives comes
 first.
+
+`cr_player`'s rows are in (`kRemixFigures`, `profiles/remix_arsenal.hpp`): Quake's player, Quake II's male in the
+grunt skin and Quake III Arena's sarge.

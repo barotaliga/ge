@@ -3,6 +3,10 @@
 // `gfx.wad/NAME` from Quake's archive of pictures in its palette's colours, a `.pcx` with Quake
 // II's see-through colour cut out, and anything else as content/open.hpp's `open_picture` reads it.
 //
+// A game that keeps two of a picture, one dark for a list and one lit for the thing in use
+// (`NAME_select` beside `NAME`), is asked for the lit one: the dark one is nearly black and is lost
+// on another game's bar.
+//
 // `square/NAME` is NAME in the middle of a clear square as wide as its longer side, for a bar whose
 // places are square.
 //
@@ -11,6 +15,7 @@
 //
 // ge:summary A thing's bar picture read from its own game's packs, and fitted into another's space
 // ge:keywords thing_picture fitted-picture gfx-wad pcx weapon-icon bar-icon cr_items
+// ge:keywords lit-picture select-icon
 // ge:skill classic ui
 // ge:test tests/shooters_edge_thing_labels_test.cpp
 #pragma once

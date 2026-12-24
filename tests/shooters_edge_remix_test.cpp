@@ -622,6 +622,20 @@ TEST(cr_items_names_whose_items_a_map_gets) {
   CHECK(s.enabled);
 }
 
+// Return to Castle Wolfenstein's players wear each older game's (M77gn), never the other way.
+TEST(cr_player_dresses_return_to_castle_wolfensteins_players) {
+  using shooters_edge::profiles::remix_figure;
+  const auto* ranger = remix_figure("rtcw", "q1");
+  CHECK(ranger != nullptr && ranger->folder == "q1" && ranger->file == "progs/player.mdl");
+  const auto* grunt = remix_figure("rtcw", "q2");
+  CHECK(grunt != nullptr && grunt->folder == "male" && grunt->file.empty() &&
+        grunt->skin == "grunt");
+  const auto* sarge = remix_figure("rtcw", "q3");
+  CHECK(sarge != nullptr && sarge->folder == "sarge" && sarge->file == "models/players/sarge/");
+  for (const std::string_view played : {"q1", "q2", "q3", "rtcw"})
+    CHECK(remix_figure(played, "rtcw") == nullptr);
+}
+
 // The players' figure (M18u5): `cr_player` names the game whose figure every player is drawn as,
 // read from the remix's files: Quake II's marine on Quake's players,
 // Quake's own figure (which stands alone, outside players/) on Quake II's.
