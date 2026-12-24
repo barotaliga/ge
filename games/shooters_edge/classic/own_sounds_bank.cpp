@@ -1,12 +1,14 @@
 // The bank of our own sounds (own_sounds.hpp): every sound's row. Their voices are beside it, a
-// file a kind of thing: own_sounds_guns.hpp, own_sounds_items.hpp, own_sounds_powers.hpp, and what
-// only a mission pack plays, own_sounds_packs.hpp.
+// file a kind of thing: own_sounds_guns.hpp, own_sounds_items.hpp, own_sounds_powers.hpp, what
+// only a mission pack plays, own_sounds_packs.hpp, and what only Return to Castle Wolfenstein does,
+// own_sounds_arms.hpp.
 //
 // ge:summary The bank of our own weapons' and items' sounds: the length and the level of each
 // ge:keywords own-sounds sound-bank voices shot blast loop saw rail plasma room-clearer own_sounds
 // ge:skill audio classic original-assets
 // ge:test tests/classic_own_sounds_test.cpp
 #include "shooters_edge/classic/own_sounds.hpp"
+#include "shooters_edge/classic/own_sounds_arms.hpp"
 #include "shooters_edge/classic/own_sounds_guns.hpp"
 #include "shooters_edge/classic/own_sounds_items.hpp"
 #include "shooters_edge/classic/own_sounds_packs.hpp"
@@ -614,6 +616,78 @@ constexpr OwnSound kSounds[] = {
      .voices = kFlightTaken,
      .seconds = 0.85f,
      .level_db = -15},
+    {.name = "heavy_pistol_fire",
+     .what = "a big pistol: all body, the slide back and home",
+     .voices = kHeavyPistolFire,
+     .seconds = 0.36f,
+     .level_db = -12},
+    {.name = "submachine_gun_fire",
+     .what = "one round, quick and wooden",
+     .voices = kSubmachineGunFire,
+     .seconds = 0.24f,
+     .level_db = -14},
+    {.name = "silent_gun_fire",
+     .what = "the bolt is louder than the shot",
+     .voices = kSilentGunFire,
+     .seconds = 0.16f,
+     .level_db = -21},
+    {.name = "automatic_rifle_fire",
+     .what = "a rifle's round from a gun that goes on: crack and ring",
+     .voices = kAutomaticRifleFire,
+     .seconds = 0.4f,
+     .level_db = -12},
+    {.name = "scoped_rifle_fire",
+     .what = "one shot, and the hills give it back",
+     .voices = kScopedRifleFire,
+     .seconds = 1.2f,
+     .level_db = -10},
+    {.name = "night_rifle_fire",
+     .what = "the same rifle through a can",
+     .voices = kNightRifleFire,
+     .seconds = 0.3f,
+     .level_db = -17},
+    {.name = "far_shot",
+     .what = "any of them from far off: the roll without the crack",
+     .voices = kFarShot,
+     .seconds = 0.8f,
+     .level_db = -20},
+    {.name = "flame_start",
+     .what = "the pilot catching the stream",
+     .voices = kFlameStart,
+     .seconds = 0.36f,
+     .level_db = -15},
+    {.name = "flame_run",
+     .what = "a stream of fire, held",
+     .voices = kFlameRun,
+     .seconds = 1.6f,
+     .level_db = -15,
+     .loops = true},
+    {.name = "flame_idle",
+     .what = "the pilot licking at the nozzle",
+     .voices = kFlameIdle,
+     .seconds = 1.2f,
+     .level_db = -28,
+     .loops = true},
+    {.name = "reload_magazine",
+     .what = "the catch, the empty one out, the full one home, the slide",
+     .voices = kReloadMagazine,
+     .seconds = 1.6f,
+     .level_db = -18},
+    {.name = "reload_clip",
+     .what = "rounds pressed out of a clip, the bolt shut on them",
+     .voices = kReloadClip,
+     .seconds = 1.5f,
+     .level_db = -18},
+    {.name = "tube_turned",
+     .what = "a tube turned three times and seated",
+     .voices = kTubeTurned,
+     .seconds = 0.75f,
+     .level_db = -20},
+    {.name = "overheat",
+     .what = "a barrel too hot to fire, hissing",
+     .voices = kOverheat,
+     .seconds = 1.0f,
+     .level_db = -18},
 };
 
 }  // namespace
