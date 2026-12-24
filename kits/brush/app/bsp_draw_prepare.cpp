@@ -171,7 +171,8 @@ void over_layers(BspDraw& d, const Scene& s, const r::FrameView& view, bool by_s
       stack.push_back({n.child[1 - near], false});
       continue;
     }
-    const auto [first, count] = m.node_surfaces[size_t(node)];
+    const brush::Map::NodeSurfaces& own = m.node_surfaces[size_t(node)];
+    const uint32_t first = own.first, count = own.count;  // apart: Scene::face_runs says why
     for (uint32_t k = count; k-- > 0;)
       if (!by_sight || (first + k < seen.size() && seen[first + k] != 0)) add(first + k, 0);
     stack.push_back({n.child[near], false});

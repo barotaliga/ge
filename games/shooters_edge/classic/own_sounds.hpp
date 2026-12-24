@@ -5,7 +5,7 @@
 // filters) rendered once into samples, the same on every machine.
 //
 // - WHICH (`own_sound_of`): a row a sound file of a game's, by its name under `sound/`; empty for
-//   what is none of ours, which stays the game's (a voice, a door, a power).
+//   what is none of ours, which stays the game's (a voice, a door, a key).
 // - HOW THEY ARE MADE: iron, wood, brass and powder, as the models are. A shot is a crack (white
 //   noise, its top falling fast), a body (a low tone falling, driven), the metal of the gun moving
 //   after it (short high tones that share no scale) and the air it leaves behind (a darker noise,

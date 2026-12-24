@@ -1,6 +1,6 @@
 // Our own things as the HUD's pictures (own_icons.hpp).
 //
-// ge:summary Draws each of our weapons, boxes, armour and health as a picture for a game's HUD
+// ge:summary Draws each of our weapons, boxes, armour, health and powers as a picture for a HUD
 // ge:keywords own-icons hud-icon weapon-icon ammo-icon own_icon own_icon_of own_icon_rows
 // ge:skill classic ui original-assets
 // ge:test tests/classic_own_icons_test.cpp
@@ -11,6 +11,7 @@
 
 #include "morph/overview_mesh.hpp"
 #include "overview/mesh_picture.hpp"
+#include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/classic/own_items.hpp"
 #include "shooters_edge/classic/own_weapons.hpp"
 
@@ -33,6 +34,10 @@ constexpr OwnIconRow kRows[] = {
     {"q1", "sb_armor1", "armour_light"},
     {"q1", "sb_armor2", "armour_medium"},
     {"q1", "sb_armor3", "armour_heavy"},
+    {"q1", "sb_invis", "power_veil"},
+    {"q1", "sb_invuln", "power_ward"},
+    {"q1", "sb_suit", "power_suit"},
+    {"q1", "sb_quad", "power_damage"},
     {"q2", "w_blaster", "pistol"},
     {"q2", "w_shotgun", "shotgun"},
     {"q2", "w_sshotgun", "double_shotgun"},
@@ -53,6 +58,11 @@ constexpr OwnIconRow kRows[] = {
     {"q2", "i_combatarmor", "armour_medium"},
     {"q2", "i_bodyarmor", "armour_heavy"},
     {"q2", "i_health", "health_small"},
+    {"q2", "p_quad", "power_damage"},
+    {"q2", "p_invulnerability", "power_ward"},
+    {"q2", "p_silencer", "power_hush"},
+    {"q2", "p_rebreather", "power_breath"},
+    {"q2", "p_envirosuit", "power_suit"},
     {"q3", "icons/iconw_gauntlet", "power_saw"},
     {"q3", "icons/iconw_machinegun", "machine_gun"},
     {"q3", "icons/iconw_shotgun", "double_shotgun"},
@@ -86,6 +96,14 @@ constexpr OwnIconRow kRows[] = {
     {"q3", "icons/iconh_yellow", "health_medium"},
     {"q3", "icons/iconh_red", "health_large"},
     {"q3", "icons/iconh_mega", "health_mega"},
+    {"q3", "icons/quad", "power_damage"},
+    {"q3", "icons/envirosuit", "power_suit"},
+    {"q3", "icons/haste", "power_haste"},
+    {"q3", "icons/invis", "power_veil"},
+    {"q3", "icons/regen", "power_regen"},
+    {"q3", "icons/flight", "power_flight"},
+    {"q3", "icons/teleporter", "carry_door"},
+    {"q3", "icons/medkit", "carry_case"},
 };
 
 struct View {
@@ -98,7 +116,8 @@ constexpr float kBright = 1.35f;  // a dark iron thing on a dark bar
 // A box says its size in its name, armour and health their kind; the rest is a weapon.
 bool is_gun(std::string_view thing) {
   return !thing.ends_with("_small") && !thing.ends_with("_large") &&
-         !thing.starts_with("armour_") && !thing.starts_with("health_");
+         !thing.starts_with("armour_") && !thing.starts_with("health_") &&
+         !thing.starts_with("power_") && !thing.starts_with("carry_");
 }
 
 // A long gun's muzzle raised, so that in a square picture it lies from corner to corner and not as
@@ -149,10 +168,10 @@ overview::Mesh own_icon_mesh(std::string_view thing, bool fine) {
       sheet = &arms->sheets[it->second.sheet].picture;
     }
   if (model == nullptr)
-    if (const OwnItems* vitals = own_items("vitals", &error))
-      if (const OwnItem* item = vitals->find(thing)) {
+    if (const OwnItems* items = own_items(kOwnThings, &error))
+      if (const OwnItem* item = items->find(thing)) {
         model = &item->body;
-        sheet = &vitals->pictures[item->picture];
+        sheet = &items->pictures[item->picture];
       }
   if (model == nullptr) return {};
   // A halved copy of its picture: an icon reads far fewer texels than the whole has.

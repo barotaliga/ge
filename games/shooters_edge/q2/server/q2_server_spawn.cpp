@@ -112,7 +112,7 @@ void register_cvars(Q2Server& s) {
                        "map (classic remix).",
                .kind = con::CvarKind::text,
                .values = "\"\": the game's own (the default); q1: Quake's, which never ducks; q3: "
-                         "Quake III Arena's"});
+                         "Quake III Arena's; rtcw: Return to Castle Wolfenstein's"});
   s.cvars.add({.name = "sv_physics",
                .fallback = "",
                .flags = con::kServer,
@@ -120,7 +120,8 @@ void register_cvars(Q2Server& s) {
                        "landing, swimming, harm from a fall, the slide along walls and the steps "
                        "climbed) (classic remix).",
                .kind = con::CvarKind::text,
-               .values = "\"\": the game's own (the default); q1: Quake's; q3: Quake III Arena's"});
+               .values = "\"\": the game's own (the default); q1: Quake's; q3: Quake III Arena's; "
+                         "rtcw: Return to Castle Wolfenstein's"});
   s.cvars.add({.name = "sv_speedcheck",
                .fallback = "0",
                .flags = con::kServer,

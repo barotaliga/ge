@@ -21,8 +21,9 @@
 // up
 //   to one most, and all of it takes the same share of a blow, so no pickup is ever worse than what
 //   it lies on.
+// - **Powers** (`kOwnPowers`): their names alone; what one does, and for how long, is each game's.
 //
-// The models are content/models/view, items, arms, shots and vitals (`own_weapons.hpp`,
+// The models are content/models/view, items, arms, shots, vitals and powers (`own_weapons.hpp`,
 // `own_items.hpp`).
 //
 // ge:summary Our own weapons, ammunition, armour and health in numbers, one set for every game
@@ -256,6 +257,19 @@ inline constexpr OwnArmourRow kOwnArmour[] = {
     {"armour_heavy", 150},
 };
 
+// The powers and what is carried for later: what each does and for how long stays the game's
+// rules'.
+struct OwnPowerRow {
+  std::string_view name;   // own_items.hpp's
+  std::string_view title;  // as a player reads it
+};
+inline constexpr OwnPowerRow kOwnPowers[] = {
+    {"power_damage", "Damage"},    {"power_ward", "Ward"},          {"power_veil", "Veil"},
+    {"power_suit", "Diving Suit"}, {"power_breath", "Breath"},      {"power_hush", "Hush"},
+    {"power_haste", "Haste"},      {"power_regen", "Healing"},      {"power_flight", "Flight"},
+    {"carry_door", "Door Away"},   {"carry_case", "Surgeon's Box"},
+};
+
 // A row by its name or kind; null for one no row has.
 constexpr const OwnArm* own_arm(std::string_view name) {
   for (const OwnArm& a : kOwnArms)
@@ -270,6 +284,11 @@ constexpr const OwnAmmoRow* own_ammo(OwnAmmoKind kind) {
 constexpr const OwnHealthRow* own_health(std::string_view name) {
   for (const OwnHealthRow& h : kOwnHealth)
     if (h.name == name) return &h;
+  return nullptr;
+}
+constexpr const OwnPowerRow* own_power(std::string_view name) {
+  for (const OwnPowerRow& p : kOwnPowers)
+    if (p.name == name) return &p;
   return nullptr;
 }
 constexpr const OwnArmourRow* own_armour(std::string_view name) {

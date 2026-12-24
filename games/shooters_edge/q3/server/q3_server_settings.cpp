@@ -32,7 +32,8 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
                  "the slide along walls, the steps climbed and the ground found) (classic "
                  "remix).",
          .kind = con::CvarKind::text,
-         .values = "\"\": the game's own (the default); q1: Quake's; q2: Quake II's"});
+         .values = "\"\": the game's own (the default); q1: Quake's; q2: Quake II's; rtcw: Return "
+                   "to Castle Wolfenstein's"});
   c.add({.name = "sv_body",
          .fallback = "",
          .flags = con::kServer,
@@ -41,7 +42,7 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
                  "(classic remix).",
          .kind = con::CvarKind::text,
          .values = "\"\": the game's own (the default); q1: Quake's, which never crouches; q2: "
-                   "Quake II's"});
+                   "Quake II's; rtcw: Return to Castle Wolfenstein's"});
   c.add({.name = "bot_enable",
          .fallback = "1",
          .flags = con::kServer | con::kLatch,

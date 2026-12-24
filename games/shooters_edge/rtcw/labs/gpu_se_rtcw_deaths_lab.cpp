@@ -71,7 +71,7 @@ enum class Struck : uint8_t { kRound, kBlast, kPieces };
 struct Stood {
   std::string line;  // "model/skin/head"
   float at[3] = {};
-  int32_t rests = 0, dies = 0;  // its clips
+  int32_t rests = 0, dies = 0, rises = 0;  // its clips
 };
 
 // The first of `names` in the figure's table, 0 none.
@@ -82,20 +82,23 @@ int32_t clip_of(const gc::RtcwFigure& f, std::initializer_list<std::string_view>
   return 0;
 }
 
-// The row's scene at `now`: on their feet, then struck and dead.
-cl::RtcwScene staged(const std::vector<Stood>& row, float yaw, int32_t now, Struck by) {
+// The row's scene at `now`: on their feet, then struck and dead, and from `rise_ms` (0: never) up
+// again by their own clip, as a medic's patient or a zombie.
+cl::RtcwScene staged(const std::vector<Stood>& row, float yaw, int32_t now, Struck by,
+                     int32_t rise_ms) {
   cl::RtcwScene scene;
   scene.time_ms = now;
-  const bool dead = now >= kKillMs;
+  const bool risen = rise_ms > 0 && now >= rise_ms;
+  const bool dead = now >= kKillMs && !risen;
   for (size_t n = 0; n < row.size(); ++n) {
     const Stood& s = row[n];
-    if (!dead || by != Struck::kPieces) {
+    if (now < kKillMs || by != Struck::kPieces) {
       cl::RtcwSceneFigure f;
       f.entity = int32_t(n) + 1;
       f.look = int32_t(n) + 1;
       std::copy_n(s.at, 3, f.origin);
       f.angles[1] = yaw + 150;
-      f.legs_anim = f.torso_anim = dead ? s.dies : s.rests;
+      f.legs_anim = f.torso_anim = dead ? s.dies : risen ? s.rises : s.rests;
       f.dead = dead;
       f.stands = !dead;
       if (dead) f.flags = gc::kRtcwFlagDead;
@@ -185,6 +188,7 @@ void run(gl::Lab& lab) {
     s.rests = clip_of(figure,
                       {"relaxed_idle", "alert_idle", "idle", "combat_idle", "stand", "legs_idle"});
     s.dies = clip_of(figure, {"death_chest", "death_gut", "death", "dead", "both_death"});
+    s.rises = clip_of(figure, {"revive"});
     const float aside = (float(n) - float(names.size() - 1) / 2) * kApart;
     s.at[0] = v.origin[0] + ax * ahead + ay * aside;
     s.at[1] = v.origin[1] + ay * ahead - ax * aside;
@@ -209,8 +213,10 @@ void run(gl::Lab& lab) {
   std::vector<std::string> lines{multi ? "multi" : ""};
   for (const Stood& s : row) lines.push_back(s.line);
   models.figures = lines;
-  const std::vector<int32_t> moments{kKillMs - 100, kKillMs + 150, kKillMs + 400,
-                                     int32_t(lab.arg_num("seconds") * 1000)};
+  std::vector<int32_t> moments{kKillMs - 100, kKillMs + 150, kKillMs + 400,
+                               int32_t(lab.arg_num("seconds") * 1000)};
+  const auto rise_ms = int32_t(lab.arg_num("rises") * 1000);
+  if (rise_ms > 0) moments = {rise_ms - 25, rise_ms, rise_ms + 200, rise_ms + 400, rise_ms + 1500};
   std::vector<gl::Picture> sheet;
   std::vector<std::string> words;
   for (const bool fallen : {false, true}) {
@@ -240,7 +246,7 @@ void run(gl::Lab& lab) {
     blood.models = &cl::world_models(*world);
     size_t shown = 0;
     for (int32_t now = 0; shown < moments.size(); now += kStepMs) {
-      const cl::RtcwScene scene = staged(row, v.eye.yaw, now, by);
+      const cl::RtcwScene scene = staged(row, v.eye.yaw, now, by, rise_ms);
       cl::FxFrame fx;
       fx.scene = &scene;
       ge::ui::DrawList overlay;
@@ -283,6 +289,9 @@ const gl::LabSpec kSpec{
      {"ahead", "150", "units from the eye to the row"},
      {"pitch", "12", "degrees the eye looks down"},
      {"seconds", "2.6", "the last moment shown"},
+     {"rises", "0",
+      "seconds from the start until they get up again by their own clip (a zombie, a medic's "
+      "patient), shown in five moments; 0: they stay down"},
      {"beside", "1", "0: the fallen bodies alone"},
      {"id", "", "the shot's name; empty: --by"},
      {"width", "480", "a picture's width"},

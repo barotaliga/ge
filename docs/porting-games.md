@@ -182,7 +182,7 @@ Return to Castle Wolfenstein's, which is still being ported).
 | Music the game directs itself (calm, tense, a fight) | The game's own `GameScreen` answers `direct_music` each frame (`client/directed_music.hpp`): the file, whether it goes round, the restart count, two loudnesses; it is told the file's end. A game that says nothing plays its level's track (`demo_music`, `level_music`) | `rtcw/client/rtcw_music` | None in the original | None in the original | None in the original | Has it (`rtcw/client/rtcw_music`) |
 | Single player and multiplayer programs that share a folder but not their packs | Its load order gives each program's (`load_order_of(content, multiplayer)`); its network module answers `remote_multiplayer`, its recording reader sets `DemoState::multiplayer`; the window mounts the right packs | `rtcw/net/rtcw_remote` | None in the original | None in the original | None in the original | Has it; the multiplayer program's ranking of its packs is being put right (M77bh) |
 | Quality ladder | `r_quality 0` to `10`, 0 pixel-matched to the original, `vid_ref`, a pixel-match lab (§ The quality setting) | all three | Has it | Has it | Has it | Needs: 0 held to the original's frames on some of its maps, 1 to 10 unfinished (M77g) |
-| Remix | Every `cr_` part works both ways: the game's maps, weapons, items, figures, physics, announcer and bots offered to the others and theirs to it, reached by role through `defs/` (§ Remix) | `q1/`, `q2/`, `q3/` | Has it | Has it | Has it: items with their hit rules (M65t), weapons and figures both ways, its bots in the others (M93b, M93i) | Partly (M77k): its weapons and items in Quake (M77gg), the others' weapons, items and movement in its rules and its window (M77gj, M77gl, M77gm, M77go) and their figures, maps and sounds (M77gn); the rest is M77gi |
+| Remix | Every `cr_` part works both ways: the game's maps, weapons, items, figures, physics, announcer and bots offered to the others and theirs to it, reached by role through `defs/` (§ Remix) | `q1/`, `q2/`, `q3/` | Has it | Has it | Has it: items with their hit rules (M65t), weapons and figures both ways, its bots in the others (M93b, M93i) | Has it but for its bots (M77k): its weapons and items in Quake (M77gg), the others' weapons, items and movement in its rules and its window (M77gj, M77gl, M77gm, M77go) and their figures, maps and sounds (M77gn); its maps, soldier, movement, boxes and sounds in theirs (M77gi). Left: its bots in the others |
 | The ledger | Four halves (client, client game and menus, rules, server), the reference's commit pinned in each, measured against the client players use today as well as the original | `q3` (halves), `q2` (modern reference) | Needs: the modern inventories folded in (the four halves are there: `q1-ledger-client`, `-cgame-menus`, `-server`, `-game`) | Needs: the client game's half named apart | Needs: the modern client's inventory | Has it, in five parts (the rules of each program apart), measured against the original |
 
 When a game's column says Missing or Needs, the cell is a debt on M93, never a second pattern: the
@@ -451,6 +451,12 @@ Remix plays one game with another's maps, items, figures, movement or mod. So ev
 game module is either **lifted a layer** (when it is truly shared) or **reachable through the
 module's tables** (the adapter, the rules runner's calls, item roles), so remix asks for it by
 role and never by game. A game uses only its own assets everywhere except remix.
+
+**A map of a game whose rules are not to be played** (sides, classes, objectives, a scripted campaign) is
+rewritten once, as it is read, into the plainest words of its family (starts, doors, buttons, triggers, walls),
+and goes the way every map of that family already goes; the played rules learn nothing new. What waits for a
+rule nobody plays is left open or left out, never shut. A map with no items gets a set laid offline and kept as
+rows (`classic/lay_items.hpp`), since finding every floor a player reaches takes seconds.
 
 ## Taking a game in: installs, discs, images and the soundtrack
 

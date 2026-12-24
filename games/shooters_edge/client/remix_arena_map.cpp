@@ -134,6 +134,8 @@ constexpr std::string_view kShared[] = {"worldspawn",
                                         "func_plat",
                                         "func_train",
                                         "path_corner",
+                                        "func_explosive",
+                                        "func_door_rotating",
                                         "info_notnull",
                                         "trigger_multiple",
                                         "trigger_hurt"};

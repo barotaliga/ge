@@ -16,3 +16,21 @@ step in `games/shooters_edge/rtcw/server/rtcw_tester_plans.hpp`:
 
 Look first at where he stands: a place beside the line of fire in the plan has mended more than any change
 to how he fights. Every change moves every fight, so judge by all four skills, not one run.
+
+**What M77gp gives this game's side.** The shared player has all fifteen habits now, so the ways round
+them kept in `rtcw_tester*` can go one at a time, each held by all 88 runs. Its host has three new answers
+to give, and until it gives them the player does as before: `SoloGun::heat` (0 to 1, how near the gun is
+to stopping), `SoloThing::spun_up` (a gun that must turn first is up to speed on him) and
+`SoloView::doomed` (no moment to save: an alarm is on its way to losing the mission).
+
+Its 88 runs on the shared player as M77gp left it, over the four skills: castle 174 deaths, chateau 35, sfm
+124, dig 136 (98 on skill 3), norway 104, village2 100 (55 on skill 0), boss2 111 on the other three skills,
+every other level under 80. Most trails differ from the recorded ones, so all 88 are to be recorded anew.
+
+**boss2 on skill 3 does not end within its 600 deaths** (it took 235 before: a gamble at each try). He does
+beat the boss there, 33 times in 855 tries, with 1 to 75 health left, and falls to its helpers seconds later; then he
+has to beat it again. The shared run now asks for a save the moment a `slay` step's foe is dead, and this
+game's host says no to it (`SoloHost::save`: under 55 health only when the last save is three minutes old). Letting
+that one save through is the first thing to try. The second: he loses 5 to 8 health a second while the boss is
+500 to 800 units off and does it next to no harm there, and within 300 units takes 13 a second and deals 160;
+so `SoloThing::spun_up`, or a stand round a corner in the plan, saves him most of what he has.

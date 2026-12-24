@@ -210,6 +210,10 @@ consteval Q3WornItem own_healing(std::string_view place, std::string_view name) 
   const OwnHealthRow& h = *own_health(name);
   return {.class_name = place, .amount = h.points, .over = h.limit > kOwnHealthFull, .model = name};
 }
+// A power keeps the seconds this game gives it.
+consteval Q3WornItem own_power(std::string_view place, std::string_view name) {
+  return {.class_name = place, .model = name};
+}
 consteval Q3WornItem own_plate(std::string_view place, std::string_view name) {
   return {.class_name = place, .amount = own_armour(name)->points, .model = name};
 }
@@ -223,6 +227,14 @@ inline constexpr Q3WornItem kQ3WornOwnItems[] = {
     own_detail::own_healing("item_health", "health_medium"),
     own_detail::own_healing("item_health_large", "health_large"),
     own_detail::own_healing("item_health_mega", "health_mega"),
+    own_detail::own_power("item_quad", "power_damage"),
+    own_detail::own_power("item_enviro", "power_suit"),
+    own_detail::own_power("item_haste", "power_haste"),
+    own_detail::own_power("item_invis", "power_veil"),
+    own_detail::own_power("item_regen", "power_regen"),
+    own_detail::own_power("item_flight", "power_flight"),
+    own_detail::own_power("holdable_teleporter", "carry_door"),
+    own_detail::own_power("holdable_medkit", "carry_case"),
     own_detail::own_box("ammo_bullets", OwnAmmoKind::bullets, "bullets_small"),
     own_detail::own_box("ammo_shells", OwnAmmoKind::shells, "shells_small"),
     own_detail::own_box("ammo_grenades", OwnAmmoKind::rockets, "rockets_small", 1,

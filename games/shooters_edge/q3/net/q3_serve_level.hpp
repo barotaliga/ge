@@ -26,8 +26,9 @@ using Q3ServeLevel = server::Q3MapLevel;
 
 // Reads the map file `bytes` as level `name` (q3_read_map_level).
 inline bool q3_serve_read_level(std::span<const uint8_t> bytes, std::string_view name,
-                                Q3ServeLevel& out, std::string& error, bool remix = false) {
-  return server::q3_read_map_level(bytes, name, out, error, remix);
+                                Q3ServeLevel& out, std::string& error, bool remix = false,
+                                std::string_view script = {}) {
+  return server::q3_read_map_level(bytes, name, out, error, remix, script);
 }
 // Starts `level` on the server (false with `serve.fault` when the rules cannot start on it).
 bool q3_serve_start(Q3Serve& serve, const Q3ServeLevel& level);

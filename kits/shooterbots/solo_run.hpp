@@ -6,10 +6,14 @@
 // reads one back, and says when the level lets him go or calls the game lost.
 //
 // SAVES. The first is made as he enters. Another is made in a quiet moment: nobody seen for a
-// little, well enough, on the ground, some seconds after the last. When he dies the newest is
-// loaded. One that has been died from `tries` times is given up for the one before it, and the
-// longer nothing gets better the further back he goes; the first is never given up. Each load is
-// played a little otherwise.
+// little, well enough, on the ground, with breath to spare, some seconds after the last, and never
+// while the host calls the level as good as lost (`SoloView::doomed`). As soon as the foe of a
+// `slay` step is dead he saves too, whoever else is about and with hardly any health. When he dies
+// the newest is loaded. One that has been died from `tries` times is given up for the one before
+// it, and the longer nothing gets better the further back he goes; the first is never given up.
+// Each load is played a little otherwise, and no two alike. What of the level killed him, or shut
+// him in, and no foe, the run keeps through the loads and tells him of (`SoloPlayer::heed`), and it
+// gives such a save up after two tries: what the level does, it does again.
 //
 // STUCK. The time spent at each step is counted by the run, through every load, so that dying over
 // and over in one place is not taken for getting on. Too long at a step: back to before the step
@@ -58,6 +62,7 @@ struct SoloRules {
   float saves_every = 12;  // s
   float quiet = 1.2f;      // s since a foe was seen
   float well = 0.3f;       // of his health
+  float dived = 0.35f;     // of his breath: spent more than that, nothing is saved
   int tries = 3;           // of one save
   int loads = 300;
   float step_s = 240;     // played at one step with nothing new set going, loads and all

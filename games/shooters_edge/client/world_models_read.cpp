@@ -37,6 +37,7 @@
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/enhance/models.hpp"
 #include "shooters_edge/classic/enhance/replace.hpp"
+#include "shooters_edge/classic/figure_bones.hpp"
 #include "shooters_edge/classic/figure_parts.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
@@ -353,21 +354,23 @@ void read_figures(const SearchPath& files, std::span<const uint8_t> palette, Mod
   // A figure that stands apart from players/ (classic remix's `cr_player`,
   // profiles/remix_arsenal.hpp's `kRemixFigures`), read as its row's folder when the files hold
   // it, in its own pictures, its frames mapped from the game's figure's: Quake's in Quake II's
-  // window, and Quake III Arena's three parts in either, joined into one
-  // (classic/figure_parts.hpp).
+  // window, and Quake III Arena's three parts or Return to Castle Wolfenstein's soldier on bones
+  // in either, joined into one (classic/figure_parts.hpp, classic/figure_bones.hpp).
   const std::vector<std::string>& game_frames =
       !m.player_frames.empty() ? m.player_frames : own_frames;
   for (const profiles::RemixFigure& f : profiles::kRemixFigures) {
     const std::string folder(f.folder), path(f.file);
-    const bool parts = path.ends_with('/');  // a third-family figure's folder
+    const bool parts = path.ends_with('/');  // a figure's folder: made into one model
     if (path.empty() || game_frames.empty() || m.figures.contains(folder)) continue;
     if (!parts && !m.player_frames.empty()) continue;  // Quake's figure is Quake's own
     OpenedModel opened;
     std::string error;
     if (parts) {
       std::vector<uint8_t> legs;
-      if (find_file(files, path + "lower.md3", legs).empty()) continue;  // not these files' game
-      if (!ge::classic::figure_parts(files, f.folder, opened, error)) {
+      const bool bones = ge::classic::figure_bones_at(files, path);
+      if (!bones && find_file(files, path + "lower.md3", legs).empty()) continue;  // not theirs
+      if (!(bones ? ge::classic::figure_bones(files, path, f.skin, opened, error)
+                  : ge::classic::figure_parts(files, f.folder, opened, error))) {
         if (!error.empty()) not_drawn("model", path, error);
         continue;
       }
