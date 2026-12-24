@@ -163,6 +163,21 @@ void scald(RtcwGameRules& r, int32_t slot, bool suited) {
   if (is_cast(r, slot)) w.quiet_until = now + kAgainMs;
 }
 
+// Slime does this game's own players nothing: its maps have none to speak of. The older games' maps
+// have pools of it, and there it burns.
+void corrode(RtcwGameRules& r, int32_t slot, bool suited) {
+  constexpr int32_t kByDepth = 4, kAgainMs = 1000;
+  const RtcwPeril& p = r.perils[size_t(slot)];
+  RtcwWounds& w = r.wounds[size_t(slot)];
+  const int32_t now = r.game.level_time;
+  if (!r.set.foreign || p.depth == 0 || (p.liquid & gc::kRtcwSlime) == 0 || suited) return;
+  if (health_of(r, slot) <= 0 || w.quiet_until > now) return;
+  w.quiet_until = now + kAgainMs;
+  rtcw_harm(r, {.target = slot,
+                .damage = kByDepth * p.depth,
+                .cause = cause_of(r, gc::kRtcwDeathSlime, gc::kRtcwMpDeathSlime)});
+}
+
 // A fall, by the event the move said it with: its harm (0: none), and how long the legs are gone.
 struct Fall {
   int32_t event, harm, stunned_ms;
@@ -269,6 +284,7 @@ void rtcw_perils_frame(RtcwGameRules& r) {
         r.game.clients[size_t(slot)].powerups[gc::kRtcwPowerBattlesuit] > r.game.level_time;
     drown(r, slot, suited);
     scald(r, slot, suited);
+    corrode(r, slot, suited);
     r.game.single() ? burn(r, slot) : rtcw_match_burn(r, slot);
   }
 }

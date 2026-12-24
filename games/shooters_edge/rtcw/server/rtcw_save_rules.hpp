@@ -148,9 +148,9 @@ template <class Io>
 void describe(Io& io, RtcwGameRules& v) {
   auto& [set, game, space, tracer, campaign, level, held, fell_at, seats, cast_keep, cast_last,
          aim_was, cast_owner, door_parts, breaks, items, switches, fittings, furnishings, dressings,
-         devices, hung, swarms, targets, match, rounds, camera, noises, wounds, perils, fires,
-         crushed, told, speaking, missiles, spots, entity_count, dice, voice, texts, texts_changed,
-         out, drops, doors, saves, console, printed, fault] = v;
+         devices, hung, swarms, foreign, targets, match, rounds, camera, noises, wounds, perils,
+         fires, crushed, told, speaking, missiles, spots, entity_count, dice, voice, texts,
+         texts_changed, out, drops, doors, saves, console, printed, fault] = v;
   const size_t places = seats.size();
   const size_t text_count = texts.size();
   ge::classic::save_all(io, game, space, campaign, fell_at, seats, cast_keep, cast_last, cast_owner,

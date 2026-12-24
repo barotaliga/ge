@@ -10,6 +10,8 @@
 #include <algorithm>
 #include <bit>
 #include <cstring>
+#include <string>
+#include <string_view>
 
 #include "bake/scene.hpp"
 #include "core/size.hpp"
@@ -132,7 +134,15 @@ std::vector<TraceProbeHit> probe_trace(gpu::Device& device, const TraceScene& sc
   wgpu::ComputePipelineDescriptor desc{};
   desc.label = "trace.probe";
   desc.layout = make_pipeline_layout(device, "trace.probe", {layout, scene.layout});
-  desc.compute.module = gpu::create_shader(device, wgsl::trace_probe, "trace_probe");
+  // The walk with every node it reads counted, in this shader alone.
+  std::string text{wgsl::trace_probe};
+  constexpr std::string_view kRead = "let n = trace_nodes[stack[top]];";
+  constexpr std::string_view kCount = "trace_visits += 1u; ";
+  for (size_t at = text.find(kRead); at != text.npos;
+       at = text.find(kRead, at + kCount.size() + kRead.size())) {
+    text.insert(at, kCount);
+  }
+  desc.compute.module = gpu::create_shader(device, text, "trace_probe");
   desc.compute.entryPoint = "probe_main";
   const wgpu::ComputePipeline pipeline = device.device.CreateComputePipeline(&desc);
   wgpu::BufferDescriptor rb_desc{};
@@ -162,6 +172,7 @@ std::vector<TraceProbeHit> probe_trace(gpu::Device& device, const TraceScene& sc
       out[i].t = h[0];
       out[i].normal[0] = h[1], out[i].normal[1] = h[2], out[i].normal[2] = h[3];
       out[i].body = h[4] > 0.5f;
+      out[i].visits = static_cast<uint32_t>(h[5]);
     }
   }
   rb.Unmap();

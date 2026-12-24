@@ -264,7 +264,8 @@ RtcwMoveOut rtcw_cast_move_to(ge::gen3::BotLib& lib, RtcwCastThink& t, RtcwCastM
   g.mins = {-kGoal.half, -kGoal.half, -kGoal.half};
   g.maxs = {kGoal.half, kGoal.half, kGoal.half};
   g.no_slow_approach = goal.entity >= 0 && goal.entity == t.follow && !t.slow;
-  const ge::gen3::BotMoveResult r = ge::gen3::bot_move_to_goal(lib, m.ms, &g, rtcw_cast_ways());
+  const ge::gen3::BotMoveResult r =
+      ge::gen3::bot_move_to_goal(lib, m.ms, &g, goal.ways != 0 ? goal.ways : rtcw_cast_ways());
   m.blocked = r.blocked;
   if (r.failure) {
     out.failure = true;
