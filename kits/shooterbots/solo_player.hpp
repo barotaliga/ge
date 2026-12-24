@@ -14,13 +14,16 @@
 //
 // ON THE WAY he takes what he can use, the worse off he is from the further away, and leaves what
 // takes too long; opens doors with his hand, shoots what a shot opens, waits for lifts beside and
-// not under them, stands still on them. Held up, he does as held_up.hpp says.
+// not under them, stands still on them. Held up, he does as held_up.hpp says; a place or a leap
+// missed twice is left out of his ways for a while. What came to nothing from one place he tries
+// from another near by.
 //
 // FOES: any he has a clear line to. The gun is the one that gives most for that distance; its aim
 // allows for the flight of what it throws; and it goes off once his view is close to a point of the
 // foe that is in the open. He gives ground to claws and fists, sidesteps over floor he knows,
-// reloads between fights, and with little life or nothing to shoot looks for a corner. A foe that
-// takes no harm from him is dropped for a time.
+// reloads between fights, in a long quiet the other guns too, and with little life, nothing to
+// shoot or a gun run hot looks for a corner. A foe that takes no harm from him is dropped for a
+// time.
 //
 // He is a plain value: a copy is all of him, so a saved game keeps one beside it and a loaded one
 // puts it back. What he learnt of the level's ground is apart (`SoloGround`, solo_mind.hpp) and
@@ -56,9 +59,9 @@ class SoloPlayer {
   // His keys for the next `seconds`. `why` (may be null) is told what he decides when it changes.
   SoloKeys turn(const SoloView& view, SoloGround& ground, float seconds,
                 ge::ai::Why* why = nullptr);
-  // After a load: he waits `seconds` and fights a little otherwise, so that the same save does not
-  // end the same way.
-  void begin_again(double now, float seconds, uint32_t turn);
+  // After a load, the `turn`th: he waits a little and fights a little otherwise, and never twice
+  // alike, so that the same save does not end the same way.
+  void begin_again(double now, uint32_t turn);
 
   [[nodiscard]] size_t step() const { return step_; }
   [[nodiscard]] const SoloStep* doing() const {
@@ -70,11 +73,16 @@ class SoloPlayer {
   [[nodiscard]] int32_t foe() const { return him_.id; }
   [[nodiscard]] int32_t errand() const { return aside_.thing; }
   [[nodiscard]] double foe_seen() const { return him_.seen; }
+  // How long his head has been under water, s.
+  [[nodiscard]] float dived(double now) const {
+    return dived_ < 0 ? 0 : static_cast<float>(now - dived_);
+  }
   [[nodiscard]] const Way& way() const { return legs_.way; }
   // What he is at, for whoever watches: the step, the aims, the foe.
   [[nodiscard]] std::string words(const SoloView& view) const;
 
  private:
+  static constexpr float kNoDepth = -1e9f;
   // One turn: what he is told, the ground he knows, its length in seconds, and his keys.
   struct Now {
     const SoloView& v;
@@ -94,7 +102,10 @@ class SoloPlayer {
   void at_the_end(Now& now, const SoloAim& aim);
   bool lifted(Now& now) const;
   bool opens_ahead(Now& now);
+  bool stops_for(const SoloThing& t, double now);
   void held_up(Now& now, bool waits);
+  void missed(double now);
+  void keep_depth(Now& now);
   void look_at(const SoloView& v, Vec3f at, float near);
   void look(Now& now);
   [[nodiscard]] bool climbs() const;
@@ -108,18 +119,22 @@ class SoloPlayer {
   void got_on(int32_t thing);
   bool stray(Now& now);
   void push(const SoloThing& t, const char* why);
+  void wake(Now& now, const SoloThing& sleeper);
+  [[nodiscard]] bool ask_bars(Now& now, const WayGoal& goal, size_t& looks);
   void pick_prize(Now& now);
   [[nodiscard]] float wants(const SoloView& v, const SoloThing& t) const;
+  [[nodiscard]] bool under_fire(const SoloView& v, const SoloThing& prize) const;
   [[nodiscard]] bool noted(const std::vector<solo_mind::Noted>& list, int32_t thing,
                            double now) const;
 
   // solo_fight.cpp: foes.
-  void pick_foe(const SoloView& v);
+  void pick_foe(const SoloView& v, double passed);
   void fight(Now& now);
   void legs(Now& now, const SoloThing& foe, float far);
   [[nodiscard]] const SoloGun* best_gun(const SoloView& v, float far, bool blast) const;
   void hide(Now& now);
-  void load(Now& now) const;
+  void load(Now& now);
+  void fill_another(Now& now);
 
   const SoloPlan* plan_ = nullptr;
   size_t step_ = 0, moved_ = 0;  // `moved_`: what of the level had moved when he last looked
@@ -130,6 +145,8 @@ class SoloPlayer {
   solo_mind::Look eyes_;
   solo_mind::Aside aside_;
   solo_mind::Legs legs_;
+  solo_mind::Filling filling_;
+  std::vector<solo_mind::Miss> misses_;
   WayFeet feet_;
   HeldUp held_;
   Vec3f away_;  // the way he gives ground
@@ -140,7 +157,11 @@ class SoloPlayer {
   // `strayed_`: not before this; `settling_`: until then what he set going has its time;
   // `shut_since_`: no way to the step, and nothing known that opens one.
   double strayed_ = -1, settling_ = -1, shut_since_ = -1, wait_until_ = -1;
+  double hid_ = -100;                      // when he last came out of hiding
   double hide_again_ = 0, looked_ = -100;  // and when he last looked round for foes
+  double dived_ = -1;                      // his head under since
+  float depth_ = kNoDepth;                 // where he keeps himself in the water while he waits
+  uint32_t question_ = 0;  // what he has asked of the ground (`SoloGround::question`)
   float my_health_ = 0;
   uint32_t salt_ = 0;
   // `stands_`: the foe has his legs. `used_`: the hand's key was down.

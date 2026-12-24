@@ -23,7 +23,14 @@ constexpr float kStep = 40;                    // units of floor a side step ask
 constexpr float kBlade = 60;                   // units a blade reaches
 constexpr float kOwnBlast = 130;               // units, nearer than which his own blast reaches him
 constexpr float kSpread = 11;                  // half of what he aims at, units
-constexpr double kHides = 3, kHidesAgain = 7;  // s
+constexpr double kHides = 3, kHidesAgain = 5;  // s
+constexpr double kHidesSoon = 1;               // s, from a gun that is up to speed on him
+constexpr float kTooHot = 0.9f, kCool = 0.6f;  // of the heat a gun stops at
+constexpr float kTough = 500;                  // health: one worth going up to with a gun that
+constexpr float kUpTo = 180;                   // scatters, so near, units
+constexpr double kFillsAfter = 3;              // s of quiet, before he sees to his other guns
+constexpr double kFillsFor = 6, kFillsNot = 60;  // s, one has to be loaded; one that was not
+constexpr float kFillsAt = 500;                  // units: the range he reckons their worth for
 constexpr double kPeace = 8;        // s, one let be has before a hit makes him a foe again
 constexpr float kRoomAway = 160;    // units of floor that are as good as any
 constexpr float kArmsLength = 140;  // units, kept from any foe: they all strike at who is near
@@ -38,9 +45,19 @@ bool shows(const SoloView& v, const SoloThing& t, Vec3f& at) {
   return v.clear(at, t.id);
 }
 
+// Its magazine wants filling, and he has what goes in.
+bool runs_low(const SoloGun& g) {
+  return g.magazine > 0 && g.in_it >= 0 && g.shots > g.in_it && g.in_it < g.magazine * 0.6f;
+}
+
+// Its shots spread, so that most of them miss from afar.
+bool scatters(const SoloGun& g) {
+  return g.row->curve == WeaponCurve::double_ || g.row->curve == WeaponCurve::heavy;
+}
+
 }  // namespace
 
-void SoloPlayer::pick_foe(const SoloView& v) {
+void SoloPlayer::pick_foe(const SoloView& v, double passed) {
   const bool hurt = v.me.health < my_health_;
   if (hurt) {
     // Whoever did it is his affair again, after a while.
@@ -90,13 +107,23 @@ void SoloPlayer::pick_foe(const SoloView& v) {
   if (foe->id != him_.id) {
     him_.id = foe->id;
     him_.since = him_.hurt = v.now;
-    him_.health = foe->health;
+    him_.health = him_.whole = foe->health;
   }
   him_.clear = shows(v, *foe, at);
+  // Out of sight for a blink the clocks of a fight in vain stand still; for longer they begin anew.
+  // The second of them runs whoever he shoots at, for two in turn would each set the first back.
+  const double blink = v.now - him_.seen;
+  if (foe->health < him_.health || blink > static_cast<double>(habits_.blinks) || blink < 0)
+    him_.hurt = him_.any_hurt = v.now;
+  else if (!him_.clear) {
+    him_.hurt = std::min(v.now, him_.hurt + passed);
+    him_.any_hurt = std::min(v.now, him_.any_hurt + passed);
+  }
   if (him_.clear) him_.seen = v.now;
-  if (foe->health < him_.health || !him_.clear) him_.hurt = v.now;
   him_.health = foe->health;
-  if (v.now - him_.hurt > static_cast<double>(habits_.unhurt)) {
+  if (v.now - him_.hurt > static_cast<double>(habits_.unhurt) ||
+      v.now - him_.any_hurt > 2 * static_cast<double>(habits_.unhurt)) {
+    him_.any_hurt = v.now;
     left_.push_back({him_.id, v.now + static_cast<double>(habits_.let_be)});
     if (aims_.size() > 1 && aims_.back().thing == him_.id) aims_.resize(1);
     him_.id = kSoloNobody;
@@ -174,7 +201,15 @@ void SoloPlayer::legs(Now& now, const SoloThing& foe, float far) {
     return;
   }
   away_ = {};
-  const auto turn = static_cast<int64_t>((v.now - him_.since) / kSide) + salt_;
+  // Up to a very tough one with a gun that scatters, as far as there is floor.
+  for (const SoloGun& g : v.guns)
+    if (g.row->bit == v.me.gun && scatters(g) && him_.whole >= kTough && foe.keep_off <= 0 &&
+        far > kUpTo && solo_floor(v, to, kStep) && in_sight(to * kStep))
+      keys.ahead = 1;
+  // Each load he sidesteps to another beat.
+  const double beat = static_cast<double>(salt_) * 0.7548776662466927;
+  const double side_s = kSide * (salt_ == 0 ? 1 : 0.8 + 0.4 * (beat - std::floor(beat)));
+  const auto turn = static_cast<int64_t>((v.now - him_.since) / side_s) + salt_;
   const float side = (turn & 1) != 0 ? 1.f : -1.f;
   for (const float s : {side, -side}) {
     if (!solo_floor(v, right * s, kStep) || !in_sight(right * s * kStep)) continue;
@@ -239,17 +274,23 @@ void SoloPlayer::hide(Now& now) {
   const SoloGun* held = nullptr;
   for (const SoloGun& gun : v.guns)
     if (gun.row->bit == v.me.gun) held = &gun;
-  const bool empty = v.me.loading || (held != nullptr && held->in_it == 0 && held->shots > 0);
-  if (aside_.kind == solo_mind::Errand::cover) {
+  const bool hiding = aside_.kind == solo_mind::Errand::cover;
+  const bool hot = held != nullptr && held->heat > (hiding ? kCool : kTooHot);
+  const bool empty =
+      hot || v.me.loading || (held != nullptr && held->in_it == 0 && held->shots > 0);
+  const SoloThing* foe = v.find(him_.id);
+  const bool spun_up = foe != nullptr && him_.clear && foe->spun_up;
+  const double again = spun_up ? kHidesSoon : kHidesAgain;
+  if (hiding) {
     const bool found_out = feet_.there() && him_.clear;
     if (v.now < aside_.until && !found_out && (empty || v.now < aside_.until - kHides / 2)) return;
     aside_.kind = solo_mind::Errand::none;
     legs_.stale = true;
-    hide_again_ = v.now + kHidesAgain;
+    hid_ = v.now;
     return;
   }
   const bool low = v.me.health < v.me.most_health * habits_.hides_under;
-  if (!him_.clear || (!low && !empty) || v.now < hide_again_ ||
+  if (!him_.clear || (!low && !empty && !spun_up) || v.now < hid_ + again || v.now < hide_again_ ||
       aside_.kind != solo_mind::Errand::none)
     return;
   if (!v.me.ground || climbs()) return;
@@ -283,16 +324,50 @@ void SoloPlayer::hide(Now& now) {
 }
 
 // Reloads, when neither he nor the trigger has other business.
-void SoloPlayer::load(Now& now) const {
+void SoloPlayer::load(Now& now) {
   const SoloView& v = now.v;
   SoloKeys& keys = now.keys;
   if (v.me.loading || v.me.busy || keys.fire || eyes_.fires) return;
   for (const SoloGun& g : v.guns) {
     if (g.row->bit != v.me.gun || g.magazine <= 0 || g.in_it < 0) continue;
-    const bool more = g.shots > g.in_it;
     const bool quiet = v.now - him_.seen > 1 || aside_.kind == solo_mind::Errand::cover;
-    keys.reload = more && (g.in_it == 0 || (quiet && g.in_it < g.magazine * 0.6f));
+    keys.reload = g.shots > g.in_it && (g.in_it == 0 || (quiet && runs_low(g)));
   }
+  if (!keys.reload) fill_another(now);
+}
+
+// In a long quiet the guns he does not hold as well, the one he would want most first: a tough foe
+// gives him no time for it.
+void SoloPlayer::fill_another(Now& now) {
+  const SoloView& v = now.v;
+  std::erase_if(filling_.refused, [&](const solo_mind::Noted& n) { return n.until < v.now; });
+  if (v.now - him_.seen < kFillsAfter || him_.clear || climbs() || v.me.under || eyes_.uses ||
+      now.keys.gun != 0) {
+    filling_.gun = 0;
+    return;
+  }
+  const SoloGun* best = nullptr;
+  double most = 0;
+  for (const SoloGun& g : v.guns) {
+    if (!runs_low(g) || noted(filling_.refused, g.row->bit, v.now)) continue;
+    const double worth = weapon_score(*g.row, kFillsAt, true);
+    if (worth <= most) continue;
+    most = worth;
+    best = &g;
+  }
+  if (best == nullptr) {
+    filling_.gun = 0;
+    return;
+  }
+  if (filling_.gun != best->row->bit) {
+    filling_.gun = best->row->bit;
+    filling_.until = v.now + kFillsFor;
+  }
+  // One that will not come to hand, or not load, is left.
+  if (v.now > filling_.until)
+    filling_.refused.push_back({filling_.gun, v.now + kFillsNot});
+  else
+    now.keys.gun = best->row->number;
 }
 
 }  // namespace ge::shooterbots

@@ -34,7 +34,11 @@ struct SoloGround {
   // The level's zones and moved things with the ways out he does not mean, for his turn.
   std::vector<WayZone> zones;
   std::vector<WayThing> things;
-  size_t asked = 0;  // ways looked for, over all
+  // What shuts him off, looked for a little each turn, and for which player's question it is.
+  WayBarAsk bars;
+  uint32_t question = 0;
+  int32_t about = kSoloNobody;  // the thing he wants to get to
+  size_t asked = 0;             // ways looked for, over all
 };
 
 // How he plays, where a game or a level may want it otherwise.
@@ -47,6 +51,10 @@ struct SoloHabits {
   // finds after `strays_after`.
   float unhurt = 5, let_be = 40, settles = 1.5f, strays_after = 3;
   float hides_under = 0.25f;  // of his health
+  // A foe out of sight for less than `blinks` s is still in the same fight.
+  float blinks = 3;
+  // Places looked at a turn for what shuts him off, and in all before it counts as out of reach.
+  size_t looks_a_turn = 4000, looks_at_most = 200000;
 };
 
 // One thing he wants to do, and for whose sake.
@@ -79,12 +87,14 @@ struct Step {
   int32_t thing = kSoloNobody;                     // what it is about
   double began = 0, arrived = -1;                  // `arrived`: to stand there
   bool seen = false, ready = false, rode = false;  // it was there; would have answered; had him
+  double sleeps = -1;  // it is asleep, and nothing he has not tried is known to wake it: since then
 };
 // The foe he has: last seen, seen since, last hurt by him.
 struct Foe {
   int32_t id = kSoloNobody;
   double seen = -100, since = 0, hurt = 0;
-  float health = 0;
+  double any_hurt = 0;          // and when he last did harm to anyone at all
+  float health = 0, whole = 0;  // `whole`: what it had when he met it
   bool clear = false;
 };
 // Where he looks when it is not along his way, and what he presses once he does.
@@ -104,9 +114,25 @@ struct Legs {
   Way way;
   SoloAim goal;
   bool found = false, stale = true;
+  bool waits = false;             // for a door or a lift on it
+  double opens = -1;              // he has been at what is in his way since then
   double asked = -1, press = -1;  // `press`: at its end, his body against the thing
   float again = 0;                // s before it is worth asking again
   int pressed = 0;                // so often in vain
+  std::vector<Vec3f> in_vain;     // where that was
+};
+// A place that he set out for and did not get to, and how often.
+struct Miss {
+  Vec3f at;
+  bool leap = false;
+  int times = 0;
+  double until = 0;
+};
+// A gun he takes in hand only to load it, and those that would not be.
+struct Filling {
+  int32_t gun = 0;
+  double until = 0;
+  std::vector<Noted> refused;
 };
 
 }  // namespace solo_mind

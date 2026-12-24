@@ -83,6 +83,8 @@ struct SoloThing {
   // him down for good; whether he is after the player. `health` a wall may have too.
   float health = 0, keep_off = 0;
   bool blast_only = false, awake = false;
+  // A foe whose gun has to turn before it shoots, and it has come up to speed on him.
+  bool spun_up = false;
 
   [[nodiscard]] Vec3f middle() const { return (lo + hi) * 0.5f; }
   [[nodiscard]] bool here() const { return state != SoloState::gone && state != SoloState::off; }
@@ -93,6 +95,7 @@ struct SoloGun {
   float shots = 0;      // left altogether; a blade has 1
   float in_it = -1;     // of them in its magazine, -1: it has none
   float magazine = -1;  // and how many go into it
+  float heat = 0;       // of a gun that runs hot: 1, and it stops until it has cooled
 };
 
 struct SoloSelf {
@@ -112,6 +115,9 @@ struct SoloSelf {
 
 struct SoloView {
   double now = 0;  // the level's own clock, s: it goes back with a load
+  // The level is as good as lost, though he lives: an alarm heard out, a charge that burns down.
+  // No game is saved then.
+  bool doomed = false;
   SoloSelf me;
   WayLevel way;
   WayWalker body;

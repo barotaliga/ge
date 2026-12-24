@@ -88,9 +88,7 @@ struct Run {
     player = s.player;
     out.trail.resize(s.trail);
     out.loads++;
-    // A little later, and his first sidestep to the other hand.
-    player.begin_again(view.now, 0.35f * static_cast<float>(1 + out.loads % 11),
-                       static_cast<uint32_t>(out.loads));
+    player.begin_again(view.now, static_cast<uint32_t>(out.loads));
     saved_at = view.now;
     return true;
   }
@@ -201,7 +199,8 @@ void Run::play() {
     }
     const bool quiet = view.now - player.foe_seen() > static_cast<double>(rules.quiet);
     if (!died && view.now - saved_at >= static_cast<double>(rules.saves_every) && quiet &&
-        view.me.ground && !view.me.held && view.me.on == kSoloNobody &&
+        view.me.ground && !view.me.held && view.me.on == kSoloNobody && !view.doomed &&
+        player.dived(view.now) < view.body.air_s * rules.dived &&
         view.me.health >= view.me.most_health * rules.well)
       save();
     if (!host.play(host.ctx, keys, rules.msec) || !host.look(host.ctx, view)) {

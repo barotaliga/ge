@@ -16,3 +16,9 @@ step in `games/shooters_edge/rtcw/server/rtcw_tester_plans.hpp`:
 
 Look first at where he stands: a place beside the line of fire in the plan has mended more than any change
 to how he fights. Every change moves every fight, so judge by all four skills, not one run.
+
+**What M77gp gives this game's side.** The shared player has all fifteen habits now, so the ways round
+them kept in `rtcw_tester*` can go one at a time, each held by all 88 runs. Its host has three new answers
+to give, and until it gives them the player does as before: `SoloGun::heat` (0 to 1, how near the gun is
+to stopping), `SoloThing::spun_up` (a gun that must turn first is up to speed on him) and
+`SoloView::doomed` (no moment to save: an alarm is on its way to losing the mission).

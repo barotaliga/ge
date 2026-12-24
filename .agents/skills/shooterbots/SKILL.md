@@ -42,7 +42,11 @@ plugin's layout and rules.
   (`solo_seek`, `solo_fight`; what he keeps is `solo_mind`). `solo_plan` is a level's steps as
   text, only for what the links do not say: most levels need `leave`. `solo_run` plays a level with
   saves and loads, hashes the trail, and lists what is in reach and what shuts off the rest
-  (`solo_reach`). A game's part is one struct of answers: `games/shooters_edge/labs/solo_q1.hpp`
+  (`solo_reach`). What failed is tried another way (a press from another near place, a leap missed
+  too often left out of his ways by `WayShun`); what shuts him off is asked a little a turn
+  (`WayBarAsk`). A host may also tell a gun's `heat`, a foe's gun `spun_up` and a view `doomed` (no
+  moment to save). `tests/shooterbots_solo_habits_test.cpp` holds each habit on a made hall.
+  A game's part is one struct of answers: `games/shooters_edge/labs/solo_q1.hpp`
   and `solo_q2.hpp` are the examples. No game imports it; the `campaign-play` lab and tests do.
 - **Fighting:** `bot` (the pilot with senses and aim, a slot's command source), `aim`,
   `intercept`, `dodge`, `senses`, `hearing`, `temper`, `traits`, `features`.
