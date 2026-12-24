@@ -285,6 +285,8 @@ struct Bot {
   // the view goes to `look_at` on the aim's hands, pre-aimed there, and when it is let go, back
   // onto the pilot's way the same way. `looking`: the view is the look's (or on its way back).
   bool look = false;
+  // No foe is aimed at: the last shots are for a button in reach (buttons.cpp `button_poke_look`).
+  bool foes_wait = false;
   bool looking = false;
   Vec3f look_at;
   const char* look_by = nullptr;  // who set the look (the game's name, for the trace); null: none

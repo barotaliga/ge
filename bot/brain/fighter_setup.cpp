@@ -49,6 +49,28 @@ Stats read_stats(const ge::shooterbots::BotView& s, int ent, const BotArsenal& a
   return st;
 }
 
+namespace {
+constexpr float kKept = 4;  // rounds: a shot at the button and one more, by the hungriest gun
+}  // namespace
+
+bool last_shots(const Fighter& f, const Stats& st) {
+  if (!f.keep_shots) return false;
+  bool some = false;
+  for (const BotWeapon& w : f.arsenal->weapons) {
+    if (w.ammo < 0 || w.curve == WeaponCurve::lob || !loaded(st, w)) continue;
+    if (ammo_of(st, w.ammo) > kKept) return false;
+    some = true;
+  }
+  return some;
+}
+
+bool spends(const Fighter& f, const Stats& st, const BotWeapon& w) {
+  if (!loaded(st, w)) return false;
+  if (w.ammo < 0 || w.curve == WeaponCurve::lob || !last_shots(f, st)) return true;
+  // At the button itself with no one aimed at: they are for it.
+  return f.poke >= 0 && !f.bot.aiming && f.button_spots[static_cast<size_t>(f.poke)].shoot;
+}
+
 sb::PilotSettings fighter_pilot(const sb::Features& features, const sb::Traits& traits,
                                 sb::AimSkill skill, sb::PilotHands& hands) {
   // Moves: an expert's the bunny hop on practised hands (shooterbots/pilot.hpp); an average

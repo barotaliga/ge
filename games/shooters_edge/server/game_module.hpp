@@ -15,7 +15,8 @@
 //   on the program server, which plays every map no other row takes; its `make_rules` makes that
 //   server from `ModuleRules::program`, and its `runs` answers for every program's rules.
 // - **What it lends** (`lends_things`): its weapons, items and armour for the other games' slots
-//   under classic remix, when only its module may hold their numbers.
+//   under classic remix, when only its module may hold their numbers; its monsters whole
+//   (`lends_monsters`) for the other games' campaigns.
 // - **Not built**: `game_module` answers null, so the shared code says the game is not in this
 //   build instead of running another's rules.
 //
@@ -23,6 +24,7 @@
 //
 // ge:summary The game module table: each built classic game's rules answered for the shared code
 // ge:keywords game-module module-table se_games modular-build game_module game_modules
+// ge:keywords lent_monsters lend_monsters
 // ge:keywords make_rules takes_map module-of library_rules rules_module keeps_campaign ask_load
 // ge:skill shooter
 // ge:test tests/shooters_edge_game_module_test.cpp
@@ -39,6 +41,7 @@
 
 #include "console/manual.hpp"
 #include "server/match.hpp"
+#include "shooters_edge/classic/lent_monsters.hpp"
 #include "shooters_edge/classic/lent_things.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
@@ -137,6 +140,9 @@ struct GameModule {
   // alone (its defs are not for the shared code to read): its weapons, ammunition, armour and
   // health, in static storage. Null: it lends through profiles/remix_arsenal.hpp, or nothing.
   const ge::classic::LentThings* lends_things = nullptr;
+  // The monsters it lends the others' campaigns the same way (`cr_monsters`). Null: none, or by
+  // the rows the other rules hold of it (profiles/remix_monsters.hpp).
+  const ge::classic::LentMonsters* lends_monsters = nullptr;
 };
 
 // Every module this build holds, in SE_GAMES's order.
@@ -149,6 +155,9 @@ const ge::classic::LentThings* lent_things(std::string_view id);
 // that stand in for a module (in static storage; null: the module's own again). Not while a server
 // runs: what is worn is read as a map starts.
 void lend_things(std::string_view id, const ge::classic::LentThings* things);
+// The same for its monsters (`GameModule::lends_monsters`).
+const ge::classic::LentMonsters* lent_monsters(std::string_view id);
+void lend_monsters(std::string_view id, const ge::classic::LentMonsters* monsters);
 // The module whose rules run `map` (the one whose own it is, else the first that takes it), or
 // null when a program's rules run it.
 const GameModule* module_for_map(const MapSpec& map);

@@ -342,6 +342,9 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
     while (p.k <= j) advance(p, s);
     break;
   }
+  // Up on a lift over the floor his route follows: on from where he steps off its open side.
+  if (p.mode == PilotMode::walk)
+    for (const size_t to = off_raised_lift(p, s); p.k < to;) advance(p, s);
   // Through every node already passed (several in a command near a corner).
   for (int guard = 0; p.mode != PilotMode::idle && p.mode != PilotMode::arrived && guard < 8;
        guard++) {
