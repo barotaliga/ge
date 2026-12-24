@@ -128,9 +128,10 @@ wgpu::Texture picture_map(gpu::Device& device, const char* label,
 }
 
 void bind_panes(gpu::Device& device, Glass& g) {
-  g.pane_group = make_group(device, "glass.panes", g.pane_layout,
-                            {g.corners, g.sheets, g.edges, g.stands, g.params, g.rooms.cube_view,
-                             g.room_sampler, g.lamps, g.mirror.colour_view, g.mirror.depth_view});
+  g.pane_group = make_group(
+      device, "glass.panes", g.pane_layout,
+      {g.corners, g.sheets, g.edges, g.stands, g.params, g.rooms.cube_view, g.room_sampler, g.lamps,
+       g.mirror.colour_view, g.mirror.depth_view, g.shape.depth_view, g.shape.stencil_view});
 }
 
 // How much of the view a sheet fills, roughly: its area, turned from the eye, over the distance's
@@ -276,6 +277,16 @@ void keep_rooms(Glass& g, const std::vector<Want>& want, double now) {
 
 }  // namespace
 
+void follow_glass_clock(Glass& g, double now) {
+  if (now < g.clock) {
+    for (Glass::Kept& room : g.kept) {
+      room.age = std::min(room.age, std::nextafter(now, now - 1.0));
+      room.since = std::min(room.since, now - g.settings.fade_s);
+    }
+  }
+  g.clock = now;
+}
+
 void create_glass(gpu::Device& device, gpu::PipelineSet& pipelines, Glass& g,
                   const GlassSettings& settings) {
   g.settings = settings;
@@ -306,11 +317,12 @@ void create_glass(gpu::Device& device, gpu::PipelineSet& pipelines, Glass& g,
   }
 
   const auto vf = wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment;
-  g.pane_layout = make_layout(
-      device, "glass.panes",
-      {Slot::storage_verts, Slot::storage_read, Slot::storage_shade, Slot::storage_shade,
-       Slot::uniform, Slot::cube_array, Slot::sampler, Slot::uniform, Slot::texture, Slot::depth},
-      vf);
+  g.pane_layout =
+      make_layout(device, "glass.panes",
+                  {Slot::storage_verts, Slot::storage_read, Slot::storage_shade,
+                   Slot::storage_shade, Slot::uniform, Slot::cube_array, Slot::sampler,
+                   Slot::uniform, Slot::texture, Slot::depth, Slot::depth, Slot::texture_uint},
+                  vf);
   g.picture_layout =
       make_layout(device, "glass.picture", {Slot::texture, Slot::texture, Slot::sampler},
                   wgpu::ShaderStage::Fragment);
@@ -367,6 +379,7 @@ void create_glass(gpu::Device& device, gpu::PipelineSet& pipelines, Glass& g,
   fragment.entryPoint = "fs_light";
   desc.label = "glass.light";
   g.p_light = pipelines.add_render(device, desc);
+  create_glass_shape(device, pipelines, g.shape);
   g.mirror.uniforms =
       make_buffer(device, "glass.mirror.frame", sizeof(FrameUniforms), BU::Uniform | BU::CopyDst);
   bind_glass_targets(device, g, 2, 2);
@@ -433,6 +446,9 @@ void bind_glass_targets(gpu::Device& device, Glass& g, uint32_t width, uint32_t 
   m.colour_view = m.colour.CreateView();
   m.motion_view = m.motion.CreateView();
   m.depth_view = m.depth.CreateView();
+  g.shape.width = width;
+  g.shape.height = height;
+  bind_glass_shape(device, g.shape);
   if (g.pane_group) bind_panes(device, g);
 }
 
@@ -442,6 +458,7 @@ void set_glass(gpu::Device& device, Glass& g, const glass::Plan& plan,
   g.order.clear();
   g.work = {};
   for (Glass::Kept& k : g.kept) k = {};
+  plan_glass_shape(device, g.shape, plan);
 
   std::vector<SheetRow> sheets;
   std::vector<CornerRow> corners;
@@ -462,6 +479,7 @@ void set_glass(gpu::Device& device, Glass& g, const glass::Plan& plan,
     put(row.stand_way, s.stand_way, s.stand_from);
     for (int k = 0; k < 3; ++k)
       row.tint[k] = s.picture < pictures.size() ? pictures[s.picture].tint[k] : 1.0f;
+    row.tint[3] = static_cast<float>(g.shape.plane_of[i] + 1);
     row.first_edge = s.first_edge;
     row.edges = s.edges;
     row.first_stand = s.first_stand;
@@ -558,6 +576,7 @@ const GlassWork& prepare_glass(gpu::Device& device, Glass& g, const FrameView& v
   for (const auto& [d2, i] : seen) g.order.push_back(i);
 
   const double now = view.time_s;
+  follow_glass_clock(g, now);
   keep_rooms(g, wanted(g, view.eye), now);
   for (int f = g.work.first; f < g.work.first + g.work.count; ++f) {
     FrameUniforms u = frame;
@@ -565,6 +584,7 @@ const GlassWork& prepare_glass(gpu::Device& device, Glass& g, const FrameView& v
     device.queue.WriteBuffer(g.face_uniforms[f], 0, &u, sizeof u);
   }
 
+  pick_glass_shape(device, g, view.eye, frame);
   if (figures && g.settings.figures) pick_mirror(g, view, frame);
   if (g.mirror.on)
     device.queue.WriteBuffer(g.mirror.uniforms, 0, &g.mirror.view, sizeof g.mirror.view);
@@ -604,9 +624,32 @@ const GlassWork& prepare_glass(gpu::Device& device, Glass& g, const FrameView& v
       {static_cast<float>(g.mirror.normal[0]), static_cast<float>(g.mirror.normal[1]),
        static_cast<float>(g.mirror.normal[2]), static_cast<float>(g.mirror.from)},
       {g.mirror.on ? 1.0f : 0.0f, static_cast<float>(view.near_m),
-       static_cast<float>(g.settings.behind), 0}};
+       static_cast<float>(g.settings.behind), g.shape.picked.empty() ? 0.0f : 1.0f}};
   device.queue.WriteBuffer(g.params, 0, &p, sizeof p);
   return g.work;
+}
+
+double glass_sheet_fills(const Glass& g, size_t i, const double eye[3]) {
+  return fills(g.plan.sheets[i], g.bounds[i], eye);
+}
+
+void set_glass_level(gpu::Device& device, Glass& g, std::span<const float> corners, uint32_t still,
+                     std::span<const float> sky) {
+  GlassShape& s = g.shape;
+  s.corners.assign(corners.begin(), corners.end());
+  s.level = static_cast<uint32_t>(corners.size() / 3);
+  s.still = std::min(still, s.level);
+  s.corners.insert(s.corners.end(), sky.begin(), sky.end());
+  s.vertices = {};
+  if (!s.corners.empty()) {
+    s.vertices = make_buffer(device, "glass.shape.level", s.corners.size() * sizeof(float),
+                             BU::Vertex | BU::CopyDst);
+    device.queue.WriteBuffer(s.vertices, 0, s.corners.data(), s.corners.size() * sizeof(float));
+  }
+  for (GlassShape::Plane& p : s.planes) p.made = false;
+  s.picked.clear();
+  bind_glass_shape(device, s);
+  bind_panes(device, g);
 }
 
 int glass_rooms_ready(const Glass& g) {

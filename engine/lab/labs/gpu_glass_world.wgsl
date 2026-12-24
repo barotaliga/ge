@@ -67,7 +67,8 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     light += texel.a * 1.8;
   }
   var out: FragmentOut;
-  out.colour = vec4f(texel.rgb * light * lab.bright * white_luminance(), 1.0);
+  out.colour = vec4f(texel.rgb * light * lab.bright * white_luminance(),
+                     select(1.0, 0.0, stuff.x == 3.0));  // a face of sky: a kept room holds it as sky
   out.motion = vec4f(0.0);
   return out;
 }
