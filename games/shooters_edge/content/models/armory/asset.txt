@@ -19,4 +19,4 @@ source: ../view/scoped_rifle/build.py
 source: ../view/night_rifle/build.py
 source: ../view/flamethrower/build.py
 source: ../view/iron_grenade/build.py
-budget-kib: 7168
+budget-kib: 8704
