@@ -36,8 +36,8 @@ struct Q3MapLevel {
 // Reads the map file `bytes` as level `name`. False with the reason, in a player's words,
 // when the bytes are no map, or a map of another game's family. With `remix` (classic remix) a
 // Quake or Quake II map is taken too: given brushes where it has none and its entities made these
-// rules' (q3_foreign_map.hpp).
+// rules' (q3_foreign_map.hpp); a Return to Castle Wolfenstein map too, with its own `script`.
 bool q3_read_map_level(std::span<const uint8_t> bytes, std::string_view name, Q3MapLevel& out,
-                       std::string& error, bool remix = false);
+                       std::string& error, bool remix = false, std::string_view script = {});
 
 }  // namespace shooters_edge::server

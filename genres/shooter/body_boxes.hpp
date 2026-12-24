@@ -3,22 +3,23 @@
 // game's (classic remix's `cr_player_collision`, the server line `sv_body`), so a remixed player
 // fits through the gaps and under the ceilings the other game's player would.
 //
-// | | Quake (`q1`) | Quake II (`q2`) | Quake III Arena (`q3`) |
-// | --- | --- | --- | --- |
-// | Across | 32 | 32 | 30 |
-// | Standing | -24 to 32 | -24 to 32 | -24 to 32 |
-// | Crouched | no crouch | -24 to 4 | -24 to 16 |
-// | Dead | -24 to 32 | -24 to -8 | -24 to -8 |
+// | | Quake (`q1`) | Quake II (`q2`) | Quake III Arena (`q3`) | Return to Castle Wolfenstein
+// (`rtcw`) | | --- | --- | --- | --- | --- | | Across | 32 | 32 | 30 | 36 | | Standing | -24 to 32
+// | -24 to 32 | -24 to 32 | -24 to 48 | | Crouched | no crouch | -24 to 4 | -24 to 16 | -24 to 24 |
+// | Dead | -24 to 32 | -24 to -8 | -24 to -8 | -24 to -8 |
 //
 // THE CROUCH goes with the box (a crouch is a smaller box): where the body may crouch (Quake II's
-// only on the ground, Quake III Arena's in the air too), how fast a crouched player may wish to
+// only on the ground, the two later games' in the air too), how fast a crouched player may wish to
 // go (Quake II's at most 100 units/s, in the air too; Quake III Arena's a quarter of the player's
-// top speed, on the ground), and how far the eye drops (Quake II's 24, Quake III Arena's 14).
-// The standing view's height stays the rules' own.
+// top speed, on the ground; Return to Castle Wolfenstein's 80 of its 256), and how far the eye
+// drops (Quake II's 24, Quake III Arena's 14, Return to Castle Wolfenstein's with its box, 24).
+// The standing view's height stays the rules' own. Return to Castle Wolfenstein's boxes and speeds
+// are read off the running game, its player's box and velocity frame by frame; its dead box is
+// taken as the others' and was not seen.
 //
 // ge:summary The classic games' player boxes by id: standing, crouched and dead
-// ge:keywords body-boxes player-box crouch dead-box cr_player_collision sv_body remix q1 q2 q3
-// ge:keywords body_boxes q1_body q2_body q3_body hit-box duck crouch-speed eye-drop
+// ge:keywords body-boxes player-box crouch dead-box cr_player_collision sv_body remix q1 q2 q3 rtcw
+// ge:keywords body_boxes q1_body q2_body q3_body rtcw_body hit-box duck crouch-speed eye-drop
 // ge:skill shooter move
 // ge:test tests/classic_collision_sets_test.cpp
 #pragma once
@@ -28,7 +29,7 @@
 namespace ge::shooter {
 
 struct BodyBoxes {
-  std::string_view id;  // the game's: "q1", "q2", "q3"
+  std::string_view id;  // the game's: "q1", "q2", "q3", "rtcw"
   float half;           // half the box's width and depth
   float bottom;         // the box's floor under the origin
   float stand_top;
@@ -52,22 +53,26 @@ struct BodyBoxes {
 inline constexpr BodyBoxes kQ1Body{"q1", 16, -24, 32, 32, 32, false};
 inline constexpr BodyBoxes kQ2Body{"q2", 16, -24, 32, 4, -8, true, false, 100, 0, true, 24};
 inline constexpr BodyBoxes kQ3Body{"q3", 15, -24, 32, 16, -8, true, true, 0, 0.25f, false, 14};
+inline constexpr BodyBoxes kRtcwBody{"rtcw", 18,   -24, 48,      24,    -8,
+                                     true,   true, 0,   0.3125f, false, 24};
 
-// The body of the game `id` ("q1", "q2", "q3"), or null ("" and any other: the rules' own).
+// The body of the game `id` ("q1", "q2", "q3", "rtcw"), or null ("" and any other: the rules' own).
 constexpr const BodyBoxes* body_boxes(std::string_view id) {
   if (id == kQ1Body.id) return &kQ1Body;
   if (id == kQ2Body.id) return &kQ2Body;
   if (id == kQ3Body.id) return &kQ3Body;
+  if (id == kRtcwBody.id) return &kRtcwBody;
   return nullptr;
 }
 
-// The body by its number (1 Quake's, 2 Quake II's, 3 Quake III Arena's: the form a wire carries),
-// or null; and a body's number, 0 for null.
+// The body by its number (1 Quake's, 2 Quake II's, 3 Quake III Arena's, 4 Return to Castle
+// Wolfenstein's: the form a wire carries), or null; and a body's number, 0 for null.
 constexpr const BodyBoxes* body_by_number(int number) {
-  return number == 1 ? &kQ1Body : number == 2 ? &kQ2Body : number == 3 ? &kQ3Body : nullptr;
+  constexpr const BodyBoxes* kBodies[] = {nullptr, &kQ1Body, &kQ2Body, &kQ3Body, &kRtcwBody};
+  return number > 0 && number < 5 ? kBodies[number] : nullptr;
 }
 constexpr int body_number(const BodyBoxes* body) {
-  for (int n = 1; n <= 3; ++n)
+  for (int n = 1; n <= 4; ++n)
     if (body_by_number(n) == body) return n;
   return 0;
 }

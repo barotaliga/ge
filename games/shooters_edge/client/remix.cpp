@@ -40,11 +40,11 @@ namespace pf = shooters_edge::profiles;
 constexpr std::string_view kWhoseValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's";
 
-// Quake's and Quake II's sounds are paired with each other; Return to Castle Wolfenstein's module
-// pairs its own with Quake III Arena's too.
+// Quake's and Quake II's sounds are paired with each other and every older game's with Return to
+// Castle Wolfenstein's, whose module pairs its own with Quake III Arena's too.
 constexpr std::string_view kSoundValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III "
-    "Arena's, in Return to Castle Wolfenstein alone";
+    "Arena's, in Return to Castle Wolfenstein alone; rtcw: Return to Castle Wolfenstein's";
 
 // Every game's weapons, items and figures are drawn and played in every other's.
 constexpr std::string_view kItemsValues =
@@ -54,17 +54,18 @@ constexpr std::string_view kItemsValues =
     "QuakeWorld, with no second game needed";
 constexpr std::string_view kEveryGameValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III "
-    "Arena's";
+    "Arena's; rtcw: Return to Castle Wolfenstein's";
 
 // cr_physics names a game by its body alone, so a game with no content loaded may be named too.
 constexpr std::string_view kPhysicsValues =
-    "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III Arena's";
+    "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III "
+    "Arena's; rtcw: Return to Castle Wolfenstein's, slower on foot and in no hurry to jump again";
 
 // cr_player_collision names a game by its boxes alone, so a game with no content loaded may be
 // named too; Quake's body never crouches.
 constexpr std::string_view kBodyValues =
     "\"\": the played game's own (the default); q1: Quake's, which never crouches; q2: Quake "
-    "II's; q3: Quake III Arena's";
+    "II's; q3: Quake III Arena's; rtcw: Return to Castle Wolfenstein's, the widest and tallest";
 
 // A crosshair is a picture alone, so any game's may be drawn in any other.
 constexpr std::string_view kCrosshairValues =
@@ -530,8 +531,10 @@ std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::
   if (r.physics != nullptr)
     for (const std::string_view line : r.physics->lines) lines.emplace_back(line);
   if (!r.body.empty()) lines.push_back("set sv_body \"" + std::string(r.body) + "\"");
-  // Quake II's sounds on rules of another game: its footsteps too, at each stride of a run.
-  if (r.heard == "q2" && r.played != "q2") lines.emplace_back("set g_footsteps 1");
+  // Quake II's or Return to Castle Wolfenstein's sounds on rules of another game: their footsteps
+  // too, at each stride of a run.
+  if ((r.heard == "q2" && r.played != "q2") || (r.heard == "rtcw" && r.played == "q1"))
+    lines.emplace_back("set g_footsteps 1");
   return lines;
 }
 

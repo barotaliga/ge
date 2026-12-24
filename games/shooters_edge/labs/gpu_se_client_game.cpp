@@ -1004,6 +1004,10 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     take.palette = cl::find_file(files, "gfx/palette.lmp", palette_store);
     take.figure.entity = 2;  // a client's slot the local player is not
     take.figure.modelindex = player.modelindex;
+    if (const shooters_edge::server::Q2Server* q2 =
+            l.rules ? shooters_edge::server::q2_of(*l.rules) : nullptr;
+        q2 != nullptr)  // the players' own model stands last in its list
+      take.figure.modelindex = static_cast<int>(q2->models.size()) - 1;
     take.figure.origin = {warp_at[0], warp_at[1], warp_at[2]};
     take.figure.angles = {0, warp_at[3], 0};
     take.figure.top = 4;

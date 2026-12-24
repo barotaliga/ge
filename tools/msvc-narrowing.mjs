@@ -19,6 +19,13 @@
 // In the last two the conversion is made inside the standard library's own header, where GCC and
 // Clang say nothing.
 //
+// And one that MSVC compiles without a word and then runs wrong (twice, an illegal memory access that
+// only Windows had): `const auto [first, count] = runs[i]`, an element of an array copied and bound by
+// two names, both 32 bits, the first an integer. At release its optimiser loads the copy as one
+// 64-bit word and uses the whole of it as the index. Left alone: a reference (`const auto&
+// [first, count] = runs[i]`), a pair a function returns, a loop over the pairs, three numbers or
+// more, and pairs of other sizes; none of those has been seen to go wrong.
+//
 //   node tools/msvc-narrowing.mjs build/clang              every .cpp of the tree in the build
 //   node tools/msvc-narrowing.mjs build/clang --base=REF   what a change since REF reaches (the
 //                                                        files clang-syntax.mjs picks)
@@ -31,9 +38,10 @@
 // file. A file that misses a generated header is left to the check after a whole build. With no
 // clang-query on the PATH it says so and passes, except in CI, which always has it.
 //
-// ge:summary Finds the number conversions MSVC refuses (C4244) and GCC and Clang accept
+// ge:summary Finds the code MSVC refuses (C4244) or compiles wrong and GCC and Clang accept
 // ge:keywords ci precheck msvc windows narrowing conversion c4244 int-to-float int-to-short
-// ge:keywords clang-query warnings implicit-conversion changed-files
+// ge:keywords clang-query warnings implicit-conversion changed-files structured-binding
+// ge:keywords array-pair optimiser miscompile
 // ge:skill build
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -110,6 +118,11 @@ const QUERY = [
   // Inside the standard library's headers, told at the line that asks for it.
   'match cxxConstructExpr(ours,hasDeclaration(cxxConstructorDecl(ofClass(hasAnyName("::std::pair","::std::tuple")),hasAnyConstructorInitializer(withInitializer(implicitCastExpr(tofloat,hasSourceExpression(wide))))))).bind("x")',
   'match callExpr(ours,callee(functionDecl(hasName("::std::transform"),hasDescendant(implicitCastExpr(anyOf(tosmall,tofloat),hasSourceExpression(wide)))))).bind("x")',
+  // A copied pair of 32-bit numbers, the first an integer: MSVC's optimiser, not its type check.
+  `let whole ${types("int", "unsigned int")}`,
+  `let word ${types("int", "unsigned int", "float")}`,
+  'let picked ignoringParenImpCasts(anyOf(arraySubscriptExpr(),cxxOperatorCallExpr(hasOverloadedOperatorName("[]"))))',
+  'match decompositionDecl(ours,unless(hasType(referenceType())),hasBinding(0,bindingDecl(whole)),hasBinding(1,bindingDecl(word)),unless(hasBinding(2,anything())),hasInitializer(ignoringImplicit(cxxConstructExpr(argumentCountIs(1),hasArgument(0,picked))))).bind("pair")',
 ].join("\n");
 const asked = QUERY.split("\n").filter((l) => l.startsWith("match ")).length;
 const scratch = mkdtempSync(join(tmpdir(), "narrowing-"));
@@ -132,6 +145,7 @@ if (headersFrom) {
 
 console.log(`msvc-narrowing: ${query} over ${files.length} files, ${jobs} at a time.`);
 const hits = new Set();
+const pairs = new Set();
 const unmade = [];
 const broken = [];
 let next = 0;
@@ -146,6 +160,7 @@ function one() {
     p.on("error", (err) => (text += String(err)));
     p.on("close", () => {
       for (const m of text.matchAll(/^(\S+?:\d+:\d+): note: "x" binds here/gm)) hits.add(relative(ROOT, m[1]));
+      for (const m of text.matchAll(/^(\S+?:\d+:\d+): note: "pair" binds here/gm)) pairs.add(relative(ROOT, m[1]));
       // "N matches." ends every answer; fewer than the questions and one of them did not run.
       if (/fatal error: '[^']+' file not found/.test(text)) unmade.push(file);
       else if ((text.match(/^\d+ match(es)?\.$/gm) ?? []).length !== asked) broken.push(`${file}: ${text.trim().split("\n").find((l) => !/^\d+ match|^$/.test(l)) ?? "no answer"}`);
@@ -169,6 +184,13 @@ if (hits.size) {
     `msvc-narrowing: ${hits.size} conversions Windows refuses (above), which GCC and Clang accept.\n` +
       "next: write each as a float (`on ? 5.0f : 10.0f`, `{0.0f, start}`), or static_cast to the type it becomes (in std::transform, inside its function).",
   );
-  process.exit(1);
 }
+if (pairs.size) {
+  for (const h of [...pairs].sort()) console.error(`${h}: error: an array's pair of 32-bit numbers copied into two names; MSVC's optimiser reads both as one index.`);
+  console.error(
+    `msvc-narrowing: ${pairs.size} pairs Windows may read wrong at release (above): it compiles them, then crashes.\n` +
+      "next: read the two apart (`const uint32_t first = runs[i][0], count = runs[i][1];`).",
+  );
+}
+if (hits.size || pairs.size) process.exit(1);
 console.log(`msvc-narrowing: ${files.length - unmade.length} files clean.`);

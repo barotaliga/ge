@@ -175,4 +175,28 @@ inline constexpr SoundVoice kPowerGone[] = {
     tone(Wave::sine, 98, 49, 420, 0.3f, 0.2f, 180, 20, 0, 0, 0, 0),
 };
 
+// The two guards (content/models/gear), a fire screen and an iron parasol: folded iron set down,
+// and the cell's lamp on it lit or let go out.
+inline constexpr SoundVoice kGuardTaken[] = {
+    tone(Wave::sine, 294, 0, 420, 0.2f, 0, 0, 0, 0, 0.15f, 0, 0),
+    tone(Wave::sine, 811, 0, 260, 0.12f, 0, 0, 0, 0, 0.15f, 0, 0),
+    noise(70, 0.5f, Color::pink, FilterType::bandpass, 900, 400, 0.9f, 0, 0, 0, 0.1f),
+    noise(240, 0.3f, Color::white, FilterType::bandpass, 3200, 2100, 2.2f, 90, 40, 60, 0.1f),
+    tone(Wave::sine, 349, 0, 380, 0.17f, 0, 330, 0, 0, 0.15f, 0, 0),
+    tone(Wave::sine, 967, 0, 220, 0.1f, 0, 330, 0, 0, 0.15f, 0, 0),
+    noise(60, 0.45f, Color::brown, FilterType::lowpass, 800, 250, 0, 330, 0, 0, 0.1f),
+};
+inline constexpr SoundVoice kGuardLit[] = {
+    noise(6, 0.35f, Color::white, FilterType::highpass, 2300, 0, 0, 0, 0, 0, 0),
+    rise(300, 0.5f, 20),
+    tone(Wave::saw, 58, 116, 620, 0.16f, 0.3f, 60, 180, 120, 0.1f, 900, 0),
+    tone(Wave::triangle, 440, 587, 560, 0.13f, 0, 120, 120, 120, 0.2f, 1900, 5),
+};
+inline constexpr SoundVoice kGuardOut[] = {
+    noise(6, 0.35f, Color::white, FilterType::highpass, 2300, 0, 0, 0, 0, 0, 0),
+    fall(420, 0.45f, 20),
+    tone(Wave::saw, 110, 46, 520, 0.16f, 0.3f, 20, 10, 60, 0.1f, 700, 0),
+    tone(Wave::triangle, 587, 294, 420, 0.12f, 0, 20, 10, 40, 0.2f, 1600, 5),
+};
+
 }  // namespace ge::classic::own_voices
