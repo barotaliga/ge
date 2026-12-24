@@ -237,6 +237,13 @@ bool own_missile_fire(OwnMissiles& m, const OwnShot& shot, double now_s, double 
   o.effects = shot.effects;
   if (q2(shot.kind)) {
     q2_launch(shot, v, o);
+  } else if (shot.speed > 0) {  // ours, launched by its row
+    o.origin = shot.origin + v.forward * 8 + sh::Vec3f{0, 0, kByRowUpU};
+    o.velocity = v.forward * shot.speed;
+    if (falls(shot.kind))
+      o.velocity.z += kGrenadeUpU;
+    else
+      o.angles = flight_angles(o.velocity);
   } else if (falls(shot.kind)) {
     o.origin = shot.origin;
     o.velocity = v.forward * kGrenadeAheadU + v.up * kGrenadeUpU;

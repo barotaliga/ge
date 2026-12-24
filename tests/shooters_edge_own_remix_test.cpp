@@ -23,6 +23,7 @@
 #include "shooter/pmove.hpp"
 #include "shooter/server.hpp"
 #include "shooters_edge/classic/own_arsenal.hpp"
+#include "shooters_edge/classic/weapon_predict.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/remix_names.hpp"
@@ -183,6 +184,53 @@ void take(Stage& d, int key) {
 }
 
 }  // namespace
+
+// A client's prediction beside the server: the same commands from the same start, held and let go,
+// with plenty and running dry, give the same weapon and ammunition at every step.
+TEST(a_client_predicts_our_weapons_as_the_server_fires_them) {
+  std::unique_ptr<Stage> d = stage(true);
+  if (!d) return;
+  const int fields[4] = {d->f().ammo_shells, d->f().ammo_nails, d->f().ammo_rockets,
+                         d->f().ammo_cells};
+  for (int slot = 1; slot <= 8; slot++) {
+    for (const int rounds : {100, 3}) {
+      for (const int a : fields) d->num(0, a) = 100;
+      take(*d, slot);
+      const int field =
+          arm(slot).ammo == gc::OwnAmmoKind::none ? -1 : ammo_field(*d, arm(slot).ammo);
+      if (field >= 0) d->num(0, field) = static_cast<float>(rounds);
+      d->body(1).health = 10000;
+      gc::WeaponState s;
+      s.known = true;
+      s.weapon = static_cast<int>(d->num(0, d->f().weapon));
+      s.clock = static_cast<float>(d->s->sv.time);
+      s.attack_finished = 0;
+      for (int i = 0; i < 4; i++) s.ammo[i] = static_cast<int>(d->num(0, fields[i]));
+      const gc::WeaponWorld w{static_cast<int>(d->num(0, d->f().items)), "", gc::WeaponRules::own};
+      int apart = 0, shots = 0;
+      for (int i = 0; i < 300; i++) {
+        d->body(0).health = 1000;
+        const bool held = i % 130 < 100;  // 1.3 s held, 0.4 s let go
+        tick(*d, held ? sh::kButtonAttack : 0);
+        gc::WeaponCmd c;
+        c.msec = 13;
+        c.attack = held;
+        gc::WeaponEvent ev[8];
+        const int n = gc::weapon_command(s, c, w, ev, 8);
+        for (int k = 0; k < n; k++)
+          shots += ev[k].sound != gc::WeaponSound::lightning_start &&
+                   ev[k].sound != gc::WeaponSound::none;
+        bool same = s.weapon == static_cast<int>(d->num(0, d->f().weapon));
+        for (int k = 0; k < 4; k++)
+          same = same && s.ammo[k] == static_cast<int>(d->num(0, fields[k]));
+        apart += !same;
+      }
+      const std::string at = std::to_string(slot) + " rounds " + std::to_string(rounds);
+      CHECK_MSG(shots >= 3, "slot " + at);
+      CHECK_MSG(apart <= 6, "slot " + at + ": apart " + std::to_string(apart) + " of 300 steps");
+    }
+  }
+}
 
 // Held for three seconds under either rules, each weapon spends what our clock and cost make.
 TEST(our_weapons_fire_at_our_pace_under_both_rules) {

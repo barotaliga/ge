@@ -768,7 +768,8 @@ namespace ge::shooterbots {
 // - `handarc`: a sweep of the view at ease (a hop start's and a hop's too) moves the pitch a
 //   little with it, as an arm's arc does, not dead level (bot.hpp `handarc`).
 // - `airhome`: a jump's flight is steered by the keys to come down on its target, where the air
-//   lets a key push at any speed (Quake II, Quake III; pilot_jump.cpp `fly_home`).
+//   lets a key push at any speed (Quake II, Quake III; pilot_jump.cpp `fly_home`), and braked where
+//   it would land past it in Quake's (pilot_rim.cpp `fly_back`).
 // - `brinkstill`: no dodge for a moment after the brink guard held him on a ledge.
 // - `belthop`: on ground that carries him back (a conveyor belt), he hops along it: in the air it
 //   has no hold on him (pilot_movers.hpp `belt_drags`).

@@ -160,6 +160,25 @@ TEST(a_door_whose_trigger_lies_behind_it_is_opened_by_touch_from_that_side_alone
   CHECK(!sb::way_touch_opened(w, g, door, 5, far));
   w.steps[0].reached = true;
   CHECK(sb::way_touch_opened(w, g, door, 5, far));
+  // A way round to the trigger that comes to the door's near side first is no way to open it
+  // (e2m5's inner door, opened only from inside: he turned round before it twice a second). Node 1
+  // stands before the door, node 2 is the trigger's.
+  g.nodes[0].origin = g.nodes[1].origin = {-1472, -590, -104};
+  g.nodes[2].origin = {-1472, -500, -104};
+  g.nodes[1].mover = -1;
+  g.links.resize(1);
+  g.links[0].to = 0;
+  w.crossings.push_back({0, 1, 5});
+  w.search.reset(3);
+  w.search.seed(0);
+  w.search.reach(1, 1, 0);
+  w.search.reach(2, 2, 1);
+  CHECK(!sb::way_touch_opened(w, g, door, 5, far));
+  w.search.reset(3);
+  w.search.seed(0);
+  w.search.reach(2, 2, 0);  // the trigger first, the door's near side past it
+  w.search.reach(1, 3, 2);
+  CHECK(sb::way_touch_opened(w, g, door, 5, far));
   w.steps[0].lo.y = -600;  // and one that reaches out before the door, from both
   CHECK(sb::way_touch_opened(w, g, door, 5, {-1472, -590, -104}));
 }
