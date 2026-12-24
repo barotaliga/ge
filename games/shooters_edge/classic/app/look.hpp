@@ -474,12 +474,17 @@ ge::render::PostSettings post_settings(Look look, const Picture& picture = {});
 double render_step(const Picture& picture);
 // Whether the 3D picture goes through the resolve before it is shown: drawn smaller than the
 // window, or at its full size in the modern look with its edges smoothed over time (r_scale_smooth
-// 1, 3, 4).
-bool resolves(const Picture& picture);
+// 1, 3, 4). `look` is the one being drawn: a world keeps the look it was read for until it is made
+// again, whatever the picture asks for meanwhile.
+bool resolves(const Picture& picture, Look look);
+inline bool resolves(const Picture& picture) { return resolves(picture, look_of(picture)); }
 // The sharpen's strength this frame: r_scale_sharpen while the picture is upscaled smoothed
 // (r_scale under 1, r_scale_smooth 1), else 0 (off). A window that upscales compiles the sharpen
 // into its post pass and sets this strength live.
-double upscale_sharpen(const Picture& picture);
+double upscale_sharpen(const Picture& picture, Look look);
+inline double upscale_sharpen(const Picture& picture) {
+  return upscale_sharpen(picture, look_of(picture));
+}
 // The maps' light's scale over the default (`light_intensity` x `light_modulate` / 2): 1 at the
 // defaults.
 double light_scale(const Picture& picture);

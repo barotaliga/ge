@@ -180,7 +180,6 @@ struct WorldDraw {
   // The part of it the 3D view is drawn in (world_draw.hpp's picture_rect), its size the targets'.
   ViewRect seen;
   double scale = 1;
-  bool resolved = false;  // the targets made for a resolve (look::resolves)
   gr::Taa taa;
   uint64_t taa_frame = 0;
   // r_scale_smooth 4: MetalFX's temporal scaler in TAA-U's place on Apple GPUs (`metalfx_why`:
@@ -310,6 +309,7 @@ struct WorldDraw {
   // MetalFX's side device was asked for (the first targets that want it), and came up; the targets
   // are made for it (else the temporal FSR resolve stands in); the log was told it is missing or
   // failed.
+  bool resolved = false;  // the targets made for a resolve (look::resolves)
   bool metalfx_tried = false, metalfx_ready = false, metalfx_on = false, metalfx_said = false;
   ge::brush::LightProbe probe;
   // THE WINDOWS AS REAL GLASS (r_glass, world_draw_glass.cpp): what the read found, kept until the
@@ -477,9 +477,12 @@ inline bool make_metalfx_targets(ge::gpu::Device& d, WorldDraw& f) {
   return ok;
 }
 
+// The look the world is drawn in: the one it was read for until it is made again (world_draw.cpp).
+look::Look world_look(const WorldDraw& f);
+
 inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
   f.scale = f.picture ? look::render_step(*f.picture) : 1.0;
-  f.resolved = f.picture && look::resolves(*f.picture);
+  f.resolved = f.picture && look::resolves(*f.picture, world_look(f));
   const bool upscale = f.resolved;
   if (f.picture)
     f.seen = picture_rect(*f.picture, int(f.out_w), int(f.out_h));

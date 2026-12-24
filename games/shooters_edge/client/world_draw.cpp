@@ -100,16 +100,20 @@ bool games_frame(const FxFrame& fx) {
   return fx.q3 != nullptr || fx.scene != nullptr || !fx.models.empty();
 }
 
+}  // namespace
+
 // THE LOOK THE WORLD IS DRAWN IN. A 46 map is read for one look. One read for the modern look has
 // no classic picture to show (its materials' stages were never made): it stays in the modern look
 // until the window has made it again (`world_reload_due`). One another game plays has no classic
 // picture to wait for, and is drawn in either look.
-look::Look world_look(const WorldDraw& f) {
+look::Look detail::world_draw::world_look(const WorldDraw& f) {
   const bool waits = f.materials && materials_map(*f.materials) &&
                      !materials_classic(*f.materials) &&
                      look::look_of(f.made) != look::Look::classic;
   return waits ? look::Look::modern : look::look_of(*f.picture);
 }
+
+namespace {
 
 // The map's own sky (its pick) at the picture's sv_hour (the map's own at -1), its clouds on
 // sv_wind and sv_wind_dir when they are set, dressed on `view`; with r_skies off the light is the
@@ -446,7 +450,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     view.sky_lift = std::max(o.sky_light * o.sky_seen, 1e-6);
   // r_scale changed, or r_scale_smooth to or from MetalFX: the targets made again (the history
   // starts over).
-  if (look::render_step(*f.picture) != f.scale || look::resolves(*f.picture) != f.resolved ||
+  if (look::render_step(*f.picture) != f.scale || look::resolves(*f.picture, lk) != f.resolved ||
       (wants_metalfx(f) != f.metalfx_on && (f.metalfx_on || !f.metalfx_said)))
     make_targets(d, f);
   const bool upscale = f.resolved;
@@ -974,7 +978,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     gr::set_post_edge_blend(d, f.post[p], tints.edge, f.picture->damage_frac);
   }
   // The sharpen after the upscale or the smoothing (r_scale_sharpen), off with neither.
-  if (const double sh = look::upscale_sharpen(*f.picture); sh != f.sharpen) {
+  if (const double sh = look::upscale_sharpen(*f.picture, lk); sh != f.sharpen) {
     for (auto& post : f.post) gr::set_post_look(d, post, {.sharpen = sh});
     f.sharpen = sh;
   }

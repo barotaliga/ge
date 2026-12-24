@@ -344,16 +344,16 @@ gr::PostSettings post_settings(Look look, const Picture& picture) {
   return s;
 }
 
-double upscale_sharpen(const Picture& picture) {
-  return resolves(picture) && picture.scale_smooth != 0
+double upscale_sharpen(const Picture& picture, Look look) {
+  return resolves(picture, look) && picture.scale_smooth != 0
              ? std::clamp(picture.scale_sharpen, 0.0, 1.0)
              : 0.0;
 }
 
-bool resolves(const Picture& picture) {
+bool resolves(const Picture& picture, Look look) {
   if (render_step(picture) < 1) return true;
   const int by = picture.scale_smooth;
-  return look_of(picture) == Look::modern && (by == 1 || by >= 3);
+  return look == Look::modern && (by == 1 || by >= 3);
 }
 
 double render_step(const Picture& picture) {

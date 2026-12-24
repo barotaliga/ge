@@ -156,7 +156,8 @@ TEST(the_sharpen_is_on_only_while_the_picture_is_smoothed) {
   CHECK(!look::resolves(p) && look::upscale_sharpen(p) == 0);
   p.scale_smooth = 1;
   p.classic = true;
-  CHECK(!look::resolves(p));  // the classic look keeps its edges
+  CHECK(!look::resolves(p));                     // the classic look keeps its edges
+  CHECK(look::resolves(p, look::Look::modern));  // a modern world until it is made again
   p.classic = false;
   p.scale_smooth = 0;
   CHECK(!look::resolves(p) && look::upscale_sharpen(p) == 0);

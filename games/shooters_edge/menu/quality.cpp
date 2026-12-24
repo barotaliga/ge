@@ -40,11 +40,9 @@
 // own light at several times the price), vid_framegen (more frames for a little delay),
 // vid_hdr (the screen's), r_teleports_view (a server's rules may forbid it).
 //
-// Measured before the levels were made to climb (the span, ms, M3 Max at 2560x1440 on dm3, the
-// `se-timedemo` lab's --price-cvars, docs/perf.md): 10 6.84, 9 6.56, 8 5.71, 7 4.86, 6 4.15,
-// 5 3.59, 2 1.81, 1 1.32, 0 1.14. Under about 2 ms a frame the CPU and the present decide the
-// frame rate more than the GPU: the classic look at 0 draws on the GPU in less than 1 but its
-// frame took longer (1.56 ms against 1.13).
+// Measured (the GPU's ms a frame, M3 Max at 2560x1440 on Quake's demo1, the `se-timedemo` lab's
+// --price-cvars, docs/goals/M41y.md): 10 4.88, 9 4.77, 8 4.49, 7 3.54, 6 3.60, 5 3.09, 4 2.18,
+// 3 1.83, 2 1.20, 1 0.66, 0 0.39.
 //
 // ge:summary Shooter's Edge's picture quality: the table of the eleven levels, the command
 // ge:keywords quality r_quality quality_table add_quality hold_level_zero preset-table vid_classic
