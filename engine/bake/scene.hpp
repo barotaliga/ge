@@ -74,6 +74,9 @@ struct Scene {
   std::vector<uint32_t> indices;       // three a triangle
   std::vector<uint32_t> tri_material;  // one a triangle, into `materials`
   std::vector<uint32_t> tri_chart;     // one a triangle, into `charts`; kNoChart: never lit
+  // One a triangle, 1: it TAKES light and stops none, for a face that may be gone a moment later (a
+  // door's, a lift's); no ray meets it. Empty, or past its end: every face stops light.
+  std::vector<uint8_t> tri_open;
   std::vector<Material> materials;
   std::vector<Light> lights;
   std::vector<Chart> charts;
@@ -87,6 +90,7 @@ struct Scene {
     return dome ? dome->light[static_cast<size_t>(dome_piece(d))].data() : sky;
   }
   size_t triangles() const { return indices.size() / 3; }
+  bool stops(size_t triangle) const { return triangle >= tri_open.size() || !tri_open[triangle]; }
 };
 
 }  // namespace ge::bake

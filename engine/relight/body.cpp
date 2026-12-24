@@ -50,24 +50,6 @@ bool clear(const bake::Scene& scene, const bake::Bvh& tree, bool sky, const doub
   return !hit.hit() || scene.materials[scene.tri_material[hit.tri]].sky;
 }
 
-// The gain the map's mood has where a ray down from `p` lands (1: nothing under it).
-double gain_under(const Field& field, const bake::Bvh& tree, const double p[3]) {
-  bake::Ray ray;
-  for (int k = 0; k < 3; k++) ray.o[k] = static_cast<float>(p[k]);
-  ray.d[0] = ray.d[2] = 0;
-  ray.d[1] = -1;
-  ray.t_max = 64;
-  const bake::Hit hit = bake::closest_hit(tree, ray);
-  if (!hit.hit() || field.tri_sheet[hit.tri] == kNone) return 1;
-  const double at[3] = {p[0], p[1] - double{hit.t}, p[2]};
-  double on[2];
-  const uint32_t t = tile_under(field, field.tri_sheet[hit.tri], at, on);
-  if (t == kNone) return 1;
-  const float* g = field.tiles[t].gain;
-  const double x = on[0] / kCells, y = on[1] / kCells;
-  return (g[0] * (1 - x) + g[1] * x) * (1 - y) + (g[2] * (1 - x) + g[3] * x) * y;
-}
-
 // Everything a figure's light is worked out from.
 struct Asked {
   const Field& field;
@@ -242,6 +224,23 @@ void add_to_ways(const Asked& a, const BodySeen& s, double gain, float cube[6][3
 }
 
 }  // namespace
+
+double gain_under(const Field& field, const bake::Bvh& tree, const double p[3]) {
+  bake::Ray ray;
+  for (int k = 0; k < 3; k++) ray.o[k] = static_cast<float>(p[k]);
+  ray.d[0] = ray.d[2] = 0;
+  ray.d[1] = -1;
+  ray.t_max = 64;
+  const bake::Hit hit = bake::closest_hit(tree, ray);
+  if (!hit.hit() || field.tri_sheet[hit.tri] == kNone) return 1;
+  const double at[3] = {p[0], p[1] - double{hit.t}, p[2]};
+  double on[2];
+  const uint32_t t = tile_under(field, field.tri_sheet[hit.tri], at, on);
+  if (t == kNone) return 1;
+  const float* g = field.tiles[t].gain;
+  const double x = on[0] / kCells, y = on[1] / kCells;
+  return (g[0] * (1 - x) + g[1] * x) * (1 - y) + (g[2] * (1 - x) + g[3] * x) * y;
+}
 
 // A round of rays asks for no finer light than a tile's mean, and it is what the live bounce sends
 // on.

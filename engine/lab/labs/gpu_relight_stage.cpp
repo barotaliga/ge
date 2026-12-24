@@ -7,12 +7,18 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 
 #include "assets/image.hpp"
 #include "core/libm/libm.hpp"
 #include "lab/labs/gpu_relight_world.wgsl.hpp"
+#include "relight/pool.hpp"
+#include "render/pool_light.hpp"
+#include "water/liquids.hpp"
+#include "water/world.hpp"
+#include "wind/field.hpp"
 
 namespace ge::lab::relight_stage {
 
@@ -274,6 +280,77 @@ void add_ball(render::MorphModel& m, const Ball& b) {
   }
 }
 
+double now_ms() {
+  using Clock = std::chrono::steady_clock;
+  return std::chrono::duration<double, std::milli>(Clock::now().time_since_epoch()).count();
+}
+
+// Each pool's body and the grid of light on it.
+void lay_pools(gpu::Device& d, Stage& s, const World& w, const relight::Field& field) {
+  gr::create_liquid_targets(d, s.liquids, s.targets);
+  gr::create_water_targets(d, s.water, s.targets);
+  for (Pool& p : s.pools) {
+    water::World world{wind::Field{}};
+    water::Hull h;
+    h.planes = {{0, 1, 0, p.level},    {0, -1, 0, 0},       {1, 0, 0, p.box[2]},
+                {-1, 0, 0, -p.box[0]}, {0, 0, 1, p.box[3]}, {0, 0, -1, -p.box[1]}};
+    const std::vector<water::Hull> hulls{h};
+    water::add_volume(world, hulls, p.liquid.empty() ? water::Stuff{} : water::liquid(p.liquid));
+    water::Body& b = world.bodies[0];
+    b.level = p.level;
+    std::copy_n(p.box, 4, b.box);
+    water::lay_waves(world, 0, 8);
+    relight::PoolSpec spec;
+    std::copy_n(p.box, 4, spec.box);
+    spec.level = p.level;
+    const double t0 = now_ms();
+    p.light = relight::build_pool(field, w.scene, s.tree, spec);
+    p.ms_build = now_ms() - t0;
+    if (p.liquid.empty()) {
+      gr::WaterDraw draw;
+      draw.open_sky = 0;
+      draw.stir = 0.01;
+      p.body = gr::add_water_body(d, s.water, b, draw);
+    } else {
+      gr::LiquidLook look = *gr::find_liquid_look(p.liquid);
+      look.open_sky = 0;
+      p.body = gr::add_liquid_body(d, s.liquids, b, look, 0, 0, 8);
+    }
+  }
+}
+
+// The picture's pool lit for the frame; the others put away.
+void prepare_pools(gpu::Device& d, Stage& s, const World& w, const Shot& shot,
+                   std::span<const float> levels, const gr::FrameView& view) {
+  for (size_t i = 0; i < s.pools.size(); i++) {
+    Pool& p = s.pools[i];
+    const bool drawn = shot.pool == static_cast<int>(i);
+    const auto body = static_cast<size_t>(p.body);
+    (p.liquid.empty() ? s.water.bodies[body].hidden : s.liquids.bodies[body].hidden) = !drawn;
+    if (!drawn) continue;
+    std::vector<float> light;
+    const double t0 = now_ms();
+    relight::light_pool(p.light, levels, shot.guests, w.scene, &s.tree, light);
+    p.ms_light = now_ms() - t0;
+    if (!shot.pool_living) {
+      // What a game without the grid has to give: the pool's mean, grey.
+      double sum = 0;
+      for (size_t k = 0; k + 2 < light.size(); k += 3)
+        sum += 0.2126 * light[k] + 0.7152 * light[k + 1] + 0.0722 * light[k + 2];
+      std::fill(light.begin(), light.end(),
+                static_cast<float>(sum * 3 / static_cast<double>(light.size())));
+    }
+    const gr::PoolGpu shown = gr::show_pool(p.light, light, shot.bright, shot.dark);
+    if (p.liquid.empty()) {
+      gr::set_water_light(s.water, p.body, shown);
+    } else {
+      gr::set_liquid_light(s.liquids, p.body, shown);
+    }
+  }
+  gr::prepare_liquid(d, s.liquids, view);
+  gr::prepare_water(d, s.water, view);
+}
+
 }  // namespace
 
 render::MorphModel stand_in() {
@@ -336,9 +413,14 @@ bool create_stage(gpu::Device& d, Stage& s, const World& w, const relight::Field
     gr::create_morph_living(d, s.pipelines, s.living, s.morph, s.frame_layout, s.relight);
   }
   s.tree = bake::build_bvh(w.scene);
+  if (!s.pools.empty()) {
+    gr::create_liquid(d, s.pipelines, s.liquids, s.frame_layout);
+    gr::create_water(d, s.pipelines, s.water, s.frame_layout);
+  }
   if (!s.pipelines.finish(d)) return false;
   if (s.clouded) gr::bind_cloud_targets(d, s.clouds, s.targets);
   gpu::end_load(d);
+  if (!s.pools.empty()) lay_pools(d, s, w, field);
   set_stage_field(d, s, w, field);
   s.frame = gr::frame_group(d, s.frame_layout, s.uniforms, s.sky, nullptr,
                             s.foggy ? s.fog.volume_view : nullptr);
@@ -471,6 +553,7 @@ Picture draw_stage(gpu::Device& d, Stage& s, const World& w, const relight::Fiel
   gr::set_relight_levels(s.relight, levels);
   if (shot.dome != nullptr) gr::set_relight_sky(s.relight, *shot.dome);
   stage_figures(d, s, w, field, shot, levels, v);
+  if (!s.pools.empty()) prepare_pools(d, s, w, shot, levels, v);
   if (s.foggy) {
     gr::prepare_living_fog(d, s.living_fog, v, &s.relight);
     gr::living_fog_uniforms(s.living_fog, s.fog, s.staged);
@@ -518,6 +601,13 @@ Picture draw_stage(gpu::Device& d, Stage& s, const World& w, const relight::Fiel
     gr::encode_sky(s.sky, s.pipelines, s.rec, e, s.targets, s.frame);
   if (s.clouded)
     gr::encode_clouds(s.clouds, s.pipelines, s.rec, e, s.targets, s.frame, v, s.staged);
+  if (shot.pool >= 0) {
+    if (s.pools[static_cast<size_t>(shot.pool)].liquid.empty()) {
+      gr::encode_water(s.water, s.pipelines, s.rec, e, s.targets, s.frame);
+    } else {
+      gr::encode_liquid(s.liquids, s.pipelines, s.rec, e, s.targets, s.frame);
+    }
+  }
   gr::encode_bloom(s.bloom, s.pipelines, s.rec, e, 0);
   gr::encode_post(s.post, s.pipelines, s.rec, e, s.frame, s.post_group, s.out.view);
   s.rec.end_frame(e);

@@ -42,6 +42,12 @@ fn fs_main(in: FixOut) -> @builtin(frag_depth) f32 {
   return 0.0;
 }
 
+// A sky face marked where it is the nearest thing (bsp_sky_wall.cpp, over the faces' own vertices).
+@fragment
+fn fs_mark() -> @location(0) vec4f {
+  return vec4f(1.0);
+}
+
 @fragment
 fn fs_veil(in: FixOut) -> @location(0) vec4f {
   if (textureLoad(sky_mask, vec2i(in.clip.xy), 0).r < 0.5) {

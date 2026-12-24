@@ -1603,6 +1603,19 @@ out at the pixel, every frame, from the lamps as they are now.
   them back, refusing damage, another version and another scene; the caller's key names the map and
   the `Spec`. A field read back draws the picture the one written drew.
 
+- **Liquids** (`relight/pool.hpp`, `render/pool_light.hpp`). A pool's surface is no face of the field,
+  so each body has a grid of its own over its box at its level, at most 256 points half a metre or
+  more apart. `build_pool` names each point's six strongest lamps with how much of each comes
+  through, by shadow rays, and what the walls and the sky send down on it; a point in rock shows
+  its nearest open neighbour. A frame's `light_pool` is then a few products a point, so a pool
+  flickers and goes dark with its lamps, and a guest asks one ray at every other point.
+  `show_pool` opens the dark as the walls are opened and packs it for the body's own uniform
+  (`set_water_light`, `set_liquid_light`), so no pass binds anything more. In the shaders `room_at`
+  gives it where the one grey `room` stood: scum, foam, the liquid's own colour, its haze and
+  the walls it mirrors. With no grid the picture is the grey one to the bit. A body whose shader
+  is given the day (`open_sky`) builds its grid without it (`PoolSpec::day`), and a moment's light
+  that is already among the frame's lamps (`render/lights.hpp`) is no guest: each counts once.
+
 The solver gives the same bits on any number of workers. Its long stages run on threads of their own
 in many small parts (`relight/crew.hpp`): while a map loads, the shared pool is busy with its
 textures, and a stage that found it taken would stay on one core. `relight/read.cpp` reads the field
@@ -3714,9 +3727,11 @@ two ends each frame with its age and how long it lasts; it lets go in a tenth of
 
 **Swipes** (`swipe.hpp`, `swipes.wgsl`) are the sheet a blade, a set of claws, a saw or a tail sweeps.
 The game lays where its root and its tip are, a frame at a time, and the shader draws one curve
-through them, however few the frames: streaks along the swing, a bright edge at the tip, a glint
-that runs over it as it turns; claws are separate lines; a burning blade's sheet tears and goes from
-gold to red. A slow edge leaves nothing.
+through them, however few the frames: a crescent of streaks that narrows back along the tip's way,
+its edge bright only where the blade has just been, a glint that runs over it as it turns; claws are
+each a blur as wide as the claw, drawn out to nothing behind; a burning blade's sheet tears and goes
+from gold to red. A slow edge leaves nothing. When a swing ends its front, where the blade no longer
+is, draws in.
 
 **Tethers** (`tether.hpp`, `tethers.wgsl`) are what one creature holds another by: a tongue, a cable, a
 tentacle, a hook's line. A round lit tube on one curve, a wave running down it as it leaps, swellings
@@ -3736,7 +3751,8 @@ them as one thing.
 Nodes are left a fixed distance apart whatever the frame rate, with one more riding on the thing, so
 the smoke always reaches it. That one node, 64 bytes, is all a flying thing writes a frame; the drift,
 the spread, the breaking up and the going of all the smoke behind it are the shader's, off each
-node's age. `lay_line` lays a slug's or a pellet's whole way at once.
+node's age. `lay_line` lays a slug's whole way at once, or a
+pellet's under water: nobody sees a bullet's way through air, so there it draws nothing.
 
 **The gas in closed form.** Between two nodes the smoke is a line smeared by a bell. Along a pixel's
 ray it adds up to a bell of the ray's distance to the line times a difference of two error functions

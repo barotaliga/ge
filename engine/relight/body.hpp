@@ -81,6 +81,9 @@ BodyLight light_body(const Field& field, const bake::Scene& scene, const bake::B
 void given_back(const Field& field, const bake::Scene& scene, uint32_t t,
                 std::span<const float> levels, float out[3]);
 
+// The gain the map's mood has where a ray down from `p` lands (1: nothing under it).
+double gain_under(const Field& field, const bake::Bvh& tree, const double p[3]);
+
 // `shown` moved toward `now` by `share` (0..1): lamps matched by number, a new one faded in where
 // there is room, one no longer named faded out.
 void carry_body(BodyLight& shown, const BodyLight& now, float share);

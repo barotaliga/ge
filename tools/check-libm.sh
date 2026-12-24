@@ -9,7 +9,10 @@
 # camera, whose poses feed lab digests and goldens, the lab framework, audio, whose rendered buffers
 # are goldens and lab digests, net, whose simulated sessions are goldens too, and console, whose
 # cvars set simulation values, and mod, whose code runs inside the match), except engine/core/libm itself; every plugin (except a plugin's app/ directory, its
-# presentation half), games/*/sim, games/*/server (the server and its bots), games/*/mods (a mod runs inside the match and calls the host table's libm), and every labs/ directory, whose pictures and digests must match
+# presentation half), a game's shared halves (games/*/ sim, server with its bots, bots, net, and
+# classic except its app/), a game module's own (games/*/<id>/ sim, server, bots, rules, and the
+# defs/ and net/ the match and its prediction run on), games/*/mods (a mod runs inside the match
+# and calls the host table's libm), and every labs/ directory, whose pictures and digests must match
 # on every CI row. Renderer and UI code may use <cmath>: they feed no digest.
 #
 # ge:summary Fails any <cmath> transcendental in simulation code (make libm-check)
@@ -49,8 +52,8 @@ sim_dirs() {
   done
 }
 dirs=()
-for d in $(sim_dirs) genres kits bot games/*/sim games/*/server games/*/labs games/*/mods; do [[ -d "$d" ]] && dirs+=("$d"); done
-hits="$(git ls-files --cached --others --exclude-standard -- "${dirs[@]}" | grep -E '\.(cpp|hpp|h)$' | grep -v '^engine/core/libm/' | grep -Ev '^(genres|kits)/[^/]*/app/' \
+for d in $(sim_dirs) genres kits bot games/*/{sim,server,bots,classic,net,labs,mods} games/*/*/{bots,defs,labs,net,rules,server,sim}; do [[ -d "$d" ]] && dirs+=("$d"); done
+hits="$(git ls-files --cached --others --exclude-standard -- "${dirs[@]}" | grep -E '\.(cpp|hpp|h)$' | grep -v '^engine/core/libm/' | grep -Ev '^(genres|kits)/[^/]*/app/|^games/[^/]*/classic/app/' \
   | xargs -r grep -nE "$FNS|hypot|__builtin_" /dev/null | scan)"
 if [[ -n "$hits" ]]; then
   echo "$hits" >&2

@@ -261,9 +261,10 @@ const kLakeSmoke = vec3f(0.62, 0.30, 0.15);
 
 // The light a surface as `s` sends toward `v`; `melt` the glow round it. Under a roof no sky and no
 // sun is read.
-fn lava_light(s: Seen, n: vec3f, v: vec3f, sun: vec3f, melt: vec3f, open_sky: f32) -> vec3f {
+fn lava_light(s: Seen, n: vec3f, v: vec3f, sun: vec3f, melt: vec3f, open_sky: f32,
+              xz: vec2f) -> vec3f {
   let cos_v = max(dot(n, v), 0.08);
-  let room = vec3f(film_white * body.flow.w);
+  let room = film_white * room_at(xz, body.flow.w);
   let r = reflect(-v, n);
   var around = room * PI;
   var above = room;
@@ -331,7 +332,8 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   let s = lava_seen(at + body.lava_tile.xy, gx, gy, dir, foot);
   let slope = s.slope * min(1.0, 3.0 / max(length(s.slope), 1e-6));
   let n = normalize(vec3f(-slope.x, 1.0, -slope.y));
-  var c = lava_light(s, n, -dir, lake_sun(world_y, in.xz), in.light.rgb, body.flow.z);
+  var c = lava_light(s, n, -dir, lake_sun(world_y, in.xz), in.light.rgb, body.flow.z,
+                     in.xz);
   c = mix(textureLoad(scene_colour, pixel, 0).rgb, c, feather);
   var out: FragmentOut;
   out.colour = vec4f(lava_haze(c, uv, dist), 1.0);
@@ -436,7 +438,7 @@ fn fs_blob(in: BlobOut) -> FragmentOut {
   }
   let n = normalize(n0 + vec3f(-skin.x, 0.0, -skin.y) * 0.5);
   let sun = lake_sun(in.rel.y + frame.eye.y, in.rel.xz + frame.eye.xz);
-  let c = lava_light(s, n, v, sun, in.light.rgb, body.flow.z);
+  let c = lava_light(s, n, v, sun, in.light.rgb, body.flow.z, in.rel.xz + frame.eye.xz);
   let uv = in.position.xy * frame.size.zw;
   var out: FragmentOut;
   out.colour = vec4f(lava_haze(c, uv, dist), 1.0);

@@ -300,15 +300,24 @@ const Way& WaySearch::find(const WayLevel& level, Vec3f from, const WayGoal& goa
 WayBars way_barred(const WayLevel& level, const WayWalker& body, Vec3f from, const WayGoal& goal,
                    float health) {
   // Its own memory: what is known with the bars standing is not true with them let through.
+  WayMemory memory(body);
+  WaySearch search(memory);
+  return way_barred(level, search, from, goal, health, {});
+}
+
+WayBars way_barred(const WayLevel& level, WaySearch& search, Vec3f from, const WayGoal& goal,
+                   float health, std::span<const int32_t> walls) {
+  const WayWalker& body = search.body();
   WayBars out;
   WayLevel open = level;
   open.barred_open = true;
   std::vector<WayZone> zones(level.zones.begin(), level.zones.end());
-  for (WayZone& z : zones)
-    if (z.kind == WayZoneKind::bar) z.seconds = std::max(z.seconds, kBarSeconds);
+  for (WayZone& z : zones) {
+    if (z.kind != WayZoneKind::bar) continue;
+    const bool wall = std::find(walls.begin(), walls.end(), z.thing) != walls.end();
+    z.seconds = wall ? kWayNever : std::max(z.seconds, kBarSeconds);
+  }
   open.zones = zones;
-  WayMemory memory(body);
-  WaySearch search(memory);
   out.way = search.find(open, from, goal, health);
   out.reached = out.way.found;
   for (size_t i = 1; i < out.way.steps.size(); i++) {
