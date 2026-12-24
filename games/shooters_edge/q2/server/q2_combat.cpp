@@ -85,7 +85,8 @@ bool sq_holds(const SqBody& body, int w) {
 bool sq_can_fire(const SqBody& body, int w) {
   if (!sq_holds(body, w)) return false;
   const SqWeaponRow& r = kSqWeapons[w];
-  return r.per_shot == 0 || ammo_of(body, r.ammo) >= r.per_shot;
+  const int cost = sq_own_cost(w, body.ours);
+  return cost == 0 || ammo_of(body, r.ammo) >= cost;
 }
 
 int sq_best_weapon(const SqBody& body) {
@@ -133,6 +134,7 @@ SqStep sq_hand_step(SqHand& h, SqBody& body, bool attack, double now, bool infin
   SqStep out;
   const SqWeaponRow& r = row_of(h.weapon);
   const ge::classic::Q2ArmFrames runs = sq_worn_runs(h.weapon, body.ours);
+  const int cost = sq_own_cost(h.weapon, body.ours);
   switch (h.state) {
     case SqHandState::activating:
       if (ge::classic::q2_raise_step(runs, h.frame, swap)) h.state = SqHandState::ready;
@@ -177,7 +179,7 @@ SqStep sq_hand_step(SqHand& h, SqBody& body, bool attack, double now, bool infin
       if (r.pack == gc::Q2Pack::ground_zero) return gz_hand_fire(h, body, attack, now, infinite);
       if (sq_thrown(h.weapon)) return grenade_step(h, body, attack, now, infinite);
       {
-        const int have = infinite || r.per_shot == 0 ? 1 << 20 : ammo_of(body, r.ammo) / r.per_shot;
+        const int have = infinite || cost == 0 ? 1 << 20 : ammo_of(body, r.ammo) / cost;
         const bool again = attack && (infinite || sq_can_fire(body, h.weapon));
         const ge::classic::Q2Firing f = ge::classic::q2_firing_step(
             runs, sq_held_fire(h.weapon), h.frame, h.held_shots, attack, have, again);
@@ -185,12 +187,13 @@ SqStep sq_hand_step(SqHand& h, SqBody& body, bool attack, double now, bool infin
           h.state = SqHandState::ready;
           return out;
         }
-        out.shots = f.shots;
+        // Ours: a step that fires is one shot of our row, all its barrels in it.
+        out.shots = body.ours && sq_own_arm(h.weapon) != nullptr ? std::min(f.shots, 1) : f.shots;
       }
       // The phalanx's mag slug goes with a pull's second ball (its frame then 9).
-      if (out.shots > 0 && !infinite && r.per_shot > 0 &&
+      if (out.shots > 0 && !infinite && cost > 0 &&
           (h.weapon != int(SqWeapon::phalanx) || h.frame == 9))
-        body.ammo[static_cast<int>(r.ammo)] -= out.shots * r.per_shot;
+        body.ammo[static_cast<int>(r.ammo)] -= out.shots * cost;
       return out;
   }
   return out;

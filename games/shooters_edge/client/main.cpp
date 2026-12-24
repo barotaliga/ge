@@ -715,6 +715,8 @@ int run_main(int argc, char** argv) {
   // A demo's sounds, voices and lines; the window's own game's (cl_footsteps, s_ambient over both).
   cl::DemoHearing hearing(synth, &picture.ce.sounds, &picture.q2fx);
   cl::ListenHearing heard_here(synth, &picture.ce.sounds, &picture.q2fx);
+  hearing.own_from(&picture.own_things);
+  heard_here.own_from(&picture.own_things);
   cl::add_sound_list_command(console, [&] {
     return bench.active || remote.active ? hearing.sounds() : heard_here.sounds();
   });
