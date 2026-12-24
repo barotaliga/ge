@@ -40,6 +40,12 @@ namespace pf = shooters_edge::profiles;
 constexpr std::string_view kWhoseValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's";
 
+// Quake's and Quake II's sounds are paired with each other; Return to Castle Wolfenstein's module
+// pairs its own with Quake III Arena's too.
+constexpr std::string_view kSoundValues =
+    "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III "
+    "Arena's, in Return to Castle Wolfenstein alone";
+
 // Every game's weapons, items and figures are drawn and played in every other's.
 constexpr std::string_view kItemsValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III "
@@ -136,7 +142,7 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
                       "pickups and the players' jumps, pain and deaths, the items keeping the "
                       "played game's sounds unless this names another game.",
               .kind = ge::console::CvarKind::text,
-              .values = kWhoseValues,
+              .values = kSoundValues,
               .related = "cr_items cr_player"},
              &out->sounds);
   cvars.bind({.name = "cr_announcer",

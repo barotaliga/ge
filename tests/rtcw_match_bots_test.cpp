@@ -15,6 +15,7 @@
 #include "check.hpp"
 #include "rtcw_match_field.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/server/rtcw_bot_map.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 
@@ -97,12 +98,14 @@ struct Bots : RtcwMatchField {
   std::unique_ptr<sv::RtcwMatchBots> bots = std::make_unique<sv::RtcwMatchBots>();
   ge::ai::Why* why = nullptr;
 
-  explicit Bots(std::string_view things)
-      : RtcwMatchField(std::string(kSides) + std::string(things), "s", "s",
-                       [](sv::RtcwRulesSettings& set) {
-                         set.max_clients = 6;
-                         set.wave_ms = {5000, 5000};
-                       }) {
+  explicit Bots(std::string_view things, const std::vector<Block>& blocks = {})
+      : RtcwMatchField(
+            std::string(kSides) + std::string(things), "s", "s",
+            [](sv::RtcwRulesSettings& set) {
+              set.max_clients = 6;
+              set.wave_ms = {5000, 5000};
+            },
+            blocks) {
     auto aas = std::make_unique<ge::gen3::Aas>();
     std::string error;
     CHECK_MSG(sv::rtcw_bot_map_build(map, *aas, error), error);
@@ -157,6 +160,50 @@ TEST(rtcw_match_bots_blow_up_ground) {
   CHECK(f.wish(2) != Deed::kBlow);
   f.plays(32000);
   CHECK(f.rules->match.grounds[0].gone);
+}
+
+// Dynamite that its hands reach only from a stoop is armed from one: it stays down until it is
+// done.
+TEST(rtcw_match_bots_stoop_to_dynamite) {
+  Bots f(kRadar);
+  f.joins(2, "b", gc::kRtcwMpEngineer);
+  f.stand(2, 200, 0);
+  f.fire(2, gc::kRtcwMpWeaponDynamite, 70);
+  f.frames(1000);
+  CHECK(f.rules->missiles.size() == 1);
+  const sh::Vec3f lies = f.rules->game.ents[size_t(f.rules->missiles[0].entity)].r.origin;
+  const sh::Vec3f eye{lies.x - 50, lies.y, 24 + f.player(2).stand_view_height};
+  constexpr float kReachOfPliers = 72;
+  CHECK(sh::length(lies - eye) > kReachOfPliers);
+  f.stand(2, eye.x, eye.y);
+  f.plays(6000);
+  CHECK(f.told(-1, "Dynamite planted near the Radar"));
+}
+
+// A place from which dynamite falls outside the ground is left for another, and nothing is laid
+// there.
+TEST(rtcw_match_bots_lay_where_it_counts) {
+  Bots f(kRadar, {{{-100, 200, 0}, {-80, 600, 100}}});  // it parts the bot map's floor
+  f.joins(2, "b", gc::kRtcwMpEngineer);
+  f.plays(1000);
+  const int32_t ground = f.rules->match.grounds[0].entity;
+  const sv::RtcwBotGoal goal = sv::rtcw_bot_wish(*f.rules, *f.bots, 2);
+  CHECK(goal.deed == Deed::kBlow && f.bots->known.size() > 0);
+  const auto outside = sv::rtcw_bot_ground(*f.bots->aas, {-300, 0, 24});
+  CHECK(outside.area != 0 && outside.area != goal.area);
+  for (sv::RtcwBotSpots& s : f.bots->known)
+    if (s.entity == ground) s.spots.insert(s.spots.begin(), outside);
+  f.bot(2).weighs_ms = 0;
+  f.stand(2, -420, 0);
+  bool went = false;
+  for (int32_t ms = 0; ms < 40000 && !f.told(-1, "Dynamite planted"); ms += 50) {
+    f.plays(50);
+    went = went || f.bot(2).goal.area == outside.area;
+    for (const sv::RtcwMissileInAir& m : f.rules->missiles)
+      CHECK(f.rules->game.ents[size_t(m.entity)].r.origin.x > 130);
+  }
+  CHECK(went);
+  CHECK(f.told(-1, "Dynamite planted near the Radar"));
 }
 
 // The enemy's objective is carried off to the field that waits for it.

@@ -18,6 +18,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <future>
 #include <memory>
 #include <string>
@@ -49,6 +50,8 @@ struct RtcwBotMapBuild {
 
 struct RtcwRoster {
   const ge::classic::content::SearchPath* files = nullptr;
+  // The file of a map the packs lack, out of another game's; empty: there is no other game.
+  std::function<bool(const std::string& map, std::vector<uint8_t>& bytes)> other;
   std::string keep;    // the folder built bot maps are kept in
   bool waits = false;  // a bot map is waited for (an offline run)
   int32_t least = 0;   // how many players the match is kept at with bots; 0: only who is asked for

@@ -100,6 +100,8 @@ void way_chart_apply(WayThrough& w, const Fighter& f, const MapNav& nav,
         best_d = d;
       }
     }
+    // An exit this run leaves alone (a secret level's) is no place to pass: walked to, it is taken.
+    if (best < 0 && stop.kind == WayKind::exit) continue;
     if (best < 0) {
       // A place passed: a step of its own at the point.
       constexpr sh::Vec3f kWide{kPlaceWide, kPlaceWide, kPlaceWide};

@@ -121,6 +121,7 @@ const RtcwSpot* rtcw_match_spot(RtcwGameRules& r, int32_t team, bool first, int3
                               : (s.spawnflags & kSpotHeld) != 0;
     if (usable && !rtcw_spot_taken(r, s.origin)) open.push_back(&s);
   }
+  if (open.empty() && r.set.foreign) return rtcw_foreign_spot(r, any);
   if (open.empty()) return any ? any : rtcw_pick_spot(r, "info_player_deathmatch", false);
   const RtcwMatch& match = r.match;
   if (first || match.places.empty())

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/remix_hurt.hpp"
@@ -102,6 +103,30 @@ TEST(a_demo_or_a_joined_server_tells_the_voice_its_player_s_standing) {
   const cl::VoiceStanding t = cl::demo_voice_standing(q2, clock);
   CHECK(t.score == 9 && !t.others);
   CHECK(!cl::demo_voice_standing(cl::DemoState{}, clock).in_game);
+}
+
+// A game whose match is told another way fills the standing itself; while its module does not know
+// it, the shared reading stands.
+TEST(a_game_s_module_tells_its_own_standing) {
+  constexpr cl::ClientModule kStub{
+      .id = "stub", .voice_standing = [](const cl::DemoState& s, cl::VoiceStanding& out) {
+        if (s.player != 1) return false;
+        out.in_game = out.teams = true;
+        out.score = 40, out.time_limit = 12, out.starts_ms = 5000;
+        return true;
+      }};
+  cl::DemoState ds;
+  ds.module = &kStub;
+  ds.protocol = 28;
+  ds.map = "dm2";
+  ds.player = 1;
+  ds.serverinfo = {{"timelimit", "10"}};
+  cl::DemoVoiceClock clock;
+  cl::VoiceStanding s = cl::demo_voice_standing(ds, clock);
+  CHECK(s.in_game && s.teams && s.score == 40 && s.time_limit == 12 && s.starts_ms == 5000);
+  ds.player = 0;
+  s = cl::demo_voice_standing(ds, clock);
+  CHECK(s.in_game && !s.teams && s.score == 0 && s.time_limit == 10 && s.starts_ms == 0);
 }
 
 // Quake II on our server tells every player's frags, so the lead is known there; the railgun in

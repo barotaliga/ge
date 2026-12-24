@@ -57,6 +57,13 @@ void show_end(RtcwGameRules& r) {
 
 // The clock ran out: the map has its say, then it is over.
 void time_is_up(RtcwGameRules& r) {
+  if (r.set.foreign) {
+    // Nothing was fought over but each other: the side with more kills has won, and a tie is
+    // fought on until one has.
+    const auto& kills = r.match.scores;
+    if (kills[0] == kills[1]) return;
+    rtcw_match_set_winner(r, kills[0] > kills[1] ? 0 : 1);
+  }
   if (rtcw_match_winner(r) == -1) return;
   const std::array<int32_t, 2>& held = r.match.round.held;
   if (r.set.game_type == gc::kRtcwGameCaptureHold && held[0] != held[1])

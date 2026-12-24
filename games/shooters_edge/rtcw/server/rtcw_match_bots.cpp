@@ -17,6 +17,7 @@
 #include "gen3/angles.hpp"
 #include "gen3/bot_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_choice.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_hands.hpp"
@@ -25,6 +26,8 @@
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_bot_arms.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_grounds.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_missiles.hpp"
 #include "shooters_edge/rtcw/server/rtcw_mounted_gun.hpp"
 
 namespace shooters_edge::server {
@@ -46,6 +49,8 @@ constexpr std::array<Skill, 5> kSkills{
 const Skill& skill_of(const RtcwBot& b) { return kSkills[size_t(std::clamp(b.skill, 0, 4))]; }
 
 using Turn = RtcwBotTurn;
+
+constexpr float kLevel = 60;  // further up or down than this, a place is on another storey
 
 // The shared parts count in seconds.
 float seconds(int32_t ms) { return float(ms) / 1000; }
@@ -142,13 +147,23 @@ bool fight(Turn& t) {
   return true;
 }
 
-// The dynamite of its side that lies unarmed near `at`.
-const RtcwMissileInAir* unarmed_near(const Turn& t, sh::Vec3f at) {
+// Whether dynamite at `at` lies in the ground its goal is.
+bool in_goal(const Turn& t, sh::Vec3f at) {
+  constexpr sh::Vec3f kMins{-12, -12, 0}, kMaxs{12, 12, 20};
+  return std::ranges::any_of(rtcw_grounds_in(t.r, at + kMins, at + kMaxs), [&](size_t i) {
+    return t.r.match.grounds[i].entity == t.bot.goal.entity;
+  });
+}
+
+// The dynamite of its side that lies unarmed near it, in the ground it is there for.
+const RtcwMissileInAir* unarmed_near(const Turn& t) {
   constexpr float kNear = 160;
   for (const RtcwMissileInAir& m : t.r.missiles) {
     if (!m.charge->laid || !m.unarmed || m.burst_at >= 0) continue;
     const RtcwEnt& e = t.r.game.ents[size_t(m.entity)];
-    if (e.s.team - kRtcwUnarmedTeam == t.team && sh::length(e.r.origin - at) < kNear) return &m;
+    if (e.s.team - kRtcwUnarmedTeam == t.team && sh::length(e.r.origin - t.origin) < kNear &&
+        in_goal(t, e.r.origin))
+      return &m;
   }
   return nullptr;
 }
@@ -161,6 +176,34 @@ bool work_at(Turn& t, int32_t weapon, sh::Vec3f at, float reach) {
   t.exactly = true;
   t.fires = t.ps.weapon == weapon && t.ps.grenade_time_left == 0;  // one in the hand is let go
   return true;
+}
+
+// Whether the pliers reach dynamite at `lies` from where it stands, its eyes `high` above its
+// middle.
+bool pliers_reach(const Turn& t, sh::Vec3f lies, float high) {
+  constexpr float kReach = 72;
+  return sh::length(lies - t.origin - sh::Vec3f{0, 0, high}) <= kReach;
+}
+
+// The pliers put to it, from a stoop where they don't reach from a stand. It is judged by where its
+// eyes would be, not where they are: a bot that stooped would else stand up again at once.
+bool ply(Turn& t, sh::Vec3f lies) {
+  const bool stands = pliers_reach(t, lies, t.ps.stand_view_height);
+  if (!stands && !pliers_reach(t, lies, t.ps.crouch_view_height)) return false;
+  constexpr float kEither = 120;  // of its eyes, on their way down
+  t.ducks = !stands;
+  return work_at(t, gc::kRtcwMpWeaponPliers, lies, kEither);
+}
+
+// Whether dynamite let go of with the eyes along `view` comes to lie in the ground it is there for,
+// where the pliers reach it.
+bool lays_well(const Turn& t, sh::Vec3f view) {
+  constexpr int32_t kFallsMs = 2000;
+  const gc::RtcwCharge& charge = *gc::rtcw_mp_charge(gc::kRtcwMpWeaponDynamite);
+  const RtcwMissileEnd end =
+      rtcw_missile_foresee(t.r.game, rtcw_match_throw(t.r, t.slot, charge, view), t.now,
+                           t.now + kFallsMs, RtcwForesee::kBurst);
+  return end.bursts && in_goal(t, end.at) && pliers_reach(t, end.at, t.ps.crouch_view_height);
 }
 
 // The lever it came to: looked at and used, and then left alone by all for a while.
@@ -185,54 +228,72 @@ bool pull(Turn& t) {
   return true;
 }
 
-// One place fewer to do its deed at, unless it is the last.
-void unlearn(RtcwMatchBots& bots, int32_t entity, int32_t area) {
-  const auto known = std::ranges::find(bots.known, entity, &RtcwBotSpots::entity);
-  if (known == bots.known.end() || known->spots.size() < 2) return;
-  std::erase_if(known->spots, [&](const g3::BotPlace& s) { return s.area == area; });
+// Its deed can't be done from the place it came to: nobody goes there for it again, or, when it is
+// the only one, it leaves it for a while.
+void unlearn(Turn& t) {
+  const RtcwBotGoal was = t.bot.goal;
+  const auto known = std::ranges::find(t.bots.known, was.entity, &RtcwBotSpots::entity);
+  if (known == t.bots.known.end() || known->spots.size() < 2) {
+    rtcw_bot_gives_up(t);
+    return;
+  }
+  std::erase_if(known->spots, [&](const g3::BotPlace& s) { return s.area == was.area; });
+  rtcw_bot_lets_go(t.bot);
+  t.bot.weighs_ms = t.now;
 }
 
-// What its goal asks of its hands. True: it stands still for it.
-bool use_tools(Turn& t) {
-  constexpr float kPliersReach = 72, kSyringeReach = 64, kAtGround = 56;
+// True once it is where its goal is.
+bool there(const Turn& t) {
+  constexpr float kNear = 28, kPost = 80;  // a post need not be stood on: others do
+  const sh::Vec3f off = t.bot.goal.at - t.origin;
+  const float near = t.bot.goal.deed == RtcwBotDeed::kGuard ? kPost : kNear;
+  return ge::core::hypot(off.x, off.y) < near && std::abs(off.z) < kLevel;
+}
+
+// An engineer at the enemy's ground: dynamite laid in it, and armed.
+bool blow_up(Turn& t) {
+  constexpr float kAtGround = 56;
   const RtcwBotGoal& g = t.bot.goal;
-  if (g.deed == RtcwBotDeed::kDefuse) {
-    const RtcwMissileInAir* m = rtcw_missile_at(t.r, g.entity);
-    return m && work_at(t, gc::kRtcwMpWeaponPliers, t.r.game.ents[size_t(g.entity)].r.origin,
-                        kPliersReach);
-  }
-  if (g.deed == RtcwBotDeed::kRevive)
-    return work_at(t, gc::kRtcwMpWeaponMedicSyringe,
-                   t.r.game.ents[size_t(g.entity)].r.origin - sh::Vec3f{0, 0, 16}, kSyringeReach);
-  if (g.deed == RtcwBotDeed::kOpen) return pull(t);
-  if (g.deed != RtcwBotDeed::kBlow) return false;
-  if (const RtcwMissileInAir* m = unarmed_near(t, t.origin)) {
+  if (const RtcwMissileInAir* m = unarmed_near(t)) {
     const sh::Vec3f lies = t.r.game.ents[size_t(m->entity)].r.origin;
-    if (work_at(t, gc::kRtcwMpWeaponPliers, lies, kPliersReach)) return true;
-    constexpr float kOver = 24, kStoops = 24;
-    if (sh::length(lies - t.eye + sh::Vec3f{0, 0, kStoops}) < kPliersReach) {
-      t.ducks = true;
-      return work_at(t, gc::kRtcwMpWeaponPliers, lies, kPliersReach + kStoops);
-    }
+    if (ply(t, lies)) return true;
+    constexpr float kOver = 24;
     if (ge::core::hypot(lies.x - t.origin.x, lies.y - t.origin.y) > kOver) {
       t.bot.goal.at = lies;  // a step nearer
       return false;
     }
-    // It fell to where no hand reaches, through what only a body stands on: not here again.
-    unlearn(t.bots, g.entity, g.area);
-    rtcw_bot_lets_go(t.bot);
-    t.bot.weighs_ms = t.now;
+    unlearn(t);  // it fell to where no hand reaches, through what only a body stands on
     return true;
   }
-  sh::Vec3f off = g.at - t.origin;
-  off.z = 0;
-  if (sh::length(off) > kAtGround) return false;
-  if (!rtcw_bot_charged(t, t.r.set.engineer_charge_ms)) return true;
+  const sh::Vec3f off = g.at - t.origin;
+  if (ge::core::hypot(off.x, off.y) > kAtGround || std::abs(off.z) >= kLevel) return false;
   // At its own feet: what is laid must lie in the ground, however far off the middle of that is.
   constexpr float kFeet = 40;
   sh::Vec3f in = g.middle - t.origin;
   in = in * std::min(0.2f, kFeet / std::max(sh::length(in), 1.0f));
-  return work_at(t, gc::kRtcwMpWeaponDynamite, t.origin + in, 96);
+  if (!lays_well(t, ge::gen3::to_angles(t.origin + in - t.eye))) {
+    if (!there(t)) return false;  // nearer yet
+    unlearn(t);
+    return true;
+  }
+  if (!rtcw_bot_charged(t, t.r.set.engineer_charge_ms)) return true;
+  work_at(t, gc::kRtcwMpWeaponDynamite, t.origin + in, 96);
+  t.fires = t.fires && lays_well(t, t.bot.view);  // not before it has turned to it
+  return true;
+}
+
+// What its goal asks of its hands. True: it stands still for it.
+bool use_tools(Turn& t) {
+  constexpr float kSyringeReach = 64;
+  const RtcwBotGoal& g = t.bot.goal;
+  if (g.deed == RtcwBotDeed::kDefuse)
+    return rtcw_missile_at(t.r, g.entity) != nullptr &&
+           ply(t, t.r.game.ents[size_t(g.entity)].r.origin);
+  if (g.deed == RtcwBotDeed::kRevive)
+    return work_at(t, gc::kRtcwMpWeaponMedicSyringe,
+                   t.r.game.ents[size_t(g.entity)].r.origin - sh::Vec3f{0, 0, 16}, kSyringeReach);
+  if (g.deed == RtcwBotDeed::kOpen) return pull(t);
+  return g.deed == RtcwBotDeed::kBlow && blow_up(t);
 }
 
 // A pack for a teammate at hand who needs it, when nothing else is on.
@@ -281,7 +342,7 @@ std::optional<NextWay> next_way(const Turn& t) {
   NextWay n{.area = rtcw_cast_point_area(*t.bots.aas, t.origin)};
   const int32_t to = t.bot.goal.area;
   if (n.area == 0 || n.area == to) return {};
-  if (!ge::gen3::aas_route(t.bots.lib->routes, n.area, &t.origin, to, rtcw_cast_ways(), n.time,
+  if (!ge::gen3::aas_route(t.bots.lib->routes, n.area, &t.origin, to, rtcw_match_ways(t.r), n.time,
                            n.way) ||
       n.way == 0)
     return {};
@@ -315,9 +376,24 @@ int32_t missed_leap(const Turn& t) {
   return t.bot.leap.see(seen);
 }
 
+// Another game's map has holes for a smaller body than this one: a bot that gives up on one goal
+// after the other in the same place is in such a hole, and starts again from its side's ground.
+void mind_a_trap(Turn& t) {
+  constexpr float kSamePlace = 64;
+  constexpr int32_t kTimes = 3;
+  RtcwBot& b = t.bot;
+  if (!t.r.set.foreign) return;
+  if (sh::length(b.trapped_at - t.origin) > kSamePlace) b.trapped = 0;
+  b.trapped_at = t.origin;
+  if (++b.trapped < kTimes) return;
+  b.trapped = 0;
+  b.despairs = true;
+}
+
 // It wants to be elsewhere: is it getting there?
 void mind_the_way(Turn& t) {
-  constexpr int32_t kUseMs = 400, kAsideMs = 1400, kAsideForMs = 500, kNoWayMs = 120000;
+  constexpr int32_t kUseMs = 400, kAsideMs = 1400, kAsideForMs = 500, kNoWayMs = 120000,
+                    kDuckMs = 800;
   RtcwBot& b = t.bot;
   if (const int32_t missed = missed_leap(t); missed != 0) {
     const bool round = go_round(t, missed);
@@ -334,6 +410,7 @@ void mind_the_way(Turn& t) {
     const auto n = step.bar_way ? next_way(t) : std::nullopt;
     if (n) go_round(t, t.bots.aas->ways[size_t(n->way)].area);
     rtcw_bot_gives_up(t, int32_t(kRtcwBotHeld.leave) * 1000);
+    mind_a_trap(t);
     return;
   }
   const auto held = int32_t(std::lround(step.stood * 1000));
@@ -341,6 +418,15 @@ void mind_the_way(Turn& t) {
   if (held >= kUseMs) {
     t.uses = held / kUseMs % 2 == 1;
     if (!t.looks_at && !t.looks_along) break_through(t);
+  }
+  // What the older games' men walk under, these have to duck for; and nobody climbs a step with the
+  // water to his waist: he swims up it.
+  if (t.r.set.foreign && held >= kUseMs) {
+    const int32_t in = g3::space_point_contents(t.r.space, t.r.game.ents.data(), t.origin, t.slot);
+    if ((in & gc::kRtcwMaskWater) != 0)
+      t.jumps = true;
+    else
+      t.ducks = held / kDuckMs % 2 == 1;
   }
   if (held >= kAsideMs && t.now >= b.aside_until + kAsideForMs) {
     if (const auto way = rtcw_bot_gap(t.r, t.bots, t.slot, t.origin)) {
@@ -370,14 +456,6 @@ void squeeze(Turn& t) {
     if (b.gap.through) b.squeezes_until = 0;
     b.gap.through = true;
   }
-}
-
-// True once it is where its goal is.
-bool there(const Turn& t) {
-  constexpr float kNear = 28, kPost = 80, kLevel = 60;  // a post need not be stood on: others do
-  const sh::Vec3f off = t.bot.goal.at - t.origin;
-  const float near = t.bot.goal.deed == RtcwBotDeed::kGuard ? kPost : kNear;
-  return ge::core::hypot(off.x, off.y) < near && std::abs(off.z) < kLevel;
 }
 
 void choose(Turn& t, ge::ai::Why* why) {
@@ -421,6 +499,12 @@ bool arrived(Turn& t) {
     return true;
   }
   if (b.goal.deed == RtcwBotDeed::kLeave) return true;
+  if (b.goal.deed == RtcwBotDeed::kRoam) {  // on to the next, without a stop
+    ++b.reached;
+    rtcw_bot_lets_go(b);
+    b.weighs_ms = t.now;
+    return false;
+  }
   if (b.goal.deed != RtcwBotDeed::kGuard) return false;
   if (b.stays_ms == 0) {
     b.stays_ms = t.now + ge::core::int_in(t.bots.dice, kLeastMs, kMostMs);
@@ -511,8 +595,9 @@ gc::RtcwCommand think(Turn& t, ge::ai::Why* why) {
     squeeze(t);
   } else if (!stays) {
     rtcw_cast_think_begins(b.think);
-    const RtcwMoveOut out = rtcw_cast_move_to(*t.bots.lib, b.think, b.move, body_of(t),
-                                              {.at = b.goal.at, .area = b.goal.area});
+    const RtcwMoveOut out =
+        rtcw_cast_move_to(*t.bots.lib, b.think, b.move, body_of(t),
+                          {.at = b.goal.at, .area = b.goal.area, .ways = rtcw_match_ways(t.r)});
     if (out.view_set) ideal = out.ideal;
     mind_the_way(t);
   } else if (!working && b.goal.deed == RtcwBotDeed::kGuard) {
@@ -664,6 +749,7 @@ void rtcw_match_bots_think(RtcwGameRules& r, RtcwMatchBots& bots, std::vector<Rt
       cmd = think(t, why ? why->follow(slot, now / 50) : nullptr);
     }
     out.push_back({slot, cmd});
+    if (std::exchange(t.bot.despairs, false)) rtcw_rules_typed(r, slot, {"kill"});
   }
   bots.last_ms = now;
 }

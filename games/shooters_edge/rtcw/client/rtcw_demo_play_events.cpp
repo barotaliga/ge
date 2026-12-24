@@ -134,7 +134,7 @@ float distance_of(const DemoState& s, const Happened& h) {
 // How much of an item's kind one of it gives by the game's skill; 0: not told. A meal eaten in
 // parts is told without.
 int32_t amount_told(const Play& p, const gc::RtcwSpItem& item) {
-  constexpr size_t kTextSystem = 1, kAmounts = std::size(decltype(item.by_skill){});
+  constexpr size_t kAmounts = std::size(decltype(item.by_skill){});
   const bool counted = item.kind == gc::kRtcwItemAmmo || item.kind == gc::kRtcwItemHealth ||
                        item.kind == gc::kRtcwItemPowerup;
   if (!counted || !item.models[2].empty()) return 0;

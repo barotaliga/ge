@@ -440,7 +440,8 @@ bool open_locations(const SearchPath& files, std::string_view map, ge::classic::
 std::vector<brush::MapPicture> map_textures(const SearchPath& files, std::string_view map,
                                             std::span<const uint8_t> map_file,
                                             std::vector<uint8_t>& store, bool light_played,
-                                            const brush::MaterialOptions& reads) {
+                                            const brush::MaterialOptions& reads,
+                                            const brush::MaterialOptions* guests) {
   // A map that carries its pictures (29, BSP2) gives them; any other family's are its wall
   // texture files, found by the textures' names in whichever game's files are open, so a map of
   // one game's family draws in another's folder. A picture file of the same name stands in.
@@ -454,7 +455,7 @@ std::vector<brush::MapPicture> map_textures(const SearchPath& files, std::string
     if (m.family == brush::Family::v46) {
       // A 46 map's textures are materials: each read as the one picture a face shows, with how
       // the face is drawn (brush/material_face.hpp).
-      const MaterialSet set = open_materials(files, reads);
+      const MaterialSet set = open_materials(files, reads, {}, guests);
       return brush::material_pictures(
           m, set.book,
           [&files](std::string_view name, assets::Image* to) {

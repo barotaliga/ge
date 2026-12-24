@@ -107,7 +107,8 @@ struct DemoVoiceClock {
 // frags (QuakeWorld's and Quake's scores of every slot; Quake II's own frags stat, the others
 // unknown on a stock server; every player's on ours), the limits off the server's info, the time
 // since the level (or the match) began (`clock`), the count down a match server prints in the
-// centre ("Countdown: 9"), the axe or the railgun in hand, its slugs and the damage dealt.
+// centre ("Countdown: 9"), the axe or the railgun in hand, its slugs and the damage dealt. A game
+// whose match is told another way fills it itself (`ClientModule::voice_standing`).
 VoiceStanding demo_voice_standing(const DemoState& ds, DemoVoiceClock& clock);
 
 // Quake III Arena's install opened into `out` for its recordings (the games the window knows in

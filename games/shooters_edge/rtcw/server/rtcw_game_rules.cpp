@@ -581,6 +581,7 @@ void after_move(RtcwGameRules& r, int slot, const std::vector<int32_t>& touched)
   rtcw_furniture_moved(r, slot, touched);
   for (const int32_t entity : touched) rtcw_flag_touched(r, entity, slot);
   rtcw_switches_touched(r, slot);
+  if (r.set.foreign) rtcw_foreign_moved(r, slot);
   r.game.single() ? rtcw_mounted_touch(r, slot) : rtcw_match_gun_touch(r, slot);
   use_as_characters(r);
   rtcw_items_reached(r, slot);
@@ -601,6 +602,7 @@ void spawn_block(RtcwGameRules& r, const RtcwSpEntity& e) {
   link_brush(r, e.number, e.pairs);
   rtcw_mover_look(r, e);
   rtcw_target_spawn(r, e);
+  if (r.set.foreign && rtcw_foreign_spawn(r, e)) return;
   if (rtcw_door_spawn(r.door_parts, ent, e.pairs)) {
     g3::space_link(r.space, ent);
   } else if (e.item > 0) {
@@ -671,6 +673,7 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
   rtcw_doors_finish(r.door_parts, r.game.ents.data(), named, time);
   rtcw_door_noises_known(r);
   settle_doors(r);
+  if (r.set.foreign) rtcw_foreign_finish(r);
   rtcw_grounds_marked(r);
   const std::string script = multi ? rtcw_match_script_file(set.map_name, set.game_type)
                                    : "maps/" + set.map_name + ".script";
@@ -789,6 +792,7 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   // What moves on its own moves first, with its riders: a script that asks where its lift is now
   // would otherwise find it there already, and leave them behind.
   follow_paths(r);
+  rtcw_foreign_frame(r);
   rtcw_doors_frame(r.door_parts, r.game.ents.data(), r.game.level_time);
   settle_doors(r);
   if (r.game.single()) {

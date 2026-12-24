@@ -1,0 +1,81 @@
+// Return to Castle Wolfenstein's sounds heard as an older game's, and how its match stands for
+// another game's announcer (rtcw/client/rtcw_heard_as.hpp).
+//
+// ge:summary Tests of cr_sounds and cr_announcer over Return to Castle Wolfenstein's match
+// ge:keywords rtcw remix cr_sounds rtcw_heard_as cr_announcer rtcw_voice_standing count-down test
+// ge:skill audio classic
+#include <memory>
+#include <string_view>
+
+#include "check.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/remix_voice.hpp"
+#include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/rtcw/client/rtcw_heard_as.hpp"
+
+namespace shooters_edge::client {
+extern const ClientModule rtcw_client_module;  // rtcw_module.cpp
+}
+
+namespace cl = shooters_edge::client;
+namespace gc = ge::classic;
+namespace hud = shooters_edge::hud;
+
+TEST(what_a_match_sounds_like_is_heard_as_each_older_games) {
+  struct Row {
+    std::string_view ours, q1, q2, q3;
+  };
+  for (const Row& r :
+       {Row{"misc/am_pkup.wav", "weapons/lock4.wav", "misc/am_pkup.wav", "misc/am_pkup.wav"},
+        Row{"pickup/armor/body_pickup.wav", "items/armor1.wav", "misc/ar1_pkup.wav",
+            "misc/ar2_pkup.wav"},
+        Row{"player/multi_axis/pain25_1.wav", "player/pain1.wav", "player/male/pain25_1.wav",
+            "player/sarge/pain25_1.wav"},
+        Row{"*jump1.wav", "player/plyrjmp8.wav", "player/male/jump1.wav", "player/sarge/jump1.wav"},
+        Row{"player/footsteps/wood3.wav", "", "player/step3.wav", "player/footsteps/step3.wav"},
+        Row{"player/footsteps/splash2.wav", "misc/water2.wav", "player/wade2.wav",
+            "player/footsteps/splash2.wav"}}) {
+    CHECK(cl::rtcw_heard_as(r.ours, "q1") == r.q1);
+    CHECK(cl::rtcw_heard_as(r.ours, "q2") == r.q2);
+    CHECK(cl::rtcw_heard_as(r.ours, "q3") == r.q3);
+  }
+}
+
+TEST(a_weapon_an_announcer_and_the_map_sound_as_they_do) {
+  for (const std::string_view stays :
+       {"weapons/mp40/mp40f1.wav", "multiplayer/axis/g-twominutes1.wav", "world/ocean1.wav",
+        "player/bj2/taunt.wav"})
+    for (const std::string_view game : {"q1", "q2", "q3", "", "rtcw"})
+      CHECK(cl::rtcw_heard_as(stays, game) == stays);
+}
+
+TEST(a_match_tells_another_games_announcer_how_it_stands) {
+  auto view = std::make_shared<cl::RtcwDemoView>();
+  cl::DemoState s;
+  s.levels = 2;
+  s.module = &cl::rtcw_client_module;
+  cl::VoiceStanding now;
+  CHECK(!cl::rtcw_voice_standing(s, now));  // no frame of this game's
+  s.module_view = view;
+  CHECK(!cl::rtcw_voice_standing(s, now));  // the campaign's
+  auto texts = std::make_shared<hud::RtcwMatchTexts>();
+  view->release = gc::RtcwRelease::kMulti;
+  view->match.texts = texts;
+  view->time_ms = 61000;
+  view->player.client = 1;
+  view->player.stats[gc::kRtcwStatHealth] = 80;
+  texts->begun = 1000;
+  texts->limit_minutes = 10;
+  view->match.rows = {{.client = 0, .score = 7}, {.client = 1, .score = 4}};
+  CHECK(cl::rtcw_voice_standing(s, now));
+  CHECK(now.in_game && now.seen && now.teams && !now.warm_up && !now.ending && !now.dead);
+  CHECK(now.level == 2 && now.time_ms == 61000 && now.played_ms == 60000);
+  CHECK(now.time_limit == 10 && now.frag_limit == 0 && now.starts_ms == 0);
+  CHECK(now.score == 4 && now.others && now.best_other == 7);
+  texts->stage = hud::RtcwMatchStage::counting;
+  texts->counts_to = 65000;
+  CHECK(cl::rtcw_voice_standing(s, now) && now.warm_up && now.starts_ms == 65000);
+  texts->stage = hud::RtcwMatchStage::shown;
+  CHECK(cl::rtcw_voice_standing(s, now) && now.ending && !now.warm_up);
+}
