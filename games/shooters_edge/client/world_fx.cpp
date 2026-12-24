@@ -698,17 +698,8 @@ void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& o
       const double age = t - w.t0, was = w.t0 >= t ? -1 : std::max(t - dt - w.t0, 0.0);
       if (w.way == WarpWay::water) continue;  // the splash hides him
       if (w.arriving && w.way == WarpWay::built) {
-        const Placed m = placed_of(w.entity);
-        building_light(t - w.t0, m, out);
-        const bool by_game = std::ranges::any_of(
-            out.game_bodies, [&](const Placed& b) { return b.entity == w.entity; });
-        if (!by_game || w.entity == own || s.on.flakes <= 0) continue;
-        // His flakes are his figure's own but where the game draws it: thrown here then.
-        static const fx::Landing kLanding(+[](double share) { return share * kBuiltS; });
-        fx::Dust d = player_dust(m.origin, m.angles, w.entity, pitch_up);
-        d.warp = built_warp(age, d, s.on.flakes);
-        fx::dust_in(d, was, age, kLanding, s.seed++, &out.births);
-        continue;
+        building_light(t - w.t0, placed_of(w.entity), out);
+        continue;  // his flakes are his figure's own
       }
       if (w.arriving) {
         // His own arrival throws no ash: it would gather before his eyes as he must aim.
