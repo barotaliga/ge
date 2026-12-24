@@ -1,7 +1,7 @@
 // Both ways in one corner's terms: the paint and the field's light there, each a mean over the
 // tiles round it.
 //
-// ge:summary Defines unsaid_light and held_gain: a corner's lamp light between its paint and past it
+// ge:summary Defines unsaid_light and held_gain: a corner's light kept between its paint and past it
 // ge:keywords relight unsaid_light held_gain ratio smoothstep least most
 // ge:skill render
 // ge:test tests/relight_field_test.cpp

@@ -13,7 +13,7 @@
 // room loses its shade. `held_gain` turns the light down where it is far past the paint, and leaves
 // alone what is lit within reason.
 //
-// ge:summary Holds the lamps to the lightmap where they are far under it (lost light) or far past it
+// ge:summary Holds the lamps to the lightmap where far under it (lost light) or far past it
 // ge:keywords relight unsaid unexplained missing-light black-room lightmap lost-light minlight
 // ge:keywords surface-light sunlight fallback held_gain too-bright washed-out dark-corner
 // ge:skill render
