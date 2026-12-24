@@ -48,4 +48,4 @@ One folder per topic, `docs/clean-room/<topic>/`, copied unchanged from the cros
 | `match-bot-tricks/` | walls, throws, blasts and goals of any shooter's bots (M77do, M77dp, M77dq) | audited: five functions and names and comments of the first round resembled, rewritten and renamed; no resemblance since |
 | `thinning-shades-ripples/` | pieces that thin out, soft shades under bodies and rings round a wader, in the engine (M77cy) | audited: comment wording in two headers and a test resembled, reworded; no code resembled |
 | `campaign-player/` | the bot that plays any shooter's single-player levels, and its runner (M77dg, M77dm) | audited: seven comments resembled in part, reworded; no code resembled |
-| `campaign-habits/` | fifteen habits of that bot: what failed tried another way, cover, closing in, loading, when not to save (M77gp) | not yet audited |
+| `campaign-habits/` | fifteen habits of that bot: what failed tried another way, cover, closing in, loading, when not to save (M77gp) | audited: the wording of four remarks and a name resembled, changed; no resemblance since |

@@ -110,3 +110,61 @@ tests/shooterbots_solo_habits_test.cpp: no resemblance. (read)
   table gives the names and the order. Yours passes the calls on to the hall, with the plan and the
   rules of the test.
 - The rooms, what is bent in them and the names of the tests have no counterpart.
+
+# campaign-habits: audit, round 2
+
+Read: every line changed since dc2dd494, as pushed at 6a602d93, in the eight files of the solo player
+and in its test, beside the reference as it was before and as it is now. The gate, the search for shared
+runs of words and the list of shared names were run again over these files. (measured)
+
+Result: 0 of 9 files resemble. The four mends of round 1 are in and do what was asked. Nothing more is
+asked for: these files pass as they stand at 6a602d93. A later change to them wants its own reading.
+(read)
+
+## 12
+
+The four mends: done. (read)
+
+- The two remarks on the gun with barrels, the one over `doomed`, and the one over the prize that costs
+  too much are said in words and pictures of your own. The function is called `dear` now.
+- The test's keyword under-fire is an everyday one and may stay.
+
+## 13
+
+What he learns from a lost game (`undoing`, `heed`, `shunned`, `learn`): no resemblance. (read)
+
+- The reference keeps nothing of why a game was lost. It only goes back to an older one and lets
+  chance run otherwise. The rows, their names, the count of two and what is left out of the ways have no
+  counterpart.
+
+## 14
+
+Pushing at what hems him in (`struggle`): no resemblance. (read)
+
+- The reference too pushes each way in turn when he gets nowhere, and hops. That much is a common cure, and
+  answer 3 told of it. Yours starts from another cause, takes four sides and not eight, stoops half of the
+  time, feels for floor first, and has other times. It is built otherwise.
+- The remark in solo_seek on having nowhere to go shares a few everyday words. It may stay.
+
+## 15
+
+Back to dry ground (`to_the_dry`): no resemblance. (read)
+
+- It has no counterpart. The reference waits before what hurts and goes up for air, and remembers no place
+  that was good to stand on.
+
+## 16
+
+What he has tried least comes next (`stray`): no resemblance. (read)
+
+- The reference sets aside for a time what it has tried, and counts nothing. Yours counts, and weighs the
+  count as distance.
+
+## 17
+
+The test: no resemblance. (read)
+
+- The four new rooms and what is deadly, flooded or cut off in them have no counterpart.
+- The gate still fails `played` and the outline of the player's class, and warns of small functions held
+  against one very long one. All were judged in round 1, but for `undoing`, which is new, and does another
+  thing than the part it is held against.

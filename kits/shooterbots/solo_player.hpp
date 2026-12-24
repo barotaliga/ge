@@ -109,6 +109,7 @@ class SoloPlayer {
   bool ask(Now& now, const SoloAim& aim, float most_s, bool keep);
   void at_the_end(Now& now, const SoloAim& aim);
   bool lifted(Now& now) const;
+  bool carried(const SoloView& v);
   bool opens_ahead(Now& now);
   bool stops_for(const SoloThing& t, double now);
   void held_up(Now& now, bool waits);

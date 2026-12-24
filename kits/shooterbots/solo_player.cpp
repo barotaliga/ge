@@ -33,6 +33,7 @@ constexpr double kDryMost = 15;   // s, on his way to it
 constexpr double kStands = 6;     // s, before he does anything about it
 constexpr float kPushed = 40;     // units of floor it asks
 constexpr double kPushes = 0.6;   // s, at one side of what hems him in
+constexpr double kCarries = 30;   // s, what he is to ride has not moved, and it will not
 constexpr float kNamesake = 48;   // what a thing tried before weighs against its place, units
 // Another place to do it from: so far from the last (his hand, his gun), within so long a way (s),
 // and so many of them before he begins with the first again.
@@ -101,7 +102,7 @@ void SoloPlayer::next_step(double now) {
   at_.began = now;
   at_.arrived = -1;
   at_.thing = kSoloNobody;
-  at_.sleeps = -1;
+  at_.sleeps = at_.moved = -1;
   at_.seen = at_.ready = at_.rode = false;
   aims_.clear();
   std::erase_if(misses_, [](const solo_mind::Miss& m) { return !m.learnt; });
@@ -356,6 +357,23 @@ bool SoloPlayer::lifted(Now& now) const {
   keys.ahead = length(off) > kMidLift ? std::min(length(off) / 60, 0.5f) : 0;
   keys.side = 0;
   keys.jump = false;
+  return true;
+}
+
+// What a step has him ride leaves when it will. On it he stays, whatever lies about; beside it he
+// has patience before he looks for something to do.
+bool SoloPlayer::carried(const SoloView& v) {
+  const SoloStep* s = doing();
+  const SoloThing* t = s != nullptr && s->what == SoloDo::ride ? v.find(at_.thing) : nullptr;
+  if (t == nullptr) return false;
+  if (at_.moved < 0 || t->state == SoloState::going) at_.moved = v.now;
+  if (v.now - at_.moved > kCarries) return false;
+  if (shut_since_ >= 0) shut_since_ = v.now;
+  if (v.me.on != t->id) return false;
+  aside_.kind = solo_mind::Errand::none;
+  aside_.thing = kSoloNobody;
+  aims_.resize(std::min<size_t>(aims_.size(), 1));
+  legs_.stale = true;
   return true;
 }
 
@@ -708,10 +726,13 @@ SoloKeys SoloPlayer::turn(const SoloView& told, SoloGround& ground, float second
   keep_in(v, ground);
   pick_foe(v, static_cast<double>(seconds));
   settle_aims(now);
-  hide(now);
-  pick_prize(now);
-  to_the_dry(now);
-  if (stands_)
+  const bool rides = carried(v);
+  if (!rides) {
+    hide(now);
+    pick_prize(now);
+    to_the_dry(now);
+  }
+  if (stands_ || rides)
     held_.let_go();
   else
     walk(now);

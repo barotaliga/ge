@@ -88,6 +88,7 @@ struct Step {
   double began = 0, arrived = -1;                  // `arrived`: to stand there
   bool seen = false, ready = false, rode = false;  // it was there; would have answered; had him
   double sleeps = -1;  // it is asleep, and nothing he has not tried is known to wake it: since then
+  double moved = -1;   // what he is to ride, last seen under way
 };
 // The foe he has: last seen, seen since, last hurt by him.
 struct Foe {

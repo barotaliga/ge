@@ -70,7 +70,7 @@ struct Stage : SoloHall {
     sb::SoloView v;
     CHECK(see(this, v));
     sb::SoloGround ground(v.body);
-    for (float t = 0; t < seconds; t += kTick) {
+    for (int turns = static_cast<int>(seconds / kTick); turns > 0; turns--) {
       const sb::SoloKeys keys = he.turn(v, ground, kTick);
       if (!each(keys)) return;
       act(this, keys, kMsec);
@@ -473,4 +473,39 @@ TEST(on_a_pillar_with_nowhere_to_go_he_stays_on_it) {
   he.begin(&h.plan);
   h.watch(he, 20, [](const sb::SoloKeys&) { return true; });
   CHECK_MSG(h.s.me.origin.z > 1300, "at " + std::to_string(h.s.me.origin.z));
+}
+
+// A carrier that stands a while before it leaves, with health to fetch and a lever to try beside
+// it.
+TEST(on_what_he_is_to_ride_he_stays_and_beside_it_he_waits) {
+  for (const bool on : {true, false}) {
+    Stage h;
+    one_room(h);
+    h.add(SoloKind::lift, SoloWork::none, {80, -60, -8}, {200, 60, 2}, "car");
+    h.prize({400, 0, 8}, sb::SoloGive::health, 50);
+    h.add(SoloKind::lever, SoloWork::hand, {600, 200, 20}, {640, 216, 60}, "", "nothing");
+    h.s.health = 40;
+    h.start(on ? Vec3f{140, 0, 26.1f} : Vec3f{300, -200, 24.1f});
+    // It stands ready and nothing says how to get onto it: up in the air for him who is not on it.
+    constexpr int32_t kCar = 1;
+    h.shown = [&](sb::SoloView& v) {
+      v.way.carries = {};
+      sb::SoloThing& car = h.rows[kCar];
+      car.state = SoloState::ready;
+      if (on) v.me.on = kCar;
+      if (!on) car.lo.z += 400, car.hi.z += 400;
+      v.things = h.rows;
+    };
+    h.plans("ride car to 2000 0 0");
+    sb::SoloPlayer he;
+    he.begin(&h.plan, 0);
+    const Vec3f from = h.s.me.origin;
+    float strayed = 0;
+    h.watch(he, 20, [&](const sb::SoloKeys&) {
+      if (on) strayed = std::max(strayed, ge::shooter::length(h.s.me.origin - from));
+      return true;
+    });
+    CHECK_MSG(strayed < 8, "went " + std::to_string(strayed) + " from where he was carried");
+    for (const SoloHall::Thing& t : h.s.things) CHECK(t.kind != SoloKind::lever || t.worked == 0);
+  }
 }
