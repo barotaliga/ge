@@ -1,0 +1,9 @@
+# The pulse cannon: a horseshoe magnet round the muzzle, its poles wound in brass, a dark ball lit plum between them.
+# In the forge style (../../STYLE.md); built by `ge asset build pulse_cannon`.
+builder: build.py
+source: ../weapon_kit.py
+source: ../jpeg_full.py
+source: ../../forge.py
+source: ../../rounds.py
+data: se_view
+budget-kib: 4608
