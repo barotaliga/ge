@@ -7,8 +7,9 @@
 //   clamped; nothing else is either. A density of 0 is no fog.
 // - A FOG BY NAME: newer maps leave the key out and name an `info_fog` entity by its targetname in
 //   the worldspawn's `fog_info_entity`: its `fog_density`, and its `fog_color` as 0..1 or as
-//   0..255, told apart by any part over 1 (one map may hold both). The triggers and the arrival
-//   points that change to another of a map's fogs are not read: its first fog stays.
+//   0..255, told apart by any part over 1 (one map may hold both). The triggers and
+//   arrival points that change to another of a map's fogs are its program's: it stuffs the player
+//   a `fog` line as he goes.
 // - THE CURVE: a pixel `z` map units from the eye keeps e^-(t^2) of its colour, t = max(D x z -
 //   bias, 0), D = density / 64, the rest the fog's colour, times `alpha` (so half the light is
 //   fog at about 1066 units for the common 0.05). The bias starts the fog bias / D units out.

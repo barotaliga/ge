@@ -12,8 +12,15 @@
 // ALWAYS RUN, whatever the setting: the signon's own steps (`changing`, `precache`, `reconnect`),
 // and `cmd` while the whitelist is empty (once it names anything, `cmd` must be named too).
 //
-// ge:summary Which stuffed console lines a classic client runs: cl_ignore_stufftext and a whitelist
+// A LINE SENT IN PIECES: a program may write one line a word or a digit at a time ("fog " "0" "."
+// "03" ...), each a stuffed text of its own, and may start with the line break that ends whatever
+// stood before. A classic client puts what it is sent into one buffer, so a line is a line when its
+// break comes, and what is left without one runs at the end of the frame.
+//
+// ge:summary Which stuffed console lines a classic client runs: cl_ignore_stufftext, a whitelist,
+// ge:summary and the lines of text sent in pieces
 // ge:keywords stufftext stuffed-text cl_ignore_stufftext whitelist stufftext-whitelist wildcard
+// ge:keywords stuffcmd stuffed-pieces partial-line command-buffer
 // ge:keywords server-commands ignored-stufftext
 // ge:skill classic net
 // ge:test tests/classic_stuff_filter_test.cpp
@@ -41,5 +48,9 @@ bool stuff_allowed(const StuffFilter& f, std::string_view line);
 
 // The line said for a dropped command at `f.level` ("" when nothing is said: level 1).
 std::string stuff_ignored_line(const StuffFilter& f, std::string_view line);
+
+// The whole lines at the front of `held` taken out of it, without their breaks; what follows the
+// last break stays held for the next piece.
+std::vector<std::string> take_stuff_lines(std::string& held);
 
 }  // namespace ge::classic
