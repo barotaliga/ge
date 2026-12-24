@@ -633,11 +633,13 @@ double glass_sheet_fills(const Glass& g, size_t i, const double eye[3]) {
   return fills(g.plan.sheets[i], g.bounds[i], eye);
 }
 
-void set_glass_level(gpu::Device& device, Glass& g, std::span<const float> corners,
-                     uint32_t still) {
+void set_glass_level(gpu::Device& device, Glass& g, std::span<const float> corners, uint32_t still,
+                     std::span<const float> sky) {
   GlassShape& s = g.shape;
   s.corners.assign(corners.begin(), corners.end());
-  s.still = std::min(still, static_cast<uint32_t>(corners.size() / 3));
+  s.level = static_cast<uint32_t>(corners.size() / 3);
+  s.still = std::min(still, s.level);
+  s.corners.insert(s.corners.end(), sky.begin(), sky.end());
   s.vertices = {};
   if (!s.corners.empty()) {
     s.vertices = make_buffer(device, "glass.shape.level", s.corners.size() * sizeof(float),

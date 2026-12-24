@@ -38,6 +38,7 @@
 #include "shooters_edge/rtcw/server/rtcw_bot_map.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_bots.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_grounds.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
 
 namespace {
@@ -88,6 +89,9 @@ struct Played {
   std::vector<std::string> stuck;  // each way given up on: who, for what, from where
   std::vector<std::string> ways;   // how far each thing fought over is from each side's first spot
   std::vector<std::string> watched;  // what the bot watched did
+  int32_t laid = 0;                  // sticks of dynamite
+  std::vector<std::string> armed;    // where each lay when it was armed
+  int32_t astray = 0;                // of those, how many in no ground of the enemy's
 };
 
 // The words of a line told to everyone, without the command round them.
@@ -103,6 +107,36 @@ std::string plain(const std::string& line) {
 std::string place(ge::shooter::Vec3f at) {
   return to_fixed(double(at.x), 0) + " " + to_fixed(double(at.y), 0) + " " +
          to_fixed(double(at.z), 0);
+}
+
+// The dynamite that lies about, unarmed and burning, as it was last looked at.
+struct Dynamite {
+  std::vector<int32_t> unarmed, burning;
+};
+
+// Dynamite laid and armed since then: where it lies, and whether that is by anything of the
+// enemy's.
+void tell_dynamite(const sv::RtcwGameRules& r, double at_s, Dynamite& was, Played& out) {
+  Dynamite is;
+  for (const sv::RtcwMissileInAir& m : r.missiles) {
+    if (!m.charge->laid || m.burst_at >= 0) continue;
+    if (m.unarmed) {
+      is.unarmed.push_back(m.entity);
+      if (std::ranges::find(was.unarmed, m.entity) == was.unarmed.end()) ++out.laid;
+      continue;
+    }
+    is.burning.push_back(m.entity);
+    if (std::ranges::find(was.burning, m.entity) != was.burning.end()) continue;
+    const sv::RtcwEnt& e = r.game.ents[size_t(m.entity)];
+    std::string by;
+    for (const size_t i : sv::rtcw_grounds_in(r, e.r.origin + e.r.mins, e.r.origin + e.r.maxs))
+      if (const sv::RtcwGround& g = r.match.grounds[i]; g.side != e.s.team)
+        by.append(by.empty() ? "in " : ", ").append(g.name);
+    out.astray += by.empty() ? 1 : 0;
+    out.armed.push_back(to_fixed(at_s, 1) + " s: by " + std::to_string(m.shooter) + " at " +
+                        place(e.r.origin) + ", " + (by.empty() ? "in no ground" : by));
+  }
+  was = std::move(is);
 }
 
 // The leg of the way to `to` a bot would take next: what the bot map calls it, and its ends.
@@ -228,6 +262,7 @@ Played play(const Ground& ground, double seconds, int32_t per_side, int32_t watc
   std::vector<ge::shooter::Vec3f> last(size_t(per_side) * 2);
   std::vector<sv::RtcwBotGoal> goals(last.size());
   std::vector<int32_t> tried(last.size());
+  Dynamite dynamite;
   std::vector<sv::RtcwBotCommand> commands;
   int32_t now = kStartMs;
   const int32_t until = now + int32_t(seconds * 1000);
@@ -243,6 +278,7 @@ Played play(const Ground& ground, double seconds, int32_t per_side, int32_t watc
       out.news.push_back({double(now - kStartMs) / 1000, plain(t.text)});
     }
     r.out.clear();
+    tell_dynamite(r, double(now - kStartMs) / 1000, dynamite, out);
     out.ended = r.match.round.shown_ms != 0;
     if (watch >= 0 && size_t(watch) < last.size()) {
       const sv::RtcwBot& b = bots->all[size_t(watch)];
@@ -404,6 +440,8 @@ void report(gl::Lab& lab, gl::LabTable& table, const Ground& ground, const Playe
     lab.note("se-rtcw-match: " + name + ": " + to_fixed(n.at_s, 1) + " s: " + n.words);
   for (const std::string& s : p.stuck)
     lab.note(std::string("se-rtcw-match: ").append(name).append(": given up, ").append(s));
+  for (const std::string& s : p.armed)
+    lab.note(std::string("se-rtcw-match: ").append(name).append(": dynamite, ").append(s));
   for (const std::string& s : p.ways)
     lab.note(std::string("se-rtcw-match: ").append(name).append(": way to ").append(s));
   for (const std::string& s : p.watched)
@@ -435,6 +473,9 @@ void report(gl::Lab& lab, gl::LabTable& table, const Ground& ground, const Playe
   lab.metric(name + ".seconds", p.seconds, "s");
   lab.metric(name + ".news", double(p.news.size()), "count");
   lab.metric(name + ".deaths", p.deaths[0] + p.deaths[1], "count");
+  lab.metric(name + ".laid", p.laid, "count");
+  lab.metric(name + ".armed", double(p.armed.size()), "count");
+  lab.metric(name + ".astray", p.astray, "count");
   lab.metric(name + ".gave_up", p.gave_up, "count");
   lab.metric(name + ".walked", p.walked[0] + p.walked[1], "u");
   gl::LineChart c;

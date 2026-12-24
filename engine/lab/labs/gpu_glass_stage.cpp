@@ -320,12 +320,14 @@ bool create_glass_stage(gpu::Device& d, Stage& s, const World& w, const glass::P
   gpu::end_load(d);
   gr::set_glass(d, s.glass, plan, pictures);
   if (shape) {
-    std::vector<float> level;
+    std::vector<float> level, sky;
     for (uint32_t t = 0; t < w.scene.triangles(); t++) {
-      if (is_glass(w.textures[w.scene.tri_material[t]].stuff)) continue;
-      for (const Vertex& v : triangle(w, t)) level.insert(level.end(), v.at, v.at + 3);
+      const Stuff stuff = w.textures[w.scene.tri_material[t]].stuff;
+      if (is_glass(stuff)) continue;
+      std::vector<float>& to = stuff == Stuff::sky ? sky : level;
+      for (const Vertex& v : triangle(w, t)) to.insert(to.end(), v.at, v.at + 3);
     }
-    gr::set_glass_level(d, s.glass, level, static_cast<uint32_t>(level.size() / 3));
+    gr::set_glass_level(d, s.glass, level, static_cast<uint32_t>(level.size() / 3), sky);
   }
   s.frame = gr::frame_group(d, s.frame_layout, s.uniforms, s.sky);
   for (int f = 0; f < 6; f++)

@@ -20,17 +20,25 @@ namespace {
 using BU = wgpu::BufferUsage;
 
 constexpr wgpu::TextureFormat kShapeFormat = wgpu::TextureFormat::Depth24PlusStencil8;
-constexpr uint32_t kMostPlanes = 255;  // a stencil's numbers, 0 being none
+// A pixel's stencil: its pane's plane (0: none), and that its mirrored way ends in the sky.
+constexpr uint32_t kMostPlanes = 127;
+constexpr uint32_t kInSky = 0x80;
 
 struct ViewRow {
   float view_proj[16];
   float eye[4];
 };
 
+// What of the still level a plane mirrors, and of its sky.
 void list_triangles(gpu::Device& device, const GlassShape& s, GlassShape::Plane& p) {
-  const std::vector<uint32_t> list =
+  std::vector<uint32_t> list =
       triangles_before(std::span(s.corners).first(size_t{s.still} * 3), p.normal, p.from, p.whole);
   p.across = static_cast<uint32_t>(list.size()) - p.whole;
+  uint32_t whole = 0;
+  const std::vector<uint32_t> sky =
+      triangles_before(std::span(s.corners).subspan(size_t{s.level} * 3), p.normal, p.from, whole);
+  for (const uint32_t c : sky) list.push_back(s.level + c);
+  p.sky = static_cast<uint32_t>(sky.size());
   if (!list.empty()) {
     p.list = make_buffer(device, "glass.shape.list", list.size() * sizeof(uint32_t),
                          BU::Index | BU::CopyDst);
@@ -105,6 +113,7 @@ void create_glass_shape(gpu::Device& device, gpu::PipelineSet& pipelines, GlassS
   depth.stencilFront.passOp = wgpu::StencilOperation::Keep;
   depth.stencilFront.compare = wgpu::CompareFunction::Equal;
   depth.stencilBack = depth.stencilFront;
+  depth.stencilReadMask = kMostPlanes;
   depth.stencilWriteMask = 0;
   desc.label = "glass.shape.whole";
   desc.layout = make_pipeline_layout(device, "glass.shape", {s.view_layout, s.turn_layout});
@@ -116,6 +125,10 @@ void create_glass_shape(gpu::Device& device, gpu::PipelineSet& pipelines, GlassS
   desc.fragment = &fragment;
   desc.label = "glass.shape.across";
   s.p_across = pipelines.add_render(device, desc);
+  depth.stencilFront.passOp = depth.stencilBack.passOp = wgpu::StencilOperation::Replace;
+  depth.stencilWriteMask = 0xff;
+  desc.label = "glass.shape.sky";
+  s.p_sky = pipelines.add_render(device, desc);
 }
 
 // The target: the picture's size while there is a level to draw, else a texel that is never asked.
@@ -249,8 +262,14 @@ void encode_glass_shape(gpu::Device& device, Glass& g, const gpu::PipelineSet& p
     }
     for (size_t i = 0; i < movers.size(); ++i) {
       const GlassMover& m = movers[i];
-      if (m.count == 0 || (size_t{m.first} + m.count) * 3 > s.corners.size()) continue;
+      if (m.count == 0 || m.first > s.level || m.count > s.level - m.first) continue;
       pass.Draw(m.count, 1, m.first, static_cast<uint32_t>(i) + 1);
+      stat.draws += 1;
+    }
+    if (plane.sky > 0) {  // last: only where nothing of the level stands before it
+      pass.SetPipeline(pipelines.render(s.p_sky));
+      pass.SetStencilReference(kInSky | (static_cast<uint32_t>(p) + 1));
+      pass.DrawIndexed(plane.sky, 1, plane.whole + plane.across);
       stat.draws += 1;
     }
   }

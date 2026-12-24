@@ -183,7 +183,8 @@ bool films_play(const WorldMaterials& w) {
 
 MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
                                 std::span<const uint8_t> file, bool classic, float flame_pace,
-                                const ba::MaterialLook& look, const GameAdapter* game) {
+                                const ba::MaterialLook& look, const GameAdapter* game,
+                                const GameAdapter* played) {
   bool known = false;
   if (br::family_of(file, &known) != br::Family::v46 || !known) return nullptr;
   MaterialsReadPtr r(new MaterialsRead);
@@ -191,9 +192,17 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
   r->look = look;
   // The modern look's pictures are made without the light its played stages add, from the scripts
   // as the map's own game reads them.
-  br::MaterialOptions reads;
-  if (game != nullptr) parts::material_reading(*game, files, name, reads);
-  r->pictures = cc::map_textures(files, name, file, r->store, !classic, reads);
+  // Another game's map (classic remix): the played game's scripts are read as the played game
+  // reads them, the map's own game's, which lie under them, as that game does.
+  const bool foreign = game != nullptr && played != nullptr && game->game != played->game;
+  const auto read_as = [&](br::MaterialOptions& own, br::MaterialOptions& theirs) {
+    if (foreign) parts::material_reading(*played, files, name, own);
+    if (game != nullptr) parts::material_reading(*game, files, name, foreign ? theirs : own);
+  };
+  br::MaterialOptions reads, their_reads;
+  read_as(reads, their_reads);
+  r->pictures = cc::map_textures(files, name, file, r->store, !classic, reads,
+                                 foreign ? &their_reads : nullptr);
   br::MaterialOptions options;
   options.merge_add = !classic;  // the classic renderer multiplies two layers, never adds them
   options.vertex_light = look.vertex_light;
@@ -210,8 +219,9 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
     };
   else
     options.pace_of = [flame_of](const br::Material& m) { return modern_pace(m, flame_of(m)); };
-  if (game != nullptr) parts::material_reading(*game, files, name, options);
-  r->set = cc::open_materials(files, options, name);
+  br::MaterialOptions their_options = options;
+  read_as(options, their_options);
+  r->set = cc::open_materials(files, options, name, foreign ? &their_options : nullptr);
   return r;
 }
 

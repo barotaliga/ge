@@ -236,6 +236,13 @@ void add_world_pipeline(gpu::Device& d, Stage& s) {
   desc.depthStencil = &depth;
   desc.fragment = &fragment;
   s.p_world = s.pipelines.add_render(d, desc);
+  // The sky faces' depth, before the world: no light and no lab group (it holds the texture drawn).
+  fragment.entryPoint = "fs_sky";
+  fragment.targetCount = 0;
+  fragment.targets = nullptr;
+  desc.label = "relight-lab.sky-faces";
+  desc.layout = gr::make_pipeline_layout(d, "relight-lab.sky-faces", {s.frame_layout});
+  s.p_sky_faces = s.pipelines.add_render(d, desc);
 }
 
 }  // namespace
@@ -388,8 +395,9 @@ bool create_stage(gpu::Device& d, Stage& s, const World& w, const relight::Field
   post.bloom = 0.05;
   post.toe = false;
   gr::create_post(d, s.pipelines, s.post, s.frame_layout, wgpu::TextureFormat::RGBA8Unorm, post);
-  s.lab_layout = gr::make_layout(d, "relight-lab", {Slot::uniform, Slot::texture, Slot::sampler},
-                                 wgpu::ShaderStage::Fragment);
+  s.lab_layout =
+      gr::make_layout(d, "relight-lab", {Slot::uniform, Slot::texture, Slot::sampler, Slot::depth},
+                      wgpu::ShaderStage::Fragment);
   s.skin_layout = gr::make_layout(d, "relight-lab.skin",
                                   {Slot::uniform, Slot::texture, Slot::texture, Slot::sampler},
                                   wgpu::ShaderStage::Fragment);
@@ -430,8 +438,13 @@ bool create_stage(gpu::Device& d, Stage& s, const World& w, const relight::Field
   s.block = gr::make_buffer(d, "relight-lab.block", sizeof(LabBlock), wgpu::BufferUsage::Uniform);
   wgpu::SamplerDescriptor sd{};
   sd.magFilter = sd.minFilter = wgpu::FilterMode::Linear;
-  s.lab_group = gr::make_group(d, "relight-lab", s.lab_layout,
-                               {s.block, old_light(d, w), d.device.CreateSampler(&sd)});
+  s.sky_faces =
+      gr::make_texture(d, "relight-lab.sky-faces", width, height, 1, gr::kDepthFormat,
+                       wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding)
+          .CreateView();
+  s.lab_group =
+      gr::make_group(d, "relight-lab", s.lab_layout,
+                     {s.block, old_light(d, w), d.device.CreateSampler(&sd), s.sky_faces});
   sd.addressModeU = sd.addressModeV = wgpu::AddressMode::Repeat;
   sd.mipmapFilter = wgpu::MipmapFilterMode::Linear;
   sd.maxAnisotropy = 8;
@@ -441,6 +454,7 @@ bool create_stage(gpu::Device& d, Stage& s, const World& w, const relight::Field
     if (corners[m].empty()) continue;
     const Texture& t = w.textures[m];
     Skin skin;
+    skin.sky = t.stuff == Stuff::sky;
     SkinBlock b{};
     b.stuff = static_cast<uint32_t>(t.stuff);
     b.rough = 0.8f;
@@ -565,6 +579,24 @@ Picture draw_stage(gpu::Device& d, Stage& s, const World& w, const relight::Fiel
   if (s.foggy) gr::encode_living_fog(s.living_fog, s.pipelines, &s.trace, s.rec, e, s.frame);
   if (!s.models.empty())
     gr::encode_morph_shades(s.living, s.morph, s.relight, s.pipelines, s.rec, e, s.frame);
+  {
+    wgpu::RenderPassDepthStencilAttachment depth{};
+    depth.view = s.sky_faces;
+    depth.depthLoadOp = wgpu::LoadOp::Clear;
+    depth.depthStoreOp = wgpu::StoreOp::Store;
+    depth.depthClearValue = 0;
+    wgpu::RenderPassDescriptor desc{};
+    desc.depthStencilAttachment = &depth;
+    wgpu::RenderPassEncoder pass = s.rec.render(e, desc, "sky-faces");
+    pass.SetPipeline(s.pipelines.render(s.p_sky_faces));
+    pass.SetBindGroup(0, s.frame);
+    for (const Skin& skin : s.skins) {
+      if (!skin.sky) continue;
+      pass.SetVertexBuffer(0, skin.vertices);
+      pass.Draw(skin.count);
+    }
+    pass.End();
+  }
   {
     wgpu::RenderPassColorAttachment colour[2]{};
     colour[0].view = s.targets.hdr_view;

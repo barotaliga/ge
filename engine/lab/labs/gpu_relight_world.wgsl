@@ -12,11 +12,13 @@ struct LabBlock {
   mode: u32,  // 0 the picture, 1 the light alone, 2 the old lightmap, 3 the lightmap alone
   bump: f32,
   bright: f32,
-  open_sky: f32,  // 1: the sky faces are holes, the frame's sky behind them
+  open_sky: f32,  // 1: the sky faces show the frame's sky and hide what stands behind them
 }
 @group(1) @binding(0) var<uniform> lab: LabBlock;
 @group(1) @binding(1) var old_light: texture_2d<f32>;
 @group(1) @binding(2) var old_sampler: sampler;
+// How near the nearest sky face is at each pixel (0: none), drawn before the world (`fs_sky`).
+@group(1) @binding(3) var sky_faces: texture_depth_2d;
 
 struct Skin {
   stuff: u32,  // 0 solid, 1 liquid, 2 lava, 3 sky
@@ -68,6 +70,14 @@ fn vs_main(in: VertexIn) -> VertexOut {
   return out;
 }
 
+// A sky face's depth alone, for `sky_faces`: one seen from its back is nothing to the eye.
+@fragment
+fn fs_sky(in: VertexOut) {
+  if (dot(in.normal, frame.eye.xyz - in.at) <= 0.0) {
+    discard;
+  }
+}
+
 struct FragmentOut {
   @location(0) colour: vec4f,
   @location(1) motion: vec4f,
@@ -81,10 +91,13 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   var out: FragmentOut;
   out.motion = vec4f(0.0);
   var shown = vec3f(0.0);
+  // The frame's sky is drawn where the world left no depth: a sky face leaves none, and neither
+  // does a room that stands behind one.
+  if (lab.open_sky > 0.0 && (skin.stuff == 3u || in.position.z <
+                             textureLoad(sky_faces, vec2i(in.position.xy), 0))) {
+    discard;
+  }
   if (skin.stuff == 3u) {
-    if (lab.open_sky > 0.0) {
-      discard;
-    }
     shown = skin.mean.rgb * 0.5;
   } else if (skin.stuff == 2u) {
     shown = texel.rgb * 2.2;
