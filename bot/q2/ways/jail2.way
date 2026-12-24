@@ -10,3 +10,4 @@ button -2092 500 36  # clears the wall at -1984 524 64
 button -2321 320 32  # opens the door at -2480 406 56
 button -2416 130 30  # opens the door at -2480 406 56
 exit -3444 284 -24   # to jail3
+exit -3444 284 -24   # and again, once jail3 has sent him back to the console here

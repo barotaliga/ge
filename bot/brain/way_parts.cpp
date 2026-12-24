@@ -207,12 +207,12 @@ void way_note_other_door(const std::vector<std::string>& used, std::string_view 
   bool other = false;
   for (const std::string& u : used) {
     if (bare(to) == bare(u)) {
-      st.left_by = true;
-      return;
+      st.left_by++;
+      continue;
     }
     other = other || map_of(u) == map_of(to);
   }
-  if (!other) return;
+  if (!other || st.left_by > 0) return;
   st.revisit = false;
   st.been_at = -1;
 }

@@ -148,7 +148,7 @@ struct WayStep {
   bool comes = false;       // a key not in the world yet (way_keys.hpp, way_key_bearers)
   bool revisit = false;     // an exit to a map he has played: taken last
   int been_at = -1;         // which of `WayThrough::been` it leads to, the last time he was there
-  bool left_by = false;     // an exit he has left this map by before (`WayThrough::used`)
+  int left_by = 0;          // an exit: the times he has left this map by it (`WayThrough::used`)
   bool sends_back = false;  // it opens something on another map (jail2's console, for jail3)
   bool leaves = false;      // a button that leads to a level change (base2's lift down to bunk1)
   bool drains = false;      // a button that moves water (it strands him in the pool): pressed last
@@ -342,6 +342,7 @@ struct WayThrough {
   // route led there at the last plan (for the log).
   std::vector<int> chart;
   int chart_at = -1;
+  int chart_out = -1;  // the stop that is this visit's way out, -1 when the chart names none
   bool chart_open = false;
   // Its stop without a route, and since when (`way_chart_wades`).
   int chart_held_at = -1;
