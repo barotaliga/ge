@@ -45,7 +45,7 @@ so `SoloThing::spun_up`, or a stand round a corner in the plan, saves him most o
 | chateau | 0, 3, 22, 10 = 35 | 1, 4, 0, 11 = 16 | 23 |
 | sfm | 124 in all | 7, 1, 5, 5 = 18 | 38 |
 | dig | 4, 0, 34, 61 = 99 | 0, 4, 5, 11 = 20 | 121 |
-| all 88 runs | @BEFORE@ | @NOW@ | 1,380 |
+| all 88 runs | 995, boss2 on skill 3 not ending | 678, all 88 end | 1,380 |
 
 What did it:
 
@@ -64,3 +64,6 @@ What the shared player could still take, for a session on its side: a save in th
 once a good part of its life is gone; a `slay ... from x y z` that holds the place; and an end to two who
 stand still behind a corner from each other (castle on skill 0, 196 units from `nazi7`: he stood there for
 minutes on end, load after load; the plan leaves that guard out).
+The numbers of a level nobody touched still swing with every run: xlabs on skill 0 cost 67 (32 in M77gk), 55 of
+them in the pool on the way to `action11`, where he goes for a weapon or for health while the water harms him.
+That too is a habit for the shared player.
