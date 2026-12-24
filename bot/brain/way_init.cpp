@@ -347,7 +347,11 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       if (!dc || !dn || (!dt && !dk) || std::strcmp(dn, t) != 0) continue;
       // (A door that fires its own target passes it on: base2's lever opens the exit's door.)
       const auto is = [&](const char* c) { return std::strcmp(dc, c) == 0; };
-      const bool relays = is("trigger_counter") || is("trigger_relay") || is("trigger_key");
+      // A named trigger passes on what fires it (e3m4's last button calls its lift and opens the
+      // door at the top through two of them); one that waits to be woken is only made live by it.
+      const bool named = !trigger_waits(d) && (is("trigger_multiple") || is("trigger_once"));
+      const bool relays =
+          is("trigger_counter") || is("trigger_relay") || is("trigger_key") || named;
       if (dt && (relays || is("func_door_rotating") || is("func_door")))
         any = names_door(dt, out) || any;
       if (dt && relays) any = way_laser_opens(s, blocks, dt, out) || any;

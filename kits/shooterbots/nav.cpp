@@ -711,20 +711,24 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
     for (size_t a = 0; a < rest; a++) {
       const NavNode& na = g.nodes[a];
       if (na.mover != m.ent) continue;
-      // Under its bottom at rest, a column it rises away from (xship's two lifts in one shaft:
-      // the lower one's top under the upper one's bottom, a "ride" up the upper one from there
-      // led him round the lower one for minutes).
-      if (na.origin.z < m.absmin.z) continue;
+      if (ride_under(movers, m, na.origin)) continue;
       float x = na.origin.x, y = na.origin.y;
       if (!ride_column(g, m, rest, x, y)) continue;
       // The mover's top in this column: the highest floor above a step and below its travel's
       // reach plus the player's height (a ceiling's own floor above is not it).
       const float above = na.origin.z + m.travel.z + (kPlayerMaxs.z - kPlayerMins.z);
-      column_floors(there, x, y, top, bottom, floors);
       const Vec3f* on = nullptr;
-      for (const Vec3f& f : floors)
-        if (f.z > na.origin.z + kStepHeight && f.z <= above && (on == nullptr || f.z > on->z))
-          on = &f;
+      const auto top_there = [&] {
+        column_floors(there, x, y, top, bottom, floors);
+        for (const Vec3f& f : floors)
+          if (f.z > na.origin.z + kStepHeight && f.z <= above && (on == nullptr || f.z > on->z))
+            on = &f;
+      };
+      top_there();
+      // Flush with the floor beside it, his box a hair over the lift's edge: up there that hair is
+      // in the shaft's wall (e3m4's last lift, over a pit too deep to step into: no other way on
+      // to it was found, and none up). Ridden a little further in.
+      if (on == nullptr && ride_inward(m, x, y)) top_there();
       if (on == nullptr) continue;
       // The floor over it reaches in there: his head meets it and sends the lift down again
       // (e1m4's, wider than the hole it rises through: up and down in it for the rest of the map).
