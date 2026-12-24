@@ -26,6 +26,7 @@ constexpr float kFightsFrom = 640;              // and goes up to a foe that hid
 constexpr double kOpens = 2.5, kOpensOn = 1.2;  // s at a door in vain, and then on against it
 constexpr float kPressed = 1.4f;  // s, his body against it with nothing to show for it
 constexpr float kWaysAgain = 0.3f, kWaysAgainMost = 8;  // s, between two looks for a way
+constexpr float kWaysMoved = 1;   // s, and when the level has stirred between them
 constexpr float kGoalMoved = 72;  // a goal that has gone so far wants another way, units
 constexpr float kBreaksAt = 320;  // what stands in his way is shot from here on
 constexpr double kDryFor = 2;     // s a place has not hurt him, and it is dry
@@ -587,7 +588,9 @@ void SoloPlayer::walk(Now& now) {
     moved = moved * 31 + static_cast<size_t>(static_cast<uint32_t>(t.state * 7 + t.id));
   if (moved != moved_) {
     moved_ = moved;
-    if (!legs_.found) legs_.again = 0;
+    // A look over a large level is not had anew each time something stirs.
+    const bool large = legs_.way.opened > habits_.looks_a_turn;
+    if (!legs_.found) legs_.again = large ? std::min(legs_.again, kWaysMoved) : 0;
   }
   const SoloThing* t = v.find(aim.thing);
   if (legs_.goal.thing != aim.thing || legs_.goal.how != aim.how) legs_.stale = true;

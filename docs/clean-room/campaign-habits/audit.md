@@ -168,3 +168,30 @@ The test: no resemblance. (read)
 - The gate still fails `played` and the outline of the player's class, and warns of small functions held
   against one very long one. All were judged in round 1, but for `undoing`, which is new, and does another
   thing than the part it is held against.
+
+# campaign-habits: audit, round 3
+
+Read: the lines the commit c11a4d35 adds to three files of the solo player and to the test, beside all
+that the reference does about a ride, as it was before and as it is now. The gate was run again over the
+four files against both. The pilot's and the nav's files also differ from 6a602d93, by the merge of main
+alone; they are no part of this row and were not read. (measured)
+
+Result: 0 of 4 files resemble. Nothing is asked for: the four files pass as they stand at c11a4d35.
+(read)
+
+## 18
+
+`carried`, its member `moved`, its limit `kCarries` and its lines in `turn`: no resemblance. (read)
+
+- The reference too, in its older state, looks for no other way or work during a ride. That is what any
+  player does on a ride, and it is one word among the conditions of a very long function there. It has no
+  function for it, no memory of when the thing last moved, and no limit after which he stops waiting.
+- Yours asks what he stands on, keeps the clock of his patience from running beside it, and drops errand and
+  aims at one place. The names are your own.
+
+## 19
+
+The test: no resemblance. (read)
+
+- The new room, with a carrier that stands still, a prize and a lever beside it, has no counterpart.
+- The gate fails and warns at the same outlines as before. `carried` is not among them.

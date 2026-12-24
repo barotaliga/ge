@@ -54,7 +54,7 @@ struct SoloHabits {
   // A foe out of sight for less than `blinks` s is still in the same fight.
   float blinks = 3;
   // Places looked at a turn for what shuts him off, and in all before it counts as out of reach.
-  size_t looks_a_turn = 10000, looks_at_most = 200000;
+  size_t looks_a_turn = 10000, looks_at_most = 1000000;
 };
 
 // One thing he wants to do, and for whose sake.

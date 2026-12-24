@@ -167,6 +167,34 @@ TEST(what_shuts_him_off_is_asked_a_little_at_a_time_and_answered_the_same) {
   gets_out(h.played(), 20);
 }
 
+// A level that takes long to look over, with no way out of the room, and something that never
+// rests.
+TEST(a_large_level_is_not_looked_over_anew_each_time_something_stirs) {
+  Stage h;
+  one_room(h);
+  h.hall.solid(500, -256, 0, 516, 256, 192);
+  h.add(SoloKind::door, SoloWork::none, {200, 240, 0}, {260, 250, 100}, "flap");
+  h.habits.looks_a_turn = 5;
+  h.start({100, 0, 24});
+  bool open = false;
+  h.shown = [&](sb::SoloView& v) {
+    open = !open;
+    for (sb::WayThing& t : h.moved) t.state = open ? 1 : 0;
+    v.way.things = h.moved;
+  };
+  h.plans("");
+  sb::SoloPlayer he(h.habits);
+  he.begin(&h.plan, 0);
+  sb::SoloView v;
+  CHECK(Stage::see(&h, v));
+  sb::SoloGround ground(v.body);
+  for (int turn = 0; turn < 200; turn++) {
+    Stage::act(&h, he.turn(v, ground, kTick), kMsec);
+    Stage::see(&h, v);
+  }
+  CHECK_MSG(ground.asked < 20, std::to_string(ground.asked) + " looks in three seconds");
+}
+
 TEST(a_ledge_he_does_not_get_up_on_is_gone_round) {
   Stage h;
   h.hall.room(0, -256, 0, 1024, 256, 256);
