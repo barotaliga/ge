@@ -79,6 +79,7 @@ constexpr float kWaySeen = 192;     // a node this near where he has stood is ex
 constexpr uint8_t kLockedOut = 2;    // `locked_turns`: a bridge open only once all the way out
 constexpr uint8_t kLockedGone = 3;   // `locked_turns`: a wall open once it is no longer solid
 constexpr uint8_t kLockedShown = 5;  // `locked_turns`: a wall open while the server shows none
+constexpr uint8_t kLockedRest = 6;   // `locked_turns`: a ramp open while it lies where it rests
 constexpr uint8_t kLockedLit = 4;    // `locked_turns`: a lit bridge open once it is solid
 constexpr double kWayTour_s = 30;    // (`complete`) the tour worked out again this often, s
 constexpr int kWayTourMax = 96;      // and over the nearest this many stops at most
@@ -96,6 +97,10 @@ enum class WayKind : uint8_t { exit, button, key, trigger, explore, monster, sec
 inline constexpr int kWayKinds = 9;
 const char* way_kind_name(WayKind k);
 
+// A breakable wall of this much health is not shot through: something else breaks it (mine4's
+// slabs, a laser's).
+inline constexpr int kToughPane = 1000;
+
 struct WayStep {
   sh::Vec3f lo, hi;  // its box (the item's spot grown a little)
   std::string target, name;
@@ -107,6 +112,8 @@ struct WayStep {
   // And the monsters whose death fires one of those names (a `deathtarget`: biggun's boss, whose
   // death wakes the strip that opens the way north): any of them dead wakes it too.
   std::vector<int> gate_dead;
+  bool unshut = false;        // a button whose door starts open and has not been shut yet
+  bool reached = false;       // a trigger with doors: the last plan's search reached its node
   bool repeats = false;       // a trigger_multiple: it fires each time he walks in
   bool once = false;          // a trigger_once: met, it never fires again
   double shot_sought = -1e9;  // a shot button's place last sought among those he reaches, s
@@ -276,6 +283,10 @@ struct WayThrough {
   double step_for = kWayGiveUp_s;  // how long the step he is on is given (its walk's worth more)
   int step = -1;                   // the step he is on, -1 none (exploring)
   int calling = -1;                // a button step pressed to call the lift he waited for, -1
+  // The lift he waits for over his last plans, whichever goal lay past it: which, since when, and
+  // when he last did.
+  int32_t wait_lift = -1;
+  double wait_lift_since = 0, wait_lift_at = -1e9;
   // (`complete`) A boss only the map's lightning hurts (Quake's Chthon): the electrodes (the
   // doors whose target is `lightning`) and where each rests, the button steps that move each, the
   // button step that fires the bolt, and the doors the boss's death opens and where they rest.

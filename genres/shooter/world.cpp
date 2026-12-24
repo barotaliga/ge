@@ -9,6 +9,7 @@
 #include "brush/trace.hpp"
 #include "shooter/brush_contents.hpp"
 #include "shooter/brush_hull.hpp"
+#include "shooter/turned.hpp"
 
 namespace ge::shooter {
 
@@ -36,6 +37,12 @@ int contents_number(int32_t bits) {
 // A box (`lo`..`hi`) swept from `start` to `end` (the solid's own space) through its brushes, as a
 // hull trace.
 HullTrace brushes_trace(const Solid& s, Vec3f start, Vec3f end, Vec3f lo, Vec3f hi, int32_t mask) {
+  const Vec3f from = start, along = end - start;
+  const bool turns = turned(s.angles);
+  if (turns) {
+    start = to_model(start, s.angles);
+    end = to_model(end, s.angles);
+  }
   const float a[3] = {start.x, start.y, start.z}, b[3] = {end.x, end.y, end.z};
   const float mn[3] = {lo.x, lo.y, lo.z}, mx[3] = {hi.x, hi.y, hi.z};
   const ge::brush::Trace t = s.tracer->trace(a, b, mn, mx, mask, s.model);
@@ -47,6 +54,11 @@ HullTrace brushes_trace(const Solid& s, Vec3f start, Vec3f end, Vec3f lo, Vec3f 
   tr.endpos = {t.end[0], t.end[1], t.end[2]};
   tr.plane.normal = {t.plane.n[0], t.plane.n[1], t.plane.n[2]};
   tr.plane.dist = t.plane.d;
+  if (turns) {
+    tr.endpos = from + along * tr.fraction;
+    tr.plane.normal = to_world(tr.plane.normal, s.angles);
+    tr.plane.dist = dot(tr.endpos, tr.plane.normal);
+  }
   tr.plane.type = plane_type(tr.plane.normal);
   tr.brush_bits = t.contents;
   tr.surface_flags = t.flags;
@@ -55,7 +67,7 @@ HullTrace brushes_trace(const Solid& s, Vec3f start, Vec3f end, Vec3f lo, Vec3f 
 
 // What is at `p` in a brush model of either family.
 int solid_contents(const Solid& s, Vec3f p) {
-  const Vec3f q = p - s.origin;
+  const Vec3f q = turned(s.angles) ? to_model(p - s.origin, s.angles) : p - s.origin;
   if (s.kind == SolidKind::brushes) {
     const float at[3] = {q.x, q.y, q.z};
     return contents_number(s.tracer->contents(at, s.model));
@@ -192,6 +204,22 @@ Solid brushes_solid(ge::brush::BrushTracer& tracer, uint32_t model, Vec3f origin
   s.origin = origin;
   s.mins = mins;
   s.maxs = maxs;
+  return s;
+}
+
+Solid turned_brushes_solid(ge::brush::BrushTracer& tracer, uint32_t model, Vec3f origin, Vec3f mins,
+                           Vec3f maxs, Vec3f angles) {
+  Solid s = brushes_solid(tracer, model, origin, mins, maxs);
+  s.angles = angles;
+  for (int c = 0; c < 8; c++) {
+    const Vec3f at = to_world({(c & 1) != 0 ? maxs.x : mins.x, (c & 2) != 0 ? maxs.y : mins.y,
+                               (c & 4) != 0 ? maxs.z : mins.z},
+                              angles);
+    for (int i = 0; i < 3; i++) {
+      s.mins[i] = c == 0 || at[i] < s.mins[i] ? at[i] : s.mins[i];
+      s.maxs[i] = c == 0 || at[i] > s.maxs[i] ? at[i] : s.maxs[i];
+    }
+  }
   return s;
 }
 

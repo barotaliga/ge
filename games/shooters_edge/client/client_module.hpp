@@ -77,6 +77,10 @@ struct RemixArms;
 
 namespace shooters_edge::client {
 
+// In place of a figure's corpse marks (ClientModule::corpse_marks): a man, his bones found by his
+// shape.
+inline constexpr std::string_view kHumanMarks = "human";
+
 struct CampaignRow;
 
 struct ConfigPreset;
@@ -293,6 +297,9 @@ struct ClientModule {
   // and whether its item with this model turns where it lies (drawn turning under other rules too).
   bool q2_look_bits = false;
   bool (*item_turns)(std::string_view model) = nullptr;
+  // THE BONES ITS FIGURES FALL BY (v_ragdoll, fallen_makeup.hpp): the marks of the figure with this
+  // model file; empty: none, and it dies as its game animates it.
+  std::string_view (*corpse_marks)(std::string_view model) = nullptr;
   // Its rules' weapons' view models in their weapon order (remix's renamed looks, `sv_wear`).
   void (*held_view_models)(std::vector<std::string_view>& out) = nullptr;
   // WHAT IT MARKS OVER A CARRIER'S HEAD (signs.hpp, r_carrier_mark): a row a thing carried, told by

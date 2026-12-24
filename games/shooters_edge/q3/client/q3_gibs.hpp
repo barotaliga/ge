@@ -88,10 +88,6 @@ struct Q3Gib {
   int32_t held_ms = 0;
   effects::GibStick stick;
   float smeared = 0;
-  // A body's piece thrown by the blow that burst it (v_ragdoll_gibs, q3_corpse_gibs.hpp): drawn
-  // at its own size, turned by `lay` and `turning` as a shell is.
-  float scale = 1;
-  bool spun = false;
   // The burst it came from (map units): a player's head is the skull of the burst where he stood
   // (v_deathcam, client/death_view.hpp).
   ge::shooter::Vec3f burst{};

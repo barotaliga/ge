@@ -12,6 +12,7 @@
 #include "bot/brain/pilot_step_parts.hpp"
 
 #include "shooterbots/kit.hpp"
+#include "shooterbots/nav_columns.hpp"
 
 namespace ge::shooterbots::pilot_parts {
 
@@ -469,7 +470,10 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     p.deep_jump = s.world != nullptr && over_deep(*s.world, S, T);
   }
   p.harm_jump = p.harm_far;
-  if (v <= kHopRun) {
+  // A short run's jump off a floor with no room behind its start (`kShortRun`) is a hop.
+  const bool short_run = plain && v > kHopRun && v <= kShortRun && s.world != nullptr &&
+                         !room_to_run_up(*s.world, S, T, run_up);
+  if (v <= kHopRun || short_run) {
     // A standing jump (proven with no run-up: up a stair's tread): to S, then facing T, forward
     // held to the full and the jump pressed, as the proof flew it. A hop over a narrow gap
     // (`v` over 0) presses the jump once forward has brought him to that speed.

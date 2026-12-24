@@ -2,7 +2,7 @@
 // head, legs, weapon and barrel, the carried flags, marks, items, props, the wounds and the shots.
 //
 // ge:summary Quake III's things as the frame's meshes: figures, flags, items, props, wounds, shots
-// ge:keywords q3 q3-things figure item missile shell barrel wounds r_gore gore-pieces caps
+// ge:keywords q3 q3-things figure item missile shell barrel wounds fallen
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include "shooter/body_boxes.hpp"
@@ -28,6 +28,9 @@ namespace detail::q3_things {
 // out to the gun in front (`Q3OwnCut::ahead`, `over_z`) or out to a side past the chest
 // (`Q3OwnCut::side`; the player models' chests are 12 to 14 across).
 constexpr float kOwnReachUnits = 7, kOwnReachOver = 2, kOwnSideUnits = 7;
+
+// A death that began this long ago or less is one the viewer saw begin (ms).
+constexpr int32_t kDyingMs = 200;
 
 void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig) {
   // Team Arena's sphere is seen round its holder, by the holder's own eyes too.
@@ -98,17 +101,25 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
     add_worn_figure(f, scene, fig, *worn, memory);
     return;
   }
-  const bool limp = limp_on_ && limp_pose(scene, fig, *look, pose, memory);
-  if (!limp) note_alive(fig, *look, pose);
+  // The body he left: drawn with the others (add_fallen).
+  const int32_t anim = fig.pose.legs_anim & ~gc::kQ3AnimToggle;
+  const bool dying =
+      anim == gc::kQ3AnimDeath1 || anim == gc::kQ3AnimDeath2 || anim == gc::kQ3AnimDeath3;
+  const int32_t body =
+      fallen_.meet({.entity = fig.entity,
+                    .look = look->fallen,
+                    .pose = &pose,
+                    .origin = fig.origin,
+                    .velocity = {fig.pose.velocity[0], fig.pose.velocity[1], fig.pose.velocity[2]},
+                    .dead = anim >= gc::kQ3AnimDeath1 && anim <= gc::kQ3AnimDead3,
+                    .dying = dying && scene.time_ms - memory.figure.legs.clip_from < kDyingMs});
   // Whoever can be seen casts a shadow, the viewer's own figure too.
   if ((fig.powers & 1 << gc::kQ3PowerInvisibility) == 0) {
-    // A limp body's lies under its middle, where it fell.
+    // A fallen body's lies under its middle.
     Vec3f under = fig.origin;
-    if (limp) {
-      const size_t n = limp_positions_.size() / 3;
-      float x = 0, y = 0;
-      for (size_t i = 0; i < n; ++i) x += limp_positions_[i * 3], y += limp_positions_[i * 3 + 1];
-      if (n > 0) under = {x / float(n), y / float(n), fig.origin.z};
+    if (body >= 0) {
+      const Vec3f middle = fallen_.middle(body);
+      under.x = middle.x, under.y = middle.y;
     }
     effects_.stands(under, memory.figure.legs_yaw.angle);
   }
@@ -118,14 +129,21 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
     effects_.hurries(fig.entity, fig.origin);
   add_carried_flags(f, fig);
   add_mark(f, fig);
+  if (body >= 0) {
+    // The weapon fell from his hands: the game drops it as an item. The gun in front of his own
+    // eyes stays, unless they ride his body (v_deathcam).
+    if (fig.own && !f.fx->own_body)
+      add_own_weapon(f, scene, fig, &look->files.table, pose,
+                     q3_barrel_angle(memory.barrel, scene.time_ms, fig.firing));
+    return;
+  }
 
   ca::Q3FigureOnFrame on;
   static_cast<ca::Q3FrameEyes&>(on) = eyes_;
   // The viewer's own stands where the eye is: seen in a mirror or through a portal alone. With
   // v_body (FxFrame::body) and no such view this frame, he sees it below him: no head, nothing
   // held but the gun in his hands.
-  const bool own_body =
-      fig.own && eyes_.through == nullptr && f.fx != nullptr && f.fx->body.on && !limp;
+  const bool own_body = fig.own && eyes_.through == nullptr && f.fx != nullptr && f.fx->body.on;
   on.shown = fig.own && !own_body ? 2 : 0;
   on.headless = own_body;
   if (own_body) {  // cut at the neck and the arms left out (the held weapon's hands are there)
@@ -159,9 +177,8 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
     copies += uint32_t(n);
   }
   if (eyes_.through != nullptr && on.shown == 0) copies *= 2;
-  // The viewer's own is drawn from his eyes only under v_body, or dead under v_deathcam (its limp
-  // body the camera's).
-  const bool own_view = fig.own && !own_body && !(limp && f.fx->own_body);
+  // The viewer's own is drawn from his eyes only under v_body.
+  const bool own_view = fig.own && !own_body;
   const bool own_hidden = own_view && eyes_.through == nullptr;
   // A mirror or a portal in view shows his figure, and the gun in his hands stays in front of his
   // eyes all the same (the frame's own view alone draws it).
@@ -175,17 +192,12 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
     return;
   }
   const std::array<float, 3> origin{fig.origin.x, fig.origin.y, fig.origin.z};
-  if (limp) {
-    on.limp_positions = limp_positions_;
-    on.limp_directions = limp_directions_;
-  }
   // Its meshes throw its shadow under the moving lights, as it lies or stands; an unseen one's
   // shimmer throws none.
   const auto first = uint32_t(list_.size());
   const auto casts = [&] {
     if ((fig.powers & 1 << gc::kQ3PowerInvisibility) != 0 || list_.size() <= first) return;
     casters_.push_back({first, uint32_t(list_.size()) - first, fig.entity});
-    const int32_t anim = fig.pose.legs_anim & ~gc::kQ3AnimToggle;
     cast_.push_back(
         {fig.client, fig.entity, anim >= gc::kQ3AnimDeath1 && anim <= gc::kQ3AnimDead3});
   };
@@ -198,13 +210,20 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
     return;
   }
   looks_.add_worn(f, scene, fig, at.torso, eyes_, list_, room_);
-  if (limp) {
-    casts();
-    return;  // the weapon fell from its hands: the game drops it as an item
-  }
   add_held(f, fig, on, at.torso, look->files.torso, pose.torso_before, pose.torso_frame,
            pose.torso_back, memory, scene.time_ms);
   casts();
+}
+
+void Q3Things::add_fallen(const ThingsFrame& f) {
+  fallen_.draw(f, list_, room_, eyes_.through != nullptr, own_entity_, f.fx->own_body);
+  for (const Q3Fallen::Laid& l : fallen_.laid())  // the wounds he had are his body's
+    for (Wound& w : wounds_)
+      if (w.entity == l.entity) w.entity = body_id(l.serial);
+  for (const Q3Fallen::Drawn& d : fallen_.drawn()) {
+    casters_.push_back({d.first, d.count, d.entity});
+    cast_.push_back({d.entity, body_id(d.serial), true});
+  }
 }
 
 void Q3Things::add_worn_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
@@ -490,7 +509,7 @@ void Q3Things::add_wounds(const Q3Scene& scene) {
       Wound w;
       w.entity = cast_[row].entity;
       w.born_ms = e.born_ms;
-      if (!q3_wound_pin(skin(row), at, kWoundReach, &w.pin)) break;
+      if (!q3_wound_pin(skin(row), at, kWoundReach, &w.pin)) continue;
       if (wounds_.size() >= kMostWounds) wounds_.erase(wounds_.begin());
       wounds_.push_back(w);
       break;
@@ -612,143 +631,6 @@ void Q3Things::add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
   const bool charge = worn == nullptr && shot.weapon == gc::kQ3Bfg;
   thing_casters_.push_back({first, uint32_t(list_.size()) - first, -1, shot.entity,
                             charge ? ge::water::Matter::energy : ge::water::Matter::metal});
-}
-
-// r_gore: every piece torn from a figure (begin_gore), stepped and drawn as its figure folded
-// to it, with its caps in the game's own sheet of flesh and bone.
-namespace {
-
-// The same light to the bit: every float of it, and its ambient bytes.
-bool same_light(const ba::EntityLight& a, const ba::EntityLight& b) {
-  for (int k = 0; k < 3; ++k) {
-    if (std::bit_cast<uint32_t>(a.ambient[k]) != std::bit_cast<uint32_t>(b.ambient[k]) ||
-        std::bit_cast<uint32_t>(a.directed[k]) != std::bit_cast<uint32_t>(b.directed[k]) ||
-        std::bit_cast<uint32_t>(a.toward[k]) != std::bit_cast<uint32_t>(b.toward[k]) ||
-        a.ambient_bytes[k] != b.ambient_bytes[k])
-      return false;
-  }
-  return true;
-}
-
-}  // namespace
-
-void Q3Things::add_gore(const ThingsFrame& f) {
-  if (!gore_on_) return;
-  GE_ZONE("world.gore");
-  {
-    GE_ZONE("world.gore.step");
-    step_gore_points(ragdolls_, limp_world_, double(now_ms_) / 1000, kGorePieceRoom);
-  }
-  constexpr double kUnit = ge::brush::kUnitM;
-  constexpr float kAxis[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-  ++gore_frame_;
-  uint32_t drawn = 0;
-  for (const Ragdoll& b : ragdolls_.bodies) {
-    if (!b.gore || b.mesh != nullptr || b.model >= figures_.size()) continue;
-    const auto tris = gore_tris_.find(b.model);
-    if (tris == gore_tris_.end() || drawn >= kGorePieceRoom) continue;
-    const Figure& look = figures_[b.model];
-    if (!fits(look.size)) break;
-    ++drawn;
-    // Lit where its own skin is: the middle of the vertices it keeps (the rest fold into it).
-    std::array<float, 3> mid{0, 0, 0};
-    for (int32_t k = 0; k < b.body.points; ++k) {
-      mid[0] += float(b.body.at[size_t(k)].x / kUnit);
-      mid[1] += float(b.body.at[size_t(k)].z / kUnit);
-      mid[2] += float(b.body.at[size_t(k)].y / kUnit);
-    }
-    for (float& c : mid) c /= float(std::max<int32_t>(b.body.points, 1));
-    const ba::EntityLight light =
-        ba::entity_light(f.map->light_grid, *f.look, mid.data(), kAxis, list_.lights);
-    // Built as it lies now when it last was, under the same light: the same meshes again.
-    GoreKept& kept = gore_kept_[b.piece];
-    kept.frame = gore_frame_;
-    const std::span<const ge::core::Vec3> at(b.body.at.data(), size_t(b.body.points));
-    const ba::MeshRoom room = kept.meshes.room();
-    if (!kept.at.empty() && kept.at.size() == at.size() &&
-        std::memcmp(kept.at.data(), at.data(), at.size_bytes()) == 0 &&
-        fits(Size{room.meshes, room.vertices, room.indices})) {
-      const std::span<ba::SceneVertex> again = list_.append(kept.meshes);
-      // Every vertex of it (skin and caps) is lit by this one light: a shot's light moving by
-      // colours them again, and nothing else of them changes.
-      if (!same_light(kept.light, light))
-        for (ba::SceneVertex& v : again) ba::lit_colour(light, v.nrm, v.rgba);
-      continue;
-    }
-    const size_t first = list_.size();
-    kept.at.clear();
-    gore_points(b, tris->second, limp_out_, limp_normals_, gore_caps_);
-    const size_t n = limp_out_.size();
-    limp_positions_.resize(n * 3);
-    limp_directions_.resize(n * 3);
-    for (size_t v = 0; v < n; ++v) {
-      const ge::core::Vec3& p = limp_out_[v];
-      const ge::core::Vec3& d = limp_normals_[v];
-      limp_positions_[v * 3] = float(p.x / kUnit);
-      limp_positions_[v * 3 + 1] = float(p.z / kUnit);
-      limp_positions_[v * 3 + 2] = float(p.y / kUnit);
-      limp_directions_[v * 3] = float(d.x);
-      limp_directions_[v * 3 + 1] = float(d.z);
-      limp_directions_[v * 3 + 2] = float(d.y);
-    }
-    ca::Q3FigureOnFrame on;
-    static_cast<ca::Q3FrameEyes&>(on) = eyes_;
-    on.limp_positions = limp_positions_;
-    on.limp_directions = limp_directions_;
-    ca::add_q3_figure(list_, f.map->light_grid, *f.look, look.files, look.look, gc::Q3FigurePose{},
-                      mid, on);
-    // Its caps: the cut's rim, the flesh, the bone and the marrow, lit as its skin is.
-    const auto corners = uint32_t(gore_caps_.size() / 3 * 3);
-    if (gore_flesh_ >= 0 && corners > 0) {
-      if (!fits(Size{1, corners, corners})) continue;  // left out this frame: built again next
-      add_caps(b, light, corners);
-    }
-    kept.meshes.clear();
-    kept.meshes.append_solid(list_, first);
-    kept.at.assign(at.begin(), at.end());
-    kept.light = light;
-  }
-  // A piece no longer drawn (dropped, or past the room) lets its meshes go.
-  std::erase_if(gore_kept_, [&](const auto& k) { return k.second.frame != gore_frame_; });
-}
-
-void Q3Things::add_caps(const Ragdoll& b, const ba::EntityLight& light, uint32_t corners) {
-  constexpr double kUnit = ge::brush::kUnitM;
-  // Where each layer of a cap lies in the flesh sheet (its middle, s and t) and how far round it
-  // the corners spread: the cut skin's dark edge, raw meat, bone, the marrow.
-  constexpr float kLayerSt[4][2] = {{0.47f, 0.70f}, {0.60f, 0.33f}, {0.55f, 0.45f}, {0.93f, 0.76f}};
-  constexpr float kSpread = 0.04f;
-  ba::PlacedMesh mesh;
-  mesh.material = uint32_t(gore_flesh_);
-  const ca::Q3MeshList::Open open = list_.add(mesh, corners, corners);
-  for (uint32_t c = 0; c < corners; c += 3) {
-    float at[3][3];
-    for (uint32_t k = 0; k < 3; ++k) {
-      const ge::core::Vec3& p = gore_caps_[c + k];
-      at[k][0] = float(p.x / kUnit), at[k][1] = float(p.z / kUnit), at[k][2] = float(p.y / kUnit);
-    }
-    const float e1[3] = {at[1][0] - at[0][0], at[1][1] - at[0][1], at[1][2] - at[0][2]};
-    const float e2[3] = {at[2][0] - at[0][0], at[2][1] - at[0][1], at[2][2] - at[0][2]};
-    float nrm[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2],
-                    e1[0] * e2[1] - e1[1] * e2[0]};
-    const float l = std::sqrt(nrm[0] * nrm[0] + nrm[1] * nrm[1] + nrm[2] * nrm[2]);
-    // The map's axes mirror the world's (z up for y up): the winding the body's skin turns
-    // outward with (`normal_sign`, the world's) turns over with them.
-    for (float& x : nrm) x = l > 1e-6f ? -b.normal_sign * x / l : 0;
-    if (l <= 1e-6f) nrm[2] = 1;
-    for (uint32_t k = 0; k < 3; ++k) {
-      ba::SceneVertex& out = open.vertices[c + k];
-      const uint8_t layer = gore_cap_layer(c + k);
-      // Each cap edge's own patch of its layer, so a cap is not one flat colour.
-      const float jitter = float((c / 15 * 7 + k * 3) % 11) / 10.0f - 0.5f;
-      for (int a = 0; a < 3; ++a) out.pos[a] = at[k][a], out.nrm[a] = nrm[a];
-      out.st[0] = kLayerSt[layer][0] + kSpread * jitter;
-      out.st[1] = kLayerSt[layer][1] + kSpread * (float(k) - 1);
-      out.lm[0] = out.lm[1] = 0;
-      ba::lit_colour(light, out.nrm, out.rgba);
-      open.indices[c + k] = c + k;
-    }
-  }
 }
 
 }  // namespace detail::q3_things

@@ -229,6 +229,10 @@ void Q2ClientMirror::update() {
   updates++;
   sv.time = c->now;
   s.world.time = c->now;
+  // The server's gravity comes with every frame (space's is 100).
+  if (d.last_frame >= 0)
+    if (const int pull = d.views[static_cast<size_t>(d.last_frame & 15)].gravity; pull > 0)
+      sv.set.move.gravity = static_cast<float>(pull);
   movers.clear();
   mover_ents.clear();
   for (int e = 1; e < sv.num_edicts; e++) {

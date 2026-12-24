@@ -99,6 +99,8 @@ const FxModule q1_fx_module = [] {
   row.id = "q1";
   row.of_programs = true;
   row.effect = &q1_effect;
+  row.body_sounds = {
+      .thud = "zombie/z_fall.wav", .wet = "zombie/z_miss.wav", .clatter = "weapons/tink1.wav"};
   row.blast_says = &q1_blast_says;
   return row;
 }();

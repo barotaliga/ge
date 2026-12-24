@@ -141,4 +141,15 @@ void nav_merge_pockets(const MoveWorld& world, int32_t cols, int32_t rows,
   }
 }
 
+bool room_to_run_up(const MoveWorld& world, Vec3f from, Vec3f to, float dist) {
+  Vec3f dir{from.x - to.x, from.y - to.y, 0};
+  if (normalize(dir) == 0) return false;
+  const Vec3f back = mad(from, dist, dir);
+  const HullTrace along = player_trace(world, from, back);
+  if (along.fraction < 1 || along.startsolid) return false;
+  const HullTrace down = player_trace(world, back, {back.x, back.y, back.z - 2});
+  return down.fraction < 1 && !down.startsolid && down.plane.normal.z >= kFloorNormal &&
+         down.endpos.z >= from.z - 1 && down.endpos.z <= from.z + 1;
+}
+
 }  // namespace ge::shooterbots

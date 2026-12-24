@@ -8,13 +8,18 @@
 // ge:skill brush
 // ge:test tests/brush_read_test.cpp
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstring>
 #include <initializer_list>
 #include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
 
 #include "brush/map.hpp"
+#include "brush/own_threads.hpp"
 #include "brush/survey.hpp"
 
 namespace ge::brush {
@@ -282,19 +287,57 @@ void see_into_water(const Map& map, std::vector<uint8_t>* rows) {
   }
 }
 
+// A large map's clusters come in crowds that see the same (a room and the detail built into it:
+// tens of thousands of clusters, a few thousand rows), so each distinct row is worked out once,
+// over the distinct rows it sees, and of those only the bytes that hold anything.
 void build_phs(Map* map) {
   Map& m = *map;
   if (!m.phs.empty() || m.pvs.empty() || m.clusters <= 0) return;
   const size_t rows = size_t(m.clusters), bytes = m.row_bytes;
-  m.phs.assign(rows * bytes, 0);
-  for (size_t a = 0; a < rows; ++a) {
-    const uint8_t* seen = m.pvs.data() + a * bytes;
-    uint8_t* out = m.phs.data() + a * bytes;
-    for (size_t b = 0; b < rows; ++b) {
-      if (!((seen[b / 8] >> (b % 8)) & 1)) continue;
-      const uint8_t* far = m.pvs.data() + b * bytes;
-      for (size_t k = 0; k < bytes; ++k) out[k] |= far[k];
+  const auto pvs_row = [&](size_t c) { return m.pvs.data() + c * bytes; };
+  struct Distinct {
+    size_t first;     // the first cluster with this row
+    size_t from, to;  // its bytes that hold anything
+  };
+  std::vector<Distinct> kinds;
+  std::vector<uint32_t> kind_of(rows);
+  {
+    std::unordered_map<std::string_view, uint32_t> seen;
+    for (size_t c = 0; c < rows; ++c) {
+      const uint8_t* row = pvs_row(c);
+      const auto [at, added] = seen.try_emplace(
+          std::string_view(reinterpret_cast<const char*>(row), bytes), uint32_t(kinds.size()));
+      kind_of[c] = at->second;
+      if (!added) continue;
+      size_t from = 0, to = bytes;
+      while (from < to && row[from] == 0) ++from;
+      while (to > from && row[to - 1] == 0) --to;
+      kinds.push_back({c, from, to});
     }
+  }
+  m.phs.assign(rows * bytes, 0);
+  const size_t pieces = std::min<size_t>(kinds.size(), 64);
+  const auto piece = [&](size_t p) {
+    std::vector<size_t> met(kinds.size(), SIZE_MAX);  // the last row that took each in
+    for (size_t k = kinds.size() * p / pieces; k < kinds.size() * (p + 1) / pieces; ++k) {
+      const uint8_t* seen = pvs_row(kinds[k].first);
+      uint8_t* out = m.phs.data() + kinds[k].first * bytes;
+      for (size_t at = kinds[k].from; at < kinds[k].to; ++at) {
+        for (uint32_t bits = seen[at]; bits != 0; bits &= bits - 1) {
+          const size_t b = at * 8 + size_t(std::countr_zero(bits));
+          if (b >= rows || met[kind_of[b]] == k) continue;
+          met[kind_of[b]] = k;
+          const Distinct& far = kinds[kind_of[b]];
+          const uint8_t* from = pvs_row(far.first);
+          for (size_t i = far.from; i < far.to; ++i) out[i] |= from[i];
+        }
+      }
+    }
+  };
+  on_own_threads(pieces, piece, threads_beside_a_game());
+  for (size_t c = 0; c < rows; ++c) {
+    const size_t first = kinds[kind_of[c]].first;
+    if (first != c) std::memcpy(m.phs.data() + c * bytes, m.phs.data() + first * bytes, bytes);
   }
 }
 

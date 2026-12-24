@@ -35,6 +35,7 @@ constexpr float kFlyReachMost = 256;  // and no more
 constexpr float kFloorZ = 0.7f;       // a plane this steep or flatter is a floor
 constexpr float kStepUp = 18;         // a stair's step the move climbs, units
 constexpr float kTaken = 0.15f;       // a wish with less of it left than this was taken whole
+constexpr float kClimb = 40;          // a run that rises faster than this is up a ramp, units/s
 constexpr float kCrack = 16;          // a way's pit narrower than this along it is walked across
 
 bool harm_at(const Server& sv, const NavGraph* g, Vec3f origin) {
@@ -235,8 +236,15 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
           then * then / (2 * (g.move.accelerate * kKey + g.move.friction * then / 2));
       const Vec3f to{origin.x + (velocity.x + ax) / 2 * hand_s + ax / then * stop,
                      origin.y + (velocity.y + ay) / 2 * hand_s + ay / then * stop, origin.z};
-      const bool pit = (near && over_harm(sv, origin, to, me, &g)) ||
-                       (hand.drop > 0 && over_drop(sv, origin, to, hand.drop, me));
+      // UP A RAMP the way rises with him: swept level, his box stops at the ramp's own face and no
+      // ledge past it is ever seen (city1's round climb: run off nearly every time in a fight).
+      const float far = (speed + then) / 2 * hand_s + stop;
+      const float rise =
+          velocity.z > kClimb && speed > kRunMin ? velocity.z / speed * far + kStepUp : 0;
+      const bool pit =
+          (near && over_harm(sv, origin, to, me, &g)) ||
+          (hand.drop > 0 && over_drop(sv, {origin.x, origin.y, origin.z + rise},
+                                      {to.x, to.y, to.z + rise}, hand.drop + rise, me));
       if (pit && !nav_on_mover_top(movers, to)) {
         out.run_in = true;
         wx = -kKey * ax / then;

@@ -234,12 +234,6 @@
       "name": "q3_find_ground",
       "level": "fail",
       "why": "translation: the same third-generation move written for two games of one family, each from its own game's behaviour and held to its own goldens; ours is the older side: the Quake III Arena module's move was in the tree before the RtCW move (2026-12-20), which is built on the same kit pieces and took the shape of this step, as GPL-3.0-or-later code may take GPL-2.0-or-later code (lift skill \u00a7 1)"
-    },
-    {
-      "file": "engine/gamecli/gamecli.hpp",
-      "name": "(file scope)",
-      "level": "fail",
-      "why": "struct: an idiom, a game's half as a struct of nullable function pointers with a comment on each. The unit is the whole header's declarations; it went from below the bar to 0.28 on 2026-12-22 when `Asks` grouped fields `Spec` in this same file already held (the ports, the query, the routes, the remote console), written in a session that never opened the adapter it is matched to. The names (0.05) and the numbers (0) share nothing."
     }
   ]
 }

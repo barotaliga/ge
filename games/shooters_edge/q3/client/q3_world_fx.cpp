@@ -32,7 +32,7 @@ bool q3_beam(FxState&, const Effect&, bool beams, double) { return !beams; }
 // from the muzzle to where it ended, `r_railCoreWidth`'s 6 units each side, in the default first
 // colour (blue) at three quarters, fading out over `cg_railTrailTime`'s 400 ms, lying 12 units
 // below its shot at the muzzle's end and 8 at the far one. Its round's blow on a body is a slug's
-// (ragdolls.hpp's SlugLine).
+// (fallen_blows.hpp's SlugLine).
 constexpr double kRailCoreUnits = 6, kRailFadeS = 0.4;
 using detail::q3_effect_meshes::kRailDropFar;  // the drops its own drawer gives it
 using detail::q3_effect_meshes::kRailDropNear;
@@ -114,6 +114,9 @@ const FxModule q3_fx_module = [] {
   row.shots_enhanced_only = true;  // its rockets and blasts are its drawer's in the classic look
   row.flash_case = &q3_flash_case;
   row.gibs_its_dead = true;  // its bodies gib by its own rules
+  row.body_sounds = {.thud = "sound/player/land1.wav",
+                     .wet = "sound/player/gibimp1.wav",
+                     .clatter = "sound/weapons/grenade/hgrenb1a.wav"};
   row.own_hand_fires = q3_hand_fires();
   row.own_arrivals = true;  // its teleport flash, unless r_warps draws the shared warp
   row.blast_says = &q3_blast_says;

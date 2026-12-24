@@ -19,6 +19,7 @@
 
 #include "bot/brain/look_ahead.hpp"
 #include "bot/brain/pilot.hpp"
+#include "bot/brain/pilot_rim.hpp"
 #include "bot/runs/pilot_run.hpp"
 #include "check.hpp"
 #include "golden.hpp"
@@ -355,6 +356,16 @@ TEST(a_player_standing_on_the_way_is_walked_round_or_waited_for) {
   CHECK_MSG(sb::body_on_way(corridor.world, {0, 0, 24}, {400, 0, 24}, others, round) &&
                 round.x == 0 && round.y == 0,
             "no room round him in a corridor, yet the walk did not wait");
+  // Waited for two seconds he is walked at for two, and waited for again.
+  sb::Pilot p;
+  int walked = 0;
+  for (p.clock_s = 0; p.clock_s < 4; p.clock_s += 0.1) {
+    const bool at_him = sb::pilot_parts::walks_at_body(p, true);
+    CHECK_MSG(!at_him || p.clock_s > 1.9, "a player standing in the way was not waited for");
+    walked += at_him ? 1 : 0;
+  }
+  CHECK_MSG(walked > 15, "a player who never moves was waited for for good (" +
+                             std::to_string(walked) + " of 40 commands walked at him)");
 }
 
 TEST(a_goal_chained_past_a_pickup_is_run_through_not_stopped_at) {
