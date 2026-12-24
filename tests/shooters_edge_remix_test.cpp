@@ -12,8 +12,11 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 #include "brush/read.hpp"
 #include "brush/trace.hpp"
@@ -808,6 +811,37 @@ TEST(a_return_to_castle_wolfenstein_map_is_played_by_the_older_games) {
 // Another game's map for Return to Castle Wolfenstein (M77gn): its server makes the entities its
 // own, so the window's copy keeps the map's text, whatever game it is of. Quake's map gets brushes
 // off its point tree; Quake III Arena's has them, and they stay as they are.
+// Two games of one family keep different pictures under one name: in the remix's files the played
+// game's covers the other's, so what is drawn as the other game's is read from its install alone.
+TEST(another_games_pictures_are_read_from_its_own_install_alone) {
+  namespace fs = std::filesystem;
+  constexpr const char* kName = "gfx/2d/crosshaira.tga";
+  const fs::path root = fs::temp_directory_path() / "ge_se_lone_files";
+  fs::remove_all(root);
+  for (const auto& [dir, words] : {std::pair("arena/baseq3", "theirs"), {"played/main", "ours"}}) {
+    const fs::path file = root / dir / kName;
+    fs::create_directories(file.parent_path());
+    std::ofstream(file) << words;
+  }
+  cl::RemixState state;
+  state.on = true;
+  state.other = "q3";
+  state.other_basedir = (root / "arena").string();
+  cl::RemixFiles r;
+  std::string why;
+  CHECK(cl::open_remix(r, state, "rtcw", (root / "played").string(), "main", why));
+  const auto read = [&](const cl::SearchPath& files) {
+    std::vector<uint8_t> store;
+    const auto found = ge::classic::content::find_file(files, kName, store);
+    return std::string(found.begin(), found.end());
+  };
+  CHECK(read(r.files) == "ours");
+  cl::SearchPath lone;
+  CHECK(cl::lone_game_files(r, "q3", lone) && read(lone) == "theirs");
+  CHECK(!cl::lone_game_files(r, "q2", lone));  // no install of it known
+  fs::remove_all(root);
+}
+
 TEST(a_map_for_rtcw_has_brushes_and_keeps_its_own_entity_text) {
   namespace br = ge::brush;
   br::Fixture f = br::sample_fixture();
