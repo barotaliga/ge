@@ -55,12 +55,14 @@ struct LivingSky {
   std::function<ge::bake::SkyDome()> dome;
 };
 
-// What suits maps of `family`, with the player's own settings in their place where they are set
+// What suits `map`, by its family and version, with the player's own settings in their place where
+// they are set
 // (`living_mood` and `living_dark` 0 or more, `living_bright` more than 0). A version 29 map's
 // lights say how bright they are. The later families leave that to the map's compile, so their
 // lamps learn it from the painted light; and those maps are painted with more light in the dark
-// than lamps leave there, so the eye opens for it.
-LivingLook living_look(ge::brush::Family family, const ge::classic::look::Picture& picture);
+// than lamps leave there, so the eye opens for it. A version 47 map's open ground is painted far
+// darker than the rest of its family's: the same sky over it would leave a night as white as noon.
+LivingLook living_look(const ge::brush::Map& map, const ge::classic::look::Picture& picture);
 // The share of the light in the air each colour of a fog gives back there (render::FlatFog::tint),
 // leaning to the hue of the `colour` its map gave it: a green mist stays green under white lamps.
 void fog_tint(const LivingLook& look, const double colour[3], double tint[3]);

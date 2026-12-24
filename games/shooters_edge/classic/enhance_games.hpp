@@ -3,9 +3,9 @@
 // is a row anyone can read and a test holds the table to the catalog.
 //
 // - **The games**, in the order a row's `reach` spells them: Quake single player (q1), QuakeWorld
-//   (qw), Quake II (q2), Quake III Arena (q3). A mission pack goes as its base game (Quake's two
-//   and Quake II's two as their game, Team Arena as Quake III Arena); a pack's own effects are its
-//   row's note.
+//   (qw), Quake II (q2), Quake III Arena (q3), Return to Castle Wolfenstein (rtcw). A mission pack
+//   goes as its base game (Quake's two and Quake II's two as their game, Team Arena as Quake III
+//   Arena); a pack's own effects are its row's note.
 // - **A cell** is one letter: `W` works as in Quake, `P` partly (the note says what is left), `M`
 //   missing (the game never reads the switch), `N` means nothing there (the note says why), `U`
 //   not checked yet. The `ce-games` lab measures the cells a world's spot shows (each switch off
@@ -14,7 +14,7 @@
 //   player against QuakeWorld (docs/goals/M107.md).
 //
 // ge:summary Every classic-enhance switch against every classic game: works, partly, missing
-// ge:keywords classicenhance switches matrix every-game m107 game-reach ce-games q1 qw q2 q3
+// ge:keywords classicenhance switches matrix every-game m107 game-reach ce-games q1 qw q2 q3 rtcw
 // ge:keywords mission-packs team-arena gap
 // ge:skill classicenhance
 // ge:test tests/shooters_edge_classicenhance_games_test.cpp
@@ -27,7 +27,7 @@
 namespace ge::classic {
 
 // The games a row's `reach` spells, in its order.
-inline constexpr std::string_view kReachGames[] = {"q1", "qw", "q2", "q3"};
+inline constexpr std::string_view kReachGames[] = {"q1", "qw", "q2", "q3", "rtcw"};
 inline constexpr size_t kReachGameCount = std::size(kReachGames);
 
 struct GameReach {

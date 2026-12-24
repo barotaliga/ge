@@ -153,7 +153,7 @@ void light_air_fog(ge::gpu::Device& d, WorldDraw& f, gr::FrameView& view, FogLig
     a.near_read = false;
     return;
   }
-  fog_tint(living_look(f.scene.map.family, *f.picture), fog.colour, fog.tint);
+  fog_tint(living_look(f.scene.map, *f.picture), fog.colour, fog.tint);
   if (by == FogLight::eye) a.shown = 0;
   if (a.shown < 1)
     near_fog(f, view, dt);

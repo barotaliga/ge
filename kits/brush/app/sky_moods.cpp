@@ -14,6 +14,19 @@ namespace ge::brush::app {
 
 namespace {
 
+// A strong red-orange band along the horizon and gold over it, under thinner cloud.
+void low_band(render::SkyPaint& p) {
+  render::PaintLobe &low = p.lobes[0], &gold = p.lobes[1];
+  low.elevation = 0.03, low.radius = 0.1, low.wide = 7;
+  low.colour = {0.95, 0.2, 0.03};
+  gold.elevation = 0.12, gold.radius = 0.2, gold.wide = 5;
+  gold.colour = {0.65, 0.35, 0.1};
+  p.sheets[0].cover = 0.6;
+  p.sheets[0].melt = p.sheets[1].melt = 0.3;
+}
+
+constexpr double kRad = std::numbers::pi / 180;
+
 constexpr std::array kMoods = {
     // Each the look of one of the games' own skies.
     // QUAKE'S.
@@ -245,12 +258,13 @@ constexpr std::array kMoods = {
             .paint = "burning-dusk",
             .sun_pass = 0.5},
     SkyMood{.name = "last-light",
-            .words = "a clear evening, a pale gold band where the sun went down",
+            .words = "grey evening cloud over a long red and gold band where the sun went down",
             .type = "earth",
             .sun = 6,
             .white = 11519,
             .paint = "last-light",
-            .sun_pass = 0.3},
+            .sun_pass = 0.3,
+            .repaint = low_band},
 };
 
 uint32_t dealt(std::string_view map, uint32_t n) {
@@ -302,11 +316,12 @@ SkyPick mood_over(const SkyPick& pick, const SkyMood& m) {
   if (render::SkyStyle painted; render::sky_style_named(m.paint, painted)) {
     p.style.paint = painted.paint;
     p.style.floating = painted.floating;
+    if (m.repaint != nullptr) m.repaint(p.style.paint);
   }
   p.layer_count = 0;
   p.sun_elevation = m.sun;
   // The light comes from where the painting's own fire, sun or moon stands.
-  p.sun_azimuth = m.from >= 0 ? m.from : p.style.paint.light_heading / (std::numbers::pi / 180);
+  p.sun_azimuth = m.from >= 0 ? m.from : p.style.paint.light_heading / kRad;
   p.sun_pass = m.sun_pass;
   p.night = false;
   p.sky_light = p.sky_seen = 1;
@@ -315,6 +330,17 @@ SkyPick mood_over(const SkyPick& pick, const SkyMood& m) {
   std::ranges::fill(p.tint, 1.0);
   p.why = std::string(m.name) + ": " + std::string(m.words);
   return p;
+}
+
+void turn_mood(SkyPick& p, double map_yaw) {
+  if (map_yaw < 0) return;
+  render::SkyPaint& paint = p.style.paint;
+  const double was = paint.light_heading;
+  // The ground's light may come from beside the painting's (a mood's `from`): it stays as far off.
+  p.sun_azimuth = heading_of_yaw(map_yaw - (p.sun_azimuth - was / kRad));
+  paint.light_heading = heading_of_yaw(map_yaw) * kRad;
+  for (render::PaintLobe& l : paint.lobes) l.heading += paint.light_heading - was;
+  for (render::PaintBall& b : paint.balls) b.heading += paint.light_heading - was;
 }
 
 }  // namespace ge::brush::app
