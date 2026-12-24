@@ -35,6 +35,9 @@ bool trigger_waits(const EntityBlock& b);
 // shuts by itself all map long, so it is waited for, never a gate something must open.
 bool way_on_clock(const std::vector<EntityBlock>& blocks, const char* name);
 
+// The living monster (or prisoner) standing nearest `at` within `within` units: -1 when none.
+int way_monster_near(const BotView& s, ge::shooter::Vec3f at, float within);
+
 // Step `st` (a trigger named `name` that waits) gated on its name and every name that fires it in
 // turn (a trigger the button fires: bunk1's t97 wakes t98's strip through a trigger_once), and on
 // the monsters of `s` whose death fires one (`WayStep::gate_dead`), left for good until
@@ -111,6 +114,9 @@ int way_brief_step(WayThrough& w, const Fighter& f, const MapNav& nav, const Bot
 // keycard: left out of the nav, the keycard and all past it were out of his reach). False when `e`
 // is no lit bridge (a force field instead).
 bool way_lit_bridge(WayThrough& w, const MapNav& nav, int e);
+// A WALL PUT UP AS A FLOOR (`NavBridge::wall`), not up yet: shut to him with its nodes until it is
+// met (`WayThrough::met`). The slot it is known by, -1 when the wall of `model` is no floor.
+int way_wall_floor(WayThrough& w, const MapNav& nav, const char* model);
 
 // The toggled walls that started off and now stand up (`WayThrough::raised`): each joins the locked
 // doors, open while it is off, with the links through it shut while it stands, and the steps that

@@ -3,11 +3,12 @@
 //
 // ge:summary Quake's keys' item bits and the keycard hatches shut to him until he holds the key
 // ge:keywords way_key_hatches key-door keycard trigger_usekey func_rotate_door func_movewall hatch
-// ge:keywords silver-key gold-key hip1m2
+// ge:keywords silver-key gold-key hip1m2 way_lock_item way_key_bearers trigger_key target_spawner
 // ge:skill shooterbots bots
-// ge:test tests/shooters_edge_companion_test.cpp
+// ge:test tests/shooters_edge_companion_test.cpp tests/shooterbots_way_keys_test.cpp
 #pragma once
 
+#include <string>
 #include <vector>
 
 #include "bot/brain/bot_view.hpp"
@@ -39,5 +40,23 @@ int way_key_lying(const BotView& s, ge::shooter::Vec3f at);
 // and node moved there. Stood over its old place, he waited half a minute at a time for a key
 // 250 units under him.
 void way_keys_follow(WayThrough& w, const NavGraph& g, const BotView& s);
+
+// The key Quake II's lock (`trigger_key`) of name `name` wants, by its class (`key_data_cd`):
+// empty when no lock answers to it.
+std::string way_lock_item(const std::vector<EntityBlock>& blocks, const char* name);
+
+// Whether the key a lock wants is on this map and he has not taken it yet: a key of another door
+// in his hand opens nothing here (jail4's card reader).
+bool way_key_waits(const WayThrough& w, const std::string& lock);
+
+// Monsters and prisoners whose death brings a key into the world (a `target_spawner` of a `key_`):
+// each alive goes on `key_monsters`, hunted though a prisoner is no foe, with a step for the key
+// that comes (`WayStep::comes`), given its place by `way_keys_follow` once it lies there. jail4's
+// pass drops from the prisoner hung up over it, and nothing else opens the way to the last map.
+void way_key_bearers(WayThrough& w, const BotView& s, const std::vector<EntityBlock>& blocks);
+// Whether `e` is one of `key_monsters`.
+bool way_bears(const WayThrough& w, int e);
+// The thing lying where one thrown out at `from` has come to rest: its edict, -1 when none does.
+int way_key_come(const BotView& s, ge::shooter::Vec3f from);
 
 }  // namespace ge::shooterbots

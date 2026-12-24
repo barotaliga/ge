@@ -199,7 +199,15 @@ int add_crawlways(const sh::MoveWorld& w, sb::NavGraph& g, std::vector<MapCrawl>
     crawls.push_back(std::move(cr));
     return id;
   };
+  // A way one way only: what he drops down in the one he does not step up in the other.
+  const auto climbs = [](const std::vector<sh::Vec3f>& way) {
+    constexpr float kStep = 18.5f;  // a step up, and what a trace leaves over the floor
+    for (size_t k = 1; k < way.size(); k++)
+      if (way[k].z - way[k - 1].z > kStep) return true;
+    return false;
+  };
   const auto one = [&](int32_t a, int32_t b, const std::vector<sh::Vec3f>& way) {
+    if (climbs(way)) return;
     if (std::find(made.begin(), made.end(), std::make_pair(a, b)) != made.end()) return;
     sb::NavScript sc;
     float len = 0;
@@ -268,10 +276,24 @@ int add_crawlways(const sh::MoveWorld& w, sb::NavGraph& g, std::vector<MapCrawl>
       }
     }
   }
+  // Whether he walks from the crawl's cell at `o` back to the node he stepped in from: a node he
+  // dropped down from is none he gets back to (jail4's round door, its sill 33 units over the
+  // channel: he pushed at it, ducked, for minutes).
+  const auto back_to = [&](sh::Vec3f o, sh::Vec3f node) {
+    const float dx = node.x - o.x, dy = node.y - o.y;
+    const int n = static_cast<int>(std::ceil(std::sqrt(dx * dx + dy * dy) / kCrawlCell));
+    const sh::Vec3f from = o;
+    for (int i = 1; i <= n; i++) {
+      const float u = static_cast<float>(i) / static_cast<float>(n);
+      if (!crawl_step(w, o, from.x + dx * u, from.y + dy * u, o)) return false;
+    }
+    return std::fabs(o.z - node.z) <= 4;
+  };
   for (const auto& [k, wy] : best) {
     const Crawl& cr = crawls[static_cast<size_t>(std::get<0>(k))];
     std::vector<sh::Vec3f> path = crawl_path(cr, wy.ca, wy.cb);
     one(wy.a, wy.b, path);
+    if (!back_to(path.front(), g.nodes[static_cast<size_t>(wy.a)].origin)) continue;
     std::reverse(path.begin(), path.end());
     one(wy.b, wy.a, path);
   }

@@ -84,9 +84,25 @@ bool span_up(const ge::shooterbots::BotView& s, const MapNav::Hatch& h);
 // Exit `st` leads to map `goes`: whether he has played it, and which of `been` (in the order he
 // left them) it was the last time.
 void way_note_been(const std::vector<std::string>& been, std::string_view goes, WayStep& st);
-// Whether of two ways back to maps he has played `a`, `a_cost` away, is taken before `b`: the map
-// left longest ago first, the nearer of two to the same.
-bool way_back_first(const WayStep& a, double a_cost, const WayStep& b, double b_cost);
+// Exit `st`, to `to` (its map and the place in it, `jail4$jail3b`), is another door to a map he has
+// gone to from here before (`used`, the exits taken from this map): a place he has not been, and
+// no way back (jail3's two doors to jail4, the prison's upper half behind the second).
+void way_note_other_door(const std::vector<std::string>& used, std::string_view to, WayStep& st);
+// Whether of two ways back to maps he has played `a`, `a_cost` away, is taken before `b`: the one
+// to `back_to` (its place in `WayThrough::been`, -1 for none), then the map left longest ago first,
+// the nearer of two to the same.
+bool way_back_first(const WayStep& a, double a_cost, const WayStep& b, double b_cost,
+                    int back_to = -1);
+// Whether what is fired as `target`, by relays or straight, opens something on another map of the
+// unit (jail2's console, for the pyramid on jail3): done, he goes back to the map that he came
+// from.
+bool way_sends_back(std::span<const ge::shooterbots::EntityBlock> blocks, const char* target);
+// Whether `at` is inside the box from `lo` to `hi`.
+bool way_inside(ge::shooter::Vec3f at, ge::shooter::Vec3f lo, ge::shooter::Vec3f hi);
+// Whether the strip of a way back among `steps` hangs over a lift, from the car's bottom `lo` to
+// the top of its shaft `hi`, over the head of a player down there: the car's ride is the way to it.
+bool way_strip_in_car(const std::vector<WayStep>& steps, ge::shooter::Vec3f lo,
+                      ge::shooter::Vec3f hi);
 
 // Whether train `p.train` is on its way now, off the corners it stands on.
 bool off_its_stops(const ge::shooterbots::BotView& s, const WayThrough::Passing& p);

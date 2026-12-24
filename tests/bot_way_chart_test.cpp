@@ -121,6 +121,38 @@ TEST(a_door_shut_again_that_leads_nowhere_is_opened_anew_only_so_often) {
   CHECK(sb::way_chart_step(*w, *f, 20, [](int, int32_t) { return true; }) == 0);
 }
 
+TEST(a_field_back_on_before_a_stop_is_turned_off_again) {
+  auto nav = std::make_unique<sb::MapNav>();
+  row(*nav);
+  auto f = std::make_unique<sb::Fighter>();
+  f->button_spots.resize(1);
+  auto w = std::make_unique<sb::WayThrough>();
+  w->steps = {step(sb::WayKind::button, {0, 0, 24}, 0), step(sb::WayKind::key, {400, 0, 24}, 2)};
+  w->steps[0].button = 0;
+  w->steps[0].ever = true;  // pressed once, and the field is on again: neither done nor reached
+  w->chart = {0, 1};
+  sb::way_parts::reach_past(nav->graph, 0, {}, std::vector<int32_t>(3, -1), {}, w->search);
+  w->steps[1].node = -1;
+  CHECK(sb::way_chart_step(*w, *f, 1) == -1);  // a lift's button is not gone back to
+  w->steps[0].flips = true;
+  CHECK(sb::way_chart_step(*w, *f, 1) == 0);
+  CHECK(!w->steps[0].ever);
+}
+
+TEST(a_way_out_the_plan_leaves_by_another_step_is_no_stop) {
+  auto nav = std::make_unique<sb::MapNav>();
+  row(*nav);
+  auto f = std::make_unique<sb::Fighter>();
+  auto w = std::make_unique<sb::WayThrough>();
+  w->steps = {step(sb::WayKind::trigger, {200, 0, 24}, 1)};
+  w->steps[0].leaves = true;  // the strip that carries him out, on a map come back to
+  std::vector<std::string> faults;
+  sb::way_chart_apply(*w, *f, *nav, sb::way_chart_read("trigger 200 0 24\nexit 200 0 900", faults));
+  CHECK(w->steps.size() == 1 && w->chart == std::vector<int>{0});
+  sb::way_parts::reach_past(nav->graph, 0, {}, std::vector<int32_t>(3, -1), {}, w->search);
+  CHECK(sb::way_chart_step(*w, *f, 1) == -1);  // taken last, by the plan
+}
+
 TEST(every_chart_compiled_in_reads_without_a_fault) {
   CHECK(!sb::built_in_ways().empty());
   for (const sb::BuiltInWay& way : sb::built_in_ways()) {

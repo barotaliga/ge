@@ -27,8 +27,8 @@ struct View {
 };
 
 // On a floor at 0 under a trigger from 296 up to 304, 64 across, at `gravity`; a slab under it with
-// `lidded`. The command he is given, walking on.
-sh::MoveCmd under(float gravity, float x = 0, bool lidded = false) {
+// `lidded`. The command he is given, walking on; `run`: the speed he comes under it with.
+sh::MoveCmd under(float gravity, float x = 0, bool lidded = false, sh::Vec3f run = {}) {
   lb::Bench bench;
   std::vector<sh::Brush> solids{lb::box({-256, -256, -16}, {256, 256, 0})};
   if (lidded) solids.push_back(lb::box({-64, -64, 200}, {64, 64, 208}));
@@ -40,6 +40,7 @@ sh::MoveCmd under(float gravity, float x = 0, bool lidded = false) {
   e.health = 100;
   e.origin = {x, 0, 24};
   e.flags = sh::kFlagOnGround;
+  e.velocity = run;
   view.world.entities.resize(2);
   view.world.entities[1].origin = e.origin;
   sb::MapNav nav;
@@ -70,4 +71,13 @@ TEST(one_too_high_or_not_over_him_or_behind_a_slab_is_not) {
   CHECK(!jumps(under(100, 128)));      // beside it
   CHECK(!jumps(under(100, 0, true)));  // a slab in between
   CHECK(under(800).forward == 320);    // his own keys kept
+}
+
+// The air stops nobody: jumped at a run, he sailed out over the shaft beside space's ledge.
+TEST(a_run_under_it_is_braked_before_the_jump) {
+  const sh::MoveCmd c = under(100, 0, false, {0, 298, 0});
+  CHECK((c.buttons & sh::kButtonJump) == 0);
+  CHECK(c.side > 300);  // facing +x, the run to the left: the key to the right
+  CHECK(c.forward < 20 && c.forward > -20);
+  CHECK(jumps(under(100, 0, false, {0, 20, 0})));
 }

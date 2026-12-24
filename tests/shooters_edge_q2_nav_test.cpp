@@ -127,7 +127,58 @@ std::shared_ptr<const br::Map> walled() {
   return map;
 }
 
+// Two rooms joined by a low channel: the west floor stands 24 over the channel's, the east floor is
+// level with it.
+std::shared_ptr<const br::Map> channel() {
+  br::BrushWorld w;
+  w.models.resize(1);
+  auto& m = w.models[0];
+  m.push_back(box(-256, -128, -48, 0, 128, 0));       // the west floor
+  m.push_back(box(0, -128, -48, 256, 128, -24));      // the channel's and the east room's
+  m.push_back(box(0, -128, 29, 96, 128, 128));        // the channel's roof: 53 high
+  m.push_back(box(-256, -128, 128, 256, 128, 144));   // ceiling
+  m.push_back(box(-272, -128, -48, -256, 128, 144));  // walls round
+  m.push_back(box(256, -128, -48, 272, 128, 144));
+  m.push_back(box(-256, -144, -48, 256, -128, 144));
+  m.push_back(box(-256, 128, -48, 256, 144, 144));
+  w.entities.push_back(entity({{"classname", "info_player_deathmatch"}, {"origin", "-128 0 24"}}));
+  std::vector<uint8_t> bytes;
+  std::string error;
+  auto map = std::make_shared<br::Map>();
+  CHECK_MSG(br::write_brush_world(w, &bytes, &error), error);
+  CHECK_MSG(br::read_bsp(bytes, map.get(), &error), error);
+  return map;
+}
+
 }  // namespace
+
+// Ducked he drops off the sill into the channel and comes out on the east side; ducked he steps up
+// no more than a stair, so there is no crawl back (jail4's round door: he pushed at its sill for
+// minutes).
+TEST(a_crawl_he_drops_into_is_no_way_back_up) {
+  sv::RulesRunner r = sv::q2_runner(sv::make_q2_server({}));
+  r.console("deathmatch 1");
+  sv::MapSpec spec;
+  spec.name = "channel";
+  spec.brushes = channel();
+  std::string error;
+  CHECK_MSG(r.start(spec, error), error);
+  auto nav = std::make_unique<bt::MapNav>();
+  CHECK_MSG(bt::build_map_nav(*r, spec, bt::quake_maps(), "info_player_deathmatch", *nav, error),
+            error);
+  int east = 0, west = 0;
+  for (const sb::NavNode& n : nav->graph.nodes)
+    for (int32_t k = 0; k < n.links; k++) {
+      const sb::NavLink& l =
+          nav->graph.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
+      if (l.kind != sb::NavKind::script) continue;
+      const float to = nav->graph.nodes[static_cast<size_t>(l.to)].origin.x;
+      east += n.origin.x < 0 && to > 96 ? 1 : 0;
+      west += n.origin.x > 96 && to < 0 ? 1 : 0;
+    }
+  CHECK(east > 0);
+  CHECK(west == 0);
+}
 
 // A crawl is searched through the plain walls the nav keeps as well as the world (`crawl_trace`):
 // through the world solid alone, jail1's crawl ran through the wall that seals a deathmatch way,
