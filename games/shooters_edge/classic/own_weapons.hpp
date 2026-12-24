@@ -8,7 +8,9 @@
 //
 // - **The files** (`kOwnWeaponFiles`): one mesh a thing, named after it, a file's all under one
 //   picture (its SHEET), in its builder's metres about its own origin: a weapon's under its grip, a
-//   box's in the middle of its foot, a shot's in its middle, its nose the way it flies.
+//   box's in the middle of its foot, a shot's in its middle, its nose the way it flies. The kinds
+//   only a mission pack plays (`kOwnPackFiles`) are read when one is played, so the games without
+//   them hold none of their pictures.
 // - **What each stands in for** (`own_weapon_model`), by the path the server lists: the floor's
 //   weapons (`progs/g_*.mdl`: the barrel along +x, turning about its middle, over the ground), the
 //   boxes (`maps/b_*.bsp`, whose origin is a corner), Quake II's four weapons and two boxes of
@@ -25,7 +27,7 @@
 // ge:keywords own-weapons forge weapon-models cr_items own_weapons own_weapon_model
 // ge:keywords floor-weapon
 // ge:keywords ammo-box pickup g_rock2 b_shell w_rock carried visible-weapon items arms shots
-// ge:keywords projectile missile rocket grenade pipe-bomb nail spike sheet
+// ge:keywords projectile missile rocket grenade pipe-bomb nail spike sheet mission-pack armory
 // ge:skill classic original-assets
 // ge:test tests/classic_own_weapons_test.cpp
 #pragma once
@@ -60,6 +62,16 @@ inline constexpr std::string_view kOwnMoreNames[] = {
 };
 inline constexpr std::string_view kOwnShotNames[] = {"shot_rocket", "shot_bomb", "shot_grenade",
                                                      "shot_nail", "shot_spike"};
+// The kinds only a mission pack or a later game plays.
+inline constexpr std::string_view kOwnPackNames[] = {
+    "mine_launcher",  "planted_charge", "ricochet_gun",    "pulse_cannon",   "heavy_pistol",
+    "submachine_gun", "silent_gun",     "automatic_rifle", "scoped_rifle",   "night_rifle",
+    "flamethrower",   "iron_grenade",   "mines_small",     "mines_large",    "charges_small",
+    "charges_large",  "heavy_small",    "heavy_large",     "rifle_small",    "rifle_large",
+    "fuel_small",     "fuel_large",     "pulses_small",    "pulses_large",   "belts_small",
+    "belts_large",    "brands_small",   "brands_large",    "clusters_small", "clusters_large",
+};
+inline constexpr std::string_view kOwnThrownNames[] = {"shot_mine", "shot_charge", "shot_iron"};
 // Each file of the set (under content/models) and what lies in it.
 struct OwnWeaponFile {
   std::string_view path;
@@ -69,6 +81,10 @@ inline constexpr OwnWeaponFile kOwnWeaponFiles[] = {
     {"items/items.glb", kOwnFirstNames},
     {"arms/arms.glb", kOwnMoreNames},
     {"shots/shots.glb", kOwnShotNames},
+};
+inline constexpr OwnWeaponFile kOwnPackFiles[] = {
+    {"armory/armory.glb", kOwnPackNames},
+    {"thrown/thrown.glb", kOwnThrownNames},
 };
 inline constexpr double kOwnBoxUnitsAMetre = 40;
 inline constexpr double kOwnShotUnitsAMetre = 56;
@@ -100,9 +116,10 @@ struct OwnWeapons {
 // own; false with what is wrong with it.
 bool add_own_weapons(const assets::Model& model, std::span<const std::string_view> names,
                      OwnWeapons* out, std::string* error);
-// The set read from the content folder once and kept for the run; null when it does not read
+// The set read from the content folder once and kept for the run, `packs` with what only a mission
+// pack or a later game plays (kOwnPackFiles), read when first asked for; null when it does not read
 // (`error` set, each time asked).
-const OwnWeapons* own_weapons(std::string* error);
+const OwnWeapons* own_weapons(std::string* error, bool packs = false);
 
 // Whoever carries the visible weapons: the figure drawn for the players and its parts; no model
 // when there is none to be had. Asked only for a carried weapon.

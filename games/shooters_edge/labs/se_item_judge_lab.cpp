@@ -315,6 +315,60 @@ constexpr ArmRow kArms[] = {
     {"models/powerups/ammo/railgunam.md3", "slugs_large"},
     {"models/ammo/rocket/rocket.md3", "shot_rocket"},
     {"models/ammo/grenade1.md3", "shot_bomb"},
+    // The mission packs' (link a pack's files into the base folder as its last).
+    {"progs/g_laserg.mdl", "ricochet_gun"},
+    {"progs/g_prox.mdl", "mine_launcher"},
+    {"progs/proxbomb.mdl", "shot_mine"},
+    {"maps/b_lnail0.bsp", "brands_small"},
+    {"maps/b_mrock0.bsp", "clusters_small"},
+    {"maps/b_plas0.bsp", "pulses_small"},
+    {"models/weapons/g_boom/tris.md2", "ricochet_gun"},
+    {"models/weapons/g_shotx/tris.md2", "pulse_cannon"},
+    {"models/weapons/g_plaunch/tris.md2", "mine_launcher"},
+    {"models/weapons/g_dist/tris.md2", "pulse_cannon"},
+    {"models/objects/ammo/tris.md2", "pulses_small"},
+    {"models/ammo/am_disr/tris.md2", "pulses_small"},
+    {"models/ammo/am_prox/tris.md2", "mines_small"},
+    {"models/ammo/am_tesl/tris.md2", "charges_small"},
+    {"models/weapons/g_prox/tris.md2", "shot_mine"},
+    {"models/weapons/z_trap/tris.md2", "shot_charge"},
+    {"models/weapons/g_tesla/tris.md2", "shot_charge"},
+    {"models/weapons/proxmine/proxmine.md3", "mine_launcher"},
+    {"models/weaphits/proxmine.md3", "shot_mine"},
+    {"models/powerups/ammo/proxmineam.md3", "mines_large"},
+    // Return to Castle Wolfenstein's.
+    {"models/weapons2/knife/knife.mdc", "axe"},
+    {"models/weapons2/luger/luger.mdc", "pistol"},
+    {"models/weapons2/colt/colt.mdc", "heavy_pistol"},
+    {"models/weapons2/mp40/mp40.mdc", "machine_gun"},
+    {"models/weapons2/thompson/thompson.mdc", "submachine_gun"},
+    {"models/weapons2/sten/sten.mdc", "silent_gun"},
+    {"models/weapons2/fg42/fg42.mdc", "automatic_rifle"},
+    {"models/weapons2/mauser/mauser.mdc", "scoped_rifle"},
+    {"models/weapons2/garand/garand.mdc", "night_rifle"},
+    {"models/weapons2/panzerfaust/pf.mdc", "rocket_launcher"},
+    {"models/weapons2/venom/pu_venom.mdc", "minigun"},
+    {"models/weapons2/flamethrower/pu_flamethrower.mdc", "flamethrower"},
+    {"models/weapons2/tesla/pu_tesla.mdc", "lightning_gun"},
+    {"models/weapons2/grenade/grenade.mdc", "hand_grenade"},
+    {"models/weapons2/grenade/pineapple.mdc", "iron_grenade"},
+    {"models/weapons2/dynamite/dynamite.mdc", "planted_charge"},
+    {"models/powerups/ammo/am9mm_s.mdc", "bullets_small"},
+    {"models/powerups/ammo/am9mm_l.mdc", "bullets_large"},
+    {"models/powerups/ammo/am45cal_s.mdc", "heavy_small"},
+    {"models/powerups/ammo/am45cal_l.mdc", "heavy_large"},
+    {"models/powerups/ammo/am792mm_s.mdc", "rifle_small"},
+    {"models/powerups/ammo/am792mm_l.mdc", "rifle_large"},
+    {"models/powerups/ammo/am30cal_s.mdc", "slugs_small"},
+    {"models/powerups/ammo/am30cal_l.mdc", "slugs_large"},
+    {"models/powerups/ammo/am127mm.mdc", "belts_small"},
+    {"models/powerups/ammo/amcell.mdc", "cells_small"},
+    {"models/powerups/ammo/amfuel.mdc", "fuel_small"},
+    {"models/powerups/ammo/ampf.mdc", "rockets_small"},
+    {"models/powerups/ammo/amgren_bag.mdc", "bombs_small"},
+    {"models/powerups/ammo/amgrenus_bag.mdc", "bombs_large"},
+    {"models/powerups/ammo/dynamite.mdc", "charges_small"},
+    {"models/ammo/rocket/rocket.mdc", "shot_rocket"},
 };
 
 // One of ours as it was built, in the model view's space, wearing its picture.
@@ -376,11 +430,11 @@ void show_pictures(gl::Lab& lab, const std::vector<const as::Image*>& pictures) 
 void run(gl::Lab& lab) {
   std::string error;
   const bool arms = lab.arg("items") == "weapons";
-  const cl::OwnWeapons* weapons = arms ? cl::own_weapons(&error) : nullptr;
-  const cl::OwnItems* own = arms ? nullptr : cl::own_items(lab.arg("items"), &error);
+  const cl::OwnWeapons* weapons = arms ? cl::own_weapons(&error, true) : nullptr;
+  const cl::OwnItems* own = arms ? nullptr : cl::own_items(lab.arg("items"), &error, true);
   if (own == nullptr && weapons == nullptr) {
     lab.fail("se-item-judge: " + (error.empty() ? "no set of items of that name" : error),
-             "Pass --items=vitals, powers, gear or weapons. Skill: original-assets.");
+             "Pass --items=vitals, powers, gear, spoils or weapons. Skill: original-assets.");
     return;
   }
   const float light = float(lab.arg_num("light"));
@@ -391,7 +445,7 @@ void run(gl::Lab& lab) {
     if (content == nullptr ||
         !cc::open_game_dir(base, std::string(content->base_dir), files.path, error, *content)) {
       lab.fail("se-item-judge: " + (content == nullptr ? "no game of that id" : error),
-               "Pass --base=<install> and --content=q1, q2 or q3. Skill: original-assets.");
+               "Pass --base=<install> and --content=q1, q2, q3 or rtcw. Skill: original-assets.");
       return;
     }
     files.palette = game_palette(files.path);
@@ -452,7 +506,8 @@ const gl::LabSpec kSpec{
     "se-item-judge",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "games/shooters_edge/content/models/{vitals,powers} (items of our own) beside the games' own",
+    "games/shooters_edge/content/models/{vitals,powers,gear,spoils} (items of our own) beside the "
+    "games' own",
     "original-assets",
     "Is anything in our armour, health, powers or weapons taken from a game's own? (For the judge "
     "alone.)",
