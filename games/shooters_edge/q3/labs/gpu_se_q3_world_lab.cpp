@@ -89,6 +89,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/gen3_map_switches.hpp"
+#include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/demo_video.hpp"
@@ -973,6 +974,8 @@ void run(gl::Lab& lab) {
                              game.empty() ? std::string(content->base_dir) : game, error);
     if (mounted) files = std::move(remix.files);
     wear = shooters_edge::server::q3_wear(state.other);
+  } else if (lab.arg("remix-game") == ge::classic::kOwnThings) {
+    wear = shooters_edge::server::q3_wear(ge::classic::kOwnThings);
   }
   if (!mounted) {
     lab.fail("se-q3-world: the files did not mount: " + error,
@@ -1172,6 +1175,7 @@ void run(gl::Lab& lab) {
     if (std::istringstream box(lab.arg("view-box")); !lab.arg("view-box").empty())
       box >> picture.view_box.x >> picture.view_box.y >> picture.view_box.w >> picture.view_box.h;
     picture.all_figures = lab.arg("remix-figures");  // classic remix's cr_player
+    picture.own_things = lab.arg("remix-game") == ge::classic::kOwnThings;  // cr_items se
     // `--cvars="r_quality 5"`: the modern look's picture as the console sets it.
     ge::console::Console con;
     if (l == &kLooks[1]) {
@@ -1494,7 +1498,7 @@ const gl::LabSpec kSpec{
       "game's"},
      {"remix-game", "",
       "with --remix: the other game (q1, q2), whose weapons the staged figures and shots fire "
-      "from the slots, drawn as their own"},
+      "from the slots, drawn as their own; se, with no --remix: our own"},
      {"remix-figures", "",
       "with --remix: the other game's figure every player is drawn as (cr_player): q1 Quake's, "
       "male Quake II's"},

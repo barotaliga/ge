@@ -183,10 +183,10 @@ void q2_launch(const OwnShot& shot, const sh::ViewAxes& v, OwnMissile& o) {
       o.velocity = v.forward * (shot.speed > 0 ? shot.speed : kQ2RocketSpeedU);
       break;
     case OwnMissileKind::q2_bfg:
-      o.velocity = v.forward * kQ2BfgSpeedU;
+      o.velocity = v.forward * (shot.speed > 0 ? shot.speed : kQ2BfgSpeedU);
       break;
     default:
-      o.velocity = v.forward * kQ2BoltSpeedU;
+      o.velocity = v.forward * (shot.speed > 0 ? shot.speed : kQ2BoltSpeedU);
       break;
   }
   if (!falls(shot.kind)) o.angles = flight_angles(o.velocity);

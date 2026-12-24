@@ -10,6 +10,7 @@
 
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/remix_names.hpp"
+#include "shooters_edge/hud/own_art.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 
 namespace shooters_edge::client {
@@ -84,6 +85,8 @@ ClassicPictures remixed_pictures(const SearchPath& files, const RemixFiles& remi
   }
   dress_bar(remix, own.hud);
   remixed_crosshair(remix, own);
+  own.own_things = remix.ours != nullptr;
+  if (own.own_things) hud::wear_own_things(own.hud);
   return own;
 }
 

@@ -189,8 +189,9 @@ hides them.
 `kit.clip("fire", {group: [(t_s, (dx, dy, dz), (rx, ry, rz)), ...]})`: each group's offset from
 rest and its Euler turn about its pivot, smoothstepped between keys and keyed every frame at
 60 a second, linear, so the export is exact. Every clip starts and ends at rest, and its length
-is at most the weapon's refire. The game bakes clips at `kClipFps` (20) into held frames and the
-hand plays `fire` from its start on each shot.
+is at most the weapon's refire. The game keeps each clip as the few
+poses that draw it best (`view/held_run.hpp`: at most `kFirePoses` and `kReloadPoses`), blended
+between, and the hand plays `fire` from its start on each shot.
 
 - **Moving parts** go inside `with kit.group("pump", pivot=..., parent="body"):`. A hand that
   `holds` the part rides it, and its arm follows by IK.

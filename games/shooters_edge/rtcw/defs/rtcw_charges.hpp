@@ -28,13 +28,16 @@ namespace ge::classic {
 struct RtcwCharge {
   std::string_view name;  // what scripts call it
   int32_t weapon = kRtcwWeaponNone;
-  bool thrown = true;  // else it flies straight and bursts on what it meets
-  bool laid = false;   // dynamite: heavy, it lies where it lands
-  int32_t blast = 0;   // at its middle, and what a rocket does to the one it strikes
-  float reach = 0;     // the blast's
-  float speed = 0;     // a rocket's; a multiplayer throw's hardest (single player's is
-                       // rtcw_missile_path.hpp's)
-  float aside = 0;     // multiplayer: how far right of the eye it starts
+  bool thrown = true;   // else it flies straight and bursts on what it meets
+  bool laid = false;    // dynamite: heavy, it lies where it lands
+  bool inert = false;   // a nail or a bolt: nothing bursts, and it marks as a round does
+  bool touchy = false;  // thrown, but it bursts on a body it meets
+  int32_t blast = 0;    // at its middle, and what a rocket does to the one it strikes
+  float reach = 0;      // the blast's
+  float fades = 0;      // points of it each unit from the middle takes (0: evenly down to nothing)
+  float speed = 0;      // a rocket's; a multiplayer throw's hardest (single player's is
+                        // rtcw_missile_path.hpp's)
+  float aside = 0;      // multiplayer: how far right of the eye it starts
   int32_t burst_death = kRtcwDeathUnknown;   // `RtcwDeath` of the blast
   int32_t strike_death = kRtcwDeathUnknown;  // of a rocket's strike
 };
@@ -54,8 +57,9 @@ RtcwLoad rtcw_sp_load(const RtcwCharge& charge, bool by_cast);
 // there). Dynamite is set in whole steps of five seconds.
 int32_t rtcw_sp_fuse(const RtcwCharge& charge, int32_t held_ms);
 
-// What the blast does `away` from its middle: 0 outside its reach.
-int32_t rtcw_blast_at(int32_t blast, float reach, float away);
+// What the blast does `away` from its middle: 0 outside its reach
+// (`fades` as a charge has it).
+int32_t rtcw_blast_at(int32_t blast, float reach, float away, float fades = 0);
 // A blast a body could leap on: the grenades' and rockets'.
 bool rtcw_sp_leaps(int32_t cause);
 // Of such an explosive's `damage`, what the player takes at this skill (0 easiest); other causes

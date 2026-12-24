@@ -7,9 +7,14 @@
 // - **Weapons** (`kOwnArms`): what a pull of the trigger spends, throws and costs. Shots a second
 //   and points a shot are chosen so that each weapon has a use of its own: the pump shotgun reaches
 //   (fifty points in a narrow cone, slowly), the double one ends a fight at arm's length, the
-//   nailguns hold a corridor, the lightning gun follows a target, the launchers move people.
-// - **Ammunition** (`kOwnAmmo`): a small box and a large one of twice as much, and the most
-// carried.
+//   nailguns hold a corridor, the lightning gun follows a target, the launchers move people. The
+//   pistol never runs dry, the machine gun and the minigun trade reach for noise, the plasma rifle
+//   fills a doorway, the railgun rewards one good shot, the room clearer spends a pack of cells on
+//   a room, a hand grenade goes round a corner, and the power saw is for who gets close.
+// - **Which of ours a game's weapons are** (`kOwnInQ2`, `kOwnInQ3`): by the game's own order of
+//   its weapons. Quake's eight are the first eight rows.
+// - **Ammunition** (`kOwnAmmo`): a small box and a large one of twice as much, and the
+//   most carried.
 // - **Health** (`kOwnHealth`): points and how high they may take a player; a player over 100 loses
 //   a point a second.
 // - **Armour** (`kOwnArmour`): plates that add up. Every piece adds its points onto what is worn,
@@ -17,10 +22,12 @@
 //   to one most, and all of it takes the same share of a blow, so no pickup is ever worse than what
 //   it lies on.
 //
-// The models are content/models/view, items and vitals (`own_weapons.hpp`, `own_items.hpp`).
+// The models are content/models/view, items, arms, shots and vitals (`own_weapons.hpp`,
+// `own_items.hpp`).
 //
 // ge:summary Our own weapons, ammunition, armour and health in numbers, one set for every game
 // ge:keywords own-arsenal cr_items se own-weapons own-items damage refire amount limit armour-share
+// ge:keywords pistol machine-gun minigun plasma-rifle railgun room-clearer hand-grenade power-saw
 // ge:keywords health-amount ammo-amount carry-limit shard stim mega kownarms kownhealth
 // ge:skill classic original-assets
 // ge:test tests/classic_own_arsenal_test.cpp
@@ -34,11 +41,11 @@ namespace ge::classic {
 // The value a `cr_` setting names ours by.
 inline constexpr std::string_view kOwnThings = "se";
 
-enum class OwnAmmoKind : uint8_t { none, shells, nails, rockets, cells };
+enum class OwnAmmoKind : uint8_t { none, shells, nails, rockets, cells, bullets, slugs, bombs };
 
 // How a weapon hits: an edge swung, pellets at once, a nail flown, a grenade lobbed, a rocket, a
-// beam held on a target.
-enum class OwnShot : uint8_t { edge, pellets, nail, grenade, rocket, beam };
+// beam held on a target, a rail through everyone on its line, or a ball of plasma.
+enum class OwnShot : uint8_t { edge, pellets, nail, grenade, rocket, beam, rail, ball };
 
 struct OwnArm {
   std::string_view name;  // own_weapons.hpp's and view/weapons.hpp's
@@ -54,6 +61,7 @@ struct OwnArm {
   float life_s = 0;    // how long it flies; a grenade's fuse; an edge's, from the swing to its hit
   float splash = 0;    // a blast's points at its middle; for the beam, a cell's let go under water
   int found_with = 0;  // ammunition lying with the weapon
+  std::string_view missile = {};  // what is seen flying (own_weapons.hpp's); empty: no model
 };
 
 inline constexpr OwnArm kOwnArms[] = {
@@ -91,7 +99,8 @@ inline constexpr OwnArm kOwnArms[] = {
      .damage = 10,
      .speed = 1200,
      .life_s = 6,
-     .found_with = 40},
+     .found_with = 40,
+     .missile = "shot_nail"},
     {.name = "heavy_nailgun",
      .shot = OwnShot::nail,
      .ammo = OwnAmmoKind::nails,
@@ -100,7 +109,8 @@ inline constexpr OwnArm kOwnArms[] = {
      .damage = 20,
      .speed = 1200,
      .life_s = 6,
-     .found_with = 40},
+     .found_with = 40,
+     .missile = "shot_spike"},
     {.name = "grenade_launcher",
      .shot = OwnShot::grenade,
      .ammo = OwnAmmoKind::rockets,
@@ -109,7 +119,8 @@ inline constexpr OwnArm kOwnArms[] = {
      .speed = 650,
      .life_s = 2.5f,
      .splash = 110,
-     .found_with = 5},
+     .found_with = 5,
+     .missile = "shot_bomb"},
     {.name = "rocket_launcher",
      .shot = OwnShot::rocket,
      .ammo = OwnAmmoKind::rockets,
@@ -119,7 +130,8 @@ inline constexpr OwnArm kOwnArms[] = {
      .speed = 950,
      .life_s = 5,
      .splash = 110,
-     .found_with = 5},
+     .found_with = 5,
+     .missile = "shot_rocket"},
     {.name = "lightning_gun",
      .shot = OwnShot::beam,
      .ammo = OwnAmmoKind::cells,
@@ -129,7 +141,80 @@ inline constexpr OwnArm kOwnArms[] = {
      .reach = 700,
      .splash = 30,
      .found_with = 20},
+    {.name = "pistol",
+     .shot = OwnShot::pellets,
+     .refire_s = 0.3f,
+     .damage = 15,
+     .spread = 0.005f,
+     .reach = 8192},
+    {.name = "machine_gun",
+     .shot = OwnShot::pellets,
+     .ammo = OwnAmmoKind::bullets,
+     .cost = 1,
+     .refire_s = 0.1f,
+     .damage = 8,
+     .spread = 0.02f,
+     .reach = 8192,
+     .found_with = 50},
+    {.name = "minigun",
+     .shot = OwnShot::pellets,
+     .ammo = OwnAmmoKind::bullets,
+     .cost = 2,
+     .refire_s = 0.1f,
+     .count = 2,
+     .damage = 8,
+     .spread = 0.05f,
+     .reach = 8192,
+     .found_with = 100},
+    {.name = "plasma_rifle",
+     .shot = OwnShot::ball,
+     .ammo = OwnAmmoKind::cells,
+     .cost = 1,
+     .refire_s = 0.1f,
+     .damage = 18,
+     .speed = 1600,
+     .life_s = 5,
+     .found_with = 50},
+    {.name = "railgun",
+     .shot = OwnShot::rail,
+     .ammo = OwnAmmoKind::slugs,
+     .cost = 1,
+     .refire_s = 1.5f,
+     .damage = 90,
+     .reach = 8192,
+     .found_with = 10},
+    {.name = "room_clearer",
+     .shot = OwnShot::ball,
+     .ammo = OwnAmmoKind::cells,
+     .cost = 40,
+     .refire_s = 1.2f,
+     .damage = 100,
+     .speed = 700,
+     .life_s = 10,
+     .splash = 200,
+     .found_with = 40},
+    {.name = "hand_grenade",
+     .shot = OwnShot::grenade,
+     .ammo = OwnAmmoKind::bombs,
+     .cost = 1,
+     .refire_s = 0.9f,
+     .speed = 700,
+     .life_s = 2.5f,
+     .splash = 120,
+     .found_with = 5,
+     .missile = "shot_grenade"},
+    {.name = "power_saw", .shot = OwnShot::edge, .refire_s = 0.1f, .damage = 12, .reach = 64},
 };
+
+// The one of ours in each weapon's place, in Quake II's own order (its blaster first, its hand
+// grenade last) and in Quake III Arena's (its gauntlet first).
+inline constexpr std::string_view kOwnInQ2[] = {
+    "pistol",  "shotgun",          "double_shotgun",  "machine_gun",
+    "minigun", "grenade_launcher", "rocket_launcher", "plasma_rifle",
+    "railgun", "room_clearer",     "hand_grenade"};
+inline constexpr std::string_view kOwnInQ3[] = {
+    "power_saw",     "machine_gun", "double_shotgun", "grenade_launcher", "rocket_launcher",
+    "lightning_gun", "railgun",     "plasma_rifle",   "room_clearer"};
 
 struct OwnAmmoRow {
   OwnAmmoKind kind = OwnAmmoKind::none;
@@ -137,10 +222,9 @@ struct OwnAmmoRow {
   int most = 0;  // carried
 };
 inline constexpr OwnAmmoRow kOwnAmmo[] = {
-    {OwnAmmoKind::shells, 12, 60},
-    {OwnAmmoKind::nails, 40, 200},
-    {OwnAmmoKind::rockets, 5, 50},
-    {OwnAmmoKind::cells, 12, 100},
+    {OwnAmmoKind::shells, 12, 60}, {OwnAmmoKind::nails, 40, 200},   {OwnAmmoKind::rockets, 5, 50},
+    {OwnAmmoKind::cells, 12, 100}, {OwnAmmoKind::bullets, 50, 200}, {OwnAmmoKind::slugs, 10, 50},
+    {OwnAmmoKind::bombs, 5, 50},
 };
 
 inline constexpr int kOwnHealthFull = 100, kOwnHealthOver = 200;

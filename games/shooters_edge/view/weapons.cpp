@@ -8,11 +8,12 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
-#include <iterator>
 #include <system_error>
 
 #include "assets/gltf.hpp"
 #include "core/math.hpp"
+#include "shooters_edge/view/held_run.hpp"
+#include "shooters_edge/view/skins.hpp"
 
 namespace shooters_edge::view {
 
@@ -22,25 +23,41 @@ namespace {
 // enough to be seen at any frame rate, short enough that the next shot of a fast gun starts clean).
 constexpr std::string_view kShotgunFire =
     "life=0.045,length=0.46,width=0.26,heat=2500,glow=0.16,billows=0.4,fray=0.35,flash=0.3,"
-    "sparks=7,light_range=5,smoke.smoke=0.3,smoke.radius=0.07";
+    "sparks=7,light_range=5,smoke.smoke=0.15,smoke.radius=0.07";
 constexpr std::string_view kDoubleFire =
     "life=0.048,length=0.56,width=0.36,heat=2500,glow=0.16,billows=0.45,fray=0.35,flash=0.36,"
-    "prongs=6,sparks=10,light_range=6,smoke.smoke=0.35,smoke.radius=0.08";
+    "prongs=6,sparks=10,light_range=6,smoke.smoke=0.175,smoke.radius=0.08";
 constexpr std::string_view kNailgunFire =
     "life=0.04,length=0.24,width=0.12,heat=2600,glow=0.14,flash=0.2,sparks=2,light_range=3.5,"
-    "smoke.smoke=0.18,smoke_speed=1.5";
+    "smoke.smoke=0.09,smoke_speed=1.5";
 constexpr std::string_view kHeavyNailgunFire =
     "life=0.04,length=0.36,width=0.23,heat=2600,glow=0.16,flash=0.22,prongs=4,sparks=3,"
-    "light_range=4,smoke.smoke=0.16,smoke_speed=1.5";
+    "light_range=4,smoke.smoke=0.08,smoke_speed=1.5";
 constexpr std::string_view kGrenadeFire =
     "life=0.045,length=0.24,width=0.2,heat=2200,glow=0.16,billows=0.5,flash=0.2,sparks=3,"
-    "light_range=3.5,smoke.smoke=0.35";
+    "light_range=3.5,smoke.smoke=0.175";
 constexpr std::string_view kRocketFire =
     "life=0.048,length=0.7,width=0.24,heat=2600,glow=0.14,flash=0.3,sparks=8,light_range=6,"
-    "smoke.smoke=0.4";
+    "smoke.smoke=0.2";
+constexpr std::string_view kPistolFire =
+    "life=0.04,length=0.30,width=0.16,heat=2500,glow=0.16,fray=0.35,flash=0.22,sparks=4,"
+    "light_range=4,smoke.smoke=0.11,smoke_speed=1.5";
+constexpr std::string_view kMachineGunFire =
+    "life=0.035,length=0.34,width=0.17,heat=2600,glow=0.15,flash=0.22,prongs=4,sparks=3,"
+    "light_range=4,smoke.smoke=0.06,smoke_speed=1.5";
+constexpr std::string_view kMinigunFire =
+    "life=0.035,length=0.42,width=0.24,heat=2600,glow=0.16,flash=0.26,prongs=6,sparks=4,"
+    "light_range=4.5,smoke.smoke=0.06,smoke_speed=1.5";
+// The two that throw plasma: no powder burns in them, the ball itself is what lights the muzzle.
+constexpr std::string_view kPlasmaFire =
+    "length=0.03,width=0.03,glow=0,flash=0,sparks=0,light_range=0,smoke.smoke=0.025,"
+    "smoke_speed=1.5";
+constexpr std::string_view kRoomClearerFire =
+    "length=0.03,width=0.03,glow=0,flash=0,sparks=0,light_range=0,smoke.smoke=0.07,"
+    "smoke_speed=1.5";
 // The railgun: nothing burns in it, its rail is its flash.
 constexpr std::string_view kRailgunFire =
-    "length=0.03,width=0.03,glow=0,flash=0,sparks=0,light_range=0,smoke.smoke=0.16,"
+    "length=0.03,width=0.03,glow=0,flash=0,sparks=0,light_range=0,smoke.smoke=0.08,"
     "smoke_speed=1.5";
 
 // clang-format off
@@ -85,13 +102,26 @@ constexpr WeaponLook kQ2Looks[] = {
 std::span<const WeaponLook> weapon_looks() { return kLooks; }
 
 // clang-format off
-constexpr WeaponLook kSpareLooks[] = {
-    {"minigun",           0.44, {0.10, -0.13, 0.08}, 0.25, 0.1, 0.06, {1.0f, 0.66f, 0.32f}, 0.2f, 4.0f, Weapon::nailgun, false, "muzzle.nailgun", kNailgunFire},
-    {"railgun",           0.52, {0.09, -0.12, 0.09}, 0.35, 0.1, 0.06, {1.0f, 0.66f, 0.32f}, 0.25f, 5.0f, Weapon::heavy_nailgun, false, "muzzle.nailgun", kRailgunFire},
+constexpr WeaponLook kMoreLooks[] = {
+    {"pistol",            0.30, {0.09, -0.11, 0.16}, 0.7, 0.3, 0.08, {1.0f, 0.78f, 0.42f}, 0.25f, 4.5f, Weapon::shotgun, false, "muzzle.nailgun", kPistolFire},
+    {"machine_gun",       0.52, {0.09, -0.13, 0.08}, 0.3, 0.1, 0.05, {1.0f, 0.70f, 0.35f}, 0.22f, 4.0f, Weapon::nailgun, false, "muzzle.nailgun", kMachineGunFire},
+    {"minigun",           0.44, {0.10, -0.14, 0.08}, 0.25, 0.1, 0.06, {1.0f, 0.70f, 0.35f}, 0.27f, 4.5f, Weapon::nailgun, false, "muzzle.nailgun", kMinigunFire},
+    {"plasma_rifle",      0.46, {0.10, -0.13, 0.08}, 0.2, 0.1, 0.06, {0.45f, 0.70f, 1.0f}, 0.25f, 4.5f, Weapon::nailgun, false, "muzzle.nailgun", kPlasmaFire},
+    {"railgun",           0.66, {0.09, -0.165, 0.09}, 1.4, 1.5, 0.2, {0.62f, 0.76f, 1.0f}, 0.45f, 6.0f, Weapon::heavy_nailgun, false, "muzzle.nailgun", kRailgunFire},
+    {"room_clearer",      0.42, {0.10, -0.14, 0.09}, 1.8, 1.2, 0.3, {0.45f, 0.70f, 1.0f}, 0.7f, 8.0f, Weapon::rocket_launcher, false, "muzzle.rocket", kRoomClearerFire},
+    {"hand_grenade",      0.24, {0.12, -0.16, 0.20}, 0.5, 0.9, 0.0, {0, 0, 0}, 0.0f, 0.0f, Weapon::grenade_launcher, false, "", ""},
+    {"power_saw",         0.44, {0.10, -0.13, 0.10}, 0.15, 0.1, 0.0, {0, 0, 0}, 0.0f, 0.0f, Weapon::melee, false, "", ""},
 };
 // clang-format on
 
-std::span<const WeaponLook> spare_looks() { return kSpareLooks; }
+std::span<const WeaponLook> more_looks() { return kMoreLooks; }
+
+const WeaponLook* look_named(std::string_view name) {
+  for (std::span<const WeaponLook> looks : {weapon_looks(), more_looks()})
+    for (const WeaponLook& look : looks)
+      if (look.name == name) return &look;
+  return nullptr;
+}
 
 const WeaponLook& q2_weapon_look(int w) {
   return kQ2Looks[w >= 0 && w < static_cast<int>(std::size(kQ2Looks)) ? w : 0];
@@ -179,6 +209,8 @@ void anchor_arms(vm::HeldModel& out, const ge::assets::Model& source, const Weap
   }
 }
 
+int most_poses(std::string_view clip) { return clip == "reload" ? kReloadPoses : kFirePoses; }
+
 }  // namespace
 
 bool load_weapon_model(const std::string& path, const WeaponLook& look, vm::HeldModel& out,
@@ -190,24 +222,7 @@ bool load_weapon_model(const std::string& path, const WeaponLook& look, vm::Held
     *error = path + ": " + r.error;
     return false;
   }
-  // The reload is slow and long: baked at its own rate, it holds a third of the frames, and the
-  // set's vertices fit one GPU buffer (every frame holds every vertex).
-  std::vector<ge::assets::Clip> clips = std::move(r.model.clips), slow;
-  r.model.clips.clear();
-  for (ge::assets::Clip& c : clips)
-    (c.name == "reload" ? slow : r.model.clips).push_back(std::move(c));
-  out = vm::held_with_clips(r.model, kClipFps);
-  if (!slow.empty()) {
-    r.model.clips = std::move(slow);
-    vm::HeldModel again = vm::held_with_clips(r.model, kReloadFps);
-    const int shift = static_cast<int>(out.frames.size()) - 1;  // its rest frame is left out
-    for (vm::HeldClip& c : again.clips) {
-      c.first += shift;
-      out.clips.push_back(std::move(c));
-    }
-    out.frames.insert(out.frames.end(), std::make_move_iterator(again.frames.begin() + 1),
-                      std::make_move_iterator(again.frames.end()));
-  }
+  out = held_with_runs(r.model, most_poses);
   // The weapon alone, for the mount's box: the hands and arms holding it (nodes named
   // `<name>.hand...`) reach back toward the eye and are not its length.
   ge::assets::Model bare = r.model;
@@ -241,15 +256,23 @@ bool load_weapon_model(const std::string& path, const WeaponLook& look, vm::Held
 
 bool load_weapon_models(const std::string& dir, std::vector<vm::HeldModel>& out,
                         std::string* error) {
+  const WeaponLook* looks[kWeapons];
+  for (size_t i = 0; i < std::size(looks); ++i) looks[i] = &kLooks[i];
+  return load_weapon_models(dir, looks, out, error);
+}
+
+bool load_weapon_models(const std::string& dir, std::span<const WeaponLook* const> looks,
+                        std::vector<vm::HeldModel>& out, std::string* error) {
   out.clear();
-  for (const WeaponLook& look : kLooks) {
+  for (const WeaponLook* look : looks) {
     vm::HeldModel m;
-    if (!load_weapon_model(weapon_model_path(dir, look), look, m, error)) {
+    if (!load_weapon_model(weapon_model_path(dir, *look), *look, m, error)) {
       *error += " (the game could not find its view models)";
       return false;
     }
     out.push_back(std::move(m));
   }
+  fit_skins(out);
   return true;
 }
 

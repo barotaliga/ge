@@ -588,8 +588,16 @@ void fire_by_row(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
     if (row.splash > 0 && shot.by.water_level > 1) return worn_discharge(shot, row, weapon);
     return worn_beam(shot, row, means);
   }
-  if (row.fire == Fire::melee || row.fire == Fire::flame)  // it hurts after this moment
+  if (q3_lent_arm(shot.g.set.wear, weapon) != nullptr &&
+      (row.fire == Fire::melee || row.fire == Fire::flame))  // it hurts after this moment
     return q3_lent_swing(shot.g, shot.by, weapon);
+  if (row.fire == Fire::melee) return worn_cut(shot, row, means);
+  if (row.fire == Fire::rail) {
+    gc::Q3Arm rail = gc::q3_arm(weapon);
+    rail.damage = static_cast<int32_t>(row.damage);
+    rail.reach = row.reach;
+    return fire_rail(shot, rail);
+  }
   if (row.fire != Fire::grenade && row.fire != Fire::rocket) return;
   gc::Q3Missile thrown{};
   thrown.damage = static_cast<int32_t>(row.damage);

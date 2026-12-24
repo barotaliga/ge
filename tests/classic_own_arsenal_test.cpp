@@ -34,7 +34,7 @@ TEST(every_row_is_a_thing_we_have_built) {
   for (const cl::OwnArmourRow& a : cl::kOwnArmour)
     CHECK_MSG(items->find(a.name) != nullptr, std::string(a.name));
   for (const cl::OwnArm& w : cl::kOwnArms)  // the axe never lies on a floor
-    CHECK_MSG(w.ammo == cl::OwnAmmoKind::none || weapons->models.contains(std::string(w.name)),
+    CHECK_MSG(w.ammo == cl::OwnAmmoKind::none || weapons->things.contains(w.name),
               std::string(w.name));
 }
 
@@ -49,7 +49,7 @@ TEST(what_a_weapon_and_a_box_hold_can_be_carried_and_fired) {
   for (const cl::OwnArmourRow& a : cl::kOwnArmour) CHECK(a.points <= cl::kOwnArmourMost);
   for (const cl::OwnHealthRow& h : cl::kOwnHealth)
     CHECK(h.limit == cl::kOwnHealthFull || h.limit == cl::kOwnHealthOver);
-  CHECK(cl::own_arm("railgun") == nullptr && cl::own_ammo(cl::OwnAmmoKind::none) == nullptr);
+  CHECK(cl::own_arm("anvil") == nullptr && cl::own_ammo(cl::OwnAmmoKind::none) == nullptr);
 }
 
 // Side by side in one game, the second of a pair is the stronger and spends more.

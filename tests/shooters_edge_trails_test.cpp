@@ -15,6 +15,7 @@
 #include "brush/map.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "shooters_edge/client/fuse.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_fx_internal.hpp"
@@ -54,12 +55,21 @@ TEST(each_missile_leaves_its_own_strand_and_flies_as_its_own_ball) {
   CHECK(cl::missile_strand(bolt)->id == "strand.bolt");
   CHECK(cl::missile_strand(plasma)->id == "strand.plasma");
   CHECK(cl::missile_strand(bfg) == nullptr);
+  grenade.fuse = true;  // our bomb
+  CHECK(cl::missile_strand(grenade)->id == "strand.fuse");
   // The solid ones keep their models; the glowing ones are balls of light.
   for (const cl::Missile* m : {&rocket, &grenade, &nail})
     CHECK(cl::missile_orb(*m).look == nullptr);
   CHECK(cl::missile_orb(bolt).look->id == "orb.bolt");
   CHECK(cl::missile_orb(plasma).look->id == "orb.plasma");
   CHECK(cl::missile_orb(bfg).look->id == "orb.cannon");
+}
+
+TEST(a_bombs_fuse_burns_behind_it_whichever_way_its_models_tip) {
+  const sh::Vec3f along = cl::fuse_end({10, 0, 0}, {0, 0, 0}, true);
+  CHECK(along.x < 5 && std::abs(along.z) < 1e-3f);
+  CHECK(cl::fuse_end({0, 0, 0}, {60, 0, 0}, true).z < -5);  // its nose up: the end hangs under it
+  CHECK(cl::fuse_end({0, 0, 0}, {60, 0, 0}, false).z > 5);
 }
 
 TEST(a_ball_takes_the_place_of_its_model_and_grows_from_the_frame_it_was_first_seen) {
@@ -131,17 +141,17 @@ TEST(a_line_through_the_waters_surface_is_cut_there) {
   if (s.out.trail_lines.size() != 2) return;
   CHECK(!s.out.trail_lines[0].wet && s.out.trail_lines[1].wet);
   CHECK(s.out.trail_lines[0].to[0] == s.out.trail_lines[1].from[0]);
+  // A round fired the same way shows only what of it runs in the water.
+  s.out.trail_lines.clear();
+  cl::round_line(s.scene, s.state, {100, 100, 60}, to, s.out);
+  CHECK(s.out.trail_lines.size() == 1 && s.out.trail_lines[0].wet);
 }
 
-TEST(one_round_in_three_leaves_its_line_and_none_without_r_trails) {
+TEST(a_round_leaves_no_line_in_the_air) {
   Stage s;
   for (int i = 0; i < 9; ++i)
     cl::round_line(s.scene, s.state, {100, 100, 60}, {400, 100, 60}, s.out);
-  CHECK(s.out.trail_lines.size() == 3);
-  s.state.on.trails = false;
-  for (int i = 0; i < 9; ++i)
-    cl::round_line(s.scene, s.state, {100, 100, 60}, {400, 100, 60}, s.out);
-  CHECK(s.out.trail_lines.size() == 3);
+  CHECK(s.out.trail_lines.empty());
 }
 
 TEST(a_barrel_smokes_for_a_moment_once_its_gun_stops) {

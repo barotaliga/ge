@@ -1300,6 +1300,8 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   `classic`) renames every model and sound as the players are told it, stands each item where
   that game stands it, and the window colours the classic models through the classic palette
   and spreads Quake II hand's firing frames over the classic view models' own.
+  Return to Castle Wolfenstein's rules wear them as shots alone so far (`sv_wear q1`, `q2` or `q3`,
+  `rtcw/defs/rtcw_worn_arms.hpp`): its own guns in the hands, the other game's numbers out of them.
   The players' figure is a part of its own: `cr_player` (empty each game's own, `q1`
   Quake's, `q2` Quake II's) draws every player as that game's figure, its frames
   played from the played game's by kind (Quake II's marine with its weapon in hand on the
@@ -1963,7 +1965,7 @@ every pass, and judged by captioned screenshots:
     has each pellet on the wall it reaches. A hit on a door or a lift throws and leaves no hole. A
     blast leaves a crater, a BFG's ball a great burnt dish, a rail's slug and a bolt a molten one.
   - THE TRAILS (`client/world_fx_trails.cpp`, `r_trails`): the strand each missile lays by its entity,
-    one bullet or pellet in three its whole line at once, the rail's thread under `r_beams`, and the
+    one bullet or pellet in three its bubbles under water (nothing in the air), the rail's thread under `r_beams`, and the
     wisp off a barrel just fired; a line is cut where it goes through the water's surface.
   - THE ENERGY BALLS (`client/world_fx_orbs.cpp`): plasma, blaster bolts, the BFG's ball and the
     creatures' shots, in place of the game's sprite or model. The BFG's lines to what it reaches are

@@ -1,8 +1,19 @@
-Status: open
-Milestone: **The older games' parts in Return to Castle Wolfenstein**: every `cr_` part offered to the others works in it: weapons and items, figures, maps, movement, sounds
-Exit: a match and a campaign level played with Quake's, Quake II's and Quake III Arena's weapons and items; its interop lab unchanged with `cr_enabled 0`
-Labs: `se-rtcw-net` unchanged; `se-client --remix-items=1`
+Status: done
+Milestone: **The older games' weapons in Return to Castle Wolfenstein's rules**: `sv_wear q1`, `q2` or `q3` makes the players' weapons fire as that game's do, in the campaign and in a match
+Exit: a match and a campaign level played with Quake's, Quake II's and Quake III Arena's weapons; everything as before with the setting empty
+Labs: `se-rtcw-match --wear=q1`, `rtcw-play --wear=q1`, `se-rtcw-level --wear=q1`
 
-A session under version 3 of the licence for the rules, which may read the shared tables as they are: the
-older games' numbers are in `q1/defs`, `q2/defs`, `q3/defs` and `profiles/remix_arsenal.hpp`. Quake III Arena's
-`sv_wear` (`q3/server/q3_worn_arms.hpp`) is the nearest pattern, its rules being the same generation's.
+Done 2026-12-23. What is held keeps its name, its model and its ammunition; the shot, the clock, the rounds a
+shot takes and the numbers are the other game's. Which weapon stands for which, by the part it plays, is the
+table at the head of `rtcw/defs/rtcw_worn_arms.hpp`; the numbers are read from `q1/defs`, `q2/defs` and `q3/defs`
+(Quake's pace is held to `profiles/arsenal.hpp` by a test), a match's or single player's where a game has both. The trigger is
+`rtcw/defs/rtcw_worn_hands.hpp`, run by the server and by a player's own prediction, and the shots
+`rtcw/server/rtcw_worn_shots.hpp`. A server tells `sv_wear` only when something is worn, so the wire is
+unchanged without it. The campaign's characters keep their own weapons.
+
+Checked on the real packs: the tester plays escape1 to its exit with each of the three (and as recorded with
+none), and bots fight mp_beach with each. `tests/rtcw_worn_arms_test.cpp`, `rtcw_worn_shots_test.cpp` and
+`rtcw_remote_test.cpp` hold the numbers, the shots and the prediction.
+
+The rest of the older games' parts here is M77gl (the window), M77gm (items and bots), M77gn (figures, maps and
+sounds) and M77go (movement).

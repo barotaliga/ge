@@ -139,8 +139,8 @@ ItemsBarFill q1_items_bar(const PictureFind& find) {
   return [art](const Status& s, const HudArt& base, const Hud& hud, ItemsBar& b) {
     if (art->pack == Pack::armagon) armagon_bar(s, *art, hud, b);
     if (art->pack == Pack::eternity) eternity_bar(s, *art, base, b);
-    // The ammunition icon off the word's ammunition bits (8-11) as the program sets them, a pack's
-    // own weapon in hand included.
+    // The ammunition icon off the word's ammunition bits (8-11, shells first) as the program sets
+    // them, a pack's own weapon in hand included.
     if (art->pack != Pack::eternity)
       for (size_t k = 0; k < kAmmoKinds && b.ammo == nullptr; ++k)
         if (has_bit(s.items, 8 + static_cast<int>(k))) b.ammo = &base.ammo[k];

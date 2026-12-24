@@ -10,3 +10,5 @@ Giving a box the enhanced normal and roughness maps as its skin's material (`Mor
 room at 4 %, and the paint itself is 1 to 5 %. A roughness of 0.98 still showed it. The walls' relief
 adds no such reflection, only the lights' highlights, so the same maps look right there. Compare any
 new material with the same picture at `r_relief 0` before keeping it.
+
+The answer is `MorphSkin::reflects = 0`: the bumps and each lamp's highlight stay, the even part goes.

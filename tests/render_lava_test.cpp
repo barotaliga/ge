@@ -130,8 +130,9 @@ TEST(a_pool_moves_takes_a_blow_and_surrounds_the_eye) {
 }
 
 // The hot air over the near pool bends what lies past it, never the pool beside it: the copy it
-// reads holds the bed under that one.
-TEST(the_air_over_a_pool_leaves_the_pool_beside_it) {
+// reads holds the bed under that one. The same with that pool cut into as many pieces as a level's
+// maps have, and a pool the air does not stand before is not asked about.
+void check_the_far_pool_stands(size_t pieces) {
   auto device = ge::test::test_device();
   if (!device) return;
   ge::gpu::Device& d = *device;
@@ -145,12 +146,17 @@ TEST(the_air_over_a_pool_leaves_the_pool_beside_it) {
   look.lava.shimmer = 0.02;
   r::add_liquid_body(d, s.liquids, near, look);
   look.lava.shimmer = 0;  // its own surface bends no ray of its own
-  r::add_liquid_body(d, s.liquids, far, look);
+  const double from = far.box[1], deep = (far.box[3] - from) / static_cast<double>(pieces);
+  for (size_t i = 0; i < pieces; ++i) {
+    far.box[1] = from + deep * static_cast<double>(i);
+    far.box[3] = far.box[1] + deep;
+    r::add_liquid_body(d, s.liquids, far, look);
+  }
   s.liquids.fumes = false;
   r::FrameView v = ls::view_at(ls::kPitX, 11, ls::kPitZ - 19, 0, -0.1, -0.4, 2.4, 4);
   v.adapt_cd = r::adapt_for(look, 1.5);
   const ge::lab::Picture bent = ls::draw(d, s, v);
-  CHECK(s.liquids.bodies[0].staged.lava_tile[2] == 1);
+  CHECK(s.liquids.bodies[0].staged.lava_tile[2] == static_cast<float>(pieces));
   s.liquids.shimmer = false;
   const ge::lab::Picture still = ls::draw(d, s, v);
   // The rows whose rays land on the far pool: 2 m over the melt, from 13 m to 39 m on.
@@ -161,8 +167,38 @@ TEST(the_air_over_a_pool_leaves_the_pool_beside_it) {
       const size_t i = static_cast<size_t>(y) * kW * 4 + x;
       most = std::max(most, std::abs(bent.rgba[i] - still.rgba[i]));
     }
-  CHECK_MSG(most < 6, "the far pool changed by " + std::to_string(most) +
+  CHECK_MSG(most < 6, "the far pool, in " + std::to_string(pieces) + ", changed by " +
+                          std::to_string(most) +
                           ": see meets_melt in render/liquid.wgsl and list_others in liquid.cpp");
+}
+TEST(the_air_over_a_pool_leaves_the_pool_beside_it) { check_the_far_pool_stands(1); }
+TEST(the_air_over_a_pool_leaves_forty_pieces_beside_it) { check_the_far_pool_stands(40); }
+
+TEST(a_pools_air_asks_only_about_the_pools_seen_through_it) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  const uint8_t rock[3] = {58, 54, 52};
+  ls::Scene s;
+  CHECK(ls::make_scene(d, s, rock, kW, kH));
+  const r::LiquidLook look = *r::find_liquid_look("lava");
+  gw::Body b = ls::pit_world("lava", 0).bodies[0];
+  // Three pools of 2 m: one before the eye, one behind it, one well to the side of both.
+  const double at[3][2] = {{0, -8}, {0, 2}, {6, -8}};
+  for (const auto& p : at) {
+    b.box[0] = ls::kPitX + p[0] - 1;
+    b.box[2] = ls::kPitX + p[0] + 1;
+    b.box[1] = ls::kPitZ + p[1] - 1;
+    b.box[3] = ls::kPitZ + p[1] + 1;
+    r::add_liquid_body(d, s.liquids, b, look);
+  }
+  ls::draw(d, s, ls::view_at(ls::kPitX, 11, ls::kPitZ - 19, 0, -0.1, -0.4, 2.4, 4));
+  const auto asks = [&](size_t i) { return s.liquids.bodies[i].staged.lava_tile[2]; };
+  const std::string got = std::to_string(asks(0)) + " " + std::to_string(asks(2));
+  CHECK_MSG(
+      asks(0) == 1 && s.liquids.bodies[0].staged.others[0][1] == static_cast<float>(ls::kPitZ + 1),
+      got);
+  CHECK_MSG(asks(2) == 0, got);
 }
 
 // A puddle lies flat under a blow that heaves the melt: an eye 2 cm over it sees none of it above

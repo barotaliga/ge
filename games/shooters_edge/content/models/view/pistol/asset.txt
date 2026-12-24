@@ -1,0 +1,8 @@
+# The pistol: a short iron slide over a wooden frame, a big hammer, held in both hands.
+# In the forge style (../../STYLE.md); built by `ge asset build pistol`.
+builder: build.py
+source: ../weapon_kit.py
+source: ../jpeg_full.py
+source: ../../forge.py
+data: se_view
+budget-kib: 4608

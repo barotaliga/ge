@@ -67,8 +67,10 @@ TEST(ours_are_read_by_name_carried_lying_and_as_items) {
        {"armour_shard", "armour_light", "armour_medium", "health_shard", "health_medium",
         "health_large", "health_mega", "shells_small", "rockets_small", "cells_small"})
     read(item, sc::Q3OwnPlace::item);
+  for (const char* shot : {"shot_rocket", "shot_bomb", "shot_grenade", "shot_nail", "shot_spike"})
+    read(shot, sc::Q3OwnPlace::shot);
   sc::Q3Thing t;
-  CHECK(!sc::q3_read_own_thing(r, "railgun", sc::Q3OwnPlace::held, t));
+  CHECK(!sc::q3_read_own_thing(r, "crossbow", sc::Q3OwnPlace::held, t));
   r.own_items = nullptr;
   CHECK(!sc::q3_read_own_thing(r, "health_mega", sc::Q3OwnPlace::item, t));  // the game's own
 }

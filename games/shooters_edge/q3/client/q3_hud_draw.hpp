@@ -43,6 +43,9 @@ struct Q3HudArt : ge::gen3::PictureBook {
   // classic-enhance's cache of the packs (scr_upscale): each picture and figure skin it holds is
   // read from it in the pack's place. Empty: the packs' own, as the original draws them.
   std::filesystem::path cache;
+  // Our own things' pictures (classic/own_icons.hpp) for the weapons, ammunition, armour and health
+  // (`cr_items se`), flat and as turned figures; put in `pictures` by whoever sets it.
+  bool own_things = false;
   // Another game's crosshair marks (classic remix's cr_crosshair): gfx/2d/crosshaira and on are
   // its marks in order, each at its own size in the middle of the square the crosshair is drawn
   // over. Empty: the packs' own.

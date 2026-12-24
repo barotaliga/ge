@@ -31,8 +31,8 @@ struct LiquidBody {
   cover_info: vec4f,         // the air's cover: cells across x and z, 1 when set
   cover: array<vec4u, 128>,  // its cells a bit each, x fastest (render/liquid.hpp's LiquidCover)
   lava_tile: vec4f,          // lava: where the body lies on its lake's tile (m); the others held, 0
-  others: array<vec4f, 16>,       // the other bodies on the screen: their boxes (kLiquidOthers)
-  other_levels: array<vec4f, 4>,  // and their levels, four a row
+  others: array<vec4f, 64>,        // the other bodies past its air: their boxes (kLiquidOthers)
+  other_levels: array<vec4f, 16>,  // and their levels, four a row
   pool: vec4f,                    // the living light's grid (wgsl/pool_light.wgsl): points along x,
                                   // along z, 1 when there is one, 0
   pool_light: array<vec4u, 64>,   // its points, rgb9e5
