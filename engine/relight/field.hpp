@@ -49,6 +49,7 @@
 #include <vector>
 
 #include "bake/scene.hpp"
+#include "relight/fixture.hpp"
 #include "relight/learn.hpp"
 
 namespace ge::relight {
@@ -72,14 +73,15 @@ struct Spec {
   int bounces = 12;  // times the light goes round; fewer than the GPU's and a lamp put out
                      // takes more away than it gave
   // How much more than their paint the faces give back: a map's textures are painted dark, shadows
-  // and dirt included, and a room lit by its lamps alone then has black shade.
-  double fill = 3;
+  // and dirt included, and a room lit by its lamps alone then has black shade. Half of it at a mood
+  // of 1.
+  double fill = 6;
   double occlusion = 0.6;  // m: how far a crevice darkens the rest (0: not at all)
   double faint = 0.004;    // a lamp giving a tile less than this at its best is not traced
   // How far the field keeps to a lightmap the map came with: 0 the lamps' own light, 1 the
   // lightmap's brightness everywhere (over a metre or two; the edges and the colour are the
-  // field's own). At 0 a room that no lamp explains still takes the lightmap's
-  // (relight/unsaid.hpp).
+  // field's own). At 0 a room that no lamp explains still takes the lightmap's, and a corner the
+  // lamps light far past what was painted there is held down (relight/unsaid.hpp).
   double mood = 0;
   // Whether each lamp's colour and the sky's are first worked back out of the lightmap the map came
   // with (relight/learn.hpp), 0 not at all: for a map that names its lamps but not how bright its
@@ -163,6 +165,7 @@ struct Field {
   size_t senders() const {
     return tiles.size() + glows.size() + (dome ? size_t{bake::kDomePieces} : 0);
   }
+  std::vector<Fixture> fixtures;  // each lamp's size and hue as the field took them
   Learnt learnt;  // Spec::learn: the lamps' colours and the sky's; no lamps: the scene's own
   size_t page_count() const { return pages.size() / (size_t{kPoints} * kPoints * kPageLamps); }
 };
@@ -181,7 +184,8 @@ struct Stats {
 Field build_field(const bake::Scene& scene, const Spec& spec, const MoodSample& mood = {},
                   Stats* stats = nullptr, double (*now_ms)() = nullptr);
 
-// Lamp `i` of the scene as the field was worked out with it: its own colour, or the learnt one.
+// Lamp `i` of the scene as the field was worked out with it: its size, its colour or the learnt
+// one.
 bake::Light field_lamp(const Field& field, std::span<const bake::Light> lights, size_t i);
 
 // A lamp's irradiance per unit of colour at a point `dist` m away, before the angle: the bake's

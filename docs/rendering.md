@@ -1631,12 +1631,19 @@ out at the pixel, every frame, from the lamps as they are now.
   lightmap the map came with: as bright as it was over a metre or two, with the edges, the colour
   and the bounce the field's own. The narrow flat faces of a curve share what each was given
   (`relight/bend.hpp`), so a pipe reads as round; flat walls and square corners keep theirs.
-- **Light no lamp says** (`relight/unsaid.hpp`). With a mood of 0 and a lightmap to read, a room is held
-  against its paint: where the lamps give the few metres about a corner under an eighth of what the
-  map painted there, the lightmap brings the rest, fading out to nothing at three tenths. A map lit
-  by textures that shine, a sun, a lowest light or lamps whose reach their entities tell in a way of
-  their own is then as bright as painted instead of black. A room its lamps do light keeps its
-  shade, and what sees a sky drawn by the hour is left to that sky.
+- **Held to the paint** (`relight/unsaid.hpp`). With a mood of 0 and a lightmap to read, the lamps are
+  held between two bounds, corner by corner. What they leave darker than the map painted it, the
+  lightmap brings up to its paint: the wall a lamp is set into, and rooms lit by textures that
+  shine, a sun, a lowest light or lamps whose reach their entities tell in a way of their own.
+  What they light far past the paint is turned down (`held_gain`: free to 1.6 times the paint and
+  a little, then by the power 0.15), so a corner painted near black stays dark. The bounce is
+  worked out again from the lamps as held. What sees a sky drawn by the hour is left to that sky.
+- **A lamp's size and hue** (`relight/fixture.hpp`). A map says a lamp as a point before the panel or
+  the tube that shines. Taken as a bulb there it throws hard shadows and mirrors as a round spot on
+  floor and ceiling, so it is as big as its way to the nearest face, up to its near limit. Lamps in
+  one place are one flame and share the hue of the most tinted.
+- **How much the walls give back** (`Spec::fill`, 6). Half of a wall's tint goes with it, so a red
+  room is not dyed by its own light. At a mood of 1 it is half as much, with all the tint. A highlight nears white without passing it, its hue kept.
 - **Lamps that learn** (`Spec::learn`, `relight/learn.hpp`). Many maps name their lamps but not how
   bright each really was: that was their compiler's to say. Their lightmap holds the answer summed.
   Taken apart over every tile a lamp reaches, by least squares with nothing below zero, it gives
