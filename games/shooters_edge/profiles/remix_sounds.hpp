@@ -95,6 +95,10 @@ inline constexpr SoundMatch kSoundMatches[] = {
     {"items/r_item1.wav", "items/s_health.wav", "stimpack"},
     {"items/health1.wav", "items/l_health.wav", "large health"},
     {"items/r_item2.wav", "items/m_health.wav", "mega health"},
+    // Both games ship `items/damage.wav` and `items/protect.wav`: the name is the pair.
+    {"items/r_item2.wav", "items/pkup.wav", "powerup picked up"},
+    {"items/inv1.wav", "items/pkup.wav", "powerup picked up"},
+    {"items/suit.wav", "items/pkup.wav", "powerup picked up"},
     {"items/itembk2.wav", "items/respawn1.wav", "an item comes back"},
     {"misc/r_tele1.wav", "misc/tele1.wav", "teleport"},
     {"misc/r_tele2.wav", "misc/tele1.wav", "teleport"},
