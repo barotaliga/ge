@@ -763,7 +763,7 @@ const gl::LabSpec kSpec{
      {"tint", "", "the sky's tint for every map, r,g,b (none: each picked sky's)"},
      {"skies", "",
       "skies to draw the sky views under too: all the named ones (brush/app/sky_moods.hpp), or "
-      "names and sky types, comma separated (e.g. sunset,ember,toxic)"},
+      "names and sky types, comma separated (e.g. maroon,blaze,toxic)"},
      {"skies-facing", "0", "1: the sun of each of --skies a little left of where the view looks"},
      {"skies-on", "sky", "the views --skies draws: those whose id holds this"},
      {"crisp", "0", "v2's textures crisp, each texel a square (r_texfilter 0)"},

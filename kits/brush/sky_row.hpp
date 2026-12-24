@@ -15,9 +15,8 @@
 namespace ge::brush {
 
 struct SkyRow {
-  std::string_view map;        // the map's file's name, no folder and no extension, in lower case
-  std::string_view mood;       // the sky's (brush/app/sky_moods.hpp's `mood_named`)
-  std::string_view land = {};  // the far land round the map (r_farland's words); empty: the mood's
+  std::string_view map;   // the map's file's name, no folder and no extension, in lower case
+  std::string_view mood;  // the sky's (brush/app/sky_moods.hpp's `mood_named`)
   // With `map` empty, the row is for every map whose own sky has this name: its sky texture's, its
   // sky box's or its sky material's, in lower case.
   std::string_view sky = {};

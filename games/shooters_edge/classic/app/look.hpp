@@ -190,12 +190,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   std::string shadows_quality = "high", water_quality = "high", skies_quality = "high";
   ge::brush::app::AirCvars air;  // sv_wind and its kin, sv_hour: the wind and the sun's hour
   // r_farland: the land round the map seen over its walls from high up (render/far_land.hpp):
-  // auto (a kind dealt to suit the map's sky), off, or a kind's name; read when the world is made.
-  std::string far_land = "auto";
-  // r_skies_pick: the sky the map stands under in the modern look (brush/app/sky_moods.hpp): auto
-  // (the map's own row, or one dealt to suit its sky) or a mood's name; read when the world is
+  // auto or off (what the map's sky holds and no more) or a kind's name; read when the world is
   // made.
-  std::string skies_pick = "auto";
+  std::string far_land = "auto";
   // r_skies_airliners: how many airliners fly over at once with their trails (render/aircraft.hpp);
   // none by default, as no classic world has them.
   int airliners = 0;

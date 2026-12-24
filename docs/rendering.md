@@ -2223,7 +2223,8 @@ winter, dolomites, sierra, volcano and arctic, and other worlds' xeno (violet me
 green-glass lakes), ember (black crags, lava lakes) and rime (an ice moon). Nothing is built on
 them: no houses. A classic map's land is dealt off its name among the kinds that suit its sky's type
 (`brush/app/bsp_sky.hpp`'s `far_land_for`: an Earth air one of the eight, a violet or alien air
-xeno, a hellish or ashen one ember), and the player picks one with `r_farland`.
+xeno, a hellish or ashen one ember) in the `gpu-bsp` lab. The games' painted skies hold their own land,
+so there a map has one of these only where the player names it with `r_farland`.
 
 The `far-land` lab draws every kind from 60 m over a site by day, at a low sun and by night, each
 kind with open water under the moon's glade (the moon 7 degrees up over the way the land is
