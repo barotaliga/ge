@@ -104,6 +104,7 @@ struct OverDraw {
   float portal_rows[4][4] = {};  // and of the view through a portal, when it looked through one
   float scene_rows[4][4] = {};   // and of the sky scene's, when it had one
   bool white_written = false;    // this frame's, by the first view drawn over
+  float mirror_rows[4][4] = {};  // and of the pane's that mirrors the meshes
   uint32_t textures = 0;         // of the map, played over
   uint32_t runs = 0;             // the scene's
 };
@@ -146,6 +147,14 @@ void portal_frame(const render::FrameUniforms& frame, const SceneEye& own,
                   const PortalView& through, float view_proj[16], float inverse[16], float eye_m[3],
                   float plane[4]);
 
+// THE MESHES AS A PANE OF GLASS MIRRORS THEM (a game's own figures; render/glass.hpp's GlassMirror
+// drawn by a 46 map's materials): that picture's block, whose places are from the frame's eye, and
+// the pane's plane (engine metres: dot(p, normal) = from).
+struct OverMirror {
+  const render::FrameUniforms* view = nullptr;
+  double normal[3] = {0, 0, 0}, from = 0;
+};
+
 // A frame's draws for `eye` (the classic picture's eye: map units and degrees, the same eye the
 // frame is drawn from, with its fields of view) over the frame whose block is `frame`.
 // `white_share`: the share of the frame's white a display value of 1 stands for (bsp_draw.hpp's
@@ -156,10 +165,19 @@ void portal_frame(const render::FrameUniforms& frame, const SceneEye& own,
 // drew it this frame (null: no view is looked through, and portal surfaces show nothing).
 // `scene`: the block of the sky scene's view (`eye.distance.scene`), when one was drawn
 // (sky_behind.hpp): the sky is then played in that view, not in the frame's own.
+// `mirror`: a pane that mirrors `eye.meshes` this frame; none is while a portal is looked through.
 void prepare_over(gpu::Device& device, OverDraw& over, const MaterialView& eye,
                   const render::FrameUniforms& frame, double white_share,
                   const render::FrameUniforms* portal = nullptr,
-                  const render::FrameUniforms* scene = nullptr);
+                  const render::FrameUniforms* scene = nullptr,
+                  const OverMirror* mirror = nullptr);
+
+// The mirrored meshes over `colour` and `depth` (the frame's formats; what the engine's own figures
+// were drawn into first): the pass "material.over.glass", none when nothing is mirrored.
+void encode_over_mirror(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,
+                        render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                        const wgpu::TextureView& colour, const wgpu::TextureView& depth,
+                        const render::FrameGroup& frame);
 
 // The draws over the view through a portal (`colour` and `depth`, the frame's formats and its
 // sky's pixels at the cleared depth; `frame` the frame's own group, for its white): the pass

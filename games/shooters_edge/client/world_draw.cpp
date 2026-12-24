@@ -573,6 +573,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   // The same with what the game's own things light (a Quake III Arena gun's flash), for the living
   // light's guests.
   std::span<const effects::Light> moving = lights;
+  bool mirrored = false;  // a window's pane mirrors who stands before it
   if (f.has_map) {
     GE_ZONE("world.bsp");
     // gl_flashblend: the moment's lights glow as discs (prepare_models) and light no wall, door or
@@ -656,13 +657,15 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     ba::stage_bsp_living(f.bsp, view, o);
     ba::prepare_bsp(d, f.bsp, view, o);
     prepare_bsp_tris(d, f, view, o);  // r_showtris: the edges of the cull's set
+    mirrored = prepare_world_glass(d, f, fx, view, o, drawn, moving);
     if (f.materials) {
       // The game's scene behind the sky, in the scene's own fog.
       prepare_materials_behind(d, *f.materials, {f.layout, f.skypass, f.bsp, f.w, f.h}, f.staged,
                                fx.distance_fog, frame_brightening(f),
                                f.bsp.sky_shown && !o.no_world, sky_away(f, view, fx));
       prepare_materials_over(d, *f.materials, f.scene.map, over_eye, f.staged, o.brightness,
-                             f.area_fog_made ? &f.area_fog.volume_view : nullptr);
+                             f.area_fog_made ? &f.area_fog.volume_view : nullptr,
+                             mirrored ? &f.glass->glass.mirror : nullptr);
     }
     // The far land shows through the sky faces where our sky does (the modern look's own sky), at
     // the skies' top stop, and never under a 46 map's own sky (encode_far_land is skipped there).
@@ -979,7 +982,6 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     begin_living_figures(f.models.in_living, o.living ? f.bsp.living.get() : nullptr, view.time_s);
     std::span<const Placed> stood = drawn;
     // Nor does he see himself, but the living light throws his shadow and a window mirrors him.
-    const bool mirrored = prepare_world_glass(d, f, fx, view, o, drawn, moving);
     if (o.living || mirrored) {
       if (fx.has_self && f.picture->draw_entities &&
           std::ranges::none_of(drawn,
@@ -1099,7 +1101,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       encode_models_living(f.models, f.pipelines, f.rec, e, f.frame);
     }
     if (f.has_map) ba::encode_bsp_probe(f.bsp, f.room, f.pipelines, f.rec, e);
-    encode_world_glass(f, e);
+    encode_world_glass(d, f, e);
     if (f.materials)
       encode_materials_portal(d, *f.materials, f.bsp, f.pipelines, f.rec, e, f.frame);
     if (f.has_map) {

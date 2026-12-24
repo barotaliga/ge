@@ -60,6 +60,24 @@ void stage(BspView& v, const r::FrameUniforms& main, const float vp[16], const f
   std::memset(v.staged.jitter, 0, sizeof v.staged.jitter);
 }
 
+// The sky's pixels of `view`, by its mask (in `fix`), set back to the cleared depth.
+void fix_view_sky(const BspDraw& draw, const BspView& view, const wgpu::BindGroup& fix,
+                  const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
+                  wgpu::CommandEncoder& encoder, const char* label, int part, int parts) {
+  wgpu::RenderPassDepthStencilAttachment depth{};
+  depth.view = view.depth_view;
+  depth.depthLoadOp = wgpu::LoadOp::Load;
+  depth.depthStoreOp = wgpu::StoreOp::Store;
+  wgpu::RenderPassDescriptor desc{};
+  desc.depthStencilAttachment = &depth;
+  wgpu::RenderPassEncoder pass = rec.render_part(encoder, desc, label, part, parts);
+  pass.SetPipeline(pipelines.render(draw.p_fix));
+  pass.SetBindGroup(0, fix);
+  pass.Draw(3);
+  ++rec.current().draws;
+  pass.End();
+}
+
 // The map into the view `v`. Its depth first, then (the modern look) only the nearest face's
 // fragments shaded: the faces come in no order and drop fragments of their own, so a tiled GPU
 // cannot leave the hidden ones out itself. `keep`: its motion and mask are read after it.
@@ -356,6 +374,10 @@ void create_bsp_face(gpu::Device& device, BspView& v, const wgpu::BindGroupLayou
   v.frame = r::frame_group(device, layout, v.uniforms, sky);
 }
 
+wgpu::BindGroup bsp_face_sky(gpu::Device& device, const BspDraw& draw, const BspView& v) {
+  return r::make_group(device, "bsp.face.sky", draw.fix_layout, {v.mask_view, draw.uniform});
+}
+
 void prepare_bsp_face(gpu::Device& device, BspView& v, const r::FrameUniforms& main,
                       const float vp[16], const float inv[16], const float eye[3]) {
   const float keep_all[4] = {0, 0, 0, 1};
@@ -365,8 +387,18 @@ void prepare_bsp_face(gpu::Device& device, BspView& v, const r::FrameUniforms& m
 
 void encode_bsp_face(const BspDraw& draw, const BspView& view, const gpu::PipelineSet& pipelines,
                      r::FrameRecorder& rec, wgpu::CommandEncoder& encoder, const char* label,
-                     int part, int parts, const BspShare* share) {
-  draw_view(draw, view, pipelines, rec, encoder, part, parts, label, false, share);
+                     int part, int parts, const BspShare* share, const BspFaceSky* open) {
+  const bool shows = open != nullptr && open->sky != nullptr;
+  draw_view(draw, view, pipelines, rec, encoder, part, parts, label, shows, share);
+  if (!shows) return;
+  fix_view_sky(draw, view, open->fix, pipelines, rec, encoder, "bsp.face.sky", part, parts);
+  r::FrameTargets into;
+  into.width = view.width;
+  into.height = view.height;
+  into.hdr_view = view.colour_view;
+  into.motion_view = view.motion_view;
+  into.depth_view = view.depth_view;
+  r::encode_sky(*open->sky, pipelines, rec, encoder, into, view.frame);
 }
 
 void create_bsp_portal(gpu::Device& device, BspPortal& portal, const wgpu::BindGroupLayout& layout,
@@ -400,18 +432,7 @@ void encode_bsp_portal(const BspDraw& draw, const BspPortal& portal,
     return;
   }
   draw_view(draw, portal.view, pipelines, rec, encoder, 0, 2, "bsp.portal", true, share);
-  wgpu::RenderPassDepthStencilAttachment depth{};
-  depth.view = portal.view.depth_view;
-  depth.depthLoadOp = wgpu::LoadOp::Load;
-  depth.depthStoreOp = wgpu::StoreOp::Store;
-  wgpu::RenderPassDescriptor desc{};
-  desc.depthStencilAttachment = &depth;
-  wgpu::RenderPassEncoder pass = rec.render_part(encoder, desc, "bsp.portal", 1, 2);
-  pass.SetPipeline(pipelines.render(draw.p_fix));
-  pass.SetBindGroup(0, portal.fix);
-  pass.Draw(3);
-  ++rec.current().draws;
-  pass.End();
+  fix_view_sky(draw, portal.view, portal.fix, pipelines, rec, encoder, "bsp.portal", 1, 2);
 }
 
 const wgpu::TextureView* probe_cube(const BspProbe& probe) {

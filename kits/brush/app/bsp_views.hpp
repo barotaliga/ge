@@ -144,9 +144,16 @@ void create_bsp_face(gpu::Device& device, BspView& view, const wgpu::BindGroupLa
                      const wgpu::TextureView& colour, const wgpu::TextureView& depth);
 void prepare_bsp_face(gpu::Device& device, BspView& view, const render::FrameUniforms& main,
                       const float view_proj[16], const float inverse[16], const float eye[3]);
+// The engine's sky past the view's open sky faces (`sky` null: none), and the group its mask is read
+// by, which bsp_face_sky makes (again when `draw`'s own are made).
+struct BspFaceSky {
+  const render::Sky* sky = nullptr;
+  wgpu::BindGroup fix;
+};
 void encode_bsp_face(const BspDraw& draw, const BspView& view, const gpu::PipelineSet& pipelines,
                      render::FrameRecorder& rec, wgpu::CommandEncoder& encoder, const char* label,
-                     int part, int parts, const BspShare* share);
+                     int part, int parts, const BspShare* share, const BspFaceSky* open = nullptr);
+wgpu::BindGroup bsp_face_sky(gpu::Device& device, const BspDraw& draw, const BspView& view);
 
 // THE VIEW THROUGH A PORTAL: its block, group and (once `draw`'s own are made, and again when
 // the render's size changes) its targets, the frame's size.

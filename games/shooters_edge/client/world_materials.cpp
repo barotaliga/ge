@@ -682,7 +682,8 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
 
 void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const br::Map& map,
                             const ba::MaterialView& eye, const gr::FrameUniforms& staged,
-                            double white_share, const wgpu::TextureView* fog_volume) {
+                            double white_share, const wgpu::TextureView* fog_volume,
+                            const gr::GlassMirror* glass) {
   if (!w.begun) begin_materials_over(w, map, eye, nullptr);
   w.begun = false;
   if (!w.made_over) return;
@@ -703,9 +704,24 @@ void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const br
   }
   if (films_play(w))
     play_world_films(device, r.over_films, r.over.draw, r.over.scene.look, double(eye.seconds));
+  ba::OverMirror pane;
+  if (glass != nullptr && glass->on) {
+    pane.view = &glass->view;
+    std::copy_n(glass->normal, 3, pane.normal);
+    pane.from = glass->from;
+  }
   ba::prepare_over(device, r.over, from, staged, white_share,
                    w.looks_through ? &w.portal->view.staged : nullptr,
-                   w.behind != nullptr ? ba::sky_scene_frame(*w.behind) : nullptr);
+                   w.behind != nullptr ? ba::sky_scene_frame(*w.behind) : nullptr, &pane);
+}
+
+void encode_materials_mirror(ge::gpu::Device& device, WorldMaterials& w,
+                             const ge::gpu::PipelineSet& pipelines, gr::FrameRecorder& rec,
+                             wgpu::CommandEncoder& encoder, const gr::GlassMirror& glass,
+                             const gr::FrameGroup& frame) {
+  if (!w.made_over || !glass.on) return;
+  ba::encode_over_mirror(device, w.read->over, pipelines, rec, encoder, glass.colour_view,
+                         glass.depth_view, frame);
 }
 
 void prepare_materials_behind(ge::gpu::Device& device, WorldMaterials& w,

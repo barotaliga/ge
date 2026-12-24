@@ -50,6 +50,7 @@
 #include "lab/raster.hpp"
 #include "progs/file.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -621,6 +622,7 @@ void run(gl::Lab& lab) {
   shooters_edge::look::Picture look;
   ge::console::Console con;
   shooters_edge::look::add_picture_cvars(con, look);
+  shooters_edge::menu::add_quality(con);  // `--cvars="r_quality 10"`: a level of the preset
   con.execute("vid_classic 1");
   con.execute(lab.cvars());  // the runner's --cvars: our picture's r_ cvars
   const cl::GameAdapter& adapter = q2 != nullptr ? cl::q2_adapter() : cl::qw_adapter();
@@ -656,6 +658,12 @@ void run(gl::Lab& lab) {
   // original's tools report it with the frame they pictured (`state.realtime`).
   if (q2 == nullptr && state && num_at(*state, "state.realtime", -1) >= 0)
     cl::wave_clock(*world, num_at(*state, "state.realtime"));
+  // `--frames`: what the modern look works out over many frames (a window's rooms, the light).
+  for (int before = static_cast<int>(lab.arg_num("frames")) - 1; before > 0; --before) {
+    ge::render::FrameView run_in = view;
+    run_in.time_s = view.time_s - before / 30.0;
+    cl::draw_world(*device, *world, run_in, fx, nullptr, 1.0 / 30, {}, out.view);
+  }
   cl::draw_world(*device, *world, view, fx, nullptr, 1.0 / 30, {}, out.view);
   const ge::gpu::Image img = ge::gpu::read_now(*device, out);
   const gl::Picture mine{static_cast<int>(img.width), static_cast<int>(img.height), img.rgba};
@@ -747,6 +755,7 @@ const gl::LabSpec kSpec{
      {"tolerance", "2", "units a place may differ before the row DIFFERS"},
      {"pos", "", "x y z of the player (else the original's state.json, else the start)"},
      {"angles", "", "pitch yaw roll of the view (else the original's state.json)"},
+     {"frames", "1", "frames drawn up to the picture (the modern look's windows and light: 30)"},
      {"enter", "0",
       "Quake II: seconds after the map's start at which the original's player came into the "
       "world (the first dump with --filter=player that holds one); ours is kept out till then"}},

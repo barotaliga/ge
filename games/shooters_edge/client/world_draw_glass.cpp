@@ -20,15 +20,25 @@
 #include "shooters_edge/client/figures_living.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw_internal.hpp"
-#include "shooters_edge/client/world_tele_view.hpp"
 
 namespace shooters_edge::client::detail::world_draw {
 
 namespace {
 
+// Of a burst's light, what its mirror image shines with: the picture of the burst itself is no
+// brighter than the screen's white, where a lamp that small lighting a room so would blind.
+constexpr float kGlint = 0.03f;
+
 // What a level of r_glass keeps (render/glass.hpp's GlassSettings).
-gr::GlassSettings glass_settings(int level) {
+gr::GlassSettings glass_settings(int level, const ge::brush::WindowPlan& windows) {
   gr::GlassSettings s;
+  s.sky = 3;     // drawn no brighter than the screen's white, a sky outshines a room far more
+  s.behind = 2;  // a stained window stands out against its own lit wall, as day does through one
+  // Stained windows alone: their own light hides what a pane as clear as a room's mirrors.
+  if (std::ranges::all_of(windows.plan.sheets, [](const ge::glass::Sheet& w) {
+        return w.kind == ge::glass::Kind::painted;
+      }))
+    s.reflect = 4;
   if (level <= 1) {
     s.size = 192;
     s.rooms = 3;
@@ -54,15 +64,11 @@ void make_world_glass(ge::gpu::Device& d, WorldDraw& f) {
   if (level == 0 || windows.empty()) return;
   GE_ZONE("load.glass");
   auto made = std::make_unique<ba::BspGlass>();
-  ba::create_bsp_glass(d, f.pipelines, *made, f.layout, f.skypass, glass_settings(level));
+  ba::create_bsp_glass(d, f.pipelines, *made, f.layout, f.skypass, glass_settings(level, windows));
   ba::set_bsp_glass(d, *made, std::move(windows));
   f.glass = std::move(made);
   f.glass_level = level;
-  if (!f.glass_figures) {
-    f.glass_figures = gr::make_buffer(d, "glass.figures", sizeof(gr::FrameUniforms),
-                                      wgpu::BufferUsage::Uniform);
-    f.glass_figures_frame = gr::frame_group(d, f.layout, f.glass_figures, f.skypass);
-  }
+  f.glass_figures_frame = gr::frame_group(d, f.layout, f.glass->glass.mirror.uniforms, f.skypass);
 }
 
 void bind_world_glass(ge::gpu::Device& d, WorldDraw& f) {
@@ -105,7 +111,9 @@ bool prepare_world_glass(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
       s.lamp.light[k] = float(g.colour[k]);
       far2 += (g.pos[k] - view.eye[k]) * (g.pos[k] - view.eye[k]);
     }
-    s.lamp.size = g.radius;
+    s.lamp.size = 0.4 * g.core;  // a burst's bright middle, not a point
+    s.lamp.in_white = true;
+    s.lamp.image = kGlint;
     s.worth = std::max({g.colour[0], g.colour[1], g.colour[2]}) / far2;
     if (s.worth > 0) seen.push_back(s);
   }
@@ -124,17 +132,13 @@ bool prepare_world_glass(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
   const bool own = fx.has_self && f.picture->draw_entities && !f.from_above;
   ba::prepare_bsp_glass(d, f.bsp, *f.glass, view, f.staged,
                         std::span<const gr::GlassLamp>(lamps.data(), lit), bodies, own);
-  const gr::GlassMirror& mirror = f.glass->glass.mirror;
-  if (!mirror.on) return false;
-  gr::FrameUniforms figures = mirror.view;
-  view_from_eye(figures, f.staged.eye);
-  d.queue.WriteBuffer(f.glass_figures, 0, &figures, sizeof figures);
-  return true;
+  return f.glass->glass.mirror.on;
 }
 
-void encode_world_glass(WorldDraw& f, wgpu::CommandEncoder& e) {
+void encode_world_glass(ge::gpu::Device& d, WorldDraw& f, wgpu::CommandEncoder& e) {
   if (!f.glass || !f.glass->on) return;
-  ba::encode_bsp_glass(f.bsp, *f.glass, f.pipelines, f.rec, e);
+  const bool engine_sky = !f.bsp.options.pack_sky && !f.bsp.options.sky_played;
+  ba::encode_bsp_glass(f.bsp, *f.glass, f.pipelines, f.rec, e, engine_sky ? &f.skypass : nullptr);
   const gr::GlassMirror& mirror = f.glass->glass.mirror;
   if (!mirror.on) return;
   gr::FrameTargets into;
@@ -144,6 +148,8 @@ void encode_world_glass(WorldDraw& f, wgpu::CommandEncoder& e) {
   into.depth_view = mirror.depth_view;
   into.motion_view = mirror.motion_view;
   draw_mirrored_models(f.models, f.pipelines, f.rec, e, into, f.glass_figures_frame);
+  if (f.materials)  // a 46 map's game draws its own figures (world_things.hpp)
+    encode_materials_mirror(d, *f.materials, f.pipelines, f.rec, e, mirror, f.frame);
 }
 
 }  // namespace shooters_edge::client::detail::world_draw

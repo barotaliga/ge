@@ -108,21 +108,6 @@ std::vector<ba::TeleWay> tele_ways(const br::Map& map) {
   return out;
 }
 
-void view_from_eye(gr::FrameUniforms& view, const float eye[3]) {
-  // A place given from `eye` is, from the view's own, that place plus (eye - the view's eye).
-  float delta[3];
-  for (int k = 0; k < 3; ++k) delta[k] = eye[k] - view.eye[k];
-  for (int row = 0; row < 4; ++row) {
-    float sum = 0;
-    for (int k = 0; k < 3; ++k) sum += view.view_proj[k * 4 + row] * delta[k];
-    view.view_proj[12 + row] += sum;
-  }
-  for (int col = 0; col < 4; ++col)
-    for (int k = 0; k < 3; ++k)
-      view.inv_view_proj[col * 4 + k] -= delta[k] * view.inv_view_proj[col * 4 + 3];
-  std::copy_n(eye, 3, view.eye);
-}
-
 void prepare_tele_view(ge::gpu::Device& device, TeleView& tv, ba::BspDraw& bsp,
                        const ba::Scene& scene, const wgpu::BindGroupLayout& layout,
                        const gr::Sky& sky, const gr::FrameUniforms& frame,
@@ -171,8 +156,20 @@ void prepare_tele_view(ge::gpu::Device& device, TeleView& tv, ba::BspDraw& bsp,
   ba::tele_oblique(plane, at, view_proj, inverse);
   ba::prepare_bsp_portal(device, *tv.portal, frame, view_proj, inverse, at, plane);
   if (tv.portal->view.on) {
+    // The models' place is relative to the frame's eye: a point that far from it is the view's
+    // matrix of that place plus (frame's eye - view's eye).
     gr::FrameUniforms models = tv.portal->view.staged;
-    view_from_eye(models, frame.eye);
+    float delta[3];
+    for (int k = 0; k < 3; ++k) delta[k] = frame.eye[k] - at[k];
+    for (int row = 0; row < 4; ++row) {
+      float sum = 0;
+      for (int k = 0; k < 3; ++k) sum += models.view_proj[k * 4 + row] * delta[k];
+      models.view_proj[12 + row] += sum;
+    }
+    for (int col = 0; col < 4; ++col)
+      for (int k = 0; k < 3; ++k)
+        models.inv_view_proj[col * 4 + k] -= delta[k] * models.inv_view_proj[col * 4 + 3];
+    std::copy_n(frame.eye, 3, models.eye);
     device.queue.WriteBuffer(tv.model_uniforms, 0, &models, sizeof models);
   }
   tv.panel = door.panel;

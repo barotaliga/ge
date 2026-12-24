@@ -4,6 +4,7 @@
 // ge:keywords bsp glass window pane take_panes runs_left prepare_bsp_glass encode_bsp_glass
 // ge:skill brush render
 // ge:test tests/brush_windows_test.cpp
+#include "brush/survey.hpp"
 #include "brush/app/bsp_glass.hpp"
 
 #include <algorithm>
@@ -33,6 +34,27 @@ double off_box(const r::Glass::Bounds& b, const double at[3]) {
     d2 += d * d;
   }
   return d2;
+}
+
+// Whether the light at `at` shines on the front of a sheet, no wall between: looked for where the
+// pane mirrors it to `eye`, or at the nearest its glass comes to that.
+bool lamp_on(const Map& map, const glass::Sheet& s, const r::Glass::Bounds& b, const double at[3],
+             const double eye[3]) {
+  constexpr double kOff = 0.05;  // m before the pane
+  const double n[3] = {s.normal.x, s.normal.y, s.normal.z};
+  const double m[3] = {s.middle.x, s.middle.y, s.middle.z};
+  double lit = 0, seen = 0;
+  for (int k = 0; k < 3; ++k) lit += (at[k] - m[k]) * n[k], seen += (eye[k] - m[k]) * n[k];
+  if (lit <= 0) return false;
+  double p[3];
+  for (int k = 0; k < 3; ++k) {
+    const double from = eye[k] - n[k] * seen, to = at[k] - n[k] * lit;
+    const double share = seen > 0 ? seen / (seen + lit) : 0.5;
+    p[k] = std::clamp(from + (to - from) * share, double(b.lo[k]), double(b.hi[k])) + n[k] * kOff;
+  }
+  const double pane[3] = {p[0] / kUnitM, p[2] / kUnitM, p[1] / kUnitM};
+  const double lamp[3] = {at[0] / kUnitM, at[2] / kUnitM, at[1] / kUnitM};
+  return line_clear(map, pane, lamp);
 }
 
 }  // namespace
@@ -145,8 +167,21 @@ void prepare_bsp_glass(gpu::Device& device, const BspDraw& d, BspGlass& g, const
     figures = (own_body && near(view.eye)) ||
               std::ranges::any_of(bodies, [&](const auto& b) { return near(b.data()); });
   }
+  g.lamps.clear();
+  for (const r::GlassLamp& l : lamps)
+    for (size_t i = 0; i < std::min(sheets, g.glass.bounds.size()); ++i) {
+      if (g.hidden[i] != 0 ||
+          !lamp_on(map, g.windows.plan.sheets[i], g.glass.bounds[i], l.at, view.eye))
+        continue;
+      g.lamps.push_back(l);
+      break;
+    }
   const r::GlassWork& work =
-      r::prepare_glass(device, g.glass, view, main, lamps, g.hidden, figures);
+      r::prepare_glass(device, g.glass, view, main, g.lamps, g.hidden, figures);
+  if (work.count > 0 && g.open_of.Get() != d.uniform.Get()) {
+    g.open.fix = bsp_face_sky(device, d, g.faces[0]);  // one mask for all six
+    g.open_of = d.uniform;
+  }
   const float eye[3] = {float(work.eye[0]), float(work.eye[1]), float(work.eye[2])};
   for (int f = work.first; f < work.first + work.count; ++f) {
     float vp[16], inv[16];
@@ -156,15 +191,16 @@ void prepare_bsp_glass(gpu::Device& device, const BspDraw& d, BspGlass& g, const
 }
 
 void encode_bsp_glass(const BspDraw& d, BspGlass& g, const gpu::PipelineSet& pipelines,
-                      r::FrameRecorder& rec, wgpu::CommandEncoder& encoder) {
+                      r::FrameRecorder& rec, wgpu::CommandEncoder& encoder, const r::Sky* sky) {
   const r::GlassWork& work = g.glass.work;
   if (!g.on) return;
+  g.open.sky = sky;
   for (int f = work.first; f < work.first + work.count; ++f) {
     r::FrameUniforms u = g.faces[f].staged;
     r::cube_face_uniforms(u, work.eye, f, g.glass.settings.size);  // for its planes alone
     share_of_view(d, g.share, work.eye, u.planes);
     encode_bsp_face(d, g.faces[f], pipelines, rec, encoder, "glass.face", f - work.first,
-                    work.count, &g.share);
+                    work.count, &g.share, &g.open);
     r::encode_glass_keep(g.glass, pipelines, rec, encoder, f);
   }
   r::encode_glass_soften(g.glass, pipelines, rec, encoder);

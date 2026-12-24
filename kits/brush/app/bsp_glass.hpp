@@ -47,6 +47,8 @@ struct BspGlass {
   render::Glass glass;
   BspView faces[6];  // over the glass's own face targets
   BspShare share;    // of the room drawn now
+  BspFaceSky open;   // the sky the rooms' open faces show
+  wgpu::Buffer open_of;  // the map's block `open` reads
   bool made = false;
   bool on = false;                 // this frame's
   std::vector<PaneState> state;    // a brush model of the map
@@ -54,6 +56,7 @@ struct BspGlass {
   std::vector<uint8_t> hidden;     // a sheet
   std::vector<uint8_t> in_sight;   // a sheet: by the map's visibility, from `sight_leaf`
   uint32_t sight_leaf = ~0u;
+  std::vector<render::GlassLamp> lamps;  // the frame's that shine on a pane in sight
 };
 
 void create_bsp_glass(gpu::Device& device, gpu::PipelineSet& pipelines, BspGlass& g,
@@ -70,15 +73,17 @@ std::vector<std::array<uint32_t, 2>> runs_left(const BspDraw& draw, const Window
                                                std::span<const PaneState> state);
 
 // The panes of this frame and the face of a room they ask for. `main` the frame's own block, filled;
-// `bodies` where the figures and things stand (m), one within kMirrorNear of a pane in sight asking
+// `lamps` the moment's, those behind a wall left out; `bodies` where the figures and things stand (m), one within kMirrorNear of a pane in sight asking
 // for the mirror (`glass.mirror`), as the eye does when `own_body`.
 inline constexpr double kMirrorNear = 12;  // m
 void prepare_bsp_glass(gpu::Device& device, const BspDraw& draw, BspGlass& g,
                        const render::FrameView& view, const render::FrameUniforms& main,
                        std::span<const render::GlassLamp> lamps,
                        std::span<const std::array<double, 3>> bodies, bool own_body);
-// "glass.face", "glass.keep": the room's faces drawn and kept. Before the world.
+// "glass.face", "glass.keep": the room's faces drawn and kept, `sky` (the engine's; null: the map plays its
+// own) past their sky faces. Before the world.
 void encode_bsp_glass(const BspDraw& draw, BspGlass& g, const gpu::PipelineSet& pipelines,
-                      render::FrameRecorder& rec, wgpu::CommandEncoder& encoder);
+                      render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                      const render::Sky* sky);
 
 }  // namespace ge::brush::app

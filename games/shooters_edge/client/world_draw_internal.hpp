@@ -307,7 +307,6 @@ struct WorldDraw {
   ge::brush::WindowPlan windows;
   std::unique_ptr<ba::BspGlass> glass;
   int glass_level = 0;  // r_glass's level `glass` was made at
-  wgpu::Buffer glass_figures;
   gr::FrameGroup glass_figures_frame;
   WorldExtrasPtr extras;  // the modern look's water, liquids and flames (a map's only)
   // A 46 map's materials (world_materials.hpp): the classic picture, or the stages played over
@@ -535,7 +534,7 @@ bool prepare_world_glass(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
                          const ge::render::FrameView& view, const ba::Options& o,
                          std::span<const Placed> drawn, std::span<const effects::Light> lights);
 // The rooms' faces due and the figures the mirror shows, before the world.
-void encode_world_glass(WorldDraw& f, wgpu::CommandEncoder& e);
+void encode_world_glass(ge::gpu::Device& d, WorldDraw& f, wgpu::CommandEncoder& e);
 // The light at a point (engine metres), for the smoke there (world_draw.cpp).
 ge::render::BlastLight light_at(WorldDraw& f, const double e[3]);
 // Adds the moment's lights (a gun's flash, another blast) to a blast's smoke at `e` under the

@@ -59,6 +59,7 @@
 #include "render/debug_views.hpp"
 #include "render/fog.hpp"
 #include "render/frame.hpp"
+#include "render/glass.hpp"
 #include "render/sky.hpp"
 #include "render/view.hpp"
 #include "render/xray.hpp"
@@ -219,11 +220,18 @@ bool materials_classic_depth(const WorldMaterials& w, ge::render::XrayDepth& dep
 // over the frame from the same `eye`, the things with it, and the view through the portal.
 // `white_share`: bsp_draw.hpp's `Options::brightness`. A frame that began nothing has no things.
 // `fog_volume`: the frame's fog in areas (render/fog.hpp's `Fog::volume_view`), which every stage
-// stands in as the frame's own surfaces do; null: none.
+// stands in as the frame's own surfaces do; null: none. `glass`: the pane that mirrors who stands
+// before it this frame (render/glass.hpp), null or off: none.
 void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const ge::brush::Map& map,
                             const ge::brush::app::MaterialView& eye,
                             const ge::render::FrameUniforms& staged, double white_share,
-                            const wgpu::TextureView* fog_volume = nullptr);
+                            const wgpu::TextureView* fog_volume = nullptr,
+                            const ge::render::GlassMirror* glass = nullptr);
+// The game's figures as a pane of glass mirrors them, into its picture (after the engine's own).
+void encode_materials_mirror(ge::gpu::Device& device, WorldMaterials& w,
+                             const ge::gpu::PipelineSet& pipelines, ge::render::FrameRecorder& rec,
+                             wgpu::CommandEncoder& encoder, const ge::render::GlassMirror& glass,
+                             const ge::render::FrameGroup& frame);
 // The view through a portal, before the map's own passes.
 // Before that: what lies behind the map's own sky this frame (brush/app/sky_behind.hpp), the scene
 // of `fog` (null: none), its clouds `clouds_away` map units off, and the flat fog's colour; nothing
