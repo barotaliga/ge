@@ -1,7 +1,7 @@
 // The painted sky's numbers into its uniform block, and its mean light (render/sky_paint.hpp).
 //
-// ge:summary The painted sky's rows for the GPU, its drift and turn by the clock, its mean light
-// ge:keywords render sky painted-sky sky-paint paint_rows paint_light paint_rgb drift spin
+// ge:summary The painted sky's rows for the GPU, its drift, turn and shift, its mean light
+// ge:keywords render sky painted-sky sky-paint paint_rows paint_light paint_rgb drift spin parallax
 // ge:skill render
 // ge:test tests/render_sky_paint_test.cpp
 #include "render/sky_paint.hpp"
@@ -31,7 +31,8 @@ PaintColour mix(const PaintColour& a, const PaintColour& b, double t) {
 
 PaintColour paint_rgb(double r, double g, double b) { return {linear(r), linear(g), linear(b)}; }
 
-void paint_rows(const SkyPaint& p, double time_s, bool toe, float out[kPaintRows][4]) {
+void paint_rows(const SkyPaint& p, double time_s, bool toe, float out[kPaintRows][4],
+                const double* eye) {
   int at = 0;
   const auto row = [&](double a, double b, double c, double d) {
     out[at][0] = static_cast<float>(a);
@@ -58,11 +59,19 @@ void paint_rows(const SkyPaint& p, double time_s, bool toe, float out[kPaintRows
     // The noise's tile is eight features across, and its coarsest read is a sixteenth of a
     // feature's frequency: a drift of 16 tiles brings every read back to where it was.
     const double period = 16 * 8;
-    row(16 * wrapped(s.drift[0] * time_s / period + 0.37 * s.seed),
-        16 * wrapped(s.drift[1] * time_s / period + 0.61 * s.seed),
+    // Where the eye stands under it, in its features along and across its heading.
+    double under[2] = {0, 0};
+    if (eye && s.height > 0) {
+      const double x = eye[0] / s.height * s.cells, z = eye[2] / s.height * s.cells;
+      const double c = std::cos(s.heading), n = std::sin(s.heading);
+      under[0] = (x * c + z * n) / std::max(s.stretch, 0.1);
+      under[1] = z * c - x * n;
+    }
+    row(16 * wrapped((s.drift[0] * time_s + under[0]) / period + 0.37 * s.seed),
+        16 * wrapped((s.drift[1] * time_s + under[1]) / period + 0.61 * s.seed),
         wrapped(s.change * time_s + 0.173 * s.seed), s.heading);
     row(s.pits, std::max(s.pit_cells, 0.125), s.pit_rims, s.melt);
-    row(s.contrast, s.fine, s.open, 0);
+    row(s.contrast, s.fine, s.open, s.height);
   }
   for (const PaintLobe& l : p.lobes) {
     toward(l.heading, l.elevation, std::max(l.radius, 1e-3));

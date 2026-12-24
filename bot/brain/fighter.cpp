@@ -553,6 +553,10 @@ bool team_goal(Fighter& f, const ge::shooterbots::BotView& s, const Stats& st, s
 // `blast_ok` (a companion's foe far enough from every player, companion.hpp).
 void choose_weapon(Fighter& f, const Stats& st, float range, double t, ai::Why* why,
                    bool blast_ok = true, bool now = false) {
+  // The last shots for a button in reach (`Bot::foes_wait`): the gun for it, whatever foe
+  // stands by (e4m8's pit: the axe kept up for a zombie, ten minutes at the button with 3 nails).
+  const bool for_button = f.bot.foes_wait;
+  if (for_button) range = 400;
   const auto score = [&](int32_t i) {
     const BotWeapon& w = f.arsenal->weapons[static_cast<size_t>(i)];
     if (!blast_ok && w.blast) return -1.0;
@@ -560,9 +564,9 @@ void choose_weapon(Fighter& f, const Stats& st, float range, double t, ai::Why* 
     if (w.blast &&
         range < (w.bit == f.arsenal->lob ? f.lob_room : f.blast_near) + blast_margin(f, st, w) &&
         f.features[sb::Feature::blastsafe])
-      return loaded(st, w) ? 1.0 : -1.0;
-    if (f.foe_undead && loaded(st, w)) return undead_score(w);
-    return loaded(st, w) ? weapon_score(w, range, f.range_fall) : -1.0;
+      return spends(f, st, w) ? 1.0 : -1.0;
+    if (f.foe_undead && !for_button && spends(f, st, w)) return undead_score(w);
+    return spends(f, st, w) ? weapon_score(w, range, f.range_fall) : -1.0;
   };
   const std::span<const BotWeapon> weapons = f.arsenal->weapons;
   const auto name = [&](int32_t i) { return weapons[static_cast<size_t>(i)].name; };
@@ -1888,6 +1892,9 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
                                                      : "off it");
     }
   }
+  // Kept for a button to shoot: no more of them at a foe while the axe is on its way up.
+  if (held && f.bot.aiming && loaded(st, *held) && !spends(f, st, *held))
+    cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonAttack);
   if (!clicked) f.bot.finger.step(msec / 1000.0, false, false, 0);  // nothing to fire at: let go
   if (clicked) f.after_left = kAfterShots;  // in sight: a loss earns its rockets again
   if (!dead && !clicked && f.features[sb::Feature::afterfire])

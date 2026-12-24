@@ -1847,7 +1847,12 @@ curve, and the frame's clouds, stars, flights and shafts stay out of it. Back to
   turn about an axis;
 - up to three SHEETS of cloud on a shell over the eye: colours from thin through body to lit, the
   share they cover, how torn, curled, billowed, stretched and pitted they are, and their drift. A
-  sheet that adds its light is a FOG: two of them sliding over each other have no edge at all;
+  sheet that adds its light is a FOG: two of them sliding over each other have no edge at all. A
+  sheet hangs at a HEIGHT (`PaintSheet::height`: 60 m close overhead, 120 m behind it, 150 to 250
+  over land), so it shifts against the walls as one walks and does not follow the eye; the eye's
+  place goes in with the drift, on the CPU. The pass writes the motion of the sheet that shows, so
+  the temporal pass keeps it sharp. Gas in space has none and is endlessly far, as are the stars,
+  the balls, the lights and the land;
 - the LAND: three ranges of hills or crags with what is built on them (domes, towers, stacks, masts,
   blocks with lit windows, arches, pillars, spires), and the ground under the eye.
 
@@ -1861,7 +1866,8 @@ what is seen (`maroon`, `lavender`, `blaze` and its skylines, `embers`, `maw`, `
 `murk`, `blood`, `storm`, `dusk`, `orbit`, ...). Six are weather over a real land
 (`sky_paints_earth.cpp`): `moonlit-cloud`, `silver-night`, `overcast`, `summer-day`, `burning-dusk`,
 `last-light`. A new one is a function in `sky_paints.cpp` and a row in its
-list. The `sky-paint` lab draws each from every side, films one, and holds noon against midnight.
+list. The `sky-paint` lab draws each from every side, films one, and holds noon against midnight;
+`--walk=2` walks under each and holds the motion it writes against the picture.
 
 It is worked out from the front back, and nothing hidden is: under the nearest range that hides all
 behind it no cloud is read, a sheet stops where a nearer one is thick, and a sheet with no cloud at a

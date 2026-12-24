@@ -21,6 +21,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/q2/client/q2_missile.hpp"
+#include "shooters_edge/q2/client/q2_temp_fx.hpp"
 #include "shooters_edge/q2/client/q2_world_fx.hpp"
 #include "shooters_edge/q2/defs/q2_look.hpp"
 
@@ -136,6 +137,29 @@ std::vector<cl::RoundHit> bfg_burst(cl::sh::Vec3f seen, cl::sh::Vec3f dir, cl::s
   cl::FxFrame out;
   CHECK(cl::q2_effect(cl::FxStage::named, hit, state, 1.0, out));
   return out.strikes;
+}
+
+// A round into water throws up no drops in the modern look; the classic look's specks, a map's own
+// larger splash and a round into slime keep theirs.
+TEST(a_round_into_water_throws_up_no_drops_in_the_modern_look) {
+  const auto specks = [](bool modern, int count, int colour) {
+    cl::FxState s;
+    s.palette.assign(768, 128);
+    s.on.hits = modern;
+    cl::Effect e;
+    e.name = "sq_splash";
+    e.way = {0, 0, 1};
+    e.count = count;
+    e.colour = colour;
+    cl::FxFrame out;
+    const double at[3] = {0, 0, 0};
+    cl::q2_named_fx(s, e, at, false, 0, out);
+    return out.births.size();
+  };
+  CHECK(specks(true, cl::kQ2ShotSplash, cl::kQ2WaterColour) == 0);
+  CHECK(specks(false, cl::kQ2ShotSplash, cl::kQ2WaterColour) > 0);
+  CHECK(specks(true, 32, cl::kQ2WaterColour) > 0);
+  CHECK(specks(true, cl::kQ2ShotSplash, 0xd0) > 0);
 }
 
 TEST(the_bfgs_ball_burns_the_wall_it_stopped_short_of) {

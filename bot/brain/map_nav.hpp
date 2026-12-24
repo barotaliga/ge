@@ -371,6 +371,11 @@ int64_t clear_take_offs(const NavGraph& g, const std::vector<HurtBox>& boxes,
 // the way through shuts them while it stands (way_through.cpp's gates) and makes what removes it a
 // step.
 bool hurt_gate(std::span<const EntityBlock> blocks, const EntityBlock& b);
+// Whether a mover of shape `points`, its box `mins`..`maxs`, has room on its top to stand on: a
+// thin wall set slantwise fills a box as wide as a floor's and has none (e4m8's, before a secret
+// room with its button inside: taken for a lift, it never counted as shut, and he stood before it
+// from the key to the end of the map).
+bool room_on_top(const ge::shooter::Hull& points, ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs);
 // (`sunkstep`) Whether door `b`, drawn from `mins` to `maxs`, is a SUNK STEP: named, not started
 // open, straight down (angle -2) once and for good (a wait under 0), at least `kStepWide` (24)
 // across each way, with room in `world` to stand on its top at rest and where it sinks to (its

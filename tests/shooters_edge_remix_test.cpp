@@ -545,6 +545,26 @@ TEST(return_to_castle_wolfenstein_takes_the_others_weapons) {
   }
 }
 
+// `cr_items se` changes nothing in its rules: the server is told what its things look like.
+TEST(return_to_castle_wolfenstein_draws_ours_and_keeps_its_rules) {
+  cl::RemixSettings s;
+  s.enabled = true;
+  s.items = ge::classic::kOwnThings;
+  cl::RemixFiles r;
+  r.played = "rtcw";
+  const auto look = [&r] {
+    for (const auto& [name, value] : cl::own_server_remix(r))
+      if (name == "cr_items_look") return value;
+    return std::string("not told");
+  };
+  CHECK(cl::remix_dress(r, s, "rtcw") && r.ours != nullptr && r.ours->drawn);
+  CHECK(r.ours == pf::own_drawn("rtcw") && pf::own_remix_lines(*r.ours).empty());
+  CHECK(cl::own_server_remix(r)[0].second.empty());
+  CHECK_MSG(look() == "se", look());
+  s.items.clear();
+  CHECK(cl::remix_dress(r, s, "rtcw") && r.ours == nullptr && look().empty());
+}
+
 // `cr_physics` and `cr_player_collision` reach the same rules as `sv_physics` and `sv_body`.
 TEST(return_to_castle_wolfenstein_takes_the_others_physics_and_boxes) {
   for (const std::string_view game : {"q1", "q2", "q3"}) {
