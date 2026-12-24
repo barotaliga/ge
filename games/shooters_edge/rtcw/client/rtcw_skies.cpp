@@ -48,8 +48,8 @@ constexpr SkyRow kRows[] = {
     // Blue, with cloud.
     {.map = {}, .mood = "summer-day", .sky = "skies/sky_forest"},
     {.map = {}, .mood = "summer-day", .sky = "skies/sky_osa"},
-    // Grey cloud with the day's last glow low down.
-    {.map = {}, .mood = "last-light", .sky = "skies/mx_assaultsky"},
+    // Grey cloud with the day's last glow low down, between the hills where the game has it.
+    {.map = {}, .mood = "last-light", .sky = "skies/mx_assaultsky", .light_yaw = 278},
     // Orange dusk.
     {.map = {}, .mood = "burning-dusk", .sky = "skies/sky_fac"},
     {.map = {}, .mood = "burning-dusk", .sky = "skies/sky_trainyard"},
