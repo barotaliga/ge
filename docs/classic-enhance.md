@@ -334,27 +334,19 @@ level's air and fog by the hour.
 ## The skies
 
 In the modern look each map stands under a new sky that matches the one the game gave it. A sky is a
-**mood** (`brush/app/sky_moods.hpp`): an air, where the sun and the moon stand, its clouds
-from the lowest to the highest, the far land that goes with it. There are Earth's hours (fair, gold,
-sunset, dusk, blue-hour, moonlit, milky-way, storm, overcast), a violet world's (violet-day,
-violet-dusk, violet-night), a burning one's (ember, burning, ember-night, furnace, ash), a few other
-worlds' (amber, toxic, alien, frost) and space. A map's own seed (its name's) turns the sun, the stars
-and the wind, so two maps under one mood are two skies.
-
-The rest are **painted** (`SkyMood::paint`, `render/sky_paint.hpp`): one for each look the games' own
-skies have, the same at any hour, with no cloud, land or moon of the engine's before it. Quake's are
-maroon, lavender and moss; Quake II's blaze (and blaze-walls, -cliffs, -stacks, -towers, -city),
+**mood** (`brush/app/sky_moods.hpp`): a **painted** sky (`SkyMood::paint`, `render/sky_paint.hpp`), one
+for each look the games' own skies have, the same at any hour, with no cloud, land or moon of the
+engine's before it. Quake's are maroon, lavender and moss; Quake II's blaze (and blaze-walls, -cliffs, -stacks, -towers, -city),
 embers, cinders, maw, airless and asteroids; Quake III Arena's murk, smoky-gold, blood, violet-storm,
 brown-lid, slate, pitch, furnaces, orbit, wisps, void, starfield and moonlight. A painted mood's air
 and sun light only what is under the sky: the haze, the grass, the water.
 
 Which mood a map gets, first found:
 
-1. `r_skies_pick`, when the player names one (`auto` by default).
-2. The game's own table: `games/shooters_edge/<id>/client/<id>_skies.cpp`, a row for
+1. The game's own table: `games/shooters_edge/<id>/client/<id>_skies.cpp`, a row for
    each of its own skies by name, and one for a map whose sky goes by a name another picture has
    (`brush/sky_row.hpp`); so a player's own map gets the match of the sky it asks for. It is handed to the window by `ClientModule::sky_rows`. A new game brings its own.
-3. The rule for a map in no table (`mood_for`): one of three moods that suit the colours of the map's
+2. The rule for a map in no table (`mood_for`): one of three moods that suit the colours of the map's
    own sky, dealt off its name.
 
 The sun's bearing is the map's own where it names one (Quake III Arena's sky materials), so the light
@@ -363,7 +355,7 @@ clock. No airliner crosses a classic sky unless `r_skies_airliners` asks for som
 the original's sky, untouched by any of this.
 
 To see them: `labs gpu-bsp --maps=<map> --skies=all --skies-on=<view>` draws a view under every mood,
-and `se-client --cvars="r_quality 10; r_skies_pick sunset"` a map in the game under one.
+and `se-client --cvars="r_quality 10"` a map in the game under its own.
 
 ## The windows
 
