@@ -128,6 +128,18 @@ void way_chart_apply(WayThrough& w, const Fighter& f, const MapNav& nav,
     }
     w.chart.push_back(best);
   }
+  // THE CHARTED WAY OUT of this visit: the first the chart names that he has not left by yet (a hub
+  // names one for each time he comes through it, in order). It is the way on, whatever map it leads
+  // to, and every other exit a way back, taken last: waste3's is to waste1, which he has played,
+  // and he went back to waste2 for that.
+  const auto out = std::find_if(w.chart.begin(), w.chart.end(), [&](int k) {
+    const WayStep& st = w.steps[static_cast<size_t>(k)];
+    return st.kind == WayKind::exit && !st.left_by;
+  });
+  if (out == w.chart.end()) return;
+  for (size_t k = 0; k < w.steps.size(); k++)
+    if (w.steps[k].kind == WayKind::exit) w.steps[k].revisit = static_cast<int>(k) != *out;
+  w.steps[static_cast<size_t>(*out)].been_at = -1;
 }
 
 void way_chart_load(WayThrough& w, const Fighter& f, const MapNav& nav, const std::string& game,
@@ -147,10 +159,22 @@ void way_chart_load(WayThrough& w, const Fighter& f, const MapNav& nav, const st
   for (const std::string& fault : faults) w.log->push_back(said + fault);
 }
 
+bool way_chart_over(const WayThrough& w) {
+  for (const int k : w.chart) {
+    const WayStep& st = w.steps[static_cast<size_t>(k)];
+    if (way_exit(st) && !st.revisit) return true;
+    if (!st.done && !st.ever && !way_exit(st)) return false;
+  }
+  return false;
+}
+
 int way_chart_step(WayThrough& w, const Fighter& f, double t,
                    const std::function<bool(int, int32_t)>& leads) {
   for (size_t k = 0; k < w.chart.size(); k++) {
     WayStep& st = w.steps[static_cast<size_t>(w.chart[k])];
+    // The stops past this visit's way out are the next visit's (way_chart_apply made it the way
+    // on).
+    if (st.kind == WayKind::exit && !st.revisit) break;
     if (st.done || st.ever || way_exit(st)) continue;
     const bool open = st.node >= 0 && w.search.reached(st.node);
     if (w.log && (w.chart_at != static_cast<int>(k) || w.chart_open != open)) {

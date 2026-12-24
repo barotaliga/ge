@@ -764,10 +764,10 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
                       static_cast<size_t>(f.reach_n) * 4 < g.nodes.size() && trapped;
     const bool swim = self.waterlevel >= 2;
     sh::Vec3f way;
-    f.swimming =
-        !was_diving && f.swim && (self.waterlevel >= 1 || pool) &&
-        (pool || in_harm(s, self.origin, self.waterlevel) || sb::nav_nearest(g, self.origin) < 0) &&
-        sb::swim_next(*f.swim, g, self.origin, way);
+    f.swimming = !was_diving && f.swim && (self.waterlevel >= 1 || pool) &&
+                 (pool || (in_harm(s, self.origin, self.waterlevel) && !wades(f.bot.pilot.pilot)) ||
+                  sb::nav_nearest(g, self.origin) < 0) &&
+                 sb::swim_next(*f.swim, g, self.origin, way);
     if (f.swimming) {
       f.lost++;
     } else {

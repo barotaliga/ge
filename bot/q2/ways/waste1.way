@@ -2,3 +2,4 @@
 trigger -1614 -1378 -430  # starts the platform at -1120 -960 -576
 button -1584 151 -160     # opens the door at 28 0 0, opens the door at -4 0 0
 exit -2186 1948 -346      # to waste2
+exit 860 88 -146        # the second time: to power2

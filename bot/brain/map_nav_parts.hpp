@@ -32,6 +32,11 @@ struct ModelBox {
 };
 
 ModelBox model_box(const ge::shooter::MapSpec& spec, int m);
+// The edict the mod made of inline model `model`, or -1.
+int edict_of(const BotView& s, const char* model);
+// Inline model `m` as a solid of the nav's world standing at `origin`.
+ge::shooter::Solid model_solid(const ge::shooter::MapSpec& spec, ge::brush::BrushTracer* tracer,
+                               int m, ge::shooter::Vec3f origin);
 // "x y z" as a point (an entity's `origin`).
 ge::shooter::Vec3f origin_of(const char* org);
 
@@ -83,6 +88,12 @@ std::vector<NavExtraLink> ladder_links(const BotView& s, const NavGraph& g, cons
 // The jumps from one moving platform to another, each where it stops (map_nav_transfers.cpp).
 std::vector<NavExtraLink> platform_transfers(const NavGraph& g, const ge::shooter::MoveWorld& world,
                                              const ge::shooter::MoveSettings& move);
+
+// The swim across each pit whose water a mover raises, its nodes added to `g`
+// (map_nav_floods.cpp).
+std::vector<MapNav::Flood> flood_nodes(const BotView& s, const ge::shooter::MapSpec& spec,
+                                       const ge::shooter::MoveWorld& world,
+                                       const std::vector<EntityBlock>& blocks, NavGraph& g);
 
 // The falls down into an updraft (e3m5's air tube, 1,600 units) cut: it throws him back up.
 int64_t cut_draft_falls(NavGraph& g, const ge::shooter::MapSpec& spec,

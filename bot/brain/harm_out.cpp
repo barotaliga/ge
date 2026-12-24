@@ -64,7 +64,8 @@ float leaves_harm(const Pilot& p, sh::Vec3f at) {
   return -1;
 }
 
-// Whether his route goes through slime opened for wading, here or within a few legs.
+}  // namespace
+
 bool wades(const Pilot& p) {
   for (size_t k = p.k; k < p.route.size() && k <= p.k + kLegsOut; k++) {
     const auto n = static_cast<size_t>(p.route[k]);
@@ -72,8 +73,6 @@ bool wades(const Pilot& p) {
   }
   return false;
 }
-
-}  // namespace
 
 int32_t dry_shore(const NavGraph& g, const std::function<bool(sh::Vec3f, sh::Vec3f)>& clear,
                   sh::Vec3f at, std::span<const int32_t> failed) {
@@ -127,8 +126,8 @@ bool harm_out(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd) 
     return false;
   }
   if (leaping && f.shore < 0 && f.dive.empty()) return false;
-  // Slime to the ankles waded on purpose (nav_breakout.hpp `nav_wade`): his way goes on through it.
-  if (self.waterlevel <= 1 && wades(p)) {
+  // Slime to the waist waded on purpose (nav_breakout.hpp `nav_wade`): his way goes on through it.
+  if (self.waterlevel <= 2 && wades(p)) {
     f.shore = -1;
     f.harm_since = t;
     return false;

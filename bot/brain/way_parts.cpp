@@ -144,6 +144,14 @@ bool touches(sh::Vec3f p, sh::Vec3f lo, sh::Vec3f hi) {
          p.z + 32 >= lo.z && p.z - 24 <= hi.z;
 }
 
+bool in_own_door(const WayStep& st, const BotView& s, sh::Vec3f p) {
+  return std::any_of(st.doors.begin(), st.doors.end(), [&](int d) {
+    const sh::Edict& e = s.sv.edicts[static_cast<size_t>(d)];
+    return p.x + 16 > e.absmin.x && p.x - 16 < e.absmax.x && p.y + 16 > e.absmin.y &&
+           p.y - 16 < e.absmax.y && p.z + 32 > e.absmin.z && p.z - 24 < e.absmax.z;
+  });
+}
+
 // Where a brush entity's model stood when the map spawned it (its `origin`, else the map's own):
 // a level entered again keeps its doors and buttons where they were left.
 sh::Vec3f spawned_at(const sb::EntityBlock& b) {
@@ -198,7 +206,10 @@ void way_note_other_door(const std::vector<std::string>& used, std::string_view 
   const auto map_of = [&](std::string_view t) { return bare(t).substr(0, bare(t).find('$')); };
   bool other = false;
   for (const std::string& u : used) {
-    if (bare(to) == bare(u)) return;
+    if (bare(to) == bare(u)) {
+      st.left_by = true;
+      return;
+    }
     other = other || map_of(u) == map_of(to);
   }
   if (!other) return;

@@ -38,6 +38,16 @@ namespace map_nav_parts {
 
 namespace sh = ge::shooter;
 
+int edict_of(const ge::shooterbots::BotView& s, const char* model) {
+  for (int e = s.sv.set.maxclients + 1; e < s.sv.num_edicts; e++) {
+    const ge::shooter::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
+    if (d.free || d.modelindex <= 0 || static_cast<size_t>(d.modelindex) >= s.models.size())
+      continue;
+    if (s.models[static_cast<size_t>(d.modelindex)] == model) return e;
+  }
+  return -1;
+}
+
 ModelBox model_box(const ge::shooter::MapSpec& spec, int m) {
   ModelBox b;
   const size_t count = spec.brushes ? spec.brushes->models.size() : spec.models.size();
@@ -70,6 +80,23 @@ ModelBox model_box(const ge::shooter::MapSpec& spec, int m) {
   return b;
 }
 
+sh::Solid model_solid(const ge::shooter::MapSpec& spec, ge::brush::BrushTracer* tracer, int m,
+                      sh::Vec3f origin) {
+  const ModelBox box = model_box(spec, m);
+  if (spec.brushes && tracer != nullptr)
+    return sh::brushes_solid(*tracer, static_cast<uint32_t>(m), origin, box.mins, box.maxs);
+  sh::Solid so;
+  so.kind = sh::SolidKind::brush;
+  so.origin = origin;
+  if (spec.brushes) return so;  // no tracer: nothing to trace (never built so)
+  const sh::BrushModel& bm = spec.models[static_cast<size_t>(m)];
+  so.point_hull = bm.hulls[0];
+  so.clip_hull = bm.hulls[1];
+  so.mins = bm.mins;
+  so.maxs = bm.maxs;
+  return so;
+}
+
 sh::Vec3f origin_of(const char* org) {
   char* end = nullptr;
   sh::Vec3f o;
@@ -95,8 +122,10 @@ constexpr float kOwnDrop = 24;  // a bridge's own node: no floor of the map's wi
 
 using map_nav_parts::belt_car;
 using map_nav_parts::cut_draft_falls;
+using map_nav_parts::edict_of;
 using map_nav_parts::ladder_links;
 using map_nav_parts::model_box;
+using map_nav_parts::model_solid;
 using map_nav_parts::ModelBox;
 using map_nav_parts::narrow_drafts;
 using map_nav_parts::origin_of;
@@ -107,24 +136,6 @@ using map_nav_parts::teleport_links;
 
 size_t model_count(const ge::shooter::MapSpec& spec) {
   return spec.brushes ? spec.brushes->models.size() : spec.models.size();
-}
-
-// Inline model `m` as a solid of the nav's world standing at `origin`.
-sh::Solid model_solid(const ge::shooter::MapSpec& spec, ge::brush::BrushTracer* tracer, int m,
-                      sh::Vec3f origin) {
-  const ModelBox box = model_box(spec, m);
-  if (spec.brushes && tracer != nullptr)
-    return sh::brushes_solid(*tracer, static_cast<uint32_t>(m), origin, box.mins, box.maxs);
-  sh::Solid so;
-  so.kind = sh::SolidKind::brush;
-  so.origin = origin;
-  if (spec.brushes) return so;  // no tracer: nothing to trace (never built so)
-  const sh::BrushModel& bm = spec.models[static_cast<size_t>(m)];
-  so.point_hull = bm.hulls[0];
-  so.clip_hull = bm.hulls[1];
-  so.mins = bm.mins;
-  so.maxs = bm.maxs;
-  return so;
 }
 
 constexpr int kDoorToggle = 32;    // a door's flag: it stays where a press sends it
@@ -166,6 +177,28 @@ bool sinks_for_good(const sb::EntityBlock& b, const ModelBox& bm) {
          std::atoi(an) == -2 && wt != nullptr && std::atof(wt) < 0 && !start_open(b) &&
          sb::block_value(b, "targetname") != nullptr && bm.maxs.x - bm.mins.x >= kSinkWide &&
          bm.maxs.y - bm.mins.y >= kSinkWide;
+}
+
+// Whether pillar `bm`'s top, up, is the floor a named explosive makes from the start: it rises to
+// fill the hole when that one is blown (city2's before its green doors, blown from their far side:
+// shut to him for the pillar still down, he never came to the button of its red field).
+bool under_a_pane(const sh::MapSpec& spec, const std::vector<sb::EntityBlock>& blocks,
+                  const ModelBox& bm) {
+  constexpr float kSame = 2;  // the two tops and sides this near, units
+  for (const sb::EntityBlock& b : blocks) {
+    const char* cn = sb::block_value(b, "classname");
+    const char* model = sb::block_value(b, "model");
+    if (!cn || !model || model[0] != '*' || std::strcmp(cn, "func_explosive") != 0 || start_open(b))
+      continue;
+    const int m = std::atoi(model + 1);
+    if (m <= 0 || static_cast<size_t>(m) >= model_count(spec)) continue;
+    const ModelBox x = model_box(spec, m);
+    if (std::fabs(x.maxs.z - bm.maxs.z) <= kSame && x.mins.x <= bm.mins.x + kSame &&
+        x.mins.y <= bm.mins.y + kSame && x.maxs.x >= bm.maxs.x - kSame &&
+        x.maxs.y >= bm.maxs.y - kSame)
+      return true;
+  }
+  return false;
 }
 
 // A LIFT CALLED FROM ON IT: a named door drawn up its shaft that starts down in it (e1m3's last,
@@ -247,17 +280,6 @@ bool called_from_top(const ge::shooter::MapSpec& spec, const std::vector<sb::Ent
     if (!over || tb.mins.z <= reach) return false;
   }
   return callers > 0;
-}
-
-// The edict the mod made of inline model `model`, or -1.
-int edict_of(const ge::shooterbots::BotView& s, const char* model) {
-  for (int e = s.sv.set.maxclients + 1; e < s.sv.num_edicts; e++) {
-    const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
-    if (d.free || d.modelindex <= 0 || static_cast<size_t>(d.modelindex) >= s.models.size())
-      continue;
-    if (s.models[static_cast<size_t>(d.modelindex)] == model) return e;
-  }
-  return -1;
 }
 
 // Edict `e`'s box in the world: its own, else (a runner whose rows carry no box for a brush
@@ -753,7 +775,9 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
                       sh::box_free(world, {mid.x, mid.y, bm.maxs.z + 25}) &&
                       (sh::box_free(world, {mid.x, mid.y, bm.mins.z - 25}) ||
                        liquid(sh::water_contents(world, {mid.x, mid.y, bm.mins.z + 4})));
-    if (plate(bm) || pillar || slab) {
+    if (pillar && under_a_pane(spec, blocks, bm)) {
+      so.origin = {};  // a floor from the start: no bridge to wait for
+    } else if (plate(bm) || pillar || slab) {
       NavBridge br;
       br.ent = e;
       br.spawn = so.origin;
@@ -1327,8 +1351,13 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
       for (const float dz : {-22.f, -10.f, 4.f}) {
         const int c = sh::water_contents(out.world, {o.x, o.y, o.z + dz});
         if (c == sh::kContentsSlime || c == sh::kContentsLava) out.harm[n] = 1;
-        if (c == sh::kContentsSlime) out.shallow[n] = dz < 0 ? 1 : 0;
+        if (c == sh::kContentsSlime) out.shallow[n] = 1;
       }
+      // To the waist, no further: past that he swims in it (waste3's pit, the slime just over
+      // his knees and the only way out of it).
+      constexpr float kWaist = 8;
+      if (sh::water_contents(out.world, {o.x, o.y, o.z + kWaist}) == sh::kContentsSlime)
+        out.shallow[n] = 0;
     }
     sb::clear_covered_harm(g, out.movers, out.world, out.harm);
     if (out.hatch_drops) sb::shy_of_tips(g, out.world);
@@ -1377,6 +1406,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   const std::unique_ptr<sh::MoveWorld> down = sb::pillars_down(out.world, out.bridges);
   swim_set.down = down.get();
   out.swim_nav = sb::nav_add_swim(out.world, graph, out.wet, swim_set);
+  out.floods = map_nav_parts::flood_nodes(s, spec, out.world, blocks, graph);
   out.wet.resize(graph.nodes.size(), 1);   // every swim node is wet
   out.harm.resize(graph.nodes.size(), 0);  // and none harms
   sb::nav_add_lifted(graph);               // the platforms that come up through a floor or water
@@ -1755,6 +1785,7 @@ sh::MoveSettings q2_nav_move(float air_accelerate) {
   m.waterjump_reach = 30;
   m.waterjump_lip = 4;
   m.waterjump_open = 20;
+  m.waterjump_clear = true;
   m.water_waist = -1;  // a swimmer's middle read just under the origin: it floats higher
   if (air_accelerate == 0) {
     m.air_accel = 1;

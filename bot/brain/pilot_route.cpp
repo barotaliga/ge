@@ -19,6 +19,7 @@ namespace ge::shooterbots::pilot_parts {
 
 namespace {
 
+constexpr double kScriptDone_s = 0.25;  // a scripted way's end counts as reached this long
 constexpr float kRideArrive = 2;       // a ride is over within this of the top node's height, units
 constexpr float kLaneSettle_s = 0.4f;  // a lane's offset follows the room ahead this fast, s
 constexpr float kLanded = 32;          // a jump has landed on its target within this, units
@@ -108,9 +109,12 @@ bool passed(const Pilot& p, const PilotSense& s, size_t k) {
       if (d.x * d.x + d.y * d.y + d.z * d.z <= kPlatformAt * kPlatformAt) return true;
     }
   }
-  // A scripted way is passed when its keys say its last step is reached.
+  // A scripted way is passed when its keys say its last step is reached: just now, not the time he
+  // came this way before (city2's low gate, crawled through once: back at it later he took it for
+  // passed, and pushed at the roof standing for the rest of the map).
   if (l && l->kind == NavKind::script)
-    return p.script_from == a && p.script_to == b && p.script_done;
+    return p.script_from == a && p.script_to == b && p.script_done &&
+           p.clock_s - p.script_at < kScriptDone_s;
   if (l && flies(l->kind)) {
     // A jump lands where its flight ends, near the target but rarely on its point.
     const float dz = s.origin.z - node(g, b).origin.z;

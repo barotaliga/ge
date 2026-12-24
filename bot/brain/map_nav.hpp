@@ -192,7 +192,7 @@ struct MapNav {
   std::vector<ge::shooterbots::NavMover> movers;
   std::vector<uint8_t> wet;      // the nodes standing in water (swim nodes too)
   std::vector<uint8_t> harm;     // the floor nodes in lava or slime: no way leads into them
-  std::vector<uint8_t> shallow;  // of them, the ones in slime to the ankles (`nav_wade`)
+  std::vector<uint8_t> shallow;  // of them, the ones in slime to the waist (`nav_wade`)
   std::vector<ge::shooterbots::NavExtraLink> wade_links;  // and the steps down into those
   std::vector<NavBox> hurt_boxes;  // the killing triggers' boxes (`hurt_boxes`), for the guard
   ge::shooterbots::SwimNavCounts swim_nav;        // the water in the graph
@@ -256,6 +256,14 @@ struct MapNav {
   // The doors that start open, a ladder on them let down out of reach: it is there to climb once
   // they are used (hangar2's, up out of the water by the button on the ledge over it).
   std::vector<int32_t> ladder_doors;
+  // The water a mover raises in a pit (Quake II's `func_water`): the nodes of its top once it is
+  // up, no way across till then. `drawn_up`: the map draws it raised and it starts sunk.
+  struct Flood {
+    int32_t ent = -1;
+    bool drawn_up = false;
+    std::vector<int32_t> nodes;
+  };
+  std::vector<Flood> floods;
   int64_t brink_links = 0;  // walks and drops along a lip over lava or slime (`nav_mark_harm`)
   // Walks and drops a side step off into it (`nav_mark_side_harm`), and walks along a beam
   // (`nav_mark_beams`).

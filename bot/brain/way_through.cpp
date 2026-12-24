@@ -251,7 +251,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
         for (const int d : st.doors) all = all && (door_open(d) || train_passing(w, s, d));
       // A breakable that calms a current or lids a way (`way_shot_currents`) is done once it is
       // gone.
-      const bool calms = bs.calm_lo.x != bs.calm_hi.x || bs.lid;
+      const bool calms = bs.calm_lo.x != bs.calm_hi.x || bs.lid || bs.bursts;
       const sh::WorldEntity& bw = s.world.entities[static_cast<size_t>(bs.ent)];
       // One that turns on the teleporter he stands in for a moment is open again whenever he is
       // back in it (e3m7's pit: a stray shot had pressed it once, and it was never his way out).
@@ -576,7 +576,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   };
   reach_past(g, from, w.barred, w.node_door, f.bot.pilot.pilot.set.jumper, w.search, &w);
   way_button_nodes(w, f, t);
-  way_trigger_sides(w, g);
+  way_trigger_sides(w, g, s);
   if (f.features[sb::Feature::shotplace]) way_shot_sides(w, f, g, s, t);
   // A place is gone to while he can come back from it, or go on from it to an exit: a one-way drop
   // into a pit held him there for the rest of the map (e1m6's pit, from 13 s; e1m1's flooded
@@ -674,14 +674,25 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   };
   // 1 a mate's (his to help with once he has none of his own), 2 no one's (too far from the
   // people playing: never his).
+  // (`complete`) With the chart's stops done and its way out open, a button or a trigger it does
+  // not name is left alone: the chart names all it takes. Command's last lift, called for want of
+  // anything else to press, took him down to the way back with the core's door standing open.
+  const bool charted_out = w.complete && way_out && way_chart_over(w);
+  const auto spare = [&](const WayStep& st) {
+    return charted_out && (st.kind == WayKind::button || st.kind == WayKind::trigger) &&
+           st.name != "secret wall" &&
+           std::find(w.chart.begin(), w.chart.end(), static_cast<int>(&st - w.steps.data())) ==
+               w.chart.end();
+  };
   const auto held_step = [&](const WayStep& st) {
+    if (spare(st)) return true;
     const size_t k = static_cast<size_t>(&st - w.steps.data());
     return mate_has(st) && (!w.mates_help || w.mates_steps[k] > 1);
   };
   bool held_left = false, own_left = false;  // something open a mate holds; and of his own
   const auto open_step = [&](const WayStep& st) {
     if (way_exit(st) || carries(st) || st.ever || t < st.left_until || st.node < 0 ||
-        !reach(st.node) || no_key(st))
+        !reach(st.node) || no_key(st) || spare(st))
       return false;
     if (!mate_has(st)) {
       own_left = true;

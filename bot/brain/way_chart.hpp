@@ -52,6 +52,9 @@ void way_chart_apply(WayThrough& w, const Fighter& f, const MapNav& nav,
 void way_chart_load(WayThrough& w, const Fighter& f, const MapNav& nav, const std::string& game,
                     const std::string& map, const std::string& from);
 
+// Whether every stop before this visit's way out is done, and the chart names that way out.
+bool way_chart_over(const WayThrough& w);
+
 // The chart's stop to take now: the first not done, when a route leads there; -1 none.
 // With no route there, the button of a door before it that shut again since, when `leads(step,
 // node)` says that button's doors open lead to the stop (not given: they do).

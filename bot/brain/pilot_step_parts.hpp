@@ -40,6 +40,7 @@ inline constexpr float kUpdraftHeld = 6;  // and held within this of the link's 
 inline constexpr float kPlatformBrake = 120;  // faster than this on a moving platform: keys let go
 // A ladder is left for its top node once the feet are within this of the top node's height, units.
 inline constexpr float kLadderOver = 8;
+inline constexpr float kLadderFootNear = 20;  // down one: standing within this of its foot node
 constexpr float kLadderAgain = 64;       // this far back from the best height: a climb begun anew
 inline constexpr float kAtFloor = 2;     // an elevator this near a floor's stop stands at it, units
 inline constexpr float kSwimPitch = 70;  // a swimmer's view pitched at most this far, degrees

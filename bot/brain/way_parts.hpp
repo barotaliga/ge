@@ -69,6 +69,9 @@ void name_linked_doors(const ge::shooterbots::BotView& s, const ge::shooter::Map
 
 // A player's box (origin at its middle, 16 across, 24 down and 32 up) touches the box.
 bool touches(sh::Vec3f p, sh::Vec3f lo, sh::Vec3f hi);
+// Whether his box at `p` meets one of the doors the step opens, where it stands now: no place to
+// set the step off from.
+bool in_own_door(const WayStep& st, const BotView& s, sh::Vec3f p);
 
 // Where a brush entity's model stood when the map spawned it (its `origin`, else the map's own):
 // a level entered again keeps its doors and buttons where they were left.

@@ -870,17 +870,24 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
     } else if (l.ladder) {
       // A LADDER (NavLink::ladder): faced into its face with the view up and forward held, which
       // climbs it (the jump held too, which climbs it as well and rises out of water at its
-      // foot); once the feet are over its top, walked over to the top node.
+      // foot); once the feet are over its top, walked over to the top node. Down one the same,
+      // off his ledge onto it with the view down, till he stands at its foot.
       const Vec3f me = s.origin;
-      const bool over = me.z >= B.z - kLadderOver;
+      const bool down = B.z < A.z;
+      const bool over =
+          down ? (s.onground || s.waterlevel >= 2) && me.z <= B.z + kLadderFootNear
+               : me.z >= B.z - kLadderOver;
       w.yaw = unwrap(over ? yaw_at(me, B) : l.face, p.yaw);
-      w.pitch = over ? 0.f : -kLadderPitch;
+      w.pitch = over ? 0.f : down ? kLadderPitch : -kLadderPitch;
       w.forward = 1;
-      w.jump = !over;
+      w.jump = !over && !down;
       if (!over) ladder_line(s, A, l.face, w);
       p.mode = s.onground ? PilotMode::walk : PilotMode::air;
-      because = over ? "a ladder: over its top" : "a ladder: climbing";
+      because = over   ? down ? "a ladder: at its foot" : "a ladder: over its top"
+                : down ? "a ladder: climbing down"
+                       : "a ladder: climbing";
       p.climbing = !over;
+      p.brink_free = down && !over;  // off the ledge is the way
       const float d3 = length(me - B);
       // (A climb begun again from its foot is a new one: held against the height he once fell from,
       // he let go of Quake II's fact1 ladder two thirds up, climbing as fast as ever.)
