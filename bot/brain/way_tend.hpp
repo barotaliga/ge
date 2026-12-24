@@ -26,4 +26,8 @@ double way_tend_worth(const ItemSpot& it, const Stats& now);
 int32_t way_tend(WayThrough& w, const Fighter& f, const BotView& s, const Stats& now, double t,
                  const std::function<bool(int32_t)>& reach);
 
+// His speed upward at a plan: falling hard with an item gone to a moment ago, he fell off the way
+// there. Counted once a fall, and the item left for good at the second.
+void way_tend_fall(WayThrough& w, float up_speed, double t);
+
 }  // namespace ge::shooterbots

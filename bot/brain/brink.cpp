@@ -94,6 +94,63 @@ bool over_drop(const Server& sv, Vec3f from, Vec3f to, float drop, int me) {
   return !down.startsolid && down.fraction >= 1;
 }
 
+// THE CRACK HIS WAY CROSSES (e3m6's basin: two floors that meet at a corner, 14 units of lava
+// between them on the way's line and twice that a step beside it). The wish that takes him over it:
+// back onto the line with room for a run, then along it at the full run.
+struct Crack {
+  float lip = 0;   // how far off it begins, units
+  float wide = 0;  // and how wide it is (0: none, or no dry floor past it)
+};
+Crack crack_on(const Server& sv, const NavGraph& g, int me, Vec3f at, float ux, float uy,
+               float len) {
+  constexpr float kEach = 2;  // a probe of the line, units
+  Crack c;
+  for (int i = 0; static_cast<float>(i) * kEach <= len; i++) {
+    const float s = static_cast<float>(i) * kEach;
+    if (!over_harm(sv, at, {at.x + ux * s, at.y + uy * s, at.z}, me, &g)) continue;
+    if (c.wide <= 0) c.lip = s;
+    c.wide = s + kEach - c.lip;
+  }
+  return c.lip > 0 && c.lip + c.wide <= len ? c : Crack{};
+}
+struct Crossing {
+  bool found = false;  // the way from `a` to `b` leads over a crack ahead of him
+  bool run = false;    // he is on its line with the speed, or the room for it: run
+  float x = 0, y = 0;  // the way to go now, a unit long
+};
+Crossing crack_crossing(const Server& sv, const NavGraph& g, int me, Vec3f at, Vec3f velocity,
+                        Vec3f a, Vec3f b) {
+  Crossing out;
+  constexpr float kEach = 2;     // nearer than this he is there, units
+  constexpr float kMost = 64;    // a longer step of the way is no walk over a crack
+  constexpr float kCross = 200;  // the least speed over the crack, units/s
+  constexpr float kGain = 2000;  // the ground's acceleration, friction off it, units/s^2
+  const float dx = b.x - a.x, dy = b.y - a.y, len = std::sqrt(dx * dx + dy * dy);
+  if (len < kEach || len > kMost || std::fabs(b.z - a.z) > 1 || std::fabs(at.z - a.z) > kStepUp)
+    return out;
+  const float ux = dx / len, uy = dy / len;
+  const Crack line = crack_on(sv, g, me, a, ux, uy, len);
+  const float lip = line.lip;
+  if (line.wide <= 0 || line.wide > kCrack) return out;
+  const float along = (at.x - a.x) * ux + (at.y - a.y) * uy;
+  if (along > lip || along < -kLook) return out;
+  // From where he stands to `b`: as narrow there, and room for the speed before it.
+  const float hx = b.x - at.x, hy = b.y - at.y, to_b = std::sqrt(hx * hx + hy * hy);
+  if (to_b < kEach) return out;
+  const Crack his = crack_on(sv, g, me, at, hx / to_b, hy / to_b, to_b);
+  const float speed = (velocity.x * hx + velocity.y * hy) / to_b;
+  const float toward = speed > 0 ? speed * speed : 0;
+  if (his.wide > 0 && his.wide <= kCrack && toward + 2 * kGain * his.lip >= kCross * kCross) {
+    out = {true, true, hx / to_b, hy / to_b};
+    return out;
+  }
+  // Onto the line where the way starts; no pit between him and it.
+  const float bx = a.x - at.x, by = a.y - at.y, back = std::sqrt(bx * bx + by * by);
+  if (back < 1 || back > kLook || over_harm(sv, at, {a.x, a.y, at.z}, me, &g)) return out;
+  out = {true, false, bx / back, by / back};
+  return out;
+}
+
 }  // namespace
 
 bool over_harm(const Server& sv, Vec3f from, Vec3f to, int me, const NavGraph* g) {
@@ -245,9 +302,21 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
       wy = ty / far * pace;
     }
   }
+  // A crack on his way, narrow on the way's line alone.
+  if (out.ways > 0 && asked > 1 && std::sqrt(wx * wx + wy * wy) < kTaken * asked)
+    for (int q = 0; q < 2 && hand.way[q] != nullptr && hand.way[q + 1] != nullptr; q++) {
+      const Crossing c =
+          crack_crossing(sv, g, me, origin, velocity, *hand.way[q], *hand.way[q + 1]);
+      if (!c.found) continue;
+      const float pace = c.run ? kKey : kCareful;
+      wx = c.x * pace;
+      wy = c.y * pace;
+      out.crossing = c.run;
+      break;
+    }
   // A thin floor, the pit on most sides of him: gone along at an easy pace, as a person does on a
   // rim (a key held a moment too long at a run is over its side).
-  if (hand.thin_run > 0 && out.ways >= kThinWays) {
+  if (hand.thin_run > 0 && out.ways >= kThinWays && !out.crossing) {
     const float wish = std::sqrt(wx * wx + wy * wy);
     if (wish > hand.thin_run) {
       wx *= hand.thin_run / wish;
@@ -256,7 +325,7 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
   }
   // The run itself: where it carries him a quarter second on, braked when that is the pit; with
   // `fall`, flown on down a stair's steps or a hop's arc to where it lands and runs on.
-  if (speed > kRunMin) {
+  if (speed > kRunMin && !out.crossing) {
     const float ahead = speed * kRun_s < kRunMost ? speed * kRun_s : kRunMost;
     const float vx = velocity.x / speed, vy = velocity.y / speed;
     const Vec3f to{origin.x + vx * ahead, origin.y + vy * ahead, origin.z};
@@ -278,7 +347,7 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
   // the wish (what is left of it) has taken him by then, and the way he slides on stopping from
   // there: over the pit, stop now.
   const float hand_s = hand.late_s;
-  if (hand_s > 0 && (near || hand.drop > 0) && !out.run_in) {
+  if (hand_s > 0 && (near || hand.drop > 0) && !out.run_in && !out.crossing) {
     const float wish = std::sqrt(wx * wx + wy * wy);
     float ax = velocity.x, ay = velocity.y;
     if (wish > 1) {

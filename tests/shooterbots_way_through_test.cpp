@@ -125,6 +125,15 @@ TEST(a_monster_he_has_hurt_is_a_wounded_one) {
 // A monster's chase clock runs on through a short break (`way_prey_run`): jail1's infantry behind
 // the bars was turned to and from every plan, an explore between, and the old one-second gap
 // started the clock again each time, so he chased it for minutes.
+TEST(a_plan_holds_while_a_train_bears_him_across) {
+  CHECK(!sb::way_ride_replans({100, 0, 0}, true, 60));
+  CHECK(!sb::way_ride_replans({0, 0, 100}, true, 5));  // on his way up
+  CHECK(sb::way_ride_replans({0, 0, 100}, true, 13));
+  CHECK(!sb::way_ride_replans({}, true, 1));  // it stands: it may want its button
+  CHECK(sb::way_ride_replans({}, true, 2));
+  CHECK(!sb::way_ride_replans({}, false, 5));  // up a ladder
+}
+
 TEST(a_chase_runs_on_through_a_short_break_and_not_through_another_monster_or_a_long_one) {
   CHECK(sb::way_prey_run(10, 7, 7, 10.5) == 0.5);  // chased last plan
   CHECK(sb::way_prey_run(10, 7, 7, 11.5) == 1.5);  // an explore between: still the same spell

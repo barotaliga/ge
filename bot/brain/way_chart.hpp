@@ -55,8 +55,20 @@ void way_chart_load(WayThrough& w, const Fighter& f, const MapNav& nav, const st
 // The chart's stop to take now: the first not done, when a route leads there; -1 none.
 // With no route there, the button of a door before it that shut again since, when `leads(step,
 // node)` says that button's doors open lead to the stop (not given: they do).
+// A button pressed before is passed over once a route leads to the stop past it, when `on(step,
+// node)` says that route goes through none of the button's doors (not given: it does not).
 int way_chart_step(WayThrough& w, const Fighter& f, double t,
-                   const std::function<bool(int, int32_t)>& leads = nullptr);
+                   const std::function<bool(int, int32_t)>& leads = nullptr,
+                   const std::function<bool(int, int32_t)>& on = nullptr);
+
+// Whether he is after the chart's next stop and the one past it is a thing to shoot (`shot`, by
+// step) not done yet: a shot is needed there, so ammunition is fetched before this one.
+bool way_chart_shoots_next(const WayThrough& w, const std::function<bool(int)>& shot);
+
+// The chart's next stop has had no route for ten seconds that any door could open, and slime to the
+// ankles lies in his reach that he has not waded yet (nav_breakout.hpp `nav_wade`): the way is
+// through it, and it is waded now (`WayThrough::boxed`), not once the whole map is walked.
+bool way_chart_wades(WayThrough& w, const Fighter& f, const MapNav& nav, int32_t from, double t);
 
 // `st` as a chart's line, for the log of a run that found the way (its ways are written from it).
 std::string way_chart_line(const Fighter& f, const WayStep& st);
