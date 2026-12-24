@@ -8,6 +8,7 @@
 #include "core/libm/libm.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 
@@ -27,6 +28,11 @@ constexpr float kPressed = 1.4f;  // s, his body against it with nothing to show
 constexpr float kWaysAgain = 0.3f, kWaysAgainMost = 8;  // s, between two looks for a way
 constexpr float kGoalMoved = 72;  // a goal that has gone so far wants another way, units
 constexpr float kBreaksAt = 320;  // what stands in his way is shot from here on
+constexpr double kDryFor = 2;     // s a place has not hurt him, and it is dry
+constexpr double kDryMost = 15;   // s, on his way to it
+constexpr double kStands = 6;     // s, before he does anything about it
+constexpr float kPushed = 40;     // units of floor it asks
+constexpr double kPushes = 0.6;   // s, at one side of what hems him in
 constexpr float kNamesake = 48;   // what a thing tried before weighs against its place, units
 // Another place to do it from: so far from the last (his hand, his gun), within so long a way (s),
 // and so many of them before he begins with the first again.
@@ -35,11 +41,15 @@ constexpr size_t kPlaces = 5;
 // Missed so often a place is left out of his ways, for so long; a miss is kept in mind so long (s).
 constexpr int kMisses = 2;
 constexpr double kMissFor = 90, kMissKept = 60;
-constexpr float kMissNear = 24, kMissShuns = 12;  // units: the same place; what is left out of it
+// units: the same place, and what is left out of it, or of one that killed him
+constexpr float kMissNear = 24, kMissShuns = 12, kMissDeadly = 40;
+constexpr float kMissAbove = 12;  // units over him: a place to climb to
 // Leaps over one gap have marks all along its far side: so far apart they are one leap to him.
 // And so far round it are all left out, once he has missed three anywhere about.
 constexpr float kMissLeap = 72, kMissGap = 512;
 constexpr int kMissesAll = 3;
+// s: what he fetched or worked so lately may be what undid him; how long such a prize is left
+constexpr double kFetchedLately = 20, kWorkedLately = 12, kLeftFor = 300;
 
 }  // namespace
 
@@ -58,6 +68,34 @@ void SoloPlayer::begin_again(double now, uint32_t turn) {
   question_ = 0;
 }
 
+solo_mind::Undoing SoloPlayer::undoing(const SoloView& v, bool cut_off) const {
+  solo_mind::Undoing u;
+  u.at = v.me.at;
+  const auto next = feet_.next();
+  u.cut_off = cut_off;
+  if (cut_off) {
+    u.leap = has_leapt_;
+    if (u.leap) u.at = leapt_;
+  } else if (legs_.found && next < legs_.way.steps.size() &&
+             legs_.way.steps[next].gait == WayGait::leap) {
+    u.leap = true;
+    u.at = legs_.way.steps[next].at;
+  }
+  if (!cut_off && v.now - worked_.until < kWorkedLately) u.worked = worked_.thing;
+  if (v.now - fetched_.until < kFetchedLately) u.fetched = fetched_.thing;
+  return u;
+}
+
+void SoloPlayer::heed(double now, const std::vector<solo_mind::Undoing>& undoings) {
+  std::erase_if(misses_, [](const solo_mind::Miss& m) { return m.learnt; });
+  for (const solo_mind::Undoing& u : undoings) {
+    if (u.times < kMisses) continue;
+    misses_.push_back({u.at, u.leap, true, u.cut_off, u.times, now + kMissFor});
+    if (u.worked != kSoloNobody) tried_.push_back({u.worked, now + kMissFor});
+    if (u.fetched != kSoloNobody) left_.push_back({u.fetched, now + kLeftFor});
+  }
+}
+
 void SoloPlayer::next_step(double now) {
   step_++;
   at_.began = now;
@@ -66,7 +104,7 @@ void SoloPlayer::next_step(double now) {
   at_.sleeps = -1;
   at_.seen = at_.ready = at_.rode = false;
   aims_.clear();
-  misses_.clear();
+  std::erase_if(misses_, [](const solo_mind::Miss& m) { return !m.learnt; });
   legs_.stale = true;
   legs_.again = 0;
   shut_since_ = -1;
@@ -187,20 +225,26 @@ WayGoal SoloPlayer::goal_of(const SoloView& v, const SoloAim& aim) const {
   return g;
 }
 
+// The places he keeps from by now.
+std::vector<WayShun> SoloPlayer::shunned() const {
+  int fell = 0;
+  for (const solo_mind::Miss& m : misses_) fell += m.leap && !m.learnt ? m.times : 0;
+  std::vector<WayShun> shuns;
+  for (const solo_mind::Miss& m : misses_) {
+    if (m.leap && (m.dead_end || (!m.learnt && fell >= kMissesAll)))
+      shuns.push_back({m.at, kMissGap, true});
+    else if (m.times >= kMisses)
+      shuns.push_back({m.at, m.leap ? kMissLeap : m.learnt ? kMissDeadly : kMissShuns, m.leap});
+  }
+  return shuns;
+}
+
 // A way to the aim looked for. `keep`: when there is none, the one he has stays his.
 bool SoloPlayer::ask(Now& now, const SoloAim& aim, float most_s, bool keep) {
   const SoloView& v = now.v;
   SoloGround& g = now.g;
   if (aim.thing != legs_.goal.thing || aim.how != legs_.goal.how) legs_.in_vain.clear();
-  int fell = 0;
-  for (const solo_mind::Miss& m : misses_) fell += m.leap ? m.times : 0;
-  std::vector<WayShun> shuns;
-  for (const solo_mind::Miss& m : misses_) {
-    if (m.leap && fell >= kMissesAll)
-      shuns.push_back({m.at, kMissGap, true});
-    else if (m.times >= kMisses)
-      shuns.push_back({m.at, m.leap ? kMissLeap : kMissShuns, m.leap});
-  }
+  std::vector<WayShun> shuns = shunned();
   const auto look = [&]() -> const Way& {
     WayGoal goal = goal_of(v, aim);
     goal.most_s = most_s;
@@ -220,9 +264,9 @@ bool SoloPlayer::ask(Now& now, const SoloAim& aim, float most_s, bool keep) {
     looked = &look();
   }
   if (!looked->found && !shuns.empty()) {
-    // No way round: what he missed is tried after all.
-    misses_.clear();
-    shuns.clear();
+    // No way round: what he missed is tried after all, but not a leap there is no coming back from.
+    const auto mere = [](const solo_mind::Miss& m) { return !m.dead_end; };
+    if (std::erase_if(misses_, mere) > 0) shuns = shunned();
     looked = &look();
   }
   const Way& way = *looked;
@@ -397,17 +441,20 @@ void SoloPlayer::keep_depth(Now& now) {
 }
 
 // He has not got to the next place of his way.
-void SoloPlayer::missed(double now) {
+void SoloPlayer::missed(double now, Vec3f at) {
   if (!legs_.found || feet_.next() >= legs_.way.steps.size()) return;
   const WayPace& to = legs_.way.steps[feet_.next()];
   if (to.thing >= 0) return;  // a door or a lift has its own time
   const bool leap = to.gait == WayGait::leap;
+  // On his own height it is something that goes by, or stands about, and may be gone next time.
+  if (!leap && to.at.z < at.z + kMissAbove) return;
   for (solo_mind::Miss& m : misses_) {
-    if (m.leap != leap || length(m.at - to.at) > (leap ? kMissLeap : kMissNear)) continue;
+    if (m.leap != leap || m.learnt || length(m.at - to.at) > (leap ? kMissLeap : kMissNear))
+      continue;
     m.until = now + (++m.times >= kMisses ? kMissFor : kMissKept);
     return;
   }
-  misses_.push_back({to.at, leap, 1, now + kMissKept});
+  misses_.push_back({to.at, leap, false, false, 1, now + kMissKept});
 }
 
 void SoloPlayer::held_up(Now& now, bool waits) {
@@ -427,7 +474,7 @@ void SoloPlayer::held_up(Now& now, bool waits) {
     case HeldDo::another_way: {
       const Vec3f by{96, 96, 96};
       g.memory.forget(v.me.at - by, v.me.at + by);
-      if (!h.rounds) missed(v.now);
+      if (!h.rounds) missed(v.now, v.me.at);
       legs_.stale = true;
       return;
     }
@@ -443,6 +490,65 @@ void SoloPlayer::held_up(Now& now, bool waits) {
       }
       return;
   }
+}
+
+// Hemmed in, so that no leg leads off from where he is: something that moves has left him there.
+// When that lasts he pushes at it from all sides, stooped and upright, and hops; but never over an
+// edge, for he may as well stand on a pillar.
+void SoloPlayer::struggle(Now& now) const {
+  const SoloView& v = now.v;
+  const double lasts = v.now - shut_since_ - kStands;
+  if (lasts < 0 || !v.me.ground) return;
+  const auto beat = static_cast<int64_t>(lasts / kPushes);
+  constexpr std::array<Vec3f, 4> kSides{{{1, 0, 0}, {0, 1, 0}, {-1, 0, 0}, {0, -1, 0}}};
+  const auto side = static_cast<size_t>(beat % 4);
+  now.keys.yaw = 90 * static_cast<float>(side);
+  now.keys.low = beat % 8 >= 4;
+  for (const float far : {kPushed, 2 * kPushed})
+    if (!solo_floor(v, kSides[side], far)) return;
+  now.keys.ahead = 1;
+  now.keys.jump = !now.keys.low;
+}
+
+// While he does not know where to go he stands about, and that is no good where the floor itself
+// hurts: back to where it last did not, and he thinks there.
+void SoloPlayer::to_the_dry(Now& now) {
+  const SoloView& v = now.v;
+  solo_mind::Dry& d = dry_;
+  if (v.me.health < my_health_ && !him_.clear) {
+    d.pangs = v.now - d.pang < kDryFor ? d.pangs + 1 : 1;
+    d.pang = v.now;
+    d.since = -1;
+  }
+  if (v.now - d.pang > kDryFor && v.me.ground) {
+    if (d.since >= 0 && v.now - d.since > kDryFor) {
+      d.at = d.next;
+      d.known = true;
+      d.since = -1;
+    }
+    if (d.since < 0) {
+      d.next = v.me.at;
+      d.since = v.now;
+    }
+  }
+  if (aside_.kind == solo_mind::Errand::dry) {
+    if (v.now < aside_.until && !feet_.there()) return;
+    aside_.kind = solo_mind::Errand::none;
+    legs_.stale = true;
+    d.pangs = 0;
+    return;
+  }
+  if (aside_.kind != solo_mind::Errand::none || legs_.found || !d.known || d.pangs < 2 ||
+      v.now - d.pang > kDryFor)
+    return;
+  aside_.kind = solo_mind::Errand::dry;
+  aside_.thing = kSoloNobody;
+  aside_.until = v.now + kDryMost;
+  aside_.aim = {};
+  aside_.aim.spot = d.at;
+  aside_.aim.why = "where it does not hurt:";
+  legs_.stale = true;
+  legs_.again = 0;
 }
 
 void SoloPlayer::walk(Now& now) {
@@ -472,7 +578,7 @@ void SoloPlayer::walk(Now& now) {
     legs_.stale = true;
   if (him_.clear && him_.id == aim.thing) legs_.in_vain.clear();
   if (feet_.lost() && !legs_.stale) {
-    if (!legs_.waits) missed(v.now);
+    if (!legs_.waits) missed(v.now, v.me.at);
     legs_.stale = true;
   }
   const bool settled = v.me.ground || v.me.water || (!legs_.found && v.now - legs_.asked > 1);
@@ -486,6 +592,7 @@ void SoloPlayer::walk(Now& now) {
     if (aside_.kind != solo_mind::Errand::cover && ask(now, aim, kWayNever, false)) {
       legs_.again = kWaysAgain;
       if (!errand) shut_since_ = -1;
+      hemmed_in_ = false;
       question_ = 0;
     } else if (errand) {
       if (aside_.kind == solo_mind::Errand::prize) left_.push_back({aside_.thing, v.now + 30});
@@ -501,10 +608,16 @@ void SoloPlayer::walk(Now& now) {
     held_.let_go();
     // Nowhere to go is no reason to drown.
     if (v.me.under) keys.jump = true;
+    if (!errand && hemmed_in_ && shut_since_ >= 0) struggle(now);
     return;
   }
   const WaySelf self{v.me.at, v.me.velocity, v.me.ground, v.me.water};
   static_cast<WayKeys&>(keys) = feet_.step(self, s);
+  if (!v.me.ground && feet_.next() < legs_.way.steps.size() &&
+      legs_.way.steps[feet_.next()].gait == WayGait::leap) {
+    leapt_ = legs_.way.steps[feet_.next()].at;
+    has_leapt_ = true;
+  }
   if (feet_.there()) {
     held_.let_go();
     at_the_end(now, aim);
@@ -597,6 +710,7 @@ SoloKeys SoloPlayer::turn(const SoloView& told, SoloGround& ground, float second
   settle_aims(now);
   hide(now);
   pick_prize(now);
+  to_the_dry(now);
   if (stands_)
     held_.let_go();
   else

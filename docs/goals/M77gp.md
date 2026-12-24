@@ -1,4 +1,4 @@
-Status: open
+Status: done
 Milestone: **The shared solo player holds out longer and gives up sooner**: the habits Return to Castle Wolfenstein's bot had to add on its own side are the shared player's
 Exit: `kits/shooterbots/solo_*` has each habit listed here, held by a test on a made level; `campaign-play`'s sixteen runs still end; a game that worked around one of them can drop its own
 Labs: `campaign-play`, before and after
@@ -43,3 +43,37 @@ whoever takes this row reads this list and the shared part, never `games/shooter
     different times. No two tries should be alike.
 15. He saves when the level is as good as lost (an alarm heard out, a breath nearly gone), and goes back
     to that save until its tries are used up. The host should be able to say that this is no moment.
+
+**What it became.** All fifteen are in `kits/shooterbots/solo_*` and `way.*`, each held by a test in
+`tests/shooterbots_solo_habits_test.cpp`. Playing the real levels asked for four more, held there too:
+
+- What of the level itself cost him a game (a leap that fell short, a place that kills, a lever or a prize
+  that shut him in) he keeps from in the next, where there is another way; and a leap he could not come back
+  from is not taken again until he has looked about for another way. A save he died from twice by the level's
+  doing is given up for the one before it: luck is for fights.
+- Hemmed in by something that moves he pushes at it from all sides, never over an edge.
+- Standing where it hurts with no way known, he goes back to the last place that did not.
+- What he tries with nothing to go by is, each time, what he has tried least.
+
+`campaign-play`, sixteen levels with each of three seeds (Quake II plays the same whatever the seed). All 48
+end, before and after:
+
+| Levels | Loads before | Loads after | Played before, s | Played after, s |
+| --- | --- | --- | --- | --- |
+| E1M1 | 0 | 1 | 262 | 686 |
+| E1M2 | 1 | 1 | 932 | 754 |
+| E1M3 | 55 | 21 | 1257 | 820 |
+| E1M4 | 4 | 5 | 586 | 578 |
+| E1M5 | 6 | 6 | 1551 | 1328 |
+| E1M6 | 8 | 5 | 1721 | 1622 |
+| E1M7 | 0 | 0 | 181 | 181 |
+| E1M8 | 3 | 5 | 943 | 1079 |
+| Quake II demo, skill 0 | 60 | 21 | 3200 | 2580 |
+| Quake II demo, skill 1 | 18 | 12 | 2707 | 2766 |
+| **all** | **155** | **77** | **13338** | **12394** |
+
+One change moves every fight, so one seed says little: a level swung by thirty loads for a change that did
+nothing in it. Judge the shared player by three seeds.
+
+`games/shooters_edge/labs/solo_plans.hpp` has E1M6's steps written out now (its old one named a foe that
+changes nothing), and the sixteen trails recorded anew.

@@ -4,7 +4,7 @@
 // errand and the way he is on.
 //
 // ge:summary The solo player's memory in groups: ground learnt, habits, aim, step, foe, errand
-// ge:keywords solo player memory state ground habits aim foe errand way solo_mind solo_ground
+// ge:keywords solo player memory state ground habits aim foe errand way solo_mind solo_ground undoing
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_solo_player_test.cpp
 #pragma once
@@ -54,7 +54,7 @@ struct SoloHabits {
   // A foe out of sight for less than `blinks` s is still in the same fight.
   float blinks = 3;
   // Places looked at a turn for what shuts him off, and in all before it counts as out of reach.
-  size_t looks_a_turn = 4000, looks_at_most = 200000;
+  size_t looks_a_turn = 10000, looks_at_most = 200000;
 };
 
 // One thing he wants to do, and for whose sake.
@@ -80,7 +80,7 @@ struct Noted {
   int32_t thing;
   double until;
 };
-enum class Errand : uint8_t { none, prize, cover };
+enum class Errand : uint8_t { none, prize, cover, dry };
 
 // The step he is at.
 struct Step {
@@ -109,6 +109,13 @@ struct Aside {
   SoloAim aim;
   double until = 0, looked = 0;
 };
+// Where it did not hurt to stand: the last such place, and the next, which has to show it is one.
+struct Dry {
+  Vec3f at, next;
+  double since = -1, pang = -100;  // `next` is held for one since; the last hurt from nobody
+  int pangs = 0;                   // of those, one soon after another
+  bool known = false;
+};
 // The way he is on, and when another is looked for.
 struct Legs {
   Way way;
@@ -125,8 +132,19 @@ struct Legs {
 struct Miss {
   Vec3f at;
   bool leap = false;
+  bool learnt = false;    // the hard way, in a game he lost (`Undoing`)
+  bool dead_end = false;  // and there was no going on from there
   int times = 0;
   double until = 0;
+};
+// What of the level itself, and no foe, cost him a game: a leap that fell short or that he could
+// not come back from, or the place he was at; and what he had worked or fetched just before, if he
+// had.
+struct Undoing {
+  Vec3f at;
+  bool leap = false, cut_off = false;
+  int32_t worked = kSoloNobody, fetched = kSoloNobody;
+  int times = 1;
 };
 // A gun he takes in hand only to load it, and those that would not be.
 struct Filling {

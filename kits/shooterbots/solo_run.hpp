@@ -10,7 +10,9 @@
 // while the host calls the level as good as lost (`SoloView::doomed`). When he dies the newest is
 // loaded. One that has been died from `tries` times is given up for the one before it, and the
 // longer nothing gets better the further back he goes; the first is never given up. Each load is
-// played a little otherwise, and no two alike.
+// played a little otherwise, and no two alike. What of the level killed him, or shut him in, and no
+// foe, the run keeps through the loads and tells him of (`SoloPlayer::heed`), and it gives such a
+// save up after two tries: what the level does, it does again.
 //
 // STUCK. The time spent at each step is counted by the run, through every load, so that dying over
 // and over in one place is not taken for getting on. Too long at a step: back to before the step

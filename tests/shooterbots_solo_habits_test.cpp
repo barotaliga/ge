@@ -4,7 +4,7 @@
 //
 // ge:summary Tests: the solo player gives up what is in vain, wakes sleepers, hides, closes in
 // ge:keywords test solo habits asleep in-vain another-place leap ledge under-water cover heat
-// ge:keywords scatter reload-ahead doomed save-moment no-two-alike under-fire
+// ge:keywords scatter reload-ahead doomed save-moment no-two-alike under-fire undoing trap cut-off
 // ge:skill shooterbots bots testing
 #include <cmath>
 #include <functional>
@@ -407,4 +407,70 @@ TEST(nothing_is_saved_while_the_level_is_as_good_as_lost_or_his_breath_is) {
     gets_out(r, 15);
     CHECK_MSG(why == 0 ? r.saves > 4 : r.saves <= 2, std::to_string(r.saves));
   }
+}
+
+TEST(what_cost_him_a_game_twice_he_goes_round_in_the_next) {
+  Stage h;
+  one_room(h);
+  h.start({64, -170, 24});
+  // The straight way is deadly in the middle of the room, and nothing shows it.
+  h.pressed = [&](sb::SoloKeys&) {
+    const Vec3f at = h.s.me.origin;
+    if (std::fabs(at.x - 500) < 20 && std::fabs(at.y + 170) < 40) h.s.health = 0;
+  };
+  const sb::SoloReport r = h.played();
+  gets_out(r, 30);
+  CHECK_MSG(r.loads == 2, std::to_string(r.loads) + " loads");
+}
+
+TEST(a_lever_that_undoes_him_is_left_for_another) {
+  Stage h;
+  one_room(h);
+  h.s.things[0].state = SoloState::off;
+  // Neither says what it is for: the near one drowns him where he stands, the far one lets him out.
+  h.add(SoloKind::lever, SoloWork::hand, {200, 240, 24}, {232, 256, 56}, "", "flood");
+  h.add(SoloKind::lever, SoloWork::hand, {700, 240, 24}, {732, 256, 56}, "", "nothing");
+  h.start({216, 100, 24});
+  float flooded = 0;
+  h.pressed = [&](sb::SoloKeys&) {
+    flooded = h.s.things[1].worked > 0 ? flooded + kTick : 0;
+    if (flooded > 1) h.s.health = 0;
+    if (h.s.things[2].worked > 0) h.call("way_out");
+  };
+  const sb::SoloReport r = h.played();
+  gets_out(r, 60);
+  CHECK_MSG(r.loads <= 3, std::to_string(r.loads) + " loads");
+}
+
+TEST(a_leap_he_can_not_come_back_from_is_not_taken_twice) {
+  Stage h;
+  h.hall.room(0, -256, 0, 1024, 256, 320);
+  h.hall.solid(0, -256, 0, 300, 256, 148);
+  h.hall.solid(440, -256, 0, 1024, 256, 72);
+  // Stairs back up at the far side, behind a wall, with a door at their head.
+  h.hall.solid(300, 184, 0, 440, 200, 320);
+  float x = 300, top = 142;
+  for (int i = 0; i < 5; i++, x += 28, top -= 14) h.hall.solid(x, 200, 0, x + 28, 256, top);
+  h.add(SoloKind::door, SoloWork::none, {300, 200, 140}, {308, 256, 320}, "stairs");
+  h.add(SoloKind::lever, SoloWork::hand, {40, 240, 172}, {72, 256, 204}, "", "stairs");
+  h.prize({700, -200, 96}, sb::SoloGive::key, 1, "key");
+  h.add(SoloKind::exit, SoloWork::touch, {20, -240, 148}, {60, -200, 212}, "").needs = "key";
+  h.start({200, -200, 172});
+  h.rules.step_s = 20;
+  const sb::SoloReport r = h.played();
+  gets_out(r, 40);
+  CHECK_MSG(r.stuck == 1, std::to_string(r.stuck) + " times stuck");
+}
+
+TEST(on_a_pillar_with_nowhere_to_go_he_stays_on_it) {
+  Stage h;
+  h.hall.room(0, -256, 0, 1024, 256, 1600);
+  h.hall.solid(472, -32, 0, 536, 32, 1300);
+  h.add(SoloKind::exit, SoloWork::touch, {940, -200, 0}, {1000, -140, 64}, "").needs = "never";
+  h.start({504, 0, 1324});
+  sb::SoloPlayer he;
+  h.plans("");
+  he.begin(&h.plan);
+  h.watch(he, 20, [](const sb::SoloKeys&) { return true; });
+  CHECK_MSG(h.s.me.origin.z > 1300, "at " + std::to_string(h.s.me.origin.z));
 }

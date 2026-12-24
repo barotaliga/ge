@@ -18,6 +18,7 @@ namespace ge::shooterbots {
 namespace {
 
 constexpr float kOnePlace = 96;  // deaths so near each other are in one place, units
+constexpr float kFarFoe = 900;   // a foe so far off is not what killed him, units
 constexpr int kFurther = 4;      // each so many saves given up in vain, one more at a time
 
 struct Saved {
@@ -52,10 +53,12 @@ struct Run {
   SoloReport out;
   SoloPlayer player;
   std::vector<Saved> saves;
-  std::vector<float> spent;  // at each step, s
-  size_t furthest = 0;       // the step of the best save
-  int in_vain = 0;           // saves given up since
-  size_t most_got = 0;       // things set going and taken, the most so far
+  std::vector<solo_mind::Undoing> undoings;  // what the level itself did to him, for his next tries
+  std::vector<float> spent;                  // at each step, s
+  bool by_level = false;                     // his last death was the level's doing and no foe's
+  size_t furthest = 0;                       // the step of the best save
+  int in_vain = 0;                           // saves given up since
+  size_t most_got = 0;                       // things set going and taken, the most so far
   double saved_at = 0;
   SoloView view;
 
@@ -89,6 +92,7 @@ struct Run {
     out.trail.resize(s.trail);
     out.loads++;
     player.begin_again(view.now, static_cast<uint32_t>(out.loads));
+    player.heed(view.now, undoings);
     saved_at = view.now;
     return true;
   }
@@ -97,11 +101,28 @@ struct Run {
     while (n-- > 0 && saves.size() > 1) saves.pop_back();
   }
 
+  // Being cut off is enough once: it took him all the time there is.
+  void learn(bool cut_off) {
+    solo_mind::Undoing now = player.undoing(view, cut_off);
+    now.times = cut_off ? 2 : 1;
+    for (solo_mind::Undoing& u : undoings) {
+      if (u.leap != now.leap || u.cut_off != now.cut_off || length(u.at - now.at) > kOnePlace / 2)
+        continue;
+      u.times += now.times;
+      u.worked = now.worked;
+      u.fetched = now.fetched;
+      return;
+    }
+    undoings.push_back(now);
+  }
+
   void note_death() {
     const SoloThing* foe = view.find(player.foe());
     const std::string by = foe != nullptr ? std::string(foe->sort) : "nobody in sight";
     out.died.push_back(view.me.at);
     say("died: " + player.words(view));
+    by_level = foe == nullptr || view.me.water || length(foe->middle() - view.me.at) > kFarFoe;
+    if (by_level) learn(false);
     for (SoloDeaths& d : out.deaths) {
       if (d.step != player.step() || d.by != by || length(d.at - view.me.at) > kOnePlace) continue;
       d.times++;
@@ -111,7 +132,8 @@ struct Run {
   }
 
   void after_death() {
-    if (++saves.back().died >= rules.tries) {
+    // What the level does it does again: luck is for fights.
+    if (++saves.back().died >= (by_level ? std::min(rules.tries, 2) : rules.tries)) {
       drop(1 + static_cast<size_t>(in_vain / kFurther));
       in_vain++;
     }
@@ -121,6 +143,7 @@ struct Run {
   bool unstick() {
     say("stuck: " + player.words(view));
     if (out.stuck == 2) return false;
+    if (!player.way().found) learn(true);
     out.stuck++;
     const size_t step = player.step(), got = player.got();
     std::fill(spent.begin(), spent.end(), 0.f);
@@ -236,7 +259,7 @@ void Run::play() {
 
 SoloReport solo_run(const SoloHost& host, const SoloPlan& plan, const SoloRules& rules,
                     const SoloHabits& habits) {
-  Run r{host, plan, rules, {}, SoloPlayer(habits), {}, {}, rules.from_step, 0, 0, 0, {}};
+  Run r{host, plan, rules, {}, SoloPlayer(habits), {}, {}, {}, false, rules.from_step, 0, 0, 0, {}};
   r.spent.assign(plan.steps.size() + 1, 0);
   r.out.of = plan.steps.size();
   r.play();

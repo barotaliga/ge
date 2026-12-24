@@ -62,6 +62,12 @@ class SoloPlayer {
   // After a load, the `turn`th: he waits a little and fights a little otherwise, and never twice
   // alike, so that the same save does not end the same way.
   void begin_again(double now, uint32_t turn);
+  // What of the level cost him this game: he is dead with no foe near, or `cut_off`, where he has
+  // nothing left to do. `heed` tells him of all of them once an older game is loaded: what did it
+  // twice he keeps from for a while where there is another way, and from a leap that cut him off
+  // even where there is none, so that he looks about for one.
+  [[nodiscard]] solo_mind::Undoing undoing(const SoloView& v, bool cut_off) const;
+  void heed(double now, const std::vector<solo_mind::Undoing>& undoings);
 
   [[nodiscard]] size_t step() const { return step_; }
   [[nodiscard]] const SoloStep* doing() const {
@@ -98,17 +104,20 @@ class SoloPlayer {
   const SoloThing* step_thing(const SoloView& v);
   void next_step(double now);
   void walk(Now& now);
+  void struggle(Now& now) const;
+  void to_the_dry(Now& now);
   bool ask(Now& now, const SoloAim& aim, float most_s, bool keep);
   void at_the_end(Now& now, const SoloAim& aim);
   bool lifted(Now& now) const;
   bool opens_ahead(Now& now);
   bool stops_for(const SoloThing& t, double now);
   void held_up(Now& now, bool waits);
-  void missed(double now);
+  void missed(double now, Vec3f at);
   void keep_depth(Now& now);
   void look_at(const SoloView& v, Vec3f at, float near);
   void look(Now& now);
   [[nodiscard]] bool climbs() const;
+  [[nodiscard]] std::vector<WayShun> shunned() const;
   [[nodiscard]] WayGoal goal_of(const SoloView& v, const SoloAim& aim) const;
   void wait_beside(Now& now, const SoloThing& lift) const;
 
@@ -149,9 +158,15 @@ class SoloPlayer {
   std::vector<solo_mind::Miss> misses_;
   WayFeet feet_;
   HeldUp held_;
+  solo_mind::Dry dry_;
   Vec3f away_;  // the way he gives ground
   std::vector<SoloAim> aims_;
   std::vector<int32_t> got_, cut_off_;  // `cut_off_`: no way to them, until he has got more done
+  // The last thing he worked on the way to the step's and the last prize he fetched, and when.
+  solo_mind::Noted worked_{kSoloNobody, 0}, fetched_{kSoloNobody, 0};
+  Vec3f leapt_;  // where his last leap was to
+  bool has_leapt_ = false;
+  std::vector<int32_t> strays_;  // what he went to with nothing to go by, once for each time
   // Levers tried, foes and prizes let be, and what stands shut with no getting at its opener.
   std::vector<solo_mind::Noted> tried_, left_, walls_;
   // `strayed_`: not before this; `settling_`: until then what he set going has its time;
@@ -161,7 +176,9 @@ class SoloPlayer {
   double hide_again_ = 0, looked_ = -100;  // and when he last looked round for foes
   double dived_ = -1;                      // his head under since
   float depth_ = kNoDepth;                 // where he keeps himself in the water while he waits
-  uint32_t question_ = 0;  // what he has asked of the ground (`SoloGround::question`)
+  uint32_t question_ = 0;   // what he has asked of the ground (`SoloGround::question`)
+  bool hemmed_in_ = false;  // the last answer was that no leg leads off from where he is
+  int detours_ = 0;         // ways round what he can not open, looked for since
   float my_health_ = 0;
   uint32_t salt_ = 0;
   // `stands_`: the foe has his legs. `used_`: the hand's key was down.

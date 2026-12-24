@@ -26,7 +26,7 @@ inline constexpr SoloLevel kSoloLevels[] = {
     // The one who holds the passage shut only a blast puts down: the launcher first.
     {"e1m3", "touch weapon_grenadelauncher\nwork t12\ntouch item_key2\nleave"},
     {"e1m5", "touch item_key1\nwork t2\nleave"},
-    {"e1m6", "slay t50\nleave"},
+    {"e1m6", "touch item_key1\nwork t1\ntouch item_key2\nleave"},
     // The bolt is loosed with both its poles up, three times, and each time they sink again.
     {"e1m7",
      "touch item_sigil\nrush\nwork t13\nwork t12\nwork t14\nstand 780 64 168 stay 3\n"
@@ -53,14 +53,14 @@ struct SoloGolden {
 };
 
 inline constexpr SoloGolden kSoloGoldens[] = {
-    {"e1m1", "e1m1", 0, 0x63d26cbb8d113b71},   {"e1m1", "e1m2", 0, 0xeb15156259743a68},
-    {"e1m1", "e1m3", 0, 0xeea5f7b8e9e2fd9b},   {"e1m1", "e1m4", 0, 0x072c8e6e309cea91},
-    {"e1m1", "e1m5", 0, 0x5e1766621b001948},   {"e1m1", "e1m6", 0, 0x68c7fa6577479171},
-    {"e1m1", "e1m7", 0, 0x60006c7faaad4dd4},   {"e1m8", "e1m8", 0, 0x2a1c59ddfd8dbc2b},
-    {"demo1", "demo1", 0, 0xa9b2f51c040d5d44}, {"demo1", "demo2", 0, 0xe793a99d6e57d14c},
-    {"demo1", "demo3", 0, 0xa23920758939f9b5}, {"demo1", "demo2.2", 0, 0xcf9ce20ca864f54f},
-    {"demo1", "demo1", 1, 0xf9ab46d721bf75ee}, {"demo1", "demo2", 1, 0xf920bde17862c854},
-    {"demo1", "demo3", 1, 0xe09a1746bdc429ce}, {"demo1", "demo2.2", 1, 0x3aaa097b0f52b57c},
+    {"e1m1", "e1m1", 0, 0xefff8fc97482c62a},   {"e1m1", "e1m2", 0, 0xb05979e96dacf6c4},
+    {"e1m1", "e1m3", 0, 0x8f25bd9d6de74d73},   {"e1m1", "e1m4", 0, 0xc8cacd51e6b17d18},
+    {"e1m1", "e1m5", 0, 0x6c7f14e4c2cbf5ca},   {"e1m1", "e1m6", 0, 0xed42ebb2b65da5f8},
+    {"e1m1", "e1m7", 0, 0x60006c7faaad4dd4},   {"e1m8", "e1m8", 0, 0x736fd85b5a2dec31},
+    {"demo1", "demo1", 0, 0x8cc10f4ccd2808d5}, {"demo1", "demo2", 0, 0x6923a1ac1adee4c5},
+    {"demo1", "demo3", 0, 0x5b1a96447af08153}, {"demo1", "demo2.2", 0, 0x185923904321fadf},
+    {"demo1", "demo1", 1, 0xf9a0e26f4db89aae}, {"demo1", "demo2", 1, 0xa119001e48e635e6},
+    {"demo1", "demo3", 1, 0x85b431baef860aeb}, {"demo1", "demo2.2", 1, 0x642f4b9049895206},
 };
 
 inline uint64_t solo_golden(std::string_view first, std::string_view map, int skill) {
