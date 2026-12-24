@@ -466,6 +466,8 @@ const MenuTable& rtcw_menu() {
         out.push_back(e);
         if (e.page == "multi" && e.id == "host") out.back().opens = kRtcwHostPage;
         if (e.page == "options" && e.id == "video") out.push_back(kViewDoor);
+        // Its sounds are paired with all three older games' (rtcw/client/rtcw_heard_as.hpp).
+        if (e.id == "cr_sounds") out.back().choices = remix_choices();
       }
     return out;
   }();
