@@ -13,5 +13,11 @@ of `cr_items` (M77gg).
   `Body` (how it moves, sees and strikes there). A row with no mind of its own takes the default.
 - **Who plays which part** (done): the `rtcw` column of `profiles/remix_monsters.hpp`.
 - **The other way** (done here, built by M77gx): its own campaign is told `sv_monsters` and dresses its people itself.
+- **Its rows** (done): `rtcw/server/rtcw_lent_monsters.*`, eleven enemies, each with the figure, clips, weapon,
+  sounds and numbers its own campaign gives it, and `rtcw_lent_minds.*`, five ways of deciding: gunmen who
+  steady their aim, reload behind cover and throw now and then; the flamethrower's man and the giants, who walk
+  on firing; the dead with claws, spirits and the warrior's shield; the loper's leap and shock. Each number of
+  the module's tables is held to them by `rtcw_lent_monsters_test`, which also plays every row against a player
+  standing still at three distances. The super soldier's boss health (1300) is the proto-soldier's 600 here.
 - **Open**: Quake's campaign running the rows; Quake II's; the figures baked for the window; RtCW offered by
-  `cr_monsters` and both menus; the module's rows.
+  `cr_monsters` and both menus.
