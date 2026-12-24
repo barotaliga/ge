@@ -1514,7 +1514,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
           flip_keys(w.yaw, view_when_keys_land(p, w.yaw, msec), w.forward, w.side);
           because = "in the flip: the view back to the target";
         } else if (p.set.air_home && l.kind == NavKind::jump && (p.harm_far || p.deep_jump) &&
-                   fly_home(g.move, p, s, B, w)) {
+                   fly_home(g.move, p, s, mid_landing(s, B), w)) {
           because = "in the air: the keys bringing the landing onto the target";
         } else if (p.set.air_home && l.kind == NavKind::jump && (p.harm_far || p.deep_jump) &&
                    fly_back(g.move, p, s, B, msec, w)) {
@@ -1747,6 +1747,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       if (s.onground && w.forward > 0 && w.forward < kStirs && speed < kStirs * s.maxspeed)
         w.forward = kStirs;
       if (fall_onto(p, s, w)) because = "falling: onto the ledge below";
+      if (hop_on(p, s, w)) because = "out of the pocket: onto its rim";
       if (hangs_on_ladder(s, B)) w.jump = true, because = "hanging on a ladder: up off it";
       // (`walkmash`) A full run on dry ground, nothing ahead to brake for: forward and a strafe
       // key swapped every `mash_s`, the wish 45 degrees off the run on either side, so the ground

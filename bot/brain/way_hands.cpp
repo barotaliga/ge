@@ -257,6 +257,9 @@ namespace {
 // A body that blocks as a box (a monster, a barrel; not a player) alive against him: its box within
 // kWayAgainst of his.
 constexpr float kWayAgainst = 8;
+constexpr double kPinned_s = 4;      // still for this long: long commands too (`long_pull`), s
+constexpr int kPullTicks = 4;        // the time of this many
+constexpr int kPullMost = 60;        // and no longer than this, ms
 constexpr int kWaysOut = 16;         // the ways a wedge with neither side open is tried
 constexpr double kBodyHeld_s = 3;    // held up this long, its place is no way for a while, s
 constexpr double kBodyRound_s = 30;  // that while
@@ -316,6 +319,21 @@ void body_sways(Wedge& w, WayThrough& way, const Fighter& f, const ge::shooterbo
 
 }  // namespace
 
+void long_pull(Wedge& w, int phase, sh::MoveCmd& cmd) {
+  const double off = (45.0 * (phase % 8) - cmd.angles.y) * (ge::core::kPi / 180.0);
+  cmd.forward = static_cast<int16_t>(400 * ge::core::libm::cos(off));
+  cmd.side = static_cast<int16_t>(-400 * ge::core::libm::sin(off));
+  cmd.up = 0;
+  cmd.buttons &= ~sh::kButtonJump;
+  w.pull_ms += cmd.msec;
+  if (++w.pulls < kPullTicks) {
+    cmd.msec = 0;
+    return;
+  }
+  cmd.msec = static_cast<uint8_t>(std::min(w.pull_ms, kPullMost));
+  w.pull_ms = w.pulls = 0;
+}
+
 void unwedge(Wedge& w, Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
              sh::MoveCmd& cmd, bool held, WayThrough* way) {
   const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
@@ -323,6 +341,7 @@ void unwedge(Wedge& w, Fighter& f, const ge::shooterbots::BotView& s, int me, do
   if (held || e.health <= 0 || dist(e.origin, w.still_at) > kWayStuck) {
     w.still_at = e.origin;
     w.still_since = t;
+    w.pull_ms = w.pulls = 0;
     return;
   }
   if (t - w.still_since < kWayStuck_s || (cmd.forward == 0 && cmd.side == 0)) return;
@@ -352,6 +371,12 @@ void unwedge(Wedge& w, Fighter& f, const ge::shooterbots::BotView& s, int me, do
       break;
     }
   }
+  // Two seconds in four, a side open or not: the look aside is from a step over the floor, and
+  // over the crack that holds him.
+  if (t - w.still_since >= kPinned_s && phase % 4 >= 2 && body_against(s, me) < 0) {
+    long_pull(w, phase / 4 * 2 + phase % 2, cmd);
+    return;
+  }
   // Held up by a body (a monster, a barrel), he steps round it but never jumps onto it: a jump
   // there left him standing on a pack of soldiers' heads in base1, as no person would.
   const int body = body_against(s, me);
@@ -375,8 +400,11 @@ void unwedge(Wedge& w, Fighter& f, const ge::shooterbots::BotView& s, int me, do
 bool way_touch(const WayThrough& w, const ge::shooterbots::BotView& s, int me, sh::MoveCmd& cmd) {
   if (w.step < 0) return false;
   const WayStep& st = w.steps[static_cast<size_t>(w.step)];
+  // A key on a shelf the same: taken only right up against it (ware1's cube, stood 47 units from
+  // at the last node before its nook).
   if (w.out >= 0 || st.done ||
-      !(st.kind == WayKind::exit || st.kind == WayKind::trigger || st.kind == WayKind::secret))
+      !(st.kind == WayKind::exit || st.kind == WayKind::trigger || st.kind == WayKind::secret ||
+        st.kind == WayKind::key))
     return false;
   const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
   const sh::Vec3f self = e.origin;
@@ -395,7 +423,10 @@ bool way_touch(const WayThrough& w, const ge::shooterbots::BotView& s, int me, s
   // the ledge over the sewer) held him pressed to the grate for good.
   const sh::HullTrace in =
       sh::trace_move(s.sv, self, sh::kPlayerMins, sh::kPlayerMaxs, p, sh::kTraceNoMonsters, me);
-  if (in.fraction < 1 && !touches(in.endpos, st.lo, st.hi)) return false;
+  // (A touch is felt a unit round a box: held against a shelf he ends a hair short of what is on
+  // it.)
+  constexpr sh::Vec3f kFelt{1, 1, 1};
+  if (in.fraction < 1 && !touches(in.endpos, st.lo - kFelt, st.hi + kFelt)) return false;
   float yaw = 0, pitch = 0;
   sh::aim_angles(self, p, yaw, pitch);
   cmd.angles = {0, yaw, 0};

@@ -27,7 +27,15 @@ Vec3f mid_floor(const Pilot& p, const MoveWorld& world, Vec3f from, Vec3f aim);
 // two nodes over his feet by more than the move climbs and less than a jump rises) and no nearer
 // to it for a moment, `t` the route's clock: `w` jumps at it, true (cool1's pool rim, 20 units
 // deep: he and a helper walked at its side for minutes).
-bool hop_out(const Pilot& p, const PilotSense& s, float t, Want& w);
+bool hop_out(Pilot& p, const PilotSense& s, float t, Want& w);
+// That jump flown: `w` toward the end it was for until he is over it or down again, true.
+bool hop_on(Pilot& p, const PilotSense& s, Want& w);
+
+// A NARROW LANDING (a rail, a beam) flown onto: where he comes down on it, the node `b` moved back
+// along his flight so that he has the most of its floor to slide on. As it is where the floor goes
+// on past it. The node stands where the grid falls: 15 units from the far side of ware1's rail over
+// the train tracks, and he slid off it.
+Vec3f mid_landing(const PilotSense& s, Vec3f b);
 
 // A PLAYER WITH NO ROOM ROUND HIM (`body_on_way`, `no_room`) is waited for `kBodyWait` seconds and
 // then walked at for `kBodyPush`: two who each wait for the other stand in a doorway for good, and

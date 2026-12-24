@@ -6,6 +6,7 @@
 // ge:summary Coming free of bodies, corners, leaves and raised lifts
 // ge:keywords unwedge wedged corner body leaf pillar way_closed_floors pillar_by test
 // ge:skill shooterbots bots testing
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -156,6 +157,33 @@ TEST(a_corner_with_one_way_out_is_left_by_it) {
     west = west || cmd.forward < -300;
   }
   CHECK_MSG(west, "wedged with both sides shut, he never tried the way behind him (unwedge)");
+}
+
+TEST(pinned_for_long_he_saves_his_ticks_for_one_long_command) {
+  // hangar1's crack: walls on every side of him.
+  Floor x({{17, -128, 0},
+           {64, 128, 128},
+           {-64, -128, 0},
+           {-17, 128, 128},
+           {-17, 17, 0},
+           {17, 64, 128},
+           {-17, -64, 0},
+           {17, -17, 128}});
+  sb::Wedge w;
+  const sb::BotView s(*x.view);
+  int longest = 0, sent = 0, given = 0;
+  for (int i = 0; i < 10 * 72; i++) {
+    sh::MoveCmd cmd;
+    cmd.forward = 400;
+    cmd.msec = 13;
+    sb::unwedge(w, *x.f, s, 1, 0.1 + i / 72.0, cmd);
+    if (i < 2 * 72) CHECK(cmd.msec == 13);  // not at once
+    longest = std::max(longest, static_cast<int>(cmd.msec));
+    sent += cmd.msec;
+    given += 13;
+  }
+  CHECK_MSG(longest >= 50, "his longest command was " + std::to_string(longest) + " ms");
+  CHECK(sent <= given);  // never more time than he had
 }
 
 TEST(a_leaf_open_for_good_shuts_the_floor_a_body_would_overlap_it_on) {

@@ -17,13 +17,14 @@ namespace ge::shooterbots::pilot_parts {
 
 namespace {
 
-constexpr float kRimNear = 64;       // looked at only this near a harm node, units across
-constexpr float kRimStep = 8;        // the side looked along in these steps, units
-constexpr int kRimSteps = 5;         // this many of them each side for harm
-constexpr int kFallSteps = 9;        // and for a deep fall, units
-constexpr float kRimClear = 24;      // off a lip by this much where the floor has the room, units
-constexpr float kWayPast = 48;       // `way_floor`: a box and a half past the flight
-constexpr float kHopOut_s = 0.4f;    // `hop_out`: no nearer for this long first, s
+constexpr float kRimNear = 64;        // looked at only this near a harm node, units across
+constexpr float kRimStep = 8;         // the side looked along in these steps, units
+constexpr int kRimSteps = 5;          // this many of them each side for harm
+constexpr int kFallSteps = 9;         // and for a deep fall, units
+constexpr float kRimClear = 24;       // off a lip by this much where the floor has the room, units
+constexpr float kWayPast = 48;        // `way_floor`: a box and a half past the flight
+constexpr float kHopOut_s = 0.4f;     // `hop_out`: no nearer for this long first, s
+constexpr double kHopLeaves_s = 0.2;  // off the floor this soon after he means the jump, s
 constexpr float kHopOutMost = 42;    // and the way no further over his feet's level, units (a jump)
 constexpr double kBodyWait = 2;      // `walks_at_body`: waited for a player this long, seconds,
 constexpr double kBodyPush = 2;      // then walked at him this long
@@ -260,19 +261,63 @@ bool fall_onto(Pilot& p, const PilotSense& s, Want& w) {
   return false;
 }
 
-bool hop_out(const Pilot& p, const PilotSense& s, float t, Want& w) {
+bool hop_out(Pilot& p, const PilotSense& s, float t, Want& w) {
   if (p.g == nullptr || p.airborne || p.jump_pressed || p.mode != PilotMode::walk || !s.onground ||
       s.waterlevel >= 2 || t - p.best_s < kHopOut_s || p.k + 1 >= p.route.size())
     return false;
   const Vec3f a = node(*p.g, p.route[p.k]).origin, b = node(*p.g, p.route[p.k + 1]).origin;
   const float up = std::fmin(a.z, b.z) - s.origin.z;
   if (up <= kStepHeight || up > kHopOutMost) return false;
-  const Vec3f to = across(s.origin, a) > across(a, b) ? a : b;
+  Vec3f to = across(s.origin, a) > across(a, b) ? a : b;
+  // Not at the end a jump does not reach: with one rim 48 over him and the other 32, he jumped at
+  // the higher one until the time ran out.
+  if (to.z - s.origin.z > kHopOutMost) to = a.z < b.z ? a : b;
+  p.pocket_to = to;
+  p.pocket_s = p.clock_s;
   w.yaw = unwrap(yaw_at(s.origin, to), p.yaw);
   w.forward = 1;
   w.side = 0;
   w.jump = true;
   return true;
+}
+
+bool hop_on(Pilot& p, const PilotSense& s, Want& w) {
+  if (p.pocket_s < 0) return false;
+  if ((s.onground && p.clock_s - p.pocket_s > kHopLeaves_s) || s.waterlevel >= 2 ||
+      across(s.origin, p.pocket_to) < kLandNear) {
+    p.pocket_s = -1;
+    return false;
+  }
+  w.yaw = unwrap(yaw_at(s.origin, p.pocket_to), p.yaw);
+  w.forward = 1;
+  w.side = 0;
+  return true;
+}
+
+Vec3f mid_landing(const PilotSense& s, Vec3f b) {
+  constexpr float kFloorStep = 4;   // the floor felt along in these steps, units
+  constexpr int kFloorSteps = 12;   // no further each way: wide enough to stop on
+  constexpr float kSlides = 0.35f;  // come down on this share of it: he slides on over the rest
+  const float v = root_of(s.velocity.x * s.velocity.x + s.velocity.y * s.velocity.y);
+  if (s.world == nullptr || v < 1) return b;
+  const float x = s.velocity.x / v, y = s.velocity.y / v;
+  // How far the floor under `b` goes on toward his flight (-1) or with it (+1).
+  const auto floor_to = [&](float side) {
+    float far = 0;
+    for (int i = 1; i <= kFloorSteps; i++) {
+      const float d = kFloorStep * static_cast<float>(i);
+      const Vec3f at{b.x + side * d * x, b.y + side * d * y, b.z + 1};
+      if (player_trace(*s.world, {b.x, b.y, b.z + 1}, at).fraction < 1) break;  // a wall
+      if (player_trace(*s.world, at, {at.x, at.y, b.z - kStepHeight}).fraction >= 1) break;
+      far = d;
+    }
+    return far;
+  };
+  const float on = floor_to(1);
+  if (on >= kFloorStep * kFloorSteps) return b;
+  const float before = floor_to(-1);
+  const float back = std::fmax(before - kSlides * (before + on), 0.f);
+  return {b.x - back * x, b.y - back * y, b.z};
 }
 
 float way_floor(const Pilot& p, Vec3f at, float reach) {
