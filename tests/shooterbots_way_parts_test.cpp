@@ -224,6 +224,25 @@ TEST(a_door_a_button_not_yet_pressed_opens_is_its_own_and_once_pressed_is_not) {
   CHECK(!wp::way_button_opens(steps, 147));
 }
 
+TEST(a_door_opened_by_the_button_that_calls_a_lift_is_open_ahead_of_him_as_he_rides_up) {
+  namespace sb = ge::shooterbots;
+  const ge::shooter::BrushModel slab;
+  std::vector<sb::NavMover> movers(2);
+  movers[0].ent = 157;  // e3m4's last lift
+  movers[0].model = &slab;
+  movers[1].ent = 158;  // and the door at its top
+  std::vector<sb::WayStep> steps(1);
+  steps[0].kind = sb::WayKind::button;
+  steps[0].doors = {157, 158};
+  CHECK(!wp::way_door_coming(steps, movers, 158, 100));  // never pressed
+  steps[0].pressed_at = 100;
+  CHECK(wp::way_door_coming(steps, movers, 158, 104));
+  CHECK(!wp::way_door_coming(steps, movers, 157, 104));  // the lift is no door
+  CHECK(!wp::way_door_coming(steps, movers, 158, 109));  // shut again by now
+  steps[0].doors = {158};  // no lift with it: it opens as he stands there
+  CHECK(!wp::way_door_coming(steps, movers, 158, 104));
+}
+
 TEST(a_door_walked_into_for_a_while_or_left_off_his_plans_is_found_shut) {
   namespace sb = ge::shooterbots;
   sb::NavGraph g;

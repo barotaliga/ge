@@ -15,6 +15,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -45,6 +46,18 @@ void column_floors(const ge::shooter::MoveWorld& world, float x, float y, float 
 // column of the first `rest` nodes lies on its edge (e2m2's hidden lift out of its pit, 46 across,
 // the grid's columns at 8 and 40) is ridden with (x, y) moved in to where the box fits.
 bool ride_column(const NavGraph& g, const NavMover& m, size_t rest, float& x, float& y);
+
+// (x, y) moved in from the edges of ridden mover `m`'s top to where the player's whole box stands
+// clear of the shaft's walls; whether it moved.
+bool ride_inward(const NavMover& m, float& x, float& y);
+
+// Whether a floor at `at`, below ridden mover `m`'s bottom at rest, is no place to ride it from:
+// he stands clear under it, a column it rises away from, or another mover fills the shaft there
+// (xship's two lifts in one shaft: the lower one's top under the upper one's bottom, a "ride" up
+// the upper one from there led him round the lower one for minutes). The bed of the pit a lift
+// rests in is none of that: his box doesn't fit under it, so he stands on its top (e3m4's last
+// lift, nine units clear of its pit: without it no way across its top was found).
+bool ride_under(std::span<const NavMover> movers, const NavMover& m, ge::shooter::Vec3f at);
 
 // Each pocket (its column's index, column-major over `rows`, and its floor) into its column's
 // floors, top first, where no floor of the column or its eight neighbours (nor an earlier pocket)

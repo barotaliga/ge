@@ -139,6 +139,7 @@ struct WayStep {
   int lies = -1;              // the thing a Quake key is on the map (way_keys_follow)
   bool stood_for = false;  // picked while he stood still for another step: given its own time once
   double left_until = -1;
+  double pressed_at = -kWayForever;  // a button: when it was last pressed, s
   WayKind kind = WayKind::exit;
   bool done = false;
   bool opens = false;       // it opens a door that only something else opens (or counts toward one)
@@ -317,7 +318,10 @@ struct WayThrough {
   // The way back (`reach_back`): each node's incoming links, and the nodes he returns from.
   std::vector<int32_t> rev_first, rev_link, rev_from, back_stack;
   std::vector<uint8_t> returns, back_here, back_exit;  // and from here, and to an exit
-  double ride_since = -1;  // riding a mover since (the plan held meanwhile)
+  // Riding a mover (the plan held meanwhile) as it goes now, since: `ride_leg` -1 not riding, 0 it
+  // stands, 1 it bears him across, 2 it goes up or down (or he climbs a ladder).
+  double ride_since = -1;
+  int ride_leg = -1;
   // Plats that wait for a trigger, and trains on a round with no end: shut until they first move.
   std::vector<int> plats;
   std::vector<uint8_t> link_shut;  // scratch: each link, shut now
