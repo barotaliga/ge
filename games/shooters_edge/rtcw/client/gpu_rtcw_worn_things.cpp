@@ -348,9 +348,12 @@ void RtcwWornThings::read_whole(const ThingsRead& r, const RtcwWornMan& man) {
   RtcwWornFigure f;
   f.folder = man.folder;
   std::vector<std::string> names;
+  names.reserve(m.frames.size());
   for (const mo::Frame& frame : m.frames) names.push_back(frame.name);
   f.runs = rtcw_worn_runs(names);
-  for (size_t side = kRtcwWornSides; side-- > 0;) {  // his own dress last: the model is taken in it
+  const std::string stem = name.substr(0, name.rfind('.'));
+  // One side's picture, and the dress that names it.
+  const auto picture_for = [&](size_t side, ge::assets::Image& out) {
     mo::Model skins;
     if (man.skins[side].empty()) {
       skins.skins.assign(m.skins.begin(), m.skins.begin() + (m.skins.empty() ? 0 : 1));
@@ -358,27 +361,31 @@ void RtcwWornThings::read_whole(const ThingsRead& r, const RtcwWornMan& man) {
     } else {
       skins.skin_paths = {std::string(man.skins[side])};
     }
+    if (!picture_of(*r.files, skins, out)) return false;
+    f.dress[side] = dressed_in(stem + std::string(kNamed[side]));
+    return true;
+  };
+  for (size_t side = 1; side < kRtcwWornSides; ++side) {
     ge::assets::Image picture;
-    if (!picture_of(*r.files, skins, picture)) continue;
-    const std::string material = name.substr(0, name.rfind('.')) + std::string(kNamed[side]);
-    f.dress[side] = dressed_in(material);
-    if (side == 0) {
-      std::vector<ge::assets::Image> big;
-      if (r.caches != nullptr &&
-          gc::cached_skins(r.caches->of_file(name), gc::model_name(name), uint32_t(picture.width),
-                           uint32_t(picture.height), &big) &&
-          !big.empty())
-        picture = std::move(big[0]);
-      smooth(m);
-      RtcwWornModel body;
-      take(r, std::move(m), name, std::move(picture), body);
-      f.body = std::move(body.lod);
-      continue;
-    }
+    if (!picture_for(side, picture)) continue;
     for (size_t i = 3; i < picture.rgba.size(); i += 4) picture.rgba[i] = 255;
+    const std::string material = stem + std::string(kNamed[side]);
     painted_[ge::brush::material_key(material)] = std::move(picture);
     ge::brush::app::add_entity_material(*r.scene, *r.book, source_, material);
   }
+  // His own dress last: the model is taken in it.
+  ge::assets::Image own;
+  if (!picture_for(0, own)) return;
+  std::vector<ge::assets::Image> big;
+  if (r.caches != nullptr &&
+      gc::cached_skins(r.caches->of_file(name), gc::model_name(name), uint32_t(own.width),
+                       uint32_t(own.height), &big) &&
+      !big.empty())
+    own = std::move(big[0]);
+  smooth(m);
+  RtcwWornModel body;
+  take(r, std::move(m), name, std::move(own), body);
+  f.body = std::move(body.lod);
   if (f.body.levels.empty()) return;
   for (mo::SkinFile& dress : f.dress)
     if (dress.pairs.empty()) dress = f.dress[0];

@@ -647,7 +647,7 @@ std::vector<Eye> eyes_of(const Level& level, int most, int first, float far, flo
 
 // The game `--remix` holds: the one whose weapons are worn, or whose figure.
 std::string other_game(gl::Lab& lab) {
-  const std::string wear = lab.arg("wear");
+  const std::string& wear = lab.arg("wear");
   return wear.empty() ? lab.arg("figures") : wear;
 }
 
