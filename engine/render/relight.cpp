@@ -31,7 +31,8 @@ constexpr uint32_t kPageRow = 1u << 8, kRestRow = 1u << 9;
 constexpr uint32_t kPagesWidth = kPageRow * kPageSide, kRestWidth = kRestRow * kRestSide;
 constexpr int kBounceTail = 24;  // half rounds the light goes on round after the last change
 constexpr float kBounceEvery = 0.0065f;  // s between half rounds: every frame up to 150 a second
-constexpr float kShadeComes = 0.15f;     // s a figure's shadow from one more lamp takes to come
+constexpr float kSkyShows = 0.01f;    // of its brightest piece: a change of the sky worth a bounce
+constexpr float kShadeComes = 0.15f;  // s a figure's shadow from one more lamp takes to come
 constexpr uint32_t kDispatchRow = 256, kBounceRow = 16384;
 
 constexpr uint32_t kNearDoors = 1024, kLampDoors = 63;  // doors named in all, and by one lamp
@@ -181,6 +182,7 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
   r.level.assign(lamps.size(), 1.0f);
   r.glows = field.glows;
   r.glow_level.assign(field.glows.size(), 1.0f);
+  r.sky_built = r.sky_sent = field.dome;
   r.bounce_left = 0;
   r.changed = true;
   // The book: the sheets' tables, then the tiles.
@@ -244,8 +246,7 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
                            uint64_t{kRelightPairs} * kRelightWays * 4,
                        BU::Storage | BU::CopySrc);
   r.means = make_buffer(device, "relight.means", uint64_t{r.tiles} * 16 + 16, BU::Storage);
-  r.sent = make_buffer(device, "relight.sent", (uint64_t{r.tiles} + r.glows.size()) * 8 + 16,
-                       BU::Storage);
+  r.sent = make_buffer(device, "relight.sent", uint64_t{field.senders()} * 8 + 16, BU::Storage);
   r.jobs =
       make_buffer(device, "relight.jobs", uint64_t{r.settings.max_guest_tiles} * 32, BU::Storage);
   r.changes = make_buffer(device, "relight.changes", lamps.size() * 16 + 16, BU::Storage);
@@ -344,6 +345,20 @@ void set_relight_levels(Relight& r, std::span<const float> levels) {
 
 void set_relight_glows(Relight& r, std::span<const float> levels) {
   set_levels(r, r.glow_level, levels);
+}
+
+void set_relight_sky(Relight& r, const bake::SkyDome& sky) {
+  if (!r.sky_sent) return;
+  float most = 0, moved = 0;
+  for (size_t p = 0; p < sky.light.size(); p++) {
+    for (size_t k = 0; k < 3; k++) {
+      most = std::max({most, sky.light[p][k], r.sky_sent->light[p][k]});
+      moved = std::max(moved, std::fabs(sky.light[p][k] - r.sky_sent->light[p][k]));
+    }
+  }
+  if (moved <= most * kSkyShows) return;
+  r.sky_sent = sky;
+  r.changed = true;
 }
 
 namespace {
@@ -612,6 +627,7 @@ void prepare_relight(gpu::Device& device, Relight& r, std::span<const bake::Ligh
   bool off = false;
   for (const std::vector<float>* levels : {&r.level, &r.glow_level})
     for (const float l : *levels) off = off || std::fabs(l - 1) > 1e-4f;
+  off = off || (r.sky_sent && r.sky_sent->light != r.sky_built->light);
   r.stats.guests = static_cast<uint32_t>(guests.size());
   r.stats.pairs = static_cast<uint32_t>(r.pairs.size());
   // Light going round faster than an eye follows is worth nothing: past 150 frames a second a frame
@@ -640,14 +656,19 @@ void prepare_relight(gpu::Device& device, Relight& r, std::span<const bake::Ligh
       for (size_t k = 0; k < 3; k++)
         changes[i * 4 + k] = static_cast<float>(r.still[i].colour[k]) * (r.level[i] - 1);
     device.queue.WriteBuffer(r.changes, 0, changes.data(), changes.size() * 4);
-    // What glows sends its change itself, behind the tiles.
+    // What glows and the sky send their change themselves, behind the tiles.
     std::vector<uint32_t> sent;
-    sent.reserve(r.glows.size() * 2);
+    sent.reserve((r.glows.size() + bake::kDomePieces) * 2);
     for (size_t g = 0; g < r.glows.size(); g++) {
       const float* e = r.glows[g].emit;
       const float more = r.glow_level[g] - 1;
       sent.push_back(halves(e[0] * more, e[1] * more));
       sent.push_back(halves(e[2] * more, 0));
+    }
+    for (size_t p = 0; r.sky_sent && p < r.sky_sent->light.size(); p++) {
+      const std::array<float, 3>&shown = r.sky_sent->light[p], &was = r.sky_built->light[p];
+      sent.push_back(halves(shown[0] - was[0], shown[1] - was[1]));
+      sent.push_back(halves(shown[2] - was[2], 0));
     }
     if (!sent.empty())
       device.queue.WriteBuffer(r.sent, uint64_t{r.tiles} * 8, sent.data(), sent.size() * 4);

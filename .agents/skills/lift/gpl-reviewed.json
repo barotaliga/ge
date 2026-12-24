@@ -614,12 +614,6 @@
       "why": "numbers: a test's control values (0.6, -0.4, 0.3, 0.01): round decimals chosen here"
     },
     {
-      "file": "tests/grass_trample_test.cpp",
-      "name": "same_shape",
-      "level": "warn",
-      "why": "struct: two of our own Shape records compared by the bits of each field"
-    },
-    {
       "file": "tests/input_names_test.cpp",
       "name": "TEST",
       "level": "warn",

@@ -401,7 +401,10 @@ Lightmap bake_scene(const Scene& scene, const Options& options, Stats* stats) {
           r++;
           double L[3] = {0, 0, 0};
           if (!h.hit() || scene.materials[scene.tri_material[h.tri]].sky) {
-            for (int k = 0; k < 3; k++) L[k] = scene.sky[k] / kPi;
+            const float way[3] = {static_cast<float>(d[0]), static_cast<float>(d[1]),
+                                  static_cast<float>(d[2])};
+            const float* sky = scene.sky_toward(way);
+            for (int k = 0; k < 3; k++) L[k] = sky[k] / kPi;
           } else if (!h.front) {
             backs++;
             continue;

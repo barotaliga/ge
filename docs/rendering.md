@@ -1532,6 +1532,23 @@ out at the pixel, every frame, from the lamps as they are now.
   into pieces of about 4 m (`Field::glows`: material, middle, light), and each corner keeps links to
   those it sees. `set_relight_glows` gives each piece a level a frame, up or down; the difference
   goes through the live bounce, so it names no lamp, takes no guest's place and costs the bounce.
+- **The sky is one broad lamp** (`bake/dome.hpp`, `render/sky_lamp.hpp`). A scene's `SkyDome` cuts
+  the round of the sky into 20 pieces, each its own colour, and each corner keeps which pieces it
+  sees. `update_sky_lamp` gives the pieces the light of the sky this frame draws, off the same
+  `FrameView`: the air by the sun's or the moon's height, their straight light as a patch some 20
+  degrees wide, the clouds before each piece, what thin cloud throws on round the disc, a grey
+  day's lid, a painted sky as painted. `set_relight_sky` sends the difference from the sky the field
+  was built under round by the live bounce, so the walls' shader does nothing for it and a sky at
+  rest runs no pass. Light falls in at every opening, fades inward with no edge, and comes back off
+  the ground. A figure is lit by the pieces it sees itself (`BodySpec::sky`), from every side.
+  - *How bright.* As bright as it shows, times `SkyLampSpec::strength`: 1 is the plain truth of the
+    picture, `kMapSky` suits a game's maps, whose skies are drawn far dimmer than their lamps light.
+    `curve` lets a dim sky give a little more than its share and `most` keeps noon off white.
+  - *The hour.* The eye's exposure is in the dome already. What shows the world's light
+    (`RelightSettings::bright`) is divided by `SkyLight::white`, or walls and figures go dark twice.
+  - *Limits.* The sun's patch has no sharp shadow, and figures throw none under it; a world with a
+    sun of its own as a lamp sets `beam` off and reads `SkyLight::beam`. A field built with no dome
+    keeps its even sky.
 - **The bounce is live.** Each tile corner keeps links to the tiles it sees, worked out once. A
   lamp's change or a passing rocket is sent round over them on the GPU, once in two frames: the
   tiles send in one, the corners gather in the next (`relight_bounce.wgsl`). Past 150 frames a
