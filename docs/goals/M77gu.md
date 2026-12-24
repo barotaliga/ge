@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **Return to Castle Wolfenstein on the engine's newer looks**: glass, bodies that fall, the shared weapon effects, skies, the living light and fog
 Exit: at `r_quality` 1 to 10 its windows are glass, its dead fall as ragdolls, its weapons show the shared effects, its maps have the engine's skies and the living light where that is better; quality 0 is unchanged pixel for pixel
 Labs: `se-rtcw-deaths`, `se-rtcw-level`, `se-rtcw-world`
@@ -27,8 +27,13 @@ Labs: `se-rtcw-deaths`, `se-rtcw-level`, `se-rtcw-world`
   (village1's far gate, forest's gatepost), and even at 5 the maps lose the coloured sun and moon light and
   the long shadows they were painted with. So these maps keep their painted light unless `r_living 1`.
 
-**Left**
+- **Burning and rising bodies**, staged in `se-rtcw-deaths` (its row killed alight, then alive again): the flames
+  go with the falling body, and who gets up stands where the body lay, which is gone.
+- **Every other enhance switch** was gone through: these maps hold no lava or slime, and nobody warps in, so
+  those switches mean nothing here; the shared round trails already boil under water.
+
+**Left to shared code**
 
 - `living_look` for a version 47 map (its `sky`), the lamps that glare, and this game's column in the table of
-  enhance settings (`classic/enhance_games.cpp`): shared code.
-- Not looked at in play: a body raised by a medic, a burning one, a zombie that gets up again.
+  enhance settings (`classic/enhance_games.cpp`).
+- The shared muzzle flame's dark star in daylight (`engine/render/muzzle.hpp`).
