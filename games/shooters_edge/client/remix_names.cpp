@@ -72,7 +72,8 @@ std::vector<std::string> worn_name_lines(const RemixFiles& r) {
   std::vector<std::string> out;
   if (r.played != "q1") return out;
   if (r.ours != nullptr) {
-    static_assert(std::size(ge::classic::kOwnArms) == kSlotClass.size());  // in the slots' order
+    static_assert(std::size(ge::classic::kOwnArms) >=
+                  kSlotClass.size());  // the slots' first, in order
     for (size_t k = 0; k < kSlotClass.size(); k++)
       put(out, kSlotClass[k], profiles::own_title(ge::classic::kOwnArms[k].name));
     return out;
