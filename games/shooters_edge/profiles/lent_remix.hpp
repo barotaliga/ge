@@ -45,11 +45,12 @@ struct LentPlaces {
   std::array<std::string_view, 3> health;  // the small, the plain, the mega
 };
 
-#if SE_BUILT_Q1
-// What Return to Castle Wolfenstein lends for Quake's lightning gun: its arc of lightning. Its
-// "flamethrower" fits the place as well (cells, a stream of fire): this word is the whole choice.
+// What Return to Castle Wolfenstein lends for the lightning gun of Quake and Quake III Arena and
+// for Quake II's hyperblaster: its arc of lightning. Its "flamethrower" fits the places as well
+// (cells, a stream of fire): this word is the whole choice, for every game.
 inline constexpr std::string_view kArcSlotTakes = "tesla";
 
+#if SE_BUILT_Q1
 // Return to Castle Wolfenstein's in Quake's slots. The weapons that share an ammunition of Quake's
 // share one of their own too: the pistol and the submachine gun fire 9 mm rounds (the shells), the
 // automatic rifle and the minigun 7.92 mm (the nails); the hand grenade and the rocket are each

@@ -22,6 +22,7 @@
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/map_line.hpp"
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/q3/client/q3_cgame_draw.hpp"
 #include "shooters_edge/q3/client/q3_crosshair_name.hpp"
@@ -168,6 +169,13 @@ void Q3GameScreen::pictures(const ClassicPictures& pics) {
     if (row.game == "q3")
       if (ge::ui::Image ours = ge::classic::own_icon(row.thing, kOwnIcon, kOwnIcon); !ours.empty())
         art.pictures[std::string(row.picture)].image = std::move(ours);
+}
+
+void Q3GameScreen::remix_reset(const RemixFiles& remix) {
+  // Another game's things worn have their pictures in its packs, open beside this game's.
+  art.worn_files = remix.files.vfs.sources.empty() ? nullptr : &remix.files;
+  art.pictures.clear();
+  worn_names_ = {};
 }
 
 bool Q3GameScreen::draw_loading(ge::ui::DrawList& dl, std::string_view game, std::string_view map,
@@ -459,6 +467,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   in.on.status = on.status && draw2d != 1;  // 1: all but the status bar
   hud::q3_hud_names(in);
   hud::q3_hud_fill(memory, view->player, hud::q3_hud_clock(clock_, time, t), in);
+  q3_worn_names(view->scene.wear, memory.pickup_item, art, worn_names_, in);
   q3_hud_match(ds, *view, in);
   if (lag != nullptr) q3_roster_of(ds, *view, hud::q3_roster());  // the in-game pages read it
   mates_.clear();

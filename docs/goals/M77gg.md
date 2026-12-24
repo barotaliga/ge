@@ -19,3 +19,7 @@ too, so the other choice is that one word.
 Checked in the window's lab (`se-client --remix-items=1`) with the real packs over Quake's free episode. A live
 server refuses remix on that episode (it takes the full game), so a match on one is still to be looked at where both full
 games are installed.
+
+Still to fill, in the same file: each arm, ammunition, armour and health also carries `title` (its name as a player
+reads it, for the pickup words, the bar and the death lines) and `icon` (its picture's file, for the bars). Empty, the
+played game's own stay (M77gh).

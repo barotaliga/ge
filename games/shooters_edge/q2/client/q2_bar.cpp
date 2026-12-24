@@ -10,6 +10,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -17,6 +18,7 @@
 #include "assets/pcx.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/own_icons.hpp"
+#include "shooters_edge/classic/thing_picture.hpp"
 
 namespace shooters_edge::client {
 
@@ -88,6 +90,14 @@ const BarPicture* picture(Q2Bar& bar, const std::string& path) {
       }
       if (bar.own_things) wear_own_thing(path, out);
       gamma_picture(out.image, bar.pics_gamma);
+    } else if (bar.files != nullptr) {
+      // Another game's picture for a thing of its own worn here (`sv_wear`), in the bar's square.
+      constexpr int kPlace = 24;
+      if (const std::optional<ge::ui::Image> theirs =
+              ge::classic::thing_picture(*bar.files, path)) {
+        out.k = std::max(1, std::max(theirs->width, theirs->height) / kPlace);
+        out.image = ge::classic::fitted(*theirs, kPlace * out.k, kPlace * out.k);
+      }
     }
     it = bar.pictures.emplace(path, std::move(out)).first;
   }

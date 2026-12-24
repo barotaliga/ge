@@ -491,7 +491,7 @@ std::vector<std::string> folders_in(const SearchPath& path, std::string_view dir
 }
 
 std::vector<std::string> files_as_listed(const SearchPath& path, std::string_view dir,
-                                         std::string_view ext) {
+                                         std::string_view ext, size_t first, size_t last) {
   const AssetKind kind{dir, ext};
   std::vector<std::string> out;
   std::set<std::string> seen;
@@ -503,7 +503,8 @@ std::vector<std::string> files_as_listed(const SearchPath& path, std::string_vie
     for (char& c : key) c = c == '\\' ? '/' : c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
     if (seen.insert(std::move(key)).second) out.push_back(file);
   };
-  for (auto src = path.vfs.sources.rbegin(); src != path.vfs.sources.rend(); ++src) {
+  for (size_t i = std::min(last, path.vfs.sources.size()); i-- > first;) {
+    const ge::vfs::Source* src = &path.vfs.sources[i];
     if (src->shut) continue;
     switch (src->kind) {
       case ge::vfs::SourceKind::zip:

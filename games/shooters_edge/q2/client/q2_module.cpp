@@ -8,12 +8,15 @@
 #include <algorithm>
 #include <cstdint>
 #include <iterator>
+#include <map>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "brush/map.hpp"
+#include "shooters_edge/classic/lent_deaths.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -39,6 +42,7 @@
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_lent_arms.hpp"
 #include "shooters_edge/q2/server/q2_mvd2.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -136,6 +140,17 @@ bool joined_status(const DemoState& s, double t, hud::Status& out) {
   return true;
 }
 
+// Another game's lent things in Quake II's places (q2_lent_arms.hpp).
+const profiles::RemixArms* lent_arms(std::string_view items) {
+  const server::SqLent* lent = server::sq_lent(items);
+  if (lent == nullptr) return nullptr;
+  static std::map<const server::SqLent*, profiles::RemixArms> made;
+  return &made.try_emplace(
+                  lent,
+                  profiles::RemixArms{.played = "q2", .items = lent->items, .looks = lent->looks})
+              .first->second;
+}
+
 // THE DEATH LINES its servers print, as the frag feed's templates: every weapon and cause said
 // each way it lands, by himself or by another, for each of the three genders, the victim written
 // as %1 and the killer as %2. The feed's word for each weapon is its short name.
@@ -167,6 +182,14 @@ void obituaries(ge::shooter::ObituaryBook& book) {
     add(w, kWords[w], false), add(w, kWords[w], true);
   add(-1, "", true);
   for (int cause = 100; cause < 120; ++cause) add(cause, "", false), add(cause, "", true);
+  // Another game's weapons in their places (`cr_items`), under their own names.
+  if (const server::SqLent* lent = server::sq_lent("rtcw"))
+    for (const server::SqLentArm& a : lent->arms)
+      if (a.row != nullptr) {
+        const std::string word(a.row->name);
+        book.add("obit_" + word, ge::classic::lent_death_line(*a.row, "%1", "%2", false));
+        book.add("self_" + word, ge::classic::lent_death_line(*a.row, "%1", "", true));
+      }
 }
 
 }  // namespace
@@ -199,6 +222,8 @@ const ClientModule q2_client_module{
     .sky_rows = &q2_sky_rows,
     .demo_weapon = &q2_demo_weapon,
     .demo_lit = &q2_demo_lit,
+    .demo_frame = &q2_demo_frame,
+    .lent_arms = &lent_arms,
     .demo_fires = &q2_demo_fires,
     .make_screen = &make_q2_screen,
     .joined_status = &joined_status,

@@ -19,6 +19,7 @@
 #include "shooter/hit_rules.hpp"
 #include "shooters_edge/classic/match_log.hpp"
 #include "shooters_edge/classic/protocol/directions.hpp"
+#include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 
 namespace shooters_edge::server {
@@ -299,6 +300,8 @@ void q3_fire_weapon(Q3Game& g, Q3Ent& e);
 // The worn shots the player's clock still owes: the BFG's ball after its charge, the chaingun's
 // burst after attack is let go (Quake II's).
 void q3_fire_charged(Q3Game& g, Q3Ent& e);
+// A worn blade swung a moment ago lands: what stands before `e` now takes `row`'s cut.
+void q3_worn_cut_lands(Q3Game& g, Q3Ent& e, const profiles::WeaponRow& row);
 // `weapon`'s missile set off from `start` along the unit vector `aim`, `owner`'s: its entity.
 Q3Ent& q3_launch_missile(Q3Game& g, Q3Ent& owner, int32_t weapon, sh::Vec3f start, sh::Vec3f aim);
 // Whether the gauntlet touches someone (who is hurt at once).

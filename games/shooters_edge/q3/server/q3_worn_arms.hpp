@@ -22,6 +22,9 @@
 // (classic/own_arsenal.hpp's kOwnInQ3). They fire by their rows (`by_row`), hit by Quake III
 // Arena's own set, and look and sound by the slot's own effects. Team Arena's own guns stay its.
 //
+// A game whose module lends its things at run time (Return to Castle Wolfenstein's, `rtcw`) has its
+// wear made from them (q3_lent_wear.hpp): eight of its weapons, fired by their rows too.
+//
 // The armour, health and ammunition in the items' places are the worn game's too, by its own rule
 // and amounts (q3/defs/q3_worn_items.hpp). What stays Quake III Arena's: the rounds a weapon
 // gives, the power-ups' seconds, the weapons' looks and sounds on the wire (a nail flies as a
@@ -304,7 +307,9 @@ constexpr int q3_worn_view_frame(const profiles::WeaponRow& row, int32_t since_m
                                  int32_t now_ms, int frames) {
   using profiles::Fire;
   int rest = 0, first = 1, last = frames - 1;
-  bool held = row.fire == Fire::spike || row.fire == Fire::beam;
+  constexpr float kNonStop = 0.25f;  // s between shots a trigger held runs into one another
+  bool held = row.fire == Fire::spike || row.fire == Fire::beam || row.fire == Fire::flame ||
+              (row.fire == Fire::pellets && row.refire < kNonStop);
 #if SE_REMIX_Q2_Q3
   if (profiles::fire_is_q2(row.fire)) {
     const ge::classic::Q2Arm& a = ge::classic::q2_arm(q3_worn_q2_id(row));
@@ -322,8 +327,8 @@ constexpr int q3_worn_view_frame(const profiles::WeaponRow& row, int32_t since_m
   return fits(first + since_ms / 100);
 }
 
-// The wear `sv_wear` names, or null (the game's own weapons).
-constexpr const Q3Wear* q3_wear(std::string_view id) {
+// The wear of the tables above `id` names, or null.
+constexpr const Q3Wear* q3_table_wear(std::string_view id) {
 #if SE_REMIX_Q1_Q3
   if (id == kQ3WearsQuake.id) return &kQ3WearsQuake;
 #endif
@@ -332,5 +337,8 @@ constexpr const Q3Wear* q3_wear(std::string_view id) {
 #endif
   return id == kQ3WearsOwn.id ? &kQ3WearsOwn : nullptr;
 }
+// The wear `sv_wear` names, a table's or one a game's module lends (q3_lent_wear.hpp), or null (the
+// game's own weapons).
+const Q3Wear* q3_wear(std::string_view id);
 
 }  // namespace shooters_edge::server

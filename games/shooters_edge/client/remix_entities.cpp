@@ -576,6 +576,7 @@ bool open_remix(RemixFiles& r, const RemixState& state, std::string_view played,
     return false;
   }
   r.files.folder = own.folder;
+  r.files.guest_sources = r.other_sources;
   r.files.multiplayer = own.multiplayer;
   r.state = state;
   return true;

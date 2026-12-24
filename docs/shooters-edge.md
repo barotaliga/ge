@@ -1267,6 +1267,21 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
     (`client/thrown_fire.hpp`). Quake itself has no flamethrower and no setting for one.
   - Its view models (`.mdc`) are hands with the gun and its moving pieces on their tags, one frame at rest
     and the shot's frames told by the `weapon.cfg` beside them (`classic/held_parts.hpp`).
+  - In Quake II and Quake III Arena (M77gh) the rules wear them by the server's `sv_wear rtcw`, a table made
+    from the records at the map's start. Quake II (`q2/server/q2_lent_arms.hpp`): the blaster's place takes the
+    knife, the shotgun's the Luger, the super shotgun's the MP40, the machinegun's the FG42, the chaingun's the
+    Venom, the hyperblaster's the arc; its hand steps ten times a second, so a weapon's fire run is as long as
+    its shots, spread evenly, need. Quake III Arena (`q3/server/q3_lent_wear.hpp`): the gauntlet's the knife,
+    the machinegun's the Luger, the shotgun's the MP40, the plasma gun's the FG42, the railgun's the Venom,
+    the lightning gun's the arc. In both the grenade and the Panzerfaust take the launchers', and the BFG, the
+    powers, the mega health and Quake II's railgun stay the game's.
+- **What the worn things are called** (`profiles/thing_labels.hpp`, M77gh): a table from each game's models to
+  the name and the bar picture that game has for them; lent things carry their own (`title`, `icon`), ours have
+  names alone. Each bar and pickup line reads it: Quake's (`client/remix_names.hpp`: the server's `localinfo`
+  names, the pictures put over the status bar's), Quake II's (`q2/server/q2_bar.cpp`: the item names and
+  pictures the server lists, so a joined player sees them too) and Quake III Arena's
+  (`q3/client/q3_worn_names.hpp`: the weapon bar and the pickup line). A picture whose file is not there
+  leaves the played game's.
 - **Another game's items** (`cr_items`: empty the played game's, `q1` Quake's, `q2`
   Quake II's): a game's own maps played with the other game's items, and the HUD that shows them is
   that game's (M18u4). The played game's rules keep their numbers and the map its class names;
@@ -1286,7 +1301,7 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   that game stands it, and the window colours the classic models through the classic palette
   and spreads Quake II hand's firing frames over the classic view models' own.
   Return to Castle Wolfenstein's rules fire them with nothing renamed (`sv_wear q1`, `q2` or `q3`,
-  `rtcw/defs/rtcw_worn_arms.hpp`), and its window draws and sounds each by the arm's name off the
+  set by `cr_items`; `rtcw/defs/rtcw_worn_arms.hpp`), and its window draws and sounds each by the arm's name off the
   remix's packs (`rtcw/client/rtcw_worn_looks.hpp`): in every hand, in the air and on the bar.
   The players' figure is a part of its own: `cr_player` (empty each game's own, `q1`
   Quake's, `q2` Quake II's) draws every player as that game's figure, its frames

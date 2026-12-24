@@ -272,6 +272,17 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
     int32_t& sent = fx.game_beams[line.owner];
     if (scene.time_ms >= sent && scene.time_ms - sent < kBeamResendMs) continue;
     sent = scene.time_ms;
+    if (line.fire) {  // the shared thrown fire, told as every game's rules tell it
+      Effect stream;
+      stream.kind = EffectKind::named_trail;
+      stream.name = "ge_flame";
+      stream.entity = line.owner + 1;
+      stream.line = true;
+      stream.at = line.from;
+      stream.end = line.to;
+      fx.effects.push_back(stream);
+      continue;
+    }
     const float reach = body_reach(scene, line.from, line.to, line.owner);
     Effect beam;
     beam.kind = EffectKind::beam;

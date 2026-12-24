@@ -22,6 +22,7 @@
 // ge:test tests/shooters_edge_q3_obituary_test.cpp
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -29,12 +30,21 @@
 #include "shooters_edge/q3/defs/q3_figure.hpp"
 #include "shooters_edge/q3/defs/q3_figure_files.hpp"
 
+namespace shooters_edge::server {
+struct Q3Wear;
+}
+
 namespace shooters_edge::client {
 
 // The console's line for a death (no line end): `means` an obituary's number (q3_arms.hpp's
 // Q3Means), `killer` "" when no player did it, `own` true when the victim did it himself.
 std::string q3_death_line(int32_t means, std::string_view victim, std::string_view killer, bool own,
                           ge::classic::Q3Voice voice);
+
+// The line of a death by a weapon another game lends in the slot `means` names under `wear`
+// (classic/lent_deaths.hpp); "" when it is none.
+std::string q3_lent_death_line(const server::Q3Wear* wear, int32_t means, std::string_view victim,
+                               std::string_view killer, bool own);
 
 // The line centred for the killer: "You fragged <victim>", and when no teams play a second line
 // with the killer's place (`rank` from 0, `tied`) and score.

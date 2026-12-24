@@ -1,9 +1,19 @@
-Status: open
+Status: done
 Milestone: **Return to Castle Wolfenstein's things in Quake II and Quake III Arena**: `cr_items rtcw` there too
 Exit: each game's full install played with its weapons and items by role, its slots tested
-Labs: `se-client --remix-items=1`
+Labs: `se-client --remix-items=1`, `se-q3-world --remix-game=rtcw`
 
-Needs M77gg. Both games' rules name their things in code and wear another game's by name (`sv_wear`), so each
-needs a table of names from the lent records (`classic/lent_things.hpp`) rather than Quake's arsenal rows; and
-Quake's bar and its pickup words still say the Quake weapon's name under any `cr_items`, which this row puts
-right for every pair.
+Done 2026-12-23. Both games' rules wear what the module lends by `sv_wear rtcw`: `q2/server/q2_lent_arms.hpp`,
+`q3/server/q3_lent_wear.hpp`. The numbers are the module's own (M77gg); the tests use
+`labs/lent_sample.hpp`. Its names and pictures (`title`, `icon`) are still to be filled in there. The lightning
+gun's place takes the Tesla gun everywhere, by one word (`kArcSlotTakes`), and the flamethrower is ready in every
+game, for joined players too.
+
+Another game's material scripts are read apart from the played game's and only add to them
+(`SearchPath::guest_sources`): in one text Return to Castle Wolfenstein's hid Quake III Arena's skies and lamps.
+
+For every pair of games: the bar's icons and the pickup words are the worn things' own
+(`profiles/thing_labels.hpp`), and a death by a lent weapon names it.
+
+Left as it was: a stock Quake II client on such a server has no picture for a thing of another game, as it has no
+model for it; bots judge the Tesla gun by its damage, not its short reach.
