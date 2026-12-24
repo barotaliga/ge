@@ -14,7 +14,7 @@
 // - **Kills** are a match's, off its death lines. The score is no count of them: an objective, a
 //   medic's care and a box of ammunition score too.
 //
-// ge:summary Return to Castle Wolfenstein's player's blows, hits and kills counted for classic remix
+// ge:summary The player's blows, hits and kills in Return to Castle Wolfenstein, for classic remix
 // ge:keywords rtcw remix rtcwownfight rtcw_own_fight_state cr_hurt cr_hitsound cr_awards hit-count
 // ge:keywords blow-count kill-count damage-direction precise-rounds
 // ge:skill shooter classic
