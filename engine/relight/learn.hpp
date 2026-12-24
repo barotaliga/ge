@@ -56,9 +56,16 @@ void learn_lamps(const std::vector<LearnTile>& tiles, const Learnt& from, double
 void learn_falling(const std::vector<LearnTile>& tiles, std::span<const bake::Light> lights,
                    double hold, Learnt& at, const std::atomic<bool>* stop = nullptr);
 
+// Puts each lamp that no tile the lightmap covers sees back to what `said` has it give. Its shape
+// was learnt from a tile it no longer reaches, or that it reached at the very end of its light,
+// where any colour however great explains what little is there.
+void forget_unseen(const std::vector<LearnTile>& tiles, const Learnt& said, Learnt& at);
+
 // Widens each lamp's near limit until it lights even its nearest tile not much brighter than the
 // brightest it reaches: a lightmap stops at white, and what it cut off right under a lamp is not to
-// come back. A lamp that hangs far from everything keeps its own.
+// come back. A tile the lightmap does not cover (a lamp's own post) may be 8 times as bright
+// at its middle: enough for a lamp's glass, and no white glare off a strength learnt from a wall
+// far away. A lamp that hangs far from everything keeps its own.
 void dim_near(const std::vector<LearnTile>& tiles, Learnt& at);
 
 }  // namespace ge::relight
