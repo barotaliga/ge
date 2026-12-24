@@ -390,9 +390,9 @@ float SoloPlayer::wants(const SoloView& v, const SoloThing& t) const {
   return 0;
 }
 
-// Whether going for it is to go before a gun: a foe who is after him, and shoots, has a line to who
-// takes it; or one stands so near that he would turn his back on him for the way there.
-bool SoloPlayer::under_fire(const SoloView& v, const SoloThing& prize) const {
+// A prize that costs more than it gives: it lies in the sight of an awake shooter, or fetching it
+// leaves one close by unwatched.
+bool SoloPlayer::dear(const SoloView& v, const SoloThing& prize) const {
   const Vec3f there = prize.middle();
   if (length(there - v.me.at) < kDares * 0.5f) return false;  // a step or two
   const Vec3f taken = there + Vec3f{0, 0, v.me.eyes * kStoops};
@@ -436,7 +436,7 @@ void SoloPlayer::pick_prize(Now& now) {
     const float far = length(t.middle() - v.me.at);
     if (far > kGoesNear + (kGoesFar - kGoesNear) * n * n) continue;
     if (best != nullptr && far / n >= worst) continue;
-    if (under_fire(v, t)) continue;
+    if (dear(v, t)) continue;
     best = &t;
     need = n;
     worst = far / n;

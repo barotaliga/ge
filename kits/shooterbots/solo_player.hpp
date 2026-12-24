@@ -123,7 +123,7 @@ class SoloPlayer {
   [[nodiscard]] bool ask_bars(Now& now, const WayGoal& goal, size_t& looks);
   void pick_prize(Now& now);
   [[nodiscard]] float wants(const SoloView& v, const SoloThing& t) const;
-  [[nodiscard]] bool under_fire(const SoloView& v, const SoloThing& prize) const;
+  [[nodiscard]] bool dear(const SoloView& v, const SoloThing& prize) const;
   [[nodiscard]] bool noted(const std::vector<solo_mind::Noted>& list, int32_t thing,
                            double now) const;
 

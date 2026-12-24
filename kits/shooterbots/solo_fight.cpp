@@ -24,7 +24,7 @@ constexpr float kBlade = 60;                   // units a blade reaches
 constexpr float kOwnBlast = 130;               // units, nearer than which his own blast reaches him
 constexpr float kSpread = 11;                  // half of what he aims at, units
 constexpr double kHides = 3, kHidesAgain = 5;  // s
-constexpr double kHidesSoon = 1;               // s, from a gun that is up to speed on him
+constexpr double kHidesSoon = 1;               // s, when the barrels whirl already
 constexpr float kTooHot = 0.9f, kCool = 0.6f;  // of the heat a gun stops at
 constexpr float kTough = 500;                  // health: one worth going up to with a gun that
 constexpr float kUpTo = 180;                   // scatters, so near, units

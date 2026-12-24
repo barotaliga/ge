@@ -1,0 +1,112 @@
+# campaign-habits: audit
+
+Round 1. Read: every changed line of the ten files of the kit and the whole new test, as pushed at
+dc2dd494, beside the reference as it was before and as it is now, with its lab and its tests. First
+the similarity gate over all eleven files against both, source shown in the auditor's own container
+only. Then a search for every run of four words or more that a changed comment or text of yours has in
+common with one of the reference's, and a list of every name new to the kit that the reference has
+too. (measured)
+
+Result: 2 of 11 files resemble, in three comments of a line or two and one name. No file resembles in
+structure, or in the order or worth of its numbers. The outlines the gate fails or warns about are
+judged below: none is a resemblance. Four small mends are asked for, and then it passes. (read)
+
+What is your own throughout: the places missed and left out of the ways, a leap weighed with all others
+over the same gap, the question of what shuts him off spread over turns, the other place to do a thing
+from, the guns loaded in a quiet by what they are worth, the waits that never repeat, the breath in
+the rule for saves. The reference has no counterpart to most of these, and builds the rest otherwise.
+Where the two do the same, it is what the answers said a player must do. Your numbers are your own
+settings, a few of them near to those in the answers, and are kept in groups and an order of your
+own. (read)
+
+## 1
+
+kits/shooterbots/way.hpp: no resemblance. (read)
+
+- Line 49, which the gate fails, is the outline of a header: rows of plain values with a default and a
+  remark each. The names, the rows and what they are for are others.
+
+## 2
+
+kits/shooterbots/way.cpp: no resemblance. (read)
+
+- The gate warns of the new class's `work`, whose outline is a short loop that may leave early. What it does
+  has no counterpart.
+
+## 3
+
+kits/shooterbots/solo_level.hpp: resembles, in two comments. (read)
+
+- The remark over `spun_up`, line 86: the picture of a gun that has come up to speed, and its words,
+  are too near. The answers used those words, which was the reader's slip, not yours. Say it anew, and
+  the remark on `kHidesSoon` in the file under 8 along with it.
+- The remark over `doomed`, line 118: the first of its two examples has the same words. Take
+  another example, or say it otherwise.
+- The outline that the gate warned you of here is a list of plain values: nothing in it.
+
+## 4
+
+kits/shooterbots/solo_mind.hpp: no resemblance. (read)
+
+- Line 19 is an outline of small rows again. The memory of misses, of guns to fill and of what is in vain
+  is grouped as nothing in the reference is.
+
+## 5
+
+kits/shooterbots/solo_player.hpp: no resemblance. (read)
+
+- Line 51 is the outline of a class's head, as in the first round. No name in it is shared but
+  the one under 7.
+
+## 6
+
+kits/shooterbots/solo_player.cpp: no resemblance. (read)
+
+- The gate's warnings here hold small functions of yours against a part of one very long one. The parts
+  it picks do other things.
+
+## 7
+
+kits/shooterbots/solo_seek.cpp: resembles, in one comment and one name. (read)
+
+- The remark over `under_fire`, lines 393 and 394: the second half, on turning his back, has the same
+  words, and the first half begins alike. Say it anew.
+- The name `under_fire` stands for the same question there. Give it another, here and in
+  the class (5).
+- The function's body is your own: one pass over all foes for both questions, by the level's rows, with
+  other distances and the stoop as a share of his height.
+- `kShotAt` is a name the reference has too, for another thing. It may stay.
+- `aim_at` and `settle_aims`, which the gate fails against the older state, are held against that same
+  long function. Neither the steps nor their order agree.
+
+## 8
+
+kits/shooterbots/solo_fight.cpp: no resemblance. (read)
+
+- `kCool` is a name the reference has too, for a like limit. It is the everyday word for it, with
+  another worth, and may stay.
+- The second clock and its double length are a fact from the answers. How the clocks stand still for a blink
+  is your own.
+- The remark on the blink shares a few everyday words, no thought and no picture.
+
+## 9
+
+kits/shooterbots/solo_run.hpp: no resemblance. (read)
+
+- Line 40, which the gate warned you of, is the list of rules for a run. The order and the worth of
+  its values are others.
+
+## 10
+
+kits/shooterbots/solo_run.cpp: no resemblance. (read)
+
+- Line 16 is an outline of small rows. Nothing in it.
+
+## 11
+
+tests/shooterbots_solo_habits_test.cpp: no resemblance. (read)
+
+- `played`, line 52, fills the kit's own table of calls. Whoever fills it comes to that shape, for the
+  table gives the names and the order. Yours passes the calls on to the hall, with the plan and the
+  rules of the test.
+- The rooms, what is bent in them and the names of the tests have no counterpart.
