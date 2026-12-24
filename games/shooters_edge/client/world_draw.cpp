@@ -741,10 +741,12 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // The smoke lit as the room round it is: a puff (a particle that spreads) shines the light
     // where it was born, the blasts' and the flames' smoke the light where they are.
     f.lit_births.assign(fx.births.begin(), fx.births.end());
-    // Quake's classic look (not a 46 map's, not Quake II's): the effects' specks stepped by the
-    // classic rules, each frame's handed to the pool as opaque squares that live that frame alone
-    // (app/classic_particles.hpp); every other look flies them as thrown.
-    const bool quake_specks = lk == look::Look::classic && f.picture->q2fx.part_shape < 0 &&
+    // Quake's classic look (not a 46 map's, nor Quake II's unless Quake's things are lent there):
+    // the effects' specks stepped by the classic rules, each frame's handed to the pool as opaque
+    // squares that live that frame alone (app/classic_particles.hpp); every other look flies them
+    // as thrown.
+    const bool quake_specks = lk == look::Look::classic &&
+                              (f.picture->q2fx.part_shape < 0 || f.lent_specks) &&
                               f.speck_palette.size() >= 768;
     if (quake_specks) {
       // Under vid_ref gl in the palette the 3D-card renderer uploaded (raised to its gamma).

@@ -37,6 +37,10 @@
 
 namespace shooters_edge::client {
 
+// This game's eye over a standing player's place, units: what leaves the weapon (its brass) is
+// placed from there, so it keeps its place in the view under rules whose eye stands lower.
+constexpr float kQ3LentEye = 26;
+
 struct Q3LentState {
   struct Seen {
     int32_t model = 0, seen_ms = 0;

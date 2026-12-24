@@ -66,7 +66,7 @@ bool monster_spit_hit(const FxScene& l, FxState& s, const Effect& e, const doubl
   if (e.code != 7 && e.code != 8) return false;
   const fx::MonsterShot kind = e.code == 7 ? fx::MonsterShot::acid : fx::MonsterShot::flame;
   if (!s.on.monsters) {
-    fx::classic_spit_hit(kind, p, s.seed++, s.palette, &out.births);
+    fx::classic_spit_hit(kind, p, s.seed++, first_shades(s), &out.births);
     return true;
   }
   // The way it flew: the nearest shot of its kind gone this frame (else straight down).
@@ -265,7 +265,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
           const int specks = e.kind == EffectKind::spike ? 10 * e.count : 20 * e.count;
           if (!throw_scripted(s, e.kind == EffectKind::spike ? "spike" : "gunshot", p,
                               toward(p, eye).data(), e.count, -1e9, t, out))
-            fx::impact(p, specks, s.seed++, s.palette, &out.births);
+            fx::impact(p, specks, s.seed++, first_shades(s), &out.births);
         }
         break;
       }
@@ -291,7 +291,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
                     arc     ? 50
                     : burst ? e.count
                             : 20 * e.count,
-                    arc, s.seed++, s.palette, &out.births, burst ? v : nullptr);
+                    arc, s.seed++, first_shades(s), &out.births, burst ? v : nullptr);
         }
         // Under r_blood the blow's own wound (bleed_fx, along the striker's line).
         if (s.on.decals && !arc && !s.on.blood)
@@ -302,11 +302,11 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         // A player's own warp is the dust's when it is on: its fog is not thrown over it.
         if ((!s.on.warps || !near_warp(s.warps, e.at, t)) &&
             !throw_scripted(s, "teleport", p, kUpWay, 1, -1e9, t, out))
-          fx::teleport_splash(p, s.seed++, s.palette, &out.births);
+          fx::teleport_splash(p, s.seed++, first_shades(s), &out.births);
         break;
       case EffectKind::lava:
         if (!throw_scripted(s, "lava", p, kUpWay, 1, -1e9, t, out))
-          fx::lava_splash(p, s.seed++, s.palette, &out.births);
+          fx::lava_splash(p, s.seed++, first_shades(s), &out.births);
         break;
       case EffectKind::beam: {
         if (take_lent_hit(l, s, e, eye_map, t, out)) break;
@@ -358,7 +358,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         const ge::camera::Vec3 way = engine_point(e.way * 15);
         const double v[3] = {way.x, way.y, way.z};
         if (!throw_scripted(s, "particle", p, toward(p, eye).data(), e.count, -1e9, t, out))
-          fx::burst(p, e.count, e.colour, v, s.seed++, s.palette, &out.births);
+          fx::burst(p, e.count, e.colour, v, s.seed++, first_shades(s), &out.births);
         break;
       }
       case EffectKind::named: {  // a mod's own effect: the files' of its name, or nothing

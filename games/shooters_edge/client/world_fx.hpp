@@ -98,6 +98,7 @@
 #include "shooters_edge/app/muzzle.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
+#include "shooters_edge/client/both_palettes.hpp"
 #include "shooters_edge/client/chain.hpp"
 #include "shooters_edge/client/creature_fx.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -318,6 +319,8 @@ struct FxState {
   struct LentShot {
     ge::shooter::Vec3f at{};
     int model = 0;
+    int entity = 0;
+    ge::shooter::Vec3f way{};  // the way it last moved, unit; zero: not seen to move
   };
   struct LentBolt {
     int entity = 0;
@@ -341,6 +344,9 @@ struct FxState {
   double fired_s = -1e9;         // the held gun's last flash (barrel_wisp)
   std::vector<LitGlow> glows;    // the scripted effects' lights still fading
   std::vector<uint8_t> palette;  // the pack's (gfx/palette.lmp), set once: the classic specks'
+  // Quake's and Quake II's own while a remix opens both, else empty: each game's effects number
+  // their colours in its own palette (`first_shades`, `second_shades`). Set by the caller.
+  BothPalettes palettes;
   std::vector<ge::render::Blast> blasts;  // the enhanced explosions' and hits' puffs, live
   std::vector<ge::render::Blast> mains;   // the explosions' main balls, for their light
   std::vector<WetFlash> wet_flashes;      // the flashes of the blasts under water, a moment each
@@ -642,14 +648,14 @@ struct LentHand {
 // WHAT A LENT WEAPON'S SHOT LEFT WHERE IT STRUCK, for the game that lends it to draw as its own
 // (world_fx_lent.cpp): the played game's classic effect is not drawn for it. Map units.
 struct LentHit {
-  enum class Kind : uint8_t { blast, wall, blood, bolt };
+  enum class Kind : uint8_t { blast, wall, blood, bolt, rail };
   Kind kind = Kind::wall;
   int model = 0;         // the missile that burst, in the rules' model list; 0: not known
   bool missile = false;  // a missile's hit without a blast, not a round's
   bool own = false;      // the player's own shot
   int entity = 0;        // a bolt's holder (its hit on a wall too); 0: a round's or a missile's
   int count = 1;         // the rounds that struck there
-  ge::shooter::Vec3f at{}, end{};  // a bolt's root and end
+  ge::shooter::Vec3f at{}, end{};  // a bolt's or a rail's root and end
   ge::shooter::Vec3f normal{};     // the face struck; zero: none (a body, the open)
 };
 
@@ -969,6 +975,8 @@ bool own_aim_at(const FxScene& l, const sh::Vec3f& eye_map, const sh::Vec3f& at)
 bool take_lent_blast(const FxScene& l, const FxState& s, const sh::Vec3f& at, FxFrame& out);
 bool take_lent_hit(const FxScene& l, FxState& s, const Effect& e, const sh::Vec3f& eye_map,
                    double t, FxFrame& out);
+// A lent weapon's rail along `e`, its strike with it: true when the lending game draws it.
+bool take_lent_rail(const FxScene& l, const FxState& s, const Effect& e, FxFrame& out);
 // The lent bolts alight handed over, and the lent missiles in flight kept for the next frame.
 void step_lent_shots(const FxScene& l, FxState& s, double t, FxFrame& out);
 // A DEAD BODY STRUCK: the rules let a round pass through a corpse (it is no longer solid), so the
@@ -1225,6 +1233,14 @@ void fx_scene(const Listen& l, const ViewState& v, FxScene& out);
 // The palette the effects' specks take their colours from: Quake's gfx/palette.lmp, else
 // Quake II's (the one pics/colormap.pcx carries); empty when the files hold neither.
 void read_fx_palette(const SearchPath& files, std::vector<uint8_t>& out);
+// The palette the colours of Quake's effects are numbered in, and of Quake II's: its own where a
+// remix opens both games, else the played game's.
+inline const std::vector<uint8_t>& first_shades(const FxState& s) {
+  return s.palettes.first.empty() ? s.palette : s.palettes.first;
+}
+inline const std::vector<uint8_t>& second_shades(const FxState& s) {
+  return s.palettes.second.empty() ? s.palette : s.palettes.second;
+}
 // Every `particles/*.fx` the files hold read into `book` in the files' order (a mod's after the
 // game's, so its effect of a name wins). A file that does not read is left out, its fault in
 // `faults` (file, line, the fix).

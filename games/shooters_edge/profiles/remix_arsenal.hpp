@@ -185,6 +185,9 @@ inline constexpr std::string_view kQ1AsQ2Held[] = {
 // row's refire is the weapon's clock; its damage, spread, reach, life and splash are the weapon's
 // own numbers, so the row leaves them 0. It carries up to Quake III Arena's 200.
 inline constexpr int32_t kQ3MostAmmo = 200;
+// How far above the floor Quake III Arena's items stand: they are measured from their middle, 15
+// units over the floor, as Quake II's are.
+inline constexpr int32_t kQ3Lift = 15;
 constexpr WeaponRow q3_worn(int32_t slot, int32_t weapon, Ammo ammo, std::string_view model,
                             std::string_view missile, int32_t pickup_ammo) {
   const ge::classic::Q3Arm& a = ge::classic::q3_arm(weapon);
@@ -210,7 +213,7 @@ constexpr WeaponRow q3_worn(int32_t slot, int32_t weapon, Ammo ammo, std::string
           pickup_ammo > 0 ? model : none,
           pickup_ammo,
           ammo == Ammo::none ? 0 : kQ3MostAmmo,
-          0};
+          kQ3Lift};
 }
 
 // Quake's eight slots as Quake III Arena's weapons, whole: the axe's slot the gauntlet, the
@@ -242,9 +245,6 @@ inline constexpr std::string_view kQ1AsQ3Held[] = {
     "models/weapons2/shotgun/shotgun.md3",   "models/weapons2/plasma/plasma.md3",
     "models/weapons2/railgun/railgun.md3",   "models/weapons2/grenadel/grenadel.md3",
     "models/weapons2/rocketl/rocketl.md3",   "models/weapons2/lightning/lightning.md3"};
-// How far above the floor Quake III Arena's items stand: they are measured from their middle, 15
-// units over the floor, as Quake II's are.
-inline constexpr int32_t kQ3Lift = 15;
 // Quake III Arena's power-ups against Quake's artifacts, which stand 24 units over the floor.
 inline constexpr int32_t kQ3PowerLift = kQ3Lift - 24;
 // Its three armours as Quake III Arena's: the green and the yellow the yellow armour (50), the

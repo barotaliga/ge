@@ -45,7 +45,8 @@ bool rail_line(const FxScene& l, FxState& s, const Effect& e, const double from[
   for (int k = 0; k < 3; ++k) slug.from[k] = from[k], slug.to[k] = to[k];
   slug.t = t;
   s.slugs.push_back(slug);
-  if (s.on.beams) {  // the shared line, in its core's colour
+  if (take_lent_rail(l, s, e, out)) return true;  // its own drawer's: the core and the strike
+  if (s.on.beams) {                               // the shared line, in its core's colour
     static const ge::render::StrandLook* const kRail = ge::render::strand_look("strand.rail");
     trail_line(l, *kRail, drawn_root(s, e.at), e.end, s.seed++, out, kRailTint);
     rail_light(s, drawn_root(s, e.at), e.end, t, kRailTint);

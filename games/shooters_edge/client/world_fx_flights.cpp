@@ -186,8 +186,8 @@ void monster_missiles(const FxScene& l, FxState& s, double t, double dt, FxFrame
         if (len > 1e-4 && len < kMonsterJumpM) {
           for (int c = 0; c < 3; ++c) now.dir[c] = d[c] / len;
           if (!modern)
-            now.count =
-                fx::classic_tracer(kind, from, to, now.count, s.seed++, s.palette, &out.births);
+            now.count = fx::classic_tracer(kind, from, to, now.count, s.seed++, first_shades(s),
+                                           &out.births);
         }
       }
       if (modern) {
@@ -427,7 +427,7 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
         if (!held && far < kBleedJumpM && !own.piece_trail(s, m, from, to, now.count, out)) {
           now.carry = fx::blood_trail(
               from, to, (flags & fx::kTrailGib) != 0 ? fx::kBloodStep : fx::kThinBloodStep,
-              now.carry, s.seed++, s.palette, &out.births);
+              now.carry, s.seed++, first_shades(s), &out.births);
         }
       }
       s.bleeding_next.emplace(m.entity, now);
@@ -575,9 +575,9 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
       } else if (!s.on.trails) {
         if (trail_scripted(s, m.grenade ? "grenade_trail" : "rocket_trail", from, to, out)) {
         } else if (m.grenade) {
-          fx::grenade_trail(from, to, s.seed++, s.palette, &out.births);
+          fx::grenade_trail(from, to, s.seed++, first_shades(s), &out.births);
         } else {
-          fx::rocket_trail(from, to, s.seed++, s.palette, &out.births);
+          fx::rocket_trail(from, to, s.seed++, first_shades(s), &out.births);
         }
       } else if (!m.grenade && !lit) {  // out of the tube, the motor not yet lit
         continue;

@@ -457,6 +457,12 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
   const CastsNone none(list_);  // what the eye looks along casts no shadow
   const Arm& arm = arms_[size_t(fig.weapon)];
   if (arm.item == 0 || !arm.has_hands || arm.hands.model.levels.empty()) return;
+  // Lent, no body of his is drawn to tell where his bolt starts (add_own_weapon does): told here.
+  if (lent_) {
+    const Vec3f under = at_eye + view.forward * kOwnMuzzle[0] + view.right * kOwnMuzzle[1] +
+                        view.up * kOwnMuzzle[2] + gun_shift_;
+    effects_.muzzle(fig.client, {under.x, under.y, under.z});
+  }
   Size need = arm.size;
   if (!fits(need.times(3))) return;  // itself and two shells at most
   const float floor_speed = std::sqrt(fig.pose.velocity[0] * fig.pose.velocity[0] +

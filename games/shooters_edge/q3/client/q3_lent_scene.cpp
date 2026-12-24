@@ -26,7 +26,9 @@ constexpr int32_t kGoneMs = 200;  // an item unseen this long was taken
 constexpr int32_t kRestMs = 100;  // a missile still this long lies where it is
 // The stride's counter: how far it runs a millisecond, afoot at a run, and the slowest that steps.
 constexpr float kStride = 0.4f, kStepSpeed = 5;
-constexpr float kHandsRate = 15;  // the hands' frames a second
+constexpr float kHandsRate = 15;            // the hands' frames a second
+constexpr int32_t kRailMarksNothing = 255;  // a rail that ended in the open or on a body
+constexpr int32_t kFirstColour = 4, kSecondColour = 5;  // a player's as the game is first set
 constexpr int kShotFrames = 6, kAwayFrames = 4;
 
 // How far a landing at `speed` units a second dips the view: by the square of the speed, in the
@@ -91,6 +93,18 @@ void add_hits(Q3LentState& s, const Q3LentTable& table, const FxFrame& fx, int32
     Q3EffectAsk ask;
     ask.at = hit.at;
     ask.weapon = hit_weapon(table, hit, held);
+    if (hit.kind == LentHit::Kind::rail) {
+      // In the colours a new player has; its strike marks the face it ended on, or nothing.
+      const float off[3] = {hit.normal.x, hit.normal.y, hit.normal.z};
+      ask.event = gc::kQ3EvRailTrail;
+      ask.client = hit.own ? 0 : hit.entity;
+      ask.at = hit.end, ask.far = hit.at;
+      ask.parm = hit.normal == Vec3f{} ? kRailMarksNothing : gc::protocol::direction_index(off);
+      ask.colour = kFirstColour, ask.colour2 = kSecondColour;
+      q3_effects_start(ask, time_ms, s.live);
+      continue;
+    }
+    if (hit.kind == LentHit::Kind::wall && ask.weapon == gc::kQ3Railgun) continue;  // its rail's
     ask.parm = -1;  // facing nothing: in the open
     if (!(hit.normal == Vec3f{})) {
       const float off[3] = {hit.normal.x, hit.normal.y, hit.normal.z};
@@ -126,6 +140,7 @@ void q3_lent_scene(Q3LentState& s, const Q3LentTable& table, const FxFrame& fx, 
   if (time_ms < s.now_ms) s = {};  // another level's clock, or this one gone back
   const int32_t since = s.now_ms < 0 ? 0 : std::min(time_ms - s.now_ms, 200);
   const bool first = s.now_ms < 0;
+  const int32_t last_ms = s.now_ms;  // an item missed by a long frame alone was never gone
   s.now_ms = time_ms;
   for (size_t n = 0; n < fx.models.size(); ++n) {
     const Placed& p = fx.models[n];
@@ -139,7 +154,7 @@ void q3_lent_scene(Q3LentState& s, const Q3LentTable& table, const FxFrame& fx, 
     const auto [found, fresh] = s.seen.try_emplace(p.entity);
     Q3LentState::Seen& seen = found->second;
     if (row.item != 0) {
-      if (!first && fx.whole && (fresh || time_ms - seen.seen_ms > kGoneMs)) seen.back_ms = time_ms;
+      if (!first && fx.whole && (fresh || last_ms - seen.seen_ms > kGoneMs)) seen.back_ms = time_ms;
       seen.model = p.modelindex;
       seen.seen_ms = time_ms;
       Q3SceneItem item;
@@ -178,7 +193,7 @@ void q3_lent_scene(Q3LentState& s, const Q3LentTable& table, const FxFrame& fx, 
     scene.shots.push_back(shot);
   }
   add_hand(s, fx.lent_hand, time_ms, since, feet, view, scene);
-  add_hits(s, table, fx, time_ms, feet, scene);
+  add_hits(s, table, fx, time_ms, {feet.x, feet.y, feet.z + kQ3LentEye}, scene);
 }
 
 Q3LentHands q3_lent_hands(const LentHand& hand) {

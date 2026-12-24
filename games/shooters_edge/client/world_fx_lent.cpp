@@ -12,7 +12,7 @@
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_q3_lent_test.cpp
 #include <algorithm>
-#include <span>
+#include <utility>
 
 #include "shooters_edge/client/face_hit.hpp"
 #include "shooters_edge/client/world_fx.hpp"
@@ -23,6 +23,7 @@ namespace {
 
 // How far from where it was last seen a missile may burst: a fast one's flight in a slow frame.
 constexpr float kBurstNearUnits = 160;
+constexpr float kLookBack = 32;  // units back along a missile's way its wall is looked for from
 // A bolt is told a few times a second and stays alight between two of them.
 constexpr double kBoltStaysS = 0.12;
 constexpr double kBoltPulseS = 0.05;
@@ -73,13 +74,23 @@ void light_bolt(const FxScene& l, FxState& s, const Effect& e, double t, FxFrame
 }  // namespace
 
 void step_lent_shots(const FxScene& l, FxState& s, double t, FxFrame& out) {
-  s.lent_shots.clear();
   if (s.lent == nullptr) {
+    s.lent_shots.clear();
     s.lent_bolts.clear();
     return;
   }
-  for (const Placed& p : l.models)
-    if (s.lent->draws_missile(p.modelindex)) s.lent_shots.push_back({p.origin, p.modelindex});
+  const std::vector<FxState::LentShot> before = std::exchange(s.lent_shots, {});
+  for (const Placed& p : l.models) {
+    if (!s.lent->draws_missile(p.modelindex)) continue;
+    FxState::LentShot shot{.at = p.origin, .model = p.modelindex, .entity = p.entity};
+    if (const auto was = std::ranges::find(before, p.entity, &FxState::LentShot::entity);
+        was != before.end() && was->model == p.modelindex) {
+      const sh::Vec3f moved = p.origin - was->at;
+      const float far = sh::length(moved);
+      shot.way = far > 0 ? moved * (1 / far) : was->way;
+    }
+    s.lent_shots.push_back(shot);
+  }
   std::erase_if(s.lent_bolts, [t](const FxState::LentBolt& b) {
     return t > b.until || t < b.until - 2 * kBoltStaysS;
   });
@@ -95,11 +106,13 @@ bool take_lent_blast(const FxScene& l, const FxState& s, const sh::Vec3f& at, Fx
   if (s.lent == nullptr) return false;
   const FxState::LentShot* shot = shot_near(s, at);
   if (shot == nullptr) return false;  // another thing's blast: the played game's own
-  // It faces off what stopped it: the face straight on from where it was last seen.
+  // It faces off what stopped it: the face straight on the way it flew. (Where it was last drawn
+  // may lie past the blast, which the rules stand a little off the wall.)
+  const sh::Vec3f from = shot->way == sh::Vec3f{} ? shot->at : sh::mad(at, -kLookBack, shot->way);
   out.lent_hits.push_back({.kind = LentHit::Kind::blast,
                            .model = shot->model,
                            .at = at,
-                           .normal = normal_at(l, shot->at, at)});
+                           .normal = normal_at(l, from, at)});
   return true;
 }
 
@@ -130,6 +143,17 @@ bool take_lent_hit(const FxScene& l, FxState& s, const Effect& e, const sh::Vec3
                            .count = std::max(1, e.count),
                            .at = e.at,
                            .normal = wall ? normal_at(l, eye_map, e.at) : sh::Vec3f{}});
+  return true;
+}
+
+bool take_lent_rail(const FxScene& l, const FxState& s, const Effect& e, FxFrame& out) {
+  if (s.lent == nullptr || s.on.beams) return false;
+  out.lent_hits.push_back({.kind = LentHit::Kind::rail,
+                           .own = e.entity == l.own && l.own != 0,
+                           .entity = e.entity,
+                           .at = e.at,
+                           .end = e.end,
+                           .normal = normal_at(l, e.at, e.end)});
   return true;
 }
 

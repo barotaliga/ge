@@ -12,10 +12,6 @@
 
 namespace shooters_edge::client::detail::q3_things {
 
-namespace {
-constexpr float kEyeHeight = 22;  // the rules' eye over the player's place, units
-}
-
 bool Q3Things::draws_model(int modelindex) const {
   if (!lent_ || modelindex <= 0 || size_t(modelindex) >= lends_.rows.size()) return false;
   const Q3LentTable::Row& row = lends_.rows[size_t(modelindex)];
@@ -40,7 +36,7 @@ ThingsDrawn Q3Things::lent_frame(const ThingsFrame& f) {
   if (f.fx == nullptr || f.map == nullptr || f.look == nullptr || f.eye == nullptr) return {};
   const auto time_ms = int32_t(double(f.eye->seconds) * 1000.0);
   if (time_ms != now_ms_) before_ms_ = now_ms_, now_ms_ = time_ms;
-  Vec3f feet = {f.eye->eye[0], f.eye->eye[1], f.eye->eye[2] - kEyeHeight};
+  Vec3f feet = {f.eye->eye[0], f.eye->eye[1], f.eye->eye[2] - kQ3LentEye};
   q3_lent_scene(lent_state_, lends_, *f.fx, time_ms, feet, {f.eye->pitch, f.eye->yaw, f.eye->roll},
                 lent_scene_, holograms_at_);
   lent_hands_ = q3_lent_hands(f.fx->lent_hand);

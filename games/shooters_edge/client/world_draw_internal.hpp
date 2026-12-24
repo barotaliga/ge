@@ -275,6 +275,7 @@ struct WorldDraw {
   // in the pack's palette.
   shooters_edge::effects::ClassicParticles classic_specks;
   std::vector<uint8_t> speck_palette;
+  bool lent_specks = false;  // Quake's specks may fly in Quake II (WorldRead's)
   // The same raised to the 3D-card renderer's gamma (the content row's gl_gamma), made once.
   double speck_gamma = 0;
   std::vector<uint8_t> speck_gl_palette;
@@ -356,6 +357,7 @@ struct WorldRead {
   // on a thread of its own beside the read. Always valid.
   std::future<std::vector<float>> classic_grade;
   std::vector<uint8_t> speck_palette;  // the pack's, for the classic specks (WorldDraw's)
+  bool lent_specks = false;  // both paletted games' files are open: the specks are Quake's
   ge::brush::LightProbe probe;
   ge::render::TracePack trace;  // the map's faces for r_raytrace's rays (world_rays.hpp)
   MaterialsReadPtr materials;   // a 46 map's (world_materials.hpp)

@@ -548,6 +548,9 @@ void ready_fx(MainRun& r, cl::FxState& s) {
     s.palette.clear();
   }
   if (s.palette.empty()) s.palette = fx_palette;
+  // Each game's effects in its own colours while the remix's files hold two paletted games.
+  const cl::RemixFiles& remix = r.late.remix;
+  s.palettes = remix.from_files() ? cl::read_both_palettes(remix.files) : cl::BothPalettes{};
   s.book = &fx_book;
 }
 

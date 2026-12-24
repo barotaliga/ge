@@ -62,6 +62,7 @@
 #include "shooters_edge/classic/own_figure.hpp"
 #include "shooters_edge/classic/own_items.hpp"
 #include "shooters_edge/classic/own_weapons.hpp"
+#include "shooters_edge/client/both_palettes.hpp"
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -317,7 +318,11 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     const std::span<const uint8_t> other = game_palette(files, other_store, *from);
     if (other.size() >= 768) map_palette.assign(other.begin(), other.end());
   }
-  r->speck_palette = palette_copy;  // the classic specks' colours (classic_particles.hpp)
+  // The classic specks' colours (classic_particles.hpp). Their numbers are always Quake's, so
+  // with another paletted game's files open beside (classic remix) they are painted by Quake's.
+  r->speck_palette = read_both_palettes(files).first;
+  r->lent_specks = !r->speck_palette.empty();
+  if (!r->lent_specks) r->speck_palette = palette_copy;
   if (grey.empty() && game.game->palette_look) r->grade_palette = palette_copy;
   if (!r->grade_palette.empty())
     r->classic_grade =

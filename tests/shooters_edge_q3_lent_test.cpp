@@ -78,11 +78,15 @@ TEST(lent_scene_sorts_a_frame) {
   CHECK(!scene.shots[0].resting);
 
   // Back after its time: it grows in from now.
+  cl::q3_lent_scene(state, table, fx, 2990, {}, {}, scene, holograms);
   fx.models = {placed(7, 2, 64)};
   cl::q3_lent_scene(state, table, fx, 3000, {}, {}, scene, holograms);
   CHECK(scene.items[0].back_ms == 0);
   cl::q3_lent_scene(state, table, fx, 3100, {}, {}, scene, holograms);
   CHECK(scene.items[0].back_ms == 100);
+  // A frame that took a second leaves it as it stood: it was never gone.
+  cl::q3_lent_scene(state, table, fx, 4100, {}, {}, scene, holograms);
+  CHECK(scene.items[0].back_ms == 1100);
 }
 
 // What a lent weapon's shot left is Quake III Arena's own burst, with its light and its mark, for
@@ -113,6 +117,26 @@ TEST(lent_blasts_are_its_own) {
   CHECK(scene.lines.empty());
   cl::q3_lent_scene(state, table, fx, 2100, {}, {}, scene, holograms);
   CHECK(scene.effects.empty());
+}
+
+TEST(lent_rail_has_its_core_and_its_strike) {
+  const cl::Q3LentTable table = cl::q3_lent_table(kNames);
+  cl::Q3LentState state;
+  cl::Q3Scene scene;
+  std::vector<size_t> holograms;
+  cl::FxFrame fx;
+  cl::LentHit rail{.kind = cl::LentHit::Kind::rail, .own = true, .entity = 1, .end = {90, 0, 0}};
+  rail.normal = {-1, 0, 0};
+  fx.lent_hits = {rail};
+  cl::q3_lent_scene(state, table, fx, 1000, {}, {}, scene, holograms);
+  CHECK(scene.effects.size() == 2);
+  CHECK(scene.effects[1].weapon == gc::kQ3Railgun && scene.effects[1].facing.x == -1);
+  CHECK(scene.effects[1].colour[2] == 1);  // blue, not the black no one would see
+  // Ended in the open: the core alone.
+  state = {};
+  fx.lent_hits[0].normal = {};
+  cl::q3_lent_scene(state, table, fx, 2000, {}, {}, scene, holograms);
+  CHECK(scene.effects.size() == 1);
 }
 
 TEST(lent_hand_is_the_viewers_own_figure) {

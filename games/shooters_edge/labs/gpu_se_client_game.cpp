@@ -597,6 +597,8 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     cl::lend_hand(lent_hand, weapon_names, {me.velocity, me.on_ground, &status}, world[1].get(),
                   eye, eye.time_s, hand, fx);
   };
+  fx_state.lent = cl::world_lent(world[1].get());
+  if (remix.from_files()) fx_state.palettes = cl::read_both_palettes(files);
   for (int i = 0; i < 80; i++) {
     cl::listen_frame(l, {});
     t += 0.013;
@@ -811,9 +813,14 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       const ge::hud::CrosshairSettings crosshair;  // the default mark
       se::Status listen_status = cl::status_of(l, t);
       listen_status.picked_model = pickups.model, listen_status.picked_at_s = pickups.at_s;
-      if (lent_screen != nullptr &&
+      // Read off the other game's own files, which the lab keeps in `files` while it draws.
+      if (library.empty()) std::swap(files, remix.files);
+      const bool lent_hud =
+          lent_screen != nullptr &&
           lent_screen->draw_listen(overlay, l.rules, files, remix, listen_status, !l.campaign_host,
-                                   &crosshair, {}, t, static_cast<int>(w), static_cast<int>(h))) {
+                                   &crosshair, {}, t, static_cast<int>(w), static_cast<int>(h));
+      if (library.empty()) std::swap(files, remix.files);
+      if (lent_hud) {
         view.shift_y = 0;  // Quake III Arena's HUD, over the rules wearing its things
       } else if (cl::draw_q2_bars(overlay, own_bar, worn_bar, l.rules, files, remix,
                                   sq != nullptr ? cl::worn_status(*sq, t) : cl::status_of(l, t),
