@@ -174,7 +174,8 @@ struct WorldDraw {
   // the TAA history the last resolve wrote, else the HDR target for both).
   wgpu::BindGroup post_group[2][2];
   // r_scale: the output's size (the window's), the scale the targets were made at, and TAA-U's
-  // resolve to the output while it is under 1 (its jitter counted by `taa_frame`).
+  // resolve to the output while it is under 1 or smoothed at full size (its jitter counted by
+  // `taa_frame`).
   uint32_t out_w = 1, out_h = 1;
   // The part of it the 3D view is drawn in (world_draw.hpp's picture_rect), its size the targets'.
   ViewRect seen;
@@ -308,6 +309,7 @@ struct WorldDraw {
   // MetalFX's side device was asked for (the first targets that want it), and came up; the targets
   // are made for it (else the temporal FSR resolve stands in); the log was told it is missing or
   // failed.
+  bool resolved = false;  // the targets made for a resolve (look::resolves)
   bool metalfx_tried = false, metalfx_ready = false, metalfx_on = false, metalfx_said = false;
   ge::brush::LightProbe probe;
   // THE WINDOWS AS REAL GLASS (r_glass, world_draw_glass.cpp): what the read found, kept until the
@@ -403,10 +405,17 @@ gr::FlatFog world_fog(const WorldDraw& f, const gr::FrameView& view, const FxFra
 bool brings_lit_fog(const WorldDraw& f);
 // Its light's passes, with the volume of the fog in areas made with room for it.
 void create_air_fog(ge::gpu::Device& d, WorldDraw& f);
-// `lit`: the frame is one the living light lights. Then `view.flat_fog` is lit by the sky, the
-// lamps and the moment's lights as soon as the map's air is worked out, faded in from its one
-// colour. Before the frame's uniforms.
-void light_air_fog(ge::gpu::Device& d, WorldDraw& f, gr::FrameView& view, bool lit);
+// Whether the fog this frame is the game's own air (`FxFrame::distance_fog`), its colour the
+// game's.
+bool games_air(const WorldDraw& f, const FxFrame& fx);
+// What lights the fog: nothing, it is drawn in the one colour it was given (the classic look, a
+// game's own air); the light round the eye, one colour that follows it from room to room (the
+// modern look without the living light: r_raytrace, r_living 0); or the living light, by the sky,
+// the lamps and the moment's lights where each part of it hangs, as soon as the map's air is worked
+// out, faded in from the light round the eye.
+enum class FogLight : uint8_t { none, eye, living };
+// Lights `view.flat_fog`, before the frame's uniforms.
+void light_air_fog(ge::gpu::Device& d, WorldDraw& f, gr::FrameView& view, FogLight by);
 // The fog in areas, into `f.staged`.
 void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view, bool modern,
                       double gain);
@@ -428,9 +437,9 @@ void create_modern_map(ge::gpu::Device& d, WorldDraw& f);
 // The windows' mirror at the targets' size (world_draw_glass.cpp).
 void bind_world_glass(ge::gpu::Device& d, WorldDraw& f);
 
-// r_scale_smooth 4 asked for while r_scale is under 1.
+// r_scale_smooth 4 asked for.
 inline bool wants_metalfx(const WorldDraw& f) {
-  return f.picture && f.scale < 1 && f.picture->scale_smooth == 4;
+  return f.picture && f.resolved && f.picture->scale_smooth == 4;
 }
 
 // MetalFX's shared images and scaler for the targets and the window's size, its side device and its
@@ -468,9 +477,13 @@ inline bool make_metalfx_targets(ge::gpu::Device& d, WorldDraw& f) {
   return ok;
 }
 
+// The look the world is drawn in: the one it was read for until it is made again (world_draw.cpp).
+look::Look world_look(const WorldDraw& f);
+
 inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
   f.scale = f.picture ? look::render_step(*f.picture) : 1.0;
-  const bool upscale = f.scale < 1;
+  f.resolved = f.picture && look::resolves(*f.picture, world_look(f));
+  const bool upscale = f.resolved;
   if (f.picture)
     f.seen = picture_rect(*f.picture, int(f.out_w), int(f.out_h));
   else

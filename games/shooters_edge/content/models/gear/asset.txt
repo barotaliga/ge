@@ -1,0 +1,18 @@
+# Gear of our own for Quake, QuakeWorld and Quake II: what lets a player last longer or carry more.
+# The plainest things that do it: a fire screen and an iron parasol with a cell's lamp each, a cuff
+# that feeds an ember into the arm, a little stove, a yoke with two pails, a pack-frame. Seen across a
+# room in passing. SPEC.md is what they must hold; nothing of any game's own is read by the builder.
+# Built by `ge asset build gear`.
+builder: build.py
+source: sculpt.py
+source: ../../kit/item_bake.py
+source: ../../kit/item_coat.py
+source: ../../kit/fittings.py
+source: ../../kit/sdf.py
+source: ../../kit/shapes.py
+source: ../../kit/charts.py
+source: ../../kit/mesh.py
+source: ../../kit/light.py
+source: ../../kit/palette.py
+source: ../../kit/png.py
+budget-kib: 4096

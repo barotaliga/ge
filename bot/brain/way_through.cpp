@@ -10,6 +10,7 @@
 #include "bot/brain/fighter_parts.hpp"
 #include "bot/brain/jam.hpp"
 #include "bot/brain/pilot_movers.hpp"
+#include "bot/brain/pilot_parts.hpp"
 #include "bot/brain/pilot_rim.hpp"
 #include "bot/brain/way_bosses.hpp"
 #include "bot/brain/way_chart.hpp"
@@ -138,11 +139,14 @@ void way_complete_init(Fighter& f, const MapNav& nav, const ge::shooterbots::Bot
   way_shot_currents(f, nav, s, spec, blocks);
 }
 
+constexpr size_t kShutNamed = 12;  // this few doors shut are named in the plan's log
+
 void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbots::BotView& s,
               int me, double t) {
   const sb::NavGraph& g = nav.graph;
   const sh::Vec3f self = s.sv.edicts[static_cast<size_t>(me)].origin;
   find_jam(w, f, s, me, t);
+  way_tend_fall(w, s.sv.edicts[static_cast<size_t>(me)].velocity.z, t);
   // At a button of the plan: pressed (or shot) by the fighter's own hands, while a gun he goes
   // for has the plan's say too (hangar1's secret wall, beside him, held his way to the gun past it
   // shut for six minutes: the hands only ever pressed a button the plan was going to).
@@ -182,12 +186,17 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   const bool carried = mine.mode == sb::PilotMode::ride && (me_e.flags & sh::kFlagOnGround) != 0 &&
                        me_e.groundentity > 0;
   const bool riding = (carried || mine.climbing) && f.objective >= 0;
-  if (!riding) w.ride_since = -1;
-  if (riding && w.ride_since < 0) w.ride_since = t;
   // On a lift that stands under him he plans again soon: it may want its button (below).
-  const bool stands =
-      carried && s.sv.edicts[static_cast<size_t>(me_e.groundentity)].velocity.z == 0;
-  if (riding && t - w.ride_since < (stands ? kWayStands_s : kWayRide_s)) return;
+  const Vec3f borne =
+      carried ? s.sv.edicts[static_cast<size_t>(me_e.groundentity)].velocity : Vec3f{};
+  const bool stands = carried && dot(borne, borne) == 0;
+  // Counted anew when it stops, starts or turns: a train stands for a moment at each of its
+  // corners, and long after he got on that was a lift that stood (e3m4's, just where he was to step
+  // off).
+  const int leg = !riding ? -1 : stands ? 0 : borne.x != 0 || borne.y != 0 ? 1 : 2;
+  if (leg != w.ride_leg) w.ride_since = t;
+  w.ride_leg = leg;
+  if (riding && !way_ride_replans(borne, carried, t - w.ride_since)) return;
   // Nor in the air: thrown off a fast plat at e1m8's low pull he planned from over its shaft, back
   // down it, and landed on its top with that plan, to and fro for minutes.
   if (f.objective >= 0 && (me_e.flags & sh::kFlagOnGround) == 0 &&
@@ -266,7 +275,10 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
           calms      ? bw.free || bw.modelindex <= 0
           : by_doors ? read
                      : pressed || all || ((bs.doors.empty() || bs.counted) && st.done && !in_pad);
-      if (now && !st.done) w.stats.steps_done++;
+      if (now && !st.done) {
+        w.stats.steps_done++;
+        st.pressed_at = t;
+      }
       st.done = now;
       // Its door stands open from the start and nobody has shut it yet: not a button pressed once
       // and let go of (city1's gate, shut behind him by the trigger before it: the button that
@@ -387,8 +399,10 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
         keyed = true;
         held = held || (items & kd.bit) != 0;
       }
-    held = held ||
-           way_touch_opened(w, g, s.sv.edicts[static_cast<size_t>(w.locked[k])], w.locked[k], self);
+    held =
+        held ||
+        way_touch_opened(w, g, s.sv.edicts[static_cast<size_t>(w.locked[k])], w.locked[k], self) ||
+        way_door_coming(w.steps, nav.movers, w.locked[k], t);
     // A killing field is never hoped open (boss1's before its wall button: walked into, he died).
     const bool field = std::find(w.fields.begin(), w.fields.end(), w.locked[k]) != w.fields.end();
     // Nor, at first, one a button not yet pressed opens (`way_button_opens`): unless he has had
@@ -661,6 +675,8 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     if (w.log && st.done && !st.ever && !st.unshut &&
         (st.opens || st.kind == WayKind::key || way_exit(st)))
       w.log->push_back("  way: " + way_chart_line(f, st));
+    if (st.done && !st.was_done) st.presses++;
+    st.was_done = st.done;
     st.ever = st.ever || (st.done && !st.unshut);
   }
   // (A party: party.hpp) what a mate holds is not his while he has work of his own.
@@ -702,6 +718,10 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     return !held_step(st);
   };
   f.eyes_on = way_eyes_on(w, s);
+  const auto wet_at = [&](int32_t n) {
+    return n >= 0 && static_cast<size_t>(n) < nav.wet.size() && nav.wet[static_cast<size_t>(n)];
+  };
+  way_wet_kill(w, s);
   int prey = -1;
   std::vector<std::pair<int, int32_t>> preys;  // (`complete`) every monster reached: its node
   int32_t prey_node = -1;
@@ -735,7 +755,9 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       if (!blasts && undead) continue;
       // In the water: shot from a dry place (`way_dry_node`). On no node he reaches (a ledge,
       // behind bars): shot from a reached node that sees it.
-      int32_t n = way_dry_node(g, nav.wet, sb::nav_nearest(g, d.origin), d.origin, reach);
+      const int32_t its = sb::nav_nearest(g, d.origin);
+      if (w.wet_spent > kWayWetSpent_s && wet_at(its)) continue;
+      int32_t n = way_dry_node(g, nav.wet, its, d.origin, reach);
       // Never from a moving platform's top: it carries him off meanwhile (e2m5: over a scrag he
       // stood on the train and shot, and it left him in the slime).
       if (n >= 0 && g.nodes[static_cast<size_t>(n)].stop >= 0) n = -1;
@@ -940,6 +962,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
         continue;
       }
       if (pass == 0 ? !worth(st) : pass == 1 && roam) continue;
+      if (w.complete && st.kind == WayKind::button && st.presses >= kWayPresses) continue;
       if (pass == 1 && w.complete && st.ever) continue;  // a lift's button: pressed once is enough
       if (st.kind == WayKind::secret && !w.complete) continue;
       const double c = w.search.cost(st.node);
@@ -990,8 +1013,24 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     shut_crossings(w, w.barred, g.links.size());  // the plan's own again
     return opened.reached(node);
   };
-  if (const int stop = brief < 0 && brief_look < 0 ? way_chart_step(w, f, t, leads) : -1; stop >= 0)
+  // Whether the route to `node` goes through none of the doors of the chart's button `step` (e3m2's
+  // by the button he had pressed: taken for open, he stood at it shut instead of pressing again).
+  const auto past_it = [&](int step, int32_t node) {
+    const std::vector<int>& doors = w.steps[static_cast<size_t>(step)].doors;
+    for (int32_t n = node, p = w.search.prev(n); p >= 0; n = p, p = w.search.prev(n)) {
+      const sb::NavLink* l = sb::pilot_parts::link_of(g, p, n);
+      if (l != nullptr && std::find(doors.begin(), doors.end(), l->mover) != doors.end())
+        return false;
+    }
+    return true;
+  };
+  if (const int stop = brief < 0 && brief_look < 0 ? way_chart_step(w, f, t, leads, past_it) : -1;
+      stop >= 0)
     first = stop;
+  if (way_chart_wades(w, f, nav, from, t)) {
+    w.boxed = true;
+    w.boxed_at = t;
+  }
   if (first >= 0) pick = first;
   if (brief_look >= 0) pick = -1;  // looked into while it stands open
   if (w.complete && w.toured && left_to_do && !me_trapped && w.out < 0 && !calling && first < 0 &&
@@ -1135,6 +1174,9 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     if (spent) sp = 0;
   }
   if (chase) {
+    // The fish share one clock, whichever he turns to: none of them seen from the shore.
+    if (wet_at(sb::nav_nearest(g, s.sv.edicts[static_cast<size_t>(prey)].origin)))
+      w.wet_spent = hurting ? 0 : w.wet_spent + way_prey_run(w.prey_tick, prey, prey, t);
     w.prey_tick = t;
     w.prey_last = prey;
   }
@@ -1156,7 +1198,10 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   // the tour is worked out again without it.
   // The clock runs on through a plan with nothing chosen (a fish out of reach of every node a
   // moment, then back): only moving off sets it again.
-  if (w.complete && (w.still_since < 0 || dist(self, w.still_at) > kWayStill)) {
+  // At the end of his route with nothing coming of it, he waits for nothing: a third of the time.
+  const double still_s =
+      f.bot.pilot.pilot.mode == sb::PilotMode::arrived ? kWayStillThere_s : kWayStill_s;
+  if (w.complete && (w.still_since < 0 || hurting || dist(self, w.still_at) > kWayStill)) {
     w.still_at = self;
     w.still_since = t;
   } else if (w.complete &&
@@ -1164,10 +1209,10 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     // One picked only now has not kept him standing (e1m2's key, 90 units off, was left the moment
     // it was picked for the time he had stood at the trigger before it): its own time, once.
     WayStep* fresh = !chase && pick != w.step ? &w.steps[static_cast<size_t>(pick)] : nullptr;
-    if (t - w.still_since > kWayStill_s && fresh != nullptr && !fresh->stood_for) {
+    if (t - w.still_since > still_s && fresh != nullptr && !fresh->stood_for) {
       fresh->stood_for = true;
       w.still_since = t;
-    } else if (t - w.still_since > kWayStill_s) {
+    } else if (t - w.still_since > still_s) {
       w.still_since = t;
       w.stats.left++;
       w.stats.stood++;
@@ -1275,16 +1320,28 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   // (`complete`) No shot left with monsters to kill: the nearest gun or ammunition he can fire,
   // unless a step to take first (a blast weapon on a zombie map) is already his.
   const bool takes_first = w.step >= 0 && w.steps[static_cast<size_t>(w.step)].first;
-  const bool to_shoot =
-      w.step >= 0 && w.steps[static_cast<size_t>(w.step)].kind == WayKind::button &&
-      f.button_spots[static_cast<size_t>(w.steps[static_cast<size_t>(w.step)].button)].shoot;
-  const int32_t arm =
-      takes_first ? -1
-                  : way_arm(w, f, s, stats_now, dry_left || !preys.empty(), to_shoot, t, reach);
+  const auto shot_at = [&](int step) {
+    if (step < 0) return false;
+    const WayStep& st = w.steps[static_cast<size_t>(step)];
+    return st.kind == WayKind::button && f.button_spots[static_cast<size_t>(st.button)].shoot;
+  };
+  const bool to_shoot = shot_at(w.step);
+  // Fetched before the chart's stop ahead of one to shoot: past it there may be none (e4m8's floor
+  // sinks into a pit that only the shot at a button opens: ten minutes there with empty guns).
+  const bool shoots_next = !to_shoot && way_chart_shoots_next(w, shot_at);
+  int32_t arm = takes_first ? -1
+                            : way_arm(w, f, s, stats_now, dry_left || !preys.empty(),
+                                      to_shoot || shoots_next, t, reach);
+  // Nor fetched for a button behind a door that shuts again: it is shut before he is back with the
+  // shells (e4m5: past the door's trigger on his way out he turned round for them each time, ten
+  // times over, to where the door was shut again and the way out came first).
+  const bool gone_by_then = to_shoot && arm >= 0 && brief >= 0 && w.step == brief;
+  if (gone_by_then) arm = -1;
   // Nothing in hand that hits it from where he would stand, nor any such gun or ammunition in
   // reach: left for a while and the rest of the map done first (a gate over a gap: he stood there
   // with an empty shotgun, swinging the axe at it).
-  if (to_shoot && arm < 0 && way_out_of_shot(f, stats_now, w.steps[static_cast<size_t>(w.step)])) {
+  if (to_shoot && arm < 0 &&
+      (gone_by_then || way_out_of_shot(f, stats_now, w.steps[static_cast<size_t>(w.step)]))) {
     w.steps[static_cast<size_t>(w.step)].left_until = t + kWayRetry_s;
     w.stats.left++;
     w.step = -1;
@@ -1393,6 +1450,8 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       for (WayStep& st : w.steps)  // and a lift's button, pressed once, again
         if (st.kind == WayKind::button && st.ever && !st.done) {
           st.ever = false;
+          st.presses = 0;
+          st.again = true;
           any = true;
         }
       // And for a while the doors are taken as open (a plat or a lift he rode that the plan holds
@@ -1475,13 +1534,16 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
         f.objective >= 0 ? g.nodes[static_cast<size_t>(f.objective)].origin : sh::Vec3f{};
     std::snprintf(line, sizeof line,
                   "%7.1f s at %5.0f %5.0f %4.0f w%d: %s %s to %5.0f %5.0f %4.0f "
-                  "(%zu shut)",
+                  "(%zu shut",
                   t, self.x, self.y, self.z,
                   static_cast<int>(s.world.entities[static_cast<size_t>(me)].waterlevel),
                   way_kind_name(w.kind),
                   w.step >= 0 ? w.steps[static_cast<size_t>(w.step)].name.c_str() : "", at.x, at.y,
                   at.z, w.barred.size());
     std::string said = line;
+    if (w.barred.size() <= kShutNamed)
+      for (const int b : w.barred) said += " #" + std::to_string(b);
+    said += ")";
     if (w.kind == WayKind::button && w.step >= 0) said += way_doors_note(w, s);
     if (w.kind == WayKind::monster) said += way_prey_note(w, f, s, me);
     w.log->push_back(said);
@@ -1491,6 +1553,17 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
 
 double way_prey_run(double tick, int last, int prey, double t) {
   return tick >= 0 && prey == last && t - tick < kWayPreyGap_s ? t - tick : 0;
+}
+
+bool way_ride_replans(Vec3f borne, bool carried, double since) {
+  if (borne.x != 0 || borne.y != 0) return false;
+  return since >= (carried && borne.z == 0 ? kWayStands_s : kWayRide_s);
+}
+
+void way_wet_kill(WayThrough& w, const ge::shooterbots::BotView& s) {
+  if (w.prey_last > 0 && w.prey_last < s.sv.num_edicts &&
+      s.sv.edicts[static_cast<size_t>(w.prey_last)].health <= 0)
+    w.wet_spent = 0;
 }
 
 bool way_note_wound(WayThrough& w, int e, float health) {

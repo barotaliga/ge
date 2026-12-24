@@ -23,6 +23,7 @@
 #include <string_view>
 
 #include "shooters_edge/classic/lent_things.hpp"
+#include "shooters_edge/classic/own_arsenal.hpp"
 
 namespace shooters_edge::profiles {
 
@@ -162,8 +163,10 @@ constexpr ThingLabel thing_label(std::string_view model, int skin = 0,
 }
 
 // One of ours by its row's name as a player reads it: "double_shotgun" is "Double Shotgun",
-// "armour_light" is "Light Armour", "shells_small" is "Shells".
+// "armour_light" is "Light Armour", "shells_small" is "Shells"; a power has its title in its row.
 inline std::string own_title(std::string_view name) {
+  if (const ge::classic::OwnPowerRow* power = ge::classic::own_power(name))
+    return std::string(power->title);
   std::string out(name);
   for (const std::string_view size : {"_small", "_large"})
     if (name.ends_with(size) && !name.starts_with("health_")) out.resize(out.size() - size.size());

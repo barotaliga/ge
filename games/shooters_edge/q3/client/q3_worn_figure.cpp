@@ -134,8 +134,9 @@ std::vector<Q3WornFigure> q3_read_worn_figures(const ThingsRead& r) {
     Q3WornFigure f;
     f.folder = folder;
     const std::string dir = "players/" + folder + "/";
-    const std::string skin =
-        row.skin.empty() ? std::string() : dir + std::string(row.skin) + ".pcx";
+    const std::string skin = row.skin.empty()      ? std::string()
+                             : file.ends_with('/') ? std::string(row.skin)
+                                                   : dir + std::string(row.skin) + ".pcx";
     if (!q3_read_any_thing(r, file, f.body, 0, skin) || f.body.model.levels.empty()) continue;
     std::vector<std::string> names;
     for (const auto& frame : f.body.model.levels[0].frames) names.push_back(frame.name);

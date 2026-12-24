@@ -73,6 +73,7 @@ constexpr float kBraked = 40;          // at a lip: this slow he is stopped, and
 constexpr float kLipLeap = 30;     // too fast to stop at a lip, jumped this near the way, degrees
 constexpr int kHandLate_ms = 40;   // a hand's keys land this late
 constexpr int kStopsIn_ms = 400;   // and a run is braked within this
+constexpr float kLastStop = 3;     // `last_stop`: a brake these many commands later is too late
 constexpr float kDeepUnder = 256;  // a pit this deep under a jump is not one to be tried again
 constexpr float kHarmDeep = 1024;  // and its bed looked for this far down
 constexpr float kHarmUnder = 48;   // `over_harm`: lava or slime this near across under the way
@@ -128,8 +129,9 @@ bool jump_crosses(const Pilot& p, const PilotSense& s, int msec, Vec3f T) {
   return f.landed && dz <= kStepHeight && dz >= -kStepHeight && !over_harm(*p.g, s.world, f.end, T);
 }
 
-// Whether a run braked now, the keys a hand late, ends on the floor he runs on.
-bool stops_here(const Pilot& p, const PilotSense& s, int msec) {
+// Whether a run braked now, the keys a hand late (less what they have been held already), ends on
+// the floor he runs on.
+bool stops_here(const Pilot& p, const PilotSense& s, int msec, int held_ms = 0) {
   if (s.world == nullptr) return true;
   MoveSettings move = p.g->move;
   move.maxspeed = s.maxspeed;
@@ -142,13 +144,33 @@ bool stops_here(const Pilot& p, const PilotSense& s, int msec) {
   c.msec = static_cast<uint8_t>(msec);
   c.angles = {0, heading(-s.velocity.x, -s.velocity.y), 0};
   for (int ms = 0; ms < kStopsIn_ms; ms += msec) {
-    if (ms >= kHandLate_ms) c.forward = static_cast<int16_t>(move.maxspeed);
+    if (ms >= kHandLate_ms - held_ms) c.forward = static_cast<int16_t>(move.maxspeed);
     const float z0 = st.origin.z;
     player_move(st, c, move, *s.world);
     if (st.ground < 0 || st.origin.z < z0 - kStepHeight) return false;
     if (across({}, st.velocity) < kBraked) return true;
   }
   return true;
+}
+
+// A pit's lip ahead that this run neither jumps from nor stops at a moment later: braked now. Seen
+// only at the lip, a run off e4m6's button (its ledge 340 over the hall) was jumped at 150 to 220
+// units/s, or too early off the button's edge, half the time short: half a minute's way back up.
+bool last_stop(const Pilot& p, const PilotSense& s, int msec, Vec3f T) {
+  const float dt = static_cast<float>(msec) * 0.001f;
+  PilotSense on = s;
+  on.origin = {s.origin.x + s.velocity.x * dt * kLastStop,
+               s.origin.y + s.velocity.y * dt * kLastStop, s.origin.z};
+  if (stops_here(p, on, msec) || !stops_here(p, s, msec)) return false;
+  // The jump as it will be pressed: at the lip, where the floor (a sill lower at most) ends.
+  PilotSense lip = s;
+  for (int ms = 0; ms < kStopsIn_ms; ms += msec) {
+    const Vec3f at{lip.origin.x + s.velocity.x * dt, lip.origin.y + s.velocity.y * dt, s.origin.z};
+    const HullTrace tr = player_trace(*s.world, at, {at.x, at.y, at.z - kSill - 1});
+    if (tr.startsolid || tr.fraction >= 1) break;
+    lip.origin = {at.x, at.y, tr.endpos.z};
+  }
+  return !jump_flies(p, lip, msec, T) && !jump_crosses(p, lip, msec, T);
 }
 
 // (`ledgestop`) A jump slower than its own speed, flown with room to spare: the view on it, and
@@ -837,6 +859,24 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
                     lip_ahead(*s.world, s.origin, s.velocity, kKeyLate * msec) &&
                     jump_flies(p, s, msec, T);
   const bool on_run = along < 0 && lat_abs <= kOnLine && cosv >= kJumpAim && !late;
+  const int held_ms = p.lip_brake_ms;  // the brake's keys held at a lip up to now
+  p.lip_brake_ms = 0;
+  const auto brake = [&] {
+    const double rs =
+        static_cast<double>(heading(-s.velocity.x, -s.velocity.y) - p.yaw) * (core::kPi / 180);
+    p.mode = PilotMode::run_up;
+    p.best = 1e30f;
+    p.lip_brake_ms = held_ms + msec;
+    w.forward = static_cast<float>(core::libm::cos(rs));
+    w.side = static_cast<float>(-core::libm::sin(rs));
+    w.jump = false;
+  };
+  if (plain && !on_run && p.set.lip_jump && s.onground && !p.jump_pressed && p.deep_jump &&
+      speed > kBraked && s.world != nullptr && last_stop(p, s, msec, T)) {
+    brake();
+    because = "a jump's run short of its speed at a deep lip: brake";
+    return false;
+  }
   if (plain && !on_run && p.set.lip_jump && s.onground && !p.jump_pressed &&
       (speed > kBraked || (p.set.lava_lip && p.harm_jump)) && s.world != nullptr &&
       shot_view_ready(p) &&
@@ -856,17 +896,13 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     const bool turning = off_way > kLipTurn || off_way < -kLipTurn;
     if ((p.harm_jump || speed < kStopsAtLip || turning) && !jump_flies(p, s, msec, T) &&
         !jump_crosses(p, s, msec, T) &&
-        (off_way > kLipLeap || off_way < -kLipLeap || stops_here(p, s, msec))) {
+        (off_way > kLipLeap || off_way < -kLipLeap || stops_here(p, s, msec, held_ms))) {
       p.mode = PilotMode::run_up;
       p.best = 1e30f;
       // Braked to a stand, he walks back to the run-up's start below (e2m5's stair over the slime:
       // stopped on a step's edge, he stood there to the end of the run).
       if (speed > kBraked) {
-        const double rs =
-            static_cast<double>(heading(-s.velocity.x, -s.velocity.y) - p.yaw) * (core::kPi / 180);
-        w.forward = static_cast<float>(core::libm::cos(rs));
-        w.side = static_cast<float>(-core::libm::sin(rs));
-        w.jump = false;
+        brake();
         because = "a jump's run at a lip over lava, off its line: brake";
         return false;
       }

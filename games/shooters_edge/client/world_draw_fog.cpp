@@ -76,8 +76,8 @@ float frame_brightening(const WorldDraw& f) {
   return float(1 << std::clamp(f.picture->q3fx.bright_bits, 0, 2));
 }
 
-// The fog's own colour while its light is worked out: the light round the eye (what `light_air_fog`
-// brings in over it), so a level never opens in a glow that its rooms do not have.
+// The fog's own colour where its light is not worked out, yet or at all (FogLight::eye): the light
+// round the eye, so no fog glows in a room that has no such light.
 void near_fog(WorldDraw& f, gr::FrameView& view, double dt) {
   AirFog& a = f.air_fog;
   float light[3];
@@ -102,6 +102,11 @@ float sky_away(const WorldDraw& f, const gr::FrameView& view, const FxFrame& fx)
   return ba::clouds_away(eye, scene.on ? scene.eye : nullptr);
 }
 
+bool games_air(const WorldDraw& f, const FxFrame& fx) {
+  const bool typed = f.picture->fog_serial != f.fog_level;
+  return !typed && fx.distance_fog != nullptr && fx.distance_fog->air.on();
+}
+
 // THE MAP'S OWN FOG: the `fog` command's words when it was typed (or sent) since the world was
 // made, else the map's own; its sky share the map's `skyfog`, else r_skyfog. A new map is its own
 // fog again; the same one made again for another look keeps it (`keep_world_fog`). The fog is one
@@ -115,7 +120,7 @@ gr::FlatFog world_fog(const WorldDraw& f, const gr::FrameView& view, const FxFra
                       bool modern) {
   const bool typed = f.picture->fog_serial != f.fog_level;
   gr::FlatFog out;
-  if (!typed && fx.distance_fog != nullptr && fx.distance_fog->air.on()) {
+  if (games_air(f, fx)) {
     out = ba::flat_distance_fog(*fx.distance_fog, frame_brightening(f), sky_away(f, view, fx));
   } else if (f.picture->ce.fog) {
     gb::MapFog fog = f.fog;
@@ -138,21 +143,23 @@ void create_air_fog(ge::gpu::Device& d, WorldDraw& f) {
   gr::create_living_fog(d, f.pipelines, f.air_fog.fog, f.area_fog, f.bsp.trace.layout);
 }
 
-void light_air_fog(ge::gpu::Device& d, WorldDraw& f, gr::FrameView& view, bool lit) {
+void light_air_fog(ge::gpu::Device& d, WorldDraw& f, gr::FrameView& view, FogLight by) {
   AirFog& a = f.air_fog;
   const double dt = std::max(view.time_s - a.last_s, 0.0);
   a.last_s = view.time_s;
   gr::FlatFog& fog = view.flat_fog;
-  if (!lit || !(fog.density * fog.thick > 0) || !(fog.alpha > 0)) {
+  if (by == FogLight::none || !(fog.density * fog.thick > 0) || !(fog.alpha > 0)) {
     a.shown = 0;
     a.near_read = false;
     return;
   }
-  fog_tint(living_look(f.scene.map.family, *f.picture), fog.colour, fog.tint);
+  fog_tint(living_look(f.scene.map, *f.picture), fog.colour, fog.tint);
+  if (by == FogLight::eye) a.shown = 0;
   if (a.shown < 1)
     near_fog(f, view, dt);
   else
     a.near_read = false;
+  if (by == FogLight::eye) return;
   if (!f.bsp.living || !f.bsp.living->light || !f.area_fog_made) {
     a.shown = 0;
     return;

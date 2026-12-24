@@ -54,7 +54,9 @@ struct Q3WornSet {
 
 // `name` read with its material joined to the read's scene: a third-family model as
 // `q3_read_thing` reads it, one of the first two families as one surface drawn with its picture
-// `skin` (the first when it has fewer), or the picture file `picture` where it names none. False:
+// `skin` (the first when it has fewer), or the picture file `picture` where it names none; a
+// folder's name (ending in a slash) as its figure on bones baked in the skin `picture`
+// (classic/figure_bones.hpp). False:
 // no such file, or nothing to draw it with.
 bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& out, int skin = 0,
                        const std::string& picture = {});

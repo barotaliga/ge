@@ -946,7 +946,8 @@ void run(gl::Lab& lab) {
   std::string map_name = lab.arg("map");
   const auto w = uint32_t(lab.arg_num("width")), h = uint32_t(lab.arg_num("height"));
   const cc::Profile* content = cc::find_profile("q3");
-  cl::SearchPath files;
+  cl::SearchPath files, own;  // `own`: the game's files with none of the remix's under them
+  cl::RemixFiles remix;
   std::string error;
   bool mounted = content != nullptr;
   if (mounted && basedir.empty()) {
@@ -964,7 +965,6 @@ void run(gl::Lab& lab) {
   // slots (the server's `sv_wear`): drawn as their own.
   const shooters_edge::server::Q3Wear* wear = nullptr;
   if (mounted && !lab.arg("remix").empty() && !basedir.empty()) {
-    cl::RemixFiles remix;
     cl::RemixState state;
     state.on = true;
     state.other = lab.arg("remix-game");
@@ -972,7 +972,8 @@ void run(gl::Lab& lab) {
     const std::string& game = lab.arg("game");
     mounted = cl::open_remix(remix, state, "q3", basedir,
                              game.empty() ? std::string(content->base_dir) : game, error);
-    if (mounted) files = std::move(remix.files);
+    own = std::move(files);
+    files = remix.files;
     wear = shooters_edge::server::q3_wear(state.other);
   } else if (lab.arg("remix-game") == ge::classic::kOwnThings) {
     wear = shooters_edge::server::q3_wear(ge::classic::kOwnThings);
@@ -999,7 +1000,9 @@ void run(gl::Lab& lab) {
     lab.fail("se-q3-world: no map named", "next: pass --map=<name> (q3dm1), or --orig=<folder>");
     return;
   }
-  const std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, map_name, error);
+  const std::unique_ptr<cl::LoadedMap> map =
+      remix.state.on ? cl::load_remixed_map(own, map_name, &remix, error)  // read as its game's
+                     : cl::load_named_map(files, map_name, error);
   if (!map) {
     lab.fail("se-q3-world: " + error, "next: name a map the install holds (--map=q3dm1)");
     return;
@@ -1321,8 +1324,14 @@ void run(gl::Lab& lab) {
       ++drawn;
       // The look crossed under the world (`r_quality` typed across 0 in the console): the window
       // is asked to make the world again, and the frame stays in the look the world was read
-      // for until it has.
-      if (drawn == 1) {
+      // for until it has. Another game's map (classic remix) is never read for the classic look.
+      if (drawn == 1 && map->from_game.empty()) {
+        // Compared crisp: edges smoothed over time still settle from frame to frame, and that
+        // drift is not the look's.
+        const int smooth = std::exchange(picture.scale_smooth, 0);
+        cl::draw_world(d, *world, view, fx, nullptr, 1.0 / 60, overlay, out.view);
+        ge::gpu::Image still = ge::gpu::read_now(d, out);
+        const gl::Picture crisp{int(still.width), int(still.height), std::move(still.rgba)};
         picture.classic = std::string_view(kLooks[l == &kLooks[0] ? 1 : 0].word) == "classic";
         cl::ReloadWatch watch;
         const bool early = cl::world_reload_due(watch, world.get(), false, false, 0);
@@ -1334,9 +1343,10 @@ void run(gl::Lab& lab) {
         cl::draw_world(d, *world, view, fx, nullptr, 1.0 / 60, overlay, out.view);
         ge::gpu::Image again = ge::gpu::read_now(d, out);
         picture.classic = std::string_view(l->word) == "classic";
+        picture.scale_smooth = smooth;
         const gl::Picture crossed{int(again.width), int(again.height), std::move(again.rgba)};
         double kept = 0, loose = 0, off = 0;
-        lm::parted(ours, crossed, &kept, &loose, &off);
+        lm::parted(crisp, crossed, &kept, &loose, &off);
         lab.metric(pre + "look-crossed.asked", asked ? 1 : 0, "0 or 1", Det::measured);
         lab.metric(pre + "look-crossed.within-4", kept, "%", Det::measured);
         if (kept < 99) {  // what it fell to, beside the frame it should have stayed
@@ -1344,7 +1354,7 @@ void run(gl::Lab& lab) {
               gl::create_picture(ours.width * 2 + 30, ours.height + 30, {24, 26, 30});
           gl::draw_text(pair, 10, 8, "THE WORLD'S OWN LOOK", {236, 236, 236});
           gl::draw_text(pair, 20 + ours.width, 8, "THE LOOK CHANGED UNDER IT", {236, 236, 236});
-          ls::paste(pair, ours, 10, 22);
+          ls::paste(pair, crisp, 10, 22);
           ls::paste(pair, crossed, 20 + ours.width, 22);
           lab.shot({id + "-crossed",
                     v.id + ": THE LOOK CHANGED UNDER THE WORLD",
@@ -1375,11 +1385,13 @@ void run(gl::Lab& lab) {
           ge::gpu::Image i = ge::gpu::read_now(d, out);
           return gl::Picture{int(i.width), int(i.height), std::move(i.rgba)};
         };
+        const int smooth = std::exchange(picture.scale_smooth, 0);  // crisp, as above
         const gl::Picture before = after_two();
         const bool was = std::exchange(picture.ce.skies, !picture.ce.skies);
         const gl::Picture other = after_two();
         picture.ce.skies = was;
         const gl::Picture back = after_two();
+        picture.scale_smooth = smooth;
         double kept = 0, loose = 0, off = 0;
         lm::parted(before, other, &kept, &loose, &off);
         lab.metric(pre + "skies-turned.within-4", kept, "%", Det::measured);

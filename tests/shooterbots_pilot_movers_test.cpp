@@ -267,6 +267,50 @@ TEST(the_route_on_or_onto_a_mover_is_known_and_a_wait_for_it_is_not) {
   CHECK(!sb::route_on_mover(p));
 }
 
+TEST(a_rider_waits_at_the_rim_of_a_raft_that_is_nearest_the_floor_he_steps_off_onto) {
+  // e3m6's raft, 128 a side, to and fro along y; the floor (node 1) lies off its south-east corner
+  // at the south stop. Carried north, he waits over that corner, not where the route's node is.
+  static const sb::BrushModel model{};
+  sb::NavMover raft;
+  raft.ent = 41;
+  raft.model = &model;
+  raft.absmin = {0, 0, -14};
+  raft.absmax = {128, 128, 0};
+  raft.stops = {{0, 0, 0}, {0, -352, 0}};
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {48, -256, 24};
+  g.nodes[0].mover = 41;
+  g.nodes[0].stop = 1;
+  g.nodes[0].links = 1;
+  g.nodes[1].origin = {144, -350, 24};
+  g.movers = {raft};
+  sb::NavLink off;
+  off.to = 1;
+  off.kind = sb::NavKind::walk;
+  off.mover = 41;
+  g.links = {off};
+  sb::Pilot p;
+  p.g = &g;
+  p.route = {0, 1};
+  sb::PilotSense s;
+  s.movers = g.movers;  // at the north stop
+  s.onground = true;
+  s.origin = {48, 96, 24};  // the node's place as the raft stands now
+  pp::Want w;
+  pp::wait_afloat(p, s, 41, 0, w);
+  CHECK(w.forward > 0.1f && w.side > 0.1f);  // facing east: ahead, and to his right
+  s.origin = {110, 20, 24};                  // there: he stands
+  w = {};
+  pp::wait_afloat(p, s, 41, 0, w);
+  CHECK(w.forward == 0 && w.side == 0);
+  // A jump off it starts at its node.
+  g.links[0].kind = sb::NavKind::jump;
+  s.origin = {48, 96, 24};
+  pp::wait_afloat(p, s, 41, 0, w);
+  CHECK(w.forward == 0 && w.side == 0);
+}
+
 TEST(a_walk_onto_a_moving_platform_from_off_it_boards_it_and_one_across_its_top_does_not) {
   // boss1's train between its two stops over the lava, the ledge (node 0), its top (1, 2).
   sb::NavGraph g;

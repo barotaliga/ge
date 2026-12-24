@@ -11,6 +11,7 @@
 // liquid's level is lifted and wavered as the surface bends the sight of it, lit as seen through
 // the water, and every pixel whose ray crosses the surface takes a depth in front of the surface.
 #include "render/wgsl/frame.wgsl"
+#include "render/wgsl/folded_normal.wgsl"
 #include "render/wgsl/warp.wgsl"
 #include "render/wgsl/sun_shadow.wgsl"
 #include "render/wgsl/skin_material.wgsl"
@@ -20,7 +21,7 @@
 #set material = material
 
 struct HeldModel {
-  at: vec4u,    // the model's frame 0, vertex 0 (two vec4 each); its vertex count; its first
+  at: vec4u,    // the model's frame 0, vertex 0; its vertex count; its first
                 // index; its first attribute
   rect: vec4u,  // its skin in the atlas: x, y, w, h (texels); w 0: no skin, a colour a vertex
   more: vec4u,  // its first triangle's flag; a material's own light's strength (three floats' bits)
@@ -55,7 +56,7 @@ struct HeldDraw {
 }
 
 @group(1) @binding(0) var<storage, read> models: array<HeldModel>;
-@group(1) @binding(1) var<storage, read> vertices: array<vec4f>;
+@group(1) @binding(1) var<storage, read> vertices: array<vec4u>;  // the position's bits, the folded normal
 @group(1) @binding(2) var<storage, read> attrs: array<vec4f>;
 @group(1) @binding(3) var<storage, read> indices: array<u32>;
 @group(1) @binding(4) var<storage, read> flags: array<u32>;
@@ -98,16 +99,18 @@ fn held_vertex(vid: u32, k: u32) -> VertexOut {
   let corner = vid % 3u;
   let turned = select(vid, vid - corner + (3u - corner) % 3u, d.lens.x < 0.0);
   let idx = indices[m.at.z + turned];
-  let va = 2u * (m.at.x + d.info.x * m.at.y + idx);
-  let vb = 2u * (m.at.x + d.info.y * m.at.y + idx);
+  let va = vertices[m.at.x + d.info.x * m.at.y + idx];
+  let vb = vertices[m.at.x + d.info.y * m.at.y + idx];
+  let pa = bitcast<vec3f>(va.xyz);
+  let pb = bitcast<vec3f>(vb.xyz);
   // A vertex of the model's own flash (flag 1) behind the eye in one frame and in front in the
   // other is frame b's, never slid out of the gun (viewmodel/held.hpp's pose_frames, the CPU's same
   // rule); between two frames that both show it, it blends with the barrel.
   let tri = flags[m.more.x + vid / 3u];
-  let crosses = (vertices[va].z < 0.0) != (vertices[vb].z < 0.0);
+  let crosses = (pa.z < 0.0) != (pb.z < 0.0);
   let share = select(d.mix.x, 1.0, (tri & 1u) != 0u && crosses && d.mix.x > 0.0);
-  let pos = mix(vertices[va].xyz, vertices[vb].xyz, share);
-  let nb = mix(vertices[va + 1u].xyz, vertices[vb + 1u].xyz, share);
+  let pos = mix(pa, pb, share);
+  let nb = mix(unfold_normal(va.w), unfold_normal(vb.w), share);
   var out: VertexOut;
   let attr = attrs[m.at.w + idx];  // w: the anchor (viewmodel::HeldModel::anchor)
   out.view = place(d.now, pos, 1.0) - d.moved.xyz * attr.w;

@@ -31,8 +31,8 @@ constexpr int32_t kBreathMs = 4000;  // under water, before he looks for air
 constexpr float kSwing = 80, kStepBack = -0.3f;  // units from an opening door; the share of a step
 constexpr int32_t kStout = 160;  // the health of one worth keeping the big gun turning for
 constexpr int32_t kGiant = 600;  // a walking corpse in armour
-constexpr float kHotFrom = 480;
-constexpr int32_t kCool = 50;  // of 255
+constexpr float kHotFrom = 400;
+constexpr int32_t kCool = 12;  // of 255
 constexpr float kTurnsNear = 500, kTurnsFrom = 1200;
 constexpr float kShotAt = 6000;
 constexpr float kHangs = 20;         // units a second, for one who falls no more
@@ -86,9 +86,10 @@ bool RtcwTester::fires(const sb::SoloKeys& keys) const {
   if (worn && foe_.shows) return true;
   const bool turns = !worn && ps.weapon == gc::kRtcwWeaponVenom && foe_.stands >= kStout &&
                      foe_.away < (foe_.brawls || foe_.stands >= kGiant ? kTurnsFrom : kTurnsNear);
-  // It runs hot in the end: at a giant it is for close up, and before that only while it is cool.
-  if (!worn && ps.weapon == gc::kRtcwWeaponVenom && foe_.stands >= kGiant && foe_.away > kHotFrom &&
-      ps.weapon_heat > kCool)
+  // It runs hot in the end, before a giant falls: what it can bear is for close up and in sight,
+  // and before that he turns it only while it is cool.
+  if (!worn && ps.weapon == gc::kRtcwWeaponVenom && foe_.stands >= kGiant &&
+      (foe_.away > kHotFrom || !foe_.shows) && ps.weapon_heat > kCool)
     return false;
   // The big gun takes a while to come up to speed: he keeps it turning for a tough one near by.
   if (turns) return true;

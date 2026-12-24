@@ -18,8 +18,9 @@
 //   and by every one after. A round's way is from whoever fired it.
 // - **Burst**: where the game blows a body apart, ours comes apart at its joints, its limbs still
 //   its own, and the game's pieces are not thrown (`burst_now`).
-// - **Up again**: a player a medic brings back stands where his body lay, which is gone; one who
-//   comes back elsewhere leaves it, and the corpse the game leaves for him is that body.
+// - **Up again**: a player a medic brings back, or a zombie, gets up from where the body lay
+//   (`ease_up`, rtcw_getting_up.hpp), which is gone; one who comes back elsewhere leaves it, and
+//   the corpse the game leaves for him is that body.
 //
 // ge:summary Return to Castle Wolfenstein's dead as jointed bodies: met, struck, burst and drawn
 // ge:keywords rtcw return-to-castle-wolfenstein ragdoll fallen v_ragdoll corpse gib revive medic
@@ -44,6 +45,7 @@
 #include "shooters_edge/client/fallen.hpp"
 #include "shooters_edge/client/fallen_shape.hpp"
 #include "shooters_edge/client/world_things.hpp"
+#include "shooters_edge/rtcw/client/rtcw_getting_up.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_pose.hpp"
 
@@ -78,6 +80,8 @@ class RtcwFallen {
   bool on() const { return on_; }
   // True: `told` lies as a body, which `draw` shows.
   bool meet(const RtcwSceneFigure& told, const ge::classic::RtcwFigurePose& pose);
+  // `posed`, one `meet` did not take: moved out of the body it is getting up from.
+  void ease_up(const RtcwSceneFigure& told, bool bare, ge::classic::RtcwPosedFigure& posed);
   // Whether `entity`'s body came apart just now, so nothing more is thrown for it.
   bool burst_now(int32_t entity) const { return burst_.contains(entity); }
   // The middle of `entity`'s body, map units; false: it has none.
@@ -104,6 +108,7 @@ class RtcwFallen {
     struct Surface {
       std::string material;
       bool hat = false;
+      uint32_t vertices = 0;
     };
     std::vector<Surface> surfaces = {};
     std::vector<uint16_t> surface_of = {};  // each triangle's
@@ -137,6 +142,7 @@ class RtcwFallen {
   void take_blows(const RtcwScene& scene);
   void burst(int32_t entity);
   int32_t lay(int32_t entity, const Living& living);
+  void get_up(int32_t entity, const Fallen& b);
   void build(const Fallen& b, Kept& k) const;
   void place(const Fallen& b, Kept& k);
 
@@ -152,8 +158,9 @@ class RtcwFallen {
   FallenBodies bodies_;
   FallenWorld world_;
   std::vector<BodyBlow> blows_;
-  std::unordered_map<int32_t, int32_t> heard_;  // by who told of a hit: the turn last told
-  std::unordered_map<int32_t, Living> living_;  // by entity
+  std::unordered_map<int32_t, int32_t> heard_;    // by who told of a hit: the turn last told
+  std::unordered_map<int32_t, Living> living_;    // by entity
+  std::unordered_map<int32_t, RtcwRise> rising_;  // by entity
   std::unordered_set<int32_t> burst_;
   std::vector<Kept> kept_;  // by place
   std::vector<Drawn> drawn_;

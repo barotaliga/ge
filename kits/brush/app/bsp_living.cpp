@@ -580,6 +580,7 @@ void stage_bsp_living(BspDraw& d, const r::FrameView& view, const Options& o) {
   }
   l.relight.settings.bright = float(o.living_bright);
   l.relight.settings.dark = float(o.living_dark);
+  l.relight.settings.pairs_a_figure = uint32_t(std::max(o.living_shades, 0));
   r::set_relight_levels(l.relight, l.levels);
   r::set_relight_glows(l.relight, l.glows);
   l.figures.clear();

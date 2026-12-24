@@ -57,6 +57,9 @@ TEST(an_armour_is_heard_by_the_game_that_names_it) {
   CHECK(cl::own_sound_of("sound/misc/ar1_pkup.wav", "q3") == shard);
   CHECK(cl::own_sound_of("sound/misc/ar2_pkup.wav", "q3") == whole);
   CHECK(cl::own_sound_of("items/armor1.wav", "q1") == whole);
+  // And one for the ward, which Quake III Arena gives its suit.
+  CHECK(cl::own_sound_of("items/protect.wav", "q1") == cl::find_own_sound("ward_taken"));
+  CHECK(cl::own_sound_of("sound/items/protect.wav", "q3") == cl::find_own_sound("suit_taken"));
 }
 
 TEST(each_sound_plays_at_its_level_and_ends_clean) {

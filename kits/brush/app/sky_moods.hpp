@@ -34,6 +34,8 @@ struct SkyMood {
   // Where that light comes from, degrees, when not from where the painting's cloud is lit (a moon
   // before the eye whose cloud is lit from behind it). Below 0: from there.
   double from = -1;
+  // What the mood has other than its type's painting; null: nothing.
+  void (*repaint)(render::SkyPaint& paint) = nullptr;
 };
 
 // Every mood; the one named `name` (null: none); the names in one line, for a diagnostic.
@@ -47,5 +49,9 @@ std::string_view mood_for(const SkyPick& pick, std::string_view map);
 
 // `pick` (pick_sky's, for the same map) under the mood; `SkyPick::type` is its air's.
 SkyPick mood_over(const SkyPick& pick, const SkyMood& mood);
+
+// Turns a mood's painting until its light stands at `map_yaw`, the map's degrees (SkyRow's
+// `light_yaw`): its lights and moons together, and where the ground is lit from. Below 0: as it is.
+void turn_mood(SkyPick& pick, double map_yaw);
 
 }  // namespace ge::brush::app

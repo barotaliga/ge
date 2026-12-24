@@ -263,7 +263,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     ba::free_uploaded(f.scene);
     f.living.lights = std::move(read.lights);
     if (first.living) {
-      const LivingLook lit = living_look(f.scene.map.family, *f.picture);
+      const LivingLook lit = living_look(f.scene.map, *f.picture);
       start_living(f.living, f.scene, lit, living_sky(f, first, lit));
     }
     if (f.pictured && read.materials) {  // its materials' picture and nothing of the modern frame

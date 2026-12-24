@@ -1305,11 +1305,25 @@ void wait_afloat(Pilot& p, const PilotSense& s, int32_t ent, int32_t a, Want& w)
     off++;
   const NavNode& last = node(*p.g, p.route[off]);
   const Vec3f slid = platform_at(*rest, *now) - rest->stops[static_cast<size_t>(last.stop)];
-  Vec3f place = last.origin + slid;
+  Vec3f leave = last.origin;
+  if (off + 1 < p.route.size()) {
+    // Off it on foot: from its top's nearest place to the floor he steps onto, his box still on it.
+    // From its middle the walk out took longer than the platform stands there (e3m6's rafts side by
+    // side: carried to and fro past the floor to the end of the map).
+    const NavLink* out = link_of(*p.g, p.route[off], p.route[off + 1]);
+    const Vec3f next = node(*p.g, p.route[off + 1]).origin;
+    const Vec3f lo = now->absmin - slid - kPlayerMins, hi = now->absmax - slid - kPlayerMaxs;
+    if (out != nullptr && out->kind == NavKind::walk &&
+        std::fabs(next.z - leave.z) <= kStepHeight && lo.x < hi.x && lo.y < hi.y) {
+      const Vec3f rim{std::clamp(next.x, lo.x, hi.x), std::clamp(next.y, lo.y, hi.y), leave.z};
+      leave = s.world == nullptr ? rim : player_trace(*s.world, leave, rim).endpos;
+    }
+  }
+  Vec3f place = leave + slid;
   if (s.world != nullptr && length(slid) > 1) {
     // Slid on under a wall (e4m4's first runs in under its quay): short of the wall, the raft
     // passing under him, not pressed along it and off the raft's side.
-    const HullTrace tr = player_trace(*s.world, last.origin, place);
+    const HullTrace tr = player_trace(*s.world, leave, place);
     if (!tr.startsolid && tr.fraction < 1) place = tr.endpos - slid * (kAfloatNear / length(slid));
   }
   const Vec3f to = place - s.origin;

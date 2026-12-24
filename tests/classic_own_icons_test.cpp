@@ -48,7 +48,9 @@ TEST(every_icon_of_ours_fills_its_picture) {
 TEST(a_picture_of_a_game_names_ours_or_nothing) {
   CHECK(cl::own_icon_of("q2", "w_railgun") == "railgun");
   CHECK(cl::own_icon_of("q3", "icons/iconw_gauntlet") == "power_saw");
-  CHECK(cl::own_icon_of("q2", "p_quad").empty());  // a power stays the game's
+  CHECK(cl::own_icon_of("q2", "p_quad") == "power_damage");
+  CHECK(cl::own_icon_of("q3", "icons/teleporter") == "carry_door");
+  CHECK(cl::own_icon_of("q2", "k_datacd").empty());  // a key stays the game's
   CHECK(cl::own_icon_of("q3", "w_railgun").empty());
   CHECK(cl::own_icon("no_such_thing", 24, 24).empty());
 }

@@ -46,11 +46,12 @@ bool fall_into_harm(const Server& sv, Vec3f origin, Vec3f velocity, float ground
 
 // What the guard found and did on one command.
 struct BrinkGuard {
-  bool ran = false;      // near a harm node: the guard looked
-  int ways = 0;          // the ways round (of eight) into the pit
-  bool run_in = false;   // the run itself heads into it within a quarter second
-  bool fall_in = false;  // the run's flight (a step's fall, a hop) lands it in (`fall`)
-  bool changed = false;  // the keys were changed
+  bool ran = false;       // near a harm node: the guard looked
+  int ways = 0;           // the ways round (of eight) into the pit
+  bool run_in = false;    // the run itself heads into it within a quarter second
+  bool fall_in = false;   // the run's flight (a step's fall, a hop) lands it in (`fall`)
+  bool crossing = false;  // over a crack on his way's own line, at a run: no brake
+  bool changed = false;   // the keys were changed
 };
 
 // What a hand on a keyboard needs of the guard (units, seconds; 0: not looked at).
@@ -64,6 +65,9 @@ struct BrinkHand {
   // The spot his way goes to next, no further than a step: stepped to with care though the pit is
   // on past it (mine4's walkway over the lava turns 8 units before its end). Null: none.
   const Vec3f* step_to = nullptr;
+  // The spots his way leads over, in order (two or three, null past the last): a crack between two
+  // of them, narrow only on the line the way was proven along, is crossed on that line at a run.
+  const Vec3f* way[3] = {};
 };
 
 // Keeps player `me` (at `origin`, moving `velocity`, its feet free) out of the harm `g` knows

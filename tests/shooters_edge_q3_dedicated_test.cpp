@@ -1105,7 +1105,9 @@ TEST(another_games_map_is_served_with_classic_remix_on) {
   CHECK(t.told_map() == "hall");
   CHECK(t.type("set cr_enabled 1"));
   t.run(0.2);
-  CHECK_MSG(t.printed.find("set fs_basedir_q1 or fs_basedir_q2") != std::string::npos, t.printed);
+  CHECK_MSG(
+      t.printed.find("set fs_basedir_q1, fs_basedir_q2 or fs_basedir_rtcw") != std::string::npos,
+      t.printed);
   CHECK(t.type("set fs_basedir_q1 \"" + one.string() + "\""));
   t.run(0.2);
   CHECK_MSG(t.printed.find("Classic remix is on: Quake's maps") != std::string::npos, t.printed);

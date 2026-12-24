@@ -124,12 +124,18 @@ gb::MaterialLights living_skies(const gb::Map& map, std::span<const gb::MapPictu
   return out;
 }
 
-LivingLook living_look(gb::Family family, const ge::classic::look::Picture& picture) {
+namespace {
+constexpr int32_t kPaintedVersion = 47;  // the maps that keep their painted light by default
+constexpr int32_t kDarkSkyVersion = 47;  // and whose open ground is painted dark
+}  // namespace
+
+LivingLook living_look(const gb::Map& map, const ge::classic::look::Picture& picture) {
   LivingLook look;
-  if (family == gb::Family::v38)
+  if (map.family == gb::Family::v38)
     look = {.learn = 0.03, .mood = 1, .bright = 3, .dark = 2, .fog = 0.35, .sky = 40};
-  if (family == gb::Family::v46)
+  if (map.family == gb::Family::v46)
     look = {.learn = 0.03, .mood = 1, .bright = 2.6, .dark = 0.7, .fog = 0.35, .sky = 46};
+  if (map.version == kDarkSkyVersion) look.sky = 5;
   if (picture.living_mood >= 0) look.mood = picture.living_mood;
   if (picture.living_bright > 0) look.bright = picture.living_bright;
   if (picture.living_dark >= 0) look.dark = picture.living_dark;
@@ -148,8 +154,6 @@ void waiting_fog(const double light[3], const double tint[3], double colour[3]) 
 }
 
 namespace {
-constexpr int32_t kPaintedVersion = 47;  // the maps that keep their painted light by default
-
 bool wanted(ge::classic::look::Look look, int32_t version,
             const ge::classic::look::Picture& picture) {
   if (look != ge::classic::look::Look::modern || picture.raytrace > 0.5) return false;

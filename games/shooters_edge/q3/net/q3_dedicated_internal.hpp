@@ -72,6 +72,8 @@ namespace sv = shooters_edge::server;
 constexpr int64_t kPassUs = 5000;  // the core's frame: how often the port is read
 inline bool ship_masters = false;  // q3_ship_masters: sv_master1..3 default to the community's
 constexpr const char* kFirstMap = "q3dm1";
+// The games whose maps classic remix plays here, in `Game::installs`' order.
+inline constexpr std::string_view kRemixInstalls[] = {"q1", "q2", "rtcw"};
 
 // What the core registers for this game: who may join. The rules' own settings are the game's
 // (`Game::cvars`), set through its console.
@@ -111,9 +113,9 @@ struct Game {
   bool map_start_due = false;
   bool closing = false;  // the line a match's end runs is being run: a map it names is the next
   // Classic remix (`cr_enabled`): the installs of the games whose maps are played when this game's
-  // files hold none by the name (`fs_basedir_q1`, `fs_basedir_q2`), with their mission packs' maps
-  // while `cr_expansions`.
-  std::string installs[2];
+  // files hold none by the name (`kRemixInstalls`: `fs_basedir_q1` and its like), with their
+  // mission packs' maps while `cr_expansions`.
+  std::string installs[std::size(kRemixInstalls)];
   std::string mod;       // the mod folder ("" the base game alone)
   ToldPacks told_packs;  // the packs clients are told and sent (net/gen3_packs_told.hpp)
   int64_t clock_us = 0;  // an offline game's

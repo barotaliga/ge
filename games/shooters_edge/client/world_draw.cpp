@@ -93,16 +93,27 @@ constexpr double kFieldGlowAlpha = 0.9;
 // The open sky's light on smoke, in whites, by day and by night (the eye stays on the lit rooms).
 constexpr float kDayWhites = 0.8f, kNightWhites = 0.05f;
 
+// Whether a game's frame says where a 46 map's doors and lifts are: Quake III Arena's or its
+// kin's own, or another game playing the map, whose entities hold every one still there (a piece
+// its rules left out is not to be drawn at rest, where nothing stands).
+bool games_frame(const FxFrame& fx) {
+  return fx.q3 != nullptr || fx.scene != nullptr || !fx.models.empty();
+}
+
+}  // namespace
+
 // THE LOOK THE WORLD IS DRAWN IN. A 46 map is read for one look. One read for the modern look has
 // no classic picture to show (its materials' stages were never made): it stays in the modern look
 // until the window has made it again (`world_reload_due`). One another game plays has no classic
 // picture to wait for, and is drawn in either look.
-look::Look world_look(const WorldDraw& f) {
+look::Look detail::world_draw::world_look(const WorldDraw& f) {
   const bool waits = f.materials && materials_map(*f.materials) &&
                      !materials_classic(*f.materials) &&
                      look::look_of(f.made) != look::Look::classic;
   return waits ? look::Look::modern : look::look_of(*f.picture);
 }
+
+namespace {
 
 // The map's own sky (its pick) at the picture's sv_hour (the map's own at -1), its clouds on
 // sv_wind and sv_wind_dir when they are set, dressed on `view`; with r_skies off the light is the
@@ -216,7 +227,7 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
   // A frame of the game's own stands the map's doors and lifts where it has them; before the
   // first one (the map just loaded, a picture of the map alone) they rest where the map has them.
   ba::MaterialView eye = materials_view(view, uint32_t(f.seen.w), uint32_t(f.seen.h));
-  const bool placed = fx.q3 != nullptr || fx.scene != nullptr;
+  const bool placed = games_frame(fx);
   if (placed) {
     place_brush_models(f.models, fx.models, materials_rest(*f.materials), f.placed_brushes);
     eye.models = f.placed_brushes;
@@ -348,8 +359,13 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         o.sky_colour[k] = ge::brush::srgb_encode(c.back[k] * (1 - c.cover) + c.cloud[k] * c.cover);
     }
   }
-  // Quake II's renderers drew the sky last, behind all the map's visibility let through.
-  o.sky_behind = f.has_map && f.scene.map.family == ge::brush::Family::v38;
+  // Quake II's renderers drew the sky last, behind all the map's visibility let through. So does
+  // the engine's sky with a far land in it: a chimney of the map's rises past the sky's faces
+  // whole.
+  const bool sky_last = f.has_map && f.scene.map.family == ge::brush::Family::v38;
+  const bool far_land = f.materials && f.sky_rows && !o.pack_sky && fx.distance_fog != nullptr &&
+                        fx.distance_fog->scene.on;
+  o.sky_behind = sky_last || far_land;
   // r_colored_lights: the light's colour, or every light grey (the lightmaps here, the moment's
   // lights below).
   const bool coloured = !f.has_map || look::lights_coloured(*f.picture, f.scene.map.family);
@@ -390,7 +406,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   // r_living: the map's own lamps light it once their light is worked out.
   if (f.has_map) {
     o.living = living_wanted(lk, f.scene.map, *f.picture);
-    const LivingLook lit = living_look(f.scene.map.family, *f.picture);
+    const LivingLook lit = living_look(f.scene.map, *f.picture);
     step_living(d, f.living, f.bsp, f.scene, lit, living_sky(f, o, lit), o);
   }
   if (f.warm_cubes >= 0) {  // warmed up over frames: the first frame's cubes under a budget too
@@ -434,10 +450,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     view.sky_lift = std::max(o.sky_light * o.sky_seen, 1e-6);
   // r_scale changed, or r_scale_smooth to or from MetalFX: the targets made again (the history
   // starts over).
-  if (look::render_step(*f.picture) != f.scale ||
+  if (look::render_step(*f.picture) != f.scale || look::resolves(*f.picture, lk) != f.resolved ||
       (wants_metalfx(f) != f.metalfx_on && (f.metalfx_on || !f.metalfx_said)))
     make_targets(d, f);
-  const bool upscale = f.scale < 1;
+  const bool upscale = f.resolved;
   // The motion target is read only by a temporal resolve or an upscale and by the frames
   // vid_framegen makes: with none of them the world's passes leave it unwritten.
   o.motion_read = upscale || g_frame_gen != nullptr;
@@ -477,9 +493,13 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                     o.reflections > 0 || o.motion_read ? &f.history : nullptr,
                     smooth ? jitter : nullptr);
   o.unlit = fx.unlit && f.materials ? static_cast<double>(frame_brightening(f)) : 0;
-  if (f.has_map) f.behind_sky.see(f.scene.map, o.sky_behind && o.mode == ba::Mode::v2);
+  if (f.has_map) f.behind_sky.see(f.scene.map, sky_last && o.mode == ba::Mode::v2);
   const bool in_fog = o.mode == ba::Mode::v2 && o.unlit <= 0;
-  light_air_fog(d, f, view, in_fog && o.living);
+  light_air_fog(d, f, view,
+                !in_fog                                         ? FogLight::none
+                : o.living                                      ? FogLight::living
+                : lk == look::Look::modern && !games_air(f, fx) ? FogLight::eye
+                                                                : FogLight::none);
   prepare_area_fog(d, f, view, in_fog, o.own_light);
   d.queue.WriteBuffer(f.uniforms, 0, &f.staged, sizeof f.staged);
   gr::prepare_sky(f.skypass, view);
@@ -585,7 +605,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     }
     ba::set_shadow_casters(f.bsp, f.casters, f.caster_boxes);
     // A 46 map's doors and lifts rest where it built them until a game's frame says otherwise.
-    const bool running = fx.q3 != nullptr || fx.scene != nullptr;
+    const bool running = games_frame(fx);
     place_brushes(f.models, fx.models,
                   f.materials ? materials_rest(*f.materials) : std::span<const ba::PlacedModel>{},
                   running, view.time_s, f.movers);
@@ -957,8 +977,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     gr::set_post_blend(d, f.post[p], tints.flat);
     gr::set_post_edge_blend(d, f.post[p], tints.edge, f.picture->damage_frac);
   }
-  // The sharpen after the upscale (r_scale_sharpen), off at r_scale 1.
-  if (const double sh = look::upscale_sharpen(*f.picture); sh != f.sharpen) {
+  // The sharpen after the upscale or the smoothing (r_scale_sharpen), off with neither.
+  if (const double sh = look::upscale_sharpen(*f.picture, lk); sh != f.sharpen) {
     for (auto& post : f.post) gr::set_post_look(d, post, {.sharpen = sh});
     f.sharpen = sh;
   }

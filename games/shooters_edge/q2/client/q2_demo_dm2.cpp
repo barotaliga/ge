@@ -249,7 +249,7 @@ bool read_message(Demo& d, DemoMsg& m, bool& framed, std::string& error) {
         f.air_step = (flags & 2) != 0;
         f.surface_lift = (flags & 4) == 0;  // a server that never sends the bit keeps the lift
         f.collision = static_cast<uint8_t>((flags >> 3) & 3);  // and one that names no set, its own
-        f.body = static_cast<uint8_t>((flags >> 5) & 3);       // the same for the boxes
+        f.body = static_cast<uint8_t>((flags >> 5) & 7);       // the same for the boxes
         d.feel_told = true;
         break;
       }

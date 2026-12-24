@@ -434,15 +434,16 @@ jobs:
         with:
           path: .cache/ccache
           key: ccache-${{ matrix.os }}-${{ matrix.cxx }}-${{ matrix.preset }}-${{ github.sha }}
-      # Linux x64 has Dawn and lavapipe: there a GPU or window test that skips is a failure.
+      # Linux x64 has Dawn and lavapipe: there a GPU or window test that skips is a failure. A test that
+      # never ends is stopped and named after an hour (a debug row's drawn labs are slow).
       - name: ctest (Linux x64, GPU and window tests required)
         if: runner.os == 'Linux' && runner.arch == 'X64' && matrix.preset != 'debug'
         env:
           GE_GPU_REQUIRE: "1"
-        run: xvfb-run -a ctest --preset ${{ matrix.preset }}
+        run: xvfb-run -a ctest --preset ${{ matrix.preset }} --timeout 3600
       - name: ctest
         if: runner.os != 'Linux' || runner.arch != 'X64'
-        run: ctest --preset ${{ matrix.preset }}
+        run: ctest --preset ${{ matrix.preset }} --timeout 3600
       # Each labs_smoke slice's per-lab wall times (tests/CMakeLists.txt, `labs --timing`): which
       # labs the smoke pass spends the row's minutes on. Kept even when the row fails.
       - if: ${{ !cancelled() }}
@@ -679,7 +680,9 @@ jobs:
         with:
           path: .cache/ccache
           key: ccache-windows-2025-msvc-release-${{ github.sha }}
-      - run: ctest --preset release
+      # A test that never ends is stopped, named and printed, rather than holding main's runs for the
+      # job's whole 150 minutes (the longest test here takes under a minute).
+      - run: ctest --preset release --timeout 900
       # What a red Windows round leaves to read from a Linux container, kept a week: the sample
       # server's logs and the pictures of the CPU-drawn labs that differ only here.
       - name: Keep what failed (Windows)

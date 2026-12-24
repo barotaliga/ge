@@ -326,10 +326,46 @@ TEST(cr_physics_names_a_game_whose_content_is_not_loaded) {
   const pr::MoveFeel told = sv::q2_move_feel(*sv::q2_of(run));
   CHECK(told.collision == 3 && told.max_speed == 320 && !told.land_pause);
   // Every pairing of two games has a row, and no game one with itself.
-  for (const std::string_view a : {"q1", "q2", "q3"})
-    for (const std::string_view b : {"q1", "q2", "q3"})
+  for (const std::string_view a : {"q1", "q2", "q3", "rtcw"})
+    for (const std::string_view b : {"q1", "q2", "q3", "rtcw"})
       CHECK((pr::remix_physics(a, b) != nullptr) == (a != b));
   CHECK(pr::q3_physics_as("q1")->collision == 1 && pr::q3_physics_as("q2")->collision == 2);
+}
+
+// Return to Castle Wolfenstein's move and boxes under each older game's rules: 256 a second, the
+// ground's grip and the whole wish in the air, and a jump that makes the next one wait.
+TEST(the_older_games_players_move_and_stand_as_return_to_castle_wolfensteins) {
+  namespace sv = shooters_edge::server;
+  namespace pr = shooters_edge::profiles;
+  ge::console::Cvars cvars;
+  cl::RemixSettings s;
+  cl::bind_remix(cvars, &s);
+  cvars.set("cr_physics", "rtcw", ge::console::Source::local);
+  cvars.set("cr_player_collision", "rtcw", ge::console::Source::local);
+  cl::RemixFiles r;
+  r.state.on = true;
+  CHECK(cl::remix_dress(r, s, "q1") && r.physics != nullptr && r.body == "rtcw");
+  sh::ServerSettings set;
+  std::string error;
+  for (const std::string_view line : r.physics->lines) {
+    if (line.starts_with("set ")) continue;
+    const size_t sp = line.find(' ');
+    CHECK_MSG(sh::set_setting(set, line.substr(0, sp), line.substr(sp + 1), error), error);
+  }
+  CHECK(set.move.maxspeed == 256 && set.move.friction == 6);
+  CHECK(set.move.collision == &sh::q3_collision());
+  cl::RemixFiles q;
+  q.state.on = true;
+  CHECK(cl::remix_dress(q, s, "q2") && q.physics != nullptr);
+  sv::RulesRunner run = sv::q2_runner(sv::make_q2_server({}));
+  for (const std::string& line : cl::worn_lines(q, {})) run.console(line);
+  sv::MapSpec map;
+  map.name = "hall";
+  map.brushes = things_hall();
+  CHECK_MSG(run.start(map, error), error);
+  CHECK(sv::q2_of(run)->worn_feel == &pr::kRtcwFeelOnQ2);
+  CHECK(sv::q2_move_feel(*sv::q2_of(run)).max_speed == 256);
+  CHECK(pr::q3_physics_as("rtcw")->collision == 3);
 }
 
 // The weapons bring their game's hit set wherever they are fired whole in another game's rules

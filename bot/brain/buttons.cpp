@@ -823,8 +823,21 @@ bool button_poke(Fighter& f, const ge::shooterbots::BotView& s, int me, double t
 // Whether the keys are the route's: it has him on or onto a mover's top (`route_on_mover`). Not
 // once it is at its end there, a lift at rest with its button in the wall beside it: boss1's was
 // stood before, six units short, till he gave it up.
-static bool route_has_keys(const sb::Pilot& p) {
-  return p.mode != sb::PilotMode::arrived && sb::route_on_mover(p);
+// Nor on one at rest whose top holds the button's own place and all the way there: leaning in to
+// the button in e3m4's lift shaft, five feet past that place, he was off the way's end again and
+// taken back to it, to and fro till he gave it up, up to four minutes of it.
+static bool route_has_keys(const sb::Pilot& p, const ge::shooterbots::BotView& s, int me,
+                           const ButtonSpot& b) {
+  if (p.mode == sb::PilotMode::arrived || !sb::route_on_mover(p)) return false;
+  const sh::Edict& he = s.sv.edicts[static_cast<size_t>(me)];
+  const int on = he.groundentity;
+  if ((he.flags & sh::kFlagOnGround) == 0 || on <= 0 || p.route.empty() || p.route.back() != b.node)
+    return true;
+  const sh::Vec3f v = s.sv.edicts[static_cast<size_t>(on)].velocity;
+  if (v.x != 0 || v.y != 0 || v.z != 0) return true;
+  for (size_t k = p.k; k < p.route.size(); k++)
+    if (p.g->nodes[static_cast<size_t>(p.route[k])].mover != on) return true;
+  return false;
 }
 
 void button_poke_look(Fighter& f, const ge::shooterbots::BotView& s, int me, double t) {
@@ -833,8 +846,8 @@ void button_poke_look(Fighter& f, const ge::shooterbots::BotView& s, int me, dou
   // Nor on or onto a mover's top by the route (`route_on_mover`): the keys are the route's. Walked
   // at the button across the gap, the run-up on boss1's ferry stepped off its end into the lava
   // under the ledge, and the step onto it from the ledge walked past it into the lava.
-  if (route_has_keys(f.bot.pilot.pilot)) return;
   const ButtonSpot& b = f.button_spots[static_cast<size_t>(f.poke)];
+  if (route_has_keys(f.bot.pilot.pilot, s, me, b)) return;
   const sh::Vec3f self = s.world.entities[static_cast<size_t>(me)].origin;
   const sh::Vec3f eye{self.x, self.y, self.z + 22};
   if (sees(s, eye, b)) f.poke_seen_t = t;
@@ -950,8 +963,9 @@ void button_poke_cmd(Fighter& f, const ge::shooterbots::BotView& s, int me, doub
   // Nor on a jump (lined up, run at, flown) or on or onto a mover's top: the keys are the route's.
   // Walked at the button across the gap, the run-up on boss1's ferry stepped off its end into the
   // lava under the ledge, and the step onto it from the ledge walked past it into the lava.
-  if (sb::leaping_mode(f.bot.pilot.pilot.mode) || route_has_keys(f.bot.pilot.pilot)) return;
   const ButtonSpot& b = f.button_spots[static_cast<size_t>(f.poke)];
+  if (sb::leaping_mode(f.bot.pilot.pilot.mode) || route_has_keys(f.bot.pilot.pilot, s, me, b))
+    return;
   const sh::Vec3f self = s.world.entities[static_cast<size_t>(me)].origin;
   // One that turns on the teleporter round him for a moment: not before he is in it (e3m7's, shot
   // on the way down into the pit, was over again as he landed).

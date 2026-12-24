@@ -26,7 +26,7 @@ namespace {
 
 const cl::OwnItems* vitals() {
   std::string error;
-  const cl::OwnItems* s = cl::own_items("vitals", &error);
+  const cl::OwnItems* s = cl::own_items("se", &error);
   CHECK_MSG(s != nullptr, error);
   return s;
 }
@@ -99,6 +99,20 @@ TEST(an_item_stands_where_the_game_stands_its_own) {
   CHECK_MSG(std::abs(lowest(morphs[q1.first])) < kUnit, std::to_string(lowest(morphs[q1.first])));
   CHECK_MSG(std::abs(lowest(morphs[q2.first]) + 11 * kUnit) < kUnit,
             std::to_string(lowest(morphs[q2.first])));
+}
+
+TEST(a_power_of_quakes_turns_a_hand_over_the_floor) {
+  std::vector<gr::MorphModel> morphs;
+  std::vector<uint32_t> pictures;
+  ModelKind damage, ward, armour;
+  CHECK(wm::own_item_kind(vitals(), "progs/quaddama.mdl", morphs, pictures, damage));
+  CHECK(wm::own_item_kind(vitals(), "progs/invulner.mdl", morphs, pictures, ward));
+  CHECK(wm::own_item_kind(vitals(), "progs/armor.mdl", morphs, pictures, armour));
+  CHECK(damage.spin && ward.spin && !armour.spin);
+  CHECK(damage.worn == ward.worn && damage.worn != armour.worn);
+  constexpr float kUnit = 0.025f;
+  CHECK_MSG(std::abs(lowest(morphs[damage.first]) + 20 * kUnit) < kUnit,
+            std::to_string(lowest(morphs[damage.first])));
 }
 
 TEST(health_is_found_in_a_dark_corner_as_the_games_box_is) {

@@ -4,7 +4,9 @@
 # builder. Built by `ge asset build vitals`.
 builder: build.py
 source: sculpt.py
-source: coat.py
+source: ../../kit/item_bake.py
+source: ../../kit/item_coat.py
+source: ../../kit/fittings.py
 source: ../../kit/sdf.py
 source: ../../kit/shapes.py
 source: ../../kit/charts.py

@@ -64,11 +64,24 @@ constexpr Choice kSides[] = {{"LEFT", "left"}, {"RIGHT", "right"}};
 // one game's by its id.
 constexpr Choice kRemixWhose[] = {{"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}};
 // Whose the items are: Shooter's Edge's own too, which need no second game.
-constexpr Choice kRemixItems[] = {
-    {"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}, {"SHOOTER'S EDGE", "se"}};
-// Whose the figures, the movement or the crosshair are: every game's is offered (a body needs none
-// of its game's content; a crosshair is a picture alone).
-constexpr Choice kRemixMoves[] = {
+constexpr Choice kRemixItems[] = {{"OWN", ""},
+                                  {"QUAKE", "q1"},
+                                  {"QUAKE II", "q2"},
+                                  {"QUAKE III ARENA", "q3"},
+                                  {"WOLFENSTEIN", "rtcw"},
+                                  {"SHOOTER'S EDGE", "se"}};
+// Whose the figures or the movement are: every game's is offered (a body needs none of its game's
+// content).
+constexpr Choice kRemixMoves[] = {{"OWN", ""},
+                                  {"QUAKE", "q1"},
+                                  {"QUAKE II", "q2"},
+                                  {"QUAKE III ARENA", "q3"},
+                                  {"WOLFENSTEIN", "rtcw"}};
+// Whose the sounds are (profiles/remix_sounds.hpp's pairs).
+constexpr Choice kRemixSounds[] = {
+    {"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}, {"WOLFENSTEIN", "rtcw"}};
+// Whose the crosshair is, a picture alone.
+constexpr Choice kRemixCrosshair[] = {
     {"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}, {"QUAKE III ARENA", "q3"}};
 // The announcer and the awards: Quake III Arena's alone, or the played game's own.
 constexpr Choice kRemixVoice[] = {{"OWN", ""}, {"QUAKE III ARENA", "q3"}};
@@ -571,7 +584,7 @@ constexpr Entry kEntries[] = {
      .hint = "Whose shots, blasts, pickups and voices are heard.",
      .needs = "cr_sounds",
      .target = Target::client,
-     .choices = kRemixWhose},
+     .choices = kRemixSounds},
     {.page = "remix",
      .id = "cr_announcer",
      .text = "ANNOUNCER",
@@ -619,7 +632,7 @@ constexpr Entry kEntries[] = {
      .hint = "Whose crosshairs are drawn, each at its own size.",
      .needs = "cr_crosshair",
      .target = Target::client,
-     .choices = kRemixMoves},
+     .choices = kRemixCrosshair},
     {.page = "remix",
      .id = "cr_over_mods",
      .text = "OVER MODS",
@@ -908,7 +921,7 @@ constexpr PageTitle kPages[] = {
 
 }  // namespace
 
-std::span<const Choice> remix_choices() { return kRemixMoves; }
+std::span<const Choice> remix_choices() { return kRemixCrosshair; }
 
 const MenuTable& classic_menu() {
   static const MenuTable table{kPages, kEntries, kEmptySlot};

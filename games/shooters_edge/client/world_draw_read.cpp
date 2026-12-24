@@ -58,6 +58,7 @@
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
+#include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
 #include "shooters_edge/classic/own_items.hpp"
 #include "shooters_edge/classic/own_weapons.hpp"
@@ -131,10 +132,11 @@ void read_map_sky(WorldRead& r, const std::string& map, const GameAdapter& game)
   r.sky = ba::pick_sky(r.scene.sky_colours, map);
   r.classic = r.sky;
   if (ba::dark_sky(r.sky)) ba::night_over(r.classic, map);
-  const ba::SkyMood* mood =
-      ba::mood_named(ge::brush::row_for(rows, map, own_sky_name(r.scene)).mood);
+  const ge::brush::SkyRow row = ge::brush::row_for(rows, map, own_sky_name(r.scene));
+  const ba::SkyMood* mood = ba::mood_named(row.mood);
   if (mood == nullptr) mood = ba::mood_named(ba::mood_for(r.sky, map));
   r.own = ba::mood_over(r.sky, *mood);
+  ba::turn_mood(r.own, row.light_yaw);
   ba::with_type(r.sky, r.own.type);  // the server's hour keeps the mood's air
   r.night = r.sky;
   ba::night_over(r.night, map);
@@ -358,7 +360,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
                              "beside the program");
   std::string no_items;  // and armour and health
   load.own_items = r->own_items =
-      ge::classic::own_items(picture.own_things ? "vitals" : "", &no_items);
+      ge::classic::own_items(picture.own_things ? ge::classic::kOwnThings : "", &no_items);
   if (!no_items.empty())
     ge::core::output::status("shooters_edge: cr_items se: " + no_items +
                              "; the game's own items are drawn. next: put the content folder "

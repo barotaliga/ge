@@ -234,7 +234,9 @@ false`, so one row's golden failure shows alongside the others.
   clang-syntax` after the check below, precheck's `narrowing` gate): `return on ? 5 : 10;` as a
   float is C4244 on Windows, and no GCC or Clang flag has it, since both see that the values
   fit. A clang-query over the same changed files finds an integer worked out at run time that is
-  returned, assigned, passed or initialises a float with no cast. Write `5.0f : 10.0f`.
+  returned, assigned, passed or initialises a float with no cast. Write `5.0f : 10.0f`. The same gate
+  refuses `const auto [first, count] = runs[i]` over a pair of 32-bit numbers: MSVC compiles it and
+  then reads both as one index, a crash only Windows has. Read the two apart.
 - **Clang's warnings without a Clang build** (`tools/clang-syntax.mjs`, `make clang-syntax`,
   precheck's `clang-syntax` gate): the tree is compiled with GCC before a push and in the queue,
   and Apple Clang meets it only on main, so a warning GCC does not have (`-Wunused-const-variable`

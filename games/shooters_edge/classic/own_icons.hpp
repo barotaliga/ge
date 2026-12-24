@@ -5,7 +5,7 @@
 // set's own model (overview/mesh_picture.hpp), whole and clear round it.
 //
 // - WHICH (`own_icon_of`): a row a picture of a game's, by the game and the picture's name; empty
-//   for what is not ours (a key, a power, a face), which stays the game's.
+//   for what is not ours (a key, a flag, a face), which stays the game's.
 // - HOW (`own_icon`): a weapon from its right side, its muzzle to the picture's right (and
 //   raised, in a square picture) and a little down on it; a box, a plate or a health from a quarter
 //   round and above. `width` by `height` is the game's own size for that picture times the density

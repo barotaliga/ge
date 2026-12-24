@@ -153,7 +153,7 @@ void create_terrain(gpu::Device& device, gpu::PipelineSet& pipelines, Terrain& t
                    TU::TextureBinding | TU::CopyDst, static_cast<uint32_t>(sizes.size()));
   size_t at = 0;
   for (size_t m = 0; m < sizes.size(); ++m) {
-    const auto [mw, mh] = sizes[m];
+    const int mw = sizes[m].first, mh = sizes[m].second;
     upload(t.pyramid, static_cast<uint32_t>(m), &pyramid[at], static_cast<uint32_t>(mw),
            static_cast<uint32_t>(mh), 8);
     at += static_cast<size_t>(mw) * static_cast<size_t>(mh) * 2;

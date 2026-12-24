@@ -1,0 +1,19 @@
+# Powers of our own for every first-person game here: what makes a player more than the rest for a
+# while. Things a smith, a tanner and a sailor could make, each begun to burn: a sledge, a shield, an
+# empty cloak, a diver's helmet, a bellows, a tied bell, spurred boots, a dripping flask, a fire
+# balloon, a door, a surgeon's box. Seen across a hall for a second by players who fight for them.
+# SPEC.md is what they must hold; nothing of any game's own is read by the builder. Built by
+# `ge asset build powers`.
+builder: build.py
+source: sculpt.py
+source: ../../kit/item_bake.py
+source: ../../kit/item_coat.py
+source: ../../kit/fittings.py
+source: ../../kit/sdf.py
+source: ../../kit/shapes.py
+source: ../../kit/charts.py
+source: ../../kit/mesh.py
+source: ../../kit/light.py
+source: ../../kit/palette.py
+source: ../../kit/png.py
+budget-kib: 7168

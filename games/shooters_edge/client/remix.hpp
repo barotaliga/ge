@@ -459,11 +459,12 @@ std::string open_remix_for(RemixFiles& r, const RemixSettings& s, const BaseGame
 // its mission packs (`expansions`, `cr_expansions`), into `bytes`; false when none does. Nothing
 // stays open: for a server that plays another game's map now and then (Quake III Arena's own,
 // q3/net/q3_dedicated.hpp), where a window keeps `RemixFiles` open.
+// `script`, when given, is the map's own script beside it ("" when it has none).
 bool find_other_map(std::span<const KnownGame> others, bool expansions, const std::string& name,
-                    std::vector<uint8_t>& bytes);
+                    std::vector<uint8_t>& bytes, std::string* script = nullptr);
 
-// The game whose maps are of `family`: "q1", "q2" or "q3" ("" for a family no game here has).
-std::string_view game_of_family(ge::brush::Family family);
+// The game whose map `map` is, by its family and version: "q1", "q2", "q3" or "rtcw".
+std::string_view game_of_map(const ge::brush::Map& map);
 
 // The map `name`: the played game's own from `files`, else (the remix on) another game's from
 // `remix->files`, its items made the played game's (`said`: the line saying so). A map of brushes
