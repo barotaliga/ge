@@ -5,7 +5,9 @@
 // ge:skill brush render
 // ge:test tests/brush_windows_test.cpp
 #include "brush/app/bsp_glass.hpp"
+#include "brush/app/bsp_draw_internal.hpp"
 #include "brush/survey.hpp"
+#include "prof/zones.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -14,6 +16,7 @@
 namespace ge::brush::app {
 
 namespace r = ::ge::render;
+using namespace detail::bsp_draw;
 
 namespace {
 
@@ -57,7 +60,71 @@ bool lamp_on(const Map& map, const glass::Sheet& s, const r::Glass::Bounds& b, c
   return line_clear(map, pane, lamp);
 }
 
+// The kinds of face a room's picture shows by their own triangles: all but the sky and the panes.
+uint32_t kinds_in_rooms(const BspDraw& d) {
+  uint32_t kinds = 1u << kSolid;
+  for (Kind k : {kWarp, kTele, kWater, kSlime, kLava, kWaterFall, kSlimeFall, kLavaFall})
+    if (drawn_here(d.options, k) && !(k == kTele && tele_window_on(d))) kinds |= 1u << k;
+  return kinds;
+}
+
 }  // namespace
+
+RoomShape room_shape(const Scene& s, uint32_t kinds, std::span<const uint8_t> holes) {
+  RoomShape out;
+  const auto add = [&](size_t f, bool moves) {
+    if (f >= s.face_runs.size() || s.face_runs[f][1] < 3 || (f < holes.size() && holes[f] != 0))
+      return;
+    const auto [first, count] = s.face_runs[f];
+    const DrawVertex& v = s.vertices[s.indices[first]];
+    bool drawn = false;
+    for (int k = 0; k < kKinds; ++k)
+      drawn = drawn || ((kinds >> k & 1u) != 0 && in_draw(v, moves, Kind(k)));
+    if (!drawn) return;
+    for (uint32_t i = first; i < first + count; ++i) {
+      const float* p = s.vertices[s.indices[i]].pos;
+      out.corners.insert(out.corners.end(), p, p + 3);
+    }
+  };
+  const std::vector<Model>& models = s.map.models;
+  std::vector<uint8_t> of_model(s.face_runs.size(), 0);
+  for (size_t m = 1; m < models.size(); ++m)
+    for (uint32_t i = 0; i < models[m].surface_count; ++i)
+      if (const size_t f = size_t{models[m].first_surface} + i; f < of_model.size())
+        of_model[f] = 1;
+  for (size_t f = 0; f < of_model.size(); ++f)
+    if (of_model[f] == 0) add(f, false);
+  out.still = uint32_t(out.corners.size() / 3);
+  out.models.assign(models.size(), {0, 0});
+  for (size_t m = 1; m < models.size(); ++m) {
+    const auto first = uint32_t(out.corners.size() / 3);
+    const bool pool = m < s.model_pools.size() && s.model_pools[m];
+    for (uint32_t i = 0; i < models[m].surface_count; ++i)
+      add(size_t{models[m].first_surface} + i, !pool);
+    out.models[m] = {first, uint32_t(out.corners.size() / 3) - first};
+  }
+  return out;
+}
+
+std::vector<r::GlassMover> room_movers(const RoomShape& shape, std::span<const GpuMover> rows) {
+  std::vector<r::GlassMover> out;
+  for (size_t m = 1; m < shape.models.size() && m < rows.size(); ++m) {
+    const GpuMover& at = rows[m];
+    if (shape.models[m][1] == 0 || at.range[2] != 0) continue;  // nothing to show, or gone
+    r::GlassMover g{shape.models[m][0], shape.models[m][1], {}};
+    const std::array<float, 4> q = {at.rotation[0], at.rotation[1], at.rotation[2], at.rotation[3]};
+    for (size_t column = 0; column < 3; ++column) {
+      const float axis[3] = {column == 0 ? 1.0f : 0, column == 1 ? 1.0f : 0,
+                             column == 2 ? 1.0f : 0};
+      float to[3];
+      turned_point(q, axis, to);
+      for (size_t row = 0; row < 3; ++row) g.place[row * 4 + column] = to[row];
+    }
+    for (size_t row = 0; row < 3; ++row) g.place[row * 4 + 3] = at.offset[row];
+    out.push_back(g);
+  }
+  return out;
+}
 
 void create_bsp_glass(gpu::Device& device, gpu::PipelineSet& pipelines, BspGlass& g,
                       const wgpu::BindGroupLayout& layout, const r::Sky& sky,
@@ -85,6 +152,7 @@ void set_bsp_glass(gpu::Device& device, BspGlass& g, WindowPlan windows) {
   g.state.clear();
   g.sight_leaf = ~0u;
   g.share.of = nullptr;
+  g.shape_kinds = 0;
 }
 
 std::vector<std::array<uint32_t, 2>> runs_left(const BspDraw& d, const WindowPlan& windows,
@@ -144,6 +212,13 @@ void prepare_bsp_glass(gpu::Device& device, const BspDraw& d, BspGlass& g, const
                        const r::FrameUniforms& main, std::span<const r::GlassLamp> lamps,
                        std::span<const std::array<double, 3>> bodies, bool own_body) {
   if (!g.on) return;
+  if (const uint32_t kinds = kinds_in_rooms(d); kinds != g.shape_kinds) {
+    GE_ZONE("bsp.glass.shape");
+    g.shape_kinds = kinds;
+    g.shape = room_shape(*d.scene, kinds, d.face_holes);
+    r::set_glass_level(device, g.glass, g.shape.corners, g.shape.still);
+    g.shape.corners = {};
+  }
   const Map& map = d.scene->map;
   const size_t sheets = g.windows.plan.sheets.size();
   const float at[3] = {float(view.eye[0] / kUnitM), float(view.eye[2] / kUnitM),
@@ -190,8 +265,9 @@ void prepare_bsp_glass(gpu::Device& device, const BspDraw& d, BspGlass& g, const
   }
 }
 
-void encode_bsp_glass(const BspDraw& d, BspGlass& g, const gpu::PipelineSet& pipelines,
-                      r::FrameRecorder& rec, wgpu::CommandEncoder& encoder, const r::Sky* sky) {
+void encode_bsp_glass(gpu::Device& device, const BspDraw& d, BspGlass& g,
+                      const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
+                      wgpu::CommandEncoder& encoder, const r::Sky* sky) {
   const r::GlassWork& work = g.glass.work;
   if (!g.on) return;
   g.open.sky = sky;
@@ -204,6 +280,8 @@ void encode_bsp_glass(const BspDraw& d, BspGlass& g, const gpu::PipelineSet& pip
     r::encode_glass_keep(g.glass, pipelines, rec, encoder, f);
   }
   r::encode_glass_soften(g.glass, pipelines, rec, encoder);
+  r::encode_glass_shape(device, g.glass, pipelines, rec, encoder,
+                        room_movers(g.shape, d.mover_rows));
 }
 
 }  // namespace ge::brush::app
