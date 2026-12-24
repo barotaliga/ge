@@ -371,8 +371,9 @@ struct ServerRemix {
 
 // The entity text `text` of a map played on `played`'s rules with every monster made game `to`'s
 // by the monster table (profiles/remix_monsters.hpp), where `played`'s rules run it, else the
-// played game's own partner, into `out`; each change counted in `report`'s swaps. False with
-// `error` when the text does not parse.
+// played game's own partner, into `out`; each change counted in `report`'s swaps. Unchanged for a
+// game that dresses its own people itself (`sv_monsters`). False with `error` when the text does
+// not parse.
 bool remix_monsters(std::string_view text, std::string_view played, std::string_view to,
                     std::string& out, RemixReport* report, std::string& error);
 
