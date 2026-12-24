@@ -44,6 +44,34 @@ void pull(Step& s, const g3::MoveWish& wish, float accel) {
                                 s.ps.ground_entity != kRtcwEntityNone, s.ps.friction));
 }
 
+// The pull in the air, which another game's may hold against a shorter wish.
+void pull_in_air(Step& s, const g3::MoveWish& wish) {
+  const RtcwWornMove* worn = s.worn();
+  if (worn == nullptr) return pull(s, wish, kAirAccelerate);
+  set_velocity(s, g3::air_pull(velocity_of(s), wish, worn->air_pull, worn->air_wish, s.seconds));
+}
+
+// A crouched body's wish, held to what its box lets it.
+void hold_crouched(const Step& s, g3::MoveWish& wish) {
+  if ((s.ps.move_flags & kRtcwFlagDucked) == 0) return;
+  g3::cap_wish(
+      wish, rtcw_crouched_speed(s.m.body, static_cast<float>(s.ps.speed), s.ps.crouch_speed_scale));
+}
+bool crouched_everywhere(const Step& s) {
+  return s.m.body != nullptr && s.m.body->crouch_speed_in_air;
+}
+
+// What water does to a swimmer: slime holds him more, under another game's movement no more.
+struct Swim {
+  float share, friction, pull;
+};
+Swim swim_of(const Step& s) {
+  if (const RtcwWornMove* worn = s.worn(); worn != nullptr)
+    return {worn->swim_share, worn->water_friction, worn->water_pull};
+  if (s.m.water_type == kRtcwSlime) return {kSlimeSwimScale, kSlimeFriction, kSlimeAccelerate};
+  return {kSwimScale, kWaterFriction, kWaterAccelerate};
+}
+
 // The legs face the way the body went this step, within 75 degrees of the view (backward runs
 // measured from behind); a body standing or barely moving faces the view.
 void face_legs(Step& s) {
@@ -55,22 +83,27 @@ void face_legs(Step& s) {
 }
 
 // A jump off the ground: not too soon after the last (single player always, multiplayer off the
-// campaign), not before the buttons came up after a respawn, never on a held jump.
+// campaign), not before the buttons came up after a respawn, never on a held jump. Under another
+// game's movement there is no wait but that game's pause after a landing.
 bool jump(Step& s) {
   RtcwPlayerState& ps = s.ps;
   RtcwCommand& cmd = s.m.cmd;
-  const bool timed = !s.multi() || !s.campaign();
+  const RtcwWornMove* worn = s.worn();
+  const bool timed = worn == nullptr && (!s.multi() || !s.campaign());
   if (timed && cmd.server_time - s.keep.jump_time < s.n.jump_wait_ms) return false;
   if (ps.move_flags & kRtcwFlagRespawned) return false;
   if (cmd.up_move < 10) return false;
-  if (ps.move_flags & kRtcwFlagJumpHeld) {
+  const bool pauses =
+      worn != nullptr && worn->lands_ms > 0 && (ps.move_flags & kRtcwFlagTimeLand) != 0;
+  if ((ps.move_flags & kRtcwFlagJumpHeld) || pauses) {
     cmd.up_move = 0;
     return false;
   }
   s.ground_plane = s.walking = false;
   ps.move_flags |= kRtcwFlagJumpHeld;
   ps.ground_entity = kRtcwEntityNone;
-  ps.velocity[2] = kJumpVelocity;
+  const float rise = worn != nullptr && worn->jump_adds ? std::max(ps.velocity[2], 0.0f) : 0.0f;
+  ps.velocity[2] = rise + kJumpVelocity;
   s.event(kEvJump);
   jump_animation(s, true);
   return true;
@@ -79,6 +112,7 @@ bool jump(Step& s) {
 // What a jump costs: single player's campaign takes a stamina power first, then the stamina,
 // and starts the wait; away from the campaign each release takes a flat sum.
 void pay_for_jump(Step& s, bool swam) {
+  if (s.worn() != nullptr) return;
   RtcwPlayerState& ps = s.ps;
   const auto take = [&](int32_t amount) {
     ps.sprint_time -= amount;
@@ -121,7 +155,7 @@ bool bank_to_climb(Step& s) {
                       [&](Vec3f p) { return s.contents(p); }))
     return false;
   set_velocity(s, s.forward * 200);
-  ps.velocity[2] = 350;
+  ps.velocity[2] = s.worn() != nullptr ? s.worn()->water_leap : 350.0f;
   ps.move_flags |= kRtcwFlagTimeWaterJump;
   ps.move_time = 2000;
   return true;
@@ -135,10 +169,11 @@ void friction(Step& s) {
   f.walking = s.walking;
   f.ground = s.m.water_level <= 1 && s.walking && !(s.ground.surface_flags & kSurfSlick) &&
              !(ps.move_flags & kRtcwFlagTimeKnockback);
-  f.friction = kFriction;
-  f.stop_speed = kStopSpeed;
+  const RtcwWornMove* worn = s.worn();
+  f.friction = worn != nullptr ? worn->friction : kFriction;
+  f.stop_speed = worn != nullptr ? worn->stop_speed : kStopSpeed;
   f.water_level = s.m.water_level;
-  f.water_friction = s.m.water_type == kRtcwSlime ? kSlimeFriction : kWaterFriction;
+  f.water_friction = swim_of(s).friction;
   if (ps.powerups[kPowerFlight]) f.extra[f.extra_count++] = kFlightFriction;
   if (ps.move_type == kRtcwMoveSpectator) f.extra[f.extra_count++] = kSpectatorFriction;
   if (s.ladder && f.extra_count < 2) f.extra[f.extra_count++] = kLadderFriction;
@@ -147,8 +182,10 @@ void friction(Step& s) {
 }
 
 // What the speeds scale a wish by: sprinting or running, noclip's triple, and away from the
-// campaign the heavy weapons carried at half (multiplayer's flamethrower at seven tenths).
+// campaign the heavy weapons carried at half (multiplayer's flamethrower at seven tenths). Another
+// game's movement knows none of it.
 float carried_speed(const Step& s, float scale) {
+  if (s.worn() != nullptr) return scale;
   const RtcwPlayerState& ps = s.ps;
   const bool sprinting = (s.m.cmd.buttons & kRtcwButtonSprint) && ps.sprint_time > 50;
   scale *= sprinting ? ps.sprint_speed_scale : ps.run_speed_scale;
@@ -194,13 +231,12 @@ void walk_move(Step& s) {
       g3::move_wish(g3::ground_wish(s.forward, s.right, s.ground.normal, kOverclip, fmove, smove));
   wish.speed *= scale;
   const auto speed = static_cast<float>(ps.speed);
-  if (ps.move_flags & kRtcwFlagDucked) g3::cap_wish(wish, speed * ps.crouch_speed_scale);
-  if (s.m.water_level) {  // wading slows the walk toward the swim
-    const float swim = s.m.water_type == kRtcwSlime ? kSlimeSwimScale : kSwimScale;
-    g3::cap_wish(wish, speed * g3::wade_scale_wide(s.m.water_level, swim));
-  }
+  hold_crouched(s, wish);
+  if (s.m.water_level)  // wading slows the walk toward the swim
+    g3::cap_wish(wish, speed * g3::wade_scale_wide(s.m.water_level, swim_of(s).share));
   const bool slick = slick_underfoot(s);
-  pull(s, wish, slick ? kAirAccelerate : kAccelerate);
+  const float grips = s.worn() != nullptr ? s.worn()->ground_pull : kAccelerate;
+  pull(s, wish, slick ? kAirAccelerate : grips);
   if (slick) ps.velocity[2] -= static_cast<float>(ps.gravity) * s.seconds;
 
   if (s.ground.surface_flags & kSurfSnow)
@@ -211,12 +247,12 @@ void walk_move(Step& s) {
 
   // Multiplayer keeps the clipped rest of a body left with no speed across the ground; single
   // player keeps the speed only along a slope that does not turn the body back.
-  const g3::SlopeTurn turn =
-      g3::slope_keep(velocity_of(s), s.ground.normal, kOverclip,
-                     s.multi() ? g3::SlopeKeep::across : g3::SlopeKeep::ahead);
+  const g3::SlopeTurn turn = g3::slope_keep(
+      velocity_of(s), s.ground.normal, kOverclip,
+      s.multi() || s.worn() != nullptr ? g3::SlopeKeep::across : g3::SlopeKeep::ahead);
   set_velocity(s, turn.velocity);
   if (turn.stopped) return;
-  carry(s, false);
+  carry(s, sh::CollideMedium::ground, false);
   face_legs(s);
 }
 
@@ -228,16 +264,17 @@ void air_move(Step& s) {
   const float scale = command_scale(s, cmd);
   g3::MoveWish wish = g3::move_wish(g3::flat_wish(s.forward, s.right, fmove, smove));
   wish.speed *= scale;
-  pull(s, wish, kAirAccelerate);
+  if (crouched_everywhere(s)) hold_crouched(s, wish);
+  pull_in_air(s, wish);
   if (s.ground_plane)
     set_velocity(s, sh::q3_clip_velocity(velocity_of(s), s.ground.normal, kOverclip));
-  carry(s, true);
+  carry(s, sh::CollideMedium::air, true);
   face_legs(s);
 }
 
 void water_jump_move(Step& s) {
   RtcwPlayerState& ps = s.ps;
-  carry(s, true);
+  carry(s, sh::CollideMedium::launch, true);
   ps.velocity[2] -= static_cast<float>(ps.gravity) * s.seconds;
   if (ps.velocity[2] < 0) {  // over the top: the leap is done
     ps.move_flags &= ~kAllTimes;
@@ -259,12 +296,13 @@ void water_move(Step& s) {
                  : g3::wish_3d(s.forward, s.right, scale, static_cast<float>(cmd.forward_move),
                                static_cast<float>(cmd.right_move), static_cast<float>(cmd.up_move));
   g3::MoveWish wish = g3::move_wish(wished);
-  const bool slime = s.m.water_type == kRtcwSlime;
-  g3::cap_wish(wish, static_cast<float>(ps.speed) * (slime ? kSlimeSwimScale : kSwimScale));
-  pull(s, wish, slime ? kSlimeAccelerate : kWaterAccelerate);
+  const Swim swim = swim_of(s);
+  g3::cap_wish(wish, static_cast<float>(ps.speed) * swim.share);
+  if (crouched_everywhere(s)) hold_crouched(s, wish);
+  pull(s, wish, swim.pull);
   if (s.ground_plane && sh::dot(velocity_of(s), s.ground.normal) < 0)  // up a slope, same speed
     set_velocity(s, g3::along_plane(velocity_of(s), s.ground.normal, kOverclip));
-  carry(s, false, true);
+  carry(s, sh::CollideMedium::water, false);
 }
 
 void fly_move(Step& s) {
@@ -286,7 +324,7 @@ void fly_move(Step& s) {
     }
   }
   pull(s, g3::move_wish(wished), kFlyAccelerate);
-  carry(s, false);
+  carry(s, sh::CollideMedium::fly, false);
 }
 
 void noclip_move(Step& s) {
@@ -352,7 +390,7 @@ void ladder_move(Step& s) {
   pull(s, g3::move_wish(wished), kAccelerate);
   if (wished.z == 0)
     ps.velocity[2] = toward_still(ps.velocity[2], static_cast<float>(ps.gravity) * s.seconds);
-  carry(s, false);
+  carry(s, sh::CollideMedium::rungs, false);
   ps.movement_dir = 0;
 }
 

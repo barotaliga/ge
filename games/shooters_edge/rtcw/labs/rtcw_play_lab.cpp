@@ -410,6 +410,8 @@ bool read_level(gl::Lab& lab, Level& level) {
   level.set.skill = std::stoi(lab.arg("skill"));
   shooters_edge::labs::rtcw_lab_campaign(level.files, level.name, level.set);
   level.set.wear = lab.arg("wear");
+  level.set.physics = lab.arg("physics");
+  level.set.body = lab.arg("body");
   return true;
 }
 
@@ -520,8 +522,9 @@ void run(gl::Lab& lab) {
     lab.fail("rtcw-play: " + p.tester.fault,
              "next: mend the level's plan in its rtcw_tester_plans_*.cpp");
   for (const Golden& g : kGoldens)
-    if (!hale && !part && level.set.wear.empty() && g.map == level.name &&
-        g.skill == level.set.skill && now < end && g.trail != trail)
+    if (!hale && !part && level.set.wear.empty() && level.set.physics.empty() &&
+        level.set.body.empty() && g.map == level.name && g.skill == level.set.skill && now < end &&
+        g.trail != trail)
       lab.fail("rtcw-play: " + level.name + " was not played as it was recorded",
                "next: --trace=1 says where he went; a change meant to move him rewrites kGoldens");
 }
@@ -545,6 +548,8 @@ const gl::LabSpec kSpec{
          "1: a line a second of where he is, and each door as it moves; 2: each command"},
         {"hale", "0", "1: he cannot be hurt, to write a level's plan by; proves nothing"},
         {"wear", "", "whose weapons the players' fire as: q1, q2 or q3; empty: their own"},
+        {"physics", "", "whose movement he has: q1, q2 or q3; empty: his own"},
+        {"body", "", "whose box he has: q1, q2 or q3; empty: his own"},
         {"ways", "0", "1: which triggers, doors and switches he can get to, and no play"},
     },
     "off",

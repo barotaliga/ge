@@ -6,6 +6,7 @@
 // ge:skill shooter
 // ge:test tests/rtcw_game_harm_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_opening.hpp"
 
 #include <algorithm>
@@ -118,7 +119,8 @@ void die(RtcwGameRules& r, const RtcwBlow& blow) {
   ++ps.persistant[kRtcwKeptDeaths];
   std::fill(std::begin(ps.powerups), std::end(ps.powerups), 0);
   ps.weapon = gc::kRtcwWeaponNone;
-  ps.maxs[2] = e.r.maxs.z = kLyingTop;
+  const sh::BodyBoxes* body = cast ? nullptr : sh::body_boxes(r.set.body);
+  ps.maxs[2] = e.r.maxs.z = body != nullptr ? body->dead_top : kLyingTop;
   e.r.contents = gc::kRtcwCorpse;
   e.s.loop_sound = 0;
   // It lies level, facing as it did.

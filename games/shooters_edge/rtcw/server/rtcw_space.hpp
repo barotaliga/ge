@@ -24,6 +24,7 @@
 namespace ge::brush {
 struct Map;
 class BrushTracer;
+enum class TraceRules : uint8_t;
 }  // namespace ge::brush
 
 namespace shooters_edge::server {
@@ -50,10 +51,25 @@ struct RtcwSpaceGame {
 // from where (rtcw_sight.hpp).
 struct RtcwCollide : ge::gen3::Collide<RtcwTrace> {
   const ge::brush::Map* level = nullptr;
+  ge::brush::BrushTracer* tracer = nullptr;  // what sweeps it
 };
 using RtcwSpace = ge::gen3::Space<RtcwSpaceGame>;
 
 // The map's half over `tracer`, which (and its map) must outlive what it is given to.
 RtcwCollide rtcw_brush_collide(ge::brush::BrushTracer& tracer);
+
+// A map traced by another game's rules for as long as this lives: one player's move under that
+// game's movement, the map's own rules again after it. Null: a map with no brushes to trace.
+class RtcwRulesHeld {
+ public:
+  RtcwRulesHeld(ge::brush::BrushTracer* tracer, ge::brush::TraceRules rules);
+  ~RtcwRulesHeld();
+  RtcwRulesHeld(const RtcwRulesHeld&) = delete;
+  RtcwRulesHeld& operator=(const RtcwRulesHeld&) = delete;
+
+ private:
+  ge::brush::BrushTracer* tracer_;
+  ge::brush::TraceRules was_{};
+};
 
 }  // namespace shooters_edge::server

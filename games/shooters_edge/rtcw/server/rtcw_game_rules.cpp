@@ -6,6 +6,7 @@
 // ge:skill shooter net
 // ge:test tests/rtcw_serve_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_opening.hpp"
 
 #include <algorithm>
@@ -322,7 +323,10 @@ gc::RtcwMove move_body(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd,
                        const gc::RtcwCommand& last, gc::RtcwMoveKeep& keep,
                        std::vector<int32_t>& touched) {
   const bool single = r.set.release == gc::RtcwRelease::kSingle;
-  MoveCtx ctx{&r, single};
+  const bool cast = (r.game.ents[size_t(slot)].r.sv_flags & kRtcwSvCast) != 0;
+  const gc::RtcwWornMove* physics = cast ? nullptr : gc::rtcw_worn_move(r.set.physics);
+  // The older games sweep a box, whatever the campaign sweeps.
+  MoveCtx ctx{&r, single && physics == nullptr};
   const gc::RtcwWorld world{&ctx, move_trace, move_contents};
   gc::RtcwMoveRules rules = gc::rtcw_move_rules(r.set.release);
   rules.game_type = r.set.game_type;
@@ -342,6 +346,8 @@ gc::RtcwMove move_body(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd,
     m.fixed_msec = rtcw_step_of(r.set);
   }
   m.worn = gc::rtcw_worn(r.set.wear, r.set.release);
+  m.physics = physics;
+  m.body = cast ? nullptr : sh::body_boxes(r.set.body);
   m.cmd = cmd;
   m.old_cmd = last;
   m.dice = {&r.dice, roll};
@@ -351,8 +357,14 @@ gc::RtcwMove move_body(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd,
   gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   ps.gravity = !single && r.set.own_gravity != 0 ? r.set.own_gravity : int32_t(r.level.gravity);
   ps.speed = single ? gc::kRtcwDefaultSpeed : r.set.run_speed;
+  if (physics != nullptr && ps.move_type == gc::kRtcwMoveNormal) ps.speed = physics->speed;
   g3::space_unlink(r.space, r.game.ents[size_t(slot)]);
-  gc::rtcw_move(ps, keep, m, world, rules);
+  if (physics != nullptr) {
+    const RtcwRulesHeld held(r.tracer, physics->collision().trace_rules);
+    gc::rtcw_move(ps, keep, m, world, rules);
+  } else {
+    gc::rtcw_move(ps, keep, m, world, rules);
+  }
   touched.assign(m.touch, m.touch + m.touch_count);
   return m;
 }
@@ -626,6 +638,7 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
   r.game.space = &r.space;
   r.game.anims.files = set.anims;
   g3::space_clear(r.space, map);
+  r.tracer = map.tracer;
   rtcw_sight_start(r.game.sight, map.level);
   for (size_t n = 0; n < r.game.ents.size(); ++n) r.game.ents[n].s.number = int32_t(n);
   r.entity_count = set.max_clients;
@@ -879,7 +892,11 @@ void rtcw_rules_begin(RtcwGameRules& r, int slot) {
 void rtcw_rules_resume(RtcwGameRules& r, int slot) {
   if (!r.held) return rtcw_rules_begin(r, slot);
   RtcwSeat& seat = r.seats[size_t(slot)];
-  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  // A game saved in one box may be played on in another.
+  const sh::BodyBoxes* body = sh::body_boxes(r.set.body);
+  const bool same = ps.maxs[0] == (body != nullptr ? body->half : gc::kRtcwBoxHalf);
+  if (!same && ps.stats[gc::kRtcwStatHealth] > 0) gc::rtcw_wear_body(ps, body);
   seat.last = {};
   rtcw_turn_view(r, slot, {ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]});
   seat.state = RtcwSeatState::kPlaying;
