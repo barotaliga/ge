@@ -561,12 +561,13 @@ def guard_helm(p):
     h = q[:, 2]
     oval = np.hypot(q[:, 0] / 1.14, q[:, 1])
     skull = egg(q, (0, 0, 4.0), (22.4, 19.4, 24.0)) + dents(p, 6.0, 1.0, 5)
-    shell = np.maximum(np.maximum(skull, -skull - 1.8), 2.0 - h)
-    c.add(shell, PLATE)
+    # Whole under the crown: it lies on its brim, and two walls of thin plate would not survive the
+    # cut down to a game's triangles.
+    c.add(np.maximum(skull, 2.0 - h), PLATE)
     slope = 5.4 - 0.36 * (oval - 18.0)
-    c.add(np.maximum(np.maximum(np.abs(h - slope) * 0.9 - 0.95, oval - 33.0 + 0.8 * smooth(0.7, 0.9, noise(np.stack([a * 4, a * 0, a * 0], 1), 1.0, 3))), 18.0 - oval), PLATE, 1.6)
-    c.add(np.hypot(oval - 32.6, h - slope) - 1.3, EDGE)
-    c.add(np.maximum(np.maximum(skull + 2.6, -skull - 4.6), np.abs(h - 4.0) - 4.0), LEATHER)
+    c.add(np.maximum(np.maximum(np.abs(h - slope) * 0.9 - 1.7, oval - 33.0 + 0.8 * smooth(0.7, 0.9, noise(np.stack([a * 4, a * 0, a * 0], 1), 1.0, 3))), 18.0 - oval), PLATE, 1.6)
+    c.add(np.hypot(oval - 32.6, h - slope) - 2.1, EDGE)
+    c.add(np.maximum(oval - 19.0, np.abs(h - 1.4) - 1.6), LEATHER)
     # The rib, and the band where the crown meets the brim, riveted.
     c.add(band(skull, np.maximum(np.abs(q[:, 1]) - 1.7, 6.0 - h), 2.2, 0.6, under=0.9), IRON)
     c.add(band(skull, np.abs(h - 8.8) - 1.8, 1.0, 0.25, under=0.8), IRON)
@@ -716,7 +717,7 @@ ITEMS = [
     Part("trait_scout", trait_scout, (-44, -34, -1), (40, 34, 95), 0.75, 3400, "team", dye=(0.050, 0.095, 0.052)),
     Part("trait_guard", trait_guard, (-29, -36, -1), (29, 46, 72), 0.75, 3000, "team"),
     Part("trait_feed", trait_feed, (-26, -26, -1), (36, 36, 76), 0.7, 4000, "team", dye=(0.052, 0.080, 0.120)),
-    Part("guard_helm", guard_helm, (-40, -36, -1), (42, 36, 40), 0.7, 2600, "field", dye=(0.070, 0.080, 0.062)),
+    Part("guard_helm", guard_helm, (-40, -36, -1), (42, 36, 40), 0.7, 3600, "field", dye=(0.070, 0.080, 0.062)),
     Part("heal_bread", heal_bread, (-23, -38, -1), (23, 43, 41), 0.7, 3600, "field", dye=(0.300, 0.150, 0.050)),
     Part("heal_roast", heal_roast, (-32, -30, -1), (32, 46, 90), 0.75, 3800, "field", dye=(0.270, 0.105, 0.030), roil=4.0),
 ]

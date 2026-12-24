@@ -95,6 +95,8 @@ One unit of the game is 0.025 m.
 | `fuel_small`, `fuel_large` | fuel for the flamethrower | 50 | 100 |
 | `pulses_small`, `pulses_large` | the pulse cannon's capsules | 10 | 50 |
 | `belts_small`, `belts_large` | the minigun's belts, where cartridges lie beside them | 100 | 100 |
+| `brands_small`, `brands_large` | nails that arrive glowing hot, where plain nails lie beside them | 25 | 50 |
+| `clusters_small`, `clusters_large` | rockets and bombs that burst into more, where plain ones lie beside them | 5 | 10 |
 
 Bullets, slugs and bombs are Quake II's and Quake III Arena's; mines, charges, pulses and belts their
 mission packs' and Quake's; heavy rounds, rifle rounds and fuel, with charges and bullets, Return to

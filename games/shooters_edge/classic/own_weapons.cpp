@@ -121,6 +121,9 @@ constexpr Row kShots[] = {
     {"models/objects/rocket/tris.md2", "shot_rocket"},
     {"models/objects/grenade/tris.md2", "shot_bomb"},
     {"models/objects/grenade2/tris.md2", "shot_grenade"},
+    {"progs/lspike.mdl", "shot_spike"},  // the second kinds of Dissolution of Eternity's
+    {"progs/mervup.mdl", "shot_bomb"},
+    {"progs/rockup.mdl", "shot_rocket"},
     {"progs/proxbomb.mdl", "shot_mine"},
     {"models/weapons/g_prox/tris.md2", "shot_mine"},
     {"models/weapons/z_trap/tris.md2", "shot_charge"},

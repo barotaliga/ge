@@ -53,8 +53,8 @@ FrameThings frame_things(const DemoState& s) {
 int q3_demo_weapon(const DemoState& s) {
   const int32_t held = s.stats[kStatActiveWeapon];
   constexpr int32_t kGames = int32_t(std::size(ge::classic::kOwnInQ3));
-  if (held >= gc::kQ3WeaponCount && held < gc::kQ3TeamArenaWeaponCount)
-    return kGames + held - gc::kQ3WeaponCount;
+  if (held >= ge::classic::kQ3WeaponCount && held < ge::classic::kQ3TeamArenaWeaponCount)
+    return kGames + held - ge::classic::kQ3WeaponCount;
   return held > 0 && held <= kGames ? held - 1 : 0;
 }
 
