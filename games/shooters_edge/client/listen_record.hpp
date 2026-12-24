@@ -18,9 +18,14 @@
 // - A FRAME each time the server ran (`record_listen_frame`), stamped with the milliseconds since
 //   the last (1..255): every connected player's record (origin, angles, model, skin, effects,
 //   frame, dead when his health is 0 or under), the entity list whole (every live entity with a
-//   model below number 512, no deltas, so a seek reads any frame on its own), the frags that
+//   model, no deltas, so a seek reads any frame on its own), the frags that
 //   changed, the explosions and the lines the server printed since the last frame; then a stats
 //   record of each player whose health, ammunition, armour, weapon or items changed.
+// - THE WIDE FORMS, only for a level with more than 255 models or 512 entities (a large campaign
+//   map): the server data names model-double, entity-double and spawnstatic2, the model list goes
+//   on past 255 in a second message, an entity's number and model take their wide bits, and a
+//   player's model past 255 has its bit 256 on his skin's high bit. Every other level is written
+//   as the oldest viewer reads it.
 // - `record_listen_end`: a disconnect, then the zstd stream ended.
 //
 // The bytes go to `ready` as they are made (packed: what the stream gave out, flushed every
@@ -79,6 +84,7 @@ class GameRecording {
 struct ListenRecorder {
   bool on = false;
   bool packed = false;
+  bool wide = false;  // the level has more than 255 models or 512 entities: the wide forms (above)
   std::string game_dir;               // the server data's game folder (record_open: the game's)
   std::vector<uint8_t> ready;         // the file's next bytes, for the file side to write
   ge::vfs::ZstdStream pack;           // packed: the stream

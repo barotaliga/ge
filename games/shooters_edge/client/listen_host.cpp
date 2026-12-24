@@ -261,6 +261,7 @@ void entered(Listen& l) {
   for (const sv::NetEvent& ev : l.server->out.events)
     if (ev.kind == sv::EventKind::ambient) take_sound(l, *l.server, ev);
   l.server->pending_map.clear();
+  if (!l.server->load_note.empty()) say(l, "\n" + l.server->load_note);
   // The view the spawn turned the player to: put in the server leaves it in `angles` with
   // `fixangle` set, and only the end of the next server frame copies it to `v_angle`. Read from
   // `v_angle` alone, the first frames looked along yaw 0, and under the console (autopause runs no
