@@ -5,7 +5,8 @@
 //
 // ge:summary Tests fallen.hpp: falls, lifts, edges, blows, bursts, ten gibbed, hand-over, drawing
 // ge:keywords test ragdoll fallen v_ragdoll lay_down step_fallen burst_fallen meet_figure gib
-// ge:keywords vanish crowd lift ledge death_steps cut_fallen carry_fallen mark_slug_blows fallen_in_sight
+// ge:keywords vanish crowd lift ledge death_steps cut_fallen carry_fallen mark_slug_blows
+// ge:keywords fallen_in_sight
 // ge:skill shooter
 #include <algorithm>
 #include <cmath>

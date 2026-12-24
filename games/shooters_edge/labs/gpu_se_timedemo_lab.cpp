@@ -531,9 +531,11 @@ void asked_frames(gl::Lab& lab, const Played& p, const std::vector<double>& fram
                   "passes past their median (ms over)"},
                  {}};
   std::vector<size_t> rows;
-  for (const double f : lab.arg_nums("frames"))
-    for (double i = std::max(f - 2, 0.0); i <= f + 2; i++)
-      if (i < double(frame_s.size())) rows.push_back(size_t(i));
+  for (const double asked : lab.arg_nums("frames")) {
+    const auto f = size_t(std::max(asked, 0.0));
+    for (size_t i = f - std::min<size_t>(f, 2); i <= f + 2 && i < frame_s.size(); i++)
+      rows.push_back(i);
+  }
   std::sort(rows.begin(), rows.end());
   rows.erase(std::unique(rows.begin(), rows.end()), rows.end());
   for (const size_t i : rows)
