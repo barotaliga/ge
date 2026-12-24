@@ -103,8 +103,9 @@ void fork_from(const BeamLook& look, const Frame3& f, const float p[3], float s,
   for (int i = 1; i <= steps; ++i) {
     double next[3];
     for (int k = 0; k < 3; ++k) {
-      next[k] = at[k] + (head[k] / hn) * step +
-                (f.u[k] * kick(r) + f.v[k] * kick(r) + f.dir[k] * kick(r)) * step * 0.6;
+      const double ku = kick(r), kv = kick(r), kd = kick(r);
+      next[k] =
+          at[k] + (head[k] / hn) * step + (f.u[k] * ku + f.v[k] * kv + f.dir[k] * kd) * step * 0.6;
     }
     const float b[3] = {static_cast<float>(next[0]), static_cast<float>(next[1]),
                         static_cast<float>(next[2])};

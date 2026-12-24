@@ -95,7 +95,9 @@ std::array<MeltWave, kSwellWaves + kTurnWaves> melt_waves(const RaftSpec& spec) 
     } while (k2 < 9 || k2 > 49);
     w.amp = each / (2 * kPi * std::sqrt(k2) / kRaftTile);
     w.phase = core::range(rng, 0, 2 * kPi);
-    w.rate = core::range(rng, 0.03, 0.08) * (core::chance(rng, 0.5) ? 1 : -1);
+    // Two draws: a line each, or the compiler picks which comes first.
+    const double rate = core::range(rng, 0.03, 0.08);
+    w.rate = core::chance(rng, 0.5) ? rate : -rate;
   }
   return out;
 }

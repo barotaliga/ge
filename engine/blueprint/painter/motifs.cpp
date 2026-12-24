@@ -82,11 +82,16 @@ void rivet_frame(Scene& s, const Rect& r) {
 void plate(Scene& s, const Rect& r, const Coat* coat) {
   Dice& d = s.d;
   const float small = std::min(r.w(), r.h());
-  const Shape o = box_of(r, d.chance(0.45f) ? 0.0f : d.in(0.05f, 0.3f) * small,
-                         d.chance(0.5f) ? Form::box : Form::cut);
-  const float up = lift(d) * (d.chance(0.7f) ? 1.0f : -1.0f);
-  if (d.chance(0.35f)) s.e.groove(o, d.in(0.3f, 1.0f), d.in(0.3f, 1.2f));
-  s.e.raise(o, up, std::min(small * 0.45f, d.size(0.4f, 3.0f)), any_bevel(d), true);
+  const float cut = d.chance(0.45f) ? 0.0f : d.in(0.05f, 0.3f) * small;
+  const Shape o = box_of(r, cut, d.chance(0.5f) ? Form::box : Form::cut);
+  const float high = lift(d);
+  const float up = d.chance(0.7f) ? high : -high;
+  if (d.chance(0.35f)) {
+    const float deep = d.in(0.3f, 1.0f);
+    s.e.groove(o, deep, d.in(0.3f, 1.2f));
+  }
+  const float edge = std::min(small * 0.45f, d.size(0.4f, 3.0f));
+  s.e.raise(o, up, edge, any_bevel(d), true);
   if (coat != nullptr) s.e.dress(o, *coat, d.in(-0.05f, 0.05f));
 }
 
@@ -180,13 +185,14 @@ void pipes(Scene& s, const Rect& r) {
 void screen(Scene& s, const Rect& r) {
   Dice& d = s.d;
   const Shape o = box_of(r, d.in(0, 0.25f) * std::min(r.w(), r.h()));
-  s.e.raise(o, -d.in(0.4f, 1.8f), d.in(0.4f, 1.6f), any_bevel(d), true);
+  const float deep = d.in(0.4f, 1.8f), edge = d.in(0.4f, 1.6f);
+  s.e.raise(o, -deep, edge, any_bevel(d), true);
   const Rect in = r.inset(d.in(0.3f, 1.5f));
   if (in.w() < 2 || in.h() < 2) return;
   Coat glass = coat_of(d, Kind::glass, s.mood);
-  glass.base = paint(d.in(0.08f, 0.35f), d.in(0.0f, 0.1f), d.in(0, 360));
+  glass.base = paint({d.in(0.08f, 0.35f), d.in(0.0f, 0.1f), d.in(0, 360)});
   s.e.dress(box_of(in, 0), glass);
-  const Lab ink = paint(d.in(0.5f, 0.9f), d.in(0.05f, 0.2f), d.in(0, 360));
+  const Lab ink = paint({d.in(0.5f, 0.9f), d.in(0.05f, 0.2f), d.in(0, 360)});
   if (d.chance(0.6f)) {  // lines of text or bars
     const float step = d.in(1.5f, 4.0f);
     for (float y = in.y0 + 1; y + 1 < in.y1; y += step) {
@@ -204,10 +210,11 @@ void lamp(Scene& s, const Rect& r) {
   Dice& d = s.d;
   const float small = std::min(r.w(), r.h());
   const bool round = d.chance(0.45f);
-  Shape o = box_of(r, d.in(0.0f, 0.4f) * small, d.chance(0.6f) ? Form::box : Form::cut);
+  const float cut = d.in(0.0f, 0.4f) * small;
+  Shape o = box_of(r, cut, d.chance(0.6f) ? Form::box : Form::cut);
   if (round) o.form = Form::ellipse;
   const Lab c =
-      paint(d.in(0.6f, 0.97f), d.in(0.0f, 0.22f), d.chance(0.5f) ? d.in(70, 110) : d.in(0, 360));
+      paint({d.in(0.6f, 0.97f), d.in(0.0f, 0.22f), d.chance(0.5f) ? d.in(70, 110) : d.in(0, 360)});
   if (small > 4 && d.chance(0.7f)) {  // a rim
     const float rim = d.size(0.5f, 2.0f);
     s.e.groove(o, rim, -d.in(0.3f, 1.2f));
@@ -252,8 +259,9 @@ void disc(Scene& s, const Rect& r) {
   const int rings = d.whole(1, 4);
   for (int i = 0; i < rings && size > 0.8f; ++i) {
     o.hx = o.hy = size;
-    s.e.raise(o, d.in(-1.6f, 1.8f), std::min(size, d.size(0.4f, 3.0f)), any_bevel(d),
-              d.chance(0.4f));
+    const float up = d.in(-1.6f, 1.8f), edge = std::min(size, d.size(0.4f, 3.0f));
+    const Bevel bevel = any_bevel(d);
+    s.e.raise(o, up, edge, bevel, d.chance(0.4f));
     if (i == 0 || d.chance(0.3f)) s.e.dress(o, i == 0 ? c : coat_of(d, Kind::metal, s.mood));
     o.form = Form::ellipse;
     size *= d.in(0.4f, 0.85f);
@@ -282,7 +290,7 @@ void letters(Scene& s, const Rect& r, bool carved) {
   const float tall = r.h(), pen = std::max(0.35f, tall * d.in(0.07f, 0.13f)),
               step = tall * d.in(0.55f, 0.85f);
   const float h = d.in(0.4f, 1.5f) * (d.chance(0.6f) ? -1.0f : 1.0f);
-  const Lab ink = paint(d.in(0.1f, 0.9f), d.in(0.0f, 0.2f), d.in(0, 360));
+  const Lab ink = paint({d.in(0.1f, 0.9f), d.in(0.0f, 0.2f), d.in(0, 360)});
   const float w = step * 0.62f;
   for (float x = r.x0; x + w <= r.x1; x += step) {
     if (d.chance(0.1f)) continue;
@@ -316,7 +324,7 @@ void emblem(Scene& s, const Rect& r, bool carved) {
   Dice& d = s.d;
   const float size = 0.5f * std::min(r.w(), r.h()), mx = 0.5f * (r.x0 + r.x1),
               my = 0.5f * (r.y0 + r.y1);
-  const Lab ink = paint(d.in(0.15f, 0.85f), d.in(0.0f, 0.22f), d.in(0, 360));
+  const Lab ink = paint({d.in(0.15f, 0.85f), d.in(0.0f, 0.22f), d.in(0, 360)});
   const float h = d.in(0.5f, 2.0f) * (d.chance(0.7f) ? 1.0f : -1.0f),
               bevel = std::max(0.4f, size * d.in(0.05f, 0.3f));
   const Coat coat = coat_of(d, Kind::metal, s.mood);
@@ -356,8 +364,8 @@ void emblem(Scene& s, const Rect& r, bool carved) {
 
 void stripes(Scene& s, const Rect& r) {
   Dice& d = s.d;
-  const Lab a = paint(d.in(0.55f, 0.8f), d.in(0.0f, 0.17f), d.in(60, 100)),
-            b = paint(d.in(0.1f, 0.3f), 0.01f, 60);
+  const Lab a = paint({d.in(0.55f, 0.8f), d.in(0.0f, 0.17f), d.in(60, 100)}),
+            b = paint({d.in(0.1f, 0.3f), 0.01f, 60});
   const float step = d.size(3.0f, 10.0f), lean = d.chance(0.8f) ? 1.0f : 0.0f;
   s.e.each(box_of(r, 0), kPixel, [&](size_t i, float dist, int x, int y) {
     if (dist > 0) return;
@@ -366,6 +374,16 @@ void stripes(Scene& s, const Rect& r) {
     s.e.colour.set(i, b + (a - b) * clamp01(0.5f + f * kFine * 0.5f));
     s.e.metal.v[i] *= 0.2f;
   });
+}
+
+void some_letters(Scene& s, const Rect& r, float most_high, float carved) {
+  const float high = std::min(r.h(), s.d.in(3, most_high));
+  letters(s, {r.x0, r.y0, r.x1, r.y0 + high}, s.d.chance(carved));
+}
+
+void some_cables(Scene& s, int fewest, int most, float thin, float thick) {
+  const int count = s.d.whole(fewest, most);
+  cables(s, count, s.d.size(thin, thick));
 }
 
 void cables(Scene& s, int count, float thick) {
@@ -425,7 +443,8 @@ void clutter(Scene& s, const Rect& r, int count) {
 void stains(Scene& s) {
   Dice& d = s.d;
   if (d.chance(0.4f)) {  // runs down the wall
-    const Lab c = paint(d.in(0.1f, 0.35f), d.in(0.0f, 0.1f), d.chance(0.2f) ? 25.0f : d.in(40, 90));
+    const Lab c =
+        paint({d.in(0.1f, 0.35f), d.in(0.0f, 0.1f), d.chance(0.2f) ? 25.0f : d.in(40, 90)});
     const Dip at = dip(d, bank().streak), where = dip(d, bank().cloud);
     const float from = d.in(0.3f, 1.8f), how = d.in(0.2f, 0.9f);
     for (int y = 0; y < kSide; ++y)
@@ -439,8 +458,8 @@ void stains(Scene& s) {
   }
   if (d.chance(0.35f)) {  // splashes
     const bool blood = d.chance(0.5f);
-    const Lab c = blood ? paint(d.in(0.2f, 0.42f), d.in(0.1f, 0.18f), 28)
-                        : paint(d.in(0.1f, 0.5f), d.in(0.0f, 0.08f), d.in(30, 150));
+    const Lab c = blood ? paint({d.in(0.2f, 0.42f), d.in(0.1f, 0.18f), 28})
+                        : paint({d.in(0.1f, 0.5f), d.in(0.0f, 0.08f), d.in(30, 150)});
     const Dip at = dip(d, bank().cloud), edge = dip(d, bank().grit);
     const float from = d.in(0.2f, 1.8f), soft = d.size(0.05f, 0.5f), rough_ = blood ? 0.35f : 0.8f;
     for (int y = 0; y < kSide; ++y)

@@ -47,9 +47,9 @@ void compose(Scene& s) {
     rock(s);
   } else if (u < 0.70f) {
     any_floor(s);
-    if (d.chance(0.3f)) cables(s, d.whole(2, 14), d.size(0.6f, 2.5f));
+    if (d.chance(0.3f)) some_cables(s, 2, 14, 0.6f, 2.5f);
     clutter(s, kTile, d.whole(12, 60));
-    if (d.chance(0.25f)) cables(s, d.whole(1, 8), d.size(0.5f, 2.0f));
+    if (d.chance(0.25f)) some_cables(s, 1, 8, 0.5f, 2.0f);
   } else if (u < 0.78f) {
     machine(s);
   } else if (u < 0.86f) {
@@ -96,7 +96,7 @@ void compose(Scene& s) {
     if (v < 0.2f)
       emblem(s, r, d.chance(0.6f));
     else if (v < 0.4f)
-      letters(s, {r.x0, r.y0, r.x1, r.y0 + std::min(r.h(), d.in(3, 14))}, d.chance(0.6f));
+      some_letters(s, r, 14, 0.6f);
     else if (v < 0.52f)
       lamp(s, r);
     else if (v < 0.62f)
@@ -108,7 +108,7 @@ void compose(Scene& s) {
     else if (v < 0.92f)
       panels(s, r, 1);
     else
-      cables(s, d.whole(1, 4), d.size(0.6f, 2.0f));
+      some_cables(s, 1, 4, 0.6f, 2.0f);
   }
   if (d.chance(0.15f)) rivet_frame(s, kTile);
   if (d.chance(0.08f)) cracks(s);
@@ -219,7 +219,7 @@ Palette make_palette(Dice& d, const LabPlanes& small) {
       top = Lab{c.l * k, c.a * k * keep, c.b * k * keep};
       for (size_t i = 0; i < seen.size(); ++i) missed[i] = std::min(missed[i], apart(seen[i], c));
     } else {
-      top = paint(d.in(0.55f, 1.0f), d.chance(0.25f) ? 0 : d.in(0.0f, 0.2f), d.in(0, 360));
+      top = paint({d.in(0.55f, 1.0f), d.chance(0.25f) ? 0 : d.in(0.0f, 0.2f), d.in(0, 360)});
     }
     const float bend = d.in(-0.03f, 0.03f);
     for (int i = 0; i < 16; ++i) {
@@ -283,7 +283,10 @@ LabPlanes made_small(Dice& d, const LabPlanes& lit) {
   const float speck = d.chance(0.6f) ? d.size(0.004f, 0.045f) : 0.0f,
               tint = speck * d.in(0.0f, 0.4f);
   for (size_t i = 0; i < out.l.v.size(); ++i) {
-    const auto odd = [&] { return d.unit() + d.unit() + d.unit() - 1.5f; };
+    const auto odd = [&] {
+      const float a = d.unit(), b = d.unit(), e = d.unit();
+      return a + b + e - 1.5f;
+    };
     Lab c = out.get(i);
     c.l += 2 * speck * odd(), c.a += 2 * tint * odd(), c.b += 2 * tint * odd();
     c.l = std::clamp(c.l, 0.0f, 1.0f);
