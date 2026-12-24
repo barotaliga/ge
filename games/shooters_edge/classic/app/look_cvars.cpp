@@ -556,18 +556,18 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
       bind(cv,
            {.name = "r_glass",
             .flags = gc::kArchive,
-            .help = "Whether windows are real panes of glass in the modern look: they mirror the "
-                    "room, the sky and you, glow with the light behind them and leave with the "
-                    "pane when it is shot out.",
-            .min = 0,
+            .help = "How finely the windows of the modern look, real panes of glass, mirror the "
+                    "room, the sky and you. They glow with the light behind them and leave with "
+                    "the pane when it is shot out.",
+            .min = 1,
             .max = 3,
-            .values = "0: windows as the maps paint them; 1: three rooms mirrored at a time, "
-                      "small, without the people in them; 2: six rooms, finer, looked at again "
+            .values = "1: three rooms mirrored at a time, small, without the people in them; 2: "
+                      "six rooms, finer, looked at again "
                       "as doors open and lamps change, and whoever stands before the pane; 3: "
                       "eight rooms, finest (the default)",
             .related = "r_reflections"},
            &picture.glass),
-      "0");
+      "1");
   ge::classic::classic_mode(
       bind(cv,
            {.name = "r_fire_speed",

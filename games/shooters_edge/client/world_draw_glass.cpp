@@ -51,7 +51,7 @@ gr::GlassSettings glass_settings(int level) {
 }
 
 int level_of(const WorldDraw& f) {
-  return f.picture != nullptr ? int(std::lround(std::clamp(f.picture->glass, 0.0, 3.0))) : 0;
+  return f.picture != nullptr ? int(std::lround(std::clamp(f.picture->glass, 1.0, 3.0))) : 0;
 }
 
 }  // namespace

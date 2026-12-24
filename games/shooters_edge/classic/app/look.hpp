@@ -154,7 +154,7 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // (a floor looked down on mirrors the wall behind the eye's view); 0 (the default) none.
   double reflect_probe = 0;
   // r_glass: the maps' windows as real panes that mirror and are lit by the rooms on both their
-  // sides (brush/windows.hpp, brush/app/bsp_glass.hpp); 0 none, 1 to 3 how many rooms the panes
+  // sides (brush/windows.hpp, brush/app/bsp_glass.hpp); 1 to 3 how many rooms the panes
   // keep and how finely (glass_settings).
   double glass = 3;
   // r_ao_radius: how far, in map units, a wall or a figure still shades a surface beside it under

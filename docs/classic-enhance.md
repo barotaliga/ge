@@ -381,5 +381,5 @@ gone when the pane is shot out.
   face is left out while glass stands in its place, a 46 map's materials too (`MaterialView::left_out`);
   the rooms the panes keep are second views of the map, a face a frame; the figures are drawn once more
   for the pane that fills the most of the view.
-- **`r_glass`** 0 the windows as the maps paint them (`r_quality 0` and classic mode), 1 to 3 how many
-  rooms are mirrored and how finely.
+- **`r_glass`** 1 to 3: how many rooms are mirrored and how finely, by `r_quality`. The modern look always
+  has the glass; the flat windows are the original look's (`r_quality 0`, `vid_classic 1`).
