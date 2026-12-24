@@ -395,3 +395,17 @@ water): seen through, mirroring whoever comes near and reaching out round them.
   dry pad builds him up from dust and glowing flakes, feet first in 0.8 s, his own weapon with him, a
   lamp in his middle while he glows (`render/assemble.hpp`, `r_warps`; no flakes without
   `r_particles`). A shot fired shows the weapon whole at once. A spawn keeps its own arrival.
+
+## The lamps
+
+A classic map lights its rooms with points in the air, most with nothing to show where the light
+comes from. `r_lamps 1` (the modern look's, under the living light, in Quake's maps; `0` takes them
+away) hangs a light of our own at each. A base map gets caged lamps: on the ceiling over the light or
+the wall beside it, warm or cold as the light is, the glass flickering with the light's style. Every
+other map gets wall torches: a burning flame, the light a flame's colour. `brush/fittings.hpp` finds a
+flat, clear place, never lower than a head's height on a wall, and moves the light into it in the
+renderer's copy of the map; torches are fewer, each taking the lights within 5 m, and none hangs
+within 3 m of one of the map's own. `client/hung_lamps.hpp` draws the nearest 64 the eye may see and
+none off the screen, with a lighter model from 9 m. They are drawn and nothing more: no one bumps into
+one, and the server never hears of them. A light by one of the map's own lamp
+textures stays there (`brush/light_sources.hpp`).

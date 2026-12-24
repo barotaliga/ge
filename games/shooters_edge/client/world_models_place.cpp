@@ -756,6 +756,7 @@ void shadow_casters(const WorldModels& m, std::span<const Placed> placed, const 
     // Half ash: its shadow would be whole. One built from pieces is seen whole early, as specks.
     if (p.warp.shown < (p.warp.flakes > 0 ? 0.6f : 1.0f)) return;
     if (p.alpha < 0.5f) return;  // mostly see-through: a whole shadow would give it away
+    if (p.hung) return;          // a lamp round its own light: it would black the room out
     if (p.cut) return;           // the own body seen from his eyes: the whole self casts
     double w[3];
     to_world(p.origin, w);

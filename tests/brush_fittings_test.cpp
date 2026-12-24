@@ -1,0 +1,171 @@
+// kits/brush/fittings.hpp: a light hanging in a box room gets a lamp on the ceiling and moves into
+// it; under a sky or far below the ceiling the wall beside it takes the lamp, at least a head's
+// height over the floor; a light by a lamp texture, a dim one and an aimed one stay; lights side by
+// side share one lamp; a map of another family is left alone.
+//
+// ge:summary Test: places for lamps where a map's lights hang unseen, the lights moved there
+// ge:keywords test fit_lamps fitting ceiling-lamp wall-lamp r_lamps fitted-key
+// ge:skill brush
+#include "brush/fittings.hpp"
+
+#include <cmath>
+#include <string>
+#include <vector>
+
+#include "brush/lights.hpp"
+#include "check.hpp"
+
+using namespace ge::brush;
+
+namespace {
+
+void quad(Map& m, uint32_t texture, SurfaceKind kind, const float c[4][3], const float n[3]) {
+  Surface s;
+  s.texture = texture;
+  s.kind = kind;
+  s.first = uint32_t(m.indices.size());
+  const auto base = uint32_t(m.vertices.size());
+  for (int i = 0; i < 4; ++i) {
+    Vertex v;
+    for (int k = 0; k < 3; ++k) v.pos[k] = c[i][k], v.nrm[k] = n[k];
+    m.vertices.push_back(v);
+  }
+  for (const uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) m.indices.push_back(base + i);
+  s.count = 6;
+  m.surfaces.push_back(s);
+}
+
+constexpr uint32_t kWall = 0, kSky = 1, kLamp = 2;
+
+// A room 640 x 640 map units, its floor at 0 and its ceiling (of `lid`) at `high`.
+Map room(float high, uint32_t lid = kWall) {
+  Map m;
+  m.textures.resize(3);
+  m.textures[kWall].name = "wall";
+  m.textures[kSky].name = "sky1";
+  m.textures[kSky].sky = true;
+  m.textures[kLamp].name = "tlight";
+  const float r = 320;
+  const float up[3] = {0, 0, 1}, down[3] = {0, 0, -1};
+  const float floor[4][3] = {{-r, -r, 0}, {r, -r, 0}, {r, r, 0}, {-r, r, 0}};
+  const float top[4][3] = {{-r, -r, high}, {r, -r, high}, {r, r, high}, {-r, r, high}};
+  quad(m, kWall, SurfaceKind::planar, floor, up);
+  quad(m, lid, lid == kSky ? SurfaceKind::sky : SurfaceKind::planar, top, down);
+  for (int side = 0; side < 4; ++side) {
+    const float s = side % 2 == 0 ? r : -r;
+    const float n[3] = {side < 2 ? -s / r : 0, side < 2 ? 0 : -s / r, 0};
+    float c[4][3];
+    for (int i = 0; i < 4; ++i) {
+      const float along = i == 0 || i == 3 ? -r : r;
+      c[i][0] = side < 2 ? s : along;
+      c[i][1] = side < 2 ? along : s;
+      c[i][2] = i < 2 ? 0 : high;
+    }
+    quad(m, kWall, SurfaceKind::planar, c, n);
+  }
+  Model world;
+  world.surface_count = uint32_t(m.surfaces.size());
+  m.models.push_back(world);
+  return m;
+}
+
+void light(Map& m, const std::string& origin, const std::string& value,
+           const std::string& target = "") {
+  Entity e;
+  e.pairs = {{"classname", "light"}, {"origin", origin}, {"light", value}};
+  if (!target.empty()) e.pairs.push_back({"mangle", target});
+  m.entities.push_back(e);
+}
+
+const std::vector<TextureGlow>& glows() {
+  static const std::vector<TextureGlow> g = [] {
+    std::vector<TextureGlow> out(3);
+    out[kLamp].share = 0.5;
+    for (double& c : out[kLamp].colour) c = 0.9;
+    return out;
+  }();
+  return g;
+}
+
+}  // namespace
+
+TEST(a_light_in_the_air_moves_into_a_lamp_on_the_ceiling) {
+  Map m = room(200);
+  light(m, "0 0 120", "200");
+  const auto lamps = fit_lamps(&m, glows());
+  CHECK(lamps.size() == 1);
+  if (lamps.size() != 1) return;
+  CHECK(lamps[0].ceiling);
+  CHECK(std::fabs(lamps[0].pos[1] - 200 * kUnitM) < 1e-3);
+  CHECK(lamps[0].normal[1] == -1);
+  const auto lights = light_entities(m);
+  CHECK(lights.size() == 1 && lights[0].fitted);
+  CHECK(std::fabs(lights[0].pos[1] - (200 * kUnitM - kFitOutM)) < 1e-3);
+  CHECK(fit_lamps(&m, glows()).empty());  // once
+}
+
+TEST(under_the_sky_a_wall_takes_it_over_a_head) {
+  Map m = room(400, kSky);
+  light(m, "260 0 40", "200");
+  const auto lamps = fit_lamps(&m, glows());
+  CHECK(lamps.size() == 1);
+  if (lamps.size() != 1) return;
+  CHECK(!lamps[0].ceiling);
+  CHECK(lamps[0].normal[0] < -0.999);
+  CHECK(lamps[0].pos[1] >= kFitHeadM - 1e-6);
+}
+
+TEST(a_light_with_a_lamp_a_dim_one_and_one_out_of_reach_stay) {
+  Map lit = room(200, kLamp);
+  light(lit, "0 0 180", "200");
+  CHECK(fit_lamps(&lit, glows()).empty());
+  Map dim = room(200);
+  light(dim, "0 0 120", "40");
+  CHECK(fit_lamps(&dim, glows()).empty());
+  Map open = room(2000, kSky);
+  light(open, "0 0 900", "200");
+  CHECK(fit_lamps(&open, glows()).empty());
+  CHECK(!light_entities(open)[0].fitted);
+}
+
+TEST(lights_side_by_side_share_a_lamp) {
+  Map m = room(200);
+  light(m, "0 0 150", "200");
+  light(m, "40 0 150", "150");
+  const auto lamps = fit_lamps(&m, glows());
+  CHECK(lamps.size() == 1 && lamps[0].lights == 2);
+}
+
+TEST(a_castles_light_moves_into_a_torch_on_a_wall) {
+  Map m = room(200);
+  light(m, "200 0 120", "200");
+  light(m, "200 90 120", "150");  // beside it: the same torch's
+  const auto torches = fit_lamps(&m, glows(), Fitting::torch);
+  CHECK(torches.size() == 1);
+  if (torches.size() != 1) return;
+  CHECK(torches[0].torch && !torches[0].ceiling && torches[0].lights == 2);
+  CHECK(std::fabs(torches[0].pos[0] - 320 * kUnitM) < 1e-3);
+  for (const LightEntity& l : light_entities(m)) {
+    CHECK(l.fitted && l.torch && l.flame);
+    CHECK(l.colour[0] > 2 * l.colour[2]);  // a flame's
+  }
+}
+
+TEST(no_torch_is_hung_by_one_of_the_maps_own) {
+  Map m = room(200);
+  light(m, "200 0 120", "200");
+  Entity own;
+  own.pairs = {{"classname", "light_torch_small_walltorch"}, {"origin", "300 60 120"}};
+  m.entities.push_back(own);
+  CHECK(fit_lamps(&m, glows(), Fitting::torch).empty());
+  Map far = room(200);
+  light(far, "0 0 120", "200");  // out of reach of every wall
+  CHECK(fit_lamps(&far, glows(), Fitting::torch).empty());
+}
+
+TEST(another_family_is_left_alone) {
+  Map m = room(200);
+  m.family = Family::v38;
+  light(m, "0 0 120", "200");
+  CHECK(fit_lamps(&m, glows()).empty());
+}

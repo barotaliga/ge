@@ -223,10 +223,12 @@ const kRelightDusk: f32 = 0.06;  // the light, of white, shown half of `dark` st
 
 // The eye opens in the dark: light worth nothing is shown up to 1 + `dark` times as strong, light
 // near white as it is. The whole of a pixel's light at once, so shadows keep their edges and tint.
+// A highlight nears white and never passes it: past it a flame's shine would lose the flame's hue.
 fn relight_eye(sum: RelightSum) -> RelightSum {
-  let e = dot(sum.diffuse, vec3f(0.2126, 0.7152, 0.0722)) * relight.sizes_c.z;
+  let y = vec3f(0.2126, 0.7152, 0.0722) * relight.sizes_c.z;
+  let e = dot(sum.diffuse, y);
   let more = 1.0 + relight.sizes_c.w * kRelightDusk / (kRelightDusk + e);
-  return RelightSum(sum.diffuse * more, sum.specular * more);
+  return RelightSum(sum.diffuse * more, sum.specular * (more / (1.0 + dot(sum.specular, y))));
 }
 
 struct RelightPlace {

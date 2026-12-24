@@ -62,10 +62,12 @@
 #include "lab/lab.hpp"
 #include "lab/labs/explosion_scene.hpp"
 #include "progs/file.hpp"
+#include "progs/vm.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/present.hpp"
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
@@ -115,7 +117,8 @@ bool is_piece(const std::string& m) {
   return m.find("gib") != std::string::npos || m.find("/h_") != std::string::npos;
 }
 
-// The living monsters whose model is `kind`'s ("soldier": progs/soldier.mdl), in entity order.
+// The living monsters whose model is `kind`'s ("soldier": progs/soldier.mdl, or with `--remix`
+// models/monsters/soldier/tris.md2), in entity order.
 std::vector<int> monsters_of(const cl::Listen& l, const std::string& kind) {
   std::vector<int> out;
   for (int e = sh::kMaxClients + 1; e < l.server->sv.num_edicts; e++) {
@@ -124,7 +127,9 @@ std::vector<int> monsters_of(const cl::Listen& l, const std::string& kind) {
     const int flags = static_cast<int>(cl::field_named(l, e, "flags"));
     if ((flags & static_cast<int>(kFlMonster)) == 0) continue;
     if (cl::field_named(l, e, "health") <= 0) continue;
-    if (model_of(l, e) == "progs/" + kind + ".mdl") out.push_back(e);
+    const std::string model = model_of(l, e);
+    if (model == "progs/" + kind + ".mdl" || model == "models/monsters/" + kind + "/tris.md2")
+      out.push_back(e);
   }
   return out;
 }
@@ -189,8 +194,8 @@ bool red(const ge::render::Particle& p) {
   return p.tint[0] > 1.5f * p.tint[1] && p.tint[0] > 1.5f * p.tint[2];
 }
 
-enum class Manner : uint8_t { death, rocket, gib };
-constexpr const char* kMannerNames[] = {"death", "rocket", "gib"};
+enum class Manner : uint8_t { death, rocket, gib, apart };
+constexpr const char* kMannerNames[] = {"death", "rocket", "gib", "apart"};
 
 struct Shot {
   std::string kind;  // the model's name: soldier, dog, ...
@@ -253,6 +258,10 @@ struct Setup {
   const cl::SearchPath* files = nullptr;
   const ge::progs::Progs* progs = nullptr;
   std::string map;
+  std::string base, game;  // the game folder's two halves
+  std::string remix;       // `--remix`: the Quake II install whose monsters stand in the map
+  int run = 0;             // `--run`: 1 the first death alone; 0 whichever the game draws
+  double again = 1;        // `--again`: s after the kill the body is shot apart ("apart")
   float range = 192;
   // `--victim-at`: the victim held at this point (file units) until the shot, so its body falls
   // from there (over water: the splash a limp body makes); `held` false, where it stands.
@@ -278,8 +287,24 @@ struct Setup {
 
 void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
   std::string error;
-  std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(*s.files, s.map, error);
+  cl::RemixFiles remix;
+  std::unique_ptr<cl::LoadedMap> map;
+  const cl::SearchPath* files = s.files;
+  if (s.remix.empty()) {
+    map = cl::load_named_map(*files, s.map, error);
+  } else {
+    cl::RemixState state;
+    state.on = true;
+    state.other = "q2";
+    state.other_basedir = s.remix;
+    if (cl::open_remix(remix, state, "q1", s.base, s.game, error)) {
+      remix.monsters = "q2";
+      map = cl::load_remixed_map(*files, s.map, &remix, error);
+      files = &remix.files;
+    }
+  }
   cl::ListenOptions lo = shooters_edge::net::listen_options();
+  lo.files = files;
   lo.console.emplace_back("deathmatch 0");  // as NEW GAME starts it: the monsters stay
   if (!s.wear.empty()) {
     const shooters_edge::profiles::RemixArsenal* worn =
@@ -340,6 +365,10 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
   if (shot.gib()) cl::set_field_named(l, 1, "super_damage_finished", now + 30);
   if (!shot.gib())
     l.server->sv.edicts[size_t(victim)].health = shot.manner == Manner::rocket ? 90.0f : 1.0f;
+  if (s.run == 1)  // one death to draw: no frames of a second
+    if (const ge::progs::Def* d = ge::progs::find_field(*s.progs, "fr_death2"))
+      for (int k = 0; k < 3; k++)
+        *ge::progs::entity_field(*cl::program_vm(l), victim, d->offset + k) = 0;
   // Aim: the eye 22 above the feet, at the body's middle.
   const float dz = at.z - (stand.z + 22);
   const float pitch = -static_cast<float>(ge::core::libm::atan2(dz, range) * 180.0 /
@@ -371,9 +400,9 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
   cl::WorldDrawPtr drawn;
   ge::gpu::Target out;
   if (s.device != nullptr) {
-    drawn = cl::create_world_draw(*s.device, *s.files, *l.map, s.w, s.h,
-                                  wgpu::TextureFormat::RGBA8Unorm, s.look, {}, error,
-                                  {l.server->models, {}, {}});
+    drawn =
+        cl::create_world_draw(*s.device, *files, *l.map, s.w, s.h, wgpu::TextureFormat::RGBA8Unorm,
+                              s.look, {}, error, {l.server->models, {}, {}});
     if (!drawn) lab.note("se-deaths: no pictures: " + error);
     out = ge::gpu::create_target(*s.device, "se-deaths.final", s.w, s.h);
   }
@@ -451,6 +480,18 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
     if (i == 0) hold();
     // Another game's gun may take a moment to answer the trigger; one shot either way.
     cmd.buttons = i < (s.wear.empty() ? 1 : 12) ? sh::kButtonAttack : 0;
+    // The body, or one still dying, shot apart where it lies: a quad shot down at it.
+    if (shot.manner == Manner::apart && i == static_cast<int>(s.again / tic)) {
+      const sh::Edict& lies = l.server->sv.edicts[size_t(victim)];
+      const float down = stand.z + 22 - (lies.origin.z - 16);
+      const float off =
+          static_cast<float>(ge::core::hypot(lies.origin.x - stand.x, lies.origin.y - stand.y));
+      cmd.angles.x = l.view.x =
+          static_cast<float>(ge::core::libm::atan2(down, off) * 180.0 / 3.14159265358979);
+      cl::set_field_named(l, 1, "super_damage_finished", cl::global_named(l, "time") + 1);
+      cl::set_field_named(l, 1, "items", items + kItQuad);
+      cmd.buttons = sh::kButtonAttack;
+    }
     cl::listen_frame(l, cmd);
     t += tic;
     if (!s.as_model.empty() && as_index < 0 && cl::field_named(l, victim, "health") <= 0) {
@@ -527,7 +568,8 @@ void report(gl::Lab& lab, const Shot& shot, const std::string& map) {
   lab.metric(id + ".frame-changes", changes, "count");
   lab.metric(id + ".last-change", settled, "s");
   lab.metric(id + ".pieces", pieces, "count");
-  if (shot.gib() && shot.seen >= 0) lab.metric(id + ".pieces-seen", shot.seen, "count");
+  if ((shot.gib() || shot.manner == Manner::apart) && shot.seen >= 0)
+    lab.metric(id + ".pieces-seen", shot.seen, "count");
   lab.metric(id + ".piece-top", top, "units");
   lab.metric(id + ".piece-far", far, "units");
   lab.metric(id + ".blood-specks", specks, "count");
@@ -641,6 +683,7 @@ void report_blows(gl::Lab& lab, const Setup& s, const Shot& first, int blows) {
 void run(gl::Lab& lab) {
   const std::string folder = lab.arg("game");
   std::string error;
+  Setup s;
   cl::SearchPath files;
   if (folder.empty()) {
     if (!fixture_files(files, error)) {
@@ -651,6 +694,8 @@ void run(gl::Lab& lab) {
     const size_t cut = folder.find_last_of('/');
     const std::string base = cut == std::string::npos ? "." : folder.substr(0, cut);
     const std::string game = cut == std::string::npos ? folder : folder.substr(cut + 1);
+    s.base = base;
+    s.game = game;
     if (!cl::open_game_dir(base, game, files, error)) {
       lab.fail("se-deaths: " + error, "Pass --game=<base>/<game folder>. Skill: shooter.");
       return;
@@ -671,7 +716,6 @@ void run(gl::Lab& lab) {
       return;
     }
   }
-  Setup s;
   {
     std::vector<uint8_t> store;
     const std::span<const uint8_t> pal = cl::find_file(files, "gfx/palette.lmp", store);
@@ -685,6 +729,9 @@ void run(gl::Lab& lab) {
   s.map = folder.empty() ? "halls" : lab.arg("map");
   s.range = static_cast<float>(lab.arg_num("range"));
   s.wear = lab.arg("wear");
+  s.remix = lab.arg("remix");
+  s.run = static_cast<int>(lab.arg_num("run"));
+  s.again = lab.arg_num("again");
   s.gib_gun = static_cast<int>(lab.arg_num("gun"));
   s.filmed = std::sscanf(lab.arg("cam").c_str(), "%f,%f,%f", &s.cam.x, &s.cam.y, &s.cam.z) == 3;
   s.before = static_cast<int>(lab.arg_num("before"));
@@ -719,7 +766,7 @@ void run(gl::Lab& lab) {
   }
   const int blows = std::max(1, static_cast<int>(lab.arg_num("blows")));
   for (const std::string& kind : kinds)
-    for (const Manner manner : {Manner::death, Manner::rocket, Manner::gib}) {
+    for (const Manner manner : {Manner::death, Manner::rocket, Manner::gib, Manner::apart}) {
       if (("," + lab.arg("manners") + ",")
               .find("," + std::string(kMannerNames[int(manner)]) + ",") == std::string::npos)
         continue;
@@ -756,7 +803,15 @@ const gl::LabSpec kSpec{
         {"victim-at", "",
          "with --game: x,y,z (map units) the first monster of each kind is held at until the shot, "
          "so its body falls from there (over a pool: the splash a body makes)"},
-        {"manners", "death,gib", "death (one shot), rocket, gib (quad, double shotgun)"},
+        {"remix", "",
+         "with --game: a Quake II install whose monsters stand in the map (cr_monsters q2), "
+         "--kinds "
+         "by their folders (soldier, infantry)"},
+        {"run", "0", "1: the first of its deaths alone; 0: whichever the game draws"},
+        {"again", "1", "seconds after the kill a body is shot apart (--manners=apart)"},
+        {"manners", "death,gib",
+         "death (one shot), rocket, gib (quad, double shotgun), apart (killed, then the body "
+         "shot)"},
         {"cam", "",
          "with --game: side,up,back units from the body the film is taken from; empty: the "
          "player's "
