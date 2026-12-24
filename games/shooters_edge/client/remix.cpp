@@ -527,6 +527,17 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   return true;
 }
 
+namespace {
+
+// The game whose monsters Return to Castle Wolfenstein's campaign wears over its own people, for
+// its server's `sv_monsters`; "" its own.
+std::string_view monsters_worn_over(const RemixFiles& r) {
+  const bool worn = r.state.on && !r.mod_rules && r.monsters != r.played;
+  return worn && profiles::lends_monsters(r.monsters) ? r.monsters : std::string_view();
+}
+
+}  // namespace
+
 std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::string>& own) {
   std::vector<std::string> lines = r.worn != nullptr ? profiles::arsenal_lines(r.worn->arsenal)
                                    : r.ours != nullptr && !r.ours->drawn
@@ -539,9 +550,12 @@ std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::
   if (r.physics != nullptr)
     for (const std::string_view line : r.physics->lines) lines.emplace_back(line);
   if (!r.body.empty()) lines.push_back("set sv_body \"" + std::string(r.body) + "\"");
-  // Quake II's, Quake III Arena's or Return to Castle Wolfenstein's sounds on rules of another game: their footsteps
-  // too, at each stride of a run.
-  if ((r.heard == "q2" && r.played != "q2") || ((r.heard == "rtcw" || r.heard == "q3") && r.played == "q1"))
+  if (const std::string_view worn = monsters_worn_over(r);
+      !worn.empty() && !profiles::renames_monsters(r.played))
+    lines.push_back("set sv_monsters \"" + std::string(worn) + "\"");
+  // Another game's sounds on rules without footsteps: theirs too, at each stride of a run.
+  if ((r.heard == "q2" && r.played != "q2") ||
+      ((r.heard == "rtcw" || r.heard == "q3") && r.played == "q1"))
     lines.emplace_back("set g_footsteps 1");
   return lines;
 }
@@ -561,6 +575,8 @@ std::vector<std::pair<std::string, std::string>> own_server_remix(const RemixFil
       {"sv_body", std::string(r.state.on ? r.body : std::string_view())},
       {"cr_enabled", r.state.on ? "1" : "0"},
       {"cr_expansions", r.state.expansions ? "1" : "0"}};
+  if (!profiles::renames_monsters(r.played))
+    out.emplace_back("sv_monsters", std::string(monsters_worn_over(r)));
   // The installs whose maps the server may play, each by the setting that names it.
   if (!r.state.on) return out;
   out.emplace_back(basedir_setting(r.state.other), r.state.other_basedir);
@@ -670,7 +686,8 @@ std::string worn_line(const RemixFiles& r) {
                                : " and move as " + whose(r.physics->physics) + ".";
   if (!r.heard.empty() && r.heard != r.played) line += " The sounds are " + whose(r.heard) + ".";
   if (r.monsters != r.played && profiles::lends_monsters(r.monsters) &&
-      profiles::lends_monsters(r.played))
+      profiles::lends_monsters(r.played) &&
+      (r.monsters != "rtcw" || server::lent_monsters(r.monsters) != nullptr))
     line += " The monsters are " + whose(r.monsters) + ".";
   return line;
 }
