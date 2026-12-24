@@ -29,9 +29,9 @@
 #include <span>
 
 #include "core/prng.hpp"
-#include "ragdoll/body.hpp"
 #include "ragdoll/nerves.hpp"
 #include "ragdoll/physique.hpp"
+#include "ragdoll/world.hpp"
 
 namespace ge::ragdoll {
 

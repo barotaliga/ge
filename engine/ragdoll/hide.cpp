@@ -19,6 +19,7 @@
 #include <cmath>
 #include <map>
 #include <tuple>
+#include <utility>
 
 #include "ragdoll/press.hpp"
 #include "ragdoll/turn.hpp"
@@ -273,6 +274,7 @@ struct Tying {
   const MeshFrames& m;
   Hide& h;
   std::vector<std::vector<uint32_t>> near;
+  Pieces pieces;
   std::vector<bool> fixed;
   std::vector<int32_t> looks;
   std::vector<std::array<Fitted, kMostParts>> moves;  // a frame looked at, a part
@@ -289,7 +291,7 @@ struct Tying {
   // in. `shown`: the look it is biggest in, or -1 for a piece that is always out.
   std::vector<int32_t> shown;
 
-  void find_tucked(const Pieces& pieces) {
+  void find_tucked() {
     const auto n = static_cast<size_t>(pieces.count);
     shown.assign(n, -1);
     if (n < 2) return;
@@ -321,7 +323,7 @@ struct Tying {
   }
 
   // What is put away belongs to the part it is on where it is out.
-  void place_tucked(const Pieces& pieces) {
+  void place_tucked() {
     for (size_t k = 0; k < shown.size(); ++k) {
       if (shown[k] < 0) continue;
       const auto l = static_cast<size_t>(shown[k]);
@@ -342,12 +344,97 @@ struct Tying {
     }
   }
 
+  // A limb by the part it hangs on the trunk with; a trunk's own part, and gear, are no limb's.
+  int32_t limb_of(size_t part) const {
+    int32_t limb = -1;
+    for (auto i = static_cast<int32_t>(part); i >= 0; i = s.part[static_cast<size_t>(i)].parent) {
+      const Part& p = s.part[static_cast<size_t>(i)];
+      if (p.tissue == Tissue::gear) return -1;
+      if (p.kind == PartKind::pelvis || p.kind == PartKind::belly || p.kind == PartKind::chest ||
+          p.kind == PartKind::body)
+        return limb;
+      limb = i;
+    }
+    return limb;
+  }
+
+  // Armour is many pieces, and a hand held close to a breastplate is the nearest bone to some of
+  // it. Where the rest of a piece explains how such skin moves better than the limb's skin on the
+  // other pieces does, none of that piece is the limb's: a bit for each part a piece is kept from.
+  std::vector<uint32_t> barred;
+
+  bool may(size_t v, size_t part) const {
+    return !apart[part] && (barred[static_cast<size_t>(pieces.of[v])] >> part & 1) == 0;
+  }
+
+  bool bar_limbs() {
+    if (pieces.count < 2) return false;
+    bool any = false;
+    const auto parts = static_cast<size_t>(s.parts);
+    std::vector<std::vector<uint32_t>> skin(static_cast<size_t>(pieces.count));
+    for (uint32_t v = 0; v < verts(); ++v)
+      if (h.weld[v] == v && !fixed[v]) skin[static_cast<size_t>(pieces.of[v])].push_back(v);
+    std::array<int32_t, kMostParts> limb{};
+    for (size_t i = 0; i < parts; ++i) limb[i] = limb_of(i);
+    // The motion of each part by its skin on this piece, and by its skin on all the others.
+    std::vector<std::array<std::array<Fitted, kMostParts>, 2>> move(looks.size());
+    for (size_t k = 0; k < skin.size(); ++k) {
+      std::array<std::array<int32_t, kMostParts>, 2> count{};
+      for (size_t o = 0; o < skin.size(); ++o)
+        for (const uint32_t v : skin[o]) ++count[o == k ? 0 : 1][h.owner[v]];
+      uint32_t guests = 0;  // the limbs that have the lesser part of it
+      for (size_t i = 0; i < parts; ++i) {
+        int32_t here = 0;
+        for (size_t j = 0; j < parts; ++j) here += limb[j] == limb[i] ? count[0][j] : 0;
+        if (limb[i] >= 0 && here > 0 && 2 * here < static_cast<int32_t>(skin[k].size()))
+          guests |= 1u << limb[i];
+      }
+      if (guests == 0) continue;
+      for (size_t l = 0; l < looks.size(); ++l) {
+        std::array<std::array<RigidFit, kMostParts>, 2> fit;
+        for (size_t o = 0; o < skin.size(); ++o)
+          for (const uint32_t v : skin[o])
+            fit[o == k ? 0 : 1][h.owner[v]].pair(h.marked[v], in(l, v), 1);
+        for (size_t side = 0; side < 2; ++side)
+          for (size_t i = 0; i < parts; ++i)
+            if (count[side][i] >= 3) move[l][side][i] = fit[side][i].solve();
+      }
+      const auto off = [&](uint32_t v, size_t side, size_t i) {
+        double e = 0;
+        for (size_t l = 0; l < looks.size(); ++l) {
+          const Vec3 d = sub(moved(move[l][side][i], h.marked[v]), in(l, v));
+          e += dot(d, d);
+        }
+        return e;
+      };
+      std::array<double, kMostParts> own{}, host{};
+      for (const uint32_t v : skin[k]) {
+        const int32_t g = limb[h.owner[v]];
+        if (g < 0 || (guests >> g & 1) == 0) continue;
+        double by_limb = 1e30, by_host = 1e30;
+        for (size_t i = 0; i < parts; ++i)
+          if (limb[i] == g && count[1][i] >= 3)
+            by_limb = std::min(by_limb, off(v, 1, i));
+          else if (limb[i] != g && count[0][i] >= 3 && !apart[i])
+            by_host = std::min(by_host, off(v, 0, i));
+        own[static_cast<size_t>(g)] += by_limb;
+        host[static_cast<size_t>(g)] += by_host;
+      }
+      for (size_t i = 0; i < parts; ++i)
+        if (const int32_t g = limb[i]; g >= 0 && (guests >> g & 1) != 0)
+          if (own[static_cast<size_t>(g)] < 1e30 &&
+              host[static_cast<size_t>(g)] < own[static_cast<size_t>(g)])
+            barred[k] |= 1u << i, any = true;
+    }
+    return any;
+  }
+
   void nearest() {
     for (size_t v = 0; v < verts(); ++v) {
       if (h.weld[v] != v || fixed[v]) continue;
       double least = 1e300;
       for (size_t i = 0; i < static_cast<size_t>(s.parts); ++i) {
-        if (apart[i]) continue;
+        if (!may(v, i)) continue;
         const double d = to_bone(h.marked[v], s.part[i]) / thickness(s, i);
         if (d < least) least = d, h.owner[v] = static_cast<uint8_t>(i);
       }
@@ -389,7 +476,7 @@ struct Tying {
       if (h.weld[v] != v || fixed[v]) continue;
       double least = 1e300;
       for (size_t i = 0; i < static_cast<size_t>(s.parts); ++i) {
-        if (!known[i] || apart[i]) continue;
+        if (!known[i] || !may(v, i)) continue;
         bool beside = steps_apart(s, was[v], static_cast<int32_t>(i)) <= 2;
         // Skin that goes from one part straight to another two joints on would be drawn out like
         // rubber when those joints bend: what lies between is the part between's.
@@ -414,7 +501,7 @@ struct Tying {
     const double unit = 1 / (0.02 * s.height * 0.02 * s.height);
     const auto cost = [&](size_t v, int32_t i) {
       const auto k = static_cast<size_t>(i);
-      if (fixed[v] || apart[k]) return 1e300;
+      if (fixed[v] || !may(v, k)) return 1e300;
       const double d = to_bone(h.marked[v], s.part[k]) / thickness(s, k);
       // A part no skin was found for moves some way between those beside it.
       return strays(v, known[k] ? k : h.owner[v]) * unit + 1.2 * d * d;
@@ -445,6 +532,50 @@ struct Tying {
         }
       }
     }
+  }
+
+  // Finds the parts' skins round by round. The answer is how badly that explains the frames: how
+  // far skin strays from its part, and how far a joint's two sides are apart.
+  double settle() {
+    nearest();
+    for (int32_t round = 0; round < kRounds; ++round) {
+      fit_moves();
+      reassign();
+    }
+    bridge();
+    fit_moves();
+    double sum = 0;
+    for (size_t v = 0; v < verts(); ++v)
+      if (h.weld[v] == v && !fixed[v]) sum += strays(v, h.owner[v]);
+    std::array<int32_t, kMostParts> count{};
+    for (size_t v = 0; v < verts(); ++v) count[h.owner[v]] += h.weld[v] == v ? 1 : 0;
+    for (size_t i = 1; i < static_cast<size_t>(s.parts); ++i) {
+      const auto up = static_cast<size_t>(s.part[i].parent);
+      if (!known[i] || !known[up]) continue;
+      for (const auto& move : moves) {
+        const Vec3 gap = sub(moved(move[i], s.part[i].from), moved(move[up], s.part[i].from));
+        sum += std::min(count[i], count[up]) * dot(gap, gap) / static_cast<double>(looks.size());
+      }
+    }
+    return sum;
+  }
+
+  // Every vertex to its part. Whether limbs are better kept off the pieces they seem to have
+  // strayed onto is seen in how well the frames are explained both ways.
+  void share_out() {
+    nearest();
+    const bool strayed = bar_limbs();
+    if (strayed) {
+      const double kept_off = settle();
+      const std::vector<uint8_t> owner = h.owner;
+      const std::vector<uint32_t> off = std::exchange(barred, std::vector<uint32_t>(barred.size()));
+      if (settle() <= kept_off) return;
+      h.owner = owner;
+      barred = off;
+      fit_moves();
+      return;
+    }
+    settle();
   }
 
   void bands() {
@@ -555,29 +686,35 @@ Hide make_hide(const Skeleton& marks, const MeshFrames& mesh) {
   h.owner.assign(n, 0);
   h.tie.assign(n, SkinTie{});
   h.tucked.assign(n, 0);
-  Tying t{h.skeleton, mesh, h, neighbours(mesh, h.weld), std::vector<bool>(n, false), {}, {},
-          {},         {},   {}};
+  std::vector<std::vector<uint32_t>> near = neighbours(mesh, h.weld);
+  Pieces pieces = pieces_of(near, h.weld);
+  Tying t{h.skeleton,
+          mesh,
+          h,
+          std::move(near),
+          std::move(pieces),
+          std::vector<bool>(n, false),
+          {},
+          {},
+          {},
+          {},
+          {},
+          {}};
+  t.barred.assign(static_cast<size_t>(t.pieces.count), 0);
   const int32_t looks = std::min(kLooks, mesh.frames);
   for (int32_t i = 0; i < looks; ++i)
     t.looks.push_back(static_cast<int32_t>(static_cast<int64_t>(i) * mesh.frames / looks));
   t.moves.resize(t.looks.size());
-  const Pieces pieces = pieces_of(t.near, h.weld);
-  take_gear(h.skeleton, h.marked, pieces, h.weld, h.owner, t.fixed, t.apart);
-  t.find_tucked(pieces);
-  t.nearest();
-  for (int32_t round = 0; round < kRounds; ++round) {
-    t.fit_moves();
-    t.reassign();
-  }
-  t.bridge();
-  t.fit_moves();
+  take_gear(h.skeleton, h.marked, t.pieces, h.weld, h.owner, t.fixed, t.apart);
+  t.find_tucked();
+  t.share_out();
   for (size_t v = 0; v < n; ++v) {
     if (h.weld[v] == v && !h.tucked[v])
       h.worst = std::max(h.worst, std::sqrt(t.strays(v, h.owner[v])));
     h.owner[v] = h.owner[h.weld[v]];
   }
   h.worst /= h.skeleton.height;
-  t.place_tucked(pieces);
+  t.place_tucked();
   // A last part no skin follows (a coarse mesh's hand) would move with nothing to show for it, and
   // leave its own skin behind on the part above: it is held stiff.
   std::array<bool, kMostParts> shows{};

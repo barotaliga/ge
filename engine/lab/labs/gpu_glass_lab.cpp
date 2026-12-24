@@ -177,6 +177,7 @@ void run(gl::Lab& lab) {
   gs::Stage stage;
   ge::render::GlassSettings settings;
   settings.size = static_cast<uint32_t>(lab.arg_num("size"));
+  settings.fine = static_cast<uint32_t>(lab.arg_num("fine"));
   settings.rooms = static_cast<uint32_t>(lab.arg_num("rooms"));
   settings.reflect = lab.arg_num("reflect");
   settings.dirt = lab.arg_num("dirt");
@@ -249,7 +250,8 @@ const gl::LabSpec kSpec{
      {"stand", "", "where they stand: x,y,z,turn (m, rad)"},
      {"fov", "1.1", "the view's height, rad"},
      {"glass", "1", "0: the holes with no pane in them"},
-     {"size", "384", "a kept room's texels a face"},
+     {"size", "384", "texels a face of a room is drawn with"},
+     {"fine", "1", "times finer a room is drawn than kept, each way"},
      {"rooms", "6", "rooms kept at once"},
      {"reflect", "1.6", "the mirror against bare window glass's"},
      {"dirt", "1", "dust and grime"},

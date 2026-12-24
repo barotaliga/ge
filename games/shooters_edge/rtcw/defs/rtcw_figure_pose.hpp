@@ -126,9 +126,12 @@ struct RtcwPosedFigure {
 };
 
 // One more model among the figure's meshes, between two of its frames and standing at `at`: `part`
-// names them (the player's own weapon, client/rtcw_held.hpp).
+// names them (the player's own weapon, client/rtcw_held.hpp); dressed by `skin` when given.
 void add_rtcw_model(const gen3::LodModel& model, const morph::FramePair& frames,
-                    const morph::TagPose& at, std::string_view part, RtcwPosedFigure* out);
+                    const morph::TagPose& at, std::string_view part, RtcwPosedFigure* out,
+                    const morph::SkinFile* skin = nullptr);
+// The weapon `pose` holds with its hand at `at`: gun, barrel and flash, and `out`'s muzzle.
+void add_rtcw_held(const RtcwFigurePose& pose, const morph::TagPose& at, RtcwPosedFigure* out);
 
 void pose_rtcw_figure(const RtcwFigure& figure, const RtcwFigurePose& pose, RtcwPosedFigure* out);
 
