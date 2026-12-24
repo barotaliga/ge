@@ -28,6 +28,7 @@
 #include "shooters_edge/rtcw/client/rtcw_own_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_hands.hpp"
 #include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
 #include "shooters_edge/rtcw/net/rtcw_remote.hpp"
 #include "shooters_edge/rtcw/net/rtcw_serve.hpp"
@@ -90,6 +91,7 @@ struct Window {
   br::Map level;
   std::vector<std::string> said;
   int levels = 0, frames = 0;
+  std::string wear;
 
   bool open(const fs::path& root) {
     std::vector<uint8_t> bytes;
@@ -107,6 +109,7 @@ struct Window {
     c.map = "yard";
     c.maxclients = 1;
     c.rules["sv_protocol"] = "classic";
+    if (!wear.empty()) c.rules["sv_wear"] = wear;
     CHECK_MSG(gs::server_open(server, cn::rtcw_campaign_game(), c, &port, nullptr, why), why);
     if (server.state == nullptr) return false;
     remote.game = [] { return cn::net_module("rtcw"); };
@@ -163,6 +166,7 @@ struct Match {
     c.host.server.max_clients = 4;
     c.host.protocol = "classic";
     c.rules.game_type = gc::kRtcwGameObjective;
+    c.rules.wear = wear;
     CHECK_MSG(cn::rtcw_serve_open(*serve, port, c, why), why);
     CHECK_MSG(cn::rtcw_serve_level(*serve, "yard", level.entity_text,
                                    sv::rtcw_brush_collide(*tracer), &level),
@@ -198,6 +202,7 @@ struct Match {
         heard, [part](const std::string& s) { return s.find(part) != std::string::npos; });
   }
   std::vector<std::string> heard;
+  std::string wear;
   int taken_first = 0;  // frames in which a thing was his before the server gave it
 };
 
@@ -330,3 +335,44 @@ TEST(a_match_is_joined_and_walked_ahead_of_its_server) {
   for (const std::string& h : w.heard) sounds.append(h).append(" ");
   CHECK_MSG(w.sounded("luger") == shots, std::to_string(shots) + " shots: " + sounds);
 }
+
+#if SE_BUILT_Q1
+TEST(a_joined_window_fires_the_weapons_its_server_wears) {
+  cl::rtcw_own_hands() = {};
+  Match w;
+  w.wear = "q1";
+  if (!w.open()) return;
+  w.run(3);
+  const auto& q = cn::rtcw_remote(w.remote).multi;
+  CHECK(q.ahead.worn == gc::rtcw_worn("q1", gc::RtcwRelease::kMulti));
+  cn::net_module("rtcw")->remote_command(w.remote, "team r 0 3 0 0");
+  w.run(1.5);
+  const auto& me = w.serve->rules.game.clients[0];
+  CHECK(me.weapon == gc::kRtcwMpWeaponMp40);
+  // The super shotgun: two rounds a shot, 0.7 s apart, each heard once as he fires it.
+  const int32_t before = gc::rtcw_worn_rounds(me, me.weapon, gc::RtcwRelease::kMulti);
+  w.heard.clear();
+  w.remote.hands.buttons = 1;
+  w.run(2);
+  w.remote.hands.buttons = 0;
+  w.run(0.5);
+  const int32_t spent = before - gc::rtcw_worn_rounds(me, me.weapon, gc::RtcwRelease::kMulti);
+  CHECK_MSG(spent == 6, std::to_string(spent) + " rounds");
+  CHECK_MSG(w.sounded("mp40") == spent / 2, std::to_string(w.sounded("mp40")) + " heard");
+}
+
+TEST(a_campaign_tells_its_window_whose_weapons_are_worn) {
+  cl::rtcw_own_hands() = {};
+  const fs::path root = fs::temp_directory_path() / "ge_rtcw_remote_worn";
+  Window w;
+  w.wear = "q1";
+  if (!w.open(root)) return;
+  w.run(3);
+  CHECK(cn::rtcw_remote(w.remote).single.ahead.worn ==
+        gc::rtcw_worn("q1", gc::RtcwRelease::kSingle));
+  CHECK(cn::rtcw_campaign_serve(w.server.state).rules.set.wear == "q1");
+  cn::remote_disconnect(w.remote);
+  w.run(0.5);
+  ge::test::clear_dir(root);
+}
+#endif

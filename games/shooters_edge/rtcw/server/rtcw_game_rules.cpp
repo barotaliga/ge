@@ -341,6 +341,7 @@ gc::RtcwMove move_body(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd,
     m.no_weapon_clips = (r.set.play_flags & kRtcwPlayNoClips) != 0;
     m.fixed_msec = rtcw_step_of(r.set);
   }
+  m.worn = gc::rtcw_worn(r.set.wear, r.set.release);
   m.cmd = cmd;
   m.old_cmd = last;
   m.dice = {&r.dice, roll};

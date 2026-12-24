@@ -66,7 +66,7 @@ void shove(gc::RtcwPlayerState& ps, sh::Vec3f way, int32_t damage, int32_t knock
 
 // Whether the round that met the body at `blow.at` goes on into its head, nothing else first.
 bool finds_head(const RtcwGameRules& r, const RtcwBlow& blow) {
-  if (!gc::rtcw_mp_finds_heads(blow.cause)) return false;
+  if (blow.headless || !gc::rtcw_mp_finds_heads(blow.cause)) return false;
   const gc::RtcwPlayerState& ps = r.game.clients[size_t(blow.target)];
   constexpr float kCrouchedLess = 12;
   const bool down = (ps.move_flags & gc::kRtcwFlagDucked) != 0;
