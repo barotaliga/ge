@@ -776,6 +776,24 @@ pixels in llvmpipe's raster (`material.show`); 240x135 plays at 277 fps, 960x540
 modern look's `sky.tables` is 22.4 ms a frame on lavapipe, 21.4 of it the shafts' volume (128 x
 72 x 32 rays' cloud shadow): any cut there changes the picture, so it waits for a decision.
 
+### Our things in a full match
+
+One recording (q3dm17, sixteen bots under `cr_items se`, a free spectator above the map with about
+twelve of them and most of its items in view) played by `se -timedemo` at 640x360 in the modern look, in
+the container on Mesa's llvmpipe: 845 frames, two runs of each but the parts, medians.
+
+| Drawn with | Frame | GPU span |
+| --- | --- | --- |
+| The game's own weapons and items | 51.6-52.5 ms | 45.0-45.8 ms |
+| Ours, whole at every distance | 60.5-61.0 ms | 56.3-56.5 ms |
+| ... with the game's own items on the floor | 52.4 ms | 48.0 ms |
+| ... with the game's own weapons in the players' hands | 57.4 ms | 53.5 ms |
+| ... without their normals and roughness | 59.4 ms | 55.4 ms |
+| Ours, two coarser levels for where they are small (45% and 25% of the triangles, `morph::coarser`, `q3/client/q3_own_items.cpp`) | 53.9-54.1 ms | 49.3-49.4 ms |
+
+The parts were found with each switched off in a scratch build. `r_lodbias -2` draws every level
+whole again. At 15% the last level cost 1 ms less and lost the painted band off a box of shells.
+
 ### Ours against the originals: the 95% line
 
 The bar (Niclas, 2026-12-12): each game's classic build at `r_quality 0` plays its demos and loads
