@@ -139,10 +139,6 @@ TEST(pose_box_holds_the_model) {
   CHECK(std::fabs(lo[0] - 10) < 1e-4 && std::fabs(hi[0] - 10) < 1e-4);
   CHECK(std::fabs(lo[1]) < 1e-4 && std::fabs(hi[1] - 6) < 1e-4);
   CHECK(std::fabs(lo[2] + 4) < 1e-4 && std::fabs(hi[2] - 2) < 1e-4);
-  // A frame past its own (a body falling limp): the ball it turns in.
-  pose.frame_a = pose.frame_b = 5;
-  pose_box(shape, pose, lo, hi);
-  CHECK(std::fabs(hi[0] - lo[0] - 12) < 1e-3);
 }
 
 // A long floor with four lamps over one end and one over the other.

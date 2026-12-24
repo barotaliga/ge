@@ -8,9 +8,8 @@
 #include "shooters_edge/client/world_models.hpp"
 
 #include "shooters_edge/client/burning.hpp"
-#include "shooters_edge/client/own_rig.hpp"
-#include "shooters_edge/client/ragdoll_gore.hpp"
-#include "shooters_edge/client/ragdoll_rigs.hpp"
+#include "shooters_edge/client/fallen_figures.hpp"
+#include "shooters_edge/client/own_skeleton.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -271,6 +270,7 @@ void read_figures(const SearchPath& files, std::span<const uint8_t> palette, Mod
     ModelKind k;
     k.figure = painted;  // a Quake figure wears its own skins in the player's colours
     add_figure_kind(opened.morph, palette, k, m.morphs, nullptr, !painted);
+    make_up_kind(k, m.morphs[k.first], opened.morph, path, path, memo);
     if (painted) {  // your own body in your eyes (v_body): no arms held out to the gun
       const mo::Model unarmed = ge::classic::without_arms(opened.morph, kFigureArms);
       if (unarmed.indices.size() < opened.morph.indices.size()) {
@@ -382,6 +382,7 @@ void read_figures(const SearchPath& files, std::span<const uint8_t> palette, Mod
     const size_t morphs_before = m.morphs.size(), kinds_before = m.figure_kinds.size();
     ModelKind k;
     add_figure_kind(opened.morph, palette, k, m.morphs, nullptr, true);
+    if (!parts) make_up_kind(k, m.morphs[k.first], opened.morph, path, path, memo);
     own_pictures(m.morphs, k.first, opened.skins);
     std::vector<std::string> names;
     names.reserve(opened.morph.frames.size());
@@ -644,42 +645,8 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
           any_stand_in = true;
         }
       }
-      // A figure that falls limp: its death frames, and spare frames after its own on every skin
-      // for the bodies' poses (ragdolls.hpp).
-      k.ragdoll = ragdoll_shape_of(name);
-      if (k.ragdoll != nullptr && !model.frames.empty() &&
-          morphs[k.first].positions.size() == model.frames.size()) {
-        std::vector<std::string> frame_names;
-        frame_names.reserve(model.frames.size());
-        for (const mo::Frame& fr : model.frames) frame_names.push_back(fr.name);
-        k.death_step = death_steps(frame_names);
-        k.death_length = death_lengths(frame_names);
-        k.spare = uint32_t(model.frames.size());
-        // Its bones: our own figure's skeleton, else from its own frames, once a model across maps
-        // (ragdoll_rigs.hpp).
-        if (from_own) {
-          k.rig = own_rig(*load.own_figure, model);
-          k.pieces = own_pieces(*load.own_figure, model);
-        }
-        RigLater* rig_kept = nullptr;
-        if (load.memo != nullptr) rig_kept = &load.memo->rigs[kept_as];
-        if (k.rig.valid()) {
-          // Known already.
-        } else if (rig_kept != nullptr && rig_kept->valid()) {
-          k.rig = *rig_kept;
-        } else {
-          k.rig = ragdoll_rig_later(morphs[k.first], k.spare);
-          if (rig_kept != nullptr) *rig_kept = k.rig;
-        }
-        for (size_t s = k.first; s < morphs.size(); s++) {
-          gr::MorphModel& mm = morphs[s];
-          const std::vector<float> at = mm.positions[0], normal = mm.normals[0];
-          mm.positions.insert(mm.positions.end(), kRagdollFrames, at);
-          mm.normals.insert(mm.normals.end(), kRagdollFrames, normal);
-        }
-      } else {
-        k.ragdoll = nullptr;
-      }
+      make_up_kind(k, morphs[k.first], model, name, kept_as, load.memo,
+                   from_own && !item ? load.own_figure : nullptr);
       if (k.effect == "monster.gun") quiet_flash(model, k, std::span(morphs).subspan(k.first));
       if (load.caches != nullptr && !wears_own && (!any_stand_in || opened.own_colours)) {
         // Another game's model has its enhanced copies in that game's cache.
@@ -759,6 +726,8 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
     }
   }
   m.ahead = start_cache_skins(load.memo, std::move(cache_skins));
+  const auto falls = [](const ModelKind& k) { return k.makeup.valid(); };
+  if (std::ranges::any_of(m.kinds, falls)) list_fallen_flesh(morphs, m.fallen);
   m.own_sheets = std::move(item_pictures);
   m.own_sheets.insert(m.own_sheets.end(), weapon_pictures.begin(), weapon_pictures.end());
   m.own_sheets.push_back(own_picture);
@@ -784,14 +753,15 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
   bool any_figure = false;
   for (const ModelKind& k : m.kinds) any_figure = any_figure || k.figure;
   if (any_figure || any_player) read_figures(files, palette, load.memo, game, own_carried, m);
-  // r_gore's caps (ragdoll_gore.hpp), when any figure falls limp.
-  bool any_limp = false;
-  for (const ModelKind& k : m.kinds) any_limp = any_limp || k.ragdoll != nullptr;
-  for (const ModelKind& k : m.figure_kinds) any_limp = any_limp || k.ragdoll != nullptr;
-  if (any_limp) {
-    m.gore_caps = uint32_t(morphs.size());
-    morphs.push_back(gore_cap_model());
-  }
+  // The fallen bodies' models (fallen_draw.hpp), with room for the largest figure that falls.
+  uint32_t most_verts = 0, most_indices = 0;
+  for (const std::vector<ModelKind>* kinds : {&m.kinds, &m.figure_kinds})
+    for (const ModelKind& k : *kinds) {
+      if (!falls(k)) continue;
+      most_verts = std::max(most_verts, morphs[k.first].vertex_count());
+      most_indices = std::max(most_indices, uint32_t(morphs[k.first].indices.size()));
+    }
+  if (most_verts > 0) list_fallen_pool(morphs, most_verts, most_indices, m.fallen);
   if (!fit_atlas(morphs, m.own_sheets))
     ge::core::output::status("shooters_edge: the models' skins do not fit the atlas");
   m.ramps = models::palette_ramps(palette);

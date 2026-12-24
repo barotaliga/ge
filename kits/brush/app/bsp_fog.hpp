@@ -45,6 +45,7 @@
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/bsp_pool_air.hpp"
 #include "brush/app/draw_data.hpp"
+#include "brush/app/plan_faces.hpp"
 #include "brush/map_fog.hpp"
 #include "brush/material.hpp"
 #include "gpu/device.hpp"
@@ -83,6 +84,7 @@ bool fog_volume_of(const Map& map, const Entity& entity, render::FogVolume* out)
 
 // The share of the volume's floor open to the sky straight up (1 when nothing is over it).
 double sky_share(const Scene& scene, const render::FogVolume& volume);
+double sky_share(const PlanFaces& faces, const render::FogVolume& volume);  // many volumes of one
 
 // The fog the day's air lays over the pool `pool` at `hour`, seen from a site that sees `sky` of
 // the sky (`MistKind::none` when the pool is lava or nothing lies).

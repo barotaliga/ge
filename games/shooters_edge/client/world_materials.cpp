@@ -152,6 +152,7 @@ struct WorldMaterials {
   ba::MaterialShow show;
   const ge::classic::look::Picture* picture = nullptr;  // the player's, for the game's things
   const Burning* burning = nullptr;                     // who burns, for the game's figures
+  std::span<const FallenMover> movers;                  // the brushes that move, for its dead
   std::unique_ptr<ba::BspPortal> portal;                // the modern frame's view through a portal
   std::unique_ptr<ba::SkyBehind> behind;                // the modern frame's, under its own sky
   bool made_over = false;
@@ -427,6 +428,8 @@ void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* pict
   w.burning = burning;
 }
 
+void materials_movers(WorldMaterials& w, std::span<const FallenMover> movers) { w.movers = movers; }
+
 void materials_list(const WorldMaterials& w, std::vector<ge::render::AssetRow>* images,
                     std::vector<ge::render::AssetRow>* shaders,
                     std::vector<ge::render::AssetRow>* models,
@@ -486,6 +489,10 @@ ThingsMuzzle materials_own_muzzle(const WorldMaterials& w) {
 
 bool materials_beam_muzzle(const WorldMaterials& w, int entity, float at[3]) {
   return w.read->things != nullptr && w.read->things->beam_muzzle(entity, at);
+}
+
+const FallenBodies* materials_fallen(const WorldMaterials& w) {
+  return w.read->things != nullptr ? w.read->things->fallen() : nullptr;
 }
 
 void materials_engine_sky(WorldMaterials& w, bool on) { w.engine_sky = on; }
@@ -664,6 +671,7 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   frame.look = &r.look;
   frame.picture = w.picture;
   frame.burning = w.burning;
+  frame.movers = w.movers;
   frame.classic = materials_classic(w);
   frame.eye = &from;
   frame.through = w.looks_through ? &w.through.eye : nullptr;

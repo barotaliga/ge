@@ -39,7 +39,6 @@
 #include "shooters_edge/client/model_lamps.hpp"
 #include "shooters_edge/client/model_shadow.hpp"
 #include "shooters_edge/client/power_shells.hpp"
-#include "shooters_edge/client/ragdoll_rigs.hpp"
 #include "shooters_edge/client/world_models_internal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #if SE_BUILT_Q2
@@ -162,8 +161,9 @@ void add_shadow(WorldModels& m, const Placed& p, const ModelKind& k, const World
   float radius = 0;
   if (mode >= 2 && plain.model < m.shapes.size()) {
     auto [found, fresh] = m.radius.try_emplace(plain.model, 0.0f);
-    if (fresh && !m.shapes[plain.model].positions.empty()) {
-      const std::vector<float>& f = m.shapes[plain.model].positions[0];
+    const bool body = p.fallen >= 0;  // its pool model's frames are written as it falls
+    if ((fresh || body) && !m.shapes[plain.model].positions.empty()) {
+      const std::vector<float>& f = m.shapes[plain.model].positions[body ? plain.now.frame_a : 0];
       float most = 0;
       for (size_t i = 0; i + 2 < f.size(); i += 3)
         most = std::max(most, f[i] * f[i] + f[i + 1] * f[i + 1] + f[i + 2] * f[i + 2]);
@@ -343,27 +343,24 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
       ge::core::output::status(
           "shooters_edge: the models' skins do not fit the atlas; models not drawn");
   }
-  // The frames and triangles kept for the ash; the skins and coordinates are the GPU's alone.
+  // The frames, triangles and coordinates kept for the ash and the fallen; the skins are the GPU's
+  // alone.
+  m.fallen = {};
+  m.fallen.pool = std::move(read.fallen);
+  place_fallen_pool(morphs, m.fallen.pool);
   m.shapes.clear();
   m.shapes.reserve(morphs.size());
-  m.morph_base.clear();
-  m.morph_base.reserve(morphs.size());
-  uint64_t base = 0;
   for (gr::MorphModel& mm : morphs) {
-    m.morph_base.push_back(base);  // render/morph's layout: every frame of each model in turn
-    base += uint64_t(mm.vertex_count()) * mm.positions.size();
     gr::MorphModel shape;
     shape.positions = std::move(mm.positions);
     shape.indices = std::move(mm.indices);
+    shape.uv = std::move(mm.uv);
     m.shapes.push_back(std::move(shape));
   }
-  clear_ragdolls(m.ragdolls);
-  m.ragdolls.cap_model = ~0u;
-  m.ragdolls.cap_mesh = nullptr;
-  if (read.gore_caps < m.shapes.size()) {  // r_gore's caps: their frames are written as pieces move
-    m.ragdolls.cap_model = read.gore_caps;
-    m.ragdolls.cap_base = m.morph_base[read.gore_caps];
-    m.ragdolls.cap_mesh = &m.shapes[read.gore_caps];
+  for (size_t i = 0; m.fallen.pool.there() && i < size_t(kFallenPlaces) * 2; i++) {
+    const size_t model = m.fallen.pool.first + i;  // empty until a body lies there
+    m.shapes[model].indices.clear();
+    if (model < m.morph.index_counts.size()) m.morph.index_counts[model] = 0;
   }
   if (!frames.empty()) {
     m.has_sprites = gr::create_sprites(d, pipelines, m.sprites, frame, frames);
@@ -399,7 +396,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
                     std::span<const ge::brush::app::DynamicLight> dynamic, double dynamic_strength,
                     const Burning* burning,
                     std::span<const std::pair<int, gr::MorphBlood>> bloodied,
-                    const RagdollWorld* ragdolls, const effects::LightWay* way) {
+                    const effects::LightWay* way) {
   list_worn_pictures(m, placed);
   const bool bare_flames = in_place.flames;
   m.quiet_guns = in_place.guns;
@@ -427,43 +424,9 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
   // The nearest first, so a crowded map drops the far ones.
   std::sort(m.near.begin(), m.near.end());
   const double t = view.time_s;
-  // The bodies' world with this frame's moving brushes (lifts, doors) in it: their boxes as they
-  // stand, the map's own boxes moved by each entity's origin.
-  RagdollWorld limp_world;
-  if (ragdolls != nullptr) {
-    limp_world = *ragdolls;
-    m.movers.clear();
-    for (const Placed& p : placed) {
-      if (p.modelindex <= 0 || size_t(p.modelindex) >= m.brush_of.size()) continue;
-      const uint32_t n = m.brush_of[size_t(p.modelindex)];
-      if (n == 0 || n >= map.models.size()) continue;
-      const br::Model& bm = map.models[n];
-      const float lo[3] = {bm.mins[0] + p.origin.x, bm.mins[1] + p.origin.y,
-                           bm.mins[2] + p.origin.z};
-      const float hi[3] = {bm.maxs[0] + p.origin.x, bm.maxs[1] + p.origin.y,
-                           bm.maxs[2] + p.origin.z};
-      double a[3], b[3];
-      br::to_engine(lo, a);
-      br::to_engine(hi, b);
-      LimpMover mv;
-      mv.entity = p.entity;
-      for (int k = 0; k < 3; k++) mv.lo[k] = std::min(a[k], b[k]), mv.hi[k] = std::max(a[k], b[k]);
-      m.movers.push_back(mv);
-    }
-    limp_world.movers = m.movers;
-  }
-  if (ragdolls != nullptr) {
-    begin_ragdolls(m.ragdolls, t);
-    burst_ragdolls_now(m.ragdolls, limp_world, t);
-  } else if (!m.ragdolls.bodies.empty())
-    clear_ragdolls(m.ragdolls);
   Placed cycled;
   for (const auto& [dist, i] : m.near) {
     const Placed& p = placed[i].q2_anim > 0 ? (cycled = q2_cycled(placed[i], t)) : placed[i];
-    // What a limp body carried is not drawn while it lies.
-    if (ragdolls != nullptr && p.entity >= kCarriedEntity && p.entity < kPlateEntity &&
-        ragdoll_falling(m.ragdolls, p.entity - kCarriedEntity))
-      continue;
     Worn worn;
     const ModelKind& k = drawn_kind(m, p, &worn);
     double w[3];
@@ -581,33 +544,15 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     g.now.scale = p.scale;
     if (!k.held_at.empty()) hold_in_place(k.held_at, g.now);
     const auto last = m.last_pose.find(p.entity);
-    if (ragdolls != nullptr && k.ragdoll != nullptr && k.spare != ModelKind::kNone &&
-        p.entity > 0 && p.entity < kCarriedEntity && g.model < m.shapes.size() &&
-        g.model < m.morph_base.size()) {
-      RagdollIn in;
-      in.entity = p.entity;
-      in.modelindex = p.modelindex;
-      in.model = g.model;
-      in.spare = k.spare;
-      in.step = frame_b < k.death_step.size() ? k.death_step[frame_b] : 0;
-      if (frame_b < k.death_length.size())
-        in.start = limp_step(limp_world.start_share, k.death_length[frame_b]);
-      in.shape = k.ragdoll;
-      // Bones from its own frames, once they are worked out (ragdoll_rigs.hpp).
-      if (const ge::ragdoll::Rig* rig = rig_now(k.rig);
-          rig_fits(rig, p.scale, m.shapes[g.model].vertex_count())) {
-        in.rig = rig;
-        in.shape = &rig->shape;
-        in.pieces = k.pieces;
-      }
-      in.mesh = &m.shapes[g.model];
-      in.base = m.morph_base[g.model];
-      in.pose = &g.now;
-      in.drawn = &g.model;
-      gr::MorphPose limp;
-      if (ragdoll_pose(&d, &m.morph, m.ragdolls, limp_world, in, t, limp)) g.now = limp;
+    // A fallen body: its own mesh in the pool, in the skin of the figure it was.
+    const FallenMesh* fallen = p.fallen >= 0 ? &m.fallen.pool.mesh[size_t(p.fallen)] : nullptr;
+    if (fallen != nullptr) {
+      g.model = m.fallen.pool.skin(p.fallen);
+      g.now = fallen->now;
+      g.last = fallen->last;
+    } else {
+      g.last = last == m.last_pose.end() || p.warp.shown < 1 ? g.now : last->second;
     }
-    g.last = last == m.last_pose.end() || p.warp.shown < 1 ? g.now : last->second;
     g.warp = p.warp;
     g.alpha = p.alpha;
     g.cut = p.cut;
@@ -615,7 +560,16 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     if (burning != nullptr) g.burn = burn_skin_of(*burning, p.entity);
     for (const auto& [entity, blood] : bloodied)
       if (entity == p.entity) g.blood = blood;
-    m.last_pose[p.entity] = g.now;
+    if (fallen != nullptr) {
+      FallenLook& look = m.fallen.looks[size_t(p.fallen)];
+      if (p.entity < kFallenEntity)
+        look.blood = g.blood, look.burn = g.burn;
+      else  // nobody's any more: as it last was
+        g.blood = look.blood, g.burn = look.burn;
+      m.last_pose.erase(p.entity);
+    } else {
+      m.last_pose[p.entity] = g.now;
+    }
     g.tint[0] = p.top;
     g.tint[1] = p.bottom;
     models::forced_colours(m.skin_choice, p.side, &g.tint[0], &g.tint[1]);
@@ -632,6 +586,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       if (g.skin == gr::kOwnSkin) g.skin = g.model;
       g.model = k.unarmed + (g.model - k.first);
     }
+    if (fallen != nullptr && g.skin == gr::kOwnSkin) g.skin = m.fallen.looks[size_t(p.fallen)].rest;
     if (worn.file != Worn::kNoFile) g.slot = worn_slot(d, m, worn.file);
     if (k.figure || !k.carried.empty()) {  // Quake II's skins wear their own colours
       g.tint[0] = models::kShirtRow;
@@ -836,17 +791,37 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       if (!shines && g.alpha >= 1 && g.model < m.shapes.size()) {
         float lo[3], hi[3];
         pose_box(m.shapes[g.model], g.now, lo, hi);
-        g.figure = living_figure(m.in_living, p.entity, lo, hi);
+        // One in pieces is lit where his trunk is: the middle of them all is out in the room.
+        const bool torn = p.fallen >= 0 && m.fallen.bodies.bodies[size_t(p.fallen)].burst;
+        double trunk[3];
+        if (torn) {
+          const ge::core::Vec3 mass = fallen_middle(m.fallen.bodies.bodies[size_t(p.fallen)]);
+          trunk[0] = mass.x, trunk[1] = mass.y + 0.1, trunk[2] = mass.z;
+        }
+        g.figure = living_figure(m.in_living, p.entity, lo, hi, torn ? trunk : nullptr);
       }
     }
     if (!p.shell_only) m.morph_draws.push_back(g);
-    if (ragdolls != nullptr && k.ragdoll != nullptr) note_ragdoll_look(m.ragdolls, p.entity, g);
+    // What is inside a torn body, in the light of the rest of it.
+    if (fallen != nullptr && !fallen->stump_index.empty() && !p.shell_only &&
+        m.morph_draws.size() < gr::kMaxMorphDraws) {
+      gr::MorphDraw inner = g;
+      inner.model = m.fallen.pool.stump(p.fallen);
+      inner.now.frame_a = inner.now.frame_b = g.now.frame_a - 1;
+      inner.last.frame_a = inner.last.frame_b = g.last.frame_a > 0 ? g.last.frame_a - 1 : 0;
+      inner.skin = m.fallen.pool.flesh;
+      inner.slot = gr::kNoSlot;
+      inner.material = false;
+      inner.blood = {};
+      inner.glow = 0;
+      m.morph_draws.push_back(inner);
+    }
     if (in_place.shadows > 0 && !p.shell_only) add_shadow(m, p, k, lit, in_place.shadows, !q2, g);
     if (power.shell) add_shell(m, p, power, g, t);
     if (p.holo_shell > 0) add_hologram_shell(m, p, g);
     // The weapon in a copied-in figure's hand: the same place, light and frame, its own picture.
     if (k.held != ModelKind::kNone && k.held < m.figure_kinds.size() && !p.cut &&
-        m.morph_draws.size() < gr::kMaxMorphDraws) {
+        fallen == nullptr && m.morph_draws.size() < gr::kMaxMorphDraws) {
       const ModelKind& h = m.figure_kinds[k.held];
       gr::MorphDraw hw = g;
       hw.model = h.first;
@@ -864,9 +839,6 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
   m.flash_tint = 0;
   if (in_place.flash_blend) add_glow_discs(m, view, dynamic, in_place.self);
   if (in_place.flares) add_map_flares(m, view);
-  // r_gore: the bodies torn from their own models, drawn whatever their entities do.
-  if (ragdolls != nullptr && m.has_morph)
-    step_gore(&d, &m.morph, m.ragdolls, limp_world, t, m.morph_draws, &m.in_living);
   if (m.has_morph) gr::prepare_morph(d, m.morph, m.morph_draws, view);
   add_signs(m, in_place.signs);
   if (m.has_sprites) gr::prepare_sprites(d, m.sprites, m.sprite_draws, view);

@@ -452,7 +452,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
           ? 0
           : cl::third_person_view(game_cvars.session, view, ground,
                                   behind_movers(bench_map ? &bench_map->spec.models : nullptr));
-  // v_deathcam rides his head while the view is his own eyes: dead, his body drawn to fall limp
+  // v_deathcam rides his head while the view is his own eyes: dead, his body drawn to fall
   // (whether he wears one, as of the last frame's effects).
   const bool own_eyes =
       !free_look.held && demo_eyes.behind <= 0 && own_behind <= cl::kOwnFigureUnits;
@@ -551,7 +551,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
                                .dead = bench_fx.own_dead,
                                .own = bench_fx.has_own ? &bench_fx.own : nullptr,
                                .models = bench_fx_state.models,
-                               .ragdolls = &bench_fx_state.models->ragdolls,
+                               .fallen = &bench_fx_state.models->fallen.bodies,
                                .things = cl::death_view_drawn(death_cam)};
     const int mode = own_eyes ? game_cvars.session.death_cam : 0;
     bench_fx.own_body = cl::death_view_wants_body(mode, bench_fx.own_dead);

@@ -264,7 +264,7 @@ TEST(a_figure_is_its_three_parts_where_its_pose_puts_them) {
   CHECK(ca::q3_detail_level(figure.legs, 0, far_off, on.eye, 73.74f, 5, 2) == 1);
 }
 
-TEST(a_limp_figure_is_its_full_detail_vertices_where_they_lie) {
+TEST(a_figures_points_are_its_full_detail_vertices_where_they_stand) {
   const ct::Q3FigureFiles figure = fixture_figure(true);
   ba::MaterialScene scene;
   const br::MaterialBook book;
@@ -287,25 +287,6 @@ TEST(a_limp_figure_is_its_full_detail_vertices_where_they_lie) {
   // The legs stand at the origin: their first point is the model's own, lifted by 24.
   ge::morph::blend_frames(figure.legs.levels[0], 0, 0, 0, &scratch);
   CHECK_BITS(points[2], scratch.positions[2] + 24.0f);
-  // Drawn limp: far off it keeps the full detail, every part at its points, unturned in the world.
-  for (size_t i = 0; i < points.size(); i += 3) points[i + 2] -= 10;  // fallen 10 units
-  std::vector<float> directions(points.size(), 0);
-  for (size_t i = 2; i < directions.size(); i += 3) directions[i] = 1;
-  ca::Q3MeshList list;
-  ca::Q3FigureOnFrame on;
-  on.eye.at[0] = -100;
-  on.eye.ahead[0] = 1;
-  on.limp_positions = points;
-  on.limp_directions = directions;
-  ca::add_q3_figure(list, kNoGrid, {}, figure, look, pose, {4000, 0, 24}, on);
-  const std::span<const ba::PlacedMesh> placed = list.placed();
-  CHECK(placed.size() == 3);
-  if (placed.size() != 3) return;
-  CHECK(placed[0].vertices.size() == legs);
-  CHECK_BITS(placed[0].place.origin[2], 0.0f);
-  CHECK_BITS(placed[0].vertices[0].pos[2], points[2]);
-  CHECK_BITS(placed[1].vertices[0].pos[0], points[size_t(legs) * 3]);
-  CHECK_BITS(placed[0].vertices[0].nrm[2], 1.0f);
 }
 
 TEST(meshes_kept_from_one_list_are_added_to_another_as_they_were) {

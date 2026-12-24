@@ -13,13 +13,13 @@
 //   (shooters_edge/q3/defs/q3_figure.hpp's `q3_place_figure`), every part lit at the figure's own
 //   origin; with a shell (`Q3FigureOnFrame::shell`, a power-up's glow) each part is added once
 //   more right after itself, every surface drawn with the shell's material, and once more for each
-//   of `more_shells`. With `material` set every part is drawn with that material alone. A limp
-//   body (`Q3FigureOnFrame::limp_positions`, v_ragdoll) is drawn from its points at full detail,
-//   `q3_figure_points` giving them as the animation stands the figure.
+//   of `more_shells`. With `material` set every part is drawn with that material alone.
+//   `q3_figure_points` gives its points at full detail as the animation stands it: what a body
+//   that falls is made of (q3_fallen.hpp).
 //
-// ge:summary Quake III's figure as CPU-built meshes of the classic picture: parts, shells, limp
+// ge:summary Quake III's figure as CPU-built meshes of the classic picture: parts, shells, points
 // ge:keywords q3 q3-figure q3_model_look add_q3_model add_q3_figure placed-mesh mesh-list md3
-// ge:keywords power-up-shell shell q3_figure_points limp-body ragdoll q3_figure_look
+// ge:keywords power-up-shell shell q3_figure_points q3_figure_look
 // ge:skill classic brush morph render
 // ge:test tests/shooters_edge_q3_model_meshes_test.cpp
 #pragma once
@@ -83,9 +83,6 @@ struct Q3FigureOnFrame : Q3FrameEyes {
   // 0 or more: every surface of every part is drawn with this material in place of its own
   // (a figure all but unseen), and no shell over it.
   int32_t material = -1;
-  // A limp body (v_ragdoll): every part's full-detail vertices where they lie in the world, map
-  // units, in `q3_figure_points`' order, and their directions; empty: posed by the animation.
-  std::span<const float> limp_positions, limp_directions;
   // The head left out: the viewer's own body seen from its own eyes (v_body), and the rest cut
   // as `cut` says.
   bool headless = false;

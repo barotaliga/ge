@@ -48,6 +48,10 @@ enum Type : uint16_t {
   kTypeField = 5,
   kTypeFunction = 6,
   kTypePointer = 7,
+  // Past the pointer are a compiler's own kinds, which only its debugger reads (a later release's
+  // program marks the elements of a global array so). One is a word nobody looks inside: the code
+  // that uses it says by its opcodes how. No field has one.
+  kTypeOpaqueLast = 31,
 };
 constexpr uint16_t kTypeSaved = 0x8000;  // bit 15: saved with a game (globals only)
 constexpr uint16_t kTypeMask = 0x7fff;
