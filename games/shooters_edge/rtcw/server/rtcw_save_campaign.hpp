@@ -28,7 +28,8 @@ RTCW_SAVED(RtcwCastSetup, character, attributes, team, skin, head, weapons, heal
 RTCW_SAVED(RtcwScriptBlock, name, events, attribute_set, attribute, corpse_sharing_off, secrets,
            kit);
 RTCW_SAVED(RtcwScriptRead, found, fault, block);
-RTCW_SAVED(RtcwCampaignCast, spawner, slot, script, name, target_name, target, setup, read, world);
+RTCW_SAVED(RtcwCampaignCast, spawner, slot, script, name, target_name, target, setup, read, world,
+           guest);
 RTCW_SAVED(RtcwCastWaiting, spawner, try_at);
 RTCW_SAVED(RtcwCastQueue, waiting, taken, queued, joins_at, joins_then);
 RTCW_SAVED(RtcwSeen, trail, seen_pos, seen_vel, direct_pos, seen_at, checked_at, missed_at,
@@ -62,6 +63,10 @@ RTCW_SAVED(RtcwPain, free_at, sum, sum_at);
 RTCW_SAVED(RtcwActing, clip_until, clip, view_until, view_held_until, view, pain);
 RTCW_SAVED(RtcwOwnMove, move, struck, act, landed);
 RTCW_SAVED(RtcwCry, next_at, due);
+RTCW_SAVED(RtcwGuestNow, aim, guest, attack, began_at, loop_at, loops, shots, shots_all,
+           recovers_at, asked_at, ready_at, feels_at, flinched_at, flinches_till, flinch_first,
+           flinch_last, falls, gait, aimed, landed, leapt);
+RTCW_SAVED(RtcwGuestShot, slot, attack, aim);
 RTCW_SAVED(RtcwMarks, unharmed, not_target, steady, zooming, routed, parachute);
 RTCW_SAVED(RtcwCompany, leader, asked_at);
 RTCW_SAVED(RtcwDoorway, marker, door, asked_at, resume);
@@ -98,8 +103,8 @@ RTCW_SAVED(RtcwCampaign, mission, scripts, script_of, number_of, entity_scripts,
            cast_in, depths, queue, minds, watch, moods, denied, drives, thinks, moves, worlds,
            blocks, idles, hearings, arms, fights, holds, covers, dangers, lives, tosses, acting,
            dodged_at, waking, own_moves, guards, cries, marks, company, doorways, dismounting,
-           heinrich, spirits_at, guarded_at, flushed_at, kicked_at, spot_asked_at, block_shared,
-           player_buttons, cast_commands, cast_fresh, uses, alerts, presses, calls, things, orders,
-           drops, bursts, scene, strikes);
+           guests, heinrich, spirits_at, guarded_at, flushed_at, kicked_at, spot_asked_at,
+           block_shared, player_buttons, cast_commands, cast_fresh, uses, alerts, presses, calls,
+           things, orders, drops, bursts, scene, strikes, guest_shots);
 
 }  // namespace shooters_edge::server

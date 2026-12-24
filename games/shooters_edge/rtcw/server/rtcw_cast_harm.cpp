@@ -44,13 +44,15 @@ RtcwFell zombie_falls(RtcwLife& life, const RtcwFatal& hit, ge::core::Rng& rng) 
 }  // namespace
 
 RtcwFell rtcw_cast_falls(RtcwLife& life, const RtcwFatal& hit, ge::core::Rng& rng) {
-  if (hit.character == C::kZombie) return zombie_falls(life, hit, rng);
+  if (hit.character == C::kZombie && !hit.stays_down) return zombie_falls(life, hit, rng);
   if (hit.lying) return {RtcwFall::kNothing, hit.health};
   life.died_at = hit.now;
-  if (hit.health > kRtcwBurstHealth) return {RtcwFall::kLies, hit.health};
-  if (holds_together(hit.character)) return {RtcwFall::kLies, -1};
+  // A body lies above the bursting health and one in pieces is under it, whatever its own was.
+  if (hit.health > hit.bursts_at)
+    return {RtcwFall::kLies, std::max(hit.health, kRtcwBurstHealth + 1)};
+  if (!hit.guest && holds_together(hit.character)) return {RtcwFall::kLies, -1};
   life.over = true;
-  return {RtcwFall::kBursts, hit.health};
+  return {RtcwFall::kBursts, std::min(hit.health, kRtcwBurstHealth)};
 }
 
 int32_t rtcw_cast_risen_health(float first) {
