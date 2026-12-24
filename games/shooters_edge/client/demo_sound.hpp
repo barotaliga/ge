@@ -18,8 +18,9 @@
 // attenuation / 1000)` in map units (audio/channels.hpp's `hear` with attenuation / 1000 a unit);
 // its entity's channel replaces what that channel played (channel 0 stacks); the listener's own
 // entity (the demo's view entity, or the recording player's) is heard centred; a sound on an
-// entity that moves follows it frame by frame. The loops the entities carry follow the law their
-// game states instead (classic/loop_law.hpp), every copy of one recording one voice. `volume` is
+// entity that moves follows it frame by frame. A game may state its own fall-off for them
+// (`GameAdapter::once`). The loops the entities carry follow the law their game states
+// (`GameAdapter::loops`), every copy of one recording one voice (classic/loop_law.hpp). `volume` is
 // the player's master volume over it all.
 //
 // WHAT ONLY THE DRAWING KNOWS (drawn_sounds.hpp): each frame takes what this thread's effects told
@@ -210,6 +211,7 @@ class DemoSounds {
   const float* doppler_ = nullptr;
   const DrawnSwitches* drawn_ = nullptr;
   float sound_speed_ = 0;
+  int listener_ = -1;  // whose ears this frame is heard by
   // Where each entity riding a sound was the last frame (by entity number; `seen_` 0: not then).
   std::vector<ge::core::Vec3> last_at_;
   std::vector<uint8_t> seen_;

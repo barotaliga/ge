@@ -166,6 +166,9 @@ struct MaterialView {
   // `areas`: the areas shown (one bit an area; empty: every area).
   const Map* sight = nullptr;
   std::span<const uint8_t> areas;
+  // A flag a surface of that map: 1 is not drawn, since the frame draws something of its own there
+  // (a window's real glass, bsp_glass.hpp). Empty: every surface is.
+  std::span<const uint8_t> left_out;
   // Every surface drawn, in sight or not (a lab's measure of what sight saves); curved patches
   // still thin.
   bool whole = false;
@@ -196,6 +199,12 @@ struct MaterialView {
   // And the rows of the view through a portal, when that frame drew one (`material_portal`
   // says which; its picture is `MaterialOver::window`). Null: no view is looked through.
   const float (*portal_clip)[4] = nullptr;
+  // THE MESHES ALONE AS A PANE OF GLASS MIRRORS THEM (bsp_glass.hpp): the rows of that picture, its
+  // eye behind the pane and the plane before which a thing is mirrored. It takes the place of the
+  // view through a portal, so a frame that looks through one mirrors no meshes. Null: none.
+  const float (*mirror_clip)[4] = nullptr;
+  SceneEye mirror_eye;
+  float mirror_keep[4] = {0, 0, 0, -1};
   // And that frame's flat fog (render/frame.hpp's `FrameUniforms::flat_fog`: its colour at the
   // white and its density a metre; its share over the sky, its alpha, its bias), laid over each
   // stage as the stage's blend takes it (`flat_fade`), so a mark, a glow or a figure stands in
@@ -336,6 +345,7 @@ struct MaterialDraw {
   // And of those the first are the sky scene's view (FrameFog::scene), under all else.
   uint32_t scene_calls = 0;
   int32_t portal_drawn = -1;
+  bool mirrors = false;  // those calls are the meshes a pane mirrors (`mirror_clip`), no portal's
   // What a frame draws before it is ordered: a run, for the world (`placed` −1) or a placed
   // model; or a mesh that is not the map (`mesh` its row in the view's, `run` unused), in its
   // turn after the runs of its sort: `order` is twice a run's own plus two, or twice the count
@@ -373,6 +383,7 @@ struct MaterialDraw {
     const Map* map = nullptr;
     uint32_t leaf = 0;
     std::vector<uint8_t> areas;
+    std::vector<uint8_t> left_out;  // MaterialView's
     std::vector<uint8_t> surfaces;  // a byte a surface of the map, 1 when it may be seen
     std::vector<uint32_t> leaves;   // view_reach.hpp's `leaves_in_sight`
   };

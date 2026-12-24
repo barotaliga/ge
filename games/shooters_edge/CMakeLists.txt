@@ -500,6 +500,7 @@ list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/[a-z0-9]+/client/([a-z0
 # The rest of the GPU's own, a line each, so two branches that add a file do not meet on one line.
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/reload_watch\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/signs_(place|art)\\.cpp$")
+list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/world_draw_glass\\.cpp$")
 list(REMOVE_ITEM SHOOTERS_EDGE_CLIENT_SOURCES ${se_netclient_files})
 se_module_table(client client_module ClientModule se_client_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLIENT_SOURCES ${se_client_modules_cpp})
@@ -558,6 +559,7 @@ set(se_client_gpu_files client/world_draw.cpp client/world_draw_read.cpp
       client/world_draw_casings.cpp client/world_draw_strands.cpp client/world_draw_orbs.cpp
       client/world_draw_creatures.cpp
       client/world_draw_light.cpp client/behind_sky.cpp
+      client/world_draw_glass.cpp
       client/world_extras.cpp client/world_extras_acid.cpp client/acid_strikes.cpp
       client/window_frame_gen.cpp client/reload_watch.cpp
       client/world_fx.cpp client/world_fx_flights.cpp client/world_fx_effects.cpp

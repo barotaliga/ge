@@ -1,0 +1,122 @@
+// kits/brush/windows.hpp and app/bsp_glass.hpp: a map's windows found by a game's table and planned
+// as glass: which names are windows, the panes of a brush model where its entity stands it, painted
+// ones beside them, and which of the map's see-through faces are still drawn once glass stands in.
+//
+// ge:summary Tests a map's windows: names, panes a brush model, the faces its glass takes
+// ge:keywords test window glass pane window_of plan_windows runs_left sheet_model
+// ge:skill brush testing
+#include <array>
+#include <string>
+#include <vector>
+
+#include "brush/app/bsp_glass.hpp"
+#include "brush/windows.hpp"
+#include "check.hpp"
+
+namespace {
+
+namespace br = ge::brush;
+using br::Window;
+
+constexpr br::WindowRow kRows[] = {
+    {"window*", Window::clear},
+    {"glass/one", Window::mirror},
+    {"lit_panel", Window::painted},
+};
+
+// A square of 64 units facing +y at `y`, its low corner `x`.
+void add_square(br::Map& m, uint32_t texture, float x, float y, float alpha) {
+  const auto v = uint32_t(m.vertices.size());
+  const float corners[4][2] = {{x, 0}, {x, 64}, {x + 64, 64}, {x + 64, 0}};
+  for (const auto& c : corners) {
+    br::Vertex at;
+    at.pos[0] = c[0], at.pos[1] = y, at.pos[2] = c[1];
+    at.st[0] = c[0], at.st[1] = 64 - c[1];
+    at.nrm[1] = 1;
+    m.vertices.push_back(at);
+  }
+  br::Surface s;
+  s.texture = texture;
+  s.first = uint32_t(m.indices.size());
+  s.count = 6;
+  s.alpha = alpha;
+  for (const uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) m.indices.push_back(v + i);
+  m.surfaces.push_back(s);
+}
+
+// The world with a painted window and a wall, a pane that is a model of its own.
+br::Map shelf() {
+  br::Map m;
+  m.family = br::Family::v38;
+  m.st_texels = true;
+  for (const char* name : {"e1u1/wall", "e1u1/lit_panel", "e1u1/Window1_1"}) {
+    br::Texture t;
+    t.name = name;
+    m.textures.push_back(t);
+  }
+  add_square(m, 0, 0, 0, 1);
+  add_square(m, 1, 100, 0, 1);
+  add_square(m, 2, 0, 0, 0.33f);
+  br::Model world, pane;
+  world.surface_count = 2;
+  pane.first_surface = 2;
+  pane.surface_count = 1;
+  m.models = {world, pane};
+  br::Entity e;
+  e.pairs = {{"classname", "func_explosive"}, {"model", "*1"}, {"origin", "400 80 40"}};
+  m.entities = {{}, e};
+  return m;
+}
+
+}  // namespace
+
+TEST(a_row_names_a_window_only_as_it_is_drawn) {
+  CHECK(br::window_of(kRows, "e1u1/window1_1", true) == Window::clear);
+  CHECK(br::window_of(kRows, "E1U1/WINDOW1_1", true) == Window::clear);
+  CHECK(br::window_of(kRows, "e1u1/window1_1", false) == Window::none);
+  CHECK(br::window_of(kRows, "textures/glass/one", true) == Window::none);
+  CHECK(br::window_of(kRows, "glass/one", true) == Window::mirror);
+  CHECK(br::window_of(kRows, "e1u1/lit_panel", false) == Window::painted);
+  CHECK(br::window_of(kRows, "e1u1/lit_panel", true) == Window::none);
+  CHECK(br::window_of(kRows, "e1u1/wall", true) == Window::none);
+}
+
+TEST(a_pane_is_planned_where_its_entity_stands_it) {
+  const br::Map m = shelf();
+  const br::WindowPlan plan = br::plan_windows(m, {}, {}, kRows);
+  CHECK(plan.faces == 2);
+  CHECK(plan.pictures.size() == 2);
+  // The painted one's wall is still drawn, the pane's face is not.
+  CHECK(plan.taken == (std::vector<uint8_t>{0, 0, 1}));
+  CHECK(plan.sheet_model.size() == plan.plan.sheets.size());
+  bool painted = false, pane = false;
+  for (size_t i = 0; i < plan.plan.sheets.size(); ++i) {
+    const ge::glass::Sheet& s = plan.plan.sheets[i];
+    painted = painted || (s.kind == ge::glass::Kind::painted && plan.sheet_model[i] == 0);
+    if (plan.sheet_model[i] != 1) continue;
+    pane = true;
+    CHECK(std::abs(s.middle.x - 432 * br::kUnitM) < 1e-3);
+    CHECK(std::abs(s.middle.y - 72 * br::kUnitM) < 1e-3);
+    CHECK(std::abs(s.middle.z - 80 * br::kUnitM) < 0.05);
+  }
+  CHECK(painted);
+  CHECK(pane);
+  CHECK(br::plan_windows(m, {}, {}, {}).empty());
+}
+
+TEST(a_pane_away_from_its_place_is_drawn_as_the_map_draws_it) {
+  using br::app::PaneState;
+  br::app::Scene scene;
+  scene.map = shelf();
+  add_square(scene.map, 0, 200, 0, 0.33f);  // a see-through face that is no window
+  br::app::BspDraw draw;
+  draw.scene = &scene;
+  draw.face_draws = {{0, 6}, {6, 6}, {12, 6}, {18, 6}};
+  draw.range[br::app::kGlass][0] = draw.range[br::app::kGlass][1] = 12;
+  const br::WindowPlan plan = br::plan_windows(shelf(), {}, {}, kRows);
+  using Runs = std::vector<std::array<uint32_t, 2>>;
+  const PaneState home[2] = {PaneState::home, PaneState::home};
+  CHECK(br::app::runs_left(draw, plan, home) == (Runs{{18, 6}}));
+  const PaneState slid[2] = {PaneState::home, PaneState::away};
+  CHECK(br::app::runs_left(draw, plan, slid) == (Runs{{12, 12}}));
+}

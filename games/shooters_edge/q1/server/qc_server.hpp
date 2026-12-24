@@ -55,7 +55,9 @@ namespace shooters_edge::server {
 namespace sh = ge::shooter;
 namespace pg = ge::progs;
 
-constexpr int kMaxModels = 256;     // the model list (the precache)
+// The model list (the precache): the map's own brush models first, then what its program names. The
+// largest campaign maps alone pass 256, a list a client without model-double sees the first 256 of.
+constexpr int kMaxModels = 2048;
 constexpr int kMaxSounds = 256;     // the sound list
 constexpr int kMaxVwep = 32;        // the visible-weapon list
 constexpr int kMaxStatics = 2048;   // static entities

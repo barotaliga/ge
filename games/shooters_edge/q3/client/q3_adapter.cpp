@@ -15,7 +15,7 @@
 //   A bare name's search is told as the game tells it: "Not found: demos/four.dm_68" for each
 //   protocol's file that is not there, "Demo file: demos/four.dm_66" for the one that is
 //   (`q3_demo_tries`); a name in a protocol it cannot play first says so.
-// - LOOPS (a fire, a machine, a weapon's hum) carry as far as the game's (`kLoops`).
+// - SOUNDS, those that go round and those played once, carry as far as the game's (`kCarry`).
 //
 // ge:summary Quake III Arena's game adapter: shared parts, no shared HUD art, its own recordings
 // ge:keywords q3 q3_adapter game-adapter pictures held-weapons open-demo recording
@@ -258,9 +258,9 @@ void q3_demo_tries(const GameAdapter& self, const SearchPath& files, const std::
 
 namespace {
 
-// A looping sound is whole within 80 units and gone at 1330; an ear holds two of them at the most
+// A sound is whole within 80 units and gone at 1330; an ear holds two loops at the most
 // (its loudest is 255, one loop 127).
-constexpr ge::classic::LoopLaw kLoops{
+constexpr ge::classic::LoopLaw kCarry{
     .full_units = 80, .fall_per_unit = 0.0008, .ear_most = 255.0 / 127};
 
 const GameAdapter kAdapter{.game = profiles::find_game("q3"),
@@ -287,7 +287,8 @@ const GameAdapter kAdapter{.game = profiles::find_game("q3"),
                            // s_doppler (q3_cvars_speed.cpp); sound at 343 m/s, a unit an inch
                            .doppler = &q3_doppler_strength(),
                            .sound_speed = 13500,
-                           .loops = &kLoops};
+                           .loops = &kCarry,
+                           .once = &kCarry};
 
 }  // namespace
 
