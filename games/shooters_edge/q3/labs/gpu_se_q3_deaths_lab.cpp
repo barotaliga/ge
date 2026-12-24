@@ -390,14 +390,16 @@ void run(gl::Lab& lab) {
     fx.q3 = &scene;
     fx.q3_figures = figure_names;
     fx.q3_skins = figure_skins;
-    ge::render::FrameView view = frame_view(v.eye, double(now) / 1000);
-    if (follow) turn_after(blood.models->things_fallen, look, view);
+    const ge::render::FrameView still = frame_view(v.eye, double(now) / 1000);
+    ge::render::FrameView turned = still;  // only the fallen body goes anywhere
+    if (follow) turn_after(blood.models->things_fallen, look, turned);
     ge::ui::DrawList overlay;
     overlay.begin(int(w), int(h));
     std::vector<gl::Picture> row;
     for (int k = 0; k < kLooks; ++k) {
       if (k == 1) cl::step_corpses({}, blood, double(now) / 1000, fx);
-      cl::draw_world(d, *drawn[k], view, fx, nullptr, double(kStepMs) / 1000, overlay, out.view);
+      cl::draw_world(d, *drawn[k], k == 1 ? turned : still, fx, nullptr, double(kStepMs) / 1000,
+                     overlay, out.view);
       if (now % 50 != 0) continue;
       const ge::gpu::Image img = ge::gpu::read_now(d, out);
       row.push_back(gl::Picture{int(img.width), int(img.height), img.rgba});
