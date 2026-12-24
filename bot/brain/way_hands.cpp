@@ -145,9 +145,12 @@ void way_fall_steps(WayThrough& w, const MapNav& nav, const ge::shooterbots::Bot
 // A trigger hung over his head no higher than a jump reaches at the map's gravity (space's four
 // over the dish's pads, 300 units up where a jump rises 364: he stood on each pad for a second and
 // walked on, the way out shut for good): jumped straight up into from under it, the keys let go.
+// From a stand: the air stops nobody, and a jump at a run on space's ledge carried him out over the
+// shaft beside it, so the run is braked first.
 static bool way_jump_into(const WayStep& st, const ge::shooterbots::BotView& s, int me,
                           sh::MoveCmd& cmd) {
   constexpr float kJumpSpeed = 270, kRise = 0.95f;  // a jump's speed, and as much of it counted on
+  constexpr float kStill = 40;                      // slower than this he stands, units/s
   if (st.kind != WayKind::trigger && st.kind != WayKind::secret) return false;
   const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
   const float up = st.lo.z - (e.origin.z + 32), gravity = s.sv.set.move.gravity;
@@ -163,7 +166,18 @@ static bool way_jump_into(const WayStep& st, const ge::shooterbots::BotView& s, 
           .fraction < 1)
     return false;
   cmd.forward = cmd.side = 0;
-  if (stands) cmd.buttons |= sh::kButtonJump;
+  if (!stands) return true;
+  const float run = std::sqrt(e.velocity.x * e.velocity.x + e.velocity.y * e.velocity.y);
+  if (run < kStill) {
+    cmd.buttons |= sh::kButtonJump;
+    return true;
+  }
+  const double yaw = cmd.angles.y * (ge::core::kPi / 180.0);
+  const double c = ge::core::libm::cos(yaw), sn = ge::core::libm::sin(yaw);
+  const double bx = -e.velocity.x / run, by = -e.velocity.y / run;
+  cmd.forward = sh::quantize_axis(static_cast<float>(400 * (c * bx + sn * by)));
+  cmd.side = sh::quantize_axis(static_cast<float>(400 * (sn * bx - c * by)));
+  cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonJump);
   return true;
 }
 

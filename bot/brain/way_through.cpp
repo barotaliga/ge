@@ -656,7 +656,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   };
   bool held_left = false, own_left = false;  // something open a mate holds; and of his own
   const auto open_step = [&](const WayStep& st) {
-    if (st.kind == WayKind::exit || carries(st) || st.ever || t < st.left_until || st.node < 0 ||
+    if (way_exit(st) || carries(st) || st.ever || t < st.left_until || st.node < 0 ||
         !reach(st.node) || no_key(st))
       return false;
     if (!mate_has(st)) {
