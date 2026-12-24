@@ -57,7 +57,7 @@ Coarse thin_stumps(const rg::Carving& g, uint32_t step, std::vector<uint32_t>& t
     const size_t end = i + 1 < g.stumps.size() ? size_t(g.stumps[i + 1].first) : n;
     size_t row = first;
     while (row < end && g.stump_uv[row][1] == g.stump_uv[first][1]) row++;
-    row -= first;
+    row = std::max<size_t>(row - first, 1);
     for (size_t v = first; v < end; v++) {
       const size_t column = (v - first) % row;
       to[v] = uint32_t(column + 1 == row ? v : v - column % step);
