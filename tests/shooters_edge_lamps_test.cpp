@@ -59,7 +59,7 @@ TEST(a_lamp_is_turned_the_way_its_fitting_looks) {
 }
 
 TEST(only_a_base_gets_electric_lamps) {
-  const auto map = [](const char* worldtype, std::vector<const char*> things) {
+  const auto map = [](const char* worldtype, const std::vector<const char*>& things) {
     ge::brush::Map m;
     m.entities.resize(1);
     m.entities[0].pairs = {{"classname", "worldspawn"}};

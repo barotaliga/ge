@@ -35,7 +35,7 @@ void quad(Map& m, uint32_t texture, SurfaceKind kind, const float c[4][3], const
   m.surfaces.push_back(s);
 }
 
-enum : uint32_t { kWall, kSky, kLamp };
+constexpr uint32_t kWall = 0, kSky = 1, kLamp = 2;
 
 // A room 640 x 640 map units, its floor at 0 and its ceiling (of `lid`) at `high`.
 Map room(float high, uint32_t lid = kWall) {

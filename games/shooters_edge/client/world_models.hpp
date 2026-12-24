@@ -497,8 +497,9 @@ struct WorldModels {
     bool floor_found = false;  // the floor under it (its height and slope) for its shadow
     models::FloorUnder floor;
   };
-  std::unordered_map<int, Lit> lit;                          // by entity
-  bool quiet_guns = false;                                   // InPlace::guns, as last drawn
+  std::unordered_map<int, Lit> lit;        // by entity
+  bool quiet_guns = false;                 // InPlace::guns, as last drawn
+  uint32_t lamp_kinds = ModelKind::kNone;  // the first of our lamps' kinds (hung_lamps.hpp)
   std::unordered_map<int, ge::render::MorphPose> last_pose;  // by entity
   // Each morph model's frames and triangles kept on the CPU (no skin): where a warp's ash lands.
   std::vector<ge::render::MorphModel> shapes;
@@ -512,7 +513,6 @@ struct WorldModels {
   std::unordered_map<std::string, uint32_t> player_skins;
   SkinChoice skin_choice;
   Vweps vweps;
-  uint32_t lamp_kinds = ModelKind::kNone;  // the first of our lamps' kinds (hung_lamps.hpp)
   // r_fullbrightskins this frame: how far a player (Quake's figure, a figure from a
   // folder) is lifted toward full light, unshaded at 1 (0..1).
   double fullbright = 0;
