@@ -6,10 +6,14 @@
 //
 // - THE PANE KEEPS ITS TWO ROOMS. No second view of the level is drawn while one looks at a window:
 //   each window has a STAND inside its pane (glass::Plan::stands), and the level seen from there is
-//   kept in a cube with distances (render/room_probe.hpp, `still` rooms). A mirrored ray starts a
-//   step from the cube's centre, so three looks find what it meets, and the mirror is right as
-//   one walks past, near things sliding over far ones. The same cube holds the room BEHIND the
-//   pane, so an etched emblem glows with that room's light with no copy of the picture taken.
+//   kept in a cube with distances (render/room_probe.hpp, `still` rooms). The same cube holds the
+//   room BEHIND the pane, so an etched emblem glows with that room's light with no copy of the
+//   picture taken.
+// - THE LEVEL'S OWN EDGES (`GlassShape`, `set_glass_level`): a cube seen from one point knows what
+//   colour a wall is but not where its edge falls in the picture. So the level's bare triangles are
+//   drawn once more, turned over the pane's plane, depth alone and only where the pane lies on the
+//   screen: that says how far each mirrored ray goes, the cube what colour lies there, and what the
+//   stand could not see takes the colour of what it sees round the thing in the way.
 // - A FEW ROOMS AT A TIME (`GlassSettings::rooms`): the windows that fill the most of the view get
 //   them; a new one is drawn a face a frame (`GlassWork`), softened, then faded in. A kept room is
 //   looked at again seldom (a face every `refresh_frames`), blended in, so a changed lamp or an
@@ -29,12 +33,14 @@
 //              encode_glass_soften(...);
 //              when glass.mirror.on: the game draws its figures (cleared to 0; colour, motion,
 //              depth) into the mirror's targets with the frame block glass.mirror.uniforms;  ...
+//              encode_glass_shape(..., movers);
 //              the world ... draw_glass(..., over, frame);  first of what lies over the world
 //              (smoke drifts before it)
 //
 // ge:summary Real windows: slabs of glass that mirror and are lit by the rooms on both their sides
 // ge:keywords render glass window pane reflection fresnel transmission etched frosted broken-glass
 // ge:keywords create_glass set_glass prepare_glass draw_glass encode_glass_keep still-room mirror
+// ge:keywords set_glass_level encode_glass_shape follow_glass_clock
 // ge:keywords stained-glass
 // ge:skill render
 // ge:test tests/render_glass_test.cpp
@@ -57,6 +63,7 @@ namespace ge::render {
 
 inline constexpr uint32_t kMaxGlassLamps = 8;
 inline constexpr uint32_t kMaxGlassRooms = 16;
+inline constexpr uint32_t kMaxGlassMovers = 255;
 
 struct GlassSettings {
   uint32_t size = 384;      // texels a face of a room is drawn with
@@ -114,9 +121,46 @@ bool in_glass_mirror(const GlassMirror& mirror, const double at[3], double radiu
 // Turns the frame's block `u` into the mirror's by its plane, and sets the mirror's `eye`.
 void turn_to_mirror(FrameUniforms& u, const FrameView& view, GlassMirror& mirror);
 
+// A part of the level that moves (a door, a lift): `count` corners from `first` on of the level's
+// (`set_glass_level`), and where it stands now.
+struct GlassMover {
+  uint32_t first = 0, count = 0;
+  float place[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};  // three rows: world m
+};
+
+// WHERE THE MIRRORED WAYS END: the level's bare triangles turned over the panes' planes, drawn from
+// the frame's eye where those panes lie on the screen (render/glass_shape.wgsl). The depth says how
+// far along each pixel's mirrored ray the level is met, so an edge in a pane is the level's own and
+// the kept room only gives the colour there. The stencil says whose plane a pixel is.
+struct GlassShape {
+  static constexpr size_t kMost = 4;  // planes a frame
+  struct Plane {
+    double normal[3] = {0, 0, 0}, from = 0;
+    bool made = false;
+    // Of the still triangles, corner numbers: those wholly before the plane, then those across it.
+    wgpu::Buffer list, turn;
+    wgpu::BindGroup group;
+    uint32_t whole = 0, across = 0;
+  };
+  std::vector<Plane> planes;  // the plan's, each once
+  std::vector<int> plane_of;  // a sheet's, -1: a slab's rim
+  std::vector<int> picked;    // this frame's
+
+  std::vector<float> corners;  // the level's, xyz, three a triangle
+  uint32_t still = 0;          // the corners of what never moves, the first ones
+  wgpu::Buffer vertices, view, ways, pane_vertices;
+  wgpu::BindGroupLayout view_layout, turn_layout;
+  wgpu::BindGroup view_group;
+  uint32_t p_pane = 0, p_whole = 0, p_across = 0;
+  uint32_t width = 0, height = 0;  // the picture's, whether there is a level or not
+  wgpu::Texture depth;
+  wgpu::TextureView target, depth_view, stencil_view;
+};
+
 struct Glass {
   GlassSettings settings;
   GlassMirror mirror;
+  GlassShape shape;
   RoomProbe rooms;
   wgpu::Texture face_colour, face_depth;  // what the game draws a face into
   wgpu::TextureView face_colour_view, face_depth_view;
@@ -141,6 +185,7 @@ struct Glass {
   std::vector<Kept> kept;
   GlassWork work;
   bool soften = false;  // the room's softened levels are due this frame
+  double clock = -std::numeric_limits<double>::infinity();  // the last frame's time, s
   uint64_t frame = 0;
 
   std::vector<uint32_t> order;  // this frame's sheets, the farthest first
@@ -158,6 +203,11 @@ struct Glass {
 void create_glass(gpu::Device& device, gpu::PipelineSet& pipelines, Glass& glass,
                   const GlassSettings& settings = {});
 
+// The frame's time to the kept rooms, for prepare_glass. A clock that goes back (a recording wound
+// back, a new run) leaves none of them wanted later than now, which would hold it for ever, nor
+// still to fade in: those that are whole show at once.
+void follow_glass_clock(Glass& glass, double now);
+
 // The mirror's targets for a picture of this size (again whenever it changes).
 void bind_glass_targets(gpu::Device& device, Glass& glass, uint32_t width, uint32_t height);
 
@@ -165,6 +215,13 @@ void bind_glass_targets(gpu::Device& device, Glass& glass, uint32_t width, uint3
 // is let go. May be called at any time (a new level).
 void set_glass(gpu::Device& device, Glass& glass, const glass::Plan& plan,
                std::span<const glass::Picture> pictures);
+
+// The level as its kept rooms show it: every triangle the game draws into a room's face (no sky, no
+// pane, no figure), corners xyz in world m, those that never move first (`still` corners) and each
+// moving part's in one run, at its own place. None: the mirrored rays are searched for in the kept
+// rooms, which is dearer and leaves ragged edges. After or before set_glass, once a level.
+void set_glass_level(gpu::Device& device, Glass& glass, std::span<const float> corners,
+                     uint32_t still);
 
 // This frame's panes and rooms. `frame` is the frame's own block, filled. `hidden`, when given, is
 // a flag a sheet the game knows cannot be seen (its cell is not visible from the eye's). `figures`:
@@ -181,8 +238,27 @@ void encode_glass_keep(const Glass& glass, const gpu::PipelineSet& pipelines, Fr
 void encode_glass_soften(const Glass& glass, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                          wgpu::CommandEncoder& encoder);
 
+// "glass.shape": where the panes' mirrored ways end. Every frame before draw_glass; `movers` as
+// they stand in it (at most kMaxGlassMovers). Nothing without a level or a pane in view.
+void encode_glass_shape(gpu::Device& device, Glass& glass, const gpu::PipelineSet& pipelines,
+                        FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                        std::span<const GlassMover> movers = {});
+
 // The panes over the world, the farthest first.
 void draw_glass(const Glass& glass, const gpu::PipelineSet& pipelines, OverPass& over,
                 const FrameGroup& frame);
+
+// glass_shape.cpp's halves of create_glass, bind_glass_targets, set_glass and prepare_glass.
+void create_glass_shape(gpu::Device& device, gpu::PipelineSet& pipelines, GlassShape& shape);
+void bind_glass_shape(gpu::Device& device, GlassShape& shape);
+void plan_glass_shape(gpu::Device& device, GlassShape& shape, const glass::Plan& plan);
+void pick_glass_shape(gpu::Device& device, Glass& glass, const double eye[3],
+                      const FrameUniforms& frame);
+// The corners' numbers of the triangles before the plane: those wholly before it, `whole` numbers,
+// then those that reach through it. One behind it or in it is mirrored nowhere.
+std::vector<uint32_t> triangles_before(std::span<const float> corners, const double normal[3],
+                                       double from, uint32_t& whole);
+// How much of the view sheet `i` fills, roughly (sr).
+double glass_sheet_fills(const Glass& glass, size_t i, const double eye[3]);
 
 }  // namespace ge::render

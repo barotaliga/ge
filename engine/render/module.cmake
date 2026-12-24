@@ -52,7 +52,7 @@ if(GE_GPU)
     engine/render/gathers.wgsl engine/render/tethers.wgsl
     engine/render/clouds.wgsl engine/render/cloud_dome.wgsl engine/render/cloud_map.wgsl
     engine/render/cloud_shapes.wgsl engine/render/water.wgsl engine/render/water_below.wgsl
-    engine/render/water_underside.wgsl engine/render/glass.wgsl
+    engine/render/water_underside.wgsl engine/render/glass.wgsl engine/render/glass_shape.wgsl
     engine/render/water_shore.wgsl
     engine/render/scene_copy.wgsl engine/render/metalfx_pack.wgsl
     engine/render/water_sheet.wgsl engine/render/water_sheet_out.wgsl
