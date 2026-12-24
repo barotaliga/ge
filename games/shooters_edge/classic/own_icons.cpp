@@ -63,6 +63,12 @@ constexpr OwnIconRow kRows[] = {
     {"q2", "p_silencer", "power_hush"},
     {"q2", "p_rebreather", "power_breath"},
     {"q2", "p_envirosuit", "power_suit"},
+    {"q2", "i_powerscreen", "guard_screen"},
+    {"q2", "i_powershield", "guard_parasol"},
+    {"q2", "p_adrenaline", "heal_cuff"},
+    {"q2", "p_bandolier", "load_yoke"},
+    {"q2", "i_pack", "load_frame"},
+    {"q2", "i_fixme", "heal_hearth"},
     {"q3", "icons/iconw_gauntlet", "power_saw"},
     {"q3", "icons/iconw_machinegun", "machine_gun"},
     {"q3", "icons/iconw_shotgun", "double_shotgun"},
@@ -115,9 +121,10 @@ constexpr float kBright = 1.35f;  // a dark iron thing on a dark bar
 
 // A box says its size in its name, armour and health their kind; the rest is a weapon.
 bool is_gun(std::string_view thing) {
+  constexpr std::string_view kKinds[] = {"armour_", "health_", "power_", "carry_",
+                                         "guard_",  "heal_",   "load_"};
   return !thing.ends_with("_small") && !thing.ends_with("_large") &&
-         !thing.starts_with("armour_") && !thing.starts_with("health_") &&
-         !thing.starts_with("power_") && !thing.starts_with("carry_");
+         std::ranges::none_of(kKinds, [&](std::string_view k) { return thing.starts_with(k); });
 }
 
 // A long gun's muzzle raised, so that in a square picture it lies from corner to corner and not as

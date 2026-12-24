@@ -873,6 +873,21 @@ constexpr OwnSound kSounds[] = {
      .voices = kPowerGone,
      .seconds = 0.75f,
      .level_db = -14},
+    {.name = "guard_taken",
+     .what = "folded iron and mail set down on its feet",
+     .voices = kGuardTaken,
+     .seconds = 0.8f,
+     .level_db = -14},
+    {.name = "guard_lit",
+     .what = "a cell's lamp lit on a guard, humming up",
+     .voices = kGuardLit,
+     .seconds = 0.75f,
+     .level_db = -15},
+    {.name = "guard_out",
+     .what = "the same lamp let go out",
+     .voices = kGuardOut,
+     .seconds = 0.6f,
+     .level_db = -15},
 };
 
 }  // namespace

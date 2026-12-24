@@ -264,10 +264,23 @@ struct OwnPowerRow {
   std::string_view title;  // as a player reads it
 };
 inline constexpr OwnPowerRow kOwnPowers[] = {
-    {"power_damage", "Damage"},    {"power_ward", "Ward"},          {"power_veil", "Veil"},
-    {"power_suit", "Diving Suit"}, {"power_breath", "Breath"},      {"power_hush", "Hush"},
-    {"power_haste", "Haste"},      {"power_regen", "Healing"},      {"power_flight", "Flight"},
-    {"carry_door", "Door Away"},   {"carry_case", "Surgeon's Box"},
+    {"power_damage", "Damage"},
+    {"power_ward", "Ward"},
+    {"power_veil", "Veil"},
+    {"power_suit", "Diving Suit"},
+    {"power_breath", "Breath"},
+    {"power_hush", "Hush"},
+    {"power_haste", "Haste"},
+    {"power_regen", "Healing"},
+    {"power_flight", "Flight"},
+    {"carry_door", "Door Away"},
+    {"carry_case", "Surgeon's Box"},
+    {"guard_screen", "Fire Screen"},
+    {"guard_parasol", "Iron Parasol"},
+    {"heal_cuff", "Ember Cuff"},
+    {"heal_hearth", "Hearth"},
+    {"load_yoke", "Yoke and Pails"},
+    {"load_frame", "Pack"},
 };
 
 // A row by its name or kind; null for one no row has.
