@@ -651,6 +651,8 @@ void visible_entities(const QwServer& s, int slot, std::vector<EntityState>& out
 // The look bytes of a state: see-through as share x 254 (0 when solid), size x 16 (1..255, 16
 // for 1), each tint channel x 32 (0..255), the fraction dropped.
 void entity_look(EntityState& st, float alpha, float scale, const float colormod[3]);
+// A static entity as the wide message (spawnstatic2) and a recording's carry it.
+EntityRecord static_record(const sv::StaticEntity& st);
 // A player's stats as the server sends them (`view_height`: the z set's view height in 16).
 void player_stats(const QwServer& s, int slot, int32_t out[kStats], bool view_height);
 // The items word a client is sent (its stat 15): the program's item bits, with its `items2` from

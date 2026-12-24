@@ -44,6 +44,19 @@ pg::Progs spawn_mod() {
     a.emit(pg::kOpDone);
     a.end_function();
   }
+  // A thing with a model of its own, and one that names a model nobody precached (a fault).
+  const int32_t precache = a.builtin("precache_model", 20);
+  const int32_t setmodel = a.builtin("setmodel", 3);
+  const int32_t late = a.constant_s("progs/late.mdl"), never = a.constant_s("progs/never.mdl");
+  a.begin_function("modelled", {}, 0);
+  a.call(precache, {{late, 1}});
+  a.call(setmodel, {{pg::kGSelf, 1}, {late, 1}});
+  a.emit(pg::kOpDone);
+  a.end_function();
+  a.begin_function("unmodelled", {}, 0);
+  a.call(setmodel, {{pg::kGSelf, 1}, {never, 1}});
+  a.emit(pg::kOpDone);
+  a.end_function();
   a.begin_function("broken", {}, 0);
   a.call(error, {{a.constant_s("this entity is broken"), 1}});
   a.emit(pg::kOpDone);
@@ -67,6 +80,16 @@ int count_class(Fixture& fx, const char* cls) {
     if (!fx.s->sv.edicts[static_cast<size_t>(e)].free && fx.str_field(e, pg::kFClassname) == cls)
       n++;
   return n;
+}
+
+// `fx`'s server on a map of `count` brush models (the arena's, then doors like its own).
+bool load_wide(Fixture& fx, size_t count, const char* entities, std::string& error) {
+  sv::MapSpec map;
+  map.name = "wide";
+  map.models = sv::arena_models(true);
+  while (map.models.size() < count) map.models.push_back(map.models.back());
+  map.entities = entities;
+  return sv::load_map(*fx.s, map, error);
 }
 
 }  // namespace
@@ -288,4 +311,36 @@ TEST(the_multiplayer_form_keeps_its_own_team) {
   sv::qc_frame(*fx.s, nullptr, 0);
   sv::set_user_info(*fx.s, 0, "bottomcolor", "4");
   CHECK(fx.f(p, team) == 0.0f);
+}
+
+TEST(a_map_of_more_than_256_models_has_room_for_its_things_models) {
+  const pg::Progs mod = spawn_mod();
+  Fixture fx("{ \"classname\" \"worldspawn\" }", {}, &mod);
+  std::string error;
+  CHECK_MSG(
+      load_wide(fx, 285, "{ \"classname\" \"worldspawn\" }\n{ \"classname\" \"modelled\" }", error),
+      error);
+  CHECK(fx.s->models[285] == "*284" && fx.s->models[286] == "progs/late.mdl");
+  bool found = false;
+  for (const sh::Edict& e : fx.s->sv.edicts) found |= !e.free && e.modelindex == 286;
+  CHECK(found);
+  CHECK_MSG(fx.s->load_note.empty(), fx.s->load_note);
+  // A map past the room there is: refused with the count, never half loaded.
+  CHECK(!load_wide(fx, static_cast<size_t>(sv::kMaxModels), "{ \"classname\" \"worldspawn\" }",
+                   error));
+  CHECK_MSG(error.find(std::to_string(sv::kMaxModels) + " models") != std::string::npos, error);
+}
+
+TEST(a_thing_that_fails_to_start_is_told_once_the_map_is_in) {
+  const pg::Progs mod = spawn_mod();
+  Fixture fx(
+      "{ \"classname\" \"worldspawn\" }\n{ \"classname\" \"unmodelled\" }\n"
+      "{ \"classname\" \"unmodelled\" }",
+      {}, &mod);
+  CHECK_MSG(fx.loaded, fx.error);
+  const std::string& note = fx.s->load_note;
+  CHECK_MSG(note.find("2 things on the map did not start as made. The first: unmodelled (") !=
+                std::string::npos,
+            note);
+  CHECK(!fx.s->console.empty() && fx.s->console.back() == note);
 }

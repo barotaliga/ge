@@ -322,8 +322,11 @@ void ducking(Q2Server& s, Q2Monster& m) {
       }
       if (m.duck_shoot) shoot(s, m, attack_at(m, 2), 0);
       if (!was && named(m, "monster_gunner") && skill(s) >= 2 && random01(s) > 0.5) {
-        const sh::Vec3f from = eye(e, k);  // a grenade straight ahead, unaimed
-        fight_monster_launch(s, m.entity, SqShot::grenade, from, forward_of(e.angles.y), 50, 600,
+        const Attack& lob = attack_at(m, 3);  // a grenade straight ahead, unaimed
+        const sh::Vec3f ahead = forward_of(e.angles.y);
+        const Muzzle gun = muzzle_of(s, m, lob, 3);
+        show_flash(s, m, lob, gun, gun.from + ahead);
+        fight_monster_launch(s, m.entity, SqShot::grenade, gun.from, ahead, lob.damage, lob.speed,
                              cause_of(m));
       }
     }
@@ -400,22 +403,16 @@ void dying_shot(Q2Server& s, Q2Monster& m) {
     return;
   const Q2Entity& e = body(s, m);
   const Attack& a = k.missile[0];
-  const sh::Vec3f from = eye(e, k);
+  const Muzzle gun = muzzle_of(s, m, a, 0);
   const sh::Vec3f fwd = forward_of(e.angles.y);
-  const sh::Vec3f to = from + fwd * 8192;
-  const char* look = a.fire == Fire::bolt ? "blaster" : "gun";
-  fight_monster_line(s, a.fire == Fire::bolt ? "te_monster_flash.blaster" : "te_monster_flash.gun",
-                     m.entity, from, from + fwd * 16.0f,
-                     q2_monster_flash_value(looks_like(k), look));
+  const sh::Vec3f to = gun.from + fwd * 8192;
+  show_flash(s, m, a, gun, to);
   if (a.fire == Fire::bolt) {
-    fight_monster_launch(s, m.entity, shot_of(a, SqShot::bolt), from, fwd, a.damage, a.speed,
-                         cause_of(m));
+    fire_bolt(s, m, a, gun.from, fwd);
     return;
   }
-  for (int i = 0; i < (a.fire == Fire::pellets ? a.count : 1); i++) {
-    const sh::Vec3f d = aim_at(s, a, from, to);  // the pellets' and bullets' own spread
-    fight_monster_bullet(s, m.entity, from, from + d * 8192, a.damage, a.kick, cause_of(m));
-  }
+  for (int i = 0; i < (a.fire == Fire::pellets ? a.count : 1); i++)
+    fire_bullet(s, m, a, gun.from, aim_at(s, a, gun.from, to));  // the gun's own spread
 }
 
 // A soldier's shot on the run at first sight, frames 109 to 122 a step each: it runs at him

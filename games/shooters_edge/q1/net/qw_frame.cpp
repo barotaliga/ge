@@ -29,6 +29,7 @@
 #include "shooters_edge/q1/net/qw_pov_record.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 
 namespace shooters_edge::net {
 
@@ -436,11 +437,12 @@ void visible_entities(const QwServer& s, int slot, std::vector<EntityState>& out
   const int top = c.ext.has(ExtFamily::x, kXEntityDbl2)  ? 2048
                   : c.ext.has(ExtFamily::x, kXEntityDbl) ? 1024
                                                          : 512;
+  const int models = c.ext.has(ExtFamily::x, kXModelDbl) ? shooters_edge::server::kMaxModels : 256;
   for (int e = sv.set.maxclients + 1; e < sv.num_edicts && e < top; e++) {
     const sh::Edict& ed = sv.edicts[static_cast<size_t>(e)];
     if (ed.free) continue;
     const EntityState st = entity_state(s, e);
-    if (st.modelindex == 0) continue;
+    if (st.modelindex == 0 || st.modelindex >= models) continue;
     if (!entity_seen(s, slot, e)) continue;
     out.push_back(grid_entity(st, c.coords));
   }
@@ -466,6 +468,14 @@ void send_static_updates(QwServer& s) {
       QwClient& c = s.clients[j];
       if (c.state != ConnState::spawned) continue;
       SvcMsg m;
+      if (st.modelindex > 255) {  // past a byte: only a client who reads the wide form hears of it
+        if (!c.ext.has(ExtFamily::x, kXSpawnStatic2) || !c.ext.has(ExtFamily::x, kXModelDbl))
+          continue;
+        m.id = svc::spawnstatic2;
+        m.ents.push_back(static_record(st));
+        reliable_svc(s, j, m);
+        continue;
+      }
       m.id = svc::spawnstatic;
       m.ints = {st.modelindex, static_cast<int>(st.frame), static_cast<int>(st.colormap),
                 static_cast<int>(st.skin)};
