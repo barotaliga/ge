@@ -10,7 +10,9 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <limits>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "core/math.hpp"
@@ -257,16 +259,21 @@ void DemoSounds::stop_entity_loops() {
   stop_merged_loops();
 }
 
-void DemoSounds::merged_loops(const DemoState& s, int listener) {
-#if SE_BUILT_Q2
+void DemoSounds::merged_loops(const DemoState& s, int listener, float dt) {
   // Every copy heard on its own stopped first (the switch turned): they come back merged.
   for (size_t n = 1; n < entity_loop_.size(); n++)
     if (std::exchange(entity_loop_[n], 0) != 0) loops_.stop(static_cast<int>(n), kLoopChannel);
-  std::fill(merged_sum_.begin(), merged_sum_.end(), ge::classic::Q2Ears{});
+  const ge::classic::LoopLaw* law = game_.loops;  // null: Quake II's own (q2_loop_merge.hpp)
+  std::fill(merged_sum_.begin(), merged_sum_.end(), MergedSum{});
   if (merged_sum_.size() < list_.size()) merged_sum_.resize(list_.size());
+  const bool doppler =
+      law != nullptr && doppler_ != nullptr && *doppler_ > 0 && sound_speed_ > 0 && dt > 0;
+  const std::vector<ge::core::Vec3> was = doppler ? std::move(loop_was_) : decltype(loop_was_){};
+  const ge::core::Vec3 nowhere{std::numeric_limits<double>::infinity(), 0, 0};
+  loop_was_.assign(doppler ? s.entities.size() : 0, nowhere);
   const double yaw = s.angles.y * (3.14159265358979323846 / 180.0);
   const double right[3] = {std::sin(yaw), -std::cos(yaw), 0};
-  const int ambient = q2_->ambient;  // s_ambient
+  const int ambient = q2_ != nullptr ? q2_->ambient : 1;  // s_ambient
   for (size_t n = 1; n < s.entities.size(); n++) {
     const DemoEntity& d = s.entities[n];
     const bool kept = ambient == 1 || (ambient == 2 && d.model != 0) ||
@@ -278,48 +285,80 @@ void DemoSounds::merged_loops(const DemoState& s, int listener) {
     const double dist = ge::core::hypot3(dx, dy, dz);
     const double side = dist > 0 ? (dx * right[0] + dy * right[1] + dz * right[2]) / dist : 0;
     const double volume = d.loop_volume >= 0 ? d.loop_volume / 255.0 : 1.0;
+    MergedSum& sum = merged_sum_[size_t(d.loop)];
+    if (law != nullptr) {
+      const ge::classic::LoopEars e = ge::classic::loop_ear(*law, volume, dist, side);
+      sum.ears.left += e.left;
+      sum.ears.right += e.right;
+      if (!doppler) continue;
+      loop_was_[n] = at_of(d.origin);
+      if (e.left + e.right <= sum.loudest) continue;
+      // The voice shifts as its loudest copy does: how fast that one leaves the ear.
+      sum.loudest = e.left + e.right;
+      sum.leaving = 0;
+      if (n >= was.size() || !std::isfinite(was[n].x) || dist <= 0) continue;
+      const double mx = d.origin.x - was[n].x, my = d.origin.y - was[n].y,
+                   mz = d.origin.z - was[n].z;
+      if (ge::core::hypot3(mx, my, mz) <= double(kDopplerMostSpeed) * dt)
+        sum.leaving = (mx * dx + my * dy + mz * dz) / (dist * dt);
+      continue;
+    }
+#if SE_BUILT_Q2
     const double mult =
         ge::classic::q2_loop_multiplier(d.loop_attenuation >= 0, d.loop_attenuation / 64.0);
     const ge::classic::Q2Ears e =
         ge::classic::q2_loop_ear(volume, dist, side, mult, static_cast<int>(n) == listener);
-    merged_sum_[size_t(d.loop)].left += e.left;
-    merged_sum_[size_t(d.loop)].right += e.right;
+    sum.ears.left += e.left;
+    sum.ears.right += e.right;
+#endif
   }
   // Each sound's one voice, placed where the channels hear it at the merged gain and pan: on the
-  // pan's side of the ear, as far as the gain's fall-off asks at a thousandth a unit.
+  // pan's side of the ear, as far as the gain's fall-off asks at a thousandth a unit. A stated
+  // law's is a unit away with no fall-off, as loud as its gain (which several copies take past 1).
   for (size_t k = 1; k < merged_sum_.size(); k++) {
-    const ge::classic::Q2Merged m = ge::classic::q2_merge(merged_sum_[k]);
+    ge::classic::LoopVoice m;
+    if (law != nullptr) {
+      m = ge::classic::loop_merge(*law, merged_sum_[k].ears);
+    } else {
+#if SE_BUILT_Q2
+      const ge::classic::Q2Merged q =
+          ge::classic::q2_merge({merged_sum_[k].ears.left, merged_sum_[k].ears.right});
+      m = {q.gain, q.pan};
+#endif
+    }
     const int entity = kMergedEntity0 - static_cast<int>(k);
     const bool on = merged_on_.size() > k && merged_on_[k] != 0;
     if (m.gain <= 0) {
       if (on) loops_.stop(entity, kLoopChannel), merged_on_[k] = 0;
       continue;
     }
-    const double far = (1 - m.gain) * 1000;
+    const double far = law != nullptr ? 1 : (1 - m.gain) * 1000;
     const double up = std::sqrt(std::max(0.0, 1 - m.pan * m.pan));
     const ge::core::Vec3 at{s.eye.x + (right[0] * m.pan) * far, s.eye.y + (right[1] * m.pan) * far,
                             s.eye.z + up * far};
+    const double leaving = merged_sum_[k].leaving;
+    const ge::core::Vec3 vel{right[0] * m.pan * leaving, right[1] * m.pan * leaving, up * leaving};
+    const float volume = law != nullptr ? static_cast<float>(m.gain) * volume_ : volume_;
     bool sounding = false;
     for (const au::Channels::Slot& slot : loops_.slots())
       sounding = sounding || (slot.voice.valid() && slot.entity == entity);
     if (on && sounding) {
-      loops_.move(entity, at);
+      loops_.move(entity, at, vel);
+      if (law != nullptr) loops_.level(entity, kLoopChannel, volume, 0);
       continue;
     }
     au::Emit e;
     e.entity = entity;
     e.channel = kLoopChannel;
     e.at = at;
-    e.volume = volume_;
-    e.attenuation = 0.001f;
+    e.vel = vel;
+    e.volume = volume;
+    e.attenuation = law != nullptr ? 0 : 0.001f;
     e.loop = au::Loop::whole;
     if (merged_on_.size() <= k) merged_on_.resize(k + 1, 0);
     merged_on_[k] = loops_.play(*list_[k], e).valid() ? 1 : 0;
     if (merged_on_[k] != 0) stats_.entity_loops++;
   }
-#else
-  (void)s, (void)listener;
-#endif
 }
 
 void DemoSounds::stop_merged_loops() {
@@ -328,13 +367,16 @@ void DemoSounds::stop_merged_loops() {
       loops_.stop(kMergedEntity0 - static_cast<int>(k), kLoopChannel);
 }
 
-void DemoSounds::entity_loops(const DemoState& s, int listener) {
+void DemoSounds::entity_loops(const DemoState& s, int listener, float dt) {
+  bool merges = game_.loops != nullptr;
 #if SE_BUILT_Q2
-  if (q2_ != nullptr && ge::classic::q2_merges(q2_->merge_looping, q2_->plain_stereo)) {
-    merged_loops(s, listener);
+  merges =
+      merges || (q2_ != nullptr && ge::classic::q2_merges(q2_->merge_looping, q2_->plain_stereo));
+#endif
+  if (merges) {
+    merged_loops(s, listener, dt);
     return;
   }
-#endif
   stop_merged_loops();
   if (entity_loop_.size() < s.entities.size()) {
     entity_loop_.resize(s.entities.size(), 0);
@@ -618,7 +660,7 @@ void DemoSounds::frame(const DemoState& s, std::span<const DemoSound> started,
   }
   if (!s.takes_drawn_once)
     for (const DemoSound& d : drawn_sounds().take_once()) start(s, d);
-  entity_loops(s, listener);
+  entity_loops(s, listener, dt);
   // Sounds ride their entities: a door grinding as it opens, a rocket's roar in flight; with the
   // Doppler shift on, at the speed they moved since the last frame.
   const bool doppler = doppler_ != nullptr && *doppler_ > 0 && sound_speed_ > 0 && dt > 0;
