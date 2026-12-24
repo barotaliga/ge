@@ -17,6 +17,7 @@
 // ge:test tests/render_portal_water_test.cpp
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <vector>
@@ -48,7 +49,7 @@ struct Moment {
   double heading = 0, pitch = 0;
   bool own = true;                 // the eye's own body stands under it
   double other[4] = {0, 0, 0, 0};  // else somebody else's feet, and how they are turned
-  enum What { nothing, shot, entered, left } what = nothing;
+  enum What : uint8_t { nothing, shot, entered, left } what = nothing;
 };
 
 rs::World portal_rooms() {
@@ -219,7 +220,8 @@ struct Run {
     for (int i = 0; i < count; i++) {
       if (shots.size() == 8 && i % 4 == 0 && i / 4 < static_cast<int>(shots[6])) {
         // A little beside one another, as a burst goes.
-        const double turn = 2.4 * (i / 4), off = i / 4 == 0 ? 0 : 0.6;
+        const int nth = i / 4;
+        const double turn = 2.4 * nth, off = nth == 0 ? 0 : 0.6;
         const double to[3] = {shots[3] + off * libm::sin(turn), shots[4] + off * libm::cos(turn),
                               shots[5] + off * libm::sin(turn)};
         gr::shoot_portals(stage.portals, shots.data(), to, shots[7]);
@@ -371,6 +373,7 @@ void run(gl::Lab& lab) {
       return;
     }
     std::vector<std::string> ids;
+    ids.reserve(moments.size());
     for (const Moment& m : moments) ids.push_back(m.id);
     placeholders(lab, ids, w, h);
     return;
