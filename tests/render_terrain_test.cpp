@@ -91,7 +91,7 @@ TEST(pyramid_bounds_every_sample) {
   }
   size_t at = 0;
   for (size_t m = 0; m < sizes.size(); ++m) {
-    const auto [w, h] = sizes[m];
+    const int w = sizes[m].first, h = sizes[m].second;
     const int span = 1 << m;
     for (int ty = 0; ty < h; ++ty) {
       for (int tx = 0; tx < w; ++tx) {
