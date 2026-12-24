@@ -1,53 +1,19 @@
-// The voices of our own weapons' sounds (own_sounds.hpp).
+// The bank of our own sounds (own_sounds.hpp): the weapons' voices, and every sound's row (the
+// items' voices: own_sounds_items.hpp).
 //
 // ge:summary The bank of our own weapons' sounds: the voices, length and level of each
 // ge:keywords own-sounds sound-bank voices shot blast loop saw rail plasma room-clearer own_sounds
 // ge:skill audio classic original-assets
 // ge:test tests/classic_own_sounds_test.cpp
 #include "shooters_edge/classic/own_sounds.hpp"
+#include "shooters_edge/classic/own_sounds_items.hpp"
+#include "shooters_edge/classic/own_sounds_voices.hpp"
 
 namespace ge::classic {
 
 namespace {
 
-using audio::Color;
-using audio::FilterType;
-using audio::SoundVoice;
-using audio::Wave;
-
-// A noise: how long and loud, its colour, its filter (sweeping to `to_hz`, 0: still), when it
-// begins, how it rises and holds, its share of the echo.
-constexpr SoundVoice noise(float ms, float volume, Color color, FilterType type, float hz,
-                           float to_hz, float q, float delay_ms, float attack_ms, float hold_ms,
-                           float echo) {
-  return audio::noise_voice({.duration_ms = ms,
-                             .volume = volume,
-                             .delay_ms = delay_ms,
-                             .color = color,
-                             .filter = {type, hz, to_hz, q},
-                             .attack_ms = attack_ms,
-                             .hold_ms = hold_ms,
-                             .echo = echo});
-}
-
-// A tone gliding from `hz` to `to_hz` (0: still); `low_pass` its filter (0: none).
-constexpr SoundVoice tone(Wave wave, float hz, float to_hz, float ms, float volume, float drive,
-                          float delay_ms, float attack_ms, float hold_ms, float echo,
-                          float low_pass, float detune_cents) {
-  return audio::tone_voice(
-      {.wave = wave,
-       .from_hz = hz,
-       .to_hz = to_hz,
-       .duration_ms = ms,
-       .volume = volume,
-       .delay_ms = delay_ms,
-       .attack_ms = attack_ms,
-       .hold_ms = hold_ms,
-       .detune_cents = detune_cents,
-       .echo = echo,
-       .filter = {low_pass > 0 ? FilterType::lowpass : FilterType::none, low_pass, 0, 0},
-       .drive = drive});
-}
+using namespace own_voices;
 
 constexpr SoundVoice kPistolFire[] = {
     noise(80, 0.5f, Color::white, FilterType::lowpass, 10000, 900, 0, 0, 0, 0, 0),
@@ -785,6 +751,36 @@ constexpr OwnSound kSounds[] = {
      .voices = kAmmoTaken,
      .seconds = 0.26f,
      .level_db = -16},
+    {.name = "health_small_taken",
+     .what = "a stopper out and a small warm breath",
+     .voices = kHealthSmallTaken,
+     .seconds = 0.34f,
+     .level_db = -18},
+    {.name = "health_taken",
+     .what = "a flask opened, the ember's warmth going in",
+     .voices = kHealthTaken,
+     .seconds = 0.55f,
+     .level_db = -16},
+    {.name = "health_large_taken",
+     .what = "a big flask opened: the same warmth, deeper and longer",
+     .voices = kHealthLargeTaken,
+     .seconds = 0.75f,
+     .level_db = -15},
+    {.name = "health_mega_taken",
+     .what = "a heart's two beats, then the fire rising through the whole body",
+     .voices = kHealthMegaTaken,
+     .seconds = 1.4f,
+     .level_db = -12},
+    {.name = "armour_shard_taken",
+     .what = "a scrap of plate in the hand: two clinks",
+     .voices = kArmourShardTaken,
+     .seconds = 0.26f,
+     .level_db = -18},
+    {.name = "armour_taken",
+     .what = "iron lifted, leather pulled, a buckle shut",
+     .voices = kArmourTaken,
+     .seconds = 0.46f,
+     .level_db = -14},
 };
 
 }  // namespace

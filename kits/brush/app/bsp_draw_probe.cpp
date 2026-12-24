@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <unordered_map>
 
 namespace ge::brush::app {
@@ -76,6 +77,30 @@ void patch_pieces(const Scene& scene, uint32_t first, uint32_t count, uint32_t s
       sorted.insert(sorted.end(), {vertex(0), vertex(2), vertex(1)});
     }
   }
+}
+
+// The surfaces whose picture has a hole in it (Scene::cover), 1 each.
+std::vector<uint8_t> faces_with_holes(const Scene& s) {
+  const Atlas& cover = s.cover;
+  const Texels& texels = cover.levels[0];
+  std::map<std::array<float, 4>, uint8_t> known;  // by a picture's place in the atlas
+  std::vector<uint8_t> out(s.face_runs.size(), 0);
+  for (size_t f = 0; f < out.size() && !texels.empty(); ++f) {
+    if (s.face_runs[f][1] < 3) continue;
+    const float* r = s.vertices[s.indices[s.face_runs[f][0]]].rect;
+    const auto [at, fresh] = known.try_emplace({r[0], r[1], r[2], r[3]}, uint8_t{0});
+    if (fresh) {
+      const auto x0 = uint32_t(std::max(r[0], 0.0f)), y0 = uint32_t(std::max(r[1], 0.0f));
+      const uint32_t x1 = std::min(x0 + uint32_t(r[2]), cover.width);
+      const uint32_t y1 = std::min(y0 + uint32_t(r[3]), cover.height);
+      for (uint32_t y = y0; y < y1 && x0 < x1 && at->second == 0; ++y) {
+        const auto row = texels.begin() + ptrdiff_t(size_t(y) * cover.width);
+        if (std::any_of(row + x0, row + x1, [](uint8_t c) { return c < 128; })) at->second = 1;
+      }
+    }
+    out[f] = at->second;
+  }
+  return out;
 }
 
 }  // namespace
@@ -180,6 +205,7 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
                               has ? scene.cover.mips : 1);
     if (has) {
       upload(device, d.cover, scene.cover);
+      d.face_holes = faces_with_holes(scene);
     } else {
       Atlas solid;
       solid.width = solid.height = 1;

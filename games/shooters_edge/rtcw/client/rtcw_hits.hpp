@@ -111,6 +111,7 @@ struct RtcwHitBody {
   int32_t character = 0;
   bool own = false, large = false;
   bool hat = false, bare = false;  // it came with one, and has lost it
+  bool torn = false;               // it lies about in its own limbs: no pieces are thrown for it
   // Alight: since when and until when it will be; `for_good`: it burns as long as it is there.
   int32_t fire_from_ms = 0, fire_until_ms = 0;
   bool alight = false, for_good = false;

@@ -215,9 +215,12 @@ size_t body_burn_births(BodyBurn& s, const BodyBurnLook& look, const BurnShape& 
     on_skin(b, up, rnd(r, 0, kTwoPi), p);
     if (p[1] < floor_y) continue;
     const double out_x = p[0] - b.feet[0], out_z = p[2] - b.feet[2];
-    Particle q = slime_drop(
-        p[0], p[1], p[2], 0.6 * b.v[0] + out_x * rnd(r, 0.2, 1.4), 0.3 * b.v[1] - rnd(r, 0.0, 0.5),
-        0.6 * b.v[2] + out_z * rnd(r, 0.2, 1.4), rnd(r, 0.012, 0.032), rnd(r, 0.6, 1.1));
+    const double life_s = rnd(r, 0.6, 1.1);
+    const double size = rnd(r, 0.012, 0.032);
+    const double vz = 0.6 * b.v[2] + out_z * rnd(r, 0.2, 1.4);
+    const double vy = 0.3 * b.v[1] - rnd(r, 0.0, 0.5);
+    const double vx = 0.6 * b.v[0] + out_x * rnd(r, 0.2, 1.4);
+    Particle q = slime_drop(p[0], p[1], p[2], vx, vy, vz, size, life_s);
     q.floor_y = static_cast<float>(std::max(b.level_y, b.feet[1]));
     out.push_back(q);
   }

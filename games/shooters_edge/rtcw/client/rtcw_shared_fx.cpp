@@ -1,0 +1,259 @@
+// The scene's fights as shared effects (rtcw_shared_fx.hpp).
+//
+// ge:summary Hits, flights and shots of a scene put in DemoFx; muzzle fires and cases by weapon
+// ge:keywords rtcw return-to-castle-wolfenstein rtcw_shared_fx rtcw_scene_fx rtcw_hand_fires
+// ge:keywords rtcw_flash_case rtcw_own_flights shared-effects client
+// ge:skill render shooter
+// ge:test tests/rtcw_shared_fx_test.cpp
+#include "shooters_edge/rtcw/client/rtcw_shared_fx.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <unordered_map>
+
+#include "gen3/figure.hpp"
+#include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
+
+namespace shooters_edge::client {
+
+namespace {
+
+namespace gc = ge::classic;
+using ge::shooter::Vec3f;
+
+// A gun by the shared effects: the fire at its muzzle and the cases it throws.
+enum class Cases : uint8_t { kPistol, kBrass, kHeavy, kStand };
+struct Gun {
+  int32_t weapon = 0;
+  std::string_view fire;
+  Cases cases = Cases::kBrass;
+};
+constexpr std::string_view kHaze = "v_nail", kTube = "v_rocket";
+// A round's: a breath of smoke about the gun's own flash. The silenced ones leave none.
+constexpr std::array kGuns = std::to_array<Gun>({
+    {gc::kRtcwWeaponLuger, kHaze, Cases::kPistol},
+    {gc::kRtcwWeaponSilencer, "", Cases::kPistol},
+    {gc::kRtcwWeaponColt, kHaze, Cases::kPistol},
+    {gc::kRtcwWeaponAkimbo, kHaze, Cases::kPistol},
+    {gc::kRtcwWeaponMp40, kHaze},
+    {gc::kRtcwWeaponThompson, kHaze},
+    {gc::kRtcwWeaponSten, ""},
+    {gc::kRtcwWeaponMauser, kHaze},
+    {gc::kRtcwWeaponGarand, kHaze},
+    {gc::kRtcwWeaponSniperrifle, kHaze},
+    {gc::kRtcwWeaponSnooperscope, ""},
+    {gc::kRtcwWeaponFg42, kHaze},
+    {gc::kRtcwWeaponFg42scope, kHaze},
+    {gc::kRtcwWeaponVenom, kHaze, Cases::kHeavy},
+    {gc::kRtcwWeaponPanzerfaust, kTube},
+});
+constexpr size_t kWeapons = 64;
+
+constexpr int32_t kOnAStand = 0x40;  // the flag of one at a mounted gun
+constexpr int32_t kRing = 4;         // the events an entity keeps
+constexpr int32_t kNoEntity = -1;    // the viewer's own gun among the shots taken
+
+Vec3f vec(const float (&v)[3]) { return {v[0], v[1], v[2]}; }
+
+const RtcwSceneFigure* figure_of(const RtcwScene& scene, int32_t entity) {
+  const auto at = std::ranges::find(scene.figures, entity, &RtcwSceneFigure::entity);
+  return at == scene.figures.end() ? nullptr : &*at;
+}
+
+// About where the gun of `who` ends, and the way it points.
+struct Aim {
+  Vec3f muzzle, ahead;
+};
+
+// Where a gun's end is held: over the holder's origin, then along his own axes.
+struct Hold {
+  float over;
+  std::array<float, 3> along;  // ahead, left, up
+};
+constexpr Hold kAtShoulder{40, {14, 0, 0}};
+constexpr Hold kOnStand{8, {14, 0, 0}};
+constexpr Hold kInOwnView{40, {24, -10, -3}};  // to the right of the eye, under it, further out
+
+Aim aim_of(const RtcwSceneFigure& who) {
+  const Hold& hold = (who.flags & kOnAStand) != 0 ? kOnStand : who.own ? kInOwnView : kAtShoulder;
+  const ge::gen3::FigureAxes axes = ge::gen3::figure_axes(who.angles);
+  Aim aim{vec(who.origin), {axes[0][0], axes[0][1], axes[0][2]}};
+  aim.muzzle.z += hold.over;
+  for (size_t n = 0; n < hold.along.size(); ++n)
+    aim.muzzle = aim.muzzle + Vec3f{axes[n][0], axes[n][1], axes[n][2]} * hold.along[n];
+  return aim;
+}
+
+// What a hit is to the shared effects.
+enum class Tells : uint8_t { kNothing, kBlast, kWall, kBody };
+Tells tells(const RtcwSceneHit& hit) {
+  constexpr int32_t kFireOrBlast = 1 | 2;
+  if (hit.kind <= RtcwHitKind::kSmall) return Tells::kBlast;
+  if (hit.kind == RtcwHitKind::kEffect)
+    return (hit.shows & kFireOrBlast) != 0 ? Tells::kBlast : Tells::kNothing;
+  if (hit.kind == RtcwHitKind::kRound) return Tells::kWall;
+  const bool body = hit.kind == RtcwHitKind::kInBody || hit.kind == RtcwHitKind::kBlade;
+  return body && hit.body >= 0 ? Tells::kBody : Tells::kNothing;
+}
+
+void tell_wall(const RtcwScene& scene, const RtcwSceneHit& hit, DemoFx& fx) {
+  Effect round;
+  round.kind = EffectKind::impact;
+  round.round = "round.bullet";
+  round.at = vec(hit.at);
+  round.way = vec(hit.way);
+  const int32_t from = hit.off >= 0 ? hit.off : hit.shooter;
+  if (const RtcwSceneFigure* who = figure_of(scene, from)) round.end = aim_of(*who).muzzle;
+  fx.effects.push_back(round);
+}
+
+void tell_body(const RtcwScene& scene, const RtcwSceneHit& hit, DemoFx& fx) {
+  const RtcwSceneFigure* struck = figure_of(scene, hit.body);
+  if (struck == nullptr || struck->own ||
+      struck->character == static_cast<int32_t>(gc::RtcwCastCharacter::kZombie))
+    return;
+  Effect blood;
+  blood.kind = EffectKind::blood;
+  blood.code = -1;  // its `way` is the blow's
+  blood.at = vec(hit.at);
+  if (const RtcwSceneFigure* who = figure_of(scene, hit.shooter); who != nullptr) {
+    const Vec3f blow = blood.at - aim_of(*who).muzzle;
+    const float far = std::sqrt(blow.x * blow.x + blow.y * blow.y + blow.z * blow.z);
+    if (far > 1) blood.way = blow * (1 / far);
+  }
+  fx.effects.push_back(blood);
+}
+
+void tell_hits(const RtcwScene& scene, const RtcwFxFrom& from, DemoFx& fx) {
+  std::unordered_map<int32_t, int32_t> heard;
+  for (const RtcwSceneHit& hit : scene.hits) {
+    const auto was = fx.game_flown.find(hit.entity);
+    const bool told = was != fx.game_flown.end() && was->second == hit.turn;
+    heard[hit.entity] = hit.turn;
+    if (told) continue;
+    const Tells what = tells(hit);
+    if (what == Tells::kWall) tell_wall(scene, hit, fx);
+    if (what == Tells::kBody && from.on.blood) tell_body(scene, hit, fx);
+    if (what != Tells::kBlast) continue;
+    fx.explosions.push_back(vec(hit.at));
+    fx.explosion_codes.resize(fx.explosions.size());
+    fx.explosion_codes.back() = static_cast<uint8_t>(static_cast<int32_t>(hit.kind) + 1);
+  }
+  fx.game_flown = std::move(heard);
+}
+
+void tell_flights(const RtcwScene& scene, DemoFx& fx) {
+  for (const RtcwSceneFlight& f : scene.flights) {
+    if (f.trail != RtcwTrailKind::kSmoke && f.trail != RtcwTrailKind::kRibbon) continue;
+    Missile& m = fx.missiles.emplace_back();
+    m.entity = f.entity;
+    m.origin = vec(f.origin);
+    m.rocket = true;
+    m.grenade = f.trail == RtcwTrailKind::kRibbon;
+  }
+}
+
+// How many shots of its own `who` told since its count of events was `was`.
+int32_t shots_since(const RtcwSceneFigure& who, int32_t was) {
+  const int32_t since = std::min((who.events - was) & 0xff, kRing);
+  int32_t shots = 0;
+  for (int32_t n = 1; n <= since; ++n)
+    shots += static_cast<int32_t>(who.shots) >> ((who.events - n) & (kRing - 1)) & 1;
+  return shots;
+}
+
+void tell_shots(const RtcwScene& scene, const RtcwFxFrom& from, DemoFx& fx) {
+  constexpr int32_t kJustNow = 200;
+  std::unordered_map<int32_t, int32_t> counts;
+  for (const RtcwSceneFigure& who : scene.figures) {
+    // The viewer's own shots are the hand's: they are told a trip ahead of the rest.
+    const int32_t key = who.own ? kNoEntity : who.entity;
+    const int32_t count = who.own ? scene.hand.shot_at_ms : who.events;
+    counts[key] = count;
+    const auto was = fx.game_shots.find(key);
+    if (was == fx.game_shots.end() || was->second == count || who.dead) continue;
+    const int32_t since = scene.time_ms - count;
+    const bool now = count > 0 && since >= 0 && since < kJustNow;
+    const int32_t shots = who.own ? (now ? 1 : 0) : shots_since(who, was->second);
+    const bool stand = (who.flags & kOnAStand) != 0;
+    const auto weapon = static_cast<size_t>(who.weapon);
+    const bool throws = who.weapon > 0 && weapon < from.held.size() &&
+                        from.held[weapon].spent == RtcwSpent::kCase && scene.worn == nullptr;
+    if ((!throws && !stand) || rtcw_case_ms(from.on, from.release) <= 0) continue;
+    const int32_t campaigns = rtcw_play_weapon(from.release, who.weapon);
+    const auto gun = std::ranges::find(kGuns, campaigns, &Gun::weapon);
+    const Cases cases = stand ? Cases::kStand : gun != kGuns.end() ? gun->cases : Cases::kBrass;
+    const Aim aim = aim_of(who);
+    for (int32_t n = 0; n < shots; ++n) {
+      Effect flash;
+      flash.kind = EffectKind::named;
+      flash.flash = static_cast<int>(cases);
+      flash.at = aim.muzzle;
+      flash.end = aim.muzzle + aim.ahead * 16;
+      fx.effects.push_back(flash);
+    }
+  }
+  fx.game_shots = std::move(counts);
+}
+
+}  // namespace
+
+void rtcw_scene_fx(const RtcwScene& scene, const RtcwFxFrom& from, DemoFx& fx) {
+  // Gone back in time, and not just by a frame drawn between two: all of it comes anew.
+  constexpr int32_t kSought = 1000;
+  if (int64_t{fx.game_taken_ms} > int64_t{scene.time_ms} + kSought) {
+    fx.game_flown.clear();
+    fx.game_shots.clear();
+  }
+  fx.game_taken_ms = scene.time_ms;
+  tell_flights(scene, fx);
+  tell_hits(scene, from, fx);
+  tell_shots(scene, from, fx);
+}
+
+void rtcw_effects_frame(const DemoState& s, DemoFx& fx) {
+  const RtcwDemoView* view = rtcw_demo_view(s);
+  if (view == nullptr) return;
+  static const std::array kHeld{rtcw_scene_held(gc::RtcwRelease::kSingle),
+                                rtcw_scene_held(gc::RtcwRelease::kMulti)};
+  const bool single = view->release == gc::RtcwRelease::kSingle;
+  rtcw_scene_fx(view->scene,
+                {.release = view->release, .held = kHeld[single ? 0 : 1], .on = rtcw_effects()},
+                fx);
+}
+
+void rtcw_own_flights(std::span<const RtcwSceneFlight> all, const RtcwShared& shared,
+                      std::vector<RtcwSceneFlight>* own) {
+  own->assign(all.begin(), all.end());
+  if (!shared.trails) return;
+  std::erase_if(*own, [](const RtcwSceneFlight& f) {
+    return f.trail == RtcwTrailKind::kSmoke || f.trail == RtcwTrailKind::kRibbon;
+  });
+}
+
+std::span<const std::string_view> rtcw_hand_fires() {
+  static constexpr std::array<std::string_view, kWeapons> kFires = [] {
+    std::array<std::string_view, kWeapons> fires{};
+    for (const Gun& g : kGuns) fires[static_cast<size_t>(g.weapon)] = g.fire;
+    return fires;
+  }();
+  return kFires;
+}
+
+bool rtcw_shared_muzzle(int32_t weapon) {
+  return weapon > 0 && static_cast<size_t>(weapon) < kWeapons &&
+         !rtcw_hand_fires()[static_cast<size_t>(weapon)].empty();
+}
+
+const Ejection* rtcw_flash_case(int flash, bool /*monster*/) {
+  static constexpr std::array<const Ejection*, 4> kThrows{&kPistolBrass, &kBrass, &kMinigunBrass,
+                                                          &kHeavy};
+  return flash >= 0 && static_cast<size_t>(flash) < kThrows.size()
+             ? kThrows[static_cast<size_t>(flash)]
+             : nullptr;
+}
+
+}  // namespace shooters_edge::client

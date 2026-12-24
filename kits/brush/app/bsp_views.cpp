@@ -381,6 +381,7 @@ void prepare_bsp_face(gpu::Device& device, BspView& v, const r::FrameUniforms& m
                       const float vp[16], const float inv[16], const float eye[3]) {
   const float keep_all[4] = {0, 0, 0, 1};
   stage(v, main, vp, inv, eye, keep_all, true);
+  v.staged.planes[4][0] = 2.0f;  // bsp.wgsl's kept_view
   device.queue.WriteBuffer(v.uniforms, 0, &v.staged, sizeof v.staged);
 }
 

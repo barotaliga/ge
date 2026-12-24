@@ -31,7 +31,7 @@ void lay(Dice& d, Coat& c, const std::vector<Plane>& over) {
 }
 // Old palettes hold few hues: most pictures keep to one and its neighbours.
 void tamed(Coat& c, const Mood& m) {
-  const Lab lean = paint(1, 0.05f, m.hue);
+  const Lab lean = paint({1, 0.05f, m.hue});
   for (Lab* p : {&c.base, &c.second, &c.third}) {
     const float chroma = std::sqrt(p->a * p->a + p->b * p->b);
     p->a = mix(p->a, lean.a * p->l + 0.35f * chroma * lean.a / 0.05f, m.tame);
@@ -51,14 +51,14 @@ Coat coat_of(Dice& d, Kind kind, const Mood& m) {
       lay(d, c, d.chance(0.25f) ? b.streak : b.cloud);
       c.tone_at.turned = d.chance(0.3f);
       const float hue = d.chance(0.6f) ? m.hue + d.in(-15, 15) : d.in(230, 290);
-      c.base = paint(light, d.chance(0.5f) ? d.in(0.0f, 0.02f) : d.in(0.02f, 0.06f), hue);
-      c.second = paint(light + d.in(-0.08f, 0.08f), d.in(0.0f, 0.05f), hue + d.in(-60, 60));
+      c.base = paint({light, d.chance(0.5f) ? d.in(0.0f, 0.02f) : d.in(0.02f, 0.06f), hue});
+      c.second = paint({light + d.in(-0.08f, 0.08f), d.in(0.0f, 0.05f), hue + d.in(-60, 60)});
       if (d.chance(0.6f * busy)) c.first_from = d.in(-0.8f, 1.2f);
       if (d.chance(0.25f + 0.6f * m.worn)) {  // rust, or verdigris on copper
         const bool green = d.chance(0.15f);
-        if (green) c.base = paint(light * 0.9f, d.in(0.05f, 0.09f), d.in(35, 60));
-        c.third = green ? paint(light, d.in(0.03f, 0.07f), d.in(165, 200))
-                        : paint(light * d.in(0.75f, 1.1f), d.in(0.05f, 0.12f), d.in(35, 65));
+        if (green) c.base = paint({light * 0.9f, d.in(0.05f, 0.09f), d.in(35, 60)});
+        c.third = green ? paint({light, d.in(0.03f, 0.07f), d.in(165, 200)})
+                        : paint({light * d.in(0.75f, 1.1f), d.in(0.05f, 0.12f), d.in(35, 65)});
         c.second_from = d.in(-0.3f, 1.8f);
         c.second_bump = d.in(-0.1f, 0.12f);
       }
@@ -73,12 +73,12 @@ Coat coat_of(Dice& d, Kind kind, const Mood& m) {
       lay(d, c, d.chance(0.3f) ? b.ridge : b.cloud);
       const float hue = d.chance(0.75f) ? m.hue + d.in(-20, 20) : d.in(240, 290);
       const float chroma = d.in(0.0f, 0.05f);
-      c.base = paint(light, chroma, hue);
+      c.base = paint({light, chroma, hue});
       c.second =
-          paint(light + d.in(-0.12f, 0.12f), chroma + d.in(0.0f, 0.04f), hue + d.in(-90, 90));
+          paint({light + d.in(-0.12f, 0.12f), chroma + d.in(0.0f, 0.04f), hue + d.in(-90, 90)});
       c.first_from = d.in(-0.6f, 1.6f);
       if (d.chance(0.25f)) {  // moss
-        c.third = paint(light * d.in(0.7f, 1.1f), d.in(0.05f, 0.1f), d.in(105, 140));
+        c.third = paint({light * d.in(0.7f, 1.1f), d.in(0.05f, 0.1f), d.in(105, 140)});
         c.second_from = d.in(0.0f, 1.8f);
         c.second_bump = d.in(0.0f, 0.2f);
       }
@@ -90,8 +90,8 @@ Coat coat_of(Dice& d, Kind kind, const Mood& m) {
     }
     case Kind::brick: {
       lay(d, c, b.cloud);
-      c.base = paint(light, d.in(0.03f, 0.1f), d.in(28, 60));
-      c.second = paint(light * d.in(0.6f, 1.2f), d.in(0.02f, 0.08f), d.in(20, 80));
+      c.base = paint({light, d.in(0.03f, 0.1f), d.in(28, 60)});
+      c.second = paint({light * d.in(0.6f, 1.2f), d.in(0.02f, 0.08f), d.in(20, 80)});
       c.first_from = d.in(-0.2f, 1.6f);
       c.tone = d.in(0.01f, 0.05f) * busy, c.fine = d.in(0.005f, 0.035f);
       c.bump = d.in(0.0f, 0.16f), c.fine_bump = d.in(0.01f, 0.06f);
@@ -103,8 +103,8 @@ Coat coat_of(Dice& d, Kind kind, const Mood& m) {
       c.first_at = dip(d, b.streak);
       c.fine_at = dip(d, b.streak);
       const float hue = d.in(40, 80), chroma = d.in(0.02f, 0.085f);
-      c.base = paint(light, chroma, hue);
-      c.second = paint(light * d.in(0.6f, 0.9f), chroma, hue + d.in(-15, 15));
+      c.base = paint({light, chroma, hue});
+      c.second = paint({light * d.in(0.6f, 0.9f), chroma, hue + d.in(-15, 15)});
       c.first_from = d.in(-0.5f, 1.2f);
       c.tone = d.in(0.02f, 0.07f), c.fine = d.in(0.01f, 0.04f);
       c.bump = d.in(0.03f, 0.16f), c.fine_bump = d.in(0.01f, 0.05f);
@@ -114,8 +114,8 @@ Coat coat_of(Dice& d, Kind kind, const Mood& m) {
     case Kind::dirt: {
       lay(d, c, d.chance(0.4f) ? b.ridge : b.cloud);
       const float hue = d.in(50, 95);
-      c.base = paint(light * 0.9f, d.in(0.01f, 0.06f), hue);
-      c.second = paint(light * d.in(0.6f, 1.2f), d.in(0.01f, 0.06f), hue + d.in(-40, 60));
+      c.base = paint({light * 0.9f, d.in(0.01f, 0.06f), hue});
+      c.second = paint({light * d.in(0.6f, 1.2f), d.in(0.01f, 0.06f), hue + d.in(-40, 60)});
       c.first_from = d.in(-0.6f, 1.2f);
       c.tone = d.in(0.02f, 0.08f), c.fine = d.in(0.02f, 0.05f);
       c.bump = d.in(0.05f, 0.5f), c.fine_bump = d.in(0.03f, 0.1f);
@@ -125,8 +125,8 @@ Coat coat_of(Dice& d, Kind kind, const Mood& m) {
     case Kind::grass: {
       lay(d, c, b.grit);
       c.first_at = dip(d, b.cloud);
-      c.base = paint(light * 0.85f, d.in(0.04f, 0.11f), d.in(105, 140));
-      c.second = paint(light * d.in(0.5f, 1.1f), d.in(0.01f, 0.06f), d.in(50, 100));
+      c.base = paint({light * 0.85f, d.in(0.04f, 0.11f), d.in(105, 140)});
+      c.second = paint({light * d.in(0.5f, 1.1f), d.in(0.01f, 0.06f), d.in(50, 100)});
       c.first_from = d.in(-0.8f, 1.2f);
       c.tone = d.in(0.04f, 0.14f), c.fine = d.in(0.02f, 0.08f);
       c.bump = d.in(0.1f, 0.3f), c.fine_bump = d.in(0.05f, 0.12f);
@@ -135,14 +135,14 @@ Coat coat_of(Dice& d, Kind kind, const Mood& m) {
     }
     case Kind::glass: {
       lay(d, c, b.cloud);
-      c.base = paint(d.in(0.12f, 0.65f), d.in(0.0f, 0.18f), d.in(0, 360));
+      c.base = paint({d.in(0.12f, 0.65f), d.in(0.0f, 0.18f), d.in(0, 360)});
       c.tone = d.in(0.0f, 0.03f);
       c.rough = d.in(0.08f, 0.2f);
       break;
     }
     case Kind::fluid: {  // a wet, soft thing: gore, slime, flesh
       lay(d, c, b.cloud);
-      c.base = paint(light, d.in(0.08f, 0.2f), d.chance(0.7f) ? d.in(15, 35) : d.in(110, 145));
+      c.base = paint({light, d.in(0.08f, 0.2f), d.chance(0.7f) ? d.in(15, 35) : d.in(110, 145)});
       c.second = c.base * d.in(0.5f, 0.8f);
       c.first_from = d.in(-0.5f, 1.0f);
       c.tone = d.in(0.0f, 0.05f);
@@ -152,7 +152,7 @@ Coat coat_of(Dice& d, Kind kind, const Mood& m) {
     }
     default: {  // plaster, cloth
       lay(d, c, b.cloud);
-      c.base = paint(light * 1.1f, d.in(0.0f, 0.06f), kind == Kind::cloth ? d.in(0, 360) : m.hue);
+      c.base = paint({light * 1.1f, d.in(0.0f, 0.06f), kind == Kind::cloth ? d.in(0, 360) : m.hue});
       c.second = c.base * d.in(0.7f, 1.1f);
       c.first_from = d.in(-0.2f, 1.6f);
       c.tone = d.in(0.005f, 0.04f), c.fine = d.in(0.0f, 0.025f);
@@ -170,11 +170,11 @@ Coat painted_metal(Dice& d, const Mood& m) {
   const float light = std::clamp(m.light + d.in(-0.1f, 0.12f), 0.2f, 0.75f);
   // Chipped: the bare metal or its rust shows where the noise passes.
   c.third = d.chance(0.5f) ? c.base * d.in(0.6f, 1.0f)
-                           : paint(light * 0.8f, d.in(0.04f, 0.1f), d.in(35, 65));
+                           : paint({light * 0.8f, d.in(0.04f, 0.1f), d.in(35, 65)});
   c.second_from = d.in(0.6f, 2.6f);
   c.second_bump = d.in(-0.06f, 0.0f);
   c.second_metal = d.in(0.2f, 1.0f), c.second_rough = d.in(0.45f, 0.9f);
-  c.base = paint(light, d.in(0.0f, 0.14f), d.in(0, 360));
+  c.base = paint({light, d.in(0.0f, 0.14f), d.in(0, 360)});
   c.second = c.base * d.in(0.8f, 1.1f);
   c.rough = d.in(0.45f, 0.75f), c.metal = 0;
   if (d.chance(0.6f)) tamed(c, m);

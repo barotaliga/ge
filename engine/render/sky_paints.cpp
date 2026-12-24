@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "render/sky_paint.hpp"
+#include "render/sky_paints_earth.hpp"
 #include "render/sky_style.hpp"
 
 namespace ge::render {
@@ -628,6 +629,16 @@ std::span<const SkyType> painted_sky_types() {
       type("black", "Nothing at all: black", nothing(0, false)),
       type("starfield", "Stars alone", nothing(1, false)),
       type("moonlight", "Stars and a great full moon overhead", nothing(0.4, true)),
+      type("moonlit-cloud",
+           "Thin torn cloud drifting past a small bright moon, a blue-violet night",
+           moonlit_cloud()),
+      type("silver-night", "Silver-grey cloud with bright edges racing over dark blue gaps",
+           silver_night()),
+      type("overcast", "Winter's light grey lid, soft darker bands, brighter low down", overcast()),
+      type("summer-day", "Blue with broken white cloud and the sun", summer_day()),
+      type("burning-dusk", "Near-black cloud over an orange glow all round the horizon",
+           burning_dusk()),
+      type("last-light", "Grey night cloud with one low warm glow on one side", last_light()),
   };
   return types;
 }

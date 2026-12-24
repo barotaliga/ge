@@ -6,6 +6,7 @@
 // ge:keywords test window glass pane window_of plan_windows runs_left sheet_model
 // ge:skill brush testing
 #include <array>
+#include <cmath>
 #include <memory>
 #include <string>
 #include <vector>
@@ -154,4 +155,48 @@ TEST(a_view_that_sees_a_face_with_corners_of_its_own_draws_them) {
   br::app::share_of_view(draw, share, eye, all);
   CHECK(share.in_view == 2);
   CHECK(share.loose);
+}
+
+// A pane's mirror takes its edges from the map's bare triangles: the walls first, each brush
+// model's in a run of its own, no pane among them and no grate, whose holes show what stands behind
+// it.
+TEST(a_rooms_shape_is_its_walls_then_each_models) {
+  br::app::Scene scene;
+  scene.map.models.resize(3);
+  scene.map.models[0].surface_count = 4;
+  scene.map.models[1].first_surface = 4, scene.map.models[1].surface_count = 1;
+  scene.map.models[2].first_surface = 5, scene.map.models[2].surface_count = 1;
+  const br::app::Kind kinds[6] = {br::app::kSolid, br::app::kGlass, br::app::kSolid,
+                                  br::app::kSky,   br::app::kSolid, br::app::kSky};
+  for (uint32_t f = 0; f < 6; ++f) {
+    scene.face_runs.push_back({f * 3, 3});
+    for (uint32_t k = 0; k < 3; ++k) {
+      br::app::DrawVertex v{};
+      v.pos[0] = float(f), v.pos[1] = float(k);
+      v.kind = kinds[f];
+      scene.vertices.push_back(v);
+      scene.indices.push_back(f * 3 + k);
+    }
+  }
+  const uint8_t holes[6] = {0, 0, 1, 0, 0, 0};
+  const br::app::RoomShape shape = br::app::room_shape(scene, 1u << br::app::kSolid, holes);
+  CHECK(shape.corners == (std::vector<float>{0, 0, 0, 0, 1, 0, 0, 2, 0,  //
+                                             4, 0, 0, 4, 1, 0, 4, 2, 0}));
+  CHECK(shape.still == 3);
+  // The world's own sky, never a moving part's: the mirror has it stand still.
+  CHECK(shape.sky == (std::vector<float>{3, 0, 0, 3, 1, 0, 3, 2, 0}));
+
+  // Model 1 a quarter turn about the upright and lifted; model 2 has nothing to show.
+  br::app::GpuMover rows[3] = {};
+  rows[1].offset[1] = 2;
+  rows[1].rotation[1] = rows[1].rotation[3] = std::sqrt(0.5f);
+  const auto movers = br::app::room_movers(shape, rows);
+  CHECK(movers.size() == 1);
+  CHECK(movers[0].first == 3 && movers[0].count == 3);
+  const float* p = movers[0].place;  // (4, 1, 0) stands at (0, 3, -4)
+  CHECK(std::fabs(p[0] * 4 + p[1] + p[3]) < 1e-5f);
+  CHECK(std::fabs(p[4] * 4 + p[5] + p[7] - 3) < 1e-5f);
+  CHECK(std::fabs(p[8] * 4 + p[9] + p[11] + 4) < 1e-5f);
+  rows[1].range[2] = 1;  // shot out
+  CHECK(br::app::room_movers(shape, rows).empty());
 }
