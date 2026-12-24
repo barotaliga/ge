@@ -39,10 +39,14 @@ struct LivingLook {
   double mood = 0;    // r_living_mood
   double bright = 2;  // r_living_bright
   double dark = 0;    // r_living_dark
+  // The share of that light a fog in the air gives back (render::FlatFog::tint): as bright as the
+  // walls it hides look by it, so a lit hall's fog glows and a dark one's stays dark.
+  double fog = 0.24;
   // How much light our sky gives as the map's lamp (Options::living_sky): 120 over `bright`, so one
   // sky lights a yard alike in every game.
   double sky = 60;
 };
+
 // The sky a map is lit by. `ours`: one of our skies is drawn over it, so the whole of it is one
 // broad lamp; else the lamps that stand in for the map's own. `dome`: ours as the map's light is
 // worked out under it, at the map's own hour whatever the server's; asked for as the work begins.
@@ -50,12 +54,16 @@ struct LivingSky {
   bool ours = false;
   std::function<ge::bake::SkyDome()> dome;
 };
+
 // What suits maps of `family`, with the player's own settings in their place where they are set
 // (`living_mood` and `living_dark` 0 or more, `living_bright` more than 0). A version 29 map's
 // lights say how bright they are. The later families leave that to the map's compile, so their
 // lamps learn it from the painted light; and those maps are painted with more light in the dark
 // than lamps leave there, so the eye opens for it.
 LivingLook living_look(ge::brush::Family family, const ge::classic::look::Picture& picture);
+// The share of the light in the air each colour of a fog gives back there (render::FlatFog::tint),
+// leaning to the hue of the `colour` its map gave it: a green mist stays green under white lamps.
+void fog_tint(const LivingLook& look, const double colour[3], double tint[3]);
 // Whether `map` is lit so where the world is drawn in `look` (the picture's may have changed under
 // it): only in the modern look and never under r_raytrace (rays keep the light they were made
 // for); there as r_living says, and where the player never set

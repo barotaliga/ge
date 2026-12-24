@@ -2,7 +2,7 @@
 // picture, and the whole frame drawn pass by pass.
 //
 // ge:summary The world's frame: sky, fog, x-ray, the classic picture, every pass drawn
-// ge:keywords world-draw draw_world dress_world_sky world_fog players-xray classic-picture
+// ge:keywords world-draw draw_world dress_world_sky players-xray classic-picture
 // ge:keywords world_sun
 // ge:skill render brush shooter
 #include "shooters_edge/client/world_draw.hpp"
@@ -23,7 +23,6 @@
 
 #include "assets/pcx.hpp"
 #include "brush/app/bsp_draw.hpp"
-#include "brush/app/bsp_fog.hpp"
 #include "brush/app/bsp_living.hpp"
 #include "brush/app/bsp_sky.hpp"
 #include "brush/app/bsp_sky_wall.hpp"
@@ -93,10 +92,6 @@ constexpr double kFieldGlowAlpha = 0.9;
 // The open sky's light on smoke, in whites, by day and by night (the eye stays on the lit rooms).
 constexpr float kDayWhites = 0.8f, kNightWhites = 0.05f;
 
-// A view that moves further than this between two frames has cut (a teleport, a respawn, a
-// demo's jump): TAA-U's history starts over, m.
-constexpr double kCutM = 3.0;
-
 // THE LOOK THE WORLD IS DRAWN IN. A 46 map is read for one look. One read for the modern look has
 // no classic picture to show (its materials' stages were never made): it stays in the modern look
 // until the window has made it again (`world_reload_due`). One another game plays has no classic
@@ -123,79 +118,6 @@ ba::SkyPick dress_world_sky(const WorldDraw& f, gr::FrameView& view) {
   view.toe = look::post_settings(world_look(f), *f.picture).toe;
   if (sky.type != "void") view.traffic.flights = f.picture->airliners;
   return sky;
-}
-
-// THE MAP'S FLAT FOG (brush/app/bsp_fog.hpp's `map_flat_fog`): the `fog` command's words when it
-// was typed (or sent) since the world was made, else the map's own; its sky share the map's
-// `skyfog`, else r_skyfog. A new map is its own fog again. The fog is one of the air's
-// enhancements: with r_fog off (r_quality 0, the games as they first shipped, which drew no fog
-// in the air), the air is clear whatever the map asks.
-// THE MAP'S AREAS OF FOG (brush/app/bsp_fog.hpp's `bsp_fog`): its placed volumes,
-// its fog brushes (a 46 map's, read with its materials) and the haze over its slime, read
-// on the first frame that draws them, then the volumes in reach of the eye each frame. The modern
-// look's alone: elsewhere none is in reach and no pixel reads the volume.
-void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view, bool modern,
-                      double gain) {
-  if (!f.area_fog_made) return;
-  const bool on = modern && f.has_map;
-  // The haze over slime belongs to that liquid's look (r_slime): read again when it turns.
-  const bool slime = f.picture->ce.slime;
-  // Their own light goes by the hour, as the liquids' does (its day's, read again when it turns).
-  const bool turned = std::abs(gain - f.area_fog_gain) > 0.05 * f.area_fog_gain;
-  // Another sky over the map (r_skies turned) is a jump, not an hour's step: the fog as it stood
-  // under the last one is forgotten, not faded out over the frames that follow.
-  const bool jumped = f.area_fog_read && (gain > 2 * f.area_fog_gain || f.area_fog_gain > 2 * gain);
-  if (on && (!f.area_fog_read || slime != f.area_fog_slime || turned)) {
-    ba::FogRows rows;
-    for (double& c : rows.slime_glow) c *= gain;
-    f.area_fog_gain = gain;
-    rows.slime = slime;
-    f.area_fog_slime = slime;
-    f.area_fogs = ba::bsp_fog(f.scene, rows);
-    if (f.materials)
-      for (gr::FogVolume v : materials_brush_fogs(*f.materials)) {
-        for (double& c : v.glow) c *= gain;
-        f.area_fogs.push_back(v);
-      }
-    f.area_fog_read = true;
-    f.area_fog_lids = {};
-  }
-  // The doors and bridges over a haze where they stood last frame (place_brushes runs after).
-  if (on) ba::lid_hazes(f.scene.map, f.movers, f.area_fogs, f.area_fog_lids);
-  static const std::vector<gr::FogVolume> kNone;
-  gr::prepare_fog(d, f.area_fog, view, on ? f.behind_sky.fogs(view, f.area_fog_lids.drawn) : kNone,
-                  f.area_fog_cut || jumped);
-  f.area_fog_cut = !on;  // its history starts again when it comes back on
-  gr::fog_uniforms(f.area_fog, f.staged);
-}
-
-// How many times the display brightens a 46 map's frame, which its fogs' colours are before and
-// its white lightmap shows as.
-float frame_brightening(const WorldDraw& f) {
-  return float(1 << std::clamp(f.picture->q3fx.bright_bits, 0, 2));
-}
-
-// How far off the clouds hang this frame, asked only where the game's air lies over them: seen from
-// the scene behind the sky where there is one.
-float sky_away(const WorldDraw& f, const gr::FrameView& view, const FxFrame& fx) {
-  if (fx.distance_fog == nullptr || !fx.distance_fog->air_over_sky || !f.has_map) return 0;
-  ba::MaterialView eye = materials_view(view, f.w, f.h);
-  eye.sight = &f.scene.map;
-  const ba::SkyScene& scene = fx.distance_fog->scene;
-  return ba::clouds_away(eye, scene.on ? scene.eye : nullptr);
-}
-
-// The game's own air (`FxFrame::distance_fog`) stands for the map's until a player types one, with
-// r_fog off too: its map is made for it (what it hides, the colour of its sky), the classic
-// picture draws it at quality 0, and the game has a setting of its own for it.
-gr::FlatFog world_fog(const WorldDraw& f, const gr::FrameView& view, const FxFrame& fx) {
-  const bool typed = f.picture->fog_serial != f.made.fog_serial;
-  if (!typed && fx.distance_fog != nullptr && fx.distance_fog->air.on())
-    return ba::flat_distance_fog(*fx.distance_fog, frame_brightening(f), sky_away(f, view, fx));
-  if (!f.picture->ce.fog) return {};  // r_fog 0: clear air
-  ge::brush::MapFog fog = f.fog;
-  if (typed) ge::brush::parse_fog(f.picture->fog, &fog);
-  return ba::map_flat_fog(fog, f.picture->sky_fog);
 }
 
 // A LOOK SET INSIDE THE MAP (r_quality across 0, vid_ref): the pipelines of the look this frame
@@ -409,7 +331,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   if (lk == look::Look::modern)
     f.open_sky = sky.night ? kNightWhites : f.has_map && ba::no_air(f.sky) ? 0 : kDayWhites;
   view.altitude_m = 100;
-  view.flat_fog = world_fog(f, view, fx);
+  view.flat_fog = world_fog(f, view, fx, lk == look::Look::modern);
   ba::Options o = look::world_options(lk, {}, *f.picture, f.stops);
   // A 46 map whose game keeps a table of skies stands under ours while r_skies is on.
   if (f.materials) materials_engine_sky(*f.materials, f.sky_rows && !o.pack_sky);
@@ -555,7 +477,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                     smooth ? jitter : nullptr);
   o.unlit = fx.unlit && f.materials ? static_cast<double>(frame_brightening(f)) : 0;
   if (f.has_map) f.behind_sky.see(f.scene.map, o.sky_behind && o.mode == ba::Mode::v2);
-  prepare_area_fog(d, f, view, o.mode == ba::Mode::v2 && o.unlit <= 0, o.own_light);
+  const bool in_fog = o.mode == ba::Mode::v2 && o.unlit <= 0;
+  light_air_fog(d, f, view, in_fog && o.living);
+  prepare_area_fog(d, f, view, in_fog, o.own_light);
   d.queue.WriteBuffer(f.uniforms, 0, &f.staged, sizeof f.staged);
   gr::prepare_sky(f.skypass, view);
   // The moment's lights: a gun's flash strong enough to light the room in the modern look, and
@@ -1000,6 +924,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                    modern && !o.living ? &way : nullptr);
     if (o.living) prepare_models_living(d, f.models, f.bsp, f.tele.panel < 0 ? &f.staged : nullptr);
   }
+  prepare_air_fog(d, f, view);  // after the moment's lights, which light it
   // Under a lava's or a slime's level the modern look draws the liquid round the eye itself.
   const bool round = f.extras && liquid_round_eye(*f.extras);
   {
@@ -1097,6 +1022,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       ba::encode_bsp_living(f.bsp, f.pipelines, f.rec, e);
       encode_models_living(f.models, f.pipelines, f.rec, e, f.frame);
     }
+    encode_air_fog(f, e);  // lit by the lamps' levels and the guests those two just sent
     if (f.has_map) ba::encode_bsp_probe(f.bsp, f.room, f.pipelines, f.rec, e);
     if (f.materials)
       encode_materials_portal(d, *f.materials, f.bsp, f.pipelines, f.rec, e, f.frame);

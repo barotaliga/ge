@@ -224,6 +224,10 @@ void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const ge
                             const ge::brush::app::MaterialView& eye,
                             const ge::render::FrameUniforms& staged, double white_share,
                             const wgpu::TextureView* fog_volume = nullptr);
+// The frame's living fog over them, once `staged` has it (brush/app/material_draw.hpp's
+// `material_living_fog`).
+void materials_living_fog(ge::gpu::Device& device, WorldMaterials& w,
+                          const ge::render::FrameUniforms& staged);
 // The view through a portal, before the map's own passes.
 // Before that: what lies behind the map's own sky this frame (brush/app/sky_behind.hpp), the scene
 // of `fog` (null: none), its clouds `clouds_away` map units off, and the flat fog's colour; nothing
