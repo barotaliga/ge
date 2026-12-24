@@ -563,10 +563,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
   let outdoor = d.blends.w;
 #if material
   k.s.albedo = s.rgb;
-<<<<<<< HEAD
-=======
   k.s.spec *= mix(paint_gleam(s.rgb), 1.0, k.reflects);
->>>>>>> origin/main
   let v = -normalize(seen);
   // What it reflects (`other`): the room where the game drew one round the eye, else the light it
   // stands in and outdoors the sky's.

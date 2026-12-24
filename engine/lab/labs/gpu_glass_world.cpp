@@ -10,11 +10,8 @@
 #include <functional>
 #include <utility>
 
-<<<<<<< HEAD
-=======
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
->>>>>>> origin/main
 #include "core/quat.hpp"
 
 namespace ge::lab::glass_stage {
@@ -109,13 +106,8 @@ World windowed_rooms() {
   };
   // The pane's picture: grey streaks and an etched ring with a bar.
   const auto ringed = [](double x, double y) {
-<<<<<<< HEAD
-    const double r = std::hypot(x - 32, y - 32);
-    const double streak = 0.30 + 0.05 * std::sin(x * 0.9) + 0.03 * std::sin(x * 2.3);
-=======
     const double r = core::hypot(x - 32, y - 32);
     const double streak = 0.30 + 0.05 * core::libm::sin(x * 0.9) + 0.03 * core::libm::sin(x * 2.3);
->>>>>>> origin/main
     const bool ring = std::abs(r - 20) < 3.5 || (std::abs(y - 32) < 3 && r < 20);
     const double s = ring ? 0.52 : streak;
     return Colour{s * 0.93, s * 0.98, s};
@@ -222,15 +214,9 @@ World stand_in() {
     const auto on = [&](int i, int j) {
       const double a = i * 6.283185307179586 / kAround,
                    e = (j / double{kUp} - 0.5) * 3.141592653589793;
-<<<<<<< HEAD
-      return core::Vec3{p.at[0] + p.size[0] * std::cos(e) * std::sin(a),
-                        p.at[1] + p.size[1] * std::sin(e),
-                        p.at[2] + p.size[2] * std::cos(e) * std::cos(a)};
-=======
       return core::Vec3{p.at[0] + p.size[0] * core::libm::cos(e) * core::libm::sin(a),
                         p.at[1] + p.size[1] * core::libm::sin(e),
                         p.at[2] + p.size[2] * core::libm::cos(e) * core::libm::cos(a)};
->>>>>>> origin/main
     };
     for (int j = 0; j < kUp; j++)
       for (int i = 0; i < kAround; i++)
@@ -241,11 +227,7 @@ World stand_in() {
 }
 
 void set_down(World& figure, double x, double y, double z, double turn) {
-<<<<<<< HEAD
-  const double c = std::cos(turn), s = std::sin(turn);
-=======
   const double c = core::libm::cos(turn), s = core::libm::sin(turn);
->>>>>>> origin/main
   std::vector<float>& p = figure.scene.positions;
   for (size_t i = 0; i + 2 < p.size(); i += 3) {
     const double fx = p[i], fz = p[i + 2];

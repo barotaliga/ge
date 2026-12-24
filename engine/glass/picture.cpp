@@ -18,29 +18,19 @@ double ease(double a, double b, double v) {
   return t * t * (3 - 2 * t);
 }
 
-<<<<<<< HEAD
-=======
 // Where column `x` of row `y` lies in rows of `w`.
 size_t cell(int x, int y, int w) {
   return static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x);
 }
 
->>>>>>> origin/main
 // A field over the picture, wrapping round at its edges.
 struct Field {
   int w = 0, h = 0;
   std::vector<double> v;
-<<<<<<< HEAD
-  Field(int w_, int h_, double fill = 0) : w(w_), h(h_), v(static_cast<size_t>(w_ * h_), fill) {}
-  static int wrap(int i, int n) { return ((i % n) + n) % n; }
-  double& at(int x, int y) { return v[static_cast<size_t>(wrap(y, h) * w + wrap(x, w))]; }
-  double at(int x, int y) const { return v[static_cast<size_t>(wrap(y, h) * w + wrap(x, w))]; }
-=======
   Field(int w_, int h_, double fill = 0) : w(w_), h(h_), v(cell(0, h_, w_), fill) {}
   static int wrap(int i, int n) { return ((i % n) + n) % n; }
   double& at(int x, int y) { return v[cell(wrap(x, w), wrap(y, h), w)]; }
   double at(int x, int y) const { return v[cell(wrap(x, w), wrap(y, h), w)]; }
->>>>>>> origin/main
 };
 
 template <class F>
@@ -136,11 +126,7 @@ void slopes_into(std::vector<uint8_t>& form, const Field& height, double steep) 
     for (int x = 0; x < height.w; x++) {
       const double sx = (height.at(x + 1, y) - height.at(x - 1, y)) * steep;
       const double sy = (height.at(x, y + 1) - height.at(x, y - 1)) * steep;
-<<<<<<< HEAD
-      uint8_t* o = &form[static_cast<size_t>(y * height.w + x) * 4];
-=======
       uint8_t* o = &form[cell(x, y, height.w) * 4];
->>>>>>> origin/main
       o[0] = byte(0.5 - sx / (2 * kSteepest));
       o[1] = byte(0.5 - sy / (2 * kSteepest));
     }
@@ -220,12 +206,7 @@ void whole_parts(Field& mask, F&& keep) {
       const int x = static_cast<int>(part[k]) % mask.w, y = static_cast<int>(part[k]) / mask.w;
       for (int j = -1; j <= 1; j++) {
         for (int i = -1; i <= 1; i++) {
-<<<<<<< HEAD
-          const auto at =
-              static_cast<size_t>(Field::wrap(y + j, mask.h) * mask.w + Field::wrap(x + i, mask.w));
-=======
           const size_t at = cell(Field::wrap(x + i, mask.w), Field::wrap(y + j, mask.h), mask.w);
->>>>>>> origin/main
           if (seen[at] != 0 || mask.v[at] < 0.5) continue;
           seen[at] = 1;
           part.push_back(at);
@@ -264,10 +245,7 @@ void read_clear(Picture& p, const Source& raw, int h) {
   // ETCHED: lines drawn in the glass, and a greyer patch in coloured glass with such lines in it.
   const Field lines = drawn_lines(left);
   std::vector<double> size;
-<<<<<<< HEAD
-=======
   size.reserve(lines.v.size());
->>>>>>> origin/main
   for (const double v : lines.v) size.push_back(std::fabs(v));
   const double busy = std::max(median(std::move(size)) * 2.4, 0.01 + body_light * 0.03);
   const Field drawn = each(run, [&](int x, int y) {
@@ -330,11 +308,7 @@ std::vector<uint32_t> pieces_of(const Source& s, const Field& bright, uint32_t& 
   count = 0;
   for (int y0 = 0; y0 < h; y0++) {
     for (int x0 = 0; x0 < w; x0++) {
-<<<<<<< HEAD
-      const auto start = static_cast<size_t>(y0 * w + x0);
-=======
       const size_t start = cell(x0, y0, w);
->>>>>>> origin/main
       if (label[start] != 0 || bright.v[start] < 0.5) continue;
       const uint32_t mark = ++count;
       bool border = false;
@@ -386,12 +360,7 @@ void read_painted(Picture& p, const Source& s, int w, int h) {
   std::vector<uint32_t> label = pieces_of(s, bright, count);
   // The pieces of one window lie a lead apart. Bright spots of the frame's carving lie by
   // themselves: only the great clusters are windows.
-<<<<<<< HEAD
-  Field near = each(
-      most, [&](int x, int y) { return label[static_cast<size_t>(y * w + x)] != 0 ? 1.0 : 0.0; });
-=======
   Field near = each(most, [&](int x, int y) { return label[cell(x, y, w)] != 0 ? 1.0 : 0.0; });
->>>>>>> origin/main
   near = widest(near, 2, true);
   size_t greatest = 0;
   whole_parts(near, [&](const std::vector<size_t>& part) {
@@ -417,19 +386,11 @@ void read_painted(Picture& p, const Source& s, int w, int h) {
     for (int x = 0; x < pane.w; x++) {
       // The piece this texel is in, or the nearest one's: the leads cover the seam.
       const int cx = x / static_cast<int>(kGrow), cy = y / static_cast<int>(kGrow);
-<<<<<<< HEAD
-      uint32_t mark = label[static_cast<size_t>(cy * w + cx)];
-      for (int j = -1; j <= 1 && mark == 0; j++)
-        for (int i = -1; i <= 1 && mark == 0; i++)
-          mark = label[static_cast<size_t>(Field::wrap(cy + j, h) * w + Field::wrap(cx + i, w))];
-      uint8_t* o = &p.form[static_cast<size_t>(y * pane.w + x) * 4];
-=======
       uint32_t mark = label[cell(cx, cy, w)];
       for (int j = -1; j <= 1 && mark == 0; j++)
         for (int i = -1; i <= 1 && mark == 0; i++)
           mark = label[cell(Field::wrap(cx + i, w), Field::wrap(cy + j, h), w)];
       uint8_t* o = &p.form[cell(x, y, pane.w) * 4];
->>>>>>> origin/main
       if (mark != 0) {
         for (uint32_t k = 0; k < 2; k++) {
           const double lean = scatter(mark, k + 1) * 0.02;
