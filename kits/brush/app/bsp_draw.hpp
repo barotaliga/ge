@@ -905,6 +905,8 @@ struct BspDraw {
   uint32_t looks_made = 0;
   mutable uint32_t looks_missed = 0;  // the sets a frame asked for in vain, each said once
   uint32_t p_fix = 0, p_veil = 0, p_copy = 0, p_shadow = 0;
+  // bsp_sky_wall.hpp's: where a sky face is the nearest thing, and its depth put back.
+  uint32_t p_sky_mask = gpu::PipelineSet::kNone, p_sky_wall = gpu::PipelineSet::kNone;
   uint32_t p_ortho = 0, p_ortho_sky = 0, p_ortho_shut = 0;  // an orthographic map's three steps
   // This frame's (prepare_bsp).
   GpuBsp staged{};
@@ -1060,10 +1062,11 @@ void encode_bsp_shadows(const BspDraw& draw, const gpu::PipelineSet& pipelines,
 // "bsp.shadows", "bsp", "bsp.liquids" and "bsp.sky": the map into the cleared targets.
 // `with_over` false leaves "bsp.liquids" out for the caller's `encode_bsp_over` after the models
 // and flames: that pass writes no depth, so whatever is drawn after it is drawn over the
-// see-through faces in front of it (a torch behind a teleporter's face shown in it).
+// see-through faces in front of it (a torch behind a teleporter's face shown in it). `open` false
+// leaves "bsp.sky" out for the caller's `open_sky` after its figures (bsp_sky_wall.hpp).
 void encode_bsp(const BspDraw& draw, const gpu::PipelineSet& pipelines, render::FrameRecorder& rec,
                 wgpu::CommandEncoder& encoder, const render::FrameTargets& targets,
-                const render::FrameGroup& frame, bool with_over = true);
+                const render::FrameGroup& frame, bool with_over = true, bool open = true);
 // "bsp.liquids" alone (`encode_bsp` with `with_over` false drew the rest): the see-through faces
 // blended over the frame as it is, the depth tested and kept. Nothing when none is see-through or
 // none can be on screen (`over_drawn`).

@@ -90,7 +90,6 @@ fn fs_air(in: AirVertex) -> FragmentOut {
   var clear = 1.0;
   var c = vec3f(0.0);
   let white = in.white;
-  let rough_light = vec3f(white * (body.flow.w + 0.6 * body.flow.z));
   let hue = in.hue;
   let eye_h = frame.eye.y - body.info.x;
   let stretches = select(kStretches.x, kStretches.y, slime.info.w > 0.05);
@@ -164,7 +163,8 @@ fn fs_air(in: AirVertex) -> FragmentOut {
     // Lit by the room; from below by the pool's own light and by what boils.
     let below = body.fume_light.rgb * (8.0 * body.fume_albedo.w * frame.world.y / kSunLuxCd) * exp(-h / 0.8) +
                 slime_boil(hue, eaten) * white * 0.16 * min(eaten, 1.2) * exp(-h / 0.35);
-    c += clear * (1.0 - through) * (body.fume_albedo.rgb * rough_light + below);
+    let room = white * (room_at(w.xz, body.flow.w) + 0.6 * body.flow.z);
+    c += clear * (1.0 - through) * (body.fume_albedo.rgb * room + below);
     clear *= through;
     tau_all += tau;
   }
