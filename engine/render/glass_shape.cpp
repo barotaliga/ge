@@ -2,7 +2,7 @@
 // which of its triangles each can mirror, and the depth of the level turned over them.
 //
 // ge:summary The panes' mirrored depth: the level's bare triangles turned over each pane's plane
-// ge:keywords glass window mirror planar-reflection depth stencil encode_glass_shape GlassShape
+// ge:keywords glass window mirror planar-reflection depth stencil encode_glass_shape glass-shape
 // ge:keywords set_glass_level mirrored-edges
 // ge:skill render
 // ge:test tests/render_glass_test.cpp
