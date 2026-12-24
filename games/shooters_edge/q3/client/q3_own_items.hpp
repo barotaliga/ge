@@ -20,8 +20,9 @@ namespace shooters_edge::client {
 
 // Ours by its own name (classic/own_items.hpp's, own_weapons.hpp's) when the rules play with ours
 // (`sv_wear se`), for each of the ways this game draws one: carried, its grip at the origin; a
-// weapon lying; or any other item in its place. False: not read, or none is named so.
-enum class Q3OwnPlace : uint8_t { held, weapon, item };
+// weapon lying; any other item in its place; or what a weapon throws, flying. False: not read, or
+// none is named so.
+enum class Q3OwnPlace : uint8_t { held, weapon, item, shot };
 bool q3_read_own_thing(const ThingsRead& r, std::string_view name, Q3OwnPlace place, Q3Thing& out);
 
 }  // namespace shooters_edge::client

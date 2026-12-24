@@ -437,7 +437,7 @@ struct Listen {
   std::vector<std::string> centres;  // its centre prints, in order ("" clears the last)
   // The lines a single-player program stuffed into his console other than `bf` (counted in
   // `bonuses`) and the load menu's, for the window's console to run.
-  std::vector<std::string> stuffed;
+  std::vector<std::string> stuffed;  // take them with `listen_stuffed`
   // A save of Quake II's game the next match started loads (ListenHost::load), and its name.
   std::vector<uint8_t> load;
   std::string load_name;
@@ -684,6 +684,10 @@ void listen_frame(Listen& l, sh::MoveCmd cmd);
 // The frames `wall_s` more wall time makes due, each with `cmd`; returns how many ran.
 int listen_advance(Listen& l, double wall_s, const sh::MoveCmd& cmd);
 
+// What the program stuffed into the player's console since the last take, as one text: a line may
+// come in pieces (classic/protocol/stuff_filter.hpp), each an event of its own.
+std::string listen_stuffed(Listen& l);
+
 // What the camera and the HUD read of the player, in map units.
 struct PlayerState {
   int entity = 1;
@@ -731,6 +735,9 @@ struct Missile {
   // A glowing ball the game's own drawer draws and lights: only its trail is the shared loop's
   // (`trail_only`, a nail of that game's too), and the way it flew for what it strikes.
   bool plasma = false, trail_only = false;
+  // A bomb of ours the game's own drawer draws: its fuse burns, the burning end here (map units).
+  bool fuse = false;
+  sh::Vec3f fuse_at{0, 0, 0};
   uint32_t tint = 0;    // the colour it shines in, 0xRRGGBB; 0 its kind's own
   bool streak = false;  // Quake II's blaster bolt (its blaster bit): specks behind it
   // Quake II's other marks by its effect bits (q2_look.hpp's Q2Look::Missile as a number: a

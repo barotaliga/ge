@@ -15,6 +15,7 @@
 // ge:keywords lab gpu relight living-light light-field shadow figure blast bounce lamps solve-time
 // ge:skill render labs
 // ge:test tests/render_relight_test.cpp
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -50,65 +51,6 @@ uint32_t mix(uint32_t h, const std::vector<T>& v) {
   const auto* p = reinterpret_cast<const unsigned char*>(v.data());
   for (size_t i = 0; i < v.size() * sizeof(T); i++) h = (h ^ p[i]) * 16777619u;
   return h;
-}
-
-struct Ball {
-  double at[3], size[3];
-};
-
-// A ball as rings of quads, its middle and half sizes in the model's frame.
-void add_ball(ge::render::MorphModel& m, const Ball& b) {
-  constexpr int kAround = 20, kUp = 12;
-  const auto first = static_cast<uint32_t>(m.uv.size() / 2);
-  for (int j = 0; j <= kUp; j++) {
-    for (int i = 0; i <= kAround; i++) {
-      const double a = i * 6.283185307179586 / kAround,
-                   e = (j / double{kUp} - 0.5) * 3.141592653589793;
-      const double way[3] = {libm::cos(e) * libm::sin(a), libm::sin(e),
-                             libm::cos(e) * libm::cos(a)};
-      double n[3], len = 0;
-      for (int k = 0; k < 3; k++) {
-        m.positions[0].push_back(static_cast<float>(b.at[k] + way[k] * b.size[k]));
-        n[k] = way[k] / b.size[k];
-        len += n[k] * n[k];
-      }
-      for (const double k : n) m.normals[0].push_back(static_cast<float>(k / std::sqrt(len)));
-      m.uv.push_back(static_cast<float>(i) / kAround);
-      m.uv.push_back(static_cast<float>(j) / kUp);
-    }
-  }
-  for (uint32_t j = 0; j < kUp; j++) {
-    for (uint32_t i = 0; i < kAround; i++) {
-      const uint32_t p = first + j * (kAround + 1) + i, q = p + kAround + 1;
-      for (const uint32_t k : {p, p + 1, q + 1, p, q + 1, q}) m.indices.push_back(k);
-    }
-  }
-}
-
-// Somebody 1.8 m tall made of balls, one arm held out before the chest: a figure that shades
-// itself.
-ge::render::MorphModel stand_in() {
-  ge::render::MorphModel m;
-  m.positions.resize(1);
-  m.normals.resize(1);
-  const Ball parts[] = {
-      {{0, 1.62, 0}, {0.13, 0.17, 0.14}},    {{0, 1.15, 0}, {0.24, 0.36, 0.17}},
-      {{-0.12, 0.42, 0}, {0.1, 0.44, 0.11}}, {{0.12, 0.42, 0}, {0.1, 0.44, 0.11}},
-      {{-0.33, 1.1, 0}, {0.08, 0.36, 0.09}}, {{0.2, 1.3, 0.34}, {0.07, 0.07, 0.36}}};
-  for (const Ball& b : parts) add_ball(m, b);
-  m.skin.width = m.skin.height = 4;
-  for (int i = 0; i < 16; i++) m.skin.rgba.insert(m.skin.rgba.end(), {172, 166, 156, 255});
-  m.skin.marks.assign(16, 0);
-  return m;
-}
-
-// The same body in brushed metal: a figure whose skin has a material.
-ge::render::MorphModel in_metal() {
-  ge::render::MorphModel m = stand_in();
-  auto& s = m.skin.surface;
-  s.width = s.height = 4;
-  for (int i = 0; i < 16; i++) s.rgba.insert(s.rgba.end(), {255, 90, 255, 255});
-  return m;
 }
 
 struct Wanted {
@@ -175,6 +117,23 @@ std::vector<Wanted> built_in_shots() {
       {"blast", "A BLAST BEHIND THE PILLAR", "A bright moving lamp left of the pillar.",
        "the pillar throws a shadow away from the blast; the far walls warmed by its bounce",
        blast});
+  // The first room flooded knee-deep: the same pool lit by one grey number, then by its grid.
+  static constexpr const char* kPools[][4] = {
+      {"slime-grey", "SLIME UNDER ONE GREY LIGHT", "slime", "SLIME UNDER THE LAMPS"},
+      {"water-grey", "WATER UNDER ONE GREY LIGHT", "water", "WATER UNDER THE LAMPS"},
+      {"lava-grey", "LAVA UNDER ONE GREY LIGHT", "lava", "LAVA UNDER THE LAMPS"}};
+  st::Shot flooded = look(1.4, 2.1, 4.4, -2.45, -0.3);
+  for (const auto& p : kPools) {
+    flooded.pool++;
+    flooded.pool_living = false;
+    out.push_back({p[0], p[1], "The room flooded, the pool lit by the mean of its light, grey.",
+                   "the pool the same all over, whatever lamp stands near it", flooded});
+    flooded.pool_living = true;
+    out.push_back({p[2], p[3], "The same pool lit by its own grid of light.",
+                   "bright and warm by the flames and under the lamp, dark behind the pillar, as "
+                   "the walls beside it",
+                   flooded});
+  }
   out.push_back(
       {"dark", "EVERY LAMP OUT", "The lamps at level 0: the bounce has followed them.",
        "the lava trough's glow on the walls round it and nothing left of the lamps' bounce",
@@ -270,7 +229,13 @@ void run(gl::Lab& lab) {
   }
   ge::gpu::Device& d = *device;
   st::Stage stage;
-  if (!st::create_stage(d, stage, world, field, w, h, {stand_in(), in_metal()})) {
+  if (file.empty() && std::any_of(shots.begin(), shots.end(), [&](const Wanted& s) {
+        return s.shot.pool >= 0 && lab.wants(s.id);
+      })) {
+    for (const char* liquid : {"slime-sludge", "", "lava-crusted"})
+      stage.pools.push_back({{-6, -5, 2, 5}, 0.35, liquid, {}, 0});
+  }
+  if (!st::create_stage(d, stage, world, field, w, h, {st::stand_in(), st::in_metal()})) {
     lab.fail("the living light's pipelines failed",
              "next: read the error lines above; run make shaders-check; skill: render");
     return;
@@ -292,6 +257,11 @@ void run(gl::Lab& lab) {
              p, Det::measured);
     if (frames > 0) pass_metrics(lab, d, stage, world, field, want, frames);
   }
+  for (const st::Pool& p : stage.pools) {
+    const std::string of = "pool." + (p.liquid.empty() ? std::string("water") : p.liquid);
+    lab.metric(of + ".build", p.ms_build, "ms", Det::measured);
+    lab.metric(of + ".light", p.ms_light, "ms", Det::measured);
+  }
   const int errors = static_cast<int>(d.errors.load());
   const int late = static_cast<int>(d.pipelines_after_load);
   lab.metric("gpu-errors", errors, "count");
@@ -310,7 +280,7 @@ const gl::LabSpec kSpec{
     "engine/render/relight.hpp",
     "render",
     "Is a world lit by the lamps its walls can see, live, with soft edges, a figure's own shadows "
-    "and a blast's bounce, and what does it cost?",
+    "and a blast's bounce, the liquids in it as the walls round them, and what does it cost?",
     {{"width", "640", "a view's width, px (16:9)"},
      {"scene", "", "a scene file instead of the built-in rooms (relight_scene.hpp)"},
      {"view", "", "the eye in a scene file's world: x,y,z,heading,pitch (m, rad)"},

@@ -12,10 +12,16 @@
 #include <iterator>
 #include <span>
 #include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
+#include "shooters_edge/profiles/thing_labels.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_lent_arms.hpp"
+#include "shooters_edge/q2/server/q2_own_arms.hpp"
 #include "shooters_edge/q2/server/q2_powers.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/q2/server/q2_spectate.hpp"
@@ -233,6 +239,64 @@ constexpr const char* kMatch =
     "if 17 xv 0 yb -58 string2 \"SPECTATOR MODE\" endif "
     "if 16 xv 0 yb -68 string \"Chasing\" xv 64 stat_string 16 endif ";
 
+// The model lying in the place of `item` (a row of the item table) under `s`'s looks, and its skin.
+std::string_view worn_model(const Q2Server& s, int item, int& skin) {
+  const std::string_view own = kSqItems[item].model;
+  for (const profiles::Look& l : s.looks)
+    if (l.from == own) {
+      skin = l.skin;
+      return l.to;
+    }
+  return own;
+}
+
+// What a player reads and sees for item number `n` of `s`: its own name and picture, or those of
+// what another game (`sv_wear`) puts in its place, as that game's own bar has them. A picture of
+// another game's is a whole path, "/icons/iconw_shotgun.tga".
+struct Shown {
+  std::string name, icon;
+};
+Shown shown(const Q2Server& s, int n) {
+  const Numbered& r = *row_of(n, s.opt.pack);
+  Shown out{r.name, r.icon};
+  const std::string_view cn = r.classname;
+  const auto place = [&](SqArsenal arsenal) {  // the arsenal's weapon in the item's place
+    const int first = sq_arsenal_first(arsenal);
+    for (int w = first; w < first + sq_arsenal_size(arsenal); w++)
+      if (sq_weapon_number(w, s.opt.pack) == n) return w;
+    return -1;
+  };
+  if (s.worn_ours) {
+    if (const gc::OwnArm* a = sq_own_arm(place(SqArsenal::own)))
+      out.name = profiles::own_title(a->name);
+    return out;
+  }
+  const gc::LentThings* lent = s.lent != nullptr ? s.lent->things : nullptr;
+  profiles::ThingLabel label;
+  if (const SqLentArm* a = sq_lent_arm(s.lent, place(SqArsenal::own))) {
+    label = {a->row->title, a->row->icon};
+  } else {
+    std::string_view model;
+    int skin = 0;
+    if (const int w = s.worn_arms != SqArsenal::own ? place(s.worn_arms) : -1; w >= 0)
+      model = kSqWeapons[w].view_model;
+    else if (const int item = sq_item(cn, s.opt.pack); item >= 0)
+      model = worn_model(s, item, skin);
+    if (model.empty() || (s.looks.empty() && s.worn_arms == SqArsenal::own)) return out;
+    label = profiles::thing_label(model, skin, lent);
+    if (label.icon == "pics/" + out.icon + ".pcx") return out;  // its own model: its own name
+  }
+  if (!label.name.empty()) out.name = label.name;
+  if (!label.icon.empty()) out.icon = "/" + std::string(label.icon);
+  return out;
+}
+
+// The picture of item number `n`, by `Q2Server::item_images`; 0 none.
+int16_t picture(const Q2Server& s, int n) {
+  return n > 0 && static_cast<size_t>(n) < s.item_images.size() ? s.item_images[size_t(n)]
+                                                                : int16_t{0};
+}
+
 int16_t clamp16(double v) { return static_cast<int16_t>(std::clamp(v, -32768.0, 32767.0)); }
 
 // The image index of `name`, registered at the map's start; 0 when it is not.
@@ -335,10 +399,18 @@ void bar_start(Q2Server& s) {
   };
   const auto list = numbered(s.opt.pack);
   add("i_health");
-  for (size_t n = 1; n < list.size(); n++) add(list[n].icon);
-  add("i_help");
   w.item_names.assign(list.size(), std::string());
-  for (size_t n = 1; n < list.size(); n++) w.item_names[n] = list[n].name;
+  s.item_images.assign(list.size(), int16_t{0});
+  std::vector<std::string> icons(list.size());
+  for (size_t n = 1; n < list.size(); n++) {
+    Shown it = shown(s, static_cast<int>(n));
+    add(it.icon);
+    w.item_names[n] = std::move(it.name);
+    icons[n] = std::move(it.icon);
+  }
+  add("i_help");
+  for (size_t n = 1; n < list.size(); n++)
+    s.item_images[n] = static_cast<int16_t>(image(s, icons[n]));
 }
 
 void bar_rows(Q2Server& s) {
@@ -356,7 +428,7 @@ void bar_rows(Q2Server& s) {
     st[1] = clamp16(std::max(p.health, -99.0f));  // never below −99
     const SqAmmo ammo = kSqWeapons[p.hand.weapon].ammo;
     if (ammo != SqAmmo::none) {
-      st[2] = static_cast<int16_t>(image(s, sq_numbered(ammo_number(ammo, pack), pack).icon));
+      st[2] = picture(s, ammo_number(ammo, pack));
       st[3] = clamp16(p.body.ammo[static_cast<int>(ammo)]);
     }
     const int cells = p.body.ammo[static_cast<int>(SqAmmo::cells)];
@@ -367,19 +439,17 @@ void bar_rows(Q2Server& s) {
     } else if (worn) {
       constexpr const char* kWorn[] = {"", "item_armor_jacket", "item_armor_combat",
                                        "item_armor_body"};
-      st[4] = static_cast<int16_t>(image(
-          s, sq_numbered(sq_number_of(kWorn[static_cast<int>(p.body.armour)], pack), pack).icon));
+      st[4] = picture(s, sq_number_of(kWorn[static_cast<int>(p.body.armour)], pack));
       st[5] = clamp16(p.body.armour_count);
     }
-    if (p.body.selected > 0)
-      st[6] = static_cast<int16_t>(image(s, sq_numbered(p.body.selected, pack).icon));
+    if (p.body.selected > 0) st[6] = picture(s, p.body.selected);
     st[12] = static_cast<int16_t>(p.body.selected > 0 ? p.body.selected : -1);
     if (p.picked > 0 && s.level_time <= p.picked_at + 3.0) {
-      st[7] = static_cast<int16_t>(image(s, sq_numbered(p.picked, pack).icon));
+      st[7] = picture(s, p.picked);
       st[8] = static_cast<int16_t>(1056 + p.picked);
     }
     if (const SqPower* pw = sq_first_power(p, s.level_time)) {
-      st[9] = static_cast<int16_t>(image(s, sq_numbered(sq_number_of(pw->item, pack), pack).icon));
+      st[9] = picture(s, sq_number_of(pw->item, pack));
       // Whole seconds left, rounded down, from the frames left.
       const auto frames = static_cast<int64_t>((p.*pw->until - s.level_time) * 10.0 + 1e-6);
       st[10] = static_cast<int16_t>(frames / 10);
@@ -392,8 +462,7 @@ void bar_rows(Q2Server& s) {
       st[11] = static_cast<int16_t>(image(s, "i_help"));
     } else if (p.help_unread == 0 && (gun == nullptr ? 2 : gun->number) != 2 &&
                (hand_of(s, i) == 2 || fight_fov(s, i) > 91)) {
-      st[11] = static_cast<int16_t>(
-          image(s, sq_numbered(sq_weapon_number(p.hand.weapon, pack), pack).icon));
+      st[11] = picture(s, sq_weapon_number(p.hand.weapon, pack));
     }
     // A screen over the bar; the scoreboard always while dead or between levels in deathmatch.
     const bool dead = !p.alive && !s.clients[i].spectator;  // a spectator is not dead

@@ -6,15 +6,21 @@
 //
 // ge:summary Tests for the named skies a classic map may stand under
 // ge:keywords test brush sky mood mood_named mood_over mood_for sky-row row_for far-land
+// ge:keywords sky_on_map cloud-before-the-sun
 // ge:skill brush testing
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <set>
 #include <string>
+#include <vector>
 
 #include "brush/app/bsp_sky.hpp"
 #include "brush/app/sky_moods.hpp"
 #include "brush/sky_row.hpp"
 #include "check.hpp"
 #include "render/far_land.hpp"
+#include "render/sky_lamp.hpp"
 
 namespace {
 
@@ -124,6 +130,76 @@ TEST(the_maps_own_sun_turns_a_moods_and_leaves_its_hour) {
   const double up = n.moon_elevation;
   CHECK(ba::sun_at_maps(n, 0, 60));
   CHECK(n.moon_elevation == up && std::abs(n.moon_azimuth - 90) < 1e-9);
+}
+
+TEST(a_cloud_before_the_sun_dims_the_skys_light_and_it_comes_back) {
+  // Twenty minutes under each sky, a look every 5 s.
+  const auto spread = [](const char* mood) {
+    const ba::SkyPick p = ba::mood_over(picked(0.3, 0.3, 0.5, "dm3"), *ba::mood_named(mood));
+    double least = 1, most = 0;
+    int turns = 0;
+    bool dim = false;
+    ge::render::SkyLamp lamp;
+    std::vector<double> level;
+    for (int t = 0; t < 1200; t += 5) {
+      ge::render::FrameView v;
+      ba::dress_sky(v, p, 0, t);
+      level.push_back(ge::render::update_sky_lamp(lamp, v).level);
+    }
+    const double whole = *std::max_element(level.begin(), level.end());
+    for (const double l : level) {
+      const double open = l / whole;
+      least = std::min(least, open), most = std::max(most, open);
+      if (dim ? open > 0.9 : open < 0.7) dim = !dim, ++turns;
+    }
+    return std::array<double, 3>{least, most, double(turns)};
+  };
+  const auto fair = spread("fair");
+  CHECK(fair[0] < 0.7 && fair[0] >= 0.5 && fair[1] > 0.95);
+  CHECK(fair[2] >= 2);
+  // A painted sky has no cloud of its own that drifts: its light holds still.
+  const auto painted = spread("lavender");
+  CHECK(painted[0] > 0.97);
+}
+
+TEST(a_nights_sky_is_as_dim_beside_the_lamps_as_it_looks) {
+  const auto on_map = [](const char* mood) {
+    const ba::SkyPick p = ba::mood_over(picked(0.3, 0.3, 0.5, "dm3"), *ba::mood_named(mood));
+    ge::render::FrameView v;
+    ba::dress_sky(v, p, 0, 0);
+    v.sky_lift = p.sky_light * p.sky_seen;
+    const ge::render::SkyLight light = ge::render::sky_light(v, {.strength = 10});
+    const ge::bake::SkyDome dome = ba::sky_on_map(light, v, p.tint);
+    double level = 0;
+    for (int i = 0; i < ge::bake::kDomePieces; ++i)
+      level += ge::bake::dome_level_share(i) * double{dome.light[size_t(i)][1]};
+    return level;
+  };
+  const double noon = on_map("fair"), moon = on_map("moonlit"), lid = on_map("lavender");
+  CHECK(noon > 1 && noon < 5);
+  CHECK(lid > 0.5 && lid < 5);
+  CHECK(moon > 0.05 && moon < noon);
+}
+
+// A red sky lights stone warm, not red all through, and no brighter than it looks.
+TEST(a_sky_of_one_strong_colour_lights_a_map_partly_white) {
+  const ba::SkyPick p = ba::mood_over(picked(0.5, 0.1, 0.1, "q3dm1"), *ba::mood_named("blood"));
+  ge::render::FrameView v;
+  ba::dress_sky(v, p, 0, 0);
+  v.sky_lift = p.sky_light * p.sky_seen;
+  const ge::render::SkyLight light = ge::render::sky_light(v, {.strength = 10});
+  const ge::bake::SkyDome dome = ba::sky_on_map(light, v, p.tint);
+  std::array<double, 3> sky{}, given{};
+  for (size_t i = 0; i < size_t(ge::bake::kDomePieces); ++i)
+    for (size_t k = 0; k < 3; ++k) {
+      sky[k] += double{light.dome.light[i][k]} * p.tint[k];
+      given[k] += double{dome.light[i][k]};
+    }
+  CHECK(sky[0] > 4 * sky[2]);
+  CHECK(given[0] > given[2]);
+  CHECK(given[0] / given[2] < 0.7 * sky[0] / sky[2]);
+  const double luminance = 0.2126 * sky[0] + 0.7152 * sky[1] + 0.0722 * sky[2];
+  CHECK(std::abs(given[0] / luminance - 1) < 0.01);
 }
 
 TEST(a_row_is_found_by_the_maps_name) {

@@ -7,6 +7,7 @@
 // ge:skill shooter classicenhance
 // ge:test tests/shooters_edge_remix_test.cpp
 #include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_names.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -42,7 +43,7 @@ constexpr std::string_view kWhoseValues =
 // Every game's weapons, items and figures are drawn and played in every other's.
 constexpr std::string_view kItemsValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III "
-    "Arena's; rtcw: Return to Castle Wolfenstein's, in Quake and QuakeWorld; se: Shooter's "
+    "Arena's; rtcw: Return to Castle Wolfenstein's; se: Shooter's "
     "Edge's own weapons, ammunition, armour and health, in Quake and "
     "QuakeWorld, with no second game needed";
 constexpr std::string_view kEveryGameValues =
@@ -94,7 +95,8 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .fallback = "",
               .flags = kServerSetting,
               .help = "Whose items a map is played with under classic remix, from the next map; "
-                      "the HUD follows them.",
+                      "the HUD follows them. Return to Castle Wolfenstein takes the others' "
+                      "weapons only, fired from its own guns.",
               .kind = ge::console::CvarKind::text,
               .values = kItemsValues,
               .related = "cr_monsters cr_player cr_sounds"},
@@ -384,12 +386,14 @@ std::string_view items_game(const RemixSettings& s, std::string_view played) {
 
 const profiles::RemixArsenal* lent_arsenal(std::string_view played, std::string_view items) {
   const profiles::LentPlaces* at = profiles::lent_places(played, items);
-  const server::GameModule* m = at != nullptr ? server::game_module(items) : nullptr;
-  if (m == nullptr || m->lends_things == nullptr) return nullptr;
+  const ge::classic::LentThings* things = at != nullptr ? server::lent_things(items) : nullptr;
+  if (things == nullptr) return nullptr;
   // Made once a pair and kept: what is worn is told apart by its row's address.
-  static std::map<const profiles::LentPlaces*, std::unique_ptr<profiles::LentRemix>> made;
-  std::unique_ptr<profiles::LentRemix>& own = made[at];
-  if (own == nullptr) own = profiles::lent_remix(*at, *m->lends_things);
+  static std::map<std::pair<const profiles::LentPlaces*, const ge::classic::LentThings*>,
+                  std::unique_ptr<profiles::LentRemix>>
+      made;
+  std::unique_ptr<profiles::LentRemix>& own = made[{at, things}];
+  if (own == nullptr) own = profiles::lent_remix(*at, *things);
   return &own->row;
 }
 
@@ -456,6 +460,10 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   const profiles::RemixLooks* looks = r.mod_rules ? nullptr : worn_looks(s, r.state, played);
   const profiles::RemixArms* arms =
       r.mod_rules || !r.state.on ? nullptr : profiles::remix_arms(played, items_game(s, played));
+  if (const ClientModule* rules = client_module(played); arms == nullptr && !r.mod_rules &&
+                                                         r.state.on && rules != nullptr &&
+                                                         rules->lent_arms != nullptr)
+    arms = rules->lent_arms(items_game(s, played));
   const profiles::OwnRemix* ours =
       r.mod_rules || !asks_ours(s) ? nullptr : profiles::own_remix(played);
   const profiles::RemixFigure* figure = worn_figure(s, r.state, played);
@@ -510,6 +518,7 @@ std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::
                                    : r.ours != nullptr ? profiles::own_remix_lines(*r.ours)
                                                        : own;
   if (r.worn != nullptr && r.worn->by_row) lines.emplace_back("set arsenal_by_row 1");
+  for (std::string& line : worn_name_lines(r)) lines.push_back(std::move(line));
   if (r.looks != nullptr) lines.push_back("set sv_wear \"" + std::string(r.looks->items) + "\"");
   if (r.arms != nullptr) lines.push_back("set sv_wear \"" + std::string(r.arms->items) + "\"");
   if (r.physics != nullptr)

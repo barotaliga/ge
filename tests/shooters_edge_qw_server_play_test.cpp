@@ -715,6 +715,27 @@ TEST(stuffed_lines_the_client_does_not_answer_wait_for_the_console) {
         c[0].to_run[1] == "echo hello");
 }
 
+// A line a program writes a piece at a time (a map's fog changing as the player walks) is one line
+// for the console, not a word of it a line; one with no break at all still runs.
+TEST(a_line_stuffed_in_pieces_is_one_line) {
+  auto owned = std::make_unique<Rig>();
+  Rig& rig = *owned;
+  CHECK(rig.start(cn::ServerConfig{}));
+  gn::Transport ct[1];
+  auto c = std::make_unique<cn::QwClientEnd[]>(1);
+  CHECK(play(rig, ct, c.get(), 1));
+  c[0].to_run.clear();
+  for (const char* piece : {"\nfog ", "0", ".", "03", " 0.8 0.46 ", "0.24\n", "echo end"})
+    cn::stuff(rig.server, 0, piece);
+  for (int f = 0; f < 30; f++) {
+    rig.frame();
+    cn::client_tick(c[0], rig.now);
+  }
+  CHECK_MSG(c[0].to_run.size() == 2, std::to_string(c[0].to_run.size()));
+  CHECK(c[0].to_run.size() == 2 && c[0].to_run[0] == "fog 0.03 0.8 0.46 0.24" &&
+        c[0].to_run[1] == "echo end");
+}
+
 // A program with `items2` (Dissolution of Eternity's) sends its second word above bit 23 of the
 // items stat, where its HUD reads the pack's guns and powers; without it the top four bits carry
 // the runes (`serverflags`), as the base game's status bar reads them.

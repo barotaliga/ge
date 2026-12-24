@@ -99,7 +99,7 @@ TEST(living_mood_reads_the_lightmap) {
 // The lamps light the fixture's faces, and each lamp follows the level of its style.
 TEST(living_light_of_the_fixture) {
   const Map m = fixture_map();
-  const LivingInput in = input_of(m);
+  LivingInput in = input_of(m);
   CHECK(!in.light.lights.empty());
   ge::relight::Spec spec;
   spec.spacing = 0.25;
@@ -238,4 +238,112 @@ TEST(living_light_told_to_stop_keeps_nothing) {
   store.write = [&](const std::string&, std::span<const uint8_t>) { written++; };
   CHECK(living_light(m, input_of(m), spec, nullptr, &store).field.tiles.empty());
   CHECK(written == 0);
+}
+
+// A shut door stops light as its box would: solid on every side. Seen through, or with a side of
+// its box less than half filled, it does not.
+TEST(living_door_fills_its_box) {
+  // A box of 8 x 64 x 96 units, its faces six squares of two triangles.
+  Map m;
+  m.textures.emplace_back();
+  m.textures[0].name = "door01";
+  const float size[3] = {8, 64, 96};
+  for (int axis = 0; axis < 3; ++axis)
+    for (int side = 0; side < 2; ++side) {
+      Surface s;
+      s.texture = 0;
+      s.first = uint32_t(m.indices.size());
+      s.count = 6;
+      const int u = (axis + 1) % 3, v = (axis + 2) % 3;
+      const float corner[6][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 0}, {1, 1}, {0, 1}};
+      for (const float* c : corner) {
+        Vertex p{};
+        p.pos[axis] = side == 0 ? 0 : size[axis];
+        p.pos[u] = c[0] * size[u];
+        p.pos[v] = c[1] * size[v];
+        m.indices.push_back(uint32_t(m.vertices.size()));
+        m.vertices.push_back(p);
+      }
+      m.surfaces.push_back(s);
+    }
+  m.models.emplace_back();
+  m.models[0].first_surface = 0;
+  m.models[0].surface_count = 6;
+  CHECK(fills_its_box(m, 0));
+
+  m.textures[0].name = "{grate";
+  CHECK(!fills_its_box(m, 0));
+  m.textures[0].name = "door01";
+  m.surfaces[3].alpha = 0.5f;
+  CHECK(!fills_its_box(m, 0));
+  m.surfaces[3].alpha = -1;
+  CHECK(fills_its_box(m, 0));
+
+  // Both broad sides a third as tall: the light passes over them.
+  for (uint32_t i = 0; i < 12; ++i)
+    if (m.vertices[i].pos[2] > 0) m.vertices[i].pos[2] = 32;
+  CHECK(!fills_its_box(m, 0));
+}
+
+// A brush model that waits where the map says is in the living light's scene there, on open
+// triangles: a door where it is drawn, a lift at its foot. A trigger, a train and one built round a
+// point of its own are not.
+TEST(living_scene_holds_models_at_rest) {
+  Map m;
+  m.textures.emplace_back();
+  // The world and five brush models, a level square each at z 100 (a lift has its foot at 0 too).
+  const auto square = [&m](float z) {
+    Surface s;
+    s.texture = 0;
+    s.first = uint32_t(m.indices.size());
+    s.count = 6;
+    const float corner[6][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 0}, {1, 1}, {0, 1}};
+    for (const float* c : corner) {
+      Vertex p{};
+      p.pos[0] = c[0] * 64;
+      p.pos[1] = c[1] * 64;
+      p.pos[2] = z;
+      p.nrm[2] = 1;
+      m.indices.push_back(uint32_t(m.vertices.size()));
+      m.vertices.push_back(p);
+    }
+    m.surfaces.push_back(s);
+  };
+  const char* kinds[] = {"", "func_door", "func_plat", "trigger_once", "func_train", "func_wall"};
+  for (size_t i = 0; i < std::size(kinds); ++i) {
+    Model model;
+    model.first_surface = uint32_t(m.surfaces.size());
+    square(100);
+    if (i == 2) square(0);
+    model.surface_count = uint32_t(m.surfaces.size()) - model.first_surface;
+    m.models.push_back(model);
+    if (i == 0) continue;
+    Entity e;
+    e.pairs = {{"classname", kinds[i]}, {"model", "*" + std::to_string(i)}};
+    if (i == 5) e.pairs.emplace_back("origin", "8 0 0");
+    m.entities.push_back(e);
+  }
+
+  const MapScene w = map_scene(m, {}, {.world_only = true, .resting = true});
+  CHECK(w.surface.size() == 8);  // the world's two, the door's two, the lift's four
+  CHECK(w.scene.tri_open.size() == w.surface.size());
+  for (size_t t = 0; t < w.surface.size(); ++t) {
+    const size_t model = model_of(m, w.surface[t]);
+    CHECK(model < 3);
+    CHECK(w.scene.tri_open[t] == (model == 0 ? 0 : 1));
+    double p[3];
+    middle_of(w, t, p);
+    // The lift waits all of its own height but 8 under where it is drawn.
+    const double z = w.surface[t] == 3 ? -92 : model == 2 ? 8 : 100;
+    CHECK(std::fabs(p[1] - z * kUnitM) < 1e-4);
+  }
+
+  m.entities[1].pairs.emplace_back("targetname", "t1");  // called: it waits at its top
+  CHECK(models_at_rest(m)[2].known && models_at_rest(m)[2].off[1] == 0);
+  m.entities[1].pairs.emplace_back("height", "40");
+  m.family = Family::v46;
+  CHECK(std::fabs(models_at_rest(m)[2].off[1] + 40 * float(kUnitM)) < 1e-5f);
+
+  const MapScene still = map_scene(m, {}, {.world_only = true});
+  CHECK(still.surface.size() == 2 && still.scene.tri_open.empty());
 }

@@ -258,7 +258,7 @@ TEST(the_solid_faces_sets_leave_out_what_a_solid_face_never_is) {
                 clear = in_set({"solid", "clear"}, entry), dull = in_set({"solid", "dull"}, entry);
     for (std::string_view name : {"teleport", "map_sky", "fast_sky"})
       CHECK_MSG(whole.contains(name) && !solid.contains(name), entry);
-    for (std::string_view name : {"area_fog", "flat_fog"})
+    for (std::string_view name : {"area_fog", "flat_fog_at"})
       CHECK_MSG(solid.contains(name) && !clear.contains(name), entry);
     CHECK_MSG(solid.contains("finish_lit") && !dull.contains("finish_lit"), entry);
     // A half float is stored whole with or without the fog.
@@ -319,7 +319,8 @@ TEST(a_still_walls_shader_holds_nothing_of_a_movers_light) {
   CHECK(wall.find("relight_surface(") != std::string::npos);
   CHECK(wall.find("mover_lights(") == std::string::npos);
   CHECK(wall.find("lightmap(") == std::string::npos);
-  CHECK(other.find("relight_surface(") == std::string::npos);
+  // A door at rest takes the light of the sheet it lies on, and its own as it moves off.
+  CHECK(other.find("relight_surface(") != std::string::npos);
   CHECK(other.find("mover_lights(") != std::string::npos);
 }
 

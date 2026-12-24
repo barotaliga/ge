@@ -55,6 +55,7 @@
 #include "lab/model_sheets.hpp"
 #include "lab/raster.hpp"
 #include "shooters_edge/view/hand.hpp"
+#include "shooters_edge/view/held_run.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "viewmodel/arm.hpp"
 #include "viewmodel/raster.hpp"
@@ -245,9 +246,11 @@ void animations(ge::lab::Lab& lab, const se::WeaponLook& look, const std::vector
     std::vector<vm::HeldModel> set = game_set;
     set[static_cast<size_t>(look.weapon)] = s.held;
     for (const vm::HeldClip& clip : s.held.clips) {
+      if (clip.name == se::kRunPiece) continue;  // played with the clip it goes on from
       const bool fire = clip.name == "fire";
-      const double fps = clip.fps;
-      const int frames = clip.count + static_cast<int>(fps * 0.25);  // and a rest after
+      const int index = find_held_clip(s.held, clip.name);
+      const double fps = 20;
+      const int frames = static_cast<int>((se::run_s(s.held, index) + 0.25) * fps) + 1;
       se::Hand hand;
       se::HandInput in;
       in.weapon = look.weapon;
@@ -262,9 +265,7 @@ void animations(ge::lab::Lab& lab, const se::WeaponLook& look, const std::vector
       for (int k = 0; k < frames; ++k) {
         in.fired = fire && k == 0;
         se::HandFrame f = se::step_hand(hand, in, game, set, view, 1.0 / fps);
-        if (!fire)
-          vm::held_clip_frames(s.held, find_held_clip(s.held, clip.name), k / fps, false, f.frame_a,
-                               f.frame_b, f.frame_t);
+        if (!fire) se::run_frames(s.held, index, k / fps, f.frame_a, f.frame_b, f.frame_t);
         float mv[3];
         muzzle_view(s.held, f.placement, mv);
         vm::StageLights l = vm::stage_lights(vm::StageLight::torch, view, mv);
@@ -329,13 +330,14 @@ void animations(ge::lab::Lab& lab, const se::WeaponLook& look, const std::vector
         why += "); the GIF has the same frames";
         lab.note(why);
       }
-      lab.metric(stem + ".frames", clip.count, "count");
+      lab.metric(stem + ".frames", se::run_end(s.held, index) - clip.first + 1, "count");
       lab.table(path);
       std::vector<std::vector<Picture>> one;
       one.reserve(strip.size());
       for (const Picture& p : strip) one.push_back({p});
       std::string caption = row_labels[si];
-      caption += ": the clip `" + clip.name + "` (" + std::to_string(clip.count);
+      caption += ": the clip `" + clip.name + "` (" +
+                 std::to_string(se::run_end(s.held, index) - clip.first + 1);
       caption +=
           " frames at " + std::to_string(int(fps)) + " a second), first person by the torch ";
       caption += fire ? "from the shot (the kick and the flash on it)" : "at rest";

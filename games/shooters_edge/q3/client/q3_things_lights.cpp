@@ -173,8 +173,11 @@ bool Q3Things::read(const ThingsRead& r) {
   looks_.read(r);
   wound_hole_ = q3_material_of(r, "gfx/damage/bullet_mrk");
   wound_stain_ = q3_material_of(r, "bloodMark");
-  gore_flesh_ = q3_material_of(r, "models/gibs/gibs");  // the game's own sheet of flesh and bone
-  gore_kept_.clear();                                   // built against the last map's materials
+  fallen_.read(r);
+  for (Figure& fig : figures_) {
+    const cc::Q3FigureAsk ask = cc::q3_figure_ask_of(fig.key);
+    fig.fallen = fallen_.add_look(fig.files, fig.look, ask.model, ask.head_model);
+  }
 
   // A figure may be drawn twice over (a shell, or a second view's level of detail).
   Size all = figure_size_;
@@ -188,8 +191,7 @@ bool Q3Things::read(const ThingsRead& r) {
   all += bases_.room();
   all += looks_.room();
   all += Size{2, uint32_t(4 * kMostWounds), uint32_t(6 * kMostWounds)};  // a hole and a stain each
-  all += figure_size_.times(kGorePieceRoom);  // r_gore's torn pieces, each a figure folded
-  all += Size{1, kGoreCapVerts, kGoreCapVerts}.times(kGorePieceRoom);  // and their caps
+  all += Q3Fallen::room(figure_size_);
   room_.meshes = all.meshes;
   room_.vertices = all.vertices;
   room_.indices = all.indices;
@@ -431,9 +433,12 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
   // where its shots leave it.
   if (const Q3WornArm* ours = worn_arm(fig.weapon);
       ours != nullptr && ours->gripped && ours->has_held) {
-    const Vec3f tip = at_eye + view.forward * kOwnMuzzle[0] + view.right * kOwnMuzzle[1] +
-                      view.up * kOwnMuzzle[2] + gun_shift_;
+    const Vec3f under = at_eye + view.forward * kOwnMuzzle[0] + view.right * kOwnMuzzle[1] +
+                        view.up * kOwnMuzzle[2] + gun_shift_;
+    const Vec3f tip = f.fx->hand_tip_drawn ? f.fx->hand_tip : under;
     effects_.muzzle(fig.client, {tip.x, tip.y, tip.z});
+    tip_now_ = tip;
+    tip_drawn_now_ = true;
     return;
   }
   // Another game's weapon in the slot: its own view model at the eye, as its own game draws it.

@@ -80,7 +80,7 @@ void read_streams(Listen& l, const sv::RulesCommon& s, bool clear = true) {
     }
     for (size_t i = first; i < l.effects.size(); i++)
       if (l.effects[i].kind == EffectKind::explosion && l.effects[i].code != 12)  // 12: its own
-        l.explosions.push_back(l.effects[i].at);
+        take_blast(l, l.effects[i].at, l.effects[i].code);
     for (const sv::NetEvent& ev : out.events) take_named(l, ev);
   }
   if (!clear) return;  // the door routes them to the clients, then empties them

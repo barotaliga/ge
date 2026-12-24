@@ -10,6 +10,7 @@
 
 #include "shooters_edge/q2/defs/q2_body.hpp"
 #include "shooters_edge/q2/server/q2_arena_arms.hpp"
+#include "shooters_edge/q2/server/q2_lent_arms.hpp"
 #include "shooters_edge/q2/server/q2_own_arms.hpp"
 #if SE_BUILT_Q1
 #include "shooters_edge/q1/defs/q1_body.hpp"
@@ -187,6 +188,8 @@ bool sq_pick_up(int item, SqBody& b, bool deathmatch, int skill, double now, int
   const SqItem& it = kSqItems[item];
   if (b.ours)  // our own things worn: what they take the places of, by our amounts
     if (const std::optional<bool> taken = sq_own_pick_up(item, b, count)) return *taken;
+  if (b.lent != nullptr)  // another game's lent things worn, the same way
+    if (const std::optional<bool> taken = sq_lent_pick_up(item, b, count)) return *taken;
   if (b.worn != SqArsenal::own) {  // another game's weapons worn: its weapon and its amounts
     const SqWornTake t = sq_worn_take(b.worn, item);
     if (t.ammo != SqAmmo::none && it.kind == SqKind::weapon) {

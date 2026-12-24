@@ -40,9 +40,11 @@ struct GpuFrame {
   float flat_fog[4];
   float flat_more[4];
   // material.wgsl's Frame::area (the fog in areas: its range in metres, 0 none; its slices;
-  // metres a map unit) and Frame::screen (1 over the frame's width and height).
+  // metres a map unit; its share of the volume's depth), Frame::screen (1 over the frame's width
+  // and height) and Frame::living (`material_living_fog`).
   float area[4];
   float screen[4];
+  float living[4];
   // material.wgsl's Frame::distance (distance_fog.hpp): the air's fog, then the sky's own. Each its
   // colour and density, then its form (FogForm's number), its start, 1 over its length and the
   // measure (FogMeasure's number).

@@ -19,3 +19,8 @@ too, so the other choice is that one word.
 Checked in the window's lab (`se-client --remix-items=1`) with the real packs over Quake's free episode. A live
 server refuses remix on that episode (it takes the full game), so a match on one is still to be looked at where both full
 games are installed.
+
+Each arm, ammunition, armour and health also carries `title` (the item table's name, for the pickup words, the bar and
+the death lines) and `icon` (its picture's file, for the bars). A box of rounds shows
+the picture its weapon shows them by. The packs hold none of the armour and the large health, whatever the table
+names; those rows are empty, and the played game's own stay (M77gh).

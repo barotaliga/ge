@@ -25,6 +25,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -139,9 +140,10 @@ struct Relight {
   std::vector<float> level;        // as last set
   std::vector<relight::Glow> glows;
   std::vector<float> glow_level;
-  std::vector<RelightGuest> guest;  // kRelightGuests of them
-  std::vector<RelightView> views;   // by page
-  std::vector<uint32_t> view_of;    // a tile's page, ~0 for none
+  std::optional<bake::SkyDome> sky_built, sky_sent;  // the field's sky, and as last set
+  std::vector<RelightGuest> guest;                   // kRelightGuests of them
+  std::vector<RelightView> views;                    // by page
+  std::vector<uint32_t> view_of;                     // a tile's page, ~0 for none
   std::vector<uint32_t> free_views, held_views;
   std::vector<uint32_t> staged_jobs;
   std::vector<uint8_t> staged_info, staged_lamps;
@@ -177,6 +179,11 @@ void set_relight_levels(Relight& relight, std::span<const float> levels);
 // light on the room is the live bounce's, soft and a frame or two late; the face itself is the
 // game's to draw.
 void set_relight_glows(Relight& relight, std::span<const float> levels);
+// The sky as it is drawn now (render/sky_lamp.hpp), in place of the one the field was built under:
+// its light on the world is the live bounce's, soft and a few frames late, and costs the walls
+// nothing. A change too small to see (under 1 % of the sky's brightest piece) is let lie, so a sky
+// that stands still runs no pass. A field built without a dome keeps its even sky.
+void set_relight_sky(Relight& relight, const bake::SkyDome& sky);
 // The frame's guests and figures; writes the frame's buffers. Guests past kRelightGuests are
 // dropped, the last first, so hand the strongest over first. `seen`, the frame's own block: a wall
 // it doesn't show asks the guests with a fifth of the rays, enough for the light it throws on; a

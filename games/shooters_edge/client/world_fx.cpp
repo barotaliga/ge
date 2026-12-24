@@ -332,10 +332,10 @@ FxSwitches fx_switches(const look::Picture& picture) {
   s.blood_life_s = picture.blood_time > 0 ? picture.blood_time : -1;
   s.blood_amount = std::clamp(picture.blood_amount, 0.0, 3.0);
   s.blood_gibs = std::clamp(picture.blood_gibs, 0.0, 2.0);
-  s.ragdoll_gibs = picture.ce.ragdolls && picture.ragdoll_gibs;
-  s.gore = s.ragdoll_gibs && picture.gore;
+  s.ragdolls = picture.ce.ragdolls;
   s.respawns = picture.ce.respawns;
   s.shells = picture.ce.shells;
+  s.own_things = picture.own_things;
   return s;
 }
 
@@ -424,6 +424,7 @@ void step_fx_models(const FxScene& l, FxState& s, double t, FxFrame& out, Placed
   out.trails.clear();
   out.trail_lines.clear();
   out.orbs.clear();
+  out.creatures.clear();
   out.cases.clear();
   out.globes.clear();
   out.gusts.clear();
@@ -453,6 +454,71 @@ void step_fx_models(const FxScene& l, FxState& s, double t, FxFrame& out, Placed
     s.receivers.reset();
   }
   ge::detail::expire(s.marks, t);  // blood past r_blood_time gives its slot back
+}
+
+// What goes off about `p` (world m): the ball a monster threw that ended there this frame, or
+// `else_` where none did.
+fx::BlastOf thrown_there(const FxState& s, const double p[3], fx::BlastOf else_) {
+  constexpr double kNearM = 1.5;
+  if (!s.on.monsters) return else_;
+  for (const FxState::MonsterFlight& f : s.monster_gone) {
+    if (ge::core::hypot3(f.at.x - p[0], f.at.y - p[1], f.at.z - p[2]) >= kNearM) continue;
+    if (f.kind == fx::MonsterShot::void_ball) return fx::BlastOf::void_ball;
+    if (f.kind == fx::MonsterShot::lava) return fx::BlastOf::lava_ball;
+  }
+  return else_;
+}
+
+void burn_blast(const FxScene& l, FxState& s, const sh::Vec3f& boom, const BlastSays& says,
+                double t, FxFrame& out) {
+  double p[3];
+  put(engine_point(boom), p);
+  // The surface it went off against, if one is within a ball's reach of it: the nearest hit
+  // of six lines out of it.
+  double normal[3] = {0, 1, 0}, off = 0;
+  bool against = l.map && struck_along(*l.map, s.flights, boom, normal, &off);
+  if (!against) against = l.map && surface_near(*l.map, boom, normal, &off);
+  const size_t first = s.blasts.size();
+  const size_t thrown = out.births.size();
+  // A grenade's (by the game's word, else by the grenade that flew nearest it) burns less
+  // than a rocket's.
+  const fx::BlastOf of =
+      says.known
+          ? says.of
+          : thrown_there(
+                s, p, grenade_near(s.flights, boom) ? fx::BlastOf::grenade : fx::BlastOf::common);
+  fx::blast(p, against ? normal : nullptr, s.seed++, t, &s.blasts, &out.births, of);
+  const bool wet =
+      !says.no_ball && blast_under_water(l, s, s.blasts[first], against ? normal : nullptr, t, out);
+  if (says.no_specks || wet) out.births.resize(thrown);
+  // What it throws that falls meets what the frame draws (the pool collides); one flung out of
+  // the view has the floor under the blast to come down on, and hops there.
+  if (l.map) {
+    // From a little over the blast (it goes off just inside what it struck, a floor's top),
+    // down through the world and its brush entities (a lift's floor is one).
+    const sh::Vec3f over = {boom.x, boom.y, boom.z + kOverBlastU};
+    double floor_y = floor_under(*l.map, over, {over.x, over.y, over.z + kNearSurfaceU});
+    if (l.server) {
+      const sh::HullTrace tr =
+          sh::trace_move(*l.server, over, {0, 0, 0}, {0, 0, 0},
+                         {over.x, over.y, over.z - kFloorReachU}, sh::kTraceNoMonsters, -1);
+      if (!tr.startsolid && tr.fraction < 1) floor_y = std::max(floor_y, engine_point(tr.endpos).y);
+    }
+    for (size_t i = thrown; i < out.births.size(); ++i) {
+      ge::render::Particle& q = out.births[i];
+      if (q.fall <= 0.5f || q.floor_y > -1e8f) continue;
+      q.floor_y = static_cast<float>(floor_y);
+      if (q.bounce <= 0) q.bounce = ge::render::kSurfaceBounce;
+    }
+  }
+  // The crater it tears out of the surface it went off against, burnt black round it.
+  if (against) {
+    const ge::camera::Vec3 on = {p[0] - normal[0] * off, p[1] - normal[1] * off,
+                                 p[2] - normal[2] * off};
+    strike_blast_mark(l, s, s.blasts[first], boom, map_point(on), out);
+  }
+  if (!wet) s.mains.push_back(s.blasts[first]);     // its light
+  if (says.no_ball || wet) s.blasts.resize(first);  // and no ball of fire
 }
 
 // The explosions: a burst once, then a light while it fades.
@@ -485,59 +551,14 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
     // The game's word on it by its kind: its specks or its ball left out, what it burns as.
     const uint8_t code =
         s.explosions_seen < l.explosion_codes.size() ? l.explosion_codes[s.explosions_seen] : 0;
-    s.blows.push_back(blast_blow(p, t));  // what pushes a limp body (v_ragdoll)
+    s.blows.push_back(blast_blow(p, t));  // what pushes a dead body (v_ragdoll)
     if (s.on.trails) out.gusts.push_back({p[0], p[1], p[2]});
     BlastSays says;
     l.arms_fx->blast_says(s, l, code, says);
     const bool no_specks = says.no_specks;
     const bool no_ball = says.no_ball;
     if (s.on.explosions) {
-      // The surface it went off against, if one is within a ball's reach of it: the nearest hit
-      // of six lines out of it.
-      double normal[3] = {0, 1, 0}, off = 0;
-      const sh::Vec3f boom = l.explosions[s.explosions_seen];
-      bool against = l.map && struck_along(*l.map, s.flights, boom, normal, &off);
-      if (!against) against = l.map && surface_near(*l.map, boom, normal, &off);
-      const size_t first = s.blasts.size();
-      const size_t thrown = out.births.size();
-      // A grenade's (by the game's word, else by the grenade that flew nearest it) burns less
-      // than a rocket's.
-      const fx::BlastOf of = says.known                      ? says.of
-                             : grenade_near(s.flights, boom) ? fx::BlastOf::grenade
-                                                             : fx::BlastOf::common;
-      fx::blast(p, against ? normal : nullptr, s.seed++, t, &s.blasts, &out.births, of);
-      const bool wet =
-          !no_ball && blast_under_water(l, s, s.blasts[first], against ? normal : nullptr, t, out);
-      if (no_specks || wet) out.births.resize(thrown);
-      // What it throws that falls meets what the frame draws (the pool collides); one flung out of
-      // the view has the floor under the blast to come down on, and hops there.
-      if (l.map) {
-        // From a little over the blast (it goes off just inside what it struck, a floor's top),
-        // down through the world and its brush entities (a lift's floor is one).
-        const sh::Vec3f over = {boom.x, boom.y, boom.z + kOverBlastU};
-        double floor_y = floor_under(*l.map, over, {over.x, over.y, over.z + kNearSurfaceU});
-        if (l.server) {
-          const sh::HullTrace tr =
-              sh::trace_move(*l.server, over, {0, 0, 0}, {0, 0, 0},
-                             {over.x, over.y, over.z - kFloorReachU}, sh::kTraceNoMonsters, -1);
-          if (!tr.startsolid && tr.fraction < 1)
-            floor_y = std::max(floor_y, engine_point(tr.endpos).y);
-        }
-        for (size_t i = thrown; i < out.births.size(); ++i) {
-          ge::render::Particle& q = out.births[i];
-          if (q.fall <= 0.5f || q.floor_y > -1e8f) continue;
-          q.floor_y = static_cast<float>(floor_y);
-          if (q.bounce <= 0) q.bounce = ge::render::kSurfaceBounce;
-        }
-      }
-      // The crater it tears out of the surface it went off against, burnt black round it.
-      if (against) {
-        const ge::camera::Vec3 on = {p[0] - normal[0] * off, p[1] - normal[1] * off,
-                                     p[2] - normal[2] * off};
-        strike_blast_mark(l, s, s.blasts[first], boom, map_point(on), out);
-      }
-      if (!wet) s.mains.push_back(s.blasts[first]);  // its light
-      if (no_ball || wet) s.blasts.resize(first);    // and no ball of fire
+      burn_blast(l, s, l.explosions[s.explosions_seen], says, t, out);
     } else if (l.arms_fx->classic_blast(s, code, l.explosions[s.explosions_seen], p, no_specks, t,
                                         out)) {
       // the game's own: its specks, its ball or burst and its light
@@ -671,6 +692,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   out.models = l.models;
   out.game_bodies = l.game_bodies;
   out.own_entity = l.own;
+  out.hand_tip_drawn = false;  // until the hand is drawn (hand_fx)
   // The local player as the world would place him: unseen in his own eyes, his shadow still his
   // (and his figure from behind). Drawn between frames with the rest, so his shadow lies under
   // the eye the picture is drawn from (present.cpp's, one server frame behind) and his limbs flow.
@@ -690,6 +712,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   out.body = l.body;
   if (l.body.on && out.has_self) out.models.push_back(own_body_figure(out.self, l.body));
   step_fx_effects(l, s, t, out);
+  step_fx_creatures(l, s, t, out);
   step_fx_fire(l, s, t, dt, out);
   step_fx_lights(l, s, t, dt, out);
   thread_local std::vector<SignedPlayer> signed_players;
@@ -724,22 +747,29 @@ void begin_own_shots(const FxScene& l, FxState& s) {
 }
 
 bool load_held_fire(HeldFire& f, std::string* error, std::span<const std::string_view> at_eye) {
+  if (at_eye.empty()) {
+    std::vector<const view::WeaponLook*> eight;
+    for (const view::WeaponLook& look : view::weapon_looks()) eight.push_back(&look);
+    return load_held_fire(f, error, eight);
+  }
   std::vector<fx::FireRow> rows;
   f.ejects.clear();
-  if (!at_eye.empty()) {
-    for (const std::string_view name : at_eye) f.ejects.push_back(held_ejection(name));
-  } else {
-    for (int w = 0; w < view::kWeapons; ++w) f.ejects.push_back(own_set_ejection(w));
+  for (const std::string_view name : at_eye) {
+    f.ejects.push_back(held_ejection(name));
+    const ge::classic::ClassicFire* c = ge::classic::classic_fire_of(name);
+    rows.push_back(c != nullptr ? fx::FireRow{c->muzzle, c->knobs} : fx::FireRow{});
   }
-  if (!at_eye.empty()) {
-    for (const std::string_view name : at_eye) {
-      const ge::classic::ClassicFire* c = ge::classic::classic_fire_of(name);
-      rows.push_back(c != nullptr ? fx::FireRow{c->muzzle, c->knobs} : fx::FireRow{});
-    }
-    return fx::fire_looks(rows, 1.0, f.looks, error);
+  return fx::fire_looks(rows, 1.0, f.looks, error);
+}
+
+bool load_held_fire(HeldFire& f, std::string* error,
+                    std::span<const view::WeaponLook* const> looks) {
+  std::vector<fx::FireRow> rows;
+  f.ejects.clear();
+  for (const view::WeaponLook* look : looks) {
+    f.ejects.push_back(own_ejection(look->name));
+    rows.push_back({look->muzzle, look->muzzle_knobs});
   }
-  for (const view::WeaponLook& look : view::weapon_looks())
-    rows.push_back({look.muzzle, look.muzzle_knobs});
   return fx::fire_looks(rows, view::kBuiltScale, f.looks, error);
 }
 

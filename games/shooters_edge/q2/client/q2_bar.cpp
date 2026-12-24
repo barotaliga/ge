@@ -10,12 +10,15 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
 
 #include "assets/pcx.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/own_icons.hpp"
+#include "shooters_edge/classic/thing_picture.hpp"
 
 namespace shooters_edge::client {
 
@@ -37,6 +40,24 @@ void gamma_picture(ge::ui::Image& image, double gamma) {
     table[v] = static_cast<uint8_t>(std::lround(255 * std::pow(v / 255.0, gamma)));
   for (size_t i = 0; i + 3 < image.rgba.size(); i += 4)
     for (size_t c = 0; c < 3; c++) image.rgba[i + c] = table[image.rgba[i + c]];
+}
+
+// The picture of ours that `path` names (`cr_items se`: classic/own_icons.hpp) in place of the
+// game's, over the same square and finer than its few pixels.
+void wear_own_thing(std::string_view path, BarPicture& out) {
+  constexpr int kFine = 4;
+  constexpr std::string_view kFolder = "pics/", kEnding = ".pcx";
+  if (!path.starts_with(kFolder) || !path.ends_with(kEnding)) return;
+  path.remove_prefix(kFolder.size());
+  path.remove_suffix(kEnding.size());
+  const std::string_view thing = ge::classic::own_icon_of("q2", path);
+  if (thing.empty()) return;
+  const int k = std::max(out.k, kFine);
+  ge::ui::Image ours =
+      ge::classic::own_icon(thing, out.image.width / out.k * k, out.image.height / out.k * k);
+  if (ours.empty()) return;
+  out.image = std::move(ours);
+  out.k = k;
 }
 
 const BarPicture* picture(Q2Bar& bar, const std::string& path) {
@@ -67,7 +88,16 @@ const BarPicture* picture(Q2Bar& bar, const std::string& path) {
         out.image.rgba = std::move(big.rgba);
         out.k = static_cast<int>(k);
       }
+      if (bar.own_things) wear_own_thing(path, out);
       gamma_picture(out.image, bar.pics_gamma);
+    } else if (bar.files != nullptr) {
+      // Another game's picture for a thing of its own worn here (`sv_wear`), in the bar's square.
+      constexpr int kPlace = 24;
+      if (const std::optional<ge::ui::Image> theirs =
+              ge::classic::thing_picture(*bar.files, path)) {
+        out.k = std::max(1, std::max(theirs->width, theirs->height) / kPlace);
+        out.image = ge::classic::fitted(*theirs, kPlace * out.k, kPlace * out.k);
+      }
     }
     it = bar.pictures.emplace(path, std::move(out)).first;
   }

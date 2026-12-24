@@ -134,22 +134,29 @@ int find(const Hall& h, const char* classname) {
   return -1;
 }
 
-// The named line effects the server sent over `seconds`, by name.
-std::vector<std::string> lines_sent(Hall& h, int seconds) {
-  std::vector<std::string> names;
-  for (int i = 0; i < seconds * kSecond; i++) {
-    h.s().out.events.clear();
-    run(h, 1);
-    for (const sv::NetEvent& ev : h.s().out.events)
-      if (ev.kind == sv::EventKind::trail_effect) names.push_back(ev.text);
-  }
-  return names;
-}
-
 bool has(const std::vector<std::string>& v, const char* name) {
   for (const std::string& s : v)
     if (s == name) return true;
   return false;
+}
+
+// The named line effects the server sent over `seconds`, by name; with `first`, only until it sends
+// one named `of`, and `first` is where that one starts.
+std::vector<std::string> lines_sent(Hall& h, int seconds, const char* of = "",
+                                    sh::Vec3f* first = nullptr) {
+  std::vector<std::string> names;
+  for (int i = 0; i < seconds * kSecond; i++) {
+    h.s().out.events.clear();
+    run(h, 1);
+    for (const sv::NetEvent& ev : h.s().out.events) {
+      if (ev.kind != sv::EventKind::trail_effect) continue;
+      names.push_back(ev.text);
+      if (first == nullptr || ev.text != of) continue;
+      *first = ev.origin;
+      return names;
+    }
+  }
+  return names;
 }
 
 // The step sounds a walking `classname` on its path made over three seconds.
@@ -367,11 +374,17 @@ TEST(a_guards_shot_leaves_with_a_blaster_flash_the_window_draws) {
 
 TEST(a_parasites_drain_and_a_medics_cable_are_sent_as_lines) {
   auto p = open_hall({monster("monster_parasite", "-450 0 24", "180")});
-  CHECK(has(lines_sent(*p, 8), "te_parasite_attack"));
+  sh::Vec3f from{};
+  CHECK(has(lines_sent(*p, 8, "te_parasite_attack", &from), "te_parasite_attack"));
+  // From its mouth, ahead of it and low, never out of its back.
+  CHECK_MSG(std::abs(from.z - 30) < 1.5f, std::to_string(from.z));
   auto m = open_hall({guard("100 0 24", "0"), monster("monster_medic", "250 0 24", "0")});
   run(*m, 10);
   CHECK(sv::map_damage(m->s(), m->m(0).entity, 0, 12));  // twice over: dead, whole
-  CHECK(has(lines_sent(*m, 6), "te_medic_cable_attack"));
+  CHECK(has(lines_sent(*m, 6, "te_medic_cable_attack", &from), "te_medic_cable_attack"));
+  // From the tip of its raised arm, at most fifty ahead of it, its cable frames playing.
+  const float off = std::abs(from.x - m->e(1).origin.x);
+  CHECK_MSG(off > 20 && off < 60, std::to_string(off));
 }
 
 #if SE_BUILT_Q1  // Quake's monster
@@ -533,4 +546,22 @@ TEST(a_walking_tank_steps_whatever_g_monsterfootsteps_says) {
   const std::vector<std::string> steps = walker_sounds(nullptr, "monster_tank");
   CHECK_MSG(steps.size() >= 2, std::to_string(steps.size()));
   for (const std::string& name : steps) CHECK_MSG(name == "tank/step.wav", name);
+}
+
+// A quad shotgun up close throws a soldier apart: each pellet that lands after the one that killed
+// him goes into the body, well past where it bursts. Without the quad he falls whole.
+TEST(a_quad_shotgun_throws_a_soldier_apart_and_a_plain_one_leaves_his_body) {
+  for (const bool quad : {true, false}) {
+    auto h = open_hall({monster("monster_soldier", "-500 0 24", "0")});
+    h->p().body.counts[sv::sq_item("weapon_shotgun")] = 1;
+    h->p().body.ammo[int(sv::SqAmmo::shells)] = 10;
+    CHECK(h->r.client_command(0, "use Shotgun") == sv::CommandResult::mod);
+    run(*h, 2 * kSecond);
+    h->p().health = 1000;
+    if (quad) h->p().quad_until = h->s().level_time + 20;
+    for (int n = 0; n < 20 && !h->m().dead; n++) run(*h, 1, sh::kButtonAttack);
+    run(*h, 5);  // no second blast
+    CHECK_MSG(h->m().dead, std::to_string(h->e().health));
+    CHECK_MSG(h->e().gone == quad, std::to_string(h->e().health));
+  }
 }

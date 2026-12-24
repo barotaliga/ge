@@ -382,11 +382,15 @@ void tell_death(DemoState& s, const Play& p, const gc::Q3PlayerState& me,
   const bool by_player = killer >= 0 && size_t(killer) < kSlots;
   const std::string& name = s.names[size_t(victim)];
   // The figure's voice words a death by one's own weapon.
-  s.prints.push_back(
-      {1, q3_death_line(e.event_parm, name.empty() ? "noname" : name,
-                        by_player ? std::string_view(s.names[size_t(killer)]) : "",
-                        killer == victim, q3_figure_voice(s.figures[size_t(victim)])) +
-              "\n"});
+  const std::string_view dead = name.empty() ? std::string_view("noname") : name;
+  const std::string_view by = by_player ? std::string_view(s.names[size_t(killer)]) : "";
+  std::string line = by_player
+                         ? q3_lent_death_line(p.wear, e.event_parm, dead, by, killer == victim)
+                         : std::string();
+  if (line.empty())
+    line = q3_death_line(e.event_parm, dead, by, killer == victim,
+                         q3_figure_voice(s.figures[size_t(victim)]));
+  s.prints.push_back({1, line + "\n"});
   if (!by_player || killer != me.client || killer == victim) return;
   const std::vector<std::string>& told = p.reader.stream.game.strings;
   const bool teams = ge::gen3::packet_number(info_get(told[size_t(net::kQ3CsServerInfo)],

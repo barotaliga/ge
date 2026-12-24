@@ -132,6 +132,13 @@ void tint_bulbs(const std::vector<LightEntity>& bulbs, std::span<const bake::Lig
   }
 }
 
+bool shows_sky(const Map& map) {
+  return std::any_of(map.surfaces.begin(), map.surfaces.end(), [&map](const Surface& s) {
+    return s.kind == SurfaceKind::sky ||
+           (s.texture < map.textures.size() && map.textures[s.texture].sky);
+  });
+}
+
 }  // namespace
 
 MaterialLights material_lights(const Map& map, const MaterialBook& book,
@@ -173,8 +180,10 @@ MaterialLights material_lights(const Map& map, const MaterialBook& book,
 }
 
 LivingInput living_lamps(const Map& map, std::vector<std::array<float, 3>> albedo,
-                         std::span<const TextureGlow> glows, const MaterialLights* lights) {
+                         std::span<const TextureGlow> glows, const MaterialLights* lights,
+                         const std::optional<bake::SkyDome>& dome) {
   LivingInput in;
+  if (dome && shows_sky(map)) in.dome = dome;
   in.light.albedo = std::move(albedo);
   std::vector<bake::Light>& lamps = in.light.lights;
   if (map.family == Family::v46) {
@@ -192,10 +201,14 @@ LivingInput living_lamps(const Map& map, std::vector<std::array<float, 3>> albed
     linear_hue(in.light.sky);
     for (SurfaceLight& s : panels) linear_hue(s.colour);
     add_panels(map, panels, &lamps);
+    if (in.dome)
+      std::erase_if(lamps, [](const bake::Light& l) { return l.kind == bake::LightKind::sun; });
     in.panels = true;
     return in;
   }
-  lamps = sourced_bake_lights(map, glows);
+  std::vector<LightSource> kinds;
+  lamps = sourced_bake_lights(map, glows, 1, &kinds);
+  widen_sky_lights(map, kinds, lamps);
   const std::vector<LightEntity> bulbs = light_entities(map);
   for (const LightEntity& l : bulbs) in.style.push_back(l.style);
   if (map.family == Family::v38) {
@@ -212,6 +225,17 @@ LivingInput living_lamps(const Map& map, std::vector<std::array<float, 3>> albed
         a[size_t(k)] = static_cast<float>(srgb_decode(std::min(c[k] * lift, 1.0)));
     }
     in.panels = true;
+  }
+  if (in.dome) {
+    in.style.resize(lamps.size(), 0);
+    size_t kept = 0;
+    for (size_t i = 0; i < lamps.size(); i++) {
+      if (i < kinds.size() && kinds[i] == LightSource::sky && in.style[i] == 0) continue;
+      lamps[kept] = lamps[i];
+      in.style[kept++] = in.style[i];
+    }
+    lamps.resize(kept);
+    in.style.resize(kept);
   }
   return in;
 }

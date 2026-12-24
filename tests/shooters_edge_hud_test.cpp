@@ -872,6 +872,12 @@ TEST(scourge_of_armagon_draws_its_guns_items_and_keys_off_the_items_word) {
   s.t = 52.5;
   se::fill_hud(hud, s, a);
   CHECK(is_picture(gun(8).image, "inva3_mjolnir"));
+  // The ammunition's icon by the word: shells 256, nails 512, rockets 1024, cells 2048.
+  for (size_t k = 0; k < se::kAmmoKinds; ++k) {
+    s.items = 1u << 7 | 256u << k;
+    se::fill_hud(hud, s, a);
+    CHECK(content(hud, "sbar_ammo_icon").image == &a.ammo[k]);
+  }
 }
 
 TEST(dissolution_of_eternity_draws_its_guns_bars_ammo_items_and_team_border) {

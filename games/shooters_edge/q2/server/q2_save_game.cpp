@@ -360,6 +360,7 @@ bool q2_load_end(Q2Server& s, std::string& error) {
       s.load_file.clear();
       return false;
     }
+    for (Q2Player& p : s.players) p.body.lent = s.lent;  // not in the save: what is worn now
   } else {  // an autosave: each comes in at the spawn point with what he carried
     for (int i = 0; i < sh::kMaxClients; i++) {
       const SlotRecord& rec = g.slots[i];

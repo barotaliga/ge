@@ -18,7 +18,9 @@
 
 namespace ge::lab::relight_scene {
 
-enum class Stuff : uint8_t { solid, liquid, lava, sky };
+// `glass`: panes seen through; `window`: a picture of a window on a solid wall (gpu_glass_lab.cpp);
+// `figure`: someone standing in the world, lit by the lamps or evenly.
+enum class Stuff : uint8_t { solid, liquid, lava, sky, glass, window, figure };
 
 struct Texture {
   uint32_t width = 0, height = 0;
@@ -39,6 +41,9 @@ struct World {
 
 bool read_relight_scene(const std::string& path, World& out, std::string& why);
 World built_in_world();
+// A walled yard 9 x 12 m open to the sky (its lid a face of sky), a deep porch along one side with
+// one warm lamp in it, a post and a crate in the open.
+World yard_world();
 relight::MoodSample mood_of(const World& world);
 // A lamp's level at `t` seconds, by its style (1: steady).
 float style_level(uint32_t style, double t);

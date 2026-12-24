@@ -248,6 +248,20 @@ bool party_stranded(PartyStrand& st, const Fighter& f, const MapNav& nav, const 
   return true;
 }
 
+bool party_leader_stranded(PartyStrand& st, double boxed_at, const BotView& s, int me, double t) {
+  const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
+  if (e.health <= 0 || st.since < 0 || dist2(st.at, e.origin) > kLeaderRound * kLeaderRound) {
+    st.since = e.health > 0 ? t : -1;
+    st.at = e.origin;
+    return false;
+  }
+  if (t - st.since < kLeaderStranded_s || boxed_at < st.since) return false;
+  st.asked = t;
+  st.since = -1;
+  st.kills++;
+  return true;
+}
+
 namespace {
 
 constexpr float kStepUp = 18;  // a player's step, units

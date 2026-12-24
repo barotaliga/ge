@@ -92,8 +92,9 @@ constexpr int kBuildSteps = 4 + kExtrasParts;
 // (r_ao's, run only while it is on).
 void detail::world_draw::create_modern(ge::gpu::Device& d, WorldDraw& f) {
   gr::create_clouds(d, f.pipelines, f.clouds, f.layout);
-  gr::create_fog(d, f.pipelines, f.area_fog, f.layout, nullptr);
-  f.area_fog_made = true;
+  const bool lit = brings_lit_fog(f);  // its fog's light is made with the map (create_modern_map)
+  if (!lit) gr::create_fog(d, f.pipelines, f.area_fog, f.layout, nullptr);
+  f.area_fog_made = !lit;
   gr::create_ao_pipelines(d, f.pipelines, f.ao);
   gr::create_ao_apply(d, f.pipelines, f.ao);
 }
@@ -104,6 +105,7 @@ void detail::world_draw::create_modern_map(ge::gpu::Device& d, WorldDraw& f) {
   gr::create_ao_traced(d, f.pipelines, f.ao, f.bsp.trace.layout, f.bsp.trace.group);
   ba::create_bsp_probe(d, f.pipelines, f.room, f.layout, f.skypass);
   gr::create_far_land(d, f.pipelines, f.far, f.layout);
+  if (!f.area_fog_made) create_air_fog(d, f);
 }
 
 namespace {
@@ -208,6 +210,10 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
       GE_ZONE("load.effects.orbs");
       gr::create_orbs(d, f.pipelines, f.orbs, f.layout);
     }
+    if (!f.modern_later) {  // else each by the first creature that needs it
+      GE_ZONE("load.effects.creatures");
+      create_world_creatures(d, f);
+    }
     {
       // The marks' burns too (world_fx.hpp's marks, render/marks.hpp); their atlas is filled once
       // the bake thread has made it, or on the first frame with a burn.
@@ -255,7 +261,10 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
                    pictured ? 0 : ba::looks_for(first, f.scene));
     ba::free_uploaded(f.scene);
     f.living.lights = std::move(read.lights);
-    if (first.living) start_living(f.living, f.scene, living_look(f.scene.map.family, *f.picture));
+    if (first.living) {
+      const LivingLook lit = living_look(f.scene.map.family, *f.picture);
+      start_living(f.living, f.scene, lit, living_sky(f, first, lit));
+    }
     if (f.pictured && read.materials) {  // its materials' picture and nothing of the modern frame
       f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
                                      f.skypass, f.format);
@@ -477,6 +486,8 @@ WorldDrawPtr create_world_draw(ge::gpu::Device& d, const SearchPath& files, cons
   WorldDrawPtr f = begin_world(d, std::move(read), width, height, format, picture, weapons, error);
   if (!f || !finish_world(d, *f, width, height, error)) return nullptr;
   wait_living(f->living);  // a lab's first picture is lit as its last
+  if (f->extras) wait_extras_living(*f->extras);
+  f->air_fog.wait = true;  // and its fog
   return f;
 }
 
@@ -642,11 +653,16 @@ ge::render::AssetLists world_asset_lists(const WorldDrawPtr& world) {
   return lists;
 }
 
+uint64_t world_frame(const WorldDraw& f) { return f.rec.frame; }
+
 void record_span(const WorldDraw& f, PassTimes& p) {
-  span_add(p, f.rec.stats.gpu_span_ms());
-  for (int i = 0; i < f.rec.stats.count; i++) {
-    const gr::PassStat& s = f.rec.stats.passes[size_t(i)];
-    if (s.draws > 0 || s.dispatches > 0) pass_add(p, s.name, s.gpu_ms);
+  const gr::FrameStats& stats = f.rec.stats;
+  if (stats.timed_count == 0 || stats.timed_frame == p.timed_frame) return;
+  p.timed_frame = stats.timed_frame;
+  span_add(p, stats.gpu_span_ms());
+  for (int i = 0; i < stats.timed_count; i++) {
+    const gr::TimedPass& s = stats.timed[size_t(i)];
+    if (s.worked) pass_add(p, s.name, s.gpu_ms);
   }
 }
 

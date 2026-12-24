@@ -1,6 +1,6 @@
 // ge:summary A classic model's cache name and the model without its glowing pieces
 // ge:keywords models cache model_name drop_glowing glow fullbright largest_piece unarmed
-// ge:keywords without_arms swinging-arms
+// ge:keywords without_arms swinging-arms painted_flash muzzle-flash
 // ge:skill classic
 // ge:test tests/shooters_edge_classicenhance_models_test.cpp
 #include "shooters_edge/classic/enhance/models.hpp"
@@ -122,6 +122,47 @@ morph::Model largest_piece(const morph::Model& m) {
   std::vector<bool> keep(tris);
   for (size_t t = 0; t < tris; t++) keep[t] = piece[t] == best;
   return keep_triangles(m, keep);
+}
+
+PaintedFlash painted_flash(const morph::Model& m) {
+  constexpr float kGrows = 3, kLeast = 6;
+  std::vector<int> root;
+  const std::vector<int> piece = pieces_of(m, root);
+  std::vector<int> seen;
+  for (const int p : piece)
+    if (std::find(seen.begin(), seen.end(), p) == seen.end()) seen.push_back(p);
+  if (seen.size() < 2 || m.frames.size() < 3) return {};
+  for (const int p : seen) {
+    PaintedFlash out;
+    for (size_t t = 0; t < piece.size(); t++)
+      if (piece[t] == p)
+        out.vertices.insert(out.vertices.end(), &m.indices[t * 3], &m.indices[t * 3] + 3);
+    std::sort(out.vertices.begin(), out.vertices.end());
+    out.vertices.erase(std::unique(out.vertices.begin(), out.vertices.end()), out.vertices.end());
+    std::vector<float> length;  // its longest side on each frame
+    for (const morph::Frame& f : m.frames) {
+      float longest = 0;
+      for (size_t axis = 0; axis < 3; axis++) {
+        float low = 1e9f, high = -1e9f;
+        for (const uint32_t v : out.vertices) {
+          low = std::min(low, f.positions[size_t(v) * 3 + axis]);
+          high = std::max(high, f.positions[size_t(v) * 3 + axis]);
+        }
+        longest = std::max(longest, high - low);
+      }
+      length.push_back(longest);
+    }
+    std::vector<float> sorted = length;
+    std::nth_element(sorted.begin(), sorted.begin() + long(sorted.size() / 2), sorted.end());
+    const float out_at = std::max(kLeast, kGrows * sorted[sorted.size() / 2]);
+    if (std::count_if(length.begin(), length.end(), [&](float l) { return l >= out_at; }) != 1)
+      continue;
+    out.frame = int(std::max_element(length.begin(), length.end()) - length.begin());
+    if (out.frame == 0) continue;
+    out.ahead = out.frame - 1;
+    return out;
+  }
+  return {};
 }
 
 namespace {

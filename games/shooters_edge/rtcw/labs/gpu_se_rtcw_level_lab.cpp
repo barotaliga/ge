@@ -29,6 +29,7 @@
 
 #include "brush/trace.hpp"
 #include "console/console.hpp"
+#include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "gen3/botmap.hpp"
 #include "gen3/space.hpp"
@@ -42,6 +43,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/labs/gpu_world_views.hpp"
@@ -53,6 +55,7 @@
 #include "shooters_edge/rtcw/client/rtcw_effects.hpp"
 #include "shooters_edge/rtcw/client/rtcw_night.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
 #include "shooters_edge/rtcw/client/rtcw_zoom.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
@@ -74,6 +77,7 @@
 #include "shooters_edge/rtcw/server/rtcw_match_bots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_missiles.hpp"
 #include "shooters_edge/rtcw/server/rtcw_spawn.hpp"
+#include "shooters_edge/rtcw/server/rtcw_worn_shots.hpp"
 #include "ui/draw.hpp"
 
 namespace {
@@ -121,6 +125,7 @@ struct Staged {
   size_t lead_in = kLeadIn;
   bool signs = false;  // over everyone's head, each its own
   int carrying = 0, charged = 0;
+  std::string wear;  // whose weapons the players' fire as
 };
 
 struct Level {
@@ -185,7 +190,9 @@ bool face_a_body(Level& level, Aim aim) {
     const sh::Vec3f at{to.origin[0], to.origin[1], to.origin[2]};
     for (int turn = 0; turn < 8; ++turn) {
       const double way = double(turn) * 0.7853981633974483;
-      const sh::Vec3f from = at + sh::Vec3f{float(std::cos(way)), float(std::sin(way)), 0} * kNear;
+      const sh::Vec3f from =
+          at +
+          sh::Vec3f{float(ge::core::libm::cos(way)), float(ge::core::libm::sin(way)), 0} * kNear;
       const auto clear = g3::space_trace(r.space, r.game.ents.data(), at, {-15, -15, -10},
                                          {15, 15, 32}, from, slot, gc::rtcw_mask_shot(true));
       if (clear.fraction < 1) continue;
@@ -224,8 +231,14 @@ void launch(Level& level, int32_t weapon, Aim aim) {
     level.sent = eye;
   }
   if (level.thrower < 0) return;
-  if (fires_rounds(r.set.release, weapon)) return fire_burst(r, level.thrower, weapon);
   gc::RtcwPlayerState& ps = r.game.clients[size_t(level.thrower)];
+  if (!r.set.wear.empty()) {
+    const int32_t held = std::exchange(ps.weapon, weapon);
+    sv::rtcw_worn_fire(r, level.thrower);
+    ps.weapon = held;
+    return;
+  }
+  if (fires_rounds(r.set.release, weapon)) return fire_burst(r, level.thrower, weapon);
   if (r.set.release == gc::RtcwRelease::kMulti) {
     const int32_t held = std::exchange(ps.weapon, weapon);
     sv::rtcw_match_launch(r, level.thrower);
@@ -305,6 +318,7 @@ void keep_scene(Level& level) {
   in.time_ms = game.level_time;
   in.wire = level.book.release == gc::RtcwRelease::kMulti;
   in.tags = level.tags.get();
+  in.worn = gc::rtcw_worn(level.staged.wear, level.book.release);
   if (level.scenes.size() >= level.kept) level.scenes.erase(level.scenes.begin());
   level.scenes.emplace_back();
   cl::rtcw_scene(level.book, in, &level.scenes.back());
@@ -377,6 +391,7 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
     shooters_edge::labs::rtcw_lab_campaign(files, name, r.set);
     r.set.max_clients = 8;
   }
+  r.set.wear = out.staged.wear;
   if (!sv::rtcw_rules_start(r, map.bsp.map.entity_text, sv::rtcw_brush_collide(*out.tracer),
                             kStartMs, 1)) {
     out.fault = r.fault;
@@ -482,10 +497,10 @@ Eye eye_at(std::string id, std::string before, sh::Vec3f at, sh::Vec3f to, float
   constexpr double kDegrees = 57.29577951308232;
   const double x = double(to.x - at.x), y = double(to.y - at.y), z = double(to.z - at.z);
   out.view.eye[0] = at.x, out.view.eye[1] = at.y, out.view.eye[2] = at.z;
-  out.view.yaw = float(std::atan2(y, x) * kDegrees);
-  out.view.pitch = float(-std::atan2(z, std::sqrt(x * x + y * y)) * kDegrees);
+  out.view.yaw = float(ge::core::libm::atan2(y, x) * kDegrees);
+  out.view.pitch = float(-ge::core::libm::atan2(z, std::sqrt(x * x + y * y)) * kDegrees);
   out.view.fov_x = 90;
-  out.view.fov_y = float(2 * std::atan(double(aspect)) * kDegrees);
+  out.view.fov_y = float(2 * ge::core::libm::atan(double(aspect)) * kDegrees);
   return out;
 }
 
@@ -498,6 +513,7 @@ cl::RtcwScene through_own_eye(cl::RtcwScene scene, gc::RtcwRelease release, int3
   for (cl::RtcwSceneFigure& f : scene.figures) {
     f.own = f.entity == 0;
     if (f.own) std::copy_n(f.origin, 3, scene.hand.lit_at);
+    if (f.own && weapon > 0 && release == gc::RtcwRelease::kSingle) f.weapon = weapon;
   }
   if (weapon <= 0) return scene;
   scene.night = cl::rtcw_sees_by_night(release, weapon, 1);
@@ -516,7 +532,9 @@ Eye through_scope(Eye eye, gc::RtcwRelease release, int32_t weapon, float aspect
   const cl::RtcwLens lens = cl::rtcw_lens(release, weapon);
   if (!eye.own || weapon <= 0 || lens == cl::RtcwLens::kNone) return eye;
   eye.view.fov_x = cl::RtcwZoomSettings{}.open[size_t(lens)];
-  eye.view.fov_y = 2 * std::atan(std::tan(eye.view.fov_x * kRadians / 2) * aspect) / kRadians;
+  eye.view.fov_y =
+      float(2 * ge::core::libm::atan(ge::core::libm::tan(eye.view.fov_x * kRadians / 2) * aspect) /
+            kRadians);
   return eye;
 }
 
@@ -546,7 +564,8 @@ std::vector<Eye> eyes_of(const Level& level, int most, int first, float far, flo
     const gc::RtcwPlayerState& ps = r.game.clients[0];
     const float turn = ps.view_angles[1] * 0.017453293f;
     const sh::Vec3f at{ps.origin[0], ps.origin[1], ps.origin[2] + kStandingEye};
-    const sh::Vec3f to{at.x + 100 * std::cos(turn), at.y + 100 * std::sin(turn), at.z};
+    const sh::Vec3f to{at.x + 100 * float(ge::core::libm::cos(turn)),
+                       at.y + 100 * float(ge::core::libm::sin(turn)), at.z};
     out.push_back(eye_at("start", "nobody: the player's own eye", at, to, aspect));
     out.back().own = true;
   }
@@ -556,8 +575,8 @@ std::vector<Eye> eyes_of(const Level& level, int most, int first, float far, flo
     scene.view.eye[0] = v.at.x, scene.view.eye[1] = v.at.y, scene.view.eye[2] = v.at.z;
     scene.view.pitch = v.angles.x, scene.view.yaw = v.angles.y;
     scene.view.fov_x = v.fov;
-    const double across = std::tan(double(v.fov) / 2 * 0.017453292519943295);
-    scene.view.fov_y = float(2 * std::atan(across * double(aspect)) * 57.29577951308232);
+    const double across = ge::core::libm::tan(double(v.fov) / 2 * 0.017453292519943295);
+    scene.view.fov_y = float(2 * ge::core::libm::atan(across * double(aspect)) * 57.29577951308232);
     out.push_back(std::move(scene));
   }
   // What struck is seen from the way it came, or from over it.
@@ -611,8 +630,8 @@ std::vector<Eye> eyes_of(const Level& level, int most, int first, float far, flo
     const sh::Vec3f body{ps.origin[0], ps.origin[1], ps.origin[2] + 12};
     for (const float away : kAway) {
       const float turn = (ps.view_angles[1] + away) * 0.017453293f;
-      const sh::Vec3f eye{body.x + far * std::cos(turn), body.y + far * std::sin(turn),
-                          body.z + 24};
+      const sh::Vec3f eye{body.x + far * float(ge::core::libm::cos(turn)),
+                          body.y + far * float(ge::core::libm::sin(turn)), body.z + 24};
       if (trace(body, eye, slot).fraction < 1) continue;
       const auto look =
           size_t(slot) < level.book.look_of.size() ? size_t(level.book.look_of[size_t(slot)]) : 0;
@@ -640,6 +659,32 @@ void run(gl::Lab& lab) {
              "next: point --content at the folder that holds main/");
     return;
   }
+  // The packs the pictures are read from: with `--remix`, the game's whose weapons are worn too.
+  cl::RemixFiles remix;
+  if (const std::string other = lab.arg("remix"); !other.empty()) {
+    cl::RemixState asked;
+    asked.on = true, asked.other = lab.arg("wear"), asked.other_basedir = other;
+    if (!cl::open_remix(remix, asked, "rtcw", root, "main", error, multiplayer)) {
+      lab.fail("se-rtcw-level: " + error,
+               "next: point --remix at the folder that holds the packs folder of --wear's game");
+      return;
+    }
+  }
+  if (remix.state.on) {
+    gl::LabTable lacks{"What the worn weapons name and the packs lack", {"weapon", "file"}, {}};
+    for (const cl::RtcwWornLook& look : cl::rtcw_worn_looks(lab.arg("wear")))
+      for (const std::string& file :
+           {look.view, look.held, look.missile, look.icon, look.fire, look.again, look.hum,
+            look.flight, look.bounce, look.blast, look.piece}) {
+        std::vector<uint8_t> store;
+        const std::string of = file.substr(0, file.find(':'));
+        if (!of.empty() && content::find_file(remix.files, of, store).empty() &&
+            !content::open_picture(remix.files, of))
+          lacks.rows.push_back({std::string(look.arm), file});
+      }
+    lab.table(lacks);
+  }
+  const cl::SearchPath& drawn = remix.state.on ? remix.files : files;
   const std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, name, error);
   if (!map) {
     lab.fail("se-rtcw-level: " + error, "next: name a map the packs hold (--map=escape1)");
@@ -654,7 +699,8 @@ void run(gl::Lab& lab) {
             lab.arg("spot"), int(lab.arg_num("firing")), int(lab.arg_num("burning")),
             int(lab.arg_num("calling")), lab.arg_num("stands") != 0, int32_t(lab.arg_num("holds")),
             std::max(kLeadIn, size_t(lab.arg_num("lead-in") * 1000) / size_t(kStepMs)),
-            lab.arg_num("signs") != 0, int(lab.arg_num("carrying")), int(lab.arg_num("charged"))});
+            lab.arg_num("signs") != 0, int(lab.arg_num("carrying")), int(lab.arg_num("charged")),
+            lab.arg("wear")});
   if (!level.fault.empty() || level.scenes.empty()) {
     lab.fail("se-rtcw-level: " + name + " did not play: " + level.fault,
              "next: run the rtcw-levels lab on the map alone");
@@ -721,7 +767,7 @@ void run(gl::Lab& lab) {
     models.listed = level.book.models;
     models.figures = level.book.figures;
     cl::WorldDrawPtr world =
-        cl::create_world_draw(d, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture, {},
+        cl::create_world_draw(d, drawn, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture, {},
                               error, models, cl::rtcw_adapter());
     if (!world) {
       std::string what = "se-rtcw-level: no world of ";
@@ -801,6 +847,8 @@ const gl::LabSpec kSpec{
         {"launch", "0",
          "half a second before the end a missile of this weapon number is sent off, or eight "
          "rounds"},
+        {"wear", "", "whose weapons the players' fire as: q1, q2 or q3; empty: their own"},
+        {"remix", "", "the install of --wear's game; empty: its weapons are not in the picture"},
         {"at-body", "0",
          "N: that is done to another body, client N or after, from close by; the bodies looked at "
          "begin there too"},

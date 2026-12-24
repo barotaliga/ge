@@ -149,6 +149,9 @@ void size_materials(ge::gpu::Device& device, WorldMaterials& w, const ge::brush:
 // (ThingsFrame::burning), which must outlive the draws; null: as made, none.
 void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* picture,
                        const Burning* burning = nullptr);
+// The map's brushes that move, as they stand (ThingsFrame::movers): each frame before
+// begin_materials_over, outliving it.
+void materials_movers(WorldMaterials& w, std::span<const FallenMover> movers);
 // What the read holds, for the window's lists: the pictures (`imagelist`), the materials
 // (`shaderlist`), and the game's things' models and skins (`modellist`, `skinlist`).
 void materials_list(const WorldMaterials& w, std::vector<ge::render::AssetRow>* images,
@@ -169,6 +172,8 @@ bool materials_stood_in(const WorldMaterials& w);
 ThingsMuzzle materials_own_muzzle(const WorldMaterials& w);
 // The muzzle a held beam leaves, as the things last drew it (WorldThings::beam_muzzle).
 bool materials_beam_muzzle(const WorldMaterials& w, int entity, float at[3]);
+// The things' dead (WorldThings::fallen); null when they have none.
+const FallenBodies* materials_fallen(const WorldMaterials& w);
 void materials_engine_sky(WorldMaterials& w, bool on);  // this frame's sky is the engine's
 bool materials_own_sky(const WorldMaterials& w);  // the map's own sky is played: no engine sky
 // The same, known once read_materials_scene has read the map (the far land waits on it).
@@ -224,6 +229,10 @@ void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const ge
                             const ge::brush::app::MaterialView& eye,
                             const ge::render::FrameUniforms& staged, double white_share,
                             const wgpu::TextureView* fog_volume = nullptr);
+// The frame's living fog over them, once `staged` has it (brush/app/material_draw.hpp's
+// `material_living_fog`).
+void materials_living_fog(ge::gpu::Device& device, WorldMaterials& w,
+                          const ge::render::FrameUniforms& staged);
 // The view through a portal, before the map's own passes.
 // Before that: what lies behind the map's own sky this frame (brush/app/sky_behind.hpp), the scene
 // of `fog` (null: none), its clouds `clouds_away` map units off, and the flat fog's colour; nothing
@@ -237,6 +246,12 @@ void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w,
                              const ge::brush::app::BspDraw& bsp,
                              const ge::gpu::PipelineSet& pipelines, ge::render::FrameRecorder& rec,
                              wgpu::CommandEncoder& encoder, const ge::render::FrameGroup& frame);
+// What stands behind the map's sky (sky_behind.hpp), where the frame has no surface: before its
+// sky faces are closed (bsp_sky_wall.hpp).
+void encode_materials_behind(const WorldMaterials& w, const ge::gpu::PipelineSet& pipelines,
+                             ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                             const ge::render::FrameTargets& targets,
+                             const ge::render::FrameGroup& frame);
 // Whether `encode_materials_over` draws anything this frame.
 bool materials_over_drawn(const WorldMaterials& w);
 // The stages over the frame, after its surfaces and its sky.

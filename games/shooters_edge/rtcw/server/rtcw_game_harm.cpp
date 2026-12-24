@@ -73,6 +73,7 @@ void shove(gc::RtcwPlayerState& ps, sh::Vec3f way, int32_t damage) {
 
 // Whether the round that met the body at `blow.at` goes on into its head, nothing else first.
 bool finds_head(const RtcwGameRules& r, const RtcwBlow& blow) {
+  if (blow.headless) return false;
   const RtcwEnt& body = r.game.ents[size_t(blow.target)];
   const gc::RtcwPlayerState& ps = r.game.clients[size_t(blow.target)];
   const sh::Vec3f far = body.r.origin - r.game.ents[size_t(blow.attacker)].r.origin;

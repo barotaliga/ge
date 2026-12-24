@@ -12,9 +12,7 @@
 //   is left. They may run on into what is hidden, so a slanted wall takes a stair inside its own
 //   thickness, and no two lie over the same wet cell.
 //
-// A pool with no dry place in its box comes back whole. So does a lava that would need a piece
-// narrower than `kCutLavaLeastM`: lava's swell stops at a body's edge (render/lava.wgsl's
-// `vs_main`), and on a sliver it stops within millimetres, a dark step across the lava.
+// A pool with no dry place in its box comes back whole.
 //
 // ge:summary A pool's box cut into rectangles that keep off the dry floor it goes round
 // ge:keywords pool cut liquid water lava slime dry floor corridor diagonal rectangles cut_to_liquid
@@ -29,11 +27,10 @@
 
 namespace ge::brush::app {
 
-inline constexpr double kCutCellM = 0.1;       // m: a cell's side (4 map units)
-inline constexpr int kCutCells = 40'000;       // the most cells a pool's plan takes
-inline constexpr int kCutPieces = 32;          // the most rectangles a pool is cut into
-inline constexpr double kCutLeftOut = 0.02;    // the most of its top left out before it stays whole
-inline constexpr double kCutLavaLeastM = 0.5;  // m: the narrowest a lava is cut
+inline constexpr double kCutCellM = 0.1;     // m: a cell's side (4 map units)
+inline constexpr int kCutCells = 40'000;     // the most cells a pool's plan takes
+inline constexpr int kCutPieces = 32;        // the most rectangles a pool is cut into
+inline constexpr double kCutLeftOut = 0.02;  // the most of its top left out before it stays whole
 
 // `pool` (one of the world's, not a model's) as the rectangles it is drawn by: each with its own
 // box, area and centre, the rest the pool's. Itself alone where its box holds nothing dry, or where

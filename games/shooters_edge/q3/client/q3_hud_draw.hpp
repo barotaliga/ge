@@ -34,12 +34,18 @@ using Q3HudPicture = ge::gen3::NamedPicture;
 // `open` is filled from `files` and `cache` as pictures are asked for.
 struct Q3HudArt : ge::gen3::PictureBook {
   const ge::classic::content::SearchPath* files = nullptr;  // the game's files; null: no art
+  // The classic remix's files, asked for a picture `files` has none of (another game's thing worn,
+  // q3_worn_names.hpp); null: none open.
+  const ge::classic::content::SearchPath* worn_files = nullptr;
   // cg_widehud: on a screen that is not 4:3 the field keeps its shape, each op against its edge
   // (the header); false: stretched across the screen each way by its own factor.
   bool keep_shape = true;
   // classic-enhance's cache of the packs (scr_upscale): each picture and figure skin it holds is
   // read from it in the pack's place. Empty: the packs' own, as the original draws them.
   std::filesystem::path cache;
+  // Our own things' pictures (classic/own_icons.hpp) for the weapons, ammunition, armour and health
+  // (`cr_items se`), flat and as turned figures; put in `pictures` by whoever sets it.
+  bool own_things = false;
   // Another game's crosshair marks (classic remix's cr_crosshair): gfx/2d/crosshaira and on are
   // its marks in order, each at its own size in the middle of the square the crosshair is drawn
   // over. Empty: the packs' own.

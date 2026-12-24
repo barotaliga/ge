@@ -24,7 +24,10 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <vector>
+
+#include "bake/dome.hpp"
 
 namespace ge::bake {
 
@@ -71,13 +74,23 @@ struct Scene {
   std::vector<uint32_t> indices;       // three a triangle
   std::vector<uint32_t> tri_material;  // one a triangle, into `materials`
   std::vector<uint32_t> tri_chart;     // one a triangle, into `charts`; kNoChart: never lit
+  // One a triangle, 1: it TAKES light and stops none, for a face that may be gone a moment later (a
+  // door's, a lift's); no ray meets it. Empty, or past its end: every face stops light.
+  std::vector<uint8_t> tri_open;
   std::vector<Material> materials;
   std::vector<Light> lights;
   std::vector<Chart> charts;
   float sky[3] = {0, 0,
                   0};  // the open sky's shown brightness, past the scene or through a sky face
+  // The sky by its pieces, in place of `sky`, when it isn't alike all round (dome.hpp).
+  std::optional<SkyDome> dome;
   uint32_t atlas_width = 0, atlas_height = 0;  // pack_charts
+  // The open sky's shown brightness along unit way `d`.
+  const float* sky_toward(const float d[3]) const {
+    return dome ? dome->light[static_cast<size_t>(dome_piece(d))].data() : sky;
+  }
   size_t triangles() const { return indices.size() / 3; }
+  bool stops(size_t triangle) const { return triangle >= tri_open.size() || !tri_open[triangle]; }
 };
 
 }  // namespace ge::bake

@@ -79,6 +79,8 @@ inline bool sq_power_shown(double left) {
 // and the ancient head; never ammo, the other health or the commander's head.
 bool sq_turns(int item);
 
+struct SqLent;
+
 // A player's body and what he carries.
 struct SqBody {
   int health = 100, max_health = 100;
@@ -93,6 +95,8 @@ struct SqBody {
   // and the items give that game's.
   SqArsenal worn = SqArsenal::own;
   bool ours = false;  // our own things in these rules' places (q2_own_arms.hpp), `worn` then own
+  // Another game's lent things in these rules' places (q2_lent_arms.hpp), `worn` then own.
+  const SqLent* lent = nullptr;
   double mega_until_drain = 0;  // level time a mega's count-down starts; 0 none
   int selected = 7;  // the selected item as the game's list numbers it (q2_bar.hpp); -1 none
   int cubes = 0;     // in coop, the bits of the power cubes taken (bit n: the level's cube n)

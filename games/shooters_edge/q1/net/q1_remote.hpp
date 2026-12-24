@@ -16,6 +16,9 @@
 // angles as one byte each, the forward, side and up speeds, the buttons (1 attack, 2 jump) and the
 // impulse, sent once. The server's `setangle` turns the view. A line for the server goes as a
 // string command: the word, a space, then the rest as typed (a word alone ends in a newline).
+// STUFFED LINES: every other one (a mod's setting, the `fog` of a map that changes its own) goes to
+// the window's console as the server's (`Remote::stuffed_run`), but `bf` and the `//` lines, which
+// the picture reads from the stream; a line sent in pieces is one line (stuff_filter.hpp).
 // LEAVING: the disconnect byte once, unreliably, and the connection closed.
 //
 // ge:summary The window joined to a Quake server of protocol 15: connect, signon, moves, leaving

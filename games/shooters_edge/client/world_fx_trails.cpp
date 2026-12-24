@@ -58,11 +58,13 @@ bool in_liquid(const ge::brush::Map& m, const sh::Vec3f& at) {
 }  // namespace
 
 const gr::StrandLook* missile_strand(const Missile& m) {
+  static const gr::StrandLook* const kFuse = look("strand.fuse");
   static const gr::StrandLook* const kRocket = look("strand.rocket");
   static const gr::StrandLook* const kGrenade = look("strand.grenade");
   static const gr::StrandLook* const kBolt = look("strand.bolt");
   static const gr::StrandLook* const kPlasma = look("strand.plasma");
   static const gr::StrandLook* const kNail = look("strand.nail");
+  if (m.fuse) return kFuse;
   if (m.plasma) return kPlasma;
   if (m.bolt || (m.q2_mark != 0 && m.tint != 0)) return kBolt;
   if (m.bfg || m.q2_mark != 0 || m.q2_spin) return nullptr;  // the game's own glows
@@ -106,6 +108,17 @@ void trail_line(const FxScene& l, const gr::StrandLook& strand, const sh::Vec3f&
   push(at, to, wet_to);
 }
 
+// Only what of the line runs under water: a fast round leaves bubbles there and nothing in the air.
+static void lay_wet_line(const FxScene& l, const gr::StrandLook& strand, const sh::Vec3f& from,
+                         const sh::Vec3f& to, uint32_t seed, FxFrame& out) {
+  const size_t was = out.trail_lines.size();
+  trail_line(l, strand, from, to, seed, out);
+  out.trail_lines.erase(
+      std::remove_if(out.trail_lines.begin() + std::ptrdiff_t(was), out.trail_lines.end(),
+                     [](const TrailLine& a) { return !a.wet; }),
+      out.trail_lines.end());
+}
+
 void rail_light(FxState& s, const sh::Vec3f& from, const sh::Vec3f& to, double t, uint32_t tint) {
   static const gr::StrandLook* const kRail = look("strand.rail");
   if (kRail == nullptr) return;
@@ -136,6 +149,12 @@ sh::Vec3f drawn_root(const FxState& s, const sh::Vec3f& from) {
   return his ? own.muzzle : from;
 }
 
+sh::Vec3f fired_root(const FxState& s, const sh::Vec3f& from, double t) {
+  double at[3];
+  put(engine_point(from), at);
+  return leave_barrel(s, at, t, at) ? map_point({at[0], at[1], at[2]}) : drawn_root(s, from);
+}
+
 void round_line(const FxScene& l, FxState& s, const sh::Vec3f& from, const sh::Vec3f& at,
                 FxFrame& out) {
   static const gr::StrandLook* const kPellet = look("strand.pellet");
@@ -147,7 +166,7 @@ void round_line(const FxScene& l, FxState& s, const sh::Vec3f& from, const sh::V
   const sh::Vec3f drawn = drawn_root(s, from);
   const bool own = drawn.x != from.x || drawn.y != from.y || drawn.z != from.z;
   const sh::Vec3f root = own ? drawn : ge::shooter::mad(from, kLineFromU / len, d);
-  trail_line(l, *kPellet, root, at, s.seed++, out);
+  lay_wet_line(l, *kPellet, root, at, s.seed++, out);
 }
 
 void barrel_wisp(FxState& s, bool drawn, bool flashing, const double muzzle_m[3], double t,
@@ -182,12 +201,7 @@ void land_bolt(const FxScene& l, FxState& s, HeldBeam& b, double t, FxFrame& out
   b.wet = in_liquid(*m, b.map_from) || in_liquid(*m, ge::shooter::mad(b.map_to, -kLandU / len, d));
   if (!b.wet || !s.on.trails || kBoil == nullptr || t - b.boiled_s < kBoilEveryS) return;
   b.boiled_s = t;
-  const size_t was = out.trail_lines.size();
-  trail_line(l, *kBoil, drawn_root(s, b.map_from), b.map_to, s.seed++, out);
-  out.trail_lines.erase(
-      std::remove_if(out.trail_lines.begin() + std::ptrdiff_t(was), out.trail_lines.end(),
-                     [](const TrailLine& a) { return !a.wet; }),
-      out.trail_lines.end());
+  lay_wet_line(l, *kBoil, drawn_root(s, b.map_from), b.map_to, s.seed++, out);
 }
 
 }  // namespace shooters_edge::client

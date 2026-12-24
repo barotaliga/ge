@@ -245,7 +245,7 @@ void encode_bsp_shadows(const BspDraw& d, const gpu::PipelineSet& pipelines, r::
 
 void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
                 wgpu::CommandEncoder& encoder, const r::FrameTargets& targets,
-                const r::FrameGroup& frame, bool with_over) {
+                const r::FrameGroup& frame, bool with_over, bool open) {
   if (!world_look_made(d)) return;  // said once: no pipeline of this look in this load
   const bool v2 = d.options.mode == Mode::v2;
   encode_bsp_shadows(d, pipelines, rec, encoder);
@@ -305,6 +305,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
       c.storeOp = wgpu::StoreOp::Store;
       c.clearValue = {0, 0, 0, 0};
     }
+    if (!open) colours[2].storeOp = wgpu::StoreOp::Discard;  // open_sky marks them anew
     unread_targets(d, colours);
     wgpu::RenderPassDepthStencilAttachment depth{};
     depth.view = targets.depth_view;
@@ -504,6 +505,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
   }
   draw_pass();
   if (with_over) encode_bsp_over(d, pipelines, rec, encoder, targets, frame);
+  if (!open) return;
   if (v2 && d.sky_shown) {
     wgpu::RenderPassDepthStencilAttachment depth{};
     depth.view = targets.depth_view;

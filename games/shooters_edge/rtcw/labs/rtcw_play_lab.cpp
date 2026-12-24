@@ -216,6 +216,7 @@ bool read_level(gl::Lab& lab, Level& level) {
   level.set.max_clients = 8;
   level.set.skill = std::stoi(lab.arg("skill"));
   shooters_edge::labs::rtcw_lab_campaign(level.files, level.name, level.set);
+  level.set.wear = lab.arg("wear");
   return true;
 }
 
@@ -315,7 +316,7 @@ void run(gl::Lab& lab) {
     lab.fail("rtcw-play: " + level.name + " was not played to its end: " + report.why_not,
              "next: --trace=1 says what he is at, --ways=1 --from= what he can get to");
   for (const Golden& g : kGoldens)
-    if (!tester.hale && !part && steps.empty() && g.map == level.name &&
+    if (!tester.hale && !part && steps.empty() && level.set.wear.empty() && g.map == level.name &&
         g.skill == level.set.skill && report.out && g.trail != report.trail_hash)
       lab.fail("rtcw-play: " + level.name + " was not played as it was recorded",
                "next: --trace=1 says where he went; a change meant to move him rewrites kGoldens");
@@ -339,6 +340,7 @@ const gl::LabSpec kSpec{
         {"plan", "", "other steps than the level's own, a line each (solo_plan.hpp)"},
         {"trace", "0", "1: a line a second of where he is and what he is at"},
         {"hale", "0", "1: he cannot be hurt, to write a level's plan by; proves nothing"},
+        {"wear", "", "whose weapons the players' fire as: q1, q2 or q3; empty: their own"},
         {"ways", "0", "1: which triggers, doors and switches he can get to, and no play"},
     },
     "off",

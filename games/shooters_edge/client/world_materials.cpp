@@ -152,6 +152,7 @@ struct WorldMaterials {
   ba::MaterialShow show;
   const ge::classic::look::Picture* picture = nullptr;  // the player's, for the game's things
   const Burning* burning = nullptr;                     // who burns, for the game's figures
+  std::span<const FallenMover> movers;                  // the brushes that move, for its dead
   std::unique_ptr<ba::BspPortal> portal;                // the modern frame's view through a portal
   std::unique_ptr<ba::SkyBehind> behind;                // the modern frame's, under its own sky
   bool made_over = false;
@@ -427,6 +428,8 @@ void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* pict
   w.burning = burning;
 }
 
+void materials_movers(WorldMaterials& w, std::span<const FallenMover> movers) { w.movers = movers; }
+
 void materials_list(const WorldMaterials& w, std::vector<ge::render::AssetRow>* images,
                     std::vector<ge::render::AssetRow>* shaders,
                     std::vector<ge::render::AssetRow>* models,
@@ -486,6 +489,10 @@ ThingsMuzzle materials_own_muzzle(const WorldMaterials& w) {
 
 bool materials_beam_muzzle(const WorldMaterials& w, int entity, float at[3]) {
   return w.read->things != nullptr && w.read->things->beam_muzzle(entity, at);
+}
+
+const FallenBodies* materials_fallen(const WorldMaterials& w) {
+  return w.read->things != nullptr ? w.read->things->fallen() : nullptr;
 }
 
 void materials_engine_sky(WorldMaterials& w, bool on) { w.engine_sky = on; }
@@ -664,6 +671,7 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   frame.look = &r.look;
   frame.picture = w.picture;
   frame.burning = w.burning;
+  frame.movers = w.movers;
   frame.classic = materials_classic(w);
   frame.eye = &from;
   frame.through = w.looks_through ? &w.through.eye : nullptr;
@@ -708,12 +716,20 @@ void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const br
                    w.behind != nullptr ? ba::sky_scene_frame(*w.behind) : nullptr);
 }
 
+void materials_living_fog(ge::gpu::Device& device, WorldMaterials& w,
+                          const gr::FrameUniforms& staged) {
+  if (w.made_over) ba::material_living_fog(device, w.read->over.draw, staged);
+}
+
 void prepare_materials_behind(ge::gpu::Device& device, WorldMaterials& w,
                               const ba::SkyBehindRoom& room, const gr::FrameUniforms& staged,
                               const ba::FrameFog* fog, float brightening, bool sky_shown,
                               float clouds_away) {
   if (w.behind == nullptr) return;
-  ba::prepare_sky_behind(device, *w.behind, room, staged, fog, brightening, sky_shown, clouds_away);
+  // The engine's own sky, drawn in place of the materials', has the fog on it already.
+  const bool stands = materials_own_sky(w) || (fog != nullptr && fog->scene.on);
+  ba::prepare_sky_behind(device, *w.behind, room, staged, fog, brightening, sky_shown && stands,
+                         clouds_away);
 }
 
 void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w, const ba::BspDraw& bsp,
@@ -731,6 +747,13 @@ void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w, const b
                          w.portal->view.depth_view, frame);
 }
 
+void encode_materials_behind(const WorldMaterials& w, const ge::gpu::PipelineSet& pipelines,
+                             gr::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                             const gr::FrameTargets& targets, const gr::FrameGroup& frame) {
+  if (w.made_over && w.behind != nullptr)
+    ba::encode_sky_behind(*w.behind, pipelines, rec, encoder, targets, frame);
+}
+
 bool materials_over_drawn(const WorldMaterials& w) {
   const ba::MaterialDraw& d = w.read->over.draw;
   return w.made_over && d.calls.size() > d.portal_calls;
@@ -741,8 +764,6 @@ void encode_materials_over(ge::gpu::Device& device, WorldMaterials& w,
                            wgpu::CommandEncoder& encoder, const gr::FrameTargets& targets,
                            const gr::FrameGroup& frame) {
   if (!w.made_over) return;
-  if (w.behind != nullptr)
-    ba::encode_sky_behind(*w.behind, pipelines, rec, encoder, targets, frame);
   ba::encode_over(device, w.read->over, pipelines, rec, encoder, targets, frame);
 }
 

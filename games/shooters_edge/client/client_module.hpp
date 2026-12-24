@@ -71,7 +71,15 @@ struct NetEvent;
 struct RulesCommon;
 }  // namespace shooters_edge::server
 
+namespace shooters_edge::profiles {
+struct RemixArms;
+}
+
 namespace shooters_edge::client {
+
+// In place of a figure's corpse marks (ClientModule::corpse_marks): a man, his bones found by his
+// shape.
+inline constexpr std::string_view kHumanMarks = "human";
 
 struct CampaignRow;
 
@@ -234,6 +242,12 @@ struct ClientModule {
   // ... and the lit model it draws in the weapon's place while it burns (HandFrame::lit).
   void (*demo_lit)(const DemoState& s, std::span<const ge::viewmodel::HeldModel> models,
                    view::HandFrame& f) = nullptr;
+  // ... and the frame of a held model of `count` frames that the frame sent shows (a weapon worn
+  // from another game has its own few: `cr_items`). Null: the frame sent.
+  int (*demo_frame)(const DemoState& s, int weapon, int frame, int count) = nullptr;
+  // What its rules fire and draw under `cr_items <items>` when `items`'s module lends its things at
+  // run time (classic/lent_things.hpp); null for a game it has no places for. Kept by address.
+  const profiles::RemixArms* (*lent_arms)(std::string_view items) = nullptr;
   // Whether that weapon fires a shot going from its frame `before` to `now`, for one of ours held
   // in its place (own_held.hpp), whose fire is its own.
   bool (*demo_fires)(int weapon, int before, int now) = nullptr;
@@ -283,6 +297,9 @@ struct ClientModule {
   // and whether its item with this model turns where it lies (drawn turning under other rules too).
   bool q2_look_bits = false;
   bool (*item_turns)(std::string_view model) = nullptr;
+  // THE BONES ITS FIGURES FALL BY (v_ragdoll, fallen_makeup.hpp): the marks of the figure with this
+  // model file; empty: none, and it dies as its game animates it.
+  std::string_view (*corpse_marks)(std::string_view model) = nullptr;
   // Its rules' weapons' view models in their weapon order (remix's renamed looks, `sv_wear`).
   void (*held_view_models)(std::vector<std::string_view>& out) = nullptr;
   // WHAT IT MARKS OVER A CARRIER'S HEAD (signs.hpp, r_carrier_mark): a row a thing carried, told by

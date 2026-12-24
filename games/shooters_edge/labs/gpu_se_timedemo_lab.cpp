@@ -32,7 +32,8 @@
 // whole frame with one thing gone can. `--price-stops=1` prices the dear rows' stops the same way
 // (shadows, water, skies: each lowered alone to each stop under its top, then the floor);
 // `--price-cvars` any set of the picture's cvars, a level of the quality preset among them
-// ("q5=r_quality 5").
+// ("q5=r_quality 5"). The fog's: `--fog="0.03 0.4 0.4 0.45" --price-cvars="no fog=r_fog_density
+// 0"`.
 //
 // ge:summary Lab: the demo benchmark headless: a demo played flat out, its frames and fps chart
 // ge:keywords lab se-timedemo timedemo benchmark demo fps frame-time one-percent-low chart gpu
@@ -50,6 +51,7 @@
 #include <string>
 #include <vector>
 
+#include "brush/map_fog.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
 #include "core/output.hpp"
@@ -168,6 +170,7 @@ struct Played {
   // order of the bench's frame times, so a slow frame can be told apart from the rest.
   std::vector<std::vector<std::pair<uint32_t, double>>> frame_zones;
   std::vector<double> frame_span;
+  std::vector<uint64_t> frame_drawn;  // each one's number (world_frame): a reading finds it by this
   // Each of those frames' passes, by their place in the run's pass_ms (the GPU's dear frames).
   std::vector<std::vector<std::pair<size_t, double>>> frame_passes;
 };
@@ -180,15 +183,22 @@ struct Rig {
   ge::gpu::Target* out = nullptr;
   uint32_t w = 0, h = 0;
   int64_t total = 0;
+  std::string fog{};       // the `fog` command's words, given on every level (--fog)
   bool demo_clock = true;  // the effects live on the demo's own time (--clock)
   int stride = 1;          // draw every stride-th of the demo's frames (--stride, the price's runs)
   // The demo's game (the one whose folder --game names): its recordings, maps and models.
   const cl::GameAdapter* game = &cl::home_adapter();
 };
 
-bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bool shots,
-          Played& p) {
+bool play(Rig& rig, const shooters_edge::look::Picture& asked, bool no_hud, bool shots, Played& p) {
   gl::Lab& lab = rig.lab;
+  shooters_edge::look::Picture picture = asked;  // the world reads it every frame
+  // A level starts in its map's own fog, so a typed one is given again once its world stands.
+  const auto type_fog = [&] {
+    if (rig.fog.empty()) return;
+    picture.fog = rig.fog;
+    ++picture.fog_serial;
+  };
   std::string error;
   if (!cl::timedemo_start(rig.files, rig.name, p.bench, error, *rig.game)) {
     lab.fail(error, "Name a demo the packs hold (--demo=demo1). Skill: shooter.");
@@ -276,6 +286,7 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
           lab.fail(error, "Read the gpu: lines above. Skill: render.");
           return false;
         }
+        type_fog();
       }
     }
     // A client recording's model list may grow after its level started: the window's rule (the
@@ -293,6 +304,7 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
           lab.fail(error, "Read the gpu: lines above. Skill: render.");
           return false;
         }
+        type_fog();
       }
       world_models = bench.demo.state.models.size();
     }
@@ -343,16 +355,24 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
           std::vector<size_t> had_ms;
           had_ms.reserve(bench.passes.pass_ms.size());
           for (const auto& [pass, ms] : bench.passes.pass_ms) had_ms.push_back(ms.size());
+          const uint64_t had_frame = bench.passes.timed_frame;
           cl::record_span(*world, bench.passes);
           if (p.zones) {
-            p.frame_span.push_back(bench.passes.span_ms.size() > had_spans
-                                       ? bench.passes.span_ms.back()
-                                       : std::nan(""));
+            p.frame_drawn.push_back(cl::world_frame(*world));
+            p.frame_span.push_back(std::nan(""));
             p.frame_passes.emplace_back();
+          }
+          // The reading goes to the frame it is of, a few back.
+          const uint64_t of = bench.passes.timed_frame;
+          const auto at = std::lower_bound(p.frame_drawn.begin(), p.frame_drawn.end(), of);
+          if (of != had_frame && at != p.frame_drawn.end() && *at == of) {
+            const auto k = static_cast<size_t>(at - p.frame_drawn.begin());
+            if (bench.passes.span_ms.size() > had_spans)
+              p.frame_span[k] = bench.passes.span_ms.back();
             for (size_t i = 0; i < bench.passes.pass_ms.size(); i++) {
               const std::vector<double>& ms = bench.passes.pass_ms[i].second;
               if (ms.size() > (i < had_ms.size() ? had_ms[i] : 0))
-                p.frame_passes.back().emplace_back(i, ms.back());
+                p.frame_passes[k].emplace_back(i, ms.back());
             }
           }
         }
@@ -435,9 +455,9 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
 }
 
 // THE SLOW FRAMES: every timed frame over twice the median, counted, and the dearest of them with
-// the GPU's span beside it (read a frame late, so a GPU stall shows on the frame after) and the
-// zones that ran longest past their own medians: a frame slow on the CPU names its zone, one slow
-// on the GPU shows a long span with no zone past its usual.
+// the GPU's own span of it beside it (none where the GPU's times skipped it) and the zones that ran
+// longest past their own medians: a frame slow on the CPU names its zone, one slow on the GPU shows
+// a long span with no zone past its usual.
 void slow_frames(gl::Lab& lab, const Played& p, const std::vector<double>& frame_s, double p50_ms) {
   if (p.frame_zones.size() != frame_s.size() || frame_s.empty()) return;
   std::vector<std::pair<uint32_t, double>> zone_p50;
@@ -479,7 +499,7 @@ void slow_frames(gl::Lab& lab, const Played& p, const std::vector<double>& frame
           .append(ge::prof::zone_name(over[j].second))
           .append(" +")
           .append(fixed(over[j].first, 1));
-    const double span = i + 1 < p.frame_span.size() ? p.frame_span[i + 1] : std::nan("");
+    const double span = p.frame_span[i];
     t.rows.push_back({std::to_string(i), fixed(frame_s[i] * 1e3, 1),
                       std::isnan(span) ? "-" : fixed(span, 1), zones.empty() ? "-" : zones});
   }
@@ -489,8 +509,8 @@ void slow_frames(gl::Lab& lab, const Played& p, const std::vector<double>& frame
 }
 
 // THE GPU'S DEAR FRAMES: the longest spans of the run, each with the passes that ran furthest past
-// their own medians, so a hitch the GPU made names its pass. A frame here is the one the span was
-// read in, one after the frame that was drawn.
+// their own medians, so a hitch the GPU made names its pass. The passes are the slow frame's own
+// (FrameStats::timed), and its number is the slow frames table's.
 void dear_spans(gl::Lab& lab, const Played& p) {
   std::vector<size_t> order;
   for (size_t i = 0; i < p.frame_span.size(); i++)
@@ -501,7 +521,7 @@ void dear_spans(gl::Lab& lab, const Played& p) {
   std::vector<double> usual;
   usual.reserve(p.bench.passes.pass_ms.size());
   for (const auto& [pass, ms] : p.bench.passes.pass_ms)
-    usual.push_back(ms.size() * 2 < p.frame_span.size() ? 0 : cl::median_of(ms));
+    usual.push_back(ms.size() * 2 < p.bench.passes.span_ms.size() ? 0 : cl::median_of(ms));
   gl::LabTable t{"the GPU's dearest frames",
                  {"frame", "GPU span (ms)", "passes past their median (ms over)"},
                  {}};
@@ -654,6 +674,15 @@ void run(gl::Lab& lab) {
   Rig rig{lab, files, name, device ? device.get() : nullptr, &out, w, h, total};
   rig.game = game;
   rig.demo_clock = lab.arg("clock") != "wall";
+  if (!lab.arg("fog").empty()) {
+    ge::brush::MapFog typed;
+    if (!ge::brush::parse_fog(lab.arg("fog"), &typed)) {
+      lab.fail("--fog=" + lab.arg("fog") + " is no fog",
+               "Give a density and a colour: --fog=\"0.03 0.4 0.4 0.45\". Skill: brush.");
+      return;
+    }
+    rig.fog = ge::brush::fog_words(typed);
+  }
   Played base;
   base.zones = true;
   rig.stride = std::max(1, static_cast<int>(lab.arg_num("stride")));
@@ -916,6 +945,7 @@ const gl::LabSpec kSpec{
      {"clock", "demo",
       "the time the effects live by: demo (as many on screen as in the game) or wall (a fast run "
       "piles them up)"},
+     {"fog", "", "`density red green blue`: every level in this fog, as the `fog` command sets it"},
      {"particles", "",
       "sample: a mod's own blast and rocket trail as effect text over the game's (classic look)"},
      {"price", "0",

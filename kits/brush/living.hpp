@@ -15,10 +15,12 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
 
+#include "bake/dome.hpp"
 #include "bake/trace.hpp"
 #include "brush/map.hpp"
 #include "brush/map_scene.hpp"
@@ -30,6 +32,9 @@ struct LivingInput {
   LightInput light;
   // Each lamp's light style (0 or past the list: always lit as the map's 'm'), in the lamps' order.
   std::vector<int> style;
+  // The sky as the map's one broad lamp (bake/dome.hpp), seen through its sky faces; none:
+  // `light`'s even sky.
+  std::optional<bake::SkyDome> dome;
   // The lamp panels are among the lamps (living_lamps.hpp): their faces glow not for the solver.
   bool panels = false;
   // What a lightmap byte of 128 shows at, as shown (a family whose light is shown brighter than
@@ -77,6 +82,11 @@ LivingLight living_light(const Map& map, const LivingInput& input, const relight
                          double (*now_ms)() = nullptr, const FieldStore* store = nullptr,
                          const LivingDraft& draft = {});
 relight::Spec draft_spec(relight::Spec spec);
+
+// Whether brush model `model` stops light as its box would (a shut door): solid all over, and
+// filling at least half of the box seen from each side. A door cut in a zigzag counts, for the
+// other half of it fills the rest; a grate, a liquid or a slanted sliver does not.
+bool fills_its_box(const Map& map, size_t model);
 
 // Each lamp's level now from the light styles' (`styles[k]` style k's as shown, 1 the light as
 // built), in linear light.

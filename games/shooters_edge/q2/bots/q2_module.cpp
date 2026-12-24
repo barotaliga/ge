@@ -16,7 +16,9 @@ namespace {
 
 bool runs(const server::RulesRunner& rules) { return server::q2_of(rules) != nullptr; }
 
-const BotArsenal& arsenal(const server::RulesRunner&) { return q2_arsenal(); }
+const BotArsenal& arsenal(const server::RulesRunner& rules) {
+  return server::q2_of(rules)->worn_ours ? q2_own_arsenal() : q2_arsenal();
+}
 
 SeatView seat_view(const server::RulesRunner& rules, int slot) {
   const server::Q2Server& q = *server::q2_of(rules);

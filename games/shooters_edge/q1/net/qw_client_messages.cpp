@@ -222,6 +222,7 @@ void read_payload(QwClientEnd& c, const uint8_t* data, size_t size, size_t at) {
       c.voice_heard[m.ints[0]]++;
     apply(c, m);
   }
+  end_stufftext(c);
   // Through the node the frame's entities and other players came on the snapshots: the recording
   // (and the window's view, which reads it live) gets them as the packet's playerinfo and full
   // entity list, as the classic road would have carried them.

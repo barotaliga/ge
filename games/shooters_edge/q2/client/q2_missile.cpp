@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "shooters_edge/q2/defs/q2_look.hpp"
+#include "shooters_edge/q2/server/q2_own_arms.hpp"
 
 namespace shooters_edge::client {
 
@@ -22,6 +23,11 @@ bool q2_missile(int effects, Missile& m) {
   m.grenade = kind == Kind::grenade;
   m.bolt = kind == Kind::bolt;
   m.bfg = kind == Kind::bfg;
+  // Our plasma rifle's ball (server/q2_own_arms.hpp): a glowing ball of its own.
+  if ((effects & server::kSqOwnPlasmaEffects) == server::kSqOwnPlasmaEffects) {
+    m.bolt = m.plasma = true;
+    return true;
+  }
   m.tint = ge::classic::q2_bolt_tint(static_cast<uint32_t>(effects));
   if (kind >= Kind::flag1) m.q2_mark = static_cast<uint8_t>(kind);
   return true;

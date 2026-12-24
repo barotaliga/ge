@@ -22,6 +22,7 @@
 #include "shooters_edge/rtcw/client/rtcw_gun_voices.hpp"
 #include "shooters_edge/rtcw/client/rtcw_loops_heard.hpp"
 #include "shooters_edge/rtcw/client/rtcw_own_sounds.hpp"
+#include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
@@ -37,7 +38,8 @@ using Player = gc::RtcwPlayerState;
 inline constexpr int32_t kTextServer = 0, kTextMusic = 2, kTextTitle = 3, kTextExit = 23,
                          kTextSwaps = 24, kTextMusicNext = 25, kTextFade = 28, kTextFog = 29,
                          kTextModels = 32, kTextSounds = 288, kTextPlayers = 544, kTextPages = 1008;
-inline constexpr int32_t kListed = 256;  // models, and sounds, a server names
+inline constexpr int32_t kTextSystem = 1;  // the server's own words, the same in both
+inline constexpr int32_t kListed = 256;    // models, and sounds, a server names
 inline constexpr int32_t kClients = 64;
 inline constexpr int32_t kNowhere = gc::kRtcwEntityWorld;  // who makes a sound of no one's
 
@@ -45,7 +47,8 @@ struct Seen {
   bool here = false;      // in the last snapshot
   int32_t event = 0;      // the single event last taken
   int32_t sequence = 0;   // the ring's count last taken, a byte
-  int32_t burned_ms = 0;  // when it last fired a flamethrower
+  int32_t burned_ms = 0;  // when it last fired a flamethrower, or a worn beam
+  int32_t hissed_ms = 0;  // when that beam was heard last
   int32_t speaks_ms = 0;  // when a speaker sounds next on its own
 };
 
@@ -118,6 +121,9 @@ struct Play final : DemoModuleState {
   RtcwMusicTold music;
   RtcwPagesTold pages;
   bool waits = false;
+  const gc::RtcwWorn* worn = nullptr;  // whose weapons the players hold (`sv_wear`)
+  bool worn_heard = false;             // and its sounds are in the packs, as `worn_files` were
+  const RtcwPlayFiles* worn_files = nullptr;
   std::string swaps;   // surfaces the server had changed by a word of its own, as its text has them
   int32_t starts = 0;  // the levels begun as this playback last looked
   int32_t time_ms = 0;
@@ -132,6 +138,10 @@ int32_t event_of(gc::RtcwRelease release, int32_t told);
 int32_t weapon_of(gc::RtcwRelease release, int32_t told);
 
 const std::string& text_of(const Play& p, int32_t n);
+
+// What `e` fires as, or was sent by, when that is another game's weapon that can be heard; null:
+// this game's own.
+const RtcwWornLook* worn_by(const Play& p, const Entity& e);
 
 // Kept for the picture the level loads behind.
 void greeted(std::string map, JoinGreeting told);

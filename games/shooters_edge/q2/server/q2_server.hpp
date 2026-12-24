@@ -84,6 +84,7 @@
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_poses.hpp"
 #include "shooters_edge/q2/server/q2_stats.hpp"
+#include "shooters_edge/server/lent_fire.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace ge::brush {
@@ -221,7 +222,8 @@ struct Q2Monster {  // NOLINT(clang-analyzer-optin.performance.Padding): few, by
   bool ambush = false;      // wakes only by seeing or being hurt
   bool waiting = false;     // hidden until used
   bool dead = false;
-  std::string item;  // dropped at death
+  bool falling = false;  // dead and not lying yet: it keeps the box it stood in
+  std::string item;      // dropped at death
   // The full game's (q2-monsters-full.md):
   int loops = 0;       // the attack's loops after its first
   bool aimed = false;  // a rail's aim taken, at `aim_at`
@@ -428,6 +430,11 @@ struct Q2Player {  // NOLINT(clang-analyzer-optin.performance.Padding): few, by 
   double q1_beam_next = 0;
   bool q1_beam_held = false;
   int64_t q1_run_from = -100, q1_last_shot = -100;
+  // Lent weapons (q2_lent_arms.hpp): a blade's cut to land (level time; 0 none) and the weapon it
+  // is of, and when an arc or a fire held is next heard.
+  double lent_cut_at = 0;
+  int lent_cut_with = 0;
+  double lent_roar_at = 0;
   bool power_on = false;
   double power_flash = 0;  // the screen's plate or the shield's shell shown till then: a blow taken
   double air_until = 0, drown_at = 0;
@@ -748,6 +755,13 @@ struct Q2Server : RulesCommon {
   // q2_quake_arms.hpp): Quake's eight held in place of these rules' own. Read as a map starts.
   SqArsenal worn_arms = SqArsenal::own;
   bool worn_ours = false;  // our own things in the game's places (`sv_wear se`, q2_own_arms.hpp)
+  // Another game's lent things in the game's places (q2_lent_arms.hpp), null none; and the fire of
+  // a lent flamethrower. Read as a map starts.
+  const SqLent* lent = nullptr;
+  LentFire lent_flames;
+  // The bar's picture of each item by its number (q2_bar.hpp), as an index of `world.images`: what
+  // the rules wear, or the item's own. Filled as a map starts.
+  std::vector<int16_t> item_images;
   // The intermission: level time it began (0 none) and the map it leads to; everyone stands frozen
   // at its spot, and after 5 s any button leaves.
   double intermission_at = 0;

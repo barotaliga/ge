@@ -18,9 +18,11 @@
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
 #include "gen3/oob.hpp"
+#include "shooters_edge/classic/own_icons.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/map_line.hpp"
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/q3/client/q3_cgame_draw.hpp"
 #include "shooters_edge/q3/client/q3_crosshair_name.hpp"
@@ -153,13 +155,27 @@ void Q3GameScreen::pictures(const ClassicPictures& pics) {
     art.crosshair = pics.crosshair;
     for (char c = 'a'; c <= 'j'; c++) art.pictures.erase(std::string("gfx/2d/crosshair") + c);
   }
-  if (cache == art.cache) return;
+  if (cache == art.cache && pics.own_things == art.own_things) return;
   // Every picture read so far was read from the other source: read each again when next asked.
   art.cache = std::move(cache);
+  art.own_things = pics.own_things;
   art.pictures.clear();
   loading = {};
   figures = {};
   hosted_figures_ = {};
+  if (!art.own_things) return;
+  constexpr int kOwnIcon = 128;  // texels a side: twice the packs' own
+  for (const ge::classic::OwnIconRow& row : ge::classic::own_icon_rows())
+    if (row.game == "q3")
+      if (ge::ui::Image ours = ge::classic::own_icon(row.thing, kOwnIcon, kOwnIcon); !ours.empty())
+        art.pictures[std::string(row.picture)].image = std::move(ours);
+}
+
+void Q3GameScreen::remix_reset(const RemixFiles& remix) {
+  // Another game's things worn have their pictures in its packs, open beside this game's.
+  art.worn_files = remix.files.vfs.sources.empty() ? nullptr : &remix.files;
+  art.pictures.clear();
+  worn_names_ = {};
 }
 
 bool Q3GameScreen::draw_loading(ge::ui::DrawList& dl, std::string_view game, std::string_view map,
@@ -451,6 +467,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   in.on.status = on.status && draw2d != 1;  // 1: all but the status bar
   hud::q3_hud_names(in);
   hud::q3_hud_fill(memory, view->player, hud::q3_hud_clock(clock_, time, t), in);
+  q3_worn_names(view->scene.wear, memory.pickup_item, art, worn_names_, in);
   q3_hud_match(ds, *view, in);
   if (lag != nullptr) q3_roster_of(ds, *view, hud::q3_roster());  // the in-game pages read it
   mates_.clear();

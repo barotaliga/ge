@@ -45,6 +45,7 @@
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/bsp_pool_air.hpp"
 #include "brush/app/draw_data.hpp"
+#include "brush/app/plan_faces.hpp"
 #include "brush/map_fog.hpp"
 #include "brush/material.hpp"
 #include "gpu/device.hpp"
@@ -83,6 +84,7 @@ bool fog_volume_of(const Map& map, const Entity& entity, render::FogVolume* out)
 
 // The share of the volume's floor open to the sky straight up (1 when nothing is over it).
 double sky_share(const Scene& scene, const render::FogVolume& volume);
+double sky_share(const PlanFaces& faces, const render::FogVolume& volume);  // many volumes of one
 
 // The fog the day's air lays over the pool `pool` at `hour`, seen from a site that sees `sky` of
 // the sky (`MistKind::none` when the pool is lava or nothing lies).
@@ -131,6 +133,9 @@ void lid_hazes(const Map& map, std::span<const Mover> movers,
 // over 64 a map unit in metres, its colour from sRGB to linear (a colour above 1 kept), its sky
 // share the map's `skyfog` or else `player_sky`, times its alpha; none at a density of 0 or less.
 render::FlatFog map_flat_fog(const MapFog& fog, double player_sky);
+// `fog` as thick as the player likes it (r_fog_density): 1 as it is, 2 what it hides at half the
+// distance, 0 none; its share over the sky grows with it. Any flat fog, a game's own too.
+void thicken_fog(render::FlatFog& fog, double times);
 
 // The BSP renderer's sun map (its first orthographic map) as the fog's casters.
 render::OrthoShadow bsp_sun_map(const BspDraw& draw);

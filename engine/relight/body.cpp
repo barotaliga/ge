@@ -50,24 +50,6 @@ bool clear(const bake::Scene& scene, const bake::Bvh& tree, bool sky, const doub
   return !hit.hit() || scene.materials[scene.tri_material[hit.tri]].sky;
 }
 
-// The gain the map's mood has where a ray down from `p` lands (1: nothing under it).
-double gain_under(const Field& field, const bake::Bvh& tree, const double p[3]) {
-  bake::Ray ray;
-  for (int k = 0; k < 3; k++) ray.o[k] = static_cast<float>(p[k]);
-  ray.d[0] = ray.d[2] = 0;
-  ray.d[1] = -1;
-  ray.t_max = 64;
-  const bake::Hit hit = bake::closest_hit(tree, ray);
-  if (!hit.hit() || field.tri_sheet[hit.tri] == kNone) return 1;
-  const double at[3] = {p[0], p[1] - double{hit.t}, p[2]};
-  double on[2];
-  const uint32_t t = tile_under(field, field.tri_sheet[hit.tri], at, on);
-  if (t == kNone) return 1;
-  const float* g = field.tiles[t].gain;
-  const double x = on[0] / kCells, y = on[1] / kCells;
-  return (g[0] * (1 - x) + g[1] * x) * (1 - y) + (g[2] * (1 - x) + g[3] * x) * y;
-}
-
 // Everything a figure's light is worked out from.
 struct Asked {
   const Field& field;
@@ -78,6 +60,7 @@ struct Asked {
   std::span<const float> levels;
   std::span<const bake::Light> guests;
   const BodySpec& spec;
+  bool sky;  // the scene has faces of sky: with none, the open past it is sky
 };
 
 // Lamp `i` as it shines, or guest `i` past the still ones.
@@ -102,8 +85,7 @@ double worth_of(const Asked& a, const bake::Light& l, double level) {
 }
 
 // The lamps first .. last - 1 it sees, the strongest first, as many as `seen` has room for.
-size_t lamps_seen(const Asked& a, uint32_t first, uint32_t last, bool sky,
-                  std::span<BodySeen> seen) {
+size_t lamps_seen(const Asked& a, uint32_t first, uint32_t last, std::span<BodySeen> seen) {
   std::array<Reach, 24> near{};
   size_t count = 0;
   const auto still = static_cast<uint32_t>(a.scene.lights.size());
@@ -137,7 +119,7 @@ size_t lamps_seen(const Asked& a, uint32_t first, uint32_t last, bool sky,
     int open = 0;
     for (int h = named ? -1 : 0; h <= (named ? 1 : 0); h++) {
       const double p[3] = {a.centre[0], a.centre[1] + a.half * 0.7 * h, a.centre[2]};
-      if (!clear(a.scene, a.tree, sky, p, l)) continue;
+      if (!clear(a.scene, a.tree, a.sky, p, l)) continue;
       s.seen[h + 1] = 1;
       open++;
     }
@@ -149,10 +131,36 @@ size_t lamps_seen(const Asked& a, uint32_t first, uint32_t last, bool sky,
   return found;
 }
 
+// What another sky than the field's own adds to the light tile `t` gives back: what its corners see
+// of each piece, by how much that has changed.
+void sky_change(const Asked& a, const bake::SkyDome& now, uint32_t t, float shown[3]) {
+  if (!a.field.dome) return;
+  const bake::SkyDome& built = *a.field.dome;
+  const Tile& tile = a.field.tiles[t];
+  const size_t first = a.field.tiles.size() + a.field.glows.size();
+  double more[3] = {0, 0, 0};
+  for (const uint32_t n : tile.node) {
+    const Node& node = a.field.nodes[n];
+    const Link* l = &a.field.links[node.first];
+    for (uint32_t i = 0; i < node.count; i++, l++) {
+      if (l->tile < first) continue;
+      const size_t piece = l->tile - first;
+      for (size_t k = 0; k < 3; k++)
+        more[k] += double{l->weight} * (now.light[piece][k] - built.light[piece][k]) / 4;
+    }
+  }
+  for (int k = 0; k < 3; k++)
+    shown[k] = std::max(shown[k] + static_cast<float>(more[k] * double{tile.albedo[k]}), 0.0f);
+}
+
 // The room's light on the six ways by rays `part`, `part` + `parts`, ... of the round.
 void room_light(const Asked& a, int part, int parts, float cube[6][3]) {
   std::fill_n(&cube[0][0], 18, 0.0f);
-  const int rays = std::max(a.spec.rays, 1);
+  const bake::SkyDome* dome =
+      a.spec.sky != nullptr ? a.spec.sky : (a.scene.dome ? &*a.scene.dome : nullptr);
+  const bool other_sky =
+      dome != nullptr && a.field.dome.has_value() && dome->light != a.field.dome->light;
+  const int rays = std::max(dome != nullptr ? a.spec.sky_rays : a.spec.rays, 1);
   const double each = 4.0 / rays;
   double cos_a = 1, sin_a = 0;
   for (int r = 0; r < rays; r++) {
@@ -169,12 +177,15 @@ void room_light(const Asked& a, int part, int parts, float cube[6][3]) {
     }
     ray.t_min = 0;
     const bake::Hit hit = bake::closest_hit(a.tree, ray);
-    if (!hit.hit()) continue;
+    if (!hit.hit() && (a.sky || dome == nullptr)) continue;
     float shown[3] = {0, 0, 0};
-    const bake::Material& m = a.scene.materials[a.scene.tri_material[hit.tri]];
+    const bake::Material open{{0, 0, 0}, {0, 0, 0}, true};
+    const bake::Material& m = hit.hit() ? a.scene.materials[a.scene.tri_material[hit.tri]] : open;
     double p[3];
     for (int k = 0; k < 3; k++) p[k] = a.centre[k] + way[k] * double{hit.t};
-    if (m.sky) {
+    if (m.sky && dome != nullptr) {
+      std::copy_n(dome->light[static_cast<size_t>(bake::dome_piece(way))].data(), 3, shown);
+    } else if (m.sky) {
       for (size_t k = 0; k < 3; k++)
         shown[k] = a.field.learnt.lamps.empty() ? a.scene.sky[k]
                                                 : static_cast<float>(a.field.learnt.sky[k]);
@@ -182,6 +193,7 @@ void room_light(const Asked& a, int part, int parts, float cube[6][3]) {
       double on[2];
       const uint32_t t = tile_under(a.field, a.field.tri_sheet[hit.tri], p, on);
       if (t != kNone) given_back(a.field, a.scene, t, a.levels, shown);
+      if (t != kNone && other_sky) sky_change(a, *dome, t, shown);
     }
     for (int k = 0; k < 3; k++) shown[k] += m.emit[k];
     for (int f = 0; f < 6; f++) {
@@ -213,6 +225,23 @@ void add_to_ways(const Asked& a, const BodySeen& s, double gain, float cube[6][3
 
 }  // namespace
 
+double gain_under(const Field& field, const bake::Bvh& tree, const double p[3]) {
+  bake::Ray ray;
+  for (int k = 0; k < 3; k++) ray.o[k] = static_cast<float>(p[k]);
+  ray.d[0] = ray.d[2] = 0;
+  ray.d[1] = -1;
+  ray.t_max = 64;
+  const bake::Hit hit = bake::closest_hit(tree, ray);
+  if (!hit.hit() || field.tri_sheet[hit.tri] == kNone) return 1;
+  const double at[3] = {p[0], p[1] - double{hit.t}, p[2]};
+  double on[2];
+  const uint32_t t = tile_under(field, field.tri_sheet[hit.tri], at, on);
+  if (t == kNone) return 1;
+  const float* g = field.tiles[t].gain;
+  const double x = on[0] / kCells, y = on[1] / kCells;
+  return (g[0] * (1 - x) + g[1] * x) * (1 - y) + (g[2] * (1 - x) + g[3] * x) * y;
+}
+
 // A round of rays asks for no finer light than a tile's mean, and it is what the live bounce sends
 // on.
 void given_back(const Field& field, const bake::Scene& scene, uint32_t t,
@@ -237,11 +266,11 @@ BodyLight light_body(const Field& field, const bake::Scene& scene, const bake::B
                      const double centre[3], double half, std::span<const float> levels,
                      std::span<const bake::Light> guests, const BodySpec& spec,
                      BodyMemory* memory) {
-  const Asked a{field, scene, tree, centre, half, levels, guests, spec};
   BodyMemory none;
   BodyMemory& m = memory != nullptr ? *memory : none;
   const bool sky = std::any_of(scene.materials.begin(), scene.materials.end(),
                                [](const bake::Material& x) { return x.sky; });
+  const Asked a{field, scene, tree, centre, half, levels, guests, spec, sky};
   const auto still = static_cast<uint32_t>(scene.lights.size());
   auto gone2 = [&](const double from[3]) {
     double sum = 0;
@@ -261,7 +290,7 @@ BodyLight light_body(const Field& field, const bake::Scene& scene, const bake::B
     std::copy_n(centre, 3, of.at);
     room_light(a, static_cast<int>(part), BodyMemory::kParts, of.room);
     if (part != 0) continue;
-    m.lamps = static_cast<uint32_t>(lamps_seen(a, 0, still, sky, m.lamp));
+    m.lamps = static_cast<uint32_t>(lamps_seen(a, 0, still, m.lamp));
     m.gain = static_cast<float>(gain_under(field, tree, centre));
   }
   std::copy_n(centre, 3, m.at);
@@ -277,9 +306,8 @@ BodyLight light_body(const Field& field, const bake::Scene& scene, const bake::B
   // The guests are asked every time, and take their place among the lamps.
   std::array<BodySeen, kRoomGuests> moving{};
   const size_t movers =
-      guests.empty()
-          ? 0
-          : lamps_seen(a, still, still + static_cast<uint32_t>(guests.size()), sky, moving);
+      guests.empty() ? 0
+                     : lamps_seen(a, still, still + static_cast<uint32_t>(guests.size()), moving);
   auto worth = [&](const BodySeen& s) {
     return worth_of(a, lamp_of(a, s.lamp), level_of(a, s.lamp));
   };

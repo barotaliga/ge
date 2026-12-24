@@ -741,6 +741,16 @@ int32_t from_the_water(const Pilot& p, const PilotSense& s, int32_t from) {
   return best;
 }
 
+bool held_by_open_door(const Pilot& p, const PilotSense& s, int32_t a) {
+  constexpr float kSlid = 16;  // this far from its rest it is open, units
+  const NavNode& n = node(*p.g, a);
+  const NavMover* rest = n.mover >= 0 ? mover_of(p.g->movers, n.mover) : nullptr;
+  const NavMover* now = n.mover >= 0 ? mover_of(s.movers, n.mover) : nullptr;
+  if (!s.onground || rest == nullptr || now == nullptr || ridden(*rest)) return false;
+  return length(now->absmin - rest->absmin) > kSlid &&
+         leaf_in_way(n.origin, n.origin, false, now->absmin, now->absmax);
+}
+
 int32_t plan_from(const Pilot& p, const PilotSense& s) {
   int32_t from = nav_nearest(*p.g, s.origin);
   if (from < 0) return from;
@@ -754,7 +764,10 @@ int32_t plan_from(const Pilot& p, const PilotSense& s) {
   const NavNode& n = node(*p.g, from);
   const int32_t m = n.mover >= 0 ? n.mover : n.ride;
   const bool left = off_platform(p, s, m);
-  if ((!left && !under_raised(p, s, m)) || s.world == nullptr) return from;
+  const bool held = held_by_open_door(p, s, from);
+  if ((!left && !under_raised(p, s, m) && !held) || s.world == nullptr) return from;
+  // Off an open hatch the way starts over its hole, to a floor a step up on the far side.
+  const Vec3f over{0, 0, held ? kStepHeight : 0.f};
   // The nearest node off it that he can walk straight to and that is no further than a plan
   // keeps him from its first link (`lost`): the nearest by the columns alone was across a wall
   // under dm2's other plat, and planned from there he planned again every other command.
@@ -768,7 +781,7 @@ int32_t plan_from(const Pilot& p, const PilotSense& s) {
     if (!c.swim && (d.z > kStepHeight || d.z < -kStepHeight)) continue;
     const float dd = dot(d, d);
     if (dd >= best_d) continue;
-    const HullTrace tr = player_trace(*s.world, s.origin, c.origin);
+    const HullTrace tr = player_trace(*s.world, s.origin + over, c.origin + over);
     if (tr.startsolid || tr.fraction < 1) continue;
     best = static_cast<int32_t>(k);
     best_d = dd;

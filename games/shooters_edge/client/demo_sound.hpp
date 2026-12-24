@@ -18,7 +18,9 @@
 // attenuation / 1000)` in map units (audio/channels.hpp's `hear` with attenuation / 1000 a unit);
 // its entity's channel replaces what that channel played (channel 0 stacks); the listener's own
 // entity (the demo's view entity, or the recording player's) is heard centred; a sound on an
-// entity that moves follows it frame by frame. `volume` is the player's master volume over it all.
+// entity that moves follows it frame by frame. The loops the entities carry follow the law their
+// game states instead (classic/loop_law.hpp), every copy of one recording one voice. `volume` is
+// the player's master volume over it all.
 //
 // WHAT ONLY THE DRAWING KNOWS (drawn_sounds.hpp): each frame takes what this thread's effects told
 // since the last, a sound once or a hum for as long as it is told, and plays it as an effect.
@@ -52,6 +54,7 @@
 #include "brush/map.hpp"
 #include "brush/trace.hpp"
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
+#include "shooters_edge/classic/loop_law.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/drawn_sounds.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -114,6 +117,9 @@ class DemoSounds {
   // the played game's), so a name both games ship is read as that game's copy, not the played
   // game's over it (`items/damage.wav`, `player/gasp1.wav`); 0 when it is the played game.
   void hear_as(std::string_view game, size_t theirs = 0);
+  // Our own weapons' sounds (classic/own_sounds.hpp) in place of the game's while `*on`: the rules
+  // play with our own things (`cr_items se`); null: never. Followed as it changes.
+  void own_from(const bool* on) { own_things_ = on; }
   // Quake II's sound switches (null: all on): `cl_footsteps` 0 starts no footstep
   // (`player/step*`), 1 a step by the surface under it (shooters_edge/q2/defs/q2_footsteps.hpp: the
   // level's
@@ -148,18 +154,23 @@ class DemoSounds {
   void relist(bool count);  // the list's recordings read again, missing ones counted when `count`
   // The loops the entities carry (DemoEntity::loop): each started, changed or stopped with them,
   // as loud as its entity says now.
-  void entity_loops(const DemoState& s, int listener);
+  void entity_loops(const DemoState& s, int listener, float dt);
   void stop_entity_loops();
-  // Quake II's loops merged (al_merge_looping: shooters_edge/q2/defs/q2_loop_merge.hpp): each
-  // sound's copies one voice, on the pseudo-entity kMergedEntity0 - its index, below the static
-  // loops'.
-  void merged_loops(const DemoState& s, int listener);
+  // Loops merged, each sound's copies one voice on the pseudo-entity kMergedEntity0 - its index,
+  // below the static loops': by the law the game states (GameAdapter::loops, classic/loop_law.hpp),
+  // else Quake II's (al_merge_looping: shooters_edge/q2/defs/q2_loop_merge.hpp).
+  void merged_loops(const DemoState& s, int listener, float dt);
   void stop_merged_loops();
   static constexpr int kMergedEntity0 = -1000000;
-#if SE_BUILT_Q2
-  std::vector<ge::classic::Q2Ears> merged_sum_;  // by sound index: the ears' summed shares
-#endif
-  std::vector<uint8_t> merged_on_;  // by sound index: its merged voice plays
+  // By sound index: the ears' summed shares, and under a stated law with the Doppler shift on how
+  // loud its loudest copy is and how fast that one leaves the ear (units a second).
+  struct MergedSum {
+    ge::classic::LoopEars ears;
+    double loudest = 0, leaving = 0;
+  };
+  std::vector<MergedSum> merged_sum_;
+  std::vector<ge::core::Vec3> loop_was_;  // by entity: where its loop was last frame (x inf: none)
+  std::vector<uint8_t> merged_on_;        // by sound index: its merged voice plays
 
   ge::audio::Synth& synth_;
   const SearchPath& files_;
@@ -212,11 +223,13 @@ class DemoSounds {
   std::string last_step_;
   uint32_t steps_heard_ = 0;
   const ge::audio::Pcm* step_sound(const DemoState& s, const DemoSound& d);
-  bool listed_enhanced_ = false;  // the switch as the list was read
-  std::filesystem::path cache_;   // the packs' cache folder ("" none)
-  bool cache_known_ = false;      // looked for (or given)
-  std::string heard_;             // the game every sound is heard as ("" each its own)
-  size_t theirs_ = 0;             // the heard game's own sources, first on the path (hear_as)
+  bool listed_enhanced_ = false;      // the switch as the list was read
+  const bool* own_things_ = nullptr;  // own_from's
+  bool listed_own_ = false;           // the same as the list was read
+  std::filesystem::path cache_;       // the packs' cache folder ("" none)
+  bool cache_known_ = false;          // looked for (or given)
+  std::string heard_;                 // the game every sound is heard as ("" each its own)
+  size_t theirs_ = 0;                 // the heard game's own sources, first on the path (hear_as)
 };
 
 // SOUNDS STOPPED BUT NOT YET SILENT: a stopped voice fades for a while on the render thread,

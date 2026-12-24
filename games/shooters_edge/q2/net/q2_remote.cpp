@@ -21,6 +21,7 @@
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_lent_arms.hpp"
 #include "shooters_edge/q2/server/q2_own_arms.hpp"
 
 namespace shooters_edge::net {
@@ -173,14 +174,23 @@ void q2_own_missiles(Remote& r, client::DemoState& st, double now_s, const sh::V
   const int me = st.player;
   const bool placed = me >= 0 && static_cast<size_t>(me) < st.players.size();
   const auto ping = static_cast<int>(std::lround(c.latency * 1000));
-  const bool ours = client::asks_ours(client::remix_told(st.serverinfo));  // `cr_items se`
+  const auto told = client::remix_told(st.serverinfo);
+  const bool ours = client::asks_ours(told);  // `cr_items se`
+  const server::SqLent* lent = server::sq_lent(told.items);
   for (const Q2Weapon::Fired& f : q2_remote(r).weapon.fired) {
     if (!placed) break;
     client::OwnShot shot;
     if (const ge::classic::OwnArm* a = ours ? server::sq_own_arm(f.weapon) : nullptr)
       shot.speed = a->speed;
+    const server::SqLentArm* own = server::sq_lent_arm(lent, f.weapon);
+    if (own != nullptr) {
+      if (own->row->speed <= 0) continue;  // nothing of it flies
+      shot.speed = own->row->speed;
+    }
     switch (static_cast<server::SqWeapon>(f.weapon)) {
       case server::SqWeapon::blaster:
+        if (ours) continue;  // our pistol throws nothing
+        [[fallthrough]];
       case server::SqWeapon::hyperblaster:
         shot.kind = client::OwnMissileKind::q2_bolt;
         break;
@@ -204,7 +214,9 @@ void q2_own_missiles(Remote& r, client::DemoState& st, double now_s, const sh::V
     const auto shot_kind = static_cast<size_t>(server::kSqWeapons[f.weapon].shot);
     shot.effects = server::kSqShotEffects[shot_kind];
     if (static_cast<server::SqWeapon>(f.weapon) == server::SqWeapon::hyperblaster)
-      shot.effects = f.frame == 6 || f.frame == 9 ? 64 : 0;  // its 7th and 10th frames glow
+      shot.effects = ours                           ? server::kSqOwnPlasmaEffects
+                     : f.frame == 6 || f.frame == 9 ? 64  // its 7th and 10th frames glow
+                                                    : 0;
     shot.origin = st.players[static_cast<size_t>(me)].origin;
     shot.view_height = eye_up.z;
     shot.angles = c.sent[f.move & (kSqSentRing - 1)].angles + turn;

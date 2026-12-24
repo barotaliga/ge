@@ -16,8 +16,10 @@
 //   player's most, as the small and mega health do.
 // - **Ours** (`cr_items se`, classic/own_arsenal.hpp's numbers): the armour pools as Quake III
 //   Arena's does, which is our own rule too, so its rows name no tier; a box of our rockets feeds
-//   both launchers (`also`), for they fire the same ones; each kind of ammunition is carried up to
-//   our own most, and a weapon of ours lies with our own rounds.
+//   both launchers (`also`) and one of our cells all three guns that burn them; each kind of
+//   ammunition is carried up to our own most, and a weapon of ours lies with our own rounds.
+// - **A lender's** (classic/lent_things.hpp; q3/server/q3_lent_wear.hpp makes its table at run
+//   time): every piece onto one count up to its own most, the best piece's share worn.
 // - **Power-ups** and **weapons** of the other games keep their seconds and rounds; only their
 // looks change.
 //
@@ -48,8 +50,9 @@
 namespace ge::classic {
 
 // How the armour adds up: the better one replacing the worn (Quake's), Quake II's take rule, or
-// every piece onto one count (Quake III Arena's, and ours).
-enum class Q3ArmourRule : uint8_t { quake, quake2, pooled };
+// every piece onto one count (Quake III Arena's, and ours); a lender's (`lent`): onto one count
+// too, at the lender's own share and most.
+enum class Q3ArmourRule : uint8_t { quake, quake2, pooled, lent };
 
 // One of Quake III Arena's item places as another game fills it.
 struct Q3WornItem {
@@ -58,10 +61,10 @@ struct Q3WornItem {
   int32_t tier = -1;            // an armour's tier (0: a shard); -1 not an armour
   bool over = false;            // health past the player's most
   std::string_view model = "-";
-  int32_t skin = 0;  // the model's picture
-  int32_t lift = 0;  // how far its origin stands from where Quake III Arena's would, units
-  int32_t most = 0;  // the rounds carried of what it gives (0: the game's own most)
-  int32_t also = 0;  // the other weapon's rounds it fills by as many (0: none)
+  int32_t skin = 0;      // the model's picture
+  int32_t lift = 0;      // how far its origin stands from where Quake III Arena's would, units
+  int32_t most = 0;      // the rounds carried of what it gives (0: the game's own most)
+  int16_t also[2] = {};  // the other weapons' rounds it fills by as many (0: none)
 };
 
 struct Q3WornItems {
@@ -69,6 +72,9 @@ struct Q3WornItems {
   Q3ArmourRule armour = Q3ArmourRule::quake;
   std::span<const Q3WornItem> items;
   int32_t weapon_lift = 0;  // a weapon lying on the map, as a row's `lift`
+  // The lender's rule: the share of a blow each tier takes, and the most armour worn.
+  float takes[4] = {};
+  int32_t armour_most = 0;
 };
 
 // The row filling `class_name`'s place, or null (the item's own).
@@ -81,8 +87,8 @@ constexpr const Q3WornItem* q3_worn_item(const Q3WornItems* worn, std::string_vi
 
 // The share of a blow armour of `tier` takes under `worn`'s rule.
 constexpr float q3_worn_armour_share(const Q3WornItems& worn, int32_t tier) {
-  (void)worn;  // read only when another game's armour is built
   if (tier < 1 || tier > 3) return 0;
+  if (worn.armour == Q3ArmourRule::lent) return worn.takes[tier];
 #if defined(SE_BUILT_Q2) && SE_BUILT_Q2
   if (worn.armour == Q3ArmourRule::quake2) return kQ2Armours[tier].normal;
 #endif
@@ -99,6 +105,12 @@ struct Q3WornArmour {
 };
 constexpr Q3WornArmour q3_worn_armour_take(const Q3WornItems& worn, int32_t tier, int32_t count,
                                            const Q3WornItem& it) {
+  if (worn.armour == Q3ArmourRule::lent) {
+    if (count >= worn.armour_most) return {tier, count, false};
+    const int32_t sum = count + it.amount;
+    const int32_t at = it.tier > tier ? it.tier : tier;
+    return {at > 0 ? at : 1, sum < worn.armour_most ? sum : worn.armour_most, true};
+  }
 #if defined(SE_BUILT_Q2) && SE_BUILT_Q2
   if (worn.armour == Q3ArmourRule::quake2) {
     const Q2Armour now = q2_take_armour(tier, count, it.tier);
@@ -117,7 +129,6 @@ constexpr Q3WornArmour q3_worn_armour_take(const Q3WornItems& worn, int32_t tier
     return {it.tier, kQ1Armours[it.tier].value, true};
   }
 #endif
-  (void)worn, (void)it;
   return {tier, count, false};
 }
 
@@ -180,14 +191,16 @@ inline constexpr Q3WornItems kQ3WornQuake2{"q2", Q3ArmourRule::quake2, kQ3WornQu
 // Ours, at the numbers they have in every game. `model` is ours by name (classic/own_items.hpp's
 // and own_weapons.hpp's), no file of the game's; a weapon lies as the one in its slot.
 namespace own_detail {
-constexpr int32_t kBothLaunchers[2] = {4, 5};  // kQ3GrenadeLauncher, kQ3RocketLauncher
+constexpr int16_t kBothLaunchers[2] = {4, 5};  // kQ3GrenadeLauncher, kQ3RocketLauncher
+constexpr int16_t kCellGuns[3] = {6, 8, 9};    // kQ3LightningGun, kQ3PlasmaGun, kQ3Bfg
+// `boxes`: a large one holds two.
 consteval Q3WornItem own_box(std::string_view place, OwnAmmoKind kind, std::string_view name,
-                             int32_t also = 0) {
+                             int32_t boxes = 1, int16_t also = 0, int16_t third = 0) {
   return {.class_name = place,
-          .amount = own_ammo(kind)->box,
+          .amount = own_ammo(kind)->box * boxes,
           .model = name,
           .most = own_ammo(kind)->most,
-          .also = also};
+          .also = {also, third}};
 }
 consteval Q3WornItem own_found(std::string_view place, std::string_view name) {
   const OwnArm& a = *own_arm(name);
@@ -210,16 +223,27 @@ inline constexpr Q3WornItem kQ3WornOwnItems[] = {
     own_detail::own_healing("item_health", "health_medium"),
     own_detail::own_healing("item_health_large", "health_large"),
     own_detail::own_healing("item_health_mega", "health_mega"),
+    own_detail::own_box("ammo_bullets", OwnAmmoKind::bullets, "bullets_small"),
     own_detail::own_box("ammo_shells", OwnAmmoKind::shells, "shells_small"),
-    own_detail::own_box("ammo_grenades", OwnAmmoKind::rockets, "rockets_small",
+    own_detail::own_box("ammo_grenades", OwnAmmoKind::rockets, "rockets_small", 1,
                         own_detail::kBothLaunchers[1]),
-    own_detail::own_box("ammo_rockets", OwnAmmoKind::rockets, "rockets_small",
+    own_detail::own_box("ammo_rockets", OwnAmmoKind::rockets, "rockets_small", 1,
                         own_detail::kBothLaunchers[0]),
-    own_detail::own_box("ammo_lightning", OwnAmmoKind::cells, "cells_small"),
+    own_detail::own_box("ammo_lightning", OwnAmmoKind::cells, "cells_small", 1,
+                        own_detail::kCellGuns[1], own_detail::kCellGuns[2]),
+    own_detail::own_box("ammo_slugs", OwnAmmoKind::slugs, "slugs_small"),
+    own_detail::own_box("ammo_cells", OwnAmmoKind::cells, "cells_small", 1,
+                        own_detail::kCellGuns[0], own_detail::kCellGuns[2]),
+    own_detail::own_box("ammo_bfg", OwnAmmoKind::cells, "cells_large", 2, own_detail::kCellGuns[0],
+                        own_detail::kCellGuns[1]),
+    own_detail::own_found("weapon_machinegun", "machine_gun"),
     own_detail::own_found("weapon_shotgun", "double_shotgun"),
     own_detail::own_found("weapon_grenadelauncher", "grenade_launcher"),
     own_detail::own_found("weapon_rocketlauncher", "rocket_launcher"),
     own_detail::own_found("weapon_lightning", "lightning_gun"),
+    own_detail::own_found("weapon_railgun", "railgun"),
+    own_detail::own_found("weapon_plasmagun", "plasma_rifle"),
+    own_detail::own_found("weapon_bfg", "room_clearer"),
 };
 inline constexpr Q3WornItems kQ3WornOwn{kOwnThings, Q3ArmourRule::pooled, kQ3WornOwnItems, 0};
 

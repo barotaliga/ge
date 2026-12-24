@@ -834,7 +834,7 @@ A classic map's water lies level in rooms, so its pools are drawn as rooms make 
 
 - **Where a pool lies** (`kits/brush/app/pool_cut.hpp`): the water is drawn by boxes on the plan, and
   a pool's box can take in a dry corridor or a floor lower than its level. Such a pool is cut into
-  rectangles, one body each, that keep clear of every dry place; slime and lava the same (lava never into slivers, `kCutLavaLeastM`).
+  rectangles, one body each, that keep clear of every dry place; slime and lava the same.
 - **The site** (`pool_site`, once a map): the depth is the map's own liquid leaves marched down from
   the top (a pool's volume reaches the deepest of it, so an eye at the bottom of a 5 m pool is in
   it); rays from over the pool, sixteen ways at four heights and straight up, marched through the
@@ -847,7 +847,9 @@ A classic map's water lies level in rooms, so its pools are drawn as rooms make 
   share, laid by `water::lay_waves`'s own-wind form, and laid again when the cvars change.
 - **The room's light** (`light_rooms`) is what the lightmaps say the pool's bed is lit by (the
   light probe), floored like the walls; the water's colour is that light in it, the day only by
-  the dome's share.
+  the dome's share. Under the living light a body may have a grid of the lamps' light instead
+  (`set_water_light`; [rendering.md](rendering.md) § The living light): coloured, and as bright at
+  each spot as the lamps that reach it.
 - **Visibility into the water**: a classic map's visibility was often worked out with the water
   opaque, so from the air a see-through pool's walls and floor are not in the eye's set. The cull
   reads `see_into_water` (brush/map.hpp) instead while the modern water is drawn: whoever sees the

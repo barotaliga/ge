@@ -1,7 +1,7 @@
-// ge:summary v_ragdoll: the limp bodies' limb sweep against a point hull, brushes or a ground
+// ge:summary v_ragdoll: the fallen bodies' sweep against a point hull, brushes or a ground
 // ge:keywords ragdoll sweep_limb sweep_map map_line start-solid
 // ge:skill shooter
-// ge:test tests/shooters_edge_ragdolls_test.cpp
+// ge:test tests/shooters_edge_fallen_test.cpp
 #include "shooters_edge/client/ragdoll_sweep.hpp"
 
 #include <algorithm>

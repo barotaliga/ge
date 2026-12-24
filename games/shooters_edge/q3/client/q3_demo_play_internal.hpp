@@ -101,6 +101,8 @@ struct Play final : DemoModuleState {
   gc::Q3ViewKick blow;
   int32_t damage_seen = 0;
   std::array<int32_t, gc::kQ3MaxClients> pained = {};
+  // ... and when a lent arc or fire he holds was last heard.
+  std::array<int32_t, gc::kQ3MaxClients> roared = {};
   // Each player firing (a held beam) as of the last frame read: a lightning gun's shot is heard
   // only when its firing starts.
   std::array<bool, gc::kQ3MaxClients> firing = {};

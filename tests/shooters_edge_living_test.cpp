@@ -139,10 +139,6 @@ TEST(pose_box_holds_the_model) {
   CHECK(std::fabs(lo[0] - 10) < 1e-4 && std::fabs(hi[0] - 10) < 1e-4);
   CHECK(std::fabs(lo[1]) < 1e-4 && std::fabs(hi[1] - 6) < 1e-4);
   CHECK(std::fabs(lo[2] + 4) < 1e-4 && std::fabs(hi[2] - 2) < 1e-4);
-  // A frame past its own (a body falling limp): the ball it turns in.
-  pose.frame_a = pose.frame_b = 5;
-  pose_box(shape, pose, lo, hi);
-  CHECK(std::fabs(hi[0] - lo[0] - 12) < 1e-3);
 }
 
 // A long floor with four lamps over one end and one over the other.
@@ -270,6 +266,19 @@ TEST(a_map_without_lamps_keeps_its_painted_light) {
 
 // A version 29 map is lit by its lamps at their word; a later family's learn from its painted
 // light. What the player set wins over either, a mood of 0 too.
+// A map's fog gives back the light in it, leaning to the colour the map gave it.
+TEST(a_fog_keeps_its_maps_hue) {
+  const LivingLook look = {.fog = 0.3};
+  const double grey[3] = {0.1, 0.1, 0.1}, green[3] = {0, 0.4, 0}, none[3] = {0, 0, 0};
+  double t[3];
+  fog_tint(look, grey, t);
+  CHECK(std::fabs(t[0] - 0.3) < 1e-9 && std::fabs(t[2] - 0.3) < 1e-9);  // however dark the grey
+  fog_tint(look, green, t);
+  CHECK(std::fabs(t[1] - 0.3) < 1e-9 && t[0] < 0.5 * t[1] && t[0] > 0);
+  fog_tint(look, none, t);
+  CHECK(std::fabs(t[1] - 0.3) < 1e-9);
+}
+
 TEST(a_family_is_lit_as_suits_it) {
   using ge::brush::Family;
   ge::classic::look::Picture picture;

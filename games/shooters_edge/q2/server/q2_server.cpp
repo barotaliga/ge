@@ -8,6 +8,7 @@
 // ge:test tests/shooters_edge_q2_server_test.cpp
 #include "shooters_edge/q2/server/q2_server.hpp"
 
+#include "shooters_edge/q2/server/q2_lent_arms.hpp"
 #include "shooters_edge/q2/server/q2_own_arms.hpp"
 #include "shooters_edge/q2/server/q2_server_internal.hpp"
 
@@ -54,6 +55,9 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
     s.looks = worn->looks;
   else if (const profiles::RemixArms* arms = profiles::remix_arms("q2", wear); arms != nullptr)
     s.looks = arms->looks;  // the weapons whole, the other things renamed
+  s.lent = sq_lent(wear);
+  s.lent_flames = {};
+  if (s.lent != nullptr) s.looks = s.lent->told_looks();
   s.worn_arms = quake_arms_worn(s)   ? SqArsenal::quake
                 : arena_arms_worn(s) ? SqArsenal::arena
                                      : SqArsenal::own;
@@ -144,6 +148,8 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
     const std::string& g = s.map->entities[0].get_any_case("gravity");
     s.cvars.set("sv_gravity", g.empty() ? "800" : g, con::Source::local);
   }
+  // What a bot of the match reads it from: the rules themselves fall by the cvar.
+  s.sv.set.move.gravity = static_cast<float>(s.cvars.find("sv_gravity")->number);
   q2_spawn_lines(s, inhibited);
   map_spawn(s);
   monster_spawn(s);

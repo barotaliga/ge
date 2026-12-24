@@ -50,6 +50,7 @@ constexpr double kSameLightM = 2.5;
 // at once, for the lamps of the old one fading out would leave no room for those it stands by.
 constexpr double kCarriedOffM = 3;
 constexpr double kOffFaceM = 0.06;   // how far off a face its light is asked for, m
+constexpr double kPieceHalfM = 0.2;  // half the height of what is lit at a place of its own, m
 constexpr double kHeldHalfM = 0.15;  // half a held weapon's height, m
 constexpr double kSunM = 1000;       // how far off a held weapon has the sun stand, m
 // A thing this small this near a guest carries it (a rocket, a fireball): not lit by it, no shadow.
@@ -63,7 +64,6 @@ constexpr double kDusk = 0.06, kRoundShare = 0.5;
 // What a frame's vertices take up round the model's own origin.
 struct Extent {
   std::array<float, 3> middle = {0, 0, 0}, half = {0, 0, 0};
-  float farthest = 0;  // the vertex farthest from the origin
 };
 
 Extent extent_of(std::span<const float> xyz) {
@@ -75,7 +75,6 @@ Extent extent_of(std::span<const float> xyz) {
       least[k] = std::min(least[k], xyz[k]);
       most[k] = std::max(most[k], xyz[k]);
     }
-    e.farthest = std::max(e.farthest, std::hypot(xyz[0], xyz[1], xyz[2]));
   }
   for (size_t k = 0; k < 3; ++k) {
     e.middle[k] = 0.5f * (least[k] + most[k]);
@@ -114,6 +113,11 @@ std::array<double, 3> as_light(const double told[3], bool as_grey) {
   const double raised = as_grey ? std::clamp(1 / now, 1.0, kColourLift) : was / now;
   for (double& v : c) v *= top * raised;
   return c;
+}
+
+// How a body is looked round: under the sky as it is drawn now.
+rl::BodySpec sky_seen(const ba::BspLiving& world) {
+  return {.sky = world.sky ? &*world.sky : nullptr};
 }
 
 }  // namespace
@@ -201,7 +205,8 @@ void begin_living_figures(FiguresLiving& f, const ba::BspLiving* world, double t
     std::erase_if(f.kept, [&](const auto& k) { return k.second.frame + 1 != f.frame; });
 }
 
-int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const float hi[3]) {
+int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const float hi[3],
+                      const double* lit_at) {
   if (f.world == nullptr) return -1;
   FiguresLiving::Kept& k = f.kept[entity];
   if (k.frame == f.frame) return k.figure;
@@ -217,11 +222,11 @@ int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const flo
   float size2 = 0;
   for (int c = 0; c < 3; ++c) {
     g.centre[c] = 0.5f * (lo[c] + hi[c]);
-    at[c] = g.centre[c];
+    at[c] = lit_at != nullptr ? lit_at[c] : g.centre[c];
     size2 += (hi[c] - lo[c]) * (hi[c] - lo[c]);
   }
   g.radius = std::max(0.5f * std::sqrt(size2), 0.05f);
-  const double half = std::max(0.5 * (hi[1] - lo[1]), 0.05);
+  const double half = lit_at != nullptr ? kPieceHalfM : std::max(0.5 * (hi[1] - lo[1]), 0.05);
   const ge::brush::LivingLight& light = *f.world->light;
   const size_t still = light.world.scene.lights.size();
   const bool fresh =
@@ -231,7 +236,7 @@ int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const flo
     // Every frame: the memory has only what is due looked at.
     GE_ZONE("living.body");
     k.now = rl::light_body(light.field, light.world.scene, light.tree, at, half, f.world->levels,
-                           f.guests.lights, {}, &k.memory);
+                           f.guests.lights, sky_seen(*f.world), &k.memory);
   }
   for (uint16_t& l : k.now.lamp) {
     if (l == rl::kNoLamp || l < still || l - still >= f.guests.lights.size()) continue;
@@ -294,9 +299,11 @@ void living_at(const ba::BspLiving& world, const double at[3], const double* nor
   if (normal != nullptr)
     for (int k = 0; k < 3; ++k) from[k] += normal[k] * kOffFaceM;
   // A puff or a mark is no figure: fewer rays round it, and the lamps too far to be told left out.
-  constexpr rl::BodySpec kSpeck = {.rays = 12, .faint = 0.03};
+  rl::BodySpec speck = sky_seen(world);
+  speck.rays = speck.sky_rays = 12;
+  speck.faint = 0.03;
   const rl::BodyLight b = rl::light_body(map.field, map.world.scene, map.tree, from, kOffFaceM / 2,
-                                         world.levels, {}, kSpeck);
+                                         world.levels, {}, speck);
   double sum[3] = {0, 0, 0}, level = 0;
   for (size_t side = 0; side < 6; ++side) {
     const double turned = normal == nullptr ? 0 : normal[side / 2] * (side % 2 == 0 ? 1 : -1);
@@ -354,7 +361,7 @@ void living_held(FiguresLiving::Kept& kept, const ba::BspLiving& world, const do
   {
     GE_ZONE("living.held");
     kept.now = rl::light_body(light.field, light.world.scene, light.tree, gun, kHeldHalfM,
-                              world.levels, {}, {}, &kept.memory);
+                              world.levels, {}, sky_seen(world), &kept.memory);
   }
   std::copy_n(gun, 3, kept.at);
   kept.asked_s = time_s;
@@ -398,24 +405,18 @@ void living_held(FiguresLiving::Kept& kept, const ba::BspLiving& world, const do
 
 void pose_box(const gr::MorphModel& shape, const gr::MorphPose& pose, float lo[3], float hi[3]) {
   const uint32_t shown = pose.blend < 0.5f ? pose.frame_a : pose.frame_b;
-  // A frame past the shape's own is a body falling limp: the ball it turns in, whichever way.
-  const bool limp = shown >= shape.positions.size();
-  const Extent e =
-      shape.positions.empty() ? Extent{} : extent_of(shape.positions[limp ? 0 : shown]);
-  std::array<float, 3> middle = {0, 0, 0}, half = {e.farthest, e.farthest, e.farthest};
-  if (!limp) {
-    // Each side of its box turned: together they are the box round the turned one.
-    const float* q = pose.rotation;
-    const ge::core::Quat turn = {double{q[0]}, double{q[1]}, double{q[2]}, double{q[3]}};
-    half = {0, 0, 0};
-    for (size_t side = 0; side < 3; ++side) {
-      const ge::core::Vec3 way = ge::core::rotate(
-          turn, {side == 0 ? 1.0 : 0.0, side == 1 ? 1.0 : 0.0, side == 2 ? 1.0 : 0.0});
-      const std::array<double, 3> to = {way.x, way.y, way.z};
-      for (size_t k = 0; k < 3; ++k) {
-        middle[k] += float(to[k]) * e.middle[side];
-        half[k] += float(std::fabs(to[k])) * e.half[side];
-      }
+  const Extent e = shape.positions.empty() ? Extent{} : extent_of(shape.positions[shown]);
+  std::array<float, 3> middle = {0, 0, 0}, half = {0, 0, 0};
+  // Each side of its box turned: together they are the box round the turned one.
+  const float* q = pose.rotation;
+  const ge::core::Quat turn = {double{q[0]}, double{q[1]}, double{q[2]}, double{q[3]}};
+  for (size_t side = 0; side < 3; ++side) {
+    const ge::core::Vec3 way = ge::core::rotate(
+        turn, {side == 0 ? 1.0 : 0.0, side == 1 ? 1.0 : 0.0, side == 2 ? 1.0 : 0.0});
+    const std::array<double, 3> to = {way.x, way.y, way.z};
+    for (size_t k = 0; k < 3; ++k) {
+      middle[k] += float(to[k]) * e.middle[side];
+      half[k] += float(std::fabs(to[k])) * e.half[side];
     }
   }
   for (size_t k = 0; k < 3; ++k) {

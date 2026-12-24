@@ -77,4 +77,13 @@ std::string stuff_ignored_line(const StuffFilter& f, std::string_view line) {
   return f.level >= 2 ? "Ignored stufftext: " + std::string(line) : std::string();
 }
 
+std::vector<std::string> take_stuff_lines(std::string& held) {
+  std::vector<std::string> out;
+  size_t from = 0;
+  for (size_t end = 0; (end = held.find('\n', from)) != std::string::npos; from = end + 1)
+    out.push_back(held.substr(from, end - from));
+  held.erase(0, from);
+  return out;
+}
+
 }  // namespace ge::classic

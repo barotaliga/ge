@@ -121,7 +121,8 @@ TEST(the_bodys_uniform_is_laid_out_in_vec4s) {
   CHECK(sizeof(r::LiquidGpuBody) % 16 == 0);
   CHECK(sizeof(r::LiquidGpuBody) ==
         size_t{18 + 2 * r::kLiquidStirs + r::kGlowEntries + 3 + 2 * r::kLiquidWades + 1 +
-               r::kLiquidCoverWords / 4 + r::kLiquidOthers + r::kLiquidOthers / 4} *
+               r::kLiquidCoverWords / 4 + r::kLiquidOthers + r::kLiquidOthers / 4 + 1 +
+               ge::relight::kPoolPoints / 4} *
             16);
 }
 

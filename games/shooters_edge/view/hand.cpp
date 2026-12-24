@@ -14,6 +14,7 @@
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/quat.hpp"
+#include "shooters_edge/view/held_run.hpp"
 
 namespace shooters_edge::view {
 
@@ -337,6 +338,9 @@ vm::PlaceRow eye_row(const ViewSettings& s) {
 
 namespace {
 
+// A clip's end goes back to rest over a frame's time, this short at the least.
+constexpr double kSettleFps = 20;
+
 // The `fire` take a shot plays: the one whose frames hold `fire_frame` (the game's word), else one
 // at random with even odds; 0 for a model with one take.
 int pick_take(Hand& hand, const vm::HeldModel& m, int fire_frame) {
@@ -382,8 +386,10 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
   }
 
   const bool at_eye = !hand.is_ours(hand.held);
-  const WeaponLook& look =
-      in.q2 && at_eye ? q2_weapon_look(static_cast<int>(hand.held)) : weapon_look(hand.held);
+  const WeaponLook& look = at_eye && in.q2 ? q2_weapon_look(static_cast<int>(hand.held))
+                           : !at_eye && static_cast<size_t>(hand.held) < hand.looks.size()
+                               ? *hand.looks[static_cast<size_t>(hand.held)]
+                               : weapon_look(hand.held);
   vm::PlaceRow row = at_eye ? eye_row(s) : held_row(look, s);
   // Put away, a weapon at the eye goes all the way out of the picture, the tip of a tall one (the
   // axe) too, so a switch never shows it blink out at the edge.
@@ -493,13 +499,12 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
         hand.take = pick_take(hand, m, in.fire_frame);
       }
       const int played = c != nullptr ? vm::find_held_clip(m, "fire", hand.take) : -1;
-      const vm::HeldClip* p = played >= 0 ? &m.clips[static_cast<size_t>(played)] : c;
-      if (hand.fire_t >= 0 && p != nullptr) {
-        vm::held_clip_frames(m, played >= 0 ? played : clip, hand.fire_t, false, f.frame_a,
-                             f.frame_b, f.frame_t);
+      if (hand.fire_t >= 0 && c != nullptr) {
+        const int run = played >= 0 ? played : clip;
+        run_frames(m, run, hand.fire_t, f.frame_a, f.frame_b, f.frame_t);
         hand.fire_t += dt;
-        if (hand.fire_t * p->fps > p->count - 1) {
-          hand.settle_from = p->first + p->count - 1;
+        if (hand.fire_t > run_s(m, run)) {
+          hand.settle_from = run_end(m, run);
           hand.settle_t = s.lerp ? 0 : -1;
           hand.fire_t = -1;
         }
@@ -507,7 +512,7 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
     }
     // Back to rest over a frame's time from the frame the clip ended on.
     if (hand.fire_t < 0 && hand.settle_t >= 0) {
-      const double fps = c != nullptr ? c->fps : 10.0;
+      const double fps = c != nullptr ? std::min(c->fps, kSettleFps) : 10.0;
       if (hand.settle_t * fps < 1 && hand.settle_from != m.rest) {
         f.frame_a = hand.settle_from;
         f.frame_b = m.rest;
@@ -556,10 +561,9 @@ void step_reload(Hand& hand, const vm::HeldModel& m, bool may, double dt, HandFr
     if (!hand.spent || hand.still_t < kReloadAfterS) return;
     hand.reload_t = 0;
   }
-  vm::held_clip_frames(m, clip, hand.reload_t, false, f.frame_a, f.frame_b, f.frame_t);
+  run_frames(m, clip, hand.reload_t, f.frame_a, f.frame_b, f.frame_t);
   hand.reload_t += dt;
-  const vm::HeldClip& c = m.clips[static_cast<size_t>(clip)];
-  if (hand.reload_t * c.fps > c.count - 1) {  // it ends as it began, at rest
+  if (hand.reload_t > run_s(m, clip)) {  // it ends as it began, at rest
     hand.reload_t = -1;
     hand.still_t = 0;
     hand.spent = false;

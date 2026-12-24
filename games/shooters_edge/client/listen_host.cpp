@@ -113,6 +113,13 @@ bool arena_effect(std::span<const uint8_t> b, Effect& e) {
   return true;
 }
 
+void take_blast(Listen& l, const sh::Vec3f& at, int code) {
+  l.explosions.push_back(at);
+  if (code != kSpawnBlast) return;
+  l.explosion_codes.resize(l.explosions.size());
+  l.explosion_codes.back() = kSpawnBlast;
+}
+
 void take_named(Listen& l, const sv::NetEvent& ev, bool quake_look) {
   if ((ev.to & 1u) == 0) return;
 #if SE_BUILT_Q1
@@ -177,8 +184,15 @@ void take_named(Listen& l, const sv::NetEvent& ev, bool quake_look) {
                                            : name == "te_greenblood" ? "te_blood"
                                                                      : ev.text,
                                            kind)) {
-    if (kind == kExplosion || kind == 4) {
-      l.explosions.push_back(ev.origin);
+    if (kind == kExplosion || kind == kSpawnBlast) {
+      take_blast(l, ev.origin, kind);
+      if (kind == kSpawnBlast) {  // and what it leaves round it
+        Effect left;
+        left.kind = EffectKind::explosion;
+        left.code = kind;
+        left.at = left.end = ev.origin;
+        l.effects.push_back(left);
+      }
       if (look != nullptr) look->listen_blast(l, {}, ev.origin);  // our rules' plain blast
       return;
     }
@@ -577,5 +591,11 @@ const sv::RunnerCalls* runner_calls(const Listen& l) {
 }
 
 }  // namespace detail::listen
+
+std::string listen_stuffed(Listen& l) {
+  std::string text;
+  for (const std::string& piece : std::exchange(l.stuffed, {})) text += piece;
+  return text;
+}
 
 }  // namespace shooters_edge::client

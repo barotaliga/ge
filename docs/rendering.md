@@ -1532,6 +1532,23 @@ out at the pixel, every frame, from the lamps as they are now.
   into pieces of about 4 m (`Field::glows`: material, middle, light), and each corner keeps links to
   those it sees. `set_relight_glows` gives each piece a level a frame, up or down; the difference
   goes through the live bounce, so it names no lamp, takes no guest's place and costs the bounce.
+- **The sky is one broad lamp** (`bake/dome.hpp`, `render/sky_lamp.hpp`). A scene's `SkyDome` cuts
+  the round of the sky into 20 pieces, each its own colour, and each corner keeps which pieces it
+  sees. `update_sky_lamp` gives the pieces the light of the sky this frame draws, off the same
+  `FrameView`: the air by the sun's or the moon's height, their straight light as a patch some 20
+  degrees wide, the clouds before each piece, what thin cloud throws on round the disc, a grey
+  day's lid, a painted sky as painted. `set_relight_sky` sends the difference from the sky the field
+  was built under round by the live bounce, so the walls' shader does nothing for it and a sky at
+  rest runs no pass. Light falls in at every opening, fades inward with no edge, and comes back off
+  the ground. A figure is lit by the pieces it sees itself (`BodySpec::sky`), from every side.
+  - *How bright.* As bright as it shows, times `SkyLampSpec::strength`: 1 is the plain truth of the
+    picture, `kMapSky` suits a game's maps, whose skies are drawn far dimmer than their lamps light.
+    `curve` lets a dim sky give a little more than its share and `most` keeps noon off white.
+  - *The hour.* The eye's exposure is in the dome already. What shows the world's light
+    (`RelightSettings::bright`) is divided by `SkyLight::white`, or walls and figures go dark twice.
+  - *Limits.* The sun's patch has no sharp shadow, and figures throw none under it; a world with a
+    sun of its own as a lamp sets `beam` off and reads `SkyLight::beam`. A field built with no dome
+    keeps its even sky.
 - **The bounce is live.** Each tile corner keeps links to the tiles it sees, worked out once. A
   lamp's change or a passing rocket is sent round over them on the GPU, once in two frames: the
   tiles send in one, the corners gather in the next (`relight_bounce.wgsl`). Past 150 frames a
@@ -1585,6 +1602,21 @@ out at the pixel, every frame, from the lamps as they are now.
 - **Kept in a file** (`relight/store.hpp`). `write_field` gives a field's bytes and `read_field` takes
   them back, refusing damage, another version and another scene; the caller's key names the map and
   the `Spec`. A field read back draws the picture the one written drew.
+
+- **Liquids** (`relight/pool.hpp`, `render/pool_light.hpp`). A pool's surface is no face of the field,
+  so each body has a grid of its own over its box at its level, at most 256 points half a metre or
+  more apart. `build_pool` names each point's six strongest lamps with how much of each comes
+  through, by shadow rays, and what the walls and the sky send down on it; a point in rock shows
+  its nearest open neighbour. A frame's `light_pool` is then a few products a point, so a pool
+  flickers and goes dark with its lamps, and a guest asks one ray at every other point.
+  `show_pool` opens the dark as the walls are opened and packs it for the body's own uniform
+  (`set_water_light`, `set_liquid_light`), so no pass binds anything more. In the shaders `room_at`
+  gives it where the one grey `room` stood: scum, foam, the liquid's own colour, its haze and
+  the walls it mirrors. With no grid the picture is the grey one to the bit. A body whose shader
+  is given the day (`open_sky`) builds its grid without it (`PoolSpec::day`), and a moment's light
+  that is already among the frame's lamps (`render/lights.hpp`) is no guest: each counts once.
+  The classic maps lay it on water alone (`kits/brush/app/bsp_pools_living.hpp`): lava and slime
+  glow, and a room's light washed their colours out.
 
 The solver gives the same bits on any number of workers. Its long stages run on threads of their own
 in many small parts (`relight/crew.hpp`): while a map loads, the shared pool is busy with its
@@ -1643,6 +1675,17 @@ maps, not held to it yet) while `r_living` is -1; what the player sets wins (`li
   maps. More light alone burns out the lit walls before it reaches the corners, so there the eye
   opens too (`r_living_dark` 2 and 0.7). All four settings are -1, "what suits",
   until the player types a number.
+- **Under a sky of ours a classic map has no lamp for its sky** (`living_lamps` with a dome): the
+  lamps hung under its sky faces, a 46 map's sun and its sky's panels go, and `stage_bsp_living`
+  hands the field the drawn sky every frame (`sky_on_map`). How much light it gives is
+  `LivingLook::sky`, 120 over the family's `bright`, and level ground gets at most a fifth of that:
+  one sky lights a yard alike in every game, and dm3's yard is about as light as its lamps had it. A sky of
+  one strong colour (q3dm1's red, q2dm1's fire) gives 35 per cent of its light as grey, as an eye
+  under it takes a part of its colour for white, and its strongest channel gives no more than a grey
+  sky's of its luminance would. Where a map keeps its mood the lightmap may brighten what the sky
+  lights, never dim it. A door's light is worked out again when the sky's has moved by 4 per cent. The
+  light under our sky and the one under the map's own are both kept once made, so `r_skies` turned
+  off and on again changes nothing.
 
 ### Ray tracing (`render/trace.hpp`, M104)
 
@@ -2342,11 +2385,16 @@ hides it: the light that lies in the air before it.
   slice shows. One slice more is the sky's: a ray that has been under the sky and then
   crosses rock has left by the sky, and from there on it takes the sky's light, not that of the
   rooms it passes over. The fog lies thick on the horizon and thin overhead.
+- **Over a frame** (`kits/brush/app/material.wgsl`'s `flat_seen`): a third-family map's materials, its
+  own sky and its glows are played over the finished frame, and read the same volume. A sky the
+  engine draws in its place has the fog on it already, so nothing is laid behind it.
 - **The read**: `flat_fog_seen` in `frame.wgsl`, one sample of the volume the fog in areas already
   has (binding 11), so no material gained a texture. With `live` 0 nothing is dispatched.
 
 `tint` (0.6) is the share of the light the fog gives back: a white mist outshines a classic map's
-dark walls. The `living-fog` lab draws one place with one colour, living, twice as thick and with a
+dark walls. The lamps' part goes by the light's own `bright`, so a game that shows its lamps
+brighter sets less: Shooter's Edge gives 0.24 in Quake's maps and 0.35 in the later games'
+(`client/world_living.hpp`), leaning to the hue of the colour the map gave its fog. The `living-fog` lab draws one place with one colour, living, twice as thick and with a
 rocket in it; `--frames=12` times its passes. At 32 slices in the GPU-less container the fog is
 35 ms beside a wall pass of 71 ms at 640 x 360; it does not grow with the picture.
 
@@ -2485,6 +2533,44 @@ colour along its reflected ray and the share that colour counts for.
 
 Not yet: metal and slime in other games' materials (the helper is theirs to call); the figures in
 the room's cube (the map alone is drawn into it).
+
+## Glass
+
+**Windows as real panes** (M140; `engine/glass`, `engine/render/glass.hpp`, the `gpu-glass` lab). A level
+keeps a window as faces with a small painted picture: see-through ones in a hole, or a picture of a
+window on a solid wall. Both are drawn as glass here, over the finished world.
+
+- **The plan** (`glass::plan_glass`): the faces that touch in one plane are a sheet; two sheets back
+  to back are one slab as thick as they lie apart; the slab's narrow sides are its rims. A length of
+  the outline is free (a break or a cut edge in the air, which catches the light) or framed (set in
+  a wall, where dust gathers): the level's own solidity says which (`Solid`).
+- **The picture read** (`glass::read_picture`): the painted streaks, blood, wires and emblems are
+  taken apart into the glass's tint, coats of paint, what is ground or carved, and dirt. An embossed
+  emblem ends at its dark stroke and is cut at a slant all round, so its outline bends the light. A
+  painted window's leads are found, and each piece between them gets a lean and a number of its own.
+- **Two draws a pane**: one multiplies what lies behind by what the pane lets through, one adds what
+  it sends itself. The mirror is Fresnel's for glass (n = 1.52), 1.6 times over (`reflect`) so it reads
+  in a dark level. Both surfaces mirror, the far one shifted by the slab's thickness and the slant,
+  which doubles a mirrored lamp as thick glass does.
+- **What it mirrors: still rooms.** Each window has a stand inside its pane, and the level seen from
+  there is kept in a cube with distances (`render/room_probe.hpp`'s `still` rooms). The ray leaves
+  the pane next to the cube's middle, so three looks find the wall it meets and the mirror slides
+  right as one walks past. No second view is drawn while one looks: a new room takes a face a frame,
+  then a face every 12 frames keeps it true to lamps and doors. The screen's own reflections were not
+  used: from most places what a window mirrors is behind the player. A level whose sky is a painted
+  picture, no brighter than its walls, has it kept brighter (`GlassSettings::sky`), as a real one is.
+- **Frosted parts** look the cube's softened levels up, behind the pane and before it: an etched emblem
+  glows with the lamp behind it, blurred, with no copy of the frame.
+- **Who stands before it** (`GlassMirror`): the kept rooms are empty, so the pane that fills most of the
+  view has the figures alone drawn as its mirror image sees them, at half size, and laid over its room
+  where they stand nearer than its walls.
+- **Painted windows** keep their picture, shine over it piece by piece, and are lit from behind
+  (`GlassSettings::behind`) in their own deepened colour.
+- **A still room holds only numbers**: the keep pass drops a texel that is no number, since one would be
+  softened over half the room and show as black specks in the pane.
+
+Not yet: a pane that moves (a glass door), glass seen through glass in the mirror, light coloured by a
+stained window on the floor before it.
 
 ## Anti-aliasing and resolution
 

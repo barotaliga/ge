@@ -45,6 +45,8 @@ class ListenHearing {
       : ListenHearing(synth, kDemoVolume, enhanced) {
     q2_ = q2;
   }
+  // Our own weapons' sounds while `*on` (DemoSounds::own_from).
+  void own_from(const bool* on) { own_things_ = on; }
 
   // One drawn frame: what the server started for the player since the last played (and emptied
   // from `l`), the loops, the listener at his eye; `files` where the recordings are read; `dt`
@@ -75,6 +77,7 @@ class ListenHearing {
   float volume_;
   const bool* enhanced_ = nullptr;
   const ge::classic::Q2FxSwitches* q2_ = nullptr;
+  const bool* own_things_ = nullptr;
   std::unique_ptr<DemoSounds> sounds_;
   RetiredSounds retired_;               // the last folders' sounds, until their voices fade
   std::unique_ptr<DemoVoices> voices_;  // a match's players' voices (`Listen::voices`)

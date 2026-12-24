@@ -24,12 +24,14 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
 #include "brush/app/bsp_draw.hpp"
 #include "brush/living.hpp"
 #include "render/relight.hpp"
+#include "render/sky_lamp.hpp"
 
 namespace ge::brush::app {
 
@@ -62,6 +64,10 @@ struct BspLiving {
   uint32_t p_other[2] = {gpu::PipelineSet::kNone, gpu::PipelineSet::kNone};
   wgpu::Buffer others;
   uint32_t other_indices = 0;
+  // The sky as the map's lamp, this frame (none: the field was built without one).
+  render::SkyLamp sky_lamp;
+  std::optional<bake::SkyDome> sky;
+  float rooms_sky = -1;                      // its light when `rooms` were last begun afresh
   std::vector<float> levels;                 // the lamps', this frame
   std::vector<float> glows;                  // and the glowing pieces' (level_lava_glows); empty: 1
   std::vector<int32_t> glow_bodies;          // the liquid slot each piece is of (-1: none)
@@ -70,6 +76,8 @@ struct BspLiving {
   std::vector<MoverRoom> rooms;              // each brush model's, by its number
   double eye[3] = {0, 0, 0};                 // this frame's
   std::vector<std::array<double, 6>> boxes;  // each brush model's middle and half size, at rest
+  std::vector<uint8_t> door;                 // and whether it stops light as its box would
+  std::vector<render::RelightDoor> doors;    // the boxes of those, this frame
   std::vector<render::RelightFigure> figures;  // this frame's: the brush models, then the rest
   double last_s = -1;                          // the last frame's clock
   float share = 1;  // how far a carried light moves toward what was worked out, this frame

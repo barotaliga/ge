@@ -20,6 +20,7 @@
 #include "shooters_edge/q2/net/q2_predict.hpp"
 #include "shooters_edge/q2/server/q2_flash.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_lent_arms.hpp"
 #include "shooters_edge/q2/server/q2_own_arms.hpp"
 
 namespace shooters_edge::net {
@@ -52,7 +53,6 @@ int32_t frame_of(double at) { return static_cast<int32_t>(std::floor(at / kFrame
 // One step of the rules, what it made written to `out` when it shot or played a frame sound.
 int step_once(Q2HandRun& r, bool attack, double at, int32_t frame, Q2HandShot* out, int room) {
   const int weapon = r.hand.weapon, was = r.hand.frame;
-  const sv::SqWeaponRow& row = sv::kSqWeapons[weapon];
   const bool ready = r.hand.state == sv::SqHandState::ready;
   const bool was_firing = r.hand.state == sv::SqHandState::firing;
   // Short of a shot: unless every weapon is known, the server's choice of the next is not
@@ -60,7 +60,8 @@ int step_once(Q2HandRun& r, bool attack, double at, int32_t frame, Q2HandShot* o
   if (ready && attack && !r.known && !sv::sq_can_fire(r.body, weapon)) return 0;
   const sv::SqStep s = sv::sq_hand_step(r.hand, r.body, attack, at);
   if (ready && attack) r.pressed = false;  // a ready hand takes the press
-  const int sound = sv::sq_hand_sound(weapon, was, was_firing, r.hand);
+  const sv::SqLentArm* lent = sv::sq_lent_arm(r.body.lent, weapon);
+  const int sound = lent != nullptr ? -1 : sv::sq_hand_sound(weapon, was, was_firing, r.hand);
   if ((s.shots <= 0 && sound < 0) || room <= 0) return 0;
   *out = Q2HandShot{};
   out->shot = s.shots > 0;
@@ -69,10 +70,12 @@ int step_once(Q2HandRun& r, bool attack, double at, int32_t frame, Q2HandShot* o
   out->at = at;
   out->frame = frame;
   if (out->shot) {
-    const int flash = sv::sq_flash_value(weapon, s.shots);
-    out->flash = flash >= 0 && sv::sq_flash_plays(flash, row.sound) ? flash : -1;
+    const auto [flash, sample] = sv::sq_shot_report(weapon, s.shots, r.body.ours);
+    out->flash = lent == nullptr && flash >= 0 && sv::sq_flash_plays(flash, sample) ? flash : -1;
     // A hand grenade held to its fuse's end goes off in the hand: no throw heard.
-    out->quiet = weapon == static_cast<int>(sv::SqWeapon::hand_grenade) && s.throw_speed <= 0;
+    out->quiet = lent != nullptr
+                     ? !sv::sq_lent_heard(*lent->row)  // the server's own
+                     : weapon == static_cast<int>(sv::SqWeapon::hand_grenade) && s.throw_speed <= 0;
     out->speed = s.throw_speed;
   }
   return 1;
@@ -88,7 +91,10 @@ int listed(const std::vector<std::string>& list, const char* name) {
 // The kind (`Q2Weapon::played`'s) a server sound named `name` is of when the prediction plays its
 // like: a hand sound's row, 100 a weapon's shot heard by name (no flash: the hand grenade's throw);
 // -2 none.
-int named_kind(const std::string& name) {
+int named_kind(const std::string& name, const sv::SqLent* lent) {
+  if (lent != nullptr)
+    for (const sv::SqLentArm& a : lent->arms)
+      if (a.row != nullptr && sv::sq_lent_heard(*a.row) && name == a.fire) return 100;
   for (int k = 0; k < sv::kSqHandSounds; k++)
     if (name == sv::kSqHandSound[k].sample) return k;
   for (int w = 0; w < sv::kSqWeaponCount; w++) {
@@ -195,11 +201,11 @@ int q2_weapon_of_model(const char* model) {
   return model == nullptr ? -1 : sv::sq_weapon_of_model(model);
 }
 
-sv::SqHand q2_hand_of_frame(int weapon, int frame, int before, bool ours) {
+sv::SqHand q2_hand_of_frame(int weapon, int frame, int before, bool ours, const sv::SqLent* lent) {
   sv::SqHand h;
   h.weapon = std::clamp(weapon, 0, sv::kSqWeaponCount - 1);
   h.frame = frame;
-  const ge::classic::Q2ArmFrames r = sv::sq_worn_runs(h.weapon, ours);
+  const ge::classic::Q2ArmFrames r = sv::sq_worn_runs(h.weapon, ours, lent);
   if (frame <= r.last_activate) {
     h.state = sv::SqHandState::activating;
   } else if (frame <= r.last_fire) {
@@ -313,6 +319,11 @@ void q2_weapon_predict(Q2Weapon& p, const RemoteWeapon& w, bool predict, const Q
   if (c.ch.outgoing_sequence - acked >= static_cast<uint32_t>(kSqSentRing)) return off();
   if (c.made - first >= static_cast<uint32_t>(kSqSentRing) || c.made == first) return off();
   p.on = true;
+  // The server plays with our own things, or another game's module's (its info says so): the hand
+  // keeps their clock.
+  const dc::RemixSettings told = dc::remix_told(st.serverinfo);
+  const bool ours = dc::asks_ours(told);
+  const sv::SqLent* lent = sv::sq_lent(told.items);
   // The server's copies of what the prediction plays, dropped before its own are added: each
   // matched to a predicted one in or beside its frame, else played as it comes (late, not lost).
   std::erase_if(st.started, [&](const dc::DemoSound& snd) {
@@ -326,7 +337,7 @@ void q2_weapon_predict(Q2Weapon& p, const RemoteWeapon& w, bool predict, const Q
       kind = -1;
     } else if (snd.name == nullptr && snd.sound > 0 &&
                static_cast<size_t>(snd.sound) < st.sounds.size()) {
-      kind = named_kind(st.sounds[static_cast<size_t>(snd.sound)]);
+      kind = named_kind(st.sounds[static_cast<size_t>(snd.sound)], lent);
       if (kind == 100 && !weapon_sound_plays(w.sound_mask, weapon + 1)) return false;
     }
     if (kind == -2) return false;
@@ -339,11 +350,10 @@ void q2_weapon_predict(Q2Weapon& p, const RemoteWeapon& w, bool predict, const Q
   const int was_held = weapon_of(b4.gun_model);
   const int before = b4.frame == v.frame - 1 && was_held == weapon ? b4.gun_frame : -1;
   Q2HandRun r;
-  // The server plays with our own things (its info says so): the hand keeps their clock.
-  const bool ours = dc::asks_ours(dc::remix_told(st.serverinfo));
-  r.hand = q2_hand_of_frame(weapon, v.gun_frame, before, ours);
+  r.hand = q2_hand_of_frame(weapon, v.gun_frame, before, ours, lent);
   r.body = body_of(p.known);
   r.body.ours = ours;
+  r.body.lent = lent;
   r.known = d.arsenal_told;
   // A hand grenade cooking in the server's frame: its fuse as the prediction lit it (else from
   // that frame, a little late).
@@ -426,7 +436,9 @@ void q2_weapon_predict(Q2Weapon& p, const RemoteWeapon& w, bool predict, const Q
       p.audit.predicted[p.audit.predicted_n++ & 31] = e.frame;
       if (e.quiet || !weapon_sound_plays(w.sound_mask, e.weapon + 1)) continue;
       if (e.flash < 0) {  // heard by name: the hand grenade's throw
-        const int index = listed(st.sounds, sv::kSqWeapons[e.weapon].sound);
+        const sv::SqLentArm* own = sv::sq_lent_arm(lent, e.weapon);
+        const int index =
+            listed(st.sounds, own != nullptr ? own->fire.c_str() : sv::kSqWeapons[e.weapon].sound);
         if (index <= 0) continue;
         weapon_played_add(p.played, e.frame, 100);
         dc::DemoSound snd;
@@ -467,7 +479,8 @@ void q2_weapon_predict(Q2Weapon& p, const RemoteWeapon& w, bool predict, const Q
     int& loop = st.entities[static_cast<size_t>(me) + 1].loop;
     const bool hand_loop = loop == 0 || (static_cast<size_t>(loop) < st.sounds.size() &&
                                          is_hand_loop(st.sounds[static_cast<size_t>(loop)]));
-    const char* mine = sv::sq_hand_loop(r.hand);
+    const bool quiet = sv::sq_lent_arm(lent, r.hand.weapon) != nullptr;
+    const char* mine = quiet ? nullptr : sv::sq_hand_loop(r.hand);
     if (hand_loop) loop = mine != nullptr ? listed(st.sounds, mine) : 0;
   }
 }

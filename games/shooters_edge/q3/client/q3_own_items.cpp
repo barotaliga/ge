@@ -14,6 +14,7 @@
 #include "assets/image.hpp"
 #include "brush/app/material_surface.hpp"
 #include "brush/material.hpp"
+#include "morph/coarser.hpp"
 #include "morph/smooth.hpp"
 #include "shooters_edge/classic/own_items.hpp"
 #include "shooters_edge/classic/own_weapons.hpp"
@@ -30,6 +31,9 @@ using ge::classic::OwnPicture;
 // A thing of ours lies this far under where the game places its items, on the floor; a weapon this
 // much higher, for it turns as it floats and has no flat foot.
 constexpr float kFloor = -15, kWeaponLow = -9;
+
+// How much of its triangles a thing of ours keeps in its middle and its far level of detail.
+constexpr float kFar[] = {0.45f, 0.25f};
 
 bool glows(const OwnPicture& p) {
   return std::ranges::find(p.marks, ge::classic::kOwnGlow) != p.marks.end();
@@ -90,6 +94,9 @@ void one_surface(const ThingsRead& r, mo::Model m, std::span<const float> normal
   };
   out.model.levels.clear();
   out.model.levels.push_back(std::move(m));
+  // Drawn small it is one of the coarser two, as the game's own things are.
+  for (const float share : kFar)
+    out.model.levels.push_back(mo::coarser(out.model.levels[0], share));
   out.look = ge::classic::app::q3_model_look(*r.scene, book, own, out.model, nullptr);
   if (!skin.normal.rgba.empty() && !skin.surface.rgba.empty())
     ge::brush::app::wear_surface(
@@ -115,19 +122,21 @@ bool read_item(const ThingsRead& r, std::string_view name, const float (&at)[3],
   return true;
 }
 
-// The weapon or box `name`, in a hand or lying with its lowest point at `low`.
+// The weapon, box or shot `name`: in a hand, lying with its lowest point at `low`, or flying.
 bool read_weapon(const ThingsRead& r, std::string_view name, ge::classic::OwnPlace place, float low,
                  Q3Thing& out) {
   mo::Model m;
+  size_t sheet = 0;
   if (r.own_weapons == nullptr ||
-      !ge::classic::own_weapon_named(*r.own_weapons, name, place, low, m))
+      !ge::classic::own_weapon_named(*r.own_weapons, name, place, low, m, sheet))
     return false;
+  const ge::classic::OwnSheet& made_of = r.own_weapons->sheets[sheet];
   const std::vector<float> normals = mo::frame_normals(m, m.frames[0]);
   one_surface(r, std::move(m), normals,
-              {.name = "own_items/arsenal",
-               .picture = r.own_weapons->picture.whole,
-               .normal = r.own_weapons->normal,
-               .surface = r.own_weapons->surface},
+              {.name = "own_items/arsenal_" + std::to_string(sheet),
+               .picture = made_of.picture.whole,
+               .normal = made_of.normal,
+               .surface = made_of.surface},
               out);
   return true;
 }
@@ -140,6 +149,8 @@ bool q3_read_own_thing(const ThingsRead& r, std::string_view name, Q3OwnPlace pl
       return read_weapon(r, name, ge::classic::OwnPlace::gripped, 0, out);
     case Q3OwnPlace::weapon:
       return read_weapon(r, name, ge::classic::OwnPlace::lying, kWeaponLow, out);
+    case Q3OwnPlace::shot:
+      return read_weapon(r, name, ge::classic::OwnPlace::flying, 0, out);
     case Q3OwnPlace::item:
       return read_item(r, name, {0, 0, kFloor}, out) ||
              read_weapon(r, name, ge::classic::OwnPlace::lying, kFloor, out);

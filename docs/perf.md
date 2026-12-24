@@ -776,6 +776,24 @@ pixels in llvmpipe's raster (`material.show`); 240x135 plays at 277 fps, 960x540
 modern look's `sky.tables` is 22.4 ms a frame on lavapipe, 21.4 of it the shafts' volume (128 x
 72 x 32 rays' cloud shadow): any cut there changes the picture, so it waits for a decision.
 
+### Our things in a full match
+
+One recording (q3dm17, sixteen bots under `cr_items se`, a free spectator above the map with about
+twelve of them and most of its items in view) played by `se -timedemo` at 640x360 in the modern look, in
+the container on Mesa's llvmpipe: 845 frames, two runs of each but the parts, medians.
+
+| Drawn with | Frame | GPU span |
+| --- | --- | --- |
+| The game's own weapons and items | 51.6-52.5 ms | 45.0-45.8 ms |
+| Ours, whole at every distance | 60.5-61.0 ms | 56.3-56.5 ms |
+| ... with the game's own items on the floor | 52.4 ms | 48.0 ms |
+| ... with the game's own weapons in the players' hands | 57.4 ms | 53.5 ms |
+| ... without their normals and roughness | 59.4 ms | 55.4 ms |
+| Ours, two coarser levels for where they are small (45% and 25% of the triangles, `morph::coarser`, `q3/client/q3_own_items.cpp`) | 53.9-54.1 ms | 49.3-49.4 ms |
+
+The parts were found with each switched off in a scratch build. `r_lodbias -2` draws every level
+whole again. At 15% the last level cost 1 ms less and lost the painted band off a box of shells.
+
 ### Ours against the originals: the 95% line
 
 The bar (Niclas, 2026-12-12): each game's classic build at `r_quality 0` plays its demos and loads
@@ -1407,6 +1425,25 @@ pixel. The M3 Max at 2560x1440, the modern look, whole demos, medians of four ro
 | Quake III Arena four | 5 | 248.0 / 248.9 | 125.7 / 127.3 | 3.406 / 3.389 ms | 1.733 / 1.723 ms |
 | Quake III Arena four | 10 | 220.8 / 222.0 | 122.7 / 123.6 | 4.002 / 3.952 ms | 2.035 / 2.020 ms |
 
+## The sky as a lamp
+
+What lighting the maps by the drawn sky costs a frame (`docs/rendering.md` § The living light): the
+walls' shader is unchanged, so it is `update_sky_lamp` on the CPU, 9 to 11 µs in the release build on
+the 4-core Linux container (the air kept while the sun stands, the clouds asked a few ways a
+frame), and `relight.bounce`, which runs only while the sky's light has changed by 1 % or more.
+
+The games with it, 2026-12-24, M3 Max, release, 2560x1440, r_quality 10, medians of four rounds, each
+map's light cached first; before is main without it:
+
+| Demo | Frame | GPU | `relight.bounce` (GPU) | `living.body` (CPU, mean) | fps |
+| --- | --- | --- | --- | --- | --- |
+| Quake demo1 | 4.22 -> 4.24 ms | 3.54 -> 3.55 ms | 0.043 -> 0.043 ms | 0.17 -> 0.26 ms | 229 -> 230 |
+| Quake II demo1 | 3.83 -> 3.85 ms | 3.32 -> 3.33 ms | 0.148 -> 0.156 ms | 0.19 -> 0.26 ms | 259 -> 258 |
+| Quake III Arena four | 3.67 -> 3.65 ms | 3.05 -> 3.06 ms | 0.094 -> 0.109 ms | none in sight | 259 -> 256 |
+
+With `bsp.living`'s part (`update_sky_lamp`) the processor's work grows by 0.10 ms in Quake and 0.13 ms
+in Quake II; the frame waits for the GPU there, so it does not show.
+
 ## One lamp's sums
 
 The still lamps' light is most of the walls, so five ways to write it were timed on the M3 Max
@@ -1496,3 +1533,20 @@ view). Median of the pass at 320x180 on the container's software renderer, moder
 | Quake III Arena four | 22.6 ms | 7.8 ms |
 
 The timedemos' pictures and seven rooms of e1m1 and base2 (`se-client`) are byte for byte the same.
+
+## A large map's first frame
+
+2026-12-24. `mge2m1`, one of the newest Quake maps, was drawn 42.9 s after it was asked for on the
+M3 Max, 25.7 s of them one frame that stood still: a sample of its main thread showed the haze over
+its slime (`bsp_fog`), whose rays straight up tried every triangle of the map. Another 15 s went to the
+hearing table (`build_phs`) on the loader's thread. The container has no such map, so these are maps
+it has, `-O2`, a build running beside:
+
+| Change | Before | After | Where |
+| --- | --- | --- | --- |
+| The faces over a point found through a grid of the plan (`hip2m3`: 57 volumes, 30k triangles) | 1296 ms | 1.8 ms, the grid 4.1 ms | `kits/brush/app/plan_faces.hpp` |
+| The same on `r2m7`, 118 volumes | 2360 ms | 3.4 ms, the grid 4.2 ms | |
+| Each distinct visible row summed once, over its bytes that hold anything, on threads of its own (`hip2m3`: 2439 clusters) | 82.9 ms | 38.4 ms | `kits/brush/map.cpp` |
+| The same on `r2m1`, 2195 clusters | 62.9 ms | 12.4 ms | |
+
+The answers are the same, bit for bit, on the 40 largest maps of the first game and its two packs.

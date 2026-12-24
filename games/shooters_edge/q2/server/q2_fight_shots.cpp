@@ -227,17 +227,19 @@ void offer_dodge(Q2Server& s, int slot, sh::Vec3f start, sh::Vec3f forward, floa
   monster_dodge(s, l.mover, slot, sh::length(l.end - start), speed, l.end);
 }
 
-// What missile `m` is when `a`, one of ours, fired it: our speed, life, hit and blast; a grenade
-// keeps the lift and the scatter the game threw it with.
-void own_flight(const Q2Server& s, Q2Missile& m, const gc::OwnArm& a, const sh::ViewAxes& ax,
-                int quad) {
+// What missile `m` is when `a`, one of ours or lent, fired it: its speed, life, hit and blast; a
+// grenade keeps the lift and the scatter the game threw it with.
+void own_flight(const Q2Server& s, Q2Missile& m, const auto& a, const sh::ViewAxes& ax, int quad) {
   const bool lofted = grenade(m.kind);
-  m.velocity =
-      lofted ? m.velocity + ax.forward * (a.speed - gc::kQ2GrenadeSpeed) : ax.forward * a.speed;
-  m.dies_at = s.level_time + static_cast<double>(a.life_s);
+  if (m.kind != SqShot::hand_grenade) {  // a throw of the hand keeps its strength and its fuse
+    m.velocity =
+        lofted ? m.velocity + ax.forward * (a.speed - gc::kQ2GrenadeSpeed) : ax.forward * a.speed;
+    m.dies_at = s.level_time + static_cast<double>(a.life_s);
+  }
   m.radius_damage = static_cast<int>(a.splash) * quad;
   m.damage = lofted ? m.radius_damage : static_cast<int>(a.damage) * quad;
-  m.radius = sq_own_blast_reach(a);
+  m.radius = a.splash > 0 ? a.splash + 40 : 0;
+  if (s.worn_ours && m.kind == SqShot::bolt) m.effects = kSqOwnPlasmaEffects;
 }
 
 // A missile from `start` along the axes; the hand grenade's `speed` and `fuse` are its throw's.
@@ -306,6 +308,7 @@ void launch(Q2Server& s, int slot, SqShot kind, sh::Vec3f origin, sh::Vec3f star
   }
   if (const gc::OwnArm* a = s.worn_ours ? sq_own_arm(weapon) : nullptr)
     own_flight(s, *m, *a, ax, quad);
+  if (const SqLentArm* a = sq_lent_arm(s.lent, weapon)) own_flight(s, *m, *a->row, ax, quad);
   // The aim help's lead (a thrown grenade falls; the rest fly straight).
   const float fall = grenade(kind) ? float(s.cvars.find("sv_gravity")->number) : 0.0f;
   m->velocity = led_velocity(s, slot, weapon, start, m->velocity, fall, ax.forward);
@@ -349,7 +352,8 @@ void throw_grenade(Q2Server& s, int slot, float speed, double fuse) {
   const sh::ViewAxes ax = sh::angle_vectors(p.view_angles);
   const sh::Vec3f eye = origin + sh::Vec3f{0, 0, p.view_height - 8};
   const int quad = fight_multiplier(s, p);
-  const int damage = r.damage_dm * quad;
+  const gc::OwnArm* ours = s.worn_ours ? sq_own_arm(w) : nullptr;
+  const int damage = (ours != nullptr ? static_cast<int>(ours->splash) : r.damage_dm) * quad;
   if (speed <= 0) {
     Q2Missile* m = new_missile(s);
     if (m == nullptr) return;
@@ -360,7 +364,7 @@ void throw_grenade(Q2Server& s, int slot, float speed, double fuse) {
     m->weapon = kSqByHeldGrenade;
     m->origin = origin;
     m->radius_damage = damage;
-    m->radius = 165;
+    m->radius = ours != nullptr ? sq_own_blast_reach(*ours) : 165;
     explode(s, *m, origin, -1);
     return;
   }
@@ -424,7 +428,9 @@ void weapon_kick(Q2Server& s, int slot, int w, sh::Vec3f forward) {
 void fire(Q2Server& s, int slot, int shots) {
   Q2Player& p = s.players[slot];
   const int w = p.hand.weapon;
-  if (kSqWeapons[w].pack == gc::Q2Pack::ground_zero) return gz_fire(s, slot, shots);
+  const gc::Q2Pack pack = kSqWeapons[w].pack;
+  if (sq_lent_arm(s.lent, w) != nullptr) return lent_fire(s, slot, shots);
+  if (pack == gc::Q2Pack::ground_zero) return gz_fire(s, slot, shots);
   if (sq_quake_weapon(w)) return quake_fire(s, slot, shots);
   if (sq_arena_weapon(w)) return arena_fire(s, slot, shots);
   // The phalanx's second ball (its frame then 9) makes no flash and no noise of its own.
@@ -434,15 +440,18 @@ void fire(Q2Server& s, int slot, int shots) {
   p.hostile_until = s.level_time + 1;
   p.pose.shot = true;
   const SqWeaponRow& r = kSqWeapons[w];
+  const gc::OwnArm* ours = s.worn_ours ? sq_own_arm(w) : nullptr;
+  const bool sprays = ours != nullptr && ours->shot == gc::OwnShot::pellets;
   const sh::Vec3f origin = unpack(p.move.origin);
-  // The machine gun's bullets go where its kick tips the view: its climb and its shake.
-  const bool machinegun = w == int(SqWeapon::machinegun);
+  // The machine gun's bullets go where its kick tips the view: its climb and its shake. Ours go
+  // where our row spreads them.
+  const bool machinegun = w == int(SqWeapon::machinegun) && ours == nullptr;
   if (machinegun) weapon_kick(s, slot, w, {});
   sh::ViewAxes ax =
       sh::angle_vectors(p.view_angles + (machinegun ? p.view.weapon_angles : sh::Vec3f{}));
   const sh::Vec3f eye = origin + sh::Vec3f{0, 0, p.view_height - 8};
   const sh::Vec3f view_forward = ax.forward;
-  if (r.shot == SqShot::pellets || r.shot == SqShot::bullet || r.shot == SqShot::rail)
+  if (sprays || r.shot == SqShot::pellets || r.shot == SqShot::bullet || r.shot == SqShot::rail)
     ax.forward = helped_forward(s, slot, w, eye, ax.forward);
   sh::Vec3f start = eye + ax.forward * r.forward + ax.right * r.right;
   if (w == int(SqWeapon::hyperblaster)) {  // the frame that fired is the one before the hand's
@@ -450,11 +459,10 @@ void fire(Q2Server& s, int slot, int shots) {
     start = start + ax.forward * ring.forward + sh::Vec3f{0, 0, ring.up};
   }
   const sh::Vec3f along = ax.forward;  // the aim before `aimfix` turns it onto the eye's point
-  if (w != int(SqWeapon::super_shotgun) && w != int(SqWeapon::chaingun))
+  if (sprays || (w != int(SqWeapon::super_shotgun) && w != int(SqWeapon::chaingun)))
     ax.forward = muzzle_aim(s, slot, start, ax.forward);
   const bool dm = deathmatch(s);
   const int quad = fight_multiplier(s, p);  // ×4 damage and kick (a pack's double damage ×2)
-  const gc::OwnArm* ours = s.worn_ours ? sq_own_arm(w) : nullptr;
   const int damage = (ours != nullptr ? static_cast<int>(ours->damage)
                       : dm            ? r.damage_dm
                                       : r.damage_sp) *
@@ -462,22 +470,24 @@ void fire(Q2Server& s, int slot, int shots) {
   const int kick = r.kick * quad;
   // The shot's sound: in its muzzle flash (the light and the tails a client plays by the value),
   // or as a sound alone for a gun with none (a remix's own sound, the hand grenade's).
-  const int flash = sq_flash_value(w, shots);
-  if (flash >= 0 && sq_flash_plays(flash, r.sound))
+  const auto [flash, sample] = sq_shot_report(w, shots, s.worn_ours);
+  if (flash >= 0 && sq_flash_plays(flash, sample))
     muzzle_flash(s, slot, origin, flash | (p.silencer_shots > 0 ? kQ2FlashSilenced : 0));
   else if (!second)
-    sound(s, slot + 1, origin, r.sound, p.silencer_shots > 0 ? 0.2f : 1.0f);  // silenced: quieter
+    sound(s, slot + 1, origin, sample, p.silencer_shots > 0 ? 0.2f : 1.0f);  // silenced: quieter
   if (p.silencer_shots > 0) p.silencer_shots--;
   if (quad > 1) body_sound(s, slot, kItemChannel, fight_multiplier_sound(quad));
   if (!machinegun) weapon_kick(s, slot, w, view_forward);
   stats_shot(s, slot, w, r.shot == SqShot::bullet ? shots : 1);
+  if (sprays) {  // one cone, its width a share of the way flown
+    const float wide = ours->spread * kRange;
+    for (int i = 0; i < ours->count; i++)
+      bullet(s, slot, origin, start, ax, wide, wide, damage, kick, w);
+    return;
+  }
   switch (r.shot) {
     case SqShot::pellets:
-      if (ours != nullptr) {  // one cone, its width a share of the way flown
-        const float wide = ours->spread * kRange;
-        for (int i = 0; i < ours->count; i++)
-          bullet(s, slot, origin, start, ax, wide, wide, damage, kick, w);
-      } else if (w == int(SqWeapon::super_shotgun)) {
+      if (w == int(SqWeapon::super_shotgun)) {
         const bool fix = s.cvars.find("aimfix")->integer() != 0;
         for (const float turn : {-gc::kQ2SuperTurn, gc::kQ2SuperTurn}) {
           sh::ViewAxes half = sh::angle_vectors(p.view_angles + sh::Vec3f{0, turn, 0});

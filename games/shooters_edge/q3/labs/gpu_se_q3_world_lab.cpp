@@ -89,6 +89,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/gen3_map_switches.hpp"
+#include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/demo_video.hpp"
@@ -973,6 +974,8 @@ void run(gl::Lab& lab) {
                              game.empty() ? std::string(content->base_dir) : game, error);
     if (mounted) files = std::move(remix.files);
     wear = shooters_edge::server::q3_wear(state.other);
+  } else if (lab.arg("remix-game") == ge::classic::kOwnThings) {
+    wear = shooters_edge::server::q3_wear(ge::classic::kOwnThings);
   }
   if (!mounted) {
     lab.fail("se-q3-world: the files did not mount: " + error,
@@ -1172,6 +1175,7 @@ void run(gl::Lab& lab) {
     if (std::istringstream box(lab.arg("view-box")); !lab.arg("view-box").empty())
       box >> picture.view_box.x >> picture.view_box.y >> picture.view_box.w >> picture.view_box.h;
     picture.all_figures = lab.arg("remix-figures");  // classic remix's cr_player
+    picture.own_things = lab.arg("remix-game") == ge::classic::kOwnThings;  // cr_items se
     // `--cvars="r_quality 5"`: the modern look's picture as the console sets it.
     ge::console::Console con;
     if (l == &kLooks[1]) {
@@ -1219,6 +1223,8 @@ void run(gl::Lab& lab) {
                "Skill: render.");
       return;
     }
+    // `--loaded="fog 0.03 0.4 0.4 0.4"`: typed once the map stands, so the fog is the player's.
+    if (l == &kLooks[1]) con.execute(lab.arg("loaded"));
     lab.metric(pre + "world-made",
                std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count(), "s",
                Det::measured);
@@ -1494,7 +1500,7 @@ const gl::LabSpec kSpec{
       "game's"},
      {"remix-game", "",
       "with --remix: the other game (q1, q2), whose weapons the staged figures and shots fire "
-      "from the slots, drawn as their own"},
+      "from the slots, drawn as their own; se, with no --remix: our own"},
      {"remix-figures", "",
       "with --remix: the other game's figure every player is drawn as (cr_player): q1 Quake's, "
       "male Quake II's"},
@@ -1503,6 +1509,7 @@ const gl::LabSpec kSpec{
      {"eyes", "", "eyes to draw from instead: x,y,z,yaw,pitch;... (map units, pitch > 0 down)"},
      {"look", "both", "classic, modern or both"},
      {"cvars", "", "the modern look's cvars, as the console takes them (r_quality 5)"},
+     {"loaded", "", "console commands the modern look runs once its world is made (fog ...)"},
      {"viewsize", "100", "the game's cg_viewsize: the view's share of the screen, 30..100"},
      {"view-box", "",
       "the view drawn in a part of the screen, as a game's page asks (x y w h, pixels)"},

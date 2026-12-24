@@ -15,6 +15,7 @@
 #include "gen3/path.hpp"
 #include "shooters_edge/classic/protocol/directions.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_barrels.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_grounds.hpp"
@@ -62,7 +63,7 @@ void rest(RtcwEnt& e, sh::Vec3f at) {
 }
 
 void warn(RtcwGameRules& r, const RtcwMissileInAir& m) {
-  if (!r.game.single()) return;
+  if (!r.game.single() || m.charge->name.empty()) return;
   const RtcwFlight flight = rtcw_missile_flight(r.game.ents[size_t(m.entity)]);
   const RtcwMissileEnd end =
       rtcw_missile_foresee(r.game, flight, r.game.level_time, m.bursts_ms, RtcwForesee::kBurst);
@@ -94,6 +95,7 @@ void burst(RtcwGameRules& r, RtcwMissileInAir& m, sh::Vec3f at, int32_t spared) 
                  .shooter = m.shooter,
                  .damage = m.load.blast,
                  .reach = m.load.reach,
+                 .fades = m.charge->fades,
                  .cause = m.charge->burst_death,
                  .missile = m.entity,
                  .spared = spared});
@@ -105,6 +107,24 @@ void burn_out(RtcwGameRules& r, RtcwMissileInAir& m) {
   RtcwEnt& e = r.game.ents[size_t(m.entity)];
   rtcw_tell_on(r, e, kRtcwSpEventMissileMiss, byte_of({0, 0, 1}));
   burst(r, m, whole(g3::path_at(path_of(e.s.pos), r.game.level_time)), m.entity);
+}
+
+// A nail or a bolt met something: it is over, and leaves what a round leaves.
+void stick(RtcwGameRules& r, const RtcwMissileInAir& m, const RtcwTrace& met, sh::Vec3f flight) {
+  const bool body = rtcw_is_body(r, met.entity);
+  rtcw_round_marked(r, m.shooter, flight, met, gc::rtcw_shot_mark(met.end, met.end - flight));
+  if (!body) {
+    rtcw_break_harm(r, met.entity, m.shooter, m.load.strike, m.charge->strike_death, m.entity);
+    return;
+  }
+  rtcw_harm(r, {.target = met.entity,
+                .attacker = m.shooter,
+                .way = flight,
+                .at = met.end,
+                .damage = m.load.strike,
+                .cause = m.charge->strike_death,
+                .inflictor = m.entity,
+                .headless = true});
 }
 
 void strike(RtcwGameRules& r, RtcwMissileInAir& m, const RtcwTrace& met, sh::Vec3f flight) {
@@ -195,7 +215,11 @@ bool go_on(RtcwGameRules& r, RtcwMissileInAir& m) {
     rtcw_break_struck(r, met.entity, m.shooter, m.charge->thrown ? kThrownBreaks : kRocketBreaks,
                       m.charge->thrown ? gc::kRtcwDeathGrenade : m.charge->strike_death);
     const bool hurts = rtcw_is_body(r, met.entity) || rtcw_break_frail(r, met.entity);
-    if (m.lid ? hurts : !m.charge->thrown) {
+    if (m.charge->inert) {
+      stick(r, m, met, way);
+      return false;
+    }
+    if (m.lid || m.charge->touchy ? hurts : !m.charge->thrown) {
       strike(r, m, met, way);
       return true;
     }
@@ -204,7 +228,7 @@ bool go_on(RtcwGameRules& r, RtcwMissileInAir& m) {
     e.s.ground_entity = gc::kRtcwEntityNone;
   }
   if (r.game.level_time < m.bursts_ms) return true;
-  if (m.lid || m.trail) return false;
+  if (m.lid || m.trail || m.charge->inert) return false;
   if (m.calls) {
     rtcw_match_call_bombs(r, m);
     return true;
@@ -396,7 +420,7 @@ void rtcw_blast(RtcwGameRules& r, const RtcwBlast& blast) {
     const sh::Vec3f away = e.r.origin - blast.at;
     const float far = brush ? outside(blast.at, e) : sh::length(away);
     if (far >= std::max(blast.reach, 1.0f) || !rtcw_open_between(r, blast.at, entity)) continue;
-    const int32_t damage = gc::rtcw_blast_at(blast.damage, blast.reach, far);
+    const int32_t damage = gc::rtcw_blast_at(blast.damage, blast.reach, far, blast.fades);
     if (!body) {
       if (!rtcw_break_harm(r, entity, blast.shooter, damage, blast.cause, gc::kRtcwEntityWorld))
         rtcw_missile_shot(r, entity, damage);

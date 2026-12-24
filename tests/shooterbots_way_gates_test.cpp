@@ -11,7 +11,9 @@
 // ge:keywords door_is_lever lever mine4 hurt_gate killing-field boss1
 // ge:keywords button_opens func_door_secret secret-door hip1m1
 // ge:skill shooterbots testing
+#include <initializer_list>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -133,6 +135,14 @@ TEST(a_door_whose_trigger_lies_behind_it_is_opened_by_touch_from_that_side_alone
   door.absmax = {-1408, -528, 0};
   CHECK(!sb::way_touch_opened(w, door, 5, {-1472, -590, -104}));
   CHECK(sb::way_touch_opened(w, door, 5, {-1472, -500, -104}));
+  // From two rooms off its side of the door says nothing: held open till he has seen it shut, and
+  // then once the last plan came to the trigger with the door shut.
+  const sh::Vec3f far{-900, -1700, 88};
+  CHECK(sb::way_touch_opened(w, door, 5, far));
+  w.held_shut_was = {5};
+  CHECK(!sb::way_touch_opened(w, door, 5, far));
+  w.steps[0].reached = true;
+  CHECK(sb::way_touch_opened(w, door, 5, far));
   w.steps[0].lo.y = -600;  // and one that reaches out before the door, from both
   CHECK(sb::way_touch_opened(w, door, 5, {-1472, -590, -104}));
 }
@@ -216,6 +226,37 @@ TEST(a_door_only_a_running_timer_works_is_on_its_clock) {
   CHECK(!sb::way_on_clock(blocks, "t98"));
   CHECK(!sb::way_on_clock(blocks, "t99"));  // nothing fires it
   CHECK(!sb::way_on_clock(blocks, nullptr));
+}
+
+// Entities said short, a class and its `key=value` words each.
+static std::vector<sb::EntityBlock> entities_said(std::initializer_list<const char*> said) {
+  std::string text;
+  for (const char* one : said) {
+    std::istringstream words(one);
+    std::string word;
+    words >> word;
+    text += "{\n\"classname\" \"" + word + "\"\n";
+    while (words >> word)
+      text +=
+          '"' + word.substr(0, word.find('=')) + "\" \"" + word.substr(word.find('=') + 1) + "\"\n";
+    text += "}\n";
+  }
+  return blocks_of(text.c_str());
+}
+
+// train's shuttle: the corners it passes open and shut the walls at both ends of its hall.
+TEST(a_door_a_running_train_works_is_on_its_clock) {
+  const auto works = [](const char* train, const char* door) {
+    return sb::way_on_clock(entities_said({train, "path_corner targetname=c1 target=c2",
+                                           "path_corner targetname=c2 target=c1 pathtarget=arrives",
+                                           "path_corner targetname=elsewhere pathtarget=patrol",
+                                           "trigger_relay targetname=arrives target=wall"}),
+                            door);
+  };
+  constexpr const char* kRuns = "func_train target=c1 spawnflags=1";
+  CHECK(works(kRuns, "wall") && works(kRuns, "arrives"));
+  CHECK(!works("func_train target=c1", "wall"));  // the train waits to be called
+  CHECK(!works(kRuns, "patrol"));                 // no train passes that corner
 }
 
 TEST(a_button_whose_relays_reach_a_killbox_dooms_and_one_that_opens_a_door_does_not) {

@@ -8,6 +8,7 @@
 #pragma once
 
 #include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/client/world_draw_creatures.hpp"
 #include "shooters_edge/client/xray.hpp"
 
 #include <algorithm>
@@ -66,6 +67,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
+#include "shooters_edge/client/behind_sky.hpp"
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_sound.hpp"
@@ -76,6 +78,7 @@
 #include "shooters_edge/client/room_ear.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/client/window_frame_gen.hpp"
+#include "shooters_edge/client/world_draw_fog.hpp"
 #include "shooters_edge/client/world_extras.hpp"
 #include "shooters_edge/client/world_living.hpp"
 #include "shooters_edge/client/world_materials.hpp"
@@ -191,6 +194,8 @@ struct WorldDraw {
   // modern passes, and the map's volumes (its placed ones, its fog brushes, the haze over its
   // slime), read on the first frame that draws them.
   gr::Fog area_fog;
+  // The light in the fog that fills the air (world_draw_fog.cpp), its volume behind the areas'.
+  AirFog air_fog;
   bool area_fog_made = false, area_fog_read = false, area_fog_cut = true;
   gr::MirrorKeep mirror_kept = gr::MirrorKeep::none;  // what the last frame kept (`mirror`)
   // The open sky's light on a cloud of smoke, whites (this frame's): the day's, a night's or none.
@@ -226,7 +231,8 @@ struct WorldDraw {
   gr::Strands strands;        // what flies' trails (r_trails)
   gr::Orbs orbs;              // the energy balls in flight (r_trails, r_missiles)
   gr::Casings casings;        // the guns' spent cases (r_shells)
-  gr::GasGlobes globes;       // the blasts under water (r_explosions)
+  detail::world_draw::CreatureDraw creatures;  // the creatures' attacks (r_missiles)
+  gr::GasGlobes globes;                        // the blasts under water (r_explosions)
   double globes_at = 0;
   double casings_at = 0;
   // The trails being laid, by FxFrame::trails' keys, and the clock they were last laid at.
@@ -241,6 +247,7 @@ struct WorldDraw {
   std::unordered_map<uint32_t, std::array<float, 3>> strike_walls;
   gr::Haze haze;                    // the hot air behind a nail or a rocket (r_trails)
   std::vector<Placed> stood;        // scratch: the models drawn and the player's own (r_living)
+  BehindSky behind_sky;             // Quake II's things its sky stands before
   std::vector<Placed> kept_models;  // this frame's models less those the player hides
   std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
   std::vector<float> casters;  // this frame's models as world triangles, for their shadows
@@ -373,6 +380,37 @@ inline double g_hdr_white = 0, g_hdr_room = 1;  // set_world_hdr's
 
 inline WindowFrameGen* g_frame_gen = nullptr;  // set_world_frame_gen's (vid_framegen)
 
+// THE FOG IN THE FRAME (world_draw_fog.cpp), in a frame's order. A 46 map's display brightening:
+// how many times it brightens a frame, which its fogs' colours are before and its white lightmap
+// shows as.
+float frame_brightening(const WorldDraw& f);
+// How far off the clouds hang this frame, asked only where the game's air lies over them.
+float sky_away(const WorldDraw& f, const gr::FrameView& view, const FxFrame& fx);
+// The fog in all the air: the `fog` command's, else the game's own air, else the map's; in the
+// modern look as thick as r_fog_density says.
+gr::FlatFog world_fog(const WorldDraw& f, const gr::FrameView& view, const FxFrame& fx,
+                      bool modern);
+// Whether the map brings a fog of its own that the modern look will light, asked at its load.
+bool brings_lit_fog(const WorldDraw& f);
+// Its light's passes, with the volume of the fog in areas made with room for it.
+void create_air_fog(ge::gpu::Device& d, WorldDraw& f);
+// `lit`: the frame is one the living light lights. Then `view.flat_fog` is lit by the sky, the
+// lamps and the moment's lights as soon as the map's air is worked out, faded in from its one
+// colour. Before the frame's uniforms.
+void light_air_fog(ge::gpu::Device& d, WorldDraw& f, gr::FrameView& view, bool lit);
+// The fog in areas, into `f.staged`.
+void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view, bool modern,
+                      double gain);
+// The lit fog's frame, after the living light's own: `f.staged` told and sent again, so the views
+// staged off it before this (a portal's, a mirror's) keep the one colour.
+void prepare_air_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view);
+// Its passes, after the living light's and before the world's.
+void encode_air_fog(WorldDraw& f, wgpu::CommandEncoder& encoder);
+
+// A view that moves further than this between two frames has cut (a teleport, a respawn, a
+// demo's jump): what is kept over the frames starts again, m.
+inline constexpr double kCutM = 3.0;
+
 // Everything sized to the targets: made at create and again at a resize.
 // The modern frame's own passes (world_draw_build.cpp), made at the load or by make_modern_late.
 void create_modern(ge::gpu::Device& d, WorldDraw& f);
@@ -466,6 +504,7 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
   if (!f.orbs_later) gr::bind_orb_targets(d, f.orbs, f.targets);
   if (!f.globes_later) gr::bind_globe_targets(d, f.globes, f.targets);
   if (!f.cases_later) gr::bind_casing_targets(d, f.casings, f.targets);
+  bind_world_creatures(d, f);
   gr::bind_beam_targets(d, f.beams, f.targets);
   gr::bind_haze_targets(d, f.haze, f.targets);
   if (f.has_map) ba::create_bsp_targets(d, f.bsp, f.targets);
@@ -506,6 +545,8 @@ void prepare_world_orbs(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
 // Whether the map is lit by its own lamps this frame (r_living): what is drawn beside its faces
 // then takes `living_at`'s light, not the lightmaps' (figures_living.hpp).
 bool lit_living(const WorldDraw& f);
+// The sky its living light is worked out under and shown by, with the frame's options `o`.
+LivingSky living_sky(const WorldDraw& f, const ba::Options& o, const LivingLook& lit);
 // `living_at`'s light (figures_living.hpp), read once for a place and the way it faces and kept two
 // seconds: for everything a shot leaves, which asks for the same few places over and over.
 void living_light_at(WorldDraw& f, const double at[3], const double* normal, float light[3]);

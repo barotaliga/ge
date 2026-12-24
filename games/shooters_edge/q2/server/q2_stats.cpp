@@ -12,6 +12,7 @@
 
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_own_arms.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::server {
@@ -57,7 +58,12 @@ const StatsGame& q2_stats_game() {
 
 void stats_shot(Q2Server& s, int slot, int w, int n) {
   if (!s.stats.on || !player(slot) || !weapon(w) || n <= 0) return;
-  const int each = w == int(SqWeapon::shotgun) ? 12 : w == int(SqWeapon::super_shotgun) ? 20 : 1;
+  const gc::OwnArm* ours = s.worn_ours ? sq_own_arm(w) : nullptr;
+  const int each = ours != nullptr                     ? ours->count
+                   : s.lent != nullptr                 ? 1  // each round told
+                   : w == int(SqWeapon::shotgun)       ? 12
+                   : w == int(SqWeapon::super_shotgun) ? 20
+                                                       : 1;
   stats_attack(&of(s, slot).tally, w, int64_t(n) * each);
 }
 

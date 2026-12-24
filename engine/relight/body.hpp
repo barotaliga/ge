@@ -61,7 +61,10 @@ struct BodyMemory {
 };
 
 struct BodySpec {
-  int rays = 32;        // sent round it for the room's light
+  int rays = 32;      // sent round it for the room's light
+  int sky_rays = 64;  // the same in a scene whose sky has pieces: a bright hole overhead is small
+  // The sky as it is drawn now, in place of the scene's own (bake/dome.hpp); null: as built.
+  const bake::SkyDome* sky = nullptr;
   double faint = 0.01;  // a lamp giving it less than this is left out
 };
 
@@ -77,6 +80,9 @@ BodyLight light_body(const Field& field, const bake::Scene& scene, const bake::B
 // (empty: all 1) and the bounce at its middle, times its paint.
 void given_back(const Field& field, const bake::Scene& scene, uint32_t t,
                 std::span<const float> levels, float out[3]);
+
+// The gain the map's mood has where a ray down from `p` lands (1: nothing under it).
+double gain_under(const Field& field, const bake::Bvh& tree, const double p[3]);
 
 // `shown` moved toward `now` by `share` (0..1): lamps matched by number, a new one faded in where
 // there is room, one no longer named faded out.

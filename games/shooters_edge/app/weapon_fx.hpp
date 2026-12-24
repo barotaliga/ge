@@ -97,8 +97,21 @@ const gr::BlastLook& grenade_billow_look();
 // swallows light (`dark_look`: barely burning, a sooty cloud that is gone in a second) and pulls
 // black specks in to its heart rather than throwing embers out; `bare` the ball alone, nothing
 // thrown; `grenade` a grenade's (`grenade_looks`); `plasma` a ball of green plasma letting go (no
-// soot, nothing thrown but its own shining motes) and `great_plasma` the same at kBigBlast.
-enum class BlastOf : uint8_t { common, big, huge, dark, bare, grenade, plasma, great_plasma };
+// soot, nothing thrown but its own shining motes) and `great_plasma` the same at kBigBlast;
+// `void_ball` a burst of violet dark, `lava_ball` molten rock going off: more fire and embers than
+// smoke.
+enum class BlastOf : uint8_t {
+  common,
+  big,
+  huge,
+  dark,
+  bare,
+  grenade,
+  plasma,
+  great_plasma,
+  void_ball,
+  lava_ball
+};
 inline constexpr double kBigBlast = 1.8, kHugeBlast = 3.2;
 // The kind of blast Quake II's explosion code `code` is drawn as (its weapons in any game: remix).
 constexpr BlastOf q2_blast_of(int code) {
