@@ -1,7 +1,7 @@
-// The loops a game's entities carry, heard by the law the game states (classic/loop_law.hpp) through
-// the window's own playback (client/demo_sound.hpp): how loud at each distance, every copy of one
-// recording one voice, followed as it comes nearer. Quake III Arena's curve is the one read off the
-// original game's mixer.
+// The loops a game's entities carry, heard by the law the game states (classic/loop_law.hpp)
+// through the window's own playback (client/demo_sound.hpp): how loud at each distance, every copy
+// of one recording one voice, followed as it comes nearer. Quake III Arena's curve is the one read
+// off the original game's mixer.
 //
 // ge:summary Tests: looping sounds fall off by their game's law, copies of one are one voice
 // ge:keywords test loop-law looping-sounds fall-off merged-loop q3 speaker fire doppler
@@ -33,8 +33,7 @@ struct Room {
   cl::DemoSounds sounds;
   cl::DemoState s;
 
-  explicit Room(const cl::GameAdapter& game)
-      : sounds(synth, files, 0.1f, au::kBusEffects, game) {
+  explicit Room(const cl::GameAdapter& game) : sounds(synth, files, 0.1f, au::kBusEffects, game) {
     std::vector<float> tone(4410);
     for (size_t i = 0; i < tone.size(); i++) tone[i] = (i / 20) % 2 == 0 ? 0.3f : -0.3f;
     std::vector<uint8_t> pak;

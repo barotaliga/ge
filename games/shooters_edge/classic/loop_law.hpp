@@ -7,7 +7,8 @@
 // - THE EARS (`loop_ear`): what is heard is shared between them by the side it comes from, half of
 //   1 plus the dot of the way to it with the listener's right to the right ear, the rest to the
 //   left; one straight ahead is half in each.
-// - THE COPIES (`loop_merge`): the shares of every loop of one recording are summed ear by ear, each
+// - THE COPIES (`loop_merge`): the shares of every loop of one recording are summed ear by ear,
+// each
 //   ear held to `ear_most`, and played as one voice, so a hall of sixty torches takes one voice and
 //   sounds from the side most of it is on. Its gain is the two ears' total: 1 is one loop heard
 //   whole, and several near are louder than that.

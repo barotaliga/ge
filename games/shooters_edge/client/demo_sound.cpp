@@ -370,8 +370,8 @@ void DemoSounds::stop_merged_loops() {
 void DemoSounds::entity_loops(const DemoState& s, int listener, float dt) {
   bool merges = game_.loops != nullptr;
 #if SE_BUILT_Q2
-  merges = merges ||
-           (q2_ != nullptr && ge::classic::q2_merges(q2_->merge_looping, q2_->plain_stereo));
+  merges =
+      merges || (q2_ != nullptr && ge::classic::q2_merges(q2_->merge_looping, q2_->plain_stereo));
 #endif
   if (merges) {
     merged_loops(s, listener, dt);

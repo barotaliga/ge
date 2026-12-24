@@ -19,7 +19,8 @@
 // its entity's channel replaces what that channel played (channel 0 stacks); the listener's own
 // entity (the demo's view entity, or the recording player's) is heard centred; a sound on an
 // entity that moves follows it frame by frame. The loops the entities carry follow the law their
-// game states instead (classic/loop_law.hpp), every copy of one recording one voice. `volume` is the player's master volume over it all.
+// game states instead (classic/loop_law.hpp), every copy of one recording one voice. `volume` is
+// the player's master volume over it all.
 //
 // WHAT ONLY THE DRAWING KNOWS (drawn_sounds.hpp): each frame takes what this thread's effects told
 // since the last, a sound once or a hum for as long as it is told, and plays it as an effect.
@@ -169,7 +170,7 @@ class DemoSounds {
   };
   std::vector<MergedSum> merged_sum_;
   std::vector<ge::core::Vec3> loop_was_;  // by entity: where its loop was last frame (x inf: none)
-  std::vector<uint8_t> merged_on_;  // by sound index: its merged voice plays
+  std::vector<uint8_t> merged_on_;        // by sound index: its merged voice plays
 
   ge::audio::Synth& synth_;
   const SearchPath& files_;
