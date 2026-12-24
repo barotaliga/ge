@@ -135,6 +135,10 @@ inline constexpr double kSpaceSky = 0.5;
 inline constexpr double kBoxSkySeen = 0.25;
 bool no_air(const SkyPick& pick);
 
+// The world heading (degrees, 0 .. 360, from +z toward +x) of a yaw in the map's own degrees, which
+// turns the other way from the map's +x.
+double heading_of_yaw(double map_degrees);
+
 // THE HOUR SET (sv_hour, `at_hour`): the sun where it stands at `hour` (0 .. 24) on a summer's day
 // at the latitude the night's stars turn over (46 N, the sun 15 degrees north of the equator): up
 // at about 5, 59 degrees high at noon in the south, down at about 19. By day the pick's own type,
