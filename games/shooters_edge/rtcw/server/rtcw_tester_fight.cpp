@@ -8,8 +8,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <span>
 
+#include "gen3/angles.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
@@ -17,6 +19,9 @@
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_choice.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_hands.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_mounted.hpp"
 #include "shooters_edge/rtcw/server/rtcw_tester.hpp"
@@ -142,6 +147,24 @@ std::vector<sh::Vec3f> upon_him(const RtcwGameRules& r, int32_t slot) {
   return near;
 }
 
+// Whether a worn weapon fired along `view` does its work on the enemy, and none on him.
+bool worn_shoots(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe, sh::Vec3f view,
+                 const gc::RtcwWornArm& arm) {
+  constexpr float kOfBlast = 0.4f, kDegrees = 57.3f;
+  if (!gc::rtcw_worn_reaches(arm, foe.away)) return false;
+  const sh::Vec3f want = rtcw_tester_worn_view(r, slot, foe, arm);
+  const float off = std::max(std::abs(ge::gen3::angle_apart(want.x, view.x)),
+                             std::abs(ge::gen3::angle_apart(want.y, view.y)));
+  const float blast = arm.charge.blast > 0 ? arm.charge.reach : 0;
+  if (off > kDegrees * (kWide + blast * kOfBlast) / std::max(foe.away, kWide)) return false;
+  if (blast == 0) return true;
+  const sh::Vec3f eye = rtcw_tester_eye(r.game.clients[size_t(slot)]);
+  const RtcwTrace near = ge::gen3::space_trace(r.space, r.game.ents.data(), eye, {}, {},
+                                               eye + sh::angle_vectors(view).forward * blast, slot,
+                                               gc::rtcw_mask_shot(true));
+  return near.fraction == 1;
+}
+
 }  // namespace
 
 sh::Vec3f rtcw_tester_eye(const gc::RtcwPlayerState& ps) {
@@ -243,8 +266,32 @@ int32_t rtcw_tester_expects(const RtcwGameRules& r, int32_t slot) {
   return most;
 }
 
+const gc::RtcwWornArm* rtcw_tester_worn(const RtcwGameRules& r, int32_t weapon) {
+  return gc::rtcw_worn_arm(gc::rtcw_worn(r.set.wear, r.set.release), weapon);
+}
+
+sh::Vec3f rtcw_tester_worn_view(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe,
+                                const gc::RtcwWornArm& arm) {
+  const sh::Vec3f eye = rtcw_tester_eye(r.game.clients[size_t(slot)]);
+  const float(&v)[3] = r.game.clients[size_t(foe.slot)].velocity;
+  return ge::gen3::to_angles(gc::rtcw_worn_aim(arm, eye, foe.aim, {v[0], v[1], v[2]}) - eye);
+}
+
+bool rtcw_tester_worn_short(const RtcwGameRules& r, int32_t slot, int32_t row) {
+  const gc::RtcwWorn* worn = gc::rtcw_worn(r.set.wear, r.set.release);
+  const gc::RtcwWornItem* item = gc::rtcw_worn_item(worn, row);
+  if (item == nullptr || item->most == 0) return false;
+  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  const int32_t of = gc::rtcw_sp_ammo_slot(gc::rtcw_sp_items()[size_t(row)].tag);
+  for (int32_t gun = 1; gun < gc::kRtcwWeaponCount; ++gun)
+    if (has(ps, gun) && gc::rtcw_sp_ammo_slot(gun) == of && rtcw_tester_worn(r, gun) != nullptr &&
+        gc::rtcw_worn_rounds(ps, gun, gc::RtcwRelease::kSingle) < item->most / kFewRounds)
+      return true;
+  return false;
+}
+
 sh::Vec3f rtcw_tester_sway(const RtcwGameRules& r, const gc::RtcwPlayerState& ps) {
-  if (!rtcw_tester_scoped(ps.weapon)) return {};
+  if (!rtcw_tester_scoped(ps.weapon) || rtcw_tester_worn(r, ps.weapon) != nullptr) return {};
   return gc::rtcw_sp_sway({}, ps.aim_spread, r.game.level_time);
 }
 
@@ -285,6 +332,8 @@ bool rtcw_tester_low_enough(const RtcwGameRules& r, int32_t slot, const RtcwTest
 bool rtcw_tester_shoots(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe,
                         sh::Vec3f view) {
   const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  if (const gc::RtcwWornArm* arm = rtcw_tester_worn(r, ps.weapon); arm != nullptr)
+    return worn_shoots(r, slot, foe, view, *arm);
   const bool knife = ps.weapon == gc::kRtcwWeaponKnife;
   const sh::Vec3f eye = rtcw_tester_eye(ps),
                   along = sh::angle_vectors(view + rtcw_tester_sway(r, ps)).forward;
@@ -335,6 +384,7 @@ int32_t rtcw_tester_charge(const RtcwGameRules& r, int32_t slot, sh::Vec3f& at, 
 bool rtcw_tester_spins(const RtcwGameRules& r, int32_t slot, int32_t who) {
   const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   if (who < 0 || ps.weapon != gc::kRtcwWeaponVenom) return false;
+  if (rtcw_tester_worn(r, ps.weapon) != nullptr) return false;  // it is at speed at once
   const gc::RtcwPlayerState& his = r.game.clients[size_t(who)];
   const sh::Vec3f to{his.origin[0] - ps.origin[0], his.origin[1] - ps.origin[1],
                      his.origin[2] - ps.origin[2]};
@@ -408,7 +458,7 @@ bool rtcw_tester_low(const gc::RtcwPlayerState& ps) {
 bool rtcw_tester_hides(const RtcwGameRules& r, RtcwTester& t, int32_t slot) {
   const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   const int32_t now = r.game.level_time;
-  const bool empty = rtcw_tester_empty(ps);
+  const bool empty = rtcw_tester_empty(ps) && rtcw_tester_worn(r, ps.weapon) == nullptr;
   const int32_t health = ps.stats[gc::kRtcwStatHealth];
   if (t.hides) {
     // There, and seen all the same: they came after him.

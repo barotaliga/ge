@@ -28,7 +28,8 @@ namespace gc = ge::classic;
 using Looks = std::vector<RtcwWornLook>;
 
 #if SE_BUILT_Q1 || SE_BUILT_Q2 || SE_BUILT_Q3
-constexpr std::array<float, 3> kYellow{1, 1, 0}, kFlame{1, 0.75f, 0}, kPale{0.6f, 0.6f, 1};
+[[maybe_unused]] constexpr std::array<float, 3> kYellow{1, 1, 0}, kFlame{1, 0.75f, 0},
+    kPale{0.6f, 0.6f, 1}, kGreen{0, 1, 0};
 
 std::string sound(std::string_view name) {
   return name.empty() ? std::string() : std::string("sound/").append(name);
@@ -165,6 +166,16 @@ constexpr Quake2Row kQuake2Rows[] = {
      .fire = "weapons/railgf1a.wav",
      .hum = "weapons/rg_hum.wav",
      .light = {0.5f, 0.5f, 1}},
+    {.id = gc::Q2ArmId::bfg,
+     .arm = "bfg10k",
+     .model = "bfg",
+     .icon = "bfg",
+     .fire = "weapons/bfg__f1y.wav",
+     .missile = "sprites/s_bfg1.sp2",
+     .flight = "weapons/bfg__l1a.wav",
+     .blast = "weapons/bfg__x1b.wav",
+     .shines = kGreen,
+     .light = kGreen},
 };
 
 Looks quake2() {
@@ -188,6 +199,7 @@ Looks quake2() {
     l.line = row.line;
     l.smokes = row.smokes;
     l.hums_held = row.hums_held;
+    l.glows = l.missile.ends_with(".sp2");
     l.rest = own.frames.last_fire + 1;
     l.loops = own.held != gc::Q2Held::once;
     l.first = l.loops ? own.frames.fire_from : own.frames.last_activate + 1;
@@ -241,6 +253,13 @@ Looks arena() {
   all.back().shines = kPale;
   all.back().flight = sound("weapons/plasma/lasfly.wav");
   all.back().blast = sound(gc::kQ3PlasmaHitSound);
+  all.push_back(of_arena(gc::kQ3Bfg, "bfg10k", "bfg", "bfg", {1, 0.7f, 1}));
+  all.back().missile = "models/weaphits/bfg.md3";
+  all.back().shines = {1, 0.7f, 1};
+  all.back().hum = sound("weapons/bfg/bfg_hum.wav");
+  all.back().hums_held = true;
+  all.back().flight = sound("weapons/rocket/rockfly.wav");
+  all.back().blast = sound(gc::kQ3BlastSound);
   return all;
 }
 #endif

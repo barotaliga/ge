@@ -69,6 +69,13 @@ bool done(const std::future<T>& f) {
   return f.valid() && f.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
 }
 
+// `next` drawn from now on; `same`: made again for the level shown, whose fog stays.
+void show_world(WorldDrawPtr& world, WorldDrawPtr next, bool same, look::Picture& picture) {
+  if (same && world) keep_world_fog(*next, *world);
+  picture.fog_level = world_fog_level(*next);
+  world = std::move(next);
+}
+
 }  // namespace
 
 bool new_level_loading(const MapLoad& l) { return busy(l) && !l.what.empty() && l.what != l.shown; }
@@ -259,7 +266,7 @@ int take_load(MapLoad& l, const LoadWindow& at, Listen& listen, ge::console::Con
       const std::chrono::duration<double> took = std::chrono::steady_clock::now() - l.began;
       out::status("shooters_edge: " + listen.map->name + " drawn " +
                   ge::core::num::to_fixed(took.count(), 2) + " s after it was asked for");
-      world = std::move(l.warming);
+      show_world(world, std::move(l.warming), current, *at.picture);
       resize_world(*at.device, *world, at.width, at.height);  // the window's size as it warmed
       current = true;
       l.shown = std::move(l.what);
@@ -338,7 +345,7 @@ bool step_demo_world(MapLoad& l, const LoadWindow& at, bool wait, WorldDrawPtr& 
       return false;
     }
     if (step.world) {
-      world = std::move(step.world);
+      show_world(world, std::move(step.world), !new_level_loading(l), *at.picture);
       resize_world(*at.device, *world, at.width, at.height);  // the window's size as it was made
       l.shown = std::move(l.what);
       l.what.clear();

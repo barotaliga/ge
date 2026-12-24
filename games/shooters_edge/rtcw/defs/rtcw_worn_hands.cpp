@@ -27,6 +27,15 @@ Slots slots_of(int32_t weapon, RtcwRelease release) {
   return {row.clip_of, row.ammo_of};
 }
 
+// Whether the weapon holds all its rounds itself.
+bool alone(int32_t weapon, RtcwRelease release) {
+  static constexpr int32_t kSingle[] = {kRtcwWeaponGrenadeLauncher, kRtcwWeaponGrenadePineapple,
+                                        kRtcwWeaponTesla, kRtcwWeaponFlamethrower};
+  static constexpr int32_t kMulti[] = {kRtcwMpWeaponGrenadeLauncher, kRtcwMpWeaponGrenadePineapple,
+                                       kRtcwMpWeaponTesla, kRtcwMpWeaponFlamethrower};
+  return std::ranges::count(release == RtcwRelease::kSingle ? kSingle : kMulti, weapon) != 0;
+}
+
 void show(RtcwPlayerState& ps, const RtcwMoveKeep& keep, int32_t clip, bool again) {
   const int32_t was = ps.weapon_anim;
   if (keep.weapon_anim_timer > 0 || (!again && (was & ~kRtcwAnimToggle) == clip)) return;
@@ -45,6 +54,15 @@ void rtcw_worn_spend(RtcwPlayerState& ps, int32_t weapon, RtcwRelease release, i
   const int32_t first = std::clamp(ps.ammo_clip[s.clip], 0, rounds);
   ps.ammo_clip[s.clip] -= first;
   ps.ammo[s.carried] = std::max(ps.ammo[s.carried] - (rounds - first), 0);
+}
+
+void rtcw_worn_carry(RtcwPlayerState& ps, int32_t weapon, RtcwRelease release, int32_t rounds,
+                     int32_t most) {
+  const Slots s = slots_of(weapon, release);
+  const int32_t room = most - rtcw_worn_rounds(ps, weapon, release);
+  if (room <= 0) return;
+  int32_t& to = alone(weapon, release) ? ps.ammo_clip[s.clip] : ps.ammo[s.carried];
+  to = std::max(to, 0) + std::min(rounds, room);
 }
 
 void rtcw_worn_trigger(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove& m,
