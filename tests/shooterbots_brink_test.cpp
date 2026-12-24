@@ -316,8 +316,14 @@ TEST(a_dry_pit_a_killing_trigger_fills_is_kept_off_by_its_box) {
       graph({{-16, -64, 24}, {-16, 64, 24}, {16, 0, -104}, {48, 0, -104}, {-600, 0, 24}}, {});
   const sh::Vec3f lip{-24, 0, 24};
   sh::MoveCmd c = keys(0, 320, 0);
+  const std::vector<uint8_t> marked = g.harm;
+  g.harm.assign(marked.size(), 0);
   CHECK(!sb::brink_guard(b.sv, g, -1, lip, {}, c).changed);  // no box: the dry floor is walked to
   CHECK(!sb::over_harm(b.sv, lip, {lip.x + 40, lip.y, lip.z}, -1, &g));
+  // Its floor's nodes marked (waste3's slime tank, drained before he came: no way out of it).
+  g.harm = marked;
+  CHECK(sb::over_harm(b.sv, lip, {lip.x + 40, lip.y, lip.z}, -1, &g));
+  g.harm.assign(marked.size(), 0);
   // The killing strip on the pit's floor, its west half (to x 256); a ring past it stands clear.
   g.hurt_boxes = {{{0, -1024, -128}, {256, 1024, -112}}};
   CHECK(sb::nav_hurt_at(g, {16, 0, -104}));
@@ -359,4 +365,19 @@ TEST(a_step_onto_a_ferry_over_the_pit_is_a_floor_and_one_past_it_is_not) {
   c = keys(0, 320, 0);
   sb::brink_guard(b.sv, g, -1, {88, 0, 24}, {}, c, false, now);
   CHECK(c.forward <= 0);
+}
+
+TEST(a_bank_too_steep_to_stand_on_that_ends_in_a_killing_box_is_a_fall_into_it) {
+  // ware1's subway: beside the platform's edge a bank slides whoever steps off down to the tracks.
+  Bench b;
+  sh::Brush bank = box({0, -1024, -192}, {96, 1024, 0});
+  // The bank's top cut by a plane from the edge (0, 0) down to (96, -192): normal (2, 0, 1).
+  bank.planes.push_back({{0.8944272f, 0, 0.4472136f}, 0});
+  b.start(
+      {box({-1024, -1024, -256}, {0, 1024, 0}), box({0, -1024, -256}, {1024, 1024, -192}), bank});
+  sb::NavGraph g = graph({{200, 0, -168}, {-600, 0, 24}}, {});
+  g.hurt_boxes.push_back({{90, -1024, -192}, {1024, 1024, -150}});
+  CHECK_MSG(sb::over_harm(b.sv, {-10, 0, 24}, {40, 0, 24}, -1, &g),
+            "the bank is taken for the end of the fall: read comes_down in brink.cpp");
+  CHECK(!sb::over_harm(b.sv, {-200, 0, 24}, {-150, 0, 24}, -1, &g));
 }

@@ -11,12 +11,14 @@
 // ge:keywords nav_cut_shafts new-plat dissolution
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_nav_test.cpp
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <span>
 
 #include "bot/brain/entities.hpp"
 #include "bot/brain/map_nav.hpp"
+#include "bot/brain/map_nav_parts.hpp"
 #include "core/math.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooterbots/nav.hpp"
@@ -46,6 +48,8 @@ bool make_elevator(NavMover& m, int floors, float apart, bool at_top, float spee
     c.hi = b.hi;
     c.stop = static_cast<int32_t>(level);
     c.up = !b.down;
+    c.into = b.into;
+    c.beside = b.beside;
     if (c.up ? c.stop + 1 >= floors : c.stop == 0) continue;  // a floor it cannot go past
     m.calls.push_back(c);
   }
@@ -86,6 +90,95 @@ bool elevator_of(NavMover& m, const EntityBlock& b, std::span<const EntityBlock>
                        sf != nullptr && (std::atoi(sf) & 8) != 0,
                        sp ? static_cast<float>(std::atof(sp)) : 150.f,
                        (car.mins.z + car.maxs.z) * 0.5f, buttons);
+}
+
+void find_car_floor(NavMover& m) {
+  constexpr float kDown = 1;
+  ge::shooter::MoveWorld alone;
+  alone.solids[alone.count++] = mover_solid(m, m.rest);
+  const Vec3f mid = (m.absmin + m.absmax) * 0.5f;
+  const float top = m.absmax.z - ge::shooter::kPlayerMins.z;
+  float rim = 0;
+  for (int k = 1; top - kDown * static_cast<float>(k) > m.absmin.z; k++) {
+    const float z = top - kDown * static_cast<float>(k);
+    if (ge::shooter::box_free(alone, {mid.x, mid.y, z}) &&
+        !ge::shooter::box_free(alone, {mid.x, mid.y, z - kDown}))
+      rim = kDown * static_cast<float>(k);
+  }
+  // (Its top met a unit off by the traces' own margin is its top.)
+  if (rim <= 2) return;
+  m.rim = rim;
+  m.absmax.z -= rim;
+}
+
+bool door_elevator(NavMover& m, const EntityBlock& b, std::span<const EntityBlock> blocks,
+                   const ge::shooter::MapSpec& spec) {
+  constexpr int kToggle = 32, kStartOpen = 1;  // a door's flags
+  constexpr float kCarWide = 64;               // a car's floor is this wide each way, units
+  constexpr float kBeside = 40;                // its buttons are in its walls or this near them
+  constexpr float kDoorLip = 8, kDoorSpeed = 100;
+  const char* cn = block_value(b, "classname");
+  const char* name = block_value(b, "targetname");
+  const char* an = block_value(b, "angle");
+  const char* sf = block_value(b, "spawnflags");
+  if (cn == nullptr || std::strcmp(cn, "func_door") != 0 || name == nullptr || an == nullptr ||
+      sf == nullptr || (std::atoi(sf) & (kToggle | kStartOpen)) != kToggle)
+    return false;
+  const int angle = std::atoi(an);
+  if (angle != -1 && angle != -2) return false;
+  const auto box_of = [&](const EntityBlock& e) {
+    const char* model = block_value(e, "model");
+    const int k = model && model[0] == '*' ? std::atoi(model + 1) : 0;
+    return k > 0 ? map_nav_parts::model_box(spec, k) : map_nav_parts::ModelBox{};
+  };
+  const map_nav_parts::ModelBox car = box_of(b);
+  if (!car.ok || car.maxs.x - car.mins.x < kCarWide || car.maxs.y - car.mins.y < kCarWide)
+    return false;
+  const char* lp = block_value(b, "lip");
+  const char* sp = block_value(b, "speed");
+  const float lip = lp ? static_cast<float>(std::atof(lp)) : kDoorLip;
+  const float way = (car.maxs.z - car.mins.z) - lip;
+  // Either button sends it the way it can go: one by its top is its way down, one by its foot up.
+  const bool at_top = angle == -2;
+  const float middle = (car.mins.z + car.maxs.z) * 0.5f + (at_top ? 0.f : way);
+  std::vector<ElevatorButton> buttons;
+  for (const EntityBlock& o : blocks) {
+    const char* ocn = block_value(o, "classname");
+    const char* target = block_value(o, "target");
+    if (ocn == nullptr || std::strcmp(ocn, "func_button") != 0 || target == nullptr ||
+        std::strcmp(target, name) != 0)
+      continue;
+    const map_nav_parts::ModelBox k = box_of(o);
+    if (!k.ok || k.mins.x > car.maxs.x + kBeside || k.maxs.x < car.mins.x - kBeside ||
+        k.mins.y > car.maxs.y + kBeside || k.maxs.y < car.mins.y - kBeside)
+      continue;
+    ElevatorButton but{k.mins, k.maxs, (k.mins.z + k.maxs.z) * 0.5f >= middle, {}, false};
+    // Where he stands to push it in: off the car's floor for one in the wall beside it.
+    const char* way_in = block_value(o, "angle");
+    const int into = way_in ? std::atoi(way_in) : 0;
+    if (into >= 0 && into % 90 == 0) {
+      static constexpr float kWays[4][2] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+      const float* w = kWays[(into / 90) % 4];
+      but.into = {w[0], w[1], 0};
+      const Vec3f mid = (k.mins + k.maxs) * 0.5f, half = (k.maxs - k.mins) * 0.5f;
+      const Vec3f at{mid.x - w[0] * (half.x + 17), mid.y - w[1] * (half.y + 17), 0};
+      but.beside = at.x + 16 < car.mins.x || at.x - 16 > car.maxs.x || at.y + 16 < car.mins.y ||
+                   at.y - 16 > car.maxs.y;
+    }
+    buttons.push_back(but);
+  }
+  if (!make_elevator(m, 2, way, at_top, sp ? static_cast<float>(std::atof(sp)) : kDoorSpeed,
+                     (car.mins.z + car.maxs.z) * 0.5f, buttons))
+    return false;
+  // Both ways or none: with one button he would be left where it took him.
+  if (m.calls.size() >= 2) {
+    find_car_floor(m);
+    return true;
+  }
+  m.stops.clear();
+  m.stop_wait_s.clear();
+  m.calls.clear();
+  return false;
 }
 
 int64_t nav_cut_shafts(const MoveWorld& world, const MoveSettings& move, NavGraph& g,

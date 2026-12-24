@@ -46,11 +46,17 @@ void way_gate_names(WayStep& st, const char* name, const std::vector<EntityBlock
 // (one of `gate_dead` gone from `s`) is walked into from now.
 void way_wake_gates(WayThrough& w, const BotView& s);
 
+// Shut way `k` of `locked` now `moved` from its shut place or not: the moment it opens, a step
+// beside it that was left for a while is tried again at once (ware1's button behind a panel: tried
+// through the shut panel, left, and the panel opened with him walking away from it).
+void way_door_opened(WayThrough& w, const Fighter& f, const BotView& s, size_t k, bool moved,
+                     double t);
+
 // Whether locked door `e` (its edict `de`) is one a live trigger_multiple reaching across it opens
 // each time he walks up (bunk1's pairs by the strips their buttons wake): a door he opens by
 // touch, not a barrier.
-bool way_touch_opened(const WayThrough& w, const ge::shooter::Edict& de, int32_t e,
-                      ge::shooter::Vec3f self);
+bool way_touch_opened(const WayThrough& w, const NavGraph& g, const ge::shooter::Edict& de,
+                      int32_t e, ge::shooter::Vec3f self);
 
 // A fall through a trigger that opens the doors lying under it is not shut by them (e1m6's shaft:
 // the pillars filling it sink into a stair under whoever drops onto them): those crossings go.
@@ -65,6 +71,15 @@ void way_trigger_sides(WayThrough& w, const NavGraph& g);
 // switch behind its force field, shot from the corridor through the room's far door).
 void way_shot_sides(WayThrough& w, Fighter& f, const NavGraph& g, const BotView& s, double t);
 
+// Whether `b` is a wall that stands till something far stronger than his guns has cut it (a
+// `func_explosive` of `kToughWall` health or more: mine4's four before its driller).
+constexpr double kToughWall = 1000;
+bool way_tough_wall(const EntityBlock& b);
+// The tough walls the lasers that `name` turns on cut, their edicts into `out`: a `target_laser`
+// with a level beam along its angle. Whether there are any.
+bool way_laser_opens(const BotView& s, const std::vector<EntityBlock>& blocks, const char* name,
+                     std::vector<int>& out);
+
 // THE MONSTERS A DOOR WAITS ON: those whose `target` opens one of the doors only something else
 // opens (`WayThrough::locked`), straight or through a counter or a relay (hip1m2's four soldiers
 // on counter t125, the door *98 to the rest of the map). Even on the way through alone
@@ -75,6 +90,12 @@ void way_key_monsters(WayThrough& w, const BotView& s, const std::vector<EntityB
 // `node` and the way's cost in `cost`; -1 when none.
 int way_key_prey(const WayThrough& w, const BotView& s, const NavGraph& g, int32_t& node,
                  double& cost);
+// The doors train `train` (its entity block) opens in passing: those its corners name
+// (`pathtarget`), each told by `names_door` into `out` and kept in `w.passing`. Whether any.
+bool way_train_opens(WayThrough& w, const BotView& s, const std::vector<EntityBlock>& blocks,
+                     const EntityBlock& train,
+                     const std::function<bool(const std::string&, std::vector<int>&)>& names_door,
+                     std::vector<int>& out);
 // THE STEP A DOOR STANDS OPEN FOR: while a door or a bridge that goes back after its wait
 // (`locked_back`) is open, or a bridge on its way up, the nearest step open that `reach` takes in
 // only past it; -1 when none. Taken before all else: pressed for and then left while he walked off

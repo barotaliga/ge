@@ -347,6 +347,9 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
     r.error = "run_q2_unit: " + opt.first + ": " + r.error;
     return r;
   }
+  // He comes in at the start named after `first`'s `$`, as by the exit that names it.
+  if (const size_t d = opt.first.find('$'); d != std::string::npos)
+    sv::q2_of(rules)->spawn_name = opt.first.substr(d + 1);
   rules.connect(0, "player", false, false);
   for (size_t k = 0; k < opt.partners.size(); k++)
     rules.connect(static_cast<int>(k) + 1, "partner" + std::to_string(k + 1), false, false);
@@ -374,6 +377,12 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
       return r;
     }
     for (int k = 0; k < n; k++) q->players[static_cast<size_t>(k)].god = opt.god;
+    for (int k = 0; k < n; k++) {
+      const sv::SqBody& body = q->players[static_cast<size_t>(k)].body;
+      bool& carried = m.bots[static_cast<size_t>(k)].way.keys_carried;
+      for (int i = 0; i < sv::kSqItemCount; i++)
+        carried = carried || (sv::kSqItems[i].kind == sv::SqKind::key && body.counts[i] > 0);
+    }
     um.party.assign(static_cast<size_t>(n) - 1, {});
     const int helped = q->help_changed;
     const int frames = static_cast<int>(opt.map_seconds * kHz);

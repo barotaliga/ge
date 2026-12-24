@@ -132,6 +132,7 @@ struct WayStep {
   bool opens = false;    // it opens a door that only something else opens (or counts toward one)
   bool keyed = false;    // a trigger that opens only for a key held: done once its doors open
   bool revisit = false;  // an exit to a map he has played: taken last
+  int been_at = -1;      // which of `WayThrough::been` it leads to, the last time he was there
   bool leaves = false;   // a button that leads to a level change (base2's lift down to bunk1)
   bool drains = false;   // a button that moves water (it strands him in the pool): pressed last
   bool dooms = false;    // a button that sets off a killbox or a lethal blast (biggun's, the base
@@ -175,11 +176,32 @@ struct WayThrough {
   WayBody body;                         // the monster stood in his way
   std::vector<std::string> avoid;  // maps an exit to is no way on (a secret level; before way_init)
   std::vector<WayStep> steps;
-  std::vector<int> locked;           // doors something else opens: their entities
-  std::vector<int> fields;           // those of them that kill (`hurt_gate`): never taken as open
+  std::vector<int> locked;  // doors something else opens: their entities
+  std::vector<int> fields;  // those of them that kill (`hurt_gate`): never taken as open
+  // For each of `fields`, its box among the nav's `hurt_boxes` (-1 none): off for the lip guard
+  // once it is gone, on again when it is back.
+  std::vector<int32_t> field_boxes;
+  // A locked door that has opened and shut again by itself: since when it stands open (-1: shut),
+  // and the longest it has stood so, s (`shuts_first`).
+  struct Brief {
+    int32_t ent = -1;
+    float since = -1, open_s = 0;
+    int shuts = 0;
+  };
+  std::vector<Brief> openings;
+  // A door a train opens in passing (a corner's `pathtarget`), and that train: once the train has
+  // been sent off its rest the door is on its way open (`train_passing`).
+  struct Passing {
+    int32_t door = -1, train = -1;
+    sh::Vec3f rest, end;  // the corners it stands on till it is sent, and stops on for good
+    sh::Vec3f at;         // where it was last seen moving to, and since when it stands there
+    double still_since = 0;
+  };
+  std::vector<Passing> passing;
   std::vector<sh::Vec3f> locked_at;  // and where each stands shut (a turning bridge: its angles)
   std::vector<uint8_t>
       locked_turns;  // and whether each is a turning bridge (map_nav.hpp; 2: slid out)
+  std::vector<uint8_t> locked_opened;  // by `locked`: seen away from its shut place
   std::vector<float> locked_back;  // and how long each stands open before it shuts, s (0: stays)
   // What he went through such a door for (`way_brief_step`): the step, or the place not yet seen
   // (-1: none), kept to once he is through while the door stands open.
@@ -187,8 +209,11 @@ struct WayThrough {
   int32_t brief_look = -1;
   // The maps he has played (set before way_init): an exit to one is taken last, once nothing else
   // is left (base3's way on is back through base2, by another exit than the one he came in by).
+  // In the order he left them: of several such ways, the map left longest ago first (jail3's four
+  // maps round it: from jail4 he went back there for good, the red key in his hand jail2's).
   std::vector<std::string> been;
-  std::vector<int> turners;  // turning doors a step opens (`func_door_rotating`): their entities
+  bool keys_carried = false;  // he came in with keys of an earlier map: a lock is worth a try
+  std::vector<int> turners;   // turning doors a step opens (`func_door_rotating`): their entities
   std::vector<sh::Vec3f> turners_at;  // and the angles each rests shut at
   std::vector<int> hatches;  // turners lying over an exit (base2's floor hatch over its shaft)
   std::vector<int> cars;     // doors a button moves that bar no one (a lift's car)

@@ -556,6 +556,7 @@ void mirror_pool(Q2Server& s) {
     const Q2Entity& f = s.entities[n];
     const size_t row = size_t(map_row(static_cast<int>(n)));
     if (f.gone || f.classname != "trigger_hurt" || row >= w.entities.size()) continue;
+    if (!f.trigger) continue;  // turned off by its name (ware1's tracks, dead once the cube is out)
     sh::Edict& e = s.sv.edicts[row];
     if (!e.free) continue;
     e.free = false;

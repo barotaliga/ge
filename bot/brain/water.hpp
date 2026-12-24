@@ -98,6 +98,10 @@ inline bool short_of_air(const Fighter& f, double t) {
 // his view is there shoots it open again (`shoot_lid`; true when it fires).
 bool under_lid(const Fighter& f, const ge::shooterbots::BotView& s, int me, double t);
 void lid_look(Fighter& f, const ge::shooterbots::BotView& s, int me, double t);
+// A gun up that is safe to fire at arm's length: false while he still changes to one (never a
+// rocket while he holds another gun).
+bool gun_for_close(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
+                   sh::MoveCmd& cmd);
 bool shoot_lid(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, sh::MoveCmd& cmd);
 
 }  // namespace ge::shooterbots

@@ -92,6 +92,8 @@ inline bool clear_line(const BotView& s, sh::Vec3f a, sh::Vec3f b) {
 inline bool route_lost(const Fighter& f, int32_t i, double t) {
   return i >= 0 && i == f.noroute_item && t < f.noroute_until;
 }
+// No side step for a shot this long after the brink guard last held him on a ledge.
+constexpr double kBrinkStill_s = 0.8;
 // Whether the brink guard (brink.hpp) has the feet: walking, strafing, hopping, standing or
 // waiting; and (`runupbrink`) a jump's run-up not pressing the jump this command, so a run that
 // overshoots its takeoff (dm2's launcher gap, its takeoff 7 units from the lip) is braked there;
@@ -122,5 +124,10 @@ inline BrinkHand brink_hand(const Fighter& f, int flags, sh::Vec3f at) {
           .drop = f.features[Feature::ledgestop] ? pilot_parts::kept_ledge(f.bot.pilot.pilot, at)
                                                  : 0.f};
 }
+// THE BRINK (fighter_goto.cpp): with the feet free, on the ground or in the air between a stair's
+// steps, a hop's landings or a knock, no key carries him into lava or slime (in the air a wish
+// against the run still brakes at the full acceleration: the air's cap is on the speed gained, not
+// lost). Whether it changed the keys.
+bool brink_hold(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, sh::MoveCmd& cmd);
 
 }  // namespace ge::shooterbots::fighter_parts

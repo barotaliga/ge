@@ -515,7 +515,8 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   size_t spam_hot = SIZE_MAX;  // (`hotspam`) the first spot from the server's hot file (none)
   std::vector<FoeRead> foes;   // each enemy as believed, by entity (temper.hpp)
   std::vector<ButtonSpot> button_spots;  // the map's buttons (buttons.hpp)
-  std::vector<ExitSpot> exits;           // the map's exits (buttons.hpp `exits_init`)
+  int32_t jam_body = -1;        // the dead body a train stands jammed against, shot apart (jam.hpp)
+  std::vector<ExitSpot> exits;  // the map's exits (buttons.hpp `exits_init`)
   // The doors only something else opens (a named door, a secret door), and where each rests:
   // shut to a route while at rest (buttons.hpp `exits_init`).
   // Where and when it should not heal lately: where it died, where a mate died, an area called lost
@@ -793,6 +794,7 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   // harm node, or the feet not free; else the ways round into a pit, +10 the run heading in,
   // +20 instead its flight landing in (`brinkfall`), +100 the keys changed).
   int32_t brink_note = -1;
+  double brinked_at = -10;  // when the brink guard last changed the keys, `now`
   // The last command's finger with the launcher carried (FingerWhy), -1 without it: what a
   // runner samples beside its own view of the match (bot/q1/match.cpp, 18b).
   int32_t finger_last = -1;
