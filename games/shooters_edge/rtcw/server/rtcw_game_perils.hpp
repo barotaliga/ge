@@ -38,6 +38,8 @@ struct RtcwGameRules;
 // What met a body.
 enum class RtcwPerilTold : uint8_t { kDebris = 1, kSpirit, kBossLightning, kTesla, kFlame };
 
+inline constexpr int32_t kRtcwTeslaTakes = 8;  // a strike of the player's tesla
+
 // A body's own, by client slot.
 struct RtcwPeril {
   int32_t depth = 0, liquid = 0;  // how deep the last move left it (0 to 3), and in what

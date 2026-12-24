@@ -149,6 +149,7 @@ void RtcwAheadGame<kRelease>::move(Ahead& p, const End& end, const Snap& snap, P
   m.fixed_msec = p.fixed_ms;
   m.no_footsteps = p.silent;
   m.no_weapon_clips = p.no_clips;
+  m.worn = p.worn;
   if (kRelease == RtcwRelease::kMulti) {
     m.trace_mask = stopped_by(ps);
     m.auto_reload = p.reloads;

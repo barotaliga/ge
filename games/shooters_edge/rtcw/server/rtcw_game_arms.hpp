@@ -21,6 +21,7 @@
 #include <cstdint>
 
 #include "shooters_edge/rtcw/server/rtcw_entity.hpp"
+#include "shooters_edge/rtcw/server/rtcw_space.hpp"
 
 namespace shooters_edge::server {
 
@@ -33,5 +34,12 @@ void rtcw_fire_events(RtcwGameRules& r, int32_t slot, int32_t events_before);
 bool rtcw_fired_since(const RtcwGameRules& r, int32_t slot, int32_t events_before);
 // Before the player's move by `cmd`: the view still thrown about by a shot through a scope.
 void rtcw_recoil(RtcwGameRules& r, int32_t slot, const gc::RtcwCommand& cmd);
+
+// What a round of `slot`'s going `along` leaves `at` what it met: blood out of a body, a spark
+// thrown back off anything else.
+void rtcw_round_marked(RtcwGameRules& r, int32_t slot, sh::Vec3f along, const RtcwTrace& met,
+                       sh::Vec3f at);
+// Whether a round that met `body` is turned by a shield it holds up.
+bool rtcw_glances(RtcwGameRules& r, int32_t body);
 
 }  // namespace shooters_edge::server

@@ -1,0 +1,189 @@
+// Another game's weapons fired in Return to Castle Wolfenstein's campaign and match rules: lines,
+// a cut, nails, a grenade, a rocket and a discharge, on a written yard.
+//
+// ge:summary Tests: Quake's, Quake II's and Quake III Arena's shots struck by this game's rules
+// ge:keywords rtcw classic-remix sv_wear worn-shots pellets rail nail rocket discharge test
+// ge:skill classic shooter
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "brush/map.hpp"
+#include "brush/read.hpp"
+#include "brush/trace.hpp"
+#include "brush/write.hpp"
+#include "check.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_arms.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_perils.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+
+namespace br = ge::brush;
+namespace gc = ge::classic;
+namespace sv = shooters_edge::server;
+
+namespace {
+
+// Three players on a floor with a wall 400 east: 0 and 1 on one side, 2 on the other.
+struct Yard {
+  br::Map map;
+  std::unique_ptr<br::BrushTracer> tracer;
+  std::unique_ptr<sv::RtcwGameRules> rules = std::make_unique<sv::RtcwGameRules>();
+  int32_t now = 1000;
+
+  explicit Yard(const char* wear) {
+    br::BrushWorld world;
+    world.models.resize(1);
+    const float floor_lo[3] = {-900, -900, -32}, floor_hi[3] = {900, 900, 0};
+    const float wall_lo[3] = {400, -900, 0}, wall_hi[3] = {432, 900, 512};
+    world.models[0].push_back(br::box_brush(floor_lo, floor_hi));
+    world.models[0].push_back(br::box_brush(wall_lo, wall_hi));
+    std::vector<uint8_t> bytes;
+    std::string why;
+    CHECK_MSG(br::write_brush_world(world, &bytes, &why, br::Family::v46), why);
+    CHECK_MSG(br::read_bsp(bytes, &map, &why), why);
+    tracer = std::make_unique<br::BrushTracer>(map);
+    sv::RtcwGameRules& r = *rules;
+    r.set.release = gc::RtcwRelease::kMulti;
+    r.set.game_type = gc::kRtcwGameObjective;
+    r.set.map_name = "yard";
+    r.set.max_clients = 4;
+    r.set.wear = wear;
+    std::string all = "{\n\"classname\" \"worldspawn\"\n}\n";
+    for (const std::string side : {"red", "blue"})
+      all += "{\n\"classname\" \"team_CTF_" + side + "spawn\"\n\"spawnflags\" \"3\"\n" +
+             "\"origin\" \"-800 " + (side == "red" ? "-300" : "300") + " 24\"\n}\n";
+    CHECK_MSG(sv::rtcw_rules_start(r, all, sv::rtcw_brush_collide(*tracer), now, 7), r.fault);
+    for (int slot = 0; slot < 3; ++slot) {
+      CHECK(sv::rtcw_rules_connect(r, slot, "\\name\\p", true).empty());
+      sv::rtcw_rules_begin(r, slot);
+      sv::rtcw_rules_typed(r, slot, {"team", slot < 2 ? "r" : "b", "0", "0", "0", "0", "0"});
+      ps(slot).powerups[gc::kRtcwPowerInvulnerable] = 0;
+      health(slot) = 100;
+    }
+    stand(0, 0);
+    stand(1, -600);
+    stand(2, 100);
+  }
+
+  gc::RtcwPlayerState& ps(int slot) { return rules->game.clients[size_t(slot)]; }
+  int32_t& health(int slot) { return ps(slot).stats[gc::kRtcwStatHealth]; }
+  void stand(int slot, float x) {
+    gc::RtcwPlayerState& p = ps(slot);
+    p.origin[0] = x, p.origin[1] = 0, p.origin[2] = 24;
+    p.view_angles[0] = p.view_angles[1] = p.view_angles[2] = 0;
+    p.ground_entity = gc::kRtcwEntityWorld;
+    sv::rtcw_show_player(*rules, slot, true);
+  }
+  void fire(int32_t weapon) {
+    ps(0).weapon = weapon;
+    const int32_t before = ps(0).event_sequence;
+    gc::rtcw_add_event(ps(0), gc::kRtcwMpEventFire);
+    sv::rtcw_fire_events(*rules, 0, before);
+  }
+  void run(int frames) {
+    for (int i = 0; i < frames; ++i) sv::rtcw_rules_frame(*rules, now += 50);
+  }
+};
+
+}  // namespace
+
+#if SE_BUILT_Q1
+TEST(a_worn_shotguns_pellets_are_one_blow) {
+  Yard y("q1");
+  y.fire(gc::kRtcwMpWeaponLuger);
+  // Six pellets of 4, all of them met at this range.
+  CHECK_MSG(y.health(2) == 76, std::to_string(y.health(2)));
+}
+
+TEST(nails_fly_strike_and_are_gone) {
+  Yard y("q1");
+  y.fire(gc::kRtcwMpWeaponMauser);
+  CHECK(y.rules->missiles.size() == 1 && y.health(2) == 100);
+  const auto& flies = y.rules->game.ents[size_t(y.rules->missiles[0].entity)];
+  CHECK(flies.s.pos.kind == gc::kRtcwTrLinear && flies.s.pos.delta[0] == 1000);
+  y.run(4);
+  CHECK_MSG(y.health(2) == 91, std::to_string(y.health(2)));
+  CHECK(y.rules->missiles.empty());
+  // One that meets the wall hurts nobody.
+  y.stand(2, -300);
+  y.fire(gc::kRtcwMpWeaponMauser);
+  y.run(12);
+  CHECK(y.health(2) == 91 && y.rules->missiles.empty());
+}
+
+TEST(a_worn_rocket_does_its_own_strike_and_blast) {
+  Yard y("q1");
+  y.health(2) = 300;
+  y.stand(2, 300);
+  y.fire(gc::kRtcwMpWeaponPanzerfaust);
+  y.run(8);
+  const int32_t taken = 300 - y.health(2);
+  CHECK_MSG(taken >= 100 && taken < 120, std::to_string(taken));
+  CHECK(y.health(0) == 100);  // 300 away, past the blast's reach
+}
+
+TEST(a_worn_grenade_bursts_on_a_body_or_at_its_end) {
+  Yard y("q1");
+  y.stand(2, 300);
+  y.ps(0).view_angles[0] = 15;
+  y.fire(gc::kRtcwMpWeaponGrenadeLauncher);
+  y.run(12);
+  CHECK_MSG(y.health(2) <= 0, std::to_string(y.health(2)));
+  Yard alone("q1");
+  alone.stand(2, -300);
+  alone.fire(gc::kRtcwMpWeaponGrenadeLauncher);
+  alone.run(48);
+  CHECK(alone.rules->missiles.size() == 1 && alone.rules->missiles[0].burst_at < 0);
+  alone.run(3);
+  CHECK(alone.rules->missiles[0].burst_at > 0);
+}
+
+TEST(the_lightning_gun_in_the_water_lets_everything_go) {
+  Yard y("q1");
+  y.rules->perils[0].depth = 2;
+  const int32_t cells = gc::rtcw_mp_weapon(gc::kRtcwMpWeaponFlamethrower).ammo_of;
+  y.ps(0).ammo[cells] = 20;
+  y.fire(gc::kRtcwMpWeaponFlamethrower);
+  CHECK(y.ps(0).ammo[cells] == 0);
+  CHECK(y.health(0) <= 0 && y.health(2) <= 0);
+}
+
+TEST(a_worn_blade_and_a_beam_reach_no_further_than_their_own) {
+  Yard y("q1");
+  y.stand(2, 60);
+  y.fire(gc::kRtcwMpWeaponKnife);
+  CHECK_MSG(y.health(2) == 80, std::to_string(y.health(2)));
+  y.stand(2, 100);
+  y.fire(gc::kRtcwMpWeaponKnife);
+  CHECK(y.health(2) == 80);
+  y.fire(gc::kRtcwMpWeaponFlamethrower);
+  CHECK_MSG(y.health(2) == 50, std::to_string(y.health(2)));  // once, whatever lines met it
+}
+#endif
+
+#if SE_BUILT_Q2
+TEST(a_rail_goes_through_everyone_on_its_way) {
+  Yard y("q2");
+  y.rules->set.friendly_fire = true;
+  y.stand(1, 200);
+  y.health(1) = y.health(2) = 300;
+  y.fire(gc::kRtcwMpWeaponMauser);
+  CHECK_MSG(y.health(2) == 200, std::to_string(y.health(2)));
+  CHECK_MSG(y.health(1) == 200, std::to_string(y.health(1)));
+}
+#endif
+
+TEST(with_nothing_worn_every_weapon_is_itself) {
+  Yard y("");
+  y.stand(2, 50);
+  y.fire(gc::kRtcwMpWeaponKnife);
+  CHECK(y.rules->missiles.empty() && y.health(2) < 100);
+}

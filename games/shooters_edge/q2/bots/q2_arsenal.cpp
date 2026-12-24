@@ -17,6 +17,7 @@
 #include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_own_arms.hpp"
 
 namespace shooters_edge::bots {
 
@@ -194,18 +195,31 @@ constexpr Q2Use kQ2Uses[] = {
     {18, 1000, 0, 48, 1500, false, false, WeaponCurve::spiker, 60, 1.6f, 1},  // disruptor
 };
 
-Q2Arsenal make_q2(gc::Q2Pack pack) {
+// Weapon `u` as ours plays it (classic/own_arsenal.hpp): what flies at our speed and what hits at
+// once, at our clock and cost.
+void as_ours(Q2Use& u, float& refire, float& per_shot) {
+  const gc::OwnArm* a = server::sq_own_arm(u.weapon);
+  if (a == nullptr) return;
+  u.speed = a->speed;
+  if (u.weapon == 0) u.curve = WeaponCurve::hitscan;  // our pistol's bullet is there at once
+  refire = a->refire_s;
+  per_shot = static_cast<float>(a->cost);
+}
+
+Q2Arsenal make_q2(gc::Q2Pack pack, bool ours = false) {
   Q2Arsenal out;
-  for (const Q2Use& u : kQ2Uses) {
+  for (Q2Use u : kQ2Uses) {
     const server::SqWeaponRow& r = server::kSqWeapons[u.weapon];
     if (!gc::q2_pack_has(pack, r.pack)) continue;
     // From one shot to the next: the frames from its first firing frame to its last, a tenth of a
     // second each (a stream fires every frame).
-    const float refire = u.stream ? 0.1f : 0.1f * static_cast<float>(r.last_fire - r.last_activate);
+    float refire = u.stream ? 0.1f : 0.1f * static_cast<float>(r.last_fire - r.last_activate);
+    auto per_shot = static_cast<float>(r.per_shot);
+    const int bit = 1 << u.weapon;
+    if (ours) as_ours(u, refire, per_shot);
     out.weapons.push_back(make_weapon_row(
-        1 << u.weapon, u.weapon + 1, r.name, r.ammo == server::SqAmmo::none ? -1 : q2_ammo(r.ammo),
-        static_cast<float>(r.per_shot), u.speed, u.aim_dz, u.width, u.range, refire, u.stream,
-        u.blast, u.curve, u.worth, u.arms));
+        bit, u.weapon + 1, r.name, r.ammo == server::SqAmmo::none ? -1 : q2_ammo(r.ammo), per_shot,
+        u.speed, u.aim_dz, u.width, u.range, refire, u.stream, u.blast, u.curve, u.worth, u.arms));
     out.weapons.back().aim_slot = u.aim_slot;
     // Its raising frames, the one that finds it up and the one that fires.
     out.weapons.back().raise_s = 0.1f * static_cast<float>(r.last_activate + 2);
@@ -221,6 +235,9 @@ Q2Arsenal make_q2(gc::Q2Pack pack) {
   a.launcher_ammo = 3;
   const float most[6] = {100, 200, 50, 50, 200, 50};
   for (int k = 0; k < 6; k++) a.ammo_max[k] = most[k];
+  if (ours)
+    for (const server::SqOwnRounds& r : server::kSqOwnRounds)
+      a.ammo_max[static_cast<int>(r.theirs) - 1] = static_cast<float>(gc::own_ammo(r.ours)->most);
   const float shorts[6] = {20, 100, 10, 20, 100, 10};
   for (int k = 0; k < 6; k++) a.short_of[k] = shorts[k];
   if (gc::q2_pack_has(pack, gc::Q2Pack::reckoning)) {  // mag slugs and traps
@@ -273,6 +290,18 @@ const BotArsenal& q2_arsenal(gc::Q2Pack pack) {
   }();
   const auto k = static_cast<size_t>(pack);
   return arsenals[k < arsenals.size() ? k : 0];
+}
+
+const BotArsenal& q2_own_arsenal() {
+  static Q2Arsenal own = make_q2(gc::Q2Pack::base, true);
+  static const BotArsenal arsenal = [] {
+    own.tables = shooters_edge::profiles::ItemTables{own.rows, {}, {}, {}};
+    BotArsenal a = own.arsenal;
+    a.weapons = own.weapons;
+    a.tables = &own.tables;
+    return a;
+  }();
+  return arsenal;
 }
 
 }  // namespace shooters_edge::bots

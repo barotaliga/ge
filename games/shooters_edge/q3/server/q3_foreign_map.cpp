@@ -7,12 +7,12 @@
 #include "shooters_edge/q3/server/q3_foreign_map.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <numbers>
 #include <vector>
 
+#include "core/libm/libm.hpp"
 #include "progs/entity_text.hpp"
 #include "shooters_edge/classic/hosted_movers.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
@@ -89,7 +89,10 @@ Point facing(EntityBlock& b) {
   if (turn.at[0] == 0 && turn.at[2] == 0 && turn.at[1] == -1) return {{0, 0, 1}};
   if (turn.at[0] == 0 && turn.at[2] == 0 && turn.at[1] == -2) return {{0, 0, -1}};
   const float pitch = turn.at[0] * kRadians, yaw = turn.at[1] * kRadians;
-  return {{std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw), -std::sin(pitch)}};
+  namespace libm = ge::core::libm;  // the same way on every platform
+  const auto cp = float(libm::cos(pitch)), sp = float(libm::sin(pitch));
+  const auto cy = float(libm::cos(yaw)), sy = float(libm::sin(yaw));
+  return {{cp * cy, cp * sy, -sp}};
 }
 
 // The pad `b` given a target at the top of the flight its push starts; false when it throws no one

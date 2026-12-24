@@ -28,13 +28,19 @@ struct WaterBody {
                      // the Jacobian's spread
   sheet: vec4f,      // the sheet's window: its centre x, z (world m), its first layer, 1 its own
   cells: vec4f,      // its texels: the fine scale's, the wide one's, the ripple tiles' two (m)
-  chop: vec4f,       // the chop's slope variance a unit of ln k, its range of ln k (lo, hi), 0
+  chop: vec4f,       // the chop's slope variance a unit of ln k, its range of ln k (lo, hi); 1: past the
+                     // window the light is the net of the sea alone
   wind: vec4f,       // the wind waves' the same; the net's light: 1 the sun's, < 0 a lamp's share
   key: vec4f,        // the key light's way down through the water (unit, y < 0), its softness
   room: vec4f,       // the plan (x0, z0, x1, z1) of every body its dapples are drawn for
   up_view_proj: mat4x4f,  // the view up: world relative to the surface over the eye -> its clip
   levels: array<vec4f, 12>,  // origin x, z, spacing, 0
+  pool: vec4f,                   // the living light's grid (wgsl/pool_light.wgsl): points along x, along
+                                 // z, 1 when there is one, 0
+  pool_light: array<vec4u, 64>,  // its points, rgb9e5
 }
+
+#include "render/wgsl/pool_light.wgsl"
 
 // A wave: kx, kz, amplitude, angular frequency; phase, k, 0, 0. The simulation's laid band
 // (info.z of them), then the detail band's (info.w), which only the foam's folds read.

@@ -316,6 +316,9 @@ toxic slime 1, the sludge 0.6, the gel 0.4, the mucus 0.3, the tar 0.12).
 - **From under it** (`slime_under.wgsl`): a burning murk with clouds sliding past, shafts where the
   marbling overhead is thin, strings of bubbles, the lid rolling and bright, and a pale sting
   creeping in from the edges.
+- **The room's light by the spot** (`set_liquid_light`): under the living light a pool's grid stands in
+  for the one grey `room` (`room_at`): scum and haze are warm by a flame and dark in a shadow.
+  Lava's cooled rock takes it too; its glow is its own.
 - **What it costs.** The light (the sun through the clouds, the sky, the room) is worked out once a
   vertex. A stretch of gas is an exact integral, so five suffice over calm slime (nine where some of
   it reacts, `Slime` keeps the most any of it can), and its wisps and the murk's clouds are reads of

@@ -326,6 +326,7 @@ if(PROJECT_IS_TOP_LEVEL AND GE_HOST_TOOLS)
     # A GPU lab's own shader (the eye lab's hall, drawn over its frame).
     ge_embed_wgsl(labs engine/lab/labs/gpu_eye_hall.wgsl)
     ge_embed_wgsl(labs engine/lab/labs/gpu_relight_world.wgsl)
+    ge_embed_wgsl(labs engine/lab/labs/gpu_glass_world.wgsl)
   endif()
 
   # The `assets` executable (engine/assets/tool.hpp): the built assets listed, checked and stamped,

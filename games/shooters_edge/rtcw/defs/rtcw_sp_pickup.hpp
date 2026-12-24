@@ -28,6 +28,8 @@ namespace ge::classic {
 
 // The helpings of an item that is used up but stays to be seen.
 inline constexpr int32_t kRtcwItemSpent = 512;
+// What the player is full at: armour, and the health the levels start them with.
+inline constexpr int32_t kRtcwFullArmour = 100, kRtcwFullHealth = 100;
 
 struct RtcwOffer {
   const RtcwSpItem* item = nullptr;
@@ -36,6 +38,9 @@ struct RtcwOffer {
   int32_t skill = 0;
   int32_t now = 0;  // level ms
 };
+
+// The rounds that come with a found `weapon` the map gives no count for, by `chance` (0..1).
+int32_t rtcw_sp_found_rounds(int32_t weapon, double chance);
 
 bool rtcw_sp_wants(const RtcwOffer& offer, const RtcwPlayerState& ps);
 void rtcw_sp_take(const RtcwOffer& offer, RtcwPlayerState& ps, core::Rng& dice);

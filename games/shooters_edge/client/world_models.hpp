@@ -65,6 +65,7 @@
 #include "render/xray.hpp"
 #include "shooters_edge/app/classic_models.hpp"
 #include "shooters_edge/classic/enhance/hologram.hpp"
+#include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/client/figure_box.hpp"
 #include "shooters_edge/client/figures_living.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -85,6 +86,7 @@ namespace ge::classic {
 struct OwnFigure;  // classic/own_figure.hpp
 struct OwnItem;    // classic/own_items.hpp
 struct OwnItems;
+struct OwnSheet;    // classic/own_weapons.hpp
 struct OwnWeapons;  // classic/own_weapons.hpp
 }  // namespace ge::classic
 
@@ -265,13 +267,14 @@ void place_returning(const Listen& l, double within_s, std::vector<Returning>& o
 // `item` drawn as the hologram `h` (its see-through share, blue light and shell).
 Placed hologram_of(const Placed& item, const ge::classic::HologramLook& h);
 
+struct CachedSkins;  // a model's enhanced skins (world_models_internal.hpp)
 // WHAT A MAP'S MODEL READS KEEP (`ModelLoad::memo`): every file opened and every enhanced skin set
 // read, by name, so a list that grows mid-level (a demo's, a hosted game library's) reads only its
 // new names; the world keeps one from its read to its last `remake_world_models`.
 struct ModelMemo {
   std::unordered_map<std::string, std::shared_ptr<const OpenedModel>> opened;
-  std::unordered_map<std::string, std::shared_ptr<const std::vector<ge::assets::Image>>>
-      enhanced;  // stem@WxH
+  std::unordered_map<std::string, std::shared_ptr<const CachedSkins>>
+      enhanced;  // by its cache, its name there and its size
   std::unordered_map<std::string, ge::render::MorphModel>
       morphs;                               // name#skin, as made from the file
   std::unordered_set<std::string> missing;  // names the files do not hold (or that did not read)
@@ -281,10 +284,10 @@ struct ModelMemo {
 
 struct ModelLoad {
   std::span<const std::string> names;  // the server's model list
-  // The enhanced cache (`r_models_upscale`: shooters_edge/classic/enhance/cached.hpp's
-  // `find_cache`), or empty: a model's skins drawn from its enhanced copies when they are all there
-  // and the atlas holds them.
-  std::filesystem::path cache;
+  // The enhanced caches (`r_models_upscale`: shooters_edge/classic/enhance/cached.hpp), or null: a
+  // model's skins and a box's textures drawn from their enhanced copies in the cache of the game
+  // the file came from, when they are all there and the atlas holds them.
+  ge::classic::GameCaches* caches = nullptr;
   // The visible weapons' list as the server named it (`//vwep`, shooters_edge/classic/vweps.hpp),
   // entry 0 the body; empty: none. Loaded after the effects' models, a file the pack lacks made
   // from it.
@@ -366,6 +369,9 @@ struct ModelKind {
   uint32_t plain = kNone;
   std::vector<bool> resting;  // a player's figure: each frame a body lies still on (a death's last)
   std::string carried;
+  // One of our own weapons carried in Quake II (`carried`): one still model, where it is in each
+  // of the figure's frames (`frames` counts those); empty: a model with the frames of its own.
+  std::vector<ge::classic::HeldPose> held_at;
   // Drawn for Quake's players (a `model` naming its folder): the frame of its own drawn
   // for each frame of the game's figure, by the frames' names (app/figure_frames.hpp); empty: the
   // same frame.
@@ -516,13 +522,15 @@ uint32_t worn_slot(ge::gpu::Device& d, WorldModels& m, uint32_t file);
 
 // The models read and their skins decoded, on the CPU (any thread: it reads the files and the
 // cache, no GPU), for `create_models` to upload.
-struct SkinsAhead;  // the enhanced skins still being unpacked (world_models_read.cpp)
+struct SkinsAhead;  // the enhanced skins still being unpacked (world_models_enhanced.cpp)
 struct ModelsRead {
   std::vector<ModelKind> kinds;
   bool alias_pitch_up = true;  // WorldModels's, from the game's adapter (GameAdapter::pitch_down)
   std::vector<uint32_t> brush_of;
   uint32_t brushes = 0;
   std::vector<ge::render::MorphModel> morphs;
+  // The pictures of our own things among them, each with its smaller copies after it (fit_atlas).
+  std::vector<uint32_t> own_sheets;
   std::vector<ge::render::SpriteFrame> frames;
   uint32_t glow_disc = ModelKind::kNone;  // the glow disc's frame among them (gl_flashblend)
   uint32_t map_flare = ModelKind::kNone;  // the flare's, for the map's own flares (r_flares)

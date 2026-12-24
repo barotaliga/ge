@@ -41,6 +41,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_anim_play.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_hands.hpp"
 
 namespace ge::classic {
 
@@ -138,10 +139,18 @@ inline void rtcw_aim_spread(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwM
 
 // What the weapon in the hands has left to fire: its clip (single player's pair of colts: the
 // hand whose turn it is), or its reserve when the server has weapons fire from it.
+// From one shot of the player's to the next while the trigger is held, ms (single player).
+int32_t rtcw_gap_after_shot_sp(int32_t weapon);
+// The aim spread (0..255) each shot finds while the trigger is held on something that stands
+// still: whole when the shots spoil the aim faster than it settles, else none.
+int32_t rtcw_held_aim_spread_sp(int32_t weapon);
+inline constexpr int32_t kRtcwGrenadeLitMs = 4000;  // a grenade's fuse, from its pin's going
 int32_t rtcw_left_to_fire_sp(const RtcwPlayerState& ps, bool no_weapon_clips);
 int32_t rtcw_left_to_fire_mp(const RtcwPlayerState& ps, bool no_weapon_clips);
 inline int32_t rtcw_left_to_fire(const RtcwPlayerState& ps, const RtcwMove& m,
                                  const RtcwMoveRules& rules) {
+  if (rtcw_worn_arm(m.worn, ps.weapon) != nullptr)
+    return rtcw_worn_rounds(ps, ps.weapon, rules.release);
   return rules.release == RtcwRelease::kMulti ? rtcw_left_to_fire_mp(ps, m.no_weapon_clips)
                                               : rtcw_left_to_fire_sp(ps, m.no_weapon_clips);
 }

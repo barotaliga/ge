@@ -247,12 +247,21 @@ std::string search_path_text(const SearchPath& path, bool totals = false);
 // with its content zip `pak0.pk3` first when it has no `pak0.pak` (the zip standing in for it):
 // what classic-enhance keys its cache by (shooters_edge/classic/enhance/cached.hpp's `find_cache`).
 std::vector<std::span<const uint8_t>> content_packs(const SearchPath& path);
+// The same of the folder named `base_dir` (any case; with none so named the first mounted): one
+// game's packs where the search path mounts several games' (classic remix).
+std::vector<std::span<const uint8_t>> content_packs(const SearchPath& path,
+                                                    std::string_view base_dir);
 // The same, then each mission pack's folder mounted over the base (profile.hpp's
 // `find_pack`: Quake's, Quake II's and Quake III Arena's Team Arena) with its numbered packs in
 // order (`pak<n>.pak`, or `pak<n>.pk3` for a full-colour game's): the key of the cache made
 // from the mission pack laid over the base game (`classicenhance run <the pack's folder>`).
 // Equal to `content_packs` with no mission pack mounted.
 std::vector<std::span<const uint8_t>> content_packs_with_mission(const SearchPath& path);
+// The same of `game` alone, whatever other games are mounted: its base folder's packs and those of
+// its mission packs mounted, or of the one whose folder is `folder`.
+std::vector<std::span<const uint8_t>> content_packs_with_mission(const SearchPath& path,
+                                                                 const Profile& game,
+                                                                 std::string_view folder = {});
 
 // The folder the player's own files go in: `path.own`, else the game folder.
 std::string own_folder(const SearchPath& path);

@@ -361,6 +361,13 @@ void add_gate(con::Cvars& v, RtcwRulesSettings& set) {
 }
 
 void add_bodies(con::Cvars& v, RtcwRulesSettings& set) {
+  v.bind({.name = "sv_wear",
+          .fallback = "",
+          .flags = kNextMap,
+          .help = kRtcwWearHelp,
+          .kind = con::CvarKind::text,
+          .values = kRtcwWearValues},
+         &set.wear);
   v.bind({.name = "g_speed",
           .fallback = "320",
           .flags = con::kServer,

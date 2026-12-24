@@ -15,8 +15,13 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
+#include <future>
+#include <map>
+#include <memory>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -50,7 +55,42 @@ namespace mo = ge::morph;
 namespace br = ge::brush;
 namespace ba = ge::brush::app;
 
+// A model's enhanced copies: a picture a skin, and a brush item's relief (MorphSkin's `normal` and
+// `surface`; empty: none).
+struct CachedSkins {
+  std::vector<ge::assets::Image> skins;
+  ge::assets::Image normal, surface;
+};
+
+// A model whose skins an enhanced cache may hold: its first morph model, how many skins it has, the
+// cache of its game, what it is there by (a paletted model's name, a full-colour picture's path or
+// a brush item's `box`) and its first skin's size; `big` the cache's copies, none when it has none.
+struct CacheSkins {
+  size_t first = 0, skins = 0;
+  std::filesystem::path cache;
+  std::string stem, picture;
+  models::BrushSkin box;
+  uint32_t width = 0, height = 0;
+  std::shared_ptr<const CachedSkins> big;  // held by the memo too
+};
+
+// The skins being unpacked from the caches while the rest of the world is read.
+struct SkinsAhead {
+  ModelMemo* memo = nullptr;
+  std::vector<CacheSkins> list;
+  std::vector<size_t> ask;             // the first of each key the memo has not
+  std::map<std::string, size_t> held;  // key -> its first
+  std::future<void> unpacked;          // last: waited for before what it writes to goes
+};
+
 namespace detail::world_models {
+
+// THE ENHANCED SKINS (world_models_enhanced.cpp). `start_cache_skins` fills each one's `big` from
+// the memo or its cache, the pictures (large and packed) unpacked side by side on threads of their
+// own. `wear_cache_skins` waits for them and redraws the skins of `morphs` from them, as large as
+// the atlas holds.
+std::shared_ptr<SkinsAhead> start_cache_skins(ModelMemo* memo, std::vector<CacheSkins> list);
+void wear_cache_skins(SkinsAhead& a, std::vector<gr::MorphModel>& morphs);
 
 // ITEMS OF OUR OWN (world_models_items.cpp, `cr_items se`). `item` as a morph model standing `at`
 // (map units) from where the game places its own.
@@ -61,6 +101,27 @@ gr::MorphModel own_item_morph(const ge::classic::OwnItem& item, const float at[3
 bool own_item_kind(const ge::classic::OwnItems* set, std::string_view path,
                    std::vector<gr::MorphModel>& morphs, std::vector<uint32_t>& pictures,
                    ModelKind& k);
+// The picture a sheet of our own weapons (`made`) or, with none, our own figure is in, listed in
+// `morphs` with its smaller copies after it: the first's place.
+uint32_t list_own_sheet(const ge::classic::OwnSheet* made, const ge::classic::OwnFigure* figure,
+                        std::vector<gr::MorphModel>& morphs);
+// Whether one atlas holds every skin of `morphs`. While it does not, the largest of our own
+// pictures not halved yet (`sheets`: each one's first place) is drawn from its half-size copy, so
+// that a game with all of ours keeps its players' own figures. A material's other pictures stay
+// whole.
+bool fit_atlas(std::vector<gr::MorphModel>& morphs, std::span<const uint32_t> sheets);
+// One of our own weapons a player of Quake II carries: its kind in the list, its model as built.
+struct OwnCarried {
+  size_t kind = 0;
+  const mo::Model* model = nullptr;
+};
+// The one that stands in for `file` (`w_shotgun.md2`), null when none does.
+const OwnCarried* ours_carried(std::span<const ModelKind> kinds, std::span<const OwnCarried> all,
+                               std::string_view file);
+// `ours` held in each of the figure's frames as `gun`, the figure's own file for it, is.
+void hold_ours(ModelKind& k, const mo::Model& ours, const mo::Model& gun);
+// `now`, posed as its holder is, moved to where the weapon is in his frames.
+void hold_in_place(std::span<const ge::classic::HeldPose> held_at, gr::MorphPose& now);
 // The fullbright range of every game's skin in `morphs` lit as the rest of it. A picture of our own
 // (listed apart from the shapes that wear it, so it has none) was painted to glow, and keeps it.
 void plain_game_skins(std::vector<gr::MorphModel>& morphs);
@@ -132,6 +193,8 @@ struct BodyPose {
   const float* b = nullptr;
   float f = 0;
   const gr::MorphPose* limp = nullptr;
+  bool held = false;  // one of our own weapons in its holder's hands: `in_hand` from his place
+  gr::MorphPose in_hand;
 };
 bool body_pose(const WorldModels& m, const Placed& placed, const ModelKind& k, double time_s,
                BodyPose& pose);

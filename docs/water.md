@@ -436,6 +436,13 @@ pixel no longer adds up waves; it looks the surface up.
   1. A depth past a wave's focus would blur it; each depth takes the surface eased to the waves
   that focus about there (`focus`), so the net's cells grow with the depth and its threads stay
   threads. `net_under`, `net_over` and `net_shaft` read it.
+- **Past the window, the sea's light alone.** The fine window is 10 m of water, a torus: past it the
+  net comes round again. The sea may (nobody sees a tile in it), a swimmer's ring may not: it stood
+  on the bed ten metres from the swimmer, as sharp as the one over them. So while a ring runs on a
+  water wider than the window, the same twelve slices are thrown once more by the sea alone, on
+  texels twice as wide (`cs_throw_far`: each holds four of the fine ones' light, as soft and as
+  bright as the near net with no smoothing), and every reader fades into those at the window's rim
+  (`net_taps`). A pool inside its window, or one nothing stirs, pays nothing.
 - **The dapples** (`water_dapple.wgsl`): the light a pool throws on the walls and the ceiling round it,
   up to 5 m over the level, drawn before the bodies as the box of air over the pool it can
   reach, its far faces, and only where the scene stands inside it. Not drawn with the eye under
@@ -466,7 +473,8 @@ pixel no longer adds up waves; it looks the surface up.
 - **Drawn for less** (`WaterQuality::reflect` off): steps at up to 45 a second and light at up to
   25, a near wave read by one tap instead of a spline's four, one ripple tile of the two.
 
-What it does not do: a wake past the wide window is not drawn, the net repeats every 10 m, and
+What it does not do: a wake past the wide window is not drawn, a ring throws its light only within
+the fine window (4 m round the eye whole, gone by 4.7 m), the sea's own net repeats every 10 m, and
 the game reads nothing of it back: what floats and swims asks `water::sample`, as before.
 
 ## Drawn (`engine/render/water*`, M24g–M24i)
@@ -839,7 +847,9 @@ A classic map's water lies level in rooms, so its pools are drawn as rooms make 
   share, laid by `water::lay_waves`'s own-wind form, and laid again when the cvars change.
 - **The room's light** (`light_rooms`) is what the lightmaps say the pool's bed is lit by (the
   light probe), floored like the walls; the water's colour is that light in it, the day only by
-  the dome's share.
+  the dome's share. Under the living light a body may have a grid of the lamps' light instead
+  (`set_water_light`; [rendering.md](rendering.md) § The living light): coloured, and as bright at
+  each spot as the lamps that reach it.
 - **Visibility into the water**: a classic map's visibility was often worked out with the water
   opaque, so from the air a see-through pool's walls and floor are not in the eye's set. The cull
   reads `see_into_water` (brush/map.hpp) instead while the modern water is drawn: whoever sees the

@@ -18,7 +18,9 @@
 
 namespace ge::lab::relight_scene {
 
-enum class Stuff : uint8_t { solid, liquid, lava, sky };
+// `glass`: panes seen through; `window`: a picture of a window on a solid wall (gpu_glass_lab.cpp);
+// `figure`: someone standing in the world, lit by the lamps or evenly.
+enum class Stuff : uint8_t { solid, liquid, lava, sky, glass, window, figure };
 
 struct Texture {
   uint32_t width = 0, height = 0;

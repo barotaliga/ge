@@ -9,6 +9,7 @@
 // - A RIFLE'S CASE (`Casing::brass`): brass, 60 mm by 15 mm, ringing bright when it lands on
 //   something hard.
 // - A HEAVY GUN'S CASE (`Casing::heavy`): brass, 125 mm by 25 mm, ringing lower and longer.
+// - A PISTOL'S CASE (`Casing::pistol`): brass, 27 mm by 13 mm, a high, short tink.
 // Each a little larger than life, as the games' own things are, so a case reads at a few metres.
 //
 // ge:summary Spent cases: their kinds, sizes, the engine's look of each and the landing sounds
@@ -27,8 +28,8 @@
 
 namespace ge::classic {
 
-enum class Casing : uint8_t { hull, brass, heavy };
-inline constexpr int kCasings = 3;
+enum class Casing : uint8_t { hull, brass, heavy, pistol };
+inline constexpr int kCasings = 4;
 
 // A case's length in map units (2.5 cm), its name in a sound's name and the engine's case it is
 // drawn as (render/casing.hpp's `casing_look`).

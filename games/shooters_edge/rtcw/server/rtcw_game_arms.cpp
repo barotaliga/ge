@@ -19,6 +19,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_mounted.hpp"
+#include "shooters_edge/rtcw/server/rtcw_worn_shots.hpp"
 
 namespace shooters_edge::server {
 
@@ -84,20 +85,6 @@ int32_t byte_of(sh::Vec3f way) {
   return gc::protocol::direction_index(d);
 }
 
-// Whether the round `met` stopped is turned by a shield its body holds up.
-bool glances(RtcwGameRules& r, int32_t body) {
-  if (body < 0 || size_t(body) >= r.campaign.guards.size()) return false;
-  switch (r.campaign.guards[size_t(body)]) {
-    case RtcwGuard::kNone:
-      return false;
-    case RtcwGuard::kMost:
-      return ge::core::int_in(r.dice, 0, 2) < 2;
-    case RtcwGuard::kWhole:
-      return true;
-  }
-  return false;
-}
-
 // The round's mark: blood on a body, a spark thrown back off anything else, a raised shield among
 // it (`glanced`).
 void mark(RtcwGameRules& r, const Shooter& s, const RtcwTrace& met, sh::Vec3f from, bool glanced) {
@@ -155,7 +142,7 @@ void fly(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
     rtcw_campaign_bullet(r.game, r.campaign, {.from = s.slot, .start = from, .end = met.end});
     // The mark, and the next leg, start from the round's place in whole units.
     const sh::Vec3f at = gc::rtcw_shot_mark(met.end, from);
-    const bool glanced = glances(r, met.entity);
+    const bool glanced = rtcw_glances(r, met.entity);
     rtcw_dressing_shot(r, met);
     mark(r, s, met, from, glanced);
     if (rtcw_missile_shot(r, met.entity, blow.damage)) return;
@@ -195,7 +182,6 @@ void fly(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
 
 void stab(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
   constexpr float kAside = 6, kBelow = 4;
-  constexpr int32_t kLuck = 5;  // up to four points more
   const sh::Vec3f& at = r.game.ents[size_t(s.slot)].r.origin;
   const float height = float(r.game.clients[size_t(s.slot)].view_height);
   const sh::Vec3f hand = at + sh::Vec3f{0, 0, height} + s.way.right * kAside - s.way.up * kBelow;
@@ -212,7 +198,7 @@ void stab(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
   const bool unseen =
       body && r.game.clients[size_t(s.slot)].cursor_hint == int32_t(gc::RtcwHint::kKnife);
   const int32_t damage =
-      (unseen ? kFromBehind : gun.damage) + ge::core::int_in(r.dice, 0, kLuck - 1);
+      (unseen ? kFromBehind : gun.damage) + ge::core::int_in(r.dice, 0, gc::kRtcwBladeLuck - 1);
   if (!body) {
     rtcw_break_harm(r, met.entity, s.slot, damage, gc::kRtcwDeathKnife);
     return;
@@ -238,6 +224,7 @@ void drive_back(RtcwGameRules& r, int32_t slot) {
 }
 
 void fire(RtcwGameRules& r, int32_t slot) {
+  if (rtcw_worn_fire(r, slot)) return;
   if (!r.game.single()) {
     rtcw_match_fire(r, slot);
     return;
@@ -283,6 +270,34 @@ bool is_shot(const RtcwGameRules& r, int32_t event) {
 }
 
 }  // namespace
+
+void rtcw_round_marked(RtcwGameRules& r, int32_t slot, sh::Vec3f along, const RtcwTrace& met,
+                       sh::Vec3f at) {
+  const bool body = rtcw_is_body(r, met.entity);
+  RtcwEnt& told = rtcw_tell(r, at, body ? kRtcwSpEventFleshHit : kRtcwSpEventWallHit);
+  told.s.other_entity = slot;
+  if (body) {
+    told.s.event_parm = met.entity;
+    return;
+  }
+  sh::Vec3f thrown = along - met.normal * (2 * sh::dot(along, met.normal));
+  sh::normalize(thrown);
+  told.s.event_parm = byte_of(thrown);
+  told.s.other_entity2 = gc::kRtcwEntityNone;
+}
+
+bool rtcw_glances(RtcwGameRules& r, int32_t body) {
+  if (body < 0 || size_t(body) >= r.campaign.guards.size()) return false;
+  switch (r.campaign.guards[size_t(body)]) {
+    case RtcwGuard::kNone:
+      return false;
+    case RtcwGuard::kMost:
+      return ge::core::int_in(r.dice, 0, 2) < 2;
+    case RtcwGuard::kWhole:
+      return true;
+  }
+  return false;
+}
 
 void rtcw_fire_events(RtcwGameRules& r, int32_t slot, int32_t events_before) {
   // By number, not by address: a shot can add events to the shooter's own state.

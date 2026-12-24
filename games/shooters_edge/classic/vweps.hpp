@@ -25,7 +25,7 @@
 // ge:summary Visible weapons: the vwep list and index, the fixed list, stand-ins from the pack
 // ge:keywords vwep visible-weapons view-weapons carried-weapon vw_index vwplayer w_axe w_shot
 // ge:keywords read_vwep_line vwep_path stand-in cut-out figure-parts pickup-model g_rock
-// ge:keywords carry_weapon carry_axe held-points
+// ge:keywords carry_weapon carry_axe held-points held-pose poses_of_gun
 // ge:keywords r_drawvweps cl_novweps cl_vwep death-frames multiview
 // ge:skill classic morph
 // ge:test tests/classic_vweps_test.cpp
@@ -98,5 +98,20 @@ bool carry_weapon(const morph::Model& held, const HeldPoints& at, const morph::M
 // `figure` holds, as long as that one, moving with it in every frame.
 bool carry_axe(const morph::Model& held, const morph::Model& figure, const FigureParts& parts,
                morph::Model& out);
+
+// Where a weapon is in one of a figure's frames, in the figure's own frame and units: turned by
+// `turn` (a unit quaternion, x y z w), drawn `scale` its size, its origin at `at`.
+struct HeldPose {
+  float at[3] = {0, 0, 0};
+  float turn[4] = {0, 0, 0, 1};
+  float scale = 1;
+};
+// The way from `a` to `b`: 0 is `a`, 1 is `b`.
+HeldPose between(const HeldPose& a, const HeldPose& b, float share);
+// `held` (as HeldPoints says it is built) in the place of `gun`, a weapon kept in a file of its own
+// with a frame for each of its figure's (Quake II's): where it is in each of those, one still model
+// for them all. Measured in `attack1`, where the gun points ahead, else the first frame; empty for
+// a gun or a weapon with nothing in it.
+std::vector<HeldPose> poses_of_gun(const morph::Model& held, const morph::Model& gun);
 
 }  // namespace ge::classic

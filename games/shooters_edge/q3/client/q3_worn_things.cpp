@@ -1,11 +1,13 @@
 // Another game's weapons in Quake III Arena's window: their models read (q3_worn_things.hpp).
 //
 // ge:summary Another game's weapons' models read as one surface each, and found by the slot
-// ge:keywords q3 remix sv_wear worn-things mdl md2 one-surface palette-skin smooth-normals
+// ge:keywords q3 remix item-box health-box ammo-box sv_wear worn-things mdl md2 one-surface
+// ge:keywords palette-skin smooth-normals
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include "shooters_edge/q3/client/q3_worn_things.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -13,12 +15,17 @@
 #include <utility>
 
 #include "assets/image.hpp"
+#include "brush/map.hpp"
 #include "brush/material.hpp"
+#include "brush/read.hpp"
 #include "morph/read.hpp"
 #include "morph/smooth.hpp"
+#include "shooters_edge/app/classic_models.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/enhance/models.hpp"
 #include "shooters_edge/q3/client/q3_model_meshes.hpp"
 #include "shooters_edge/q3/client/q3_own_items.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
@@ -59,6 +66,87 @@ bool picture_of(const ThingsRead& r, const mo::Model& m, int which, ge::assets::
   return true;
 }
 
+// The first family's items that are small maps (a health box, an ammunition box): the map's faces
+// as a model of one frame, stood on its middle as this game's items are, and its picture painted
+// from its textures' enhanced copies where its game's cache has them all.
+bool read_box(const ThingsRead& r, const std::string& name, std::span<const uint8_t> bytes,
+              mo::Model& out, ge::assets::Image& picture) {
+  ge::brush::Map map;
+  std::string why;
+  std::vector<uint8_t> store;
+  const std::span<const uint8_t> palette = cc::game_palette(*r.files, store, cc::q1_profile());
+  if (palette.size() < 768 || !ge::brush::read_bsp(bytes, &map, &why)) return false;
+  ge::render::MorphModel box = models::morph_from_brush(map, palette);
+  if (box.vertex_count() == 0) return false;
+  // Back from the engine's frame (x, z, y in metres) to the map's.
+  mo::Frame& f = out.frames.emplace_back();
+  f.min.fill(1e9f), f.max.fill(-1e9f);
+  f.positions.resize(box.positions[0].size());
+  f.packed_normals.resize(box.vertex_count());
+  for (size_t v = 0; v < f.packed_normals.size(); ++v) {
+    const float* n = &box.normals[0][v * 3];
+    const float normal[3] = {n[0], n[2], n[1]};
+    f.packed_normals[v] = mo::pack_normal(normal);
+    for (size_t c = 0; c < 3; ++c) {
+      const size_t from = c == 0 ? 0 : 3 - c;
+      const float at = float(box.positions[0][v * 3 + from] / ge::brush::kUnitM);
+      f.positions[v * 3 + c] = at;
+      f.min[c] = std::min(f.min[c], at);
+      f.max[c] = std::max(f.max[c], at);
+    }
+  }
+  for (size_t c = 0; c < 2; ++c) {
+    const float middle = (f.min[c] + f.max[c]) / 2;
+    for (size_t v = 0; v < f.packed_normals.size(); ++v) f.positions[v * 3 + c] -= middle;
+    f.min[c] -= middle, f.max[c] -= middle;
+  }
+  for (size_t t = 0; t + 2 < box.indices.size(); t += 3)
+    out.indices.insert(out.indices.end(), {box.indices[t], box.indices[t + 2], box.indices[t + 1]});
+  out.st = std::move(box.uv);
+  const auto enhanced = [&](const std::string& texture, uint32_t w, uint32_t h,
+                            std::vector<uint8_t>* colour, std::vector<uint8_t>*) {
+    return ge::classic::cached_texture(r.caches->of_file(name), texture, w, h, colour);
+  };
+  models::BrushSkinMaps maps;
+  if (r.caches != nullptr &&
+      models::enhanced_brush_skin(models::brush_skin(map), enhanced, &maps)) {
+    picture = std::move(maps.colour);
+  } else {
+    picture.width = int(box.skin.width), picture.height = int(box.skin.height);
+    picture.rgba = std::move(box.skin.rgba);
+  }
+  for (size_t i = 3; i < picture.rgba.size(); i += 4) picture.rgba[i] = 255;
+  return true;
+}
+
+// The model at `name` read with its picture `which` (`picture_file`: the one a model naming none is
+// painted with), enhanced where its own game's cache has it, its normals packed.
+bool read_painted(const ThingsRead& r, const std::string& name, std::span<const uint8_t> bytes,
+                  int which, const std::string& picture_file, mo::Model& m,
+                  ge::assets::Image& picture) {
+  std::string why;
+  if (!mo::read_model(bytes, name, &m, &why) || m.frames.empty() || m.vertex_count() == 0)
+    return false;
+  if (m.skins.empty() && m.skin_paths.empty() && !picture_file.empty())
+    m.skin_paths = {picture_file};
+  if (!picture_of(r, m, which, picture)) return false;
+  if (r.caches != nullptr) {
+    std::vector<ge::assets::Image> big;
+    if (ge::classic::cached_skins(r.caches->of_file(name), ge::classic::model_name(name),
+                                  uint32_t(picture.width), uint32_t(picture.height), &big)) {
+      picture = std::move(big[which >= 0 && size_t(which) < big.size() ? size_t(which) : 0]);
+      for (size_t i = 3; i < picture.rgba.size(); i += 4) picture.rgba[i] = 255;
+    }
+  }
+  for (mo::Frame& f : m.frames) {
+    const std::vector<float> normals = mo::frame_normals(m, f);
+    f.packed_normals.resize(m.vertex_count());
+    for (size_t v = 0; v < f.packed_normals.size() && v * 3 + 2 < normals.size(); ++v)
+      f.packed_normals[v] = mo::pack_normal(&normals[v * 3]);
+  }
+  return true;
+}
+
 }  // namespace
 
 bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& out, int skin,
@@ -69,13 +157,10 @@ bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& ou
   const std::span<const uint8_t> bytes = cc::find_file(*r.files, name, store);
   if (bytes.empty()) return false;
   mo::Model m;
-  std::string why;
-  if (!mo::read_model(bytes, name, &m, &why) || m.frames.empty() || m.vertex_count() == 0)
-    return false;
   ge::assets::Image picture;
-  if (m.skins.empty() && m.skin_paths.empty() && !picture_file.empty())
-    m.skin_paths = {picture_file};
-  if (!picture_of(r, m, skin, picture)) return false;
+  if (!(name.ends_with(".bsp") ? read_box(r, name, bytes, m, picture)
+                               : read_painted(r, name, bytes, skin, picture_file, m, picture)))
+    return false;
   // One surface over the whole model, its material named for the model and its picture alone (a
   // material's name ends at its first dot), lit by each frame's smooth normals packed as the third
   // family's.
@@ -87,12 +172,6 @@ bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& ou
   whole.vertex_count = m.vertex_count();
   whole.index_count = uint32_t(m.indices.size());
   m.surfaces = {whole};
-  for (mo::Frame& f : m.frames) {
-    const std::vector<float> normals = mo::frame_normals(m, f);
-    f.packed_normals.resize(m.vertex_count());
-    for (size_t v = 0; v < f.packed_normals.size() && v * 3 + 2 < normals.size(); ++v)
-      f.packed_normals[v] = mo::pack_normal(&normals[v * 3]);
-  }
   const std::string key = ge::brush::material_key(material);
   const ge::brush::app::PictureSource own = [&](std::string_view asked, ge::assets::Image* img) {
     if (ge::brush::material_key(asked) == key) {
@@ -120,11 +199,14 @@ std::vector<Q3WornSet> q3_read_worn(const ThingsRead& r) {
       const profiles::WeaponRow* row = wear->arm[w];
       if (row == nullptr) continue;
       Q3WornArm& arm = set.arms[w];
-      // One of ours: the window's own hand holds it before the eye (client/own_held.hpp), and what
-      // it fires flies as the slot's own.
+      // One of ours: the window's own hand holds it before the eye (client/own_held.hpp). What it
+      // throws is ours too; one that throws light has no model, and the slot's own light flies.
       if (!wear->own[w].empty()) {
         arm.has_held = q3_read_own_thing(r, wear->own[w], Q3OwnPlace::held, arm.held);
         arm.gripped = true;
+        const ge::classic::OwnArm* ours = ge::classic::own_arm(wear->own[w]);
+        arm.has_missile = ours != nullptr && !ours->missile.empty() &&
+                          q3_read_own_thing(r, ours->missile, Q3OwnPlace::shot, arm.missile);
         any = any || arm.has_held;
         continue;
       }

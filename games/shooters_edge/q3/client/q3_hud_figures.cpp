@@ -15,6 +15,7 @@
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/figure_art.hpp"
+#include "shooters_edge/classic/own_icons.hpp"
 #include "shooters_edge/q3/defs/q3_figure_files.hpp"
 
 namespace shooters_edge::client {
@@ -193,6 +194,17 @@ Q3HudFigures::Built build(Q3HudFigures& figures, Q3HudArt& art, std::string_view
                           std::string_view flat) {
   Q3HudFigures::Built out;
   if (art.files == nullptr) return out;
+  if (art.own_things) {
+    // By the model shown where a row names it (the bar's ammunition, whose flat picture is its
+    // gun's), else by the flat picture.
+    std::string_view ours = ge::classic::own_icon_of("q3", model);
+    if (ours.empty()) ours = ge::classic::own_icon_of("q3", flat);
+    if (!ours.empty()) {
+      out.mesh = ge::classic::own_icon_mesh(ours, true);
+      out.box = q3_figure_box(out.mesh);
+      if (!out.mesh.idx.empty()) return out;
+    }
+  }
   content::Q3Model file;
   std::string error;
   if (!content::open_q3_model(*art.files, std::string(model), file, error)) return out;

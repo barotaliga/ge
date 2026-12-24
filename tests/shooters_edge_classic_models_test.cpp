@@ -8,7 +8,7 @@
 // ge:summary Tests the classic models' conversion: skins, marks, winding, groups, yaw, sprites
 // ge:summary and the light under a point
 // ge:keywords test classic-models morph_from_alias sprite_frames_of frame_in rotation_of
-// ge:keywords light_under frames_between frame-lerp
+// ge:keywords light_under frames_between frame-lerp enhanced_brush_skin item-box
 // ge:skill shooter morph
 #include <cmath>
 #include <string>
@@ -306,6 +306,51 @@ TEST(the_light_under_a_point_is_the_floors_lightmap) {
   CHECK(rgb[0] > 0 && rgb[1] > 0 && rgb[2] > 0);
   const float far_above[3] = {128, 192, 5000};
   CHECK(!md::light_under(probe, map, far_above, rgb));
+}
+
+TEST(an_item_boxs_skin_is_painted_from_its_enhanced_textures_in_the_packs_layout) {
+  std::vector<uint8_t> bsp;
+  std::string error;
+  CHECK(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error));
+  ge::brush::Map map;
+  CHECK(ge::brush::read_bsp(bsp, &map, &error));
+  const gr::MorphSkin own = md::morph_from_brush(map, grey_palette()).skin;
+  const md::BrushSkin layout = md::brush_skin(map);
+  CHECK(!layout.faces.empty() && layout.width == own.width && layout.height == own.height);
+  // Each texture's stand-in copy at twice its size: the texel's place in it, and a relief.
+  const auto twice = [](const std::string&, uint32_t w, uint32_t h, std::vector<uint8_t>* colour,
+                        std::vector<uint8_t>* relief) {
+    for (uint32_t y = 0; y < h * 2; y++)
+      for (uint32_t x = 0; x < w * 2; x++) {
+        colour->insert(colour->end(), {uint8_t(x), uint8_t(y), 7, 255});
+        relief->insert(relief->end(), {128, 128, 200, 90});
+      }
+    return true;
+  };
+  md::BrushSkinMaps out;
+  CHECK(md::enhanced_brush_skin(layout, twice, &out));
+  CHECK(out.colour.width == int(own.width * 2) && out.colour.height == int(own.height * 2));
+  CHECK(out.normal.width == out.colour.width && out.surface.width == out.colour.width);
+  for (const md::BrushSkin::Face& f : layout.faces) {
+    // The face's first texel, at twice its place, is its first texel in the texture, held from half
+    // a pack's texel in; the gap beside it holds the same.
+    CHECK(f.x >= 2 && f.y >= 2 && f.x + f.w + 2 <= own.width && f.y + f.h + 2 <= own.height);
+    const size_t at = (size_t(f.y) * 2 * size_t(out.colour.width) + size_t(f.x) * 2) * 4;
+    const auto wrap = [](int32_t v, uint32_t n) {
+      return uint32_t(((v % int(n)) + int(n)) % int(n));
+    };
+    CHECK(out.colour.rgba[at] == uint8_t(wrap(f.s0, f.texture_w) * 2 + 1));
+    CHECK(out.colour.rgba[at - 4] == out.colour.rgba[at]);
+    CHECK(out.colour.rgba[at + 1] == uint8_t(wrap(f.t0, f.texture_h) * 2 + 1));
+    CHECK(out.normal.rgba[at + 2] >= 254 && out.surface.rgba[at + 1] == 90);
+  }
+  // One texture with no copy: the box keeps the pack's skin whole.
+  const std::string missing = layout.faces.back().texture;
+  const auto all_but_one = [&](const std::string& name, uint32_t w, uint32_t h,
+                               std::vector<uint8_t>* colour, std::vector<uint8_t>* relief) {
+    return name != missing && twice(name, w, h, colour, relief);
+  };
+  CHECK(!md::enhanced_brush_skin(layout, all_but_one, &out));
 }
 
 TEST(a_looping_group_flows_between_its_frames) {

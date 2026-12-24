@@ -1586,6 +1586,19 @@ out at the pixel, every frame, from the lamps as they are now.
   them back, refusing damage, another version and another scene; the caller's key names the map and
   the `Spec`. A field read back draws the picture the one written drew.
 
+- **Liquids** (`relight/pool.hpp`, `render/pool_light.hpp`). A pool's surface is no face of the field,
+  so each body has a grid of its own over its box at its level, at most 256 points half a metre or
+  more apart. `build_pool` names each point's six strongest lamps with how much of each comes
+  through, by shadow rays, and what the walls and the sky send down on it; a point in rock shows
+  its nearest open neighbour. A frame's `light_pool` is then a few products a point, so a pool
+  flickers and goes dark with its lamps, and a guest asks one ray at every other point.
+  `show_pool` opens the dark as the walls are opened and packs it for the body's own uniform
+  (`set_water_light`, `set_liquid_light`), so no pass binds anything more. In the shaders `room_at`
+  gives it where the one grey `room` stood: scum, foam, the liquid's own colour, its haze and
+  the walls it mirrors. With no grid the picture is the grey one to the bit. A body whose shader
+  is given the day (`open_sky`) builds its grid without it (`PoolSpec::day`), and a moment's light
+  that is already among the frame's lamps (`render/lights.hpp`) is no guest: each counts once.
+
 The solver gives the same bits on any number of workers. Its long stages run on threads of their own
 in many small parts (`relight/crew.hpp`): while a map loads, the shared pool is busy with its
 textures, and a stage that found it taken would stay on one core. `relight/read.cpp` reads the field
@@ -2326,7 +2339,9 @@ hides it: the light that lies in the air before it.
 - **`airfog.sky`** (compute): the sky as drawn, clouds and all, read in 256 directions into two
   lobes, 24 texels a side: a narrow one, so fog under a sunset is gold toward it, and a wide one.
 - **`airfog.guests`** (compute): which cells the moving lamps (rockets, flashes) see, by rays, only in the
-  cells they reach.
+  cells they reach. A cell new to them asks at once, the others one in four a frame; never more than
+  1024 asks (a cell and a guest, three rays, each its own lane: a GPU waits for its slowest lane, so
+  rays traced one after another cost their sum).
 - **`airfog.light`** (compute): 96 x 54 froxels, the slices growing with the distance. Each takes the
   sky by how open its place is, the room's light, and every named lamp with a forward lobe, so a
   lamp glows more when looked toward. One froxel in four is worked out a frame, one of each
@@ -2483,6 +2498,43 @@ colour along its reflected ray and the share that colour counts for.
 
 Not yet: metal and slime in other games' materials (the helper is theirs to call); the figures in
 the room's cube (the map alone is drawn into it).
+
+## Glass
+
+**Windows as real panes** (M140; `engine/glass`, `engine/render/glass.hpp`, the `gpu-glass` lab). A level
+keeps a window as faces with a small painted picture: see-through ones in a hole, or a picture of a
+window on a solid wall. Both are drawn as glass here, over the finished world.
+
+- **The plan** (`glass::plan_glass`): the faces that touch in one plane are a sheet; two sheets back
+  to back are one slab as thick as they lie apart; the slab's narrow sides are its rims. A length of
+  the outline is free (a break or a cut edge in the air, which catches the light) or framed (set in
+  a wall, where dust gathers): the level's own solidity says which (`Solid`).
+- **The picture read** (`glass::read_picture`): the painted streaks, blood, wires and emblems are
+  taken apart into the glass's tint, coats of paint, what is ground or carved, and dirt. An embossed
+  emblem ends at its dark stroke and is cut at a slant all round, so its outline bends the light. A
+  painted window's leads are found, and each piece between them gets a lean and a number of its own.
+- **Two draws a pane**: one multiplies what lies behind by what the pane lets through, one adds what
+  it sends itself. The mirror is Fresnel's for glass (n = 1.52), 1.6 times over (`reflect`) so it reads
+  in a dark level. Both surfaces mirror, the far one shifted by the slab's thickness and the slant,
+  which doubles a mirrored lamp as thick glass does.
+- **What it mirrors: still rooms.** Each window has a stand inside its pane, and the level seen from
+  there is kept in a cube with distances (`render/room_probe.hpp`'s `still` rooms). The ray leaves
+  the pane next to the cube's middle, so three looks find the wall it meets and the mirror slides
+  right as one walks past. No second view is drawn while one looks: a new room takes a face a frame,
+  then a face every 12 frames keeps it true to lamps and doors. The screen's own reflections were not
+  used: from most places what a window mirrors is behind the player.
+- **Frosted parts** look the cube's softened levels up, behind the pane and before it: an etched emblem
+  glows with the lamp behind it, blurred, with no copy of the frame.
+- **Who stands before it** (`GlassMirror`): the kept rooms are empty, so the pane that fills most of the
+  view has the figures alone drawn as its mirror image sees them, at half size, and laid over its room
+  where they stand nearer than its walls.
+- **Painted windows** keep their picture, shine over it piece by piece, and are lit from behind
+  (`GlassSettings::behind`) in their own deepened colour.
+- **A still room holds only numbers**: the keep pass drops a texel that is no number, since one would be
+  softened over half the room and show as black specks in the pane.
+
+Not yet: a pane that moves (a glass door), glass seen through glass in the mirror, light coloured by a
+stained window on the floor before it.
 
 ## Anti-aliasing and resolution
 
@@ -3695,9 +3747,11 @@ two ends each frame with its age and how long it lasts; it lets go in a tenth of
 
 **Swipes** (`swipe.hpp`, `swipes.wgsl`) are the sheet a blade, a set of claws, a saw or a tail sweeps.
 The game lays where its root and its tip are, a frame at a time, and the shader draws one curve
-through them, however few the frames: streaks along the swing, a bright edge at the tip, a glint
-that runs over it as it turns; claws are separate lines; a burning blade's sheet tears and goes from
-gold to red. A slow edge leaves nothing.
+through them, however few the frames: a crescent of streaks that narrows back along the tip's way,
+its edge bright only where the blade has just been, a glint that runs over it as it turns; claws are
+each a blur as wide as the claw, drawn out to nothing behind; a burning blade's sheet tears and goes
+from gold to red. A slow edge leaves nothing. When a swing ends its front, where the blade no longer
+is, draws in.
 
 **Tethers** (`tether.hpp`, `tethers.wgsl`) are what one creature holds another by: a tongue, a cable, a
 tentacle, a hook's line. A round lit tube on one curve, a wave running down it as it leaps, swellings
@@ -3717,7 +3771,8 @@ them as one thing.
 Nodes are left a fixed distance apart whatever the frame rate, with one more riding on the thing, so
 the smoke always reaches it. That one node, 64 bytes, is all a flying thing writes a frame; the drift,
 the spread, the breaking up and the going of all the smoke behind it are the shader's, off each
-node's age. `lay_line` lays a slug's or a pellet's whole way at once.
+node's age. `lay_line` lays a slug's whole way at once, or a
+pellet's under water: nobody sees a bullet's way through air, so there it draws nothing.
 
 **The gas in closed form.** Between two nodes the smoke is a line smeared by a bell. Along a pixel's
 ray it adds up to a bell of the ray's distance to the line times a difference of two error functions

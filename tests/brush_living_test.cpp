@@ -99,8 +99,10 @@ TEST(living_mood_reads_the_lightmap) {
 // The lamps light the fixture's faces, and each lamp follows the level of its style.
 TEST(living_light_of_the_fixture) {
   const Map m = fixture_map();
-  const LivingInput in = input_of(m);
+  LivingInput in = input_of(m);
   CHECK(!in.light.lights.empty());
+  in.sky.assign(in.light.lights.size(), 0);
+  in.sky.back() = 1;  // the last is the sky's
   ge::relight::Spec spec;
   spec.spacing = 0.25;
   spec.lamp_samples = 8;
@@ -129,6 +131,11 @@ TEST(living_light_of_the_fixture) {
   CHECK(levels.size() == in.light.lights.size());
   CHECK(std::fabs(levels[0] - std::pow(0.5f, 2.2f)) < 1e-6f);  // half as bright as shown
   for (size_t i = 1; i < levels.size(); i++) CHECK(levels[i] == 1.0f);
+  // A cloud before the sun: the sky's lamps give the share it lets through, the others all.
+  std::vector<float> clouded;
+  lamp_levels(light, styles, &clouded, 0.75f);
+  for (size_t i = 0; i < levels.size(); i++)
+    CHECK(clouded[i] == levels[i] * (i + 1 == levels.size() ? 0.75f : 1.0f));
 }
 
 // A field is worked out once for one scene and Spec, read back after, and never for another's.
@@ -238,4 +245,49 @@ TEST(living_light_told_to_stop_keeps_nothing) {
   store.write = [&](const std::string&, std::span<const uint8_t>) { written++; };
   CHECK(living_light(m, input_of(m), spec, nullptr, &store).field.tiles.empty());
   CHECK(written == 0);
+}
+
+// A shut door stops light as its box would: solid on every side. Seen through, or with a side of
+// its box less than half filled, it does not.
+TEST(living_door_fills_its_box) {
+  // A box of 8 x 64 x 96 units, its faces six squares of two triangles.
+  Map m;
+  m.textures.emplace_back();
+  m.textures[0].name = "door01";
+  const float size[3] = {8, 64, 96};
+  for (int axis = 0; axis < 3; ++axis)
+    for (int side = 0; side < 2; ++side) {
+      Surface s;
+      s.texture = 0;
+      s.first = uint32_t(m.indices.size());
+      s.count = 6;
+      const int u = (axis + 1) % 3, v = (axis + 2) % 3;
+      const float corner[6][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 0}, {1, 1}, {0, 1}};
+      for (const float* c : corner) {
+        Vertex p{};
+        p.pos[axis] = side == 0 ? 0 : size[axis];
+        p.pos[u] = c[0] * size[u];
+        p.pos[v] = c[1] * size[v];
+        m.indices.push_back(uint32_t(m.vertices.size()));
+        m.vertices.push_back(p);
+      }
+      m.surfaces.push_back(s);
+    }
+  m.models.emplace_back();
+  m.models[0].first_surface = 0;
+  m.models[0].surface_count = 6;
+  CHECK(fills_its_box(m, 0));
+
+  m.textures[0].name = "{grate";
+  CHECK(!fills_its_box(m, 0));
+  m.textures[0].name = "door01";
+  m.surfaces[3].alpha = 0.5f;
+  CHECK(!fills_its_box(m, 0));
+  m.surfaces[3].alpha = -1;
+  CHECK(fills_its_box(m, 0));
+
+  // Both broad sides a third as tall: the light passes over them.
+  for (uint32_t i = 0; i < 12; ++i)
+    if (m.vertices[i].pos[2] > 0) m.vertices[i].pos[2] = 32;
+  CHECK(!fills_its_box(m, 0));
 }

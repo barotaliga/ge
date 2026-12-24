@@ -38,6 +38,12 @@ constexpr HeldRow kHeld[] = {
     {"models/weapons/v_chain/tris.md2", &kBrass2},
 };
 
+// Our own held weapons' (view/weapons.hpp), by name.
+constexpr HeldRow kOwnHeld[] = {
+    {"shotgun", &kPump},      {"double_shotgun", &kBreak}, {"pistol", &kPistolBrass},
+    {"machine_gun", &kBrass}, {"minigun", &kMinigunBrass},
+};
+
 void cross3(const double a[3], const double b[3], double out[3]) {
   out[0] = a[1] * b[2] - a[2] * b[1];
   out[1] = a[2] * b[0] - a[0] * b[2];
@@ -52,9 +58,9 @@ const Ejection* held_ejection(std::string_view model) {
   return nullptr;
 }
 
-const Ejection* own_set_ejection(int weapon) {
-  if (weapon == static_cast<int>(view::Weapon::shotgun)) return &kPump;
-  if (weapon == static_cast<int>(view::Weapon::double_shotgun)) return &kBreak;
+const Ejection* own_ejection(std::string_view name) {
+  for (const HeldRow& r : kOwnHeld)
+    if (r.model == name) return r.e;
   return nullptr;
 }
 

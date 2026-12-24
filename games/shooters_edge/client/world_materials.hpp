@@ -109,20 +109,17 @@ const ge::brush::MaterialBook& materials_book(const MaterialsRead& r);
 // the map's own sun stood in `sky` where its sky's material names one. False with the reason.
 // `make_things`: the loaded game's things, for either look (ClientModule::make_things;
 // null: none), read here with the `figures` the match shows and the `models` its frames number.
-// `skins` (r_models_upscale): the enhanced cache whose model pictures (`cached_skin`) stand in
-// for the pack's wherever a material names one; null or empty: the pack's own. `own_items`: armour
+// `skins` (r_models_upscale): the enhanced caches whose model pictures (`cached_skin`) stand in
+// for the packs' wherever a material names one; null: the packs' own. `own_items`: armour
 // and health of our own in the game's places, `own_weapons`: our weapons and ammunition
 // (ThingsRead).
-// r_fog_areas in the modern look, before read_materials_scene: the map's fog brushes become the
-// frame's area fog (`materials_brush_fogs`) and the played-over scene lays none of its own.
-void materials_area_fogs(MaterialsRead& r, bool on);
 using MakeThings = std::unique_ptr<WorldThings> (*)(const ThingsRead& read);
 bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const ge::brush::Map& map,
                           ge::brush::app::SkyPick& sky, std::string& error,
                           MakeThings make_things = nullptr,
                           std::span<const std::string> figures = {},
                           std::span<const std::string> models = {},
-                          const std::filesystem::path* skins = nullptr,
+                          ge::classic::GameCaches* skins = nullptr,
                           const ge::classic::OwnItems* own_items = nullptr,
                           const ge::classic::OwnWeapons* own_weapons = nullptr);
 
@@ -132,8 +129,8 @@ struct WorldMaterialsDeleter {
   void operator()(WorldMaterials* w) const;
 };
 using WorldMaterialsPtr = std::unique_ptr<WorldMaterials, WorldMaterialsDeleter>;
-// The fog brushes as volumes (brush/app/bsp_fog.hpp's `brush_fogs`), read with the materials when
-// `materials_area_fogs` asked; empty else.
+// The fog brushes as volumes (brush/app/bsp_fog.hpp's `brush_fogs`), read with the materials
+// for the modern look; empty in the classic.
 std::span<const ge::render::FogVolume> materials_brush_fogs(const WorldMaterials& w);
 
 // Everything built at load (after `bsp` is created), for a surface of `format`;
@@ -240,6 +237,12 @@ void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w,
                              const ge::brush::app::BspDraw& bsp,
                              const ge::gpu::PipelineSet& pipelines, ge::render::FrameRecorder& rec,
                              wgpu::CommandEncoder& encoder, const ge::render::FrameGroup& frame);
+// What stands behind the map's sky (sky_behind.hpp), where the frame has no surface: before its
+// sky faces are closed (bsp_sky_wall.hpp).
+void encode_materials_behind(const WorldMaterials& w, const ge::gpu::PipelineSet& pipelines,
+                             ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                             const ge::render::FrameTargets& targets,
+                             const ge::render::FrameGroup& frame);
 // Whether `encode_materials_over` draws anything this frame.
 bool materials_over_drawn(const WorldMaterials& w);
 // The stages over the frame, after its surfaces and its sky.

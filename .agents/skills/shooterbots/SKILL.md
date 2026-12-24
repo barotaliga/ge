@@ -36,6 +36,14 @@ plugin's layout and rules.
   A classic map file as such a level: `ge::classic::way_map`. The nav is still the choice for a map
   played for minutes; this one is for levels with no nav, for what the nav leaves out, and for doors,
   lifts and broken walls as they are now.
+- **A single-player level played to its exit** (M77dg, M77dm): a game fills `SoloView` each turn
+  (`solo_level`: the things of its level with their links, his body, his guns) and is given back
+  keys. `solo_player` works out what opens what from the links, fights, heals, reloads
+  (`solo_seek`, `solo_fight`; what he keeps is `solo_mind`). `solo_plan` is a level's steps as
+  text, only for what the links do not say: most levels need `leave`. `solo_run` plays a level with
+  saves and loads, hashes the trail, and lists what is in reach and what shuts off the rest
+  (`solo_reach`). A game's part is one struct of answers: `games/shooters_edge/labs/solo_q1.hpp`
+  and `solo_q2.hpp` are the examples. No game imports it; the `campaign-play` lab and tests do.
 - **Fighting:** `bot` (the pilot with senses and aim, a slot's command source), `aim`,
   `intercept`, `dodge`, `senses`, `hearing`, `temper`, `traits`, `features`.
 - **Throwing and blasts** (M77dp): `throw_pick` (each of a few heights flown through the game's own
@@ -80,4 +88,9 @@ plugin's layout and rules.
   changes them or the feet is played by `way_play` in `tests/shooterbots_way_feet_test.cpp`,
   `tests/shooters_edge_q2_way_test.cpp`, and on a game's own maps by the `se-way` lab
   (`--game=<basedir>/<folder> --as=q1|q2 --map=a,b`; `--trip=N` tells one trip leg by leg).
+- **After a change to the solo player, the way search or a campaign's rules, play the levels**:
+  `campaign-play --game=<pak or release zip> --as=q1|q2 --first=e1m1 --levels=7 --skill=0` (also
+  `--first=e1m8`, and `--first=demo1 --levels=4` at skills 0 and 1). The `golden` column says `same`
+  or `MOVED`. A moved trail that still ends `out` is recorded anew in `labs/solo_plans.hpp`; CI has
+  no packs and plays only the box hall.
 - Tests: `tests/shooterbots_<file>_test.cpp`; goldens `tests/golden/shooterbots_*.txt`.
