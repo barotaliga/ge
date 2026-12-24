@@ -42,6 +42,7 @@ enum Event : int32_t {  // NOLINT(performance-enum-size): compared with the stat
   kPickupQuiet = 31,
   kNamedSound = 68,
   kNamedEverywhere = 69,
+  kBodyHit = 70,
   kWallHit = 71,
   kSoundEnds = 92,
   kStreamEnds = 93,
@@ -224,8 +225,12 @@ void death_told(DemoState& s, Play& p, const Happened& h) {
                                                         h.who->other_entity2, h.parm, s.player);
   if (!told.line.empty()) notice(s, p, told.line);
   if (!told.killer.empty()) match_centre(p, told.killer, 1, true);
-  const int32_t by = h.who->other_entity2;
+  const int32_t dead = h.who->other_entity, by = h.who->other_entity2;
   const auto& players = p.match.texts->players;
+  const auto side = [&players](int32_t n) {
+    return n >= 0 && size_t(n) < players.size() ? players[size_t(n)].side : 0;
+  };
+  if (by == s.player && dead != by && side(dead) != side(by)) ++p.fight.kills;
   if (h.who->other_entity == s.player && by >= 0 && size_t(by) < players.size() &&
       players[size_t(by)].side != 0) {
     p.match.killed_by = players[size_t(by)].name;
@@ -391,6 +396,8 @@ void take_happened(DemoState& s, Play& p, const Happened& h) {
   if (h.event == kDied && p.release == gc::RtcwRelease::kMulti) return death_told(s, p, h);
   if (h.event == kRumble) return rtcw_eye_rattle(p.eye, e.angles[0], e.angles[1], p.rng);
   if (h.event == kConcussion) return rtcw_eye_blast(p.eye, distance_of(s, h), p.rng);
+  if (h.event == kBodyHit && p.release == gc::RtcwRelease::kSingle && e.other_entity == s.player)
+    ++p.fight.hits;
   if (h.own) own_felt(p, h);
   if (h.event <= kSwimLast && !rtcw_own_view().footsteps) return;
   event_heard(s, p, h);

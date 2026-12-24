@@ -94,6 +94,7 @@ struct Play final : DemoModuleState {
   int32_t own_client = -1;
   ge::gen3::OwnEvents own_events;  // his own, each heard once: ahead, or as the snapshots tell
   int32_t damage_event = 0;
+  RtcwOwnFight fight;
   int32_t shot_ms = 0;  // the own last shot
   bool second_pistol = false;
   HandsPlayed hands;  // the campaign's

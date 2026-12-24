@@ -562,6 +562,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
 
   // The watched player is in no snapshot: an entity is made of their state.
   const Player& ps = shot.player;
+  rtcw_own_fight_state(p.fight, ps, p.release);
   if (p.own_client != ps.client || p.keep.old_event_sequence > ps.event_sequence) {
     p.own = {};
     p.keep = {};
@@ -622,6 +623,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   view->taken_item = p.taken_item;
   view->music = p.music;
   view->pages = p.pages;
+  view->fight = p.fight;
   view->map = p.map;
   p.fade.at(p.time_ms);  // the next turn starts from the fog seen now
   view->fade = p.fade;
