@@ -11,7 +11,8 @@
 //   see
 //
 // ge:summary Our own lamps hung where a map's lights hang unseen in the air, and drawn there
-// ge:keywords r_lamps hung-torch wall-torch hung-lamp hang_lamps lamp_kinds with_lamps lamp_in_view ceiling-lamp wall-lamp fitting
+// ge:keywords r_lamps hung-torch wall-torch hung-lamp hang_lamps lamp_kinds with_lamps
+// ge:keywords lamp_in_view ceiling-lamp wall-lamp fitting
 // ge:skill render classic
 // ge:test tests/shooters_edge_lamps_test.cpp
 #pragma once
