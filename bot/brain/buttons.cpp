@@ -231,8 +231,8 @@ int32_t across_node(const sb::NavGraph& g, const ge::shooterbots::BotView& s, co
                     float reach) {
   const auto floored = [&](sh::Vec3f from) {
     const float d = dist(from, {b.at.x, b.at.y, from.z});
-    for (float along = 16; along < d - 32; along += 16) {
-      const float f = along / d;
+    for (int k = 1; static_cast<float>(k) * 16 < d - 32; k++) {
+      const float f = static_cast<float>(k) * 16 / d;
       const sh::Vec3f o{from.x + (b.at.x - from.x) * f, from.y + (b.at.y - from.y) * f, from.z + 1};
       const sh::HullTrace tr = sh::trace_move(s.sv, o, sh::kPlayerMins, sh::kPlayerMaxs,
                                               {o.x, o.y, o.z - 20}, sh::kTraceNoMonsters, -1);

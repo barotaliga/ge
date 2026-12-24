@@ -21,7 +21,6 @@ namespace {
 
 constexpr float kStepHeight = 18;        // the move climbs a step this high without a jump
 constexpr float kStandingJump_s = 0.4f;  // a standing jump's link costs this much more, s
-constexpr float kFloorNormal = kNavFloorNormal;
 
 float across(Vec3f a, Vec3f b) {
   const float dx = b.x - a.x, dy = b.y - a.y;

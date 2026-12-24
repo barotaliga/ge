@@ -44,7 +44,6 @@ constexpr float kUpAcross = 2.5f;  // a jump up is tried only this many columns 
 constexpr float kJumpShares[3] = {1, 0.5f, 0.25f};  // a jump's speeds, of maxspeed
 constexpr double kDetour = 1.5;  // a walk this many times a straight run's time needs no jump
 constexpr double kDetourSlack_s = 0.25;
-constexpr float kFloorNormal = kNavFloorNormal;
 constexpr float kTreadStep = 4;  // a tread's search between two columns samples this often, units
 constexpr float kTreadUp = 4;    // a tread stands this far off both columns' floors, units
 
