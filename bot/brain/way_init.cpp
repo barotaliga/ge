@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string_view>
@@ -40,6 +41,31 @@ constexpr float kGateWide = 64;      // an explosive narrower both ways is no wa
 constexpr float kPlateThick = 16;    // a door this thin lying flat is a floor's plate, units
 constexpr float kButtonClose = 320;  // at a button's spot this near, he presses it, units
 constexpr float kSillRoom = 4;  // a jump up lands on a sill before a shut gate this wide, units
+
+// Whether a laser's beam (`target_laser` block `d`, by its angle) runs through the box `lo`..`hi`.
+bool laser_meets(const sb::EntityBlock& d, sh::Vec3f lo, sh::Vec3f hi) {
+  constexpr float kBeam = 2048;  // as far as the game's beam runs, units
+  const char *o = sb::block_value(d, "origin"), *an = sb::block_value(d, "angle");
+  sh::Vec3f at;
+  if (o == nullptr || std::sscanf(o, "%f %f %f", &at.x, &at.y, &at.z) != 3) return false;
+  const float angle = an ? static_cast<float>(std::atof(an)) : 0;
+  const sh::Vec3f way = angle == -1   ? sh::Vec3f{0, 0, 1}
+                        : angle == -2 ? sh::Vec3f{0, 0, -1}
+                                      : sh::angle_vectors({0, angle, 0}).forward;
+  float in = 0, out = kBeam;
+  const float from[3] = {at.x, at.y, at.z}, dir[3] = {way.x, way.y, way.z};
+  const float a[3] = {lo.x, lo.y, lo.z}, b[3] = {hi.x, hi.y, hi.z};
+  for (int i = 0; i < 3; i++) {
+    if (std::fabs(dir[i]) < 1e-4f) {
+      if (from[i] < a[i] || from[i] > b[i]) return false;
+      continue;
+    }
+    const float u = (a[i] - from[i]) / dir[i], v = (b[i] - from[i]) / dir[i];
+    in = std::fmax(in, std::fmin(u, v));
+    out = std::fmin(out, std::fmax(u, v));
+  }
+  return in <= out;
+}
 
 // A wall its name turns off and on: a `func_togglewall`, or a toggled `func_wall` that starts off
 // (security's field across the way to its boss, put up by the button and by the strip past it).
@@ -137,12 +163,13 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   // a wall or an explosive that appears when fired (spawnflag 1), a toggled wall not on (a wall's
   // 1 or 2 without 4: `toggled_wall`). A small explosive (a crate, a lamp: base3's four that a
   // button breaks) is walked round, no gate.
-  const auto gate_of = [&](const sb::EntityBlock& d) -> int {
+  // (`tough`: an unnamed explosive no gun of his breaks is asked about: `kToughPane`.)
+  const auto gate_of = [&](const sb::EntityBlock& d, bool tough = false) -> int {
     const char* dc = sb::block_value(d, "classname");
     const char* dm = sb::block_value(d, "model");
     const char* dsf = sb::block_value(d, "spawnflags");
     const int flags = dsf ? std::atoi(dsf) : 0;
-    if (!dc || !dm || dm[0] != '*' || !sb::block_value(d, "targetname")) return -1;
+    if (!dc || !dm || dm[0] != '*' || (!tough && !sb::block_value(d, "targetname"))) return -1;
     const bool wall = std::strcmp(dc, "func_wall") == 0;
     const bool blast = std::strcmp(dc, "func_explosive") == 0;
     const bool train = std::strcmp(dc, "func_train") == 0 && (flags & 1) == 0;
@@ -188,6 +215,10 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     return false;
   };
   // What opens a door only something else opens: its name, or a counter's, relay's or door's on.
+  // A door that rests as a ramp (`MapNav::rest_ramps`) is his way up, no door.
+  const auto rests_as_ramp = [&](int e) {
+    return std::find(nav.rest_ramps.begin(), nav.rest_ramps.end(), e) != nav.rest_ramps.end();
+  };
   const auto names_door = [&](const std::string& t, std::vector<int>& out) {
     bool any = false;
     for (const sb::EntityBlock& d : blocks) {
@@ -196,6 +227,23 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       const char* dm = sb::block_value(d, "model");
       const char* sf = sb::block_value(d, "spawnflags");
       if (!dc || !dn || t != dn) continue;
+      if (std::strcmp(dc, "target_laser") == 0) {
+        // A laser that burns through what no gun of his does (mine4's four slabs across the way on,
+        // 3800 health the first: the button back by the laser is the only way past them).
+        for (const sb::EntityBlock& c : blocks) {
+          const char *cc = sb::block_value(c, "classname"), *hp = sb::block_value(c, "health");
+          if (!cc || !hp || std::strcmp(cc, "func_explosive") != 0 || std::atoi(hp) < kToughPane ||
+              sb::block_value(c, "targetname"))
+            continue;
+          const int slab = gate_of(c, true);
+          if (slab < 0) continue;
+          const sh::Edict& e = s.sv.edicts[static_cast<size_t>(slab)];
+          if (!laser_meets(d, e.absmin, e.absmax)) continue;
+          any = true;
+          out.push_back(slab);
+        }
+        continue;
+      }
       if (const int gate = gate_of(d); gate >= 0) {
         any = true;  // a gate (a field, rubble, a waiting train): open once gone or moved
         out.push_back(gate);
@@ -225,7 +273,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       } else if (std::strcmp(dc, "func_door_rotating") == 0 && !(sf && (std::atoi(sf) & 1) != 0)) {
         // A turning door (a hatch, a lever): open once it has turned off its rest.
         const int e = dm ? edict_of(s, dm) : -1;
-        if (e < 0) continue;
+        if (e < 0 || rests_as_ramp(e)) continue;
         any = true;
         out.push_back(e);
         if (std::find(w.turners.begin(), w.turners.end(), e) == w.turners.end()) {
@@ -679,10 +727,20 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     } else if (std::strcmp(cn, "func_door_rotating") == 0 && name && brush) {
       // A turning bridge still turned up is shut to him (its nodes are where it turns down to).
       const int e = edict_of(s, model);
+      if (rests_as_ramp(e)) {
+        // Shut only while it is swung up: he waits for it to come down, for under it is a closet
+        // with no way out but the button that swings it (train's secret).
+        w.locked.push_back(e);
+        w.locked_at.push_back(s.sv.edicts[static_cast<size_t>(e)].angles);
+        w.locked_turns.push_back(kLockedRest);
+        gates.push_back(e);
+        continue;
+      }
       bool bridge = false;
       for (const NavBridge& br : nav.bridges)
         if (br.turns && br.ent == e) {
           bridge = true;
+          if (br.ramp) gates.push_back(e);  // at rest a wall or a hatch across his way too
           w.locked.push_back(e);
           w.locked_at.push_back(br.spawn_angles);
           w.locked_turns.push_back(1);

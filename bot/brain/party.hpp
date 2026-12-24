@@ -146,9 +146,19 @@ struct PartyStrand {
   double since = -1;    // standing with no route since (-1: moving)
   double asked = -1e9;  // when he last asked
   int64_t kills = 0;    // times he asked
+  sh::Vec3f at{};       // (party_leader_stranded) the place he has been round since then
 };
 bool party_stranded(PartyStrand& st, const Fighter& f, const MapNav& nav, const BotView& s, int me,
                     double t, const PartyOptions& opt);
+
+// THE LEADER STRANDED: he has kept within kLeaderRound of one place for kLeaderStranded_s, and in
+// that time his way through the map ran out of things to reach (`boxed_at`, WayThrough::boxed_at:
+// when a longer way out was last looked for). A drop into a room whose way out is long shut again
+// (fact1's railgun room, where he stood the last 520 s of the map) or a pit no jump leaves
+// (city1's, 300 s): a new start, asked for as party_stranded's member asks.
+constexpr float kLeaderRound = 96;        // units round a place that count as staying there
+constexpr double kLeaderStranded_s = 45;  // stood there this long
+bool party_leader_stranded(PartyStrand& st, double boxed_at, const BotView& s, int me, double t);
 
 // LIFT TURNS: members of a party whose routes go onto the same ridden mover (a lift) within
 // their next few nodes take it one at a time. The one aboard it, else the one nearest it, has

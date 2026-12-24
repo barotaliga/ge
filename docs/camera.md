@@ -336,7 +336,7 @@ impulse. Under that, a fine GRAIN of the surface as motion.
 ### The death camera (`HeadView`)
 
 When the player dies, `step_head_view` (`engine/camera/head_view.hpp`) moves the eye from where it
-was onto the HEAD (a limp body's head bone, `ragdoll::head_pose`; a flying head gib; any point the
+was onto the HEAD (a fallen body's head; a flying head gib; any point the
 game names) over `ease_s` (0.4 s, smootherstep, toward the head as it moves) and rides it. Upright
 (`kHeadUpright`), the view stays level and turns toward a target the game names (the body, the
 scene) by a follower, never more than `pitch_max` off the level; turning (`kHeadTurns`), the view
@@ -347,11 +347,11 @@ now). Coordinate free: the game's units and up, forward and up vectors in and ou
 Shooter's Edge's `v_deathcam` (0 the classic death view, 1 upright, 2 turning;
 `games/shooters_edge/client/death_view.hpp`) runs it after the view is built, in every mode: a map
 played here, a joined server, a demo, TV and `-demovideo`. Dead, his own figure is drawn so it
-falls limp (`v_ragdoll`), and the eye rides its head bone, a little out of the face, looking at
+falls (`v_ragdoll`), and the eye rides its head, a little out of the face, looking at
 the body's centre of mass; gibbed, it rides his head entity 8 units over its origin, turned by its
 angles where the server turns it, else tumbling by how fast it flies, looking back at where he
-died. Quake III Arena's drawer answers for its own figures (`WorldThings::head_of`): his limp
-body's head bone, or the skull of his burst; a body torn apart (`r_gore`) gives the piece that
+died. Quake III Arena's drawer answers for its own figures (`WorldThings::head_of`): his fallen
+body's head, or the skull of his burst; a body torn apart gives the piece that
 carries the head. The `se-deathcam` lab films his own death by rocket at each setting on our rules
 (and the pack's), `se-q3-deaths --deathcam=1` Quake III Arena's.
 

@@ -149,6 +149,9 @@ void size_materials(ge::gpu::Device& device, WorldMaterials& w, const ge::brush:
 // (ThingsFrame::burning), which must outlive the draws; null: as made, none.
 void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* picture,
                        const Burning* burning = nullptr);
+// The map's brushes that move, as they stand (ThingsFrame::movers): each frame before
+// begin_materials_over, outliving it.
+void materials_movers(WorldMaterials& w, std::span<const FallenMover> movers);
 // What the read holds, for the window's lists: the pictures (`imagelist`), the materials
 // (`shaderlist`), and the game's things' models and skins (`modellist`, `skinlist`).
 void materials_list(const WorldMaterials& w, std::vector<ge::render::AssetRow>* images,
@@ -169,6 +172,8 @@ bool materials_stood_in(const WorldMaterials& w);
 ThingsMuzzle materials_own_muzzle(const WorldMaterials& w);
 // The muzzle a held beam leaves, as the things last drew it (WorldThings::beam_muzzle).
 bool materials_beam_muzzle(const WorldMaterials& w, int entity, float at[3]);
+// The things' dead (WorldThings::fallen); null when they have none.
+const FallenBodies* materials_fallen(const WorldMaterials& w);
 void materials_engine_sky(WorldMaterials& w, bool on);  // this frame's sky is the engine's
 bool materials_own_sky(const WorldMaterials& w);  // the map's own sky is played: no engine sky
 // The same, known once read_materials_scene has read the map (the far land waits on it).

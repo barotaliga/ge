@@ -44,33 +44,18 @@ ge::camera::HeadAxes axes_of(const ge::render::FrameView& view) {
 
 }  // namespace
 
-bool ragdoll_head(const Ragdolls& r, int entity, RagdollHead& out) {
-  if (entity == 0) return false;
-  // His whole body; torn (r_gore), the piece that carries his head.
-  const auto his = [entity](const Ragdoll& b) {
-    return b.shape != nullptr &&
-           ((b.entity == entity && !b.burst) || (b.gore && b.torn_from == entity && b.head >= 0));
-  };
-  for (const Ragdoll& b : r.bodies) {
-    if (!his(b)) continue;
-    const int32_t bone = b.gore ? b.head : ge::ragdoll::head_bone(*b.shape, b.body, {0, 1, 0});
-    if (bone < 0) return false;
-    const ge::ragdoll::HeadPose h = ge::ragdoll::head_pose(b.body, bone);
-    const ge::ragdoll::BoneFrame f = ge::ragdoll::bone_frame(b.body, bone);
-    // Out of the face: the head's own girth toward its front, so the eye is not inside it.
-    const double out_m = 1.1 * b.body.capsule[static_cast<size_t>(bone)];
-    out.eye = {h.eye.x + f.front.x * out_m, h.eye.y + f.front.y * out_m,
-               h.eye.z + f.front.z * out_m};
-    out.turn = h.turn;
-    out.centre = ge::ragdoll::centre_of(b.body);
-    return true;
-  }
-  return false;
+bool dead_head(const FallenBodies& bodies, int entity, DeadHead& out) {
+  const int32_t place = fallen_of(bodies, entity);
+  if (place < 0) return false;
+  const Fallen& b = bodies.bodies[static_cast<size_t>(place)];
+  if (!fallen_head(b, out.eye, out.turn)) return false;
+  out.centre = fallen_middle(b);
+  return true;
 }
 
 bool wears_figure(const WorldModels& m, const Placed& own) {
   return own.modelindex > 0 && static_cast<size_t>(own.modelindex) < m.kinds.size() &&
-         ragdoll_shape_of(m.kinds[static_cast<size_t>(own.modelindex)].path) != nullptr;
+         m.kinds[static_cast<size_t>(own.modelindex)].makeup.valid();
 }
 
 void angles_of_axes(const Vec3& forward, const Vec3& up, double& heading, double& pitch,
@@ -96,8 +81,8 @@ void death_view(DeathView& d, int mode, const DeathScene& s, double t,
   }
   // The head this frame: his body's head bone (the world's models' bodies, or a game drawer's),
   // else the head he became (his entity wearing a head, or the drawer's piece of his burst).
-  RagdollHead body;
-  bool on_body = s.ragdolls != nullptr && ragdoll_head(*s.ragdolls, s.entity, body);
+  DeadHead body;
+  bool on_body = s.fallen != nullptr && dead_head(*s.fallen, s.entity, body);
   if (!on_body && s.things != nullptr && s.things->body) {
     on_body = true;
     body.eye = {s.things->eye[0], s.things->eye[1], s.things->eye[2]};
@@ -117,7 +102,7 @@ void death_view(DeathView& d, int mode, const DeathScene& s, double t,
     piece = engine_point({s.things->at[0], s.things->at[1], s.things->at[2]});
     piece_turn = core::from_euler(engine_heading(s.things->angles[1]),
                                   engine_pitch(s.things->angles[0]), s.things->angles[2] * kDegRad);
-    turns = s.things->spun;
+    turns = false;
   }
   if (!on_body && !on_head) {  // nothing to ride yet: the classic view, or the last one given
     if (d.active && d.entity == s.entity) {

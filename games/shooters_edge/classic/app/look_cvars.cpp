@@ -230,47 +230,6 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
        .values = "0: none beyond the pieces' own trails; 1: a body's worth, about two and a half "
                  "litres (the default); 2: four times that, far more than any body holds"},
       &picture.blood_gibs));
-  ge::classic::classic_mode(
-      bind(
-          cv,
-          {.name = "v_ragdoll_gibs",
-           .flags = gc::kArchive,
-           .help =
-               "With v_ragdoll on, a dead body shot or blasted again bursts into pieces once the "
-               "shots since its death have done a body's worth of damage. The pieces fly by the "
-               "blow that burst it: a nail barely tips them out, a rocket throws them across the "
-               "room; each bleeds and bounces as flesh does. In games that gib their own dead, the "
-               "game decides when a body bursts and its pieces fly the same way.",
-           .kind = gc::CvarKind::boolean,
-           .values = "0: a dead body shot only moves; 1: it bursts (the default)",
-           .related = "v_ragdoll"},
-          &picture.ragdoll_gibs),
-      "0");
-  bind(cv,
-       {.name = "v_ragdoll_start",
-        .flags = gc::kArchive,
-        .help = "With v_ragdoll on, how much of its death animation a body plays before it goes "
-                "limp: the stagger and the start of the fall as the game drew them, then the body "
-                "falls the rest of the way as it would. A share of the animation.",
-        .min = 0,
-        .max = 1,
-        .values = "0: limp at the first frame of the death; 0.35: about a third of it first (the "
-                  "default); 1: the whole animation, then limp where it ends",
-        .related = "v_ragdoll"},
-       &picture.ragdoll_start);
-  ge::classic::classic_mode(bind(
-      cv,
-      {.name = "r_gore",
-       .flags = gc::kArchive,
-       .help = "With v_ragdoll_gibs on, a dead body that bursts is torn apart from its own model "
-               "where it was hit instead of turning into the game's gib models: a shot tears off "
-               "the limb or head nearest it with a ragged edge, a rocket tears off as much as it "
-               "reaches, and the lightning gun's beam slices the body cleanly along its line. "
-               "Every cut shows skin, fat, flesh and bone, and every piece falls and bleeds.",
-       .kind = gc::CvarKind::boolean,
-       .values = "0: the game's own gib models; 1: torn from the body's own model (the default)",
-       .related = "v_ragdoll_gibs"},
-      &picture.gore));
   bind(cv,
        {.name = "r_particles_scale",
         .flags = gc::kArchive,

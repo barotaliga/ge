@@ -1,22 +1,22 @@
-// LAB `se-q2-deaths`: QUAKE II'S MONSTERS FALLING DEAD, ANIMATED BESIDE LIMP. On the window's
+// LAB `se-q2-deaths`: QUAKE II'S MONSTERS FALLING DEAD, ANIMATED BESIDE FALLEN. On the window's
 // listen server, for each kind in `--kinds` its first monster with a clear way to it is found on
 // one of its maps and the player stood `--range` units off it, kept alive. A second later the
 // monster is shot dead from where the player stands: its blood thrown where the round went in and
 // the killing blow along the round's way, as the server sends both for a hitscan kill. Its death
-// is filmed from beside the line between them, the dying animation (`v_ragdoll 0`) beside the limp
-// body (`v_ragdoll 1`, client/ragdolls.hpp: the limbs swept through the map's brushes): a GIF and
-// a sheet of moments.
+// is filmed from beside the line between them, the dying animation (`v_ragdoll 0`) beside the
+// fallen body (`v_ragdoll 1`, client/fallen.hpp: the limbs swept through the map's brushes): a GIF
+// and a sheet of moments.
 //
 // With `--game=<folder>` (the folder holding Quake II's base folder) it is the player's own maps,
-// for PRIVATE pictures only. Without it, the lab has nothing to film and says so: the limp body
-// over a map of brushes is held by tests/shooters_edge_ragdolls_test.cpp.
+// for PRIVATE pictures only. Without it, the lab has nothing to film and says so: the fallen body
+// over a map of brushes is held by tests/shooters_edge_fallen_test.cpp.
 //
 // Run: `make lab LAB=se-q2-deaths ARGS="--game=<folder> --kinds=soldier,infantry"`.
 //
-// ge:summary Lab: Quake II's monsters shot dead, the dying animation filmed beside the limp body
-// ge:keywords se-q2-deaths ragdoll v_ragdoll limp-body death quake2 monster gif side-view
+// ge:summary Lab: Quake II's monsters shot dead, the dying animation filmed beside the fallen body
+// ge:keywords se-q2-deaths ragdoll v_ragdoll fallen-body death quake2 monster gif side-view
 // ge:skill shooter labs assets
-// ge:test tests/shooters_edge_ragdolls_test.cpp
+// ge:test tests/shooters_edge_fallen_test.cpp
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -44,8 +44,7 @@
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/labs/limp_skin.hpp"
-#include "shooters_edge/labs/rig_bones.hpp"
+#include "shooters_edge/labs/fallen_notes.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
@@ -64,7 +63,7 @@ namespace sv = shooters_edge::server;
 namespace es = ge::lab::explosion_scene;
 
 constexpr int kLooks = 2;
-const char* const kLookNames[kLooks] = {"animated", "limp"};
+const char* const kLookNames[kLooks] = {"animated", "fallen"};
 constexpr double kTic = 0.013;
 constexpr double kKillAtS = 0.4;  // after the staging: the shot that kills it
 
@@ -318,8 +317,8 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
       return;
     }
   }
-  for (int v = 0; v < kLooks; ++v)  // the bodies' bones (ragdoll_rigs.hpp)
-    shooters_edge::labs::wait_for_rigs(cl::world_models(*drawn[v]));
+  for (const std::string& b : shooters_edge::labs::makeup_notes(cl::world_models(*drawn[1])))
+    lab.note(b);
   ge::gpu::Target out = ge::gpu::create_target(*s.device, "se-q2-deaths.final", s.w, s.h);
   cl::ViewState shown;
   cl::FxState state[kLooks];
@@ -334,7 +333,7 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
   double t = 0, next_draw = -1;
   std::vector<gl::Picture> gif;
   std::vector<std::vector<gl::Picture>> moments;
-  shooters_edge::labs::LimpSkin limp;  // the limp body's skin as it lies (limp_skin.hpp)
+  shooters_edge::labs::FallenNotes fallen;
   for (int i = 0; i <= end; i++) {
     if (i == kill_at) kill(g);
     hold(g, i < kill_at);
@@ -360,26 +359,20 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
       for (double& c : frame[v].blend) c = 0;
       for (double& c : frame[v].blend_dry) c = 0;
       cl::draw_world(*s.device, *drawn[v], view, frame[v], nullptr, kTic, {}, out.view);
+      if (s.looks[v].ce.ragdolls)
+        shooters_edge::labs::note_fallen(cl::world_models(*drawn[v]).fallen.bodies, fallen);
       if (t + 1e-9 < next_draw) continue;
       const ge::gpu::Image img = ge::gpu::read_now(*s.device, out);
       row.push_back(gl::Picture{int(img.width), int(img.height), img.rgba});
     }
     if (row.size() != size_t(kLooks)) continue;
-    for (int v = 0; v < kLooks; ++v)
-      if (s.looks[v].ce.ragdolls)
-        limp = shooters_edge::labs::limp_skin(cl::world_models(*drawn[v]).ragdolls, limp);
     next_draw += 1.0 / 25;
     std::vector<std::string> names(kLookNames, kLookNames + kLooks);
     gif.push_back(es::sheet_of(row, names, kLooks));
     moments.push_back(row);
   }
   lab.metric(std::string(k.name) + ".dead", victim_dead(g) ? 1 : 0, "count", gl::Det::measured);
-  for (int v = 0; v < kLooks; ++v)
-    if (s.looks[v].ce.ragdolls) {
-      shooters_edge::labs::report_limp(lab, k.name, limp,
-                                       shooters_edge::labs::rig_notes(cl::world_models(*drawn[v])));
-      shooters_edge::labs::shoot_rig_bones(lab, k.name, cl::world_models(*drawn[v]));
-    }
+  shooters_edge::labs::report_fallen(lab, k.name, fallen);
   cl::listen_stop(g.l);
   if (gif.empty()) return;
   std::vector<gl::Picture> sheet;
@@ -398,7 +391,7 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
             std::string("The ") + k.name + " shot dead",
             std::string("The ") + k.name + " on " + map_name +
                 " shot dead from where the player stands, filmed from beside: its dying "
-                "animation (v_ragdoll 0) beside the limp body (v_ragdoll 1), at moments after "
+                "animation (v_ragdoll 0) beside the fallen body (v_ragdoll 1), at moments after "
                 "the shot.",
             "the body falling the round's way and lying on the floor, not in it",
             {{"map", map_name}}},
@@ -409,8 +402,8 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
 void run(gl::Lab& lab) {
   if (lab.arg("game").empty()) {
     lab.note(
-        "se-q2-deaths: nothing to film without --game (the limp body over a map of brushes "
-        "is held by tests/shooters_edge_ragdolls_test.cpp)");
+        "se-q2-deaths: nothing to film without --game (the fallen body over a map of brushes "
+        "is held by tests/shooters_edge_fallen_test.cpp)");
     return;
   }
   std::string error;
@@ -463,11 +456,11 @@ const gl::LabSpec kSpec{
     "se-q2-deaths",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "Quake II's monsters shot dead: the dying animation beside the limp body (v_ragdoll, "
-    "client/ragdolls.hpp over a map's brushes)",
+    "Quake II's monsters shot dead: the dying animation beside the fallen body (v_ragdoll, "
+    "client/fallen.hpp over a map's brushes)",
     "shooter",
-    "Does a Quake II monster shot dead fall limp the way the round pushed it, and lie on the "
-    "floor? Filmed from the side on real maps, animated beside limp.",
+    "Does a Quake II monster shot dead fall the way the round pushed it, and lie on the "
+    "floor? Filmed from the side on real maps, animated beside fallen.",
     {
         {"game", "", "the folder holding Quake II's base folder; empty: nothing to film"},
         {"map", "", "with --game: the map for every kind; empty: each kind's own"},

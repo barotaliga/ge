@@ -200,13 +200,13 @@ bool first_wall(const FxScene& l, FxState& s, const sh::Vec3f& from, const sh::V
     return !tr.startsolid && tr.fraction < 1;
   }
   const ge::brush::Map& m = l.map->bsp.map;
-  if (s.ragdoll_map != &m || s.ragdoll_brushes == nullptr) {
-    s.ragdoll_brushes = std::make_shared<ge::brush::BrushTracer>(m);
-    s.ragdoll_map = &m;
+  if (s.limb_map != &m || s.limb_brushes == nullptr) {
+    s.limb_brushes = std::make_shared<ge::brush::BrushTracer>(m);
+    s.limb_map = &m;
   }
   constexpr int32_t kSolid = 1;  // both brush families' solid contents
   const float a[3] = {from.x, from.y, from.z}, b[3] = {to.x, to.y, to.z}, point[3] = {0, 0, 0};
-  const ge::brush::Trace tr = s.ragdoll_brushes->trace(a, b, point, point, kSolid);
+  const ge::brush::Trace tr = s.limb_brushes->trace(a, b, point, point, kSolid);
   at = {tr.end[0], tr.end[1], tr.end[2]};
   return !tr.start_solid && tr.fraction < 1;
 }

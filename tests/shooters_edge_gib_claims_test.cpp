@@ -1,18 +1,20 @@
-// A figure killed outright under r_gore (games/shooters_edge/client/world_fx_corpses.cpp's
+// A figure killed outright under v_ragdoll (games/shooters_edge/client/world_fx_corpses.cpp's
 // `claim_server_gibs`): the head and the pieces its game threw are hidden while a body of ours is
 // torn in their place, and shown again when there was no room to make one, so nobody vanishes;
 // and two killed side by side each keep their own.
 //
-// ge:summary Tests r_gore's hidden gibs: given back when no body of ours could be torn
-// ge:keywords test claim_server_gibs gib gibs vanish vanished-body r_gore gore_kills gore_asked
+// ge:summary Tests v_ragdoll's hidden gibs: given back when no body of ours could be torn
+// ge:keywords test claim_server_gibs gib gibs vanish vanished-body v_ragdoll burst_now torn_asked
 // ge:skill shooter
 // ge:test tests/shooters_edge_gib_claims_test.cpp
+#include <future>
 #include <initializer_list>
 
 #include "check.hpp"
-#include "shooters_edge/client/ragdolls.hpp"
+#include "shooters_edge/client/fallen_figures.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge_fallen_support.hpp"
 
 namespace {
 
@@ -23,6 +25,7 @@ constexpr int kSoldier = 1, kHead = 2, kGib = 3;
 // The figures `alive` drawn in the last frame, then their gibs in this one.
 struct Scene {
   cl::WorldModels models;
+  cl::FxModule module;
   cl::FxScene scene;
   cl::FxState state;
   cl::FxFrame frame;
@@ -31,12 +34,17 @@ struct Scene {
   Scene(std::initializer_list<int> alive) {
     models.kinds.resize(4);
     models.kinds[kHead].flags = models.kinds[kGib].flags = shooters_edge::effects::kTrailGib;
+    std::promise<std::shared_ptr<const cl::Makeup>> made;
+    made.set_value(ge::test::man().makeup);
+    models.kinds[kSoldier].makeup = made.get_future().share();
+    models.fallen.pool.first = 0;  // there is room to draw a body
+    models.fallen.pool.verts = models.fallen.pool.indices = 1u << 16;
     for (const int entity : alive) {
-      models.ragdolls.alive[entity].in.modelindex = kSoldier;
-      models.ragdolls.alive[entity].frame = models.ragdolls.frame;
+      models.fallen.living[entity].placed.modelindex = kSoldier;
     }
     state.models = &models;
-    state.on.ragdoll_gibs = state.on.gore = true;
+    state.on.ragdolls = true;
+    scene.game_fx = &module;
   }
   void place(int entity, int modelindex, float x) {
     cl::Placed p;
@@ -52,11 +60,11 @@ struct Scene {
   }
   // The drawer makes a body for `entity`, as it does when its model has room.
   void tear(int entity) {
-    cl::Ragdoll b;
+    cl::Fallen b;
+    b.used = b.burst = true;
     b.entity = entity;
-    b.gore = true;
-    models.ragdolls.bodies.push_back(b);
-    models.ragdolls.alive.erase(entity);
+    models.fallen.bodies.bodies.push_back(b);
+    models.fallen.living.erase(entity);
   }
   bool shown(int entity) const {
     for (const cl::Placed& p : frame.models)
@@ -73,10 +81,10 @@ TEST(a_gibbed_figures_pieces_are_hidden_only_while_a_body_is_torn_in_their_place
     s.place(9, kHead, 0);
     s.place(20, kGib, 4);
     s.step();
-    CHECK(s.frame.gore_kills.size() == 1 && s.frame.gore_kills[0] == 9);
+    CHECK(s.frame.burst_now.size() == 1 && s.frame.burst_now[0] == 9);
     CHECK(!s.shown(9) && !s.shown(20));
     if (room) s.tear(9);
-    s.models.ragdolls.alive.clear();
+    s.models.fallen.living.clear();
     s.place(21, kGib, 8);  // one more of its pieces a frame later
     for (int n = 0; n < 3; n++) {
       s.step();
@@ -95,7 +103,7 @@ TEST(of_two_gibbed_side_by_side_the_one_with_no_room_keeps_its_own_pieces) {
   s.step();
   CHECK(s.frame.models.empty());
   s.tear(9);
-  s.models.ragdolls.alive.clear();
+  s.models.fallen.living.clear();
   s.step();
   CHECK(!s.shown(9) && !s.shown(20));
   CHECK(s.shown(10) && s.shown(21));

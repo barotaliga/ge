@@ -156,6 +156,7 @@ bool locked_moved(const WayThrough& w, const ge::shooterbots::BotView& s, size_t
   if (kind == kLockedShown) return d.modelindex <= 0;
   if (kind == kLockedGone) return d.solid != sh::kSolidBsp;
   if (kind == kLockedLit) return d.solid == sh::kSolidBsp;
+  if (kind == kLockedRest) return dist(d.angles, w.locked_at[k]) < 1;
   return dist(kind != 0 ? d.angles : d.origin, w.locked_at[k]) >= 1;
 }
 
@@ -653,6 +654,23 @@ int64_t way_break_out(WayThrough& w, MapNav& nav, const ge::shooterbots::BotView
         w.log->push_back(line);
         told++;
       }
+    }
+    // And, when no way out was found, what he still has to do and what each step waits for.
+    for (size_t k = 0; b.links.empty() && k < w.steps.size(); k++) {
+      const WayStep& st = w.steps[k];
+      if (st.done) continue;
+      // A pressed button says no trigger box: where its node stands.
+      const sh::Vec3f at =
+          st.node >= 0 && length(st.lo) == 0 ? g.nodes[static_cast<size_t>(st.node)].origin : st.lo;
+      std::snprintf(line, sizeof line,
+                    "    undone: %s '%s' at %.0f %.0f %.0f node %d%s%s, %zu doors, target '%s'%s%s",
+                    way_kind_name(st.kind), st.name.c_str(), static_cast<double>(at.x),
+                    static_cast<double>(at.y), static_cast<double>(at.z), st.node,
+                    st.node >= 0 && reached[static_cast<size_t>(st.node)] ? " reached" : "",
+                    st.left_until > t ? " left" : "", st.doors.size(), st.target.c_str(),
+                    st.gate.empty() ? "" : ", waits for ",
+                    st.gate.empty() ? "" : st.gate.front().c_str());
+      w.log->push_back(line);
     }
   }
   if (b.links.empty()) return 0;

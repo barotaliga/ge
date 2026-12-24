@@ -21,23 +21,10 @@ namespace {
 
 constexpr float kStepHeight = 18;        // the move climbs a step this high without a jump
 constexpr float kStandingJump_s = 0.4f;  // a standing jump's link costs this much more, s
-constexpr float kFloorNormal = kNavFloorNormal;
 
 float across(Vec3f a, Vec3f b) {
   const float dx = b.x - a.x, dy = b.y - a.y;
   return root_of(dx * dx + dy * dy);
-}
-
-// Free, level floor straight back from `from`, away from `to`, for `dist` units.
-bool room_to_run_up(const MoveWorld& world, Vec3f from, Vec3f to, float dist) {
-  Vec3f dir{from.x - to.x, from.y - to.y, 0};
-  if (normalize(dir) == 0) return false;
-  const Vec3f back = mad(from, dist, dir);
-  const HullTrace along = player_trace(world, from, back);
-  if (along.fraction < 1 || along.startsolid) return false;
-  const HullTrace down = player_trace(world, back, {back.x, back.y, back.z - 2});
-  return down.fraction < 1 && !down.startsolid && down.plane.normal.z >= kFloorNormal &&
-         down.endpos.z >= from.z - 1 && down.endpos.z <= from.z + 1;
 }
 
 }  // namespace
@@ -277,7 +264,13 @@ NavBridgeCounts nav_bridge_pockets(const MoveWorld& world, const MoveSettings& m
                           {NavKind::jump, 0.75f},
                           {NavKind::jump, 0.5f},
                           {NavKind::jump, 0}};
-      for (const Way& w : ways) {
+      // No floor behind to run up on: the speeds a step or none gives first, the run's last (e3m7's
+      // rim over the lava, 16 wide, its jump lined up for in the wall behind to the end of the
+      // map).
+      const bool room = room_to_run_up(world, from, to, g.set.run_up);
+      const size_t order[2][5] = {{0, 3, 4, 1, 2}, {0, 1, 2, 3, 4}};
+      for (const size_t o : order[room ? 1 : 0]) {
+        const Way& w = ways[o];
         out.proofs++;
         const float speed = w.share * move.maxspeed;
         const NavProof pr = prove_link(

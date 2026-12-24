@@ -56,4 +56,13 @@ void nav_merge_pockets(const ge::shooter::MoveWorld& world, int32_t cols, int32_
                        const std::vector<std::pair<size_t, ge::shooter::Vec3f>>& pockets,
                        std::vector<std::vector<ge::shooter::Vec3f>>& col_floors, float chain = 0);
 
+// With no such room, the speed a step or two over a narrow floor still gives him before its lip
+// (16 units from a stand): a jump proven at it is pressed as a hop's, once he has it.
+inline constexpr float kShortRun = 160;
+
+// Free, level floor straight back from `from`, away from `to`, for `dist` units: the room a jump
+// at a run is run up in.
+bool room_to_run_up(const ge::shooter::MoveWorld& world, ge::shooter::Vec3f from,
+                    ge::shooter::Vec3f to, float dist);
+
 }  // namespace ge::shooterbots

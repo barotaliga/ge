@@ -1,7 +1,7 @@
 // Quake III's figure as meshes of the classic picture (q3_model_meshes.hpp).
 //
 // ge:summary The Quake III figure mesh builder: the figure's look, its parts a frame, its points
-// ge:keywords q3 q3-figure q3_figure_look add_q3_figure q3_figure_points limp-body shell
+// ge:keywords q3 q3-figure q3_figure_look add_q3_figure q3_figure_points shell
 // ge:skill classic brush morph render
 // ge:test tests/shooters_edge_q3_model_meshes_test.cpp
 #include "shooters_edge/q3/client/q3_model_meshes.hpp"
@@ -41,24 +41,15 @@ Q3FigurePlaces add_q3_figure(Q3MeshList& list, const brush::LightGrid& grid,
                          {&figure.torso, &figure_look.torso, &at.torso, pose.torso_before,
                           pose.torso_frame, pose.torso_back},
                          {&figure.head, &figure_look.head, &at.head, 0, 0, 0}};
-  const bool limp = !on.limp_positions.empty();
-  size_t first = 0;  // the part's first vertex of the limp body's
   for (const Part& part : parts) {
     if (on.headless && part.model == &figure.head) break;  // the head is the last part
     Q3ModelOnFrame model;
-    if (limp) {
-      const size_t n = size_t(part.model->levels[0].vertex_count()) * 3;
-      if (first + n > on.limp_positions.size() || first + n > on.limp_directions.size()) break;
-      model.positions = on.limp_positions.data() + first;
-      model.directions = on.limp_directions.data() + first;
-      first += n;
-    }
     model.model = part.model;
     model.look = part.look;
     model.before = part.before;
     model.frame = part.frame;
     model.back = part.back;
-    model.place = limp ? morph::TagPose{} : *part.place;  // a limp body's vertices are the world's
+    model.place = *part.place;
     model.lit_at = origin;
     model.shown = on.shown;
     model.clock_from = on.clock_from;
