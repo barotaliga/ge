@@ -1507,6 +1507,9 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         } else if (p.set.air_home && l.kind == NavKind::jump && (p.harm_far || p.deep_jump) &&
                    fly_home(g.move, p, s, B, w)) {
           because = "in the air: the keys bringing the landing onto the target";
+        } else if (p.set.air_home && l.kind == NavKind::jump && (p.harm_far || p.deep_jump) &&
+                   fly_back(g.move, p, s, B, msec, w)) {
+          because = "in the air: braking, the landing is past the ledge";
         } else if (!p.set.air_steer || speed < kAirSlow || err_abs > kAirGiveUp) {
           // Slow (straight up off a standing jump), or the aim behind (passed over it): the view
           // at the aim and forward, as the proof flew.
@@ -1642,8 +1645,12 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       // (`board_free`) Onto a moving platform standing at its stop (no mover in the way): the walk
       // the move proved, crack and all, is left to the keys.
       if (p.set.board_free && boards_platform(g, l, a, b)) p.brink_free = true;
-      // The harm itself, where the nav kept the only way off (`nav_close_harm`): waded.
-      if ((static_cast<size_t>(b) < g.harm.size() && g.harm[static_cast<size_t>(b)]) ||
+      // The harm itself, where the nav kept the only way off (`nav_close_harm`): waded. The same
+      // for a proved walk through slime at the ankles, from a step before it on: the guard held him
+      // a step short of the one link that goes in (e4m5's lift in a slime pool: eight minutes).
+      if (nav_harm_at(g, b) || wades_over(p, s, l, node(g, a).origin, B) ||
+          (l2 != nullptr && across(s.origin, B) < kWadeNear &&
+           wades_over(p, s, *l2, B, node(g, after_next).origin)) ||
           drop_clears_harm(p, s, l, node(g, a).origin, B))
         p.brink_free = true;
       // (`liplook`) Near lava or slime the look runs `lip_look_s` ahead at the run's speed: a
@@ -1665,6 +1672,11 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         target = corner_target(s, B, l2 != nullptr ? node(g, after_next).origin : B);
       if (p.set.rim_mid && s.onground && s.world != nullptr && l.kind == NavKind::walk)
         target = mid_floor(p, *s.world, s.origin, target);
+      // At the lip of a way down past harm he looks where he comes down: with the view kept off the
+      // lava the way was never proved from there, and the brink's guard held him (e1m8's top: two
+      // minutes of every run).
+      if (s.onground && l.kind == NavKind::drop && drop_by_harm(p, s, l, node(g, a).origin, B))
+        target = B;
       // A player standing on the way (`ahead_bodies`): round him; no room: wait, then walk at him.
       Vec3f round;
       const bool body = foreseeing && p.set.ahead_bodies &&

@@ -61,8 +61,8 @@ void nav_merge_pockets(const ge::shooter::MoveWorld& world, int32_t cols, int32_
 inline constexpr float kShortRun = 160;
 
 // Free, level floor straight back from `from`, away from `to`, for `dist` units: the room a jump
-// at a run is run up in.
+// at a run is run up in. With a `step`, a floor that far up or down is as good.
 bool room_to_run_up(const ge::shooter::MoveWorld& world, ge::shooter::Vec3f from,
-                    ge::shooter::Vec3f to, float dist);
+                    ge::shooter::Vec3f to, float dist, float step = 0);
 
 }  // namespace ge::shooterbots

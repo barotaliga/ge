@@ -24,6 +24,7 @@
 
 #include "bot/brain/buttons.hpp"
 #include "bot/brain/entities.hpp"
+#include "bot/brain/pilot_movers.hpp"
 #include "brush/map.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -1115,6 +1116,8 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
           continue;
         if (w.node_door[static_cast<size_t>(l.to)] == e || on_sill || through ||
             hits(n.origin, to) ||
+            (l.kind == sb::NavKind::walk && l.mover == e &&  // past its edge, no room to go by
+             sb::pilot_parts::slot_beside(nav.world, n.origin, to, d.absmin, d.absmax)) ||
             (falls &&
              (hits(n.origin, {to.x, to.y, n.origin.z}) || hits({to.x, to.y, n.origin.z}, to))))
           w.crossings.push_back({li, static_cast<int32_t>(a), e});
@@ -1135,6 +1138,13 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
           w.locked_turns.erase(w.locked_turns.begin() + at);
         }
   w.locked_back.assign(w.locked.size(), 0);
+  // A Quake door his key opened stays open for good: taken for one that shuts again, e4m2's last
+  // gate turned him round on its sill, back across the map for a step he had left on this side.
+  const auto stays_open = [&](int32_t door) {
+    return quake_keys &&
+           std::any_of(w.key_doors.begin(), w.key_doors.end(),
+                       [&](const WayThrough::KeyDoor& kd) { return kd.door == door; });
+  };
   for (const EntityBlock& b : blocks) {
     const char* cn = sb::block_value(b, "classname");
     const char* model = sb::block_value(b, "model");
@@ -1146,7 +1156,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     if (back <= 0 || (flags && (std::atoi(flags) & kToggles) != 0)) continue;
     const int e = edict_of(s, model);
     for (size_t k = 0; k < w.locked.size(); k++)
-      if (w.locked[k] == e) w.locked_back[k] = back;
+      if (w.locked[k] == e && !stays_open(e)) w.locked_back[k] = back;
   }
   // The walls still to be put up, and the steps that do it.
   for (const EntityBlock& b : blocks) {

@@ -51,6 +51,12 @@ bool from_take_off(NavKind k, Vec3f b, Vec3f lo, Vec3f hi);
 // door, lowered into the slime pit it is jumped across, held the bot at the ledge for good).
 bool leaf_in_way(Vec3f a, Vec3f b, bool leap, Vec3f lo, Vec3f hi);
 
+// Whether a walk from `a` to `b` that only grazes a shut door's box (`lo`..`hi`) goes through a
+// slot between the door and a wall of map `w`: his box has no `kSlotRoom` further from the door.
+// Nobody threads one (e4m2's barred gate: he pressed at the post beside the shut half of it for two
+// minutes at a time), so the door shuts it with its own doorway.
+bool slot_beside(const MoveWorld& w, Vec3f a, Vec3f b, Vec3f lo, Vec3f hi);
+
 // How far aside (x or y) to walk link `l` from `a` to `b` past the edge of its open door's leaf,
 // which stands a little into the way; none when nothing stands in it, or too much, or a wall stands
 // where he would go. A sliding door that keeps a lip leaves a doorway narrower than its frame, and
