@@ -60,10 +60,8 @@ constexpr Choice kRulesets[] = {
     {"NONE", "default"}, {"SMACKDOWN", "smackdown"},     {"SMACKDRIVE", "smackdrive"},
     {"QCON", "qcon"},    {"THUNDERDOME", "thunderdome"}, {"MTFL", "mtfl"}};
 constexpr Choice kSides[] = {{"LEFT", "left"}, {"RIGHT", "right"}};
-// Whose a part of classic remix is (client/remix.hpp's cr_ settings): the played game's own, or
-// one game's by its id.
-constexpr Choice kRemixWhose[] = {{"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}};
-// Whose the monsters are (profiles/remix_monsters.hpp).
+// Whose a part of classic remix is (client/remix.hpp's cr_ settings) is the played game's own, or
+// one game's by its id. Whose the monsters are (profiles/remix_monsters.hpp).
 constexpr Choice kRemixMonsters[] = {{"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}};
 // Whose the items are: Shooter's Edge's own too, which need no second game.
 constexpr Choice kRemixItems[] = {{"OWN", ""},
