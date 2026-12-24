@@ -46,9 +46,10 @@ enum class PaneState : uint8_t { home, away, gone };
 // corners (x y z, world m) of every face of `kinds` (a bit a Kind) a room's picture shows, the
 // world's own first (`still` corners), then each brush model's in one run (`models`: the first
 // corner and how many, a model of the map) at its own place. `holes` (BspDraw::face_holes): the
-// faces left out, for what shows through a grate stands behind it.
+// faces left out, for what shows through a grate stands behind it. `sky`: the faces the map shows
+// its sky on, apart, for rooms lie behind them that no mirror may show.
 struct RoomShape {
-  std::vector<float> corners;
+  std::vector<float> corners, sky;
   uint32_t still = 0;
   std::vector<std::array<uint32_t, 2>> models;
 };

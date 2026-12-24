@@ -183,6 +183,7 @@ TEST(a_rooms_shape_is_its_walls_then_each_models) {
   CHECK(shape.corners == (std::vector<float>{0, 0, 0, 0, 1, 0, 0, 2, 0,  //
                                              3, 0, 0, 3, 1, 0, 3, 2, 0}));
   CHECK(shape.still == 3);
+  CHECK(shape.sky == (std::vector<float>{4, 0, 0, 4, 1, 0, 4, 2, 0}));
 
   // Model 1 a quarter turn about the upright and lifted; model 2 has nothing to show.
   br::app::GpuMover rows[3] = {};

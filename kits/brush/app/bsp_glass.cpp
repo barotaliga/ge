@@ -60,7 +60,7 @@ bool lamp_on(const Map& map, const glass::Sheet& s, const r::Glass::Bounds& b, c
   return line_clear(map, pane, lamp);
 }
 
-// The kinds of face a room's picture shows by their own triangles: all but the sky and the panes.
+// The kinds of face a room's picture shows as walls: all but the sky and the panes.
 uint32_t kinds_in_rooms(const BspDraw& d) {
   uint32_t kinds = 1u << kSolid;
   for (Kind k : {kWarp, kTele, kWater, kSlime, kLava, kWaterFall, kSlimeFall, kLavaFall})
@@ -72,19 +72,23 @@ uint32_t kinds_in_rooms(const BspDraw& d) {
 
 RoomShape room_shape(const Scene& s, uint32_t kinds, std::span<const uint8_t> holes) {
   RoomShape out;
-  const auto add = [&](size_t f, bool moves) {
-    if (f >= s.face_runs.size() || s.face_runs[f][1] < 3 || (f < holes.size() && holes[f] != 0))
-      return;
+  const auto put = [&](size_t f, std::vector<float>& into) {
     const auto [first, count] = s.face_runs[f];
-    const DrawVertex& v = s.vertices[s.indices[first]];
-    bool drawn = false;
-    for (int k = 0; k < kKinds; ++k)
-      drawn = drawn || ((kinds >> k & 1u) != 0 && in_draw(v, moves, Kind(k)));
-    if (!drawn) return;
     for (uint32_t i = first; i < first + count; ++i) {
       const float* p = s.vertices[s.indices[i]].pos;
-      out.corners.insert(out.corners.end(), p, p + 3);
+      into.insert(into.end(), p, p + 3);
     }
+  };
+  const auto add = [&](size_t f, bool moves) {
+    if (f >= s.face_runs.size() || s.face_runs[f][1] < 3) return;
+    const DrawVertex& v = s.vertices[s.indices[s.face_runs[f][0]]];
+    if (v.kind == kSky) {
+      if (!moves) put(f, out.sky);
+      return;
+    }
+    if (f < holes.size() && holes[f] != 0) return;
+    for (int k = 0; k < kKinds; ++k)
+      if ((kinds >> k & 1u) != 0 && in_draw(v, moves, Kind(k))) return put(f, out.corners);
   };
   const std::vector<Model>& models = s.map.models;
   std::vector<uint8_t> of_model(s.face_runs.size(), 0);
@@ -216,8 +220,9 @@ void prepare_bsp_glass(gpu::Device& device, const BspDraw& d, BspGlass& g, const
     GE_ZONE("bsp.glass.shape");
     g.shape_kinds = kinds;
     g.shape = room_shape(*d.scene, kinds, d.face_holes);
-    r::set_glass_level(device, g.glass, g.shape.corners, g.shape.still);
+    r::set_glass_level(device, g.glass, g.shape.corners, g.shape.still, g.shape.sky);
     g.shape.corners = {};
+    g.shape.sky = {};
   }
   const Map& map = d.scene->map;
   const size_t sheets = g.windows.plan.sheets.size();
