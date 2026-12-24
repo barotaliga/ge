@@ -12,10 +12,13 @@
 //   ear held to `ear_most`, and played as one voice, so a hall of sixty torches takes one voice and
 //   sounds from the side most of it is on. Its gain is the two ears' total: 1 is one loop heard
 //   whole, and several near are louder than that.
+// - ONE PLAYED ONCE (`once_fall`; `GameAdapter::once`) is steered by the channels, whose fall-off
+//   starts at the ear: the same line past `full_units`, and within it at most `full_units *
+//   fall_per_unit` louder than whole (a sixteenth, half a decibel, for Quake III Arena's).
 //
 // ge:summary How far a classic game's looping sounds carry, and copies of one summed to one voice
 // ge:keywords loop-law looping-sounds fall-off full-volume loop-reach merged-loop speaker fire
-// ge:keywords loop_ear loop_merge loop_reach ear_most copies torches machines
+// ge:keywords once_fall one-shot loop_ear loop_merge loop_reach ear_most copies torches machines
 // ge:skill classic audio
 // ge:test tests/shooters_edge_loop_law_test.cpp
 #pragma once
@@ -32,6 +35,16 @@ struct LoopLaw {
 
 // Where a loop of `law` is gone, in units.
 constexpr double loop_reach(const LoopLaw& law) { return law.full_units + 1 / law.fall_per_unit; }
+
+// A sound played once under `law`, for channels that fall off from the ear: what its volume is
+// multiplied by and the fall-off a unit.
+struct OnceFall {
+  double volume = 1, attenuation = 0;
+};
+constexpr OnceFall once_fall(const LoopLaw& law) {
+  const double at_ear = 1 + law.full_units * law.fall_per_unit;
+  return {at_ear, law.fall_per_unit / at_ear};
+}
 
 struct LoopEars {
   double left = 0, right = 0;

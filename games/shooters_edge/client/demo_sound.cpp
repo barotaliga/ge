@@ -620,6 +620,12 @@ void DemoSounds::start(const DemoState& s, const DemoSound& d) {
   e.at = at_of(d.origin);
   e.volume = d.volume * volume_;
   e.attenuation = d.attenuation / kUnitsPerAttenuation;
+  // By the law the game states; the listener's own, heard whole wherever it is, is left alone.
+  if (game_.once != nullptr && d.attenuation > 0 && (d.entity < 0 || d.entity != listener_)) {
+    const ge::classic::OnceFall fall = ge::classic::once_fall(*game_.once);
+    e.volume *= static_cast<float>(fall.volume);
+    e.attenuation = d.attenuation * static_cast<float>(fall.attenuation);
+  }
   e.loop = au::Loop::once;
   channels_.play(*pcm, e);
   stats_.started++;
@@ -631,6 +637,7 @@ void DemoSounds::frame(const DemoState& s, int listener, float dt) {
 
 void DemoSounds::frame(const DemoState& s, std::span<const DemoSound> started,
                        std::span<const std::pair<int, int>> stopped, int listener, float dt) {
+  listener_ = listener;
   // s_upscale turned since the list was read: each sound read again from the copy it now names
   // (already playing ones finish as they are).
   if ((enhanced_ != nullptr && *enhanced_) != listed_enhanced_ ||
