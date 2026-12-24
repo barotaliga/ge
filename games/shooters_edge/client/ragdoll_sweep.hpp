@@ -11,7 +11,7 @@
 #include <cstdint>
 
 #include "brush/trace.hpp"
-#include "ragdoll/body.hpp"
+#include "ragdoll/world.hpp"
 #include "shooter/hull.hpp"
 
 namespace shooters_edge::client {

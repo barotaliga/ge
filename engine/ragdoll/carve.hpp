@@ -101,7 +101,8 @@ struct RawIndex {
 void raw_index(const Carving& carving, const Corpse& corpse, RawIndex& out);
 
 // The added vertices as the corpse carries them now, into `out`: a place for every vertex, the
-// first Carving::verts of them written by carry_skin before.
+// first Carving::verts of them written by carry_skin before. A stump that no tear has laid bare
+// waits at its part's centre.
 void carry_raw(const Carving& carving, const Raw& raw, const Corpse& corpse, std::span<Vec3> out);
 
 // The inside of a body: RGBA8, `kFleshSize` square, three bands from top to bottom (flesh, guts,

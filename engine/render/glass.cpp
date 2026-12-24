@@ -281,13 +281,16 @@ void create_glass(gpu::Device& device, gpu::PipelineSet& pipelines, Glass& g,
   g.settings = settings;
   g.settings.rooms = std::clamp(settings.rooms, 1u, kMaxGlassRooms);
   uint32_t soft = 0;
-  while ((g.settings.size >> (soft + 1)) >= 3) ++soft;
+  g.settings.fine = std::max(settings.fine, 1u);
+  const uint32_t kept = g.settings.size / g.settings.fine;
+  while ((kept >> (soft + 1)) >= 3) ++soft;
   create_room_probe(device, pipelines, g.rooms,
-                    {.size = g.settings.size,
+                    {.size = kept,
                      .soft = soft,
                      .rooms = g.settings.rooms,
                      .still = true,
-                     .sky = g.settings.sky});
+                     .sky = g.settings.sky,
+                     .fine = g.settings.fine});
   g.kept.assign(g.settings.rooms, {});
   const auto use = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
   const uint32_t n = g.settings.size;
@@ -593,7 +596,7 @@ const GlassWork& prepare_glass(gpu::Device& device, Glass& g, const FrameView& v
       static_cast<float>(g.settings.reflect),
       static_cast<float>(g.settings.dirt),
       static_cast<float>(g.rooms.levels - 1),
-      static_cast<float>(g.settings.size),
+      static_cast<float>(g.rooms.size),
       static_cast<float>(2 * std::tan(view.fov_y / 2) / static_cast<double>(frame.size[1])),
       static_cast<float>(count),
       static_cast<float>(g.settings.waver),

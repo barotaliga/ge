@@ -1,5 +1,5 @@
 // SMALL TURNS: a rotation as the vector it turns round times its angle, and back, and a joint's
-// turn split into the three angles its ranges are written in. Internal to the limp body's solver
+// turn split into the three angles its ranges are written in. Internal to the corpse's solver
 // and the muscles.
 //
 // ge:summary Rotations as turn vectors, and a joint's flex, side and twist angles

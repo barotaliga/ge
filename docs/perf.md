@@ -1069,6 +1069,22 @@ its shape, three small turns a bone a pass:
 Not taken: a turn found exactly in one step (33 µs). The slow approach about a long bone's own line
 is what stops a landed body ringing, and its skin stretched further.
 
+## A torn body's inside
+
+`carry_raw`, a call a frame for each body with a joint torn, carried every stump a tear could ever lay
+bare: 7,600 to 12,800 vertices on seven creatures of 250 to 870 vertices, of which one to three joints'
+worth are drawn. Now it carries those, and the rest wait at their part's centre. The best of 300 calls,
+`-O2`, the container:
+
+| Creature | Its own skin | The inside before | After |
+| --- | --- | --- | --- |
+| 254 vertices, 2 joints torn | 10 µs | 155 µs | 17 µs |
+| 271 vertices, 3 joints torn | 7 µs | 73 µs | 13 µs |
+| 495 vertices, 1 joint torn | 12 µs | 104 µs | 19 µs |
+| 865 vertices, 1 joint torn | 19 µs | 154 µs | 21 µs |
+
+Every vertex that is drawn keeps its bits. Where: `engine/ragdoll/carve.cpp`.
+
 ## The upscalers from half size
 
 Shooter's Edge draws at `r_scale 0.5` and enlarges the picture by `r_scale_smooth`. Quake's demo1,

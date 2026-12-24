@@ -1,7 +1,7 @@
 ---
 title: Where riflemen watch a door from far off, the plan opens it and steps out of their line
 date: 2026-12-23
-scope: games/shooters_edge/rtcw/server/rtcw_tester_plans_6_7.cpp
+scope: games/shooters_edge/rtcw/server/rtcw_tester_plans.hpp
 concepts: [level-plan, door, doorway, deaths, castle, rtcw]
 ---
 

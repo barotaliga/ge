@@ -1,5 +1,4 @@
-// The campaign's level handed to the shared way search, and what is asked of it
-// (rtcw_tester_way.hpp).
+// The campaign's level handed to the shared way search (rtcw_tester_way.hpp).
 //
 // ge:summary The campaign's sweeps, doors, traps and moving brushes for the shared way search
 // ge:keywords rtcw tester way-finding way_level sweep zone thing door trap lava
@@ -20,6 +19,7 @@ namespace {
 using sb::WayPose;
 using sb::WayZoneKind;
 
+constexpr float kHatchSpare = 4;   // what a hatch and what is laid against it overlap by
 constexpr float kUseNear = 16;     // an unseen use area this near a door is on it
 constexpr int32_t kRealHarm = 50;  // a place that takes this at a touch is a wall while it does
 constexpr int32_t kBySteps = 8;    // a button's spawnflag: it is pressed by who touches it
@@ -27,9 +27,7 @@ constexpr int32_t kSlick = 0x2;    // the top of a banister: he slides off
 constexpr float kDoorSeconds = 1, kBreakSeconds = 1;
 constexpr float kPlateSeconds = 4;  // a step on what it sets off, that nobody asked for
 constexpr float kPlateWide = 6, kPlateHigh = 16;  // about it, where his foot may touch
-constexpr float kHalfWide = 18;                   // his body, from its middle to its side
-constexpr float kPlaceApart = 8.5f;  // from a place of the search's to the nearest, at the most
-constexpr float kUpToAir = 480;      // water he rises through
+constexpr float kUpToAir = 480;                   // water he rises through
 constexpr float kSprints = gc::kRtcwSprintSpeedScale / gc::kRtcwRunSpeedScale;
 constexpr float kAfloat = 14;              // his origin under the water's top, afloat
 constexpr int32_t kFieldThings = 1 << 16;  // a field's number among what may change
@@ -46,84 +44,69 @@ float fall_harm(float height) {
   return 0;
 }
 
-// The level as the search's callbacks see it.
-struct Asked {
-  const RtcwGameRules* r = nullptr;
-  const RtcwWays::Known* known = nullptr;
-  int32_t slot = 0;
-  int32_t trigger = -1, handled = -1;  // what he must touch at the way's end, and see
-  // The lines a shot or a look goes: to this point of the entity, or from these eyes.
-  int32_t marked = -1;
-  sh::Vec3f mark{};
-  float room = 0;  // clear over and under such a line
-  std::span<const sh::Vec3f> eyes{};
-};
+// A line somebody looks or shoots along, over the level as it stands but for what gives way: what
+// only stops bodies does not stop it. A short one feels for a wall or a floor.
+constexpr float kLooks = 100;
 
-// A line somebody looks along, over the level as it stands: nothing is left out of it.
-bool looks(const Asked& a, sh::Vec3f from, sh::Vec3f to, sb::WayTouch& out) {
-  const bool aims = a.marked >= 0 && to == a.mark;
-  if (!aims && std::ranges::find(a.eyes, from) == a.eyes.end()) return false;
-  const auto line = [&](sh::Vec3f start, sh::Vec3f end) {
-    return ge::gen3::space_trace(a.r->space, a.r->game.ents.data(), start, {}, {}, end, a.slot,
-                                 aims ? gc::rtcw_mask_shot(true) : gc::kRtcwSolid);
-  };
-  RtcwTrace met = line(from, to);
-  // Not one that only just grazes past something: his fire strays.
-  for (const float off : {-a.room, a.room})
-    if (aims && a.room > 0 && met.entity == a.marked) {
-      const sh::Vec3f over{0, 0, off};
-      met = line(from + over, to + over);
-    }
-  out.share = aims && met.entity == a.marked ? 1 : met.fraction;
-  out.at = met.end;
-  return true;
+// A way out below him has him before the ground does, however deep the shaft under it.
+void caught(const RtcwWayLevel& k, sh::Vec3f from, sb::WayTouch& out) {
+  const sb::WayWalker& body = rtcw_way_body();
+  if (out.inside || from.x != out.at.x || from.y != out.at.y || out.at.z >= from.z) return;
+  for (const RtcwShared& box : k.outs) {
+    if (from.x + body.maxs.x <= box.absmin.x || from.x + body.mins.x >= box.absmax.x ||
+        from.y + body.maxs.y <= box.absmin.y || from.y + body.mins.y >= box.absmax.y)
+      continue;
+    const float rests = (box.absmin.z + box.absmax.z) * 0.5f - body.mins.z;
+    if (from.z + body.mins.z < box.absmax.z || rests <= out.at.z) continue;
+    out.share *= (from.z - rests) / (from.z - out.at.z);
+    out.at.z = rests;
+    out.normal = {0, 0, 1};
+    out.rungs = out.slick = false;
+  }
 }
 
 sb::WayTouch sweep(const void* ctx, sh::Vec3f from, sh::Vec3f to, WayPose pose, bool barred_open) {
-  const Asked& a = *static_cast<const Asked*>(ctx);
+  const RtcwWayLevel& k = *static_cast<const RtcwWayLevel*>(ctx);
   sb::WayTouch out;
-  if (pose == WayPose::point && looks(a, from, to, out)) return out;
   const sb::WayWalker& body = rtcw_way_body();
-  const RtcwEnt* ents = (barred_open ? a.known->unbarred : a.known->ents).data();
+  const RtcwEnt* ents = (barred_open ? k.unbarred : k.ents).data();
   sh::Vec3f top = body.maxs;
   if (pose == WayPose::low) top.z = body.low_top;
-  const RtcwTrace met = pose == WayPose::point
-                            ? ge::gen3::space_trace(a.r->space, ents, from, {}, {}, to, a.slot,
-                                                    gc::kRtcwMaskPlayerSolid)
-                            : ge::gen3::space_trace_capsule(a.r->space, ents, from, body.mins, top,
-                                                            to, a.slot, gc::kRtcwMaskPlayerSolid);
+  const bool looks = pose == WayPose::point && sh::length(to - from) > kLooks;
+  const RtcwTrace met =
+      pose == WayPose::point
+          ? ge::gen3::space_trace(k.rules->space, ents, from, {}, {}, to, k.slot,
+                                  looks ? gc::rtcw_mask_shot(true) : gc::kRtcwMaskPlayerSolid)
+          : ge::gen3::space_trace_capsule(k.rules->space, ents, from, body.mins, top, to, k.slot,
+                                          gc::kRtcwMaskPlayerSolid);
   out.inside = met.start_solid || met.all_solid;
   out.share = out.inside ? 0 : met.fraction;
   out.at = out.inside ? from : met.end;
-  if (met.fraction == 1) return out;
-  out.normal = met.normal;
-  out.rungs = (met.surface_flags & gc::kRtcwSurfLadder) != 0;
-  out.slick = (met.surface_flags & kSlick) != 0;
+  if (met.fraction < 1) {
+    out.normal = met.normal;
+    out.rungs = (met.surface_flags & gc::kRtcwSurfLadder) != 0;
+    out.slick = (met.surface_flags & kSlick) != 0;
+  }
+  // A look at a thing itself is a clear one, though the thing stops it before its middle.
+  if (looks && met.fraction < 1 && met.entity >= kRtcwGameClients &&
+      met.entity < gc::kRtcwEntityWorld && !out.inside) {
+    const RtcwShared& box = k.rules->game.ents[size_t(met.entity)].r;
+    const auto in = [](float a, float lo, float hi) { return a >= lo && a <= hi; };
+    if (in(to.x, box.absmin.x, box.absmax.x) && in(to.y, box.absmin.y, box.absmax.y) &&
+        in(to.z, box.absmin.z, box.absmax.z)) {
+      out.share = 1;
+      out.at = to;
+    }
+  }
+  if (!looks) caught(k, from, out);
   return out;
 }
 
 sb::WayLiquid liquid(const void* ctx, sh::Vec3f p) {
-  const Asked& a = *static_cast<const Asked*>(ctx);
-  const int32_t in = ge::gen3::space_point_contents(a.r->space, a.known->ents.data(), p, a.slot);
+  const RtcwWayLevel& k = *static_cast<const RtcwWayLevel*>(ctx);
+  const int32_t in = ge::gen3::space_point_contents(k.rules->space, k.ents.data(), p, k.slot);
   if ((in & (gc::kRtcwLava | gc::kRtcwSlime)) != 0) return sb::WayLiquid::burning;
   return (in & gc::kRtcwWater) != 0 ? sb::WayLiquid::water : sb::WayLiquid::none;
-}
-
-// Whether a body at the way's end touches the trigger's own shape and sees the switch.
-bool comes_by(const void* ctx, sh::Vec3f at, WayPose pose) {
-  const Asked& a = *static_cast<const Asked*>(ctx);
-  const sb::WayWalker& body = rtcw_way_body();
-  sh::Vec3f top = body.maxs;
-  if (pose == WayPose::low) top.z = body.low_top;
-  if (a.trigger >= 0 && !ge::gen3::space_contact_capsule(a.r->space, at + body.mins, at + top,
-                                                         a.r->game.ents[size_t(a.trigger)]))
-    return false;
-  if (a.handled < 0) return true;
-  const RtcwShared& box = a.r->game.ents[size_t(a.handled)].r;
-  const RtcwTrace line =
-      ge::gen3::space_trace(a.r->space, a.r->game.ents.data(), at + sh::Vec3f{0, 0, body.eyes}, {},
-                            {}, (box.absmin + box.absmax) * 0.5f, a.slot, gc::rtcw_mask_shot(true));
-  return line.fraction == 1 || line.entity == a.handled;
 }
 
 // Whether the player can have `door` opened from where it stands: it is locked to nobody, or to
@@ -135,9 +118,13 @@ bool leaf_opens(const RtcwGameRules& r, const RtcwDoorPart& door) {
   const RtcwShared& box = r.game.ents[size_t(door.entity)].r;
   const sh::Vec3f wide{kUseNear, kUseNear, kUseNear};
   const sh::Vec3f lo = box.absmin - wide, hi = box.absmax + wide;
+  // A hatch he is over: the area under it is out of his reach.
+  const float feet = r.game.clients[0].origin[2] + rtcw_way_body().mins.z;
+  const bool over = feet > (box.absmin.z + box.absmax.z) * 0.5f - 1;
   for (const RtcwSpEntity& e : r.game.sp) {
     if (e.class_name != "func_invisible_user" || e.target != door.name) continue;
     const RtcwShared& area = r.game.ents[size_t(e.number)].r;
+    if (over && area.absmax.z <= box.absmin.z + kHatchSpare) continue;
     if (area.absmax.x >= lo.x && area.absmin.x <= hi.x && area.absmax.y >= lo.y &&
         area.absmin.y <= hi.y && area.absmax.z >= lo.z && area.absmin.z <= hi.z)
       return true;
@@ -166,7 +153,7 @@ bool swings(const RtcwGameRules& r, const RtcwShared& box) {
 }
 
 // The level's brushes, each as what it is to him: a wall, what gives way, or what is shut.
-void read_brushes(const RtcwGameRules& r, RtcwWays::Known& k) {
+void read_brushes(const RtcwGameRules& r, RtcwWayLevel& k) {
   k.ents = r.game.ents;
   const auto gone = [](std::vector<RtcwEnt>& all, size_t i) { all[i].r.contents = 0; };
   for (size_t i = 0; i < size_t(kRtcwGameClients); ++i) gone(k.ents, i);
@@ -197,7 +184,7 @@ void read_brushes(const RtcwGameRules& r, RtcwWays::Known& k) {
 }
 
 // What a step on it sets off, and what hurts.
-void read_risks(const RtcwGameRules& r, RtcwWays::Known& k) {
+void read_risks(const RtcwGameRules& r, RtcwWayLevel& k) {
   for (const RtcwSpEntity& e : r.game.sp) {
     if (e.spawn != kRtcwSpawnFuncButton || (e.spawnflags & kBySteps) == 0) continue;
     const RtcwShared& box = r.game.ents[size_t(e.number)].r;
@@ -215,29 +202,31 @@ void read_risks(const RtcwGameRules& r, RtcwWays::Known& k) {
   }
 }
 
-// The level as it stands now.
-sb::WayLevel level_of(const Asked& a, RtcwWays::Known& k) {
-  k.zones.clear();
-  k.things.clear();
-  read_brushes(*a.r, k);
-  read_risks(*a.r, k);
-  sb::WayLevel level;
-  level.ctx = &a;
-  level.sweep = sweep;
-  level.liquid = liquid;
-  level.zones = k.zones;
-  level.things = k.things;
-  return level;
-}
-
-sb::Way ask(const Asked& a, RtcwWays& ways, sb::WayGoal goal) {
-  RtcwWays::Known& k = *ways.known;
-  const gc::RtcwPlayerState& ps = a.r->game.clients[size_t(a.slot)];
-  return k.search.find(level_of(a, k), {ps.origin[0], ps.origin[1], ps.origin[2]}, goal,
-                       float(ps.stats[gc::kRtcwStatHealth]));
+// The ways out that are there to be come to.
+void read_outs(const RtcwGameRules& r, RtcwWayLevel& k) {
+  for (const RtcwSpEntity& e : r.game.sp) {
+    const RtcwShared& box = r.game.ents[size_t(&e - r.game.sp.data())].r;
+    if (e.number < 0 || !rtcw_way_out(r, e) || !box.linked) continue;
+    k.outs.push_back(box);
+    k.things.push_back({kFieldThings + e.number, box.absmin, box.absmax, 1});
+  }
 }
 
 }  // namespace
+
+bool rtcw_way_out(const RtcwGameRules& r, const RtcwSpEntity& e) {
+  constexpr std::array<std::string_view, 3> kNames = {"endmap", "endmapb", "realend"};
+  if (e.class_name != "ai_trigger" || e.ai_name != "player" ||
+      std::ranges::find(kNames, e.target) == kNames.end())
+    return false;
+  // A script may leave the event empty: the level then ends elsewhere.
+  for (const RtcwCampaignScript& s : r.campaign.scripts) {
+    if (!s.script.player) continue;
+    const int at = rtcw_script_answer(s.script, uint8_t(RtcwCastEvent::kTrigger), e.target);
+    return at >= 0 && !s.script.events[size_t(at)].actions.empty();
+  }
+  return true;
+}
 
 const sb::WayWalker& rtcw_way_body() {
   static const sb::WayWalker body = [] {
@@ -290,11 +279,6 @@ const RtcwDoorPart* rtcw_way_leaf(const RtcwGameRules& r, const RtcwDoorPart& do
   return nullptr;
 }
 
-void rtcw_way_forget(RtcwWays& ways, sh::Vec3f at, float within) {
-  const sh::Vec3f wide{within, within, within};
-  ways.known->memory.forget(at - wide, at + wide);
-}
-
 bool rtcw_way_air(const RtcwGameRules& r, int32_t slot, sh::Vec3f at) {
   const sb::WayWalker& body = rtcw_way_body();
   const auto up = [&](sh::Vec3f from, sh::Vec3f mins, sh::Vec3f maxs) {
@@ -308,59 +292,22 @@ bool rtcw_way_air(const RtcwGameRules& r, int32_t slot, sh::Vec3f at) {
   return !top.start_solid && up(at, body.mins, body.maxs).z >= top.end.z - kAfloat;
 }
 
-sb::Way rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, int32_t slot, sh::Vec3f lo,
-                      sh::Vec3f hi, int32_t trigger, int32_t handled, float most_s) {
-  Asked a{&r, ways.known.get(), slot, trigger, handled};
-  // A place he is to stand right on: the search's places lie so far apart that he may come to one
-  // beside it, and goes the last of it straight.
-  for (const int i : {0, 1})
-    if (hi[i] - lo[i] < (kPlaceApart - kHalfWide) * 2) {
-      const float middle = (lo[i] + hi[i]) * 0.5f;
-      lo[i] = middle + kHalfWide - kPlaceApart;
-      hi[i] = middle - kHalfWide + kPlaceApart;
-    }
-  sb::WayGoal goal = sb::way_to_box(lo, hi);
-  goal.shape = comes_by;
-  goal.most_s = most_s;
-  goal.ctx = &a;
-  sb::Way way = ask(a, ways, goal);
-  if (way.found || handled < 0) return way;
-  a.handled = -1;  // from where he does not see it, then
-  return ask(a, ways, goal);
-}
-
-std::vector<int32_t> rtcw_way_bars(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
-                                   sh::Vec3f lo, sh::Vec3f hi) {
-  const Asked a{&r, ways.known.get(), slot};
-  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
-  return sb::way_barred(level_of(a, *ways.known), rtcw_way_body(),
-                        {ps.origin[0], ps.origin[1], ps.origin[2]}, sb::way_to_box(lo, hi))
-      .things;
-}
-
-sb::Way rtcw_way_sight(const RtcwGameRules& r, RtcwWays& ways, int32_t slot, sh::Vec3f mark,
-                       int32_t entity, float clear, float most, float room) {
-  Asked a{&r, ways.known.get(), slot};
-  a.marked = entity;
-  a.mark = mark;
-  a.room = room;
-  sb::WayGoal goal;
-  goal.aim = sb::WayAim::sight;
-  goal.mark = mark;
-  goal.nearest = clear;
-  goal.furthest = most;
-  return ask(a, ways, goal);
-}
-
-sb::Way rtcw_way_cover(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
-                       std::span<const sh::Vec3f> eyes, float most) {
-  Asked a{&r, ways.known.get(), slot};
-  a.eyes = eyes;
-  sb::WayGoal goal;
-  goal.aim = sb::WayAim::hidden;
-  goal.eyes = eyes;
-  goal.most_s = most;
-  return ask(a, ways, goal);
+sb::WayLevel RtcwWayLevel::read(const RtcwGameRules& r, int32_t of) {
+  rules = &r;
+  slot = of;
+  zones.clear();
+  things.clear();
+  outs.clear();
+  read_brushes(r, *this);
+  read_risks(r, *this);
+  read_outs(r, *this);
+  sb::WayLevel level;
+  level.ctx = this;
+  level.sweep = sweep;
+  level.liquid = liquid;
+  level.zones = zones;
+  level.things = things;
+  return level;
 }
 
 }  // namespace shooters_edge::server
