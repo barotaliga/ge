@@ -35,6 +35,9 @@ bool trigger_waits(const EntityBlock& b);
 // shuts by itself all map long, so it is waited for, never a gate something must open.
 bool way_on_clock(const std::vector<EntityBlock>& blocks, const char* name);
 
+// The living monster (or prisoner) standing nearest `at` within `within` units: -1 when none.
+int way_monster_near(const BotView& s, ge::shooter::Vec3f at, float within);
+
 // Step `st` (a trigger named `name` that waits) gated on its name and every name that fires it in
 // turn (a trigger the button fires: bunk1's t97 wakes t98's strip through a trigger_once), and on
 // the monsters of `s` whose death fires one (`WayStep::gate_dead`), left for good until

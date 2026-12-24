@@ -87,7 +87,10 @@ void way_chart_apply(WayThrough& w, const Fighter& f, const MapNav& nav,
     float best_d = kStopNear;
     for (size_t k = 0; !stop.place && k < w.steps.size(); k++) {
       const WayStep& st = w.steps[k];
-      const bool kind = stop.kind == WayKind::exit ? way_exit(st) : st.kind == stop.kind;
+      // (A strip that takes him out of the map, on one he has come back to, is a way out by now.)
+      const bool kind = stop.kind == WayKind::exit
+                            ? way_exit(st)
+                            : st.kind == stop.kind || (stop.kind == WayKind::trigger && st.leaves);
       if (!kind) continue;
       const float d =
           st.button >= 0 ? sh::length(spot_of(f, st) - stop.at) : off_box(stop.at, st.lo, st.hi);
@@ -96,6 +99,9 @@ void way_chart_apply(WayThrough& w, const Fighter& f, const MapNav& nav,
         best_d = d;
       }
     }
+    // A way out the plan holds none for is no place to pass: hangar1's, its teleporter taken from
+    // the strip on its floor instead, sent him back to space five seconds after he came from it.
+    if (best < 0 && stop.kind == WayKind::exit) continue;
     if (best < 0) {
       // A place passed: a step of its own at the point.
       constexpr sh::Vec3f kWide{kPlaceWide, kPlaceWide, kPlaceWide};
@@ -154,13 +160,14 @@ int way_chart_step(WayThrough& w, const Fighter& f, double t) {
     w.chart_open = open;
     if (!open) {
       // The way there shut again since (e4m2's doorway, shot open once in passing long before he
-      // had both keys): the last such door before it is opened anew.
+      // had both keys; jail4's field before the data disc, on again as he fought across its
+      // plate): the last such door before it is opened anew.
       for (size_t j = k; j-- > 0;) {
         WayStep& shut = w.steps[static_cast<size_t>(w.chart[j])];
-        if (shut.kind != WayKind::button || shut.done || shut.button < 0 ||
-            !f.button_spots[static_cast<size_t>(shut.button)].in_time || shut.node < 0 ||
+        if (shut.kind != WayKind::button || shut.done || shut.button < 0 || shut.node < 0 ||
             !w.search.reached(shut.node))
           continue;
+        if (!shut.flips && !f.button_spots[static_cast<size_t>(shut.button)].in_time) continue;
         shut.ever = false;
         return t < shut.left_until ? -1 : w.chart[j];
       }

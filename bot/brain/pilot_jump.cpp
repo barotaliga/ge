@@ -616,6 +616,18 @@ void await_platform(const Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float
 // hand presses nearest the way, `flip_keys`), and the shot only with the view behind.
 namespace {
 
+// Whether he stands against a wall the way `dir`: no step gives him speed that way, and the hop is
+// up its face (space's slit under a ledge 130 up, a hop in its low gravity: he pressed against it
+// for the rest of the map, waiting to be at a run).
+bool against_wall(const PilotSense& s, Vec3f dir) {
+  constexpr float kTouch = 1;       // units before him
+  constexpr float kSquare = -0.7f;  // the wall square across his way
+  if (s.world == nullptr || !s.onground) return false;
+  const Vec3f from = s.origin + Vec3f{0, 0, kStepHeight};  // over what he steps up on
+  const auto tr = player_trace(*s.world, from, from + dir * kTouch);
+  return !tr.startsolid && tr.fraction < 1 && dot(tr.plane.normal, dir) < kSquare;
+}
+
 bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, Want& w,
                       Vec3f& target, const char*& because, bool flip, int msec, bool plain,
                       bool still) {
@@ -726,7 +738,7 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     }
     // No step off a narrow ledge before the hop.
     if ((v > 0 || p.harm_jump || p.deep_jump) && !facing) w.forward = 0;
-    if (v > 0 && facing && along_v < kJumpAlong * v) {
+    if (v > 0 && facing && along_v < kJumpAlong * v && !against_wall(s, dir)) {
       because = "a step into a hop";
       return false;
     }

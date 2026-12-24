@@ -245,9 +245,15 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       // back in it (e3m7's pit: a stray shot had pressed it once, and it was never his way out).
       const bool in_pad = bs.within && !pressed && touches(self, bs.in_lo, bs.in_hi);
       if (in_pad) st.ever = false;
+      // A card reader's press without its card opens nothing (jail4's, pressed on the way in: with
+      // the card in his hand he never went back to it): done while its doors stand open.
+      // So is one that turns a field off and on by turns: on again, it is to be pressed again.
+      const bool by_doors = st.keyed || st.flips;
+      const bool read = by_doors && std::all_of(st.doors.begin(), st.doors.end(), door_open);
       const bool now =
-          calms ? bw.free || bw.modelindex <= 0
-                : pressed || all || ((bs.doors.empty() || bs.counted) && st.done && !in_pad);
+          calms      ? bw.free || bw.modelindex <= 0
+          : by_doors ? read
+                     : pressed || all || ((bs.doors.empty() || bs.counted) && st.done && !in_pad);
       if (now && !st.done) w.stats.steps_done++;
       st.done = now;
       // Its door stands open from the start and nobody has shut it yet: not a button pressed once
@@ -275,7 +281,12 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     const bool was_done = st.done;
     switch (st.kind) {
       case WayKind::key:
-        if (st.ent >= 0) {
+        if (st.comes) {  // one a death brings: taken once it has come and gone
+          const sh::WorldEntity* k =
+              st.ent >= 0 ? &s.world.entities[static_cast<size_t>(st.ent)] : nullptr;
+          st.done = st.done || (k != nullptr &&
+                                (k->free || k->modelindex <= 0 || touches(self, st.lo, st.hi)));
+        } else if (st.ent >= 0) {
           // Once gone, taken for good: its slot is free for the next thing spawned (a shot, a
           // gib), which would bring the key back as one not taken. In a co-op game a key stays
           // where it lies for the next player and is theirs once touched, where it lies now
@@ -560,7 +571,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   // Whether step `st` waits for a key he does not hold yet: no work of his till then (e4m5's
   // silver lock kept him from the one-way drop to the keys while it counted).
   const auto no_key = [&](const WayStep& st) {
-    if (st.keyed && !key_held) return true;
+    if (st.keyed && (!key_held || way_key_waits(w, st.lock))) return true;
     if (st.need_bit == 0) return false;
     for (const WayStep& k : w.steps)
       if (k.kind == WayKind::key && k.key_bit == st.need_bit && k.done) return false;
@@ -666,7 +677,9 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
           static_cast<size_t>(e) >= w.prey_left.size() || t < w.prey_left[static_cast<size_t>(e)])
         continue;
       // A prisoner is no foe (jail2's in their cells: hunted for eight minutes of fifteen).
-      if (f.arsenal->harmless != nullptr && d.modelindex > 0 &&
+      // Unless his death brings a key (jail4's, hung up over the pass).
+      const bool bears = way_bears(w, e);
+      if (!bears && f.arsenal->harmless != nullptr && d.modelindex > 0 &&
           static_cast<size_t>(d.modelindex) < s.models.size() &&
           f.arsenal->harmless(s.models[static_cast<size_t>(d.modelindex)]))
         continue;
@@ -843,6 +856,10 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     last_open = last_open ||
                 (w.complete && !way_exit(st) && !st.done && st.node >= 0 && t >= st.left_until &&
                  reach(st.node) && ((!me_trapped && trapped_in(st.node)) || st.drains || st.dooms));
+  // What he has done here opens something on another map: the one he came from sent him for it.
+  const bool sent = std::any_of(w.steps.begin(), w.steps.end(),
+                                [](const WayStep& st) { return st.sends_back && st.done; });
+  const int back_to = sent ? static_cast<int>(w.been.size()) - 1 : -1;
   for (int pass = 0; pass < (w.complete ? 4 : 3) && pick < 0; pass++) {
     // Nothing left but the steps taken last: a way back to a map he has played comes first, before
     // any place not yet seen (he knows the map: the steps are all he needs to find).
@@ -850,7 +867,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       const WayStep& st = w.steps[k];
       if (!st.revisit || st.node < 0 || !reach(st.node) || t < st.left_until) continue;
       const double c = w.search.cost(st.node);
-      if (pick < 0 || way_back_first(st, c, w.steps[static_cast<size_t>(pick)], best)) {
+      if (pick < 0 || way_back_first(st, c, w.steps[static_cast<size_t>(pick)], best, back_to)) {
         pick = static_cast<int>(k);
         best = c;
       }
@@ -1203,6 +1220,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   const int32_t tend =
       arm >= 0 || takes_first || finishing ? -1 : way_tend(w, f, s, stats_now, t, reach);
   const int32_t was = f.objective;
+  f.bearer = way_bears(w, w.prey) ? w.prey : -1;
   // Something to do is no idle time (`way_idle`).
   if (arm >= 0 || tend >= 0 || w.step >= 0 || w.prey >= 0)
     w.idle_since = way_idle(w.idle_since, true, t);

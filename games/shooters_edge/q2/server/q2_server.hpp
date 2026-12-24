@@ -585,6 +585,7 @@ struct Q2Drop {
   int owner = -1;  // the dropper's slot, who may take it back only after `takeable_at`
   sh::Vec3f origin, velocity;
   double takeable_at = 0;
+  double set_down_at = 0;  // a spawner's: hangs at its spot until then, then set on the floor
   double dies_at = 0;     // level time it vanishes; 0 never
   double power_left = 0;  // a dropped timed powerup's time left, s
   int shots = 0;          // a dropped silencer's shots left

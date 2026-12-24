@@ -212,6 +212,11 @@ void fight_monster_line(Q2Server& s, const char* name, int from, sh::Vec3f a, sh
 // An item (`classname`) thrown up from `at`, as a monster drops it at death: its row, or null
 // when the item does not play here or every row is in use.
 Q2Drop* fight_drop_at(Q2Server& s, sh::Vec3f at, const std::string& classname);
+// An item (`classname`) a spawner makes at `at`: it hangs there for two tenths of a second, then
+// is set on the floor up to 128 units below, as the map's own items are. Thrown up like a dead
+// monster's, jail4's pass went into the crusher that had just killed the prisoner over it and blew
+// up, and the way to the last of the prison with it. Null as `fight_drop_at`.
+Q2Drop* fight_place_at(Q2Server& s, sh::Vec3f at, const std::string& classname, sh::Vec3f velocity);
 // Item row `item` thrown from player `slot`'s view as a dropped weapon is: its row, or null when
 // every row is in use.
 Q2Drop* fight_toss(Q2Server& s, int slot, int item);

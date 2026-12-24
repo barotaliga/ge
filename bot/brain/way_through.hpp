@@ -115,6 +115,7 @@ struct WayStep {
   bool unshut = false;        // a button whose door starts open and has not been shut yet
   bool reached = false;       // a trigger with doors: the last plan's search reached its node
   bool repeats = false;       // a trigger_multiple: it fires each time he walks in
+  bool flips = false;         // it turns a field off, and on again at the next touch
   bool once = false;          // a trigger_once: met, it never fires again
   double shot_sought = -1e9;  // a shot button's place last sought among those he reaches, s
   int32_t node = -1;          // where it is reached from
@@ -129,16 +130,19 @@ struct WayStep {
   double left_until = -1;
   WayKind kind = WayKind::exit;
   bool done = false;
-  bool opens = false;    // it opens a door that only something else opens (or counts toward one)
-  bool keyed = false;    // a trigger that opens only for a key held: done once its doors open
-  bool revisit = false;  // an exit to a map he has played: taken last
-  int been_at = -1;      // which of `WayThrough::been` it leads to, the last time he was there
-  bool leaves = false;   // a button that leads to a level change (base2's lift down to bunk1)
-  bool drains = false;   // a button that moves water (it strands him in the pool): pressed last
-  bool dooms = false;    // a button that sets off a killbox or a lethal blast (biggun's, the base
-                         // blown up 22 s on): pressed last, then straight out by the exit
-  bool ever = false;     // (`complete`) done once: a lift's button shut again is not pressed again
-  int tries = 0;         // (`complete`) times it was left
+  bool opens = false;       // it opens a door that only something else opens (or counts toward one)
+  bool keyed = false;       // a trigger or button that opens only for a key: done as its doors open
+  std::string lock;         // and the key that lock wants (`key_data_cd`)
+  bool comes = false;       // a key not in the world yet (way_keys.hpp, way_key_bearers)
+  bool revisit = false;     // an exit to a map he has played: taken last
+  int been_at = -1;         // which of `WayThrough::been` it leads to, the last time he was there
+  bool sends_back = false;  // it opens something on another map (jail2's console, for jail3)
+  bool leaves = false;      // a button that leads to a level change (base2's lift down to bunk1)
+  bool drains = false;      // a button that moves water (it strands him in the pool): pressed last
+  bool dooms = false;  // a button that sets off a killbox or a lethal blast (biggun's, the base
+                       // blown up 22 s on): pressed last, then straight out by the exit
+  bool ever = false;   // (`complete`) done once: a lift's button shut again is not pressed again
+  int tries = 0;       // (`complete`) times it was left
   double away_since = -1;        // a button's node not reached since then, s (-1: reached)
   int32_t given_from = -1;       // (`complete`) the node he stood on when it was given up for good
   bool forgiven = false;         // (`complete`) and given one more try once, from somewhere else
@@ -212,6 +216,8 @@ struct WayThrough {
   // In the order he left them: of several such ways, the map left longest ago first (jail3's four
   // maps round it: from jail4 he went back there for good, the red key in his hand jail2's).
   std::vector<std::string> been;
+  // The exits he took from this map on earlier visits, each as the map names it (`jail4$jail3`).
+  std::vector<std::string> used;
   bool keys_carried = false;  // he came in with keys of an earlier map: a lock is worth a try
   std::vector<int> turners;   // turning doors a step opens (`func_door_rotating`): their entities
   std::vector<sh::Vec3f> turners_at;  // and the angles each rests shut at
@@ -258,7 +264,8 @@ struct WayThrough {
     std::vector<int> steps;
   };
   std::vector<RaisedWall> raised;
-  std::vector<int> key_monsters;  // monsters whose death opens one of `locked` (way_gates.hpp)
+  // Monsters whose death opens one of `locked` (way_gates.hpp) or brings a key (way_keys.hpp).
+  std::vector<int> key_monsters;
   // A floor door that starts open and closes when fired (e3m2's over the key's pillar, shut as the
   // pillar sinks): its edict, where it spawned, and (found the first time it stands closed) the
   // links through it, shut while it is away from where it spawned (`closed_shut`).

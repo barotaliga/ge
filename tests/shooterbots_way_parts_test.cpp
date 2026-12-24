@@ -22,6 +22,8 @@
 #include "shooter/rules_world.hpp"
 #include "shooter/server.hpp"
 
+namespace sb = ge::shooterbots;
+namespace sh = ge::shooter;
 namespace wp = ge::shooterbots::way_parts;
 
 TEST(the_idle_clock_starts_when_nothing_is_left_and_keeps_its_start) {
@@ -233,6 +235,50 @@ TEST(of_the_ways_back_the_map_left_longest_ago_is_taken_first) {
   CHECK(wp::way_back_first(two, 60, four, 2));
   CHECK(!wp::way_back_first(four, 2, two, 60));
   CHECK(wp::way_back_first(two, 2, two, 60));  // two doors to one map: the nearer
+  // He came from jail4 for something here that is done: back to it, however long ago jail2 was.
+  CHECK(wp::way_back_first(four, 60, two, 2, 2));
+  CHECK(!wp::way_back_first(two, 2, four, 60, 2));
+}
+
+// jail2's console: its button fires the flag that opens the pyramid on jail3, here through a relay.
+TEST(a_button_that_opens_something_on_another_map_sends_him_back_to_it) {
+  std::vector<sb::EntityBlock> blocks;
+  std::string error;
+  CHECK_MSG(sb::parse_entity_text(R"({
+"classname" "trigger_relay"
+"targetname" "t1"
+"target" "t2"
+}
+{
+"classname" "target_crosslevel_trigger"
+"targetname" "t2"
+"spawnflags" "1"
+}
+{
+"classname" "func_door"
+"targetname" "t3"
+})",
+                                  blocks, error),
+            error);
+  CHECK(wp::way_sends_back(blocks, "t2"));
+  CHECK(wp::way_sends_back(blocks, "t1"));
+  CHECK(!wp::way_sends_back(blocks, "t3"));
+  CHECK(!wp::way_sends_back(blocks, nullptr));
+}
+
+// jail2's lift up to jail1: the strip that changes the map 240 over its floor, up its shaft.
+TEST(a_strip_up_a_lifts_shaft_is_reached_by_its_ride) {
+  const sh::Vec3f lo{-132, -1600, 72}, hi{132, -1440, 480};
+  std::vector<ge::shooterbots::WayStep> steps(1);
+  steps[0].kind = sb::WayKind::exit;
+  steps[0].lo = {-136, -1600, 312};
+  steps[0].hi = {144, -1480, 328};
+  CHECK(!wp::way_strip_in_car(steps, lo, hi));  // a way on, not back: the exit's own rules
+  steps[0].revisit = true;
+  CHECK(wp::way_strip_in_car(steps, lo, hi));
+  steps[0].lo.z = 80;  // at the floor: walked into
+  steps[0].hi.z = 96;
+  CHECK(!wp::way_strip_in_car(steps, lo, hi));
 }
 
 // power2's hidden door: the view gives a brush model's box in the world and not its own size, so

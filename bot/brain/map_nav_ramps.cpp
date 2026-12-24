@@ -106,7 +106,7 @@ void turned_floors(const BotView& s, const sh::MapSpec& spec, ge::brush::BrushTr
     br.ent = e;
     br.spawn = de.origin;
     br.turns = br.ramp = true;
-    br.spawn_angles = de.angles;
+    br.spawn_angles = {};  // shut as the map drew it, however it lies on a map come back to
     br.solid = world.count;
     world.solids[world.count++] = turned;
     bridges.push_back(br);

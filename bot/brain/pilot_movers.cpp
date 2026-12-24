@@ -478,8 +478,11 @@ bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t
     // fills, and stood on it for the rest of the map). On its way down he steps on and rides.
     if (rest->sinks && up > kRideRest && silent(p, l.mover) && nb.mover != l.mover &&
         nb.origin.z + kPlayerMins.z < now->absmax.z - kStepHeight &&
-        stands_in_fall(na.origin, nb.origin, now->absmin, now->absmax))
-      return true;
+        stands_in_fall(na.origin, nb.origin, now->absmin, now->absmax)) {
+      // (A walk along its foot, a few units under it, is gone round it all the same.)
+      const Vec3f by = pillar_aside(p, s, l, a, b);
+      return by.x == 0 && by.y == 0;
+    }
     if (nb.mover != l.mover || na.mover == l.mover)
       return away && s.onground && now->absmin.z > s.origin.z + kPlayerMins.z &&
              s.origin.x + kPlayerMaxs.x > now->absmin.x &&
@@ -882,6 +885,7 @@ int32_t beside_shut(const NavGraph& g, int32_t from, Vec3f at, std::span<const i
                     std::span<const NavExtraLink> cut) {
   constexpr float kBeside = 72;
   constexpr float kDeadEndNear = 128;
+  constexpr float kShortDrop = 40;  // units down he steps off the doorway's sill
   if (from < 0) return from;
   // Whether every way off node `n` is through a shut door (one with no way off is a dead end).
   const auto shut_in = [&](int32_t n) {
@@ -909,8 +913,11 @@ int32_t beside_shut(const NavGraph& g, int32_t from, Vec3f at, std::span<const i
     const NavLink& l = g.links[static_cast<size_t>(c.first_link) + static_cast<size_t>(k)];
     const Vec3f d = g.nodes[static_cast<size_t>(l.to)].origin - at;
     const float far = std::sqrt(dot(d, d));
-    if (l.kind != NavKind::walk || d.z > kStepHeight || d.z < -kStepHeight || far >= best_d ||
-        shut_in(l.to))
+    // Down off the sill counts too: he stood on the raised one of jail2's hiding place, its leaf
+    // shut behind him and the floor before him 20 lower, until his time ran out.
+    const float down = l.kind == NavKind::drop ? kShortDrop : kStepHeight;
+    if ((l.kind != NavKind::walk && l.kind != NavKind::drop) || d.z > kStepHeight || d.z < -down ||
+        far >= best_d || shut_in(l.to))
       continue;
     best = l.to;
     best_d = far;

@@ -35,6 +35,21 @@ bool trigger_waits(const EntityBlock& b) {
   return sf != nullptr && (std::atoi(sf) & kTriggerWaits) != 0;
 }
 
+int way_monster_near(const BotView& s, sh::Vec3f at, float within) {
+  int best = -1;
+  for (int e = s.sv.set.maxclients + 1; e < s.sv.num_edicts; e++) {
+    const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
+    const bool monster = (d.flags & sh::kFlagMonster) != 0 || d.solid == sh::kSolidSlidebox;
+    if (d.free || !monster || d.health <= 0) continue;
+    const float far = way_parts::dist(d.origin, at);
+    if (far < within) {
+      best = e;
+      within = far;
+    }
+  }
+  return best;
+}
+
 void way_gate_names(WayStep& st, const char* name, const std::vector<EntityBlock>& blocks,
                     const BotView& s) {
   constexpr size_t kMostNames = 8;  // a chain of wakers is a few names long
@@ -59,19 +74,7 @@ void way_gate_names(WayStep& st, const char* name, const std::vector<EntityBlock
     for (const std::string& gn : st.gate) gates = gates || gn == dt;
     if (!gates) continue;
     const sh::Vec3f at = way_parts::origin_of(org);
-    int best = -1;
-    float best_d = kSpawnNear;
-    for (int e = s.sv.set.maxclients + 1; e < s.sv.num_edicts; e++) {
-      const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
-      const bool monster = (d.flags & sh::kFlagMonster) != 0 || d.solid == sh::kSolidSlidebox;
-      if (d.free || !monster || d.health <= 0) continue;
-      const sh::Vec3f dd = d.origin - at;
-      const float far = sh::length(dd);
-      if (far < best_d) {
-        best = e;
-        best_d = far;
-      }
-    }
+    const int best = way_monster_near(s, at, kSpawnNear);
     if (best >= 0) st.gate_dead.push_back(best);
   }
   st.left_until = kWayForever;

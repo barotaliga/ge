@@ -204,12 +204,17 @@ bool called_lift(const ge::shooter::MapSpec& spec, const std::vector<sb::EntityB
            tb.maxs.y > bm.mins.y - kBeside && tb.mins.y < bm.maxs.y + kBeside && tb.maxs.z > feet &&
            tb.mins.z < feet + sh::kPlayerMaxs.z - sh::kPlayerMins.z;
   };
+  // Or one a clock works (jail3's under the pyramid, up and down every 12 s): it comes by itself.
+  const auto clock = [](const sb::EntityBlock& t) {
+    const char* tc = sb::block_value(t, "classname");
+    return tc != nullptr && std::strcmp(tc, "func_timer") == 0;
+  };
   for (const sb::EntityBlock& t : blocks) {
     if (!fires(t, name)) continue;
-    if (in_shaft(t)) return true;
+    if (in_shaft(t) || clock(t)) return true;
     const char* by = sb::block_value(t, "targetname");
     for (const sb::EntityBlock& u : blocks)
-      if (by != nullptr && fires(u, by) && in_shaft(u)) return true;
+      if (by != nullptr && fires(u, by) && (in_shaft(u) || clock(u))) return true;
   }
   return false;
 }
@@ -276,6 +281,8 @@ AbsBox abs_box(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec& sp
 
 // A turning plate this thick or less is a bridge (base2's is 40 units), units.
 constexpr float kTurnPlate = 48;
+// The start of a turning bridge met already turned down: angles no edict has.
+constexpr sh::Vec3f kTurnedDown{1e9F, 1e9F, 1e9F};
 constexpr float kSlabThick = 128;  // a slab that slides shut into a bridge, at most this thick
 
 bool liquid(int contents) {
@@ -660,7 +667,9 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
     br.ent = e;
     br.spawn = de.origin;
     br.turns = true;
-    br.spawn_angles = de.angles;
+    // On a map come back to it may lie turned down already (jail3's over the lava, its button
+    // pressed on his first visit): moved, then, for no place it can stand is where it started.
+    br.spawn_angles = length(de.angles) < 1 ? kTurnedDown : de.angles;
     bridges.push_back(br);
   }
   // The walls a name switches on that start off and are plates: a floor where the map drew them,

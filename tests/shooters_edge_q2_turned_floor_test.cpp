@@ -42,7 +42,8 @@ br::Entity entity(std::vector<std::pair<std::string, std::string>> pairs) {
 // edge a wall 368 high and `width` wide (model 1) hinged at its foot, that turns 90 degrees down to
 // the east. With `ramp` it is a ramp instead that rests from the pit's floor up to the east floor's
 // edge, its hinge, and swings up 33 degrees for `wait` seconds (-1: for good).
-std::shared_ptr<const br::Map> pit(float width, bool ramp, const char* wait) {
+// With `plate` it is drawn lying across the pit, and starts turned up.
+std::shared_ptr<const br::Map> pit(float width, bool ramp, const char* wait, bool plate) {
   br::BrushWorld w;
   w.models.resize(3);
   auto& m = w.models[0];
@@ -63,6 +64,8 @@ std::shared_ptr<const br::Map> pit(float width, bool ramp, const char* wait) {
     slab.sides.push_back(top);
     slab.sides.push_back(under);
     w.models[1].push_back(slab);
+  } else if (plate) {
+    w.models[1].push_back(box(0, -width / 2, -8, 376, width / 2, 8));
   } else {
     w.models[1].push_back(box(-8, -width / 2, 0, 8, width / 2, 368));
   }
@@ -71,8 +74,10 @@ std::shared_ptr<const br::Map> pit(float width, bool ramp, const char* wait) {
   w.entities.push_back(entity({{"classname", "func_door_rotating"},
                                {"model", "*1"},
                                {"origin", ramp ? "384 0 0" : "8 0 -8"},
-                               {"spawnflags", "128"},
-                               {"distance", ramp ? "33" : "90"},
+                               {"spawnflags", plate ? "129" : "128"},
+                               {"distance", ramp    ? "33"
+                                            : plate ? "-90"
+                                                    : "90"},
                                {"wait", wait},
                                {"targetname", "down"}}));
   // A fan turning under the ceiling, its model drawn round its axis.
@@ -94,14 +99,29 @@ struct Built {
   sv::RulesRunner r = sv::q2_runner(sv::make_q2_server({}));
   sv::MapSpec spec;
   std::unique_ptr<sb::MapNav> nav = std::make_unique<sb::MapNav>();
-  explicit Built(float width, bool ramp = false, const char* wait = "-1") {
+  // `turned`: come back to with the door already turned (its angles as it lies).
+  explicit Built(float width, bool ramp = false, const char* wait = "-1", bool plate = false,
+                 const sh::Vec3f* turned = nullptr) {
     r.console("deathmatch 1");
     spec.name = "pit";
-    spec.brushes = pit(width, ramp, wait);
+    spec.brushes = pit(width, ramp, wait, plate);
     std::string error;
     CHECK_MSG(r.start(spec, error), error);
+    door = way_door();
+    if (turned != nullptr) r->sv.edicts[static_cast<size_t>(door)].angles = *turned;
     CHECK_MSG(sb::build_map_nav(*r, spec, bt::quake_maps(), "info_player_deathmatch", *nav, error),
               error);
+  }
+  int door = -1;  // the turning door's entity
+  int way_door() const {
+    for (size_t e = 0; e < r->sv.edicts.size(); e++)
+      if (!r->sv.edicts[e].free && r->sv.edicts[e].model == std::string("*1"))
+        return static_cast<int>(e);
+    return -1;
+  }
+  // Whether bridge `b` is one the way takes for turned from where it started.
+  bool moved(const sb::NavBridge& b) const {
+    return length(r->sv.edicts[static_cast<size_t>(b.ent)].angles - b.spawn_angles) >= 1;
   }
   const sb::NavBridge* ramp() const {
     for (const sb::NavBridge& b : nav->bridges)
@@ -169,4 +189,19 @@ TEST(a_fan_under_the_roof_harms_no_floor_where_its_model_was_drawn) {
     CHECK(n.links > 0);
   }
   CHECK(by_the_middle > 0);
+}
+
+// jail3's bridge over the lava, turned down for good by its button: come back to, he took it for
+// still up as it lay, and the way to the unit's fourth map was shut to him.
+TEST(a_bridge_met_already_turned_down_on_a_map_come_back_to_is_open) {
+  const sh::Vec3f as_drawn{0, 0, 0}, fallen{90, 0, 0};
+  const Built up(96, false, "-1", true), down(96, false, "-1", true, &as_drawn);
+  CHECK(up.nav->bridges.size() == 1 && down.nav->bridges.size() == 1);
+  CHECK(!up.moved(up.nav->bridges[0]));
+  CHECK(down.moved(down.nav->bridges[0]));
+  // And the wall that falls across its pit.
+  const Built wall(96), lies(96, false, "-1", false, &fallen);
+  CHECK(wall.ramp() != nullptr && lies.ramp() != nullptr);
+  CHECK(!wall.moved(*wall.ramp()));
+  CHECK(lies.moved(*lies.ramp()));
 }
