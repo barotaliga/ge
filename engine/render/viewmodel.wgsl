@@ -14,6 +14,7 @@
 #include "render/wgsl/frame.wgsl"
 #include "render/wgsl/folded_normal.wgsl"
 #include "render/wgsl/warp.wgsl"
+#include "render/wgsl/flakes.wgsl"
 #include "render/wgsl/sun_shadow.wgsl"
 #include "render/wgsl/skin_material.wgsl"
 // THE MATERIAL LOOK: a model whose skin has a normal or a surface picture, lit by its fine normals,
@@ -26,6 +27,7 @@ struct HeldModel {
                 // index; its first attribute
   rect: vec4u,  // its skin in the atlas: x, y, w, h (texels); w 0: no skin, a colour a vertex
   more: vec4u,  // its first triangle's flag; a material's own light's strength (three floats' bits)
+  picks: vec4u,  // x: its first flake's landing triangle, in `indices` (render/assemble.hpp)
 }
 
 struct HeldDraw {
@@ -728,4 +730,92 @@ fn fs_resolved(in: VertexOut) -> @location(0) vec4f {
   let lo = 12.92 * c;
   let hi = 1.055 * pow(c, vec3f(1.0 / 2.4)) - 0.055;
   return vec4f(select(hi, lo, c <= vec3f(0.0031308)), 1.0);
+}
+
+// THE FLAKES a gun is built from (MorphWarp::flakes, wgsl/flakes.wgsl): six vertices a flake. They
+// come in from ahead of the eye, to its right and from below, never past it.
+struct FlakeOut {
+  @builtin(position) position: vec4f,
+  @location(0) view: vec3f,
+  @location(1) last_view: vec3f,
+  @location(2) @interpolate(flat) normal: vec3f,
+  @location(3) @interpolate(flat) albedo: vec3f,
+  @location(4) @interpolate(flat) glow: vec3f,
+  @location(5) @interpolate(flat) draw: u32,
+}
+
+@vertex
+fn vs_flake(@builtin(vertex_index) vid: u32, @builtin(instance_index) k: u32) -> FlakeOut {
+  let d = draws[k];
+  let m = models[d.info.z];
+  let i = vid / 6u;
+  var out: FlakeOut;
+  out.position = vec4f(0.0, 0.0, -1.0, 1.0);  // none
+  out.draw = k;
+  let tri = indices[m.picks.x + flake_pick(d.warp, i)];
+  if ((flags[m.more.x + tri] & (1u | ((d.info.w >> 1u) & 3u))) != 0u) {
+    return out;  // the flash is never built; the hands only where they are drawn
+  }
+  let share = flake_weights(d.warp, i);
+  var held = vec3f(0.0);
+  var n = vec3f(0.0);
+  var attr = vec4f(0.0);
+  for (var c = 0u; c < 3u; c++) {
+    let idx = indices[m.at.z + 3u * tri + c];
+    let va = vertices[m.at.x + d.info.x * m.at.y + idx];
+    let vb = vertices[m.at.x + d.info.y * m.at.y + idx];
+    held += mix(bitcast<vec3f>(va.xyz), bitcast<vec3f>(vb.xyz), d.mix.x) * share[c];
+    n += mix(unfold_normal(va.w), unfold_normal(vb.w), d.mix.x) * share[c];
+    attr += attrs[m.at.w + idx] * share[c];
+  }
+  let u = flake_left(d.warp, warp_field(d.warp, held, dot(held, d.warp.b.xyz)));
+  if (u <= 0.0 || u >= 1.0) {
+    return out;
+  }
+  n = normalize(place(d.now, n + vec3f(0.0, 1e-5, 0.0), 0.0));
+  let middle = flake_path(d.warp, i, u, normalize(vec3f(0.35, -0.25, 0.9)));
+  let landed = place(d.now, held, 1.0) - d.moved.xyz * attr.w;
+  let far = max(landed.z + middle.z, d.lens.z);
+  let chip = middle +
+             flake_corner(d.warp, i, vid % 6u, u, n, flake_least(1.3, far, d.lens.y, frame.size.y));
+  out.view = landed + chip;
+  out.last_view = place(d.last, held, 1.0) - d.last_moved.xyz * attr.w + chip;
+  out.normal = flake_normal(d.warp, i, u, n);
+  var skin = attr.rgb;
+  if (m.rect.z > 0u) {
+    skin = srgb_decode(skin_texel(m.rect, fract(attr.xy), false).rgb);
+  }
+  out.albedo = flake_albedo(d.warp, u, skin);
+  out.glow = flake_glow(d.warp, i, u);
+  let p = out.view;
+  let jitter = vec2f(2.0 * frame.jitter.z, -2.0 * frame.jitter.w);
+  out.position = vec4f(p.xy * d.lens.xy + (jitter + vec2f(0.0, d.up.w)) * p.z, d.lens.z, p.z);
+  return out;
+}
+
+@fragment
+fn fs_flake(in: FlakeOut) -> FragmentOut {
+  let d = draws[in.draw];
+  if (ghost_cut(d, in.position.xy)) {
+    discard;
+  }
+  var n = in.normal;
+  if (dot(n, in.view) > 0.0) {
+    n = -n;
+  }
+  var light = d.ambient.rgb * (0.8 + 0.2 * n.y) + d.direct.rgb * max(dot(n, d.toward.xyz), 0.0);
+  let count = u32(d.toward.w);
+  for (var i = 0u; i < count; i++) {
+    let to = d.lights[2u * i].xyz - in.view;
+    let rgb = d.lights[2u * i + 1u];
+    light += rgb.rgb * (falloff(length(to), d.lights[2u * i].w, rgb.w) * max(dot(n, normalize(to)), 0.0));
+  }
+  light += sky_irradiance(to_world(d, n)) * (d.mix.y / (PI * held_white(d)));
+  var out: FragmentOut;
+  out.colour = vec4f(in.albedo * max(light, vec3f(d.mix.w)) * held_white(d) +
+                     in.glow * white_luminance(), 1.0);
+  let q = in.last_view;
+  let was = vec2f(q.x * d.lens.x / q.z * 0.5 + 0.5, 0.5 - (q.y * d.lens.y / q.z + d.up.w) * 0.5);
+  out.motion = vec4f(in.position.xy * frame.size.zw - frame.jitter.zw - was, 1.0, 0.0);
+  return out;
 }

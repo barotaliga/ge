@@ -180,7 +180,7 @@ void upload_waves(gpu::Device& device, Water::Slot& slot, const water::Body& bod
   device.queue.WriteBuffer(slot.waves, 0, data.data(), data.size() * sizeof(float));
 }
 
-// A body's group: its uniform, waves and rings, the scene's copies, its shore, and the game's views
+// A body's group: its uniform and waves, the scene's copies, its shore, and the game's views
 // where they are of it (else the blank stand-ins).
 // Whether the game's mirror serves this body: it is the one the views are of, or (seen from over
 // the surface) it lies in the mirror's plane.
@@ -199,23 +199,21 @@ void bind_body(gpu::Device& device, const Water& water, Water::Slot& slot, int i
   const wgpu::TextureView mirror_depth = mirror_on ? v.mirror_depth : water.blank_depth_view;
   const wgpu::TextureView up = ours && v.has_up ? v.up : water.blank_colour_view;
   const wgpu::TextureView up_depth = ours && v.has_up ? v.up_depth : water.blank_depth_view;
-  slot.group =
-      make_group(device, "water", water.layout,
-                 {slot.uniform, slot.waves, water.scene.colour_view, water.scene.depth_view,
-                  slot.rings, slot.shore_view, mirror, mirror_depth, up, water.probe_view, up_depth,
-                  water.sheets.view, water.sheets.sampler});
+  slot.group = make_group(device, "water", water.layout,
+                          {slot.uniform, slot.waves, water.scene.colour_view,
+                           water.scene.depth_view, slot.shore_view, mirror, mirror_depth, up,
+                           water.probe_view, up_depth, water.sheets.view, water.sheets.sampler});
 }
 
 }  // namespace
 
 void create_water(gpu::Device& device, gpu::PipelineSet& pipelines, Water& water,
                   const wgpu::BindGroupLayout& /*frame: water reads only kFrameWater of it*/) {
-  water.layout =
-      make_layout(device, "water",
-                  {Slot::uniform, Slot::storage_read, Slot::texture, Slot::texture_raw,
-                   Slot::storage_read, Slot::texture, Slot::texture, Slot::depth, Slot::texture,
-                   Slot::cube, Slot::depth, Slot::texture_array, Slot::sampler},
-                  wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
+  water.layout = make_layout(device, "water",
+                             {Slot::uniform, Slot::storage_read, Slot::texture, Slot::texture_raw,
+                              Slot::texture, Slot::texture, Slot::depth, Slot::texture, Slot::cube,
+                              Slot::depth, Slot::texture_array, Slot::sampler},
+                             wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
   create_water_sheets(device, pipelines, water.sheets);
   {
     const auto usage = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
@@ -260,17 +258,12 @@ void create_water(gpu::Device& device, gpu::PipelineSet& pipelines, Water& water
     desc.depthStencil = &depth;
     desc.fragment = &fragment;
     water.p_draw[0] = pipelines.add_render(device, desc);
-    // The same for a quiet body (`Slot::quiet`): the foam's code left out, and the churn's too but
-    // where a body went in a moment ago (`Slot::churns`).
-    wgpu::ConstantEntry quiet[3] = {
-        grid, {.key = "kQuiet", .value = 1}, {.key = "kChurn", .value = 0}};
-    fragment.constantCount = 3;
+    // The same for a quiet body (`Slot::quiet`): the foam's code left out.
+    const wgpu::ConstantEntry quiet[2] = {grid, {.key = "kQuiet", .value = 1}};
+    fragment.constantCount = 2;
     fragment.constants = quiet;
     desc.label = "water.draw.quiet";
     water.p_draw[1] = pipelines.add_render(device, desc);
-    quiet[2].value = 1;
-    desc.label = "water.draw.churn";
-    water.p_draw[2] = pipelines.add_render(device, desc);
     fragment.constantCount = 1;
     fragment.constants = &grid;
     // From below: the same geometry into the `below` targets, tested against the opaque depth
@@ -460,8 +453,6 @@ int add_water_body(gpu::Device& device, Water& water, const water::Body& body,
       make_buffer(device, "water.body", sizeof(WaterGpuBody), wgpu::BufferUsage::Uniform);
   slot.waves =
       make_buffer(device, "water.waves", size_t{kWaveSlots} * 32, wgpu::BufferUsage::Storage);
-  slot.rings =
-      make_buffer(device, "water.rings", size_t{kWaterRings} * 64, wgpu::BufferUsage::Storage);
   stage_body(slot, body);
   upload_waves(device, slot, body);
   {
@@ -723,7 +714,6 @@ void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int
   for (Water::Slot& slot : water.bodies) {
     const WaterGpuBody& b = slot.staged;
     slot.quiet = b.foam[1] <= 0 && b.surf[0] <= kSurfFrom;
-    slot.churns = view.time_s < slot.churn_until;
     slot.under = water.eye_under >= 0 && !slot.hidden && view.eye[1] < slot.staged.info[0] &&
                  view.eye[1] > slot.floor;
   }
@@ -837,7 +827,7 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
   int set = -1;  // the pipeline set: p_draw's index
   for (const Water::Slot& slot : water.bodies) {
     if (!slot.shown || !slot.seen) continue;
-    const int want = !slot.quiet ? 0 : slot.churns ? 2 : 1;
+    const int want = slot.quiet ? 1 : 0;
     if (set != want) {
       set = want;
       pass.SetPipeline(pipelines.render(water.p_draw[set]));

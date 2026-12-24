@@ -1,7 +1,9 @@
-// The outline of the water at a level: each hull cut to a polygon, the shared sides taken out.
+// The outline of the water at a level: each hull cut to a polygon, the shared sides taken out. And
+// its roofs: each hull's upright reach over a map's texels, joined from the surface down.
 //
 // ge:summary Hulls cut at the water's level, the sides they share taken out of the outline
 // ge:keywords water sheet walls plan polygon clip union shared-side shore
+// ge:keywords plan_roofs roof tunnel corners reach
 // ge:skill render water
 // ge:test tests/render_water_plan_test.cpp
 #include "render/water_plan.hpp"
@@ -130,7 +132,163 @@ void add_hulls(std::span<const Cut> cuts, std::vector<PlanWall>& walls) {
   }
 }
 
+// The box round a hull, off the corners three of its planes meet at; empty (its first corner past
+// its last) for one with none.
+HullBox hull_box(const water::Hull& hull) {
+  const std::vector<water::Plane>& p = hull.planes;
+  HullBox box = {1e300, 1e300, 1e300, -1e300, -1e300, -1e300};
+  for (size_t i = 0; i < p.size(); ++i) {
+    for (size_t j = i + 1; j < p.size(); ++j) {
+      // The way two planes meet along.
+      const double cx = p[i].ny * p[j].nz - p[i].nz * p[j].ny;
+      const double cy = p[i].nz * p[j].nx - p[i].nx * p[j].nz;
+      const double cz = p[i].nx * p[j].ny - p[i].ny * p[j].nx;
+      if (cx * cx + cy * cy + cz * cz < 1e-12) continue;
+      for (size_t k = j + 1; k < p.size(); ++k) {
+        const double det = cx * p[k].nx + cy * p[k].ny + cz * p[k].nz;
+        if (std::fabs(det) < 1e-9) continue;
+        const double di = p[i].d, dj = p[j].d, dk = p[k].d;
+        const auto axis = [&](double jy, double jz, double iy, double iz, double ky, double kz,
+                              double c) {
+          return (di * (jy * kz - jz * ky) + dj * (ky * iz - kz * iy) + dk * c) / det;
+        };
+        const double at[3] = {
+            axis(p[j].ny, p[j].nz, p[i].ny, p[i].nz, p[k].ny, p[k].nz, cx),
+            axis(p[j].nz, p[j].nx, p[i].nz, p[i].nx, p[k].nz, p[k].nx, cy),
+            axis(p[j].nx, p[j].ny, p[i].nx, p[i].ny, p[k].nx, p[k].ny, cz),
+        };
+        const bool in = std::all_of(p.begin(), p.end(), [&](const water::Plane& q) {
+          return q.nx * at[0] + q.ny * at[1] + q.nz * at[2] <= q.d + 1e-4;
+        });
+        if (!in) continue;
+        for (size_t a = 0; a < 3; ++a) {
+          box[a] = std::min(box[a], at[a]);
+          box[a + 3] = std::max(box[a + 3], at[a]);
+        }
+      }
+    }
+  }
+  return box;
+}
+
+// The heights (from, to) a hull's water stands at over the plan place `x`, `z`; from >= to: none.
+std::pair<double, double> stands_at(const water::Hull& hull, double x, double z) {
+  double from = -kReach, to = kReach;
+  for (const water::Plane& p : hull.planes) {
+    const double rest = p.d - p.nx * x - p.nz * z;
+    if (std::fabs(p.ny) < 1e-9) {
+      if (rest < 0) return {1, 0};
+    } else if (p.ny > 0) {
+      to = std::min(to, rest / p.ny);
+    } else {
+      from = std::max(from, rest / p.ny);
+    }
+  }
+  return {from, to};
+}
+
+// The map's texels grown one out: `pick(a, b)` the one of two neighbours that lets more light by.
+template <class Pick>
+void grow(std::vector<float>& depths, int texels, size_t part, Pick pick) {
+  const auto n = static_cast<size_t>(texels);
+  for (const size_t step : {size_t{1}, n}) {
+    for (size_t line = 0; line < n; ++line) {
+      const size_t start = step == 1 ? line * n : line;
+      float before = depths[2 * start + part];
+      for (size_t i = 0; i < n; ++i) {
+        float& here = depths[2 * (start + i * step) + part];
+        const float own = here;
+        const float after = i + 1 < n ? depths[2 * (start + (i + 1) * step) + part] : own;
+        here = pick(pick(before, own), after);
+        before = own;
+      }
+    }
+  }
+}
+
 }  // namespace
+
+std::vector<HullBox> hull_boxes(std::span<const water::Body* const> bodies) {
+  std::vector<HullBox> out;
+  for (const water::Body* body : bodies) {
+    for (const water::Hull& hull : body->hulls) out.push_back(hull_box(hull));
+  }
+  return out;
+}
+
+WaterRoofs plan_roofs(std::span<const water::Body* const> bodies, std::span<const HullBox> boxes,
+                      double level, const double corner[2], double texel, int texels) {
+  constexpr double kGap = 0.03;  // m between two hulls that is still one water
+  struct Reach {
+    const water::Hull* hull;
+    int x0, z0, x1, z1;
+    double top;
+  };
+  std::vector<Reach> reaches;
+  bool bounded = true;
+  size_t next = 0;
+  for (const water::Body* body : bodies) {
+    bounded = bounded && !body->hulls.empty();
+    for (const water::Hull& hull : body->hulls) {
+      if (next == boxes.size()) break;
+      const HullBox& box = boxes[next++];
+      if (box[0] > box[3]) continue;
+      const auto first = [&](double v, int a) {
+        return static_cast<int>(
+            std::clamp(std::ceil((v - corner[a]) / texel - 0.5), 0.0, double(texels)));
+      };
+      const Reach r = {
+          &hull, first(box[0], 0), first(box[2], 1), first(box[3], 0), first(box[5], 1), box[4]};
+      if (r.x0 < r.x1 && r.z0 < r.z1) reaches.push_back(r);
+    }
+  }
+  WaterRoofs out;
+  // Open water (a lake, a sea) has no roof over it.
+  if (!bounded || reaches.empty()) return out;
+  std::sort(reaches.begin(), reaches.end(),
+            [](const Reach& a, const Reach& b) { return a.top > b.top; });
+  const auto n = static_cast<size_t>(texels);
+  out.depths.assign(2 * n * n, 0.0f);
+  for (size_t i = 0; i < n * n; ++i) out.depths[2 * i + 1] = kNoRoof;
+  const auto each = [&](const auto& visit) {
+    for (const Reach& r : reaches) {
+      for (int j = r.z0; j < r.z1; ++j) {
+        for (int i = r.x0; i < r.x1; ++i) {
+          const auto [from, to] =
+              stands_at(*r.hull, corner[0] + (i + 0.5) * texel, corner[1] + (j + 0.5) * texel);
+          if (from < to)
+            visit(&out.depths[2 * (static_cast<size_t>(j) * n + static_cast<size_t>(i))],
+                  static_cast<float>(level - to), static_cast<float>(level - from));
+        }
+      }
+    }
+  };
+  // The surface's own column, joined hull by hull downward; again while a slanting hull out of turn
+  // still lengthens one.
+  bool longer = true;
+  for (int pass = 0; longer && pass < 8; ++pass) {
+    longer = false;
+    each([&](float* at, float high, float low) {
+      if (high <= at[0] + kGap && low > at[0]) {
+        at[0] = low;
+        longer = true;
+      }
+    });
+  }
+  each([&](float* at, float high, float) {
+    if (high > at[0] + kGap) {
+      at[1] = std::min(at[1], high);
+      out.any = true;
+    }
+  });
+  if (!out.any) {
+    out.depths.clear();
+    return out;
+  }
+  grow(out.depths, texels, 0, [](float a, float b) { return std::max(a, b); });
+  grow(out.depths, texels, 1, [](float a, float b) { return std::min(a, b); });
+  return out;
+}
 
 WaterPlan plan_walls(std::span<const water::Body* const> bodies, double level) {
   WaterPlan plan;

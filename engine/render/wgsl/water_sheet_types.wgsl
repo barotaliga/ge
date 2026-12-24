@@ -23,7 +23,8 @@ struct SheetStep {
   window: vec4f,  // the centre x, z (world m), the fine texel, the wide texel (m)
   clock: vec4f,   // the sea's clock (s, round kSeaRound), this step's dt, the water's pace, its depth (m)
   was: vec4f,     // the window's centre a step ago (x, z), 0, 0
-  loss: vec4f,    // the waves' own damping (1/s), the viscosity (m^2/s), what a wall gives back, 0
+  loss: vec4f,    // the waves' own damping (1/s), the viscosity (m^2/s), what a wall gives back,
+                  // 1 where some of the water lies under a roof (plan_roofs)
   plan: vec4f,    // the walls' map: its corner x, z (world m), its texel (m), 0 no walls,
                   // 1 the map holds them all, 2 a part of them
   rain: vec4f,    // drops a m^2 a second, their mean size (mm), the rain's clock (s), 0
@@ -89,7 +90,8 @@ fn sheet_hash(a: u32, b: u32, c: u32) -> vec4f {
 // A sheet's pictures, `kSheetLayers` layers of the sheets' texture one after another: the fine
 // scale's slopes (whole x, z, the sea's alone x, z), the wide one's (the height, the slopes, how
 // far inside the walls it is), the
-// ripples' two tiles' slopes (the rain's rings on the second), the wide sea's slopes alone, then
+// ripples' two tiles' slopes (the rain's rings on the second), the wide sea's slopes alone (and the
+// water's roofs, render/water_plan.hpp), then
 // the light net's twelve slices (render/wgsl/water_net_slices.wgsl) four to a layer, then the same
 // of the sea alone from the first mip on, for past the window.
 const kSheetLayers = 10u;

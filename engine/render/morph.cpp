@@ -3,7 +3,7 @@
 //
 // ge:summary Morph meshes: the upload, the skin atlas, the ramps, the staged draws, the passes
 // ge:keywords render morph upload atlas shelf-pack ramps tint draws pipeline pose_morph
-// ge:keywords morph_texel pack_morph_atlas ramp_from warp_vertex warp_field warp_cut pack_warp
+// ge:keywords morph_texel pack_morph_atlas ramp_from
 // ge:keywords self-shadow part-on-part own-shadow deal_self_shadows encode_morph_shadows
 // ge:keywords dissolve value-noise fold_normal unfold_normal octahedron pack_morph_vertex
 // ge:skill render
@@ -23,11 +23,17 @@
 #include "core/parallel.hpp"
 #include "core/quat.hpp"
 #include "core/size.hpp"
+#include "render/assemble.hpp"
 #include "render/material_maps.hpp"
 #include "render/morph.wgsl.hpp"
+#include "render/morph_noise.hpp"
 #include "render/room_probe.hpp"
 
 namespace ge::render {
+
+using morph_noise::clamp01;
+using morph_noise::smooth01;
+using morph_noise::value_noise;
 
 namespace {
 
@@ -36,7 +42,8 @@ using BU = wgpu::BufferUsage;
 // The bands a load's parts are cut into: more than the workers, since the parts differ in size.
 // What a module's pipelines start from: the living light's vs_shade is render/morph_living.cpp's.
 constexpr std::array<std::string_view, 2> kDrawn = {"vs_main", "fs_main"};
-constexpr std::array<std::string_view, 3> kPlain = {"vs_main", "fs_main", "vs_self"};
+constexpr std::array<std::string_view, 5> kPlain = {"vs_main", "fs_main", "vs_self", "vs_flake",
+                                                    "fs_flake"};
 constexpr size_t kLoadBands = 32;
 
 // The self-shadow pass's culling: the faces turned toward the light, by the engine's winding.
@@ -46,9 +53,10 @@ constexpr wgpu::CullMode kSelfCull = wgpu::CullMode::Back;
 struct GpuModel {
   uint32_t first_vertex, vertex_count, first_index, first_uv;
   uint32_t rect[4];
-  float glow[4];  // the emissive picture's strength; how much of the room it reflects
+  float glow[4];     // the emissive picture's strength; how much of the room it reflects
+  uint32_t more[4];  // its first flake's landing triangle
 };
-static_assert(sizeof(GpuModel) == 48, "match morph.wgsl's Model");
+static_assert(sizeof(GpuModel) == 64, "match morph.wgsl's Model");
 
 // morph.wgsl's Draw.
 struct GpuDraw {
@@ -97,41 +105,6 @@ void bound_model(const MorphModel& m, float out[4]) {
   }
   // A whisker over the farthest vertex, so no point of it lies on the tile's edge.
   out[3] = static_cast<float>(std::sqrt(r2)) * 1.01f + 1e-3f;
-}
-
-// wgsl/warp.wgsl's `warp_hash` and `warp_noise`: a lattice of hashed values, blended smoothly.
-float cell_hash(int32_t x, int32_t y, int32_t z) {
-  uint32_t h = static_cast<uint32_t>(x) * 0x8da6b343u ^ static_cast<uint32_t>(y) * 0xd8163841u ^
-               static_cast<uint32_t>(z) * 0xcb1ab31fu;
-  h ^= h >> 16;
-  h *= 0x7feb352du;
-  h ^= h >> 15;
-  h *= 0x846ca68bu;
-  h ^= h >> 16;
-  return static_cast<float>(h >> 8) / 16777216.0f;
-}
-
-float value_noise(float x, float y, float z) {
-  const float fx = std::floor(x), fy = std::floor(y), fz = std::floor(z);
-  const int32_t ix = static_cast<int32_t>(fx), iy = static_cast<int32_t>(fy),
-                iz = static_cast<int32_t>(fz);
-  const float ux = x - fx, uy = y - fy, uz = z - fz;
-  const float sx = ux * ux * (3 - 2 * ux), sy = uy * uy * (3 - 2 * uy), sz = uz * uz * (3 - 2 * uz);
-  auto lerp = [](float a, float b, float t) { return a + (b - a) * t; };
-  float face[2];
-  for (int k = 0; k < 2; ++k) {
-    const float a = lerp(cell_hash(ix, iy, iz + k), cell_hash(ix + 1, iy, iz + k), sx);
-    const float b = lerp(cell_hash(ix, iy + 1, iz + k), cell_hash(ix + 1, iy + 1, iz + k), sx);
-    face[k] = lerp(a, b, sy);
-  }
-  return lerp(face[0], face[1], sz);
-}
-
-float clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-
-float smooth01(float lo, float hi, float v) {
-  const float t = clamp01((v - lo) / (hi - lo));
-  return t * t * (3 - 2 * t);
 }
 
 uint32_t clamp_frame(const MorphModel& m, uint32_t f) {
@@ -252,41 +225,6 @@ void morph_texel(const MorphSkin& skin, const TintRamps& ramps, const uint32_t t
   if (glow && mark == kMarkGlow) *glow = 1;
 }
 
-void warp_vertex(const MorphWarp& w, float time_s, const float v[3], float out[3]) {
-  const float g = 1 - clamp01(w.shown);
-  if (g <= 0 || (w.pinch <= 0 && w.shimmer <= 0)) {
-    for (int k = 0; k < 3; ++k) out[k] = v[k];
-    return;
-  }
-  // Pinched toward the upright line and stretched up from the feet: a column.
-  const float gg = g * g * w.pinch, pinch = 1 - 0.8f * gg, stretch = 1 + 0.6f * gg;
-  // Bands that climb it, a few centimetres across at the most.
-  const float amp = 0.06f * g * w.shimmer, ph = v[1] * 20 - time_s * 12 + w.seed;
-  out[0] = v[0] * pinch + amp * std::sin(ph);
-  out[1] = w.low + (v[1] - w.low) * stretch;
-  out[2] = v[2] * pinch + amp * std::sin(ph * 1.31f + 1.7f);
-}
-
-float warp_field(const MorphWarp& w, const float local[3], float along) {
-  const float span = std::max(w.high - w.low, 1e-3f);
-  const float up = clamp01((along - w.low) / span);
-  const float n = 0.65f * value_noise(local[0] * 14 + w.seed, local[1] * 14, local[2] * 14) +
-                  0.35f * value_noise(local[0] * 31, local[1] * 31 + w.seed, local[2] * 31 + 17);
-  // The noise's values gather round a half: spread to 0..1, so the first flecks come early.
-  return 0.6f * clamp01((n - 0.2f) / 0.6f) + 0.4f * (1 - up);
-}
-
-bool warp_cut(const MorphWarp& w, const float local[3], float along, float* edge) {
-  const float s = clamp01(w.shown);
-  *edge = 0;
-  if (s >= 1) return true;
-  const float f = warp_field(w, local, along);
-  const float cut = s * (1 + kWarpEdge);
-  if (f >= cut) return false;
-  *edge = clamp01(1 - (cut - f) / kWarpEdge);
-  return true;
-}
-
 uint32_t fold_normal(const float n[3]) {
   const float sum = std::fabs(n[0]) + std::fabs(n[1]) + std::fabs(n[2]);
   float x = sum > 0 ? n[0] / sum : 0, y = sum > 0 ? n[1] / sum : 0;
@@ -325,13 +263,6 @@ void unfold_normal(uint32_t word, float n[3]) {
 void pack_morph_vertex(const float position[3], const float normal[3], uint32_t out[4]) {
   std::memcpy(out, position, 3 * sizeof(float));
   out[3] = fold_normal(normal);
-}
-
-void pack_warp(const MorphWarp& w, float out[16]) {
-  const float v[16] = {w.shown,   w.low,    w.high,    w.seed,    w.axis[0], w.axis[1],
-                       w.axis[2], w.pinch,  w.edge[0], w.edge[1], w.edge[2], w.shimmer,
-                       w.ash[0],  w.ash[1], w.ash[2],  0};
-  std::memcpy(out, v, sizeof v);
 }
 
 namespace {
@@ -489,9 +420,10 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
                   const TintRamps& ramps, uint32_t slot_count) {
   std::vector<AtlasRect> rects;
   if (models.empty() || !pack_morph_atlas(models, rects)) return false;
-  const MorphPacked packed = pack_morph_models(models, rects, core::default_workers());
+  MorphPacked packed = pack_morph_models(models, rects, core::default_workers());
   std::vector<GpuModel> table(models.size());
   morph.index_counts.clear();
+  morph.landable.clear();
   for (size_t m = 0; m < models.size(); ++m) {
     const MorphPacked::First& a = packed.first[m];
     table[m] = {a.vertex,
@@ -500,8 +432,13 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
                 a.uv,
                 {rects[m].x, rects[m].y, rects[m].w, rects[m].h},
                 {models[m].skin.emissive_rgb[0], models[m].skin.emissive_rgb[1],
-                 models[m].skin.emissive_rgb[2], models[m].skin.reflects}};
+                 models[m].skin.emissive_rgb[2], models[m].skin.reflects},
+                {static_cast<uint32_t>(packed.indices.size()), 0, 0, 0}};
     morph.index_counts.push_back(static_cast<uint32_t>(models[m].indices.size()));
+    // The triangles its flakes land on, after every model's own.
+    morph.landable.push_back(
+        !models[m].positions.empty() &&
+        flake_picks(models[m].positions[0], models[m].indices, packed.indices));
   }
   // A buffer past the device's largest storage binding cannot be bound: say so and draw none.
   const uint64_t cap = device.limits.maxStorageBufferBindingSize;
@@ -557,6 +494,7 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
   morph.staged.assign(kMaxMorphDraws * sizeof(GpuDraw), 0);
   morph.staged_models.assign(kMaxMorphDraws, 0);
   morph.staged_figures.assign(kMaxMorphDraws, -1);
+  morph.staged_flakes.assign(kMaxMorphDraws, 0);
   morph.staged_material.assign(kMaxMorphDraws, kNoMaterial);
   morph.blended.reserve(kMaxMorphDraws);
   morph.bounds.assign(models.size() * 4, 0);
@@ -607,9 +545,10 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
     }
   }
   if (const uint32_t first = pipelines.find("morph.draw"), second = pipelines.find("morph.blend"),
-      third = pipelines.find("morph.self");
+      third = pipelines.find("morph.self"), fourth = pipelines.find("morph.flakes");
       first != gpu::PipelineSet::kNone && second != gpu::PipelineSet::kNone &&
-      third != gpu::PipelineSet::kNone) {
+      third != gpu::PipelineSet::kNone && fourth != gpu::PipelineSet::kNone) {
+    morph.p_flakes = fourth;
     morph.p_draw = first;
     morph.p_blend = second;
     morph.p_self = third;
@@ -617,9 +556,10 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
   }
   const wgpu::ShaderModule module =
       gpu::create_shader(device, wgsl::morph, gpu::ShaderCut{{}, kPlain}, "morph");
-  add_morph_draws(device, pipelines, "morph", module,
-                  make_pipeline_layout(device, "morph.draw", {frame, morph.layout}), &morph.p_draw,
-                  &morph.p_blend);
+  const wgpu::PipelineLayout drawn =
+      make_pipeline_layout(device, "morph.draw", {frame, morph.layout});
+  add_morph_draws(device, pipelines, "morph", module, drawn, &morph.p_draw, &morph.p_blend);
+  morph.p_flakes = add_flakes(device, pipelines, "morph.flakes", module, drawn);
   // Its own shadow: depth alone, from the light, the faces turned toward the light left out so
   // the tile holds the far side of every part (a lit face never meets its own depth).
   wgpu::DepthStencilState self_depth{};
@@ -814,6 +754,12 @@ void stage_draw(Morph& morph, const MorphDraw& d, const FrameView& view, float s
   std::memcpy(&morph.staged[morph.drawn * sizeof(GpuDraw)], &g, sizeof g);
   morph.staged_models[morph.drawn] = d.model;
   morph.staged_figures[morph.drawn] = d.figure;
+  morph.staged_flakes[morph.drawn] = 0;
+  if (d.warp.flakes > 0 && !d.flat && d.shell_push <= 0 && morph.landable[d.model]) {
+    const float* p = g.now_place;
+    morph.staged_flakes[morph.drawn] = flake_count(
+        d.warp, std::sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]), view.fov_y, kBodyFlakes);
+  }
   const bool made = d.material && g.skin[1] == 0 && g.skin[2] == 0 && morph.materials[g.skin[0]];
   morph.staged_material[morph.drawn] = made ? g.skin[0] : kNoMaterial;
   ++morph.drawn;
@@ -916,6 +862,10 @@ void draw_morph(const Morph& morph, const gpu::PipelineSet& pipelines, FrameReco
   pass.SetBindGroup(1, morph.group);
   uint32_t set = gpu::PipelineSet::kNone, worn = kNoMaterial;
   for (uint32_t k = 0; k < morph.drawn; ++k) {
+    if (k == morph.solid) {  // before the blended draws, which are laid over them
+      draw_morph_flakes(morph, pipelines.render(morph.p_flakes), rec, pass);
+      set = gpu::PipelineSet::kNone;
+    }
     const uint32_t material = morph.staged_material[k];
     const bool made = material != kNoMaterial, solid = k < morph.solid;
     const uint32_t wanted = made ? (solid ? morph.p_material : morph.p_material_blend)
@@ -925,6 +875,8 @@ void draw_morph(const Morph& morph, const gpu::PipelineSet& pipelines, FrameReco
     pass.Draw(morph.index_counts[morph.staged_models[k]], 1, 0, k);
     ++rec.current().draws;
   }
+  if (morph.solid == morph.drawn)
+    draw_morph_flakes(morph, pipelines.render(morph.p_flakes), rec, pass);
 }
 
 }  // namespace ge::render
