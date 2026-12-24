@@ -27,7 +27,7 @@ namespace {
 
 // Of a burst's light, what its mirror image shines with: the picture of the burst itself is no
 // brighter than the screen's white, where a lamp that small lighting a room so would blind.
-constexpr float kGlint = 0.03f;
+constexpr float kGlint = 0.012f;
 
 // What a level of r_glass keeps (render/glass.hpp's GlassSettings).
 gr::GlassSettings glass_settings(int level) {
