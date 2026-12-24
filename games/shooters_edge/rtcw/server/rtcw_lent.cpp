@@ -6,9 +6,11 @@
 // ge:test tests/rtcw_lent_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_lent.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <deque>
+#include <iterator>
 #include <string>
 #include <string_view>
 
@@ -67,6 +69,16 @@ std::string_view below_sound(std::string_view file) {
   return file;
 }
 
+// The picture's file: the table leaves its ending out. Its packs hold none for the armour and
+// the large health, whose rows name one all the same: empty there, so the played game's
+// own stays.
+std::string_view picture(Lent& lent, std::string_view icon) {
+  constexpr std::string_view kNone[] = {"icons/iconr_body", "icons/iconr_bodyh", "icons/iconr_head",
+                                        "icons/iconh_large"};
+  if (icon.empty() || std::ranges::find(kNone, icon) != std::end(kNone)) return {};
+  return lent.names.emplace_back(std::string(icon).append(".tga"));
+}
+
 // What a weapon looks and sounds like. `stands`: the packs hold the model made for lying on a map;
 // else the one in a soldier's hands lies there.
 struct Looks {
@@ -82,6 +94,8 @@ LentArm arm(Lent& lent, std::string_view name, LentShot shot, const Looks& looks
   constexpr double kMiddle = 0.5;
   LentArm a;
   a.name = name;
+  a.title = found.pickup_name;
+  a.icon = picture(lent, found.icon);
   a.shot = shot;
   a.refire_s = static_cast<float>(gc::rtcw_gap_after_shot_sp(looks.weapon)) / kSecondMs;
   a.held = packed(lent, found.models[1]);
@@ -171,21 +185,31 @@ int32_t most_of(int32_t weapon) {
   return charge ? row.clip_most : row.ammo_most;
 }
 
+// Its picture is the one its weapon shows its rounds by: the box's own row names a weapon's, or one
+// the packs hold empty.
 LentAmmo box(Lent& lent, std::string_view name, std::string_view class_name) {
   const gc::RtcwSpItem& i = item(class_name);
-  return {name, packed(lent, i.models[0]), i.by_skill[kRtcwLentSkill], most_of(i.tag)};
+  const gc::RtcwSpItem& fed = item(gc::rtcw_sp_find_weapon_item(i.tag));
+  return {name,          packed(lent, i.models[0]),   i.by_skill[kRtcwLentSkill], most_of(i.tag),
+          i.pickup_name, picture(lent, fed.ammo_icon)};
 }
 
 LentArmour plate(Lent& lent, std::string_view name, std::string_view class_name) {
   const gc::RtcwSpItem& i = item(class_name);
-  return {name,       packed(lent, i.models[0]), below_sound(i.pickup_sound),
-          i.quantity, gc::kRtcwFullArmour,       static_cast<float>(gc::kRtcwArmourShare)};
+  return {name,          packed(lent, i.models[0]), below_sound(i.pickup_sound),
+          i.quantity,    gc::kRtcwFullArmour,       static_cast<float>(gc::kRtcwArmourShare),
+          i.pickup_name, picture(lent, i.icon)};
 }
 
 LentHealth health(Lent& lent, std::string_view name, std::string_view class_name) {
   const gc::RtcwSpItem& i = item(class_name);
-  return {name, packed(lent, i.models[0]), below_sound(i.pickup_sound), i.by_skill[kRtcwLentSkill],
-          gc::kRtcwFullHealth};
+  return {name,
+          packed(lent, i.models[0]),
+          below_sound(i.pickup_sound),
+          i.by_skill[kRtcwLentSkill],
+          gc::kRtcwFullHealth,
+          i.pickup_name,
+          picture(lent, i.icon)};
 }
 
 void fill(Lent& l) {
