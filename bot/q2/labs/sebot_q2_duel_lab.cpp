@@ -115,8 +115,7 @@ void run(gl::Lab& lab) {
     tick(meter, server);
     if (deaths && step % 5 == 0)
       for (size_t k = 0; k < 2; k++)
-        for (size_t i = 0; i < sides[k].seats.size(); i++)
-        {
+        for (size_t i = 0; i < sides[k].seats.size(); i++) {
           LastSteps& l = steps[k * static_cast<size_t>(size) + i];
           told += last_steps(l, *sides[k].seats[i], t);
           if (step % 100 == 0 && !l.rows.empty())
@@ -133,8 +132,7 @@ void run(gl::Lab& lab) {
   lab.metric("a-b", fa - fb, "frags");
   for (BotTeam& s : sides) lab.note(bot_team_report(s));
   if (lab.arg_num("deaths") > 1)
-    lab.attach("places.txt", std::vector<uint8_t>(places.begin(), places.end()),
-               gl::Det::measured);
+    lab.attach("places.txt", std::vector<uint8_t>(places.begin(), places.end()), gl::Det::measured);
   if (deaths)
     lab.attach("deaths.txt", std::vector<uint8_t>(told.begin(), told.end()), gl::Det::measured);
   tick_report(meter, lab);
@@ -162,7 +160,8 @@ const gl::LabSpec kSpec{
      {"skill", "expert", "the sebots' skill: novice, average, expert, perfect"},
      {"features-a", "", "side a's features over its skill's (\"-duelhunt,+hotcamp\")"},
      {"features-b", "", "side b's features over its skill's"},
-     {"deaths", "0", "1: write deaths.txt, every bot's last seconds before each of its deaths; 2: and "
+     {"deaths", "0",
+      "1: write deaths.txt, every bot's last seconds before each of its deaths; 2: and "
       "places.txt, where each bot is and what it does twice a second or so"},
      {"ping", "40", "each sebot's round trip to the server, ms"},
      {"wire", "0", "1: the report holds a hash of every datagram the server sent and heard"},

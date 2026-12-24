@@ -145,6 +145,31 @@ TEST(on_a_lift_on_its_way_with_nothing_to_go_to_he_is_held_at_its_middle) {
   CHECK(!sb::way_hold_on_mover(*t.f, sb::BotView(v), 1, cmd) && cmd.forward == -400);
 }
 
+TEST(a_still_lift_under_the_way_out_over_his_head_is_waited_on) {
+  // waste3's lift: the way out's strip lies in its shaft, over the floor he waits on.
+  Shaft t;
+  const int lift = t.bench.spawn_box({40, 0, 0}, {-100, -50, -8}, {100, 50, 0}, 0, 0);
+  t.bench.ent(lift).modelindex = 1;
+  View v(t.bench.sv);
+  sb::WayThrough w;
+  sb::WayStep out;
+  out.kind = sb::WayKind::exit;
+  out.node = 3;
+  out.lo = {0, -40, 200};
+  out.hi = {80, 40, 260};
+  w.steps = {out};
+  CHECK(sb::way_under_strip(w, sb::BotView(v), 1, 3));
+  CHECK(!sb::way_under_strip(w, sb::BotView(v), 1, 4));  // off to somewhere else
+  t.bench.ent(lift).velocity = {0, 0, 75};
+  CHECK(!sb::way_under_strip(w, sb::BotView(v), 1, 3));  // on its way up
+  t.bench.ent(lift).velocity = {};
+  w.steps[0].lo.z = 0;  // a strip he stands in is walked into
+  CHECK(!sb::way_under_strip(w, sb::BotView(v), 1, 3));
+  w.steps[0].lo = {400, -40, 200};  // and one beside the shaft is another floor's
+  w.steps[0].hi = {480, 40, 260};
+  CHECK(!sb::way_under_strip(w, sb::BotView(v), 1, 3));
+}
+
 TEST(pinned_under_a_ledge_of_the_shaft_he_steps_back_to_the_lifts_middle) {
   // lab's second elevator: he stood against the shaft's wall, a ledge of it over his head stopped
   // the lift, and with the lift at rest he pressed on toward his goal for the rest of the map.

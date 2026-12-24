@@ -4,7 +4,8 @@
 //
 // ge:summary The way through's shot triggers and the lightning boss: its electrodes, bolt, bridge
 // ge:keywords way_shot_triggers way_bolt_init way_bolt_pick shot-trigger event-lightning chthon
-// ge:keywords boss electrode lightning bolt way_shot_currents way_calmed_push way_shot_door way_stops_push
+// ge:keywords boss electrode lightning bolt way_shot_currents way_calmed_push
+// ge:keywords way_shot_door way_stops_push
 // ge:keywords breakable-chain computer-glass force-field way_blown_names way_blows_a_wall
 // ge:keywords way_shot_sees startsolid shot-node r2m5
 // ge:skill shooterbots bots

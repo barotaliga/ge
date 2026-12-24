@@ -5,9 +5,9 @@
 // way_flood.hpp's.
 //
 // ge:summary The nav's swim across a pit's water once a mover has raised it
-// ge:keywords nav flood_nodes MapNav::Flood func_water rising-water flooded-pit swim-across waste3
+// ge:keywords nav flood_nodes map_nav_flood func_water rising-water flooded-pit swim-across waste3
 // ge:skill shooterbots bots
-// ge:test tests/shooterbots_map_nav_test.cpp
+// ge:test tests/bot_way_flood_test.cpp
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -31,7 +31,7 @@ constexpr float kSwim_ups = 150;  // units/s
 constexpr float kClimbOut_s = 1;  // out onto the edge
 constexpr float kEdgeUp = 40;     // an edge at most this far over the top is climbed onto,
 constexpr float kEdgeDown = 40;   // and one at most this far under it swum onto (origins, units)
-constexpr float kEdgeBy = 64;     // its floor node this near the swimmer across, units
+constexpr float kEdgeBy = 96;     // its floor node this near the swimmer across, units
 constexpr float kLeastRise = 64;  // water that rises less is no way across, units
 constexpr double kStraightUp = -1, kStraightDown = -2;  // the map's `angle` for a move up or down
 
@@ -130,6 +130,7 @@ std::vector<MapNav::Flood> flood_nodes(const BotView& s, const ge::shooter::MapS
       }
     if (!flood.nodes.empty()) out.push_back(std::move(flood));
   }
+  if (!out.empty()) g.flood_first = static_cast<int32_t>(floors);
   nav_add_links(g, links);
   return out;
 }

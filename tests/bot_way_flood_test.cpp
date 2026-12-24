@@ -10,6 +10,8 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/entities.hpp"
+#include "bot/brain/map_nav_parts.hpp"
 #include "check.hpp"
 #include "shooter_loop_bench.hpp"
 
@@ -56,6 +58,51 @@ struct Pit {
 };
 
 }  // namespace
+
+// Waste 3's pit: its water, drawn up at the brim and sunk till the pumps have run, is the way
+// from one side to the other.
+TEST(water_that_rises_to_the_brim_is_a_way_across_shut_till_then) {
+  Pit pit(0);
+  std::vector<sb::EntityBlock> blocks;
+  std::string error;
+  CHECK(sb::parse_entity_text(
+      "{ \"classname\" \"func_water\" \"model\" \"*1\" \"targetname\" \"t3\" \"spawnflags\" \"1\" "
+      "\"angle\" \"-2\" }",
+      blocks, error));
+  sh::MapSpec spec;
+  spec.models.resize(2);
+  spec.models[1].mins = {-128, -128, -256};
+  spec.models[1].maxs = {128, 128, -8};
+  pit.view.models = {"", "world", "*1"};
+  const int water = pit.bench.spawn_box({0, 0, -240}, {0, 0, 0}, {0, 0, 0}, sh::kSolidNot, 0);
+  pit.bench.sv.edicts[static_cast<size_t>(water)].modelindex = 2;
+  sh::MoveWorld world;
+  const sh::BrushModel floor = pit.bench.data[0].model();
+  sb::map_world(floor, world);
+  sb::NavGraph& g = pit.nav.graph;
+  g.nodes[0].origin = {144, 0, 24};
+  g.nodes[1].origin = {-144, 0, 24};
+  const auto across = [&] {
+    ge::ai::Search search;
+    sb::nav_reach(g, 0, search);
+    return search.reached(1);
+  };
+  CHECK(!across());
+  const auto floods = sb::map_nav_parts::flood_nodes(pit.view, spec, world, blocks, g);
+  CHECK(floods.size() == 1 && floods[0].ent == water && floods[0].drawn_up);
+  CHECK(across());
+  for (const sb::NavLink& l : g.links) CHECK(l.mover == water);
+  // A swimmer at its top knows where he is there, and one over the edge is on the floor.
+  const int32_t afloat = sb::nav_nearest(g, {20, 10, -25});
+  CHECK(afloat >= g.flood_first && g.nodes[static_cast<size_t>(afloat)].swim);
+  CHECK(sb::nav_nearest(g, {20, 10, -200}) < 0);  // far under it
+  // Water with no name never rises.
+  CHECK(
+      sb::parse_entity_text("{ \"classname\" \"func_water\" \"model\" \"*1\" \"spawnflags\" "
+                            "\"1\" \"angle\" \"-2\" }",
+                            blocks, error));
+  CHECK(sb::map_nav_parts::flood_nodes(pit.view, spec, world, blocks, g).empty());
+}
 
 TEST(water_over_a_dry_map_is_a_movers) {
   Pit pit(0);

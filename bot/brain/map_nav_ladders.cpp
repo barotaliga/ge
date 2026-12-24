@@ -1,7 +1,7 @@
 // THE LADDERS OF THE MAP NAV (map_nav_parts.hpp): the climbs up the version 38 maps' ladder
 // brushes, the world's and those on doors that lift them into place.
 //
-// ge:summary The map nav's ladders: climbs up and down ladder brushes, those on doors open once the door is
+// ge:summary The map nav's ladders: climbs up, down ladder brushes, those on doors open with them
 // ge:keywords map_nav_ladders ladder_links ladder-brush climb door-ladder ladder_climb_clear
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_map_nav_test.cpp

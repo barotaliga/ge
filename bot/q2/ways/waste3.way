@@ -1,4 +1,5 @@
+# waste3: the buttons, keys and triggers that open the way, in order, and the way out.
 key -392 -2792 232
-trigger 12 -2208 106
+trigger 12 -2208 106     # the second pump: with waste2's running too, the pit fills
 trigger -1736 -1536 108
-exit -2788 -1144 212
+exit -2788 -1144 212     # across the filled pit, to waste1

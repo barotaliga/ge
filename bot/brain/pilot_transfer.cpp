@@ -1,8 +1,7 @@
 // ONTO A PLATFORM THAT COMES AND GOES, and from one onto another (map_nav_transfers.cpp's jumps):
-// waited for on the floor, or ridden on till the two are
-// in step, as a person watches the far one come while he keeps his feet on the near one. He leaps
-// when, by the way each has just been going, his own stands at its stop as he leaves it and the
-// other at its own as he lands.
+// waited for on the floor, or ridden on till the two are in step, as a person watches the far one
+// come while he keeps his feet on the near one. He leaps when, by the way each has just been going,
+// his own stands at its stop as he leaves it and the other at its own as he lands.
 //
 // ge:summary The pilot's jumps onto platforms that come and go, held until they will be in step
 // ge:keywords pilot transfer passing_in_step moving-platform train two-platforms timing jump

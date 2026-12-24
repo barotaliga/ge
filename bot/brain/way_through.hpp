@@ -349,6 +349,7 @@ struct WayThrough {
   // The stop a door was opened anew for with no way to it seen behind that door, and how often.
   int chart_blind = -1;
   int chart_blinds = 0;
+  double chart_shut_at = -1;  // its stops done and its way out not open yet, since; -1 not so
   std::vector<std::string>* log = nullptr;  // each change of plan said, when given
   double plan_at = -1, step_since = 0;
   double step_for = kWayGiveUp_s;  // how long the step he is on is given (its walk's worth more)

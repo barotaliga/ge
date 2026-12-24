@@ -5,7 +5,7 @@
 // drops from the line down its middle (`NavGraph::slits`, taken by `slit_middle` in the pilot).
 //
 // ge:summary The nav's drops through floor doors too narrow for a node, and the holes' middles
-// ge:keywords nav hatch slit narrow-hole floor-door slit_drops NavSlit drop trapdoor
+// ge:keywords nav hatch slit narrow-hole floor-door slit_drops nav_slit drop trapdoor
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_map_nav_test.cpp
 #include <algorithm>

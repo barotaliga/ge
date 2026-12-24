@@ -932,10 +932,21 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   const bool sent = std::any_of(w.steps.begin(), w.steps.end(),
                                 [](const WayStep& st) { return st.sends_back && st.done; });
   const int back_to = sent ? static_cast<int>(w.been.size()) - 1 : -1;
+  // The chart's stops done and its way out not open yet (a door gone twenty seconds after the
+  // bombs, a tunnel the pumps drain, one the pilot found shut a moment ago): waited for a while
+  // before the way back to a map he has played. The Outlands and Waste 2 sent him back by it with
+  // the way on about to open.
+  constexpr double kChartOut_s = 60;
+  const bool out_shut = w.complete && !way_out && way_chart_over(w);
+  if (!out_shut)
+    w.chart_shut_at = -1;
+  else if (w.chart_shut_at < 0)
+    w.chart_shut_at = t;
+  const bool out_waited = out_shut && t - w.chart_shut_at < kChartOut_s;
   for (int pass = 0; pass < (w.complete ? 4 : 3) && pick < 0; pass++) {
     // Nothing left but the steps taken last: a way back to a map he has played comes first, before
     // any place not yet seen (he knows the map: the steps are all he needs to find).
-    for (size_t k = 0; pass == 2 && !last_open && k < w.steps.size(); k++) {
+    for (size_t k = 0; pass == 2 && !last_open && !out_waited && k < w.steps.size(); k++) {
       const WayStep& st = w.steps[k];
       if (!st.revisit || st.node < 0 || !reach(st.node) || t < st.left_until) continue;
       const double c = w.search.cost(st.node);

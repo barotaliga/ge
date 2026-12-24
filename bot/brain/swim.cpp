@@ -11,6 +11,7 @@
 
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
+#include "shooter/brush_contents.hpp"
 #include "shooter/pmove.hpp"
 
 namespace ge::shooterbots {
@@ -33,6 +34,25 @@ bool wet_at(const MoveWorld& world, Vec3f p) {
 // (the escape field still leads out of them).
 bool swum_at(const MoveWorld& world, Vec3f p) {
   return box_free(world, p) && water_contents(world, p) == kContentsWater;
+}
+
+// Whether the water at `from` or at `to` runs against the way between them (Quake II's currents, in
+// the map's contents): 400 units/s, faster than anyone swims, so that way is none (city1's well,
+// which runs up all the way: he hung at its top with the down key held for the rest of the map).
+bool against_current(const MoveWorld& world, Vec3f from, Vec3f to) {
+  using namespace ge::shooter;
+  static constexpr struct {
+    int32_t bit;
+    Vec3f along;
+  } kCurrents[] = {{kSqCurrent0, {1, 0, 0}},    {kSqCurrent90, {0, 1, 0}},
+                   {kSqCurrent180, {-1, 0, 0}}, {kSqCurrent270, {0, -1, 0}},
+                   {kSqCurrentUp, {0, 0, 1}},   {kSqCurrentDown, {0, 0, -1}}};
+  constexpr Vec3f kFeet{0, 0, -23};  // where the move reads the water it is in
+  const int32_t bits = brush_bits_at(world, from + kFeet) | brush_bits_at(world, to + kFeet);
+  if ((bits & kSqMaskCurrent) == 0) return false;
+  const Vec3f way = to - from;
+  return std::any_of(std::begin(kCurrents), std::end(kCurrents),
+                     [&](const auto& c) { return (bits & c.bit) != 0 && dot(way, c.along) < 0; });
 }
 
 // Whether he who has just come within reach of the dry node at `to` gets his feet on it: the climb
@@ -432,9 +452,14 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
                   ? player_trace(world, p, r).fraction < 1
                   : !box_free(world, {(p.x + r.x) * 0.5f, (p.y + r.y) * 0.5f, (p.z + r.z) * 0.5f}))
             continue;
-          extra.push_back({a, b, NavKind::swim, set.cell_s});
-          extra.push_back({b, a, NavKind::swim, set.cell_s});
-          out.cell_links += 2;
+          if (!against_current(world, p, r)) {
+            extra.push_back({a, b, NavKind::swim, set.cell_s});
+            out.cell_links++;
+          }
+          if (!against_current(world, r, p)) {
+            extra.push_back({b, a, NavKind::swim, set.cell_s});
+            out.cell_links++;
+          }
         }
       }
   // OUT OF THE WATER'S BOTTOM: a bottom wet cell with open air under it (r2m3's well, its water

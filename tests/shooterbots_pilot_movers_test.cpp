@@ -370,7 +370,12 @@ TEST(a_jump_onto_a_pump_is_flown_to_land_while_it_is_down) {
     now.absmax.z += over;
     const std::vector<sb::NavMover> movers = {now};
     s.movers = movers;
-    p.movers_seen[0] = {38, now.absmin.z, p.clock_s - moved_s, up};
+    sb::Pilot::MoverSeen seen;
+    seen.ent = 38;
+    seen.z = now.absmin.z;
+    seen.moved_at = p.clock_s - moved_s;
+    seen.up = up;
+    p.movers_seen[0] = seen;
     CHECK(!pp::mover_in_way(p, s, l, 0, 1));  // held at the start, not sent aside
     return pp::jump_out_of_step(p, s, l, 0, 1);
   };

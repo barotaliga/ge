@@ -384,6 +384,9 @@ struct NavGraph {
   float swim_cell = 0;
   int32_t swim_nx = 0, swim_ny = 0, swim_nz = 0;
   std::vector<int32_t> swim_node;  // each cell's swim node, -1 none
+  // The nodes at the top of water a mover raises (bot/brain/map_nav_floods.cpp), after the swim
+  // nodes: from here on, or -1. In no column and no cell, looked through one by one.
+  int32_t flood_first = -1;
   // Each node's ROOM (`nav_room`): grid steps to the nearest edge of its floor; empty until asked.
   std::vector<uint8_t> room;
   // The scripted ways a game added (`NavKind::script` links index them).

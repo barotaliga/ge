@@ -874,9 +874,8 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       // off his ledge onto it with the view down, till he stands at its foot.
       const Vec3f me = s.origin;
       const bool down = B.z < A.z;
-      const bool over =
-          down ? (s.onground || s.waterlevel >= 2) && me.z <= B.z + kLadderFootNear
-               : me.z >= B.z - kLadderOver;
+      const bool over = down ? (s.onground || s.waterlevel >= 2) && me.z <= B.z + kLadderFootNear
+                             : me.z >= B.z - kLadderOver;
       w.yaw = unwrap(over ? yaw_at(me, B) : l.face, p.yaw);
       w.pitch = over ? 0.f : down ? kLadderPitch : -kLadderPitch;
       w.forward = 1;

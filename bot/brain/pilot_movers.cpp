@@ -1143,9 +1143,8 @@ int32_t climbs_from(const Pilot& p, const PilotSense& s) {
   if (p.ladder_from < 0 || p.ladder_to < 0 || s.onground || s.waterlevel >= 2) return -1;
   const Vec3f foot = node(*p.g, p.ladder_from).origin, top = node(*p.g, p.ladder_to).origin;
   // (Climbing down, `foot` is the ledge he left and `top` the floor he goes to.)
-  const bool between = foot.z > top.z
-                           ? s.origin.z < foot.z && s.origin.z > top.z + kLadderOver
-                           : s.origin.z > foot.z && s.origin.z < top.z - kLadderOver;
+  const bool between = foot.z > top.z ? s.origin.z < foot.z && s.origin.z > top.z + kLadderOver
+                                      : s.origin.z > foot.z && s.origin.z < top.z - kLadderOver;
   return between && std::min(across(s.origin, foot), across(s.origin, top)) < kOnRungs
              ? p.ladder_from
              : -1;
