@@ -48,6 +48,7 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/labs/gpu_world_views.hpp"
 #include "shooters_edge/menu/quality.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_fallen.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_view_fog.hpp"
 #include "shooters_edge/rtcw/client/rtcw_adapter.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_map.hpp"
@@ -55,6 +56,7 @@
 #include "shooters_edge/rtcw/client/rtcw_effects.hpp"
 #include "shooters_edge/rtcw/client/rtcw_night.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/rtcw/client/rtcw_shared_fx.hpp"
 #include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
 #include "shooters_edge/rtcw/client/rtcw_zoom.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
@@ -732,7 +734,7 @@ void run(gl::Lab& lab) {
       return;
     }
   }
-  const Level level =
+  Level level =
       play(files, *map, name, multiplayer, lab.arg_num("seconds"),
            std::clamp(int32_t(lab.arg_num("bots")), 0, 16), lab.arg("bot-maps"),
            lab.arg_num("wait-shot"), int32_t(lab.arg_num("launch")),
@@ -743,6 +745,9 @@ void run(gl::Lab& lab) {
             std::max(kLeadIn, size_t(lab.arg_num("lead-in") * 1000) / size_t(kStepMs)),
             lab.arg_num("signs") != 0, int(lab.arg_num("carrying")), int(lab.arg_num("charged")),
             lab.arg("wear"), int(lab.arg_num("fallen")), other.get(), theirs ? &file : nullptr});
+  const auto back = std::min(size_t(std::max(lab.arg_num("back"), 0.0) * 1000) / size_t(kStepMs),
+                             std::max(level.scenes.size(), size_t(1)) - 1);
+  level.scenes.resize(level.scenes.size() - back);
   if (!level.fault.empty() || level.scenes.empty()) {
     lab.fail("se-rtcw-level: " + name + " did not play: " + level.fault,
              "next: run the rtcw-levels lab on the map alone");
@@ -820,8 +825,41 @@ void run(gl::Lab& lab) {
                "Skill: render.");
       return;
     }
-    const auto draw = [&](const Eye& eye, const cl::RtcwScene& scene) {
+    for (const std::string& who : cl::wait_rtcw_makeups())
+      lab.note(who + " has no bones: it keeps the game's own death.");
+    // The fights of one eye's frames in the shared effects, as the window steps them.
+    struct Fights {
+      cl::FxState state;
+      cl::DemoFx told;
+      cl::OwnHandFire own_hand;
+      double drawn_s = -1;
+    };
+    const std::vector<cl::RtcwSceneHeld> guns = cl::rtcw_scene_held(level.book.release);
+    const auto draw = [&](Fights& fights, const Eye& eye, const cl::RtcwScene& scene) {
       cl::FxFrame fx;
+      const double now_s = double(scene.time_ms) * 0.001;
+      const ge::render::FrameView view = lm::frame_view(eye.view, now_s);
+      cl::rtcw_scene_fx(scene,
+                        {.release = level.book.release, .held = guns, .on = cl::rtcw_effects()},
+                        fights.told);
+      cl::FxScene staged;
+      staged.map = map.get();
+      staged.pose.eye = {view.eye[0], view.eye[1], view.eye[2]};
+      staged.pose.yaw = view.heading, staged.pose.pitch = view.pitch;
+      staged.pose.fov_y = view.fov_y;
+      staged.missiles = fights.told.missiles;
+      staged.explosions = fights.told.explosions;
+      staged.explosion_codes = fights.told.explosion_codes;
+      staged.effects = fights.told.effects;
+      staged.game_fx = staged.arms_fx = &cl::fx_of("rtcw");
+      fights.state.on = cl::fx_switches(picture);
+      fights.state.models = &cl::world_models(*world);
+      const double since_s = fights.drawn_s < 0 ? 0 : now_s - fights.drawn_s;
+      fights.drawn_s = now_s;
+      cl::step_fx(staged, fights.state, now_s, since_s, fx);
+      fights.told.missiles.clear();
+      cl::own_muzzle_fx(fights.own_hand, cl::fx_of("rtcw"), cl::world_own_muzzle(world.get()), view,
+                        fights.state, fx);
       ge::brush::app::FrameFog air = fog;
       if (scene.night) cl::rtcw_night_fog(air);
       fx.distance_fog = &air;
@@ -837,8 +875,7 @@ void run(gl::Lab& lab) {
       }
       ge::ui::DrawList overlay;
       overlay.begin(int(w), int(h));
-      cl::draw_world(d, *world, lm::frame_view(eye.view, double(scene.time_ms) * 0.001), fx,
-                     nullptr, double(kStepMs) * 0.001, overlay, out.view);
+      cl::draw_world(d, *world, view, fx, nullptr, double(kStepMs) * 0.001, overlay, out.view);
     };
     for (const Eye& bare : eyes) {
       const Eye eye = through_scope(bare, level.book.release, held, float(h) / float(w));
@@ -847,10 +884,18 @@ void run(gl::Lab& lab) {
       const auto as_seen = [&](const cl::RtcwScene& scene) {
         return eye.own ? through_own_eye(scene, level.book.release, held, last.time_ms) : scene;
       };
-      for (const cl::RtcwScene& scene : level.scenes) draw(eye, held > 0 ? as_seen(scene) : scene);
-      const cl::RtcwScene seen = as_seen(last);
-      // Twice in the modern look: its history (the exposure, the temporal filter) settles.
-      for (int pass = 0; pass < (classic ? 1 : 2); ++pass) draw(eye, seen);
+      Fights fights;
+      for (const cl::RtcwScene& scene : level.scenes)
+        draw(fights, eye, held > 0 ? as_seen(scene) : scene);
+      cl::RtcwScene seen = as_seen(last);
+      // Twice in the modern look: its history (the exposure, the temporal filter) settles. A gun
+      // fired has two more a little later each: its fire starts a frame after it is seen to shoot.
+      constexpr int32_t kLaterMs = 5;
+      for (int pass = 0; pass < (classic ? 1 : 2); ++pass) draw(fights, eye, seen);
+      for (int pass = 0; !classic && held > 0 && pass < 2; ++pass) {
+        seen.time_ms += kLaterMs;
+        draw(fights, eye, seen);
+      }
       ge::gpu::Image img = ge::gpu::read_now(d, out);
       const gl::Picture ours{int(img.width), int(img.height), std::move(img.rgba)};
       std::string id = name, title = name, words = "The level as it is played, seen from before ";
@@ -901,6 +946,7 @@ const gl::LabSpec kSpec{
         {"after", "-1",
          "then played on until that missile bursts (or, with none, a round strikes) and for this "
          "long after, seconds; -1: not"},
+        {"back", "0", "and the picture is of this long before the last moment played, seconds"},
         {"break", "",
          "every one of this class (misc_spotlight, misc_mg42, func_explosive, props_*) is broken "
          "(near "

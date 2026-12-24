@@ -150,7 +150,7 @@ void bony(Scene& s, Make make, Piece& p) {
 }
 
 void part_company(Scene& s, const RtcwHitBody& body, Make make, const V3& blow) {
-  for (size_t n = 0; n < body.parts.size(); ++n) {
+  for (size_t n = 0; n < body.parts.size() && !body.torn; ++n) {
     const V3 at = of(body.parts[n].at);
     V3 off = less(at, of(body.origin));
     unit(off);
@@ -168,7 +168,7 @@ void part_company(Scene& s, const RtcwHitBody& body, Make make, const V3& blow) 
     const V3 at = of(body.parts[one].at), way = less(at, of(body.parts[other].at));
     cloud(s, body, make, at, way);
     if (single) cloud(s, body, make, along(at, way, 2), way);
-    if (make == Make::kFlesh) continue;
+    if (make == Make::kFlesh || body.torn) continue;
     V3 rate = make == Make::kBoss ? V3{s.aside(150), s.aside(150), 250 + s.up_to(75)}
                                   : flung(s, way, blow);
     for (float& c : rate) c *= 3;
@@ -351,10 +351,11 @@ void bleed(Scene& s, const RtcwSceneHit& hit) {
     if (make_of(body.character) == Make::kUndead) {
       RtcwPuff& p = dust(s, at, 750 + static_cast<int32_t>(s.aside(500)));
       p.size = body.large ? 6.4f : 3.2f, p.grown = 16;
-    } else if (!body.own) {
+    } else if (!body.own && !s.hits.effects.shared.blood) {
       spurt(s, body, at);
     }
   }
+  if (s.hits.effects.shared.blood) return;
   constexpr int32_t kOften = 500, kSeldom = 1000;
   constexpr float kBehind = 128, kUnder = 64;
   const int32_t since = s.now - s.hits.stained_ms;
@@ -380,7 +381,7 @@ void blow_apart(Scene& s, const RtcwSceneHit& hit) {
   RtcwHitBody body;
   if (!s.world.body || !s.world.body(hit.body, &body)) return;
   part_company(s, body, make_of(body.character), of(hit.way));
-  if (body.hat && !body.bare) throw_hat(s, body, {0, 0, 1});
+  if (body.hat && !body.bare && !body.torn) throw_hat(s, body, {0, 0, 1});
   stains_about(s, of(hit.at));
 }
 
