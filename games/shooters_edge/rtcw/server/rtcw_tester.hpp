@@ -1,186 +1,117 @@
-// A PLAYER THAT PLAYS A CAMPAIGN LEVEL: a bot in the player's own slot, playing by commands alone
-// under the level's rules as a person at the keys does, so a level's way from its start to its
-// exit is walked by a machine and its outcome held by a digest. It is the project's own tester,
-// not one of the game's characters.
+// THE TESTER: a campaign's level handed to the shared campaign player
+// (kits/shooterbots/solo_run.hpp), who plays it from its start to its exit in the player's own
+// slot, by commands alone. Who he is, where he goes and whom he fights is the shared player's; here
+// is what only this game knows.
 //
-// - **The plan** (`rtcw_tester_plan`): a level's steps in order, off its way through the map: reach
-//   the trigger that sets off a name, reach a place, use a named thing (a door, or a switch by its
-//   name or by what it sets off), stand on a lift, be carried to a place by what he stands on,
-//   break a named thing, kill a named character where he is or lie in wait for him at a place, and
-//   go quietly or not. A step is done when the player's box touches the trigger, comes within
-//   `kNear` of the place, the door has moved, the switch was pressed, the thing is broken or the
-//   character dead. What a plan names and the level lacks is a fault.
-// - **Shut off**: when no way leads to the step's place he tries the switches he can get to, and
-//   the places that unlock a door for whoever comes there, the nearest first, and waits `kSeeMs`
-//   for what each does. When there is none to try, or the step's
-//   trigger still sleeps, he hunts whoever of the enemy is left and can be got at, as many a level
-//   opens its next part by the fallen.
-// - **Moving**: along the way the shared search finds (rtcw_tester_way.hpp) to the step's place,
-//   by the keys its feet press (rtcw_tester_feet.hpp fits them to this game's move);
-//   an enemy he only has a knife for, and things worth having near by, come first (a thing with no
-//   way to it, a long one, one up a ladder, or not had in `kWantsMs`, he gives up on for a while).
-//   Badly hurt he remembers what heals a long way off, and near his end he runs for it out of a
-//   fight.
-// - **What bars the way**: a shut door ahead is looked at and used (the use key let go between
-//   presses), and he waits out of its swing till it stands open; something that breaks is shot,
-//   under his feet too when the way goes down through it. Stood still for two seconds he jumps,
-//   then steps aside, a side by the dice.
-// - **Fighting** (rtcw_tester_fight.hpp): the nearest enemy he sees is faced at `kTurn` degrees a
-//   second and shot at the head with the gun for the distance. Near by he steps from side to side,
-//   far off he crouches and holds still, one too far or that nothing hurts he shoots at in passing,
-//   and with an empty clip or badly hurt he goes out of sight. What takes many rounds gets the big
-//   gun, a giant a rocket from far off, and from what runs at him with its hands he backs away.
-// - **Whoever runs him** may save the level and copy him, and go on from both when he dies, as the
-//   `rtcw-play` lab does; `waits_until` then makes him take his time, so that he does not do the
-//   same again.
+// - **The level** as he sees it: its geometry (rtcw_tester_way.hpp), what is in it
+//   (rtcw_tester_things.hpp), his guns (rtcw_tester_guns.hpp) and his own state.
+// - **His keys** become this game's command (rtcw_tester_keys.cpp). A run's shares become a run's
+//   or a sprint's; a jump waits till the last one is 850 ms behind him; he hops standing and stoops
+//   in the air; he rises for a breath, and steps out of a door's swing, a rocket's path and what
+//   hurts now and then. From far off he kneels and shoots only once his aim has settled.
+// - **Scenes** hold him: he watches a moment, as what a scene sets up is done by then, and asks for
+//   its end till the level lets him go.
+// - **Saves** are the game's own (rtcw_save.hpp). Loading starts the level anew, which only whoever
+//   read its files can do: `starts`.
 //
-// ge:summary Return to Castle Wolfenstein's tester: a bot that plays a campaign level through
-// ge:keywords rtcw tester playthrough campaign-bot player-bot plan step play-through
-// ge:skill shooter bots
+// The steps of each level's play are text (rtcw_tester_plans.hpp).
+//
+// ge:summary Return to Castle Wolfenstein's campaign as a host for the shared campaign player
+// ge:keywords rtcw tester solo_host campaign bot playthrough scene save load keys command
+// ge:skill shooter bots shooterbots
 // ge:test tests/rtcw_tester_test.cpp
 #pragma once
 
 #include <cstdint>
 #include <functional>
-#include <span>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "core/prng.hpp"
-#include "shooterbots/way_feet.hpp"
+#include "shooterbots/solo_run.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
-#include "shooters_edge/rtcw/server/rtcw_tester_fight.hpp"
+#include "shooters_edge/rtcw/server/rtcw_tester_guns.hpp"
+#include "shooters_edge/rtcw/server/rtcw_tester_things.hpp"
 #include "shooters_edge/rtcw/server/rtcw_tester_way.hpp"
 
 namespace shooters_edge::server {
 
-enum class RtcwTesterGoal : uint8_t {
-  kTrigger,
-  kPlace,
-  kUse,
-  kBoard,
-  kRide,
-  kBreak,
-  kKill,
-  kSnipe,
-  kQuiet,
-  kLoud,
-  kInHaste,
-  kHunt,
-  kDrop
-};
+inline constexpr int kRtcwTesterStepMs = 50;  // a command of his
 
-struct RtcwTesterStep {
-  RtcwTesterGoal goal = RtcwTesterGoal::kPlace;
-  // The trigger's target, a door's name, a switch's or breakable's name or target, a character's
-  // name, the script of the lift he boards; a place's is for people.
-  std::string_view name;
-  // The place; which of two triggers; where to stand to break a thing or to lie in wait, or to use
-  // one when anywhere beside it will not do; what he drops down, from beside it, for a trigger with
-  // no way to it but the fall (`kDrop`).
-  sh::Vec3f at;
-  int32_t objective =
-      0;  // kHunt: its number; he hunts the enemy till the level's script calls it met
-  int32_t stays_ms = 0;  // kPlace: how long he keeps to it
-};
+// The runner's rules and the player's habits in this game: what its men, guns and doors ask for.
+sb::SoloRules rtcw_tester_rules();
+sb::SoloHabits rtcw_tester_habits();
 
-// A place that hurts, and the level ms it last did.
-struct RtcwTesterHurts {
-  int32_t entity = -1, at = 0;
-};
+class RtcwTester {
+ public:
+  // The level as its files start it, nobody in it; null and `error` when it does not start.
+  using Starts = std::function<std::unique_ptr<RtcwGameRules>(std::string& error)>;
 
-// The way through the campaign's level `map`; empty when none is written down.
-std::span<const RtcwTesterStep> rtcw_tester_plan(std::string_view map);
+  // `rules`: the level under way, the player of slot 0 in it.
+  RtcwTester(std::unique_ptr<RtcwGameRules> rules, Starts starts);
+  RtcwTester(const RtcwTester&) = delete;
+  RtcwTester& operator=(const RtcwTester&) = delete;
 
-// A thing he gave up on, the level ms he did, and where he stood; `tried` when he was long about
-// it, not when it was only too far off.
-struct RtcwTesterGivenUp {
-  int32_t entity = -1, at = 0;
-  sh::Vec3f from;
-  bool tried = true;
-  int32_t lasts = 30'000;  // ms he thinks no more of it
-};
-
-struct RtcwTester {
-  std::span<const RtcwTesterStep> plan;
-  size_t step = 0;          // the plan's length once it is through
-  size_t goes_back_to = 0;  // the step he left to take a ride again, 0 none
-  RtcwWays ways;
-  sb::Way way;               // the way he is on; no steps: none
-  sb::WayFeet feet;          // and how far along it he is
-  sh::Vec3f way_lo, way_hi;  // where it leads
-  // The thing lying about that he goes for, and those he gave up on.
-  int32_t wants = -1, wanted = -1, wants_for = 0;  // the last he wanted, and for how long
-  std::vector<RtcwTesterGivenUp> given_up;
-  int32_t ask_again_at = 0, feel_again_at = 0;
-  int32_t ended_at = -1;  // level ms he came to its end, and what he came for was not done; -1 not
-  sh::Vec3f view;         // degrees
-  sh::Vec3f stood;
-  int32_t stood_since = 0;                // level ms he has been about `stood`
-  int32_t quiet_since = 0;                // level ms he last saw an enemy
-  int32_t step_since = 0;                 // level ms the step was begun, or last got on with
-  int32_t prey_health = 0;                // of the one the step is after (0: not looked at yet)
-  int32_t there_since = -1;               // at the place he is to stay at
-  int32_t awake = -1;                     // the trigger he is after, when it could go off just now
-  int32_t enemy = -1;                     // whom he fights: a client slot
-  int32_t enemy_left = 0;                 // his health
-  int32_t fought = -1, seen_at = 0;       // whom he fought last, and the level ms he last saw him
-  int32_t hurt_him_at = 0;                // level ms he was last hurt, or first seen
-  int32_t vain_since = 0;                 // level ms his fighting last did or cost anything
-  int32_t spares = -1, spares_until = 0;  // whom his fire does nothing to, let be till then
-  int32_t health = 0;                     // his own, a think ago
-  int32_t hit_at = 0;                     // level ms he last lost some of it
-  int32_t breathed_at = 0;                // level ms his head was last out of the water
-  int32_t opened = -1;                    // the door he had opened, till it stands open
-  // Out of the enemies' sight: where, until when, and when he may hide again.
-  sh::Vec3f hide_at;
-  int32_t hide_until = 0, hide_again_at = 0;
-  // No way on: the charge he goes to set off, from where, and until when.
-  int32_t charge = -1, charge_until = 0;
-  int32_t dud = -1,
-          dud_until = 0;  // the one his fire did not bring down, and till when he lets it be
-  sh::Vec3f charge_at, charge_from;
-  int32_t barred = -1;           // the entity in his way
-  int32_t barred_since = 0;      // level ms; a shut door that long has its switch elsewhere
-  int32_t barred_at = 0;         // level ms a shut door last did
-  float side = -90;              // which way he steps to get loose, degrees from his view
-  int32_t shots = 0;             // commands with the trigger down
-  int32_t used = -1;             // the thing his last press of the use key met
-  int32_t goal_pressed_ms = -1;  // when he last pressed the switch his step is to use
-  int32_t hunted = -1;           // whom he hunts: a client slot
-  int32_t quarry = -1, quarry_since = 0;  // the last he set out after, and since when
-  int32_t tries = -1;                     // the switch he tries, the step being shut off
-  int32_t tried_at = 0;                   // level ms he last pressed one
-  int32_t tries_since = 0;                // level ms he came up to the one he tries
-  int32_t led_at = 0;                     // level ms a way last led on
-  int32_t hunts_until = 0;                // level ms: the step is shut off, and he hunts meanwhile
-  bool no_way = false;                    // that is so for want of a way, not of a shut door
-  std::vector<RtcwTesterHurts> hurts;     // the places that hurt now and then
-  int32_t held_since = -1;                // level ms he has stood before one till it stops; -1 not
-  int32_t waits_until = 0;                // level ms he stands still till, by whoever runs him
-  int32_t cut_again = 0;                  // when he next asks for a scene to end
-  int32_t watched_since = 0;              // level ms he last watched none
-  // How long the scene of a camera's name runs, in ms; 0 when there is none of that name.
+  // How long the scene of that name runs, in milliseconds; unset, half a minute.
   std::function<int32_t(std::string_view)> scene_ms;
-  int32_t scene_ends_at = 0;  // level ms its camera is at its end
-  int32_t lost = 0;           // times he found no way, and those in a row now
-  int32_t lost_running = 0;
-  std::vector<int32_t> step_ms;  // level ms each step was done at
-  std::string fault;
-  ge::core::Rng dice = ge::core::make_rng(1);
-  // The small ones together, so they leave no gaps.
-  bool hides = false;        // he is out of the enemies' sight, or on his way there
-  bool shot_charge = false;  // he has fired at `charge`
-  bool pressed = false;      // the use key was down in his last command
-  bool checked = false;      // the plan's names were looked up
-  RtcwTesterManner manner = RtcwTesterManner::kLoud;  // how he goes about it, by the plan
-};
+  // Whether nothing hurts him: to write a level's steps by.
+  bool hale = false;
 
-// What the server sent the player since last asked (`r.out`, emptied), answered as his client does:
-// a scene's start and stop are owned to, and a scene he watches is cut short.
-void rtcw_tester_hears(RtcwGameRules& r, RtcwTester& t, int32_t slot);
-// The command of the player in `slot` for the level's time now.
-gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot);
+  // Goes on with the level until the player's turn comes and it can be saved: at the start he waits
+  // for his cast.
+  void settle();
+  // What the shared runner plays through. It points at this tester.
+  sb::SoloHost host();
+
+  [[nodiscard]] RtcwGameRules& rules() { return *rules_; }
+  [[nodiscard]] const RtcwGameRules& rules() const { return *rules_; }
+
+  // The host's parts, for a test that goes a step at a time.
+  void look(sb::SoloView& out);
+  void play(const sb::SoloKeys& keys, int msec);
+  bool save(std::vector<uint8_t>& out);
+  bool load(const std::vector<uint8_t>& from);
+  [[nodiscard]] sb::SoloEnd end() const;
+
+ private:
+  void scenes();
+  ge::classic::RtcwCommand command(const sb::SoloKeys& keys);
+  void walks(const sb::SoloKeys& keys, ge::classic::RtcwCommand& cmd);
+  void waits_or_shies(sh::Vec3f& dir, ge::classic::RtcwCommand& cmd);
+  [[nodiscard]] bool fires(const sb::SoloKeys& keys) const;
+  void read_self(sb::SoloSelf& me);
+
+  std::unique_ptr<RtcwGameRules> rules_;
+  Starts starts_;
+  RtcwWayLevel level_;
+  RtcwTesterMemory memory_;
+  std::vector<sb::SoloThing> things_;
+  std::vector<sb::SoloGun> guns_;
+  RtcwTesterFoe foe_;
+  std::string fault_;
+  sh::Vec3f view_;          // where he looks, pitch and yaw
+  int32_t chosen_ = 0;      // the gun for what is before him
+  int32_t scene_ends_ = 0;  // level ms
+  int32_t watched_ = 0;     // since when he has watched a scene, and when he asks for its end anew
+  int32_t cut_again_ = 0;
+  int32_t breathed_ = 0,
+          hovers_ = 0;        // when he last had air; since when he holds still under water
+  int32_t hung_ = 0;          // when he last had a floor under him, or a way to go
+  int32_t pushed_ = 0;        // when he last got anywhere, or had no wish to
+  sh::Vec3f pushed_at_;       // where that was
+  int32_t met_ = 0;           // when he last knew of one to fight
+  int32_t health_ = 0;        // his health a moment ago
+  int32_t hosed_ = -1000;     // when a big gun last hit him
+  int32_t cools_ = 0;         // until then the big gun, run hot, is put away
+  uint32_t loads_ = 0;        // how often he has gone back to a save
+  int32_t saved_ = 0;         // when he last saved, or went on from there
+  int32_t holds_since_ = -1;  // he waits before what hurts now and then
+  struct Hurt {
+    int32_t entity = 0, at = 0;  // last seen on, level ms
+    bool goes_off = false;
+  };
+  std::vector<Hurt> hurts_;
+};
 
 }  // namespace shooters_edge::server

@@ -1,7 +1,7 @@
 ---
 title: A lone bot that reloads with an enemy at arm's length loses the fight; let it back off
 date: 2026-12-22
-scope: games/shooters_edge/rtcw/server/rtcw_tester_fight.cpp
+scope: games/shooters_edge/rtcw/server/rtcw_tester_guns.cpp
 concepts: [close-fight, retreat, reload, melee, campaign, rtcw]
 ---
 

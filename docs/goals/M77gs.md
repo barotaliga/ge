@@ -1,0 +1,18 @@
+Status: open
+Milestone: **Return to Castle Wolfenstein's campaign bot dies no more than it used to in castle, chateau, sfm and dig**
+Exit: over the four skills castle costs no more than 107 deaths, chateau 23, sfm 38 and dig 121, the numbers of M77fj; all 88 runs still end, with no more than 1,380 deaths in all, and are recorded anew
+Labs: `rtcw-play`, before and after
+
+For a session on the GPL-3.0-or-later side, best after M77gp (the shared player's habits), since some of
+these fights are lost by habits it mends. Since the bot runs on the shared player (M77gk) these four
+levels cost more than before: castle 234, chateau 162, sfm 118, dig 152. Where he dies, by the plan's
+step in `games/shooters_edge/rtcw/server/rtcw_tester_plans.hpp`:
+
+- castle: `touch action18` (nazi11, nazi12 and elite5 in the open yard), `touch action12`, and on skill 2
+  `touch action14`; on skill 1 also `slay zombie3`.
+- chateau: `touch treasure_guards` and `touch righthallway1` on skills 2 and 3, `slay nazi18` on skill 3.
+- sfm: `clear t99` on every skill that costs much (37 of 37 deaths on skill 0).
+- dig: `touch action12` (131 of 142 deaths on skills 2 and 3).
+
+Look first at where he stands: a place beside the line of fire in the plan has mended more than any change
+to how he fights. Every change moves every fight, so judge by all four skills, not one run.
