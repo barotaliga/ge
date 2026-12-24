@@ -55,11 +55,15 @@ constexpr uint32_t kMagicNative = 0x4556544e;
 // so our client's announcer tells the lead there as on QuakeWorld's (client/remix_voice.hpp); the
 // client's clock on the QuakeWorld server (bit 262144), offered only while the server writes every
 // player's own recording (q1/net/qw_pov_record.hpp): our client honours it unasked and sends clc id
-// 84 with each move, the times it received each packet and made each command by its own clock.
+// 84 with each move, the times it received each packet and made each command by its own clock;
+// our own weapons predicted (bit 524288) on the QuakeWorld server: under `cr_items se` a client
+// that asks gets the true weapon state with flag 4 (classic/weapon_predict.hpp's
+// `WeaponRules::own`), any other the flags that turn its prediction off.
 constexpr uint32_t kGeNamedEffects = 1, kGeAimBend = 2, kGeDownloadOrigin = 4, kGeOtherMoves = 8,
                    kGeSpeedJumpShare = 16, kGeAccountKey = 32, kGeMoveFeel = 64, kGeVoice = 128,
                    kGeEveryFrame = 256, kGeItemBack = 512, kGeHitReports = 1024, kGeSettings = 2048,
                    kGeArsenal = 4096, kGeNative = 8192, kGeNativeSealed = 16384, kGeMapPack = 32768,
-                   kGeMatchPhase = 65536, kGeScores = 131072, kGeClock = 262144;
+                   kGeMatchPhase = 65536, kGeScores = 131072, kGeClock = 262144,
+                   kGeOwnWeapons = 524288;
 
 }  // namespace shooters_edge::net
