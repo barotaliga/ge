@@ -508,3 +508,55 @@ TEST(a_kind_of_match_the_game_does_not_have_is_said_and_the_objectives_are_playe
   CHECK_MSG(m.told("There is no kind of match 3"), m.said);
   CHECK(m.serve().rules.set.game_type == ge::classic::kRtcwGameObjective);
 }
+
+// Another classic game's map (classic remix): read out of that game's folder while `cr_enabled` is
+// on, fought for kills, and told to who joins; the next map is played as was asked before it.
+TEST(another_games_map_is_played_while_the_remix_is_on) {
+  const fs::path root = write_maps("ge_rtcw_match_other_map");
+  const fs::path theirs = fs::temp_directory_path() / "ge_rtcw_other_game";
+  ge::test::clear_dir(theirs);
+  br::BrushWorld world;
+  world.models.resize(1);
+  const float lo[3] = {-512, -512, -16}, hi[3] = {512, 512, 0};
+  world.models[0].push_back(br::box_brush(lo, hi));
+  for (const char* at : {"-300 0 24", "-300 200 24", "300 0 24", "300 200 24"})
+    world.entities.push_back({{{"classname", "info_player_deathmatch"}, {"origin", at}}});
+  std::vector<uint8_t> bytes;
+  std::string why;
+  CHECK_MSG(br::write_brush_world(world, &bytes, &why, br::Family::v46), why);
+  fs::create_directories(theirs / "baseq3" / "maps");
+  std::ofstream(theirs / "baseq3" / "maps" / "arena.bsp", std::ios::binary)
+      .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+
+  gs::ServerConfig c = on(root);
+  // A server started on such a map plays a match, not the campaign.
+  c.map = "arena";
+  c.rules["fs_basedir_q3"] = theirs.string();
+  CHECK(!cn::rtcw_is_match(c));
+  c.rules["cr_enabled"] = "1";
+  CHECK(cn::rtcw_is_match(c));
+  c = on(root);
+  c.rules["g_gametype"] = "6";  // stopwatch
+  Match m(c);
+  if (m.game == nullptr) return;
+  const auto told_remix = [&m] {
+    std::string info;
+    m.serve().rules_info_pairs(info);
+    return info.find("cr_enabled\\1") != std::string::npos;
+  };
+  CHECK(m.type("map arena"));
+  CHECK_MSG(m.told("There is no map") || m.map() == "mp_hall", m.said);
+  CHECK(!m.serve().rules.set.foreign && !told_remix());
+  CHECK(m.type("map arena cr_enabled 1 fs_basedir_q3 " + theirs.string()));
+  CHECK_MSG(m.map() == "arena", m.said);
+  CHECK(m.serve().rules.set.foreign && told_remix());
+  CHECK(m.serve().rules.set.game_type == ge::classic::kRtcwGameObjective);
+  CHECK(m.type("addbot Fritz axis"));
+  CHECK(m.type("addbot Joe allies"));
+  m.run(1);
+  CHECK(m.on_side(sv::kRtcwTeamAxis) == 1 && m.on_side(sv::kRtcwTeamAllies) == 1);
+  CHECK(m.type("map mp_hall"));
+  CHECK_MSG(m.map() == "mp_hall", m.said);
+  CHECK(!m.serve().rules.set.foreign && !told_remix());
+  CHECK(m.serve().rules.set.game_type == ge::classic::kRtcwGameStopwatch);
+}

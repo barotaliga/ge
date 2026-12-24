@@ -9,12 +9,16 @@
 #include <cstdint>
 #include <vector>
 
+#include "brush/cells.hpp"
 #include "brush/read.hpp"
+#include "brush/rule_bits.hpp"
+#include "shooters_edge/rtcw/server/rtcw_foreign_map.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
 
 namespace shooters_edge::net {
 
 namespace content = ge::classic::content;
+namespace br = ge::brush;
 
 namespace {
 
@@ -56,6 +60,37 @@ std::unique_ptr<RtcwServeLevel> rtcw_read_serve_level(const content::SearchPath&
   return level;
 }
 
+std::unique_ptr<RtcwServeLevel> rtcw_read_foreign_level(std::span<const uint8_t> bytes,
+                                                        const std::string& name, std::string& why) {
+  auto level = std::make_unique<RtcwServeLevel>();
+  br::Map& map = level->map;
+  server::RtcwForeignLevel rewritten;
+  std::string fault;
+  bool reads = br::read_bsp(bytes, &map, &fault);
+  if (reads) {
+    const std::string_view game = map.family == br::Family::v46   ? "q3"
+                                  : map.family == br::Family::v38 ? "q2"
+                                                                  : "q1";
+    if (map.brushes.empty()) br::cells_as_brushes(map);
+    br::rule_bits(map, br::Family::v46);
+    // Quake II's areas are joined by things its own game opens: here all of a map is one.
+    if (game != "q3")
+      for (br::Leaf& leaf : map.leaves) leaf.area = 0;
+    reads = server::rtcw_foreign_level(map, game, name, rewritten, fault) &&
+            br::parse_entities(rewritten.entities, &map.entities, &fault);
+  }
+  if (!reads) {
+    why = "The map \"" + name + "\" cannot be played here: " + fault + ".";
+    return nullptr;
+  }
+  map.entity_text = std::move(rewritten.entities);
+  level->name = name;
+  level->foreign = true;
+  level->script = std::move(rewritten.script);
+  level->tracer = std::make_unique<br::BrushTracer>(map, br::TraceRules::q3);
+  return level;
+}
+
 void rtcw_campaign_files(const content::SearchPath& files, const std::string& name,
                          server::RtcwRulesSettings& rules) {
   const std::string map = "maps/" + name;
@@ -75,6 +110,13 @@ void rtcw_match_files(const content::SearchPath& files, const std::string& name,
   rules.game_type = game_type;
   rules.entity_script = whole<std::string>(files, server::rtcw_match_script_file(name, game_type));
   rules.anims = figures(files);
+}
+
+void rtcw_match_files(const content::SearchPath& files, const RtcwServeLevel& level,
+                      int32_t game_type, server::RtcwRulesSettings& rules) {
+  rtcw_match_files(files, level.name, game_type, rules);
+  rules.foreign = level.foreign;
+  if (level.foreign) rules.entity_script = level.script;
 }
 
 }  // namespace shooters_edge::net

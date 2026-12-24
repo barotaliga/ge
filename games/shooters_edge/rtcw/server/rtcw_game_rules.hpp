@@ -59,6 +59,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
+#include "shooters_edge/rtcw/server/rtcw_foreign_parts.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_bats.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
@@ -110,6 +111,9 @@ struct RtcwRulesSettings {
   // Whose movement the players have, and whose box (rtcw_worn_move.hpp): named the same way.
   std::string physics, body;
   bool cheats = false;  // the player may type them (rtcw_game_cheats.hpp)
+  // Multiplayer: the map is another game's (rtcw_foreign_map.hpp), which the sides fight over for
+  // kills alone, and does what no map of this game's does (rtcw_foreign_parts.hpp).
+  bool foreign = false;
   // Multiplayer (rtcw_match.hpp): how often each side's fallen come back (the Axis, the Allies),
   // how many bodies a player has in all (0: no end), and a fight with knives alone.
   std::array<int32_t, 2> wave_ms{30000, 30000};
@@ -289,6 +293,7 @@ struct RtcwGameRules {
   RtcwDevices devices;          // turning brushes, wall rockets, emitters
   std::vector<RtcwHung> hung;   // what level scripts hung on other things
   RtcwSwarms swarms;            // single player: bats and the spirits' gates
+  RtcwForeignParts foreign;     // multiplayer: what another game's map does
   RtcwTargets targets;          // moving parts a shot uses or hurts
   RtcwMatch match;              // multiplayer: sides, waves, the fallen (rtcw_match.hpp)
   RtcwRounds rounds;            // kept from one round to the next

@@ -7,6 +7,7 @@
 // ge:test tests/rtcw_match_dedicated_test.cpp
 #include "shooters_edge/rtcw/net/rtcw_server_game.hpp"
 
+#include <cstdint>
 #include <cstdlib>
 #include <iterator>
 #include <memory>
@@ -16,10 +17,14 @@
 #include <type_traits>
 #include <vector>
 
+#include "console/cvar.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/net/rules_settings.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
 #include "shooters_edge/rtcw/net/rtcw_match_dedicated.hpp"
+#include "shooters_edge/rtcw/net/rtcw_match_remix.hpp"
 #include "shooters_edge/rtcw/net/rtcw_tv.hpp"
 
 namespace shooters_edge::net {
@@ -56,6 +61,27 @@ struct Hand<kCall> {
     if constexpr (!std::is_void_v<R>) return R{};
   }
 };
+
+// The first map is another classic game's (rtcw_match_remix.hpp): the campaign has none by its
+// name.
+bool is_other_games(const gs::ServerConfig& config) {
+  RtcwOtherMaps others;
+  ge::console::Cvars settings;
+  rtcw_other_maps_bind(settings, others);
+  for (const auto& [name, value] : config.rules)
+    if (!value.empty() && settings.find(name) != nullptr)
+      settings.set(name, value, ge::console::Source::local);
+  if (!others.on) return false;
+  namespace content = ge::classic::content;
+  content::SearchPath files;
+  std::string error;
+  const content::Profile* own = content::find_profile("rtcw");
+  if (own == nullptr || !content::open_game_dir(config.root, config.mod, files, error, *own, false))
+    return false;
+  std::vector<uint8_t> store;
+  return content::find_file(files, "maps/" + config.map + ".bsp", store).empty() &&
+         rtcw_other_map(others, config.map, store);
+}
 
 void* create(const gs::ServerConfig& config, std::string& error) {
   auto chosen = std::make_unique<Chosen>();
@@ -169,7 +195,7 @@ const gs::ServerGame& rtcw_server_game() {
 }
 
 bool rtcw_is_match(const gs::ServerConfig& config) {
-  if (config.map.starts_with("mp_")) return true;
+  if (config.map.starts_with("mp_") || is_other_games(config)) return true;
   const auto type = config.rules.find("g_gametype");
   if (type == config.rules.end()) return false;
   const int asked = std::atoi(type->second.c_str());
