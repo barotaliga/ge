@@ -811,7 +811,8 @@ Learnt learn(const bake::Scene& given, const Spec& spec, const MoodSample& mood)
     if (l.reach > 0) l.reach = std::max(l.reach * kFarther, kFar);
   }
   for (size_t k = 0; k < 3; k++) from.sky[k] = scene.sky[k];
-  Learnt at = from;
+  const Learnt said = from;
+  Learnt at = said;
   Field field;
   Solver s(scene, wide, mood, field);
   std::vector<LearnTile> tiles;
@@ -871,6 +872,8 @@ Learnt learn(const bake::Scene& given, const Spec& spec, const MoodSample& mood)
   for (Asked& a : s.asked) a.colour = std::max(a.colour, 1.0);
   see();
   if (s.stopped()) return at;
+  // Before the bounce, which one lamp far too strong would whiten for all its neighbours.
+  forget_unseen(tiles, said, at);
   for (int pass = 0; pass < kPasses; pass++) {
     bounce();
     fit();

@@ -120,7 +120,9 @@ inline constexpr Weapon kPackKinds[] = {Weapon::beam_gun,         Weapon::melee,
 
 std::span<const WeaponLook> weapon_looks();
 std::span<const WeaponLook> more_looks();
-// The look of that name among the sixteen, or null.
+// The twelve the mission packs and Wolfenstein brought (docs/goals/M126f.md).
+std::span<const WeaponLook> pack_looks();
+// The look of that name among them all, or null.
 const WeaponLook* look_named(std::string_view name);
 // Its kick, refire and shot's light; a pack's weapon (past the eight) its kind's (kPackKinds).
 const WeaponLook& weapon_look(Weapon w);

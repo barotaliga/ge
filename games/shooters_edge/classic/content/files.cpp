@@ -630,6 +630,12 @@ std::vector<std::span<const uint8_t>> content_packs_with_mission(const SearchPat
   return out;
 }
 
+bool plays_mission_pack(const SearchPath& path, const Profile& game) {
+  return std::ranges::any_of(path.vfs.sources, [&](const ge::vfs::Source& s) {
+    return find_pack(game, s.game) != nullptr;
+  });
+}
+
 std::vector<std::span<const uint8_t>> content_packs_with_mission(const SearchPath& path) {
   std::vector<std::span<const uint8_t>> out = content_packs(path);
   if (out.empty()) return out;

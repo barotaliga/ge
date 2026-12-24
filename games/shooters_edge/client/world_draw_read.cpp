@@ -351,16 +351,19 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (!no_figure.empty())
     ge::core::output::status("shooters_edge: r_player_model: " + no_figure +
                              "; the game's own figure is drawn. next: set it to classic or warden");
+  // What of ours only a mission pack or a later game has is read when one is played.
+  const bool packs =
+      content.id == "rtcw" || ge::classic::content::plays_mission_pack(files, content);
   std::string no_weapons;  // cr_items se: weapons and boxes of our own for the game's
   load.own_weapons = r->own_weapons =
-      picture.own_things ? ge::classic::own_weapons(&no_weapons) : nullptr;
+      picture.own_things ? ge::classic::own_weapons(&no_weapons, packs) : nullptr;
   if (!no_weapons.empty())
     ge::core::output::status("shooters_edge: cr_items se: " + no_weapons +
                              "; the game's own weapons are drawn. next: put the content folder "
                              "beside the program");
   std::string no_items;  // and armour and health
   load.own_items = r->own_items =
-      ge::classic::own_items(picture.own_things ? ge::classic::kOwnThings : "", &no_items);
+      ge::classic::own_items(picture.own_things ? ge::classic::kOwnThings : "", &no_items, packs);
   if (!no_items.empty())
     ge::core::output::status("shooters_edge: cr_items se: " + no_items +
                              "; the game's own items are drawn. next: put the content folder "

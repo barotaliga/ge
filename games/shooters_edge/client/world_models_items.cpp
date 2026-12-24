@@ -25,6 +25,8 @@ namespace shooters_edge::client::detail::world_models {
 
 namespace {
 
+// A smaller copy whose place its sheet took: a side of one texel.
+constexpr uint32_t kTaken = 1;
 // What a health box's faces are lit by at the least, as its map was built (lightmap units), by eye.
 constexpr float kBoxLight = 0.6f;
 
@@ -137,25 +139,41 @@ uint32_t list_own_sheet(const ge::classic::OwnSheet* made, const ge::classic::Ow
   return first;
 }
 
-bool fit_atlas(std::vector<gr::MorphModel>& morphs, std::span<const uint32_t> sheets) {
+uint32_t sheet_halvings(std::span<const gr::MorphModel> morphs, uint32_t at) {
+  uint32_t n = 0;
+  while (n < ge::classic::kOwnSmaller && size_t{at} + n + 1 < morphs.size() &&
+         morphs[at + n + 1].skin.width == kTaken && morphs[at + n + 1].skin.height == kTaken)
+    n++;
+  return n;
+}
+
+bool fit_atlas(std::vector<gr::MorphModel>& morphs, std::span<const uint32_t> sheets,
+               uint32_t most) {
   std::vector<gr::AtlasRect> rects;
   while (!gr::pack_morph_atlas(morphs, rects)) {
-    gr::MorphSkin* largest = nullptr;
-    const gr::MorphSkin* half = nullptr;
+    gr::MorphSkin* pick = nullptr;
+    gr::MorphSkin* half = nullptr;
+    uint32_t fewest = most;
     for (const uint32_t at : sheets) {
-      if (at + 1 >= morphs.size()) continue;
+      const uint32_t n = sheet_halvings(morphs, at);
+      if (n >= most || n >= ge::classic::kOwnSmaller || size_t{at} + n + 1 >= morphs.size())
+        continue;
       gr::MorphSkin& skin = morphs[at].skin;
-      const gr::MorphSkin& next = morphs[at + 1].skin;
+      gr::MorphSkin& next = morphs[at + n + 1].skin;
       if (skin.width != 2 * next.width || skin.height != 2 * next.height) continue;
-      if (largest != nullptr && skin.width <= largest->width) continue;
-      largest = &skin;
+      if (pick != nullptr && (n > fewest || (n == fewest && skin.width <= pick->width))) continue;
+      pick = &skin;
       half = &next;
+      fewest = n;
     }
-    if (largest == nullptr) return false;
-    largest->width = half->width;
-    largest->height = half->height;
-    largest->rgba = half->rgba;
-    largest->marks = half->marks;
+    if (pick == nullptr) return false;
+    pick->width = half->width;
+    pick->height = half->height;
+    pick->rgba = std::move(half->rgba);
+    pick->marks = std::move(half->marks);
+    half->width = half->height = kTaken;
+    half->rgba.assign(4, 0);
+    half->marks.clear();
   }
   return true;
 }

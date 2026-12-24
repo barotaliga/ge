@@ -1,0 +1,9 @@
+# The iron grenade: a cast ball in six staves with two hoops, a lever and a ring, in the fist.
+# In the forge style (../../STYLE.md); built by `ge asset build iron_grenade`.
+builder: build.py
+source: ../weapon_kit.py
+source: ../jpeg_full.py
+source: ../../forge.py
+source: ../../rounds.py
+data: se_view_packs
+budget-kib: 4608

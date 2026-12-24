@@ -1,7 +1,7 @@
 // The weapon in the player's hand, frame by frame (held.hpp).
 //
 // ge:summary The weapon in hand from the listen server: which one, a shot, the look, the stride
-// ge:keywords held-weapon step_held attack_finished
+// ge:keywords held-weapon step_held attack_finished own_pack_place
 // ge:skill shooter render
 // ge:test tests/shooters_edge_listen_test.cpp
 #include "shooters_edge/client/held.hpp"
@@ -228,8 +228,8 @@ view::HandFrame step_held(const Listen& l, const ViewState& v, HeldState& s,
     return f;
   }
   auto game = static_cast<view::Weapon>(status_of(l, t).weapon);
-  if (const int pack =
-          pack_held_weapon(string_field_named(l, p.entity, "weaponmodel"), models.size());
+  if (const int pack = pack_held_weapon(string_field_named(l, p.entity, "weaponmodel"),
+                                        models.size(), s.hand.is_ours(game));
       pack >= 0)
     game = static_cast<view::Weapon>(pack);
   in.weapon = s.show >= 0 ? static_cast<view::Weapon>(s.show) : game;
@@ -260,11 +260,20 @@ view::HandFrame step_held(const Listen& l, const ViewState& v, HeldState& s,
   return f;
 }
 
-int pack_held_weapon(std::string_view model, size_t held) {
+int own_pack_place(size_t pack, size_t held) {
+  constexpr size_t kEight = static_cast<size_t>(view::kWeapons);
+  if (pack >= std::size(view::kPackKinds)) return -1;
+  if (pack < kOwnPackGuns && held > kEight + pack) return static_cast<int>(kEight + pack);
+  return static_cast<int>(view::kPackKinds[pack]);
+}
+
+int pack_held_weapon(std::string_view model, size_t held, bool ours) {
   const auto& packs = profiles::q1_game().pack_held_weapons;
-  if (held != size_t{view::kWeapons} + packs.size()) return -1;  // not a Quake set with the packs'
+  // Not a Quake set with the packs'.
+  if (!ours && held != size_t{view::kWeapons} + packs.size()) return -1;
   for (size_t k = 0; k < packs.size(); ++k)
-    if (packs[k] == model) return view::kWeapons + static_cast<int>(k);
+    if (packs[k] == model)
+      return ours ? own_pack_place(k, held) : view::kWeapons + static_cast<int>(k);
   return -1;
 }
 
@@ -288,7 +297,8 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
     game = static_cast<view::Weapon>(s.module->demo_weapon(s));
   if (const int gun = s.stats[kStatWeapon];
       s.format != DemoFormat::q2 && gun > 0 && static_cast<size_t>(gun) < s.models.size())
-    if (const int pack = pack_held_weapon(s.models[static_cast<size_t>(gun)], models.size());
+    if (const int pack = pack_held_weapon(s.models[static_cast<size_t>(gun)], models.size(),
+                                          h.hand.is_ours(game));
         pack >= 0)
       game = static_cast<view::Weapon>(pack);
   // r_viewmodel_lastfired, played back: the weapon that last fired stays drawn while the player
