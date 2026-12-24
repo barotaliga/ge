@@ -12,6 +12,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <span>
 
 #include "bot/brain/pilot.hpp"
@@ -153,6 +154,13 @@ bool rises(const NavMover& m, Vec3f by, Vec3f& lo, Vec3f& hi);
 bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b);
 // Whether jump `l` onto the top of a pump (a platform up and down, a moment at the stop it is
 // boarded at) would, begun now from the run-up's start, come down with it away from there.
+// (pilot_transfer.cpp) Whether link `l` from node `a` jumps off one moving platform onto another.
+bool transfer(const NavGraph& g, const NavLink& l, int32_t a);
+// Whether the jump `l` onto a platform that comes and goes across the floor, begun now, finds it at
+// the stop it was proven at as he lands, and (off another such platform) his own at its stop as he
+// leaps. Nothing for any other link or mover.
+std::optional<bool> passing_in_step(const Pilot& p, const PilotSense& s, const NavLink& l,
+                                    int32_t a, int32_t b);
 bool jump_out_of_step(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b);
 // Standing on a mover afloat over the water his way goes straight down into (bunk1's barrels, a
 // pool swum between them): walks off its nearest side. False when he stands on none.

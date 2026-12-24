@@ -124,6 +124,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   w.turners.clear();
   w.turners_at.clear();
   w.hatches.clear();
+  w.draft_rides.clear();
   w.barred.clear();
   w.stats = WayStats{};
   w.plan_at = -1;
@@ -303,11 +304,18 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
         // One that starts open and is a floor once it is moved (map_nav.hpp: a bridge in its slot,
         // e2m2's floor sunk in the water behind the gold doors).
         const int e = dm ? edict_of(s, dm) : -1;
-        for (const NavBridge& br : nav.bridges)
-          if (br.ent == e && !br.floor && !br.touch && !br.turns) {
-            any = true;
-            out.push_back(e);
-          }
+        const auto lifts = [&](int door) {  // or lifts a ladder up out of the water
+          return std::find(nav.ladder_doors.begin(), nav.ladder_doors.end(), door) !=
+                 nav.ladder_doors.end();
+        };
+        const bool slides =
+            std::any_of(nav.bridges.begin(), nav.bridges.end(), [&](const NavBridge& br) {
+              return br.ent == e && !br.floor && !br.touch && !br.turns;
+            });
+        if (slides || lifts(e)) {
+          any = true;
+          out.push_back(e);
+        }
       } else if (std::strcmp(dc, "func_door_rotating") == 0 && sf && (std::atoi(sf) & 1) != 0) {
         // A turning bridge (map_nav.hpp: turned up until used, then a floor).
         const int e = dm ? edict_of(s, dm) : -1;
@@ -733,6 +741,14 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
             w.locked_turns.push_back(kLockedOut);
             for (const int32_t n : br.nodes) w.node_door[static_cast<size_t>(n)] = e;
           }
+        if (std::find(nav.ladder_doors.begin(), nav.ladder_doors.end(), e) !=
+            nav.ladder_doors.end()) {
+          // Its ladder is let down out of reach till it is used (hangar2's pool: he swam at the
+          // wall it comes up along for minutes).
+          w.locked.push_back(e);
+          w.locked_at.push_back(spawned_at(b));
+          w.locked_turns.push_back(kLockedOut);
+        }
         // A lift called from on it (map_nav's `called_lift`): a car, its button pressed first.
         for (const sb::NavMover& mv : g.movers)
           if (mv.ent == e && sb::ridden(mv)) {
@@ -936,7 +952,9 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
                     (!bs.model.empty() && bs.model == model))) {
         st.lo = st.hi = spawned_at(b);  // a level kept from before may have it pressed already
         target = sb::block_value(b, "target");
-        st.opens = opens(target, st.doors);
+        st.opens =
+            opens(target, st.doors) || way_stops_push(blocks, sb::block_value(b, "killtarget"));
+        way_draft_rides(w, g, spec, blocks, sb::block_value(b, "killtarget"), st.button);
         if (target) st.target = target;
         st.lock = way_lock_item(blocks, target);  // a card reader: jail4's
         st.keyed = !st.lock.empty() && !st.doors.empty();

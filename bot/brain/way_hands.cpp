@@ -315,8 +315,8 @@ void body_sways(Wedge& w, WayThrough& way, const Fighter& f, const ge::shooterbo
 }
 
 // Under a roof too low to take a step up standing, a step there is a wall to him (Quake II's move
-// asks for a step's room over his whole box: hangar1's pipe, 2 units up at its mouth, held him there
-// for the rest of the map): still for kLowStill_s though he means to move, he goes on ducked.
+// asks for a step's room over his whole box: hangar1's pipe, 2 units up at its mouth, held him
+// there for the rest of the map): still for kLowStill_s though he means to move, he goes on ducked.
 void under_low_roof(Wedge& w, const ge::shooterbots::BotView& s, int me, double t,
                     sh::MoveCmd& cmd) {
   constexpr float kStepUp = 18, kDuckedTop = 4;
@@ -645,6 +645,20 @@ int32_t way_node_in(const sb::NavGraph& g, sh::Vec3f lo, sh::Vec3f hi) {
     }
   }
   return best;
+}
+
+bool way_under_strip(const WayThrough& w, const ge::shooterbots::BotView& s, int me, int32_t goal) {
+  constexpr float kOverHead = 32;  // the top of his box over his origin, units
+  const int on = goal >= 0 ? way_ground_mover(s, me) : -1;
+  if (on <= 0) return false;
+  const sh::Edict& m = s.sv.edicts[static_cast<size_t>(on)];
+  const float z = s.sv.edicts[static_cast<size_t>(me)].origin.z;
+  return m.velocity.z == 0 && std::ranges::any_of(w.steps, [&](const WayStep& st) {
+           return !st.done && st.node == goal &&
+                  (st.kind == WayKind::exit || st.kind == WayKind::trigger) &&
+                  st.lo.z > z + kOverHead && st.hi.x > m.absmin.x && st.lo.x < m.absmax.x &&
+                  st.hi.y > m.absmin.y && st.lo.y < m.absmax.y;
+         });
 }
 
 void way_note_closer(WayThrough& w, const ge::shooterbots::BotView& s, int e, const char* sf,

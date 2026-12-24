@@ -32,6 +32,23 @@ constexpr float kAboardGoal = 64;
 
 }  // namespace
 
+Vec3f draft_middle(const NavGraph& g, Vec3f from) {
+  for (const NavBox& d : g.drafts) {
+    if (!boxes_meet(from + kPlayerMins, from + kPlayerMaxs, d.mins, d.maxs)) continue;
+    return {(d.mins.x + d.maxs.x) * 0.5f, (d.mins.y + d.maxs.y) * 0.5f, from.z};
+  }
+  return from;
+}
+
+Vec3f slit_middle(const NavGraph& g, int32_t a, int32_t b, Vec3f at) {
+  constexpr float kIn = 40;  // this far under the rim he is in the hole, units
+  const Vec3f to = node(g, b).origin;
+  if (at.z < node(g, a).origin.z - kIn) return to;
+  for (const NavGraph::Slit& h : g.slits)
+    if (h.from == a && h.to == b) return {h.middle.x, h.middle.y, to.z};
+  return to;
+}
+
 bool reached(const Pilot& p, const PilotSense& s, int32_t n) {
   const NavNode& b = node(*p.g, n);
   if (pool_floor(b) && over_floor(p, s, b.origin.z))  // a pool's floor node, swum over
@@ -208,7 +225,9 @@ Vec3f lane_target(Pilot& p, float dt, float t, Vec3f target) {
 Vec3f pursue(const Pilot& p, Vec3f at, float look) {
   const NavGraph& g = *p.g;
   if (const NavLink* now = link_of(g, p.route[p.k], p.route[p.k + 1]); now && now->teleport)
-    return node(g, p.route[p.k]).origin;
+    return draft_middle(g, node(g, p.route[p.k]).origin);
+  const Vec3f mouth = slit_middle(g, p.route[p.k], p.route[p.k + 1], at);
+  if (across(mouth, node(g, p.route[p.k + 1]).origin) > 0) return mouth;
   float f = 0;
   Vec3f a = node(g, p.route[p.k]).origin, b = node(g, p.route[p.k + 1]).origin;
   off_segment(at, a, b, &f);

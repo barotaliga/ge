@@ -655,6 +655,10 @@ struct Pilot {
     float z = 0;
     double moved_at = -1e9;
     bool up = false;  // that move was upward
+    // Where it was last seen (its least corner), since when, and how fast it came there: what a
+    // jump from one platform to another is timed by (pilot_transfer.cpp).
+    Vec3f at, vel;
+    double at_s = -1e9;
   };
   // (Room for every ridden mover of a big map: with 8, bunk1's ninth and later were never seen
   // moving, so its sinking floor was walked under on its way down.)

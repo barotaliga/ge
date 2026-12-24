@@ -390,6 +390,16 @@ struct NavGraph {
   std::vector<NavScript> scripts;
   // The rockets out of a pit's liquid (`NavLink::escape` links index them; shooterbots/escape.hpp).
   std::vector<NavEscape> escapes;
+  // The draughts up (a push's box) narrower than a grid step: no node stands in the middle of one,
+  // so whoever rides it steps into its middle himself (`draft_middle`, pilot_route.cpp).
+  std::vector<NavBox> drafts;
+  // The drops through a hole narrower than a grid step, and where over it each is let go from
+  // (`slit_middle`, pilot_route.cpp).
+  struct Slit {
+    int32_t from = -1, to = -1;
+    Vec3f middle;
+  };
+  std::vector<Slit> slits;
   // Each node's: a floor in lava or slime (`nav_mark_harm`); empty: none known.
   std::vector<uint8_t> harm;
   // Each node's: shallow slime waded for want of another way (nav_breakout.hpp `nav_wade`); empty:

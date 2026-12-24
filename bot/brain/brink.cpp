@@ -94,6 +94,28 @@ bool over_drop(const Server& sv, Vec3f from, Vec3f to, float drop, int me) {
   return !down.startsolid && down.fraction >= 1;
 }
 
+// Whether the player's box at `at` has the top of `m` within `down` under its feet, or up to a step
+// over them.
+bool over_top(const NavMover& m, Vec3f at, float down) {
+  const float feet = at.z + kPlayerMins.z;
+  return m.absmax.z <= feet + kStepUp && m.absmax.z >= feet - down &&
+         at.x + kPlayerMaxs.x > m.absmin.x && at.x + kPlayerMins.x < m.absmax.x &&
+         at.y + kPlayerMaxs.y > m.absmin.y && at.y + kPlayerMins.y < m.absmax.y;
+}
+
+// Whether what is within `drop` under the player's box at `at` is a platform on its round that only
+// passes: not the one he stands on at `from`, nor the one his way goes onto (`board`).
+bool passes_under(const NavGraph& g, std::span<const NavMover> movers, Vec3f from, Vec3f at,
+                  float drop, int32_t board) {
+  constexpr float kStands = 4;  // his feet this near its top stand on it, units
+  for (const NavMover& m : movers) {
+    if (m.ent == board || !over_top(m, at, drop) || over_top(m, from, kStands)) continue;
+    for (const NavMover& rest : g.movers)
+      if (rest.ent == m.ent && moving_platform(rest) && !elevator(rest)) return true;
+  }
+  return false;
+}
+
 }  // namespace
 
 bool over_harm(const Server& sv, Vec3f from, Vec3f to, int me, const NavGraph* g) {
@@ -304,7 +326,8 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
           (near && over_harm(sv, origin, to, me, &g)) ||
           (hand.drop > 0 && over_drop(sv, {origin.x, origin.y, origin.z + rise},
                                       {to.x, to.y, to.z + rise}, hand.drop + rise, me));
-      if (pit && !nav_on_mover_top(movers, to)) {
+      if ((pit && !nav_on_mover_top(movers, to)) ||
+          (hand.drop > 0 && passes_under(g, movers, origin, to, hand.drop, hand.board))) {
         out.run_in = true;
         wx = -kKey * ax / then;
         wy = -kKey * ay / then;

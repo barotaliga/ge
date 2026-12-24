@@ -1,0 +1,288 @@
+// THE LADDERS OF THE MAP NAV (map_nav_parts.hpp): the climbs up the version 38 maps' ladder
+// brushes, the world's and those on doors that lift them into place.
+//
+// ge:summary The map nav's ladders: climbs up ladder brushes, those on doors open once the door is
+// ge:keywords map_nav_ladders ladder_links ladder-brush climb door-ladder ladder_climb_clear
+// ge:skill shooterbots bots
+// ge:test tests/shooterbots_map_nav_test.cpp
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "bot/brain/entities.hpp"
+#include "bot/brain/map_nav.hpp"
+#include "bot/brain/map_nav_parts.hpp"
+#include "bot/brain/way_parts.hpp"
+#include "brush/map.hpp"
+#include "shooter/trace.hpp"
+#include "shooter/world.hpp"
+#include "shooterbots/nav.hpp"
+
+namespace ge::shooterbots {
+
+namespace sb = ge::shooterbots;
+namespace sh = ge::shooter;
+
+bool ladder_climb_clear(const ge::shooter::Server& sv, ge::shooter::Vec3f lmins,
+                        ge::shooter::Vec3f lmaxs, ge::shooter::Vec3f o, float face, int32_t* met) {
+  constexpr float kHalf = 16.25f;  // the box's half width, and a little: pressed to the face
+  sh::Vec3f at = o;
+  const auto across = [&](float v, float lo, float hi) {
+    return hi - lo >= 2 * kHalf ? std::clamp(v, lo + kHalf, hi - kHalf) : (lo + hi) * 0.5f;
+  };
+  if (face == 0.f || face == 180.f) {
+    at.x = face == 0.f ? lmins.x - kHalf : lmaxs.x + kHalf;
+    at.y = across(o.y, lmins.y, lmaxs.y);
+  } else {
+    at.y = face == 90.f ? lmins.y - kHalf : lmaxs.y + kHalf;
+    at.x = across(o.x, lmins.x, lmaxs.x);
+  }
+  const float top = lmaxs.z - kLadderClimbClear;
+  if (top <= at.z) return true;
+  const sh::HullTrace tr = sh::trace_move(sv, at, sh::kPlayerMins, sh::kPlayerMaxs,
+                                          {at.x, at.y, top}, sh::kTraceNoMonsters, -1);
+  const bool clear = !tr.startsolid && !tr.allsolid && tr.fraction >= 1;
+  if (met != nullptr) *met = clear ? -1 : tr.ent;
+  return clear;
+}
+
+namespace {
+
+// THE LADDERS (`ladder_links`): every brush of ladder contents, as the box its axial sides
+// bound, joined with the ladder brushes it touches into one ladder. A node standing or swimming
+// beside it (from `kLadderFoot` under its foot to `kLadderMin` under its top; a ladder often runs
+// on down past the floor it is climbed from), beside one face and within `kLadderBeside` of it,
+// gets a link up to the nearest node standing at its top (from a step under the top to
+// `kLadderAbove` over it, within `kLadderTop` across of the ladder): the climb the move makes
+// facing the ladder with the view up, unproven by the nav's move (which has no ladders), timed at
+// the climb's 200 units/s.
+constexpr float kLadderBeside = 40, kLadderTop = 64, kLadderAbove = 64, kLadderFoot = 64;
+constexpr float kLadderMin = 48;  // a ladder this tall or more is climbed (a lower one is a step)
+constexpr int32_t kLadderContents = 0x20000000;
+
+struct LadderBox {
+  sh::Vec3f mins, maxs;
+  int32_t door = -1;               // the door it is on, once that is open (`door_ladders`), or -1
+  bool aside = false;              // that door starts open and brings it into place when it is used
+  std::vector<int32_t> with = {};  // the other doors that open when it does (the lid over it)
+};
+
+// The brushes of brush models `models` of map `m`, a byte each.
+std::vector<uint8_t> brushes_of(const ge::brush::Map& m, const std::vector<size_t>& models) {
+  std::vector<uint8_t> in(m.brushes.size(), 0);
+  std::vector<int32_t> stack;
+  for (const size_t k : models) {
+    if (k >= m.models.size()) continue;
+    stack.assign(1, m.models[k].head_node);
+    while (!stack.empty()) {
+      const int32_t at = stack.back();
+      stack.pop_back();
+      if (at >= 0) {
+        if (static_cast<size_t>(at) >= m.nodes.size()) continue;
+        stack.push_back(m.nodes[static_cast<size_t>(at)].child[0]);
+        stack.push_back(m.nodes[static_cast<size_t>(at)].child[1]);
+        continue;
+      }
+      const size_t li = static_cast<size_t>(-(at + 1));
+      if (li >= m.leaves.size()) continue;
+      const ge::brush::Leaf& lf = m.leaves[li];
+      for (uint32_t j = 0; j < lf.brushes; j++) {
+        const size_t bi = static_cast<size_t>(lf.first_brush) + j;
+        if (bi < m.leaf_brushes.size() && m.leaf_brushes[bi] < in.size())
+          in[m.leaf_brushes[bi]] = 1;
+      }
+    }
+  }
+  return in;
+}
+
+// Whether door `b` starts open, off where the map drew it, until something fires its name.
+bool drawn_aside(const sb::EntityBlock& b) {
+  const char* cn = sb::block_value(b, "classname");
+  return cn != nullptr && std::strcmp(cn, "func_door") == 0 && map_nav_parts::start_open(b) &&
+         sb::block_value(b, "targetname") != nullptr;
+}
+
+// The brushes in the game: the world's, and those of each brush model an edict of `s` wears (a
+// ladder of a model the mode never spawns, base2's trench ladder for deathmatch only, is none).
+// Those of a door drawn aside are `door_ladders`'.
+std::vector<uint8_t> brushes_in_game(const ge::shooterbots::BotView& s, const ge::brush::Map& m,
+                                     const std::vector<sb::EntityBlock>& blocks) {
+  std::vector<size_t> models{0};
+  std::vector<int> aside;
+  for (const sb::EntityBlock& b : blocks)
+    if (const char* model = sb::block_value(b, "model"); model != nullptr && drawn_aside(b))
+      aside.push_back(way_parts::edict_of(s, model));
+  for (int e = 1; e < s.sv.num_edicts; e++) {
+    const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
+    if (d.free || d.modelindex <= 0 || static_cast<size_t>(d.modelindex) >= s.models.size())
+      continue;
+    if (std::find(aside.begin(), aside.end(), e) != aside.end()) continue;
+    const std::string& name = s.models[static_cast<size_t>(d.modelindex)];
+    if (name.size() < 2 || name[0] != '*') continue;
+    const size_t k = static_cast<size_t>(std::atoi(name.c_str() + 1));
+    models.push_back(k);
+  }
+  return brushes_of(m, models);
+}
+
+std::vector<LadderBox> ladder_boxes(const ge::brush::Map& m, const std::vector<uint8_t>& in) {
+  std::vector<LadderBox> boxes;
+  for (size_t bi = 0; bi < m.brushes.size(); bi++) {
+    const ge::brush::Brush& b = m.brushes[bi];
+    if (!(b.contents & kLadderContents) || !in[bi]) continue;
+    LadderBox box{{-1e9f, -1e9f, -1e9f}, {1e9f, 1e9f, 1e9f}};
+    for (uint32_t k = 0; k < b.sides; k++) {
+      const size_t si = static_cast<size_t>(b.first_side) + k;
+      if (si >= m.brush_sides.size()) break;
+      const size_t pi = m.brush_sides[si].plane;
+      if (pi >= m.planes.size()) continue;
+      const ge::brush::Plane& pl = m.planes[pi];
+      for (int i = 0; i < 3; i++) {
+        if (pl.n[i] == 1) box.maxs[i] = std::min(box.maxs[i], pl.d);
+        if (pl.n[i] == -1) box.mins[i] = std::max(box.mins[i], -pl.d);
+      }
+    }
+    bool ok = true;
+    for (int i = 0; i < 3; i++) ok = ok && box.mins[i] > -1e8f && box.maxs[i] < 1e8f;
+    if (ok && box.mins.x < box.maxs.x && box.mins.y < box.maxs.y && box.mins.z < box.maxs.z)
+      boxes.push_back(box);
+  }
+  // Brushes that touch are one ladder (a tall one is built of several).
+  for (bool joined = true; joined;) {
+    joined = false;
+    for (size_t i = 0; i < boxes.size() && !joined; i++)
+      for (size_t j = i + 1; j < boxes.size() && !joined; j++) {
+        bool meet = true;
+        for (int k = 0; k < 3; k++)
+          meet = meet && boxes[i].mins[k] <= boxes[j].maxs[k] + 1 &&
+                 boxes[j].mins[k] <= boxes[i].maxs[k] + 1;
+        if (!meet) continue;
+        for (int k = 0; k < 3; k++) {
+          boxes[i].mins[k] = std::min(boxes[i].mins[k], boxes[j].mins[k]);
+          boxes[i].maxs[k] = std::max(boxes[i].maxs[k], boxes[j].maxs[k]);
+        }
+        boxes.erase(boxes.begin() + static_cast<std::ptrdiff_t>(j));
+        joined = true;
+      }
+  }
+  return boxes;
+}
+
+// The ladders on doors that slide up out of the floor when they are opened (ware1's, out of the
+// tracks' bed up to the hall over them), each where its door stands open: climbed once it is. And
+// those on doors drawn aside (hangar2's, let down in the water), each where the map drew it. A
+// lid the same name opens is no roof over one (hangar2's hatch in the cellar's ceiling).
+std::vector<LadderBox> door_ladders(const ge::shooterbots::BotView& s, const ge::brush::Map& m,
+                                    const std::vector<sb::EntityBlock>& blocks) {
+  constexpr float kLip = 8;  // a door's lip unless it says, units
+  std::vector<LadderBox> out;
+  for (const sb::EntityBlock& b : blocks) {
+    const char* cn = sb::block_value(b, "classname");
+    const char* an = sb::block_value(b, "angle");
+    const char* model = sb::block_value(b, "model");
+    const bool aside = drawn_aside(b);
+    if (!cn || std::strcmp(cn, "func_door") != 0 || !model || model[0] != '*') continue;
+    if (!aside && (map_nav_parts::start_open(b) || !an || std::atoi(an) != -1)) continue;
+    const size_t k = static_cast<size_t>(std::atoi(model + 1));
+    const int e = way_parts::edict_of(s, model);
+    if (e < 0 || k == 0 || k >= m.models.size()) continue;
+    const ge::brush::Model& bm = m.models[k];
+    const char* lp = sb::block_value(b, "lip");
+    const float lip = lp ? static_cast<float>(std::atof(lp)) : kLip;
+    const float up =
+        aside ? 0 : s.sv.edicts[static_cast<size_t>(e)].origin.z + bm.maxs[2] - bm.mins[2] - lip;
+    std::vector<int32_t> with;
+    const char* name = sb::block_value(b, "targetname");
+    for (const sb::EntityBlock& o : blocks) {
+      const char* oc = sb::block_value(o, "classname");
+      const char* on = sb::block_value(o, "targetname");
+      const char* om = sb::block_value(o, "model");
+      if (name && on && om && oc && std::strcmp(oc, "func_door") == 0 &&
+          std::strcmp(on, name) == 0 && !map_nav_parts::start_open(o))
+        if (const int32_t oe = way_parts::edict_of(s, om); oe >= 0 && oe != e) with.push_back(oe);
+    }
+    for (LadderBox L : ladder_boxes(m, brushes_of(m, {k}))) {
+      L.mins.z += up;
+      L.maxs.z += up;
+      L.door = e;
+      L.aside = aside;
+      L.with = with;
+      out.push_back(L);
+    }
+  }
+  return out;
+}
+
+}  // namespace
+
+namespace map_nav_parts {
+
+std::vector<sb::NavExtraLink> ladder_links(const ge::shooterbots::BotView& s, const sb::NavGraph& g,
+                                           const ge::brush::Map& m,
+                                           const std::vector<sb::EntityBlock>& blocks,
+                                           std::vector<int32_t>& doors) {
+  constexpr float kOverhead = 64;  // a door's ladder reaches at most this over the floor it goes to
+  std::vector<sb::NavExtraLink> out;
+  std::vector<LadderBox> all = ladder_boxes(m, brushes_in_game(s, m, blocks));
+  const std::vector<LadderBox> on_doors = door_ladders(s, m, blocks);
+  all.insert(all.end(), on_doors.begin(), on_doors.end());
+  for (const LadderBox& L : on_doors)
+    if (L.aside && std::find(doors.begin(), doors.end(), L.door) == doors.end())
+      doors.push_back(L.door);
+  for (const LadderBox& L : all) {
+    if (L.maxs.z - L.mins.z < kLadderMin) continue;
+    for (size_t a = 0; a < g.nodes.size(); a++) {
+      const sh::Vec3f o = g.nodes[a].origin;
+      if (o.z < L.mins.z - kLadderFoot || o.z > L.maxs.z - kLadderMin) continue;
+      // Beside one face, and which way it faces (the heading into the ladder).
+      const float ox = o.x < L.mins.x ? L.mins.x - o.x : o.x > L.maxs.x ? o.x - L.maxs.x : 0;
+      const float oy = o.y < L.mins.y ? L.mins.y - o.y : o.y > L.maxs.y ? o.y - L.maxs.y : 0;
+      if ((ox > 0) == (oy > 0) || ox + oy > kLadderBeside) continue;
+      const float face = ox > 0 ? (o.x < L.mins.x ? 0.f : 180.f) : (o.y < L.mins.y ? 90.f : 270.f);
+      int32_t met = -1;
+      if (!ladder_climb_clear(s.sv, L.mins, L.maxs, o, face, &met) &&
+          std::find(L.with.begin(), L.with.end(), met) == L.with.end())
+        continue;  // (a lid that opens with the ladder's door is out of the way by then)
+      int32_t best = -1;
+      float best_d = 1e30f;
+      for (size_t b = 0; b < g.nodes.size(); b++) {
+        const sb::NavNode& nb = g.nodes[b];
+        const sh::Vec3f t = nb.origin;
+        const float under = L.door >= 0 ? kOverhead : 18;
+        if (nb.swim || t.z < L.maxs.z - under || t.z > L.maxs.z + kLadderAbove) continue;
+        if (L.door >= 0) {  // over it and on, the way he faces on it
+          const float on = face == 0.f     ? t.x - L.maxs.x
+                           : face == 90.f  ? t.y - L.maxs.y
+                           : face == 180.f ? L.mins.x - t.x
+                                           : L.mins.y - t.y;
+          if (on < -sh::kPlayerMaxs.x) continue;
+        }
+        const float tx = t.x < L.mins.x ? L.mins.x - t.x : t.x > L.maxs.x ? t.x - L.maxs.x : 0;
+        const float ty = t.y < L.mins.y ? L.mins.y - t.y : t.y > L.maxs.y ? t.y - L.maxs.y : 0;
+        if (tx > kLadderTop || ty > kLadderTop) continue;
+        const float d = (t.x - o.x) * (t.x - o.x) + (t.y - o.y) * (t.y - o.y);
+        if (d < best_d) {
+          best_d = d;
+          best = static_cast<int32_t>(b);
+        }
+      }
+      if (best < 0) continue;
+      const float rise = g.nodes[static_cast<size_t>(best)].origin.z - o.z;
+      sb::NavExtraLink e{static_cast<int32_t>(a), best, sb::NavKind::walk, 0.5f + rise / 200.f};
+      e.ladder = true;
+      e.face = face;
+      e.mover = L.door;
+      out.push_back(e);
+    }
+  }
+  return out;
+}
+
+}  // namespace map_nav_parts
+
+}  // namespace ge::shooterbots

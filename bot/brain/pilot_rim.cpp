@@ -290,7 +290,8 @@ float way_floor(const Pilot& p, Vec3f at, float reach) {
 }
 
 float kept_ledge(const Pilot& p, Vec3f at) {
-  if (p.g == nullptr || p.airborne || (p.mode != PilotMode::walk && p.mode != PilotMode::run_up) ||
+  if (p.g == nullptr || p.airborne ||
+      (p.mode != PilotMode::walk && p.mode != PilotMode::run_up && p.mode != PilotMode::wait) ||
       p.k + 1 >= p.route.size())
     return 0;
   float lowest = at.z;

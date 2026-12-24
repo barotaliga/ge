@@ -58,6 +58,9 @@ struct BrinkHand {
   float late_s = 0;    // its keys land this late: the stop is asked for that much before the lip
   float thin_run = 0;  // the pace on a thin floor, the pit on most sides of him
   float drop = 0;  // a floor further under him than this is a pit too, for the hand's stop alone
+  // The platform his way goes onto next (its entity, -1: none): one that only passes by is no floor
+  // to be carried out onto, gone again before he is over it.
+  int32_t board = -1;
   // The spot his way goes to next, no further than a step: stepped to with care though the pit is
   // on past it (mine4's walkway over the lava turns 8 units before its end). Null: none.
   const Vec3f* step_to = nullptr;

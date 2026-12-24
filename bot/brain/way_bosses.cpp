@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_companion_test.cpp tests/shooterbots_way_bosses_test.cpp
 #include "bot/brain/way_bosses.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -15,6 +16,7 @@
 
 #include "bot/brain/buttons.hpp"
 #include "bot/brain/map_nav_parts.hpp"
+#include "bot/brain/pilot_movers.hpp"
 #include "brush/map.hpp"
 #include "shooter/trace.hpp"
 
@@ -169,6 +171,37 @@ const char* way_calmed_push(const std::vector<sb::EntityBlock>& blocks, const ch
     if (gone && v >= kCurrentFast) return dm;
   }
   return nullptr;
+}
+
+bool way_stops_push(const std::vector<sb::EntityBlock>& blocks, const char* killtarget) {
+  if (!killtarget) return false;
+  return std::any_of(blocks.begin(), blocks.end(), [&](const sb::EntityBlock& d) {
+    const char* dc = sb::block_value(d, "classname");
+    const char* dn = sb::block_value(d, "targetname");
+    return dc && dn && std::strcmp(dc, "trigger_push") == 0 && std::strcmp(dn, killtarget) == 0;
+  });
+}
+
+void way_draft_rides(WayThrough& w, const NavGraph& g, const ge::shooter::MapSpec& spec,
+                     const std::vector<sb::EntityBlock>& blocks, const char* killtarget,
+                     int button) {
+  if (!way_stops_push(blocks, killtarget)) return;
+  for (const sb::EntityBlock& d : blocks) {
+    const char* dn = sb::block_value(d, "targetname");
+    const char* dm = sb::block_value(d, "model");
+    if (!dn || !dm || dm[0] != '*' || std::strcmp(dn, killtarget) != 0) continue;
+    const map_nav_parts::ModelBox box = map_nav_parts::model_box(spec, std::atoi(dm + 1));
+    if (!box.ok) continue;
+    for (size_t n = 0; n < g.nodes.size(); n++) {
+      const sb::NavNode& a = g.nodes[n];
+      if (!pilot_parts::boxes_meet(a.origin + sh::kPlayerMins, a.origin + sh::kPlayerMaxs, box.mins,
+                                   box.maxs))
+        continue;
+      for (int32_t li = a.first_link; li < a.first_link + a.links; li++)
+        if (g.links[static_cast<size_t>(li)].teleport)
+          w.draft_rides.push_back({li, static_cast<int32_t>(n), button});
+    }
+  }
 }
 
 bool way_shot_door(const Fighter& f, int e) {

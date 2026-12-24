@@ -377,7 +377,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
     const int32_t a = p.route[p.k], b = p.route[p.k + 1];
     const NavLink* lp = link_of(g, a, b);
     const NavLink l = lp ? *lp : NavLink{b, NavKind::walk, 0, -1, 0};
-    const Vec3f A = node(g, a).origin, B = node(g, b).origin;
+    const Vec3f A = node(g, a).origin, B = slit_middle(g, a, b, s.origin);
     // The node after next, read once with the link to it: a hop's stretch moves `p.k` on within
     // this command, and the route read again there ran past its end.
     const int32_t after_next = p.k + 2 < p.route.size() ? p.route[p.k + 2] : -1;
@@ -391,7 +391,8 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         under >= 0 || (p.set.swim_waits && s.waterlevel >= 2 && mover_in_way(p, s, l, a, b, true));
     // A teleporter's link: into its trigger, where the link starts (B is where it sends).
     // Past the edge of an open door's leaf that stands a little into the way.
-    Vec3f target = l.teleport ? A : B + leaf_aside(s, g, l, a, b) + pillar_aside(p, s, l, a, b);
+    Vec3f target = l.teleport ? draft_middle(g, A)
+                              : B + leaf_aside(s, g, l, a, b) + pillar_aside(p, s, l, a, b);
 
     // The hop's stretch (an expert's), entered on the ground on a walk moving near full speed.
     // Near a gap trick over water (`gap_circle`), slower: the hop's curve begun out from the lip,
@@ -1196,7 +1197,8 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       // another's coming down on him where he stands, `over_him`.)
       const NavMover* in = mover_of(g.movers, waited);
       const NavMover* crush = over_him(p, s, kCrushNear);
-      if (crush == nullptr) wait_afloat(p, s, waited, a, w);
+      // (Riding one platform till another is in reach, he keeps his place on the one.)
+      if (crush == nullptr) wait_afloat(p, s, transfer(g, l, a) ? node(g, a).mover : waited, a, w);
       // For a platform to jump onto (boss1's ferry, at the ledge for a second or two): at the
       // jump's run-up, facing it, so that he goes as it stops. Lining up only then, it had left.
       if (crush == nullptr && l.kind == NavKind::jump && in != nullptr && moving_platform(*in) &&
@@ -1657,7 +1659,8 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       if (nav_harm_at(g, b) || wades_over(p, s, l, node(g, a).origin, B) ||
           (l2 != nullptr && across(s.origin, B) < kWadeNear &&
            wades_over(p, s, *l2, B, node(g, after_next).origin)) ||
-          drop_clears_harm(p, s, l, node(g, a).origin, B))
+          drop_clears_harm(p, s, l, node(g, a).origin, B) ||
+          (l.teleport && across(draft_middle(g, A), A) > 0))  // (into the hole a draught rises by)
         p.brink_free = true;
       // (`liplook`) Near lava or slime the look runs `lip_look_s` ahead at the run's speed: a
       // corner by the edge turned early, inside it, not overshot over the edge.

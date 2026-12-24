@@ -256,6 +256,12 @@ struct WayThrough {
   // An elevator's boarding links away from its car (in hatch_shut), and those of them open on the
   // way back (a floor reached only by riding it, where he leaves it: `way_car_back`).
   std::vector<int32_t> car_shut, car_back;
+  // The rides up a draught a button takes away (`way_draft_rides`): shut once it is pressed.
+  struct DraftRide {
+    int32_t link = 0, from = 0;
+    int button = -1;  // of `Fighter::button_spots`
+  };
+  std::vector<DraftRide> draft_rides;
   // The links into an exit's box from outside it (way_exits.hpp): each with its from node and its
   // exit's step, shut to his routes while another step is his; and his step at the last rebuild.
   struct ExitLink {
@@ -308,7 +314,8 @@ struct WayThrough {
   // The way back (`reach_back`): each node's incoming links, and the nodes he returns from.
   std::vector<int32_t> rev_first, rev_link, rev_from, back_stack;
   std::vector<uint8_t> returns, back_here, back_exit;  // and from here, and to an exit
-  double ride_since = -1;  // riding a mover since (the plan held meanwhile)
+  double ride_since = -1;   // riding a mover since (the plan held meanwhile)
+  double under_since = -1;  // on a still lift under the strip he is after since (`way_under_strip`)
   // Plats that wait for a trigger, and trains on a round with no end: shut until they first move.
   std::vector<int> plats;
   std::vector<uint8_t> link_shut;  // scratch: each link, shut now
@@ -488,6 +495,9 @@ bool way_link_in_box(sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi, bool 
 // Read off the boxes: Quake II's rules leave the player's `groundentity` unset.
 constexpr float kGroundMoverGap = 2;  // its top this near his feet, units
 int way_ground_mover(const ge::shooterbots::BotView& s, int me);
+// Whether he stands, at `goal`, on a mover at rest under the strip of a step not done (an exit or a
+// trigger) that lies over his head in the mover's shaft: only riding it up takes him there.
+bool way_under_strip(const WayThrough& w, const ge::shooterbots::BotView& s, int me, int32_t goal);
 // Whether player `me` of `s` stands on a mover that is moving (a lift on its way).
 bool way_on_moving(const ge::shooterbots::BotView& s, int me);
 // Whether the mover under him cannot lift him where he stands, but could from its middle.

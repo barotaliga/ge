@@ -242,6 +242,13 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       // pressed, and the bridge that waits for two never came out).
       bool all = !bs.doors.empty() && !bs.counted;
       for (const int d : bs.doors) all = all && (door_open(d) || train_passing(w, s, d));
+      // Doors none of which the plan waits for (one that starts open, hangar2's in the water that
+      // the same button shuts) say nothing: its step's own do, the platform it starts.
+      const auto planned = [&](int d) {
+        return std::find(st.doors.begin(), st.doors.end(), d) != st.doors.end();
+      };
+      if (all && std::none_of(bs.doors.begin(), bs.doors.end(), planned))
+        for (const int d : st.doors) all = all && (door_open(d) || train_passing(w, s, d));
       // A breakable that calms a current or lids a way (`way_shot_currents`) is done once it is
       // gone.
       const bool calms = bs.calm_lo.x != bs.calm_hi.x || bs.lid;
@@ -348,6 +355,11 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     if (h.span ? !span_up(s, h)
                : !h.trap && dist(s.sv.edicts[static_cast<size_t>(h.door)].origin, h.rest) < 1)
       w.hatch_shut.push_back(h.link);
+  std::vector<uint8_t> pressed(f.button_spots.size(), 0);
+  for (const WayStep& st : w.steps)
+    if (st.kind == WayKind::button && st.done) pressed[static_cast<size_t>(st.button)] = 1;
+  for (const WayThrough::DraftRide& r : w.draft_rides)
+    if (pressed[static_cast<size_t>(r.button)] != 0) w.hatch_shut.push_back(r.link);
   way_car_shut(w, f.bot.pilot.pilot);  // and an elevator's, away
   way_raised_walls(w, f, g, s);
   const bool closed_now = way_closed_floors(w, nav, s);
@@ -445,6 +457,11 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
           const sb::NavLink& l = g.links[static_cast<size_t>(li)];
           sl.push_back({h.from, l.to, l.kind, l.time_s});
         }
+    for (const WayThrough::DraftRide& r : w.draft_rides)  // nor up a draught that blows no more
+      if (std::find(w.hatch_shut.begin(), w.hatch_shut.end(), r.link) != w.hatch_shut.end()) {
+        const sb::NavLink& l = g.links[static_cast<size_t>(r.link)];
+        sl.push_back({r.from, l.to, l.kind, l.time_s});
+      }
     way_shut_exits(w, g, sl);  // nor into an exit but the one he is on
     way_shut_body(w.body, g, t, sl);
   }
@@ -794,8 +811,14 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       lift = w.wait_lift;
     // Or one he stands on, waiting to be carried, whose button is aboard (e3m4's lift to its upper
     // floor stood under him for minutes, its button on the wall beside him).
-    const bool on_it = stands && riding && t - w.ride_since >= kWayStands_s;
-    if (on_it) lift = me_e.groundentity;
+    // So does one under the strip it carries him up to, at whose foot he has arrived (hangar2's
+    // way out, 280 over its last lift: pressed once and left, he stood on it for five minutes).
+    const bool under = way_under_strip(w, s, me, f.objective);
+    if (!under) w.under_since = -1;
+    if (under && w.under_since < 0) w.under_since = t;
+    const bool on_it = (stands && riding && t - w.ride_since >= kWayStands_s) ||
+                       (under && t - w.under_since >= kWayStands_s);
+    if (on_it) lift = under ? way_ground_mover(s, me) : me_e.groundentity;
     // Only one standing still at the top of its travel (a plat on its way down is waited for).
     const sb::NavMover* lm = nullptr;
     for (const sb::NavMover& mv : g.movers)

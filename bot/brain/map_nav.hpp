@@ -253,7 +253,10 @@ struct MapNav {
   int64_t draft_falls = 0;   // falls down into an updraft, cut (`cut_draft_falls`)
   int64_t lift_falls = 0;    // falls down a plat's shaft, cut (`cut_lift_falls`)
   int64_t ladder_links = 0;  // climbs up a ladder (Quake II's, `NavLink::ladder`)
-  int64_t brink_links = 0;   // walks and drops along a lip over lava or slime (`nav_mark_harm`)
+  // The doors that start open, a ladder on them let down out of reach: it is there to climb once
+  // they are used (hangar2's, up out of the water by the button on the ledge over it).
+  std::vector<int32_t> ladder_doors;
+  int64_t brink_links = 0;  // walks and drops along a lip over lava or slime (`nav_mark_harm`)
   // Walks and drops a side step off into it (`nav_mark_side_harm`), and walks along a beam
   // (`nav_mark_beams`).
   int64_t side_brink_links = 0;
@@ -333,8 +336,12 @@ int64_t clear_covered_harm(const NavGraph& g, const std::vector<NavMover>& mover
 constexpr float kHurtKills = 100;
 struct HurtBox {
   ge::shooter::Vec3f mins, maxs;
-  bool near = true;  // its edges and lip harm too (`kHurtMargin`, `kHurtLip`); a wheel's, only it
+  bool near = true;    // its edges and lip harm too (`kHurtMargin`, `kHurtLip`); a wheel's, only it
+  bool wheel = false;  // a wheel that turns from the start: harmless under a floor
 };
+// Takes out of `boxes` the wheels whose top lies at or under a floor of the world's (hangar2's fan
+// under the grate at the bottom of its shaft): nobody stands on one, or falls into it. How many.
+int64_t drop_covered_wheels(std::vector<HurtBox>& boxes, const ge::shooter::MoveWorld& w);
 // Marks in `harm` the nodes of `g` a standing player there comes within `kHurtMargin` of a
 // killing trigger's box with (`mark_crusher_harm`'s box: 16 round, 24 down, 32 up): rboss's pits
 // end corridors whose floor slopes in, so a node at the box's edge slid him in. How many nodes it
@@ -489,9 +496,11 @@ ge::shooter::MoveSettings q2_nav_move(float air_accelerate);
 // `kLadderClimbClear` under its top. A ladder that runs on down a sloped wall under an overhang
 // (boss2's shaft out of the pit under the gallery: the shaft 3 units in from the wall the ladder
 // climbs below it) stops the climber's head under the overhang for good, and links nothing.
+// `met` gets the edict in the way (0 the world, -1 none).
 constexpr float kLadderClimbClear = 24;
 bool ladder_climb_clear(const ge::shooter::Server& sv, ge::shooter::Vec3f lmins,
-                        ge::shooter::Vec3f lmaxs, ge::shooter::Vec3f o, float face);
+                        ge::shooter::Vec3f lmaxs, ge::shooter::Vec3f o, float face,
+                        int32_t* met = nullptr);
 
 // The box a blade sweeps once turning (a `func_rotating`'s brush model `mins`..`maxs`, turned
 // round `origin` or its box's middle, about x for flag 4, y for 8, else z): the disc round the
