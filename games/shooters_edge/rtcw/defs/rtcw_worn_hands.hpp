@@ -1,0 +1,33 @@
+// THE HANDS WITH ANOTHER GAME'S WEAPON (rtcw_worn_arms.hpp): the trigger's half of a step
+// (rtcw_hands.hpp), which either release runs in place of its own once the hands are free. Drawing
+// a weapon and putting it away stay the release's own.
+//
+// - **Its rounds** are the clip's and what is carried behind it, together: the clip's go first and
+//   nothing is reloaded.
+// - **It fires** in the water too, but not from a lean, as nothing here does. With a zoom up the
+//   step is the release's own.
+//
+// ge:summary The trigger with another game's weapon worn: its clock, its rounds, its events
+// ge:keywords rtcw classic-remix worn-hands trigger refire no-reload rtcw_worn_trigger
+// ge:skill classic shooter
+// ge:test tests/rtcw_worn_arms_test.cpp
+#pragma once
+
+#include <cstdint>
+
+#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_arms.hpp"
+
+namespace ge::classic {
+
+// What `weapon`'s shots may still take: its clip and the rounds carried for it.
+int32_t rtcw_worn_rounds(const RtcwPlayerState& ps, int32_t weapon, RtcwRelease release);
+// `rounds` of them gone.
+void rtcw_worn_spend(RtcwPlayerState& ps, int32_t weapon, RtcwRelease release, int32_t rounds);
+
+// `arm` in free hands: fired when the button is down.
+void rtcw_worn_trigger(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove& m,
+                       const RtcwMoveRules& rules, const RtcwBodyAnim& anim,
+                       const RtcwWornArm& arm);
+
+}  // namespace ge::classic

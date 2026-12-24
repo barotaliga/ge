@@ -1,17 +1,23 @@
 // Tests: the modern look's light on a brush item (Quake's health and ammo boxes) is never under
 // the classic look's own light, so a box in a dark corner does not go black at r_quality 1-10,
-// and one in a bright place keeps the light it stands in (client/world_models.hpp).
+// and one in a bright place keeps the light it stands in (client/world_models.hpp); and our own
+// pictures give way to the players' own figures where one atlas cannot hold them all.
 //
 // ge:summary Tests: a brush item in the modern look is lit at least by its own map's light
 // ge:keywords test brush-item own-light health-box modern-look model-light lift_to_own_light
+// ge:keywords fit_atlas skin-atlas own-pictures halved
 // ge:skill render testing
 #include <cmath>
+#include <cstdint>
+#include <vector>
 
 #include "check.hpp"
 #include "render/morph.hpp"
 #include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/client/world_models_internal.hpp"
 
 namespace cl = shooters_edge::client;
+namespace wm = shooters_edge::client::detail::world_models;
 
 TEST(a_brush_item_in_a_dark_corner_is_lifted_to_its_own_light) {
   ge::render::MorphDraw g;
@@ -44,4 +50,33 @@ TEST(a_brush_item_in_a_bright_place_keeps_the_light_it_stands_in) {
     CHECK(std::abs((g.ambient[c]) - (1.5f)) < 1e-6);
     CHECK(std::abs((g.shade[c]) - (1.2f)) < 1e-6);
   }
+}
+
+// Our own pictures and the players' own figures share one atlas: ours, the largest first, are drawn
+// from their half-size copies while they do not all go in, and never more than once.
+TEST(our_own_pictures_are_halved_until_every_skin_fits) {
+  std::vector<ge::render::MorphModel> morphs;
+  const auto add = [&](uint32_t side, uint8_t colour) {
+    ge::render::MorphSkin& s = morphs.emplace_back().skin;
+    s.width = s.height = side;
+    s.rgba.assign(size_t{4} * side * side, colour);
+    return static_cast<uint32_t>(morphs.size() - 1);
+  };
+  const auto sheet = [&](uint32_t side) {
+    const uint32_t at = add(side, 1);
+    add(side / 2, 2);
+    return at;
+  };
+  const uint32_t sheets[] = {sheet(1024), sheet(2048)};
+  CHECK(wm::fit_atlas(morphs, sheets));
+  CHECK(morphs[sheets[1]].skin.width == 2048u);  // with room for all they stay whole
+  for (int i = 0; i < 8; i++) add(1000, 3);      // the players' own
+  CHECK(wm::fit_atlas(morphs, sheets));
+  CHECK(morphs[sheets[0]].skin.width == 1024u);
+  CHECK(morphs[sheets[1]].skin.width == 1024u);
+  CHECK(int{morphs[sheets[1]].skin.rgba[0]} == 2);
+  CHECK(morphs[sheets[1]].skin.rgba.size() == size_t{4} * 1024 * 1024);
+  for (int i = 0; i < 16; i++) add(1000, 3);
+  CHECK(!wm::fit_atlas(morphs, sheets));  // full of the game's: the caller leaves one out
+  CHECK(morphs[sheets[1]].skin.width == 1024u);
 }

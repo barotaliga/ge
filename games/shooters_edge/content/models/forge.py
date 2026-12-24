@@ -6,9 +6,10 @@
 # The frame is the kit's: +X right, +Y away (the muzzle's way), +Z up, metres. A long gun's grip is
 # under the origin, its bore above it.
 #
-# ge:summary The forge style as code: palette, hulls, plates, straps, fittings, the four ammunitions
+# ge:summary The forge style as code: palette, hulls, plates, straps, fittings, the seven ammunitions
 # ge:keywords forge style palette materials iron steel leather wood brass paint hull plate strap
 # ge:keywords rivets lashing crest slits band stock grip foregrip collar shell nail rocket cell
+# ge:keywords cartridge slug bomb grenade
 # ge:keywords ammunition builder blender one-look warden battle-worn
 # ge:skill original-assets held-weapons
 import math
@@ -28,13 +29,15 @@ CORD = (0.330, 0.275, 0.195)
 BRASS = (0.430, 0.275, 0.095)
 BORE = (0.006, 0.005, 0.005)
 AMMO = {"shells": (0.330, 0.036, 0.022), "nails": (0.440, 0.245, 0.036),
-        "rockets": (0.070, 0.104, 0.034), "cells": (0.040, 0.105, 0.270)}
-GLOW = {"cells": (0.30, 0.68, 1.0)}
+        "rockets": (0.070, 0.104, 0.034), "cells": (0.040, 0.105, 0.270),
+        "bullets": (0.420, 0.370, 0.270), "slugs": (0.150, 0.035, 0.115),
+        "bombs": (0.070, 0.104, 0.034)}
+GLOW = {"cells": (0.30, 0.68, 1.0), "bombs": (1.0, 0.36, 0.06)}
 
 
 class Forge:
     def __init__(self, kit, ammo=None):
-        """`ammo` ("shells", "nails", "rockets", "cells" or None) is what the thing takes."""
+        """`ammo` (one of AMMO's, or None) is what the thing takes."""
         self.kit, self.kind = kit, ammo
         kit.uneven = 0.0016
         s = wk.surface
@@ -77,6 +80,13 @@ class Forge:
             # The same in a cell as big as a box holds: fewer threads and thicker, read from afar.
             self.jar = s("jar", (0.020, 0.060, 0.130), mottle=0.45, mottle_scale=20, cavity=0.5,
                          glow=1.0, threads=(GLOW[ammo], 11.0, 1.0), rough=0.12)
+
+    @staticmethod
+    def jarred(glass, threads, fine):
+        """Lightning of another colour than its cells' shut in a jar: the glass, the threads and how
+        fine they are (more is finer)."""
+        return wk.surface("jarred_%d" % fine, glass, mottle=0.45, mottle_scale=1.8 * fine, cavity=0.5,
+                          glow=1.0, threads=(threads, fine, 1.0), rough=0.12)
 
     @staticmethod
     def timber(along):
@@ -347,7 +357,7 @@ class Forge:
             return
         kit.box(name, (2 * hx, 0.0050, 2 * hz), (0, y, z), self.iron, bevel=0.0014)
         with kit.detail():
-            kit.box(name + "_field", (hx * 1.1, 0.0016, hz * 1.1), (0, y - 0.0028, z), self.paint,
+            kit.box(name + "_field", (hx * 1.1, 0.0016, hz * 1.1), (0, y - 0.0028, z), self.paint if self.kind else self.iron,
                     bevel=0.0)
             for sx in (-1, 1):
                 self.rivet("%s_r%d" % (name, sx), (sx * hx * 0.78, y - 0.0025, z), "-Y", r=0.0034)
@@ -420,6 +430,43 @@ class Forge:
             self.kit.box("front_sight", (0.0045, 0.014, 0.015), (0, y1 - 0.012, z + 0.011),
                          self.steel, bevel=0.0010)
 
+    def gear(self, name, loc, r, teeth, width, mat, axis="Y", bore=0.0, deep=0.12, bevel=0.0008,
+             start=0.0):
+        """A toothed wheel about `axis` ("X" or "Y") through `loc`, `width` thick, its teeth `deep` of
+        its radius; `bore` its hole's radius (0: none), `start` rad to turn it by."""
+        if self.kit.light and teeth > 8:
+            teeth = max(8, teeth // 3)  # read as a cog from afar
+        bm = bmesh.new()
+        rim = []
+        for i in range(teeth):
+            for t, out in ((-0.30, 1.0 - deep), (-0.16, 1.0), (0.16, 1.0), (0.30, 1.0 - deep)):
+                a = start + 2 * math.pi * (i + t) / teeth
+                rim.append((r * out * math.cos(a), r * out * math.sin(a)))
+
+        def at(along, u, v):
+            return bm.verts.new((along, u, v) if axis == "X" else (v, along, u))
+
+        faces = []
+        for along in (-width / 2, width / 2):
+            edge = [at(along, u, v) for u, v in rim]
+            hole = [at(along, bore * u / math.hypot(u, v), bore * v / math.hypot(u, v))
+                    for u, v in rim] if bore > 0 else None
+            faces.append((edge, hole))
+        (back, back_in), (front, front_in) = faces
+        n = len(rim)
+        for k in range(n):
+            m = (k + 1) % n
+            bm.faces.new((back[k], back[m], front[m], front[k]))
+            if bore > 0:
+                bm.faces.new((front[k], front[m], front_in[m], front_in[k]))
+                bm.faces.new((back[m], back[k], back_in[k], back_in[m]))
+                bm.faces.new((back_in[m], back_in[k], front_in[k], front_in[m]))
+        if bore <= 0:
+            bm.faces.new(front)
+            bm.faces.new(list(reversed(back)))
+        self.kit._place(bm, loc)
+        return self.kit._add(name, bm, mat, bevel)
+
     # ── The ammunition, the same in a weapon and in its box ──
 
     def shell(self, name, loc, r, length, axis="Z", rot=None, sides=16):
@@ -486,6 +533,47 @@ class Forge:
         k.lathe(name + "_contact", [(0, length), (r * 0.45, length), (r * 0.38, length * 1.06),
                                     (0, length * 1.06)], loc, self.brass, axis=axis, sides=sides,
                 bevel=0.0, rot=rot)
+
+    def cartridge(self, name, loc, r, length, axis="Z", rot=None, sides=12):
+        """A cartridge: a brass case with a rim and a shoulder, a bone-white bullet; `loc` the rim's
+        end."""
+        k = self.kit
+        rim = [] if k.light else [(r, length * 0.04), (r * 0.80, length * 0.06), (r * 0.92, length * 0.09)]
+        k.lathe(name, [(0, 0), (r, 0)] + rim + [(r * 0.90, length * 0.62), (r * 0.62, length * 0.70),
+                                                (0, length * 0.70)], loc, self.brass, axis=axis, sides=sides, bevel=0.0, rot=rot)
+        k.lathe(name + "_bullet", [(0, length * 0.68), (r * 0.58, length * 0.68), (r * (0.46 if k.light else 0.56), length * 0.80)] +
+                ([] if k.light else [(r * 0.34, length * 0.93)]) + [(0, length)], loc, self.fresh, axis=axis,
+                sides=sides, bevel=0.0, rot=rot)
+
+    def slug(self, name, loc, r, length, axis="Z", rot=None, sides=16):
+        """A slug: a steel dart standing out of a plum-coloured shoe with two brass rings; `loc` the
+        shoe's end."""
+        k = self.kit
+        k.lathe(name, [(0, 0), (r * 0.90, 0), (r, length * 0.03), (r, length * 0.44), (r * 0.80, length * 0.50),
+                       (0, length * 0.50)], loc, self.fresh, axis=axis, sides=sides, bevel=0.0, rot=rot)
+        for i, t in enumerate((0.09, 0.34)):
+            k.lathe("%s_ring%d" % (name, i), [(r * 0.8, length * t), (r * 1.08, length * t),
+                                              (r * 1.08, length * (t + 0.06)), (r * 0.8, length * (t + 0.06))],
+                    loc, self.brass, axis=axis, sides=sides, bevel=0.0, rot=rot)
+        k.lathe(name + "_dart", [(0, length * 0.46), (r * 0.52, length * 0.46), (r * 0.52, length * 0.74),
+                                 (r * 0.24, length * 0.90), (0, length)], loc, self.steel, axis=axis,
+                sides=sides, bevel=0.0, rot=rot)
+
+    def bomb(self, name, loc, r, length, axis="Y", rot=None, sides=20):
+        """A pipe bomb: an iron pipe with a cap screwed on each end, the front one domed and painted,
+        the back one flat with its fuse; a painted band about its middle; `loc` the back cap's end."""
+        k = self.kit
+
+        def turned(part, profile, mat):
+            k.lathe(name + part, [(r * a, length * t) for a, t in profile], loc, mat, axis=axis, sides=sides,
+                    bevel=0.0, rot=rot)
+
+        turned("", [(0, 0.10), (0.80, 0.10), (0.80, 0.84), (0, 0.84)], self.steel)
+        turned("_back", [(0, 0.02), (0.88, 0.02), (1.0, 0.05), (1.0, 0.21), (0.90, 0.24), (0, 0.24)], self.iron)
+        turned("_band", [(0.7, 0.36), (0.90, 0.36), (0.90, 0.58), (0.7, 0.58)], self.fresh)
+        turned("_ring", [(0.7, 0.68), (1.0, 0.68), (1.0, 0.76), (0.7, 0.76)], self.steel)
+        turned("_nose", [(0, 0.75), (1.0, 0.75), (0.98, 0.84), (0.80, 0.93), (0.45, 0.985), (0, 1.0)],
+               self.fresh)
 
     # ── Loading it ──
 

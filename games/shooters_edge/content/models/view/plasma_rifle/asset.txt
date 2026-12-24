@@ -1,0 +1,8 @@
+# The plasma rifle: three cells across its back, a trumpet of a muzzle.
+# In the forge style (../../STYLE.md); built by `ge asset build plasma_rifle`.
+builder: build.py
+source: ../weapon_kit.py
+source: ../jpeg_full.py
+source: ../../forge.py
+data: se_view
+budget-kib: 4608

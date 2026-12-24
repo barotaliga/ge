@@ -65,6 +65,10 @@ inline constexpr Ejection kQ2Break{Casing::hull, 2, 0.55f, 0.04f, 4, 1, 3, 0.8f,
 inline constexpr Ejection kBrass{Casing::brass, 1, 0, 0.03f, 8, 2, 1, 1.8f, 1.6f, 0.3f};
 inline constexpr Ejection kBrass2{Casing::brass, 2, 0, 0.03f, 8, 2, 1, 1.8f, 1.6f, 0.3f};
 inline constexpr Ejection kBrass3{Casing::brass, 3, 0, 0.025f, 8, 2, 1, 1.8f, 1.6f, 0.3f};
+// Our pistol's slide throws its short case up and out; our minigun its heavy ones, down past the
+// hand.
+inline constexpr Ejection kPistolBrass{Casing::pistol, 1, 0.03f, 0.03f, 5, 1, 0, 1.5f, 1.9f, 0.4f};
+inline constexpr Ejection kMinigunBrass{Casing::heavy, 1, 0, 0.03f, 12, 2, 2, 2.0f, 0.8f, 0.3f};
 inline constexpr Ejection kHeavy{Casing::heavy, 1, 0, 0.03f, 16, 4, 2, 1.8f, 1.6f, 0.3f};
 // A monster's shotgun: its pump a moment after.
 inline constexpr Ejection kMonsterPump{Casing::hull, 1, 0.25f, 0.03f, 4, 2, 2, 1.4f, 1.6f, 0.3f};
@@ -72,8 +76,8 @@ inline constexpr Ejection kMonsterPump{Casing::hull, 1, 0.25f, 0.03f, 4, 2, 2, 1
 // A held weapon's model's ejection (Quake's and Quake II's own held weapons by their files); null
 // for a gun that throws none.
 const Ejection* held_ejection(std::string_view model);
-// Shooter's Edge's own set's, by its weapon's index (view::Weapon); null for none.
-const Ejection* own_set_ejection(int weapon);
+// One of our own held weapons', by its name (view/weapons.hpp); null for none.
+const Ejection* own_ejection(std::string_view name);
 // Quake: another player's gun by his figure's frame's name as it flashes (a shotgun's firing
 // frames); a monster's by its model's file.
 const Ejection* q1_player_ejection(std::string_view frame);

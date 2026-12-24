@@ -23,7 +23,7 @@ if(GE_GPU)
     target_compile_definitions(ge_render PRIVATE GE_MOON_FACE=1)
   endif()
   target_link_libraries(ge_render PUBLIC ge_gpu ge_assets ge_ui ge_water ge_grass ge_snow ge_viewmodel
-                                          ge_console ge_detail ge_particles ge_bake ge_relight ge_prof)
+                                          ge_console ge_detail ge_particles ge_bake ge_relight ge_glass ge_prof)
   # Other worlds' moons' faces (render/moon_maps.hpp), compiled in: the sky reads no file. A web
   # build (a viewer in a hub's page) leaves them out: 2.8 MB a visitor need not download for a sky
   # its matches do not show; each kind is drawn in its tint.
@@ -52,7 +52,7 @@ if(GE_GPU)
     engine/render/gathers.wgsl engine/render/tethers.wgsl
     engine/render/clouds.wgsl engine/render/cloud_dome.wgsl engine/render/cloud_map.wgsl
     engine/render/cloud_shapes.wgsl engine/render/water.wgsl engine/render/water_below.wgsl
-    engine/render/water_underside.wgsl
+    engine/render/water_underside.wgsl engine/render/glass.wgsl
     engine/render/water_shore.wgsl
     engine/render/scene_copy.wgsl engine/render/metalfx_pack.wgsl
     engine/render/water_sheet.wgsl engine/render/water_sheet_out.wgsl

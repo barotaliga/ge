@@ -336,6 +336,7 @@ FxSwitches fx_switches(const look::Picture& picture) {
   s.gore = s.ragdoll_gibs && picture.gore;
   s.respawns = picture.ce.respawns;
   s.shells = picture.ce.shells;
+  s.own_things = picture.own_things;
   return s;
 }
 
@@ -671,6 +672,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   out.models = l.models;
   out.game_bodies = l.game_bodies;
   out.own_entity = l.own;
+  out.hand_tip_drawn = false;  // until the hand is drawn (hand_fx)
   // The local player as the world would place him: unseen in his own eyes, his shadow still his
   // (and his figure from behind). Drawn between frames with the rest, so his shadow lies under
   // the eye the picture is drawn from (present.cpp's, one server frame behind) and his limbs flow.
@@ -724,22 +726,29 @@ void begin_own_shots(const FxScene& l, FxState& s) {
 }
 
 bool load_held_fire(HeldFire& f, std::string* error, std::span<const std::string_view> at_eye) {
+  if (at_eye.empty()) {
+    std::vector<const view::WeaponLook*> eight;
+    for (const view::WeaponLook& look : view::weapon_looks()) eight.push_back(&look);
+    return load_held_fire(f, error, eight);
+  }
   std::vector<fx::FireRow> rows;
   f.ejects.clear();
-  if (!at_eye.empty()) {
-    for (const std::string_view name : at_eye) f.ejects.push_back(held_ejection(name));
-  } else {
-    for (int w = 0; w < view::kWeapons; ++w) f.ejects.push_back(own_set_ejection(w));
+  for (const std::string_view name : at_eye) {
+    f.ejects.push_back(held_ejection(name));
+    const ge::classic::ClassicFire* c = ge::classic::classic_fire_of(name);
+    rows.push_back(c != nullptr ? fx::FireRow{c->muzzle, c->knobs} : fx::FireRow{});
   }
-  if (!at_eye.empty()) {
-    for (const std::string_view name : at_eye) {
-      const ge::classic::ClassicFire* c = ge::classic::classic_fire_of(name);
-      rows.push_back(c != nullptr ? fx::FireRow{c->muzzle, c->knobs} : fx::FireRow{});
-    }
-    return fx::fire_looks(rows, 1.0, f.looks, error);
+  return fx::fire_looks(rows, 1.0, f.looks, error);
+}
+
+bool load_held_fire(HeldFire& f, std::string* error,
+                    std::span<const view::WeaponLook* const> looks) {
+  std::vector<fx::FireRow> rows;
+  f.ejects.clear();
+  for (const view::WeaponLook* look : looks) {
+    f.ejects.push_back(own_ejection(look->name));
+    rows.push_back({look->muzzle, look->muzzle_knobs});
   }
-  for (const view::WeaponLook& look : view::weapon_looks())
-    rows.push_back({look.muzzle, look.muzzle_knobs});
   return fx::fire_looks(rows, view::kBuiltScale, f.looks, error);
 }
 

@@ -86,6 +86,10 @@ constexpr float kHasteDrop = 16, kHastePuff = 8;
 // how long it hangs.
 constexpr float kMuzzleSmoke = 32, kMuzzleSmokeAhead = 32, kMuzzleSmokeRises = 8;
 constexpr int32_t kMuzzleSmokeMs = 900;
+// In the modern look, whose muzzle fire has smoke of its own: a breath of it, soon gone.
+constexpr float kMuzzleBreath = 14;
+constexpr float kMuzzleBreathSolid = 0.3f;  // of the classic puff's
+constexpr int32_t kMuzzleBreathMs = 350;
 // A muzzle no weapon's model has told of: this far ahead of the eye, the eye this high.
 constexpr float kMuzzleAhead = 14, kEyeHigh = 26;
 constexpr float kPelletDent = 4;   // the mark a pellet leaves, half its side

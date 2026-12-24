@@ -172,12 +172,15 @@ struct RtcwMoveRules {
           lieutenant_charge_ms = 0;
 };
 
+struct RtcwWorn;  // rtcw_worn_arms.hpp
+
 struct RtcwMove {
   // In.
   RtcwCommand cmd{}, old_cmd{};
   int32_t trace_mask = kRtcwMaskPlayerSolid;
   bool no_footsteps = false;
-  bool no_weapon_clips = false;  // the server's setting: weapons fire from the ammo, no clips
+  bool no_weapon_clips = false;    // the server's setting: weapons fire from the ammo, no clips
+  const RtcwWorn* worn = nullptr;  // another game's weapons, fired from this one's
   bool gauntlet_hit = false;
   bool auto_reload = false;  // multiplayer: the player's own setting to reload an empty clip
   int32_t fixed_msec = 0;    // above 0: steps of this length

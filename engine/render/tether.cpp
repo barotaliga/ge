@@ -19,6 +19,12 @@ using BU = wgpu::BufferUsage;
 
 constexpr TetherLook kLooks[] = {
     {.id = "tether.tongue"},
+    {.id = "tether.lick",
+     .radius_m = 0.013f,
+     .narrows = 0.8f,
+     .swells = 0.35f,
+     .pulses_m = 0.4f,
+     .sag = 0.03f},
     {.id = "tether.cable",
      .goo = "goo.steel",
      .radius_m = 0.022f,

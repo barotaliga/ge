@@ -14,15 +14,20 @@
 //   0.99 nothing behind the two walls may show (`changed`, the pixels that moved, under
 //   kMostChanged; drawn over the walls, the flame moved hundreds); at 0.5 the torch and the armour
 //   show dimmed through both (measured, not held).
+// - THE SKY: the same rooms walled in a sky texture. The frame's sky fills the pixels nothing was
+//   drawn at, which its faces are made into; what stands behind one is still hidden
+//   (brush/app/bsp_sky_wall.hpp). Nothing behind the sky's faces may move a pixel in either look
+//   (an item in a room above a yard was drawn on the yard's sky).
 //
-// ge:summary Lab: models and flames behind a see-through face are seen through it, never over it
+// ge:summary Lab: things behind a see-through face or the sky are never drawn over it
 // ge:keywords lab se-see-through see-through teleporter r_wateralpha bsp-liquids pass-order
-// ge:keywords flame torch behind-face depth
+// ge:keywords flame torch behind-face depth sky-face behind-the-sky seen-through-the-sky
 // ge:skill shooter render labs
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -69,6 +74,9 @@ struct Alpha {
 };
 constexpr Alpha kAlphas[] = {{"solid", "0.99", "NEARLY SOLID", true},
                              {"half", "0.5", "HALF SEE-THROUGH", false}};
+// The rooms' walls: a teleporter's, seen through; the sky's, which nothing is seen through.
+constexpr const char* kThrough = "*teleport";
+constexpr const char* kSkyWall = "sky1";
 
 br::Entity entity(std::initializer_list<std::pair<std::string, std::string>> pairs) {
   br::Entity e;
@@ -78,8 +86,8 @@ br::Entity entity(std::initializer_list<std::pair<std::string, std::string>> pai
 
 // The near room (the spawn), the far room (the torch and the armour) a wall's breadth east of
 // it, and the doorway joining them in their north corner, off the line the eye looks along; every
-// wall a teleporter's, the floors and ceilings plain.
-bool fixture_pack(std::vector<uint8_t>& out, std::string& error) {
+// wall `walls`, the floors and ceilings plain.
+bool fixture_pack(const char* walls, std::vector<uint8_t>& out, std::string& error) {
   br::Fixture f;
   f.message = "The see-through rooms";
   const auto room = [&](const char* name, std::array<int32_t, 6> b, const char* wall) {
@@ -91,9 +99,9 @@ bool fixture_pack(std::vector<uint8_t>& out, std::string& error) {
     r.ceiling = "plaster";
     f.rooms.push_back(r);
   };
-  room("near", {0, 0, 0, 256, 256, 192}, "*teleport");
+  room("near", {0, 0, 0, 256, 256, 192}, walls);
   room("doorway", {256, 192, 0, 288, 256, 128}, "metal");
-  room("far", {288, 0, 0, 544, 256, 192}, "*teleport");
+  room("far", {288, 0, 0, 544, 256, 192}, walls);
   f.lights = {br::FixtureLight{{128, 128, 160}, 320, 200},
               br::FixtureLight{{416, 128, 160}, 320, 200}};
   f.entities.push_back(
@@ -151,28 +159,28 @@ gl::Picture side_by_side(const gl::Picture& a, const gl::Picture& b) {
   return s;
 }
 
-void run(gl::Lab& lab) {
+// The rooms walled in `walls`, in both looks at each of `alphas`; the pictures' and numbers' names
+// begin with `prefix`. Whether they could be drawn: false after a failure or with no GPU.
+bool look_through(gl::Lab& lab, const ge::progs::Progs& progs, ge::gpu::Device* device,
+                  const char* walls, const std::string& prefix, std::span<const Alpha> alphas) {
+  const bool sky = std::string_view(walls) == kSkyWall;
   const auto size = lab.arg_nums("size");
   const uint32_t w = size.size() > 0 ? static_cast<uint32_t>(size[0]) : 960;
   const uint32_t h = size.size() > 1 ? static_cast<uint32_t>(size[1]) : 540;
   std::string error;
-  ge::progs::Progs progs;
-  if (!cl::baseline_progs(progs, error)) {
-    lab.fail(error, "The baseline mod should compile. Skill: progs.");
-    return;
-  }
   cl::SearchPath files;
   std::vector<uint8_t> pak;
-  if (!fixture_pack(pak, error) || !cl::add_archive(files, "pak0.pak", std::move(pak), error)) {
+  if (!fixture_pack(walls, pak, error) ||
+      !cl::add_archive(files, "pak0.pak", std::move(pak), error)) {
     lab.fail(error, "Read the fixture writers' refusal above. Skill: brush.");
-    return;
+    return false;
   }
   cl::Listen l;
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "rooms", error);
   if (!map ||
       !cl::listen_start(l, progs, std::move(map), shooters_edge::net::listen_options(), error)) {
     lab.fail(error, "The see-through rooms should load under the baseline mod. Skill: shooter.");
-    return;
+    return false;
   }
   constexpr double kTic = 0.013;
   double t = 0;
@@ -185,20 +193,8 @@ void run(gl::Lab& lab) {
   bool armour = false;
   for (const cl::Placed& p : placed)
     armour = armour || l.server->models[size_t(p.modelindex)] == "progs/armor.mdl";
-  lab.metric("placed.armour", armour ? 1 : 0, "count");
-  auto device = ge::gpu::create_device({.label = "se-see-through", .validation = 1});
-  if (!device && ls::gpu_required()) {
-    lab.fail("no GPU device, and GE_GPU_REQUIRE=1",
-             "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
-  }
-  if (!device) {
-    lab.note("No GPU adapter on this machine: no pictures.");
-    ls::placeholders(lab, {"modern-solid-pair", "modern-solid-diff", "modern-half-pair",
-                           "modern-half-diff", "classic-solid-pair", "classic-solid-diff",
-                           "classic-half-pair", "classic-half-diff"});
-    ls::checked(lab, 0, 0);
-    return;
-  }
+  lab.metric(prefix + "placed.armour", armour ? 1 : 0, "count");
+  if (device == nullptr) return false;
   const cl::ModelLoad load{l.server->models, {}, {}};
   ge::gpu::Target out = ge::gpu::create_target(*device, "se-see-through.final", w, h);
   for (const char* look_name : kLooks) {
@@ -208,7 +204,7 @@ void run(gl::Lab& lab) {
         *device, files, *l.map, w, h, wgpu::TextureFormat::RGBA8Unorm, look, {}, error, load);
     if (!frame) {
       lab.fail(error, "Read the gpu: lines above. Skill: render.");
-      return;
+      return false;
     }
     cl::ViewState shown;
     cl::FxState fx_state;
@@ -225,7 +221,7 @@ void run(gl::Lab& lab) {
     const double dx = at[0] - eye[0], dy = at[1] - eye[1], dz = at[2] - eye[2];
     v.heading = lm::atan2(dx, dz);
     v.pitch = lm::atan2(dy, std::sqrt(dx * dx + dz * dz));
-    for (const Alpha& alpha : kAlphas) {
+    for (const Alpha& alpha : alphas) {
       look.water_alpha = std::strtod(alpha.cvar, nullptr);  // the teleporter follows water
       gl::Picture with, without;
       for (const bool things : {false, true}) {
@@ -236,7 +232,7 @@ void run(gl::Lab& lab) {
         const ge::gpu::Image img = ge::gpu::read_now(*device, out);
         (things ? with : without) = {int(img.width), int(img.height), img.rgba};
       }
-      const std::string id = std::string(look_name) + "-" + alpha.name;
+      const std::string id = prefix + look_name + "-" + alpha.name;
       // The order the frame drew its passes in (the last frame's: the far room's things drawn).
       const ge::render::FrameStats& s = cl::world_stats(*frame);
       const int over = pass_at(s, "bsp.liquids"), flames = pass_at(s, "flames"),
@@ -244,7 +240,7 @@ void run(gl::Lab& lab) {
       lab.metric(id + ".order.see-through", over, "index", gl::Det::measured);
       lab.metric(id + ".order.flames", flames, "index", gl::Det::measured);
       lab.metric(id + ".order.models", models, "index", gl::Det::measured);
-      if (over < 0 || over < flames || over < models)
+      if (!sky && (over < 0 || over < flames || over < models))
         lab.fail(id + ": the see-through pass \"bsp.liquids\" (pass " + std::to_string(over) +
                      ") is not after the flames (" + std::to_string(flames) + ") and the models (" +
                      std::to_string(models) + ")",
@@ -256,20 +252,20 @@ void run(gl::Lab& lab) {
       if (alpha.held && changed > kMostChanged)
         lab.fail(
             id + ": " + std::to_string(int(changed)) +
-                " pixels moved with the far room's torch and armour drawn behind two faces "
-                "at r_wateralpha 0.99; at most " +
-                std::to_string(int(kMostChanged)) + " should",
+                " pixels moved with the far room's torch and armour drawn behind two faces of " +
+                walls + "; at most " + std::to_string(int(kMostChanged)) + " should",
             "Look at " + id +
-                "-diff.png: what lies behind a see-through face is drawn over "
-                "it (a pass after \"bsp.liquids\" testing a depth it never wrote). Skill: render.");
+                "-diff.png: what lies behind the face is drawn over it. A see-through face: a pass "
+                "after \"bsp.liquids\" tests a depth it never wrote. The sky: its faces' depth "
+                "was cleared for the sky and not put back (brush/app/bsp_sky_wall.hpp). Skill: "
+                "render.");
       lab.shot({id + "-pair",
                 std::string(alpha.title) + ", " + look_name + " look: drawn and not",
-                std::string("From the near room through its teleporter-textured wall and the far "
-                            "room's, r_wateralpha ") +
-                    alpha.cvar +
+                std::string("From the near room toward the far one, both walled in ") + walls +
+                    ", r_wateralpha " + alpha.cvar +
                     ": left with the far room's torch flame and armour drawn, right without "
                     "(r_drawentities 0, r_drawflame 0).",
-                alpha.held ? "the two halves the same: what is behind the swirl stays hidden"
+                alpha.held ? "the two halves the same: what is behind the face stays hidden"
                            : "the flame and the armour dimmed behind the swirl on the left, "
                              "never bright over it",
                 {{"size", lab.arg("size")}}},
@@ -282,8 +278,36 @@ void run(gl::Lab& lab) {
                diff, gl::Det::measured);
     }
   }
-  ls::checked(lab, static_cast<int>(device->errors.load()),
-              static_cast<int>(device->pipelines_after_load));
+  return true;
+}
+
+void run(gl::Lab& lab) {
+  std::string error;
+  ge::progs::Progs progs;
+  if (!cl::baseline_progs(progs, error)) {
+    lab.fail(error, "The baseline mod should compile. Skill: progs.");
+    return;
+  }
+  auto device = ge::gpu::create_device({.label = "se-see-through", .validation = 1});
+  if (!device && ls::gpu_required()) {
+    lab.fail("no GPU device, and GE_GPU_REQUIRE=1",
+             "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
+  }
+  const bool drawn = look_through(lab, progs, device.get(), kThrough, "", kAlphas) &&
+                     look_through(lab, progs, device.get(), kSkyWall, "sky-", {kAlphas, 1});
+  if (device) {
+    if (drawn)
+      ls::checked(lab, static_cast<int>(device->errors.load()),
+                  static_cast<int>(device->pipelines_after_load));
+    return;
+  }
+  lab.note("No GPU adapter on this machine: no pictures.");
+  ls::placeholders(
+      lab, {"modern-solid-pair", "modern-solid-diff", "modern-half-pair", "modern-half-diff",
+            "classic-solid-pair", "classic-solid-diff", "classic-half-pair", "classic-half-diff",
+            "sky-modern-solid-pair", "sky-modern-solid-diff", "sky-classic-solid-pair",
+            "sky-classic-solid-diff"});
+  ls::checked(lab, 0, 0);
 }
 
 const gl::LabSpec kSpec{
@@ -292,7 +316,7 @@ const gl::LabSpec kSpec{
     "game:shooters_edge",
     "games/shooters_edge/client/world_draw (the see-through faces after the models and flames)",
     "shooter",
-    "Is a flame or a model behind a see-through face seen through it, never drawn over it?",
+    "Is a flame or a model behind a see-through face, or the sky, never drawn over it?",
     {{"size", "960,540", "the frame's width and height, px"}},
     "--size=480,270",
     run,

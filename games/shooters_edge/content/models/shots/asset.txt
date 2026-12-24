@@ -1,0 +1,8 @@
+# What our weapons throw: the rocket, the pipe bomb, the hand grenade, the nail and the heavy nail, a
+# node each under one picture, in the forge style (../STYLE.md). Built by `ge asset build shots`.
+builder: build.py
+source: ../view/weapon_kit.py
+source: ../view/jpeg_full.py
+source: ../forge.py
+source: ../grenade.py
+budget-kib: 1536

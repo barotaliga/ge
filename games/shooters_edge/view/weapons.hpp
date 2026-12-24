@@ -7,9 +7,10 @@
 //   1 to 8), named by what they do in the game: the melee weapon, the shotgun, the double shotgun,
 //   the nailgun, the heavy nailgun, the grenade launcher, the rocket launcher and the beam gun.
 //   Their LOOKS are named by their models: the axe, the shotgun, the double shotgun, the nailgun,
-//   the heavy nailgun, the grenade launcher, the rocket launcher and the lightning gun. The SPARE
-//   looks are built weapons no slot holds (the minigun and the railgun, which wait for the games
-//   that have such guns): builders and the staging lab read them, a game does not.
+//   the heavy nailgun, the grenade launcher, the rocket launcher and the lightning gun. MORE looks
+//   are the arsenal's other eight, for the games with such weapons in their slots (Quake II, Quake
+//   III Arena): the pistol, the machine gun, the minigun, the plasma rifle, the railgun, the room
+//   clearer, the hand grenade and the power saw. `look_named` finds any of the sixteen.
 // - THE MOUNT (`WeaponLook`): a dropped-in model points along -z once in the engine's frame at any
 //   scale, so it is turned muzzle forward and scaled to its own held LENGTH (m),
 //   gripped low and a third of the way from the back, and sat at its own OFFSET from the eye
@@ -75,10 +76,11 @@ enum class Weapon : uint8_t {
   beam_gun,
 };
 inline constexpr int kWeapons = 8;
-// The rates a model's clips are baked at into held frames (blended between when drawn). Every frame
-// holds every vertex, and the eight weapons share one GPU buffer of at most 128 MiB.
-inline constexpr double kClipFps = 20;
-inline constexpr double kReloadFps = 8;  // the `reload` clip's, blended between
+// The poses a model's clips are kept as, at most (held_run.hpp; blended between when drawn). Every
+// pose holds every vertex, and the weapons a game holds at once, eleven in Quake II, share one GPU
+// buffer of at most 128 MiB.
+inline constexpr int kFirePoses = 8;
+inline constexpr int kReloadPoses = 7;
 
 // THE BUILT WEAPONS' ARMS (content/models/view/weapon_kit.py, fed by the `se_view` data set): one
 // body for every weapon. Each built weapon and the arms holding it are drawn at kBuiltScale of
@@ -117,7 +119,9 @@ inline constexpr Weapon kPackKinds[] = {Weapon::beam_gun,         Weapon::melee,
                                         Weapon::rocket_launcher,  Weapon::beam_gun};
 
 std::span<const WeaponLook> weapon_looks();
-std::span<const WeaponLook> spare_looks();
+std::span<const WeaponLook> more_looks();
+// The look of that name among the sixteen, or null.
+const WeaponLook* look_named(std::string_view name);
 // Its kick, refire and shot's light; a pack's weapon (past the eight) its kind's (kPackKinds).
 const WeaponLook& weapon_look(Weapon w);
 // Quake II's weapon `w` (its rules' weapon order): its kick and its shot's light.
@@ -134,7 +138,7 @@ vm::Mount weapon_mount(const WeaponLook& look, const float lo[3], const float hi
 std::string weapon_model_path(const std::string& dir, const WeaponLook& look);
 
 // The model at `path` as `look`'s weapon: loaded with its textures kept (its picture becomes the
-// skin), its clips baked at kClipFps (viewmodel::held_with_clips; the hand plays `fire` on a shot),
+// skin), its clips kept as their telling poses (held_run.hpp; the hand plays `fire` on a shot),
 // mounted on its rest pose and with its muzzle found. False with the reason in `error`. The staging
 // lab (se-weapon-stage) loads a candidate this way, so it sits exactly as the game would hold it.
 // `weapon_only`, when given, is the same weapon without its hands, mounted the same way (a lab
@@ -146,6 +150,10 @@ bool load_weapon_model(const std::string& path, const WeaponLook& look, vm::Held
 // muzzle found. False with the reason in `error` when one is missing or does not load.
 bool load_weapon_models(const std::string& dir, std::vector<vm::HeldModel>& out,
                         std::string* error);
+// The weapons of these looks instead, in their order (a game whose weapons are more than the
+// eight, or others), their skins drawn as small as the set needs (skins.hpp).
+bool load_weapon_models(const std::string& dir, std::span<const WeaponLook* const> looks,
+                        std::vector<vm::HeldModel>& out, std::string* error);
 
 // The game's placement row, before a weapon's offset and the player's cvars.
 vm::PlaceRow weapon_row();

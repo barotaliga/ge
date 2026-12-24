@@ -577,6 +577,8 @@ HandSet hand_set(MainRun& r) {
     hand.at_eye = at_eye;
   }
   hand.ours = ours;
+  hand.looks = own ? std::span<const view::WeaponLook* const>(late.own_held.looks)
+                   : std::span<const view::WeaponLook* const>();
   if (own) return {late.own_held.models, late.own_held.fire};
   return {late.weapons, late.held_fire};
 }

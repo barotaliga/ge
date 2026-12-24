@@ -1,127 +1,126 @@
-# The minigun's builder (held weapon 4, the nailgun's slot): a six-barrel rotary gun carried in
-# both hands. Six barrels round a central axle, held by a middle and a front clamp, with a flash
-# hider; a finned motor housing behind them, all ahead of the rear grip so the eye looks past them; a carry handle over the top; a rear pistol grip and its
-# trigger for the right hand and a vertical foregrip for the left; an olive ammunition box on the
-# left side (the side the player sees) feeding a belt of brass rounds through a chute into the
-# receiver.
+# The minigun's builder (held weapon 11), in the forge style (../../STYLE.md): six barrels in iron
+# clamps, a brass ring of teeth round their root driven by an open gear, a chest of cartridges hung on
+# its left with their belt running up into it. Its outline: a bundle, a box at its side.
 #
-# THE CLIP `fire`: the barrel cluster turns one barrel on (60 deg) a shot, in the 0.1 s between
-# shots, so the clip ends where it began and a held trigger spins it without a seam.
+# THE CLIP `fire`: the barrels turned on by one and the belt by one round, in the 0.1 s between shots,
+# so held fire runs on without a seam.
 #
-# ge:summary The minigun's Blender builder: six turning barrels, the motor, the belt, two grips
-# ge:keywords minigun rotary six-barrel builder blender belt ammo-box foregrip spin clip
-# ge:skill held-weapons assets render
-
+# ge:summary The minigun's Blender builder: the six barrels, the open gears, the chest and belt, the clip
+# ge:keywords minigun rotary barrels clamps gears chest belt cartridges forge builder blender clip
+# ge:skill held-weapons original-assets
 import math
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(HERE, ".."), os.path.join(HERE, "..", "..")]
+
+from mathutils import Matrix  # noqa: E402
 
 import ge_asset  # noqa: E402
+import forge  # noqa: E402
 import weapon_kit as wk  # noqa: E402
 
-data, out = ge_asset.start()
-kit = wk.Kit(data, "minigun")
-kit.stance = 30.0  # carried bladed at the hip, the left hand forward on its foregrip
+AXIS_Z = 0.050
+TEETH, SMALL = 30, 10  # the barrels' ring and the gear that drives it
+CHEST = (-0.096, 0.050, -0.020)
+BELT = [(-0.088, 0.034), (-0.090, 0.050), (-0.087, 0.066), (-0.078, 0.079), (-0.064, 0.086), (-0.049, 0.085),
+        (-0.036, 0.077)]  # the rounds' places (x, z) from the chest up into the gun
 
-gunmetal = wk.surface("gunmetal", (0.11, 0.112, 0.118), mottle=0.3, mottle_scale=30, streak=0.12,
-                      streak_axis="Y", wear=(0.40, 0.40, 0.42), wear_amount=0.45, chip_scale=90,
-                      cavity=0.65)
-barrel_steel = wk.surface("barrel_steel", (0.085, 0.085, 0.088), mottle=0.2, streak=0.25,
-                          streak_axis="Y", streak_scale=600, wear=(0.50, 0.50, 0.52),
-                          wear_amount=0.4, cavity=0.55)
-heat = wk.surface("heat_blued", (0.10, 0.075, 0.11), mottle=0.4, mottle_scale=40, streak=0.2,
-                  streak_axis="Y", wear=(0.35, 0.30, 0.38), wear_amount=0.3, cavity=0.5)
-polymer = wk.surface("polymer", (0.045, 0.046, 0.045), mottle=0.15, mottle_scale=50,
-                     pattern=("diamond", 1500.0, 0.25), wear=(0.10, 0.10, 0.10), wear_amount=0.4,
-                     cavity=0.6)
-olive = wk.surface("olive_drab", (0.085, 0.090, 0.040), mottle=0.3, mottle_scale=25,
-                   wear=(0.28, 0.27, 0.22), wear_amount=0.5, chip_scale=70, cavity=0.65)
-brass = wk.surface("brass", (0.55, 0.38, 0.12), mottle=0.18, wear=(0.85, 0.70, 0.38),
-                   wear_amount=0.5, cavity=0.45)
-copper = wk.surface("copper", (0.50, 0.22, 0.10), mottle=0.2, wear=(0.80, 0.50, 0.30),
-                    wear_amount=0.4, cavity=0.4)
 
-AXIS_Z = 0.058  # the barrel cluster's axle above the grip hand
-FWD = 0.095     # the motor and the barrels this far ahead of the rear grip: the eye looks past them
-RING = 0.026    # each barrel's axis from the axle
-BARRELS = 6
+def parts(kit):
+    s = forge.Forge(kit, "bullets")
+    s.block("body", -0.100, 0.150, 0.044, 0.034, 0.044, s.dark, cut=0.014, nose=0.008, tail=0.016)
+    s.plate("side", -0.080, 0.000, 0.016, 0.070, 0.0345, cut=0.013)
+    s.crest("crest", -0.088, 0.010, 0.0890, 0.0230, rivets=4)
+    s.tail("tail", -0.1015, 0.0680, 0.0200, 0.0090)
+    s.strap("strap", 0.118, 0.044, 0.034, 0.044, 0.014, width=0.024)
+    kit.lathe("bearing", [(0, 0.148), (0.0440, 0.148), (0.0470, 0.152), (0.0470, 0.166), (0.0400, 0.172), (0, 0.172)],
+              (0, 0, AXIS_Z), s.iron, sides=32, bevel=0.0016)
+    ring_y = 0.186
+    with kit.group("barrels", pivot=(0, 0.300, AXIS_Z)):
+        s.gear("ring", (0, ring_y, AXIS_Z), 0.0480, TEETH, 0.0130, s.brass, bore=0.0120, deep=0.09)
+        kit.cyl("axle", 0.0110, 0.390, (0, 0.372, AXIS_Z), s.dark, sides=16)
+        for i in range(6):
+            a = math.pi * i / 3
+            x, z = 0.0268 * math.cos(a), AXIS_Z + 0.0268 * math.sin(a)
+            kit.tube("barrel%d" % i, 0.0098, 0 if kit.light else 0.0056, 0.402, (x, 0.392, z), s.steel, sides=16, bevel=0.0010)
+            with kit.detail():
+                kit.cyl("bore%d" % i, 0.0057, 0.002, (x, 0.580, z), s.bore, sides=12, bevel=0.0)
+        for i, y in enumerate((0.262, 0.400, 0.548)):
+            wide = 0.0110 if i < 2 else 0.0160
+            if kit.light:
+                kit.cyl("clamp%d" % i, 0.0425, wide * 2, (0, y, AXIS_Z), s.iron, sides=16, bevel=0.0)
+            else:
+                s.gear("clamp%d" % i, (0, y, AXIS_Z), 0.0440, 6, wide * 2, s.iron, deep=0.10, bevel=0.0020)
+            with kit.detail():
+                for k in range(6):
+                    a = math.pi * (k + 0.5) / 3
+                    kit.lathe("clamp_bolt%d_%d" % (i, k), [(0, 0), (0.0050, 0), (0.0040, 0.0030), (0, 0.0042)],
+                              (0.0310 * math.cos(a), y - wide - 0.0040, AXIS_Z + 0.0310 * math.sin(a)), s.brass, sides=8,
+                              bevel=0.0)
+    # The gear that drives them, up on the left where the eye finds it, on a stub of the body.
+    lean = math.radians(128)
+    reach = 0.0480 * 0.955 + 0.0160 * 0.90
+    small = (reach * math.cos(lean), AXIS_Z + reach * math.sin(lean))
+    kit.cyl("motor", 0.0190, 0.090, (small[0], 0.128, small[1]), s.iron, sides=24, bevel=0.0024)
+    kit.cyl("motor_cap", 0.0150, 0.012, (small[0], 0.080, small[1]), s.brass, sides=24, bevel=0.0024)
+    with kit.group("driver", pivot=(small[0], ring_y, small[1])):
+        s.gear("driver", (small[0], ring_y, small[1]), 0.0170, SMALL, 0.0130, s.brass, deep=0.22,
+               start=math.pi / 2 - lean + math.pi / SMALL)
+        kit.cyl("driver_nut", 0.0065, 0.008, (small[0], ring_y + 0.010, small[1]), s.steel, sides=6, bevel=0.0010)
+    # The chest and its belt.
+    with kit.group("chest", pivot=CHEST):
+        x, y, z = CHEST
+        s.block("chest", y - 0.056, y + 0.056, z, 0.0330, 0.0440, s.dark, cut=0.007, cx=x, bevel=0.0024)
+        s.plate("chest_side", y - 0.044, y + 0.044, z - 0.032, z + 0.028, x - 0.0335, cut=0.010, both=False)
+        for i, dy in enumerate((-0.050, 0.050)):
+            s.block("chest_strap%d" % i, y + dy - 0.006, y + dy + 0.006, z, 0.0360, 0.0470, s.iron, cut=0.008, cx=x,
+                    bevel=0.0016)
+        for i, (bx, bz) in enumerate(BELT[:2]):
+            s.cartridge("chest_round%d" % i, (bx, y - 0.032, bz), 0.0068, 0.064, sides=12, axis="Y")
+    with kit.group("belt"):
+        for i, (bx, bz) in enumerate(BELT[1:]):
+            s.cartridge("belt_round%d" % i, (bx, CHEST[1] - 0.032, bz), 0.0068, 0.064, sides=12, axis="Y")
+            with kit.detail():
+                for k, dy in enumerate((-0.014, 0.010)):
+                    kit.tube("belt_link%d_%d" % (i, k), 0.0082, 0.0060, 0.0075, (bx, CHEST[1] + dy, bz), s.leather,
+                             sides=12, bevel=0.0)
+    s.block("feed", 0.012, 0.090, 0.070, 0.0120, 0.0160, s.iron, cut=0.005, cx=-0.0340, bevel=0.0022)
+    s.grip(-0.004)
+    # The fore grip on a keel out under the barrels' root.
+    s.block("keel", 0.090, 0.262, -0.014, 0.0130, 0.0100, s.iron, cut=0.004, nose=0.004, bevel=0.0022)
+    s.foregrip(0.236, -0.018, length=0.100)
+    s.stock(-0.090, 0.040, length=0.130)
 
-# The housing: the motor drum with its cooling fins, the receiver box under it, the rear cap.
-kit.cyl("motor", 0.048, 0.150, (0, -0.010 + FWD, AXIS_Z), gunmetal, sides=32, bevel=0.003)
-for i in range(7):
-    y = -0.070 + FWD + i * 0.018
-    kit.tube("fin%d" % i, 0.054, 0.046, 0.006, (0, y, AXIS_Z), gunmetal, sides=32, bevel=0.001)
-kit.lathe("rear_cap", [(0, 0), (0.044, 0), (0.048, 0.010), (0.048, 0.018), (0, 0.018)],
-          (0, -0.103 + FWD, AXIS_Z), polymer, sides=32, bevel=0.0)
-kit.box("receiver", (0.070, 0.200, 0.050), (0, 0.055, 0.020), gunmetal, bevel=0.005)
-kit.lathe("buffer", [(0, 0), (0.020, 0), (0.023, 0.006), (0.023, 0.018), (0.018, 0.026), (0, 0.028)],
-          (0, -0.045, 0.020), polymer, sides=24, bevel=0.0, rot=(0, 0, math.pi))
-kit.box("feed_port", (0.010, 0.050, 0.030), (-0.038, 0.020 + FWD, 0.034), gunmetal, bevel=0.002)
-for i, (y, z) in enumerate(((-0.050, 0.010), (0.050, 0.010), (0.000, 0.048))):
-    kit.screw("bolt_l%d" % i, (-0.0355, y, z), gunmetal, r=0.004, axis="-X", depth=0.002)
-    kit.screw("bolt_r%d" % i, (0.0355, y, z), gunmetal, r=0.004, axis="X", depth=0.002)
 
-# The carry handle over the top.
-kit.box("handle_post_a", (0.016, 0.016, 0.050), (0, -0.040 + FWD, 0.125), polymer, bevel=0.003)
-kit.box("handle_post_b", (0.016, 0.016, 0.050), (0, 0.090 + FWD, 0.125), polymer, bevel=0.003)
-kit.loft("handle_bar", [(y + FWD, 0, 0.155, 0.012, 0.010, 2.6) for y in (-0.052, 0.102)], polymer,
-         sides=16, bevel=0.0)
+def hold(kit):
+    kit.hand("r", centre=(0, -0.058, -0.074), axis=(0, 0.30, 1), knuckles=(1, 0.35, 0),
+             grip_r=0.018, index_curl=0.52)
+    rest = (0, 0.236, -0.078)
+    kit.anchor("support", rest)
+    kit.hand("l", holds="support", centre=rest, axis=(0, 0, 1), knuckles=(-1, 0.3, 0), grip_r=0.019,
+             index_curl=1.0)
+    still = ((0, 0, 0), (0, 0, 0))
+    step = math.pi / 3
+    kit.clip("fire", {
+        "barrels": [(0.0, *still), (0.1, (0, 0, 0), (0, step, 0))],
+        "driver": [(0.0, *still), (0.1, (0, 0, 0), (0, -step * TEETH / SMALL, 0))],
+        "belt": [(0.0, *still), (0.1, (0.0135, 0, 0.004), (0, 0, 0))],
+        "body": [(0.0, *still), (0.0334, (0.0006, -0.0030, 0.0012), (0.005, 0, 0)),
+                 (0.0667, (-0.0006, -0.0010, -0.0004), (-0.001, 0, 0)), (0.1, *still)],
+    }, ease="linear")
+    # The empty chest unhooked, a full one hung in its place.
+    forge.Forge(kit, "bullets").reload(rest, [
+        {"part": "chest", "takes": True, "at": (CHEST[0] - 0.010, CHEST[1] + 0.010, CHEST[2] - 0.056),
+         "way": (-0.070, 0.0, -0.050), "turn": (1.0, 0.0, 0.0)}],
+        tilt=((0.04, -0.01, 0.03), (0.10, 0.18, -0.04)))
 
-# The rear pistol grip and its trigger, the vertical foregrip.
-kit.loft("grip", [(-0.040, 0, 0.002, 0.0170, 0.022, 2.4), (-0.050, 0, -0.040, 0.0175, 0.022, 2.4),
-                  (-0.062, 0, -0.080, 0.0172, 0.021, 2.4), (-0.070, 0, -0.106, 0.0160, 0.018, 2.4),
-                  (-0.073, 0, -0.112, 0.0140, 0.014, 2.4)], polymer, sides=20)
-kit.prism("guard", [(-0.030, 0.000), (0.035, 0.000), (0.033, -0.008), (0.024, -0.032),
-                    (0.006, -0.042), (-0.016, -0.040), (-0.030, -0.026)], 0.014, gunmetal,
-          bevel=0.0014)
-kit.prism("trigger", [(0.002, 0.000), (0.010, 0.000), (0.006, -0.016), (-0.002, -0.026),
-                      (-0.006, -0.024), (0.000, -0.012)], 0.006, gunmetal, bevel=0.0008)
-kit.loft("foregrip", [(z, 0, 0.140 + FWD, 0.0175, 0.0200, 2.3) for z in (-0.002, -0.112)], polymer,
-         sides=20, rot=(math.pi / 2, 0, 0))
-kit.box("foregrip_base", (0.030, 0.040, 0.012), (0, 0.140 + FWD, -0.004), gunmetal, bevel=0.002)
 
-# The ammunition box on the left and the belt feeding up into the receiver.
-kit.box("ammo_box", (0.060, 0.130, 0.090), (-0.085, 0.010 + FWD, -0.040), olive, bevel=0.004)
-kit.box("ammo_lid", (0.064, 0.134, 0.012), (-0.085, 0.010 + FWD, 0.010), olive, bevel=0.003)
-kit.box("ammo_latch", (0.006, 0.020, 0.020), (-0.117, 0.010 + FWD, -0.010), gunmetal, bevel=0.001)
-for i in range(7):
-    t = i / 6
-    y = 0.020 + FWD
-    x = -0.085 + 0.040 * t
-    z = 0.010 + 0.028 * math.sin(t * math.pi / 2)
-    kit.box("link%d" % i, (0.012, 0.030, 0.006), (x, y, z), gunmetal, bevel=0.001,
-            rot=(0, -0.9 * t, 0))
-    kit.cyl("case%d" % i, 0.0058, 0.034, (x, y - 0.002, z + 0.006), brass, axis="Y", sides=12,
-            bevel=0.0005, rot=None)
-    kit.lathe("tip%d" % i, [(0, 0), (0.0055, 0), (0.0050, 0.008), (0.0025, 0.016), (0, 0.018)],
-              (x, y + 0.015, z + 0.006), copper, sides=12, bevel=0.0)
-
-# The barrel cluster: six barrels on their axle, the clamps and the flash hider, all turning.
-with kit.group("barrels", pivot=(0, FWD, AXIS_Z)):
-    kit.cyl("axle", 0.010, 0.520, (0, 0.330 + FWD, AXIS_Z), gunmetal, sides=16)
-    for b in range(BARRELS):
-        a = 2 * math.pi * b / BARRELS
-        x, z = RING * math.cos(a), AXIS_Z + RING * math.sin(a)
-        kit.lathe("barrel%d" % b, [(0.0045, 0.075), (0.0085, 0.075), (0.0085, 0.590),
-                                   (0.0090, 0.596), (0.0090, 0.604), (0.0045, 0.604)],
-                  (x, FWD, z), barrel_steel if b % 2 else heat, sides=16)
-    for name, y, length in (("clamp_mid", 0.340, 0.020), ("clamp_front", 0.560, 0.024)):
-        kit.tube(name, RING + 0.0135, 0.008, length, (0, y + FWD, AXIS_Z), gunmetal, sides=36,
-                 bevel=0.0015)
-    kit.tube("hub", RING + 0.012, 0.010, 0.040, (0, 0.090 + FWD, AXIS_Z), gunmetal, sides=36,
-             bevel=0.002)
-    kit.tube("flash_hider", RING + 0.0145, RING + 0.0105, 0.030, (0, 0.612 + FWD, AXIS_Z), gunmetal,
-             sides=36, bevel=0.0012)
-
-kit.hand("r", centre=(0, -0.058, -0.060), axis=(0, 0.30, 1), knuckles=(1, 0.35, 0),
-         grip_r=0.018, index_curl=0.52)
-kit.hand("l", centre=(0, 0.140 + FWD, -0.060), axis=(0, 0, 1), knuckles=(-1, 0.3, 0), grip_r=0.019,
-         index_curl=1.0)
-
-turn = 2 * math.pi / BARRELS
-kit.clip("fire", {"barrels": [(0.0, (0, 0, 0), (0, 0, 0)), (0.1, (0, 0, 0), (0, turn, 0))]},
-         ease="linear")
-
-kit.finish("minigun", out)
+if __name__ == "__main__":
+    data, out = ge_asset.start()
+    kit = wk.Kit(data, "minigun")
+    kit.stance = 32.0
+    parts(kit)
+    hold(kit)
+    kit.finish("minigun", out, turn=Matrix.Rotation(0.06, 4, "Z"))

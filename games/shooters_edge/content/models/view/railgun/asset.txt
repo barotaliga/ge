@@ -1,8 +1,8 @@
-# The railgun, a spare (no slot of the game holds it): twin
-# rails with a glowing channel, its texture and glow baked from the kit's procedural materials.
-# Built by `ge asset build railgun`.
+# The railgun: two long square rails with a gap between them, a brass telescope over its coil.
+# In the forge style (../../STYLE.md); built by `ge asset build railgun`.
 builder: build.py
 source: ../weapon_kit.py
 source: ../jpeg_full.py
+source: ../../forge.py
 data: se_view
 budget-kib: 4608

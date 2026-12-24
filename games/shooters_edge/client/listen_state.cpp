@@ -131,7 +131,7 @@ void missiles_of(const Listen& l, std::vector<Missile>& out) {
     // The bolt's colour by its effect bits, read by the module whose arms threw it.
     if (Missile as_sent; q2_bolt && arms != nullptr && arms->effects_missile != nullptr &&
                          arms->effects_missile(r.effects, as_sent))
-      o.tint = as_sent.tint;
+      o.tint = as_sent.tint, o.plasma = as_sent.plasma;
     out.push_back(o);
   }
 }
