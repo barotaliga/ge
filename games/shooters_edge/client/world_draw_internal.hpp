@@ -344,7 +344,6 @@ struct WorldRead {
   bool has_map = false;
   ba::Scene scene;
   ba::SkyPick own, classic, sky, night;  // WorldDraw's
-  std::string_view land = "auto";        // the far land its own sky goes with (r_farland's words)
   bool sky_rows = false;
   ge::brush::WindowPlan windows;  // the map's, by its game's table (ClientModule::window_rows)
   double water_lit = 1;

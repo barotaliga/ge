@@ -112,8 +112,7 @@ const char* one_of(const char* const* names, int n, double u) {
   return names[std::min(n - 1, static_cast<int>(u * n))];
 }
 
-}  // namespace
-
+// The pick's clouds in words ("cirrus over 30%"; "a clear sky").
 std::string stack_words(const SkyPick& p) {
   std::string s;
   for (int i = 0; i < p.layer_count; ++i) {
@@ -124,8 +123,6 @@ std::string stack_words(const SkyPick& p) {
   }
   return s.empty() ? "a clear sky" : s;
 }
-
-namespace {
 
 // THE DAY'S STACK: a low layer of heaps, rolls or towering heaps over a share of the sky the
 // texture's own cloud sets (a third of it at the most), sometimes scud racing under it, and most
@@ -293,6 +290,10 @@ bool with_type(SkyPick& pick, std::string_view name) {
   return true;
 }
 
+namespace {
+
+// How a pick with its sun down is seen: the eye adapted to the torch-lit rooms and the sky lifted
+// (or held down) so it stands beside them, worked out of its sun's and its moon's light.
 void night_light(SkyPick& p) {
   p.sky_light = 1;
   p.adapt_cd = kRoomCd;
@@ -307,6 +308,8 @@ void night_light(SkyPick& p) {
   const double lux = render::twilight_lux(p.sun_elevation * kDeg) + moon + render::kDarkSkyLux;
   p.sky_seen = std::clamp(kSkyShare * kRoomCd * kPi / lux, kLeastSeen, kMostSeen);
 }
+
+}  // namespace
 
 void night_over(SkyPick& p, std::string_view map) {
   p.white_cd = 0;
@@ -364,18 +367,11 @@ void at_hour(SkyPick& p, const SkyPick& night, double hour) {
 }
 
 bool sun_at_maps(SkyPick& p, double map_degrees, double elevation) {
-  if (!(elevation > 0) || (p.night && p.mood.empty())) return false;
+  if (!(elevation > 0) || p.night) return false;
   // A world heading turns from +z (the map's +y) toward +x; the map's bearing the other way.
   const double heading = std::fmod(90.0 - map_degrees, 360.0);
-  if (!p.mood.empty()) {
-    const bool by_moon = p.night && p.moon_elevation > 0;
-    const double turn = heading - (by_moon ? p.moon_azimuth : p.sun_azimuth);
-    p.sun_azimuth += turn;
-    p.moon_azimuth += turn;
-    return true;
-  }
   p.sun_azimuth = heading < 0 ? heading + 360.0 : heading;
-  p.sun_elevation = std::min(elevation, 90.0);
+  if (p.mood.empty()) p.sun_elevation = std::min(elevation, 90.0);
   return true;
 }
 

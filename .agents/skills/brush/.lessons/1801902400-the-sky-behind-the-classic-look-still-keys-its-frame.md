@@ -14,5 +14,5 @@ pick of its own (`WorldDraw::classic`), whatever the modern look's sky is.
 pictures (main's `labs` binary copied aside, both run on one view), not by the match's score.
 
 **A look is tuned in the game, not only in a lab's room:** `gpu-bsp --skies=all` compares every sky in
-one run, but the game's frame is paler; settle a colour with `se-client` (`r_skies_pick`), or
+one run, but the game's frame is paler; settle a colour with `se-client`, or
 `se-q3-world --eyes=` for a map of Quake III Arena.
