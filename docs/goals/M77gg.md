@@ -20,6 +20,6 @@ Checked in the window's lab (`se-client --remix-items=1`) with the real packs ov
 server refuses remix on that episode (it takes the full game), so a match on one is still to be looked at where both full
 games are installed.
 
-Still to fill, in the same file: each arm, ammunition, armour and health also carries `title` (its name as a player
-reads it, for the pickup words, the bar and the death lines) and `icon` (its picture's file, for the bars). Empty, the
-played game's own stay (M77gh).
+Each arm, ammunition, armour and health also carries `title` (the item table's name, for the pickup words, the bar and
+the death lines) and `icon` (its picture's file, for the bars). The packs hold no picture of the armour, the large
+health and the cells, whatever the table names; those rows are empty, and the played game's own stay (M77gh).

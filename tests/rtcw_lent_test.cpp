@@ -193,3 +193,20 @@ TEST(the_weapons_sound_and_look_as_the_game_has_them) {
   CHECK(sv::rtcw_lent().weapon_sound == "misc/w_pkup.wav");
   CHECK(sv::rtcw_lent().ammo_sound == "misc/am_pkup.wav");
 }
+
+TEST(each_thing_is_named_and_pictured_as_its_table_has_it) {
+  const gc::LentThings& lent = sv::rtcw_lent();
+  for (const gc::LentArm& a : lent.arms) CHECK(!a.title.empty() && a.icon.ends_with("_1.tga"));
+  for (const gc::LentAmmo& a : lent.ammo) CHECK(!a.title.empty());
+  const auto is = [](const auto& got, std::string_view class_name, std::string_view icon) {
+    CHECK_MSG(got.title == item(class_name).pickup_name && got.icon == icon,
+              std::string(got.title) + ", " + std::string(got.icon));
+  };
+  is(arm("mp40"), "weapon_mp40", "icons/iconw_mp40_1.tga");
+  is(*gc::lent_named(lent.health, "health_small"), "item_health_small", "icons/iconh_small.tga");
+  // The packs hold no picture of these, whatever the table says: the played game's own stays.
+  is(*gc::lent_named(lent.health, "health_large"), "item_health_large", "");
+  is(*gc::lent_named(lent.ammo, "cells"), "ammo_cell", "");
+  is(*gc::lent_named(lent.armour, "helmet"), "item_armor_head", "");
+  is(*gc::lent_named(lent.armour, "flak_jacket"), "item_armor_body", "");
+}
