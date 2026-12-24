@@ -7,6 +7,7 @@
 #include "shooters_edge/client/fallen_shape.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include "detail/vec.hpp"
@@ -42,6 +43,36 @@ void face_normals(std::span<const Vec3> at, std::span<const uint32_t> tris, std:
   }
 }
 
+// Each stump vertex's stand-in at every `step`th column of its stump (its last column kept, the
+// seam), and what is left drawn. A stump's vertices lie in rows from its rim to its bone.
+struct Coarse {
+  size_t verts = 0, indices = 0;
+};
+Coarse thin_stumps(const rg::Carving& g, uint32_t step, std::vector<uint32_t>& to) {
+  const size_t n = g.stump_uv.size();
+  to.resize(n);
+  Coarse left;
+  for (size_t i = 0; i < g.stumps.size(); i++) {
+    const size_t first = g.stumps[i].first;
+    const size_t end = i + 1 < g.stumps.size() ? size_t(g.stumps[i + 1].first) : n;
+    size_t row = first;
+    while (row < end && g.stump_uv[row][1] == g.stump_uv[first][1]) row++;
+    row -= first;
+    for (size_t v = first; v < end; v++) {
+      const size_t column = (v - first) % row;
+      to[v] = uint32_t(column + 1 == row ? v : v - column % step);
+      if (to[v] == v) left.verts++;
+    }
+  }
+  for (size_t i = 0; i + 2 < g.stump_index.size(); i += 3) {
+    const uint32_t a = to[g.stump_index[i] - g.stump_verts];
+    const uint32_t b = to[g.stump_index[i + 1] - g.stump_verts];
+    const uint32_t c = to[g.stump_index[i + 2] - g.stump_verts];
+    if (a != b && b != c && c != a) left.indices += 3;
+  }
+  return left;
+}
+
 }  // namespace
 
 bool cut_fallen(const Fallen& b, FallenShape& s) {
@@ -56,6 +87,10 @@ bool cut_fallen(const Fallen& b, FallenShape& s) {
   if (!s.bare) {
     s.raw = rg::lay_bare(g, made.hide, b.pelt);
     s.bare = true;
+    for (uint32_t step = 1;; step++) {
+      const Coarse left = thin_stumps(g, step, s.coarse);
+      if (left.verts <= kFallenStumpVerts && left.indices <= kFallenStumpIndices) break;
+    }
   }
   rg::raw_index(g, b.corpse, s.index);
   s.through.assign(made.tris.size() / 3, 0);
@@ -66,13 +101,17 @@ bool cut_fallen(const Fallen& b, FallenShape& s) {
   s.stumps.clear();
   s.stump_index.clear();
   std::vector<uint32_t> placed(g.stump_uv.size(), ~0u);
-  for (const uint32_t v : s.index.stumps) {
-    const size_t k = v - g.stump_verts;
-    if (placed[k] == ~0u) {
-      placed[k] = uint32_t(s.stumps.size());
-      s.stumps.push_back(v);
+  for (size_t i = 0; i + 2 < s.index.stumps.size(); i += 3) {
+    std::array<uint32_t, 3> of;
+    for (size_t k = 0; k < 3; k++) of[k] = s.coarse[s.index.stumps[i + k] - g.stump_verts];
+    if (of[0] == of[1] || of[1] == of[2] || of[2] == of[0]) continue;
+    for (const uint32_t v : of) {
+      if (placed[v] == ~0u) {
+        placed[v] = uint32_t(s.stumps.size());
+        s.stumps.push_back(g.stump_verts + v);
+      }
+      s.stump_index.push_back(placed[v]);
     }
-    s.stump_index.push_back(placed[k]);
   }
   return true;
 }

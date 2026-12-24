@@ -21,6 +21,11 @@
 
 namespace shooters_edge::client {
 
+// The room for all of a body's stumps laid bare. A finer model's are drawn with every other column
+// of their vertices, or every third and so on, until they fit.
+inline constexpr uint32_t kFallenStumpVerts = 14000;
+inline constexpr uint32_t kFallenStumpIndices = 72000;
+
 // Its triangles, by how it is torn.
 struct FallenShape {
   uint32_t body = 0;  // Fallen::serial of whose it is; 0: nobody's
@@ -31,6 +36,7 @@ struct FallenShape {
   std::vector<uint8_t> through;  // the model's own triangles a cut goes through now, 1 each
   std::vector<uint32_t> stumps;  // the stump vertices drawn, by their carving's number
   std::vector<uint32_t> stump_index;
+  std::vector<uint32_t> coarse;  // each stump vertex's stand-in, by its number among the stumps'
   bool torn() const { return bare && !index.skin.empty(); }
 };
 

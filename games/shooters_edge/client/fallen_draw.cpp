@@ -173,8 +173,8 @@ void list_fallen_flesh(std::vector<gr::MorphModel>& morphs, FallenPool& pool) {
 void list_fallen_pool(std::vector<gr::MorphModel>& morphs, uint32_t most_verts,
                       uint32_t most_indices, FallenPool& pool) {
   if (pool.flesh == FallenPool::kNone) list_fallen_flesh(morphs, pool);
-  pool.verts = most_verts + kFallenCutVerts;
-  pool.indices = most_indices + kFallenCutIndices;
+  pool.verts = most_verts + std::max(kFallenCutVerts, most_verts / 4 * 3);
+  pool.indices = most_indices + std::max(kFallenCutIndices, most_indices);
   pool.first = uint32_t(morphs.size());
   morphs.insert(morphs.end(), size_t(kFallenPlaces),
                 empty_model(pool.verts, pool.indices, kFallenFrames));
@@ -204,8 +204,7 @@ void place_fallen_pool(std::span<const gr::MorphModel> morphs, FallenPool& pool)
 bool fallen_fits(const FallenPool& pool, const Makeup& made) {
   const rg::Carving& g = made.carving;
   return pool.there() && g.verts + g.cut.size() <= pool.verts &&
-         g.tris.size() + g.split_index.size() <= pool.indices &&
-         g.stump_uv.size() <= kFallenStumpVerts && g.stump_index.size() <= kFallenStumpIndices;
+         g.tris.size() + g.split_index.size() <= pool.indices;
 }
 
 void write_fallen(ge::gpu::Device* device, gr::Morph* morph, std::vector<gr::MorphModel>& shapes,

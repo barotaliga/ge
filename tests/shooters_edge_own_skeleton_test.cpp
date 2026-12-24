@@ -15,7 +15,9 @@
 #include "check.hpp"
 #include "morph/model.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
+#include "shooters_edge/client/fallen_draw.hpp"
 #include "shooters_edge/client/fallen_makeup.hpp"
+#include "shooters_edge_fallen_support.hpp"
 
 namespace {
 
@@ -102,4 +104,45 @@ TEST(the_body_the_visible_weapons_draw_has_the_same_bones_and_a_stranger_has_non
   CHECK(se::own_skeleton(f, bare, s, mesh.marked));
   CHECK(se::make_up(s, mesh) != nullptr);
   CHECK(!se::own_skeleton(f, f.head, s, mesh.marked));
+}
+
+TEST(torn_apart_he_fits_the_room_a_body_is_drawn_in) {
+  const cl::OwnFigure& f = warden();
+  if (f.body.frames.size() != 143) return;
+  rg::Skeleton s;
+  se::MakeupFrames mesh = frames_of(f.body);
+  CHECK(se::own_skeleton(f, f.body, s, mesh.marked));
+  se::Born born;
+  born.makeup = se::make_up(s, mesh);
+  CHECK(born.makeup != nullptr);
+  if (born.makeup == nullptr) return;
+  std::vector<ge::render::MorphModel> morphs;
+  se::FallenPool pool;
+  se::list_fallen_pool(morphs, mesh.verts, uint32_t(mesh.tris.size()), pool);
+  CHECK(se::fallen_fits(pool, *born.makeup));
+
+  // Standing on a floor, then in pieces: what is laid bare fits.
+  const ge::test::Floor floor;
+  se::FallenWorld world;
+  world.hull = &floor.hull;
+  se::FallenBodies bodies;
+  const double eye[3] = {0, 1, 0};
+  born.figure.entity = 5;
+  born.figure.dead = true;
+  std::vector<Vec3> stood;
+  for (size_t v = 0; v < mesh.verts; ++v)
+    stood.push_back(se::mirrored(mesh.at[size_t(mesh.marked) * mesh.verts + v]));
+  born.verts = stood;
+  const int32_t place = se::lay_down(bodies, world, born, eye, 0);
+  CHECK(place >= 0);
+  if (place < 0) return;
+  se::burst_fallen(bodies, world, place, 0);
+  se::FallenShape shape;
+  se::cut_fallen(bodies.bodies[size_t(place)], shape);
+  CHECK(!shape.stump_index.empty());
+  CHECK_MSG(shape.stumps.size() <= se::kFallenStumpVerts, std::to_string(shape.stumps.size()));
+  CHECK(shape.stump_index.size() <= se::kFallenStumpIndices);
+  se::FallenPose pose;
+  se::carry_fallen(bodies.bodies[size_t(place)], shape, pose);
+  CHECK(pose.inner.size() == shape.stumps.size());
 }

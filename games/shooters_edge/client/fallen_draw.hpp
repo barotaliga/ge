@@ -29,10 +29,9 @@
 namespace shooters_edge::client {
 
 inline constexpr uint32_t kFallenFrames = 3;  // a skin model's: its rest, and two that take turns
-inline constexpr uint32_t kFallenCutVerts = 2048;  // the most a carving adds to a skin
+// The least room for what a carving adds to a skin; a finer model's grows with it.
+inline constexpr uint32_t kFallenCutVerts = 2048;
 inline constexpr uint32_t kFallenCutIndices = 24000;
-inline constexpr uint32_t kFallenStumpVerts = 14000;  // all of a body's stumps laid bare
-inline constexpr uint32_t kFallenStumpIndices = 72000;
 
 // One place's mesh.
 struct FallenMesh : FallenShape {

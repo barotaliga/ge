@@ -85,8 +85,7 @@ void guests_on_smoke(const ge::brush::app::BspLiving& world,
 void living_held(FiguresLiving::Kept& kept, const ge::brush::app::BspLiving& world,
                  const double gun[3], double time_s, ge::viewmodel::Probe& probe,
                  std::vector<ge::viewmodel::PointLight>& lamps);
-// The box of `pose` in `shape` (its frame nearest shown; one past the shape's own frames, a body
-// falling limp: the ball the model turns in).
+// The box of `pose` in `shape` (its frame nearest shown).
 void pose_box(const ge::render::MorphModel& shape, const ge::render::MorphPose& pose, float lo[3],
               float hi[3]);
 
