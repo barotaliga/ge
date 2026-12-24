@@ -79,6 +79,7 @@
 #include "shooters_edge/client/room_ear.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/client/window_frame_gen.hpp"
+#include "shooters_edge/client/world_draw_fog.hpp"
 #include "shooters_edge/client/world_extras.hpp"
 #include "shooters_edge/client/world_living.hpp"
 #include "shooters_edge/client/world_materials.hpp"
@@ -194,6 +195,8 @@ struct WorldDraw {
   // modern passes, and the map's volumes (its placed ones, its fog brushes, the haze over its
   // slime), read on the first frame that draws them.
   gr::Fog area_fog;
+  // The light in the fog that fills the air (world_draw_fog.cpp), its volume behind the areas'.
+  AirFog air_fog;
   bool area_fog_made = false, area_fog_read = false, area_fog_cut = true;
   gr::MirrorKeep mirror_kept = gr::MirrorKeep::none;  // what the last frame kept (`mirror`)
   // The open sky's light on a cloud of smoke, whites (this frame's): the day's, a night's or none.
@@ -383,6 +386,37 @@ inline const UnderEar* g_under =
 inline double g_hdr_white = 0, g_hdr_room = 1;  // set_world_hdr's
 
 inline WindowFrameGen* g_frame_gen = nullptr;  // set_world_frame_gen's (vid_framegen)
+
+// THE FOG IN THE FRAME (world_draw_fog.cpp), in a frame's order. A 46 map's display brightening:
+// how many times it brightens a frame, which its fogs' colours are before and its white lightmap
+// shows as.
+float frame_brightening(const WorldDraw& f);
+// How far off the clouds hang this frame, asked only where the game's air lies over them.
+float sky_away(const WorldDraw& f, const gr::FrameView& view, const FxFrame& fx);
+// The fog in all the air: the `fog` command's, else the game's own air, else the map's; in the
+// modern look as thick as r_fog_density says.
+gr::FlatFog world_fog(const WorldDraw& f, const gr::FrameView& view, const FxFrame& fx,
+                      bool modern);
+// Whether the map brings a fog of its own that the modern look will light, asked at its load.
+bool brings_lit_fog(const WorldDraw& f);
+// Its light's passes, with the volume of the fog in areas made with room for it.
+void create_air_fog(ge::gpu::Device& d, WorldDraw& f);
+// `lit`: the frame is one the living light lights. Then `view.flat_fog` is lit by the sky, the
+// lamps and the moment's lights as soon as the map's air is worked out, faded in from its one
+// colour. Before the frame's uniforms.
+void light_air_fog(ge::gpu::Device& d, WorldDraw& f, gr::FrameView& view, bool lit);
+// The fog in areas, into `f.staged`.
+void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view, bool modern,
+                      double gain);
+// The lit fog's frame, after the living light's own: `f.staged` told and sent again, so the views
+// staged off it before this (a portal's, a mirror's) keep the one colour.
+void prepare_air_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view);
+// Its passes, after the living light's and before the world's.
+void encode_air_fog(WorldDraw& f, wgpu::CommandEncoder& encoder);
+
+// A view that moves further than this between two frames has cut (a teleport, a respawn, a
+// demo's jump): what is kept over the frames starts again, m.
+inline constexpr double kCutM = 3.0;
 
 // Everything sized to the targets: made at create and again at a resize.
 // The modern frame's own passes (world_draw_build.cpp), made at the load or by make_modern_late.

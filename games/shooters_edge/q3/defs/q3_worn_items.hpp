@@ -180,8 +180,8 @@ inline constexpr Q3WornItems kQ3WornQuake2{"q2", Q3ArmourRule::quake2, kQ3WornQu
 // Ours, at the numbers they have in every game. `model` is ours by name (classic/own_items.hpp's
 // and own_weapons.hpp's), no file of the game's; a weapon lies as the one in its slot.
 namespace own_detail {
-constexpr int32_t kBothLaunchers[2] = {4, 5};  // kQ3GrenadeLauncher, kQ3RocketLauncher
-constexpr int32_t kCellGuns[3] = {6, 8, 9};    // kQ3LightningGun, kQ3PlasmaGun, kQ3Bfg
+constexpr int16_t kBothLaunchers[2] = {4, 5};  // kQ3GrenadeLauncher, kQ3RocketLauncher
+constexpr int16_t kCellGuns[3] = {6, 8, 9};    // kQ3LightningGun, kQ3PlasmaGun, kQ3Bfg
 // `boxes`: a large one holds two.
 consteval Q3WornItem own_box(std::string_view place, OwnAmmoKind kind, std::string_view name,
                              int32_t boxes = 1, int16_t also = 0, int16_t third = 0) {

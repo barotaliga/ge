@@ -92,8 +92,9 @@ constexpr int kBuildSteps = 4 + kExtrasParts;
 // (r_ao's, run only while it is on).
 void detail::world_draw::create_modern(ge::gpu::Device& d, WorldDraw& f) {
   gr::create_clouds(d, f.pipelines, f.clouds, f.layout);
-  gr::create_fog(d, f.pipelines, f.area_fog, f.layout, nullptr);
-  f.area_fog_made = true;
+  const bool lit = brings_lit_fog(f);  // its fog's light is made with the map (create_modern_map)
+  if (!lit) gr::create_fog(d, f.pipelines, f.area_fog, f.layout, nullptr);
+  f.area_fog_made = !lit;
   gr::create_ao_pipelines(d, f.pipelines, f.ao);
   gr::create_ao_apply(d, f.pipelines, f.ao);
 }
@@ -105,6 +106,7 @@ void detail::world_draw::create_modern_map(ge::gpu::Device& d, WorldDraw& f) {
   ba::create_bsp_probe(d, f.pipelines, f.room, f.layout, f.skypass);
   gr::create_far_land(d, f.pipelines, f.far, f.layout);
   make_world_glass(d, f);
+  if (!f.area_fog_made) create_air_fog(d, f);
 }
 
 namespace {
@@ -480,6 +482,7 @@ WorldDrawPtr create_world_draw(ge::gpu::Device& d, const SearchPath& files, cons
   if (!f || !finish_world(d, *f, width, height, error)) return nullptr;
   wait_living(f->living);  // a lab's first picture is lit as its last
   if (f->extras) wait_extras_living(*f->extras);
+  f->air_fog.wait = true;  // and its fog
   return f;
 }
 

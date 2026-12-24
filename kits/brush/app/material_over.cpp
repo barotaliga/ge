@@ -226,7 +226,7 @@ void prepare_over(gpu::Device& device, OverDraw& over, const MaterialView& eye,
   view.clip = over.rows;
   view.white_share = float(white_share);
   for (int row = 0; row < 2; ++row) std::copy_n(frame.flat_fog[row], 4, view.flat_fog[row]);
-  std::copy_n(frame.fog, 2, view.area_fog);
+  std::copy_n(frame.fog, 3, view.area_fog);
   std::copy_n(frame.size + 2, 2, view.area_screen);
   if (portal != nullptr) {
     frame_clip_rows(portal->view_proj, over.portal_rows);

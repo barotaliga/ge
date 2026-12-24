@@ -216,10 +216,11 @@ struct MaterialView {
   const float (*scene_clip)[4] = nullptr;
   float scene_fog[2][4] = {};
   // And its fog in areas (render/frame.hpp's `FrameUniforms::fog`: the froxel volume's range in
-  // metres, 0 none, and its slices), read from the volume `material_fog_volume` bound and laid
+  // metres, 0 none, its slices, and 1 over the volume's), read from the volume
+  // `material_fog_volume` bound and laid
   // over each stage as its blend takes it, as the flat fog is; and 1 over that frame's width and
   // height, the volume's column read at a pixel's place on it.
-  float area_fog[2] = {};
+  float area_fog[3] = {};
   float area_screen[2] = {};
   // And its meshes whose material has a surface (material_surface.hpp) lit as what they are made
   // of.
@@ -434,6 +435,13 @@ void encode_material_calls(gpu::Device& device, MaterialDraw& draw,
 // The froxel volume of the fog in areas of the frame a draw is played over (render/fog.hpp's
 // `Fog::volume_view`), bound for its stages; null: none (`MaterialView::area_fog` then 0).
 void material_fog_volume(gpu::Device& device, MaterialDraw& draw, const wgpu::TextureView& volume);
+
+// THAT FRAME'S LIVING FOG (render/living_fog.hpp), once the frame's own block has it: its first
+// view's stages take the fog's light along each pixel's ray from the same volume, in place of its
+// one colour. After `prepare_material_draw` in the same frame, which leaves the one colour (as
+// every other view keeps).
+void material_living_fog(gpu::Device& device, MaterialDraw& draw,
+                         const render::FrameUniforms& frame);
 // The copy of the frame under a draw over it made `width` by `height` (the frame's), and bound.
 void size_material_under(gpu::Device& device, MaterialDraw& draw, uint32_t width, uint32_t height);
 // The first of the calls `from` up to `to` that reads the frame under it, or `to`.

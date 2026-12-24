@@ -367,12 +367,12 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     std::copy_n(fog[1], 4, frame.flat_more);
     frame.flat_fog[3] = fog[0][3] * float(kUnitM);
     // Its fog in areas, read at this frame's pixels: none in a portal's view.
+    if (pass.frame == 0) std::copy_n(view.area_screen, 2, frame.screen);
     if (pass.frame == 0 && view.area_fog[0] > 0 && d.fog_view) {
       frame.area[0] = view.area_fog[0];
       frame.area[1] = view.area_fog[1];
       frame.area[2] = float(kUnitM);
-      frame.screen[0] = view.area_screen[0];
-      frame.screen[1] = view.area_screen[1];
+      frame.area[3] = view.area_fog[1] * view.area_fog[2];
     }
   }
   // Over a frame the flat fog stands for them, but the sky's own keeps its colour (`fog_shown`).

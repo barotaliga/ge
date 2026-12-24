@@ -1285,8 +1285,9 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   `classic`) renames every model and sound as the players are told it, stands each item where
   that game stands it, and the window colours the classic models through the classic palette
   and spreads Quake II hand's firing frames over the classic view models' own.
-  Return to Castle Wolfenstein's rules wear them as shots alone so far (`sv_wear q1`, `q2` or `q3`,
-  `rtcw/defs/rtcw_worn_arms.hpp`): its own guns in the hands, the other game's numbers out of them.
+  Return to Castle Wolfenstein's rules fire them with nothing renamed (`sv_wear q1`, `q2` or `q3`,
+  `rtcw/defs/rtcw_worn_arms.hpp`), and its window draws and sounds each by the arm's name off the
+  remix's packs (`rtcw/client/rtcw_worn_looks.hpp`): in every hand, in the air and on the bar.
   The players' figure is a part of its own: `cr_player` (empty each game's own, `q1`
   Quake's, `q2` Quake II's) draws every player as that game's figure, its frames
   played from the played game's by kind (Quake II's marine with its weapon in hand on the
@@ -1831,7 +1832,14 @@ every pass, and judged by captioned screenshots:
   by every material): a surface z units out is alpha x (1 - e^-(t^2)) fog, t = max(density / 64 x
   z - bias, 0), by its distance from the eye (not its depth along the view, so turning on the
   spot changes nothing); the sky takes its fixed share; a glow added over the scene fades to
-  black.
+  black. **In the modern look it is the living fog** (M138, `docs/rendering.md` § The living fog;
+  `client/world_draw_fog.hpp`): the light in it is the sky's, the lamps' and the rockets' where it
+  lies, leaning to the hue of the map's colour (`client/world_living.hpp`'s `fog_tint`). The map's
+  air is worked out beside the frames from its living light, and the light comes into the fog over
+  0.6 s; a map lit by its painted light alone, and the classic picture, keep the one colour. No
+  setting brings that colour back. **`r_fog_density`** (1: the level's own, 0 clears the air, 2
+  shows it at half the distance, up to 4) is the player's, in the modern look alone; a map with no
+  fog has none at any density.
 - **See-through liquids** (M18i14): `r_wateralpha` (1: solid; slime, lava and a
   teleporter's face follow it), or the map's own `wateralpha` and kin; a server
   that sets `watervis` 0 keeps every liquid solid, the window's own match or a server joined with

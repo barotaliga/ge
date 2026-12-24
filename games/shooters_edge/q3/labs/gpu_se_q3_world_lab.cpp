@@ -1225,6 +1225,8 @@ void run(gl::Lab& lab) {
                "Skill: render.");
       return;
     }
+    // `--loaded="fog 0.03 0.4 0.4 0.4"`: typed once the map stands, so the fog is the player's.
+    if (l == &kLooks[1]) con.execute(lab.arg("loaded"));
     lab.metric(pre + "world-made",
                std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count(), "s",
                Det::measured);
@@ -1524,6 +1526,7 @@ const gl::LabSpec kSpec{
      {"look", "both", "classic, modern or both"},
      {"cvars", "", "the modern look's cvars, as the console takes them (r_quality 5)"},
      {"settle", "0", "frames drawn before each view in the modern look, for the panes' rooms"},
+     {"loaded", "", "console commands the modern look runs once its world is made (fog ...)"},
      {"viewsize", "100", "the game's cg_viewsize: the view's share of the screen, 30..100"},
      {"view-box", "",
       "the view drawn in a part of the screen, as a game's page asks (x y w h, pixels)"},
