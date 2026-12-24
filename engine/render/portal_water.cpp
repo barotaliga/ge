@@ -8,8 +8,8 @@
 #include "render/portal_water.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
-#include <cstring>
 
 #include "core/math.hpp"
 #include "render/portal_copy.wgsl.hpp"
@@ -77,8 +77,7 @@ void way_in_frame(const glass::Sheet& s, const double place[2], const double way
 
 // A small number as a half float: 0 below 2^-14, for fields that lie well inside a half's range.
 uint16_t half_of(float f) {
-  uint32_t b;
-  std::memcpy(&b, &f, 4);
+  const auto b = std::bit_cast<uint32_t>(f);
   const uint32_t sign = (b >> 16) & 0x8000u, size = b & 0x7fffffffu;
   const uint32_t kept = ((size + 0x1000u) >> 13) - 0x1c000u;
   return static_cast<uint16_t>(sign | (size < 0x38800000u ? 0u : kept));
@@ -128,7 +127,9 @@ void upload_field(gpu::Device& device, PortalWater& w, const water::StandingWate
                   uint32_t layer) {
   water::standing_field(s, w.field);
   w.halves.resize(w.field.size());
-  for (size_t i = 0; i < w.field.size(); ++i) w.halves[i] = half_of(w.field[i]);
+  const float* from = w.field.data();
+  uint16_t* to = w.halves.data();
+  for (size_t i = 0, n = w.field.size(); i < n; ++i) to[i] = half_of(from[i]);
   wgpu::TexelCopyTextureInfo dst{};
   dst.texture = w.fields;
   dst.origin = {0, 0, layer};

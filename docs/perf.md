@@ -1614,3 +1614,23 @@ it has, `-O2`, a build running beside:
 | The same on `r2m1`, 2195 clusters | 62.9 ms | 12.4 ms | |
 
 The answers are the same, bit for bit, on the 40 largest maps of the first game and its two packs.
+
+## A teleporter's water on the processor
+
+2026-12-24. The M3 Max spent 0.77 ms of every frame on standing water by a round teleporter on q3dm17
+with nobody touching it. `standing_field` worked out the arms round each body and each splash's crown
+with sines and exponentials in doubles, cell by cell; a player walking through sets off three crowns as
+wide as the sheet, a hitch nobody had timed. Both are now a length by the distance times a length by the
+direction, in tables made once a frame (`engine/water/standing_field.cpp`), and the waves' step has no
+branch in its middle. One round sheet of 128 x 93 cells, a body before it, microseconds, medians, in the
+container, a build running beside:
+
+| What | Clang `-O2` before | after | GCC `-O2` before | after |
+| --- | --- | --- | --- | --- |
+| The surface, nobody there | 65 | 13 | 55 | 24 |
+| A body 1.9 m off | 362 | 35 | 363 | 65 |
+| A body 0.6 m off | 954 | 59 | 991 | 91 |
+| The same and a player walking through | 8032 | 175 | 9201 | 247 |
+| The steps, a body before it | 31 | 5 | 25 | 25 |
+
+The surface stays within 5 mm of the old one (0.3 mm RMS) where it stands out up to 0.7 m.
