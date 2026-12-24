@@ -154,8 +154,9 @@ NavProof prove_link(const MoveWorld& world, const MoveSettings& move, Vec3f from
   const float floor_z = (from.z < to.z ? from.z : to.z) - kArriveUp;
   float best = across(from, to);
   float best_s = 0;
-  bool landed = false;  // a jump down on the target's floor, walking the rest
-  bool over = false;    // passed over the target in the air
+  bool landed = false;     // a jump down on the target's floor, walking the rest
+  bool over = false;       // passed over the target in the air
+  bool come_down = false;  // and down again on its floor beyond it, to walk back
   p.lo = from + kPlayerMins;
   p.hi = from + kPlayerMaxs;
   if (path) path->push_back(from);
@@ -207,6 +208,13 @@ NavProof prove_link(const MoveWorld& world, const MoveSettings& move, Vec3f from
       landed = true;
     }
     if (t >= set.limit_s) return p;
+    // Off a step he runs on over the node one step down and lands past it on its own floor
+    // (hangar1's stair, 54 units on): the walk back is measured from where he landed.
+    if (over && grounded && !come_down) {
+      come_down = true;
+      best = h;
+      best_s = t;
+    }
     // Getting no nearer counts only on the ground: a player in the air overshoots and comes back.
     if (h < best - 0.5f || !grounded) {
       if (h < best) best = h;

@@ -13,15 +13,20 @@
 #include <vector>
 
 #include "bot/brain/map_nav.hpp"
+#include "bot/brain/map_nav_parts.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "shooter/hull_world.hpp"
+#include "shooter/world.hpp"
+#include "shooter_loop_bench.hpp"
 #include "shooters_edge/q1/bots/q1_maps.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 
 namespace br = ge::brush;
+namespace lb = ge::test::loop;
 namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;
 namespace sv = shooters_edge::server;
@@ -114,9 +119,12 @@ struct Built {
   }
   int door = -1;  // the turning door's entity
   int way_door() const {
-    for (size_t e = 0; e < r->sv.edicts.size(); e++)
-      if (!r->sv.edicts[e].free && r->sv.edicts[e].model == std::string("*1"))
+    // (Past the world, whose model index is the first of its own list.)
+    for (size_t e = 1; e < r->sv.edicts.size(); e++) {
+      const sh::Edict& d = r->sv.edicts[e];
+      if (!d.free && d.modelindex > 0 && r->models[static_cast<size_t>(d.modelindex)] == "*1")
         return static_cast<int>(e);
+    }
     return -1;
   }
   // Whether bridge `b` is one the way takes for turned from where it started.
@@ -204,4 +212,19 @@ TEST(a_bridge_met_already_turned_down_on_a_map_come_back_to_is_open) {
   CHECK(wall.ramp() != nullptr && lies.ramp() != nullptr);
   CHECK(!wall.moved(*wall.ramp()));
   CHECK(lies.moved(*lies.ramp()));
+}
+
+// hangar1's bridge slides in under the landings at its ends, 8 units over its top.
+TEST(a_landing_over_a_bridge_is_none_of_the_bridge) {
+  const std::vector<sh::Brush> landing{lb::box({-256, -256, -64}, {0, 256, 8})};
+  const sh::HullData clip = sh::build_box_hull(landing, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld world;
+  world.solids[0].clip_hull = clip.hull();
+  world.solids[0].mins = {-256, -256, -64};
+  world.solids[0].maxs = {0, 256, 8};
+  world.count = 1;
+  using sb::map_nav_parts::stands_over;
+  CHECK(stands_over(world, {-64, 0, 33}, 0));
+  CHECK_MSG(!stands_over(world, {64, 0, 33}, 0), "over the bridge alone nothing else holds him up");
+  CHECK_MSG(!stands_over(world, {-64, 0, 33}, 8), "a floor flush with the bridge is its own");
 }

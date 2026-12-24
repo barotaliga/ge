@@ -113,6 +113,15 @@ void turned_floors(const BotView& s, const sh::MapSpec& spec, ge::brush::BrushTr
   }
 }
 
+bool stands_over(const sh::MoveWorld& world, sh::Vec3f at, float top) {
+  constexpr float kOver = 4,
+                  kUnder = 4;  // units: higher than the bridge, and resting on that floor
+  if (at.z + sh::kPlayerMins.z < top + kOver) return false;
+  sh::MoveWorld lone;
+  lone.solids[lone.count++] = world.solids[0];
+  return stands_on(lone, at, kUnder);
+}
+
 void turned_floor_nodes(const sh::MoveWorld& world, const NavGraph& g, NavBridge& br) {
   constexpr float kUnder = 20;  // the turned floor at most this far under a node's feet, units
   if (br.solid < 0) return;

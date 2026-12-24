@@ -1420,7 +1420,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
     for (size_t n = 0; n < out.graph.nodes.size() && !br.ramp; n++) {
       const sh::Vec3f o = out.graph.nodes[n].origin;
       if (o.x >= lo.x && o.x <= hi.x && o.y >= lo.y && o.y <= hi.y && o.z >= hi.z &&
-          o.z <= hi.z + 40)
+          o.z <= hi.z + 40 && !map_nav_parts::stands_over(out.world, o, hi.z))
         br.nodes.push_back(static_cast<int32_t>(n));
     }
     // The ones it alone holds up: the box traced down in the map's own solids (the world, solid

@@ -174,6 +174,14 @@ TEST(a_raised_lift_a_few_units_over_the_way_is_stepped_round) {
   const sh::Vec3f by = sb::pilot_parts::pillar_by(p, s, lift, 0, 1);
   CHECK_MSG(by.x == 0 && by.y < -5 && by.y > -16,
             "a raised lift 6 units over the way was not stepped round to the side (pillar_by)");
+  // And a walk along its foot that is a link of its own is not waited for it to sink: he stood 4
+  // minutes by one that nobody would call down.
+  g.movers[0].sinks = true;
+  p.set.under_plat = true;
+  sb::NavLink l = g.links[0];
+  l.mover = 5;
+  CHECK_MSG(!sb::pilot_parts::mover_in_way(p, s, l, 0, 1),
+            "a raised lift he walks round was waited for (mover_in_way)");
   now[0].absmin.y -= 40;  // well over it: no step aside clears it
   CHECK(length(sb::pilot_parts::pillar_by(p, s, lift, 0, 1)) == 0);
 }

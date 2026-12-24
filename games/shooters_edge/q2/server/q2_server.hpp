@@ -586,11 +586,11 @@ struct Q2Drop {
   sh::Vec3f origin, velocity;
   double takeable_at = 0;
   double set_down_at = 0;  // a spawner's: hangs at its spot until then, then set on the floor
-  double dies_at = 0;     // level time it vanishes; 0 never
-  double power_left = 0;  // a dropped timed powerup's time left, s
-  int shots = 0;          // a dropped silencer's shots left
-  bool resting = false;   // come to rest on a floor
-  bool bare = false;      // a weapon thrown by `drop`: taking it gives no ammunition
+  double dies_at = 0;      // level time it vanishes; 0 never
+  double power_left = 0;   // a dropped timed powerup's time left, s
+  int shots = 0;           // a dropped silencer's shots left
+  bool resting = false;    // come to rest on a floor
+  bool bare = false;       // a weapon thrown by `drop`: taking it gives no ammunition
 };
 inline constexpr int kQ2Drops = 32;  // the rows the world keeps for dropped items
 
