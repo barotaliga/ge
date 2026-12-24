@@ -1583,6 +1583,21 @@ view). Median of the pass at 320x180 on the container's software renderer, moder
 
 The timedemos' pictures and seven rooms of e1m1 and base2 (`se-client`) are byte for byte the same.
 
+## The software look's see-through layers
+
+Quake II's software look blends its see-through faces a layer at a time. A face the map's visibility
+hides from the eye now joins no layer (windows behind walls did), and a layer's passes touch only the
+box of pixels its faces cover (`over_boxes`, `kits/brush/app/screen_box.hpp`); `bsp_runs.wgsl` stops at
+a run's start instead of reading its whole piece. base1's window, 2560x1440, M3 Max, GPU span, the
+median of three runs of each build in swapped order (`se-client --spans=120`, the `classic` picture):
+
+| Eye | Before | After | `bsp.ids.runs` |
+| --- | --- | --- | --- |
+| `60,20,60`, yaw 115 | 7.44 ms | 4.74 ms | 4.03 to 1.17 ms |
+| `60,20,60`, yaw 25 | 6.45 ms | 3.45 ms | 4.00 to 0.94 ms |
+
+The picture is the same to the pixel there and in 54 pictures from eleven maps.
+
 ## A large map's first frame
 
 2026-12-24. `mge2m1`, one of the newest Quake maps, was drawn 42.9 s after it was asked for on the
