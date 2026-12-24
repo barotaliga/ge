@@ -182,10 +182,10 @@ centimetres; the surface still drops those its pixels cannot show. A SWIMMER is 
 than itself (past its hull speed √(gL/2π) it rides its own), and the most a swimmer leaves is his
 hands going in on each side in turn and his kicks, at a cadence that rises with his speed: a lane of
 short crossing ripples. Coming in, the crater's far-field waves carry a share of its water
-(`kWaveShare`, the rest goes up the jet and into the churn). The spray (`render/water_stream.hpp`)
+(`kWaveShare`, the rest goes up the jet). The spray (`render/water_stream.hpp`)
 is many fine drops streaked by their motion, gone as they come back down, every few of them setting
-off a small ring where it lands; the crater leaves a patch of froth on the water (`water.wgsl`'s
-churn) that opens and fades over a couple of seconds. The Quake games set all of this
+off a small ring where it lands; a game chooses to throw it. The crater leaves no foam (a patch of it was
+drawn and taken out: the owner, 2026-12-24): a body going in is the dip and the rings. The Quake games set all of this
 (`games/shooters_edge/client/world_extras`); Fall Line keeps the defaults until it wants them.
 
 **A body through the surface (M24h2, `engine/water/entry.hpp`).** A body that falls in is answered
@@ -209,7 +209,9 @@ is seen of it is evaluated. From the kinetic energy E = ½mv² down through the 
 - **The spray.** A crown of drops round the rim at up to 0.8 of the entry speed (two drops a
   joule's square root, 8 to 160) with a little mist, and the jet's column of drops when the crater
   closes (`render/water_stream.hpp`'s `entry_spray` and `jet_spray`). A body coming out sets off a
-  ring of its volume's share and a curtain of drops, no crater.
+  ring of its volume's share and a curtain of drops, no crater. Shooter's Edge throws none of
+  these drops, for a body or a shot: in its pools they read as sparks, so there a splash is its
+  crater and its rings.
 - **Running in.** A body moving across the surface pushes the water ahead of it rather than
   dropping into it. Its angle off the vertical, a, leans the ring by 0.75 sin a toward where it is
   going (`Ring::lean_x`, `lean_z`): everything the ring does is multiplied by 1 + |lean| cos φ,
@@ -428,7 +430,7 @@ pixel no longer adds up waves; it looks the surface up.
   back 92 % of a wave, a shore 15 %.
 - **A ring is set off once.** The game hands the same rings as before (`set_water_wakes`); each goes
   into the field at its own age and is never looked at again. Forty swimmers cost what one does.
-- **Rain** goes into the ripples' tiles; the churn over a crater is still a pixel's.
+- **Rain** goes into the ripples' tiles.
 - **The light is thrown, not derived** (`water_net.wgsl`): the light through each fine texel is moved
   by the slope there, a quarter of it down through the water and twice it up off the surface, and
   gathered where it lands, on eight depths (0.35 to 7.5 m) and four heights (0.3 to 3.2 m). So
@@ -454,6 +456,11 @@ pixel no longer adds up waves; it looks the surface up.
   (`kRoomKey`), so an indoor pool has a net on its bed. Its water is too still for one of its own:
   the sea's slopes alone, never a swimmer's rings, bend its light up to `kHelp` (30) times as far,
   and it throws no shafts (only a sun's beam does), so a dive indoors costs no march.
+- **Only where light comes in** (`plan_roofs`, `water_plan.hpp`): a body whose top another body's
+  water or the map's rock lies on is a flooded passage, not a surface, and no light is thrown
+  through what is no surface. The sheet's window keeps, a texel, the height a passage's roof starts
+  at (`roofs`), and every reader of the net asks it (`light_reaches`): a tunnel has light at its
+  mouth and none inside.
 - **A cut** (the first frame, a clock that jumps by over a second): the last second's rings run up
   in ten steps, so one frame looks as the thousandth. The same clock and rings give the same
   picture at any frame rate; a step of a different length moves a ring by nothing measurable
@@ -476,6 +483,25 @@ pixel no longer adds up waves; it looks the surface up.
 What it does not do: a wake past the wide window is not drawn, a ring throws its light only within
 the fine window (4 m round the eye whole, gone by 4.7 m), the sea's own net repeats every 10 m, and
 the game reads nothing of it back: what floats and swims asks `water::sample`, as before.
+
+## Standing water (`engine/water/standing`, M143)
+
+A sheet of water held upright in a frame, as a teleporter's is. It is its own small simulation, not a
+body of `WaterWorld`: nobody floats or swims in it, and it pushes nobody.
+
+- **Waves**: one height field for both faces (a dent in the front is a bulge at the back), a wave equation
+  with a pull back to flat at a fixed 120 Hz; the frame turns the waves back; slow breaths of its own keep
+  it alive.
+- **The reach**: from `sees` metres the water swells toward a body; over the last metre arms rise round the
+  body's outline, sway, and lean in over it. Each body's hold runs after its distance on a loose spring, so
+  the arms lag, overshoot and let go with a ring.
+- **The splash**: a crown (`StandingCrown`, a ragged wall that opens and sinks, then a jet from its middle)
+  and drops off its points. A drop flies out, slows, and is drawn back into the sheet, where it makes a
+  ring.
+- **Round** (`StandingWater::round`): the sheet's left and right edges are one, so rings, arms, crowns and
+  drops run on over the seam; a column's water.
+- `standing_field` gives a drawer height, slopes and lean a cell; `render/portal_water.hpp` draws it
+  (`docs/rendering.md` § Portal water).
 
 ## Drawn (`engine/render/water*`, M24g–M24i)
 
@@ -712,6 +738,19 @@ times brighter than the hall over it (Niclas, 2026-12-10, dm3's big pool: mean l
 the surface's coarse rings lift the vertices a finer ring covers (from above they sink): sunk, they
 hung between the eye and the bed and hid it.
 
+**In a room, the room's light.** Three things in a pool take light a hall does not have unless they
+are told. FOAM (`shade_water_lit`) takes the sky's by the share of the day the water gets, then the
+room's own: with the whole sky's, white water indoors glowed blue. A splash's DROPS know no pool:
+the game that throws them lights them by the room at their place. And
+the FOG over a mirrored wall: a game draws the mirror and the view up with one flat colour of fog where
+the room itself is drawn with the living fog, so both are read through `relit_fog`
+(`wgsl/water_surface.wgsl`), which takes the flat colour out by its own law and lays the living fog's in
+its place; without it a map's blue fog stands along every water's edge.
+
+**The sky through the window** is the sky's own picture, clouds and all, wherever the view up shows a sky
+face (its alpha 0), however roofed the pool: an opening in a hall's roof is no lamp. The
+fog on what the view shows is by how far that stands, never by how far the bent ray went.
+
 **Built (M41s, the underside from the air under it; `render/water_underside.wgsl`).** A body whose
 water hangs over open air (`WaterDraw::open_below`: a classic map's pool with no bed, which a player
 drops through to the room under it; `brush::app::pool_site` finds air where its liquid ends) shows
@@ -729,6 +768,10 @@ dimmed by exp(-c L) and filled with the water's own light. Light that came in th
 always leaves a level top, so there is no window's rim to see through a flat slab; where the top's
 waves tilt it past the critical angle, the top mirrors the water's inside back down. Judged on the
 start map's drop to its fourth episode through `se-client`, before and after.
+
+A coarser level's triangles round the finer one's rim tilt up off the floor, so a fragment is also held
+against what stands before it by its own distance less `kLifted`: with the plane's alone a sliver of a
+far pool showed on the walls before it.
 
 **Built (M41t, the underside drawn as water; `render/water_underside.wgsl`).** Played, the physical
 underside read as a brown pane of glass: a hall's pool lies nearly still, the air's Fresnel off its
@@ -1234,6 +1277,7 @@ never read back by the simulation.
 | `free --water` | drive | M24l3 | Fall Line: the bot near and into water on the free ride |
 | `real-hints` | picture | M24l2, M24l5 | Each real face's lifts, pistes, woods, lakes (the lakes' count and area) and streams (their count and length); a face named alone drawn with its lakes in blue and its streams in cyan; `--bake --water` reads the water off the open map data into the tree's hints |
 | `world --face` | picture | M24l2, M24l5 | Fall Line's frame on a real face's ski area with its mapped lakes and streams laid, iced by `--day`; the `tarn` views frame the largest lake, the `stream` views follow the longest stream; `--reservoir` lays a dealt map's reservoir and the `reservoir` views look up it from its dam |
+| `gpu-portal-water` | picture | M143 | A teleporter's standing water: straight on, aslant, reaching for somebody, a tenth of a second after a shot and after somebody went in, and as a round column; the ring's height, the drops and the reach by distance as rows; any scene file's portals with `--scene`, `--what` and `--film` |
 | `liquids`, `gpu-lava`, `gpu-slime` | picture | M30 | The other liquids: lava and slime (`docs/liquids.md` § Labs) |
 
 ## Sources

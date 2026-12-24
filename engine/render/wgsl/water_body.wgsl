@@ -26,7 +26,8 @@ struct WaterBody {
   foam: vec4f,       // the fold's threshold on the Jacobian, the whitecap cover, its drift (x, z)
   surf: vec4f,       // the laid band's Hs (m), the run-up over the level (m), the folds' wavelength (m),
                      // the Jacobian's spread
-  sheet: vec4f,      // the sheet's window: its centre x, z (world m), its first layer, 1 its own
+  sheet: vec4f,      // the sheet's window: its centre x, z (world m), its first layer, 1 its own,
+                     // 2 its own and some of it under a roof (light_reaches)
   cells: vec4f,      // its texels: the fine scale's, the wide one's, the ripple tiles' two (m)
   chop: vec4f,       // the chop's slope variance a unit of ln k, its range of ln k (lo, hi); 1: past the
                      // window the light is the net of the sea alone

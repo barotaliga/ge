@@ -66,6 +66,13 @@ void sway_between(SwayTrack& s, ge::shooter::Vec3f& gun_angles, ge::shooter::Vec
 // The speed along the ground (m/s) the stride's clock runs above.
 inline constexpr double kWalking = 0.5;
 
+// A level's first weapon (`start_drawn`): the one in the hand as the level begins, until its raise
+// has played.
+struct StartHand {
+  int weapon = -1;  // which it is (-1: none seen yet)
+  bool up = false;  // its raise is over, or another weapon was taken up
+};
+
 struct HeldState {
   view::Hand hand;
   float attack_finished = 0;  // the last frame's
@@ -79,6 +86,7 @@ struct HeldState {
   // Whose frames a whole view model of Quake II's is sent (arms_kick.hpp): Quake's are drawn as
   // its rest and fire run.
   WholeFrames whole;
+  StartHand start;  // the level's first weapon, already up (`start_drawn`)
   // A frame other than 0 has come: the frames rule the drawn weapon (until then the hand plays
   // its own shots, as under rules that never animate it).
   bool frames_live = false;
@@ -111,6 +119,12 @@ bool load_held_set(const GameAdapter& game, const SearchPath& files,
 // `frame`: its own frame from Quake II's hand, or Quake's frames as its rest and fire run
 // (arms_kick.hpp's `WholeFrames`). Any other model's frame as sent.
 int whole_drawn(const ge::viewmodel::HeldModel& m, WholeFrames& w, int frame, double t);
+
+// The frame to draw of `weapon`'s whole view model on frame `frame` where Quake's rules hold Quake
+// II's weapons: a level begins with the weapon up, as Quake's own do, so the raise the rules play
+// for its first weapon (a shotgun's is a pump of its action) is drawn at rest. Its shots wait for
+// the raise all the same, and every weapon taken up after it is raised.
+int start_drawn(const ge::viewmodel::HeldModel& m, StartHand& s, int weapon, int frame);
 
 // The developer's look (`gun_next`, `gun_prev`): the frame asked shown still, held to the model's.
 void gun_look(const view::ViewSettings& s, std::span<const ge::viewmodel::HeldModel> models,

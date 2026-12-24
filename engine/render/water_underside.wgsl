@@ -39,6 +39,7 @@
 const kUpRim = 3.0776835;
 const kUpRimSin = 0.9510565;
 const kUpRimCos = 0.3090170;
+const kUpNear = 0.05;  // m: the view up's near plane (render/water.hpp's kWaterUpNear)
 // The bottom's least reflectance: a pool seen from its side at a low angle mirrors about this much,
 // which is what shows its waves.
 const kSheen = 0.3;
@@ -49,6 +50,8 @@ const kBend = 3.0;
 // (its rms slope a few hundredths), which from under it reads as glass; this many times steeper,
 // it reads as water. The geometry and what a float rides keep the true waves.
 const kShowWaves = 4.0;
+// m along the eye's ray: how far past what the opaque scene shows the waves may carry the bottom.
+const kLifted = 0.5;
 
 struct FragmentOut {
   @location(0) colour: vec4f,
@@ -77,7 +80,9 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
   // and wherever the map stands at or in front of the floor's plane (the ceiling round the hole,
   // flush with the water's bottom) the map is kept: the undisturbed plane's distance along the ray
   // against the opaque scene's, so the waves never lift the water over the ceiling's edge.
-  let flat = (body.sun.z - frame.eye.y) / max(d.y, 1e-4);
+  // Nor is it seen through a wall that stands past the plane but well before the fragment: round
+  // a finer level's rim the coarser one's triangles tilt off the plane, up out of the way.
+  let flat = max((body.sun.z - frame.eye.y) / max(d.y, 1e-4), dist - kLifted);
   let behind = scene_rel(vec2i(in.position.xy), uv);
   if (behind.w > 0.5 && length(behind.xyz) < flat + 0.05 + 0.002 * flat) {
     discard;
@@ -154,7 +159,8 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
     if (dot(tout, tout) < 1e-6) {
       tout = normalize(tin - top * dot(tin, top) + top * 0.02);
     }
-    let sky = mix(walls, clouded_sky(normalize(vec3f(tout.x, max(tout.y, 0.01), tout.z))), open);
+    let heaven = clouded_sky(normalize(vec3f(tout.x, max(tout.y, 0.01), tout.z)));
+    let sky = mix(walls, heaven, open);
     if (body.view.y > 0.5) {
       // The game's view up, its camera on the top straight over the eye (water_below.wgsl's read).
       var up_ray = tout;
@@ -166,8 +172,11 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
               vec4f(exit_rel + vec3f(0.0, frame.eye.y - body.info.x, 0.0) + up_ray * 6.0, 1.0);
       let raw = vec2f(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5);
       let st = clamp(raw, vec2f(0.0), vec2f(1.0));
-      let u = textureSampleLevel(up_view, linear_clamp, st, 0.0);
-      above = mix(sky, u.rgb, u.a);
+      let up_size = vec2f(textureDimensions(up_depth));
+      let z = textureLoad(up_depth, vec2i(min(st * up_size, up_size - 1.0)), 0);
+      let u = relit_fog(textureSampleLevel(up_view, linear_clamp, st, 0.0),
+                        kUpNear / max(z, 1e-4) / up_ray.y, uv, dist);
+      above = mix(heaven, u.rgb, u.a);
       // A point the view up does not hold (an exit far from straight over the eye) is read off
       // the screen instead, where the hole in the ceiling shows the room over the pool, never
       // smeared from the view's edge.
