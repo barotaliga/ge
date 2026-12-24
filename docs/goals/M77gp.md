@@ -55,6 +55,8 @@ whoever takes this row reads this list and the shared part, never `games/shooter
 - Standing where it hurts with no way known, he goes back to the last place that did not.
 - What he tries with nothing to go by is, each time, what he has tried least.
 - On what a step has him ride he stays until it leaves, whatever lies about to fetch.
+- The foe a step names is let be for three seconds, not forty, when nothing hurts him; and a death with a foe
+  seen in the last four seconds is that foe's doing, not the level's, so the save keeps all its tries.
 
 `campaign-play`, sixteen levels with each of three seeds (Quake II plays the same whatever the seed). All 48
 end, before and after:
@@ -63,15 +65,15 @@ end, before and after:
 | --- | --- | --- | --- | --- |
 | E1M1 | 0 | 1 | 262 | 686 |
 | E1M2 | 1 | 1 | 932 | 754 |
-| E1M3 | 55 | 21 | 1257 | 820 |
-| E1M4 | 4 | 5 | 586 | 578 |
-| E1M5 | 6 | 6 | 1551 | 1328 |
-| E1M6 | 8 | 5 | 1721 | 1622 |
-| E1M7 | 0 | 0 | 181 | 181 |
+| E1M3 | 55 | 30 | 1257 | 938 |
+| E1M4 | 4 | 3 | 586 | 558 |
+| E1M5 | 6 | 12 | 1551 | 2417 |
+| E1M6 | 8 | 7 | 1721 | 1953 |
+| E1M7 | 0 | 0 | 181 | 175 |
 | E1M8 | 3 | 5 | 943 | 1079 |
 | Quake II demo, skill 0 | 60 | 21 | 3200 | 2580 |
 | Quake II demo, skill 1 | 18 | 12 | 2707 | 2766 |
-| **all** | **155** | **77** | **13338** | **12394** |
+| **all** | **155** | **92** | **13338** | **13907** |
 
 One change moves every fight, so one seed says little: a level swung by thirty loads for a change that did
 nothing in it. Judge the shared player by three seeds.

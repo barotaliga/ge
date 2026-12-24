@@ -195,3 +195,27 @@ The test: no resemblance. (read)
 
 - The new room, with a carrier that stands still, a prize and a lever beside it, has no counterpart.
 - The gate fails and warns at the same outlines as before. `carried` is not among them.
+
+# campaign-habits: audit, round 4
+
+Read: the lines changed between c11a4d35 and 56ed3b1d in two files of the solo player and in the test,
+beside what the reference does about asking again for a way, as it was before and as it is now. The gate
+was run again over the three files against both. (measured)
+
+Result: 0 of 3 files resemble. Nothing is asked for: the three files pass as they stand at 56ed3b1d.
+(read)
+
+## 20
+
+The wait in `walk`, with `kWaysMoved`, and the habit `looks_large`: no resemblance. (read)
+
+- The reference in its older state also spares itself long looks, by a wait that grows with each one in
+  vain. It takes no notice of how much was looked over, nor of whether the level has stirred. Yours goes
+  by those two alone. The names and the numbers are your own.
+
+## 21
+
+The test: no resemblance. (read)
+
+- The shut room with a flap that never rests, and the count of looks, have no counterpart.
+- The gate fails and warns only at outlines judged before. `walk` and the new test are not among them.

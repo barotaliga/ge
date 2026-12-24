@@ -18,7 +18,7 @@ namespace ge::shooterbots {
 namespace {
 
 constexpr float kOnePlace = 96;  // deaths so near each other are in one place, units
-constexpr float kFarFoe = 900;   // a foe so far off is not what killed him, units
+constexpr double kNoFoe = 4;     // s with no foe seen, and it was none that killed him
 constexpr int kFurther = 4;      // each so many saves given up in vain, one more at a time
 
 struct Saved {
@@ -121,7 +121,7 @@ struct Run {
     const std::string by = foe != nullptr ? std::string(foe->sort) : "nobody in sight";
     out.died.push_back(view.me.at);
     say("died: " + player.words(view));
-    by_level = foe == nullptr || view.me.water || length(foe->middle() - view.me.at) > kFarFoe;
+    by_level = view.me.water || view.now - player.foe_seen() > kNoFoe;
     if (by_level) learn(false);
     for (SoloDeaths& d : out.deaths) {
       if (d.step != player.step() || d.by != by || length(d.at - view.me.at) > kOnePlace) continue;

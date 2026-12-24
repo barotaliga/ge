@@ -538,3 +538,54 @@ TEST(on_what_he_is_to_ride_he_stays_and_beside_it_he_waits) {
     for (const SoloHall::Thing& t : h.s.things) CHECK(t.kind != SoloKind::lever || t.worked == 0);
   }
 }
+
+// Up behind a sill he is seen and shot at, and nothing hurts him. Then he ducks, which sends the
+// player to the lever for the way there, and is up again.
+TEST(the_foe_a_step_names_is_not_let_be_for_long) {
+  Stage h;
+  one_room(h);
+  h.hall.solid(700, -256, 0, 716, -32, 192);
+  h.hall.solid(700, 32, 0, 716, 256, 192);
+  h.hall.solid(840, -32, 0, 880, 32, 100);
+  h.add(SoloKind::door, SoloWork::none, {700, -32, 0}, {716, 32, 96}, "gate");
+  h.add(SoloKind::lever, SoloWork::hand, {8, 200, 32}, {24, 224, 56}, "", "gate");
+  h.foe({860, 0, 124}, 60, 0).proof = true;
+  constexpr size_t kBoss = 3;
+  h.s.things[kBoss].name = "boss";
+  h.start({300, -200, 24});
+  h.s.spare = 400;
+  h.pressed = [&](sb::SoloKeys& k) {
+    k.use = false;  // nothing he presses answers
+    SoloHall::Thing& boss = h.s.things[kBoss];
+    const bool down = h.s.now > 8 && h.s.now < 14;
+    boss.lo.z = down ? 0 : 100;
+    boss.hi.z = boss.lo.z + 56;
+    boss.proof = h.s.now < 14;
+  };
+  h.plans("slay boss");
+  sb::SoloPlayer he;
+  he.begin(&h.plan, 0);
+  h.watch(he, 18, [&](const sb::SoloKeys&) { return h.s.things[kBoss].health > 0; });
+  CHECK_MSG(h.s.things[kBoss].health <= 0, "he had turned his back on him");
+}
+
+// Where one shoots at him from he may win the next time, and it is no place to keep from.
+TEST(what_a_foe_does_is_not_held_against_the_level) {
+  Stage h;
+  one_room(h);
+  h.foe({980, 200, 24}, 5000, 0).proof = true;
+  h.start({64, -170, 24});
+  h.shown = [&](sb::SoloView& v) {  // out of sight again as it happens
+    if (h.s.me.origin.x > 440) h.rows[1].state = SoloState::off;
+    v.things = h.rows;
+  };
+  int fell = 0;
+  h.pressed = [&](sb::SoloKeys&) {
+    const Vec3f at = h.s.me.origin;
+    if (h.s.health <= 0 || std::fabs(at.x - 500) >= 20 || std::fabs(at.y + 170) >= 40) return;
+    if (++fell < 4) h.s.health = 0;
+  };
+  const sb::SoloReport r = h.played();
+  gets_out(r, 30);
+  CHECK_MSG(r.loads == 3, std::to_string(r.loads) + " loads");
+}

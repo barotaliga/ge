@@ -55,7 +55,7 @@ struct SoloGolden {
 inline constexpr SoloGolden kSoloGoldens[] = {
     {"e1m1", "e1m1", 0, 0xefff8fc97482c62a},   {"e1m1", "e1m2", 0, 0xb05979e96dacf6c4},
     {"e1m1", "e1m3", 0, 0x8f25bd9d6de74d73},   {"e1m1", "e1m4", 0, 0xc8cacd51e6b17d18},
-    {"e1m1", "e1m5", 0, 0x6c7f14e4c2cbf5ca},   {"e1m1", "e1m6", 0, 0xed42ebb2b65da5f8},
+    {"e1m1", "e1m5", 0, 0x6bc0276ad76ea35b},   {"e1m1", "e1m6", 0, 0xcc1a9651b2213e30},
     {"e1m1", "e1m7", 0, 0x60006c7faaad4dd4},   {"e1m8", "e1m8", 0, 0x736fd85b5a2dec31},
     {"demo1", "demo1", 0, 0x8cc10f4ccd2808d5}, {"demo1", "demo2", 0, 0x6923a1ac1adee4c5},
     {"demo1", "demo3", 0, 0x5b1a96447af08153}, {"demo1", "demo2.2", 0, 0x185923904321fadf},

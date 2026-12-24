@@ -31,6 +31,8 @@ constexpr float kUpTo = 180;                   // scatters, so near, units
 constexpr double kFillsAfter = 3;              // s of quiet, before he sees to his other guns
 constexpr double kFillsFor = 6, kFillsNot = 60;  // s, one has to be loaded; one that was not
 constexpr float kFillsAt = 500;                  // units: the range he reckons their worth for
+// A foe a step names is let be for so long: he has to come back to him anyway.
+constexpr double kPausesFor = 3;    // s
 constexpr double kPeace = 8;        // s, one let be has before a hit makes him a foe again
 constexpr float kRoomAway = 160;    // units of floor that are as good as any
 constexpr float kArmsLength = 140;  // units, kept from any foe: they all strike at who is near
@@ -124,7 +126,8 @@ void SoloPlayer::pick_foe(const SoloView& v, double passed) {
   if (v.now - him_.hurt > static_cast<double>(habits_.unhurt) ||
       v.now - him_.any_hurt > 2 * static_cast<double>(habits_.unhurt)) {
     him_.any_hurt = v.now;
-    left_.push_back({him_.id, v.now + static_cast<double>(habits_.let_be)});
+    const bool named = !aims_.empty() && aims_[0].thing == him_.id;
+    left_.push_back({him_.id, v.now + (named ? kPausesFor : static_cast<double>(habits_.let_be))});
     if (aims_.size() > 1 && aims_.back().thing == him_.id) aims_.resize(1);
     him_.id = kSoloNobody;
     him_.clear = false;
