@@ -647,8 +647,10 @@ int32_t way_node_in(const sb::NavGraph& g, sh::Vec3f lo, sh::Vec3f hi) {
   return best;
 }
 
-bool way_under_strip(const WayThrough& w, const ge::shooterbots::BotView& s, int me, int32_t goal) {
-  constexpr float kOverHead = 32;  // the top of his box over his origin, units
+bool way_lift_to_strip(const WayThrough& w, const ge::shooterbots::BotView& s, int me,
+                       int32_t goal) {
+  constexpr float kOverHead = 32;    // the top of his box over his origin, units
+  constexpr float kUnderFeet = -32;  // and what lies deeper than his soles
   const int on = goal >= 0 ? way_ground_mover(s, me) : -1;
   if (on <= 0) return false;
   const sh::Edict& m = s.sv.edicts[static_cast<size_t>(on)];
@@ -656,8 +658,8 @@ bool way_under_strip(const WayThrough& w, const ge::shooterbots::BotView& s, int
   return m.velocity.z == 0 && std::ranges::any_of(w.steps, [&](const WayStep& st) {
            return !st.done && st.node == goal &&
                   (st.kind == WayKind::exit || st.kind == WayKind::trigger) &&
-                  st.lo.z > z + kOverHead && st.hi.x > m.absmin.x && st.lo.x < m.absmax.x &&
-                  st.hi.y > m.absmin.y && st.lo.y < m.absmax.y;
+                  (st.lo.z > z + kOverHead || st.hi.z < z + kUnderFeet) && st.hi.x > m.absmin.x &&
+                  st.lo.x < m.absmax.x && st.hi.y > m.absmin.y && st.lo.y < m.absmax.y;
          });
 }
 

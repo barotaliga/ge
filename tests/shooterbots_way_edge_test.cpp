@@ -158,16 +158,19 @@ TEST(a_still_lift_under_the_way_out_over_his_head_is_waited_on) {
   out.lo = {0, -40, 200};
   out.hi = {80, 40, 260};
   w.steps = {out};
-  CHECK(sb::way_under_strip(w, sb::BotView(v), 1, 3));
-  CHECK(!sb::way_under_strip(w, sb::BotView(v), 1, 4));  // off to somewhere else
+  CHECK(sb::way_lift_to_strip(w, sb::BotView(v), 1, 3));
+  CHECK(!sb::way_lift_to_strip(w, sb::BotView(v), 1, 4));  // off to somewhere else
   t.bench.ent(lift).velocity = {0, 0, 75};
-  CHECK(!sb::way_under_strip(w, sb::BotView(v), 1, 3));  // on its way up
+  CHECK(!sb::way_lift_to_strip(w, sb::BotView(v), 1, 3));  // on its way up
   t.bench.ent(lift).velocity = {};
   w.steps[0].lo.z = 0;  // a strip he stands in is walked into
-  CHECK(!sb::way_under_strip(w, sb::BotView(v), 1, 3));
+  CHECK(!sb::way_lift_to_strip(w, sb::BotView(v), 1, 3));
+  w.steps[0].lo = {0, -40, -108};  // jail3's slab: the strip at the bottom of its shaft
+  w.steps[0].hi = {80, 40, -92};
+  CHECK(sb::way_lift_to_strip(w, sb::BotView(v), 1, 3));
   w.steps[0].lo = {400, -40, 200};  // and one beside the shaft is another floor's
   w.steps[0].hi = {480, 40, 260};
-  CHECK(!sb::way_under_strip(w, sb::BotView(v), 1, 3));
+  CHECK(!sb::way_lift_to_strip(w, sb::BotView(v), 1, 3));
 }
 
 TEST(pinned_under_a_ledge_of_the_shaft_he_steps_back_to_the_lifts_middle) {

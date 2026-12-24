@@ -845,8 +845,9 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     // Or one he stands on, waiting to be carried, whose button is aboard (e3m4's lift to its upper
     // floor stood under him for minutes, its button on the wall beside him).
     // So does one under the strip it carries him up to, at whose foot he has arrived (hangar2's
-    // way out, 280 over its last lift: pressed once and left, he stood on it for five minutes).
-    const bool under = way_under_strip(w, s, me, f.objective);
+    // way out, 280 over its last lift: pressed once and left, he stood on it for five minutes), or
+    // over the one it sinks to (jail3's way out to security, under the slab its button lowers).
+    const bool under = way_lift_to_strip(w, s, me, f.objective);
     if (!under) w.under_since = -1;
     if (under && w.under_since < 0) w.under_since = t;
     const bool on_it = (stands && riding && t - w.ride_since >= kWayStands_s) ||

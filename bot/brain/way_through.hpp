@@ -329,7 +329,7 @@ struct WayThrough {
   // stands, 1 it bears him across, 2 it goes up or down (or he climbs a ladder).
   double ride_since = -1;
   int ride_leg = -1;
-  double under_since = -1;  // on a still lift under the strip he is after since (`way_under_strip`)
+  double under_since = -1;  // on a still lift to the strip he is after since (`way_lift_to_strip`)
   // Plats that wait for a trigger, and trains on a round with no end: shut until they first move.
   std::vector<int> plats;
   std::vector<uint8_t> link_shut;  // scratch: each link, shut now
@@ -524,8 +524,10 @@ bool way_link_in_box(sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi, bool 
 constexpr float kGroundMoverGap = 2;  // its top this near his feet, units
 int way_ground_mover(const ge::shooterbots::BotView& s, int me);
 // Whether he stands, at `goal`, on a mover at rest under the strip of a step not done (an exit or a
-// trigger) that lies over his head in the mover's shaft: only riding it up takes him there.
-bool way_under_strip(const WayThrough& w, const ge::shooterbots::BotView& s, int me, int32_t goal);
+// trigger) that lies over his head in the mover's shaft, or under his feet: only riding it takes
+// him there.
+bool way_lift_to_strip(const WayThrough& w, const ge::shooterbots::BotView& s, int me,
+                       int32_t goal);
 // Whether player `me` of `s` stands on a mover that is moving (a lift on its way).
 bool way_on_moving(const ge::shooterbots::BotView& s, int me);
 // Whether the mover under him cannot lift him where he stands, but could from its middle.
