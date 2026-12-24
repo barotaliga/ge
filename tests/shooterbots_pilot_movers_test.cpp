@@ -1000,3 +1000,14 @@ TEST(a_fall_already_below_its_landing_is_paced_no_more) {
   s.origin = {60, 0, 8};
   CHECK(pp::drop_pace(p, s, 0, 1) == 1);
 }
+
+// e4m8's shaft: under the raised lift the new plan stepped off it and straight back onto it, and he
+// planned again at every command for minutes. Such a plan is walked for a while.
+TEST(a_plan_off_a_lift_that_steps_straight_back_leads_back) {
+  using sb::pilot_parts::leads_back;
+  CHECK(leads_back(std::vector<int32_t>{7, 8, 9}, 7));
+  CHECK(leads_back(std::vector<int32_t>{5, 7, 9}, 7));
+  CHECK(!leads_back(std::vector<int32_t>{5, 6, 7}, 7));
+  CHECK(!leads_back(std::vector<int32_t>{5}, 7));
+  CHECK(!leads_back({}, 7));
+}

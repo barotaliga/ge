@@ -175,6 +175,10 @@ bool over_plat_edge(const Pilot& p, const PilotSense& s, int32_t m, Vec3f& spot)
 // Whether the player is under ridden mover `m`, raised off its rest.
 bool under_raised(const Pilot& p, const PilotSense& s, int32_t m);
 
+// A plan made anew to get off `from` that begins there again, or steps back onto it at once (from
+// beside e4m8's lift onto it: he planned at every command, stood there and held the lift up).
+bool leads_back(std::span<const int32_t> route, int32_t from);
+
 // Whether he stands on the floor of mover `m`'s car (its box's foot), its roof or upper deck over
 // him.
 bool on_car_floor(const PilotSense& s, int32_t m);
