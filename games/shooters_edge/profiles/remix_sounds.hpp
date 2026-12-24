@@ -17,6 +17,11 @@
 // - **A player's own sounds** (Quake II's `*jump1.wav`, kept per figure): their row names the
 //   base voice, `player/male/<file>`, which a `*` name is looked up as.
 //
+// - **Heard as Return to Castle Wolfenstein's** (`kHeardAsRtcw`): one table for the three older
+//   games' names, going one way, since that game's own pairs live with its module. It has three
+//   deaths and two pains, no jump, no teleport and no sound of an item coming back: the first are
+//   shared out, the jump is silent, and the two last keep the played game's.
+//
 // The client hears every sound by this table while classic remix is on (client/remix.hpp's
 // `heard_game`), but a weapon's own sounds (`SoundMatch::weapon`: its shots, blasts, bounces and
 // hits) are never swapped: a weapon `cr_items` swaps in is its game's whole, its sounds too, and
@@ -24,7 +29,7 @@
 //
 // ge:summary Classic remix's sounds: Quake's and Quake II's multiplayer sounds paired
 // ge:keywords remix classic-remix cr_sounds sound-swap heard_as sound-match multiplayer-sounds
-// ge:keywords weapon-sound pickup-sound pain-sound footsteps remix_sounds
+// ge:keywords rtcw heard_as_rtcw weapon-sound pickup-sound pain-sound footsteps remix_sounds
 // ge:skill shooter audio
 // ge:test tests/shooters_edge_remix_test.cpp
 #pragma once
@@ -131,6 +136,97 @@ inline constexpr SoundMatch kSoundMatches[] = {
     {"player/slimbrn2.wav", "player/burn1.wav", "burnt by slime"},
 };
 
+// A sound of Quake's, Quake II's or Quake III Arena's and Return to Castle Wolfenstein's in its
+// place ("": it makes none).
+struct HeardAs {
+  std::string_view named, heard;
+};
+inline constexpr HeardAs kHeardAsRtcw[] = {
+    // Quake's.
+    {"weapons/pkup.wav", "misc/w_pkup.wav"},
+    {"weapons/lock4.wav", "misc/am_pkup.wav"},
+    {"items/armor1.wav", "pickup/armor/body_pickup.wav"},
+    {"items/r_item1.wav", "pickup/health/health_pickup.wav"},
+    {"items/health1.wav", "pickup/health/health_pickup.wav"},
+    {"items/r_item2.wav", "pickup/health/hot_pickup.wav"},
+    {"player/plyrjmp8.wav", ""},
+    {"player/land.wav", "player/land1.wav"},
+    {"player/land2.wav", "player/bj2/fall1.wav"},
+    {"player/pain1.wav", "player/bj2/pain25_1.wav"},
+    {"player/pain2.wav", "player/bj2/pain25_1.wav"},
+    {"player/pain3.wav", "player/bj2/pain50_1.wav"},
+    {"player/pain4.wav", "player/bj2/pain50_1.wav"},
+    {"player/pain5.wav", "player/bj2/pain50_1.wav"},
+    {"player/pain6.wav", "player/bj2/pain50_1.wav"},
+    {"player/death1.wav", "player/bj2/death1.wav"},
+    {"player/death2.wav", "player/bj2/death2.wav"},
+    {"player/death3.wav", "player/bj2/death3.wav"},
+    {"player/death4.wav", "player/bj2/death1.wav"},
+    {"player/death5.wav", "player/bj2/death2.wav"},
+    {"player/udeath.wav", "player/gibsplt1.wav"},
+    {"player/gib.wav", "player/gibsplt1.wav"},
+    {"player/teledth1.wav", "player/gibsplt1.wav"},
+    {"player/drown1.wav", "player/gurp1.wav"},
+    {"player/drown2.wav", "player/gurp2.wav"},
+    {"player/h2odeath.wav", "player/bj2/death3.wav"},
+    {"player/gasp1.wav", "player/bj2/gasp.wav"},
+    {"player/gasp2.wav", "player/bj2/gasp.wav"},
+    {"player/inh2o.wav", "player/watr_in.wav"},
+    {"player/h2ojump.wav", "player/watr_in.wav"},
+    {"misc/outwater.wav", "player/watr_out.wav"},
+    {"misc/water1.wav", "player/footsteps/splash1.wav"},
+    {"misc/water2.wav", "player/footsteps/splash2.wav"},
+    // Quake II's and Quake III Arena's, which share many names.
+    {"misc/ar1_pkup.wav", "pickup/armor/head_pickup.wav"},
+    {"misc/ar2_pkup.wav", "pickup/armor/body_pickup.wav"},
+    {"misc/ar3_pkup.wav", "pickup/armor/body_pickup.wav"},
+    {"items/s_health.wav", "pickup/health/cold_pickup.wav"},
+    {"items/n_health.wav", "pickup/health/health_pickup.wav"},
+    {"items/l_health.wav", "pickup/health/health_pickup.wav"},
+    {"items/m_health.wav", "pickup/health/hot_pickup.wav"},
+    {"misc/udeath.wav", "player/gibsplt1.wav"},
+    {"player/male/jump1.wav", ""},
+    {"player/male/fall1.wav", "player/bj2/fall1.wav"},
+    {"player/male/fall2.wav", "player/bj2/fall2.wav"},
+    {"player/male/falling1.wav", "player/bj2/falling1.wav"},
+    {"player/male/gasp.wav", "player/bj2/gasp.wav"},
+    {"player/male/pain25_1.wav", "player/bj2/pain25_1.wav"},
+    {"player/male/pain25_2.wav", "player/bj2/pain25_1.wav"},
+    {"player/male/pain50_1.wav", "player/bj2/pain50_1.wav"},
+    {"player/male/pain50_2.wav", "player/bj2/pain50_1.wav"},
+    {"player/male/pain75_1.wav", "player/bj2/pain50_1.wav"},
+    {"player/male/pain75_2.wav", "player/bj2/pain50_1.wav"},
+    {"player/male/pain100_1.wav", "player/bj2/pain50_1.wav"},
+    {"player/male/pain100_2.wav", "player/bj2/pain50_1.wav"},
+    {"player/male/death1.wav", "player/bj2/death1.wav"},
+    {"player/male/death2.wav", "player/bj2/death2.wav"},
+    {"player/male/death3.wav", "player/bj2/death3.wav"},
+    {"player/male/death4.wav", "player/bj2/death1.wav"},
+    {"player/male/gurp1.wav", "player/gurp1.wav"},
+    {"player/male/gurp2.wav", "player/gurp2.wav"},
+    {"player/male/drown1.wav", "player/bj2/death3.wav"},
+    {"player/male/drown.wav", "player/bj2/death3.wav"},
+    {"player/wade1.wav", "player/footsteps/splash1.wav"},
+    {"player/wade2.wav", "player/footsteps/splash2.wav"},
+    {"player/wade3.wav", "player/footsteps/splash3.wav"},
+    {"player/step1.wav", "player/footsteps/step1.wav"},
+    {"player/step2.wav", "player/footsteps/step2.wav"},
+    {"player/step3.wav", "player/footsteps/step3.wav"},
+    {"player/step4.wav", "player/footsteps/step4.wav"},
+    {"player/footsteps/boot1.wav", "player/footsteps/gravel1.wav"},
+    {"player/footsteps/boot2.wav", "player/footsteps/gravel2.wav"},
+    {"player/footsteps/boot3.wav", "player/footsteps/gravel3.wav"},
+    {"player/footsteps/boot4.wav", "player/footsteps/gravel4.wav"},
+    {"player/footsteps/mech1.wav", "player/footsteps/clank1.wav"},
+    {"player/footsteps/mech2.wav", "player/footsteps/clank2.wav"},
+    {"player/footsteps/mech3.wav", "player/footsteps/clank3.wav"},
+    {"player/footsteps/mech4.wav", "player/footsteps/clank4.wav"},
+    {"player/footsteps/energy1.wav", "player/footsteps/carpet1.wav"},
+    {"player/footsteps/energy2.wav", "player/footsteps/carpet2.wav"},
+    {"player/footsteps/energy3.wav", "player/footsteps/carpet3.wav"},
+    {"player/footsteps/energy4.wav", "player/footsteps/carpet4.wav"},
+};
+
 namespace remix_sounds_detail {
 constexpr bool same_name(std::string_view a, std::string_view b) {
   if (a.size() != b.size()) return false;
@@ -162,10 +258,27 @@ constexpr int sound_column(std::string_view game) {
   return -1;
 }
 
+// Whether `name` is the sound of something picked up, though it lies among the weapons' own.
+constexpr bool weapon_pickup(std::string_view name) {
+  for (const SoundMatch& m : kSoundMatches)
+    if (!m.weapon && remix_sounds_detail::same_name(m.classic, name)) return true;
+  return false;
+}
+
 // The sound `name` (as either game names it, any case) heard as `game`'s: that game's name by the
 // first row whose other column names it, "" when that game makes no such sound, else `name`. A
 // weapon's own sound is heard as it is named: the weapon that fired it is its game's whole.
 constexpr std::string_view heard_as(std::string_view name, std::string_view game) {
+  if (game == "rtcw") {
+    const std::string_view file =
+        name.size() > 6 && remix_sounds_detail::same_name(name.substr(0, 6), "sound/")
+            ? name.substr(6)
+            : name;
+    if (weapon_pickup(file) || !weapon_sound(file))
+      for (const HeardAs& m : kHeardAsRtcw)
+        if (remix_sounds_detail::same_name(m.named, file)) return m.heard;
+    return name;
+  }
   const int to = sound_column(game);
   if (to < 0 || name.empty()) return name;
   for (const SoundMatch& m : kSoundMatches) {

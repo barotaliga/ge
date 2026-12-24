@@ -1216,6 +1216,16 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   there too: their bot map is built from the other game's map file and kept, as for any map
   without one (`kits/gen3/botmap.hpp`). What a brush or a face means (glass, ladders, currents, no
   marks) is carried between the families' bits by `brush/rule_bits.hpp`.
+- **Return to Castle Wolfenstein's maps in the older games** (M77gi): of Quake III Arena's family, told apart by
+  the version in the file, and with entities no other game knows. `classic/rtcw_map.hpp` writes them in Quake
+  III Arena's plain words, and from there they go that family's way. Both sides' starts are everyone's; a
+  campaign map has one start and gets more where its soldiers stood. A door opens to whoever comes near,
+  unless a button that is left calls it; one on hinges stands open, but in Quake II, which swings it. Panes and
+  boards are broken already (Quake II breaks them by its own rules) and what only a charge opens is open. What
+  the map's script moves or takes away is left out: a gate that waits for an objective would shut the map in
+  two. There are no soldiers and no objectives. A match map holds no items, so each of the eight has a set of
+  28 laid once by the lab `se-lay-items` (`classic/lay_items.hpp`, kept in `rtcw_laid_items.hpp`), spread over
+  the floors a player reaches. The packs of both its programs are mounted, so campaign and match maps load.
 - **Three games installed**: a map is looked for in the played game, then in each other full game
   (`RemixState::other`, then `more`).
 - **The balance** (`profiles::RemixBalance`): the weapons a map gets are weighed by tier against
@@ -1304,15 +1314,17 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   set by `cr_items`; `rtcw/defs/rtcw_worn_arms.hpp`), and its window draws and sounds each by the arm's name off the
   remix's packs (`rtcw/client/rtcw_worn_looks.hpp`): in every hand, in the air and on the bar.
   The players' figure is a part of its own: `cr_player` (empty each game's own, `q1`
-  Quake's, `q2` Quake II's) draws every player as that game's figure, its frames
+  Quake's, `q2` Quake II's, `q3` Quake III Arena's, `rtcw` a soldier of Return to Castle Wolfenstein's, his
+  body on bones baked with his head, helmet, pack and gun into one model's runs by
+  `classic/figure_bones.hpp`) draws every player as that game's figure, its frames
   played from the played game's by kind (Quake II's marine with its weapon in hand on the
   classic game's players; the classic figure, its weapon in its own mesh, on Quake II's).
-  So are the players' boxes: `cr_player_collision` (`q1`, `q2` or `q3`; no content needed) gives
+  So are the players' boxes: `cr_player_collision` (`q1`, `q2`, `q3` or `rtcw`; no content needed) gives
   the rules that game's standing, crouched and dead boxes from the next map (the server setting
   `sv_body`, told to Quake II's clients in the move's feel and to Quake III Arena's in the system
   info so their prediction runs the same box); Quake's body never crouches, and on Quake's own maps,
   traced by their clip hulls, a narrower box runs in the hull cut for Quake's.
-  So is the body's physics: `cr_physics` (`q1`, `q2` or `q3`; a body needs none of the named
+  So is the body's physics: `cr_physics` (`q1`, `q2`, `q3` or `rtcw`; a body needs none of the named
   game's content) gives the played game's move another game's running
   speed, friction, air, landing pause, swimming, harm from a fall and collision
   (the classic rules by the settings `sv_maxspeed`, `sv_friction`, `pm_airaccel`, `pm_airwish`,
@@ -1324,7 +1336,9 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   (`shooter/collision.hpp`): how a blocked slide turns, where a step is climbed (Quake II's stair
   jump: a ledge reached still rising climbed and the rise kept), how far under the feet the
   ground is looked for, and the rules its trace keeps on a map of brushes. Lab
-  `se-remix-physics` runs the nine pairings of body and physics. A remixed map keeps at most
+  `se-remix-physics` runs the twelve pairings of body and physics. Return to Castle Wolfenstein's
+  numbers were measured on the running game: 256 a second, a jump of 270 with a wait after the landing, a box
+  36 across, 72 high standing and 48 crouched; its sprint is not among them. A remixed map keeps at most
   `cr_items_weak_same` copies of a weak weapon, the rest laid down as its ammunition.
   `cr_expansions` (on by default) takes the mission packs in: the other game's installed packs
   are mounted under its base game, so their maps load too and their own weapons and items are

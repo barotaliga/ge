@@ -14,6 +14,8 @@
 //   still does.
 // - **Views and starts**: the intermission's camera looks at its target; a map with team starts
 //   alone gives them to everyone; the first start of the match is a game alone's too.
+// - A Return to Castle Wolfenstein map comes here in the same words (classic/rtcw_map.hpp), with
+//   Quake II's own hinged doors and breaking walls when that game plays it.
 // - What a match of free for all leaves out, and what no other rules know (speakers, shooters,
 //   team flags), is left out.
 //

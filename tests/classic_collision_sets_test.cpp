@@ -269,12 +269,16 @@ TEST(the_three_sets_are_found_by_their_games_ids) {
   CHECK(sh::q3_collision().trace_rules == br::TraceRules::q3);
 }
 
-TEST(the_three_bodies_are_found_by_id_and_number) {
-  for (int n = 1; n <= 3; ++n) {
+TEST(the_bodies_are_found_by_id_and_number) {
+  for (int n = 1; n <= 4; ++n) {
     const ge::shooter::BodyBoxes* b = ge::shooter::body_by_number(n);
     CHECK(b != nullptr && ge::shooter::body_boxes(b->id) == b && ge::shooter::body_number(b) == n);
   }
   CHECK(ge::shooter::body_boxes("") == nullptr && ge::shooter::body_by_number(0) == nullptr);
+  CHECK(ge::shooter::body_by_number(5) == nullptr);
+  CHECK(ge::shooter::body_by_number(4)->id == "rtcw");
+  CHECK(ge::shooter::kRtcwBody.top(false, false) == 48 &&
+        ge::shooter::kRtcwBody.top(false, true) == 24);
   CHECK(ge::shooter::kQ1Body.top(false, true) == 32);  // Quake's never crouches
   CHECK(ge::shooter::kQ3Body.top(false, true) == 16 && ge::shooter::kQ2Body.top(true, false) == -8);
 }
