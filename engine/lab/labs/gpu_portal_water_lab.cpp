@@ -212,10 +212,18 @@ struct Run {
   // `count` pictures 1/30 s apart. `walk`: where the eye goes meanwhile (x, y, z, heading, pitch),
   // or somebody else's feet (x, y, z); who meets the water on the way is taken by it.
   void film(const Moment& start, int count, const std::vector<double>& walk) const {
+    const std::vector<double> shots = lab.arg_nums("burst");
     Moment m = start;
     bool gone = false;
     double before = 0;
     for (int i = 0; i < count; i++) {
+      if (shots.size() == 8 && i % 4 == 0 && i / 4 < static_cast<int>(shots[6])) {
+        // A little beside one another, as a burst goes.
+        const double turn = 2.4 * (i / 4), off = i / 4 == 0 ? 0 : 0.6;
+        const double to[3] = {shots[3] + off * libm::sin(turn), shots[4] + off * libm::cos(turn),
+                              shots[5] + off * libm::sin(turn)};
+        gr::shoot_portals(stage.portals, shots.data(), to, shots[7]);
+      }
       if (walk.size() >= 3) {
         const double x = walked(i, count);
         double by[3];
@@ -388,6 +396,7 @@ void run(gl::Lab& lab) {
                "next: read the error lines above; run make shaders-check; skill: render");
       return;
     }
+    stage.portals.settings.see_m = lab.arg_num("moves");
     const Run r{lab, d, stage, w, h, lab.arg_num("bright"), lab.arg_num("fov")};
     r.take(m, settle, static_cast<int>(lab.arg_num("after")));
     r.film(m, static_cast<int>(lab.arg_num("film")), lab.arg_nums("walk"));
@@ -423,6 +432,9 @@ const gl::LabSpec kSpec{
      {"film", "0", "pictures more after that one, 1/30 s apart, as files"},
      {"walk", "",
       "where the eye goes during the film (x,y,z,heading,pitch), or --other's feet (x,y,z)"},
+     {"burst", "",
+      "a burst through the film: from x,y,z, to x,y,z, how many (4 pictures apart), their weight"},
+     {"moves", "60", "how far off the water still moves, m; beyond it is drawn flat"},
      {"bright", "1", "the light shown, times this"},
      {"frames", "0", "frames a view is timed over (0: untimed)"}},
     "--width=256 --size=64 --rooms=2",

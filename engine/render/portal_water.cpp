@@ -25,7 +25,7 @@ using core::Vec3;
 using water::StandingDrop;
 
 constexpr uint32_t kCells = water::kStandingCells;
-constexpr uint32_t kMaxFaces = 2 * kMaxPortalWaters;
+constexpr uint32_t kStill = kMaxPortalWaters;  // the layer of the fields that lies flat
 constexpr uint32_t kMaxDrops = 1536;
 constexpr uint32_t kThreads = 64;  // texels a side of the threads' volume
 constexpr uint32_t kThreadLevels = 5;
@@ -217,7 +217,8 @@ void create_portal_water(gpu::Device& device, gpu::PipelineSet& pipelines, Porta
   w.copy_layout = make_layout(device, "portal.copy",
                               {Slot::uniform, Slot::texture, Slot::depth, Slot::store_2d},
                               wgpu::ShaderStage::Compute);
-  w.rows = make_buffer(device, "portal.rows", kMaxFaces * sizeof(Row), BU::Storage | BU::CopyDst);
+  w.rows_held = 2 * kMaxPortalWaters;
+  w.rows = make_buffer(device, "portal.rows", w.rows_held * sizeof(Row), BU::Storage | BU::CopyDst);
   w.look = make_buffer(device, "portal.look", sizeof(LookRow), BU::Uniform | BU::CopyDst);
   w.drops = make_buffer(device, "portal.drops", size_t{kMaxDrops} * kDropFloats * 4,
                         BU::Storage | BU::CopyDst);
@@ -225,7 +226,7 @@ void create_portal_water(gpu::Device& device, gpu::PipelineSet& pipelines, Porta
   const auto use = wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst;
   wgpu::TextureDescriptor td{};
   td.label = "portal.fields";
-  td.size = {kCells, kCells, static_cast<uint32_t>(kMaxPortalWaters)};
+  td.size = {kCells, kCells, kStill + 1};
   td.format = wgpu::TextureFormat::RGBA16Float;
   td.usage = use;
   w.fields = device.device.CreateTexture(&td);
@@ -292,6 +293,8 @@ void set_portals(PortalWater& w, const glass::Plan& plan) {
     PortalWater::Pool p;
     p.front = i;
     p.water = water::make_standing(s.half[0], s.half[1], w.settings.water, 7919 * (i + 1));
+    p.water.down[0] = -s.across.y;
+    p.water.down[1] = -s.up.y;
     w.pools.push_back(std::move(p));
   }
 }
@@ -318,7 +321,7 @@ int shoot_portals(PortalWater& w, const double from[3], const double to[3], doub
     out.at[0] = at[0];
     out.at[1] = at[1];
     out.wide = wide;
-    out.size = 0.0085 * std::cbrt(weight);
+    out.size = 0.0085 * std::pow(weight, 0.12);
     // On through the far face, along the shot; and a smaller crown back out of the near one.
     for (int i = 0; i < 3; ++i) out.way[i] = (b[i] - a[i]) / long_way;
     out.speed = 5.2 * std::pow(weight, 0.2);
@@ -378,9 +381,10 @@ bool cross_portal(PortalWater& w, const double at[3], const double way[3], bool 
   // The body breaks the surface over all its height, not at one point.
   out.drops = 60;
   out.wide = half_wide * 0.55;
-  const double middle = out.at[1];
+  // A body stands up along the sheet, and not at all along one that lies flat.
+  const double middle = out.at[1], tall = std::fabs(s.up.y);
   for (const double up : {-0.5, 0.45}) {
-    out.at[1] = std::clamp(middle + up, -s.half[1] * 0.85, s.half[1] * 0.85);
+    out.at[1] = std::clamp(middle + up * tall, -s.half[1] * 0.85, s.half[1] * 0.85);
     water::splash_standing(best->water, out);
   }
   return true;
@@ -393,9 +397,9 @@ struct Extent {
   double lo[2] = {1e9, 1e9}, hi[2] = {-1e9, -1e9};
 };
 
-// The waters the glass has in view, the nearest first; each pool is told whether it is one.
+// The waters the glass has in view, the nearest first; the pools that move are told so.
 std::vector<uint32_t> pools_in_view(PortalWater& w, const Glass& glass, const FrameView& view,
-                                    std::span<const uint8_t> hidden) {
+                                    std::span<const uint8_t> hidden, size_t& moving) {
   std::vector<uint8_t> drawn(w.plan.sheets.size(), 0);
   for (const uint32_t i : glass.order)
     if (i < drawn.size()) drawn[i] = 1;
@@ -406,14 +410,14 @@ std::vector<uint32_t> pools_in_view(PortalWater& w, const Glass& glass, const Fr
     const bool gone = p.front < hidden.size() && hidden[p.front] != 0;
     if (gone || (!drawn[p.front] && (p.back < 0 || !drawn[static_cast<size_t>(p.back)]))) continue;
     const Vec3& m = w.plan.sheets[p.front].middle;
-    const double d = core::hypot3(m.x - view.eye[0], m.y - view.eye[1], m.z - view.eye[2]);
-    if (d < w.settings.see_m) near.emplace_back(d, i);
+    near.emplace_back(core::hypot3(m.x - view.eye[0], m.y - view.eye[1], m.z - view.eye[2]), i);
   }
   std::sort(near.begin(), near.end());
-  if (near.size() > kMaxPortalWaters) near.resize(kMaxPortalWaters);
   std::vector<uint32_t> seen;
+  moving = 0;
   for (const auto& [d, i] : near) {
-    w.pools[i].in_view = true;
+    w.pools[i].in_view = seen.size() < kMaxPortalWaters && d < w.settings.see_m;
+    moving += w.pools[i].in_view ? 1 : 0;
     seen.push_back(i);
   }
   return seen;
@@ -440,8 +444,11 @@ void bodies_before(const PortalWater& w, const PortalWater::Pool& p,
       o.at[2] += o.at[2] < -f.thick / 2 ? f.thick : 0;
     else if (o.at[2] < 0)
       continue;
+    // Whoever stands on a sheet that lies flat is as far from it as their feet are.
+    const double flat = std::fabs(f.normal.y), feet = flat * (b.half_high - b.half_wide);
     o.half[0] = b.half_wide;
-    o.half[1] = b.half_high;
+    o.half[1] = b.half_high - feet;
+    o.at[2] -= std::clamp(o.at[2], -feet, feet);
     about.push_back(o);
   }
   const auto off = [](const water::StandingBody& o) {
@@ -454,26 +461,31 @@ void bodies_before(const PortalWater& w, const PortalWater::Pool& p,
 
 // The faces of one water that the glass draws, in the glass's order, and its drops once.
 void add_faces(PortalWater& w, const Glass& glass, const FrameUniforms& frame, uint32_t pool,
-               uint32_t layer, Row* rows, Extent& box) {
+               uint32_t layer, std::vector<Row>& rows, Extent& box) {
   const PortalWater::Pool& p = w.pools[pool];
   const glass::Sheet& f = w.plan.sheets[p.front];
-  double hold[2];
-  water::standing_holds(p.water, hold);
-  bool drops_taken = false;
+  // Still water is one flat cell over a whole layer.
+  const bool still = layer == kStill;
+  double hold[2] = {0, 0};
+  if (!still) water::standing_holds(p.water, hold);
+  bool drops_taken = still;
   for (const uint32_t i : glass.order) {
     const bool front = i == p.front;
     if (!front && static_cast<int>(i) != p.back) continue;
     const auto r = static_cast<uint32_t>(w.faces.size());
-    const auto nx = static_cast<uint32_t>(p.water.nx), ny = static_cast<uint32_t>(p.water.ny);
-    rows[r] = {{static_cast<float>(hold[0]), static_cast<float>(hold[1]), front ? 1.0f : -1.0f, 0},
-               {static_cast<float>(f.half[0]), static_cast<float>(f.half[1]),
-                static_cast<float>(nx) / static_cast<float>(kCells),
-                static_cast<float>(ny) / static_cast<float>(kCells)},
-               {nx, ny, layer, i},
-               {static_cast<float>(f.across.x), static_cast<float>(f.across.y),
-                static_cast<float>(f.across.z), 0}};
+    const uint32_t nx = still ? 1 : static_cast<uint32_t>(p.water.nx);
+    const uint32_t ny = still ? 1 : static_cast<uint32_t>(p.water.ny);
+    const uint32_t wide = still ? kCells : nx, high = still ? kCells : ny;
+    rows.push_back(
+        {{static_cast<float>(hold[0]), static_cast<float>(hold[1]), front ? 1.0f : -1.0f, 0},
+         {static_cast<float>(f.half[0]), static_cast<float>(f.half[1]),
+          static_cast<float>(wide) / static_cast<float>(kCells),
+          static_cast<float>(high) / static_cast<float>(kCells)},
+         {nx, ny, layer, i},
+         {static_cast<float>(f.across.x), static_cast<float>(f.across.y),
+          static_cast<float>(f.across.z), 0}});
     w.faces.push_back({pool, layer, i, front ? 1.0f : -1.0f, nx * ny * 6});
-    const double out = p.water.drops.empty() ? 0.2 + w.settings.water.reach : 1.6;
+    const double out = still ? 0.05 : p.water.drops.empty() ? 0.2 + w.settings.water.reach : 1.6;
     take_rect(frame, w.plan.sheets[i], out, box.lo, box.hi);
     if (!drops_taken) take_drops(w, p.water, r);
     drops_taken = true;
@@ -514,22 +526,32 @@ void prepare_portal_water(gpu::Device& device, PortalWater& w, const Glass& glas
   w.started = true;
   if (w.pools.empty() || w.width != static_cast<uint32_t>(frame.size[0])) return;
 
-  const std::vector<uint32_t> seen = pools_in_view(w, glass, view, hidden);
+  size_t moving = 0;
+  const std::vector<uint32_t> seen = pools_in_view(w, glass, view, hidden, moving);
   step_unseen(w, dt);
   Extent box;
-  Row rows[kMaxFaces]{};
+  std::vector<Row> rows;
   std::vector<water::StandingBody> about;
   for (size_t k = seen.size(); k-- > 0;) {  // the farthest first
-    PortalWater::Pool& p = w.pools[seen[k]];
-    bodies_before(w, p, bodies, about);
-    water::step_standing(p.water, dt, about);
-    upload_field(device, w, p.water, static_cast<uint32_t>(k));
-    add_faces(w, glass, frame, seen[k], static_cast<uint32_t>(k), rows, box);
+    const uint32_t layer = k < moving ? static_cast<uint32_t>(k) : kStill;
+    if (layer != kStill) {
+      PortalWater::Pool& p = w.pools[seen[k]];
+      bodies_before(w, p, bodies, about);
+      water::step_standing(p.water, dt, about);
+      upload_field(device, w, p.water, layer);
+    }
+    add_faces(w, glass, frame, seen[k], layer, rows, box);
   }
   if (w.faces.empty()) return;
   to_pixels(w, box);
+  if (rows.size() > w.rows_held) {
+    w.rows_held = static_cast<uint32_t>(2 * w.pools.size());
+    w.rows =
+        make_buffer(device, "portal.rows", w.rows_held * sizeof(Row), BU::Storage | BU::CopyDst);
+    bind_water(device, w);
+  }
   device.queue.WriteBuffer(w.corner, 0, w.rect, sizeof w.rect);
-  device.queue.WriteBuffer(w.rows, 0, rows, w.faces.size() * sizeof(Row));
+  device.queue.WriteBuffer(w.rows, 0, rows.data(), rows.size() * sizeof(Row));
   if (w.drop_count > 0)
     device.queue.WriteBuffer(w.drops, 0, w.drop_rows.data(), w.drop_rows.size() * sizeof(float));
   const LookRow look = look_row(w.settings.look, view.time_s);

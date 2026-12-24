@@ -83,6 +83,8 @@ struct StandingWater {
   int nx = 0, ny = 0;       // cells
   double cell[2] = {0, 0};  // m
   double speed = 0;
+  // Of the world's down, what lies along x and y: 0, 0 on a sheet that lies flat.
+  double down[2] = {0, -1};
   std::vector<float> h, was;
   struct Held {
     uint32_t id = 0;

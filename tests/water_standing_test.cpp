@@ -161,3 +161,17 @@ TEST(the_same_calls_give_the_same_water) {
   }
   CHECK(f[0] == f[1]);
 }
+
+TEST(drops_sag_down_a_wall_and_nowhere_on_a_floor) {
+  double low[2] = {0, 0};
+  for (int flat = 0; flat < 2; ++flat) {
+    gw::StandingWater w = gw::make_standing(0.8, 1.2, {}, 7);
+    if (flat != 0) w.down[1] = 0;
+    gw::StandingSplash s;
+    s.drops = 300;
+    gw::splash_standing(w, s);
+    for (const gw::StandingDrop& d : w.drops) low[flat] += static_cast<double>(d.lands[1]) / 300;
+  }
+  CHECK(low[0] < low[1] - 0.3);
+  CHECK(std::fabs(low[1]) < 0.1);
+}

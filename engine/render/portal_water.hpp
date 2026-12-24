@@ -44,7 +44,7 @@
 
 namespace ge::render {
 
-inline constexpr size_t kMaxPortalWaters = 4;  // stepped and drawn a frame, the nearest
+inline constexpr size_t kMaxPortalWaters = 4;  // that move at once, the nearest; the rest lie still
 
 // What a portal's water looks like; a game gives its own colours. Lights are in whites: 1 is as
 // bright as a white wall.
@@ -64,7 +64,7 @@ struct PortalLook {
 struct PortalSettings {
   PortalLook look;
   water::StandingSettings water;
-  double see_m = 60;  // portals farther off lie still
+  double see_m = 60;  // portals farther off are drawn lying still
 };
 
 // Somebody near a portal: the middle of the body, world m.
@@ -81,7 +81,7 @@ struct PortalWater {
     uint32_t front = 0;  // the sheet whose frame the water lies in
     int back = -1;       // the other face's
     water::StandingWater water;
-    bool in_view = false;
+    bool in_view = false;  // and one of those that move
   };
   std::vector<Pool> pools;
   glass::Plan plan;  // the portals' sheets, as the glass has them
@@ -103,6 +103,7 @@ struct PortalWater {
   std::vector<float> drop_rows;
 
   wgpu::BindGroupLayout layout, copy_layout;
+  uint32_t rows_held = 0;  // faces `rows` has room for
   uint32_t p_sheet = 0, p_drop = 0, p_copy = 0;
   wgpu::Buffer rows, look, drops, corner;
   wgpu::Texture fields, threads, behind;

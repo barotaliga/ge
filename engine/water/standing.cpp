@@ -252,11 +252,14 @@ void splash_standing(StandingWater& w, const StandingSplash& s) {
                          side * std::max(std::fabs(way[2]) * fast, 0.35 * fast)};
     const double life = core::range(w.rng, 0.42, 0.62) + 0.16 * fast / (1 + 0.2 * fast);
     // It would have flown on; the water draws it back in, a little nearer to where it left.
-    const double tx = clamp(x + 0.42 * v[0] * life, -0.96 * w.half[0], 0.96 * w.half[0]);
-    const double ty = clamp(y + 0.42 * v[1] * life - 0.25 * kDropFall * life * life,
-                            -0.97 * w.half[1], 0.97 * w.half[1]);
+    const double sag = 0.25 * kDropFall * life * life, pulled = 0.4 * kDropFall * life;
+    const double tx =
+        clamp(x + 0.42 * v[0] * life + sag * w.down[0], -0.96 * w.half[0], 0.96 * w.half[0]);
+    const double ty =
+        clamp(y + 0.42 * v[1] * life + sag * w.down[1], -0.97 * w.half[1], 0.97 * w.half[1]);
     const double from[3] = {x, y, 0}, to[3] = {tx, ty, 0};
-    const double lands[3] = {0.25 * v[0], 0.25 * v[1] - kDropFall * life * 0.4, -0.9 * v[2]};
+    const double lands[3] = {0.25 * v[0] + pulled * w.down[0], 0.25 * v[1] + pulled * w.down[1],
+                             -0.9 * v[2]};
     for (int k = 0; k < 3; ++k) {
       d.from[k] = static_cast<float>(from[k]);
       d.leaves[k] = static_cast<float>(v[k]);
