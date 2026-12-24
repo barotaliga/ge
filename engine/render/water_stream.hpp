@@ -85,7 +85,7 @@ void splash_spray(const water::Splash& splash, core::Rng& rng, std::vector<Parti
 // THE SPRAY OF A BODY THROUGH THE SURFACE (water/entry.hpp, docs/water.md § Wakes). A real
 // splash throws water as a thin crown sheet off the crater's rim that tears into drops of a few
 // millimetres, then the jet's column up the middle; the drops fall back within a second and
-// dimple the water where they land, round a patch of white churn (water.wgsl). So the spray is
+// dimple the water where they land. So the spray is
 // many FINE drops (kSprayDropM across at most: a millimetre drop drawn a pixel wide and fainter,
 // particles.wgsl), each streaked by its motion and gone as it comes back down; never puffs that
 // hang in the air. Going in: the crown off the rim, steep and the fastest highest, taller and

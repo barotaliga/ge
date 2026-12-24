@@ -450,10 +450,10 @@ TEST(a_quiet_body_is_the_same_picture_without_the_code_of_foam) {
   gw::Wakes wakes;
   wakes.rings.push_back({.x = 256, .z = 250, .t0 = 5, .volume = 0.05, .size = 0.5, .body = 0});
   r::set_water_wakes(d, water, 0, wakes, 0, 5);
-  CHECK(quiet() && !water.bodies[0].churns);  // a swimmer's rings are the sheet's too
+  CHECK(quiet());  // a swimmer's rings are the sheet's too
   wakes.rings.back().crater = 0.6;
   r::set_water_wakes(d, water, 0, wakes, 0, 5);
-  CHECK(quiet() && water.bodies[0].churns);
+  CHECK(quiet());  // nor does a body going in whiten it
   r::set_water_wakes(d, water, 0, {}, 0, 5);
   CHECK(quiet());
   water.bodies[0].draw.foam = true;

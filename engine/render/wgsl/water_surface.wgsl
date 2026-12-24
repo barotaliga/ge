@@ -48,23 +48,21 @@ const kUnderReach = 6.0;  // m: how far past the top's box the underside is laid
 @group(1) @binding(1) var<storage, read> waves: array<Wave>;  // the simulation's, then the detail
 @group(1) @binding(2) var scene_colour: texture_2d<f32>;
 @group(1) @binding(3) var scene_depth: texture_2d<f32>;      // R32F: the opaque depth
-@group(1) @binding(4) var<storage, read> rings: array<Ring>;  // the bodies that went in, for the churn
-@group(1) @binding(5) var shore: texture_2d<f32>;  // R8: where on its box it may be drawn
-@group(1) @binding(6) var mirror: texture_2d<f32>;  // the planar mirror (a 0: sky), or a blank
-@group(1) @binding(7) var mirror_depth: texture_depth_2d;
-@group(1) @binding(8) var up_view: texture_2d<f32>;  // the view straight up (a 0: sky), or a blank
+@group(1) @binding(4) var shore: texture_2d<f32>;  // R8: where on its box it may be drawn
+@group(1) @binding(5) var mirror: texture_2d<f32>;  // the planar mirror (a 0: sky), or a blank
+@group(1) @binding(6) var mirror_depth: texture_depth_2d;
+@group(1) @binding(7) var up_view: texture_2d<f32>;  // the view straight up (a 0: sky), or a blank
 // The room round the eye (render/room_probe.hpp), or a 1-texel blank cube: where the reflected
 // ray's image falls off the planar mirror's picture.
-@group(1) @binding(9) var room_probe: texture_cube<f32>;
+@group(1) @binding(8) var room_probe: texture_cube<f32>;
 // The view up's depth (reversed: near / height over the level; 0 where it shows the sky).
-@group(1) @binding(10) var up_depth: texture_depth_2d;
+@group(1) @binding(9) var up_depth: texture_depth_2d;
 // The living sheets' pictures (render/water_sheet.hpp), each one's layers after the last's.
-@group(1) @binding(11) var sheets: texture_2d_array<f32>;
-@group(1) @binding(12) var sheet_sampler: sampler;
+@group(1) @binding(10) var sheets: texture_2d_array<f32>;
+@group(1) @binding(11) var sheet_sampler: sampler;
 
 #include "render/wgsl/water_light.wgsl"
 #include "render/wgsl/water_body.wgsl"
-#include "render/wgsl/water_rings.wgsl"
 #include "render/wgsl/water_sheet_read.wgsl"
 
 // The refractive index of water for red, green and blue light (656, 546 and 450 nm).

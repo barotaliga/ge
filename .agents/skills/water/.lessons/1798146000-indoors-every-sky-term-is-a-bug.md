@@ -13,8 +13,8 @@ concepts: [foam, spray, fog, mirror, sky, view-up, underside, staging, indoor]
 - **Fog a kept picture by the depth of what it shows**, not by how far the ray that reads it went: a ray
   that misses ends hundreds of metres out, and walls read for it turned to strips of plain fog that
   looked like sky. Look round the same place from just over the water before trusting a new pale strip.
-- **A lit foam shows its pattern.** Dim and blue, value noise passed; at the room's light its lattice was
-  square holes. Cellular noise (the film between two nearest points) reads as bubbles.
+- **No foam patch where a body goes in.** The owner saw it blue, then lit white and drawn as bubbles, and
+  wanted neither: the dip and the rings are the splash. Do not bring the patch back.
 - **Staging a wall in a water test**: clear the depth to it AND the colour. A sky pass draws only where the
   depth is empty, so the last frame's picture stays and hidden and shown look alike. To find a place that
   shows a bug, run a few hundred random stagings through the old shader and the new and keep those that differ.

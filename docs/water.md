@@ -182,10 +182,10 @@ centimetres; the surface still drops those its pixels cannot show. A SWIMMER is 
 than itself (past its hull speed √(gL/2π) it rides its own), and the most a swimmer leaves is his
 hands going in on each side in turn and his kicks, at a cadence that rises with his speed: a lane of
 short crossing ripples. Coming in, the crater's far-field waves carry a share of its water
-(`kWaveShare`, the rest goes up the jet and into the churn). The spray (`render/water_stream.hpp`)
+(`kWaveShare`, the rest goes up the jet). The spray (`render/water_stream.hpp`)
 is many fine drops streaked by their motion, gone as they come back down, every few of them setting
-off a small ring where it lands; the crater leaves a patch of froth on the water (`water.wgsl`'s
-churn) that opens and fades over a couple of seconds. The Quake games set all of this
+off a small ring where it lands; a game chooses to throw it. The crater leaves no foam (a patch of it was
+drawn and taken out: the owner, 2026-12-24): a body going in is the dip and the rings. The Quake games set all of this
 (`games/shooters_edge/client/world_extras`); Fall Line keeps the defaults until it wants them.
 
 **A body through the surface (M24h2, `engine/water/entry.hpp`).** A body that falls in is answered
@@ -428,7 +428,7 @@ pixel no longer adds up waves; it looks the surface up.
   back 92 % of a wave, a shore 15 %.
 - **A ring is set off once.** The game hands the same rings as before (`set_water_wakes`); each goes
   into the field at its own age and is never looked at again. Forty swimmers cost what one does.
-- **Rain** goes into the ripples' tiles; the churn over a crater is still a pixel's.
+- **Rain** goes into the ripples' tiles.
 - **The light is thrown, not derived** (`water_net.wgsl`): the light through each fine texel is moved
   by the slope there, a quarter of it down through the water and twice it up off the surface, and
   gathered where it lands, on eight depths (0.35 to 7.5 m) and four heights (0.3 to 3.2 m). So
@@ -719,7 +719,7 @@ hung between the eye and the bed and hid it.
 
 **In a room, the room's light.** Three things in a pool take light a hall does not have unless they
 are told. FOAM (`shade_water_lit`) takes the sky's by the share of the day the water gets, then the
-room's own: with the whole sky's, a splash indoors glowed blue. A splash's DROPS know no pool:
+room's own: with the whole sky's, white water indoors glowed blue. A splash's DROPS know no pool:
 the game that throws them lights them by the room at their place. And
 the FOG over a mirrored wall: a game draws the mirror and the view up with one flat colour of fog where
 the room itself is drawn with the living fog, so both are read through `relit_fog`

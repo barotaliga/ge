@@ -299,7 +299,7 @@ void place_walls(gpu::Device& device, WaterSheet& s, const Water& water) {
   wgpu::TexelCopyTextureInfo dst{};
   dst.texture = s.roofs;
   wgpu::TexelCopyBufferLayout layout{};
-  layout.bytesPerRow = kPlanTexels * 2 * sizeof(float);
+  layout.bytesPerRow = uint32_t{2 * sizeof(float)} * kPlanTexels;
   layout.rowsPerImage = kPlanTexels;
   const wgpu::Extent3D extent{kPlanTexels, kPlanTexels, 1};
   device.queue.WriteTexture(&dst, roofs.depths.data(), roofs.depths.size() * sizeof(float), &layout,

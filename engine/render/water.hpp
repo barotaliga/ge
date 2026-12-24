@@ -271,14 +271,14 @@ struct WaterQuality {
 struct Water {
   wgpu::BindGroupLayout layout;
   uint32_t p_shore = 0, p_dapple = 0;
-  // The surface from above: every body's, a `quiet` one's, and a quiet one's that `churns`.
-  uint32_t p_draw[3] = {};
+  // The surface from above: every body's, and a `quiet` one's.
+  uint32_t p_draw[2] = {};
   SceneCopy scene;  // the opaque frame's colour and depth, when a body shows ("water.copy")
   wgpu::Buffer indices;
   struct Slot {
     WaterGpuBody staged{};
     WaterDraw draw;
-    wgpu::Buffer uniform, waves, rings;
+    wgpu::Buffer uniform, waves;
     // Its shape (hulls, shore, depth), the key of it, its wind waves past the laid ones (their
     // slope variance, their range of ln k) and its rings still alive: what a sheet is made of.
     water::Body outline;
@@ -309,10 +309,8 @@ struct Water {
     // camera costs no copy of the scene, no grid and no full-screen shore band.
     bool seen = true;
     // This frame's: no whitecaps or surf on it, so it is drawn by a pipeline built without their
-    // code (water.wgsl's kQuiet); and whether a body went in a moment ago, its churn still white
-    // (kChurn).
-    bool quiet = false, churns = false;
-    double churn_until = -1e300;  // the water's clock when the last churn handed in has faded
+    // code (water.wgsl's kQuiet).
+    bool quiet = false;
     // This frame's: the grid the top (and its other face from below) needs, and the underside's,
     // laid kWaterUnderReach past the box.
     WaterLevels top_levels, under_levels;
@@ -376,8 +374,8 @@ void set_water_pace(gpu::Device& device, Water& water, int index, const water::B
 // The body's wake rings (water/wake.hpp: the rings of `body` in the world's `wakes`, the newest
 // kWaterRings of them still alive at `now`, the water's clock), drawn as the simulation sums them;
 // again whenever rings are set off, and when the first of those handed in is done
-// (`Slot::rings_until`), so nothing loops over rings that add nothing. Those whose crater still
-// churns come first, so the churn's loop ends at the last of them.
+// (`Slot::rings_until`), so nothing loops over rings that add nothing. A body going in leaves the
+// dip and the rings, no foam.
 void set_water_wakes(gpu::Device& device, Water& water, int index, const water::Wakes& wakes,
                      int body, double now = -1e300);
 // The game's planar mirror and view up for one body (WaterViews; again whenever they are made
