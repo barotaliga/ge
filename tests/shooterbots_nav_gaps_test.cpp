@@ -227,3 +227,26 @@ TEST(a_new_goal_given_in_a_jumps_flight_is_planned_on_landing) {
   CHECK_MSG(p.mode == sb::PilotMode::arrived && st.origin.x < 0,
             "the goal given in the air was not gone to: x " + std::to_string(st.origin.x));
 }
+
+TEST(the_longest_running_jump_over_a_pit_is_a_way_only_when_asked) {
+  // The far floor's node nearest the lip lies past where a run's jump comes down: he lands short
+  // of it and walks the rest (e4m2's hall of beams, crossed from floor to floor in one jump).
+  constexpr float kWidth = 200;
+  const auto over = [](bool asked) {
+    sb::NavSettings set;
+    set.one_leap = asked;
+    const Pit pit(kWidth, sh::kContentsLava, set);
+    for (size_t a = 0; a < pit.g.nodes.size(); a++) {
+      const sb::NavNode& n = pit.g.nodes[a];
+      if (n.origin.x > 16 || n.origin.z < 0) continue;
+      for (int32_t k = 0; k < n.links; k++) {
+        const sb::NavLink& l = pit.g.links[static_cast<size_t>(n.first_link + k)];
+        const sh::Vec3f to = pit.g.nodes[static_cast<size_t>(l.to)].origin;
+        if (l.kind == sb::NavKind::jump && to.x > kWidth - 16 && to.z > 0) return true;
+      }
+    }
+    return false;
+  };
+  CHECK(!over(false));
+  CHECK_MSG(over(true), "the pit has no jump over it: read prove_link's kLandShort in nav.cpp");
+}

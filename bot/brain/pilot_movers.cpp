@@ -438,6 +438,21 @@ bool piston_goes(const Pilot& p, const NavMover& m, size_t k, float up) {
 
 }  // namespace
 
+bool slot_beside(const MoveWorld& w, Vec3f a, Vec3f b, Vec3f lo, Vec3f hi) {
+  constexpr float kSlotRoom = 3;
+  if (!leaf_in_way(a, b, false, lo, hi)) return false;
+  Vec3f dir{b.x - a.x, b.y - a.y, 0};
+  const float len = normalize(dir);
+  if (len == 0) return false;
+  const Vec3f mid = (lo + hi) * 0.5f;
+  const float along = (mid.x - a.x) * dir.x + (mid.y - a.y) * dir.y;
+  if (along <= 0 || along >= len) return false;  // the door is beside one of its ends only
+  const float right = (mid.x - a.x) * dir.y - (mid.y - a.y) * dir.x;
+  const float off = right > 0 ? -kSlotRoom : kSlotRoom;
+  const Vec3f p{a.x + dir.x * along, a.y + dir.y * along, a.z + (b.z - a.z) * (along / len) + 1};
+  return player_trace(w, p, {p.x + dir.y * off, p.y - dir.x * off, p.z}).fraction < 1;
+}
+
 bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b) {
   return mover_in_way(p, s, l, a, b, p.set.under_plat);
 }
@@ -606,7 +621,8 @@ bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t
   if (!leaf_in_way(na.origin, nb.origin,
                    from_take_off(l.kind, nb.origin, now->absmin + kSkin, now->absmax - kSkin),
                    now->absmin + kSkin, now->absmax - kSkin))
-    return false;
+    return l.kind == NavKind::walk && s.world != nullptr &&
+           slot_beside(*s.world, na.origin, nb.origin, now->absmin, now->absmax);
   // The link starts at the leaf's face, and he stands clear of it with the rest of his way clear
   // too (jail2's gate, shut for good beside his node: he waited for it for the rest of the map).
   if (l.kind == NavKind::walk && s.onground &&

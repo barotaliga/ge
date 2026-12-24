@@ -16,9 +16,11 @@
 
 #include "bot/brain/brink.hpp"
 #include "bot/brain/map_nav.hpp"
+#include "bot/brain/pilot_rim.hpp"
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/hull.hpp"
+#include "shooter/predict.hpp"
 #include "shooter/usercmd.hpp"
 #include "shooter_loop_bench.hpp"
 
@@ -233,6 +235,14 @@ TEST(a_walk_along_a_beam_over_a_deep_pit_is_a_lip_and_one_on_a_wide_floor_or_by_
   CHECK(!g.links[0].brink_side);  // the wide floor
   CHECK(g.links[1].brink_side);   // the beam: a fall on both sides
   CHECK(!g.links[2].brink_side);  // the ledge: its wall on one side
+
+  // A jump come down on the beam's edge (4 units of it under the box) costs more than one down on
+  // its middle (e4m2's hall of beams, slid off).
+  sb::NavGraph j = graph({{-320, -64, 24}, {0, -64, 24}, {20, -64, 24}}, {{0, 1}, {0, 2}});
+  for (sb::NavLink& l : j.links) l.kind = sb::NavKind::jump;
+  sb::nav_mark_beams(j, world);
+  CHECK(j.links[0].time_s < 5);
+  CHECK(j.links[1].time_s > j.links[0].time_s + 5);
 }
 
 namespace {
@@ -388,4 +398,30 @@ TEST(a_bank_too_steep_to_stand_on_that_ends_in_a_killing_box_is_a_fall_into_it) 
   CHECK_MSG(sb::over_harm(b.sv, {-10, 0, 24}, {40, 0, 24}, -1, &g),
             "the bank is taken for the end of the fall: read comes_down in brink.cpp");
   CHECK(!sb::over_harm(b.sv, {-200, 0, 24}, {-150, 0, 24}, -1, &g));
+}
+
+// e4m5's lift in a pool of slime at the ankles: a proved walk to its dry plate, and the guard held
+// him at the pool's edge for eight minutes. The same walk over lava is not waded.
+TEST(a_proved_walk_through_slime_at_the_ankles_is_waded_and_one_through_lava_is_not) {
+  for (const int32_t liquid : {sh::kContentsSlime, sh::kContentsLava}) {
+    sh::Brush pool = box({0, -1024, -16}, {512, 1024, -8});
+    pool.contents = liquid;
+    sh::ModelData data = sh::build_brush_model(
+        {box({-1024, -1024, -64}, {0, 1024, 0}), box({0, -1024, -64}, {512, 1024, -16}), pool});
+    sh::BrushModel model = data.model();
+    sh::MoveWorld world;
+    sh::client_world(model, nullptr, 0, nullptr, 0, world);
+    const sb::NavGraph g = graph({{0, 0, 24}, {64, 0, 8}}, {});
+    sb::Pilot p;
+    p.g = &g;
+    sb::PilotSense s;
+    s.world = &world;
+    sb::NavLink walk;
+    walk.kind = sb::NavKind::walk;
+    CHECK(sb::pilot_parts::wades_over(p, s, walk, {-16, 0, 24}, {64, 0, 8}) ==
+          (liquid == sh::kContentsSlime));
+    CHECK(!sb::pilot_parts::wades_over(p, s, walk, {-80, 0, 24}, {-16, 0, 24}));  // dry
+    walk.kind = sb::NavKind::jump;
+    CHECK(!sb::pilot_parts::wades_over(p, s, walk, {-16, 0, 24}, {64, 0, 8}));
+  }
 }

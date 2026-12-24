@@ -1,7 +1,8 @@
 // The middle of a thin floor (pilot_rim.hpp).
 //
 // ge:summary The pilot's aim on a floor beside lava or slime moved off its lip: the sides looked at
-// ge:keywords pilot rim beam ledge lip middle centre thin-floor thinfloor lava slime mid_floor
+// ge:keywords pilot fly_back air-brake overshoot wades_over ankle-slime
+// ge:keywords rim beam ledge lip middle centre thin-floor thinfloor lava slime mid_floor
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_brink_test.cpp
 #include "bot/brain/pilot_rim.hpp"
@@ -48,6 +49,9 @@ constexpr float kLedgeDrop = 48;    // and a floor this far under its lowest is 
 constexpr float kDropDeep = 48;     // `drop_clears_harm`: a way down at least this far, units
 constexpr float kDropFrom = 48;     // proved from this near its lip, units
 constexpr float kDropFacing = 15;   // and with the view this near its way, degrees
+constexpr float kWadeLong = 48;     // `wades_over`: a walk past the next cell, units
+constexpr float kFeetIn = -22;      // his feet, under his origin, units
+constexpr float kAnkles = -10;      // and over the ankles
 constexpr float kRimAcross = 12;    // the aim nearer than this: the run's way read, not the aim's
 
 // Whether the player's box taken from `from` by (x, y), over a stair or up `rise`, comes out over a
@@ -166,13 +170,29 @@ Vec3f mid_floor(const Pilot& p, const MoveWorld& world, Vec3f from, Vec3f aim) {
   return {aim.x + rx * off, aim.y + ry * off, aim.z};
 }
 
-bool drop_clears_harm(const Pilot& p, const PilotSense& s, const NavLink& l, Vec3f S, Vec3f B) {
-  // (A deep way down is a walk to the nav where the walk itself runs off the lip: e3m2.)
-  if ((l.kind != NavKind::drop && l.kind != NavKind::walk) || S.z - B.z < kDropDeep ||
-      s.world == nullptr || !over_harm(*p.g, s.world, S, B))
+bool nav_harm_at(const NavGraph& g, int32_t node) {
+  return node >= 0 && static_cast<size_t>(node) < g.harm.size() &&
+         g.harm[static_cast<size_t>(node)] != 0;
+}
+
+bool wades_over(const Pilot& p, const PilotSense& s, const NavLink& l, Vec3f S, Vec3f B) {
+  if (l.kind != NavKind::walk || s.world == nullptr || p.g == nullptr || across(S, B) < kWadeLong)
     return false;
+  const Vec3f mid{(S.x + B.x) / 2, (S.y + B.y) / 2, S.z < B.z ? S.z : B.z};
+  const auto in = [&](float dz) { return water_contents(*s.world, {mid.x, mid.y, mid.z + dz}); };
+  return in(kFeetIn) == kContentsSlime && in(kAnkles) != kContentsSlime;
+}
+
+bool drop_by_harm(const Pilot& p, const PilotSense& s, const NavLink& l, Vec3f S, Vec3f B) {
+  // (A deep way down is a walk to the nav where the walk itself runs off the lip: e3m2.)
+  return (l.kind == NavKind::drop || l.kind == NavKind::walk) && S.z - B.z >= kDropDeep &&
+         s.world != nullptr && over_harm(*p.g, s.world, S, B) &&
+         (!s.onground || across(s.origin, S) <= kDropFrom);
+}
+
+bool drop_clears_harm(const Pilot& p, const PilotSense& s, const NavLink& l, Vec3f S, Vec3f B) {
+  if (!drop_by_harm(p, s, l, S, B)) return false;
   if (!s.onground) return true;
-  if (across(s.origin, S) > kDropFrom) return false;
   const float off = wrap(p.yaw - yaw_at(s.origin, B));
   if (off > kDropFacing || off < -kDropFacing) return false;
   MoveSettings move = p.g->move;
@@ -255,6 +275,59 @@ float kept_ledge(const Pilot& p, Vec3f at) {
   for (size_t j = p.k; j < p.route.size() && j <= p.k + kLedgeAhead; j++)
     lowest = std::fmin(lowest, node(*p.g, p.route[j]).origin.z);
   return at.z - lowest + kLedgeDrop;
+}
+
+bool fly_back(const MoveSettings& move, const Pilot& p, const PilotSense& s, Vec3f B, int msec,
+              Want& w) {
+  constexpr float kSlides = 24;     // a floor there this much further on holds him, units
+  constexpr float kUnder = 24;      // and one no further under `B`'s, units
+  constexpr float kNoBrake = 60;    // slower than this he comes down where he is, units/s
+  constexpr float kNearView = 32;   // nearer than this across, the view is left where it is
+  constexpr double kPressed = 0.5;  // a key counts as down past this much of its axis
+  if (move.air_wish_cap <= 0 || s.world == nullptr || msec <= 0) return false;
+  const float grav = move.gravity > 0 ? move.gravity : 800;
+  const float dt = static_cast<float>(msec) * 0.001f;
+  const float accel = move.air_accel != 0 ? move.air_accel : move.accelerate;
+  // Flown on to where keys pressed now come down, with the ones asked for before them.
+  Vec3f o = s.origin, v = s.velocity;
+  ai::Hands h = p.hands;
+  const double wanted[4] = {p.wanted[0], p.wanted[1], p.wanted[2], 0};
+  double out[4] = {};
+  const size_t n = h.axes() < 4 ? h.axes() : 4;
+  const double late = h.spec(1).delay_s;
+  for (int i = 0; (i + 0.5) * msec < late * 1000; i++) {
+    h.step(std::span<const double>(wanted, n), std::span<double>(out, n));
+    const float f = out[1] > kPressed ? 1.f : out[1] < -kPressed ? -1.f : 0.f;
+    const float r = out[2] > kPressed ? 1.f : out[2] < -kPressed ? -1.f : 0.f;
+    if (f != 0 || r != 0) {
+      const ViewAxes ax = angle_vectors({0, static_cast<float>(out[0]), 0});
+      Vec3f dir{ax.forward.x * f + ax.right.x * r, ax.forward.y * f + ax.right.y * r, 0};
+      normalize(dir);
+      const float room = move.air_wish_cap - (v.x * dir.x + v.y * dir.y);
+      if (room > 0) v = v + dir * std::min(room, accel * move.maxspeed * dt);
+    }
+    v.z -= grav * dt;
+    o = o + v * dt;
+  }
+  const float disc = v.z * v.z + 2 * grav * (o.z - B.z);
+  const float speed = across({}, v);
+  if (disc < 0 || speed < kNoBrake) return false;
+  const float t = (v.z + std::sqrt(disc)) / grav;
+  if (t <= 0) return false;
+  // Down at `B`'s height, and a little further on: a floor under both, or a wall before them.
+  const float on = kSlides / speed;
+  const Vec3f past{o.x + v.x * t, o.y + v.y * t, B.z + 1};
+  if (across(o, past) <= across(o, B)) return false;
+  const auto held = [&](Vec3f at) {
+    return player_trace(*s.world, {B.x, B.y, B.z + 1}, at).fraction < 1 ||
+           player_trace(*s.world, at, {at.x, at.y, at.z - kUnder}).fraction < 1;
+  };
+  if (held(past) && held({past.x + v.x * on, past.y + v.y * on, past.z})) return false;
+  w.yaw = across(s.origin, B) > kNearView ? unwrap(yaw_at(s.origin, B), p.yaw) : p.yaw;
+  const float rel = wrap(heading(-v.x, -v.y) - view_when_keys_land(p, w.yaw, msec)) * kDegToRad;
+  w.forward = static_cast<float>(core::libm::cos(rel));
+  w.side = -static_cast<float>(core::libm::sin(rel));
+  return true;
 }
 
 }  // namespace ge::shooterbots::pilot_parts

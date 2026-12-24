@@ -68,6 +68,18 @@ float kept_ledge(const Pilot& p, Vec3f at);
 // (its own drop, jump or ride goes off the edge).
 float way_floor(const Pilot& p, Vec3f at, float reach);
 
+// A node standing in lava or slime itself.
+bool nav_harm_at(const NavGraph& g, int32_t node);
+
+// SLIME AT THE ANKLES ON A PROVED WALK: whether the walk link `l` from `S` to `B` crosses slime no
+// deeper than his feet (a lift's dry plate in a pool of it), the guard at the lip standing aside
+// from `kWadeNear` units before it. Never lava.
+inline constexpr float kWadeNear = 56;
+bool wades_over(const Pilot& p, const PilotSense& s, const NavLink& l, Vec3f S, Vec3f B);
+
+// Such a link's way with him in the air on it, or on the ground near its lip `S`.
+bool drop_by_harm(const Pilot& p, const PilotSense& s, const NavLink& l, Vec3f S, Vec3f B);
+
 // THE DROP OVER LAVA: on a link `l` down from `S` to `B` with lava or slime under its way, whether
 // a run off the lip from where he stands lands at `B` past it, by the move itself, his view on it;
 // true in the air on the way down. The brink guard stands aside for it: it let go of the forward
