@@ -2,10 +2,12 @@
 // a wall hinged at a pit's edge that falls across it once named is a bridge whose nodes stand on
 // it where it lies turned, and the far side is reached over it; one too narrow to walk on is none.
 // One that rests as a ramp is a floor where it rests. And a fan is harm where it turns, not where
-// its model is drawn.
+// its model is drawn. And a wall a name puts up across a pit is a floor too, one standing on the
+// pit's floor is not.
 //
 // ge:summary Test: a wall that turns down across a pit is a floor in the bots' nav
-// ge:keywords test turned_floors turned_floor_nodes ramp drawbridge func_door_rotating map-nav q2
+// ge:keywords test walls_put_up func_wall turned_floors turned_floor_nodes ramp drawbridge
+// ge:keywords func_door_rotating map-nav q2
 // ge:skill bots shooterbots testing
 #include <algorithm>
 #include <cstdint>
@@ -15,15 +17,20 @@
 #include <vector>
 
 #include "bot/brain/map_nav.hpp"
+#include "bot/brain/map_nav_parts.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "shooter/hull_world.hpp"
+#include "shooter/world.hpp"
+#include "shooter_loop_bench.hpp"
 #include "shooters_edge/q1/bots/q1_maps.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 
 namespace br = ge::brush;
+namespace lb = ge::test::loop;
 namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;
 namespace sv = shooters_edge::server;
@@ -47,10 +54,14 @@ br::Entity entity(std::vector<std::pair<std::string, std::string>> pairs) {
 // With `trap` it is the floor over the pit, a leaf hinged along the south wall that falls when the
 // trigger on it (model 3) is stepped in.
 // With `hung` it is a bridge across the pit on four posts, let down for a time by its name.
-enum class Door : uint8_t { wall, ramp, trap, hung };
+// With `plate` it is drawn lying across the pit, and starts turned up.
+// With `put_up` it is a slab across it that is not there until named, with `block` one as wide that
+// stands on the pit's floor.
+enum class Door : uint8_t { wall, ramp, trap, hung, plate, put_up, block };
 std::shared_ptr<const br::Map> pit(float width, Door door, const char* wait) {
   const bool ramp = door == Door::ramp, trap = door == Door::trap;
-  const bool hung = door == Door::hung;
+  const bool hung = door == Door::hung, plate = door == Door::plate;
+  const bool block = door == Door::block, put_up = door == Door::put_up || block;
   br::BrushWorld w;
   w.models.resize(trap ? 4 : 3);
   auto& m = w.models[0];
@@ -76,6 +87,11 @@ std::shared_ptr<const br::Map> pit(float width, Door door, const char* wait) {
     w.models[3].push_back(box(-32, -128, 0, 384, 128, 64));
     w.entities.push_back(
         entity({{"classname", "trigger_multiple"}, {"model", "*3"}, {"target", "down"}}));
+  } else if (plate) {
+    w.models[1].push_back(box(0, -width / 2, -8, 376, width / 2, 8));
+  } else if (put_up) {
+    const float top = block ? -128.0f : 0.0f, under = block ? -200.0f : -72.0f;
+    w.models[1].push_back(box(0, -width / 2, under, 384, width / 2, top));
   } else if (hung) {
     w.models[1].push_back(box(0, -width / 2, -16, 384, width / 2, 0));
     for (const float x : {8.f, 368.f})
@@ -93,16 +109,23 @@ std::shared_ptr<const br::Map> pit(float width, Door door, const char* wait) {
                                  {"lip", "100"},
                                  {"wait", "4"},
                                  {"targetname", "down"}}));
+  else if (put_up)
+    w.entities.push_back(entity({{"classname", "func_wall"},
+                                 {"model", "*1"},
+                                 {"spawnflags", "3"},
+                                 {"targetname", "down"}}));
   else
     w.entities.push_back(entity({{"classname", "func_door_rotating"},
                                  {"model", "*1"},
                                  {"origin", ramp   ? "384 0 0"
                                             : trap ? "192 -120 -8"
                                                    : "8 0 -8"},
-                                 {"spawnflags", trap ? "64" : "128"},
-                                 {"distance", ramp   ? "33"
-                                              : trap ? "-90"
-                                                     : "90"},
+                                 {"spawnflags", trap    ? "64"
+                                                : plate ? "129"
+                                                        : "128"},
+                                 {"distance", ramp            ? "33"
+                                              : trap || plate ? "-90"
+                                                              : "90"},
                                  {"wait", wait},
                                  {"targetname", "down"}}));
   // A fan turning under the ceiling, its model drawn round its axis.
@@ -124,15 +147,33 @@ struct Built {
   sv::RulesRunner r = sv::q2_runner(sv::make_q2_server({}));
   sv::MapSpec spec;
   std::unique_ptr<sb::MapNav> nav = std::make_unique<sb::MapNav>();
-  explicit Built(float width, Door door = Door::wall, const char* wait = "-1") {
+  // `turned`: come back to with the door already turned (its angles as it lies).
+  explicit Built(float width, Door kind = Door::wall, const char* wait = "-1",
+                 const sh::Vec3f* turned = nullptr) {
     r.console("deathmatch 1");
     spec.name = "pit";
-    spec.brushes = pit(width, door, wait);
+    spec.brushes = pit(width, kind, wait);
     nav->hatch_drops = true;  // as in a campaign
     std::string error;
     CHECK_MSG(r.start(spec, error), error);
+    door = way_door();
+    if (turned != nullptr) r->sv.edicts[static_cast<size_t>(door)].angles = *turned;
     CHECK_MSG(sb::build_map_nav(*r, spec, bt::quake_maps(), "info_player_deathmatch", *nav, error),
               error);
+  }
+  int door = -1;  // the turning door's entity
+  int way_door() const {
+    // (Past the world, whose model index is the first of its own list.)
+    for (size_t e = 1; e < r->sv.edicts.size(); e++) {
+      const sh::Edict& d = r->sv.edicts[e];
+      if (!d.free && d.modelindex > 0 && r->models[static_cast<size_t>(d.modelindex)] == "*1")
+        return static_cast<int>(e);
+    }
+    return -1;
+  }
+  // Whether bridge `b` is one the way takes for turned from where it started.
+  bool moved(const sb::NavBridge& b) const {
+    return length(r->sv.edicts[static_cast<size_t>(b.ent)].angles - b.spawn_angles) >= 1;
   }
   const sb::NavBridge* ramp() const {
     for (const sb::NavBridge& b : nav->bridges)
@@ -242,4 +283,50 @@ TEST(a_fan_under_the_roof_harms_no_floor_where_its_model_was_drawn) {
     CHECK(n.links > 0);
   }
   CHECK(by_the_middle > 0);
+}
+
+// jail3's bridge over the lava, turned down for good by its button: come back to, he took it for
+// still up as it lay, and the way to the unit's fourth map was shut to him.
+TEST(a_bridge_met_already_turned_down_on_a_map_come_back_to_is_open) {
+  const sh::Vec3f as_drawn{0, 0, 0}, fallen{90, 0, 0};
+  const Built up(96, Door::plate), down(96, Door::plate, "-1", &as_drawn);
+  CHECK(up.nav->bridges.size() == 1 && down.nav->bridges.size() == 1);
+  CHECK(!up.moved(up.nav->bridges[0]));
+  CHECK(down.moved(down.nav->bridges[0]));
+  // And the wall that falls across its pit.
+  const Built wall(96), lies(96, Door::wall, "-1", &fallen);
+  CHECK(wall.ramp() != nullptr && lies.ramp() != nullptr);
+  CHECK(!wall.moved(*wall.ramp()));
+  CHECK(lies.moved(*lies.ramp()));
+}
+
+// hangar1's bridge slides in under the landings at its ends, 8 units over its top.
+TEST(a_landing_over_a_bridge_is_none_of_the_bridge) {
+  const std::vector<sh::Brush> landing{lb::box({-256, -256, -64}, {0, 256, 8})};
+  const sh::HullData clip = sh::build_box_hull(landing, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld world;
+  world.solids[0].clip_hull = clip.hull();
+  world.solids[0].mins = {-256, -256, -64};
+  world.solids[0].maxs = {0, 256, 8};
+  world.count = 1;
+  using sb::map_nav_parts::stands_over;
+  CHECK(stands_over(world, {-64, 0, 33}, 0));
+  CHECK_MSG(!stands_over(world, {64, 0, 33}, 0), "over the bridge alone nothing else holds him up");
+  CHECK_MSG(!stands_over(world, {-64, 0, 33}, 8), "a floor flush with the bridge is its own");
+}
+
+// lab's maintenance bridge: not there until its button is pressed, it was no floor to the nav, and
+// the two switches past it were out of his reach for the whole map.
+TEST(a_wall_put_up_across_a_pit_is_a_floor_shut_till_then) {
+  const Built b(176, Door::put_up);
+  const auto& bridges = b.nav->bridges;
+  const auto up = std::find_if(bridges.begin(), bridges.end(),
+                               [](const sb::NavBridge& br) { return br.wall == 1; });
+  CHECK_MSG(up != bridges.end() && up->lit && !up->own.empty(), "no floor on the wall put up");
+  const int32_t east = sb::nav_nearest(b.nav->graph, {520, 0, 24});
+  CHECK_MSG(east >= 0 && b.nav->main.reached(east), "the floor past it is not reached over it");
+  const Built low(176, Door::block);
+  CHECK_MSG(std::none_of(low.nav->bridges.begin(), low.nav->bridges.end(),
+                         [](const sb::NavBridge& br) { return br.wall > 0; }),
+            "a block on the pit's floor was taken for a bridge over it");
 }

@@ -35,6 +35,21 @@ bool trigger_waits(const EntityBlock& b) {
   return sf != nullptr && (std::atoi(sf) & kTriggerWaits) != 0;
 }
 
+int way_monster_near(const BotView& s, sh::Vec3f at, float within) {
+  int best = -1;
+  for (int e = s.sv.set.maxclients + 1; e < s.sv.num_edicts; e++) {
+    const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
+    const bool monster = (d.flags & sh::kFlagMonster) != 0 || d.solid == sh::kSolidSlidebox;
+    if (d.free || !monster || d.health <= 0) continue;
+    const float far = way_parts::dist(d.origin, at);
+    if (far < within) {
+      best = e;
+      within = far;
+    }
+  }
+  return best;
+}
+
 void way_gate_names(WayStep& st, const char* name, const std::vector<EntityBlock>& blocks,
                     const BotView& s) {
   constexpr size_t kMostNames = 8;  // a chain of wakers is a few names long
@@ -59,19 +74,7 @@ void way_gate_names(WayStep& st, const char* name, const std::vector<EntityBlock
     for (const std::string& gn : st.gate) gates = gates || gn == dt;
     if (!gates) continue;
     const sh::Vec3f at = way_parts::origin_of(org);
-    int best = -1;
-    float best_d = kSpawnNear;
-    for (int e = s.sv.set.maxclients + 1; e < s.sv.num_edicts; e++) {
-      const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
-      const bool monster = (d.flags & sh::kFlagMonster) != 0 || d.solid == sh::kSolidSlidebox;
-      if (d.free || !monster || d.health <= 0) continue;
-      const sh::Vec3f dd = d.origin - at;
-      const float far = sh::length(dd);
-      if (far < best_d) {
-        best = e;
-        best_d = far;
-      }
-    }
+    const int best = way_monster_near(s, at, kSpawnNear);
     if (best >= 0) st.gate_dead.push_back(best);
   }
   st.left_until = kWayForever;
@@ -578,6 +581,19 @@ bool way_lit_bridge(WayThrough& w, const MapNav& nav, int e) {
   return false;
 }
 
+int way_wall_floor(WayThrough& w, const MapNav& nav, const char* model) {
+  for (const NavBridge& br : nav.bridges)
+    if (br.wall > 0 && br.wall == std::atoi(model + 1)) {
+      w.locked.push_back(br.ent);
+      w.locked_at.push_back(br.spawn);
+      w.locked_turns.push_back(kLockedUnmet);
+      w.locked_back.push_back(0);
+      for (const int32_t n : br.nodes) w.node_door[static_cast<size_t>(n)] = br.ent;
+      return br.ent;
+    }
+  return -1;
+}
+
 std::vector<uint8_t> way_shut_trap(const NavGraph& g, const std::vector<uint8_t>& core,
                                    const std::vector<int32_t>& barred) {
   const size_t nn = g.nodes.size();
@@ -688,6 +704,12 @@ bool way_prey_trapped(const std::vector<uint8_t>& trap, const std::vector<uint8_
 void way_raised_walls(WayThrough& w, Fighter& f, const NavGraph& g, const BotView& s) {
   std::erase_if(w.raised, [&](const WayThrough::RaisedWall& r) {
     const int e = way_parts::edict_of(s, r.model.c_str());
+    if (r.floor >= 0) {
+      const bool put_up = std::any_of(r.steps.begin(), r.steps.end(),
+                                      [&](int k) { return w.steps[static_cast<size_t>(k)].done; });
+      if (e >= 0 || put_up) w.met.push_back(r.floor);
+      return e >= 0 || put_up;
+    }
     if (e < 0) return false;
     const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
     w.locked.push_back(e);

@@ -107,9 +107,11 @@ struct OnMap {
 };
 
 bool enter(OnMap& m, const sv::RulesRunner& r, const sv::MapSpec& map, const UnitOptions& opt,
-           int entered, const std::vector<std::string>& been, UnitMap& um, std::string& error) {
+           int entered, const std::vector<std::string>& been, const std::vector<std::string>& used,
+           UnitMap& um, std::string& error) {
   const sv::RulesCommon& s = *r;
   m.nav = std::make_unique<MapNav>();
+  m.nav->hatch_drops = true;  // its floor doors open drops, its flooded ways are swum in a breath
   m.nav->move = q2_nav_move(0);
   // The map's own pull (space's 100): its jumps are proven at it.
   m.nav->move.gravity = s.sv.set.move.gravity;
@@ -160,6 +162,7 @@ bool enter(OnMap& m, const sv::RulesRunner& r, const sv::MapSpec& map, const Uni
     f.bot.pilot.pilot.set.fall_walk = 0.6f;  // and an open climb, whose turns a run misses
     hunt_init(f, s);
     b.way.been = been;
+    b.way.used = used;
     b.way.complete = opt.complete;
     b.way.complete_until = s.sv.time + opt.map_seconds * 0.75;
     if (opt.complete) way_complete_init(f, nav, s, spec);
@@ -391,6 +394,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
   // before it (`before`) and the one `first` names after its `$` (a start as if arrived from there,
   // `base2$base1`), then each one he leaves.
   std::vector<std::string> been = opt.before;
+  std::map<std::string, std::vector<std::string>> used;  // the exits taken, by map
   if (const size_t d = opt.first.find('$'); d != std::string::npos) {
     std::erase(been, opt.first.substr(d + 1));
     been.push_back(opt.first.substr(d + 1));
@@ -398,7 +402,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
   for (int mi = 0; mi < opt.maps; mi++) {
     OnMap m;
     UnitMap um;
-    if (!enter(m, rules, map, opt, mi, been, um, r.error)) {
+    if (!enter(m, rules, map, opt, mi, been, used[map.name], um, r.error)) {
       r.error = "run_q2_unit: " + map.name + ": " + r.error;
       return r;
     }
@@ -689,6 +693,8 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
       break;
     }
     been.push_back(map.name);
+    // With the place it leads to, as the map's own exits name theirs: `jail4$jail3b`.
+    used[map.name].push_back(q->next_spawn.empty() ? asked : asked + '$' + q->next_spawn);
     if (!opt.load(opt.load_ctx, bare(asked), map, r.error)) {
       r.error = "run_q2_unit: " + asked + ": " + r.error;
       return r;

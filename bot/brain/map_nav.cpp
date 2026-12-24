@@ -205,12 +205,17 @@ bool called_lift(const ge::shooter::MapSpec& spec, const std::vector<sb::EntityB
            tb.maxs.y > bm.mins.y - kBeside && tb.mins.y < bm.maxs.y + kBeside && tb.maxs.z > feet &&
            tb.mins.z < feet + sh::kPlayerMaxs.z - sh::kPlayerMins.z;
   };
+  // Or one a clock works (jail3's under the pyramid, up and down every 12 s): it comes by itself.
+  const auto clock = [](const sb::EntityBlock& t) {
+    const char* tc = sb::block_value(t, "classname");
+    return tc != nullptr && std::strcmp(tc, "func_timer") == 0;
+  };
   for (const sb::EntityBlock& t : blocks) {
     if (!fires(t, name)) continue;
-    if (in_shaft(t)) return true;
+    if (in_shaft(t) || clock(t)) return true;
     const char* by = sb::block_value(t, "targetname");
     for (const sb::EntityBlock& u : blocks)
-      if (by != nullptr && fires(u, by) && in_shaft(u)) return true;
+      if (by != nullptr && fires(u, by) && (in_shaft(u) || clock(u))) return true;
   }
   return false;
 }
@@ -277,6 +282,8 @@ AbsBox abs_box(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec& sp
 
 // A turning plate this thick or less is a bridge (base2's is 40 units), units.
 constexpr float kTurnPlate = 48;
+// The start of a turning bridge met already turned down: angles no edict has.
+constexpr sh::Vec3f kTurnedDown{1e9F, 1e9F, 1e9F};
 constexpr float kSlabThick = 128;  // a slab that slides shut into a bridge, at most this thick
 
 bool liquid(int contents) {
@@ -659,7 +666,9 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
     br.ent = e;
     br.spawn = de.origin;
     br.turns = true;
-    br.spawn_angles = de.angles;
+    // On a map come back to it may lie turned down already (jail3's over the lava, its button
+    // pressed on his first visit): moved, then, for no place it can stand is where it started.
+    br.spawn_angles = length(de.angles) < 1 ? kTurnedDown : de.angles;
     bridges.push_back(br);
   }
   // The walls a name switches on that start off and are plates: a floor where the map drew them,
@@ -1365,6 +1374,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   open_doors_as_floor(s, spec, out.tracer.get(), blocks, out.world, out.bridges, sunk, covers);
   map_nav_parts::turned_floors(s, spec, out.tracer.get(), blocks, out.world, out.bridges,
                                out.rest_ramps, out.trap_lips);
+  map_nav_parts::walls_put_up(s, spec, out.tracer.get(), blocks, out.world, out.bridges);
   add_walls(s, spec, out.tracer.get(), blocks, out.world);
   out.movers = movers_of(s, spec, out.tracer.get(), blocks, sunk, covers);
   sb::nav_trap_floors(out.movers, out.world, out.bridges);
@@ -1396,8 +1406,9 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
                             ? s.models[static_cast<size_t>(mi)].c_str()
                             : nullptr;
     AbsBox ab = abs_box(s, spec, br.ent, model);
-    if ((br.turns || br.lit) && model != nullptr) {  // turned up or off now: as the map drew it
-      const ModelBox mb = model_box(spec, std::atoi(model + 1));
+    if (br.wall > 0 || ((br.turns || br.lit) && model != nullptr)) {
+      // Turned up or off now: as the map drew it.
+      const ModelBox mb = model_box(spec, br.wall > 0 ? br.wall : std::atoi(model + 1));
       ab = {br.spawn + mb.mins, br.spawn + mb.maxs};
     }
     // Out, and a player's half-width beyond its edge (a node there stands on it too).
@@ -1410,7 +1421,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
     for (size_t n = 0; n < out.graph.nodes.size() && !br.ramp; n++) {
       const sh::Vec3f o = out.graph.nodes[n].origin;
       if (o.x >= lo.x && o.x <= hi.x && o.y >= lo.y && o.y <= hi.y && o.z >= hi.z &&
-          o.z <= hi.z + 40)
+          o.z <= hi.z + 40 && !map_nav_parts::stands_over(out.world, o, hi.z))
         br.nodes.push_back(static_cast<int32_t>(n));
     }
     // The ones it alone holds up: the box traced down in the map's own solids (the world, solid
@@ -1846,7 +1857,10 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
       out.gaps_made = sb::nav_add_gap_tricks(out.world, out.move, graph, gaps, back);
     }
   }
-  if (out.hatch_drops) sb::nav_pit_jumps(out.world, out.move, set, out.harm, graph);
+  if (out.hatch_drops) {
+    sb::nav_pit_jumps(out.world, out.move, set, out.harm, graph);
+    sb::nav_pocket_jumps(out.world, out.move, set, out.harm, graph);
+  }
   // OUT OF A PIT BY ROCKET (shooterbots/escape.hpp): from every liquid at least waist deep, a
   // rocket fired down at the surface throws a swimmer backed against the wall onto the ledge behind
   // him (dm2's lava under the red armour has no other way out); landing on the main part's dry

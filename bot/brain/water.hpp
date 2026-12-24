@@ -6,7 +6,9 @@
 //   the surface for `kBreathe_s` and goes on as it was going: a person comes up for air, he does
 //   not give his swim up. Not out by the rise's time and `kRiseSlack_s` (a ledge's lip, a grate),
 //   it gives the rise up for `kSurfaceRetry_s` and takes the shorter way out. Under a ceiling, a
-//   walk along a pool's floor turns up and out by the map's swim field (drowning starts at 12 s).
+//   walk along a pool's floor turns up and out by the map's swim field (drowning starts at 12 s),
+//   unless a campaign's way he swims has air ahead within the breath he has left (`air_ahead_s`;
+//   jail4's flooded pipe, 14 s long, was turned back from half-way every time).
 // - A DIVE (an item in a pocket only the water reaches, swum on the item's own field) is given up
 //   when it has been in the water `kDiveLate_s` longer than its swim's planned time (held under a
 //   ledge it cannot climb, or lost), or when it is short of air and the way back out is shorter
@@ -32,27 +34,46 @@ constexpr float kSurfaceLook = 320;    // open water's top looked for this far o
 constexpr float kRise = 100;           // a swimmer rises about this fast, units/s
 constexpr double kRiseSlack_s = 2;     // out of the water this long past the rise's time, or not
 constexpr double kSurfaceRetry_s = 6;  // a rise given up is not tried again for this long
+constexpr float kSwim = 150;           // a swimmer gets on about this fast, units/s
+constexpr double kBreath_s = 12;       // drowning starts once the head has been under this long
+constexpr int kGaspShare = 3;          // of his health, one part of so many spent on a way worth it
 constexpr float kAirReach = 128;       // air up a gap this far to the side of the head is found too
 constexpr double kDiveMost_s = 8;      // no dive whose swim is longer than this
 constexpr double kDiveLate_s = 3;      // a dive this far behind its swim's time is given up
 constexpr double kDiveRetry_s = 30;    // and not tried again for this long
 
+// Whether a body with its head at `head` rises `up` units with nothing solid over its corners.
+template <class Contents>
+bool body_rises(const Contents& contents, sh::Vec3f head, float up) {
+  constexpr float kHalf = 15;  // the player's box, a unit in from its sides
+  for (int corner = 0; corner < 4; corner++) {
+    const float x = head.x + ((corner & 1) != 0 ? kHalf : -kHalf);
+    const float y = head.y + ((corner & 2) != 0 ? kHalf : -kHalf);
+    for (int step = 0; step * 8 <= static_cast<int>(up); step++)
+      if (contents(sh::Vec3f{x, y, head.z + static_cast<float>(step * 8)}) == sh::kContentsSolid)
+        return false;
+  }
+  return true;
+}
+
 // The nearest air over the water about a swimmer whose head is at `head`: straight up, else up
-// a column within `kAirReach` to the side (rings of 32 units, eight ways round) that the head
+// a column within `kAirReach` to the side (rings of 16 units, eight ways round) that the head
 // reaches through water, nothing solid between. `contents(p)` reads the world's contents at a
 // point (sh::kContents*). False when there is none: no air within reach, or a ceiling everywhere.
-// A narrow gap beside a flooded way's ceiling drowned bots that looked only straight up.
+// A narrow gap beside a flooded way's ceiling drowned bots that looked only straight up. The column
+// has his body's width: a point's way up the edge of jail4's round shaft held him against the
+// pipe's ceiling beside it, his shoulder under the rock.
 template <class Contents>
 bool air_near(const Contents& contents, sh::Vec3f head, sh::Vec3f& at) {
   constexpr float kWays[8][2] = {{1, 0},  {0.7071f, 0.7071f},   {0, 1},  {-0.7071f, 0.7071f},
                                  {-1, 0}, {-0.7071f, -0.7071f}, {0, -1}, {0.7071f, -0.7071f}};
   float best = 1e30f;
-  for (int ring = 0; ring * 32 <= static_cast<int>(kAirReach); ring++) {
-    const auto r = static_cast<float>(ring * 32);
+  for (int ring = 0; ring * 16 <= static_cast<int>(kAirReach); ring++) {
+    const auto r = static_cast<float>(ring * 16);
     for (int w = 0; w < (ring == 0 ? 1 : 8); w++) {
       const sh::Vec3f side{head.x + kWays[w][0] * r, head.y + kWays[w][1] * r, head.z};
       bool open = true;  // the way across at the head's height: through water or air
-      for (int k = 1; k * 16 <= ring * 32 && open; k++) {
+      for (int k = 1; k <= ring && open; k++) {
         const float u = static_cast<float>(k * 16) / r;
         open = contents(sh::Vec3f{head.x + (side.x - head.x) * u, head.y + (side.y - head.y) * u,
                                   head.z}) != sh::kContentsSolid;
@@ -65,6 +86,7 @@ bool air_near(const Contents& contents, sh::Vec3f head, sh::Vec3f& at) {
         const int c = contents(p);
         if (c == sh::kContentsSolid) break;  // a ceiling over this column
         if (c == sh::kContentsEmpty) {
+          if (!body_rises(contents, side, up)) break;
           best = r + up;
           at = p;
           break;
@@ -85,6 +107,33 @@ bool in_harm(const BotView& s, sh::Vec3f origin, int waterlevel);
 // dives or swims out this command. Call every command, alive or dead.
 bool water_way(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, int msec,
                ge::ai::Why* why, sh::Vec3f& way);
+
+// How long past `kBreath_s` a campaign's swimmer with `health` goes on without air, s: drowning
+// takes 2, 4, 6... a second, n (n + 1) in n seconds, and he spends a third of what he has.
+inline double gasp_s(float health) {
+  int n = 0;
+  while (static_cast<float>((n + 1) * (n + 2) * kGaspShare) <= health) n++;
+  return n;
+}
+
+// How long the swim along `route` from its place `k` on takes, from `from`, till his head is in air
+// again, s; -1: no air on the rest of it, nor out of its end by the map's swim field `out` (a goal
+// under a pool's top). `contents(p)` as `air_near`'s.
+template <class Contents>
+float air_ahead_s(const Contents& contents, const NavGraph& g, const std::vector<int32_t>& route,
+                  size_t k, sh::Vec3f from, const SwimField* out = nullptr) {
+  constexpr float kHead =
+      54;  // a swim node's cell and the head over it: air there, he rises into it
+  float way = 0;
+  for (size_t n = k; n < route.size(); n++) {
+    const sh::Vec3f at = g.nodes[static_cast<size_t>(route[n])].origin;
+    way += sh::length(at - from);
+    from = at;
+    if (contents(sh::Vec3f{at.x, at.y, at.z + kHead}) == sh::kContentsEmpty) return way / kSwim;
+  }
+  const int32_t on = out != nullptr && k < route.size() ? swim_steps(*out, from) : -1;
+  return on < 0 ? -1 : (way + static_cast<float>(on) * out->cell) / kSwim;
+}
 
 // Whether his head has been under past `kAir_s`, or he is on his way up for a breath: the way to
 // air comes before any errand.

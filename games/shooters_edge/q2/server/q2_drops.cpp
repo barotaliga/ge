@@ -200,6 +200,26 @@ void fight_death_drops(Q2Server& s, int slot) {
   }
 }
 
+namespace {
+
+// A spawner's item set on the floor under it, or left to fall on when none is near; one made in a
+// solid is gone.
+void set_down(Q2Server& s, Q2Drop& d) {
+  constexpr float kReach = 128, kHalf = 15;
+  const sh::Vec3f half{kHalf, kHalf, kHalf};
+  const ge::classic::Q2Trace t = map_trace(s, d.origin, half * -1.0f, half,
+                                           d.origin - sh::Vec3f{0, 0, kReach}, kWorldMask, -1);
+  d.set_down_at = 0;
+  if (t.start_solid) {
+    d.live = false;
+    return;
+  }
+  d.origin = t.end;
+  d.resting = t.fraction < 1 && sh::dot(d.velocity, d.velocity) == 0;
+}
+
+}  // namespace
+
 void fight_drops(Q2Server& s) {
   const float gravity = static_cast<float>(s.cvars.find("sv_gravity")->number);
   const float lo[3] = {-kItemHalf, -kItemHalf, -kItemHalf};
@@ -211,6 +231,10 @@ void fight_drops(Q2Server& s) {
       continue;
     }
     if (d.resting) continue;
+    if (d.set_down_at > 0) {
+      if (s.level_time + 0.001 >= d.set_down_at) set_down(s, d);
+      continue;
+    }
     q2_hold_speed(s, d.velocity);
     d.velocity.z -= gravity * s.step;
     const sh::Vec3f to = d.origin + d.velocity * s.step;
@@ -294,6 +318,16 @@ Q2Drop* fight_drop_at(Q2Server& s, sh::Vec3f at, const std::string& classname) {
     return &d;
   }
   return nullptr;
+}
+
+Q2Drop* fight_place_at(Q2Server& s, sh::Vec3f at, const std::string& classname,
+                       sh::Vec3f velocity) {
+  constexpr double kHangs_s = 0.2;
+  Q2Drop* d = fight_drop_at(s, at, classname);
+  if (d == nullptr) return nullptr;
+  d->velocity = velocity;
+  d->set_down_at = d->takeable_at = s.level_time + kHangs_s;
+  return d;
 }
 
 }  // namespace shooters_edge::server

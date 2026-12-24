@@ -622,17 +622,21 @@ bool swim_wet(const SwimField& f, Vec3f p) {
 
 namespace {
 
-// The cell at `p` with a way out, or its neighbour nearest the exit (-1: none); `steps` the steps
-// from there (one more from a neighbour), `here` whether it is the cell at `p` itself.
+// The cell at `p` with a way out, or its neighbour nearest the exit (-1: none), one across a face
+// before one across an edge or a corner; `steps` the steps from there (one more from a neighbour),
+// `here` whether it is the cell at `p` itself.
 int64_t way_cell(const SwimField& f, Vec3f p, int32_t& steps, bool& here) {
   if (f.next.empty()) return -1;
   const int32_t ci = static_cast<int32_t>(std::floor((p.x - f.lo.x) / f.cell));
   const int32_t cj = static_cast<int32_t>(std::floor((p.y - f.lo.y) / f.cell));
   const int32_t ck = static_cast<int32_t>(std::floor((p.z - f.lo.z) / f.cell));
   // The cell it is in, or the neighbour nearest its exit (a swimmer at the surface is in a dry
-  // cell with the water's top cell under it).
+  // cell with the water's top cell under it). Across a corner lies rock as often as water: under
+  // the ceiling of jail4's flooded pipe, a hair into the cells above it, he pressed up at a cell
+  // of the shaft beyond the corner until the map's end.
   int64_t best = -1;
   int32_t best_steps = 0;
+  bool best_face = false;
   for (int32_t k = ck - 1; k <= ck + 1; k++)
     for (int32_t j = cj - 1; j <= cj + 1; j++)
       for (int32_t i = ci - 1; i <= ci + 1; i++) {
@@ -642,10 +646,13 @@ int64_t way_cell(const SwimField& f, Vec3f p, int32_t& steps, bool& here) {
                 static_cast<size_t>(f.nx) +
             static_cast<size_t>(i);
         if (f.exit_node[c] < 0) continue;
-        const int32_t st = f.steps[c] + ((i == ci && j == cj && k == ck) ? 0 : 1);
-        if (best < 0 || st < best_steps) {
+        const int off = (i != ci ? 1 : 0) + (j != cj ? 1 : 0) + (k != ck ? 1 : 0);
+        const int32_t st = f.steps[c] + (off == 0 ? 0 : 1);
+        const bool face = off <= 1;
+        if (best < 0 || (face && !best_face) || (face == best_face && st < best_steps)) {
           best = static_cast<int64_t>(c);
           best_steps = st;
+          best_face = face;
         }
       }
   if (best < 0) return -1;

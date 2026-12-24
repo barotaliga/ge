@@ -2577,7 +2577,7 @@ window on a solid wall. Both are drawn as glass here, over the finished world.
   stencil). The depth at a pixel is how far its mirrored ray goes, so a silhouette in a pane is as
   sharp as one in the room, and nothing is searched for. A pane that leans (waves, carving) reads
   the depth beside its pixel, at most three times. A plane sorts the still triangles once, the first
-  time it is seen; the parts that move are drawn where they stand. At most four planes a frame, those
+  time it is seen; the parts that move are drawn where they stand. At most eight planes a frame, those
   that fill the most of the view, of at most 127 a level.
 - **The sky's faces hide what lies behind them.** A level shows its sky on faces that have rooms
   behind them, which no eye sees. They are handed over apart (`set_glass_level`'s `sky`), drawn after
@@ -2590,9 +2590,10 @@ window on a solid wall. Both are drawn as glass here, over the finished world.
   (a softened texel keeps the nearest of what it covers; where it has, the sharp room is asked), and
   what lies far behind the place only where nothing at its own distance is found, so that the sky's
   colour stays off a wall beside it.
-- **Without the level's triangles** the ray is searched for in the cube (`wall_along`): dearer, and
-  ragged along far edges at 1440p, since a texel of the cube is then wider than a pixel. Following
-  hidden rays there until they came out cost 1.6 ms more on the Mac and was ragged still.
+- **Where the level is not drawn for a pane** (a slab's rim, a ninth plane in the view, a level never
+  handed over) the ray's end is guessed from the cube in four steps (`wall_near`): right on a flat
+  wall, loose at its edges. A search along the ray was tried in its place: dearer, and ragged along
+  far edges at 1440p all the same, since a texel of the cube is then wider than a pixel.
 - **How the rooms are kept**: `GlassSettings::fine` 2 draws a room twice as finely as it is kept, which
   smooths its own edges at no cost while one looks. No second view of its colours is drawn while one looks: a new room takes a face a frame,
   then a face every 12 frames keeps it true to lamps and doors. The screen's own reflections were not

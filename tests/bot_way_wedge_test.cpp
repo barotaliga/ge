@@ -13,6 +13,7 @@
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/pilot_movers.hpp"
 #include "bot/brain/way_gates.hpp"
+#include "bot/brain/way_parts.hpp"
 #include "bot/brain/way_through.hpp"
 #include "check.hpp"
 #include "shooter_loop_bench.hpp"
@@ -105,6 +106,42 @@ TEST(a_body_that_holds_him_up_is_gone_round_until_it_moves) {
   CHECK(way.bodies.empty() && way.closed_shut.empty());
 }
 
+// lab's hanging prisoner: shoved aside and walking back at it he was never still, 40 units to and
+// fro.
+TEST(a_body_he_sways_before_is_gone_round_too) {
+  Floor x({});
+  sh::Edict& b = x.bench.ent(x.body);
+  b.origin = {33, 0, 24};
+  b.mins = sh::kPlayerMins;
+  b.maxs = sh::kPlayerMaxs;
+  b.solid = sh::kSolidSlidebox;
+  b.health = 100;
+  sb::WayThrough way;
+  sb::Wedge w;
+  const sb::BotView s(*x.view);
+  sh::Edict& e = x.bench.sv.edicts[1];
+  const sh::Vec3f from = e.origin;
+  for (int i = 0; i <= 30; i++) {
+    e.origin.y = from.y + ((i / 4) % 2 == 0 ? -20.0f : 20.0f);
+    sh::MoveCmd cmd;
+    cmd.forward = 400;
+    sb::unwedge(w, *x.f, s, 1, 1 + 0.1 * i, cmd, false, &way);
+    if (i == 20) CHECK(way.bodies.empty());  // two seconds of it: a shove may do
+  }
+  CHECK_MSG(way.bodies.size() == 1, "a body he swayed before for 3 s was not noted (body_sways)");
+  // The one he fights is no obstacle to go round.
+  x.f->bot.target = x.body;
+  way.bodies.clear();
+  w = {};
+  for (int i = 0; i <= 40; i++) {
+    e.origin.y = from.y + ((i / 4) % 2 == 0 ? -20.0f : 20.0f);
+    sh::MoveCmd cmd;
+    cmd.forward = 400;
+    sb::unwedge(w, *x.f, s, 1, 10 + 0.1 * i, cmd, false, &way);
+  }
+  CHECK(way.bodies.empty());
+}
+
 TEST(a_corner_with_one_way_out_is_left_by_it) {
   // Walls to the east, north and south of him: only west is open, and he presses east.
   Floor x(
@@ -174,6 +211,14 @@ TEST(a_raised_lift_a_few_units_over_the_way_is_stepped_round) {
   const sh::Vec3f by = sb::pilot_parts::pillar_by(p, s, lift, 0, 1);
   CHECK_MSG(by.x == 0 && by.y < -5 && by.y > -16,
             "a raised lift 6 units over the way was not stepped round to the side (pillar_by)");
+  // And a walk along its foot that is a link of its own is not waited for it to sink: he stood 4
+  // minutes by one that nobody would call down.
+  g.movers[0].sinks = true;
+  p.set.under_plat = true;
+  sb::NavLink l = g.links[0];
+  l.mover = 5;
+  CHECK_MSG(!sb::pilot_parts::mover_in_way(p, s, l, 0, 1),
+            "a raised lift he walks round was waited for (mover_in_way)");
   now[0].absmin.y -= 40;  // well over it: no step aside clears it
   CHECK(length(sb::pilot_parts::pillar_by(p, s, lift, 0, 1)) == 0);
 }
@@ -184,7 +229,7 @@ TEST(a_wall_put_up_across_the_way_shuts_it_and_is_its_buttons_door) {
   sb::NavGraph g = row({{0, 0, 24}, {32, 0, 24}, {96, 0, 24}, {128, 0, 24}});
   sb::WayThrough way;
   way.steps.emplace_back();
-  way.raised.push_back({"*7", {0}});
+  way.raised.push_back({"*7", {0}, -1});
   sb::way_raised_walls(way, *x.f, g, sb::BotView(*x.view));
   CHECK_MSG(way.locked.empty() && way.raised.size() == 1, "a wall that is off was taken for shut");
   sh::Edict& wall = x.bench.ent(x.body);
@@ -198,4 +243,29 @@ TEST(a_wall_put_up_across_the_way_shuts_it_and_is_its_buttons_door) {
   CHECK_MSG(way.crossings.size() == 2, "the walk through it is not shut each way, and only that");
   CHECK_MSG(way.steps[0].doors.size() == 1,
             "the step that put it up does not know it for its door");
+}
+
+TEST(a_wall_put_up_as_a_floor_is_open_once_its_button_is_pressed) {
+  Floor x({});
+  const sb::NavGraph g = row({{0, 0, 24}, {32, 0, 24}});
+  sb::MapNav nav;
+  sb::NavBridge bridge;
+  bridge.ent = 900;  // a slot no entity has: the server shows no wall that is off
+  bridge.wall = 7;
+  bridge.nodes = {1};
+  nav.bridges.push_back(bridge);
+  sb::WayThrough way;
+  way.node_door.assign(g.nodes.size(), -1);
+  way.steps.emplace_back();
+  CHECK(sb::way_wall_floor(way, nav, "*8") == -1);
+  way.raised.push_back({"*7", {0}, sb::way_wall_floor(way, nav, "*7")});
+  CHECK(way.locked.size() == 1 && way.node_door[1] == 900);
+  sb::way_raised_walls(way, *x.f, g, sb::BotView(*x.view));
+  CHECK_MSG(!sb::way_parts::locked_moved(way, sb::BotView(*x.view), 0),
+            "a bridge not yet up was taken for a floor");
+  way.steps[0].done = true;
+  sb::way_raised_walls(way, *x.f, g, sb::BotView(*x.view));
+  CHECK(way.raised.empty());
+  CHECK_MSG(sb::way_parts::locked_moved(way, sb::BotView(*x.view), 0),
+            "its button pressed, the bridge is still shut to him");
 }
