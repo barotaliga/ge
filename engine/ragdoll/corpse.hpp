@@ -125,12 +125,13 @@ struct Corpse {
   core::Rng rng{1};
   double time = 0;
   int32_t steps = 0;
-  int32_t events_n = 0;   // since the step before the last one ended, blows' among them
-  bool lying = false;     // every piece is borne and slow: fewer small steps do
-  bool squats = false;    // its folded legs hold its trunk up
-  double squat_s = 0;     // how long they have
-  double squat_side = 0;  // and the side he is tipped to, -1 or 1
-  int32_t told = 0;       // how many of them the last step left
+  int32_t events_n = 0;     // since the step before the last one ended, blows' among them
+  bool lying = false;       // every piece is borne and slow: fewer small steps do
+  bool arched = false;      // it has just landed, its trunk still off the ground
+  bool squats = false;      // its folded legs hold its trunk up
+  double squat_s = 0;       // how long they have
+  Vec3 squat_way{0, 0, 0};  // and the way he is tipped
+  int32_t told = 0;         // how many of them the last step left
   std::array<Event, kMaxEvents> events;
 };
 

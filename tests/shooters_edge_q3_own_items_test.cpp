@@ -49,8 +49,13 @@ TEST(ours_are_read_by_name_carried_lying_and_as_items) {
   const auto read = [&](const char* name, sc::Q3OwnPlace place) {
     sc::Q3Thing t;
     CHECK_MSG(sc::q3_read_own_thing(r, name, place, t), std::string(name));
-    CHECK_MSG(t.model.levels.size() == 1 && t.model.levels[0].surfaces.size() == 1,
+    // Whole near by, and two coarser levels for where it is small.
+    CHECK_MSG(t.model.levels.size() == 3 && t.model.levels[0].surfaces.size() == 1,
               std::string(name));
+    const auto tris = [&](size_t level) { return t.model.levels[level].indices.size() / 3; };
+    CHECK_MSG(tris(1) * 2 < tris(0) && tris(2) * 3 < tris(0),
+              std::string(name) + ": " + std::to_string(tris(0)) + " " + std::to_string(tris(1)) +
+                  " " + std::to_string(tris(2)));
     const ge::morph::Model& m = t.model.levels[0];
     CHECK_MSG(m.frames[0].packed_normals.size() == m.vertex_count(), std::string(name));
     // Its material knows what it is made of, for a look that lights it as that.

@@ -82,6 +82,15 @@ struct Q3Wear {
   bool by_row = false;
 };
 
+// Whether the player whose snapshot `me` is holds one of ours before the eye. A free spectator's
+// state still names the weapon it flies with, and it holds nothing; one that follows a player reads
+// that player's state, team and all.
+constexpr bool q3_holds_ours(const Q3Wear* wear, const ge::classic::Q3PlayerState& me) {
+  return wear != nullptr && me.weapon > ge::classic::kQ3WeaponNone &&
+         me.weapon < ge::classic::kQ3WeaponCount && !wear->own[size_t(me.weapon)].empty() &&
+         me.persistant[ge::classic::kQ3PersTeam] != ge::classic::kQ3TeamSpectator;
+}
+
 // Seconds as the nearest whole millisecond.
 constexpr int32_t whole_ms(float seconds) {
   const float ms = seconds * 1000.0f;
