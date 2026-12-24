@@ -298,7 +298,7 @@ glass::Plan panes_of(const World& w, std::vector<glass::Picture>& pictures) {
 bool create_glass_stage(gpu::Device& d, Stage& s, const World& w, const glass::Plan& plan,
                         const std::vector<glass::Picture>& pictures,
                         const gr::GlassSettings& settings, uint32_t width, uint32_t height,
-                        const World& figure) {
+                        const World& figure, bool shape) {
   s.targets = gr::create_targets(d, "glass-lab", width, height);
   s.uniforms = gr::make_buffer(d, "glass-lab.uniforms", sizeof(gr::FrameUniforms),
                                wgpu::BufferUsage::Uniform);
@@ -319,6 +319,14 @@ bool create_glass_stage(gpu::Device& d, Stage& s, const World& w, const glass::P
   if (!s.pipelines.finish(d)) return false;
   gpu::end_load(d);
   gr::set_glass(d, s.glass, plan, pictures);
+  if (shape) {
+    std::vector<float> level;
+    for (uint32_t t = 0; t < w.scene.triangles(); t++) {
+      if (is_glass(w.textures[w.scene.tri_material[t]].stuff)) continue;
+      for (const Vertex& v : triangle(w, t)) level.insert(level.end(), v.at, v.at + 3);
+    }
+    gr::set_glass_level(d, s.glass, level, static_cast<uint32_t>(level.size() / 3));
+  }
   s.frame = gr::frame_group(d, s.frame_layout, s.uniforms, s.sky);
   for (int f = 0; f < 6; f++)
     s.face_frame[f] = gr::frame_group(d, s.frame_layout, s.glass.face_uniforms[f], s.sky);
@@ -374,6 +382,7 @@ Picture draw_glass_stage(gpu::Device& d, Stage& s, const Shot& shot, bool read) 
     gr::encode_glass_keep(s.glass, s.pipelines, s.rec, e, f);
   }
   if (shot.glass) gr::encode_glass_soften(s.glass, s.pipelines, s.rec, e);
+  if (shot.glass) gr::encode_glass_shape(d, s.glass, s.pipelines, s.rec, e);
   if (shot.glass && s.glass.mirror.on) {
     const gr::GlassMirror& m = s.glass.mirror;
     const wgpu::TextureView views[2] = {m.colour_view, m.motion_view};
