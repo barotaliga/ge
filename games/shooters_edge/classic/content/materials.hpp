@@ -47,8 +47,12 @@ struct MaterialSet {
 
 // Every script the files hold, read, then the open map pack's (above; `map` "q3ctfx" or
 // "maps/q3ctfx.bsp", "" any open pack's). A game with no script gives an empty book.
+// Another game's files under the played game's (`SearchPath::guest_sources`): the played game's
+// scripts are read by `options` and stay first; the other's, each its own copy even of a name both
+// games have, by `guests` (null: `options` too), and only add what the played game lacks.
 MaterialSet open_materials(const SearchPath& files, const brush::MaterialOptions& options = {},
-                           std::string_view map = {});
+                           std::string_view map = {},
+                           const brush::MaterialOptions* guests = nullptr);
 
 // The rules a content row's scripts are read by (brush::MaterialRules): Return to Castle
 // Wolfenstein's by its program (`multiplayer`), every other row's by the first rules.

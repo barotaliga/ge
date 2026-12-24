@@ -42,6 +42,7 @@ struct Skin {
   wgpu::Buffer block;
   wgpu::Buffer vertices;
   uint32_t count = 0;
+  bool sky = false;
 };
 
 // Someone or something stood in the world: a model of the stage's.
@@ -81,7 +82,8 @@ struct Stage {
   render::Morph morph;
   render::MorphLiving living;
   gpu::Target out;
-  uint32_t p_world = 0;
+  uint32_t p_world = 0, p_sky_faces = 0;
+  wgpu::TextureView sky_faces;  // the sky faces' depth alone, so they hide what is behind them
   // THE LIVING FOG, made when `foggy` (set before create_stage); `air` is the world's
   // (relight/air.hpp), given to it with the field.
   bool foggy = false;

@@ -99,6 +99,7 @@ struct DemoViewAround;
 struct Q3Scene;
 struct HeldState;
 struct PlayerState;
+struct VoiceStanding;
 struct ViewState;
 struct Demo;
 struct DemoArchive;
@@ -252,6 +253,17 @@ struct ClientModule {
   // What its rules fire and draw under `cr_items <items>` when `items`'s module lends its things at
   // run time (classic/lent_things.hpp); null for a game it has no places for. Kept by address.
   const profiles::RemixArms* (*lent_arms)(std::string_view items) = nullptr;
+  // ITS SOUNDS HEARD AS ANOTHER GAME'S (`cr_sounds <game>`, any classic game's id): the sound that
+  // game plays where its own plays `name` (as its sound list names it; a player's own by its `*`
+  // name, "*jump1.wav"), read from that game's files first; "" when that game makes no such sound,
+  // `name` itself when it has no pair. The answer is `name` or lives for good. Null: the shared
+  // pairs of Quake's and Quake II's sounds (profiles/remix_sounds.hpp), which know those two alone.
+  std::string_view (*heard_as)(std::string_view name, std::string_view game) = nullptr;
+  // WHERE ITS MATCH STANDS for the announcer, the awards, the blood and the hit beep
+  // (`cr_announcer`, `cr_awards`, `cr_hurt`, `cr_hitsound`: remix_voice.hpp), read off a demo of
+  // its format or a server of its own joined, into a standing with nothing set; false: not known,
+  // the shared reading (the classic protocol's centre prints, scores and settings) stands.
+  bool (*voice_standing)(const DemoState& s, VoiceStanding& out) = nullptr;
   // Whether that weapon fires a shot going from its frame `before` to `now`, for one of ours held
   // in its place (own_held.hpp), whose fire is its own.
   bool (*demo_fires)(int weapon, int before, int now) = nullptr;

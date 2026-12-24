@@ -9,13 +9,17 @@
 //    (kits/shooterbots/train/botml_train.py).
 // 2. THE NET HELD AGAINST PEOPLE (`--net=<file.genet>`): each head's pick on every row against
 //    the person's (the share it agrees), beside the share the most common pick alone would get.
-// 3. THE NET AT THE CONTROLS (`--net`, `--drives`): on the longest stretches of the recordings
+// 3. THE NET AT THE CONTROLS (`--net`, `--drives`): on stretches spread over the recordings
 //    the net drives a body through the move (genres/shooter/pmove.hpp) from where the person
 //    started, steered by goals taken off the person's own path (the first places past the
-//    nearest point reached that are 192 and 768 units from the body), for `--drive-s` seconds of
-//    his path. Tabled a drive: how far along the path it got, in how long against the person, its
-//    speed against his, how far off the path it strayed; drawn from above, the person's path and
-//    the body's. The world is the map alone: doors and lifts are not in it yet.
+//    farthest one come by that are 192 and 768 units from the body), for `--drive-s` seconds of
+//    his path. A place is come by within `kDriveBy` of it, so a body that runs in circles beside
+//    the path gets no farther. Three pairs of hands drive each: the net's best picks, its picks
+//    drawn by their odds, and a plain walker's, which says how much of the path anyone can get
+//    along with keys and a view alone. Tabled a drive: how far along the path it got, in how long
+//    against the person, its speed against his, how far off the path it strayed, and what the
+//    person did where it came no farther; drawn from above, the person's path and the body's. The
+//    world is the map alone: a stretch ends where a lift, a pad or a blast moved the person.
 //
 // With no `--demos`: a scripted walk round the fixture halls, written as a client recording.
 // Deterministic: the digest holds the counts.
@@ -31,6 +35,7 @@
 #if SE_BUILT_Q1
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -80,17 +85,69 @@ struct Drive {
   double share = 0;                // of the person's path reached
   double bot_s = 0, person_s = 0;  // the time each took for what the body reached
   double bot_speed = 0, person_speed = 0, off = 0;
+  double came_s = 0;  // when the body last came on
+  std::string lost;   // what the person did next where the body came no farther
   std::vector<sh::Vec3f> path;
 };
 
 double flat_speed(sh::Vec3f v) { return sh::length(sh::Vec3f{v.x, v.y, 0}); }
 
-// `drawn`: each pick drawn by the net's odds (`net_draw`, a fixed seed), else its best. The hands
-// decide every `kDecide` commands (about `kNetTurnS`) and hold between, as a person's do.
+// The hands decide every `kDecide` commands (about `kNetTurnS`) and hold between, as a person's do.
 constexpr int kDecide = 8;
+constexpr double kDriveBy = 72;      // a place of his path this near is come by, units
+constexpr double kDriveOn = 384;     // how far on along the path one is looked for, units
+constexpr double kDriveLeast = 150;  // a stretch slower than this is a person waiting, units/s
+
+// Whether his own move took him from `a` to `b`: not a blast or a pad (more speed at once than a
+// jump gives), nor a lift (carried up while his own speed says he stands on it). The world driven
+// in is the map alone, so a path is cut where something else moved him.
+bool by_hand(const cl::RowSample& a, const cl::RowSample& b) {
+  const double up = b.velocity.z - a.velocity.z;
+  if (up > 300 || flat_speed(b.velocity) - flat_speed(a.velocity) > 90) return false;
+  const double dt = b.t - a.t, rose = b.origin.z - a.origin.z;
+  return !(rose > 0.5 && rose < 8 && b.velocity.z <= 0 && a.velocity.z <= 0 && rose > 60 * dt &&
+           flat_speed(a.velocity) < 30);
+}
+
+// What the person did in the second after `at`: `jump`, `climb` (a stair or a ramp), `drop`, else
+// `run`, with the place.
+std::string did_next(const std::vector<cl::RowSample>& v, size_t at, size_t last) {
+  float most = -1e9f, least = 1e9f;
+  bool jumped = false;
+  for (size_t k = at; k <= last && v[k].t - v[at].t < 1; ++k) {
+    jumped = jumped || v[k].velocity.z > 150;
+    most = std::max(most, v[k].origin.z - v[at].origin.z);
+    least = std::min(least, v[k].origin.z - v[at].origin.z);
+  }
+  const char* what = jumped ? "jump" : most > 20 ? "climb" : least < -40 ? "drop" : "run";
+  const auto n = [](float x) { return to_fixed(static_cast<double>(x), 0); };
+  return std::string(what) + " " + n(v[at].origin.x) + " " + n(v[at].origin.y) + " " +
+         n(v[at].origin.z);
+}
+
+// Whose hands: the net's picks drawn by its odds (`net_draw`, a fixed seed), its best alone, or a
+// plain walker's (ahead, the view turned straight at the near goal, a jump where he gets nowhere):
+// what the way itself allows a body with no lift, door or blast to help it.
+enum class Hands : uint8_t { drawn, best, walker };
+
+constexpr float kWalkerTurn = 600;  // his hand's fastest turn, degrees/s
+
+sb::NetAction walker(const sb::NetSelf& self) {
+  const sh::Vec3f to = self.goal_near - self.origin,
+                  eyes = sh::angle_vectors({0, self.yaw, 0}).forward;
+  const float reach = std::max(1.0f, sh::length(sh::Vec3f{to.x, to.y, 0}));
+  // How far the goal lies to his left and ahead of him, as shares of the way there.
+  const float left = (eyes.x * to.y - eyes.y * to.x) / reach;
+  const float ahead = (eyes.x * to.x + eyes.y * to.y) / reach;
+  sb::NetAction a;
+  a.yaw_rate = kWalkerTurn * (ahead > 0 ? left : left < 0 ? -1.0f : 1.0f);
+  a.forward = ahead > 0.4f ? 1 : 0;
+  a.jump = flat_speed(self.velocity) < kDriveLeast / 2;
+  return a;
+}
 
 Drive drive(const sb::Net& net, const sh::MoveWorld& world, const Stretch& st, double most_s,
-            bool drawn) {
+            Hands hands) {
   Drive out;
   ge::core::Rng rng = ge::core::make_rng(0x5eed);
   sb::NetAction a;
@@ -110,11 +167,17 @@ Drive drive(const sb::Net& net, const sh::MoveWorld& world, const Stretch& st, d
   const double person_window = v[last].t - v[0].t;
   size_t at = 0;
   double t = 0, speed_sum = 0, off_sum = 0;
+  double came = 0;    // when the body last came on
+  size_t before = 0;  // and how far it was
   int64_t steps = 0;
   while (at < last && t < 2 * person_window) {
-    // The nearest point of his path the body has reached, never going back, looking 0.5 s on.
-    for (size_t k = at + 1; k <= last && v[k].t - v[at].t < 0.5; ++k)
-      if (sh::length(v[k].origin - body.origin) < sh::length(v[at].origin - body.origin)) at = k;
+    // The farthest point of his path the body has come by, never going back: a corner cut or a
+    // turn the person took on the spot is passed, a stretch he ran is not skipped.
+    double along = 0;
+    for (size_t k = at + 1; k <= last && along < kDriveOn; ++k) {
+      along += sh::length(v[k].origin - v[k - 1].origin);
+      if (sh::length(v[k].origin - body.origin) < kDriveBy) at = k, along = 0;
+    }
     size_t near = at, far = at;
     while (near < last && sh::length(v[near].origin - body.origin) < sb::kNetGoalNear) ++near;
     while (far < last && sh::length(v[far].origin - body.origin) < sb::kNetGoalFar) ++far;
@@ -126,9 +189,15 @@ Drive drive(const sb::Net& net, const sh::MoveWorld& world, const Stretch& st, d
     self.goal_near = v[near].origin;
     self.goal_far = v[far].origin;
     self.match = v[std::min(at, last)].match;
-    sb::net_view(world, self, view);
-    sb::net_run(net, view, scores, scratch);
-    if (steps % kDecide == 0) a = drawn ? sb::net_draw(scores, rng) : sb::net_action(scores);
+    if (steps % kDecide == 0) {
+      if (hands == Hands::walker) {
+        a = walker(self);
+      } else {
+        sb::net_view(world, self, view);
+        sb::net_run(net, view, scores, scratch);
+        a = hands == Hands::drawn ? sb::net_draw(scores, rng) : sb::net_action(scores);
+      }
+    }
     const float dt = static_cast<float>(msec) * 0.001f;
     yaw += a.yaw_rate * dt;
     while (yaw > 180) yaw -= 360;
@@ -145,6 +214,7 @@ Drive drive(const sb::Net& net, const sh::MoveWorld& world, const Stretch& st, d
     ++steps;
     speed_sum += flat_speed(body.velocity);
     off_sum += sh::length(v[at].origin - body.origin);
+    if (at != before) before = at, came = t;
     if (steps % 4 == 0) out.path.push_back(body.origin);
   }
   out.share = person_window > 0 ? (v[at].t - v[0].t) / person_window : 0;
@@ -152,6 +222,8 @@ Drive drive(const sb::Net& net, const sh::MoveWorld& world, const Stretch& st, d
   out.person_s = v[at].t - v[0].t;
   out.bot_speed = steps > 0 ? speed_sum / static_cast<double>(steps) : 0;
   out.off = steps > 0 ? off_sum / static_cast<double>(steps) : 0;
+  out.came_s = came;
+  if (at < last) out.lost = did_next(v, at, last);
   double ps = 0;
   for (size_t k = 0; k <= at; ++k) ps += flat_speed(v[k].velocity);
   out.person_speed = ps / static_cast<double>(at + 1);
@@ -180,6 +252,7 @@ void run(gl::Lab& lab) {
   const int most = static_cast<int>(lab.arg_num("most"));
   const int drives = static_cast<int>(lab.arg_num("drives"));
   const double drive_s = lab.arg_num("drive-s");
+  const cl::RowKnock knock{static_cast<float>(lab.arg_num("knock"))};
 
   std::vector<std::string> paths;
   if (!dir.empty()) {
@@ -306,7 +379,7 @@ void run(gl::Lab& lab) {
         continue;
       }
       cl::RowSet set;
-      cl::rows_of_track(*m->world, track, set);
+      cl::rows_of_track(*m->world, track, set, 0, knock);
       MapTally& t = tally[track.map];
       ++t.demos;
       t.rows += set.rows();
@@ -340,22 +413,23 @@ void run(gl::Lab& lab) {
         rows_out.write(reinterpret_cast<const char*>(file.data()),
                        static_cast<std::streamsize>(file.size()));
       }
-      // The track's longest stretch, kept for a drive.
+      // Its long stretches, each cut into drives.
       if (have_net && drives > 0) {
-        size_t begin = 0, best_b = 0, best_e = 0;
         const std::vector<cl::RowSample>& v = track.samples;
-        while (begin < v.size()) {
-          size_t end = begin;
-          while (end < v.size() && v[end].segment == v[begin].segment) ++end;
-          if (best_e == best_b || v[end - 1].t - v[begin].t > v[best_e - 1].t - v[best_b].t)
-            best_b = begin, best_e = end;
-          begin = end;
+        for (size_t begin = 0, end = 0; begin < v.size(); begin = end) {
+          while (end < v.size() && v[end].segment == v[begin].segment &&
+                 v[end].t - v[begin].t <= drive_s && (end == begin || by_hand(v[end - 1], v[end])))
+            ++end;
+          end = std::max(end, begin + 1);
+          Stretch st{track.map,
+                     name,
+                     {v.begin() + static_cast<std::ptrdiff_t>(begin),
+                      v.begin() + static_cast<std::ptrdiff_t>(end)}};
+          double fast = 0;
+          for (const cl::RowSample& s : st.samples) fast += flat_speed(s.velocity);
+          if (st.seconds() >= 5 && fast >= kDriveLeast * static_cast<double>(st.samples.size()))
+            stretches.push_back(std::move(st));
         }
-        Stretch st{track.map,
-                   name,
-                   {v.begin() + static_cast<std::ptrdiff_t>(best_b),
-                    v.begin() + static_cast<std::ptrdiff_t>(best_e)}};
-        if (st.seconds() >= 5) stretches.push_back(std::move(st));
       }
     }
   }
@@ -421,26 +495,38 @@ void run(gl::Lab& lab) {
   }
 
   if (have_net && drives > 0 && !stretches.empty()) {
-    std::stable_sort(stretches.begin(), stretches.end(),
-                     [](const Stretch& a, const Stretch& b) { return a.seconds() > b.seconds(); });
-    if (stretches.size() > static_cast<size_t>(drives))
-      stretches.resize(static_cast<size_t>(drives));
+    // Spread evenly over every recording's stretches.
+    if (const size_t all = stretches.size(), most_n = static_cast<size_t>(drives); all > most_n) {
+      std::vector<Stretch> some;
+      for (size_t k = 0; k < most_n; ++k) some.push_back(std::move(stretches[k * all / most_n]));
+      stretches = std::move(some);
+    }
     gl::LabTable dt{
         "the net at the controls along people's paths (" + to_fixed(drive_s, 0) + " s of each)",
         {"map", "recording", "hands", "path reached %", "body s", "person s", "body u/s",
-         "person u/s", "off the path u"},
+         "person u/s", "off the path u", "lost where he"},
         {}};
-    double share_sum = 0, best_share = 0, speed_ratio = 0;
+    double share_sum = 0, best_share = 0, walked = 0, speed_ratio = 0;
+    double person_s = 0, body_s = 0, person_speed = 0, body_speed = 0;  // the best picks' sums
     int pictured = 0;
     for (const Stretch& st : stretches) {
       la::StudyMap* m = maps.by_name[st.map].get();
-      const Drive best = drive(net, *m->world, st, drive_s, false);
-      const Drive d = drive(net, *m->world, st, drive_s, true);
-      for (const Drive* r : {&best, &d})
-        dt.rows.push_back({st.map, st.demo, r == &d ? "drawn" : "best", to_fixed(100 * r->share, 0),
-                           to_fixed(r->bot_s, 1), to_fixed(r->person_s, 1),
-                           to_fixed(r->bot_speed, 0), to_fixed(r->person_speed, 0),
-                           to_fixed(r->off, 0)});
+      const Drive best = drive(net, *m->world, st, drive_s, Hands::best);
+      const Drive d = drive(net, *m->world, st, drive_s, Hands::drawn);
+      const Drive w = drive(net, *m->world, st, drive_s, Hands::walker);
+      walked += w.share;
+      person_s += best.person_s;
+      body_s += best.came_s;
+      person_speed += best.person_speed;
+      body_speed += best.bot_speed;
+      for (const Drive* r : {&best, &d, &w})
+        dt.rows.push_back({st.map, st.demo,
+                           r == &d   ? "drawn"
+                           : r == &w ? "walker"
+                                     : "best",
+                           to_fixed(100 * r->share, 0), to_fixed(r->came_s, 1),
+                           to_fixed(r->person_s, 1), to_fixed(r->bot_speed, 0),
+                           to_fixed(r->person_speed, 0), to_fixed(r->off, 0), r->lost});
       share_sum += d.share;
       best_share += best.share;
       speed_ratio += d.person_speed > 0 ? d.bot_speed / d.person_speed : 0;
@@ -489,6 +575,10 @@ void run(gl::Lab& lab) {
     lab.metric("drive.count", n, "count");
     lab.metric("drive.path-share", share_sum / n, "share");
     lab.metric("drive.best-path-share", best_share / n, "share");
+    lab.metric("drive.walker-path-share", walked / n, "share");
+    // The person's time over the body's for all the path the body came along.
+    lab.metric("drive.best-pace", body_s > 0 ? person_s / body_s : 0, "ratio");
+    lab.metric("drive.best-speed-ratio", person_speed > 0 ? body_speed / person_speed : 0, "ratio");
     lab.metric("drive.speed-ratio", speed_ratio / n, "ratio");
   }
 }
@@ -515,7 +605,9 @@ const gl::LabSpec kSpec{
          "read together (empty: <basedir>/<game>/locs)"},
         {"rows", "", "a path: the rows written as a rows file for the trainer"},
         {"net", "", "a .genet file: held against the rows and put at the controls"},
-        {"drives", "6", "with --net: the longest stretches driven"},
+        {"drives", "6", "with --net: how many stretches are driven, spread over the recordings"},
+        {"knock", "0",
+         "with --rows: the share of the rows that give one more, knocked off the person's way"},
         {"drive-s", "20", "seconds of a person's path a drive follows"},
     },
     "",

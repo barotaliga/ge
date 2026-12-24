@@ -103,8 +103,9 @@ void way_chart_apply(WayThrough& w, const Fighter& f, const MapNav& nav,
         best_d = d;
       }
     }
-    // A way out the plan holds none for is no place to pass: hangar1's, its teleporter taken from
-    // the strip on its floor instead, sent him back to space five seconds after he came from it.
+    // A way out the plan holds none for (or leaves alone: a secret level's) is no place to pass:
+    // walked to, it is taken. hangar1's, its teleporter taken from the strip on its floor instead,
+    // sent him back to space five seconds after he came from it.
     if (best < 0 && stop.kind == WayKind::exit) continue;
     if (best < 0) {
       // A place passed: a step of its own at the point.
