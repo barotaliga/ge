@@ -27,7 +27,8 @@ struct Sheet {
   drift: vec4f,  // its drift (tiles x, z), its age (the noise's third axis), its heading (rad)
   pits: vec4f,   // the share of cells with a pit torn in it, cells to a feature, their rims' light,
                  // how near the horizon it melts into the backdrop (rad)
-  tone: vec4f,   // its contrast, how much its fine folds weigh, how far it opens overhead, free
+  tone: vec4f,   // its contrast, how much its fine folds weigh, how far it opens overhead,
+                 // its height over the eye (m; 0 endlessly far)
 }
 
 // PaintLobe: a light, a gathering of the last sheet, or a gap in every sheet.
@@ -139,6 +140,33 @@ fn on_sheet(d: vec3f, flatness: f32) -> vec2f {
   let up = select(d.y, sqrt(d.y * d.y + 0.004), paint.land.x <= 0.0);
   let along = sqrt(up * up * r * r + 2.0 * r + 1.0) - up * r;
   return d.xz * along;
+}
+
+// `on_sheet` and `sunk` undone: the direction whose place on the sheet is `uv`, `side` -1 for the
+// shell mirrored under the horizon.
+fn from_sheet(uv: vec2f, flatness: f32, side: f32) -> vec3f {
+  let r = max(flatness, 0.05);
+  let y = sqrt(max((r + 1.0) * (r + 1.0) - dot(uv, uv), 0.0)) - r;
+  let d = normalize(vec3f(uv.x, y * side, uv.y));
+  if (paint.land.x > 0.0) {
+    return d;
+  }
+  return d * (0.36 * d.y + sqrt(1.0 - 0.1296 * (1.0 - d.y * d.y))) - vec3f(0.0, 0.36, 0.0);
+}
+
+// Where the last frame's eye saw what sheet `i` shows along `seen`: the eye has walked under it
+// since. The same direction for a sheet endlessly far.
+fn seen_before(i: i32, seen: vec3f) -> vec3f {
+  let height = paint.sheets[i].tone.w;
+  let walked = frame.eye_delta.xz;
+  if (height <= 0.0 || all(walked == vec2f(0.0))) {
+    return seen;
+  }
+  let d = sunk(seen);
+  let flatness = paint.sheets[i].form.y;
+  let side = select(1.0, -1.0, d.y < 0.0 && paint.land.x <= 0.0);
+  let uv = on_sheet(d, flatness);
+  return seen + from_sheet(uv + walked / height, flatness, side) - from_sheet(uv, flatness, side);
 }
 
 // The cloud's octaves: each about twice as fine as the last and turned another way, so the noise's
@@ -670,11 +698,12 @@ fn ranges(d: vec3f, el: f32, px: f32) -> Ranges {
   return out;
 }
 
-// The land and its buildings over `behind`.
-fn land_over(behind: vec3f, d: vec3f, el: f32, px: f32, light: vec3f, land: Ranges) -> vec3f {
+// The land and its buildings over `behind`; w: the share of `behind` they leave.
+fn land_over(behind: vec3f, d: vec3f, el: f32, px: f32, light: vec3f, land: Ranges) -> vec4f {
   var c = behind;
+  var left = 1.0;
   if (land.front == -2) {
-    return c;
+    return vec4f(c, 1.0);
   }
   let az = atan2(d.x, d.z);
   for (var k = max(land.front, 0); k < 3; k++) {
@@ -689,6 +718,7 @@ fn land_over(behind: vec3f, d: vec3f, el: f32, px: f32, light: vec3f, land: Rang
     if (k < 2 && k != land.front && paint.land.z > 0.0 && paint.land.w > 0.0) {
       let b = built(az, el, foot, f32(k), px);
       c = mix(c, tone * mix(0.3, 0.9, lumps(vec3f(az * 3.1, el * 5.0, 0.3)).x) + b.rgb, b.w);
+      left *= 1.0 - b.w;
     }
     // The light behind the land creeps round its edge; what is built stays black.
     let rim = exp(-max(foot - el, 0.0) / (0.12 * paint.land.x + 0.004));
@@ -714,13 +744,27 @@ fn land_over(behind: vec3f, d: vec3f, el: f32, px: f32, light: vec3f, land: Rang
       tone = mix(tone, ground_seen(d, px) + light * paint.ground.z * 0.3, open_ground);
     }
     c = mix(c, tone, seen);
+    left *= 1.0 - seen;
   }
-  return c;
+  return vec4f(c, left);
 }
 
 // ── The whole ──
 
-fn painted(d: vec3f, px: f32) -> vec3f {
+struct Painted {
+  colour: vec3f,
+  sheet: i32,  // the sheet that shows most there; -1: none by three tenths, and what is behind
+               // them is even but for its stars
+}
+
+// The land over what the sheets show, `sheet` the one that shows by `most`.
+fn over_all(behind: vec3f, d: vec3f, el: f32, px: f32, light: vec3f, land: Ranges, sheet: i32,
+            most: f32) -> Painted {
+  let c = land_over(behind, d, el, px, light, land);
+  return Painted(c.rgb, select(-1, sheet, most * c.w > 0.3));
+}
+
+fn painted(d: vec3f, px: f32) -> Painted {
   // What hangs in the void turns; the land and the weather do not.
   let turned = turn_by(paint.spin, d);
   let lamp = turn_by(paint.spin, paint.light.xyz);
@@ -728,12 +772,14 @@ fn painted(d: vec3f, px: f32) -> vec3f {
     let light = lights(turned);
   let land = ranges(d, el, px);
   if (land.front >= 0) {
-    return land_over(vec3f(0.0), d, el, px, light, land);
+    return Painted(land_over(vec3f(0.0), d, el, px, light, land).rgb, -1);
   }
   // The sheets from the nearest back: what a thick one hides is never worked out.
   let gather = gathers(d);
   var over = vec3f(0.0);
   var through = 1.0;
+  var most = 0.0;
+  var sheet = -1;
   for (var i = kPaintLayers - 1; i >= 0; i--) {
     let s = paint.sheets[i];
     if (s.form.w <= 0.0) {
@@ -741,9 +787,13 @@ fn painted(d: vec3f, px: f32) -> vec3f {
     }
     let seen = sheet_seen(i, d, px, light, gather);
     over += seen.colour * (seen.cover * through);
+    if (seen.cover * through > most) {
+      most = seen.cover * through;
+      sheet = i;
+    }
     through *= 1.0 - seen.cover * (1.0 - s.lit.w);
     if (through < 0.004) {
-      return land_over(over, d, el, px, light, land);
+      return over_all(over, d, el, px, light, land, sheet, most);
     }
   }
   let h = exp(-max(el, 0.0) / max(paint.zenith.w, 1e-3));
@@ -767,21 +817,26 @@ fn painted(d: vec3f, px: f32) -> vec3f {
     let big = rocks(turned, px, 6.0, paint.rocks.x, paint.rocks.y, 5u, lamp);
     c = mix(c, big.rgb, big.a);
   }
-    return land_over(over + c * through, d, el, px, light, land);
+    return over_all(over + c * through, d, el, px, light, land, sheet, most);
 }
 
 @fragment
 fn fs_main(in: VertexOut) -> FragmentOut {
   let d = view_ray(frame, in.uv);
   let px = max(length(dpdx(d)), length(dpdy(d)));
-  var colour = shown(painted(d, px));
+  let sky = painted(d, px);
+  var colour = shown(sky.colour);
   colour = local_fog(valley_fog(colour, in.uv, 1e30), in.uv, 1e30);
   if (frame.wet.w > 0.0) {
     colour += vec3f(0.85, 0.9, 1.0) * white_luminance() * frame.wet.w * mix(0.6, 1.4, max(d.y, 0.0));
   }
   var out: FragmentOut;
   out.colour = vec4f(min(colour, vec3f(60000.0)), 1.0);
-  out.motion = vec4f(screen_motion(frame, vec4f(d, 0.0), in.position.xy), 0.0, 0.0);
+  var before = d;
+  if (sky.sheet >= 0) {
+    before = seen_before(sky.sheet, d);
+  }
+  out.motion = vec4f(screen_motion(frame, vec4f(before, 0.0), in.position.xy), 0.0, 0.0);
   return out;
 }
 
@@ -790,5 +845,5 @@ fn fs_main(in: VertexOut) -> FragmentOut {
 @fragment
 fn fs_seen(in: VertexOut) -> @location(0) vec4f {
   let d = dome_dir(in.uv, 1.0);
-  return vec4f(min(shown(painted(d, 0.02)), vec3f(60000.0)), 0.0);
+  return vec4f(min(shown(painted(d, 0.02).colour), vec3f(60000.0)), 0.0);
 }

@@ -17,6 +17,10 @@ namespace {
 
 constexpr double kDeg = 3.14159265358979 / 180.0;
 
+// How high the sheets hang, m: the one close overhead and the one behind it, and the same under a
+// sky with land at its horizon, whose cloud is a landscape's.
+constexpr double kNear = 100, kFar = 200, kNearOverLand = 300, kFarOverLand = 500;
+
 // A sponge of cloud close overhead, torn through with pits, sliding over a darker streaked sheet
 // that moves half as fast: no light, no horizon, no land.
 SkyPaint sponge(const PaintColour far[3], const PaintColour near[3], double pits,
@@ -40,6 +44,7 @@ SkyPaint sponge(const PaintColour far[3], const PaintColour near[3], double pits
   back.drift[0] = 0.32;
   back.drift[1] = 0.32;
   back.seed = 1;
+  back.height = kFar;
   PaintSheet& front = p.sheets[1];
   front = back;
   front.dark = near[0];
@@ -55,6 +60,7 @@ SkyPaint sponge(const PaintColour far[3], const PaintColour near[3], double pits
   front.drift[0] = 0.58;
   front.drift[1] = 0.58;
   front.seed = 2;
+  front.height = kNear;
   return p;
 }
 
@@ -92,6 +98,7 @@ SkyPaint lavender() {
   haze.drift[0] = 0.21;
   haze.drift[1] = 0.21;
   haze.seed = 3;
+  haze.height = kFar;
   PaintSheet& heaps = p.sheets[1];
   heaps = haze;
   heaps.strength = 1;
@@ -107,6 +114,7 @@ SkyPaint lavender() {
   heaps.drift[0] = 0.48;
   heaps.drift[1] = 0.48;
   heaps.seed = 4;
+  heaps.height = kNear;
   return p;
 }
 
@@ -141,6 +149,7 @@ SkyPaint blaze(double crags, unsigned buildings, double tall, double built, doub
   bands.takes = 0.35;
   bands.drift[0] = 0.006;
   bands.seed = 5;
+  bands.height = kFarOverLand;
   PaintSheet& wisps = p.sheets[1];
   wisps = bands;
   wisps.dark = paint_rgb(8, 0, 0);
@@ -153,6 +162,7 @@ SkyPaint blaze(double crags, unsigned buildings, double tall, double built, doub
   wisps.takes = 0.02;
   wisps.drift[0] = 0.01;
   wisps.seed = 6;
+  wisps.height = kNearOverLand;
   PaintSheet& soot = p.sheets[2];
   soot = wisps;
   soot.dark = paint_rgb(0, 0, 0);
@@ -218,6 +228,7 @@ SkyPaint fogs(const Fog& far, const Fog& near, double billow, double melt) {
     s.drift[0] = f.drift[0];
     s.drift[1] = f.drift[1];
     s.seed = 11 + k;
+    s.height = k == 0 ? kFar : kNear;
   }
   p.horizon = p.below = {0.8 * (far.body.r + near.body.r), 0.8 * (far.body.g + near.body.g),
                          0.8 * (far.body.b + near.body.b)};
@@ -274,6 +285,7 @@ SkyPaint embers(bool near) {
   billows.takes = 0.6;
   billows.drift[0] = 0.02;
   billows.seed = 21;
+  billows.height = kNearOverLand;
   p.lobes[0] = {PaintLobeKind::light, 17 * kDeg, 36 * kDeg, 0.05, {1.6, 1.0, 0.8}, 1, 0, 0, 3};
   p.lobes[1] = {
       PaintLobeKind::light, 17 * kDeg, 36 * kDeg, 0.3, {0.35, 0.1, 0.01}, 1.4, 0, 0.3, 1.5};
@@ -320,6 +332,7 @@ SkyPaint maw() {
   swirl.open = 1;
   swirl.drift[0] = 0.006;
   swirl.seed = 31;
+  swirl.height = kNearOverLand;
   p.lobes[0] = {
       PaintLobeKind::light, 225 * kDeg, 33 * kDeg, 0.17, {9, 3.2, 0.12}, 1.5, 0, 0.8, 1.9};
   p.lobes[1] = {
@@ -441,6 +454,7 @@ SkyPaint storm(PaintColour through, PaintColour edge) {
   grey.drift[0] = 0.14;
   grey.drift[1] = 0.15;
   grey.seed = 51;
+  grey.height = kNear;
   PaintSheet& light = p.sheets[1];
   light = grey;
   light.dark = edge;
@@ -457,6 +471,7 @@ SkyPaint storm(PaintColour through, PaintColour edge) {
   light.drift[0] = -0.16;
   light.drift[1] = -0.18;
   light.seed = 52;
+  light.height = kFar;
   return p;
 }
 
@@ -494,6 +509,7 @@ SkyPaint lid(PaintColour thin, PaintColour body, PaintColour lit, double speed) 
   s.drift[0] = speed;
   s.drift[1] = 0.6 * speed;
   s.seed = 61;
+  s.height = kFar;
   PaintSheet& over = p.sheets[1];
   over = s;
   over.strength = 0.5;
@@ -502,6 +518,7 @@ SkyPaint lid(PaintColour thin, PaintColour body, PaintColour lit, double speed) 
   over.soft = 0.9;
   over.drift[0] = 0.4 * speed;
   over.seed = 62;
+  over.height = kNear;
   return p;
 }
 

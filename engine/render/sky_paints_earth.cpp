@@ -11,6 +11,7 @@ namespace ge::render {
 namespace {
 
 constexpr double kDeg = 3.14159265358979 / 180.0;
+constexpr double kNear = 300, kFar = 500;  // how high the cloud hangs, m
 
 // A small full moon at `heading`, `elevation` (degrees), `radius` rad across its half, in its glow:
 // a bright ring close round it (lobe 0) and a wide faint one (lobe 1), which the sheets that take
@@ -61,6 +62,7 @@ SkyPaint moonlit_cloud() {
   far.melt = 0.09;
   far.drift[0] = 0.012;
   far.seed = 91;
+  far.height = kFar;
   PaintSheet& near = p.sheets[1];
   near = far;
   near.dark = paint_rgb(26, 26, 54);
@@ -75,6 +77,7 @@ SkyPaint moonlit_cloud() {
   near.drift[0] = 0.026;
   near.drift[1] = 0.006;
   near.seed = 92;
+  near.height = kNear;
   return p;
 }
 
@@ -103,6 +106,7 @@ SkyPaint silver_night() {
   far.melt = 0.09;
   far.drift[0] = 0.05;
   far.seed = 93;
+  far.height = kFar;
   PaintSheet& near = p.sheets[1];
   near = far;
   near.dark = paint_rgb(150, 162, 181);  // the edge the light comes through
@@ -119,6 +123,7 @@ SkyPaint silver_night() {
   near.drift[0] = 0.13;
   near.drift[1] = 0.02;
   near.seed = 94;
+  near.height = kNear;
   return p;
 }
 
@@ -146,6 +151,7 @@ SkyPaint overcast() {
   lid.melt = 0.22;
   lid.drift[0] = 0.012;
   lid.seed = 95;
+  lid.height = kFar;
   PaintSheet& bands = p.sheets[1];
   bands = lid;
   bands.strength = 0.8;
@@ -158,6 +164,7 @@ SkyPaint overcast() {
   bands.stretch = 3.4;
   bands.drift[0] = 0.02;
   bands.seed = 96;
+  bands.height = kNear;
   return p;
 }
 
@@ -187,6 +194,7 @@ SkyPaint summer_day() {
   high.melt = 0.12;
   high.drift[0] = 0.006;
   high.seed = 97;
+  high.height = kFar;
   PaintSheet& heaps = p.sheets[1];
   heaps = high;
   heaps.strength = 1;
@@ -203,6 +211,7 @@ SkyPaint summer_day() {
   heaps.takes = 0.1;
   heaps.drift[0] = 0.014;
   heaps.seed = 98;
+  heaps.height = kNear;
   return p;
 }
 
@@ -239,6 +248,7 @@ SkyPaint burning_dusk() {
   smoke.melt = 0.2;
   smoke.drift[0] = 0.01;
   smoke.seed = 101;
+  smoke.height = kFar;
   PaintSheet& low = p.sheets[1];
   low = smoke;
   low.dark = paint_rgb(70, 26, 12);
@@ -251,6 +261,7 @@ SkyPaint burning_dusk() {
   low.melt = 0.1;
   low.drift[0] = 0.018;
   low.seed = 102;
+  low.height = kNear;
   return p;
 }
 
@@ -285,6 +296,7 @@ SkyPaint last_light() {
   high.melt = 0.1;
   high.drift[0] = 0.01;
   high.seed = 103;
+  high.height = kFar;
   PaintSheet& low = p.sheets[1];
   low = high;
   low.dark = paint_rgb(46, 48, 57);
@@ -297,6 +309,7 @@ SkyPaint last_light() {
   low.takes = 0.35;
   low.drift[0] = 0.018;
   low.seed = 104;
+  low.height = kNear;
   return p;
 }
 
