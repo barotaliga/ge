@@ -20,6 +20,10 @@ struct ProbeParams {
 @group(0) @binding(1) var<storage, read_write> hits: array<vec4f>;  // t, normal xyz; 1 a body, visits
 @group(0) @binding(2) var<uniform> probe: ProbeParams;
 
+// The nodes the ray looked into: probe_trace puts the counting line where the walk marks a visit
+// ("probe: a node visited"), so no other shader carries it.
+var<private> trace_visits: u32;
+
 @compute @workgroup_size(64)
 fn probe_main(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x;

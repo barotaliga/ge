@@ -117,8 +117,8 @@ TEST(the_gpu_walk_answers_every_ray_as_the_cpu_tracer_does) {
   CHECK(d.errors.load() == 0);
 }
 
-// A ray made of a surface that isn't there passes every box test: left to walk, one such pixel visits
-// the whole tree and holds the frame for a third of a second.
+// A ray made of a surface that isn't there passes every box test: left to walk, one such pixel
+// visits the whole tree and holds the frame for a third of a second.
 TEST(a_ray_that_is_no_number_visits_nothing) {
   auto device = ge::test::test_device();
   if (!device) return;

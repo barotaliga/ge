@@ -39,11 +39,6 @@ const kTraceBodyRoom = 64u;
 @group(1) @binding(2) var<uniform> trace_bodies: array<TraceBodyGpu, kTraceBodyRoom>;
 @group(1) @binding(3) var<uniform> trace_info: TraceInfo;
 
-// Counts the tree's nodes a ray looks into, for the probe (trace_probe.wgsl); every other pipeline
-// leaves it false and pays nothing.
-override kTraceCount: bool = false;
-var<private> trace_visits: u32;
-
 const kTraceStack = 32u;
 const kTraceMiss = 3.0e38;
 
@@ -162,9 +157,7 @@ fn trace_any(o: vec3f, d: vec3f, t_min: f32, t_max: f32) -> bool {
   while (top > 0u) {
     top -= 1u;
     let n = trace_nodes[stack[top]];
-    if (kTraceCount) {
-      trace_visits += 1u;
-    }
+    // probe: a node visited
     if (trace_enter(n, o, inv, t_min, t_max) >= kTraceMiss) {
       continue;
     }
@@ -222,9 +215,7 @@ fn trace_nearest(o: vec3f, d: vec3f, t_min: f32, t_max_in: f32) -> TraceHit {
   while (top > 0u) {
     top -= 1u;
     let n = trace_nodes[stack[top]];
-    if (kTraceCount) {
-      trace_visits += 1u;
-    }
+    // probe: a node visited
     let first = bitcast<u32>(n.lo.w);
     let count = bitcast<u32>(n.hi.w);
     if (count > 0u) {
