@@ -91,12 +91,12 @@ Looks quake() {
 // One weapon: its words in the files' names, then what flies from it and what it says.
 struct Quake2Row {
   gc::Q2ArmId id;
+  RtcwWornLine line = RtcwWornLine::kNone;
+  bool smokes = false, hums_held = false;
   std::string_view arm, model, icon, fire;
   std::string_view missile = {}, hum = {}, flight = {}, bounce = {}, blast = {};
   std::array<float, 3> shines = {};
   std::array<float, 3> light = kYellow;
-  RtcwWornLine line = RtcwWornLine::kNone;
-  bool smokes = false, hums_held = false;
 };
 
 constexpr std::string_view kBolt = "models/objects/laser/tris.md2";
@@ -130,15 +130,16 @@ constexpr Quake2Row kQuake2Rows[] = {
      .fire = "weapons/machgf1b.wav",
      .hum = "weapons/chngnl1a.wav"},
     {.id = gc::Q2ArmId::grenade_launcher,
+     .smokes = true,
      .arm = "grenade launcher",
      .model = "launch",
      .icon = "glauncher",
      .fire = "weapons/grenlf1a.wav",
      .missile = "models/objects/grenade/tris.md2",
      .bounce = gc::kQ2GrenadeBounce,
-     .blast = gc::kQ2GrenadeBoom,
-     .smokes = true},
+     .blast = gc::kQ2GrenadeBoom},
     {.id = gc::Q2ArmId::rocket_launcher,
+     .smokes = true,
      .arm = "rocket launcher",
      .model = "rocket",
      .icon = "rlauncher",
@@ -146,8 +147,7 @@ constexpr Quake2Row kQuake2Rows[] = {
      .missile = "models/objects/rocket/tris.md2",
      .flight = "weapons/rockfly.wav",
      .blast = gc::kQ2RocketBoom,
-     .shines = kFlame,
-     .smokes = true},
+     .shines = kFlame},
     {.id = gc::Q2ArmId::hyperblaster,
      .arm = "hyperblaster",
      .model = "hyperb",
@@ -157,14 +157,14 @@ constexpr Quake2Row kQuake2Rows[] = {
      .hum = "weapons/hyprbl1a.wav",
      .shines = kYellow},
     {.id = gc::Q2ArmId::railgun,
+     .line = RtcwWornLine::kRail,
+     .hums_held = true,
      .arm = "railgun",
      .model = "rail",
      .icon = "railgun",
      .fire = "weapons/railgf1a.wav",
      .hum = "weapons/rg_hum.wav",
-     .light = {0.5f, 0.5f, 1},
-     .line = RtcwWornLine::kRail,
-     .hums_held = true},
+     .light = {0.5f, 0.5f, 1}},
 };
 
 Looks quake2() {
