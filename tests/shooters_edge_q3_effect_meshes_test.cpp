@@ -13,10 +13,15 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <span>
+#include <string>
+#include <vector>
 
 #include "brush/app/material_draw.hpp"
+#include "brush/read.hpp"
 #include "brush/trace.hpp"
+#include "brush/write.hpp"
 #include "check.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/client/drawn_sounds.hpp"
@@ -231,6 +236,32 @@ TEST(a_line_is_cut_at_the_first_wall_or_the_first_body_not_its_shooters) {
   const sc::Q3LineCut body = sc::q3_line_cut(&world, scene, line);
   CHECK(body.body && !body.wall);
   CHECK(near(body.end, {100, 65, 100}, 0.01f) && body.facing == Vec3f{});
+}
+
+// A map that stores no brushes (Quake's) answers its shots all the same: open air is dry, and a
+// line is cut at its walls.
+TEST(a_map_without_brushes_is_dry_in_the_open_and_solid_at_its_walls) {
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes, &error));
+  ge::brush::Map map;
+  CHECK(ge::brush::read_bsp(bytes, &map, &error));
+  const std::unique_ptr<ge::brush::Map> solids = sc::q3_effect_solids(map);
+  CHECK(solids != nullptr);
+  if (solids == nullptr) return;
+  CHECK(sc::q3_effect_solids(*solids) == nullptr);  // brushes of its own: none are made
+  ge::brush::BrushTracer world(*solids);
+  const ge::brush::Fixture fixture = ge::brush::sample_fixture();
+  const ge::brush::FixtureRoom& room = fixture.rooms[0];
+  float mid[3];
+  for (int k = 0; k < 3; ++k) mid[k] = float(room.min[k] + room.max[k]) / 2;
+  CHECK(world.contents(mid) == 0);
+  const sc::Q3SceneLine line{.weapon = gc::kQ3LightningGun,
+                             .owner = 0,
+                             .from = {mid[0], mid[1], mid[2]},
+                             .to = {mid[0], mid[1], float(room.min[2]) - 300}};
+  const sc::Q3LineCut cut = sc::q3_line_cut(&world, at_time(5000), line);
+  CHECK(cut.wall && near(cut.facing, {0, 0, 1}));
 }
 
 TEST(a_burst_s_picture_starts_on_the_frame_s_own_clock_however_far_from_the_game_s) {

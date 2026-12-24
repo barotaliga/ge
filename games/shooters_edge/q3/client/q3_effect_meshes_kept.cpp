@@ -10,6 +10,7 @@
 // ge:test tests/shooters_edge_q3_effect_meshes_test.cpp
 #include "shooters_edge/q3/client/q3_effect_meshes_internal.hpp"
 
+#include "brush/cells.hpp"
 #include "brush/map.hpp"
 #include "shooters_edge/app/gib_blood.hpp"
 #include "shooters_edge/client/drawn_sounds.hpp"
@@ -18,7 +19,21 @@ namespace shooters_edge::client {
 
 using namespace detail::q3_effect_meshes;
 
+std::unique_ptr<ge::brush::Map> q3_effect_solids(const ge::brush::Map& map) {
+  if (!map.brushes.empty() || !map.patch_solids.empty()) return nullptr;
+  auto solids = std::make_unique<ge::brush::Map>();
+  solids->family = map.family;
+  solids->planes = map.planes;
+  solids->nodes = map.nodes;
+  solids->leaves = map.leaves;
+  solids->models = map.models;
+  solids->entities = map.entities;
+  ge::brush::cells_as_brushes(*solids);
+  return solids;
+}
+
 void Q3EffectMeshes::read(const ThingsRead& r) {
+  if (r.map != nullptr) solids_ = q3_effect_solids(*r.map);
   has_bullet_ = q3_read_thing(r, "models/weaphits/bullet.md3", bullet_);
   has_ring_ = q3_read_thing(r, "models/weaphits/ring02.md3", ring_);
   has_teleport_ = q3_read_thing(r, "models/misc/telep.md3", teleport_);
