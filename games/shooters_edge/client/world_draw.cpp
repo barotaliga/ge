@@ -6,6 +6,7 @@
 // ge:keywords world_sun
 // ge:skill render brush shooter
 #include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/client/fallen_figures.hpp"
 #include "shooters_edge/client/xray.hpp"
 
 #include <algorithm>
@@ -490,13 +491,26 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   // and still bodies the player hides go too, and the flames under r_drawflame 0
   // (model_filters.hpp). The visible weapons are swapped in here too (r_drawvweps).
   if (f.picture) f.models.vweps.draw = f.picture->draw_vweps;
+  // v_ragdoll: the dead first, bodies in the map's world now (fallen_figures.hpp).
+  const FallenWorld fallen_world{.hull = fx.hull,
+                                 .brushes = fx.brushes,
+                                 .blows = fx.blows,
+                                 .gravity_m = kGravityUnits * kFallenGravity * ge::brush::kUnitM,
+                                 .movers = {},  // fall_models lists this frame's
+                                 .burst_damage = fx.burst_damage};
+  const bool falls = f.has_map && f.picture && f.picture->ce.ragdolls;
+  const std::span<const Placed> with_fallen = fall_models(&d, f.models, f.scene.map, fx.models,
+                                                          {.world = falls ? &fallen_world : nullptr,
+                                                           .gibbed = fx.burst_now,
+                                                           .own = fx.has_own ? fx.own.entity : 0,
+                                                           .t = view.time_s,
+                                                           .eye = view.eye});
   std::span<const Placed> drawn =
-      f.picture
-          ? filtered_models(
-                f.models,
-                {f.picture->gib_filter, f.picture->dead_body_filter, !f.picture->draw_flame},
-                look::drawn_models(*f.picture, std::span<const Placed>(fx.models)), f.kept_models)
-          : std::span<const Placed>(fx.models);
+      f.picture ? filtered_models(
+                      f.models,
+                      {f.picture->gib_filter, f.picture->dead_body_filter, !f.picture->draw_flame},
+                      look::drawn_models(*f.picture, with_fallen), f.kept_models)
+                : with_fallen;
   drawn = f.behind_sky.models(view, drawn);
   // The same with what the game's own things light (a Quake III Arena gun's flash), for the living
   // light's guests.
@@ -516,8 +530,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     if (fx.distance_fog != nullptr) over_eye.distance = *fx.distance_fog;
     over_eye.unlit = fx.unlit;
     if (f.materials) {
+      materials_movers(*f.materials, f.models.fallen.movers);
       const std::span<const effects::Light> more =
           begin_materials_over(*f.materials, f.scene.map, over_eye, &fx);
+      f.models.things_fallen = materials_fallen(*f.materials);
       if (!more.empty()) {
         f.lit.assign(lights.begin(), lights.end());
         f.lit.insert(f.lit.end(), more.begin(), more.end());
@@ -634,7 +650,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // The players wading in lava or slime part its surface (r_wade).
     wade_extras(*f.extras, fx.models, fx.game_bodies, fx.has_self ? &fx.self : nullptr,
                 view.time_s);
-    // Every figure by the water (players, monsters, gibs, limp bodies) rings and splashes it; by
+    // Every figure by the water (players, monsters, gibs, dead bodies) rings and splashes it; by
     // the slime, it and every item, shot and blast there is told to the acid.
     figure_boxes(f.models, drawn, fx.has_self ? &fx.self : nullptr, view.time_s, extras_liquid_near,
                  f.extras.get(), f.figures);
@@ -875,17 +891,6 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                                                              : gr::MorphSeeThrough::blend;
     // r_models_smooth: the models shaded smooth across their facets where the textures are
     // filtered.
-    // v_ragdoll: the dead fall limp in the map's world, pushed by the blows (ragdolls.hpp).
-    const RagdollWorld limp{.hull = fx.hull,
-                            .brushes = fx.brushes,
-                            .blows = fx.blows,
-                            .gravity_m = kGravityUnits * ge::brush::kUnitM,
-                            .movers = {},  // prepare_models adds this frame's
-                            .burst_damage = fx.burst_damage,
-                            .burst_now = fx.burst_now,
-                            .gore_kills = fx.gore_kills,
-                            .gore = fx.gore,
-                            .start_share = f.picture->ragdoll_start};
     // The modern look's light on the figures: the other figures in its way, bent across the
     // pools' surfaces (the classic look's passes everything, as the games lit them).
     std::vector<ge::water::SurfacePool> pools;
@@ -922,8 +927,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // thing in a dark corner as dark as the floor under it).
     prepare_models(d, f.models, f.scene.map, stood, view, o.brightness, modern ? o.minlight : 0,
                    !o.crisp && f.picture->ce.smooth, in_place, lights, o.dynamic_strength,
-                   &f.burning, fx.bloodied, f.picture->ce.ragdolls ? &limp : nullptr,
-                   modern && !o.living ? &way : nullptr);
+                   &f.burning, fx.bloodied, modern && !o.living ? &way : nullptr);
     if (o.living) prepare_models_living(d, f.models, f.bsp, f.tele.panel < 0 ? &f.staged : nullptr);
   }
   prepare_air_fog(d, f, view);  // after the moment's lights, which light it

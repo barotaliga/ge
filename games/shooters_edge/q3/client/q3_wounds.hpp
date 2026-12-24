@@ -2,13 +2,13 @@
 // the one struck), pinned to the triangle of that figure's skin nearest the spot (`q3_wound_pin`:
 // which of its meshes, which triangle, where on it), and found again each frame on the skin as it
 // stands (`q3_wound_place`), so the hole and the blood round it ride the body: walking, falling
-// through its death, or lying limp (v_ragdoll) wherever the blow threw it.
+// through its death, or fallen (v_ragdoll) wherever the blow threw it.
 //
 // A pin keeps its mesh's index count: a figure drawn at another level of detail has other
 // triangles, and the wound is not shown until it is drawn at its own again.
 //
 // ge:summary Quake III's wounds on a figure: a hit pinned to its skin and found as it stands
-// ge:keywords q3 q3-wounds wound pin skin bullet-hole blood-stain limp ragdoll q3_wound_pin
+// ge:keywords q3 q3-wounds wound pin skin bullet-hole blood-stain fallen ragdoll q3_wound_pin
 // ge:keywords q3_wound_place
 // ge:skill render shooter
 // ge:test tests/shooters_edge_q3_things_test.cpp

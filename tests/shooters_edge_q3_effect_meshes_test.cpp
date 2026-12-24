@@ -758,49 +758,6 @@ TEST(a_shot_throws_shells_that_lie_for_the_players_time) {
   CHECK(dry == fired - 2);
 }
 
-// v_ragdoll_gibs: the game's burst thrown by the blow's energy (q3_corpse_gibs.hpp). With no blow
-// a machine gun's round leaves the pieces about where it lay; a rocket's ball beside it throws
-// them far.
-TEST(a_burst_body_flies_by_the_blows_energy_with_v_ragdoll_gibs) {
-  const Vec3f from{256, 192, 60};
-  const auto farthest = [&](bool rocket) {
-    Stage stage;
-    stage.walled = true;
-    stage.picture.blood_gibs = 0;
-    stage.picture.ragdoll_gibs = true;
-    CHECK(stage.open());
-    sc::Q3Scene scene = at_time(5000);
-    scene.effects.push_back({.kind = sc::Q3EffectKind::gibs, .fresh = true, .at = from});
-    if (rocket)
-      scene.effects.push_back({.kind = sc::Q3EffectKind::burst,
-                               .fresh = true,
-                               .ball = true,
-                               .weapon = gc::kQ3RocketLauncher,
-                               .at = {from.x - 24, from.y, from.z}});
-    else  // a machine gun's round into it
-      scene.effects.push_back({.kind = sc::Q3EffectKind::blood,
-                               .fresh = true,
-                               .weapon = gc::kQ3Machinegun,
-                               .at = {from.x, from.y, from.z + 8}});
-    const size_t thrown = stage.frame(scene).meshes.size();
-    CHECK(thrown >= size_t{2});  // the fixture holds four of the game's ten piece models
-    scene.time_ms = 5300;
-    scene.effects.resize(1);
-    scene.effects[0].fresh = false;
-    scene.effects[0].age = 0.06f;
-    float far = 0;
-    for (const ba::PlacedMesh& mesh : stage.frame(scene).meshes)
-      if (mesh.vertices.size() > 4)
-        far = std::max(far, ge::shooter::length(Vec3f{mesh.place.origin[0], mesh.place.origin[1],
-                                                      mesh.place.origin[2]} -
-                                                from));
-    return far;
-  };
-  const float lay = farthest(false), blasted = farthest(true);
-  CHECK(lay < 80);
-  CHECK(blasted > lay * 2);
-}
-
 TEST(a_body_burst_apart_throws_pieces_that_fly_drip_and_are_gone) {
   Stage stage;
   stage.walled = true;

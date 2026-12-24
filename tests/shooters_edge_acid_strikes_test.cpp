@@ -51,8 +51,8 @@ TEST(a_rail_keeps_its_key_and_a_blast_grows_old) {
   rail.q2_trail = true;
   rail.shot.born_s = 1;
   fx.beams.push_back(rail);
-  cl::LimpBlow blast, round;
-  blast.blast = true;
+  cl::BodyBlow blast, round;
+  blast.kind = ge::ragdoll::Blow::blast;
   blast.t = round.t = 1;
   fx.blows = {blast, round};
   const auto first = read(fx, 1), next = read(fx, 1.05);

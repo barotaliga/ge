@@ -192,14 +192,14 @@ inline void stand_in_skin(gr::MorphSkin& skin, const ge::assets::Image& img) {
 }
 
 // A BODY AS IT IS DRAWN: `placed`'s model (`shape`, of `k`, its drawn_kind) and the frames it
-// stands between at `time_s`, or where its last draw laid it limp (`limp`; `a` the spare frame).
-// False for a sprite, a brush or none.
+// stands between at `time_s`, or the body it fell as (`fallen`, its mesh in the pool: `a` its
+// pose). False for a sprite, a brush or none.
 struct BodyPose {
   const gr::MorphModel* shape = nullptr;
   const float* a = nullptr;  // the frame's points, three floats each; `b` the next's, `f` the way
   const float* b = nullptr;
   float f = 0;
-  const gr::MorphPose* limp = nullptr;
+  const FallenMesh* fallen = nullptr;
   bool held = false;  // one of our own weapons in its holder's hands: `in_hand` from his place
   gr::MorphPose in_hand;
 };

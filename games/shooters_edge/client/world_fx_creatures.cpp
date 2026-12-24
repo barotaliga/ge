@@ -498,7 +498,8 @@ bool posed_spot(const WorldModels& models, const Placed& p, double t, int corner
   }
   detail::world_models::BodyPose pose;
   const ModelKind& k = models.kinds[size_t(p.modelindex)];
-  if (!detail::world_models::body_pose(models, p, k, t, pose) || pose.limp != nullptr) return false;
+  if (fallen_of(models.fallen.bodies, p.entity) >= 0) return false;
+  if (!detail::world_models::body_pose(models, p, k, t, pose)) return false;
   const size_t i = size_t(corner) * 3;
   if (i + 2 >= pose.shape->positions[0].size()) return false;
   float v[3];

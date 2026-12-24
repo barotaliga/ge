@@ -9,13 +9,42 @@
 #include <vector>
 
 #include "shooters_edge/client/acid_things.hpp"
-#include "shooters_edge/client/ragdoll_gore.hpp"
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/client/world_models_internal.hpp"
 
 namespace shooters_edge::client {
 
 using namespace detail::world_models;
+
+namespace {
+
+// A box of its own for each piece of the fallen body `p` (one, while it is whole).
+void fallen_boxes(const WorldModels& m, const Placed& p, const BodyPose& pose,
+                  std::vector<FigureBox>& out) {
+  constexpr int kPieceOf = 1 << 5;  // a piece's number, past every body's: its place's, its part
+  static_assert(ge::ragdoll::kMostParts <= kPieceOf);
+  const int32_t place = p.fallen >= 0 ? p.fallen : fallen_of(m.fallen.bodies, p.entity);
+  const Fallen& b = m.fallen.bodies.bodies[size_t(place)];
+  const std::vector<uint8_t>& owner = b.makeup->hide.owner;
+  const std::vector<float>& at =
+      m.shapes[m.fallen.pool.skin(place)].positions[size_t(pose.fallen->now.frame_a)];
+  int pieces = 0;
+  for (int32_t i = 0; i < b.corpse.parts; i++) pieces += b.corpse.island[size_t(i)] == i;
+  thread_local std::vector<float> piece;
+  for (int32_t root = 0; root < b.corpse.parts; root++) {
+    if (b.corpse.island[size_t(root)] != root) continue;
+    piece.clear();
+    for (size_t v = 0; v < owner.size(); v++) {
+      if (b.corpse.island[size_t(owner[v])] != root) continue;
+      for (size_t c = 0; c < 3; c++)
+        piece.push_back(at[v * 3 + c] + float(pose.fallen->now.position[c]));
+    }
+    FigureBox box{.entity = pieces == 1 ? p.entity : kFallenEntity + (place + 1) * kPieceOf + root};
+    if (measure_figure(piece, box)) out.push_back(box);
+  }
+}
+
+}  // namespace
 
 void figure_boxes(WorldModels& m, std::span<const Placed> placed, const Placed* self, double time_s,
                   bool (*near)(const void* ctx, const double at[3]), const void* ctx,
@@ -46,6 +75,10 @@ void figure_boxes(WorldModels& m, std::span<const Placed> placed, const Placed* 
       return;
     }
     if (pose.shape->indices.empty()) return;
+    if (pose.fallen != nullptr) {
+      fallen_boxes(m, p, pose, out);
+      return;
+    }
     FigureMemo::Stand stand{.entity = p.entity,
                             .kind = &k,
                             .a = pose.a,
@@ -53,12 +86,10 @@ void figure_boxes(WorldModels& m, std::span<const Placed> placed, const Placed* 
                             .f = pose.f,
                             .at = {p.origin.x, p.origin.y, p.origin.z},
                             .angles = {p.angles.x, p.angles.y, p.angles.z}};
-    if (pose.limp == nullptr) {
-      if (const FigureBox* kept = memo.find(stand)) {
-        memo.now.push_back({stand, *kept});
-        out.push_back(memo.now.back().box);
-        return;
-      }
+    if (const FigureBox* kept = memo.find(stand)) {
+      memo.now.push_back({stand, *kept});
+      out.push_back(memo.now.back().box);
+      return;
     }
     pose_points(m, p, pose, body);
     world.clear();
@@ -69,7 +100,7 @@ void figure_boxes(WorldModels& m, std::span<const Placed> placed, const Placed* 
     if (p.entity >= kCarriedEntity) b.matter.reset();   // in a hand: the hand's own is the body
     measure_figure(world, b, pose.shape->indices);
     out.push_back(b);
-    if (pose.limp == nullptr) memo.now.push_back({stand, b});
+    memo.now.push_back({stand, b});
   };
   for (const Placed& p : placed) box(p);
   if (self != nullptr) {
@@ -77,7 +108,6 @@ void figure_boxes(WorldModels& m, std::span<const Placed> placed, const Placed* 
     // The first-person player is a person whatever figure he is drawn as.
     if (!out.empty() && out.back().entity == self->entity) out.back().player = true;
   }
-  gore_figures(m.ragdolls, near, ctx, out);
 }
 
 void own_figure(const Placed* self, int own, const gr::FrameView& view, bool from_above,

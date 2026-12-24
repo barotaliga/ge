@@ -27,8 +27,8 @@ constexpr double kRoundLine = 0.3;  // m either side of where a round went in
 
 void acid_strikes(const FxFrame& fx, double t_s, std::vector<LiquidStrike>& out) {
   out.clear();
-  for (const LimpBlow& b : fx.blows) {
-    if (!b.blast || t_s - b.t > kFreshS || b.t > t_s) continue;
+  for (const BodyBlow& b : fx.blows) {
+    if (!b.blast() || t_s - b.t > kFreshS || b.t > t_s) continue;
     LiquidStrike s;
     s.blast = true;
     s.matter = Matter::energy;
