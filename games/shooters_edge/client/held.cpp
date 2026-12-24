@@ -1,7 +1,7 @@
 // The weapon in the player's hand, frame by frame (held.hpp).
 //
 // ge:summary The weapon in hand from the listen server: which one, a shot, the look, the stride
-// ge:keywords held-weapon step_held attack_finished
+// ge:keywords held-weapon step_held attack_finished own_pack_place
 // ge:skill shooter render
 // ge:test tests/shooters_edge_listen_test.cpp
 #include "shooters_edge/client/held.hpp"
@@ -14,7 +14,6 @@
 #include "core/output.hpp"
 #include "shooters_edge/classic/weapon_predict.hpp"
 #include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/own_held.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
@@ -259,6 +258,13 @@ view::HandFrame step_held(const Listen& l, const ViewState& v, HeldState& s,
   view::HandFrame f = view::step_hand(s.hand, in, settings, models, v.pose, dt, v.motion);
   if (hidden) f.drawn = false;
   return f;
+}
+
+int own_pack_place(size_t pack, size_t held) {
+  constexpr size_t kEight = static_cast<size_t>(view::kWeapons);
+  if (pack >= std::size(view::kPackKinds)) return -1;
+  if (pack < kOwnPackGuns && held > kEight + pack) return static_cast<int>(kEight + pack);
+  return static_cast<int>(view::kPackKinds[pack]);
 }
 
 int pack_held_weapon(std::string_view model, size_t held, bool ours) {

@@ -117,6 +117,19 @@ constexpr OwnItemRow kOwnItemRows[] = {
     {"models/powerups/doubler.md3", "power_double", 0, {0, 0, kFloor}, kSpoils},
     {"models/powerups/ammo.md3", "trait_feed", 0, {0, 0, kFloor}, kSpoils},
     {"models/powerups/kamikazi.md3", "power_keg", 0, {0, 0, kFloor}, kSpoils},
+    // Return to Castle Wolfenstein's, the same way: its own window places them.
+    {"models/powerups/armor/armor_body1.mdc", "armour_medium", 0, {0, 0, kFloor}},
+    {"models/powerups/armor/armor_body2.mdc", "armour_heavy", 0, {0, 0, kFloor}},
+    {"models/powerups/armor/armor_head1.mdc", "guard_helm", 0, {0, 0, kFloor}, kSpoils},
+    {"models/powerups/health/health_s.mdc", "health_shard", 0, {0, 0, kFloor}},
+    {"models/powerups/health/health_m.mdc", "health_medium", 0, {0, 0, kFloor}},
+    {"models/powerups/health/health_l.mdc", "health_large", 0, {0, 0, kFloor}},
+    {"models/powerups/health/health_b1.mdc", "heal_bread", 0, {0, 0, kFloor}, kSpoils},
+    {"models/powerups/health/health_b2.mdc", "heal_bread", 0, {0, 0, kFloor}, kSpoils},
+    {"models/powerups/health/health_b3.mdc", "heal_bread", 0, {0, 0, kFloor}, kSpoils},
+    {"models/powerups/health/health_t1.mdc", "heal_roast", 0, {0, 0, kFloor}, kSpoils},
+    {"models/powerups/health/health_t2.mdc", "heal_roast", 0, {0, 0, kFloor}, kSpoils},
+    {"models/powerups/health/health_t3.mdc", "heal_roast", 0, {0, 0, kFloor}, kSpoils},
 };
 
 // One of the file's meshes as an item: the engine's frame (y up, metres) into the map's.

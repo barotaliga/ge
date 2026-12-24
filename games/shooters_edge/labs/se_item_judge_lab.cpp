@@ -336,6 +336,39 @@ constexpr ArmRow kArms[] = {
     {"models/weapons/proxmine/proxmine.md3", "mine_launcher"},
     {"models/weaphits/proxmine.md3", "shot_mine"},
     {"models/powerups/ammo/proxmineam.md3", "mines_large"},
+    // Return to Castle Wolfenstein's.
+    {"models/weapons2/knife/knife.mdc", "axe"},
+    {"models/weapons2/luger/luger.mdc", "pistol"},
+    {"models/weapons2/colt/colt.mdc", "heavy_pistol"},
+    {"models/weapons2/mp40/mp40.mdc", "machine_gun"},
+    {"models/weapons2/thompson/thompson.mdc", "submachine_gun"},
+    {"models/weapons2/sten/sten.mdc", "silent_gun"},
+    {"models/weapons2/fg42/fg42.mdc", "automatic_rifle"},
+    {"models/weapons2/mauser/mauser.mdc", "scoped_rifle"},
+    {"models/weapons2/garand/garand.mdc", "night_rifle"},
+    {"models/weapons2/panzerfaust/pf.mdc", "rocket_launcher"},
+    {"models/weapons2/venom/pu_venom.mdc", "minigun"},
+    {"models/weapons2/flamethrower/pu_flamethrower.mdc", "flamethrower"},
+    {"models/weapons2/tesla/pu_tesla.mdc", "lightning_gun"},
+    {"models/weapons2/grenade/grenade.mdc", "hand_grenade"},
+    {"models/weapons2/grenade/pineapple.mdc", "iron_grenade"},
+    {"models/weapons2/dynamite/dynamite.mdc", "planted_charge"},
+    {"models/powerups/ammo/am9mm_s.mdc", "bullets_small"},
+    {"models/powerups/ammo/am9mm_l.mdc", "bullets_large"},
+    {"models/powerups/ammo/am45cal_s.mdc", "heavy_small"},
+    {"models/powerups/ammo/am45cal_l.mdc", "heavy_large"},
+    {"models/powerups/ammo/am792mm_s.mdc", "rifle_small"},
+    {"models/powerups/ammo/am792mm_l.mdc", "rifle_large"},
+    {"models/powerups/ammo/am30cal_s.mdc", "slugs_small"},
+    {"models/powerups/ammo/am30cal_l.mdc", "slugs_large"},
+    {"models/powerups/ammo/am127mm.mdc", "belts_small"},
+    {"models/powerups/ammo/amcell.mdc", "cells_small"},
+    {"models/powerups/ammo/amfuel.mdc", "fuel_small"},
+    {"models/powerups/ammo/ampf.mdc", "rockets_small"},
+    {"models/powerups/ammo/amgren_bag.mdc", "bombs_small"},
+    {"models/powerups/ammo/amgrenus_bag.mdc", "bombs_large"},
+    {"models/powerups/ammo/dynamite.mdc", "charges_small"},
+    {"models/ammo/rocket/rocket.mdc", "shot_rocket"},
 };
 
 // One of ours as it was built, in the model view's space, wearing its picture.
@@ -412,7 +445,7 @@ void run(gl::Lab& lab) {
     if (content == nullptr ||
         !cc::open_game_dir(base, std::string(content->base_dir), files.path, error, *content)) {
       lab.fail("se-item-judge: " + (content == nullptr ? "no game of that id" : error),
-               "Pass --base=<install> and --content=q1, q2 or q3. Skill: original-assets.");
+               "Pass --base=<install> and --content=q1, q2, q3 or rtcw. Skill: original-assets.");
       return;
     }
     files.palette = game_palette(files.path);
@@ -473,7 +506,8 @@ const gl::LabSpec kSpec{
     "se-item-judge",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "games/shooters_edge/content/models/{vitals,powers,gear,spoils} (items of our own) beside the games' own",
+    "games/shooters_edge/content/models/{vitals,powers,gear,spoils} (items of our own) beside the "
+    "games' own",
     "original-assets",
     "Is anything in our armour, health, powers or weapons taken from a game's own? (For the judge "
     "alone.)",

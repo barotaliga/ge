@@ -212,6 +212,17 @@ static void check_light_match(gl::Lab& lab, size_t v, const std::string& tag,
              "painted_gain (look.cpp). Skill: render.");
 }
 
+// The game `--game`'s folder plays: its base folder's own, or, for a mission pack's folder, the
+// one whose base folder lies beside it.
+std::string_view game_of_folder(const std::string& folder) {
+  const std::filesystem::path path(folder);
+  for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles)
+    if (path.filename() == p.base_dir) return p.id;
+  for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles)
+    if (std::filesystem::is_directory(path.parent_path() / p.base_dir)) return p.id;
+  return "q1";
+}
+
 // A game folder's map from its start, four ways, classic beside enhanced (private pictures), or
 // `--game=fixture`'s halls (pictures for anywhere).
 void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
@@ -315,9 +326,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   // `--remix-items=se` (`cr_items se`): our own weapons, ammunition, armour and health, with their
   // own numbers in the rules; needs no `--remix`.
   if (lab.arg("remix-items") == ge::classic::kOwnThings) {
-    std::string_view played = "q1";  // the game whose base folder `--game` names
-    for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles)
-      if (folder.ends_with("/" + std::string(p.base_dir))) played = p.id;
+    const std::string_view played = game_of_folder(folder);
     remix.ours = shooters_edge::profiles::own_remix(played);
     if (remix.ours == nullptr) {
       lab.fail("--remix-items=se: no place for ours in the rules of " + std::string(played),
@@ -333,10 +342,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     state.other = lab.arg("remix-game");
     state.other_basedir = other;
     std::string said;
-    std::string_view played = "q1";  // the game whose base folder `--game` names
-    const std::string leaf = cut == std::string::npos ? folder : folder.substr(cut + 1);
-    for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles)
-      if (p.base_dir == leaf) played = p.id;
+    const std::string_view played = game_of_folder(folder);
     if (cl::open_remix(remix, state, played, cut == std::string::npos ? "." : folder.substr(0, cut),
                        cut == std::string::npos ? folder : folder.substr(cut + 1), error)) {
       // `--remix-monsters=1` (`cr_monsters` naming the other game): its monsters in the map.
@@ -416,8 +422,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   std::unique_ptr<ge::console::Rulesets> rules;
   if (const std::string rs = lab.arg("ruleset"); !rs.empty()) {
     rules = std::make_unique<ge::console::Rulesets>(con[1]);
-    const bool q2 =
-        folder.ends_with("/" + std::string(ge::classic::content::find_profile("q2")->base_dir));
+    const bool q2 = game_of_folder(folder) == "q2";
     rules->set_book(q2 ? ge::classic::q2_rulesets() : ge::classic::qw_rulesets());
     con[1].execute("ruleset " + rs);
     rules->update();
@@ -453,11 +458,9 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   const bool in_hand = lab.arg("hand") == "1";
   cl::HeldState held;
   cl::OwnHeld own_held;
-  // The played game's adapter draws: Quake II's when `--game` is its base folder.
+  // The played game's adapter draws: Quake II's when `--game` is its folder or a pack's of it.
   const cl::GameAdapter& draw_game =
-      folder.ends_with("/" + std::string(ge::classic::content::find_profile("q2")->base_dir))
-          ? cl::q2_adapter()
-          : cl::qw_adapter();
+      game_of_folder(folder) == "q2" ? cl::q2_adapter() : cl::qw_adapter();
   if (swings > 0 || death || change || in_hand) {
     // The other game's weapons in the hand while the rules wear its things (remix.hpp), from the
     // files both games' packs are in.
@@ -530,8 +533,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   cl::ViewState shown;
   // `--body=1`: the player's own body under the eye (v_body), on the game's figure's build.
   if (lab.arg("body") == "1") {
-    const bool q2 =
-        folder.ends_with("/" + std::string(ge::classic::content::find_profile("q2")->base_dir));
+    const bool q2 = game_of_folder(folder) == "q2";
     shown.body = true;
     shown.body_build = cl::own_body_build(q2 ? "q2" : "q1");
   }

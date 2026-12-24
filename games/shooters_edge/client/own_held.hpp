@@ -49,9 +49,6 @@ std::vector<const view::WeaponLook*> own_looks(std::string_view game,
                                                std::span<const ge::viewmodel::HeldModel> held = {},
                                                bool packs = false);
 
-// Where ours for the `pack`th of Quake's packs' guns (kOwnInQ1Packs) stands in our set of `held`.
-int own_pack_place(size_t pack, size_t held);
-
 // True when ours take the place of `game`'s `held` set; `own`: its rules play with our things.
 bool own_held_asked(bool own, const GameAdapter& game,
                     std::span<const ge::viewmodel::HeldModel> held);

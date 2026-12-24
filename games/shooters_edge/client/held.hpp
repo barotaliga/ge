@@ -126,8 +126,14 @@ view::HandFrame step_held(const Listen& l, const ViewState& v, HeldState& s,
 // model): its place in a held set of `held` models that carries the packs' after the eight
 // (profiles' pack_held_weapons, view::kPackKinds); -1 for any other name or set. The weapon bits
 // do not say it: the packs reuse the base game's bits for their own guns. `ours`: the set held is
-// our own (own_held.hpp's `own_pack_place`).
+// our own (`own_pack_place`).
 int pack_held_weapon(std::string_view model, size_t held, bool ours = false);
+
+// Quake's packs' guns that need a model of ours past the eight (own_held.hpp's set).
+inline constexpr size_t kOwnPackGuns = 3;
+
+// Where ours for the `pack`th of Quake's packs' guns (kOwnInQ1Packs) stands in our set of `held`.
+int own_pack_place(size_t pack, size_t held);
 
 // The hand in a recorded game whose frame is `frame` (timedemo.hpp's demo_view): the weapon the
 // recording's HUD shows at the view's eye and look; not drawn while the recorder holds no view

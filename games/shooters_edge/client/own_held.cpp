@@ -1,5 +1,5 @@
 // ge:summary Our own held weapons in place of Quake's eight: when, read once, the world's set
-// ge:keywords own-held held_for_world holds_own own_held_asked own_pack_place cr_items forge
+// ge:keywords own-held held_for_world holds_own own_held_asked cr_items forge
 // ge:skill classic held-weapons
 // ge:test tests/shooters_edge_own_held_test.cpp
 #include "shooters_edge/client/own_held.hpp"
@@ -10,6 +10,7 @@
 
 #include "core/output.hpp"
 #include "shooters_edge/classic/own_arsenal.hpp"
+#include "shooters_edge/client/held.hpp"
 #include "shooters_edge/view/held_run.hpp"
 #include "shooters_edge/view/weapons.hpp"
 
@@ -20,8 +21,6 @@ namespace {
 namespace gc = ge::classic;
 
 constexpr size_t kEight = static_cast<size_t>(view::kWeapons);
-// Quake's packs' guns that need a model of ours past the eight (`own_pack_place`).
-constexpr size_t kQ1More = 3;
 
 // Place `i` of Quake's `held`, past the eight, holds a pack's own gun and not the one of the eight
 // that stands in for it.
@@ -39,12 +38,6 @@ bool q2_pack_has(std::span<const ge::viewmodel::HeldModel> held, size_t i) {
 }
 
 }  // namespace
-
-int own_pack_place(size_t pack, size_t held) {
-  if (pack >= std::size(view::kPackKinds)) return -1;
-  if (pack < kQ1More && held > kEight + pack) return static_cast<int>(kEight + pack);
-  return static_cast<int>(view::kPackKinds[pack]);
-}
 
 bool own_held_asked(bool own, const GameAdapter& game,
                     std::span<const ge::viewmodel::HeldModel> held) {
@@ -78,8 +71,8 @@ std::vector<const view::WeaponLook*> own_looks(std::string_view game,
   }
   for (const view::WeaponLook& look : view::weapon_looks()) out.push_back(&look);
   bool more = false;
-  for (size_t k = 0; k < kQ1More; ++k) more = more || q1_pack_has(held, kEight + k);
-  for (size_t k = 0; more && k < kQ1More; ++k) add(gc::kOwnInQ1Packs[k]);
+  for (size_t k = 0; k < kOwnPackGuns; ++k) more = more || q1_pack_has(held, kEight + k);
+  for (size_t k = 0; more && k < kOwnPackGuns; ++k) add(gc::kOwnInQ1Packs[k]);
   return out;
 }
 

@@ -3,6 +3,7 @@
 // ge:summary Our own held weapons take the place of a game's and of its mission packs', by place
 // ge:keywords own-held own_held_asked cr_items forge held-set mission-pack
 // ge:skill classic held-weapons
+#include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/own_held.hpp"
 
 #include <iterator>
