@@ -14,6 +14,7 @@
 #include <cstring>
 
 #include "core/libm/libm.hpp"
+#include "render/assemble.hpp"
 #include "render/material_maps.hpp"
 #include "render/room_probe.hpp"
 #include "render/shadows.hpp"
@@ -28,11 +29,12 @@ namespace libm = core::libm;
 
 // viewmodel.wgsl's HeldModel.
 struct GpuModel {
-  uint32_t at[4];    // first vertex, vertex count, first index, first attribute
-  uint32_t rect[4];  // the skin's place in the atlas (w 0: none)
-  uint32_t more[4];  // the first triangle's flag; the bits of its own light's strength (rgb)
+  uint32_t at[4];     // first vertex, vertex count, first index, first attribute
+  uint32_t rect[4];   // the skin's place in the atlas (w 0: none)
+  uint32_t more[4];   // the first triangle's flag; the bits of its own light's strength (rgb)
+  uint32_t picks[4];  // its first flake's landing triangle
 };
-static_assert(sizeof(GpuModel) == 48, "match viewmodel.wgsl's HeldModel");
+static_assert(sizeof(GpuModel) == 64, "match viewmodel.wgsl's HeldModel");
 
 void rows_of(const viewmodel::Placement& p, float out[12]) {
   for (int i = 0; i < 12; ++i) out[i] = static_cast<float>(p.m[i]);
@@ -197,6 +199,7 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
   std::vector<uint32_t> indices, tri_flags;
   uint32_t atlas_h = 1;
   held.index_counts.clear();
+  held.landable.clear();
   held.frame_counts.clear();
   for (size_t m = 0; m < models.size(); ++m) {
     const viewmodel::HeldModel& hm = models[m];
@@ -243,6 +246,12 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
     held.index_counts.push_back(static_cast<uint32_t>(tris * 3));
     held.frame_counts.push_back(static_cast<uint32_t>(hm.frames.size()));
   }
+  // The triangles flakes land on, after every model's own.
+  for (size_t m = 0; m < models.size(); ++m) {
+    table[m].picks[0] = static_cast<uint32_t>(indices.size());
+    held.landable.push_back(!models[m].frames.empty() &&
+                            flake_picks(models[m].frames[0].positions, models[m].indices, indices));
+  }
   // The atlas: each skin's colour, in alpha its glow (255) or its shine (0..127: Skin::shine
   // halved, 127 where the skin has none).
   std::vector<uint8_t> atlas(size_t{kMorphAtlasSize} * atlas_h * 4, 0);
@@ -286,6 +295,7 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
   device.queue.WriteTexture(&dst, atlas.data(), atlas.size(), &layout, &size);
   held.staged.assign(kMaxHeldDraws, GpuHeldDraw{});
   held.staged_models.assign(kMaxHeldDraws, 0);
+  held.staged_flakes.assign(kMaxHeldDraws, 0);
   held.staged_wet.assign(kMaxHeldDraws, 0);
   held.staged_material.assign(kMaxHeldDraws, 0);
   upload_materials(device, held, models);
@@ -344,6 +354,7 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
   held.plain.draw = build("viewmodel.draw", "fs_main", hdr);
   held.plain.wet = build("viewmodel.wet", "fs_wet", hdr, "vs_wet", true);
   hdr[0].blend = nullptr;
+  held.plain.flakes = add_flakes(device, pipelines, "viewmodel.flakes", module, pipeline_layout);
   if (settings.resolved) held.plain.resolved = build("viewmodel.resolved", "fs_resolved", bytes);
   held.material = held.plain;
   if (held.has_material) {
@@ -394,6 +405,9 @@ void prepare_viewmodel(gpu::Device& device, HeldModels& held, std::span<const He
     held.staged[held.drawn] = pack_held_draw(clamped, view, width, height, held.settings.guard_m);
     held.staged_models[held.drawn] = d.model;
     held.staged_wet[held.drawn] = d.liquid.on ? 1 : 0;
+    // Always near: as many as it is short of whole for.
+    held.staged_flakes[held.drawn] =
+        d.liquid.on || !held.landable[d.model] ? 0 : flake_count(d.warp, 0, 1, kHeldFlakes);
     held.staged_material[held.drawn] = d.material && held.materials[d.model] ? 1 : 0;
     ++held.drawn;
   }
@@ -418,6 +432,10 @@ void draw_all(const HeldModels& held, const gpu::PipelineSet& pipelines, FrameRe
                                                                 : look.draw));
     if (material) pass.SetBindGroup(3, held.materials[held.staged_models[k]]);
     pass.Draw(held.index_counts[held.staged_models[k]], 1, 0, k);
+    ++rec.current().draws;
+    if (resolved || held.staged_flakes[k] == 0) continue;
+    pass.SetPipeline(pipelines.render(held.plain.flakes));
+    pass.Draw(held.staged_flakes[k] * 6, 1, 0, k);
     ++rec.current().draws;
   }
 }

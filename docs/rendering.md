@@ -897,6 +897,28 @@ frame a list of `MorphDraw`s.
   (`games/shooters_edge/client/warps.hpp`), short so a player who just teleported in is seen whole
   at once and one who left is never seen where he no longer is; the local player's own weapon is
   never warped (he fights on at once).
+- **Built from pieces** (`render/assemble.hpp`, `MorphWarp::flakes`, `wgsl/flakes.wgsl`): the warp of
+  somebody appearing where there is nothing to come through, such as a dry teleporter pad: he is put
+  together from dust and glowing flakes, a figure crumbling to dust run backwards.
+  `assemble_body(look, age, feet, head, seed)` gives the draw's warp for the time since he arrived
+  (0.8 s, feet first), `assemble_held` the held weapon's (0.6 s, grip to muzzle, finer chips), and
+  both are the plain draw once the time is out. Nothing is kept between frames.
+  The field goes by CHIPS in place of the noise: the nearest of points strewn one a cell
+  (`warp_piece`), `chips` of them along the span. A chip lands whole, glowing, cools from its
+  middle out to a glowing rim over `kPieceEdge` of the field, passes through ash and is the skin. What
+  is not built yet shows from the first frames as sparse glowing specks (`warp_grain`), so the whole
+  man can be seen, and shot at, at once: 50 ms in he already stands out over 40 to 80 % of the pixels
+  he will cover. THE FLAKES are quads made in the vertex stage from nothing but their
+  number: each takes a triangle from a table the upload makes (`flake_picks`, 512 by area), poses that
+  point as the mesh does (it meets a body that runs), asks the field when the point is built, and flies
+  there down one wind a figure on a curl that dies out. Two in five are embers, the rest ash that
+  takes the skin's colour as it lands. `flake_count` draws fewer the farther he stands, never one
+  under 1.3 pixels half across. The flakes write depth and motion, are marked reactive, and need no
+  sorting. `assemble_glow` is the strength of a lamp a game may set in his middle.
+  The `gpu-assemble` lab holds it: gone draws nothing, whole draws the plain figure bit for bit, the
+  first 50 ms stand out, nothing is compiled after the load; `--film=<fps>` writes the whole of it in a
+  scene file's world. **Its price** is only while it lasts: the chips' eight hashes a fragment and at
+  most 1600 quads a figure.
 - **The blood** (`MorphBlood`): up to `kMorphWounds` (6) wounds a draw, each a soaked patch round
   where it struck and blood run down from it: a main stream and a thinner one beside it, wandering,
   narrowing and ending in a bead at `run`. A wound sits in the model's REST frame (its frame 0,

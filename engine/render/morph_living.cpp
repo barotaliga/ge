@@ -25,7 +25,8 @@ static_assert(sizeof(GpuCast) == 80, "match morph.wgsl's Cast");
 constexpr std::array<std::string_view, 1> kLiving = {"living"};
 constexpr std::array<std::string_view, 2> kLivingMaterial = {"living", "material"};
 constexpr std::array<std::string_view, 2> kDrawn = {"vs_main", "fs_main"};
-constexpr std::array<std::string_view, 3> kEntries = {"vs_main", "fs_main", "vs_shade"};
+constexpr std::array<std::string_view, 5> kEntries = {"vs_main", "fs_main", "vs_shade", "vs_flake",
+                                                      "fs_flake"};
 
 }  // namespace
 
@@ -53,20 +54,24 @@ void create_morph_living(gpu::Device& device, gpu::PipelineSet& pipelines, Morph
           &living.p_material, &living.p_material_blend);
   }
   if (const uint32_t solid = pipelines.find("morph.living.draw"),
-      blend = pipelines.find("morph.living.blend"), shade = pipelines.find("morph.shade");
+      blend = pipelines.find("morph.living.blend"), shade = pipelines.find("morph.shade"),
+      flakes = pipelines.find("morph.living.flakes");
       solid != gpu::PipelineSet::kNone && blend != gpu::PipelineSet::kNone &&
-      shade != gpu::PipelineSet::kNone) {  // the models read again: the same pipelines
+      shade != gpu::PipelineSet::kNone &&
+      flakes != gpu::PipelineSet::kNone) {  // the models read again: the same pipelines
     living.p_draw = solid;
     living.p_blend = blend;
     living.p_shade = shade;
+    living.p_flakes = flakes;
     return;
   }
   const wgpu::ShaderModule module =
       gpu::create_shader(device, wgsl::morph, gpu::ShaderCut{kLiving, kEntries}, "morph");
-  add_morph_draws(device, pipelines, "morph.living", module,
-                  make_pipeline_layout(device, "morph.living",
-                                       {frame, morph.layout, living.none_layout, relight.layout}),
-                  &living.p_draw, &living.p_blend);
+  const wgpu::PipelineLayout drawn = make_pipeline_layout(
+      device, "morph.living", {frame, morph.layout, living.none_layout, relight.layout});
+  add_morph_draws(device, pipelines, "morph.living", module, drawn, &living.p_draw,
+                  &living.p_blend);
+  living.p_flakes = add_flakes(device, pipelines, "morph.living.flakes", module, drawn);
   // Depth alone, from the lamp, the faces turned toward it left out: a tile holds each part's far
   // side, so a lit face never meets its own depth. A tile's axes are the shader's, mirrored against
   // a camera's, which turns the winding round.
@@ -133,7 +138,15 @@ void draw_morph_living(const MorphLiving& living, const Morph& morph, const Reli
   pass.SetBindGroup(2, living.none_group);
   pass.SetBindGroup(3, relight.group);
   uint32_t set = gpu::PipelineSet::kNone, worn = kNoMaterial;
+  // The flakes read no material: their group is the empty one.
+  auto flakes = [&] {
+    pass.SetBindGroup(2, living.none_group);
+    draw_morph_flakes(morph, pipelines.render(living.p_flakes), rec, pass);
+    set = gpu::PipelineSet::kNone;
+    worn = kNoMaterial;
+  };
   for (uint32_t k = 0; k < morph.drawn; k++) {
+    if (k == morph.solid) flakes();  // before the blended draws, which are laid over them
     const uint32_t material = morph.staged_material[k];
     const bool made = material != kNoMaterial, solid = k < morph.solid;
     const uint32_t wanted = made ? (solid ? living.p_material : living.p_material_blend)
@@ -145,6 +158,7 @@ void draw_morph_living(const MorphLiving& living, const Morph& morph, const Reli
     pass.Draw(morph.index_counts[morph.staged_models[k]], 1, 0, k);
     rec.current().draws++;
   }
+  if (morph.solid == morph.drawn) flakes();
 }
 
 }  // namespace ge::render

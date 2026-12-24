@@ -31,6 +31,7 @@
 #include "render/wgsl/frame.wgsl"
 #include "render/wgsl/folded_normal.wgsl"
 #include "render/wgsl/warp.wgsl"
+#include "render/wgsl/flakes.wgsl"
 #include "render/wgsl/relight.wgsl"
 #include "render/wgsl/relight_body.wgsl"
 #include "render/wgsl/skin_material.wgsl"
@@ -42,6 +43,7 @@ struct Model {
   first_uv: u32,
   rect: vec4u,  // its skin in the atlas: x, y, w, h (texels)
   glow: vec4f,  // its emissive picture's strength, rgb; how much of the room it reflects
+  more: vec4u,  // x: its first flake's landing triangle, in `indices` (render/assemble.hpp)
 }
 
 struct Draw {
@@ -651,5 +653,99 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
                mirror_share(d);
   let reactive = select(0.0, 1.0, gone > 0.0);
   out.motion = vec4f(screen_motion(frame, vec4f(in.last_rel, 1.0), in.position.xy), reactive, 0.0);
+  return out;
+}
+
+// THE FLAKES of a draw built from pieces (MorphWarp::flakes, wgsl/flakes.wgsl): six vertices a
+// flake, opaque, lit as the figure is where they fly.
+struct FlakeOut {
+  @builtin(position) position: vec4f,
+  @location(0) rel: vec3f,
+  @location(1) last_rel: vec3f,
+  @location(2) @interpolate(flat) normal: vec3f,
+  @location(3) @interpolate(flat) albedo: vec3f,
+  @location(4) @interpolate(flat) glow: vec3f,
+  @location(5) @interpolate(flat) draw: u32,
+}
+
+@vertex
+fn vs_flake(@builtin(vertex_index) vid: u32, @builtin(instance_index) k: u32) -> FlakeOut {
+  let d = draws[k];
+  let m = models[d.info.x];
+  let i = vid / 6u;
+  var out: FlakeOut;
+  out.position = vec4f(0.0, 0.0, -1.0, 1.0);  // none
+  out.draw = k;
+  let tri = indices[m.more.x + flake_pick(d.warp, i)];
+  let share = flake_weights(d.warp, i);
+  var now = vec3f(0.0);
+  var last = vec3f(0.0);
+  var n = vec3f(0.0);
+  var uv = vec2f(0.0);
+  for (var c = 0u; c < 3u; c++) {
+    let idx = indices[m.first_index + 3u * tri + c];
+    let p = posed(m, d.frames.x, d.frames.y, d.blends.x, idx);
+    now += p.position * share[c];
+    n += p.normal * share[c];
+    last += posed(m, d.frames.z, d.frames.w, d.blends.y, idx).position * share[c];
+    uv += uvs[m.first_uv + idx] * share[c];
+  }
+  let off = rotate(d.now_rotation, now * d.now_place.w);
+  let field = warp_field(d.warp, now * d.now_place.w, dot(off, d.warp.b.xyz));
+  let u = flake_left(d.warp, field);
+  if (u <= 0.0 || u >= 1.0 || (d.cut.w > 0.0 && d.now_place.y + off.y > d.cut.x)) {
+    return out;
+  }
+  n = rotate(d.now_rotation, normalize(n + vec3f(0.0, 1e-5, 0.0)));
+  // One wind a figure, level and a little from above.
+  let compass = 6.2832 * fract(d.warp.a.w * 0.618);
+  let wind = normalize(vec3f(cos(compass), 0.35, sin(compass)));
+  let middle = flake_path(d.warp, i, u, wind);
+  let centre = d.now_place.xyz + off + middle;
+  let lens = length(vec3f(frame.view_proj[0][1], frame.view_proj[1][1], frame.view_proj[2][1]));
+  let far = (frame.view_proj * vec4f(centre, 1.0)).w;
+  let chip = middle +
+             flake_corner(d.warp, i, vid % 6u, u, n, flake_least(1.3, far, lens, frame.size.y));
+  out.rel = d.now_place.xyz + off + chip;
+  out.last_rel = d.last_place.xyz + rotate(d.last_rotation, last * d.last_place.w) + chip;
+  out.normal = flake_normal(d.warp, i, u, n);
+  out.albedo = flake_albedo(d.warp, u, skin_at(uv, models[d.skin.x], d).rgb);
+  out.glow = flake_glow(d.warp, i, u);
+  out.position = frame.view_proj * vec4f(out.rel, 1.0);
+  return out;
+}
+
+@fragment
+fn fs_flake(in: FlakeOut) -> FragmentOut {
+  let d = draws[in.draw];
+  if (in_mirror() && dot(frame.planes[5].xyz, in.rel) + frame.planes[5].w < 0.0) {
+    discard;
+  }
+  if (!in_mirror() && see_through_gone(d.shade_dir.w, in.position.xy, frame.time.y)) {
+    discard;
+  }
+  let seen = from_viewer(in.rel);
+  var n = in.normal;
+  if (dot(n, seen) > 0.0) {
+    n = -n;
+  }
+  var own = d.ambient.rgb + d.shade.rgb * max(dot(n, d.shade_dir.xyz), 0.0);
+  if (d.ambient.w > 0.5) {
+    own = own * (PI * white_luminance());
+  }
+  let sun = sun_light_open(in.rel.y + frame.eye.y) * max(dot(n, frame.sun.xyz), 0.0);
+  var c = in.albedo / PI * (d.blends.w * (sun + sky_irradiance(n)) + own);
+#if living
+  if (d.self_tile.z > 0.0) {
+    var sum: RelightSum;
+    sum.diffuse = relight_room(relight.bodies[u32(d.self_tile.z) - 1u], n);
+    c = in.albedo * relight_eye(sum).diffuse * (relight.sizes_c.z * white_luminance());
+  }
+#endif
+  c += local_lights(matte(in.albedo), in.rel, n, -normalize(seen), in.position.xyz);
+  c += in.glow * white_luminance();
+  var out: FragmentOut;
+  out.colour = vec4f(haze(c, in.position.xy * frame.size.zw, length(seen)), 1.0) * mirror_share(d);
+  out.motion = vec4f(screen_motion(frame, vec4f(in.last_rel, 1.0), in.position.xy), 1.0, 0.0);
   return out;
 }
