@@ -66,6 +66,7 @@ class RtcwAirDrawn {
   std::vector<RtcwBoltSource> sources;           // the frame's
   std::vector<RtcwBurning> burning;              // the frame's
   std::vector<RtcwBurningPiece> burning_pieces;  // the frame's
+  std::span<const RtcwRibbon> lines;             // the frame's, laid by others; they keep it
 
  private:
   void step_flames(const RtcwScene& scene, ge::brush::BrushTracer& tracer, const RtcwGlowEye& eye,

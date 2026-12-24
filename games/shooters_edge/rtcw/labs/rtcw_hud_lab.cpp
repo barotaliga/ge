@@ -27,8 +27,10 @@
 #include "lab/lab.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hud_draw.hpp"
 #include "shooters_edge/rtcw/client/rtcw_select.hpp"
+#include "shooters_edge/rtcw/client/rtcw_worn_pictures.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
@@ -179,6 +181,19 @@ void run(lab::Lab& l) {
            "next: pass --content=<the game's folder of .pk3 files>");
     return;
   }
+  cl::RemixFiles remix;
+  const std::string wear = l.arg("wear");
+  if (!wear.empty()) {
+    cl::RemixState asked;
+    asked.on = true, asked.other = wear, asked.other_basedir = l.arg("remix");
+    if (!cl::open_remix(remix, asked, "rtcw", l.arg("content"), "main", error)) {
+      l.fail("se-rtcw-hud: " + error,
+             "next: point --remix at the folder that holds the packs folder of --wear's game");
+      return;
+    }
+    art.open = cl::rtcw_worn_pictures(std::make_shared<const cl::SearchPath>(remix.files),
+                                      std::move(art.open));
+  }
   const std::string folder = l.arg("original");
   lab::LabTable table;
   table.title = "Against the game: levels of 255, the changed share, PSNR";
@@ -195,6 +210,12 @@ void run(lab::Lab& l) {
     in.time = kNow;
     in.paused = true;  // as the game is while its picture is taken
     s.set(ps, memory, in);
+    cl::RtcwDemoView view_of;
+    view_of.release = gc::RtcwRelease::kSingle;
+    view_of.player = ps;
+    view_of.worn = gc::rtcw_worn(wear, view_of.release);
+    hud::RtcwHudWorn worn;
+    if (cl::rtcw_worn_told(view_of, true, &worn)) in.worn = &worn;
     hud::RtcwHudOps ops;
     hud::rtcw_hud_ops(art.file, in, ops);
 
@@ -236,6 +257,8 @@ const lab::LabSpec kSpec{
     {
         {"content", "", "the game's base folder of .pk3 files"},
         {"original", "", "a folder of the game's own pictures, <scene>.png and <scene>-plain.png"},
+        {"wear", "", "whose weapon is in the hand: q1, q2 or q3; empty: the game's own"},
+        {"remix", "", "the install of --wear's game"},
     },
     "off",
     run,

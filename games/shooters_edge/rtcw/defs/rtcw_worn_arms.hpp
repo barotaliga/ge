@@ -78,6 +78,10 @@ std::string_view rtcw_worn_id(const RtcwWorn& worn);
 // What `weapon` of the release's own numbers fires as; null: as itself.
 const RtcwWornArm* rtcw_worn_arm(const RtcwWorn* worn, int32_t weapon);
 
+// A missile such a weapon sent carries this in its entity's `damage_flags`, a word no other missile
+// uses: whoever draws it tells it from this game's own of the same weapon.
+inline constexpr int32_t kRtcwWornMissile = 1;
+
 // A save names what a missile in the air was sent by with one number, above every weapon's.
 inline constexpr int32_t kRtcwWornCharges = 1000;
 // 0 for a charge that is none of the campaign's worn ones; null for a number that names none.
