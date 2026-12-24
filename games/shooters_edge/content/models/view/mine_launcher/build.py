@@ -25,6 +25,7 @@ BED_Z = 0.074  # the bed's floor
 STACK_Y = 0.058
 R = 0.056
 PITCH = 0.0385
+BOW = ((0.196, 0.0052), (0.142, 0.0048), (0.092, 0.0044))  # each leaf's reach and its thickness
 
 
 def parts(kit):
@@ -40,10 +41,10 @@ def parts(kit):
     for sx in (-1, 1):
         s.block("lip%d" % sx, -0.024, 0.248, BED_Z + 0.004, 0.0052, 0.0135, s.iron, cut=0.003, cx=sx * 0.0635,
                 nose=0.005, bevel=0.0018)
-        for i in range(4):
-            s.rivet("lip_r%d_%d" % (sx, i), (sx * 0.0690, 0.000 + i * 0.074, BED_Z + 0.003),
+        for i in range(2 if kit.light else 4):
+            s.rivet("lip_r%d_%d" % (sx, i), (sx * 0.0690, 0.000 + i * (0.222 if kit.light else 0.074), BED_Z + 0.003),
                     "X" if sx > 0 else "-X")
-    for i, y in enumerate((0.176, 0.232)):
+    for i, y in enumerate((0.176, 0.232)[kit.light:]):
         s.block("tie%d" % i, y - 0.007, y + 0.007, BED_Z - 0.0145, 0.0640, 0.0040, s.iron, cut=0.002, bevel=0.0012)
     # The cage: three posts and two hoops round the stack, a lid of leather over it.
     top = BED_Z + 0.012 + 3 * PITCH
@@ -53,21 +54,21 @@ def parts(kit):
                 ((R + 0.0085) * math.cos(a), STACK_Y + (R + 0.0085) * math.sin(a), BED_Z + 0.006 + 1.5 * PITCH),
                 s.dark, bevel=0.0014, rot=(0, 0, a + math.pi / 2))
     for i, z in enumerate((BED_Z + 0.022, top)):
-        kit.tube("hoop%d" % i, R + 0.0135, R + 0.0040, 0.0125, (0, STACK_Y, z), s.iron, axis="Z", sides=36,
+        kit.tube("hoop%d" % i, R + 0.0135, R + 0.0040, 0.0125, (0, STACK_Y, z), s.iron, axis="Z", sides=20 if kit.light else 36,
                  bevel=0.0016)
         for j in range(3):
             a = math.pi / 2 + math.pi / 3 + 2 * math.pi * j / 3
             s.stud("hoop_r%d_%d" % (i, j), ((R + 0.0135) * math.cos(a), STACK_Y + (R + 0.0135) * math.sin(a), z),
                    0.0046)
     with kit.group("stack"):
-        for i in range(3):
+        for i in range(kit.light, 3):  # the lowest is behind the hoop
             rounds.mine(s, "mine%d" % i, (0, STACK_Y, BED_Z + 0.002 + i * PITCH), R)
     # The bow: three steel leaves lashed on across the front, its cord drawn back to the lock.
     y0 = 0.300
     s.block("yoke", y0 - 0.026, y0 + 0.026, BED_Z - 0.030, 0.0260, 0.0230, s.dark, cut=0.010, bevel=0.0026)
     with kit.group("bow", pivot=(0, y0, BED_Z - 0.030)):
         for sx in (-1, 1):
-            for j, (reach, thick) in enumerate(((0.196, 0.0052), (0.142, 0.0048), (0.092, 0.0044))):
+            for j, (reach, thick) in enumerate(BOW[:1] if kit.light else BOW):
                 pts = [(sx * t * reach, y0 + 0.012 + j * 0.0060 - 0.062 * (t * reach / 0.196) ** 2, BED_Z - 0.030)
                        for t in (0.10, 0.4, 0.7, 1.0)]
                 for m, (a, b) in enumerate(zip(pts, pts[1:])):

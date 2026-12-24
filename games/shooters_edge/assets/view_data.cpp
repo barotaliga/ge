@@ -9,6 +9,7 @@
 // ge:keywords shooters-edge asset data viewmodel weapons shoulders arm offset builder se_view
 // ge:skill held-weapons assets render
 // ge:test tests/shooters_edge_view_test.cpp
+#include <initializer_list>
 #include <span>
 #include <string>
 
@@ -20,7 +21,7 @@ namespace {
 
 namespace se = shooters_edge::view;
 
-std::string make() {
+std::string made_for(std::initializer_list<std::span<const se::WeaponLook>> sets) {
   ge::assets::JsonOut j;
   j.begin_object();
   j.field("frame", "view: x right, y up, z forward, m from the eye; true metres unless said");
@@ -46,7 +47,7 @@ std::string make() {
   j.field("forearm_twist_max", l.forearm_twist_max);
   j.end_object();
   j.key("weapons").begin_object();
-  for (const std::span<const se::WeaponLook> looks : {se::weapon_looks(), se::more_looks()}) {
+  for (const std::span<const se::WeaponLook> looks : sets) {
     for (const se::WeaponLook& look : looks) {
       j.key(look.name).begin_object();
       j.key("offset").begin_array();
@@ -60,8 +61,17 @@ std::string make() {
   return j.text();
 }
 
+std::string make() { return made_for({se::weapon_looks(), se::more_looks()}); }
+std::string make_packs() { return made_for({se::pack_looks()}); }
+
 const ge::assets::DataSpec kSpec{
     "se_view", "the held weapons' scale, shoulders, arm and offsets (view/weapons.hpp)", make};
 GE_ASSET_DATA(kSpec);
+
+// The same for the weapons the mission packs and Wolfenstein brought: a set of their own, so a
+// weapon more leaves the sixteen built before it as they are.
+const ge::assets::DataSpec kPackSpec{
+    "se_view_packs", "se_view's, for the mission packs' and Wolfenstein's weapons", make_packs};
+GE_ASSET_DATA(kPackSpec);
 
 }  // namespace

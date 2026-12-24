@@ -1,0 +1,18 @@
+# Spoils of our own for the mission packs of Quake and Quake II, Team Arena and Return to Castle
+# Wolfenstein: what they lay down beside the powers, the gear and the vitals. Two hatchets, a keg, a
+# spiked collar, a jack-in-the-box, a miner's goggles; a horn, a hawk and a hive for the helpers; a
+# hat, an anvil and a mill for the traits; a kettle hat and two meals. SPEC.md is what they must hold;
+# nothing of any game's own is read by the builder. Built by `ge asset build spoils`.
+builder: build.py
+source: sculpt.py
+source: ../../kit/item_bake.py
+source: ../../kit/item_coat.py
+source: ../../kit/fittings.py
+source: ../../kit/sdf.py
+source: ../../kit/shapes.py
+source: ../../kit/charts.py
+source: ../../kit/mesh.py
+source: ../../kit/light.py
+source: ../../kit/palette.py
+source: ../../kit/png.py
+budget-kib: 8192

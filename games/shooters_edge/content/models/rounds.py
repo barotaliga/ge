@@ -18,7 +18,8 @@ import forge
 
 PAINTS = {"mines": (0.055, 0.185, 0.150), "charges": (0.055, 0.185, 0.150),
           "heavy": (0.115, 0.150, 0.200), "rifle": (0.215, 0.235, 0.050),
-          "fuel": (0.440, 0.130, 0.018)}
+          "fuel": (0.440, 0.130, 0.018), "belts": (0.420, 0.370, 0.270),
+          "pulses": (0.150, 0.035, 0.115)}
 BURNS = (1.0, 0.36, 0.06)
 
 
@@ -29,7 +30,7 @@ def smith(kit, ammo):
     return forge.Forge(kit, ammo)
 
 
-def mine(s, name, loc, r=0.058, claws=0.0, sides=24, rot=None):
+def mine(s, name, loc, r=0.058, claws=0.0, sides=24):
     """A mine lying flat, `loc` the middle of its foot; `claws`: how far they are out, 0 to 1."""
     k = s.kit
     x, y, z = loc
@@ -42,7 +43,7 @@ def mine(s, name, loc, r=0.058, claws=0.0, sides=24, rot=None):
     turned("_lid", [(0, 0.34), (0.86, 0.34), (0.80, 0.44), (0.52, 0.55), (0, 0.58)], s.fresh)
     turned("_hoop", [(0.40, 0.50), (0.50, 0.55), (0.47, 0.63), (0.36, 0.64), (0.30, 0.58)], s.steel)
     turned("_plunger", [(0, 0.55), (0.17, 0.55), (0.17, 0.72), (0.25, 0.75), (0.22, 0.84), (0, 0.87)], s.brass)
-    for i in range(3):
+    for i in range(0 if k.light else 3):  # from afar its claws are too thin to see
         a = math.pi / 2 + 2 * math.pi * i / 3
         c, d = math.cos(a), math.sin(a)
         out = 0.10 + 0.42 * claws
@@ -51,7 +52,7 @@ def mine(s, name, loc, r=0.058, claws=0.0, sides=24, rot=None):
             (x + c * r * (1.02 + out * 0.6), y + d * r * (1.02 + out * 0.6), z + r * 0.30),
             (x + c * r * (1.04 + out), y + d * r * (1.04 + out), z + r * 0.12),
             (x + c * r * (1.00 + out * 0.96), y + d * r * (1.00 + out * 0.96), z - r * 0.02)], r * 0.085,
-                s.steel, sides=6)
+                s.steel, sides=6 if sides >= 24 else 4)
         s.stud("%s_stud%d" % (name, i), (x - c * r * 0.66, y - d * r * 0.66, z + r * 0.49), r * 0.075)
 
 
@@ -60,37 +61,38 @@ def charge(s, at=(0, 0, 0), sides=16):
     stake; the clock's face looks along -Y."""
     k = s.kit
     x, y, z = at
+    fine = 1 if sides >= 16 else 0  # in the air: small, no bevels and fewer ticks on its face
     for i, px in enumerate((-0.040, 0.0, 0.040)):
         k.lathe("pipe%d" % i, [(0, 0.012), (0.0175, 0.012), (0.0175, 0.148), (0, 0.148)], (x + px, y, z),
                 s.fresh, axis="Z", sides=sides, bevel=0.0)
         for j, dz in enumerate((0.0, 0.140)):
-            k.lathe("cap%d_%d" % (i, j), [(0, dz), (0.0185, dz), (0.0205, dz + 0.003), (0.0205, dz + 0.017),
-                                          (0.0185, dz + 0.020), (0, dz + 0.020)], (x + px, y, z), s.iron,
-                    axis="Z", sides=sides, bevel=0.0)
-    k.box("board", (0.118, 0.012, 0.118), (x, y + 0.0225, z + 0.080), s.timber("Z"), bevel=0.0020)
+            rim = [(0.0185, dz), (0.0205, dz + 0.003), (0.0205, dz + 0.017), (0.0185, dz + 0.020)]
+            k.lathe("cap%d_%d" % (i, j), [(0, dz)] + (rim if fine else [rim[1], rim[2]]) + [(0, dz + 0.020)],
+                    (x + px, y, z), s.iron, axis="Z", sides=sides, bevel=0.0)
+    k.box("board", (0.118, 0.012, 0.118), (x, y + 0.0225, z + 0.080), s.timber("Z"), bevel=0.0020 * fine)
     down = (math.pi / 2, 0, 0)  # built along Y, stood up: +Y becomes +Z
     s.hull("stake", [(z - 0.112, x, -(y + 0.0100), 0.0120, 0.0120, 0.004), (z + 0.030, x, -(y + 0.0190), 0.0165, 0.0140, 0.004)],
-           s.timber("Z"), bevel=0.0018, rot=down)
+           s.timber("Z"), bevel=0.0018 * fine, rot=down)
     s.hull("shoe", [(z - 0.150, x, -(y + 0.0080), 0.0012, 0.0012, 0.0004), (z - 0.106, x, -(y + 0.0100), 0.0136, 0.0136, 0.004),
-                    (z - 0.092, x, -(y + 0.0110), 0.0140, 0.0140, 0.004)], s.iron, bevel=0.0014, rot=down)
+                    (z - 0.092, x, -(y + 0.0110), 0.0140, 0.0140, 0.004)], s.iron, bevel=0.0014 * fine, rot=down)
     for i, dz in enumerate((0.044, 0.112)):  # two straps round the pipes and the board
-        s.hull("strap%d" % i, [(dz - 0.007, x, -(y + 0.0045), 0.0625, 0.0275, 0.016),
-                               (dz + 0.007, x, -(y + 0.0045), 0.0625, 0.0275, 0.016)], s.leather, bevel=0.0012,
-               rot=(math.pi / 2, 0, 0))
+        s.hull("strap%d" % i, [(z + dz - 0.007, x, -(y + 0.0045), 0.0625, 0.0275, 0.016),
+                               (z + dz + 0.007, x, -(y + 0.0045), 0.0625, 0.0275, 0.016)], s.leather,
+               bevel=0.0012 * fine, rot=(math.pi / 2, 0, 0))
     # The clock: a brass drum strapped to the pipes' front, its key standing out, a hand on its face.
     k.lathe("clock", [(0, 0), (0.0300, 0), (0.0315, 0.004), (0.0315, 0.018), (0.0285, 0.0215), (0.0265, 0.0190),
-                      (0, 0.0190)], (x, y - 0.0165, z + 0.078), s.brass, axis="Y", sides=24, bevel=0.0,
+                      (0, 0.0190)], (x, y - 0.0165, z + 0.078), s.brass, axis="Y", sides=24 if fine else 12, bevel=0.0,
             rot=(math.pi, 0, 0))
-    k.cyl("face", 0.0262, 0.0012, (x, y - 0.0360, z + 0.078), s.dark, axis="Y", sides=24, bevel=0.0)
-    for i in range(8):
-        a = i * math.pi / 4
+    k.cyl("face", 0.0262, 0.0012, (x, y - 0.0360, z + 0.078), s.dark, axis="Y", sides=24 if fine else 12, bevel=0.0)
+    for i in range(8 if fine else 4):
+        a = i * math.pi / (4 if fine else 2)
         k.box("tick%d" % i, (0.0022, 0.0012, 0.0062), (x + 0.0205 * math.sin(a), y - 0.0370,
                                                       z + 0.078 + 0.0205 * math.cos(a)), s.steel, bevel=0.0,
               rot=(0, a, 0))
     k.box("key_stem", (0.0062, 0.026, 0.0062), (x, y - 0.0480, z + 0.078), s.steel, bevel=0.0)
     for sx in (-1, 1):
         k.tube("key%d" % sx, 0.0125, 0.0068, 0.0052, (x + sx * 0.0125, y - 0.0600, z + 0.078), s.steel, axis="Y",
-               sides=14, bevel=0.0)
+               sides=14 if fine else 8, bevel=0.0)
 
 
 def iron(s, at=(0, 0, 0), r=0.040, pulled=False, sides=24):

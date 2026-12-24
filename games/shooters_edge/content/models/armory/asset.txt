@@ -1,0 +1,22 @@
+# The twelve weapons of the mission packs and Wolfenstein and five kinds of ammunition boxes, as they
+# lie on the floor and are carried by other players: a node each in one file. In the forge style
+# (../STYLE.md); built by `ge asset build armory`.
+builder: build.py
+source: ../items/build.py
+source: ../view/weapon_kit.py
+source: ../view/jpeg_full.py
+source: ../forge.py
+source: ../rounds.py
+source: ../view/mine_launcher/build.py
+source: ../view/planted_charge/build.py
+source: ../view/ricochet_gun/build.py
+source: ../view/pulse_cannon/build.py
+source: ../view/heavy_pistol/build.py
+source: ../view/submachine_gun/build.py
+source: ../view/silent_gun/build.py
+source: ../view/automatic_rifle/build.py
+source: ../view/scoped_rifle/build.py
+source: ../view/night_rifle/build.py
+source: ../view/flamethrower/build.py
+source: ../view/iron_grenade/build.py
+budget-kib: 7168

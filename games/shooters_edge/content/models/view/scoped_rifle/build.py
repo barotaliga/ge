@@ -30,7 +30,7 @@ CLIP_Y = 0.066
 
 def telescope(kit, s):
     z = GLASS_Z
-    sides = 20 if kit.light else 28
+    sides = 16 if kit.light else 28
     kit.lathe("scope", [(0.0110, -0.092), (0.0178, -0.092), (0.0178, -0.050), (0.0118, -0.034), (0.0118, 0.150),
                         (0.0205, 0.182), (0.0205, 0.226), (0.0150, 0.226)], (0, 0, z), s.dark, sides=sides, bevel=0.0010)
     for i, (y, r, w) in enumerate(((-0.090, 0.0196, 0.010), (-0.052, 0.0194, 0.007), (0.184, 0.0222, 0.007),
@@ -79,7 +79,7 @@ def parts(kit):
                                  -0.0105 * math.cos(math.pi * i / 8)) for i in range(9)], (0.0520, -0.058, BORE_Z - 0.040),
                   s.wood, axis="Z", sides=16, bevel=0.0)
     with kit.group("clip", pivot=(0, CLIP_Y, BORE_Z)):  # five rounds in a strip, down in the breech
-        for i in range(5):
+        for i in range(1 if kit.light else 5):
             s.cartridge("clip%d" % i, (0, CLIP_Y - 0.026, BORE_Z + 0.008 - i * 0.0115), 0.0055, 0.054, axis="Y",
                         sides=10)
         kit.box("clip_strip", (0.0120, 0.0040, 0.0600), (0, CLIP_Y - 0.0270, BORE_Z - 0.0140), s.brass, bevel=0.0010)

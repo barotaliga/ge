@@ -59,30 +59,32 @@ def parts(kit):
     for sx in (-1, 1):
         s.block("pole%d" % sx, 0.386, 0.436, BORE_Z, 0.0205, 0.0250, s.steel, cut=0.007, cx=sx * ARM, nose=0.004,
                 bevel=0.0024)
-        turns = 4 if kit.light else 9
+        turns = 3 if kit.light else 9
         for i in range(turns):  # brass wire wound round each arm
             y = 0.262 + 0.092 * (i + 0.5) / turns
             w = 0.092 / turns * 0.5
             s.hull("wire%d_%d" % (sx, i), [(y - w, sx * ARM, BORE_Z, 0.0180, 0.0225, 0.008),
                                            (y, sx * ARM, BORE_Z, 0.0225, 0.0270, 0.010),
                                            (y + w, sx * ARM, BORE_Z, 0.0180, 0.0225, 0.008)], s.brass, bevel=0.0)
-        for i, y in enumerate((0.254, 0.362)):
+        for i, y in enumerate((0.254, 0.362)[kit.light:]):
             s.block("keeper%d_%d" % (sx, i), y - 0.005, y + 0.005, BORE_Z, 0.0250, 0.0290, s.iron, cut=0.010,
                     cx=sx * ARM, bevel=0.0014)
         # The lead from the breech to the winding.
-        kit.cable("lead%d" % sx, [(sx * 0.036, 0.100, 0.082), (sx * 0.062, 0.124, 0.100), (sx * 0.092, 0.176, 0.104),
-                                  (sx * ARM, 0.236, 0.090), (sx * ARM, 0.258, 0.082)], 0.0052, s.cord, sides=8)
+        with kit.detail():
+            kit.cable("lead%d" % sx, [(sx * 0.036, 0.100, 0.082), (sx * 0.062, 0.124, 0.100),
+                                      (sx * 0.092, 0.176, 0.104), (sx * ARM, 0.236, 0.090), (sx * ARM, 0.258, 0.082)],
+                      0.0052, s.cord, sides=8)
     # What it throws, hanging between the poles: plum light in dark glass, in a steel ring.
     glass = s.jarred((0.050, 0.010, 0.045), (1.0, 0.36, 0.86), 15.0)
     with kit.group("ball", pivot=(0, 0.352, BORE_Z)):
         kit.lathe("ball", [(0.030 * math.sin(math.pi * i / 10) if 0 < i < 10 else 0.0,
                             -0.030 * math.cos(math.pi * i / 10)) for i in range(11)], (0, 0.352, BORE_Z), glass,
-                  sides=24, bevel=0.0)
+                  sides=12 if kit.light else 24, bevel=0.0)
         kit.tube("ball_ring", 0.0355, 0.0290, 0.0085, (0, 0.352, BORE_Z), s.iron, axis="Z", sides=28, bevel=0.0014)
     # The slugs, three in a clip on the left, and the breech's handle on the right.
     with kit.group("slugs"):
         s.block("clip", -0.004, 0.092, 0.046, 0.0062, 0.0300, s.iron, cut=0.004, cx=-0.0470, bevel=0.002)
-        for i in range(3):
+        for i in range(2 if kit.light else 3):
             s.slug("slug%d" % i, (-0.0620, 0.010 + i * 0.034, 0.018), 0.0145, 0.072, axis="Z", sides=16)
     with kit.group("handle", pivot=(0.040, 0.0, 0.060)):
         kit.cyl("bar", 0.0070, 0.050, (0.0580, -0.012, 0.062), s.steel, axis="X", sides=16)

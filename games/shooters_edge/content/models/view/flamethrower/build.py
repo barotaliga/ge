@@ -35,7 +35,7 @@ def tanks(kit, s):
         shape += [(r * math.cos(0.5 * math.pi * i / n), b + r * 0.55 * math.sin(0.5 * math.pi * i / n)) for i in range(n + 1)]
         shape[0], shape[-1] = (0, a - r * 0.55), (0, b + r * 0.55)
         kit.lathe("tank%d" % sx, shape, (x, 0, z), s.fresh, sides=20 if kit.light else 32, bevel=0.0)
-        for i, y in enumerate((a + 0.022, b - 0.022)):
+        for i, y in enumerate((b - 0.022, a + 0.022)[kit.light:]):
             kit.tube("tank_hoop%d_%d" % (sx, i), r + 0.0030, r - 0.001, 0.0110, (x, y, z), s.iron, sides=32, bevel=0.0016)
         kit.cyl("tank_neck%d" % sx, 0.0110, 0.0180, (x, b + r * 0.55 + 0.004, z), s.brass, sides=16, bevel=0.0018)
         # From each neck a bent pipe up into the lance.
@@ -71,15 +71,15 @@ def parts(kit):
         kit.box("needle", (0.0022, 0.0012, 0.0150), tuple(at), s.dark, bevel=0.0, rot=(-0.45, 0.7, 0))
     kit.tube("wheel", 0.0190, 0.0135, 0.0060, (0.0420, 0.060, 0.050), s.iron, axis="X", sides=20, bevel=0.0018)
     kit.cyl("wheel_stem", 0.0050, 0.026, (0.0340, 0.060, 0.050), s.steel, axis="X", sides=12, bevel=0.0)
-    for i in range(2):
+    for i in range(1 if kit.light else 2):
         kit.box("wheel_spoke%d" % i, (0.0040, 0.0320, 0.0045), (0.0420, 0.060, 0.050), s.iron, bevel=0.0008,
                 rot=(math.pi / 4 + i * math.pi / 2, 0, 0))
     # The bell: an iron flower pierced with two rows of holes, blackened within.
     kit.lathe("bell", [(0.0120, -0.030), (0.0175, -0.030), (0.0190, -0.010), (0.0235, 0.026), (0.0330, 0.066), (0.0375, 0.078),
                        (0.0340, 0.080), (0.0200, 0.026), (0.0120, 0.0)], (0, BELL_Y, BORE_Z), s.iron,
               sides=20 if kit.light else 32, bevel=0.0010)
-    for row, (y, r, size) in enumerate(((0.012, 0.0210, 0.0042), (0.040, 0.0262, 0.0056))):
-        n = 8
+    for row, (y, r, size) in enumerate(((0.012, 0.0210, 0.0042), (0.040, 0.0262, 0.0056))[kit.light:]):
+        n = 4 if kit.light else 8
         for i in range(n):
             a = 2 * math.pi * (i + 0.5 * row) / n
             kit.cyl("hole%d_%d" % (row, i), size, 0.0024, (r * math.sin(a), BELL_Y + y, BORE_Z + r * math.cos(a)), s.bore,
