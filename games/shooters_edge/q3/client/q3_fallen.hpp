@@ -90,10 +90,11 @@ class Q3Fallen {
     int32_t entity = -1;            // the game's number of whose it is; -1: nobody's any more
     uint32_t serial = 0;
   };
-  // Every body as it lies now into `list`. `own`: the viewer's entity, whose body is seen only
-  // through a portal or a mirror unless `own_shown`.
+  // Every body `eyes` may see, as it lies now, into `list`. `own`: the viewer's entity, whose body
+  // is seen only through a portal or a mirror unless `own_shown`.
   void draw(const ThingsFrame& f, ge::classic::app::Q3MeshList& list,
-            const ge::brush::app::MeshRoom& most, bool through, int32_t own, bool own_shown);
+            const ge::brush::app::MeshRoom& most, const ge::classic::app::Q3FrameEyes& eyes,
+            int32_t own, bool own_shown);
   std::span<const Drawn> drawn() const { return drawn_; }
 
   // Bodies laid down this frame: whose, and Fallen::serial (its wounds are the body's now).
@@ -175,6 +176,7 @@ class Q3Fallen {
   ge::morph::Blended blended_;
   std::vector<float> positions_;
   std::vector<uint32_t> tris_;
+  std::vector<uint8_t> sight_, sight_through_;  // a bit a cluster: what the frame's views see
   std::vector<ge::core::Vec3> now_, before_;
   FallenPose pose_;
 };

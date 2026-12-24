@@ -8,6 +8,7 @@
 //
 // ge:summary A fallen body's triangles as torn now and its vertices as it lies, for any drawer
 // ge:keywords ragdoll fallen cut_fallen carry_fallen fallen-shape fallen-pose stump gib weld
+// ge:keywords fallen_in_sight cluster cull
 // ge:skill render shooter
 // ge:test tests/shooters_edge_fallen_test.cpp
 #pragma once
@@ -47,6 +48,10 @@ struct FallenPose {
   std::vector<ge::core::Vec3> inner, inner_normal;
 };
 
+// Whether some of `b` lies in a cluster of `sight` (a bit each, brush::clusters_seen_from): one
+// that lies in none is behind walls from every view `sight` holds, and need not be worked out. A
+// map with no visibility hides nothing.
+bool fallen_in_sight(const Fallen& b, const ge::brush::Map& map, std::span<const uint8_t> sight);
 // `s` made `b`'s, its triangles as `b` is torn now. False when they were already.
 bool cut_fallen(const Fallen& b, FallenShape& s);
 // The skin's triangles: the model's own until it is torn.
