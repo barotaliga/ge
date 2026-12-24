@@ -24,8 +24,10 @@
 // ge:skill brush
 #include "brush/material.hpp"
 
+#include <algorithm>
 #include <iterator>
 #include <optional>
+#include <utility>
 
 #include "brush/material_internal.hpp"
 
@@ -222,6 +224,28 @@ const Material* MaterialBook::find(std::string_view name) const { return named(m
 
 const Material* MaterialBook::find_part_read(std::string_view name) const {
   return named(part_read_, name);
+}
+
+void MaterialBook::fill_in(MaterialBook under) {
+  const auto by_name = [](const Material& a, const Material& b) { return a.name < b.name; };
+  // The part-read first: a refused definition goes with the book its name is found in.
+  const auto take = [&](std::vector<Material>& from, std::vector<Material>& to) {
+    std::vector<Material> fresh;
+    for (Material& m : from)
+      if (named(materials_, m.name) == nullptr) fresh.push_back(std::move(m));
+    to.insert(to.end(), std::make_move_iterator(fresh.begin()),
+              std::make_move_iterator(fresh.end()));
+    std::sort(to.begin(), to.end(), by_name);
+    return int(fresh.size());
+  };
+  take(under.part_read_, part_read_);
+  const int had = int(under.materials_.size());
+  shadowed += under.shadowed + had - take(under.materials_, materials_);
+  files += under.files;
+  definitions += under.definitions;
+  unreachable += under.unreachable;
+  notes.insert(notes.end(), std::make_move_iterator(under.notes.begin()),
+               std::make_move_iterator(under.notes.end()));
 }
 
 namespace {

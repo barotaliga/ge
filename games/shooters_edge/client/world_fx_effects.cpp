@@ -79,11 +79,16 @@ bool monster_spit_hit(const FxScene& l, FxState& s, const Effect& e, const doubl
     best = d;
     for (int c = 0; c < 3; ++c) dir[c] = f.dir[c];
   }
+  if (glob_radius(kind) > 0) {
+    land_splat(l, s, kind, e.at, dir, t, out);
+    return true;
+  }
   double normal[3], off = 0;
   const bool face = l.map && surface_near(*l.map, e.at, normal, &off);
   const double floor_y = l.map ? floor_under(*l.map, e.at, e.at) : -1e9;
   fx::monster_splash(kind, p, face ? normal : nullptr, dir, floor_y, s.seed++, t, &s.blasts,
                      &out.births);
+  burn_in(l, s, e.at, dir, t, out);
   FxState::MonsterSplash sp;
   for (int c = 0; c < 3; ++c) sp.at[c] = p[c];
   sp.t = t;

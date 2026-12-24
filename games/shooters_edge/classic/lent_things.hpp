@@ -15,10 +15,13 @@
 //   those words, and a thing the module does not lend leaves the played game's own in its place.
 // - **Models and sounds** are the lending game's file names as its packs spell them (a sound's
 //   below `sound/`); empty where there is none.
+// - **What a player reads and sees** (`title`, `icon`): the thing's name as the lending game writes
+//   it ("MP40", "Flak Jacket") for the played game's pickup line and its bar, and its picture in
+//   the lending game's files ("icons/iconw_mp40_1.tga"). Empty: the played game's own stays.
 //
 // ge:summary A game's weapons, ammunition, armour and health as rows its module lends the others
 // ge:keywords lent-things lent-arsenal lends_things cr_items classic-remix weapon-row lent-arm
-// ge:keywords lent-shot lent-ammo lent-armour lent-health module-licence
+// ge:keywords lent-shot lent-ammo lent-armour lent-health module-licence title icon
 // ge:skill classic shooter
 // ge:test tests/shooters_edge_lent_remix_test.cpp
 #pragma once
@@ -56,6 +59,8 @@ struct LentArm {
   std::string_view fire_sound = {};
   std::string_view land_sound = {};   // where it lands: a blade on a wall, a grenade's bounce
   std::string_view blast_sound = {};  // its blast
+  std::string_view title = {};        // its name as a player reads it
+  std::string_view icon = {};         // its picture's file
 };
 
 struct LentAmmo {
@@ -63,6 +68,8 @@ struct LentAmmo {
   std::string_view model;
   int32_t box = 0;   // in one box
   int32_t most = 0;  // carried
+  std::string_view title = {};
+  std::string_view icon = {};
 };
 
 // Armour of one count: each piece adds its points onto what is worn.
@@ -73,6 +80,8 @@ struct LentArmour {
   int32_t points = 0;
   int32_t most = 0;  // worn at most
   float takes = 0;   // the share of a blow it takes
+  std::string_view title = {};
+  std::string_view icon = {};
 };
 
 struct LentHealth {
@@ -81,6 +90,8 @@ struct LentHealth {
   std::string_view sound;
   int32_t points = 0;
   int32_t limit = 0;  // the health it may take a player to
+  std::string_view title = {};
+  std::string_view icon = {};
 };
 
 struct LentThings {

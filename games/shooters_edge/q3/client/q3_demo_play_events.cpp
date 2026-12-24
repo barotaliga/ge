@@ -7,6 +7,7 @@
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_q3_demo_play_test.cpp
 #include "shooters_edge/q3/client/q3_demo_play_internal.hpp"
+#include "shooters_edge/q3/server/q3_lent_wear.hpp"
 
 namespace shooters_edge::client {
 
@@ -175,6 +176,17 @@ void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
   if (p.wear != nullptr && h.weapon > gc::kQ3WeaponNone && h.weapon < gc::kQ3WeaponCount)
     ask.worn = p.wear->arm[size_t(h.weapon)];
   ask.held_beam = h.entity >= 0 && h.entity < gc::kQ3MaxClients && p.firing[size_t(h.entity)];
+  // A lent arc or fire is heard over again while it is held, not at each of its shots.
+  if (const ge::classic::LentArm* lent = server::q3_lent_arm(p.wear, h.weapon);
+      lent != nullptr && h.event == gc::kQ3EvFireWeapon && h.entity >= 0 &&
+      h.entity < gc::kQ3MaxClients &&
+      (lent->shot == ge::classic::LentShot::arc || lent->shot == ge::classic::LentShot::flame)) {
+    constexpr int32_t kRoarMs = 600;
+    int32_t& last = p.roared[size_t(h.entity)];
+    if (last != 0 && time >= last && time - last < kRoarMs) return;
+    last = time;
+    ask.held_beam = false;
+  }
   // The chance: folded from the moment and the entity, the same on every playing.
   ask.roll = (uint32_t(time) * 2654435761u ^ uint32_t(h.entity) * 40503u ^ uint32_t(h.event)) >> 7;
   std::vector<Q3SoundCue> cues;

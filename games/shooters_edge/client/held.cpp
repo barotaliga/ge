@@ -377,6 +377,9 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
   const auto w = static_cast<size_t>(f.weapon);
   if (!h.hand.is_ours(f.weapon) && w < models.size() && f.weapon == game && h.frames_live) {
     int wf = whole_drawn(models[w], h.whole, now_frame, t);
+    if (s.module != nullptr && s.module->demo_frame != nullptr)
+      wf = s.module->demo_frame(s, static_cast<int>(w), wf,
+                                static_cast<int>(models[w].frames.size()));
     if (wf < 0 || static_cast<size_t>(wf) >= models[w].frames.size()) wf = 0;
     if (h.recorded_weapon != static_cast<int>(w)) h.recorded = FrameTrack{};
     h.recorded_weapon = static_cast<int>(w);

@@ -394,6 +394,10 @@ class MaterialBook {
   // map's surface and a model's own material are drawn as the default material.
   const Material* find_part_read(std::string_view name) const;
 
+  // Every definition of `under` whose name this book has none of, taken over with its notes: a
+  // second game's scripts under the first's, each game's read alone.
+  void fill_in(MaterialBook under);
+
   const std::vector<Material>& materials() const { return materials_; }
   int files = 0;        // scripts read
   int definitions = 0;  // names followed by a block, over every script

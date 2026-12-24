@@ -293,15 +293,16 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
     return false;
   }
   const bool worn = !self.game->held_weapons.empty();
-  // The classic palette only for Quake's models (`.mdl`): Quake II's own list names
-  // its own `.md2`s, coloured by its own palette.
-  bool classic_models = false;
-  if (worn)
-    for (const std::string_view n : self.game->held_weapons) classic_models |= n.ends_with(".mdl");
-  if (classic_models && !classic_palette(files, classic)) {
-    why = "no gfx/palette.lmp in the files to colour Quake's held weapons";
-    return false;
-  }
+  // The classic palette only for Quake's models (`.mdl`), read when one is met: Quake II's own list
+  // names its own `.md2`s, coloured by its own palette, and a list that wears a third game's things
+  // still names Quake's rows, whose files need not be there.
+  std::optional<bool> classic_read;
+  const auto coloured = [&](std::string_view name, std::string& error) {
+    if (!name.ends_with(".mdl")) return true;
+    if (!classic_read) classic_read = classic_palette(files, classic);
+    if (!*classic_read) error = "no gfx/palette.lmp in the files to colour it";
+    return *classic_read;
+  };
   // The game's materials, read once a third-family weapon asks for its surfaces' pictures.
   std::optional<ge::classic::content::MaterialSet> book;
   const auto materials = [&](std::string_view name) -> const ge::brush::MaterialBook* {
@@ -351,9 +352,12 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
     std::string error;
     // A weapon of the third family (Quake III Arena's, `sv_wear q3`): its weapon, hands and
     // barrel files joined at the eye (classic/held_parts.hpp).
-    if (ge::classic::joins_parts(name)
-            ? !ge::classic::held_parts(files, name, m, error, materials(name))
-            : !open_model(self, files, name, m, error) || m.form != ModelForm::morph) {
+    const bool opened =
+        coloured(name, error) &&
+        (ge::classic::joins_parts(name)
+             ? ge::classic::held_parts(files, name, m, error, materials(name))
+             : open_model(self, files, name, m, error) && m.form == ModelForm::morph);
+    if (!opened) {
       // A mission pack's weapon is held only under that pack, whose files have it, and Quake's
       // weapons only while the rules wear them, whose files have those: elsewhere its place in
       // the order is kept by the blaster's model, never drawn. A remix's list names every row,
@@ -384,7 +388,13 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
     if (theirs[a] > 0) missing += lacking[a];
   if (missing.empty()) {
     for (ge::viewmodel::HeldModel& h : out)
-      if (h.frames.empty()) h = out[0];
+      if (h.frames.empty()) {
+        h = out[0];
+        // Never drawn: a texel of a skin, or two dozen copies of a big one fill the skins' atlas.
+        h.skin = {};
+        h.skin.image.width = h.skin.image.height = 1;
+        h.skin.image.rgba.assign(4, 255);
+      }
     // Past the weapons, the plasma beam's lit model (HandFrame::lit), where the files have it.
     const auto beam = static_cast<size_t>(server::SqWeapon::plasma_beam);
     OpenedModel lit;

@@ -136,7 +136,7 @@ struct Q2WireOptions {
   // The viewer reads the hit report (temporary entity 128, `fight_dealt`): our own client does,
   // a stock client does not, so it is sent nothing of it.
   bool hit_reports = false;
-  // The viewer reads Quake's own looks (temporary entities 129 to 134: Quake's weapons fired by
+  // The viewer reads Quake's own looks (temporary entities 129 to 137: Quake's weapons fired by
   // Quake II's rules under classic remix, `q1_*`): our own client does, and draws them as Quake
   // draws them; a stock client is sent none of them.
   bool quake_looks = false;

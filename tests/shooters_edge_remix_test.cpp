@@ -526,6 +526,26 @@ TEST(every_classic_game_installed_lends_the_others_its_maps_and_parts) {
 #endif
 }
 
+#if SE_BUILT_RTCW
+// `cr_items` reaches Return to Castle Wolfenstein's rules as `sv_wear`, for each game built with
+// it, and is taken off again.
+TEST(return_to_castle_wolfenstein_takes_the_others_weapons) {
+  for (const std::string_view items : {"q1", "q2", "q3"}) {
+    if (!pf::built_game(items)) continue;
+    cl::RemixSettings s;
+    s.enabled = true;
+    s.items = std::string(items);
+    cl::RemixFiles r;
+    r.state.on = true;
+    CHECK_MSG(cl::remix_dress(r, s, "rtcw"), std::string(items));
+    CHECK(r.arms != nullptr && r.worn == nullptr && r.looks == nullptr);
+    CHECK(cl::own_server_remix(r)[0] == std::make_pair(std::string("sv_wear"), std::string(items)));
+    s.items.clear();
+    CHECK(cl::remix_dress(r, s, "rtcw") && r.arms == nullptr);
+  }
+}
+#endif
+
 #if SE_REMIX_Q1_Q3
 // The settings a map asked for inside a running match sends are the ones typed since it started,
 // not the ones the window last opened its files for.

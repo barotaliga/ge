@@ -185,6 +185,10 @@ constexpr TeName kTeNames[] = {
     // Quake III Arena's rail's line (its weapons fired whole by Quake II's rules), to our client
     // alone the same way.
     {"q3_railtrail", 135, TeBody::line, 0},
+    // A lent flamethrower's (q2_lent_arms.hpp), the same way: each flame it lights (its owner, the
+    // nozzle, where the fire would reach), and a body burning.
+    {"ge_flame", 136, TeBody::entity_line, 0},
+    {"ge_burning", 137, TeBody::point, 0},
 };
 
 bool write_flash(Out& o, const NetEvent& e);

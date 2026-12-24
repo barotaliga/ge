@@ -52,6 +52,7 @@
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
 #include "shooters_edge/q3/defs/q3_worn_items.hpp"
 #include "shooters_edge/q3/net/q3_space.hpp"
+#include "shooters_edge/server/lent_fire.hpp"
 
 namespace shooters_edge::server {
 
@@ -245,6 +246,7 @@ struct Q3Client {
   bool worn_left_barrel = false;
   int32_t worn_run = 0, worn_run_time = 0;
   int32_t worn_ball_at = 0;
+  int32_t lent_cut_at = 0;  // the command time a lent blade's cut lands (0: none swung)
   int32_t switch_team_time = 0;
   int32_t time_residual = 0;
   // Team Arena: the persistent power held (its item entity; -1: none), and the ammo regen's
@@ -333,6 +335,7 @@ struct Q3Game {
   Q3Space space;
   gc::Q3Rand rand;
   Q3Lag lag;
+  LentFire lent_flames;  // a lent flamethrower's fire (q3_lent_wear.hpp)
 
   std::string config[kQ3CsCount];
   std::vector<int32_t> config_changed;  // the numbered texts changed since the server looked
