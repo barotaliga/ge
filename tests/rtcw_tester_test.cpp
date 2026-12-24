@@ -362,6 +362,66 @@ TEST(one_of_the_cast_is_told_of_asleep_awake_and_gone) {
   CHECK(it->state == State::done && it->health == 0);
 }
 
+TEST(a_giant_just_put_down_is_worth_a_save_however_hurt_he_is) {
+  Passage p(kStays, kZombie);
+  p.pass(500);
+  p.stand({60, 0, 24.125f});
+  std::vector<uint8_t> file;
+  CHECK(p.tester.save(file));
+  p.pass(50);
+  const int32_t slot = p.r().campaign.casts[0].slot;
+  const auto falls = [&](int32_t most) {
+    int32_t(&his)[16] = p.r().game.clients[size_t(slot)].stats;
+    his[gc::kRtcwStatHealth] = his[gc::kRtcwStatMaxHealth] = most;
+    p.tester.look(p.view);
+    p.me().stats[gc::kRtcwStatHealth] = 20;
+    his[gc::kRtcwStatHealth] = 0;
+    p.tester.look(p.view);
+    return p.tester.save(file);
+  };
+  CHECK(!falls(180));
+  CHECK(falls(1300));
+}
+
+// A guard told to shoot at one of the cast, whose death ends the mission or does not.
+TEST(once_one_who_must_live_is_shot_at_he_does_not_save) {
+  const auto saves = [](std::string_view when_dead) {
+    const std::string script = R"(player
+{
+	trigger lost
+	{
+		missionfailed
+	}
+}
+dead
+{
+	spawn
+	{
+		wait 100
+		wait 60000
+		fireattarget friend
+	}
+}
+friend
+{
+	death
+	{
+)" + std::string(when_dead) + R"(
+	}
+}
+)";
+    const std::string both =
+        std::string(kZombie) +
+        R"({ "classname" "ai_warzombie" "ainame" "friend" "origin" "900 0 24" "angle" "180"} )";
+    Course p(still(false), kMoving, both, script);
+    p.pass(500);
+    std::vector<uint8_t> file;
+    return p.tester.save(file);
+  };
+  CHECK(saves("trigger player nothing"));
+  CHECK(!saves("trigger player lost"));
+}
+
 TEST(a_kill_is_a_step) {
   Passage p(kStays, kZombie);
   p.me().stats[gc::kRtcwStatHealth] = 1000;

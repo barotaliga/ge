@@ -228,6 +228,8 @@ bool put(const std::string& from, sv::RtcwGameRules& r) {
   std::array<float, 3> at{};
   if (!(words >> at[0] >> at[1] >> at[2])) return false;
   std::ranges::copy(at, r.game.clients[0].origin);
+  if (int32_t health = 0; words >> health && health > 0)
+    r.game.clients[0].stats[gc::kRtcwStatHealth] = health;
   return true;
 }
 
@@ -338,7 +340,9 @@ const gl::LabSpec kSpec{
         {"skill", "1", "the skill, 0 to 3"},
         {"seconds", "36000", "the longest he may play, what a load takes back with it"},
         {"loads", "600", "how many times he may die and go on from a save of his"},
-        {"from", "", "\"x y z\": where he is put as the level begins, to look at one part of it"},
+        {"from", "",
+         "\"x y z\", or with his health after it: where he is put as the level begins, for one "
+         "part"},
         {"step", "0", "the step of the plan he begins with"},
         {"plan", "", "other steps than the level's own, a line each (solo_plan.hpp)"},
         {"trace", "0", "1: a line a second of where he is and what he is at"},
