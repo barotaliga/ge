@@ -605,6 +605,8 @@ struct Pilot {
   bool belt_on = false;        // on the ground then,
   Vec3f belt;                  // and how fast the ground carries him, units/s, felt over a while
   double under_s = -1e9;       // when last planned again from a raised car's lower deck (`clock_s`)
+  double under_from_s = -1e9;  // since when he plans again under a raised lift at every command
+  double under_last_s = -1e9;  // and when he last did
   float grenade_s = -1;        // a grenade jump's: since its shot, s (-1: not fired yet)
   Vec3f grenade_stand;         // and where the jumper stands for its blast
   float grenade_yaw = 0;       // and the view's yaw at the shot, held through the fuse
