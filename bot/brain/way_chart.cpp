@@ -165,6 +165,10 @@ int way_chart_step(WayThrough& w, const Fighter& f, double t,
     w.chart_at = static_cast<int>(k);
     w.chart_open = open;
     if (!open) {
+      // Shut by nothing but the bodies he goes round (`bodies_held`), with no way round them, the
+      // way is theirs after all: tried again, shoved and shot through (lab's prisoner in the only
+      // corridor to the blue lock: he took the exit back for want of anything else to do).
+      w.bodies.clear();
       // The way there shut again since (e4m2's doorway, shot open once in passing long before he
       // had both keys; jail4's field before the data disc, on again as he fought across its
       // plate): the last such door before it is opened anew, when the way there is behind it

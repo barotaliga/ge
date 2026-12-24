@@ -142,6 +142,35 @@ TEST(a_body_he_sways_before_is_gone_round_too) {
   CHECK(way.bodies.empty());
 }
 
+TEST(under_a_roof_too_low_for_a_step_up_he_goes_on_ducked) {
+  // hangar1's pipe: 2 units up at its mouth, under a roof a standing man fits below, but not a
+  // step's height up, where a step is tried from.
+  // As Quake II's traces are answered: a box is as high as it is asked (a hull knows one height).
+  const auto pressing = [](float roof) {
+    Floor x({});
+    x.bench.sv.world_ctx = &roof;
+    x.bench.sv.world_trace = [](const void* ctx, sh::Vec3f, sh::Vec3f, sh::Vec3f maxs,
+                                sh::Vec3f end) {
+      sh::HullTrace tr;
+      tr.startsolid = end.z + maxs.z > *static_cast<const float*>(ctx);
+      tr.fraction = 1;
+      tr.endpos = end;
+      return tr;
+    };
+    const sb::BotView s(*x.view);
+    sb::Wedge w;
+    sh::MoveCmd cmd;
+    for (int i = 0; i < 2; i++) {
+      cmd = {};
+      cmd.forward = 400;
+      sb::unwedge(w, *x.f, s, 1, 1 + i, cmd, false, nullptr);
+    }
+    return cmd.up;
+  };
+  CHECK_MSG(pressing(64) < 0, "held up under a low roof he did not duck (under_low_roof)");
+  CHECK(pressing(128) >= 0);  // room for the step: something else holds him
+}
+
 TEST(a_corner_with_one_way_out_is_left_by_it) {
   // Walls to the east, north and south of him: only west is open, and he presses east.
   Floor x(

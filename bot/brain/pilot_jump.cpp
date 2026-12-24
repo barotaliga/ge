@@ -808,10 +808,14 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     // Over lava, slime or a deep pit, a run is begun only where it can end in the jump: on the
     // line, and with the room or the speed for it. Begun a stride from the lip beside the line, he
     // found himself off it at the start, too fast to stop (mine4's chasm, at the first look at its
-    // far side).
+    // far side). Nor behind it on the line still turning to it, or carried across it: lab's switch
+    // over the slime, pressed from beside the line, was left with the view 80 degrees off and the
+    // run half sideways, and he came to the lip at half the jump's speed.
+    const float view_off = wrap(p.yaw - heading(dir.x, dir.y));
+    const bool settled = (speed <= kSlow || cosv >= kJumpAim) && std::fabs(view_off) < kFacing;
     const bool near = along > -(back_up + p.set.look);
     const bool ready =
-        lat_abs <= kOnLine && (along <= p.set.arrive - back_up ||
+        lat_abs <= kOnLine && ((along <= p.set.arrive - back_up && settled) ||
                                (along < 0 && along_v >= kJumpAlong * v && cosv >= kJumpAim));
     if (p.jump_held ||
         (plain && (p.harm_jump || p.deep_jump) && p.set.backstep && s.onground && near && !ready)) {

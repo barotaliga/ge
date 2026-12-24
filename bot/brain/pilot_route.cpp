@@ -36,6 +36,10 @@ bool reached(const Pilot& p, const PilotSense& s, int32_t n) {
   const NavNode& b = node(*p.g, n);
   if (pool_floor(b) && over_floor(p, s, b.origin.z))  // a pool's floor node, swum over
     return across(s.origin, b.origin) <= p.set.swim_arrive;
+  // The top of a platform that comes down into the water, to a swimmer: on it, never by its place
+  // with it gone (q2dm2's lift out of the quad's pool: he was "there", had been left without, and
+  // planned the same again at every command under it until he drowned).
+  if (b.stop >= 0 && !b.swim && s.waterlevel >= 2) return aboard(p, s, b.mover) && s.onground;
   if (b.swim || s.waterlevel >= 2) {  // a wet cell's centre, or any node to a swimmer: near it
     const Vec3f d = s.origin - b.origin;
     return dot(d, d) <= p.set.swim_arrive * p.set.swim_arrive;

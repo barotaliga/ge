@@ -490,10 +490,13 @@ constexpr float kGroundMoverGap = 2;  // its top this near his feet, units
 int way_ground_mover(const ge::shooterbots::BotView& s, int me);
 // Whether player `me` of `s` stands on a mover that is moving (a lift on its way).
 bool way_on_moving(const ge::shooterbots::BotView& s, int me);
+// Whether the mover under him cannot lift him where he stands, but could from its middle.
+bool way_pinned_on_mover(const ge::shooterbots::BotView& s, int me);
 // With nothing to go to (`f.objective` none) on a moving mover, the keys take him to its middle
 // and hold him there till it stops: boss1's first lift, its button pressed from on it, rose with
 // him roaming on it, his box over its edge caught the ledge's lip, and the lift went back down.
-// True when it set the keys.
+// So does one pinned under a ledge of the shaft (`way_pinned_on_mover`), whatever he goes to: lab's
+// second elevator stood under him in mid-shaft for the rest of the map. True when it set the keys.
 constexpr float kHoldMiddle = 16;  // within this of a mover's middle he stands still, units
 constexpr float kHoldKey = 200;    // and is walked there at this key, units/s
 bool way_hold_on_mover(const Fighter& f, const ge::shooterbots::BotView& s, int me,
@@ -566,6 +569,8 @@ struct Wedge {
   int body = -1;                         // the body he is up against, no fight of his (-1: none)
   double body_since = 0, body_seen = 0;  // since when, and last
   sh::Vec3f body_at;                     // and where he stood as he came up against it
+  sh::Vec3f low_at;                      // where he last moved a step from (`under_low_roof`)
+  double low_since = 0;                  // and since when he has not
 };
 // `held`: his pilot keeps him there on purpose (waiting for a mover, lining up a jump, flying it):
 // no wedge, the stillness counted from now (`way_held`). Shoved off boss1's ledge as the ferry he
