@@ -118,7 +118,14 @@ void q3_carry(Q3Step& s, sh::CollideMedium medium, bool falling) {
   const sh::CollisionSet& set = set_of(s);
   CollideBody& b = hand_over(s, set);
   const float from_z = ps.origin[2];
+  // The game's own trace keeps the box an eighth off every wall. Another's may let it into one, so
+  // under another's set the box steps out before the move and after it; where no place near is free
+  // (between a curve's facets it can go deeper) the move is taken back.
+  const bool worn = &set != &sh::q3_collision();
+  const bool was_free = worn && sh::leave_solid(b);
+  const Vec3f from = b.origin;
   set.move(b, medium, falling);
+  if (was_free && !sh::leave_solid(b)) b.origin = from;
   q3_put(ps.origin, b.origin);
   q3_put(ps.velocity, b.velocity);
   s.impact_speed = b.impact_speed;
