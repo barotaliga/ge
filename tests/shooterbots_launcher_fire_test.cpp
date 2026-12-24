@@ -192,6 +192,29 @@ TEST(a_shot_at_arm_s_length_is_not_a_blast) {
   CHECK(sb::close_gun(r.st) == -1);  // nothing else that fires
 }
 
+TEST(the_last_shells_are_kept_for_a_button_to_shoot_on_the_way) {
+  // e4m8: the last of them went at a knight, and the pit under the button's floor had no way out.
+  const Room r(512);
+  const sb::BotWeapon& ssg = kGuns[0];
+  sb::Stats st = r.st;
+  st.items = ssg.bit;
+  st.ammo[0] = 4;
+  CHECK(sb::spends(*r.f, st, ssg));
+  r.f->keep_shots = true;
+  CHECK(!sb::spends(*r.f, st, ssg));
+  st.ammo[0] = 5;
+  CHECK(sb::spends(*r.f, st, ssg));
+  // At the button itself they are for it, until someone is aimed at.
+  st.ammo[0] = 4;
+  sb::ButtonSpot b;
+  b.shoot = true;
+  r.f->button_spots.push_back(b);
+  r.f->poke = 0;
+  CHECK(sb::spends(*r.f, st, ssg));
+  r.f->bot.aiming = true;
+  CHECK(!sb::spends(*r.f, st, ssg));
+}
+
 TEST(a_button_pressed_by_touch_is_never_fired_at) {
   Room r(80);
   sb::ButtonSpot b;

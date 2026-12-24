@@ -783,7 +783,15 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     if (left_to_do) w.busy_at = t;
     left_to_do = left_to_do || t - w.busy_at < kWayDone_s;
   }
-  if (!w.complete) prey = way_key_prey(w, s, g, prey_node, prey_c);  // a door's own monsters
+  // A door's own monsters: also once his time for the rest is up and no way out is open (e4m8: the
+  // shambler that keeps its key, left with half its health at 675 s; round it till 900).
+  if (!w.complete || (t >= w.complete_until && !way_out))
+    prey = way_key_prey(w, s, g, prey_node, prey_c);
+  // Its last health goes by the axe when that is all he has (e4m8: he ducked behind the pillars
+  // from the shambler with an empty gun for four minutes, 300 health of it left).
+  int32_t axe_node = -1;
+  double axe_c = 0;
+  f.axes_down = w.dry ? way_key_prey(w, s, g, axe_node, axe_c) : -1;
   // A button pressed that blows the place up (`dooms`, pressed last): nothing is left but the exit,
   // the monsters too (biggun's base: he went after one and then a trigger, and was in it at 22 s).
   // Nor a step that opens no door: the triggers its countdown arms (biggun's two strips, armed by
@@ -1292,6 +1300,10 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     return st.kind == WayKind::button && f.button_spots[static_cast<size_t>(st.button)].shoot;
   };
   const bool to_shoot = shot_at(w.step);
+  // What a button is shot with is not spent on the way to it (e4m8: he came into the pit under the
+  // sinking floor with his last shell gone at a knight, and no more to be had; e2m2: shut in with
+  // the shambler, whose hall only a shot at the wall opens, he spent it all on him).
+  f.keep_shots = way_shoots_ahead(w, shot_at);
   // Fetched before the chart's stop ahead of one to shoot: past it there may be none (e4m8's floor
   // sinks into a pit that only the shot at a button opens: ten minutes there with empty guns).
   const bool shoots_next = !to_shoot && way_chart_shoots_next(w, shot_at);
