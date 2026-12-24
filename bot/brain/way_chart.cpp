@@ -4,12 +4,14 @@
 // ge:test tests/bot_way_chart_test.cpp
 #include "bot/brain/way_chart.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <sstream>
 
 #include "bot/brain/way_book.hpp"
+#include "bot/brain/way_parts.hpp"
 
 namespace sb = ge::shooterbots;
 
@@ -48,6 +50,7 @@ sh::Vec3f spot_of(const Fighter& f, const WayStep& st) {
 // Doors opened anew on the chart's word alone, none of them seen to lead to its stop (e4m2's
 // button above its shaft: no way to it was seen till the door had stood open twice).
 constexpr int kBlindTries = 3;
+constexpr double kHeldUp_s = 10;  // a stop without a route this long looks for slime to wade
 
 }  // namespace
 
@@ -148,10 +151,22 @@ void way_chart_load(WayThrough& w, const Fighter& f, const MapNav& nav, const st
 }
 
 int way_chart_step(WayThrough& w, const Fighter& f, double t,
-                   const std::function<bool(int, int32_t)>& leads) {
+                   const std::function<bool(int, int32_t)>& leads,
+                   const std::function<bool(int, int32_t)>& on) {
+  const auto on_from = [&](size_t k) {  // the next stop past `k` not pressed yet, or the way out
+    for (size_t j = k + 1; j < w.chart.size(); j++) {
+      const WayStep& next = w.steps[static_cast<size_t>(w.chart[j])];
+      if (!next.done && !next.ever && !next.again)
+        return next.node >= 0 && w.search.reached(next.node) && (!on || on(w.chart[k], next.node));
+    }
+    return false;
+  };
   for (size_t k = 0; k < w.chart.size(); k++) {
     WayStep& st = w.steps[static_cast<size_t>(w.chart[k])];
     if (st.done || st.ever || way_exit(st)) continue;
+    // One pressed before is no stop when the way on past it is open (e4m5: out of the pool by the
+    // way out he went back the length of the map for the button of a door long behind him).
+    if (st.again && on_from(k)) continue;
     const bool open = st.node >= 0 && w.search.reached(st.node);
     if (w.log && (w.chart_at != static_cast<int>(k) || w.chart_open != open)) {
       char b[160];
@@ -175,8 +190,13 @@ int way_chart_step(WayThrough& w, const Fighter& f, double t,
         if (shut.kind != WayKind::button || shut.done || shut.button < 0 || shut.node < 0 ||
             !w.search.reached(shut.node))
           continue;
-        if (!shut.flips && !f.button_spots[static_cast<size_t>(shut.button)].in_time) continue;
-        if (leads && !leads(w.chart[j], st.node)) {
+        // A button pressed by hand too, when its door alone is in the way (e4m5's, up for six
+        // seconds: he had pressed it before the bridge past it was shot down, and went about the
+        // map for minutes with the way behind it shut).
+        const bool in_time = shut.flips || f.button_spots[static_cast<size_t>(shut.button)].in_time;
+        const bool led = leads && leads(w.chart[j], st.node);
+        if (!in_time && !led) continue;
+        if (!in_time || (leads && !led)) {
           if (w.chart_blind != w.chart[k]) w.chart_blinds = 0;
           if (shut.ever && w.chart_blinds >= kBlindTries) continue;
           w.chart_blind = w.chart[k];
@@ -195,6 +215,34 @@ int way_chart_step(WayThrough& w, const Fighter& f, double t,
     return t < st.left_until ? -1 : w.chart[k];
   }
   return -1;
+}
+
+bool way_chart_shoots_next(const WayThrough& w, const std::function<bool(int)>& shot) {
+  const auto at = static_cast<size_t>(w.chart_at);
+  if (w.chart_at < 0 || at + 1 >= w.chart.size() || w.step != w.chart[at]) return false;
+  const WayStep& next = w.steps[static_cast<size_t>(w.chart[at + 1])];
+  return !next.done && !next.ever && shot(w.chart[at + 1]);
+}
+
+bool way_chart_wades(WayThrough& w, const Fighter& f, const MapNav& nav, int32_t from, double t) {
+  const NavGraph& g = nav.graph;
+  const bool held = w.chart_at >= 0 && !w.chart_open && g.waded.empty() && !nav.wade_links.empty();
+  if (!held || w.chart_held_at != w.chart_at) {
+    w.chart_held_at = held ? w.chart_at : -1;
+    w.chart_held = t;
+    return false;
+  }
+  if (t - w.chart_held < kHeldUp_s || from < 0) return false;
+  w.chart_held = t;  // looked into again only as long after
+  const WayStep& stop = w.steps[static_cast<size_t>(w.chart[static_cast<size_t>(w.chart_at)])];
+  if (stop.node < 0 || stop.done || stop.ever) return false;
+  if (std::none_of(nav.wade_links.begin(), nav.wade_links.end(),
+                   [&](const NavExtraLink& l) { return w.search.reached(l.from); }))
+    return false;
+  ge::ai::Search open;
+  way_parts::reach_past(g, from, {}, w.node_door, f.bot.pilot.pilot.set.jumper, open, &w);
+  way_parts::shut_crossings(w, w.barred, g.links.size());  // the plan's own again
+  return !open.reached(stop.node);
 }
 
 std::string way_chart_line(const Fighter& f, const WayStep& st) {

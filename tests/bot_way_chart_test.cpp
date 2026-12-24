@@ -153,6 +153,76 @@ TEST(a_way_out_the_plan_leaves_by_another_step_is_no_stop) {
   CHECK(sb::way_chart_step(*w, *f, 1) == -1);  // taken last, by the plan
 }
 
+// e4m5: a door up for six seconds, its button pressed by hand before the bridge past it was down.
+TEST(a_pressed_buttons_door_alone_in_the_way_sends_him_back_to_the_button) {
+  auto nav = std::make_unique<sb::MapNav>();
+  row(*nav);
+  auto f = std::make_unique<sb::Fighter>();
+  f->button_spots.resize(1);
+  auto w = std::make_unique<sb::WayThrough>();
+  w->steps = {step(sb::WayKind::button, {200, 0, 24}, 1),
+              step(sb::WayKind::trigger, {0, 0, 24}, 0)};
+  w->steps[0].button = 0;
+  w->steps[0].ever = true;
+  w->chart = {0, 1};
+  sb::way_parts::reach_past(nav->graph, 1, {}, std::vector<int32_t>(3, -1), {}, w->search);
+  CHECK(sb::way_chart_step(*w, *f, 1, [](int, int32_t) { return false; }) == -1);
+  CHECK(w->steps[0].ever);
+  CHECK(sb::way_chart_step(*w, *f, 2, [](int, int32_t) { return true; }) == 0);
+  CHECK(!w->steps[0].ever);
+}
+
+TEST(a_button_pressed_before_is_no_stop_with_the_way_on_past_it_open) {
+  auto nav = std::make_unique<sb::MapNav>();
+  row(*nav);
+  auto f = std::make_unique<sb::Fighter>();
+  auto w = std::make_unique<sb::WayThrough>();
+  w->steps = {step(sb::WayKind::trigger, {0, 0, 24}, 0),
+              step(sb::WayKind::trigger, {400, 0, 24}, 2)};
+  w->steps[0].again = true;
+  w->chart = {0, 1};
+  sb::way_parts::reach_past(nav->graph, 0, {}, std::vector<int32_t>(3, -1), {}, w->search);
+  CHECK(sb::way_chart_step(*w, *f, 1) == 1);
+  // Through its own door, shut again since: pressed again.
+  CHECK(sb::way_chart_step(*w, *f, 1, nullptr, [](int, int32_t) { return false; }) == 0);
+  w->steps[1].node = -1;  // no way on: pressed again
+  CHECK(sb::way_chart_step(*w, *f, 2) == 0);
+}
+
+TEST(slime_to_the_ankles_is_waded_once_no_door_can_open_the_next_stop) {
+  auto nav = std::make_unique<sb::MapNav>();
+  row(*nav);
+  auto f = std::make_unique<sb::Fighter>();
+  auto w = std::make_unique<sb::WayThrough>();
+  w->steps = {step(sb::WayKind::trigger, {0, 0, 24}, 0)};
+  w->chart = {0};
+  w->node_door.assign(3, -1);
+  // From node 1 no way leads back to node 0 but the step into the slime.
+  sb::way_parts::reach_past(nav->graph, 1, {}, w->node_door, {}, w->search);
+  sb::way_chart_step(*w, *f, 1);
+  CHECK(!sb::way_chart_wades(*w, *f, *nav, 1, 1));
+  CHECK(!sb::way_chart_wades(*w, *f, *nav, 1, 60));  // none in this map
+  nav->wade_links.push_back({1, 0});
+  CHECK(!sb::way_chart_wades(*w, *f, *nav, 1, 100));  // just held up
+  CHECK(!sb::way_chart_wades(*w, *f, *nav, 1, 105));
+  CHECK(sb::way_chart_wades(*w, *f, *nav, 1, 111));
+}
+
+TEST(a_stop_to_shoot_is_seen_from_the_stop_before_it) {
+  auto w = std::make_unique<sb::WayThrough>();
+  w->steps = {step(sb::WayKind::button, {0, 0, 24}, 0), step(sb::WayKind::button, {400, 0, 24}, 2)};
+  w->chart = {0, 1};
+  w->chart_at = 0;
+  w->step = 0;
+  const auto shot = [](int s) { return s == 1; };
+  CHECK(sb::way_chart_shoots_next(*w, shot));
+  w->step = 1;  // after something else than the chart's stop
+  CHECK(!sb::way_chart_shoots_next(*w, shot));
+  w->step = 0;
+  w->steps[1].done = true;
+  CHECK(!sb::way_chart_shoots_next(*w, shot));
+}
+
 TEST(every_chart_compiled_in_reads_without_a_fault) {
   CHECK(!sb::built_in_ways().empty());
   for (const sb::BuiltInWay& way : sb::built_in_ways()) {
