@@ -45,11 +45,11 @@
 // OUR OWN WEAPONS' RULES (`WeaponRules::own`: a server that plays with our own weapons, flag 4 of
 // the state). Each weapon fires by its row of classic/own_arsenal.hpp on the clock alone, with no
 // thinks and no frames (`frame` stays 0 and the hand plays its own shot): the refire and the cost
-// are the row's, nothing has a half shot, and a weapon with less than a shot left is changed for the
-// best one at once (`w_rank` unread, as by the server). A nail or beam held keeps its pace: a shot
-// at most 0.05 s late counts from when it was due. `step` is 1 while such a weapon runs, else 0; no
-// server sends it, so the client sets it from the acknowledged command's attack button. Each cell
-// of the beam is a shot with no sound (`WeaponSound::none`) beside its hum's event.
+// are the row's, nothing has a half shot, and a weapon with less than a shot left is changed for
+// the best one at once (`w_rank` unread, as by the server). A nail or beam held keeps its pace: a
+// shot at most 0.05 s late counts from when it was due. `step` is 1 while such a weapon runs, else
+// 0; no server sends it, so the client sets it from the acknowledged command's attack button. Each
+// cell of the beam is a shot with no sound (`WeaponSound::none`) beside its hum's event.
 //
 // ge:summary Quake's held weapon predicted on the client: the clock, thinks, refire, ammo, sounds
 // ge:keywords weapon-prediction predict weapon-clock attack-finished think-step weaponframe
