@@ -343,7 +343,7 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
         shelf.place(up_to(room.w, align), up_to(room.h, align), &placed[i].x, &placed[i].y);
       }
       s.textures.height = up_to(std::max(shelf.height(), align), align);
-      if (s.textures.height <= 8192 || width >= 8192) break;
+      if (s.textures.height <= kMostSide || width >= kMostSide) break;
     }
     s.textures.width = width;
     // Each texture's levels as RGBA: the map's own through the palette (its own mips where the file
@@ -427,7 +427,7 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
           sky_colours_of(rgba[s.sky_texture][0], placed[s.sky_texture].w, placed[s.sky_texture].h);
     // The textures a second time as a 3D-card renderer uploaded them (TextureSource::box_gamma):
     // level 0 through the gamma, each level under it the mean of the four texels above.
-    const bool boxed = source.box_gamma > 0 && s.textures.height * 2 <= 8192;
+    const bool boxed = source.box_gamma > 0 && s.textures.height * 2 <= kMostSide;
     std::vector<std::vector<std::vector<uint8_t>>> box(boxed ? placed.size() : 0,
                                                        std::vector<std::vector<uint8_t>>(levels));
     if (boxed) {
@@ -592,10 +592,6 @@ void place_lightmaps(Loading& L) {
   first_block.assign(m.surfaces.size(), UINT32_MAX);
   std::vector<LmPlace>& strips = L.strips;  // kStrip blocks each
   {
-    Shelf shelf(2048);
-    for (size_t i = 0; i < m.lightmaps.size(); ++i) {
-      shelf.place(m.lightmaps[i].width + 2, m.lightmaps[i].height + 2, &lm_at[i].x, &lm_at[i].y);
-    }
     uint32_t blocks = 0;
     for (size_t si = 0; si < m.surfaces.size(); ++si) {
       if (!by_vertices(m.surfaces[si])) continue;
@@ -603,14 +599,24 @@ void place_lightmaps(Loading& L) {
       blocks += m.surfaces[si].count / 3;
     }
     strips.resize((blocks + kStrip - 1) / kStrip);
-    for (LmPlace& strip : strips) shelf.place(2048, kBlock, &strip.x, &strip.y);
     s.light_layers = 1;
     for (const Surface& sf : m.surfaces) {
       if (sf.lightmap >= 0) s.light_layers = std::max<uint32_t>(s.light_layers, sf.styles);
     }
-    const uint32_t layer = std::max(shelf.height(), 4u);
-    s.light.width = 2048;
-    s.light.height = layer * s.light_layers;
+    // As narrow as a strip where that fits (the layers stand on each other, so a large map with
+    // flickering lamps is four times as tall as its faces ask), and wider where it does not.
+    uint32_t layer = 0;
+    for (uint32_t width = kStrip * kBlock;; width *= 2) {
+      Shelf shelf(width);
+      for (size_t i = 0; i < m.lightmaps.size(); ++i) {
+        shelf.place(m.lightmaps[i].width + 2, m.lightmaps[i].height + 2, &lm_at[i].x, &lm_at[i].y);
+      }
+      for (LmPlace& strip : strips) shelf.place(kStrip * kBlock, kBlock, &strip.x, &strip.y);
+      layer = std::max(shelf.height(), 4u);
+      s.light.width = width;
+      s.light.height = layer * s.light_layers;
+      if (s.light.height <= kMostSide || width >= kMostSide) break;
+    }
     Texels level(size_t(s.light.width) * s.light.height * 4, uint8_t{0});
     if (paged) s.full_light = double(1 << std::clamp(source.light_lift, 0, 8));
     // A 46 map's pages, each once, with a luxel's border.
