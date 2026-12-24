@@ -154,6 +154,7 @@ void draw_armour(const Draw& d) {
 
 void draw_carried(const Draw& d) {
   const int32_t w = d.ps.weapon;
+  if (d.in.worn != nullptr) return;  // its one count stands where a clip's does
   if (w == gc::kRtcwWeaponNone || ((kUncounted | kClipOnly) & bit(w)) != 0) return;
   const int32_t n = carried(d.ps, w);
   if (n >= 0) d.number(std::to_string(n), 0, d.in.on.alpha);
@@ -163,6 +164,10 @@ void draw_carried(const Draw& d) {
 // fainter.
 void draw_clip(const Draw& d) {
   const int32_t w = d.ps.weapon;
+  if (d.in.worn != nullptr) {
+    if (d.in.worn->rounds >= 0) d.number(std::to_string(d.in.worn->rounds), 0, d.in.on.alpha);
+    return;
+  }
   if (w == gc::kRtcwWeaponNone || (kUncounted & bit(w)) != 0) return;
   if (d.ps.weapon_state == gc::kRtcwSpHandsReloading) return;
   const float solid = d.in.on.alpha;
@@ -179,6 +184,7 @@ void draw_clip(const Draw& d) {
 
 void draw_weapon(const Draw& d) {
   const int32_t w = d.ps.weapon;
+  if (rtcw_hud_worn_icon(d.in, d.item.at, d.out)) return;
   if (!d.in.on.icons || w == gc::kRtcwWeaponNone || w == gc::kRtcwWeaponKnife) return;
   std::string name(gc::rtcw_sp_items()[size_t(gc::rtcw_sp_find_weapon_item(w))].icon);
   if (name.empty()) return;
@@ -195,7 +201,7 @@ void draw_weapon(const Draw& d) {
 }
 
 void draw_ammo_icon(const Draw& d) {
-  if (!d.in.on.icons || d.ps.weapon == gc::kRtcwWeaponNone) return;
+  if (!d.in.on.icons || d.in.worn != nullptr || d.ps.weapon == gc::kRtcwWeaponNone) return;
   const auto item = size_t(gc::rtcw_sp_find_weapon_item(d.ps.weapon));
   put_picture(d.out, d.item.at, gc::rtcw_sp_items()[item].ammo_icon);
 }
@@ -215,7 +221,7 @@ void draw_stamina(const Draw& d) {
 void draw_heat(const Draw& d) {
   // A weapon that never heats has a heat of no meaning past the byte a snapshot carries.
   const int32_t heat = d.ps.weapon_heat & 0xff;
-  if (heat == 0) return;
+  if (heat == 0 || d.in.worn != nullptr) return;
   constexpr float kEdge = 2;
   const float full = float(heat) / kByteFull;
   const RtcwRect& at = d.item.at;
@@ -296,6 +302,15 @@ constexpr std::array kItemDraws = std::to_array<ItemDraw>({
 });
 
 }  // namespace
+
+bool rtcw_hud_worn_icon(const RtcwHudInput& in, const RtcwRect& at, RtcwHudOps& out) {
+  if (in.worn == nullptr || in.worn->icon.empty()) return false;
+  if (!in.on.icons) return true;
+  const float side = std::min(at.w, at.h);
+  put_picture(out, {at.x + (at.w - side) / 2, at.y + (at.h - side) / 2, side, side}, in.worn->icon,
+              {1, 1, 1, in.on.alpha});
+  return true;
+}
 
 std::string_view rtcw_hint_picture(RtcwHint hint) {
   for (const HintPicture& p : kHintPictures) {
