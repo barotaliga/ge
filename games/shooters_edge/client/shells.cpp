@@ -40,8 +40,10 @@ constexpr HeldRow kHeld[] = {
 
 // Our own held weapons' (view/weapons.hpp), by name.
 constexpr HeldRow kOwnHeld[] = {
-    {"shotgun", &kPump},      {"double_shotgun", &kBreak}, {"pistol", &kPistolBrass},
-    {"machine_gun", &kBrass}, {"minigun", &kMinigunBrass},
+    {"shotgun", &kPump},         {"double_shotgun", &kBreak}, {"pistol", &kPistolBrass},
+    {"machine_gun", &kBrass},    {"minigun", &kMinigunBrass}, {"heavy_pistol", &kPistolBrass},
+    {"submachine_gun", &kBrass}, {"silent_gun", &kBrass},     {"automatic_rifle", &kBrass},
+    {"scoped_rifle", &kBrass},   {"night_rifle", &kBrass},
 };
 
 void cross3(const double a[3], const double b[3], double out[3]) {

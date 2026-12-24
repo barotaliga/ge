@@ -75,6 +75,35 @@ TEST(a_run_is_played_at_its_own_times_to_its_end) {
   CHECK(!view::run_frames(held, clip, 1.1, a, b, u) && b == 4);
 }
 
+TEST(a_set_too_heavy_leaves_out_the_poses_least_missed) {
+  va::Model m = kicked();
+  const vm::HeldModel four = view::held_with_runs(m, [](std::string_view) { return 8; });
+  va::Model again = kicked();
+  again.clips[0].samples[30].t[1] += 0.01f;  // one more turn, a small one
+  const vm::HeldModel more = view::held_with_runs(again, [](std::string_view) { return 16; });
+  CHECK(more.frames.size() > four.frames.size());
+  std::vector<vm::HeldModel> set = {four, more};
+  const size_t pose = four.vertex_count() * view::kPoseVertexBytes;
+  CHECK(view::fit_poses(set, 1000 * pose) == 0);
+  const int all = static_cast<int>(four.frames.size() + more.frames.size());
+  CHECK(view::fit_poses(set, 10 * pose) == all - 10);
+  CHECK(set[0].frames.size() + set[1].frames.size() == 10);
+  for (const vm::HeldModel& held : set) {
+    const int clip = vm::find_held_clip(held, "fire");
+    CHECK(std::fabs(view::run_s(held, clip) - 1.0) < 1e-6);  // as long as it was
+    CHECK(view::run_end(held, clip) == static_cast<int>(held.frames.size()) - 1);
+    int a = -1, b = -1;
+    double u = -1;
+    CHECK(view::run_frames(held, clip, 0.2, a, b, u));
+    std::vector<float> at, normals;
+    vm::pose_frames(held, a, b, u, at, normals);
+    CHECK(std::fabs(at[1] - 0.1) < 0.011);
+  }
+  // A run's two ends are never left out.
+  view::fit_poses(set, 0);
+  CHECK(set[0].frames.size() == 3 && set[1].frames.size() == 3);
+}
+
 TEST(a_clip_of_one_piece_plays_as_it_did) {
   vm::HeldModel m;
   m.frames.resize(6);

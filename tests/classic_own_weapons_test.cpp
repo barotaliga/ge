@@ -9,6 +9,7 @@
 #include <iterator>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "check.hpp"
 #include "shooters_edge/classic/own_weapons.hpp"
@@ -20,7 +21,7 @@ namespace {
 
 const cl::OwnWeapons& forge() {
   std::string error;
-  const cl::OwnWeapons* i = cl::own_weapons(&error);
+  const cl::OwnWeapons* i = cl::own_weapons(&error, true);  // with the mission packs' things
   CHECK_MSG(i != nullptr, error);
   static const cl::OwnWeapons none;
   return i != nullptr ? *i : none;
@@ -30,9 +31,12 @@ const cl::OwnWeapons& forge() {
 
 TEST(the_set_holds_every_weapon_box_and_shot_a_sheet_a_file) {
   const cl::OwnWeapons& s = forge();
+  std::vector<cl::OwnWeaponFile> files(std::begin(cl::kOwnWeaponFiles),
+                                       std::end(cl::kOwnWeaponFiles));
+  files.insert(files.end(), std::begin(cl::kOwnPackFiles), std::end(cl::kOwnPackFiles));
   size_t all = 0;
-  for (size_t file = 0; file < std::size(cl::kOwnWeaponFiles); file++)
-    for (const std::string_view name : cl::kOwnWeaponFiles[file].names) {
+  for (size_t file = 0; file < files.size(); file++)
+    for (const std::string_view name : files[file].names) {
       all++;
       const auto m = s.things.find(name);
       CHECK_MSG(m != s.things.end(), std::string(name));
@@ -40,12 +44,12 @@ TEST(the_set_holds_every_weapon_box_and_shot_a_sheet_a_file) {
       CHECK_MSG(m->second.sheet == file, std::string(name));
       CHECK(m->second.model.frames.size() == 1);
       const bool box = name.ends_with("_small") || name.ends_with("_large");
-      const size_t most = box ? 2700 : name.starts_with("shot_") ? 900 : 2300;
+      const size_t most = box ? 2800 : name.starts_with("shot_") ? 900 : 2300;
       const size_t triangles = m->second.model.indices.size() / 3;
       CHECK_MSG(triangles > 50 && triangles <= most,
                 std::string(name) + ": " + std::to_string(triangles));
     }
-  CHECK(s.things.size() == all && s.sheets.size() == std::size(cl::kOwnWeaponFiles));
+  CHECK(s.things.size() == all && s.sheets.size() == files.size());
 }
 
 TEST(each_sheet_says_what_it_is_made_of) {
@@ -105,7 +109,8 @@ TEST(what_flies_is_as_long_as_its_kind_and_flies_nose_first_about_its_middle) {
 
 TEST(a_floor_weapon_turns_about_its_middle_over_the_ground) {
   for (const char* path : {"progs/g_shot.mdl", "progs/g_nail.mdl", "progs/g_nail2.mdl",
-                           "progs/g_rock.mdl", "progs/g_rock2.mdl", "progs/g_light.mdl"}) {
+                           "progs/g_rock.mdl", "progs/g_rock2.mdl", "progs/g_light.mdl",
+                           "progs/g_laserg.mdl", "progs/g_hammer.mdl", "progs/g_prox.mdl"}) {
     mo::Model m;
     size_t sheet = 0;
     CHECK_MSG(cl::own_weapon_model(forge(), path, {}, m, sheet), std::string(path));
@@ -114,7 +119,7 @@ TEST(a_floor_weapon_turns_about_its_middle_over_the_ground) {
     CHECK(std::fabs(f.min[0] + f.max[0]) < 0.01f && std::fabs(f.min[1] + f.max[1]) < 0.01f);
     CHECK(std::fabs(f.min[2] - float(cl::kOwnHoverUnits)) < 0.01f);
     const float along = f.max[0] - f.min[0], across = f.max[1] - f.min[1];
-    CHECK_MSG(along > 16 && along < 40 && along > 1.5f * across,
+    CHECK_MSG(along > 15 && along < 40 && along > 1.4f * across,
               std::string(path) + ": " + std::to_string(along) + " along, " +
                   std::to_string(across) + " across");
   }
@@ -123,7 +128,7 @@ TEST(a_floor_weapon_turns_about_its_middle_over_the_ground) {
 TEST(a_box_fills_the_square_its_corner_starts) {
   // The game's boxes are picked up in a 32 unit square from the entity's corner; ours stands in the
   // middle of it, on the ground, and never past it.
-  for (const char* kind : {"shell", "nail", "rock", "batt"}) {
+  for (const char* kind : {"shell", "nail", "rock", "batt", "lnail", "mrock", "plas"}) {
     float size[2] = {0, 0};
     for (const int large : {0, 1}) {
       mo::Model m;
@@ -146,4 +151,20 @@ TEST(only_the_games_own_names_are_taken) {
   CHECK(!cl::own_weapon_model(forge(), "progs/armor.mdl", {}, m, sheet));
   CHECK(!cl::own_weapon_model(forge(), "maps/b_bh25.bsp", {}, m, sheet));
   CHECK(!cl::own_weapon_model(forge(), "progs/w_rock2.mdl", {}, m, sheet));  // carried by no one
+}
+
+// Read by the first game that asks, so this runs first (the last in the file is): a game without a
+// mission pack holds neither its things nor their pictures.
+TEST(a_mission_packs_things_are_read_when_one_is_played) {
+  std::string error;
+  const cl::OwnWeapons* plain = cl::own_weapons(&error);
+  CHECK_MSG(plain != nullptr, error);
+  if (plain == nullptr) return;
+  CHECK(plain->sheets.size() == std::size(cl::kOwnWeaponFiles));
+  CHECK(!plain->things.contains("mine_launcher") && plain->things.contains("rocket_launcher"));
+  const size_t sheet = plain->things.find("rocket_launcher")->second.sheet;
+  const cl::OwnWeapons& whole = forge();
+  CHECK(whole.things.contains("mine_launcher") && whole.things.contains("shot_mine"));
+  // A thing keeps its sheet, so what a window has drawn stays right.
+  CHECK(whole.things.find("rocket_launcher")->second.sheet == sheet);
 }

@@ -1,0 +1,14 @@
+# What spoils.glb was built from (engine/assets/manifest.hpp). Written by `ge asset build spoils`; never edit it by hand.
+builder build.py 01e2e30fb6f0f127
+source sculpt.py 7e0465194a63a58c
+source ../../kit/item_bake.py a022be06d5cb70ae
+source ../../kit/item_coat.py 0f7b23e437e67129
+source ../../kit/fittings.py 04a7a3209a368eb9
+source ../../kit/sdf.py 6525a75c3e9e816e
+source ../../kit/shapes.py 0832f279f9678260
+source ../../kit/charts.py 665e4ed99ad5e4f8
+source ../../kit/mesh.py eff53b678b3eb1e4
+source ../../kit/light.py 804cb4f3052d66af
+source ../../kit/palette.py fc00f33c2f814f2b
+source ../../kit/png.py 3b4d52738c8176a6
+blender 5.2.2
