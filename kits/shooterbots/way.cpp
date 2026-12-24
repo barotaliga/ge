@@ -94,6 +94,8 @@ bool WaySearch::touches(Vec3f at, WayPose pose) const {
 
 bool WaySearch::met(const WayLevel& level, int32_t n) {
   const WayPlace& p = place_of(n);
+  for (const Vec3f& spent : goal_.in_vain)
+    if (length(p.at - spent) < goal_.apart) return false;
   const Vec3f eye = p.at + Vec3f{0, 0, memory_.body().eyes};
   if (goal_.aim == WayAim::hidden) {
     // Neither his middle nor his shoulders: a wall that hides a line does not hide a man.
@@ -182,8 +184,15 @@ bool WaySearch::shut_off() const {
   return true;
 }
 
+bool WaySearch::shunned(Vec3f at, WayGait gait) const {
+  return std::ranges::any_of(goal_.shuns, [&](const WayShun& s) {
+    return (!s.leaps || gait == WayGait::leap) && off_box(at, s.at, s.at) < s.across &&
+           std::fabs(at.z - s.at.z) < memory_.body().step;
+  });
+}
+
 void WaySearch::exhausted() {
-  if (goal_.most_s < kWayNever || short_of_air_) return;
+  if (goal_.most_s < kWayNever || short_of_air_ || !goal_.shuns.empty()) return;
   whole_.assign(memory_.size(), false);
   for (size_t n = 1; n < seen_.size() && n <= whole_.size(); n++)
     whole_[n - 1] = seen_[n].stamp == stamp_ && seen_[n].cost < kWayNever;
@@ -208,6 +217,7 @@ void WaySearch::open(const WayLevel& level, int32_t n) {
     const float cost = here.cost + l.seconds + kHurtSeconds * l.harm / health_;
     if (cost > goal_.most_s) continue;
     const WayPlace& to = memory_.place(l.to);
+    if (!goal_.shuns.empty() && shunned(to.at, l.gait)) continue;
     const bool dives = to.is(kWayWet) && !to.is(kWayBreath);
     const float under = dives ? here.under + (p.is(kWayWet) ? l.seconds : 0) : 0;
     if (under > breath) {
@@ -305,36 +315,62 @@ WayBars way_barred(const WayLevel& level, const WayWalker& body, Vec3f from, con
   return way_barred(level, search, from, goal, health, {});
 }
 
-WayBars way_barred(const WayLevel& level, WaySearch& search, Vec3f from, const WayGoal& goal,
-                   float health, std::span<const int32_t> walls) {
-  const WayWalker& body = search.body();
-  WayBars out;
+WayLevel WayBarAsk::let_through(const WayLevel& level) {
   WayLevel open = level;
   open.barred_open = true;
-  std::vector<WayZone> zones(level.zones.begin(), level.zones.end());
-  for (WayZone& z : zones) {
+  zones_.assign(level.zones.begin(), level.zones.end());
+  for (WayZone& z : zones_) {
     if (z.kind != WayZoneKind::bar) continue;
-    const bool wall = std::find(walls.begin(), walls.end(), z.thing) != walls.end();
+    const bool wall = std::ranges::find(walls_, z.thing) != walls_.end();
     z.seconds = wall ? kWayNever : std::max(z.seconds, kBarSeconds);
   }
-  open.zones = zones;
-  out.way = search.find(open, from, goal, health);
-  out.reached = out.way.found;
-  for (size_t i = 1; i < out.way.steps.size(); i++) {
-    const WayPace& s = out.way.steps[i];
+  open.zones = zones_;
+  return open;
+}
+
+void WayBarAsk::begin(const WayLevel& level, WaySearch& search, Vec3f from, const WayGoal& goal,
+                      float health, std::span<const int32_t> walls) {
+  search_ = &search;
+  walls_.assign(walls.begin(), walls.end());
+  bars_ = {};
+  search.begin(let_through(level), from, goal, health);
+}
+
+size_t WayBarAsk::opened() const { return search_ != nullptr ? search_->way().opened : 0; }
+
+bool WayBarAsk::work(const WayLevel& level, size_t places) {
+  if (search_ == nullptr) return true;
+  const WayLevel open = let_through(level);
+  if (!search_->work(open, places)) return false;
+  const WayWalker& body = search_->body();
+  bars_.way = search_->way();
+  search_ = nullptr;
+  bars_.reached = bars_.way.found;
+  std::vector<int32_t>& things = bars_.things;
+  for (size_t i = 1; i < bars_.way.steps.size(); i++) {
+    const WayPace& s = bars_.way.steps[i];
     if (!s.barred) continue;
     // One leg may go through more than one of them.
-    const Vec3f before = out.way.steps[i - 1].at;
+    const Vec3f before = bars_.way.steps[i - 1].at;
     const WayPose pose =
         s.gait == WayGait::stoop || (s.marks & kWayLow) != 0 ? WayPose::low : WayPose::stand;
-    for (const WayZone& z : zones)
+    for (const WayZone& z : zones_)
       if (z.kind == WayZoneKind::bar &&
           (way_crosses(open, body, z, before, s.corner, pose) ||
            way_crosses(open, body, z, s.corner, s.at, pose)) &&
-          std::find(out.things.begin(), out.things.end(), z.thing) == out.things.end())
-        out.things.push_back(z.thing);
+          std::ranges::find(things, z.thing) == things.end())
+        things.push_back(z.thing);
   }
-  return out;
+  return true;
+}
+
+WayBars way_barred(const WayLevel& level, WaySearch& search, Vec3f from, const WayGoal& goal,
+                   float health, std::span<const int32_t> walls) {
+  WayBarAsk ask;
+  ask.begin(level, search, from, goal, health, walls);
+  while (!ask.work(level, 1u << 20)) {
+  }
+  return ask.bars();
 }
 
 }  // namespace ge::shooterbots

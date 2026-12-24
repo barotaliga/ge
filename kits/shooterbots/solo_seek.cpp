@@ -17,10 +17,15 @@ namespace {
 
 constexpr int kDetours = 6;         // ways round what he can not open, looked for at once
 constexpr size_t kStrays = 40000;   // places looked at for what he tries with nothing to go by
+constexpr float kStrayedTo = 2000;  // units it counts as further off, each time he was there for it
+constexpr size_t kHemmedIn = 6;     // places looked at, and there were no more
 constexpr double kWallFor = 60;     // s
 constexpr double kStraysAnew = 15;  // s, what he can not get to is tried again
 constexpr size_t kDeepest = 12;     // aims for the sake of aims
 constexpr double kLookRound = 0.4;  // s, between two looks for something to pick up
+constexpr float kShotAt = 650;      // units, a foe with a gun so near,
+constexpr float kDares = 220;       // and he goes for nothing further off than this
+constexpr float kStoops = 0.6f;     // of his eyes' height, over a thing he takes
 constexpr float kPlenty = 25;       // shots of a gun that are enough
 constexpr float kGoesNear = 250, kGoesFar = 1600;  // units, for what he hardly, and sorely, needs
 constexpr float kSpends = 2.5f, kSpendsMost = 14;  // s of way, the same
@@ -130,7 +135,10 @@ void SoloPlayer::settle_aims(Now& now) {
                       solo_touches(v, a->lo, a->hi, 0));
     if (!met && a->state != SoloState::off) continue;
     if (met) {
-      if (a != nullptr && a->kind != SoloKind::foe) tried_.push_back({a->id, v.now + 30});
+      if (a != nullptr && a->kind != SoloKind::foe) {
+        tried_.push_back({a->id, v.now + 30});
+        worked_ = {a->id, v.now};
+      }
       got_on(aims_[i].thing);
       settling_ = v.now + static_cast<double>(habits_.settles);
       walls_.clear();
@@ -148,15 +156,33 @@ void SoloPlayer::settle_aims(Now& now) {
     const SoloThing* o = opener(v, *last);
     if (o != nullptr && !noted(tried_, o->id, v.now)) push(*o, "has the key:");
   }
-  // A step about something that is asleep: whatever wakes it comes first.
-  if (aims_.size() == 1 && t != nullptr && t->state == SoloState::off && v.now >= settling_) {
-    if (const SoloThing* o = opener(v, *t))
-      push(*o, "wakes what the step wants:");
-    else if (shut_since_ < 0)
-      shut_since_ = v.now;
-    else if (v.now - shut_since_ > static_cast<double>(habits_.strays_after))
-      stray(now);
+  if (t == nullptr) return;
+  if (t->state != SoloState::off) {
+    // It woke: what he was about for that has done its work, or need not be done.
+    if (at_.sleeps >= 0 && aims_.size() > 1) {
+      aims_.resize(1);
+      legs_.stale = true;
+      legs_.again = 0;
+    }
+    at_.sleeps = -1;
+  } else if (aims_.size() == 1 && v.now >= settling_) {
+    wake(now, *t);
   }
+}
+
+// A step about something that is asleep: whatever wakes it comes first. When the links name nothing
+// new, or nothing at all, it may be a script that waits for a thing done or a foe dead, and he
+// looks about for that, however near the sleeper he can stand.
+void SoloPlayer::wake(Now& now, const SoloThing& sleeper) {
+  const SoloView& v = now.v;
+  const SoloThing* o = opener(v, sleeper);
+  if (o != nullptr && !noted(tried_, o->id, v.now)) {
+    push(*o, "wakes what the step wants:");
+    return;
+  }
+  if (at_.sleeps < 0) at_.sleeps = v.now;
+  if (v.now - at_.sleeps > static_cast<double>(habits_.strays_after) && stray(now)) return;
+  if (o != nullptr) push(*o, "wakes what the step wants after all:");
 }
 
 // What he can do to have `shut` open, be there, or wake: the key it asks for; what has it for a
@@ -198,6 +224,39 @@ const SoloThing* SoloPlayer::opener(const SoloView& v, const SoloThing& shut) co
   return best;
 }
 
+// What shuts him off, asked of the ground a little each turn: true when the answer is there.
+bool SoloPlayer::ask_bars(Now& now, const WayGoal& goal, size_t& looks) {
+  const SoloView& v = now.v;
+  SoloGround& g = now.g;
+  std::vector<int32_t> walls;
+  for (const solo_mind::Noted& n : walls_)
+    if (n.until >= v.now) walls.push_back(n.thing);
+  const int32_t about = aims_.back().thing;
+  if (question_ == 0 || g.question != question_ || g.about != about) {
+    if (walls != g.walls) {
+      g.walls = walls;
+      g.let_through.clear();
+    }
+    g.asked++;
+    g.about = about;
+    if (++g.question == 0) g.question = 1;
+    question_ = g.question;
+    g.bars.begin(v.way, g.beyond, v.me.at, goal, v.me.health, walls);
+  }
+  const size_t before = g.bars.opened();
+  if (!g.bars.work(v.way, looks)) {
+    looks -= std::min(looks, g.bars.opened() - before);
+    if (g.bars.opened() < habits_.looks_at_most) return false;
+    g.bars.give_up();
+  } else {
+    looks -= std::min(looks, g.bars.bars().way.opened - before);
+  }
+  // Even with all that shuts let through there is nowhere to go from here.
+  hemmed_in_ = !g.bars.bars().reached && g.bars.bars().way.opened < kHemmedIn;
+  question_ = 0;
+  return true;
+}
+
 // No way to what he is after: the first thing that shuts him off, with what he can do about it. A
 // thing he can do nothing about (nothing works it, or what does lies behind it, or was tried) is a
 // wall to him for a while, and he looks for another way round.
@@ -205,18 +264,16 @@ void SoloPlayer::open_up(Now& now, const WayGoal& goal) {
   const SoloView& v = now.v;
   SoloGround& g = now.g;
   bool nowhere = false;  // nothing he could open leads there
+  if (question_ == 0) {
+    detours_ = 0;
+    if (shut_since_ < 0) shut_since_ = v.now;
+  }
   if (aims_.size() < kDeepest) {
     const SoloThing* spare = nullptr;  // tried a while ago, and the best there is
-    for (int turn = 0; turn < kDetours; turn++) {
-      std::vector<int32_t> walls;
-      for (const solo_mind::Noted& n : walls_)
-        if (n.until >= v.now) walls.push_back(n.thing);
-      if (walls != g.walls) {
-        g.walls = walls;
-        g.let_through.clear();
-      }
-      g.asked++;
-      const WayBars bars = way_barred(v.way, g.beyond, v.me.at, goal, v.me.health, walls);
+    size_t looks = habits_.looks_a_turn;
+    for (; detours_ < kDetours; detours_++) {
+      if (!ask_bars(now, goal, looks)) return;
+      const WayBars& bars = g.bars.bars();
       nowhere = !bars.reached;
       const SoloThing* first = nullptr;
       const size_t before = walls_.size();
@@ -232,10 +289,12 @@ void SoloPlayer::open_up(Now& now, const WayGoal& goal) {
       }
       if (walls_.size() != before) continue;
       if (first == nullptr) break;
+      shut_since_ = -1;
       push(*first, "to open the way:");
       return;
     }
     if (spare != nullptr) {
+      shut_since_ = -1;
       push(*spare, "to open the way after all:");
       return;
     }
@@ -252,7 +311,6 @@ void SoloPlayer::open_up(Now& now, const WayGoal& goal) {
       return;
     }
   }
-  if (shut_since_ < 0) shut_since_ = v.now;
   if (!(nowhere && aims_.size() > 1) &&
       v.now - shut_since_ < static_cast<double>(habits_.strays_after))
     return;
@@ -281,7 +339,9 @@ bool SoloPlayer::stray(Now& now) {
       if ((!lever && !alive(t)) || noted(tried_, t.id, v.now)) continue;
       if (std::ranges::find(cut_off_, t.id) != cut_off_.end()) continue;
       if (!lever && noted(left_, t.id, v.now)) continue;
-      const float far = length(t.middle() - v.me.at) + (lever ? 0.f : 1e4f);
+      const auto times = std::ranges::count(strays_, t.id);
+      const float far = length(t.middle() - v.me.at) + (lever ? 0.f : 1e4f) +
+                        kStrayedTo * static_cast<float>(times);
       if (best != nullptr && far >= nearest) continue;
       best = &t;
       nearest = far;
@@ -301,6 +361,7 @@ bool SoloPlayer::stray(Now& now) {
       cut_off_.push_back(best->id);
       continue;
     }
+    strays_.push_back(best->id);
     push(*best,
          best->kind == SoloKind::foe ? "for levels count their dead:" : "to see what it does:");
     return true;
@@ -344,6 +405,23 @@ float SoloPlayer::wants(const SoloView& v, const SoloThing& t) const {
   return 0;
 }
 
+// A prize that costs more than it gives: it lies in the sight of an awake shooter, or fetching it
+// leaves one close by unwatched.
+bool SoloPlayer::dear(const SoloView& v, const SoloThing& prize) const {
+  const Vec3f there = prize.middle();
+  if (length(there - v.me.at) < kDares * 0.5f) return false;  // a step or two
+  const Vec3f taken = there + Vec3f{0, 0, v.me.eyes * kStoops};
+  return std::ranges::any_of(v.things, [&](const SoloThing& f) {
+    if (!alive(f) || !f.awake || f.keep_off > 0 || noted(left_, f.id, v.now)) return false;
+    if (length(f.middle() - taken) > habits_.sees) return false;
+    if (length(f.middle() - v.me.at) < kShotAt && length(there - v.me.at) > kDares &&
+        v.clear(f.mark, f.id))
+      return true;
+    const int32_t met = v.meets(v.ctx, taken, f.mark);
+    return met == kSoloNobody || met == f.id;
+  });
+}
+
 void SoloPlayer::pick_prize(Now& now) {
   const SoloView& v = now.v;
   if (aside_.kind == solo_mind::Errand::cover) return;
@@ -351,10 +429,9 @@ void SoloPlayer::pick_prize(Now& now) {
     const SoloThing* t = v.find(aside_.thing);
     const bool late = v.now > aside_.until;
     if (t != nullptr && t->state == SoloState::ready && !late && wants(v, *t) > 0) return;
-    if (late)
-      left_.push_back({aside_.thing, v.now + 120});
-    else if (t == nullptr || t->give == SoloGive::key)
-      got_on(aside_.thing);
+    if (late) left_.push_back({aside_.thing, v.now + 120});
+    if (t == nullptr || t->state != SoloState::ready) fetched_ = {aside_.thing, v.now};
+    if (!late && (t == nullptr || t->give == SoloGive::key)) got_on(aside_.thing);
     aside_.kind = solo_mind::Errand::none;
     aside_.thing = kSoloNobody;
     legs_.stale = true;
@@ -373,6 +450,7 @@ void SoloPlayer::pick_prize(Now& now) {
     const float far = length(t.middle() - v.me.at);
     if (far > kGoesNear + (kGoesFar - kGoesNear) * n * n) continue;
     if (best != nullptr && far / n >= worst) continue;
+    if (dear(v, t)) continue;
     best = &t;
     need = n;
     worst = far / n;

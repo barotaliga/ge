@@ -54,6 +54,14 @@ inline constexpr float kBarSeconds = 600;    // a bar's price when they are let 
 
 enum class WayAim : uint8_t { touch, stand, hidden, sight };
 
+// A place he has found he does not get to, though it looks as if he could: no leg that ends within
+// `across` of it is taken, or no leap, when it was a leap that kept missing it.
+struct WayShun {
+  Vec3f at;
+  float across = 12;
+  bool leaps = false;
+};
+
 struct WayGoal {
   WayAim aim = WayAim::touch;
   Vec3f lo, hi;  // touch, stand: the box
@@ -69,6 +77,11 @@ struct WayGoal {
   // And no way longer than this: what is too far off to be got to in it is not looked at, so a
   // goal out of reach is given up sooner.
   float most_s = kWayNever;
+  // What experience has taught him: ends that did not serve, each with everything `apart` round
+  // it, and places he does not get to. The spans live as long as the goal.
+  std::span<const Vec3f> in_vain;
+  float apart = 28;
+  std::span<const WayShun> shuns;
 };
 
 // His origin within `across` and `up` of a spot.
@@ -130,6 +143,7 @@ class WaySearch {
   [[nodiscard]] bool met(const WayLevel& level, int32_t n);
   [[nodiscard]] bool touches(Vec3f at, WayPose pose) const;
   [[nodiscard]] bool shut_off() const;
+  [[nodiscard]] bool shunned(Vec3f at, WayGait gait) const;
   void trace_back(int32_t n);
   void exhausted();
 
@@ -165,5 +179,26 @@ WayBars way_barred(const WayLevel& level, const WayWalker& body, Vec3f from, con
 // the memory.
 WayBars way_barred(const WayLevel& level, WaySearch& search, Vec3f from, const WayGoal& goal,
                    float health, std::span<const int32_t> walls);
+
+// The same question spread out, for a level too large to be looked over between two frames.
+class WayBarAsk {
+ public:
+  // `search`, its memory and the goal's spans must live until it is answered or begun anew.
+  void begin(const WayLevel& level, WaySearch& search, Vec3f from, const WayGoal& goal,
+             float health, std::span<const int32_t> walls);
+  // At most `places` more. True: `bars` holds the answer.
+  bool work(const WayLevel& level, size_t places);
+  // Enough of it: what was asked for counts as out of reach.
+  void give_up() { search_ = nullptr; }
+  [[nodiscard]] const WayBars& bars() const { return bars_; }
+  [[nodiscard]] size_t opened() const;  // places taken up so far
+
+ private:
+  [[nodiscard]] WayLevel let_through(const WayLevel& level);
+  WaySearch* search_ = nullptr;
+  std::vector<int32_t> walls_;
+  std::vector<WayZone> zones_;
+  WayBars bars_;
+};
 
 }  // namespace ge::shooterbots
