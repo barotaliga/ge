@@ -262,10 +262,12 @@ struct Timed {
   double frame_ms = 0;  // the whole frame on the GPU (a pass's own time can hold the last one's)
 };
 
+// `whole_figures`: the frame block marked as a pane's mirror of the figures (render/glass.hpp).
 Timed draw(ge::gpu::Device& d, Scene& s, const gr::FrameView& v,
-           const std::vector<gr::MorphDraw>& draws) {
+           const std::vector<gr::MorphDraw>& draws, bool whole_figures = false) {
   s.rec.begin_frame(d);
   gr::fill_uniforms(s.staged, v, s.w, s.h);
+  if (whole_figures) s.staged.planes[5][3] = s.staged.eye_delta[3] = 1;  // 1 m before the pane
   d.queue.WriteBuffer(s.uniforms, 0, &s.staged, sizeof s.staged);
   gr::prepare_sky(s.sky, v);
   gr::prepare_terrain(d, s.terrain, v);
@@ -781,6 +783,14 @@ void run(gl::Lab& lab) {
     const int above = static_cast<int>(h) / 2 - 2;
     const double whole_above = changed_above(empty, uncut_side, above);
     const double cut_above = changed_above(empty, cut_side, above);
+    const double mirrored_off =
+        changed_above(uncut_side, draw(*device, s, side, {cut}, true).pic, static_cast<int>(h));
+    lab.metric("cut.mirrored-off", mirrored_off, "count", Det::measured);
+    if (mirrored_off > 0)
+      lab.fail("a window's mirror shows the cut runner " + fixed(mirrored_off, 0) +
+                   " pixels off the whole one",
+               "fs_main in morph.wgsl leaves the cut out where in_mirror() says; check "
+               "eye_delta's w in render/glass.cpp's turn_to_mirror. Skill: render.");
     lab.metric("cut.whole-above", whole_above, "count", Det::measured);
     lab.metric("cut.cut-above", cut_above, "count", Det::measured);
     if (whole_above == 0 || cut_above > 0) {

@@ -43,6 +43,8 @@ constexpr size_t kMoversLit = 20;
 // How far off a brush model's side its room's light is asked, and how far it moves before it is
 // asked again (m).
 constexpr double kSideOff = 0.3, kMoverStep = 0.5;
+// A brush model this near where it rests is lit as at rest, and past the second not at all so, m.
+constexpr double kAtRest = 0.05, kOffRest = 0.5;
 
 struct Place {
   float cell[2];
@@ -103,6 +105,15 @@ r::RelightSheet face_sheet(const LivingLight& light, uint32_t surface) {
   return best;
 }
 
+// Which of the vertices are the brush models', a byte each.
+std::vector<uint8_t> of_models(const Scene& scene) {
+  std::vector<uint8_t> out(scene.vertices.size(), 0);
+  for (size_t m = 1; m < scene.model_vertices.size(); ++m)
+    std::fill(out.begin() + std::ptrdiff_t(scene.model_vertices[m][0]),
+              out.begin() + std::ptrdiff_t(scene.model_vertices[m][1]), uint8_t{1});
+  return out;
+}
+
 std::vector<Place> face_places(const Scene& scene, const LivingLight& light) {
   std::vector<Place> out(scene.vertices.size(), Place{{0, 0}, {0, 0, 0, -1}});
   const size_t faces = std::min(scene.face_runs.size(), light.world.flat.size());
@@ -111,17 +122,20 @@ std::vector<Place> face_places(const Scene& scene, const LivingLight& light) {
     const r::RelightSheet sheet = face_sheet(light, uint32_t(f));
     if (sheet.box[3] < 0) continue;
     const uint32_t first = scene.face_runs[f][0], count = scene.face_runs[f][1];
+    const size_t model = model_of(scene.map, uint32_t(f));
+    const ModelRest rest = model < light.world.rest.size() ? light.world.rest[model] : ModelRest{};
     for (uint32_t i = first; i < first + count; ++i) {
       const uint32_t v = scene.indices[i];
-      const float* p = scene.vertices[v].pos;
+      float p[3];
+      for (size_t k = 0; k < 3; ++k) p[k] = scene.vertices[v].pos[k] + rest.off[k];
       out[v].cell[0] = p[0] * sheet.u[0] + p[1] * sheet.u[1] + p[2] * sheet.u[2];
       out[v].cell[1] = p[0] * sheet.v[0] + p[1] * sheet.v[1] + p[2] * sheet.v[2];
       std::copy_n(sheet.box, 4, out[v].box);
     }
   }
-  for (size_t m = 1; m < scene.model_vertices.size(); ++m)
-    for (uint32_t v = scene.model_vertices[m][0]; v < scene.model_vertices[m][1]; ++v)
-      out[v] = {{0, 0}, {int32_t(m), 0, 0, kMoverFace}};
+  const std::vector<uint8_t> moves = of_models(scene);
+  for (size_t v = 0; v < out.size(); ++v)
+    if (moves[v] != 0 && out[v].box[3] < 0) out[v].box[3] = kMoverFace;
   return out;
 }
 
@@ -137,10 +151,11 @@ void mark_painted(const Scene& scene, std::vector<Place>& places) {
 // The indices of the solid faces the walls' shader leaves out: the brush models' and the painted.
 std::vector<uint32_t> other_faces(const Scene& scene, std::span<const Place> places) {
   std::vector<uint32_t> out;
+  const std::vector<uint8_t> moves = of_models(scene);
   for (size_t i = 0; i + 2 < scene.indices.size(); i += 3) {
     const uint32_t v = scene.indices[i];
     if ((scene.vertices[v].kind & 0xffu) != kSolid) continue;
-    if (places[v].box[3] == kMoverFace || places[v].box[3] == kPaintedFace)
+    if (moves[v] != 0 || places[v].box[3] == kPaintedFace)
       out.insert(out.end(), &scene.indices[i], &scene.indices[i] + 3);
   }
   return out;
@@ -161,6 +176,7 @@ std::vector<Place> corner_places(const Scene& scene, const LivingLight& light,
       continue;
     const uint32_t first = scene.face_runs[f][0], count = scene.face_runs[f][1];
     if (count == 0 || (scene.vertices[scene.indices[first]].kind & 0xffu) != kSolid) continue;
+    if (model_of(scene.map, uint32_t(f)) != 0) continue;  // vertices of their own don't move
     if (places[scene.indices[first]].box[3] == kPaintedFace) continue;
     size_t tri = w.first[f] / 3;
     size_t held = 0;
@@ -290,8 +306,32 @@ void seat_lamps(const MoverRoom& room, const double eye[3], size_t held, relight
   }
 }
 
+// Brush model `m`'s light in one number, which a float holds whole (bsp_living.wgsl's
+// vs_living): its body's `number` (0 none), then in 127ths how much it is where it rests, lit there
+// by the sheets its faces lie on, and how much of its own lightmap holds. A lift's was made at its
+// top: none of it holds at its foot, more of it the higher it is.
+float mover_word(const BspDraw& d, size_t m, size_t number) {
+  const std::vector<ModelRest>& rests = d.living->light->world.rest;
+  const ModelRest rest = m < rests.size() ? rests[m] : ModelRest{};
+  const GpuMover& g = d.mover_rows[m];
+  double off2 = 0, way2 = 0;
+  for (size_t k = 0; k < 3; ++k) {
+    const double off = double(g.offset[k]) - double(rest.off[k]);
+    off2 += off * off;
+    way2 += double(rest.off[k]) * double(rest.off[k]);
+  }
+  double still = 0;
+  if (rest.known && std::fabs(g.rotation[3]) > 0.99999f) {
+    const double t = std::clamp((std::sqrt(off2) - kAtRest) / (kOffRest - kAtRest), 0.0, 1.0);
+    still = 1 - t * t * (3 - 2 * t);
+  }
+  const double baked = way2 > 0 ? std::min(std::sqrt(off2 / way2), 1.0) : 1;
+  return float(number << 14 | size_t(std::lround(still * 127)) << 7 |
+               size_t(std::lround(baked * 127)));
+}
+
 // The brush models near the eye given a body each for the moment's lights (light_movers fills it):
-// their row of `movers` names it (its offset's w, 0 none).
+// their row of `movers` names it (its offset's w: mover_word).
 void seat_movers(BspDraw& d, const r::FrameView& view) {
   BspLiving& l = *d.living;
   struct Near {
@@ -313,12 +353,12 @@ void seat_movers(BspDraw& d, const r::FrameView& view) {
                      [](const Near& a, const Near& b) { return a.far2 < b.far2; });
     near.resize(kMoversLit);
   }
-  std::vector<float> body(d.mover_rows.size(), 0);
+  std::vector<size_t> body(d.mover_rows.size(), 0);
   l.rooms.resize(l.boxes.size());
   l.seated.clear();
   l.movers.assign(near.size(), {});  // whole before a figure points into it
   for (size_t i = 0; i < near.size(); ++i) {
-    body[near[i].model] = float(l.figures.size() + 1);
+    body[near[i].model] = l.figures.size() + 1;
     r::RelightFigure f;  // of no radius: it is lit, and casts nothing (its shades are not drawn)
     for (size_t k = 0; k < 3; ++k) f.centre[k] = float(near[i].at[k]);
     f.light = &l.movers[i];
@@ -331,8 +371,9 @@ void seat_movers(BspDraw& d, const r::FrameView& view) {
     l.figures.push_back(f);
   }
   for (size_t m = 1; m < d.mover_rows.size(); ++m) {
-    if (d.mover_rows[m].offset[3] == body[m]) continue;
-    d.mover_rows[m].offset[3] = body[m];
+    const float word = mover_word(d, m, body[m]);
+    if (d.mover_rows[m].offset[3] == word) continue;
+    d.mover_rows[m].offset[3] = word;
     d.movers_dirty = true;
   }
 }

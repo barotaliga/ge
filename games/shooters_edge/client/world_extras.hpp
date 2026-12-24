@@ -42,6 +42,7 @@
 #include <span>
 
 #include "audio/synth.hpp"
+#include "bake/scene.hpp"
 #include "brush/app/bsp_air.hpp"
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/draw_data.hpp"
@@ -100,11 +101,14 @@ void dress_switches(const ge::classic::Switches& on, ge::brush::app::Options& op
 // After the BSP renderer is prepared: each pass's upload (hidden by its switch or by the classic
 // look); `uniforms` the frame's own block as filled for this frame (the water's mirror is its
 // camera turned over), `movers` the brush models where they stand (they hold the lava's smoke under
-// them).
+// them), `guests` the living light's lights of the moment, which fall on the liquids too.
 void prepare_extras(ge::gpu::Device& device, WorldExtras& x, ge::brush::app::BspDraw& bsp,
                     const ge::render::FrameView& view, const ge::brush::app::Options& options,
                     const ge::render::FrameUniforms& uniforms,
-                    std::span<const ge::brush::app::Mover> movers);
+                    std::span<const ge::brush::app::Mover> movers,
+                    std::span<const ge::bake::Light> guests = {});
+// The living light on the liquids worked out before the frame that asks for it (a lab's pictures).
+void wait_extras_living(WorldExtras& x);
 // The room's cube (render/room_probe.hpp) the water falls back to off its mirror; nullptr none.
 void set_extras_probe(ge::gpu::Device& device, WorldExtras& x, const wgpu::TextureView* cube);
 // Before prepare_extras: the players wading in lava or slime this frame (`models`' players and

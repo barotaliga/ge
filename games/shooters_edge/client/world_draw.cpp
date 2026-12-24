@@ -722,7 +722,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                 view.time_s);
     shot_extras(*f.extras, fx.liquid_hits, view.time_s);  // rounds into the liquids
     burn_extras(*f.extras, fx.fires);                     // the hot marks' flames (r_decals)
-    prepare_extras(d, *f.extras, f.bsp, view, o, f.staged, f.movers);
+    prepare_extras(d, *f.extras, f.bsp, view, o, f.staged, f.movers,
+                   f.models.in_living.guests.lights);
     if (ge::audio::Synth* synth = f.liquid_synth != nullptr ? f.liquid_synth : g_ear)
       hear_extras(*f.extras, *synth, view, dt, o.mode == ba::Mode::v2 && f.on.sounds,
                   f.liquid_volume);

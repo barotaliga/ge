@@ -1598,6 +1598,8 @@ out at the pixel, every frame, from the lamps as they are now.
   the walls it mirrors. With no grid the picture is the grey one to the bit. A body whose shader
   is given the day (`open_sky`) builds its grid without it (`PoolSpec::day`), and a moment's light
   that is already among the frame's lamps (`render/lights.hpp`) is no guest: each counts once.
+  The classic maps lay it on water alone (`kits/brush/app/bsp_pools_living.hpp`): lava and slime
+  glow, and a room's light washed their colours out.
 
 The solver gives the same bits on any number of workers. Its long stages run on threads of their own
 in many small parts (`relight/crew.hpp`): while a map loads, the shared pool is busy with its
@@ -2498,6 +2500,43 @@ colour along its reflected ray and the share that colour counts for.
 
 Not yet: metal and slime in other games' materials (the helper is theirs to call); the figures in
 the room's cube (the map alone is drawn into it).
+
+## Glass
+
+**Windows as real panes** (M140; `engine/glass`, `engine/render/glass.hpp`, the `gpu-glass` lab). A level
+keeps a window as faces with a small painted picture: see-through ones in a hole, or a picture of a
+window on a solid wall. Both are drawn as glass here, over the finished world.
+
+- **The plan** (`glass::plan_glass`): the faces that touch in one plane are a sheet; two sheets back
+  to back are one slab as thick as they lie apart; the slab's narrow sides are its rims. A length of
+  the outline is free (a break or a cut edge in the air, which catches the light) or framed (set in
+  a wall, where dust gathers): the level's own solidity says which (`Solid`).
+- **The picture read** (`glass::read_picture`): the painted streaks, blood, wires and emblems are
+  taken apart into the glass's tint, coats of paint, what is ground or carved, and dirt. An embossed
+  emblem ends at its dark stroke and is cut at a slant all round, so its outline bends the light. A
+  painted window's leads are found, and each piece between them gets a lean and a number of its own.
+- **Two draws a pane**: one multiplies what lies behind by what the pane lets through, one adds what
+  it sends itself. The mirror is Fresnel's for glass (n = 1.52), 1.6 times over (`reflect`) so it reads
+  in a dark level. Both surfaces mirror, the far one shifted by the slab's thickness and the slant,
+  which doubles a mirrored lamp as thick glass does.
+- **What it mirrors: still rooms.** Each window has a stand inside its pane, and the level seen from
+  there is kept in a cube with distances (`render/room_probe.hpp`'s `still` rooms). The ray leaves
+  the pane next to the cube's middle, so three looks find the wall it meets and the mirror slides
+  right as one walks past. No second view is drawn while one looks: a new room takes a face a frame,
+  then a face every 12 frames keeps it true to lamps and doors. The screen's own reflections were not
+  used: from most places what a window mirrors is behind the player.
+- **Frosted parts** look the cube's softened levels up, behind the pane and before it: an etched emblem
+  glows with the lamp behind it, blurred, with no copy of the frame.
+- **Who stands before it** (`GlassMirror`): the kept rooms are empty, so the pane that fills most of the
+  view has the figures alone drawn as its mirror image sees them, at half size, and laid over its room
+  where they stand nearer than its walls.
+- **Painted windows** keep their picture, shine over it piece by piece, and are lit from behind
+  (`GlassSettings::behind`) in their own deepened colour.
+- **A still room holds only numbers**: the keep pass drops a texel that is no number, since one would be
+  softened over half the room and show as black specks in the pane.
+
+Not yet: a pane that moves (a glass door), glass seen through glass in the mirror, light coloured by a
+stained window on the floor before it.
 
 ## Anti-aliasing and resolution
 

@@ -78,6 +78,11 @@ bool shares_of(const std::vector<float>& at, const uint32_t c[3], const double p
 relight::MoodSample map_mood(const Map& map, const MapScene& world, double gain) {
   return [&map, &world, gain](uint32_t tri, const double p[3], float rgb[3]) {
     const Surface& s = map.surfaces[world.surface[tri]];
+    // A lift's lightmap was made at its top, and it is lit at its foot.
+    if (tri < world.scene.tri_open.size() && world.scene.tri_open[tri] != 0) {
+      const float* off = world.rest[model_of(map, world.surface[tri])].off;
+      if (off[0] != 0 || off[1] != 0 || off[2] != 0) return false;
+    }
     if (s.lightmap < 0 || size_t(s.lightmap) >= map.lightmaps.size()) return false;
     const uint32_t* c = &world.scene.indices[size_t{tri} * 3];
     double share[3];
@@ -119,6 +124,7 @@ std::string living_key(const Map& map, const MapScene& world, double mood_gain,
   k.add_all(s.positions);
   k.add_all(s.indices);
   k.add_all(s.tri_material);
+  k.add_all(s.tri_open);
   for (const bake::Material& m : s.materials) {
     k.add_all(m.albedo);
     k.add_all(m.emit);
@@ -167,7 +173,8 @@ LivingLight living_light(const Map& map, const LivingInput& input, const relight
   LivingLight out;
   const auto told = [&spec] { return spec.stop && spec.stop->load(std::memory_order_relaxed); };
   if (told()) return out;
-  out.world = map_scene(map, input.light, {.world_only = true, .dark_panels = input.panels});
+  out.world = map_scene(map, input.light,
+                        {.world_only = true, .resting = true, .dark_panels = input.panels});
   bake::Scene& scene = out.world.scene;
   if (std::none_of(scene.materials.begin(), scene.materials.end(),
                    [](const bake::Material& m) { return m.sky; }))

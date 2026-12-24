@@ -13,6 +13,7 @@
 
 #include "brush/app/bsp_flames.hpp"
 #include "brush/app/bsp_liquids.hpp"
+#include "brush/app/bsp_pools_living.hpp"
 #include "brush/app/bsp_views.hpp"
 #include "render/flame.hpp"
 #include "render/liquid.hpp"
@@ -38,6 +39,7 @@ struct WorldExtras {
   ge::brush::app::LiquidRows rows;
   double water_lit = 1;  // the game's (GameProfile::water_lit)
   ge::brush::app::LiquidWorld world;
+  ge::brush::app::LivingPools living;  // the living light on them (r_living)
   // Each water body's top and underside as the map has them (surface_of), made when first asked.
   std::vector<std::array<std::optional<ge::brush::app::PoolSurface>, 2>> surfaces;
   ge::render::Water water;
