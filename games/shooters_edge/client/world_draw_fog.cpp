@@ -46,6 +46,7 @@ namespace gr = ge::render;
 namespace {
 
 constexpr uint32_t kAirSlices = 32;
+constexpr double kNearS = 0.4;    // the light round the eye followed over
 constexpr double kFadeInS = 0.6;  // the light coming into the fog once it is worked out
 
 // The map's air worked out beside the frames, from the light it is drawn by.
@@ -75,6 +76,23 @@ float frame_brightening(const WorldDraw& f) {
   return float(1 << std::clamp(f.picture->q3fx.bright_bits, 0, 2));
 }
 
+// The fog's own colour while its light is worked out: the light round the eye (what `light_air_fog`
+// brings in over it), so a level never opens in a glow that its rooms do not have.
+void near_fog(WorldDraw& f, gr::FrameView& view, double dt) {
+  AirFog& a = f.air_fog;
+  float light[3];
+  ash_light_at(f, view.eye, light);
+  const double take = a.near_read ? 1 - std::exp(-dt / kNearS) : 1;
+  double now[3];
+  for (int k = 0; k < 3; ++k) {
+    a.near[k] += (light[k] - a.near[k]) * take;
+    now[k] = a.near[k];
+  }
+  a.near_read = true;
+  waiting_fog(now, view.flat_fog.tint, view.flat_fog.colour);
+  for (int k = 0; k < 3; ++k) f.staged.flat_fog[0][k] = float(view.flat_fog.colour[k]);
+}
+
 // Seen from the scene behind the sky where there is one.
 float sky_away(const WorldDraw& f, const gr::FrameView& view, const FxFrame& fx) {
   if (fx.distance_fog == nullptr || !fx.distance_fog->air_over_sky || !f.has_map) return 0;
@@ -86,15 +104,16 @@ float sky_away(const WorldDraw& f, const gr::FrameView& view, const FxFrame& fx)
 
 // THE MAP'S OWN FOG: the `fog` command's words when it was typed (or sent) since the world was
 // made, else the map's own; its sky share the map's `skyfog`, else r_skyfog. A new map is its own
-// fog again. The fog is one of the air's enhancements: with r_fog off (r_quality 0, the games as
-// they first shipped, which drew no fog in the air), the air is clear whatever the map asks.
+// fog again; the same one made again for another look keeps it (`keep_world_fog`). The fog is one
+// of the air's enhancements: with r_fog off (r_quality 0, the games as they first shipped, which
+// drew no fog in the air), the air is clear whatever the map asks.
 //
 // The game's own air (`FxFrame::distance_fog`) stands for the map's until a player types one, with
 // r_fog off too: its map is made for it (what it hides, the colour of its sky), the classic
 // picture draws it at quality 0, and the game has a setting of its own for it.
 gr::FlatFog world_fog(const WorldDraw& f, const gr::FrameView& view, const FxFrame& fx,
                       bool modern) {
-  const bool typed = f.picture->fog_serial != f.made.fog_serial;
+  const bool typed = f.picture->fog_serial != f.fog_level;
   gr::FlatFog out;
   if (!typed && fx.distance_fog != nullptr && fx.distance_fog->air.on()) {
     out = ba::flat_distance_fog(*fx.distance_fog, frame_brightening(f), sky_away(f, view, fx));
@@ -123,9 +142,18 @@ void light_air_fog(ge::gpu::Device& d, WorldDraw& f, gr::FrameView& view, bool l
   AirFog& a = f.air_fog;
   const double dt = std::max(view.time_s - a.last_s, 0.0);
   a.last_s = view.time_s;
-  const gr::FlatFog& fog = view.flat_fog;
-  if (!lit || !(fog.density * fog.thick > 0) || !(fog.alpha > 0) || !f.bsp.living ||
-      !f.bsp.living->light || !f.area_fog_made) {
+  gr::FlatFog& fog = view.flat_fog;
+  if (!lit || !(fog.density * fog.thick > 0) || !(fog.alpha > 0)) {
+    a.shown = 0;
+    a.near_read = false;
+    return;
+  }
+  fog_tint(living_look(f.scene.map.family, *f.picture), fog.colour, fog.tint);
+  if (a.shown < 1)
+    near_fog(f, view, dt);
+  else
+    a.near_read = false;
+  if (!f.bsp.living || !f.bsp.living->light || !f.area_fog_made) {
     a.shown = 0;
     return;
   }
@@ -157,8 +185,7 @@ void light_air_fog(ge::gpu::Device& d, WorldDraw& f, gr::FrameView& view, bool l
   }
   if (!a.ready) return;
   a.shown = a.wait ? 1 : std::min(a.shown + dt / kFadeInS, 1.0);
-  view.flat_fog.live = a.shown;
-  fog_tint(living_look(f.scene.map.family, *f.picture), fog.colour, view.flat_fog.tint);
+  fog.live = a.shown;
 }
 
 void prepare_air_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view) {

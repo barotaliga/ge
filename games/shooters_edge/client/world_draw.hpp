@@ -91,6 +91,10 @@ using WorldReadPtr = std::unique_ptr<WorldRead, WorldReadDeleter>;
 WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const look::Picture& picture,
                         const ModelLoad& models, std::string& error,
                         const GameAdapter& game = home_adapter());
+// How many `fog` commands had been given when `w`'s level began (look.hpp's `fog_level`); and the
+// same level's world made again (its look changed): `next` keeps the fog the player stands in.
+int world_fog_level(const WorldDraw& w);
+void keep_world_fog(WorldDraw& next, const WorldDraw& last);
 // Its GPU half on the device's thread: the uploads made and the pipelines started; drawn once
 // `finish_world` is done (`world_compiled` true, or it waits). Null with the reason in `error`.
 WorldDrawPtr begin_world(ge::gpu::Device& device, WorldReadPtr read, uint32_t width,

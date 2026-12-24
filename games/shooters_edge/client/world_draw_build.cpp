@@ -374,6 +374,7 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   WorldDrawPtr f(new WorldDraw);
   f->picture = &picture;
   f->made = read->picture;
+  f->fog_level = f->made.fog_serial;
   f->w = std::max(1u, width);
   f->h = std::max(1u, height);
   f->has_map = read->has_map;
@@ -551,6 +552,9 @@ double time_refresh(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const 
   if (one_frame) present();
   return std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();
 }
+
+int world_fog_level(const WorldDraw& w) { return w.fog_level; }
+void keep_world_fog(WorldDraw& next, const WorldDraw& last) { next.fog_level = last.fog_level; }
 
 bool world_reload_due(ReloadWatch& watch, const WorldDraw* w, bool busy, bool typing, double t) {
   if (w == nullptr || !w->has_map || busy) return false;

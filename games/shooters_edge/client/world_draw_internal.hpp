@@ -224,6 +224,7 @@ struct WorldDraw {
   double hdr_white = 0, hdr_room = 1;  // the HDR the post passes were last set to (set_world_hdr)
   double wave_clock = -1;  // the GL look's sky and ripple clock when 0 or more (else the view's)
   look::Picture made;      // the picture as it was when the world was made
+  int fog_level = 0;       // the `fog` commands given before its level (world_fog_level)
   gr::Particles particles;
   gr::Explosions explosions;  // the muzzle fire, the enhanced blasts, a rocket's flame, hits' dust
   gr::Beams beams;            // the arc guns' bolts (r_beams)
