@@ -496,6 +496,7 @@ struct Q2Player {  // NOLINT(clang-analyzer-optin.performance.Padding): few, by 
   // (`weaplast`) and the one held at the last frame's end, his chat's last ten times and the level
   // time his flood lock ends.
   bool god = false, notarget = false, noclip = false;
+  double crush_spared_at = -1e9;  // the last crush `god` spared him, level time: a mover held up
   // Ground Zero's disguise (q2_gz.hpp): monsters take him for one of theirs; his shot unmasks him
   // to their eyes till `violator_until` (level time).
   bool disguised = false;

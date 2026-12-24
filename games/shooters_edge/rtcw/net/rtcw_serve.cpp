@@ -7,6 +7,7 @@
 // ge:test tests/rtcw_serve_test.cpp
 #include "shooters_edge/rtcw/net/rtcw_serve.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_arms.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_move.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -59,6 +60,11 @@ void RtcwServe<R>::rules_frame(int32_t level_ms) {
     this->time = rules.game.level_time;
   else
     sv::rtcw_rules_frame(rules, level_ms);
+  // Another game's movement from this frame on: the players' windows are told before they move.
+  if (rules.set.physics != physics_told) {
+    physics_told = rules.set.physics;
+    this->serve_settings_told();
+  }
   if (this->config.settings)
     sv::rtcw_match_settings_tell(*this->config.settings, settings_told, rules.out);
   if (rules.campaign.leave != sv::RtcwLeaveNow::kNothing) leaves = rules.campaign.leave;
@@ -234,12 +240,18 @@ void RtcwServe<R>::rules_info_pairs(std::string& info) const {
   }
   if (sv::rtcw_match_asks_password(rules.set)) serve_pair(info, "g_needpass", "1");
   serve_pair(info, "gamename", "main");
+  // Another game's map: a client of ours opens that game's files for it (client/remix.hpp).
+  if (rules.set.foreign) serve_pair(info, "cr_enabled", "1");
   serve_pair(info, "status", sv::phase_status(this->serve_phase()));
 }
 template <RtcwRelease R>
 void RtcwServe<R>::rules_system_pairs(std::string& info) const {
   serve_pair(info, "sv_cheats", rules.set.cheats ? "1" : "0");
   if (gc::rtcw_worn(rules.set.wear, R) != nullptr) serve_pair(info, "sv_wear", rules.set.wear);
+  if (gc::rtcw_worn_move(rules.set.physics) != nullptr)
+    serve_pair(info, "sv_physics", rules.set.physics);
+  if (ge::shooter::body_boxes(rules.set.body) != nullptr)
+    serve_pair(info, "sv_body", rules.set.body);
   if constexpr (R == RtcwRelease::kMulti) {
     serve_pair(info, "pmove_fixed", rules.set.cuts_moves ? "1" : "0");
     serve_pair(info, "pmove_msec", std::to_string(rules.set.step_ms));

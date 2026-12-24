@@ -131,7 +131,8 @@ bool start_open(const sb::EntityBlock& b) {
 }
 
 constexpr int kDoorToggle = 32;    // a door's flag: it stays where a press sends it
-constexpr float kSinkWide = 64;    // a sinking floor's top this wide each way is stood on, units
+constexpr float kSinkWide = 64;    // a sinking floor's top this wide one way is stood on, units
+constexpr float kSinkDeep = 56;    // and its shorter way at least this: in a niche (bunk1's)
 constexpr float kSinkNarrow = 48;  // or this narrow, when it is `kSinkLong` the other way
 constexpr float kSinkLong = 96;
 constexpr float kPressDmg = 50;  // a door's `dmg` this much or more: made to crush who is under it
@@ -152,7 +153,7 @@ bool sink_lift(const sb::EntityBlock& b, const ModelBox& bm) {
   const char* sf = sb::block_value(b, "spawnflags");
   if (sf && (std::atoi(sf) & kDoorToggle) != 0) return false;  // stays where it went
   const float x = bm.maxs.x - bm.mins.x, y = bm.maxs.y - bm.mins.y;
-  return std::min(x, y) >= kSinkWide ||
+  return (std::max(x, y) >= kSinkWide && std::min(x, y) >= kSinkDeep) ||
          (std::min(x, y) >= kSinkNarrow && std::max(x, y) >= kSinkLong);
 }
 
@@ -592,8 +593,8 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
       sunk.push_back(e);
       continue;
     }
-    const bool sinks = e >= 0 && sinks_for_good(b, bm) && trap_door(spec, blocks, b).on_top;
     sh::Vec3f move;
+    const bool sinks = e >= 0 && sinks_for_good(b, bm) && trap_door(spec, blocks, b).on_top;
     const auto fold = std::find(doors.begin(), doors.end(), &b) - doors.begin();
     const bool folds =
         static_cast<size_t>(fold) < doors.size() && folded[static_cast<size_t>(fold)];
@@ -613,16 +614,14 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
       bridges.push_back(br);
       continue;
     }
-    // A bridge hung over a pit, let down by its button and back after its wait.
-    bool hung = false;
-    const char* down = sb::block_value(b, "angle");
-    if (e >= 0 && !sinks && down != nullptr && std::atoi(down) == -2 && sink_lift(b, bm)) {
-      const sh::Vec3f rest = s.sv.edicts[static_cast<size_t>(e)].origin;
-      world.solids[world.count++] = model_solid(spec, tracer, m, rest);
-      hung = sb::hung_bridge(bm.mins + rest, bm.maxs + rest, world);
-      world.count--;
-      if (hung) sunk.push_back(e);  // no lift (`movers_of`)
-    }
+    // A bridge hung over a pit, let down by its button and back after its wait: no lift
+    // (`movers_of`).
+    const bool hung =
+        e >= 0 && !sinks &&
+        sb::hung_bridge(b, bm.mins, bm.maxs,
+                        model_solid(spec, tracer, m, s.sv.edicts[static_cast<size_t>(e)].origin),
+                        world);
+    if (hung) sunk.push_back(e);
     if (!sinks && !hung && !floor_door(spec, blocks, b, bm, named, e)) continue;
     if (!sinks && !hung && sb::covers_stair(bm.mins, bm.maxs, world)) {
       covers.push_back(e);  // a door to the nav, not a floor
@@ -1374,7 +1373,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   std::vector<int> sunk, covers;
   open_doors_as_floor(s, spec, out.tracer.get(), blocks, out.world, out.bridges, sunk, covers);
   map_nav_parts::turned_floors(s, spec, out.tracer.get(), blocks, out.world, out.bridges,
-                               out.rest_ramps);
+                               out.rest_ramps, out.trap_lips);
   add_walls(s, spec, out.tracer.get(), blocks, out.world);
   out.movers = movers_of(s, spec, out.tracer.get(), blocks, sunk, covers);
   sb::nav_trap_floors(out.movers, out.world, out.bridges);
@@ -1701,6 +1700,13 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
         }
       }
     }
+  }
+  if (out.hatch_drops && !out.rest_ramps.empty()) {
+    std::vector<sb::NavExtraLink> over;
+    for (const MapNav::Hatch& h : map_nav_parts::swung_spans(
+             s, spec, out.tracer.get(), blocks, out.world, out.rest_ramps, out.graph, over))
+      out.hatches.push_back(h);
+    sb::nav_add_links(out.graph, over);
   }
   // The map's main part: the most a start spot reaches.
   const auto find_main = [&] {

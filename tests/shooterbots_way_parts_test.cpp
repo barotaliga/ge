@@ -224,6 +224,27 @@ TEST(a_door_a_button_not_yet_pressed_opens_is_its_own_and_once_pressed_is_not) {
   CHECK(!wp::way_button_opens(steps, 147));
 }
 
+TEST(a_door_walked_into_for_a_while_or_left_off_his_plans_is_found_shut) {
+  namespace sb = ge::shooterbots;
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.links.resize(1);
+  g.links[0].to = 1;
+  g.links[0].mover = 95;
+  g.nodes[0].links = 1;
+  sb::Pilot p;
+  p.g = &g;
+  p.route = {0, 1};
+  p.mode = sb::PilotMode::wait;
+  p.wait_s = 1;
+  CHECK(!wp::way_waits_at(p, 95));
+  p.wait_s = 4;
+  CHECK(wp::way_waits_at(p, 95));
+  CHECK(!wp::way_waits_at(p, 96));
+  p.barred[0] = 96;
+  CHECK(wp::way_waits_at(p, 96));
+}
+
 // jail3, in the middle of four maps: from jail4 the way back is to the one left longest ago.
 TEST(of_the_ways_back_the_map_left_longest_ago_is_taken_first) {
   const std::vector<std::string> been = {"jail2", "jail3", "jail4"};

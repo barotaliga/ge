@@ -20,4 +20,33 @@ What they do not show: Quake's man has no crouch; neither he nor Quake II's show
 is not seen; Quake II's demo has no side's skins, so both sides look alike with it; the status bar's face is still
 this game's.
 
-Left: the older games' maps, and their announcer's and items' sounds.
+**The window opens the older games' maps.** `load_remixed_map` (`client/remix_entities.cpp`) gives a map for this game
+its brushes and the third family's bits, and leaves its entity text to this game's server, as it does for Quake III
+Arena.
+
+**A match is played on them.** With `cr_enabled 1` and a game's install set (`fs_basedir_q1`, `_q2`, `_q3`), the
+match's server takes a map this game lacks out of that game's packs (`rtcw/net/rtcw_match_remix.*`; `cr_expansions`
+for their mission packs) and plays an ordinary match on it, scored by kills, until the round's time is up:
+
+- `rtcw/server/rtcw_foreign_map.*` writes the map's entities and script anew. The starts are parted into two halves
+  that lie apart (a capture map keeps its own two sides); each serves both the first body and every wave. The older
+  games' items become this game's by role (`rtcw/defs/rtcw_item_roles.hpp`); the lightning gun is the flamethrower.
+- `rtcw/server/rtcw_foreign_parts.*` turns the doors, lifts, trains, buttons, jump pads, teleporters and what hurts
+  into this game's own, each at the pace and with the defaults of the game it comes from.
+- The bots go from item to item and now and then to where the enemy sets out (the deed `roam`), use jump pads, keep
+  out of slime, and start again when they are caught in a hole made for a smaller body.
+- Whoever joins is told `cr_enabled` in the server's info, so our window opens the same map.
+
+Everything asks `RtcwRulesSettings::foreign` first: a map of this game's own plays as before, bit for bit.
+
+Played by eight bots on twelve maps (Quake's e1m1, e1m2, e1m3 and e1m5, Quake II's demo1 to demo3, Quake III Arena's
+q3dm1, q3dm6, q3dm17, q3ctf1 and q3tourney4): kills on both sides on each. Labs: `se-rtcw-match
+--content=<packs>/rtcw --q3=<packs>/q3 --maps=q3dm6 --bot-maps=<folder>`, and pictures by `se-rtcw-level
+--content=<packs>/rtcw --map=q3dm6 --map-of=q3 --remix=<packs>/q3 --bots=3`.
+
+What such a map lacks: monsters, keys, powerups and secrets stay out; a teleporter makes no sound.
+
+**The sounds' table is written** (`rtcw/client/rtcw_heard_as.*`: this game's players' and items' sounds by each older
+game's names, and how the match stands for their announcers).
+
+Left: the window asking that table (`cr_sounds`, `cr_announcer`).

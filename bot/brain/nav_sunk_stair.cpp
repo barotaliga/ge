@@ -84,44 +84,53 @@ bool lowered_span(const EntityBlock& b, ge::shooter::Vec3f mins, ge::shooter::Ve
          sh::box_free(world, {x, y, mins.z - way - 33 - kSpanDeep});
 }
 
-bool hung_bridge(ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs, const MoveWorld& world) {
+bool hung_bridge(const EntityBlock& b, ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs,
+                 const ge::shooter::Solid& deck, const MoveWorld& world) {
   namespace sh = ge::shooter;
-  constexpr float kStride = 16;  // walked over in strides of this, units
-  constexpr float kPast = 24;    // from and to this far past its ends, and looked down this far
-                                 // past its sides
-  constexpr float kDrop = 64;    // the drop beside it, at least
-  const bool along_x = maxs.x - mins.x >= maxs.y - mins.y;
-  const float mid = along_x ? (mins.y + maxs.y) * 0.5f : (mins.x + maxs.x) * 0.5f;
-  const float from = (along_x ? mins.x : mins.y) - kPast, to = (along_x ? maxs.x : maxs.y) + kPast;
-  const auto at = [&](float run, float side, float z) {
-    return along_x ? sh::Vec3f{run, side, z} : sh::Vec3f{side, run, z};
-  };
-  // The floor before its near end.
-  float z = maxs.z + kPast + 1;
-  while (z > mins.z && !sh::box_free(world, at(from, mid, z))) z -= kStride;
-  const sh::HullTrace first =
-      sh::player_trace(world, at(from, mid, z), at(from, mid, mins.z - kStepUp));
-  if (first.startsolid || first.fraction >= 1) return false;
-  z = first.endpos.z;
-  const int strides = static_cast<int>(std::ceil((to - from) / kStride));
-  for (int i = 1; i <= strides; i++) {
-    const float a = from + kStride * static_cast<float>(i - 1), b = a + kStride;
-    const sh::HullTrace up = sh::player_trace(world, at(a, mid, z), at(a, mid, z + kStepUp));
-    const sh::HullTrace on = sh::player_trace(world, up.endpos, at(b, mid, up.endpos.z));
-    if (on.startsolid || on.fraction < 1) return false;
-    const sh::HullTrace down = sh::player_trace(world, on.endpos, at(b, mid, z - kStepUp));
-    if (down.fraction >= 1) return false;
-    z = down.endpos.z;
-    if (i != strides / 2) continue;
-    for (const float side :
-         {(along_x ? mins.y : mins.x) - kPast, (along_x ? maxs.y : maxs.x) + kPast}) {
-      const sh::Vec3f beside = at(b, side, z + 1);
-      if (!sh::box_free(world, beside) ||
-          sh::player_trace(world, beside, at(b, side, z - kDrop)).fraction < 1)
-        return false;
-    }
+  const char* cn = block_value(b, "classname");
+  const char* an = block_value(b, "angle");
+  const char* sf = block_value(b, "spawnflags");
+  if (!cn || std::strcmp(cn, "func_door") != 0 || !an || std::atoi(an) != -2 ||
+      (sf && (std::atoi(sf) & 1) != 0) || !block_value(b, "targetname"))
+    return false;
+  const sh::Vec3f size = maxs - mins;
+  if (size.z <= kSpanThick || size.x < kSpanWide || size.y < kSpanWide) return false;
+  constexpr float kLong = 128;  // a deck at least this long, units
+  constexpr float kEvery = 16;  // looked at this often along it
+  const bool along_x = size.x >= size.y;
+  const float length = along_x ? size.x : size.y;
+  if (length < kLong) return false;
+  sh::MoveWorld alone;
+  alone.solids[0] = deck;
+  alone.count = 1;
+  int over_gap = 0, looks = 0;
+  float first = 0, last = 0;
+  for (; 24 + kEvery * static_cast<float>(looks) <= length - 24; looks++) {
+    const float at = 24 + kEvery * static_cast<float>(looks);
+    const float x = along_x ? mins.x + at : (mins.x + maxs.x) * 0.5f;
+    const float y = along_x ? (mins.y + maxs.y) * 0.5f : mins.y + at;
+    const sh::HullTrace on = sh::player_trace(alone, {x, y, maxs.z + 40}, {x, y, mins.z - 40});
+    if (on.startsolid || on.fraction >= 1) return false;
+    const float z = on.endpos.z;
+    // Its deck well below its top, or it is a block, the lift its button lets down (e1m1's first).
+    if (maxs.z - (z + sh::kPlayerMins.z) <= kSpanThick) return false;
+    if (looks > 0 && std::fabs(z - last) > kStepUp) return false;
+    if (looks == 0) first = z;
+    last = z;
+    if (!sh::box_free(world, {x, y, z + 1})) return false;
+    if (sh::player_trace(world, {x, y, z + 1}, {x, y, z - kSpanDeep}).fraction >= 1) over_gap++;
   }
-  return true;
+  // Room to walk on past either end, or it is a lift's floor filling its shaft (jail1's way out).
+  constexpr float kPast = 40;
+  const auto on_past = [&](float at, float z) {
+    const float x = along_x ? mins.x + at : (mins.x + maxs.x) * 0.5f;
+    const float y = along_x ? (mins.y + maxs.y) * 0.5f : mins.y + at;
+    // A step up from its end or down off it (bunk1's far end leads down in under a beam).
+    for (int steps = 1; steps >= -3; steps--)
+      if (sh::box_free(world, {x, y, z + kStepUp * static_cast<float>(steps)})) return true;
+    return false;
+  };
+  return over_gap * 2 > looks && on_past(-kPast, first) && on_past(length + kPast, last);
 }
 
 bool covers_stair(ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs, const MoveWorld& world) {

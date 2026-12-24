@@ -777,6 +777,7 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   int32_t crusher = 0;          // the one that stands in his way, backed off (mover_dodge.hpp)
   double crusher_until = -1e9;  // no longer than this,
   double crusher_again = -1e9;  // and no other before this
+  double held_car = 0;          // a train held up by him since (`car_boarded`); 0: none
   bool stepped_clear = false;   // this command's keys are out of a mover's way: nothing over them
   double lane_way = 0;          // out of a mover's lane this way last (mover_dodge.hpp), degrees
   double lane_next = 0;         // and this way

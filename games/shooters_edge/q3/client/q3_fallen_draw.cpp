@@ -7,6 +7,7 @@
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include <algorithm>
 #include <bit>
+#include <span>
 #include <utility>
 
 #include "assets/image.hpp"
@@ -27,6 +28,7 @@ namespace {
 
 constexpr std::string_view kFlesh = "fallen/flesh";  // no file: rg::flesh_texture
 constexpr float kBodyRadius = 40;                    // units: what of it a fog volume may hold
+constexpr float kEyeSlack = 8;  // units: an eye on a leaf's edge sees from both sides
 
 // What a body's cuts and stumps come to over its figure's own mesh, at most. Torn at every joint
 // the game's own figures come to 7,094 vertices and 32,670 indices (visor's), and a mod's may to
@@ -146,17 +148,24 @@ void Q3Fallen::place(const Fallen& b, Kept& k) {
 }
 
 void Q3Fallen::draw(const ThingsFrame& f, ca::Q3MeshList& list, const ba::MeshRoom& most,
-                    bool through, int32_t own, bool own_shown) {
+                    const ca::Q3FrameEyes& eyes, int32_t own, bool own_shown) {
   drawn_.clear();
   if (!on_) return;
   GE_ZONE("world.fallen.draw");
   constexpr float kAxis[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
   kept_.resize(bodies_.bodies.size());
+  ge::brush::clusters_seen_from(*f.map, eyes.eye.at, kEyeSlack, sight_);
+  if (eyes.through != nullptr) {
+    ge::brush::clusters_seen_from(*f.map, eyes.through->at, kEyeSlack, sight_through_);
+    for (size_t i = 0; i < sight_.size(); ++i) sight_[i] |= sight_through_[i];
+  }
   for (size_t i = 0; i < bodies_.bodies.size(); ++i) {
     const Fallen& b = bodies_.bodies[i];
     if (!b.used || b.look >= looks_.size()) continue;
     const bool his = b.entity > 0 && b.entity - 1 == own && !own_shown;
-    if (his && !through) continue;
+    if (his && eyes.through == nullptr) continue;
+    // One in a room no view sees into is left as it was, however it moved, till it is seen.
+    if (!fallen_in_sight(b, *f.map, sight_)) continue;
     Kept& k = kept_[i];
     const bool cut = cut_fallen(b, k.shape);
     if (cut) build(b, looks_[b.look], k);
@@ -186,11 +195,8 @@ void Q3Fallen::draw(const ThingsFrame& f, ca::Q3MeshList& list, const ba::MeshRo
     if (!list.fogs.empty()) mesh.fog = ba::fog_around(list.fogs, at, kBodyRadius);
     for (const Kept::Part& p : k.parts) {
       mesh.material = p.material;
-      const ca::Q3MeshList::Open open = list.add(mesh, p.vertices, p.indices);
-      std::copy_n(k.vertices.begin() + std::ptrdiff_t(p.first_vertex), p.vertices,
-                  open.vertices.begin());
-      std::copy_n(k.indices.begin() + std::ptrdiff_t(p.first_index), p.indices,
-                  open.indices.begin());
+      list.add(mesh, std::span(k.vertices).subspan(p.first_vertex, p.vertices),
+               std::span(k.indices).subspan(p.first_index, p.indices));
     }
     drawn_.push_back(d);
   }

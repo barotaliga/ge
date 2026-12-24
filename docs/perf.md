@@ -1085,6 +1085,39 @@ worth are drawn. Now it carries those, and the rest wait at their part's centre.
 
 Every vertex that is drawn keeps its bits. Where: `engine/ragdoll/carve.cpp`.
 
+## Bodies in the frame
+
+Shooter's Edge's dearest frames with fallen bodies, by `se-timedemo --frames=209,225,349` on Quake's
+demo1 and `--frames=557,891` on Quake III Arena's `four` (a frame's zones past the run's median).
+
+A thing out of sight for one frame forgot its light, so a view that jumped to a full room worked out
+some 20 things' at once. It keeps it now while it stays where it was. `living.body`, the container:
+
+| Frame of demo1 | Before | After |
+| --- | --- | --- |
+| 209 | +1.8 ms | +0.3 ms |
+| 225 | +1.2 ms | not listed |
+| 349 | +1.1 ms | not listed |
+
+Quake III Arena placed, lit and copied every body each frame: 47,000 vertices and 198,000 indices with
+14 down, 2.5 ms of it the copy. It takes only those in a cluster one of the frame's views sees (on
+the mean 4.6 of ten on `four`), written once. The pictures are the same.
+
+The whole frame on the M3 Max at 2560x1440, ms, two runs of each:
+
+| Frame | Before | After | No bodies |
+| --- | --- | --- | --- |
+| demo1, 209 | 7.69, 8.24 | 4.37, 3.54 | 3.39, 3.40 |
+| demo1, 225 | 5.63, 4.59 | 3.09, 2.62 | 2.54, 2.68 |
+| demo1, 349 | 6.05, 5.26 | 3.45, 3.79 | 2.55, 2.82 |
+| `four`, 557 | 7.09, 4.54 | 5.53, 5.59 | 3.71, 3.80 |
+| `four`, 891 | 9.1 (one run) | 5.00, 5.20 | 4.61, 4.56 |
+
+The median frame with bodies is 0.03 ms over the one without in both. What is left is the bodies'
+physics (`fallen.step`): a recording's frame holds six steps and more, a frame of play about one.
+
+Where: `games/shooters_edge/client/figures_living.cpp`, `fallen_shape.cpp`, `q3/client/q3_fallen_draw.cpp`.
+
 ## The upscalers from half size
 
 Shooter's Edge draws at `r_scale 0.5` and enlarges the picture by `r_scale_smooth`. Quake's demo1,

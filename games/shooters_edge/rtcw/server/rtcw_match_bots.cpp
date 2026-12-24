@@ -281,7 +281,7 @@ std::optional<NextWay> next_way(const Turn& t) {
   NextWay n{.area = rtcw_cast_point_area(*t.bots.aas, t.origin)};
   const int32_t to = t.bot.goal.area;
   if (n.area == 0 || n.area == to) return {};
-  if (!ge::gen3::aas_route(t.bots.lib->routes, n.area, &t.origin, to, rtcw_cast_ways(), n.time,
+  if (!ge::gen3::aas_route(t.bots.lib->routes, n.area, &t.origin, to, rtcw_match_ways(t.r), n.time,
                            n.way) ||
       n.way == 0)
     return {};
@@ -315,9 +315,24 @@ int32_t missed_leap(const Turn& t) {
   return t.bot.leap.see(seen);
 }
 
+// Another game's map has holes for a smaller body than this one: a bot that gives up on one goal
+// after the other in the same place is in such a hole, and starts again from its side's ground.
+void mind_a_trap(Turn& t) {
+  constexpr float kSamePlace = 64;
+  constexpr int32_t kTimes = 3;
+  RtcwBot& b = t.bot;
+  if (!t.r.set.foreign) return;
+  if (sh::length(b.trapped_at - t.origin) > kSamePlace) b.trapped = 0;
+  b.trapped_at = t.origin;
+  if (++b.trapped < kTimes) return;
+  b.trapped = 0;
+  b.despairs = true;
+}
+
 // It wants to be elsewhere: is it getting there?
 void mind_the_way(Turn& t) {
-  constexpr int32_t kUseMs = 400, kAsideMs = 1400, kAsideForMs = 500, kNoWayMs = 120000;
+  constexpr int32_t kUseMs = 400, kAsideMs = 1400, kAsideForMs = 500, kNoWayMs = 120000,
+                    kDuckMs = 800;
   RtcwBot& b = t.bot;
   if (const int32_t missed = missed_leap(t); missed != 0) {
     const bool round = go_round(t, missed);
@@ -334,6 +349,7 @@ void mind_the_way(Turn& t) {
     const auto n = step.bar_way ? next_way(t) : std::nullopt;
     if (n) go_round(t, t.bots.aas->ways[size_t(n->way)].area);
     rtcw_bot_gives_up(t, int32_t(kRtcwBotHeld.leave) * 1000);
+    mind_a_trap(t);
     return;
   }
   const auto held = int32_t(std::lround(step.stood * 1000));
@@ -341,6 +357,15 @@ void mind_the_way(Turn& t) {
   if (held >= kUseMs) {
     t.uses = held / kUseMs % 2 == 1;
     if (!t.looks_at && !t.looks_along) break_through(t);
+  }
+  // What the older games' men walk under, these have to duck for; and nobody climbs a step with the
+  // water to his waist: he swims up it.
+  if (t.r.set.foreign && held >= kUseMs) {
+    const int32_t in = g3::space_point_contents(t.r.space, t.r.game.ents.data(), t.origin, t.slot);
+    if ((in & gc::kRtcwMaskWater) != 0)
+      t.jumps = true;
+    else
+      t.ducks = held / kDuckMs % 2 == 1;
   }
   if (held >= kAsideMs && t.now >= b.aside_until + kAsideForMs) {
     if (const auto way = rtcw_bot_gap(t.r, t.bots, t.slot, t.origin)) {
@@ -406,7 +431,7 @@ RtcwMoveBody body_of(const Turn& t) {
   body.think_s = float(t.now - t.bots.last_ms) / 1000;
   body.running_speed = ge::gen3::kBotMostSpeed;
   body.on_ground = t.ps.ground_entity != gc::kRtcwEntityNone;
-  body.ducked = t.ps.view_height < kCrouched;
+  body.ducked = t.ps.view_height < kCrouched && float(t.ps.view_height) < t.ps.stand_view_height;
   body.fired = t.looks_at || t.looks_along;
   return body;
 }
@@ -421,6 +446,12 @@ bool arrived(Turn& t) {
     return true;
   }
   if (b.goal.deed == RtcwBotDeed::kLeave) return true;
+  if (b.goal.deed == RtcwBotDeed::kRoam) {  // on to the next, without a stop
+    ++b.reached;
+    rtcw_bot_lets_go(b);
+    b.weighs_ms = t.now;
+    return false;
+  }
   if (b.goal.deed != RtcwBotDeed::kGuard) return false;
   if (b.stays_ms == 0) {
     b.stays_ms = t.now + ge::core::int_in(t.bots.dice, kLeastMs, kMostMs);
@@ -511,8 +542,9 @@ gc::RtcwCommand think(Turn& t, ge::ai::Why* why) {
     squeeze(t);
   } else if (!stays) {
     rtcw_cast_think_begins(b.think);
-    const RtcwMoveOut out = rtcw_cast_move_to(*t.bots.lib, b.think, b.move, body_of(t),
-                                              {.at = b.goal.at, .area = b.goal.area});
+    const RtcwMoveOut out =
+        rtcw_cast_move_to(*t.bots.lib, b.think, b.move, body_of(t),
+                          {.at = b.goal.at, .area = b.goal.area, .ways = rtcw_match_ways(t.r)});
     if (out.view_set) ideal = out.ideal;
     mind_the_way(t);
   } else if (!working && b.goal.deed == RtcwBotDeed::kGuard) {
@@ -664,6 +696,7 @@ void rtcw_match_bots_think(RtcwGameRules& r, RtcwMatchBots& bots, std::vector<Rt
       cmd = think(t, why ? why->follow(slot, now / 50) : nullptr);
     }
     out.push_back({slot, cmd});
+    if (std::exchange(t.bot.despairs, false)) rtcw_rules_typed(r, slot, {"kill"});
   }
   bots.last_ms = now;
 }

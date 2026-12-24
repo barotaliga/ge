@@ -81,6 +81,33 @@ TEST(a_stop_is_the_plans_own_step_by_it_and_a_place_one_of_its_own) {
   CHECK(sb::way_chart_step(*w, *f, 1) == -1);  // (the row leads one way)
 }
 
+TEST(a_door_shut_again_that_leads_nowhere_is_opened_anew_only_so_often) {
+  auto nav = std::make_unique<sb::MapNav>();
+  row(*nav);
+  auto f = std::make_unique<sb::Fighter>();
+  f->button_spots.resize(1);
+  f->button_spots[0].in_time = true;
+  auto w = std::make_unique<sb::WayThrough>();
+  // From node 1: the timed door's button by him, the stop behind him where no way leads.
+  w->steps = {step(sb::WayKind::button, {200, 0, 24}, 1),
+              step(sb::WayKind::trigger, {0, 0, 24}, 0)};
+  w->steps[0].button = 0;
+  w->steps[0].ever = true;
+  w->chart = {0, 1};
+  sb::way_parts::reach_past(nav->graph, 1, {}, std::vector<int32_t>(3, -1), {}, w->search);
+  const auto nowhere = [](int, int32_t) { return false; };
+  int opened = 0;
+  for (int k = 0; k < 10; k++) {
+    if (sb::way_chart_step(*w, *f, k, nowhere) != 0) break;
+    CHECK(sb::way_chart_step(*w, *f, k, nowhere) == 0);  // gone for till it is done
+    w->steps[0].ever = true;
+    opened++;
+  }
+  CHECK(opened > 0 && opened < 10);
+  // The way there behind that door: opened as often as it shuts.
+  CHECK(sb::way_chart_step(*w, *f, 20, [](int, int32_t) { return true; }) == 0);
+}
+
 TEST(a_field_back_on_before_a_stop_is_turned_off_again) {
   auto nav = std::make_unique<sb::MapNav>();
   row(*nav);

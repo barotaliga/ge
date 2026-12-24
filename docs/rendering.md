@@ -1587,6 +1587,12 @@ out at the pixel, every frame, from the lamps as they are now.
   lightmap the map came with: as bright as it was over a metre or two, with the edges, the colour
   and the bounce the field's own. The narrow flat faces of a curve share what each was given
   (`relight/bend.hpp`), so a pipe reads as round; flat walls and square corners keep theirs.
+- **Light no lamp says** (`relight/unsaid.hpp`). With a mood of 0 and a lightmap to read, a room is held
+  against its paint: where the lamps give the few metres about a corner under an eighth of what the
+  map painted there, the lightmap brings the rest, fading out to nothing at three tenths. A map lit
+  by textures that shine, a sun, a lowest light or lamps whose reach their entities tell in a way of
+  their own is then as bright as painted instead of black. A room its lamps do light keeps its
+  shade, and what sees a sky drawn by the hour is left to that sky.
 - **Lamps that learn** (`Spec::learn`, `relight/learn.hpp`). Many maps name their lamps but not how
   bright each really was: that was their compiler's to say. Their lightmap holds the answer summed.
   Taken apart over every tile a lamp reaches, by least squares with nothing below zero, it gives

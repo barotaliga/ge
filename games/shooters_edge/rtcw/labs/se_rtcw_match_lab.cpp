@@ -24,6 +24,7 @@
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
 #include "core/num_text.hpp"
+#include "gen3/aas_route.hpp"
 #include "gen3/botmap.hpp"
 #include "gen3/botmap_movers.hpp"
 #include "lab/chart.hpp"
@@ -32,6 +33,8 @@
 #include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
+#include "shooters_edge/rtcw/net/rtcw_match_remix.hpp"
+#include "shooters_edge/rtcw/net/rtcw_serve_level.hpp"
 #include "shooters_edge/rtcw/server/rtcw_bot_map.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_bots.hpp"
@@ -54,8 +57,14 @@ struct Ground {
   const br::Map* map = nullptr;
   std::string script;
   int32_t game_type = gc::kRtcwGameObjective;
-  const content::SearchPath* files = nullptr;  // where the game's maps are read from
-  std::string kept;                            // the folder its bot map is kept in; empty: none
+  const content::SearchPath* files = nullptr;   // where the game's maps are read from
+  std::string kept;                             // the folder its bot map is kept in; empty: none
+  const std::vector<uint8_t>* other = nullptr;  // the file of another game's map
+};
+
+// What of another game the players are lent.
+struct Lent {
+  std::string wear, physics, body;
 };
 
 struct News {
@@ -73,7 +82,7 @@ struct Played {
   std::array<int32_t, 2> scores{}, deaths{};
   int32_t reached = 0, gave_up = 0;
   std::array<double, 2> walked{};
-  std::array<int, 13> deeds{};      // how often each deed was gone for, by RtcwBotDeed
+  std::array<int, 14> deeds{};      // how often each deed was gone for, by RtcwBotDeed
   std::array<int32_t, 4> blasts{};  // thrown, called down, guns manned, levers pulled
   std::vector<gl::Trace> paths;
   std::vector<std::string> stuck;  // each way given up on: who, for what, from where
@@ -96,6 +105,21 @@ std::string place(ge::shooter::Vec3f at) {
          to_fixed(double(at.z), 0);
 }
 
+// The leg of the way to `to` a bot would take next: what the bot map calls it, and its ends.
+std::string next_leg(const sv::RtcwGameRules& r, sv::RtcwMatchBots& bots,
+                     const gc::RtcwPlayerState& ps, int32_t to) {
+  const ge::shooter::Vec3f at{ps.origin[0], ps.origin[1], ps.origin[2]};
+  const int32_t area = sv::rtcw_bot_ground(*bots.aas, at).area;
+  int32_t time = 0, way = 0;
+  if (area == 0) return ", which the bot map does not know";
+  if (!g3::aas_route(bots.lib->routes, area, &at, to, sv::rtcw_match_ways(r), time, way) ||
+      way == 0)
+    return ", with no way on";
+  const g3::AasWay& leg = bots.aas->ways[size_t(way)];
+  return ", before a way of kind " + std::to_string(leg.kind) + " from " + place(leg.start) +
+         " to " + place(leg.end);
+}
+
 // The ground's bot map: one of the game's own is kept in `kept` once it is built.
 std::unique_ptr<g3::Aas> bot_map_of(const Ground& ground, std::string& error) {
   auto aas = std::make_unique<g3::Aas>();
@@ -104,14 +128,18 @@ std::unique_ptr<g3::Aas> bot_map_of(const Ground& ground, std::string& error) {
     return aas;
   }
   const auto read = [&](const std::string& path, std::string& out) {
+    if (ground.other && path.ends_with(".bsp")) {
+      out.assign(ground.other->begin(), ground.other->end());
+      return true;
+    }
     std::vector<uint8_t> store;
     const auto file = content::find_file(*ground.files, path, store);
     out.assign(file.begin(), file.end());
     return !file.empty();
   };
   std::vector<std::string> said;
-  const g3::BotMapFrom from =
-      sv::rtcw_bot_map_for(ground.name, read, ground.kept, *aas, said, error);
+  const g3::BotMapFrom from = sv::rtcw_bot_map_for(ground.name, read, ground.kept, *aas, said,
+                                                   error, nullptr, ground.other != nullptr);
   if (from == g3::BotMapFrom::none) return nullptr;
   return aas;
 }
@@ -164,7 +192,7 @@ std::vector<std::string> ways_of(const br::Map& map, const sv::RtcwGameRules& r,
 }
 
 Played play(const Ground& ground, double seconds, int32_t per_side, int32_t watch,
-            const std::string& wear) {
+            const Lent& lent) {
   Played out;
   auto bots = std::make_unique<sv::RtcwMatchBots>();
   std::unique_ptr<g3::Aas> aas = bot_map_of(ground, out.fault);
@@ -172,16 +200,19 @@ Played play(const Ground& ground, double seconds, int32_t per_side, int32_t watc
   out.areas = int32_t(aas->areas.size());
   sv::rtcw_match_bots_level(*bots, std::move(aas));
 
-  br::BrushTracer tracer(*ground.map);
+  br::BrushTracer tracer(*ground.map, br::TraceRules::q3);
   auto rules = std::make_unique<sv::RtcwGameRules>();
   sv::RtcwGameRules& r = *rules;
   r.set.release = gc::RtcwRelease::kMulti;
   r.set.game_type = ground.game_type;
   r.set.map_name = ground.name;
   r.set.entity_script = ground.script;
+  r.set.foreign = ground.other != nullptr;
   r.set.max_clients = per_side * 2;
   r.set.wave_ms = {10000, 10000};
-  r.set.wear = wear;
+  r.set.wear = lent.wear;
+  r.set.physics = lent.physics;
+  r.set.body = lent.body;
   if (!sv::rtcw_rules_start(r, ground.map->entity_text, sv::rtcw_brush_collide(tracer), kStartMs,
                             7)) {
     out.fault = r.fault;
@@ -236,7 +267,8 @@ Played play(const Ground& ground, double seconds, int32_t per_side, int32_t watc
                             std::string(sv::rtcw_bot_deed_name(was.deed)) + " " +
                             std::to_string(was.entity) + " at " + place(was.at) + ", held up at " +
                             place({r.game.clients[slot].origin[0], r.game.clients[slot].origin[1],
-                                   r.game.clients[slot].origin[2]}));
+                                   r.game.clients[slot].origin[2]}) +
+                            next_leg(r, *bots, r.game.clients[slot], was.area));
       }
       if (goal.deed != sv::RtcwBotDeed::kNone &&
           (goal.deed != goals[slot].deed || goal.entity != goals[slot].entity))
@@ -423,20 +455,23 @@ void run(gl::Lab& lab) {
   const double seconds = std::max(1.0, std::atof(lab.arg("seconds").c_str()));
   const int32_t per_side = std::clamp(std::atoi(lab.arg("bots").c_str()), 1, 16);
   const int32_t watch = lab.arg("watch").empty() ? -1 : std::atoi(lab.arg("watch").c_str());
-  const std::string wear = lab.arg("wear");
+  const Lent lent{lab.arg("wear"), lab.arg("physics"), lab.arg("body")};
   gl::LabTable table{"Matches played by " + std::to_string(per_side) + " bots a side",
                      {"map", "areas", "lasted (s)", "winner", "score A / B", "deaths A / B",
                       "posts reached", "ways given up", "walked A / B (u)"},
                      {}};
   const br::Map vault = vault_map();
   const Ground own{"vault", &vault, kVaultScript, gc::kRtcwGameObjective, nullptr, {}};
-  report(lab, table, own, play(own, seconds, per_side, -1, wear));
+  report(lab, table, own, play(own, seconds, per_side, -1, lent));
 
   const std::string root = lab.arg("content");
   content::SearchPath files;
   std::string error;
   if (!root.empty() && !shooters_edge::labs::rtcw_lab_files(root, true, files, error))
     lab.fail("se-rtcw-match: " + error, "next: point --content at the folder that holds main/");
+  shooters_edge::net::RtcwOtherMaps others{.on = true};
+  for (size_t i = 0; i < others.installs.size(); ++i)
+    others.installs[i] = lab.arg(shooters_edge::net::RtcwOtherMaps::kGames[i]);
   const std::string maps = root.empty() || !error.empty() ? "" : lab.arg("maps");
   const int32_t game_type = std::atoi(lab.arg("game-type").c_str());
   for (size_t at = 0; at < maps.size();) {
@@ -444,6 +479,17 @@ void run(gl::Lab& lab) {
     const std::string name = maps.substr(at, end - at);
     at = end + 1;
     std::vector<uint8_t> store;
+    if (std::vector<uint8_t> file; shooters_edge::net::rtcw_other_map(others, name, file)) {
+      const auto level = shooters_edge::net::rtcw_read_foreign_level(file, name, error);
+      if (!level) {
+        lab.fail("se-rtcw-match: " + error, "next: read the map with `ge map info`");
+        continue;
+      }
+      const Ground ground{name,   &level->map,         level->script, gc::kRtcwGameObjective,
+                          &files, lab.arg("bot-maps"), &file};
+      report(lab, table, ground, play(ground, seconds, per_side, watch, lent));
+      continue;
+    }
     const auto bytes = content::find_file(files, "maps/" + name + ".bsp", store);
     br::Map map;
     if (bytes.empty() || !br::read_bsp(bytes, &map, &error)) {
@@ -455,7 +501,7 @@ void run(gl::Lab& lab) {
         content::find_file(files, sv::rtcw_match_script_file(name, game_type), kept);
     const Ground ground{name,      &map,   {script.begin(), script.end()},
                         game_type, &files, lab.arg("bot-maps")};
-    report(lab, table, ground, play(ground, seconds, per_side, watch, wear));
+    report(lab, table, ground, play(ground, seconds, per_side, watch, lent));
   }
   lab.table(table);
 }
@@ -477,6 +523,11 @@ const gl::LabSpec kSpec{
         {"bot-maps", "build/botmaps-rtcw", "where the game's maps' bot maps are kept once built"},
         {"watch", "", "a bot's slot, whose every change of mind on the game's maps is told"},
         {"wear", "", "whose weapons the players' fire as: q1, q2 or q3; empty: their own"},
+        {"q1", "", "Quake's install, whose maps --maps may name too"},
+        {"q2", "", "Quake II's install, the same"},
+        {"q3", "", "Quake III Arena's install, the same"},
+        {"physics", "", "whose movement they have: q1, q2 or q3; empty: their own"},
+        {"body", "", "whose box they have: q1, q2 or q3; empty: their own"},
         {"game-type", "5", "5 objective, 6 stopwatch, 7 checkpoint, 8 capture and hold"},
     },
     "--seconds=150",

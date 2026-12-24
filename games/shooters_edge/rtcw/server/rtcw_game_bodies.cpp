@@ -15,6 +15,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_move.hpp"
 
 namespace shooters_edge::server {
 
@@ -165,6 +166,7 @@ void rtcw_appear(RtcwGameRules& r, int slot, const RtcwSpot* spot, bool watch) {
   const sh::Vec3f at =
       spot ? sh::Vec3f{spot->origin.x, spot->origin.y, spot->origin.z + kAboveSpot} : sh::Vec3f{};
   gc::RtcwPlayerState ps = gc::rtcw_spawn_state(at);
+  gc::rtcw_wear_body(ps, sh::body_boxes(r.set.body));
   ps.client = slot;
   ps.ai_state = gc::kRtcwCombat;  // a player always moves as one in a fight
   if (!r.game.single()) rtcw_anims_wear(r.game.anims, slot, kMpFigure);

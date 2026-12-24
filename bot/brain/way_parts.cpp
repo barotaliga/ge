@@ -17,6 +17,7 @@
 #include "bot/brain/buttons.hpp"
 #include "bot/brain/entities.hpp"
 #include "bot/brain/nav_breakout.hpp"
+#include "bot/brain/pilot_parts.hpp"
 #include "brush/map.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -166,6 +167,7 @@ bool locked_moved(const WayThrough& w, const ge::shooterbots::BotView& s, size_t
   if (kind == kLockedShown) return d.modelindex <= 0;
   if (kind == kLockedGone) return d.solid != sh::kSolidBsp;
   if (kind == kLockedLit) return d.solid == sh::kSolidBsp;
+  if (kind == kLockedAway) return dist(d.origin, w.locked_at[k]) < 1;
   if (kind == kLockedRest) return dist(d.angles, w.locked_at[k]) < 1;
   return dist(kind != 0 ? d.angles : d.origin, w.locked_at[k]) >= 1;
 }
@@ -319,6 +321,11 @@ void shut_crossings(WayThrough& w, const std::vector<int32_t>& barred, size_t li
       w.link_shut[static_cast<size_t>(c.link)] = 1;
   for (const int32_t li : w.hatch_shut) w.link_shut[static_cast<size_t>(li)] = 1;
   for (const int32_t li : w.closed_shut) w.link_shut[static_cast<size_t>(li)] = 1;
+}
+
+bool span_up(const ge::shooterbots::BotView& s, const MapNav::Hatch& h) {
+  constexpr float kAlmost = 3;  // turned this near all the way, degrees
+  return dist(s.sv.edicts[static_cast<size_t>(h.door)].angles, h.rest) < kAlmost;
 }
 
 void way_trap_floor(WayThrough& w, const std::vector<sb::NavBridge>& bridges, int e) {
@@ -688,6 +695,14 @@ bool way_button_opens(std::span<const WayStep> steps, int door) {
       for (const int d : st.doors)
         if (d == door) return true;
   return false;
+}
+
+bool way_waits_at(const sb::Pilot& p, int32_t door) {
+  if (p.g == nullptr || p.k + 1 >= p.route.size()) return false;
+  if (std::find(std::begin(p.barred), std::end(p.barred), door) != std::end(p.barred)) return true;
+  if (p.mode != sb::PilotMode::wait || p.wait_s < kWayFoundIn_s) return false;
+  const sb::NavLink* l = sb::pilot_parts::link_of(*p.g, p.route[p.k], p.route[p.k + 1]);
+  return l != nullptr && l->mover == door;
 }
 
 }  // namespace ge::shooterbots::way_parts

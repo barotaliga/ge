@@ -129,7 +129,7 @@ struct BspShare {
   std::vector<uint32_t> faces;  // the cull's chunks (bsp_cull.hpp)
   std::array<std::vector<std::array<uint32_t, 2>>, kKinds> runs;  // first index, count
   uint32_t in_view = 0;                                           // chunks in this frame's runs
-  bool curved = false;                                            // a curved face among them
+  bool loose = false;  // a face the living light draws by corners of its own among them
 };
 // `share` for this frame, from `eye` (m) through `planes` (render/view.hpp's CameraMatrices).
 void share_of_view(const BspDraw& draw, BspShare& share, const double eye[3],

@@ -87,6 +87,17 @@ int32_t mover_holding(std::span<const NavMover> movers, Vec3f p) {
   return -1;
 }
 
+// Whether an elevator's buttons send it a floor at a time from stop `k` to stop `j`.
+bool sent_all_the_way(const NavMover& m, size_t k, size_t j) {
+  const bool up = j > k;
+  for (size_t at = k; at != j; at = up ? at + 1 : at - 1)
+    if (std::none_of(m.calls.begin(), m.calls.end(), [&](const NavMover::Call& c) {
+          return c.stop == static_cast<int32_t>(at) && c.up == up;
+        }))
+      return false;
+  return true;
+}
+
 }  // namespace
 
 const char* nav_kind_name(NavKind k) {
@@ -758,6 +769,19 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
         prove_in(there, a, b, tries, n, out[a]);
       });
     }
+    // One that stands at its top until a button calls it down (`sinks`) is walked onto there: its
+    // button may be in the wall over it (jail1's way out: planned to from the hall beside it by the
+    // drop down its shaft and the ride up, a way that is shut while it stands there).
+    for (size_t a = rest; m.sinks && a < g.nodes.size(); a++) {
+      const NavNode na = g.nodes[a];
+      each_column(na, kTopGap, [&](int32_t, int32_t, int32_t b) {
+        const NavNode& nb = g.nodes[static_cast<size_t>(b)];
+        const float rise = na.origin.z - nb.origin.z;
+        if (nb.mover == m.ent || rise > kStepHeight || rise < -kStepHeight) return;
+        prove_in(there, static_cast<size_t>(b), static_cast<int32_t>(a), &walk, 1,
+                 out[static_cast<size_t>(b)]);
+      });
+    }
     // Across the top: from each top node to its neighbours there, so one in a wide top's middle
     // (a cage's floor, base3's, its every neighbour on the mover too) walks to an edge and off.
     for (size_t a = rest; a < g.nodes.size(); a++)
@@ -993,6 +1017,10 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
           const float lift_s =
               root_of(dot(dz, dz)) / (m.speed > 0 ? m.speed : 150.f) + floors_on * kElevatorPress_s;
           const float ride_s = elevator(m) ? lift_s : run;
+          // Only where a button beside its top sends it on at every floor of the way: one with a
+          // button at its top alone goes down and stays there (ware1's: he stood on it at the
+          // bottom to the end of the map).
+          if (elevator(m) && !sent_all_the_way(m, k, j)) continue;
           int32_t b = -1;
           float best_d = kDockLand * kDockLand;
           for (const auto& [spot2, c] : tops[j]) {

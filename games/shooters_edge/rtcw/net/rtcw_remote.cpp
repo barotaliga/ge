@@ -296,6 +296,11 @@ struct RtcwRemoteGame : Gen3RemoteGame<RtcwEndGame<kRelease>, RtcwJoined<kReleas
     choice_made(q, now);
   }
 
+  static std::string system_says(const Q& q, const char* key) {
+    const auto& strings = q.join->end.stream.game.strings;
+    return ge::gen3::packet_info_value(strings[size_t(ge::gen3::kCsSystemInfo)], key);
+  }
+
   static void playing(Remote& r, Q& q, double /*wall_s*/) {
     slow_turn(r, q);
     const cl::RtcwSelectSeen seen{q.join->end.stream.newest.player,
@@ -324,9 +329,8 @@ struct RtcwRemoteGame : Gen3RemoteGame<RtcwEndGame<kRelease>, RtcwJoined<kReleas
     q.ahead = {};
     q.ahead.solids = &q.solids;
     if constexpr (kMatch) told_rules(q);
-    const auto& strings = q.join->end.stream.game.strings;
-    const std::string& system = strings[size_t(ge::gen3::kCsSystemInfo)];
-    q.ahead.worn = gc::rtcw_worn(ge::gen3::packet_info_value(system, "sv_wear"), kRelease);
+    q.ahead.worn = gc::rtcw_worn(system_says(q, "sv_wear"), kRelease);
+    q.ahead.body = sh::body_boxes(system_says(q, "sv_body"));
     cl::rtcw_own_hands().words.clear();
     cl::rtcw_own_hands().playing = true;
   }
@@ -376,6 +380,8 @@ bool RtcwRemoteGame<kRelease>::ahead(Remote& r, Q& q, bool /*fresh*/, double wal
   const auto number = [&r](const char* name, int unset) {
     return gen3_remote_detail::setting_number(r, name, unset);
   };
+  // Whose movement the players have may change as they play.
+  q.ahead.physics = gc::rtcw_worn_move(system_says(q, "sv_physics"));
   q.ahead.off = number("cg_nopredict", 0) != 0 || !r.predict;
   q.ahead.reloads = cl::rtcw_own_hands().reloads;
   q.ahead.items = number("cg_predictItems", 1) != 0 && number("cg_autoactivate", 1) != 0;
@@ -453,8 +459,10 @@ void rtcw_remote_world(Remote& r, const ge::brush::Map* level) {
     const int32_t fixed = q.ahead.fixed_ms;
     const bool silent = q.ahead.silent, no_clips = q.ahead.no_clips;
     const gc::RtcwWorn* worn = q.ahead.worn;
+    const sh::BodyBoxes* body = q.ahead.body;
     q.ahead = {};
     q.ahead.worn = worn;
+    q.ahead.body = body;
     q.ahead.silent = silent;
     q.ahead.no_clips = no_clips;
     q.ahead.rules = rules;
@@ -465,6 +473,7 @@ void rtcw_remote_world(Remote& r, const ge::brush::Map* level) {
     q.tracer = std::make_shared<ge::brush::BrushTracer>(*level, ge::brush::TraceRules::q3);
     q.solids.map = server::rtcw_brush_collide(*q.tracer);
     q.ahead.solids = &q.solids;
+    q.ahead.tracer = q.tracer.get();
   });
 }
 

@@ -140,4 +140,13 @@ inline int collide_plane_kind(Vec3f normal) {
   return normal.z == 0 ? kCollideWall : kCollideOther;
 }
 
+// THE WAY OUT OF A SOLID for a body that wears Quake's or Quake II's set and has none of its own.
+// Those two trace rules stop a box 1/32 short of a wall, and a move ending less than that behind
+// the wall's face is not stopped at all; each game's own body then moves out before its next step.
+// Another's has to do so too, or the box stays a hair inside the wall and never moves again.
+//
+// Puts a box that stands in a solid at the nearest free place 1/16 of a unit round it, else 1/8:
+// across the ground first, then up, then down. False: it is in a solid and none is free.
+bool leave_solid(CollideBody& b);
+
 }  // namespace ge::shooter

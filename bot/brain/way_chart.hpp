@@ -20,6 +20,7 @@
 // ge:test tests/bot_way_chart_test.cpp
 #pragma once
 
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -52,7 +53,10 @@ void way_chart_load(WayThrough& w, const Fighter& f, const MapNav& nav, const st
                     const std::string& map, const std::string& from);
 
 // The chart's stop to take now: the first not done, when a route leads there; -1 none.
-int way_chart_step(WayThrough& w, const Fighter& f, double t);
+// With no route there, the button of a door before it that shut again since, when `leads(step,
+// node)` says that button's doors open lead to the stop (not given: they do).
+int way_chart_step(WayThrough& w, const Fighter& f, double t,
+                   const std::function<bool(int, int32_t)>& leads = nullptr);
 
 // `st` as a chart's line, for the log of a run that found the way (its ways are written from it).
 std::string way_chart_line(const Fighter& f, const WayStep& st);

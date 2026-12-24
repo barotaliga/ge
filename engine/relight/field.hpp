@@ -78,7 +78,8 @@ struct Spec {
   double faint = 0.004;    // a lamp giving a tile less than this at its best is not traced
   // How far the field keeps to a lightmap the map came with: 0 the lamps' own light, 1 the
   // lightmap's brightness everywhere (over a metre or two; the edges and the colour are the
-  // field's own).
+  // field's own). At 0 a room that no lamp explains still takes the lightmap's
+  // (relight/unsaid.hpp).
   double mood = 0;
   // Whether each lamp's colour and the sky's are first worked back out of the lightmap the map came
   // with (relight/learn.hpp), 0 not at all: for a map that names its lamps but not how bright its

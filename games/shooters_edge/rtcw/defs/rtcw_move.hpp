@@ -29,6 +29,10 @@
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
 
+namespace ge::shooter {
+struct BodyBoxes;
+}
+
 namespace ge::classic {
 
 using ge::shooter::Vec3f;
@@ -172,7 +176,8 @@ struct RtcwMoveRules {
           lieutenant_charge_ms = 0;
 };
 
-struct RtcwWorn;  // rtcw_worn_arms.hpp
+struct RtcwWorn;      // rtcw_worn_arms.hpp
+struct RtcwWornMove;  // rtcw_worn_move.hpp
 
 struct RtcwMove {
   // In.
@@ -181,6 +186,8 @@ struct RtcwMove {
   bool no_footsteps = false;
   bool no_weapon_clips = false;    // the server's setting: weapons fire from the ammo, no clips
   const RtcwWorn* worn = nullptr;  // another game's weapons, fired from this one's
+  const RtcwWornMove* physics = nullptr;         // a player's: another game's movement
+  const ge::shooter::BodyBoxes* body = nullptr;  // and its box, which the state's sizes are of
   bool gauntlet_hit = false;
   bool auto_reload = false;  // multiplayer: the player's own setting to reload an empty clip
   int32_t fixed_msec = 0;    // above 0: steps of this length

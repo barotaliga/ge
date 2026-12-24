@@ -91,7 +91,7 @@ struct Window {
   br::Map level;
   std::vector<std::string> said;
   int levels = 0, frames = 0;
-  std::string wear;
+  std::string wear, moves_as, boxed_as;
 
   bool open(const fs::path& root) {
     std::vector<uint8_t> bytes;
@@ -110,6 +110,8 @@ struct Window {
     c.maxclients = 1;
     c.rules["sv_protocol"] = "classic";
     if (!wear.empty()) c.rules["sv_wear"] = wear;
+    if (!moves_as.empty()) c.rules["sv_physics"] = moves_as;
+    if (!boxed_as.empty()) c.rules["sv_body"] = boxed_as;
     CHECK_MSG(gs::server_open(server, cn::rtcw_campaign_game(), c, &port, nullptr, why), why);
     if (server.state == nullptr) return false;
     remote.game = [] { return cn::net_module("rtcw"); };
@@ -158,6 +160,11 @@ struct Match {
         {{{"classname", "info_player_intermission"}, {"origin", "-256 0 128"}}});
     world.entities.push_back({{{"classname", "team_CTF_redplayer"}, {"origin", "-128 0 24"}}});
     world.entities.push_back({{{"classname", "weapon_magicammo"}, {"origin", "120 0 24"}}});
+    // An objective's ground on his way, as solid in the map's file as the game's own are.
+    const float ground_lo[3] = {60, -64, 0}, ground_hi[3] = {100, 64, 96};
+    world.models.push_back({br::box_brush(ground_lo, ground_hi)});
+    world.entities.push_back(
+        {{{"classname", "trigger_objective_info"}, {"model", "*1"}, {"track", "the yard"}}});
     CHECK_MSG(br::write_brush_world(world, &bytes, &why, br::Family::v46), why);
     CHECK_MSG(br::read_bsp(bytes, &level, &why), why);
     tracer = std::make_unique<br::BrushTracer>(level);
@@ -167,6 +174,8 @@ struct Match {
     c.host.protocol = "classic";
     c.rules.game_type = gc::kRtcwGameObjective;
     c.rules.wear = wear;
+    c.rules.physics = moves_as;
+    c.rules.body = boxed_as;
     CHECK_MSG(cn::rtcw_serve_open(*serve, port, c, why), why);
     CHECK_MSG(cn::rtcw_serve_level(*serve, "yard", level.entity_text,
                                    sv::rtcw_brush_collide(*tracer), &level),
@@ -202,7 +211,7 @@ struct Match {
         heard, [part](const std::string& s) { return s.find(part) != std::string::npos; });
   }
   std::vector<std::string> heard;
-  std::string wear;
+  std::string wear, moves_as, boxed_as;
   int taken_first = 0;  // frames in which a thing was his before the server gave it
 };
 
@@ -376,3 +385,74 @@ TEST(a_campaign_tells_its_window_whose_weapons_are_worn) {
   ge::test::clear_dir(root);
 }
 #endif
+
+// Runs, turns, hops and crouches in the yard: every key the older games' movement reads.
+template <class W>
+void hop_about(W& w) {
+  for (int i = 0; i < 24; ++i) {
+    w.remote.view.y = float(i) * 40;
+    w.remote.hands.forward = i % 4 == 3 ? 0 : 320;
+    w.remote.hands.side = i % 3 == 0 ? 0 : i % 3 == 1 ? 320 : -320;
+    w.remote.hands.up = i % 6 == 5 ? -320 : i % 2 == 0 ? 320 : 0;
+    w.run(0.21);
+  }
+  w.remote.hands = {};
+}
+
+TEST(a_window_walks_ahead_by_the_movement_its_match_lends) {
+  for (const char* game : {"q1", "q2", "q3"}) {
+    cl::rtcw_own_hands() = {};
+    Match w;
+    w.moves_as = w.boxed_as = game;
+    if (!w.open()) return;
+    w.run(3);
+    cn::net_module("rtcw")->remote_command(w.remote, "team r 0 3 0 0");
+    w.run(1.5);
+    const auto& q = cn::rtcw_remote(w.remote).multi;
+    const auto& me = w.serve->rules.game.clients[0];
+    CHECK(q.ahead.physics == gc::rtcw_worn_move(game));
+    CHECK(q.ahead.body == ge::shooter::body_boxes(game));
+    CHECK(me.speed == gc::rtcw_worn_move(game)->speed);
+    CHECK(me.maxs[2] == 32);
+    const int64_t misses = q.ahead.misses, answers = q.ahead.answers;
+    hop_about(w);
+    CHECK(q.ahead.answers > answers + 50);
+    CHECK_MSG(q.ahead.misses == misses,
+              std::string(game) + ": " + std::to_string(q.ahead.misses - misses) +
+                  " misses, the worst by " + std::to_string(q.ahead.worst_miss));
+    // Another game's, and then the game's own, as he plays: the window follows both.
+    for (const char* next : {"q2", ""}) {
+      w.serve->rules.set.physics = next;
+      w.run(0.5);
+      CHECK(q.ahead.physics == gc::rtcw_worn_move(next));
+      const int64_t since = q.ahead.misses;
+      hop_about(w);
+      CHECK_MSG(q.ahead.misses == since, std::string(game) + " then " + next + ": " +
+                                             std::to_string(q.ahead.misses - since) + " misses");
+    }
+  }
+}
+
+TEST(a_window_walks_ahead_by_the_movement_its_campaign_lends) {
+  for (const char* game : {"q1", "q2", "q3"}) {
+    cl::rtcw_own_hands() = {};
+    const fs::path root = fs::temp_directory_path() / "ge_rtcw_remote_moves";
+    ge::test::clear_dir(root);
+    Window w;
+    w.moves_as = w.boxed_as = game;
+    if (!w.open(root)) return;
+    w.run(4);
+    const auto& q = cn::rtcw_remote(w.remote).single;
+    CHECK(q.ahead.physics == gc::rtcw_worn_move(game));
+    CHECK(q.ahead.body == ge::shooter::body_boxes(game));
+    const int64_t misses = q.ahead.misses, answers = q.ahead.answers;
+    hop_about(w);
+    CHECK(q.ahead.answers > answers + 50);
+    CHECK_MSG(q.ahead.misses == misses,
+              std::string(game) + ": " + std::to_string(q.ahead.misses - misses) +
+                  " misses, the worst by " + std::to_string(q.ahead.worst_miss));
+    cn::remote_disconnect(w.remote);
+    w.run(0.5);
+    ge::test::clear_dir(root);
+  }
+}

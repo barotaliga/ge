@@ -43,7 +43,8 @@ gr::GlassSettings glass_settings(int level) {
     s.refresh_frames = 0;
     s.figures = false;
   } else if (level >= 3) {
-    s.size = 512;
+    s.size = 1024;  // kept at 512 (`fine`): drawn twice as fine and averaged, so no edge steps
+    s.fine = 2;
     s.rooms = 8;
     s.refresh_frames = 6;
   }

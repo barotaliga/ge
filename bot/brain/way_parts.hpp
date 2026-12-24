@@ -7,6 +7,7 @@
 // ge:keywords locked_moved is_wall is_lift say_way name_linked_doors way_idle idle hopeful
 // ge:keywords way_forgive given-up forgiven way_car_shut way_car_back elevator-trap
 // ge:keywords way_button_opens hopeful-door e1m8 button-door
+// ge:keywords way_waits_at found_shut door-found-shut
 // ge:keywords way_dry_node dry-shot fish way_leave_prey pack zombie e1m3
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_companion_test.cpp tests/shooterbots_way_parts_test.cpp
@@ -78,6 +79,8 @@ sh::Vec3f spawned_at(const EntityBlock& b);
 // one still rising or sinking again, as e2m6's pool bridges do on their clock, is still shut), or
 // is gone.
 bool locked_moved(const WayThrough& w, const ge::shooterbots::BotView& s, size_t k);
+// Whether the ramp of way over `h` (`MapNav::Hatch::span`) is swung up now.
+bool span_up(const ge::shooterbots::BotView& s, const MapNav::Hatch& h);
 // Exit `st` leads to map `goes`: whether he has played it, and which of `been` (in the order he
 // left them) it was the last time.
 void way_note_been(const std::vector<std::string>& been, std::string_view goes, WayStep& st);
@@ -198,6 +201,10 @@ void way_leave_prey(WayThrough& w, std::span<const std::pair<int, int32_t>> prey
 // not hoped open at first, so the plan looks for the button's way round instead of standing at the
 // door (hip2m1, not finished with them hoped open, finished with them kept shut).
 bool way_button_opens(std::span<const WayStep> steps, int door);
+
+// Whether the pilot has stood at door `door` (an edict) long enough to know it does not open for
+// him: walked into for a beat, or left off his plans for it.
+bool way_waits_at(const shooterbots::Pilot& p, int32_t door);
 inline constexpr double kWayPressIdle_s = 20;  // nothing to do this long: hoped open after all
 
 // What his way to `node` looks like from where he stands, for the plan's log: the fighter's and the

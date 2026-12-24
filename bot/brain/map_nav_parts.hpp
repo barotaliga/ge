@@ -63,11 +63,22 @@ bool stands_over(const ge::shooter::MoveWorld& world, ge::shooter::Vec3f at, flo
 
 // The doors that turn down into a floor or a ramp (map_nav_ramps.cpp): each a solid of `world`
 // where it lies once turned, and a bridge of `bridges` (`NavBridge::ramp`). One that rests as a
-// ramp already is a solid where it rests, its entity in `rest_ramps`.
+// ramp already is a solid where it rests, its entity in `rest_ramps`;
+// a trapdoor that falls when stepped on is held as it hangs, for the lip it leaves (`trap_lips`).
 void turned_floors(const BotView& s, const ge::shooter::MapSpec& spec,
                    ge::brush::BrushTracer* tracer, const std::vector<EntityBlock>& blocks,
                    ge::shooter::MoveWorld& world, std::vector<NavBridge>& bridges,
-                   std::vector<int32_t>& rest_ramps);
+                   std::vector<int32_t>& rest_ramps, std::vector<int32_t>& trap_lips);
+// THE WAY OVER A RAMP WHILE IT IS SWUNG UP (`rest_ramps`, train's: at rest it slopes down to the
+// pools, and for the six seconds a shot button holds it up it lies across to the room with the red
+// key): a walk from the floor at its hinge to the floor past its free end, each pace proven with
+// the ramp turned, put in `links`; open only while the ramp is turned (`MapNav::Hatch::span`).
+std::vector<MapNav::Hatch> swung_spans(const BotView& s, const ge::shooter::MapSpec& spec,
+                                       ge::brush::BrushTracer* tracer,
+                                       const std::vector<EntityBlock>& blocks,
+                                       const ge::shooter::MoveWorld& world,
+                                       const std::vector<int32_t>& ramps, const NavGraph& g,
+                                       std::vector<NavExtraLink>& links);
 // The nodes of `g` standing on `br` where it lies turned, whatever the slope.
 void turned_floor_nodes(const ge::shooter::MoveWorld& world, const NavGraph& g, NavBridge& br);
 
