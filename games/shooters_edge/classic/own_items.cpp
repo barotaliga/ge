@@ -36,8 +36,10 @@ constexpr float kFloor = -15, kHover = -11;
 // Quake's powers are placed 24 over the floor; ours turn a hand over it.
 constexpr float kPower = -20;
 
-constexpr std::string_view kVitals = "vitals", kPowers = "powers", kGear = "gear";
+constexpr std::string_view kVitals = "vitals", kPowers = "powers", kGear = "gear",
+                           kSpoils = "spoils";
 constexpr std::string_view kSets[] = {kVitals, kPowers, kGear};
+constexpr std::string_view kPackSets[] = {kSpoils};  // only a mission pack or a later game plays
 
 // How much of a surface's metalness counts, by eye.
 constexpr float kMetalShare = 0.4f;
@@ -77,6 +79,22 @@ constexpr OwnItemRow kOwnItemRows[] = {
     {"models/items/band/tris.md2", "load_yoke", 0, {0, 0, kHover}, kGear},
     {"models/items/pack/tris.md2", "load_frame", 0, {0, 0, kHover}, kGear},
 
+    // The mission packs': Quake's (placed as its powers are, but two of them on the floor
+    // itself), then Quake II's.
+    {"progs/empathy.mdl", "power_thorns", 0, {0, 0, kPower + 24}, kSpoils, true},
+    {"progs/horn.mdl", "call_horn", 0, {0, 0, kPower + 24}, kSpoils, true},
+    {"progs/wetsuit.mdl", "power_breath", 0, {0, 0, kPower}, kPowers, true},
+    {"progs/shield.mdl", "guard_parasol", 0, {0, 0, kPower}, kGear, true},
+    {"progs/beltup.mdl", "power_flight", 0, {0, 0, kPower}, kPowers, true},
+    {"progs/sphere.mdl", "call_hive", 0, {0, 0, kPower}, kSpoils, true},
+    {"models/items/quadfire/tris.md2", "power_double", 0, {0, 0, kHover}, kSpoils},
+    {"models/items/ddamage/tris.md2", "power_double", 0, {0, 0, kHover}, kSpoils},
+    {"models/weapons/g_nuke/tris.md2", "power_keg", 0, {0, 0, kHover}, kSpoils},
+    {"models/items/goggles/tris.md2", "power_sight", 0, {0, 0, kHover}, kSpoils},
+    {"models/items/vengnce/tris.md2", "call_hive", 0, {0, 0, kHover}, kSpoils},
+    {"models/items/hunter/tris.md2", "call_hawk", 0, {0, 0, kHover}, kSpoils},
+    {"models/items/defender/tris.md2", "call_horn", 0, {0, 0, kHover}, kSpoils},
+
     // Quake III Arena's window draws ours by name (q3/client/q3_own_items.hpp); these pair each
     // with the game's own for the judge's sheets (labs/se_item_judge_lab.cpp).
     {"models/powerups/health/small_cross.md3", "health_shard", 0, {0, 0, kFloor}},
@@ -94,6 +112,24 @@ constexpr OwnItemRow kOwnItemRows[] = {
     {"models/powerups/instant/flight.md3", "power_flight", 0, {0, 0, kFloor}, kPowers},
     {"models/powerups/holdable/teleporter.md3", "carry_door", 0, {0, 0, kFloor}, kPowers},
     {"models/powerups/holdable/medkit.md3", "carry_case", 0, {0, 0, kFloor}, kPowers},
+    {"models/powerups/scout.md3", "trait_scout", 0, {0, 0, kFloor}, kSpoils},
+    {"models/powerups/guard.md3", "trait_guard", 0, {0, 0, kFloor}, kSpoils},
+    {"models/powerups/doubler.md3", "power_double", 0, {0, 0, kFloor}, kSpoils},
+    {"models/powerups/ammo.md3", "trait_feed", 0, {0, 0, kFloor}, kSpoils},
+    {"models/powerups/kamikazi.md3", "power_keg", 0, {0, 0, kFloor}, kSpoils},
+    // Return to Castle Wolfenstein's, the same way: its own window places them.
+    {"models/powerups/armor/armor_body1.mdc", "armour_medium", 0, {0, 0, kFloor}},
+    {"models/powerups/armor/armor_body2.mdc", "armour_heavy", 0, {0, 0, kFloor}},
+    {"models/powerups/armor/armor_head1.mdc", "guard_helm", 0, {0, 0, kFloor}, kSpoils},
+    {"models/powerups/health/health_s.mdc", "health_shard", 0, {0, 0, kFloor}},
+    {"models/powerups/health/health_m.mdc", "health_medium", 0, {0, 0, kFloor}},
+    {"models/powerups/health/health_l.mdc", "health_large", 0, {0, 0, kFloor}},
+    {"models/powerups/health/health_b1.mdc", "heal_bread", 0, {0, 0, kFloor}, kSpoils},
+    {"models/powerups/health/health_b2.mdc", "heal_bread", 0, {0, 0, kFloor}, kSpoils},
+    {"models/powerups/health/health_b3.mdc", "heal_bread", 0, {0, 0, kFloor}, kSpoils},
+    {"models/powerups/health/health_t1.mdc", "heal_roast", 0, {0, 0, kFloor}, kSpoils},
+    {"models/powerups/health/health_t2.mdc", "heal_roast", 0, {0, 0, kFloor}, kSpoils},
+    {"models/powerups/health/health_t3.mdc", "heal_roast", 0, {0, 0, kFloor}, kSpoils},
 };
 
 // One of the file's meshes as an item: the engine's frame (y up, metres) into the map's.
@@ -249,11 +285,12 @@ std::unique_ptr<OwnItems> read_set(std::string_view name, std::string& why) {
   return set;
 }
 
-// Every set as one, a set's pictures after those of the sets before it.
-std::unique_ptr<OwnItems> read_every_set(std::string& why) {
-  auto all = std::make_unique<OwnItems>();
+// `sets` added to `all` as one, a set's pictures after those of the sets before it; null, `why`
+// set, when one does not read.
+std::unique_ptr<OwnItems> read_sets(std::span<const std::string_view> sets,
+                                    std::unique_ptr<OwnItems> all, std::string& why) {
   all->name = kOwnThings;
-  for (const std::string_view name : kSets) {
+  for (const std::string_view name : sets) {
     const std::unique_ptr<OwnItems> set = read_set(name, why);
     if (set == nullptr) return nullptr;
     const auto pictures = uint32_t(all->pictures.size());
@@ -269,27 +306,39 @@ std::unique_ptr<OwnItems> read_every_set(std::string& why) {
 
 }  // namespace
 
-const OwnItems* own_items(std::string_view name, std::string* error) {
+const OwnItems* own_items(std::string_view name, std::string* error, bool packs) {
   if (name.empty() || name == "classic") return nullptr;
   // Read once a run, on whichever thread reads the first map.
   static std::mutex guard;
   static std::map<std::string, std::unique_ptr<const OwnItems>, std::less<>> kept;
   static std::map<std::string, std::string, std::less<>> faults;
   const std::lock_guard<std::mutex> lock(guard);
-  if (const auto it = kept.find(name); it != kept.end()) return it->second.get();
-  if (const auto it = faults.find(name); it != faults.end()) {
+  const std::string whole = std::string(kOwnThings) + "+packs";
+  std::string key(name);
+  // With the packs' things read, a map without them reads nothing again.
+  if (name == kOwnThings && (packs || kept.contains(whole))) key = whole;
+  if (const auto it = kept.find(key); it != kept.end()) return it->second.get();
+  if (const auto it = faults.find(key); it != faults.end()) {
     *error = it->second;
     return nullptr;
   }
   std::string why;
-  std::unique_ptr<const OwnItems> set =
-      name == kOwnThings ? read_every_set(why) : read_set(name, why);
+  std::unique_ptr<const OwnItems> set;
+  if (key == whole) {
+    const auto plain = kept.find(kOwnThings);
+    auto from = plain == kept.end() ? read_sets(kSets, std::make_unique<OwnItems>(), why)
+                                    : std::make_unique<OwnItems>(*plain->second);
+    if (from != nullptr) set = read_sets(kPackSets, std::move(from), why);
+  } else {
+    set = name == kOwnThings ? read_sets(kSets, std::make_unique<OwnItems>(), why)
+                             : read_set(name, why);
+  }
   if (set == nullptr) {
     *error = why;
-    faults.emplace(name, std::move(why));
+    faults.emplace(std::move(key), std::move(why));
     return nullptr;
   }
-  return kept.emplace(std::string(name), std::move(set)).first->second.get();
+  return kept.emplace(std::move(key), std::move(set)).first->second.get();
 }
 
 }  // namespace ge::classic

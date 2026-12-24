@@ -1,5 +1,6 @@
 // ge:summary A held weapon's clip as its telling poses: picked by the blend's error, played by time
 // ge:keywords held-weapon key_frames held_with_runs run_frames run_s run_end keyframes pieces
+// ge:keywords fit_poses vertex-budget
 // ge:skill held-weapons
 // ge:test tests/shooters_edge_held_run_test.cpp
 #include "shooters_edge/view/held_run.hpp"
@@ -91,7 +92,71 @@ double piece_s(const vm::HeldClip& c) {
   return c.count > 1 && c.fps > 0 ? (c.count - 1) / c.fps : 0;
 }
 
+// A pose inside a run: the one between piece `clip` and the next.
+struct Inner {
+  double off = 0;  // how far the blend of its neighbours leaves it, m
+  size_t model = 0, clip = 0;
+};
+
+// Where piece `clip` ends, a pose the blend of its neighbours may stand for.
+double blend_off(const vm::HeldModel& m, size_t clip) {
+  const vm::HeldClip& before = m.clips[clip];
+  const size_t at = static_cast<size_t>(before.first) + 1;
+  const std::vector<float>&a = m.frames[at - 1].positions, &now = m.frames[at].positions,
+        &b = m.frames[at + 1].positions;
+  const double u = piece_s(before) / (piece_s(before) + piece_s(m.clips[clip + 1]));
+  constexpr size_t kStep = 5;  // the vertices looked at: parts move whole, so a few of each do
+  double furthest = 0;
+  for (size_t v = 0; v + 3 <= now.size(); v += 3 * kStep) {
+    double sum = 0;
+    for (size_t k = v; k < v + 3; ++k) {
+      const double d = double{now[k]} - (double{a[k]} + (double{b[k]} - double{a[k]}) * u);
+      sum += d * d;
+    }
+    furthest = std::max(furthest, sum);
+  }
+  return std::sqrt(furthest);
+}
+
+// The pose where piece `clip` ends left out, that piece and the next made one.
+void drop_pose(vm::HeldModel& m, size_t clip) {
+  const int at = m.clips[clip].first + 1;
+  const double s = piece_s(m.clips[clip]) + piece_s(m.clips[clip + 1]);
+  m.clips[clip].fps = 1 / s;
+  m.clips.erase(m.clips.begin() + static_cast<std::ptrdiff_t>(clip) + 1);
+  m.frames.erase(m.frames.begin() + at);
+  if (static_cast<size_t>(at) < m.frame_barrel.size())
+    m.frame_barrel.erase(m.frame_barrel.begin() + at);
+  for (vm::HeldClip& c : m.clips)
+    if (c.first >= at) --c.first;
+  if (m.rest > at) --m.rest;
+}
+
 }  // namespace
+
+int fit_poses(std::span<vm::HeldModel> set, size_t bytes) {
+  size_t weigh = 0;
+  std::vector<Inner> inner;
+  const auto look = [&](size_t model) {
+    const vm::HeldModel& m = set[model];
+    for (size_t c = 0; c < m.clips.size(); ++c)
+      if (goes_on(m, c)) inner.push_back({blend_off(m, c), model, c});
+  };
+  for (size_t i = 0; i < set.size(); ++i)
+    weigh += set[i].frames.size() * set[i].vertex_count() * kPoseVertexBytes;
+  if (weigh <= bytes) return 0;
+  for (size_t i = 0; i < set.size(); ++i) look(i);
+  int dropped = 0;
+  while (weigh > bytes && !inner.empty()) {
+    const Inner least = *std::ranges::min_element(inner, {}, &Inner::off);
+    weigh -= set[least.model].vertex_count() * kPoseVertexBytes;
+    drop_pose(set[least.model], least.clip);
+    ++dropped;
+    std::erase_if(inner, [&](const Inner& p) { return p.model == least.model; });
+    look(least.model);
+  }
+  return dropped;
+}
 
 std::vector<uint32_t> key_frames(const va::Model& model, const va::Clip& clip, int most) {
   if (clip.frames < 2) return {0};

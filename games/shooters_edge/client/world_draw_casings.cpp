@@ -25,11 +25,18 @@ namespace {
 constexpr double kRewindS = 1;  // a clock run back this far is another moment
 constexpr float kLeastLight = 0.25f;
 constexpr double kLieAboveM = 0.05;  // the light read this far over where a case lies
+constexpr double kUp[3] = {0, 1, 0};
+// The rooms' painted floors are several times darker than what they are painted as, and the living
+// light is as much brighter to show them: brass and a red hull have their own true colours, and at
+// all of that light they glowed on the floor they lay on.
+constexpr float kLivingShare = 0.25f, kLeastLiving = 0.05f;
 
-// The map's light on what is under `at` (engine metres).
-void light_under(WorldDraw& f, const double at[3], float rgb[3]) {
+// The map's light on what is under `at` (engine metres); in the living light, on a thing that lies
+// there (`lies`: as the floor takes it) or flies there (from all sides).
+void light_under(WorldDraw& f, const double at[3], bool lies, float rgb[3]) {
   if (lit_living(f)) {
-    living_light_at(f, at, nullptr, rgb);
+    living_light_at(f, at, lies ? kUp : nullptr, rgb);
+    for (int k = 0; k < 3; ++k) rgb[k] *= kLivingShare;
     return;
   }
   const float p[3] = {float(at[0] / ge::brush::kUnitM), float(at[2] / ge::brush::kUnitM),
@@ -49,8 +56,8 @@ void light_case(WorldDraw& f, gr::CasingFlight& flight) {
   gr::casing_at(flight.record, 0, thrown, way);
   float rgb[3] = {0.5f, 0.5f, 0.5f}, near[3] = {0.5f, 0.5f, 0.5f};
   if (f.has_map) {
-    light_under(f, at, rgb);
-    light_under(f, thrown, near);
+    light_under(f, at, true, rgb);
+    light_under(f, thrown, false, near);
     for (int k = 0; k < 3; ++k) rgb[k] = std::max(rgb[k], (rgb[k] + 2 * near[k]) / 3);
   }
   constexpr float kBrassColour[3] = {0.5f, 0.4f, 0.2f};
@@ -60,12 +67,12 @@ void light_case(WorldDraw& f, gr::CasingFlight& flight) {
   // Never less than a figure is lit by at the least: a case is seen against walls lit from
   // elsewhere, and brass in the dark is a shape cut out of them.
   const float* lit = flight.record.light;
-  const float lack = kLeastLight - (0.2126f * lit[0] + 0.7152f * lit[1] + 0.0722f * lit[2]);
+  const float least = living ? kLeastLiving : kLeastLight;
+  const float lack = least - (0.2126f * lit[0] + 0.7152f * lit[1] + 0.0722f * lit[2]);
   if (lack > 0)
     for (float& c : flight.record.light) c += lack;
-  const double up[3] = {0, 1, 0};
   float toward[3] = {0, 0, 0};
-  lamps_from(f, at, up, toward);
+  lamps_from(f, at, kUp, toward);
   const double share = std::sqrt(double(toward[0]) * toward[0] + double(toward[1]) * toward[1] +
                                  double(toward[2]) * toward[2]);
   if (share < 0.35) return;  // no lamp to speak of: from above, as the flight was solved
