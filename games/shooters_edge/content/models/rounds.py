@@ -19,7 +19,8 @@ import forge
 PAINTS = {"mines": (0.055, 0.185, 0.150), "charges": (0.055, 0.185, 0.150),
           "heavy": (0.115, 0.150, 0.200), "rifle": (0.215, 0.235, 0.050),
           "fuel": (0.440, 0.130, 0.018), "belts": (0.420, 0.370, 0.270),
-          "pulses": (0.150, 0.035, 0.115)}
+          "pulses": (0.150, 0.035, 0.115), "brands": (0.360, 0.046, 0.016),
+          "clusters": (0.300, 0.215, 0.040)}
 BURNS = (1.0, 0.36, 0.06)
 
 
@@ -84,8 +85,8 @@ def charge(s, at=(0, 0, 0), sides=16):
                       (0, 0.0190)], (x, y - 0.0165, z + 0.078), s.brass, axis="Y", sides=24 if fine else 12, bevel=0.0,
             rot=(math.pi, 0, 0))
     k.cyl("face", 0.0262, 0.0012, (x, y - 0.0360, z + 0.078), s.dark, axis="Y", sides=24 if fine else 12, bevel=0.0)
-    for i in range(8 if fine else 4):
-        a = i * math.pi / (4 if fine else 2)
+    for i in range(8 if fine else 1):
+        a = i * math.pi / 4
         k.box("tick%d" % i, (0.0022, 0.0012, 0.0062), (x + 0.0205 * math.sin(a), y - 0.0370,
                                                       z + 0.078 + 0.0205 * math.cos(a)), s.steel, bevel=0.0,
               rot=(0, a, 0))

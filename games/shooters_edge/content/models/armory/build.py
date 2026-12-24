@@ -2,9 +2,9 @@
 # carried by others, and the boxes of what they fire: weapons 17 to 28, a node each in one file under
 # one picture, as ../arms has the eight before them. The chest itself is ../items'.
 #
-# ge:summary The builder of the floor's twelve pack weapons and the boxes of mines, charges and fuel
+# ge:summary The builder of the floor's twelve pack weapons and nine kinds of ammunition boxes
 # ge:keywords item pickup floor-weapon ammo-box armory mines charges heavy rifle fuel moon-clip
-# ge:keywords stripper-clip tank forge builder blender light-build
+# ge:keywords stripper-clip tank brands clusters forge builder blender light-build
 # ge:skill original-assets held-weapons
 import importlib.util
 import math
@@ -149,8 +149,42 @@ def belts(s, large):
                       rot=(0, 0.5 * math.pi - a, 0))
 
 
+def brands(s, large):
+    """Nails to burn with: short spikes stood points up in iron cups, dipped in red lead."""
+    h = start(s, large)
+    k = s.kit
+    for b, (cx, cy) in enumerate(items.pairs(large, 0.222)):
+        k.lathe("cup%d" % b, [(0.078, h - 0.020), (0.086, h + 0.062), (0.074, h + 0.062), (0.066, h + 0.030),
+                              (0, h + 0.030)], (cx, cy, 0), s.iron, axis="Z", sides=10, bevel=0.0)
+        for i in range(6):
+            a = 0.4 * b + 2 * math.pi * i / 5
+            q = 0.046 if i < 5 else 0.0
+            at = (cx + q * math.cos(a), cy + q * math.sin(a), h + 0.026)
+            tall = 0.128 + 0.016 * (i % 2) + (0.030 if i == 5 else 0)
+            k.lathe("shank%d_%d" % (b, i), [(0.0165, 0), (0.0165, tall * 0.55)], at, s.steel, axis="Z", sides=6,
+                    bevel=0.0)
+            k.lathe("dip%d_%d" % (b, i), [(0.0205, tall * 0.50), (0.0205, tall * 0.72), (0, tall)], at, s.fresh,
+                    axis="Z", sides=6, bevel=0.0)
+
+
+def clusters(s, large):
+    """Four slim rockets lashed to a bundle, to go at one pull."""
+    h = start(s, large)
+    k = s.kit
+    for b, (cx, cy) in enumerate(items.pairs(large, 0.226)):
+        up = 0.022 * (b % 2)
+        for i in range(4):
+            a = 0.3 * b + math.pi / 4 + i * math.pi / 2
+            at = (cx + 0.046 * math.cos(a), cy + 0.046 * math.sin(a), h - 0.040 + up)
+            k.lathe("body%d_%d" % (b, i), [(0.031, 0), (0.031, 0.150)], at, s.fresh, axis="Z", sides=8, bevel=0.0)
+            k.lathe("nose%d_%d" % (b, i), [(0.034, 0.148), (0.028, 0.196), (0.012, 0.232), (0, 0.238)], at,
+                    s.steel if i % 2 else s.brass, axis="Z", sides=8, bevel=0.0)
+        k.lathe("lash%d" % b, [(0.072, h + 0.036 + up), (0.082, h + 0.042 + up), (0.082, h + 0.066 + up),
+                               (0.072, h + 0.072 + up)], (cx, cy, 0), s.cord, axis="Z", sides=12, bevel=0.0)
+
+
 BOXES = {"mines": mines, "charges": charges, "heavy": heavy, "rifle": rifle, "fuel": fuel, "pulses": pulses,
-         "belts": belts}
+         "belts": belts, "brands": brands, "clusters": clusters}
 
 
 def lay_all(kit):

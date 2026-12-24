@@ -80,12 +80,13 @@ def parts(kit):
         kit.lathe("ball", [(0.030 * math.sin(math.pi * i / 10) if 0 < i < 10 else 0.0,
                             -0.030 * math.cos(math.pi * i / 10)) for i in range(11)], (0, 0.352, BORE_Z), glass,
                   sides=12 if kit.light else 24, bevel=0.0)
-        kit.tube("ball_ring", 0.0355, 0.0290, 0.0085, (0, 0.352, BORE_Z), s.iron, axis="Z", sides=28, bevel=0.0014)
+        kit.tube("ball_ring", 0.0355, 0.0290, 0.0085, (0, 0.352, BORE_Z), s.iron, axis="Z",
+                 sides=16 if kit.light else 28, bevel=0.0014)
     # The slugs, three in a clip on the left, and the breech's handle on the right.
     with kit.group("slugs"):
         s.block("clip", -0.004, 0.092, 0.046, 0.0062, 0.0300, s.iron, cut=0.004, cx=-0.0470, bevel=0.002)
         for i in range(2 if kit.light else 3):
-            s.slug("slug%d" % i, (-0.0620, 0.010 + i * 0.034, 0.018), 0.0145, 0.072, axis="Z", sides=16)
+            s.slug("slug%d" % i, (-0.0620, 0.010 + i * 0.034, 0.018), 0.0145, 0.072, axis="Z", sides=8 if kit.light else 16)
     with kit.group("handle", pivot=(0.040, 0.0, 0.060)):
         kit.cyl("bar", 0.0070, 0.050, (0.0580, -0.012, 0.062), s.steel, axis="X", sides=16)
         kit.cyl("knob", 0.0125, 0.026, (0.0880, -0.012, 0.062), s.wood, axis="X", sides=18, bevel=0.003)

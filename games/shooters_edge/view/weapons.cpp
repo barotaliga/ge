@@ -146,7 +146,7 @@ constexpr WeaponLook kPackLooks[] = {
     {"pulse_cannon",      0.46, {0.10, -0.14, 0.09}, 1.6, 0.8, 0.14, {1.0f, 0.55f, 0.85f}, 0.5f, 7.0f, Weapon::rocket_launcher, false, "muzzle.rocket", kPulseFire},
     {"heavy_pistol",      0.34, {0.09, -0.11, 0.16}, 1.2, 0.4, 0.1, {1.0f, 0.78f, 0.42f}, 0.35f, 5.5f, Weapon::shotgun, false, "muzzle.nailgun", kHeavyPistolFire},
     {"submachine_gun",    0.42, {0.09, -0.14, 0.09}, 0.35, 0.1, 0.05, {1.0f, 0.70f, 0.35f}, 0.24f, 4.2f, Weapon::nailgun, false, "muzzle.nailgun", kSubmachineFire},
-    {"silent_gun",        0.50, {0.09, -0.12, 0.10}, 0.15, 0.1, 0.0, {0, 0, 0}, 0.0f, 0.0f, Weapon::nailgun, false, "muzzle.nailgun", kSilencedFire},
+    {"silent_gun",        0.50, {0.10, -0.15, 0.10}, 0.15, 0.1, 0.0, {0, 0, 0}, 0.0f, 0.0f, Weapon::nailgun, false, "muzzle.nailgun", kSilencedFire},
     {"automatic_rifle",   0.58, {0.09, -0.12, 0.09}, 0.35, 0.1, 0.05, {1.0f, 0.70f, 0.35f}, 0.25f, 4.5f, Weapon::nailgun, false, "muzzle.nailgun", kRifleFire},
     {"scoped_rifle",      0.66, {0.09, -0.155, 0.09}, 1.3, 1.2, 0.1, {1.0f, 0.78f, 0.42f}, 0.35f, 5.5f, Weapon::shotgun, false, "muzzle.nailgun", kScopedFire},
     {"night_rifle",       0.46, {0.10, -0.16, 0.10}, 0.4, 0.4, 0.0, {0, 0, 0}, 0.0f, 0.0f, Weapon::shotgun, false, "muzzle.nailgun", kSilencedFire},

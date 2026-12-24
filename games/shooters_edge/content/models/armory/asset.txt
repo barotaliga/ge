@@ -1,4 +1,4 @@
-# The twelve weapons of the mission packs and Wolfenstein and five kinds of ammunition boxes, as they
+# The twelve weapons of the mission packs and Wolfenstein and nine kinds of ammunition boxes, as they
 # lie on the floor and are carried by other players: a node each in one file. In the forge style
 # (../STYLE.md); built by `ge asset build armory`.
 builder: build.py
