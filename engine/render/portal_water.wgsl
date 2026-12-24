@@ -21,7 +21,8 @@ struct Portal {
   hold: vec4f,    // where on the sheet the water leans to; z: this face's side of it (1 front, -1 back)
   size: vec4f,    // half the sheet, m; the share of a layer of `field` its cells fill
   cells: vec4u,   // across, up; its layer; its sheet
-  front: vec4f,   // the front face's `across`, by which the field runs
+  front: vec4f,   // the front face's `across`, by which the field runs; w: a column's radius at its foot
+  axis: vec4f,    // a column's middle, world m; w: its radius at the top
 }
 
 struct Look {
@@ -56,15 +57,56 @@ fn view_axis() -> vec4f {
   return vec4f(frame.view_proj[0].w, frame.view_proj[1].w, frame.view_proj[2].w, frame.view_proj[3].w);
 }
 
+// A COLUMN (glass::Column) is the same sheet bent round an axis until its two edges meet: `place.x` runs
+// round it. To the rooms and the figures it is a flat pane through it that faces the eye (its sheet).
+fn is_round(p: Portal) -> bool {
+  return p.front.w > 0.0;
+}
+
+fn round_way(p: Portal, x: f32) -> vec3f {
+  let turn = x * PI / p.size.x;
+  return vec3f(cos(turn), 0.0, sin(turn));
+}
+
+// From one place to another round a column, the short way.
+fn short_way(p: Portal, d: vec2f) -> vec2f {
+  let about = 2.0 * p.size.x;
+  return vec2f(select(d.x, d.x - about * round(d.x / about), is_round(p)), d.y);
+}
+
+// The place `place` of the sheet, `out` m before it, from the eye.
+fn stands_at(p: Portal, s: Sheet, place: vec2f, out: f32) -> vec3f {
+  if (is_round(p)) {
+    let own = mix(p.front.w, p.axis.w, place.y / p.size.y * 0.5 + 0.5);
+    let r = max(own + out, 0.15 * own);  // what reaches inward stops before the middle
+    return p.axis.xyz - frame.eye.xyz + round_way(p, place.x) * r + vec3f(0.0, place.y, 0.0);
+  }
+  return s.middle.xyz - frame.eye.xyz + p.front.xyz * place.x + s.up.xyz * place.y +
+         s.normal.xyz * (p.hold.z * out);
+}
+
 fn field_at(p: Portal, place: vec2f) -> vec4f {
+  if (is_round(p)) {
+    let half_row = 0.5 / f32(textureDimensions(field).y);
+    let at = place / p.size.xy * 0.5 + 0.5;
+    return textureSampleLevel(field, repeated,
+                              vec2f(at.x, clamp(at.y * p.size.w, half_row, p.size.w - half_row)),
+                              i32(p.cells.z), 0.0);
+  }
   let uv = clamp(place / p.size.xy * 0.5 + 0.5, vec2f(0.0), vec2f(1.0)) * p.size.zw;
   let half_texel = 0.5 / vec2f(textureDimensions(field));
   return textureSampleLevel(field, clamped, clamp(uv, half_texel, p.size.zw - half_texel), i32(p.cells.z), 0.0);
 }
 
+// How far off the frame is, across and up; a column has none beside it.
+fn to_frame(p: Portal, place: vec2f) -> vec2f {
+  let e = p.size.xy - abs(place);
+  return vec2f(select(e.x, 1.0, is_round(p)), e.y);
+}
+
 // How freely the water moves at `place`: 0 at the frame.
 fn held(p: Portal, place: vec2f) -> f32 {
-  let e = p.size.xy - abs(place);
+  let e = to_frame(p, place);
   return smoothstep(0.0, kRimHeld, min(e.x, e.y));
 }
 
@@ -87,10 +129,9 @@ fn vs_sheet(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> S
   let place = (share * 2.0 - 1.0) * p.size.xy;
   let f = field_at(p, place);
   let free = held(p, place);
-  let leant = mix(place, p.hold.xy, f.w * kLeanIn * free);
-  let n = s.normal.xyz * p.hold.z;  // the front's
+  let leant = place + short_way(p, p.hold.xy - place) * (f.w * kLeanIn * free);
   var out: SheetOut;
-  out.rel = s.middle.xyz - frame.eye.xyz + p.front.xyz * leant.x + s.up.xyz * leant.y + n * (f.x * free);
+  out.rel = stands_at(p, s, leant, f.x * free);
   out.position = frame.view_proj * vec4f(out.rel, 1.0);
   out.place = place;
   out.stands = f.x * free * p.hold.z;
@@ -159,6 +200,34 @@ fn light_net(at: vec2f, t: f32) -> f32 {
   return x * x;
 }
 
+fn nets(place: vec2f, run: vec2f, slope: vec2f, t: f32) -> f32 {
+  return light_net((place + run * 0.30) * 7.5 + slope * 3.0, t) * 0.65 +
+         light_net((place + run * 0.75).yx * 5.2 + 3.0, 0.8 * t) * 0.35;
+}
+
+// Patterns that do not repeat, round a column: toward the seam each side takes on the other's.
+struct Seam {
+  other: vec2f,
+  share: f32,
+}
+fn seam_at(p: Portal, place: vec2f) -> Seam {
+  let x = place.x / p.size.x;
+  return Seam(place - vec2f(sign(x) * 2.0 * p.size.x, 0.0),
+              select(0.0, 0.5 * smoothstep(0.8, 1.0, abs(x)), is_round(p)));
+}
+fn nets_about(p: Portal, place: vec2f, run: vec2f, slope: vec2f, t: f32) -> f32 {
+  let here = nets(place, run, slope, t);
+  let seam = seam_at(p, place);
+  if (seam.share <= 0.0) {
+    return here;
+  }
+  return mix(here, nets(seam.other, run, slope, t), seam.share);
+}
+fn ripples_about(p: Portal, place: vec2f, t: f32) -> vec2f {
+  let seam = seam_at(p, place);
+  return mix(ripples(place, t), ripples(seam.other, t), seam.share);
+}
+
 struct Volume {
   light: vec3f,
   veil: f32,  // how much of what is behind it hides
@@ -223,7 +292,14 @@ fn fs_sheet(in: SheetOut) -> Out {
   let p = portals[in.portal];
   let s = sheets[p.cells.w];
   let t = look.more.w;
-  let n0 = s.normal.xyz;
+  let bent = is_round(p);
+  var n0 = s.normal.xyz;
+  var across = p.front.xyz;
+  if (bent) {
+    let way = round_way(p, in.place.x);
+    n0 = normalize(way + vec3f(0.0, (p.front.w - p.axis.w) / (2.0 * p.size.y), 0.0));
+    across = vec3f(-way.z, 0.0, way.x);
+  }
   let far = length(in.rel);
   let v = -in.rel / far;
   let f = field_at(p, in.place);
@@ -232,13 +308,12 @@ fn fs_sheet(in: SheetOut) -> Out {
   // THE SURFACE'S LEAN, along the front's frame.
   var slope = f.yz * free;
   let calm = 1.0 / (1.0 + 4.0 * dot(slope, slope));
-  slope += ripples(in.place, t) * look.more.y * calm;
+  slope += ripples_about(p, in.place, t) * look.more.y * calm;
   // The water clings to its frame: it curls up toward it over the last centimetres.
-  let e = p.size.xy - abs(in.place);
+  let e = to_frame(p, in.place);
   let cling = exp(-max(e, vec2f(0.0)) / 0.012);
   let curl = sign(in.place) * cling * 1.1 * p.hold.z;
   slope += curl;
-  let across = p.front.xyz;
   var n = normalize(n0 - (across * slope.x + s.up.xyz * slope.y) * p.hold.z);
   let facing = dot(n, v);
   if (facing < 0.0) {
@@ -247,7 +322,7 @@ fn fs_sheet(in: SheetOut) -> Out {
   let cosine = max(abs(facing), 0.03);
 
   // THE MIRROR, looked up from where the flat sheet lies under this pixel.
-  let under = dot(s.middle.xyz - frame.eye.xyz, n0) / min(dot(in.rel, n0), -1e-3);
+  let under = select(dot(s.middle.xyz - frame.eye.xyz, n0) / min(dot(in.rel, n0), -1e-3), 1.0, bent);
   let flat_rel = in.rel * under;
   let at = in.rel + frame.eye.xyz;
   let w = stood(s, at);
@@ -262,7 +337,9 @@ fn fs_sheet(in: SheetOut) -> Out {
   // Whoever stands before it is the clearest thing in this mirror: they waver by the long waves more
   // than by the small ones, and show stronger than the walls round them.
   let long_lean = (f.yz * free * 0.6 + (slope - f.yz * free) * 0.22) * p.hold.z;
-  let smooth_n = normalize(n0 - across * long_lean.x - s.up.xyz * long_lean.y);
+  // A round mirror squeezes a face to a sliver: whoever looks into a column meets nearly a flat one.
+  let who_n = select(n0, normalize(mix(n0, s.normal.xyz, 0.85)), bent);
+  let smooth_n = normalize(who_n - across * long_lean.x - s.up.xyz * long_lean.y);
   var who = with_figures(s, vec4f(0.0), flat_rel, reflect(in.rel / far, smooth_n), axis);
   who *= 1.0 - smoothstep(0.5, 1.2, length(f.yz * free));  // no whole face fits on a crest
   shown = vec4f(shown.rgb * (1.0 - who.a) + who.rgb, 1.0);
@@ -271,8 +348,10 @@ fn fs_sheet(in: SheetOut) -> Out {
 
   // THE VIEW THROUGH: a ray bent in, and out again by a face that waves as this one does.
   let into = refract(-v, n, 1.0 / 1.333);
-  let plain = refract(-v, n0, 1.0 / 1.333);
-  let thick = max(s.middle.w, 0.08) + max(in.stands, 0.0);
+  // A column bends the view as a rod of water does, a little: that much of its roundness is told.
+  let plain = refract(-v, select(n0, normalize(mix(n0, s.normal.xyz, 0.5)), bent), 1.0 / 1.333);
+  let slab = select(s.middle.w, 0.7 * s.middle.w * abs(dot(n0, v)), bent);
+  let thick = max(slab, 0.08) + max(in.stands, 0.0);
   let uv0 = in.position.xy * frame.size.zw;
   let own = textureSampleLevel(behind, clamped, uv0, 0.0);
   let here = dot(vec4f(in.rel, 1.0), view_axis());
@@ -292,10 +371,19 @@ fn fs_sheet(in: SheetOut) -> Out {
                    seen_behind(uv0 + shift * on * (1.0 + spread), uv0, least).b);
 
   // THE WATER ITSELF.
-  let dir = vec3f(dot(plain + (into - plain) * 0.7, across), dot(plain + (into - plain) * 0.7, s.up.xyz), 0.0);
-  let inward = max(-dot(into, n0), 0.25);
+  // A column's depth is laid out as its pane has it, so its whirl looks at whoever looks at it.
+  let run = plain + (into - plain) * 0.7;
+  let deep_across = select(across, s.across.xyz, bent);
+  let dir = vec3f(dot(run, deep_across), dot(run, s.up.xyz), 0.0);
+  let inward = max(-dot(into, select(n0, s.normal.xyz, bent)), 0.25);
+  var held_in = p;
+  var deep_place = in.place;
+  if (bent) {
+    held_in.size = vec4f(s.across.w, p.size.yzw);
+    deep_place.x = dot(at - p.axis.xyz, deep_across);
+  }
   let grain = fract(52.9829189 * fract(dot(floor(in.position.xy), vec2f(0.06711056, 0.00583715))));
-  let magic = volume(p, in.place, vec3f(dir.xy, inward), max(in.stands, 0.0), t, grain, settings.pixel * far);
+  let magic = volume(held_in, deep_place, vec3f(dir.xy, inward), max(in.stands, 0.0), t, grain, settings.pixel * far);
   let long_way = (0.5 + 1.4 * thick) / inward;
   let keep = pow(look.keep.rgb, vec3f(long_way));
   let white = white_luminance();
@@ -313,9 +401,7 @@ fn fs_sheet(in: SheetOut) -> Out {
   let lit = dot(front + back, vec3f(0.2126, 0.7152, 0.0722)) / white;
   let glow = white * (0.40 + 0.90 * clamp(lit * 1.5, 0.0, 1.0)) * (1.0 + 0.8 * steep);
   // Two nets, one before the other, so they slide apart as the eye moves.
-  let sunk = in.place + dir.xy / inward * 0.30;
-  let net = light_net(sunk * 7.5 + slope * 3.0, t) * 0.65 +
-            light_net((in.place + dir.xy / inward * 0.75).yx * 5.2 + 3.0, 0.8 * t) * 0.35;
+  let net = nets_about(p, in.place, dir.xy / inward, slope, t);
   room *= 0.80 + 0.75 * net;
   var inside = room * keep * (1.0 - magic.veil) + milk * (1.0 + magic.veil) + magic.light * glow +
                (look.thread.rgb * glow * 0.10 + milk * 1.2) * net;
@@ -364,12 +450,20 @@ fn vs_drop(@builtin(vertex_index) k: u32, @builtin(instance_index) i: u32) -> Dr
            (3.0 * x2 - 2.0 * x3) * d.lands_at.xyz + (x3 - x2) * vb;
   let speed = ((6.0 * x2 - 6.0 * x) * (d.leaves_at.xyz - d.lands_at.xyz) + (3.0 * x2 - 4.0 * x + 1.0) * va +
                (3.0 * x2 - 2.0 * x) * vb) / life;
-  let n = s.normal.xyz * p.hold.z;
   let side = sign(d.leaves.z);
-  // Out of the face it leaves by: this portal's own middle is one face, the slab lies behind it.
-  let base = s.middle.xyz - n * (s.middle.w * f32(side != p.hold.z) * p.hold.z);
-  let rel = base - frame.eye.xyz + p.front.xyz * at.x + s.up.xyz * at.y + n * at.z;
-  let fly = p.front.xyz * speed.x + s.up.xyz * speed.y + n * speed.z;
+  var rel: vec3f;
+  var fly: vec3f;
+  if (is_round(p)) {
+    let way = round_way(p, at.x);
+    rel = stands_at(p, s, at.xy, at.z);
+    fly = vec3f(-way.z, 0.0, way.x) * speed.x + vec3f(0.0, speed.y, 0.0) + way * speed.z;
+  } else {
+    // Out of the face it leaves by: this portal's own middle is one face, the slab lies behind it.
+    let n = s.normal.xyz * p.hold.z;
+    let base = s.middle.xyz - n * (s.middle.w * f32(side != p.hold.z) * p.hold.z);
+    rel = base - frame.eye.xyz + p.front.xyz * at.x + s.up.xyz * at.y + n * at.z;
+    fly = p.front.xyz * speed.x + s.up.xyz * speed.y + n * speed.z;
+  }
   let v = -normalize(rel);
   let flat_fly = fly - v * dot(fly, v);
   let run = length(flat_fly);

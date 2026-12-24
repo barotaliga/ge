@@ -146,6 +146,22 @@ TEST(the_same_again) {
   }
 }
 
+TEST(a_column_turns_to_the_eye) {
+  gl::Plan plan;
+  gl::add_column(plan, {{4, 1, 2}, 0.7, 0.5, 1.4});
+  CHECK(plan.sheets.size() == 1 && plan.stands.size() == 1);
+  gl::Sheet s = plan.sheets[0];
+  CHECK(s.kind == gl::Kind::portal && s.stands == 1);
+  CHECK(near(s.half[0], 0.6) && near(s.half[1], 1.4) && near(s.thick, 1.2));
+  const double eye[3] = {9, 3, 2};
+  gl::turn_column(s, eye);
+  CHECK(near(s.normal.x, 1) && near(s.normal.y, 0) && near(s.normal.z, 0));
+  CHECK(near(s.middle.x, 4.6) && near(s.middle.y, 1) && near(s.middle.z, 2));
+  const double within[3] = {4, 1, 2.1};
+  gl::turn_column(s, within);
+  CHECK(near(s.normal.z, 1) && s.middle.z < 2.1);  // never behind the eye
+}
+
 // A teleporter's faces are portals, a window's beside them in the same plane stay panes.
 TEST(portals_are_apart_from_panes) {
   std::vector<gl::Face> faces = slab();

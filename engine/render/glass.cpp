@@ -494,6 +494,13 @@ void set_glass(gpu::Device& device, Glass& g, const glass::Plan& plan,
         b.hi[k] = std::max(b.hi[k], at[k]);
       }
     }
+    if (s.round[0] > 0) {
+      const double r = std::max(s.round[0], s.round[1]), at[3] = {s.axis.x, s.axis.y, s.axis.z};
+      for (int k = 0; k < 3; ++k) {
+        b.lo[k] = at[k] - (k == 1 ? s.half[1] : r);
+        b.hi[k] = at[k] + (k == 1 ? s.half[1] : r);
+      }
+    }
     g.bounds.push_back(b);
   }
   corners.resize(plan.corners.size());
@@ -556,6 +563,16 @@ const GlassWork& prepare_glass(gpu::Device& device, Glass& g, const FrameView& v
   const CameraMatrices cam = camera_matrices(
       view, static_cast<double>(frame.size[0]) / static_cast<double>(frame.size[1]));
   std::vector<std::pair<double, uint32_t>> seen;
+  for (size_t i = 0; i < g.plan.sheets.size(); ++i) {
+    glass::Sheet& s = g.plan.sheets[i];
+    if (!(s.round[0] > 0)) continue;
+    glass::turn_column(s, view.eye);
+    float row[12];
+    put(&row[0], s.middle, s.thick);
+    put(&row[4], s.normal, static_cast<double>(s.kind));
+    put(&row[8], s.across, s.half[0]);
+    device.queue.WriteBuffer(g.sheets, i * sizeof(SheetRow), row, sizeof row);
+  }
   for (uint32_t i = 0; i < g.plan.sheets.size(); ++i) {
     const glass::Sheet& s = g.plan.sheets[i];
     if (i < hidden.size() && hidden[i]) continue;

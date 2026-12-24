@@ -1,7 +1,7 @@
 // engine/render/portal_water.hpp's pure half: a slab's two faces are one water; a shot through it
-// splashes out of both faces and one past it does nothing; somebody going in throws the water at
-// the side they came from, somebody coming out at the side they leave by; the threads' volume
-// repeats at its edges. The GPU half is held by the gpu-portal-water lab.
+// splashes out of both faces and one past it does nothing; a round column is met twice; somebody
+// going in throws the water at the side they came from, somebody coming out at the side they leave
+// by; the threads' volume repeats at its edges. The GPU half is held by the gpu-portal-water lab.
 //
 // ge:summary Tests for a teleporter's water: one pool a slab, shots, crossings, the threads
 // ge:keywords test render portal teleporter water set_portals shoot_portals cross_portal threads
@@ -85,6 +85,40 @@ TEST(who_goes_in_is_splashed_and_who_comes_out_brings_it_along) {
   CHECK(n[1] == 0);
   const double away[3] = {0, 0.9, 6};
   CHECK(!gr::cross_portal(out, away, forth, true));  // a pad with no water near it
+}
+
+TEST(a_column_splashes_where_a_shot_goes_in_and_comes_out) {
+  gl::Plan plan;
+  gl::add_column(plan, {{10, 1.2, 5}, 0.65, 0.55, 1.2});
+  gr::PortalWater w;
+  w.settings.water.breath = 0;
+  gr::set_portals(w, plan);
+  CHECK(w.pools.size() == 1 && w.pools[0].water.round);
+  const double from[3] = {10, 1.2, 0}, through[3] = {10, 1.2, 9}, past[3] = {11.5, 1.2, 9};
+  const double over[3] = {10, 9, 5.5};
+  CHECK(gr::shoot_portals(w, from, past) == 0);
+  CHECK(gr::shoot_portals(w, from, over) == 0);
+  CHECK(gr::shoot_portals(w, from, through) == 1);
+  // Round the column from the world's x: a quarter turn back where it went in, one on where out.
+  const double round = w.pools[0].water.half[0] / 2;
+  int in = 0, out = 0, astray = 0;
+  for (const ge::water::StandingDrop& d : w.pools[0].water.drops) {
+    const double x = static_cast<double>(d.from[0]);
+    if (static_cast<double>(d.leaves[2]) <= 0 || std::fabs(std::fabs(x) - round) > 0.3) ++astray;
+    ++(x < 0 ? in : out);
+  }
+  CHECK(astray == 0);
+  CHECK(in > 0 && out > in);
+  // Somebody going in splashes out at the side they came from.
+  gr::PortalWater v;
+  v.settings.water.breath = 0;
+  gr::set_portals(v, plan);
+  const double at[3] = {10, 0.9, 4.6}, forth[3] = {0, 0, 8};
+  CHECK(gr::cross_portal(v, at, forth, false));
+  double middle = 0;
+  for (const ge::water::StandingDrop& d : v.pools[0].water.drops)
+    middle += static_cast<double>(d.from[0]) / static_cast<double>(v.pools[0].water.drops.size());
+  CHECK(std::fabs(middle + round) < 0.2);
 }
 
 TEST(the_threads_repeat) {

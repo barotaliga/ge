@@ -491,6 +491,8 @@ body of `WaterWorld`: nobody floats or swims in it, and it pushes nobody.
 - **The splash**: a crown (`StandingCrown`, a ragged wall that opens and sinks, then a jet from its middle)
   and drops off its points. A drop flies out, slows, and is drawn back into the sheet, where it makes a
   ring.
+- **Round** (`StandingWater::round`): the sheet's left and right edges are one, so rings, arms, crowns and
+  drops run on over the seam; a column's water.
 - `standing_field` gives a drawer height, slopes and lean a cell; `render/portal_water.hpp` draws it
   (`docs/rendering.md` § Portal water).
 
@@ -1251,7 +1253,7 @@ never read back by the simulation.
 | `free --water` | drive | M24l3 | Fall Line: the bot near and into water on the free ride |
 | `real-hints` | picture | M24l2, M24l5 | Each real face's lifts, pistes, woods, lakes (the lakes' count and area) and streams (their count and length); a face named alone drawn with its lakes in blue and its streams in cyan; `--bake --water` reads the water off the open map data into the tree's hints |
 | `world --face` | picture | M24l2, M24l5 | Fall Line's frame on a real face's ski area with its mapped lakes and streams laid, iced by `--day`; the `tarn` views frame the largest lake, the `stream` views follow the longest stream; `--reservoir` lays a dealt map's reservoir and the `reservoir` views look up it from its dam |
-| `gpu-portal-water` | picture | M143 | A teleporter's standing water: straight on, aslant, reaching for somebody, a tenth of a second after a shot and after somebody went in; the ring's height, the drops and the reach by distance as rows; any scene file's portals with `--scene`, `--what` and `--film` |
+| `gpu-portal-water` | picture | M143 | A teleporter's standing water: straight on, aslant, reaching for somebody, a tenth of a second after a shot and after somebody went in, and as a round column; the ring's height, the drops and the reach by distance as rows; any scene file's portals with `--scene`, `--what` and `--film` |
 | `liquids`, `gpu-lava`, `gpu-slime` | picture | M30 | The other liquids: lava and slime (`docs/liquids.md` § Labs) |
 
 ## Sources

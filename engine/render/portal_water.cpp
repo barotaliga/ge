@@ -30,11 +30,13 @@ constexpr uint32_t kMaxDrops = 1536;
 constexpr uint32_t kThreads = 64;  // texels a side of the threads' volume
 constexpr uint32_t kThreadLevels = 5;
 constexpr size_t kDropFloats = 16;
+constexpr double kPi = 3.14159265358979323846;
 
 struct Row {
   float hold[4], size[4];
   uint32_t cells[4];
-  float front[4];
+  float front[4];  // w: a column's radius at its foot, 0 where the sheet is flat
+  float axis[4];   // a column's middle, world m; w: its radius at the top
 };
 struct LookRow {
   float keep[4], thread[4], mote[4], who[4], more[4];
@@ -43,13 +45,30 @@ struct LookRow {
 double dot(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
 // A world point in a pool's own frame: along, up, out of the front.
+// On a column: round it from the world's x, up, out of its side.
 void in_frame(const glass::Sheet& s, const double at[3], double out[3]) {
+  if (s.round[0] > 0) {
+    const double x = at[0] - s.axis.x, z = at[2] - s.axis.z;
+    out[0] = std::atan2(z, x) * s.half[0];
+    out[1] = at[1] - s.axis.y;
+    out[2] = std::sqrt(x * x + z * z) - s.half[0];
+    return;
+  }
   const Vec3 d{at[0] - s.middle.x, at[1] - s.middle.y, at[2] - s.middle.z};
   out[0] = dot(d, s.across);
   out[1] = dot(d, s.up);
   out[2] = dot(d, s.normal);
 }
-void way_in_frame(const glass::Sheet& s, const double way[3], double out[3]) {
+// A way through the sheet's place `place` (m along, up) there.
+void way_in_frame(const glass::Sheet& s, const double place[2], const double way[3],
+                  double out[3]) {
+  if (s.round[0] > 0) {
+    const double a = place[0] / s.half[0], c = std::cos(a), n = std::sin(a);
+    out[0] = way[2] * c - way[0] * n;
+    out[1] = way[1];
+    out[2] = way[0] * c + way[2] * n;
+    return;
+  }
   const Vec3 d{way[0], way[1], way[2]};
   out[0] = dot(d, s.across);
   out[1] = dot(d, s.up);
@@ -68,14 +87,20 @@ uint16_t half_of(float f) {
 // Where on the picture a face's water may lie, px, widened for what it bends in; false: nowhere.
 void take_rect(const FrameUniforms& u, const glass::Sheet& s, double stands, double lo[2],
                double hi[2]) {
+  const double wide = std::max(s.round[0], s.round[1]) + stands;
   for (int k = 0; k < 8; ++k) {
     const double a = (k & 1 ? 1 : -1) * (s.half[0] + 0.05),
                  b = (k & 2 ? 1 : -1) * (s.half[1] + 0.05);
     const double c = k & 4 ? stands : -s.thick - 0.05;
-    const double at[3] = {
+    double at[3] = {
         s.middle.x + s.across.x * a + s.up.x * b + s.normal.x * c - static_cast<double>(u.eye[0]),
         s.middle.y + s.across.y * a + s.up.y * b + s.normal.y * c - static_cast<double>(u.eye[1]),
         s.middle.z + s.across.z * a + s.up.z * b + s.normal.z * c - static_cast<double>(u.eye[2])};
+    if (s.round[0] > 0) {
+      at[0] = s.axis.x + (k & 1 ? wide : -wide) - static_cast<double>(u.eye[0]);
+      at[1] = s.axis.y + b - static_cast<double>(u.eye[1]);
+      at[2] = s.axis.z + (k & 4 ? wide : -wide) - static_cast<double>(u.eye[2]);
+    }
     double clip[4];
     for (int r = 0; r < 4; ++r) {
       clip[r] = static_cast<double>(u.view_proj[12 + r]);
@@ -292,50 +317,99 @@ void set_portals(PortalWater& w, const glass::Plan& plan) {
     }
     PortalWater::Pool p;
     p.front = i;
-    p.water = water::make_standing(s.half[0], s.half[1], w.settings.water, 7919 * (i + 1));
+    const bool round = s.round[0] > 0;
+    p.water = water::make_standing(round ? kPi * s.half[0] : s.half[0], s.half[1], w.settings.water,
+                                   7919 * (i + 1));
+    p.water.round = round;
     p.water.down[0] = -s.across.y;
     p.water.down[1] = -s.up.y;
     w.pools.push_back(std::move(p));
   }
 }
 
+namespace {
+
+// A shot of `weight` breaks the surface at `at`, flying the unit way `way` in the sheet's frame: a
+// crown and drops on along it, a smaller one back at who fired it, and the whole sheet gives.
+void shot_breaks(water::StandingWater& water, const double at[2], const double way[3],
+                 double weight, bool on, bool back) {
+  const double go = way[2] > 0 ? 1 : -1;
+  water::StandingSplash out;
+  out.at[0] = at[0];
+  out.at[1] = at[1];
+  out.wide = 0.050 * std::cbrt(weight);
+  out.size = 0.0085 * std::pow(weight, 0.12);
+  for (int i = 0; i < 3; ++i) out.way[i] = way[i];
+  out.speed = 5.2 * std::pow(weight, 0.2);
+  out.drops = static_cast<int>(std::lround(40 * std::sqrt(weight)));
+  out.push = go * 3.6 * std::cbrt(weight);
+  // It bellies out after the shot and swings back.
+  water::stir_standing(water, at[0], at[1], go * 0.9 * std::sqrt(weight), 0.30);
+  if (on) {
+    water::splash_standing(water, out);
+    out.push = 0;
+  }
+  if (!back) return;
+  for (double& c : out.way) c = -c;
+  out.speed *= 0.75;
+  out.drops = static_cast<int>(std::lround(28 * std::sqrt(weight)));
+  water::splash_standing(water, out);
+}
+
+// Where the way from `from` to `to` goes in and out of a column, as shares of it; a share outside
+// 0..1 or a place past the column's ends is no hit. How many hits.
+int column_met(const glass::Sheet& s, const double from[3], const double to[3], double hit[2]) {
+  const double x = from[0] - s.axis.x, z = from[2] - s.axis.z;
+  const double dx = to[0] - from[0], dz = to[2] - from[2];
+  const double a = dx * dx + dz * dz, b = x * dx + z * dz;
+  const double under = b * b - a * (x * x + z * z - s.half[0] * s.half[0]);
+  if (a < 1e-12 || under <= 0) return 0;
+  int n = 0;
+  for (const double side : {-1.0, 1.0}) {
+    const double k = (-b + side * std::sqrt(under)) / a;
+    if (k < 0 || k > 1) continue;
+    if (std::fabs(from[1] + (to[1] - from[1]) * k - s.axis.y) > s.half[1]) continue;
+    hit[n++] = k;
+  }
+  return n;
+}
+
+}  // namespace
+
 int shoot_portals(PortalWater& w, const double from[3], const double to[3], double weight) {
+  const double way[3] = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};
+  const double far = core::hypot3(way[0], way[1], way[2]);
+  if (!(far > 0)) return 0;
   int met = 0;
   for (PortalWater::Pool& p : w.pools) {
     const glass::Sheet& s = w.plan.sheets[p.front];
-    double a[3], b[3];
-    in_frame(s, from, a);
-    in_frame(s, to, b);
-    const double mid = p.back >= 0 ? -s.thick / 2 : 0;
-    const double before = a[2] - mid, after = b[2] - mid;
-    if ((before > 0) == (after > 0) || before == after) continue;
-    const double k = before / (before - after);
-    const double at[2] = {a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k};
-    if (std::fabs(at[0]) > s.half[0] || std::fabs(at[1]) > s.half[1]) continue;
-    ++met;
-    const double wide = 0.050 * std::cbrt(weight);
-    const double long_way =
-        std::sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]) +
-                  (b[2] - a[2]) * (b[2] - a[2]));
-    water::StandingSplash out;
-    out.at[0] = at[0];
-    out.at[1] = at[1];
-    out.wide = wide;
-    out.size = 0.0085 * std::pow(weight, 0.12);
-    // On through the far face, along the shot; and a smaller crown back out of the near one.
-    for (int i = 0; i < 3; ++i) out.way[i] = (b[i] - a[i]) / long_way;
-    out.speed = 5.2 * std::pow(weight, 0.2);
-    out.drops = static_cast<int>(std::lround(40 * std::sqrt(weight)));
-    const double go = after > 0 ? 1 : -1;
-    out.push = go * 3.6 * std::cbrt(weight);
-    // And the whole sheet gives: it bellies out after the shot and swings back.
-    water::stir_standing(p.water, at[0], at[1], go * 0.9 * std::sqrt(weight), 0.30);
-    water::splash_standing(p.water, out);
-    for (double& c : out.way) c = -c;
-    out.speed *= 0.75;
-    out.drops = static_cast<int>(std::lround(28 * std::sqrt(weight)));
-    out.push = 0;
-    water::splash_standing(p.water, out);
+    const bool round = s.round[0] > 0;
+    double hits[2];
+    int n = 0;
+    if (round) {
+      n = column_met(s, from, to, hits);
+    } else {
+      double a[3], b[3];
+      in_frame(s, from, a);
+      in_frame(s, to, b);
+      const double mid = p.back >= 0 ? -s.thick / 2 : 0;
+      const double before = a[2] - mid, after = b[2] - mid;
+      if ((before > 0) == (after > 0) || before == after) continue;
+      hits[n++] = before / (before - after);
+    }
+    bool here = false;
+    for (int h = 0; h < n; ++h) {
+      double at[3], q[3], v[3];
+      for (int i = 0; i < 3; ++i) at[i] = from[i] + way[i] * hits[h];
+      in_frame(s, at, q);
+      if (!round && (std::fabs(q[0]) > s.half[0] || std::fabs(q[1]) > s.half[1])) continue;
+      way_in_frame(s, q, way, v);
+      for (double& c : v) c /= far;
+      // A column is met twice: it splashes back where the shot goes in and on where it comes out.
+      shot_breaks(p.water, q, v, weight, !round || v[2] > 0, !round || v[2] < 0);
+      here = true;
+    }
+    met += here ? 1 : 0;
   }
   return met;
 }
@@ -349,7 +423,7 @@ bool cross_portal(PortalWater& w, const double at[3], const double way[3], bool 
     double q[3];
     in_frame(s, at, q);
     const double d =
-        std::sqrt(std::pow(std::max(std::fabs(q[0]) - s.half[0], 0.0), 2) +
+        std::sqrt(std::pow(std::max(std::fabs(q[0]) - p.water.half[0], 0.0), 2) +
                   std::pow(std::max(std::fabs(q[1]) - s.half[1], 0.0), 2) + q[2] * q[2]);
     if (d >= nearest) continue;
     nearest = d;
@@ -357,17 +431,18 @@ bool cross_portal(PortalWater& w, const double at[3], const double way[3], bool 
   }
   if (!best) return false;
   const glass::Sheet& s = w.plan.sheets[best->front];
+  const bool round = s.round[0] > 0;
   double q[3], v[3];
   in_frame(s, at, q);
-  way_in_frame(s, way, v);
+  way_in_frame(s, q, way, v);
   // The splash meets who goes in, so it flies against their way; who comes out carries it along.
   double side = v[2] > 0 ? 1 : -1;
   if (!leaving) side = -side;
   if (std::fabs(v[2]) < 0.2) side = q[2] < 0 ? -1 : 1;
-  if (best->back < 0) side = 1;
+  if (best->back < 0) side = 1;  // a column too: outward
   const double fast = std::clamp(std::fabs(v[2]), 2.0, 9.0);
   water::StandingSplash out;
-  out.at[0] = std::clamp(q[0], -s.half[0] * 0.7, s.half[0] * 0.7);
+  out.at[0] = round ? q[0] : std::clamp(q[0], -s.half[0] * 0.7, s.half[0] * 0.7);
   out.at[1] = std::clamp(q[1], -s.half[1] * 0.7, s.half[1] * 0.7);
   out.wide = half_wide * 0.8;
   out.way[0] = 0.12 * v[0] / fast;
@@ -409,7 +484,7 @@ std::vector<uint32_t> pools_in_view(PortalWater& w, const Glass& glass, const Fr
     p.in_view = false;
     const bool gone = p.front < hidden.size() && hidden[p.front] != 0;
     if (gone || (!drawn[p.front] && (p.back < 0 || !drawn[static_cast<size_t>(p.back)]))) continue;
-    const Vec3& m = w.plan.sheets[p.front].middle;
+    const Vec3& m = glass.plan.sheets[p.front].middle;  // a column's as it is turned now
     near.emplace_back(core::hypot3(m.x - view.eye[0], m.y - view.eye[1], m.z - view.eye[2]), i);
   }
   std::sort(near.begin(), near.end());
@@ -473,17 +548,19 @@ void add_faces(PortalWater& w, const Glass& glass, const FrameUniforms& frame, u
     const bool front = i == p.front;
     if (!front && static_cast<int>(i) != p.back) continue;
     const auto r = static_cast<uint32_t>(w.faces.size());
-    const uint32_t nx = still ? 1 : static_cast<uint32_t>(p.water.nx);
+    const uint32_t nx = still ? (f.round[0] > 0 ? 32 : 1) : static_cast<uint32_t>(p.water.nx);
     const uint32_t ny = still ? 1 : static_cast<uint32_t>(p.water.ny);
     const uint32_t wide = still ? kCells : nx, high = still ? kCells : ny;
     rows.push_back(
         {{static_cast<float>(hold[0]), static_cast<float>(hold[1]), front ? 1.0f : -1.0f, 0},
-         {static_cast<float>(f.half[0]), static_cast<float>(f.half[1]),
+         {static_cast<float>(p.water.half[0]), static_cast<float>(p.water.half[1]),
           static_cast<float>(wide) / static_cast<float>(kCells),
           static_cast<float>(high) / static_cast<float>(kCells)},
          {nx, ny, layer, i},
          {static_cast<float>(f.across.x), static_cast<float>(f.across.y),
-          static_cast<float>(f.across.z), 0}});
+          static_cast<float>(f.across.z), static_cast<float>(f.round[0])},
+         {static_cast<float>(f.axis.x), static_cast<float>(f.axis.y), static_cast<float>(f.axis.z),
+          static_cast<float>(f.round[1])}});
     w.faces.push_back({pool, layer, i, front ? 1.0f : -1.0f, nx * ny * 6});
     const double out = still ? 0.05 : p.water.drops.empty() ? 0.2 + w.settings.water.reach : 1.6;
     take_rect(frame, w.plan.sheets[i], out, box.lo, box.hi);
