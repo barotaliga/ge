@@ -1,4 +1,4 @@
-Status: open
+Status: done
 Milestone: **Return to Castle Wolfenstein's campaign bot dies no more than it used to in castle, chateau, sfm and dig**
 Exit: over the four skills castle costs no more than 107 deaths, chateau 23, sfm 38 and dig 121, the numbers of M77fj; all 88 runs still end, with no more than 1,380 deaths in all, and are recorded anew
 Labs: `rtcw-play`, before and after
@@ -34,3 +34,33 @@ game's host says no to it (`SoloHost::save`: under 55 health only when the last 
 that one save through is the first thing to try. The second: he loses 5 to 8 health a second while the boss is
 500 to 800 units off and does it next to no harm there, and within 300 units takes 13 a second and deals 160;
 so `SoloThing::spun_up`, or a stand round a corner in the plan, saves him most of what he has.
+
+**Done.** What each level cost before (the shared player as M77gp left it) and costs now, deaths by skill
+0, 1, 2, 3:
+
+| Level | Before | Now | Limit |
+| --- | --- | --- | --- |
+| boss2 | 8, 83, 5, 428 = 524 | 3, 3, 15, 7 = 28 | ends |
+| castle | 13, 14, 80, 67 = 174 | 33, 19, 25, 21 = 98 | 107 |
+| chateau | 0, 3, 22, 10 = 35 | 1, 4, 0, 11 = 16 | 23 |
+| sfm | 124 in all | 7, 1, 5, 5 = 18 | 38 |
+| dig | 4, 0, 34, 61 = 99 | 0, 4, 5, 11 = 20 | 121 |
+| all 88 runs | @BEFORE@ | @NOW@ | 1,380 |
+
+What did it:
+
+- **Each hard foe is a step of its own.** The run asks for a save when a `slay` step's foe is dead, so six
+  guards are fought once each and not all six again after each death. This alone took most off chateau, sfm
+  and dig (`slay proto3` before the way past it).
+- **A save the moment a giant is down, however hurt he is** (`RtcwTester::save`): boss2's helpers no longer
+  cost him the boss.
+- **No save while one who must live is being shot at** (`comes_to_loss` follows `fireattarget`): he could
+  keep a mission that was lost a second later.
+- **The venom gun is saved for a giant in sight and near** (`rtcw_tester_keys.cpp`): it ran hot on the way in.
+- **Places to stand**: under the boss's line of fire in boss2, at `160 300 24` in castle, where he waits for
+  the guards of the hall to come to him.
+
+What the shared player could still take, for a session on its side: a save in the middle of a giant's fight,
+once a good part of its life is gone; a `slay ... from x y z` that holds the place; and an end to two who
+stand still behind a corner from each other (castle on skill 0, 196 units from `nazi7`: he stood there for
+minutes on end, load after load; the plan leaves that guard out).

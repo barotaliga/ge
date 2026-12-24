@@ -126,7 +126,7 @@ inline constexpr RtcwTesterLevel kRtcwTesterLevels[] = {
      "work *90 from -128 -930 -330\ntouch action4\ntouch action5\ntouch action6\n"
      "touch action7\ntouch action8\ntouch action12\nwork t591\nrush\nstand 160 300 24\n"
      "stand 160 300 24 stay 30\nloud\ntouch action14\nslay elite3\nslay elite4\n"
-     "touch action15\nslay nazi7\nslay nazi9\nslay nazi8\ntouch action16\nslay elite5\n"
+     "touch action15\nslay nazi9\nslay nazi8\ntouch action16\nslay elite5\n"
      "slay nazi11\nslay nazi12\ntouch action17\nslay nazi13\ntouch action18\nslay nazi14\n"
      "slay nazi15\nwork t694 from 1240 2150 24\ntouch getobjective1\nleave\n"},
     {"end", "touch action1\nrush\ntouch rubblefall1\nloud\nslay heinrich\nleave\n"},
