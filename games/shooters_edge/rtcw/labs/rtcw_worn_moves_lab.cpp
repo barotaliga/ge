@@ -20,6 +20,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <deque>
+#include <format>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -369,7 +370,7 @@ void run(gl::Lab& lab) {
         const auto bytes = content::find_file(files, "maps/" + name + ".bsp", store);
         br::Map map;
         if (bytes.empty() || !br::read_bsp(bytes, &map, &error)) {
-          lab.fail("rtcw-worn-moves: no map " + name + " " + error,
+          lab.fail(std::format("rtcw-worn-moves: no map {} {}", name, error),
                    "next: name a map of the packs");
           continue;
         }

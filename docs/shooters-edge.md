@@ -1318,7 +1318,9 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   (the classic rules by the settings `sv_maxspeed`, `sv_friction`, `pm_airaccel`, `pm_airwish`,
   `pm_landpause`, `sv_waterfriction`, `pm_swimscale`, `pm_waterjump`, `pm_collision` and the
   arena's `sv_falldamage`; Quake II's and Quake III Arena's by `sv_physics`), each move keeping
-  its own code, and nothing a weapon does. The collision is a game's whole set
+  its own code, and nothing a weapon does. Return to Castle Wolfenstein's rules take both settings too
+  (`rtcw/defs/rtcw_worn_move.hpp`: its lean, ladder and crouch stay, its sprint and stamina go; lab
+  `rtcw-worn-moves`). The collision is a game's whole set
   (`shooter/collision.hpp`): how a blocked slide turns, where a step is climbed (Quake II's stair
   jump: a ledge reached still rising climbed and the rise kept), how far under the feet the
   ground is looked for, and the rules its trace keeps on a map of brushes. Lab
