@@ -1820,7 +1820,7 @@ curve, and the frame's clouds, stars, flights and shafts stay out of it. Back to
 - up to three SHEETS of cloud on a shell over the eye: colours from thin through body to lit, the
   share they cover, how torn, curled, billowed, stretched and pitted they are, and their drift. A
   sheet that adds its light is a FOG: two of them sliding over each other have no edge at all. A
-  sheet hangs at a HEIGHT (`PaintSheet::height`: 100 m close overhead, 200 m behind it, 150 to 250
+  sheet hangs at a HEIGHT (`PaintSheet::height`: 60 m close overhead, 120 m behind it, 150 to 250
   over land), so it shifts against the walls as one walks and does not follow the eye; the eye's
   place goes in with the drift, on the CPU. The pass writes the motion of the sheet that shows, so
   the temporal pass keeps it sharp. Gas in space has none and is endlessly far, as are the stars,

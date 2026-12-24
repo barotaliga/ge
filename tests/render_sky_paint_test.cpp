@@ -84,7 +84,7 @@ TEST(the_sky_shifts_as_the_eye_walks_and_comes_back_with_it) {
       CHECK_MSG(back[i][k] == home[i][k], "row " + std::to_string(i));
     }
   CHECK(moved == 4);  // two sheets, along and across; nothing else reads the eye
-  // The near sheet, 100 m up, shifts by the walk over its height, in its features over its
+  // The near sheet shifts by the walk over its height, in its features over its
   // eighths of a tile.
   const r::PaintSheet& near = p.sheets[1];
   const int row = 3 + 8 + 5;
