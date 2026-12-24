@@ -2594,7 +2594,9 @@ window on a solid wall. Both are drawn as glass here, over the finished world.
 - **Who stands before it** (`GlassMirror`): the kept rooms are empty, so the pane that fills most of the
   view has the figures alone drawn as its mirror image sees them, at half size, and laid over its room
   where they stand nearer than its walls. A see-through draw that the frame shows as shifting dots
-  (`shade_dir.w` in `morph.wgsl`) is laid over by its share there, since nothing blends the dots.
+  (`shade_dir.w` in `morph.wgsl`) is laid over by its share there, since nothing blends the dots. Each of
+  the four texels round a look is asked apart whether it stands before the wall, so nothing hidden
+  shows its rim.
 - **Painted windows** keep their picture, shine over it piece by piece, and are lit from behind
   (`GlassSettings::behind`) in their own deepened colour.
 - **A still room holds only numbers**: the keep pass drops a texel that is no number, since one would be
