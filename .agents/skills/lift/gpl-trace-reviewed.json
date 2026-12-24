@@ -2,12 +2,6 @@
   "about": "Units of our GPL-side code that tools/similarity.mjs audit --side=gpl (make gpl-trace) flags against the sources in gpl-sources.json, each with why. A unit is matched by file and name; one that rises above its listed level is flagged again. `open: true` marks a trace not yet rewritten, with the roadmap row that owns it: it prints as OPEN on every run and fails nothing until the rewrite lands (then the entry goes). An entry without `open` is data that a file format or a protocol fixes, or an idiom, with the reason in words about our code. Never list a unit to make a new rewrite pass.",
   "reviewed": [
     {
-      "file": "games/shooters_edge/classic/own_weapons.cpp",
-      "name": "(file scope)",
-      "level": "warn",
-      "why": "names: kFloor, kBoxes and kCarried, the paths of the weapons and ammunition boxes a server lists for its map, each beside the name of our own model drawn there. The game's files and protocol fix those 22 paths: one spelled otherwise matches nothing. Three tables of data; the reading and drawing of our models is our own code"
-    },
-    {
       "file": "games/shooters_edge/labs/se_coop_lab.cpp",
       "name": "(file scope)",
       "level": "warn",
