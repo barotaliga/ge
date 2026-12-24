@@ -59,6 +59,7 @@ struct BarPicture {
 struct Q2Bar {
   const SearchPath* files = nullptr;  // where the pictures are read (outlives the bar)
   std::filesystem::path cache{};      // the packs' enhanced cache (scr_upscale), empty: none
+  bool own_things = false;            // weapons and items as ours (`cr_items se`)
   std::unordered_map<std::string, BarPicture> pictures{};  // by path; empty: not in the packs
   // Another game's crosshair marks drawn in the pack's own (classic remix's cr_crosshair); empty:
   // the pack's own.

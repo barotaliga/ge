@@ -128,6 +128,7 @@ TEST(stands) {
   }
   // Three little panes in one row share theirs; a fourth far off has its own.
   std::vector<gl::Face> row;
+  row.reserve(4);
   for (int i = 0; i < 3; i++) row.push_back(wall(i * 0.6, i * 0.6 + 0.4, 0, 0.5, 0, 1));
   const size_t few = gl::plan_glass(row).stands.size();
   CHECK(few == 1);

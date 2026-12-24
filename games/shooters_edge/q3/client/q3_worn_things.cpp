@@ -104,11 +104,14 @@ bool read_box(const ThingsRead& r, const std::string& name, std::span<const uint
     out.indices.insert(out.indices.end(), {box.indices[t], box.indices[t + 2], box.indices[t + 1]});
   out.st = std::move(box.uv);
   const auto enhanced = [&](const std::string& texture, uint32_t w, uint32_t h,
-                            std::vector<uint8_t>* colour) {
+                            std::vector<uint8_t>* colour, std::vector<uint8_t>*) {
     return ge::classic::cached_texture(r.caches->of_file(name), texture, w, h, colour);
   };
-  if (r.caches == nullptr ||
-      !models::enhanced_brush_skin(models::brush_skin(map), enhanced, &picture)) {
+  models::BrushSkinMaps maps;
+  if (r.caches != nullptr &&
+      models::enhanced_brush_skin(models::brush_skin(map), enhanced, &maps)) {
+    picture = std::move(maps.colour);
+  } else {
     picture.width = int(box.skin.width), picture.height = int(box.skin.height);
     picture.rgba = std::move(box.skin.rgba);
   }
@@ -196,11 +199,14 @@ std::vector<Q3WornSet> q3_read_worn(const ThingsRead& r) {
       const profiles::WeaponRow* row = wear->arm[w];
       if (row == nullptr) continue;
       Q3WornArm& arm = set.arms[w];
-      // One of ours: the window's own hand holds it before the eye (client/own_held.hpp), and what
-      // it fires flies as the slot's own.
+      // One of ours: the window's own hand holds it before the eye (client/own_held.hpp). What it
+      // throws is ours too; one that throws light has no model, and the slot's own light flies.
       if (!wear->own[w].empty()) {
         arm.has_held = q3_read_own_thing(r, wear->own[w], Q3OwnPlace::held, arm.held);
         arm.gripped = true;
+        const ge::classic::OwnArm* ours = ge::classic::own_arm(wear->own[w]);
+        arm.has_missile = ours != nullptr && !ours->missile.empty() &&
+                          q3_read_own_thing(r, ours->missile, Q3OwnPlace::shot, arm.missile);
         any = any || arm.has_held;
         continue;
       }

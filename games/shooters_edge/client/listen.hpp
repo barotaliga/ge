@@ -731,6 +731,9 @@ struct Missile {
   // A glowing ball the game's own drawer draws and lights: only its trail is the shared loop's
   // (`trail_only`, a nail of that game's too), and the way it flew for what it strikes.
   bool plasma = false, trail_only = false;
+  // A bomb of ours the game's own drawer draws: its fuse burns, the burning end here (map units).
+  bool fuse = false;
+  sh::Vec3f fuse_at{0, 0, 0};
   uint32_t tint = 0;    // the colour it shines in, 0xRRGGBB; 0 its kind's own
   bool streak = false;  // Quake II's blaster bolt (its blaster bit): specks behind it
   // Quake II's other marks by its effect bits (q2_look.hpp's Q2Look::Missile as a number: a

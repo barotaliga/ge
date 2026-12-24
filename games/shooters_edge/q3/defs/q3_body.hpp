@@ -229,8 +229,10 @@ inline bool q3_can_grab(int32_t game_type, int32_t item_index, bool dropped,
     case kQ3ItemPowerup:
       return true;
     case kQ3ItemAmmo:
-      return ps.ammo[item.tag] < q3_ammo_most(as) ||
-             (as != nullptr && as->also > 0 && ps.ammo[as->also] < q3_ammo_most(as));
+      if (as != nullptr)
+        for (const int32_t other : as->also)
+          if (other > 0 && ps.ammo[other] < q3_ammo_most(as)) return true;
+      return ps.ammo[item.tag] < q3_ammo_most(as);
     case kQ3ItemArmor:
       if (held == kQ3PowerScout) return false;
       if (as != nullptr && as->tier >= 0)
@@ -342,7 +344,9 @@ inline int32_t q3_pick_up(Q3PlayerState& ps, int32_t& health, int32_t item_index
     }
     case kQ3ItemAmmo:
       q3_add_ammo(ps, item.tag, amount, q3_ammo_most(as));
-      if (as != nullptr && as->also > 0) q3_add_ammo(ps, as->also, amount, q3_ammo_most(as));
+      if (as != nullptr)
+        for (const int32_t other : as->also)
+          if (other > 0) q3_add_ammo(ps, other, amount, q3_ammo_most(as));
       return q3_return_seconds(item, how);
     case kQ3ItemArmor: {
       if (as != nullptr && as->tier >= 0) {

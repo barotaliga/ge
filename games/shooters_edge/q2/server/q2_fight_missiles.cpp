@@ -131,7 +131,7 @@ void fight_missiles(Q2Server& s) {
       continue;
     }
     m.origin = to;
-    if (m.kind != SqShot::bfg) continue;
+    if (m.kind != SqShot::bfg || s.worn_ours) continue;  // our ball only bursts
     // The ball's lasers: every player within 256 it can see takes a light blow.
     for (int i = 0; i < sh::kMaxClients; i++) {
       if (i == m.owner || !fightable(s, i)) continue;

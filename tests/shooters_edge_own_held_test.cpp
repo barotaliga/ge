@@ -6,11 +6,13 @@
 #include "shooters_edge/client/own_held.hpp"
 
 #include <iterator>
+#include <string>
 #include <vector>
 
 #include "check.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/view/skins.hpp"
 #include "shooters_edge/view/weapons.hpp"
 
 namespace cl = shooters_edge::client;
@@ -58,8 +60,8 @@ TEST(another_games_rules_and_a_packs_own_guns_keep_theirs) {
   CHECK(!cl::own_held_asked(true, quake.game, set));
 }
 
-// Quake II keeps its set, ours in the four places that have one: it takes a set that holds those.
-TEST(quake_iis_set_takes_ours_where_it_has_the_places) {
+// Quake II has eleven weapons and one of ours for each: a set of its own is taken whole.
+TEST(quake_iis_set_is_ours_when_it_has_all_its_places) {
   const Window q2("q2");
   CHECK(cl::own_held_asked(true, q2.game, std::vector<ge::viewmodel::HeldModel>(11)));
   CHECK(!cl::own_held_asked(false, q2.game, std::vector<ge::viewmodel::HeldModel>(11)));
@@ -74,4 +76,32 @@ TEST(quake_iiis_window_holds_ours_when_it_has_no_set_of_its_own) {
   CHECK(!cl::own_held_asked(false, q3.game, {}));
   const std::vector<ge::viewmodel::HeldModel> given(1);
   CHECK(!cl::own_held_asked(true, q3.game, given));
+}
+
+// Every game's set of ours is on disk, a weapon a place, and goes to the graphics card whole: its
+// frames in one storage buffer, its skins in one atlas.
+TEST(each_games_set_of_ours_reads_and_fits_the_graphics_card) {
+  for (const auto& [game, places] : {std::pair{"q2", 11}, std::pair{"q3", 9}}) {
+    const std::vector<const view::WeaponLook*> looks = cl::own_looks(game);
+    CHECK_MSG(looks.size() == static_cast<size_t>(places), game);
+    if (std::find(looks.begin(), looks.end(), nullptr) != looks.end()) {
+      CHECK_MSG(false, std::string(game) + ": a place names no look of ours");
+      continue;
+    }
+    std::vector<ge::viewmodel::HeldModel> set;
+    std::string error;
+    CHECK_MSG(view::load_weapon_models(
+                  std::string(GE_SOURCE_DIR) + "/games/shooters_edge/content/models/view", looks,
+                  set, &error),
+              error);
+    CHECK_MSG(set.size() == looks.size(), game);
+    size_t frames = 0;
+    int64_t skins = 0;
+    for (const ge::viewmodel::HeldModel& m : set) {
+      for (const auto& f : m.frames) frames += f.positions.size() / 3 * 32;
+      skins += int64_t{m.skin.image.width} * m.skin.image.height;
+    }
+    CHECK_MSG(frames < size_t{128} << 20, std::string(game) + ": " + std::to_string(frames));
+    CHECK_MSG(skins <= int64_t{view::kHeldAtlasPx} * view::kHeldAtlasPx, game);
+  }
 }

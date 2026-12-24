@@ -41,6 +41,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_anim_play.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_hands.hpp"
 
 namespace ge::classic {
 
@@ -148,6 +149,8 @@ int32_t rtcw_left_to_fire_sp(const RtcwPlayerState& ps, bool no_weapon_clips);
 int32_t rtcw_left_to_fire_mp(const RtcwPlayerState& ps, bool no_weapon_clips);
 inline int32_t rtcw_left_to_fire(const RtcwPlayerState& ps, const RtcwMove& m,
                                  const RtcwMoveRules& rules) {
+  if (rtcw_worn_arm(m.worn, ps.weapon) != nullptr)
+    return rtcw_worn_rounds(ps, ps.weapon, rules.release);
   return rules.release == RtcwRelease::kMulti ? rtcw_left_to_fire_mp(ps, m.no_weapon_clips)
                                               : rtcw_left_to_fire_sp(ps, m.no_weapon_clips);
 }

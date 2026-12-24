@@ -6,6 +6,7 @@
 // ge:skill net shooter gen3
 // ge:test tests/rtcw_serve_test.cpp
 #include "shooters_edge/rtcw/net/rtcw_serve.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_arms.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -238,6 +239,7 @@ void RtcwServe<R>::rules_info_pairs(std::string& info) const {
 template <RtcwRelease R>
 void RtcwServe<R>::rules_system_pairs(std::string& info) const {
   serve_pair(info, "sv_cheats", rules.set.cheats ? "1" : "0");
+  if (gc::rtcw_worn(rules.set.wear, R) != nullptr) serve_pair(info, "sv_wear", rules.set.wear);
   if constexpr (R == RtcwRelease::kMulti) {
     serve_pair(info, "pmove_fixed", rules.set.cuts_moves ? "1" : "0");
     serve_pair(info, "pmove_msec", std::to_string(rules.set.step_ms));

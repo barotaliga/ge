@@ -117,8 +117,13 @@ wgpu::Texture picture_map(gpu::Device& device, const char* label,
           weight += a;
         }
         uint8_t* q = &next[4 * (size_t{y} * nw + x)];
+<<<<<<< HEAD
         for (int c = 0; c < 3; ++c) q[c] = static_cast<uint8_t>(sum[c] / weight + 0.5f);
         q[3] = static_cast<uint8_t>(sum[3] / 4 + 0.5f);
+=======
+        for (int c = 0; c < 3; ++c) q[c] = static_cast<uint8_t>(std::lround(sum[c] / weight));
+        q[3] = static_cast<uint8_t>(std::lround(sum[3] / 4));
+>>>>>>> origin/main
       }
     now.swap(next);
     w = nw;

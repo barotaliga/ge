@@ -1,0 +1,83 @@
+// The trigger with another game's weapon in the hands (rtcw_worn_hands.hpp).
+//
+// ge:summary Another game's weapon fired by its own clock from either release's hands
+// ge:keywords rtcw classic-remix worn-hands refire rounds clip reserve
+// ge:skill classic shooter
+// ge:test tests/rtcw_worn_arms_test.cpp
+#include "shooters_edge/rtcw/defs/rtcw_worn_hands.hpp"
+
+#include <algorithm>
+
+#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
+
+namespace ge::classic {
+
+namespace {
+
+struct Slots {
+  int32_t clip, carried;
+};
+Slots slots_of(int32_t weapon, RtcwRelease release) {
+  if (release == RtcwRelease::kSingle)
+    return {rtcw_sp_clip_slot(weapon), rtcw_sp_ammo_slot(weapon)};
+  const RtcwMpWeaponRow& row = rtcw_mp_weapon(weapon);
+  return {row.clip_of, row.ammo_of};
+}
+
+void show(RtcwPlayerState& ps, const RtcwMoveKeep& keep, int32_t clip, bool again) {
+  const int32_t was = ps.weapon_anim;
+  if (keep.weapon_anim_timer > 0 || (!again && (was & ~kRtcwAnimToggle) == clip)) return;
+  ps.weapon_anim = ((was & kRtcwAnimToggle) ^ kRtcwAnimToggle) | clip;
+}
+
+}  // namespace
+
+int32_t rtcw_worn_rounds(const RtcwPlayerState& ps, int32_t weapon, RtcwRelease release) {
+  const Slots s = slots_of(weapon, release);
+  return std::max(ps.ammo_clip[s.clip], 0) + std::max(ps.ammo[s.carried], 0);
+}
+
+void rtcw_worn_spend(RtcwPlayerState& ps, int32_t weapon, RtcwRelease release, int32_t rounds) {
+  const Slots s = slots_of(weapon, release);
+  const int32_t first = std::clamp(ps.ammo_clip[s.clip], 0, rounds);
+  ps.ammo_clip[s.clip] -= first;
+  ps.ammo[s.carried] = std::max(ps.ammo[s.carried] - (rounds - first), 0);
+}
+
+void rtcw_worn_trigger(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove& m,
+                       const RtcwMoveRules& rules, const RtcwBodyAnim& anim,
+                       const RtcwWornArm& arm) {
+  constexpr int32_t kEmptyMs = 500;   // until the next click
+  constexpr int32_t kStreamMs = 150;  // faster than this, the hands keep firing as one motion
+  constexpr double kHasty = 1.3;
+  const bool match = rules.release == RtcwRelease::kMulti;
+  const int32_t busy = match ? int32_t(kRtcwMpHandsFiring) : int32_t(kRtcwSpHandsFiring);
+  if ((m.cmd.buttons & kRtcwButtonAttack) == 0) {
+    if (ps.weapon_state == busy) show(ps, keep, kRtcwHandsIdle1, false);
+    ps.weapon_state = 0;
+    ps.weapon_time = ps.weapon_delay = 0;
+    return;
+  }
+  if (rules.reloading || ps.lean != 0) return;
+  ps.weapon_state = busy;
+  if (arm.cost > rtcw_worn_rounds(ps, ps.weapon, rules.release)) {
+    rtcw_add_event(ps, match ? kRtcwMpEventNoAmmo : kRtcwSpEventNoAmmo);
+    show(ps, keep, kRtcwHandsIdle1, false);
+    ps.weapon_time += kEmptyMs;
+    return;
+  }
+  rtcw_worn_spend(ps, ps.weapon, rules.release, arm.cost);
+  const bool stream = arm.gap_ms <= kStreamMs;
+  if (anim.event != nullptr) anim.event(anim.ctx, ps, kRtcwBodyFire, stream, true);
+  show(ps, keep, kRtcwHandsAttack1, !stream);
+  rtcw_add_event(ps, match ? kRtcwMpEventFire : kRtcwSpEventFire);
+  keep.released_fire = 0;
+  keep.last_fire_time = m.cmd.server_time;
+  const bool haste = ps.powerups[kRtcwPowerHaste] != 0;
+  ps.weapon_time += haste ? int32_t(double(arm.gap_ms) / kHasty) : arm.gap_ms;
+}
+
+}  // namespace ge::classic

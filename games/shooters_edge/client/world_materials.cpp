@@ -747,6 +747,13 @@ void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w, const b
                          w.portal->view.depth_view, frame);
 }
 
+void encode_materials_behind(const WorldMaterials& w, const ge::gpu::PipelineSet& pipelines,
+                             gr::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                             const gr::FrameTargets& targets, const gr::FrameGroup& frame) {
+  if (w.made_over && w.behind != nullptr)
+    ba::encode_sky_behind(*w.behind, pipelines, rec, encoder, targets, frame);
+}
+
 bool materials_over_drawn(const WorldMaterials& w) {
   const ba::MaterialDraw& d = w.read->over.draw;
   return w.made_over && d.calls.size() > d.portal_calls;
@@ -757,8 +764,6 @@ void encode_materials_over(ge::gpu::Device& device, WorldMaterials& w,
                            wgpu::CommandEncoder& encoder, const gr::FrameTargets& targets,
                            const gr::FrameGroup& frame) {
   if (!w.made_over) return;
-  if (w.behind != nullptr)
-    ba::encode_sky_behind(*w.behind, pipelines, rec, encoder, targets, frame);
   ba::encode_over(device, w.read->over, pipelines, rec, encoder, targets, frame);
 }
 

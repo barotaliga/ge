@@ -69,6 +69,7 @@
 #include "render/lava_air.hpp"
 #include "render/lights.hpp"
 #include "render/liquid_wade.hpp"
+#include "render/pool_light.hpp"
 #include "render/scene_copy.hpp"
 #include "render/slime.hpp"
 #include "water/contacts.hpp"
@@ -78,7 +79,7 @@
 
 namespace ge::render {
 
-inline constexpr int kLiquidOthers = 16;      // the other bodies a lava's air knows of (a frame's)
+inline constexpr int kLiquidOthers = 64;      // the other bodies a lava's air knows of (a frame's)
 inline constexpr uint32_t kLiquidGrid = 96;   // the slime's quads a side (slime.wgsl's override)
 inline constexpr int kLiquidRipples = 16;     // the ripple components a body draws
 inline constexpr int kGlowEntries = 32;       // the glow table's entries
@@ -194,11 +195,12 @@ struct LiquidGpuBody {
   float cover_info[4];
   uint32_t cover[kLiquidCoverWords / 4][4];
   float lava_tile[4];  // lava: its offset onto its lake's tile, m (render/lava.hpp); others held, 0
-  // THE OTHER BODIES on the screen this frame, the nearest first: their boxes and their levels. The
-  // air bends what lies behind it from a copy of the scene without a liquid in it, so a ray that
-  // lands on another body is left as it was drawn.
+  // THE OTHER BODIES seen through this one's air this frame, the nearest first: their boxes and
+  // their levels. The air bends what lies behind it from a copy of the scene without a liquid in
+  // it, so a ray that lands on another body is left as it was drawn.
   float others[kLiquidOthers][4];
   float other_levels[kLiquidOthers / 4][4];
+  PoolGpu pool;  // the living light on it (`set_liquid_light`)
 };
 
 // WHERE THE AIR STANDS over a body (`set_liquid_cover`): a grid over its box, `nx` by `nz` cells
@@ -289,6 +291,9 @@ void set_liquid_stirs(Liquids& liquids, std::span<const LiquidStir> stirs);
 // Body `index`'s air over `cover`'s open cells alone (an empty cover: over the whole box). Kept
 // over set_liquid_body.
 void set_liquid_cover(Liquids& liquids, int index, const LiquidCover& cover);
+// The living light on it this frame (render/pool_light.hpp), in place of `LiquidLook::room`; kept
+// over `set_liquid_body` until it is set again. An empty PoolGpu: `room` again.
+void set_liquid_light(Liquids& liquids, int index, const PoolGpu& light);
 // The body whose box holds (x, z) and whose level is within `reach` m of y, or -1.
 int liquid_body_at(const Liquids& liquids, double x, double y, double z, double reach = 2);
 // Something fell into body `index` at (x, z) now (the crust breaks at the lake's next step, so `t`,
