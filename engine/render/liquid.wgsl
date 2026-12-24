@@ -129,8 +129,8 @@ fn fs_air(in: ShimmerOut) -> AirOut {
               body.fume_light.w * tau_stirs * (0.55 + n);
     alpha = 1.0 - exp(-tau);
     let over = max(w.y - body.info.x, 0.0);
-    let room = in.white * (body.flow.w + 0.6 * body.flow.z);
-    let light = vec3f(room) + body.fume_light.rgb * (body.fume_albedo.w * exp(-over / 1.5));
+    let room = in.white * (room_at(w.xz, body.flow.w) + 0.6 * body.flow.z);
+    let light = room + body.fume_light.rgb * (body.fume_albedo.w * exp(-over / 1.5));
     c = min(body.fume_albedo.rgb * light, vec3f(60000.0));
   }
   var out: AirOut;

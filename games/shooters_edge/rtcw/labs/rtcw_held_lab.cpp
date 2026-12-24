@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "assets/model.hpp"
+#include "core/libm/libm.hpp"
 #include "lab/lab.hpp"
 #include "lab/model_view.hpp"
 #include "lab/raster.hpp"
@@ -113,7 +114,8 @@ void run(lab::Lab& l) {
   lab::ViewCam cam;
   cam.eye[2] = 0;
   cam.target[2] = 1;
-  cam.fov_deg = 2 * std::atan(std::tan(half) * kPanelH / kPanelW) * 180 / 3.14159265358979323846;
+  cam.fov_deg = 2 * ge::core::libm::atan(ge::core::libm::tan(half) * kPanelH / kPanelW) * 180 /
+                3.14159265358979323846;
   lab::ViewStyle style;
   style.floor = false;
   int loaded = 0;
