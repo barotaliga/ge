@@ -106,6 +106,7 @@ class RtcwTester {
   int32_t cools_ = 0;         // until then the big gun, run hot, is put away
   uint32_t loads_ = 0;        // how often he has gone back to a save
   int32_t saved_ = 0;         // when he last saved, or went on from there
+  int32_t won_ = 0;           // when the giant he fought last fell
   int32_t holds_since_ = -1;  // he waits before what hurts now and then
   struct Hurt {
     int32_t entity = 0, at = 0;  // last seen on, level ms
