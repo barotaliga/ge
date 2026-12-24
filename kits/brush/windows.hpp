@@ -10,11 +10,12 @@
 // - `taken`: the faces the glass is drawn in place of. A painted window's wall is still drawn (the
 //   glass lies over it), so it is not among them.
 // - THE PICTURE is read once a texture, from the game's own pixels, never an enlarged copy.
-// - THE TELEPORTERS' FACES (`portal_face`: a teleporter's liquid, a field a map's reader marked) come
+// - THE TELEPORTERS' FACES (`portal_face`: a teleporter's liquid, a field a map's reader marked)
+// come
 //   along as standing water (glass::Face::portal), with or without a window in the map: the two
 //   share the kept rooms and the mirror. A map stores a liquid's face twice, seen from without and
-//   from within; the water has the outer one alone. A field drawn as an upright round mesh is planned
-//   as a column of water (glass::add_column); any other curve or mesh stays the map's
+//   from within; the water has the outer one alone. A field drawn as an upright round mesh is
+//   planned as a column of water (glass::add_column); any other curve or mesh stays the map's
 //   (`WindowPlan::portals_left`).
 //
 // ge:summary A classic map's windows and teleporters planned as panes of glass and standing water

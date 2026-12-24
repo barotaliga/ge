@@ -69,7 +69,9 @@ void blow_portals(gr::PortalWater& water, const double at[3]) {
   for (gr::PortalWater::Pool& p : water.pools) {
     const ge::glass::Sheet& s = water.plan.sheets[p.front];
     const double d[3] = {at[0] - s.middle.x, at[1] - s.middle.y, at[2] - s.middle.z};
-    const auto along = [&](const ge::core::Vec3& a) { return d[0] * a.x + d[1] * a.y + d[2] * a.z; };
+    const auto along = [&](const ge::core::Vec3& a) {
+      return d[0] * a.x + d[1] * a.y + d[2] * a.z;
+    };
     const double x = along(s.across), y = along(s.up), z = along(s.normal);
     const double in[2] = {std::clamp(x, -s.half[0], s.half[0]),
                           std::clamp(y, -s.half[1], s.half[1])};
@@ -122,7 +124,8 @@ void take_world_glass(ge::gpu::Device& d, WorldDraw& f, ba::Options& o) {
     bind_world_glass(d, f);
   }
   // The teleporters as water where their light field would be (r_teleports), unless the player
-  // looks through them at the far end (r_teleports_view), or the map has one no sheet can stand for.
+  // looks through them at the far end (r_teleports_view), or the map has one no sheet can stand
+  // for.
   const bool water = f.portals && o.teleport_field && !o.teleport_view && !f.from_above &&
                      f.glass->windows.portals_left == 0;
   if (f.glass) ba::take_panes(f.bsp, *f.glass, on, water);

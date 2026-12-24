@@ -379,13 +379,19 @@ gone when the pane is shot out.
 - **`r_glass`** 1 to 3: how many rooms are mirrored and how finely, by `r_quality`. The modern look always
   has the glass; the flat windows are the original look's (`r_quality 0`, `vid_classic 1`).
 
-**A teleporter's flat face** is water standing upright under `r_teleports` (`docs/rendering.md` § Portal
+**A teleporter's face** is water standing upright under `r_teleports` (`docs/rendering.md` § Portal
 water): seen through, mirroring whoever comes near and reaching out round them.
 
 - **Found** with the windows (`kits/brush/windows.hpp`'s `portal_face`), in a map with no window too: a
-  liquid named as a teleporter, or a material's teleporter. One drawn as a curve or a mesh (Quake III
-  Arena's round columns) keeps the shimmering field, and so does the whole map it stands in.
+  liquid named as a teleporter, or a material's teleporter. An upright round mesh (Quake III Arena's
+  teleporters) is a column of it (`column_of`), turned to the eye each frame; a face of any other shape
+  keeps the shimmering field, and so does the whole map it stands in.
 - **Stirred** by `FxFrame::portals` (`client/world_fx_portals.cpp`): every round, rail, held bolt and
   missile that goes through, a blast beside it, whoever steps in, and whoever arrives with one at his
   back. What it shows changes no rule: nobody is held by it.
 - **Not drawn** from above (the live map) nor under `r_teleports_view`, whose far end shows in its place.
+- **Coming out** of a teleporter (`client/warps.hpp`'s `WarpWay`) goes by what stands at its end
+  (`classic/teleporters.hpp`'s `teleport_exits`): water within reach splashes and he is simply there; a
+  dry pad builds him up from dust and glowing flakes, feet first in 0.8 s, his own weapon with him, a
+  lamp in his middle while he glows (`render/assemble.hpp`, `r_warps`; no flakes without
+  `r_particles`). A shot fired shows the weapon whole at once. A spawn keeps its own arrival.

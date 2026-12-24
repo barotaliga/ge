@@ -64,12 +64,13 @@ const SwitchSpec kSwitches[] = {
      "splashes. Off: a still surface.",
      &S::wade},
     {"r_teleports", "LIQUIDS AND SKY", "TELEPORTERS",
-     "A teleporter's flat face is water standing upright: you see through it, it mirrors you, "
+     "A teleporter's face is water standing upright: you see through it, it mirrors you, "
      "reaches for whoever comes near and splashes at shots and at players going in and out. Any "
      "other is a shimmering field. Off: the pack's warped picture.",
      &S::teleports},
     {"r_teleports_lit", "LIQUIDS AND SKY", "LIT TELEPORTERS",
-     "A teleporter drawn as a field lit by the room it stands in, dim in a dark one. Off: it shines at "
+     "A teleporter drawn as a field lit by the room it stands in, dim in a dark one. Off: it "
+     "shines at "
      "full brightness wherever it is.",
      &S::teleports_lit},
     {"r_teleports_view", "LIQUIDS AND SKY", "TELEPORTER WINDOWS",
@@ -116,7 +117,8 @@ const SwitchSpec kSwitches[] = {
      "The lightning gun's bolt as a live, branching beam. Off: the pack's bolt models.", &S::beams},
     {"r_warps", "EFFECTS", "TELEPORT DUST",
      "A player teleporting away crumbles into ash the wind takes, and one arriving or spawning is "
-     "blown back in out of it. Off: the pack's teleport flash, the player there at once.",
+     "blown back in out of it. One who steps out on a teleporter pad is built up from glowing "
+     "flakes, feet first. Off: the pack's teleport flash, the player there at once.",
      &S::warps},
     {"r_respawns", "EFFECTS", "ITEM RESPAWNS",
      "Half a second before an item comes back it shows as a blue hologram that fills in until it "

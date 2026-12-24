@@ -197,8 +197,8 @@ The exit and each map's score: `docs/goals/M71.md`.
 | A fixed 8-bit picture | the modern look; Quake's classic look keeps it by `palette_grade`, chosen, not forced; Quake II's classic look is full colour, as its renderer drew |
 | A tone curve's toe on painted-dark textures | neither look has it (`PostSettings::toe`): it sank the classic games' greys and blues to brown |
 | Liquids as flat warped faces | bodies of our water and liquids (`bsp_liquids.hpp`) |
-| A teleporter's water with no splash, or none at all | hand every shot, missile and warp to `FxFrame::portals` (`client/world_fx_portals.cpp`); its face is told by `portal_face` (`brush/windows.hpp`): a liquid named as a teleporter, or a material's `portal`; a curved or mesh field keeps the field |
-| A teleport drawn with another game's fog | each game's own arrival effect; `r_warps` adds the dust |
+| A teleporter's water with no splash, or none at all | hand every shot, missile and warp to `FxFrame::portals` (`client/world_fx_portals.cpp`); its face is told by `portal_face` (`brush/windows.hpp`): a liquid named as a teleporter, or a material's `portal`; an upright round mesh is a column (`column_of`), any other shape keeps the field |
+| A teleport drawn with another game's fog | each game's own arrival effect; `r_warps` adds the dust, and builds up whoever comes out on a dry pad: the teleporters' ends are told by `teleport_exits` (`classic/teleporters.hpp`) |
 
 ## Gaps
 

@@ -160,9 +160,8 @@ std::vector<sh::Vec3f> teleport_exits(const ge::brush::Map& map) {
     for (const ge::brush::Entity& to : map.entities) {
       if (to.get("targetname") != target) continue;
       const sh::Vec3f at = vec_of(to.get("origin"));
-      if (std::ranges::none_of(out, [&](const sh::Vec3f& o) {
-            return o.x == at.x && o.y == at.y && o.z == at.z;
-          }))
+      if (std::ranges::none_of(
+              out, [&](const sh::Vec3f& o) { return o.x == at.x && o.y == at.y && o.z == at.z; }))
         out.push_back(at);
     }
   }

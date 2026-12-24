@@ -23,6 +23,7 @@
 #include "detail/surfaces.hpp"
 #include "detail/vec.hpp"
 #include "prof/zones.hpp"
+#include "render/assemble.hpp"
 #include "shooter/hull.hpp"
 #include "shooter/trace.hpp"
 #include "shooters_edge/app/monster_fx.hpp"
@@ -305,6 +306,26 @@ fx::Dust player_dust(const sh::Vec3f& origin, const sh::Vec3f& angles, int entit
   return d;
 }
 
+ge::render::MorphWarp built_warp(double age_s, const fx::Dust& d, float flakes) {
+  ge::render::AssembleLook look;
+  look.body_s = kBuiltS;
+  look.flakes = flakes;
+  return ge::render::assemble_body(look, age_s, float(d.low), float(d.high), d.warp.seed);
+}
+
+void building_light(double age_s, const Placed& m, FxFrame& out) {
+  constexpr double kBright = 3, kReachM = 3.5;
+  const ge::render::AssembleLook look;
+  const double glow = double(ge::render::assemble_glow(look, age_s));
+  if (glow <= 0) return;
+  effects::Light l;
+  put(engine_point(m.origin), l.pos);
+  l.radius = kReachM;
+  l.entity = m.entity;  // he glows of himself
+  for (int k = 0; k < 3; ++k) l.colour[k] = kBright * glow * double(look.glow[k]);
+  out.lights.push_back(l);
+}
+
 FxSwitches fx_switches(const look::Picture& picture) {
   FxSwitches s;
   s.lerp.frames = picture.lerp_models;
@@ -583,31 +604,15 @@ void fx_begin_within(const FxScene& l, FxState& s) {
 }
 
 // How `m`, arriving by `w`, is drawn at `t`: swept in with the dust, or built of its own flakes.
-MorphWarp arriving_warp(const FxState& s, const Warp& w, const Placed& m, double t, bool pitch_up) {
+ge::render::MorphWarp arriving_warp(const FxState& s, const Warp& w, const Placed& m, double t,
+                                    bool pitch_up) {
   const fx::Dust d = player_dust(m.origin, m.angles, m.entity, pitch_up);
   if (w.way == WarpWay::built) {
-    ge::render::AssembleLook look;
-    look.body_s = kBuiltS;
-    look.flakes = s.on.flakes;
-    return ge::render::assemble_body(look, t - w.t0, float(d.low), float(d.high), d.warp.seed);
+    return built_warp(t - w.t0, d, s.on.flakes);
   }
-  MorphWarp warp = d.warp;
+  ge::render::MorphWarp warp = d.warp;
   warp.shown = float(warp_shown(w, t));
   return warp;
-}
-
-// The light of the pieces landing on one who is built up, in his middle.
-void building_light(const FxState& s, const Warp& w, const Placed& m, double t, FxFrame& out) {
-  constexpr double kBright = 6, kReachM = 4;
-  const ge::render::AssembleLook look;
-  const double glow = double(ge::render::assemble_glow(look, t - w.t0));
-  if (glow <= 0 || !s.on.warps) return;
-  effects::Light l;
-  put(engine_point(m.origin), l.pos);
-  l.radius = kReachM;
-  l.entity = m.entity;  // he glows of himself
-  for (int k = 0; k < 3; ++k) l.colour[k] = kBright * glow * double(look.glow[k]);
-  out.lights.push_back(l);
 }
 
 // The players' warps: who arrived and who left, the local player placed as the world would,
@@ -693,8 +698,17 @@ void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& o
       const double age = t - w.t0, was = w.t0 >= t ? -1 : std::max(t - dt - w.t0, 0.0);
       if (w.way == WarpWay::water) continue;  // the splash hides him
       if (w.arriving && w.way == WarpWay::built) {
-        building_light(s, w, placed_of(w.entity), t, out);
-        continue;  // his flakes are his figure's own
+        const Placed m = placed_of(w.entity);
+        building_light(t - w.t0, m, out);
+        const bool by_game = std::ranges::any_of(
+            out.game_bodies, [&](const Placed& b) { return b.entity == w.entity; });
+        if (!by_game || w.entity == own || s.on.flakes <= 0) continue;
+        // His flakes are his figure's own but where the game draws it: thrown here then.
+        static const fx::Landing kLanding(+[](double share) { return share * kBuiltS; });
+        fx::Dust d = player_dust(m.origin, m.angles, w.entity, pitch_up);
+        d.warp = built_warp(age, d, s.on.flakes);
+        fx::dust_in(d, was, age, kLanding, s.seed++, &out.births);
+        continue;
       }
       if (w.arriving) {
         // His own arrival throws no ash: it would gather before his eyes as he must aim.

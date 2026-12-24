@@ -32,13 +32,13 @@ namespace {
 // How hard each strikes the water: 1 is a bullet.
 constexpr double kPellet = 0.35, kBullet = 1, kRail = 2.5, kBolt = 0.6;
 constexpr double kNail = 0.6, kGrenade = 3, kRocket = 4, kThrown = 1;
-constexpr double kBoltEveryS = 0.1;  // a held bolt strikes it this often
-constexpr double kJumpM = 10;        // a missile that moved this far in a frame jumped
-constexpr double kPastEndM = 0.8;    // how far a missile's last way runs on, at most
-constexpr double kTakenM = 2;        // who left this near a face went into it
+constexpr double kBoltEveryS = 0.1;               // a held bolt strikes it this often
+constexpr double kJumpM = 10;                     // a missile that moved this far in a frame jumped
+constexpr double kPastEndM = 0.8;                 // how far a missile's last way runs on, at most
+constexpr double kTakenM = 2;                     // who left this near a face went into it
 constexpr double kOutBackM = 4, kOutNearM = 1.2;  // who came out of one stands no farther off
-constexpr float kExitUnits = 48;  // who appears this near a teleporter's way out came by it
-constexpr double kInMs = 5, kOutMs = 6;           // how fast, m/s
+constexpr float kExitUnits = 48;         // who appears this near a teleporter's way out came by it
+constexpr double kInMs = 5, kOutMs = 6;  // how fast, m/s
 
 void shot(FxFrame& out, const double from[3], const double to[3], double weight) {
   PortalShot s;
@@ -114,8 +114,7 @@ void portal_round(const FxState& s, const sh::Vec3f& from, const sh::Vec3f& at,
   static const ge::render::StrikeRound* const kSlugRound = ge::render::strike_round("round.slug");
   if (s.models == nullptr || s.models->portals == nullptr) return;
   // A nail, a bolt and a slug are told by their own flight and line; a blade flies nowhere.
-  if (round.nail_m > 0 || round.melt > 0 || round.cut_m > 0 || round.id == kSlugRound->id)
-    return;
+  if (round.nail_m > 0 || round.melt > 0 || round.cut_m > 0 || round.id == kSlugRound->id) return;
   double a[3], b[3];
   put(engine_point(from), a);
   put(engine_point(at), b);

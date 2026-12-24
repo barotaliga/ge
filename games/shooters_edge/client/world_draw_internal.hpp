@@ -283,7 +283,7 @@ struct WorldDraw {
   WorldModels models;
   std::vector<ge::shooter::Vec3f> exits;  // WorldModels::exits
   bool exits_read = false;
-  bool held_plain = false;  // his weapon stopped being built: he fired it or put it away
+  bool held_plain = false;        // his weapon stopped being built: he fired it or put it away
   std::vector<ba::Mover> movers;  // this frame's (place_brushes)
   gr::HeldModels held;
   ge::viewmodel::Placement last_place;                 // the weapon's placement a frame ago
@@ -321,7 +321,7 @@ struct WorldDraw {
   ge::brush::WindowPlan windows;
   std::unique_ptr<ba::BspGlass> glass;
   std::unique_ptr<gr::PortalWater> portals;  // the map's teleporters as water, made with `glass`
-  int glass_level = 0;  // r_glass's level `glass` was made at
+  int glass_level = 0;                       // r_glass's level `glass` was made at
   gr::FrameGroup glass_figures_frame;
   WorldExtrasPtr extras;  // the modern look's water, liquids and flames (a map's only)
   // A 46 map's materials (world_materials.hpp): the classic picture, or the stages played over
@@ -545,10 +545,11 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
 }
 
 // The weapon's draw this frame: its model and placement, lit by the floor's light under the eye,
-// its own flash and the room's lights the gun sees (r_viewmodel_light; world_held.cpp).
+// its own flash and the room's lights the gun sees (r_viewmodel_light; world_held.cpp); built up in
+// his hands while he is (FxFrame::held_built_s).
 ge::render::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
-                               const ge::render::FrameView& view, bool engine_fire, float shown,
-                               std::span<const effects::Light> moment);
+                               const ge::render::FrameView& view, bool engine_fire,
+                               const FxFrame& fx, std::span<const effects::Light> moment);
 
 // The frame's hits handed to the strikes' pass and the pass made ready (world_draw_strikes.cpp).
 void prepare_world_strikes(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,

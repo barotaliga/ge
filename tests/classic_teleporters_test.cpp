@@ -127,3 +127,20 @@ TEST(push_triggers_set_the_speed_their_way_times_ten_and_quake_ii_holds_each_axi
   gc::q2_push_state(s, q2[0]);
   CHECK(s.velocity[2] == 4000 && (s.flags & gc::kSqOnGround) == 0);
 }
+
+// Where a teleporter sends is a way out, of every family's entities; a spawn is none, and a place
+// two teleporters share is told once.
+TEST(the_ways_out_are_the_teleporters_targets) {
+  gb::Map m;
+  m.entities = {
+      ent({{"classname", "trigger_teleport"}, {"target", "a"}}),
+      ent({{"classname", "misc_teleporter"}, {"target", "a"}}),
+      ent({{"classname", "info_teleport_destination"}, {"targetname", "a"}, {"origin", "8 16 24"}}),
+      ent({{"classname", "info_player_deathmatch"}, {"origin", "64 0 0"}}),
+      ent({{"classname", "trigger_relay"}, {"target", "b"}}),
+      ent({{"classname", "info_null"}, {"targetname", "b"}, {"origin", "1 1 1"}}),
+  };
+  const auto out = gc::teleport_exits(m);
+  CHECK(out.size() == 1);
+  CHECK(!out.empty() && out[0].x == 8 && out[0].y == 16 && out[0].z == 24);
+}

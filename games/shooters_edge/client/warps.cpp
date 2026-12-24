@@ -58,8 +58,8 @@ void watch_warps(WarpWatch& w, std::span<const Body> now, double t, double dt,
 
 bool teleported(const WarpWatch& w, const Warp& arrival) {
   return arrival.arriving && std::ranges::any_of(w.live, [&](const Warp& v) {
-    return v.entity == arrival.entity && !v.arriving && v.t0 == arrival.t0;
-  });
+           return v.entity == arrival.entity && !v.arriving && v.t0 == arrival.t0;
+         });
 }
 
 const Warp* arrival_of(const WarpWatch& w, int entity) {

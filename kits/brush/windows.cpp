@@ -17,10 +17,10 @@ namespace {
 
 using core::Vec3;
 
-constexpr int32_t kSolidBit = 1;            // a 38 or a 46 brush's contents: stone
+constexpr int32_t kSolidBit = 1;              // a 38 or a 46 brush's contents: stone
 constexpr int32_t kLiquidBits = 8 | 16 | 32;  // and lava, slime, water
-constexpr int32_t kLightThrough = 1 << 29;  // a 46 brush light passes: a pane, a grate
-constexpr float kLookRound = 4;             // units off a sheet its rooms' clusters are taken
+constexpr int32_t kLightThrough = 1 << 29;    // a 46 brush light passes: a pane, a grate
+constexpr float kLookRound = 4;               // units off a sheet its rooms' clusters are taken
 constexpr uint32_t kLeavesMost = 64;
 // Common window glass, for a pane whose picture says nothing of it.
 constexpr uint32_t kPaleSide = 8;
@@ -67,7 +67,8 @@ bool liquid_at(const Map& m, const float p[3], uint32_t model) {
 bool from_within(const Map& m, const Surface& s, uint32_t model) {
   float mid[3] = {0, 0, 0};
   for (uint32_t i = 0; i < s.count; ++i)
-    for (int k = 0; k < 3; ++k) mid[k] += m.vertices[m.indices[s.first + i]].pos[k] / float(s.count);
+    for (int k = 0; k < 3; ++k)
+      mid[k] += m.vertices[m.indices[s.first + i]].pos[k] / float(s.count);
   const float* n = m.vertices[m.indices[s.first]].nrm;
   float before[3], behind[3];
   for (int k = 0; k < 3; ++k) before[k] = mid[k] + n[k], behind[k] = mid[k] - n[k];

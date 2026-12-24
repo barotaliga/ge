@@ -183,18 +183,20 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
   call.from = played ? 3 : 1;
   call.held = mesh.shown == 1;
   // Coming into being: every draw of it dissolves alike. Burning: every draw chars alike. Both
-  // read the mesh's own frame in metres (the warp's last word).
+  // read the mesh's own frame in metres (`warp_from`'s last word).
   const bool warped = mesh.warp.shown < 1;
   const ge::render::MorphBurn& b = mesh.burn;
   const bool burnt = b.charred > 0 || b.embers > 0 || b.etched > 0;
   float warp[16] = {};
   ge::render::pack_warp(mesh.warp, warp);
-  warp[15] = float(kUnitM);
   const auto keep = [&](StageRecord record) {
     place_record(pass.eye.at, &mesh.place, &record);
     std::copy_n(mesh.rise, 3, record.rise);  // its fog and lights move with its flames
     record.morph = morph;
-    if (warped || burnt) std::copy_n(warp, 16, record.warp);
+    if (warped || burnt) {
+      std::copy_n(warp, 16, record.warp);
+      record.warp_from[3] = float(kUnitM);
+    }
     if (warped) std::copy_n(mesh.warp_from, 3, record.warp_from);
     if (burnt) {
       record.burn[0] = b.charred;
@@ -223,7 +225,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
       call.second_picture = uint32_t(sm.surface);
       record.combine = kCombineSurface;
       record.layers[1] = record.layers[0];
-      record.warp[15] = float(kUnitM);
+      record.warp_from[3] = float(kUnitM);
     }
     StagePart parts[kStageParts];
     const int count = stage_parts(d.over, m, stage, parts, true);

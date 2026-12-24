@@ -1021,7 +1021,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // prongs in place of the file's.
     const FxSwitches on = fx_switches(*f.picture);
     gr::HeldDraw draw =
-        held_draw(f, *held, view, on.muzzles || (held->arc && on.beams), fx.held_shown, lights);
+        held_draw(f, *held, view, on.muzzles || (held->arc && on.beams), fx, lights);
     // Its skin filtered as the world's textures are (r_texturemode; vid_ref gl's look and the
     // modern one: between texels), crisp where they are (vid_ref soft).
     draw.smooth = !o.crisp;

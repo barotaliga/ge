@@ -786,8 +786,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     // through in view, what lies past it may be missing from the set, so every face is drawn.
     // A teleporter drawn as water is seen through too, though none of it is drawn here.
     const uint32_t liquids = see_through_liquids(o);
-    const uint32_t through =
-        liquids | (o.teleport_water && o.mode == Mode::v2 ? 1u << kTele : 0u);
+    const uint32_t through = liquids | (o.teleport_water && o.mode == Mode::v2 ? 1u << kTele : 0u);
     if (o.pvs && s.map.family != Family::v46 && through != 0 && may_show(through)) {
       by_sight = false;
       prepare_bsp_cull(device, d.cull, s, view.eye, false, d.areas, own_water, asks);

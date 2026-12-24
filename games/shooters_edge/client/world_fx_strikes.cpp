@@ -40,7 +40,6 @@
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_fx_internal.hpp"
-#include "shooters_edge/client/world_fx_internal.hpp"
 
 namespace shooters_edge::client {
 

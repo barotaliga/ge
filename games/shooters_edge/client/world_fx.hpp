@@ -18,10 +18,10 @@
 //   (`arrival_s`, r_arrival). One who comes out of a teleporter at a DRY far end is BUILT there
 //   instead, feet first, of dust and glowing flakes (render/assemble.hpp), a lamp in his middle
 //   while he glows, and the local player's weapon in his hands with him (`held_built_s`); one who
-//   goes into or comes out of a teleporter's WATER only splashes (world_fx_portals.cpp). That is the enhanced warp (`FxSwitches::warps`: r_warps in the
-//   modern look); off, the original: the figure there or gone at once and the teleport's fog at
-//   each end (in a campaign the program's own; with the dust on, the program's fog at a player's
-//   warp is left out).
+//   goes into or comes out of a teleporter's WATER only splashes (world_fx_portals.cpp). That is
+//   the enhanced warp (`FxSwitches::warps`: r_warps in the modern look); off, the original: the
+//   figure there or gone at once and the teleport's fog at each end (in a campaign the program's
+//   own; with the dust on, the program's fog at a player's warp is left out).
 // - THE SCREEN'S BLEND: the liquid round the eye (the player's `waterlevel` and `watertype`), and
 //   a hit's flash, fading: in a campaign off the blows the program reported (Listen::blows: the
 //   blood red, what the armour took a duller amber), in a match off the health lost.
@@ -59,6 +59,7 @@
 // ge:keywords r_trails r_hits r_decals marks scorch bullet-hole burns mark_burns r_arrival
 // ge:keywords pointparticles trailparticles named-effect warp spawn-effect teleport-effect
 // ge:keywords respawn ghost materialize dematerialize player_dust dust ash held_shown
+// ge:keywords built_warp building_light held_built_s dry-pad
 // ge:keywords fx-scene fx_scene demo-effects load_effects particles-fx scripted-effects
 // ge:skill render shooter
 #pragma once
@@ -767,6 +768,12 @@ struct FxFrame {
 effects::Dust player_dust(const sh::Vec3f& origin, const sh::Vec3f& angles, int entity,
                           bool pitch_up = true);
 
+// The warp of a body `age_s` into being built at a teleport's dry far end, standing as `d` has it;
+// `flakes` the share of its flakes thrown.
+ge::render::MorphWarp built_warp(double age_s, const effects::Dust& d, float flakes);
+// The light of the pieces landing on `m` then, in his middle.
+void building_light(double age_s, const Placed& m, FxFrame& out);
+
 // One frame of a warp's ash on `d`, `was` to `age` s into it (`was` < 0: its first frame): blown
 // in to land on the body as it appears, or off it as the cut passes.
 void warp_dust(const Warp& w, const effects::Dust& d, double was, double age, uint32_t seed,
@@ -891,8 +898,7 @@ bool strike_map(const FxScene& l, FxState& s, const sh::Vec3f& from, const sh::V
 bool portal_near(const FxState& s, const double at[3], double within);
 // Whether who arrived at `at` (world m) looking along `yaw` (radians, the map's) came out of a
 // teleporter: a face within reach, or behind his back; `out` the crossing on it.
-bool came_through(const ge::glass::Plan& plan, const double at[3], double yaw,
-                  PortalCrossing& out);
+bool came_through(const ge::glass::Plan& plan, const double at[3], double yaw, PortalCrossing& out);
 // A BLAST UNDER WATER (r_explosions): `normal` the surface it went off against or null, as its
 // globe of gas into `out.globes` and its flash; false in the air.
 bool blast_under_water(const FxScene& l, FxState& s, const ge::render::Blast& blast,
