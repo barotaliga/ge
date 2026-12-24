@@ -164,8 +164,9 @@ TEST(two_guns_and_a_rack_of_rockets_fire_from_every_barrel) {
   auto jorg = range("monster_jorg");
   std::vector<Shown> got = fire(*jorg, 2, 4);
   CHECK(got.size() == 2 && got[0].value == 124 && got[1].value == 130);
-  CHECK(near(got[0].at, jorg->e().origin + sh::Vec3f{-78.5f, -47.1f, 96}));
-  CHECK(near(got[1].at, jorg->e().origin + sh::Vec3f{-78.5f, 46.7f, 96}));
+  CHECK(near(got[0].at, ai::gun_at(jorg->e(), gc::q2_muzzle(124))));
+  CHECK(near(got[1].at, ai::gun_at(jorg->e(), gc::q2_muzzle(130))));
+  CHECK(got[0].at.y < jorg->e().origin.y && got[1].at.y > jorg->e().origin.y);  // left, right
   for (const gc::Q2Pack pack : {gc::Q2Pack::base, gc::Q2Pack::ground_zero}) {
     auto hornet = range("monster_boss2", 0, pack);
     got = fire(*hornet, 3);
@@ -211,7 +212,9 @@ TEST(what_stands_between_a_monster_and_its_muzzle_takes_the_shot) {
 // move as each ends.
 TEST(the_berserkers_spike_and_club_play_their_own_frames) {
   const gc::SqMonsterPoses* t = gc::sq_monster_poses("monster_berserk");
-  CHECK(t != nullptr && t->attack[0][0].first == 76 && t->attack[0][0].last == 83);
+  CHECK(t != nullptr);
+  if (t == nullptr) return;
+  CHECK(t->attack[0][0].first == 76 && t->attack[0][0].last == 83);
   CHECK(t->attack[1][0].first == 84 && t->attack[1][0].last == 95 && t->attack[0][1].none());
   const int lands[2] = {79, 92};
   for (int blow = 0; blow < 2; blow++) {

@@ -170,6 +170,12 @@
       "why": "struct, names, numbers: the move checksum's 1024 key bytes, a wire constant of Quake II's protocol 34: a server refuses a move whose checksum byte was made with any other bytes. One table of bytes and nothing else in the file; the checksum routine that reads it (q2_net.cpp) is ours and passes"
     },
     {
+      "file": "games/shooters_edge/q2/defs/q2_muzzles.hpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "numbers: kRuns, where each monster-flash value of Quake II's protocol (1 to 210) stands off its monster: a client is sent the value alone and puts the flash at that place, and each is the barrel of the game's own model, so a shot from anywhere else leaves beside its flash and its gun. Data in runs of our own row type, under the source's copyright line; which gun a shot is (kGuns, q2_gun_of) and how it leaves are ours"
+    },
+    {
       "file": "games/shooters_edge/q2/client/q2_temp_fx.hpp",
       "name": "(file scope)",
       "level": "fail",
