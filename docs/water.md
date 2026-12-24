@@ -484,6 +484,25 @@ What it does not do: a wake past the wide window is not drawn, a ring throws its
 the fine window (4 m round the eye whole, gone by 4.7 m), the sea's own net repeats every 10 m, and
 the game reads nothing of it back: what floats and swims asks `water::sample`, as before.
 
+## Standing water (`engine/water/standing`, M143)
+
+A sheet of water held upright in a frame, as a teleporter's is. It is its own small simulation, not a
+body of `WaterWorld`: nobody floats or swims in it, and it pushes nobody.
+
+- **Waves**: one height field for both faces (a dent in the front is a bulge at the back), a wave equation
+  with a pull back to flat at a fixed 120 Hz; the frame turns the waves back; slow breaths of its own keep
+  it alive.
+- **The reach**: from `sees` metres the water swells toward a body; over the last metre arms rise round the
+  body's outline, sway, and lean in over it. Each body's hold runs after its distance on a loose spring, so
+  the arms lag, overshoot and let go with a ring.
+- **The splash**: a crown (`StandingCrown`, a ragged wall that opens and sinks, then a jet from its middle)
+  and drops off its points. A drop flies out, slows, and is drawn back into the sheet, where it makes a
+  ring.
+- **Round** (`StandingWater::round`): the sheet's left and right edges are one, so rings, arms, crowns and
+  drops run on over the seam; a column's water.
+- `standing_field` gives a drawer height, slopes and lean a cell; `render/portal_water.hpp` draws it
+  (`docs/rendering.md` § Portal water).
+
 ## Drawn (`engine/render/water*`, M24g–M24i)
 
 **Built (M24g, `engine/render/water.hpp`).** Two passes after the opaque scene, the sky and the
@@ -1258,6 +1277,7 @@ never read back by the simulation.
 | `free --water` | drive | M24l3 | Fall Line: the bot near and into water on the free ride |
 | `real-hints` | picture | M24l2, M24l5 | Each real face's lifts, pistes, woods, lakes (the lakes' count and area) and streams (their count and length); a face named alone drawn with its lakes in blue and its streams in cyan; `--bake --water` reads the water off the open map data into the tree's hints |
 | `world --face` | picture | M24l2, M24l5 | Fall Line's frame on a real face's ski area with its mapped lakes and streams laid, iced by `--day`; the `tarn` views frame the largest lake, the `stream` views follow the longest stream; `--reservoir` lays a dealt map's reservoir and the `reservoir` views look up it from its dam |
+| `gpu-portal-water` | picture | M143 | A teleporter's standing water: straight on, aslant, reaching for somebody, a tenth of a second after a shot and after somebody went in, and as a round column; the ring's height, the drops and the reach by distance as rows; any scene file's portals with `--scene`, `--what` and `--film` |
 | `liquids`, `gpu-lava`, `gpu-slime` | picture | M30 | The other liquids: lava and slime (`docs/liquids.md` § Labs) |
 
 ## Sources
