@@ -837,6 +837,11 @@ bool under_raised(const Pilot& p, const PilotSense& s, int32_t m) {
          (feet < std::min(now->absmin.z + kStepHeight, now->absmax.z - kStepHeight) || inside);
 }
 
+bool leads_back(std::span<const int32_t> route, int32_t from) {
+  const auto first = route.first(std::min<size_t>(route.size(), 2));
+  return std::find(first.begin(), first.end(), from) != first.end();
+}
+
 bool on_car_floor(const PilotSense& s, int32_t m) {
   const NavMover* now = m >= 0 ? mover_of(s.movers, m) : nullptr;
   if (now == nullptr) return false;

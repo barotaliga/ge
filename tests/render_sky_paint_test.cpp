@@ -78,6 +78,21 @@ TEST(a_paints_light_is_its_mood) {
   CHECK(sum(r::paint_light(paint_of("pitch"))) > 0);
 }
 
+TEST(the_earthly_skies_run_from_night_to_day) {
+  const r::PaintColour night = r::paint_light(paint_of("moonlit-cloud"));
+  CHECK(night.b > 1.5 * night.r);
+  const r::PaintColour dusk = r::paint_light(paint_of("burning-dusk"));
+  CHECK(dusk.r > 2 * dusk.g && dusk.g > dusk.b);
+  const double last = sum(r::paint_light(paint_of("last-light")));
+  const double silver = sum(r::paint_light(paint_of("silver-night")));
+  const double lid = sum(r::paint_light(paint_of("overcast")));
+  const double summer = sum(r::paint_light(paint_of("summer-day")));
+  CHECK(sum(night) < silver && last < silver && silver < lid && lid < summer);
+  // The small moon is full: its light comes from behind the eye.
+  const r::SkyPaint& p = paint_of("moonlit-cloud");
+  CHECK(p.light_elevation == -p.balls[0].elevation);
+}
+
 TEST(a_display_colour_is_made_linear) {
   const r::PaintColour c = r::paint_rgb(255, 0, 188);
   CHECK(c.r == 1 && c.g == 0);

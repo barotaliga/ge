@@ -28,8 +28,8 @@ float Dice::size(float lo, float hi) {
   return static_cast<float>(libm::exp(a + (b - a) * core::next(rng)));
 }
 
-Lab paint(float light, float chroma, float hue) {
-  return {light, chroma * cosine(hue / 360.0f), chroma * sine(hue / 360.0f)};
+Lab paint(const Shade& c) {
+  return {c.light, c.chroma * cosine(c.hue / 360.0f), c.chroma * sine(c.hue / 360.0f)};
 }
 
 namespace {

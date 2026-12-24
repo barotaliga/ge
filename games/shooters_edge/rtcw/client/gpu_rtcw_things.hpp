@@ -24,6 +24,7 @@
 
 #include <memory>
 
+#include "shooters_edge/client/fallen.hpp"  // ThingsFrame holds a span of its movers
 #include "shooters_edge/client/world_things.hpp"
 
 namespace shooters_edge::client {

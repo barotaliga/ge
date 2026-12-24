@@ -1822,7 +1822,9 @@ With no land there is no horizon either: the sheets hang on past it. `paint_ligh
 colour, what a map under it sets its lamps against. Water mirrors it from a 256 px square drawn
 every eighth frame. A game picks one by name through `sky_style_named`, as any type; the names say
 what is seen (`maroon`, `lavender`, `blaze` and its skylines, `embers`, `maw`, `asteroids`, `gold`,
-`murk`, `blood`, `storm`, `dusk`, `orbit`, ...). A new one is a function in `sky_paints.cpp` and a row in its
+`murk`, `blood`, `storm`, `dusk`, `orbit`, ...). Six are weather over a real land
+(`sky_paints_earth.cpp`): `moonlit-cloud`, `silver-night`, `overcast`, `summer-day`, `burning-dusk`,
+`last-light`. A new one is a function in `sky_paints.cpp` and a row in its
 list. The `sky-paint` lab draws each from every side, films one, and holds noon against midnight.
 
 It is worked out from the front back, and nothing hidden is: under the nearest range that hides all

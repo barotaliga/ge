@@ -71,8 +71,7 @@ void panels(Scene& s, const Rect& r, int depth) {
   else if (u < 0.39f)
     lamp(s, inner);
   else if (u < 0.45f)
-    letters(s, {inner.x0, inner.y0, inner.x1, inner.y0 + std::min(inner.h(), d.in(3, 9))},
-            d.chance(0.5f));
+    some_letters(s, inner, 9, 0.5f);
   else if (u < 0.52f)
     emblem(s, inner, d.chance(0.6f));
   else if (u < 0.56f)
@@ -182,7 +181,8 @@ void planks(Scene& s) {
     Shape o = box_of(q, 0);
     o.ragged = d.chance(0.5f) ? d.in(0.0f, 0.3f) : 0, o.stray = dip(d, bank().streak),
     o.stray.turned = !down;
-    s.e.raise(o, high * d.in(0.7f, 1.3f), d.in(0.4f, 1.5f), Bevel::soft, false);
+    const float up = high * d.in(0.7f, 1.3f);
+    s.e.raise(o, up, d.in(0.4f, 1.5f), Bevel::soft, false);
     Coat c = base;
     for (Dip* p : {&c.first_at, &c.tone_at, &c.fine_at})
       *p = dip(d, bank().streak), p->turned = !down;
@@ -211,7 +211,8 @@ void planks(Scene& s) {
       const float t = first + static_cast<float>(k) * 32;
       const Rect q = down ? Rect{-1, t, kTexels + 1, t + w} : Rect{t, -1, t + w, kTexels + 1};
       const Shape o = box_of(s.snap(q), 0);
-      s.e.raise(o, d.in(0.5f, 1.8f), d.in(0.4f, 1.2f), Bevel::chamfer, true);
+      const float up = d.in(0.5f, 1.8f);
+      s.e.raise(o, up, d.in(0.4f, 1.2f), Bevel::chamfer, true);
       s.e.dress(o, iron);
       const int bolts = d.whole(2, 8);
       const float size = std::min(w * 0.35f, d.in(0.6f, 2.0f));
@@ -230,8 +231,8 @@ void nuggets(Scene& s) {
   const Dip gap{&c.gap, dx, dy, false}, tone{&c.tone, dx, dy, false}, lean{&c.lean, dx, dy, false};
   const float joint = d.size(0.1f, 0.12f * c.size + 0.15f), high = c.size * d.in(0.08f, 0.32f),
               bevel = c.size * d.in(0.12f, 0.5f);
-  const float tilt = d.in(0.0f, 0.18f) * (d.chance(0.6f) ? 1.0f : 0.0f), vary = d.in(0.0f, 0.13f),
-              odd = d.in(0.0f, 1.0f);
+  const float lean_by = d.in(0.0f, 0.18f), tilt = d.chance(0.6f) ? lean_by : 0.0f,
+              vary = d.in(0.0f, 0.13f), odd = d.in(0.0f, 1.0f);
   const float pick = d.unit();
   const Kind kind = pick < 0.65f ? Kind::stone : pick < 0.8f ? Kind::glass : any_hard_kind(d);
   const Coat top = coat_of(d, kind, s.mood);
@@ -305,8 +306,8 @@ void carving(Scene& s, const Rect& r, const Coat& c) {
     const float turn = first ? 0 : d.in(-0.25f, 0.25f),
                 off = first || d.chance(0.25f) ? 0 : half * d.in(0.1f, 0.85f);
     const float y = first ? my : my + tall * d.in(-0.85f, 0.85f);
-    const float small = std::min(o.hx, o.hy),
-                h = small * d.in(0.35f, 0.9f) * (first || d.chance(0.6f) ? 1.0f : -1.0f);
+    const float small = std::min(o.hx, o.hy), high = small * d.in(0.35f, 0.9f),
+                h = first || d.chance(0.6f) ? high : -high;
     for (int side = -1; side <= (off > 0 ? 1 : -1); side += 2) {
       Shape m = o;
       m.x = mx + static_cast<float>(side) * off, m.y = y, m.turn = static_cast<float>(side) * turn;

@@ -1,21 +1,64 @@
 // RETURN TO CASTLE WOLFENSTEIN'S ROW IN THE WORLD'S EFFECTS (client/world_fx.hpp's FxModule): the
-// game draws its own characters and things; every other effect answers "not its own".
+// game draws its own characters and things; in the modern look its fights are the shared effects
+// (rtcw_shared_fx.hpp), and every other effect answers "not its own".
 //
-// ge:summary The effects' row of Return to Castle Wolfenstein: its things' maker
+// ge:summary The effects' row of this game: its things' maker, its blasts, its bodies' sounds
 // ge:keywords rtcw return-to-castle-wolfenstein fx-module make_things world-fx client
+// ge:keywords rtcw_shared_fx blast_says body-sounds
 // ge:skill render
-// ge:test tests/rtcw_scene_test.cpp
+// ge:test tests/rtcw_shared_fx_test.cpp
+#include <array>
+
+#include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_things.hpp"
+#include "shooters_edge/rtcw/client/rtcw_shared_fx.hpp"
 
 namespace shooters_edge::client {
+
+namespace {
+
+// By the blast's code, RtcwHitKind and one more; what a map asks for burns like a rocket.
+void rtcw_blast_says(const FxState& /*s*/, const FxScene& /*l*/, int code, BlastSays& out) {
+  using effects::BlastOf;
+  static constexpr std::array kBlasts{BlastOf::grenade, BlastOf::common, BlastOf::big,
+                                      BlastOf::big,     BlastOf::big,    BlastOf::grenade};
+  out.known = code > 0;
+  if (!out.known) return;
+  const auto kind = static_cast<size_t>(code - 1);
+  out.of = kind < kBlasts.size() ? kBlasts[kind] : BlastOf::common;
+}
+
+}  // namespace
 
 extern const FxModule rtcw_fx_module;
 const FxModule rtcw_fx_module = [] {
   FxModule row = no_fx();
   row.id = "rtcw";
   row.make_things = &make_rtcw_things;
+  row.shots_enhanced_only = true;  // the classic look's are its own drawing's
+  row.flash_case = &rtcw_flash_case;
+  row.gibs_its_dead = true;
+  row.body_sounds = {.thud = "sound/player/land1.wav",
+                     .wet = "sound/working/bullethitflesh1.wav",
+                     .clatter = "sound/weapons/grenade/hgrenb1a.wav"};
+  row.own_hand_fires = rtcw_hand_fires();
+  row.own_arrivals = true;
+  row.blast_says = &rtcw_blast_says;
   return row;
 }();
+
+RtcwShared rtcw_shared_fx(const ge::classic::look::Picture* picture, bool classic, bool lent) {
+  if (picture == nullptr || classic) return {};
+  const FxSwitches on = fx_switches(*picture);
+  return {.trails = on.trails,
+          .explosions = on.explosions,
+          .scorches = on.explosions && on.decals,
+          .hits = on.hits,
+          .holes = on.hits && on.decals,
+          .blood = on.blood,
+          .shells = on.shells && !lent,
+          .muzzles = on.muzzles && !lent};
+}
 
 }  // namespace shooters_edge::client

@@ -540,9 +540,10 @@ void slime_spatter(const Liquids& liquids, double dt, uint32_t seed, std::vector
   const auto thrown = [&](double x, double level, double z, double round, double up, double wide,
                           double size) {
     const double a = core::range(r, 0, kTwoPi), v = wide * core::range(r, 0.3, 1.0);
-    Particle d =
-        slime_drop(x + round * lm::sin(a), level + 0.02, z + round * lm::cos(a), v * lm::sin(a),
-                   up * core::range(r, 0.45, 1.0), v * lm::cos(a), size, core::range(r, 0.45, 0.9));
+    const double life_s = core::range(r, 0.45, 0.9);
+    const double vy = up * core::range(r, 0.45, 1.0);
+    Particle d = slime_drop(x + round * lm::sin(a), level + 0.02, z + round * lm::cos(a),
+                            v * lm::sin(a), vy, v * lm::cos(a), size, life_s);
     d.floor_y = static_cast<float>(level);
     out.push_back(d);
   };

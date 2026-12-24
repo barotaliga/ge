@@ -21,6 +21,8 @@ namespace ge::blueprint::painter {
 inline constexpr int kTexels = 64, kFine = 8, kSide = kTexels * kFine;
 inline constexpr float kPixel = 1.0f / kFine;  // texels
 
+// Two draws never share a call's arguments or a product: C++ leaves which comes first to the
+// compiler, and a seed's texture would differ by machine. Braces go left to right: paint({...}).
 struct Dice {
   core::Rng rng;
   float unit() { return static_cast<float>(core::next(rng)); }
@@ -34,7 +36,10 @@ struct Dice {
 float sine(float turns);
 float cosine(float turns);
 // A colour by lightness, chroma and hue (degrees, OKLab's circle).
-Lab paint(float light, float chroma, float hue);
+struct Shade {
+  float light, chroma, hue;
+};
+Lab paint(const Shade& c);
 
 // Tiling noises made once and dipped into at random places: zero mean, unit deviation.
 struct Cells {
