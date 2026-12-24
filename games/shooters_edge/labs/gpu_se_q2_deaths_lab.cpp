@@ -63,7 +63,7 @@ namespace sv = shooters_edge::server;
 namespace es = ge::lab::explosion_scene;
 
 constexpr int kLooks = 2;
-const char* const kLookNames[kLooks] = {"animated", "limp"};
+const char* const kLookNames[kLooks] = {"animated", "fallen"};
 constexpr double kTic = 0.013;
 constexpr double kKillAtS = 0.4;  // after the staging: the shot that kills it
 

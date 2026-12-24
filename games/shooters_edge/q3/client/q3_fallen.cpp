@@ -328,7 +328,9 @@ void Q3Fallen::burst(const Vec3f& at) {
   for (size_t i = 0; i < bodies_.bodies.size(); ++i) {
     const Fallen& b = bodies_.bodies[i];
     if (!b.used || b.burst) continue;
-    const double d = length(sub(fallen_middle(b), w));
+    // By where the game has it as well: a body thrown far lies elsewhere than its corpse does.
+    double d = length(sub(fallen_middle(b), w));
+    if (b.entity != 0) d = std::min(d, length(sub({b.entity_at[0], b.entity_at[1], b.entity_at[2]}, w)));
     if (d < best) best = d, place = int32_t(i);
   }
   auto stood = living_.end();

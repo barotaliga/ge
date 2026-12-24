@@ -41,6 +41,8 @@ constexpr double kMoverSlackM = 0.3;     // and the feet this far past its edge 
 constexpr double kDropReachM = 100.0;    // how far down a body that died in the air looks for floor
 constexpr double kSameSpotM = 0.25;      // a corpse this near where a player lay is his
 constexpr double kHandOverS = 0.5;       // and new this soon after he got up again
+constexpr double kBurstPush = 0.2;       // of a blow that has thrown him, again as he bursts
+constexpr double kPieceSpeed = 12;       // m/s, what no torn piece quite flies at
 constexpr double kBlastLift = 0.3;       // a blast near the ground throws up as well as away
 constexpr size_t kMostBlows = 32;        // taken in a frame
 
@@ -198,15 +200,37 @@ void tell(FallenBodies& f, const Fallen& b, int32_t place, double t) {
   }
 }
 
-// `b` torn apart by `w`, whose damage where it lies is `damage`.
-void burst_by(Fallen& b, const BodyBlow& w, double damage) {
+// No piece flies faster than `most`, and the fast ones are held back the more: a hand light enough
+// to be thrown across the map by a blow a trunk takes standing still lands in the same room.
+void rein_in(rg::Corpse& c, double most) {
+  std::array<Vec3, rg::kMostParts> flies{};
+  std::array<double, rg::kMostParts> mass{};
+  const auto n = size_t(c.parts);
+  for (size_t i = 0; i < n; i++) {
+    const auto r = size_t(c.island[i]);
+    flies[r] = add(flies[r], mul(c.part[i].v, c.body->part[i].mass));
+    mass[r] += c.body->part[i].mass;
+  }
+  for (size_t i = 0; i < n; i++) {
+    const auto r = size_t(c.island[i]);
+    const Vec3 v = mul(flies[r], 1 / mass[r]);
+    const double keep = 1 / std::sqrt(1 + dot(v, v) / (most * most));
+    c.part[i].v = sub(c.part[i].v, mul(v, 1 - keep));
+  }
+}
+
+// `b` torn apart by `w`, whose damage where it lies is `damage`; it has taken the blow itself
+// already when it was one of the map's (`struck`).
+void burst_by(Fallen& b, const BodyBlow& w, double damage, bool struck) {
   // A body's worth takes it to pieces; three leave little joined.
   const double force = std::clamp(2.2 + 4.0 * damage / kBlastDamage, 2.5, 7.0);
   Vec3 at = into_body(b, vec(w.at));
   Vec3 push{0, 0, 0};
   if (w.blast()) {
     const double off = off_body(b.corpse, at) * b.scale;
-    push = {0, w.speed * std::max(0.35, 1 - off / std::max(w.reach, 1e-6)) / b.scale, 0};
+    // What the blow itself has thrown him by is not given twice.
+    const double left = struck ? kBurstPush : 1;
+    push = {0, left * w.speed * std::max(0.35, 1 - off / std::max(w.reach, 1e-6)) / b.scale, 0};
     at.y -= kBlastLift * b.corpse.height;
   } else {
     // From the side it came from, so the pieces go on along its way.
@@ -215,6 +239,7 @@ void burst_by(Fallen& b, const BodyBlow& w, double damage) {
     push = mul(way, std::max(w.speed, 0.06 * damage) / b.scale);
   }
   rg::burst(b.corpse, at, push, force);
+  rein_in(b.corpse, kPieceSpeed / b.scale);
   b.burst = true;
   note_joints(b);
 }
@@ -420,7 +445,7 @@ void burst_fallen(FallenBodies& f, const FallenWorld& world, int32_t place, doub
     by = &up;
   }
   // The game's own word that it is in pieces: at least a grenade's worth.
-  burst_by(b, *by, std::max(worst, 0.75 * kBlastDamage));
+  burst_by(b, *by, std::max(worst, 0.75 * kBlastDamage), by != &up);
   b.blows_t = std::max(b.blows_t, t);
 }
 
@@ -439,7 +464,7 @@ void step_fallen(FallenBodies& f, const FallenWorld& world, const double eye[3],
     b.last_blow = *on.hardest;
     b.last_t = t;
     if (world.burst_damage > 0 && !b.burst && b.taken >= world.burst_damage)
-      burst_by(b, b.last_blow, on.damage);
+      burst_by(b, b.last_blow, on.damage, true);
     note_joints(b);
   }
   rg::share_steps(lying_of(f, eye, t), rg::kStepBudget, small);

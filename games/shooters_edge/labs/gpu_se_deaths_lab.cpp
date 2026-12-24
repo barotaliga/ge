@@ -16,8 +16,8 @@
 // chart of the body's frame and the pieces' height against time.
 //
 // `--manners=death,rocket,gib` picks them. `--cam=side,up,back` films from a camera of its own that
-// many units from where the body stood (to the player's left, up, and back toward him), which
-// turns after it.
+// many units from where the body stood (to the player's left, or to his right where that is
+// clearer, up, and back toward him; nearer where a wall is), which turns after it.
 //
 // With `--game=<base>/<folder>` (a game folder of packs, `--map` one of its maps) it is that map,
 // for PRIVATE pictures only: each shot filmed from the player's eyes at 30 frames a second, a sheet
@@ -205,15 +205,36 @@ struct Shot {
   std::vector<std::string> bones;           // and what each model's bones came to
 };
 
-// `--cam`: the view from `cam` (units to the player's left, up, back toward him) of where the
-// figure stood, turned after the body as it goes: `look` follows it, world m.
-void film_from(const sh::Vec3f& cam, const sh::Vec3f& at, const sh::Vec3f& stand,
-               const cl::FallenBodies& bodies, ge::core::Vec3& look, ge::render::FrameView& view) {
+// Where `--cam` films from: `cam` (units to the player's left, up, back toward him) off where the
+// figure stands, or the same to his right when that is clearer, drawn in where a wall is nearer.
+sh::Vec3f camera_place(const cl::Listen& l, const sh::Vec3f& cam, const sh::Vec3f& at,
+                       const sh::Vec3f& stand) {
+  constexpr float kStep = 4, kOffWall = 10;
   sh::Vec3f back = {stand.x - at.x, stand.y - at.y, 0};
   back = back * (1 / std::max(1e-3f, sh::length(back)));
   const sh::Vec3f side = {back.y, -back.x, 0};
-  const ge::core::Vec3 eye =
-      cl::engine_point(at + side * cam.x + sh::Vec3f{0, 0, cam.y} + back * cam.z);
+  sh::Vec3f best = at;
+  float best_far = -1;
+  for (const float hand : {1.f, -1.f}) {
+    const sh::Vec3f way = side * (cam.x * hand) + sh::Vec3f{0, 0, cam.y} + back * cam.z;
+    const float whole = std::max(1e-3f, sh::length(way));
+    float far = 0;
+    for (; far < whole + kOffWall; far += kStep) {
+      const sh::Vec3f p = at + way * (far / whole);
+      const float q[3] = {p.x, p.y, p.z};
+      if (br::hull_contents(l.map->bsp.map, q, 0, 0) == -2 || in_mover(l, q)) break;
+    }
+    far = std::min(whole, std::max(0.f, far - kOffWall));
+    if (far > best_far) best_far = far, best = at + way * (far / whole);
+  }
+  return best;
+}
+
+// The view from `from` (camera_place) of where the figure stood, turned after the body as it goes:
+// `look` follows it, world m.
+void film_from(const sh::Vec3f& from, const cl::FallenBodies& bodies, ge::core::Vec3& look,
+               ge::render::FrameView& view) {
+  const ge::core::Vec3 eye = cl::engine_point(from);
   for (const cl::Fallen& b : bodies.bodies) {
     if (!b.used || b.burst) continue;
     const ge::core::Vec3 m = cl::fallen_middle(b);
@@ -417,6 +438,7 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
   const int seen_before = drawn ? pieces_seen() : 0;
   const sh::Vec3f body = at;
   ge::core::Vec3 look = cl::engine_point(at);
+  const sh::Vec3f film_place = camera_place(l, s.cam, at, stand);
   double next_draw = t;
   int as_index = -1;  // the `--as` model's index; -1: not dead yet (or no `--as`)
   double as_since = 0;
@@ -471,7 +493,7 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
     if (!drawn || (!due && fx.burst_now.empty())) continue;
     if (due) next_draw += 1.0 / 30;
     ge::render::FrameView view = cl::frame_view(l, shown, 0, t, 0);
-    if (s.filmed) film_from(s.cam, at, stand, cl::world_models(*drawn).fallen.bodies, look, view);
+    if (s.filmed) film_from(film_place, cl::world_models(*drawn).fallen.bodies, look, view);
     cl::draw_world(*s.device, *drawn, view, fx, nullptr, 1.0 / 30, {}, out.view);
     shot.seen = std::max(shot.seen, pieces_seen() - seen_before);
     shooters_edge::labs::note_fallen(cl::world_models(*drawn).fallen.bodies, shot.fallen);

@@ -64,8 +64,9 @@ struct FiguresLiving {
 void begin_living_figures(FiguresLiving& f, const ge::brush::app::BspLiving* world, double time_s);
 // The figure that stands in the box `lo`..`hi` (engine metres): the number its draws carry
 // (MorphDraw::figure), or -1 past the most a frame lights. An entity asked for twice in a frame is
-// one figure.
-int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const float hi[3]);
+// one figure. Its light is taken at `lit_at`, or in the middle of the box (null).
+int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const float hi[3],
+                      const double* lit_at = nullptr);
 // THE MAP'S LIGHT AT A POINT (engine metres), as its faces show it there: what a face turned to
 // `normal` takes, or (null) what smoke hanging there takes from all sides. In the frame's whites: a
 // thing of colour c shows c times it. The moment's lights are the caller's.

@@ -789,7 +789,14 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       if (!shines && g.alpha >= 1 && g.model < m.shapes.size()) {
         float lo[3], hi[3];
         pose_box(m.shapes[g.model], g.now, lo, hi);
-        g.figure = living_figure(m.in_living, p.entity, lo, hi);
+        // One in pieces is lit where his trunk is: the middle of them all is out in the room.
+        const bool torn = p.fallen >= 0 && m.fallen.bodies.bodies[size_t(p.fallen)].burst;
+        double trunk[3];
+        if (torn) {
+          const ge::core::Vec3 mass = fallen_middle(m.fallen.bodies.bodies[size_t(p.fallen)]);
+          trunk[0] = mass.x, trunk[1] = mass.y + 0.1, trunk[2] = mass.z;
+        }
+        g.figure = living_figure(m.in_living, p.entity, lo, hi, torn ? trunk : nullptr);
       }
     }
     if (!p.shell_only) m.morph_draws.push_back(g);

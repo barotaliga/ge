@@ -50,6 +50,7 @@ constexpr double kSameLightM = 2.5;
 // at once, for the lamps of the old one fading out would leave no room for those it stands by.
 constexpr double kCarriedOffM = 3;
 constexpr double kOffFaceM = 0.06;   // how far off a face its light is asked for, m
+constexpr double kPieceHalfM = 0.2;  // half the height of what is lit at a place of its own, m
 constexpr double kHeldHalfM = 0.15;  // half a held weapon's height, m
 constexpr double kSunM = 1000;       // how far off a held weapon has the sun stand, m
 // A thing this small this near a guest carries it (a rocket, a fireball): not lit by it, no shadow.
@@ -199,7 +200,8 @@ void begin_living_figures(FiguresLiving& f, const ba::BspLiving* world, double t
     std::erase_if(f.kept, [&](const auto& k) { return k.second.frame + 1 != f.frame; });
 }
 
-int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const float hi[3]) {
+int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const float hi[3],
+                      const double* lit_at) {
   if (f.world == nullptr) return -1;
   FiguresLiving::Kept& k = f.kept[entity];
   if (k.frame == f.frame) return k.figure;
@@ -215,11 +217,11 @@ int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const flo
   float size2 = 0;
   for (int c = 0; c < 3; ++c) {
     g.centre[c] = 0.5f * (lo[c] + hi[c]);
-    at[c] = g.centre[c];
+    at[c] = lit_at != nullptr ? lit_at[c] : g.centre[c];
     size2 += (hi[c] - lo[c]) * (hi[c] - lo[c]);
   }
   g.radius = std::max(0.5f * std::sqrt(size2), 0.05f);
-  const double half = std::max(0.5 * (hi[1] - lo[1]), 0.05);
+  const double half = lit_at != nullptr ? kPieceHalfM : std::max(0.5 * (hi[1] - lo[1]), 0.05);
   const ge::brush::LivingLight& light = *f.world->light;
   const size_t still = light.world.scene.lights.size();
   const bool fresh =
