@@ -30,7 +30,8 @@ namespace shooters_edge::client {
 
 // The window's pictures: the played game's from `files` through its adapter `played`, with the
 // menu's pictures and the glyph sheets taken from `remix`'s files where `remix.menu` and
-// `remix.charset` name another game.
+// `remix.charset` name another game, and our own things on the status bar while the rules play
+// with ours (`remix.ours`).
 ClassicPictures remixed_pictures(const SearchPath& files, const RemixFiles& remix, bool enhance,
                                  const GameAdapter& played);
 

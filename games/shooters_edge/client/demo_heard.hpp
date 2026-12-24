@@ -49,6 +49,8 @@ class DemoHearing {
   // `q2`: Quake II's sound switches (DemoSounds::switches_from; null: all on).
   explicit DemoHearing(ge::audio::Synth& synth, const bool* enhanced = nullptr,
                        const ge::classic::Q2FxSwitches* q2 = nullptr);
+  // Our own weapons' sounds while `*on` (DemoSounds::own_from).
+  void own_from(const bool* on) { own_things_ = on; }
 
   // A level of the demo starts: its sounds read through `files` (made again when the folder
   // changed), the level's loops and the ambience over `map`; each heard as game `heard`'s with
@@ -77,6 +79,7 @@ class DemoHearing {
   ge::audio::Synth& synth_;
   const bool* enhanced_ = nullptr;
   const ge::classic::Q2FxSwitches* q2_ = nullptr;
+  const bool* own_things_ = nullptr;
   const SearchPath* files_ = nullptr;
   const GameAdapter* game_ = nullptr;  // whose opener the sounds were made with
   std::unique_ptr<DemoSounds> sounds_;

@@ -170,6 +170,7 @@ struct Played {
   // order of the bench's frame times, so a slow frame can be told apart from the rest.
   std::vector<std::vector<std::pair<uint32_t, double>>> frame_zones;
   std::vector<double> frame_span;
+  std::vector<uint64_t> frame_drawn;  // each one's number (world_frame): a reading finds it by this
   // Each of those frames' passes, by their place in the run's pass_ms (the GPU's dear frames).
   std::vector<std::vector<std::pair<size_t, double>>> frame_passes;
 };
@@ -354,16 +355,24 @@ bool play(Rig& rig, const shooters_edge::look::Picture& asked, bool no_hud, bool
           std::vector<size_t> had_ms;
           had_ms.reserve(bench.passes.pass_ms.size());
           for (const auto& [pass, ms] : bench.passes.pass_ms) had_ms.push_back(ms.size());
+          const uint64_t had_frame = bench.passes.timed_frame;
           cl::record_span(*world, bench.passes);
           if (p.zones) {
-            p.frame_span.push_back(bench.passes.span_ms.size() > had_spans
-                                       ? bench.passes.span_ms.back()
-                                       : std::nan(""));
+            p.frame_drawn.push_back(cl::world_frame(*world));
+            p.frame_span.push_back(std::nan(""));
             p.frame_passes.emplace_back();
+          }
+          // The reading goes to the frame it is of, a few back.
+          const uint64_t of = bench.passes.timed_frame;
+          const auto at = std::lower_bound(p.frame_drawn.begin(), p.frame_drawn.end(), of);
+          if (of != had_frame && at != p.frame_drawn.end() && *at == of) {
+            const auto k = static_cast<size_t>(at - p.frame_drawn.begin());
+            if (bench.passes.span_ms.size() > had_spans)
+              p.frame_span[k] = bench.passes.span_ms.back();
             for (size_t i = 0; i < bench.passes.pass_ms.size(); i++) {
               const std::vector<double>& ms = bench.passes.pass_ms[i].second;
               if (ms.size() > (i < had_ms.size() ? had_ms[i] : 0))
-                p.frame_passes.back().emplace_back(i, ms.back());
+                p.frame_passes[k].emplace_back(i, ms.back());
             }
           }
         }
@@ -446,9 +455,9 @@ bool play(Rig& rig, const shooters_edge::look::Picture& asked, bool no_hud, bool
 }
 
 // THE SLOW FRAMES: every timed frame over twice the median, counted, and the dearest of them with
-// the GPU's span beside it (read a frame late, so a GPU stall shows on the frame after) and the
-// zones that ran longest past their own medians: a frame slow on the CPU names its zone, one slow
-// on the GPU shows a long span with no zone past its usual.
+// the GPU's own span of it beside it (none where the GPU's times skipped it) and the zones that ran
+// longest past their own medians: a frame slow on the CPU names its zone, one slow on the GPU shows
+// a long span with no zone past its usual.
 void slow_frames(gl::Lab& lab, const Played& p, const std::vector<double>& frame_s, double p50_ms) {
   if (p.frame_zones.size() != frame_s.size() || frame_s.empty()) return;
   std::vector<std::pair<uint32_t, double>> zone_p50;
@@ -490,7 +499,7 @@ void slow_frames(gl::Lab& lab, const Played& p, const std::vector<double>& frame
           .append(ge::prof::zone_name(over[j].second))
           .append(" +")
           .append(fixed(over[j].first, 1));
-    const double span = i + 1 < p.frame_span.size() ? p.frame_span[i + 1] : std::nan("");
+    const double span = p.frame_span[i];
     t.rows.push_back({std::to_string(i), fixed(frame_s[i] * 1e3, 1),
                       std::isnan(span) ? "-" : fixed(span, 1), zones.empty() ? "-" : zones});
   }
@@ -500,8 +509,8 @@ void slow_frames(gl::Lab& lab, const Played& p, const std::vector<double>& frame
 }
 
 // THE GPU'S DEAR FRAMES: the longest spans of the run, each with the passes that ran furthest past
-// their own medians, so a hitch the GPU made names its pass. A frame here is the one the span was
-// read in, one after the frame that was drawn.
+// their own medians, so a hitch the GPU made names its pass. The passes are the slow frame's own
+// (FrameStats::timed), and its number is the slow frames table's.
 void dear_spans(gl::Lab& lab, const Played& p) {
   std::vector<size_t> order;
   for (size_t i = 0; i < p.frame_span.size(); i++)
@@ -512,7 +521,7 @@ void dear_spans(gl::Lab& lab, const Played& p) {
   std::vector<double> usual;
   usual.reserve(p.bench.passes.pass_ms.size());
   for (const auto& [pass, ms] : p.bench.passes.pass_ms)
-    usual.push_back(ms.size() * 2 < p.frame_span.size() ? 0 : cl::median_of(ms));
+    usual.push_back(ms.size() * 2 < p.bench.passes.span_ms.size() ? 0 : cl::median_of(ms));
   gl::LabTable t{"the GPU's dearest frames",
                  {"frame", "GPU span (ms)", "passes past their median (ms over)"},
                  {}};

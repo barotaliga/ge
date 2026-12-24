@@ -387,6 +387,7 @@ characters.
 | `engine/detail/` | Brush detail (`ge::detail`, `docs/detail.md`): convex solids and bevels on their exposed edges, receivers, decals, debris that thins out, soft shades under bodies, rings round a wader, the test hall | `detail` |
 | `engine/ragdoll/` | Bodies that die (`ge::ragdoll`, `docs/ragdoll.md`): the corpse (marks, jointed solids, nerves, the hide, tearing and the cut, crowds) and the older limp body with rigs derived from frames | `assets` |
 | `engine/bake/` | The light bake (`ge::bake`): charts and the atlas, a BVH ray tracer, direct light, colour bounce and the light's direction a luxel, worked out once on the CPU | `render` |
+| `engine/glass/` | Windows as glass (`ge::glass`): a level's window faces planned as panes (thickness, broken and framed rims, stands), their pictures read as tint, paint, etching and leads; drawn by `engine/render/glass.hpp` | `render` |
 | `engine/relight/` | The living light (`ge::relight`): tiles on a lattice that name the lamps they see, their shadows' edges, the bounce and its links, a figure's light; the GPU half is `engine/render/relight.hpp` | `render` |
 | `engine/particles/` | Particle effects as data (`ge::particles`): the effect text a game or a mod ships, a burst or a trail thrown from it on a seed; thrown fire and lightning that seeks its target; no GPU | `render` |
 | `engine/grass/` | The grass (`ge::grass`): kinds and recipes, covers from a heightfield's region or a mesh's floors, every blade scattered off its triangle's seed, a blade's sway in the engine's wind | `grass` |

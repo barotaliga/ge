@@ -52,11 +52,28 @@ constexpr Fire fire_of(ge::classic::OwnShot s) {
       return Fire::rocket;
     case ge::classic::OwnShot::beam:
       return Fire::beam;
+    case ge::classic::OwnShot::rail:
+      return Fire::rail;
+    case ge::classic::OwnShot::ball:  // flies and bursts as a rocket does
+      return Fire::rocket;
   }
   return Fire::melee;
 }
 
-constexpr Ammo ammo_of(ge::classic::OwnAmmoKind k) { return static_cast<Ammo>(k); }
+// The four kinds a row may name; ours past them are the kind such a game feeds a like weapon with
+// (a game with places for them counts them itself).
+constexpr Ammo ammo_of(ge::classic::OwnAmmoKind k) {
+  switch (k) {
+    case ge::classic::OwnAmmoKind::bullets:
+      return Ammo::nails;
+    case ge::classic::OwnAmmoKind::slugs:
+      return Ammo::cells;
+    case ge::classic::OwnAmmoKind::bombs:
+      return Ammo::rockets;
+    default:
+      return static_cast<Ammo>(k);
+  }
+}
 static_assert(ammo_of(ge::classic::OwnAmmoKind::shells) == Ammo::shells &&
               ammo_of(ge::classic::OwnAmmoKind::cells) == Ammo::cells);
 

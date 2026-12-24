@@ -34,6 +34,8 @@ CasingSize casing_size(Casing c) {
       return {2.4f, "brass", "case.rifle"};
     case Casing::heavy:
       return {5.0f, "heavy", "case.heavy"};
+    case Casing::pistol:
+      return {1.1f, "pistol", "case.pistol"};
   }
   return {3.2f, "hull", "case.shell"};
 }
@@ -77,12 +79,16 @@ audio::Pcm casing_sound(Casing c, detail::SurfaceClass on, int variant) {
   }
   // The case's own modes: a free tube's partials (brass rings; the plastic hull's head rings
   // briefly under its knock).
-  const double f0 = (c == Casing::brass   ? 3300
-                     : c == Casing::heavy ? 1700
-                                          : 2400) *
+  const double f0 = (c == Casing::brass    ? 3300
+                     : c == Casing::heavy  ? 1700
+                     : c == Casing::pistol ? 4300
+                                           : 2400) *
                     core::range(rng, 0.94, 1.06);
   const double partial[4] = {1, 2.76, 5.40, 8.93};
-  const double tau0 = c == Casing::hull ? 0.03 : c == Casing::heavy ? 0.22 : 0.14;
+  const double tau0 = c == Casing::hull     ? 0.03
+                      : c == Casing::heavy  ? 0.22
+                      : c == Casing::pistol ? 0.1
+                                            : 0.14;
   const double ring_gain = (c == Casing::hull ? 0.35 : 1.0) * ring;
   double amp[4];
   for (int k = 0; k < 4; ++k) amp[k] = ring_gain * core::range(rng, 0.5, 1.0) / (1 + k * 0.6);

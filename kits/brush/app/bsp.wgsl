@@ -96,8 +96,8 @@
 #budget fs_figures_half 18900
 #budget fs_figures_half_dry 18900
 #budget fs_rays 14000
-#budget vs_living 6700
-#budget fs_living 50000
+#budget vs_living 6800
+#budget fs_living 51000
 
 struct Bsp {
   // mode (0 classic, 1 v2), lighting (0 lightmaps, 1 lights, 2 rebaked), lights, ambient
@@ -501,6 +501,8 @@ fn style_level(id: u32) -> f32 {
 var<private> mover_frame: u32 = 0u;
 // The vertex's brush model's turn (a quaternion), set by `moved`; its normal turns with it.
 var<private> mover_turn: vec4f = vec4f(0.0, 0.0, 0.0, 1.0);
+// The vertex's brush model (its row of `movers`; 0: the world's), set by `moved`.
+var<private> mover_row: u32 = 0u;
 
 // `v` turned by the unit quaternion `q`.
 fn turned(q: vec4f, v: vec3f) -> vec3f {
@@ -520,6 +522,7 @@ fn moved(vi: u32, pos: vec3f) -> vec4f {
     if (vi >= m.range.x && vi < m.range.y) {
       mover_frame = m.range.w;
       mover_turn = m.rotation;
+      mover_row = i;
       return vec4f(turned(m.rotation, pos) + m.offset.xyz, select(1.0, 0.0, m.range.z != 0u));
     }
   }

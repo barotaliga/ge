@@ -46,7 +46,7 @@ std::string make() {
   j.field("forearm_twist_max", l.forearm_twist_max);
   j.end_object();
   j.key("weapons").begin_object();
-  for (const std::span<const se::WeaponLook> looks : {se::weapon_looks(), se::spare_looks()}) {
+  for (const std::span<const se::WeaponLook> looks : {se::weapon_looks(), se::more_looks()}) {
     for (const se::WeaponLook& look : looks) {
       j.key(look.name).begin_object();
       j.key("offset").begin_array();

@@ -630,4 +630,60 @@ bool carry_axe(const mo::Model& held, const mo::Model& figure, const FigureParts
   return true;
 }
 
+HeldPose between(const HeldPose& a, const HeldPose& b, float share) {
+  HeldPose out;
+  float dot = 0;
+  for (size_t k = 0; k < 4; k++) dot += a.turn[k] * b.turn[k];
+  const float near = dot < 0 ? -share : share;  // the same turn written the nearer way
+  float len = 0;
+  for (size_t k = 0; k < 4; k++) {
+    out.turn[k] = a.turn[k] * (1 - share) + b.turn[k] * near;
+    len += out.turn[k] * out.turn[k];
+  }
+  len = std::sqrt(len);
+  for (float& q : out.turn) q /= len;
+  for (size_t k = 0; k < 3; k++) out.at[k] = a.at[k] + (b.at[k] - a.at[k]) * share;
+  out.scale = a.scale + (b.scale - a.scale) * share;
+  return out;
+}
+
+std::vector<HeldPose> poses_of_gun(const mo::Model& held, const mo::Model& gun) {
+  std::vector<HeldPose> out;
+  if (held.frames.empty() || held.vertex_count() == 0 || gun.vertex_count() < 3) return out;
+  std::vector<uint32_t> all(gun.vertex_count());
+  for (size_t v = 0; v < all.size(); v++) all[v] = uint32_t(v);
+  size_t ahead = frame_named(gun, "attack1");
+  if (ahead >= gun.frames.size()) ahead = 0;
+  const mo::Rigid mount = mount_on_gun(gun, all, ahead, held);
+  out.reserve(gun.frames.size());
+  for (size_t f = 0; f < gun.frames.size(); f++) {
+    const mo::Rigid m = mo::compose(mo::fit_rigid(gun, all, ahead, f), mount);
+    HeldPose p;
+    const double scale = std::sqrt(m.r[0] * m.r[0] + m.r[3] * m.r[3] + m.r[6] * m.r[6]);
+    p.scale = float(scale);
+    for (size_t k = 0; k < 3; k++) p.at[k] = float(m.t[k]);
+    // The rotation as a quaternion, by the largest of its four parts.
+    const auto r = [&](size_t i, size_t j) { return m.r[i * 3 + j] / scale; };
+    const double four[4] = {1 + r(0, 0) - r(1, 1) - r(2, 2), 1 - r(0, 0) + r(1, 1) - r(2, 2),
+                            1 - r(0, 0) - r(1, 1) + r(2, 2), 1 + r(0, 0) + r(1, 1) + r(2, 2)};
+    const size_t top = size_t(std::max_element(four, four + 4) - four);
+    const double half = std::sqrt(four[top]) / 2, by = 1 / (4 * half);
+    double q[4];
+    q[top] = half;
+    if (top == 3) {
+      q[0] = (r(2, 1) - r(1, 2)) * by;
+      q[1] = (r(0, 2) - r(2, 0)) * by;
+      q[2] = (r(1, 0) - r(0, 1)) * by;
+    } else {
+      const size_t j = (top + 1) % 3, k = (top + 2) % 3;
+      q[3] = (r(k, j) - r(j, k)) * by;
+      q[j] = (r(j, top) + r(top, j)) * by;
+      q[k] = (r(k, top) + r(top, k)) * by;
+    }
+    for (size_t k = 0; k < 4; k++) p.turn[k] = float(q[k]);
+    out.push_back(p);
+  }
+  return out;
+}
+
 }  // namespace ge::classic

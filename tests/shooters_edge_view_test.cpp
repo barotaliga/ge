@@ -26,6 +26,7 @@
 #include "console/cvar.hpp"
 #include "core/math.hpp"
 #include "shooters_edge/view/hand.hpp"
+#include "shooters_edge/view/held_run.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "viewmodel/arm.hpp"
 
@@ -210,7 +211,7 @@ TEST(a_fired_weapon_is_loaded_again_once_still_and_a_shot_ends_it_at_once) {
     if (clip < 0) continue;
     const vm::HeldClip& c = m.clips[static_cast<size_t>(clip)];
     const auto loading = [&](const se::HandFrame& f) {
-      return f.frame_a >= c.first && f.frame_a < c.first + c.count;
+      return f.frame_a >= c.first && f.frame_a <= se::run_end(m, clip);
     };
     se::Hand hand;
     se::HandInput in;
