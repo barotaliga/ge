@@ -216,6 +216,7 @@ void pickup_heard(const RtcwSoundAsk& ask, RtcwHeard& out) {
   const auto items = ask.match ? gc::rtcw_mp_items() : gc::rtcw_sp_items();
   if (ask.parm < 1 || size_t(ask.parm) >= items.size()) return;
   const gc::RtcwSpItem& item = items[size_t(ask.parm)];
+  if (!ask.picked.empty() && ask.event != kPickupAll) return add(out, ask.picked, Channel::kAuto);
   if (ask.event == kPickupAll) return add(out, item.pickup_sound, Channel::kAuto, From::kEars);
   // A power or a flag is heard by all through the other event.
   const bool shared = item.kind == gc::kRtcwItemPowerup || item.kind == gc::kRtcwItemTeam;

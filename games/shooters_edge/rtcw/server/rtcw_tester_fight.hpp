@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "shooter/vec.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 
 namespace shooters_edge::server {
@@ -103,5 +104,13 @@ bool rtcw_tester_reloads(const ge::classic::RtcwPlayerState& ps);
 bool rtcw_tester_low(const ge::classic::RtcwPlayerState& ps);
 // Whether that clip has nothing left in it.
 bool rtcw_tester_empty(const ge::classic::RtcwPlayerState& ps);
+
+// WITH ANOTHER GAME'S WEAPONS WORN (`sv_wear`, rtcw_worn_choice.hpp): what `weapon` fires as, or
+// null, and the view that lands what is in his hands on the enemy, ahead of one that moves.
+const ge::classic::RtcwWornArm* rtcw_tester_worn(const RtcwGameRules& r, int32_t weapon);
+sh::Vec3f rtcw_tester_worn_view(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe,
+                                const ge::classic::RtcwWornArm& arm);
+// Whether the item `row` holds rounds he has few of.
+bool rtcw_tester_worn_short(const RtcwGameRules& r, int32_t slot, int32_t row);
 
 }  // namespace shooters_edge::server

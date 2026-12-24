@@ -157,8 +157,10 @@ TEST(quake_twos_numbers_differ_between_the_campaign_and_a_match) {
 #if SE_BUILT_Q3
 TEST(quake_threes_numbers_are_worn) {
   const gc::RtcwWorn* q3 = gc::rtcw_worn("q3", kSingle);
-  const gc::RtcwWornArm& arc = *gc::rtcw_worn_arm(q3, gc::kRtcwWeaponTesla);
+  const gc::RtcwWornArm& arc = *gc::rtcw_worn_arm(q3, gc::kRtcwWeaponFlamethrower);
   CHECK(arc.reach == 768 && arc.damage == 8 && arc.gap_ms == 50 && !arc.pierces);
+  const gc::RtcwWornArm& great = *gc::rtcw_worn_arm(q3, gc::kRtcwWeaponTesla);
+  CHECK(great.strike == 100 && great.charge.blast == 100 && great.charge.reach == 120);
   const gc::RtcwWornArm& gun = *gc::rtcw_worn_arm(q3, gc::kRtcwWeaponMp40);
   CHECK(gun.round && gun.damage == 7);
   CHECK(gc::rtcw_worn_arm(gc::rtcw_worn("q3", kMulti), gc::kRtcwMpWeaponMp40)->damage == 5);

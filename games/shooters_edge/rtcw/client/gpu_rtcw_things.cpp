@@ -179,6 +179,7 @@ class RtcwThings final : public WorldThings {
 
   // What another game's weapon worn over `told`'s looks like; null: it holds its own.
   const RtcwWornThing* worn_of(const RtcwSceneFigure& told) const;
+  void add_worn_item(const ThingsFrame& f, const RtcwWornModel& lies, const RtcwSceneModel& told);
   void add_missile(const ThingsFrame& f, const RtcwWornThing& worn, const RtcwSceneModel& told);
   RtcwWornLineAsk& ask_line(const RtcwSceneFigure& told, const RtcwWornThing& worn,
                             const float (&eye)[3], const float (&angles)[3]);
@@ -723,6 +724,8 @@ void RtcwThings::add_model(const ThingsFrame& f, const RtcwSceneModel& told) {
     if (const RtcwWornThing* worn = worn_.find(wears_, told.worn);
         worn != nullptr && worn->missile.has())
       return add_missile(f, *worn, told);
+  if (const RtcwWornModel* lies = worn_.item(wears_, told.lies.item); lies != nullptr)
+    return add_worn_item(f, *lies, told);
   auto at = models_.find(told.model);
   RtcwSceneModel hung = told;
   if (at == models_.end() && told.instead != 0) {
@@ -749,6 +752,17 @@ void RtcwThings::add_model(const ThingsFrame& f, const RtcwSceneModel& told) {
     hung.axes = place.axis;
   }
   place_model(f, at->second, hung, least);
+}
+
+// Another game's item where one of this game's lies, brightened as that one would be.
+void RtcwThings::add_worn_item(const ThingsFrame& f, const RtcwWornModel& lies,
+                               const RtcwSceneModel& told) {
+  RtcwSceneModel at = told;
+  at.frame = at.before = 0;
+  at.axes = told.lies.axes;
+  at.origin[2] += told.lies.lift;
+  const auto lit = item_light_.find(told.entity);
+  place_model(f, lies, at, lit != item_light_.end() ? lit->second : 0.0f);
 }
 
 // What another game's weapon sent; one that shines is as bright as its picture.
