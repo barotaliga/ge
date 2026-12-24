@@ -19,7 +19,7 @@ namespace {
 constexpr gc::RtcwRelease kMatch = gc::RtcwRelease::kMulti;
 
 // A player with every gun of a match, 50 rounds in each.
-gc::RtcwPlayerState armed() {
+[[maybe_unused]] gc::RtcwPlayerState armed() {
   gc::RtcwPlayerState ps{};
   for (const int32_t w :
        {gc::kRtcwMpWeaponKnife, gc::kRtcwMpWeaponLuger, gc::kRtcwMpWeaponMp40,
@@ -31,7 +31,8 @@ gc::RtcwPlayerState armed() {
   return ps;
 }
 
-std::string_view pick(const gc::RtcwWorn& worn, const gc::RtcwPlayerState& ps, float away) {
+[[maybe_unused]] std::string_view pick(const gc::RtcwWorn& worn, const gc::RtcwPlayerState& ps,
+                                       float away) {
   const gc::RtcwWornArm* arm = gc::rtcw_worn_arm(&worn, gc::rtcw_worn_best(worn, kMatch, ps, away));
   return arm != nullptr ? arm->name : "";
 }

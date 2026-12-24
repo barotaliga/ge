@@ -260,7 +260,7 @@ const Game& arena() {
 #endif
 
 const Game* game_of(const RtcwWorn& worn) {
-  const std::string_view id = rtcw_worn_id(worn);
+  [[maybe_unused]] const std::string_view id = rtcw_worn_id(worn);
 #if SE_BUILT_Q1
   if (id == "q1") return &quake();
 #endif

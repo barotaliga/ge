@@ -28,8 +28,8 @@ namespace gc = ge::classic;
 using Looks = std::vector<RtcwWornLook>;
 
 #if SE_BUILT_Q1 || SE_BUILT_Q2 || SE_BUILT_Q3
-constexpr std::array<float, 3> kYellow{1, 1, 0}, kFlame{1, 0.75f, 0}, kPale{0.6f, 0.6f, 1};
-constexpr std::array<float, 3> kGreen{0, 1, 0};
+[[maybe_unused]] constexpr std::array<float, 3> kYellow{1, 1, 0}, kFlame{1, 0.75f, 0},
+    kPale{0.6f, 0.6f, 1}, kGreen{0, 1, 0};
 
 std::string sound(std::string_view name) {
   return name.empty() ? std::string() : std::string("sound/").append(name);
