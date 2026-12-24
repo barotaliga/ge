@@ -433,7 +433,7 @@ PackRun run_pack(const std::vector<uint8_t>* program, const PackGun& g, double l
     if (i != 0) impulse(i);
   // Aimed straight up: a laser bolt that came back off the arena's walls would end the run. Ours
   // level: a grenade thrown up would come back down.
-  s.remote.view.x = program != nullptr ? -89 : 0;
+  s.remote.view.x = program != nullptr ? -89.0f : 0.0f;
   s.remote.weapon.predict = on;
   const dc::DemoState& d = s.remote.demo.state;
   const int cycle = static_cast<int>(g.cycle_s * fps), held = static_cast<int>(g.hold_s * fps);
