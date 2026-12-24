@@ -382,7 +382,7 @@ gone when the pane is shot out.
 ## The lamps
 
 A classic map lights its rooms with points in the air, most with nothing to show where the light
-comes from. `r_lamps 1` (off by default; the modern look under the living light, Quake's maps) hangs
+comes from. `r_lamps 1` (the modern look's, under the living light, in Quake's base maps; `0` takes them away) hangs
 a caged lamp of our own at each: on the ceiling over the light or the wall beside it, warm or cold as
 the light is, its glass flickering with the light's style. `brush/fittings.hpp` finds a flat, clear
 place, never lower than a head's height on a wall, and moves the light into it in the renderer's copy

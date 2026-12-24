@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <string_view>
 #include <utility>
 
 #include "brush/lights.hpp"
@@ -17,7 +18,21 @@ namespace shooters_edge::client {
 
 namespace br = ge::brush;
 
+bool suits_lamps(const br::Map& map) {
+  if (map.entities.empty()) return false;
+  const std::string_view type = map.entities[0].get("worldtype");
+  if (!type.empty()) return type == "2";
+  bool tubes = false;
+  for (const br::Entity& e : map.entities) {
+    const std::string_view name = e.get("classname");
+    if (name.starts_with("light_torch") || name.starts_with("light_flame")) return false;
+    tubes = tubes || name.starts_with("light_fluoro");
+  }
+  return tubes;
+}
+
 std::vector<br::LampFitting> hang_lamps(br::app::Scene& scene) {
+  if (!suits_lamps(scene.map)) return {};
   std::vector<br::LampFitting> lamps = br::fit_lamps(&scene.map, br::app::atlas_glows(scene));
   if (lamps.empty()) return lamps;
   // The scene's first lights are the map's light entities, in their order.

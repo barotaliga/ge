@@ -57,3 +57,23 @@ TEST(a_lamp_is_turned_the_way_its_fitting_looks) {
   CHECK(wall.modelindex == 13 && wall.angles.x == 90);
   CHECK(std::fabs(wall.angles.y - 90) < 1e-4);
 }
+
+TEST(only_a_base_gets_electric_lamps) {
+  const auto map = [](const char* worldtype, std::vector<const char*> things) {
+    ge::brush::Map m;
+    m.entities.resize(1);
+    m.entities[0].pairs = {{"classname", "worldspawn"}};
+    if (worldtype != nullptr) m.entities[0].pairs.push_back({"worldtype", worldtype});
+    for (const char* t : things) {
+      m.entities.emplace_back();
+      m.entities.back().pairs = {{"classname", t}};
+    }
+    return m;
+  };
+  CHECK(suits_lamps(map("2", {})));
+  CHECK(!suits_lamps(map("0", {"light_fluoro"})));
+  CHECK(!suits_lamps(map("1", {})));
+  CHECK(suits_lamps(map(nullptr, {"light", "light_fluoro"})));
+  CHECK(!suits_lamps(map(nullptr, {"light_fluoro", "light_torch_small_walltorch"})));
+  CHECK(!suits_lamps(map(nullptr, {"light"})));
+}

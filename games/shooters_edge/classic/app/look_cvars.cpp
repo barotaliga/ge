@@ -369,8 +369,10 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                 "the modern look. They are only seen: nothing bumps into one.",
         .min = 0,
         .max = 1,
-        .values = "0: the map's own lamps alone (the default); 1: a caged lamp on the ceiling or "
-                  "the wall nearest each light without one, and the light comes from it",
+        .values =
+            "0: the map's own lamps alone; 1: in Quake's base maps a caged lamp on the ceiling "
+            "or the wall nearest each light without one, and the light comes from it (the "
+            "modern look's)",
         .related = "r_light_sources r_living"},
        &picture.lamps);
   ge::classic::classic_mode(

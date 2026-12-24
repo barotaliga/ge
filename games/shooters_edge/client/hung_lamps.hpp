@@ -32,8 +32,13 @@ inline constexpr const char* kLampSet = "lamps";  // content/models/lamps/
 inline constexpr size_t kLampKinds = 4;           // a ceiling's and a wall's, each warm or cold
 inline constexpr size_t kLampsDrawn = 64;         // the nearest; the figures keep their room
 
+// Whether caged electric lamps are of `map`'s world: a base (its `worldtype` 2, or tubes and no
+// torch), not a castle or a rune temple, whose lights want fire.
+bool suits_lamps(const ge::brush::Map& map);
+
 // Finds where the lamps hang in `scene`'s map and moves its lights into them, in the map's copy and
-// in Scene::lights. Before sort_scene_lights.
+// in Scene::lights. None where the lamps do not suit the
+// map. Before sort_scene_lights.
 std::vector<ge::brush::LampFitting> hang_lamps(ge::brush::app::Scene& scene);
 
 // Which of the four a fitting is, 0..kLampKinds - 1 (in the order `lamp_kinds` lists them).

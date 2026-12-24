@@ -118,8 +118,8 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // round them in their own colour, with no shadow; 0 none. Read with the map.
   double light_accents = 1;
   // r_lamps: 1 hangs lamps of our own where the map's lights are unseen (client/hung_lamps.hpp),
-  // under the living light; 0 (the default) none. Read with the map.
-  double lamps = 0;
+  // under the living light (the default); 0 none. Read with the map.
+  double lamps = 1;
   // r_figure_shadows: 1 (the default) lets a figure darken another in the modern look, from the
   // moving lights and the map's lamps, bent across a pool's surface (effects.hpp's LightWay); 0
   // none (the figures' shadows on the floors and walls stay)
