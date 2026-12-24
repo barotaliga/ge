@@ -558,7 +558,7 @@ TEST(the_foe_a_step_names_is_not_let_be_for_long) {
     k.use = false;  // nothing he presses answers
     SoloHall::Thing& boss = h.s.things[kBoss];
     const bool down = h.s.now > 8 && h.s.now < 14;
-    boss.lo.z = down ? 0 : 100;
+    boss.lo.z = down ? 0.0f : 100.0f;
     boss.hi.z = boss.lo.z + 56;
     boss.proof = h.s.now < 14;
   };
