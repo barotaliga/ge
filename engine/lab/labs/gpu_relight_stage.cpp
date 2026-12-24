@@ -420,6 +420,9 @@ bool create_stage(gpu::Device& d, Stage& s, const World& w, const relight::Field
     if (!gr::create_morph(d, s.pipelines, s.morph, s.frame_layout, s.models, ramps)) return false;
     gr::create_morph_living(d, s.pipelines, s.living, s.morph, s.frame_layout, s.relight);
   }
+  if (!s.weapons.empty() &&
+      !gr::create_viewmodel(d, s.pipelines, s.held, s.frame_layout, s.weapons))
+    return false;
   s.tree = bake::build_bvh(w.scene);
   if (!s.pools.empty()) {
     gr::create_liquid(d, s.pipelines, s.liquids, s.frame_layout);
@@ -516,8 +519,11 @@ void stage_figures(gpu::Device& d, Stage& s, const World& w, const relight::Fiel
     for (int k = 0; k < 3; k++) m.now.position[k] = who.at[k];
     m.now.rotation[1] = static_cast<float>(core::libm::sin(who.turn / 2));
     m.now.rotation[3] = static_cast<float>(core::libm::cos(who.turn / 2));
-    m.now.frame_a = m.now.frame_b = who.pose;
+    m.now.frame_a = who.pose;
+    m.now.frame_b = who.blend > 0 ? who.next : who.pose;
+    m.now.blend = who.blend;
     m.last = m.now;
+    m.warp = who.warp;
     m.smooth = true;
     m.glow = 1.5f / shot.bright;
     m.figure = static_cast<int32_t>(f);
@@ -567,6 +573,8 @@ Picture draw_stage(gpu::Device& d, Stage& s, const World& w, const relight::Fiel
   gr::set_relight_levels(s.relight, levels);
   if (shot.dome != nullptr) gr::set_relight_sky(s.relight, *shot.dome);
   stage_figures(d, s, w, field, shot, levels, v);
+  if (!s.weapons.empty())
+    gr::prepare_viewmodel(d, s.held, shot.held, v, s.targets.width, s.targets.height);
   if (!s.pools.empty()) prepare_pools(d, s, w, shot, levels, v);
   if (s.foggy) {
     gr::prepare_living_fog(d, s.living_fog, v, &s.relight);
@@ -640,6 +648,7 @@ Picture draw_stage(gpu::Device& d, Stage& s, const World& w, const relight::Fiel
       gr::encode_liquid(s.liquids, s.pipelines, s.rec, e, s.targets, s.frame);
     }
   }
+  if (!shot.held.empty()) gr::encode_viewmodel(s.held, s.pipelines, s.rec, e, s.targets, s.frame);
   gr::encode_bloom(s.bloom, s.pipelines, s.rec, e, 0);
   gr::encode_post(s.post, s.pipelines, s.rec, e, s.frame, s.post_group, s.out.view);
   s.rec.end_frame(e);
