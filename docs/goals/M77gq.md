@@ -31,5 +31,4 @@ The window with Quake II's sound settings at hand used that game's fall-off inst
   playback has ten loop voices. Of different recordings a map has at most seven in reach.
 - The watched player's own server loop (the hiss of lava) is heard.
 
-**Left**: a sound that plays once (a shot, a step, a door) is whole only at the ear and gone at 1000 units
-here, where the original has the same curve as for its loops, 80 and 1330 (row M77gr).
+Sounds that play once had the same fault, mended in M77gr.
