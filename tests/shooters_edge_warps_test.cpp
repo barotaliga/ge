@@ -4,7 +4,7 @@
 // 0 to 1 arriving and 1 to 0 leaving, and the warps end on time.
 //
 // ge:summary Tests who warped: arrivals, departures, respawns, the shown share and the ends
-// ge:keywords test warps watch_warps warp_shown arrival_shown spawn respawn teleport
+// ge:keywords test teleported warps watch_warps warp_shown arrival_shown spawn respawn teleport
 // ge:skill shooter testing
 #include <vector>
 
@@ -51,6 +51,7 @@ TEST(a_teleport_leaves_and_arrives_and_a_respawn_only_arrives) {
     }
   }
   CHECK(left == 1 && arrived == 2);
+  for (const cl::Warp& v : began) CHECK(cl::teleported(w, v) == (v.arriving && v.entity == 3));
   for (const cl::Warp& v : w.live) {
     const double start = cl::warp_shown(v, 1), mid = cl::warp_shown(v, 1 + 0.2);
     CHECK(v.arriving ? start == 0 && mid > 0 : start == 1 && mid < 1);

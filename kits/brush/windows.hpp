@@ -10,9 +10,15 @@
 // - `taken`: the faces the glass is drawn in place of. A painted window's wall is still drawn (the
 //   glass lies over it), so it is not among them.
 // - THE PICTURE is read once a texture, from the game's own pixels, never an enlarged copy.
+// - THE TELEPORTERS' FACES (`portal_face`: a teleporter's liquid, a field a map's reader marked) come
+//   along as standing water (glass::Face::portal), with or without a window in the map: the two
+//   share the kept rooms and the mirror. A map stores a liquid's face twice, seen from without and
+//   from within; the water has the outer one alone. One drawn as a curve or a mesh stays the map's
+//   (`WindowPlan::portals_left`).
 //
-// ge:summary A classic map's windows found by its game's table and planned as real panes of glass
+// ge:summary A classic map's windows and teleporters planned as panes of glass and standing water
 // ge:keywords brush window glass pane plan_windows window-row window_of painted-window breakable
+// ge:keywords teleporter portal standing-water portal_face near_portal
 // ge:keywords func_explosive sheet_model per-game table
 // ge:skill brush
 // ge:test tests/brush_windows_test.cpp
@@ -60,14 +66,28 @@ struct WindowPlan {
   std::vector<uint8_t> taken;               // a surface of the map: 1 when its glass replaces it
   std::vector<std::array<double, 3>> home;  // a brush model: where the plan has it (its offset, m)
   uint32_t faces = 0;                       // of windows, painted ones too
+  uint32_t portals = 0;                     // teleporters' faces planned as water
+  uint32_t portals_left = 0;                // and those the map must go on drawing
 
   bool empty() const { return plan.sheets.empty(); }
   // Windows painted on walls alone: none that one sees through.
   bool all_painted() const {
-    return std::ranges::all_of(
-        plan.sheets, [](const glass::Sheet& s) { return s.kind == glass::Kind::painted; });
+    return std::ranges::all_of(plan.sheets, [](const glass::Sheet& s) {
+      return s.kind == glass::Kind::painted || s.kind == glass::Kind::portal;
+    });
   }
 };
+
+// Whether the map's texture is a teleporter's face.
+inline bool portal_face(const Texture& t) { return t.portal || t.liquid == Liquid::teleport; }
+// The teleporter's sheet nearest `at` (world m), none farther than `within`: the point of it
+// nearest, and how far off that is; sheet -1: none.
+struct PortalNear {
+  int sheet = -1;
+  double at[3] = {0, 0, 0};
+  double off = 0;
+};
+PortalNear near_portal(const glass::Plan& plan, const double at[3], double within);
 
 // `pictures` a texture of the map (the game's reader's), `palette` for the indexed ones.
 WindowPlan plan_windows(const Map& map, std::span<const MapPicture> pictures,

@@ -40,6 +40,7 @@
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_fx_internal.hpp"
+#include "shooters_edge/client/world_fx_internal.hpp"
 
 namespace shooters_edge::client {
 
@@ -300,6 +301,7 @@ const gr::StrikeRound& struck_round(const Effect& e) {
 bool strike_map(const FxScene& l, FxState& s, const sh::Vec3f& from, const sh::Vec3f& at,
                 const gr::StrikeRound& round, double t, FxFrame& out) {
   using ge::detail::SurfaceClass;
+  portal_round(s, from, at, round, out);
   if (!s.on.hits && !s.on.decals) return false;
   RoundHit h;
   h.round = round;

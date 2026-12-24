@@ -409,6 +409,16 @@ struct FxState {
     bool plasma = false;  // a ball of plasma: what it burns where it lands
   };
   std::unordered_map<int, Flight> flights, flights_next;
+  // What flew where a frame ago, for the teleporters' water (world_fx_portals.cpp; world m).
+  struct PortalWatch {
+    struct Flown {
+      double at[3] = {0, 0, 0}, step[3] = {0, 0, 0};  // its place, and its last way
+      double weight = 1;
+    };
+    std::unordered_map<int, Flown> flown, next;  // by entity
+    std::vector<int> gone;                       // scratch
+    double bolt_s = -1e9;                        // when a held bolt last struck it
+  } portals;
   std::unordered_map<int, Flight> flights_was;  // the frame before's (a nail's last place: blood)
   // Each bleeding piece (a gib, a head: its model's trail flag) as it was a frame ago: its place
   // (m), its model, and how far into the next step of its trail it had flown (m).
@@ -611,6 +621,24 @@ struct TrailLine {
   int gun_of = 0;
 };
 
+// WHAT STIRS THE TELEPORTERS' WATER this frame (client/world_fx_portals.cpp), world m: a shot's or
+// a missile's way (`weight` 1: a bullet), somebody gone into one or (`leaving`) come out of it, a
+// blast. For render/portal_water.hpp's calls.
+struct PortalShot {
+  double from[3] = {0, 0, 0}, to[3] = {0, 0, 0};
+  double weight = 1;
+};
+struct PortalCrossing {
+  double at[3] = {0, 0, 0}, way[3] = {0, 0, 0};  // the middle of them; m/s
+  bool leaving = false;
+};
+struct PortalEvents {
+  std::vector<PortalShot> shots;
+  std::vector<PortalCrossing> crossings;
+  std::vector<std::array<double, 3>> blasts;
+  void clear() { shots.clear(), crossings.clear(), blasts.clear(); }
+};
+
 struct FxFrame {
   // The players seen through walls (xray.hpp's demo_xray): set only while the window watches (TV,
   // a recording, a spectator's seat), never for a player in a live match; null draws none.
@@ -618,6 +646,7 @@ struct FxFrame {
   effects::Particles births;
   std::vector<LiquidHit> liquid_hits;        // this frame's rounds into a liquid
   std::vector<RoundHit> strikes;             // this frame's rounds into anything solid
+  PortalEvents portals;                      // what stirs the teleporters' water
   std::vector<TrailPoint> trails;            // what is in flight this frame
   std::vector<TrailLine> trail_lines;        // the lines laid this frame
   std::vector<ge::render::Orb> orbs;         // the energy balls in the air
@@ -850,6 +879,13 @@ void shot_into_liquid(FxState& s, const ge::brush::Map& map, const sh::Vec3f& ey
 // it while it cools.
 bool strike_map(const FxScene& l, FxState& s, const sh::Vec3f& from, const sh::Vec3f& at,
                 const ge::render::StrikeRound& round, double t, FxFrame& out);
+// THE TELEPORTERS' WATER (client/world_fx_portals.cpp). Whether one drawn as water stands within
+// `within` of `at` (world m).
+bool portal_near(const FxState& s, const double at[3], double within);
+// Whether who arrived at `at` (world m) looking along `yaw` (radians, the map's) came out of a
+// teleporter: a face within reach, or behind his back; `out` the crossing on it.
+bool came_through(const ge::glass::Plan& plan, const double at[3], double yaw,
+                  PortalCrossing& out);
 // A BLAST UNDER WATER (r_explosions): `normal` the surface it went off against or null, as its
 // globe of gas into `out.globes` and its flash; false in the air.
 bool blast_under_water(const FxScene& l, FxState& s, const ge::render::Blast& blast,

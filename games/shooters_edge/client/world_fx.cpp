@@ -421,6 +421,7 @@ void step_fx_models(const FxScene& l, FxState& s, double t, FxFrame& out, Placed
   out.births.clear();
   out.liquid_hits.clear();
   out.strikes.clear();
+  out.portals.clear();
   out.trails.clear();
   out.trail_lines.clear();
   out.orbs.clear();
@@ -553,6 +554,7 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
         s.explosions_seen < l.explosion_codes.size() ? l.explosion_codes[s.explosions_seen] : 0;
     s.blows.push_back(blast_blow(p, t));  // what pushes a dead body (v_ragdoll)
     if (s.on.trails) out.gusts.push_back({p[0], p[1], p[2]});
+    out.portals.blasts.push_back({p[0], p[1], p[2]});
     BlastSays says;
     l.arms_fx->blast_says(s, l, code, says);
     const bool no_specks = says.no_specks;
@@ -588,6 +590,7 @@ void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& o
   s.began.clear();
   watch_warps(s.warps, s.bodies, t, dt, s.began);
   for (const Warp& w : l.game_warps) start_warp(s.warps, w.entity, w.at, w.arriving, t, s.began);
+  portal_warps(l, s, out);
   const int own = l.own;  // the local player's entity (0: none)
   out.has_self = false;
   // A player as the window places him (the local player's own too, never drawn).
@@ -715,6 +718,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   step_fx_creatures(l, s, t, out);
   step_fx_fire(l, s, t, dt, out);
   step_fx_lights(l, s, t, dt, out);
+  step_fx_portals(s, t, missiles, out);
   thread_local std::vector<SignedPlayer> signed_players;
   signed_players = l.signed_players;
   if (!l.prints.empty()) hear_calls(s.calls, l.prints, l.print_levels, l.sign_s, signed_players);

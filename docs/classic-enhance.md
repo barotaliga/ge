@@ -378,3 +378,14 @@ gone when the pane is shot out.
   for the pane that fills the most of the view.
 - **`r_glass`** 1 to 3: how many rooms are mirrored and how finely, by `r_quality`. The modern look always
   has the glass; the flat windows are the original look's (`r_quality 0`, `vid_classic 1`).
+
+**A teleporter's flat face** is water standing upright under `r_teleports` (`docs/rendering.md` § Portal
+water): seen through, mirroring whoever comes near and reaching out round them.
+
+- **Found** with the windows (`kits/brush/windows.hpp`'s `portal_face`), in a map with no window too: a
+  liquid named as a teleporter, or a material's teleporter. One drawn as a curve or a mesh (Quake III
+  Arena's round columns) keeps the shimmering field, and so does the whole map it stands in.
+- **Stirred** by `FxFrame::portals` (`client/world_fx_portals.cpp`): every round, rail, held bolt and
+  missile that goes through, a blast beside it, whoever steps in, and whoever arrives with one at his
+  back. What it shows changes no rule: nobody is held by it.
+- **Not drawn** from above (the live map) nor under `r_teleports_view`, whose far end shows in its place.

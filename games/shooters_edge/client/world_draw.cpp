@@ -680,11 +680,21 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                 view.time_s);
     // Every figure by the water (players, monsters, gibs, dead bodies) rings and splashes it; by
     // the slime, it and every item, shot and blast there is told to the acid.
-    figure_boxes(f.models, drawn, fx.has_self ? &fx.self : nullptr, view.time_s, extras_liquid_near,
-                 f.extras.get(), f.figures);
-    if (f.materials) materials_figures(*f.materials, extras_liquid_near, f.extras.get(), f.figures);
-    own_figure(fx.has_self ? &fx.self : nullptr, fx.own_entity, view, f.from_above,
-               extras_water_near, f.extras.get(), f.figures);
+    // And every one by a teleporter's water.
+    const auto by_liquid = [](const void* w, const double at[3]) {
+      const auto& of = *static_cast<const WorldDraw*>(w);
+      return extras_liquid_near(of.extras.get(), at) || near_world_portal(of, at, kPortalBodyM);
+    };
+    const auto by_water = [](const void* w, const double at[3]) {
+      const auto& of = *static_cast<const WorldDraw*>(w);
+      return extras_water_near(of.extras.get(), at) || near_world_portal(of, at, kPortalBodyM);
+    };
+    figure_boxes(f.models, drawn, fx.has_self ? &fx.self : nullptr, view.time_s, by_liquid, &f,
+                 f.figures);
+    if (f.materials) materials_figures(*f.materials, by_liquid, &f, f.figures);
+    own_figure(fx.has_self ? &fx.self : nullptr, fx.own_entity, view, f.from_above, by_water, &f,
+               f.figures);
+    prepare_world_portals(d, f, fx, view);
     swim_extras(*f.extras, f.figures, view.time_s);
     acid_extras(*f.extras, f.figures, fx,
                 f.materials ? materials_strikes(*f.materials) : std::span<const LiquidStrike>{},
@@ -1146,6 +1156,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       flames_later = encode_extras(*f.extras, f.pipelines, f.rec, e, f.targets, f.frame, over);
     else if (over)
       ba::encode_bsp_over(*over, f.pipelines, f.rec, e, f.targets, f.frame);
+    encode_world_portals(f, e);
     gr::encode_explosion_march(f.explosions, f.pipelines, f.rec, e, f.frame);
     // What is see-through and writes no depth, in one pass: each pass costs its loads and stores.
     gr::OverPass smoke{f.rec, e, f.targets, "over"};

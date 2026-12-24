@@ -2,9 +2,12 @@
 // planned, made at the level the player asks for, handed the moment's lights and told who stands
 // before them, and the figures drawn once more as a pane mirrors them.
 //
-// ge:summary The map's windows in the frame: r_glass's levels, the lights and figures they mirror
+// THE TELEPORTERS stand among them as water (render/portal_water.hpp, r_teleports): stirred by what
+// the effects say went through or off beside it (FxFrame::portals) and by whoever stands near.
+//
+// ge:summary The map's windows and teleporters' water in the frame: what they mirror and meet
 // ge:keywords r_glass window glass pane mirror own-reflection take_world_glass prepare_world_glass
-// ge:keywords encode_world_glass glass_settings
+// ge:keywords encode_world_glass glass_settings portal teleporter water prepare_world_portals
 // ge:skill render brush shooter
 // ge:test tests/brush_windows_test.cpp
 #include <algorithm>
@@ -14,9 +17,13 @@
 #include <vector>
 
 #include "brush/app/bsp_glass.hpp"
+#include "brush/windows.hpp"
+#include "core/math.hpp"
 #include "gpu/device.hpp"
 #include "prof/zones.hpp"
 #include "render/glass.hpp"
+#include "render/portal_water.hpp"
+#include "shooters_edge/client/figure_box.hpp"
 #include "shooters_edge/client/figures_living.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw_internal.hpp"
@@ -55,6 +62,23 @@ int level_of(const WorldDraw& f) {
   return f.picture != nullptr ? int(std::lround(std::clamp(f.picture->glass, 1.0, 3.0))) : 0;
 }
 
+// A blast beside a teleporter's water pushes the whole of it in.
+constexpr double kBlastM = 2.5, kBlastPush = 3.2, kBlastWide = 0.4;
+void blow_portals(gr::PortalWater& water, const double at[3]) {
+  for (gr::PortalWater::Pool& p : water.pools) {
+    const ge::glass::Sheet& s = water.plan.sheets[p.front];
+    const double d[3] = {at[0] - s.middle.x, at[1] - s.middle.y, at[2] - s.middle.z};
+    const auto along = [&](const ge::core::Vec3& a) { return d[0] * a.x + d[1] * a.y + d[2] * a.z; };
+    const double x = along(s.across), y = along(s.up), z = along(s.normal);
+    const double in[2] = {std::clamp(x, -s.half[0], s.half[0]),
+                          std::clamp(y, -s.half[1], s.half[1])};
+    const double off = ge::core::hypot3(x - in[0], y - in[1], z);
+    if (off >= kBlastM) continue;
+    ge::water::stir_standing(p.water, in[0], in[1],
+                             (z > 0 ? -1 : 1) * kBlastPush * (1 - off / kBlastM), kBlastWide);
+  }
+}
+
 }  // namespace
 
 void make_world_glass(ge::gpu::Device& d, WorldDraw& f) {
@@ -65,6 +89,12 @@ void make_world_glass(ge::gpu::Device& d, WorldDraw& f) {
   auto made = std::make_unique<ba::BspGlass>();
   ba::create_bsp_glass(d, f.pipelines, *made, f.layout, f.skypass, glass_settings(level));
   ba::set_bsp_glass(d, *made, std::move(windows));
+  f.portals.reset();  // it binds the glass's kept rooms
+  if (made->windows.portals > 0) {
+    f.portals = std::make_unique<gr::PortalWater>();
+    gr::create_portal_water(d, f.pipelines, *f.portals, made->glass);
+    gr::set_portals(*f.portals, made->windows.plan);
+  }
   f.glass = std::move(made);
   f.glass_level = level;
   f.glass_figures_frame = gr::frame_group(d, f.layout, f.glass->glass.mirror.uniforms, f.skypass);
@@ -72,9 +102,10 @@ void make_world_glass(ge::gpu::Device& d, WorldDraw& f) {
 
 void bind_world_glass(ge::gpu::Device& d, WorldDraw& f) {
   if (f.glass) gr::bind_glass_targets(d, f.glass->glass, f.w, f.h);
+  if (f.portals) gr::bind_portal_targets(d, *f.portals, f.targets);
 }
 
-void take_world_glass(ge::gpu::Device& d, WorldDraw& f, const ba::Options& o) {
+void take_world_glass(ge::gpu::Device& d, WorldDraw& f, ba::Options& o) {
   const int level = level_of(f);
   const bool on = level > 0 && o.mode == ba::Mode::v2 && !o.no_world && o.unlit <= 0;
   if (on && !f.modern_later && level != f.glass_level &&
@@ -86,7 +117,47 @@ void take_world_glass(ge::gpu::Device& d, WorldDraw& f, const ba::Options& o) {
     if (!in_load) ge::gpu::end_load(d);
     bind_world_glass(d, f);
   }
-  if (f.glass) ba::take_panes(f.bsp, *f.glass, on);
+  // The teleporters as water where their light field would be (r_teleports), unless the player
+  // looks through them at the far end (r_teleports_view), or the map has one no sheet can stand for.
+  const bool water = f.portals && o.teleport_field && !o.teleport_view && !f.from_above &&
+                     f.glass->windows.portals_left == 0;
+  if (f.glass) ba::take_panes(f.bsp, *f.glass, on, water);
+  o.teleport_water = f.glass && f.glass->portals;
+  f.models.portals = o.teleport_water ? &f.glass->windows.plan : nullptr;
+}
+
+bool near_world_portal(const WorldDraw& f, const double at[3], double within) {
+  return f.models.portals != nullptr &&
+         ge::brush::near_portal(*f.models.portals, at, within).sheet >= 0;
+}
+
+void prepare_world_portals(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
+                           const gr::FrameView& view) {
+  if (!f.portals || f.models.portals == nullptr) return;
+  GE_ZONE("world.portals");
+  gr::PortalWater& water = *f.portals;
+  for (const PortalShot& s : fx.portals.shots) gr::shoot_portals(water, s.from, s.to, s.weight);
+  for (const PortalCrossing& c : fx.portals.crossings)
+    gr::cross_portal(water, c.at, c.way, c.leaving);
+  for (const std::array<double, 3>& at : fx.portals.blasts) blow_portals(water, at.data());
+  std::vector<gr::PortalBody> bodies;
+  for (const FigureBox& b : f.figures) {
+    if (b.crate || b.matter != ge::water::Matter::flesh) continue;
+    gr::PortalBody p;
+    p.id = uint32_t(b.entity);
+    for (int k = 0; k < 3; ++k) p.at[k] = 0.5 * (double(b.lo[k]) + double(b.hi[k]));
+    if (!near_world_portal(f, p.at, kPortalBodyM)) continue;
+    // Half its mean width: arms and a gun held out are no part of what the water closes round.
+    p.half_wide = std::clamp(0.25 * double(b.hi[0] - b.lo[0] + b.hi[2] - b.lo[2]), 0.25, 0.9);
+    p.half_high = std::clamp(0.5 * double(b.hi[1] - b.lo[1]), 0.15, 1.6);
+    bodies.push_back(p);
+  }
+  gr::prepare_portal_water(d, water, f.glass->glass, view, f.staged, bodies, f.glass->hidden);
+}
+
+void encode_world_portals(WorldDraw& f, wgpu::CommandEncoder& e) {
+  if (!f.portals || f.models.portals == nullptr) return;
+  gr::encode_portal_water(*f.portals, f.glass->glass, f.pipelines, f.rec, e, f.targets, f.frame);
 }
 
 bool prepare_world_glass(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,

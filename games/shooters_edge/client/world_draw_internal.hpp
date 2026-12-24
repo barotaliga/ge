@@ -54,6 +54,7 @@
 #include "render/mirror.hpp"
 #include "render/orb.hpp"
 #include "render/particles.hpp"
+#include "render/portal_water.hpp"
 #include "render/post.hpp"
 #include "render/sky.hpp"
 #include "render/strands.hpp"
@@ -316,6 +317,7 @@ struct WorldDraw {
   // level first asked for makes the panes; `glass` then, with the figures its mirror shows.
   ge::brush::WindowPlan windows;
   std::unique_ptr<ba::BspGlass> glass;
+  std::unique_ptr<gr::PortalWater> portals;  // the map's teleporters as water, made with `glass`
   int glass_level = 0;  // r_glass's level `glass` was made at
   gr::FrameGroup glass_figures_frame;
   WorldExtrasPtr extras;  // the modern look's water, liquids and flames (a map's only)
@@ -579,9 +581,9 @@ void living_light_at(WorldDraw& f, const double at[3], const double* normal, flo
 // THE WINDOWS (r_glass, world_draw_glass.cpp). `make_world_glass`: the panes with the modern look's
 // other passes at a load. `take_world_glass`: before prepare_bsp and after set_movers, the panes
 // made or made again when r_glass's level changed, and which of the map's own see-through faces
-// they stand in for this frame.
+// they stand in for this frame, the teleporters' among them (`o`'s teleport_water, told here).
 void make_world_glass(ge::gpu::Device& d, WorldDraw& f);
-void take_world_glass(ge::gpu::Device& d, WorldDraw& f, const ba::Options& o);
+void take_world_glass(ge::gpu::Device& d, WorldDraw& f, ba::Options& o);
 // The panes for this frame's eye, after the frame's block is staged: `drawn` the models as placed,
 // `lights` the moment's. Whether a pane mirrors whoever stands before it (the player too).
 bool prepare_world_glass(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
@@ -589,6 +591,14 @@ bool prepare_world_glass(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
                          std::span<const Placed> drawn, std::span<const effects::Light> lights);
 // The rooms' faces due and the figures the mirror shows, before the world.
 void encode_world_glass(ge::gpu::Device& d, WorldDraw& f, wgpu::CommandEncoder& e);
+// THE TELEPORTERS' WATER: whether one drawn as water stands within `within` of `at` (world m); the
+// frame's step, after the glass's and the figures' boxes (`figures`, those within kPortalBodyM of
+// one); and its passes, over the world and its liquids and under the windows.
+inline constexpr double kPortalBodyM = 3.5;
+bool near_world_portal(const WorldDraw& f, const double at[3], double within);
+void prepare_world_portals(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
+                           const ge::render::FrameView& view);
+void encode_world_portals(WorldDraw& f, wgpu::CommandEncoder& e);
 // The light at a point (engine metres), for the smoke there (world_draw.cpp).
 ge::render::BlastLight light_at(WorldDraw& f, const double e[3]);
 // Adds the moment's lights (a gun's flash, another blast) to a blast's smoke at `e` under the

@@ -54,6 +54,12 @@ void watch_warps(WarpWatch& w, std::span<const Body> now, double t, double dt,
   w.last = std::move(next);
 }
 
+bool teleported(const WarpWatch& w, const Warp& arrival) {
+  return arrival.arriving && std::ranges::any_of(w.live, [&](const Warp& v) {
+    return v.entity == arrival.entity && !v.arriving && v.t0 == arrival.t0;
+  });
+}
+
 double warp_shown(const Warp& warp, double t) {
   if (warp.arriving) return ease((t - warp.t0) / kArriveS);
   return 1 - ease((t - warp.t0) / kLeaveS);

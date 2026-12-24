@@ -64,9 +64,12 @@ const SwitchSpec kSwitches[] = {
      "splashes. Off: a still surface.",
      &S::wade},
     {"r_teleports", "LIQUIDS AND SKY", "TELEPORTERS",
-     "Teleporters drawn as a shimmering field. Off: the pack's warped picture.", &S::teleports},
+     "A teleporter's flat face is water standing upright: you see through it, it mirrors you, "
+     "reaches for whoever comes near and splashes at shots and at players going in and out. Any "
+     "other is a shimmering field. Off: the pack's warped picture.",
+     &S::teleports},
     {"r_teleports_lit", "LIQUIDS AND SKY", "LIT TELEPORTERS",
-     "The teleporters' field lit by the room it stands in, dim in a dark one. Off: it shines at "
+     "A teleporter drawn as a field lit by the room it stands in, dim in a dark one. Off: it shines at "
      "full brightness wherever it is.",
      &S::teleports_lit},
     {"r_teleports_view", "LIQUIDS AND SKY", "TELEPORTER WINDOWS",

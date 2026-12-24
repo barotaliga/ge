@@ -3,7 +3,7 @@
 // ones beside them, and which of the map's see-through faces are still drawn once glass stands in.
 //
 // ge:summary Tests a map's windows: names, panes a brush model, the faces its glass takes
-// ge:keywords test window glass pane window_of plan_windows runs_left sheet_model
+// ge:keywords test teleporter portal near_portal window glass pane window_of plan_windows runs_left sheet_model
 // ge:skill brush testing
 #include <array>
 #include <cmath>
@@ -106,6 +106,51 @@ TEST(a_pane_is_planned_where_its_entity_stands_it) {
   CHECK(painted);
   CHECK(pane);
   CHECK(br::plan_windows(m, {}, {}, {}).empty());
+}
+
+// A teleporter stands as water with no window's row at all: its two faces as the map stores them
+// twice give one sheet a side, and one drawn as a mesh stays the map's.
+TEST(a_teleporters_face_is_planned_as_water_once) {
+  br::Map m;
+  br::Texture t;
+  t.name = "*teleport";
+  t.liquid = br::Liquid::teleport;
+  m.textures.push_back(t);
+  add_square(m, 0, 0, 0, 1);
+  add_square(m, 0, 0, 0, 1);  // the same seen from within: turned about
+  for (size_t v = 4; v < 8; ++v) m.vertices[v].nrm[1] = -1;
+  add_square(m, 0, 200, 0, 1);
+  for (br::Surface& s : m.surfaces) s.kind = br::SurfaceKind::liquid;
+  m.surfaces[2].kind = br::SurfaceKind::mesh;
+  // Open before the plane y = 0, the liquid behind it.
+  br::Leaf open, wet;
+  open.contents = -1, wet.contents = -3;
+  m.leaves = {open, wet};
+  br::Plane plane;
+  plane.n[1] = 1;
+  m.planes = {plane};
+  br::Node node;
+  node.child[0] = -1, node.child[1] = -2;
+  m.nodes = {node};
+  br::Model world;
+  world.surface_count = 3;
+  m.models = {world};
+  const br::WindowPlan plan = br::plan_windows(m, {}, {}, {});
+  CHECK(plan.portals == 1);
+  CHECK(plan.portals_left == 1);
+  CHECK(plan.faces == 0);
+  CHECK(plan.all_painted());
+  CHECK(plan.taken == (std::vector<uint8_t>{0, 0, 0}));
+  CHECK(plan.plan.sheets.size() == 1);
+  if (plan.plan.sheets.empty()) return;
+  CHECK(plan.plan.sheets[0].kind == ge::glass::Kind::portal);
+  CHECK(plan.plan.sheets[0].normal.z > 0.99);
+  const double u = br::kUnitM;
+  const double before[3] = {32 * u, 32 * u, 40 * u}, off[3] = {32 * u, 32 * u, 400 * u};
+  const br::PortalNear near = br::near_portal(plan.plan, before, 2);
+  CHECK(near.sheet == 0);
+  CHECK(std::abs(near.off - 40 * u) < 1e-6);
+  CHECK(br::near_portal(plan.plan, off, 2).sheet == -1);
 }
 
 TEST(a_pane_away_from_its_place_is_drawn_as_the_map_draws_it) {
