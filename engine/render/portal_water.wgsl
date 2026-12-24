@@ -392,8 +392,10 @@ fn fs_sheet(in: SheetOut) -> Out {
   let milk = (front * 0.6 + back * 0.6 + 0.02 * white) * look.keep.rgb * look.keep.w;
 
   // Where something stands in the water the surface climbs it in a bright line.
-  let touch = exp(-max(beyond - thick, 0.0) / 0.03) * step(0.001, own.a) * smoothstep(0.0, 0.06, min(e.x, e.y)) *
-              smoothstep(-0.5, 1.4, sin(dot(in.place, vec2f(23.0, 31.0)) + 1.3 * t) + sin(dot(in.place, vec2f(-41.0, 17.0)) - 1.9 * t));
+  // A column is told by its skin: what stands within it does not touch it.
+  let skin = select(thick, 0.01 + max(in.stands, 0.0), bent);
+  let touch = exp(-max(beyond - skin, 0.0) / 0.03) * step(0.001, own.a) * smoothstep(0.0, 0.06, min(e.x, e.y)) *
+              smoothstep(-0.5, 1.4, sin(dot(in.place, vec2f(23.0, 31.0)) + 9.0 * slope.x + 1.3 * t) + sin(dot(in.place, vec2f(-41.0, 17.0)) + 9.0 * slope.y - 1.9 * t));
   // Waves gather the light behind them as a lens does: brighter where the surface bellies out.
   let steep = clamp(length(f.yz * free), 0.0, 1.5);
 

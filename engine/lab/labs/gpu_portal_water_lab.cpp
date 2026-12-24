@@ -120,11 +120,11 @@ std::vector<Moment> built_in_moments() {
   Moment column{"column",
                 "COLUMN",
                 "The same water as a round column in the room.",
-                "a pillar of water, the room bent through it, no seam round it",
+                "a pillar of water out of the floor, the room bent through it, no seam round it",
                 {-3.1, 1.6, -1.6},  // where its edges meet is the middle of the picture
                 1.43,
-                -0.02};
-  const double stands[6] = {-1.0, 1.3, -1.3, 0.55, 0.5, 1.3};
+                -0.35};
+  const double stands[6] = {-1.0, 1.2, -1.3, 0.55, 0.5, 1.3};
   std::copy_n(stands, 6, column.column);
   Moment pierced = column;
   pierced.id = "column-shot";
@@ -135,6 +135,7 @@ std::vector<Moment> built_in_moments() {
   pierced.eye[0] = -1.2;
   pierced.eye[2] = -3.1;
   pierced.heading = 0.1;
+  pierced.pitch = -0.02;
   return {facing, aslant, reaches, shot, entered, column, pierced};
 }
 
