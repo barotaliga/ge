@@ -2,25 +2,22 @@
 // dead body stops in it (`corpse_struck`: the body bleeds there); the floor what a wall's hit
 // knocks loose comes down on (`wall_floor_under`: the lowest floor out along the face's normal, not
 // the ledge under the hole), and a round of the viewer's that went into a liquid on its way
-// (`shot_into_liquid`: the surface found along its line, the splash's drops thrown there and the
-// liquid handed to the world's liquids to ring or crater, world_extras.hpp's `shot_extras`).
+// (`shot_into_liquid`: the surface found along its line and handed to the world's liquids to ring
+// or crater, world_extras.hpp's `shot_extras`).
 //
-// ge:summary A shot's floor below a wall hit, and its splash where it went into a liquid
+// ge:summary A shot's floor below a wall hit, and where it went into a liquid
 // ge:keywords wall-hit debris-floor ledge splash ripple ring water-hit liquid-hit shot_into_liquid
-// ge:keywords wall_floor_under into_liquid splash_spray corpse_struck corpse dead-body
+// ge:keywords wall_floor_under into_liquid corpse_struck corpse dead-body
 // ge:skill render shooter water
 // ge:test tests/shooters_edge_weapon_fx_test.cpp
 #include <algorithm>
 #include <cmath>
 
 #include "brush/survey.hpp"
-#include "core/prng.hpp"
-#include "render/water_stream.hpp"
 #include "shooter/hull.hpp"
 #include "shooter/trace.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_fx.hpp"
-#include "water/float.hpp"
 
 namespace shooters_edge::client {
 
@@ -32,18 +29,7 @@ constexpr float kDebrisOutU[] = {2, 16, 32, 56};
 // Where the line from `from` to `to` (map units) first goes from the air into a liquid: stepped
 // every kLiquidStepU, the step that crosses halved to the surface; false when it never does.
 constexpr float kLiquidStepU = 8;
-// A round's splash: its drops thrown as a body this wide going in this fast would throw them (a
-// column about a metre high), and at most this many splashes a frame (a shotgun's pellets).
-constexpr double kShotSplashM = 0.08, kShotSplashSpeed = 5;
-// Its drops as water: half as many as the splash would throw, small, see-through and tinted by
-// the water, round and soft (part glint) and drawn along their fall, never white flecks.
-const ge::render::SprayLook kShotDrops{.share = 0.5,
-                                       .size = 0.025,
-                                       .opacity = 0.55,
-                                       .albedo = 0.75,
-                                       .tint = {0.72f, 0.86f, 1.0f},
-                                       .glow = 0.5,
-                                       .streak = 0.07};
+// At most this many rounds into a liquid a frame (a shotgun's pellets).
 constexpr size_t kLiquidHitsMost = 6;
 bool into_liquid(const ge::brush::Map& map, const sh::Vec3f& from, const sh::Vec3f& to,
                  sh::Vec3f& at, ge::brush::Cell& cell) {
@@ -119,8 +105,8 @@ bool corpse_struck(const FxScene& l, FxState& s, const sh::Vec3f& eye_map, const
   return true;
 }
 
-void shot_into_liquid(FxState& s, const ge::brush::Map& map, const sh::Vec3f& eye_map,
-                      const sh::Vec3f& at, FxFrame& out) {
+void shot_into_liquid(const ge::brush::Map& map, const sh::Vec3f& eye_map, const sh::Vec3f& at,
+                      FxFrame& out) {
   sh::Vec3f in_at;
   ge::brush::Cell cell = ge::brush::Cell::empty;
   if (!into_liquid(map, eye_map, at, in_at, cell)) return;
@@ -132,11 +118,6 @@ void shot_into_liquid(FxState& s, const ge::brush::Map& map, const sh::Vec3f& ey
   hit.lava = cell == ge::brush::Cell::lava;
   hit.slime = cell == ge::brush::Cell::slime;
   if (out.liquid_hits.size() < kLiquidHitsMost) out.liquid_hits.push_back(hit);
-  if (hit.lava || hit.slime) return;  // their drops are the world's liquids' (shot_extras)
-  const ge::water::Splash sp{
-      .x = w.x, .y = w.y, .z = w.z, .speed = kShotSplashSpeed, .size = kShotSplashM};
-  ge::core::Rng rng = ge::core::make_rng(s.seed++);
-  ge::render::splash_spray(sp, rng, out.births, kShotDrops);
 }
 
 }  // namespace shooters_edge::client

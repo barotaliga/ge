@@ -54,6 +54,8 @@ inline constexpr Q2Splash kQ2Splashes[] = {
     {"te_splash_mud", 0x50},   {"te_splash_slime", 0xd0},  {"te_splash_lava", 0xe0},
     {"te_splash_blood", 0xe8},
 };
+inline constexpr int kQ2WaterColour = 0xb0;  // the water's among them
+inline constexpr int kQ2ShotSplash = 8;      // the specks a round's splash asks for
 
 // The puff of kind byte `code`, or null.
 constexpr const Q2Puff* q2_puff(int code) {

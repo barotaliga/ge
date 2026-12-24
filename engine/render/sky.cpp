@@ -435,7 +435,7 @@ static void prepare_paint(Sky& sky, const FrameView& view) {
   const bool painted = view.style.paint.on > 0 && sky.star_group;
   if (painted) {
     float rows[kPaintRows][4];
-    paint_rows(view.style.paint, view.time_s, view.toe, rows);
+    paint_rows(view.style.paint, view.time_s, view.toe, rows, view.eye);
     sky.queue.WriteBuffer(sky.paint, 0, rows, sizeof rows);
     sky.mirror_paint = !sky.painted || ++sky.paint_age >= kPaintSeenFrames;
     if (sky.mirror_paint) sky.paint_age = 0;

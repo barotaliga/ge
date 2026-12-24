@@ -209,7 +209,9 @@ is seen of it is evaluated. From the kinetic energy E = ½mv² down through the 
 - **The spray.** A crown of drops round the rim at up to 0.8 of the entry speed (two drops a
   joule's square root, 8 to 160) with a little mist, and the jet's column of drops when the crater
   closes (`render/water_stream.hpp`'s `entry_spray` and `jet_spray`). A body coming out sets off a
-  ring of its volume's share and a curtain of drops, no crater.
+  ring of its volume's share and a curtain of drops, no crater. Shooter's Edge throws none of
+  these drops, for a body or a shot: in its pools they read as sparks, so there a splash is its
+  crater and its rings.
 - **Running in.** A body moving across the surface pushes the water ahead of it rather than
   dropping into it. Its angle off the vertical, a, leans the ring by 0.75 sin a toward where it is
   going (`Ring::lean_x`, `lean_z`): everything the ring does is multiplied by 1 + |lean| cos φ,
