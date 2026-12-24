@@ -230,6 +230,7 @@ void add_classic(ge::console::Console& con) {
   ge::classic::classic_mode("r_viewmodel_idle_rate");
   ge::classic::classic_mode("r_viewmodel_idle_exertion");
   ge::classic::classic_mode("r_viewmodel_shots", "0");
+  ge::classic::classic_mode("r_viewmodel_cloak", "0");
   cv.on_change("vid_classic",
                [&cv](const ge::console::Cvar& c) { hold_classic(cv, c.number != 0); });
 }

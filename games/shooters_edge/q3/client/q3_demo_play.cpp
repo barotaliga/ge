@@ -98,6 +98,9 @@ void read_snapshot(Demo& d, Play& p) {
   s.stats[kStatHealth] = me.stats[gc::kQ3StatHealth];
   s.stats[kStatArmour] = me.stats[gc::kQ3StatArmor];
   s.stats[kStatActiveWeapon] = me.weapon;
+  const int32_t unseen_until = me.powerups[gc::kQ3PowerInvisibility];
+  s.cloak_left_s =
+      unseen_until != 0 ? std::max(0.0, (unseen_until - snap.server_time) / 1000.0) : -1.0;
   // The view model's number, none in this game: 1 while one of ours fills the slot, for the
   // window's own hand to hold (q3_demo_weapon); this game's drawer holds any other.
   s.stats[kStatWeapon] = server::q3_holds_ours(p.wear, me);

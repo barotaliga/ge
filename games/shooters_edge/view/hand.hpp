@@ -85,9 +85,10 @@ struct ViewSettings {
   int centre = 1;                   // r_viewmodel_center: 1 middle, 0 right, -1 left
   bool hands = true;                // r_viewmodel_hands
   bool shots = true;                // r_viewmodel_shots: his own shots drawn from its muzzle
-  int hand = 0;      // Quake II's `hand` (user info): 1 left, 2 in the middle (no weapon drawn)
-  int gun = 1;       // Quake II's `cl_gun`: 0 or -1 none, 1 by `hand`, 2 always right, 3 left
-  double alpha = 1;  // Quake II's `r_viewmodel_alpha`: how solid the weapon is drawn, 0..1
+  int hand = 0;       // Quake II's `hand` (user info): 1 left, 2 in the middle (no weapon drawn)
+  int gun = 1;        // Quake II's `cl_gun`: 0 or -1 none, 1 by `hand`, 2 always right, 3 left
+  double alpha = 1;   // Quake II's `r_viewmodel_alpha`: how solid the weapon is drawn, 0..1
+  bool cloak = true;  // r_viewmodel_cloak: clear glass while he is unseen (client/held_cloak.hpp)
   bool last_fired =
       false;         // r_viewmodel_lastfired (every game's): a recording shows the last fired
   bool lerp = true;  // r_lerpmodels (bound with the picture's): a clip's end flows back to rest
@@ -275,6 +276,8 @@ struct HandFrame {
   // A gun with an arc across its prongs (HeldModel::arc_ends): its two ends, world, m.
   bool arc = false;
   double arc_from[3] = {0, 0, 0}, arc_to[3] = {0, 0, 0};
+  // How far it has turned to clear glass, and how far that falters (render's HeldDraw::cloak).
+  float cloak = 0, cloak_falter = 0;
   float opacity = 1;  // the share drawn: below 1 a see-through ghost (the quick weapon's preview)
 };
 
