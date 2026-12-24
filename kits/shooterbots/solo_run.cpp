@@ -221,9 +221,13 @@ void Run::play() {
       continue;
     }
     const bool quiet = view.now - player.foe_seen() > static_cast<double>(rules.quiet);
-    if (!died && view.now - saved_at >= static_cast<double>(rules.saves_every) && quiet &&
-        view.me.ground && !view.me.held && view.me.on == kSoloNobody && !view.doomed &&
-        player.dived(view.now) < view.body.air_s * rules.dived &&
+    // Whoever a step was about is worth a save, though others are still at him.
+    const size_t at_step = player.step();
+    const bool won =
+        at_step > saves.back().player.step() && plan.steps[at_step - 1].what == SoloDo::slay;
+    const bool time = quiet && view.now - saved_at >= static_cast<double>(rules.saves_every);
+    if (!died && (won || time) && view.me.ground && !view.me.held && view.me.on == kSoloNobody &&
+        !view.doomed && player.dived(view.now) < view.body.air_s * rules.dived &&
         view.me.health >= view.me.most_health * rules.well)
       save();
     if (!host.play(host.ctx, keys, rules.msec) || !host.look(host.ctx, view)) {

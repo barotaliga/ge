@@ -7,7 +7,8 @@
 //
 // SAVES. The first is made as he enters. Another is made in a quiet moment: nobody seen for a
 // little, well enough, on the ground, with breath to spare, some seconds after the last, and never
-// while the host calls the level as good as lost (`SoloView::doomed`). When he dies the newest is
+// while the host calls the level as good as lost (`SoloView::doomed`). As soon as the foe of a
+// `slay` step is dead he saves too, whoever else is about. When he dies the newest is
 // loaded. One that has been died from `tries` times is given up for the one before it, and the
 // longer nothing gets better the further back he goes; the first is never given up. Each load is
 // played a little otherwise, and no two alike. What of the level killed him, or shut him in, and no

@@ -589,3 +589,34 @@ TEST(what_a_foe_does_is_not_held_against_the_level) {
   gets_out(r, 30);
   CHECK_MSG(r.loads == 3, std::to_string(r.loads) + " loads");
 }
+
+// The big one's friends are at him as he falls: that fight is not fought again for theirs.
+TEST(the_foe_of_a_step_once_slain_stays_slain) {
+  Stage h;
+  one_room(h);
+  h.foe({500, 0, 24}, 60, 0).name = "boss";
+  h.foe({940, 200, 24}, 400, 0);
+  h.start({64, 0, 24});
+  int fell = 0;
+  double slain = -1;
+  h.pressed = [&](sb::SoloKeys&) {
+    if (h.s.things[1].health > 0)
+      slain = -1;
+    else if (slain < 0)
+      slain = h.s.now;
+    if (slain >= 0 && fell == 0 && h.s.now > slain + 1) {
+      fell++;
+      h.s.health = 0;
+    }
+  };
+  h.rules.loads = 1;
+  bool again = false;
+  h.shown = [&](sb::SoloView& v) {
+    again = again || (fell > 0 && h.s.health > 0 && h.s.things[1].health > 0);
+    v.things = h.rows;
+  };
+  const sb::SoloReport r = h.played("slay boss");
+  CHECK_MSG(
+      fell == 1 && r.saves >= 2 && !again,
+      std::to_string(fell) + " " + std::to_string(r.saves) + (again ? " again " : " ") + r.why_not);
+}
