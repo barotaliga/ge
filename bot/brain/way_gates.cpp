@@ -123,6 +123,30 @@ static bool reached_round(const WayThrough& w, const NavGraph& g, int32_t to, in
   return true;
 }
 
+// Whether the last plan comes to node `to`, past door `de` (edict `e`), before it comes to the
+// door's other side. Told by the door's being passed alone, a trigger with a way round to it too
+// answered no with the door taken as open (the shortest way was through it) and yes with it shut:
+// at e2m5's inner door he turned round twice a second for two minutes, a thing he wanted behind it.
+static bool reached_first(const WayThrough& w, const NavGraph& g, const sh::Edict& de, int32_t to,
+                          int32_t e) {
+  if (!reached_round(w, g, to, e)) return false;
+  const bool thin_x = de.absmax.x - de.absmin.x < de.absmax.y - de.absmin.y;
+  const sh::Vec3f mid = (de.absmin + de.absmax) * 0.5f;
+  const auto past = [&](int32_t n) {
+    const sh::Vec3f o = g.nodes[static_cast<size_t>(n)].origin;
+    return thin_x ? o.x > mid.x : o.y > mid.y;
+  };
+  for (const WayThrough::Crossing& c : w.crossings)
+    if (c.door == e && past(c.from) != past(to) && w.search.reached(c.from) &&
+        w.search.cost(c.from) < w.search.cost(to))
+      return false;
+  return true;
+}
+
+static bool no_plan(const WayThrough& w, const NavGraph& g, const WayStep& st) {
+  return st.node < 0 || w.search.nodes() != g.nodes.size();
+}
+
 // Whether he gets to touch trigger `st`, wholly on one side of door `de`, before the door: the
 // last plan reached it some other way. With no plan yet it is told by the side he stands on.
 // (The side alone opened power2's door in the hall above to him in the room under it: a trigger
@@ -137,8 +161,8 @@ static bool trigger_reached(const WayThrough& w, const NavGraph& g, const WaySte
                                       thin_x ? sh::Vec3f{de.absmax.x + 1, self.y, self.z}
                                              : sh::Vec3f{self.x, de.absmax.y + 1, self.z});
   if (both) return true;
-  if (st.node < 0 || w.search.nodes() != g.nodes.size()) return trigger_this_side(st, de, self);
-  return reached_round(w, g, st.node, e);
+  if (no_plan(w, g, st)) return trigger_this_side(st, de, self);
+  return reached_first(w, g, de, st.node, e);
 }
 
 // Whether he is near enough to the door `de` for the side he stands on to be its side.
@@ -170,7 +194,9 @@ bool way_touch_opened(const WayThrough& w, const NavGraph& g, const sh::Edict& d
     if (its && st.lo.x < de.absmax.x + kAcross && st.hi.x > de.absmin.x - kAcross &&
         st.lo.y < de.absmax.y + kAcross && st.hi.y > de.absmin.y - kAcross &&
         st.lo.z < de.absmax.z + kAcross && st.hi.z > de.absmin.z - kAcross &&
-        (beside ? trigger_reached(w, g, st, de, e, self) : !was_shut || st.reached))
+        (beside ? trigger_reached(w, g, st, de, e, self)
+                : !was_shut ||
+                      (st.reached && (no_plan(w, g, st) || reached_first(w, g, de, st.node, e)))))
       return true;
   }
   return false;

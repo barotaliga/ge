@@ -2662,10 +2662,16 @@ fn area_fogged(in: Frag, fogged: FsOut) -> FsOut {
   return out;
 }
 
-// A second view's sky pixels keep an alpha of 0 for the reader to fill.
-fn sky_keyed(fogged: FsOut) -> FsOut {
+// A room kept for the panes that mirror it (bsp_glass.hpp).
+fn kept_view() -> bool {
+  return second_view() && frame.planes[4].x > 1.5;
+}
+
+// A second view's sky pixels keep an alpha of 0 for the reader to fill; in a kept room the sky a
+// map's own picture shows has it too: it is far off, no wall where its faces stand.
+fn sky_keyed(in: Frag, fogged: FsOut) -> FsOut {
   var out = fogged;
-  if (second_view() && out.mask.x > 0.5) {
+  if (second_view() && (out.mask.x > 0.5 || (kept_view() && in.kind == kSky))) {
     out.colour.a = 0.0;
   }
   return out;
@@ -3398,7 +3404,7 @@ fn modern_fogged(in: Frag, shaded: FsOut) -> FsOut {
 #if clear
   return storable(in, shaded);
 #else
-  return sky_keyed(area_fogged(in, flat_fogged(in, shaded)));
+  return sky_keyed(in, area_fogged(in, flat_fogged(in, shaded)));
 #endif
 }
 
@@ -3754,7 +3760,7 @@ fn fs_gl(io: GlIo) -> FsOut {
   if (left_out(in, own_alpha(in), false)) {
     discard;
   }
-  return sky_keyed(flat_fogged(in, shade_gl(in)));
+  return sky_keyed(in, flat_fogged(in, shade_gl(in)));
 }
 
 // The GL look's see-through faces.
@@ -3765,7 +3771,7 @@ fn fs_over_gl(io: GlIo) -> FsOut {
   if (left_out(in, own, true)) {
     discard;
   }
-  var out = sky_keyed(flat_fogged(in, shade_gl(in)));
+  var out = sky_keyed(in, flat_fogged(in, shade_gl(in)));
   out.colour.a = see_through_alpha(in, own);
   if (display_blends()) {
     out.colour = display_blended(in, out.colour);
@@ -3845,7 +3851,7 @@ fn fs_soft(io: SoftIo) -> FsOut {
   if (left_out(in, own_alpha(in), false)) {
     discard;
   }
-  return sky_keyed(flat_fogged(in, shade_soft(in)));
+  return sky_keyed(in, flat_fogged(in, shade_soft(in)));
 }
 
 // The software look's see-through faces.
@@ -3856,7 +3862,7 @@ fn fs_over_soft(io: SoftIo) -> FsOut {
   if (left_out(in, own, true)) {
     discard;
   }
-  var out = sky_keyed(flat_fogged(in, shade_soft(in)));
+  var out = sky_keyed(in, flat_fogged(in, shade_soft(in)));
   out.colour.a = see_through_alpha(in, own);
   if (display_blends()) {
     out.colour = soft_display_blended(in, out.colour);

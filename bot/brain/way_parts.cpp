@@ -704,6 +704,9 @@ int64_t way_break_out(WayThrough& w, MapNav& nav, const ge::shooterbots::BotView
         (st.kind == WayKind::button || st.kind == WayKind::key || st.kind == WayKind::trigger))
       wanted.push_back(st.node);
   set.wanted = wanted;
+  // More landings toward each the oftener none was found: the same few again find none again.
+  constexpr int kMostTurns = 3;
+  set.wanted_tries <<= std::min(w.boxed_turns, kMostTurns);
   const NavBreakout b = nav_break_out(nav.world, move, g, reached, nav.trap, clear, set);
   if (w.log) {
     char line[320];
@@ -764,7 +767,15 @@ int64_t way_break_out(WayThrough& w, MapNav& nav, const ge::shooterbots::BotView
       w.log->push_back(line);
     }
   }
-  if (b.links.empty()) return 0;
+  if (b.links.empty()) {
+    w.boxed_turns++;
+    return 0;
+  }
+  w.boxed_turns = 0;
+  // A way out that leads to nothing he can do yet: the next step on is looked for soon, not half a
+  // minute later (e1m8's ledge in the pyramid: four searches one after another, two minutes).
+  constexpr double kNext_s = 5;
+  w.boxed_at = t - kWayBoxed_s + kNext_s;
   nav_append_links(g, b.links);
   w.rev_first.clear();  // the incoming links built again (`reach_back`)
   w.plan_at = -1;
