@@ -187,7 +187,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
       var room = m.rgb;
       if (m.a <= -1.5) {
         room = glance_room(in.rel, r, dot(n, v),
-                           vec3f(white_luminance() * body.emission.w * kRoomAlbedo));
+                           white_luminance() * room_at(in.xz, body.emission.w) * kRoomAlbedo);
       }
       let cube = probe_along(room_probe, linear_clamp, in.rel, r, kWaterProbeReach);
       seen = vec4f(mix(room, cube.rgb, cube.a), 1.0);
@@ -200,7 +200,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     // sky's model unveiled is far brighter.
     let v = -in.rel / dist;
     let r0 = reflect(-v, n);
-    let walls = vec3f(white_luminance() * body.emission.w * kRoomAlbedo);
+    let walls = white_luminance() * room_at(in.xz, body.emission.w) * kRoomAlbedo;
     let r = normalize(vec3f(r0.x, max(r0.y, 0.01), r0.z));
     seen = vec4f(glance_room(in.rel, r, dot(n, v), walls), 1.0);
     sun_seen = 0.0;
@@ -243,7 +243,8 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   }
   let c = shade_water_lit(n, in.rel, in.xz, in.position.xyz, body.info.x, lost, body.rough.z,
                           Optics(body.c.rgb, body.kd.rgb, body.deep.rgb, body.emission.rgb), foam,
-                          body.rough.w, body.emission.w, body.air.x, seen, sun_seen, bed_light);
+                          body.rough.w, room_at(in.xz, body.emission.w), body.air.x, seen, sun_seen,
+                          bed_light);
   var out: FragmentOut;
   out.colour = vec4f(haze(c, uv, dist), 1.0);
   out.motion = vec4f(screen_motion(frame, vec4f(in.rel, 1.0), in.position.xy), 0.0, 0.0);

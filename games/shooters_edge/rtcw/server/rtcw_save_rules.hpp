@@ -13,6 +13,7 @@
 #include <array>
 #include <string>
 
+#include "shooters_edge/rtcw/defs/rtcw_worn_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_barrels.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_save_campaign.hpp"
@@ -122,16 +123,20 @@ RTCW_SAVED(RtcwPeril, depth, liquid, air_until, choke, heat, heat_at, burner);
 RTCW_SAVED(RtcwWounds, taken, way, all_round, quiet_until);
 RTCW_SAVED(RtcwTold, entity, since, heard, lent);
 
-// The charge by its weapon: it is a row of the game's table, or what a barrel flings.
+// The charge by its weapon: it is a row of the game's table, what a barrel flings, or another
+// game's by a number of its own.
 template <class Io>
 void describe(Io& io, RtcwMissileInAir& v) {
   auto& [entity, charge, load, shooter, bursts_ms, health, lid, unarmed, work, left_alone_until,
          calls, trail, burst_at] = v;
   int32_t weapon = charge != nullptr ? charge->weapon : gc::kRtcwWeaponNone;
+  if (const int32_t worn = gc::rtcw_worn_charge_number(charge); worn != 0) weapon = worn;
   bool flung = charge == &rtcw_flung_charge();
   ge::classic::save_all(io, weapon, flung);
   if constexpr (Io::kReading) {
-    charge = flung ? &rtcw_flung_charge() : gc::rtcw_sp_charge(weapon);
+    charge = flung                            ? &rtcw_flung_charge()
+             : weapon >= gc::kRtcwWornCharges ? gc::rtcw_worn_charge(weapon)
+                                              : gc::rtcw_sp_charge(weapon);
     if (charge == nullptr) io.fail("a missile of a weapon that sends none");
   }
   ge::classic::save_all(io, entity, load, shooter, bursts_ms, health, lid, unarmed, work,

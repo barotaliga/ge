@@ -49,7 +49,8 @@ fn vs_air(@builtin(vertex_index) vid: u32) -> BoxOut {
   let white = white_luminance();
   out.near = glow_white(body.lava0.x + 390.0, white) * air.tint.w;
   out.far = glow_white(body.lava0.x + 80.0, white) * air.tint.w;
-  out.room = vec3f(0.11 * white * (body.flow.w + 0.6 * body.flow.z));
+  let middle = 0.5 * (body.box.xy + body.box.zw);
+  out.room = 0.11 * white * (room_at(middle, body.flow.w) + 0.6 * body.flow.z);
   return out;
 }
 

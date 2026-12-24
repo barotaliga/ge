@@ -192,10 +192,14 @@ LivingInput living_lamps(const Map& map, std::vector<std::array<float, 3>> albed
     linear_hue(in.light.sky);
     for (SurfaceLight& s : panels) linear_hue(s.colour);
     add_panels(map, panels, &lamps);
+    for (const bake::Light& l : lamps) in.sky.push_back(l.kind == bake::LightKind::sun);
     in.panels = true;
     return in;
   }
-  lamps = sourced_bake_lights(map, glows);
+  std::vector<LightSource> kinds;
+  lamps = sourced_bake_lights(map, glows, 1, &kinds);
+  widen_sky_lights(map, kinds, lamps);
+  for (const LightSource k : kinds) in.sky.push_back(k == LightSource::sky);
   const std::vector<LightEntity> bulbs = light_entities(map);
   for (const LightEntity& l : bulbs) in.style.push_back(l.style);
   if (map.family == Family::v38) {

@@ -324,6 +324,9 @@ struct RtcwRemoteGame : Gen3RemoteGame<RtcwEndGame<kRelease>, RtcwJoined<kReleas
     q.ahead = {};
     q.ahead.solids = &q.solids;
     if constexpr (kMatch) told_rules(q);
+    const auto& strings = q.join->end.stream.game.strings;
+    const std::string& system = strings[size_t(ge::gen3::kCsSystemInfo)];
+    q.ahead.worn = gc::rtcw_worn(ge::gen3::packet_info_value(system, "sv_wear"), kRelease);
     cl::rtcw_own_hands().words.clear();
     cl::rtcw_own_hands().playing = true;
   }
@@ -449,7 +452,9 @@ void rtcw_remote_world(Remote& r, const ge::brush::Map* level) {
     const gc::RtcwMoveRules rules = q.ahead.rules;
     const int32_t fixed = q.ahead.fixed_ms;
     const bool silent = q.ahead.silent, no_clips = q.ahead.no_clips;
+    const gc::RtcwWorn* worn = q.ahead.worn;
     q.ahead = {};
+    q.ahead.worn = worn;
     q.ahead.silent = silent;
     q.ahead.no_clips = no_clips;
     q.ahead.rules = rules;

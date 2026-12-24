@@ -216,7 +216,7 @@ void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& vie
   // The doors and bridges over a haze where they stood last frame (place_brushes runs after).
   if (on) ba::lid_hazes(f.scene.map, f.movers, f.area_fogs, f.area_fog_lids);
   static const std::vector<gr::FogVolume> kNone;
-  gr::prepare_fog(d, f.area_fog, view, on ? f.area_fog_lids.drawn : kNone,
+  gr::prepare_fog(d, f.area_fog, view, on ? f.behind_sky.fogs(view, f.area_fog_lids.drawn) : kNone,
                   f.area_fog_cut || jumped);
   f.area_fog_cut = !on;  // its history starts again when it comes back on
   gr::fog_uniforms(f.area_fog, f.staged);

@@ -66,6 +66,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
+#include "shooters_edge/client/behind_sky.hpp"
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_sound.hpp"
@@ -244,6 +245,7 @@ struct WorldDraw {
   std::unordered_map<uint32_t, std::array<float, 3>> strike_walls;
   gr::Haze haze;                    // the hot air behind a nail or a rocket (r_trails)
   std::vector<Placed> stood;        // scratch: the models drawn and the player's own (r_living)
+  BehindSky behind_sky;             // Quake II's things its sky stands before
   std::vector<Placed> kept_models;  // this frame's models less those the player hides
   std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
   std::vector<float> casters;  // this frame's models as world triangles, for their shadows

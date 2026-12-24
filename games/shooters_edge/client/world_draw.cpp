@@ -25,6 +25,7 @@
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/bsp_living.hpp"
 #include "brush/app/bsp_sky.hpp"
+#include "brush/app/bsp_sky_wall.hpp"
 #include "brush/app/bsp_views.hpp"
 #include "brush/app/draw_data.hpp"
 #include "brush/app/sky_behind.hpp"
@@ -474,6 +475,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                     o.reflections > 0 || o.motion_read ? &f.history : nullptr,
                     smooth ? jitter : nullptr);
   o.unlit = fx.unlit && f.materials ? static_cast<double>(frame_brightening(f)) : 0;
+  if (f.has_map) f.behind_sky.see(f.scene.map, o.sky_behind && o.mode == ba::Mode::v2);
   const bool in_fog = o.mode == ba::Mode::v2 && o.unlit <= 0;
   light_air_fog(d, f, view, in_fog && o.living);
   prepare_area_fog(d, f, view, in_fog, o.own_light);
@@ -487,13 +489,14 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   // and still bodies the player hides go too, and the flames under r_drawflame 0
   // (model_filters.hpp). The visible weapons are swapped in here too (r_drawvweps).
   if (f.picture) f.models.vweps.draw = f.picture->draw_vweps;
-  const std::span<const Placed> drawn =
+  std::span<const Placed> drawn =
       f.picture
           ? filtered_models(
                 f.models,
                 {f.picture->gib_filter, f.picture->dead_body_filter, !f.picture->draw_flame},
                 look::drawn_models(*f.picture, std::span<const Placed>(fx.models)), f.kept_models)
           : std::span<const Placed>(fx.models);
+  drawn = f.behind_sky.models(view, drawn);
   // The same with what the game's own things light (a Quake III Arena gun's flash), for the living
   // light's guests.
   std::span<const effects::Light> moving = lights;
@@ -567,6 +570,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     place_brushes(f.models, fx.models,
                   f.materials ? materials_rest(*f.materials) : std::span<const ba::PlacedModel>{},
                   running, view.time_s, f.movers);
+    f.behind_sky.movers(view, f.movers);
     ba::set_movers(f.bsp, f.movers);
     // Quake II's world turns its textures twice a second.
     ba::set_texture_rate(f.bsp, f.scene.map.family == ge::brush::Family::v38 ? 2 : ba::kFrameRate);
@@ -1032,8 +1036,12 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     }
     // The world without its see-through faces: they are blended in after the models and the
     // flames (encode_extras), which would otherwise be drawn over them from behind.
-    if (f.has_map) ba::encode_bsp(f.bsp, f.pipelines, f.rec, e, f.targets, f.frame, false);
+    // Its sky faces hide the figures behind them: opened for the sky once those are drawn.
+    const bool sky_late = f.has_map && ba::sky_opens_late(f.bsp);
+    if (f.has_map)
+      ba::encode_bsp(f.bsp, f.pipelines, f.rec, e, f.targets, f.frame, false, !sky_late);
     encode_models(f.models, f.pipelines, f.rec, e, f.targets, f.frame);
+    if (sky_late) ba::open_sky(f.bsp, f.pipelines, f.rec, e, f.targets, f.frame);
     if (ao) {  // over the map and its models as drawn, before the sky and what is see-through
       gr::encode_ao(f.ao, f.pipelines, f.rec, e);
       gr::encode_ao_apply(f.ao, f.pipelines, f.rec, e, f.targets.hdr_view);
@@ -1082,6 +1090,11 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         gr::encode_clouds(f.clouds, f.pipelines, f.rec, e, f.targets, f.frame, view, f.staged);
       if (f.has_map) ba::encode_bsp_veil(f.bsp, f.pipelines, f.rec, e, f.targets);
     }
+    if (f.materials)
+      encode_materials_behind(*f.materials, f.pipelines, f.rec, e, f.targets, f.frame);
+    // And closed again: the faces hide what is drawn from here on too. Not under a map's own sky,
+    // which its stages play below where the frame has no surface.
+    if (f.has_map && !map_sky) ba::close_sky(f.bsp, f.pipelines, f.rec, e, f.targets, f.frame);
     if (f.materials)
       encode_materials_over(d, *f.materials, f.pipelines, f.rec, e, f.targets, f.frame);
     const ba::BspDraw* over = f.has_map ? &f.bsp : nullptr;

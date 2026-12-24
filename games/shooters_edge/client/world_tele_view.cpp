@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <string>
 
+#include "brush/app/bsp_sky_wall.hpp"
 #include "brush/app/material_draw.hpp"
 #include "brush/app/material_over.hpp"
 #include "brush/map.hpp"
@@ -200,6 +201,7 @@ void encode_tele_view(const TeleView& tv, const ba::BspDraw& bsp,
   const gr::FrameGroup* frame = tele_view_targets(tv, &into);
   if (sky != nullptr && frame != nullptr)
     gr::encode_sky(*sky, pipelines, rec, encoder, into, *frame);
+  ba::close_sky_view(bsp, tv.portal->view, pipelines, rec, encoder);
 }
 
 }  // namespace shooters_edge::client

@@ -10,6 +10,7 @@
 
 #include "shooters_edge/classic/protocol/directions.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
@@ -53,21 +54,6 @@ int32_t way_byte(sh::Vec3f way) {
   return gc::protocol::direction_index(d);
 }
 
-void round_marked(RtcwGameRules& r, int32_t slot, sh::Vec3f along, const RtcwTrace& met,
-                  sh::Vec3f at) {
-  const bool body = rtcw_is_body(r, met.entity);
-  RtcwEnt& told = rtcw_tell(r, at, body ? kRtcwSpEventFleshHit : kRtcwSpEventWallHit);
-  told.s.other_entity = slot;
-  if (body) {
-    told.s.event_parm = met.entity;
-    return;
-  }
-  sh::Vec3f thrown = along - met.normal * (2 * sh::dot(along, met.normal));
-  sh::normalize(thrown);
-  told.s.event_parm = way_byte(thrown);
-  told.s.other_entity2 = gc::kRtcwEntityNone;
-}
-
 void shoot(RtcwGameRules& r, int32_t slot, const gc::RtcwGun& gun) {
   constexpr int kMostPanes = 8;
   const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
@@ -88,7 +74,7 @@ void shoot(RtcwGameRules& r, int32_t slot, const gc::RtcwGun& gun) {
     const RtcwTrace met = rtcw_match_round_met(r, slot, from, end, past);
     // A round into the sky or into nothing is told too: its streak is seen.
     const sh::Vec3f at = gc::rtcw_shot_mark(met.end, from);
-    round_marked(r, slot, aim.way.forward, met, at);
+    rtcw_round_marked(r, slot, aim.way.forward, met, at);
     if (rtcw_is_body(r, met.entity)) {
       rtcw_match_harm(r, {.target = met.entity,
                           .attacker = slot,
