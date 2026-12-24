@@ -13,8 +13,11 @@
 #include <string>
 #include <utility>
 
+#include "shooters_edge/classic/lent_deaths.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/hud/q3_scoreboard.hpp"
+#include "shooters_edge/q3/server/q3_lent_wear.hpp"
 
 namespace shooters_edge::client {
 
@@ -117,6 +120,28 @@ std::string q3_death_line(int32_t means, std::string_view victim, std::string_vi
   return line;
 }
 
+std::string q3_lent_death_line(const server::Q3Wear* wear, int32_t means, std::string_view victim,
+                               std::string_view killer, bool own) {
+  constexpr std::pair<int32_t, int32_t> kSlotOf[] = {
+      {gc::kQ3MeansGauntlet, gc::kQ3Gauntlet},
+      {gc::kQ3MeansMachinegun, gc::kQ3Machinegun},
+      {gc::kQ3MeansShotgun, gc::kQ3Shotgun},
+      {gc::kQ3MeansGrenade, gc::kQ3GrenadeLauncher},
+      {gc::kQ3MeansGrenadeSplash, gc::kQ3GrenadeLauncher},
+      {gc::kQ3MeansRocket, gc::kQ3RocketLauncher},
+      {gc::kQ3MeansRocketSplash, gc::kQ3RocketLauncher},
+      {gc::kQ3MeansPlasma, gc::kQ3PlasmaGun},
+      {gc::kQ3MeansPlasmaSplash, gc::kQ3PlasmaGun},
+      {gc::kQ3MeansRailgun, gc::kQ3Railgun},
+      {gc::kQ3MeansLightning, gc::kQ3LightningGun},
+  };
+  for (const auto& [m, weapon] : kSlotOf)
+    if (m == means)
+      if (const gc::LentArm* arm = server::q3_lent_arm(wear, weapon))
+        return gc::lent_death_line(*arm, victim, killer, own);
+  return {};
+}
+
 std::string q3_fragged_line(std::string_view victim, bool teams, int rank, bool tied, int score) {
   std::string line = "You fragged ";
   line += victim;
@@ -146,6 +171,13 @@ void q3_obituaries(ge::shooter::ObituaryBook& book) {
     for (const gc::Q3Voice v : {gc::Q3Voice::male, gc::Q3Voice::female, gc::Q3Voice::neuter})
       book.add(std::string("self_") + word, q3_death_line(means, "%1", "", true, v));
   book.add("world_", q3_death_line(gc::kQ3MeansUnknown, "%1", "", false, {}));
+  // Another game's weapons in the slots (`cr_items`), under their own names.
+  if (const server::Q3Wear* lent = server::q3_lent_wear("rtcw"))
+    for (int w = 1; w < gc::kQ3WeaponCount; ++w)
+      if (const gc::LentArm* arm = server::q3_lent_arm(lent, w)) {
+        book.add("obit_" + std::string(arm->name), gc::lent_death_line(*arm, "%1", "%2", false));
+        book.add("self_" + std::string(arm->name), gc::lent_death_line(*arm, "%1", "", true));
+      }
 }
 
 namespace {

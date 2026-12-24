@@ -34,6 +34,7 @@
 #include "shooters_edge/q2/server/q2_flash.hpp"
 #include "shooters_edge/q2/server/q2_gibs.hpp"
 #include "shooters_edge/q2/server/q2_gz.hpp"
+#include "shooters_edge/q2/server/q2_lent_arms.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_mods.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"

@@ -844,6 +844,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     prepare_world_strands(d, f, fx, view);
     prepare_world_orbs(d, f, fx, view);
     prepare_world_globes(d, f, fx, view);
+    prepare_world_creatures(d, f, fx, view);
   }
   if (f.has_map) {
     GE_ZONE("world.models");
@@ -852,6 +853,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                            .flares = on.flares,
                            .bubbles = on.bubbles,
                            .explosions = on.explosions,
+                           .guns = on.monsters,
                            .bubbles_share = f.picture->bubbles_share,
                            .power_shells = f.picture->power_shells,
                            .item_pulse = f.picture->item_pulse && !f.picture->no_glow,
@@ -1062,6 +1064,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       if (!fx.burns.empty())
         gr::draw_beams(f.beams, f.pipelines, in, f.frame, gr::BeamParts::burns);
       if (struck) gr::draw_strike_marks(f.strikes, f.pipelines, in, f.frame);
+      draw_world_splats(f, in);
     };
     const bool marks_later = f.extras && nothing_between(*f.extras, f.has_map ? &f.bsp : nullptr) &&
                              !(f.materials && materials_over_drawn(*f.materials));
@@ -1114,6 +1117,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     if (marks_later) draw_marks(smoke);
     if (flames_later) draw_extras_flames(*f.extras, f.pipelines, smoke, f.frame);
     if (struck) gr::draw_strike_flying(f.strikes, f.pipelines, smoke, f.frame);
+    draw_world_creatures(f, smoke);
     if (!f.cases_later && gr::casings_live(f.casings))
       gr::draw_casings(f.casings, f.pipelines, smoke, f.frame);
     if (!f.globes_later && gr::globes_live(f.globes))

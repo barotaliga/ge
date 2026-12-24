@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/remix_names.hpp"
 
 namespace shooters_edge::client {
 
@@ -38,10 +39,11 @@ std::vector<Waiting> waiting_parts(const RemixSettings& s) {
 }
 
 // A server line's setting: `set NAME VALUE` and `NAME VALUE` the same name, `serverinfo KEY VALUE`
-// its own.
+// its own, and `localinfo KEY VALUE` (a thing's name, client/remix_names.hpp) its own too.
 struct Line {
   std::string name;
   bool info = false;
+  bool local = false;
   bool operator==(const Line&) const = default;
 };
 
@@ -53,9 +55,10 @@ Line line_of(std::string_view text) {
     text.remove_prefix(to);
     return std::string(w);
   };
-  Line l{word(), false};
+  Line l{word()};
   l.info = l.name == "serverinfo";
-  if (l.info || l.name == "set") l.name = word();
+  l.local = l.name == "localinfo";
+  if (l.info || l.local || l.name == "set") l.name = word();
   return l;
 }
 
@@ -119,6 +122,8 @@ std::vector<std::string> changed_lines(
         out.push_back(*after);
       else if (l.info)
         out.push_back("serverinfo " + l.name + " \"\"");
+      else if (l.local)
+        out.push_back(own_name_line(l.name));
       else
         out.push_back("set " + l.name + " \"" + value_of(l.name) + "\"");
     }
@@ -132,7 +137,7 @@ std::vector<std::string> settings_first_set(std::span<const std::string> had,
                                             std::span<const std::string> has) {
   std::vector<std::string> out;
   for (const std::string& line : has)
-    if (Line set = line_of(line); !set.info && last_line(had, set) == nullptr)
+    if (Line set = line_of(line); !set.info && !set.local && last_line(had, set) == nullptr)
       out.push_back(std::move(set.name));
   return out;
 }

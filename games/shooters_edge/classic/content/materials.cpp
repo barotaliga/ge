@@ -86,16 +86,29 @@ brush::MaterialFiles material_files(const SearchPath& files) {
 MaterialSet open_materials(const SearchPath& files, const brush::MaterialOptions& options,
                            std::string_view map) {
   MaterialSet out;
-  out.scripts = files_as_listed(files, "scripts/", ".shader");
+  const auto read = [&](std::span<const std::string> scripts) {
+    std::vector<brush::ScriptFile> texts;
+    texts.reserve(scripts.size());
+    for (const std::string& path : scripts) {
+      std::vector<uint8_t> store;
+      const std::span<const uint8_t> bytes = find_file(files, path, store);
+      texts.push_back({path, std::string(bytes.begin(), bytes.end())});
+    }
+    return brush::read_materials(texts, material_files(files), options);
+  };
+  out.scripts = files_as_listed(files, "scripts/", ".shader", files.guest_sources);
   add_pack_scripts(files, map, out.scripts);
-  std::vector<brush::ScriptFile> texts;
-  texts.reserve(out.scripts.size());
-  for (const std::string& path : out.scripts) {
-    std::vector<uint8_t> store;
-    const std::span<const uint8_t> bytes = find_file(files, path, store);
-    texts.push_back({path, std::string(bytes.begin(), bytes.end())});
-  }
-  out.book = brush::read_materials(texts, material_files(files), options);
+  out.book = read(out.scripts);
+  if (files.guest_sources == 0) return out;
+  // Another game's scripts apart: in one text a definition of theirs would be met before the played
+  // game's, and a brace one of them leaves open would hide every script after it.
+  std::set<std::string> listed;
+  for (const std::string& path : out.scripts) listed.insert(folded(path));
+  std::vector<std::string> guests =
+      files_as_listed(files, "scripts/", ".shader", 0, files.guest_sources);
+  std::erase_if(guests, [&](const std::string& path) { return listed.contains(folded(path)); });
+  out.book.fill_in(read(guests));
+  out.scripts.insert(out.scripts.end(), guests.begin(), guests.end());
   return out;
 }
 

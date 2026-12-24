@@ -296,6 +296,15 @@ bool temp_entity(DemoState& s, DemoMsg& m, std::string& error) {
       line(DemoEffectKind::named_trail);
       e.name = "q3_railtrail";
       break;
+    case 136:  // a lent flamethrower's flame and a burning body, drawn as every game's are
+      e.entity = m.i16();
+      line(DemoEffectKind::named_trail);
+      e.name = "ge_flame";
+      break;
+    case 137:
+      point(DemoEffectKind::named);
+      e.name = "ge_burning";
+      break;
     case 128: {  // damage dealt: the hit marker's (q2_bar.hpp) and its sound, heard everywhere
       if (m.i16() > 0 && !m.bad) {
         s.hits++;

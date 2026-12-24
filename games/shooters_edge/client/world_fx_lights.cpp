@@ -214,9 +214,12 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
   // The own beam turned to the aim, traced again from this frame's eye (cl_fakeshaft).
   for (HeldBeam& b : s.beams)
     if (b.shot.end_s < 0 && turned_own(l, s, b)) turn_own(l, s, b, out);
-  if (!l.beams.empty())
+  if (!l.beams.empty()) {
     laser_beams(l.beams, s.seed++, s.palette, t, out.beams);  // seed: lasers only
-  ge::core::Rng roll = ge::core::make_rng(s.seed++);          // the classic bolt's segments' roll
+    for (HeldBeam& b : out.beams)  // a monster's out of the barrel its charge sat in
+      if (b.laser) leave_barrel(s, b.shot.from, t, b.shot.from);
+  }
+  ge::core::Rng roll = ge::core::make_rng(s.seed++);  // the classic bolt's segments' roll
   int segment = kBoltEntities;
   for (HeldBeam& b : s.beams) {
     if (b.q2_trail) {  // the game's own trail beam: drawn in either look

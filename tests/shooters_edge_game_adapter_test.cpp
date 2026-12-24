@@ -661,6 +661,17 @@ TEST(q2_s_own_held_weapons_load_from_its_packs_with_no_quake_weapon_asked_for) {
   CHECK_MSG(held.size() == size_t(shooters_edge::server::kSqWeaponCount),
             std::to_string(held.size()));
   for (const ge::viewmodel::HeldModel& h : held) CHECK(!h.frames.empty());
+  // Another game's things worn: the list names every row, Quake's too, and still loads with no
+  // Quake in the files.
+  std::vector<std::string_view> rows;
+  for (const shooters_edge::server::SqWeaponRow& row : shooters_edge::server::kSqWeapons)
+    rows.emplace_back(row.view_model);
+  pf::GameProfile dressed = g;
+  dressed.held_weapons = rows;
+  cl::GameAdapter wearing = a;
+  wearing.game = &dressed;
+  CHECK_MSG(wearing.held_weapons(wearing, files, held, why), why);
+  CHECK(held.size() == rows.size());
 }
 
 // A pack with Quake II's base view models, and those of the arsenals asked for but `without`.

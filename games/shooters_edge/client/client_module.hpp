@@ -71,6 +71,10 @@ struct NetEvent;
 struct RulesCommon;
 }  // namespace shooters_edge::server
 
+namespace shooters_edge::profiles {
+struct RemixArms;
+}
+
 namespace shooters_edge::client {
 
 // In place of a figure's corpse marks (ClientModule::corpse_marks): a man, his bones found by his
@@ -238,6 +242,12 @@ struct ClientModule {
   // ... and the lit model it draws in the weapon's place while it burns (HandFrame::lit).
   void (*demo_lit)(const DemoState& s, std::span<const ge::viewmodel::HeldModel> models,
                    view::HandFrame& f) = nullptr;
+  // ... and the frame of a held model of `count` frames that the frame sent shows (a weapon worn
+  // from another game has its own few: `cr_items`). Null: the frame sent.
+  int (*demo_frame)(const DemoState& s, int weapon, int frame, int count) = nullptr;
+  // What its rules fire and draw under `cr_items <items>` when `items`'s module lends its things at
+  // run time (classic/lent_things.hpp); null for a game it has no places for. Kept by address.
+  const profiles::RemixArms* (*lent_arms)(std::string_view items) = nullptr;
   // Whether that weapon fires a shot going from its frame `before` to `now`, for one of ours held
   // in its place (own_held.hpp), whose fire is its own.
   bool (*demo_fires)(int weapon, int before, int now) = nullptr;

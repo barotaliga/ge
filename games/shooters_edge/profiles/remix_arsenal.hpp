@@ -58,6 +58,9 @@ inline constexpr int32_t kQ2Lift = 15;
 #define SE_REMIX_Q1_Q2 (SE_BUILT_Q1 && SE_BUILT_Q2)
 #define SE_REMIX_Q1_Q3 (SE_BUILT_Q1 && SE_BUILT_Q3)
 #define SE_REMIX_Q2_Q3 (SE_BUILT_Q2 && SE_BUILT_Q3)
+#define SE_REMIX_RTCW_Q1 (SE_BUILT_RTCW && SE_BUILT_Q1)
+#define SE_REMIX_RTCW_Q2 (SE_BUILT_RTCW && SE_BUILT_Q2)
+#define SE_REMIX_RTCW_Q3 (SE_BUILT_RTCW && SE_BUILT_Q3)
 // How many rows a table holds: `per` for each pair of games built.
 constexpr size_t remix_rows(size_t per, bool q1_q2, bool q1_q3, bool q2_q3) {
   return per * ((q1_q2 ? 1 : 0) + (q1_q3 ? 1 : 0) + (q2_q3 ? 1 : 0));
@@ -449,21 +452,32 @@ constexpr const RemixLooks* remix_looks(std::string_view played, std::string_vie
 // (its `sv_wear`) and keep their own status bar and held set's order: Quake II's rules with Quake
 // III Arena's nine (q2/server/q2_arena_arms.hpp), the rest of what lies on a map renamed to Quake
 // III Arena's (`looks`, `kQ2AsQ3`), its amounts Quake II's; Quake III Arena's rules with Quake's
-// eight or eight of Quake II's in its own slots (q3/server/q3_worn_arms.hpp).
+// eight or eight of Quake II's in its own slots (q3/server/q3_worn_arms.hpp); Return to Castle
+// Wolfenstein's with any of the three's shots out of its own guns.
 struct RemixArms {
   std::string_view played;           // the content profile id whose rules play
   std::string_view items;            // the content profile id whose weapons they fire
   std::span<const Look> looks = {};  // what else the rules draw renamed (none: their own)
 };
-inline constexpr std::array<RemixArms, remix_rows(2, false, false, SE_REMIX_Q2_Q3) +
-                                           remix_rows(1, false, SE_REMIX_Q1_Q3, false)>
+inline constexpr std::array<RemixArms,
+                            remix_rows(2, false, false, SE_REMIX_Q2_Q3) +
+                                remix_rows(1, false, SE_REMIX_Q1_Q3, false) +
+                                remix_rows(1, SE_REMIX_RTCW_Q1, SE_REMIX_RTCW_Q2, SE_REMIX_RTCW_Q3)>
     kRemixArms{
 #if SE_REMIX_Q2_Q3
-        RemixArms{"q2", "q3", kQ2AsQ3},
-        RemixArms{"q3", "q2"},
+        RemixArms{"q2", "q3", kQ2AsQ3}, RemixArms{"q3", "q2"},
 #endif
 #if SE_REMIX_Q1_Q3
         RemixArms{"q3", "q1"},
+#endif
+#if SE_REMIX_RTCW_Q1
+        RemixArms{"rtcw", "q1"},
+#endif
+#if SE_REMIX_RTCW_Q2
+        RemixArms{"rtcw", "q2"},
+#endif
+#if SE_REMIX_RTCW_Q3
+        RemixArms{"rtcw", "q3"},
 #endif
     };
 

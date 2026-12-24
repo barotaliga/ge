@@ -14,6 +14,7 @@
 #include "assets/image.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/thing_picture.hpp"
 
 namespace ge::classic {
 
@@ -31,6 +32,8 @@ std::string_view without_ending(std::string_view name) {
 
 gen3::OpenPicture picture_opener(const content::SearchPath& files, std::filesystem::path cache) {
   return [&files, cache = std::move(cache)](const std::string& name) -> std::optional<ui::Image> {
+    // Another game's thing worn (classic remix): its own game's picture.
+    if (thing_picture_name(name)) return thing_picture(files, name);
     std::optional<assets::Image> file = content::open_picture(files, name);
     if (!file) return std::nullopt;
     assets::Image big;

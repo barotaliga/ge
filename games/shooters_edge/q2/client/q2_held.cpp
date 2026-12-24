@@ -13,7 +13,9 @@
 #include <string_view>
 
 #include "brush/map.hpp"
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/view.hpp"
+#include "shooters_edge/q2/server/q2_lent_arms.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
@@ -24,12 +26,15 @@ namespace {
 // The frame of a held model of `count` frames Quake II's hand on `frame` of weapon `w` shows.
 // Quake II's own model has every frame its hand runs through. Another game's (classic remix's
 // `sv_wear`) has a rest frame and its firing frames after it: the hand's firing frames are spread
-// over those, and every other frame (raising, idling, lowering) is the rest.
-int q2_frame(int w, int frame, int count) {
+// over those, and every other frame (raising, idling, lowering) is the rest. A lent weapon's
+// (`lent`) are its own fire run's.
+int q2_frame(int w, int frame, int count, const server::SqLent* lent) {
   const server::SqWeaponRow& row = server::kSqWeapons[size_t(w)];
   if (count > row.last_deactivate) return frame >= 0 && frame < count ? frame : 0;
-  const int firing = row.last_fire - row.last_activate;
-  if (count < 2 || firing <= 0 || frame <= row.last_activate || frame > row.last_fire) return 0;
+  const server::SqLentArm* own = server::sq_lent_arm(lent, w);
+  const int firing = own != nullptr ? own->run : row.last_fire - row.last_activate;
+  const int step = frame - row.last_activate;
+  if (count < 2 || firing <= 0 || step <= 0 || step > firing) return 0;
   return 1 + (frame - row.last_activate - 1) * (count - 1) / firing;
 }
 
@@ -72,6 +77,8 @@ view::HandFrame step_q2_held(const server::Q2Server& sq, const PlayerState& p, c
     else if (hand.frame == s.q2_frame)
       from = hand.frame + 1;  // none
     in.fired = std::max(from, row.fire_from) <= std::min(hand.frame, row.fire_to);
+    if (server::sq_lent_arm(sq.lent, w) != nullptr)
+      in.fired = server::sq_lent_shots_seen(*sq.lent, w, began ? -1 : s.q2_frame, hand.frame) > 0;
   }
   s.q2_frame = hand.frame;
   s.q2_firing = firing;
@@ -99,7 +106,7 @@ view::HandFrame step_q2_held(const server::Q2Server& sq, const PlayerState& p, c
   const auto held = static_cast<size_t>(f.weapon);
   // One of ours in the place plays its own fire (own_held.hpp).
   if (held < models.size() && static_cast<int>(held) == w && !s.hand.is_ours(f.weapon)) {
-    int wf = q2_frame(w, hand.frame, static_cast<int>(models[held].frames.size()));
+    int wf = q2_frame(w, hand.frame, static_cast<int>(models[held].frames.size()), sq.lent);
     if (s.recorded_weapon != w) s.recorded = FrameTrack{};
     s.recorded_weapon = w;
     int from = -1;
@@ -191,6 +198,12 @@ void q2_demo_lit(const DemoState& s, std::span<const ge::viewmodel::HeldModel> m
   const int gun = s.stats[kStatWeapon];
   const bool known = gun > 0 && static_cast<size_t>(gun) < s.models.size();
   lit_beam(known && s.models[static_cast<size_t>(gun)] == server::kSqBeamLit, models, f);
+}
+
+int q2_demo_frame(const DemoState& s, int w, int frame, int count) {
+  const RemixSettings told = remix_told(s.serverinfo);
+  if (told.items.empty() || w < 0 || w >= server::kSqWeaponCount) return frame;
+  return q2_frame(w, frame, count, server::sq_lent(told.items));
 }
 
 bool q2_demo_fires(int w, int before, int now) {

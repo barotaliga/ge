@@ -72,8 +72,9 @@ struct Q2ClientEnd;
 struct RemoteWeapon;
 
 // The hand a frame shows: weapon `weapon` (kSqWeapons' row) at gun frame `frame`, `before` the
-// gun frame of the frame before it (-1 unknown).
-server::SqHand q2_hand_of_frame(int weapon, int frame, int before, bool ours = false);
+// gun frame of the frame before it (-1 unknown); `ours` and `lent` whose clock a worn hand keeps.
+server::SqHand q2_hand_of_frame(int weapon, int frame, int before, bool ours = false,
+                                const server::SqLent* lent = nullptr);
 
 // The weapon (kSqWeapons' row) whose view model is `model`; -1 none.
 int q2_weapon_of_model(const char* model);

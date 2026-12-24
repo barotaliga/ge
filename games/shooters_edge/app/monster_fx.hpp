@@ -10,27 +10,20 @@
 // file's trail flags (the format's tracer bits) give the same kind to a mod's own model that
 // carries them. The kinds:
 //
-// - ACID (`acid`): a flier's spit, a green-yellow glob. Classic: green specks either side of its
-//   line. Modern: the same two rows, as soft round glowing drops thrown left and right in turn
-//   that drift off, dim and sag, a faint vapour along the line, a green-hot core in a soft green
-//   halo round the pack's glob and a green light; where it lands, a green flash, drops splashed
-//   along the face, specks that fizz on the spot and a rising green haze.
-// - FLAME (`flame`): a knight's fire bolt. Classic: orange specks either side. Modern: a short
-//   flame streaming back off it, embers shed, a flickering orange light; a burst of fire and embers
-//   where it lands.
-// - VOID (`void`): the big caster's homing ball. Classic: purple specks. Modern: a knot of violet
-//   light with motes spiralling round its path and a dark wake; its own blast is the explosion's.
-// - LAVA (`lava`): the boss's lava ball. Classic: the rocket's trail. Modern: the rocket's fire
-//   and smoke trail, bigger, molten drops falling off it, a strong orange light.
-// - LASER (`laser`): an enforcer's bolt. Classic: the model alone. Modern: a red-orange streak of
-//   light that lights the corridor as it passes; sparks where it ends.
-// - FLESH (`flesh`): what a zombie throws. Classic: a thin trail of blood specks. Modern: dark
-//   drops that fall and fleck the floor.
+// - ACID (`acid`): a flier's spit. Classic: green specks either side of its line.
+// - FLAME (`flame`): a knight's fire bolt. Classic: orange specks either side. Modern: a burst of
+//   fire and embers where it lands, round the scald it melts into the wall.
+// - VOID (`void`): the big caster's homing ball. Classic: purple specks.
+// - LAVA (`lava`): the boss's lava ball. Classic: the rocket's trail.
+// - LASER (`laser`): an enforcer's bolt. Classic: the model alone. Modern: sparks where it ends.
+// - FLESH (`flesh`): what a zombie throws. Classic: a thin trail of blood specks.
 //
-// Each modern look was chosen from two variants filmed side by side (the `se-monster-fx` lab);
-// the other was dropped. Every look is a pure
-// function of where, when and a seed (ge::core::Rng), so a replay throws the same. Every number is
-// our own, in metres, seconds and kelvin.
+// In the modern look each flies as a glob of its stuff or a ball of light, leaves a strand along
+// its way and a splat on the wall (client/world_fx_creatures.cpp, world_fx_orbs.cpp); here are the
+// lights they carry and land with, and what the hot ones throw.
+//
+// Every look is a pure function of where, when and a seed (ge::core::Rng), so a replay throws the
+// same. Every number is our own, in metres, seconds and kelvin.
 //
 // ge:summary The monsters' missiles and spit in the modern look: acid, flame, void, lava, laser
 // ge:keywords monster-fx monsters missile acid spit flier flame knight void-ball vore lava-ball
@@ -75,19 +68,9 @@ void classic_spit_hit(MonsterShot k, const double at[3], uint32_t seed, Palette 
                       Particles* out);
 
 // THE MODERN LOOKS.
-// The trail over the stretch `from` .. `to` (m) flown this frame.
-void monster_trail(MonsterShot k, const double from[3], const double to[3], uint32_t seed,
-                   Particles* out);
-// Its glowing head this frame at `at` going `dir` at `speed` (m/s): a bright core and a soft halo
-// round the pack's model, alive a few frames, so the shot reads across a room.
-void monster_head(MonsterShot k, const double at[3], const double dir[3], double speed,
-                  Particles* out);
 // The light it carries at `at` going `dir` (unit; zero: still) at `now_s`; false for none.
 bool monster_glow(MonsterShot k, const double at[3], const double dir[3], uint32_t seed,
                   double now_s, Light* out);
-// The flame it carries this frame (the flame bolt's and the lava ball's), false for none.
-bool monster_flame(MonsterShot k, const double at[3], const double dir[3], uint32_t seed,
-                   double now_s, ge::render::MuzzleFire* out);
 // A monster's gun fired (a soldier's shotgun, an enforcer's laser gun) at `at` pointing `dir`
 // (unit), the shot at `born_s`: the muzzle fire of a shotgun, drawn kMonsterMuzzleS.
 inline constexpr double kMonsterMuzzleS = 0.08;
@@ -105,20 +88,14 @@ bool splash_light(MonsterShot k, const double at[3], double age, Light* out);
 // QUAKE II'S MONSTER-ONLY ATTACKS (its shots themselves draw as the player's weapons', keyed by
 // the shot's kind). A CABLE held between a monster and what it holds, sent each server frame:
 // - DRAIN (`te_parasite_attack`): a parasite's tongue on its prey. Classic: a line of dull red
-//   specks. Modern: a pulsing pink-red tongue that writhes along its length and spatters at the
-//   end, with a red light where it bites.
+//   specks. Modern: a tongue of flesh (render/tether.hpp) that draws blood.
 // - HEAL (`te_medic_cable_attack`): a medic's cable on a corpse it raises. Classic: a line of
-//   pale blue specks. Modern: a crackling blue-white cable that twists round its line, sparking
-//   where it holds, with a cold light.
+//   pale blue specks. Modern: a cable with green light running down it onto the corpse.
 enum class Cable : uint8_t { none, drain, heal };
 Cable cable_of(std::string_view effect);
-// The cable from `from` to `to` (m) at `now_s`, its specks living until the next server frame.
+// The classic cable from `from` to `to` (m), its specks living until the next server frame.
 void classic_cable(Cable c, const double from[3], const double to[3], uint32_t seed,
                    Particles* out);
-void monster_cable(Cable c, const double from[3], const double to[3], uint32_t seed, double now_s,
-                   Particles* out);
-// Its light where it holds.
-bool cable_light(Cable c, const double to[3], double now_s, Light* out);
 // A MONSTER'S SHOT LEAVING (`te_monster_flash.<kind>`: blaster, gun, rocket, rail, bfg), at `at`
 // going `dir` (unit): the flash's light and, in the modern look, its muzzle fire and sparks.
 enum class Flash : uint8_t { none, blaster, gun, rocket, rail, bfg };

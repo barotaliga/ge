@@ -154,6 +154,13 @@ inline void frames_of(const ModelKind& k, const Placed& p, double at, uint32_t& 
   f = 0;
 }
 
+// The frame that shows the figure's painted flash changed for the one without (ModelKind's).
+inline void without_flash(const ModelKind& k, uint32_t& a, uint32_t& b) {
+  if (k.quiet_frame == ModelKind::kNone) return;
+  if (a == k.flash_frame) a = k.quiet_frame;
+  if (b == k.flash_frame) b = k.quiet_frame;
+}
+
 // A Quake II entity's frame cycled by its animation bits (`q2_texture_frame`) on the picture's
 // clock `t`, shared so every such entity steps together; its own flow between frames set aside.
 inline Placed q2_cycled(const Placed& p, double t) {

@@ -152,14 +152,29 @@ hud::Status q2_joined_status(const DemoState& s, double t) {
       if (s.item_names[i] == name) return static_cast<int>(i);
     return -1;
   };
+  // The server's list numbered as the game's own is (its keys where they stand): then an item goes
+  // by its number, since a server that wears another game's things names them that game's way.
+  constexpr gc::Q2Pack kPacks[] = {gc::Q2Pack::base, gc::Q2Pack::reckoning,
+                                   gc::Q2Pack::ground_zero};
+  const gc::Q2Pack* own_list = nullptr;
+  for (const gc::Q2Pack& pack : kPacks)
+    if (s.item_names.size() == static_cast<size_t>(server::sq_numbers(pack)))
+      if (const int key = server::sq_number_of("key_data_cd", pack);
+          s.item_names[static_cast<size_t>(key)] == server::sq_numbered(key, pack).name)
+        own_list = &pack;
+  const auto number_of = [&](const char* classname, std::string_view name) {
+    const int n = own_list != nullptr ? server::sq_number_of(classname, *own_list) : 0;
+    return n > 0 ? n : item_number(name);
+  };
   const auto count = [&s](int item) {
     return item >= 0 && static_cast<size_t>(item) < s.inventory.size()
                ? static_cast<int>(s.inventory[static_cast<size_t>(item)])
                : 0;
   };
-  const auto ammo_item = [&item_number](SqAmmo a) {
+  const auto ammo_item = [&number_of](SqAmmo a) {
     for (const server::SqItem& it : server::kSqItems)
-      if (it.kind == server::SqKind::ammo && it.ammo == a) return item_number(it.pickup);
+      if (it.kind == server::SqKind::ammo && it.ammo == a)
+        return number_of(it.classname, it.pickup);
     return -1;
   };
   const bool known = !s.inventory.empty();
@@ -173,7 +188,7 @@ hud::Status q2_joined_status(const DemoState& s, double t) {
     if (k == held_weapon) h.keyed.in_hand = k + 1;
     const int have = r.ammo == SqAmmo::none || !known ? -1 : count(ammo_item(r.ammo));
     h.keyed.ammo[static_cast<size_t>(k) + 1] = have;
-    if (known && r.item != nullptr && count(item_number(r.name)) <= 0) continue;
+    if (known && r.item != nullptr && count(number_of(r.item, r.name)) <= 0) continue;
     if (!known && r.pack != gc::Q2Pack::base) continue;  // a pack's only when the server says
     h.keyed.carried |= 1u << (k + 1);
     if (have < 0 || have >= r.per_shot) h.keyed.ready |= 1u << (k + 1);
@@ -339,9 +354,11 @@ bool draw_q2_bars(ge::ui::DrawList& dl, Q2Bar& own, Q2Bar& worn, const server::R
   int64_t frame = 0;
   const server::RulesWorld* world = q2_bar_world(rules, frame);
   // A hosted mod of Quake II's on this game's maps: its bar's pictures from its folder over the
-  // Quake II's packs (the remix's files); the game's own files otherwise.
+  // Quake II's packs, or another game's things worn, whose pictures are in its own packs (the
+  // remix's files for both); the game's own files otherwise.
   const bool hosted = rules != nullptr && server::native_q2_of(*rules) != nullptr;
-  const SearchPath* bar_files = hosted && !remix.files.vfs.sources.empty() ? &remix.files : &files;
+  const bool both = (hosted || remix.arms != nullptr) && !remix.files.vfs.sources.empty();
+  const SearchPath* bar_files = both ? &remix.files : &files;
   if (own.files != bar_files) {
     own.files = bar_files;
     own.pictures.clear();  // read again from the other packs

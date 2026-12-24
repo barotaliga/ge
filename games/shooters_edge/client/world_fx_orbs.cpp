@@ -21,12 +21,6 @@ namespace shooters_edge::client {
 
 namespace gr = ge::render;
 
-namespace {
-
-constexpr uint32_t kVoidBall = 0xa030ff;
-
-}  // namespace
-
 ShotOrb missile_orb(const Missile& m) {
   static const gr::OrbLook* const kPlasma = gr::orb_look("orb.plasma");
   static const gr::OrbLook* const kBolt = gr::orb_look("orb.bolt");
@@ -39,16 +33,13 @@ ShotOrb missile_orb(const Missile& m) {
 }
 
 ShotOrb monster_orb(effects::MonsterShot kind) {
-  static const gr::OrbLook* const kSpit = gr::orb_look("orb.spit");
+  static const gr::OrbLook* const kFire = gr::orb_look("orb.fire");
   static const gr::OrbLook* const kBolt = gr::orb_look("orb.bolt");
-  static const gr::OrbLook* const kPlasma = gr::orb_look("orb.plasma");
   switch (kind) {
-    case effects::MonsterShot::acid:
-      return {kSpit, 0};
+    case effects::MonsterShot::flame:
+      return {kFire, 0};
     case effects::MonsterShot::laser:
       return {kBolt, 0};
-    case effects::MonsterShot::void_ball:
-      return {kPlasma, kVoidBall};
     default:
       return {};
   }

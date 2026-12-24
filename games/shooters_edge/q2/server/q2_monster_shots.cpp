@@ -245,7 +245,9 @@ void shoot(Q2Server& s, Q2Monster& m, const Attack& a, int n) {
       const sh::Vec3f d = foe_at(s, m.enemy) - from;
       const float flat = sh::length(sh::Vec3f{d.x, d.y, 0});
       if (sh::length(d) > 256 || std::abs(d.z) > 0.57735f * flat) return;  // tan 30°
-      fight_monster_line(s, "te_parasite_attack", m.entity, from, foe_at(s, m.enemy));
+      // Drawn from its mouth, 24 ahead and 6 up of it.
+      const sh::Vec3f mouth = e.origin + forward_of(e.angles.y) * 24.0f + sh::Vec3f{0, 0, 6};
+      fight_monster_line(s, "te_parasite_attack", m.entity, mouth, foe_at(s, m.enemy));
       const int dmg = m.burst_frame == 0 ? a.damage : a.damage_max;
       hurt_foe(s, m, dmg, {});
       return;

@@ -399,6 +399,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
                     const effects::LightWay* way) {
   list_worn_pictures(m, placed);
   const bool bare_flames = in_place.flames;
+  m.quiet_guns = in_place.guns;
   const bool q2 = map.family == br::Family::v38;
   m.morph_draws.clear();
   m.sprite_draws.clear();
@@ -524,6 +525,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     if (k.is == ModelKind::Is::alias) {
       g.model += models::frame_in(k.skins, p.skin, at);
       frames_of(k, p, at, frame_a, frame_b, blend);
+      if (m.quiet_guns) without_flash(k, frame_a, frame_b);
     }
     for (int c = 0; c < 3; c++) g.now.position[c] = w[c];
 #if SE_BUILT_Q2

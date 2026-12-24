@@ -7,6 +7,7 @@
 #include <span>
 #include <string_view>
 
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 
 namespace shooters_edge::client {
@@ -53,6 +54,13 @@ const FxModule& no_fx() { return kNoFx; }
 const FxModule& fx_of(std::string_view id) {
   for (const FxModule* m : fx_modules())
     if (id == m->id) return *m;
+  return kNoFx;
+}
+
+const FxModule& fx_of(const ClientModule* m) {
+  if (m != nullptr) return fx_of(std::string_view(m->id));
+  for (const FxModule* row : fx_modules())
+    if (row->of_programs) return *row;
   return kNoFx;
 }
 
