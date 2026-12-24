@@ -42,7 +42,6 @@
 #include <string>
 #include <vector>
 
-#include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "shooter/pmove.hpp"
@@ -130,16 +129,19 @@ std::string did_next(const std::vector<cl::RowSample>& v, size_t at, size_t last
 // what the way itself allows a body with no lift, door or blast to help it.
 enum class Hands { drawn, best, walker };
 
+constexpr float kWalkerTurn = 600;  // his hand's fastest turn, degrees/s
+
 sb::NetAction walker(const sb::NetSelf& self) {
-  constexpr double kRadians = 3.14159265358979323846 / 180.0;
+  const sh::Vec3f to = self.goal_near - self.origin,
+                  eyes = sh::angle_vectors({0, self.yaw, 0}).forward;
+  const float reach = std::max(1.0f, sh::length(sh::Vec3f{to.x, to.y, 0}));
+  // How far the goal lies to his left and ahead of him, as shares of the way there.
+  const float left = (eyes.x * to.y - eyes.y * to.x) / reach;
+  const float ahead = (eyes.x * to.x + eyes.y * to.y) / reach;
   sb::NetAction a;
-  const sh::Vec3f way = self.goal_near - self.origin;
-  float off = static_cast<float>(ge::core::libm::atan2(way.y, way.x) / kRadians) - self.yaw;
-  while (off > 180) off -= 360;
-  while (off <= -180) off += 360;
-  a.yaw_rate = std::clamp(off * 9, -720.0f, 720.0f);
-  a.forward = off < 70 && off > -70 ? 1 : 0;
-  a.jump = flat_speed(self.velocity) < 100;
+  a.yaw_rate = kWalkerTurn * (ahead > 0 ? left : left < 0 ? -1.0f : 1.0f);
+  a.forward = ahead > 0.4f ? 1 : 0;
+  a.jump = flat_speed(self.velocity) < kDriveLeast / 2;
   return a;
 }
 
