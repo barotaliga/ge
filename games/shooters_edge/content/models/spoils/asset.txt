@@ -15,4 +15,4 @@ source: ../../kit/mesh.py
 source: ../../kit/light.py
 source: ../../kit/palette.py
 source: ../../kit/png.py
-budget-kib: 8192
+budget-kib: 9728
