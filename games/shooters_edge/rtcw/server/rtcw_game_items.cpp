@@ -17,6 +17,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_mp_pickup.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_pickup.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_missile_path.hpp"
@@ -209,6 +210,15 @@ bool by_hand_only(const RtcwGameRules& r, int32_t item) {
 bool give(RtcwGameRules& r, const RtcwItemOut& i, gc::RtcwPlayerState& ps, int32_t helpings) {
   const gc::RtcwSpItem& item = row_of(r, i.item);
   const int32_t count = i.dropped ? i.count : r.game.sp[size_t(i.entity)].count;
+  const gc::RtcwWorn* worn = gc::rtcw_worn(r.set.wear, r.set.release);
+  if (gc::rtcw_worn_item(worn, i.item) != nullptr)
+    return gc::rtcw_worn_take({.worn = worn,
+                               .row = i.item,
+                               .helpings = helpings,
+                               .count = r.game.single() && i.dropped ? 0 : count,
+                               .let_go = !r.game.single() && i.dropped,
+                               .now = r.game.level_time},
+                              ps, r.dice);
   if (r.game.single()) {
     const gc::RtcwOffer offer{.item = &item,
                               .helpings = helpings,
@@ -258,7 +268,9 @@ void take(RtcwGameRules& r, RtcwItemOut& i, int32_t slot) {
   if (by) rtcw_use_named(r, by->target, entity, slot);
   RtcwItemOut* left = find(r.items, entity);
   if (!left) return;
-  if (!forever && (helpings == 1 || helpings == 2)) {
+  const bool whole =
+      gc::rtcw_worn_item(gc::rtcw_worn(r.set.wear, r.set.release), left->item) != nullptr;
+  if (!forever && !whole && (helpings == 1 || helpings == 2)) {
     // A helping fewer; the last leaves the plate.
     e.s.density = helpings == 1 ? gc::kRtcwItemSpent : 1;
     return;

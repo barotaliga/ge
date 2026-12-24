@@ -14,7 +14,8 @@
 //   the venom gun              super nailgun      chaingun           plasma gun
 //   a grenade                  grenade launcher   grenade launcher   grenade launcher
 //   the panzerfaust            rocket launcher    rocket launcher    rocket launcher
-//   tesla gun, flamethrower    lightning gun      hyperblaster       lightning gun
+//   the flamethrower           lightning gun      hyperblaster       lightning gun
+//   the tesla gun              lightning gun      BFG10K             BFG10K
 //
 // Everything else (dynamite, the tools, the packs) stays what it is.
 //
@@ -23,11 +24,11 @@
 // - **The numbers** are a match's in multiplayer and single player's in the campaign where that
 //   game has two sets.
 // - **Lost on the way**: Quake's axe lands as it swings and not 0.2 s later, and Quake II's
-//   chaingun fires at its full rate from the first shot.
+//   chaingun fires at its full rate from the first shot, its BFG10K without the wait before one.
 //
 // ge:summary Quake's, Quake II's and Quake III Arena's weapons fired from this game's, as rows
 // ge:keywords rtcw classic-remix sv_wear cr_items worn-arms rtcwworn rtcw_worn_arm nailgun railgun
-// ge:keywords super-shotgun lightning-gun gauntlet hyperblaster chaingun
+// ge:keywords super-shotgun lightning-gun gauntlet hyperblaster chaingun bfg bfg10k
 // ge:skill classic shooter
 // ge:test tests/rtcw_worn_arms_test.cpp
 #pragma once

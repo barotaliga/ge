@@ -557,32 +557,47 @@ void raw_index(const Carving& g, const Corpse& c, RawIndex& out) {
 
 void carry_raw(const Carving& g, const Raw& raw, const Corpse& c, std::span<Vec3> out) {
   const Press press(c);
-  for (size_t i = 0; i < raw.own.size(); ++i) {
+  const auto open = [&](size_t joint) { return c.joint[joint].torn || c.joint[joint].hanging; };
+  for (size_t i = 0; i < g.cut.size(); ++i) {
+    const CutVertex& v = g.cut[i];
     const size_t part = raw.part[i];
-    const Placed& at = c.part[part].at;
-    Vec3 p = add(at.p, turn_vec(at.q, raw.own[i]));
-    if (i < g.cut.size()) {
-      const CutVertex& v = g.cut[i];
-      const bool held = v.joint != kNoJoint && !c.joint[v.joint].torn && !c.joint[v.joint].hanging;
-      if (held || v.joint == kNoJoint) {
-        // Between corners that are still one piece it is on the skin, wherever that has bent to.
-        bool whole = true;
-        for (size_t k = 0; k < 3; ++k)
-          if (v.weight[k] > 1e-4F) whole &= c.island[raw.corner[i][k]] == c.island[part];
-        if (whole) {
-          p = {0, 0, 0};
-          for (size_t k = 0; k < 3; ++k) p = mad(p, out[v.of[k]], static_cast<double>(v.weight[k]));
-          out[g.verts + i] = p;
-          continue;
-        }
-      }
-      // A seam that holds in a triangle torn elsewhere: half way between its two sides.
-      if (held) {
-        const Placed& o = c.part[raw.beside[i]].at;
-        p = mul(add(p, add(o.p, turn_vec(o.q, raw.across[i]))), 0.5);
+    const bool held = v.joint != kNoJoint && !open(v.joint);
+    if (held || v.joint == kNoJoint) {
+      // Between corners that are still one piece it is on the skin, wherever that has bent to.
+      bool whole = true;
+      for (size_t k = 0; k < 3; ++k)
+        if (v.weight[k] > 1e-4F) whole &= c.island[raw.corner[i][k]] == c.island[part];
+      if (whole) {
+        Vec3 p{0, 0, 0};
+        for (size_t k = 0; k < 3; ++k) p = mad(p, out[v.of[k]], static_cast<double>(v.weight[k]));
+        out[g.verts + i] = p;
+        continue;
       }
     }
+    const Placed& at = c.part[part].at;
+    Vec3 p = add(at.p, turn_vec(at.q, raw.own[i]));
+    // A seam that holds in a triangle torn elsewhere: half way between its two sides.
+    if (held) {
+      const Placed& o = c.part[raw.beside[i]].at;
+      p = mul(add(p, add(o.p, turn_vec(o.q, raw.across[i]))), 0.5);
+    }
     out[g.verts + i] = press.out(part, p);
+  }
+  // The stumps are most of the vertices, and a body has only a few of them laid bare: the rest wait
+  // at their part's centre, out of sight inside it.
+  const size_t base = g.stump_verts - g.verts;
+  for (size_t s = 0; s < g.stumps.size(); ++s) {
+    const Stump& stump = g.stumps[s];
+    const size_t first = base + stump.first;
+    const size_t last = s + 1 < g.stumps.size() ? base + g.stumps[s + 1].first : raw.own.size();
+    const Placed& at = c.part[stump.part].at;
+    const std::span<Vec3> to = out.subspan(g.verts + first, last - first);
+    if (!open(stump.joint)) {
+      std::fill(to.begin(), to.end(), at.p);
+      continue;
+    }
+    for (size_t i = 0; i < to.size(); ++i)
+      to[i] = press.out(stump.part, add(at.p, turn_vec(at.q, raw.own[first + i])));
   }
 }
 

@@ -38,6 +38,7 @@ enum Part : uint8_t {
   kGrenade,
   kRocket,
   kArc,
+  kGreat,
   kPartCount,
 };
 
@@ -64,7 +65,7 @@ constexpr Plays kSingle[] = {
     {kRtcwWeaponGrenadeLauncher, kGrenade},
     {kRtcwWeaponGrenadePineapple, kGrenade},
     {kRtcwWeaponPanzerfaust, kRocket},
-    {kRtcwWeaponTesla, kArc},
+    {kRtcwWeaponTesla, kGreat},
     {kRtcwWeaponFlamethrower, kArc},
 };
 constexpr Plays kMulti[] = {
@@ -86,7 +87,7 @@ constexpr Plays kMulti[] = {
     {kRtcwMpWeaponGrenadeLauncher, kGrenade},
     {kRtcwMpWeaponGrenadePineapple, kGrenade},
     {kRtcwMpWeaponPanzerfaust, kRocket},
-    {kRtcwMpWeaponTesla, kArc},
+    {kRtcwMpWeaponTesla, kGreat},
     {kRtcwMpWeaponFlamethrower, kArc},
 };
 
@@ -198,6 +199,7 @@ constexpr Arms quake() {
   arc.reach = kQ1BeamReach;
   arc.aside = 16;
   arc.let_go = whole(kQ1DischargePerCell);
+  all[kGreat] = arc;
   return all;
 }
 #endif
@@ -228,6 +230,7 @@ constexpr void sends2(RtcwWornArm& a, const RtcwCharge& charge, float life_s) {
   a.burns_ms = ms(life_s);
 }
 constexpr Arms quake2(bool match) {
+  constexpr float kBallLife = 20, kBallSweeps = 1000;  // seconds, and units about where it bursts
   Arms all;
   sends2(all[kBlade] = of_quake2(Q2ArmId::blaster, "blaster", match), straight(kQ2BoltSpeed),
          kQ2BoltLife);
@@ -258,6 +261,15 @@ constexpr Arms quake2(bool match) {
   rocket.luck = kQ2RocketExtra;
   sends2(all[kArc] = of_quake2(Q2ArmId::hyperblaster, "hyperblaster", match),
          straight(kQ2BoltSpeed), kQ2BoltLife);
+  // Its ball bursts for one number where it meets a wall or a body, whichever rules are played.
+  RtcwWornArm& great = all[kGreat] = of_quake2(Q2ArmId::bfg, "bfg10k", match);
+  RtcwCharge ball = bursting(straight(kQ2BfgSpeed), kQ2BfgSplash, kQ2BfgRadius, kHalfAUnit);
+  ball.rays = match ? kQ2BfgLaserDm : kQ2BfgLaserSp;
+  ball.rays_reach = kQ2BfgLaserReach;
+  ball.sweeps = great.damage;
+  ball.sweeps_reach = kBallSweeps;
+  sends2(great, ball, kBallLife);
+  great.strike = kQ2BfgSplash;
   return all;
 }
 #endif
@@ -298,6 +310,7 @@ constexpr Arms arena(bool match) {
   all[kGrenade] = of_arena(kQ3GrenadeLauncher, "grenade launcher", match);
   all[kRocket] = of_arena(kQ3RocketLauncher, "rocket launcher", match);
   all[kArc] = of_arena(kQ3LightningGun, "lightning gun", match);
+  all[kGreat] = of_arena(kQ3Bfg, "bfg10k", match);
   return all;
 }
 #endif

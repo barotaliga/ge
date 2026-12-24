@@ -19,6 +19,8 @@
 #include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_choice.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_hands.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_missiles.hpp"
 #include "shooters_edge/rtcw/server/rtcw_missile_path.hpp"
 #include "shooters_edge/rtcw/server/rtcw_mounted_gun.hpp"
@@ -82,6 +84,20 @@ bool turned_to(const RtcwBotTurn& t, sh::Vec3f view) {
          std::abs(ge::gen3::angle_apart(t.ps.view_angles[1], view.y)) < kWithin;
 }
 
+// With another game's weapons worn: the one it holds with the hardest blast, 0 for none.
+int32_t worn_blaster(const RtcwBotTurn& t, const gc::RtcwWorn& worn) {
+  constexpr int32_t kGuns = 32;
+  int32_t best = 0, most = 0;
+  for (int32_t w = 1; w < kGuns; ++w) {
+    const gc::RtcwWornArm* arm = gc::rtcw_worn_arm(&worn, w);
+    if (arm == nullptr || arm->charge.blast <= most || !rtcw_bot_carries(t.ps, w)) continue;
+    if (gc::rtcw_worn_rounds(t.ps, w, gc::RtcwRelease::kMulti) < arm->cost) continue;
+    most = arm->charge.blast;
+    best = w;
+  }
+  return best;
+}
+
 void begin_toss(RtcwBotTurn& t, int32_t weapon, int32_t entity, sh::Vec3f at) {
   constexpr int32_t kTriesMs = 2500;
   t.bot.toss = {
@@ -128,6 +144,8 @@ void rtcw_bot_minds_blasts(RtcwBotTurn& t) {
       return;
     }
   }
+  // Another game's grenades leave a gun like any other.
+  if (gc::rtcw_worn(t.r.set.wear, t.r.set.release) != nullptr) return;
   const int32_t grenade = rtcw_bot_grenade(t.ps);
   if (grenade == 0 || away < kNearest || away > kFarthest) return;
   if (ge::core::next(t.bots.dice) > kOften) return;
@@ -137,6 +155,15 @@ void rtcw_bot_minds_blasts(RtcwBotTurn& t) {
 
 void rtcw_bot_clears(RtcwBotTurn& t) {
   const RtcwBotGoal& g = t.bot.goal;
+  if (const gc::RtcwWorn* worn = gc::rtcw_worn(t.r.set.wear, t.r.set.release); worn != nullptr) {
+    const int32_t gun = worn_blaster(t, *worn);
+    if (gun == 0) return rtcw_bot_gives_up(t);
+    t.weapon = gun;
+    t.looks_at = gc::rtcw_worn_aim(*gc::rtcw_worn_arm(worn, gun), t.eye, g.middle, {});
+    t.exactly = true;
+    t.fires = t.ps.weapon == gun && turned_to(t, ge::gen3::to_angles(*t.looks_at - t.eye));
+    return;
+  }
   const int32_t grenade = rtcw_bot_grenade(t.ps);
   if (grenade == 0) {
     rtcw_bot_gives_up(t);

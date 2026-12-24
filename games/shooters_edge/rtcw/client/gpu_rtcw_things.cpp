@@ -40,7 +40,9 @@
 #include "shooters_edge/rtcw/client/rtcw_night.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
+#include "shooters_edge/rtcw/client/rtcw_worn_figure.hpp"
 #include "shooters_edge/rtcw/client/rtcw_worn_lines.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_anim_play.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_armour.hpp"
@@ -138,6 +140,9 @@ class RtcwThings final : public WorldThings {
   void read_figure(const ThingsRead& r, const g3::LodFind& find, std::string_view line,
                    Figure& out);
   void learn(const ThingsRead& r, const gc::RtcwPosedFigure& posed);
+  void learn_worn(const ThingsRead& r);
+  void wear_figure(const RtcwSceneFigure& told, const gc::RtcwFigureMotion& motion,
+                   const Figure& fig, const gc::RtcwFigurePose& pose, gc::RtcwPosedFigure* posed);
   bool fits(const Size& more) const;
   void pose_figure(const RtcwSceneFigure& told, int32_t now);
   void add_figure(const ThingsFrame& f, const RtcwSceneFigure& told,
@@ -179,6 +184,7 @@ class RtcwThings final : public WorldThings {
 
   // What another game's weapon worn over `told`'s looks like; null: it holds its own.
   const RtcwWornThing* worn_of(const RtcwSceneFigure& told) const;
+  void add_worn_item(const ThingsFrame& f, const RtcwWornModel& lies, const RtcwSceneModel& told);
   void add_missile(const ThingsFrame& f, const RtcwWornThing& worn, const RtcwSceneModel& told);
   RtcwWornLineAsk& ask_line(const RtcwSceneFigure& told, const RtcwWornThing& worn,
                             const float (&eye)[3], const float (&angles)[3]);
@@ -186,7 +192,9 @@ class RtcwThings final : public WorldThings {
 
   RtcwHeldThings hand_;  // the viewer's own weapon
   RtcwWornThings worn_;
-  const gc::RtcwWorn* wears_ = nullptr;  // the frame's
+  const gc::RtcwWorn* wears_ = nullptr;        // the frame's
+  const RtcwWornFigure* stands_in_ = nullptr;  // who every player is drawn as, the frame's
+  std::unordered_map<int32_t, RtcwWornClock> worn_clocks_;  // by entity
   RtcwWornLines lines_;
   int32_t own_shot_ = 0;  // their last shot that threw a case
   gc::RtcwRelease release_ = gc::RtcwRelease::kSingle;
@@ -283,6 +291,29 @@ void RtcwThings::learn(const ThingsRead& r, const gc::RtcwPosedFigure& posed) {
       materials_.emplace(m.material,
                          ba::add_entity_material(*r.scene, *r.book, *r.pictures, m.material));
   figure_.take(size_of(posed));
+}
+
+// Every worn figure in each side's dress, alone and with each gun it may hold.
+void RtcwThings::learn_worn(const ThingsRead& r) {
+  const gc::RtcwFigureTold told;
+  gc::RtcwFigurePose pose;
+  pose.flash = true;
+  std::vector<std::pair<const gc::RtcwHeldWeapon*, bool>> guns{{nullptr, false}};
+  for (const gc::RtcwHeldWeapon& gun : held_) guns.emplace_back(&gun, false);
+  for (const RtcwWornThing& t : worn_.all()) guns.emplace_back(&t.held, true);
+  for (const RtcwWornFigure& f : worn_.figures()) {
+    for (size_t side = 0; side < kRtcwWornSides; ++side) {
+      for (const auto& [gun, theirs] : guns) {
+        if (gun != nullptr && (gun->gun.levels.empty() || side != 0 || !f.runs.empty())) continue;
+        pose.weapon = gun;
+        RtcwWornClock clock;
+        const RtcwWornAsk ask{
+            .told = &told, .pose = &pose, .side = static_cast<int32_t>(side), .now_ms = 1};
+        pose_rtcw_worn(f, ask, clock, &posed_);
+        learn(r, posed_);
+      }
+    }
+  }
 }
 
 // A gunner at a mounted gun fires that, and the campaign's characters keep their own.
@@ -435,6 +466,7 @@ void RtcwThings::read(const ThingsRead& r) {
     model_.take(size_of(m.lod));
     models_.emplace(static_cast<int32_t>(i), std::move(m));
   }
+  learn_worn(with_worn);
   worn_.done();
   hand_.read(r);
   hand_.read(worn_);
@@ -498,6 +530,32 @@ void RtcwThings::add_light(const float (&at)[3], const float (&colour)[3], float
   light.times = times;
 }
 
+// The figure worn over a player's own, in `posed`; the campaign's characters are themselves.
+void RtcwThings::wear_figure(const RtcwSceneFigure& told, const gc::RtcwFigureMotion& motion,
+                             const Figure& fig, const gc::RtcwFigurePose& pose,
+                             gc::RtcwPosedFigure* posed) {
+  const auto clip = static_cast<size_t>(told.legs_anim & (gc::kRtcwAnimToggle - 1));
+  const std::vector<gc::RtcwClip>& clips = fig.figure.table.clips;
+  const gc::RtcwClip* legs = fig.figure.has_table && clip < clips.size() ? &clips[clip] : nullptr;
+  const RtcwWornThing* worn = worn_of(told);
+  gc::RtcwFigurePose as = pose;  // a gun made for this game's jointed bodies hangs another way
+  const auto weapon = static_cast<size_t>(std::max(told.weapon, 0));
+  const bool theirs = worn != nullptr && pose.weapon == &worn->held;
+  if (pose.weapon != nullptr && !theirs) as.weapon = &held_[weapon];
+  RtcwWornAsk ask{.told = &told,
+                  .does = rtcw_worn_doing(told, motion, legs, now_ms_),
+                  .pose = &as,
+                  .gun_scale = theirs ? kRtcwWornScale : 1.0f,
+                  .side = rtcw_worn_side(looks_[static_cast<size_t>(told.look)]),
+                  .shot_ms = motion.shot_ms,
+                  .now_ms = now_ms_};
+  if (worn != nullptr)
+    ask.stance = rtcw_worn_stance(worn->look->arm);
+  else if (weapon < weapons_.size())
+    ask.stance = rtcw_worn_stance(weapons_[weapon].gun);
+  pose_rtcw_worn(*stands_in_, ask, worn_clocks_[told.entity], posed);
+}
+
 void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
   if (told.look <= 0 || static_cast<size_t>(told.look) >= figures_.size() ||
       !figures_[static_cast<size_t>(told.look)].read) {
@@ -547,7 +605,11 @@ void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
   if (standing_ == posed_figures_.size()) posed_figures_.emplace_back();
   auto& [who, posed] = posed_figures_[standing_++];
   who = &told;
-  gc::pose_rtcw_figure(fig.figure, pose, &posed);
+  const bool other = stands_in_ != nullptr && told.character == 0;
+  if (other)
+    wear_figure(told, motion, fig, pose, &posed);
+  else
+    gc::pose_rtcw_figure(fig.figure, pose, &posed);
   stood_[told.entity] = {told, pose, now};
   if (pose.weapon != nullptr) {
     RtcwMuzzle& m = muzzles_.emplace_back(RtcwMuzzle{.entity = told.entity});
@@ -609,7 +671,7 @@ void RtcwThings::hold(const RtcwSceneFigure& told, const gc::RtcwFigureMotion& m
     where.axes = joint.axes;
     where.casts = true;
   };
-  if (looks) put(joints[0], glass_);
+  if (looks && (stands_in_ == nullptr || told.character != 0)) put(joints[0], glass_);
   if (smokes) {
     put(joints[1], cigarette_);
     if (joints[1].has) body.cigarette = place(joints[1]);
@@ -723,6 +785,8 @@ void RtcwThings::add_model(const ThingsFrame& f, const RtcwSceneModel& told) {
     if (const RtcwWornThing* worn = worn_.find(wears_, told.worn);
         worn != nullptr && worn->missile.has())
       return add_missile(f, *worn, told);
+  if (const RtcwWornModel* lies = worn_.item(wears_, told.lies.item); lies != nullptr)
+    return add_worn_item(f, *lies, told);
   auto at = models_.find(told.model);
   RtcwSceneModel hung = told;
   if (at == models_.end() && told.instead != 0) {
@@ -749,6 +813,17 @@ void RtcwThings::add_model(const ThingsFrame& f, const RtcwSceneModel& told) {
     hung.axes = place.axis;
   }
   place_model(f, at->second, hung, least);
+}
+
+// Another game's item where one of this game's lies, brightened as that one would be.
+void RtcwThings::add_worn_item(const ThingsFrame& f, const RtcwWornModel& lies,
+                               const RtcwSceneModel& told) {
+  RtcwSceneModel at = told;
+  at.frame = at.before = 0;
+  at.axes = told.lies.axes;
+  at.origin[2] += told.lies.lift;
+  const auto lit = item_light_.find(told.entity);
+  place_model(f, lies, at, lit != item_light_.end() ? lit->second : 0.0f);
 }
 
 // What another game's weapon sent; one that shines is as bright as its picture.
@@ -1258,6 +1333,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   wisp_bodies_.clear();
   night_ = scene->night;
   wears_ = scene->worn;
+  stands_in_ = f.picture != nullptr ? worn_.figure(f.picture->all_figures) : nullptr;
   standing_ = 0;
   now_ms_ = scene->time_ms;
   breath_ = scene->breath;
@@ -1332,6 +1408,8 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
     std::erase_if(motions_, [&](const auto& kept) {
       return scene->time_ms - kept.second.seen_ms > 10000 || kept.second.seen_ms > scene->time_ms;
     });
+  if (worn_clocks_.size() > size_t{4} * kFigures)
+    std::erase_if(worn_clocks_, [&](const auto& kept) { return !motions_.contains(kept.first); });
   return {list_.placed(), lights_, casters_, {}, {}, casts, kCastBatch};
 }
 

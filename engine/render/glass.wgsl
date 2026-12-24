@@ -6,9 +6,10 @@
 //               ground and painted parts lit by both rooms, dirt, broken rims, the lamps' glints
 //
 // THE MIRRORED ROOM comes from cubes that stand inside the panes (render/room_probe.hpp, still
-// rooms). A ray that leaves the pane starts within a step of the cube's own centre, so the wall it
-// meets is found by looking along it, reading how far off the cube says that wall is, and looking
-// again at that point: three looks settle it, with no march.
+// rooms). A ray that leaves the pane starts a step or two off the cube's own centre, so the wall it
+// meets is searched for along it (`wall_along`): empty stretches are skipped whole by the softened
+// levels, and a wall, a straight line in the cube's nearness, is landed on in one step. About ten
+// looks a pixel, and an edge of the room lies where it does in a true mirror.
 #include "render/wgsl/frame.wgsl"
 
 struct Sheet {
@@ -73,6 +74,7 @@ struct Lamp {
 @group(2) @binding(2) var picture_sampler: sampler;
 
 const kFree = 1000.0;
+const kMostStretches = 24;  // along a mirrored ray, for the wall it meets
 const kGround = 0.52;   // how much of what comes through ground glass scatters
 const kSteepest = 0.6;  // glass/picture.hpp's
 
@@ -127,27 +129,147 @@ fn waver(p: vec2f, seed: f32) -> vec2f {
 // How far along the last ray looked up its wall was, m.
 var<private> met: f32;
 
+// How near the kept room's surface is the way `d`, 1/m. Across an edge the texels' own values run from
+// one surface to the other through depths where nothing is, so there it is the nearer one's as long
+// as a little of it covers the look: the colour, which runs across too, then fades it out.
+fn near_at(room: i32, d: vec3f) -> f32 {
+  let near = textureSampleLevel(rooms, room_sampler, d, room, 0.0).a;
+  let four = textureGather(3, rooms, room_sampler, d, room);
+  let most = max(max(four.x, four.y), max(four.z, four.w));
+  let least = min(min(four.x, four.y), min(four.z, four.w));
+  if (most < least * 1.25) {
+    return near;
+  }
+  return select(least, most, near > mix(least, most, 0.15));
+}
+
+// Where the ray from `q` (off the stand) along `r` first meets the kept room, as 1 / its way there.
+//
+// Written by s = 1 / t the ray's point lies the way r + s q from the stand, 1 / near times s off, so
+// it is behind what the cube shows there where g(s) = near * |r + s q| - s is above 0. A flat wall
+// makes g a straight line, and near (1 / distance) runs straight over a wall from texel to texel, so
+// a step along the line lands on it, between texels too.
+//
+// From the glass outward (s falls to 0): a stretch whose nearest thing lies beyond the ray is skipped
+// whole, and the next is longer. Where one has something in it, two looks side by side give the line
+// of the wall there, a third half way along it says that it is one wall all the way, and a fourth
+// lands on it; else the stretch is halved. A jump of g is no hit: there the ray passed behind an edge
+// the stand sees in front of it, and may come out again.
+fn wall_along(room: i32, q: vec3f, r: vec3f) -> f32 {
+  let texels = length(q - r * dot(q, r)) * settings.size * 0.6366;  // crossed as s goes by 1, near 0
+  // No nearer than the nearest thing the look could cross.
+  let nearest = nearest_in(room, q, r, 0.0, 1.0, texels) * 1.1;
+  var s = min(8.0, 1.0 / max(1.0 / nearest - length(q), 0.12));
+  var stretch = 0.25 * s;
+  var beside = -1.0;  // where it went in behind the last edge, until it comes out
+  for (var i = 0; i < kMostStretches && s > 1.0 / kFree; i++) {
+    stretch = min(stretch, s);
+    if (beside >= 0.0) {
+      s -= stretch;
+      stretch *= 1.5;
+      if (beyond(room, q, r, s) < 0.0) {
+        beside = -1.0;
+        stretch = 0.25 * s;
+      }
+      continue;
+    }
+    let d = r + q * s;
+    let pace = 1.5 * dot(d, d) / max(texels, 1.0);
+    if (stretch > pace) {
+      let near = nearest_in(room, q, r, s - stretch, s, texels) * 1.03;
+      if (near < s - stretch) {
+        s -= stretch;
+        stretch *= 2.0;
+        continue;
+      }
+      s = min(s, near);
+    }
+    stretch = max(0.5 * stretch, pace);
+    var g = beyond(room, q, r, s);
+    if (g >= 0.0) {
+      return s;
+    }
+    var behind = max(s - pace, 0.0);
+    var g_behind = beyond(room, q, r, behind);
+    if (g_behind < 0.0) {
+      let rise = (g_behind - g) / (s - behind);
+      let meets = behind + g_behind / rise;
+      s = behind;
+      g = g_behind;
+      if (rise <= 0.0 || meets <= 0.0) {
+        continue;
+      }
+      let g_half = beyond(room, q, r, 0.5 * (s + meets));
+      if (g_half >= 0.0 || abs(g_half - 0.5 * g) > 0.05 * abs(g) + 0.001 * s) {
+        continue;
+      }
+      behind = meets;
+      g_behind = beyond(room, q, r, meets);
+      if (abs(g_behind) < 0.002 * meets) {
+        return meets;
+      }
+      if (g_behind < 0.0) {
+        s = meets;
+        continue;
+      }
+    }
+    for (var j = 0; j < 4; j++) {
+      // Along the line first, then by halves, in turn.
+      let part = select(0.5, clamp(g / (g - g_behind), 0.0, 1.0), (j & 1) == 0);
+      let at = mix(s, behind, part);
+      let g_at = beyond(room, q, r, at);
+      if (g_at < 0.0) {
+        s = at;
+        g = g_at;
+      } else {
+        behind = at;
+        g_behind = g_at;
+      }
+    }
+    if (g_behind - g < 3.0 * (s - behind) + 0.001 * s) {
+      return behind;
+    }
+    beside = s;
+    s = behind;
+    stretch = pace;
+  }
+  // Never out again: what lies beside the edge goes on.
+  return select(s, beside, beside >= 0.0);
+}
+
+// The nearest thing the look crosses as s goes from `begin` to `end`, as the s it lies at there.
+fn nearest_in(room: i32, q: vec3f, r: vec3f, begin: f32, end: f32, texels: f32) -> f32 {
+  let mid = r + q * mix(begin, end, 0.5);
+  let across = min(log2(max((end - begin) * texels / dot(mid, mid), 1.0)) + 1.0, settings.levels);
+  return textureSampleLevel(rooms, room_sampler, mid, room, across).a * length(mid);
+}
+
+fn beyond(room: i32, q: vec3f, r: vec3f, s: f32) -> f32 {
+  let d = r + q * s;
+  return near_at(room, d) * length(d) - s;
+}
+
 // One room's light along `r` from the world point `at`, `level` softened levels down, and how far
-// the room has faded in (a).
-fn room_from(k: u32, at: vec3f, r: vec3f, level: f32) -> vec4f {
+// the room has faded in (a). `again`: a ray beside the last one looked up, whose wall is its own.
+fn room_from(k: u32, at: vec3f, r: vec3f, level: f32, again: bool) -> vec4f {
   let stand = stands[k];
   if (stand.w < 0.0) {
     return vec4f(0.0);
   }
   let room = i32(stand.w);
   let q = at - stand.xyz;
-  let qr = dot(q, r);
-  let qq = dot(q, q);
-  var way = r;
-  for (var i = 0; i < 3; i++) {
-    let d = max(textureSampleLevel(rooms, room_sampler, way, room, 0.0).a, 0.05);
-    // The point on the ray that far from the stand.
-    let t = -qr + sqrt(max(qr * qr - qq + d * d, 0.0));
-    met = max(t, 0.02);
-    way = q + r * met;
+  var s = 0.0;
+  if (again) {
+    let was = 1.0 / met;
+    let d = r + q * was;
+    let now = near_at(room, d) * length(d);
+    s = select(was, now, abs(now - was) < 0.3 * was);
+  } else {
+    s = wall_along(room, q, r);
   }
+  met = 1.0 / max(s, 1e-4);
   let faded = fract(stand.w) / 0.99;
-  return vec4f(textureSampleLevel(rooms, room_sampler, way, room, level).rgb * faded, faded);
+  return vec4f(textureSampleLevel(rooms, room_sampler, r + q * s, room, level).rgb * faded, faded);
 }
 
 struct Stood {
@@ -165,13 +287,13 @@ fn stood(s: Sheet, at: vec3f) -> Stood {
   return Stood(s.first_stand + i, s.first_stand + n, smoothstep(0.3, 0.7, x - f32(i)));
 }
 
-fn room_light(w: Stood, at: vec3f, r: vec3f, level: f32) -> vec4f {
+fn room_light(w: Stood, at: vec3f, r: vec3f, level: f32, again: bool) -> vec4f {
   var c = vec4f(0.0);
   if (w.mix < 1.0) {
-    c += room_from(w.first, at, r, level) * (1.0 - w.mix);
+    c += room_from(w.first, at, r, level, again) * (1.0 - w.mix);
   }
   if (w.mix > 0.0) {
-    c += room_from(w.next, at, r, level) * w.mix;
+    c += room_from(w.next, at, r, level, again) * w.mix;
   }
   return c;
 }
@@ -364,7 +486,7 @@ fn fs_light(in: VertexOut) -> LightOut {
   r = normalize(r + n0 * max(0.03 - dot(r, n0), 0.0));  // never back through the pane
   let axis = dot(vec4f(in.rel, 1.0), vec4f(frame.view_proj[0].w, frame.view_proj[1].w,
                                             frame.view_proj[2].w, frame.view_proj[3].w));
-  let first = with_figures(s, room_light(w, at, r, level), in.rel, r, axis);
+  let first = with_figures(s, room_light(w, at, r, level, false), in.rel, r, axis);
   // Inside a broken rim the light turns back whole, so its facets flash where the pane's face is clear.
   let glancing = max(min(mirrored(max(dot(o.v, n), 0.02)) * settings.reflect, 0.96),
                      0.55 * max(o.bevel, step(0.5, s.normal.w) * step(s.normal.w, 1.5)));
@@ -380,7 +502,7 @@ fn fs_light(in: VertexOut) -> LightOut {
                        lean * 0.35);
     var r2 = reflect(-o.v, n2);
     r2 = normalize(r2 + n0 * max(0.03 - dot(r2, n0), 0.0));
-    let back = with_figures(s, room_light(w, at + shift, r2, level + 0.5), in.rel + shift, r2, axis);
+    let back = with_figures(s, room_light(w, at + shift, r2, level + 0.5, true), in.rel + shift, r2, axis);
     let clear = polish * (1.0 - o.coat.a);
     light += back.rgb * second * clear * o.through * o.through;
     shown += second * clear * back.a;

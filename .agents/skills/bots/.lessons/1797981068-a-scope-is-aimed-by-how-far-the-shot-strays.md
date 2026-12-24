@@ -1,7 +1,7 @@
 ---
 title: A bot with a scoped gun fires on how far the shot strays, not on a steady hand
 date: 2026-12-22
-scope: games/shooters_edge/rtcw/server/rtcw_tester_fight.cpp
+scope: games/shooters_edge/rtcw/server/rtcw_tester_guns.cpp
 concepts: [scope, sniper, sway, spread, aim, rtcw]
 ---
 

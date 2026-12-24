@@ -8,6 +8,8 @@
 //   for (const RtcwWornThing& t : worn.all()) ...  t.held        // what a figure may hold
 //   worn.done();                                  // the pictures are the scene's now
 //   if (const RtcwWornThing* t = worn.find(scene.worn, weapon)) ...   // null: the weapon is itself
+//   if (const RtcwWornModel* m = worn.item(scene.worn, row)) ...      // null: so is the item
+//   if (const RtcwWornFigure* man = worn.figure(picture.all_figures)) ...  // null: his own
 //
 // - **One surface**: a model of the older families comes as one surface over the whole, its picture
 //   in its own palette (or its enhanced copy) and its light smooth over each frame.
@@ -15,11 +17,19 @@
 //   gets a `tag_flash` at its far end if it has none, where its shots and light leave it.
 // - **What a game keeps no model of** (Quake's axe and shotgun in another's hands) has no levels:
 //   the weapon that is worn over shows there.
-// - **A picture that flies** (the plasma gun's) is a square, `glow_at` turning it to the eye.
+// - **A box of ammunition or health** that is kept as a small level is read as one too.
+// - **A picture that flies** (the plasma gun's, Quake II's ball) is a square, `glow_at` turning it
+//   to the eye.
+// - **Its men** (`cr_player`, rtcw_worn_figure.hpp) are read too, each in his own dress, in red
+//   and in blue: Quake's by its shirt's and trousers' colours, the others by the skins their
+//   packs hold for a side (Quake II's demo holds none: his own dress stands in).
+// - **Its materials** are its own scripts' (`rtcw_worn_materials`), over this game's by name;
+//   the scene keeps each under its name, so what another thing is drawn with after finds it there.
 //
 // ge:summary Other games' weapon models read for this window: in the hand, in hands, in the air
 // ge:keywords rtcw classic-remix worn-things rtcwwornthings view-model held-model missile-model
-// ge:keywords beam-piece one-surface tag_flash
+// ge:keywords beam-piece one-surface tag_flash worn-items box-model rtcw_worn_materials
+// ge:keywords cr_player worn-figure player-model team-colours
 // ge:skill render classic
 // ge:test tests/rtcw_worn_things_test.cpp
 #pragma once
@@ -31,14 +41,17 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "assets/image.hpp"
 #include "brush/app/material_scene.hpp"
+#include "brush/material.hpp"
 #include "gen3/app/model_meshes.hpp"
 #include "gen3/lod_model.hpp"
 #include "shooters_edge/client/world_things.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/rtcw/client/rtcw_worn_figure.hpp"
 #include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_load.hpp"
 
@@ -55,8 +68,11 @@ struct RtcwWornThing {
   RtcwWornModel view, missile, piece;
   RtcwWornModel flash;  // at the muzzle of `view` as it fires, where its game keeps one apart
   ge::classic::RtcwHeldWeapon held;
+  RtcwWornModel lies;   // as an item
   RtcwSceneHeld fires;  // what shows as it does, in this game's words
 };
+
+struct RtcwWornMan;  // where a figure's files are
 
 class RtcwWornThings {
  public:
@@ -66,21 +82,37 @@ class RtcwWornThings {
   void done();
   bool empty() const { return things_.empty(); }
   const std::deque<RtcwWornThing>& all() const { return things_; }
+  // What lies in the place of this game's item `row`; null: that item itself.
+  const RtcwWornModel* item(const ge::classic::RtcwWorn* worn, int32_t row) const;
   // What `weapon` of the release's own numbers is drawn as; null when nothing is worn over it or
   // the packs open hold nothing of the game worn.
   const RtcwWornThing* find(const ge::classic::RtcwWorn* worn, int32_t weapon) const;
+  const std::deque<RtcwWornFigure>& figures() const { return figures_; }
+  // The figure of that folder's name (`q1`, `male`, `sarge`); null when it was not read.
+  const RtcwWornFigure* figure(std::string_view folder) const;
 
  private:
-  void read_model(const ThingsRead& r, const std::string& name, RtcwWornModel& out);
+  void read_whole(const ThingsRead& r, const RtcwWornMan& man);
+  void read_parts(const ThingsRead& r, const RtcwWornMan& man);
+  void read_model(const ThingsRead& r, const std::string& name, RtcwWornModel& out, int skin = 0);
+  void read_items(const ThingsRead& r, std::string_view id);
   void read_joined(const ThingsRead& r, const std::string& name, RtcwWornModel& out);
   void read_glow(const ThingsRead& r, const std::string& name, RtcwWornModel& out);
   void take(const ThingsRead& r, ge::morph::Model&& m, const std::string& name,
             ge::assets::Image&& picture, RtcwWornModel& out);
 
+  std::deque<RtcwWornFigure> figures_;
   std::deque<RtcwWornThing> things_;  // stands still: what is drawn keeps their addresses
+  std::map<std::pair<std::string, int>, RtcwWornModel> items_;     // by file and skin
   std::map<std::string, ge::assets::Image, std::less<>> painted_;  // by material's key
   ge::brush::app::PictureSource source_;
 };
+
+// The materials worn things are drawn with: those of the scripts of the game under this one, then
+// `book`'s. The two games name some scripts and some materials alike, and this one's of those are
+// often left over: their pictures are in none of its packs.
+ge::brush::MaterialBook rtcw_worn_materials(const SearchPath& files,
+                                            const ge::brush::MaterialBook& book);
 
 // `m` made ready for a hand: its middle at the hand when `centred`, a `tag_flash` at its far end
 // when it has none.

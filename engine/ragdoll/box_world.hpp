@@ -1,18 +1,19 @@
-// A WORLD OF BOXES for limp bodies to fall through where no game's world is at hand (the tests,
+// A WORLD OF BOXES for bodies to fall through where no game's world is at hand (the tests,
 // the engine's own lab): a floor at height 0 under an up of +y, and up to `kMaxBoxes` axis-aligned
 // boxes (steps, a ledge, a wall). Its `sweep` moves a ball along a straight line and stops it at
 // the first box (grown by the ball's radius) or the floor it meets, a hair off it.
 //
-// ge:summary A world of a floor and boxes for limp bodies in tests and the lab: a ball's sweep
+// ge:summary A world of a floor and boxes for bodies to fall through in tests and the lab: a
+// ge:summary ball's sweep
 // ge:keywords ragdoll box-world boxes floor sweep ball aabb slab test-world
 // ge:skill assets
-// ge:test tests/ragdoll_body_test.cpp
+// ge:test tests/ragdoll_corpse_test.cpp
 #pragma once
 
 #include <array>
 #include <cstdint>
 
-#include "ragdoll/body.hpp"
+#include "ragdoll/world.hpp"
 
 namespace ge::ragdoll {
 

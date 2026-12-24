@@ -99,8 +99,9 @@ struct RtcwSoundAsk {
   bool hisses = false;          // a worn beam that is due to be heard again
   // Another game's weapon worn over `weapon` (rtcw_worn_looks.hpp); null: none.
   const RtcwWornLook* worn = nullptr;
-  bool match = false;  // multiplayer: its items and its own sounds
-  float distance = 0;  // from the eye
+  std::string_view picked = {};  // what another game's item says as it is taken; empty: this game's
+  bool match = false;            // multiplayer: its items and its own sounds
+  float distance = 0;            // from the eye
   uint32_t roll = 0;
 };
 
