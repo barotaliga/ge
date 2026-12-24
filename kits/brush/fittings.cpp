@@ -33,7 +33,7 @@ constexpr double kShiftM = 1.6;     // the farthest a ceiling lamp is drawn to t
 constexpr double kRingM = 0.25;     // the rings of spots tried round the first
 constexpr int kRings = 4;
 constexpr double kUnderCeilingM = 0.5;  // a wall lamp's middle under the ceiling, at least
-constexpr double kWallCost = 0.6;       // m a wall is farther than it is: a ceiling is a lamp's place
+constexpr double kWallCost = 0.6;  // m a wall is farther than it is: a ceiling is a lamp's place
 
 V3 at(const V3& p, const V3& d, double k) {
   return {p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k};
@@ -195,10 +195,14 @@ bool wall_place(const Faces& f, const V3& light, Place* out, double* cost) {
   constexpr double kDiagonal = 0.70710678118654752;
   *cost = kFarM;
   for (int k = 0; k < 8; ++k) {
-    constexpr double kWay[8][2] = {
-        {1, 0},         {0, 1},          {-1, 0},          {0, -1},
-        {kDiagonal, kDiagonal}, {-kDiagonal, kDiagonal}, {-kDiagonal, -kDiagonal},
-        {kDiagonal, -kDiagonal}};
+    constexpr double kWay[8][2] = {{1, 0},
+                                   {0, 1},
+                                   {-1, 0},
+                                   {0, -1},
+                                   {kDiagonal, kDiagonal},
+                                   {-kDiagonal, kDiagonal},
+                                   {-kDiagonal, -kDiagonal},
+                                   {kDiagonal, -kDiagonal}};
     const V3 way = {kWay[k][0], 0, kWay[k][1]};
     const bake::Hit h = f.along(light, way, kFitAsideM);
     if (!h.hit() || double(h.t) + kWallCost >= *cost) continue;
@@ -234,7 +238,8 @@ std::vector<LampFitting> fit_lamps(Map* map, std::span<const TextureGlow> glows)
     const LightEntity& l = lights[i];
     const SourcedLight& s = sorted[i];
     if (l.spot || l.fitted || l.value < kFitLeast) continue;
-    const bool far = s.kind == LightSource::lamp && s.handed && apart(v3(l.pos), v3(s.at)) > kFitFarM;
+    const bool far =
+        s.kind == LightSource::lamp && s.handed && apart(v3(l.pos), v3(s.at)) > kFitFarM;
     if (s.kind == LightSource::fill || far) bare.push_back(i);
   }
   if (bare.empty()) return out;

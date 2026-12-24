@@ -367,12 +367,14 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
                              "; the game's own items are drawn. next: put the content folder "
                              "beside the program");
   // r_lamps: lamps of our own where the map's lights are unseen, under the light that needs them.
-  const bool lamps = picture.lamps > 0.5 && living_wanted(look::look_of(picture), map.file, picture);
+  const bool lamps =
+      picture.lamps > 0.5 && living_wanted(look::look_of(picture), map.file, picture);
   std::string no_lamps;
   if (lamps) load.lamps = r->lamp_set = ge::classic::own_items(kLampSet, &no_lamps);
   if (!no_lamps.empty())
-    ge::core::output::status("shooters_edge: r_lamps: " + no_lamps +
-                             "; no lamps are hung. next: put the content folder beside the program");
+    ge::core::output::status(
+        "shooters_edge: r_lamps: " + no_lamps +
+        "; no lamps are hung. next: put the content folder beside the program");
   r->models_memo = std::make_unique<ModelMemo>();
   load.memo = r->models_memo.get();
   // The classic look under vid_ref gl: the models' skins and the sprites in the palette the

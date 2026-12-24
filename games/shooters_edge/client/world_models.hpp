@@ -307,7 +307,8 @@ struct ModelLoad {
   // Our own armour and health drawn in the game's places (`cr_items se`,
   // shooters_edge/classic/own_items.hpp); null: the game's own. Kept past the read.
   const ge::classic::OwnItems* own_items = nullptr;
-  // Our lamps for the map's unseen lights (r_lamps, hung_lamps.hpp); null: none. Kept past the read.
+  // Our lamps for the map's unseen lights (r_lamps, hung_lamps.hpp); null: none. Kept past the
+  // read.
   const ge::classic::OwnItems* lamps = nullptr;
 };
 

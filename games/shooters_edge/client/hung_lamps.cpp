@@ -80,7 +80,9 @@ std::span<const Placed> with_lamps(const br::Map& map, std::span<const br::LampF
     const br::LampFitting& f = lamps[near[i].second];
     out.push_back(placed_lamp(f, near[i].second, first, alias_pitch_up));
     const bool known = f.style >= 0 && size_t(f.style) < styles.size();
-    out.back().glow = kLampGlow * float(known ? br::app::style_level_glided(styles[size_t(f.style)], time_s) : 1.0);
+    out.back().glow =
+        kLampGlow *
+        float(known ? br::app::style_level_glided(styles[size_t(f.style)], time_s) : 1.0);
   }
   return out;
 }

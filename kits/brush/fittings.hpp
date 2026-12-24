@@ -1,12 +1,13 @@
 // LAMPS WHERE A MAP HAS LIGHT AND NOTHING THAT GIVES IT: many maps light a room from a point in the
 // air. The light falls on the floor and glints off it, and the player finds no lamp. Here each such
-// light is given a place for one, on the ceiling over it or the wall beside it, and moved there: the
-// renderer hangs a lamp of its own at the place (it is drawn, never solid: nothing a game's rules
-// read changes) and the room's light, its shadows and its glints come from a thing he sees.
+// light is given a place for one, on the ceiling over it or the wall beside it, and moved there:
+// the renderer hangs a lamp of its own at the place (it is drawn, never solid: nothing a game's
+// rules read changes) and the room's light, its shadows and its glints come from a thing he sees.
 //
-// WHICH LIGHTS (`fit_lamps`): a `light` entity that light_sources.hpp's sort leaves a fill, or would
-// hand to a lamp more than kFitFarM away. One at a lamp's texture, a torch, a globe, one handed to
-// the sky or a glowing pool, one aimed (a spot) and one too dim to be a lamp (kFitLeast) stay.
+// WHICH LIGHTS (`fit_lamps`): a `light` entity that light_sources.hpp's sort leaves a fill, or
+// would hand to a lamp more than kFitFarM away. One at a lamp's texture, a torch, a globe, one
+// handed to the sky or a glowing pool, one aimed (a spot) and one too dim to be a lamp (kFitLeast)
+// stay.
 //
 // WHERE. The strongest first; one that sees a lamp already hung within kFitJoinM hangs in that one.
 // Else the nearest fit place it sees is taken, of
@@ -15,11 +16,11 @@
 //   (kFitHeadM) and clear of the ceiling.
 // A place is fit when the lamp lies flat there: every ray at its outline meets the one plane, of
 // the world's own still faces (no door, no liquid, sky, glowing or cut-out texture), and nothing
-// stands within its outline; the spots round the first are tried in rings. A light with no fit place
-// stays as it was.
+// stands within its outline; the spots round the first are tried in rings. A light with no fit
+// place stays as it was.
 //
-// WHAT CHANGES IN THE MAP (the renderer's copy): the moved light's `origin`, and a key kFittedKey of
-// "1", which light_entities reads as LightEntity::fitted (a light at a source the game draws).
+// WHAT CHANGES IN THE MAP (the renderer's copy): the moved light's `origin`, and a key kFittedKey
+// of "1", which light_entities reads as LightEntity::fitted (a light at a source the game draws).
 //
 // ge:summary Places for lamps where a map's lights hang in the air, the lights moved into them
 // ge:keywords lamp fitting fit_lamps fill-light invisible-light ceiling-lamp wall-lamp r_lamps
