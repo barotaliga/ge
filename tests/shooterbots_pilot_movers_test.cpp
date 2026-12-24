@@ -30,6 +30,7 @@
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/predict.hpp"
+#include "shooter_loop_bench.hpp"
 
 namespace {
 
@@ -1145,4 +1146,57 @@ TEST(a_plan_off_a_lift_that_steps_straight_back_leads_back) {
   CHECK(!leads_back(std::vector<int32_t>{5, 6, 7}, 7));
   CHECK(!leads_back(std::vector<int32_t>{5}, 7));
   CHECK(!leads_back({}, 7));
+}
+
+TEST(up_on_a_raised_lift_he_steps_off_its_open_side_to_the_floor_his_route_follows) {
+  // e4m8's third lift: a drop onto it sends it up under him, and the way on lies under it.
+  static const ge::shooter::BrushModel kModel{};
+  using ge::test::loop::box;
+  const ge::shooter::HullData walls = ge::shooter::build_box_hull(
+      {box({-512, -512, -16}, {512, 512, 0})}, ge::shooter::kPlayerMins, ge::shooter::kPlayerMaxs);
+  ge::shooter::MoveWorld world;
+  world.solids[0].clip_hull = walls.hull();
+  world.solids[0].mins = {-512, -512, -16};
+  world.solids[0].maxs = {512, 512, 0};
+  world.count = 1;
+  sb::NavMover rest;
+  rest.ent = 37;
+  rest.model = &kModel;
+  rest.absmin = {-64, -64, -8};
+  rest.absmax = {64, 64, 0};
+  sb::NavMover up = rest;
+  up.absmin.z += 128;
+  up.absmax.z += 128;
+  sb::NavGraph g;
+  g.nodes.resize(5);
+  for (int32_t n = 0; n < 5; n++) {
+    g.nodes[static_cast<size_t>(n)].origin = {static_cast<float>(n * 32), 0, 24};
+    if (n == 4) continue;
+    g.nodes[static_cast<size_t>(n)].first_link = n;
+    g.nodes[static_cast<size_t>(n)].links = 1;
+    sb::NavLink l;
+    l.to = n + 1;
+    g.links.push_back(l);
+  }
+  g.movers = {rest};
+  sb::Pilot p;
+  p.g = &g;
+  p.route = {0, 1, 2, 3, 4};
+  sb::PilotSense s;
+  s.world = &world;
+  s.origin = {0, 0, 152};
+  s.onground = true;
+  std::vector<sb::NavMover> movers = {up};
+  s.movers = movers;
+  CHECK(pp::off_raised_lift(p, s) == 2);  // node 3 is the first clear of its side
+  g.links[1].kind = sb::NavKind::ride;    // the route rides it: he stays
+  CHECK(pp::off_raised_lift(p, s) == 0);
+  g.links[1].kind = sb::NavKind::walk;
+  g.harm = {0, 0, 0, 1, 0};  // nor into lava
+  CHECK(pp::off_raised_lift(p, s) == 0);
+  g.harm.clear();
+  movers = {rest};  // down at its rest he walks as ever
+  s.movers = movers;
+  s.origin.z = 24;
+  CHECK(pp::off_raised_lift(p, s) == 0);
 }

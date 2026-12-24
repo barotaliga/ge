@@ -73,6 +73,13 @@ constexpr double kThink_s = 0.1;  // how often the mode, the goal and the weapon
 // What a client is sent of its own player (`Stats`, bot_arsenal.hpp), read by the game's arsenal.
 Stats read_stats(const ge::shooterbots::BotView& s, int ent, const BotArsenal& arsenal);
 
+struct Fighter;
+// Whether weapon `w` is loaded for a foe: under `Fighter::keep_shots` the last few rounds that fly
+// straight are left in it, where no other gun of its kind has more.
+bool spends(const Fighter& f, const Stats& st, const BotWeapon& w);
+// Whether those kept rounds are all he has: no gun that fires straight holds more.
+bool last_shots(const Fighter& f, const Stats& st);
+
 // What an item is, the shooter's vocabulary (shooters_edge/classic/item_tables.hpp).
 using ItemKind = ge::shooterbots::ItemKind;
 
@@ -581,6 +588,12 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   // Where this command's hits came from, as a client is told (a damage message's origin); the
   // ears take a blow from afar as the enemy heard there (ears.hpp). Empty on a server's seat.
   std::vector<sh::Vec3f> hurt_from;
+  // The way through a map comes by a thing to shoot (way_through.hpp): the last few shots that
+  // reach it are not fired at a foe (`spends`).
+  bool keep_shots = false;
+  // A door's own monster (its death opens the way on) and nothing left to shoot it with: gone
+  // straight up to with the axe, no room kept from it and no cover taken; -1 none.
+  int axes_down = -1;
   // (`blowlook`, blow_look.hpp) the way the last hit came from, looked down between these times.
   int bearer = -1;   // a prisoner gone after for the key his death brings, a foe to him: -1 none
   int eyes_on = -1;  // a monster no shot of his hurts (a boss) he keeps in view, -1 none
@@ -596,30 +609,31 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   double shore_again = 0;       // chosen anew then
   double shore_since = 0;       // since when he makes for the one he has
   std::vector<int32_t> shores_failed;  // the banks he did not get up on, this time in it
-  double floor_again = 0;              // the way out along its floor is looked for again then
-  double burnt_at = -1e9;              // and when he was last in it
-  SeenShot shots[6];                   // (`shotdodge`) the shots he watches
-  double quad_glow_t = -1e9;           // (`quadseen`) when the quad's glow was last seen or called
-  double spam_fired = -1e9;            // its last rocket at a spot
-  double poke_until = -1e9;            // a novice on a button until then (buttons.hpp)
-  double poke_seen_t = -1e9;           // (`pokelook`) the button last in sight
-  bool poke_looked = false;            // and the poke's look set this command
-  double unlock_seen_t = -1e9;         // (`unlocklook`) the goal item's shot button last in sight
-  bool unlock_looked = false;          // and its look set this command
-  double next_poke = 0;                // and his next whim
-  double next_think = 0;               // server time of the next choice
-  double ready_at = 0;                 // the held weapon ready again (fighter_command: its rhythm)
-  double impulse_at = -1;              // when the last impulse went
-  double reach_at = -1;                // when `reach` was worked out (-1: never)
-  double climb_since = -1;             // when `climb_out` began its try at the edge (-1: none)
-  double climb_rest_until = -1;        // and the view the aim's again till then (the edge held)
-  int32_t reach_from = -1;             // and the node it was worked out from (where it stood)
-  double said_at = -1e9;               // its last team message
-  double called_at = -1e9;             // its last enemy callout
-  double under_since = -1;             // when its head last went under the water (-1: not under)
-  double dive_wet_since = -1;          // when the dive under way went into the water (-1: none)
-  double breathe_until = -1;  // up for air (water.hpp): at the surface until then (-1: rising)
-  double bore_until = -1e9;   // its own rocket at its feet for the quad's carrier (packs.hpp)
+  std::vector<int32_t> got_up;   // and those he did, one a time, till he is out of it for good
+  double floor_again = 0;        // the way out along its floor is looked for again then
+  double burnt_at = -1e9;        // and when he was last in it
+  SeenShot shots[6];             // (`shotdodge`) the shots he watches
+  double quad_glow_t = -1e9;     // (`quadseen`) when the quad's glow was last seen or called
+  double spam_fired = -1e9;      // its last rocket at a spot
+  double poke_until = -1e9;      // a novice on a button until then (buttons.hpp)
+  double poke_seen_t = -1e9;     // (`pokelook`) the button last in sight
+  bool poke_looked = false;      // and the poke's look set this command
+  double unlock_seen_t = -1e9;   // (`unlocklook`) the goal item's shot button last in sight
+  bool unlock_looked = false;    // and its look set this command
+  double next_poke = 0;          // and his next whim
+  double next_think = 0;         // server time of the next choice
+  double ready_at = 0;           // the held weapon ready again (fighter_command: its rhythm)
+  double impulse_at = -1;        // when the last impulse went
+  double reach_at = -1;          // when `reach` was worked out (-1: never)
+  double climb_since = -1;       // when `climb_out` began its try at the edge (-1: none)
+  double climb_rest_until = -1;  // and the view the aim's again till then (the edge held)
+  int32_t reach_from = -1;       // and the node it was worked out from (where it stood)
+  double said_at = -1e9;         // its last team message
+  double called_at = -1e9;       // its last enemy callout
+  double under_since = -1;       // when its head last went under the water (-1: not under)
+  double dive_wet_since = -1;    // when the dive under way went into the water (-1: none)
+  double breathe_until = -1;     // up for air (water.hpp): at the surface until then (-1: rising)
+  double bore_until = -1e9;      // its own rocket at its feet for the quad's carrier (packs.hpp)
   double bored_at = -1e9;
   double pack_call_until = -1e9;  // a pack's call pending until then (packs.hpp)
   // Its own last shot (packs.hpp): when, and when the blast was heard nearest its line after it

@@ -842,6 +842,11 @@ static bool route_has_keys(const sb::Pilot& p, const ge::shooterbots::BotView& s
 
 void button_poke_look(Fighter& f, const ge::shooterbots::BotView& s, int me, double t) {
   f.poke_looked = false;
+  // The last shots are this button's: the foe in sight waits until it is hit (e4m8: down in the pit
+  // the view stayed on a monster over him, his axe out, and the button beside him was never shot).
+  f.bot.foes_wait = f.poke >= 0 && t < f.poke_until &&
+                    f.button_spots[static_cast<size_t>(f.poke)].shoot &&
+                    last_shots(f, read_stats(s, me, *f.arsenal));
   if (f.poke < 0 || t >= f.poke_until || f.bot.aiming || short_of_air(f, t)) return;
   // Nor on or onto a mover's top by the route (`route_on_mover`): the keys are the route's. Walked
   // at the button across the gap, the run-up on boss1's ferry stepped off its end into the lava

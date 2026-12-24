@@ -34,6 +34,8 @@ constexpr size_t kLegsOut = 4;        // a route is a way out when it is out of 
 constexpr float kBankNearer = 48;     // a bank this much nearer than the route's end of it is taken
 constexpr double kShoreTry_s = 4;     // a bank not got up on in this long is given up for the next
 constexpr float kSameBank = 56;       // with every place this near to it
+constexpr double kIslet_s = 30;       // back in it again and again, never out of it for this long,
+constexpr int kIsletTimes = 3;        // got up on one bank this often: an islet, no way on from it
 constexpr float kTurn = 8;            // the view's turn a command, degrees
 constexpr float kJumpUp = 18;         // a bank higher than a step is jumped at...
 constexpr float kJumpNear = 72;       // ...from this near
@@ -72,6 +74,18 @@ bool wades(const Pilot& p) {
     if (n < p.g->waded.size() && p.g->waded[n] != 0) return true;
   }
   return false;
+}
+
+std::vector<int32_t> islets(const NavGraph& g, std::span<const int32_t> got_up) {
+  std::vector<int32_t> out;
+  for (const int32_t a : got_up) {
+    const sh::Vec3f at = g.nodes[static_cast<size_t>(a)].origin;
+    const auto times = std::count_if(got_up.begin(), got_up.end(), [&](int32_t b) {
+      return flat(g.nodes[static_cast<size_t>(b)].origin - at) < kSameBank;
+    });
+    if (times >= kIsletTimes) out.push_back(a);
+  }
+  return out;
 }
 
 int32_t dry_shore(const NavGraph& g, const std::function<bool(sh::Vec3f, sh::Vec3f)>& clear,
@@ -118,6 +132,8 @@ bool harm_out(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd) 
   // Jumping out of the pit under a lift is the way out of what lies in it (e3m6's: lava, a jump's
   // height under the rim, and every other way was a wall).
   if ((!burning && !leaping) || p.rim_s > 0) {
+    if (t - f.burnt_at > kIslet_s) f.got_up.clear();
+    if (f.shore >= 0 && p.rim_s <= 0) f.got_up.push_back(f.shore);
     f.shore = -1;
     f.shore_again = 0;
     f.shores_failed.clear();
@@ -155,8 +171,13 @@ bool harm_out(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd) 
       f.shores_failed.push_back(f.shore);
       f.shore = -1;
     }
-    int32_t to = dry_shore(*p.g, clear, self.origin, f.shores_failed);
-    if (to < 0 && !f.shores_failed.empty()) {  // none left: from the first again
+    // Nor one he has got up on time and again only to be back in it (e3m3's ramp in the lava, no
+    // way on from it but a jump he missed: up it and in, twelve minutes, a second's wade from the
+    // floor with the button).
+    std::vector<int32_t> no_more = islets(*p.g, f.got_up);
+    no_more.insert(no_more.end(), f.shores_failed.begin(), f.shores_failed.end());
+    int32_t to = dry_shore(*p.g, clear, self.origin, no_more);
+    if (to < 0 && !no_more.empty()) {  // none left: from the first again
       f.shores_failed.clear();
       to = dry_shore(*p.g, clear, self.origin);
     }

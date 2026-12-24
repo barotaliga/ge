@@ -852,10 +852,12 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
   // Not before the start on the jump's own line: the start is a stride from the lip, and a run just
   // up to speed was braked there again and again (the boss's room in boss1, off a pillar 64
   // across).
-  // Unless the lip is nearer than the key takes to come down, over a pit, and the jump flies from
+  // Unless the lip is nearer than the key takes to come down and the jump flies from
   // here: on ware1's block in the subway tracks the start is 12 units from the lip, and a key
-  // pressed at the start came down over the edge.
-  const bool late = (p.harm_jump || p.deep_jump) && s.world != nullptr && s.onground &&
+  // pressed at the start came down over the edge. Over any pit: e2m5's corner ledge ends before the
+  // start, and he ran off it at full speed with no jump five times in six, each time the whole
+  // hall round again.
+  const bool late = s.world != nullptr && s.onground &&
                     lip_ahead(*s.world, s.origin, s.velocity, kKeyLate * msec) &&
                     jump_flies(p, s, msec, T);
   const bool on_run = along < 0 && lat_abs <= kOnLine && cosv >= kJumpAim && !late;

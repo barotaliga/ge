@@ -252,6 +252,21 @@ bool way_chart_shoots_next(const WayThrough& w, const std::function<bool(int)>& 
   return !next.done && !next.ever && shot(w.chart[at + 1]);
 }
 
+bool way_shoots_ahead(const WayThrough& w, const std::function<bool(int)>& shot) {
+  const auto hit = [&](const std::string& target) {
+    for (size_t n = 0; n < w.steps.size(); n++)
+      if ((w.steps[n].done || w.steps[n].ever) && w.steps[n].target == target &&
+          shot(static_cast<int>(n)))
+        return true;
+    return false;
+  };
+  for (size_t n = 0; n < w.steps.size(); n++)
+    if (!w.steps[n].target.empty() && !w.steps[n].done && !w.steps[n].ever &&
+        shot(static_cast<int>(n)) && !hit(w.steps[n].target))
+      return true;
+  return false;
+}
+
 bool way_chart_wades(WayThrough& w, const Fighter& f, const MapNav& nav, int32_t from, double t) {
   const NavGraph& g = nav.graph;
   const bool held = w.chart_at >= 0 && !w.chart_open && g.waded.empty() && !nav.wade_links.empty();

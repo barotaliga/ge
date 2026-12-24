@@ -67,6 +67,11 @@ int way_chart_step(WayThrough& w, const Fighter& f, double t,
 // Whether he is after the chart's next stop and the one past it is a thing to shoot (`shot`, by
 // step) not done yet: a shot is needed there, so ammunition is fetched before this one.
 bool way_chart_shoots_next(const WayThrough& w, const std::function<bool(int)>& shot);
+// Whether any step of the way, on the chart or off it, is a thing to shoot (`shot`) not done yet:
+// one that fires something, not a secret wall that is shot open itself (e4m8's, shells kept for it
+// to the end of the map).
+// One of two that fire the same name is done with the other (e4m8's pit has one on each side).
+bool way_shoots_ahead(const WayThrough& w, const std::function<bool(int)>& shot);
 
 // The chart's next stop has had no route for ten seconds that any door could open, and slime to the
 // ankles lies in his reach that he has not waded yet (nav_breakout.hpp `nav_wade`): the way is

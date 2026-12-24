@@ -244,6 +244,25 @@ TEST(a_stop_to_shoot_is_seen_from_the_stop_before_it) {
   CHECK(!sb::way_chart_shoots_next(*w, shot));
 }
 
+TEST(a_button_to_shoot_further_on_is_known_until_it_is_done) {
+  auto w = std::make_unique<sb::WayThrough>();
+  w->steps = {step(sb::WayKind::button, {0, 0, 24}, 0), step(sb::WayKind::button, {200, 0, 24}, 1),
+              step(sb::WayKind::button, {400, 0, 24}, 2)};
+  const auto shot = [](int s) { return s >= 1; };
+  w->steps[1].target = "gate";
+  CHECK(sb::way_shoots_ahead(*w, shot));  // on no chart: it counts all the same
+  CHECK(!sb::way_shoots_ahead(*w, [](int) { return false; }));
+  // A wall that only opens itself wants nothing kept for it.
+  w->steps[1].target = "";
+  CHECK(!sb::way_shoots_ahead(*w, shot));
+  // Nor does the twin of a button already shot; another gate's does.
+  w->steps[1].target = w->steps[2].target = "gate";
+  w->steps[1].done = true;
+  CHECK(!sb::way_shoots_ahead(*w, shot));
+  w->steps[2].target = "stair";
+  CHECK(sb::way_shoots_ahead(*w, shot));
+}
+
 TEST(every_chart_compiled_in_reads_without_a_fault) {
   CHECK(!sb::built_in_ways().empty());
   for (const sb::BuiltInWay& way : sb::built_in_ways()) {

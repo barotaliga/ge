@@ -21,6 +21,10 @@
 
 namespace ge::shooterbots {
 
+// Of the banks a player got up on (`got_up`, a node a time), those he was back in the lava from
+// time and again: islets, with no way on.
+std::vector<int32_t> islets(const NavGraph& g, std::span<const int32_t> got_up);
+
 // The dry node nearest to a player's box at `at` in a pool that he gets up onto: the way up and
 // then across to it `clear` of the world, no bank by one of `failed` (banks tried and not got up
 // on). -1 none.

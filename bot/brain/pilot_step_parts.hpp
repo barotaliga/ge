@@ -94,6 +94,12 @@ struct Want {
   bool duck = false;  // held down (a crawlway's scripted way)
 };
 
+// Up on a lift that rose with him while his route walks on along the floor under it: the link of
+// the route (its index) whose end he steps down to straight off the lift's open side, the links
+// under the lift left out; `p.k` when there is none. (e4m8's stair: every drop onto its third lift
+// sent it up again, and he circled on it over nodes 128 under him for nine minutes.)
+size_t off_raised_lift(const Pilot& p, const PilotSense& s);
+
 // (pilot_ride.cpp) Carried on `l`'s mover toward its top node `B`: the keys that keep him on it,
 // into `w`; what for (null: he stands still).
 const char* ride_along(const Pilot& p, const PilotSense& s, const NavLink& l, Vec3f B, Want& w);

@@ -806,7 +806,7 @@ void way_blast_steps(WayThrough& w, const Fighter& f, const MapNav& nav,
 
 bool way_dry(const Fighter& f, const Stats& now) {
   for (const BotWeapon& bw : f.arsenal->weapons)
-    if (bw.ammo >= 0 && loaded(now, bw)) return false;
+    if (bw.ammo >= 0 && spends(f, now, bw)) return false;
   return true;
 }
 
@@ -830,7 +830,7 @@ int32_t way_arm(WayThrough& w, const Fighter& f, const BotView& s, const Stats& 
   if ((w.complete && preys) || to_shoot) {
     bool dry = true;
     for (const BotWeapon& bw : f.arsenal->weapons)
-      if (shoots(bw) && loaded(now, bw)) dry = false;
+      if (shoots(bw) && (to_shoot ? loaded(now, bw) : spends(f, now, bw))) dry = false;
     double arm_c = 0;
     for (const ItemSpot& it : f.items) {
       if (!dry || it.ent < 0 || it.ent >= s.sv.num_edicts || it.node < 0 || !reach(it.node))

@@ -121,63 +121,26 @@ constexpr float kHatchAcross = 24;  // and the node under within this across, un
 constexpr float kOwnDrop = 24;  // a bridge's own node: no floor of the map's within this under it
 
 using map_nav_parts::belt_car;
+using map_nav_parts::called_from_top;
+using map_nav_parts::called_lift;
 using map_nav_parts::cut_draft_falls;
 using map_nav_parts::edict_of;
+using map_nav_parts::kDoorToggle;
 using map_nav_parts::ladder_links;
 using map_nav_parts::model_box;
+using map_nav_parts::model_count;
 using map_nav_parts::model_solid;
 using map_nav_parts::ModelBox;
 using map_nav_parts::narrow_drafts;
 using map_nav_parts::origin_of;
 using map_nav_parts::platform_transfers;
 using map_nav_parts::push_links;
+using map_nav_parts::sink_lift;
+using map_nav_parts::sinks_for_good;
 using map_nav_parts::start_open;
 using map_nav_parts::teleport_links;
 
-size_t model_count(const ge::shooter::MapSpec& spec) {
-  return spec.brushes ? spec.brushes->models.size() : spec.models.size();
-}
-
-constexpr int kDoorToggle = 32;    // a door's flag: it stays where a press sends it
-constexpr float kSinkWide = 64;    // a sinking floor's top this wide one way is stood on, units
-constexpr float kSinkDeep = 56;    // and its shorter way at least this: in a niche (bunk1's)
-constexpr float kSinkNarrow = 48;  // or this narrow, when it is `kSinkLong` the other way
-constexpr float kSinkLong = 96;
-constexpr float kPressDmg = 50;  // a door's `dmg` this much or more: made to crush who is under it
 constexpr float kStepWide = 24;  // a sunk step's top this wide each way is stood on, units
-
-// Whether door `b` (model box `bm`) is a floor that sinks or rises and comes back: named (a
-// button or a trigger moves it), straight down or up, its top wide enough to stand on, not
-// started open, not a toggle, and back after its wait. One that crushes is a press, no floor.
-bool sink_lift(const sb::EntityBlock& b, const ModelBox& bm) {
-  const char* an = sb::block_value(b, "angle");
-  const char* wt = sb::block_value(b, "wait");
-  if (sb::block_value(b, "targetname") == nullptr || an == nullptr || start_open(b)) return false;
-  const int angle = std::atoi(an);
-  if (angle != -1 && angle != -2) return false;
-  if (wt != nullptr && std::atof(wt) < 0) return false;
-  const char* dmg = sb::block_value(b, "dmg");
-  if (dmg != nullptr && std::atof(dmg) >= kPressDmg) return false;  // e4m8's, over its floor pad
-  const char* sf = sb::block_value(b, "spawnflags");
-  if (sf && (std::atoi(sf) & kDoorToggle) != 0) return false;  // stays where it went
-  const float x = bm.maxs.x - bm.mins.x, y = bm.maxs.y - bm.mins.y;
-  return (std::max(x, y) >= kSinkWide && std::min(x, y) >= kSinkDeep) ||
-         (std::min(x, y) >= kSinkNarrow && std::max(x, y) >= kSinkLong);
-}
-
-// Whether door `b` (model box `bm`) is a floor that sinks for good: named, straight down, never
-// back, wide enough to stand on (e2m6's last hall, a slab 582 deep that sinks to the way out under
-// whoever crosses it). A gate that sinks is one too; what tells them apart is what fires it
-// (`trap_door`: a trigger on its top).
-bool sinks_for_good(const sb::EntityBlock& b, const ModelBox& bm) {
-  const char* cn = sb::block_value(b, "classname");
-  const char* an = sb::block_value(b, "angle");
-  const char* wt = sb::block_value(b, "wait");
-  return cn != nullptr && std::strcmp(cn, "func_door") == 0 && an != nullptr &&
-         std::atoi(an) == -2 && wt != nullptr && std::atof(wt) < 0 && !start_open(b) &&
-         sb::block_value(b, "targetname") != nullptr && bm.maxs.x - bm.mins.x >= kSinkWide &&
-         bm.maxs.y - bm.mins.y >= kSinkWide;
-}
 
 // Whether pillar `bm`'s top, up, is the floor a named explosive makes from the start: it rises to
 // fill the hole when that one is blown (city2's before its green doors, blown from their far side:
@@ -199,87 +162,6 @@ bool under_a_pane(const sh::MapSpec& spec, const std::vector<sb::EntityBlock>& b
       return true;
   }
   return false;
-}
-
-// A LIFT CALLED FROM ON IT: a named door drawn up its shaft that starts down in it (e1m3's last,
-// up to the exit), rises when fired and comes back after its wait, with room to stand on it, and
-// fired by a button in its shaft that a rider reaches (at one remove or two). Taken as a wall
-// drawn aside, its floor was a pit he left with nothing found.
-bool called_lift(const ge::shooter::MapSpec& spec, const std::vector<sb::EntityBlock>& blocks,
-                 const sb::EntityBlock& b, const ModelBox& bm) {
-  constexpr float kBeside = 16;  // a button this far outside the shaft's side is in its wall
-  const char* cn = sb::block_value(b, "classname");
-  const char* name = sb::block_value(b, "targetname");
-  const char* an = sb::block_value(b, "angle");
-  const char* wt = sb::block_value(b, "wait");
-  if (cn == nullptr || std::strcmp(cn, "func_door") != 0 || name == nullptr || an == nullptr ||
-      std::atoi(an) != -2 || !start_open(b) || (wt != nullptr && std::atof(wt) < 0) ||
-      bm.maxs.x - bm.mins.x < kSinkWide || bm.maxs.y - bm.mins.y < kSinkWide)
-    return false;
-  const char* lp = sb::block_value(b, "lip");
-  const float way = bm.maxs.z - bm.mins.z - (lp ? static_cast<float>(std::atof(lp)) : 8.f);
-  const float feet = bm.maxs.z - way;
-  const auto fires = [&](const sb::EntityBlock& t, const char* n) {
-    const char* tg = sb::block_value(t, "target");
-    return tg != nullptr && std::strcmp(tg, n) == 0;
-  };
-  const auto in_shaft = [&](const sb::EntityBlock& t) {
-    const char* tc = sb::block_value(t, "classname");
-    const char* tm = sb::block_value(t, "model");
-    if (tc == nullptr || std::strcmp(tc, "func_button") != 0 || tm == nullptr || tm[0] != '*')
-      return false;
-    const int k = std::atoi(tm + 1);
-    if (k <= 0 || static_cast<size_t>(k) >= model_count(spec)) return false;
-    const ModelBox tb = model_box(spec, k);
-    return tb.maxs.x > bm.mins.x - kBeside && tb.mins.x < bm.maxs.x + kBeside &&
-           tb.maxs.y > bm.mins.y - kBeside && tb.mins.y < bm.maxs.y + kBeside && tb.maxs.z > feet &&
-           tb.mins.z < feet + sh::kPlayerMaxs.z - sh::kPlayerMins.z;
-  };
-  // Or one a clock works (jail3's under the pyramid, up and down every 12 s): it comes by itself.
-  const auto clock = [](const sb::EntityBlock& t) {
-    const char* tc = sb::block_value(t, "classname");
-    return tc != nullptr && std::strcmp(tc, "func_timer") == 0;
-  };
-  for (const sb::EntityBlock& t : blocks) {
-    if (!fires(t, name)) continue;
-    if (in_shaft(t) || clock(t)) return true;
-    const char* by = sb::block_value(t, "targetname");
-    for (const sb::EntityBlock& u : blocks)
-      if (by != nullptr && fires(u, by) && (in_shaft(u) || clock(u))) return true;
-  }
-  return false;
-}
-
-// Whether sinking floor `b` (model box `bm`, its way down `way`) is called only from its top:
-// every caller is a trigger over its car that a rider at the bottom stands under (e3m2's lift by
-// the gold key's hall: its trigger fills the car at the top). A button, or a trigger anywhere
-// else, may be reached from below.
-bool called_from_top(const ge::shooter::MapSpec& spec, const std::vector<sb::EntityBlock>& blocks,
-                     const sb::EntityBlock& b, const ModelBox& bm, float way) {
-  constexpr float kFloor = 32;  // a car's floor within this over its box's bottom, units
-  const char* name = sb::block_value(b, "targetname");
-  if (name == nullptr) return false;
-  const float zlo = bm.mins.z - way;
-  const float reach =
-      std::min(bm.maxs.z - way, zlo + kFloor) + (sh::kPlayerMaxs.z - sh::kPlayerMins.z);
-  int callers = 0;
-  for (const sb::EntityBlock& t : blocks) {
-    const char* tg = sb::block_value(t, "target");
-    if (tg == nullptr || std::strcmp(tg, name) != 0) continue;
-    callers++;
-    const char* cn = sb::block_value(t, "classname");
-    const char* tm = sb::block_value(t, "model");
-    if (cn == nullptr || tm == nullptr || tm[0] != '*' || sb::block_value(t, "targetname") ||
-        (std::strcmp(cn, "trigger_multiple") != 0 && std::strcmp(cn, "trigger_once") != 0))
-      return false;
-    const int tk = std::atoi(tm + 1);
-    if (tk <= 0 || static_cast<size_t>(tk) >= model_count(spec)) return false;
-    const ModelBox tb = model_box(spec, tk);
-    const bool over = tb.maxs.x > bm.mins.x && tb.mins.x < bm.maxs.x && tb.maxs.y > bm.mins.y &&
-                      tb.mins.y < bm.maxs.y;
-    if (!over || tb.mins.z <= reach) return false;
-  }
-  return callers > 0;
 }
 
 // Edict `e`'s box in the world: its own, else (a runner whose rows carry no box for a brush
@@ -427,7 +309,7 @@ bool floor_door(const ge::shooter::MapSpec& spec, const std::vector<sb::EntityBl
   const char* cn = sb::block_value(b, "classname");
   return cn && std::strcmp(cn, "func_door") == 0 && !start_open(b) && plate(bm) && e >= 0 &&
          static_cast<size_t>(e) < named.size() && named[static_cast<size_t>(e)] &&
-         !sink_lift(b, bm) && !shaft_lid(spec, blocks, bm);
+         !sink_lift(spec, b, bm) && !shaft_lid(spec, blocks, bm);
 }
 
 // A TRAP DOOR: floor door `door` (its block) whose name a touch trigger lying on its top fires
@@ -917,7 +799,8 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
                     ob.mins.y > bm.mins.y - kIn && ob.maxs.y < bm.maxs.y + kIn &&
                     ob.mins.z > bm.mins.z - kIn && ob.maxs.z < bm.maxs.z + kIn);
     }
-    if (door && ((!car && sink_lift(b, bm)) || from_on) && (!spec.brushes || tracer != nullptr)) {
+    if (door && ((!car && sink_lift(spec, b, bm)) || from_on) &&
+        (!spec.brushes || tracer != nullptr)) {
       // A FLOOR THAT SINKS (or rises) when its button is pressed and comes back after its wait
       // (bunk1's by its first hall, two seconds after the button beside it): ridden like a plat,
       // its whole height less its lip, at its speed (100 units/s unless it says).
