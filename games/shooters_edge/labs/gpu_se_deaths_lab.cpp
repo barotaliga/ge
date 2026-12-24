@@ -339,7 +339,7 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
   const float now = cl::global_named(l, "time");
   if (shot.gib()) cl::set_field_named(l, 1, "super_damage_finished", now + 30);
   if (!shot.gib())
-    l.server->sv.edicts[size_t(victim)].health = shot.manner == Manner::rocket ? 90 : 1;
+    l.server->sv.edicts[size_t(victim)].health = shot.manner == Manner::rocket ? 90.0f : 1.0f;
   // Aim: the eye 22 above the feet, at the body's middle.
   const float dz = at.z - (stand.z + 22);
   const float pitch = -static_cast<float>(ge::core::libm::atan2(dz, range) * 180.0 /

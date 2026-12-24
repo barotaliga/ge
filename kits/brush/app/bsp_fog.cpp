@@ -372,6 +372,12 @@ r::FlatFog map_flat_fog(const MapFog& fog, double player_sky) {
   return g;
 }
 
+void thicken_fog(r::FlatFog& fog, double times) {
+  if (times == 1 || !(fog.density > 0)) return;
+  fog.thick = std::max(times, 0.0);
+  fog.sky = 1 - std::pow(1 - std::clamp(fog.sky, 0.0, 1.0), fog.thick);
+}
+
 void lid_hazes(const Map& map, std::span<const Mover> movers, std::span<const r::FogVolume> made,
                HazeLids& lids) {
   if (lids.drawn.size() != made.size()) {

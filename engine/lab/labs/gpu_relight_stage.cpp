@@ -247,6 +247,39 @@ void set_stage_field(gpu::Device& d, Stage& s, const World& w, const relight::Fi
 
 namespace {
 
+struct Ball {
+  double at[3], size[3];
+};
+
+// A ball as rings of quads, its middle and half sizes in the model's frame.
+void add_ball(render::MorphModel& m, const Ball& b) {
+  constexpr int kAround = 20, kUp = 12;
+  const auto first = static_cast<uint32_t>(m.uv.size() / 2);
+  for (int j = 0; j <= kUp; j++) {
+    for (int i = 0; i <= kAround; i++) {
+      const double a = i * 6.283185307179586 / kAround,
+                   e = (j / double{kUp} - 0.5) * 3.141592653589793;
+      const double way[3] = {core::libm::cos(e) * core::libm::sin(a), core::libm::sin(e),
+                             core::libm::cos(e) * core::libm::cos(a)};
+      double n[3], len = 0;
+      for (int k = 0; k < 3; k++) {
+        m.positions[0].push_back(static_cast<float>(b.at[k] + way[k] * b.size[k]));
+        n[k] = way[k] / b.size[k];
+        len += n[k] * n[k];
+      }
+      for (const double k : n) m.normals[0].push_back(static_cast<float>(k / std::sqrt(len)));
+      m.uv.push_back(static_cast<float>(i) / kAround);
+      m.uv.push_back(static_cast<float>(j) / kUp);
+    }
+  }
+  for (uint32_t j = 0; j < kUp; j++) {
+    for (uint32_t i = 0; i < kAround; i++) {
+      const uint32_t p = first + j * (kAround + 1) + i, q = p + kAround + 1;
+      for (const uint32_t k : {p, p + 1, q + 1, p, q + 1, q}) m.indices.push_back(k);
+    }
+  }
+}
+
 double now_ms() {
   using Clock = std::chrono::steady_clock;
   return std::chrono::duration<double, std::milli>(Clock::now().time_since_epoch()).count();
@@ -320,6 +353,29 @@ void prepare_pools(gpu::Device& d, Stage& s, const World& w, const Shot& shot,
 
 }  // namespace
 
+render::MorphModel stand_in() {
+  render::MorphModel m;
+  m.positions.resize(1);
+  m.normals.resize(1);
+  const Ball parts[] = {
+      {{0, 1.62, 0}, {0.13, 0.17, 0.14}},    {{0, 1.15, 0}, {0.24, 0.36, 0.17}},
+      {{-0.12, 0.42, 0}, {0.1, 0.44, 0.11}}, {{0.12, 0.42, 0}, {0.1, 0.44, 0.11}},
+      {{-0.33, 1.1, 0}, {0.08, 0.36, 0.09}}, {{0.2, 1.3, 0.34}, {0.07, 0.07, 0.36}}};
+  for (const Ball& b : parts) add_ball(m, b);
+  m.skin.width = m.skin.height = 4;
+  for (int i = 0; i < 16; i++) m.skin.rgba.insert(m.skin.rgba.end(), {172, 166, 156, 255});
+  m.skin.marks.assign(16, 0);
+  return m;
+}
+
+render::MorphModel in_metal() {
+  render::MorphModel m = stand_in();
+  auto& s = m.skin.surface;
+  s.width = s.height = 4;
+  for (int i = 0; i < 16; i++) s.rgba.insert(s.rgba.end(), {255, 90, 255, 255});
+  return m;
+}
+
 bool create_stage(gpu::Device& d, Stage& s, const World& w, const relight::Field& field,
                   uint32_t width, uint32_t height, std::vector<gr::MorphModel> models) {
   s.targets = gr::create_targets(d, "relight-lab", width, height);
@@ -347,6 +403,7 @@ bool create_stage(gpu::Device& d, Stage& s, const World& w, const relight::Field
     gr::create_fog(d, s.pipelines, s.fog, s.frame_layout, nullptr, fog);
     gr::create_living_fog(d, s.pipelines, s.living_fog, s.fog, s.trace.layout);
   }
+  if (s.clouded) gr::create_clouds(d, s.pipelines, s.clouds, s.frame_layout);
   s.models = std::move(models);
   gr::TintRamps ramps;
   const float cloth[3] = {0.35f, 0.3f, 0.2f};
@@ -361,6 +418,7 @@ bool create_stage(gpu::Device& d, Stage& s, const World& w, const relight::Field
     gr::create_water(d, s.pipelines, s.water, s.frame_layout);
   }
   if (!s.pipelines.finish(d)) return false;
+  if (s.clouded) gr::bind_cloud_targets(d, s.clouds, s.targets);
   gpu::end_load(d);
   if (!s.pools.empty()) lay_pools(d, s, w, field);
   set_stage_field(d, s, w, field);
@@ -435,8 +493,8 @@ void stage_figures(gpu::Device& d, Stage& s, const World& w, const relight::Fiel
       r2 += (hi[k] - lo[k]) * (hi[k] - lo[k]) / 4;
     }
     g.radius = static_cast<float>(std::sqrt(r2));
-    lights[f] =
-        relight::light_body(field, w.scene, s.tree, mid, (hi[1] - lo[1]) / 2, levels, shot.guests);
+    lights[f] = relight::light_body(field, w.scene, s.tree, mid, (hi[1] - lo[1]) / 2, levels,
+                                    shot.guests, {.sky = shot.dome});
     g.light = &lights[f];
     figures.push_back(g);
     gr::MorphDraw m;
@@ -464,6 +522,7 @@ void stage_figures(gpu::Device& d, Stage& s, const World& w, const relight::Fiel
 Picture draw_stage(gpu::Device& d, Stage& s, const World& w, const relight::Field& field,
                    const Shot& shot, bool read) {
   gr::FrameView v;
+  if (shot.under != nullptr) v = *shot.under;
   for (int k = 0; k < 3; k++) v.eye[k] = shot.eye[k];
   v.heading = shot.heading;
   v.pitch = shot.pitch;
@@ -473,23 +532,26 @@ Picture draw_stage(gpu::Device& d, Stage& s, const World& w, const relight::Fiel
   if (s.foggy) {
     v.frame = s.number++;
     v.flat_fog = shot.fog;
-    v.sky_lift = shot.sky_lift;
     v.toe = false;
-    v.sun_elevation = shot.sun_elevation;
-    v.sun_azimuth = shot.sun_azimuth;
-    if (shot.sky != nullptr) v.style = shot.sky->style;
+    if (shot.under == nullptr) {
+      v.sky_lift = shot.sky_lift;
+      v.sun_elevation = shot.sun_elevation;
+      v.sun_azimuth = shot.sun_azimuth;
+      if (shot.sky != nullptr) v.style = shot.sky->style;
+    }
   }
   s.rec.begin_frame(d);
   gr::fill_uniforms(s.staged, v, s.targets.width, s.targets.height, s.foggy ? &s.history : nullptr);
   gr::prepare_sky(s.sky, v);
   const LabBlock b{static_cast<uint32_t>(shot.show), shot.bump, shot.bright,
-                   shot.sky != nullptr ? 1.0f : 0.0f};
+                   shot.sky != nullptr || shot.under != nullptr ? 1.0f : 0.0f};
   d.queue.WriteBuffer(s.block, 0, &b, sizeof b);
   std::vector<float> levels(w.scene.lights.size());
   for (size_t i = 0; i < levels.size(); i++)
     levels[i] =
         shot.lamps * (shot.time > 0 ? relight_scene::style_level(w.styles[i], shot.time) : 1.0f);
   gr::set_relight_levels(s.relight, levels);
+  if (shot.dome != nullptr) gr::set_relight_sky(s.relight, *shot.dome);
   stage_figures(d, s, w, field, shot, levels, v);
   if (!s.pools.empty()) prepare_pools(d, s, w, shot, levels, v);
   if (s.foggy) {
@@ -535,7 +597,10 @@ Picture draw_stage(gpu::Device& d, Stage& s, const World& w, const relight::Fiel
       gr::draw_morph_living(s.living, s.morph, s.relight, s.pipelines, s.rec, pass, s.frame);
     pass.End();
   }
-  if (shot.sky != nullptr) gr::encode_sky(s.sky, s.pipelines, s.rec, e, s.targets, s.frame);
+  if (shot.sky != nullptr || shot.under != nullptr)
+    gr::encode_sky(s.sky, s.pipelines, s.rec, e, s.targets, s.frame);
+  if (s.clouded)
+    gr::encode_clouds(s.clouds, s.pipelines, s.rec, e, s.targets, s.frame, v, s.staged);
   if (shot.pool >= 0) {
     if (s.pools[static_cast<size_t>(shot.pool)].liquid.empty()) {
       gr::encode_water(s.water, s.pipelines, s.rec, e, s.targets, s.frame);

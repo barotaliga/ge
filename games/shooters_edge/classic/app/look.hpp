@@ -336,6 +336,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_skyfog: the share of a map's fog laid over its sky, where the map's own `skyfog` does not
   // say (0..1, either look).
   double sky_fog = 0.5;
+  // r_fog_density: how many times as thick as its map or its game made it a fog in the air is
+  // (0 none .. 4), in the modern look.
+  double fog_density = 1;
   // The `fog` command's words (density red green blue alpha bias) and how many times it was given:
   // drawn over the map's own fog when given since the world was made, so a new map is its own.
   std::string fog;

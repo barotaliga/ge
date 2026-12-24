@@ -173,6 +173,20 @@ TEST(each_slot_holds_one_of_ours) {
   }
 }
 
+TEST(a_free_spectator_holds_nothing) {
+  const sv::Q3Wear* wear = sv::q3_wear("se");
+  gc::Q3PlayerState me{};
+  me.weapon = gc::kQ3Machinegun;
+  CHECK(sv::q3_holds_ours(wear, me));
+  CHECK(!sv::q3_holds_ours(nullptr, me));
+  me.persistant[gc::kQ3PersTeam] = gc::kQ3TeamSpectator;
+  CHECK(!sv::q3_holds_ours(wear, me));
+  me.persistant[gc::kQ3PersTeam] = gc::kQ3TeamRed;  // following a player: his state is read
+  CHECK(sv::q3_holds_ours(wear, me));
+  me.weapon = gc::kQ3WeaponNone;
+  CHECK(!sv::q3_holds_ours(wear, me));
+}
+
 // What a bot aims by is what the rules fire: our speeds, fuse and blast.
 TEST(a_bot_reads_our_shots_by_our_rows) {
   const sv::Q3Wear& wear = sv::kQ3WearsOwn;

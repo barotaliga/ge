@@ -19,6 +19,7 @@
 #include "relight/crew.hpp"
 #include "relight/field.hpp"
 #include "relight/lattice.hpp"
+#include "relight/links.hpp"
 #include "relight/shaft.hpp"
 
 namespace ge::relight {
@@ -30,12 +31,11 @@ constexpr int kRestAll = kRestPoints * kRestPoints;
 constexpr int kCorner[4] = {0, kPoints - 1, (kPoints - 1) * kPoints, kAll - 1};
 constexpr double kSunAway = 30;  // the sun stands this many times the world's width away
 constexpr double kGlowCut =
-    0.137;  // m: a flat pool seldom lies right on the cut between two pieces
-constexpr size_t kMostLinks =
-    48;  // tiles a corner keeps a link to: the ones that fill most of its view
+    0.137;                     // m: a flat pool seldom lies right on the cut between two pieces
 constexpr int kNearRays = 32;  // rays a point sends to find the crevice it is in
 
 double lum(const double c[3]) { return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+double lum(const std::array<float, 3>& c) { return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
 
 // A lamp as the solve asks it: the sun is a far lamp whose light does not fall off.
 struct Asked {
@@ -104,6 +104,7 @@ struct Solver {
   std::vector<float> gain;                      // at each corner (keep_mood); empty: 1
   std::vector<std::array<float, 3>> left;       // the light no lamp explains, at each corner
   std::vector<float> open_sky;                  // the share of each corner's view that is sky
+  std::vector<float> sky_lit;                   // the light straight from a sky with a dome there
   std::vector<LearnTile>* lessons = nullptr;    // learning: every lamp each tile sees
   bool learnt = false;                          // the lamps' colours came out of the lightmap
   size_t workers = 0;
@@ -419,35 +420,24 @@ struct Solver {
 
   void gather() {
     const auto dirs = hemisphere(std::max(spec.gather, 8));
-    struct Seen1 {
-      uint32_t tile;
-      uint32_t dir;
-    };
-    struct Found {
-      Link link;
-      std::array<float, 3> way;
-    };
-    struct Glint {  // the rays of a corner that met one piece of what glows
-      std::array<int, 4> piece;
-      int rays;
-      std::array<double, 3> way, at;
-    };
     std::vector<std::vector<Found>> links(field.nodes.size());
     std::vector<std::vector<Glint>> glints(field.nodes.size());
     still.assign(field.nodes.size(), {0, 0, 0});
     still_way.assign(field.nodes.size(), {0, 0, 0});
     open_sky.assign(field.nodes.size(), 0);
+    sky_lit.assign(field.nodes.size(), 0);
     std::vector<uint8_t> blind(field.nodes.size(), 0);
     std::vector<uint32_t> sheet_of(field.nodes.size());
     for (const Tile& t : field.tiles)
       for (const uint32_t n : t.node) sheet_of[n] = t.sheet;
     crew(field.nodes.size(), workers, spec.stop, [&](size_t from, size_t to) {
-      std::vector<Seen1> hits;
+      std::vector<SeenTile> hits;
       for (size_t i = from; i < to && !stopped(); i++) {
         const Node& node = field.nodes[i];
         const Sheet& sh = field.sheets[sheet_of[i]];
         hits.clear();
         int good = 0, open = 0;
+        std::array<int, bake::kDomePieces> sky{};  // its rays that met each piece
         double light[3] = {0, 0, 0}, way[3] = {0, 0, 0};
         auto world = [&](uint32_t d, float out[3]) {
           for (int k = 0; k < 3; k++)
@@ -471,7 +461,8 @@ struct Solver {
           if (!h.hit() || sky_face(h.tri)) {
             good++;
             open++;
-            glow(scene.sky, r.d);
+            glow(scene.sky_toward(r.d), r.d);
+            if (scene.dome) sky[static_cast<size_t>(bake::dome_piece(r.d))]++;
             continue;
           }
           good++;
@@ -507,6 +498,13 @@ struct Solver {
           still_way[i][k] = static_cast<float>(way[k] / good);
         }
         keep_links(hits, good, world, links[i]);
+        for (size_t p = 0; scene.dome && p < sky.size(); p++) {
+          if (sky[p] == 0) continue;
+          sky_lit[i] += static_cast<float>(lum(scene.dome->light[p]) * sky[p] / good);
+          links[i].push_back({{kSkyLink + static_cast<uint32_t>(p),
+                               static_cast<float>(sky[p]) / static_cast<float>(good)},
+                              {0, 0, 0}});
+        }
         for (const Glint& g : glints[i]) {  // its number comes once every corner has looked
           const auto n = static_cast<double>(g.rays);
           links[i].push_back({{kNone, static_cast<float>(n / good)},
@@ -517,7 +515,9 @@ struct Solver {
       rays += (to - from) * dirs.size();
     });
     if (stopped()) return;
-    name_glows(glints, links);
+    name_glows(scene, glints, links, field);
+    field.dome = scene.dome;
+    const auto first_sky = static_cast<uint32_t>(field.tiles.size() + field.glows.size());
     borrow(blind, links);
     size_t total = 0;
     for (const auto& l : links) total += l.size();
@@ -528,39 +528,11 @@ struct Solver {
       field.nodes[i].count = static_cast<uint32_t>(links[i].size());
       for (const Found& f : links[i]) {
         field.links.push_back(f.link);
+        uint32_t& to = field.links.back().tile;
+        if (to >= kSkyLink) to = first_sky + (to - kSkyLink);
         ways.push_back(f.way);
       }
     }
-  }
-
-  // The pieces of what glows numbered in the order the corners meet them, each corner's last links
-  // sent to them, a piece's middle the mean of where the rays met it.
-  template <class Glints, class Links>
-  void name_glows(const Glints& glints, Links& links) {
-    std::map<std::array<int, 4>, uint32_t> number;
-    std::vector<std::array<double, 4>> met;
-    field.glows.clear();
-    for (size_t i = 0; i < glints.size(); i++) {
-      if (links[i].empty()) continue;
-      size_t at = links[i].size() - glints[i].size();
-      for (const auto& g : glints[i]) {
-        const auto [it, fresh] =
-            number.try_emplace(g.piece, static_cast<uint32_t>(field.glows.size()));
-        if (fresh) {
-          Glow made;
-          made.material = static_cast<uint32_t>(g.piece[0]);
-          std::copy_n(scene.materials[made.material].emit, 3, made.emit);
-          field.glows.push_back(made);
-          met.push_back({0, 0, 0, 0});
-        }
-        for (size_t k = 0; k < 3; k++) met[it->second][k] += g.at[k];
-        met[it->second][3] += g.rays;
-        links[i][at++].link.tile = static_cast<uint32_t>(field.tiles.size()) + it->second;
-      }
-    }
-    for (size_t g = 0; g < field.glows.size(); g++)
-      for (size_t k = 0; k < 3; k++)
-        field.glows[g].centre[k] = static_cast<float>(met[g][k] / met[g][3]);
   }
 
   // Each blind corner takes what one that sees does, the nearest along its sheet, tile by tile.
@@ -584,39 +556,10 @@ struct Solver {
         links[to] = links[from];
         still[to] = still[from];
         open_sky[to] = open_sky[from];
+        sky_lit[to] = sky_lit[from];
         still_way[to] = still_way[from];
       }
     }
-  }
-
-  // One link a tile met, weighed by its rays; past kMostLinks the least go, and the kept ones take
-  // their share.
-  template <class Hits, class World, class Out>
-  static void keep_links(Hits& hits, int good, const World& world, Out& out) {
-    std::sort(hits.begin(), hits.end(), [](const auto& a, const auto& b) {
-      return a.tile != b.tile ? a.tile < b.tile : a.dir < b.dir;
-    });
-    for (size_t a = 0; a < hits.size();) {
-      size_t b = a;
-      double way[3] = {0, 0, 0};
-      for (; b < hits.size() && hits[b].tile == hits[a].tile; b++) {
-        float d[3];
-        world(hits[b].dir, d);
-        for (int k = 0; k < 3; k++) way[k] += d[k];
-      }
-      const auto n = static_cast<double>(b - a);
-      out.push_back({{hits[a].tile, static_cast<float>(n / good)},
-                     {static_cast<float>(way[0] / n), static_cast<float>(way[1] / n),
-                      static_cast<float>(way[2] / n)}});
-      a = b;
-    }
-    if (out.size() <= kMostLinks) return;
-    std::stable_sort(out.begin(), out.end(),
-                     [](const auto& a, const auto& b) { return a.link.weight > b.link.weight; });
-    double all = 0, kept = 0;
-    for (size_t k = 0; k < out.size(); k++) (k < kMostLinks ? kept : all) += out[k].link.weight;
-    out.resize(kMostLinks);
-    for (auto& f : out) f.link.weight = static_cast<float>(f.link.weight * (all + kept) / kept);
   }
 
   // The lamps' light on each tile, its mean.
@@ -636,8 +579,8 @@ struct Solver {
   }
 
   void bounce(const std::vector<std::array<float, 3>>& lamps) {
-    // What glows sends nothing here: `still` has its light.
-    std::vector<std::array<float, 3>> sent(field.tiles.size() + field.glows.size(), {0, 0, 0});
+    // What glows and the sky send nothing here: `still` has their light.
+    std::vector<std::array<float, 3>> sent(field.senders(), {0, 0, 0});
     lean.assign(field.nodes.size(), {0, 0, 0});
     for (size_t i = 0; i < field.nodes.size(); i++)
       for (size_t k = 0; k < 3; k++) field.nodes[i].light[k] = 0;
@@ -736,7 +679,12 @@ struct Solver {
       const double goal = lum(aim), mean = lum(have);
       // A lamp that learnt its strength everywhere else is wrong where the map has it dark.
       double g = std::clamp(goal / std::max(mean, 1e-5), learnt ? 0.1 : 0.35, 2.5);
+      // The sky as it is drawn is no guess of the map's: the more of a corner's light is the sky's,
+      // the less the lightmap may dim it.
+      const double free = std::min(double{sky_lit[n]} / std::max(mean, 1e-5), 1.0);
+      const auto let = [free](double x) { return x + (std::max(x, 1.0) - x) * free; };
       if (!learnt) {
+        g = let(g);
         const double short_of = std::max(goal - mean * g, 0.0) * spec.mood / std::max(goal, 1e-6);
         for (size_t k = 0; k < 3; k++) left[n][k] = static_cast<float>(aim[k] * short_of);
       } else {
@@ -744,7 +692,7 @@ struct Solver {
         // the most, and what is left brings the map's own colour.
         double most = g;
         for (size_t k = 0; k < 3; k++) most = std::min(most, aim[k] / std::max(have[k], 1e-5));
-        g = std::max(most, g * 0.5);
+        g = let(std::max(most, g * 0.5));
         for (size_t k = 0; k < 3; k++)
           left[n][k] = static_cast<float>(std::max(aim[k] - have[k] * g, 0.0) * spec.mood);
       }
@@ -836,6 +784,7 @@ Learnt learn(const bake::Scene& given, const Spec& spec, const MoodSample& mood)
   constexpr int kPasses = 3;
   constexpr double kFarther = 2.5, kFar = 12;  // how far past its reach a lamp is looked for, m
   bake::Scene scene = given;
+  scene.dome.reset();  // the lightmap was lit by a sky of the compiler's, alike all round
   Spec wide = spec;
   wide.spacing = spec.spacing * 3;
   wide.lamp_samples = 8;

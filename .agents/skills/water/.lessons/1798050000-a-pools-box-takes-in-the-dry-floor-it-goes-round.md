@@ -16,5 +16,6 @@ box (a corridor slantwise through it), the box floods it, walls and all. `cut_to
 - A list with room for only the first few bodies takes the nearest: one pool may be thirty of them.
 - Sweep every map before and after: 27 of 234 changed, and rounding at a pool's edge had to be told
   from a dry place (three cells across).
-- Lava's swell is held to nothing at its body's edge, whatever the body's size: a sliver showed dark
-  steps at a grazing eye (xreactor) and none from overhead. Judge a joint along the surface.
+- Lava's joints: a sliver that swells shows dark steps at a grazing eye and none from overhead, so
+  judge a joint along the surface. And a lava's heat haze knows only `kLiquidOthers` other bodies;
+  past them it draws the scene's copy over a neighbour, a hole in the lava. `r_heathaze 0` tells.

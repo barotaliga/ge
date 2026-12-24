@@ -7,6 +7,7 @@
 // ge:skill render testing
 #include "relight/store.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -160,4 +161,23 @@ TEST(what_the_lamps_learnt_is_kept) {
     CHECK(std::fabs(a.colour[0] - c.colour[0]) < 1e-3 * (1 + a.colour[0]));
     CHECK(std::fabs(a.core - c.core) < 1e-3 && std::fabs(a.reach - c.reach) < 1e-3);
   }
+}
+
+// A sky by its pieces is kept, and what each corner sees of it.
+TEST(a_sky_by_its_pieces_is_kept) {
+  b::Scene s = yard();
+  s.dome.emplace();
+  for (size_t p = 0; p < s.dome->light.size(); p++)
+    s.dome->light[p] = {0.1f, 0.2f, 0.03f * static_cast<float>(p)};
+  const rl::Field f = built(s);
+  const auto first = static_cast<uint32_t>(f.tiles.size() + f.glows.size());
+  CHECK(f.senders() == size_t{first} + b::kDomePieces);
+  CHECK(std::any_of(f.links.begin(), f.links.end(),
+                    [&](const rl::Link& l) { return l.tile >= first; }));
+  const std::vector<uint8_t> bytes = rl::write_field(f);
+  rl::Field back;
+  std::string why;
+  CHECK_MSG(rl::read_field(bytes, s, back, why), why);
+  CHECK(back.dome && back.dome->light == s.dome->light);
+  CHECK(rl::write_field(back) == bytes);
 }
