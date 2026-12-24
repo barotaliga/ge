@@ -2,7 +2,7 @@
 title: A pane whose room is not kept yet mirrors black; a still needs some thirty frames first
 date: 2026-12-24
 scope: kits/brush/app/bsp_glass.cpp, games/shooters_edge/client/world_draw_glass.cpp, games/shooters_edge/q3/labs/gpu_se_q3_world_lab.cpp
-concepts: [glass, r_glass, window, kept-room, settle, black-reflection, mirror, stained-window, bullet-hole]
+concepts: [glass, r-glass, window, kept-room, settle, black-reflection, mirror, stained-window, bullet-hole]
 ---
 
 A pane's room is drawn a face a frame and fades in by the clock, so a lab that draws two frames at

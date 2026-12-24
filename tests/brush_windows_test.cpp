@@ -112,7 +112,7 @@ TEST(a_pane_away_from_its_place_is_drawn_as_the_map_draws_it) {
   br::app::BspDraw draw;
   draw.scene = &scene;
   draw.face_draws = {{0, 6}, {6, 6}, {12, 6}, {18, 6}};
-  draw.range[br::app::kGlass] = {12, 12};
+  draw.range[br::app::kGlass][0] = draw.range[br::app::kGlass][1] = 12;
   const br::WindowPlan plan = br::plan_windows(shelf(), {}, {}, kRows);
   using Runs = std::vector<std::array<uint32_t, 2>>;
   const PaneState home[2] = {PaneState::home, PaneState::home};
