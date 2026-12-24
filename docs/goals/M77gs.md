@@ -22,3 +22,13 @@ them kept in `rtcw_tester*` can go one at a time, each held by all 88 runs. Its 
 to give, and until it gives them the player does as before: `SoloGun::heat` (0 to 1, how near the gun is
 to stopping), `SoloThing::spun_up` (a gun that must turn first is up to speed on him) and
 `SoloView::doomed` (no moment to save: an alarm is on its way to losing the mission).
+
+Its 88 runs on the shared player as M77gp left it, over the four skills: castle 264 deaths, chateau 35, sfm
+111 (96 of them on skill 3), dig 136, norway 104, village2 139 (85 on skill 0), every other level but boss2
+under 80. Every trail is another than the recorded one, so all 88 are to be recorded anew.
+
+**boss2 on skill 3 does not end within its 600 deaths** (it took 235 before, and 464 half-way through M77gp:
+it is a gamble at each try). By the log of 574 lost fights the foe has 594 of its 1,300 health left on
+average, 752 before. He loses 5 to 8 health a second while it is 500 to 800 units off and does it next to no
+harm there; within 300 units he takes 13 a second and deals 160. So what wins is to be out of its sight until it is
+near: `SoloThing::spun_up` is the answer to give first, and a stand round a corner in the plan the second.

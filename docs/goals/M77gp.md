@@ -75,8 +75,15 @@ end, before and after:
 | Quake II demo, skill 1 | 18 | 12 | 2707 | 2766 |
 | **all** | **155** | **92** | **13338** | **13907** |
 
+With the monsters' shots starting at their weapons' muzzles (M136, merged after these runs) the same bot has
+110 loads in 13,234 s, and all 48 end; the recorded trails are of that.
+
 One change moves every fight, so one seed says little: a level swung by thirty loads for a change that did
 nothing in it. Judge the shared player by three seeds.
 
 `games/shooters_edge/labs/solo_plans.hpp` has E1M6's steps written out now (its old one named a foe that
 changes nothing), and the sixteen trails recorded anew.
+
+Return to Castle Wolfenstein's 88 runs on it, played black-box: 87 end, with 1,137 deaths where M77gk had
+1,145 in the same 87 (castle 264, chateau 35, sfm 111, dig 136, norway 104, village2 139). The one that does
+not is boss2 on skill 3: he is let die 600 times there and never won. M77gs has what is needed.

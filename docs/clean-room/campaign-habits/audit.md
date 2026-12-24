@@ -219,3 +219,33 @@ The test: no resemblance. (read)
 
 - The shut room with a flap that never rests, and the count of looks, have no counterpart.
 - The gate fails and warns only at outlines judged before. `walk` and the new test are not among them.
+
+# campaign-habits: audit, round 5
+
+Read: the lines changed between 56ed3b1d and 99e9132f in two files of the solo player and in the test,
+beside what the reference does about a foe hurt in vain and about a lost game, as it was before and as
+it is now. The gate was run again over the three files against both. (measured)
+
+Result: 0 of 3 files resemble. Nothing is asked for: the three files pass as they stand at 99e9132f.
+(read)
+
+## 22
+
+`kPausesFor` and its lines in `pick_foe`: no resemblance. (read)
+
+- The reference in its older state makes an exception too for the one it is told to kill, as answer 7
+  said: it never lets that one be. Yours does let him be, for a short time, and knows him by the
+  first aim. The rule, the number and the names are your own.
+
+## 23
+
+`kNoFoe` and `by_level` in `note_death`: no resemblance. (read)
+
+- The reference does not ask what a game was lost to.
+
+## 24
+
+The two tests: no resemblance. (read)
+
+- The foe behind a sill who ducks, and the one gone from sight as his shot kills, have no counterpart.
+- The gate fails only `played`, judged in round 1.
