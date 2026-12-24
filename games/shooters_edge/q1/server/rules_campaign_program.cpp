@@ -13,8 +13,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <string_view>
 
 #include "shooters_edge/q1/server/rules_campaign_decl.hpp"
+#include "shooters_edge/q1/server/rules_campaign_lent.hpp"
 #include "shooters_edge/q1/server/rules_campaign_q2.hpp"
 
 namespace shooters_edge::server {
@@ -86,20 +88,37 @@ static_assert(std::size(kGlobals) == cp::kGlobalCount && std::size(kFields) == c
 
 }  // namespace
 
-const se_rules_v1& campaign_rules() {
-  static const se_rules_v1 p = {sizeof(se_rules_v1),
-                                SE_RULES_API,
-                                SE_RULES_FORM_SINGLE_PLAYER,
-                                "campaign",
-                                kGlobals,
-                                static_cast<uint32_t>(std::size(kGlobals)),
-                                kFields,
-                                static_cast<uint32_t>(std::size(kFields)),
-                                kStrings.data(),
-                                static_cast<uint32_t>(std::size(kStrings)),
-                                kFunctions,
-                                static_cast<uint32_t>(std::size(kFunctions))};
-  return p;
+namespace rules::campaign {
+
+int function_named(std::string_view name) {
+  for (size_t i = 0; i < std::size(kFunctions); i++)
+    if (name == kFunctions[i].name) return static_cast<int>(i);
+  return -1;
+}
+
+}  // namespace rules::campaign
+
+const se_rules_v1& campaign_rules(const ge::classic::LentMonsters* lent) {
+  static const se_rules_v1 own = {sizeof(se_rules_v1),
+                                  SE_RULES_API,
+                                  SE_RULES_FORM_SINGLE_PLAYER,
+                                  "campaign",
+                                  kGlobals,
+                                  static_cast<uint32_t>(std::size(kGlobals)),
+                                  kFields,
+                                  static_cast<uint32_t>(std::size(kFields)),
+                                  kStrings.data(),
+                                  static_cast<uint32_t>(std::size(kStrings)),
+                                  kFunctions,
+                                  static_cast<uint32_t>(std::size(kFunctions))};
+  if (lent == nullptr || lent->kinds.empty()) return own;
+  // The same rules with the lent rows' texts after their own; kept, as a program points at it.
+  const cp::LentTable& t = cp::lent_table_of(*lent, kStrings);
+  static se_rules_v1 with;
+  with = own;
+  with.strings = t.strings.data();
+  with.string_count = static_cast<uint32_t>(t.strings.size());
+  return with;
 }
 
 }  // namespace shooters_edge::server

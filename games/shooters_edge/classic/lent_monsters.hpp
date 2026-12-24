@@ -208,6 +208,7 @@ struct LentMonster {       // NOLINT(clang-analyzer-optin.performance.Padding): 
   std::array<float, 4> health{};  // by skill
   float gib_health = -100;        // torn apart at this or under
   float mass = 200;               // a heavier one is thrown less by a blow
+  int16_t side = 0;               // those of one side never turn on each other
   std::array<float, 3> mins{-16, -16, -24}, maxs{16, 16, 40};
   float eye = 25;                          // above its origin
   float walk_speed = 60, run_speed = 160;  // units a second

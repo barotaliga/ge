@@ -86,7 +86,8 @@ constexpr Choice kRulesets[] = {{"none", "default"}, {"duel", "duel"}};
 // Whose a part of classic remix is (client/remix.hpp's cr_ settings).
 constexpr Choice kRemixWhose[] = {{"own", ""}, {"Quake", "q1"}, {"Quake II", "q2"}};
 // Whose the monsters are (profiles/remix_monsters.hpp).
-constexpr Choice kRemixMonsters[] = {{"own", ""}, {"Quake", "q1"}, {"Quake II", "q2"}};
+constexpr Choice kRemixMonsters[] = {
+    {"own", ""}, {"Quake", "q1"}, {"Quake II", "q2"}, {"Wolfenstein", "rtcw"}};
 constexpr Choice kRemixItems[] = {{"own", ""},
                                   {"Quake", "q1"},
                                   {"Quake II", "q2"},

@@ -618,12 +618,23 @@ bool remix_monsters(std::string_view text, std::string_view played, std::string_
     out = owned;
     return true;
   }
+  // Another game's module's (classic/lent_monsters.hpp): the played rules' `monster_lent`, told
+  // which, and what stands there when it can't.
+  const ge::classic::LentMonsters* lent = to == played ? nullptr : server::lent_monsters(to);
   out.clear();
   out.reserve(text.size());
   for (ge::progs::EntityBlock& b : blocks) {
     for (auto& [k, v] : b.pairs) {
       if (k != "classname" || !pf::is_matched_monster(v)) continue;
       std::string_view becomes = pf::monster_as(v, to);
+      if (lent != nullptr && ge::classic::lent_monster(*lent, becomes) != nullptr) {
+        if (report != nullptr) count(*report, v, becomes);
+        const std::string was(pf::monster_as(v, played));
+        v = pf::kLentMonster;
+        b.pairs.emplace_back("lent", std::string(to) + "/" + std::string(becomes));
+        b.pairs.emplace_back("was", was);
+        break;
+      }
       if (!pf::runs_monster(played, becomes)) becomes = pf::monster_as(v, played);
       if (becomes == v) break;
       if (report != nullptr) count(*report, v, becomes);

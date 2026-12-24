@@ -44,6 +44,7 @@
 #include "shooters_edge/classic/own_weapons.hpp"
 #include "shooters_edge/classic/shot_glow.hpp"
 #include "shooters_edge/classic/vweps.hpp"
+#include "shooters_edge/client/lent_figures.hpp"
 #include "shooters_edge/client/model_shadow.hpp"
 #include "shooters_edge/client/world_models_internal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
@@ -146,6 +147,13 @@ void own_pictures(std::vector<gr::MorphModel>& morphs, uint32_t first,
     if (pictures[s].width > 0) stand_in_skin(morphs[first + s].skin, pictures[s]);
 }
 
+// The listed `path` opened: a file of the game's, or a lent monster's figure.
+bool open_listed(const GameAdapter& game, const SearchPath& files, const std::string& path,
+                 OpenedModel& out, std::string& error) {
+  if (names_lent(path)) return open_lent(files, path, out, error);
+  return game.open_model(game, files, path, out, error);
+}
+
 // The file `path` opened, or the copy `memo` kept from an earlier read (null memo: opened here
 // into `scratch`); null when the files do not hold it or it does not read.
 const OpenedModel* open_kept(const GameAdapter& game, const SearchPath& files,
@@ -153,7 +161,7 @@ const OpenedModel* open_kept(const GameAdapter& game, const SearchPath& files,
                              std::string& error) {
   if (memo != nullptr)
     if (const auto it = memo->opened.find(path); it != memo->opened.end()) return it->second.get();
-  if (!game.open_model(game, files, path, scratch, error)) return nullptr;
+  if (!open_listed(game, files, path, scratch, error)) return nullptr;
   if (memo == nullptr) return &scratch;
   auto shared = std::make_shared<const OpenedModel>(std::move(scratch));
   const OpenedModel* kept = shared.get();
@@ -576,7 +584,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       frames.push_back(std::move(f));
       continue;
     } else if ((load.memo != nullptr && load.memo->missing.contains(name)) ||
-               !game.open_model(game, files, name, read_now, error)) {
+               !open_listed(game, files, name, read_now, error)) {
       if (load.memo != nullptr) load.memo->missing.insert(name);
       if (own && rep != nullptr && rep->effect == "bubbles") {
         // The engine's bubble with no pack sprite under it (Quake II's): its made frame alone,

@@ -64,7 +64,8 @@ constexpr Choice kSides[] = {{"LEFT", "left"}, {"RIGHT", "right"}};
 // one game's by its id.
 constexpr Choice kRemixWhose[] = {{"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}};
 // Whose the monsters are (profiles/remix_monsters.hpp).
-constexpr Choice kRemixMonsters[] = {{"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}};
+constexpr Choice kRemixMonsters[] = {
+    {"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}, {"WOLFENSTEIN", "rtcw"}};
 // Whose the items are: Shooter's Edge's own too, which need no second game.
 constexpr Choice kRemixItems[] = {{"OWN", ""},
                                   {"QUAKE", "q1"},

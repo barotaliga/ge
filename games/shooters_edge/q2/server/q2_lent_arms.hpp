@@ -25,12 +25,14 @@
 
 #include <array>
 #include <cstddef>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "shooter/vec.hpp"
 #include "shooters_edge/classic/lent_things.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q2/defs/q2_item_table.hpp"
@@ -38,6 +40,7 @@
 
 namespace shooters_edge::server {
 
+struct LentFire;
 struct SqBody;
 struct SqHand;
 struct SqStep;
@@ -100,5 +103,16 @@ float sq_lent_share(const SqBody& body);
 void lent_arms_precache(Q2Server& s);
 void lent_fire(Q2Server& s, int slot, int shots);
 void lent_arms_frame(Q2Server& s);
+
+// A fire of `arm`'s a frame on, whoever throws it: `nozzle` where holder `holder`'s is and which
+// way it points (false: he can hold none), `harm` a blow of it on `body` by `by`. A map entity's
+// number among holders and bodies is its own from `kLentFireMonsters` on; a player's his slot.
+inline constexpr int kLentFireMonsters = 1000;
+struct LentFlames {
+  std::function<bool(int32_t holder, ge::shooter::Vec3f& at, ge::shooter::Vec3f& way)> nozzle;
+  std::function<void(int32_t body, int32_t by, int points)> harm;
+};
+void lent_flames(Q2Server& s, LentFire& fire, const ge::classic::LentArm& arm,
+                 const LentFlames& how);
 
 }  // namespace shooters_edge::server

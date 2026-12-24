@@ -6,6 +6,7 @@
 // ge:keywords q2 monsters attack-chance choose-attack dodge duck pursue player-trail idle-voice
 // ge:skill shooter
 // ge:test tests/shooters_edge_q2_monsters_test.cpp
+#include "shooters_edge/q2/server/q2_lent_monsters.hpp"
 #include "shooters_edge/q2/server/q2_monsters_internal.hpp"
 
 namespace shooters_edge::server {
@@ -455,6 +456,10 @@ void flies(Q2Server& s, Q2Monster& m) {
 void voice(Q2Server& s, Q2Monster& m) {
   const Kind& k = kind(m);
   const bool walking = m.corner >= 0 && s.level_time + 0.001 >= m.corner_wait;
+  if (lent_row(m.kind) != nullptr) {
+    lent_voice(s, m, walking);
+    return;
+  }
   const char* say = nullptr;
   float reach = 2;
   if (walking && k.search[0] != nullptr) {

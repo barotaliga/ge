@@ -59,7 +59,7 @@ mo::BoneModel body() {
   s.collapse = {0, 0, 1};
   s.bone_refs = {0};
   m.surfaces = {s};
-  m.tags = {{"tag_head", 1}, {"tag_weapon", 1}};
+  m.tags = {{"tag_head", 1}, {"tag_weapon", 1}, {"tag_bright", 1}};
   return m;
 }
 
@@ -87,6 +87,20 @@ ct::SearchPath files(const std::string& clips, bool with_gun) {
       {"models/players/man/head_blue.skin", bytes_of("md3_part,\"head.mdc\"\nu_head,\"a.tga\"\n")},
       {"models/players/man/head.mdc", mo::write_model_compressed(part)},
       {"a.tga", ge::assets::encode_tga(grey)}};
+  // What the campaign's skin files say: a packed model by its working name, a hat by a skin file
+  // that names its model and picture, a belt; and a head no skin names, only pictures.
+  mo::Model head = part;
+  head.tag_names = {"tag_mouth"};
+  for (mo::Frame& frame : head.frames) frame.tags.assign(1, mo::TagPose{});
+  in.push_back({"models/players/man/acc/cap_model.mdc", mo::write_model_compressed(part)});
+  in.push_back({"models/players/man/acc/belt.mdc", mo::write_model_compressed(part)});
+  in.push_back({"models/players/man/helm.mdc", mo::write_model_compressed(head)});
+  in.push_back({"models/players/man/body_worn.skin",
+                bytes_of("u_body,\"a.tga\"\nmd3_beltr,acc/belt.md3\n")});
+  in.push_back({"models/players/man/head_worn.skin",
+                bytes_of("md3_part,helm.md3\nmd3_hat,\"acc/cap\"\nu_head,a.tga\n")});
+  in.push_back({"models/players/man/acc/cap.skin", bytes_of("md3_part,cap_model.md3\nu,a.tga\n")});
+  in.push_back({"models/players/man/head_bare.skin", bytes_of("tag_mouth,\nu_head,a.tga\n")});
   if (with_gun)
     in.push_back({"models/weapons2/thompson/thompson.mdc", mo::write_model_compressed(part)});
   ct::SearchPath f;
@@ -115,6 +129,8 @@ TEST(a_man_on_bones_is_one_model_of_runs_with_his_head_and_his_gun) {
   if (m.morph.frames.size() != 12) return;
   CHECK(m.morph.frames[0].name == "stand1" && m.morph.frames[4].name == "run4" &&
         m.morph.frames[9].name == "deatha3");
+  // Each frame is a group of its own: the window asks for a frame by its group's number.
+  for (size_t k = 0; k < m.morph.frames.size(); k++) CHECK(m.morph.frames[k].group == int(k));
   // The body where its clip's frame has it.
   CHECK(std::fabs(m.morph.frames[1].positions[0] - 2) < 0.1f);
   CHECK(std::fabs(m.morph.frames[9].positions[0] - 8) < 0.1f);
@@ -143,4 +159,42 @@ TEST(a_man_whose_table_lacks_a_clip_is_refused_by_its_name) {
   CHECK_MSG(error.find("death_rifle_head_2") != std::string::npos, error);
   error = "x";
   CHECK(!gc::figure_bones({}, "models/players/man/", "blue", m, error) && error.empty());
+}
+
+// Any runs at all: a clip spread over as many frames as asked, a run held at its end or going
+// round, the torso by a clip of its own, and nothing in the hands of one that names no weapon.
+TEST(a_figure_is_baked_in_the_runs_it_is_dressed_for) {
+  const gc::FigureRun runs[] = {
+      {.name = "go", .legs = "alert_run_2h", .frames = 2},
+      {.name = "fall", .legs = "death_machinegun_1", .frames = 2, .once = true},
+      {.name = "both", .legs = "alert_run_2h", .torso = "death_machinegun_1", .frames = 1}};
+  gc::FigureDress dress{.folder = "models/players/man/", .skin = "blue", .runs = runs};
+  const ct::SearchPath f = files(table(), true);
+  ct::OpenedModel m;
+  std::string error;
+  CHECK_MSG(gc::figure_bones(f, dress, m, error), error);
+  const uint32_t part = mo::sample_model().vertex_count();
+  CHECK(m.morph.vertex_count() == 3 + part && m.morph.frames.size() == 5);
+  if (m.morph.frames.size() != 5) return;
+  const auto at = [&](size_t frame) { return m.morph.frames[frame].positions[0]; };
+  CHECK(std::fabs(at(0) - 2) < 0.1f && std::fabs(at(1) - 4) < 0.1f);  // half the clip each
+  CHECK(std::fabs(at(2) - 6) < 0.1f && std::fabs(at(3) - 8) < 0.1f);  // its first and its last
+  CHECK(m.morph.frames[4].name == "both1");
+  dress.weapon = "models/weapons2/thompson/thompson.mdc";
+  CHECK(gc::figure_bones(f, dress, m, error) && m.morph.vertex_count() == 3 + 2 * part);
+  dress.head = "nobody";  // a head's skin the files lack: no head, still a man
+  CHECK(gc::figure_bones(f, dress, m, error) && m.morph.vertex_count() == 3 + part);
+}
+
+TEST(a_figure_wears_what_its_skin_files_name) {
+  const gc::FigureRun runs[] = {{.name = "go", .legs = "alert_run_2h", .frames = 1}};
+  gc::FigureDress dress{.folder = "models/players/man/", .skin = "worn", .runs = runs};
+  const ct::SearchPath f = files(table(), true);
+  const uint32_t part = mo::sample_model().vertex_count();
+  ct::OpenedModel m;
+  std::string error;
+  CHECK_MSG(gc::figure_bones(f, dress, m, error), error);
+  CHECK(m.morph.vertex_count() == 3 + 3 * part);  // the head, its cap and the belt
+  dress.head = "bare";                            // the folder's own head, by no skin's word
+  CHECK(gc::figure_bones(f, dress, m, error) && m.morph.vertex_count() == 3 + 2 * part);
 }
