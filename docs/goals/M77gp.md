@@ -45,7 +45,7 @@ whoever takes this row reads this list and the shared part, never `games/shooter
     to that save until its tries are used up. The host should be able to say that this is no moment.
 
 **What it became.** All fifteen are in `kits/shooterbots/solo_*` and `way.*`, each held by a test in
-`tests/shooterbots_solo_habits_test.cpp`. Playing the real levels asked for four more, held there too:
+`tests/shooterbots_solo_habits_test.cpp`. Playing the real levels asked for five more, held there too:
 
 - What of the level itself cost him a game (a leap that fell short, a place that kills, a lever or a prize
   that shut him in) he keeps from in the next, where there is another way; and a leap he could not come back
@@ -54,6 +54,7 @@ whoever takes this row reads this list and the shared part, never `games/shooter
 - Hemmed in by something that moves he pushes at it from all sides, never over an edge.
 - Standing where it hurts with no way known, he goes back to the last place that did not.
 - What he tries with nothing to go by is, each time, what he has tried least.
+- On what a step has him ride he stays until it leaves, whatever lies about to fetch.
 
 `campaign-play`, sixteen levels with each of three seeds (Quake II plays the same whatever the seed). All 48
 end, before and after:
