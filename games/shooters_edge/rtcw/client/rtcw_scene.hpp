@@ -129,6 +129,13 @@ struct RtcwSceneStand {
   ge::gen3::FigureAxes axes{};
 };
 
+// Another game's item lying where one of this game's does (rtcw_worn_items.hpp).
+struct RtcwSceneWornItem {
+  int32_t item = 0;  // this game's own row; 0: it is itself
+  float lift = 0;
+  ge::gen3::FigureAxes axes{};
+};
+
 struct RtcwSceneModel {
   int32_t entity = 0, model = 0;
   float origin[3] = {};
@@ -140,10 +147,11 @@ struct RtcwSceneModel {
   bool treasure = false;  // glows when it is looked at
   bool steams = false;    // a hot meal, or a wreck that smokes
   RtcwPlane plane = RtcwPlane::kNone;
-  bool scenery = false;  // a map's model that only stands there
-  bool casts = false;    // at cg_shadows 2; what flies, moves or breaks does not
-  int32_t gunner = -1;   // a match's mounted gun: who is at it
-  int32_t worn = 0;      // sent by another game's weapon worn over this one; 0: by none
+  bool scenery = false;    // a map's model that only stands there
+  bool casts = false;      // at cg_shadows 2; what flies, moves or breaks does not
+  int32_t gunner = -1;     // a match's mounted gun: who is at it
+  RtcwSceneWornItem lies;  // drawn so where the packs of the game worn are open
+  int32_t worn = 0;        // sent by another game's weapon worn over this one; 0: by none
   RtcwSceneStand stand;
   // Drawn in its place where the game's packs lack `model`: most guns have none made to lie about.
   int32_t instead = 0;

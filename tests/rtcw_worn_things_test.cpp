@@ -4,12 +4,15 @@
 // ge:summary Tests: worn weapons' icons, counts and muzzles
 // ge:keywords rtcw classic-remix sv_wear worn-pictures worn-icon wad muzzle tag_flash test
 // ge:skill classic ui
+#include <initializer_list>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_worn_things.hpp"
 #include "shooters_edge/rtcw/client/rtcw_worn_pictures.hpp"
@@ -98,4 +101,33 @@ TEST(a_model_with_no_muzzle_gets_one_at_its_far_end) {
   CHECK(at[0] == 10 && at[1] == 1 && at[2] == 2);
   cl::rtcw_worn_grip(m, false);
   CHECK(m.tag_names.size() == 1 && m.frames[0].tags.size() == 1);
+}
+
+TEST(the_other_games_materials_win_even_from_a_script_of_the_same_name) {
+  // Each name a material of these stages.
+  const auto script = [](std::initializer_list<std::string_view> names, std::string_view stages) {
+    std::string text;
+    for (const std::string_view name : names)
+      text.append(name).append("\n{\n").append(stages).append("}\n");
+    return std::vector<uint8_t>(text.begin(), text.end());
+  };
+  const auto pack = [](cc::SearchPath& to, const std::string& name, std::vector<uint8_t> bytes) {
+    std::string error;
+    const auto zip = ge::vfs::write_stored_zip({{"scripts/models.shader", std::move(bytes)}});
+    CHECK_MSG(cc::add_archive(to, name, zip, error), error);
+  };
+  cc::SearchPath path;
+  pack(path, "theirs.pk3",
+       script({"things/cross", "things/both"}, "{\nmap $lightmap\n}\n{\nmap $whiteimage\n}\n"));
+  path.guest_sources = path.vfs.sources.size();
+  pack(path, "ours.pk3", script({"things/crate", "things/both"}, "{\nmap $whiteimage\n}\n"));
+  const ge::brush::MaterialBook level = cc::open_materials(path).book;
+  CHECK(level.find("things/crate") != nullptr);
+  const ge::brush::MaterialBook worn = cl::rtcw_worn_materials(path, level);
+  const ge::brush::Material* cross = worn.find("things/cross");
+  const ge::brush::Material* both = worn.find("things/both");
+  CHECK(cross != nullptr && both != nullptr && worn.find("things/crate") != nullptr);
+  if (cross != nullptr && both != nullptr) CHECK(both->stages.size() == cross->stages.size());
+  const ge::brush::Material* before = level.find("things/both");
+  CHECK(before != nullptr && both != nullptr && before->stages.size() != both->stages.size());
 }
