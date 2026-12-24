@@ -7,6 +7,11 @@
 @group(0) @binding(1) var linear_clamp: sampler;
 @group(0) @binding(2) var below: texture_storage_2d_array<rgba16float, write>;
 
+// A room that stands still keeps in a how near its surface is, not how far (room_probe_keep.wgsl):
+// its softened levels keep the nearest of what a texel covers, so a reader knows how near anything
+// in a wide look can be.
+override kStill: bool = false;
+
 const kSpread = 0.75;  // how far apart the nine looks are, in texels of the level written
 
 // The direction a cube texture shows at (s, t) (-1..1, t down) of `face`.
@@ -29,17 +34,19 @@ fn soften(id: vec3u, first: bool) {
   let step = 2.0 / f32(size);
   let at = (vec2f(id.xy) + 0.5) * step - 1.0;
   var sum = vec4f(0.0);
+  var nearest = 0.0;
   for (var j = -1; j <= 1; j++) {
     for (var i = -1; i <= 1; i++) {
       let p = at + vec2f(f32(i), f32(j)) * (kSpread * step);
       var c = textureSampleLevel(above, linear_clamp, face_way(id.z, p.x, p.y), 0.0);
-      if (first) {
+      nearest = max(nearest, c.a);
+      if (first && !kStill) {
         c = select(vec4f(0.0), vec4f(c.rgb, 1.0), c.a > 0.0);
       }
       sum += c * f32((2 - abs(i)) * (2 - abs(j)));
     }
   }
-  textureStore(below, id.xy, id.z, sum / 16.0);
+  textureStore(below, id.xy, id.z, vec4f(sum.rgb / 16.0, select(sum.a / 16.0, nearest, kStill)));
 }
 
 @compute @workgroup_size(8, 8)

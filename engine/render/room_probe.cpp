@@ -69,6 +69,11 @@ void create_soften(gpu::Device& device, gpu::PipelineSet& pipelines, RoomProbe& 
   wgpu::ComputePipelineDescriptor desc{};
   desc.compute.module = gpu::create_shader(device, wgsl::room_probe_soften, "room_probe.soften");
   desc.layout = make_pipeline_layout(device, "room_probe.soften", {probe.soften_layout});
+  wgpu::ConstantEntry still{};
+  still.key = "kStill";
+  still.value = probe.still ? 1 : 0;
+  desc.compute.constantCount = 1;
+  desc.compute.constants = &still;
   desc.label = "room_probe.soften.first";
   desc.compute.entryPoint = "first";
   probe.p_first = pipelines.add_compute(device, desc);
@@ -195,12 +200,14 @@ void create_room_probe(gpu::Device& device, gpu::PipelineSet& pipelines, RoomPro
   fragment.entryPoint = probe.still ? "fs_still" : "fs_main";
   fragment.targetCount = 1;
   fragment.targets = &colour;
-  wgpu::ConstantEntry sky{};
-  sky.key = "kSky";
-  sky.value = settings.sky;
+  wgpu::ConstantEntry still[2] = {};
+  still[0].key = "kSky";
+  still[0].value = settings.sky;
+  still[1].key = "kFine";
+  still[1].value = std::max(settings.fine, 1u);
   if (probe.still) {
-    fragment.constantCount = 1;
-    fragment.constants = &sky;
+    fragment.constantCount = 2;
+    fragment.constants = still;
   }
   wgpu::RenderPipelineDescriptor desc{};
   desc.label = "room_probe.keep";

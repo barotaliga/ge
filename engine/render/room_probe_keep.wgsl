@@ -20,13 +20,12 @@ fn vs_main(@builtin(vertex_index) i: u32) -> VertexOut {
   return out;
 }
 
-fn kept(in: VertexOut) -> vec4f {
-  let px = vec2i(in.position.xy);
+fn kept(px: vec2i) -> vec4f {
   let z = textureLoad(depth, px, 0);
   let c = textureLoad(drawn, px, 0);
   var dist = 0.0;
   if (z > 0.0 && c.a > 0.0) {
-    let uv = in.position.xy * frame.size.zw;
+    let uv = (vec2f(px) + 0.5) * frame.size.zw;
     let w = frame.inv_view_proj * vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, z, 1.0);
     dist = length(w.xyz / w.w);
   }
@@ -37,18 +36,26 @@ fn kept(in: VertexOut) -> vec4f {
 
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4f {
-  return kept(in);
+  return kept(vec2i(in.position.xy));
 }
 
 // A room that stands still keeps its sky too, far off: what a pane there mirrors past the world.
+// In alpha it keeps how near the surface is (1/m), which runs straight over a wall from texel to texel.
+// Its face may be drawn finer than it is kept, so that an edge in it is a slope, not a stair.
 const kFarOff = 2000.0;  // room_probe.hpp's kRoomProbeFar
 override kSky: f32 = 1.0;  // RoomProbeSettings::sky
+override kFine: i32 = 1;   // RoomProbeSettings::fine
 
 @fragment
 fn fs_still(in: VertexOut) -> @location(0) vec4f {
-  let c = kept(in);
-  if (c.a > 0.0) {
-    return c;
+  var sum = vec4f(0.0);
+  for (var i = 0; i < kFine * kFine; i++) {
+    let c = kept(vec2i(in.position.xy) * kFine + vec2i(i % kFine, i / kFine));
+    if (c.a > 0.0) {
+      sum += vec4f(c.rgb, 1.0 / c.a);
+    } else {
+      sum += vec4f(min(c.rgb * kSky, vec3f(6e4)), 1.0 / kFarOff);
+    }
   }
-  return vec4f(min(c.rgb * kSky, vec3f(6e4)), kFarOff);
+  return sum / f32(kFine * kFine);
 }
