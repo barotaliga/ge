@@ -81,6 +81,19 @@ TEST(a_stop_is_the_plans_own_step_by_it_and_a_place_one_of_its_own) {
   CHECK(sb::way_chart_step(*w, *f, 1) == -1);  // (the row leads one way)
 }
 
+// e1m4's chart ends at the secret level's exit; a run of the whole episode leaves that one alone.
+TEST(an_exit_the_run_leaves_alone_is_no_place_to_walk_to) {
+  auto nav = std::make_unique<sb::MapNav>();
+  row(*nav);
+  auto f = std::make_unique<sb::Fighter>();
+  auto w = std::make_unique<sb::WayThrough>();
+  w->steps = {step(sb::WayKind::trigger, {0, 0, 24}, 0), step(sb::WayKind::exit, {4000, 0, 24}, 2)};
+  std::vector<std::string> faults;
+  sb::way_chart_apply(*w, *f, *nav, sb::way_chart_read("trigger 0 0 24\nexit 400 0 24", faults));
+  CHECK(w->chart.size() == 1 && w->chart[0] == 0);
+  CHECK(w->steps.size() == 2);
+}
+
 TEST(a_door_shut_again_that_leads_nowhere_is_opened_anew_only_so_often) {
   auto nav = std::make_unique<sb::MapNav>();
   row(*nav);

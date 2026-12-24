@@ -19,6 +19,15 @@
 //   the next `kNetTurnS` of the segment (a mouse moves in bursts: one command's turn is mostly
 //   none, which teaches a net never to turn). A segment shorter than `kRowLeastS` gives none.
 //
+// KNOCKED ROWS (`RowKnock`): a recording shows a person on his way and never off it, so a net
+// taught on it alone has no answer once it has drifted a little, and drifts on. A share of the
+// samples gives one more row, the same moment with the body knocked off it: a step aside, the view
+// turned away, or the speed gone; its answer is the way back: the keys that go for the place the
+// person was `kKnockAhead_s` on, as they lie to the view he then has, and the turn that brings the
+// view back to his by then. Its goals are the person's own, from where the body now is. Drawn from
+// `RowKnock::seed`, so the same recording gives the same rows; fire is not told
+// (`kNetPickUnknown`).
+//
 // THE MATCH each sample carries (`match_of`, the view's 108..117): the mode from who plays (the
 // server's `teamplay`, then the sides' sizes: one a side a duel, two a 2on2, three or more a
 // 4on4; no teams, two players a duel and more a free-for-all), the lead from the frags (his team's
@@ -62,9 +71,12 @@
 
 namespace shooters_edge::client {
 
-inline constexpr float kRowTeleport = 96;  // a step this long between frames cuts the track
-inline constexpr double kRowGapS = 0.25;   // so does a clock gap longer than this, s
-inline constexpr double kRowLeastS = 1.0;  // a segment shorter than this gives no rows, s
+inline constexpr float kRowTeleport = 96;     // a step this long between frames cuts the track
+inline constexpr double kRowGapS = 0.25;      // so does a clock gap longer than this, s
+inline constexpr double kRowLeastS = 1.0;     // a segment shorter than this gives no rows, s
+inline constexpr double kKnockAhead_s = 0.4;  // a knocked row is back on the way this soon, s
+inline constexpr float kKnockAside = 112;     // the farthest it is knocked aside, units
+inline constexpr float kKnockTurn = 75;       // and its view turned, degrees
 inline constexpr float kRowIdleSpeed =
     40;  // standing this still with no key down gives no row, units/s
 
@@ -112,6 +124,12 @@ int weapon_slot_of_stats(const int32_t (&stats)[kStatCount]);
 // The match round `slot` in the frame `s` holds.
 ge::shooterbots::NetMatch match_of(const DemoState& s, int slot, MatchClock& clock);
 
+// How many of a track's samples give a knocked row as well (0 none, 1 every one).
+struct RowKnock {
+  float share = 0;
+  uint32_t seed = 1;
+};
+
 struct RowSet {
   std::vector<float> views;    // `kNetInputs` a row
   std::vector<uint8_t> picks;  // `kNetHeads` a row
@@ -129,7 +147,7 @@ bool demo_row_tracks(const Demo& opened, RowRead& out, std::string& error,
 // `track`'s rows in `world` (its map's), added to `out`: a row for each sample at least `least`
 // sure (every sample still sets the goals of the rows before it).
 void rows_of_track(const ge::shooter::MoveWorld& world, const RowTrack& track, RowSet& out,
-                   float least = 0);
+                   float least = 0, const RowKnock& knock = {});
 // The rows file's header, and `rows` as its rows.
 inline constexpr int kRowsBlock = 65536;
 std::vector<uint8_t> rows_header();
