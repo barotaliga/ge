@@ -31,6 +31,7 @@
 #include "render/relight.hpp"
 #include "render/sky.hpp"
 #include "render/trace.hpp"
+#include "render/viewmodel.hpp"
 #include "render/water.hpp"
 
 namespace ge::lab::relight_stage {
@@ -50,6 +51,9 @@ struct Figure {
   uint32_t model = 0, pose = 0;
   double at[3] = {0, 0, 0};  // the model's origin
   double turn = 0;           // about the upright, rad
+  uint32_t next = 0;         // the pose it is on its way to, and how far
+  float blend = 0;
+  render::MorphWarp warp = {};  // appearing (render/assemble.hpp)
 };
 
 // A pool laid in the world: a box of a liquid with its own grid of light (relight/pool.hpp).
@@ -81,6 +85,9 @@ struct Stage {
   std::vector<render::MorphModel> models;
   render::Morph morph;
   render::MorphLiving living;
+  // THE HELD WEAPONS, when there are any (set before create_stage).
+  std::vector<viewmodel::HeldModel> weapons;
+  render::HeldModels held;
   gpu::Target out;
   uint32_t p_world = 0, p_sky_faces = 0;
   wgpu::TextureView sky_faces;  // the sky faces' depth alone, so they hide what is behind them
@@ -110,8 +117,9 @@ struct Shot {
   std::vector<bake::Light> guests;
   std::vector<Figure> figures;
   std::vector<render::RelightDoor> doors;
-  int pool = -1;            // the stage's pool drawn (-1: none)
-  bool pool_living = true;  // lit by its grid; false: by the one grey mean of it
+  std::vector<render::HeldDraw> held;  // a stage's with weapons
+  int pool = -1;                       // the stage's pool drawn (-1: none)
+  bool pool_living = true;             // lit by its grid; false: by the one grey mean of it
   // A foggy stage's: the fog, and the sky its open faces show (none: each its own mean colour).
   render::FlatFog fog;
   const render::SkyType* sky = nullptr;
