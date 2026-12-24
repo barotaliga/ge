@@ -17,7 +17,9 @@
 
 #include "brush/cells.hpp"
 #include "brush/read.hpp"
+#include "shooters_edge/classic/rtcw_map.hpp"
 #include "shooters_edge/q3/server/q3_dressed.hpp"
+#include "shooters_edge/q3/server/q3_map_level.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"
@@ -145,6 +147,21 @@ bool match_map(gl::Lab& lab, sv::MapSpec& spec) {
   if (map->brushes.empty()) br::cells_as_brushes(*map);
   spec.name = name;
   spec.brushes = map;
+  // A Return to Castle Wolfenstein map as the server reads it: in these rules' words, its items
+  // this game's (`q3_read_map_level`).
+  if (map->family == br::Family::v46 && map->version == ge::classic::kRtcwMapVersion) {
+    std::string script;
+    packs_reader(pack_path, lab.arg("files"))("maps/" + name + ".script", script);
+    sv::Q3MapLevel level;
+    if (!sv::q3_read_map_level(bytes, name, level, error, true, script)) {
+      lab.fail(entry_name + " does not read: " + error,
+               "next: read the reason above. Skill: classic.");
+      return false;
+    }
+    *map = std::move(level.map);
+    spec.entities = map->entity_text;
+    return true;
+  }
   // Another game's map gets Quake III Arena's items in place of its own, by their shared roles.
   if (map->family != br::Family::v46 &&
       !sv::q3_dressed_entities(map->entity_text, map->family == br::Family::v38 ? "q2" : "q1",

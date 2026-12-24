@@ -1,9 +1,10 @@
-// Armour and health items of our own read from their built .glb (own_items.hpp).
+// Armour, health and powers of our own read from their built .glb (own_items.hpp).
 // voice: agent (a set's faults: whoever builds it reads them in the log and the tests; a player
 // only sees the game's own items drawn instead)
 //
-// ge:summary A built set of armour and health read, its glow marked, and the files it stands for
-// ge:keywords own-items item-models vitals make_own_items stand-in-table glow-picture health armour
+// ge:summary A built set of armour, health or powers read, its glow marked, and what it stands for
+// ge:keywords own-items item-models vitals powers make_own_items stand-in-table glow-picture
+// ge:keywords health armour powerup
 // ge:skill classic morph assets
 // ge:test tests/classic_own_items_test.cpp
 #include "shooters_edge/classic/own_items.hpp"
@@ -12,6 +13,7 @@
 #include <array>
 #include <cmath>
 #include <filesystem>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -19,6 +21,7 @@
 #include <utility>
 
 #include "assets/gltf.hpp"
+#include "shooters_edge/classic/own_arsenal.hpp"
 
 namespace ge::classic {
 
@@ -30,6 +33,11 @@ namespace {
 // Quake II's things are placed 15 over the floor: its packs lie on it, and what turns hovers a hand
 // over it. Quake III Arena's float, rising and falling 8 units over where they are placed.
 constexpr float kFloor = -15, kHover = -11;
+// Quake's powers are placed 24 over the floor; ours turn a hand over it.
+constexpr float kPower = -20;
+
+constexpr std::string_view kVitals = "vitals", kPowers = "powers", kGear = "gear";
+constexpr std::string_view kSets[] = {kVitals, kPowers, kGear};
 
 // How much of a surface's metalness counts, by eye.
 constexpr float kMetalShare = 0.4f;
@@ -42,6 +50,13 @@ constexpr OwnItemRow kOwnItemRows[] = {
     {"progs/armor.mdl", "armour_medium", 1, {0, 0, 0}},
     {"progs/armor.mdl", "armour_heavy", 2, {0, 0, 0}},
 
+    {"progs/quaddama.mdl", "power_damage", 0, {0, 0, kPower}, kPowers, true},
+    {"progs/invulner.mdl", "power_ward", 0, {0, 0, kPower}, kPowers, true},
+    {"progs/invisibl.mdl", "power_veil", 0, {0, 0, kPower}, kPowers, true},
+    {"progs/suit.mdl", "power_suit", 0, {0, 0, kPower}, kPowers, true},
+    // A dead player's pack is let go 24 over the floor.
+    {"progs/backpack.mdl", "load_frame", 0, {0, 0, kPower}, kGear, true},
+
     {"models/items/healing/stimpack/tris.md2", "stim", 0, {0, 0, kFloor}},
     {"models/items/healing/medium/tris.md2", "health_small", 0, {0, 0, kFloor}},
     {"models/items/healing/large/tris.md2", "health_medium", 0, {0, 0, kFloor}},
@@ -50,6 +65,17 @@ constexpr OwnItemRow kOwnItemRows[] = {
     {"models/items/armor/jacket/tris.md2", "armour_light", 0, {0, 0, kHover}},
     {"models/items/armor/combat/tris.md2", "armour_medium", 0, {0, 0, kHover}},
     {"models/items/armor/body/tris.md2", "armour_heavy", 0, {0, 0, kHover}},
+    {"models/items/quaddama/tris.md2", "power_damage", 0, {0, 0, kHover}, kPowers},
+    {"models/items/invulner/tris.md2", "power_ward", 0, {0, 0, kHover}, kPowers},
+    {"models/items/enviro/tris.md2", "power_suit", 0, {0, 0, kHover}, kPowers},
+    {"models/items/breather/tris.md2", "power_breath", 0, {0, 0, kHover}, kPowers},
+    {"models/items/silencer/tris.md2", "power_hush", 0, {0, 0, kHover}, kPowers},
+    {"models/items/armor/screen/tris.md2", "guard_screen", 0, {0, 0, kHover}, kGear},
+    {"models/items/armor/shield/tris.md2", "guard_parasol", 0, {0, 0, kHover}, kGear},
+    {"models/items/adrenal/tris.md2", "heal_cuff", 0, {0, 0, kHover}, kGear},
+    {"models/items/c_head/tris.md2", "heal_hearth", 0, {0, 0, kHover}, kGear},
+    {"models/items/band/tris.md2", "load_yoke", 0, {0, 0, kHover}, kGear},
+    {"models/items/pack/tris.md2", "load_frame", 0, {0, 0, kHover}, kGear},
 
     // Quake III Arena's window draws ours by name (q3/client/q3_own_items.hpp); these pair each
     // with the game's own for the judge's sheets (labs/se_item_judge_lab.cpp).
@@ -60,6 +86,14 @@ constexpr OwnItemRow kOwnItemRows[] = {
     {"models/powerups/armor/shard.md3", "armour_shard", 0, {0, 0, kFloor}},
     {"models/powerups/armor/armor_yel.md3", "armour_medium", 0, {0, 0, kFloor}},
     {"models/powerups/armor/armor_red.md3", "armour_heavy", 0, {0, 0, kFloor}},
+    {"models/powerups/instant/quad.md3", "power_damage", 0, {0, 0, kFloor}, kPowers},
+    {"models/powerups/instant/enviro.md3", "power_suit", 0, {0, 0, kFloor}, kPowers},
+    {"models/powerups/instant/invis.md3", "power_veil", 0, {0, 0, kFloor}, kPowers},
+    {"models/powerups/instant/haste.md3", "power_haste", 0, {0, 0, kFloor}, kPowers},
+    {"models/powerups/instant/regen.md3", "power_regen", 0, {0, 0, kFloor}, kPowers},
+    {"models/powerups/instant/flight.md3", "power_flight", 0, {0, 0, kFloor}, kPowers},
+    {"models/powerups/holdable/teleporter.md3", "carry_door", 0, {0, 0, kFloor}, kPowers},
+    {"models/powerups/holdable/medkit.md3", "carry_case", 0, {0, 0, kFloor}, kPowers},
 };
 
 // One of the file's meshes as an item: the engine's frame (y up, metres) into the map's.
@@ -186,10 +220,54 @@ bool make_own_items(const assets::Model& model, std::string_view name, OwnItems*
     out->items.push_back(std::move(item));
   }
   for (const OwnItemRow& row : kOwnItemRows)
-    if (out->find(row.item) == nullptr)
+    if (row.set == name && out->find(row.item) == nullptr)
       return fail("no mesh named " + std::string(row.item) + "; next: build it, or drop its row");
   return true;
 }
+
+namespace {
+
+// The set `name` read from its file; null with what is wrong in `why`.
+std::unique_ptr<OwnItems> read_set(std::string_view name, std::string& why) {
+  const bool plain = std::all_of(name.begin(), name.end(), [](char c) {
+    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+  });
+  const std::string path = plain ? set_path(name) : "";
+  if (path.empty()) {
+    why = "there are no item models named " + std::string(name);
+    return nullptr;
+  }
+  assets::LoadOptions keep;
+  keep.keep_textures = true;
+  const assets::LoadResult read = assets::load_gltf_file(path, keep);
+  if (!read.ok) {
+    why = path + ": " + read.error;
+    return nullptr;
+  }
+  auto set = std::make_unique<OwnItems>();
+  if (!make_own_items(read.model, name, set.get(), &why)) return nullptr;
+  return set;
+}
+
+// Every set as one, a set's pictures after those of the sets before it.
+std::unique_ptr<OwnItems> read_every_set(std::string& why) {
+  auto all = std::make_unique<OwnItems>();
+  all->name = kOwnThings;
+  for (const std::string_view name : kSets) {
+    const std::unique_ptr<OwnItems> set = read_set(name, why);
+    if (set == nullptr) return nullptr;
+    const auto pictures = uint32_t(all->pictures.size());
+    for (OwnItem& item : set->items) {
+      item.picture += pictures;
+      all->items.push_back(std::move(item));
+    }
+    std::ranges::move(set->pictures, std::back_inserter(all->pictures));
+    std::ranges::move(set->surfaces, std::back_inserter(all->surfaces));
+  }
+  return all;
+}
+
+}  // namespace
 
 const OwnItems* own_items(std::string_view name, std::string* error) {
   if (name.empty() || name == "classic") return nullptr;
@@ -203,23 +281,14 @@ const OwnItems* own_items(std::string_view name, std::string* error) {
     *error = it->second;
     return nullptr;
   }
-  const auto fault = [&](std::string why) {
+  std::string why;
+  std::unique_ptr<const OwnItems> set =
+      name == kOwnThings ? read_every_set(why) : read_set(name, why);
+  if (set == nullptr) {
     *error = why;
     faults.emplace(name, std::move(why));
     return nullptr;
-  };
-  const bool plain = std::all_of(name.begin(), name.end(), [](char c) {
-    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
-  });
-  const std::string path = plain ? set_path(name) : "";
-  if (path.empty()) return fault("there are no item models named " + std::string(name));
-  assets::LoadOptions keep;
-  keep.keep_textures = true;
-  const assets::LoadResult read = assets::load_gltf_file(path, keep);
-  if (!read.ok) return fault(path + ": " + read.error);
-  auto set = std::make_unique<OwnItems>();
-  std::string why;
-  if (!make_own_items(read.model, name, set.get(), &why)) return fault(why);
+  }
   return kept.emplace(std::string(name), std::move(set)).first->second.get();
 }
 

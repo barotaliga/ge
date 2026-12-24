@@ -45,7 +45,7 @@ std::vector<client::KnownGame> other_games(const Game& g) {
   if (!g.remix) return out;
   for (size_t i = 0; i < std::size(g.installs); i++)
     if (!g.installs[i].empty())
-      out.push_back({i == 0 ? "q1" : "q2", client::resolve_basedir(g.installs[i], ""),
+      out.push_back({std::string(kRemixInstalls[i]), client::resolve_basedir(g.installs[i], ""),
                      client::Edition::full});
   return out;
 }
@@ -54,19 +54,20 @@ std::vector<client::KnownGame> other_games(const Game& g) {
 // in a player's words.
 std::unique_ptr<Q3ServeLevel> read_map(const Game& g, const std::string& name, std::string& why) {
   std::vector<uint8_t> store;
+  std::string script;
   const bool plain = !name.empty() && name.find_first_of("/\\.") == std::string::npos;
   std::span<const uint8_t> bytes =
       plain ? gc::content::find_file(g.files, "maps/" + name + ".bsp", store)
             : std::span<const uint8_t>();
-  const bool foreign =
-      plain && bytes.empty() && client::find_other_map(other_games(g), g.remix_packs, name, store);
+  const bool foreign = plain && bytes.empty() &&
+                       client::find_other_map(other_games(g), g.remix_packs, name, store, &script);
   if (foreign) bytes = store;
   if (bytes.empty()) {
     why = "There is no map \"" + name + "\" in the game's packs.";
     return nullptr;
   }
   auto level = std::make_unique<Q3ServeLevel>();
-  if (!q3_serve_read_level(bytes, name, *level, why, foreign)) return nullptr;
+  if (!q3_serve_read_level(bytes, name, *level, why, foreign, script)) return nullptr;
   level->file_checksum = int32_t(ge::brush::md4_word(bytes));
   return level;
 }

@@ -58,6 +58,7 @@
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
+#include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
 #include "shooters_edge/classic/own_items.hpp"
 #include "shooters_edge/classic/own_weapons.hpp"
@@ -359,7 +360,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
                              "beside the program");
   std::string no_items;  // and armour and health
   load.own_items = r->own_items =
-      ge::classic::own_items(picture.own_things ? "vitals" : "", &no_items);
+      ge::classic::own_items(picture.own_things ? ge::classic::kOwnThings : "", &no_items);
   if (!no_items.empty())
     ge::core::output::status("shooters_edge: cr_items se: " + no_items +
                              "; the game's own items are drawn. next: put the content folder "

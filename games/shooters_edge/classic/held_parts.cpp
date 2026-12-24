@@ -212,8 +212,17 @@ bool join_parts(const content::SearchPath& files, std::span<const JoinedPart> pa
     float from[2] = {0, 0};  // the whole repeats its coordinates start in
     int over[2] = {1, 1};    // the repeats across and down
     int one[2] = {1, 1};     // one repeat's size, px
+    std::string file;        // the picture's name: surfaces of one picture share its band
   };
   std::vector<std::vector<Band>> bands(parts.size());
+  const auto laid = [&](const Band& b) -> const Band* {
+    for (const std::vector<Band>& part : bands)
+      for (const Band& o : part)
+        if (o.drawn && !o.picture.rgba.empty() && !b.file.empty() && o.file == b.file &&
+            std::equal(o.from, o.from + 2, b.from) && std::equal(o.over, o.over + 2, b.over))
+          return &o;
+    return nullptr;
+  };
   int width = 1, height = 0;
   for (size_t p = 0; p < parts.size(); ++p) {
     const mo::Model& m = *parts[p].model;
@@ -227,13 +236,12 @@ bool join_parts(const content::SearchPath& files, std::span<const JoinedPart> pa
       if (!material.empty()) {
         const std::string pic = surface_picture(book, material);
         b.drawn = !pic.empty();
-        if (b.drawn) img = content::open_picture(files, pic);
+        b.file = pic;
       }
       if (!b.drawn) {
         bands[p].push_back(std::move(b));
         continue;
       }
-      const assets::Image one = img && img->width > 0 && img->height > 0 ? std::move(*img) : grey();
       for (int k = 0; k < 2; ++k) {
         float lo = 0, hi = 1;
         for (uint32_t v = s.first_vertex; v < s.first_vertex + s.vertex_count; ++v) {
@@ -243,6 +251,14 @@ bool join_parts(const content::SearchPath& files, std::span<const JoinedPart> pa
         b.from[k] = std::floor(lo);
         b.over[k] = std::clamp(int(std::ceil(hi) - b.from[k]), 1, kMostRepeats);
       }
+      if (const Band* same = laid(b); same != nullptr) {
+        b.top = same->top;
+        std::copy_n(same->one, 2, b.one);
+        bands[p].push_back(std::move(b));  // its picture is the other's
+        continue;
+      }
+      if (!b.file.empty()) img = content::open_picture(files, b.file);
+      const assets::Image one = img && img->width > 0 && img->height > 0 ? std::move(*img) : grey();
       b.one[0] = one.width;
       b.one[1] = one.height;
       b.picture.width = one.width * b.over[0];

@@ -93,6 +93,13 @@ constexpr double kFieldGlowAlpha = 0.9;
 // The open sky's light on smoke, in whites, by day and by night (the eye stays on the lit rooms).
 constexpr float kDayWhites = 0.8f, kNightWhites = 0.05f;
 
+// Whether a game's frame says where a 46 map's doors and lifts are: Quake III Arena's or its
+// kin's own, or another game playing the map, whose entities hold every one still there (a piece
+// its rules left out is not to be drawn at rest, where nothing stands).
+bool games_frame(const FxFrame& fx) {
+  return fx.q3 != nullptr || fx.scene != nullptr || !fx.models.empty();
+}
+
 // THE LOOK THE WORLD IS DRAWN IN. A 46 map is read for one look. One read for the modern look has
 // no classic picture to show (its materials' stages were never made): it stays in the modern look
 // until the window has made it again (`world_reload_due`). One another game plays has no classic
@@ -216,7 +223,7 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
   // A frame of the game's own stands the map's doors and lifts where it has them; before the
   // first one (the map just loaded, a picture of the map alone) they rest where the map has them.
   ba::MaterialView eye = materials_view(view, uint32_t(f.seen.w), uint32_t(f.seen.h));
-  const bool placed = fx.q3 != nullptr || fx.scene != nullptr;
+  const bool placed = games_frame(fx);
   if (placed) {
     place_brush_models(f.models, fx.models, materials_rest(*f.materials), f.placed_brushes);
     eye.models = f.placed_brushes;
@@ -590,7 +597,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     }
     ba::set_shadow_casters(f.bsp, f.casters, f.caster_boxes);
     // A 46 map's doors and lifts rest where it built them until a game's frame says otherwise.
-    const bool running = fx.q3 != nullptr || fx.scene != nullptr;
+    const bool running = games_frame(fx);
     place_brushes(f.models, fx.models,
                   f.materials ? materials_rest(*f.materials) : std::span<const ba::PlacedModel>{},
                   running, view.time_s, f.movers);

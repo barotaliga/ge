@@ -1,8 +1,7 @@
-// ARMOUR AND HEALTH OF OUR OWN IN THE CLASSIC GAMES' PLACES (`cr_items se`): one built file a set
-// (content/models/<name>/<name>.glb, `ge asset`), a node an item, drawn wherever a game's file is
-// named: Quake's boxes and armour, Quake II's packs and vests, Quake III Arena's globes and plates.
-// What each item is and how big, and the wall it was made behind, is content/models/vitals/SPEC.md;
-// nothing of any game's own item is in it. What each gives is own_arsenal.hpp's.
+// ARMOUR, HEALTH AND POWERS OF OUR OWN IN THE CLASSIC GAMES' PLACES (`cr_items se`): one built file
+// a set (content/models/<name>/<name>.glb, `ge asset`), a node an item, drawn wherever a game's
+// file is named. What each item is and how big, and the wall it was made behind, is its set's
+// SPEC.md; nothing of any game's own item is in it. What each gives is own_arsenal.hpp's.
 //
 // - **One of ours for each of theirs** (`kOwnItemRows`): a file's name and its skin picks the item,
 //   so two pickups that lie side by side in one game never share a model.
@@ -10,12 +9,15 @@
 // where
 //   that is from the origin the game places its own by: a corner of a box, the floor, or the middle
 //   of a thing that floats.
+// - **The sets**: the armour and health (`vitals`), and what makes a player more than the rest for
+// a
+//   while or is carried for later (`powers`); the window reads both as one, `own_items("se")`.
 // - **The picture**: one a group of items (the armour's, the health's), each with what glows marked
 //   from the file's glow picture (own_picture.hpp).
 //
-// ge:summary Built armour and health of our own, by the game's file they are drawn in place of
+// ge:summary Built armour, health and powers of our own, by the game's file each is drawn for
 // ge:keywords own-items item-models cr_items vitals health armour shard stim mega pickup
-// ge:keywords own_item_rows own_items megahealth medkit stand-in
+// ge:keywords own_item_rows own_items megahealth medkit stand-in powers power-up quad
 // ge:skill classic morph assets
 // ge:test tests/classic_own_items_test.cpp
 #pragma once
@@ -62,6 +64,8 @@ struct OwnItemRow {
   std::string_view path, item;
   int skin = 0;
   float at[3] = {0, 0, 0};  // where the item stands, map units from the game's own origin
+  std::string_view set = "vitals";
+  bool turns = false;  // it turns where it stands, in a game whose own file would say so
 };
 // Every row, a path's own side by side in its skins' order.
 std::span<const OwnItemRow> own_item_rows();
@@ -71,8 +75,8 @@ std::span<const OwnItemRow> own_item_rows(std::string_view path);
 // `model` (read with its textures kept) made a set; false with what is wrong with it.
 bool make_own_items(const assets::Model& model, std::string_view name, OwnItems* out,
                     std::string* error);
-// The set `name` read from the content folder once and kept for the run; null for "classic" or "",
-// and for one that does not read (`error` set, said again each time asked).
+// The set `name` ("se": every one of them as one) read once and kept for the run; null for
+// "classic" or "", and for one that does not read (`error` set, said again each time asked).
 const OwnItems* own_items(std::string_view name, std::string* error);
 
 }  // namespace ge::classic
