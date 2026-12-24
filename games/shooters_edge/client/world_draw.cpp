@@ -1191,9 +1191,12 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     gr::encode_explosion_march(f.explosions, f.pipelines, f.rec, e, f.frame);
     // What is see-through and writes no depth, in one pass: each pass costs its loads and stores.
     gr::OverPass smoke{f.rec, e, f.targets, "over"};
-    if (marks_later) draw_marks(smoke);
-    // The windows first: the smoke, the sparks and the beams pass before them.
+    // The windows first: the smoke, the sparks and the beams pass before them. The marks lie under
+    // panes one sees through, and on a stained window, whose own light would drown them.
+    const bool stained = f.glass && f.glass->on && f.glass->windows.all_painted();
+    if (marks_later && !stained) draw_marks(smoke);
     if (f.glass && f.glass->on) gr::draw_glass(f.glass->glass, f.pipelines, smoke, f.frame);
+    if (marks_later && stained) draw_marks(smoke);
     if (flames_later) draw_extras_flames(*f.extras, f.pipelines, smoke, f.frame);
     if (struck) gr::draw_strike_flying(f.strikes, f.pipelines, smoke, f.frame);
     if (!f.cases_later && gr::casings_live(f.casings))

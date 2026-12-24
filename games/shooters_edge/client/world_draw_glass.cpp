@@ -30,15 +30,13 @@ namespace {
 constexpr float kGlint = 0.03f;
 
 // What a level of r_glass keeps (render/glass.hpp's GlassSettings).
-gr::GlassSettings glass_settings(int level, const ge::brush::WindowPlan& windows) {
+gr::GlassSettings glass_settings(int level) {
   gr::GlassSettings s;
-  s.sky = 3;     // drawn no brighter than the screen's white, a sky outshines a room far more
+  // Three times what bare glass throws back: a game's rooms are lit far more evenly than a real
+  // one by day, and a true 4 % of one shows nowhere.
+  s.reflect = 4;
+  s.sky = 2;     // drawn no brighter than the screen's white, a sky outshines a room far more
   s.behind = 2;  // a stained window stands out against its own lit wall, as day does through one
-  // Stained windows alone: their own light hides what a pane as clear as a room's mirrors.
-  if (std::ranges::all_of(windows.plan.sheets, [](const ge::glass::Sheet& w) {
-        return w.kind == ge::glass::Kind::painted;
-      }))
-    s.reflect = 4;
   if (level <= 1) {
     s.size = 192;
     s.rooms = 3;
@@ -64,7 +62,7 @@ void make_world_glass(ge::gpu::Device& d, WorldDraw& f) {
   if (level == 0 || windows.empty()) return;
   GE_ZONE("load.glass");
   auto made = std::make_unique<ba::BspGlass>();
-  ba::create_bsp_glass(d, f.pipelines, *made, f.layout, f.skypass, glass_settings(level, windows));
+  ba::create_bsp_glass(d, f.pipelines, *made, f.layout, f.skypass, glass_settings(level));
   ba::set_bsp_glass(d, *made, std::move(windows));
   f.glass = std::move(made);
   f.glass_level = level;

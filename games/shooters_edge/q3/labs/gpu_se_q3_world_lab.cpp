@@ -1295,6 +1295,12 @@ void run(gl::Lab& lab) {
       }
       if (things || by_rules || bare) fx.q3 = &scene;
       // Twice: the modern frame's history (its exposure, its temporal filter) settles on the eye.
+      // --settle: the frames before, for what a view gathers over many (the panes' kept rooms).
+      for (int left = l == &kLooks[0] ? 0 : int(lab.arg_num("settle")); left > 0; --left) {
+        ge::render::FrameView earlier = view;
+        earlier.time_s = at_s - double(left) / 30;
+        cl::draw_world(d, *world, earlier, fx, nullptr, 1.0 / 30, overlay, out.view);
+      }
       for (int pass = 0; pass < (l == &kLooks[0] ? 1 : 2); ++pass)
         cl::draw_world(d, *world, view, fx, nullptr, 1.0 / 60, overlay, out.view);
       ge::gpu::Image img = ge::gpu::read_now(d, out);
@@ -1507,6 +1513,7 @@ const gl::LabSpec kSpec{
      {"eyes", "", "eyes to draw from instead: x,y,z,yaw,pitch;... (map units, pitch > 0 down)"},
      {"look", "both", "classic, modern or both"},
      {"cvars", "", "the modern look's cvars, as the console takes them (r_quality 5)"},
+     {"settle", "0", "frames drawn before each view in the modern look, for the panes' rooms"},
      {"viewsize", "100", "the game's cg_viewsize: the view's share of the screen, 30..100"},
      {"view-box", "",
       "the view drawn in a part of the screen, as a game's page asks (x y w h, pixels)"},

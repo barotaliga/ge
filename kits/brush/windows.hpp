@@ -18,6 +18,7 @@
 // ge:test tests/brush_windows_test.cpp
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <span>
@@ -61,6 +62,11 @@ struct WindowPlan {
   uint32_t faces = 0;                       // of windows, painted ones too
 
   bool empty() const { return plan.sheets.empty(); }
+  // Windows painted on walls alone: none that one sees through.
+  bool all_painted() const {
+    return std::ranges::all_of(
+        plan.sheets, [](const glass::Sheet& s) { return s.kind == glass::Kind::painted; });
+  }
 };
 
 // `pictures` a texture of the map (the game's reader's), `palette` for the indexed ones.
