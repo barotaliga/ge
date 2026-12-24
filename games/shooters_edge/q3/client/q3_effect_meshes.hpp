@@ -107,7 +107,8 @@ struct Q3PictureLook {
 };
 Q3PictureLook q3_ball_look(float age);              // a burst's ball of fire
 Q3PictureLook q3_puff_look(float age, float full);  // a puff of smoke that ends `full` large
-Q3PictureLook q3_muzzle_smoke_look(float age);      // a shotgun's smoke: one size, thinning
+// A shotgun's smoke: one size, thinning; far smaller and fainter in the modern look.
+Q3PictureLook q3_muzzle_smoke_look(float age, bool modern);
 // Where a shotgun's smoke born at `from` hangs `age_ms` later: it rises.
 ge::shooter::Vec3f q3_muzzle_smoke_at(const ge::shooter::Vec3f& from, int32_t age_ms);
 Q3PictureLook q3_drip_look(float age);  // blood dripped from a piece of a body

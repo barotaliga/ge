@@ -10,6 +10,7 @@
 #include <limits>
 
 #include "shooter/vec.hpp"
+#include "shooters_edge/client/fuse.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -96,18 +97,49 @@ bool bubbles_behind(int32_t weapon) {
          weapon == gc::kQ3ProxLauncher || weapon == gc::kQ3Nailgun;
 }
 
+// How far along `from` to `to` the first living body but `owner`'s stands: 1, none.
+float body_reach(const Q3Scene& scene, const Vec3f& from, const Vec3f& to, int32_t owner) {
+  float reach = 1;
+  for (const Q3SceneFigure& body : scene.figures) {
+    if (body.client == owner || body.pose.dead) continue;
+    reach = std::min(reach, q3_line_meets_box(from, to, body.origin, kQ3BodyMins, kQ3BodyMaxs));
+  }
+  return reach;
+}
+
+// OUR POWER SAW HELD OUT (`sv_wear se`), sent as the line of its reach every tenth of a second
+// while its trigger is held: a bite where that meets a wall (the shared effects cut the line there)
+// and nothing in the open. A body in the way bleeds by the game's own hits.
+void saws_held(const Q3Scene& scene, DemoFx& fx) {
+  constexpr int32_t kBiteMs = 100;
+  if (scene.wear == nullptr || scene.wear->own[size_t(gc::kQ3Gauntlet)].empty()) return;
+  for (const Q3SceneFigure& fig : scene.figures) {
+    if (!fig.firing || fig.pose.dead || fig.weapon != gc::kQ3Gauntlet) continue;
+    int32_t& bit = fx.game_saws[fig.entity];
+    if (scene.time_ms >= bit && scene.time_ms - bit < kBiteMs) continue;
+    bit = scene.time_ms;
+    const Vec3f view{fig.pose.view[0], fig.pose.view[1], fig.pose.view[2]};
+    const Vec3f eye = fig.origin + Vec3f{0, 0, kGunHigh};
+    const Vec3f end = ge::shooter::mad(eye, scene.wear->arm[size_t(gc::kQ3Gauntlet)]->reach,
+                                       ge::shooter::angle_vectors(view).forward);
+    if (body_reach(scene, eye, end, fig.client) < 1) continue;
+    Effect bite;
+    bite.kind = EffectKind::impact;
+    bite.line = true;
+    bite.round = "round.saw";
+    bite.end = eye;
+    bite.at = end;
+    fx.effects.push_back(bite);
+  }
+  if (fx.game_saws.size() > 256) fx.game_saws.clear();
+}
+
 }  // namespace
 
 void q3_pellet_rounds(const Q3Scene& scene, const Q3SceneEffect& spread, DemoFx& fx) {
   for (const Vec3f& end : gc::q3_pellet_ends(spread.at, spread.to, spread.number)) {
-    // The first living body it meets but its shooter's, else the open: the walls are the shared
-    // effects' to find (Effect::line).
-    float reach = 1;
-    for (const Q3SceneFigure& body : scene.figures) {
-      if (body.client == spread.owner || body.pose.dead) continue;
-      reach =
-          std::min(reach, q3_line_meets_box(spread.at, end, body.origin, kQ3BodyMins, kQ3BodyMaxs));
-    }
+    // To the first body, else the open: the walls are the shared effects' to find (Effect::line).
+    const float reach = body_reach(scene, spread.at, end, spread.owner);
     Effect round;
     round.kind = reach < 1 ? EffectKind::blood : EffectKind::impact;
     round.line = true;
@@ -146,6 +178,11 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
     m.rocket = true;  // something that explodes
     m.grenade = shot.weapon != gc::kQ3RocketLauncher;
     m.yaw = shot.angles.y;
+    if (scene.wear != nullptr && shot.weapon == gc::kQ3GrenadeLauncher &&
+        !scene.wear->own[size_t(shot.weapon)].empty()) {  // our bomb: its fuse burns
+      m.fuse = true;
+      m.fuse_at = fuse_end(shot.origin, shot.angles, false);
+    }
     fx.missiles.push_back(m);
   }
   // Each missile's stretch since it was last seen (none the frame it is first seen, or when the
@@ -235,12 +272,7 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
     int32_t& sent = fx.game_beams[line.owner];
     if (scene.time_ms >= sent && scene.time_ms - sent < kBeamResendMs) continue;
     sent = scene.time_ms;
-    float reach = 1;
-    for (const Q3SceneFigure& body : scene.figures) {
-      if (body.client == line.owner || body.pose.dead) continue;
-      reach = std::min(
-          reach, q3_line_meets_box(line.from, line.to, body.origin, kQ3BodyMins, kQ3BodyMaxs));
-    }
+    const float reach = body_reach(scene, line.from, line.to, line.owner);
     Effect beam;
     beam.kind = EffectKind::beam;
     beam.code = 5;  // the arc gun's bolt
@@ -251,6 +283,7 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
     fx.effects.push_back(beam);
   }
   if (fx.game_beams.size() > 256) fx.game_beams.clear();
+  saws_held(scene, fx);
   // Each shot of a gun that throws cases, once: a flash at the gun's point along the view.
   for (const Q3SceneFigure& fig : scene.figures) {
     if (fig.fired_ms != 0 || q3_flash_case(fig.weapon, false) == nullptr) continue;

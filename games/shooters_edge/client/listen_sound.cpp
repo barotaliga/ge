@@ -45,6 +45,7 @@ void ListenHearing::frame(Listen& l, const SearchPath& files, float dt, std::str
     sounds_ = std::make_unique<DemoSounds>(synth_, files, volume_);
     sounds_->enhance_from(enhanced_);
     sounds_->switches_from(q2_);
+    sounds_->own_from(own_things_);
     files_ = &files;
     entries_ = -1;
   }

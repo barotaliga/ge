@@ -1,0 +1,18 @@
+# The other eight weapons and three kinds of ammunition boxes, as they lie on the floor and are
+# carried by other players: a node each in one file. In the forge style (../STYLE.md); built by
+# `ge asset build arms`.
+builder: build.py
+source: ../items/build.py
+source: ../view/weapon_kit.py
+source: ../view/jpeg_full.py
+source: ../forge.py
+source: ../grenade.py
+source: ../view/pistol/build.py
+source: ../view/machine_gun/build.py
+source: ../view/minigun/build.py
+source: ../view/plasma_rifle/build.py
+source: ../view/railgun/build.py
+source: ../view/room_clearer/build.py
+source: ../view/hand_grenade/build.py
+source: ../view/power_saw/build.py
+budget-kib: 6400

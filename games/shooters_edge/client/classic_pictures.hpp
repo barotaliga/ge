@@ -51,6 +51,8 @@ struct ClassicPictures {
   std::filesystem::path cache;   // the packs' enhanced cache read from, empty: the packs' own
   bool enhanced = false;         // asked for the enhanced copies (scr_upscale)
   bool letters_swapped = false;  // `menu.glyphs` is another game's (classic remix's cr_charset)
+  bool own_things = false;       // the rules play with our own things (`cr_items se`): the bar
+                                 // shows ours (classic/own_icons.hpp); `hud` already does
   CrosshairMarks crosshair;      // cr_crosshair's game's marks; empty: the played game's own
 };
 

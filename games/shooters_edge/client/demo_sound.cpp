@@ -16,6 +16,7 @@
 #include "core/math.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/shells.hpp"
+#include "shooters_edge/classic/own_sounds.hpp"
 #include "shooters_edge/profiles/remix_sounds.hpp"
 #if SE_BUILT_Q1
 #include "shooters_edge/q1/defs/q1_static_merge.hpp"
@@ -71,6 +72,15 @@ void DemoSounds::hear_as(std::string_view game, size_t theirs) {
 }
 
 const au::Pcm* DemoSounds::load(const std::string& named) {
+  // A weapon's while ours are carried: ours, made once and kept by our name for it.
+  if (own_things_ != nullptr && *own_things_)
+    if (const ge::classic::OwnSound* ours = ge::classic::own_sound_of(named)) {
+      const std::string key = "se:" + std::string(ours->name);
+      auto it = loaded_.find(key);
+      if (it == loaded_.end())
+        it = loaded_.emplace(key, std::make_unique<au::Pcm>(ge::classic::own_sound(*ours))).first;
+      return it->second.get();
+    }
   // Heard as another game's (`cr_sounds`): loaded, and kept, by that game's name.
   const std::string_view heard = profiles::heard_as(named, heard_);
   if (heard.empty()) return nullptr;  // that game makes no such sound
@@ -167,6 +177,7 @@ const au::Pcm* DemoSounds::recording(int index) {
 
 void DemoSounds::relist(bool count) {
   listed_enhanced_ = enhanced_ != nullptr && *enhanced_;
+  listed_own_ = own_things_ != nullptr && *own_things_;
   list_.assign(names_.size(), nullptr);
   for (size_t i = 1; i < names_.size(); i++) {
     if (!names_[i].empty() && names_[i][0] == '*') continue;  // a player's own: by its model
@@ -580,7 +591,9 @@ void DemoSounds::frame(const DemoState& s, std::span<const DemoSound> started,
                        std::span<const std::pair<int, int>> stopped, int listener, float dt) {
   // s_upscale turned since the list was read: each sound read again from the copy it now names
   // (already playing ones finish as they are).
-  if ((enhanced_ != nullptr && *enhanced_) != listed_enhanced_) relist(false);
+  if ((enhanced_ != nullptr && *enhanced_) != listed_enhanced_ ||
+      (own_things_ != nullptr && *own_things_) != listed_own_)
+    relist(false);
   if (ambient_settings().statics) {
     static_loops(s);
   } else if (!static_ever_.empty()) {  // cl_staticsounds 0: the level's fixed sounds stopped

@@ -7,9 +7,9 @@
 // - WHEN: Quake's rules playing with our things (profiles/own_remix.hpp). A mission pack's guns are
 // its own, so a folder that has them keeps the whole set; a
 //   folder without lists the eight again in their places (qw_adapter's held set), and ours is held.
-//   Quake II's rules: ours in the places they fill (kQ2OursHeld), its own in the rest.
-//   Quake III Arena's rules too, for the slots ours fill (q3/server/q3_worn_arms.hpp); its own
-//   drawer holds the rest.
+//   Quake II's rules: one of ours for each of its own eleven, a mission pack's guns the pack's.
+//   Quake III Arena's: one for each of its nine, Team Arena's guns drawn by its own drawer.
+//   Which one: classic/own_arsenal.hpp's kOwnInQ2 and kOwnInQ3.
 // - BOTH SETS ARE KEPT: a world is made with one of them (`held_for_world`) and drawn until the
 //   next one is ready, so the hand follows the world drawn (`holds_own`), not the choice.
 //
@@ -21,6 +21,7 @@
 
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "shooters_edge/client/game_adapter.hpp"
@@ -34,13 +35,14 @@ struct OwnHeld {
   std::vector<ge::viewmodel::HeldModel> models;  // empty until first asked for
   HeldFire fire;
   bool tried = false;  // read once, found or not
-  uint32_t ours = 0;   // some of `models` alone are ours, a bit each; the rest the game's (0: all)
+  std::string of;      // the game it was read for, by its rules' id
+  // Its looks, where they are not our first eight in their order (view::Hand::looks).
+  std::vector<const view::WeaponLook*> looks;
+  uint32_t ours = 0;  // some of `models` alone are ours, a bit each; the rest the game's (0: all)
 };
 
-// Quake II's places ours take, by the held set's index: the shotgun, the double shotgun, the
-// grenade launcher and the rocket launcher (q2/server/q2_own_arms.hpp), which stand at the same
-// index in our own set.
-inline constexpr uint32_t kQ2OursHeld = 1u << 1 | 1u << 2 | 1u << 5 | 1u << 6;
+// The one of ours in each of `game`'s weapons' places (its rules' id), in their order.
+std::vector<const view::WeaponLook*> own_looks(std::string_view game);
 
 // True when ours take the place of `game`'s `held` set; `own`: its rules play with our things.
 bool own_held_asked(bool own, const GameAdapter& game,

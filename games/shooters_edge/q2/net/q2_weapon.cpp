@@ -52,7 +52,6 @@ int32_t frame_of(double at) { return static_cast<int32_t>(std::floor(at / kFrame
 // One step of the rules, what it made written to `out` when it shot or played a frame sound.
 int step_once(Q2HandRun& r, bool attack, double at, int32_t frame, Q2HandShot* out, int room) {
   const int weapon = r.hand.weapon, was = r.hand.frame;
-  const sv::SqWeaponRow& row = sv::kSqWeapons[weapon];
   const bool ready = r.hand.state == sv::SqHandState::ready;
   const bool was_firing = r.hand.state == sv::SqHandState::firing;
   // Short of a shot: unless every weapon is known, the server's choice of the next is not
@@ -69,8 +68,8 @@ int step_once(Q2HandRun& r, bool attack, double at, int32_t frame, Q2HandShot* o
   out->at = at;
   out->frame = frame;
   if (out->shot) {
-    const int flash = sv::sq_flash_value(weapon, s.shots);
-    out->flash = flash >= 0 && sv::sq_flash_plays(flash, row.sound) ? flash : -1;
+    const auto [flash, sample] = sv::sq_shot_report(weapon, s.shots, r.body.ours);
+    out->flash = flash >= 0 && sv::sq_flash_plays(flash, sample) ? flash : -1;
     // A hand grenade held to its fuse's end goes off in the hand: no throw heard.
     out->quiet = weapon == static_cast<int>(sv::SqWeapon::hand_grenade) && s.throw_speed <= 0;
     out->speed = s.throw_speed;

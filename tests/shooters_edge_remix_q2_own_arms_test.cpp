@@ -1,7 +1,7 @@
 // Our own weapons, ammunition, armour and health in Quake II's places (`cr_items se` there, the
-// server's `sv_wear se`): four of its weapons are ours and the rest stay its own; each of ours
-// fires at its own clock with the shot its row says (classic/own_arsenal.hpp); boxes, armour and
-// health give our amounts, up to our own most; and every other item stays the game's.
+// server's `sv_wear se`): each of its eleven weapons is ours, a mission pack's stay its own; each
+// of ours fires at its own clock with the shot its row says (classic/own_arsenal.hpp); boxes,
+// armour and health give our amounts, up to our own most; and every other item stays the game's.
 //
 // ge:summary Tests our own weapons and items in Quake II's places
 // ge:keywords test remix cr_items sv_wear q2 own-arsenal own-arms sq_own_arm sq_own_pick_up
@@ -142,6 +142,11 @@ constexpr Gun kGuns[] = {
      "grenade_launcher"},
     {"weapon_rocketlauncher", 7, sv::SqWeapon::rocket_launcher, sv::SqAmmo::rockets,
      "rocket_launcher"},
+    {"weapon_machinegun", 4, sv::SqWeapon::machinegun, sv::SqAmmo::bullets, "machine_gun"},
+    {"weapon_chaingun", 5, sv::SqWeapon::chaingun, sv::SqAmmo::bullets, "minigun"},
+    {"weapon_hyperblaster", 8, sv::SqWeapon::hyperblaster, sv::SqAmmo::cells, "plasma_rifle"},
+    {"weapon_railgun", 9, sv::SqWeapon::railgun, sv::SqAmmo::slugs, "railgun"},
+    {"weapon_bfg", 10, sv::SqWeapon::bfg, sv::SqAmmo::cells, "room_clearer"},
 };
 
 }  // namespace
@@ -158,7 +163,7 @@ TEST(quake_iis_rules_take_ours_by_their_place) {
   CHECK(!game->s().worn_ours && !game->p(0).body.ours);
 }
 
-// Four weapons are ours, one each; every other weapon of the game stays its own.
+// Each of the game's eleven is one of ours; a mission pack's stays the pack's.
 TEST(one_of_ours_stands_for_one_weapon) {
   int ours = 0;
   for (int w = 0; w < sv::kSqWeaponCount; w++) {
@@ -171,20 +176,58 @@ TEST(one_of_ours_stands_for_one_weapon) {
     ours++;
     for (int v = 0; v < w; v++) CHECK(sv::sq_own_arm(v) != a);
   }
-  CHECK(ours == 4);
+  CHECK(ours == 11);
 }
 
 TEST(ours_fire_at_our_clock_for_our_rounds) {
   for (const Gun& g : kGuns) {
     auto d = stage("se");
     arm(*d, g.item, g.key, g.weapon);
-    d->p(0).body.ammo[static_cast<int>(g.ammo)] = 50;
     const gc::OwnArm& a = *gc::own_arm(g.ours);
+    const int had = 6 * a.cost;
+    d->p(0).body.ammo[static_cast<int>(g.ammo)] = had;
     const double between = clock_of(*d, g.ammo);
     CHECK_MSG(std::fabs(between - static_cast<double>(a.refire_s)) < 0.051,
               std::string(g.ours) + " fires each " + std::to_string(between) + " s");
-    CHECK_MSG(ammo(d->p(0).body, g.ammo) == 50 - 5 * a.cost, g.ours);
+    // The minigun's barrels run down after the trigger is let go: one shot more leaves them.
+    const int shots = g.weapon == sv::SqWeapon::chaingun ? 6 : 5;
+    CHECK_MSG(ammo(d->p(0).body, g.ammo) == had - shots * a.cost, g.ours);
   }
+}
+
+// What each shot takes of who it meets at a hand's breadth: a bullet, a bolt, the rail, the ball.
+TEST(the_other_guns_land_our_damage) {
+  for (size_t k = 4; k < std::size(kGuns); k++) {
+    const Gun& g = kGuns[k];
+    auto d = stage("se");
+    arm(*d, g.item, g.key, g.weapon);
+    const gc::OwnArm& a = *gc::own_arm(g.ours);
+    d->p(0).body.ammo[static_cast<int>(g.ammo)] = a.cost;
+    d->at[1] = {-540, 0, 24};
+    for (int i = 0; i < 20; i++) tick(*d, 0);
+    d->p(1).health = 1000, d->p(1).body.max_health = 1000;  // none of it wears off
+    for (int i = 0; i < 120 && ammo(d->p(0).body, g.ammo) == a.cost; i++)
+      tick(*d, sh::kButtonAttack);
+    for (int i = 0; i < 60; i++) tick(*d, 0);
+    const float lost = 1000 - d->p(1).health;
+    CHECK_MSG(lost == static_cast<float>(a.count) * a.damage,
+              std::string(g.ours) + " took " + std::to_string(lost));
+  }
+}
+
+// The pistol, always carried: no rounds, one bullet a shot, at its own clock.
+TEST(our_pistol_needs_no_rounds) {
+  auto d = stage("se");
+  for (int i = 0; i < 60; i++) tick(*d, 0, 0, 1);
+  CHECK(d->p(0).hand.weapon == static_cast<int>(sv::SqWeapon::blaster));
+  const gc::OwnArm& a = *gc::own_arm("pistol");
+  d->at[1] = {-540, 0, 24};
+  for (int i = 0; i < 20; i++) tick(*d, 0);
+  d->p(1).health = 1000;
+  const double began = d->s().level_time;
+  while (d->s().level_time - began < 3) tick(*d, sh::kButtonAttack);
+  const auto shots = static_cast<double>((1000 - d->p(1).health) / a.damage);
+  CHECK_MSG(std::fabs(shots - 3 / static_cast<double>(a.refire_s)) <= 1.5, std::to_string(shots));
 }
 
 TEST(what_flies_carries_our_numbers) {
@@ -252,6 +295,11 @@ TEST(items_give_our_amounts_up_to_our_most) {
   CHECK(take("ammo_rockets") &&
         ammo(b, sv::SqAmmo::rockets) == gc::own_ammo(gc::OwnAmmoKind::rockets)->box);
 
+  CHECK(take("ammo_bullets") &&
+        ammo(b, sv::SqAmmo::bullets) == gc::own_ammo(gc::OwnAmmoKind::bullets)->box);
+  CHECK(take("ammo_slugs") &&
+        ammo(b, sv::SqAmmo::slugs) == gc::own_ammo(gc::OwnAmmoKind::slugs)->box);
+
   CHECK(take("item_armor_shard") && b.armour_count == 5);
   CHECK(take("item_armor_jacket") && b.armour_count == 55);
   CHECK(take("item_armor_combat") && b.armour_count == 155);
@@ -268,9 +316,6 @@ TEST(items_give_our_amounts_up_to_our_most) {
 
   // What is not ours stays the game's own.
   sv::SqBody game = sv::sq_new_body();
-  for (const char* item : {"ammo_bullets", "ammo_cells", "ammo_slugs", "weapon_railgun"}) {
-    CHECK(take(item) && sv::sq_pick_up(sv::sq_item(item), game, true, 0, 0));
-    for (const sv::SqAmmo a : {sv::SqAmmo::bullets, sv::SqAmmo::cells, sv::SqAmmo::slugs})
-      CHECK_MSG(ammo(b, a) == ammo(game, a), item);
-  }
+  for (const char* item : {"item_quad", "item_adrenaline"})
+    CHECK_MSG(sv::sq_pick_up(sv::sq_item(item), game, true, 0, 0) == take(item), item);
 }

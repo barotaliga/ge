@@ -577,6 +577,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     g.now.frame_b = frame_b;
     g.now.blend = blend;
     g.now.scale = p.scale;
+    if (!k.held_at.empty()) hold_in_place(k.held_at, g.now);
     const auto last = m.last_pose.find(p.entity);
     if (ragdolls != nullptr && k.ragdoll != nullptr && k.spare != ModelKind::kNone &&
         p.entity > 0 && p.entity < kCarriedEntity && g.model < m.shapes.size() &&
