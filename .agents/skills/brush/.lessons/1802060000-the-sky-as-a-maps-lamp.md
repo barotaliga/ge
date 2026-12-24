@@ -5,7 +5,7 @@ scope: kits/brush/app/bsp_living.cpp, kits/brush/living_lamps.cpp, games/shooter
 concepts: [sky-dome, living-sky, sky-on-map, living-key, dm3-yard, mood-gain]
 ---
 
-The dome is part of `living_key`, so another `r_skies_pick` or another `LivingLook::sky` at load is
+The dome is part of `living_key`, so another map sky or another `LivingLook::sky` at load is
 another light: 6 to 16 minutes a map in the debug build. To try a strength, override
 `Options::living_sky` alone (a throwaway environment variable in `step_living`) and draw again from
 the kept field: a minute a picture.

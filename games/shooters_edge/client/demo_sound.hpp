@@ -68,6 +68,8 @@
 
 namespace shooters_edge::client {
 
+struct ClientModule;
+
 inline constexpr float kDemoVolume = 0.7f;    // the master volume a demo is heard at by default
 inline constexpr int kDemoChannels = 16;      // the effects' sounds at once
 inline constexpr int kDemoLoopChannels = 10;  // the level's and the entities' loops at once
@@ -117,6 +119,8 @@ class DemoSounds {
   // the search path's first sources are that game's own (classic remix's other game, mounted under
   // the played game's), so a name both games ship is read as that game's copy, not the played
   // game's over it (`items/damage.wav`, `player/gasp1.wav`); 0 when it is the played game.
+  // The played game's module may pair its sounds itself (`ClientModule::heard_as`, taken from the
+  // state's module at each `level`).
   void hear_as(std::string_view game, size_t theirs = 0);
   // Our own weapons' sounds (classic/own_sounds.hpp) in place of the game's while `*on`: the rules
   // play with our own things (`cr_items se`); null: never. Followed as it changes.
@@ -152,6 +156,11 @@ class DemoSounds {
   // The client's own sound by name (an entity's event: DemoSound::name).
   const ge::audio::Pcm* by_name(const DemoState& s, const DemoSound& d);
   const ge::audio::Pcm* load(const std::string& name);  // as the game names it
+  // The recording `name` read, once, and kept by it; `paired`: the name is the heard game's, by the
+  // module's pairs, so that game's own copy is read first whatever the sound is.
+  const ge::audio::Pcm* read_named(const std::string& name, bool paired);
+  // The module that pairs its own sounds with the game heard now; null: the shared pairs.
+  const ClientModule* pairs() const;
   void relist(bool count);  // the list's recordings read again, missing ones counted when `count`
   // The loops the entities carry (DemoEntity::loop): each started, changed or stopped with them,
   // as loud as its entity says now.
@@ -225,13 +234,14 @@ class DemoSounds {
   std::string last_step_;
   uint32_t steps_heard_ = 0;
   const ge::audio::Pcm* step_sound(const DemoState& s, const DemoSound& d);
-  bool listed_enhanced_ = false;      // the switch as the list was read
-  const bool* own_things_ = nullptr;  // own_from's
-  bool listed_own_ = false;           // the same as the list was read
-  std::filesystem::path cache_;       // the packs' cache folder ("" none)
-  bool cache_known_ = false;          // looked for (or given)
-  std::string heard_;                 // the game every sound is heard as ("" each its own)
-  size_t theirs_ = 0;                 // the heard game's own sources, first on the path (hear_as)
+  bool listed_enhanced_ = false;          // the switch as the list was read
+  const bool* own_things_ = nullptr;      // own_from's
+  bool listed_own_ = false;               // the same as the list was read
+  std::filesystem::path cache_;           // the packs' cache folder ("" none)
+  bool cache_known_ = false;              // looked for (or given)
+  std::string heard_;                     // the game every sound is heard as ("" each its own)
+  const ClientModule* module_ = nullptr;  // the played game's, off the state's level
+  size_t theirs_ = 0;  // the heard game's own sources, first on the path (hear_as)
 };
 
 // SOUNDS STOPPED BUT NOT YET SILENT: a stopped voice fades for a while on the render thread,

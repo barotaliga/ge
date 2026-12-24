@@ -16,6 +16,7 @@
 #include <string_view>
 #include <utility>
 
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -195,6 +196,8 @@ int count_down_seconds(std::string_view centre) {
 }  // namespace
 
 VoiceStanding demo_voice_standing(const DemoState& ds, DemoVoiceClock& clock) {
+  if (ds.module != nullptr && ds.module->voice_standing != nullptr)
+    if (VoiceStanding its; ds.module->voice_standing(ds, its)) return its;
   VoiceStanding s;
   if (ds.map.empty()) return s;
   if (clock.levels != ds.levels) clock = {ds.levels, ds.time};

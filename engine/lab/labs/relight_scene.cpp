@@ -275,6 +275,16 @@ World yard_world() {
   return w;
 }
 
+void add_room_behind_sky(World& w) {
+  constexpr double kPink[3] = {1, 0.05, 1};
+  w.textures.push_back(stone(5, kPink, false));
+  w.textures.back().stuff = Stuff::lava;  // shown as bright as it is, whatever the light
+  w.scene.materials.push_back({{0, 0, 0}, {0, 0, 0}, false});
+  const double lo[3] = {-4, 6, -5}, hi[3] = {4, 9, 0};
+  box(w, lo, hi, 4, false, 4);
+  w.scene.tri_chart.assign(w.scene.triangles(), bake::kNoChart);
+}
+
 relight::MoodSample mood_of(const World& w) {
   if (w.light.empty()) return {};
   return [&w](uint32_t tri, const double p[3], float rgb[3]) {
