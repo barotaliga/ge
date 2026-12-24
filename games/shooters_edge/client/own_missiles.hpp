@@ -10,9 +10,8 @@
 //   nail at 1000 units/s, a rocket at 1000 (2000 under the midair rule). A grenade leaves from the
 //   origin at 600 along the view and 200 along the view's up, spins at 300 degrees/s on each axis,
 //   falls under the server's gravity and bounces off the world keeping half its speed into it.
-//   Our own weapons' (`cr_items se`: `OwnShot::speed` the weapon's row's) leave as the server's
-//   rules launch by row: each 8 ahead of the eye and 8 under it, a nail and a rocket along the view
-//   at that speed, a grenade at it with 200 straight up added.
+//   Our own weapons' (`cr_items se`) leave 8 ahead of the eye and 8 under it at the row's speed
+//   (`OwnShot::speed`), a grenade with 200 straight up added.
 // - ITS AGE: a shot is thrown when its command is shown (the weapon's shown command), so it is
 //   dated back by the commands sent since and placed where it has flown by now.
 // - WHEN IT SHOWS: from the moment the server's own copy would have been fired for it (the round
@@ -47,9 +46,8 @@
 //   behind, takes it on from its path.
 // - A WALL stops a nail, a bolt, a ball or a rocket: the stand-in goes (the server's hit is the
 //   one drawn).
-// - AT MOST `kOwnMissilesMost` fly; a new one replaces the one farthest from the player.
-// - NONE with the setting off, or when the server measures no ping (a game on this machine,
-//   where the server's copy is not late).
+// - AT MOST `kOwnMissilesMost` fly, a new one replacing the farthest; NONE with the setting off, or
+//   when the server measures no ping (a game on this machine: its copy is not late).
 //
 // Drawn (`own_missiles_draw`) as entities on `DemoState::own_missiles` with each one's number, so
 // the window draws them and their trails as it does the server's (demo_video.hpp's `demo_placed`,

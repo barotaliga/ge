@@ -39,25 +39,23 @@
 // them in. Dissolution of Eternity moves the axe to 2048 and adds the lava nailguns (4096, 8192),
 // the multi launchers (16384, 32768) and the plasma gun (65536: one bolt a press, refire 1 s, no
 // firing frame shown), each firing as its base gun does from the ammunition the bar shows; its
-// four ammunition counts change meaning when the weapon in hand crosses 4096, so a change of
-// weapon there (a key, a cycle, a switch when empty) is not predicted: the weapon is unknown
-// (`kWeaponUnknown`) until the server's next state says.
+// four ammunition counts change meaning when the weapon in hand crosses 4096, so a change there is
+// not predicted: the weapon is unknown (`kWeaponUnknown`) until the server's next state says.
 //
 // OUR OWN WEAPONS' RULES (`WeaponRules::own`: a server that plays with our own weapons, flag 4 of
 // the state). Each weapon fires by its row of classic/own_arsenal.hpp on the clock alone, with no
 // thinks and no frames (`frame` stays 0 and the hand plays its own shot): the refire and the cost
-// are the row's, the double shotgun and the heavy nailgun have no half shot, and a weapon left
-// with less than a shot costs is changed for the best one at once. A nail or beam held keeps its
-// pace whatever the commands' length: a shot at most 0.05 s late counts from when it was due.
-// `step` is 1 while such a weapon runs, else 0; no server sends it, so the client sets it from the
-// acknowledged command's attack button. Each cell of the beam is a shot with no sound of its own
-// (`WeaponSound::none`) beside its hum's event. `w_rank` is not read, as the server's rules do not.
+// are the row's, nothing has a half shot, and a weapon with less than a shot left is changed for the
+// best one at once (`w_rank` unread, as by the server). A nail or beam held keeps its pace: a shot
+// at most 0.05 s late counts from when it was due. `step` is 1 while such a weapon runs, else 0; no
+// server sends it, so the client sets it from the acknowledged command's attack button. Each cell
+// of the beam is a shot with no sound (`WeaponSound::none`) beside its hum's event.
 //
 // ge:summary Quake's held weapon predicted on the client: the clock, thinks, refire, ammo, sounds
 // ge:keywords weapon-prediction predict weapon-clock attack-finished think-step weaponframe
 // ge:keywords nailgun super-nailgun lightning axe shotgun refire best-weapon w-rank impulse
 // ge:keywords predicted-sound mvd-weapon-prediction mission-pack scourge-of-armagon laser-cannon
-// ge:keywords own-weapons cr_items mjolnir proximity-gun dissolution-of-eternity lava-nailgun multi-rocket plasma-gun
+// ge:keywords own-weapons cr_items mjolnir proximity-gun lava-nailgun multi-rocket plasma-gun
 // ge:skill classic net
 // ge:test tests/classic_weapon_predict_test.cpp
 #pragma once
