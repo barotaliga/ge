@@ -189,9 +189,10 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   if (!riding) w.ride_since = -1;
   if (riding && w.ride_since < 0) w.ride_since = t;
   // On a lift that stands under him he plans again soon: it may want its button (below).
-  const bool stands =
-      carried && s.sv.edicts[static_cast<size_t>(me_e.groundentity)].velocity.z == 0;
-  if (riding && t - w.ride_since < (stands ? kWayStands_s : kWayRide_s)) return;
+  const Vec3f borne =
+      carried ? s.sv.edicts[static_cast<size_t>(me_e.groundentity)].velocity : Vec3f{};
+  const bool stands = carried && dot(borne, borne) == 0;
+  if (riding && !way_ride_replans(borne, carried, t - w.ride_since)) return;
   // Nor in the air: thrown off a fast plat at e1m8's low pull he planned from over its shaft, back
   // down it, and landed on its top with that plan, to and fro for minutes.
   if (f.objective >= 0 && (me_e.flags & sh::kFlagOnGround) == 0 &&
@@ -1509,6 +1510,11 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
 
 double way_prey_run(double tick, int last, int prey, double t) {
   return tick >= 0 && prey == last && t - tick < kWayPreyGap_s ? t - tick : 0;
+}
+
+bool way_ride_replans(Vec3f borne, bool carried, double since) {
+  if (borne.x != 0 || borne.y != 0) return false;
+  return since >= (carried && borne.z == 0 ? kWayStands_s : kWayRide_s);
 }
 
 void way_wet_kill(WayThrough& w, const ge::shooterbots::BotView& s) {

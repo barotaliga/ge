@@ -624,6 +624,11 @@ bool way_touch(const WayThrough& w, const ge::shooterbots::BotView& s, int me, s
 // turns to and from every plan (jail1's infantry behind the bars, an explore between) is chased
 // all along; one who was another's moment ago starts at nothing.
 double way_prey_run(double tick, int last, int prey, double t);
+// Whether one riding a mover (or a ladder, not `carried`) since `since` seconds plans again, the
+// mover going at `borne`: soon on one that stands, late on one going up or down, never on one that
+// bears him across. Halfway no node of its own is near, and the plan made there began on the ledge
+// under it: e3m4's train was stepped off over the pool time after time, ten minutes of it.
+bool way_ride_replans(Vec3f borne, bool carried, double since);
 // Notes a monster's health; true when it has less than it once had (he, or another, has hurt it).
 bool way_note_wound(WayThrough& w, int e, float health);
 // The last one chased is dead: the fish's shared clock (`wet_spent`) starts again.
