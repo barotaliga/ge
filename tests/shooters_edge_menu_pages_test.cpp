@@ -562,6 +562,10 @@ TEST(classic_remix_is_one_page_of_the_cr_settings) {
   CHECK(w.con.cvars().find("cr_items")->value == "q1");
   for (const MenuEvent& e : m.input(right)) sm::apply_event(e, m, host);
   CHECK(w.con.cvars().find("cr_items")->value == "q2");
+  for (const char* next : {"q3", "rtcw"}) {
+    for (const MenuEvent& e : m.input(right)) sm::apply_event(e, m, host);
+    CHECK(w.con.cvars().find("cr_items")->value == next);
+  }
   for (const MenuEvent& e : m.input(right)) sm::apply_event(e, m, host);
   CHECK(w.con.cvars().find("cr_items")->value == "se");  // SHOOTER'S EDGE's own
   // Past it, it wraps back to the game's own: the cvar set to nothing, not shown.
@@ -569,7 +573,7 @@ TEST(classic_remix_is_one_page_of_the_cr_settings) {
   CHECK(w.con.cvars().find("cr_items")->value.empty());
 }
 
-// The figures may be any game's; the sounds are paired by table, so the shared row offers two games
+// The figures may be any game's; the sounds are paired by table, so the shared row offers those
 // and a game that pairs Quake III Arena's too gives its own row the whole list.
 TEST(classic_remix_offers_the_games_each_part_can_wear) {
   Menu m = sm::build_menu();
@@ -578,7 +582,10 @@ TEST(classic_remix_offers_the_games_each_part_can_wear) {
     return row != nullptr && std::ranges::count(row->choices, std::string(name)) == 1;
   };
   CHECK(offers("cr_player", "QUAKE III ARENA"));
+  CHECK(offers("cr_player", "WOLFENSTEIN"));
+  CHECK(offers("cr_physics", "WOLFENSTEIN"));
   CHECK(offers("cr_sounds", "QUAKE II"));
+  CHECK(offers("cr_sounds", "WOLFENSTEIN"));
   CHECK(!offers("cr_sounds", "QUAKE III ARENA"));
   CHECK(std::ranges::count(sm::remix_choices(), "q3", &sm::Choice::value) == 1);
 }

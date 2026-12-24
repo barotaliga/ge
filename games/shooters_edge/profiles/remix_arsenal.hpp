@@ -526,10 +526,11 @@ struct RemixFigure {
 // Quake III Arena's and Return to Castle Wolfenstein's players wear the others' one-piece figures
 // (its window draws them, q3/client/q3_worn_figure.hpp); the others wear its default figure, its
 // three parts joined into one (a `file` ending in a slash names the figure's folder:
-// classic/figure_parts.hpp).
+// classic/figure_parts.hpp), and all three Return to Castle Wolfenstein's soldier, his body on
+// bones baked the same way in the skin `skin` names (classic/figure_bones.hpp).
 inline constexpr std::array<RemixFigure,
                             remix_rows(2, SE_REMIX_Q1_Q2, SE_REMIX_Q1_Q3, SE_REMIX_Q2_Q3) +
-                                remix_rows(1, SE_REMIX_RTCW_Q1, SE_REMIX_RTCW_Q2, SE_REMIX_RTCW_Q3)>
+                                remix_rows(2, SE_REMIX_RTCW_Q1, SE_REMIX_RTCW_Q2, SE_REMIX_RTCW_Q3)>
     kRemixFigures{
 #if SE_REMIX_Q1_Q2
         RemixFigure{"q1", "q2", "male", "", ""},
@@ -545,12 +546,15 @@ inline constexpr std::array<RemixFigure,
 #endif
 #if SE_REMIX_RTCW_Q1
         RemixFigure{"rtcw", "q1", "q1", "progs/player.mdl", ""},
+        RemixFigure{"q1", "rtcw", "soldier", "models/players/multi/", "bluesoldier1"},
 #endif
 #if SE_REMIX_RTCW_Q2
         RemixFigure{"rtcw", "q2", "male", "", "grunt"},
+        RemixFigure{"q2", "rtcw", "soldier", "models/players/multi/", "bluesoldier1"},
 #endif
 #if SE_REMIX_RTCW_Q3
         RemixFigure{"rtcw", "q3", "sarge", "models/players/sarge/", ""},
+        RemixFigure{"q3", "rtcw", "soldier", "models/players/multi/", "bluesoldier1"},
 #endif
     };
 
@@ -570,6 +574,12 @@ constexpr const RemixFigure* remix_figure(std::string_view played, std::string_v
 // rules' move told Quake II's (300 and 6, the air steered at 1 by the whole wish, the landing
 // pause, `pm_collision 2`) or Quake III Arena's; Quake II's, Quake III Arena's and Return to Castle
 // Wolfenstein's told another game's by `sv_physics` (`q2_feel_as`, `q3_physics_as`).
+//
+// Return to Castle Wolfenstein's numbers were read off the running game, its player's velocity
+// frame by frame: a run of 256 on Quake III Arena's friction (6) and acceleration (10), the air
+// steered at 1, a swim of 160 on water that brakes at 1 and pushes at 4, and jumps no closer than
+// 0.85 s apart: on level ground a landing pause of 175 ms, which Quake's and Quake II's moves
+// give as their own 144. Its sprint has no key in the others and is left out.
 struct RemixPhysics {
   std::string_view played;   // the game whose rules play
   std::string_view physics;  // the game whose physics they take (it needs none of its content)
@@ -596,17 +606,23 @@ inline constexpr std::string_view kQ3PhysicsAsQ2[] = {"set sv_physics \"q2\""};
 #endif
 #if SE_REMIX_RTCW_Q1
 inline constexpr std::string_view kRtcwPhysicsAsQ1[] = {"set sv_physics \"q1\""};
+inline constexpr std::string_view kQ1PhysicsAsRtcw[] = {
+    "sv_maxspeed 256",  "sv_friction 6",      "pm_airaccel 1",        "pm_airwish 0",
+    "pm_landpause 1",   "sv_waterfriction 1", "sv_wateraccelerate 4", "pm_swimscale 0.625",
+    "pm_waterjump 350", "pm_collision 3",     "set sv_falldamage 1"};
 #endif
 #if SE_REMIX_RTCW_Q2
 inline constexpr std::string_view kRtcwPhysicsAsQ2[] = {"set sv_physics \"q2\""};
+inline constexpr std::string_view kQ2PhysicsAsRtcw[] = {"set sv_physics \"rtcw\""};
 #endif
 #if SE_REMIX_RTCW_Q3
 inline constexpr std::string_view kRtcwPhysicsAsQ3[] = {"set sv_physics \"q3\""};
+inline constexpr std::string_view kQ3PhysicsAsRtcw[] = {"set sv_physics \"rtcw\""};
 #endif
 
 inline constexpr std::array<RemixPhysics,
                             remix_rows(2, SE_REMIX_Q1_Q2, SE_REMIX_Q1_Q3, SE_REMIX_Q2_Q3) +
-                                remix_rows(1, SE_REMIX_RTCW_Q1, SE_REMIX_RTCW_Q2, SE_REMIX_RTCW_Q3)>
+                                remix_rows(2, SE_REMIX_RTCW_Q1, SE_REMIX_RTCW_Q2, SE_REMIX_RTCW_Q3)>
     kRemixPhysics{
 #if SE_REMIX_Q1_Q2
         RemixPhysics{"q1", "q2", kQ1PhysicsAsQ2},     RemixPhysics{"q2", "q1", kQ2PhysicsAsQ1},
@@ -618,19 +634,23 @@ inline constexpr std::array<RemixPhysics,
         RemixPhysics{"q2", "q3", kQ2PhysicsAsQ3},     RemixPhysics{"q3", "q2", kQ3PhysicsAsQ2},
 #endif
 #if SE_REMIX_RTCW_Q1
-        RemixPhysics{"rtcw", "q1", kRtcwPhysicsAsQ1},
+        RemixPhysics{"rtcw", "q1", kRtcwPhysicsAsQ1}, RemixPhysics{"q1", "rtcw", kQ1PhysicsAsRtcw},
 #endif
 #if SE_REMIX_RTCW_Q2
-        RemixPhysics{"rtcw", "q2", kRtcwPhysicsAsQ2},
+        RemixPhysics{"rtcw", "q2", kRtcwPhysicsAsQ2}, RemixPhysics{"q2", "rtcw", kQ2PhysicsAsRtcw},
 #endif
 #if SE_REMIX_RTCW_Q3
-        RemixPhysics{"rtcw", "q3", kRtcwPhysicsAsQ3},
+        RemixPhysics{"rtcw", "q3", kRtcwPhysicsAsQ3}, RemixPhysics{"q3", "rtcw", kQ3PhysicsAsRtcw},
 #endif
     };
 
 // The game a physics id names, as a player reads it ("" for none).
 constexpr std::string_view physics_game(std::string_view id) {
-  return id == "q1" ? "Quake" : id == "q2" ? "Quake II" : id == "q3" ? "Quake III Arena" : "";
+  return id == "q1"     ? "Quake"
+         : id == "q2"   ? "Quake II"
+         : id == "q3"   ? "Quake III Arena"
+         : id == "rtcw" ? "Return to Castle Wolfenstein"
+                        : "";
 }
 
 // The physics `played`'s rules take as `physics`'s, or null (the same game, or no row).
@@ -656,6 +676,10 @@ inline constexpr MoveFeel kQ1Feel{320, 4, 10, false, 0.7f, 4, 310, false, true, 
 #if SE_REMIX_Q2_Q3
 inline constexpr MoveFeel kQ3FeelOnQ2{320, 6, 0, false, 0.5f, 1, 350, true, false, 3, 0};
 #endif
+// Return to Castle Wolfenstein's: slower than either, with the landing pause.
+#if SE_REMIX_RTCW_Q2
+inline constexpr MoveFeel kRtcwFeelOnQ2{256, 6, 0, true, 0.625f, 1, 350, true, false, 3, 0};
+#endif
 
 // The feel Quake II's move takes for `physics` (its `sv_physics`), or null: its own.
 constexpr const MoveFeel* q2_feel_as(std::string_view physics) {
@@ -664,6 +688,9 @@ constexpr const MoveFeel* q2_feel_as(std::string_view physics) {
 #endif
 #if SE_REMIX_Q2_Q3
   if (physics == "q3") return &kQ3FeelOnQ2;
+#endif
+#if SE_REMIX_RTCW_Q2
+  if (physics == "rtcw") return &kRtcwFeelOnQ2;
 #endif
   (void)physics;
   return nullptr;
@@ -686,12 +713,19 @@ inline constexpr Q3Physics kQ1PhysicsOnQ3{
 inline constexpr Q3Physics kQ2PhysicsOnQ3{
     {6, 100, 10, 1, 0, 0.5f, 1, 350, 10, true, 144, 200}, 300, 2};
 #endif
+#if SE_REMIX_RTCW_Q3
+inline constexpr Q3Physics kRtcwPhysicsOnQ3{
+    {6, 100, 10, 1, 0, 0.625f, 1, 350, 4, false, 175, 175}, 256, 3};
+#endif
 constexpr const Q3Physics* q3_physics_as(std::string_view physics) {
 #if SE_REMIX_Q1_Q3
   if (physics == "q1") return &kQ1PhysicsOnQ3;
 #endif
 #if SE_REMIX_Q2_Q3
   if (physics == "q2") return &kQ2PhysicsOnQ3;
+#endif
+#if SE_REMIX_RTCW_Q3
+  if (physics == "rtcw") return &kRtcwPhysicsOnQ3;
 #endif
   (void)physics;
   return nullptr;

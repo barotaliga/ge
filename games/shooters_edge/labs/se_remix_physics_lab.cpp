@@ -3,8 +3,9 @@
 // physics on it (profiles/remix_arsenal.hpp's `kRemixPhysics`): the running speed, friction, the
 // air, the landing and the water, and that game's collision set under the body
 // (shooter/collision_sets.hpp: its slide, its steps, its ground check, traced by the rules that
-// go with it). Three bodies (Quake's, Quake II's, Quake III Arena's) under three physics: nine
-// pairings, each run through the same scripts by one interface (`Body`).
+// go with it). Three bodies (Quake's, Quake II's, Quake III Arena's) under four physics (theirs
+// and Return to Castle Wolfenstein's): twelve pairings, each run through the same scripts by one
+// interface (`Body`).
 //
 // THE RUN: on a flat floor of brushes a scripted player runs forward for a second, then
 // strafe-jumps weaving at the move's best angle for four; in a pool it swims forward for two.
@@ -81,6 +82,8 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr float kFloorHalf = 4088;
 
 constexpr std::string_view kGames[] = {"q1", "q2", "q3"};
+// Whose physics and boxes the three wear.
+constexpr std::string_view kWorn[] = {"q1", "q2", "q3", "rtcw"};
 
 // A solid box laid on the floor: a wall beside a gap, or a roof over a passage.
 struct Slab {
@@ -279,8 +282,11 @@ struct Q3Body : Body {
   bool grounded() const override { return ps.ground_entity != gc::kQ3EntityNone; }
 };
 
-// The collision set a pairing plays: the worn physics' own.
-const sh::CollisionSet& set_of(std::string_view physics) { return *sh::collision_set(physics); }
+// The collision set a pairing plays: the worn physics' own (Return to Castle Wolfenstein's is its
+// generation's, Quake III Arena's).
+const sh::CollisionSet& set_of(std::string_view physics) {
+  return *sh::collision_set(physics == "rtcw" ? "q3" : physics);
+}
 
 // `body`'s game on `f` wearing `physics`, the floor traced by the rules that go with the set
 // played, as a server sets them when the map starts. `boxes`: the boxes the players take
@@ -468,8 +474,9 @@ void sets_table(gl::Lab& lab) {
 }
 
 // THE BOXES (`cr_player_collision`): each game's rules handing their players each game's boxes.
-// Through a gap 31 wide only Quake III Arena's box (30 across) fits; under a roof 44 high only a
-// crouched box fits (Quake II's 28 tall, Quake III Arena's 40), and under one 32 high only Quake
+// Return to Castle Wolfenstein's is the widest (36) and tallest (72, 48 crouched). Through a gap 31
+// wide only Quake III Arena's box (30 across) fits; under a roof 44 high only a crouched box fits
+// (Quake II's 28 tall, Quake III Arena's 40), and under one 32 high only Quake
 // II's. Quake's box never crouches. Each run starts 60 short of the slabs and holds the keys for
 // four seconds; it passed when the box came out the far side.
 constexpr float kGap = 31, kRoofHigh = 44, kRoofLow = 32;
@@ -497,8 +504,8 @@ void boxes_shot(gl::Lab& lab) {
              "height over the feet (units)",
              960,
              420};
-  const sh::BodyBoxes* bodies[] = {&sh::kQ1Body, &sh::kQ2Body, &sh::kQ3Body};
-  for (int n = 0; n < 3; ++n) {
+  const sh::BodyBoxes* bodies[] = {&sh::kQ1Body, &sh::kQ2Body, &sh::kQ3Body, &sh::kRtcwBody};
+  for (int n = 0; n < 4; ++n) {
     const sh::BodyBoxes& b = *bodies[n];
     const double x0 = n * 80.0;
     const auto outline = [&](const char* what, float top) {
@@ -512,16 +519,18 @@ void boxes_shot(gl::Lab& lab) {
   }
   c.rules = {kRoofLow, kRoofHigh};
   const gl::Chart ch = gl::line_chart(c);
-  lab.shot({"boxes",
-            ch.title,
-            "Quake's, Quake II's and Quake III Arena's player boxes as the rules hand them under "
-            "cr_player_collision: the standing box, the crouched box (Quake has none) and the "
-            "dead box (Quake's is the standing one). The dashed lines are the roofs of the box "
-            "run: 32 and 44 over the floor.",
-            "Quake III Arena's box is two units narrower; only crouched boxes fit under 44, only "
-            "Quake II's under 32",
-            {}},
-           gl::to_picture(ch.plot));
+  lab.shot(
+      {"boxes",
+       ch.title,
+       "Each game's player boxes as the rules hand them under cr_player_collision: the standing "
+       "box, the crouched box (Quake has none) and the "
+       "dead box (Quake's is the standing one). The dashed lines are the roofs of the box "
+       "run: 32 and 44 over the floor.",
+       "Quake III Arena's box is two units narrower and Return to Castle Wolfenstein's four wider "
+       "and the tallest; only Quake II's and Quake III Arena's crouched fit under 44, only "
+       "Quake II's under 32",
+       {}},
+      gl::to_picture(ch.plot));
 }
 
 void boxes_table(gl::Lab& lab, std::string& error) {
@@ -542,7 +551,7 @@ void boxes_table(gl::Lab& lab, std::string& error) {
                       "crouched under a roof 44 high", "crouched under a roof 32 high"},
                      {}};
   for (const std::string_view rules : kGames)
-    for (const std::string_view body : kGames) {
+    for (const std::string_view body : kWorn) {
       const sh::BodyBoxes* boxes = sh::body_boxes(body);
       const auto fresh = [&](Floor& f) { return make_body(f, rules, rules, error, boxes); };
       const bool through = passes(*fresh(gap_floor), false);
@@ -570,14 +579,14 @@ void run(gl::Lab& lab) {
              "Read the brush writer's reason above. Skill: brush.");
     return;
   }
-  // The nine pairings, by physics then body, so the three that should move alike are neighbours.
+  // The twelve pairings, by physics then body, so the three that should move alike are neighbours.
   struct Pairing {
     std::string_view body, physics;
     std::string label, key;
     Run run, climb;
   };
   std::vector<Pairing> pairings;
-  for (const std::string_view physics : kGames)
+  for (const std::string_view physics : kWorn)
     for (const std::string_view body : kGames)
       pairings.push_back({body,
                           physics,
@@ -674,7 +683,7 @@ void run(gl::Lab& lab) {
   sets_table(lab);
   boxes_table(lab, error);
 
-  for (const std::string_view physics : kGames) {
+  for (const std::string_view physics : kWorn) {
     const std::string whose = std::string(pr::physics_game(physics));
     std::string upper = whose;
     for (char& ch : upper) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
