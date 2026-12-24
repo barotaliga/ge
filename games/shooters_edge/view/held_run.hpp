@@ -18,7 +18,7 @@
 //
 // ge:summary A held weapon's clip kept as its telling poses, uneven in time, and played back
 // ge:keywords held-weapon clip keyframes key_frames held_with_runs run_frames run_s run_end pieces
-// ge:keywords vertex-budget storage-buffer frames reload fire simplify fit_poses kSetBytes
+// ge:keywords vertex-budget storage-buffer frames reload fire simplify fit_poses set-bytes
 // ge:skill held-weapons
 // ge:test tests/shooters_edge_held_run_test.cpp
 #pragma once

@@ -79,10 +79,10 @@ constexpr OwnItemRow kOwnItemRows[] = {
     {"models/items/band/tris.md2", "load_yoke", 0, {0, 0, kHover}, kGear},
     {"models/items/pack/tris.md2", "load_frame", 0, {0, 0, kHover}, kGear},
 
-    // The mission packs': Quake's (the horn stands by its middle, 24 over the floor as its
-    // powers), then Quake II's.
-    {"progs/empathy.mdl", "power_thorns", 0, {0, 0, kPower}, kSpoils, true},
-    {"progs/horn.mdl", "call_horn", 0, {0, 0, kPower}, kSpoils, true},
+    // The mission packs': Quake's (placed as its powers are, but two of them on the floor
+    // itself), then Quake II's.
+    {"progs/empathy.mdl", "power_thorns", 0, {0, 0, kPower + 24}, kSpoils, true},
+    {"progs/horn.mdl", "call_horn", 0, {0, 0, kPower + 24}, kSpoils, true},
     {"progs/wetsuit.mdl", "power_breath", 0, {0, 0, kPower}, kPowers, true},
     {"progs/shield.mdl", "guard_parasol", 0, {0, 0, kPower}, kGear, true},
     {"progs/beltup.mdl", "power_flight", 0, {0, 0, kPower}, kPowers, true},

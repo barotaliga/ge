@@ -11,7 +11,7 @@ source ../view/ricochet_gun/build.py 64857813bc3bb1bc
 source ../view/pulse_cannon/build.py dbb3f3b4b4981a8f
 source ../view/heavy_pistol/build.py bab4585ee1407ac3
 source ../view/submachine_gun/build.py 161a8a064e51fb33
-source ../view/silent_gun/build.py 53c84ba6b896bc7d
+source ../view/silent_gun/build.py ad9fb84f6832e1a3
 source ../view/automatic_rifle/build.py 82d505b1fb33aeef
 source ../view/scoped_rifle/build.py 024aa734adc8a21c
 source ../view/night_rifle/build.py b7fff190f6eaa417
