@@ -133,7 +133,7 @@ struct GlassMover {
 // far along each pixel's mirrored ray the level is met, so an edge in a pane is the level's own and
 // the kept room only gives the colour there. The stencil says whose plane a pixel is.
 struct GlassShape {
-  static constexpr size_t kMost = 4;  // planes a frame
+  static constexpr size_t kMost = 8;  // planes a frame
   struct Plane {
     double normal[3] = {0, 0, 0}, from = 0;
     bool made = false;
@@ -221,9 +221,9 @@ void set_glass(gpu::Device& device, Glass& glass, const glass::Plan& plan,
 // The level as its kept rooms show it: every triangle the game draws into a room's face (no sky, no
 // pane, no figure), corners xyz in world m, those that never move first (`still` corners) and each
 // moving part's in one run, at its own place. `sky`: the faces the level shows its sky on, which
-// hide whatever of it lies behind them; left out, that shows in the mirror. No corners: the
-// mirrored rays are searched for in the kept rooms, which is dearer and leaves ragged edges. After
-// or before set_glass, once a level.
+// hide whatever of it lies behind them; left out, that shows in the mirror. No corners:
+// where a mirrored ray ends is guessed from the kept rooms, which leaves loose edges. After or
+// before set_glass, once a level.
 void set_glass_level(gpu::Device& device, Glass& glass, std::span<const float> corners,
                      uint32_t still, std::span<const float> sky = {});
 
