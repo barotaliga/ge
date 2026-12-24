@@ -1300,9 +1300,9 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   `classic`) renames every model and sound as the players are told it, stands each item where
   that game stands it, and the window colours the classic models through the classic palette
   and spreads Quake II hand's firing frames over the classic view models' own.
-  Return to Castle Wolfenstein's rules wear them as shots alone so far (`sv_wear q1`, `q2` or `q3`,
-  which `cr_items` sets, `rtcw/defs/rtcw_worn_arms.hpp`): its own guns in the hands, the other game's
-  numbers out of them.
+  Return to Castle Wolfenstein's rules fire them with nothing renamed (`sv_wear q1`, `q2` or `q3`,
+  set by `cr_items`; `rtcw/defs/rtcw_worn_arms.hpp`), and its window draws and sounds each by the arm's name off the
+  remix's packs (`rtcw/client/rtcw_worn_looks.hpp`): in every hand, in the air and on the bar.
   The players' figure is a part of its own: `cr_player` (empty each game's own, `q1`
   Quake's, `q2` Quake II's) draws every player as that game's figure, its frames
   played from the played game's by kind (Quake II's marine with its weapon in hand on the

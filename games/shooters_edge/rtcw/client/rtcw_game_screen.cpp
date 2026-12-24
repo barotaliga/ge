@@ -22,8 +22,10 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/directed_music.hpp"
 #include "shooters_edge/client/map_line.hpp"
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_own_hands.hpp"
+#include "shooters_edge/rtcw/client/rtcw_worn_pictures.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_hud_connection.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
@@ -100,10 +102,18 @@ void RtcwGameScreen::pictures(const ClassicPictures& pics) {
   tell_language_files();
 }
 
+void RtcwGameScreen::remix_reset(const RemixFiles& remix) {
+  worn_files_ = remix.state.on && !remix.files.vfs.sources.empty()
+                    ? std::make_shared<const SearchPath>(remix.files)
+                    : nullptr;
+  opened_ = false;
+}
+
 void RtcwGameScreen::open_files() {
   if (opened_ || files_ == nullptr) return;
   opened_ = true;
   open_rtcw_hud_art(art, *files_, cache_);
+  if (worn_files_) art.open = rtcw_worn_pictures(worn_files_, std::move(art.open));
   auto files = std::make_shared<RtcwPlayFiles>();
   files->open = [from = *files_](const std::string& name, std::string& out) {
     std::vector<uint8_t> store;
@@ -111,9 +121,10 @@ void RtcwGameScreen::open_files() {
     out.assign(bytes.begin(), bytes.end());
     return !bytes.empty();
   };
-  files->has = [from = *files_](const std::string& name) {
+  files->has = [from = *files_, worn = worn_files_](const std::string& name) {
     std::vector<uint8_t> store;
-    return !find_file(from, name, store).empty();
+    return !find_file(from, name, store).empty() ||
+           (worn && !find_file(*worn, name, store).empty());
   };
   files->tags = std::make_shared<RtcwTagModels>(files->open);
   files->words = art.words;
@@ -293,6 +304,8 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     }
     memory.chosen = rtcw_play_weapon(view->release, memory.chosen);
   }
+  hud::RtcwHudWorn worn;
+  if (rtcw_worn_told(*view, art.open != nullptr && worn_files_ != nullptr, &worn)) in.worn = &worn;
   if (view->camera)
     for (const float y : {0.0f, kHigh - kBand}) {
       hud::RtcwHudOp& band = ops.emplace_back();

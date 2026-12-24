@@ -127,7 +127,7 @@ constexpr float kGap = 2;  // digits held to their right end stop this far befor
 
 // What is carried ends at the item's left edge; the slash stands before it, the clip before that.
 void draw_carried(const RtcwHudInput& in, const RtcwHudItem& item, RtcwHudOps& out) {
-  const int32_t n = carried_shown(*in.player);
+  const int32_t n = in.worn != nullptr ? -1 : carried_shown(*in.player);
   if (n < 0) return;
   constexpr float kSlashWide = 16, kSlashHigh = 28;
   const RtcwTint tint = faded(item.tint, in.on.alpha);
@@ -137,7 +137,9 @@ void draw_carried(const RtcwHudInput& in, const RtcwHudItem& item, RtcwHudOps& o
               tint);
 }
 void draw_clip(const RtcwHudInput& in, const RtcwHudItem& item, RtcwHudOps& out) {
-  const int32_t n = clip_shown(*in.player), beside = carried_shown(*in.player);
+  const bool worn = in.worn != nullptr;  // its one count stands at the end, no slash after it
+  const int32_t n = worn ? in.worn->rounds : clip_shown(*in.player);
+  const int32_t beside = worn ? -1 : carried_shown(*in.player);
   if (n < 0) return;
   const float right = item.at.x - (beside < 0 ? 0 : wide(beside, item.scale));
   put_digits(out, right - kGap - wide(n, item.scale), item.at.y, item.scale, n,
@@ -146,6 +148,7 @@ void draw_clip(const RtcwHudInput& in, const RtcwHudItem& item, RtcwHudOps& out)
 
 void draw_weapon(const RtcwHudInput& in, const RtcwHudItem& item, RtcwHudOps& out) {
   const gc::RtcwPlayerState& ps = *in.player;
+  if (rtcw_hud_worn_icon(in, item.at, out)) return;
   if (!in.on.icons || among(kNoIcon, ps.weapon)) return;
   const int32_t row = gc::rtcw_mp_find_weapon_item(ps.weapon);
   if (row <= 0) return;

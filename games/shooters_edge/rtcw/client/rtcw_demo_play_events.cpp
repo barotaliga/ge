@@ -227,6 +227,22 @@ bool page_told(Play& p, const Happened& h) {
   return true;
 }
 
+bool shoots(int32_t event) {
+  return event >= gc::kRtcwSpEventFire && event <= gc::kRtcwSpEventFireLast;
+}
+
+// Whether a worn beam goes on from its last shot, and is due to be heard again.
+void worn_beam_told(const Play& p, Seen& was, RtcwSoundAsk& ask) {
+  constexpr int32_t kStillOnMs = 250;
+  if (ask.worn->line != RtcwWornLine::kBeam) return;
+  ask.already_firing =
+      was.burned_ms != 0 && p.time_ms >= was.burned_ms && p.time_ms - was.burned_ms <= kStillOnMs;
+  was.burned_ms = p.time_ms;
+  if (ask.worn->again.empty() || ask.worn->again_ms <= 0) return;
+  ask.hisses = !ask.already_firing || p.time_ms - was.hissed_ms >= ask.worn->again_ms;
+  if (ask.hisses) was.hissed_ms = p.time_ms;
+}
+
 void event_heard(DemoState& s, Play& p, const Happened& h) {
   const Entity& e = *h.who;
   Seen& was = p.seen[size_t(e.number)];
@@ -254,6 +270,8 @@ void event_heard(DemoState& s, Play& p, const Happened& h) {
     ask.mounted = (e.flags & gc::kRtcwFlagMountedGun) != 0;
     ask.scripted_gun = h.scripted_gun;
     ask.already_firing = was.burned_ms != 0 && p.time_ms - was.burned_ms <= kStillBurningMs;
+    ask.worn = worn_by(p, e);
+    if (ask.worn != nullptr && shoots(h.event)) worn_beam_told(p, was, ask);
     ask.low_throw = e.apos.base[0] > 0;
     ask.match = p.release == gc::RtcwRelease::kMulti;
     ask.distance = distance_of(s, h);
@@ -281,6 +299,14 @@ int32_t event_of(gc::RtcwRelease release, int32_t told) {
        {kRtcwMatchGunMended, kRtcwMatchToldOne, kRtcwMatchGunFlesh, kRtcwMatchGunWall})
     if (e - kRtcwMatchOnly == told) return e;
   return 0;
+}
+
+const RtcwWornLook* worn_by(const Play& p, const Entity& e) {
+  if (!p.worn_heard) return nullptr;
+  const bool holds = e.type == gc::kRtcwTypePlayer && e.ai_character == 0 &&
+                     (e.flags & gc::kRtcwFlagMountedGun) == 0;
+  const bool sent = e.type != gc::kRtcwTypePlayer && e.damage_flags == gc::kRtcwWornMissile;
+  return holds || sent ? rtcw_worn_look(p.worn, e.weapon) : nullptr;
 }
 
 int32_t weapon_of(gc::RtcwRelease release, int32_t told) {

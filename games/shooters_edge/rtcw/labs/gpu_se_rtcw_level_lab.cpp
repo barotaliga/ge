@@ -43,6 +43,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/labs/gpu_world_views.hpp"
@@ -54,6 +55,7 @@
 #include "shooters_edge/rtcw/client/rtcw_effects.hpp"
 #include "shooters_edge/rtcw/client/rtcw_night.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
 #include "shooters_edge/rtcw/client/rtcw_zoom.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
@@ -316,6 +318,7 @@ void keep_scene(Level& level) {
   in.time_ms = game.level_time;
   in.wire = level.book.release == gc::RtcwRelease::kMulti;
   in.tags = level.tags.get();
+  in.worn = gc::rtcw_worn(level.staged.wear, level.book.release);
   if (level.scenes.size() >= level.kept) level.scenes.erase(level.scenes.begin());
   level.scenes.emplace_back();
   cl::rtcw_scene(level.book, in, &level.scenes.back());
@@ -510,6 +513,7 @@ cl::RtcwScene through_own_eye(cl::RtcwScene scene, gc::RtcwRelease release, int3
   for (cl::RtcwSceneFigure& f : scene.figures) {
     f.own = f.entity == 0;
     if (f.own) std::copy_n(f.origin, 3, scene.hand.lit_at);
+    if (f.own && weapon > 0 && release == gc::RtcwRelease::kSingle) f.weapon = weapon;
   }
   if (weapon <= 0) return scene;
   scene.night = cl::rtcw_sees_by_night(release, weapon, 1);
@@ -655,6 +659,32 @@ void run(gl::Lab& lab) {
              "next: point --content at the folder that holds main/");
     return;
   }
+  // The packs the pictures are read from: with `--remix`, the game's whose weapons are worn too.
+  cl::RemixFiles remix;
+  if (const std::string other = lab.arg("remix"); !other.empty()) {
+    cl::RemixState asked;
+    asked.on = true, asked.other = lab.arg("wear"), asked.other_basedir = other;
+    if (!cl::open_remix(remix, asked, "rtcw", root, "main", error, multiplayer)) {
+      lab.fail("se-rtcw-level: " + error,
+               "next: point --remix at the folder that holds the packs folder of --wear's game");
+      return;
+    }
+  }
+  if (remix.state.on) {
+    gl::LabTable lacks{"What the worn weapons name and the packs lack", {"weapon", "file"}, {}};
+    for (const cl::RtcwWornLook& look : cl::rtcw_worn_looks(lab.arg("wear")))
+      for (const std::string& file :
+           {look.view, look.held, look.missile, look.icon, look.fire, look.again, look.hum,
+            look.flight, look.bounce, look.blast, look.piece}) {
+        std::vector<uint8_t> store;
+        const std::string of = file.substr(0, file.find(':'));
+        if (!of.empty() && content::find_file(remix.files, of, store).empty() &&
+            !content::open_picture(remix.files, of))
+          lacks.rows.push_back({std::string(look.arm), file});
+      }
+    lab.table(lacks);
+  }
+  const cl::SearchPath& drawn = remix.state.on ? remix.files : files;
   const std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, name, error);
   if (!map) {
     lab.fail("se-rtcw-level: " + error, "next: name a map the packs hold (--map=escape1)");
@@ -737,7 +767,7 @@ void run(gl::Lab& lab) {
     models.listed = level.book.models;
     models.figures = level.book.figures;
     cl::WorldDrawPtr world =
-        cl::create_world_draw(d, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture, {},
+        cl::create_world_draw(d, drawn, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture, {},
                               error, models, cl::rtcw_adapter());
     if (!world) {
       std::string what = "se-rtcw-level: no world of ";
@@ -818,6 +848,7 @@ const gl::LabSpec kSpec{
          "half a second before the end a missile of this weapon number is sent off, or eight "
          "rounds"},
         {"wear", "", "whose weapons the players' fire as: q1, q2 or q3; empty: their own"},
+        {"remix", "", "the install of --wear's game; empty: its weapons are not in the picture"},
         {"at-body", "0",
          "N: that is done to another body, client N or after, from close by; the bodies looked at "
          "begin there too"},

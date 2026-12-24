@@ -1,0 +1,89 @@
+// ANOTHER GAME'S WEAPONS AMONG A LEVEL'S THINGS (`sv_wear`, rtcw_worn_looks.hpp): their models,
+// read off that game's packs when the level's files hold them (classic remix opens them under this
+// game's), each as this game's own drawing takes them.
+//
+//   RtcwWornThings worn;
+//   worn.read(read);                              // with the level's other things; most find none
+//   ThingsRead with = read;  with.pictures = &worn.pictures();   // for what is read beside them
+//   for (const RtcwWornThing& t : worn.all()) ...  t.held        // what a figure may hold
+//   worn.done();                                  // the pictures are the scene's now
+//   if (const RtcwWornThing* t = worn.find(scene.worn, weapon)) ...   // null: the weapon is itself
+//
+// - **One surface**: a model of the older families comes as one surface over the whole, its picture
+//   in its own palette (or its enhanced copy) and its light smooth over each frame.
+// - **In another's hand** a weapon of those families lies with its middle at the hand; every one
+//   gets a `tag_flash` at its far end if it has none, where its shots and light leave it.
+// - **What a game keeps no model of** (Quake's axe and shotgun in another's hands) has no levels:
+//   the weapon that is worn over shows there.
+// - **A picture that flies** (the plasma gun's) is a square, `glow_at` turning it to the eye.
+//
+// ge:summary Other games' weapon models read for this window: in the hand, in hands, in the air
+// ge:keywords rtcw classic-remix worn-things rtcwwornthings view-model held-model missile-model
+// ge:keywords beam-piece one-surface tag_flash
+// ge:skill render classic
+// ge:test tests/rtcw_worn_things_test.cpp
+#pragma once
+
+#include "shooters_edge/rtcw/defs/rtcw_built.hpp"
+
+#include <cstdint>
+#include <deque>
+#include <map>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "assets/image.hpp"
+#include "brush/app/material_scene.hpp"
+#include "gen3/app/model_meshes.hpp"
+#include "gen3/lod_model.hpp"
+#include "shooters_edge/client/world_things.hpp"
+#include "shooters_edge/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_figure_load.hpp"
+
+namespace shooters_edge::client {
+
+struct RtcwWornModel {
+  ge::gen3::LodModel lod;  // no levels: its game has none, or the packs lack it
+  ge::gen3::ModelLook look;
+  bool has() const { return !lod.levels.empty(); }
+};
+
+struct RtcwWornThing {
+  const RtcwWornLook* look = nullptr;
+  RtcwWornModel view, missile, piece;
+  RtcwWornModel flash;  // at the muzzle of `view` as it fires, where its game keeps one apart
+  ge::classic::RtcwHeldWeapon held;
+  RtcwSceneHeld fires;  // what shows as it does, in this game's words
+};
+
+class RtcwWornThings {
+ public:
+  void read(const ThingsRead& r);
+  // The read's pictures with those of the worn models among them; good until `done`.
+  const ge::brush::app::PictureSource& pictures() const { return source_; }
+  void done();
+  bool empty() const { return things_.empty(); }
+  const std::deque<RtcwWornThing>& all() const { return things_; }
+  // What `weapon` of the release's own numbers is drawn as; null when nothing is worn over it or
+  // the packs open hold nothing of the game worn.
+  const RtcwWornThing* find(const ge::classic::RtcwWorn* worn, int32_t weapon) const;
+
+ private:
+  void read_model(const ThingsRead& r, const std::string& name, RtcwWornModel& out);
+  void read_joined(const ThingsRead& r, const std::string& name, RtcwWornModel& out);
+  void read_glow(const ThingsRead& r, const std::string& name, RtcwWornModel& out);
+  void take(const ThingsRead& r, ge::morph::Model&& m, const std::string& name,
+            ge::assets::Image&& picture, RtcwWornModel& out);
+
+  std::deque<RtcwWornThing> things_;  // stands still: what is drawn keeps their addresses
+  std::map<std::string, ge::assets::Image, std::less<>> painted_;  // by material's key
+  ge::brush::app::PictureSource source_;
+};
+
+// `m` made ready for a hand: its middle at the hand when `centred`, a `tag_flash` at its far end
+// when it has none.
+void rtcw_worn_grip(ge::morph::Model& m, bool centred);
+
+}  // namespace shooters_edge::client
