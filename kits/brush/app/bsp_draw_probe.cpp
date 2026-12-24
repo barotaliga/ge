@@ -388,7 +388,7 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
                                      wgpu::TextureUsage::TextureBinding);
   if (soft_scene(
           scene)) {  // the software look's runs (bsp_runs.wgsl): the numbers read, RG written
-    wgpu::BindGroupLayoutEntry entries[2]{};
+    wgpu::BindGroupLayoutEntry entries[3]{};
     entries[0].binding = 0;
     entries[0].visibility = wgpu::ShaderStage::Compute;
     entries[0].texture.sampleType = wgpu::TextureSampleType::UnfilterableFloat;
@@ -398,9 +398,14 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
     entries[1].storageTexture.access = wgpu::StorageTextureAccess::WriteOnly;
     entries[1].storageTexture.format = kFaceRunFormat;
     entries[1].storageTexture.viewDimension = wgpu::TextureViewDimension::e2D;
+    entries[2].binding = 2;
+    entries[2].visibility = wgpu::ShaderStage::Compute;
+    entries[2].buffer.type = wgpu::BufferBindingType::Uniform;
+    entries[2].buffer.hasDynamicOffset = true;
+    entries[2].buffer.minBindingSize = 4 * sizeof(int32_t);
     wgpu::BindGroupLayoutDescriptor ld{};
     ld.label = "bsp.ids.runs";
-    ld.entryCount = 2;
+    ld.entryCount = 3;
     ld.entries = entries;
     d.runs_layout = device.device.CreateBindGroupLayout(&ld);
     wgpu::ComputePipelineDescriptor cd{};
@@ -409,6 +414,8 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
     cd.compute.module = gpu::create_shader(device, wgsl::bsp_runs, "bsp.ids.runs");
     cd.compute.entryPoint = "cs_runs";
     d.p_runs = pipelines.add_compute(device, cd);
+    d.runs_boxes = r::make_buffer(device, "bsp.ids.boxes", (kOverLayers + 1) * kRunsBox,
+                                  wgpu::BufferUsage::Uniform);
   }
   d.probe_blank = r::make_blank_cube(device, "bsp.probe.blank", d.probe_blank_view);
   d.probe_view = d.probe_blank_view;
@@ -595,15 +602,20 @@ void create_bsp_targets(gpu::Device& device, BspDraw& d, const r::FrameTargets& 
                       wgpu::TextureUsage::StorageBinding | wgpu::TextureUsage::TextureBinding);
   d.face_ids_view = d.face_ids.CreateView();
   if (d.runs_layout) {
-    wgpu::BindGroupEntry runs[2]{};
+    const int32_t whole[4] = {0, 0, int32_t(targets.width), int32_t(targets.height)};
+    device.queue.WriteBuffer(d.runs_boxes, 0, whole, sizeof whole);
+    wgpu::BindGroupEntry runs[3]{};
     runs[0].binding = 0;
     runs[0].textureView = d.face_raw_view;
     runs[1].binding = 1;
     runs[1].textureView = d.face_ids_view;
+    runs[2].binding = 2;
+    runs[2].buffer = d.runs_boxes;
+    runs[2].size = sizeof whole;
     wgpu::BindGroupDescriptor gd{};
     gd.label = "bsp.ids.runs";
     gd.layout = d.runs_layout;
-    gd.entryCount = 2;
+    gd.entryCount = 3;
     gd.entries = runs;
     d.runs_group = device.device.CreateBindGroup(&gd);
   }

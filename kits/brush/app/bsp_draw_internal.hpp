@@ -110,6 +110,11 @@ inline uint32_t see_through_liquids(const Options& o) {
 inline constexpr uint32_t kGlassKinds =
     1u << kGlass | 1u << kGlassThin | 1u << kWarpGlass | 1u << kWarpGlassThin;
 
+// The most see-through layers the software look blends (over_layers), and the bytes from one box of
+// BspDraw::runs_boxes to the next (a dynamic offset's step).
+inline constexpr size_t kOverLayers = 24;
+inline constexpr uint32_t kRunsBox = 256;
+
 // The liquids' standing faces, which few maps have.
 inline constexpr uint32_t kFallKinds = 1u << kWaterFall | 1u << kSlimeFall | 1u << kLavaFall;
 
