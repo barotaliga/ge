@@ -469,7 +469,8 @@ std::string_view game_of_family(ge::brush::Family family);
 // `remix->files`, its items made the played game's (`said`: the line saying so). A map of brushes
 // Quake plays is played on its programs' rules, traced through its brushes; a map of clip hulls
 // another game plays is given brushes (brush/cells.hpp). Quake III Arena's own server makes the
-// entities its own (q3/server/q3_map_level.hpp), so a map for it keeps its text here.
+// entities its own (q3/server/q3_map_level.hpp), and so does Return to Castle Wolfenstein's, so a
+// map for either keeps its text here.
 std::unique_ptr<LoadedMap> load_remixed_map(const SearchPath& files, const std::string& name,
                                             const RemixFiles* remix, std::string& error,
                                             std::string* said = nullptr);
