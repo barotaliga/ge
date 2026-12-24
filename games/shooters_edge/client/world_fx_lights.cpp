@@ -319,8 +319,11 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
     out.models.push_back(spr);
   }
   l.arms_fx->draw_model_fx(s, l.effect_models, l.me, l.own > 0 ? l.me.entity : 0, t, out);
-  step_cases(l, s, t, out);    // the guns' spent cases (r_shells)
-  step_corpses(l, s, t, out);  // the dead torn apart (v_ragdoll)
+  step_cases(l, s, t, out);  // the guns' spent cases (r_shells)
+  {
+    GE_ZONE("fallen.blood");
+    step_corpses(l, s, t, out);  // the dead torn apart (v_ragdoll)
+  }
   l.game_fx->place_bubbles(s, l.effect_models, t, out);
 
   // The powers held: a glow round each holder (blue the quad's, red the shield's), the local
