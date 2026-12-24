@@ -169,8 +169,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     const char* dm = sb::block_value(d, "model");
     const char* dsf = sb::block_value(d, "spawnflags");
     const int flags = dsf ? std::atoi(dsf) : 0;
-    if (!dc || !dm || dm[0] != '*' || (!tough && !sb::block_value(d, "targetname")))
-      return -1;
+    if (!dc || !dm || dm[0] != '*' || (!tough && !sb::block_value(d, "targetname"))) return -1;
     const bool wall = std::strcmp(dc, "func_wall") == 0;
     const bool blast = std::strcmp(dc, "func_explosive") == 0;
     const bool train = std::strcmp(dc, "func_train") == 0 && (flags & 1) == 0;
@@ -233,8 +232,8 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
         // 3800 health the first: the button back by the laser is the only way past them).
         for (const sb::EntityBlock& c : blocks) {
           const char *cc = sb::block_value(c, "classname"), *hp = sb::block_value(c, "health");
-          if (!cc || !hp || std::strcmp(cc, "func_explosive") != 0 ||
-              std::atoi(hp) < kToughPane || sb::block_value(c, "targetname"))
+          if (!cc || !hp || std::strcmp(cc, "func_explosive") != 0 || std::atoi(hp) < kToughPane ||
+              sb::block_value(c, "targetname"))
             continue;
           const int slab = gate_of(c, true);
           if (slab < 0) continue;
@@ -728,7 +727,15 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     } else if (std::strcmp(cn, "func_door_rotating") == 0 && name && brush) {
       // A turning bridge still turned up is shut to him (its nodes are where it turns down to).
       const int e = edict_of(s, model);
-      if (rests_as_ramp(e)) continue;
+      if (rests_as_ramp(e)) {
+        // Shut only while it is swung up: he waits for it to come down, for under it is a closet
+        // with no way out but the button that swings it (train's secret).
+        w.locked.push_back(e);
+        w.locked_at.push_back(s.sv.edicts[static_cast<size_t>(e)].angles);
+        w.locked_turns.push_back(kLockedRest);
+        gates.push_back(e);
+        continue;
+      }
       bool bridge = false;
       for (const NavBridge& br : nav.bridges)
         if (br.turns && br.ent == e) {

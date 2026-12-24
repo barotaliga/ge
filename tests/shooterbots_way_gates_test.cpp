@@ -11,7 +11,9 @@
 // ge:keywords door_is_lever lever mine4 hurt_gate killing-field boss1
 // ge:keywords button_opens func_door_secret secret-door hip1m1
 // ge:skill shooterbots testing
+#include <initializer_list>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -226,42 +228,35 @@ TEST(a_door_only_a_running_timer_works_is_on_its_clock) {
   CHECK(!sb::way_on_clock(blocks, nullptr));
 }
 
+// Entities said short, a class and its `key=value` words each.
+static std::vector<sb::EntityBlock> entities_said(std::initializer_list<const char*> said) {
+  std::string text;
+  for (const char* one : said) {
+    std::istringstream words(one);
+    std::string word;
+    words >> word;
+    text += "{\n\"classname\" \"" + word + "\"\n";
+    while (words >> word)
+      text +=
+          '"' + word.substr(0, word.find('=')) + "\" \"" + word.substr(word.find('=') + 1) + "\"\n";
+    text += "}\n";
+  }
+  return blocks_of(text.c_str());
+}
+
 // train's shuttle: the corners it passes open and shut the walls at both ends of its hall.
 TEST(a_door_a_running_train_works_is_on_its_clock) {
-  const auto shuttle = [](const char* flags) {
-    const std::string text = std::string(R"({
-"classname" "func_train"
-"target" "c1"
-"spawnflags" ")") + flags + R"("
-}
-{
-"classname" "path_corner"
-"targetname" "c1"
-"target" "c2"
-}
-{
-"classname" "path_corner"
-"targetname" "c2"
-"target" "c1"
-"pathtarget" "arrives"
-}
-{
-"classname" "path_corner"
-"targetname" "elsewhere"
-"pathtarget" "patrol"
-}
-{
-"classname" "trigger_relay"
-"targetname" "arrives"
-"target" "wall"
-}
-)";
-    return blocks_of(text.c_str());
+  const auto works = [](const char* train, const char* door) {
+    return sb::way_on_clock(entities_said({train, "path_corner targetname=c1 target=c2",
+                                           "path_corner targetname=c2 target=c1 pathtarget=arrives",
+                                           "path_corner targetname=elsewhere pathtarget=patrol",
+                                           "trigger_relay targetname=arrives target=wall"}),
+                            door);
   };
-  CHECK(sb::way_on_clock(shuttle("1"), "wall"));
-  CHECK(sb::way_on_clock(shuttle("1"), "arrives"));
-  CHECK(!sb::way_on_clock(shuttle("0"), "wall"));    // the train waits to be called
-  CHECK(!sb::way_on_clock(shuttle("1"), "patrol"));  // no train passes that corner
+  constexpr const char* kRuns = "func_train target=c1 spawnflags=1";
+  CHECK(works(kRuns, "wall") && works(kRuns, "arrives"));
+  CHECK(!works("func_train target=c1", "wall"));  // the train waits to be called
+  CHECK(!works(kRuns, "patrol"));                 // no train passes that corner
 }
 
 TEST(a_button_whose_relays_reach_a_killbox_dooms_and_one_that_opens_a_door_does_not) {

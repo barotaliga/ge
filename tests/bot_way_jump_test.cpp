@@ -66,8 +66,8 @@ bool jumps(const sh::MoveCmd& c) { return (c.buttons & sh::kButtonJump) != 0 && 
 TEST(a_trigger_a_jump_reaches_is_jumped_into_from_under_it) { CHECK(jumps(under(100))); }
 
 TEST(one_too_high_or_not_over_him_or_behind_a_slab_is_not) {
-  CHECK(!jumps(under(800)));             // an earthly jump rises 45
-  CHECK(!jumps(under(100, 128)));        // beside it
-  CHECK(!jumps(under(100, 0, true)));    // a slab in between
-  CHECK(under(800).forward == 320);      // his own keys kept
+  CHECK(!jumps(under(800)));           // an earthly jump rises 45
+  CHECK(!jumps(under(100, 128)));      // beside it
+  CHECK(!jumps(under(100, 0, true)));  // a slab in between
+  CHECK(under(800).forward == 320);    // his own keys kept
 }

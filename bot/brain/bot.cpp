@@ -47,7 +47,7 @@ constexpr double kCalmAbout = 360;  // and for an about-face
 // recordings): the view turns 103 degrees a second on average, 7 % of it past 360 (people 107 and
 // 6 %; the aim's flick back gave 162 and 14 %); at 180 the bots fought less (frags -0.9 a minute).
 constexpr double kBackTurn = 360;
-constexpr double kLedgeTurn = 480;     // the view turned onto a ledge's way at this, degrees/s
+constexpr double kLedgeTurn = 480;  // the view turned onto a ledge's way at this, degrees/s
 // `paceback`: the hand's stroke back to the way this much slower than its aim's (Fitts time).
 constexpr double kBackPace = 2.0;
 // `retreatrun`: a player coming on faster than this is chasing, units/s.

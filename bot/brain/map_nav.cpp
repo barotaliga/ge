@@ -1215,8 +1215,8 @@ std::vector<sb::HurtBox> hurt_boxes(const ge::shooter::MapSpec& spec,
         continue;
       const ModelBox blade = model_box(spec, std::atoi(dm + 1));
       const sh::Vec3f at = turns_about(d);
-      near = near || (blade.ok && box_gap(box.mins, box.maxs, at + blade.mins, at + blade.maxs) <
-                                      kBladeNear);
+      near = near || (blade.ok &&
+                      box_gap(box.mins, box.maxs, at + blade.mins, at + blade.maxs) < kBladeNear);
     }
     if (box.ok && near)
       out.push_back({{box.mins.x - 16, box.mins.y - 16, box.mins.z},

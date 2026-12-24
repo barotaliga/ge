@@ -139,8 +139,8 @@ void way_fall_steps(WayThrough& w, const MapNav& nav, const ge::shooterbots::Bot
   }
 }
 
-// A trigger hung over his head no higher than a jump reaches at the map's gravity (space's four over
-// the dish's pads, 300 units up where a jump rises 364: he stood on each pad for a second and
+// A trigger hung over his head no higher than a jump reaches at the map's gravity (space's four
+// over the dish's pads, 300 units up where a jump rises 364: he stood on each pad for a second and
 // walked on, the way out shut for good): jumped straight up into from under it, the keys let go.
 static bool way_jump_into(const WayStep& st, const ge::shooterbots::BotView& s, int me,
                           sh::MoveCmd& cmd) {

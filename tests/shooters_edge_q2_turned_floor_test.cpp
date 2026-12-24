@@ -1,7 +1,8 @@
 // Tests: the doors that turn down into a floor in the bots' map nav (bot/brain/map_nav_ramps.cpp):
 // a wall hinged at a pit's edge that falls across it once named is a bridge whose nodes stand on
 // it where it lies turned, and the far side is reached over it; one too narrow to walk on is none.
-// One that rests as a ramp is a floor where it rests. And a fan is harm where it turns, not where its model is drawn.
+// One that rests as a ramp is a floor where it rests. And a fan is harm where it turns, not where
+// its model is drawn.
 //
 // ge:summary Test: a wall that turns down across a pit is a floor in the bots' nav
 // ge:keywords test turned_floors turned_floor_nodes ramp drawbridge func_door_rotating map-nav q2
@@ -37,10 +38,10 @@ br::Entity entity(std::vector<std::pair<std::string, std::string>> pairs) {
   return e;
 }
 
-// Two floors with a pit 384 wide (past any jump) and 200 deep between them, and at the pit's west edge a wall 368
-// high and `width` wide (model 1) hinged at its foot, that turns 90 degrees down to the east. With
-// `ramp` it is a ramp instead that rests from the pit's floor up to the east floor's edge, its hinge,
-// and swings up 33 degrees while it is used.
+// Two floors with a pit 384 wide (past any jump) and 200 deep between them, and at the pit's west
+// edge a wall 368 high and `width` wide (model 1) hinged at its foot, that turns 90 degrees down to
+// the east. With `ramp` it is a ramp instead that rests from the pit's floor up to the east floor's
+// edge, its hinge, and swings up 33 degrees while it is used.
 std::shared_ptr<const br::Map> pit(float width, bool ramp) {
   br::BrushWorld w;
   w.models.resize(3);
@@ -136,7 +137,8 @@ TEST(a_beam_too_narrow_to_walk_on_is_no_floor) {
 // train's ramp by the pools: the nav held it swung up, so the hall below it had no way out.
 TEST(a_ramp_that_swings_up_when_used_is_walked_up_where_it_rests) {
   const Built b(96, true);
-  CHECK_MSG(b.ramp() == nullptr && b.nav->rest_ramps.size() == 1, "a ramp lying in the way is shut until something turns it");
+  CHECK_MSG(b.ramp() == nullptr && b.nav->rest_ramps.size() == 1,
+            "a ramp lying in the way is shut until something turns it");
   const int32_t low = sb::nav_nearest(b.nav->graph, {60, 0, -176});
   const int32_t half = sb::nav_nearest(b.nav->graph, {192, 0, -72});
   CHECK(low >= 0 && b.nav->main.reached(low));

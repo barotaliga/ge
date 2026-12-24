@@ -511,8 +511,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
         {
           const sh::Edict& me_e = s.sv.edicts[static_cast<size_t>(me)];
           Pinned& pin = pinned[static_cast<size_t>(k)];
-          const float run =
-              me_e.velocity.x * me_e.velocity.x + me_e.velocity.y * me_e.velocity.y;
+          const float run = me_e.velocity.x * me_e.velocity.x + me_e.velocity.y * me_e.velocity.y;
           const bool held_fast = opt.god && n > 1 && me_e.health > 0 && run > 100 * 100 &&
                                  pin.since >= 0 && sb::way_parts::dist(me_e.origin, pin.at) < 1;
           if (!held_fast) pin = {me_e.origin, t};

@@ -42,11 +42,12 @@ namespace ge::shooterbots {
 
 namespace {
 
-constexpr float kInTimeAt = 48;       // at a place in time for the button's door this near, units
-constexpr float kButtonClose = 320;   // at a button's spot this near, he presses it, units
-constexpr double kPressFor_s = 4;     // and gives the press this long
-constexpr float kWayShotFrom = 600;   // (`complete`) a secret wall is shot from this near, units
-constexpr double kOtherFloor_s = 1000;  // a lift's button on another floor, only for want of one here
+constexpr float kInTimeAt = 48;      // at a place in time for the button's door this near, units
+constexpr float kButtonClose = 320;  // at a button's spot this near, he presses it, units
+constexpr double kPressFor_s = 4;    // and gives the press this long
+constexpr float kWayShotFrom = 600;  // (`complete`) a secret wall is shot from this near, units
+constexpr double kOtherFloor_s =
+    1000;  // a lift's button on another floor, only for want of one here
 constexpr double kWayWaitGap_s = 1.5;  // two waits for one lift this close are the same wait
 constexpr double kWayStands_s = 1.5;  // a lift stood on this long without starting wants its button
 constexpr double kWayAir_s = 3;       // a plan is held this long in the air

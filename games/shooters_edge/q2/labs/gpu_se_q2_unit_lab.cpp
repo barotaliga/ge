@@ -485,8 +485,8 @@ void run(gl::Lab& lab) {
                  ge::core::num::to_fixed(m.helper_heal_needed, 0),
              ge::core::num::to_fixed(m.helper_armour_needed, 0),
              std::to_string(m.helper_left_items),
-             std::to_string(m.leader_strand_kills) + "/" + std::to_string(m.helper_strand_kills) + "/" +
-                 std::to_string(m.pinned_kills)});
+             std::to_string(m.leader_strand_kills) + "/" + std::to_string(m.helper_strand_kills) +
+                 "/" + std::to_string(m.pinned_kills)});
       for (const std::string& line : m.plan) notes.emplace_back(m.name, line);
       if (!lab.arg("track").empty()) {
         // The track holds a point every 0.2 s (bot/q2/runs/q2_unit.hpp); --track=1 notes one a

@@ -79,6 +79,7 @@ constexpr float kWaySeen = 192;     // a node this near where he has stood is ex
 constexpr uint8_t kLockedOut = 2;    // `locked_turns`: a bridge open only once all the way out
 constexpr uint8_t kLockedGone = 3;   // `locked_turns`: a wall open once it is no longer solid
 constexpr uint8_t kLockedShown = 5;  // `locked_turns`: a wall open while the server shows none
+constexpr uint8_t kLockedRest = 6;   // `locked_turns`: a ramp open while it lies where it rests
 constexpr uint8_t kLockedLit = 4;    // `locked_turns`: a lit bridge open once it is solid
 constexpr double kWayTour_s = 30;    // (`complete`) the tour worked out again this often, s
 constexpr int kWayTourMax = 96;      // and over the nearest this many stops at most

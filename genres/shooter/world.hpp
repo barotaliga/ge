@@ -55,7 +55,7 @@ struct Solid {
   Hull clip_hull;    // a brush model's hull 1 (the player's box)
   ge::brush::BrushTracer* tracer = nullptr;  // `brushes`: the map's tracer
   uint32_t model = 0;                        // `brushes`: the map's model (0 the world)
-  Vec3f angles;                              // `brushes`: turned so (`mins`/`maxs` the turned box's)
+  Vec3f angles;  // `brushes`: turned so (`mins`/`maxs` the turned box's)
 };
 
 struct MoveWorld {

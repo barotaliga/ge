@@ -28,8 +28,9 @@ Vec3f mid_floor(const Pilot& p, const MoveWorld& world, Vec3f from, Vec3f aim);
 bool hop_out(const Pilot& p, const PilotSense& s, float t, Want& w);
 
 // A PLAYER WITH NO ROOM ROUND HIM (`body_on_way`, `no_room`) is waited for `kBodyWait` seconds and
-// then walked at for `kBodyPush`: two who each wait for the other stand in a doorway for good, and a
-// helper steps back only from one who comes at him (`party_give_way`). True while he walks at him.
+// then walked at for `kBodyPush`: two who each wait for the other stand in a doorway for good, and
+// a helper steps back only from one who comes at him (`party_give_way`). True while he walks at
+// him.
 bool walks_at_body(Pilot& p, bool no_room);
 // THE PACE BESIDE A PIT: the share of the run walked at on link `l`, `l2` the next: `lip_walk`
 // along a lip, `fall_walk` where a fall of `kDeepFall` or more is a step to his side or just ahead
