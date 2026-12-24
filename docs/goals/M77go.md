@@ -38,5 +38,5 @@ Quake II's and Quake III Arena's; in one match with Quake II's movement and weap
 his dynamite outside the ground from the same spot for five minutes. With neither setting the recorded moves
 and every lab's digest are unchanged.
 
-Tests: `rtcw_worn_move_test`, and two cases in `rtcw_remote_test`. Left: a bot engineer who moves when his dynamite falls
+Tests: `rtcw_worn_move_test`, and two cases in `rtcw_remote_test`. Left: M77gt, a bot engineer who moves when his dynamite falls
 outside the ground.
