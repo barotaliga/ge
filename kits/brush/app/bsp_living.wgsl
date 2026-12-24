@@ -1,9 +1,9 @@
 // THE MAP LIT LIVE (bsp_living.hpp): the end of bsp.wgsl, the solid faces of the modern look lit
 // by the living light (render/wgsl/relight.wgsl) in place of a lightmap. A face carries its sheet
-// (RelightPlace). A brush model that moves (a door, a lift) has none, for no sheet lies on what
-// moves: it takes the brighter of its own lightmap and the light found off its sides (the room's
-// and the map's lamps', `light_sides`), and the moment's lights, by the body its row of `movers`
-// names.
+// (RelightPlace), a brush model's (a door, a lift) the one it lies on while it rests. As it moves
+// off, that light gives way to the brighter of its own lightmap and the light found off its sides
+// (the room's and the map's lamps', `light_sides`), and the moment's lights, by the body its row
+// of `movers` names.
 //
 // Only these entries reach any of it, so no other look's shader holds a word of it, and these hold
 // nothing of the rebake, the cubes or the figures' own pass.
@@ -15,7 +15,7 @@
 // ge:skill brush render
 
 // A face's `box.w` in the living light's second vertex buffer: its sheet's first entry, kNoSheet a
-// face with none, kMoverFace a brush model's (`box.x` the model).
+// face with none, kMoverFace a brush model's that lies on no sheet where it rests.
 const kMoverFace = -2;
 // A curved face's, in the draw of the whole world: its triangles lie on a sheet each, which no
 // shared vertex can say, so they are drawn after it from vertices of their own (instance 1).
@@ -48,6 +48,9 @@ struct LivingIo {
   @location(5) @interpolate(flat) kind: u32,
 #if !walls
   @location(7) @interpolate(flat) styles: u32,
+  // A brush model's (bsp_living.cpp's mover_word): its body's number (-1: none), how much it is at
+  // rest, and how much of its own lightmap holds where it is, 0..1.
+  @location(9) @interpolate(flat) mover: vec3f,
 #endif
   @location(8) highlight: f32,
   @location(12) cell: vec2f,
@@ -59,18 +62,21 @@ fn vs_living(v: VsIn, place: LivingPlace, @builtin(vertex_index) vi: u32,
              @builtin(instance_index) own: u32) -> LivingIo {
   // A curve's own vertices are numbered apart from the map's, which say what moves: they stay.
   var o = vs_modern_of(v, select(vi, 0u, own != 0u));
-  var box = place.box;
+  let box = place.box;
 #if walls
-  if (box.w == kCurveFace || box.w == kMoverFace || box.w == kPaintedFace) {
+  if (mover_row != 0u || box.w == kCurveFace || box.w == kPaintedFace) {
     o.clip = kClippedAway;
   }
   return LivingIo(o.clip, o.world, o.st, o.nrm, o.rect, o.kind, o.highlight, place.cell, box);
 #else
-  if (box.w == kMoverFace) {
-    box.x = i32(movers[u32(box.x)].offset.w) - 1;
+  var mover = vec3f(-1.0, 0.0, 1.0);
+  if (mover_row != 0u) {
+    let word = u32(movers[mover_row].offset.w);
+    mover = vec3f(f32(word >> 14u) - 1.0, f32((word >> 7u) & 127u) / 127.0,
+                  f32(word & 127u) / 127.0);
   }
-  return LivingIo(o.clip, o.world, o.st, o.lm, o.nrm, o.rect, o.kind, o.styles, o.highlight,
-                  place.cell, box);
+  return LivingIo(o.clip, o.world, o.st, o.lm, o.nrm, o.rect, o.kind, o.styles, mover,
+                  o.highlight, place.cell, box);
 #endif
 }
 
@@ -160,16 +166,21 @@ fn fs_living(io: LivingIo) -> FsOut {
     sum = relight_surface(RelightPlace(io.cell, io.box), s, in.world, f.ng, n, v, turn);
   }
 #else
-  if (io.box.w == kMoverFace) {
+  let rests = select(0.0, io.mover.y, io.box.w >= 0);
+  if (rests < 1.0) {
     // What the map's compile put on it where it was built, its bumps shaded by the way they lean,
     // never less than the walls beside it get here, and the moment's lights.
     sum = RelightSum(pow(lightmap(io.lm, io.styles), vec3f(kShownPower)) * mover_lean(f.ng, n),
                      vec3f());
-    if (io.box.x >= 0) {
-      let lit = mover_lights(u32(io.box.x), s, in.world, f.ng, n, v, turn);
-      sum = RelightSum(max(sum.diffuse, lit.still) + lit.guests.diffuse, lit.guests.specular);
+    if (io.mover.x >= 0.0) {
+      let lit = mover_lights(u32(io.mover.x), s, in.world, f.ng, n, v, turn);
+      sum = RelightSum(max(sum.diffuse * io.mover.z, lit.still) + lit.guests.diffuse, lit.guests.specular);
     }
     sum = relight_eye(sum);
+  }
+  if (rests > 0.0) {
+    let still = relight_surface(RelightPlace(io.cell, io.box), s, in.world, f.ng, n, v, turn);
+    sum = RelightSum(mix(sum.diffuse, still.diffuse, rests), mix(sum.specular, still.specular, rests));
   }
 #endif
   let shown = relight.sizes_c.z * white_luminance();
