@@ -15,6 +15,8 @@
 
 #include "brush/light_probe.hpp"
 #include "brush/survey.hpp"
+#include "render/sky_lamp.hpp"
+#include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/client/figures_living.hpp"
 #include "shooters_edge/client/world_draw_internal.hpp"
 
@@ -22,8 +24,23 @@ namespace shooters_edge::client::detail::world_draw {
 
 namespace ba = ge::brush::app;
 namespace gr = ge::render;
+namespace look = ge::classic::look;
 
 bool lit_living(const WorldDraw& f) { return f.has_map && ba::living_now(f.bsp, f.bsp.options); }
+
+LivingSky living_sky(const WorldDraw& f, const ba::Options& o, const LivingLook& lit) {
+  const bool own_kept = f.scene.map.family == ge::brush::Family::v46 && !f.sky_rows;
+  LivingSky sky;
+  sky.ours = !o.pack_sky && !o.fast_sky && !own_kept;
+  sky.dome = [&f, strength = lit.sky] {
+    gr::FrameView v;
+    ba::dress_sky(v, f.own, f.top_y, 0);
+    v.toe = look::post_settings(look::Look::modern, *f.picture).toe;
+    v.sky_lift = std::max(f.own.sky_light * f.own.sky_seen, 1e-6);
+    return ba::sky_on_map(gr::sky_light(v, ba::sky_lamp_spec(strength)), v, f.own.tint);
+  };
+  return sky;
+}
 
 namespace {
 

@@ -1675,6 +1675,17 @@ maps, not held to it yet) while `r_living` is -1; what the player sets wins (`li
   maps. More light alone burns out the lit walls before it reaches the corners, so there the eye
   opens too (`r_living_dark` 2 and 0.7). All four settings are -1, "what suits",
   until the player types a number.
+- **Under a sky of ours a classic map has no lamp for its sky** (`living_lamps` with a dome): the
+  lamps hung under its sky faces, a 46 map's sun and its sky's panels go, and `stage_bsp_living`
+  hands the field the drawn sky every frame (`sky_on_map`). How much light it gives is
+  `LivingLook::sky`, 120 over the family's `bright`, and level ground gets at most a fifth of that:
+  one sky lights a yard alike in every game, and dm3's yard is about as light as its lamps had it. A sky of
+  one strong colour (q3dm1's red, q2dm1's fire) gives 35 per cent of its light as grey, as an eye
+  under it takes a part of its colour for white, and its strongest channel gives no more than a grey
+  sky's of its luminance would. Where a map keeps its mood the lightmap may brighten what the sky
+  lights, never dim it. A door's light is worked out again when the sky's has moved by 4 per cent. The
+  light under our sky and the one under the map's own are both kept once made, so `r_skies` turned
+  off and on again changes nothing.
 
 ### Ray tracing (`render/trace.hpp`, M104)
 

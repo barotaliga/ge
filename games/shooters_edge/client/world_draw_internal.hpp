@@ -508,6 +508,8 @@ void prepare_world_orbs(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
 // Whether the map is lit by its own lamps this frame (r_living): what is drawn beside its faces
 // then takes `living_at`'s light, not the lightmaps' (figures_living.hpp).
 bool lit_living(const WorldDraw& f);
+// The sky its living light is worked out under and shown by, with the frame's options `o`.
+LivingSky living_sky(const WorldDraw& f, const ba::Options& o, const LivingLook& lit);
 // `living_at`'s light (figures_living.hpp), read once for a place and the way it faces and kept two
 // seconds: for everything a shot leaves, which asks for the same few places over and over.
 void living_light_at(WorldDraw& f, const double at[3], const double* normal, float light[3]);
