@@ -174,11 +174,13 @@ struct WorldDraw {
   // the TAA history the last resolve wrote, else the HDR target for both).
   wgpu::BindGroup post_group[2][2];
   // r_scale: the output's size (the window's), the scale the targets were made at, and TAA-U's
-  // resolve to the output while it is under 1 (its jitter counted by `taa_frame`).
+  // resolve to the output while it is under 1 or smoothed at full size (its jitter counted by
+  // `taa_frame`).
   uint32_t out_w = 1, out_h = 1;
   // The part of it the 3D view is drawn in (world_draw.hpp's picture_rect), its size the targets'.
   ViewRect seen;
   double scale = 1;
+  bool resolved = false;  // the targets made for a resolve (look::resolves)
   gr::Taa taa;
   uint64_t taa_frame = 0;
   // r_scale_smooth 4: MetalFX's temporal scaler in TAA-U's place on Apple GPUs (`metalfx_why`:
@@ -435,9 +437,9 @@ void create_modern_map(ge::gpu::Device& d, WorldDraw& f);
 // The windows' mirror at the targets' size (world_draw_glass.cpp).
 void bind_world_glass(ge::gpu::Device& d, WorldDraw& f);
 
-// r_scale_smooth 4 asked for while r_scale is under 1.
+// r_scale_smooth 4 asked for.
 inline bool wants_metalfx(const WorldDraw& f) {
-  return f.picture && f.scale < 1 && f.picture->scale_smooth == 4;
+  return f.picture && f.resolved && f.picture->scale_smooth == 4;
 }
 
 // MetalFX's shared images and scaler for the targets and the window's size, its side device and its
@@ -477,7 +479,8 @@ inline bool make_metalfx_targets(ge::gpu::Device& d, WorldDraw& f) {
 
 inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
   f.scale = f.picture ? look::render_step(*f.picture) : 1.0;
-  const bool upscale = f.scale < 1;
+  f.resolved = f.picture && look::resolves(*f.picture);
+  const bool upscale = f.resolved;
   if (f.picture)
     f.seen = picture_rect(*f.picture, int(f.out_w), int(f.out_h));
   else

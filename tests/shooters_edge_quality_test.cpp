@@ -83,8 +83,8 @@ TEST(every_drawn_switch_is_in_the_table) {
 
 // A level costs at least the one under it: over level 1, no row is switched off or turned down
 // as the level climbs (a number never falls, low < medium < high). Level 0 is the classic look,
-// apart; how the smaller picture is enlarged (r_scale_smooth, a mode, and r_scale_sharpen) acts
-// only under full size and goes back to its default there, costing nothing.
+// apart; how the smaller picture is enlarged, and the full one smoothed (r_scale_smooth, a mode,
+// and r_scale_sharpen), climbs on each side of full size.
 TEST(no_row_falls_as_the_level_climbs) {
   const gc::PresetTable& t = sm::quality_table();
   const auto rank = [](std::string_view v) {
@@ -186,7 +186,8 @@ TEST(a_level_writes_the_settings_and_they_stay_the_players) {
                 "r_textures_upscale.",
             w.con.output()[before]);
   CHECK(w.con.output().back().starts_with("Related: "));  // after the levels
-  CHECK(w.con.output()[w.con.output().size() - 4].find("10: a fourth shadow") != std::string::npos);
+  CHECK(w.con.output()[w.con.output().size() - 4].find("a fourth shadow for each figure") !=
+        std::string::npos);
   CHECK(w.con.output()[w.con.output().size() - 3].find("auto: the level") != std::string::npos);
 }
 

@@ -13,20 +13,22 @@
 //     and nothing of the later looks can cost it (vid_classic 0 frees them one by one).
 //  1  the modern look at a quarter size, crisp: the enhanced textures, skins and 2D art, the
 //     rooms lit by the map's own lamps (r_living), the glowing texels, our effects and the marks,
-//     the bodies that fall, the windows as glass that mirror the still room.
+//     the bodies that fall, our sky (its
+//     mean cloud), the windows as glass that mirror the still room.
 //  2  drawn at half the window's size, crisp.
 //  3  smoothed and sharpened (r_scale_smooth, r_scale_sharpen 0.8); the surfaces' relief, the fog
-//     lit by the light it hangs in, bloom.
-//  4  the figures' shadows, each from the lamp that lights it most; our water (still) and sky (its
-//     mean cloud), the depth, the heat haze and the fumes, still at half size.
+//     lit by the light it hangs in.
+//  4  the figures' shadows, each from the lamp that lights it most; our water (still), bloom, the
+//     heat haze and the fumes, still at half size.
 //  5  the window's full size, with all of 4.
-//  6  the figures' shadows from two lamps; the cloud layer, the water's chop and reflection.
-//  7  the glossy floors' reflections, the windows mirroring who stands before them.
-//  8  the figures' shadows from three lamps; the windows at their finest, more rooms kept and kept
-//     fresh.
+//  6  the figures' shadows from two lamps; the surfaces' depth, the cloud layer, the water's chop
+//  and reflection. 7  the glossy floors' reflections, the windows mirroring who stands before them.
+//  8  no jagged edges: the full-size picture smoothed over time (r_scale_smooth 1); the figures'
+//     shadows from three lamps; the windows at their finest, more rooms kept and kept fresh.
 //  9  the room mirrored whole in the water, the sun's caustics and shafts under it, the far land:
 //     every default.
-//  10 the figures' shadows from four lamps, the faintest ones too.
+//  10 the edges smoothed by the resolve that keeps the finest detail (r_scale_smooth 3); the
+//     figures' shadows from four lamps, the faintest ones too.
 //
 // THE PAINTED LIGHT'S ROWS (r_living 0, r_raytrace, Return to Castle Wolfenstein) climb beside
 // them and do nothing under the lamps' own light, which has its own of each: the contact shade from
@@ -71,9 +73,9 @@ constexpr PresetRow kRows[] = {
     // First, so a level above 0 lets the rows under it go before it sets them.
     {"vid_classic",        "1      0      0      0      0      0      0      0      0      0      0"},
     {"r_scale",            "0.25   0.25   0.5    0.5    0.5    1      1      1      1      1      1"},
-    // How the smaller picture is enlarged: acting only while r_scale is under 1, so back to the
-    // defaults at full size, costing nothing there.
-    {"r_scale_smooth",     "0      0      0      1      1      0      0      0      0      0      0"},
+    // How the smaller picture is enlarged, and from 8 the full one's edges smoothed over time; at
+    // 10 by the resolve that keeps the finest detail.
+    {"r_scale_smooth",     "0      0      0      1      1      0      0      0      1      1      3"},
     {"r_scale_sharpen",    "0.5    0.5    0.5    0.8    0.8    0.5    0.5    0.5    0.5    0.5    0.5"},
     {"r_fill_shadows",     "0      0      0      0      0      0      0      0      0      0      1"},
     // The map's light from the sources the player sees, and the bright details' own glow.
@@ -123,10 +125,10 @@ constexpr PresetRow kRows[] = {
     {"r_missiles",        "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_burning",         "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_wind",            "0      1      1      1      1      1      1      1      1      1      1"},
-    // The surfaces' relief, fog and bloom: from 3.
+    // The surfaces' relief and the fog: from 3; bloom from 4.
     {"r_relief",          "0      0      0      1      1      1      1      1      1      1      1"},
     {"r_fog",             "0      0      0      1      1      1      1      1      1      1      1"},
-    {"r_bloom",           "0      0      0      1      1      1      1      1      1      1      1"},
+    {"r_bloom",           "0      0      0      0      1      1      1      1      1      1      1"},
     // The dear rows, each from its level on and never off again above it (a level costs at least
     // the one under it): the half-size picture's from 4, the full size from 5, the rest after.
     {"r_shadows_live",         "0      0      0      0      1      1      1      1      1      1      1"},
@@ -135,9 +137,9 @@ constexpr PresetRow kRows[] = {
     {"r_shadows_moving",       "0      0      0      0      0      0      0      0      1      2      4"},
     {"r_water",           "0      0      0      0      1      1      1      1      1      1      1"},
     {"r_water_quality",   "low    low    low    low    low    low    medium medium medium high   high"},
-    {"r_skies",           "0      0      0      0      1      1      1      1      1      1      1"},
+    {"r_skies",           "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_skies_quality",   "low    low    low    low    low    low    medium medium medium high   high"},
-    {"r_parallax",        "0      0      0      0      1      1      1      1      1      1      1"},
+    {"r_parallax",        "0      0      0      0      0      0      1      1      1      1      1"},
     {"r_heathaze",        "0      0      0      0      1      1      1      1      1      1      1"},
     {"r_fumes",           "0      0      0      0      1      1      1      1      1      1      1"},
     {"r_clouds",          "0      0      0      0      0      0      1      1      1      1      1"},
@@ -247,13 +249,14 @@ void add_quality(ge::console::Console& con, QualityAuto* automatic) {
       "every picture setting at once; change one of them yourself and the level reads custom.",
       "0: the classic look, drawn at a quarter of the window's size; 1: the modern look, enhanced "
       "textures and models, rooms lit by their own lamps and windows of real glass, still a "
-      "quarter size; 2: drawn at half the window's size; 3: smoothed and sharpened, with relief, "
-      "fog and bloom; 4: the figures' shadows, our water and sky, depth in the walls and heat "
-      "haze, still at half size; 5: the full window's size; 6: clouds, rippling water and a second "
-      "shadow for each figure; 7: shiny floors that reflect, and windows that mirror you; 8: a "
-      "third shadow, and the windows' mirrors at their finest; 9: the whole room mirrored in the "
-      "water, its light rippling on the floor, and the far land (the default); 10: a fourth "
-      "shadow for each figure");
+      "quarter size; 2: drawn at half the window's size; 3: smoothed and sharpened, with relief "
+      "and fog; 4: the figures' shadows, our water, bloom and heat haze, still at half size; 5: "
+      "the full window's size; 6: depth in the walls, clouds, rippling water and a second shadow "
+      "for each figure; 7: shiny floors that reflect, and windows that mirror you; 8: "
+      "smooth edges, a third shadow, and the windows' mirrors at their finest; 9: the whole room "
+      "mirrored in the "
+      "water, its light rippling on the floor, and the far land (the default); 10: the "
+      "finest detail kept in the smooth picture, and a fourth shadow for each figure");
   con.set_command_related("r_quality",
                           "vid_classic r_scale r_living r_shadows_live r_water r_skies r_glass");
   if (automatic != nullptr) add_auto(con, *automatic);

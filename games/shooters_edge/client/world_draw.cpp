@@ -439,10 +439,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     view.sky_lift = std::max(o.sky_light * o.sky_seen, 1e-6);
   // r_scale changed, or r_scale_smooth to or from MetalFX: the targets made again (the history
   // starts over).
-  if (look::render_step(*f.picture) != f.scale ||
+  if (look::render_step(*f.picture) != f.scale || look::resolves(*f.picture) != f.resolved ||
       (wants_metalfx(f) != f.metalfx_on && (f.metalfx_on || !f.metalfx_said)))
     make_targets(d, f);
-  const bool upscale = f.scale < 1;
+  const bool upscale = f.resolved;
   // The motion target is read only by a temporal resolve or an upscale and by the frames
   // vid_framegen makes: with none of them the world's passes leave it unwritten.
   o.motion_read = upscale || g_frame_gen != nullptr;
@@ -966,7 +966,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     gr::set_post_blend(d, f.post[p], tints.flat);
     gr::set_post_edge_blend(d, f.post[p], tints.edge, f.picture->damage_frac);
   }
-  // The sharpen after the upscale (r_scale_sharpen), off at r_scale 1.
+  // The sharpen after the upscale or the smoothing (r_scale_sharpen), off with neither.
   if (const double sh = look::upscale_sharpen(*f.picture); sh != f.sharpen) {
     for (auto& post : f.post) gr::set_post_look(d, post, {.sharpen = sh});
     f.sharpen = sh;

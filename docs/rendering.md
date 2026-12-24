@@ -2701,17 +2701,18 @@ mean, 0.9 % of pixels off by more than 8, thin lines along moving ridges) and a 
 jittered frame against it (0.78 levels, 2.3 %). At 50 % scale the `world` lab's views are
 hard to tell from full size by eye; what each scale costs on a real GPU waits for `profile`.
 
-**Shooter's Edge** draws at the window's size with no temporal pass by default. Its `r_scale`
+**Shooter's Edge** draws at the window's size and smooths the modern look's edges over time by
+default (`r_scale_smooth 1`, `look::resolves`); the classic look has no temporal pass there. Its `r_scale`
 (`games/shooters_edge/classic/app/look.hpp`) draws the 3D picture at 1, 0.5 or 0.25 of the window a side
 (any other value at the nearest of them by ratio, `render_step`): whole ratios only, so every
 drawn pixel covers a whole square of the window's (2x2, 4x4). The HUD is drawn after, at the
 window's size. The picture reaches the window through TAA-U's resolve, before the bloom and
 post, in one of five ways (`r_scale_smooth`):
 
-- **Crisp squares** (0, the default): `TaaSettings::blocks`. Each window pixel takes the drawn
+- **Crisp squares** (0): `TaaSettings::blocks`. Each window pixel takes the drawn
   pixel it lies in, as it is: no jitter, no history, no filter. The cheapest upscale, and the
   pixels stay as sharp as the classic games' own low resolutions, stair-steps and all.
-- **Smoothed** (1): the jittered TAA-U, then the post pass sharpens the result by its contrast
+- **Smoothed** (1, the default): the jittered TAA-U, then the post pass sharpens the result by its contrast
   (the CAS, `r_scale_sharpen`, 0.5 by default). The sharpen is compiled into the post pass
   always and its strength set live, 0 otherwise, where the post pass skips it.
 
@@ -2740,7 +2741,9 @@ post, in one of five ways (`r_scale_smooth`):
 The resolve's pipeline is made at the load, so all five settings change live (the targets are made
 again for r_scale; the history starts over for r_scale_smooth). A view that moves more than 3 m
 between two frames (a teleport, a respawn, a demo's jump) is a cut: the history starts over
-(`client/world_draw.cpp`). At r_scale 1 neither runs and the picture is the same, byte for byte.
+(`client/world_draw.cpp`). At r_scale 1 the ways 1, 3 and 4 run in
+the modern look, for the edges alone (`r_quality` from 8, 3 at 10: the finer walls); 0 and 2 leave
+the picture as it was drawn, byte for byte.
 
 **4× MSAA with no temporal pass** is the fallback for the lowest tier, where a phone's
 tile memory resolves MSAA almost for free.
