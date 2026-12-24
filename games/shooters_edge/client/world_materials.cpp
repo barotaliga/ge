@@ -497,6 +497,10 @@ ThingsMuzzle materials_own_muzzle(const WorldMaterials& w) {
   return w.read->things != nullptr ? w.read->things->own_muzzle() : ThingsMuzzle{};
 }
 
+ThingsGun materials_glass_gun(const WorldMaterials& w) {
+  return w.read->things != nullptr ? w.read->things->glass_gun() : ThingsGun{};
+}
+
 bool materials_beam_muzzle(const WorldMaterials& w, int entity, float at[3]) {
   return w.read->things != nullptr && w.read->things->beam_muzzle(entity, at);
 }

@@ -500,7 +500,15 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
   gun.look = &weapon.look;
   gun.place = mo::hung_on(held, grip);
   q3_rail_glow(fig, gun.colour);
-  add(gun);
+  // Unseen in the modern look, the gun is the engine's glass (q3_glass_guns.hpp), standing here.
+  const bool glass = (f.fx->glass_guns >> fig.weapon & 1u) != 0;
+  if (glass) {
+    glass_gun_.held = true;
+    glass_gun_.weapon = fig.weapon;
+    glass_gun_.place = q3_gun_placement(gun.place, at_eye, view);
+  } else {
+    add(gun);
+  }
   mo::TagPose tag;
   if (mo::tag_between(weapon.model.levels[0], "tag_flash", 0, 0, 1, &tag)) {
     const mo::TagPose tip = mo::hung_on(gun.place, tag);  // his shots leave here (with_own_shots)
@@ -514,7 +522,10 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
     barrel.look = &arm.barrel.look;
     barrel.place =
         mo::hung_on(gun.place, tag, place_of({}, ge::shooter::angle_vectors({0, 0, roll})));
-    add(barrel);
+    if (glass)
+      q3_barrel_frames(roll, glass_gun_.frame_a, glass_gun_.frame_b, glass_gun_.frame_t);
+    else
+      add(barrel);
   }
   // The shared muzzle fire burns on a powder gun's muzzle in place of its own flash: it is
   // handed the muzzle every frame (own_muzzle), the shot that fired with it.

@@ -1005,6 +1005,24 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   }
   prepare_players_xray(d, f, view, fx, drawn, {f.targets.depth_view, f.w, f.h, view.near_m, 0},
                        {uint32_t(vr.x), uint32_t(vr.y), uint32_t(vr.w), uint32_t(vr.h)});
+  // The gun a game's own drawer left out for the glass (FxFrame::glass_guns), where it stood.
+  shooters_edge::view::HandFrame glass;
+  if (fx.glass_guns != 0 && held != nullptr && f.materials) {
+    const ThingsGun gun = materials_glass_gun(*f.materials);
+    if (gun.held && size_t(gun.weapon) < f.weapons.size()) {
+      glass = *held;
+      glass.drawn = true;
+      glass.flashing = false;
+      glass.lit = -1;
+      glass.weapon = static_cast<shooters_edge::view::Weapon>(gun.weapon);
+      const int last = int(f.weapons[size_t(gun.weapon)].frames.size()) - 1;
+      glass.frame_a = std::min(gun.frame_a, last);
+      glass.frame_b = std::min(gun.frame_b, last);
+      glass.frame_t = gun.frame_t;
+      glass.placement = gun.place;
+      held = &glass;
+    }
+  }
   const bool weapon = f.has_held && held != nullptr && held->drawn;
   if (weapon) {
     // The engine's fire burns in place of the file's flash, and its arc across a lightning gun's

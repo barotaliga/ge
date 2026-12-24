@@ -579,6 +579,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   view.shift_y = se::view_over_bars(hud, h);  // the view over the classic status bars
   auto* gun =
       (watching && live_map.fly.p < 1) || demo_eyes.behind > 0 || own_behind > 0 ? nullptr : &hand;
+  bench_fx.glass_guns = cl::glass_guns_now(r.late.glass_guns, world.get(), gun);
   cl::apply_view_from(view_from, view, std::string(adapter.game->id) + " " + ds.map);
   cl::draw_world(*device, *world, view, bench_fx, gun, fx_dt, overlay, target);
   frame_gpu_ms = cl::after_world_frame(*world, gpu_debug.watch, game_menu.quality_auto(), wall,

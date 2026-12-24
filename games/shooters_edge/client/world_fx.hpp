@@ -685,6 +685,10 @@ struct FxFrame {
   // starts a held bolt and the player's shots there while the hand holds one of ours in its slot.
   bool hand_tip_drawn = false;
   ge::shooter::Vec3f hand_tip{};
+  // The guns, a bit a weapon number, the world holds as glass while the player is unseen
+  // (own_held.hpp's `glass_guns_now`): a game's own drawer leaves the one in his hands out and says
+  // where it would have stood (WorldThings::glass_gun). 0: it draws its own.
+  uint32_t glass_guns = 0;
   float held_shown = 1;      // the weapon in hand's warp: the local player's arrival
   bool rules_blend = false;  // the rules' own tint is what `blend` holds (above)
   // Whether the server allows see-through liquids (look.hpp's `watervis_allowed`; a demo always).

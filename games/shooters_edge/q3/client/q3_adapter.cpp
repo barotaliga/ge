@@ -24,6 +24,7 @@
 // ge:skill shooter
 // ge:test tests/shooters_edge_q3_adapter_test.cpp
 #include "shooters_edge/q3/client/q3_adapter.hpp"
+#include "shooters_edge/q3/client/q3_glass_guns.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -277,6 +278,7 @@ const GameAdapter kAdapter{.game = profiles::find_game("q3"),
                            .find_config = parts::find_config,
                            .open_locations = parts::open_locations,
                            .held_weapons = no_held_weapons,
+                           .glass_guns = q3_glass_guns,
                            .crosshairs = crosshairs,
                            .menu = own_menu,
                            .modes = parts::modes,
