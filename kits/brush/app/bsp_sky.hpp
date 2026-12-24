@@ -116,12 +116,6 @@ bool with_type(SkyPick& pick, std::string_view name);
 // light against the rooms goes to 1, the hour doing the dimming.
 void night_over(SkyPick& pick, std::string_view map);
 
-// How a pick with its sun down is seen: the eye adapted to the torch-lit rooms and the sky lifted
-// (or held down) so it stands beside them, worked out of its sun's and its moon's light.
-void night_light(SkyPick& pick);
-// The pick's clouds in words ("cirrus over 30%"; "a clear sky").
-std::string stack_words(const SkyPick& pick);
-
 // THE MAP'S OWN HOUR: a map whose sky texture is bright (the classic renderer draws it as a day
 // sky: the violet-blue one) is seen by day under `pick`; one whose sky is dark (the red-brown
 // smoke, under kDarkSky of the white) under its classic night. A sky with no air ("void") is
@@ -150,8 +144,7 @@ void at_hour(SkyPick& pick, const SkyPick& night, double hour);
 // THE SUN WHERE THE MAP'S OWN SKY HAS IT: by day, the sun at the bearing a 46 map's sky names
 // (`map_degrees`: from the map's +x toward its +y) and `elevation` degrees up, as the map's
 // light was worked out under. False, with the pick untouched, at night (the sun is down) and for
-// a sun the sky puts under the horizon. Under a mood (sky_moods.hpp) the hour is the mood's: only
-// the bearing is the map's, the moon's when the sun is down, as the map's light falls from it.
+// a sun the sky puts under the horizon. Under a mood (sky_moods.hpp) only the bearing is the map's.
 bool sun_at_maps(SkyPick& pick, double map_degrees, double elevation);
 // The layers over a map whose highest point is at world `top_y`, at time `t` s: the pick's
 // stack, each layer at its kind's height over the top, carried on the wind aloft at its height
