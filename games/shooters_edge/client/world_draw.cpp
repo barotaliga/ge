@@ -100,16 +100,20 @@ bool games_frame(const FxFrame& fx) {
   return fx.q3 != nullptr || fx.scene != nullptr || !fx.models.empty();
 }
 
+}  // namespace
+
 // THE LOOK THE WORLD IS DRAWN IN. A 46 map is read for one look. One read for the modern look has
 // no classic picture to show (its materials' stages were never made): it stays in the modern look
 // until the window has made it again (`world_reload_due`). One another game plays has no classic
 // picture to wait for, and is drawn in either look.
-look::Look world_look(const WorldDraw& f) {
+look::Look detail::world_draw::world_look(const WorldDraw& f) {
   const bool waits = f.materials && materials_map(*f.materials) &&
                      !materials_classic(*f.materials) &&
                      look::look_of(f.made) != look::Look::classic;
   return waits ? look::Look::modern : look::look_of(*f.picture);
 }
+
+namespace {
 
 // The map's own sky (its pick) at the picture's sv_hour (the map's own at -1), its clouds on
 // sv_wind and sv_wind_dir when they are set, dressed on `view`; with r_skies off the light is the
@@ -402,7 +406,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   // r_living: the map's own lamps light it once their light is worked out.
   if (f.has_map) {
     o.living = living_wanted(lk, f.scene.map, *f.picture);
-    const LivingLook lit = living_look(f.scene.map.family, *f.picture);
+    const LivingLook lit = living_look(f.scene.map, *f.picture);
     step_living(d, f.living, f.bsp, f.scene, lit, living_sky(f, o, lit), o);
   }
   if (f.warm_cubes >= 0) {  // warmed up over frames: the first frame's cubes under a budget too
@@ -446,10 +450,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     view.sky_lift = std::max(o.sky_light * o.sky_seen, 1e-6);
   // r_scale changed, or r_scale_smooth to or from MetalFX: the targets made again (the history
   // starts over).
-  if (look::render_step(*f.picture) != f.scale ||
+  if (look::render_step(*f.picture) != f.scale || look::resolves(*f.picture, lk) != f.resolved ||
       (wants_metalfx(f) != f.metalfx_on && (f.metalfx_on || !f.metalfx_said)))
     make_targets(d, f);
-  const bool upscale = f.scale < 1;
+  const bool upscale = f.resolved;
   // The motion target is read only by a temporal resolve or an upscale and by the frames
   // vid_framegen makes: with none of them the world's passes leave it unwritten.
   o.motion_read = upscale || g_frame_gen != nullptr;
@@ -491,7 +495,11 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   o.unlit = fx.unlit && f.materials ? static_cast<double>(frame_brightening(f)) : 0;
   if (f.has_map) f.behind_sky.see(f.scene.map, sky_last && o.mode == ba::Mode::v2);
   const bool in_fog = o.mode == ba::Mode::v2 && o.unlit <= 0;
-  light_air_fog(d, f, view, in_fog && o.living);
+  light_air_fog(d, f, view,
+                !in_fog                                         ? FogLight::none
+                : o.living                                      ? FogLight::living
+                : lk == look::Look::modern && !games_air(f, fx) ? FogLight::eye
+                                                                : FogLight::none);
   prepare_area_fog(d, f, view, in_fog, o.own_light);
   d.queue.WriteBuffer(f.uniforms, 0, &f.staged, sizeof f.staged);
   gr::prepare_sky(f.skypass, view);
@@ -969,8 +977,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     gr::set_post_blend(d, f.post[p], tints.flat);
     gr::set_post_edge_blend(d, f.post[p], tints.edge, f.picture->damage_frac);
   }
-  // The sharpen after the upscale (r_scale_sharpen), off at r_scale 1.
-  if (const double sh = look::upscale_sharpen(*f.picture); sh != f.sharpen) {
+  // The sharpen after the upscale or the smoothing (r_scale_sharpen), off with neither.
+  if (const double sh = look::upscale_sharpen(*f.picture, lk); sh != f.sharpen) {
     for (auto& post : f.post) gr::set_post_look(d, post, {.sharpen = sh});
     f.sharpen = sh;
   }

@@ -366,11 +366,14 @@ void at_hour(SkyPick& p, const SkyPick& night, double hour) {
   p.sun_azimuth = azimuth;
 }
 
+double heading_of_yaw(double map_degrees) {
+  const double heading = std::fmod(90.0 - map_degrees, 360.0);
+  return heading < 0 ? heading + 360.0 : heading;
+}
+
 bool sun_at_maps(SkyPick& p, double map_degrees, double elevation) {
   if (!(elevation > 0) || p.night) return false;
-  // A world heading turns from +z (the map's +y) toward +x; the map's bearing the other way.
-  const double heading = std::fmod(90.0 - map_degrees, 360.0);
-  p.sun_azimuth = heading < 0 ? heading + 360.0 : heading;
+  p.sun_azimuth = heading_of_yaw(map_degrees);
   if (p.mood.empty()) p.sun_elevation = std::min(elevation, 90.0);
   return true;
 }

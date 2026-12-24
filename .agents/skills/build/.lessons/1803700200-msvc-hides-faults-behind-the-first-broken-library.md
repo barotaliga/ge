@@ -14,3 +14,5 @@ What GCC and Clang let through: comparing an unsigned with a signed constant (C4
 Number conversions (C4244) are `tools/msvc-narrowing.mjs`'s: when Windows names one it missed, add the shape
 there, prove it on the file as it was before the mend, then run it over the whole tree: Windows compiles that
 tree, so any other hit is a false alarm (`on ? 1 : 0` kept in a byte is one MSVC takes).
+A Windows job "cancelled" at 150 minutes is a test that never ended (`ctest` alone has no limit): in its log, the
+`Start` line with no result line names it. The rows pass `--timeout`, so the test is stopped and named instead.

@@ -61,11 +61,12 @@ struct Ground {
   std::unique_ptr<br::BrushTracer> tracer;
 };
 
-// The world of `still`, a brush model for each of `moving` ("*1" the first) and the entities of
-// `things`, begun with the player at 0 0 24.
+// The world of `still`, a brush model for each of `moving` ("*1" the first), the entities of
+// `things` and the cast's script, begun with the player at 0 0 24.
 inline std::unique_ptr<sv::RtcwGameRules> level_of(Ground& ground, std::span<const Box> still,
                                                    std::span<const Box> moving,
-                                                   std::string_view things) {
+                                                   std::string_view things,
+                                                   std::string_view cast_script = "") {
   br::BrushWorld world;
   world.models.resize(1);
   for (const Box& b : still) world.models[0].push_back(brush(b));
@@ -81,6 +82,7 @@ inline std::unique_ptr<sv::RtcwGameRules> level_of(Ground& ground, std::span<con
   auto r = std::make_unique<sv::RtcwGameRules>();
   r->set.max_clients = 2;
   r->set.map_name = "course";
+  r->set.cast_script = cast_script;
   CHECK_MSG(sv::rtcw_rules_start(*r, text, sv::rtcw_brush_collide(*ground.tracer), 1000, 5),
             r->fault);
   CHECK(sv::rtcw_rules_connect(*r, 0, "\\name\\BJ\\cg_autoactivate\\1", true).empty());
@@ -93,8 +95,9 @@ inline std::unique_ptr<sv::RtcwGameRules> level_of(Ground& ground, std::span<con
 
 class Course {
  public:
-  Course(std::span<const Box> still, std::span<const Box> moving, std::string_view things)
-      : tester(level_of(ground_, still, moving, things), nullptr) {
+  Course(std::span<const Box> still, std::span<const Box> moving, std::string_view things,
+         std::string_view cast_script = "")
+      : tester(level_of(ground_, still, moving, things, cast_script), nullptr) {
     tester.look(view);
     known_ = std::make_unique<sv::sb::SoloGround>(view.body);
   }

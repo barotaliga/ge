@@ -1094,3 +1094,27 @@ TEST(a_platform_that_never_waits_stops_for_the_nav_at_the_floors_it_passes) {
   sb::nav_pass_floors(waits, nodes);
   CHECK(waits.stops.size() == 4);
 }
+
+TEST(a_lift_flush_with_its_hall_is_ridden_off_its_top_and_not_from_under_it) {
+  // e3m4's last: its slab 18 thick, nine units clear of the bed of a pit 48 deep.
+  const sh::BrushModel slab;
+  std::vector<sb::NavMover> movers(2);
+  sb::NavMover& lift = movers[0];
+  lift.ent = 157;
+  lift.model = &slab;
+  lift.absmin = {128, -1792, -273};
+  lift.absmax = {320, -1632, -255};
+  CHECK(!sb::ride_under(movers, lift, {208, -1680, -232}));  // on its top
+  CHECK(!sb::ride_under(movers, lift, {208, -1680, -280}));  // the pit's bed: no room under it
+  CHECK(sb::ride_under(movers, lift, {208, -1680, -320}));   // clear under it
+  movers[1] = lift;  // another lift in the shaft below it: that one's top is stood on there
+  movers[1].ent = 158;
+  movers[1].absmin.z -= 40;
+  movers[1].absmax.z -= 40;
+  CHECK(sb::ride_under(movers, lift, {208, -1680, -280}));
+  // In from the edge his box reaches over, off the shaft's wall; left where he stands clear.
+  float x = 208, y = -1648;
+  CHECK(sb::ride_inward(lift, x, y));
+  CHECK(x == 208 && y == -1652);
+  CHECK(!sb::ride_inward(lift, x, y));
+}

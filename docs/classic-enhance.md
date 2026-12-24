@@ -347,7 +347,8 @@ Which mood a map gets, first found:
 
 1. The game's own table: `games/shooters_edge/<id>/client/<id>_skies.cpp`, a row for
    each of its own skies by name, and one for a map whose sky goes by a name another picture has
-   (`brush/sky_row.hpp`); so a player's own map gets the match of the sky it asks for. It is handed to the window by `ClientModule::sky_rows`. A new game brings its own.
+   (`brush/sky_row.hpp`); so a player's own map gets the match of the sky it asks for.
+   `SkyRow::light_yaw` turns the painting's lights together to stand where the game's own light does. It is handed to the window by `ClientModule::sky_rows`. A new game brings its own.
 2. The rule for a map in no table (`mood_for`): one of three moods that suit the colours of the map's
    own sky, dealt off its name.
 

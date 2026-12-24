@@ -19,7 +19,8 @@ Labs: `se-rtcw-deaths`, `se-rtcw-level`, `se-rtcw-world`
 - **Skies (M135).** `rtcw/client/rtcw_skies` names the engine's sky for each of the 33 skies the game's own
   maps stand under, by the sky's name, so a map someone made with one of them has it too. Every outdoor map
   was drawn beside its classic look (`se-rtcw-world --looks=classic,modern`). A sky without a row is dealt
-  one by its colours, and a grey night came out blood red so.
+  one by its colours, and a grey night came out blood red so. Assault's row turns its sky's last glow to where
+  the game has it, between the hills (`SkyRow::light_yaw`).
 
 - **The living light and fog (M129, M138): measured, and left off by default.** Fourteen maps drawn with
   `r_living 1` and 0. Indoors (crypt1, xlabs, end) the living light is deeper. Outdoors our sky as the map's
@@ -35,8 +36,6 @@ Labs: `se-rtcw-deaths`, `se-rtcw-level`, `se-rtcw-world`
 
 **Left to shared code**
 
-- Assault's golden horizon: `last-light` stands with its glow behind a hill and is weak. It needs a way for a
-  sky's row to say where the painting's light stands, then the row's own value here.
-- `living_look` for a version 47 map (its `sky`), the lamps that glare, and this game's column in the table of
-  enhance settings (`classic/enhance_games.cpp`).
+- One lamp a map that the living light learns far too bright (village1's gate, forest's gatepost), in
+  `engine/relight`.
 - The shared muzzle flame's dark star in daylight (`engine/render/muzzle.hpp`).

@@ -699,6 +699,21 @@ bool way_button_opens(std::span<const WayStep> steps, int door) {
   return false;
 }
 
+bool way_door_coming(std::span<const WayStep> steps, std::span<const sb::NavMover> movers, int door,
+                     double t) {
+  constexpr double kUnderWay_s = 8;  // a lift's ride and its door, from the press
+  const auto lift = [&](int e) {
+    return std::any_of(movers.begin(), movers.end(), [&](const sb::NavMover& m) {
+      return m.ent == e && sb::ridden(m) && !sb::moving_platform(m);
+    });
+  };
+  return std::any_of(steps.begin(), steps.end(), [&](const WayStep& st) {
+    return st.kind == WayKind::button && t - st.pressed_at <= kUnderWay_s && !lift(door) &&
+           std::find(st.doors.begin(), st.doors.end(), door) != st.doors.end() &&
+           std::any_of(st.doors.begin(), st.doors.end(), lift);
+  });
+}
+
 bool way_waits_at(const sb::Pilot& p, int32_t door) {
   if (p.g == nullptr || p.k + 1 >= p.route.size()) return false;
   if (std::find(std::begin(p.barred), std::end(p.barred), door) != std::end(p.barred)) return true;

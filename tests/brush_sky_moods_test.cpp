@@ -109,6 +109,27 @@ TEST(the_moons_light_comes_from_the_moon) {
   CHECK(std::abs(summer.sun_azimuth - 130) < 1e-6);
 }
 
+TEST(a_row_turns_a_paintings_lights_together) {
+  const auto dusk = [] {
+    return ba::mood_over(picked(0.1, 0.1, 0.22, "dm2"), *ba::mood_named("last-light"));
+  };
+  constexpr double kRad = 3.14159265358979323846 / 180;
+  ba::SkyPick p = dusk();
+  ba::turn_mood(p, -1);
+  CHECK(p.sun_azimuth == dusk().sun_azimuth);  // as painted
+  ba::turn_mood(p, 278);                       // a map's yaw 278 looks along the heading 172
+  CHECK(std::abs(p.sun_azimuth - 172) < 1e-6);
+  CHECK(std::abs(std::cos(p.style.paint.light_heading - 172 * kRad) - 1) < 1e-9);
+  for (int i = 0; i < 2; ++i)
+    CHECK(std::abs(std::cos(p.style.paint.lobes[i].heading - 172 * kRad) - 1) < 1e-9);
+  // A moon before a cloud lit from behind keeps its place against that cloud's light.
+  ba::SkyPick moon = ba::mood_over(picked(0.1, 0.1, 0.22, "dm2"), *ba::mood_named("moonlit-cloud"));
+  const double apart = moon.sun_azimuth * kRad - moon.style.paint.light_heading;
+  ba::turn_mood(moon, 10);
+  CHECK(std::abs(std::cos(moon.sun_azimuth * kRad - moon.style.paint.light_heading - apart) - 1) <
+        1e-9);
+}
+
 TEST(the_maps_own_sun_turns_a_moods_and_leaves_its_height) {
   ba::SkyPick p = ba::mood_over(picked(0.1, 0.1, 0.22, "dm2"), *ba::mood_named("blood"));
   const double height = p.sun_elevation;
