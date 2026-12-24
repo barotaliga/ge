@@ -563,8 +563,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
             .max = 3,
             .values = "0: windows as the maps paint them; 1: three rooms mirrored at a time, "
                       "small, without the people in them; 2: six rooms, finer, looked at again "
-                      "as doors open and lamps change, and whoever stands before the pane (the "
-                      "default); 3: eight rooms, finest",
+                      "as doors open and lamps change, and whoever stands before the pane; 3: "
+                      "eight rooms, finest (the default)",
             .related = "r_reflections"},
            &picture.glass),
       "0");

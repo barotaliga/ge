@@ -156,7 +156,7 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_glass: the maps' windows as real panes that mirror and are lit by the rooms on both their
   // sides (brush/windows.hpp, brush/app/bsp_glass.hpp); 0 none, 1 to 3 how many rooms the panes
   // keep and how finely (glass_settings).
-  double glass = 2;
+  double glass = 3;
   // r_ao_radius: how far, in map units, a wall or a figure still shades a surface beside it under
   // r_ao; r_ao_strength: how much of the light the closed corners lose (0..1).
   double ao_radius = 48;
