@@ -320,7 +320,8 @@ fn shade_water_lit(n: vec3f, rel: vec3f, xz: vec2f, position: vec3f, level: f32,
   // Fresnel, feathered to nothing in the last centimetres at the shore.
   let f = fresnel(cos_v) * smoothstep(0.0, 0.15, depth_view);
   let c = mix(into, sky, f) + (glint + lamp_glint) * smoothstep(0.0, 0.15, depth_view);
-  // Foam: a white face lit by the sun on its normal and the sky.
-  let lit = sun * max(dot(n, frame.sun.xyz), 0.0) + sky_irradiance(n) + lamp_foam;
+  // Foam: a white face lit by the sun on its normal, the sky by the day the water gets (none in a
+  // hall, where a whole sky's blue glowed out of every splash), the room and the lamps.
+  let lit = sun * max(dot(n, frame.sun.xyz), 0.0) + sky_irradiance(n) * day + room * PI + lamp_foam;
   return mix(c, 0.85 * lit / PI, clamp(foam, 0.0, 1.0));
 }
