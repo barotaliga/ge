@@ -183,7 +183,7 @@ TEST(a_nights_sky_is_as_dim_beside_the_lamps_as_it_looks) {
 
 // A red sky lights stone warm, not red all through, and no brighter than it looks.
 TEST(a_sky_of_one_strong_colour_lights_a_map_partly_white) {
-  const ba::SkyPick p = ba::mood_over(picked(0.5, 0.1, 0.1, "q3dm1"), *ba::mood_named("maroon"));
+  const ba::SkyPick p = ba::mood_over(picked(0.5, 0.1, 0.1, "q3dm1"), *ba::mood_named("blood"));
   ge::render::FrameView v;
   ba::dress_sky(v, p, 0, 0);
   v.sky_lift = p.sky_light * p.sky_seen;
