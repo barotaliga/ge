@@ -71,8 +71,7 @@ TEST(the_way_a_player_came_sets_how_long_he_takes) {
   began.clear();
   bodies[0].origin = {800, 0, 0};
   cl::watch_warps(w, bodies, 1, 0.016, began);
-  for (cl::Warp& v : began)
-    cl::set_way(w, v, v.arriving ? cl::WarpWay::built : cl::WarpWay::water);
+  for (cl::Warp& v : began) cl::set_way(w, v, v.arriving ? cl::WarpWay::built : cl::WarpWay::water);
   const cl::Warp* in = cl::arrival_of(w, 3);
   CHECK(in != nullptr && in->way == cl::WarpWay::built);
   for (const cl::Warp& v : w.live)
