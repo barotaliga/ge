@@ -588,8 +588,7 @@ void SoloPlayer::walk(Now& now) {
     moved = moved * 31 + static_cast<size_t>(static_cast<uint32_t>(t.state * 7 + t.id));
   if (moved != moved_) {
     moved_ = moved;
-    // A look over a large level is not had anew each time something stirs.
-    const bool large = legs_.way.opened > habits_.looks_a_turn;
+    const bool large = legs_.way.opened > habits_.looks_large;
     if (!legs_.found) legs_.again = large ? std::min(legs_.again, kWaysMoved) : 0;
   }
   const SoloThing* t = v.find(aim.thing);

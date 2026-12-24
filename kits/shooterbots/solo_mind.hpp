@@ -55,6 +55,8 @@ struct SoloHabits {
   float blinks = 3;
   // Places looked at a turn for what shuts him off, and in all before it counts as out of reach.
   size_t looks_a_turn = 10000, looks_at_most = 1000000;
+  // A look for a way over so many places is not had again within a second, whatever has stirred.
+  size_t looks_large = 150000;
 };
 
 // One thing he wants to do, and for whose sake.

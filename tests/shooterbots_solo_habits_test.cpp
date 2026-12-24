@@ -175,6 +175,7 @@ TEST(a_large_level_is_not_looked_over_anew_each_time_something_stirs) {
   h.hall.solid(500, -256, 0, 516, 256, 192);
   h.add(SoloKind::door, SoloWork::none, {200, 240, 0}, {260, 250, 100}, "flap");
   h.habits.looks_a_turn = 5;
+  h.habits.looks_large = 5;
   h.start({100, 0, 24});
   bool open = false;
   h.shown = [&](sb::SoloView& v) {
