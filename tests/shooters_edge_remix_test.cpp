@@ -544,6 +544,39 @@ TEST(return_to_castle_wolfenstein_takes_the_others_weapons) {
     CHECK(cl::remix_dress(r, s, "rtcw") && r.arms == nullptr);
   }
 }
+
+// `cr_physics` and `cr_player_collision` reach the same rules as `sv_physics` and `sv_body`.
+TEST(return_to_castle_wolfenstein_takes_the_others_physics_and_boxes) {
+  for (const std::string_view game : {"q1", "q2", "q3"}) {
+    if (!pf::built_game(game)) continue;
+    cl::RemixSettings s;
+    s.enabled = true;
+    s.physics = std::string(game);
+    s.collision = std::string(game);
+    cl::RemixFiles r;
+    r.state.on = true;
+    CHECK_MSG(cl::remix_dress(r, s, "rtcw"), std::string(game));
+    CHECK(r.physics == pf::remix_physics("rtcw", game) && r.physics != nullptr);
+    const std::string line = "set sv_physics \"" + std::string(game) + "\"";
+    CHECK(r.physics->lines.size() == 1 && r.physics->lines[0] == line);
+    const std::vector<std::pair<std::string, std::string>> set = cl::own_server_remix(r);
+    CHECK(set[1] == std::make_pair(std::string("sv_physics"), std::string(game)));
+    CHECK(set[2] == std::make_pair(std::string("sv_body"), std::string(game)));
+  }
+}
+
+// `cr_player`: its players wear each older game's figure, never the other way.
+TEST(return_to_castle_wolfensteins_players_wear_the_others_figures) {
+  if (const pf::RemixFigure* ranger = pf::remix_figure("rtcw", "q1"); pf::built_game("q1"))
+    CHECK(ranger != nullptr && ranger->folder == "q1" && ranger->file == "progs/player.mdl");
+  if (const pf::RemixFigure* grunt = pf::remix_figure("rtcw", "q2"); pf::built_game("q2"))
+    CHECK(grunt != nullptr && grunt->folder == "male" && grunt->file.empty() &&
+          grunt->skin == "grunt");
+  if (const pf::RemixFigure* sarge = pf::remix_figure("rtcw", "q3"); pf::built_game("q3"))
+    CHECK(sarge != nullptr && sarge->folder == "sarge" && sarge->file == "models/players/sarge/");
+  for (const std::string_view played : {"q1", "q2", "q3", "rtcw"})
+    CHECK(pf::remix_figure(played, "rtcw") == nullptr);
+}
 #endif
 
 #if SE_REMIX_Q1_Q3

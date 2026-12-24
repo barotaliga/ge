@@ -5,3 +5,5 @@ Labs: `se-remix-physics`, `rtcw-move`
 
 The move is `rtcw/defs/rtcw_move.hpp`, run by the server, the prediction and the bots. The class's speed, the lean
 and the sprint have no counterpart in the older games, so the row says first which of them stay.
+
+`cr_physics`'s rows are in (`kRemixPhysics`): each sends `sv_physics` with the older game's id.

@@ -147,7 +147,7 @@ inline constexpr ge::classic::LentArm kSampleArms[] = {
 };
 inline constexpr ge::classic::LentAmmo kSampleAmmo[] = {
     {"9mm", "models/powerups/ammo/am9mm_m.mdc", 32, 210, "9mm Rounds", "icons/ammo2.tga"},
-    {"7.92mm", "models/powerups/ammo/am792mm_l.mdc", 40, 220, "7.92mm Rounds", "icons/ammo10.tga"},
+    {"7.92mm", "models/powerups/ammo/am792mm_l.mdc", 40, 220, "7.92mm Box", "icons/ammo10.tga"},
     {"grenades", "models/powerups/ammo/amgren_bag.mdc", 4, 15, "Grenades",
      "icons/icona_grenade.tga"},
     {"cells", "models/powerups/ammo/amcell.mdc", 50, 230, "Cells"},
