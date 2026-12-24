@@ -42,10 +42,6 @@ Vec3 world_of(const float* at) {
 
 void put(const Vec3& v, double (&out)[3]) { out[0] = v.x, out[1] = v.y, out[2] = v.z; }
 
-bool carried(std::string_view part) {
-  return part == "weapon" || part == "barrel" || part == "flash";
-}
-
 // The bones of each figure found so far, from map to map.
 struct Bones {
   std::mutex lock;
@@ -109,7 +105,7 @@ uint32_t RtcwFallen::look_of(int32_t row, int32_t damage) {
     const bool his = m.part == "tag_mouth" && hat < hats;
     hat += his ? 1 : 0;
     const auto surface = uint16_t(look.surfaces.size());
-    look.surfaces.push_back({m.material, his});
+    look.surfaces.push_back({m.material, his, uint32_t(m.positions.size() / 3)});
     look.surface_of.insert(look.surface_of.end(), m.indices.size() / 3, surface);
     look.st.insert(look.st.end(), m.st.begin(), m.st.end());
   }
@@ -153,7 +149,7 @@ bool RtcwFallen::points(const Look& look, const Stand& stand, std::vector<Vec3>&
   pose.armour = look.armour, pose.damage = look.damage;
   gc::pose_rtcw_figure(*look.figure, pose, &posed_);
   for (const gc::RtcwMesh& m : posed_.meshes) {
-    if (carried(m.part)) return false;
+    if (rtcw_part_held(m.part)) return false;
     for (size_t v = 0; v + 2 < m.positions.size(); v += 3) {
       float at[3];
       for (size_t i = 0; i < 3; ++i) at[i] = m.positions[v + i] + stand.at[i];
@@ -209,13 +205,17 @@ void RtcwFallen::begin(const ThingsFrame& f, const RtcwScene& scene,
   if (!on_) {
     if (!bodies_.bodies.empty()) clear_fallen(bodies_);
     living_.clear();
+    rising_.clear();
     blows_.clear();
     return;
   }
   GE_ZONE("world.fallen");
   t_ = double(scene.time_ms) / 1000;
-  if (map_ != f.map) clear_fallen(bodies_), living_.clear();
+  if (map_ != f.map) clear_fallen(bodies_), living_.clear(), rising_.clear();
   if (t_ < bodies_.t - 1e-3) living_.clear();  // a recording wound back
+  std::erase_if(rising_, [&](const auto& r) {
+    return t_ < r.second.from_s || t_ >= r.second.from_s + kRtcwRiseS;
+  });
   map_ = f.map;
   begin_fallen(bodies_, t_);
   std::erase_if(living_, [&](const auto& l) { return t_ - l.second.stood[0].t > kAliveS; });
@@ -268,6 +268,35 @@ int32_t RtcwFallen::lay(int32_t entity, const Living& living) {
   return lay_down(bodies_, world_, born, eye_, t_);
 }
 
+// `entity` is alive again where its body `b` lies: the skin as it lies now is kept to come out of.
+// One torn is left out, as its limbs are not where a whole one's could come from.
+void RtcwFallen::get_up(int32_t entity, const Fallen& b) {
+  const Look& look = looks_[b.look / 2];
+  FallenShape shape;
+  cut_fallen(b, shape);
+  if (shape.torn() || look.surfaces.empty()) return;
+  carry_fallen(b, shape, pose_);
+  RtcwRise rise{.from_s = t_};
+  size_t next = 0;
+  for (const Look::Surface& surface : look.surfaces) {
+    RtcwLayPart& part = rise.lay.emplace_back(RtcwLayPart{.hat = surface.hat});
+    if (next + surface.vertices > pose_.at.size()) return;
+    for (uint32_t v = 0; v < surface.vertices; ++v) {
+      const Vec3 at = out_of_body(b, pose_.at[next++]);
+      for (const double x : {at.x, at.z, at.y}) part.positions.push_back(float(x / kUnitM));
+    }
+  }
+  rising_[entity] = std::move(rise);
+}
+
+void RtcwFallen::ease_up(const RtcwSceneFigure& told, bool bare, gc::RtcwPosedFigure& posed) {
+  const auto rise = rising_.find(told.entity);
+  if (rise == rising_.end()) return;
+  if (told.dead ||
+      !ease_rise(rise->second, told.origin, bare, rtcw_rise_left(rise->second, t_), posed))
+    rising_.erase(rise);
+}
+
 bool RtcwFallen::meet(const RtcwSceneFigure& told, const gc::RtcwFigurePose& pose) {
   if (!on_) return false;
   const int32_t who = told.entity + 1;
@@ -279,7 +308,7 @@ bool RtcwFallen::meet(const RtcwSceneFigure& told, const gc::RtcwFigurePose& pos
       Fallen& b = bodies_.bodies[size_t(lay_at)];
       if (length(sub({b.entity_at[0], b.entity_at[1], b.entity_at[2]}, {at[0], at[1], at[2]})) <
           kRisenM)
-        b = Fallen{};
+        get_up(told.entity, b), b = Fallen{};
     }
     track_way(bodies_, who, at, t_);
   }
