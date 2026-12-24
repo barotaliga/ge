@@ -30,7 +30,9 @@ using Looks = std::vector<RtcwWornLook>;
 #if SE_BUILT_Q1 || SE_BUILT_Q2 || SE_BUILT_Q3
 constexpr std::array<float, 3> kYellow{1, 1, 0}, kFlame{1, 0.75f, 0}, kPale{0.6f, 0.6f, 1};
 
-std::string sound(const char* name) { return std::string("sound/") + name; }
+std::string sound(std::string_view name) {
+  return name.empty() ? std::string() : std::string("sound/").append(name);
+}
 #endif
 
 #if SE_BUILT_Q1
@@ -86,65 +88,111 @@ Looks quake() {
 #endif
 
 #if SE_BUILT_Q2
-RtcwWornLook of_quake2(gc::Q2ArmId id, std::string_view arm, std::string_view short_name, bool lies,
-                       std::string_view icon, const char* fire) {
-  const gc::Q2Arm& own = gc::q2_arm(id);
-  RtcwWornLook l;
-  l.arm = arm;
-  const auto model = [&](std::string_view kind) {
-    return std::string("models/weapons/").append(kind).append(short_name).append("/tris.md2");
-  };
-  l.view = model("v_");
-  if (lies) l.held = model("g_");
-  l.icon = std::string("pics/w_").append(icon).append(".pcx");
-  l.fire = sound(fire);
-  l.rest = own.frames.last_fire + 1;
-  l.loops = own.held != gc::Q2Held::once;
-  l.first = l.loops ? own.frames.fire_from : own.frames.last_activate + 1;
-  l.last = l.loops ? own.frames.fire_to : own.frames.last_fire;
-  l.light = kYellow;
-  return l;
-}
+// One weapon: its words in the files' names, then what flies from it and what it says.
+struct Quake2Row {
+  gc::Q2ArmId id;
+  std::string_view arm, model, icon, fire;
+  std::string_view missile = {}, hum = {}, flight = {}, bounce = {}, blast = {};
+  std::array<float, 3> shines = {};
+  std::array<float, 3> light = kYellow;
+  RtcwWornLine line = RtcwWornLine::kNone;
+  bool smokes = false, hums_held = false;
+};
+
+constexpr std::string_view kBolt = "models/objects/laser/tris.md2";
+constexpr Quake2Row kQuake2Rows[] = {
+    {.id = gc::Q2ArmId::blaster,
+     .arm = "blaster",
+     .model = "blast",
+     .icon = "blaster",
+     .fire = "weapons/blastf1a.wav",
+     .missile = kBolt,
+     .shines = kYellow},
+    {.id = gc::Q2ArmId::shotgun,
+     .arm = "shotgun",
+     .model = "shotg",
+     .icon = "shotgun",
+     .fire = "weapons/shotgf1b.wav"},
+    {.id = gc::Q2ArmId::super_shotgun,
+     .arm = "super shotgun",
+     .model = "shotg2",
+     .icon = "sshotgun",
+     .fire = "weapons/sshotf1b.wav"},
+    {.id = gc::Q2ArmId::machinegun,
+     .arm = "machinegun",
+     .model = "machn",
+     .icon = "machinegun",
+     .fire = "weapons/machgf1b.wav"},
+    {.id = gc::Q2ArmId::chaingun,
+     .arm = "chaingun",
+     .model = "chain",
+     .icon = "chaingun",
+     .fire = "weapons/machgf1b.wav",
+     .hum = "weapons/chngnl1a.wav"},
+    {.id = gc::Q2ArmId::grenade_launcher,
+     .arm = "grenade launcher",
+     .model = "launch",
+     .icon = "glauncher",
+     .fire = "weapons/grenlf1a.wav",
+     .missile = "models/objects/grenade/tris.md2",
+     .bounce = gc::kQ2GrenadeBounce,
+     .blast = gc::kQ2GrenadeBoom,
+     .smokes = true},
+    {.id = gc::Q2ArmId::rocket_launcher,
+     .arm = "rocket launcher",
+     .model = "rocket",
+     .icon = "rlauncher",
+     .fire = "weapons/rocklf1a.wav",
+     .missile = "models/objects/rocket/tris.md2",
+     .flight = "weapons/rockfly.wav",
+     .blast = gc::kQ2RocketBoom,
+     .shines = kFlame,
+     .smokes = true},
+    {.id = gc::Q2ArmId::hyperblaster,
+     .arm = "hyperblaster",
+     .model = "hyperb",
+     .icon = "hyperblaster",
+     .fire = "weapons/hyprbf1a.wav",
+     .missile = kBolt,
+     .hum = "weapons/hyprbl1a.wav",
+     .shines = kYellow},
+    {.id = gc::Q2ArmId::railgun,
+     .arm = "railgun",
+     .model = "rail",
+     .icon = "railgun",
+     .fire = "weapons/railgf1a.wav",
+     .hum = "weapons/rg_hum.wav",
+     .light = {0.5f, 0.5f, 1},
+     .line = RtcwWornLine::kRail,
+     .hums_held = true},
+};
 
 Looks quake2() {
-  using Id = gc::Q2ArmId;
   Looks all;
-  all.push_back(
-      of_quake2(Id::blaster, "blaster", "blast", true, "blaster", "weapons/blastf1a.wav"));
-  all.back().missile = "models/objects/laser/tris.md2";
-  all.back().shines = kYellow;
-  all.push_back(
-      of_quake2(Id::shotgun, "shotgun", "shotg", true, "shotgun", "weapons/shotgf1b.wav"));
-  all.push_back(of_quake2(Id::super_shotgun, "super shotgun", "shotg2", true, "sshotgun",
-                          "weapons/sshotf1b.wav"));
-  all.push_back(
-      of_quake2(Id::machinegun, "machinegun", "machn", true, "machinegun", "weapons/machgf1b.wav"));
-  all.push_back(
-      of_quake2(Id::chaingun, "chaingun", "chain", true, "chaingun", "weapons/machgf1b.wav"));
-  all.back().hum = sound("weapons/chngnl1a.wav");
-  all.push_back(of_quake2(Id::grenade_launcher, "grenade launcher", "launch", true, "glauncher",
-                          "weapons/grenlf1a.wav"));
-  all.back().missile = "models/objects/grenade/tris.md2";
-  all.back().smokes = true;
-  all.back().bounce = sound(gc::kQ2GrenadeBounce);
-  all.back().blast = sound(gc::kQ2GrenadeBoom);
-  all.push_back(of_quake2(Id::rocket_launcher, "rocket launcher", "rocket", true, "rlauncher",
-                          "weapons/rocklf1a.wav"));
-  all.back().missile = "models/objects/rocket/tris.md2";
-  all.back().smokes = true;
-  all.back().shines = kFlame;
-  all.back().flight = sound("weapons/rockfly.wav");
-  all.back().blast = sound(gc::kQ2RocketBoom);
-  all.push_back(of_quake2(Id::hyperblaster, "hyperblaster", "hyperb", true, "hyperblaster",
-                          "weapons/hyprbf1a.wav"));
-  all.back().missile = "models/objects/laser/tris.md2";
-  all.back().shines = kYellow;
-  all.back().hum = sound("weapons/hyprbl1a.wav");
-  all.push_back(of_quake2(Id::railgun, "railgun", "rail", true, "railgun", "weapons/railgf1a.wav"));
-  all.back().light = {0.5f, 0.5f, 1};
-  all.back().line = RtcwWornLine::kRail;
-  all.back().hum = sound("weapons/rg_hum.wav");
-  all.back().hums_held = true;
+  for (const Quake2Row& row : kQuake2Rows) {
+    const gc::Q2Arm& own = gc::q2_arm(row.id);
+    const std::string file = std::string(row.model).append("/tris.md2");
+    RtcwWornLook& l = all.emplace_back();
+    l.arm = row.arm;
+    l.view = "models/weapons/v_" + file;
+    l.held = "models/weapons/g_" + file;
+    l.icon = std::string("pics/w_").append(row.icon).append(".pcx");
+    l.missile = row.missile;
+    l.fire = sound(row.fire);
+    l.hum = sound(row.hum);
+    l.flight = sound(row.flight);
+    l.bounce = sound(row.bounce);
+    l.blast = sound(row.blast);
+    l.shines = row.shines;
+    l.light = row.light;
+    l.line = row.line;
+    l.smokes = row.smokes;
+    l.hums_held = row.hums_held;
+    l.rest = own.frames.last_fire + 1;
+    l.loops = own.held != gc::Q2Held::once;
+    l.first = l.loops ? own.frames.fire_from : own.frames.last_activate + 1;
+    l.last = l.loops ? own.frames.fire_to : own.frames.last_fire;
+  }
   return all;
 }
 #endif
