@@ -27,8 +27,10 @@ Its 88 runs on the shared player as M77gp left it, over the four skills: castle 
 111 (96 of them on skill 3), dig 136, norway 104, village2 139 (85 on skill 0), every other level but boss2
 under 80. Every trail is another than the recorded one, so all 88 are to be recorded anew.
 
-**boss2 on skill 3 does not end within its 600 deaths** (it took 235 before, and 464 half-way through M77gp:
-it is a gamble at each try). By the log of 574 lost fights the foe has 594 of its 1,300 health left on
-average, 752 before. He loses 5 to 8 health a second while it is 500 to 800 units off and does it next to no
-harm there; within 300 units he takes 13 a second and deals 160. So what wins is to be out of its sight until it is
-near: `SoloThing::spun_up` is the answer to give first, and a stand round a corner in the plan the second.
+**boss2 on skill 3 does not end within its 600 deaths** (it took 235 before: a gamble at each try). He does
+beat the boss there, 33 times in 855 tries, with 1 to 75 health left, and falls to its helpers seconds later; then he
+has to beat it again. The shared run now asks for a save the moment a `slay` step's foe is dead, and this
+game's host says no to it (`SoloHost::save` was refused at 27 health and less, and went through at 83). Letting
+that one save through is the first thing to try. The second: he loses 5 to 8 health a second while the boss is
+500 to 800 units off and does it next to no harm there, and within 300 units takes 13 a second and deals 160;
+so `SoloThing::spun_up`, or a stand round a corner in the plan, saves him most of what he has.

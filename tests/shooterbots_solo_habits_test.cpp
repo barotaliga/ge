@@ -602,8 +602,10 @@ TEST(the_foe_of_a_step_once_slain_stays_slain) {
   h.pressed = [&](sb::SoloKeys&) {
     if (h.s.things[1].health > 0)
       slain = -1;
-    else if (slain < 0)
+    else if (slain < 0) {
       slain = h.s.now;
+      h.s.health = std::min(h.s.health, 15.f);  // hardly any left
+    }
     if (slain >= 0 && fell == 0 && h.s.now > slain + 1) {
       fell++;
       h.s.health = 0;

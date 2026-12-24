@@ -19,13 +19,15 @@ namespace {
 
 constexpr float kOnePlace = 96;  // deaths so near each other are in one place, units
 constexpr double kNoFoe = 4;     // s with no foe seen, and it was none that killed him
+constexpr float kWonAt = 0.1f;   // of his health: enough to keep a fight that is won
 constexpr int kFurther = 4;      // each so many saves given up in vain, one more at a time
 
 struct Saved {
   std::vector<uint8_t> game;
   SoloPlayer player;
   int died = 0;
-  size_t trail = 0;  // the trail as long as it was then
+  size_t trail = 0;      // the trail as long as it was then
+  bool in_need = false;  // hardly any health, a fight just won: a chance beside the save before it
 };
 
 uint64_t fold(uint64_t h, Vec3f at) {
@@ -70,8 +72,9 @@ struct Run {
     return std::string(what) + (more.empty() ? "" : ": " + more);
   }
 
-  void save() {
+  void save(bool in_need = false) {
     Saved s;
+    s.in_need = in_need;
     if (!host.save(host.ctx, s.game)) return;
     s.player = player;
     s.trail = out.trail.size();
@@ -134,6 +137,7 @@ struct Run {
   void after_death() {
     // What the level does it does again: luck is for fights.
     if (++saves.back().died >= (by_level ? std::min(rules.tries, 2) : rules.tries)) {
+      if (saves.back().in_need) return drop(1);
       drop(1 + static_cast<size_t>(in_vain / kFurther));
       in_vain++;
     }
@@ -226,10 +230,12 @@ void Run::play() {
     const bool won =
         at_step > saves.back().player.step() && plan.steps[at_step - 1].what == SoloDo::slay;
     const bool time = quiet && view.now - saved_at >= static_cast<double>(rules.saves_every);
-    if (!died && (won || time) && view.me.ground && !view.me.held && view.me.on == kSoloNobody &&
-        !view.doomed && player.dived(view.now) < view.body.air_s * rules.dived &&
-        view.me.health >= view.me.most_health * rules.well)
-      save();
+    const bool well = view.me.health >= view.me.most_health * rules.well;
+    if (!died && (won || (time && well)) && view.me.ground && !view.me.held &&
+        view.me.on == kSoloNobody && !view.doomed &&
+        player.dived(view.now) < view.body.air_s * rules.dived &&
+        view.me.health >= view.me.most_health * kWonAt)
+      save(!well);
     if (!host.play(host.ctx, keys, rules.msec) || !host.look(host.ctx, view)) {
       out.why_not = fault("the level stopped");
       break;

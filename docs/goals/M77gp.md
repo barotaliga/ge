@@ -57,6 +57,8 @@ whoever takes this row reads this list and the shared part, never `games/shooter
 - On what a step has him ride he stays until it leaves, whatever lies about to fetch.
 - The foe a step names is let be for three seconds, not forty, when nothing hurts him; and a death with a foe
   seen in the last four seconds is that foe's doing, not the level's, so the save keeps all its tries.
+- He saves as soon as the foe of a `slay` step is dead, whoever else is about and with hardly any health. Such
+  a save given up costs him none of the ones before it.
 
 `campaign-play`, sixteen levels with each of three seeds (Quake II plays the same whatever the seed). All 48
 end, before and after:
