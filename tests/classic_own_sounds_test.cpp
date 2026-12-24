@@ -1,6 +1,6 @@
-// Our own weapons' sounds (games/shooters_edge/classic/own_sounds.hpp): every file row names a
-// sound of the bank, and each renders at its level, under full scale, ending in silence or going
-// round without a seam.
+// Our own weapons' and items' sounds (games/shooters_edge/classic/own_sounds.hpp): every file row
+// names a sound of the bank, and each renders at its level, under full scale, ending in silence or
+// going round without a seam.
 //
 // ge:summary Tests our own weapons' sounds: rows, level, no clipping, silent ends, seamless loops
 // ge:keywords test own-sounds weapon-sound own_sound own_sound_of loop-seam level
@@ -32,9 +32,11 @@ float loudest_10ms(const std::vector<float>& s) {
 }  // namespace
 
 TEST(every_file_row_names_a_sound_and_every_sound_is_used) {
-  std::set<std::string_view> files, used;
+  std::set<std::string> files;
+  std::set<std::string_view> used;
   for (const cl::OwnSoundRow& row : cl::own_sound_rows()) {
-    CHECK_MSG(files.insert(row.file).second, "twice: " + std::string(row.file));
+    CHECK_MSG(files.insert(std::string(row.file) + "@" + std::string(row.game)).second,
+              "twice: " + std::string(row.file));
     CHECK_MSG(cl::find_own_sound(row.sound) != nullptr, std::string(row.sound));
     used.insert(row.sound);
   }
@@ -42,6 +44,19 @@ TEST(every_file_row_names_a_sound_and_every_sound_is_used) {
     CHECK_MSG(used.count(s.name) == 1, "no file asks for " + std::string(s.name));
   CHECK(cl::own_sound_of("sound/Weapons/R_exp3.wav") == cl::find_own_sound("blast"));
   CHECK(cl::own_sound_of("player/land1.wav") == nullptr);
+}
+
+// One name for two things: Quake II's shard is Quake III Arena's whole armour, and the other way
+// round. A game that says nothing gets Quake II's.
+TEST(an_armour_is_heard_by_the_game_that_names_it) {
+  const cl::OwnSound* shard = cl::find_own_sound("armour_shard_taken");
+  const cl::OwnSound* whole = cl::find_own_sound("armour_taken");
+  CHECK(shard != nullptr && whole != nullptr);
+  CHECK(cl::own_sound_of("misc/ar2_pkup.wav", "q2") == shard);
+  CHECK(cl::own_sound_of("misc/ar1_pkup.wav", "q2") == whole);
+  CHECK(cl::own_sound_of("sound/misc/ar1_pkup.wav", "q3") == shard);
+  CHECK(cl::own_sound_of("sound/misc/ar2_pkup.wav", "q3") == whole);
+  CHECK(cl::own_sound_of("items/armor1.wav", "q1") == whole);
 }
 
 TEST(each_sound_plays_at_its_level_and_ends_clean) {

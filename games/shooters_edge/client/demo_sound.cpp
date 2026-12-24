@@ -75,15 +75,18 @@ void DemoSounds::hear_as(std::string_view game, size_t theirs) {
 }
 
 const au::Pcm* DemoSounds::load(const std::string& named) {
-  // A weapon's while ours are carried: ours, made once and kept by our name for it.
-  if (own_things_ != nullptr && *own_things_)
-    if (const ge::classic::OwnSound* ours = ge::classic::own_sound_of(named)) {
+  // A weapon's or an item's while ours are played with: ours, made once and kept by our name for
+  // it.
+  if (own_things_ != nullptr && *own_things_) {
+    const std::string_view game = game_.game != nullptr ? game_.game->id : std::string_view{};
+    if (const ge::classic::OwnSound* ours = ge::classic::own_sound_of(named, game)) {
       const std::string key = "se:" + std::string(ours->name);
       auto it = loaded_.find(key);
       if (it == loaded_.end())
         it = loaded_.emplace(key, std::make_unique<au::Pcm>(ge::classic::own_sound(*ours))).first;
       return it->second.get();
     }
+  }
   // Heard as another game's (`cr_sounds`): loaded, and kept, by that game's name.
   const ClientModule* own_pairs = pairs();
   const std::string_view heard =
