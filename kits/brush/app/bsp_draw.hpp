@@ -267,6 +267,9 @@ struct Options {
   // How much light its sky gives as the map's lamp (bsp_sky.hpp's sky_lamp_spec); 0 leaves it as it
   // was the frame before, for a frame drawn under another sky than the light shown is for.
   double living_sky = 60;
+  // Under it, how many lamps a figure takes the light of (its shadows, RelightSettings'
+  // `pairs_a_figure`): the ones that light it most; 0, it casts none.
+  int living_shades = 3;
   // LIGHT ACROSS WATER (render/wgsl/through_water.wgsl; the lit looks): the pools whose surface
   // bends the real-time lights' paths, kShadowPools at most: a light over one lights its floor
   // along the bent path (the figures' shadows there where the bent rays put them, wobbling with the

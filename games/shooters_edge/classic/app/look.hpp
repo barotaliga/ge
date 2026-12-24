@@ -286,15 +286,16 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // whole window pixels (2x2 or 4x4). Either look, but the classic look under vid_ref gl is always
   // drawn at the window's size, as the 3D-card renderers drew it.
   double render_scale = 1;
-  // r_scale_smooth: under r_scale 1, 0 shows each drawn pixel as a crisp square of the window's
-  // (the default); 1 smooths the picture over time (TAA-U) and sharpens it (r_scale_sharpen); 2
+  // r_scale_smooth: under r_scale 1, 0 shows each drawn pixel as a crisp square of the
+  // window's; 1 (the default) smooths the picture over time (TAA-U, r_scale_sharpen after it); 2
   // enlarges each frame on its own by the edge-adaptive upscale (FSR 1, render/wgsl/easu.wgsl)
   // and sharpens it, on every GPU; 3 rebuilds it over time as 1 does with the temporal FSR resolve
   // (render/taa.hpp: a sharper window, disocclusion, locks on thin bright detail) and sharpens it;
   // 4 rebuilds it by MetalFX's temporal scaler on Apple GPUs (render/metalfx.hpp), as 3 elsewhere.
-  int scale_smooth = 0;
+  // At full size 1, 3 and 4 smooth the modern look's edges over time the same way (`resolves`).
+  int scale_smooth = 1;
   // r_scale_sharpen: how much the smoothed upscale is sharpened by its contrast (the post pass's
-  // CAS), 0..1, while r_scale is under 1 and r_scale_smooth is on; else nothing is. Either look.
+  // CAS), 0..1, while r_scale_smooth is on (`resolves`); else nothing is. Either look.
   double scale_sharpen = 0.5;
   // scr_centertime: how long a centre message stays on the screen, s.
   double centre_time = 2;
@@ -471,10 +472,19 @@ ge::render::PostSettings post_settings(Look look, const Picture& picture = {});
 // The share of the window a side the 3D picture is drawn at: r_scale taken to the nearest of 1,
 // 0.5 and 0.25 (the halfway points by ratio, 0.71 and 0.35).
 double render_step(const Picture& picture);
+// Whether the 3D picture goes through the resolve before it is shown: drawn smaller than the
+// window, or at its full size in the modern look with its edges smoothed over time (r_scale_smooth
+// 1, 3, 4). `look` is the one being drawn: a world keeps the look it was read for until it is made
+// again, whatever the picture asks for meanwhile.
+bool resolves(const Picture& picture, Look look);
+inline bool resolves(const Picture& picture) { return resolves(picture, look_of(picture)); }
 // The sharpen's strength this frame: r_scale_sharpen while the picture is upscaled smoothed
 // (r_scale under 1, r_scale_smooth 1), else 0 (off). A window that upscales compiles the sharpen
 // into its post pass and sets this strength live.
-double upscale_sharpen(const Picture& picture);
+double upscale_sharpen(const Picture& picture, Look look);
+inline double upscale_sharpen(const Picture& picture) {
+  return upscale_sharpen(picture, look_of(picture));
+}
 // The maps' light's scale over the default (`light_intensity` x `light_modulate` / 2): 1 at the
 // defaults.
 double light_scale(const Picture& picture);
