@@ -1682,6 +1682,10 @@ maps, not held to it yet) while `r_living` is -1; what the player sets wins (`li
   maps. More light alone burns out the lit walls before it reaches the corners, so there the eye
   opens too (`r_living_dark` 2 and 0.7). All four settings are -1, "what suits",
   until the player types a number.
+- **A learnt lamp is held to what the lightmap shows** (`relight/learn.hpp`). A lamp that no wall with
+  a lightmap sees once its reach is learnt gives what the map said (`forget_unseen`): any strength
+  would have fitted, and one ten thousand times too strong did. A face the lightmap does not cover (a lamp's own
+  post) gets at most eight times the brightest painted light the lamp reaches (`dim_near`).
 - **Under a sky of ours a classic map has no lamp for its sky** (`living_lamps` with a dome): the
   lamps hung under its sky faces, a 46 map's sun and its sky's panels go, and `stage_bsp_living`
   hands the field the drawn sky every frame (`sky_on_map`). How much light it gives is
