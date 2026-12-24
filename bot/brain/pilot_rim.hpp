@@ -8,6 +8,8 @@
 // ge:test tests/shooterbots_brink_test.cpp
 #pragma once
 
+#include <functional>
+
 #include "bot/brain/pilot.hpp"
 
 #include "shooterbots/kit.hpp"
@@ -67,6 +69,26 @@ float kept_ledge(const Pilot& p, Vec3f at);
 // a ledge's drop under the lowest node that far on; `kNoPit` when the way does not only walk there
 // (its own drop, jump or ride goes off the edge).
 float way_floor(const Pilot& p, Vec3f at, float reach);
+
+// STANDING ON A LID (a trap door shut over a trench, his feet on it and the node nearest him on the
+// trench's floor under it): the nearest node at his own height that he can walk straight to, `from`
+// itself when he stands on no lid or none is there. `clear`: whether his box goes from one place to
+// another. Planned from the node under the lid he had no way anywhere (e2m7's zombie trench: he
+// stood on its doors for minutes, boxed in).
+using ClearWay = std::function<bool(Vec3f, Vec3f)>;
+int32_t off_lid(const NavGraph& g, int32_t from, Vec3f at, const ClearWay& clear);
+
+// A node standing in lava or slime itself.
+bool nav_harm_at(const NavGraph& g, int32_t node);
+
+// SLIME AT THE ANKLES ON A PROVED WALK: whether the walk link `l` from `S` to `B` crosses slime no
+// deeper than his feet (a lift's dry plate in a pool of it), the guard at the lip standing aside
+// from `kWadeNear` units before it. Never lava.
+inline constexpr float kWadeNear = 56;
+bool wades_over(const Pilot& p, const PilotSense& s, const NavLink& l, Vec3f S, Vec3f B);
+
+// Such a link's way with him in the air on it, or on the ground near its lip `S`.
+bool drop_by_harm(const Pilot& p, const PilotSense& s, const NavLink& l, Vec3f S, Vec3f B);
 
 // THE DROP OVER LAVA: on a link `l` down from `S` to `B` with lava or slime under its way, whether
 // a run off the lip from where he stands lands at `B` past it, by the move itself, his view on it;

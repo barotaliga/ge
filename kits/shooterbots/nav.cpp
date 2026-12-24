@@ -45,6 +45,8 @@ constexpr float kUpAcross = 2.5f;  // a jump up is tried only this many columns 
 constexpr float kJumpShares[3] = {1, 0.5f, 0.25f};  // a jump's speeds, of maxspeed
 constexpr double kDetour = 1.5;  // a walk this many times a straight run's time needs no jump
 constexpr double kDetourSlack_s = 0.25;
+constexpr float kRunUpStep = 8;     // (`one_leap`) a run-up is over a floor this far up or down
+constexpr double kChained_s = 0.4;  // (`one_leap`) a jump on that walk counts for this much more
 constexpr float kTreadStep = 4;  // a tread's search between two columns samples this often, units
 constexpr float kTreadUp = 4;    // a tread stands this far off both columns' floors, units
 
@@ -213,8 +215,10 @@ NavProof prove_link(const MoveWorld& world, const MoveSettings& move, Vec3f from
     if (jump && grounded && !landed) {
       // A standing jump landed on the target's own floor just short of it (a stair's tread): the
       // rest is walked, the stall rule holding the walk. Anything else did not leave the ground,
-      // or fell short (a moving jump is one flight).
-      if (speed > 0 || i == 0 || dz > kArriveUp || dz < -kArriveUp || h > kLandShort) return p;
+      // or fell short (a moving jump is one flight, unless `one_leap` asks for the longest).
+      if ((speed > 0 && !set.one_leap) || i == 0 || dz > kArriveUp ||
+          dz < -(speed > 0 ? kRunUpStep : kArriveUp) || h > kLandShort)
+        return p;
       landed = true;
     }
     if (t >= set.limit_s) return p;
@@ -473,7 +477,7 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
       p.commands += pr.commands;
       if (!pr.reached) continue;
       if (tries[q].kind == NavKind::jump && tries[q].speed > kHopRun &&
-          !room_to_run_up(on, from, to, set.run_up)) {
+          !room_to_run_up(on, from, to, set.run_up, set.one_leap ? kRunUpStep : 0)) {
         p.no_run_up++;
         continue;
       }
@@ -565,7 +569,8 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
     walked.run(
         [&](int32_t n) {
           for (const NavLink& l : out[static_cast<size_t>(n)]) {
-            const double cost = walked.cost(n) + l.time_s;
+            const double chained = set.one_leap && l.kind == NavKind::jump ? kChained_s : 0;
+            const double cost = walked.cost(n) + l.time_s + chained;
             if (cost <= limit && walked.improves(l.to, cost)) walked.reach(l.to, cost, n);
           }
         },

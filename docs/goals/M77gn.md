@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **The older games' figures, maps and sounds in Return to Castle Wolfenstein**: `cr_player`, their maps with this game's items by role, their announcer and item sounds
 Exit: a map of Quake's, of Quake II's and of Quake III Arena's played under its match rules, and a match with each game's figure drawn as every player
 Labs: `se-remix`, `se-client --game=rtcw --remix-items=1`
@@ -46,7 +46,8 @@ q3dm1, q3dm6, q3dm17, q3ctf1 and q3tourney4): kills on both sides on each. Labs:
 
 What such a map lacks: monsters, keys, powerups and secrets stay out; a teleporter makes no sound.
 
-**The sounds' table is written** (`rtcw/client/rtcw_heard_as.*`: this game's players' and items' sounds by each older
-game's names, and how the match stands for their announcers).
-
-Left: the window asking that table (`cr_sounds`, `cr_announcer`).
+**Its sounds are heard as theirs.** `cr_sounds` q1, q2 or q3 gives this game's players and items the older game's
+sounds (`rtcw/client/rtcw_heard_as.*`, asked through `ClientModule::heard_as`; the SOUNDS row offers all three), and
+`cr_announcer q3` has Quake III Arena's announcer count a match down and warn at five minutes and at one
+(`ClientModule::voice_standing`; who leads is said only in games without sides). A weapon keeps its own sounds, as it
+is lent whole by `cr_items`.

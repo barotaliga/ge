@@ -183,8 +183,8 @@ void shoot(Q2Server& s, Q2Monster& m, const Attack& a, int n) {
       for (int i = 0; i < a.count; i++) fire_bolt(s, m, a, from, aim(s, m, a, from));
       return;
     case Fire::grenade:
-      fight_monster_launch(s, m.entity, SqShot::grenade, from, aim(s, m, a, from), a.damage,
-                           a.speed, cause_of(m));
+      fight_monster_launch(s, m.entity, SqShot::grenade, from,
+                           aim(s, m, a, lob_aims_from(s, m, from)), a.damage, a.speed, cause_of(m));
       return;
     case Fire::rockets:
       for (int i = 0; i < barrels; i++) {
@@ -210,8 +210,8 @@ void shoot(Q2Server& s, Q2Monster& m, const Attack& a, int n) {
       const sh::Vec3f d = foe_at(s, m.enemy) - from;
       const float flat = sh::length(sh::Vec3f{d.x, d.y, 0});
       if (sh::length(d) > 256 || std::abs(d.z) > 0.57735f * flat) return;  // tan 30°
-      // Drawn from its mouth, 24 ahead and 6 up of it.
-      const sh::Vec3f mouth = e.origin + forward_of(e.angles.y) * 24.0f + sh::Vec3f{0, 0, 6};
+      // Drawn from its mouth.
+      const sh::Vec3f mouth = gun_at(e, gc::kQ2ParasiteMouth);
       fight_monster_line(s, "te_parasite_attack", m.entity, mouth, foe_at(s, m.enemy));
       const int dmg = m.burst_frame == 0 ? a.damage : a.damage_max;
       hurt_foe(s, m, dmg, {});

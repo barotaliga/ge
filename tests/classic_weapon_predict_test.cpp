@@ -233,6 +233,34 @@ namespace {
 constexpr int kScourge = kAll | cl::kItLaserCannon | cl::kItMjolnir | cl::kItProximityGun;
 }  // namespace
 
+TEST(our_own_fire_by_their_rows_on_the_clock_alone) {
+  const cl::WeaponWorld w{kAll, "123", cl::WeaponRules::own};
+  // The heavy nailgun, 1 s held in 13 ms commands: a shot each 0.12 s whatever the commands'
+  // length, two nails each, no frame.
+  cl::WeaponState s = holding(cl::kItSuperNailgun);
+  Run r = run(s, 77, 13, 77, w);
+  CHECK(r.events.size() == 9 && s.ammo[1] == 100 - 18);
+  CHECK(changes(r.frames) == std::vector<int>{0});
+  CHECK(r.events[0].side == 0 && r.events[0].sound == cl::WeaponSound::super_nailgun);
+  // The double shotgun with three shells: one shot, then the best weapon by the rules' own order.
+  s = holding(cl::kItSuperShotgun);
+  s.ammo[0] = 3;
+  s.ammo[1] = 0;
+  r = run(s, 10, 13, 10, w);
+  CHECK(r.events.size() == 1 && s.ammo[0] == 1 && s.weapon == cl::kItLightning);
+  // The beam: its start once a hold, a shot and its hum a cell.
+  s = holding(cl::kItLightning);
+  r = run(s, 16, 13, 16, w);
+  int starts = 0, cells = 0;
+  for (const cl::WeaponEvent& e : r.events) {
+    starts += e.sound == cl::WeaponSound::lightning_start;
+    cells += e.sound == cl::WeaponSound::none;
+  }
+  CHECK(starts == 1 && cells == 2 && s.ammo[3] == 38 && s.step == 1);
+  CHECK(cl::weapon_own_speed(cl::WeaponSound::rocket) == 950);
+  CHECK(cl::weapon_own_speed(cl::WeaponSound::shotgun) == 0);
+}
+
 TEST(scourge_s_laser_cannon_fires_twin_and_single_bolts_a_cell_a_think) {
   cl::WeaponState s = holding(cl::kItLaserCannon);
   const cl::WeaponWorld w{kScourge, "", cl::WeaponRules::scourge};

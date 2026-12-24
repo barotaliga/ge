@@ -11,6 +11,9 @@
 
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
+#if SE_BUILT_Q1
+#include "shooters_edge/q1/defs/q1_muzzles.hpp"
+#endif
 #include "shooters_edge/q2/defs/q2_muzzles.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_fight_kit.hpp"
@@ -68,8 +71,20 @@ Muzzle muzzle_of(const Q2Server& s, const Q2Monster& m, const Attack& a, int n, 
   const Q2Entity& e = s.entities[size_t(m.entity)];
   const Kind& k = kind(m);
   if (a.shot == gc::roster::Shot::spit) return {gun_at(e, gc::kQ2SpitMouth), 0};
+#if SE_BUILT_Q1  // one of Quake's (classic remix): where it shoots from in Quake
+  if (const gc::Q1ShotPlace q1 = gc::q1_muzzle(k.classname, n); q1.known)
+    return {gun_at(e, {q1.at.ahead, q1.at.right, q1.at.up}), 0};
+#endif
   const gc::Q2GunShot g = gc::q2_gun_of(k, a.fire, n, barrel, stance_of(m));
   return {g.at > 0 ? gun_at(e, gc::q2_muzzle(g.at)) : eye(e, k), g.sends};
+}
+
+sh::Vec3f lob_aims_from(const Q2Server& s, const Q2Monster& m, sh::Vec3f from) {
+#if SE_BUILT_Q1
+  const Kind& k = kind(m);
+  if (gc::q1_muzzle(k.classname).known) from.z = eye(s.entities[size_t(m.entity)], k).z;
+#endif
+  return from;
 }
 
 sh::Vec3f beam_muzzle(const Q2Server& s, const Q2Monster& m, const Attack& a) {

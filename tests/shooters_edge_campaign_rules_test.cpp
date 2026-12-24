@@ -4,7 +4,8 @@
 // taken while the two ran side by side and agreed frame by frame (every frame's digest of the
 // loop's state, every player's origin, view and health; the kills and who made them, the door, the
 // button, the exit). They were taken again since for changed companions (their habits, not the
-// rules); a change that moves one without touching the bots is a change to the rules.
+// rules) and for the monsters' shots leaving their weapons instead of their eyes (M136); a change
+// that moves one without touching the bots is a change to the rules.
 //
 // ge:summary Tests: the campaign's rules in C++ play the QC campaign's co-op runs to the bit,
 // ge:summary pinned
@@ -107,7 +108,7 @@ TEST(the_campaign_in_cpp_plays_the_qc_coop_hall_with_two_companions_on_hard) {
   o.skill = 3;
   o.seed = 7;
   o.seconds = 45;
-  same_run(o, {3240, 3, 3, 13111, 13417, 0, false, 10449484051592000151ull});
+  same_run(o, {3240, 3, 3, 13111, 13417, 0, false, 6705627286895759797ull});
 }
 
 TEST(the_campaign_in_cpp_plays_the_qc_coop_hall_to_its_exit) {
@@ -115,7 +116,7 @@ TEST(the_campaign_in_cpp_plays_the_qc_coop_hall_to_its_exit) {
   o.exit = true;
   o.seed = 3;
   o.seconds = 45;
-  same_run(o, {3240, 3, 3, 13097, 13403, 0, false, 15195343468001306787ull});
+  same_run(o, {3240, 3, 3, 13097, 13403, 0, false, 9685504342753152249ull});
 }
 
 // Classic remix's `cr_monsters q2`: Quake II's monsters spawn in the classic campaign with the

@@ -17,6 +17,7 @@
 #if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_monster_mind.hpp"
 #include "shooters_edge/q2/defs/q2_monster_poses.hpp"
+#include "shooters_edge/q2/defs/q2_muzzles.hpp"
 
 namespace shooters_edge::server::rules::campaign {
 namespace gc = ge::classic;
@@ -68,8 +69,9 @@ bool clear_to(A& q, int32_t foe);
 bool shot_at(A& q, int32_t foe);
 float points(A& q, const gc::roster::Attack& a);
 void begin_loop(A& q, const gc::roster::Attack& a, bool first);
-int32_t missile(A& q, int model, float speed, float dmg, float lob);
-int32_t grenade(A& q, float speed, float dmg);
+Vec3 gun_at(A& q, int run, Fire fire, int n);
+int32_t missile(A& q, Vec3 from, int model, float speed, float dmg, float lob);
+int32_t grenade(A& q, Vec3 from, float speed, float dmg);
 void shoot(A& q, int run, const gc::roster::Attack& a, bool blow);
 void start_attack(A& q, int slot);
 const gc::roster::Duck* duck_row(int run);

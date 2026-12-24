@@ -16,6 +16,9 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#if SE_BUILT_Q1
+#include "shooters_edge/q1/defs/q1_muzzles.hpp"
+#endif
 #include "shooters_edge/q2/defs/q2_muzzles.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
@@ -159,6 +162,37 @@ TEST(each_kinds_shot_leaves_from_its_own_gun) {
     CHECK_MSG(got[0].value == w.value, std::string(w.kind) + " " + std::to_string(got[0].value));
   }
 }
+
+#if SE_BUILT_Q1  // Quake's monsters, mixed in
+// Classic remix's `cr_monsters q1`: each shoots from where it does in Quake, not from its eye.
+TEST(quakes_monsters_under_q2_rules_shoot_from_where_they_do_in_quake) {
+  for (const char* kind :
+       {"monster_army", "monster_enforcer", "monster_ogre", "monster_wizard", "monster_zombie",
+        "monster_hell_knight", "monster_shalrath", "monster_shambler"}) {
+    auto h = range(kind);
+    for (int n = 0; n < 2; n++) {
+      const gc::Q1ShotPlace want = gc::q1_muzzle(kind, n);
+      CHECK_MSG(want.known, kind);
+      const ai::Muzzle got = ai::muzzle_of(h->s(), h->m(), ai::attack_at(h->m(), 2), n);
+      const sh::Vec3f at =
+          h->e().origin + sh::Vec3f{-want.at.ahead, want.at.right, want.at.up};  // facing west
+      CHECK_MSG(near(got.from, at), kind);
+      CHECK_MSG(got.value == 0, kind);  // no gun of Quake II's: no flash value
+    }
+  }
+  // The ogre's grenade starts low and is thrown level: no steeper than from its eye.
+  auto h = range("monster_ogre");
+  ai::shoot(h->s(), h->m(), ai::attack_at(h->m(), 2), 0);
+  int live = 0;
+  for (const sv::Q2Missile& k : h->s().missiles) {
+    if (!k.live) continue;
+    live++;
+    CHECK(near(k.origin, h->e().origin));
+    CHECK_MSG(std::abs(k.velocity.z - 200) < 20, std::to_string(k.velocity.z));
+  }
+  CHECK(live == 1);
+}
+#endif
 
 TEST(two_guns_and_a_rack_of_rockets_fire_from_every_barrel) {
   auto jorg = range("monster_jorg");

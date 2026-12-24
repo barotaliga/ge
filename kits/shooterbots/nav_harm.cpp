@@ -229,6 +229,11 @@ int64_t nav_mark_beams(NavGraph& g, const MoveWorld& world, float width, float d
     for (int32_t k = 0; k < n.links; k++) {
       NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
       const Vec3f A = n.origin, B = g.nodes[static_cast<size_t>(l.to)].origin;
+      // A jump come down on a beam's edge over a deep fall slides off it: priced as a walk hanging
+      // there is (e4m2's hall of beams, landed on with 2 units under the box).
+      if (l.kind == NavKind::jump && !on_floor_(world, B) &&
+          point_trace(world, B, {B.x, B.y, B.z + kPlayerMins.z - deep}).fraction >= 1)
+        l.time_s += kBeamEdge_s;
       if (l.kind != NavKind::walk || l.brink_side || std::fabs(B.z - A.z) > kStepHeight) continue;
       const float len = across(A, B);
       if (len < 1) continue;
