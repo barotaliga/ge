@@ -109,6 +109,7 @@ class RtcwTester {
   int32_t holds_since_ = -1;  // he waits before what hurts now and then
   struct Hurt {
     int32_t entity = 0, at = 0;  // last seen on, level ms
+    bool goes_off = false;
   };
   std::vector<Hurt> hurts_;
 };

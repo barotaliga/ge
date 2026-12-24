@@ -252,7 +252,7 @@ bool RtcwTester::load(const std::vector<uint8_t>& from) {
   const int32_t now = rules_->game.level_time;
   view_ = vec(rules_->game.clients[kMe].view_angles);
   foe_ = {};
-  hurts_.clear();
+  for (Hurt& h : hurts_) h.at = now;
   memory_.back_to(now);
   holds_since_ = -1;
   saved_ = watched_ = breathed_ = hovers_ = hung_ = pushed_ = now;
