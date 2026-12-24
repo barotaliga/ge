@@ -73,7 +73,8 @@ struct Spec {
   int bounces = 12;  // times the light goes round; fewer than the GPU's and a lamp put out
                      // takes more away than it gave
   // How much more than their paint the faces give back: a map's textures are painted dark, shadows
-  // and dirt included, and a room lit by its lamps alone then has black shade.
+  // and dirt included, and a room lit by its lamps alone then has black shade. Half of it at a mood
+  // of 1.
   double fill = 6;
   double occlusion = 0.6;  // m: how far a crevice darkens the rest (0: not at all)
   double faint = 0.004;    // a lamp giving a tile less than this at its best is not traced

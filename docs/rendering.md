@@ -1621,7 +1621,7 @@ out at the pixel, every frame, from the lamps as they are now.
   floor and ceiling, so it is as big as its way to the nearest face, up to its near limit. Lamps in
   one place are one flame and share the hue of the most tinted.
 - **How much the walls give back** (`Spec::fill`, 6). Half of a wall's tint goes with it, so a red
-  room is not dyed by its own light. A highlight nears white without passing it, its hue kept.
+  room is not dyed by its own light. At a mood of 1 it is half as much, with all the tint. A highlight nears white without passing it, its hue kept.
 - **Lamps that learn** (`Spec::learn`, `relight/learn.hpp`). Many maps name their lamps but not how
   bright each really was: that was their compiler's to say. Their lightmap holds the answer summed.
   Taken apart over every tile a lamp reaches, by least squares with nothing below zero, it gives

@@ -249,13 +249,18 @@ struct Solver {
       }
     }
     const double all = 1.0 / std::max(pts.count, 1);
-    // Given back many times over, a paint's tint would dye the room: half of it stays.
+    // Given back many times over, a paint's tint would dye the room: half of it goes. A field that
+    // keeps a mood has its brightness from the lightmap, and needs half as much back and all the
+    // hue.
+    const double kept = std::clamp(spec.mood, 0.0, 1.0);
+    const double fill = spec.fill * (1 - kept / 2), pale = (1 - kept) / 2;
     const double grey = 0.2126 * albedo[0] + 0.7152 * albedo[1] + 0.0722 * albedo[2];
     float r2 = 0;
     for (int k = 0; k < 3; k++) {
       tile.centre[k] = (lo[k] + hi[k]) / 2;
       r2 += (hi[k] - lo[k]) * (hi[k] - lo[k]) / 4;
-      tile.albedo[k] = static_cast<float>(std::min((albedo[k] + grey) / 2 * all * spec.fill, 0.8));
+      tile.albedo[k] =
+          static_cast<float>(std::min((albedo[k] + (grey - albedo[k]) * pale) * all * fill, 0.8));
     }
     tile.radius = std::sqrt(r2);
     std::array<uint8_t, kAll> like;
