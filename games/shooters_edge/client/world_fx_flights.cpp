@@ -34,6 +34,7 @@
 #include "shooters_edge/client/fuse.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_fx_internal.hpp"
+#include "shooters_edge/client/world_things.hpp"
 
 namespace shooters_edge::client {
 
@@ -341,6 +342,13 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
                      std::vector<Missile>& missiles) {
   monster_missiles(l, s, t, dt, out, missiles);
   const FxModule& own = *l.arms_fx;
+  // A lent missile's own smoke is its game's to draw in the classic look (world_fx_lent.cpp).
+  const auto lent = [&](const Missile& m) {
+    return s.lent != nullptr && !s.on.trails &&
+           std::ranges::any_of(l.models, [&](const Placed& p) {
+             return p.entity == m.entity && s.lent->draws_missile(p.modelindex);
+           });
+  };
 
   // The eye's aim turning (rad/s: right and up), for a rocket's launch it fires.
   if (s.aimed && dt > 0) {
@@ -548,7 +556,7 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
     // modern look a trail of shining specks behind it.
     if (m.bolt || m.bfg) {
       const float* rgb = m.bfg ? fx::kBfgRgb : fx::kBoltRgb;
-      if (!s.on.trails && was != s.last.end()) {  // the game's own bolt's specks
+      if (!s.on.trails && was != s.last.end() && !lent(m)) {  // the game's own bolt's specks
         double from[3];
         put(was->second, from);
         own.flight(FlightStage::bolt, l, s, m, from, to, t, out);
@@ -561,7 +569,9 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
     if (was != s.last.end()) {
       double from[3];
       put(was->second, from);
-      if (!s.on.trails && own.flight(FlightStage::rocket, l, s, m, from, to, t, out)) {
+      if (lent(m)) {
+        // the lending game's own
+      } else if (!s.on.trails && own.flight(FlightStage::rocket, l, s, m, from, to, t, out)) {
         // the game's own: thinning smoke, a rocket's fire beside it
       } else if (!s.on.trails) {
         if (trail_scripted(s, m.grenade ? "grenade_trail" : "rocket_trail", from, to, out)) {

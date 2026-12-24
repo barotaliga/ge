@@ -163,11 +163,11 @@ inline constexpr ItemLook kQ1AsQ2Looks[] = {
     {"arsenal_health3", "models/items/mega_h/tris.md2", "items/m_health.wav", kQ2Lift,
      ge::classic::kQ2HealthMega},
     // The artifacts Quake II has: the quad, the pentagram as the invulnerability, the suit as the
-    // environment suit (Quake II has no ring), each heard as Quake's own ("-": `cr_sounds` alone
-    // swaps a sound); its artifacts stand 15 over the floor, Quake's 24.
-    {"arsenal_power1", "models/items/quaddama/tris.md2", "-", kQ2Lift - 24},
-    {"arsenal_power2", "models/items/invulner/tris.md2", "-", kQ2Lift - 24},
-    {"arsenal_power4", "models/items/enviro/tris.md2", "-", kQ2Lift - 24},
+    // environment suit (Quake II has no ring), each with Quake II's own pickup sound; its artifacts
+    // stand 15 over the floor, Quake's 24.
+    {"arsenal_power1", "models/items/quaddama/tris.md2", "items/pkup.wav", kQ2Lift - 24},
+    {"arsenal_power2", "models/items/invulner/tris.md2", "items/pkup.wav", kQ2Lift - 24},
+    {"arsenal_power4", "models/items/enviro/tris.md2", "items/pkup.wav", kQ2Lift - 24},
 };
 // The view models by slot, 1..8.
 inline constexpr std::string_view kQ1AsQ2Held[] = {
@@ -260,7 +260,7 @@ inline constexpr ArmourRow kQ1AsQ3Armour[] = {
 // spawn's weapon on them), the nails as the plasma gun's cells, the rockets as rockets, the cells
 // as the railgun's slugs; the small health the 25, the plain one the 50, the mega health the
 // mega; the quad, the pentagram and the suit as the quad damage and the battle suit, the ring as
-// the invisibility, each heard as Quake's own ("-": `cr_sounds` alone swaps a sound).
+// the invisibility, each with Quake III Arena's own pickup sound.
 inline constexpr ItemLook kQ1AsQ3Looks[] = {
     {"arsenal_ammo1", "models/powerups/ammo/machinegunam.md3", "misc/am_pkup.wav", kQ3Lift, 50},
     {"arsenal_ammo2", "models/powerups/ammo/plasmaam.md3", "misc/am_pkup.wav", kQ3Lift, 30},
@@ -272,10 +272,10 @@ inline constexpr ItemLook kQ1AsQ3Looks[] = {
      50},
     {"arsenal_health3", "models/powerups/health/mega_cross.md3", "items/m_health.wav", kQ3Lift,
      100},
-    {"arsenal_power1", "models/powerups/instant/quad.md3", "-", kQ3PowerLift},
-    {"arsenal_power2", "models/powerups/instant/enviro.md3", "-", kQ3PowerLift},
-    {"arsenal_power3", "models/powerups/instant/invis.md3", "-", kQ3PowerLift},
-    {"arsenal_power4", "models/powerups/instant/enviro.md3", "-", kQ3PowerLift},
+    {"arsenal_power1", "models/powerups/instant/quad.md3", "items/quaddamage.wav", kQ3PowerLift},
+    {"arsenal_power2", "models/powerups/instant/enviro.md3", "items/protect.wav", kQ3PowerLift},
+    {"arsenal_power3", "models/powerups/instant/invis.md3", "items/invisibility.wav", kQ3PowerLift},
+    {"arsenal_power4", "models/powerups/instant/enviro.md3", "items/protect.wav", kQ3PowerLift},
 };
 #endif  // SE_REMIX_Q1_Q3
 
@@ -290,16 +290,18 @@ struct RemixArsenal {
 inline constexpr std::array<RemixArsenal, remix_rows(1, SE_REMIX_Q1_Q2, SE_REMIX_Q1_Q3, false)>
     kRemixArsenals{
 #if SE_REMIX_Q1_Q2
-        RemixArsenal{"q1",
-                     "q2",
-                     {kQ1AsQ2Weapons, kQ1AsQ2Armour, kQ1AsQ2Looks, "misc/w_pkup.wav"},
-                     kQ1AsQ2Held},
+        RemixArsenal{
+            "q1",
+            "q2",
+            {kQ1AsQ2Weapons, kQ1AsQ2Armour, kQ1AsQ2Looks, "misc/w_pkup.wav", "items/respawn1.wav"},
+            kQ1AsQ2Held},
 #endif
 #if SE_REMIX_Q1_Q3
-        RemixArsenal{"q1",
-                     "q3",
-                     {kQ1AsQ3Weapons, kQ1AsQ3Armour, kQ1AsQ3Looks, "misc/w_pkup.wav"},
-                     kQ1AsQ3Held},
+        RemixArsenal{
+            "q1",
+            "q3",
+            {kQ1AsQ3Weapons, kQ1AsQ3Armour, kQ1AsQ3Looks, "misc/w_pkup.wav", "items/respawn1.wav"},
+            kQ1AsQ3Held},
 #endif
     };
 
@@ -395,6 +397,7 @@ inline constexpr Look kQ2AsQ1[] = {
     {"items/n_health.wav", "items/r_item1.wav"},
     {"items/l_health.wav", "items/health1.wav"},
     {"items/m_health.wav", "items/r_item2.wav"},
+    {"items/respawn1.wav", "items/itembk2.wav"},
 };
 #endif  // SE_REMIX_Q1_Q2
 

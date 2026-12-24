@@ -175,6 +175,12 @@ bool materials_stood_in(const WorldMaterials& w);
 ThingsMuzzle materials_own_muzzle(const WorldMaterials& w);
 // The muzzle a held beam leaves, as the things last drew it (WorldThings::beam_muzzle).
 bool materials_beam_muzzle(const WorldMaterials& w, int entity, float at[3]);
+// Whether the things lent to the rules (ThingsRead::lent) draw what stands as model `modelindex`,
+// and the weapon in hand whose model is `model`.
+bool materials_draw_model(const WorldMaterials& w, int modelindex);
+bool materials_draw_hand(const WorldMaterials& w, std::string_view model);
+// The things while another game lends them and draws what their shots leave; null: none.
+const WorldThings* materials_lent(const WorldMaterials& w);
 // The things' dead (WorldThings::fallen); null when they have none.
 const FallenBodies* materials_fallen(const WorldMaterials& w);
 void materials_engine_sky(WorldMaterials& w, bool on);  // this frame's sky is the engine's

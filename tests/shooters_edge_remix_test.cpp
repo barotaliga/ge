@@ -746,6 +746,14 @@ TEST(cr_sounds_pairs_each_games_multiplayer_sounds) {
   }
 }
 
+// Quake III Arena's sounds in the older games: each row is heard, but a weapon's own never.
+TEST(cr_sounds_hears_the_older_games_as_quake_three_arena) {
+  for (const auto& row : pf::kHeardAsArena)
+    CHECK_MSG(pf::heard_as(row.named, "q3") == row.heard, std::string(row.named));
+  CHECK(pf::heard_as("weapons/rocklf1a.wav", "q3") == "weapons/rocklf1a.wav");
+  CHECK(pf::heard_as("items/n_health.wav", "q3") == "items/n_health.wav");  // both games' name
+}
+
 // Return to Castle Wolfenstein's sounds in the older games: each of its rows is a sound of those
 // games, and a sound it has no answer to stays the game's own.
 TEST(cr_sounds_hears_the_older_games_as_return_to_castle_wolfenstein) {

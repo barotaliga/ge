@@ -121,7 +121,10 @@ class DemoSounds {
   // game's over it (`items/damage.wav`, `player/gasp1.wav`); 0 when it is the played game.
   // The played game's module may pair its sounds itself (`ClientModule::heard_as`, taken from the
   // state's module at each `level`).
-  void hear_as(std::string_view game, size_t theirs = 0);
+  // `things`: how many first sources are the game's whose items are worn (`cr_items`): the sounds of
+  // taking them, of their coming back and of their powers are its own copies, as they are named; 0:
+  // heard as the rest.
+  void hear_as(std::string_view game, size_t theirs = 0, size_t things = 0);
   // Our own weapons' sounds (classic/own_sounds.hpp) in place of the game's while `*on`: the rules
   // play with our own things (`cr_items se`); null: never. Followed as it changes.
   void own_from(const bool* on) { own_things_ = on; }
@@ -158,7 +161,7 @@ class DemoSounds {
   const ge::audio::Pcm* load(const std::string& name);  // as the game names it
   // The recording `name` read, once, and kept by it; `paired`: the name is the heard game's, by the
   // module's pairs, so that game's own copy is read first whatever the sound is.
-  const ge::audio::Pcm* read_named(const std::string& name, bool paired);
+  const ge::audio::Pcm* read_named(const std::string& name, bool paired, size_t theirs);
   // The module that pairs its own sounds with the game heard now; null: the shared pairs.
   const ClientModule* pairs() const;
   void relist(bool count);  // the list's recordings read again, missing ones counted when `count`
@@ -241,6 +244,7 @@ class DemoSounds {
   bool cache_known_ = false;              // looked for (or given)
   std::string heard_;                     // the game every sound is heard as ("" each its own)
   const ClientModule* module_ = nullptr;  // the played game's, off the state's level
+  size_t things_ = 0;  // the worn things' game's own sources, first on the path (hear_as)
   size_t theirs_ = 0;  // the heard game's own sources, first on the path (hear_as)
 };
 

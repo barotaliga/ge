@@ -14,6 +14,7 @@
 #include "shooters_edge/q3/client/q3_demo_fx.hpp"
 #include "shooters_edge/q3/client/q3_effect_meshes.hpp"
 #include "shooters_edge/q3/client/q3_effect_meshes_internal.hpp"
+#include "shooters_edge/q3/client/q3_lent_names.hpp"
 #include "shooters_edge/q3/client/q3_things.hpp"
 #include "shooters_edge/q3/defs/q3_arm_strings.hpp"
 
@@ -111,6 +112,14 @@ const FxModule q3_fx_module = [] {
   FxModule row = no_fx();  // every effect answers "not its own"
   row.id = "q3";
   row.make_things = &make_q3_things;
+  row.lends = &q3_lends;
+  row.lend_things = &make_q3_lent_things;
+  row.lent_fire = [](std::string_view model) -> LentFire {
+    const int32_t weapon = q3_lent_weapon(model);
+    if (weapon <= 0) return {};
+    const std::string_view fire = q3_hand_fires()[size_t(weapon)];
+    return {fire.empty() ? std::string_view("none") : fire, q3_flash_case(weapon, false)};
+  };
   row.shots_enhanced_only = true;  // its rockets and blasts are its drawer's in the classic look
   row.flash_case = &q3_flash_case;
   row.gibs_its_dead = true;  // its bodies gib by its own rules

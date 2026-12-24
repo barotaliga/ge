@@ -259,6 +259,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
           if (l.game_fx->pack_hit(s, e.code, p, normal, t, out)) break;
         }
         strike_effect(l, s, e, eye_map, t, out);
+        if (take_lent_hit(l, s, e, eye_map, t, out)) break;
         if (!s.on.hits && !own.effect(FxStage::puff, here, s, t, out)) {  // the game's own puff
           // 20 specks a pellet, 10 a nail, 20 a big nail.
           const int specks = e.kind == EffectKind::spike ? 10 * e.count : 20 * e.count;
@@ -279,6 +280,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         const double v[3] = {way.x, way.y, way.z};
         if (own.effect(FxStage::blood_skip, here, s, t, out))
           break;  // the game's switch leaves it out
+        if (take_lent_hit(l, s, e, eye_map, t, out)) break;
         if (s.on.blood) {
           bleed_fx(l, s, e, p, eye_map, l.map ? floor_under(*l.map, e.at, eye_map) : -1e9, t, out);
         } else if (own.effect(FxStage::blood_puff, here, s, t, out)) {
@@ -307,6 +309,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
           fx::lava_splash(p, s.seed++, s.palette, &out.births);
         break;
       case EffectKind::beam: {
+        if (take_lent_hit(l, s, e, eye_map, t, out)) break;
         // The game's own by its code (a laser, a heat beam under r_beams).
         if (l.game_fx->beam(s, e, s.on.beams, t)) break;
         double normal[3], dir[3];
@@ -361,6 +364,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
       case EffectKind::named: {  // a mod's own effect: the files' of its name, or nothing
         // The game's arrivals (effects.hpp): a player's own warp is the dust's when it is on,
         // so his teleport's or entry's burst is not thrown over it.
+        if (take_lent_hit(l, s, e, eye_map, t, out)) break;
         if (e.name == "ge_burning") {
           throw_burning(p, s, out.births);
           tell_burning(s.thrown, e.at, t);

@@ -22,6 +22,11 @@
 //   deaths and two pains, no jump, no teleport and no sound of an item coming back: the first are
 //   shared out, the jump is silent, and the two last keep the played game's.
 //
+// - **Heard as Quake III Arena's** (`kHeardAsArena`): one way too; its own sounds heard as the
+//   others' are its module's pairs (q3/client/q3_heard.hpp).
+// - **A thing worn from another game** (`cr_items`) is taken and comes back with that game's
+//   sounds (`item_sound`), unless `cr_sounds` names a game for them.
+//
 // The client hears every sound by this table while classic remix is on (client/remix.hpp's
 // `heard_game`), but a weapon's own sounds (`SoundMatch::weapon`: its shots, blasts, bounces and
 // hits) are never swapped: a weapon `cr_items` swaps in is its game's whole, its sounds too, and
@@ -29,7 +34,8 @@
 //
 // ge:summary Classic remix's sounds: Quake's and Quake II's multiplayer sounds paired
 // ge:keywords remix classic-remix cr_sounds sound-swap heard_as sound-match multiplayer-sounds
-// ge:keywords rtcw heard_as_rtcw weapon-sound pickup-sound pain-sound footsteps remix_sounds
+// ge:keywords rtcw heard_as_rtcw heard_as_arena item_sound
+// ge:keywords weapon-sound pickup-sound pain-sound footsteps remix_sounds
 // ge:skill shooter audio
 // ge:test tests/shooters_edge_remix_test.cpp
 #pragma once
@@ -227,6 +233,86 @@ inline constexpr HeardAs kHeardAsRtcw[] = {
     {"player/footsteps/energy4.wav", "player/footsteps/carpet4.wav"},
 };
 
+// Quake's and Quake II's sounds as Quake III Arena's (its own heard as theirs: its module's
+// q3/client/q3_heard.hpp). Its figures have fewer voices, the first figure's stand for all.
+inline constexpr HeardAs kHeardAsArena[] = {
+    // Quake's.
+    {"weapons/pkup.wav", "misc/w_pkup.wav"},
+    {"weapons/lock4.wav", "misc/am_pkup.wav"},
+    {"items/armor1.wav", "misc/ar2_pkup.wav"},
+    {"items/r_item1.wav", "items/n_health.wav"},
+    {"items/health1.wav", "items/l_health.wav"},
+    {"items/r_item2.wav", "items/m_health.wav"},
+    {"items/damage.wav", "items/quaddamage.wav"},
+    {"items/inv1.wav", "items/invisibility.wav"},
+    {"items/suit.wav", "items/protect.wav"},
+    {"items/itembk2.wav", "items/respawn1.wav"},
+    {"misc/r_tele1.wav", "world/telein.wav"},
+    {"misc/r_tele2.wav", "world/telein.wav"},
+    {"misc/r_tele3.wav", "world/telein.wav"},
+    {"misc/r_tele4.wav", "world/telein.wav"},
+    {"misc/r_tele5.wav", "world/telein.wav"},
+    {"misc/talk.wav", "player/talk.wav"},
+    {"player/plyrjmp8.wav", "player/sarge/jump1.wav"},
+    {"player/land.wav", "player/land1.wav"},
+    {"player/land2.wav", "player/sarge/fall1.wav"},
+    {"player/pain1.wav", "player/sarge/pain75_1.wav"},
+    {"player/pain2.wav", "player/sarge/pain75_1.wav"},
+    {"player/pain3.wav", "player/sarge/pain50_1.wav"},
+    {"player/pain4.wav", "player/sarge/pain50_1.wav"},
+    {"player/pain5.wav", "player/sarge/pain25_1.wav"},
+    {"player/pain6.wav", "player/sarge/pain25_1.wav"},
+    {"player/death1.wav", "player/sarge/death1.wav"},
+    {"player/death2.wav", "player/sarge/death2.wav"},
+    {"player/death3.wav", "player/sarge/death3.wav"},
+    {"player/death4.wav", "player/sarge/death1.wav"},
+    {"player/death5.wav", "player/sarge/death2.wav"},
+    {"player/udeath.wav", "player/gibsplt1.wav"},
+    {"player/gib.wav", "player/gibsplt1.wav"},
+    {"player/teledth1.wav", "player/gibsplt1.wav"},
+    {"player/drown1.wav", "player/gurp1.wav"},
+    {"player/drown2.wav", "player/gurp2.wav"},
+    {"player/h2odeath.wav", "player/sarge/drown.wav"},
+    {"player/gasp1.wav", "player/sarge/gasp.wav"},
+    {"player/gasp2.wav", "player/sarge/gasp.wav"},
+    {"player/inh2o.wav", "player/watr_in.wav"},
+    {"player/h2ojump.wav", "player/watr_in.wav"},
+    {"misc/outwater.wav", "player/watr_out.wav"},
+    {"misc/water1.wav", "player/footsteps/splash1.wav"},
+    {"misc/water2.wav", "player/footsteps/splash2.wav"},
+    // Quake II's; the names both games use for the same part are left as they are.
+    {"misc/ar1_pkup.wav", "misc/ar2_pkup.wav"},
+    {"misc/ar2_pkup.wav", "misc/ar1_pkup.wav"},  // the shard's
+    {"misc/ar3_pkup.wav", "misc/ar2_pkup.wav"},
+    {"misc/tele1.wav", "world/telein.wav"},
+    {"misc/udeath.wav", "player/gibsplt1.wav"},
+    {"player/male/jump1.wav", "player/sarge/jump1.wav"},
+    {"player/male/fall1.wav", "player/sarge/pain100_1.wav"},
+    {"player/male/fall2.wav", "player/sarge/fall1.wav"},
+    {"player/male/pain25_1.wav", "player/sarge/pain25_1.wav"},
+    {"player/male/pain25_2.wav", "player/sarge/pain25_1.wav"},
+    {"player/male/pain50_1.wav", "player/sarge/pain50_1.wav"},
+    {"player/male/pain50_2.wav", "player/sarge/pain50_1.wav"},
+    {"player/male/pain75_1.wav", "player/sarge/pain75_1.wav"},
+    {"player/male/pain75_2.wav", "player/sarge/pain75_1.wav"},
+    {"player/male/pain100_1.wav", "player/sarge/pain100_1.wav"},
+    {"player/male/pain100_2.wav", "player/sarge/pain100_1.wav"},
+    {"player/male/death1.wav", "player/sarge/death1.wav"},
+    {"player/male/death2.wav", "player/sarge/death2.wav"},
+    {"player/male/death3.wav", "player/sarge/death3.wav"},
+    {"player/male/death4.wav", "player/sarge/death1.wav"},
+    {"player/male/gurp1.wav", "player/gurp1.wav"},
+    {"player/male/gurp2.wav", "player/gurp2.wav"},
+    {"player/male/drown1.wav", "player/sarge/drown.wav"},
+    {"player/wade1.wav", "player/footsteps/splash1.wav"},
+    {"player/wade2.wav", "player/footsteps/splash2.wav"},
+    {"player/wade3.wav", "player/footsteps/splash3.wav"},
+    {"player/step1.wav", "player/footsteps/boot1.wav"},
+    {"player/step2.wav", "player/footsteps/boot2.wav"},
+    {"player/step3.wav", "player/footsteps/boot3.wav"},
+    {"player/step4.wav", "player/footsteps/boot4.wav"},
+};
+
 namespace remix_sounds_detail {
 constexpr bool same_name(std::string_view a, std::string_view b) {
   if (a.size() != b.size()) return false;
@@ -265,10 +351,23 @@ constexpr bool weapon_pickup(std::string_view name) {
   return false;
 }
 
+// Whether `name` is a sound of a thing on the floor: taken, coming back, or a power's while it runs.
+constexpr bool item_sound(std::string_view name) {
+  return remix_sounds_detail::same_name(name.substr(0, 6), "items/") ||
+         (name.size() > 9 && remix_sounds_detail::same_name(name.substr(name.size() - 9), "_pkup.wav")) ||
+         weapon_pickup(name);
+}
+
 // The sound `name` (as either game names it, any case) heard as `game`'s: that game's name by the
 // first row whose other column names it, "" when that game makes no such sound, else `name`. A
 // weapon's own sound is heard as it is named: the weapon that fired it is its game's whole.
 constexpr std::string_view heard_as(std::string_view name, std::string_view game) {
+  if (game == "q3") {
+    if (weapon_pickup(name) || !weapon_sound(name))
+      for (const HeardAs& m : kHeardAsArena)
+        if (remix_sounds_detail::same_name(m.named, name)) return m.heard;
+    return name;
+  }
   if (game == "rtcw") {
     const std::string_view file =
         name.size() > 6 && remix_sounds_detail::same_name(name.substr(0, 6), "sound/")

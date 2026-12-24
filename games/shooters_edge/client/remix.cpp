@@ -40,11 +40,10 @@ namespace pf = shooters_edge::profiles;
 constexpr std::string_view kWhoseValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's";
 
-// Quake's and Quake II's sounds are paired with each other and every older game's with Return to
-// Castle Wolfenstein's, whose module pairs its own with Quake III Arena's too.
+// Every game's sounds are paired with every other's.
 constexpr std::string_view kSoundValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III "
-    "Arena's, in Return to Castle Wolfenstein alone; rtcw: Return to Castle Wolfenstein's";
+    "Arena's; rtcw: Return to Castle Wolfenstein's";
 
 // Every game's weapons, items and figures are drawn and played in every other's.
 constexpr std::string_view kItemsValues =
@@ -140,8 +139,8 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .fallback = "",
               .flags = kServerSetting,
               .help = "Whose sounds a match is heard with under classic remix: the shots, blasts, "
-                      "pickups and the players' jumps, pain and deaths, the items keeping the "
-                      "played game's sounds unless this names another game.",
+                      "pickups and the players' jumps, pain and deaths. Items worn from another "
+                      "game (cr_items) keep that game's sounds unless this names one.",
               .kind = ge::console::CvarKind::text,
               .values = kSoundValues,
               .related = "cr_items cr_player"},
@@ -497,11 +496,14 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   const std::string_view hurt = voice_game(s.hurt, r.state, played);
   const std::string_view hitsound = voice_game(s.hitsound, r.state, played);
   const std::string_view body = worn_body(s, r.state, played, r.mod_rules);
+  // Another game's things are taken with its sounds, unless `cr_sounds` names a third game's.
+  const bool things = (worn != nullptr || looks != nullptr || arms != nullptr) &&
+                      (s.sounds.empty() || items_game(s, played) == heard);
   if (worn == r.worn && looks == r.looks && arms == r.arms && ours == r.ours &&
       figure == r.figure && physics == r.physics && heard == r.heard && monsters == r.monsters &&
       menu == r.menu && charset == r.charset && crosshair == r.crosshair && voice == r.voice &&
       awards == r.awards && bots == r.bots && body == r.body && hurt == r.hurt &&
-      hitsound == r.hitsound)
+      hitsound == r.hitsound && things == r.things_heard)
     return false;
   r.body = body;
   r.hurt = hurt;
@@ -510,6 +512,7 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   r.voice = voice;
   r.awards = awards;
   r.heard = heard;
+  r.things_heard = things;
   r.monsters = monsters;
   r.menu = menu;
   r.charset = charset;
@@ -536,9 +539,9 @@ std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::
   if (r.physics != nullptr)
     for (const std::string_view line : r.physics->lines) lines.emplace_back(line);
   if (!r.body.empty()) lines.push_back("set sv_body \"" + std::string(r.body) + "\"");
-  // Quake II's or Return to Castle Wolfenstein's sounds on rules of another game: their footsteps
+  // Quake II's, Quake III Arena's or Return to Castle Wolfenstein's sounds on rules of another game: their footsteps
   // too, at each stride of a run.
-  if ((r.heard == "q2" && r.played != "q2") || (r.heard == "rtcw" && r.played == "q1"))
+  if ((r.heard == "q2" && r.played != "q2") || ((r.heard == "rtcw" || r.heard == "q3") && r.played == "q1"))
     lines.emplace_back("set g_footsteps 1");
   return lines;
 }
@@ -680,13 +683,22 @@ std::string worn_news(const RemixFiles& r, std::string& said) {
 }
 
 bool load_worn_held(const GameAdapter& game, const RemixFiles& remix, const SearchPath& own,
-                    std::span<const std::string> dirs, std::vector<ge::viewmodel::HeldModel>& out) {
+                    std::span<const std::string> dirs, std::vector<ge::viewmodel::HeldModel>& out,
+                    std::vector<std::string>* names) {
+  // The set of `by` read, its names told.
+  const auto load = [&](const GameAdapter& by, const SearchPath& from) {
+    const bool at_eye = load_held_set(by, from, dirs, out);
+    if (names == nullptr) return at_eye;
+    names->clear();
+    if (at_eye) names->assign(by.game->held_weapons.begin(), by.game->held_weapons.end());
+    return at_eye;
+  };
   // A game library of Quake II's in the game's folder plays the match: Quake II's held set by
   // Quake II's names, read from the mod's folder over Quake II's packs (its own guns first).
   std::filesystem::path lib;
   if (const server::GameModule* m =
           remix.files.vfs.sources.empty() ? nullptr : server::folder_library(own.folder, lib))
-    return load_held_set(adapter_of(m->id), remix.files, dirs, out);
+    return load(adapter_of(m->id), remix.files);
   // Rules that name their weapons in code list their view models themselves, in weapon order: with
   // the other game's names for their own (`looks`), or its weapons on rows of their own (`arms`).
   std::vector<std::string_view> played;
@@ -695,7 +707,7 @@ bool load_worn_held(const GameAdapter& game, const RemixFiles& remix, const Sear
             client_module(remix.looks != nullptr ? remix.looks->played : remix.arms->played);
         m != nullptr && m->held_view_models != nullptr)
       m->held_view_models(played);
-  if (remix.worn == nullptr && played.empty()) return load_held_set(game, own, dirs, out);
+  if (remix.worn == nullptr && played.empty()) return load(game, own);
   profiles::GameProfile dressed = *game.game;
   dressed.pack_held_weapons = {};  // the worn game's weapons only: no mission pack's after them
   // The renamed rules' own view models, in their weapon order, by the names the players are told.
@@ -712,7 +724,7 @@ bool load_worn_held(const GameAdapter& game, const RemixFiles& remix, const Sear
   }
   GameAdapter wearing = game;
   wearing.game = &dressed;
-  return load_held_set(wearing, remix.files, dirs, out);
+  return load(wearing, remix.files);
 }
 
 }  // namespace shooters_edge::client

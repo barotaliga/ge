@@ -541,6 +541,8 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
     s.treads.clear();
     s.marked = nullptr;
     s.beams.clear();
+    s.lent_shots.clear();
+    s.lent_bolts.clear();
     s.game_fx.reset();
   }
   for (; s.explosions_seen < l.explosions.size(); s.explosions_seen++) {
@@ -559,6 +561,8 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
     const bool no_ball = says.no_ball;
     if (s.on.explosions) {
       burn_blast(l, s, l.explosions[s.explosions_seen], says, t, out);
+    } else if (take_lent_blast(l, s, l.explosions[s.explosions_seen], out)) {
+      // the game's that lends the weapon
     } else if (l.arms_fx->classic_blast(s, code, l.explosions[s.explosions_seen], p, no_specks, t,
                                         out)) {
       // the game's own: its specks, its ball or burst and its light
@@ -693,6 +697,9 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   out.game_bodies = l.game_bodies;
   out.own_entity = l.own;
   out.hand_tip_drawn = false;  // until the hand is drawn (hand_fx)
+  out.lent_hand = {};          // until it is lent (lent_hand.hpp)
+  out.lent_hits.clear();
+  out.whole = l.server != nullptr;
   // The local player as the world would place him: unseen in his own eyes, his shadow still his
   // (and his figure from behind). Drawn between frames with the rest, so his shadow lies under
   // the eye the picture is drawn from (present.cpp's, one server frame behind) and his limbs flow.
@@ -712,6 +719,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   out.body = l.body;
   if (l.body.on && out.has_self) out.models.push_back(own_body_figure(out.self, l.body));
   step_fx_effects(l, s, t, out);
+  step_lent_shots(l, s, t, out);
   step_fx_creatures(l, s, t, out);
   step_fx_fire(l, s, t, dt, out);
   step_fx_lights(l, s, t, dt, out);

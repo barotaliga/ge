@@ -165,6 +165,7 @@ inline constexpr int kQ3Strings = 0;
   X(q2_state, kTypeFloat)              \
   X(q2_frame, kTypeFloat)              \
   X(q2_held, kTypeFloat)               \
+  X(q2_stepped, kTypeFloat)            \
   X(q2_next, kTypeFloat)               \
   X(q2_click, kTypeFloat)              \
   X(q2_sound, kTypeFloat)              \
@@ -194,6 +195,7 @@ inline constexpr int kQ3Strings = 0;
   X(arsenal_health1, "arsenal_health1")                                                            \
   X(arsenal_health2, "arsenal_health2")                                                            \
   X(arsenal_health3, "arsenal_health3")                                                            \
+  X(arsenal_back, "arsenal_back")                                                                  \
   X(arsenal_pickup, "arsenal_pickup")                                                              \
   X(arsenal_power1, "arsenal_power1")                                                              \
   X(arsenal_power2, "arsenal_power2")                                                              \

@@ -312,6 +312,20 @@ inline constexpr double kWetFlashS = 0.1;
 
 struct FxState {
   FxSwitches on;  // set by the caller each frame
+  // The world's things while another game lends them (world_lent, `cr_items`), set by the caller
+  // each frame; null: none. What their shots leave goes to them (world_fx_lent.cpp).
+  const WorldThings* lent = nullptr;
+  struct LentShot {
+    ge::shooter::Vec3f at{};
+    int model = 0;
+  };
+  struct LentBolt {
+    int entity = 0;
+    ge::shooter::Vec3f from{}, to{};
+    double until = 0;
+  };
+  std::vector<LentShot> lent_shots;  // the lent missiles in flight, as last seen
+  std::vector<LentBolt> lent_bolts;  // the lent bolts alight
   // The player's held-weapon settings (r_viewmodel_*: its place, sway and idle), set by the caller
   // each frame while the view is his own eyes; null: as the game draws it (a free view, a camera
   // behind him). His own shots are drawn from the gun he moved (own_shots.hpp).
@@ -611,6 +625,34 @@ struct TrailLine {
   int gun_of = 0;
 };
 
+// The weapon in the player's hand where another game lends it (`cr_items`, client/lent_hand.hpp),
+// for that game's things to draw as their own (WorldThings::draws_hand).
+struct LentHand {
+  std::string_view model;  // the weapon's model as the rules list it; empty: none lent
+  bool drawn = false;
+  float lowered = 0;       // how far put away, 0 up .. 1 out of view,
+  bool raising = false;    // and whether it is on its way up
+  int32_t shot_ms = -1;    // ms since its last shot (-1: none yet)
+  int32_t shot_stamp = 0;  // that shot's number
+  sh::Vec3f velocity{};    // the player's, units a second
+  bool on_ground = true;
+  bool quad = false, suit = false, unseen = false;  // the powers that show on it
+};
+
+// WHAT A LENT WEAPON'S SHOT LEFT WHERE IT STRUCK, for the game that lends it to draw as its own
+// (world_fx_lent.cpp): the played game's classic effect is not drawn for it. Map units.
+struct LentHit {
+  enum class Kind : uint8_t { blast, wall, blood, bolt };
+  Kind kind = Kind::wall;
+  int model = 0;         // the missile that burst, in the rules' model list; 0: not known
+  bool missile = false;  // a missile's hit without a blast, not a round's
+  bool own = false;      // the player's own shot
+  int entity = 0;        // a bolt's holder (its hit on a wall too); 0: a round's or a missile's
+  int count = 1;         // the rounds that struck there
+  ge::shooter::Vec3f at{}, end{};  // a bolt's root and end
+  ge::shooter::Vec3f normal{};     // the face struck; zero: none (a body, the open)
+};
+
 struct FxFrame {
   // The players seen through walls (xray.hpp's demo_xray): set only while the window watches (TV,
   // a recording, a spectator's seat), never for a player in a live match; null draws none.
@@ -681,6 +723,9 @@ struct FxFrame {
   Placed self;
   // FxState::held as this frame had it (a game's own drawer places its own gun by it); null: none.
   const view::ViewSettings* held = nullptr;
+  LentHand lent_hand;
+  std::vector<LentHit> lent_hits;  // what lent weapons' shots left this frame
+  bool whole = false;  // `models` lists the whole level (a map played here), not what is in sight
   // The end of the weapon in hand as this frame drew it (map units; hand_fx): a game's own drawer
   // starts a held bolt and the player's shots there while the hand holds one of ours in its slot.
   bool hand_tip_drawn = false;
@@ -919,6 +964,13 @@ bool own_body_hit(const FxScene& l, const sh::Vec3f& at);
 bool own_shot_blood(const FxScene& l, const sh::Vec3f& eye_map, const sh::Vec3f& at);
 // A shot's hit at `at` (map units) that lies on the viewer's own aim from `eye_map`: his round.
 bool own_aim_at(const FxScene& l, const sh::Vec3f& eye_map, const sh::Vec3f& at);
+// A blast at `at`, or an effect, that a lent weapon's shot left (world_fx_lent.cpp): handed to the
+// game that lends it in `out.lent_hits`. False: the played game's own to draw.
+bool take_lent_blast(const FxScene& l, const FxState& s, const sh::Vec3f& at, FxFrame& out);
+bool take_lent_hit(const FxScene& l, FxState& s, const Effect& e, const sh::Vec3f& eye_map,
+                   double t, FxFrame& out);
+// The lent bolts alight handed over, and the lent missiles in flight kept for the next frame.
+void step_lent_shots(const FxScene& l, FxState& s, double t, FxFrame& out);
 // A DEAD BODY STRUCK: the rules let a round pass through a corpse (it is no longer solid), so the
 // wall behind it takes the hit; drawn, the round stops in the body. The first point (map units,
 // into `at`) where the line from `from` to `to` crosses the skin of a body `l.corpse_of` names,
@@ -1060,6 +1112,13 @@ enum class FlightStage : uint8_t {
   rocket,  // a rocket's or a grenade's stretch with the trails off: the game's own smoke
 };
 
+// A lent weapon's fire: its row of the classic fire table (`FxModule::own_hand_fires`'s names; ""
+// not this game's weapon) and the cases it throws (null: none).
+struct LentFire {
+  std::string_view fire;
+  const Ejection* cases = nullptr;
+};
+
 struct FxModule {
   const char* id;  // the game module's id ("q2"), its client module's (client_module.hpp)
   void (*named_fx)(FxState& s, const Effect& e, const double p[3], bool dust, double t,
@@ -1132,6 +1191,12 @@ struct FxModule {
   // and lights of its own frame as the classic picture's meshes, read with the world when it is
   // the game loaded. Null, or a null answer: nothing of its to draw there.
   std::unique_ptr<WorldThings> (*make_things)(const ThingsRead& read) = nullptr;
+  // ITS THINGS UNDER ANOTHER GAME'S RULES (`cr_items`): whether a model list names any of them, the
+  // things read for them (`ThingsRead::lent`), and how a weapon of its fires, by its model. Null:
+  // it lends plain models.
+  bool (*lends)(std::span<const std::string> models) = nullptr;
+  std::unique_ptr<WorldThings> (*lend_things)(const ThingsRead& read) = nullptr;
+  LentFire (*lent_fire)(std::string_view model) = nullptr;
   // The game played with no client module at all: a server's program is the whole of its rules.
   bool of_programs = false;
 };
@@ -1239,6 +1304,9 @@ struct ThingsMuzzle;
 // with no gun of its own throws nothing.
 // `view` is the frame's eye, the one this frame's world is drawn with: the muzzle the things drew
 // a frame ago is carried from that frame's eye to this one, as the gun is.
+// The muzzle the things drew a frame ago (kept while they hand none) as it stands for `eye` now.
+ge::render::MuzzlePose carry_muzzle(OwnHandFire& h, const ThingsMuzzle& muzzle,
+                                    const ge::camera::Pose& eye);
 void own_muzzle_fx(OwnHandFire& h, const FxModule& game, const ThingsMuzzle& muzzle,
                    const ge::render::FrameView& view, FxState& s, FxFrame& out);
 

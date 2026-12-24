@@ -92,11 +92,10 @@ std::vector<uint8_t> pack(const std::vector<std::pair<std::string, std::vector<u
 
 }  // namespace
 
-// `cr_items` alone never changes a sound but a weapon's own: the worn weapons are Quake II's whole,
-// so their shots, bounces and blasts are Quake II's under any `cr_sounds`; every other sound the
-// worn things name is heard as the played game's own while `cr_sounds` is empty, and as the worn
-// game's once it names that game.
-TEST(cr_items_alone_keeps_the_played_games_sounds) {
+// `cr_items` brings the things' own sounds: a worn weapon's under any `cr_sounds`, and the sounds
+// of taking a thing and of its coming back while `cr_sounds` names no other game; the pairs know
+// each of those names, so a `cr_sounds` that names one has an answer.
+TEST(cr_items_brings_the_sounds_of_the_things_it_brings) {
   const pf::RemixArsenal* worn = pf::remix_arsenal("q1", "q2");
   CHECK(worn != nullptr);
   for (const pf::WeaponRow& w : worn->arsenal.weapons)
@@ -138,6 +137,7 @@ TEST(cr_items_alone_keeps_the_played_games_sounds) {
   r.played = "q1";
   r.state = state;
   CHECK(cl::remix_dress(r, s, "q1") && r.worn != nullptr && r.heard == "q1");
+  CHECK(r.things_heard);  // Quake II's things are taken with Quake II's sounds
   CHECK(cl::worn_line(r).find("The sounds") == std::string::npos);  // the game's own
   cvars.set("cr_items", "", ge::console::Source::local);
   cvars.set("cr_sounds", "q2", ge::console::Source::local);

@@ -67,8 +67,9 @@ void DemoSounds::enhance_from(const bool* on, std::filesystem::path cache) {
   }
 }
 
-void DemoSounds::hear_as(std::string_view game, size_t theirs) {
-  if (game == heard_ && theirs == theirs_) return;
+void DemoSounds::hear_as(std::string_view game, size_t theirs, size_t things) {
+  if (game == heard_ && theirs == theirs_ && things == things_) return;
+  things_ = things;
   heard_ = std::string(game);
   theirs_ = theirs;
   if (!names_.empty()) relist(false);
@@ -87,12 +88,17 @@ const au::Pcm* DemoSounds::load(const std::string& named) {
       return it->second.get();
     }
   }
+  // A thing worn from another game: that game's own sound of it.
+  if (things_ > 0 && profiles::item_sound(named)) return read_named(named, false, things_);
   // Heard as another game's (`cr_sounds`): loaded, and kept, by that game's name.
   const ClientModule* own_pairs = pairs();
-  const std::string_view heard =
-      own_pairs != nullptr ? own_pairs->heard_as(named, heard_) : profiles::heard_as(named, heard_);
+  // A game that pairs its own sounds, heard as itself, has nothing to pair.
+  const bool itself = module_ != nullptr && module_->heard_as != nullptr && heard_ == module_->id;
+  const std::string_view heard = itself                 ? std::string_view(named)
+                                 : own_pairs != nullptr ? own_pairs->heard_as(named, heard_)
+                                                        : profiles::heard_as(named, heard_);
   if (heard.empty()) return nullptr;  // that game makes no such sound
-  return read_named(std::string(heard), own_pairs != nullptr && heard != named);
+  return read_named(std::string(heard), own_pairs != nullptr && heard != named, theirs_);
 }
 
 const ClientModule* DemoSounds::pairs() const {
@@ -100,10 +106,12 @@ const ClientModule* DemoSounds::pairs() const {
   return heard_.empty() || heard_ == module_->id ? nullptr : module_;
 }
 
-const au::Pcm* DemoSounds::read_named(const std::string& name, bool paired) {
+const au::Pcm* DemoSounds::read_named(const std::string& name, bool paired, size_t theirs) {
   const bool enhanced = enhanced_ != nullptr && *enhanced_;
   // Each copy kept apart: the enhanced one, and the heard game's own.
-  const std::string key = (enhanced ? "+" : "") + (paired ? heard_ + ":" : "") + name;
+  const bool thing = things_ > 0 && theirs == things_ && profiles::item_sound(name);
+  const std::string key =
+      (enhanced ? "+" : "") + (thing ? "thing:" : paired ? heard_ + ":" : "") + name;
   auto it = loaded_.find(key);
   if (it != loaded_.end()) return it->second.get();
   auto pcm = std::make_unique<au::Pcm>();
@@ -111,11 +119,11 @@ const au::Pcm* DemoSounds::read_named(const std::string& name, bool paired) {
   bool read = false;
   // Heard as the other game's (`theirs_`): its own copy of a name both games ship, which the
   // played game's hides; a weapon's sound stays the one its weapon's game names.
-  if (theirs_ > 0 && (paired || !profiles::weapon_sound(name))) {
+  if (theirs > 0 && (paired || thing || !profiles::weapon_sound(name))) {
     const std::string path = "sound/" + name;
     const ge::vfs::FileRef* won = ge::vfs::find(files_.vfs, path);
-    if (won != nullptr && won->source >= theirs_)
-      if (const auto ref = ge::vfs::find_below(files_.vfs, path, theirs_)) {
+    if (won != nullptr && won->source >= theirs)
+      if (const auto ref = ge::vfs::find_below(files_.vfs, path, theirs)) {
         std::vector<uint8_t> wav;
         read = ge::vfs::read(files_.vfs, *ref, &wav, &error) &&
                au::read_wav(wav, name, pcm.get(), &error);
@@ -165,7 +173,7 @@ const au::Pcm* DemoSounds::own(const DemoState& s, const std::string& name, int 
   if (const ClientModule* m = pairs()) {  // heard as another game's, by the module's own pairs
     const std::string_view heard = m->heard_as(name, heard_);
     if (heard.empty()) return nullptr;
-    if (heard != name) return read_named(std::string(heard), true);
+    if (heard != name) return read_named(std::string(heard), true, theirs_);
   } else if (!heard_.empty()) {  // ... or by the base voice's row
     const std::string base = "player/male/" + file;
     if (profiles::heard_as(base, heard_) != base) return load(base);

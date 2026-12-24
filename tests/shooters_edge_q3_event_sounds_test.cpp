@@ -12,6 +12,7 @@
 
 #include "check.hpp"
 #include "shooters_edge/q3/client/q3_event_sounds.hpp"
+#include "shooters_edge/q3/client/q3_heard.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
@@ -266,3 +267,17 @@ TEST(quake_twos_weapons_in_the_slots_are_heard_as_their_own) {
   CHECK(c.size() == 1 && c[0].name == gc::kQ2GrenadeBounce);
 }
 #endif
+
+// `cr_sounds` in Quake III Arena, and a thing worn from an older game: each sound's part played by
+// that game's; silent where it has none, and a weapon's own left alone.
+TEST(quake_three_arenas_sounds_are_heard_as_the_older_games) {
+  CHECK(cl::q3_heard_as("misc/ar2_pkup.wav", "q1") == "items/armor1.wav");
+  CHECK(cl::q3_heard_as("misc/ar1_pkup.wav", "q2") == "misc/ar2_pkup.wav");  // the shard's
+  CHECK(cl::q3_heard_as("items/respawn1.wav", "q1") == "items/itembk2.wav");
+  CHECK(cl::q3_heard_as("player/visor/jump1.wav", "q1") == "player/plyrjmp8.wav");
+  CHECK(cl::q3_heard_as("player/visor/pain50_1.wav", "q2") == "player/male/pain50_1.wav");
+  CHECK(cl::q3_heard_as("player/footsteps/mech3.wav", "q1").empty());
+  CHECK(cl::q3_heard_as("player/footsteps/mech3.wav", "q2") == "player/step3.wav");
+  CHECK(cl::q3_heard_as("weapons/rocket/rocklf1a.wav", "q1") == "weapons/rocket/rocklf1a.wav");
+  CHECK(cl::q3_heard_as("misc/ar2_pkup.wav", "") == "misc/ar2_pkup.wav");
+}

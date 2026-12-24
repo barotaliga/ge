@@ -249,10 +249,11 @@ struct WorldDraw {
   double trails_at = 0;
   // Each texture's colour, as the first round to strike it found it (world_draw_strikes.cpp).
   std::unordered_map<uint32_t, std::array<float, 3>> strike_walls;
-  gr::Haze haze;                    // the hot air behind a nail or a rocket (r_trails)
-  std::vector<Placed> stood;        // scratch: the models drawn and the player's own (r_living)
-  BehindSky behind_sky;             // Quake II's things its sky stands before
-  std::vector<Placed> kept_models;  // this frame's models less those the player hides
+  gr::Haze haze;                     // the hot air behind a nail or a rocket (r_trails)
+  std::vector<Placed> stood;         // scratch: the models drawn and the player's own (r_living)
+  BehindSky behind_sky;              // Quake II's things its sky stands before
+  std::vector<Placed> kept_models;   // this frame's models less those the player hides
+  std::vector<Placed> rules_models;  // the frame's models but those another game's things draw
   std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
   std::vector<float> casters;  // this frame's models as world triangles, for their shadows
   std::vector<ba::CasterBox> caster_boxes;  // and each one's box

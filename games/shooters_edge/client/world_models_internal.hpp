@@ -101,6 +101,10 @@ gr::MorphModel own_item_morph(const ge::classic::OwnItem& item, const float at[3
 bool own_item_kind(const ge::classic::OwnItems* set, std::string_view path,
                    std::vector<gr::MorphModel>& morphs, std::vector<uint32_t>& pictures,
                    ModelKind& k);
+// How the item the model `name` is moves where it lies, as the game it is from has it (its module's
+// item_turns and item_glows), put in `k`.
+void own_motion(ModelKind& k, std::string_view name);
+
 // The picture a sheet of our own weapons (`made`) or, with none, our own figure is in, listed in
 // `morphs` with its smaller copies after it: the first's place.
 uint32_t list_own_sheet(const ge::classic::OwnSheet* made, const ge::classic::OwnFigure* figure,

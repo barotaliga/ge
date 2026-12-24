@@ -286,6 +286,16 @@ gr::MirrorKeep mirror_size(const ba::Options& o) {
   return o.raytrace >= 2 ? gr::MirrorKeep::full : gr::MirrorKeep::half;
 }
 
+// `models` but those the lent things draw, in `kept` where there are any.
+std::span<const Placed> own_models(const WorldMaterials& w, std::span<const Placed> models,
+                                   std::vector<Placed>& kept) {
+  const auto lent = [&w](const Placed& p) { return materials_draw_model(w, p.modelindex); };
+  if (std::none_of(models.begin(), models.end(), lent)) return models;
+  kept.clear();
+  std::remove_copy_if(models.begin(), models.end(), std::back_inserter(kept), lent);
+  return kept;
+}
+
 }  // namespace
 
 void world_sun(const WorldDraw& f, gr::FrameView view, double out[3]) {
@@ -299,6 +309,14 @@ bool world_wants_figures(const WorldDraw& f) {
 
 ThingsMuzzle world_own_muzzle(const WorldDraw* w) {
   return w != nullptr && w->materials ? materials_own_muzzle(*w->materials) : ThingsMuzzle{};
+}
+
+const WorldThings* world_lent(const WorldDraw* w) {
+  return w != nullptr && w->materials ? materials_lent(*w->materials) : nullptr;
+}
+
+bool world_draws_hand(const WorldDraw* w, std::string_view model) {
+  return w != nullptr && w->materials && materials_draw_hand(*w->materials, model);
 }
 
 void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFrame& fx,
@@ -531,6 +549,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                       {f.picture->gib_filter, f.picture->dead_body_filter, !f.picture->draw_flame},
                       look::drawn_models(*f.picture, with_fallen), f.kept_models)
                 : with_fallen;
+  // What another game lends the rules (`cr_items`) its own things draw.
+  if (f.materials) drawn = own_models(*f.materials, drawn, f.rules_models);
   drawn = f.behind_sky.models(view, drawn);
   // The same with what the game's own things light (a Quake III Arena gun's flash), for the living
   // light's guests.
@@ -1005,7 +1025,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   }
   prepare_players_xray(d, f, view, fx, drawn, {f.targets.depth_view, f.w, f.h, view.near_m, 0},
                        {uint32_t(vr.x), uint32_t(vr.y), uint32_t(vr.w), uint32_t(vr.h)});
-  const bool weapon = f.has_held && held != nullptr && held->drawn;
+  const bool lent = f.materials && !fx.lent_hand.model.empty() &&
+                    materials_draw_hand(*f.materials, fx.lent_hand.model);
+  const bool weapon = f.has_held && held != nullptr && held->drawn && !lent;
   if (weapon) {
     // The engine's fire burns in place of the file's flash, and its arc across a lightning gun's
     // prongs in place of the file's.

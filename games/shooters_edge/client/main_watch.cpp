@@ -346,7 +346,8 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     if (drawn_remote)
       sn::remote_world(remote, &bench_map->spec.models, bench_map->spec.brushes.get(),
                        &bench_map->bsp.map);
-    if (paced) hearing.level(ds, from, &bench_map->bsp.map, remix.heard, remix.heard_theirs());
+    if (paced) hearing.level(ds, from, &bench_map->bsp.map, remix.heard, remix.heard_theirs(),
+                                remix.heard_things());
   } else if (step != cl::TimedemoStep::frame) {
     const bool next = attract && step != cl::TimedemoStep::error;  // the next one, in turn
     if (!end_bench(step == cl::TimedemoStep::error ? error : "", t, attract)) return exit_with(1);
@@ -369,7 +370,8 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
                                       : bench_folder.path ? *bench_folder.path
                                                           : files;
   if (paced && bench_map && hearing.heard() != remix.heard)
-    hearing.level(ds, level_files, &bench_map->bsp.map, remix.heard, remix.heard_theirs());
+    hearing.level(ds, level_files, &bench_map->bsp.map, remix.heard, remix.heard_theirs(),
+                                remix.heard_things());
   // A client recording's model list may grow after its level started: the world made again
   // (and `r_reload`'s and a typed `sky`'s, read from the files again).
   if (bench_map && std::exchange(render_words.sky_asked, false)) render_words.reload_asked = true;
@@ -495,8 +497,10 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
         cl::draw_status_2d(overlay, hud, hud_status, cl::hud_art_of(files, classic_art, free_art),
                            hud_look(), game_cvars.screen_2d, screen_graph, t, w, h);
     cl::draw_classic_centre(overlay, hud, con_view, con_look, game_cvars.screen_2d, t);
-  } else
+  } else {
+    cl::draw_status_over(overlay, hud, own_bar->worn_over(), game_cvars.screen_2d, w, h);
     bar_chat_lines(*own_bar, hud_status);
+  }
   cl::draw_watched_screens(overlay, ds, game_menu.art(), w, h, win.print_speed, controls,
                            board_view, se::status_bar_unit(hud),
                            cl::shows_scores(game_cvars.screen_2d), win.level_stats);
@@ -531,6 +535,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   }
   // Its entities, other players and effects (its explosions, trails, hits, beams).
   ready_fx(bench_fx_state);
+  bench_fx_state.lent = cl::world_lent(world.get());
   bench_fx_state.models = &cl::world_models(*world);
   bench_fx_state.on = slm::watch_fx(live_map, cl::fx_switches(picture));
   const double fx_dt =  // the demo's own clock: it stands while the demo is held
@@ -571,6 +576,13 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   auto hand =
       cl::step_demo_held(ds, in_hand, view_settings, set.models, view, fx_t, fx_dt, &demo_eyes);
   if (drawn_remote) cl::quick_hand(controls.quick, hand);
+  {
+    const shooters_edge::hud::Status status = cl::demo_status(ds, t);
+    cl::lend_hand(
+        r.late.lent_hand, set.names,
+        {body.known ? body.velocity : ds.velocity, !body.known || body.on_ground, &status},
+        world.get(), view, fx_t, hand, bench_fx);
+  }
   // The hand's flash lit, its fire and cases, as on a map played here (r_muzzleflash...).
   cl::hand_fx(bench_fx_state, set.fire, hand, picture.muzzle_flash == 1, view.time_s, fx_t,
               bench_fx);

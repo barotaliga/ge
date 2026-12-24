@@ -6,6 +6,7 @@
 // ge:keywords q3 demo entity-event general-sound announcer warnings own-view
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_q3_demo_play_test.cpp
+#include "shooters_edge/q3/client/q3_heard.hpp"
 #include "shooters_edge/q3/client/q3_demo_play_internal.hpp"
 #include "shooters_edge/q3/server/q3_lent_wear.hpp"
 
@@ -191,6 +192,11 @@ void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
   ask.roll = (uint32_t(time) * 2654435761u ^ uint32_t(h.entity) * 40503u ^ uint32_t(h.event)) >> 7;
   std::vector<Q3SoundCue> cues;
   q3_event_cues(ask, cues);
+  // Another game's items in the places of Quake III Arena's are taken and come back with its sounds.
+  if (p.wear != nullptr && p.wear->items != nullptr &&
+      (h.event == gc::kQ3EvItemPickup || h.event == gc::kQ3EvGlobalItemPickup ||
+       h.event == gc::kQ3EvItemRespawn))
+    for (Q3SoundCue& cue : cues) cue.name = q3_heard_as(cue.name, p.wear->id);
   for (const Q3SoundCue& cue : cues) {
     const bool voice = cue.name.starts_with('*');
     if (voice && !voiced) continue;

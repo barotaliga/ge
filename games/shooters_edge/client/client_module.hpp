@@ -310,9 +310,11 @@ struct ClientModule {
   // ITS RECORDINGS ON THE REPLAY FILE (demo_v2.cpp): packed on a track of its own, read back.
   const ReplayFace* replay = nullptr;
   // ITS LOOK: its rules' world rows carry Quake II's look bits (shooters_edge/q2/defs/q2_look.hpp);
-  // and whether its item with this model turns where it lies (drawn turning under other rules too).
+  // whether its item with this model turns where it lies, and whether its light pulses there (drawn
+  // so under other rules too).
   bool q2_look_bits = false;
   bool (*item_turns)(std::string_view model) = nullptr;
+  bool (*item_glows)(std::string_view model) = nullptr;
   // THE BONES ITS FIGURES FALL BY (v_ragdoll, fallen_makeup.hpp): the marks of the figure with this
   // model file; empty: none, and it dies as its game animates it.
   std::string_view (*corpse_marks)(std::string_view model) = nullptr;

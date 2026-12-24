@@ -234,6 +234,8 @@ struct RemixFiles {
   std::string_view body;
   // The game every sound is heard as (`cr_sounds`, `heard_game`): "" while off.
   std::string_view heard;
+  // The worn things are taken with their own game's sounds (`cr_sounds` names no other).
+  bool things_heard = false;
   // The game whose monsters a map is played with (`cr_monsters`, `heard_game`'s rule): "" while
   // off.
   std::string_view monsters;
@@ -273,13 +275,16 @@ struct RemixFiles {
   size_t heard_theirs() const {
     return !heard.empty() && heard != played && heard == state.other ? other_sources : 0;
   }
+  // How many of the first sources the worn things' game owns, for the sounds of taking them and of
+  // their coming back (DemoSounds::hear_as's `things`); 0: they are heard as every other sound.
+  size_t heard_things() const { return things_heard ? other_sources : 0; }
   // Where the sounds are read: the remix's `files` while `heard_from_files`, else the game's `own`.
   const SearchPath& heard_from(const SearchPath& own) const {
     return heard_from_files() ? files : own;
   }
   void undress() {
     worn = nullptr, looks = nullptr, ours = nullptr, figure = nullptr, physics = nullptr,
-    heard = {}, body = {};
+    heard = {}, things_heard = false, body = {};
     menu = {}, charset = {}, voice = {}, awards = {}, hurt = {}, hitsound = {};
   }
   // True while a base game's campaign needs the engine's own campaign rules: they wear the other
@@ -394,9 +399,11 @@ std::string worn_news(const RemixFiles& r, std::string& said);
 
 // The held weapons the window draws while `remix` wears the other game's things: their view
 // models through the remix's files, else the game's own from `own` (held.hpp's `load_held_set`).
-// True when they are authored at the eye.
+// True when they are authored at the eye. `names`: each one's model by its place, the played
+// game's own where nothing is worn (empty: our own set).
 bool load_worn_held(const GameAdapter& game, const RemixFiles& remix, const SearchPath& own,
-                    std::span<const std::string> dirs, std::vector<ge::viewmodel::HeldModel>& out);
+                    std::span<const std::string> dirs, std::vector<ge::viewmodel::HeldModel>& out,
+                    std::vector<std::string>* names = nullptr);
 
 // The arsenal `played`'s rules wear with what `items`'s own module lends (`GameModule::
 // lends_things`, in the places of profiles/lent_remix.hpp), made at the first ask and kept; null

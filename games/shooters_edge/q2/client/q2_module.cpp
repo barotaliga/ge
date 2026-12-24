@@ -71,6 +71,12 @@ bool q2_item_turns(std::string_view model) {
   return false;
 }
 
+// One of Quake II's items, by its model: every one glows where it lies.
+bool q2_item_glows(std::string_view model) {
+  return !model.empty() && std::any_of(std::begin(server::kSqItems), std::end(server::kSqItems),
+                                       [model](const auto& item) { return model == item.model; });
+}
+
 }  // namespace
 
 namespace {
@@ -248,6 +254,7 @@ const ClientModule q2_client_module{
 #endif
     .q2_look_bits = true,
     .item_turns = &q2_item_turns,
+    .item_glows = &q2_item_glows,
     .corpse_marks = &q2_corpse_marks,
     .held_view_models = &q2_held_view_models,
     .carriers = kFlags,

@@ -18,7 +18,8 @@
 // - **Another game's looks** (`ItemLook`, classic remix): the model and pickup sound another game
 //   lends the rules' ammunition, health and artifacts (`set arsenal_ammo<n> "<model> <sound>
 //   <lift>"`, `arsenal_health<n>`, `arsenal_power<n>`: the quad, the pentagram, the ring, the
-//   suit), and a weapon's pickup sound (`arsenal_pickup`).
+//   suit), and a weapon's pickup sound (`arsenal_pickup`) and an item's
+//   coming back (`arsenal_back`).
 // - **Into the program**: `arsenal_lines` writes each row as a server setting
 //   (`set arsenal_weapon<slot> "<fields>"`, `set arsenal_armour<slot> "<fields>"`), which the
 //   program reads with `cvar_string` (an extension both program forms have) as a map starts; a
@@ -153,6 +154,7 @@ struct Arsenal {
   std::span<const ArmourRow> armour;
   std::span<const ItemLook> looks = {};  // none: every other item its own
   std::string_view pickup_sound = "";    // a weapon's pickup sound ("": the rules' own)
+  std::string_view back_sound = "";      // an item's coming back ("": the rules' own)
 };
 
 #if SE_BUILT_Q1
@@ -265,6 +267,8 @@ inline std::vector<std::string> arsenal_lines(const Arsenal& arsenal) {
                     (l.limit > 0 ? " " + std::to_string(l.limit) : "") + "\"");
   if (!arsenal.pickup_sound.empty())
     lines.push_back("set arsenal_pickup \"" + std::string(arsenal.pickup_sound) + "\"");
+  if (!arsenal.back_sound.empty())
+    lines.push_back("set arsenal_back \"" + std::string(arsenal.back_sound) + "\"");
   return lines;
 }
 

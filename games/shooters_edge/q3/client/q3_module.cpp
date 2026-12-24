@@ -15,6 +15,7 @@
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q3/client/q3_heard.hpp"
 #include "shooters_edge/q3/client/q3_adapter.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
@@ -83,6 +84,7 @@ const ClientModule q3_client_module{
     .window_rows = &q3_window_rows,
     .demo_weapon = &q3_demo_weapon,
     .lent_arms = &lent_arms,
+    .heard_as = &q3_heard_as,
     .frame_things = &frame_things,
     .view_between = &q3_view_between,
     .view_late = &q3_view_late,

@@ -627,8 +627,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       k.frames = models::frame_groups(model);
       k.skins = models::skin_groups(model);
       k.spin = (model.flags & kSpin) != 0;
-      for (const ClientModule* cm : client_modules())  // a game's items that turn where they lie
-        k.q2_turns = k.q2_turns || (cm->item_turns != nullptr && cm->item_turns(name));
+      own_motion(k, name);
       k.flags = model.flags;
       k.synced = model.synced;
       if (item && !k.carried.empty()) {
