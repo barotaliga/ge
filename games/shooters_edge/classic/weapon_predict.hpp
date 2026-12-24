@@ -43,11 +43,21 @@
 // weapon there (a key, a cycle, a switch when empty) is not predicted: the weapon is unknown
 // (`kWeaponUnknown`) until the server's next state says.
 //
+// OUR OWN WEAPONS' RULES (`WeaponRules::own`: a server that plays with our own weapons, flag 4 of
+// the state). Each weapon fires by its row of classic/own_arsenal.hpp on the clock alone, with no
+// thinks and no frames (`frame` stays 0 and the hand plays its own shot): the refire and the cost
+// are the row's, the double shotgun and the heavy nailgun have no half shot, and a weapon left
+// with less than a shot costs is changed for the best one at once. A nail or beam held keeps its
+// pace whatever the commands' length: a shot at most 0.05 s late counts from when it was due.
+// `step` is 1 while such a weapon runs, else 0; no server sends it, so the client sets it from the
+// acknowledged command's attack button. Each cell of the beam is a shot with no sound of its own
+// (`WeaponSound::none`) beside its hum's event. `w_rank` is not read, as the server's rules do not.
+//
 // ge:summary Quake's held weapon predicted on the client: the clock, thinks, refire, ammo, sounds
 // ge:keywords weapon-prediction predict weapon-clock attack-finished think-step weaponframe
 // ge:keywords nailgun super-nailgun lightning axe shotgun refire best-weapon w-rank impulse
 // ge:keywords predicted-sound mvd-weapon-prediction mission-pack scourge-of-armagon laser-cannon
-// ge:keywords mjolnir proximity-gun dissolution-of-eternity lava-nailgun multi-rocket plasma-gun
+// ge:keywords own-weapons cr_items mjolnir proximity-gun dissolution-of-eternity lava-nailgun multi-rocket plasma-gun
 // ge:skill classic net
 // ge:test tests/classic_weapon_predict_test.cpp
 #pragma once
@@ -71,7 +81,7 @@ constexpr int kItMultiGrenade = 16384, kItMultiRocket = 32768, kItPlasmaGun = 65
 constexpr int kWeaponUnknown = -1;
 
 // Whose rules the weapons follow.
-enum class WeaponRules : uint8_t { quake, scourge, dissolution };
+enum class WeaponRules : uint8_t { quake, scourge, dissolution, own };
 // The rules a level's model list says (a pack's own view models listed: its rules).
 WeaponRules weapon_rules_of(const std::vector<std::string>& models);
 
@@ -84,12 +94,14 @@ struct WeaponState {
   float attack_finished = 0, next_think = 0;  // s on the clock; next_think 0: none
   int step = 0;                               // the think step (above)
   int ping_ms = 0;                            // 0..255
-  int flags = 0;     // 1 midair, 2 coilgun (not predicted), 255 the server turns prediction off
+  int flags = 0;     // 1 midair, 2 coilgun (not predicted), 4 our own weapons (kWeaponFlagOwn),
+                     // 255 the server turns prediction off
   int ammo[4] = {};  // shells, nails, rockets, cells, 0..255
   int frame = 0;     // weaponframe
 };
 
 constexpr int kWeaponFlagsOff = 255;
+constexpr int kWeaponFlagOwn = 4;  // `WeaponRules::own`; sent only to a client that knows it
 
 // What a part of a command needs besides the weapon.
 struct WeaponCmd {
@@ -137,6 +149,8 @@ int weapon_sound_bit_of_sample(std::string_view sample);
 
 // The ammunition the held weapon fires (0 for the axe and Mjolnir).
 int weapon_current_ammo(const WeaponState& s, WeaponRules rules = WeaponRules::quake);
+// The missile speed (units/s) of ours that is heard firing as `s`; 0: it throws none.
+float weapon_own_speed(WeaponSound s);
 // The view model's name ("progs/v_nail.mdl"); nullptr for none.
 const char* weapon_view_model(int weapon, WeaponRules rules = WeaponRules::quake);
 // The best weapon held with ammunition to fire.

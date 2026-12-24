@@ -6,11 +6,12 @@
 // run forward from the server's weapon state over the commands sent since). A table of the press to
 // the first shot heard, the shots heard a press against the server's own, and the press to the
 // ammunition counting down; a chart of one press at the first latency (the button, the shots
-// heard, the nails on the bar, off and on).
+// heard, the nails on the bar, off and on). A second table does the same for each of our own
+// weapons in Quake's rules (`cr_items se`), with the press to its missile drawn.
 //
 // ge:summary Lab: the joined window's own shots predicted: press to shot heard, off and on
 // ge:keywords lab se-weapon-predict weapon-prediction cl_predict_weapon fire-delay latency
-// ge:keywords predicted-sound super-nailgun own_shots
+// ge:keywords predicted-sound super-nailgun own_shots own-weapons cr_items
 // ge:skill net labs
 // ge:test tests/shooters_edge_remote_weapon_test.cpp
 #include <filesystem>
@@ -31,8 +32,10 @@
 #include "progs/vm.hpp"
 #include "shooters_edge/labs/arena_chart.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/profiles/own_remix.hpp"
 #include "shooters_edge/q1/net/q1_join.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
+#include "shooters_edge/q1/server/commands.hpp"
 #include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
@@ -43,6 +46,7 @@ namespace {
 namespace gl = ge::lab;
 namespace gn = ge::net;
 namespace cn = shooters_edge::net;
+namespace pf = shooters_edge::profiles;
 namespace sv = shooters_edge::server;
 namespace sh = ge::shooter;
 namespace sl = shooters_edge::labs;
@@ -79,6 +83,41 @@ const char* const kEntities = R"({
 }
 )";
 
+// Our own weapons' (`cr_items se`): all of them lying at the start.
+const char* const kOwnEntities = R"({
+"classname" "worldspawn"
+"message" "weapon prediction"
+}
+{
+"classname" "info_player_deathmatch"
+"origin" "-416 0 24"
+}
+{
+"classname" "weapon_supershotgun"
+"origin" "-416 0 0"
+}
+{
+"classname" "weapon_nailgun"
+"origin" "-416 0 0"
+}
+{
+"classname" "weapon_supernailgun"
+"origin" "-416 0 0"
+}
+{
+"classname" "weapon_grenadelauncher"
+"origin" "-416 0 0"
+}
+{
+"classname" "weapon_rocketlauncher"
+"origin" "-416 0 0"
+}
+{
+"classname" "weapon_lightning"
+"origin" "-416 0 0"
+}
+)";
+
 struct Session {
   ge::progs::Progs progs;
   std::unique_ptr<sv::QcServer> qc;
@@ -108,9 +147,10 @@ const char* const kPackEntities = R"({
 }
 )";
 
-// `pack`: a mission pack's program (its progs.dat) in place of the baseline mod.
+// `pack`: a mission pack's program (its progs.dat) in place of the baseline mod. `ours`: Quake's
+// rules with our own weapons in them (`cr_items se`).
 bool open_session(Session& s, double latency_ms, std::string& error,
-                  const std::vector<uint8_t>* pack = nullptr) {
+                  const std::vector<uint8_t>* pack = nullptr, bool ours = false) {
   if (pack != nullptr ? !ge::progs::load_progs(pack->data(), pack->size(), s.progs, error,
                                                ge::progs::every_form())
                       : !sv::baseline_mod(s.progs, error))
@@ -122,7 +162,13 @@ bool open_session(Session& s, double latency_ms, std::string& error,
   sv::MapSpec map;
   map.name = "arena";
   map.models = sv::arena_models();
-  map.entities = pack != nullptr ? kPackEntities : kEntities;
+  map.entities = pack != nullptr ? kPackEntities : ours ? kOwnEntities : kEntities;
+  if (ours) {
+    sv::server_command(*s.qc, "deathmatch 1");
+    sv::server_command(*s.qc, "localinfo rules q1");
+    for (const std::string& line : pf::own_remix_lines(*pf::own_remix("q1")))
+      sv::server_command(*s.qc, line);
+  }
   if (!sv::load_map(*s.qc, map, error)) return false;
   gn::LinkConditions link;
   gn::conditions_preset("lan", link);
@@ -138,6 +184,7 @@ bool open_session(Session& s, double latency_ms, std::string& error,
     sv::write_game_kind(*s.qc);
   }
   if (!cn::qw_start(s.server, s.rules, s.st, cn::ServerConfig{}, error)) return false;
+  if (ours) cn::info_set(s.server.serverinfo, "cr_items", "se", cn::kServerInfoBytes);
   cn::ClientConfig wc;
   wc.name = "window";
   cn::remote_start(s.remote, s.ct, gn::sim_address(0, cn::kPortServer), wc);
@@ -307,10 +354,23 @@ constexpr PackGun kPackGuns[] = {
      1.5},
 };
 
+// OUR OWN WEAPONS, measured the same way (`pack` the rules they play in): each impulse is its key.
+constexpr PackGun kOwnGuns[] = {
+    {"", "own-axe", "axe", {1, 0}, "weapons/ax1.wav", 0.1, 1.2},
+    {"", "own-shotgun", "shotgun", {2, 0}, "weapons/guncock.wav", 0.1, 1.2},
+    {"", "own-double", "double shotgun", {3, 0}, "weapons/shotgn2.wav", 0.1, 1.5},
+    {"", "own-nailgun", "nailgun", {4, 0}, "weapons/rocket1i.wav", 0.55, 1.2},
+    {"", "own-heavy", "heavy nailgun", {5, 0}, "weapons/spike2.wav", 0.55, 1.2},
+    {"", "own-grenade", "grenade launcher", {6, 0}, "weapons/grenade.wav", 0.1, 3.5},
+    {"", "own-rocket", "rocket launcher", {7, 0}, "weapons/sgun1.wav", 0.1, 1.5},
+    {"", "own-lightning", "lightning gun", {8, 0}, "weapons/lstart.wav", 0.55, 1.2},
+};
+
 struct PackRun {
   bool ok = false;
   std::string why;
   int presses = 0, heard_n = 0, drawn_n = 0, thrown_n = 0;
+  int ahead = 0, handed = 0;          // stand-ins thrown ahead, and those the server's copy took on
   uint32_t late = 0;                  // the server's copies of predicted sounds that matched none
   double heard_ms = 0, drawn_ms = 0;  // means over the presses that showed it
   double thrown_ms = 0;               // press to its missile drawn (the server's or the stand-in)
@@ -343,12 +403,13 @@ bool heard_sample(const dc::DemoState& d, const char* sample) {
   return false;
 }
 
-PackRun run_pack(const std::vector<uint8_t>& program, const PackGun& g, double latency_ms, bool on,
+// `program` null: one of our own weapons.
+PackRun run_pack(const std::vector<uint8_t>* program, const PackGun& g, double latency_ms, bool on,
                  int fps, int presses) {
   PackRun out;
   Session s;
   std::string error;
-  if (!open_session(s, latency_ms, error, &program)) {
+  if (!open_session(s, latency_ms, error, program, program == nullptr)) {
     out.why = error;
     return out;
   }
@@ -370,8 +431,9 @@ PackRun run_pack(const std::vector<uint8_t>& program, const PackGun& g, double l
   impulse(9);
   for (const int i : g.impulses)
     if (i != 0) impulse(i);
-  // Aimed straight up: a laser bolt that came back off the arena's walls would end the run.
-  s.remote.view.x = -89;
+  // Aimed straight up: a laser bolt that came back off the arena's walls would end the run. Ours
+  // level: a grenade thrown up would come back down.
+  s.remote.view.x = program != nullptr ? -89 : 0;
   s.remote.weapon.predict = on;
   const dc::DemoState& d = s.remote.demo.state;
   const int cycle = static_cast<int>(g.cycle_s * fps), held = static_cast<int>(g.hold_s * fps);
@@ -415,6 +477,8 @@ PackRun run_pack(const std::vector<uint8_t>& program, const PackGun& g, double l
   out.drawn_ms /= out.drawn_n > 0 ? out.drawn_n : 1;
   out.thrown_ms /= out.thrown_n > 0 ? out.thrown_n : 1;
   out.late = s.remote.weapon.filled_late;
+  out.ahead = s.remote.missiles.thrown;
+  out.handed = s.remote.missiles.handed;
   out.ok = true;
   return out;
 }
@@ -512,7 +576,7 @@ void run_packs(gl::Lab& lab, const std::string& root, double ms, int fps, int pr
                                to_fixed(m.off.z, 1), to_fixed(m.velocity.x, 0),
                                to_fixed(m.velocity.y, 0), to_fixed(m.velocity.z, 0)});
     for (const bool on : {false, true}) {
-      const PackRun r = run_pack(program, g, ms, on, fps, presses);
+      const PackRun r = run_pack(&program, g, ms, on, fps, presses);
       if (!r.ok || r.drawn_n + r.heard_n == 0) {
         lab.fail(std::string("se-weapon-predict: ") + g.key + (on ? " on" : " off") +
                      ": nothing showed (" + (r.why.empty() ? "no shot heard or drawn" : r.why) +
@@ -534,6 +598,37 @@ void run_packs(gl::Lab& lab, const std::string& root, double ms, int fps, int pr
   }
   lab.table(t);
   lab.table(launched);
+}
+
+// Our own weapons' table: the press to each one's shot heard and missile drawn, off and on.
+void run_own(gl::Lab& lab, double ms, int fps, int presses) {
+  gl::LabTable t{"our own weapons (cr_items se) at " + to_fixed(ms, 0) + " ms each way, off and on",
+                 {"weapon", "weapon prediction", "press to shot heard (ms)", "heard",
+                  "press to missile drawn (ms)", "thrown", "stand-ins the server's copy took on",
+                  "server copies played late"},
+                 {}};
+  for (const PackGun& g : kOwnGuns)
+    for (const bool on : {false, true}) {
+      const PackRun r = run_pack(nullptr, g, ms, on, fps, presses);
+      if (!r.ok || r.heard_n != r.presses) {
+        lab.fail(std::string("se-weapon-predict: our ") + g.what + (on ? " on" : " off") + ": " +
+                     std::to_string(r.heard_n) + " of " + std::to_string(r.presses) +
+                     " presses heard " + r.why,
+                 "next: build/debug/tests/classic_weapon_predict_test");
+        return;
+      }
+      const std::string key = std::string(g.key) + (on ? ".on" : ".off");
+      lab.metric(key + ".shot-heard", r.heard_ms, "ms");
+      if (r.thrown_n > 0) lab.metric(key + ".missile-drawn", r.thrown_ms, "ms");
+      if (on) lab.metric(key + ".copies-late", static_cast<double>(r.late), "sounds");
+      const auto count = [&](int n) { return std::to_string(n) + "/" + std::to_string(r.presses); };
+      t.rows.push_back(
+          {g.what, on ? "on" : "off", to_fixed(r.heard_ms, 1), count(r.heard_n),
+           r.thrown_n > 0 ? to_fixed(r.thrown_ms, 1) : "-", count(r.thrown_n),
+           r.ahead > 0 ? std::to_string(r.handed) + "/" + std::to_string(r.ahead) : "-",
+           on ? std::to_string(r.late) : "-"});
+    }
+  lab.table(t);
 }
 
 void run(gl::Lab& lab) {
@@ -635,6 +730,7 @@ void run(gl::Lab& lab) {
               "the on points start at 0 ms; the off points a round trip later; the same count", in);
   }
   lab.table(t);
+  run_own(lab, latencies.front(), fps, presses);
   if (!lab.arg("packs").empty()) run_packs(lab, lab.arg("packs"), latencies.front(), fps, presses);
 }
 

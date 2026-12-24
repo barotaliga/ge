@@ -10,6 +10,9 @@
 //   nail at 1000 units/s, a rocket at 1000 (2000 under the midair rule). A grenade leaves from the
 //   origin at 600 along the view and 200 along the view's up, spins at 300 degrees/s on each axis,
 //   falls under the server's gravity and bounces off the world keeping half its speed into it.
+//   Our own weapons' (`cr_items se`: `OwnShot::speed` the weapon's row's) leave as the server's
+//   rules launch by row: each 8 ahead of the eye and 8 under it, a nail and a rocket along the view
+//   at that speed, a grenade at it with 200 straight up added.
 // - ITS AGE: a shot is thrown when its command is shown (the weapon's shown command), so it is
 //   dated back by the commands sent since and placed where it has flown by now.
 // - WHEN IT SHOWS: from the moment the server's own copy would have been fired for it (the round
@@ -73,6 +76,7 @@ namespace shooters_edge::client {
 namespace sh = ge::shooter;
 
 inline constexpr int kOwnMissilesMost = 96;
+inline constexpr float kByRowUpU = 14;  // ours: 8 under the eye, over the player's origin
 inline constexpr float kNailSpeedU = 1000, kRocketSpeedU = 1000, kMidairRocketSpeedU = 2000;
 inline constexpr float kLaserAheadU = 12, kLaserUpU = 1.8f, kLaserSideU = 4.2f;
 inline constexpr float kPlasmaAheadU = 24, kPlasmaSpeedU = 1250;
@@ -128,8 +132,9 @@ struct OwnShot {
   // Quake II's: the eye's height over the origin, and the effect bits it flies with.
   float view_height = 0;
   int effects = 0;
-  // Quake II's hand grenade: its throw along the view, units/s; its grenade and its rocket: the
-  // speed the server's arsenal gives them, 0 the game's own.
+  // Quake II's hand grenade: its throw along the view, units/s; its grenade and its rocket, and a
+  // nail, a grenade or a rocket of Quake's: the speed the server's arsenal gives them, 0 the
+  // game's own.
   float speed = 0;
 };
 

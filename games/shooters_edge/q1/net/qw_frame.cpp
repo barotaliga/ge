@@ -292,8 +292,10 @@ PmType pm_of(const QwServer& s, int slot) {
 }
 
 // A player's weapon as weapon prediction sends it: the clock the server's, the step from the frame.
-// `ours`: the server plays with our own weapons (`cr_items se`).
-ge::classic::WeaponState weapon_state(const sv::RulesWorld& w, int slot, int frame, bool ours) {
+// `ours`: the server plays with our own weapons (`cr_items se`), and `knows` the client predicts by
+// their numbers (kGeOwnWeapons).
+ge::classic::WeaponState weapon_state(const sv::RulesWorld& w, int slot, int frame, bool ours,
+                                      bool knows) {
   const sv::PlayerNumbers& n = w.clients[slot].numbers;
   ge::classic::WeaponState ws;
   ws.known = true;
@@ -302,15 +304,17 @@ ge::classic::WeaponState weapon_state(const sv::RulesWorld& w, int slot, int fra
   ws.clock = static_cast<float>(w.time);
   ws.attack_finished = n.attack_finished;
   ws.next_think = n.next_think;
-  ws.step = ge::classic::weapon_step_of(ws.weapon, frame, ge::classic::weapon_rules_of(w.models));
+  const ge::classic::WeaponRules rules = ge::classic::weapon_rules_of(w.models);
+  ws.step = ge::classic::weapon_step_of(ws.weapon, frame, rules);
   ws.ping_ms = w.clients[slot].ping_ms;
   for (int i = 0; i < 4; i++) ws.ammo[i] = static_cast<int>(n.ammo[i]);
   ws.frame = frame;
   // Quake II's weapon whole in the hand (classic remix's `cr_items q2`): Quake II's hand, which
   // Quake's prediction would get wrong, so the drawn state is the server's.
   const auto view = static_cast<size_t>(n.weapon_model);
-  // Our own weapons too: their clocks and what a shot costs are not Quake's.
-  if (ours ||
+  // Our own weapons in a client that would run them by Quake's clocks and costs: the same.
+  if (ours) ws.flags = ge::classic::kWeaponFlagOwn;
+  if ((ours && (!knows || rules != ge::classic::WeaponRules::quake)) ||
       (view < w.models.size() && shooters_edge::profiles::held_frames(w.models[view]) != nullptr))
     ws.flags = ge::classic::kWeaponFlagsOff;
   return ws;
@@ -354,8 +358,9 @@ PlayerState player_state(const QwServer& s, int about, int to) {
     // tracking him gets the empty byte).
     if (about == to && !s.clients[static_cast<size_t>(to)].spectator &&
         s.clients[static_cast<size_t>(to)].ext.has(ExtFamily::mvd, kMvdWeaponPred))
-      p.weapon = weapon_state(w, about, p.weaponframe,
-                              info_get(s.serverinfo, "cr_items") == ge::classic::kOwnThings);
+      p.weapon = weapon_state(
+          w, about, p.weaponframe, info_get(s.serverinfo, "cr_items") == ge::classic::kOwnThings,
+          s.clients[static_cast<size_t>(to)].ext.has(ExtFamily::ge, kGeOwnWeapons));
   }
   p.dead = e.health <= 0;
   p.gib = e.mins.z != -24;
