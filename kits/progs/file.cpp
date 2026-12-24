@@ -132,9 +132,10 @@ bool check(Check& ck, const Progs& p, const LoadOptions& o) {
   for (size_t i = 0; i < p.globaldefs.size(); i++) {
     const Def& d = p.globaldefs[i];
     if (!name_ok(ck, p, "globaldefs", i, d.name, "name")) return false;
-    if ((d.type & kTypeMask) > kTypePointer)
+    if ((d.type & kTypeMask) > kTypeOpaqueLast)
       return ck.refuse(at("globaldefs", i, "type") + " = " + std::to_string(d.type & kTypeMask) +
-                       " is not a type (0..7)");
+                       " is not a type (0..7, or a compiler's own to " +
+                       std::to_string(kTypeOpaqueLast) + ")");
     if (d.offset + type_words(d.type) > static_cast<int>(p.globals.size()))
       return ck.refuse(at("globaldefs", i, "offset") + " = " + std::to_string(d.offset) +
                        " is outside the globals (0.." + std::to_string(p.globals.size()) + ")");

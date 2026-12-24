@@ -181,6 +181,26 @@ TEST(every_record_is_checked) {
   put(b, gd + 4, -3);
   refused(b, {"globaldefs[0].name"}, "a negative name");
   b = good;
+  // A compiler's own kind on a global of the program's: one opaque word.
+  const size_t last = gd + size_t{8} * static_cast<size_t>(word(good, 20) - 1);
+  b[last] = 14;
+  b[last + 1] = 0;
+  {
+    Progs p;
+    std::string error;
+    CHECK_MSG(load_progs(b.data(), b.size(), p, error), error);
+    CHECK(p.globaldefs.back().type == 14 && type_words(14) == 1);
+    CHECK(std::string(type_name(14)) == "opaque");
+  }
+  b = good;
+  b[last] = 32;
+  b[last + 1] = 0;
+  refused(b, {"type = 32", "not a type"}, "a type no compiler writes");
+  b = good;
+  b[fd] = 14;
+  b[fd + 1] = 0;
+  refused(b, {"fielddefs[0].type = 14", "not a type"}, "a compiler's own kind on a field");
+  b = good;
   b[fd] = static_cast<uint8_t>(kTypeFloat);
   b[fd + 1] = 0x80;
   refused(b, {"fielddefs[0].type", "saved bit"}, "a saved field");
