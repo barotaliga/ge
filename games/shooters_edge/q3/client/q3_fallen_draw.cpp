@@ -7,6 +7,7 @@
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include <algorithm>
 #include <bit>
+#include <span>
 #include <utility>
 
 #include "assets/image.hpp"
@@ -194,11 +195,8 @@ void Q3Fallen::draw(const ThingsFrame& f, ca::Q3MeshList& list, const ba::MeshRo
     if (!list.fogs.empty()) mesh.fog = ba::fog_around(list.fogs, at, kBodyRadius);
     for (const Kept::Part& p : k.parts) {
       mesh.material = p.material;
-      const ca::Q3MeshList::Open open = list.add(mesh, p.vertices, p.indices);
-      std::copy_n(k.vertices.begin() + std::ptrdiff_t(p.first_vertex), p.vertices,
-                  open.vertices.begin());
-      std::copy_n(k.indices.begin() + std::ptrdiff_t(p.first_index), p.indices,
-                  open.indices.begin());
+      list.add(mesh, std::span(k.vertices).subspan(p.first_vertex, p.vertices),
+               std::span(k.indices).subspan(p.first_index, p.indices));
     }
     drawn_.push_back(d);
   }
