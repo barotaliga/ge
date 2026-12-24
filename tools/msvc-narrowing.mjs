@@ -9,6 +9,16 @@
 // too: a constant, a byte or a short on its own, an operand of arithmetic with a float (and
 // `x += on ? 5 : 10`), one side of a `? :` whose other side is a float.
 //
+// It finds three more that broke main the same way:
+// - an element of an array of integers, passed or kept as a float or a smaller integer:
+//   `f(kTable[1])` for a `void f(int16_t)`. GCC and Clang read the value out of a constexpr table and
+//   see that it fits; MSVC reads the type. (An integer in a smaller one is GCC's own -Wconversion
+//   otherwise, and MSVC takes `on ? 1 : 0` in a byte.)
+// - an integer given to a std::pair or std::tuple that keeps a float: `open.push({0, start})`.
+// - std::transform whose function answers with an int, written to bytes, shorts or floats.
+// In the last two the conversion is made inside the standard library's own header, where GCC and
+// Clang say nothing.
+//
 //   node tools/msvc-narrowing.mjs build/clang              every .cpp of the tree in the build
 //   node tools/msvc-narrowing.mjs build/clang --base=REF   what a change since REF reaches (the
 //                                                        files clang-syntax.mjs picks)
@@ -21,9 +31,9 @@
 // file. A file that misses a generated header is left to the check after a whole build. With no
 // clang-query on the PATH it says so and passes, except in CI, which always has it.
 //
-// ge:summary Finds the int-to-float conversions MSVC refuses (C4244) and GCC and Clang accept
-// ge:keywords ci precheck msvc windows narrowing conversion c4244 int-to-float clang-query warnings
-// ge:keywords implicit-conversion changed-files
+// ge:summary Finds the number conversions MSVC refuses (C4244) and GCC and Clang accept
+// ge:keywords ci precheck msvc windows narrowing conversion c4244 int-to-float int-to-short
+// ge:keywords clang-query warnings implicit-conversion changed-files
 // ge:skill build
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -75,6 +85,7 @@ if (!files.length) {
 }
 
 const types = (...names) => `hasType(hasCanonicalType(anyOf(${names.flatMap((n) => [n, `const ${n}`]).map((n) => `asString("${n}")`).join(",")})))`;
+const smalls = ["char", "signed char", "unsigned char", "short", "unsigned short"];
 const literal = ROOT.replace(/[.*+?^${}()|[\]\\]/g, "\\\\$&");
 // One command a line, as clang-query reads a file.
 const QUERY = [
@@ -89,8 +100,18 @@ const QUERY = [
   // MSVC takes an operand of arithmetic, a comparison or `x += ...` as it is, and one side of a
   // `? :` whose other side is a float.
   'let operand anyOf(hasParent(binaryOperator(unless(hasAnyOperatorName("=",",")))),hasParent(conditionalOperator()))',
-  `match implicitCastExpr(isExpansionInFileMatching("^${literal}/(engine|games|genres|kits|tests|bot)/"),hasCastKind("CK_IntegralToFloating"),${types("float")},hasSourceExpression(expr(wide,unless(small),anyOf(varies,hasDescendant(expr(varies)))).bind("x")),unless(hasParent(explicitCastExpr())),unless(operand))`,
+  `let ours isExpansionInFileMatching("^${literal}/(engine|games|genres|kits|tests|bot)/")`,
+  `match implicitCastExpr(ours,hasCastKind("CK_IntegralToFloating"),${types("float")},hasSourceExpression(expr(wide,unless(small),anyOf(varies,hasDescendant(expr(varies)))).bind("x")),unless(hasParent(explicitCastExpr())),unless(operand))`,
+  // An array's element: to a smaller integer, and to a float where the array is a constant.
+  `let tofloat allOf(hasCastKind("CK_IntegralToFloating"),${types("float")})`,
+  `let tosmall allOf(hasCastKind("CK_IntegralCast"),${types(...smalls)})`,
+  "let element expr(wide,ignoringParenImpCasts(arraySubscriptExpr()))",
+  'match implicitCastExpr(ours,anyOf(tosmall,tofloat),hasSourceExpression(expr(element).bind("x")),unless(hasParent(explicitCastExpr())),unless(operand))',
+  // Inside the standard library's headers, told at the line that asks for it.
+  'match cxxConstructExpr(ours,hasDeclaration(cxxConstructorDecl(ofClass(hasAnyName("::std::pair","::std::tuple")),hasAnyConstructorInitializer(withInitializer(implicitCastExpr(tofloat,hasSourceExpression(wide))))))).bind("x")',
+  'match callExpr(ours,callee(functionDecl(hasName("::std::transform"),hasDescendant(implicitCastExpr(anyOf(tosmall,tofloat),hasSourceExpression(wide)))))).bind("x")',
 ].join("\n");
+const asked = QUERY.split("\n").filter((l) => l.startsWith("match ")).length;
 const scratch = mkdtempSync(join(tmpdir(), "narrowing-"));
 const queryFile = join(scratch, "query");
 writeFileSync(queryFile, `${QUERY}\n`);
@@ -125,9 +146,9 @@ function one() {
     p.on("error", (err) => (text += String(err)));
     p.on("close", () => {
       for (const m of text.matchAll(/^(\S+?:\d+:\d+): note: "x" binds here/gm)) hits.add(relative(ROOT, m[1]));
-      // "N matches." ends every answer; without it the query did not run.
+      // "N matches." ends every answer; fewer than the questions and one of them did not run.
       if (/fatal error: '[^']+' file not found/.test(text)) unmade.push(file);
-      else if (!/^\d+ match(es)?\.$/m.test(text)) broken.push(`${file}: ${text.trim().split("\n")[0]}`);
+      else if ((text.match(/^\d+ match(es)?\.$/gm) ?? []).length !== asked) broken.push(`${file}: ${text.trim().split("\n").find((l) => !/^\d+ match|^$/.test(l)) ?? "no answer"}`);
       done();
     });
   }).then(one);
@@ -143,10 +164,10 @@ if (unmade.length) {
   console.log(`msvc-narrowing: ${unmade.length} files include a header this directory has not generated; the check after a whole build (precheck, the merge queue) covers them.`);
 }
 if (hits.size) {
-  for (const h of [...hits].sort()) console.error(`${h}: error: an integer becomes a float with no cast; MSVC refuses it (C4244).`);
+  for (const h of [...hits].sort()) console.error(`${h}: error: an integer becomes a float or a smaller integer with no cast; MSVC refuses it (C4244).`);
   console.error(
     `msvc-narrowing: ${hits.size} conversions Windows refuses (above), which GCC and Clang accept.\n` +
-      "next: write each as a float (`on ? 5.0f : 10.0f`), or static_cast<float>(...) when the integer is meant.",
+      "next: write each as a float (`on ? 5.0f : 10.0f`, `{0.0f, start}`), or static_cast to the type it becomes (in std::transform, inside its function).",
   );
   process.exit(1);
 }
