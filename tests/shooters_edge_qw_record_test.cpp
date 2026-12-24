@@ -12,6 +12,7 @@
 // ge:keywords test record recorder voice qwdv mvdv team-voice client-recording multiview
 // ge:keywords voice-relay demo-reader packed zstd archive 7z zip tar-gz qwdz mvdz
 // ge:skill net shooter testing
+#include <bit>
 #include <memory>
 #include <set>
 #include <string>
@@ -23,10 +24,13 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "progs/file.hpp"
+#include "progs/layout.hpp"
+#include "progs/vm.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_voice.hpp"
 #include "shooters_edge/client/record_cvars.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_mv_state.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/q1/server/mod_match.hpp"
@@ -61,10 +65,32 @@ struct Session {
   cn::QwServer server;
   cn::QwClientEnd c[kClients];
   cn::ClientRecorder voiced, plain;  // client 0's (voice format) and client 1's (plain)
+  cn::ClientRecorder oldest;         // client 2's in a wide level, where it asks no extensions
   cn::MultiviewRecorder mvd;
   int64_t now = 0;
   bool packed = false;    // every recorder packs as it goes
   bool teamplay = false;  // a team game: the server's recording keeps the team's lines
+  bool wide = false;      // a level of 600 models, player 1 drawn as 300, thing 700 as 599
+
+  void widen() {
+    while (qc->models.size() < 600)
+      qc->models.push_back("progs/thing" + std::to_string(qc->models.size()) + ".mdl");
+    for (int e = qc->sv.num_edicts; e < 700; e++) qc->sv.edicts[static_cast<size_t>(e)].free = true;
+    qc->sv.num_edicts = 701;
+    ge::shooter::Edict& thing = qc->sv.edicts[700];
+    thing.free = false;
+    // Its fields set as a program sets them, inside a call.
+    ge::progs::Vm& vm = qc->q.vm;
+    shooters_edge::sim::enter_qc(qc->q, qc->sv);
+    *ge::progs::entity_field(vm, 700, ge::progs::kFModelindex) = std::bit_cast<uint32_t>(599.0f);
+    *ge::progs::entity_field(vm, 700, ge::progs::kFModel) =
+        static_cast<uint32_t>(ge::progs::engine_string(vm, "progs/thing599.mdl"));
+    shooters_edge::sim::leave_qc(qc->q);
+    sv::StaticEntity torch;
+    torch.modelindex = 400;
+    torch.origin = {8, 16, 24};
+    qc->statics.push_back(torch);
+  }
 
   bool run() {
     std::string error;
@@ -79,6 +105,7 @@ struct Session {
     map.models = sv::arena_models();
     map.entities = sv::kArenaEntities;
     if (!sv::load_map(*qc, map, error)) return false;
+    if (wide) widen();
     gn::LinkConditions lan;
     gn::conditions_preset("lan", lan);
     net = gn::make_sim_network(1, lan);
@@ -87,7 +114,8 @@ struct Session {
     cfg.voice = true;
     rules = sv::qc_runner_over(*qc);
     if (!cn::qw_start(server, rules, st, cfg, error)) return false;
-    cn::mvd_start(mvd, true, packed ? cl::kDefaultPackLevel : 0);
+    cn::mvd_start(mvd, !wide, packed ? cl::kDefaultPackLevel : 0);
+    mvd.stream = wide;  // its signon cut into records a relay takes
     server.mvd = &mvd;
     for (int i = 0; i < kClients; i++) {
       gn::open_sim_transport(ct[i], net,
@@ -99,21 +127,28 @@ struct Session {
       cc.seed = i + 1;
       cc.voice = true;
       cc.talk = &talk;
+      if (wide && i == 2) cc.mode = cn::ClientExtMode::none;
       cn::client_start(c[i], ct[i], gn::sim_address(0, cn::kPortServer), cc, 0);
     }
     cn::record_start(voiced, true, packed ? cl::kDefaultPackLevel : 0);
     cn::record_start(plain, false, packed ? cl::kDefaultPackLevel : 0);
     c[0].record = &voiced;
     c[1].record = &plain;
+    if (wide) {
+      cn::record_start(oldest, false, 0);
+      c[2].record = &oldest;
+    }
     for (int f = 0; f < kTicks; f++) {
       now += 13000;
       gn::sim_advance(net, now);
+      if (wide) qc->sv.edicts[1].modelindex = 300;
       cn::qw_frame(server, now);
       for (cn::QwClientEnd& k : c) cn::client_tick(k, now);
     }
     cn::mvd_stop(mvd);
     cn::record_stop(voiced);
     cn::record_stop(plain);
+    if (wide) cn::record_stop(oldest);
     return true;
   }
 };
@@ -245,6 +280,62 @@ TEST(a_session_records_the_same_bytes_twice) {
   CHECK(a->run() && b->run());
   CHECK(a->voiced.bytes == b->voiced.bytes);
   CHECK(a->mvd.bytes == b->mvd.bytes);
+}
+
+// The level's wide numbers as a viewer of `bytes` holds them at the end.
+void check_wide(const std::vector<uint8_t>& bytes, const char* what) {
+  cl::Demo d;
+  std::string error;
+  CHECK_MSG(cl::open_demo(bytes, d, error), std::string(what) + ": " + error);
+  cl::DemoRead read = cl::DemoRead::frame;
+  bool drawn = false, thing = false;
+  while ((read = cl::next_frame(d, error)) == cl::DemoRead::frame) {
+    for (const cl::DemoEntity& p : d.state.players) drawn |= p.present && p.model == 300;
+    const std::vector<cl::DemoEntity>& ents = d.state.entities;
+    thing |= ents.size() > 700 && ents[700].present && ents[700].model == 599;
+  }
+  CHECK_MSG(read == cl::DemoRead::end, std::string(what) + ": " + error);
+  CHECK_MSG(d.state.models.size() == 600 && d.state.models[599] == "progs/thing599.mdl", what);
+  CHECK_MSG(!d.state.statics.empty() && d.state.statics.back().model == 400, what);
+  CHECK_MSG(drawn, what);
+  CHECK_MSG(thing, what);
+}
+
+TEST(a_level_of_more_than_256_models_is_recorded_and_relayed_whole) {
+  auto s = std::make_unique<Session>();
+  s->wide = true;
+  CHECK(s->run());
+  check_wide(s->mvd.bytes, "the server's recording");
+  check_wide(s->plain.bytes, "a client's recording");
+  // A client who asks no extensions plays the same level: the first 255 names, and nothing sent
+  // to it by a number it has no name for.
+  CHECK(s->c[2].stage == cn::ClientStage::active);
+  cl::Demo d;
+  std::string error;
+  CHECK_MSG(cl::open_demo(s->oldest.bytes, d, error), error);
+  cl::DemoRead read;
+  int64_t frames = 0;
+  int most = 0;
+  while ((read = cl::next_frame(d, error)) == cl::DemoRead::frame) {
+    frames++;
+    for (const std::vector<cl::DemoEntity>* list :
+         {&d.state.players, &d.state.entities, &d.state.statics})
+      for (const cl::DemoEntity& e : *list) most = std::max(most, e.model);
+  }
+  CHECK_MSG(read == cl::DemoRead::end && frames > 500, error);
+  CHECK_MSG(d.state.models.size() == 256 && most < 256, std::to_string(most));
+  // A viewer who joins the broadcast late: the kept match written out as his catch-up.
+  cn::MvState kept;
+  std::span<const uint8_t> rest(s->mvd.bytes);
+  cn::MvRecord rec;
+  while (cn::mv_record(rest, rec) == cn::MvSplit::ok) {
+    if (rec.size > 0 && rest[rec.body] == cn::svc::disconnect) break;  // the match's end
+    CHECK_MSG(cn::mv_apply(kept, rest.first(rec.whole)), kept.why);
+    rest = rest.subspan(rec.whole);
+  }
+  CHECK_MSG(!kept.broken, kept.why);
+  CHECK(kept.players[0].model == 300 && kept.players[0].skin < 128);
+  check_wide(cn::mv_catch_up(kept), "a late viewer's catch-up");
 }
 
 TEST(a_packed_session_unpacks_to_the_plain_bytes_and_plays) {

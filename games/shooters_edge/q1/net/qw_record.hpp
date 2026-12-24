@@ -108,10 +108,13 @@ struct MultiviewRecorder {
   // the `skins` line a relay waits for before it feeds its viewers, and is cut into records under
   // the 8000 bytes a relay takes.
   bool stream = false;
-  std::vector<uint8_t> bytes;          // the file so far (packed: as ClientRecorder's)
-  ge::vfs::ZstdStream pack;            // packed: the stream and its output
-  int64_t plain = 0, flushed_at = 0;   // packed: plain bytes fed, and at the last flush
-  int spawncount = -1;                 // the level the signon was written for (-1: none yet)
+  std::vector<uint8_t> bytes;         // the file so far (packed: as ClientRecorder's)
+  ge::vfs::ZstdStream pack;           // packed: the stream and its output
+  int64_t plain = 0, flushed_at = 0;  // packed: plain bytes fed, and at the last flush
+  int spawncount = -1;                // the level the signon was written for (-1: none yet)
+  // The extensions the level is recorded under: none, so the oldest viewer plays it, but for a
+  // level of more than 255 models or 512 entities, whose numbers need the wide forms.
+  Ext ext;
   int64_t written_ms = 0;              // the milliseconds the records' clock has summed
   double start_time = 0;               // the server's time at the signon
   int statics = 0, static_sounds = 0;  // written so far
