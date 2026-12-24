@@ -7,11 +7,12 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <span>
 #include <string>
 #include <vector>
 
 #include "core/math.hpp"
-#include "ragdoll/derive.hpp"
+#include "ragdoll/part_tree.hpp"
 
 namespace ge::ragdoll {
 
@@ -48,22 +49,12 @@ Vec3 middle_at(const Skin3& skin, const Vec3& from, double share) {
   return n > 0 ? mul(sum, 1 / n) : from;
 }
 
-// Where two parts are nearest each other.
-Vec3 nearest_between(const Skin3& a, const Skin3& b) {
-  double best = 1e30;
-  Vec3 at{0, 0, 0};
-  for (const Vec3& p : a)
-    for (const Vec3& q : b)
-      if (const double d = length(sub(p, q)); d < best) best = d, at = mul(add(p, q), 0.5);
-  return at;
-}
-
 struct Tree {
   int32_t parts = 0;
-  std::array<Skin3, kMaxParts> skin;
-  std::array<Vec3, kMaxParts> middle{};
-  std::array<int32_t, kMaxParts> parent{};
-  std::array<Vec3, kMaxParts> joint{};  // to the parent
+  std::array<Skin3, kTreeParts> skin;
+  std::array<Vec3, kTreeParts> middle{};
+  std::array<int32_t, kTreeParts> parent{};
+  std::array<Vec3, kTreeParts> joint{};  // to the parent
   Skin3 whole;
   double low = 0, height = 0;
 
@@ -127,32 +118,23 @@ Vec3 joint_near(const Limb& l, const Vec3& root, const Vec3& end, double share, 
   return at;
 }
 
-Tree tree_of(const Rig& rig) {
+Tree tree_of(const PartTree& found, std::span<const Vec3> marked) {
   Tree t;
-  t.parts = rig.parts;
-  t.whole = rig.rest;
+  t.parts = found.parts;
+  t.parent = found.parent;
+  t.joint = found.joint;
+  t.whole.assign(marked.begin(), marked.end());
   double hi = -1e30;
   t.low = 1e30;
-  for (size_t v = 0; v < rig.rest.size(); ++v) {
-    t.skin[rig.part[v]].push_back(rig.rest[v]);
-    t.low = std::min(t.low, rig.rest[v].y);
-    hi = std::max(hi, rig.rest[v].y);
+  for (size_t v = 0; v < marked.size(); ++v) {
+    t.skin[found.part[v]].push_back(marked[v]);
+    t.low = std::min(t.low, marked[v].y);
+    hi = std::max(hi, marked[v].y);
   }
   t.height = hi - t.low;
-  for (int32_t i = 0; i < t.parts; ++i) {
-    const auto k = static_cast<size_t>(i);
-    t.parent[k] = rig.parent[k] < 0 ? -1 : int32_t{static_cast<uint8_t>(rig.parent[k])};
+  for (size_t k = 0; k < static_cast<size_t>(t.parts); ++k) {
     for (const Vec3& p : t.skin[k]) t.middle[k] = add(t.middle[k], p);
-    if (!t.skin[k].empty())
-      t.middle[k] = mul(t.middle[k], 1.0 / static_cast<double>(t.skin[k].size()));
-    bool found = t.parent[k] < 0;
-    for (size_t j = 0; j < static_cast<size_t>(rig.shape.joints); ++j) {
-      if (rig.joint_parts[j] != 2) continue;
-      const int32_t a = rig.joint_part[j][0], b = rig.joint_part[j][1];
-      if ((a == i && b == t.parent[k]) || (b == i && a == t.parent[k]))
-        found = true, t.joint[k] = rig.joint_rest[j];
-    }
-    if (!found) t.joint[k] = nearest_between(t.skin[k], t.skin[static_cast<size_t>(t.parent[k])]);
+    t.middle[k] = mul(t.middle[k], 1.0 / static_cast<double>(t.skin[k].size()));
   }
   return t;
 }
@@ -161,23 +143,10 @@ Tree tree_of(const Rig& rig) {
 
 bool draft_human(const MeshFrames& mesh, const Vec3& forward, Skeleton& out,
                  const DraftKnown& known) {
+  const PartTree found = part_tree(mesh);
+  if (found.parts < 7) return false;
   const auto n = static_cast<size_t>(mesh.verts);
-  const auto marked = mesh.at.subspan(static_cast<size_t>(mesh.marked) * n, n);
-  // The rig is laid out in its first frame: the marked one goes before the rest.
-  std::vector<Vec3> at(marked.begin(), marked.end());
-  at.insert(at.end(), mesh.at.begin(), mesh.at.end());
-  Animation anim;
-  anim.frames = at;
-  anim.verts = mesh.verts;
-  anim.triangles = mesh.tris;
-  Derive how;
-  how.anatomy = false;
-  how.rigid_share = 0.006;
-  how.least_part = 0.01;
-  how.max_frames = 60;
-  const Rig rig = derive_rig(anim, how);
-  if (!rig.derived || rig.parts < 7) return false;
-  const Tree t = tree_of(rig);
+  const Tree t = tree_of(found, mesh.at.subspan(static_cast<size_t>(mesh.marked) * n, n));
   const double h = t.height;
 
   // The legs: the two ends that reach the ground, the ones farthest apart along the tree.
