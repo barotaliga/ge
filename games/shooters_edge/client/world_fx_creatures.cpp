@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cmath>
 #include <span>
+#include <vector>
 
 #include "shooters_edge/classic/creature_moves.hpp"
 #include "shooters_edge/client/creature_fx.hpp"
@@ -81,6 +82,19 @@ void find_rows(std::span<const gc::CreatureMove> table, const std::string& path,
   }
 }
 
+// The rows of every game in this build that has creatures; a build may hold none of them.
+const std::vector<std::span<const gc::CreatureMove>>& tables() {
+  static const std::vector<std::span<const gc::CreatureMove>> kTables = {
+#if SE_BUILT_Q1
+      gc::q1_creatures::kMoves,
+#endif
+#if SE_BUILT_Q2
+      gc::q2_creatures::kMoves,
+#endif
+  };
+  return kTables;
+}
+
 const std::vector<CreatureState::Worked>& rows_of(FxState& s, int modelindex) {
   static const std::vector<CreatureState::Worked> kNone;
   const ModelKind& k = s.models->kinds[size_t(modelindex)];
@@ -93,12 +107,9 @@ const std::vector<CreatureState::Worked>& rows_of(FxState& s, int modelindex) {
   at.first = k.first;
   at.rows.clear();
   const gr::MorphModel& shape = s.models->shapes[k.first];
-#if SE_BUILT_Q1
-  find_rows(gc::q1_creatures::kMoves, at.path, shape, at.rows);
-#endif
-#if SE_BUILT_Q2
-  find_rows(gc::q2_creatures::kMoves, at.path, shape, at.rows);
-#endif
+  for (const std::span<const gc::CreatureMove> table : tables()) {
+    find_rows(table, at.path, shape, at.rows);
+  }
   return at.rows;
 }
 
