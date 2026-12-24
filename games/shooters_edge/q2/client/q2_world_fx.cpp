@@ -446,6 +446,9 @@ void q2_named_fx(FxState& s, const Effect& e, const double p[3], bool dust, doub
   else if (n == "sq_laser_sparks" || n == "sq_splash") {
     const double off_face[3] = {e.way.x, e.way.y, e.way.z};
     const bool splash = n == "sq_splash";
+    // A round into water throws up no drops in the modern look: the surface rings (shot_extras).
+    // A map's own splashes ask for more of them, and stay.
+    if (splash && s.on.hits && e.count <= kQ2ShotSplash && e.colour == kQ2WaterColour) return;
     fx::q2_specks(p, off_face, e.count, e.colour, splash ? 32 : 8, splash, s.seed++, s.palette,
                   &out.births);
   } else if (n == "sq_welding" || n == "sq_tunnel_sparks") {

@@ -85,6 +85,8 @@ constexpr Choice kHand[] = {{"right", "0"}, {"left", "1"}, {"center", "2"}};
 constexpr Choice kRulesets[] = {{"none", "default"}, {"duel", "duel"}};
 // Whose a part of classic remix is (client/remix.hpp's cr_ settings).
 constexpr Choice kRemixWhose[] = {{"own", ""}, {"Quake", "q1"}, {"Quake II", "q2"}};
+// Whose the monsters are (profiles/remix_monsters.hpp).
+constexpr Choice kRemixMonsters[] = {{"own", ""}, {"Quake", "q1"}, {"Quake II", "q2"}};
 constexpr Choice kRemixItems[] = {{"own", ""},
                                   {"Quake", "q1"},
                                   {"Quake II", "q2"},
@@ -516,7 +518,7 @@ constexpr Entry kQ2[] = {
     spin("remix", "cr_enabled", "remix", kRemixOnOff),
     spin("remix", "cr_expansions", "mission packs", kRemixOnOff),
     spin("remix", "cr_items", "items", kRemixItems),
-    spin("remix", "cr_monsters", "monsters", kRemixWhose),
+    spin("remix", "cr_monsters", "monsters", kRemixMonsters),
     spin("remix", "cr_player", "player figures", kRemixMoves),
     spin("remix", "cr_player_collision", "player boxes", kRemixMoves),
     spin("remix", "cr_physics", "movement", kRemixMoves),

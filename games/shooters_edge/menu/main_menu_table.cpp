@@ -63,6 +63,8 @@ constexpr Choice kSides[] = {{"LEFT", "left"}, {"RIGHT", "right"}};
 // Whose a part of classic remix is (client/remix.hpp's cr_ settings): the played game's own, or
 // one game's by its id.
 constexpr Choice kRemixWhose[] = {{"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}};
+// Whose the monsters are (profiles/remix_monsters.hpp).
+constexpr Choice kRemixMonsters[] = {{"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}};
 // Whose the items are: Shooter's Edge's own too, which need no second game.
 constexpr Choice kRemixItems[] = {{"OWN", ""},
                                   {"QUAKE", "q1"},
@@ -548,7 +550,7 @@ constexpr Entry kEntries[] = {
      .hint = "Whose monsters a campaign map is played with, from the next map.",
      .needs = "cr_monsters",
      .target = Target::client,
-     .choices = kRemixWhose},
+     .choices = kRemixMonsters},
     {.page = "remix",
      .id = "cr_player",
      .text = "PLAYER FIGURES",

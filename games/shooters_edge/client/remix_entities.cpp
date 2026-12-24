@@ -624,6 +624,10 @@ bool remix_monsters(std::string_view text, std::string_view played, std::string_
   std::vector<ge::progs::EntityBlock> blocks;
   const std::string owned(text);
   if (!ge::progs::parse_entity_text(owned.c_str(), blocks, error)) return false;
+  if (!pf::renames_monsters(played)) {
+    out = owned;
+    return true;
+  }
   out.clear();
   out.reserve(text.size());
   for (ge::progs::EntityBlock& b : blocks) {
