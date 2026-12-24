@@ -169,8 +169,7 @@ SkyPaint summer_day() {
   p.horizon = p.below = paint_rgb(168, 196, 220);
   p.horizon_height = 0.32;
   p.lobes[0] = {PaintLobeKind::light, 130 * kDeg, 48 * kDeg, 0.024, {9, 8.4, 7}, 1, 0, 0, 2.2};
-  p.lobes[1] = {
-      PaintLobeKind::light, 130 * kDeg, 48 * kDeg, 0.24, {0.34, 0.31, 0.24}, 1, 0, 0, 1};
+  p.lobes[1] = {PaintLobeKind::light, 130 * kDeg, 48 * kDeg, 0.24, {0.34, 0.31, 0.24}, 1, 0, 0, 1};
   p.light_heading = 130 * kDeg;
   p.light_elevation = 48 * kDeg;
   PaintSheet& high = p.sheets[0];
@@ -218,8 +217,7 @@ SkyPaint burning_dusk() {
   p.mottle = 0.3;
   p.lobes[0] = {
       PaintLobeKind::light, 40 * kDeg, 1 * kDeg, 0.16, {0.6, 0.12, 0.012}, 5, 0, 0.35, 1.4};
-  p.lobes[1] = {
-      PaintLobeKind::light, 215 * kDeg, 0, 0.13, {0.5, 0.085, 0.008}, 6, 0, 0.35, 1.4};
+  p.lobes[1] = {PaintLobeKind::light, 215 * kDeg, 0, 0.13, {0.5, 0.085, 0.008}, 6, 0, 0.35, 1.4};
   p.light_heading = 40 * kDeg;
   p.light_elevation = 3 * kDeg;
   PaintSheet& smoke = p.sheets[0];
