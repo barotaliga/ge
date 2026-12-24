@@ -4,10 +4,11 @@
 // reference it is held to.
 //
 // - THE MODELS are uploaded once (`create_viewmodel`): every frame of every held model in one
-//   storage buffer (a vertex two vec4: the position and the normal, the held frame), the
-//   triangles, the texture coordinates or the colours, each triangle's flags (the model's own
-//   muzzle flash, `HeldModel::flame`, 1; the hands holding it, `HeldModel::hand`, 2), and the skins
-//   packed into one atlas, each texel's glow in its alpha. A frame writes its draws alone.
+//   storage buffer (kHeldVertexBytes a vertex: the position's floats, then the normal folded into
+//   one word, the held frame; render/morph.hpp's `pack_morph_vertex`), the triangles, the texture
+//   coordinates or the colours, each triangle's flags (the model's own muzzle flash,
+//   `HeldModel::flame`, 1; the hands holding it, `HeldModel::hand`, 2), and the skins packed into
+//   one atlas, each texel's glow in its alpha. A frame writes its draws alone.
 // - THE DRAW (`HeldDraw`): the model, its two frames and the share between them, its PLACEMENT
 //   (`viewmodel::Placement`, the held frame into the view's) now and a frame ago (the motion the
 //   TAA reads comes from there), the gun's own vertical lens, and its LIGHT: a
@@ -78,7 +79,11 @@
 namespace ge::render {
 
 inline constexpr uint32_t kMaxHeldDraws = 4;  // drawn a frame (a gun, a second hand)
-inline constexpr double kHeldNearM = 0.01;    // the gun's near plane, m (the stage's)
+// A vertex a frame in the one buffer that holds every held model. A set must stay under the
+// device's `maxStorageBufferBindingSize` (128 MiB on a small card and on the software adapter):
+// 8.3 million vertices, its models' vertices times their frames summed.
+inline constexpr uint32_t kHeldVertexBytes = 16;
+inline constexpr double kHeldNearM = 0.01;  // the gun's near plane, m (the stage's)
 
 struct HeldSettings {
   double guard_m = 0.25;  // the world nearer than this may cover the gun; farther never does
