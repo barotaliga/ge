@@ -378,11 +378,12 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
        {.name = "r_shadows_lights",
         .flags = gc::kArchive,
         .help = "How many lights throw the figures' shadows at once, the ones that light them "
-                "most, with r_shadows_live at medium or high.",
+                "most, with r_shadows_live at medium or high. Where the lamps' own light is on "
+                "(r_living), each figure throws a quarter of that many.",
         .min = 1,
         .max = ba::kCasterLights,
         .values = "1..16: that many lights, the farthest left out first (12 the default)",
-        .related = "r_shadows_moving r_shadows_live_quality"},
+        .related = "r_shadows_live r_shadows_moving r_shadows_live_quality r_living"},
        &picture.shadows_lights);
   bind(cv,
        {.name = "r_shadows_moving",

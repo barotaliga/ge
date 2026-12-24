@@ -479,7 +479,11 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   o.unlit = fx.unlit && f.materials ? static_cast<double>(frame_brightening(f)) : 0;
   if (f.has_map) f.behind_sky.see(f.scene.map, o.sky_behind && o.mode == ba::Mode::v2);
   const bool in_fog = o.mode == ba::Mode::v2 && o.unlit <= 0;
-  light_air_fog(d, f, view, in_fog && o.living);
+  light_air_fog(d, f, view,
+                !in_fog                                         ? FogLight::none
+                : o.living                                      ? FogLight::living
+                : lk == look::Look::modern && !games_air(f, fx) ? FogLight::eye
+                                                                : FogLight::none);
   prepare_area_fog(d, f, view, in_fog, o.own_light);
   d.queue.WriteBuffer(f.uniforms, 0, &f.staged, sizeof f.staged);
   gr::prepare_sky(f.skypass, view);

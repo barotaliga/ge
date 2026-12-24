@@ -403,10 +403,17 @@ gr::FlatFog world_fog(const WorldDraw& f, const gr::FrameView& view, const FxFra
 bool brings_lit_fog(const WorldDraw& f);
 // Its light's passes, with the volume of the fog in areas made with room for it.
 void create_air_fog(ge::gpu::Device& d, WorldDraw& f);
-// `lit`: the frame is one the living light lights. Then `view.flat_fog` is lit by the sky, the
-// lamps and the moment's lights as soon as the map's air is worked out, faded in from its one
-// colour. Before the frame's uniforms.
-void light_air_fog(ge::gpu::Device& d, WorldDraw& f, gr::FrameView& view, bool lit);
+// Whether the fog this frame is the game's own air (`FxFrame::distance_fog`), its colour the
+// game's.
+bool games_air(const WorldDraw& f, const FxFrame& fx);
+// What lights the fog: nothing, it is drawn in the one colour it was given (the classic look, a
+// game's own air); the light round the eye, one colour that follows it from room to room (the
+// modern look without the living light: r_raytrace, r_living 0); or the living light, by the sky,
+// the lamps and the moment's lights where each part of it hangs, as soon as the map's air is worked
+// out, faded in from the light round the eye.
+enum class FogLight { none, eye, living };
+// Lights `view.flat_fog`, before the frame's uniforms.
+void light_air_fog(ge::gpu::Device& d, WorldDraw& f, gr::FrameView& view, FogLight by);
 // The fog in areas, into `f.staged`.
 void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view, bool modern,
                       double gain);

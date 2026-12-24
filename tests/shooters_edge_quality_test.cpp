@@ -116,20 +116,32 @@ TEST(each_level_differs_from_its_neighbours_and_zero_is_classic) {
   for (const gc::PresetRow& r : t.rows) CHECK(std::string(r.cvar) != "r_look");  // vid_classic's
 }
 
-// r_living is no row of the table: every level above 0 leaves it as the player has it, and level
-// 0 holds it off.
-TEST(the_lamps_light_is_the_players_to_turn_off) {
+// Every level above 0 asks for the lamps' own light where it suits the game (r_living -1); one a
+// player turned off is their own mix until the next level is picked.
+TEST(every_level_over_zero_lights_the_rooms_by_their_lamps) {
   Window w;
   w.con.execute("r_quality 1");
-  CHECK(w.picture.living == -1);  // what suits the game: on in every level's modern look
+  CHECK(w.picture.living == -1);
   w.con.execute("r_living 0");
+  CHECK(w.picture.living == 0 && gc::preset_level(w.con.cvars(), sm::quality_table()) == -1);
   w.con.execute("r_quality 9");
-  CHECK(w.picture.living == 0);
-  w.con.execute("r_living -1");
+  CHECK(w.picture.living == -1);
   w.con.execute("r_quality 0");
   CHECK(w.picture.living == 0);
-  w.con.execute("r_quality 5");
-  CHECK(w.picture.living == -1);
+}
+
+// The figures' shadows under the lamps' own light climb too: none, then one lamp's, up to four.
+TEST(a_figures_shadows_climb_with_the_level) {
+  Window w;
+  const int want[] = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4};
+  for (int level = 1; level < sm::kQualityLevels; ++level) {
+    w.con.execute("r_quality " + std::to_string(level));
+    const ge::brush::app::Options o =
+        shooters_edge::look::world_options(shooters_edge::look::look_of(w.picture), {}, w.picture,
+                                           shooters_edge::look::custom_stops(w.picture));
+    CHECK_MSG(o.living_shades == want[level],
+              "level " + std::to_string(level) + ": " + std::to_string(o.living_shades));
+  }
 }
 
 TEST(a_level_writes_the_settings_and_they_stay_the_players) {
@@ -170,10 +182,11 @@ TEST(a_level_writes_the_settings_and_they_stay_the_players) {
   w.con.execute("r_quality");  // the level, then its help and each level's words
   CHECK(w.con.output().size() > before + 1);
   CHECK_MSG(w.con.output()[before] ==
-                "r_quality is custom: nearest is 0, but for vid_classic and r_textures_upscale.",
+                "r_quality is custom: nearest is 0, but for vid_classic, r_living and "
+                "r_textures_upscale.",
             w.con.output()[before]);
   CHECK(w.con.output().back().starts_with("Related: "));  // after the levels
-  CHECK(w.con.output()[w.con.output().size() - 4].find("10: every map light") != std::string::npos);
+  CHECK(w.con.output()[w.con.output().size() - 4].find("10: a fourth shadow") != std::string::npos);
   CHECK(w.con.output()[w.con.output().size() - 3].find("auto: the level") != std::string::npos);
 }
 

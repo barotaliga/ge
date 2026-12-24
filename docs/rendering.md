@@ -1633,7 +1633,10 @@ as the shader does, for the tests. A world's shader takes group 3 (`kRelightGrou
 
 **In the classic games** (`r_living`, the modern look; `r_quality 0` never draws it). It is on in
 Quake, QuakeWorld, Quake II and Quake III Arena and off in Return to Castle Wolfenstein (version 47
-maps, not held to it yet) while `r_living` is -1; what the player sets wins (`living_wanted`).
+maps, not held to it yet) while `r_living` is -1, as every level of `r_quality` over 0 sets it; what
+the player sets after wins (`living_wanted`). The quality levels climb under it by the lamps that
+shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): none under 4
+(`r_shadows_live` 0), then one, two from 6, three from 8, four at 10.
 
 | Part | Where |
 | --- | --- |
@@ -2403,7 +2406,10 @@ hides it: the light that lies in the air before it.
 `tint` (0.6) is the share of the light the fog gives back: a white mist outshines a classic map's
 dark walls. The lamps' part goes by the light's own `bright`, so a game that shows its lamps
 brighter sets less: Shooter's Edge gives 0.24 in Quake's maps and 0.35 in the later games'
-(`client/world_living.hpp`), leaning to the hue of the colour the map gave its fog. The `living-fog` lab draws one place with one colour, living, twice as thick and with a
+(`client/world_living.hpp`), leaning to the hue of the colour the map gave its fog. Where the modern look
+runs without the living light (`r_raytrace`, `r_living 0`) the fog is one colour that follows the
+light round the eye (`FogLight::eye`), never brighter than the map's own colour, so it is dark in a
+dark room; a game's own air (`games_air`) keeps the colour the game gave it. The `living-fog` lab draws one place with one colour, living, twice as thick and with a
 rocket in it; `--frames=12` times its passes. At 32 slices in the GPU-less container the fog is
 35 ms beside a wall pass of 71 ms at 640 x 360; it does not grow with the picture.
 

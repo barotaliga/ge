@@ -277,6 +277,9 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     // the walls' shadows too.
     const int casters = std::clamp(int(picture.shadows_lights), 1, ba::kCasterLights);
     base.caster_lights = kCastsAt[at] ? casters : 0;
+    // Under the lamps' own light (r_living) a figure stands in the light of a few of them alone: a
+    // quarter of that many shade it.
+    base.living_shades = stops.shadows == Stop::off ? 0 : (casters + 3) / 4;
     base.overlay_lights = 2 * casters;
     base.soft_casters = kSoftAt[at];
     base.capsules = kCapsulesAt[at];
