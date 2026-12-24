@@ -356,7 +356,8 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
         }
         picture.fog = ge::brush::fog_words(f);
         ++picture.fog_serial;
-      });
+      },
+      gc::kStuffable);  // a level's program changes it as the player walks
   con.set_command_related("fog", "r_fog r_fog_density");
   ge::classic::classic_mode(
       bind(cv,
