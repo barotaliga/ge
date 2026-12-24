@@ -20,6 +20,7 @@ asset. The player's own pack is read by `games/shooters_edge/classicenhance`, in
 | `morph/bone_model.hpp/.cpp` | The skeletal model (`MDSW`): bones parent first, weighted vertices, posed on the CPU from a legs pair and a torso pair (short-way angle blend, torso weight, the torso's turn about its parent), tags by name, the collapse map's detail; its fixture writer |
 | `morph/write.hpp/.cpp` | `write_model`, `write_sprite` (fixture files that read back into the same view, positions to the packing's 1/255) and the fixtures `sample_model`, `sample_sprite`; `write_model2`, `write_sprite2` for the second family |
 | `morph/smooth.hpp/.cpp` | `frame_normals` (area-weighted, summed over a position's seam copies) |
+| `morph/coarser.hpp/.cpp` | `coarser`: a one-surface model with a share of its triangles, edges folded along the skin's cuts and never across, for a level of detail |
 | `morph/glb.hpp/.cpp` | `write_glb`: a model as one binary glTF (the first frame and its normals as the mesh, every frame a morph target, clips of morph weights with STEP sampling, the caller's PNG skins embedded, glTF's frame, metres by `unit_m`); `clips_of` (a frame group, or a run of lone frames sharing a name stem) |
 | `morph/labs/morph_lab.cpp` | The `morph` lab: a lumpy low-poly body flat and smooth-shaded in two frames |
 
