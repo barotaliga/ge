@@ -214,6 +214,7 @@ bool enter(OnMap& m, const sv::Campaign& c, const EpisodeOptions& opt, EpisodeMa
   m.nav = std::make_unique<MapNav>();
   m.nav->hatch_drops = true;     // the campaign's floor doors open drops (map_nav.hpp)
   m.nav->one_way_tricks = true;  // the record runs' blast jumps lead on (map_nav.hpp)
+  m.nav->move.gravity = s.sv.set.move.gravity;  // e1m8's is an eighth of the others'
   if (!build_map_nav(*q, c.map, quake_maps(), "info_player_start", *m.nav, error,
                      campaign_nav_settings()))
     return false;
@@ -575,6 +576,12 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
                                  *m.nav, now, k + 1, t, people)) {
             c.server.client_command(k, "kill");
             em.helper_strand_kills++;
+          }
+          // The leader where his way ran out (party.hpp).
+          if (opt.unstick && k == 0 && partners > 0 &&
+              sb::party_leader_stranded(strands[0], way.boxed_at, now, k + 1, t)) {
+            c.server.client_command(k, "kill");
+            em.leader_strand_kills++;
           }
         }
         if (!way_body(m.ways[static_cast<size_t>(k)].body, m.players[static_cast<size_t>(k)], now,

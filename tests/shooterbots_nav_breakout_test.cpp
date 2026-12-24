@@ -101,12 +101,18 @@ struct Ledge {
   sh::HullData point, clip;
   sh::MoveWorld world;
   sb::NavGraph g;
-  Ledge() {
-    const std::vector<sh::Brush> brushes = {
+  // `hall`: a low hall before it, its roof 116 over the floor, open to the west through a doorway.
+  explicit Ledge(bool hall = false) {
+    std::vector<sh::Brush> brushes = {
         box({-512, -128, -64}, {160, 128, 0}),    box({160, -128, -64}, {512, 128, 200}),
         box({-544, -160, -64}, {-512, 160, 800}), box({512, -160, -64}, {544, 160, 800}),
         box({-544, -160, -64}, {544, -128, 800}), box({-544, 128, -64}, {544, 160, 800}),
         box({-544, -160, 800}, {544, 160, 832})};
+    if (hall) {
+      brushes.push_back(box({0, -128, 100}, {160, 128, 116}));
+      brushes.push_back(box({0, -128, -64}, {16, -40, 116}));
+      brushes.push_back(box({0, 40, -64}, {16, 128, 116}));
+    }
     point = sh::build_point_hull(brushes);
     clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
     world.solids[0].point_hull = point.hull();
@@ -152,4 +158,35 @@ TEST(a_ledge_only_a_low_gravity_jump_climbs_is_proven_at_that_gravity_and_tried_
                 " proofs (nav_break_out in nav_breakout.cpp)");
   for (const sb::NavExtraLink& l : light.links)
     CHECK(h.g.nodes[static_cast<size_t>(l.to)].origin.z > 200);
+}
+
+// e1m8's last button stands on the roof of its halls: the floors nearest it are the ones under that
+// roof, and every try was a jump into it.
+TEST(a_low_gravity_jump_onto_a_roof_starts_outside_and_not_under_it) {
+  Ledge h(true);
+  ge::ai::Search search;
+  const int32_t start = sb::nav_nearest(h.g, {-300, 0, 24});
+  sb::nav_reach(h.g, start, search);
+  std::vector<uint8_t> reached(h.g.nodes.size(), 0);
+  int32_t roof = -1;
+  bool inside = false;
+  for (size_t n = 0; n < h.g.nodes.size(); n++) {
+    reached[n] = search.reached(static_cast<int32_t>(n));
+    const sh::Vec3f o = h.g.nodes[n].origin;
+    if (o.z > 130 && o.x > 100 && o.x < 160 && roof < 0) roof = static_cast<int32_t>(n);
+    inside = inside || (reached[n] && o.x > 100 && o.z < 40);
+  }
+  CHECK_MSG(inside && roof >= 0 && !reached[static_cast<size_t>(roof)],
+            "the hall is shut, or its roof has no node or is reached already");
+  const std::vector<int32_t> wanted{roof};
+  sb::NavBreakoutSettings set;
+  set.up = 291;
+  set.wanted = wanted;
+  set.tries = 0;  // the wanted roof's own tries alone
+  sh::MoveSettings low;
+  low.gravity = 100;
+  const sb::NavBreakout b = sb::nav_break_out(h.world, low, h.g, reached, {}, {}, set);
+  CHECK_MSG(!b.links.empty(), "no jump onto the roof in " + std::to_string(b.proofs) + " proofs");
+  for (const sb::NavExtraLink& l : b.links)
+    CHECK(h.g.nodes[static_cast<size_t>(l.from)].origin.x < 0);
 }

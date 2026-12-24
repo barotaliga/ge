@@ -5,7 +5,7 @@ Labs: `se-client --remix-items=1`, `se-q3-world --remix-game=rtcw`
 
 Done 2026-12-23. Both games' rules wear what the module lends by `sv_wear rtcw`: `q2/server/q2_lent_arms.hpp`,
 `q3/server/q3_lent_wear.hpp`. The numbers are the module's own (M77gg); the tests use
-`labs/lent_sample.hpp`. Its names and pictures (`title`, `icon`) are still to be filled in there. The lightning
+`labs/lent_sample.hpp`. Its names and pictures (`title`, `icon`) are its item table's. The lightning
 gun's place takes the Tesla gun everywhere, by one word (`kArcSlotTakes`), and the flamethrower is ready in every
 game, for joined players too.
 

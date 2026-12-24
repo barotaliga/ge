@@ -43,6 +43,7 @@ constexpr size_t kMoversLit = 20;
 // How far off a brush model's side its room's light is asked, and how far it moves before it is
 // asked again (m).
 constexpr double kSideOff = 0.3, kMoverStep = 0.5;
+constexpr float kSkyMoved = 0.04f;  // of its light: a change of the sky a standing door shows
 // A brush model this near where it rests is lit as at rest, and past the second not at all so, m.
 constexpr double kAtRest = 0.05, kOffRest = 0.5;
 
@@ -276,8 +277,9 @@ void light_sides(BspLiving& l, const Map& map, size_t m, const std::array<double
     const float p[3] = {float(off[0] / kUnitM), float(off[2] / kUnitM), float(off[1] / kUnitM)};
     if (cell_at(map, p) == Cell::solid) continue;
     const double half = axis == 1 ? kSideOff : 0.9 * l.boxes[m][4];
-    const relight::BodyLight body = relight::light_body(l.light->field, l.light->world.scene,
-                                                        l.light->tree, off, half, l.levels, {});
+    const relight::BodyLight body =
+        relight::light_body(l.light->field, l.light->world.scene, l.light->tree, off, half,
+                            l.levels, {}, {.sky = l.sky ? &*l.sky : nullptr});
     std::copy_n(body.cube[side], 3, room.sides[side]);
     for (size_t i = 0; i < size_t(relight::kBodyLamps); ++i) {
       room.lamps[side][i].lamp = body.lamp[i];
@@ -557,7 +559,21 @@ void stage_bsp_living(BspDraw& d, const r::FrameView& view, const Options& o) {
   l.share = static_cast<float>(1 - std::exp(-dt * kCarryPace));
   std::array<float, kLightStyles> styles;
   for (size_t k = 0; k < styles.size(); ++k) styles[k] = style_now(d, o, k, view.time_s);
-  lamp_levels(*l.light, styles, &l.levels, static_cast<float>(clouds_open(view)));
+  lamp_levels(*l.light, styles, &l.levels);
+  if (!l.light->world.scene.dome) {
+    l.sky.reset();
+  } else if (o.living_sky > 0 || !l.sky) {
+    const r::SkyLampSpec lamp = sky_lamp_spec(o.living_sky);
+    const r::SkyLight& now = r::update_sky_lamp(l.sky_lamp, view, lamp);
+    l.sky = sky_on_map(now, view, o.sky_tint);
+    r::set_relight_sky(l.relight, *l.sky);
+    // A door that stands still keeps its light until the sky over it has changed.
+    const auto level = static_cast<float>(now.level);
+    if (std::fabs(level - l.rooms_sky) > kSkyMoved * std::max(level, l.rooms_sky)) {
+      l.rooms.clear();
+      l.rooms_sky = level;
+    }
+  }
   l.relight.settings.bright = float(o.living_bright);
   l.relight.settings.dark = float(o.living_dark);
   r::set_relight_levels(l.relight, l.levels);

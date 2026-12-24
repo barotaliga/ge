@@ -5,6 +5,8 @@
 // ge:summary Tests: Quake II's unit played through: a key's door, a button, the unit's exit
 // ge:keywords test q2 unit run_q2_unit way-through key trigger_key button exit target_goal
 // ge:skill shooter bots
+#include <algorithm>
+#include <cmath>
 #include <map>
 #include <memory>
 #include <string>
@@ -155,6 +157,14 @@ TEST(a_party_of_two_plays_the_unit_in_coop_and_leaves_it) {
   CHECK_MSG(r.maps[0].finished && r.maps[0].next == "second", r.maps[0].end);
   CHECK(r.maps[0].party.size() == 1 && !r.maps[0].party[0].empty());
   CHECK(r.maps[0].shares > 0);
+  // At a person's speed: a packet's older commands run again took each of them three moves a frame.
+  const std::vector<sh::Vec3f>& at = r.maps[0].track;  // a point every 0.2 s
+  float fastest = 0;
+  for (size_t i = 1; i < at.size(); i++) {
+    const sh::Vec3f d = at[i] - at[i - 1];
+    fastest = std::max(fastest, std::sqrt(d.x * d.x + d.y * d.y) / 0.2f);
+  }
+  CHECK_MSG(fastest > 200 && fastest < 480, "a party's bots run " + std::to_string(fastest) + "/s");
   CHECK(r.maps[1].finished && r.maps[1].goals_found == 1);
   const bt::UnitReport again = play(maps, 1);
   CHECK(again.ok && again.digest == r.digest);

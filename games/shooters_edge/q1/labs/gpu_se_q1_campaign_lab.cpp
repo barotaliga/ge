@@ -599,7 +599,7 @@ void run(gl::Lab& lab) {
         "helpers beside the leader (a person's stand-in)",
         {"map", "bots", "exit s", "kills: his/helpers'", "near share", "farthest", "back to him",
          "gave way", "exits turned", "deaths: his/helpers'", "healed: his/helpers' in his need",
-         "armour in his need", "left to him", "stranded"},
+         "armour in his need", "left to him", "stranded leader/helper"},
         {}};
     for (size_t i = 0; i < maps.size(); i++) {
       const fb::EpisodeMap& m = maps[i];
@@ -612,7 +612,7 @@ void run(gl::Lab& lab) {
            std::to_string(m.leader_deaths) + "/" + std::to_string(m.mate_deaths),
            to_fixed(m.leader_healed, 0) + "/" + to_fixed(m.helper_heal_needed, 0),
            to_fixed(m.helper_armour_needed, 0), std::to_string(m.helper_left_items),
-           std::to_string(m.helper_strand_kills)});
+           std::to_string(m.leader_strand_kills) + "/" + std::to_string(m.helper_strand_kills)});
     }
     lab.table(h);
   }

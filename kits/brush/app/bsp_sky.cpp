@@ -405,18 +405,34 @@ void dress_sky(render::FrameView& v, const SkyPick& p, double top_y, double t) {
   v.style.nebula /= std::max(p.sky_seen, 1.0);
 }
 
-double clouds_open(const render::FrameView& view) {
-  constexpr double kSunsPart = 0.5;
-  double sun[3];
-  render::sun_direction(view, sun);
-  if (view.clouds.count == 0 || view.weather.sun_pass <= 0 || sun[1] < 0.02) return 1;
-  double tau = 0;
-  for (int i = 0; i < std::min(view.clouds.count, render::kCloudLayers); ++i) {
-    const render::CloudLayer& l = view.clouds.layers[i];
-    const double up = 0.5 * (l.base_m + l.top_m) / sun[1];
-    tau += render::cloud_cast(l, sun[0] * up, sun[2] * up) * l.shadow_tau;
+namespace {
+double lum(const double c[3]) { return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+}  // namespace
+
+bake::SkyDome sky_on_map(const render::SkyLight& light, const render::FrameView& view,
+                         const double tint[3]) {
+  constexpr double kHueLost = 0.35;  // the share of its hue the eye takes for white
+  bake::SkyDome out = light.dome;
+  // `white` is what the eye makes of the hour times the lift the sky is seen with.
+  const double eye =
+      view.style.paint.on > 0 ? 1 : std::max(light.white / std::max(view.sky_lift, 1e-6), 1e-3);
+  double whole[3] = {0, 0, 0};
+  for (std::array<float, 3>& piece : out.light) {
+    double c[3];
+    for (size_t k = 0; k < 3; ++k) c[k] = piece[k] * tint[k];
+    const double grey = lum(c);
+    for (size_t k = 0; k < 3; ++k) {
+      c[k] += (grey - c[k]) * kHueLost;
+      whole[k] += c[k];
+      piece[k] = static_cast<float>(c[k]);
+    }
   }
-  return 1 - kSunsPart * std::min(view.weather.sun_pass, 1.0) * (1 - std::exp(-tau));
+  // Told by its luminance a red sky's red would be four times a white one's.
+  const double peak = std::max({whole[0], whole[1], whole[2], 1e-9});
+  const double share = lum(whole) / peak / eye;
+  for (std::array<float, 3>& piece : out.light)
+    for (float& c : piece) c = static_cast<float>(c * share);
+  return out;
 }
 
 double own_light_gain(const render::FrameView& view) {
