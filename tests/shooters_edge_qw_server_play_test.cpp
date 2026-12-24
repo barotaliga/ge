@@ -647,8 +647,11 @@ TEST(a_client_fetches_the_map_from_the_servers_own_web_files) {
   for (const std::string& l : kept) said += "kept " + l + "\n";
   for (const std::string& l : served) said += "served " + l + "\n";
   CHECK_MSG(kept.size() == 1 && kept[0].ends_with(".bsp:200000"), said);
-  // The map alone and its list (none here); no packed form asked of the server's own files.
-  CHECK_MSG(served.size() == 3 && served[1] == "qw/maps/arena.bsp", said);
+  // The map alone and its list (none here); no packed form asked of the server's own files. They
+  // are asked for side by side, so they reach the server in any order.
+  CHECK_MSG(
+      served.size() == 3 && std::count(served.begin(), served.end(), "qw/maps/arena.bsp") == 1,
+      said);
   CHECK(c.dl.name.empty() && c.web.pin.size() == 32);
   ge::server::web_files_close(wf);
 }

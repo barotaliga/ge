@@ -10,6 +10,7 @@
 #include "prof/zones.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <utility>
 
@@ -73,8 +74,8 @@ uint32_t kinds_in_rooms(const BspDraw& d) {
 RoomShape room_shape(const Scene& s, uint32_t kinds, std::span<const uint8_t> holes) {
   RoomShape out;
   const auto put = [&](size_t f, std::vector<float>& into) {
-    const auto [first, count] = s.face_runs[f];
-    for (uint32_t i = first; i < first + count; ++i) {
+    const std::array<uint32_t, 2>& run = s.face_runs[f];  // read apart: Scene::face_runs says why
+    for (uint32_t i = run[0]; i < run[0] + run[1]; ++i) {
       const float* p = s.vertices[s.indices[i]].pos;
       into.insert(into.end(), p, p + 3);
     }
