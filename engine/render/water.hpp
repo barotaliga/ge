@@ -241,7 +241,7 @@ struct WaterGpuBody {
   float foam[4];
   float surf[4];  // the laid band's Hs (m), the run-up (m), the folds' wavelength (m), sigma
   // THE SHEET it reads (render/water_sheet.hpp): the window's centre x, z (world m), its first
-  // layer, 1 its own (0: another level's, its sea alone)
+  // layer, 1 its own, 2 with roofs over some of it (0: another level's, its sea alone)
   float sheet[4];
   float cells[4];  // the fine texel, the wide one, the two ripple tiles' (m)
   float chop[4];   // the chop's slope variance a unit of ln k, its range of ln k, 0

@@ -23,6 +23,11 @@ const kUpRimCos = 0.3090170;
 
 const kUpNear = 0.05;  // m: the view up's near plane (render/water.hpp's kWaterUpNear)
 
+struct UpSeen {
+  light: vec4f,
+  far: f32,  // m from the view up's eye to what it sees there
+}
+
 // THE WORLD OVER THE WINDOW ALONG ONE BENT RAY: from `start` (m, relative to the level straight
 // over the eye: where the ray leaves the surface) along `dir` (up, unit), marched against the view
 // up's depth in steps that grow by two fifths, to the first point the ray passes behind what the
@@ -33,7 +38,7 @@ const kUpNear = 0.05;  // m: the view up's near plane (render/water.hpp's kWater
 // the surface straight over the eye: the deeper the eye, the further apart the rays leave the
 // surface and the farther and smaller the world over it looks; rising, it comes closer as it
 // should.
-fn up_along(start: vec3f, dir: vec3f) -> vec4f {
+fn up_along(start: vec3f, dir: vec3f) -> UpSeen {
   let dims = vec2i(textureDimensions(up_depth));
   var lo = 0.0;
   var hi = -1.0;
@@ -79,9 +84,14 @@ fn up_along(start: vec3f, dir: vec3f) -> vec4f {
     }
     reach = hi;
   }
-  let c = body.up_view_proj * vec4f(start + dir * max(reach, 0.1), 1.0);
+  let met = start + dir * max(reach, 0.1);
+  let c = body.up_view_proj * vec4f(met, 1.0);
   let st = clamp(vec2f(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5), vec2f(0.0), vec2f(1.0));
-  return textureSampleLevel(up_view, linear_clamp, st, 0.0);
+  // As far as what is seen there stands, not as the ray went: one that passed behind it and met
+  // nothing ends far out, and a room's wall read for it would drown in that way's fog.
+  let d = textureLoad(up_depth, clamp(vec2i(st * vec2f(dims)), vec2i(0), dims - 1), 0);
+  return UpSeen(textureSampleLevel(up_view, linear_clamp, st, 0.0),
+                kUpNear / max(d, 1e-6) * length(met) / max(c.w, 1e-4));
 }
 
 const kFlush = 0.01;  // m over the level still flush with it: what the depth's rounding may move it
@@ -135,20 +145,21 @@ fn fs_below(in: VertexOut) -> BelowOut {
     if (dot(tr, tr) < 1e-6) {
       tr = normalize(d - n * dot(d, n) + n * 0.02);
     }
-    let sky = mix(room * kRoomAlbedo, clouded_sky(normalize(vec3f(tr.x, max(tr.y, 0.01), tr.z))),
-                  open);
+    let heaven = clouded_sky(normalize(vec3f(tr.x, max(tr.y, 0.01), tr.z)));
     if (body.view.y > 0.5) {
       // The game's view up, its camera on the surface straight over the eye: what the bent ray
       // meets, by the view's depth (`up_along`). A ray bent out nearer level than the view reaches
       // is read at its rim along the same bearing (the walls at the waterline are much like those
-      // just over them), so the window's last ring is never a hole.
+      // just over them), so the window's last ring is never a hole. Where the view up shows a sky
+      // face the sky itself is there, however roofed the pool as a whole.
       var up_ray = tr;
       let across = length(tr.xz);
       if (across > kUpRim * max(tr.y, 0.0) && across > 1e-5) {
         up_ray = vec3f(tr.x / across * kUpRimSin, kUpRimCos, tr.z / across * kUpRimSin);
       }
-      let u = up_along(in.rel + vec3f(0.0, frame.eye.y - body.info.x, 0.0), up_ray);
-      above = mix(sky, u.rgb, u.a);
+      let world = up_along(in.rel + vec3f(0.0, frame.eye.y - body.info.x, 0.0), up_ray);
+      let u = relit_fog(world.light, world.far, uv, dist);
+      above = mix(heaven, u.rgb, u.a);
     } else {
       var hit = 0.0;
       let m = march_scene(in.rel, tr, max(0.02 * dist, 0.25), &hit);
@@ -159,6 +170,7 @@ fn fs_below(in: VertexOut) -> BelowOut {
         let met = glance_scene(in.rel, tr);
         walls = mix(walls, met.rgb, met.a);
       }
+      let sky = mix(room * kRoomAlbedo, heaven, open);
       let low = mix(walls, sky, open * smoothstep(0.05, 0.3, tr.y));
       above = mix(low, m.rgb, m.a);
     }

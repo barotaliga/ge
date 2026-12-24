@@ -89,12 +89,29 @@ fn foam_at(xz: vec2f, t: f32, foot: f32, depth: f32) -> f32 {
   return f;
 }
 
+// A raft of bubbles, one a unit across: 1 on the film between two of them, falling to 0 `wide` into
+// each. The bubbles stir slowly with `t`.
+fn bubble_film(p: vec2f, t: f32, wide: f32) -> f32 {
+  let i = vec2i(floor(p));
+  let f = fract(p);
+  var near = vec2f(8.0);  // to the nearest bubble's middle and the next one's
+  for (var y = -1; y <= 1; y++) {
+    for (var x = -1; x <= 1; x++) {
+      let c = i + vec2i(x, y);
+      let a = 6.2831853 * vec2f(lattice(vec3i(c, 11)), lattice(vec3i(c, 12)));
+      let d = length(vec2f(f32(x), f32(y)) + 0.5 + 0.4 * sin(a + 0.7 * t) - f);
+      near = select(vec2f(near.x, min(near.y, d)), vec2f(d, near.x), d < near.x);
+    }
+  }
+  return 1.0 - smoothstep(0.0, wide, near.y - near.x);
+}
+
 // THE CHURN where a body went in (water/entry.hpp): the crater's water beaten white with air, a
 // patch a third again as wide as the crater (drawn out along a running jump's lean) that opens
 // wider as it fades over a few seconds, the bubbles rising and bursting. Drawn as its own fine
-// froth (bubbles a few centimetres across in threads), never a white sheet: at most kChurnMost.
+// froth (rafts of bubbles a few centimetres across), never a white sheet: at most kChurnMost.
 const kChurnLife = 1.1;  // s: its e-folding fade
-const kChurnMost = 0.4;
+const kChurnMost = 0.26;
 fn churn_at(xz: vec2f, t: f32, foot: f32) -> f32 {
   var f = 0.0;
   // The rings with a churn come first, their count in the first one (set_water_wakes).
@@ -115,11 +132,15 @@ fn churn_at(xz: vec2f, t: f32, foot: f32) -> f32 {
   if (f <= 0.0) {
     return 0.0;
   }
-  // The froth: ridges of noise at two small sizes, threads round bubbles, thinning as it fades.
-  let r1 = 1.0 - abs(2.0 * value_noise(vec3f(xz * 5.0, t * 0.6)).x - 1.0);
-  let r2 = 1.0 - abs(2.0 * value_noise(vec3f(xz * 13.0 + 3.7, t * 0.9)).x - 1.0);
-  let froth = f * smoothstep(0.2, 0.9, 0.55 * r1 * r1 + 0.45 * r2 + 0.5 * f - 0.25);
-  return kChurnMost * mix(froth, 0.5 * f, smoothstep(0.03, 0.12, foot));
+  // The froth: drifts of it torn at a hand's width, each a raft of bubbles, whose films are thick
+  // where it is dense and drain to threads round open holes as it fades.
+  let turned = vec2f(0.8 * xz.x - 0.6 * xz.y, 0.6 * xz.x + 0.8 * xz.y);
+  let torn = 0.6 * value_noise(vec3f(turned * 4.3, t * 0.5)).x +
+             0.4 * value_noise(vec3f(xz.yx * 9.7 + 3.7, t * 0.8)).x;
+  let dense = f * smoothstep(0.25, 0.75, torn + 0.35 * f - 0.1);
+  let films = 0.6 * bubble_film(turned * 17.0 + torn, t, 0.3 + 0.6 * dense) +
+              0.4 * bubble_film(xz * 41.0 + torn, t, 0.3 + 0.7 * dense);
+  return kChurnMost * dense * mix(films, 0.5, smoothstep(0.012, 0.05, foot));
 }
 
 // The foam's LACE: its share `f` cut into a pattern carried with the drift, so a patch is threads
@@ -217,7 +238,8 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     let at = behind.xz + frame.eye.xz;
     // The pixel's footprint on the bed: the surface's, grown over the way on down to the bed.
     let bed_foot = min(length(px), length(py)) * length(behind.xyz) / max(dist, 0.1);
-    bed_light = 1.0 + (net_under(at, bed_depth, bed_foot, 0.0) - 1.0) * net_share(in.xz, bed_depth);
+    bed_light = 1.0 + (net_under(at, bed_depth, bed_foot, 0.0) - 1.0) *
+                          net_share(in.xz, bed_depth) * light_reaches(at, bed_depth, 5);
   }
   // The bed is as wet as the shore's band where the water shoals out onto it, so the waterline
   // shows no dry seam between the band and the water (the copy was taken before the band darkened
