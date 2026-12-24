@@ -28,8 +28,9 @@ namespace {
 constexpr std::string_view kFlesh = "fallen/flesh";  // no file: rg::flesh_texture
 constexpr float kBodyRadius = 40;                    // units: what of it a fog volume may hold
 
-// What a body's cuts and stumps come to over its figure's own mesh, at most.
-constexpr Q3ThingSize kTornRoom{1, 8000, 30000};
+// What a body's cuts and stumps come to over its figure's own mesh, at most. Torn at every joint
+// the game's own figures come to 7,094 vertices and 32,670 indices (visor's), and a mod's may to more.
+constexpr Q3ThingSize kTornRoom{1, 12000, 56000};
 
 bool same_light(const ba::EntityLight& a, const ba::EntityLight& b) {
   for (int k = 0; k < 3; ++k)
