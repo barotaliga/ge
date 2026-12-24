@@ -11,6 +11,7 @@ uses all of it as the index (`r14=000000060000003c` is first 0x3c, count 6), an 
 in code that ASan and valgrind find clean on Linux. Read the two apart:
 `const uint32_t first = runs[i][0], count = runs[i][1];`. It came back in `room_shape` two days
 later: before writing `auto [first, count] = x[i]`, don't; a struct of two 32-bit numbers counts too.
+Precheck's `narrowing` gate refuses it since 2026-12-24 (not a row of a plain C array: that is yours to see).
 
 A crash only Windows has: a temporary one-job workflow on the draft pull request that builds the
 one test program (about 9 minutes with the cache) and runs it under the runner's own `cdb.exe`
