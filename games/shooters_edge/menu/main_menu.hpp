@@ -208,6 +208,10 @@ inline std::span<const Control> controls_of(const MenuTable& t) {
 // pages Quake's table hands out (q1/menu/q1_menu.hpp); Quake II's is its module's
 // (q2/menu/q2_pages.hpp).
 const MenuTable& classic_menu();
+// Every game a part of classic remix may be another's (OWN first): the choices a game's own table
+// gives its SOUNDS row (`cr_sounds`) when its module pairs its sounds with Quake III Arena's too
+// (client_module.hpp's `heard_as`); the shared row offers Quake's and Quake II's alone.
+std::span<const Choice> remix_choices();
 
 // The QUALITY row's levels, 0 to 10 (quality.hpp); both games' VIDEO pages show it, and CUSTOM
 // beside them when the settings make none (main_menu.cpp's `quality_row`).

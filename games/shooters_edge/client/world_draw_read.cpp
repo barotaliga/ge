@@ -415,7 +415,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   material_look.sky_as_shown = map_game.game != nullptr && map_game.game->sky_as_shown;
   r->materials = read_materials(files, map.name, map.file,
                                 look::look_of(picture) == look::Look::classic && !foreign,
-                                picture.q3fx.flame_pace, material_look, &map_game);
+                                picture.q3fx.flame_pace, material_look, &map_game, &game);
   const bool by_materials = r->materials != nullptr;
   const std::vector<ge::brush::MapPicture> pictures =
       by_materials ? std::vector<ge::brush::MapPicture>{}
