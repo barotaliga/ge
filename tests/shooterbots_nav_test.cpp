@@ -133,6 +133,41 @@ TEST(the_pit_is_crossed_by_a_jump_and_left_up_its_steps) {
   CHECK_MSG(!r.nodes.empty(), "no way out of the pit to the east floor");
 }
 
+TEST(a_step_down_he_runs_out_over_is_walked_back_to_where_he_lands) {
+  // Off a stair's tread 16 units up, a runner passes over the node just past its edge and comes
+  // down some 50 units on, on the same floor: he turns and walks back to it.
+  const auto box = [](sh::Vec3f lo, sh::Vec3f hi) {
+    sh::Brush b;
+    b.planes = {{{1, 0, 0}, hi.x},   {{-1, 0, 0}, -lo.x}, {{0, 1, 0}, hi.y},
+                {{0, -1, 0}, -lo.y}, {{0, 0, 1}, hi.z},   {{0, 0, -1}, -lo.z}};
+    return b;
+  };
+  const std::vector<sh::Brush> brushes = {box({-256, -128, -64}, {256, 128, 0}),
+                                          box({-256, -128, 0}, {-8, 128, 16})};
+  const sh::HullData point = sh::build_point_hull(brushes);
+  const sh::HullData clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld world;
+  world.count = 1;
+  sh::Solid& s = world.solids[0];
+  s = sh::Solid{};
+  s.kind = sh::SolidKind::brush;
+  s.point_hull = point.hull();
+  s.clip_hull = clip.hull();
+  s.mins = {-256, -128, -64};
+  s.maxs = {256, 128, 16};
+  const sh::Vec3f up{-24, 0, 40}, down{8, 0, 24};
+  const sb::NavSettings set;
+  const sh::MoveSettings move = sb::q2_nav_move(0);
+  std::vector<sh::Vec3f> path;
+  const sb::NavProof there =
+      sb::prove_link(world, move, up, down, sb::NavKind::walk, 0, set, &path);
+  float far = 0;
+  for (const sh::Vec3f& p : path) far = std::max(far, p.x);
+  CHECK(there.reached);
+  CHECK(far > 40);  // it did run out past the node
+  CHECK(sb::prove_link(world, move, down, up, sb::NavKind::walk, 0, set).reached);
+}
+
 TEST(stairs_too_steep_to_walk_and_too_short_to_run_up_are_hopped) {
   // A floor, then three steps 30 high and 32 deep (no tread to run up on), then a landing: each
   // step is a standing jump against its riser, landing on the tread short of its node and walked.

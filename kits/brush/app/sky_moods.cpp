@@ -208,6 +208,49 @@ constexpr std::array kMoods = {
             .white = 5238,
             .paint = "moonlight",
             .sun_pass = 0.2},
+    // SKIES OF A REAL LAND, from the night to the day and out again.
+    SkyMood{.name = "moonlit-cloud",
+            .words = "a full moon in a break of dark blue cloud, stars between",
+            .type = "void",
+            .sun = 34,
+            .white = 6835,
+            .paint = "moonlit-cloud",
+            .sun_pass = 0.3,
+            .from = 60},
+    SkyMood{.name = "silver-night",
+            .words = "a night's low cloud, silver where it is thin",
+            .type = "void",
+            .sun = 40,
+            .white = 3928,
+            .paint = "silver-night",
+            .sun_pass = 0.15},
+    SkyMood{.name = "overcast",
+            .words = "a grey winter lid from edge to edge",
+            .type = "ash",
+            .sun = 35,
+            .white = 19462,
+            .paint = "overcast",
+            .sun_pass = 0.1},
+    SkyMood{.name = "summer-day",
+            .words = "a blue day with white heaps and a high sun",
+            .type = "earth",
+            .sun = 48,
+            .white = 37405,
+            .paint = "summer-day"},
+    SkyMood{.name = "burning-dusk",
+            .words = "a red dusk under torn cloud, the light of fires at its foot",
+            .type = "hell",
+            .sun = 8,
+            .white = 7173,
+            .paint = "burning-dusk",
+            .sun_pass = 0.5},
+    SkyMood{.name = "last-light",
+            .words = "a clear evening, a pale gold band where the sun went down",
+            .type = "earth",
+            .sun = 6,
+            .white = 11519,
+            .paint = "last-light",
+            .sun_pass = 0.3},
 };
 
 uint32_t dealt(std::string_view map, uint32_t n) {
@@ -263,7 +306,7 @@ SkyPick mood_over(const SkyPick& pick, const SkyMood& m) {
   p.layer_count = 0;
   p.sun_elevation = m.sun;
   // The light comes from where the painting's own fire, sun or moon stands.
-  p.sun_azimuth = p.style.paint.light_heading / (std::numbers::pi / 180);
+  p.sun_azimuth = m.from >= 0 ? m.from : p.style.paint.light_heading / (std::numbers::pi / 180);
   p.sun_pass = m.sun_pass;
   p.night = false;
   p.sky_light = p.sky_seen = 1;

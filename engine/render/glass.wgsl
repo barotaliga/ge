@@ -9,9 +9,9 @@
 // rooms). A ray that leaves the pane starts a step or two off the cube's own centre, so what it meets
 // must be known. The level turned over the pane's plane says it (`ray_ends`, glass_shape.wgsl): the
 // cube then only gives the light of that one place, from a stand that sees it (`room_shown`), and an
-// edge of the room lies where it does in a true mirror. Without the level the wall is searched for
-// along the ray in the cube (`wall_along`): empty stretches are skipped whole by the softened levels,
-// and a wall, a straight line in the cube's nearness, is landed on in one step.
+// edge of the room lies where it does in a true mirror. Where the level is not turned over a pane (a
+// slab's rim, a pane past the few a frame has the level for) the ray's end is guessed from the cube
+// in a few steps (`wall_near`): right on a flat wall, loose at its edges.
 #include "render/wgsl/frame.wgsl"
 
 struct Sheet {
@@ -82,7 +82,6 @@ const kFree = 1000.0;
 const kPlane = 0x7fu;  // `ends_whose`: whose plane (glass_shape.cpp)
 const kInSky = 0x80u;  // and that the mirrored way ends on a face of sky
 const kSky = 2000.0;  // m: how far off a kept room holds its sky (room_probe_keep.wgsl)
-const kMostStretches = 24;  // along a mirrored ray, for the wall it meets
 const kGround = 0.52;   // how much of what comes through ground glass scatters
 const kSteepest = 0.6;  // glass/picture.hpp's
 
@@ -151,110 +150,16 @@ fn near_at(room: i32, d: vec3f) -> f32 {
   return select(least, most, near > mix(least, most, 0.15));
 }
 
-// Where the ray from `q` (off the stand) along `r` first meets the kept room, as 1 / its way there.
-//
-// Written by s = 1 / t the ray's point lies the way r + s q from the stand, 1 / near times s off, so
-// it is behind what the cube shows there where g(s) = near * |r + s q| - s is above 0. A flat wall
-// makes g a straight line, and near (1 / distance) runs straight over a wall from texel to texel, so
-// a step along the line lands on it, between texels too.
-//
-// From the glass outward (s falls to 0): a stretch whose nearest thing lies beyond the ray is skipped
-// whole, and the next is longer. Where one has something in it, two looks side by side give the line
-// of the wall there, a third half way along it says that it is one wall all the way, and a fourth
-// lands on it; else the stretch is halved. A jump of g is no hit: there the ray passed behind an edge
-// the stand sees in front of it, and may come out again.
-fn wall_along(room: i32, q: vec3f, r: vec3f) -> f32 {
-  let texels = length(q - r * dot(q, r)) * settings.size * 0.6366;  // crossed as s goes by 1, near 0
-  // No nearer than the nearest thing the look could cross.
-  let nearest = nearest_in(room, q, r, 0.0, 1.0, texels) * 1.1;
-  var s = min(8.0, 1.0 / max(1.0 / nearest - length(q), 0.12));
-  var stretch = 0.25 * s;
-  var beside = -1.0;  // where it went in behind the last edge, until it comes out
-  for (var i = 0; i < kMostStretches && s > 1.0 / kFree; i++) {
-    stretch = min(stretch, s);
-    if (beside >= 0.0) {
-      s -= stretch;
-      stretch *= 1.5;
-      if (beyond(room, q, r, s) < 0.0) {
-        beside = -1.0;
-        stretch = 0.25 * s;
-      }
-      continue;
-    }
+// Where the ray from `q` (off the stand) along `r` meets the kept room, as 1 / its way there, from a
+// first guess `s`. The ray's point lies the way r + s q from the stand; what the cube shows there says
+// how far along the ray that is, and so again.
+fn wall_near(room: i32, q: vec3f, r: vec3f, guess: f32, steps: i32) -> f32 {
+  var s = guess;
+  for (var i = 0; i < steps; i++) {
     let d = r + q * s;
-    let pace = 1.5 * dot(d, d) / max(texels, 1.0);
-    if (stretch > pace) {
-      let near = nearest_in(room, q, r, s - stretch, s, texels) * 1.03;
-      if (near < s - stretch) {
-        s -= stretch;
-        stretch *= 2.0;
-        continue;
-      }
-      s = min(s, near);
-    }
-    stretch = max(0.5 * stretch, pace);
-    var g = beyond(room, q, r, s);
-    if (g >= 0.0) {
-      return s;
-    }
-    var behind = max(s - pace, 0.0);
-    var g_behind = beyond(room, q, r, behind);
-    if (g_behind < 0.0) {
-      let rise = (g_behind - g) / (s - behind);
-      let meets = behind + g_behind / rise;
-      s = behind;
-      g = g_behind;
-      if (rise <= 0.0 || meets <= 0.0) {
-        continue;
-      }
-      let g_half = beyond(room, q, r, 0.5 * (s + meets));
-      if (g_half >= 0.0 || abs(g_half - 0.5 * g) > 0.05 * abs(g) + 0.001 * s) {
-        continue;
-      }
-      behind = meets;
-      g_behind = beyond(room, q, r, meets);
-      if (abs(g_behind) < 0.002 * meets) {
-        return meets;
-      }
-      if (g_behind < 0.0) {
-        s = meets;
-        continue;
-      }
-    }
-    for (var j = 0; j < 4; j++) {
-      // Along the line first, then by halves, in turn.
-      let part = select(0.5, clamp(g / (g - g_behind), 0.0, 1.0), (j & 1) == 0);
-      let at = mix(s, behind, part);
-      let g_at = beyond(room, q, r, at);
-      if (g_at < 0.0) {
-        s = at;
-        g = g_at;
-      } else {
-        behind = at;
-        g_behind = g_at;
-      }
-    }
-    if (g_behind - g < 3.0 * (s - behind) + 0.001 * s) {
-      return behind;
-    }
-    beside = s;
-    s = behind;
-    stretch = pace;
+    s = min(near_at(room, d) * length(d), 8.0);
   }
-  // Never out again: what lies beside the edge goes on.
-  return select(s, beside, beside >= 0.0);
-}
-
-// The nearest thing the look crosses as s goes from `begin` to `end`, as the s it lies at there.
-fn nearest_in(room: i32, q: vec3f, r: vec3f, begin: f32, end: f32, texels: f32) -> f32 {
-  let mid = r + q * mix(begin, end, 0.5);
-  let across = min(log2(max((end - begin) * texels / dot(mid, mid), 1.0)) + 1.0, settings.levels);
-  return textureSampleLevel(rooms, room_sampler, mid, room, across).a * length(mid);
-}
-
-fn beyond(room: i32, q: vec3f, r: vec3f, s: f32) -> f32 {
-  let d = r + q * s;
-  return near_at(room, d) * length(d) - s;
+  return s;
 }
 
 // One room's light along `r` from the world point `at`, `level` softened levels down, and how far
@@ -269,11 +174,10 @@ fn room_from(k: u32, at: vec3f, r: vec3f, level: f32, again: bool) -> vec4f {
   var s = 0.0;
   if (again) {
     let was = 1.0 / met;
-    let d = r + q * was;
-    let now = near_at(room, d) * length(d);
+    let now = wall_near(room, q, r, was, 1);
     s = select(was, now, abs(now - was) < 0.3 * was);
   } else {
-    s = wall_along(room, q, r);
+    s = wall_near(room, q, r, 0.0, 4);
   }
   met = 1.0 / max(s, 1e-4);
   let faded = fract(stand.w) / 0.99;
@@ -405,8 +309,8 @@ fn round_it(k: u32, d: vec3f, near: f32) -> vec3f {
   var off = 3.0;
   for (var i = 0; i < 9; i++) {
     let level = clamp(log2(off * 0.15), 0.0, settings.levels);
-    for (var j = 0; j < 6; j++) {
-      let turn = f32(j) * 1.0472 + f32(i) * 2.4;
+    for (var j = 0; j < 10; j++) {
+      let turn = f32(j) * 0.62832 + f32(i) * 2.4;
       let to = way + (cos(turn) * side + sin(turn) * up) * (off * texel);
       var c = textureSampleLevel(rooms, room_sampler, to, room, level);
       if (level > 0.0 && c.a > 1.3 * near) {
@@ -414,11 +318,11 @@ fn round_it(k: u32, d: vec3f, near: f32) -> vec3f {
       }
       let clean = 1.0 - smoothstep(1.1 * near, 1.6 * near, c.a);
       let same = smoothstep(0.3 * near, 0.7 * near, c.a);
-      let share = clean / (off * off * off);
+      let share = clean / (off * off);
       sum += vec4f(c.rgb, 1.0) * (share * same);
       past += vec4f(c.rgb, 1.0) * (share * (1.0 - same));
     }
-    if (sum.w * off * off * off > 3.0) {
+    if (sum.w * off * off > 24.0) {
       break;  // what is farther out would count for little
     }
     off *= 1.7;

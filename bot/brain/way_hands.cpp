@@ -145,9 +145,12 @@ void way_fall_steps(WayThrough& w, const MapNav& nav, const ge::shooterbots::Bot
 // A trigger hung over his head no higher than a jump reaches at the map's gravity (space's four
 // over the dish's pads, 300 units up where a jump rises 364: he stood on each pad for a second and
 // walked on, the way out shut for good): jumped straight up into from under it, the keys let go.
+// From a stand: the air stops nobody, and a jump at a run on space's ledge carried him out over the
+// shaft beside it, so the run is braked first.
 static bool way_jump_into(const WayStep& st, const ge::shooterbots::BotView& s, int me,
                           sh::MoveCmd& cmd) {
   constexpr float kJumpSpeed = 270, kRise = 0.95f;  // a jump's speed, and as much of it counted on
+  constexpr float kStill = 40;                      // slower than this he stands, units/s
   if (st.kind != WayKind::trigger && st.kind != WayKind::secret) return false;
   const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
   const float up = st.lo.z - (e.origin.z + 32), gravity = s.sv.set.move.gravity;
@@ -163,7 +166,18 @@ static bool way_jump_into(const WayStep& st, const ge::shooterbots::BotView& s, 
           .fraction < 1)
     return false;
   cmd.forward = cmd.side = 0;
-  if (stands) cmd.buttons |= sh::kButtonJump;
+  if (!stands) return true;
+  const float run = std::sqrt(e.velocity.x * e.velocity.x + e.velocity.y * e.velocity.y);
+  if (run < kStill) {
+    cmd.buttons |= sh::kButtonJump;
+    return true;
+  }
+  const double yaw = cmd.angles.y * (ge::core::kPi / 180.0);
+  const double c = ge::core::libm::cos(yaw), sn = ge::core::libm::sin(yaw);
+  const double bx = -e.velocity.x / run, by = -e.velocity.y / run;
+  cmd.forward = sh::quantize_axis(static_cast<float>(400 * (c * bx + sn * by)));
+  cmd.side = sh::quantize_axis(static_cast<float>(400 * (sn * bx - c * by)));
+  cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonJump);
   return true;
 }
 
@@ -246,6 +260,8 @@ constexpr float kWayAgainst = 8;
 constexpr int kWaysOut = 16;         // the ways a wedge with neither side open is tried
 constexpr double kBodyHeld_s = 3;    // held up this long, its place is no way for a while, s
 constexpr double kBodyRound_s = 30;  // that while
+constexpr double kBodyGap_s = 0.5;   // off it for longer, he is no longer against it
+constexpr float kBodySway = 64;      // further than this from where he met it he gets on
 constexpr float kBodyMoved = 24;     // a body this far from there has made way, units
 constexpr float kBodyLinks = 200;    // links that start further from it do not reach it
 bool body_at(const ge::shooterbots::BotView& s, const sh::Edict& e, int k) {
@@ -280,11 +296,30 @@ void bodies_held(WayThrough& w, const ge::shooterbots::BotView& s, int me, doubl
   }
 }
 
+// The same body against him for kBodyHeld_s, not a yard won meanwhile: held up by it though never
+// still (lab's hanging prisoner in the middle of a corridor: the shoves aside and the walk back at
+// him swayed him to and fro before it till the way there was given up).
+void body_sways(Wedge& w, WayThrough& way, const Fighter& f, const ge::shooterbots::BotView& s,
+                int me, double t) {
+  const sh::Vec3f at = s.sv.edicts[static_cast<size_t>(me)].origin;
+  const int k = body_against(s, me);
+  if (k >= 0 && k != f.bot.target) {
+    if (k != w.body || t - w.body_seen > kBodyGap_s || dist(at, w.body_at) > kBodySway) {
+      w.body = k;
+      w.body_since = t;
+      w.body_at = at;
+    }
+    w.body_seen = t;
+    if (t - w.body_since >= kBodyHeld_s) bodies_held(way, s, me, t);
+  }
+}
+
 }  // namespace
 
 void unwedge(Wedge& w, Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
              sh::MoveCmd& cmd, bool held, WayThrough* way) {
   const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
+  if (way != nullptr && !held && e.health > 0) body_sways(w, *way, f, s, me, t);
   if (held || e.health <= 0 || dist(e.origin, w.still_at) > kWayStuck) {
     w.still_at = e.origin;
     w.still_since = t;

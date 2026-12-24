@@ -104,8 +104,18 @@ bool water_way(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, 
   } else {
     f.dive_wet_since = -1;
   }
+  // On a campaign's way, whose next air he still gets to: no turning back.
+  const auto air_in_time = [&] {
+    if (f.objective < 0 || f.goal_node != f.objective || f.under_since < 0) return false;
+    const sb::Pilot& p = f.bot.pilot.pilot;
+    const float on = air_ahead_s([&](sh::Vec3f q) { return sh::world_contents(s.sv, q); }, *p.g,
+                                 p.route, p.k + 1, body.origin, f.swim);
+    const double out = t - f.under_since + static_cast<double>(on);
+    return on >= 0 && out < kBreath_s + gasp_s(static_cast<float>(body.health));
+  };
   // A walk along a pool's floor turns up and out by the field at kAir_s.
-  if (breathless && f.swim && !on_dive && sb::swim_steps(*f.swim, body.origin) >= 0)
+  if (breathless && !air_in_time() && f.swim && !on_dive &&
+      sb::swim_steps(*f.swim, body.origin) >= 0)
     f.swimming = true;
   // Diving: in the water, or at the dive's node (arrived, or within a step of it).
   const bool dive_now =

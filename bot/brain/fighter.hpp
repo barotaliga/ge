@@ -579,6 +579,7 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   // ears take a blow from afar as the enemy heard there (ears.hpp). Empty on a server's seat.
   std::vector<sh::Vec3f> hurt_from;
   // (`blowlook`, blow_look.hpp) the way the last hit came from, looked down between these times.
+  int bearer = -1;   // a prisoner gone after for the key his death brings, a foe to him: -1 none
   int eyes_on = -1;  // a monster no shot of his hurts (a boss) he keeps in view, -1 none
   sh::Vec3f blow_at;
   double blow_from_t = -1e9, blow_until = -1e9;

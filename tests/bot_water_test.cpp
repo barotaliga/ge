@@ -58,3 +58,34 @@ TEST(no_air_past_a_wall_or_beyond_the_reach) {
   CHECK(!sb::air_near(World{-160, true}, {0, 0, -100}, at));  // the gap behind the wall
   CHECK(!sb::air_near(World{300, false}, {0, 0, -100}, at));  // out of reach
 }
+
+TEST(a_gap_over_his_head_but_not_his_shoulders_is_risen_up_from_its_middle) {
+  sh::Vec3f at;
+  CHECK(sb::air_near(World{-4, false}, {0, 0, -100}, at));  // his left shoulder under the ceiling
+  CHECK(at.x >= 11 && at.x <= 45);
+}
+
+TEST(a_third_of_his_health_goes_on_a_swim_past_his_breath) {
+  CHECK(sb::gasp_s(100) == 5);
+  CHECK(sb::gasp_s(50) == 3);
+  CHECK(sb::gasp_s(5) == 0);
+}
+
+TEST(the_air_ahead_on_a_flooded_way_is_timed) {
+  // Four swim nodes 140 apart (150 units a second) under the ceiling, the last under the gap at x
+  // 420..484.
+  sb::NavGraph g;
+  std::vector<int32_t> route;
+  for (int k = 0; k < 4; k++) {
+    sb::NavNode n;
+    n.origin = {static_cast<float>(k) * 140 + 30, 0, -80};
+    g.nodes.push_back(n);
+    route.push_back(k);
+  }
+  const World open{420, false};
+  const float all = sb::air_ahead_s(open, g, route, 1, {30, 0, -80});
+  CHECK(all > 2.7f && all < 2.9f);
+  CHECK(sb::air_ahead_s(open, g, route, 3, {310, 0, -80}) < all);
+  route.pop_back();
+  CHECK(sb::air_ahead_s(open, g, route, 1, {30, 0, -80}) < 0);  // no air on it
+}

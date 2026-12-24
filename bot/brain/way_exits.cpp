@@ -55,7 +55,7 @@ void way_exit_links(WayThrough& w, const NavGraph& g) {
   w.exit_links.clear();
   for (size_t k = 0; k < w.steps.size(); k++) {
     const WayStep& st = w.steps[k];
-    if (st.kind != WayKind::exit) continue;
+    if (!way_exit(st) || st.kind == WayKind::button) continue;  // a button is pressed, not met
     for (size_t a = 0; a < g.nodes.size(); a++) {
       const NavNode& n = g.nodes[a];
       if (in_box(n.origin, st.lo, st.hi)) continue;  // out of the box is no way in

@@ -158,6 +158,8 @@ sh::Vec3f spawned_at(const sb::EntityBlock& b) {
 bool locked_moved(const WayThrough& w, const ge::shooterbots::BotView& s, size_t k) {
   const sh::Edict& d = s.sv.edicts[static_cast<size_t>(w.locked[k])];
   const uint8_t kind = k < w.locked_turns.size() ? w.locked_turns[k] : 0;
+  if (kind == kLockedUnmet)
+    return std::find(w.met.begin(), w.met.end(), static_cast<int>(w.locked[k])) != w.met.end();
   if (d.free) return true;  // gone: a field turned off, a wall blown away
   // Out, or a pillar on its way up: he goes to it at once, for it stands only its wait (e2m6's
   // stair, up for ten seconds, was set out for once it stood, and sank under him near its top).
@@ -188,8 +190,56 @@ void way_note_been(const std::vector<std::string>& been, std::string_view goes, 
   }
 }
 
-bool way_back_first(const WayStep& a, double a_cost, const WayStep& b, double b_cost) {
-  return a.been_at != b.been_at ? a.been_at < b.been_at : a_cost < b_cost;
+void way_note_other_door(const std::vector<std::string>& used, std::string_view to, WayStep& st) {
+  const auto bare = [](std::string_view t) {
+    if (!t.empty() && t[0] == '*') t.remove_prefix(1);
+    return t;
+  };
+  const auto map_of = [&](std::string_view t) { return bare(t).substr(0, bare(t).find('$')); };
+  bool other = false;
+  for (const std::string& u : used) {
+    if (bare(to) == bare(u)) return;
+    other = other || map_of(u) == map_of(to);
+  }
+  if (!other) return;
+  st.revisit = false;
+  st.been_at = -1;
+}
+
+bool way_inside(sh::Vec3f at, sh::Vec3f lo, sh::Vec3f hi) {
+  return at.x > lo.x && at.x < hi.x && at.y > lo.y && at.y < hi.y && at.z > lo.z && at.z < hi.z;
+}
+
+bool way_strip_in_car(const std::vector<WayStep>& steps, sh::Vec3f lo, sh::Vec3f hi) {
+  // Over the head of a player on the car's floor (a floor's thickness and a jump with it): one
+  // lower is walked into, no ride needed.
+  constexpr float kOverhead = 128;
+  return std::any_of(steps.begin(), steps.end(), [&](const WayStep& st) {
+    return st.kind == WayKind::exit && st.revisit && st.lo.z >= lo.z + kOverhead &&
+           way_inside((st.lo + st.hi) * 0.5f, lo, hi);
+  });
+}
+
+bool way_sends_back(std::span<const sb::EntityBlock> blocks, const char* target) {
+  constexpr int kHops = 4;  // relays in a row
+  for (int hop = 0; target != nullptr && hop < kHops; hop++) {
+    const char* next = nullptr;
+    for (const sb::EntityBlock& b : blocks) {
+      const char* cn = sb::block_value(b, "classname");
+      const char* name = sb::block_value(b, "targetname");
+      if (cn == nullptr || name == nullptr || std::strcmp(name, target) != 0) continue;
+      if (std::strcmp(cn, "target_crosslevel_trigger") == 0) return true;
+      if (std::strcmp(cn, "trigger_relay") == 0) next = sb::block_value(b, "target");
+    }
+    target = next;
+  }
+  return false;
+}
+
+bool way_back_first(const WayStep& a, double a_cost, const WayStep& b, double b_cost, int back_to) {
+  if (a.been_at == b.been_at) return a_cost < b_cost;
+  if (back_to >= 0 && (a.been_at == back_to || b.been_at == back_to)) return a.been_at == back_to;
+  return a.been_at < b.been_at;
 }
 
 bool train_passing(const WayThrough& w, const ge::shooterbots::BotView& s, int32_t ent) {

@@ -3,12 +3,15 @@
 // ge:summary Quake's keys: where one lies now; keycard hatches shut until the key is held
 // ge:keywords way_key_hatches way_keys_follow trigger_usekey func_rotate_door func_movewall
 // ge:skill shooterbots bots
-// ge:test tests/shooters_edge_companion_test.cpp
+// ge:test tests/shooters_edge_companion_test.cpp tests/shooterbots_way_keys_test.cpp
 #include "bot/brain/way_keys.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 
+#include "bot/brain/way_gates.hpp"
 #include "bot/brain/way_parts.hpp"
 
 namespace ge::shooterbots {
@@ -36,9 +39,37 @@ int way_key_lying(const BotView& s, sh::Vec3f at) {
   return found;
 }
 
+int way_key_come(const BotView& s, sh::Vec3f from) {
+  constexpr float kBeside = 48, kFall = 256;  // it is thrown out, and drops to the floor
+  // Among all that is drawn: Quake II's dropped things lie past the server's own entities. Told by
+  // its model: the view says of an item's solidity nothing.
+  for (size_t e = static_cast<size_t>(s.sv.set.maxclients) + 1; e < s.world.entities.size(); e++) {
+    const sh::WorldEntity& d = s.world.entities[e];
+    if (d.free || d.modelindex <= 0 || static_cast<size_t>(d.modelindex) >= s.models.size() ||
+        s.models[static_cast<size_t>(d.modelindex)].find("items/keys/") == std::string::npos)
+      continue;
+    const sh::Vec3f off = d.origin - from;
+    if (std::fabs(off.x) < kBeside && std::fabs(off.y) < kBeside && off.z < kBeside &&
+        off.z > -kFall)
+      return static_cast<int>(e);
+  }
+  return -1;
+}
+
 void way_keys_follow(WayThrough& w, const NavGraph& g, const BotView& s) {
   constexpr float kMoved = 32, kTall = 32, kWide = 16, kUnder = 24;
   for (WayStep& st : w.steps) {
+    if (st.comes && !st.done) {
+      if (st.ent < 0) st.ent = way_key_come(s, st.lo);
+      if (st.ent < 0) continue;
+      const sh::WorldEntity& key = s.world.entities[static_cast<size_t>(st.ent)];
+      const sh::Vec3f half{kWide, kWide, kWide};
+      if (key.free || way_parts::dist(key.origin - half, st.lo) < 1) continue;  // it lies still
+      st.lo = key.origin - half;
+      st.hi = key.origin + sh::Vec3f{kWide, kWide, kTall};
+      st.node = way_node_in(g, st.lo, st.hi);
+      continue;
+    }
     if (st.kind != WayKind::key || st.done || st.lies < 0) continue;
     const sh::Edict& key = s.sv.edicts[static_cast<size_t>(st.lies)];
     if (key.free || key.modelindex <= 0) continue;  // out of his sight, or taken
@@ -89,6 +120,64 @@ void way_key_hatches(WayThrough& w, const BotView& s, const std::vector<EntityBl
         w.key_doors.push_back({e, key});
         gates.push_back(e);
       }
+    }
+  }
+}
+
+std::string way_lock_item(const std::vector<EntityBlock>& blocks, const char* name) {
+  if (name == nullptr) return {};
+  for (const EntityBlock& b : blocks) {
+    const char* cn = block_value(b, "classname");
+    const char* bn = block_value(b, "targetname");
+    if (!cn || !bn || std::strcmp(cn, "trigger_key") != 0 || std::strcmp(bn, name) != 0) continue;
+    const char* item = block_value(b, "item");
+    return item != nullptr ? item : cn;
+  }
+  return {};
+}
+
+bool way_key_waits(const WayThrough& w, const std::string& lock) {
+  if (w.keys_carried && lock == "key_power_cube") return false;  // the one key held by the handful
+  bool here = false;
+  for (const WayStep& st : w.steps) {
+    if (st.kind != WayKind::key || st.name != lock) continue;
+    if (st.done) return false;
+    here = true;
+  }
+  return here;
+}
+
+bool way_bears(const WayThrough& w, int e) {
+  return std::find(w.key_monsters.begin(), w.key_monsters.end(), e) != w.key_monsters.end();
+}
+
+void way_key_bearers(WayThrough& w, const BotView& s, const std::vector<EntityBlock>& blocks) {
+  constexpr float kSpawnNear = 64;  // one this near its block's spot is that block's, units
+  for (const EntityBlock& by : blocks) {
+    const char* cn = block_value(by, "classname");
+    const char* org = block_value(by, "origin");
+    const char* fires = block_value(by, "deathtarget");
+    if (fires == nullptr) fires = block_value(by, "target");
+    if (!cn || !org || !fires) continue;
+    if (std::strncmp(cn, "monster_", 8) != 0 && std::strcmp(cn, "misc_insane") != 0) continue;
+    for (const EntityBlock& sp : blocks) {
+      const char* sc = block_value(sp, "classname");
+      const char* sn = block_value(sp, "targetname");
+      const char* what = block_value(sp, "target");
+      const char* at = block_value(sp, "origin");
+      if (!sc || !sn || !what || !at || std::strcmp(sc, "target_spawner") != 0 ||
+          std::strcmp(sn, fires) != 0 || std::strncmp(what, "key_", 4) != 0)
+        continue;
+      const int bearer = way_monster_near(s, way_parts::origin_of(org), kSpawnNear);
+      if (bearer < 0) continue;  // dead on a visit before, and the key taken
+      w.key_monsters.push_back(bearer);
+      WayStep st;
+      st.kind = WayKind::key;
+      st.opens = true;
+      st.comes = true;
+      st.lo = st.hi = way_parts::origin_of(at);
+      st.name = what;
+      w.steps.push_back(st);
     }
   }
 }

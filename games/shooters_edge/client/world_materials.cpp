@@ -760,9 +760,10 @@ void prepare_materials_behind(ge::gpu::Device& device, WorldMaterials& w,
 
 void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w, const ba::BspDraw& bsp,
                              const ge::gpu::PipelineSet& pipelines, gr::FrameRecorder& rec,
-                             wgpu::CommandEncoder& encoder, const gr::FrameGroup& frame) {
+                             wgpu::CommandEncoder& encoder, const gr::FrameGroup& frame,
+                             const gr::Sky& sky) {
   if (w.behind != nullptr && ba::sky_scene_frame(*w.behind) != nullptr) {
-    ba::encode_sky_scene(bsp, *w.behind, pipelines, rec, encoder, frame);
+    ba::encode_sky_scene(bsp, *w.behind, sky, pipelines, rec, encoder, frame);
     const ba::BspView& scene = w.behind->scene->view;
     ba::encode_over_scene(device, w.read->over, pipelines, rec, encoder, scene.colour_view,
                           scene.depth_view, scene.width, scene.height, frame);
@@ -771,6 +772,10 @@ void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w, const b
   ba::encode_bsp_portal(bsp, *w.portal, pipelines, rec, encoder);
   ba::encode_over_portal(device, w.read->over, pipelines, rec, encoder, w.portal->view.colour_view,
                          w.portal->view.depth_view, frame);
+}
+
+bool materials_sky_in_scene(const WorldMaterials& w) {
+  return w.behind != nullptr && ba::sky_in_scene(*w.behind);
 }
 
 void encode_materials_behind(const WorldMaterials& w, const ge::gpu::PipelineSet& pipelines,

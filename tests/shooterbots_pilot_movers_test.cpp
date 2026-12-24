@@ -21,6 +21,8 @@
 #include "bot/brain/pilot_step_parts.hpp"
 
 #include <initializer_list>
+#include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -505,6 +507,12 @@ TEST(before_a_shut_door_he_starts_from_the_floor_on_his_own_side_of_it) {
   CHECK(pp::beside_shut(g, 1, {0, 41, 24}, shut) == 2);  // and north of it
   CHECK(pp::beside_shut(g, 1, {0, 23, 24}, {}) == 1);    // open: the doorway's own node
   CHECK(pp::beside_shut(g, 0, {0, 10, 24}, shut) == 0);  // a way off left: as it was
+  // The doorway a sill 20 over the floor north of it: he steps down off it, and off no ledge.
+  g.links[3].kind = sb::NavKind::drop;
+  g.nodes[2].origin.z = 4;
+  CHECK(pp::beside_shut(g, 1, {0, 41, 24}, shut) == 2);
+  g.nodes[2].origin.z = -40;
+  CHECK(pp::beside_shut(g, 1, {0, 41, 24}, shut) != 2);
 }
 
 TEST(of_a_lift_that_goes_on_level_only_the_straight_leg_by_him_is_in_the_way) {
@@ -731,6 +739,49 @@ TEST(climbed_out_of_the_water_beside_the_node_he_is_past_it) {
   d.s.waterlevel = 0;
   d.g.nodes[0].swim = false;  // a walk along the floor goes to its point as ever
   CHECK(!pp::passed(d.p, d.s, 0));
+}
+
+// jail4's hole to its cell: a new goal back the way he came, given him lying in it, found no node
+// and no way, and he lay there for the rest of the map.
+TEST(a_new_goal_given_in_a_crawlway_is_planned_from_its_ends) {
+  const auto box = [](Vec3f lo, Vec3f hi) {
+    ge::shooter::Brush b;
+    b.planes = {{{1, 0, 0}, hi.x},   {{-1, 0, 0}, -lo.x}, {{0, 1, 0}, hi.y},
+                {{0, -1, 0}, -lo.y}, {{0, 0, 1}, hi.z},   {{0, 0, -1}, -lo.z}};
+    return b;
+  };
+  ge::shooter::ModelData data = ge::shooter::build_brush_model(
+      {box({-512, -512, -64}, {512, 512, 0}), box({32, -256, 32}, {224, 256, 264})});
+  ge::shooter::BrushModel model = data.model();
+  ge::shooter::MoveWorld world;
+  ge::shooter::client_world(model, nullptr, 0, nullptr, 0, world);
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {0, 0, 24};
+  g.nodes[1].origin = {256, 0, 24};
+  g.links.resize(2);
+  g.scripts.resize(2);
+  for (int32_t a = 0; a < 2; a++) {
+    const auto i = static_cast<size_t>(a);
+    g.nodes[i].first_link = a;
+    g.nodes[i].links = 1;
+    g.links[i].to = 1 - a;
+    g.links[i].kind = sb::NavKind::script;
+    g.links[i].time_s = 2;
+    g.links[i].script = a;
+    for (int x = 0; x <= 256; x += 16)
+      g.scripts[i].steps.push_back(
+          {{static_cast<float>(a == 0 ? x : 256 - x), 0, 24}, false, true});
+  }
+  sb::Pilot p;
+  p.g = &g;
+  sb::PilotSense s;
+  s.world = &world;
+  s.onground = true;
+  s.origin = {130, 2, 24};
+  CHECK(sb::pilot_go(p, 0, s));
+  CHECK(p.route.size() == 2 && p.route[0] == 1 && p.route[1] == 0);
+  CHECK(p.script_from == 1 && p.script_step == 9);  // the step past the one beside him
 }
 
 TEST(come_down_on_a_ledge_below_his_floor_his_plan_starts_on_the_floor_under_it) {
@@ -1001,8 +1052,43 @@ TEST(a_fall_already_below_its_landing_is_paced_no_more) {
   CHECK(pp::drop_pace(p, s, 0, 1) == 1);
 }
 
-// e4m8's shaft: under the raised lift the new plan stepped off it and straight back onto it, and he
-// planned again at every command for minutes. Such a plan is walked for a while.
+// space's slit under a ledge 130 up, a hop in its low gravity: against the wall he pressed on for
+// the run the hop is laid with, which the wall gave him none of.
+TEST(a_hop_up_a_wall_he_stands_against_waits_for_no_run) {
+  namespace sh = ge::shooter;
+  const auto box = [](Vec3f lo, Vec3f hi) {
+    sh::Brush b;
+    b.planes = {{{1, 0, 0}, hi.x},   {{-1, 0, 0}, -lo.x}, {{0, 1, 0}, hi.y},
+                {{0, -1, 0}, -lo.y}, {{0, 0, 1}, hi.z},   {{0, 0, -1}, -lo.z}};
+    return b;
+  };
+  const auto why_waits = [&](float wall) {
+    const sh::ModelData data = sh::build_brush_model(
+        {box({-256, -256, -64}, {256, 256, 0}), box({wall, -256, 0}, {wall + 64, 256, 40})});
+    const sh::BrushModel model = data.model();
+    sh::MoveWorld world;
+    sh::client_world(model, nullptr, 0, nullptr, 0, world);
+    sb::NavGraph g;
+    sb::Pilot p;
+    p.g = &g;
+    sb::PilotSense s;
+    s.world = &world;
+    s.onground = true;
+    s.maxspeed = 320;
+    s.origin = {0, 0, 24.03125F};
+    pp::Want w;
+    Vec3f target;
+    const char* because = "";
+    const bool jumps = pp::approach_jump(p, s, s.origin, {40, 0, 64}, 60, w, target, because);
+    CHECK(jumps == w.jump);
+    return std::string(because);
+  };
+  CHECK_MSG(why_waits(16.5F) == "a standing jump up", why_waits(16.5F));
+  CHECK_MSG(why_waits(64) == "a step into a hop", why_waits(64));
+}
+
+// e4m8's shaft: under the raised lift the new plan stepped off it and straight back onto it, and
+// he planned again at every command for minutes. Such a plan is walked for a while.
 TEST(a_plan_off_a_lift_that_steps_straight_back_leads_back) {
   using sb::pilot_parts::leads_back;
   CHECK(leads_back(std::vector<int32_t>{7, 8, 9}, 7));
