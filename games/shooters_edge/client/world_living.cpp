@@ -232,7 +232,8 @@ void start_living(Living& living, const gb::app::Scene& scene, const LivingLook&
 static void drop_job(Living& living) {
   if (living.job.valid()) {
     living.stop = true;
-    living.job.get();
+    living.job.wait();
+    living.job = {};
     living.stop = false;
   }
   const std::scoped_lock lock(living.draft_lock);
