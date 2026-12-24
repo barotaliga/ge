@@ -740,3 +740,56 @@ TEST(cr_sounds_pairs_each_games_multiplayer_sounds) {
     CHECK(m.classic.empty() || pf::heard_as(pf::heard_as(m.classic, "q2"), "q1") != "");
   }
 }
+
+// Another game's map for Return to Castle Wolfenstein (M77gn): its server makes the entities its
+// own, so the window's copy keeps the map's text, whatever game it is of. Quake's map gets brushes
+// off its point tree; Quake III Arena's has them, and they stay as they are.
+TEST(a_map_for_rtcw_has_brushes_and_keeps_its_own_entity_text) {
+  namespace br = ge::brush;
+  br::Fixture f = br::sample_fixture();
+  br::Entity start;
+  start.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "256 192 32"}};
+  br::Entity rocket;
+  rocket.pairs = {{"classname", "weapon_rocketlauncher"}, {"origin", "300 300 24"}};
+  f.entities = {start, rocket};
+  std::string error;
+  const auto load = [&](const std::vector<uint8_t>& bytes, const std::string& other) {
+    std::vector<uint8_t> archive;
+    CHECK_MSG(ge::vfs::write_pak({{"maps/yard.bsp", bytes}}, &archive, &error), error);
+    cl::RemixFiles remix;
+    remix.played = "rtcw";
+    remix.state.on = true;
+    remix.state.other = other;
+    CHECK(cl::add_archive(remix.files, "pak0.pak", archive, error));
+    std::string said = "before";
+    std::unique_ptr<cl::LoadedMap> map = cl::load_remixed_map({}, "yard", &remix, error, &said);
+    CHECK_MSG(map != nullptr, error);
+    CHECK(said.empty());  // nothing swapped here
+    return map;
+  };
+
+  std::vector<uint8_t> bytes;
+  CHECK_MSG(br::write_bsp(f, br::Family::v29, &bytes, &error), error);
+  const std::unique_ptr<cl::LoadedMap> quake = load(bytes, "q1");
+  if (quake == nullptr) return;
+  CHECK(quake->from_game == "q1" && quake->played_by == "rtcw" && !quake->program_rules);
+  CHECK(quake->bsp.map.brushes.empty());  // the file holds none
+  CHECK(quake->spec.brushes != nullptr && !quake->spec.brushes->brushes.empty());
+  CHECK(quake->spec.entities == quake->bsp.map.entity_text);
+  CHECK(quake->spec.entities.find("weapon_rocketlauncher") != std::string::npos);
+
+  br::BrushWorld floor;
+  floor.models.resize(1);
+  const float lo[3] = {-512, -512, -16}, hi[3] = {512, 512, 0};
+  floor.models[0].push_back(br::box_brush(lo, hi, 1, "textures/hall/floor"));
+  floor.entities = f.entities;
+  CHECK_MSG(br::write_brush_world(floor, &bytes, &error, br::Family::v46), error);
+  const std::unique_ptr<cl::LoadedMap> arena = load(bytes, "q3");
+  if (arena == nullptr || arena->spec.brushes == nullptr) return;
+  CHECK(arena->from_game == "q3" && arena->played_by == "rtcw" && !arena->program_rules);
+  CHECK(arena->spec.entities == arena->bsp.map.entity_text);
+  const br::Map &has = arena->bsp.map, &gets = *arena->spec.brushes;
+  CHECK(!has.brushes.empty() && gets.brushes.size() == has.brushes.size());
+  for (size_t i = 0; i < std::min(has.brushes.size(), gets.brushes.size()); i++)
+    CHECK(gets.brushes[i].contents == has.brushes[i].contents);
+}

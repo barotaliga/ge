@@ -20,4 +20,8 @@ What they do not show: Quake's man has no crouch; neither he nor Quake II's show
 is not seen; Quake II's demo has no side's skins, so both sides look alike with it; the status bar's face is still
 this game's.
 
-Left: the older games' maps, and their announcer's and items' sounds.
+**The window opens the older games' maps.** `load_remixed_map` (`client/remix_entities.cpp`) gives a map for this game
+its brushes and the third family's bits, and leaves its entity text to this game's server, as it does for Quake III
+Arena.
+
+Left: this game's server playing those maps, and their announcer's and items' sounds.
