@@ -632,13 +632,12 @@ void swim_extras(WorldExtras& x, std::span<const FigureBox> figures, double t_s)
                          .vx = v[0],
                          .vy = v[1],
                          .vz = v[2]};
-    // Its feet through the surface: going in, a crater, its ring and the crown; coming up out of
-    // it fast (a jump out, a limp body tossed), a ring and a curtain of drops.
+    // Its feet through the surface: going in, a crater and its ring; coming up out of it fast (a
+    // jump out, a limp body tossed), a ring. No drops are thrown up: they read as sparks.
     if (wet != was && (wet || v[1] > kRiseMs)) {
       e.leaving = !wet;
       const ge::water::Entry entry = ge::water::entry_of(e, body, t_s);
       if (entry.ring.volume > 0) ring_across(x, entry.ring);
-      x.plunges.push_back({entry, uint32_t(f.entity) * 2654435761u ^ uint32_t(t_s * 1000), false});
       continue;
     }
     // In it with the head at or over the surface: the strokes' wake while moving, a small ring
@@ -750,29 +749,6 @@ size_t extras_births(WorldExtras& x, double t_s, std::vector<gr::Particle>& out)
   if (x.heard_t == t_s && t_s > t0 && t_s - t0 < 1)
     gr::slime_spatter(x.liquids, t_s - t0, uint32_t(int64_t(t_s * 1000)) * 2654435761u, out);
   const size_t thick = out.size() - before;
-  // The water's: a crown the frame after a body went in (a curtain off one coming out), the jet
-  // when its crater closes. A jump back in time drops them all.
-  for (WorldExtras::Plunge& p : x.plunges) {
-    ge::core::Rng rng = ge::core::make_rng(p.seed);
-    // Each drop that comes back down dimples the water where it lands.
-    std::vector<ge::water::Ring> landed;
-    if (!p.crowned) {
-      gr::entry_spray(p.entry, rng, out, &landed);
-      p.crowned = true;
-      p.seed = rng.a;
-    }
-    if (p.entry.jet_at > 0 && t_s >= p.entry.ring.t0 + p.entry.jet_at) {
-      gr::jet_spray(p.entry, rng, out, &landed);
-      p.entry.jet_at = 0;
-    }
-    for (ge::water::Ring& r : landed) {
-      r.t0 += t_s - p.entry.ring.t0;  // thrown this frame: the flight from now
-      ring_across(x, r);
-    }
-  }
-  std::erase_if(x.plunges, [&](const WorldExtras::Plunge& p) {
-    return (p.crowned && p.entry.jet_at <= 0) || t_s < p.entry.ring.t0;
-  });
   if (t0 < 0 || t_s <= t0 || t_s - t0 > 1) return thick;
   ba::bonfire_sparks(*x.scene, t0, t_s, x.fire_look, out);
   return thick;
