@@ -82,6 +82,12 @@ namespace shooters_edge::client {
 // shape.
 inline constexpr std::string_view kHumanMarks = "human";
 
+// The frames `first` to `last` of figure `model`: a death it still acts in.
+struct DyingAct {
+  std::string_view model;
+  int first = 0, last = 0;
+};
+
 struct CampaignRow;
 
 struct ConfigPreset;
@@ -313,9 +319,15 @@ struct ClientModule {
   // and whether its item with this model turns where it lies (drawn turning under other rules too).
   bool q2_look_bits = false;
   bool (*item_turns)(std::string_view model) = nullptr;
+  // Whether this model is a piece of one of its bodies (a head, meat): it bleeds as it flies under
+  // rules that have no look bit to say so, and a figure that turns into one was torn apart.
+  bool (*bleeding_piece)(std::string_view model) = nullptr;
   // THE BONES ITS FIGURES FALL BY (v_ragdoll, fallen_makeup.hpp): the marks of the figure with this
   // model file; empty: none, and it dies as its game animates it.
   std::string_view (*corpse_marks)(std::string_view model) = nullptr;
+  // AND WHEN ONE OF THEM IS NOT DEAD YET: its deaths that still act (a last shot, a stagger), each
+  // drawn as its game animates it until that is over; only then does the body fall.
+  std::span<const DyingAct> dying_acts{};
   // Its rules' weapons' view models in their weapon order (remix's renamed looks, `sv_wear`).
   void (*held_view_models)(std::vector<std::string_view>& out) = nullptr;
   // WHAT IT MARKS OVER A CARRIER'S HEAD (signs.hpp, r_carrier_mark): a row a thing carried, told by

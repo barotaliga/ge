@@ -424,6 +424,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
   m.alias_pitch_up = !game.pitch_down;
   m.skin_fullbrights = game.game == nullptr || game.game->skin_fullbrights;
   if (game.game != nullptr) m.map_flares = game.game->map_flares;
+  const ClientModule* rules = game.game != nullptr ? client_module(game.game->id) : nullptr;
   const std::string_view own_player = game.game != nullptr ? game.game->player_model : kPlayerModel;
   std::vector<gr::MorphModel>& morphs = m.morphs;
   std::vector<CacheSkins> cache_skins;  // asked of the cache together, after the list
@@ -630,6 +631,9 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       for (const ClientModule* cm : client_modules())  // a game's items that turn where they lie
         k.q2_turns = k.q2_turns || (cm->item_turns != nullptr && cm->item_turns(name));
       k.flags = model.flags;
+      for (const ClientModule* cm : client_modules())  // its own rules' rows say it with a look bit
+        if (cm != rules && cm->bleeding_piece != nullptr && cm->bleeding_piece(name))
+          k.flags |= effects::kTrailGib;
       k.synced = model.synced;
       if (item && !k.carried.empty()) {
         OpenedModel gun;  // the game's, in the figure every folder's stands in for
