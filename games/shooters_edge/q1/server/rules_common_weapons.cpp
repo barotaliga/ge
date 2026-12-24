@@ -179,10 +179,9 @@ bool carried_and_loaded(A& q, float w) {
 
 }  // namespace
 
-// A hitscan line from the eye along v_forward with a spread, `reach` long, per pellet.
-void fire_pellets_far(A& q, float pellets, float points, float spread, float reach) {
+// A hitscan line from `from` along v_forward with a spread, `reach` long, per pellet.
+void fire_pellets_from(A& q, Vec3 from, float pellets, float points, float spread, float reach) {
   const int32_t me = q.self();
-  const Vec3 from = q.v(me, q.L.f.origin) + q.v(me, q.L.f.view_ofs);
   int32_t struck = q.world();
   float summed = 0;
   for (int i = 0; static_cast<float>(i) < pellets; i++) {  // the QC counts in floats
@@ -217,6 +216,13 @@ void fire_pellets_far(A& q, float pellets, float points, float spread, float rea
   if (summed > 0) damage(q, struck, me, me, summed);
 }
 
+// The same from the eye.
+void fire_pellets_far(A& q, float pellets, float points, float spread, float reach) {
+  const int32_t me = q.self();
+  fire_pellets_from(q, q.v(me, q.L.f.origin) + q.v(me, q.L.f.view_ofs), pellets, points, spread,
+                    reach);
+}
+
 namespace {
 
 // A cut `reach` in front: `points` to what bleeds, the weapon's land sound on a wall.
@@ -246,8 +252,8 @@ void fire_pellets(A& q, float pellets, float points, float spread) {
   fire_pellets_far(q, pellets, points, spread, 2048);
 }
 
-// A missile spawned at the eye, flying along v_forward at `spd`, removed after `life` seconds.
-int32_t launch(A& q, int32_t mdl, float mtype, float spd, float life) {
+// A missile spawned at `from`, flying along v_forward at `spd`, removed after `life` seconds.
+int32_t launch_from(A& q, Vec3 from, int32_t mdl, float mtype, float spd, float life) {
   const int32_t me = q.self();
   const int32_t m = q.spawn();
   q.set_i(m, q.L.f.owner, me);
@@ -259,10 +265,16 @@ int32_t launch(A& q, int32_t mdl, float mtype, float spd, float life) {
   q.set_i(m, q.L.f.think, q.fn(fn_remove_self));
   q.setmodel(m, mdl);
   q.setsize(m, {0, 0, 0}, {0, 0, 0});
-  q.setorigin(m,
-              q.v(me, q.L.f.origin) + q.v(me, q.L.f.view_ofs) + q.v_forward() * 8 - Vec3{0, 0, 8});
+  q.setorigin(m, from);
   missile_now(q, m);
   return m;
+}
+
+// The same from the eye, a little ahead and below it.
+int32_t launch(A& q, int32_t mdl, float mtype, float spd, float life) {
+  const int32_t me = q.self();
+  const Vec3 eye = q.v(me, q.L.f.origin) + q.v(me, q.L.f.view_ofs);
+  return launch_from(q, eye + q.v_forward() * 8 - Vec3{0, 0, 8}, mdl, mtype, spd, life);
 }
 
 namespace {

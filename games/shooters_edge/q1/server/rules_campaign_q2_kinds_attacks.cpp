@@ -59,16 +59,49 @@ void begin_loop(A& q, const gc::roster::Attack& a, bool first) {
   q.set_f(me, f_sq_every, every > 0 ? every : loop + 1);
   q.set_f(me, f_sq_end, start + loop);
   q.set_f(me, f_sq_rest, 0);
+  q.set_f(me, f_sq_shot, first || a.again_loop == 0 ? 0.0f : 1.0f);  // a later loop: past the first
 }
 
-// A missile of the kind's at the enemy, `dmg` on what it strikes.
-int32_t missile(A& q, int model, float speed, float dmg, float lob) {
-  return monster_missile(q, shared(q, model), speed, dmg, lob);
+namespace {
+
+// How a soldier stands as it fires, by what it is doing.
+gc::Q2Stance stance_of(A& q, int run) {
+  const int32_t me = q.self();
+  if (q.f(me, q.L.f.health) <= 0)
+    return q.f(me, q.L.f.frame) < static_cast<float>(gc::q2_mind::kDyingShotSecond)
+               ? gc::Q2Stance::falling
+               : gc::Q2Stance::fallen;
+  if (q.f(me, f_sq_duck_frame) > 0) return gc::Q2Stance::ducked;
+  if (q.f(me, f_sq_run_step) > 0) return gc::Q2Stance::running;
+  const gc::SqMonsterPoses* p = poses_of(run);
+  if (p == nullptr) return gc::Q2Stance::first;
+  if (p->attack[2][1].none()) return gc::Q2Stance::burst;  // the heavy guard's one attack
+  const bool second = q.v(me, f_fr_now).x == static_cast<float>(p->attack[2][1].first);
+  return second ? gc::Q2Stance::second : gc::Q2Stance::first;
 }
 
-// A grenade at the enemy, lobbed, `dmg` on its blast 2.5 s on or on what it strikes.
-int32_t grenade(A& q, float speed, float dmg) {
-  const int32_t g = missile(q, kSqGrenade, speed, 0, 200);
+}  // namespace
+
+// Where shot `n` of its attack `fire` leaves it: its gun's place by the shot (defs/q2_muzzles.hpp),
+// a parasite's mouth, else its eye.
+Vec3 gun_at(A& q, int run, Fire fire, int n) {
+  gc::Q2Muzzle g = gc::kQ2ParasiteMouth;
+  if (fire != Fire::drain) {
+    const int at = gc::q2_gun_of(kind_of(run), fire, n, 0, stance_of(q, run)).at;
+    if (at == 0) return eye_of(q, q.self());
+    g = gc::q2_muzzle(at);
+  }
+  return weapon_at(q, g.ahead, g.right, g.up);
+}
+
+// A missile of the kind's from `from` at the enemy, `dmg` on what it strikes.
+int32_t missile(A& q, Vec3 from, int model, float speed, float dmg, float lob) {
+  return monster_missile_from(q, from, shared(q, model), speed, dmg, lob);
+}
+
+// A grenade from `from` at the enemy, lobbed, `dmg` on its blast 2.5 s on or on what it strikes.
+int32_t grenade(A& q, Vec3 from, float speed, float dmg) {
+  const int32_t g = missile(q, from, kSqGrenade, speed, 0, 200);
   q.set_f(g, q.L.f.movetype, kMovetypeBounce);
   q.set_v(g, q.L.f.avelocity, {300, 300, 300});
   q.set_f(g, f_dmg, dmg);
@@ -82,14 +115,14 @@ int32_t grenade(A& q, float speed, float dmg) {
 void shoot(A& q, int run, const gc::roster::Attack& a, bool blow) {
   const int32_t me = q.self();
   const int32_t enemy = q.i(me, q.L.f.enemy);
-  const Vec3 from = eye_of(q, me);
+  const Vec3 from = gun_at(q, run, a.fire, static_cast<int>(q.f(me, f_sq_shot)));
   const Vec3 to = eye_of(q, enemy);
   q.sound(me, kChanWeapon, word(q, run, blow ? kSqBlow : kSqShot), 1, kAttnNorm);
   switch (a.fire) {
     case Fire::bolt:
     case Fire::sweep:
       for (int n = 0; n < a.count; n++) {
-        const int32_t m = missile(q, kSqLaser, a.speed, points(q, a), 0);
+        const int32_t m = missile(q, from, kSqLaser, a.speed, points(q, a), 0);
         q.set_i(m, f_deathtype, q.s(s_lasered));
       }
       break;
@@ -97,15 +130,15 @@ void shoot(A& q, int run, const gc::roster::Attack& a, bool blow) {
     case Fire::burst:
     case Fire::guns:
       aim_along(q, to - from);
-      fire_pellets(q, a.fire == Fire::pellets ? static_cast<float>(a.count) : 1, points(q, a),
-                   a.h / 8192);
+      fire_pellets_from(q, from, a.fire == Fire::pellets ? static_cast<float>(a.count) : 1,
+                        points(q, a), a.h / 8192, 2048);
       break;
     case Fire::grenade:
-      grenade(q, a.speed, points(q, a));
+      grenade(q, from, a.speed, points(q, a));
       break;
     case Fire::rockets:
     case Fire::bfg: {
-      const int32_t r = missile(q, kSqRocket, a.speed > 0 ? a.speed : 500, 0, 0);
+      const int32_t r = missile(q, from, kSqRocket, a.speed > 0 ? a.speed : 500, 0, 0);
       q.set_f(r, f_dmg, points(q, a));
       q.set_i(r, f_deathtype, q.s(s_blown_apart));
       q.set_i(r, q.L.f.touch, q.fn(fn_sq_rocket_touch));
@@ -127,7 +160,7 @@ void shoot(A& q, int run, const gc::roster::Attack& a, bool blow) {
     case Fire::zap:
     case Fire::tongue:  // a pack's pull and beams land as a blow where it sees him
     case Fire::laser:
-      if ((a.fire == Fire::drain) & (q.vlen(to - from) > 256)) break;
+      if ((a.fire == Fire::drain) & (q.vlen(to - eye_of(q, me)) > 256)) break;
       if (!can_see(q, enemy)) break;
       if (a.fire == Fire::drain) effect_beam(q, from, to);
       q.set_i(enemy, f_deathtype, q.s(s_mauled));

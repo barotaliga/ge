@@ -79,6 +79,7 @@ namespace shooters_edge::server::rules::campaign {
   X(sq_end, kTypeFloat)         \
   X(sq_loops, kTypeFloat)       \
   X(sq_rest, kTypeFloat)        \
+  X(sq_shot, kTypeFloat)        \
   X(sq_lost, kTypeFloat)        \
   X(sq_on_trail, kTypeFloat)    \
   X(sq_search, kTypeFloat)      \
@@ -399,6 +400,9 @@ void swimmonster_start(A& q, int32_t mdl, float hp, Vec3 lo, Vec3 hi);
 bool no_monsters_here(A& q);
 void aim_along(A& q, Vec3 dir);
 int32_t monster_missile(A& q, int32_t mdl, float spd, float points, float lob);
+int32_t monster_missile_from(A& q, Vec3 from, int32_t mdl, float spd, float points, float lob);
+Vec3 weapon_at(A& q, float ahead, float right, float up);
+Vec3 q1_weapon_at(A& q, std::string_view kind, int n = 0);
 void flinch(A& q, Fn again, float steps);
 void monster_kind(A& q, St sight, St death, St head, float gib_health, float walk, float run);
 // A kind of Quake's by its row (q1/defs/q1_monster_kinds.hpp): `begin` precaches what it uses and

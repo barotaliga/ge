@@ -13,11 +13,14 @@
 // ge:summary The campaign's monster minds in C++: senses, states, attacks, pain, death, gibs
 // ge:keywords campaign native-campaign monster-ai look_for_target check_attack ai_run
 // ge:keywords monster_die gibs corpse_fall path_corner monster_missile walkmonster_start
+// ge:keywords weapon_at muzzle shot-start
 // ge:skill progs shooter bots
 // ge:test tests/shooters_edge_campaign_rules_test.cpp
 #include <cstdint>
+#include <string_view>
 
 #include "shooters_edge/q1/defs/q1_monster_mind.hpp"
+#include "shooters_edge/q1/defs/q1_muzzles.hpp"
 #include "shooters_edge/q1/server/rules_campaign_decl.hpp"
 
 namespace shooters_edge::server::rules::campaign {
@@ -627,6 +630,20 @@ void aim_along(A& q, Vec3 dir) {
   q.makevectors(a);
 }
 
+namespace {
+
+// What every monster's missile is: `points` on what it hits, `lob` units a second added upward.
+int32_t as_monsters(A& q, int32_t m, float points, float lob) {
+  q.set_v(m, q.L.f.velocity, q.v(m, q.L.f.velocity) + fv(lob, {0, 0, 1}));
+  q.set_i(m, q.L.f.classname, q.s(s_monster_missile));
+  q.set_f(m, f_dmg, points);
+  q.set_i(m, f_deathtype, q.s(s_hit));
+  q.set_i(m, q.L.f.touch, q.fn(fn_monster_missile_touch));
+  return m;
+}
+
+}  // namespace
+
 // A missile at the enemy's eye from the monster's: `mdl` at `spd` units a second, `points` on what
 // it hits; `lob` units a second added upward (it then falls: a toss), else it flies straight.
 int32_t monster_missile(A& q, int32_t mdl, float spd, float points, float lob) {
@@ -637,12 +654,37 @@ int32_t monster_missile(A& q, int32_t mdl, float spd, float points, float lob) {
     m = launch(q, mdl, kMovetypeToss, spd, 5);
   else
     m = launch(q, mdl, kMovetypeFlymissile, spd, 5);
-  q.set_v(m, q.L.f.velocity, q.v(m, q.L.f.velocity) + fv(lob, {0, 0, 1}));
-  q.set_i(m, q.L.f.classname, q.s(s_monster_missile));
-  q.set_f(m, f_dmg, points);
-  q.set_i(m, f_deathtype, q.s(s_hit));
-  q.set_i(m, q.L.f.touch, q.fn(fn_monster_missile_touch));
-  return m;
+  return as_monsters(q, m, points, lob);
+}
+
+// The place `ahead`, `right` and `up` of the monster (self) as it faces, where its weapon is; short
+// of a wall that stands between, so a gun poked through one fires from this side of it.
+Vec3 weapon_at(A& q, float ahead, float right, float up) {
+  const int32_t me = q.self();
+  const Vec3 body = q.v(me, q.L.f.origin);
+  q.makevectors({0, q.v(me, q.L.f.angles).y, 0});
+  const Vec3 at = body + q.v_forward() * ahead + q.v_right() * right + Vec3{0, 0, up};
+  q.traceline(body, at, 1, me);
+  if (q.gf(q.L.g.trace_fraction) >= 1) return at;
+  return q.gv(q.L.g.trace_endpos) - q.normalize(at - body);
+}
+
+// Where shot `n` of this Quake monster's attack leaves it (q1/defs/q1_muzzles.hpp).
+Vec3 q1_weapon_at(A& q, std::string_view kind, int n) {
+  const ge::classic::Q1Muzzle g = ge::classic::q1_muzzle(kind, n).at;
+  return weapon_at(q, g.ahead, g.right, g.up);
+}
+
+// monster_missile from `from`, its weapon: at the enemy's eye, or for a lob toward him and as
+// steep as the line from its own eye to his, so a throw from low down is no higher.
+int32_t monster_missile_from(A& q, Vec3 from, int32_t mdl, float spd, float points, float lob) {
+  const int32_t me = q.self();
+  Vec3 to = eye(q, q.i(me, q.L.f.enemy)) - from;
+  if (on(lob)) to.z = to.z + from.z - eye(q, me).z;
+  aim_along(q, to);
+  const int32_t m =
+      launch_from(q, from, mdl, on(lob) ? kMovetypeToss : kMovetypeFlymissile, spd, 5);
+  return as_monsters(q, m, points, lob);
 }
 
 // A path corner: a monster walking to it goes on to the next; the last one stands it.
