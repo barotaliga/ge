@@ -86,6 +86,11 @@ struct NavBridge {
   // shut while its angles are still `spawn_angles`.
   bool turns = false;
   ge::shooter::Vec3f spawn_angles;
+  // A wall or a hatch that starts shut and turns DOWN into a floor or a ramp once it is used
+  // (map_nav_ramps.cpp; train's wall by the pools, the ramp out of fact1's pit): a turning bridge
+  // whose nodes stand on it where it lies turned (`solid`), however it slopes. Shut across the
+  // links through it at rest as any turning door is.
+  bool ramp = false;
   // A LIT BRIDGE: a wall its name switches on that starts off (`func_togglewall`, starting off),
   // a plate across a gap (hip1m2's force bridge over the flooded hall, lit by the button up the
   // lift from the tunnel). Its nodes stand where the map drew it, shut while it is not solid.
@@ -189,6 +194,9 @@ struct MapNav {
   std::vector<uint8_t> core;  // the main part's core the traps are reckoned from (`nav_core`)
   std::vector<ge::shooterbots::NavExtraLink> entries;  // the links into the water the graph closed
   std::vector<NavBridge> bridges;
+  // The turning doors that rest as a ramp and swing up only while used (their entities; train's
+  // out of the hall by the pools): floors of the nav's world, never a door on his way.
+  std::vector<int32_t> rest_ramps;
   // The map's scripted routes to key items (the book's), each proven or refused.
   struct ScriptMade {
     std::string name;

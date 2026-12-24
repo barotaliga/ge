@@ -20,7 +20,12 @@ namespace ge::shooterbots {
 bool way_flooded(const BotView& s, int me) {
   const sh::WorldEntity& self = s.world.entities[static_cast<size_t>(me)];
   if (self.waterlevel < 2) return false;
-  return sh::world_contents(s.sv, self.origin) == sh::kContentsEmpty;
+  // A little under his middle: Quake II reads its waist a unit below it, so a swimmer bobbing at a
+  // still pool's top was waist deep with his middle in the air (cool1: turned back to the bank he
+  // came from on every bob, two minutes in one pool).
+  constexpr float kUnderWaist = 4;
+  const sh::Vec3f waist = self.origin - sh::Vec3f{0, 0, kUnderWaist};
+  return sh::world_contents(s.sv, waist) == sh::kContentsEmpty;
 }
 
 int32_t way_flood_shore(const NavGraph& g, const BotView& s, int me, sh::Vec3f self) {

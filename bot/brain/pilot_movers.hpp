@@ -138,6 +138,11 @@ bool under_raised(const Pilot& p, const PilotSense& s, int32_t m);
 bool on_car_floor(const PilotSense& s, int32_t m);
 // The node a plan starts from: the nearest, or the nearest off a ridden mover he is under.
 int32_t plan_from(const Pilot& p, const PilotSense& s);
+// Whether node `a`, in the frame of a door slid away from its rest, is held by the door where it
+// stands now, open: no place to start a way from. A hatch that opens only part of its
+// hole (cool1's over the fans: 88 of 220 units) keeps such a node for good, and a bot who came down
+// on the slid leaf waited there for it, "a mover in the way", to the end of the map.
+bool held_by_open_door(const Pilot& p, const PilotSense& s, int32_t a);
 // Its first half: afloat under a floor too high to step on to (`from`), the nearest water node he
 // can swim straight to; `from` itself otherwise.
 int32_t from_the_water(const Pilot& p, const PilotSense& s, int32_t from);

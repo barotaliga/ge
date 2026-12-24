@@ -106,7 +106,22 @@ static bool trigger_this_side(const WayStep& st, const sh::Edict& de, sh::Vec3f 
   return true;
 }
 
+// Whether he is near enough to the door `de` for the side he stands on to be its side.
+static bool beside_door(const sh::Edict& de, sh::Vec3f self) {
+  constexpr float kNear = 256, kLevel = 96;  // across the floor and up or down, units
+  return self.x > de.absmin.x - kNear && self.x < de.absmax.x + kNear &&
+         self.y > de.absmin.y - kNear && self.y < de.absmax.y + kNear &&
+         self.z > de.absmin.z - kLevel && self.z < de.absmax.z + kLevel;
+}
+
+// From afar his side of the door's plane says nothing of the way he will come by (ware1: the plane
+// of a door two rooms away ran across the hall he walked, and at each step over it he turned for
+// another goal, five minutes long): held open from there till he has seen it shut, and then once
+// the last plan reached the trigger with the door shut.
 bool way_touch_opened(const WayThrough& w, const sh::Edict& de, int32_t e, sh::Vec3f self) {
+  const bool beside = beside_door(de, self);
+  const bool was_shut =
+      std::find(w.held_shut_was.begin(), w.held_shut_was.end(), e) != w.held_shut_was.end();
   constexpr float kAcross = 32;  // the trigger's box this near the door's counts as on it
   for (const WayStep& st : w.steps) {
     // (Not one a key's lock answers: base3's blue door, walked to before its key and waited at
@@ -119,7 +134,7 @@ bool way_touch_opened(const WayThrough& w, const sh::Edict& de, int32_t e, sh::V
     if (its && st.lo.x < de.absmax.x + kAcross && st.hi.x > de.absmin.x - kAcross &&
         st.lo.y < de.absmax.y + kAcross && st.hi.y > de.absmin.y - kAcross &&
         st.lo.z < de.absmax.z + kAcross && st.hi.z > de.absmin.z - kAcross &&
-        trigger_this_side(st, de, self))
+        (beside ? trigger_this_side(st, de, self) : !was_shut || st.reached))
       return true;
   }
   return false;
@@ -150,8 +165,8 @@ void way_fall_opens(WayThrough& w, const NavGraph& g, const BotView& s) {
 
 void way_trigger_sides(WayThrough& w, const NavGraph& g) {
   for (WayStep& st : w.steps) {
-    if (st.kind != WayKind::trigger || st.done || st.doors.empty() || st.node < 0 ||
-        w.search.reached(st.node))
+    st.reached = st.node >= 0 && w.search.reached(st.node);
+    if (st.kind != WayKind::trigger || st.done || st.doors.empty() || st.node < 0 || st.reached)
       continue;
     const sh::Vec3f mid = (st.lo + st.hi) * 0.5f;
     int32_t best = -1;
@@ -169,7 +184,9 @@ void way_trigger_sides(WayThrough& w, const NavGraph& g) {
         best_d = dd;
       }
     }
-    if (best >= 0) st.node = best;
+    if (best < 0) continue;
+    st.node = best;
+    st.reached = true;
   }
 }
 
@@ -433,20 +450,58 @@ std::vector<uint8_t> way_shut_trap(const NavGraph& g, const std::vector<uint8_t>
   return out;
 }
 
-bool way_on_clock(const std::vector<EntityBlock>& blocks, const char* name) {
-  if (name == nullptr) return false;
+namespace {
+
+bool named(const EntityBlock& b, const char* key, const char* name) {
+  const char* v = block_value(b, key);
+  return v != nullptr && std::strcmp(v, name) == 0;
+}
+
+// Whether a train that starts on passes path corner `corner` on its way round.
+bool on_a_running_path(const std::vector<EntityBlock>& blocks, const EntityBlock& corner) {
+  constexpr int kPathCorners = 64;  // followed no further: a path goes round
+  const char* at = block_value(corner, "targetname");
+  if (at == nullptr) return false;
+  for (const EntityBlock& b : blocks) {
+    const char* sf = block_value(b, "spawnflags");
+    if (!named(b, "classname", "func_train") || sf == nullptr || (std::atoi(sf) & 1) == 0) continue;
+    const char* next = block_value(b, "target");
+    for (int n = 0; n < kPathCorners && next != nullptr; n++) {
+      if (std::strcmp(next, at) == 0) return true;
+      const char* here = next;
+      next = nullptr;
+      for (const EntityBlock& c : blocks)
+        if (named(c, "classname", "path_corner") && named(c, "targetname", here))
+          next = block_value(c, "target");
+    }
+  }
+  return false;
+}
+
+bool on_clock(const std::vector<EntityBlock>& blocks, const char* name, int deep) {
+  if (name == nullptr || deep <= 0) return false;
   bool clock = false;
   for (const EntityBlock& b : blocks) {
-    const char* target = block_value(b, "target");
-    if (target == nullptr || std::strcmp(target, name) != 0) continue;
-    const char* cn = block_value(b, "classname");
+    if (named(b, "pathtarget", name)) {
+      if (!on_a_running_path(blocks, b)) return false;
+      clock = true;
+    }
+    if (!named(b, "target", name)) continue;
     const char* sf = block_value(b, "spawnflags");
-    if (cn == nullptr || std::strcmp(cn, "func_timer") != 0 || sf == nullptr ||
-        (std::atoi(sf) & 1) == 0)
+    const bool runs = named(b, "classname", "func_timer") && sf != nullptr && (std::atoi(sf) & 1);
+    if (!runs && !(named(b, "classname", "trigger_relay") &&
+                   on_clock(blocks, block_value(b, "targetname"), deep - 1)))
       return false;
     clock = true;
   }
   return clock;
+}
+
+}  // namespace
+
+bool way_on_clock(const std::vector<EntityBlock>& blocks, const char* name) {
+  constexpr int kRelays = 4;  // relays in a row it is followed through
+  return on_clock(blocks, name, kRelays);
 }
 
 bool way_prey_trapped(const std::vector<uint8_t>& trap, const std::vector<uint8_t>& held, int32_t n,

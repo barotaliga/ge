@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdint>
 #include <string>
+#include <utility>
 
 #include "bot/q1/runs/q1_coop_run.hpp"
 #include "check.hpp"
@@ -157,6 +158,19 @@ namespace {
 }
 
 }  // namespace
+
+// Ziggurat Vertigo was played at the pull of every other map: its jumps fell short.
+TEST(ziggurat_vertigo_hangs_at_an_eighth_of_the_pull) {
+  for (const auto& [map, pull] : {std::pair{"e1m8", 100.f}, std::pair{"e1m1", 800.f}}) {
+    sv::Campaign c;
+    sv::CampaignOptions o;
+    o.load = &q2_hall;
+    o.settings = {"deathmatch 0"};
+    std::string error;
+    CHECK_MSG(sv::campaign_new_game(c, native(), o, map, error), error);
+    CHECK(sv::qc_of(c.server)->sv.set.move.gravity == pull);
+  }
+}
 
 #if SE_BUILT_Q2  // Quake II's parts remixed in
 TEST(q2_monsters_run_in_the_classic_campaign) {

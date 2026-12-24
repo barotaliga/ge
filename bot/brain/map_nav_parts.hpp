@@ -1,6 +1,7 @@
-// THE MAP NAV'S PARTS SHARED BETWEEN ITS FILES (map_nav.cpp, map_nav_push.cpp): a model's box off
-// the map, an entity's origin off its text, and the ways the pushes (`trigger_push`) carry a
-// player. Not for callers outside the map nav: build_map_nav (map_nav.hpp) is its interface.
+// THE MAP NAV'S PARTS SHARED BETWEEN ITS FILES (map_nav.cpp, map_nav_push.cpp, map_nav_ramps.cpp):
+// a model's box off the map, an entity's origin off its text, and the ways the pushes
+// (`trigger_push`) carry a player. Not for callers outside the map nav: build_map_nav (map_nav.hpp)
+// is its interface.
 //
 // ge:summary The map nav's shared parts: a model's box, an origin from text, the pushes' links
 // ge:keywords map_nav_parts model_box origin_of push_links trigger-push jump-pad pad_launch
@@ -12,6 +13,8 @@
 
 #include "bot/brain/bot_view.hpp"
 #include "bot/brain/entities.hpp"
+#include "bot/brain/map_nav.hpp"
+#include "brush/trace.hpp"
 #include "shooter/map_spec.hpp"
 #include "shooter/pmove.hpp"
 #include "shooter/world.hpp"
@@ -46,5 +49,15 @@ std::vector<NavExtraLink> teleport_links(const BotView& s, NavGraph& g,
                                          const ge::shooter::MapSpec& spec,
                                          const std::vector<EntityBlock>& blocks,
                                          const ge::shooter::MoveWorld& world, bool client_view);
+
+// The doors that turn down into a floor or a ramp (map_nav_ramps.cpp): each a solid of `world`
+// where it lies once turned, and a bridge of `bridges` (`NavBridge::ramp`). One that rests as a
+// ramp already is a solid where it rests, its entity in `rest_ramps`.
+void turned_floors(const BotView& s, const ge::shooter::MapSpec& spec,
+                   ge::brush::BrushTracer* tracer, const std::vector<EntityBlock>& blocks,
+                   ge::shooter::MoveWorld& world, std::vector<NavBridge>& bridges,
+                   std::vector<int32_t>& rest_ramps);
+// The nodes of `g` standing on `br` where it lies turned, whatever the slope.
+void turned_floor_nodes(const ge::shooter::MoveWorld& world, const NavGraph& g, NavBridge& br);
 
 }  // namespace ge::shooterbots::map_nav_parts

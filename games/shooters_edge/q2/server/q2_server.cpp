@@ -148,6 +148,8 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
     const std::string& g = s.map->entities[0].get_any_case("gravity");
     s.cvars.set("sv_gravity", g.empty() ? "800" : g, con::Source::local);
   }
+  // What a bot of the match reads it from: the rules themselves fall by the cvar.
+  s.sv.set.move.gravity = static_cast<float>(s.cvars.find("sv_gravity")->number);
   q2_spawn_lines(s, inhibited);
   map_spawn(s);
   monster_spawn(s);
