@@ -169,7 +169,8 @@ TEST(a_crawl_he_drops_into_is_no_way_back_up) {
   int east = 0, west = 0;
   for (const sb::NavNode& n : nav->graph.nodes)
     for (int32_t k = 0; k < n.links; k++) {
-      const sb::NavLink& l = nav->graph.links[static_cast<size_t>(n.first_link + k)];
+      const sb::NavLink& l =
+          nav->graph.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
       if (l.kind != sb::NavKind::script) continue;
       const float to = nav->graph.nodes[static_cast<size_t>(l.to)].origin.x;
       east += n.origin.x < 0 && to > 96 ? 1 : 0;

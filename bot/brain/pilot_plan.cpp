@@ -261,7 +261,7 @@ static bool plan_in_crawl(Pilot& p, const PilotSense& s, int32_t goal) {
   for (size_t a = 0; a < g.nodes.size(); a++) {
     const NavNode& n = g.nodes[a];
     for (int32_t k = 0; k < n.links; k++) {
-      const NavLink& l = g.links[static_cast<size_t>(n.first_link + k)];
+      const NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
       if (l.kind != NavKind::script || l.script < 0) continue;
       const std::vector<ScriptStep>& steps = g.scripts[static_cast<size_t>(l.script)].steps;
       size_t at = steps.size();

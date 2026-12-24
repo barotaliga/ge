@@ -6,4 +6,6 @@ trigger -440 64 24    # blows the wall open at -772 64 156
 trigger -380 68 24    # starts the platform at 0 -480 -100, starts the platform at 16 -144 -100 and 2 more
 button -1450 -744 60  # blows the wall open at -1440 -608 12, opens the door at -1440 -608 -88 and 3 more
 key -1440 -608 -16    # the blue key
+trigger -1828 216 32  # the blue lock: opens the door at -1848 224 64
+key -1896 510 28      # the commander's head, for the hangar's scanner
 exit 64 204 52        # to hangar1
