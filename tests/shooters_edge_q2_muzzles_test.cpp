@@ -223,6 +223,27 @@ TEST(a_ducked_soldier_fires_from_his_low_gun) {
         std::abs(got[0].at.z - h->e().origin.z + 3.24f) < 0.01f);
 }
 
+// Its second death alone: a round a frame of the burst, each from its own place, then no more.
+TEST(a_trooper_thrown_back_fires_a_round_a_frame_as_it_dies) {
+  for (const int run : {0, 1, 2}) {
+    auto h = range("monster_infantry");
+    CHECK(sv::monster_damage(h->s(), h->m().entity, 0, 110, {}));
+    CHECK(h->m().dead);
+    h->m().death_run = run;
+    h->s().out.events.clear();
+    std::vector<int> values;
+    for (int i = 0; i < 320; i++) {  // 4 s
+      h->run(1);
+      for (const sv::NetEvent& ev : h->s().out.events)
+        if (ev.text.starts_with("te_monster_flash."))
+          values.push_back(static_cast<int>(ev.values[3]));
+      h->s().out.events.clear();
+    }
+    CHECK_MSG(values.size() == (run == 1 ? 12 : 0), std::to_string(values.size()));
+    for (size_t i = 0; i < values.size(); i++) CHECK(values[i] == 27 + int(i));
+  }
+}
+
 TEST(what_stands_between_a_monster_and_its_muzzle_takes_the_shot) {
   auto h = range("monster_soldier_light", 1000);  // its gun held through the wall at 1024
   const sh::Vec3f past = h->e().origin + sh::Vec3f{60, 0, 0};

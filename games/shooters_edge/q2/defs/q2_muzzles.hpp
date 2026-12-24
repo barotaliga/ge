@@ -328,6 +328,8 @@ constexpr Q2GunShot q2_gun_of(const roster::Kind& k, roster::Fire fire, int n, i
   };
   const std::string_view like = roster::looks_like(k);
   if (like.starts_with("monster_soldier")) return finish(q2_soldier_gun(fire, stance), 0);
+  // The trooper's burst as it is thrown back: a place a round.
+  if (like == "monster_infantry" && stance == Q2Stance::falling) return finish(27 + n % 12, 0);
   // The kind's own row, else its base kind's (a commander is a tank).
   const std::string_view base = like == "monster_tank_commander" ? "monster_tank" : like;
   for (const std::string_view name : {std::string_view(k.classname), base})

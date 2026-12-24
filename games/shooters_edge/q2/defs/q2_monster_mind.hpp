@@ -62,6 +62,7 @@
 #include "shooters_edge/q2/defs/q2_built.hpp"
 
 #include <cstdint>
+#include <iterator>
 #include <string_view>
 
 #include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
@@ -371,9 +372,43 @@ inline constexpr int kRunShootFires = 3;        // its step that fires
 inline constexpr int kRunShootLast = 13;        // its last step
 inline constexpr int kRunShootAgain = 2;        // the step it goes round again from
 inline constexpr double kRunShootChance = 0.5;
-// A soldier's shots as it falls: the frames of its first death that each fire its gun once.
+// DYING, STILL ACTING: the deaths a monster is not done in until late in the run.
+// A soldier's first death: two frames that each fire its gun once, straight along its facing.
 inline constexpr int kDyingShotFirst = 293;
 inline constexpr int kDyingShotSecond = 296;
+// It holds itself up on an arm to fire, and the arm gives way here.
+inline constexpr int kDyingShotDrops = 302;
+// A trooper's second: thrown back with its gun running, each frame of the burst a round, off its
+// facing by so many degrees up and to the right.
+struct DyingAim {
+  float up = 0, right = 0;
+};
+inline constexpr int kDyingBurstRun = 145, kDyingBurstFirst = 155;
+inline constexpr DyingAim kDyingBurst[] = {{0, 5},   {10, 15}, {20, 25}, {25, 35},
+                                           {30, 40}, {30, 45}, {25, 50}, {20, 40},
+                                           {15, 35}, {40, 35}, {70, 35}, {90, 35}};
+inline constexpr int kDyingBurstLast =
+    kDyingBurstFirst + static_cast<int>(std::size(kDyingBurst)) - 1;
+// The Makron's: it staggers about on what is left of its legs until it topples.
+inline constexpr int kMakronTopples = 341;
+
+struct DyingShot {
+  bool fires = false;
+  int n = 0;  // which of its shots
+  DyingAim aim;
+};
+// What a monster that looks like `looks_like` fires at `frame` of the death run from `run`.
+constexpr DyingShot dying_shot(std::string_view looks_like, int run, int frame) {
+  if (looks_like.starts_with("monster_soldier"))
+    return {run == 272 && (frame == kDyingShotFirst || frame == kDyingShotSecond),
+            frame == kDyingShotSecond ? 1 : 0,
+            {}};
+  if (looks_like != "monster_infantry" || run != kDyingBurstRun || frame < kDyingBurstFirst ||
+      frame > kDyingBurstLast)
+    return {};
+  const int n = frame - kDyingBurstFirst;
+  return {true, n, kDyingBurst[n]};
+}
 
 // A corpse's box, which shots meet and a blow tears apart: the kind's own where it has one, else
 // its box (`mins`, `maxs`, rewritten) with the top at -8 (a body lying on the floor).
