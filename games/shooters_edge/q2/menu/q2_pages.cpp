@@ -91,8 +91,7 @@ constexpr Choice kRemixItems[] = {{"own", ""},
                                   {"Quake III Arena", "q3"},
                                   {"Wolfenstein", "rtcw"},
                                   {"Shooter's Edge", "se"}};
-// Whose the figures or the movement are: every game's is offered (a body needs none of its game's
-// content).
+// Whose the figures, the movement, the menu or the crosshair are: every game's is offered.
 constexpr Choice kRemixMoves[] = {{"own", ""},
                                   {"Quake", "q1"},
                                   {"Quake II", "q2"},
@@ -101,9 +100,6 @@ constexpr Choice kRemixMoves[] = {{"own", ""},
 // Whose the sounds are (profiles/remix_sounds.hpp's pairs).
 constexpr Choice kRemixSounds[] = {
     {"own", ""}, {"Quake", "q1"}, {"Quake II", "q2"}, {"Wolfenstein", "rtcw"}};
-// Whose the crosshair is, a picture alone.
-constexpr Choice kRemixCrosshair[] = {
-    {"own", ""}, {"Quake", "q1"}, {"Quake II", "q2"}, {"Quake III Arena", "q3"}};
 // The announcer and the awards: Quake III Arena's alone, or the played game's own.
 constexpr Choice kRemixVoice[] = {{"own", ""}, {"Quake III Arena", "q3"}};
 constexpr Choice kRemixOnOff[] = {{"no", "0"}, {"yes", "1"}};
@@ -529,8 +525,8 @@ constexpr Entry kQ2[] = {
     spin("remix", "cr_awards", "awards", kRemixVoice),
     spin("remix", "cr_hurt", "hurt", kRemixVoice),
     spin("remix", "cr_hitsound", "hit sound", kRemixVoice),
-    spin("remix", "cr_menu", "menu", kRemixWhose),
-    spin("remix", "cr_crosshair", "crosshair", kRemixCrosshair),
+    spin("remix", "cr_menu", "menu", kRemixMoves),
+    spin("remix", "cr_crosshair", "crosshair", kRemixMoves),
     spin("remix", "cr_over_mods", "over mods", kRemixOnOff),
     slide("remix", "cr_items_strong_min", "strong at least", 0, 8, 1),
     slide("remix", "cr_items_strong_share", "strong at most", 0, 1, 0.1),

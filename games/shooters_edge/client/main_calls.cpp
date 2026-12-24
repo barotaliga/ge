@@ -623,6 +623,7 @@ bool use_pictures(MainRun& r, cl::ClassicPictures pics, bool say) {
   auto& game_menu = r.early.game_menu;
   for (auto& sc : game_cvars.screens) sc->pictures(pics);  // its words in cr_menu's letters
   game_menu.set_art(std::move(pics.menu));
+  game_menu.wear(std::move(pics.menu_look));
   shooters_edge::menu::classic_console(game_menu.art(), con_look);
   classic_art = std::move(pics.hud);
   classic_art.finish();

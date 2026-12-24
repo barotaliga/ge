@@ -52,6 +52,9 @@ struct ClassicArt {
   // By the picture's name without its folder and extension: `qplaque`, `ttl_main`, `mainmenu`,
   // `menudot1` .. `menudot6`, `help0` ..; index 255 drawn see-through.
   std::map<std::string, ge::ui::Image, std::less<>> pictures;
+  // Another game's set, worn in the played game's place (classic remix's `cr_menu`): the played
+  // game's own look, when it has one, stands aside for it.
+  bool worn = false;
   ge::ui::Image glyphs;  // the 128 x 128 glyph sheet, 16 x 16 cells of 8 px; index 0 see-through
   // A game that draws its own menus and screen (Quake III) still writes its console in its own
   // letters: their sheet (16 x 16 square cells) and the console's colours, its background the
