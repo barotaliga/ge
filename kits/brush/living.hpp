@@ -15,10 +15,12 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
 
+#include "bake/dome.hpp"
 #include "bake/trace.hpp"
 #include "brush/map.hpp"
 #include "brush/map_scene.hpp"
@@ -30,8 +32,9 @@ struct LivingInput {
   LightInput light;
   // Each lamp's light style (0 or past the list: always lit as the map's 'm'), in the lamps' order.
   std::vector<int> style;
-  // Which lamps are the sky's own light (past the list: none), in the lamps' order.
-  std::vector<uint8_t> sky;
+  // The sky as the map's one broad lamp (bake/dome.hpp), seen through its sky faces; none:
+  // `light`'s even sky.
+  std::optional<bake::SkyDome> dome;
   // The lamp panels are among the lamps (living_lamps.hpp): their faces glow not for the solver.
   bool panels = false;
   // What a lightmap byte of 128 shows at, as shown (a family whose light is shown brighter than
@@ -44,7 +47,6 @@ struct LivingLight {
   relight::Field field;
   bake::Bvh tree;  // the world's, for what is lit by `light_body`
   std::vector<int> style;
-  std::vector<uint8_t> sky;  // LivingInput::sky
   relight::Stats stats;
   bool kept = false;  // the field was read from the store
 };
@@ -87,9 +89,7 @@ relight::Spec draft_spec(relight::Spec spec);
 bool fills_its_box(const Map& map, size_t model);
 
 // Each lamp's level now from the light styles' (`styles[k]` style k's as shown, 1 the light as
-// built), in linear light. `open`: the share of the sky's light its clouds let through now, which
-// the sky's lamps give.
-void lamp_levels(const LivingLight& light, std::span<const float> styles, std::vector<float>* out,
-                 float open = 1);
+// built), in linear light.
+void lamp_levels(const LivingLight& light, std::span<const float> styles, std::vector<float>* out);
 
 }  // namespace ge::brush

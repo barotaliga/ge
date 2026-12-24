@@ -30,7 +30,7 @@
 //
 // ge:summary Our sky picked by a classic map's sky texture: its type, light, tint and cloud
 // ge:keywords bsp brush sky sky-type match pick_sky sky-texture hue dusk cover v2 night_over
-// ge:keywords classic-night evening moon scud low-cloud wind dress_sky clouds_of clouds_open adapt
+// ge:keywords classic-night evening moon scud low-cloud wind dress_sky clouds_of sky_on_map adapt
 // ge:keywords dark_sky own-hour day-or-night at_hour sv_hour time-of-day sun-position
 // ge:keywords cloud-stack sky-layer set_cover warp islands
 // ge:keywords far-land far_land_for far_site_of r_farland skybox 3d-skybox
@@ -47,6 +47,7 @@
 #include "render/far_land.hpp"
 #include "render/frame.hpp"
 #include "render/sky.hpp"
+#include "render/sky_lamp.hpp"
 #include "render/sky_style.hpp"
 #include "render/view.hpp"
 
@@ -171,11 +172,22 @@ double own_light_gain(const render::FrameView& view);
 // The same under `pick`: off the white measured for its named sky (SkyMood::white), whose air and
 // low sun the clear day's sums above are far off for, else those sums.
 double own_light_gain(const SkyPick& pick, const render::FrameView& view);
-// THE SHARE OF THE SKY'S LIGHT that comes through its clouds under `view`, dressed: what drifts
-// before the sun over the map's middle takes the sun's part (half of a sky's light, as a room open
-// to it shows it), the rest of the sky goes on lighting the ground. 1 always where the sky shows
-// no sun or has no cloud of its own.
-double clouds_open(const render::FrameView& view);
+// THE SKY AS THE MAP'S LAMP (BspLiving): `light` (render/sky_lamp.hpp, `view`'s) in the light the
+// map's own lamps are told in, `tint` the sky's (Options::sky_tint). A map's lamps are shown
+// against the frame's white at every hour, so what the eye makes of the hour is taken out of the
+// sky's too: a night's yard is as dim beside its torches as the sky over it looks.
+// The eye takes a part of any one colour that lights everything for white: under a burning sky
+// stone is warm, not red all through, so each piece gives a share of its light as grey. And the
+// sky's strongest channel gives what a white sky's would, or a red one, dark by its luminance,
+// would light a yard four times as red as a grey one lights it grey.
+//
+// `sky_lamp_spec`: how much light a sky gives a map (Options::living_sky). A yard has walls, so its
+// faces see a small part of the sky; level ground in the open may be lit well past white.
+inline render::SkyLampSpec sky_lamp_spec(double strength) {
+  return {.strength = strength, .most = strength / 5};
+}
+bake::SkyDome sky_on_map(const render::SkyLight& light, const render::FrameView& view,
+                         const double tint[3]);
 // THE WHITE a frame is keyed to, cd/m^2: frame.wgsl's `white_luminance` worked out from the frame's
 // block and the sky's light read back, for the lab that measures `SkyMood::white`.
 double white_of(const render::FrameUniforms& frame, const render::SkyLightReading& light);

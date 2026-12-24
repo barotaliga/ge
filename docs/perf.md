@@ -1432,6 +1432,18 @@ walls' shader is unchanged, so it is `update_sky_lamp` on the CPU, 9 to 11 µs i
 the 4-core Linux container (the air kept while the sun stands, the clouds asked a few ways a
 frame), and `relight.bounce`, which runs only while the sky's light has changed by 1 % or more.
 
+The games with it, 2026-12-24, M3 Max, release, 2560x1440, r_quality 10, medians of four rounds, each
+map's light cached first; before is main without it:
+
+| Demo | Frame | GPU | `relight.bounce` (GPU) | `living.body` (CPU, mean) | fps |
+| --- | --- | --- | --- | --- | --- |
+| Quake demo1 | 4.22 -> 4.24 ms | 3.54 -> 3.55 ms | 0.043 -> 0.043 ms | 0.17 -> 0.26 ms | 229 -> 230 |
+| Quake II demo1 | 3.83 -> 3.85 ms | 3.32 -> 3.33 ms | 0.148 -> 0.156 ms | 0.19 -> 0.26 ms | 259 -> 258 |
+| Quake III Arena four | 3.67 -> 3.65 ms | 3.05 -> 3.06 ms | 0.094 -> 0.109 ms | none in sight | 259 -> 256 |
+
+With `bsp.living`'s part (`update_sky_lamp`) the processor's work grows by 0.10 ms in Quake and 0.13 ms
+in Quake II; the frame waits for the GPU there, so it does not show.
+
 ## One lamp's sums
 
 The still lamps' light is most of the walls, so five ways to write it were timed on the M3 Max

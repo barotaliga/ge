@@ -11,12 +11,14 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <future>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <span>
 
+#include "bake/dome.hpp"
 #include "brush/app/bsp_draw.hpp"
 #include "brush/living.hpp"
 #include "brush/living_lamps.hpp"
@@ -40,7 +42,19 @@ struct LivingLook {
   // The share of that light a fog in the air gives back (render::FlatFog::tint): as bright as the
   // walls it hides look by it, so a lit hall's fog glows and a dark one's stays dark.
   double fog = 0.24;
+  // How much light our sky gives as the map's lamp (Options::living_sky): 120 over `bright`, so one
+  // sky lights a yard alike in every game.
+  double sky = 60;
 };
+
+// The sky a map is lit by. `ours`: one of our skies is drawn over it, so the whole of it is one
+// broad lamp; else the lamps that stand in for the map's own. `dome`: ours as the map's light is
+// worked out under it, at the map's own hour whatever the server's; asked for as the work begins.
+struct LivingSky {
+  bool ours = false;
+  std::function<ge::bake::SkyDome()> dome;
+};
+
 // What suits maps of `family`, with the player's own settings in their place where they are set
 // (`living_mood` and `living_dark` 0 or more, `living_bright` more than 0). A version 29 map's
 // lights say how bright they are. The later families leave that to the map's compile, so their
@@ -77,14 +91,20 @@ struct Living {
   std::shared_ptr<const ge::brush::LivingLight> draft;
   std::future<std::shared_ptr<const ge::brush::LivingLight>> job;  // reads the scene until it ends
   double mood = -1;    // the r_living_mood the light (or the job) was asked for at; -1 none
+  bool domed = false;  // and whether under a sky of ours (LivingSky::ours)
+  // The whole light under the sky asked for, null until it is worked out, and the one under the
+  // other sky (ours, or the map's own): a sky turned off and on again has its light back at once.
+  // Both of `mood`.
+  std::shared_ptr<const ge::brush::LivingLight> shown, other;
   bool unlit = false;  // no lamp the light can be made from, or no making it here: said once
   bool asked = false;  // this frame wants it, ready or not: its pipelines are made (kLooksLiving)
 };
 
-// What lights `scene`'s map: every lamp with its light style, the textures' mean colours, its sky.
-// None for a map whose light no lamp of ours makes.
-std::optional<ge::brush::LivingInput> living_input(const ge::brush::app::Scene& scene,
-                                                   const ge::brush::MaterialLights* lights);
+// What lights `scene`'s map: every lamp with its light style, the textures' mean colours, its sky,
+// or `dome` in its place. None for a map whose light no lamp of ours makes.
+std::optional<ge::brush::LivingInput> living_input(
+    const ge::brush::app::Scene& scene, const ge::brush::MaterialLights* lights,
+    const std::optional<ge::bake::SkyDome>& dome = {});
 // What a 46 map's materials say of its light, their lamps' colours read from `files`' pictures.
 ge::brush::MaterialLights living_materials(const ge::brush::Map& map,
                                            const ge::brush::MaterialBook& book,
@@ -96,14 +116,15 @@ ge::brush::MaterialLights living_skies(const ge::brush::Map& map,
 
 // The work begun, when the map can be lit so. `scene` stands still until it is taken. Work that
 // fails (no thread, no memory) leaves the map its painted light.
-void start_living(Living& living, const ge::brush::app::Scene& scene, const LivingLook& look);
+void start_living(Living& living, const ge::brush::app::Scene& scene, const LivingLook& look,
+                  const LivingSky& sky = {});
 // A frame's part: the work begun when `options.living` asks for it and it was not (or for another
-// mood), the light handed to `bsp` once it is ready (the rough one before it), and the old light's
-// passes taken off `options` while it lights the map, which `look` says how brightly to show. Until
-// it does `options.living` is put off, so the walls and the figures alike have the painted light
-// with all its shadows.
+// mood, or with our sky now drawn or no longer), the light handed to `bsp` once it is ready (the
+// rough one before it), and the old light's passes taken off `options` while it lights the map,
+// which `look` says how brightly to show. Until it does `options.living` is put off, so the walls
+// and the figures alike have the painted light with all its shadows.
 void step_living(ge::gpu::Device& device, Living& living, ge::brush::app::BspDraw& bsp,
-                 const ge::brush::app::Scene& scene, const LivingLook& look,
+                 const ge::brush::app::Scene& scene, const LivingLook& look, const LivingSky& sky,
                  ge::brush::app::Options& options);
 // Waits for the work (a picture that must not depend on when it ends).
 void wait_living(const Living& living);
