@@ -370,6 +370,10 @@ void hunt_sense(Fighter& f, const ge::shooterbots::BotView& s) {
     const bool about = kind == 2 && top < 2 && dist(d.origin, self) < kUndeadAbout;
     foes[static_cast<size_t>(ent)] = kind != 0 && (kind <= top || about) ? 1 : 0;
   }
+  // A prisoner gone after for the key his death brings is a foe while he is the one gone after.
+  if (f.bearer >= 0 && f.bearer < s.sv.num_edicts &&
+      s.sv.edicts[static_cast<size_t>(f.bearer)].solid != sh::kSolidNot)
+    foes[static_cast<size_t>(f.bearer)] = 1;
 }
 
 void escort_sense(Fighter& f, const ge::shooterbots::BotView& s, int me, double t) {

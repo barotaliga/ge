@@ -255,7 +255,10 @@ void prepare_materials_behind(ge::gpu::Device& device, WorldMaterials& w,
 void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w,
                              const ge::brush::app::BspDraw& bsp,
                              const ge::gpu::PipelineSet& pipelines, ge::render::FrameRecorder& rec,
-                             wgpu::CommandEncoder& encoder, const ge::render::FrameGroup& frame);
+                             wgpu::CommandEncoder& encoder, const ge::render::FrameGroup& frame,
+                             const ge::render::Sky& sky);
+// Whether that scene holds the engine's sky (`sky` above) this frame: the frame's own draws none.
+bool materials_sky_in_scene(const WorldMaterials& w);
 // What stands behind the map's sky (sky_behind.hpp), where the frame has no surface: before its
 // sky faces are closed (bsp_sky_wall.hpp).
 void encode_materials_behind(const WorldMaterials& w, const ge::gpu::PipelineSet& pipelines,

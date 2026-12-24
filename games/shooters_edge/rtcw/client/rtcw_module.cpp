@@ -13,6 +13,9 @@
 #include "shooters_edge/rtcw/client/rtcw_game_screen.hpp"
 #include "shooters_edge/rtcw/client/rtcw_heard_as.hpp"
 #include "shooters_edge/rtcw/client/rtcw_match_eyes.hpp"
+#include "shooters_edge/rtcw/client/rtcw_shared_fx.hpp"
+#include "shooters_edge/rtcw/client/rtcw_skies.hpp"
+#include "shooters_edge/rtcw/client/rtcw_windows.hpp"
 
 namespace shooters_edge::client {
 
@@ -23,7 +26,10 @@ const ClientModule rtcw_client_module{.id = "rtcw",
                                       .demo_next = &rtcw_play_next,
                                       .demo_follow = &RtcwDemoEyes::follow,
                                       .live_eye = &RtcwDemoEyes::live_eye,
+                                      .effects_frame = &rtcw_effects_frame,
                                       .adapter = &rtcw_adapter,
+                                      .sky_rows = &rtcw_sky_rows,
+                                      .window_rows = &rtcw_window_rows,
                                       .heard_as = &rtcw_heard_as,
                                       .voice_standing = &rtcw_voice_standing,
                                       .frame_things = &rtcw_frame_things,

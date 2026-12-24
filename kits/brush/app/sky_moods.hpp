@@ -31,6 +31,9 @@ struct SkyMood {
   double white = 0;
   std::string_view paint;  // the painted sky's type (render/sky_style.hpp)
   double sun_pass = 1;     // the share of the sun's direct light that comes down, 0 .. 1
+  // Where that light comes from, degrees, when not from where the painting's cloud is lit (a moon
+  // before the eye whose cloud is lit from behind it). Below 0: from there.
+  double from = -1;
 };
 
 // Every mood; the one named `name` (null: none); the names in one line, for a diagnostic.

@@ -257,6 +257,7 @@ void drop(Io& io, Q2Drop& d) {
   io(d.resting);
   io.since(4, d.shots, 0);
   io.since(10, d.bare, false);
+  io.since(18, d.set_down_at, 0.0);
 }
 
 template <class Io>

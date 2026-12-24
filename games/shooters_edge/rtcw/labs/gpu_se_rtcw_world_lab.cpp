@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <memory>
 #include <set>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -70,6 +71,25 @@ struct Look {
 };
 constexpr Look kLooks[] = {{"classic", "THE CLASSIC PICTURE", true},
                            {"modern", "THE MODERN LOOK", false}};
+
+// The eyes of `spots`: "x y z pitch yaw", a semicolon between two.
+std::vector<lm::View> views_at(const std::string& spots, const std::string& map) {
+  std::vector<lm::View> out;
+  std::istringstream each(spots);
+  for (std::string words; std::getline(each, words, ';');) {
+    lm::View v;
+    v.map = map;
+    v.id = map + "-" + std::to_string(out.size() + 1);
+    v.eye_height = kStandingEye;
+    std::istringstream in(words);
+    if (!(in >> v.eye.eye[0] >> v.eye.eye[1] >> v.eye.eye[2] >> v.eye.pitch >> v.eye.yaw))
+      return {};
+    for (size_t k = 0; k < 3; ++k) v.origin[k] = v.eye.eye[k];
+    v.origin[2] -= kStandingEye;
+    out.push_back(std::move(v));
+  }
+  return out;
+}
 
 gl::Picture side_by_side(const gl::Picture& a, const char* a_title, const gl::Picture& b,
                          const char* b_title, const gl::Picture* c, const char* c_title) {
@@ -159,6 +179,14 @@ void run(gl::Lab& lab) {
                Det::measured);
     lab.metric("materials.missing", missing, "count", Det::measured);
     if (!refused.rows.empty()) lab.table(refused);
+  }
+  if (const std::string spots = lab.arg("spots"); views.empty() && !spots.empty()) {
+    views = views_at(spots, map_name);
+    if (views.empty()) {
+      lab.fail("se-rtcw-world: --spots=\"" + spots + "\" names no eye",
+               "next: write each as \"x y z pitch yaw\", a semicolon between two");
+      return;
+    }
   }
   if (views.empty())
     views = lm::starts_of(map->bsp.map, map_name, int(lab.arg_num("views")), kStandingEye);
@@ -284,6 +312,7 @@ const gl::LabSpec kSpec{
         {"map", "escape1", "the map drawn (mp_* from the multiplayer packs)"},
         {"orig", "", "a folder of the game's own frames and their eyes (rtcw-look/shots.sh)"},
         {"views", "2", "without --orig: how many of the map's player starts are drawn"},
+        {"spots", "", "eyes in the map's units and degrees: \"x y z pitch yaw; ...\""},
         {"fog", "on", "off: the maps drawn in clear air, as the original's r_wolffog 0"},
         {"looks", "classic,modern", "the looks drawn: classic, modern or both"},
         {"width", "640", "the frame's width"},

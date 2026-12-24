@@ -548,6 +548,25 @@ TEST(a_spawner_brings_out_its_monsters_until_it_has_made_all_it_can) {
   CHECK(told);
 }
 
+TEST(a_spawners_item_hangs_a_moment_and_is_set_on_the_floor_never_thrown_up) {
+  auto g = open_game({relay("go", "make"),
+                      {{"classname", "target_spawner"},
+                       {"targetname", "make"},
+                       {"target", "key_pass"},
+                       {"origin", "400 0 80"}}});
+  run(*g, kSecond);
+  sv::map_use_targets(g->s(), g->named("go"), 0);
+  const sv::Q2Drop& pass = g->s().drops[0];
+  CHECK(pass.live);
+  float top = pass.origin.z;
+  for (int n = 0; n < 10; n++) {
+    run(*g, kSecond / 10);
+    top = std::max(top, pass.origin.z);
+  }
+  CHECK_MSG(top == 80, std::to_string(top));
+  CHECK_MSG(pass.live && pass.resting && pass.origin.z < 20, std::to_string(pass.origin.z));
+}
+
 TEST(a_spawner_with_a_speed_throws_along_its_angles_facing_north_and_throws_body_parts) {
   auto g = open_game({relay("go", "make"),
                       relay("arm", "limb"),

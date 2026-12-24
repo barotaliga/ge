@@ -462,7 +462,10 @@ frame once.
   the scene's own fog, with the stages and the sky played over that view; it shows where the
   frame has no surface, and a peak or a chimney that rises through the sky's faces shows past them
   (in the frame's own view alone: `vs_modern_of` in `app/bsp.wgsl`). Under a flat fog that hides some of the sky the empty pixels start as the
-  fog's colour, since a sky whose stages only add light gives way to it.
+  fog's colour, since a sky whose stages only add light gives way to it. A map that stands under
+  the engine's sky (`SkyBehindRoom::engine_sky`) has that sky in the far land's own view, past the
+  land, and the frame draws none of its own. The fog there hides 55 % of that sky at most, and the
+  map's towers and chimneys rise past the sky's faces whole (`Options::sky_behind`).
 
 The frame's passes for it, in order: `bsp.portal`, `sky.behind` and `material.over.scene` (the
 far land's view, only where there is one and the sky is in sight), `bsp.portal` and

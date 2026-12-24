@@ -24,6 +24,19 @@ class Cvars;
 
 namespace shooters_edge::client {
 
+// Which of them the world's shared effects show in this game's place (rtcw_shared_fx.hpp); its own
+// drawing leaves those out. None in the classic look.
+struct RtcwShared {
+  bool trails = false;      // rockets' and grenades' smoke, and a rocket's light
+  bool explosions = false;  // blasts' fire, smoke and chips
+  bool scorches = false;    // and what they burn on the ground
+  bool hits = false;        // what a round knocks off a wall
+  bool holes = false;       // and the hole it leaves
+  bool blood = false;       // what a struck body spurts, and its stains
+  bool shells = false;      // spent cases
+  bool muzzles = false;     // the fire at the viewer's own muzzle
+};
+
 struct RtcwEffects {
   int32_t cases_ms = -1;   // cg_brassTime
   int32_t marks_ms = -1;   // cg_marktime
@@ -41,6 +54,7 @@ struct RtcwEffects {
   float streak_speed = 4500;                         // cg_tracerSpeed
   float turn_rate = 0.1f;  // cg_swingSpeed: degrees a ms, for legs, torso and head
   bool blood = true;       // com_blood, off the picture's own switches
+  RtcwShared shared{};     // off the picture too
 };
 
 // The one the settings write.

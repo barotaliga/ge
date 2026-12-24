@@ -56,6 +56,11 @@ std::vector<NavExtraLink> teleport_links(const BotView& s, NavGraph& g,
                                          const std::vector<EntityBlock>& blocks,
                                          const ge::shooter::MoveWorld& world, bool client_view);
 
+// Whether he stands at `at` on the map's own floor (`world`'s solid 0), a sill over the bridge
+// whose top is `top`: hangar1's bridge slides in under the landings at both its ends, and those
+// were taken for the bridge, shut till it is out, with its button on one of them.
+bool stands_over(const ge::shooter::MoveWorld& world, ge::shooter::Vec3f at, float top);
+
 // The doors that turn down into a floor or a ramp (map_nav_ramps.cpp): each a solid of `world`
 // where it lies once turned, and a bridge of `bridges` (`NavBridge::ramp`). One that rests as a
 // ramp already is a solid where it rests, its entity in `rest_ramps`;
@@ -64,6 +69,11 @@ void turned_floors(const BotView& s, const ge::shooter::MapSpec& spec,
                    ge::brush::BrushTracer* tracer, const std::vector<EntityBlock>& blocks,
                    ge::shooter::MoveWorld& world, std::vector<NavBridge>& bridges,
                    std::vector<int32_t>& rest_ramps, std::vector<int32_t>& trap_lips);
+// THE WALLS PUT UP AS A FLOOR (map_nav_ramps.cpp): a named `func_wall` that starts off and lies
+// flat with room on it, a floor of `world` where the map drew it and a bridge (`NavBridge::wall`).
+void walls_put_up(const BotView& s, const ge::shooter::MapSpec& spec,
+                  ge::brush::BrushTracer* tracer, const std::vector<EntityBlock>& blocks,
+                  ge::shooter::MoveWorld& world, std::vector<NavBridge>& bridges);
 // THE WAY OVER A RAMP WHILE IT IS SWUNG UP (`rest_ramps`, train's: at rest it slopes down to the
 // pools, and for the six seconds a shot button holds it up it lies across to the room with the red
 // key): a walk from the floor at its hinge to the floor past its free end, each pace proven with

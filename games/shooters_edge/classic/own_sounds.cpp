@@ -1,4 +1,4 @@
-// Our own weapons' sounds (own_sounds.hpp).
+// Our own weapons' and items' sounds (own_sounds.hpp).
 //
 // ge:summary Which game file each of our sounds stands in for, and its rendering on the synth
 // ge:keywords own-sounds weapon-sound synth sound-bank own_sound own_sound_of loop-seam
@@ -78,6 +78,20 @@ constexpr OwnSoundRow kFiles[] = {
     {"world/ric3.wav", "ricochet_3"},
     {"misc/w_pkup.wav", "weapon_taken"},
     {"misc/am_pkup.wav", "ammo_taken"},
+    {"items/r_item1.wav", "health_small_taken"},
+    {"items/health1.wav", "health_taken"},
+    {"items/r_item2.wav", "health_mega_taken"},
+    {"items/armor1.wav", "armour_taken"},
+    {"items/s_health.wav", "health_small_taken"},
+    {"items/n_health.wav", "health_taken"},
+    {"items/l_health.wav", "health_large_taken"},
+    {"items/m_health.wav", "health_mega_taken"},
+    // The same two names, the other way round: Quake II's shard is the second, Quake III Arena's
+    // the first.
+    {"misc/ar1_pkup.wav", "armour_shard_taken", "q3"},
+    {"misc/ar2_pkup.wav", "armour_taken", "q3"},
+    {"misc/ar1_pkup.wav", "armour_taken"},
+    {"misc/ar2_pkup.wav", "armour_shard_taken"},
     {"weapons/melee/fstatck.wav", "saw_bite"},
     {"weapons/melee/fstrun.wav", "saw_run"},
     {"weapons/melee/fsthum.wav", "lightning_idle"},
@@ -150,12 +164,12 @@ const OwnSound* find_own_sound(std::string_view name) {
   return nullptr;
 }
 
-const OwnSound* own_sound_of(std::string_view file) {
+const OwnSound* own_sound_of(std::string_view file, std::string_view game) {
   constexpr std::string_view kFolder = "sound/";
   if (file.size() > kFolder.size() && same(file.substr(0, kFolder.size()), kFolder))
     file.remove_prefix(kFolder.size());
   for (const OwnSoundRow& r : kFiles)
-    if (same(r.file, file)) return find_own_sound(r.sound);
+    if (same(r.file, file) && (r.game.empty() || r.game == game)) return find_own_sound(r.sound);
   return nullptr;
 }
 

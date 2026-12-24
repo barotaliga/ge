@@ -56,6 +56,17 @@ One of ours for each item that lies beside another in one game, so no two share 
 An item has no frames a rule reads. It may move by itself (a pulse, a flame) as long as it stays
 inside its size and looks whole when it is held still.
 
+## Sound
+
+One sound an item as it is taken, at its place, heard by everyone near; the games' own word for it is
+a file's name, and several items share one (`classic/own_sounds.cpp`).
+
+| What | Value |
+| --- | --- |
+| Length | under half a second for what is taken by the handful, up to a second and a half for the mega health, which the whole level listens for |
+| Told apart | health from armour in its first tenth of a second; the mega health from both through a wall |
+| Loudness | under a shot's; the mega health's the loudest |
+
 ## Surface
 
 | What | Value |

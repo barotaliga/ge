@@ -2,9 +2,12 @@
 // (map_nav.hpp `nav_pit_jumps`). The build tries a jump as far as a level one goes
 // (`NavSettings::reach`); one that comes down lower flies on, and a campaign puts its way on across
 // just such a pit: e2m5's ledge over the slime, its only way to the buttons that raise the stair.
+// And the jumps into a pocket that come down between two of its nodes (`nav_pocket_jumps`): the
+// Laboratory's two alcoves over its slime, a switch in each, 130 units off the bridge.
 //
 // ge:summary Long running jumps down over slime or lava, for the ways no other link makes short
-// ge:keywords nav_pit_jumps long-jump jump-down pit slime lava over-harm run-up e2m5 ledge campaign
+// ge:keywords nav_pit_jumps nav_pocket_jumps long-jump jump-down pit slime lava over-harm run-up
+// ge:keywords e2m5 ledge campaign
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_map_nav_test.cpp
 #include <algorithm>
@@ -29,6 +32,12 @@ constexpr float kRunUp = 48;         // level floor behind its start for the run
 constexpr float kLongWay_s = 6;      // the way round takes this much longer than the jump, s
 constexpr float kPitJumpRisk_s = 1;  // its price over its flight: a miss lands in the pit
 constexpr float kGraze = 16;         // a run at a jump is this far off its line, units
+constexpr float kLandsBy = 24;       // `nav_pocket_jumps`: down this near its node, units across
+constexpr float kLandsUp = 2;        // and on the node's own floor
+constexpr float kSlower = 0.9f;      // it lands so at this share of the full run too
+constexpr float kPocketLeast = 96;   // the shortest tried, units across
+constexpr float kPocketUp = 32;      // its landing at most this much higher, units
+constexpr size_t kPocketTries = 12;  // the nearest this many tried from one brink
 constexpr int kMostRoutes = 600;     // the pairs a way round is searched for, at most
 
 struct PitJump {
@@ -61,7 +70,78 @@ bool room_beside(const MoveWorld& world, const sh::MoveSettings& move, const Nav
   return true;
 }
 
+// Whether the running jump from `from` toward `to` at `speed` comes down on `to`'s own floor near
+// enough to walk the rest: between two nodes, where the build's proof (a flight that ends on the
+// node itself) calls it a miss.
+bool lands_by(const MoveWorld& world, const sh::MoveSettings& move, const NavSettings& set,
+              sh::Vec3f from, sh::Vec3f to, float speed) {
+  const NavProof pr = prove_link(world, move, from, to, NavKind::jump, speed, set);
+  if (pr.reached) return true;
+  const float dx = pr.end.x - to.x, dy = pr.end.y - to.y, dz = pr.end.z - to.z;
+  if (dx * dx + dy * dy > kLandsBy * kLandsBy || dz > kLandsUp || dz < -kLandsUp) return false;
+  if (sh::player_trace(world, pr.end, {pr.end.x, pr.end.y, pr.end.z - 2}).fraction >= 1)
+    return false;
+  return prove_link(world, move, pr.end, to, NavKind::walk, move.maxspeed, set).reached;
+}
+
+// The floors, dry and no mover's, with a floor in harm beside and under them.
+std::vector<size_t> brinks(const NavGraph& g, std::span<const uint8_t> harm, size_t floors) {
+  std::vector<size_t> pit, out;
+  for (size_t n = 0; n < floors && n < harm.size(); n++)
+    if (harm[n]) pit.push_back(n);
+  for (size_t a = 0; a < floors && !pit.empty(); a++) {
+    if (g.nodes[a].mover >= 0 || (a < harm.size() && harm[a])) continue;
+    const sh::Vec3f o = g.nodes[a].origin;
+    if (std::any_of(pit.begin(), pit.end(), [&](size_t p) {
+          const sh::Vec3f d = g.nodes[p].origin - o;
+          return d.z < -kLeastDrop && d.x * d.x + d.y * d.y < kPitSide * kPitSide;
+        }))
+      out.push_back(a);
+  }
+  return out;
+}
+
 }  // namespace
+
+int64_t nav_pocket_jumps(const MoveWorld& world, const sh::MoveSettings& move,
+                         const NavSettings& set, std::span<const uint8_t> harm, NavGraph& g) {
+  const size_t floors = g.swim_first >= 0 ? static_cast<size_t>(g.swim_first) : g.nodes.size();
+  const std::vector<size_t> edge = brinks(g, harm, floors);
+  ai::Search search;
+  int64_t made = 0;
+  for (const size_t a : edge) {
+    const sh::Vec3f from = g.nodes[a].origin;
+    std::vector<PitJump> tries;
+    for (const size_t b : edge) {
+      const sh::Vec3f d = g.nodes[b].origin - from;
+      const float across = std::sqrt(d.x * d.x + d.y * d.y);
+      if (across >= kPocketLeast && across <= set.reach && d.z <= kPocketUp && d.z >= -kMostDrop)
+        tries.push_back({static_cast<int32_t>(a), static_cast<int32_t>(b), across});
+    }
+    if (tries.empty()) continue;
+    nav_reach(g, static_cast<int32_t>(a), search);
+    std::erase_if(tries, [&](const PitJump& t) {
+      return search.reached(t.to) &&
+             search.cost(t.to) < static_cast<double>(t.across / move.maxspeed + kLongWay_s);
+    });
+    std::sort(tries.begin(), tries.end(), [](const PitJump& x, const PitJump& y) {
+      return x.across != y.across ? x.across < y.across : x.to < y.to;
+    });
+    if (tries.size() > kPocketTries) tries.resize(kPocketTries);
+    for (const PitJump& t : tries) {
+      const sh::Vec3f to = g.nodes[static_cast<size_t>(t.to)].origin;
+      if (!runs_up(world, from, to) || !lands_by(world, move, set, from, to, move.maxspeed) ||
+          !lands_by(world, move, set, from, to, move.maxspeed * kSlower))
+        continue;
+      const NavExtraLink link{t.from, t.to, NavKind::jump,
+                              t.across / move.maxspeed + kPitJumpRisk_s, move.maxspeed};
+      nav_add_links(g, std::span(&link, 1));
+      made++;
+      break;
+    }
+  }
+  return made;
+}
 
 int64_t nav_pit_jumps(const MoveWorld& world, const sh::MoveSettings& move, const NavSettings& set,
                       std::span<const uint8_t> harm, NavGraph& g) {

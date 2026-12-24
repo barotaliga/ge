@@ -248,6 +248,48 @@ static bool in_flight(const Pilot& p, const PilotSense& s) {
          (l->kind == NavKind::jump || l->kind == NavKind::rocket || l->kind == NavKind::grenade);
 }
 
+// IN A CRAWLWAY, under a roof too low to stand up: no node is his there, so a new goal is planned
+// from the crawl's ends, on through it or back the way he came, whichever is quicker (jail4's
+// hole to its cell: a new goal on the way out left him lying in it for the rest of the map).
+// True with the route set, its script taken up at the step beside him.
+static bool plan_in_crawl(Pilot& p, const PilotSense& s, int32_t goal) {
+  constexpr float kBeside = 24;  // the crawl's step this near is where he is, units
+  if (s.world == nullptr || !s.onground || p.g->scripts.empty()) return false;
+  if (!player_trace(*s.world, s.origin, s.origin).startsolid) return false;
+  const NavGraph& g = *p.g;
+  float best_s = 1e30f;
+  for (size_t a = 0; a < g.nodes.size(); a++) {
+    const NavNode& n = g.nodes[a];
+    for (int32_t k = 0; k < n.links; k++) {
+      const NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
+      if (l.kind != NavKind::script || l.script < 0) continue;
+      const std::vector<ScriptStep>& steps = g.scripts[static_cast<size_t>(l.script)].steps;
+      size_t at = steps.size();
+      float near = kBeside;
+      for (size_t i = 0; i < steps.size(); i++) {
+        const float d = length(steps[i].at - s.origin);
+        if (!steps[i].duck || d >= near) continue;
+        near = d;
+        at = i;
+      }
+      if (at == steps.size()) continue;
+      const NavRoute on = plan_way(p, l.to, goal);
+      const float left_s =
+          l.time_s * static_cast<float>(steps.size() - at) / static_cast<float>(steps.size());
+      if (on.nodes.empty() || on.time_s + left_s >= best_s) continue;
+      best_s = on.time_s + left_s;
+      p.route.assign(1, static_cast<int32_t>(a));
+      p.route.insert(p.route.end(), on.nodes.begin(), on.nodes.end());
+      p.script_from = static_cast<int32_t>(a);
+      p.script_to = l.to;
+      p.script_step = p.script_seen = std::min(at + 1, steps.size() - 1);
+      p.script_done = false;
+      p.script_at = p.clock_s;
+    }
+  }
+  return best_s < 1e30f;
+}
+
 bool pilot_go(Pilot& p, int32_t goal, const PilotSense& s) {
   if (in_flight(p, s)) {
     p.goal = goal;
@@ -280,7 +322,7 @@ bool pilot_go(Pilot& p, int32_t goal, const PilotSense& s) {
   p.stats.plans++;
   restart(p, s, RecipeEnd::plan);
   p.via_k = -1;
-  p.route = plan_way(p, plan_from(p, s), goal).nodes;
+  if (!plan_in_crawl(p, s, goal)) p.route = plan_way(p, plan_from(p, s), goal).nodes;
   if (p.set.gap_near && !p.route.empty()) {
     p.near_cut = gap_too_near(p, s, p.route);
     if (p.near_cut.from >= 0) {

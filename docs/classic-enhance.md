@@ -338,7 +338,9 @@ In the modern look each map stands under a new sky that matches the one the game
 for each look the games' own skies have, the same at any hour, with no cloud, land or moon of the
 engine's before it. Quake's are maroon, lavender and moss; Quake II's blaze (and blaze-walls, -cliffs, -stacks, -towers, -city),
 embers, cinders, maw, airless and asteroids; Quake III Arena's murk, smoky-gold, blood, violet-storm,
-brown-lid, slate, pitch, furnaces, orbit, wisps, void, starfield and moonlight. A painted mood's air
+brown-lid, slate, pitch, furnaces, orbit, wisps, void, starfield and moonlight. Six more are skies of
+a real land, for a game set on earth: moonlit-cloud, silver-night, overcast, summer-day, burning-dusk
+and last-light. A painted mood's air
 and sun light only what is under the sky: the haze, the grass, the water.
 
 Which mood a map gets, first found:

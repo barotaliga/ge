@@ -541,7 +541,7 @@ bool targets_use(Q2Server& s, int i, int activator) {
                               std::to_string(kSpares) + " it can.");
         return true;
       }
-      if (sq_item(e.target, s.opt.pack) >= 0) fight_drop_at(s, e.origin, e.target);
+      if (sq_item(e.target, s.opt.pack) >= 0) fight_place_at(s, e.origin, e.target, velocity);
       return true;
     }
     case kBomb: {
