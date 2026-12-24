@@ -86,6 +86,6 @@ nothing in it. Judge the shared player by three seeds.
 `games/shooters_edge/labs/solo_plans.hpp` has E1M6's steps written out now (its old one named a foe that
 changes nothing), and the sixteen trails recorded anew.
 
-Return to Castle Wolfenstein's 88 runs on it, played black-box: 87 end, with 1,137 deaths where M77gk had
-1,145 in the same 87 (castle 264, chateau 35, sfm 111, dig 136, norway 104, village2 139). The one that does
-not is boss2 on skill 3: he is let die 600 times there and never won. M77gs has what is needed.
+Return to Castle Wolfenstein's 88 runs on it, played black-box: 87 end, with 995 deaths where M77gk had
+1,145 in the same 87 (castle 174, chateau 35, sfm 124, dig 136, norway 104, village2 100). The one that does
+not is boss2 on skill 3: he is let die 600 times there. M77gs has what is needed.

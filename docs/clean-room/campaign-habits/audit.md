@@ -272,3 +272,26 @@ The test: no resemblance. (read)
 
 - The one slain whose friend then wins has no counterpart. The gate fails only `played`, judged in
   round 1.
+
+# campaign-habits: audit, round 7
+
+Read: the lines changed between b95a689c and 2f593231 in two files of the solo run and in the test,
+beside what the reference does about saves and giving them up, as it was before and as it is now. The
+gate was run again over the three files against both. (measured)
+
+Result: 0 of 3 files resemble. Nothing is asked for: the three files pass as they stand at 2f593231.
+(read)
+
+## 27
+
+`in_need`, `kWonAt`, the conditions round the save and the line in `after_death`: no resemblance. (read)
+
+- The reference too is wary of a save with little health, by a limit and the time since the last one. It
+  makes no exception for a fight that is won, marks no save as made in need, and gives none up in a way of
+  its own. The names and the number are your own.
+
+## 28
+
+The three lines in the test: no resemblance. (read)
+
+- The gate fails only `played`, judged in round 1.
