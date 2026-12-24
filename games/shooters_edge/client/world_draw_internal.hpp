@@ -411,7 +411,7 @@ bool games_air(const WorldDraw& f, const FxFrame& fx);
 // modern look without the living light: r_raytrace, r_living 0); or the living light, by the sky,
 // the lamps and the moment's lights where each part of it hangs, as soon as the map's air is worked
 // out, faded in from the light round the eye.
-enum class FogLight { none, eye, living };
+enum class FogLight : uint8_t { none, eye, living };
 // Lights `view.flat_fog`, before the frame's uniforms.
 void light_air_fog(ge::gpu::Device& d, WorldDraw& f, gr::FrameView& view, FogLight by);
 // The fog in areas, into `f.staged`.
