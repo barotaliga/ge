@@ -118,6 +118,7 @@ TEST(a_sound_of_quake_iiis_played_once_carries_as_far_as_its_loops) {
     Room r(game);
     cl::DemoSound d;
     d.entity = entity, d.sound = 1, d.channel = 2, d.origin = {away, 0, 0};
+    r.sounds.frame(r.s, {}, {}, 1, 0.01f);  // where the listener stands, and who it is
     r.sounds.frame(r.s, {&d, 1}, {}, 1, 0.01f);
     std::vector<float> out(size_t{2} * 4800);  // a tenth of a second, half of the recording
     r.synth.render(out.data(), 4800);
