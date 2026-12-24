@@ -55,6 +55,7 @@ struct Solid {
   Hull clip_hull;    // a brush model's hull 1 (the player's box)
   ge::brush::BrushTracer* tracer = nullptr;  // `brushes`: the map's tracer
   uint32_t model = 0;                        // `brushes`: the map's model (0 the world)
+  Vec3f angles;  // `brushes`: turned so (`mins`/`maxs` the turned box's)
 };
 
 struct MoveWorld {
@@ -87,5 +88,9 @@ int solid_point_contents(const Solid& s, Vec3f p);
 // `mins`/`maxs`.
 Solid brushes_solid(ge::brush::BrushTracer& tracer, uint32_t model, Vec3f origin, Vec3f mins,
                     Vec3f maxs);
+// The same turned by `angles` about its origin (a door that turns down into a ramp), its bounds
+// those of the turned box. The player's box stays upright, as in the move's own traces.
+Solid turned_brushes_solid(ge::brush::BrushTracer& tracer, uint32_t model, Vec3f origin, Vec3f mins,
+                           Vec3f maxs, Vec3f angles);
 
 }  // namespace ge::shooter

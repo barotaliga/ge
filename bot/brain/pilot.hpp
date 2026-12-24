@@ -166,6 +166,9 @@ struct PilotSettings {
   // deep fall) the forward key is this share of the run's (0: the whole run). The campaign's bots
   // walk e1m6's zigzag beam at half the run; at the full run they cut its corners and fell off.
   float lip_walk = 0;
+  // `fallwalk`: beside a deep fall (a balcony, an open climb), or running at one, the forward key
+  // is this share of the run's (0: the whole run), so its turns are made and a shove is stood.
+  float fall_walk = 0;
   // `curvekeys`: the keys are a keyboard's (a caller's, held on `curve_keys`): the run to a gap's
   // lip rolled out as keys, forward and the side key full at once a command late, not through the
   // hands' slew of the side axis.
@@ -536,6 +539,8 @@ struct PilotStats {
   double time_s = 0;        // the commands' time since the last pilot_go
 };
 
+constexpr int32_t kFellKept = 4;  // the places fallen from a pilot remembers
+
 struct Pilot {
   const NavGraph* g = nullptr;
   PilotSettings set;
@@ -619,6 +624,8 @@ struct Pilot {
   std::vector<NavExtraLink> gaps_off;  // gap tricks given up, off every route until `gaps_off_s`
   std::vector<double> gaps_off_s;      // (the pilot's own clock, `clock_s`)
   double clock_s = 0;                  // the commands' time, never reset
+  double body_from_s = -1e9;  // since when he waits for a player he has no room round (`clock_s`)
+  double body_at_s = -1e9;    // and when he last did
   // Each ridden mover's height at the last command and when it last moved (`clock_s`): a plat is
   // stepped onto only at its rest and silent, still a beat (pilot.cpp `mover_in_way`).
   struct MoverSeen {
@@ -666,10 +673,15 @@ struct Pilot {
   float lip_yaw = 0;  // and the heading across to the nearest floor beyond (`lip_crossing`)
   // A COPY flying a forecast (`hop_cast`): its own forecasts off, its first landing's jump pressed.
   bool forecasting = false;
-  bool brink_free = false;   // this command's keys are a flight the move proved: no brink guard
-  bool no_jump = false;      // a hop's jump asked for and not to be pressed: its latched key let go
-  bool harm_jump = false;    // the jump lined up, run at or flown goes over lava or slime
-  Vec3f harm_from, harm_to;  // the jump last looked at for that, and what was found
+  bool brink_free = false;  // this command's keys are a flight the move proved: no brink guard
+  bool no_jump = false;     // a hop's jump asked for and not to be pressed: its latched key let go
+  bool harm_jump = false;   // the jump lined up, run at or flown goes over lava or slime
+  bool ledge = false;       // walking beside a deep fall (`fall_walk`): eyes on the way
+  double ledge_s = -1e9;    // when last on the ground there (`clock_s`)
+  Vec3f ledge_at{0, 0, -1e9f};  // and where, the way on then no way down
+  Vec3f fell_at[kFellKept];     // where he last fell from (`note_fall`): taken slowly from then on
+  int32_t falls = 0;            // how many falls that is
+  Vec3f harm_from, harm_to;     // the jump last looked at for that, and what was found
   bool harm_far = false;
   bool deep_jump = false;  // or over a deep pit
   bool off_jump = false;   // a jump's run over lava or slime heads off its line: the brink guard's

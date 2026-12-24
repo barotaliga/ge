@@ -264,6 +264,9 @@ struct Options {
   // far the eye opens in the dark (render/relight.hpp's RelightSettings::dark).
   bool living = false;
   double living_bright = 1, living_dark = 0;
+  // How much light its sky gives as the map's lamp (bsp_sky.hpp's sky_lamp_spec); 0 leaves it as it
+  // was the frame before, for a frame drawn under another sky than the light shown is for.
+  double living_sky = 60;
   // LIGHT ACROSS WATER (render/wgsl/through_water.wgsl; the lit looks): the pools whose surface
   // bends the real-time lights' paths, kShadowPools at most: a light over one lights its floor
   // along the bent path (the figures' shadows there where the bent rays put them, wobbling with the

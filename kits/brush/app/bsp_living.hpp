@@ -24,12 +24,14 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
 #include "brush/app/bsp_draw.hpp"
 #include "brush/living.hpp"
 #include "render/relight.hpp"
+#include "render/sky_lamp.hpp"
 
 namespace ge::brush::app {
 
@@ -62,6 +64,10 @@ struct BspLiving {
   uint32_t p_other[2] = {gpu::PipelineSet::kNone, gpu::PipelineSet::kNone};
   wgpu::Buffer others;
   uint32_t other_indices = 0;
+  // The sky as the map's lamp, this frame (none: the field was built without one).
+  render::SkyLamp sky_lamp;
+  std::optional<bake::SkyDome> sky;
+  float rooms_sky = -1;                      // its light when `rooms` were last begun afresh
   std::vector<float> levels;                 // the lamps', this frame
   std::vector<float> glows;                  // and the glowing pieces' (level_lava_glows); empty: 1
   std::vector<int32_t> glow_bodies;          // the liquid slot each piece is of (-1: none)
