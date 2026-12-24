@@ -41,7 +41,8 @@ std::string lower(std::string_view s) {
   return out;
 }
 
-cl::DemoState told_by(const gc::RtcwPlayerState& ps, RtcwRelease release, bool ours) {
+cl::DemoState told_by(const gc::RtcwPlayerState& ps, RtcwRelease release, bool ours,
+                      bool shown = true) {
   cl::DemoState s;
   s.module = &cl::rtcw_client_module;
   s.player = ps.client;
@@ -50,7 +51,7 @@ cl::DemoState told_by(const gc::RtcwPlayerState& ps, RtcwRelease release, bool o
   view->release = release;
   view->player = ps;
   view->time_ms = ps.command_time;
-  view->scene.hand.shown = true;
+  view->scene.hand.shown = shown;
   cl::rtcw_reload_told(release, ps, view->scene.hand);
   s.module_view = view;
   return s;
@@ -82,6 +83,7 @@ TEST(what_a_level_lays_down_to_fight_with_is_ours_and_what_its_story_needs_is_no
   for (const gc::RtcwSpItem& row : gc::rtcw_sp_items()) {
     const std::string_view model = row.models[0];
     if (model.empty()) continue;
+    if (row.class_name == "weapon_gauntlet") continue;  // no map of the game's lays one down
     const bool ours = cl::rtcw_own_thing(model) != nullptr;
     const std::string name = std::string(row.class_name) + " " + std::string(model);
     if (row.kind == gc::kRtcwItemWeapon || row.kind == gc::kRtcwItemAmmo) CHECK_MSG(ours, name);
@@ -141,7 +143,7 @@ TEST(the_windows_hand_is_told_only_when_the_server_says_ours) {
   }
   cl::DemoState s = told_by(ps, RtcwRelease::kSingle, true);
   CHECK(cl::rtcw_own_held_name(cl::rtcw_demo_weapon(s)) == "submachine_gun");
-  std::static_pointer_cast<cl::RtcwDemoView>(s.module_view)->scene.hand.shown = false;
+  s = told_by(ps, RtcwRelease::kSingle, true, false);
   cl::rtcw_tell_own_hand(s);  // a scope is up
   CHECK(s.stats[cl::kStatWeapon] == 0);
 }

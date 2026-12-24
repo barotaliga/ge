@@ -1260,7 +1260,8 @@ void RtcwThings::own_hand(const ThingsFrame& f, const RtcwScene& scene) {
   const int32_t since = told.shot_at_ms > 0 ? scene.time_ms - told.shot_at_ms : -1;
   const bool mounted = (self->flags & kMounted) != 0;
   if (since >= 0 && since < kJustNow &&
-      std::exchange(own_shot_, told.shot_at_ms) != told.shot_at_ms && ((drawn && !ours) || mounted)) {
+      std::exchange(own_shot_, told.shot_at_ms) != told.shot_at_ms &&
+      ((drawn && !ours) || mounted)) {
     RtcwShooter from{.throws = mounted ? RtcwSpent::kCase : gun.spent, .mounted = mounted};
     std::copy_n(self->origin, 3, from.at);
     std::copy_n(self->angles, 3, from.angles);
@@ -1296,7 +1297,7 @@ void RtcwThings::own_hand(const ThingsFrame& f, const RtcwScene& scene) {
   if (told.firing && (gun.steady || !ours) && (gun.steady || (since >= 0 && since < kFlashMs)))
     add_light(mouth.at, gun.light, static_cast<float>(200 + ge::core::int_in(dice_, 0, 31)));
   const g3::FigureAxes looks = g3::figure_axes(angles);
-  if (gun.burns)
+  if (gun.burns && (told.firing || !ours))  // ours has a wick with a small flame of its own
     air_.nozzles.push_back({.entity = self->entity,
                             .burns = told.firing,
                             .at = at,
