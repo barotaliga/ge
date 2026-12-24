@@ -13,6 +13,7 @@
 #include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/view/held_run.hpp"
+#include "shooters_edge/view/skins.hpp"
 #include "shooters_edge/view/weapons.hpp"
 
 namespace shooters_edge::client {
@@ -165,6 +166,7 @@ std::span<const ge::viewmodel::HeldModel> glass_for_world(GlassGuns& kept, const
     kept.of = game.game->id;
     kept.guns = 0;
     if (game.glass_guns(files, read)) {
+      view::fit_skins(read);
       view::fit_poses(read);
       for (size_t w = 0; w < read.size() && w < 32; ++w)
         if (!read[w].frames.empty()) kept.guns |= 1u << w;
