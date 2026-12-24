@@ -24,7 +24,7 @@
 //
 // ge:summary A level's window faces planned as panes: sheets, thickness, free and framed rims
 // ge:keywords glass window pane plan_glass sheet slab thickness rim broken-edge outline stand
-// ge:keywords reflection painted-window portal teleporter
+// ge:keywords reflection painted-window portal teleporter column add_column turn_column
 // ge:skill render
 // ge:test tests/glass_plan_test.cpp
 #pragma once
@@ -87,6 +87,9 @@ struct Sheet {
   // the next.
   core::Vec3 stand_way;
   double stand_from = 0;
+  // A column's (add_column): its axis's middle and its radius at the foot and the top; 0: flat.
+  core::Vec3 axis;
+  double round[2] = {0, 0};
 };
 
 struct Plan {
@@ -103,5 +106,16 @@ using Solid = std::function<bool(const core::Vec3&)>;
 // `solid` tells a rim that stands in the air from one set in a wall (a level often draws both);
 // without it a length is free wherever the slab's side has a face.
 Plan plan_glass(std::span<const Face> faces, const Solid& solid = {});
+
+// A teleporter that stands as an upright column of water, open at its foot and top.
+struct Column {
+  core::Vec3 middle;
+  double foot = 0.6, top = 0.6;  // m: its radius there
+  double half = 1.4;             // m: half its height
+};
+// The column as one more sheet of the plan, of kind `portal`: a pane through it that always faces
+// the eye (turn_column), with a stand in its middle.
+void add_column(Plan& plan, const Column& column);
+void turn_column(Sheet& sheet, const double eye[3]);
 
 }  // namespace ge::glass

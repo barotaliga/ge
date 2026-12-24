@@ -408,4 +408,35 @@ Plan plan_glass(std::span<const Face> faces, const Solid& solid) {
   return std::move(b.plan);
 }
 
+void turn_column(Sheet& s, const double eye[3]) {
+  const double x = eye[0] - s.axis.x, z = eye[2] - s.axis.z;
+  const double off = std::sqrt(x * x + z * z);
+  s.normal = off > 1e-6 ? Vec3{x / off, 0, z / off} : Vec3{0, 0, 1};
+  s.across = {s.normal.z, 0, -s.normal.x};
+  // Its nearest line to the eye; from within the column, a little before the eye.
+  const double out = std::min(s.half[0], 0.9 * off);
+  s.middle = {s.axis.x + s.normal.x * out, s.axis.y, s.axis.z + s.normal.z * out};
+}
+
+void add_column(Plan& plan, const Column& c) {
+  Sheet s;
+  s.kind = Kind::portal;
+  s.window = plan.windows++;
+  s.axis = c.middle;
+  s.round[0] = c.foot;
+  s.round[1] = c.top;
+  s.up = {0, 1, 0};
+  s.half[0] = (c.foot + c.top) / 2;
+  s.half[1] = c.half;
+  s.thick = 2 * s.half[0];
+  s.first_corner = static_cast<uint32_t>(plan.corners.size());
+  s.first_edge = static_cast<uint32_t>(plan.edges.size());
+  s.first_stand = static_cast<uint32_t>(plan.stands.size());
+  s.stands = 1;
+  plan.stands.push_back(c.middle);
+  const double ahead[3] = {c.middle.x, c.middle.y, c.middle.z + 9};
+  turn_column(s, ahead);
+  plan.sheets.push_back(s);
+}
+
 }  // namespace ge::glass

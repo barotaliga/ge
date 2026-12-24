@@ -161,3 +161,47 @@ TEST(the_same_calls_give_the_same_water) {
   }
   CHECK(f[0] == f[1]);
 }
+
+TEST(a_ring_runs_on_round_a_column) {
+  // Set off at one edge it is as tall as far beyond the other: the edges are one.
+  gw::StandingWater w = gw::make_standing(1.8, 1.2, still(), 1);
+  w.round = true;
+  gw::stir_standing(w, 1.79, 0, 2, 0.08);
+  wait(w, 0.15);
+  const double cell = w.cell[0];
+  double most = 0;
+  for (int i = 1; i < 12; ++i) {
+    const double here = height_at(w, 1.8 - (i - 0.5) * cell, 0);
+    const double there = height_at(w, -1.8 + (i - 0.5) * cell, 0);
+    most = std::max(most, std::fabs(here));
+    CHECK(std::fabs(here - there) < 0.25 * std::fabs(here) + 2e-3);
+  }
+  CHECK(most > 5e-3);
+  // Somebody beside the seam draws it out on both sides of it.
+  gw::StandingWater v = gw::make_standing(1.8, 1.2, still(), 1);
+  v.round = true;
+  gw::StandingBody b = someone(0.6);
+  b.at[0] = 1.79;
+  wait(v, 1.5, {b});
+  double out[2] = {0, 0};
+  for (int j = 0; j < 24; ++j)
+    for (int i = 1; i < 12; ++i) {
+      out[0] = std::max(out[0], height_at(v, 1.8 - i * cell, 0.1 * j - 1.15));
+      out[1] = std::max(out[1], height_at(v, -1.8 + i * cell, 0.1 * j - 1.15));
+    }
+  CHECK(out[0] > 0.2 && out[1] > 0.2);
+}
+
+TEST(drops_sag_down_a_wall_and_nowhere_on_a_floor) {
+  double low[2] = {0, 0};
+  for (int flat = 0; flat < 2; ++flat) {
+    gw::StandingWater w = gw::make_standing(0.8, 1.2, {}, 7);
+    if (flat != 0) w.down[1] = 0;
+    gw::StandingSplash s;
+    s.drops = 300;
+    gw::splash_standing(w, s);
+    for (const gw::StandingDrop& d : w.drops) low[flat] += static_cast<double>(d.lands[1]) / 300;
+  }
+  CHECK(low[0] < low[1] - 0.3);
+  CHECK(std::fabs(low[1]) < 0.1);
+}

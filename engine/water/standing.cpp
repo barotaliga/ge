@@ -32,12 +32,19 @@ size_t cell_of(const StandingWater& w, int i, int j) {
   return static_cast<size_t>(j) * static_cast<size_t>(w.nx) + static_cast<size_t>(i);
 }
 
+// From one x to another, the short way round a column.
+double along(const StandingWater& w, double dx) {
+  const double about = 2 * w.half[0];
+  return w.round ? dx - about * std::floor(dx / about + 0.5) : dx;
+}
+
 double bell(double x) { return libm::exp(-x * x); }
 
 // How far the arms round a held body reach at (x, y), m, and how much they lean in.
 double arms(const StandingWater& w, const StandingWater::Held& b, double x, double y,
             double& close) {
-  const double dx = (x - b.at[0]) / (b.half[0] * 1.02), dy = (y - b.at[1]) / (b.half[1] * 1.0);
+  const double dx = along(w, x - b.at[0]) / (b.half[0] * 1.02),
+               dy = (y - b.at[1]) / (b.half[1] * 1.0);
   const double r = core::hypot(dx, dy);
   if (r > 2.6) return 0;
   const double grip = clamp(b.hold, 0.0, 1.3);
@@ -58,10 +65,10 @@ double arms(const StandingWater& w, const StandingWater::Held& b, double x, doub
 constexpr double kCrownLife = 0.62;  // s
 
 // How far a crown stands out at (x, y), m, along its own side.
-double crown_at(const StandingCrown& c, double now, double x, double y) {
+double crown_at(const StandingWater& w, const StandingCrown& c, double now, double x, double y) {
   const double t = now - c.born;
   if (t <= 0 || t >= kCrownLife) return 0;
-  const double dx = x - c.at[0], dy = y - c.at[1];
+  const double dx = along(w, x - c.at[0]), dy = y - c.at[1];
   const double r = core::hypot(dx, dy);
   // The wall opens fast and then slower, and is up in a few hundredths of a second.
   const double out = c.wide * (1 + 1.5 * (1 - libm::exp(-6 * t)));
@@ -85,6 +92,7 @@ void wave_step(StandingWater& w) {
   const auto keep = static_cast<float>(1 - w.settings.drag * dt);
   const auto back = static_cast<float>(w.settings.pull * dt * dt);
   const auto nx = static_cast<size_t>(w.nx), ny = static_cast<size_t>(w.ny);
+  const size_t before = w.round ? nx - 1 : 0, after = w.round ? 0 : nx - 1;
   // `was` becomes the next state in place: each cell needs only its own older height.
   for (size_t j = 0; j < ny; ++j) {
     const float* row = &w.h[j * nx];
@@ -93,7 +101,7 @@ void wave_step(StandingWater& w) {
     float* next = &w.was[j * nx];
     for (size_t i = 0; i < nx; ++i) {
       const float c = row[i];
-      const float l = row[i > 0 ? i - 1 : 0], r = row[i + 1 < nx ? i + 1 : i];
+      const float l = row[i > 0 ? i - 1 : before], r = row[i + 1 < nx ? i + 1 : after];
       next[i] = c + keep * (c - next[i]) + ax * (l + r - 2 * c) + ay * (down[i] + up[i] - 2 * c) -
                 back * c;
     }
@@ -118,7 +126,7 @@ void hold_step(StandingWater& w) {
     double want = 0;
     if (b.here) {
       // Beside the frame there is nothing to grab: only a body before the sheet itself.
-      const double past = std::max(std::fabs(b.at[0]) - w.half[0], 0.0) +
+      const double past = (w.round ? 0 : std::max(std::fabs(b.at[0]) - w.half[0], 0.0)) +
                           std::max(std::fabs(b.at[1]) - w.half[1] - b.half[1] * 0.5, 0.0);
       const double off = std::fabs(b.at[2]);
       want = clamp((w.settings.sees - off) / (w.settings.sees - kNearest), 0.0, 1.0);
@@ -206,8 +214,14 @@ void stir_standing(StandingWater& w, double x, double y, double push, double wid
   // ring, as water pushed in at one place comes out round it.
   wide = std::max(wide, 1.2 * std::max(w.cell[0], w.cell[1]));
   const double out = 2.6 * wide;
-  const int i0 = std::max(static_cast<int>(std::floor((x + w.half[0] - out) / w.cell[0])), 0);
-  const int i1 = std::min(static_cast<int>(std::ceil((x + w.half[0] + out) / w.cell[0])), w.nx - 1);
+  int i0 = static_cast<int>(std::floor((x + w.half[0] - out) / w.cell[0]));
+  int i1 = static_cast<int>(std::ceil((x + w.half[0] + out) / w.cell[0]));
+  if (w.round) {
+    i1 = std::min(i1, i0 + w.nx - 1);
+  } else {
+    i0 = std::max(i0, 0);
+    i1 = std::min(i1, w.nx - 1);
+  }
   const int j0 = std::max(static_cast<int>(std::floor((y + w.half[1] - out) / w.cell[1])), 0);
   const int j1 = std::min(static_cast<int>(std::ceil((y + w.half[1] + out) / w.cell[1])), w.ny - 1);
   for (int j = j0; j <= j1; ++j) {
@@ -216,7 +230,8 @@ void stir_standing(StandingWater& w, double x, double y, double push, double wid
       const double dx = (i + 0.5) * w.cell[0] - w.half[0] - x;
       const double r2 = (dx * dx + dy * dy) / (wide * wide);
       const double shape = (1 - 0.55 * r2) * libm::exp(-r2);
-      w.was[cell_of(w, i, j)] -= static_cast<float>(push * shape * kStandingStep);
+      w.was[cell_of(w, w.round ? ((i % w.nx) + w.nx) % w.nx : i, j)] -=
+          static_cast<float>(push * shape * kStandingStep);
     }
   }
 }
@@ -246,17 +261,20 @@ void splash_standing(StandingWater& w, const StandingSplash& s) {
     const double rim = s.wide * (jet ? 0.35 * core::next(w.rng) : core::range(w.rng, 0.75, 1.15));
     const double fast = s.speed * core::range(w.rng, jet ? 0.55 : 0.3, jet ? 1.0 : 0.75);
     const double open = fast * (jet ? 0.12 : 0.55) * core::range(w.rng, 0.6, 1.2);
-    const double x = clamp(s.at[0] + c * rim, -w.half[0], w.half[0]);
+    const double wide = w.round ? 1e9 : w.half[0];
+    const double x = clamp(s.at[0] + c * rim, -wide, wide);
     const double y = clamp(s.at[1] + sn * rim, -w.half[1], w.half[1]);
     const double v[3] = {way[0] * fast + c * open, way[1] * fast + sn * open,
                          side * std::max(std::fabs(way[2]) * fast, 0.35 * fast)};
     const double life = core::range(w.rng, 0.42, 0.62) + 0.16 * fast / (1 + 0.2 * fast);
     // It would have flown on; the water draws it back in, a little nearer to where it left.
-    const double tx = clamp(x + 0.42 * v[0] * life, -0.96 * w.half[0], 0.96 * w.half[0]);
-    const double ty = clamp(y + 0.42 * v[1] * life - 0.25 * kDropFall * life * life,
-                            -0.97 * w.half[1], 0.97 * w.half[1]);
+    const double sag = 0.25 * kDropFall * life * life, pulled = 0.4 * kDropFall * life;
+    const double tx = clamp(x + 0.42 * v[0] * life + sag * w.down[0], -0.96 * wide, 0.96 * wide);
+    const double ty =
+        clamp(y + 0.42 * v[1] * life + sag * w.down[1], -0.97 * w.half[1], 0.97 * w.half[1]);
     const double from[3] = {x, y, 0}, to[3] = {tx, ty, 0};
-    const double lands[3] = {0.25 * v[0], 0.25 * v[1] - kDropFall * life * 0.4, -0.9 * v[2]};
+    const double lands[3] = {0.25 * v[0] + pulled * w.down[0], 0.25 * v[1] + pulled * w.down[1],
+                             -0.9 * v[2]};
     for (int k = 0; k < 3; ++k) {
       d.from[k] = static_cast<float>(from[k]);
       d.leaves[k] = static_cast<float>(v[k]);
@@ -303,12 +321,12 @@ void standing_field(const StandingWater& w, std::vector<float>& out) {
       double z = core::lerp(static_cast<double>(w.was[c]), static_cast<double>(w.h[c]), part);
       double close = 0;
       if (!w.held.empty() || !w.crowns.empty()) {
-        const double rim = smoothstep(0, kRimHeld, w.half[0] - std::fabs(x)) *
+        const double rim = (w.round ? 1 : smoothstep(0, kRimHeld, w.half[0] - std::fabs(x))) *
                            smoothstep(0, kRimHeld, w.half[1] - std::fabs(y));
         for (const StandingWater::Held& b : w.held)
           if (b.hold > 1e-3) z += b.side * arms(w, b, x, y, close) * rim;
         for (const StandingCrown& o : w.crowns)
-          z += o.side * crown_at(o, w.time + w.left, x, y) * rim;
+          z += o.side * crown_at(w, o, w.time + w.left, x, y) * rim;
         close *= rim;
       }
       out[c * 4] = static_cast<float>(z);
@@ -317,12 +335,14 @@ void standing_field(const StandingWater& w, std::vector<float>& out) {
   }
   for (int j = 0; j < w.ny; ++j) {
     for (int i = 0; i < w.nx; ++i) {
-      const int l = std::max(i - 1, 0), r = std::min(i + 1, w.nx - 1);
+      const int l = i > 0 ? i - 1 : w.round ? w.nx - 1 : 0;
+      const int r = i + 1 < w.nx ? i + 1 : w.round ? 0 : i;
+      const int between = w.round ? 2 : r - l;
       const int d = std::max(j - 1, 0), u = std::min(j + 1, w.ny - 1);
       const size_t c = cell_of(w, i, j) * 4;
       out[c + 1] = static_cast<float>(
           static_cast<double>(out[cell_of(w, r, j) * 4] - out[cell_of(w, l, j) * 4]) /
-          ((r - l) * w.cell[0]));
+          (between * w.cell[0]));
       out[c + 2] = static_cast<float>(
           static_cast<double>(out[cell_of(w, i, u) * 4] - out[cell_of(w, i, d) * 4]) /
           ((u - d) * w.cell[1]));

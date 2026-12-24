@@ -23,10 +23,10 @@
 //   shoot_portals(water, from, to, ...)      a shot's or a missile's way this frame
 //   cross_portal(water, at, way, ...)        somebody taken by one, or come out of one
 //
-// ge:summary A teleporter's standing water: seen through, mirroring, reaching for whoever comes near
-// ge:keywords render portal teleporter water standing-water reflection refraction volume splash grab
-// ge:keywords create_portal_water set_portals prepare_portal_water encode_portal_water shoot_portals
-// ge:keywords cross_portal PortalLook PortalBody arms threads motes
+// ge:summary A teleporter's standing water: seen through, mirroring, reaching for whoever is near
+// ge:keywords render portal teleporter water standing-water reflection refraction volume splash
+// ge:keywords grab create_portal_water set_portals prepare_portal_water encode_portal_water
+// ge:keywords shoot_portals cross_portal arms threads motes
 // ge:skill render water
 // ge:test tests/render_portal_water_test.cpp
 #pragma once
@@ -44,7 +44,7 @@
 
 namespace ge::render {
 
-inline constexpr size_t kMaxPortalWaters = 4;  // stepped and drawn a frame, the nearest
+inline constexpr size_t kMaxPortalWaters = 4;  // that move at once, the nearest; the rest lie still
 
 // What a portal's water looks like; a game gives its own colours. Lights are in whites: 1 is as
 // bright as a white wall.
@@ -64,7 +64,7 @@ struct PortalLook {
 struct PortalSettings {
   PortalLook look;
   water::StandingSettings water;
-  double see_m = 60;  // portals farther off lie still
+  double see_m = 60;  // portals farther off are drawn lying still
 };
 
 // Somebody near a portal: the middle of the body, world m.
@@ -81,7 +81,7 @@ struct PortalWater {
     uint32_t front = 0;  // the sheet whose frame the water lies in
     int back = -1;       // the other face's
     water::StandingWater water;
-    bool in_view = false;
+    bool in_view = false;  // and one of those that move
   };
   std::vector<Pool> pools;
   glass::Plan plan;  // the portals' sheets, as the glass has them
@@ -103,6 +103,7 @@ struct PortalWater {
   std::vector<float> drop_rows;
 
   wgpu::BindGroupLayout layout, copy_layout;
+  uint32_t rows_held = 0;  // faces `rows` has room for
   uint32_t p_sheet = 0, p_drop = 0, p_copy = 0;
   wgpu::Buffer rows, look, drops, corner;
   wgpu::Texture fields, threads, behind;
