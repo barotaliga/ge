@@ -17,9 +17,9 @@ namespace {
 
 using core::Vec3;
 
-constexpr int32_t kSolidBit = 1;             // a 38 or a 46 brush's contents: stone
-constexpr int32_t kLightThrough = 1 << 29;   // a 46 brush light passes: a pane, a grate
-constexpr float kLookRound = 4;              // units off a sheet its rooms' clusters are taken
+constexpr int32_t kSolidBit = 1;            // a 38 or a 46 brush's contents: stone
+constexpr int32_t kLightThrough = 1 << 29;  // a 46 brush light passes: a pane, a grate
+constexpr float kLookRound = 4;             // units off a sheet its rooms' clusters are taken
 constexpr uint32_t kLeavesMost = 64;
 // Common window glass, for a pane whose picture says nothing of it.
 constexpr uint32_t kPaleSide = 8;
@@ -116,7 +116,8 @@ glass::Picture read(const MapPicture* p, std::span<const uint8_t> palette, Windo
   if (w == 0 || h == 0 || rgba.size() < size_t(w) * h * 4) {
     w = h = kPaleSide;
     rgba.clear();
-    for (uint32_t i = 0; i < w * h; ++i) rgba.insert(rgba.end(), std::begin(kPale), std::end(kPale));
+    for (uint32_t i = 0; i < w * h; ++i)
+      rgba.insert(rgba.end(), std::begin(kPale), std::end(kPale));
   }
   return glass::read_picture(rgba, w, h, how);
 }

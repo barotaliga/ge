@@ -278,8 +278,7 @@ void encode_over_portal(gpu::Device& device, OverDraw& over, const gpu::Pipeline
                         render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                         const wgpu::TextureView& colour, const wgpu::TextureView& depth,
                         const render::FrameGroup& frame) {
-  const uint32_t draws =
-      over.draw.mirrors ? 0 : over.draw.portal_calls - over.draw.scene_calls;
+  const uint32_t draws = over.draw.mirrors ? 0 : over.draw.portal_calls - over.draw.scene_calls;
   if (draws == 0) {
     rec.compute(encoder, "material.over.portal").End();
     return;

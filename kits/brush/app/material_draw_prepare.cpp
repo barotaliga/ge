@@ -344,10 +344,10 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
   if (pass.frame == 0) d.far_units = far_units;
   // Over another frame, that frame's own rows: its depth is what the stages are tested against.
   const bool behind = pass.frame == kSceneFrame;
-  const float(*given)[4] = pass.frame == 0 ? view.clip
-                           : behind        ? view.scene_clip
+  const float(*given)[4] = pass.frame == 0    ? view.clip
+                           : behind           ? view.scene_clip
                            : pass.meshes_only ? view.mirror_clip
-                                           : view.portal_clip;
+                                              : view.portal_clip;
   const float(*clip)[4] = d.over && given != nullptr ? given : rows;
   GpuFrame frame{};
   for (size_t col = 0; col < 4; ++col) {
@@ -773,8 +773,8 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   d.portal_drawn = -1;
   const SkyScene& far_land = view.distance.scene;
   const bool has_scene = far_land.on && (!d.over || view.scene_clip != nullptr);
-  const uint32_t views = 1 + (has_scene ? 1 : 0) +
-                         (!scene.portals.empty() || view.mirror_clip != nullptr ? 1 : 0);
+  const uint32_t views =
+      1 + (has_scene ? 1 : 0) + (!scene.portals.empty() || view.mirror_clip != nullptr ? 1 : 0);
   if ((has_scene || view.mirror_clip != nullptr) && d.views_room < views) {
     make_view_room(device, d, views);
     make_frame_groups(device, d);

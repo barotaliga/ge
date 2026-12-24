@@ -169,8 +169,7 @@ struct OverMirror {
 void prepare_over(gpu::Device& device, OverDraw& over, const MaterialView& eye,
                   const render::FrameUniforms& frame, double white_share,
                   const render::FrameUniforms* portal = nullptr,
-                  const render::FrameUniforms* scene = nullptr,
-                  const OverMirror* mirror = nullptr);
+                  const render::FrameUniforms* scene = nullptr, const OverMirror* mirror = nullptr);
 
 // The mirrored meshes over `colour` and `depth` (the frame's formats; what the engine's own figures
 // were drawn into first): the pass "material.over.glass", none when nothing is mirrored.

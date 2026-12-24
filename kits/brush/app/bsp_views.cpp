@@ -339,8 +339,7 @@ void share_of_view(const BspDraw& draw, BspShare& share, const double eye[3],
     if (!m.leaves.empty()) potentially_visible(m, leaf_at(m, at), &seen);
     share.faces.clear();
     for (uint32_t i = 0; i < c.chunks; ++i)
-      if (c.world[i] == 0 ? share.models
-                          : c.surface[i] < seen.size() && seen[c.surface[i]] != 0)
+      if (c.world[i] == 0 ? share.models : c.surface[i] < seen.size() && seen[c.surface[i]] != 0)
         share.faces.push_back(i);
   }
   for (auto& runs : share.runs) runs.clear();

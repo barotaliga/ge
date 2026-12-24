@@ -4,8 +4,8 @@
 // ge:keywords bsp glass window pane take_panes runs_left prepare_bsp_glass encode_bsp_glass
 // ge:skill brush render
 // ge:test tests/brush_windows_test.cpp
-#include "brush/survey.hpp"
 #include "brush/app/bsp_glass.hpp"
+#include "brush/survey.hpp"
 
 #include <algorithm>
 #include <cmath>

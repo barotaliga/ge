@@ -1,5 +1,5 @@
-// THE WINDOWS OF QUAKE III ARENA'S MAPS: which of its maps' pictures are glass (brush/windows.hpp), so the modern
-// look draws them as real panes that mirror their rooms (r_glass).
+// THE WINDOWS OF QUAKE III ARENA'S MAPS: which of its maps' pictures are glass (brush/windows.hpp),
+// so the modern look draws them as real panes that mirror their rooms (r_glass).
 //
 // ge:summary Which pictures of Quake III Arena's maps are windows, for the modern look's real glass
 // ge:keywords q3 q3-windows window-row window_rows glass pane painted-window r_glass

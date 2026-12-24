@@ -45,16 +45,16 @@ enum class PaneState : uint8_t { home, away, gone };
 struct BspGlass {
   WindowPlan windows;
   render::Glass glass;
-  BspView faces[6];  // over the glass's own face targets
-  BspShare share;    // of the room drawn now
-  BspFaceSky open;   // the sky the rooms' open faces show
+  BspView faces[6];      // over the glass's own face targets
+  BspShare share;        // of the room drawn now
+  BspFaceSky open;       // the sky the rooms' open faces show
   wgpu::Buffer open_of;  // the map's block `open` reads
   bool made = false;
-  bool on = false;                 // this frame's
-  std::vector<PaneState> state;    // a brush model of the map
-  std::vector<uint8_t> left_out;   // a surface: 1 while glass stands in its place
-  std::vector<uint8_t> hidden;     // a sheet
-  std::vector<uint8_t> in_sight;   // a sheet: by the map's visibility, from `sight_leaf`
+  bool on = false;                // this frame's
+  std::vector<PaneState> state;   // a brush model of the map
+  std::vector<uint8_t> left_out;  // a surface: 1 while glass stands in its place
+  std::vector<uint8_t> hidden;    // a sheet
+  std::vector<uint8_t> in_sight;  // a sheet: by the map's visibility, from `sight_leaf`
   uint32_t sight_leaf = ~0u;
   std::vector<render::GlassLamp> lamps;  // the frame's that shine on a pane in sight
 };
@@ -72,16 +72,17 @@ void take_panes(BspDraw& draw, BspGlass& g, bool on);
 std::vector<std::array<uint32_t, 2>> runs_left(const BspDraw& draw, const WindowPlan& windows,
                                                std::span<const PaneState> state);
 
-// The panes of this frame and the face of a room they ask for. `main` the frame's own block, filled;
-// `lamps` the moment's, those behind a wall left out; `bodies` where the figures and things stand (m), one within kMirrorNear of a pane in sight asking
-// for the mirror (`glass.mirror`), as the eye does when `own_body`.
+// The panes of this frame and the face of a room they ask for. `main` the frame's own block,
+// filled; `lamps` the moment's, those behind a wall left out; `bodies` where the figures and things
+// stand (m), one within kMirrorNear of a pane in sight asking for the mirror (`glass.mirror`), as
+// the eye does when `own_body`.
 inline constexpr double kMirrorNear = 12;  // m
 void prepare_bsp_glass(gpu::Device& device, const BspDraw& draw, BspGlass& g,
                        const render::FrameView& view, const render::FrameUniforms& main,
                        std::span<const render::GlassLamp> lamps,
                        std::span<const std::array<double, 3>> bodies, bool own_body);
-// "glass.face", "glass.keep": the room's faces drawn and kept, `sky` (the engine's; null: the map plays its
-// own) past their sky faces. Before the world.
+// "glass.face", "glass.keep": the room's faces drawn and kept, `sky` (the engine's; null: the map
+// plays its own) past their sky faces. Before the world.
 void encode_bsp_glass(const BspDraw& draw, BspGlass& g, const gpu::PipelineSet& pipelines,
                       render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                       const render::Sky* sky);

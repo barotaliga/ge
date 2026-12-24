@@ -525,9 +525,9 @@ bool lit_living(const WorldDraw& f);
 // seconds: for everything a shot leaves, which asks for the same few places over and over.
 void living_light_at(WorldDraw& f, const double at[3], const double* normal, float light[3]);
 // THE WINDOWS (r_glass, world_draw_glass.cpp). `make_world_glass`: the panes with the modern look's
-// other passes at a load. `take_world_glass`: before prepare_bsp and after set_movers, the panes made
-// or made again when r_glass's level changed, and which of the map's own see-through faces they
-// stand in for this frame.
+// other passes at a load. `take_world_glass`: before prepare_bsp and after set_movers, the panes
+// made or made again when r_glass's level changed, and which of the map's own see-through faces
+// they stand in for this frame.
 void make_world_glass(ge::gpu::Device& d, WorldDraw& f);
 void take_world_glass(ge::gpu::Device& d, WorldDraw& f, const ba::Options& o);
 // The panes for this frame's eye, after the frame's block is staged: `drawn` the models as placed,

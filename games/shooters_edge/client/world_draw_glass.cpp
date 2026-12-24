@@ -109,7 +109,7 @@ bool prepare_world_glass(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
       s.lamp.light[k] = float(g.colour[k]);
       far2 += (g.pos[k] - view.eye[k]) * (g.pos[k] - view.eye[k]);
     }
-    s.lamp.size = 0.4 * g.core;  // a burst's bright middle, not a point
+    s.lamp.size = 0.18 * g.core;  // a burst's bright middle, not a point
     s.lamp.in_white = true;
     s.lamp.image = kGlint;
     s.worth = std::max({g.colour[0], g.colour[1], g.colour[2]}) / far2;

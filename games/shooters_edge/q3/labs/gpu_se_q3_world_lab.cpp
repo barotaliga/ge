@@ -1021,7 +1021,9 @@ void run(gl::Lab& lab) {
       }
       v.map = map_name;
       v.id = map_name + "-eye-" + std::to_string(views.size());
-      for (int k = 0; k < 3; ++k) v.eye.eye[k] = float(n[k]);
+      for (int k = 0; k < 3; ++k) v.eye.eye[k] = v.origin[k] = float(n[k]);
+      v.origin[2] -= kStandingEye;  // the staged figures stand on the same floor
+      v.eye_height = kStandingEye;
       v.eye.yaw = float(n[3]);
       v.eye.pitch = float(n[4]);
       views.push_back(std::move(v));
@@ -1294,6 +1296,14 @@ void run(gl::Lab& lab) {
         cl::draw_world(d, *world, earlier, fx, nullptr, 1.0 / 20, overlay, out.view);
       }
       if (things || by_rules || bare) fx.q3 = &scene;
+      for (const cl::Q3SceneFigure& figure : scene.figures) {  // what the window's step hands on
+        cl::Placed at;
+        at.origin = figure.origin;
+        if (figure.own)
+          fx.self = at, fx.has_self = true;
+        else
+          fx.game_bodies.push_back(at);
+      }
       // Twice: the modern frame's history (its exposure, its temporal filter) settles on the eye.
       // --settle: the frames before, for what a view gathers over many (the panes' kept rooms).
       for (int left = l == &kLooks[0] ? 0 : int(lab.arg_num("settle")); left > 0; --left) {
