@@ -30,7 +30,7 @@
 // ge:keywords world-extras water lava slime liquids flames torches wind
 // ge:keywords underwater warped-liquids planar-mirror bsp-views pool-wind
 // ge:keywords wade_extras wading r_wade plunge splash fireball lava-ball
-// ge:keywords swim_extras swimmer wake stroke water-entry crater crown ragdoll-splash
+// ge:keywords swim_extras swimmer wake stroke water-entry crater ragdoll-splash
 // ge:keywords classicenhance switches r_water r_lava r_slime r_flames r_shadows_live
 // ge:keywords bonfires r_bonfires sparks extras_births r_water_quality water-stop
 // ge:keywords r_heathaze r_fumes stir_extras extras_level_at heat-haze fumes
@@ -122,8 +122,8 @@ void wade_extras(WorldExtras& x, std::span<const Placed> models,
 // THE WATER ROUND THE FIGURES (the modern look's water): every figure by a water body this frame
 // (`figures`, world_models.hpp's figure_boxes: the players, the local one among them, the monsters,
 // the gibs, the limp bodies), at `t_s`: one whose feet go through the surface opens a crater with
-// its ring and throws a crown of drops, then a jet as it closes (water/entry.hpp, by its weight
-// and speed; a body tossed up out of it a ring and a curtain); one in it with its head at the
+// its ring (water/entry.hpp, by its weight and speed; a body tossed up out of it a ring alone), no
+// drops thrown up; one in it with its head at the
 // surface leaves the rings of its strokes behind it while it moves (water/wake.hpp's wake_trail,
 // the Kelvin wake of its length and draught), and a small ring now and then treading water. The
 // rings run on across a pool's seams as a shot's do.
