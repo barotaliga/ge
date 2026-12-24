@@ -157,7 +157,6 @@ fn trace_any(o: vec3f, d: vec3f, t_min: f32, t_max: f32) -> bool {
   while (top > 0u) {
     top -= 1u;
     let n = trace_nodes[stack[top]];
-    // probe: a node visited
     if (trace_enter(n, o, inv, t_min, t_max) >= kTraceMiss) {
       continue;
     }
@@ -215,7 +214,6 @@ fn trace_nearest(o: vec3f, d: vec3f, t_min: f32, t_max_in: f32) -> TraceHit {
   while (top > 0u) {
     top -= 1u;
     let n = trace_nodes[stack[top]];
-    // probe: a node visited
     let first = bitcast<u32>(n.lo.w);
     let count = bitcast<u32>(n.hi.w);
     if (count > 0u) {

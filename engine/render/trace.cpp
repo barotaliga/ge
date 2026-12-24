@@ -134,10 +134,13 @@ std::vector<TraceProbeHit> probe_trace(gpu::Device& device, const TraceScene& sc
   wgpu::ComputePipelineDescriptor desc{};
   desc.label = "trace.probe";
   desc.layout = make_pipeline_layout(device, "trace.probe", {layout, scene.layout});
+  // The walk with every node it reads counted, in this shader alone.
   std::string text{wgsl::trace_probe};
-  constexpr std::string_view kVisit = "// probe: a node visited";
-  for (size_t at = text.find(kVisit); at != text.npos; at = text.find(kVisit, at)) {
-    text.replace(at, kVisit.size(), "trace_visits += 1u;");
+  constexpr std::string_view kRead = "let n = trace_nodes[stack[top]];";
+  constexpr std::string_view kCount = "trace_visits += 1u; ";
+  for (size_t at = text.find(kRead); at != text.npos;
+       at = text.find(kRead, at + kCount.size() + kRead.size())) {
+    text.insert(at, kCount);
   }
   desc.compute.module = gpu::create_shader(device, text, "trace_probe");
   desc.compute.entryPoint = "probe_main";
