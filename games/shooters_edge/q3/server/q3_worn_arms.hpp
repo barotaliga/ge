@@ -20,7 +20,8 @@
 // Nine of ours (`se`, `cr_items se`), one in each slot: the power saw in the gauntlet's, the double
 // shotgun in the shotgun's, the room clearer in the BFG's, the others in their namesakes'
 // (classic/own_arsenal.hpp's kOwnInQ3). They fire by their rows (`by_row`), hit by Quake III
-// Arena's own set, and look and sound by the slot's own effects. Team Arena's own guns stay its.
+// Arena's own set, and look and sound by the slot's own effects. Team Arena's own guns fire as
+// they do there and look like ours (kOwnInQ3Packs).
 //
 // A game whose module lends its things at run time (Return to Castle Wolfenstein's, `rtcw`) has its
 // wear made from them (q3_lent_wear.hpp): eight of its weapons, fired by their rows too.
@@ -76,7 +77,8 @@ struct Q3Wear {
   // Quake III Arena's own).
   const ge::classic::Q3WornItems* items = nullptr;
   // Ours in each weapon's slot, by name (classic/own_weapons.hpp); empty: none of ours.
-  std::string_view own[ge::classic::kQ3WeaponCount] = {};
+  // Team Arena's three among them, which fire as Team Arena's: they have no row in `arm`.
+  std::string_view own[ge::classic::kQ3TeamArenaWeaponCount] = {};
   // Its rows say all a shot is (`q3_row_blast`); false: the shots of its kind keep their game's
   // numbers.
   bool by_row = false;
@@ -87,7 +89,8 @@ struct Q3Wear {
 // that player's state, team and all.
 constexpr bool q3_holds_ours(const Q3Wear* wear, const ge::classic::Q3PlayerState& me) {
   return wear != nullptr && me.weapon > ge::classic::kQ3WeaponNone &&
-         me.weapon < ge::classic::kQ3WeaponCount && !wear->own[size_t(me.weapon)].empty() &&
+         me.weapon < ge::classic::kQ3TeamArenaWeaponCount &&
+         !wear->own[size_t(me.weapon)].empty() &&
          me.persistant[ge::classic::kQ3PersTeam] != ge::classic::kQ3TeamSpectator;
 }
 
@@ -205,6 +208,8 @@ constexpr Q3Wear q3_wear_own() {
   w.items = &ge::classic::kQ3WornOwn;
   for (int n = 0; n < ge::classic::kQ3WeaponCount; ++n)
     if (kQ3SlotsAsOwn[n] > 0) w.own[n] = ge::classic::kOwnInQ3[kQ3SlotsAsOwn[n] - 1];
+  for (size_t k = 0; k < std::size(ge::classic::kOwnInQ3Packs); ++k)
+    w.own[size_t{ge::classic::kQ3WeaponCount} + k] = ge::classic::kOwnInQ3Packs[k];
   w.by_row = true;
   return w;
 }

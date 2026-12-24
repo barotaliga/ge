@@ -129,7 +129,7 @@ TEST(a_gun_moved_by_the_player_leaves_the_shoulders_behind) {
 TEST(the_sets_frames_fit_one_storage_buffer) {
   size_t bytes = 0;
   for (const vm::HeldModel& m : models())
-    for (const vm::HeldFrame& f : m.frames) bytes += f.positions.size() / 3 * 32;
+    for (const vm::HeldFrame& f : m.frames) bytes += f.positions.size() / 3 * se::kPoseVertexBytes;
   CHECK(bytes < size_t{128} << 20);
 }
 
