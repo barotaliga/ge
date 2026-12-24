@@ -278,6 +278,12 @@ ge::classic::WeaponState read_weapon_state(gn::Reader& r) {
   return s;
 }
 
+// The model a player is sent with: one past 255 goes only under model-double (a client without it
+// draws the player's own figure, 0), its bit 256 on the skin's high bit.
+int player_model(const PlayerState& p, const Ext& ext) {
+  return p.modelindex > 255 && !ext.has(ExtFamily::x, kXModelDbl) ? 0 : p.modelindex;
+}
+
 }  // namespace
 
 uint32_t playerinfo_flags(const PlayerState& p, const Ext& ext) {
@@ -287,8 +293,9 @@ uint32_t playerinfo_flags(const PlayerState& p, const Ext& ext) {
   if (static_cast<int>(p.velocity.x) != 0) f |= kPfVelocity1;
   if (static_cast<int>(p.velocity.y) != 0) f |= kPfVelocity2;
   if (static_cast<int>(p.velocity.z) != 0) f |= kPfVelocity3;
-  if (p.modelindex != 0) f |= kPfModel;
-  if (p.skin != 0 || p.modelindex > 255) f |= kPfSkin;
+  const int model = player_model(p, ext);
+  if (model != 0) f |= kPfModel;
+  if (p.skin != 0 || model > 255) f |= kPfSkin;
   if (p.effects != 0) f |= kPfEffects;
   if (p.has_weaponframe) f |= kPfWeaponFrame;
   if (p.dead) f |= kPfDead;
@@ -320,8 +327,9 @@ void write_playerinfo(gn::Writer& w, const PlayerState& p, const Ext& ext) {
   if (f & kPfVelocity1) write_short(w, static_cast<int>(p.velocity.x));
   if (f & kPfVelocity2) write_short(w, static_cast<int>(p.velocity.y));
   if (f & kPfVelocity3) write_short(w, static_cast<int>(p.velocity.z));
-  if (f & kPfModel) write_byte(w, p.modelindex & 255);
-  if (f & kPfSkin) write_byte(w, (p.skin & 127) | (p.modelindex > 255 ? 128 : 0));
+  const int model = player_model(p, ext);
+  if (f & kPfModel) write_byte(w, model & 255);
+  if (f & kPfSkin) write_byte(w, (p.skin & 127) | (model > 255 ? 128 : 0));
   if (f & kPfEffects) write_byte(w, p.effects);
   if (f & kPfWeaponFrame) {
     write_byte(w, p.weaponframe);

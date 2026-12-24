@@ -23,7 +23,7 @@ place the player stands, the room's reverb, the soundtrack, the menu's clicks, a
 | Shell | `games/shooters_edge/profiles/remix_sounds.hpp` | Remix's sound pairs by role |
 | Classic | `games/shooters_edge/q2/defs/q2_footsteps.hpp` | Footsteps by surface: a texture's `.mat` material, its step set, the surface under the stepper, never the same step twice running |
 | Classic | `games/shooters_edge/q2/defs/q2_loop_merge.hpp` | Copies of one looped sound merged into one voice, each ear held to full: Quake II's entity loops (`al_merge_looping`), Quake's level loops (always) |
-| Classic | `games/shooters_edge/classic/loop_law.hpp` | How far a game's entity loops carry, by the law its adapter states (`GameAdapter::loops`): whole within a distance, then down a part a unit; copies of one recording one voice, as loud as they are together |
+| Classic | `games/shooters_edge/classic/loop_law.hpp` | How far a game's entity loops carry, by the law its adapter states (`GameAdapter::loops`): whole within a distance, then down a part a unit; copies of one recording one voice, as loud as they are together; the same line for its sounds played once (`GameAdapter::once`) |
 | Classic | `games/shooters_edge/classic/content/soundtrack.hpp` (`music_file`) | A track by its file's name under `music/` (`ogg play <name>`, a server's music by text) |
 
 ## Each game's

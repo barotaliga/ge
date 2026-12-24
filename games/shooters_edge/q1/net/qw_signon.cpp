@@ -154,6 +154,7 @@ void cmd_prespawn(QwServer& s, int slot, int n) {
   QwClient& c = s.clients[slot];
   const WireCtx ctx = ctx_of(c);
   const bool v2 = c.ext.has(ExtFamily::x, kXSpawnStatic2);
+  const bool wide = c.ext.has(ExtFamily::x, kXModelDbl);
   const int statics = static_cast<int>(s.game->statics.size());
   std::vector<const EntityState*> bases;
   for (const EntityState& b : s.baselines)
@@ -167,18 +168,10 @@ void cmd_prespawn(QwServer& s, int slot, int n) {
     SvcMsg m;
     if (i < statics) {
       const sv::StaticEntity& st = s.game->statics[static_cast<size_t>(i)];
+      if (st.modelindex > 255 && !(v2 && wide)) continue;  // no name for it in his list
       if (v2) {
         m.id = svc::spawnstatic2;
-        EntityRecord r;
-        r.state.modelindex = st.modelindex;
-        r.state.frame = static_cast<int>(st.frame);
-        r.state.colormap = static_cast<int>(st.colormap);
-        r.state.skin = static_cast<int>(st.skin);
-        r.state.origin = st.origin;
-        r.state.angles = st.angles;
-        const sv::WorldStatic look = sv::world_static(st);
-        entity_look(r.state, look.alpha, look.scale, look.colormod);
-        m.ents.push_back(r);
+        m.ents.push_back(static_record(st));
       } else {
         m.id = svc::spawnstatic;
         m.ints = {st.modelindex, static_cast<int>(st.frame), static_cast<int>(st.colormap),
@@ -188,15 +181,17 @@ void cmd_prespawn(QwServer& s, int slot, int n) {
       write_svc(w, m, ctx);
     } else if (i < statics + nb) {
       const EntityState& b = *bases[static_cast<size_t>(i - statics)];
-      if (v2 || b.modelindex > 255) {
+      if (v2 || (wide && b.modelindex > 255)) {
         m.id = svc::spawnbaseline2;
         m.ints = {b.number};
         EntityRecord r;
         r.state = b;
+        if (!wide && b.modelindex > 255) r.state.modelindex = 0;
         m.ents.push_back(r);
       } else {
         m.id = svc::spawnbaseline;
-        m.ints = {b.number, b.modelindex, b.frame, b.colormap, b.skin};
+        // A model past his list is told as none: he is not sent the entity while it wears it.
+        m.ints = {b.number, b.modelindex > 255 ? 0 : b.modelindex, b.frame, b.colormap, b.skin};
         m.floats = {b.origin.x, b.angles.x, b.origin.y, b.angles.y, b.origin.z, b.angles.z};
       }
       write_svc(w, m, ctx);

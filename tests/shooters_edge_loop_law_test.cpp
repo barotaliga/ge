@@ -10,6 +10,7 @@
 #include <cmath>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "audio/synth.hpp"
@@ -109,6 +110,35 @@ TEST(copies_of_one_loop_are_one_voice_as_loud_as_they_are_together) {
   r.loop(5, {0, 500, 0}), r.loop(6, {0, 500, 0}), r.loop(7, {0, -500, 0});
   const Room::Ears e = r.hear();
   CHECK_MSG(e.left > 1.2 * e.right && e.right > 0, std::to_string(e.left / e.right));
+}
+
+TEST(a_sound_of_quake_iiis_played_once_carries_as_far_as_its_loops) {
+  if (q3().once == nullptr) ge::test::skip("this build has no Quake III Arena (SE_GAMES)");
+  const auto shot = [](const cl::GameAdapter& game, int entity, float away) {
+    Room r(game);
+    cl::DemoSound d;
+    d.entity = entity, d.sound = 1, d.channel = 2, d.origin = {away, 0, 0};
+    r.sounds.frame(r.s, {}, {}, 1, 0.01f);  // where the listener stands, and who it is
+    r.sounds.frame(r.s, {&d, 1}, {}, 1, 0.01f);
+    std::vector<float> out(size_t{2} * 4800);  // a tenth of a second, half of the recording
+    r.synth.render(out.data(), 4800);
+    double sum = 0;
+    for (const float v : out) sum += double(v) * double(v);
+    return std::sqrt(sum);
+  };
+  const double whole = shot(q3(), 1, 0);  // the listener's own
+  CHECK(whole > 0);
+  CHECK(std::abs(shot(q3(), 1, 700) / whole - 1) < 0.01);
+  for (const auto& [away, part] :
+       {std::pair{80.f, 1.0}, {330.f, 0.8}, {830.f, 0.4}, {1280.f, 0.04}}) {
+    const double got = shot(q3(), 5, away) / whole;
+    CHECK_MSG(std::abs(got - part) < 0.01, std::to_string(away) + ": " + std::to_string(got));
+  }
+  CHECK(shot(q3(), 5, 1340) < 1e-6);
+  // A game that states no law keeps the sound message's: half at 500 units.
+  cl::GameAdapter plain = q3();
+  plain.once = nullptr;
+  CHECK(std::abs(shot(plain, 5, 500) / whole - 0.5) < 0.01);
 }
 
 TEST(the_law_shares_a_loop_between_the_ears_and_ends_at_its_reach) {

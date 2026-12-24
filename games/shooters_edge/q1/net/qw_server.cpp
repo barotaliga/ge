@@ -556,6 +556,19 @@ void entity_look(EntityState& st, float alpha, float scale, const float colormod
   for (int c = 0; c < 3; c++) st.colormod[c] = look_byte(colormod[c] * 32, 0);
 }
 
+EntityRecord static_record(const sv::StaticEntity& st) {
+  EntityRecord r;
+  r.state.modelindex = st.modelindex;
+  r.state.frame = static_cast<int>(st.frame);
+  r.state.colormap = static_cast<int>(st.colormap);
+  r.state.skin = static_cast<int>(st.skin);
+  r.state.origin = st.origin;
+  r.state.angles = st.angles;
+  const sv::WorldStatic look = sv::world_static(st);
+  entity_look(r.state, look.alpha, look.scale, look.colormod);
+  return r;
+}
+
 void status_players(const QwServer& s, std::vector<gn::StatusPlayer>& out) {
   out.clear();
   for (int i = 0; i < sh::kMaxClients; i++) {
