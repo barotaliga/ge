@@ -45,7 +45,7 @@ so `SoloThing::spun_up`, or a stand round a corner in the plan, saves him most o
 | chateau | 0, 3, 22, 10 = 35 | 1, 4, 0, 11 = 16 | 23 |
 | sfm | 124 in all | 7, 1, 5, 5 = 18 | 38 |
 | dig | 4, 0, 34, 61 = 99 | 0, 4, 5, 11 = 20 | 121 |
-| all 88 runs | 995, boss2 on skill 3 not ending | 678, all 88 end | 1,380 |
+| all 88 runs | 995 and one run that did not end | 678, all 88 end | 1,380 |
 
 What did it:
 
