@@ -428,8 +428,9 @@ void weapon_kick(Q2Server& s, int slot, int w, sh::Vec3f forward) {
 void fire(Q2Server& s, int slot, int shots) {
   Q2Player& p = s.players[slot];
   const int w = p.hand.weapon;
+  const gc::Q2Pack pack = kSqWeapons[w].pack;
   if (sq_lent_arm(s.lent, w) != nullptr) return lent_fire(s, slot, shots);
-  if (kSqWeapons[w].pack == gc::Q2Pack::ground_zero) return gz_fire(s, slot, shots);
+  if (pack == gc::Q2Pack::ground_zero) return gz_fire(s, slot, shots);
   if (sq_quake_weapon(w)) return quake_fire(s, slot, shots);
   if (sq_arena_weapon(w)) return arena_fire(s, slot, shots);
   // The phalanx's second ball (its frame then 9) makes no flash and no noise of its own.
