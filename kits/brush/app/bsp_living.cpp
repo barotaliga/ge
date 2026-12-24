@@ -164,9 +164,11 @@ std::vector<uint32_t> other_faces(const Scene& scene, std::span<const Place> pla
 
 // The curved faces, the loose meshes and the bent flat faces of the world as triangles with
 // vertices of their own, each lit by its own sheet: their places here, their vertices in
-// `corners`. The shared ones are marked in `places`, so the world's draw leaves them out.
+// `corners`. The shared ones are marked in `places`, so the world's draw leaves them out, and their
+// surfaces in `loose`, so a view that draws a share of the map knows it needs these too.
 std::vector<Place> corner_places(const Scene& scene, const LivingLight& light,
-                                 std::vector<Place>& places, std::vector<DrawVertex>& corners) {
+                                 std::vector<Place>& places, std::vector<DrawVertex>& corners,
+                                 std::vector<uint8_t>& loose) {
   std::vector<Place> out;
   const MapScene& w = light.world;
   const size_t faces = std::min(scene.face_runs.size(), w.flat.size());
@@ -183,6 +185,7 @@ std::vector<Place> corner_places(const Scene& scene, const LivingLight& light,
     size_t held = 0;
     while (tri + held < w.surface.size() && w.surface[tri + held] == f) ++held;
     if (held == 0 || held != count / 3) continue;  // left out, or drawn otherwise than it is lit
+    loose[f] = 1;
     for (uint32_t i = first; i + 2 < first + count; i += 3, ++tri) {
       Place at{{0, 0}, {0, 0, 0, -1}};
       r::RelightSheet sheet{};
@@ -499,7 +502,8 @@ void set_bsp_living(gpu::Device& device, BspDraw& d, std::shared_ptr<const Livin
   std::vector<Place> places = face_places(*d.scene, *l.light);
   mark_painted(*d.scene, places);
   std::vector<DrawVertex> corners;
-  const std::vector<Place> curves = corner_places(*d.scene, *l.light, places, corners);
+  l.loose.assign(d.scene->map.surfaces.size(), 0);
+  const std::vector<Place> curves = corner_places(*d.scene, *l.light, places, corners, l.loose);
   l.curve_vertices = static_cast<uint32_t>(corners.size());
   l.curves = l.curve_corners = nullptr;
   if (!corners.empty()) {
@@ -616,7 +620,7 @@ void draw_living_faces(const BspDraw& d, const gpu::PipelineSet& pipelines,
     pass.DrawIndexedIndirect(d.cull.args, cull_args_at(kSolid));
   else
     pass.DrawIndexed(d.range[kSolid][1], 1, d.range[kSolid][0], 0, 0);
-  if (l.curve_vertices > 0 && (share == nullptr || share->curved)) {
+  if (l.curve_vertices > 0 && (share == nullptr || share->loose)) {
     pass.SetVertexBuffer(0, l.curve_corners);
     pass.SetVertexBuffer(1, l.curves);
     pass.Draw(l.curve_vertices, 1, 0, 1);

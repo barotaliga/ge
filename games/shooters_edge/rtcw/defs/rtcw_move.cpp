@@ -296,7 +296,11 @@ void duck(Step& s) {
     ps.view_height = static_cast<int32_t>(ps.stand_view_height);
     return;
   }
-  if (s.m.cmd.up_move < 0) {
+  const sh::BodyBoxes* body = s.m.body;
+  if (body != nullptr && !body->crouches) ps.move_flags &= ~kRtcwFlagDucked;
+  const bool may = body == nullptr ||
+                   (body->crouches && (body->crouch_in_air || ps.ground_entity != kRtcwEntityNone));
+  if (s.m.cmd.up_move < 0 && may) {
     ps.move_flags |= kRtcwFlagDucked;
   } else if (ps.move_flags & kRtcwFlagDucked) {
     const Vec3f at = vec(ps.origin);
@@ -344,7 +348,7 @@ void sprint(Step& s) {
   const RtcwCommand& cmd = s.m.cmd;
   int32_t& power = ps.powerups[s.n.power_no_fatigue];
   const bool wish = cmd.forward_move != 0 || cmd.right_move != 0;
-  const bool running = (cmd.buttons & kRtcwButtonSprint) && wish &&
+  const bool running = (cmd.buttons & kRtcwButtonSprint) && wish && s.worn_ground() == nullptr &&
                        !(ps.move_flags & kRtcwFlagDucked) && (s.multi() || s.m.water_level == 0);
   const float rest = 500 * s.seconds;
   const auto add = [&](float by) {

@@ -344,15 +344,15 @@ void share_of_view(const BspDraw& draw, BspShare& share, const double eye[3],
   }
   for (auto& runs : share.runs) runs.clear();
   share.in_view = 0;
-  share.curved = false;
+  share.loose = false;
   for (const uint32_t i : share.faces) {
     const bool moves = c.world[i] == 0 && c.model[i] < c.moves.size();
     if (moves && c.moves[c.model[i]][3] != 0) continue;  // gone, or not standing
     const GpuChunk g = moves ? chunk_now(c, i) : c.placed[i];
     if (!box_may_show(planes, eye, g.lo, g.hi)) continue;
     ++share.in_view;
-    const SurfaceKind kind = draw.scene->map.surfaces[c.surface[i]].kind;
-    share.curved |= kind == SurfaceKind::patch || kind == SurfaceKind::mesh;
+    if (draw.living && c.surface[i] < draw.living->loose.size())
+      share.loose |= draw.living->loose[c.surface[i]] != 0;
     auto& runs = share.runs[g.info[0]];
     if (!runs.empty() && runs.back()[0] + runs.back()[1] == g.first)
       runs.back()[1] += g.count;

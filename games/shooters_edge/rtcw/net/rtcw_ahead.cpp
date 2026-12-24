@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "shooters_edge/rtcw/client/rtcw_grounds.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_pickup.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
@@ -22,10 +23,9 @@ using ge::shooter::Vec3f;
 
 namespace {
 
-template <RtcwRelease kRelease>
+template <RtcwRelease kRelease, bool kCapsule>
 gc::RtcwTrace swept(void* ctx, Vec3f start, Vec3f mins, Vec3f maxs, Vec3f end, int32_t pass,
                     int32_t mask) {
-  constexpr bool kCapsule = kRelease == RtcwRelease::kSingle;
   const server::RtcwTrace t = ge::gen3::solids_trace(*static_cast<const RtcwSolids<kRelease>*>(ctx),
                                                      start, mins, maxs, end, pass, mask, kCapsule);
   return {.all_solid = t.all_solid,
@@ -140,6 +140,20 @@ void RtcwAheadGame<kRelease>::took(Ahead& /*p*/, const gc::RtcwEntityState& e, P
     armed_with(ps, item.tag);
 }
 
+// The ground round an objective is marked by a brush the maps have as solid as a wall and the
+// server lets everyone through: it is not in a guess's way either.
+template <RtcwRelease kRelease>
+void open_grounds(const typename RtcwAheadGame<kRelease>::End& end,
+                  const typename RtcwAheadGame<kRelease>::Snap& snap,
+                  RtcwSolids<kRelease>& solids) {
+  for (int i = 0; i < snap.entity_count; ++i) {
+    const gc::RtcwEntityState& e = end.stream.entity(snap, i);
+    if (e.type != client::kRtcwTypeGround) continue;
+    std::erase_if(solids.solids,
+                  [&e](const ge::gen3::RunSolid& s) { return s.number == e.number; });
+  }
+}
+
 template <RtcwRelease kRelease>
 void RtcwAheadGame<kRelease>::move(Ahead& p, const End& end, const Snap& snap, PlayerState& ps,
                                    Beside& keep, const RtcwCommand& command) {
@@ -150,12 +164,22 @@ void RtcwAheadGame<kRelease>::move(Ahead& p, const End& end, const Snap& snap, P
   m.no_footsteps = p.silent;
   m.no_weapon_clips = p.no_clips;
   m.worn = p.worn;
-  if (kRelease == RtcwRelease::kMulti) {
+  if constexpr (kRelease == RtcwRelease::kMulti) {
+    open_grounds<kRelease>(end, snap, *p.solids);
     m.trace_mask = stopped_by(ps);
     m.auto_reload = p.reloads;
   }
-  const gc::RtcwWorld world{p.solids, swept<kRelease>, stands_in<kRelease>};
-  gc::rtcw_move(ps, keep, m, world, p.rules);
+  m.body = p.body;
+  m.physics = p.physics;
+  if (p.physics != nullptr) {
+    const server::RtcwRulesHeld held(p.tracer, p.physics->collision().trace_rules);
+    const gc::RtcwWorld world{p.solids, swept<kRelease, false>, stands_in<kRelease>};
+    gc::rtcw_move(ps, keep, m, world, p.rules);
+  } else {
+    constexpr bool kCapsule = kRelease == RtcwRelease::kSingle;
+    const gc::RtcwWorld world{p.solids, swept<kRelease, kCapsule>, stands_in<kRelease>};
+    gc::rtcw_move(ps, keep, m, world, p.rules);
+  }
   if constexpr (kRelease == RtcwRelease::kMulti) {
     const bool may = ps.stats[gc::kRtcwStatHealth] > 0 && ps.move_type == gc::kRtcwMoveNormal;
     if (p.items && may)

@@ -47,6 +47,8 @@ constexpr gs::GameRule kRules[] = {
     {"sv_save", "The saved game the server starts from, by its name.", nullptr,
      "empty (the default): the level sv_map names, from its start", false, "loadgame savegame"},
     {"sv_wear", sv::kRtcwWearHelp, nullptr, sv::kRtcwWearValues},
+    {"sv_physics", sv::kRtcwPhysicsHelp, nullptr, sv::kRtcwWearValues},
+    {"sv_body", sv::kRtcwBodyHelp, nullptr, sv::kRtcwWearValues},
     {"cheats", "Whether the first level is served with the cheats on, as spdevmap serves one.",
      nullptr, "0: no cheats (the default); 1: cheats, set at start", false, "spdevmap sv_cheats"},
 };
@@ -229,6 +231,8 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->config.host.node_seed = uint64_t(c.seed) + 1;
   g->config.rules.game_type = gc::kRtcwGameSingle;
   g->config.rules.wear = rule("sv_wear");
+  g->config.rules.physics = rule("sv_physics");
+  g->config.rules.body = rule("sv_body");
   g->config.rules.cheats = c.cheats != 0 || rule("cheats") == "1";
   g->config.seed = c.seed;
   g->config.host_name = c.hostname;
@@ -345,6 +349,8 @@ bool configured(void* game, const gs::ServerConfig& c, std::string& /*error*/) {
   Game& g = of(game);
   if (const auto it = c.rules.find("g_gameskill"); it != c.rules.end() && !it->second.empty())
     g.skill = std::clamp(std::atoi(it->second.c_str()), 0, kSkillMost);
+  const auto physics = c.rules.find("sv_physics");
+  g.serve.rules.set.physics = physics != c.rules.end() ? physics->second : std::string();
   if (c.cheats != g.told.cheats) g.serve.rules.set.cheats = c.cheats != 0;
   for (std::string& line : settings_for_the_next_start(g.told, c))
     g.said.push_back(std::move(line));

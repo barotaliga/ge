@@ -29,6 +29,7 @@
 #include "gen3/run_ahead.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_arms.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_move.hpp"
 #include "shooters_edge/rtcw/net/rtcw_net.hpp"
 #include "shooters_edge/rtcw/server/rtcw_space.hpp"
 
@@ -67,6 +68,9 @@ template <RtcwRelease kRelease>
 struct RtcwAhead : ge::gen3::RunAhead<RtcwAheadGame<kRelease>> {
   ge::classic::RtcwMoveRules rules{.release = kRelease};  // as the server told them
   const ge::classic::RtcwWorn* worn = nullptr;            // whose weapons it said ours fire as
+  const ge::classic::RtcwWornMove* physics = nullptr;     // and move as (`sv_physics`)
+  const ge::shooter::BodyBoxes* body = nullptr;           // and whose box it said we have
+  ge::brush::BrushTracer* tracer = nullptr;               // what sweeps the map in `solids`
   bool reloads = true;                    // the player's own setting, as the server was told it
   int32_t fixed_ms = 0;                   // its moves are cut into this; 0: whole
   bool silent = false, no_clips = false;  // the server's settings

@@ -24,6 +24,9 @@ using ge::detail::sub;
 
 namespace {
 
+constexpr double kPartReach = 0.3;     // of its height: what lies round a part's middle
+constexpr uint32_t kMostLeaves = 128;  // a body in more is taken as seen
+
 Vec3 unit(const Vec3& n, double sign) {
   const double l = length(n);
   return l > 1e-15 ? mul(n, sign / l) : Vec3{0, 1, 0};
@@ -74,6 +77,29 @@ Coarse thin_stumps(const rg::Carving& g, uint32_t step, std::vector<uint32_t>& t
 }
 
 }  // namespace
+
+bool fallen_in_sight(const Fallen& b, const ge::brush::Map& map, std::span<const uint8_t> sight) {
+  if (map.pvs.empty() || sight.size() < map.row_bytes || b.corpse.parts == 0) return true;
+  constexpr double kUnits = 1 / ge::brush::kUnitM;
+  const double reach = kPartReach * b.corpse.height * b.scale;
+  float lo[3], hi[3];
+  for (int32_t i = 0; i < b.corpse.parts; i++) {
+    const Vec3 p = out_of_body(b, b.corpse.part[size_t(i)].at.p);
+    const double at[3] = {p.x, p.z, p.y};  // the map's own axes, z up
+    for (int k = 0; k < 3; k++) {
+      const auto low = float((at[k] - reach) * kUnits), high = float((at[k] + reach) * kUnits);
+      lo[k] = i == 0 ? low : std::min(lo[k], low);
+      hi[k] = i == 0 ? high : std::max(hi[k], high);
+    }
+  }
+  std::array<uint32_t, kMostLeaves> leaves;
+  const uint32_t n = ge::brush::box_leaves(map, lo, hi, leaves.data(), kMostLeaves);
+  if (n > kMostLeaves) return true;
+  return std::any_of(leaves.begin(), leaves.begin() + n, [&](uint32_t leaf) {
+    const int32_t c = map.leaves[leaf].cluster;
+    return c >= 0 && c < map.clusters && (sight[size_t(c) / 8] >> (c % 8) & 1) != 0;
+  });
+}
 
 bool cut_fallen(const Fallen& b, FallenShape& s) {
   if (s.body == b.serial && s.cut == b.cut && s.hangs == b.hangs) return false;

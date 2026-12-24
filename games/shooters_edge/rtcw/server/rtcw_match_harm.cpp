@@ -17,6 +17,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_items.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_flags.hpp"
@@ -154,7 +155,8 @@ void rtcw_match_die(RtcwGameRules& r, const RtcwBlow& blow) {
   if (ps.persistant[kRtcwMpKeptMountedGun] != 0) r.match.players[size_t(blow.target)].held = 0;
   rtcw_match_let_go(r, blow.target);
   std::fill(std::begin(ps.powerups), std::end(ps.powerups), 0);
-  ps.maxs[2] = e.r.maxs.z = kLyingTop;
+  const sh::BodyBoxes* body = sh::body_boxes(r.set.body);
+  ps.maxs[2] = e.r.maxs.z = body != nullptr ? body->dead_top : kLyingTop;
   e.r.contents = gc::kRtcwCorpse;
   // It lies level, facing whoever did it.
   ps.view_angles[2] = 0;

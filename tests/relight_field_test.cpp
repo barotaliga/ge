@@ -798,3 +798,36 @@ TEST(the_mood_does_not_put_the_sky_out) {
   CHECK(free[0] > 0.3f);
   CHECK_MSG(held[0] > 0.8f * free[0], std::to_string(held[0]) + " of " + std::to_string(free[0]));
 }
+
+// A room whose map has it lit by something no lamp stands for is as bright as painted, by its own
+// lamps alone it would be black; a room its lamps do light is the lamps' own to the bit, however
+// much brighter the map painted it; and a sky's light is never the paint's.
+TEST(a_room_no_lamp_explains_takes_its_painted_light) {
+  b::Scene s = room();
+  const rl::MoodSample paint = [](uint32_t, const double[3], float rgb[3]) {
+    rgb[0] = 0.5f;
+    rgb[1] = 0.4f;
+    rgb[2] = 0.3f;
+    return true;
+  };
+  const b::Bvh tree = b::build_bvh(s);
+  const double p[3] = {-2, 0, 0.3};
+  const uint32_t tri = floor_under(tree, p[0], p[2]);
+  // The lamps light it by half of what is painted.
+  CHECK(rl::write_field(rl::build_field(s, lamps_alone(), paint)) ==
+        rl::write_field(rl::build_field(s, lamps_alone())));
+  for (double& c : s.lights[0].colour) c = 0.05;
+  float black[3], lit[3];
+  rl::field_light(rl::build_field(s, lamps_alone()), s, tri, p, nullptr, black);
+  rl::field_light(rl::build_field(s, lamps_alone(), paint), s, tri, p, nullptr, lit);
+  CHECK(black[0] < 0.05f);
+  CHECK_MSG(near(lit[0], 0.5, 0.06) && near(lit[1], 0.4, 0.05) && near(lit[2], 0.3, 0.04),
+            std::to_string(lit[0]) + " " + std::to_string(lit[1]) + " " + std::to_string(lit[2]));
+  // Its ceiling the sky, and the sky dark: a night the paint knew nothing of.
+  s.materials.push_back({{0, 0, 0}, {0, 0, 0}, true});
+  s.tri_material[2] = s.tri_material[3] = 1;
+  s.dome.emplace();
+  for (auto& c : s.dome->light) c = {0.01f, 0.01f, 0.01f};
+  rl::field_light(rl::build_field(s, lamps_alone(), paint), s, tri, p, nullptr, lit);
+  CHECK_MSG(lit[0] < 0.1f, std::to_string(lit[0]));
+}
