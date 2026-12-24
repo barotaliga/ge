@@ -525,9 +525,14 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
   }
 
   if (in.fired) hand.spent = true;
-  if (static_cast<size_t>(hand.held) < models.size())
-    step_reload(hand, models[static_cast<size_t>(hand.held)],
-                s.reload && !in.fired && !in.dead && !f.switching, dt, f);
+  if (static_cast<size_t>(hand.held) < models.size()) {
+    const vm::HeldModel& m = models[static_cast<size_t>(hand.held)];
+    const bool may = s.reload && !in.fired && !in.dead && !f.switching;
+    if (!in.rules_reload)
+      step_reload(hand, m, may, dt, f);
+    else if (may && in.reload >= 0)
+      show_reload(m, in.reload, f);
+  }
 
   if (in.fired && look.flash_s > 0) hand.flash_left = look.flash_s;
   if (hand.flash_left > 0 && look.flash_s > 0 && static_cast<size_t>(hand.held) < models.size()) {
@@ -568,6 +573,13 @@ void step_reload(Hand& hand, const vm::HeldModel& m, bool may, double dt, HandFr
     hand.still_t = 0;
     hand.spent = false;
   }
+}
+
+void show_reload(const vm::HeldModel& m, double share, HandFrame& f) {
+  const int clip = vm::find_held_clip(m, "reload");
+  if (clip < 0) return;
+  run_frames(m, clip, std::clamp(share, 0.0, 1.0) * run_s(m, clip), f.frame_a, f.frame_b,
+             f.frame_t);
 }
 
 void aim_hand(const Hand& hand, const ViewSettings& s, std::span<const vm::HeldModel> models,

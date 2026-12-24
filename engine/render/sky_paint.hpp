@@ -13,6 +13,9 @@
 //   lit by nothing but itself: three colours by how thick it is, how much of the sky it covers,
 //   how soft its edges, how it is stretched, curled and billowed, and its drift. A sheet may add
 //   its light in place of hiding what is behind it, which is how two coloured fogs mix.
+// - THEIR HEIGHT (`PaintSheet::height`, m): a sheet shifts against the walls as one walks under it,
+//   the lower the more, so the sky stays where it is and does not follow the eye. The eye's place
+//   goes in with the drift, so it costs the GPU nothing. What hangs in space stays endlessly far.
 // - THE LOBES (up to four): a light in a direction (a blaze with rays), a place where the last
 //   sheet gathers (a bank of smoke), or a gap in every sheet.
 // - WHAT HANGS THERE: stars, rocks, and balls (a moon's or a planet's disc with a real moon's
@@ -72,7 +75,8 @@ struct PaintSheet {
   double pits = 0;              // the share of cells with a pit torn through it: a sponge
   double pit_cells = 1;         // those cells to a feature, in eighths
   double pit_rims =
-      0;  // how lit and shaded the pits' rims are; with no pits, how dark its thin edge
+      0;              // how lit and shaded the pits' rims are; with no pits, how dark its thin edge
+  double height = 0;  // how high it hangs over the eye, m; 0 endlessly far: it never shifts
   double seed = 0;
 };
 
@@ -149,7 +153,9 @@ struct SkyPaint {
 inline constexpr int kPaintRows = 3 + 8 * kPaintSheets + 3 * kPaintLobes + 4 + 2 * kPaintBalls + 5;
 // `paint` at `time_s` of the view's clock: the drifts and the turn are worked out here in double,
 // so they stay smooth however long the clock has run. `toe`: the view's (FrameView::toe).
-void paint_rows(const SkyPaint& paint, double time_s, bool toe, float out[kPaintRows][4]);
+// `eye` (world m; null: at the origin): what the sheets with a height shift by.
+void paint_rows(const SkyPaint& paint, double time_s, bool toe, float out[kPaintRows][4],
+                const double* eye = nullptr);
 // THE LIGHT of a painted sky: its mean colour over the upper half (the display's, linear), what a
 // map under it can set its lamps and its open ground against.
 PaintColour paint_light(const SkyPaint& paint);

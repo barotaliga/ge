@@ -6,7 +6,7 @@
 //
 // - WHEN: a classic game's rules playing with our things (profiles/own_remix.hpp), a mission pack's
 //   too. Which one of ours stands in which weapon's place: classic/own_arsenal.hpp's kOwnInQ2,
-//   kOwnInQ3 and the packs' beside them; Quake's eight are the first eight looks.
+//   kOwnInQ3, kOwnInRtcw and the packs' beside them; Quake's eight are the first eight looks.
 // - A MISSION PACK'S GUNS: Quake II's set has a place for each; one its files lack keeps the
 //   game's (never held). Quake's packs reuse ours of the eight where they can (`own_pack_place`):
 //   a model is then in the set once, whichever of the two guns is held. Quake III Arena's: one for

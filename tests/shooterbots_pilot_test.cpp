@@ -589,7 +589,8 @@ TEST(a_goal_with_no_way_to_it_is_searched_for_now_and_then_while_he_stands) {
   g.nodes[1].origin = {400, 0, 24};  // no link to it
   const auto searches = [&](bool walks) {
     sb::PilotBot b;
-    b.pilot.g = &g;
+    // Begun as a game begins him: his hands press what he wants, and with none a command is unset.
+    sb::pilot_init(b.pilot, g, sb::PilotSettings{}, sb::pilot_hands(sb::PilotHands::none), 100, 1);
     b.goals = {1};
     const sb::CmdSource next = sb::pilot_source(b);
     int n = 0;

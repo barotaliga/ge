@@ -238,6 +238,40 @@ TEST(a_fired_weapon_is_loaded_again_once_still_and_a_shot_ends_it_at_once) {
   }
 }
 
+// Where the game's rules load the weapon, the clip stands at the share they are through it.
+TEST(rules_that_time_the_reload_are_followed_and_nothing_loads_by_itself) {
+  const double dt = 1.0 / 60;
+  const auto i = static_cast<size_t>(se::Weapon::shotgun);
+  const vm::HeldModel& m = models()[i];
+  const int clip = vm::find_held_clip(m, "reload");
+  if (clip < 0) return;
+  se::Hand hand;
+  se::HandInput in;
+  in.weapon = se::Weapon::shotgun;
+  in.rules_reload = true;
+  se::ViewSettings s;
+  const auto at = [&](double share) {
+    in.reload = share;
+    return se::step_hand(hand, in, s, models(), eye(), dt);
+  };
+  in.fired = true;
+  at(-1);
+  in.fired = false;
+  for (int k = 0; k < 240; ++k) {  // 4 s after a shot: none of its own
+    const se::HandFrame f = at(-1);
+    if (k > 120) CHECK(f.frame_a == m.rest);
+  }
+  const se::HandFrame first = at(0), middle = at(0.5), last = at(1);
+  CHECK(first.frame_a == m.clips[static_cast<size_t>(clip)].first && first.frame_t == 0);
+  int a = 0, b = 0;
+  double t = 0;
+  se::run_frames(m, clip, 0.5 * se::run_s(m, clip), a, b, t);
+  CHECK(middle.frame_a == a && middle.frame_b == b && middle.frame_t == t);
+  CHECK((last.frame_t < 0.5 ? last.frame_a : last.frame_b) == se::run_end(m, clip));
+  s.reload = false;  // r_viewmodel_reload 0
+  CHECK(at(0.5).frame_a == m.rest);
+}
+
 TEST(a_centred_weapon_never_rises_into_the_eye) {
   se::ViewSettings s;
   const se::WeaponLook& look = se::weapon_look(se::Weapon::rocket_launcher);

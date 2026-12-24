@@ -4,12 +4,15 @@
 // the left. `--hour` puts the real sun anywhere: a painted sky is the same at every hour, which the
 // lab checks by drawing the first view at noon and at midnight and measuring how far they differ.
 // `--film` writes one view's frames for ffmpeg to join, so its motion can be judged; `--bench`
-// times the pass.
+// times the pass. `--walk` takes the eye that many metres ahead under the sky: the cloud must
+// shift, and the motion the pass writes for the temporal pass must say by how much, which the lab
+// checks by fetching the first picture along it and measuring what is left against the second.
 //
 // The digest holds each type's mean light (`paint_light`, the CPU's); the pictures are the GPU's.
 //
 // ge:summary Lab: every painted sky type from all sides, the same at any hour, films, its cost
 // ge:keywords lab sky painted-sky sky-paint sky-type sides overhead film hour-independent bench
+// ge:keywords walk parallax motion-vectors reprojection
 // ge:skill render labs
 #include <algorithm>
 #include <cmath>
@@ -81,9 +84,11 @@ std::vector<std::string> split(const std::string& s) {
 }
 
 gr::FrameView view_of(const gr::SkyType& type, double heading, double pitch, double fov, double t,
-                      double hour) {
+                      double hour, double ahead = 0) {
   gr::FrameView v;
+  v.eye[0] = ahead * libm::sin(heading * kDeg);
   v.eye[1] = 12;
+  v.eye[2] = ahead * libm::cos(heading * kDeg);
   v.heading = heading * kDeg;
   v.pitch = pitch * kDeg;
   v.fov_y = 2 * libm::atan(libm::tan(fov * kDeg / 2) * 9 / 16);
@@ -183,6 +188,65 @@ double apart(const gl::Picture& a, const gl::Picture& b) {
   return a.rgba.empty() ? 0 : sum / static_cast<double>(a.rgba.size());
 }
 
+// The motion the last frame wrote: uv x and y a pixel.
+std::vector<float> motion_of(ge::gpu::Device& d, const Rig& f) {
+  ge::gpu::Target t;
+  t.name = "sky-paint-lab.motion";
+  t.texture = f.targets.motion;
+  t.format = gr::kMotionFormat;
+  t.width = f.w;
+  t.height = f.h;
+  ge::gpu::Readback back;
+  wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
+  back.copy(d, e, t);
+  wgpu::CommandBuffer c = e.Finish();
+  d.queue.Submit(1, &c);
+  back.request(d);
+  back.wait_mapped(d);
+  std::vector<uint8_t> bytes;
+  back.take_bytes(bytes);
+  std::vector<float> out;
+  for (size_t at = 0; at + 8 <= bytes.size(); at += 8)
+    for (size_t k = 0; k < 4; k += 2) {
+      const int h = bytes[at + k] | bytes[at + k + 1] << 8;
+      const int power = h >> 10 & 31;
+      const double part = power ? 1024 + (h & 1023) : h & 1023;
+      out.push_back(
+          static_cast<float>((h & 0x8000 ? -1 : 1) * std::ldexp(part, std::max(power, 1) - 25)));
+    }
+  return out;
+}
+
+// `was` fetched along the motion, as the temporal pass fetches its history: each pixel from where
+// it was; what came from outside the picture is taken from `now`, so it counts for nothing.
+gl::Picture followed(const gl::Picture& was, const gl::Picture& now,
+                     const std::vector<float>& motion) {
+  gl::Picture out = now;
+  for (int y = 0; y < now.height; ++y)
+    for (int x = 0; x < now.width; ++x) {
+      const size_t at =
+          static_cast<size_t>(y) * static_cast<size_t>(now.width) + static_cast<size_t>(x);
+      const double mx = static_cast<double>(motion[2 * at]) * now.width;
+      const double my = static_cast<double>(motion[2 * at + 1]) * now.height;
+      const double fx = x - mx, fy = y - my;
+      if (fx < 0 || fy < 0 || fx > now.width - 2 || fy > now.height - 2) continue;
+      const int ix = static_cast<int>(fx), iy = static_cast<int>(fy);
+      for (size_t k = 0; k < 3; ++k) {
+        const auto texel = [&](int px, int py) {
+          return static_cast<double>(
+              was.rgba[4 * (static_cast<size_t>(py) * static_cast<size_t>(now.width) +
+                            static_cast<size_t>(px)) +
+                       k]);
+        };
+        const double tx = fx - ix, ty = fy - iy;
+        const double top = texel(ix, iy) * (1 - tx) + texel(ix + 1, iy) * tx;
+        const double low = texel(ix, iy + 1) * (1 - tx) + texel(ix + 1, iy + 1) * tx;
+        out.rgba[4 * at + k] = static_cast<uint8_t>(std::lround(top * (1 - ty) + low * ty));
+      }
+    }
+  return out;
+}
+
 void run(gl::Lab& lab) {
   std::vector<const gr::SkyType*> types;
   for (const std::string& id : split(lab.arg("types"))) {
@@ -258,6 +322,7 @@ void run(gl::Lab& lab) {
 
     return picture(d, f);
   };
+  const double walk = lab.arg_num("walk");
   const std::string film = lab.arg("film");
   if (film.empty()) {
     for (const gr::SkyType* t : types) {
@@ -273,6 +338,24 @@ void run(gl::Lab& lab) {
             {{"heading", std::to_string(static_cast<int>(s.heading))},
              {"pitch", std::to_string(static_cast<int>(s.pitch))}}};
         lab.shot(shot, still(*t, s, time, hour), Det::measured);
+      }
+      if (walk > 0 && !sides.empty()) {
+        const Side& s = sides[0];
+        f.history = {};
+        draw(d, f, view_of(*t, s.heading, s.pitch, fov, time, hour));
+        const gl::Picture was = picture(d, f);
+        draw(d, f, view_of(*t, s.heading, s.pitch, fov, time, hour, walk));
+        const gl::Picture now = picture(d, f);
+        const double shift = apart(was, now);
+        const double left = apart(followed(was, now, motion_of(d, f)), now);
+        lab.metric(name + ".walk", shift, "bytes", Det::measured);
+        lab.metric(name + ".walk-left", left, "bytes", Det::measured);
+        if (left > 0.8 * shift + 0.1) {
+          lab.fail(name + ": " + std::to_string(left) + " of the " + std::to_string(shift) +
+                       " bytes a pixel its walk changes are left when the motion is followed",
+                   "next: sky_paint.wgsl's `seen_before` must undo `on_sheet` for the sheet that "
+                   "shows, or the temporal pass smears the cloud as one walks.");
+        }
       }
       if (lab.arg_bool("hours") && !sides.empty()) {
         const double off = apart(still(*t, sides[0], time, 12), still(*t, sides[0], time, 0));
@@ -298,7 +381,9 @@ void run(gl::Lab& lab) {
     const int frames = std::max(1, static_cast<int>(lab.arg_num("film-frames")));
     const double rate = lab.arg_num("film-rate");
     for (int k = 0; k < frames; ++k) {
-      draw(d, f, view_of(*types[0], sides[0].heading, sides[0].pitch, fov, time + k * rate, hour));
+      draw(d, f,
+           view_of(*types[0], sides[0].heading, sides[0].pitch, fov, time + k * rate, hour,
+                   walk * k * rate));
       char name[64];
       std::snprintf(name, sizeof name, "film-%04d.png", k);
       lab.attach(name, gl::encode_png(picture(d, f)), Det::measured);
@@ -338,11 +423,12 @@ const gl::LabSpec kSpec{
      {"time", "100", "the clock at the first frame, s"},
      {"hour", "12", "where the real sun stands: 12 noon, 0 midnight"},
      {"hours", "0", "1: draw noon and midnight, and with no toe, and measure how far they differ"},
+     {"walk", "0", "metres walked ahead between two pictures; in a film, metres a second"},
      {"film", "", "1: the first side of the first type as numbered frames"},
      {"film-frames", "120", "how many"},
      {"film-rate", "0.0333", "seconds a film's frame"},
      {"bench", "0", "frames timed a type at 1080p; 0: none"}},
-    "--types=maroon,lavender --sides=a --width=192 --hours=1",
+    "--types=maroon,lavender --sides=a --width=192 --hours=1 --walk=2",
     run};
 GE_LAB(kSpec);
 
