@@ -72,13 +72,15 @@ struct Lamp {
 @group(1) @binding(8) var figures: texture_2d<f32>;       // the figures the mirrored eye sees
 @group(1) @binding(9) var figures_depth: texture_depth_2d;
 @group(1) @binding(10) var ends: texture_depth_2d;       // where the mirrored rays end
-@group(1) @binding(11) var ends_whose: texture_2d<u32>;  // which plane's a pixel's is, 0 none
+@group(1) @binding(11) var ends_whose: texture_2d<u32>;  // a pixel's plane, 0 none; kInSky
 
 @group(2) @binding(0) var coat_map: texture_2d<f32>;
 @group(2) @binding(1) var form_map: texture_2d<f32>;
 @group(2) @binding(2) var picture_sampler: sampler;
 
 const kFree = 1000.0;
+const kPlane = 0x7fu;  // `ends_whose`: whose plane (glass_shape.cpp)
+const kInSky = 0x80u;  // and that the mirrored way ends on a face of sky
 const kSky = 2000.0;  // m: how far off a kept room holds its sky (room_probe_keep.wgsl)
 const kMostStretches = 24;  // along a mirrored ray, for the wall it meets
 const kGround = 0.52;   // how much of what comes through ground glass scatters
@@ -311,7 +313,7 @@ fn room_light(w: Stood, at: vec3f, r: vec3f, level: f32, again: bool) -> vec4f {
 fn ray_ends(s: Sheet, rel: vec3f, r: vec3f, px: vec2f) -> f32 {
   let whose = u32(s.tint.w);
   var p = vec2i(px);
-  if (settings.mirror_at.w < 1.0 || whose == 0u || textureLoad(ends_whose, p, 0).r != whose) {
+  if (settings.mirror_at.w < 1.0 || whose == 0u || (textureLoad(ends_whose, p, 0).r & kPlane) != whose) {
     return -1.0;
   }
   let size = vec2f(textureDimensions(ends));
@@ -328,11 +330,12 @@ fn ray_ends(s: Sheet, rel: vec3f, r: vec3f, px: vec2f) -> f32 {
     } else {
       t = (far - w0) / w_on;
     }
-    t = select(clamp(t, 0.0, kSky), kSky, z <= 0.0);
+    let open = z <= 0.0 || (textureLoad(ends_whose, p, 0).r & kInSky) != 0u;
+    t = select(clamp(t, 0.0, kSky), kSky, open);
     let clip = frame.view_proj * vec4f(rel + on * t, 1.0);
     let to = vec2i((clip.xy / clip.w * vec2f(0.5, -0.5) + 0.5) * size);
     if (w_on < 0.1 || all(to == p) || any(to < vec2i(0)) || any(to >= vec2i(size)) ||
-        textureLoad(ends_whose, to, 0).r != whose) {
+        (textureLoad(ends_whose, to, 0).r & kPlane) != whose) {
       break;
     }
     p = to;
@@ -389,28 +392,39 @@ fn gathered(d: vec3f) -> vec4f {
 
 // What no stand sees goes on as what the stand `k` sees round the thing that hides it: rings of looks
 // farther and farther out, each as soft as it is far. A softened texel holds the nearest of what it
-// covers, so one no nearer than `near` has nothing of the hiding thing in it.
+// covers, so one no nearer than `near` has nothing of the hiding thing in it; where it has, the
+// sharp room at that very point may still be clear of it (a sky seen through a small opening).
 fn round_it(k: u32, d: vec3f, near: f32) -> vec3f {
   let room = i32(stands[k].w);
   let way = normalize(d);
   let side = normalize(cross(way, select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(way.y) > 0.8)));
   let up = cross(side, way);
   let texel = 1.5708 / settings.size;
-  var sum = vec4f(0.0);
+  var sum = vec4f(0.0);   // what lies about as far off as the place
+  var past = vec4f(0.0);  // what lies far behind it: only where nothing better is found
   var off = 3.0;
-  for (var i = 0; i < 8; i++) {
-    for (var j = 0; j < 4; j++) {
-      let turn = (f32(j) + 0.5 * f32(i & 1)) * 1.5708;
+  for (var i = 0; i < 9; i++) {
+    let level = clamp(log2(off * 0.15), 0.0, settings.levels);
+    for (var j = 0; j < 6; j++) {
+      let turn = f32(j) * 1.0472 + f32(i) * 2.4;
       let to = way + (cos(turn) * side + sin(turn) * up) * (off * texel);
-      let c = textureSampleLevel(rooms, room_sampler, to, room, clamp(log2(off * 0.15), 0.0, settings.levels));
+      var c = textureSampleLevel(rooms, room_sampler, to, room, level);
+      if (level > 0.0 && c.a > 1.3 * near) {
+        c = textureSampleLevel(rooms, room_sampler, to, room, 0.0);
+      }
       let clean = 1.0 - smoothstep(1.1 * near, 1.6 * near, c.a);
       let same = smoothstep(0.3 * near, 0.7 * near, c.a);
-      sum += vec4f(c.rgb, 1.0) * (clean * (same + 1e-3) / (off * off * off));
+      let share = clean / (off * off * off);
+      sum += vec4f(c.rgb, 1.0) * (share * same);
+      past += vec4f(c.rgb, 1.0) * (share * (1.0 - same));
     }
     if (sum.w * off * off * off > 3.0) {
       break;  // what is farther out would count for little
     }
-    off *= 1.8;
+    off *= 1.7;
+  }
+  if (sum.w <= 0.0) {
+    sum = past;
   }
   if (sum.w <= 0.0) {
     return textureSampleLevel(rooms, room_sampler, d, room, settings.levels).rgb;

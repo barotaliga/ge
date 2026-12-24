@@ -137,21 +137,23 @@ struct GlassShape {
   struct Plane {
     double normal[3] = {0, 0, 0}, from = 0;
     bool made = false;
-    // Of the still triangles, corner numbers: those wholly before the plane, then those across it.
+    // Of the still triangles, corner numbers: those wholly before the plane, those across it, and
+    // the sky's.
     wgpu::Buffer list, turn;
     wgpu::BindGroup group;
-    uint32_t whole = 0, across = 0;
+    uint32_t whole = 0, across = 0, sky = 0;
   };
   std::vector<Plane> planes;  // the plan's, each once
   std::vector<int> plane_of;  // a sheet's, -1: a slab's rim
   std::vector<int> picked;    // this frame's
 
-  std::vector<float> corners;  // the level's, xyz, three a triangle
+  std::vector<float> corners;  // the level's, xyz, three a triangle, then the sky's
+  uint32_t level = 0;          // the corners before the sky's
   uint32_t still = 0;          // the corners of what never moves, the first ones
   wgpu::Buffer vertices, view, ways, pane_vertices;
   wgpu::BindGroupLayout view_layout, turn_layout;
   wgpu::BindGroup view_group;
-  uint32_t p_pane = 0, p_whole = 0, p_across = 0;
+  uint32_t p_pane = 0, p_whole = 0, p_across = 0, p_sky = 0;
   uint32_t width = 0, height = 0;  // the picture's, whether there is a level or not
   wgpu::Texture depth;
   wgpu::TextureView target, depth_view, stencil_view;
@@ -218,10 +220,12 @@ void set_glass(gpu::Device& device, Glass& glass, const glass::Plan& plan,
 
 // The level as its kept rooms show it: every triangle the game draws into a room's face (no sky, no
 // pane, no figure), corners xyz in world m, those that never move first (`still` corners) and each
-// moving part's in one run, at its own place. None: the mirrored rays are searched for in the kept
-// rooms, which is dearer and leaves ragged edges. After or before set_glass, once a level.
+// moving part's in one run, at its own place. `sky`: the faces the level shows its sky on, which
+// hide whatever of it lies behind them; left out, that shows in the mirror. No corners: the
+// mirrored rays are searched for in the kept rooms, which is dearer and leaves ragged edges. After
+// or before set_glass, once a level.
 void set_glass_level(gpu::Device& device, Glass& glass, std::span<const float> corners,
-                     uint32_t still);
+                     uint32_t still, std::span<const float> sky = {});
 
 // This frame's panes and rooms. `frame` is the frame's own block, filled. `hidden`, when given, is
 // a flag a sheet the game knows cannot be seen (its cell is not visible from the eye's). `figures`:

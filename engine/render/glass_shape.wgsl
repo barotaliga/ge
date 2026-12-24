@@ -4,7 +4,8 @@
 // drawn: the kept rooms have it.
 //
 //   vs_pane    a pane itself, its plane's number into the stencil
-//   vs_turned  the level, where the stencil holds that number
+//   vs_turned  the level, where the stencil holds that number, and last the faces its sky is shown
+//              on: where one is nearest the stencil says so, whatever of the level lies behind it
 struct View {
   view_proj: mat4x4f,  // the frame's: from places relative to its eye
   eye: vec4f,
