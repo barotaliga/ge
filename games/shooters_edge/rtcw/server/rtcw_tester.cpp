@@ -25,6 +25,8 @@ constexpr int32_t kKeepsMs = 3000;  // one out of sight is still who he fights
 constexpr int32_t kTold = 8;        // how many guards on the way of an alarm are followed
 constexpr int32_t kSavesHurt = 55, kNearlyHot = 235, kCoolsMs = 4000, kHosedMs = 300,
                   kSavesHurtMs = 180000;
+constexpr int32_t kGiant = 600;    // the health of one whose fall is worth a save however he is
+constexpr int32_t kWonMs = 10000;  // so long after it
 constexpr int32_t kHale = 100;
 constexpr int kMostSettling = 1200;  // steps
 constexpr float kOverBumps = 40;     // no higher over the floor than this he still runs along it
@@ -152,6 +154,9 @@ void RtcwTester::look(sb::SoloView& out) {
   rtcw_tester_things(r, kMe, out.way, memory_, things_);
   out.things = things_;
   read_self(out.me);
+  if (foe_.slot >= 0 && foe_.stands >= kGiant &&
+      r.game.clients[size_t(foe_.slot)].stats[gc::kRtcwStatHealth] <= 0)
+    won_ = r.game.level_time;
   // One just lost from sight, behind a door perhaps, is still who he has his gun out for.
   if (const RtcwTesterFoe foe = rtcw_tester_foe(r, kMe, foe_.slot); foe.slot >= 0) {
     foe_ = foe;
@@ -199,10 +204,9 @@ void RtcwTester::play(const sb::SoloKeys& keys, int msec) {
   scenes();
 }
 
-// Whether the mission is being called off, now or at the end of an event that is under way (an
-// alarm heard out): a save from then on is lost however he plays.
 // Whether the event a script is in, from action `at` on, still comes to losing the mission, by
-// itself or through the events it sets off in others (a guard who runs to tell the next one).
+// itself or through the events it sets off in others: a guard who runs to tell the next one, or who
+// is told to shoot at one that must live.
 static bool comes_to_loss(const RtcwCampaign& c, const RtcwScript& s, int32_t event, size_t at,
                           int32_t deep) {
   if (event < 0 || size_t(event) >= s.events.size() || deep > kTold) return false;
@@ -211,13 +215,17 @@ static bool comes_to_loss(const RtcwCampaign& c, const RtcwScript& s, int32_t ev
     const RtcwScriptAction& one = does[i];
     if (one.name == "missionfailed") return true;
     if (one.name == "wait" && one.text.starts_with("forever")) return false;
-    if (one.name != "trigger" || one.words.empty()) continue;
+    const bool sets_off = one.name == "trigger", shoots = one.name == "fireattarget";
+    if ((!sets_off && !shoots) || one.words.empty()) continue;
     for (const RtcwCampaignScript& to : c.scripts) {
-      const bool told = one.words.size() > 1 ? to.script.name == one.words[0] : &to.script == &s;
-      if (!told) continue;
+      const bool other = shoots || one.words.size() > 1;
+      if (other ? to.script.name != one.words[0] : &to.script != &s) continue;
       for (size_t e = 0; e < to.script.events.size(); ++e) {
-        if (to.script.events[e].params != one.words.back()) continue;
-        if (comes_to_loss(c, to.script, int32_t(e), 0, deep + 1)) return true;
+        const RtcwScriptEvent& his = to.script.events[e];
+        const bool meant = shoots ? int32_t(&to - c.scripts.data()) >= c.entity_scripts &&
+                                        his.kind == uint8_t(RtcwCastEvent::kDeath)
+                                  : his.params == one.words.back();
+        if (meant && comes_to_loss(c, to.script, int32_t(e), 0, deep + 1)) return true;
       }
     }
   }
@@ -237,8 +245,11 @@ bool RtcwTester::save(std::vector<uint8_t>& out) {
   const gc::RtcwPlayerState& ps = rules_->game.clients[kMe];
   const int32_t now = rules_->game.level_time;
   if (ps.velocity[2] < -kFallingFast || called_off(rules_->campaign)) return false;
-  // Badly hurt he goes on from there only if he got a good way since the last one.
-  if (ps.stats[gc::kRtcwStatHealth] < kSavesHurt && now - saved_ < kSavesHurtMs) return false;
+  // Badly hurt he goes on from there only if he got a good way since the last one, or has just put
+  // down a giant whom he would have to fight all over again.
+  const bool won = won_ > saved_ && now - won_ < kWonMs;
+  if (ps.stats[gc::kRtcwStatHealth] < kSavesHurt && now - saved_ < kSavesHurtMs && !won)
+    return false;
   out.clear();
   if (!rtcw_save(*rules_, 1, out, fault_)) return false;
   saved_ = now;
@@ -260,6 +271,7 @@ bool RtcwTester::load(const std::vector<uint8_t>& from) {
   for (Hurt& h : hurts_) h.at = now;
   memory_.back_to(now);
   holds_since_ = -1;
+  won_ = 0;
   saved_ = watched_ = breathed_ = hovers_ = hung_ = pushed_ = now;
   cools_ = hosed_ = -kHosedMs;
   cut_again_ = 0;

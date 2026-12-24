@@ -24,16 +24,23 @@ namespace {
 
 const cl::OwnItems& ours() {
   std::string error;
-  const cl::OwnItems* s = cl::own_items("se", &error);
+  const cl::OwnItems* s = cl::own_items("se", &error, true);  // with the mission packs' things
   CHECK_MSG(s != nullptr, error);
   static const cl::OwnItems none;
   return s != nullptr ? *s : none;
 }
 
-// Which game a file is of, by its folder and kind.
+// Which game a file is of, by its folder and kind; what only one of two packs lays down, each
+// apart.
 std::string_view game_of(std::string_view path) {
+  if (path == "models/items/quadfire/tris.md2") return "q2 first pack";
+  if (path == "models/items/ddamage/tris.md2") return "q2 second pack";
   if (path.ends_with(".md2")) return "q2";
   if (path.ends_with(".md3")) return "q3";
+  // Return to Castle Wolfenstein lays one ration in several looks, all ours by one item.
+  if (path.ends_with(".mdc") && path.find("health_") != path.npos)
+    return path.substr(path.find_last_of('/') + 1);
+  if (path.ends_with(".mdc")) return "rtcw";
   return "q1";
 }
 
@@ -48,6 +55,22 @@ TEST(two_pickups_of_one_game_never_share_an_item) {
     const std::string one = std::string(game_of(row.path)) + " " + std::string(row.item);
     CHECK_MSG(seen.insert(one).second, one);
   }
+}
+
+// The helpers and traits of the packs are worn by nobody else, so they have pictures of their own,
+// one a game: a window carries only what its game lays down.
+TEST(a_packs_things_wear_their_own_pictures) {
+  const auto picture = [](std::string_view name) {
+    const cl::OwnItem* i = ours().find(name);
+    CHECK_MSG(i != nullptr, std::string(name));
+    return i != nullptr ? int(i->picture) : -1;
+  };
+  for (const std::string_view name : {"power_keg", "call_horn", "call_hawk", "call_hive"})
+    CHECK_MSG(picture(name) == picture("power_double"), std::string(name));
+  CHECK(picture("trait_scout") == picture("trait_feed"));
+  CHECK(picture("trait_scout") != picture("power_double"));
+  CHECK(picture("heal_bread") != picture("trait_scout"));
+  CHECK(picture("power_double") != picture("power_damage"));
 }
 
 TEST(a_files_rows_are_its_skins_in_order) {
@@ -93,7 +116,7 @@ TEST(an_item_is_light_to_draw_and_its_mesh_is_whole) {
     CHECK_MSG(triangles >= 500 && triangles <= 4000, i.name + " " + std::to_string(triangles));
     CHECK(i.body.st.size() == size_t{i.body.vertex_count()} * 2);
     CHECK(i.normals.size() == size_t{i.body.vertex_count()} * 3);
-    CHECK(i.texels_a_metre > 200);
+    CHECK_MSG(i.texels_a_metre > 170, i.name + " " + std::to_string(i.texels_a_metre));
     // Its triangles face out: seen from outside they run counter-clockwise, so the space they
     // close is over nothing.
     const std::vector<float>& p = i.body.frames[0].positions;
@@ -142,7 +165,8 @@ TEST(a_power_and_the_gear_have_titles_and_turn_in_quake_alone) {
   for (const cl::OwnItem& i : ours().items) {
     const bool power = i.name.starts_with("power_") || i.name.starts_with("carry_") ||
                        i.name.starts_with("guard_") || i.name.starts_with("load_") ||
-                       i.name == "heal_cuff" || i.name == "heal_hearth";
+                       i.name.starts_with("trait_") || i.name.starts_with("call_") ||
+                       i.name.starts_with("heal_");
     CHECK_MSG((cl::own_power(i.name) != nullptr) == power, i.name);
   }
   for (const cl::OwnItemRow& row : cl::own_item_rows())

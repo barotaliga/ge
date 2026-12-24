@@ -50,6 +50,10 @@ must look as if the same hands had made both.
 | bullets | bone | 0.420, 0.370, 0.270 |
 | slugs | plum | 0.150, 0.035, 0.115 |
 | bombs | the rockets' green: both burst | 0.070, 0.104, 0.034 |
+| mines, charges | verdigris: both lie and wait | 0.055, 0.185, 0.150 |
+| heavy rounds | slate | 0.115, 0.150, 0.200 |
+| rifle rounds | moss | 0.215, 0.235, 0.050 |
+| fuel | burnt orange | 0.440, 0.130, 0.018 |
 
 - **Paint is the ammunition's**: the crest, the plates and one band where the weapon is loaded, and
   the same paint on its box. The axe, the saw and the pistol take none, so they have none.
@@ -58,7 +62,7 @@ must look as if the same hands had made both.
 - **Paint flakes.** A third of it is gone, most of all along the edges, with a rusty line round each
   patch; the round of ammunition itself is fresher.
 - **Nothing is lit** but what burns or sparks: the glass of a cell, the lightning gun's coil, the great
-  ball in the room clearer's cage and a bomb's fuse, and there as thin forking threads in dark glass, never a flat bright field. No lamps, no screens. The warden's ember belongs to health.
+  ball in the room clearer's cage a bomb's fuse, the flamethrower's pilot flame and the night rifle's glass, and there as thin forking threads in dark glass, never a flat bright field. No lamps, no screens. The warden's ember belongs to health.
 - Shape comes first: with the colour taken away, everything must still be told apart.
 
 ## How it takes the light

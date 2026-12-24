@@ -787,6 +787,27 @@ and post, so the HUD lands over it.
   is lifted: the view under water fogs the gun with the rest. A draw that names no liquid goes
   through the first pipeline, untouched; the resolved twin never draws the liquid.
 
+- **Cloaked** (`HeldDraw::cloak`, 0 to 1). The gun of a player nobody can see turns to clear glass,
+  its hands with it, and still says which gun it is. Such a draw goes through pipelines of its own
+  ("viewmodel.cloak", and "viewmodel.cloak-wet" in a liquid, plain or material). A frame that draws
+  one first copies the finished world, and each pixel of the gun then shows:
+  - **The world behind**, sought a little to the side: more toward the gun's edges, less in its
+    middle, by slow ripples that climb it, and each colour a little apart from the next.
+  - **A quarter of the gun's own light**, and most of its highlights and glowing parts.
+  - **Lines of light** where the surface turns fast from one pixel to the next: outlines and
+    bevels. They carry the room's light (its cube where there is one, the world on that side of the
+    picture), so a dark room has dim lines, with the colours of a soap film. A Fresnel rim over
+    every grazing face was tried first: a low-poly gun is mostly such faces and turned to milk.
+
+  The draw is opaque and depth tested, so only the nearest surface shows and nothing needs sorting.
+  It asks TAA for 0.35 of each new frame, because the gun stands still while the world behind it
+  moves. Between 0 and 1 the change sweeps from the arms to the muzzle (the held
+  frame's z over the model's reach); `HeldDraw::cloak_falter` lets patches of the gun show for a moment.
+  `viewmodel/cloak.hpp:step_cloak` times both from "the power is on" and the seconds left. A frame
+  with no cloaked draw makes no texture and no copy and draws the same bits as before. The resolved
+  twin draws the gun solid. The `gpu-held-cloak` lab pictures it solid and cloaked by day, by lamps,
+  in the left hand and in water, and films a power from pick-up to its end.
+
 The `gpu-viewmodel` lab holds the pass to its CPU reference under the stage's six lights, first
 with the lights as the gun's own list and then as the frame's clustered lamps. The stated
 difference is a mean under 1 level of 255 and a 99th centile under 16 (where a pixel's centre falls
@@ -1641,7 +1662,10 @@ as the shader does, for the tests. A world's shader takes group 3 (`kRelightGrou
 
 **In the classic games** (`r_living`, the modern look; `r_quality 0` never draws it). It is on in
 Quake, QuakeWorld, Quake II and Quake III Arena and off in Return to Castle Wolfenstein (version 47
-maps, not held to it yet) while `r_living` is -1; what the player sets wins (`living_wanted`).
+maps, not held to it yet) while `r_living` is -1, as every level of `r_quality` over 0 sets it; what
+the player sets after wins (`living_wanted`). The quality levels climb under it by the lamps that
+shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): none under 4
+(`r_shadows_live` 0), then one, two from 6, three from 8, four at 10.
 
 | Part | Where |
 | --- | --- |
@@ -1689,6 +1713,10 @@ maps, not held to it yet) while `r_living` is -1; what the player sets wins (`li
   maps. More light alone burns out the lit walls before it reaches the corners, so there the eye
   opens too (`r_living_dark` 2 and 0.7). All four settings are -1, "what suits",
   until the player types a number.
+- **A learnt lamp is held to what the lightmap shows** (`relight/learn.hpp`). A lamp that no wall with
+  a lightmap sees once its reach is learnt gives what the map said (`forget_unseen`): any strength
+  would have fitted, and one ten thousand times too strong did. A face the lightmap does not cover (a lamp's own
+  post) gets at most eight times the brightest painted light the lamp reaches (`dim_near`).
 - **Under a sky of ours a classic map has no lamp for its sky** (`living_lamps` with a dome): the
   lamps hung under its sky faces, a 46 map's sun and its sky's panels go, and `stage_bsp_living`
   hands the field the drawn sky every frame (`sky_on_map`). How much light it gives is
@@ -2411,7 +2439,10 @@ hides it: the light that lies in the air before it.
 `tint` (0.6) is the share of the light the fog gives back: a white mist outshines a classic map's
 dark walls. The lamps' part goes by the light's own `bright`, so a game that shows its lamps
 brighter sets less: Shooter's Edge gives 0.24 in Quake's maps and 0.35 in the later games'
-(`client/world_living.hpp`), leaning to the hue of the colour the map gave its fog. The `living-fog` lab draws one place with one colour, living, twice as thick and with a
+(`client/world_living.hpp`), leaning to the hue of the colour the map gave its fog. Where the modern look
+runs without the living light (`r_raytrace`, `r_living 0`) the fog is one colour that follows the
+light round the eye (`FogLight::eye`), never brighter than the map's own colour, so it is dark in a
+dark room; a game's own air (`games_air`) keeps the colour the game gave it. The `living-fog` lab draws one place with one colour, living, twice as thick and with a
 rocket in it; `--frames=12` times its passes. At 32 slices in the GPU-less container the fog is
 35 ms beside a wall pass of 71 ms at 640 x 360; it does not grow with the picture.
 
@@ -2703,17 +2734,18 @@ mean, 0.9 % of pixels off by more than 8, thin lines along moving ridges) and a 
 jittered frame against it (0.78 levels, 2.3 %). At 50 % scale the `world` lab's views are
 hard to tell from full size by eye; what each scale costs on a real GPU waits for `profile`.
 
-**Shooter's Edge** draws at the window's size with no temporal pass by default. Its `r_scale`
+**Shooter's Edge** draws at the window's size and smooths the modern look's edges over time by
+default (`r_scale_smooth 1`, `look::resolves`); the classic look has no temporal pass there. Its `r_scale`
 (`games/shooters_edge/classic/app/look.hpp`) draws the 3D picture at 1, 0.5 or 0.25 of the window a side
 (any other value at the nearest of them by ratio, `render_step`): whole ratios only, so every
 drawn pixel covers a whole square of the window's (2x2, 4x4). The HUD is drawn after, at the
 window's size. The picture reaches the window through TAA-U's resolve, before the bloom and
 post, in one of five ways (`r_scale_smooth`):
 
-- **Crisp squares** (0, the default): `TaaSettings::blocks`. Each window pixel takes the drawn
+- **Crisp squares** (0): `TaaSettings::blocks`. Each window pixel takes the drawn
   pixel it lies in, as it is: no jitter, no history, no filter. The cheapest upscale, and the
   pixels stay as sharp as the classic games' own low resolutions, stair-steps and all.
-- **Smoothed** (1): the jittered TAA-U, then the post pass sharpens the result by its contrast
+- **Smoothed** (1, the default): the jittered TAA-U, then the post pass sharpens the result by its contrast
   (the CAS, `r_scale_sharpen`, 0.5 by default). The sharpen is compiled into the post pass
   always and its strength set live, 0 otherwise, where the post pass skips it.
 
@@ -2742,7 +2774,9 @@ post, in one of five ways (`r_scale_smooth`):
 The resolve's pipeline is made at the load, so all five settings change live (the targets are made
 again for r_scale; the history starts over for r_scale_smooth). A view that moves more than 3 m
 between two frames (a teleport, a respawn, a demo's jump) is a cut: the history starts over
-(`client/world_draw.cpp`). At r_scale 1 neither runs and the picture is the same, byte for byte.
+(`client/world_draw.cpp`). At r_scale 1 the ways 1, 3 and 4 run in
+the modern look, for the edges alone (`r_quality` from 8, 3 at 10: the finer walls); 0 and 2 leave
+the picture as it was drawn, byte for byte.
 
 **4× MSAA with no temporal pass** is the fallback for the lowest tier, where a phone's
 tile memory resolves MSAA almost for free.

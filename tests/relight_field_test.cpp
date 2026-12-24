@@ -284,6 +284,54 @@ TEST(a_map_with_a_mood_keeps_its_brightness) {
   CHECK(near(sum / n, 0.5, 0.08));
 }
 
+// A lamp 2.99 m over the one place its lightmap has bright, dark all round: a reach of 3 m explains
+// that best, and at the very end of its light only a lamp many thousand times too strong does.
+// Nothing measured sees it so, and it gives what the map said.
+TEST(a_lamp_learnt_at_the_end_of_its_reach_is_not_a_glare) {
+  b::Scene s = room();
+  b::Light& lamp = s.lights[0];
+  lamp.pos[0] = -0.96;
+  lamp.pos[1] = 2.99;
+  lamp.pos[2] = 0.96;
+  lamp.reach = 4;
+  for (double& c : lamp.colour) c = 2;
+  rl::Spec spec = lamps_alone();
+  spec.learn = 0.03;
+  const rl::Field f = rl::build_field(s, spec, [](uint32_t, const double p[3], float rgb[3]) {
+    if (p[1] > 0.01) return false;
+    const double x = p[0] + 0.96, z = p[2] - 0.96;
+    rgb[0] = rgb[1] = rgb[2] = x * x + z * z < 1 ? 0.5f : 0.0f;
+    return true;
+  });
+  const b::Light got = rl::field_lamp(f, s.lights, 0);
+  for (const double c : got.colour) CHECK(near(c, 2, 0.001));
+  CHECK(near(got.reach, 4, 0.001));
+}
+
+// The lightmap covers only the floor's far end, and the lamp is as strong as that light there
+// needs: the ceiling a hand over it, which no lightmap covers, would be 54 times as bright as the
+// floor ever is. The tiles learnt from are 1.9 m wide and held at their middles: 8 times there.
+TEST(a_face_without_a_lightmap_is_not_burnt_out) {
+  b::Scene s = room();
+  s.lights[0].pos[1] = 3.75;
+  rl::Spec spec = lamps_alone();
+  spec.learn = 0.03;
+  double most = 0;
+  spec.workers = 1;
+  const rl::Field f = rl::build_field(s, spec, [&](uint32_t, const double p[3], float rgb[3]) {
+    if (p[1] > 0.01 || p[2] < 3) return false;
+    const double x = p[0] + 1, d2 = x * x + 3.75 * 3.75 + p[2] * p[2];
+    const double e = 20 * 3.75 / (d2 * std::sqrt(d2));  // a bulb of 20 there
+    most = std::max(most, e);
+    rgb[0] = rgb[1] = rgb[2] = static_cast<float>(e);
+    return true;
+  });
+  const b::Light lamp = rl::field_lamp(f, s.lights, 0);
+  const double over = lamp.colour[1] * rl::lamp_fall(lamp, 0.25);
+  CHECK(over > most);
+  CHECK(over < 25 * most);
+}
+
 // Two lamps of other colours than the map says, seen through the lightmap they made: worked back
 // out of it, each has its own again and the light on the floor is what it was.
 TEST(lamps_learn_what_they_are_from_the_lightmap) {

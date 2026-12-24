@@ -250,33 +250,35 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .values = "1: the window's size (the default); 0.5: half of it a side, a quarter of the "
                   "pixels; 0.25: a quarter a side (any other value draws at the nearest of these)"},
        &picture.render_scale);
-  bind(
-      cv,
-      {.name = "r_scale_sharpen",
-       .flags = gc::kArchive,
-       .help = "How much the picture is sharpened after it is smoothed and upscaled (r_scale under "
-               "1, r_scale_smooth 1 to 4), most "
-               "where it is flat and least at edges already sharp.",
-       .min = 0,
-       .max = 1,
-       .values = "0.5: about the detail r_scale 1 shows (the default); 0: none; 1: the most"},
-      &picture.scale_sharpen);
   bind(cv,
-       {.name = "r_scale_smooth",
+       {.name = "r_scale_sharpen",
         .flags = gc::kArchive,
         .help =
-            "With r_scale under 1, how the smaller picture is enlarged to the window: each of "
-            "its pixels a crisp square, smoothed over time, sharpened along its edges, or rebuilt "
-            "over time with locks on fine detail, or rebuilt by Apple's MetalFX on a Mac.",
-        .kind = gc::CvarKind::integer,
+            "How much the picture is sharpened after it is smoothed (r_scale_smooth 1 to 4), most "
+            "where it is flat and least at edges already sharp.",
         .min = 0,
-        .max = 4,
-        .values = "0: crisp squares (the default); 1: smoothed over time and sharpened; 2: each "
-                  "frame enlarged along its edges and sharpened (FSR 1); 3: rebuilt over time "
-                  "with fine detail held and sharpened (FSR 2); 4: rebuilt over time by MetalFX "
-                  "on Apple's GPUs, and as 3 elsewhere (a choice of look: on an M3 Max at 1440p it "
-                  "drew fewer frames than r_scale 1)"},
-       &picture.scale_smooth);
+        .max = 1,
+        .values = "0.5: about the detail r_scale 1 shows (the default); 0: none; 1: the most"},
+       &picture.scale_sharpen);
+  bind(
+      cv,
+      {.name = "r_scale_smooth",
+       .flags = gc::kArchive,
+       .help =
+           "How the picture is smoothed, and how one smaller than the window (r_scale under 1) is "
+           "enlarged to it: each of its pixels a crisp square, smoothed over time, sharpened along "
+           "its edges, or rebuilt over time with locks on fine detail, or rebuilt by Apple's "
+           "MetalFX on a Mac. At r_scale 1 it smooths the modern look's jagged edges.",
+       .kind = gc::CvarKind::integer,
+       .min = 0,
+       .max = 4,
+       .values = "0: crisp squares; 1: smoothed over time and sharpened (the default); 2: each "
+                 "frame enlarged along its edges and sharpened (FSR 1, nothing at r_scale 1); 3: "
+                 "rebuilt over time "
+                 "with fine detail held and sharpened (FSR 2); 4: rebuilt over time by MetalFX "
+                 "on Apple's GPUs, and as 3 elsewhere (a choice of look: on an M3 Max at 1440p it "
+                 "drew fewer frames than r_scale 1)"},
+      &picture.scale_smooth);
   ge::classic::classic_mode(
       bind(cv,
            {.name = "r_water_specks",
@@ -378,11 +380,12 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
        {.name = "r_shadows_lights",
         .flags = gc::kArchive,
         .help = "How many lights throw the figures' shadows at once, the ones that light them "
-                "most, with r_shadows_live at medium or high.",
+                "most, with r_shadows_live at medium or high. Where the lamps' own light is on "
+                "(r_living), each figure throws a quarter of that many.",
         .min = 1,
         .max = ba::kCasterLights,
         .values = "1..16: that many lights, the farthest left out first (12 the default)",
-        .related = "r_shadows_moving r_shadows_live_quality"},
+        .related = "r_shadows_live r_shadows_moving r_shadows_live_quality r_living"},
        &picture.shadows_lights);
   bind(cv,
        {.name = "r_shadows_moving",

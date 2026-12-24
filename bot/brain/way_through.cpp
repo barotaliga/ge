@@ -186,12 +186,16 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   const bool carried = mine.mode == sb::PilotMode::ride && (me_e.flags & sh::kFlagOnGround) != 0 &&
                        me_e.groundentity > 0;
   const bool riding = (carried || mine.climbing) && f.objective >= 0;
-  if (!riding) w.ride_since = -1;
-  if (riding && w.ride_since < 0) w.ride_since = t;
   // On a lift that stands under him he plans again soon: it may want its button (below).
   const Vec3f borne =
       carried ? s.sv.edicts[static_cast<size_t>(me_e.groundentity)].velocity : Vec3f{};
   const bool stands = carried && dot(borne, borne) == 0;
+  // Counted anew when it stops, starts or turns: a train stands for a moment at each of its
+  // corners, and long after he got on that was a lift that stood (e3m4's, just where he was to step
+  // off).
+  const int leg = !riding ? -1 : stands ? 0 : borne.x != 0 || borne.y != 0 ? 1 : 2;
+  if (leg != w.ride_leg) w.ride_since = t;
+  w.ride_leg = leg;
   if (riding && !way_ride_replans(borne, carried, t - w.ride_since)) return;
   // Nor in the air: thrown off a fast plat at e1m8's low pull he planned from over its shaft, back
   // down it, and landed on its top with that plan, to and fro for minutes.
@@ -264,7 +268,10 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
           calms      ? bw.free || bw.modelindex <= 0
           : by_doors ? read
                      : pressed || all || ((bs.doors.empty() || bs.counted) && st.done && !in_pad);
-      if (now && !st.done) w.stats.steps_done++;
+      if (now && !st.done) {
+        w.stats.steps_done++;
+        st.pressed_at = t;
+      }
       st.done = now;
       // Its door stands open from the start and nobody has shut it yet: not a button pressed once
       // and let go of (city1's gate, shut behind him by the trigger before it: the button that
@@ -380,8 +387,10 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
         keyed = true;
         held = held || (items & kd.bit) != 0;
       }
-    held = held ||
-           way_touch_opened(w, g, s.sv.edicts[static_cast<size_t>(w.locked[k])], w.locked[k], self);
+    held =
+        held ||
+        way_touch_opened(w, g, s.sv.edicts[static_cast<size_t>(w.locked[k])], w.locked[k], self) ||
+        way_door_coming(w.steps, nav.movers, w.locked[k], t);
     // A killing field is never hoped open (boss1's before its wall button: walked into, he died).
     const bool field = std::find(w.fields.begin(), w.fields.end(), w.locked[k]) != w.fields.end();
     // Nor, at first, one a button not yet pressed opens (`way_button_opens`): unless he has had

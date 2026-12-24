@@ -108,6 +108,29 @@ bool ride_column(const NavGraph& g, const NavMover& m, size_t rest, float& x, fl
   return true;
 }
 
+bool ride_inward(const NavMover& m, float& x, float& y) {
+  constexpr float kClear = 4;  // units off the shaft's wall (a mover's box is a unit wide of it)
+  const auto in = [](float v, float lo, float hi, float half) {
+    return hi - lo >= 2 * (half + kClear) ? std::clamp(v, lo + half + kClear, hi - half - kClear)
+                                          : v;
+  };
+  const float ix = in(x, m.absmin.x, m.absmax.x, kPlayerMaxs.x);
+  const float iy = in(y, m.absmin.y, m.absmax.y, kPlayerMaxs.y);
+  const bool moved = ix != x || iy != y;
+  x = ix;
+  y = iy;
+  return moved;
+}
+
+bool ride_under(std::span<const NavMover> movers, const NavMover& m, Vec3f at) {
+  if (at.z >= m.absmin.z) return false;
+  if (at.z + kPlayerMaxs.z <= m.absmin.z) return true;
+  return std::any_of(movers.begin(), movers.end(), [&](const NavMover& o) {
+    return o.ent != m.ent && ridden(o) && o.absmin.z < m.absmin.z && at.x >= o.absmin.x &&
+           at.x <= o.absmax.x && at.y >= o.absmin.y && at.y <= o.absmax.y;
+  });
+}
+
 void nav_merge_pockets(const MoveWorld& world, int32_t cols, int32_t rows,
                        const std::vector<std::pair<size_t, Vec3f>>& pockets,
                        std::vector<std::vector<Vec3f>>& col_floors, float chain) {

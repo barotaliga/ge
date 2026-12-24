@@ -60,11 +60,13 @@ inline constexpr RtcwTesterLevel kRtcwTesterLevels[] = {
      "touch action1\ntouch enterbattle\ntouch phitcorner1\ntouch phitcorner2\n"
      "touch got_objective2\nleave\n"},
     {"sfm",
-     "touch action1\ntouch action2\ntouch action3\ntouch action4\nslay nazi1\n"
-     "slay nazi2\nslay nazi3\nslay nazi4\nslay nazi5\nslay nazi6\ntouch action5\n"
-     "stand 800 -936 -104 stay 14\ntouch action6\ntouch action6b\ntouch action6c\nstand 1219 1077 "
-     "-104\nclear t99\nrush\ntouch action7\ntouch action8\nloud\ntouch action9\n"
-     "touch action10\ntouch action11\ntouch action12\ntouch action13\nleave\n"},
+     "touch action1\ntouch action2\ntouch action3\ntouch action4\nslay nazi1\nslay nazi2\n"
+     "slay nazi3\nslay nazi4\nslay nazi5\nslay nazi21 from 1830 -1173 -104\nslay nazi6\n"
+     "touch action5\nslay nazi7\nstand 800 -936 -104 stay 14\ntouch action6\ntouch action6b\n"
+     "slay nazi11\nslay nazi12\nslay nazi8\nslay nazi10\nslay venom1\nstand 1219 1077 -104\n"
+     "touch action6c\nrush\nslay dummy1\nslay nazi14\nslay nazi15\nslay dummy2\nclear t99\n"
+     "touch action7\ntouch action8\nloud\ntouch action9\ntouch action10\n"
+     "touch action11\ntouch action12\ntouch action13\nleave\n"},
     {"factory",
      "touch action1\ntouch action2\ntouch action3\ntouch action4\ntouch action6_alt\n"
      "touch action8\ntouch action9\ntouch action10\ntouch action10b\ntouch action11a\n"
@@ -92,7 +94,8 @@ inline constexpr RtcwTesterLevel kRtcwTesterLevels[] = {
     {"boss2",
      "work big_door1_open\ntouch action1\ntouch action2a\nslay proto2\nstand 28 -1935 -24\nstand "
      "-206 -1728 -40\ntouch action3\n"
-     "slay super1\ntouch action4\nwork t130\nride elevator1 to 1036 1246 568\nwork t492\n"
+     "rush\nstand 487 941 56\nstand 340 940 -104\nslay super1\nloud\ntouch action4\nwork "
+     "t130\nride elevator1 to 1036 1246 568\nwork t492\n"
      "leave\n"},
     {"dam",
      "touch in_zone1\ntouch in_tunnel\nwork t641 from -1600 -2760 1080\n"
@@ -108,7 +111,8 @@ inline constexpr RtcwTesterLevel kRtcwTesterLevels[] = {
      "slay nazi15 from 588 636 24\nslay nazi14\nslay nazi16\nslay 04_help1\n"
      "slay officer4\nleave\n"},
     {"chateau",
-     "touch event1\ntouch action1\ntouch treasure_guards\ntouch righthallway1\n"
+     "touch event1\ntouch action1\nslay nazi4\nslay nazi4a\ntouch action2\nslay nazi7\n"
+     "slay nazi7a\nslay eg1\nslay eg2\ntouch treasure_guards\ntouch righthallway1\n"
      "touch action8_roof1 near 440 1672 320\ntouch action9_end_battle\nslay nazi18\n"
      "touch rocket\ntouch last_hallway\nleave\n"},
     {"dark",
@@ -116,13 +120,15 @@ inline constexpr RtcwTesterLevel kRtcwTesterLevels[] = {
      "slay ss1\nslay ss2\nstand 3232 2781 664 stay 17\nleave\n"},
     {"dig",
      "touch quake\ntouch action1\ntouch action13\ntouch action14\ntouch action10\n"
-     "touch action12\ntouch getobjective1\nleave\n"},
+     "slay proto3\ntouch action12\ntouch getobjective1\nleave\n"},
     {"castle",
      "touch action1\nslay zombie1\nslay zombie2\nslay zombie3\nslay zombie5\n"
      "work *90 from -128 -930 -330\ntouch action4\ntouch action5\ntouch action6\n"
-     "touch action7\ntouch action8\ntouch action12\nwork t591\nrush\nstand 400 0 56\n"
-     "loud\nstand 400 0 56 stay 8\ntouch action14\ntouch action18\n"
-     "work t694 from 1240 2150 24\ntouch getobjective1\nleave\n"},
+     "touch action7\ntouch action8\ntouch action12\nwork t591\nrush\nstand 160 300 24\n"
+     "stand 160 300 24 stay 30\nloud\ntouch action14\nslay elite3\nslay elite4\n"
+     "touch action15\nslay nazi9\nslay nazi8\ntouch action16\nslay elite5\n"
+     "slay nazi11\nslay nazi12\ntouch action17\nslay nazi13\ntouch action18\nslay nazi14\n"
+     "slay nazi15\nwork t694 from 1240 2150 24\ntouch getobjective1\nleave\n"},
     {"end", "touch action1\nrush\ntouch rubblefall1\nloud\nslay heinrich\nleave\n"},
 };
 
