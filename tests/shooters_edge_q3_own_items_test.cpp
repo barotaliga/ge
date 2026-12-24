@@ -29,7 +29,7 @@ namespace {
 
 const cl::OwnItems* vitals() {
   std::string error;
-  const cl::OwnItems* s = cl::own_items("vitals", &error);
+  const cl::OwnItems* s = cl::own_items("se", &error);
   CHECK_MSG(s != nullptr, error);
   return s;
 }
@@ -70,7 +70,8 @@ TEST(ours_are_read_by_name_carried_lying_and_as_items) {
   }
   for (const char* item :
        {"armour_shard", "armour_light", "armour_medium", "health_shard", "health_medium",
-        "health_large", "health_mega", "shells_small", "rockets_small", "cells_small"})
+        "health_large", "health_mega", "power_damage", "power_flight", "carry_door", "shells_small",
+        "rockets_small", "cells_small"})
     read(item, sc::Q3OwnPlace::item);
   for (const char* shot : {"shot_rocket", "shot_bomb", "shot_grenade", "shot_nail", "shot_spike"})
     read(shot, sc::Q3OwnPlace::shot);

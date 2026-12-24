@@ -3,7 +3,7 @@
 // armours of one file are three of ours), each in its group's one picture. And our own weapons'
 // pictures listed, and one carried in Quake II laid in its figure's hands, frame by frame.
 //
-// ge:summary The window's armour and health of our own made model kinds in the game's files' places
+// ge:summary The window's items of our own made model kinds in the game's files' places
 // ge:keywords world-models own-items cr_items own_item_kind vitals pickup worn-picture
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_own_items_test.cpp
@@ -92,6 +92,7 @@ bool own_item_kind(const ge::classic::OwnItems* set, std::string_view path,
   k.worn_material = morphs[k.worn].skin.has_material();
   k.is = ModelKind::Is::alias;
   k.effect = {};
+  k.spin = rows.front().turns;
   // A health box brought its own light into a dark corner: ours is as easily found there.
   if (path.ends_with(".bsp")) k.least_light = kBoxLight;
   k.first = uint32_t(morphs.size());

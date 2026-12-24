@@ -9,12 +9,12 @@
 // `--items=weapons`: our weapons as they lie on the floor, their ammunition's boxes and what they
 // throw (classic/own_weapons.hpp), each beside the game's file it stands in for, held ones too.
 //
-// - `<item>-<file>`: from the front, 45, its right, the back and above; then as outlines.
+// - `<item>-<file>`: from the front, 45, its right, the back, above and below; then as outlines.
 // - `small`: every one at the size a player sees it across a room, shown larger.
 // - `pictures`: our pictures flat (marks and letters are looked for here).
 //
-// A part whose material is a script and no picture is drawn in plain grey: its shape is judged here
-// and its paint on the game's own frames (`se-client`, `se-q3-world`).
+// A part whose material is a script and no picture is drawn in plain grey, and its sheet's caption
+// says so: its shape is judged here, its colours by the judge in the pack's scripts and pictures.
 //
 // ONLY THE JUDGE LOOKS AT THESE. They show the existing assets, so whoever designs ours never opens
 // them, and they are never committed or published. Without `--base` ours is drawn in both rows:
@@ -208,6 +208,7 @@ struct Pair {
   std::string id;
   std::array<Thing, 2> two;
   double reach = 0;
+  bool grey = false;  // the existing one is drawn without its colours
 };
 
 void draw(gl::Picture& pic, int x, int y, int size, const Pair& p, const Thing& t, double azimuth,
@@ -229,8 +230,8 @@ void draw(gl::Picture& pic, int x, int y, int size, const Pair& p, const Thing& 
 
 void sheet(gl::Lab& lab, const Pair& p) {
   if (!lab.wants(p.id)) return;
-  constexpr std::array<std::array<double, 2>, 6> kSides = {
-      {{0, 8}, {45, 20}, {90, 8}, {180, 8}, {225, 20}, {0, 75}}};
+  constexpr std::array<std::array<double, 2>, 7> kSides = {
+      {{0, 8}, {45, 20}, {90, 8}, {180, 8}, {225, 20}, {0, 75}, {45, -35}}};
   gl::Picture pic = gl::create_picture(int(kSides.size()) * kCell, 4 * (kCell + kLabel), kGround);
   for (int row = 0; row < 4; row++) {
     const Thing& t = p.two[size_t(row % 2)];
@@ -243,12 +244,14 @@ void sheet(gl::Lab& lab, const Pair& p) {
     const int bar = int(std::lround(10 * double(kM) / view * kCell));
     gl::fill_rect(pic, 2, y + kLabel + kCell - 6 - bar, 2, bar, kInk);
   }
-  lab.shot({p.id,
-            p.id + ": EXISTING ABOVE, OURS BELOW",
-            "From the front, 45, its right, the back, 225 and above, then in black.",
-            "silhouette, proportions, colours, features, marks",
-            {}},
-           pic);
+  lab.shot(
+      {p.id,
+       p.id + ": EXISTING ABOVE, OURS BELOW",
+       std::string("From the front, 45, its right, the back, 225, above and below; in black.") +
+           (p.grey ? " EXISTING in grey: read its colours in the pack's scripts." : ""),
+       "silhouette, proportions, colours, features, marks",
+       {}},
+      pic);
 }
 
 void small(gl::Lab& lab, const std::vector<Pair>& pairs) {
@@ -377,7 +380,7 @@ void run(gl::Lab& lab) {
   const cl::OwnItems* own = arms ? nullptr : cl::own_items(lab.arg("items"), &error);
   if (own == nullptr && weapons == nullptr) {
     lab.fail("se-item-judge: " + (error.empty() ? "no set of items of that name" : error),
-             "Pass --items=vitals or --items=weapons. Skill: original-assets.");
+             "Pass --items=vitals, powers or weapons. Skill: original-assets.");
     return;
   }
   const float light = float(lab.arg_num("light"));
@@ -427,7 +430,12 @@ void run(gl::Lab& lab) {
       const size_t mark = file.find("_cross.md3");
       if (mark != std::string::npos)
         add_existing(theirs, files, file.substr(0, mark) + "_sphere.md3", 0, light, error);
+      // And its powers have a ring round them.
+      if (file.find("/instant/") != std::string::npos)
+        add_existing(theirs, files, file.substr(0, file.rfind('.')) + "_ring.md3", 0, light, error);
     }
+    const auto& worn = theirs.look.materials;
+    p.grey = std::any_of(worn.begin(), worn.end(), [](const auto& m) { return m.texture < 0; });
     p.reach = std::max(settle(theirs.shape), settle(ours.shape));
     std::replace(file.begin(), file.end(), '/', '-');
     p.id = std::string(row.item) + "-" + file.substr(0, file.find('.'));
@@ -444,12 +452,14 @@ const gl::LabSpec kSpec{
     "se-item-judge",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "games/shooters_edge/content/models/vitals (items of our own) beside the games' own",
+    "games/shooters_edge/content/models/{vitals,powers} (items of our own) beside the games' own",
     "original-assets",
-    "Is anything in our armour, health or weapons taken from a game's own? (For the judge alone.)",
+    "Is anything in our armour, health, powers or weapons taken from a game's own? (For the judge "
+    "alone.)",
     {{"base", "", "an install (the folder holding the game's own); empty: ours in both rows"},
      {"content", "q1", "whose files: q1, q2 or q3"},
-     {"items", "vitals", "our set: vitals (content/models/vitals), or weapons (their floor forms)"},
+     {"items", "vitals",
+      "our set: vitals or powers (content/models/<set>), or weapons (their floor forms)"},
      {"light", "1.6", "how much brighter than its picture each is drawn"}},
     "off",  // no smoke run: private pictures for a judge; the items' own test holds their numbers
     run,

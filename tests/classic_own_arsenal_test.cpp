@@ -24,7 +24,7 @@ double a_second(std::string_view name) {
 
 TEST(every_row_is_a_thing_we_have_built) {
   std::string error;
-  const cl::OwnItems* items = cl::own_items("vitals", &error);
+  const cl::OwnItems* items = cl::own_items("se", &error);
   CHECK_MSG(items != nullptr, error);
   const cl::OwnWeapons* weapons = cl::own_weapons(&error);
   CHECK_MSG(weapons != nullptr, error);
