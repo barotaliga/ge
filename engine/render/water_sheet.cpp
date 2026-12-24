@@ -124,6 +124,8 @@ void make_sheet(gpu::Device& device, WaterSheets& sheets, WaterSheet& s, uint32_
   s.plan = make_texture(device, "water.sheet.plan", kPlanTexels, kPlanTexels, 1,
                         wgpu::TextureFormat::RGBA16Float, T::StorageBinding | T::TextureBinding);
   const wgpu::TextureView plan = s.plan.CreateView();
+  s.roofs = make_texture(device, "water.sheet.roofs", kPlanTexels, kPlanTexels, 1,
+                         wgpu::TextureFormat::RG32Float, T::TextureBinding | T::CopyDst);
   for (size_t i = 0; i < s.uniforms.size(); ++i) {
     s.uniforms[i] = make_buffer(device, "water.sheet.step", sizeof(SheetStep), U::Uniform);
     s.step_groups[i] =
@@ -141,7 +143,7 @@ void make_sheet(gpu::Device& device, WaterSheets& sheets, WaterSheet& s, uint32_
   };
   // The passes past the steps read the last one's uniform, written to the first as well.
   s.out_group = make_group(device, "water.sheet.out", sheets.out_layout,
-                           {s.uniforms[0], s.work, level(0), plan});
+                           {s.uniforms[0], s.work, level(0), plan, s.roofs.CreateView()});
   s.throw_group = make_group(
       device, "water.net.throw", sheets.throw_layout,
       {s.uniforms[0], level(0, 4), sheets.landed, level(0), sheets.sampler, plan}, kThrowReads);
@@ -260,12 +262,14 @@ void place_walls(gpu::Device& device, WaterSheet& s, const Water& water) {
   uint64_t key = 0;
   for (const int i : s.bodies) key = mixed(key, water.bodies[static_cast<size_t>(i)].outline_key);
   const bool other = key != s.walls_key;
+  std::vector<const water::Body*> bodies;
+  bodies.reserve(s.bodies.size());
+  for (const int i : s.bodies) bodies.push_back(&water.bodies[static_cast<size_t>(i)].outline);
   if (other) {
     s.walls_key = key;
-    std::vector<const water::Body*> bodies;
-    bodies.reserve(s.bodies.size());
-    for (const int i : s.bodies) bodies.push_back(&water.bodies[static_cast<size_t>(i)].outline);
     s.walls = plan_walls(bodies, s.level);
+    s.boxes = hull_boxes(bodies);
+    s.roofed = false;
     if (s.walls.walls.size() > size_t{kPlanWalls}) s.walls.walls.clear();
     if (!s.walls.walls.empty())
       device.queue.WriteBuffer(s.pieces, 0, s.walls.walls.data(),
@@ -288,6 +292,18 @@ void place_walls(gpu::Device& device, WaterSheet& s, const Water& water) {
   if (!off) return;
   for (int a = 0; a < 2; ++a) s.plan_corner[a] = want[a] - 0.5 * side;
   s.plan_dirty = true;
+  const WaterRoofs roofs =
+      plan_roofs(bodies, s.boxes, s.level, s.plan_corner, texel, static_cast<int>(kPlanTexels));
+  s.roofed = roofs.any;
+  if (!roofs.any) return;
+  wgpu::TexelCopyTextureInfo dst{};
+  dst.texture = s.roofs;
+  wgpu::TexelCopyBufferLayout layout{};
+  layout.bytesPerRow = uint32_t{2 * sizeof(float)} * kPlanTexels;
+  layout.rowsPerImage = kPlanTexels;
+  const wgpu::Extent3D extent{kPlanTexels, kPlanTexels, 1};
+  device.queue.WriteTexture(&dst, roofs.depths.data(), roofs.depths.size() * sizeof(float), &layout,
+                            &extent);
 }
 
 // THE NET'S FOCUS (water_net.wgsl's `lens`): how far each slice's light moves and how much of the
@@ -360,7 +376,7 @@ SheetStep stage_step(const WaterSheet& s, const Water::Slot& slot, const Water& 
   u.clock[3] = static_cast<float>(std::clamp(depth, 0.3, 50.0));
   const double viscosity = slot.staged.wake[3] > 0 ? slot.staged.wake[3] : water::kPondViscosity;
   put(u.loss, {s.walls.sheer ? kPoolLoss : kOpenLoss, viscosity,
-               s.walls.sheer ? kSheerBack : kShoreBack, 0});
+               s.walls.sheer ? kSheerBack : kShoreBack, s.roofed ? 1.0 : 0.0});
   const double held = s.walls.walls.empty() ? 0 : s.plan_whole ? 1 : 2;
   put(u.plan, {s.plan_corner[0], s.plan_corner[1], s.plan_texel, held});
   // The sea: the chop's slope variance spread evenly over the log of its lengths, as chop_waves'.
@@ -502,8 +518,9 @@ void create_water_sheets(gpu::Device& device, gpu::PipelineSet& pipelines, Water
   };
   sheets.step_layout =
       layout("water.sheet.step", {Slot::uniform, Slot::storage, Slot::texture_raw});
-  sheets.out_layout = layout("water.sheet.out", {Slot::uniform, Slot::storage_shade,
-                                                 Slot::store_layers, Slot::texture_raw});
+  sheets.out_layout =
+      layout("water.sheet.out", {Slot::uniform, Slot::storage_shade, Slot::store_layers,
+                                 Slot::texture_raw, Slot::texture_raw});
   sheets.throw_layout = make_layout(device, "water.net.throw",
                                     {Slot::uniform, Slot::texture_array, Slot::storage,
                                      Slot::store_layers, Slot::sampler, Slot::texture_raw},
@@ -607,7 +624,10 @@ void place_water_sheets(gpu::Device& device, Water& water, const FrameView& view
     const bool own = at >= 0;
     if (!own) at = std::max(first, 0);
     const WaterSheet& s = sheets.at[static_cast<size_t>(at)];
-    put(b.sheet, {s.centre[0], s.centre[1], double(at) * kSheetLayers, own ? 1.0 : 0.0});
+    put(b.sheet, {s.centre[0], s.centre[1], double(at) * kSheetLayers,
+                  !own       ? 0.0
+                  : s.roofed ? 2.0
+                             : 1.0});
     put(b.cells, {kSheetFine, s.wide, kSheetRipple[0], kSheetRipple[1]});
     std::copy(std::begin(s.sea), std::begin(s.sea) + 3, std::begin(b.chop));
     b.chop[3] = s.apart ? 1.0f : 0.0f;

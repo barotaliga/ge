@@ -48,23 +48,21 @@ const kUnderReach = 6.0;  // m: how far past the top's box the underside is laid
 @group(1) @binding(1) var<storage, read> waves: array<Wave>;  // the simulation's, then the detail
 @group(1) @binding(2) var scene_colour: texture_2d<f32>;
 @group(1) @binding(3) var scene_depth: texture_2d<f32>;      // R32F: the opaque depth
-@group(1) @binding(4) var<storage, read> rings: array<Ring>;  // the bodies that went in, for the churn
-@group(1) @binding(5) var shore: texture_2d<f32>;  // R8: where on its box it may be drawn
-@group(1) @binding(6) var mirror: texture_2d<f32>;  // the planar mirror (a 0: sky), or a blank
-@group(1) @binding(7) var mirror_depth: texture_depth_2d;
-@group(1) @binding(8) var up_view: texture_2d<f32>;  // the view straight up (a 0: sky), or a blank
+@group(1) @binding(4) var shore: texture_2d<f32>;  // R8: where on its box it may be drawn
+@group(1) @binding(5) var mirror: texture_2d<f32>;  // the planar mirror (a 0: sky), or a blank
+@group(1) @binding(6) var mirror_depth: texture_depth_2d;
+@group(1) @binding(7) var up_view: texture_2d<f32>;  // the view straight up (a 0: sky), or a blank
 // The room round the eye (render/room_probe.hpp), or a 1-texel blank cube: where the reflected
 // ray's image falls off the planar mirror's picture.
-@group(1) @binding(9) var room_probe: texture_cube<f32>;
+@group(1) @binding(8) var room_probe: texture_cube<f32>;
 // The view up's depth (reversed: near / height over the level; 0 where it shows the sky).
-@group(1) @binding(10) var up_depth: texture_depth_2d;
+@group(1) @binding(9) var up_depth: texture_depth_2d;
 // The living sheets' pictures (render/water_sheet.hpp), each one's layers after the last's.
-@group(1) @binding(11) var sheets: texture_2d_array<f32>;
-@group(1) @binding(12) var sheet_sampler: sampler;
+@group(1) @binding(10) var sheets: texture_2d_array<f32>;
+@group(1) @binding(11) var sheet_sampler: sampler;
 
 #include "render/wgsl/water_light.wgsl"
 #include "render/wgsl/water_body.wgsl"
-#include "render/wgsl/water_rings.wgsl"
 #include "render/wgsl/water_sheet_read.wgsl"
 
 // The refractive index of water for red, green and blue light (656, 546 and 450 nm).
@@ -182,6 +180,26 @@ fn screen_at(p: vec3f) -> vec3f {
   return vec3f(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5, 1.0);
 }
 
+// A GAME'S PICTURE IN A LIVING FOG: the mirror and the view up are drawn through the one colour of
+// the flat fog (they have no volume of the living one's light), which in a dark hall shone out of
+// the pool in a violet no wall round it had. The law that laid it is known, so what it laid over a
+// thing `far` m from the picture's eye is taken out and the living fog's own light laid in its
+// place, read on this pixel's ray at `near` m, the surface's distance.
+fn relit_fog(c: vec4f, far: f32, uv: vec2f, near: f32) -> vec4f {
+  if (frame.fog.w <= 0.0 || frame.flat_fog[0].w <= 0.0) {
+    return c;
+  }
+  let laid = flat_fog_share(far, 1.0) * c.a;
+  let clear = max(c.rgb - frame.flat_fog[0].rgb * white_luminance() * laid, vec3f(0.0));
+  return vec4f(clear + flat_fog_seen(uv, near).rgb * laid, c.a);
+}
+
+// How far from its eye the mirror's picture was drawn at `uv`, by its depth `z` there (over 0).
+fn mirror_far(uv: vec2f, z: f32) -> f32 {
+  let p = frame.inv_view_proj * vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, z, 1.0);
+  return length(p.xyz / p.w);
+}
+
 // The planar mirror along the ray `r` from the surface at `rel` (`dist` m from the eye): where its
 // mirror image lands (the reflected leg's length read off the mirror's depth at the pixel's own
 // uv), its colour, and in a: 1 where the mirror shows the map, 0 where it shows a sky face, under 0
@@ -194,9 +212,7 @@ fn mirror_along(rel: vec3f, r: vec3f, uv: vec2f, dist: f32, leg: ptr<function, f
   let z = textureLoad(mirror_depth, at, 0);
   var far = 60.0;
   if (z > 0.0) {
-    let ndc = vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
-    let p = frame.inv_view_proj * vec4f(ndc, z, 1.0);
-    far = length(p.xyz / p.w);
+    far = mirror_far(uv, z);
   }
   *leg = clamp(far - dist, 0.05, 200.0);
   // The ray's mirror image: its height turned over about the level.
@@ -213,10 +229,12 @@ fn mirror_along(rel: vec3f, r: vec3f, uv: vec2f, dist: f32, leg: ptr<function, f
   // patches wherever a wave tipped one out among its neighbours that stayed in.
   let s = clamp(s0.xy, vec2f(0.0), vec2f(1.0));
   let there = vec2i(clamp(s * size, vec2f(0.0), size - 1.0));
-  if (textureLoad(mirror_depth, there, 0) <= 0.0) {
+  let drawn = textureLoad(mirror_depth, there, 0);
+  if (drawn <= 0.0) {
     return vec4f(0.0, 0.0, 0.0, -2.0);
   }
-  let c = textureSampleLevel(mirror, linear_clamp, s, 0.0);
+  let c = relit_fog(textureSampleLevel(mirror, linear_clamp, s, 0.0), mirror_far(s, drawn), uv,
+                    dist);
   if (s0.y < 0.0 || s0.y > 1.0) {
     return vec4f(c.rgb, select(-2.0, -1.0, c.a > 0.0));
   }

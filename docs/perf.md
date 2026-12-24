@@ -643,7 +643,7 @@ in them did work the picture never showed:
   written only over its own box, so two halves of a pool cost what the whole does. The churn where a
   body went in looped over every ring at each pixel: the few still churning come first and it stops
   after them, and a pool with nothing white but that is drawn without the foam's and the rain's code
-  (`Water::Slot::churns`). Quake's demo1 at 960x540 on the container's software adapter: the water and
+  (the churn itself was taken out later). Quake's demo1 at 960x540 on the container's software adapter: the water and
   its maps 13.5 to 11.4 ms a frame. On an M3 Max at 2560x1440: 193 to 206 fps, the 1% low 55 to 112,
   the maps' bake 0.1 ms at its dearest. A map keeps no ripple under two of its texels (2, 8 and
   32 cm by distance); what it drops roughens the water, on every body alike.
