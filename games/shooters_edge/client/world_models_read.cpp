@@ -791,6 +791,9 @@ void finish_models(ModelsRead& m, const br::Map& map) {
     if (n >= m.brushes) n = 0;
   if (m.ahead) wear_cache_skins(*m.ahead, morphs);
   m.ahead.reset();
+  // A box whose relief came with its enhanced skin is lit by it (r_relief).
+  for (ModelKind& k : m.kinds)
+    if (k.is == ModelKind::Is::brush) k.worn_material = morphs[k.first].skin.has_material();
   // Every skin read above (the figures', the enhanced ones') lit whole in a game without them.
   if (!m.skin_fullbrights) plain_game_skins(morphs);
   m.glow_disc = uint32_t(frames.size());  // gl_flashblend's disc, whatever the map holds
