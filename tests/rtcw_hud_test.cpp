@@ -309,3 +309,20 @@ TEST(fire_covers_the_view_for_a_second) {
   s.in.time += 1000;
   CHECK(s.over().empty());
 }
+
+TEST(a_worn_weapon_shows_one_count_and_its_own_icon) {
+  Seen s;
+  s.ps.ammo[gc::kRtcwWeaponLuger] = 90;
+  s.ps.ammo_clip[gc::kRtcwWeaponMp40] = 8;
+  hud::RtcwHudWorn worn{.rounds = 98, .icon = "worn:gfx.wad:inv_gun"};
+  s.in.worn = &worn;
+  CHECK(s.item(RtcwHudItemKind::kAmmo, kBox).empty());
+  CHECK(s.item(RtcwHudItemKind::kClip, kBox).at(0).text == "98");
+  const auto& icon = s.item(RtcwHudItemKind::kWeaponIcon, kBox);
+  CHECK(icon.size() == 1 && icon.at(0).name == worn.icon);
+  CHECK(near(icon.at(0).at.w, 40) && near(icon.at(0).at.x, 120));
+  s.in.on.icons = false;
+  CHECK(s.item(RtcwHudItemKind::kWeaponIcon, kBox).empty());
+  worn.rounds = -1;  // an axe takes none
+  CHECK(s.item(RtcwHudItemKind::kClip, kBox).empty());
+}

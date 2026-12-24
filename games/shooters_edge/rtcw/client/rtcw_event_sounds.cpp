@@ -241,6 +241,7 @@ constexpr int32_t kSurfaceCeramic = 0x40, kSurfaceMetal = 0x1000, kSurfaceWood =
                   kSurfaceSnow = 0x400000, kSurfaceRoof = 0x800000, kSurfaceCarpet = 0x2000000;
 
 void bounce_heard(const RtcwSoundAsk& ask, RtcwHeard& out) {
+  if (ask.worn != nullptr) return add(out, ask.worn->bounce, Channel::kAuto);
   if (ask.weapon == gc::kRtcwWeaponDynamite)
     return add(out, "sound/weapons/dynamite/dynamite_bounce.wav", Channel::kAuto);
   struct Ground2 {
@@ -372,12 +373,21 @@ bool thrown(int32_t weapon) {
          weapon == gc::kRtcwWeaponDynamite;
 }
 
+// A beam is heard as it starts, and again every so often while it lasts.
+void worn_shot_heard(const RtcwSoundAsk& ask, RtcwHeard& out) {
+  if (ask.quad) add(out, kQuad, Channel::kItem);
+  if (ask.worn->line != RtcwWornLine::kBeam || !ask.already_firing)
+    add(out, ask.worn->fire, Channel::kWeapon);
+  if (ask.hisses) add(out, ask.worn->again, Channel::kAuto);
+}
+
 void shot_heard(const RtcwSoundAsk& ask, RtcwHeard& out) {
   if (ask.mounted) {
     if (!ask.scripted_gun) add(out, kMountedGun, Channel::kWeapon);
     return;
   }
   if (ask.weapon == gc::kRtcwWeaponNone) return;
+  if (ask.worn != nullptr) return worn_shot_heard(ask, out);
   if (ask.weapon == gc::kRtcwWeaponFlamethrower && ask.already_firing) return;
   if (thrown(ask.weapon) && ask.low_throw) return;
   if (ask.quad) add(out, kQuad, Channel::kItem);
@@ -404,9 +414,10 @@ void mounted_heard(const RtcwSoundAsk& ask, RtcwHeard& out) {
 
 void hands_heard(const RtcwSoundAsk& ask, RtcwHeard& out) {
   const RtcwWeaponSounds& w = rtcw_weapon_sounds(ask.weapon);
-  if (ask.event == gc::kRtcwSpEventOverheat) add(out, w.overheat, Channel::kAuto);
-  if (ask.event == gc::kRtcwSpEventFillClip) add(out, w.reload, Channel::kWeapon);
-  if (ask.event == gc::kRtcwSpEventNoAmmo && !thrown(ask.weapon))
+  const bool own = ask.worn == nullptr;  // another game's are not reloaded and do not heat
+  if (own && ask.event == gc::kRtcwSpEventOverheat) add(out, w.overheat, Channel::kAuto);
+  if (own && ask.event == gc::kRtcwSpEventFillClip) add(out, w.reload, Channel::kWeapon);
+  if (ask.event == gc::kRtcwSpEventNoAmmo && !(own && thrown(ask.weapon)))
     add(out, kRtcwNoAmmoSound, Channel::kAuto);
 }
 
@@ -441,6 +452,11 @@ void far_blast_heard(const Blast& b, float distance, RtcwHeard& out) {
 }
 
 void blast_heard(const RtcwSoundAsk& ask, int32_t weapon, RtcwHeard& out) {
+  if (ask.worn != nullptr) {
+    add(out, ask.worn->blast, Channel::kAuto, From::kPlace);
+    if (ask.worn->smokes) out.shakes.push_back({.15f, 800, 1000});
+    return;
+  }
   for (const Blast& b : kBlasts) {
     if (b.weapon != weapon) continue;
     add(out, b.sound, Channel::kAuto, From::kPlace);
@@ -455,6 +471,7 @@ void blast_heard(const RtcwSoundAsk& ask, int32_t weapon, RtcwHeard& out) {
 }
 
 void body_hit_heard(const RtcwSoundAsk& ask, RtcwHeard& out) {
+  if (ask.worn != nullptr) return blast_heard(ask, ask.weapon, out);
   if (ask.weapon == gc::kRtcwWeaponKnife) {
     out.cues.push_back({numbered("sound/weapons/knife/knife_hit", int32_t(ask.roll & 3u)),
                         Channel::kWeapon, From::kPlace, true});
