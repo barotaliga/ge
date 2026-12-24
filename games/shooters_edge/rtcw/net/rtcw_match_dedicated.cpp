@@ -21,6 +21,7 @@
 #include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
 #include "shooters_edge/rtcw/net/rtcw_dedicated_parts.hpp"
 #include "shooters_edge/rtcw/net/rtcw_match_owner.hpp"
+#include "shooters_edge/rtcw/net/rtcw_match_remix.hpp"
 #include "shooters_edge/rtcw/net/rtcw_match_roster.hpp"
 #include "shooters_edge/rtcw/net/rtcw_packs.hpp"
 #include "shooters_edge/rtcw/net/rtcw_serve_level.hpp"
@@ -54,6 +55,7 @@ struct Game {
   RtcwMatchOwner owner;
   RtcwServeTv tv;
   RtcwRoster roster;
+  RtcwOtherMaps others;
   g3::MatchLog log;
   ToldPacks packs;  // what the match's players are told of and sent
   std::unique_ptr<RtcwServeLevel> level;
@@ -127,9 +129,8 @@ bool laid_out(const Game& g, const std::string& map, int32_t flags, int32_t type
   }
 }
 
-// The kind of match asked for, unless the map is not laid out for it: then the objectives, or the
-// checkpoints on a map with nothing else.
-int32_t type_for(Game& g, const std::string& map, int32_t flags) {
+// The kind of match asked for, whatever the last map was played as.
+int32_t type_asked(Game& g) {
   const con::Cvar* asked = g.cvars.find("g_gametype");
   const std::string& text = asked->has_latched ? asked->latched : asked->value;
   const int32_t number = std::atoi(text.c_str());
@@ -138,6 +139,13 @@ int32_t type_for(Game& g, const std::string& map, int32_t flags) {
     g.said.push_back("There is no kind of match " + text + ", so the objectives are played.");
   if (!asked->has_latched && g.set_aside != 0) type = g.set_aside;
   g.set_aside = 0;
+  return type;
+}
+
+// That kind, unless the map is not laid out for it: then the objectives, or the checkpoints on a
+// map with nothing else.
+int32_t type_for(Game& g, const std::string& map, int32_t flags) {
+  const int32_t type = type_asked(g);
   if (laid_out(g, map, flags, type)) return type;
   const bool holds = !laid_out(g, map, flags, gc::kRtcwGameObjective) &&
                      laid_out(g, map, flags, gc::kRtcwGameCheckpoint);
@@ -147,6 +155,26 @@ int32_t type_for(Game& g, const std::string& map, int32_t flags) {
   return holds ? gc::kRtcwGameCheckpoint : gc::kRtcwGameObjective;
 }
 
+// The map `name` out of the packs, else (`cr_enabled`) out of another game's; null with why.
+std::unique_ptr<RtcwServeLevel> read_map(const Game& g, const std::string& name, std::string& why) {
+  std::vector<uint8_t> bytes;
+  if (!has_file(g, "maps/" + name + ".bsp") && rtcw_other_map(g.others, name, bytes))
+    return rtcw_read_foreign_level(bytes, name, why);
+  return rtcw_read_serve_level(g.files, name, why);
+}
+
+// Another game's map has nothing to blow up, carry or hold: whatever kind of match is asked for, it
+// is fought for kills under the plainest kind's rules.
+int32_t type_on(Game& g, const RtcwServeLevel& level) {
+  if (level.foreign) {
+    if (const int32_t type = type_asked(g); type != gc::kRtcwGameObjective) g.set_aside = type;
+    return gc::kRtcwGameObjective;
+  }
+  const auto& all = level.map.entities;
+  const std::string flags = all.empty() ? "" : all[0].get_any_case("spawnflags");
+  return type_for(g, level.name, std::atoi(flags.c_str()));
+}
+
 bool start_map(Game& g, const std::string& name, bool cheats) {
   std::string why;
   if (rtcw_campaign_map(g.files, name)) {
@@ -154,21 +182,17 @@ bool start_map(Game& g, const std::string& name, bool cheats) {
                      "\" is one of the campaign's, which no match is played on.");
     return false;
   }
-  std::unique_ptr<RtcwServeLevel> fresh = rtcw_read_serve_level(g.files, name, why);
+  std::unique_ptr<RtcwServeLevel> fresh = read_map(g, name, why);
   if (!fresh) {
     g.said.push_back(why);
     return false;
   }
-  const int32_t type =
-      type_for(g, fresh->name,
-               fresh->map.entities.empty()
-                   ? 0
-                   : std::atoi(fresh->map.entities[0].get_any_case("spawnflags").c_str()));
+  const int32_t type = type_on(g, *fresh);
   g.cvars.set("g_gametype", std::to_string(type), con::Source::code);
   sv::rtcw_match_settings_start(g.cvars, g.serve.settings_told);
   sv::RtcwRulesSettings& set = g.serve.rules.set;
   set.cheats = cheats;
-  rtcw_match_files(g.files, fresh->name, type, set);
+  rtcw_match_files(g.files, *fresh, type, set);
   g.serve.config.frame_ms = rtcw_owner_frame_ms(g.owner);
   keep_log(g);
   if (g.log.name.empty()) g.said.emplace_back("Not logging to disk.");
@@ -313,10 +337,14 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   }
   if (!gc::content::open_game_dir(c.root, c.mod, g->files, error, *content, true)) return nullptr;
   bind_bot_settings(g->cvars, g->roster);
+  rtcw_other_maps_bind(g->cvars, g->others);
   rtcw_owner_bind(g->owner, g->cvars);
   rtcw_owner_serves(g->owner, g->serve);
   g3::bind_match_log(g->cvars, g->log, "");
   g->roster.files = &g->files;
+  g->roster.other = [&others = g->others](const std::string& map, std::vector<uint8_t>& bytes) {
+    return rtcw_other_map(others, map, bytes);
+  };
   g->roster.keep = c.root + "/" + std::string(content->base_dir);
   g->log.folder = g->roster.keep;
   // A run whose clock is not the wall's but has players (a lab's) asks to wait for it as well.
@@ -566,6 +594,7 @@ RtcwMpServe& rtcw_match_serve(void* game) { return of(game).serve; }
 std::vector<con::ManualEntry> rtcw_match_manual(std::string_view layer) {
   const auto g = std::make_unique<Game>();
   bind_bot_settings(g->cvars, g->roster);
+  rtcw_other_maps_bind(g->cvars, g->others);
   rtcw_owner_bind(g->owner, g->cvars);
   sv::rtcw_match_settings_add(g->cvars, g->serve.rules.set);
   return con::describe_settings(g->cvars, layer);
