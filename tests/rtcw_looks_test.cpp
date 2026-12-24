@@ -7,6 +7,7 @@
 // ge:skill brush assets testing
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <string>
 #include <string_view>
@@ -17,6 +18,7 @@
 #include "ragdoll/marks.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/rtcw/client/rtcw_corpse_marks.hpp"
+#include "shooters_edge/rtcw/client/rtcw_getting_up.hpp"
 #include "shooters_edge/rtcw/client/rtcw_skies.hpp"
 #include "shooters_edge/rtcw/client/rtcw_windows.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_load.hpp"
@@ -40,6 +42,15 @@ gc::RtcwFigure figure_with(const std::vector<std::string>& clips) {
     f.table.clips.push_back(c);
   }
   return f;
+}
+
+bool near(float a, float b, float within) { return std::abs(a - b) <= within; }
+
+gc::RtcwMesh mesh(std::string_view part, const std::vector<float>& positions) {
+  gc::RtcwMesh m;
+  m.part = part;
+  m.positions = positions;
+  return m;
 }
 
 }  // namespace
@@ -107,4 +118,38 @@ TEST(bones_are_found_from_rest_first_and_none_for_one_who_never_dies) {
   if (!poses.empty()) CHECK(poses.front().legs_frames.from == 10);
   CHECK(cl::rtcw_bending_poses(figure_with({"relaxed_idle_no", "run_fwd"})).empty());
   CHECK(cl::rtcw_bending_poses({}).empty());
+}
+
+// A body lying turned about and elsewhere: the figure starts as it lay, ends in its clip, and is
+// as large halfway as at either end.
+TEST(who_gets_up_comes_out_of_the_body_that_lay_there) {
+  const std::vector<float> clip{0, 0, 0, 60, 0, 0, 60, 10, 0, 30, 0, 8};
+  const float origin[3] = {100, 200, 24};
+  cl::RtcwLayPart hat{.positions = {1, 2, 3}, .hat = true}, skin;
+  for (size_t n = 0; n < clip.size(); n += 3)  // half a turn about the upright
+    for (const float x : {130 - clip[n], 190 - clip[n + 1], 4 + clip[n + 2]})
+      skin.positions.push_back(x);
+  cl::RtcwRise rise{.lay = {hat, skin}, .from_s = 5};
+  CHECK(cl::rtcw_rise_left(rise, 5) == 1);
+  CHECK(cl::rtcw_rise_left(rise, 5 + cl::kRtcwRiseS) == 0);
+
+  const auto eased = [&](double left) {
+    gc::RtcwPosedFigure posed;
+    posed.meshes = {mesh("body", clip), mesh("weapon", {60, 0, 0})};
+    CHECK(cl::ease_rise(rise, origin, true, left, posed));
+    CHECK(near(posed.meshes[1].positions[0], posed.meshes[0].positions[3], 1e-3f));  // in his hand
+    return posed.meshes[0].positions;
+  };
+  const std::vector<float> first = eased(1), half = eased(0.5), last = eased(0);
+  for (size_t n = 0; n < clip.size(); ++n) {
+    CHECK(near(first[n], skin.positions[n] - origin[n % 3], 1e-2f));
+    CHECK(near(last[n], clip[n], 1e-3f));
+  }
+  float far = 0;
+  for (size_t i = 0; i < 3; ++i) far += (half[3 + i] - half[i]) * (half[3 + i] - half[i]);
+  CHECK(near(far, 3600, 1));
+
+  gc::RtcwPosedFigure other;
+  other.meshes = {mesh("body", {0, 0, 0})};
+  CHECK(!cl::ease_rise(rise, origin, true, 1, other));
 }

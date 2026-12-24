@@ -632,7 +632,7 @@ void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
   if (other)
     wear_figure(told, motion, fig, pose, &posed);
   else
-    gc::pose_rtcw_figure(fig.figure, pose, &posed);
+    gc::pose_rtcw_figure(fig.figure, pose, &posed), fallen_.ease_up(told, pose.bare, posed);
   stood_[told.entity] = {told, pose, now};
   if (pose.weapon != nullptr) {
     RtcwMuzzle& m = muzzles_.emplace_back(RtcwMuzzle{.entity = told.entity});
