@@ -209,3 +209,29 @@ TEST(a_crusher_that_has_risen_or_stood_too_long_is_run_under_again) {
   Shut y(4);
   CHECK(!y.back(7) && y.cmd.forward == 400);
 }
+
+// mine4: the companion waited before the car, a step under its floor, and it stood still for good.
+TEST(a_train_he_holds_up_is_stepped_onto) {
+  const auto pressed = [](float top, bool campaign, float gap, float speed = 0) {
+    Floor x(0);
+    sb::NavMover m;
+    ge::shooter::BrushModel model;
+    m.ent = x.mover;
+    m.model = &model;
+    m.stops = {{0, 0, 0}, {0, 512, 0}};
+    x.g.movers.push_back(m);
+    x.f->ledge_guard = campaign;
+    sh::Edict& e = x.bench.sv.edicts[static_cast<size_t>(x.mover)];
+    e.absmin = {-32, 16 + gap, top - 24};
+    e.absmax = {32, 80 + gap, top};
+    x.bench.sv.edicts[1].velocity = {speed, 0, 0};
+    sh::MoveCmd cmd;
+    for (int k = 0; k < 20; k++) sb::car_boarded(*x.f, sb::BotView(*x.view), 1, 1 + 0.05 * k, cmd);
+    return cmd.side;
+  };
+  CHECK(pressed(16, true, 10) < 0);  // it is to his left
+  CHECK(pressed(16, false, 10) == 0);
+  CHECK(pressed(40, true, 10) == 0);       // too high to step on
+  CHECK(pressed(16, true, 40) == 0);       // still on its way to him
+  CHECK(pressed(16, true, 10, 300) == 0);  // he runs by
+}

@@ -586,19 +586,25 @@ TEST(a_subway_platforms_edge_is_jumped_from_and_its_tracks_still_harm) {
   CHECK(harm[1] == 0 && harm[2] == 1 && harm[4] == 1);
 }
 
-TEST(a_bridge_hung_over_a_pit_is_floor_and_a_slab_laid_on_one_is_not) {
-  std::vector<sh::HullData> keep;
-  const sh::Vec3f lo{-128, -48, -16}, hi{128, 48, 0};
-  const auto world = [&](bool pit, bool bridge) {
-    std::vector<sh::Brush> brushes = {ge::test::loop::box({-512, -512, -320}, {-128, 512, 0}),
-                                      ge::test::loop::box({128, -512, -320}, {512, 512, 0})};
-    brushes.push_back(ge::test::loop::box({-128, -512, -320}, {128, 512, pit ? -256.f : -16.f}));
-    if (bridge) brushes.push_back(ge::test::loop::box(lo, hi));
-    return hulls_world(brushes, brushes, keep);
-  };
-  CHECK(sb::hung_bridge(lo, hi, world(true, true)));
-  CHECK(!sb::hung_bridge(lo, hi, world(false, true)));  // on the floor
-  CHECK(!sb::hung_bridge(lo, hi, world(true, false)));  // nothing there to walk over
+TEST(a_deck_hung_across_a_gap_is_a_bridge_and_a_block_let_down_or_one_in_a_shaft_a_lift) {
+  // bunk1's gangway on its posts, floor past either end; jail1's lift floor, walls at its ends.
+  const auto far_pit = ge::test::loop::box({-128, -512, -640}, {128, 512, -600});
+  std::vector<sh::Brush> brushes = {ge::test::loop::box({-512, -512, -640}, {-128, 512, 0}),
+                                    ge::test::loop::box({128, -512, -640}, {512, 512, 0}), far_pit};
+  const std::vector<sh::Brush> plank = {ge::test::loop::box({-128, -48, -16}, {128, 48, 0})};
+  std::vector<sh::HullData> keep, keep_deck, keep_shaft;
+  const sh::MoveWorld deck = hulls_world(plank, plank, keep_deck);
+  const sb::EntityBlock b = pillar("4", "-2");
+  const sh::Vec3f lo{-128, -48, -16}, hi{128, 48, 120};  // the posts over it in its box
+  CHECK(sb::hung_bridge(b, lo, hi, deck.solids[0], hulls_world(brushes, brushes, keep)));
+  // e1m1's first floor: a block as tall as the drop its button lets it down.
+  const std::vector<sh::Brush> thick = {ge::test::loop::box({-128, -48, -238}, {128, 48, 0})};
+  std::vector<sh::HullData> keep_thick, keep_under;
+  CHECK(!sb::hung_bridge(b, {-128, -48, -238}, {128, 48, 0},
+                         hulls_world(thick, thick, keep_thick).solids[0],
+                         hulls_world(brushes, brushes, keep_under)));
+  brushes.push_back(ge::test::loop::box({-512, -512, 0}, {-128, 512, 256}));
+  CHECK(!sb::hung_bridge(b, lo, hi, deck.solids[0], hulls_world(brushes, brushes, keep_shaft)));
 }
 
 // fact2's belt over the slime: its cars jump from its end back to its start.

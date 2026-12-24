@@ -18,6 +18,7 @@
 #include "check.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_fight_internal.hpp"
 #include "shooters_edge/q2/server/q2_gibs.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -188,6 +189,17 @@ TEST(god_mode_wears_a_white_shell) {
   const sv::WorldEntity& row = a->r->world.entities[1];
   CHECK((row.effects & sv::kSqColourShellEffect) != 0);
   CHECK(row.render_fx == sv::kSqGodShellRender);
+}
+
+TEST(a_crush_god_mode_spares_him_is_remembered_and_no_other_hurt_is) {
+  auto a = arena();
+  run(*a, 40);
+  sv::Q2Player& p = a->s().players[0];
+  p.god = true;
+  sv::detail::q2_fight::hurt(a->s(), 0, -1, {}, 50, 0, false, sv::kSqByLava);
+  CHECK(p.crush_spared_at < 0);
+  sv::detail::q2_fight::hurt(a->s(), 0, -1, {}, 50, 0, false, sv::kSqByCrush);
+  CHECK(p.crush_spared_at == a->s().level_time);
 }
 
 }  // namespace

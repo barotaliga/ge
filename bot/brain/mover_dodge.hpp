@@ -27,5 +27,9 @@ bool mover_dodge(Fighter& f, const BotView& s, int me, double t, ge::shooter::Mo
 // long as he is on it (e4m2's crusher door, pushed at for half a minute). He backs off it, watches
 // it rise and runs on under it. True when the keys are taken.
 bool crusher_back(Fighter& f, const BotView& s, int me, double t, ge::shooter::MoveCmd& cmd);
+// A train that cannot go on because he stands before it, its floor a step up from his: he steps
+// onto it. In mine4's shaft a companion waited on the track for the car his leader came on, and
+// the whole line of cars stood still to the end of the map. In a campaign only.
+bool car_boarded(Fighter& f, const BotView& s, int me, double t, ge::shooter::MoveCmd& cmd);
 
 }  // namespace ge::shooterbots

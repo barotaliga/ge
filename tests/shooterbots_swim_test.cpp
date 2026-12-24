@@ -8,6 +8,7 @@
 // ge:summary Tests: the swim field over a pool: every wet cell leads out, the way ends at the exit
 // ge:keywords test swim water pool build_swim swim_next swim_wet flow-field exit
 // ge:skill shooter testing
+#include <algorithm>
 #include <string>
 
 #include "bot/brain/map_nav.hpp"
@@ -472,4 +473,25 @@ TEST(a_climb_out_shut_by_a_railing_that_sinks_is_one_in_the_world_with_it_down) 
   set.down = &p.world;
   g = p.g;
   CHECK(sb::nav_add_swim(up, g, wet_floor, set).exits == 1);
+}
+
+// A bank whose rim slopes down into the water, too high to climb: a swimmer bobbing under it comes
+// as near the node over him as an arrival is let be, and is still in the water. No way out there.
+TEST(a_bobbing_swimmer_under_a_bank_is_not_out_of_the_water) {
+  const Pool p(40);
+  sh::MoveSettings set = sb::q2_nav_move(0);
+  const sh::Vec3f from{260, 0, -100};
+  // The node hangs over the water beside the bank, 20 over where a swimmer floats.
+  sh::MoveState s;
+  s.origin = from;
+  const sh::Vec3f over{236, 0, 0};
+  float top = -1000;
+  for (int i = 0; i < 160; i++) {
+    sh::run_command(s, sb::swim_out(s, over, 13, &set), set, p.world);
+    top = std::max(top, s.origin.z);
+  }
+  CHECK_MSG(sb::swim_out_time(p.world, set, from, {236, 0, top + 20}, 2) < 0,
+            "bobbing under a node counts as standing on it (swim.cpp stands_out)");
+  const Pool low(8);
+  CHECK(sb::swim_out_time(low.world, set, {260, 0, -60}, {170, 0, 24}, 3) > 0);
 }

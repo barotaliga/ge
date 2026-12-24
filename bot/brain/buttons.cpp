@@ -159,6 +159,7 @@ bool walks_to(const ge::shooterbots::BotView& s, sh::Vec3f o, const ButtonSpot& 
 // kPressRise of the node's): a floor under a raised button sees it but cannot touch it.
 constexpr float kAcrossReach = 384;  // a button over a lift's floor is looked for this far, units
 constexpr float kPressRise = 72;
+constexpr float kStoodOn = 4;       // a body's feet this near a button's top press it, units
 constexpr size_t kPressNodes = 16;  // the nodes kept for a button, nearest first
 constexpr float kPressNear = 40;    // and a touch button's middle this near one but the first
 // A shot button's: the nearest few, then places apart from each other out to its reach. The nearest
@@ -189,6 +190,16 @@ int32_t button_node(const sb::NavGraph& g, const ge::shooterbots::BotView& s, co
     }
     std::stable_sort(near.begin(), near.end(),
                      [](const auto& x, const auto& y) { return x.first < y.first; });
+    // After every other: a node nothing leads off (in the button's own niche: no way leads to it
+    // either), and one where a body stands clear over or under a button pressed by touch (mine4's,
+    // that turns the beams off, in a desk whose top is a floor too). One pushed down is stood on.
+    const ge::shooter::WorldEntity& e = s.world.entities[static_cast<size_t>(b.ent)];
+    const float over = b.push.x == 0 && b.push.y == 0 ? kStoodOn : -kStoodOn;
+    std::stable_partition(near.begin(), near.end(), [&](const auto& x) {
+      const sb::NavNode& n = g.nodes[static_cast<size_t>(x.second)];
+      return n.links > 0 && (b.shoot || (n.origin.z + sh::kPlayerMins.z <= e.absmax.z + over &&
+                                         n.origin.z + sh::kPlayerMaxs.z >= e.absmin.z - over));
+    });
     int32_t best = -1;
     if (press_nodes) press_nodes->clear();
     bool walked = false;  // some node's walk comes to it: one that only sees it is none

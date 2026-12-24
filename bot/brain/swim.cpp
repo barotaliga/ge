@@ -6,6 +6,7 @@
 // ge:test tests/shooterbots_swim_test.cpp
 #include "bot/brain/swim.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "core/libm/libm.hpp"
@@ -34,6 +35,18 @@ bool swum_at(const MoveWorld& world, Vec3f p) {
   return box_free(world, p) && water_contents(world, p) == kContentsWater;
 }
 
+// Whether he who has just come within reach of the dry node at `to` gets his feet on it: the climb
+// is held on for a second. Bobbing at the surface under a bank reaches as high as the node's reach
+// and never leaves the water (Quake II's train: 200 seconds under a sloped rim).
+bool stands_out(const MoveWorld& world, const MoveSettings& set, MoveState s, Vec3f to) {
+  if (water_contents(world, to) <= kContentsWater) return true;
+  for (int i = 0; i < 77; i++) {
+    if (s.ground >= 0 && s.waterlevel <= 1 && std::fabs(s.origin.z - to.z) < 24) return true;
+    run_command(s, swim_out(s, to, 13, &set), set, world);
+  }
+  return false;
+}
+
 // A climb out from `from` onto the node at `to`, run on the move: its time when there within
 // `seconds`, else -1.
 float out_time(const MoveWorld& world, const MoveSettings& set, Vec3f from, Vec3f to,
@@ -45,7 +58,7 @@ float out_time(const MoveWorld& world, const MoveSettings& set, Vec3f from, Vec3
     run_command(s, swim_out(s, to, 13, &set), set, world);
     const Vec3f d = s.origin - to;
     if (d.x * d.x + d.y * d.y < 24 * 24 && std::fabs(d.z) < 24)
-      return static_cast<float>(i + 1) * 0.013f;
+      return stands_out(world, set, s, to) ? static_cast<float>(i + 1) * 0.013f : -1;
   }
   return -1;
 }

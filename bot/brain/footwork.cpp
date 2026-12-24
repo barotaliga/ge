@@ -42,17 +42,16 @@ constexpr float kGoalAcross = 0.7f;
 constexpr float kLedgeLook = 40;
 constexpr float kLedgeRun_s = 0.2f;
 constexpr float kLedgeDrop = 40;
+constexpr float kLedgeSide = 64;  // a ledge this near on a side of him stops the side steps, units
 constexpr float kBlastStop = 80;  // the room he stops a run at a foe in, past his blast's, units
 constexpr float kRampClimb = 40;  // a run that rises faster than this is up a ramp, units/s
 constexpr float kRampStep = 18;   // a stair's step, units
 constexpr float kLedgeSlow = 60;  // a run slower than this carries him off no ledge, units/s
 
-// Whether the box at `origin` going `look` units along `heading` (degrees) meets a ledge: no
-// floor within kLedgeDrop under it where it stops (a wall first: the floor at the wall). `rise`:
-// swept that much higher and the floor looked for that much further down, for a run up a ramp
-// (swept level, the ramp's own face stops the box and no ledge past it is seen).
+}  // namespace
+
 bool ledge_ahead(const sh::Server& sv, sh::Vec3f origin, float heading, float look, int me,
-                 float rise) {
+                 float rise, float run) {
   const double h = static_cast<double>(heading) * (ge::core::kPi / 180.0);
   const sh::Vec3f from{origin.x, origin.y, origin.z + rise};
   const sh::Vec3f to{from.x + static_cast<float>(ge::core::libm::cos(h)) * look,
@@ -64,8 +63,21 @@ bool ledge_ahead(const sh::Server& sv, sh::Vec3f origin, float heading, float lo
   const sh::HullTrace down =
       sh::trace_move(sv, end, sh::kPlayerMins, sh::kPlayerMaxs,
                      {end.x, end.y, end.z - rise - kLedgeDrop}, sh::kTraceNoMonsters, me);
-  return down.fraction >= 1;
+  if (down.fraction >= 1) return true;
+  const float drop = origin.z - down.endpos.z;
+  if (drop <= kRampStep) return false;
+  const float fly = kLedgeLook + run * std::sqrt(2 * drop / sv.set.move.gravity);
+  return ledge_ahead(sv, down.endpos, heading, fly, me, 0, 0);
 }
+
+bool ledge_beside(const sh::Server& sv, sh::Vec3f origin, int me) {
+  bool any = false;
+  for (int k = 0; k < 4 && !any; k++)
+    any = ledge_ahead(sv, origin, static_cast<float>(90 * k), kLedgeSide, me, 0, 0);
+  return any;
+}
+
+namespace {
 
 // How far a run `v` rises over `look` units of a ramp, with a stair's step to spare; 0 on the flat.
 float ramp_rise(sh::Vec3f v, float run, float look) {
@@ -324,15 +336,22 @@ void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double
       // (`ledge_guard`) The fight's keys with the route's under them, and the run he has: one that
       // takes him off a ledge gives way to the route's own (e2m5's walkway over its pool, left by
       // a dodge to the right at a run and fallen into a pit with no way out).
-      if (f.ledge_guard && (cmd.forward != route_f || cmd.side != route_s) &&
-          (cmd.forward != 0 || cmd.side != 0)) {
+      // On a walkway, a ledge close on a side of him, nobody side-steps at all: the route's keys,
+      // or none (mine4's plank over the train's shaft, danced off seven seconds into the map).
+      const bool steps = f.ledge_guard && (cmd.forward != route_f || cmd.side != route_s);
+      if (steps && ledge_beside(s.sv, me_at, me)) {
+        cmd.forward = route_f;
+        cmd.side = route_s;
+        f.stats.ledge_kept++;
+        f.press_note = "ledge-side";
+      } else if (steps && (cmd.forward != 0 || cmd.side != 0)) {
         const sh::Vec3f v = s.world.entities[static_cast<size_t>(me)].velocity;
         const float run = std::sqrt(v.x * v.x + v.y * v.y);
         const double keys =
             ge::core::libm::atan2(static_cast<double>(cmd.side), static_cast<double>(cmd.forward));
         const float heading = yaw - static_cast<float>(keys * (180.0 / ge::core::kPi));
         const float look = kLedgeLook + run * kLedgeRun_s;
-        if (ledge_ahead(s.sv, me_at, heading, look, me, ramp_rise(v, run, look))) {
+        if (ledge_ahead(s.sv, me_at, heading, look, me, ramp_rise(v, run, look), run)) {
           cmd.forward = route_f;
           cmd.side = route_s;
           f.stats.ledge_kept++;
@@ -352,7 +371,7 @@ void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double
               ge::core::libm::atan2(static_cast<double>(v.y), static_cast<double>(v.x));
           const float vdeg = static_cast<float>(vh * (180.0 / ge::core::kPi));
           const float look = kLedgeLook + run * kLedgeRun_s;
-          if (ledge_ahead(s.sv, me_at, vdeg, look, me, ramp_rise(v, run, look))) {
+          if (ledge_ahead(s.sv, me_at, vdeg, look, me, ramp_rise(v, run, look), run)) {
             const double to = ge::core::libm::atan2(static_cast<double>(next.y - me_at.y),
                                                     static_cast<double>(next.x - me_at.x));
             const double rel = to - static_cast<double>(yaw) * (ge::core::kPi / 180.0);
