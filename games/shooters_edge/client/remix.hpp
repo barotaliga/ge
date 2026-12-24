@@ -78,24 +78,24 @@ struct GameContent;
 struct LoadedMap;
 
 struct RemixSettings {
-  bool enabled = false;    // cr_enabled
-  std::string items;       // cr_items: "" the played game's; a game's id (q1, q2) that game's; se
-                           // Shooter's Edge's own
+  bool enabled = false;      // cr_enabled
+  std::string items;         // cr_items: "" the played game's; a game's id (q1, q2) that game's; se
+                             // Shooter's Edge's own
   bool items_drawn = false;  // a server says (`cr_items_look`): `items` are what is seen and heard
                              // alone, its rules a mission pack's own
-  std::string player;      // cr_player: the same for the players' figure
-  std::string physics;     // cr_physics: the same for the players' bodies' physics
-  std::string collision;   // cr_player_collision: the same for the players' boxes
-  std::string sounds;      // cr_sounds: the same for the sounds heard
-  bool over_mods = false;  // cr_over_mods: the swaps above set over a mod's own too
-  std::string monsters;    // cr_monsters: the same for a campaign map's monsters
-  std::string menu;        // cr_menu: the same for the menu's pictures and its letters
-  std::string crosshair;   // cr_crosshair: the same for the crosshair's marks
-  std::string announcer;   // cr_announcer: "" the played game's, q3 Quake III Arena's voice
-  std::string awards;      // cr_awards: "" the played game's, q3 Quake III Arena's awards
-  std::string bots;        // cr_bots: "" the played game's own bots, q3 Quake III Arena's as guests
-  std::string hurt;        // cr_hurt: "" the played game's, q3 Quake III Arena's blood on the view
-  std::string hitsound;    // cr_hitsound: "" the played game's, q3 Quake III Arena's hit beep
+  std::string player;        // cr_player: the same for the players' figure
+  std::string physics;       // cr_physics: the same for the players' bodies' physics
+  std::string collision;     // cr_player_collision: the same for the players' boxes
+  std::string sounds;        // cr_sounds: the same for the sounds heard
+  bool over_mods = false;    // cr_over_mods: the swaps above set over a mod's own too
+  std::string monsters;      // cr_monsters: the same for a campaign map's monsters
+  std::string menu;          // cr_menu: the same for the menu's pictures and its letters
+  std::string crosshair;     // cr_crosshair: the same for the crosshair's marks
+  std::string announcer;     // cr_announcer: "" the played game's, q3 Quake III Arena's voice
+  std::string awards;        // cr_awards: "" the played game's, q3 Quake III Arena's awards
+  std::string bots;      // cr_bots: "" the played game's own bots, q3 Quake III Arena's as guests
+  std::string hurt;      // cr_hurt: "" the played game's, q3 Quake III Arena's blood on the view
+  std::string hitsound;  // cr_hitsound: "" the played game's, q3 Quake III Arena's hit beep
   profiles::RemixBalance
       balance;             // cr_items_strong_min, cr_items_strong_share, cr_items_pool_radius
   bool expansions = true;  // cr_expansions: the mission packs' maps and items taken too
@@ -221,8 +221,9 @@ struct RemixFiles {
   // or null.
   const profiles::RemixArms* arms = nullptr;
   // Our own weapons, ammunition, armour and health on the played game's rules (`cr_items se`; in
-  // the picture alone over a mission pack's own program, `OwnRemix::drawn`), or null: under the game's own names, so nothing is read from `files`, and whether or not another
-  // game is there (`state.on`).
+  // the picture alone over a mission pack's own program, `OwnRemix::drawn`), or null: under the
+  // game's own names, so nothing is read from `files`, and whether or not another game is there
+  // (`state.on`).
   const profiles::OwnRemix* ours = nullptr;
   // The figure every player is drawn as (`cr_player`), or null: each their own.
   const profiles::RemixFigure* figure = nullptr;

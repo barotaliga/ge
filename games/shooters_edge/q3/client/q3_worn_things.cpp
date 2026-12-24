@@ -268,7 +268,6 @@ std::vector<Q3WornSet> q3_read_worn(const ThingsRead& r) {
     bool any = false;
     for (size_t w = 0; w < set.arms.size(); ++w) {
       const profiles::WeaponRow* row = w < std::size(wear->arm) ? wear->arm[w] : nullptr;
-      if (row == nullptr && wear->own[w].empty()) continue;
       Q3WornArm& arm = set.arms[w];
       // One of ours: the window's own hand holds it before the eye (client/own_held.hpp). What it
       // throws is ours too; one that throws light has no model, and the slot's own light flies.
@@ -281,6 +280,7 @@ std::vector<Q3WornSet> q3_read_worn(const ThingsRead& r) {
         any = any || arm.has_held;
         continue;
       }
+      if (row == nullptr) continue;
       arm.has_view = read_any(row->view, true, arm.view);
       arm.has_held = read_any(row->pickup, false, arm.held);
       arm.has_missile = read_any(row->missile, false, arm.missile);
