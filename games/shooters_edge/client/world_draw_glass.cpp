@@ -137,7 +137,8 @@ bool prepare_world_glass(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
 void encode_world_glass(ge::gpu::Device& d, WorldDraw& f, wgpu::CommandEncoder& e) {
   if (!f.glass || !f.glass->on) return;
   const bool engine_sky = !f.bsp.options.pack_sky && !f.bsp.options.sky_played;
-  ba::encode_bsp_glass(f.bsp, *f.glass, f.pipelines, f.rec, e, engine_sky ? &f.skypass : nullptr);
+  ba::encode_bsp_glass(d, f.bsp, *f.glass, f.pipelines, f.rec, e,
+                       engine_sky ? &f.skypass : nullptr);
   const gr::GlassMirror& mirror = f.glass->glass.mirror;
   if (!mirror.on) return;
   gr::FrameTargets into;

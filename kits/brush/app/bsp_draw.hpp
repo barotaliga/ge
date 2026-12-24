@@ -833,6 +833,8 @@ struct BspDraw {
   wgpu::Buffer runs_boxes;
   // Each map surface's run of the drawn `indices` (first, count; 0 0 a surface not drawn).
   std::vector<std::array<uint32_t, 2>> face_draws;
+  // A map surface: 1 when its picture has holes (Scene::cover: a grate). Empty: none has.
+  std::vector<uint8_t> face_holes;
   // THE WINDOWS DRAWN AS REAL GLASS (bsp_glass.hpp): while `panes_taken`, the see-through faces
   // (kGlass, kGlassThin) are these runs of `indices` alone, the ones no pane of glass replaces.
   bool panes_taken = false;

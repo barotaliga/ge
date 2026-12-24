@@ -111,8 +111,10 @@ void blood_spray(const BloodHit& h, uint32_t seed, Particles* births) {
   const auto pour = [&](int n, float dark) {
     for (int i = 0, m = many(n); i < m; ++i) {
       Particle q = at(from);
-      const double d[3] = {-dir[0] * rnd(r, 0.05, 0.25) + rnd(r, -0.08, 0.08), -rnd(r, 0.1, 0.5),
-                           -dir[2] * rnd(r, 0.05, 0.25) + rnd(r, -0.08, 0.08)};
+      const double back_x = rnd(r, 0.05, 0.25), off_x = rnd(r, -0.08, 0.08);
+      const double down = rnd(r, 0.1, 0.5);
+      const double back_z = rnd(r, 0.05, 0.25), off_z = rnd(r, -0.08, 0.08);
+      const double d[3] = {-dir[0] * back_x + off_x, -down, -dir[2] * back_z + off_z};
       for (int k = 0; k < 3; ++k) q.v[k] = float(d[k]);
       q.life = float(rnd(r, 1.0, 1.8));
       q.size = float(rnd(r, 0.008, 0.02));
@@ -190,7 +192,8 @@ void bolt_hit(const double p[3], const double n[3], uint32_t seed, Particles* ou
     unit(r, d);
     away_from(n, d);
     // Hotter than any fire: a blue-white that holds while it flies.
-    Particle s = ember(p, d, rnd(r, 3, 9), 9000, 0.5, rnd(r, 0.08, 0.2), r);
+    const double life = rnd(r, 0.08, 0.2);
+    Particle s = ember(p, d, rnd(r, 3, 9), 9000, 0.5, life, r);
     s.size = 0.015f;
     s.streak = 0.03f;
     s.fall = 0.5f;

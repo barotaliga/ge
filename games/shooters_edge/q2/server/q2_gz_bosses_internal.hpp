@@ -199,8 +199,9 @@ inline void flash(Q2Server& s, const Q2Monster& m, sh::Vec3f from, sh::Vec3f d, 
 inline void bullet(Q2Server& s, const Q2Monster& m, sh::Vec3f from, sh::Vec3f to, int damage,
                    int kick, float h, float v) {
   const sh::ViewAxes ax = sh::angle_vectors(angles_of(to - from));
-  const sh::Vec3f end =
-      from + ax.forward * 8192.0f + ax.right * (crandom(s) * h) + ax.up * (crandom(s) * v);
+  const float high = crandom(s) * v;
+  const float wide = crandom(s) * h;
+  const sh::Vec3f end = from + ax.forward * 8192.0f + ax.right * wide + ax.up * high;
   fight_monster_bullet(s, m.entity, from, end, damage, kick, cause_of(m));
 }
 

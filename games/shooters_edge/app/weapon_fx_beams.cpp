@@ -121,8 +121,9 @@ void bfg_burst(const double p[3], const double* normal, uint32_t seed, Particles
     unit(r, d);
     if (normal != nullptr) away_from(normal, d);
     const bool hangs = i % 4 == 0;
-    Particle q = hangs ? shine(p, kBfgRgb, 5.0, rnd(r, 0.025, 0.05), rnd(r, 0.5, 1.1), r)
-                       : shine(p, kBfgRgb, 8.0, rnd(r, 0.008, 0.018), rnd(r, 0.2, 0.55), r);
+    const double life = hangs ? rnd(r, 0.5, 1.1) : rnd(r, 0.2, 0.55);
+    Particle q = hangs ? shine(p, kBfgRgb, 5.0, rnd(r, 0.025, 0.05), life, r)
+                       : shine(p, kBfgRgb, 8.0, rnd(r, 0.008, 0.018), life, r);
     set_v(q, d, hangs ? rnd(r, 1.5, 5.0) : rnd(r, 6.0, 16.0));
     q.drag = hangs ? 2.5f : 3.5f;
     q.streak = hangs ? 0.0f : 0.03f;

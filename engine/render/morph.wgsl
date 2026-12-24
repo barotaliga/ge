@@ -8,8 +8,9 @@
 // its cut turned to ash, pinched and shimmering as its knobs say. A SEE-THROUGH draw (MorphDraw's
 // alpha under 1) is one of two: DITHERED (`shade_dir.w` over 0, the share left out) drops that
 // share of its pixels by a 4x4 ordered pattern shifted every frame (`see_through_gone`), which
-// the temporal resolve blends; BLENDED (`shade_dir.w` under 0, its alpha negated) writes its
-// alpha for the blend pipeline, which lays it over what is behind it (MorphSeeThrough).
+// the temporal resolve blends (a pane's mirror, which has none, takes the share: `mirror_share`);
+// BLENDED (`shade_dir.w` under 0, its alpha negated) writes its alpha for the blend pipeline,
+// which lays it over what is behind it (MorphSeeThrough).
 // A SHELL (MorphDraw::shell_push, `skin.z` set) is the model pushed out along its normals and one
 // flat colour, no skin and no light. A SHADOW (MorphDraw::flat, `flat.w` 1) is a shell squashed
 // onto a level floor, each point moved across by the lean for its height above the floor. A CUT
@@ -502,6 +503,12 @@ fn skinned_lit(k: Skinned, v: vec3f, l: vec3f, e: vec3f) -> vec3f {
 // sixth. It shows a player's own figure whole, which their own eye sees cut, and no one behind it.
 fn in_mirror() -> bool { return frame.eye_delta.w > 0.0; }
 
+// How much of a dithered draw a pane's mirror shows: nothing blends its dots there, so the picture
+// carries the share itself, multiplied into its colour (1: any other draw, or the frame's own eye).
+fn mirror_share(d: Draw) -> f32 {
+  return select(1.0, 1.0 - d.shade_dir.w, in_mirror() && d.shade_dir.w > 0.0);
+}
+
 // A place (from the eye) as seen from whoever looks: the eye, or its image.
 fn from_viewer(rel: vec3f) -> vec3f {
   let pane = frame.planes[5];
@@ -519,7 +526,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
 #if material
   var k = skinned(in, n, m);
 #endif
-  if (see_through_gone(d.shade_dir.w, in.position.xy, frame.time.y)) {
+  if (!in_mirror() && see_through_gone(d.shade_dir.w, in.position.xy, frame.time.y)) {
     discard;
   }
   if (d.cut.w > 0.0 && in.stood > d.cut.x && !in_mirror()) {  // above the draw's level cut
@@ -533,7 +540,8 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
   if (is_shell(d)) {  // one flat colour in the scene's white, whatever the light
     var shell: FragmentOut;
     let c = shell_colour(d) * white_luminance();
-    shell.colour = vec4f(haze(c, in.position.xy * frame.size.zw, length(seen)), blend_alpha(d));
+    shell.colour = vec4f(haze(c, in.position.xy * frame.size.zw, length(seen)), blend_alpha(d)) *
+                   mirror_share(d);
     shell.motion = vec4f(screen_motion(frame, vec4f(in.last_rel, 1.0), in.position.xy), 0.0, 0.0);
     return shell;
   }
@@ -648,7 +656,8 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
   c = warp_shade(d.warp, c, burn);
   let gone = 1.0 - clamp(d.warp.a.x, 0.0, 1.0);
   var out: FragmentOut;
-  out.colour = vec4f(haze(c, in.position.xy * frame.size.zw, length(seen)), blend_alpha(d));
+  out.colour = vec4f(haze(c, in.position.xy * frame.size.zw, length(seen)), blend_alpha(d)) *
+               mirror_share(d);
   let reactive = select(0.0, 1.0, gone > 0.0);
   out.motion = vec4f(screen_motion(frame, vec4f(in.last_rel, 1.0), in.position.xy), reactive, 0.0);
   return out;

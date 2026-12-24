@@ -162,7 +162,7 @@ void shambler_bolt(A& q) {
   const int32_t me = q.self();
   if (anim_step(q) == 1) q.sound(me, kChanWeapon, q.s(s_shambler_sattck1_wav), 1, kAttnNorm);
   if ((anim_step(q) >= 4) & (anim_step(q) <= 6)) {
-    const Vec3 from = q.v(me, q.L.f.origin) + Vec3{0, 0, 40};
+    const Vec3 from = q1_weapon_at(q, "monster_shambler");
     const Vec3 dir = q.normalize(enemy_origin(q) + q.v(enemy(q), q.L.f.view_ofs) - from);
     q.traceline(from, from + dir * 600, 1, me);
     effect_beam(q, from, q.gv(q.L.g.trace_endpos));
@@ -241,7 +241,8 @@ void caster_cast(A& q) {
   if (anim_step(q) == 1) q.sound(q.self(), kChanVoice, q.s(s_shalrath_attack_wav), 1, kAttnNorm);
   if (anim_step(q) == 6) {
     q.sound(q.self(), kChanWeapon, q.s(s_shalrath_attack2_wav), 1, kAttnNorm);
-    const int32_t m = monster_missile(q, q.s(s_v_spike_mdl), 400, 110, 0);
+    const int32_t m = monster_missile_from(q, q1_weapon_at(q, "monster_shalrath"),
+                                           q.s(s_v_spike_mdl), 400, 110, 0);
     q.set_i(m, q.L.f.enemy, enemy(q));
     q.set_i(m, q.L.f.touch, q.fn(fn_caster_ball_touch));
     q.set_i(m, q.L.f.think, q.fn(fn_caster_ball_home));
@@ -289,7 +290,8 @@ void enforcer_fire(A& q) {
   if ((anim_step(q) == 4) | (anim_step(q) == 6)) {
     q.sound(q.self(), kChanWeapon, q.s(s_enforcer_enfire_wav), 1, kAttnNorm);
     q.set_f(q.self(), q.L.f.effects, bor(q.f(q.self(), q.L.f.effects), kEfMuzzleflash));
-    const int32_t m = monster_missile(q, q.s(s_laser_mdl), 600, 15, 0);
+    const int32_t m =
+        monster_missile_from(q, q1_weapon_at(q, "monster_enforcer"), q.s(s_laser_mdl), 600, 15, 0);
     q.set_i(m, f_deathtype, q.s(s_lasered));
   }
   if (anim_step(q) >= 9) monster_run(q);
@@ -437,9 +439,10 @@ void hknight_cast(A& q) {
   face_enemy(q);
   if (anim_step(q) == 1) q.sound(q.self(), kChanVoice, q.s(s_hknight_attack1_wav), 1, kAttnNorm);
   if (anim_step(q) == 4) {
+    const Vec3 from = q1_weapon_at(q, "monster_hell_knight");
     for (int k = 0; k < 6; k++) {  // -2.5 to 2.5 a step of 1, as the QC counts it
       const float i = static_cast<float>(k) - 2.5f;
-      const int32_t m = monster_missile(q, q.s(s_k_spike_mdl), 300, 9, 0);
+      const int32_t m = monster_missile_from(q, from, q.s(s_k_spike_mdl), 300, 9, 0);
       const Vec3 fan = q.v_right() * i * 0.1f * 300;
       q.set_v(m, q.L.f.velocity, q.normalize(q.v(m, q.L.f.velocity) + fan) * 300);
       q.set_v(m, q.L.f.angles, q.vectoangles(q.v(m, q.L.f.velocity)));

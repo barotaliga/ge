@@ -10,8 +10,10 @@ shoots every N + 1 tenths of a second. A run as long as the clock fired a tenth 
 only a test that measured the time between two shots saw it.
 
 - A clock the rules change must reach the player's own prediction too: Quake II's hand reads the
-  same runs from the server's word that ours are worn. Where the prediction holds the game's own
-  clocks (Quake's), the server turns the weapon's prediction off instead.
+  same runs from the server's word that ours are worn. QuakeWorld's
+  prediction has rules of ours (`WeaponRules::own`) that a client must have agreed; any other is
+  told to predict nothing. Prove such rules by running the server and `weapon_command` on the same
+  commands and comparing every step (`shooters_edge_own_remix_test`).
 - Pictures of a held weapon: Quake III Arena changes no weapon in `noclip`, and `weapon N` straight
   after `give all` is refused (the weapon is not carried yet): wait a second between them, and look
   at the ammunition's icon to see which weapon a picture shows. In a container that draws one

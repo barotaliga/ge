@@ -198,6 +198,7 @@ void sq_attack_step(A& q) {
   while ((q.time() + 0.001f >= q.f(me, f_sq_next)) & (q.f(me, f_sq_next) < q.f(me, f_sq_end)) &
          (q.f(enemy, q.L.f.health) > 0)) {
     shoot(q, run, a, slot < 2);
+    q.set_f(me, f_sq_shot, q.f(me, f_sq_shot) + 1);
     q.set_f(me, f_sq_next, q.f(me, f_sq_next) + q.f(me, f_sq_every));
   }
   if (q.time() + 0.001f < q.f(me, f_sq_end)) return;
@@ -583,7 +584,8 @@ void sq_duck(A& q) {
       if (shoots && (enemy != 0)) shoot(q, run, attack_of(kind_of(run), 2), false);
       if (!was && (kSqRuns[run].classname == std::string_view("monster_gunner")) &&
           (skill_of(q) >= 2) && (q.random() > 0.5f)) {  // a grenade straight ahead, unaimed
-        const int32_t g = grenade(q, 600, 50);
+        const Vec3 from = gun_at(q, run, Fire::grenade, 3);
+        const int32_t g = grenade(q, from, 600, 50);
         q.makevectors({0, q.v(me, q.L.f.angles).y, 0});
         q.set_v(g, q.L.f.velocity, q.v_forward() * 600 + Vec3{0, 0, 200});
       }
@@ -651,17 +653,18 @@ void sq_dying_shot(A& q) {
   if ((frame != gc::q2_mind::kDyingShotFirst) & (frame != gc::q2_mind::kDyingShotSecond)) return;
   const gc::roster::Attack& a = attack_of(kind_of(run), 2);
   q.sound(me, kChanWeapon, word(q, run, kSqShot), 1, kAttnNorm);
+  const Vec3 from = gun_at(q, run, a.fire, 0);
   q.makevectors({0, q.v(me, q.L.f.angles).y, 0});
   if (a.fire == Fire::bolt) {
-    const int32_t m = launch(q, shared(q, kSqLaser), kMovetypeFlymissile, a.speed, 5);
+    const int32_t m = launch_from(q, from, shared(q, kSqLaser), kMovetypeFlymissile, a.speed, 5);
     q.set_i(m, q.L.f.classname, q.s(s_monster_missile));
     q.set_f(m, f_dmg, points(q, a));
     q.set_i(m, f_deathtype, q.s(s_lasered));
     q.set_i(m, q.L.f.touch, q.fn(fn_monster_missile_touch));
     return;
   }
-  fire_pellets(q, a.fire == Fire::pellets ? static_cast<float>(a.count) : 1, points(q, a),
-               a.h / 8192);
+  fire_pellets_from(q, from, a.fire == Fire::pellets ? static_cast<float>(a.count) : 1,
+                    points(q, a), a.h / 8192, 2048);
 }
 
 // What goes before Quake II's monster's run: a duck it is in, or its shot on the run. True when one

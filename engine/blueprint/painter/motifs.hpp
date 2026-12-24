@@ -37,6 +37,9 @@ void letters(Scene& s, const Rect& r, bool carved);
 void emblem(Scene& s, const Rect& r, bool carved);
 void stripes(Scene& s, const Rect& r);
 void cables(Scene& s, int count, float thick);
+// The same, their numbers drawn from the scene's dice in the order written.
+void some_letters(Scene& s, const Rect& r, float most_high, float carved);
+void some_cables(Scene& s, int fewest, int most, float thin, float thick);
 void clutter(Scene& s, const Rect& r, int count);
 void panels(Scene& s, const Rect& r, int depth);
 void masonry(Scene& s);

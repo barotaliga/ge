@@ -90,8 +90,9 @@ constexpr double kTouch_s = 1;  // a door at its rest waited at this long is wal
 constexpr float kStillWaits = 6;  // a ridden mover not moved in this many `wait_s` is barred
 constexpr float kCrushSlow =
     60;  // running out from under a mover slower than this is held, units/s
-constexpr double kCrushHeld_s = 0.2;  // and held this long: out of its next side, s
-constexpr double kUnderAgain_s = 1;   // on a car's lower deck, a plan off it holds this long, s
+constexpr double kCrushHeld_s = 0.2;   // and held this long: out of its next side, s
+constexpr double kUnderAgain_s = 1;    // on a car's lower deck, a plan off it holds this long, s
+constexpr double kUnderStuck_s = 0.5;  // planned again under a raised lift this long: he stands, s
 // In the air (`air`): the aim kAirPast past the target toward the node after it within kAirCorner
 // of it, units; slower
 // than kAirSlow across, or the aim more than kAirGiveUp off the velocity, forward at it (the
@@ -1165,9 +1166,14 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       replanned = true;
       replan(p, s);
       // The plan the same again (e4m8's shaft: the start he fell back from on every new plan, he
-      // stood there and held the lift up): walked for a while too, out from under it.
+      // stood there and held the lift up): walked for a while too, out from under it. One that
+      // steps straight back under it only once he has stood there planning.
+      if (p.clock_s - p.under_last_s > kUnderStuck_s) p.under_from_s = p.clock_s;
+      p.under_last_s = p.clock_s;
       const bool same = !p.route.empty() && p.route[0] == a;
-      if (same || on_car_floor(s, l.mover) || held_by_open_door(p, s, a)) p.under_s = p.clock_s;
+      const bool stands = p.clock_s - p.under_from_s > kUnderStuck_s && leads_back(p.route, a);
+      if (same || stands || on_car_floor(s, l.mover) || held_by_open_door(p, s, a))
+        p.under_s = p.clock_s;
       because = "under a raised plat or on an open hatch: plan again from off it";
     } else if (!wet_wait && s.waterlevel >= 2 && !node(g, a).swim && A.z - s.origin.z > kFellIn &&
                p.mode != PilotMode::air && plan_from(p, s) != a) {
@@ -1507,6 +1513,9 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         } else if (p.set.air_home && l.kind == NavKind::jump && (p.harm_far || p.deep_jump) &&
                    fly_home(g.move, p, s, B, w)) {
           because = "in the air: the keys bringing the landing onto the target";
+        } else if (p.set.air_home && l.kind == NavKind::jump && (p.harm_far || p.deep_jump) &&
+                   fly_back(g.move, p, s, B, msec, w)) {
+          because = "in the air: braking, the landing is past the ledge";
         } else if (!p.set.air_steer || speed < kAirSlow || err_abs > kAirGiveUp) {
           // Slow (straight up off a standing jump), or the aim behind (passed over it): the view
           // at the aim and forward, as the proof flew.
@@ -1642,8 +1651,12 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       // (`board_free`) Onto a moving platform standing at its stop (no mover in the way): the walk
       // the move proved, crack and all, is left to the keys.
       if (p.set.board_free && boards_platform(g, l, a, b)) p.brink_free = true;
-      // The harm itself, where the nav kept the only way off (`nav_close_harm`): waded.
-      if ((static_cast<size_t>(b) < g.harm.size() && g.harm[static_cast<size_t>(b)]) ||
+      // The harm itself, where the nav kept the only way off (`nav_close_harm`): waded. The same
+      // for a proved walk through slime at the ankles, from a step before it on: the guard held him
+      // a step short of the one link that goes in (e4m5's lift in a slime pool: eight minutes).
+      if (nav_harm_at(g, b) || wades_over(p, s, l, node(g, a).origin, B) ||
+          (l2 != nullptr && across(s.origin, B) < kWadeNear &&
+           wades_over(p, s, *l2, B, node(g, after_next).origin)) ||
           drop_clears_harm(p, s, l, node(g, a).origin, B))
         p.brink_free = true;
       // (`liplook`) Near lava or slime the look runs `lip_look_s` ahead at the run's speed: a
@@ -1665,6 +1678,11 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         target = corner_target(s, B, l2 != nullptr ? node(g, after_next).origin : B);
       if (p.set.rim_mid && s.onground && s.world != nullptr && l.kind == NavKind::walk)
         target = mid_floor(p, *s.world, s.origin, target);
+      // At the lip of a way down past harm he looks where he comes down: with the view kept off the
+      // lava the way was never proved from there, and the brink's guard held him (e1m8's top: two
+      // minutes of every run).
+      if (s.onground && l.kind == NavKind::drop && drop_by_harm(p, s, l, node(g, a).origin, B))
+        target = B;
       // A player standing on the way (`ahead_bodies`): round him; no room: wait, then walk at him.
       Vec3f round;
       const bool body = foreseeing && p.set.ahead_bodies &&

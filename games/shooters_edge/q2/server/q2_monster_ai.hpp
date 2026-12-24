@@ -131,6 +131,9 @@ sh::Vec3f gun_at(const Q2Entity& e, const gc::Q2Muzzle& gun);
 // The muzzle of shot `n` of attack `a`'s loop, barrel `barrel` of those fired together: the gun's
 // own, or the eye for a kind that has none.
 Muzzle muzzle_of(const Q2Server& s, const Q2Monster& m, const Attack& a, int n, int barrel = 0);
+// Where a lob thrown from `from` is aimed from: there, but at its eye's height for one of Quake's
+// (it throws level at him from low down, not up at his eye).
+sh::Vec3f lob_aims_from(const Q2Server& s, const Q2Monster& m, sh::Vec3f from);
 // The laser guard's: held across the way to its enemy, not the way it faces.
 sh::Vec3f beam_muzzle(const Q2Server& s, const Q2Monster& m, const Attack& a);
 // The shot's flash at its muzzle, toward `to`.

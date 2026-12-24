@@ -1,6 +1,7 @@
 // engine/render/glass.hpp's pure half: a body stands in the pane's mirror picture when it is before
 // the pane or reaches into it, never when it is behind, and never while no mirror is drawn. The GPU
-// half is held by the gpu-glass lab's digest.
+// half is held by the gpu-glass lab's digest. The triangles a pane can mirror, and the kept rooms
+// when the clock goes back.
 //
 // ge:summary Tests for the window glass's mirror: who stands before the pane and who does not
 // ge:keywords test glass window mirror in_glass_mirror figures pane
@@ -8,6 +9,7 @@
 #include "render/glass.hpp"
 
 #include <cmath>
+#include <vector>
 
 #include "check.hpp"
 
@@ -88,4 +90,34 @@ TEST(the_block_carries_the_pane) {
   CHECK(std::fabs(before(2)) < 1e-6);
   CHECK(before(3) > 0);
   CHECK(before(1) < 0);
+}
+
+// A pane mirrors what lies before it: whole triangles first, those through the pane after, and
+// nothing behind it or in its own plane.
+TEST(only_what_is_before_the_pane_is_turned) {
+  const float corners[] = {0, 0, 1, 1, 0, 1, 0, 1, 1,      // behind
+                           0, 0, 1, 1, 0, 3, 0, 1, 3,      // through
+                           0, 0, 2, 1, 0, 2, 0, 1, 2,      // in it
+                           0, 0, 3, 1, 0, 3, 0, 1, 2.5f};  // before
+  const gr::GlassMirror m = facing_z();
+  uint32_t whole = 0;
+  const std::vector<uint32_t> list = gr::triangles_before(corners, m.normal, m.from, whole);
+  CHECK(whole == 3);
+  CHECK((list == std::vector<uint32_t>{9, 10, 11, 3, 4, 5}));
+}
+
+// A clock that goes back lets go of the rooms, and one that is whole does not fade in again.
+TEST(a_clock_wound_back_leaves_no_room_held) {
+  gr::Glass g;
+  g.kept.resize(2);
+  g.kept[0] = {.stand = 3, .drawn = 6, .ready = true, .since = 9.9, .age = 10};
+  gr::follow_glass_clock(g, 10);
+  CHECK(g.kept[0].age == 10);
+  CHECK(g.kept[0].since == 9.9);
+  gr::follow_glass_clock(g, 2);
+  CHECK(g.kept[0].age < 2);
+  CHECK(g.kept[0].since <= 2 - g.settings.fade_s);
+  CHECK(std::isinf(g.kept[1].age));  // never given out: still the first to go
+  gr::follow_glass_clock(g, 3);
+  CHECK(g.kept[0].age < 2);
 }

@@ -39,11 +39,19 @@ fn soften(id: vec3u, first: bool) {
     for (var i = -1; i <= 1; i++) {
       let p = at + vec2f(f32(i), f32(j)) * (kSpread * step);
       var c = textureSampleLevel(above, linear_clamp, face_way(id.z, p.x, p.y), 0.0);
-      nearest = max(nearest, c.a);
       if (first && !kStill) {
         c = select(vec4f(0.0), vec4f(c.rgb, 1.0), c.a > 0.0);
       }
       sum += c * f32((2 - abs(i)) * (2 - abs(j)));
+    }
+  }
+  if (kStill) {
+    // Four looks at four texels each: the texel written and half of each one round it, every texel
+    // above whole, so with what those hold it keeps the nearest of a texel and a half each way.
+    for (var i = 0; i < 4; i++) {
+      let p = at + (vec2f(f32(i & 1), f32(i >> 1u)) - 0.5) * step;
+      let a = textureGather(3, above, linear_clamp, face_way(id.z, p.x, p.y));
+      nearest = max(nearest, max(max(a.x, a.y), max(a.z, a.w)));
     }
   }
   textureStore(below, id.xy, id.z, vec4f(sum.rgb / 16.0, select(sum.a / 16.0, nearest, kStill)));

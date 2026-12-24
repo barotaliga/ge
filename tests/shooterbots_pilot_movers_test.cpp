@@ -54,6 +54,33 @@ TEST(a_jump_down_off_the_ledge_over_a_sunk_door_is_not_held_by_it) {
   CHECK(pp::leaf_in_way(ledge, far_floor, true, kShutLo, kShutHi));
 }
 
+TEST(the_slot_between_a_shut_door_and_the_wall_beside_it_is_no_way_by) {
+  // e4m2's gate: the door's leaf is short of the post by a hair more than a player is wide.
+  constexpr Vec3f kDoorLo{17, -4, 0}, kDoorHi{80, 4, 128};
+  const auto box = [](Vec3f lo, Vec3f hi) {
+    ge::shooter::Brush b;
+    b.planes = {{{1, 0, 0}, hi.x},   {{-1, 0, 0}, -lo.x}, {{0, 1, 0}, hi.y},
+                {{0, -1, 0}, -lo.y}, {{0, 0, 1}, hi.z},   {{0, 0, -1}, -lo.z}};
+    return b;
+  };
+  const auto slot = [&](float wall) {  // the wall's face at -`wall` across from the way (x 0)
+    const std::vector<ge::shooter::Brush> brushes = {box({-256, -256, -64}, {256, 256, 0}),
+                                                     box({-256, -16, 0}, {-wall, 16, 128})};
+    const auto point = ge::shooter::build_point_hull(brushes);
+    const auto clip =
+        ge::shooter::build_box_hull(brushes, ge::shooter::kPlayerMins, ge::shooter::kPlayerMaxs);
+    ge::shooter::MoveWorld world;
+    world.solids[0].point_hull = point.hull();
+    world.solids[0].clip_hull = clip.hull();
+    world.solids[0].mins = {-256, -256, -64};
+    world.solids[0].maxs = {256, 256, 128};
+    world.count = 1;
+    return pp::slot_beside(world, {0, -48, 24}, {0, 48, 24}, kDoorLo - Vec3f{2, 0, 0}, kDoorHi);
+  };
+  CHECK(slot(17));   // the wall a hair off him on the other side
+  CHECK(!slot(64));  // room to step away from the door
+}
+
 TEST(a_walk_over_a_door_sunk_open_runs_on_into_the_jump_after_it) {
   // e1m4's ledge over the lava: the jump down starts at the lip, the sunk door under the walk to
   // it.
@@ -972,4 +999,15 @@ TEST(a_fall_already_below_its_landing_is_paced_no_more) {
   CHECK(paced > 0 && paced < 1);
   s.origin = {60, 0, 8};
   CHECK(pp::drop_pace(p, s, 0, 1) == 1);
+}
+
+// e4m8's shaft: under the raised lift the new plan stepped off it and straight back onto it, and he
+// planned again at every command for minutes. Such a plan is walked for a while.
+TEST(a_plan_off_a_lift_that_steps_straight_back_leads_back) {
+  using sb::pilot_parts::leads_back;
+  CHECK(leads_back(std::vector<int32_t>{7, 8, 9}, 7));
+  CHECK(leads_back(std::vector<int32_t>{5, 7, 9}, 7));
+  CHECK(!leads_back(std::vector<int32_t>{5, 6, 7}, 7));
+  CHECK(!leads_back(std::vector<int32_t>{5}, 7));
+  CHECK(!leads_back({}, 7));
 }

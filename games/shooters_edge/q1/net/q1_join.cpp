@@ -342,6 +342,8 @@ void own_ahead(Remote& r, client::DemoState& d, double now_s) {
     shot.angles = c.sent[f.command & 63].angles;
     shot.side = f.shot.side;
     shot.midair = f.midair;
+    if (f.rules == ge::classic::WeaponRules::own)
+      shot.speed = ge::classic::weapon_own_speed(f.shot.sound);
     for (uint32_t q = f.command + 1; static_cast<int32_t>(q - next) < 0; q++)
       if (c.sent_seq[q & 63] == q) shot.age_s += c.sent[q & 63].msec * 0.001;
     for (int k = 0; k < throws; k++) {
