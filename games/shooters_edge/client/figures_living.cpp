@@ -116,6 +116,11 @@ std::array<double, 3> as_light(const double told[3], bool as_grey) {
   return c;
 }
 
+// How a body is looked round: under the sky as it is drawn now.
+rl::BodySpec sky_seen(const ba::BspLiving& world) {
+  return {.sky = world.sky ? &*world.sky : nullptr};
+}
+
 }  // namespace
 
 ge::bake::Light guest_of(const ba::DynamicLight& light, double strength, bool as_grey) {
@@ -231,7 +236,7 @@ int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const flo
     // Every frame: the memory has only what is due looked at.
     GE_ZONE("living.body");
     k.now = rl::light_body(light.field, light.world.scene, light.tree, at, half, f.world->levels,
-                           f.guests.lights, {}, &k.memory);
+                           f.guests.lights, sky_seen(*f.world), &k.memory);
   }
   for (uint16_t& l : k.now.lamp) {
     if (l == rl::kNoLamp || l < still || l - still >= f.guests.lights.size()) continue;
@@ -294,9 +299,11 @@ void living_at(const ba::BspLiving& world, const double at[3], const double* nor
   if (normal != nullptr)
     for (int k = 0; k < 3; ++k) from[k] += normal[k] * kOffFaceM;
   // A puff or a mark is no figure: fewer rays round it, and the lamps too far to be told left out.
-  constexpr rl::BodySpec kSpeck = {.rays = 12, .faint = 0.03};
+  rl::BodySpec speck = sky_seen(world);
+  speck.rays = speck.sky_rays = 12;
+  speck.faint = 0.03;
   const rl::BodyLight b = rl::light_body(map.field, map.world.scene, map.tree, from, kOffFaceM / 2,
-                                         world.levels, {}, kSpeck);
+                                         world.levels, {}, speck);
   double sum[3] = {0, 0, 0}, level = 0;
   for (size_t side = 0; side < 6; ++side) {
     const double turned = normal == nullptr ? 0 : normal[side / 2] * (side % 2 == 0 ? 1 : -1);
@@ -354,7 +361,7 @@ void living_held(FiguresLiving::Kept& kept, const ba::BspLiving& world, const do
   {
     GE_ZONE("living.held");
     kept.now = rl::light_body(light.field, light.world.scene, light.tree, gun, kHeldHalfM,
-                              world.levels, {}, {}, &kept.memory);
+                              world.levels, {}, sky_seen(world), &kept.memory);
   }
   std::copy_n(gun, 3, kept.at);
   kept.asked_s = time_s;
