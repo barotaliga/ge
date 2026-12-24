@@ -21,6 +21,7 @@
 #include "shooter/settings.hpp"
 #include "shooter/usercmd.hpp"
 #include "shooters_edge/classic/protocol/lag_turn.hpp"
+#include "shooters_edge/classic/protocol/stuff_filter.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q1/net/qw_mapsum.hpp"
@@ -56,7 +57,11 @@ void step_web(QwClientEnd& c);
 void download_chunk(QwClientEnd& c, int chunk, const uint8_t* data);
 void on_download(QwClientEnd& c, const SvcMsg& m);
 void send_upload_block(QwClientEnd& c);
+// A stuffed text: its whole lines run, the rest held for the next piece in the packet;
+// `end_stufftext` runs what is held when the packet ends.
 void on_stufftext(QwClientEnd& c, const std::string& text);
+void end_stufftext(QwClientEnd& c);
+void run_stuffed(QwClientEnd& c);
 std::string refusal_words(const std::string& why);
 void on_list(QwClientEnd& c, const SvcMsg& m, bool models);
 void on_entities(QwClientEnd& c, gn::Reader& r, bool delta);

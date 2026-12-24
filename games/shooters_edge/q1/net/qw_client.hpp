@@ -194,6 +194,7 @@ struct QwClientEnd : JoinedEnd {  // NOLINT(clang-analyzer-optin.performance.Pad
   std::vector<std::string> sounds, models;  // [0] ""
   int sound_last = 0, model_last = 0;
   int stufftexts = 0;
+  std::string stuff_held;            // a stuffed line whose end has not come yet (stuff_filter.hpp)
   std::vector<std::string> stuffed;  // the first kStuffedKept console lines stuffed, as sent
   // The stuffed lines the client does not answer itself, for the window's console to run as the
   // server's (remote.hpp `stuffed_run`): taken each frame, at most kStuffedKept held.
