@@ -417,6 +417,31 @@ TEST(a_quake_ii_recording_s_hand_holds_the_weapon_its_view_model_names) {
   CHECK(static_cast<int>(f.weapon) == row("models/weapons/v_shotg/tris.md2"));
 }
 
+// Quake's rules holding Quake II's shotgun raise it as a level begins (its pump worked); it is
+// drawn up already, and the next weapon taken up is raised.
+TEST(a_level_begins_with_the_weapon_up_not_raised) {
+  ge::viewmodel::HeldModel gun;
+  gun.rest = 19;
+  gun.frames.resize(40);
+  gun.clips.push_back({.name = "fire", .first = 8, .count = 11});
+  cl::StartHand start;
+  for (int frame = 0; frame < 8; frame++) CHECK(cl::start_drawn(gun, start, 1, frame) == 19);
+  CHECK(!start.up);
+  CHECK(cl::start_drawn(gun, start, 1, 19) == 19 && start.up);
+  for (int frame = 0; frame < 19; frame++) CHECK(cl::start_drawn(gun, start, 1, frame) == frame);
+  // Another weapon taken up before the first was ready is raised, and so is the first after it.
+  cl::StartHand swapped;
+  CHECK(cl::start_drawn(gun, swapped, 1, 2) == 19);
+  CHECK(cl::start_drawn(gun, swapped, 2, 0) == 0);
+  CHECK(cl::start_drawn(gun, swapped, 1, 0) == 0);
+  // A shot is never hidden, and a model with no raise of its own is drawn as sent.
+  cl::StartHand shot;
+  CHECK(cl::start_drawn(gun, shot, 1, 8) == 8 && shot.up);
+  gun.rest = 0;
+  cl::StartHand plain;
+  CHECK(cl::start_drawn(gun, plain, 1, 3) == 3);
+}
+
 TEST(a_predicted_shot_or_the_server_s_shot_sound_fires_the_hand_once) {
   // net/remote_weapon.hpp counts each predicted shot in own_shots: the hand fires on each, once.
   cl::DemoState s;

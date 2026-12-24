@@ -273,6 +273,9 @@ struct ClientModule {
   // Whether that weapon fires a shot going from its frame `before` to `now`, for one of ours held
   // in its place (own_held.hpp), whose fire is its own.
   bool (*demo_fires)(int weapon, int before, int now) = nullptr;
+  // How far the rules are through loading the weapon held, 0..1; below 0: not loading. A game with
+  // this hook loads when its rules do: the hand never loads by itself after a shot.
+  double (*demo_reload)(const DemoState& s) = nullptr;
   // A recording of its format's own things in the frame last read, for the world's drawer of
   // them (world_fx.hpp's FxFrame takes them). They point into `s` and live as long as it stands
   // unchanged. A module with this hook has its match's figures read with the world

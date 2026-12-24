@@ -846,10 +846,10 @@ void note_blow(const FxScene& l, FxState& s, const Effect& e, const double p[3],
 double wall_floor_under(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f& out,
                         const sh::Vec3f& shooter);
 // A round of the viewer's from `eye_map` to its hit `at` (map units) that went into a liquid on
-// its way: a splash's drops at the surface into `out.births` (water's) and the place into
-// `out.liquid_hits` for the world's liquids (client/world_fx_shot.cpp).
-void shot_into_liquid(FxState& s, const ge::brush::Map& map, const sh::Vec3f& eye_map,
-                      const sh::Vec3f& at, FxFrame& out);
+// its way: the place at the surface into `out.liquid_hits` for the world's liquids to ring or
+// crater (client/world_fx_shot.cpp); no drops are thrown up.
+void shot_into_liquid(const ge::brush::Map& map, const sh::Vec3f& eye_map, const sh::Vec3f& at,
+                      FxFrame& out);
 // A ROUND STRIKING THE MAP (r_hits, r_decals; client/world_fx_strikes.cpp): the line from `from`
 // to `at` (map units) met with the face it crosses there, as a strike into `out.strikes`: what it
 // throws under r_hits, its hole and the nail left in it under r_decals. A line that meets no face
