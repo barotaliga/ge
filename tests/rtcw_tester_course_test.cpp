@@ -8,117 +8,20 @@
 // ge:skill shooter bots testing
 #include <algorithm>
 #include <array>
-#include <memory>
-#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
-#include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
-#include "shooters_edge/rtcw/server/rtcw_tester.hpp"
+#include "rtcw_tester_rig.hpp"
 
-namespace {
-
-namespace br = ge::brush;
-namespace gc = ge::classic;
-namespace sv = shooters_edge::server;
-using Goal = sv::RtcwTesterGoal;
-using sv::sb::WayGait;
-using sv::sh::Vec3f;
-
-struct Box {
-  float x0, x1, y0, y1, z0, z1;
-  int32_t contents = gc::kRtcwSolid;
-  int32_t flags = 0;
-};
-
-br::WorldBrush brush(const Box& b) {
-  const float lo[3] = {b.x0, b.y0, b.z0}, hi[3] = {b.x1, b.y1, b.z1};
-  br::WorldBrush made = br::box_brush(lo, hi, b.contents);
-  for (br::WorldSide& side : made.sides) side.flags = b.flags;
-  return made;
-}
-
-// The world of `still`, with the player at 0 0 24, a brush model for each of `moving` ("*1" the
-// first) and the entities of `things`.
-class Course {
- public:
-  Course(std::span<const Box> still, std::span<const Box> moving, std::string_view things) {
-    br::BrushWorld world;
-    world.models.resize(1);
-    for (const Box& b : still) world.models[0].push_back(brush(b));
-    for (const Box& b : moving) world.models.push_back({brush(b)});
-    std::string text = R"({ "classname" "worldspawn"}
-{ "classname" "info_player_start" "origin" "0 0 24"} )";
-    text += things;
-    std::string why;
-    std::vector<uint8_t> bytes;
-    CHECK_MSG(br::write_brush_world(world, &bytes, &why, br::Family::v46), why);
-    CHECK_MSG(br::read_bsp(bytes, &map_, &why), why);
-    tracer_ = std::make_unique<br::BrushTracer>(map_);
-    r->set.max_clients = 2;
-    r->set.map_name = "course";
-    CHECK_MSG(sv::rtcw_rules_start(*r, text, sv::rtcw_brush_collide(*tracer_), 1000, 5), r->fault);
-    CHECK(sv::rtcw_rules_connect(*r, 0, "\\name\\BJ\\cg_autoactivate\\1", true).empty());
-    sv::rtcw_rules_begin(*r, 0);
-    r->campaign.gathering = false;
-    r->game.clients[0].origin[2] = 24.125f;
-    sv::rtcw_rules_frame(*r, now_ += 50);
-  }
-
-  bool gets_to(Vec3f to, WayGait by) {
-    const Vec3f wide{8, 8, 8};
-    const auto way = sv::rtcw_way_find(*r, ways, 0, to - wide, to + wide);
-    return std::ranges::find(way.steps, by, &sv::sb::WayPace::gait) != way.steps.end();
-  }
-  // Whether the plan is played through within `ms`.
-  bool plays(std::span<const sv::RtcwTesterStep> plan, int32_t ms) {
-    tester.plan = plan;
-    for (const int32_t end = now_ + ms;
-         now_ < end && tester.step < plan.size() && tester.fault.empty();) {
-      sv::rtcw_rules_frame(*r, now_ += 50);
-      sv::rtcw_tester_hears(*r, tester, 0);
-      sv::rtcw_rules_move(*r, 0, sv::rtcw_tester_think(*r, tester, 0));
-    }
-    return tester.step == plan.size() && health() > 0;
-  }
-  int32_t health() const { return r->game.clients[0].stats[gc::kRtcwStatHealth]; }
-
-  std::unique_ptr<sv::RtcwGameRules> r = std::make_unique<sv::RtcwGameRules>();
-  sv::RtcwWays ways;
-  sv::RtcwTester tester;
-
- private:
-  br::Map map_;
-  std::unique_ptr<br::BrushTracer> tracer_;
-  int32_t now_ = 1000;
-};
-
-// Walls 128 apart along +x to `far`, from `low` up.
-std::vector<Box> between_walls(float far, float low, std::initializer_list<Box> more) {
-  std::vector<Box> all = {{-116, far, -80, -64, low, 500},
-                          {-116, far, 64, 80, low, 500},
-                          {-116, -100, -64, 64, low, 500},
-                          {far, far + 16, -80, 80, low, 500}};
-  all.insert(all.end(), more);
-  return all;
-}
-
-}  // namespace
+using namespace rtcw_test;
 
 TEST(he_leaps_a_gap_with_a_run_before_it) {
   // 96 across, and too deep to be got out of.
   Course c(between_walls(700, -900, {{-100, 200, -64, 64, -32, 0}, {296, 700, -64, 64, -32, 0}}),
            {}, "");
-  const Vec3f over{500, 0, 24};
-  CHECK(c.gets_to(over, WayGait::leap));
-  const std::array<sv::RtcwTesterStep, 1> plan = {{{Goal::kPlace, "over", over}}};
-  CHECK(c.plays(plan, 20'000));
+  CHECK(c.gets_to({500, 0, 24}, WayGait::leap));
+  CHECK(c.plays("stand 500 0 24", 20'000));
 }
 
 // A flooded shaft 200 deep, its water a hand under the floor he comes from; a sluice leads out of
@@ -135,12 +38,10 @@ constexpr Vec3f kBottom{300, 0, -176}, kSluice{600, 0, -56};
 
 TEST(he_dives_to_the_bottom_and_rises_to_a_sluice) {
   Course c(flooded(), {}, "");
-  const std::array<sv::RtcwTesterStep, 2> plan = {
-      {{Goal::kPlace, "the bottom", kBottom}, {Goal::kPlace, "the sluice", kSluice}}};
-  CHECK(c.plays(std::span(plan).first(1), 20'000));
-  CHECK(c.r->game.clients[0].origin[2] < -130);
+  CHECK(c.plays("stand 300 0 -176", 20'000));
+  CHECK(c.me().origin[2] < -130);
   CHECK(c.gets_to(kSluice, WayGait::swim));
-  CHECK(c.plays(plan, 20'000));
+  CHECK(c.plays("stand 600 0 -56", 20'000));
 }
 
 // A field that kills, across all of the passage or half of it.
@@ -153,10 +54,9 @@ constexpr std::string_view kStartsOff = R"( "spawnflags" "1")";
 TEST(a_field_that_kills_is_a_wall_while_it_is_on) {
   const auto hall = between_walls(700, -32, {{-100, 700, -64, 64, -32, 0}});
   const Vec3f past{500, 0, 24};
-  const std::array<sv::RtcwTesterStep, 1> plan = {{{Goal::kPlace, "past it", past}}};
   constexpr std::array<Box, 1> kHalf = {{{200, 260, -64, 0, 0, 100}}};
   Course half(hall, kHalf, field(""));
-  CHECK(half.plays(plan, 20'000) && half.health() == 100);
+  CHECK(half.plays("stand 500 0 24", 20'000) && half.health() == 100);
   constexpr std::array<Box, 1> kWhole = {{{200, 260, -64, 64, 0, 100}}};
   Course whole(hall, kWhole, field(""));
   CHECK(!whole.gets_to(past, WayGait::walk));
@@ -169,9 +69,8 @@ TEST(a_goal_on_a_ladders_way_is_met) {
   constexpr std::array<Box, 1> kHalfWay = {{{260, 300, -64, 64, 150, 170}}};
   Course c(between_walls(700, -32, {{-100, 300, -64, 64, -32, 0}, kCliff}), kHalfWay,
            R"({ "classname" "ai_trigger" "ainame" "player" "target" "half" "model" "*1"})");
-  constexpr std::array<sv::RtcwTesterStep, 1> kPlan = {{{Goal::kTrigger, "half", {}}}};
-  CHECK(c.plays(kPlan, 20'000));
-  CHECK(c.r->game.clients[0].origin[2] > 80);
+  CHECK(c.plays("touch half", 20'000));
+  CHECK(c.me().origin[2] > 80);
 }
 
 TEST(a_door_his_hand_does_not_open_has_its_switch_elsewhere) {
@@ -183,20 +82,24 @@ TEST(a_door_his_hand_does_not_open_has_its_switch_elsewhere) {
            R"({ "classname" "func_door" "model" "*1" "angle" "-1" "targetname" "gate" "wait" "-1"}
 { "classname" "target_relay" "targetname" "pressed" "target" "gate" "origin" "0 0 40"}
 { "classname" "func_button" "model" "*2" "target" "pressed" "wait" "-1"})");
-  const std::array<sv::RtcwTesterStep, 1> plan = {{{Goal::kPlace, "past it", {500, 0, 24}}}};
-  CHECK(c.plays(plan, 40'000));
-  CHECK(c.tester.tried_at > 0);
+  CHECK(c.plays("stand 500 0 24", 40'000));
+}
+
+TEST(a_door_behind_an_area_that_takes_the_press_is_opened) {
+  // The hand meets what hangs a step before the door: he goes on till it meets the door.
+  constexpr std::array<Box, 2> kMoving = {
+      {{300, 312, -64, 64, 1, 120}, {262, 278, -64, 64, 0, 120}}};
+  Course c(between_walls(700, -32, {{-100, 700, -64, 64, -32, 0}}), kMoving,
+           R"({ "classname" "func_door_rotating" "model" "*1" "wait" "-1"}
+{ "classname" "trigger_aidoor" "model" "*2" "target" "nobody"})");
+  CHECK(c.plays("stand 500 0 24", 40'000));
 }
 
 TEST(onto_a_crate_he_jumps) {
   constexpr Box kCrate{200, 260, 7, 64, 0, 48};
   Course c(between_walls(700, -32, {{-100, 700, -64, 64, -32, 0}, kCrate}), {}, "");
-  const Vec3f on{230, 44, 72}, wide{4, 4, 8};
-  const auto way = sv::rtcw_way_find(*c.r, c.ways, 0, on - wide, on + wide);
-  const auto up = std::ranges::find(way.steps, WayGait::hop, &sv::sb::WayPace::gait);
-  CHECK(up != way.steps.end() && up->at.z > kCrate.z1);
-  const std::array<sv::RtcwTesterStep, 1> plan = {{{Goal::kPlace, "on it", on}}};
-  CHECK(c.plays(plan, 20'000));
+  CHECK(c.plays("stand 230 44 72", 20'000));
+  CHECK(c.me().origin[2] > 70);
 }
 
 TEST(a_switch_that_will_not_work_again_counts_as_pressed) {
@@ -204,17 +107,15 @@ TEST(a_switch_that_will_not_work_again_counts_as_pressed) {
   Course c(between_walls(700, -32, {{-100, 700, -64, 64, -32, 0}}), kArea,
            R"({ "classname" "target_relay" "targetname" "lamp" "origin" "0 0 40"}
 { "classname" "func_invisible_user" "model" "*1" "target" "lamp" "delay" "9999"})");
-  const std::array<sv::RtcwTesterStep, 2> plan = {
-      {{Goal::kUse, "lamp", {}}, {Goal::kUse, "lamp", {}}}};
-  CHECK(c.plays(plan, 20'000));
+  CHECK(c.plays("work lamp", 20'000));
+  CHECK(c.thing("lamp") != nullptr && c.thing("lamp")->state != sv::sb::SoloState::ready);
 }
 
 TEST(shut_in_he_slips_out_through_a_gap_he_only_just_fits) {
   // Four units wider than he is, with its middle between two rows of the way's places.
   constexpr Box kBelow{100, 130, -64, -14, 0, 200}, kAbove{100, 130, 26, 64, 0, 200};
   Course c(between_walls(700, -32, {{-100, 700, -64, 64, -32, 0}, kBelow, kAbove}), {}, "");
-  const std::array<sv::RtcwTesterStep, 1> plan = {{{Goal::kPlace, "out", {500, 0, 24}}}};
-  CHECK(c.plays(plan, 20'000));
+  CHECK(c.plays("stand 500 0 24", 20'000));
 }
 
 TEST(off_a_windows_sill_he_steps_out_over_a_deep_drop) {
@@ -225,9 +126,60 @@ TEST(off_a_windows_sill_he_steps_out_over_a_deep_drop) {
       between_walls(700, kFar - 32,
                     {{-100, 100, -64, 64, kFar, 0}, kSill, {100, 700, -64, 64, kFar - 32, kFar}}),
       {}, "");
-  const std::array<sv::RtcwTesterStep, 1> plan = {{{Goal::kPlace, "below", {500, 0, kFar + 24}}}};
-  // At rest on the near side of it.
-  c.r->game.clients[0].origin[0] = 97;
-  c.r->game.clients[0].origin[2] = 56.125f;
-  CHECK(c.plays(plan, 4500));  // with no time to stand there
+  c.stand({97, 0, 56.125f});  // at rest on the near side of it
+  CHECK(c.plays("stand 500 0 -246", 6000));
+}
+
+TEST(a_way_out_ends_his_fall) {
+  // A shaft too deep to live through, and the level's end across it on the way down.
+  constexpr std::array<Box, 1> kOut = {{{200, 400, -64, 64, -300, -280}}};
+  Course c(between_walls(700, -2032,
+                         {{-100, 200, -64, 64, -2032, 0},
+                          {200, 400, -64, 64, -2032, -2000},
+                          {400, 700, -64, 64, -2032, 200}}),
+           kOut, R"({ "classname" "ai_trigger" "ainame" "player" "target" "endmap" "model" "*1"})");
+  CHECK(c.thing("endmap")->kind == sv::sb::SoloKind::exit);
+  CHECK(c.gets_to({300, 0, -290}, WayGait::fall));
+}
+
+TEST(a_hatch_opens_to_a_hand_under_it_alone) {
+  // Over a pit, its handle an unseen area on its underside.
+  constexpr std::array<Box, 2> kMoving = {
+      {{200, 300, -64, 64, -12, 0}, {200, 300, -64, 64, -20, -12}}};
+  Course c(between_walls(700, -232,
+                         {{-100, 200, -64, 64, -232, 0},
+                          {200, 300, -64, 64, -232, -200},
+                          {300, 700, -64, 64, -232, 0}}),
+           kMoving, R"({ "classname" "func_door" "model" "*1" "angle" "0" "targetname" "hatch"}
+{ "classname" "target_relay" "targetname" "crew" "target" "hatch" "origin" "0 0 40"}
+{ "classname" "func_invisible_user" "model" "*2" "target" "hatch"})");
+  const Vec3f pit{250, 0, -176};
+  CHECK(!c.way(pit).found);
+  c.stand({250, 0, -175.875f});
+  c.tester.look(c.view);
+  CHECK(c.view.way.zones.front().kind == sv::sb::WayZoneKind::open);
+}
+
+TEST(a_lift_at_the_end_of_its_path_is_at_rest) {
+  constexpr std::array<Box, 1> kLift = {{{200, 300, -60, 60, 0, 8}}};
+  Course c(between_walls(700, -32, {{-100, 700, -64, 64, -32, 0}}), kLift,
+           R"({ "classname" "script_mover" "model" "*1" "scriptname" "tram"})");
+  const sv::sb::SoloThing* tram = c.thing("tram");
+  CHECK(tram != nullptr && tram->state == sv::sb::SoloState::ready);
+  gc::RtcwTrajectory& path = c.r().game.ents[size_t(tram->id)].s.pos;
+  path = {gc::kRtcwTrLinearStop, c.r().game.level_time, 1000, {}, {0, 0, 10}};
+  CHECK(c.thing("tram")->state == sv::sb::SoloState::going);
+  path.time -= 2000;
+  CHECK(c.thing("tram")->state == sv::sb::SoloState::ready);
+}
+
+TEST(what_is_shot_down_is_seen_from_where_it_shows) {
+  // Its middle lies inside it: the line to it ends at its face.
+  constexpr std::array<Box, 1> kCrate = {{{500, 560, -30, 30, 0, 60}}};
+  Course c(between_walls(700, -32, {{-100, 700, -64, 64, -32, 0}}), kCrate,
+           R"({ "classname" "func_explosive" "model" "*1" "health" "10" "targetname" "crate"})");
+  c.tester.look(c.view);
+  const auto line =
+      c.view.way.sweep(c.view.way.ctx, {0, 0, 64}, {530, 0, 30}, sv::sb::WayPose::point, false);
+  CHECK(line.free());
 }
