@@ -55,6 +55,8 @@ namespace ge::shooterbots {
 constexpr double kWayPlan_s = 0.5;      // he plans again this often, s
 constexpr double kWayGiveUp_s = 25;     // a step not done in this long past twice its walk is left
 constexpr double kWayPreySpent_s = 45;  // a monster chased this long in all, spells added, is left
+constexpr double kWayWetSpent_s = 20;   // the fish, all together, chased this long with none hit
+constexpr int kWayPresses = 3;          // a button is gone to and pressed this often with work left
 constexpr double kWayFinish_s = 6;      // a wounded monster within this walk goes first, s
 constexpr float kWayFinishFit = 60;     // unless he has less health and armour than this
 constexpr double kWayPreyGap_s = 4;     // and a spell's time runs on through a break this short, s
@@ -78,17 +80,18 @@ constexpr double kWayBoxed_s = 30;  // boxed in: the graph searched for longer w
 constexpr float kKeyCovered = 96;   // a locked door this near a key's height covers it, units
 constexpr float kWaySeen = 192;     // a node this near where he has stood is explored, units
 
-constexpr uint8_t kLockedOut = 2;    // `locked_turns`: a bridge open only once all the way out
-constexpr uint8_t kLockedGone = 3;   // `locked_turns`: a wall open once it is no longer solid
-constexpr uint8_t kLockedShown = 5;  // `locked_turns`: a wall open while the server shows none
-constexpr uint8_t kLockedRest = 6;   // `locked_turns`: a ramp open while it lies where it rests
-constexpr uint8_t kLockedAway = 7;   // `locked_turns`: a floor open while it is where it rests
-constexpr uint8_t kLockedUnmet = 8;  // `locked_turns`: a wall put up as a floor, open once met
-constexpr uint8_t kLockedLit = 4;    // `locked_turns`: a lit bridge open once it is solid
-constexpr double kWayTour_s = 30;    // (`complete`) the tour worked out again this often, s
-constexpr int kWayTourMax = 96;      // and over the nearest this many stops at most
-constexpr float kWayStill = 96;      // (`complete`) no further than this, units, in
-constexpr double kWayStill_s = 15;   // this long with work to do: what he is on is left
+constexpr uint8_t kLockedOut = 2;       // `locked_turns`: a bridge open only once all the way out
+constexpr uint8_t kLockedGone = 3;      // `locked_turns`: a wall open once it is no longer solid
+constexpr uint8_t kLockedShown = 5;     // `locked_turns`: a wall open while the server shows none
+constexpr uint8_t kLockedRest = 6;      // `locked_turns`: a ramp open while it lies where it rests
+constexpr uint8_t kLockedAway = 7;      // `locked_turns`: a floor open while it is where it rests
+constexpr uint8_t kLockedUnmet = 8;     // `locked_turns`: a wall put up as a floor, open once met
+constexpr uint8_t kLockedLit = 4;       // `locked_turns`: a lit bridge open once it is solid
+constexpr double kWayTour_s = 30;       // (`complete`) the tour worked out again this often, s
+constexpr int kWayTourMax = 96;         // and over the nearest this many stops at most
+constexpr float kWayStill = 96;         // (`complete`) no further than this, units, in
+constexpr double kWayStill_s = 15;      // this long with work to do: what he is on is left
+constexpr double kWayStillThere_s = 5;  // and this long at the end of his route
 // (`complete`) A step given up for good is tried once more, with nothing else to do, from a node
 // this far from where it was given up (hangar1's secret wall, left twice from the pool under it
 // while the climb out failed, never tried from the floor beside it once he was out).
@@ -150,7 +153,13 @@ struct WayStep {
   bool dooms = false;  // a button that sets off a killbox or a lethal blast (biggun's, the base
                        // blown up 22 s on): pressed last, then straight out by the exit
   bool ever = false;   // (`complete`) done once: a lift's button shut again is not pressed again
-  int tries = 0;       // (`complete`) times it was left
+  // (`complete`) Times it came to be done, and whether it was at the last plan: a button whose door
+  // shuts again behind him is pressed kWayPresses times, not each time it shuts (e4m5's, 28 times
+  // in five minutes, the door to the exit's key lock never tried).
+  int presses = 0;
+  bool was_done = false;
+  bool again = false;            // pressed before, to be pressed again for want of anything to do
+  int tries = 0;                 // (`complete`) times it was left
   double away_since = -1;        // a button's node not reached since then, s (-1: reached)
   int32_t given_from = -1;       // (`complete`) the node he stood on when it was given up for good
   bool forgiven = false;         // (`complete`) and given one more try once, from somewhere else
@@ -322,6 +331,9 @@ struct WayThrough {
   std::vector<int> chart;
   int chart_at = -1;
   bool chart_open = false;
+  // Its stop without a route, and since when (`way_chart_wades`).
+  int chart_held_at = -1;
+  double chart_held = 0;
   // The stop a door was opened anew for with no way to it seen behind that door, and how often.
   int chart_blind = -1;
   int chart_blinds = 0;
@@ -368,6 +380,7 @@ struct WayThrough {
   int32_t explore = -1;          // the place not seen he is going to
   double explore_since = 0;      // and since when
   int32_t brief_to = -1;         // where a door open for a while was last gone in for, a node
+  double brief_to_at = 0;        // and when it last came first
   WayKind kind = WayKind::explore;
   // (`complete`) The monster he goes for (an entity, -1 none), since when, and each entity's
   // tries and the time it is left until.
@@ -388,6 +401,11 @@ struct WayThrough {
   } back;
   int tend_ent = -1;  // and the one he takes between fights (way_tend.hpp), since its last plan
   double tend_tick = 0;
+  // The last one gone to and when, and how often he fell off the way to each: twice, and it is
+  // left for good (e4m6's box on a ledge over the hall, fallen from thirteen times).
+  int tend_last = -1;
+  double tend_last_at = 0;
+  std::vector<uint8_t> tend_falls;
   double arm_tick = 0;
   std::vector<double> arm_spent;
   std::vector<uint8_t> arm_left;
@@ -399,9 +417,13 @@ struct WayThrough {
   std::vector<uint8_t> prey_tries;
   std::vector<float> prey_full;    // the most health each has been seen with
   std::vector<double> prey_spent;  // the time each has been chased since it was last left, s
-  bool dry = false;                // no gun he carries has a shot left (`way_dry`)
-  double prey_tick = -1;           // the last frame a monster was chased (-1: none)
-  int prey_last = -1;              // and the monster it was
+  // (`complete`) The time spent on monsters in the water since one was last hit, s: from the shore
+  // the water hides them, and e4m5's four, turned to one after the other, took six minutes. Past
+  // kWayWetSpent_s they are left there.
+  double wet_spent = 0;
+  bool dry = false;       // no gun he carries has a shot left (`way_dry`)
+  double prey_tick = -1;  // the last frame a monster was chased (-1: none)
+  int prey_last = -1;     // and the monster it was
   // (`complete`) A monster on no node he reaches: the reached node it is shot from (-1 none), and
   // when that was looked for (`way_parts::way_shot_spot`), by entity.
   // Only once nothing is left to explore: before, Armagon, off the graph, was fought with the
@@ -604,5 +626,7 @@ bool way_touch(const WayThrough& w, const ge::shooterbots::BotView& s, int me, s
 double way_prey_run(double tick, int last, int prey, double t);
 // Notes a monster's health; true when it has less than it once had (he, or another, has hurt it).
 bool way_note_wound(WayThrough& w, int e, float health);
+// The last one chased is dead: the fish's shared clock (`wet_spent`) starts again.
+void way_wet_kill(WayThrough& w, const ge::shooterbots::BotView& s);
 
 }  // namespace ge::shooterbots

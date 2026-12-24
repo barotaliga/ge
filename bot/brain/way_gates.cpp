@@ -434,6 +434,9 @@ bool way_train_opens(WayThrough& w, const BotView& s, const std::vector<EntityBl
   return !doors.empty();
 }
 
+// What he went in for past a door open for a while still comes first this long after.
+constexpr double kBriefKept_s = 20;
+
 int way_brief_step(WayThrough& w, const Fighter& f, const MapNav& nav, const BotView& s,
                    int32_t from, double t, const std::function<bool(int32_t)>& reach,
                    const std::function<bool(size_t)>& no_place, int32_t& look) {
@@ -455,9 +458,13 @@ int way_brief_step(WayThrough& w, const Fighter& f, const MapNav& nav, const Bot
     const auto i = static_cast<size_t>(n);
     return !w.seen[i] && w.search.reached(n) && !no_place(i);
   };
-  if (was >= 0 && static_cast<size_t>(was) < w.steps.size() && open_step(static_cast<size_t>(was)))
+  if (was >= 0 && static_cast<size_t>(was) < w.steps.size() &&
+      open_step(static_cast<size_t>(was))) {
+    w.brief_to_at = t;
     return w.brief = was;
+  }
   if (was_look >= 0 && unseen_place(was_look)) {
+    w.brief_to_at = t;
     look = w.brief_look = was_look;
     return -1;
   }
@@ -468,14 +475,19 @@ int way_brief_step(WayThrough& w, const Fighter& f, const MapNav& nav, const Bot
   // Inside, past the door: what he went in for comes first, and the side he came from is no place
   // to go back to in haste (biggun's door, open for good: each step past it made the other side the
   // one to hurry to, and he walked to and fro through it for three minutes).
+  // Not one he turned from long since (e4m5's shot button, the length of the map behind him: each
+  // time a door ahead stood open it called him back from the way out).
+  if (t - w.brief_to_at > kBriefKept_s) w.brief_to = -1;
   if (w.brief_to >= 0 && kept.reached(w.brief_to)) {
     for (size_t k = 0; k < w.steps.size(); k++) {
       const WayStep& st = w.steps[k];
       if (st.node == w.brief_to && !st.done && !st.ever && t >= st.left_until)
-        return static_cast<int>(k);
+        return w.brief_to_at = t, static_cast<int>(k);
     }
-    if (!w.seen[static_cast<size_t>(w.brief_to)] && !no_place(static_cast<size_t>(w.brief_to)))
+    if (!w.seen[static_cast<size_t>(w.brief_to)] && !no_place(static_cast<size_t>(w.brief_to))) {
       look = w.brief_to;
+      w.brief_to_at = t;
+    }
     return -1;
   }
   int best = -1;
@@ -490,6 +502,7 @@ int way_brief_step(WayThrough& w, const Fighter& f, const MapNav& nav, const Bot
   }
   if (best >= 0) {
     w.brief_to = w.steps[static_cast<size_t>(best)].node;
+    w.brief_to_at = t;
     return w.brief = best;
   }
   const auto unseen = [&](int32_t n) { return unseen_place(n) && !kept.reached(n); };
@@ -502,6 +515,7 @@ int way_brief_step(WayThrough& w, const Fighter& f, const MapNav& nav, const Bot
     if (unseen(n) && (look < 0 || w.search.cost(n) < w.search.cost(look))) look = n;
   }
   w.brief_look = w.brief_to = look;
+  w.brief_to_at = t;
   return -1;
 }
 
