@@ -141,6 +141,14 @@ double now_us() {
   return std::chrono::duration<double, std::micro>(Clock::now().time_since_epoch()).count();
 }
 
+// The pixels of the room behind the yard's sky, by its pink.
+size_t pink_pixels(const gl::Picture& p) {
+  size_t n = 0;
+  for (size_t i = 0; i + 3 < p.rgba.size(); i += 4)
+    n += p.rgba[i] > p.rgba[i + 1] + 60 && p.rgba[i + 2] > p.rgba[i + 1] + 60 ? 1 : 0;
+  return n;
+}
+
 void field_metrics(gl::Lab& lab, const rs::World& w, const rl::Spec& spec) {
   ge::bake::Scene plain = w.scene;
   plain.dome = plain_dome();
@@ -189,6 +197,7 @@ void run(gl::Lab& lab) {
   if (file.empty()) {
     spec.fill = 1;
     field_metrics(lab, world, spec);
+    rs::add_room_behind_sky(world);
   }
 
   std::vector<Sky> skies(std::begin(kSkies), std::end(kSkies));
@@ -295,6 +304,12 @@ void run(gl::Lab& lab) {
     // The bounce goes round in two frames, so another sky needs a few to come home.
     stage.history = {};
     for (int i = 0; i < 32; i++) st::draw_stage(d, stage, world, field, shot, false);
+    gl::Picture picture = st::draw_stage(d, stage, world, field, shot);
+    if (file.empty())
+      if (const size_t seen = pink_pixels(picture); seen > 0)
+        lab.fail("the room behind the sky shows in \"" + std::string(one.sky->id) + "\" (" +
+                     std::to_string(seen) + " pixels)",
+                 "next: a sky face hides what stands behind it: gpu_relight_world.wgsl, sky_faces");
     lab.shot({one.sky->id,
               one.sky->title,
               one.sky->caption,
@@ -302,7 +317,7 @@ void run(gl::Lab& lab) {
               {{"light on level ground", fixed(one.light.level, 3)},
                {"strength", lab.arg("strength")},
                {"curve", lab.arg("curve")}}},
-             st::draw_stage(d, stage, world, field, shot), Det::measured);
+             picture, Det::measured);
   }
   const int errors = static_cast<int>(d.errors.load());
   lab.metric("gpu-errors", errors, "count");
