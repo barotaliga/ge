@@ -105,6 +105,7 @@ std::string run_line(int64_t frames, double seconds, double longest_s, int w, in
 struct PassTimes {
   std::vector<double> span_ms;
   std::vector<std::pair<std::string, std::vector<double>>> pass_ms;
+  uint64_t timed_frame = 0;  // the frame read last (world_frame's number), so none counts twice
 };
 // A frame's GPU span (NaN, not measured, left out).
 void span_add(PassTimes& p, double ms);
