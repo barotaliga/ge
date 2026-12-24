@@ -292,6 +292,13 @@ TEST(a_map_the_packs_do_not_have_is_named_with_the_next_step) {
   CHECK(cl::load_named_map(files, "arena", error) != nullptr);
 }
 
+// A program's line comes in pieces, each an event: the window's console gets them as one text.
+TEST(what_a_program_stuffs_in_pieces_is_taken_as_one_text) {
+  cl::Listen l;
+  l.stuffed = {"\nfog ", "0.03 1 1 1\n"};
+  CHECK(cl::listen_stuffed(l) == "\nfog 0.03 1 1 1\n" && l.stuffed.empty());
+}
+
 TEST(a_game_stopped_lets_go_and_starts_again) {
   cl::Listen l;
   if (!start(l)) return;

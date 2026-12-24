@@ -15,6 +15,7 @@
 #include <cstring>
 
 #include "core/num.hpp"
+#include "shooters_edge/classic/protocol/stuff_filter.hpp"
 
 namespace shooters_edge::net {
 
@@ -143,6 +144,7 @@ void message(Remote& r, NqClientEnd& c, const std::vector<uint8_t>& m, bool reli
     c.held_back = 0;
   }
   c.server_time = static_cast<float>(d.state.time);  // read as a float off the wire
+  std::string stuffed;
   for (const uint32_t at : marks) {
     const uint8_t id = m[at];
     if (id == kSvcSetAngle) {
@@ -159,9 +161,17 @@ void message(Remote& r, NqClientEnd& c, const std::vector<uint8_t>& m, bool reli
         c.updates = false;
         c.held_back = 0;
         c.stage = ClientStage::signon;
+      } else {
+        stuffed += s;
       }
     }
   }
+  if (!stuffed.empty()) stuffed += '\n';  // what has no break runs at the message's end
+  for (std::string& line : ge::classic::take_stuff_lines(stuffed))
+    // The pickup flash and the `//` lines are read off the stream by the picture.
+    if (!line.empty() && line != "bf" && !line.starts_with("//") &&
+        r.stuffed_run.size() < kStuffedKept)
+      r.stuffed_run.push_back(std::move(line));  // in the window's console, as the server's
   if (!reliable) {
     c.frames++;
     return;
