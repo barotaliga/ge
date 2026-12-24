@@ -1,7 +1,7 @@
 // tests/brush_map_fog_test.cpp: a classic map's own fog: the words of a `fog` key or command in
 // every count from one to six, words that are not numbers refused, the worldspawn's keys (and the
-// underscore's), its `skyfog`, and the renderer's flat fog made from it (metres, linear light, the
-// sky share by the map's or the player's, times the alpha).
+// underscore's), the entity it names, its `skyfog`, and the renderer's flat fog made from it
+// (metres, linear light, the sky share by the map's or the player's, times the alpha).
 //
 // ge:summary Tests for a classic map's fog and the renderer's flat fog made from it
 // ge:keywords test brush fog map_fog parse_fog fog_words map_flat_fog skyfog worldspawn
@@ -72,6 +72,29 @@ TEST(the_worldspawn_keys) {
   // A key with a stray space after it (as a released map writes "_skyfog ") is still the key.
   const gb::MapFog c = gb::map_fog(world_with({{"fog", "0.025 0.5 0.3 0.4"}, {"_skyfog ", "0.2"}}));
   CHECK(near(c.sky_share, 0.2));
+}
+
+// A newer map names an `info_fog` entity in place of the key, its colour on either of two scales.
+TEST(a_fog_named_by_the_worldspawn) {
+  const auto map_of = [](const char* colour, const char* named, const char* key) {
+    gb::Map m = world_with({{"fog_info_entity", named}, {"_skyfog", "0.75"}, {"_fog", key}});
+    for (const auto& [name, c] : {std::pair{"pit", "0.1 0.3 0.1"}, std::pair{"hall", colour}})
+      m.entities.push_back(world_with({{"classname", "info_fog"},
+                                       {"targetname", name},
+                                       {"fog_color", c},
+                                       {"fog_density", "0.03"}})
+                               .entities[0]);
+    return m;
+  };
+  const gb::MapFog a = gb::map_fog(map_of("51 127.5 255", "hall", ""));
+  CHECK(near(a.density, 0.03) && near(a.sky_share, 0.75));
+  CHECK(near(a.colour[0], 0.2) && near(a.colour[1], 0.5) && near(a.colour[2], 1));
+  const gb::MapFog b = gb::map_fog(map_of("0.97 0.275 1", "hall", ""));  // no part over 1
+  CHECK(near(b.colour[0], 0.97) && near(b.colour[1], 0.275));
+  CHECK(near(gb::map_fog(map_of("51 51 51", "pit", "")).colour[1], 0.3));
+  CHECK(gb::map_fog(map_of("51 51 51", "yard", "")).density == 0);  // no such entity
+  CHECK(gb::map_fog(map_of("red", "hall", "")).density == 0);
+  CHECK(near(gb::map_fog(map_of("51 51 51", "hall", "0.1 1 1 1")).density, 0.1));  // the key's
 }
 
 TEST(the_renderers_flat_fog) {
