@@ -4,6 +4,7 @@
 // ge:test tests/shooterbots_senses_test.cpp
 #include "bot/brain/bot.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
