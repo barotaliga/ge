@@ -468,8 +468,12 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
                                                          r.state.on && rules != nullptr &&
                                                          rules->lent_arms != nullptr)
     arms = rules->lent_arms(items_game(s, played));
-  const profiles::OwnRemix* ours =
-      r.mod_rules || !asks_ours(s) ? nullptr : profiles::own_remix(played);
+  // A mission pack's own program keeps its rules, and a server that plays one says so.
+  const bool drawn = s.items_drawn || (r.mod_rules && !r.pack.empty());
+  const profiles::OwnRemix* ours = !asks_ours(s) ? nullptr
+                                   : drawn       ? profiles::own_drawn(played)
+                                   : r.mod_rules ? nullptr
+                                                 : profiles::own_remix(played);
   const profiles::RemixFigure* figure = worn_figure(s, r.state, played);
   const profiles::RemixPhysics* physics =
       r.mod_rules && !s.over_mods ? nullptr : worn_physics(s, r.state, played);
@@ -518,9 +522,10 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
 }
 
 std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::string>& own) {
-  std::vector<std::string> lines = r.worn != nullptr   ? profiles::arsenal_lines(r.worn->arsenal)
-                                   : r.ours != nullptr ? profiles::own_remix_lines(*r.ours)
-                                                       : own;
+  std::vector<std::string> lines = r.worn != nullptr ? profiles::arsenal_lines(r.worn->arsenal)
+                                   : r.ours != nullptr && !r.ours->drawn
+                                       ? profiles::own_remix_lines(*r.ours)
+                                       : own;
   if (r.worn != nullptr && r.worn->by_row) lines.emplace_back("set arsenal_by_row 1");
   for (std::string& line : worn_name_lines(r)) lines.push_back(std::move(line));
   if (r.looks != nullptr) lines.push_back("set sv_wear \"" + std::string(r.looks->items) + "\"");
@@ -577,11 +582,13 @@ std::vector<std::string> remix_info_lines(const RemixFiles& r) {
     if (!game.empty() && game != r.played)
       out.push_back("serverinfo " + std::string(key) + " " + std::string(game));
   };
-  tell("cr_items", r.worn != nullptr    ? r.worn->items
-                   : r.looks != nullptr ? r.looks->items
-                   : r.arms != nullptr  ? r.arms->items
-                   : r.ours != nullptr  ? ge::classic::kOwnThings
-                                        : std::string_view());
+  const bool drawn = r.ours != nullptr && r.ours->drawn;  // not in the rules: told apart
+  tell("cr_items", r.worn != nullptr             ? r.worn->items
+                   : r.looks != nullptr          ? r.looks->items
+                   : r.arms != nullptr           ? r.arms->items
+                   : r.ours != nullptr && !drawn ? ge::classic::kOwnThings
+                                                 : std::string_view());
+  tell("cr_items_look", drawn ? ge::classic::kOwnThings : std::string_view());
   tell("cr_player", r.figure != nullptr ? r.figure->player : std::string_view());
   tell("cr_physics", r.physics != nullptr ? r.physics->physics : std::string_view());
   tell("cr_player_collision", r.body);
@@ -598,6 +605,7 @@ RemixSettings remix_told(std::span<const std::pair<std::string, std::string>> in
   for (const auto& [k, v] : info) {
     if (k == "cr_enabled") s.enabled = v == "1";
     if (k == "cr_items") s.items = v;
+    if (k == "cr_items_look" && !v.empty()) s.items = v, s.items_drawn = true;
     if (k == "cr_player") s.player = v;
     if (k == "cr_physics") s.physics = v;
     if (k == "cr_player_collision") s.collision = v;
@@ -649,6 +657,7 @@ std::string worn_line(const RemixFiles& r) {
   };
   std::string line = items.empty() ? "The weapons and armour are the game's own"
                                    : "The weapons and armour are " + whose(items);
+  if (r.ours != nullptr && r.ours->drawn) line += " and hit as the game's own";
   line += r.figure == nullptr ? "; the players are the game's own"
                               : "; the players are " + whose(r.figure->player);
   line += r.physics == nullptr ? " and move as its own."

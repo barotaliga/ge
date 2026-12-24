@@ -555,7 +555,7 @@ MoveCmd bot_next(void* ctx, const Server& sv, int slot, int msec) {
   }
   // On a ladder the view is the climb's: turned off its face (to aim, or to a spot watched) he
   // stops climbing and slides along its foot (base2's trench held him there for good).
-  if (b.pilot.pilot.climbing) fresh = false;
+  if (b.pilot.pilot.climbing || b.foes_wait) fresh = false;
   // Nor at a jump over lava or slime, lined up and run at: a person looks where he jumps. Run at
   // with the view on a foe, the keys under it went by eighths of a turn and never held the line
   // (boss1's pillar in the boss's room: up and down it, and in). A monster only: another player is

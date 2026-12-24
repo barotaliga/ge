@@ -91,6 +91,13 @@ TEST(the_nearest_bank_is_one_he_can_get_onto) {
   CHECK(sb::dry_shore(p.g, clear, {60, 0, -24}) == 0);  // the near one is behind a wall
 }
 
+TEST(a_bank_he_is_back_in_the_lava_from_a_third_time_is_an_islet) {
+  const Pit pit;
+  CHECK(sb::islets(pit.g, std::vector<int32_t>{0, 1, 0}).empty());
+  const std::vector<int32_t> found = sb::islets(pit.g, std::vector<int32_t>{0, 1, 0, 0});
+  CHECK(found == (std::vector<int32_t>{0, 0, 0}));
+}
+
 TEST(with_no_route_he_turns_to_the_bank_and_goes_for_it) {
   Pit p;
   sh::MoveCmd cmd;

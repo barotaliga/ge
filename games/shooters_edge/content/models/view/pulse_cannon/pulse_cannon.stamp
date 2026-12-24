@@ -1,0 +1,8 @@
+# What pulse_cannon.glb was built from (engine/assets/manifest.hpp). Written by `ge asset build pulse_cannon`; never edit it by hand.
+builder build.py dbb3f3b4b4981a8f
+source ../weapon_kit.py 261a39e5866fb2af
+source ../jpeg_full.py f8a6cf3068425e91
+source ../../forge.py cb09bb6bde284abb
+source ../../rounds.py 163b6b7f454f2dff
+data se_view_packs 3fbc848e350264a8
+blender 5.2.2
