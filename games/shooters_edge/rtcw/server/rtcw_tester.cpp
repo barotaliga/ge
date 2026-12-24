@@ -171,8 +171,13 @@ void RtcwTester::look(sb::SoloView& out) {
       r.game.clients[size_t(foe_.slot)].weapon == gc::kRtcwWeaponVenom)
     hosed_ = r.game.level_time;
   health_ = health;
-  chosen_ = rtcw_tester_gun(me, foe_);
-  rtcw_tester_arsenal(r.game.clients[kMe], chosen_, guns_);
+  chosen_ = rtcw_tester_worn_gun(r, kMe, foe_);
+  if (chosen_ > 0) {
+    rtcw_tester_worn_arsenal(r, kMe, chosen_, guns_);
+  } else {
+    chosen_ = rtcw_tester_gun(me, foe_);
+    rtcw_tester_arsenal(me, chosen_, guns_);
+  }
   out.guns = guns_;
   out.ctx = this;
   out.meets = [](const void* ctx, sh::Vec3f from, sh::Vec3f to) {

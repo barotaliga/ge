@@ -11,6 +11,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_choice.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_camera.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_hints.hpp"
 #include "shooters_edge/rtcw/server/rtcw_tester.hpp"
@@ -78,10 +79,15 @@ bool within(const RtcwShared& box, sh::Vec3f at) {
 bool RtcwTester::fires(const sb::SoloKeys& keys) const {
   const RtcwGameRules& r = *rules_;
   const gc::RtcwPlayerState& ps = r.game.clients[kMe];
-  const bool turns = ps.weapon == gc::kRtcwWeaponVenom && foe_.stands >= kStout &&
+  const bool worn = rtcw_tester_worn(r, ps.weapon) != nullptr;
+  if (worn && (!keys.fire || !rtcw_tester_worn_shoots(
+                                 r, kMe, foe_, view_ + rtcw_tester_worn_lead(r, kMe, foe_, view_))))
+    return false;
+  if (worn && foe_.shows) return true;
+  const bool turns = !worn && ps.weapon == gc::kRtcwWeaponVenom && foe_.stands >= kStout &&
                      foe_.away < (foe_.brawls || foe_.stands >= kGiant ? kTurnsFrom : kTurnsNear);
   // It runs hot in the end: at a giant it is for close up, and before that only while it is cool.
-  if (ps.weapon == gc::kRtcwWeaponVenom && foe_.stands >= kGiant && foe_.away > kHotFrom &&
+  if (!worn && ps.weapon == gc::kRtcwWeaponVenom && foe_.stands >= kGiant && foe_.away > kHotFrom &&
       ps.weapon_heat > kCool)
     return false;
   // The big gun takes a while to come up to speed: he keeps it turning for a tough one near by.
@@ -221,18 +227,23 @@ void RtcwTester::walks(const sb::SoloKeys& keys, gc::RtcwCommand& cmd) {
         (r.game.ents[size_t(met)].r.contents & gc::kRtcwTrigger) != 0)
       dir = faced.forward * kPresses;
   }
+  const gc::RtcwWornArm* worn = rtcw_tester_worn(r, ps.weapon);
+  const bool nearer = worn != nullptr && gc::rtcw_worn_nearer(*worn, foe_.away);
   // From far off he shoots kneeling, where he still sees him so, and through a scope at rest.
-  if (keys.fire && ground && foe_.shows && !foe_.brawls &&
-      ps.weapon != gc::kRtcwWeaponPanzerfaust &&
-      (foe_.away > kStandoff || rtcw_tester_scoped(ps.weapon))) {
+  if (keys.fire && ground && foe_.shows && !foe_.brawls && !nearer &&
+      (worn != nullptr || ps.weapon != gc::kRtcwWeaponPanzerfaust) &&
+      (foe_.away > kStandoff || (worn == nullptr && rtcw_tester_scoped(ps.weapon)))) {
     dir = {};
     const sh::Vec3f low{ps.origin[0], ps.origin[1], ps.origin[2] + ps.crouch_view_height};
     const int32_t met = rtcw_tester_meets(r, kMe, low, rtcw_tester_chest(r, foe_.slot));
     if (met >= kRtcwCastIds || met == sb::kSoloNobody) cmd.up_move = int8_t(-kFull);
   }
-  // The big gun scatters: a giant with a gun of its own he goes up to with it, on a floor.
-  if (keys.fire && ground && foe_.shows && !foe_.brawls && foe_.stands >= kGiant &&
-      ps.weapon == gc::kRtcwWeaponVenom && keys.ahead == 0 && foe_.away > kCloseUp) {
+  // The big gun scatters: a giant with a gun of its own he goes up to with it, on a floor. So he
+  // does with a worn one that is worth much more from nearer by.
+  const bool scatters =
+      worn != nullptr ? nearer : foe_.stands >= kGiant && ps.weapon == gc::kRtcwWeaponVenom;
+  if (keys.fire && ground && foe_.shows && !foe_.brawls && scatters && keys.ahead == 0 &&
+      foe_.away > kCloseUp) {
     sh::Vec3f to = rtcw_tester_chest(r, foe_.slot) - rtcw_tester_eye(ps);
     to.z = 0;
     sh::normalize(to);
@@ -263,8 +274,8 @@ gc::RtcwCommand RtcwTester::command(const sb::SoloKeys& keys) {
     cmd.buttons |= gc::kRtcwButtonActivate;
   if (keys.reload) cmd.weapon_buttons |= gc::kRtcwWeaponReload;
   if (fires(keys)) cmd.buttons |= gc::kRtcwButtonAttack;
-  const sh::Vec3f sway = keys.fire ? rtcw_tester_sway(r, ps) : sh::Vec3f{};
-  const sh::Vec3f aim = view_ - sway;
+  sh::Vec3f aim = view_;
+  if (keys.fire) aim = aim - rtcw_tester_sway(r, ps) + rtcw_tester_worn_lead(r, kMe, foe_, view_);
   for (int i = 0; i < 2; ++i)
     cmd.angles[i] = gc::rtcw_angle_to_short(i == 0 ? aim.x : aim.y) - ps.delta_angles[i];
   return cmd;

@@ -395,7 +395,8 @@ class Reading {
       case gc::kRtcwItemWeapon: {
         const gc::RtcwGun* gun = gc::rtcw_sp_gun(row.tag);
         const bool useful = gun != nullptr || row.tag == gc::kRtcwWeaponPanzerfaust ||
-                            row.tag == gc::kRtcwWeaponTesla;
+                            row.tag == gc::kRtcwWeaponTesla ||
+                            rtcw_tester_worn(r_, row.tag) != nullptr;
         t.give = useful ? SoloGive::gun : SoloGive::nothing;
         t.gun = row.tag < gc::kRtcwWeaponCount ? 1 << row.tag : 0;
         break;
@@ -403,7 +404,7 @@ class Reading {
       case gc::kRtcwItemAmmo:
         t.give = SoloGive::rounds;
         for (int32_t w = 1; w < gc::kRtcwWeaponMonsterAttack1; ++w)
-          if (gc::rtcw_sp_gun(w) != nullptr &&
+          if ((gc::rtcw_sp_gun(w) != nullptr || rtcw_tester_worn(r_, w) != nullptr) &&
               gc::rtcw_sp_ammo_slot(w) == gc::rtcw_sp_ammo_slot(row.tag))
             t.gun |= 1 << w;
         break;

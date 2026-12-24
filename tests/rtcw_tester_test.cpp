@@ -247,6 +247,39 @@ TEST(the_big_gun_is_loaded_early_and_put_away_hot) {
   CHECK(sv::rtcw_tester_gun(ps, then) == gc::kRtcwWeaponVenom);
 }
 
+TEST(another_games_weapons_go_by_their_own_numbers) {
+  const std::vector<Box> still = {{-116, 1200, -400, 400, -16, 0}};
+  Course c(still, {}, "");
+  sv::RtcwGameRules& r = c.r();
+  gc::RtcwPlayerState& me = c.me();
+  me.weapons[0] =
+      (1 << gc::kRtcwWeaponKnife) | (1 << gc::kRtcwWeaponMp40) | (1 << gc::kRtcwWeaponPanzerfaust);
+  me.ammo[size_t(gc::rtcw_sp_ammo_slot(gc::kRtcwWeaponMp40))] = 100;
+  me.ammo[size_t(gc::rtcw_sp_ammo_slot(gc::kRtcwWeaponPanzerfaust))] = 20;
+  me.weapon = gc::kRtcwWeaponPanzerfaust;
+  const sv::RtcwTesterFoe near{.slot = 1, .shows = true, .away = 80};
+  CHECK(sv::rtcw_tester_worn_gun(r, 0, near) == 0);  // none is worn
+  for (const char* game : {"q1", "q2", "q3"}) {
+    r.set.wear = game;
+    // A blast is no use close by, and is not let go at a wall before him.
+    const int32_t gun = sv::rtcw_tester_worn_gun(r, 0, near);
+    CHECK(gun > 0 && gun != gc::kRtcwWeaponPanzerfaust);
+    std::vector<sv::sb::SoloGun> guns;
+    sv::rtcw_tester_worn_arsenal(r, 0, gun, guns);
+    CHECK(guns.size() == 3);
+    for (const sv::sb::SoloGun& g : guns)
+      CHECK((g.row->curve == sv::sb::WeaponCurve::rail) == (g.row->number == gun));
+    const sv::RtcwTesterFoe far{.slot = 1, .shows = true, .away = 600};
+    CHECK(sv::rtcw_tester_worn_shoots(r, 0, far, {0, 0, 0}));
+    CHECK(!sv::rtcw_tester_worn_shoots(r, 0, far, {89, 0, 0}));
+    // A rocket goes ahead of one that crosses.
+    gc::RtcwPlayerState& his = r.game.clients[1];
+    his.origin[0] = r.game.ents[1].r.origin.x = 600;
+    his.velocity[1] = 200;
+    CHECK(sv::rtcw_tester_worn_lead(r, 0, far, {0, 0, 0}).y > 3);
+  }
+}
+
 TEST(he_steps_aside_from_a_rocket) {
   Passage p;
   CHECK(sv::sh::length(sv::rtcw_tester_dodges(p.r(), 0)) == 0);

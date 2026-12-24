@@ -24,6 +24,7 @@
 
 #include "shooter/vec.hpp"
 #include "shooterbots/solo_level.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 
 namespace shooters_edge::server {
@@ -61,5 +62,20 @@ float rtcw_tester_room(const RtcwGameRules& r, int32_t slot, sh::Vec3f way);
 // The way out from before what flies at the player in `slot` or is about to burst by him; no way at
 // all when nothing does.
 sh::Vec3f rtcw_tester_dodges(const RtcwGameRules& r, int32_t slot);
+
+// WITH ANOTHER GAME'S WEAPONS WORN (`sv_wear`, rtcw_worn_choice.hpp) he goes by their own numbers.
+// What `weapon` fires as; null: as itself.
+const ge::classic::RtcwWornArm* rtcw_tester_worn(const RtcwGameRules& r, int32_t weapon);
+// The one worth most at `foe`'s distance; 0: none is worn, or none has a round.
+int32_t rtcw_tester_worn_gun(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe);
+void rtcw_tester_worn_arsenal(const RtcwGameRules& r, int32_t slot, int32_t chosen,
+                              std::vector<sb::SoloGun>& out);
+// How far off `view` the weapon in his hands is aimed to land on `foe`, in degrees: ahead of one
+// that moves, up by what a thrown one falls.
+sh::Vec3f rtcw_tester_worn_lead(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe,
+                                sh::Vec3f view);
+// Whether it does its work from here along `view`: it reaches, and its blast stays off him.
+bool rtcw_tester_worn_shoots(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe,
+                             sh::Vec3f view);
 
 }  // namespace shooters_edge::server

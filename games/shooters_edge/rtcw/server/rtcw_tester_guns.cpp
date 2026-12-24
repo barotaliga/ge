@@ -2,20 +2,25 @@
 //
 // ge:summary Return to Castle Wolfenstein's guns by distance and foe, their stray, sway and dodges
 // ge:keywords rtcw tester gun-by-distance solo_gun bot_weapon aim stray sway dodge mounted-gun
+// ge:keywords worn-arms sv_wear
 // ge:skill shooter bots shooterbots
 // ge:test tests/rtcw_tester_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_tester_guns.hpp"
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <span>
 
+#include "gen3/angles.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_choice.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_hands.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_mounted.hpp"
 #include "shooters_edge/rtcw/server/rtcw_tester_things.hpp"
 
@@ -83,28 +88,30 @@ bool gets_to(const RtcwGameRules& r, int32_t slot, int32_t who) {
 }
 
 // One row a weapon, by its number: what the player's own judgement reads. The chosen gun's are
-// apart.
+// apart, and so are those of another game's weapons, chosen by that game's numbers alone.
+enum class Listed : uint8_t { kCarried, kChosen, kWorn };
 using Rows = std::array<sb::BotWeapon, size_t(gc::kRtcwWeaponMonsterAttack1)>;
-Rows rows_of(bool chosen) {
+Rows rows_of(Listed as) {
   Rows rows;
   for (int32_t w = 1; w < int32_t(rows.size()); ++w) {
     sb::BotWeapon& b = rows[size_t(w)];
     b.bit = 1 << w;
     b.number = w;
     b.range = kSees;
-    b.curve = chosen ? sb::WeaponCurve::rail : sb::WeaponCurve::scatter;
+    b.curve = as != Listed::kCarried ? sb::WeaponCurve::rail : sb::WeaponCurve::scatter;
     if (w == gc::kRtcwWeaponKnife) b.curve = sb::WeaponCurve::blade;
-    if (w == gc::kRtcwWeaponPanzerfaust) {
-      b.curve = chosen ? sb::WeaponCurve::rocket : sb::WeaponCurve::kept;
+    if (w == gc::kRtcwWeaponPanzerfaust && as != Listed::kWorn) {
+      b.curve = as == Listed::kChosen ? sb::WeaponCurve::rocket : sb::WeaponCurve::kept;
       b.blast = true;
       b.shot_speed = gc::rtcw_sp_charge(w)->speed;
     }
   }
   return rows;
 }
-const sb::BotWeapon& row_of(int32_t weapon, bool chosen) {
-  static const Rows kRows = rows_of(false), kChosen = rows_of(true);
-  return (chosen ? kChosen : kRows)[size_t(weapon)];
+const sb::BotWeapon& row_of(int32_t weapon, Listed as) {
+  static const std::array<Rows, 3> kRows = {rows_of(Listed::kCarried), rows_of(Listed::kChosen),
+                                            rows_of(Listed::kWorn)};
+  return kRows[size_t(as)][size_t(weapon)];
 }
 
 }  // namespace
@@ -158,7 +165,7 @@ bool rtcw_tester_scoped(int32_t weapon) {
 }
 
 sh::Vec3f rtcw_tester_sway(const RtcwGameRules& r, const gc::RtcwPlayerState& ps) {
-  if (!rtcw_tester_scoped(ps.weapon)) return {};
+  if (!rtcw_tester_scoped(ps.weapon) || rtcw_tester_worn(r, ps.weapon) != nullptr) return {};
   return gc::rtcw_sp_sway({}, ps.aim_spread, r.game.level_time);
 }
 
@@ -195,11 +202,13 @@ int32_t rtcw_tester_gun(const gc::RtcwPlayerState& ps, const RtcwTesterFoe& foe)
 void rtcw_tester_arsenal(const gc::RtcwPlayerState& ps, int32_t chosen,
                          std::vector<sb::SoloGun>& out) {
   out.clear();
-  if (has(ps, gc::kRtcwWeaponKnife)) out.push_back({&row_of(gc::kRtcwWeaponKnife, false), 1});
+  if (has(ps, gc::kRtcwWeaponKnife))
+    out.push_back({&row_of(gc::kRtcwWeaponKnife, Listed::kCarried), 1});
   const auto add = [&](int32_t gun) {
     if (!has(ps, gun)) return;
     const int32_t clip = gc::rtcw_sp_weapon(gun).clip_most;
-    sb::SoloGun g{&row_of(gun, gun == chosen), float(rounds(ps, gun))};
+    sb::SoloGun g{&row_of(gun, gun == chosen ? Listed::kChosen : Listed::kCarried),
+                  float(rounds(ps, gun))};
     if (clip > 0) {
       g.in_it = float(ps.ammo_clip[size_t(gc::rtcw_sp_clip_slot(gun))]);
       g.magazine = float(clip);
@@ -209,6 +218,61 @@ void rtcw_tester_arsenal(const gc::RtcwPlayerState& ps, int32_t chosen,
   for (const int32_t gun : kFarGuns) add(gun);
   add(gc::kRtcwWeaponTesla);
   add(gc::kRtcwWeaponPanzerfaust);
+}
+
+const gc::RtcwWornArm* rtcw_tester_worn(const RtcwGameRules& r, int32_t weapon) {
+  return gc::rtcw_worn_arm(gc::rtcw_worn(r.set.wear, r.set.release), weapon);
+}
+
+int32_t rtcw_tester_worn_gun(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe) {
+  constexpr float kNobodyNear = 400;
+  const gc::RtcwWorn* worn = gc::rtcw_worn(r.set.wear, r.set.release);
+  if (worn == nullptr) return 0;
+  return gc::rtcw_worn_best(*worn, gc::RtcwRelease::kSingle, r.game.clients[size_t(slot)],
+                            foe.slot < 0 ? kNobodyNear : foe.away);
+}
+
+void rtcw_tester_worn_arsenal(const RtcwGameRules& r, int32_t slot, int32_t chosen,
+                              std::vector<sb::SoloGun>& out) {
+  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  out.clear();
+  for (int32_t gun = 1; gun < gc::kRtcwWeaponMonsterAttack1; ++gun) {
+    const gc::RtcwWornArm* arm = rtcw_tester_worn(r, gun);
+    if (!has(ps, gun) || arm == nullptr) continue;
+    const float shots =
+        arm->cost > 0
+            ? float(gc::rtcw_worn_rounds(ps, gun, gc::RtcwRelease::kSingle)) / float(arm->cost)
+            : 1;
+    out.push_back({&row_of(gun, gun == chosen ? Listed::kWorn : Listed::kCarried), shots});
+  }
+}
+
+sh::Vec3f rtcw_tester_worn_lead(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe,
+                                sh::Vec3f view) {
+  constexpr float kMostLead = 25;  // degrees; more is another one he looks at
+  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  const gc::RtcwWornArm* arm = rtcw_tester_worn(r, ps.weapon);
+  if (arm == nullptr || foe.slot < 0 || !foe.shows) return {};
+  const float(&v)[3] = r.game.clients[size_t(foe.slot)].velocity;
+  const sh::Vec3f eye = rtcw_tester_eye(ps);
+  const sh::Vec3f to = ge::gen3::to_angles(
+      gc::rtcw_worn_aim(*arm, eye, rtcw_tester_chest(r, foe.slot), {v[0], v[1], v[2]}) - eye);
+  const sh::Vec3f lead{ge::gen3::angle_apart(to.x, view.x), ge::gen3::angle_apart(to.y, view.y), 0};
+  return std::max(std::fabs(lead.x), std::fabs(lead.y)) > kMostLead ? sh::Vec3f{} : lead;
+}
+
+bool rtcw_tester_worn_shoots(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe,
+                             sh::Vec3f view) {
+  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  const gc::RtcwWornArm* arm = rtcw_tester_worn(r, ps.weapon);
+  if (arm == nullptr) return false;
+  if (foe.shows && !gc::rtcw_worn_reaches(*arm, foe.away)) return false;
+  if (arm->charge.blast <= 0) return true;
+  const sh::Vec3f eye = rtcw_tester_eye(ps);
+  const RtcwTrace near = ge::gen3::space_trace(
+      r.space, r.game.ents.data(), eye, {}, {},
+      eye + sh::angle_vectors(view).forward * arm->charge.reach, slot, gc::rtcw_mask_shot(true));
+  return near.fraction == 1;
 }
 
 bool rtcw_tester_strays(const gc::RtcwPlayerState& ps, const RtcwTesterFoe& foe) {

@@ -365,6 +365,7 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // fading as it rises (the client's model_shadow.hpp).
   int model_shadows = 0;
   int fog_serial = 0;  // how many times the `fog` command was given (above)
+  int fog_level = 0;   // and how many before the level drawn: it is in its own fog while they agree
   std::string base_skin = "base", all_skins, all_figures;
   // teamskin, enemyskin: every teammate's or every enemy's skin ("": their own); the teamcolor and
   // enemycolor commands' shirt and pants colours (-1: their own). A teammate shares your team

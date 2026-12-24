@@ -188,7 +188,11 @@ TEST(a_recording_plays_back_as_the_server_had_it) {
                 std::abs(o.z - s.z) <= 0.125f,
             std::to_string(o.x) + " " + std::to_string(o.y) + " " + std::to_string(o.z));
   CHECK(d.state.stats[0] == static_cast<int32_t>(packed().last_health));
-  CHECK(d.state.stats[10] != 0);  // the launcher in hand
+  CHECK(d.state.stats[10] != 0);                                          // the launcher in hand
+  const auto view = static_cast<size_t>(d.state.stats[cl::kStatWeapon]);  // and drawn there
+  CHECK_MSG(view > 0 && view < d.state.models.size() &&
+                d.state.models[view].find("v_rock2") != std::string::npos,
+            std::to_string(view));
   CHECK(!d.state.names[0].empty());
 }
 

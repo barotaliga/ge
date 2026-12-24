@@ -143,6 +143,10 @@ void fog_tint(const LivingLook& look, const double colour[3], double tint[3]) {
     tint[k] = look.fog * (1 - kOwnHue + kOwnHue * (top > 0 ? colour[k] / top : 1));
 }
 
+void waiting_fog(const double light[3], const double tint[3], double colour[3]) {
+  for (int k = 0; k < 3; k++) colour[k] = std::min(colour[k], std::max(light[k], 0.0) * tint[k]);
+}
+
 namespace {
 constexpr int32_t kPaintedVersion = 47;  // the maps that keep their painted light by default
 

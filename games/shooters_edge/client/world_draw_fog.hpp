@@ -28,13 +28,15 @@ struct AirFog {
   std::future<ge::relight::AirField> job;
   std::shared_ptr<const ge::brush::LivingLight> light;  // what that air is worked out from
   ge::relight::AirField air;                            // the air the renderer has
-  bool ready = false;                                   // and it has one of this map's
-  bool wait = false;          // a lab's world: the air waited for and shown whole at once
-  double shown = 0;           // the share of the fog's colour that is its light, 0..1
-  double last_s = 0;          // the last frame's clock
-  double eye[3] = {0, 0, 0};  // and eye, m
-  bool kept = false;          // the last frame drew it
-  ge::render::LivingFog fog;  // made at the first frame that asks (`fog.slices` 0: not yet)
+  double near[3] = {0, 0, 0};  // the light round the eye, eased: the fog's while it has none
+  bool near_read = false;      // and it was read on the last frame
+  bool ready = false;          // and it has one of this map's
+  bool wait = false;           // a lab's world: the air waited for and shown whole at once
+  double shown = 0;            // the share of the fog's colour that is its light, 0..1
+  double last_s = 0;           // the last frame's clock
+  double eye[3] = {0, 0, 0};   // and eye, m
+  bool kept = false;           // the last frame drew it
+  ge::render::LivingFog fog;   // made at the first frame that asks (`fog.slices` 0: not yet)
 };
 
 }  // namespace shooters_edge::client

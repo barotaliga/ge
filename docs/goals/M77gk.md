@@ -14,6 +14,7 @@ gone; the shared player decides, the shared runner saves, dies and goes back.
 - `rtcw_tester_things.*`: the level as things: triggers, switches, movers, items, enemies, scenes, and
   when each counts as done.
 - `rtcw_tester_guns.*`: his guns as the shared player weighs them, and the aim, sway and heat of each.
+  With another game's weapons worn (`sv_wear`) he goes by their own numbers instead.
 - `rtcw_tester_keys.*`: keys to a command: water, blades and fields that kill, doors that swing at
   him, what flies at him, leaning, a gun left to cool.
 - `rtcw_tester_plans.hpp`: the 22 levels' steps as the shared player's text.

@@ -40,6 +40,11 @@ struct RtcwCharge {
   float aside = 0;      // multiplayer: how far right of the eye it starts
   int32_t burst_death = kRtcwDeathUnknown;   // `RtcwDeath` of the blast
   int32_t strike_death = kRtcwDeathUnknown;  // of a rocket's strike
+  // Another game's great ball (rtcw_worn_arms.hpp): on its way it hurts everyone it sees this near
+  // ten times a second, and as it bursts everyone this near whom its shooter sees as well, the
+  // nearer the more.
+  int32_t rays = 0, sweeps = 0;
+  float rays_reach = 0, sweeps_reach = 0;
 };
 
 // The charge's row; null for a weapon that throws or launches none.
