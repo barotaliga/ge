@@ -3,8 +3,8 @@
 // height over the floor; a light by a lamp texture, a dim one and an aimed one stay; lights side by
 // side share one lamp; a map of another family is left alone.
 //
-// ge:summary Test: the places for lamps where a map's lights hang unseen, and the lights moved there
-// ge:keywords test fit_lamps fitting ceiling-lamp wall-lamp r_lamps kFittedKey
+// ge:summary Test: places for lamps where a map's lights hang unseen, the lights moved there
+// ge:keywords test fit_lamps fitting ceiling-lamp wall-lamp r_lamps fitted-key
 // ge:skill brush
 #include "brush/fittings.hpp"
 

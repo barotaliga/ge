@@ -24,7 +24,7 @@
 //
 // ge:summary Places for lamps where a map's lights hang in the air, the lights moved into them
 // ge:keywords lamp fitting fit_lamps fill-light invisible-light ceiling-lamp wall-lamp r_lamps
-// ge:keywords hung-lamp light-without-source LampFitting kFittedKey
+// ge:keywords hung-lamp light-without-source lamp-fitting fitted-key
 // ge:skill brush
 // ge:test tests/brush_fittings_test.cpp
 #pragma once
