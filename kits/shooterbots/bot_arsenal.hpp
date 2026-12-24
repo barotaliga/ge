@@ -156,6 +156,9 @@ struct BotArsenal {
   // Whether a monster of a model is put down for good only by a blast (Quake's zombie: anything
   // less knocks it down to get up again); none: every monster falls to any weapon.
   bool (*blast_only)(std::string_view model) = nullptr;
+  // Whether what wears this model never fights and counts for nothing (Quake II's prisoners): a
+  // campaign's bot leaves it in peace. Unset: there is none.
+  bool (*harmless)(std::string_view model) = nullptr;
   // Whether a thing lying on the map of a model is a weapon that blasts (Quake's grenade and
   // rocket launchers): a campaign with blast-only monsters fetches one first; none: never fetched.
   bool (*blast_pickup)(std::string_view model) = nullptr;

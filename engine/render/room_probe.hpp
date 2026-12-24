@@ -27,6 +27,10 @@
 //   is drawn once, a face at a time, and seldom again; a face may be blended over the one it had
 //   (`share`), so a lamp's change comes in softly. A still room keeps what lies past the world too:
 //   nothing drawn is that colour `kRoomProbeFar` away, so a pane outdoors mirrors the sky.
+//   Its alpha is how NEAR the surface is (1/m), not how far: that runs straight over a flat wall
+//   from texel to texel, so a reader finds the wall between texels too. Its softened levels keep
+//   the nearest in alpha, so one look says how near anything in a wide stretch can be. Drawn `fine`
+//   times finer than it is kept, each texel is the mean of what it covers and an edge is no stair.
 // - OFF: readers bind a blank (`make_blank_cube`: 1 texel a face), and the march returns nothing
 //   where the cube is that small, as the mirror's does for its 1 x 1 blank.
 //
@@ -61,6 +65,7 @@ struct RoomProbeSettings {
   uint32_t rooms = 1;
   bool still = false;  // rooms at places of their own: `cube_view` is a cube array, the sky is kept
   double sky = 1;      // a still room's sky, times this
+  uint32_t fine = 1;   // a still room's faces are drawn this many times finer, each way
 };
 
 struct RoomProbe {

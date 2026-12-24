@@ -98,7 +98,7 @@ TEST(the_campaign_builds_as_a_native_program) {
 TEST(the_campaign_in_cpp_plays_the_qc_coop_hall) {
   sb::CoopOptions o;
   o.seconds = 45;
-  same_run(o, {3240, 3, 3, 13042, 13347, 0, false, 15790990922859977435ull});
+  same_run(o, {3240, 3, 3, 13125, 13431, 0, false, 11603401495340790807ull});
 }
 
 TEST(the_campaign_in_cpp_plays_the_qc_coop_hall_with_two_companions_on_hard) {
@@ -107,7 +107,7 @@ TEST(the_campaign_in_cpp_plays_the_qc_coop_hall_with_two_companions_on_hard) {
   o.skill = 3;
   o.seed = 7;
   o.seconds = 45;
-  same_run(o, {3240, 3, 3, 13111, 13417, 0, false, 17425137719777384850ull});
+  same_run(o, {3240, 3, 3, 13111, 13417, 0, false, 10449484051592000151ull});
 }
 
 TEST(the_campaign_in_cpp_plays_the_qc_coop_hall_to_its_exit) {
@@ -115,7 +115,7 @@ TEST(the_campaign_in_cpp_plays_the_qc_coop_hall_to_its_exit) {
   o.exit = true;
   o.seed = 3;
   o.seconds = 45;
-  same_run(o, {3240, 3, 3, 13139, 13444, 0, false, 8948365914047282482ull});
+  same_run(o, {3240, 3, 3, 13097, 13403, 0, false, 15195343468001306787ull});
 }
 
 // Classic remix's `cr_monsters q2`: Quake II's monsters spawn in the classic campaign with the

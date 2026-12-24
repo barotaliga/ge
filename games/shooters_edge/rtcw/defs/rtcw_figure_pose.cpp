@@ -167,9 +167,6 @@ Place rolled_tag(const gen3::LodModel& lod, std::string_view name, const Place& 
 
 void add_weapon(const RtcwFigure& f, const Frame& fr, const RtcwFigurePose& pose,
                 RtcwPosedFigure* out) {
-  const RtcwHeldWeapon& w = *pose.weapon;
-  if (w.gun.levels.empty()) return;
-  const morph::FramePair rest{};
   Place at = f.files.skeletal ? body_tag(f, fr, "tag_weapon")
                               : tag_of(f.torso, "tag_weapon", fr.torso_frames, fr.torso);
   if (f.files.scale[0] != 0) {
@@ -178,15 +175,7 @@ void add_weapon(const RtcwFigure& f, const Frame& fr, const RtcwFigurePose& pose
       for (float& c : at.axis[i]) c *= undo;
     }
   }
-  add_frames(w.gun, rest, at, nullptr, "weapon", pose, out);
-  if (!w.barrel.levels.empty())
-    add_frames(w.barrel, rest, rolled_tag(w.gun, "tag_barrel", at, pose.barrel_roll), nullptr,
-               "barrel", pose, out);
-  const Place muzzle = rolled_tag(w.gun, "tag_flash", at, pose.flash_roll);
-  out->has_muzzle = true;
-  std::copy_n(muzzle.origin.begin(), 3, out->muzzle);
-  if (pose.flash && !w.flash.levels.empty())
-    add_frames(w.flash, rest, muzzle, nullptr, "flash", pose, out);
+  add_rtcw_held(pose, at, out);
 }
 
 void add_armour(const RtcwFigure& f, const Frame& fr, const RtcwFigurePose& pose,
@@ -297,8 +286,24 @@ morph::FramePair rtcw_clip_frames(const RtcwClip& clip, int32_t ms) {
 }
 
 void add_rtcw_model(const gen3::LodModel& model, const morph::FramePair& frames,
-                    const morph::TagPose& at, std::string_view part, RtcwPosedFigure* out) {
-  add_frames(model, frames, at, nullptr, part, RtcwFigurePose{}, out);
+                    const morph::TagPose& at, std::string_view part, RtcwPosedFigure* out,
+                    const morph::SkinFile* skin) {
+  add_frames(model, frames, at, skin, part, RtcwFigurePose{}, out);
+}
+
+void add_rtcw_held(const RtcwFigurePose& pose, const morph::TagPose& at, RtcwPosedFigure* out) {
+  if (pose.weapon == nullptr || pose.weapon->gun.levels.empty()) return;
+  const RtcwHeldWeapon& w = *pose.weapon;
+  const morph::FramePair rest{};
+  add_frames(w.gun, rest, at, nullptr, "weapon", pose, out);
+  if (!w.barrel.levels.empty())
+    add_frames(w.barrel, rest, rolled_tag(w.gun, "tag_barrel", at, pose.barrel_roll), nullptr,
+               "barrel", pose, out);
+  const Place muzzle = rolled_tag(w.gun, "tag_flash", at, pose.flash_roll);
+  out->has_muzzle = true;
+  std::copy_n(muzzle.origin.begin(), 3, out->muzzle);
+  if (pose.flash && !w.flash.levels.empty())
+    add_frames(w.flash, rest, muzzle, nullptr, "flash", pose, out);
 }
 
 void pose_rtcw_figure(const RtcwFigure& f, const RtcwFigurePose& pose, RtcwPosedFigure* out) {

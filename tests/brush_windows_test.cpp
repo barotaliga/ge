@@ -6,10 +6,13 @@
 // ge:keywords test window glass pane window_of plan_windows runs_left sheet_model
 // ge:skill brush testing
 #include <array>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "brush/app/bsp_glass.hpp"
+#include "brush/app/bsp_living.hpp"
+#include "brush/app/bsp_views.hpp"
 #include "brush/windows.hpp"
 #include "check.hpp"
 
@@ -119,4 +122,36 @@ TEST(a_pane_away_from_its_place_is_drawn_as_the_map_draws_it) {
   CHECK(br::app::runs_left(draw, plan, home) == (Runs{{18, 6}}));
   const PaneState slid[2] = {PaneState::home, PaneState::away};
   CHECK(br::app::runs_left(draw, plan, slid) == (Runs{{12, 12}}));
+}
+
+// The living light draws some faces by corners of their own, a flat wall not quite on one plane
+// among them. A kept room that holds one must draw those too, or the pane shows sky there.
+TEST(a_view_that_sees_a_face_with_corners_of_its_own_draws_them) {
+  br::app::Scene scene;
+  scene.map = shelf();
+  br::app::BspDraw draw;
+  draw.scene = &scene;
+  draw.living = std::make_shared<br::app::BspLiving>();
+  draw.living->loose = {0, 1};
+  draw.cull.chunks = 2;
+  draw.cull.surface = {0, 1};
+  draw.cull.world = {1, 1};
+  draw.cull.model = {0, 0};
+  draw.cull.placed.resize(2);
+  for (int i = 0; i < 2; ++i) {
+    br::app::GpuChunk& c = draw.cull.placed[size_t(i)];
+    c = {};
+    c.lo[0] = 4.0f * float(i), c.hi[0] = c.lo[0] + 1, c.hi[1] = c.hi[2] = 1;
+    c.first = 6 * uint32_t(i), c.count = 6;
+  }
+  const double eye[3] = {0, 0, 0};
+  br::app::BspShare share;
+  const float left[5][4] = {{-1, 0, 0, 2}, {0, 0, 0, 1}, {0, 0, 0, 1}, {0, 0, 0, 1}, {0, 0, 0, 1}};
+  br::app::share_of_view(draw, share, eye, left);
+  CHECK(share.in_view == 1);
+  CHECK(!share.loose);
+  const float all[5][4] = {{0, 0, 0, 1}, {0, 0, 0, 1}, {0, 0, 0, 1}, {0, 0, 0, 1}, {0, 0, 0, 1}};
+  br::app::share_of_view(draw, share, eye, all);
+  CHECK(share.in_view == 2);
+  CHECK(share.loose);
 }

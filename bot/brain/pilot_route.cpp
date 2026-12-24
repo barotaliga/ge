@@ -288,6 +288,12 @@ Vec3f aim_clear(const Pilot& p, const MoveWorld& world, Vec3f o, Vec3f at, Vec3f
   return target;
 }
 
+// Whether `target` (aim_clear's) is the route's line beside him, no way on along it being clear.
+bool onto_line(const Pilot& p, Vec3f o, Vec3f at, Vec3f target) {
+  const Vec3f line = pursue(p, at, 0);
+  return across(target, line) < 0.01f && across(o, line) > 1;
+}
+
 // THE WALK FORESEEN (look_ahead.hpp `foresee_walk`): the way the walk presses now; `w` keeps the
 // pursuit's keys or takes another way's.
 WalkWay foresee(const Pilot& p, const PilotSense& s, Vec3f aim, Vec3f near, Want& w, ai::Why* why,

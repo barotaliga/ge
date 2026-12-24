@@ -42,6 +42,9 @@ constexpr float kNever = 1000;
 constexpr float kRun = 320;       // his run on the keys, units/s
 constexpr float kUnderfoot = 18;  // a top this far over his feet lifts him
 constexpr float kRoom = 4;        // the room he keeps to it, units
+// A car held up by him (`car_boarded`).
+constexpr float kHeldUp = 14;      // this far from his box across: a tick of its run short of him
+constexpr double kHeldUp_s = 0.5;  // for this long, he standing still
 // One that stands before him (`crusher_back`).
 constexpr float kPushing = 60;     // slower than this against it he is stopped by it, units/s
 constexpr float kTouch = 12;       // it is this near his box on the way he presses, units
@@ -367,6 +370,37 @@ bool crusher_back(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& c
                            : (self.origin.y < e.absmin.y ? -90.0 : 90.0);
   const int k = static_cast<int>(std::lround(std::remainder(away - cmd.angles.y, 360.0) / 45)) & 7;
   press(cmd, k);
+  return true;
+}
+
+bool car_boarded(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd) {
+  const Pilot& p = f.bot.pilot.pilot;
+  const sh::Edict& self = s.sv.edicts[static_cast<size_t>(me)];
+  const float speed2 = self.velocity.x * self.velocity.x + self.velocity.y * self.velocity.y;
+  const sh::Edict* car = nullptr;
+  if (f.ledge_guard && p.g != nullptr && (self.flags & sh::kFlagOnGround) != 0 &&
+      (f.held_car != 0 || speed2 < kPushing * kPushing))
+    for (const NavMover& m : p.g->movers) {
+      if (!moving_platform(m) || !m.calls.empty() || m.ent <= 0 || m.ent >= s.sv.num_edicts ||
+          m.ent == self.groundentity)
+        continue;
+      const sh::Edict& e = s.sv.edicts[static_cast<size_t>(m.ent)];
+      const float up = e.absmax.z - (self.origin.z + sh::kPlayerMins.z);
+      if (e.free || up < 2 || up > kUnderfoot + 1) continue;  // its box is a unit larger
+      const float x = std::max(e.absmin.x - self.origin.x, self.origin.x - e.absmax.x);
+      const float y = std::max(e.absmin.y - self.origin.y, self.origin.y - e.absmax.y);
+      if (std::max(x, y) < sh::kPlayerMaxs.x + kHeldUp) car = &e;
+      if (car != nullptr) break;
+    }
+  if (car == nullptr) {
+    f.held_car = 0;
+    return false;
+  }
+  if (f.held_car == 0) f.held_car = t;
+  if (t < f.held_car + kHeldUp_s) return false;
+  const sh::Vec3f to = (car->absmin + car->absmax) * 0.5f - self.origin;
+  const double way = ge::core::libm::atan2(static_cast<double>(to.y), to.x) * kDeg;
+  press(cmd, static_cast<int>(std::lround(std::remainder(way - cmd.angles.y, 360.0) / 45)) & 7);
   return true;
 }
 

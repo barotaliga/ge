@@ -28,6 +28,7 @@
 #include "shooter/collision.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_move.hpp"
 
 namespace ge::classic::detail::rtcw_move {
 
@@ -102,6 +103,13 @@ struct Step {
   bool multi() const { return rules.release == RtcwRelease::kMulti; }
   bool campaign() const { return rules.game_type == kRtcwGameSingle; }
   bool cast() const { return ps.ai_character != 0; }
+  // Another game's movement under a player on his feet, in the air or down; null: the game's own.
+  const RtcwWornMove* worn_ground() const {
+    const bool walks = ps.move_type == kRtcwMoveNormal || ps.move_type == kRtcwMoveDead;
+    return walks && !cast() && ps.powerups[kPowerFlight] == 0 ? m.physics : nullptr;
+  }
+  // The same for how fast he goes: a ladder is climbed as this game climbs one.
+  const RtcwWornMove* worn() const { return ladder ? nullptr : worn_ground(); }
   // The player's box from `start` to `end`.
   RtcwTrace trace(Vec3f start, Vec3f end) const {
     return world.trace(world.ctx, start, m.mins, m.maxs, end, ps.client, m.trace_mask);
@@ -160,9 +168,9 @@ void air_move(Step& s);
 void dead_move(Step& s);
 
 // THE GROUND AND WHAT HAPPENS ON IT (rtcw_move_ground.cpp).
-// The box carried by its velocity for the step, sliding along what it meets, and (unless only
-// `slide`) stepping up a ledge.
-void carry(Step& s, bool gravity, bool slide_only = false);
+// The box carried by its velocity for the step, sliding along what it meets and stepping up a
+// ledge; the game's own steps up in every medium but water.
+void carry(Step& s, ge::shooter::CollideMedium medium, bool gravity);
 void find_ground(Step& s);
 void check_ladder(Step& s);
 void jump_animation(Step& s, bool force);

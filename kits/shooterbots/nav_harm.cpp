@@ -5,10 +5,12 @@
 //
 // ge:summary The nav graph's brinks: links over or beside lava and slime, marked from the harm
 // ge:keywords nav brink brink-side harm lava slime nav_mark_harm nav_mark_side_harm nav_harm_near
+// ge:keywords nav_harm_floor drained-tank waste3
 // ge:keywords nav_close_harm stranded-top nav_falls_in_harm nav_mark_beams beam narrow-walkway e1m6
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_brink_test.cpp
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <span>
 #include <utility>
@@ -30,10 +32,25 @@ float across(Vec3f a, Vec3f b) {
   return root_of(dx * dx + dy * dy);
 }
 
+// Whether killing box `b` of `g` is off now (`NavGraph::hurt_off`).
+bool box_off(const NavGraph& g, const NavBox& b) {
+  if (g.hurt_off == nullptr) return false;
+  const auto k = static_cast<size_t>(&b - g.hurt_boxes.data());
+  return k < g.hurt_off->size() && (*g.hurt_off)[k].load(std::memory_order_relaxed) != 0;
+}
+
 }  // namespace
 
 bool nav_harm_near(const NavGraph& g, Vec3f p, float reach) {
   if (g.harm.size() != g.nodes.size() || g.set.spacing <= 0 || g.cols == 0) return false;
+  // A killing trigger's box under it: a pit whose floor has its nodes far from the lip (ware1's
+  // subway tracks) is as near as its box is.
+  for (const NavBox& b : g.hurt_boxes) {
+    if (box_off(g, b)) continue;
+    const float dx = std::fmax(0.f, std::fmax(b.mins.x - p.x, p.x - b.maxs.x));
+    const float dy = std::fmax(0.f, std::fmax(b.mins.y - p.y, p.y - b.maxs.y));
+    if (b.maxs.z < p.z - 24 - kHarmUnder && dx * dx + dy * dy <= reach * reach) return true;
+  }
   const int32_t ci = static_cast<int32_t>((p.x - g.lo.x) / g.set.spacing);
   const int32_t cj = static_cast<int32_t>((p.y - g.lo.y) / g.set.spacing);
   const int32_t span = static_cast<int32_t>(reach / g.set.spacing) + 1;
@@ -52,6 +69,30 @@ bool nav_harm_near(const NavGraph& g, Vec3f p, float reach) {
     }
   }
   return false;
+}
+
+bool nav_harm_floor(const NavGraph& g, Vec3f p) {
+  constexpr float kHigh = 45;  // up or down from the node, units
+  if (g.harm.size() != g.nodes.size() || g.set.spacing <= 0 || g.cols == 0) return false;
+  const auto ci = static_cast<int32_t>((p.x - g.lo.x) / g.set.spacing);
+  const auto cj = static_cast<int32_t>((p.y - g.lo.y) / g.set.spacing);
+  float best = g.set.spacing;
+  bool harm = false;
+  for (int32_t i = std::max(ci - 1, 0); i <= std::min(ci + 1, g.cols - 1); i++) {
+    for (int32_t j = std::max(cj - 1, 0); j <= std::min(cj + 1, g.rows - 1); j++) {
+      const size_t c =
+          static_cast<size_t>(i) * static_cast<size_t>(g.rows) + static_cast<size_t>(j);
+      for (int32_t k = 0; k < g.col_n[c]; k++) {
+        const auto n = static_cast<size_t>(g.col_first[c]) + static_cast<size_t>(k);
+        const Vec3f o = g.nodes[n].origin;
+        const float off = across(o, p);
+        if (std::fabs(o.z - p.z) > kHigh || off > best || g.nodes[n].swim) continue;
+        best = off;
+        harm = g.harm[n] != 0;
+      }
+    }
+  }
+  return harm;
 }
 
 int64_t nav_close_harm(NavGraph& g, std::span<const uint8_t> harm) {
@@ -89,8 +130,8 @@ int64_t nav_close_harm(NavGraph& g, std::span<const uint8_t> harm) {
 
 bool nav_hurt_at(const NavGraph& g, Vec3f p) {
   for (const NavBox& b : g.hurt_boxes)
-    if (p.x + 16 > b.mins.x && p.x - 16 < b.maxs.x && p.y + 16 > b.mins.y && p.y - 16 < b.maxs.y &&
-        p.z + 32 > b.mins.z && p.z - 24 < b.maxs.z)
+    if (!box_off(g, b) && p.x + 16 > b.mins.x && p.x - 16 < b.maxs.x && p.y + 16 > b.mins.y &&
+        p.y - 16 < b.maxs.y && p.z + 32 > b.mins.z && p.z - 24 < b.maxs.z)
       return true;
   return false;
 }

@@ -19,6 +19,8 @@ namespace ge::shooterbots {
 
 namespace {
 
+constexpr int32_t kNoWayRest_ms = 250;  // a goal with no way to it is looked for again after this
+constexpr float kNoWayStir = 8;      // unless he has moved further than this from where he looked
 constexpr float kOthersReach = 400;  // the players within this of the feet go in the walk's flight
 
 MoveCmd pilot_next(void* ctx, const Server& sv, int slot, int msec) {
@@ -40,7 +42,7 @@ MoveCmd pilot_next(void* ctx, const Server& sv, int slot, int msec) {
     // visibility set: a free slot in a client's world) is taken as the graph planned it.
     if (!e.free) {
       b.now[i].absmin = e.absmin;
-      b.now[i].absmax = e.absmax;
+      b.now[i].absmax = e.absmax - Vec3f{0, 0, m.rim};  // (an elevator: its floor)
     }
   }
   s.movers = b.now;
@@ -59,6 +61,18 @@ MoveCmd pilot_next(void* ctx, const Server& sv, int slot, int msec) {
     }
   }
   s.others = std::span<const OtherBox>(b.others.data(), others);
+  size_t monsters = 0;
+  for (size_t i = static_cast<size_t>(sv.set.maxclients) + 1;
+       i < sv.edicts.size() && monsters < b.monsters.size(); i++) {
+    const Edict& e = sv.edicts[i];
+    const bool monster =
+        (e.flags & shooter::kFlagMonster) != 0 || e.solid == shooter::kSolidSlidebox;
+    if (e.free || !monster || e.solid == shooter::kSolidNot || e.health <= 0) continue;
+    const float dx = e.origin.x - me.origin.x, dy = e.origin.y - me.origin.y;
+    if (dx * dx + dy * dy > kOthersReach * kOthersReach) continue;
+    b.monsters[monsters++] = {e.origin, e.velocity};
+  }
+  s.monsters = std::span<const OtherBox>(b.monsters.data(), monsters);
   s.grenade_ready = b.grenade_ready;
   s.rocket_ready = b.rocket_ready;
   s.aimed = b.aimed;
@@ -74,7 +88,19 @@ MoveCmd pilot_next(void* ctx, const Server& sv, int slot, int msec) {
     b.retarget = -1;
     b.then = -1;
   }
-  if ((p.mode == PilotMode::idle || p.mode == PilotMode::arrived) && !b.goals.empty()) {
+  // Stood on the same spot, the one goal no way led to is looked for again after kNoWayRest_ms, not
+  // at every command: the search that finds none reads all he can reach (two partners behind their
+  // leader's shut door took ten times the rest of the match's time). In the air, on a lift or
+  // walking he looks at once: the next command's floor may have a way.
+  const Vec3f stir = s.origin - b.no_way_at;
+  const bool resting = p.mode == PilotMode::idle && b.goals.size() == 1 &&
+                       b.goals.front() == b.no_way_to && b.no_way_ms < kNoWayRest_ms &&
+                       s.onground && dot(stir, stir) < kNoWayStir * kNoWayStir;
+  b.no_way_ms += msec;
+  if ((p.mode == PilotMode::idle || p.mode == PilotMode::arrived) && !b.goals.empty() && !resting) {
+    b.no_way_to = b.goals.front();
+    b.no_way_ms = 0;
+    b.no_way_at = s.origin;
     if (p.mode == PilotMode::arrived) b.arrivals++;
     for (int32_t& d : p.barred) d = -1;
     p.cut = p.failed;
@@ -84,6 +110,7 @@ MoveCmd pilot_next(void* ctx, const Server& sv, int slot, int msec) {
       const int32_t goal = b.goals[b.next_goal];
       b.next_goal = (b.next_goal + 1) % b.goals.size();
       if (pilot_go(p, goal, s)) {
+        b.no_way_to = -1;
         if (b.then >= 0 && pilot_chain(p, b.then, b.then_at)) {
           b.goals.assign(1, b.then);
           b.next_goal = 0;

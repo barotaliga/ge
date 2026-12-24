@@ -25,6 +25,7 @@
 #include "bot/brain/harm_out.hpp"
 #include "bot/brain/heal_run.hpp"
 #include "bot/brain/hop_start_book.hpp"
+#include "bot/brain/jam.hpp"
 #include "bot/brain/keyboard.hpp"
 #include "bot/brain/knowledge.hpp"
 #include "bot/brain/launcher_fire.hpp"
@@ -1633,9 +1634,11 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
   // by the dodge's check, a side step and its hop on boss1's ferry threw him off into the lava. A
   // lift over a dry floor keeps the dodge (without it the arena's novices scored a fifth less).
   const sb::Pilot& dp = f.bot.pilot.pilot;
+  // Nor on a ledge the brink guard has just held him on (ware1's rail over the tracks).
   const bool over_harm_ride =
-      sb::route_on_mover(dp) &&
-      sb::nav_harm_near(*dp.g, s.world.entities[static_cast<size_t>(me)].origin, 192);
+      (f.features[sb::Feature::brinkstill] && t - f.brinked_at < kBrinkStill_s) ||
+      (sb::route_on_mover(dp) &&
+       sb::nav_harm_near(*dp.g, s.world.entities[static_cast<size_t>(me)].origin, 192));
   if (!dead && f.features[sb::Feature::dodge] && !over_harm_ride)
     fighter_dodge(f, s, me, t, why, cmd);  // the side steps (footwork.hpp)
   keys_mark(f, cmd, keys_was, "dodge");
@@ -1771,6 +1774,7 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
                (!taken && !crusher_back(f, s, me, t, cmd) && shot_dodge(f, s, me, t, cmd));
   keys_mark(f, cmd, keys_was, "trap");
   if (!dead && f.escort.leader >= 0) escort_command(f, s, me, t, msec, cmd);
+  if (!dead) f.backing |= car_boarded(f, s, me, t, cmd);
   keys_mark(f, cmd, keys_was, "escort");
 
   // The trigger: a contact in sight, the view on the aim within the weapon's width at the range.
@@ -1893,7 +1897,7 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
     ear_fire(f, s, me, st, held, t, cmd);
   if (!dead && (cmd.buttons & sh::kButtonAttack) == 0) lob_fire(f, s, me, st, t, cmd);
   if (!dead) swim_view(f, s, me, msec, swim, cmd);  // under water the view turns at a hand's pace
-  if (!dead) shoot_lid(f, s, me, t, cmd);
+  if (!dead && !shoot_lid(f, s, me, t, cmd)) shoot_jam(f, s, me, t, cmd);
   // A view set above (a button, a doorway, the swim's way out) reached by the hand, not jumped
   // to; no shot of its own until the hand is there (shooterbots/bot.hpp `bot_hand_override`).
   if (!dead) {
@@ -1938,27 +1942,7 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
   }
   f.backing = false;
   keys_mark(f, cmd, keys_was, "uturn");
-  // THE BRINK: with the feet free, on the ground or in the air between a stair's steps, a hop's
-  // landings or a knock, no key carries it into lava or slime (in the air a wish against the
-  // run still brakes at the full acceleration: the air's cap is on the speed gained, not lost).
-  bool brinked = false;
-  f.brink_note = -1;
-  if (!dead && f.features[sb::Feature::brink]) {
-    const sh::Edict& d = s.sv.edicts[static_cast<size_t>(me)];
-    const bool free_feet = brink_feet_free(f, cmd);
-    // A flight the pilot proved lands safe (a gap trick's, or a hop by one) is not braked.
-    if (free_feet && d.waterlevel == 0 && !f.bot.pilot.pilot.brink_free) {
-      const sb::BrinkGuard bg = sb::brink_guard(s.sv, *f.bot.pilot.pilot.g, me, d.origin,
-                                                d.velocity, cmd, f.features[sb::Feature::brinkfall],
-                                                f.bot.pilot.now, brink_hand(f, d.flags, d.origin));
-      if (bg.ran)
-        f.brink_note = bg.ways + (bg.fall_in ? 20 : bg.run_in ? 10 : 0) + (bg.changed ? 100 : 0);
-      if (bg.changed) {
-        f.stats.brink++;
-        brinked = true;
-      }
-    }
-  }
+  const bool brinked = !dead && brink_hold(f, s, me, t, cmd);
   keys_mark(f, cmd, keys_was, "brink");
   // The keys: pressed by a hand on a keyboard (keyboard.hpp), or the side key turned round as a
   // person's hand turns it (footwork.hpp).

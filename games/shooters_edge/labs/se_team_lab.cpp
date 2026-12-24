@@ -1906,9 +1906,9 @@ void run(gl::Lab& lab) {
   }
 }
 
-// One match, or a set when `--seeds` or `--variants` asks for one.
+// One match, or a set when `--seeds`, `--variants` or `--judge` asks for one.
 void run_entry(gl::Lab& lab) {
-  if (!lab.arg("seeds").empty() || !lab.arg("variants").empty())
+  if (!lab.arg("seeds").empty() || !lab.arg("variants").empty() || !lab.arg("judge").empty())
     run_set(lab, run);
   else
     run(lab);
@@ -1931,9 +1931,10 @@ const gl::LabSpec kSpec{
          "a set: a match a seed (1-6, 1,3,5), in parallel, their means and the A/B table; empty: "
          "one match on --seed"},
         {"variants", "",
-         "a set's variants, name:flags apart by ';' (\"on:--sides=1;off:--features=-hop "
-         "--sides=1\"): every seed played by each; {seed} and {variant} in a flag's value are "
-         "replaced per run"},
+         "a set's variants, name:flags apart by ';' (\"on:--sides=1;off:--features=-hop\"): every "
+         "seed played by each; {seed} and {variant} in a flag's value are replaced per run"},
+        {"judge", "",
+         "a bot change (+trial, as --features takes) judged over --seeds on each map of --map"},
         {"jobs", "0", "a set's matches at once (0: one a hardware thread)"},
         {"basedir", "", "a folder holding a game folder: play one of its maps"},
         {"game", ge::classic::content::kProfiles[0].base_dir.data(),
@@ -1954,8 +1955,7 @@ const gl::LabSpec kSpec{
          "name=value joined by / (aim_rl=9/timing=3); empty: the preset"},
         {"features", "",
          "every bot's features over its skill's preset (shooterbots/features.hpp): +name, -name, "
-         "all, "
-         "none (plain), comma separated (-swimaim,+shortgoals); empty: the preset"},
+         "all, none (plain), comma separated (-swimaim,+shortgoals); empty: the preset"},
         {"size", "4", "the players a side, 1 to 4 (2: a 2on2, as people's dm2 recordings)"},
         {"skills", "",
          "every player's skill (one word: expert, as most people are today) or one a player, red's "

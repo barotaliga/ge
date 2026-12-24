@@ -4,7 +4,7 @@
 // ge:summary The box world's ball sweep: the floor plane and grown boxes by the slab test
 // ge:keywords ragdoll box-world sweep_boxes slab aabb floor
 // ge:skill assets
-// ge:test tests/ragdoll_body_test.cpp
+// ge:test tests/ragdoll_corpse_test.cpp
 #include "ragdoll/box_world.hpp"
 
 #include <cmath>

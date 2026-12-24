@@ -92,6 +92,9 @@ class MeshList {
     std::span<uint32_t> indices;
   };
   Open add(const brush::app::PlacedMesh& mesh, uint32_t vertex_count, uint32_t index_count);
+  // A mesh worked out elsewhere, copied in as it is.
+  void add(const brush::app::PlacedMesh& mesh, std::span<const brush::app::SceneVertex> vertices,
+           std::span<const uint32_t> indices);
   // The meshes of `from` from its `first` on, added as they are (a mesh built once and kept);
   // their vertices as added here.
   std::span<brush::app::SceneVertex> append(const MeshList& from, size_t first = 0);

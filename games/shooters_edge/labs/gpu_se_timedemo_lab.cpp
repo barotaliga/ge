@@ -19,7 +19,8 @@
 // median a frame, as a note and as `cpu.<zone>` metrics. THE SLOW FRAMES: every frame over twice
 // the median counted (`frame.slow-share`), and the dearest in a table with the GPU's span beside
 // each and the zones that ran past their own medians, so a hitch says whether the CPU or the GPU
-// held it, and where; then the GPU's longest spans, each with the passes that made it so.
+// held it, and where; the frames `--frames` names; then the GPU's longest spans, each with the
+// passes that made it so.
 //
 // What it shows: three frames of the run (its start, the middle, the end), the frame time and the
 // GPU span of every timed frame as lines with the median and the 99th percentile as rules, and
@@ -37,7 +38,7 @@
 //
 // ge:summary Lab: the demo benchmark headless: a demo played flat out, its frames and fps chart
 // ge:keywords lab se-timedemo timedemo benchmark demo fps frame-time one-percent-low chart gpu
-// ge:keywords slow-frames hitch stall spike frame-tail
+// ge:keywords slow-frames one-frame hitch stall spike frame-tail
 // ge:keywords offscreen price switch-off-pricing cpu-zones frame-in-flight price-stops
 // ge:keywords r_quality quality-levels load-time map-load
 // ge:skill shooter perf labs
@@ -454,18 +455,48 @@ bool play(Rig& rig, const shooters_edge::look::Picture& asked, bool no_hud, bool
   return true;
 }
 
+// What ran past its usual in one frame, the furthest first ("world +1.2, hud +0.4"): `over` holds
+// each thing's ms past it and its name.
+std::string over_line(std::vector<std::pair<double, std::string_view>>& over, size_t most) {
+  std::sort(over.rbegin(), over.rend());
+  std::string line;
+  for (size_t j = 0; j < over.size() && j < most; j++)
+    line.append(j ? ", " : "").append(over[j].second).append(" +").append(fixed(over[j].first, 1));
+  return line.empty() ? "-" : line;
+}
+
+// The zones of frame `i` more than `least` ms past their medians. A zone's median is over the whole
+// run: work done on fewer than half the frames (a skin read once) usually costs nothing.
+std::string zones_over(const Played& p, size_t i, double least, size_t most) {
+  std::vector<std::pair<double, std::string_view>> over;
+  for (const auto& [zone, ms] : p.frame_zones[i]) {
+    double usual = 0;
+    for (const auto& [z, all] : p.zone_ms)
+      if (z == zone && all.size() * 2 >= p.frame_zones.size()) usual = cl::median_of(all);
+    if (ms - usual > least) over.emplace_back(ms - usual, ge::prof::zone_name(zone));
+  }
+  return over_line(over, most);
+}
+
+// The GPU's passes of frame `i`, the same way.
+std::string passes_over(const Played& p, size_t i, double least, size_t most) {
+  std::vector<std::pair<double, std::string_view>> over;
+  for (const auto& [pass, ms] : p.frame_passes[i]) {
+    const auto& [name, all] = p.bench.passes.pass_ms[pass];
+    const double usual = all.size() * 2 < p.bench.passes.span_ms.size() ? 0 : cl::median_of(all);
+    if (ms - usual > least) over.emplace_back(ms - usual, name);
+  }
+  return over_line(over, most);
+}
+
+std::string span_text(double span) { return std::isnan(span) ? "-" : fixed(span, 1); }
+
 // THE SLOW FRAMES: every timed frame over twice the median, counted, and the dearest of them with
 // the GPU's own span of it beside it (none where the GPU's times skipped it) and the zones that ran
 // longest past their own medians: a frame slow on the CPU names its zone, one slow on the GPU shows
 // a long span with no zone past its usual.
 void slow_frames(gl::Lab& lab, const Played& p, const std::vector<double>& frame_s, double p50_ms) {
   if (p.frame_zones.size() != frame_s.size() || frame_s.empty()) return;
-  std::vector<std::pair<uint32_t, double>> zone_p50;
-  zone_p50.reserve(p.zone_ms.size());
-  // Over the whole run: work done on fewer than half the frames (a skin read once) usually costs
-  // nothing.
-  for (const auto& [zone, ms] : p.zone_ms)
-    zone_p50.emplace_back(zone, ms.size() * 2 < frame_s.size() ? 0 : cl::median_of(ms));
   std::vector<size_t> slow;
   for (size_t i = 0; i < frame_s.size(); i++)
     if (frame_s[i] * 1e3 > 2 * p50_ms) slow.push_back(i);
@@ -483,29 +514,34 @@ void slow_frames(gl::Lab& lab, const Played& p, const std::vector<double>& frame
   gl::LabTable t{"the slow frames (over twice the median), the dearest first",
                  {"frame", "ms", "GPU span (ms)", "zones past their median (ms over)"},
                  {}};
-  for (size_t k = 0; k < slow.size() && k < 24; k++) {
-    const size_t i = slow[k];
-    std::vector<std::pair<double, uint32_t>> over;
-    for (const auto& [zone, ms] : p.frame_zones[i]) {
-      double usual = 0;
-      for (const auto& [z, m] : zone_p50)
-        if (z == zone) usual = m;
-      if (ms - usual > 0.5) over.emplace_back(ms - usual, zone);
-    }
-    std::sort(over.rbegin(), over.rend());
-    std::string zones;
-    for (size_t j = 0; j < over.size() && j < 4; j++)
-      zones.append(j ? ", " : "")
-          .append(ge::prof::zone_name(over[j].second))
-          .append(" +")
-          .append(fixed(over[j].first, 1));
-    const double span = p.frame_span[i];
-    t.rows.push_back({std::to_string(i), fixed(frame_s[i] * 1e3, 1),
-                      std::isnan(span) ? "-" : fixed(span, 1), zones.empty() ? "-" : zones});
-  }
+  for (size_t k = 0; k < slow.size() && k < 24; k++)
+    t.rows.push_back({std::to_string(slow[k]), fixed(frame_s[slow[k]] * 1e3, 1),
+                      span_text(p.frame_span[slow[k]]), zones_over(p, slow[k], 0.5, 4)});
   lab.note("slow frames: " + std::to_string(slow.size()) + " of " + std::to_string(frame_s.size()) +
            " over twice the median (" + fixed(2 * p50_ms, 1) + " ms)");
   lab.table(t, gl::Det::measured);
+}
+
+// THE FRAMES ASKED FOR (`--frames=211,227`), each between its neighbours: a hitch too small for the
+// slow frames' table, or one frame of two runs told apart.
+void asked_frames(gl::Lab& lab, const Played& p, const std::vector<double>& frame_s) {
+  if (p.frame_zones.size() != frame_s.size() || p.frame_passes.size() != frame_s.size()) return;
+  gl::LabTable t{"the frames asked for (--frames)",
+                 {"frame", "ms", "GPU span (ms)", "zones past their median (ms over)",
+                  "passes past their median (ms over)"},
+                 {}};
+  std::vector<size_t> rows;
+  for (const double asked : lab.arg_nums("frames")) {
+    const auto f = size_t(std::max(asked, 0.0));
+    for (size_t i = f - std::min<size_t>(f, 2); i <= f + 2 && i < frame_s.size(); i++)
+      rows.push_back(i);
+  }
+  std::sort(rows.begin(), rows.end());
+  rows.erase(std::unique(rows.begin(), rows.end()), rows.end());
+  for (const size_t i : rows)
+    t.rows.push_back({std::to_string(i), fixed(frame_s[i] * 1e3, 2), span_text(p.frame_span[i]),
+                      zones_over(p, i, 0.05, 8), passes_over(p, i, 0.05, 6)});
+  if (!t.rows.empty()) lab.table(t, gl::Det::measured);
 }
 
 // THE GPU'S DEAR FRAMES: the longest spans of the run, each with the passes that ran furthest past
@@ -518,27 +554,12 @@ void dear_spans(gl::Lab& lab, const Played& p) {
   if (order.empty() || p.frame_passes.size() != p.frame_span.size()) return;
   std::sort(order.begin(), order.end(),
             [&](size_t a, size_t b) { return p.frame_span[a] > p.frame_span[b]; });
-  std::vector<double> usual;
-  usual.reserve(p.bench.passes.pass_ms.size());
-  for (const auto& [pass, ms] : p.bench.passes.pass_ms)
-    usual.push_back(ms.size() * 2 < p.bench.passes.span_ms.size() ? 0 : cl::median_of(ms));
   gl::LabTable t{"the GPU's dearest frames",
                  {"frame", "GPU span (ms)", "passes past their median (ms over)"},
                  {}};
-  for (size_t k = 0; k < order.size() && k < 16; k++) {
-    std::vector<std::pair<double, size_t>> over;
-    for (const auto& [pass, ms] : p.frame_passes[order[k]])
-      if (ms - usual[pass] > 0.1) over.emplace_back(ms - usual[pass], pass);
-    std::sort(over.rbegin(), over.rend());
-    std::string passes;
-    for (size_t j = 0; j < over.size() && j < 5; j++)
-      passes.append(j ? ", " : "")
-          .append(p.bench.passes.pass_ms[over[j].second].first)
-          .append(" +")
-          .append(fixed(over[j].first, 1));
+  for (size_t k = 0; k < order.size() && k < 16; k++)
     t.rows.push_back({std::to_string(order[k]), fixed(p.frame_span[order[k]], 1),
-                      passes.empty() ? "-" : passes});
-  }
+                      passes_over(p, order[k], 0.1, 5)});
   lab.table(t, gl::Det::measured);
 }
 
@@ -743,6 +764,7 @@ void run(gl::Lab& lab) {
     lab.note(line);
   }
   slow_frames(lab, base, bench.frame_s, s.p50_ms);
+  asked_frames(lab, base, bench.frame_s);
   dear_spans(lab, base);
   lab.metric("demo.frames", static_cast<double>(base.frames), "count");
   lab.metric("demo.levels", levels, "count");
@@ -948,6 +970,9 @@ const gl::LabSpec kSpec{
      {"fog", "", "`density red green blue`: every level in this fog, as the `fog` command sets it"},
      {"particles", "",
       "sample: a mod's own blast and rocket trail as effect text over the game's (classic look)"},
+     {"frames", "",
+      "frames to list with their zones and passes, two either side of each (211,227): a small "
+      "hitch, or one frame of two runs (--cvars) told apart"},
      {"price", "0",
       "1: play the demo again with each drawn classic-enhance switch off in turn (and without the "
       "HUD), each "

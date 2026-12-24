@@ -221,3 +221,59 @@ TEST(a_door_a_button_not_yet_pressed_opens_is_its_own_and_once_pressed_is_not) {
   steps[0].ever = true;  // pressed once: hoped open again like any other
   CHECK(!wp::way_button_opens(steps, 147));
 }
+
+TEST(a_door_walked_into_for_a_while_or_left_off_his_plans_is_found_shut) {
+  namespace sb = ge::shooterbots;
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.links.resize(1);
+  g.links[0].to = 1;
+  g.links[0].mover = 95;
+  g.nodes[0].links = 1;
+  sb::Pilot p;
+  p.g = &g;
+  p.route = {0, 1};
+  p.mode = sb::PilotMode::wait;
+  p.wait_s = 1;
+  CHECK(!wp::way_waits_at(p, 95));
+  p.wait_s = 4;
+  CHECK(wp::way_waits_at(p, 95));
+  CHECK(!wp::way_waits_at(p, 96));
+  p.barred[0] = 96;
+  CHECK(wp::way_waits_at(p, 96));
+}
+
+// jail3, in the middle of four maps: from jail4 the way back is to the one left longest ago.
+TEST(of_the_ways_back_the_map_left_longest_ago_is_taken_first) {
+  const std::vector<std::string> been = {"jail2", "jail3", "jail4"};
+  ge::shooterbots::WayStep two, four, five;
+  wp::way_note_been(been, "jail2", two);
+  wp::way_note_been(been, "jail4", four);
+  wp::way_note_been(been, "jail5", five);
+  CHECK(two.revisit && four.revisit && !five.revisit);
+  CHECK(wp::way_back_first(two, 60, four, 2));
+  CHECK(!wp::way_back_first(four, 2, two, 60));
+  CHECK(wp::way_back_first(two, 2, two, 60));  // two doors to one map: the nearer
+}
+
+// power2's hidden door: the view gives a brush model's box in the world and not its own size, so
+// from its origin the door beside him was 1200 units off and about to shut.
+TEST(a_door_that_shuts_again_is_as_far_off_as_its_box_in_the_world) {
+  namespace sb = ge::shooterbots;
+  auto r = std::make_unique<Rules>();
+  r->sv.set.maxclients = 1;
+  r->sv.edicts.assign(4, ge::shooter::Edict{});
+  r->sv.num_edicts = 4;
+  ge::shooter::Edict& door = r->sv.edicts[3];
+  door.solid = ge::shooter::kSolidBsp;
+  door.absmin = {1160, -64, 0};
+  door.absmax = {1240, 64, 128};
+  const sb::BotView s(*r);
+  sb::WayThrough w;
+  w.locked = {3};
+  w.openings.push_back({3, -1, 4, 2});  // it has stood open 4 s, twice
+  const ge::shooter::Vec3f beside{1000, 0, 24}, far{0, 0, 24};
+  CHECK(!wp::shuts_first(w, s, 0, true, 10, beside));
+  CHECK(!wp::shuts_first(w, s, 0, true, 12, beside));
+  CHECK(wp::shuts_first(w, s, 0, true, 10, far));
+}

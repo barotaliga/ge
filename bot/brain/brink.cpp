@@ -20,13 +20,17 @@ namespace {
 constexpr float kNear = 96;   // the guard runs only this near a harm node, units across
 constexpr int kThinWays = 5;  // a thin floor: the pit this many of the eight ways round, a step off
 constexpr float kLook = 40;   // a step each way round, units (a player's width and a little)
-constexpr float kRun_s = 0.25f;   // the run looked along this far ahead, s
+constexpr float kRun_s = 0.25f;  // the run looked along this far ahead, s
+constexpr float kSpare = 6;  // a stop reckoned to end this near a pit is begun now, units (mine4's
+                             // walkway over its lava: his heel three units past the lip)
 constexpr float kRunMost = 80;    // and no further, units (a run's stop from full speed)
 constexpr float kRunMin = 60;     // a run under this speed is not looked along, units/s
 constexpr float kDeep = 1024;     // how far down a pit is looked for (mintro's lava lies 400 under
                                   // its walkways, its bed further: run off a corner at full speed)
 constexpr float kKey = 320;       // a key pressed full, units/s
-constexpr float kGravity = 800;   // sv_gravity's default, units/s^2
+constexpr float kGravity = 800;   // the usual, units/s^2 (a graph's map has its own)
+constexpr float kLight = 400;     // under this a gravity is light, units/s^2
+constexpr float kUpDown = 540;    // a jump's speed up and as much down again, units/s
 constexpr float kFly_dt = 0.05f;  // the flown box's step, s
 constexpr int kFlySteps = 20;     // and a second of them at most
 constexpr float kLandRun = 32;    // the run on after a landing looked along at least, units
@@ -35,22 +39,48 @@ constexpr float kFlyReachMost = 256;  // and no more
 constexpr float kFloorZ = 0.7f;       // a plane this steep or flatter is a floor
 constexpr float kStepUp = 18;         // a stair's step the move climbs, units
 constexpr float kTaken = 0.15f;       // a wish with less of it left than this was taken whole
+constexpr float kSlide = 24;          // a step looked down a slope too steep to stand on, units
+constexpr int kSlides = 8;            // and this many of them at most
+constexpr float kToward = 0.7f;       // a wish within 45 degrees of the way (the cos)
+constexpr float kCareful = 120;       // the pace of a step to a corner on the rim, units/s
 constexpr float kClimb = 40;          // a run that rises faster than this is up a ramp, units/s
 constexpr float kCrack = 16;          // a way's pit narrower than this along it is walked across
 
 bool harm_at(const Server& sv, const NavGraph* g, Vec3f origin) {
   const int c = world_contents(sv, {origin.x, origin.y, origin.z + kPlayerMins.z + 2});
-  return c == kContentsLava || c == kContentsSlime || (g != nullptr && nav_hurt_at(*g, origin));
+  return c == kContentsLava || c == kContentsSlime ||
+         (g != nullptr && (nav_hurt_at(*g, origin) || nav_harm_floor(*g, origin)));
+}
+
+// Where the player's box let fall at `at` comes to rest: straight down, and on down a slope too
+// steep to stand on (ware1's subway tracks: their bank beside the platform is no harm itself, and
+// ends in it). False: in a wall, or no floor within kDeep.
+bool comes_down(const Server& sv, Vec3f at, int me, Vec3f& rest) {
+  HullTrace down = trace_move(sv, at, kPlayerMins, kPlayerMaxs, {at.x, at.y, at.z - kDeep},
+                              kTraceNoMonsters, me);
+  if (down.startsolid || down.fraction >= 1) return false;
+  rest = down.endpos;
+  for (int i = 0; i < kSlides && down.plane.normal.z < kFloorZ; i++) {
+    const Vec3f n = down.plane.normal;
+    const float flat = std::sqrt(n.x * n.x + n.y * n.y);
+    if (flat <= 0) break;
+    const Vec3f out{rest.x + n.x / flat * kSlide, rest.y + n.y / flat * kSlide, rest.z};
+    const HullTrace go = trace_move(sv, rest, kPlayerMins, kPlayerMaxs, out, kTraceNoMonsters, me);
+    if (go.startsolid) break;
+    down = trace_move(sv, go.endpos, kPlayerMins, kPlayerMaxs,
+                      {go.endpos.x, go.endpos.y, go.endpos.z - kDeep}, kTraceNoMonsters, me);
+    if (down.startsolid || down.fraction >= 1 || down.endpos.z > rest.z - 1) break;
+    rest = down.endpos;
+  }
+  return true;
 }
 
 // Whether the player's box at `at`, raised by a stair's step, stands on a floor that is not lava
 // or slime (a wall or a step there that the box cannot stand in: no).
 bool stands_dry(const Server& sv, const NavGraph* g, Vec3f at, int me) {
   const Vec3f up{at.x, at.y, at.z + kStepUp};
-  const HullTrace down = trace_move(sv, up, kPlayerMins, kPlayerMaxs, {up.x, up.y, up.z - kDeep},
-                                    kTraceNoMonsters, me);
-  if (down.startsolid || down.fraction >= 1) return false;
-  return !harm_at(sv, g, down.endpos);
+  Vec3f rest;
+  return comes_down(sv, up, me, rest) && !harm_at(sv, g, rest);
 }
 
 // Whether the player's box swept from `from` toward `to` (stopped by a wall) stands over a floor
@@ -69,18 +99,20 @@ bool over_drop(const Server& sv, Vec3f from, Vec3f to, float drop, int me) {
 bool over_harm(const Server& sv, Vec3f from, Vec3f to, int me, const NavGraph* g) {
   const HullTrace go = trace_move(sv, from, kPlayerMins, kPlayerMaxs, to, kTraceNoMonsters, me);
   if (go.startsolid) return false;
-  const Vec3f end = go.endpos;
-  const HullTrace down = trace_move(sv, end, kPlayerMins, kPlayerMaxs,
-                                    {end.x, end.y, end.z - kDeep}, kTraceNoMonsters, me);
-  if (down.fraction >= 1) return false;  // no floor near: not a pit this guard knows
-  return harm_at(sv, g, down.endpos);
+  Vec3f rest;  // no floor near: not a pit this guard knows
+  return comes_down(sv, go.endpos, me, rest) && harm_at(sv, g, rest);
 }
 
 bool fall_into_harm(const Server& sv, Vec3f origin, Vec3f velocity, float ground, int me,
                     const NavGraph* g) {
+  // A lighter gravity's fall lasts longer, by the root of it (space's, an eighth: over the edge at
+  // a run he was still in the air after the usual second, and nothing had held him).
+  const float gravity = g != nullptr && g->move.gravity > 0 ? g->move.gravity : kGravity;
+  const int steps =
+      gravity < kGravity ? static_cast<int>(kFlySteps * std::sqrt(kGravity / gravity)) : kFlySteps;
   Vec3f p = origin, v = velocity;
   bool flew = false;
-  for (int i = 0; i < kFlySteps && ground > 0; i++) {
+  for (int i = 0; i < steps && ground > 0; i++) {
     // Across: a stair's step (a rise of kStepUp) is climbed; a wall slides it along its face as
     // the move does (a run into dm2's YA pillar slides on off the step), and only a dead stop
     // ends the run.
@@ -110,7 +142,7 @@ bool fall_into_harm(const Server& sv, Vec3f origin, Vec3f velocity, float ground
     const float moved = std::sqrt(dx * dx + dy * dy);
     if (moved < 1 && v.z >= 0) return false;  // a dead stop on the floor: the run ends here
     // Down: gravity; a floor lands it (and a step down a stair is a short flight).
-    v.z -= kGravity * kFly_dt;
+    v.z -= gravity * kFly_dt;
     const HullTrace d = trace_move(sv, p, kPlayerMins, kPlayerMaxs, {p.x, p.y, p.z + v.z * kFly_dt},
                                    kTraceNoMonsters, me);
     p = d.endpos;
@@ -132,6 +164,14 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
   BrinkGuard out;
   const float speed = std::sqrt(velocity.x * velocity.x + velocity.y * velocity.y);
   const bool near = nav_harm_near(g, origin, kNear);
+  // Under a light gravity a jump no proof stands behind (out of a snag, in a fight) is seconds in
+  // the air with hardly a way to steer: not with a pit anywhere it could come down (space: a hop on
+  // the spot carried him six seconds out over its shaft).
+  if ((cmd.buttons & kButtonJump) != 0 && g.move.gravity > 0 && g.move.gravity < kLight &&
+      nav_harm_near(g, origin, kKey * kUpDown / g.move.gravity / 2)) {
+    cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~kButtonJump);
+    out.ran = out.changed = true;
+  }
   const float reach = speed * kFlyReach_s < kFlyReachMost ? speed * kFlyReach_s : kFlyReachMost;
   const bool fly = fall && speed > kRunMin && (near || nav_harm_near(g, origin, kNear + reach));
   if (!near && !fly && hand.drop <= 0) return out;
@@ -187,6 +227,24 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
       wy = uy * pace;
     }
   }
+  // THE CORNER his way turns at, nearer than a step: the ways beside and past it took the wish, yet
+  // the floor is dry all the way to it.
+  if (hand.step_to != nullptr && out.ways > 0 && asked > 1 && speed < kRunMin &&
+      std::sqrt(wx * wx + wy * wy) < kTaken * asked) {
+    const float tx = hand.step_to->x - origin.x, ty = hand.step_to->y - origin.y;
+    const float far = std::sqrt(tx * tx + ty * ty);
+    constexpr float kEach = 4;
+    bool dry = far > 1 && far <= kLook && want_x * tx + want_y * ty > kToward * asked * far;
+    for (float d = kEach; dry && d < far + kEach; d += kEach) {
+      const float at = std::fmin(d, far) / far;
+      dry = !over_harm(sv, origin, {origin.x + tx * at, origin.y + ty * at, origin.z}, me, &g);
+    }
+    if (dry) {
+      const float pace = std::fmin(asked, kCareful);
+      wx = tx / far * pace;
+      wy = ty / far * pace;
+    }
+  }
   // A thin floor, the pit on most sides of him: gone along at an easy pace, as a person does on a
   // rim (a key held a moment too long at a run is over its side).
   if (hand.thin_run > 0 && out.ways >= kThinWays) {
@@ -234,11 +292,12 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
     if (then > kRunMin) {
       const float stop =
           then * then / (2 * (g.move.accelerate * kKey + g.move.friction * then / 2));
-      const Vec3f to{origin.x + (velocity.x + ax) / 2 * hand_s + ax / then * stop,
-                     origin.y + (velocity.y + ay) / 2 * hand_s + ay / then * stop, origin.z};
+      const float slide = stop + kSpare;
+      const Vec3f to{origin.x + (velocity.x + ax) / 2 * hand_s + ax / then * slide,
+                     origin.y + (velocity.y + ay) / 2 * hand_s + ay / then * slide, origin.z};
       // UP A RAMP the way rises with him: swept level, his box stops at the ramp's own face and no
       // ledge past it is ever seen (city1's round climb: run off nearly every time in a fight).
-      const float far = (speed + then) / 2 * hand_s + stop;
+      const float far = (speed + then) / 2 * hand_s + slide;
       const float rise =
           velocity.z > kClimb && speed > kRunMin ? velocity.z / speed * far + kStepUp : 0;
       const bool pit =

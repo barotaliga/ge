@@ -17,6 +17,7 @@
 #include "bot/brain/buttons.hpp"
 #include "bot/brain/entities.hpp"
 #include "bot/brain/nav_breakout.hpp"
+#include "bot/brain/pilot_parts.hpp"
 #include "brush/map.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -74,6 +75,16 @@ int way_edict_by_box(const ge::shooterbots::BotView& s, sh::Vec3f lo, sh::Vec3f 
     const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
     if (!d.free && near(d.absmin, lo) && near(d.absmax, hi)) return e;
   }
+  return -1;
+}
+
+int32_t way_hurt_box(const sb::NavGraph& g, const sh::Edict& d) {
+  const auto near = [](sh::Vec3f a, sh::Vec3f b) {
+    return std::fabs(a.x - b.x) <= 2 && std::fabs(a.y - b.y) <= 2 && std::fabs(a.z - b.z) <= 2;
+  };
+  for (size_t k = 0; k < g.hurt_boxes.size(); k++)
+    if (near(g.hurt_boxes[k].mins, d.absmin) && near(g.hurt_boxes[k].maxs, d.absmax))
+      return static_cast<int32_t>(k);
   return -1;
 }
 
@@ -156,8 +167,75 @@ bool locked_moved(const WayThrough& w, const ge::shooterbots::BotView& s, size_t
   if (kind == kLockedShown) return d.modelindex <= 0;
   if (kind == kLockedGone) return d.solid != sh::kSolidBsp;
   if (kind == kLockedLit) return d.solid == sh::kSolidBsp;
+  if (kind == kLockedAway) return dist(d.origin, w.locked_at[k]) < 1;
   if (kind == kLockedRest) return dist(d.angles, w.locked_at[k]) < 1;
   return dist(kind != 0 ? d.angles : d.origin, w.locked_at[k]) >= 1;
+}
+
+bool off_its_stops(const ge::shooterbots::BotView& s, const WayThrough::Passing& p) {
+  constexpr float kStands = 4;  // a train this near a stop of its stands there, units
+  // (A train stands with its least corner on its path's.)
+  const sh::WorldEntity& train = s.world.entities[static_cast<size_t>(p.train)];
+  const sh::Vec3f at = train.absmin;
+  return dist(at, p.rest) > kStands && dist(at, p.end) > kStands;
+}
+
+void way_note_been(const std::vector<std::string>& been, std::string_view goes, WayStep& st) {
+  for (size_t k = 0; k < been.size(); k++) {
+    if (goes != been[k]) continue;
+    st.revisit = true;
+    st.been_at = static_cast<int>(k);
+  }
+}
+
+bool way_back_first(const WayStep& a, double a_cost, const WayStep& b, double b_cost) {
+  return a.been_at != b.been_at ? a.been_at < b.been_at : a_cost < b_cost;
+}
+
+bool train_passing(const WayThrough& w, const ge::shooterbots::BotView& s, int32_t ent) {
+  return std::any_of(w.passing.begin(), w.passing.end(), [&](const WayThrough::Passing& p) {
+    return p.door == ent && off_its_stops(s, p);
+  });
+}
+
+int32_t way_link_mover(const NavGraph& g, int32_t a, int32_t b) {
+  const NavNode& n = g.nodes[static_cast<size_t>(a)];
+  for (int32_t k = 0; k < n.links; k++) {
+    const NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
+    if (l.to == b) return l.mover;
+  }
+  return -1;
+}
+
+bool shuts_first(WayThrough& w, const ge::shooterbots::BotView& s, size_t k, bool moved, float t,
+                 sh::Vec3f self) {
+  constexpr float kBriefest_s = 15;  // one that stands open longer is no such door
+  constexpr float kRun = 260;        // units/s along a way half as long again as the straight line
+  constexpr float kWayLonger = 1.5f;
+  constexpr float kBeside = 128;  // this near it he goes for it whatever is left
+  if (k < w.locked_turns.size() && w.locked_turns[k] != 0) return false;
+  const int32_t ent = w.locked[k];
+  auto b = std::find_if(w.openings.begin(), w.openings.end(),
+                        [&](const auto& x) { return x.ent == ent; });
+  if (b == w.openings.end()) {
+    if (!moved) return false;
+    w.openings.push_back({ent, t, 0, 0});
+    return false;
+  }
+  if (!moved) {
+    if (b->since >= 0) {
+      b->open_s = std::max(b->open_s, t - b->since);
+      b->shuts++;
+    }
+    b->since = -1;
+    return false;
+  }
+  if (b->since < 0) b->since = t;
+  if (b->shuts < 2 || b->open_s > kBriefest_s) return false;
+  const sh::Edict& d = s.sv.edicts[static_cast<size_t>(ent)];
+  // By its box in the world: a view need not give a brush model's own size.
+  const float far = dist((d.absmin + d.absmax) * 0.5f, self);
+  return far > kBeside && far * kWayLonger / kRun > b->open_s - (t - b->since);
 }
 
 // Every node a player at `from` gets to past no door in `barred` (nav_reach with the doors), on
@@ -195,6 +273,11 @@ void shut_crossings(WayThrough& w, const std::vector<int32_t>& barred, size_t li
       w.link_shut[static_cast<size_t>(c.link)] = 1;
   for (const int32_t li : w.hatch_shut) w.link_shut[static_cast<size_t>(li)] = 1;
   for (const int32_t li : w.closed_shut) w.link_shut[static_cast<size_t>(li)] = 1;
+}
+
+bool span_up(const ge::shooterbots::BotView& s, const MapNav::Hatch& h) {
+  constexpr float kAlmost = 3;  // turned this near all the way, degrees
+  return dist(s.sv.edicts[static_cast<size_t>(h.door)].angles, h.rest) < kAlmost;
 }
 
 void way_trap_floor(WayThrough& w, const std::vector<sb::NavBridge>& bridges, int e) {
@@ -564,6 +647,14 @@ bool way_button_opens(std::span<const WayStep> steps, int door) {
       for (const int d : st.doors)
         if (d == door) return true;
   return false;
+}
+
+bool way_waits_at(const sb::Pilot& p, int32_t door) {
+  if (p.g == nullptr || p.k + 1 >= p.route.size()) return false;
+  if (std::find(std::begin(p.barred), std::end(p.barred), door) != std::end(p.barred)) return true;
+  if (p.mode != sb::PilotMode::wait || p.wait_s < kWayFoundIn_s) return false;
+  const sb::NavLink* l = sb::pilot_parts::link_of(*p.g, p.route[p.k], p.route[p.k + 1]);
+  return l != nullptr && l->mover == door;
 }
 
 }  // namespace ge::shooterbots::way_parts

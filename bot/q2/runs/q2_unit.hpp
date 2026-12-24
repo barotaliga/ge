@@ -98,6 +98,9 @@ struct UnitOptions {
 struct UnitMap {
   std::string name, next;  // the map, and the one its exit led to ("" none)
   bool finished = false;
+  // Left by a way back to a map he has been to though it has a way on to one he has not: over, but
+  // not played through.
+  bool back = false;
   double seconds = 0;  // on this map, s
   std::string end;     // why it ended (the exit, the time)
   int keys = 0, keys_taken = 0;

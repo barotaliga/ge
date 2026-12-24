@@ -323,6 +323,7 @@ void hurt(Q2Server& s, int target, int attacker, sh::Vec3f dir, int damage, int 
   }
   if (p.god && !past_invulnerable) {  // `god` (q2_commands.hpp): sparks, no harm, no pain
     effect(s, "te_sparks", centre_of(p));
+    if (weapon == kSqByCrush) p.crush_spared_at = s.level_time;
     return;
   }
   // What he sees of it: its points and push kick the view toward where it came from.

@@ -54,6 +54,23 @@ void put(std::vector<std::string>& out, std::string_view class_name, std::string
   out.push_back("localinfo " + std::string(class_name) + " \"" + std::string(name) + "\"");
 }
 
+// `name` in capitals, as the bar's own words stand.
+std::string bar_word(std::string_view name) {
+  std::string out(name);
+  for (char& c : out)
+    if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+  return out;
+}
+
+// The ammunition `name` as the word under its count: what is counted, not the box it lies in
+// ("7.92mm Box" is "7.92MM").
+std::string ammo_word(std::string_view name) {
+  std::string out = bar_word(name);
+  if (constexpr std::string_view kBox = " BOX"; out.ends_with(kBox))
+    out.resize(out.size() - kBox.size());
+  return out;
+}
+
 // `icon` in `to`'s space, `share` of its light; `to` as it was when the files hold no such file.
 void swap_picture(const SearchPath& files, std::string_view icon, ge::ui::Image& to,
                   float share = 1) {
@@ -108,6 +125,7 @@ void dress_bar(const RemixFiles& r, hud::HudArt& art) {
   const ge::classic::LentThings* lent = server::lent_things(r.worn->items);
   const profiles::Arsenal& a = r.worn->arsenal;
   for (const profiles::WeaponRow& w : a.weapons) {
+    if (w.slot == 1) art.melee_word = bar_word(profiles::thing_label(w.view, 0, lent).name);
     const int k = w.slot - 2;  // the inventory bar begins with the second slot's
     if (k < 0 || k >= hud::kGuns) continue;
     const auto at = static_cast<size_t>(k);
@@ -123,8 +141,11 @@ void dress_bar(const RemixFiles& r, hud::HudArt& art) {
                    art.armour[size_t(w.slot - 1)]);
   for (const profiles::ItemLook& l : a.looks)
     for (size_t k = 0; k < art.ammo.size(); k++)
-      if (l.setting == kLookClass[k].setting)
-        swap_picture(r.files, profiles::thing_label(l.model, 0, lent).icon, art.ammo[k]);
+      if (l.setting == kLookClass[k].setting) {
+        const profiles::ThingLabel label = profiles::thing_label(l.model, 0, lent);
+        art.ammo_word[k] = ammo_word(label.name);
+        swap_picture(r.files, label.icon, art.ammo[k]);
+      }
 }
 
 }  // namespace shooters_edge::client

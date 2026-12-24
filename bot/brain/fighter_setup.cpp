@@ -87,6 +87,8 @@ sb::PilotSettings fighter_pilot(const sb::Features& features, const sb::Traits& 
   ps.lava_lip = features[sb::Feature::lavalip];
   ps.rim_mid = features[sb::Feature::thinfloor];
   ps.land_first = features[sb::Feature::landfirst];
+  ps.air_home = features[sb::Feature::airhome];
+  ps.belt_hop = features[sb::Feature::belthop];
   ps.ledge_stop = features[sb::Feature::ledgestop];
   ps.step_hop = features[sb::Feature::stephop];
   ps.whole_ride = features[sb::Feature::wholeride];

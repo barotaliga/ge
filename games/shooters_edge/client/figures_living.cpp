@@ -49,6 +49,8 @@ constexpr double kSameLightM = 2.5;
 // Moved this far since (m), it was carried there (a teleporter, a new life): the new place's light
 // at once, for the lamps of the old one fading out would leave no room for those it stands by.
 constexpr double kCarriedOffM = 3;
+// Out of sight this long (s), what a figure knows of its light is looked at again, a part a frame.
+constexpr double kLongUnseenS = 1;
 constexpr double kOffFaceM = 0.06;   // how far off a face its light is asked for, m
 constexpr double kPieceHalfM = 0.2;  // half the height of what is lit at a place of its own, m
 constexpr double kHeldHalfM = 0.15;  // half a held weapon's height, m
@@ -56,6 +58,7 @@ constexpr double kSunM = 1000;       // how far off a held weapon has the sun st
 // A thing this small this near a guest carries it (a rocket, a fireball): not lit by it, no shadow.
 constexpr float kCarrierM = 0.45f, kCarriedM = 0.25f;
 constexpr size_t kMostKept = 1024;
+constexpr uint32_t kLongAgo = 1u << 16;  // turns: any part of a BodyMemory this old is due
 
 // relight.wgsl's kRelightDusk, and the share of a lamp's light a round thing takes over the side it
 // lights.
@@ -229,9 +232,15 @@ int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const flo
   const double half = lit_at != nullptr ? kPieceHalfM : std::max(0.5 * (hi[1] - lo[1]), 0.05);
   const ge::brush::LivingLight& light = *f.world->light;
   const size_t still = light.world.scene.lights.size();
-  const bool fresh =
-      k.asked_s < 0 || k.frame + 1 != f.frame || far2(k.at, at) > kCarriedOffM * kCarriedOffM;
-  if (fresh) k.memory = {};
+  // Back in sight where it stood, it still knows its light: a view that jumps to a full room does
+  // not look for everybody's at once.
+  const bool known = k.asked_s >= 0 && far2(k.at, at) <= kCarriedOffM * kCarriedOffM;
+  const bool fresh = !known || k.frame + 1 != f.frame;
+  if (!known) {
+    k.memory = {};
+  } else if (f.time_s - k.asked_s > kLongUnseenS || f.time_s < k.asked_s) {
+    for (rl::BodyMemory::Part& part : k.memory.part) part.turn = k.memory.turn - kLongAgo;
+  }
   {
     // Every frame: the memory has only what is due looked at.
     GE_ZONE("living.body");

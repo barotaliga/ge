@@ -67,8 +67,9 @@ std::shared_ptr<const br::Map> hall(bool lid = false, bool sinks = false) {
   m.push_back(box(-512, 256, 0, 512, 272, 256));
   m.push_back(box(-8, -256, 0, 8, -48, 256));  // the dividing wall, a doorway in it
   m.push_back(box(-8, 48, 0, 8, 256, 256));
-  m.push_back(box(384, -256, 0, 512, 256, 96));          // the ledge
-  w.models[1].push_back(box(304, -32, 0, 368, 32, 96));  // the plat, drawn raised
+  m.push_back(box(384, -256, 0, 512, 256, 96));  // the ledge
+  // The plat, drawn raised; the block that sinks only 56 deep, as a lift in a niche is (bunk1's).
+  w.models[1].push_back(box(sinks ? 312.0f : 304.0f, -32, 0, 368, 32, 96));
   w.entities.push_back(entity({{"classname", "info_player_deathmatch"}, {"origin", "-300 0 24"}}));
   w.entities.push_back(entity({{"classname", "info_player_deathmatch"}, {"origin", "200 0 24"}}));
   if (!sinks) {
@@ -234,6 +235,7 @@ TEST(a_lift_called_down_rests_where_the_rules_stop_it) {
   const sb::NavMover* lift = h.mover(1);
   CHECK(lift != nullptr);
   CHECK_MSG(lift->travel.z == 96 + 2 - 8, std::to_string(lift->travel.z));
+  CHECK_MSG(lift->rest.z == -90, std::to_string(lift->rest.z));  // boarded down there
   CHECK(h.rides(lift->ent) > 0);
 }
 
@@ -248,6 +250,13 @@ TEST(afloat_under_a_ledge_he_rises_to_the_node_the_water_takes_him_to) {
   CHECK(up >= 0);
   CHECK(h.nav->graph.nodes[static_cast<size_t>(up)].origin.z > 96);
   CHECK(bt::rise_to(*f, *h.r, 1, {-300, 0, 40}) == -1);  // no ledge near
+}
+
+TEST(q2_prisoners_are_left_in_peace_and_hunters_are_not) {
+  const bt::BotArsenal& a = bt::q2_arsenal();
+  CHECK(a.harmless("models/monsters/insane/tris.md2"));
+  CHECK(!a.harmless("models/monsters/infantry/tris.md2"));
+  CHECK(!a.harmless("models/objects/barrels/tris.md2"));
 }
 
 TEST(q2_arsenal_reads_a_players_numbers_and_the_maps_items) {

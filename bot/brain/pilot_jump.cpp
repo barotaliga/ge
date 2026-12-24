@@ -7,6 +7,8 @@
 // ge:keywords lip_ahead lipjump jumpfly backstep runupkeys view_when_keys_land shot_view_ready
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_pilot_test.cpp
+#include <algorithm>
+#include <cmath>
 #include "bot/brain/pilot_gaps.hpp"
 #include "bot/brain/pilot_movers.hpp"
 #include "bot/brain/pilot_step_parts.hpp"
@@ -24,14 +26,20 @@ constexpr float kJumpAim = 0.95f;   // with the velocity within this cosine of t
 constexpr float kOffJump = 0.87f;   // `jumpbrink`: a run off the jump's way by more than 30 degrees
 constexpr float kPastStart = 24;    // past a jump's start this far without its speed: run up
 constexpr float kPastFoot = 32;     // past a standing jump's foot this far: walked back to
-constexpr float kProud = 8;         // a button stands this far proud of its floor at most
-constexpr float kFlyFrom = 24;      // `jumpfly`: a jump flown from this far before its start
+constexpr const char* kHeldTill = "at a jump's start till the platform is back";
+constexpr float kStoppedAt = 30;  // stopped short of its foot: slower than this, units/s
+constexpr float kHopOnto = 44;    // and the foot this far over him at most, a jump's height, units
+constexpr float kFootNear = 64;   // by a pit, a standing jump's foot this near is slowed to, units
+constexpr float kProud = 8;       // a button stands this far proud of its floor at most
+constexpr float kFlyFrom = 24;    // `jumpfly`: a jump flown from this far before its start
 constexpr float kFlyFromProud = 56;  // off a button: from its edge, not from the step down past it
 constexpr float kProudLeast = 0.5f;  // this far over the floor he is on a button, not on it
 constexpr float kSlowSpare = 0.9f;   // `slow_jump_flies`: the share of the run left
 constexpr float kSlowFacing = 45;    // and the view this near the jump's way, degrees
-constexpr float kStillJump = 20;  // a standing jump up into an updraft: slower than this, units/s
-constexpr float kStillAt = 12;    // and this near its foot, units
+constexpr float kStillJump = 20;   // a standing jump up into an updraft: slower than this, units/s
+constexpr float kStillAt = 12;     // and this near its foot, units
+constexpr float kStepRun = 1.5f;   // a hop's step is this many times its speed at the most
+constexpr float kCoast_s = 0.15f;  // with no key pressed he slides on this long at his speed, s
 constexpr float kStillKeys =
     160;                        // a velocity this far off the wished one: keys held full, units/s
 constexpr float kAcrossOn = 3;  // `strafe_across`: on the crossing within this, degrees
@@ -46,6 +54,7 @@ constexpr float kSill = 8;               // a step down this low is run off, not
 constexpr float kFallPull = 800;         // the pull he falls by there, units/s2
 constexpr float kStopsAtLip = 240;       // slower than this he can stop at a lip, units/s
 constexpr float kKeysSoon_s = 0.05f;     // and the braking keys wanted this long before they bite
+constexpr int kKeyLate = 2;     // over a pit, the jump key is pressed this much farther ahead still
 constexpr float kLipTurn = 40;  // running this far off a jump's way he turns first, degrees
 constexpr float kLipAhead = 4;  // `lipjump`: a lip looked for this many commands ahead
 constexpr float kDropLipNear =
@@ -218,6 +227,138 @@ float flip_lead_s(const Pilot& p) {
   return t > 0.03 ? static_cast<float>(t) : 0.03f;
 }
 
+namespace {
+
+// Whether whoever lands on `B` at the speed he flies at slides on over a lip: no floor a little
+// way on along his flight within a fall he walks away from.
+bool slides_off(const PilotSense& s, Vec3f B) {
+  constexpr float kSlow = 120;  // slower than this he stops where he lands
+  constexpr float kSlide = 48;  // how far on he slides, units
+  constexpr float kUnder = 40;  // a floor no lower than this is walked down to
+  const float v = root_of(s.velocity.x * s.velocity.x + s.velocity.y * s.velocity.y);
+  if (s.world == nullptr || v < kSlow) return false;
+  const Vec3f on{B.x + s.velocity.x * (kSlide / v), B.y + s.velocity.y * (kSlide / v), B.z + 1};
+  if (player_trace(*s.world, {B.x, B.y, B.z + 1}, on).fraction < 1) return false;  // a wall
+  return player_trace(*s.world, on, {on.x, on.y, on.z - kUnder}).fraction >= 1;
+}
+
+}  // namespace
+
+bool fly_home(const MoveSettings& move, Pilot& p, const PilotSense& s, Vec3f B, Want& w) {
+  constexpr float kPastHome = 64;       // at most this far past the target, units
+  constexpr float kHomeNear = 32;       // nearer than this across, the view is left where it is
+  constexpr float kHomeSoon_s = 0.05f;  // about to land: the keys change nothing any more
+  constexpr float kFingers_s = 0.1f;    // the fingers from one key to another, at the least
+  constexpr float kHomePress_s = 0.1f;  // full keys while more than this much pushing is owed
+  if (!air_carries(move)) return false;
+  const float g = move.gravity > 0 ? move.gravity : 800;
+  const float disc = s.velocity.z * s.velocity.z + 2 * g * (s.origin.z - B.z);
+  if (disc < 0) return false;
+  const float t = (s.velocity.z + root_of(disc)) / g;
+  // The keys pressed now reach him as he lands: on a ledge that ends where he slides on to, they
+  // stop him (ware1's rail over the train tracks, slid across and off at 240 units/s).
+  const float keys_s = std::max(static_cast<float>(p.hands.spec(1).delay_s), kFingers_s);
+  if (t < keys_s + kHomeSoon_s && slides_off(s, B)) {
+    const float rel = wrap(heading(-s.velocity.x, -s.velocity.y) - p.yaw) * kDegToRad;
+    w.yaw = p.yaw;
+    w.forward = static_cast<float>(core::libm::cos(rel));
+    w.side = -static_cast<float>(core::libm::sin(rel));
+    p.land_brake_s = p.clock_s;
+    return true;
+  }
+  if (t < kHomeSoon_s) return false;
+  // Coming down past `B` on the floor it stands on: well landed. Braked for `B` itself, he comes
+  // down to its height as he gets there, and on a ledge higher than the jump his feet hit the lip.
+  const Vec3f past{s.origin.x + s.velocity.x * t, s.origin.y + s.velocity.y * t, B.z + 1};
+  if (s.world != nullptr && across(s.origin, past) > across(s.origin, B) &&
+      across(past, B) < kPastHome &&
+      (player_trace(*s.world, {B.x, B.y, B.z + 1}, past).fraction < 1 ||  // stopped by a wall
+       (!slides_off(s, past) &&
+        player_trace(*s.world, past, {past.x, past.y, B.z - kProud}).fraction < 1))) {
+    w.yaw = p.yaw;
+    w.forward = w.side = 0;
+    return true;
+  }
+  const Vec3f owed{(B.x - s.origin.x) / t - s.velocity.x, (B.y - s.origin.y) / t - s.velocity.y, 0};
+  const float off = across({}, owed);
+  w.yaw = across(s.origin, B) > kHomeNear ? unwrap(yaw_at(s.origin, B), p.yaw) : p.yaw;
+  const float push = move.air_accel * move.maxspeed * kHomePress_s;
+  const float share = off < push ? off / push : 1.f;
+  const float rel = wrap(heading(owed.x, owed.y) - w.yaw) * kDegToRad;
+  w.forward = share * static_cast<float>(core::libm::cos(rel));
+  w.side = -share * static_cast<float>(core::libm::sin(rel));
+  return true;
+}
+
+bool drops_by_harm(const Pilot& p, const PilotSense& s, Vec3f B) {
+  constexpr float kAside = 64;  // looked at this far to each side of the landing, units
+  for (const Vec3f& to : {Vec3f{B.x + kAside, B.y, B.z}, Vec3f{B.x - kAside, B.y, B.z},
+                          Vec3f{B.x, B.y + kAside, B.z}, Vec3f{B.x, B.y - kAside, B.z}})
+    if (over_harm(*p.g, s.world, B, to)) return true;
+  return false;
+}
+
+void brake_keys(const Pilot& p, const PilotSense& s, Want& w) {
+  // Slower than this the ground stops him within a step; keys pressed for it arrive as he stands
+  // and send him off the other way, as they do on top of a landing's own brake.
+  constexpr float kStopsAlone = 150;  // units/s
+  constexpr float kBraked_s = 0.35f;  // a landing's brake is over this long after it
+  w.forward = w.side = 0;
+  if (across({}, s.velocity) < kStopsAlone || p.clock_s - p.land_brake_s < kBraked_s) return;
+  const float rel = wrap(heading(-s.velocity.x, -s.velocity.y) - p.yaw) * kDegToRad;
+  w.forward = static_cast<float>(core::libm::cos(rel));
+  w.side = -static_cast<float>(core::libm::sin(rel));
+}
+
+bool land_brake_on(const Pilot& p, const PilotSense& s, Want& w) {
+  constexpr float kOn_s = 0.2f;  // the brake held at most this long from its last key in the air
+  constexpr float kSlowed = 80;  // slower than this the ground does the rest, units/s
+  if (!s.onground || p.clock_s - p.land_brake_s > kOn_s || across({}, s.velocity) < kSlowed)
+    return false;
+  const float rel = wrap(heading(-s.velocity.x, -s.velocity.y) - p.yaw) * kDegToRad;
+  w.yaw = p.yaw;
+  w.forward = static_cast<float>(core::libm::cos(rel));
+  w.side = -static_cast<float>(core::libm::sin(rel));
+  w.jump = false;
+  return true;
+}
+
+bool landing_taken(const PilotSense& s, Vec3f T) {
+  constexpr float kBody = 40;  // his box and the monster's touch within this across, units
+  constexpr float kTall = 72;  // or this up and down
+  for (const OtherBox& m : s.monsters) {
+    const Vec3f d = m.origin - T;
+    if (std::fabs(d.x) < kBody && std::fabs(d.y) < kBody && std::fabs(d.z) < kTall) return true;
+  }
+  return false;
+}
+
+const char* landing_held(Pilot& p, const PilotSense& s, Vec3f T, float dt, bool& now, Want& w) {
+  constexpr double kHeld_s = 10;     // waited for the monster to go this long, s
+  constexpr double kBrake_s = 0.15;  // a landing's brake is done with after this, s
+  // A monster standing where the jump over a pit comes down: he would hit it and fall (ware1's
+  // gunner across the tracks). Shot from here first, for as long as a fight takes. Before the
+  // run-up as well: one begun is broken off, never run on over the edge.
+  if ((p.harm_far || p.deep_jump) && p.land_held_s < kHeld_s && landing_taken(s, T)) {
+    p.land_held_s += dt;
+    now = false;
+    w.jump = false;
+    // Waited for standing, the view and the trigger the fight's; lined up again after it.
+    brake_keys(p, s, w);
+    p.mode = PilotMode::wait;
+    return "a monster on the landing: shot first";
+  }
+  if (!now) return nullptr;
+  p.land_held_s = 0;
+  if (p.clock_s - p.land_brake_s >= kBrake_s) return nullptr;
+  // The brake pressed for the landing is still taking the speed off him: the jump reckoned on the
+  // speed he has now would leave the ledge with none.
+  now = false;
+  w.jump = false;
+  w.forward = w.side = 0;
+  return "landed braking: the jump once he stands";
+}
+
 // The view the hands will show when keys pressed now arrive (the keys' delay), the view wanted
 // held meanwhile: worked out on a copy of the hands. A turn strafed with keys for the view as it
 // is now presses them for a view already gone.
@@ -384,6 +525,29 @@ bool lip_ahead(const MoveWorld& world, Vec3f o, Vec3f v, int msec) {
   return !on.startsolid && !on.allsolid && on.fraction >= 1;
 }
 
+float drop_pace(const Pilot& p, const PilotSense& s, int32_t a, int32_t b) {
+  constexpr float kBeside = 96;  // harm this near the landing is missed into
+  constexpr float kLeast = 70;   // units/s: over a lip at all
+  constexpr float kOver = 40;    // this much over the pace is let run down first
+  const NavGraph& g = *p.g;
+  if (!s.onground || !deep_drop(g, a, b)) return 1;
+  const Vec3f B = node(g, b).origin;
+  // Down past the landing already (come down beside it, lower): no fall left to pace, and no root
+  // of a height under zero (not a number in the forward key, it stayed in the hands: jail4's bot
+  // stood where he had landed for the rest of the map).
+  if (s.origin.z <= B.z) return 1;
+  const float run = s.maxspeed > 0 ? s.maxspeed : 320;
+  if (!nav_harm_near(g, B, kBeside)) return 1;
+  const float fall_s = root_of(2 * (s.origin.z - B.z) / g.move.gravity);
+  const float pace = std::clamp(across(s.origin, B) / fall_s, kLeast, run);
+  // What of his run is not toward the landing counts whole.
+  const float d = std::max(across(s.origin, B), 1.f);
+  const Vec3f way{(B.x - s.origin.x) / d, (B.y - s.origin.y) / d, 0};
+  const float along = s.velocity.x * way.x + s.velocity.y * way.y;
+  const float off = std::fabs(s.velocity.x * way.y - s.velocity.y * way.x);
+  return along > pace + kOver || off > kOver ? 0.f : pace / run;
+}
+
 // `dropstep`: the route steps off a deep drop here (its link the one run or the next, its top this
 // near): the lip ahead is the way down, not a pit to clear. Jumped, a narrow shaft was flown
 // across (q2ctf1's ladder well, 112 units wide): landed on its far rim, the bot walked the
@@ -442,7 +606,12 @@ void await_platform(const Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float
   const float down = heading(dir.x, dir.y);
   const Vec3f P = v <= kHopRun ? S : S - dir * p.g->set.run_up;
   w.yaw = unwrap(down, p.yaw);
-  if (across(s.origin, P) > p.set.arrive) step_back(p, s, P, down, msec, w);
+  // On the jump's line as well as near its start: off it, the run had to line up again as the
+  // platform came.
+  const float lat = (s.origin.x - S.x) * dir.y - (s.origin.y - S.y) * dir.x;
+  const float off = lat < 0 ? -lat : lat;
+  if (across(s.origin, P) > p.set.arrive || off > kOnLine * 0.75f)
+    step_back(p, s, P, down, msec, w);
 }
 
 // `flip`: a rocket jump played as the flip (nav.hpp `RocketJumpSpec::back`): the view turned round
@@ -482,6 +651,28 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     const float d = across(s.origin, S);
     // A standing flip: turned round on the spot, then the back key with the jump.
     const float up = heading(dir.x, dir.y) + (flip ? 180 : 0);
+    // Held to its foot (the run in carries him on past it): the keys ask for the velocity that
+    // closes on it in a quarter second, so the way on is braked rather than circled.
+    const auto close_on_foot = [&] {
+      // The keys let go of where the ground stops him near enough to it anyway: pressed for the
+      // last few units they come whole and late, and he shuffled round the foot of power1's leap
+      // to its lift for ten seconds, never still, until he gave it up.
+      const Vec3f rest{s.origin.x + s.velocity.x * kCoast_s, s.origin.y + s.velocity.y * kCoast_s,
+                       S.z};
+      if (across(rest, S) <= kStillAt) {
+        w.forward = w.side = 0;
+        return;
+      }
+      const float gain = 4;
+      float wx = (S.x - s.origin.x) * gain - s.velocity.x;
+      float wy = (S.y - s.origin.y) * gain - s.velocity.y;
+      const float wl = across({}, {wx, wy, 0});
+      const float k = wl > kStillKeys ? 1.0f : wl / kStillKeys;
+      if (wl > 0) wx /= wl, wy /= wl;
+      const double rs = static_cast<double>(heading(wx, wy) - p.yaw) * (core::kPi / 180);
+      w.forward = static_cast<float>(core::libm::cos(rs)) * k;
+      w.side = static_cast<float>(-core::libm::sin(rs)) * k;
+    };
     // Straight up, there is no far side of its foot to be past: he stands on it (hangar2's flip up
     // a fan's shaft was got ready for 52 units beside it for eight minutes).
     const bool straight_up = across(S, T) < 1;
@@ -493,10 +684,25 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
       // flip up through its hatch tried for the whole map).
       const float k = d > 2 * p.set.look ? 1 : d / (2 * p.set.look);
       w.yaw = unwrap(up, p.yaw);
+      because = "to the foot of a standing jump";
+      // Beside a deep pit or lava, slowed as he comes to it (ware1's rail over the tracks, half a
+      // stride wide: walked over its far edge).
+      if ((p.harm_jump || p.deep_jump) && d < kFootNear) {
+        close_on_foot();
+        return false;
+      }
       const double rs = static_cast<double>(yaw_at(s.origin, S) - p.yaw) * (core::kPi / 180);
       w.forward = static_cast<float>(core::libm::cos(rs)) * k;
       w.side = static_cast<float>(-core::libm::sin(rs)) * k;
       because = "to the foot of a standing jump";
+      // Its foot on a step too high to walk up, and stopped at it: hopped up onto (cool1's pump:
+      // the way on planned from the tread over him, he walked at its side for fifty seconds).
+      const float over = S.z - s.origin.z;
+      if (s.onground && !p.jump_pressed && speed < kStoppedAt && over > kStepHeight &&
+          over < kHopOnto) {
+        w.jump = true;
+        because = "a hop onto the step a standing jump starts from";
+      }
       return false;
     }
     w.yaw = unwrap(up, p.yaw);
@@ -505,17 +711,7 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     // e3m5's tube top held him under its lip).
     const float to_s = across(s.origin, S);
     if ((still || straight_up) && (speed > kStillJump || to_s > kStillAt)) {
-      // Held to its foot (the run in carries him on past it): the keys ask for the velocity that
-      // closes on it in a quarter second, so the way on is braked rather than circled.
-      const float gain = 4;
-      float wx = (S.x - s.origin.x) * gain - s.velocity.x;
-      float wy = (S.y - s.origin.y) * gain - s.velocity.y;
-      const float wl = across({}, {wx, wy, 0});
-      const float k = wl > kStillKeys ? 1.0f : wl / kStillKeys;
-      if (wl > 0) wx /= wl, wy /= wl;
-      const double rs = static_cast<double>(heading(wx, wy) - p.yaw) * (core::kPi / 180);
-      w.forward = static_cast<float>(core::libm::cos(rs)) * k;
-      w.side = static_cast<float>(-core::libm::sin(rs)) * k;
+      close_on_foot();
       because = still ? "stopping under an updraft" : "to the foot of a jump straight up";
       return false;
     }
@@ -525,7 +721,29 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     p.shot_in_s = ((off < 0 ? -off : off) - kFacing) / kTurnRate;
     if (p.shot_in_s < 0) p.shot_in_s = 0;
     const bool facing = off < kFacing && off > -kFacing;
+    if (p.jump_held) {
+      w.forward = 0;
+      because = kHeldTill;
+      return false;
+    }
     if (v > 0 && !facing) w.forward = 0;  // no step off a narrow ledge before the hop
+    // Beside a pit or lava he turns on the spot, the run in stopped first (mine1's crusher shaft:
+    // turning to a leap at its lip, he slid on in).
+    const bool lip = s.world != nullptr && speed > kStillJump &&
+                     lip_ahead(*s.world, s.origin, s.velocity, kBrakesAhead * msec);
+    // The step into a hop, begun from a stand, is no run in: braked as one, he took it and stood
+    // again for as long as he had a mind to jump (power1's leap to its lift).
+    const float aside = speed * speed - along_v * along_v;
+    const bool stepping = v > 0 && facing && to_s <= p.set.arrive && along_v > 0 &&
+                          along_v <= kStepRun * v && aside < kStillJump * kStillJump;
+    if ((p.harm_jump || p.deep_jump || lip) && s.onground && !stepping &&
+        (!facing || speed > kStillJump) && (speed > kStillJump || to_s > kStillAt)) {
+      close_on_foot();
+      because = "turning to a standing jump beside a pit";
+      return false;
+    }
+    // No step off a narrow ledge before the hop.
+    if ((v > 0 || p.harm_jump || p.deep_jump) && !facing) w.forward = 0;
     if (v > 0 && facing && along_v < kJumpAlong * v) {
       because = "a step into a hop";
       return false;
@@ -583,7 +801,8 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     const bool ready =
         lat_abs <= kOnLine && (along <= p.set.arrive - back_up ||
                                (along < 0 && along_v >= kJumpAlong * v && cosv >= kJumpAim));
-    if (plain && (p.harm_jump || p.deep_jump) && p.set.backstep && s.onground && near && !ready) {
+    if (p.jump_held ||
+        (plain && (p.harm_jump || p.deep_jump) && p.set.backstep && s.onground && near && !ready)) {
       p.mode = PilotMode::run_up;
       p.stats.run_ups++;
       p.best = 1e30f;
@@ -595,7 +814,13 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
   // Not before the start on the jump's own line: the start is a stride from the lip, and a run just
   // up to speed was braked there again and again (the boss's room in boss1, off a pillar 64
   // across).
-  const bool on_run = along < 0 && lat_abs <= kOnLine && cosv >= kJumpAim;
+  // Unless the lip is nearer than the key takes to come down, over a pit, and the jump flies from
+  // here: on ware1's block in the subway tracks the start is 12 units from the lip, and a key
+  // pressed at the start came down over the edge.
+  const bool late = (p.harm_jump || p.deep_jump) && s.world != nullptr && s.onground &&
+                    lip_ahead(*s.world, s.origin, s.velocity, kKeyLate * msec) &&
+                    jump_flies(p, s, msec, T);
+  const bool on_run = along < 0 && lat_abs <= kOnLine && cosv >= kJumpAim && !late;
   if (plain && !on_run && p.set.lip_jump && s.onground && !p.jump_pressed &&
       (speed > kBraked || (p.set.lava_lip && p.harm_jump)) && s.world != nullptr &&
       shot_view_ready(p) &&
@@ -672,9 +897,9 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     }
   }
   // THE RUN ON (`backstep`): moving down the jump's line behind its start, it runs on from here.
-  if (p.mode == PilotMode::run_up && p.set.backstep && !flip && s.onground && along < -kRunOnFrom &&
-      along > -(back_up + p.set.look) && lat_abs <= kOnLine && speed > kSlow && cosv >= kJumpAim &&
-      along_v <= kJumpOver * v + 16) {
+  if (p.mode == PilotMode::run_up && !p.jump_held && p.set.backstep && !flip && s.onground &&
+      along < -kRunOnFrom && along > -(back_up + p.set.look) && lat_abs <= kOnLine &&
+      speed > kSlow && cosv >= kJumpAim && along_v <= kJumpOver * v + 16) {
     p.mode = PilotMode::jump;
     p.best = 1e30f;
   }
@@ -711,6 +936,10 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     because = "lining up behind the jump";
     const float off = wrap(p.yaw - down);
     if (d <= 2 * p.set.arrive && speed < kSlow && off < kFacing && off > -kFacing) {
+      if (p.jump_held) {
+        because = kHeldTill;
+        return false;
+      }
       p.mode = PilotMode::jump;
       p.best = 1e30f;
     }
@@ -766,7 +995,9 @@ bool approach_jump(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, Wan
                    const char*& because, bool flip, int msec, bool plain, bool still) {
   // Off a moving platform or onto one: the world he looks for a lip and flies the jump in holds it
   // where it stands now. Without it all of a raft read as the lip (e4m4: jumped into the sea while
-  // still lining up), no flight onto a ferry landed, and off one he ran with no jump (boss1).
+  // still lining up), no flight onto a ferry landed, and off one he ran with no jump (boss1). The
+  // lift he stands on as well (e4m8's shaft: its top read as the lip, he jumped from its middle at
+  // a walk, fell to the bottom and rode up again, for the whole map).
   int32_t on[3] = {-1, -1, -1};
   int n = 0;
   for (size_t j = p.k; j <= p.k + 2 && j < p.route.size(); j++) {
@@ -778,7 +1009,7 @@ bool approach_jump(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, Wan
   MoveWorld with = *s.world;
   for (int k = 0; k < n && with.count < kMaxSolids; k++) {
     const NavMover *rest = mover_of(p.g->movers, on[k]), *now = mover_of(s.movers, on[k]);
-    if (rest != nullptr && now != nullptr && moving_platform(*rest))
+    if (rest != nullptr && now != nullptr && (moving_platform(*rest) || aboard(p, s, on[k])))
       with.solids[with.count++] = mover_solid(*rest, platform_at(*rest, *now));
   }
   PilotSense seen = s;

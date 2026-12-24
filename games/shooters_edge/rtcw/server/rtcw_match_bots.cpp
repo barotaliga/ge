@@ -406,7 +406,7 @@ RtcwMoveBody body_of(const Turn& t) {
   body.think_s = float(t.now - t.bots.last_ms) / 1000;
   body.running_speed = ge::gen3::kBotMostSpeed;
   body.on_ground = t.ps.ground_entity != gc::kRtcwEntityNone;
-  body.ducked = t.ps.view_height < kCrouched;
+  body.ducked = t.ps.view_height < kCrouched && float(t.ps.view_height) < t.ps.stand_view_height;
   body.fired = t.looks_at || t.looks_along;
   return body;
 }

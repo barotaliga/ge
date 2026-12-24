@@ -155,6 +155,12 @@ void loadout_cells(gh::Content& c, Grouping g, bool column, const Status& s, con
   }
 }
 
+// The word under the count of `a`: the set's for what is worn, else the HUD's own.
+std::string ammo_word(const HudArt& art, Ammo a) {
+  const auto k = static_cast<size_t>(a);
+  return art.ammo_word[k].empty() ? std::string(kAmmoWords[k]) : art.ammo_word[k];
+}
+
 // THE WEAPON GROUP (status.hpp's GroupShow): its weapons down a column, best first, the one asked
 // for lit (framed while the group is open); one without a shot's ammunition faded. Folding, the
 // others shrink and fade into the lit one; folded, the lit one alone, a gold `+` on its corner
@@ -172,7 +178,7 @@ void group_cells(gh::Content& c, const Status& s, const HudArt& art, ui::Color i
     gh::Cell cell;
     if (w == Weapon::melee) {
       cell.w = 24, cell.h = 16;
-      cell.text = std::string(kMeleeWord);
+      cell.text = art.melee_word.empty() ? std::string(kMeleeWord) : art.melee_word;
       cell.text_at = static_cast<int>(Anchor::center);
       cell.text_color = ink;
     } else {
@@ -459,7 +465,7 @@ void fill_hud(Hud& hud, const Status& s, const HudArt& art) {
   at(ammo_icon).image = ammo_pic;
   at(ammo_icon).on &= ammo_pic != nullptr;
   at(ammo).value = std::to_string(rounds);
-  at(ammo).caption = held == Ammo::none ? "" : std::string(kAmmoWords[static_cast<size_t>(held)]);
+  at(ammo).caption = held == Ammo::none ? "" : ammo_word(art, held);
   at(ammo).color = low_or(low_ammo && held != Ammo::none, st.ink, st);
   at(ammo).on &= held != Ammo::none;
   // The loadouts and the stocks, by each look's grouping unless hud_guns names one.
@@ -503,8 +509,7 @@ void fill_hud(Hud& hud, const Status& s, const HudArt& art) {
   at(ring_armour_value).value = armour_figure;
   at(ring_armour_value).color = armour_colour(s.armour_class);
   at(ring_ammo).value = held == Ammo::none ? "-" : std::to_string(rounds);
-  at(ring_ammo).caption =
-      held == Ammo::none ? "" : std::string(kAmmoWords[static_cast<size_t>(held)]);
+  at(ring_ammo).caption = at(ammo).caption;
   at(ring_ammo).color = low_or(low_ammo && held != Ammo::none, st.ink, st);
   key_cells(at(ring_keys));
   power_cells(at(ring_powers));

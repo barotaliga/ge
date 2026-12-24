@@ -1587,6 +1587,12 @@ out at the pixel, every frame, from the lamps as they are now.
   lightmap the map came with: as bright as it was over a metre or two, with the edges, the colour
   and the bounce the field's own. The narrow flat faces of a curve share what each was given
   (`relight/bend.hpp`), so a pipe reads as round; flat walls and square corners keep theirs.
+- **Light no lamp says** (`relight/unsaid.hpp`). With a mood of 0 and a lightmap to read, a room is held
+  against its paint: where the lamps give the few metres about a corner under an eighth of what the
+  map painted there, the lightmap brings the rest, fading out to nothing at three tenths. A map lit
+  by textures that shine, a sun, a lowest light or lamps whose reach their entities tell in a way of
+  their own is then as bright as painted instead of black. A room its lamps do light keeps its
+  shade, and what sees a sky drawn by the hour is left to that sky.
 - **Lamps that learn** (`Spec::learn`, `relight/learn.hpp`). Many maps name their lamps but not how
   bright each really was: that was their compiler's to say. Their lightmap holds the answer summed.
   Taken apart over every tile a lamp reaches, by least squares with nothing below zero, it gives
@@ -2553,9 +2559,15 @@ window on a solid wall. Both are drawn as glass here, over the finished world.
   in a dark level. Both surfaces mirror, the far one shifted by the slab's thickness and the slant,
   which doubles a mirrored lamp as thick glass does.
 - **What it mirrors: still rooms.** Each window has a stand inside its pane, and the level seen from
-  there is kept in a cube with distances (`render/room_probe.hpp`'s `still` rooms). The ray leaves
-  the pane next to the cube's middle, so three looks find the wall it meets and the mirror slides
-  right as one walks past. No second view is drawn while one looks: a new room takes a face a frame,
+  there is kept in a cube with how near each surface is (1/m; `render/room_probe.hpp`'s `still`
+  rooms). The ray is searched for the wall it meets (`wall_along` in `glass.wgsl`), so the mirror
+  slides right as one walks past and an opening onto the sky has its true shape and a straight edge.
+  By s = 1 / the way along the ray a flat wall is a straight line: the softened levels keep the
+  nearest of what they cover, so empty stretches are skipped whole, two looks side by side give the
+  wall's line, one half way checks it and the next lands on it, about ten looks a pixel. Settling on
+  the wall with a few looks each at the last one's distance is cheaper to write and wrong at every
+  edge: stairs, bright outlines, openings too big. `GlassSettings::fine` 2 draws a room twice as
+  finely as it is kept, which smooths its own edges at no cost while one looks. No second view is drawn while one looks: a new room takes a face a frame,
   then a face every 12 frames keeps it true to lamps and doors. The screen's own reflections were not
   used: from most places what a window mirrors is behind the player. A level whose sky is a painted
   picture, no brighter than its walls, has it kept brighter (`GlassSettings::sky`), as a real one is.

@@ -200,9 +200,10 @@ void fire_pellets_far(A& q, float pellets, float points, float spread, float rea
           q.set_i(q.gi(q.L.g.trace_ent), f_deathtype, q.s(s_shot));
           damage(q, q.gi(q.L.g.trace_ent), me, me, points);
         } else {
-          if (q.gi(q.L.g.trace_ent) != struck) {
+          // (Not the trace's own global: a death in `damage` traces too, and left the world in it.)
+          if (hit != struck) {
             if (summed > 0) damage(q, struck, me, me, summed);
-            struck = q.gi(q.L.g.trace_ent);
+            struck = hit;
             q.set_i(struck, f_deathtype, q.s(s_shot));
             summed = 0;
           }

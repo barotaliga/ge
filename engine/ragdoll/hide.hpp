@@ -5,7 +5,8 @@
 // the rest. A vertex belongs to the part whose rigid motion through the frames explains its own,
 // so a hand that holds a gun, a flap of a coat and a shoulder's edge go where the artist moved
 // them, not where the nearest bone happens to be. Gear is taken whole: the piece of the mesh at
-// its marked place.
+// its marked place. Armour lies close to hands that are not in it: a piece no limb explains as well
+// as the rest of the piece does stays off that limb.
 //
 // HOW IT BENDS. A vertex moves with its own part, but for a band about as wide as the limb is
 // thick round each joint. There it turns round the joint itself, by a share of the joint's turn

@@ -21,6 +21,7 @@
 #include "relight/lattice.hpp"
 #include "relight/links.hpp"
 #include "relight/shaft.hpp"
+#include "relight/unsaid.hpp"
 
 namespace ge::relight {
 
@@ -346,7 +347,7 @@ struct Solver {
             static_cast<uint8_t>(std::lround(took[s].share[static_cast<size_t>(k)] * 255)));
     }
     crevices(sheet, pts, like, scratch, w);
-    if (mood && spec.mood > 0) {
+    if (mood && lessons == nullptr) {
       sample_mood(pts, 2, [&](const float rgb[3]) {
         for (size_t c = 0; c < 3; c++) w.mood[c] += rgb[c];
         w.moods++;
@@ -620,11 +621,13 @@ struct Solver {
     }
   }
 
-  // The gain at each corner: the lightmap's brightness over the field's, both taken over the tiles
-  // round it, and what the lamps cannot explain left as light of its own.
-  void keep_mood(const std::vector<std::array<float, 3>>& lamps) {
-    std::vector<double> weigh(field.nodes.size(), 0);
-    std::vector<std::array<double, 3>> want(field.nodes.size(), {0, 0, 0}), ours = want;
+  // What the lightmap and the field each give the corners, shared along the wall `rounds` times.
+  Painted painted(const std::vector<std::array<float, 3>>& lamps, int rounds) const {
+    Painted out;
+    auto& [weigh, want, ours] = out;
+    weigh.assign(field.nodes.size(), 0);
+    want.assign(field.nodes.size(), {0, 0, 0});
+    ours = want;
     for (size_t t = 0; t < field.tiles.size(); t++) {
       if (work[t].moods <= 0) continue;
       const Tile& tile = field.tiles[t];
@@ -641,9 +644,7 @@ struct Solver {
         }
       }
     }
-    // Two rounds of a tile's corners sharing: a metre or two of the wall. Lamps that learnt their
-    // strength from this very light are near it already, so what is left keeps its own shape.
-    for (int round = 0; round < (learnt ? 0 : 2); round++) {
+    for (int round = 0; round < rounds; round++) {
       std::vector<double> w(ours.size(), 0);
       std::vector<std::array<double, 3>> a(ours.size(), {0, 0, 0}), o = a;
       for (const Tile& tile : field.tiles) {
@@ -667,6 +668,15 @@ struct Solver {
       weigh.swap(w);
       want.swap(a);
     }
+    return out;
+  }
+
+  // The gain at each corner: the lightmap's brightness over the field's, both taken over the tiles
+  // round it, and what the lamps cannot explain left as light of its own.
+  void keep_mood(const std::vector<std::array<float, 3>>& lamps) {
+    // Two rounds of a tile's corners sharing: a metre or two of the wall. Lamps that learnt their
+    // strength from this very light are near it already, so what is left keeps its own shape.
+    const auto [weigh, want, ours] = painted(lamps, learnt ? 0 : 2);
     gain.assign(field.nodes.size(), 1);
     left.assign(field.nodes.size(), {0, 0, 0});
     for (size_t n = 0; n < field.nodes.size(); n++) {
@@ -895,7 +905,12 @@ Field solve(const bake::Scene& scene, const Spec& spec, const MoodSample& mood, 
   const double t3 = now();
   const auto lamps = s.direct();
   s.bounce(lamps);
-  if (mood && spec.mood > 0) s.keep_mood(lamps);
+  if (mood && spec.mood > 0) {
+    s.keep_mood(lamps);
+  } else if (mood) {
+    const std::span<const float> sky = s.open_sky;
+    s.left = unsaid_light(field.nodes, s.painted(lamps, 0), scene.dome ? sky : sky.first(0));
+  }
   if (s.stopped()) return {};
   s.write();
   if (s.stopped()) return {};  // the last rows may be missing

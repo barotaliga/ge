@@ -25,6 +25,12 @@ namespace ge::shooterbots {
 // not reach is sought as the plan goes: `shotplace`, way_gates.hpp).
 void way_face_shot_buttons(Fighter& f, const MapNav& nav, const ge::shooterbots::BotView& s);
 
+// (`complete`) A ramp a shot button swings up into a way (MapNav::Hatch::span) counts among its
+// doors, up for its wait: train's red key lies past one that stands for 6 s, and he shot its button
+// from the ramp itself, which threw him off.
+void way_shot_spans(Fighter& f, const MapNav& nav, const ge::shooterbots::BotView& s,
+                    const std::vector<EntityBlock>& blocks);
+
 // (`complete`) A shot button whose door shuts again by itself (`open_s`) is shot from where he can
 // still get to the door while it stands open: every node within kShotFrom that sees it, off
 // movers and out of lava and slime, no further from the door by the links than that time,
