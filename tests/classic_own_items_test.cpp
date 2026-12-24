@@ -1,9 +1,9 @@
-// Our own armour and health items (games/shooters_edge/classic/own_items.hpp): the built set read
+// Our own armour, health and powers (games/shooters_edge/classic/own_items.hpp): the built set read
 // from the content folder and held to what the games need of it: one of ours for each of theirs,
 // standing where theirs stands, no bigger than its box, light enough to draw many of, and its glow
-// marked on what heals and on nothing that protects.
+// marked on what heals and on nothing that is worn.
 //
-// ge:summary Tests our own armour and health: every game's file, sizes, ground, triangles, glow
+// ge:summary Tests our own armour, health and powers: every file, size, ground, triangles, glow
 // ge:keywords test own-items cr_items vitals health armour shard stim mega pickup box glow
 // ge:skill classic testing
 #include <algorithm>
@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/classic/own_items.hpp"
 
 namespace cl = ge::classic;
@@ -21,9 +22,9 @@ namespace mo = ge::morph;
 
 namespace {
 
-const cl::OwnItems& vitals() {
+const cl::OwnItems& ours() {
   std::string error;
-  const cl::OwnItems* s = cl::own_items("vitals", &error);
+  const cl::OwnItems* s = cl::own_items("se", &error);
   CHECK_MSG(s != nullptr, error);
   static const cl::OwnItems none;
   return s != nullptr ? *s : none;
@@ -43,7 +44,7 @@ double height(const cl::OwnItem& i) { return i.body.frames[0].max[2]; }
 TEST(two_pickups_of_one_game_never_share_an_item) {
   std::set<std::string> seen;
   for (const cl::OwnItemRow& row : cl::own_item_rows()) {
-    CHECK_MSG(vitals().find(row.item) != nullptr, std::string(row.item));
+    CHECK_MSG(ours().find(row.item) != nullptr, std::string(row.item));
     const std::string one = std::string(game_of(row.path)) + " " + std::string(row.item);
     CHECK_MSG(seen.insert(one).second, one);
   }
@@ -56,14 +57,14 @@ TEST(a_files_rows_are_its_skins_in_order) {
   CHECK(cl::own_item_rows("progs/player.mdl").empty());
   // One picture a file: a kind of the window's wears one.
   for (const cl::OwnItemRow& row : cl::own_item_rows()) {
-    const cl::OwnItem* a = vitals().find(row.item);
-    const cl::OwnItem* b = vitals().find(cl::own_item_rows(row.path).front().item);
+    const cl::OwnItem* a = ours().find(row.item);
+    const cl::OwnItem* b = ours().find(cl::own_item_rows(row.path).front().item);
     if (a != nullptr && b != nullptr) CHECK(a->picture == b->picture);
   }
 }
 
 TEST(an_item_stands_on_its_origin_inside_the_pickups_box) {
-  for (const cl::OwnItem& i : vitals().items) {
+  for (const cl::OwnItem& i : ours().items) {
     const mo::Frame& f = i.body.frames[0];
     CHECK_MSG(std::fabs(f.min[2]) < 0.3f, i.name);  // on the ground
     // A pickup's box is 32 across: ours may be drawn a little past it.
@@ -75,7 +76,7 @@ TEST(an_item_stands_on_its_origin_inside_the_pickups_box) {
 
 TEST(more_health_and_more_armour_look_like_more) {
   const auto high = [](std::string_view name) {
-    const cl::OwnItem* i = vitals().find(name);
+    const cl::OwnItem* i = ours().find(name);
     return i != nullptr ? height(*i) : 0;
   };
   CHECK(high("health_shard") < high("health_medium"));
@@ -87,7 +88,7 @@ TEST(more_health_and_more_armour_look_like_more) {
 }
 
 TEST(an_item_is_light_to_draw_and_its_mesh_is_whole) {
-  for (const cl::OwnItem& i : vitals().items) {
+  for (const cl::OwnItem& i : ours().items) {
     const size_t triangles = i.body.indices.size() / 3;
     CHECK_MSG(triangles >= 500 && triangles <= 4000, i.name + " " + std::to_string(triangles));
     CHECK(i.body.st.size() == size_t{i.body.vertex_count()} * 2);
@@ -108,15 +109,43 @@ TEST(an_item_is_light_to_draw_and_its_mesh_is_whole) {
   }
 }
 
-TEST(only_what_heals_glows) {
+TEST(what_heals_and_every_power_of_a_match_glows) {
   const auto lit = [](std::string_view name) {
-    const cl::OwnItem* i = vitals().find(name);
+    const cl::OwnItem* i = ours().find(name);
     if (i == nullptr) return int64_t{-1};
-    const std::vector<uint8_t>& marks = vitals().pictures[i->picture].whole.marks;
+    const std::vector<uint8_t>& marks = ours().pictures[i->picture].whole.marks;
     return int64_t(std::count(marks.begin(), marks.end(), cl::kOwnGlow));
   };
   CHECK(lit("health_medium") > 1000);
   CHECK(lit("armour_medium") == 0);
+  // The powers' two groups of pictures.
+  CHECK(lit("power_damage") > 1000);
+  CHECK(lit("power_haste") > 1000);
+}
+
+// What Quake and Quake II lay down is one group, so either carries one picture of powers.
+TEST(the_powers_of_the_first_two_games_wear_one_picture) {
+  const auto picture = [](std::string_view name) {
+    const cl::OwnItem* i = ours().find(name);
+    CHECK_MSG(i != nullptr, std::string(name));
+    return i != nullptr ? int(i->picture) : -1;
+  };
+  for (const std::string_view name :
+       {"power_ward", "power_veil", "power_suit", "power_breath", "power_hush"})
+    CHECK_MSG(picture(name) == picture("power_damage"), std::string(name));
+  for (const std::string_view name : {"power_regen", "power_flight", "carry_door", "carry_case"})
+    CHECK_MSG(picture(name) == picture("power_haste"), std::string(name));
+  CHECK(picture("power_haste") != picture("power_damage"));
+}
+
+TEST(a_power_has_a_title_and_turns_in_quake_alone) {
+  for (const cl::OwnItem& i : ours().items) {
+    const bool power = i.name.starts_with("power_") || i.name.starts_with("carry_");
+    CHECK_MSG((cl::own_power(i.name) != nullptr) == power, i.name);
+  }
+  for (const cl::OwnItemRow& row : cl::own_item_rows())
+    CHECK_MSG(row.turns == (row.set == "powers" && row.path.ends_with(".mdl")),
+              std::string(row.path));
 }
 
 TEST(a_set_that_is_not_there_is_refused_by_name) {
