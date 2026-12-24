@@ -3,15 +3,17 @@
 // chain gun as many as its flash says, its soldiers' shotguns hulls and its tanks' guns heavy
 // brass; the guns that throw none, none); a case leaves the gun's port to its right and up, long
 // axis along the gun; a tumbling body's model angles turn it as its flight does; the sounds' names
-// are the cases'.
+// are the cases'; each case is one of the engine's cases, drawn a little larger than life.
 //
 // ge:summary Test: the guns' spent shells per game, the throw, the drawn angles, the sounds' names
 // ge:keywords test shells spent-case eject ejection angles_of_turn r_shells
 // ge:skill shooter testing
 #include <cmath>
+#include <string>
 
 #include "check.hpp"
 #include "core/quat.hpp"
+#include "render/casing.hpp"
 #include "shooters_edge/app/classic_models.hpp"
 #include "shooters_edge/classic/enhance/shells.hpp"
 #include "shooters_edge/client/shells.hpp"
@@ -120,4 +122,15 @@ TEST(the_cases_sounds_are_named_as_classic_enhance_makes_them) {
                                                          ge::detail::SurfaceClass::wood, 5));
   // Kept: the same text each time.
   CHECK(n == cl::case_sound_name(ge::classic::Casing::heavy, ge::detail::SurfaceClass::wood, 1));
+}
+
+TEST(each_case_is_one_of_the_engines_a_little_larger_than_life) {
+  for (int k = 0; k < ge::classic::kCasings; ++k) {
+    const ge::classic::CasingSize z = ge::classic::casing_size(static_cast<ge::classic::Casing>(k));
+    const ge::render::CasingLook* look = ge::render::casing_look(z.look);
+    CHECK_MSG(look != nullptr, std::string(z.look));
+    if (look == nullptr) continue;
+    const double scale = z.length_u * 0.025 / look->length_m;
+    CHECK(scale >= 1 && scale < 1.4);
+  }
 }
