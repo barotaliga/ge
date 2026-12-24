@@ -7,6 +7,7 @@
 #include "shooters_edge/rtcw/client/gpu_rtcw_worn_things.hpp"
 
 #include <algorithm>
+#include <array>
 #include <optional>
 #include <span>
 #include <utility>
@@ -24,9 +25,13 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/models.hpp"
+#include "shooters_edge/classic/figure_art.hpp"
 #include "shooters_edge/classic/held_parts.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_items.hpp"
 #include "vfs/search.hpp"
+#if SE_BUILT_Q3
+#include "shooters_edge/q3/defs/q3_figure_files.hpp"
+#endif
 
 namespace shooters_edge::client {
 
@@ -297,12 +302,147 @@ void RtcwWornThings::read_items(const ThingsRead& r, std::string_view id) {
     }
 }
 
+// The men worn: `folder` names each in the picture's settings; one of one piece has his model, what
+// he carries, and a skin for each side when they are not inside the model.
+struct RtcwWornMan {
+  std::string_view folder;
+  std::string_view body = {}, weapon = {}, weapon_skin = {};
+  std::array<std::string_view, kRtcwWornSides> skins = {};
+};
+
+namespace {
+
+constexpr auto kMen = std::to_array<RtcwWornMan>({
+    {.folder = "q1", .body = "progs/player.mdl"},
+    {.folder = "male",
+     .body = "players/male/tris.md2",
+     .weapon = "players/male/weapon.md2",
+     .weapon_skin = "players/male/weapon.pcx",
+     .skins = {"players/male/grunt.pcx", "players/male/ctf_r.pcx", "players/male/ctf_b.pcx"}},
+    {.folder = "sarge"},
+});
+
+// Quake's shirt and trousers in a side's row of the palette.
+void dye(mo::Skin& skin, int row) {
+  for (uint8_t& texel : skin.indices)
+    texel = static_cast<uint8_t>(gc::translate(int(texel), row, row));
+}
+
+mo::SkinFile dressed_in(std::string material) {
+  mo::SkinFile out;
+  out.pairs.push_back({"worn", std::move(material)});
+  return out;
+}
+
+}  // namespace
+
+void RtcwWornThings::read_whole(const ThingsRead& r, const RtcwWornMan& man) {
+  constexpr std::array<std::string_view, kRtcwWornSides> kNamed{"_worn", "_worn_red", "_worn_blue"};
+  constexpr std::array<int, kRtcwWornSides> kRows{-1, 4, 13};
+  const std::string name(man.body);
+  std::vector<uint8_t> store;
+  std::string why;
+  const std::span<const uint8_t> bytes = cc::find_file(*r.files, name, store);
+  mo::Model m;
+  if (bytes.empty() || !mo::read_model(bytes, name, &m, &why) || m.frames.empty()) return;
+  RtcwWornFigure f;
+  f.folder = man.folder;
+  std::vector<std::string> names;
+  for (const mo::Frame& frame : m.frames) names.push_back(frame.name);
+  f.runs = rtcw_worn_runs(names);
+  for (size_t side = kRtcwWornSides; side-- > 0;) {  // his own dress last: the model is taken in it
+    mo::Model skins;
+    if (man.skins[side].empty()) {
+      skins.skins.assign(m.skins.begin(), m.skins.begin() + (m.skins.empty() ? 0 : 1));
+      if (side != 0 && !skins.skins.empty()) dye(skins.skins[0], kRows[side]);
+    } else {
+      skins.skin_paths = {std::string(man.skins[side])};
+    }
+    ge::assets::Image picture;
+    if (!picture_of(*r.files, skins, picture)) continue;
+    const std::string material = name.substr(0, name.rfind('.')) + std::string(kNamed[side]);
+    f.dress[side] = dressed_in(material);
+    if (side == 0) {
+      std::vector<ge::assets::Image> big;
+      if (r.caches != nullptr &&
+          gc::cached_skins(r.caches->of_file(name), gc::model_name(name), uint32_t(picture.width),
+                           uint32_t(picture.height), &big) &&
+          !big.empty())
+        picture = std::move(big[0]);
+      smooth(m);
+      RtcwWornModel body;
+      take(r, std::move(m), name, std::move(picture), body);
+      f.body = std::move(body.lod);
+      continue;
+    }
+    for (size_t i = 3; i < picture.rgba.size(); i += 4) picture.rgba[i] = 255;
+    painted_[ge::brush::material_key(material)] = std::move(picture);
+    ge::brush::app::add_entity_material(*r.scene, *r.book, source_, material);
+  }
+  if (f.body.levels.empty()) return;
+  for (mo::SkinFile& dress : f.dress)
+    if (dress.pairs.empty()) dress = f.dress[0];
+  const std::string carried(man.weapon);
+  const std::span<const uint8_t> gun = cc::find_file(*r.files, carried, store);
+  mo::Model held;
+  ge::assets::Image paint;
+  if (!gun.empty() && mo::read_model(gun, carried, &held, &why) && !held.frames.empty()) {
+    held.skins.clear();
+    held.skin_paths = {std::string(man.weapon_skin)};
+    if (picture_of(*r.files, held, paint)) {
+      smooth(held);
+      RtcwWornModel weapon;
+      take(r, std::move(held), carried, std::move(paint), weapon);
+      f.weapon = std::move(weapon.lod);
+    }
+  }
+  figures_.push_back(std::move(f));
+}
+
+void RtcwWornThings::read_parts(const ThingsRead& r, const RtcwWornMan& man) {
+#if SE_BUILT_Q3
+  RtcwWornFigure f;
+  f.folder = man.folder;
+  for (size_t side = kRtcwWornSides; side-- > 0;) {
+    cc::Q3FigureFiles files;
+    std::string why;
+    cc::Q3FigureAsk ask;
+    ask.model = f.folder, ask.side = static_cast<cc::Q3Side>(side);
+    if (!cc::open_q3_figure(*r.files, ask, files, why)) {
+      if (side == 0) return;
+      continue;
+    }
+    for (const auto& [lod, skin] :
+         {std::pair(&files.legs, &files.legs_skin), std::pair(&files.torso, &files.torso_skin),
+          std::pair(&files.head, &files.head_skin)})
+      g3::model_look(*r.scene, *r.book, source_, *lod, skin);
+    f.dressed[side] = {std::move(files.legs_skin), std::move(files.torso_skin),
+                       std::move(files.head_skin)};
+    if (side != 0) continue;
+    f.legs = std::move(files.legs), f.torso = std::move(files.torso);
+    f.head = std::move(files.head);
+    f.table = files.table;
+  }
+  for (RtcwWornFigure::Dress& dress : f.dressed)
+    if (dress.torso.pairs.empty()) dress = f.dressed[0];
+  figures_.push_back(std::move(f));
+#else
+  (void)r, (void)man;
+#endif
+}
+
+const RtcwWornFigure* RtcwWornThings::figure(std::string_view folder) const {
+  const auto at = std::ranges::find(figures_, folder, &RtcwWornFigure::folder);
+  return folder.empty() || at == figures_.end() ? nullptr : &*at;
+}
+
 void RtcwWornThings::read(const ThingsRead& level) {
   const ge::brush::MaterialBook book = rtcw_worn_materials(*level.files, *level.book);
   ThingsRead r = level;
   r.book = &book;
   things_.clear();
   items_.clear();
+  figures_.clear();
   painted_.clear();
   source_ = [this, own = r.pictures](std::string_view asked, ge::assets::Image* img) {
     const auto at = painted_.find(ge::brush::material_key(asked));
@@ -310,6 +450,7 @@ void RtcwWornThings::read(const ThingsRead& level) {
     *img = at->second;
     return true;
   };
+  for (const RtcwWornMan& man : kMen) man.body.empty() ? read_parts(r, man) : read_whole(r, man);
   for (const std::string_view id : rtcw_worn_games()) {
     // Any of a game's view models tells that its packs are open.
     const std::span<const RtcwWornLook> looks = rtcw_worn_looks(id);
