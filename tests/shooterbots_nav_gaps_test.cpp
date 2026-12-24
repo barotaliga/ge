@@ -240,7 +240,8 @@ TEST(the_longest_running_jump_over_a_pit_is_a_way_only_when_asked) {
       const sb::NavNode& n = pit.g.nodes[a];
       if (n.origin.x > 16 || n.origin.z < 0) continue;
       for (int32_t k = 0; k < n.links; k++) {
-        const sb::NavLink& l = pit.g.links[static_cast<size_t>(n.first_link + k)];
+        const int32_t at = n.first_link + k;
+        const sb::NavLink& l = pit.g.links[static_cast<size_t>(at)];
         const sh::Vec3f to = pit.g.nodes[static_cast<size_t>(l.to)].origin;
         if (l.kind == sb::NavKind::jump && to.x > kWidth - 16 && to.z > 0) return true;
       }
