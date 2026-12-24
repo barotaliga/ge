@@ -233,6 +233,7 @@ std::vector<uint8_t> write_field(const Field& field) {
   o.list(field.glows);
   o.one<uint8_t>(field.dome ? 1 : 0);
   if (field.dome) o.one(*field.dome);
+  o.list(field.fixtures);
   o.one<uint64_t>(field.learnt.lamps.size());
   for (const LearntLamp& l : field.learnt.lamps) {
     for (const double x : l.colour) o.one(static_cast<float>(x));
@@ -314,6 +315,7 @@ bool read_field(std::span<const uint8_t> bytes, const bake::Scene& scene, Field&
     in.one(f);
     x = f;
   };
+  in.list(field.fixtures);
   field.learnt.lamps.resize(in.count(20));
   for (LearntLamp& l : field.learnt.lamps) {
     for (double& x : l.colour) number(x);
@@ -322,6 +324,7 @@ bool read_field(std::span<const uint8_t> bytes, const bake::Scene& scene, Field&
   }
   for (double& x : field.learnt.sky) number(x);
   if (!in.done() || first != field.links.size() || !holds(field, scene) ||
+      field.fixtures.size() != scene.lights.size() ||
       (!field.learnt.lamps.empty() && field.learnt.lamps.size() != scene.lights.size()))
     return refuse("its parts do not fit together or are not this scene's (" +
                   std::to_string(scene.triangles()) + " triangles, " +

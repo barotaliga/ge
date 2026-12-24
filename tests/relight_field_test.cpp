@@ -69,7 +69,7 @@ b::Scene room() {
   l.colour[1] = 6;
   l.colour[2] = 4;
   l.radius = 0.15;
-  l.core = 0.3;
+  l.core = 0.15;
   l.reach = 20;
   s.lights.push_back(l);
   return s;
@@ -847,25 +847,35 @@ TEST(the_mood_does_not_put_the_sky_out) {
   CHECK_MSG(held[0] > 0.8f * free[0], std::to_string(held[0]) + " of " + std::to_string(free[0]));
 }
 
-// A room whose map has it lit by something no lamp stands for is as bright as painted, by its own
-// lamps alone it would be black; a room its lamps do light is the lamps' own to the bit, however
-// much brighter the map painted it; and a sky's light is never the paint's.
-TEST(a_room_no_lamp_explains_takes_its_painted_light) {
+// The lamps are held between the map's paint and somewhat past it: what they leave darker takes
+// what it lacks from the paint, what they light many times brighter is turned down, and a sky's
+// light is never the paint's.
+TEST(the_lamps_are_held_near_the_paint) {
   b::Scene s = room();
-  const rl::MoodSample paint = [](uint32_t, const double[3], float rgb[3]) {
-    rgb[0] = 0.5f;
-    rgb[1] = 0.4f;
-    rgb[2] = 0.3f;
+  float bright = 0.5f;
+  const rl::MoodSample paint = [&](uint32_t, const double[3], float rgb[3]) {
+    rgb[0] = bright;
+    rgb[1] = bright * 0.8f;
+    rgb[2] = bright * 0.6f;
     return true;
   };
   const b::Bvh tree = b::build_bvh(s);
   const double p[3] = {-2, 0, 0.3};
   const uint32_t tri = floor_under(tree, p[0], p[2]);
-  // The lamps light it by half of what is painted.
-  CHECK(rl::write_field(rl::build_field(s, lamps_alone(), paint)) ==
-        rl::write_field(rl::build_field(s, lamps_alone())));
+  float free[3], black[3], lit[3];
+  rl::field_light(rl::build_field(s, lamps_alone()), s, tri, p, nullptr, free);
+  // Painted near what the lamps give: theirs to keep, less the bounce of what is held elsewhere.
+  bright = free[0] * 0.8f;
+  rl::field_light(rl::build_field(s, lamps_alone(), paint), s, tri, p, nullptr, lit);
+  CHECK_MSG(near(lit[0], free[0], 0.1 * free[0]),
+            std::to_string(lit[0]) + " of " + std::to_string(free[0]));
+  // Painted near black: most of their light goes, and not all.
+  bright = 0.02f;
+  rl::field_light(rl::build_field(s, lamps_alone(), paint), s, tri, p, nullptr, lit);
+  CHECK_MSG(lit[0] < 0.3f * free[0] && lit[0] > bright,
+            std::to_string(lit[0]) + " of " + std::to_string(free[0]));
+  bright = 0.5f;
   for (double& c : s.lights[0].colour) c = 0.05;
-  float black[3], lit[3];
   rl::field_light(rl::build_field(s, lamps_alone()), s, tri, p, nullptr, black);
   rl::field_light(rl::build_field(s, lamps_alone(), paint), s, tri, p, nullptr, lit);
   CHECK(black[0] < 0.05f);
@@ -878,4 +888,27 @@ TEST(a_room_no_lamp_explains_takes_its_painted_light) {
   for (auto& c : s.dome->light) c = {0.01f, 0.01f, 0.01f};
   rl::field_light(rl::build_field(s, lamps_alone(), paint), s, tri, p, nullptr, lit);
   CHECK_MSG(lit[0] < 0.1f, std::to_string(lit[0]));
+}
+
+TEST(a_lamp_is_as_big_as_its_way_to_the_wall_and_shares_a_flames_hue) {
+  b::Scene s = room();                                      // its lamp 1 m under the ceiling
+  CHECK(near(rl::find_fixtures(s)[0].radius, 0.15, 1e-6));  // its size is its own word
+  s.lights[0].core = 2;
+  CHECK(near(rl::find_fixtures(s)[0].radius, 1, 1e-5));
+  s.lights[0].core = 0.6;
+  CHECK(near(rl::find_fixtures(s)[0].radius, 0.6, 1e-5));
+  // A plain lamp set into a flame, and one well beside it.
+  b::Light plain = s.lights[0];
+  for (double& c : plain.colour) c = 5;
+  plain.pos[0] += 0.1;
+  s.lights.push_back(plain);
+  plain.pos[0] += 2;
+  s.lights.push_back(plain);
+  const std::vector<rl::Fixture> f = rl::find_fixtures(s);
+  CHECK(near(f[0].colour[0], 8, 1e-5) && near(f[2].colour[2], 5, 1e-5));
+  CHECK(near(f[1].colour[2] / f[1].colour[0], 0.5, 1e-5));
+  CHECK(near(0.2126 * f[1].colour[0] + 0.7152 * f[1].colour[1] + 0.0722 * f[1].colour[2], 5, 1e-4));
+  // The field keeps them, through its file too.
+  const rl::Field field = rl::build_field(s, lamps_alone());
+  CHECK(near(rl::field_lamp(field, s.lights, 1).colour[2], f[1].colour[2], 1e-6));
 }

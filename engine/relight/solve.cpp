@@ -18,6 +18,7 @@
 #include "relight/bend.hpp"
 #include "relight/crew.hpp"
 #include "relight/field.hpp"
+#include "relight/fixture.hpp"
 #include "relight/lattice.hpp"
 #include "relight/links.hpp"
 #include "relight/shaft.hpp"
@@ -107,6 +108,7 @@ struct Solver {
   std::vector<float> open_sky;                  // the share of each corner's view that is sky
   std::vector<float> sky_lit;                   // the light straight from a sky with a dome there
   std::vector<LearnTile>* lessons = nullptr;    // learning: every lamp each tile sees
+  bool round_whole = false;                     // the bounce is past the gain already
   bool learnt = false;                          // the lamps' colours came out of the lightmap
   size_t workers = 0;
   bool stopped() const { return told(spec.stop); }
@@ -247,11 +249,18 @@ struct Solver {
       }
     }
     const double all = 1.0 / std::max(pts.count, 1);
+    // Given back many times over, a paint's tint would dye the room: half of it goes. A field that
+    // keeps a mood has its brightness from the lightmap, and needs half as much back and all the
+    // hue.
+    const double kept = std::clamp(spec.mood, 0.0, 1.0);
+    const double fill = spec.fill * (1 - kept / 2), pale = (1 - kept) / 2;
+    const double grey = 0.2126 * albedo[0] + 0.7152 * albedo[1] + 0.0722 * albedo[2];
     float r2 = 0;
     for (int k = 0; k < 3; k++) {
       tile.centre[k] = (lo[k] + hi[k]) / 2;
       r2 += (hi[k] - lo[k]) * (hi[k] - lo[k]) / 4;
-      tile.albedo[k] = static_cast<float>(std::min(albedo[k] * all * spec.fill, 0.8));
+      tile.albedo[k] =
+          static_cast<float>(std::min((albedo[k] + (grey - albedo[k]) * pale) * all * fill, 0.8));
     }
     tile.radius = std::sqrt(r2);
     std::array<uint8_t, kAll> like;
@@ -621,6 +630,20 @@ struct Solver {
     }
   }
 
+  // The bounce again from the lamps' light as the gain leaves it. What reaches a corner by the
+  // walls is then true to what those walls show, and the corner's own gain does not dim it: the
+  // wall a lamp is set into has no other light.
+  std::vector<std::array<float, 3>> bounce_held(std::vector<std::array<float, 3>> lamps) {
+    for (size_t t = 0; t < lamps.size(); t++) {
+      float g = 0;
+      for (const uint32_t n : field.tiles[t].node) g += gain[n] * 0.25f;
+      for (float& c : lamps[t]) c *= g;
+    }
+    bounce(lamps);
+    round_whole = true;
+    return lamps;
+  }
+
   // What the lightmap and the field each give the corners, shared along the wall `rounds` times.
   Painted painted(const std::vector<std::array<float, 3>>& lamps, int rounds) const {
     Painted out;
@@ -756,7 +779,7 @@ struct Solver {
               if (!left.empty()) extra += left[tile.node[n]][c] * b[n];
             }
             field.rest[(t * kRestAll + k) * 3 + c] =
-                (e * gk + extra) * crevice + w.crowd[k * 3 + c] * gk;
+                (e * (round_whole ? 1.0f : gk) + extra) * crevice + w.crowd[k * 3 + c] * gk;
           }
         }
       }
@@ -912,7 +935,10 @@ Field solve(const bake::Scene& scene, const Spec& spec, const MoodSample& mood, 
     s.keep_mood(lamps);
   } else if (mood) {
     const std::span<const float> sky = s.open_sky;
-    s.left = unsaid_light(field.nodes, s.painted(lamps, 0), scene.dome ? sky : sky.first(0));
+    s.gain = held_gain(s.painted(lamps, 2), s.sky_lit);
+    const auto held = s.bounce_held(lamps);
+    s.left = unsaid_light(s.painted(held, 0), scene.dome ? sky : sky.first(0));
+    share_round_bends(field.nodes, kBendReach, s.workers, spec.stop, s.gain, s.left);
   }
   if (s.stopped()) return {};
   s.write();
@@ -936,26 +962,32 @@ Field solve(const bake::Scene& scene, const Spec& spec, const MoodSample& mood, 
 
 bake::Light field_lamp(const Field& field, std::span<const bake::Light> lights, size_t i) {
   bake::Light l = lights[i];
+  if (i < field.fixtures.size()) fit_lamp(field.fixtures[i], l);
   learnt_lamp(field.learnt, i, l);
   return l;
 }
 
 Field build_field(const bake::Scene& scene, const Spec& spec, const MoodSample& mood, Stats* stats,
                   double (*now_ms)()) {
+  std::vector<Fixture> fixtures = find_fixtures(scene);
+  bake::Scene lit = scene;
+  for (size_t l = 0; l < fixtures.size(); l++) fit_lamp(fixtures[l], lit.lights[l]);
+  Field out;
   if (mood && spec.learn > 0) {
-    Learnt learnt = learn(scene, spec, mood);
+    Learnt learnt = learn(lit, spec, mood);
     if (told(spec.stop)) return {};
-    bake::Scene lit = scene;
     for (size_t l = 0; l < lit.lights.size(); l++) learnt_lamp(learnt, l, lit.lights[l]);
     for (size_t k = 0; k < 3; k++) lit.sky[k] = static_cast<float>(learnt.sky[k]);
     Spec known = spec;
     known.learn = 0;
-    Field out = solve(lit, known, mood, true, stats, now_ms);
-    if (told(spec.stop)) return {};
+    out = solve(lit, known, mood, true, stats, now_ms);
     out.learnt = std::move(learnt);
-    return out;
+  } else {
+    out = solve(lit, spec, mood, false, stats, now_ms);
   }
-  return solve(scene, spec, mood, false, stats, now_ms);
+  if (told(spec.stop)) return {};
+  out.fixtures = std::move(fixtures);
+  return out;
 }
 
 }  // namespace ge::relight

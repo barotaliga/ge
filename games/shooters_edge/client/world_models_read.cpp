@@ -432,6 +432,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
   m.alias_pitch_up = !game.pitch_down;
   m.skin_fullbrights = game.game == nullptr || game.game->skin_fullbrights;
   if (game.game != nullptr) m.map_flares = game.game->map_flares;
+  const ClientModule* rules = game.game != nullptr ? client_module(game.game->id) : nullptr;
   const std::string_view own_player = game.game != nullptr ? game.game->player_model : kPlayerModel;
   std::vector<gr::MorphModel>& morphs = m.morphs;
   std::vector<CacheSkins> cache_skins;  // asked of the cache together, after the list
@@ -638,6 +639,9 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       for (const ClientModule* cm : client_modules())  // a game's items that turn where they lie
         k.q2_turns = k.q2_turns || (cm->item_turns != nullptr && cm->item_turns(name));
       k.flags = model.flags;
+      for (const ClientModule* cm : client_modules())  // its own rules' rows say it with a look bit
+        if (cm != rules && cm->bleeding_piece != nullptr && cm->bleeding_piece(name))
+          k.flags |= effects::kTrailGib;
       k.synced = model.synced;
       if (item && !k.carried.empty()) {
         OpenedModel gun;  // the game's, in the figure every folder's stands in for
@@ -736,11 +740,17 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       }
     }
   }
+  std::vector<uint32_t> lamp_pictures;
+  if (load.lamps != nullptr) {  // the room's lamps, after every name's kind
+    m.lamp_kinds = lamp_kinds(*load.lamps, morphs, lamp_pictures, m.kinds);
+    m.brush_of.resize(m.kinds.size(), 0);
+  }
   m.ahead = start_cache_skins(load.memo, std::move(cache_skins));
   const auto falls = [](const ModelKind& k) { return k.makeup.valid(); };
   if (std::ranges::any_of(m.kinds, falls)) list_fallen_flesh(morphs, m.fallen);
   m.own_sheets = std::move(item_pictures);
   m.own_sheets.insert(m.own_sheets.end(), weapon_pictures.begin(), weapon_pictures.end());
+  m.own_sheets.insert(m.own_sheets.end(), lamp_pictures.begin(), lamp_pictures.end());
   m.own_sheets.push_back(own_picture);
   std::erase(m.own_sheets, ModelKind::kNone);
   if (!stood_in.empty()) {

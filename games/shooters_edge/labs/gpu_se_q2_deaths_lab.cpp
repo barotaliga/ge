@@ -102,6 +102,8 @@ struct Setup {
   shooters_edge::look::Picture looks[kLooks];
   float range = 192;
   double seconds = 2.5;
+  int run = -1;      // `--run`: which of its deaths a monster dies (-1: the game's pick)
+  double again = 0;  // `--again`: s after the kill its body is shot apart (0: left alone)
   uint32_t w = 400, h = 250;
   std::string map;                        // --map, over each kind's own
   const cl::RemixFiles* remix = nullptr;  // --remix: the game whose monsters stand on it
@@ -245,7 +247,7 @@ bool stage(gl::Lab& lab, const Setup& s, const Kind& k, const std::string& map_n
 
 // The shot that kills it: the round's blood where it went in (as a hitscan kill sends it) and a
 // blow past its health along the round's way, not enough to throw it apart.
-void kill(Staged& g) {
+void kill(Staged& g, int run) {
   sv::Q2Server* sq = sv::q2_of(*g.l.rules);
   const sh::Vec3f me = victim_at(g);
   const sh::Vec3f eye = {g.stand.x, g.stand.y, g.stand.z + 22};
@@ -266,8 +268,20 @@ void kill(Staged& g) {
     sv::fight_hurt(*sq, g.slot, -1, way, left + 10, 0, sv::kSqByHurt, 1);
     return;
   }
-  const int health = sq->entities[size_t(g.monster)].health;
-  sv::map_damage(*sq, g.monster, 0, health + 10, way, false, &in);
+  // A monster that has not seen him takes twice a round, which must not throw it apart.
+  const int32_t& health = sq->entities[size_t(g.monster)].health;
+  for (int i = 0; i < 8 && health > 0; i++)
+    sv::map_damage(*sq, g.monster, 0, health / 2 + 6, way, false, &in);
+  for (sv::Q2Monster& m : sq->monsters)
+    if (m.entity == g.monster && run >= 0) m.death_run = run;
+}
+
+// The body, or one still dying, shot apart where it lies.
+void shoot_apart(const Staged& g) {
+  if (g.slot >= 0) return;
+  sh::Vec3f way = victim_at(g) - g.stand;
+  way = way * (1 / std::max(1e-3f, sh::length(way)));
+  sv::map_damage(*sv::q2_of(*g.l.rules), g.monster, 0, 200, way, false, nullptr);
 }
 
 // From the side of the line between the player and the monster, a little up, with room round it.
@@ -347,7 +361,8 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
   std::vector<std::vector<gl::Picture>> moments;
   shooters_edge::labs::FallenNotes fallen;
   for (int i = 0; i <= end; i++) {
-    if (i == kill_at) kill(g);
+    if (i == kill_at) kill(g, s.run);
+    if (s.again > 0 && i == kill_at + int(s.again / kTic)) shoot_apart(g);
     hold(g, i < kill_at);
     shooters_edge::net::company_frame(g.company, g.l, cmd);
     t += kTic;
@@ -439,6 +454,8 @@ void run(gl::Lab& lab) {
   s.map = lab.arg("map");
   s.range = static_cast<float>(lab.arg_num("range"));
   s.seconds = lab.arg_num("seconds");
+  s.run = static_cast<int>(lab.arg_num("run"));
+  s.again = lab.arg_num("again");
   if (const auto size = lab.arg_nums("size"); size.size() == 2 && size[0] >= 64 && size[1] >= 64) {
     s.w = static_cast<uint32_t>(size[0]);
     s.h = static_cast<uint32_t>(size[1]);
@@ -509,6 +526,10 @@ const gl::LabSpec kSpec{
         {"alive", "0.4", "seconds the monster is left alive before the shot, filmed too"},
         {"range", "192", "units from the monster the player stands"},
         {"seconds", "2.5", "seconds filmed after the shot"},
+        {"run", "-1",
+         "which of its deaths it dies, from 0 (the soldier's 0 shoots twice more, the infantry's 1 "
+         "fires a burst); -1: the game's pick"},
+        {"again", "0", "seconds after the kill the body is shot apart; 0: left alone"},
         {"size", "400,250", "with --game: each look's width and height in pixels"},
     },
     "",

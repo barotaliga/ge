@@ -66,6 +66,7 @@
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/gpu_busy.hpp"
+#include "shooters_edge/client/hung_lamps.hpp"
 #include "shooters_edge/client/picture_files.hpp"
 #include "shooters_edge/client/room_ear.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
@@ -368,6 +369,15 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     ge::core::output::status("shooters_edge: cr_items se: " + no_items +
                              "; the game's own items are drawn. next: put the content folder "
                              "beside the program");
+  // r_lamps: lamps of our own where the map's lights are unseen, under the light that needs them.
+  const bool lamps =
+      picture.lamps > 0.5 && living_wanted(look::look_of(picture), map.file, picture);
+  std::string no_lamps;
+  if (lamps) load.lamps = r->lamp_set = ge::classic::own_items(kLampSet, &no_lamps);
+  if (!no_lamps.empty())
+    ge::core::output::status(
+        "shooters_edge: r_lamps: " + no_lamps +
+        "; no lamps are hung. next: put the content folder beside the program");
   r->models_memo = std::make_unique<ModelMemo>();
   load.memo = r->models_memo.get();
   // The classic look under vid_ref gl: the models' skins and the sprites in the palette the
@@ -489,6 +499,12 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   read_sky_box(files, map_palette, r->scene, picture, map.name);
   // r_light_sources and r_light_accents: the lights sorted by the sources the player sees, the
   // fill lights handed to theirs under 2, and the bright details' own glows (light_sources.hpp).
+  if (r->lamp_set != nullptr) {
+    r->lamps = hang_lamps(r->scene);
+    if (!r->lamps.empty())
+      ge::core::output::status("shooters_edge: r_lamps: " + std::to_string(r->lamps.size()) +
+                               " lamps hung in " + map.name);
+  }
   const bool accents = modern && picture.light_accents > 0.5;
   if (sources > 0 || accents) ba::sort_scene_lights(r->scene, sources >= 2, accents);
   if (rebake.valid()) {

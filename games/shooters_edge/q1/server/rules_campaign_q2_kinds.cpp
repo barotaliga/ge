@@ -640,21 +640,20 @@ void sq_corpse(A& q) {
   q.setsize(me, {lo[0], lo[1], lo[2]}, {hi[0], hi[1], hi[2]});
 }
 
-// A soldier's shots as it falls: its first death's frames 293 and 296 each fire its gun once
-// straight along its facing, with its shot's sound and no aim of its own (the pellets keep their
-// spread). Called on each step of the fall (corpse_fall).
+// What it fires as it falls (gc::q2_mind::dying_shot): a soldier's two shots straight along its
+// facing, a trooper's burst thrown up and aside, each with its shot's sound and aimed at nobody
+// (the pellets keep their spread). Called on each step of the fall (corpse_fall).
 void sq_dying_shot(A& q) {
   const int32_t me = q.self();
   const int run = run_of(q, me);
-  if (!soldier(run)) return;
-  const gc::SqMonsterPoses* p = poses_of(run);
-  if ((p == nullptr) || (q.v(me, f_fr_now).x != static_cast<float>(p->death[0].first))) return;
-  const auto frame = static_cast<int>(q.f(me, q.L.f.frame));
-  if ((frame != gc::q2_mind::kDyingShotFirst) & (frame != gc::q2_mind::kDyingShotSecond)) return;
+  const gc::q2_mind::DyingShot shot =
+      gc::q2_mind::dying_shot(kSqRuns[run].classname, static_cast<int>(q.v(me, f_fr_now).x),
+                              static_cast<int>(q.f(me, q.L.f.frame)));
+  if (!shot.fires) return;
   const gc::roster::Attack& a = attack_of(kind_of(run), 2);
   q.sound(me, kChanWeapon, word(q, run, kSqShot), 1, kAttnNorm);
-  const Vec3 from = gun_at(q, run, a.fire, 0);
-  q.makevectors({0, q.v(me, q.L.f.angles).y, 0});
+  const Vec3 from = gun_at(q, run, a.fire, shot.n);
+  q.makevectors({-shot.aim.up, q.v(me, q.L.f.angles).y - shot.aim.right, 0});
   if (a.fire == Fire::bolt) {
     const int32_t m = launch_from(q, from, shared(q, kSqLaser), kMovetypeFlymissile, a.speed, 5);
     q.set_i(m, q.L.f.classname, q.s(s_monster_missile));
