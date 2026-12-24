@@ -175,6 +175,22 @@ TEST(the_client_signs_on_as_quakes_own_with_its_name_and_colours) {
   CHECK(cn::remote_rules_word(h.r, "tell bob hi"));
 }
 
+// What the server stuffs waits for the window's console, a line sent in pieces as one line; the
+// pickup flash and the `//` lines are the picture's.
+TEST(stuffed_lines_wait_for_the_console_and_pieces_make_one_line) {
+  Hand h;
+  h.accept();
+  std::vector<uint8_t> m;
+  for (const std::string piece : {"\nfog ", "0.03 ", "0.8 0.46", " 0.24\n", "bf\n", "//loc\n"}) {
+    m.push_back(9);  // stufftext
+    m.insert(m.end(), piece.begin(), piece.end());
+    m.push_back(0);
+  }
+  h.reliable(m);
+  h.step(3);
+  CHECK(h.r.stuffed_run.size() == 1 && h.r.stuffed_run[0] == "fog 0.03 0.8 0.46 0.24");
+}
+
 TEST(a_reject_is_said_with_its_reason_and_silence_as_no_response) {
   {
     Hand h;
