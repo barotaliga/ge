@@ -29,7 +29,9 @@ namespace look = ge::classic::look;
 bool lit_living(const WorldDraw& f) { return f.has_map && ba::living_now(f.bsp, f.bsp.options); }
 
 LivingSky living_sky(const WorldDraw& f, const ba::Options& o, const LivingLook& lit) {
-  const bool own_kept = f.scene.map.family == ge::brush::Family::v46 && !f.sky_rows;
+  // A 46 map whose own sky is kept plays it off its materials: `o` says nothing of a picture then.
+  const bool own_kept =
+      f.scene.map.family == ge::brush::Family::v46 && (!f.sky_rows || !f.picture->ce.skies);
   LivingSky sky;
   sky.ours = !o.pack_sky && !o.fast_sky && !own_kept;
   sky.dome = [&f, strength = lit.sky] {
