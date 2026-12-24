@@ -346,15 +346,16 @@ void record_listen_frame(ListenRecorder& r, const Listen& l) {
   for (int k = 0; k < sh::kMaxClients; k++) {
     if (!s.clients[k].active) continue;
     Out st;
-    for (const auto& [stat, name] : kStatFields) {
-      const int32_t v = field_int(l, k + 1, name);
+    const auto tell = [&](int stat, int32_t v) {
       int32_t& last = r.stats[static_cast<size_t>(k)][static_cast<size_t>(stat)];
-      if (v == last) continue;
+      if (v == last) return;
       last = v;
       st.u8(38);  // updatestatlong
       st.u8(stat);
       st.i32(v);
-    }
+    };
+    for (const auto& [stat, name] : kStatFields) tell(stat, field_int(l, k + 1, name));
+    tell(kStatWeapon, s.world.clients[k].numbers.weapon_model);  // the hand drawn in playback
     if (!st.b.empty()) record(r, 0, kStats, k, st);
   }
   r.frames++;
