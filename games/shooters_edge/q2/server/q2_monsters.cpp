@@ -9,6 +9,7 @@
 // ge:test tests/shooters_edge_q2_monsters_test.cpp
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 
+#include "shooters_edge/classic/lent_place.hpp"
 #include "shooters_edge/q2/server/q2_lent_monsters.hpp"
 #include "shooters_edge/q2/server/q2_monsters_internal.hpp"
 
@@ -355,6 +356,28 @@ bool named_jail5(std::string_view map) {
     if ((map[i] >= 'A' && map[i] <= 'Z' ? char(map[i] + 32) : map[i]) != kJail5[i]) return false;
   return true;
 }
+
+// Another game's monster whose box does not fit where the map placed its partner stands at the
+// nearest spot where it does (classic/lent_place.hpp), or takes a man's box; the game's own are
+// left as the map has them, stuck ones too. Only the map's brushes are asked.
+void fit_where_placed(Q2Server& s, Q2Monster& m) {
+  if (m.spare || !(q1_mind::runs(kind(m).model) || lent_kind(m.kind))) return;
+  Q2Entity& e = s.entities[size_t(m.entity)];
+  const auto clear_of = [&](sh::Vec3f p, sh::Vec3f lo, sh::Vec3f hi) {
+    const gc::Q2Trace t = map_trace(s, p, lo, hi, p, kMonsterMask, m.entity);
+    return !t.start_solid && !t.all_solid;
+  };
+  if (clear_of(e.origin, e.mins, e.maxs)) return;
+  if (const auto p =
+          gc::nearest_clear(e.origin, [&](sh::Vec3f by) { return clear_of(by, e.mins, e.maxs); })) {
+    e.origin = *p;
+    return;
+  }
+  const auto& l = gc::kManMins;
+  const auto& h = gc::kManMaxs;
+  const sh::Vec3f man_lo{l[0], l[1], l[2]}, man_hi{h[0], h[1], h[2]};
+  if (clear_of(e.origin, man_lo, man_hi)) e.mins = man_lo, e.maxs = man_hi;
+}
 }  // namespace
 
 void monster_spawn(Q2Server& s) {
@@ -450,6 +473,7 @@ void monster_spawn(Q2Server& s) {
     if (!kd.prop && !kd.good && !m.spare) s.monsters_total++;
   }
   beams_spawn(s);
+  for (Q2Monster& m : s.monsters) fit_where_placed(s, m);
   for (Q2Monster& m : s.monsters) reckoning_monster_spawn(s, m);
   // Walkers to the floor. One waiting hidden for a use is not: it keeps the place the map gave it
   // less the spawn frame's fall (8 units: 0.1 s of gravity from rest, or onto a floor nearer), and

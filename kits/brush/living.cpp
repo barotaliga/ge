@@ -158,6 +158,29 @@ relight::MoodSample mood_with_hung(relight::MoodSample mood, const MapScene& wor
   };
 }
 
+void ease_near_beams(const bake::Bvh& tree, std::span<bake::Light> lights) {
+  constexpr double kOpen = 0.17;  // the cosine of 80 degrees: all before the lamp but its edge-on
+  for (bake::Light& l : lights) {
+    if (l.kind != bake::LightKind::spot || l.cone_cos[1] <= kOpen) continue;
+    bake::Ray r;
+    for (size_t k = 0; k < 3; k++) {
+      r.o[k] = static_cast<float>(l.pos[k]);
+      r.d[k] = static_cast<float>(l.dir[k]);
+    }
+    r.t_min = 1e-3f;
+    r.t_max = static_cast<float>(kBeamFarM);
+    const bake::Hit hit = bake::closest_hit(tree, r);
+    if (!hit.hit()) continue;
+    const double share = std::clamp((kBeamFarM - hit.t) / (kBeamFarM - kBeamNearM), 0.0, 1.0);
+    const double top = std::max({l.colour[0], l.colour[1], l.colour[2]});
+    const double gives = top * relight::lamp_fall(l, hit.t);
+    const double held = gives > kBeamMost ? kBeamMost / gives : 1;
+    for (double& c : l.colour) c *= 1 + (held - 1) * share;
+    l.cone_cos[0] += (1 - l.cone_cos[0]) * share;
+    l.cone_cos[1] += (kOpen - l.cone_cos[1]) * share;
+  }
+}
+
 std::string living_key(const Map& map, const MapScene& world, const LivingInput& input,
                        const relight::Spec& spec) {
   KeyBytes k;
@@ -227,6 +250,7 @@ LivingLight living_light(const Map& map, const LivingInput& input, const relight
   out.style = input.style;
   out.style.resize(out.world.scene.lights.size(), 0);
   out.tree = bake::build_bvh(scene);
+  ease_near_beams(out.tree, scene.lights);
   std::string key;
   if (store) {
     key = living_key(map, out.world, input, spec);

@@ -9,19 +9,16 @@
 //   `nquake_default.cfg` (an `unbindall`, then nQuake's binds and every setting), then
 //   `configs/preset.cfg` (the installer's choices), then the rest of `autoexec.cfg` (its help
 //   aliases and the startup message). The console's keys are kept over the `unbindall`.
-// - **The order, as nQuake keeps it** (`NquakePreset`): nQuake lays its defaults over the
-//   player's config once, on the first start, and saves the two together; from then on the
-//   player's saved config holds them. Here the saved settings hold every setting too, but the
-//   binds and aliases a start runs before the player's files are the game's defaults and are not
-//   saved, so:
-//   - at the start, when the player's own files leave `cfg_nquake` on (the last line naming it;
-//     `under_player`), the pack runs after default.cfg and before them: its binds and aliases
-//     are the defaults the player's own changes sit on, and the player's saved settings win;
+// - **A baseline** (`NquakePreset`): the pack changes the game's defaults and nothing else. Every
+//   setting, by nQuake's name or ours, and every key the player changes goes on top and stays
+//   there; what the player never changed is not saved as theirs. It is laid:
+//   - at the start and at a change of game, when the player's own files leave `cfg_nquake` on (the
+//     last line naming it; `under_player`): after default.cfg and before those files;
 //   - when it is on and the pack has not run this session (turned on by the command line, or in
-//     the console while playing; `check`, after the start and once a frame), the pack runs now,
-//     over the settings as they stand, as nQuake's first start does. The next save keeps them.
-//   Turning it off lays nothing back: the settings stay as they are, and the next start runs no
-//   pack, so nQuake's binds and aliases are gone then.
+//     the console while playing; `check`, after the start and once a frame): now, under the
+//     settings and keys the player has changed (install_configs.hpp's `lay_as_defaults`).
+//   Turning it off lays nothing back at once: the next start runs no pack, so the game's own
+//   defaults stand again then, under the player's changes.
 //
 // ge:summary nQuake's configs as a preset under the player's settings: cfg_nquake, the pack
 // ge:keywords nquake cfg_nquake preset config-preset nquake_default autoexec first-start
@@ -69,8 +66,8 @@ struct NquakePreset {
   // `under_player` as a hook (client/install_configs.hpp's `under_player`): the start's, and every
   // game change's, which lays the game's defaults afresh.
   std::function<void(std::span<const std::filesystem::path>)> under(ge::console::Console& con);
-  // On and not run yet: the pack now, over the settings as they stand. Off: run again when it is
-  // next turned on.
+  // On and not run yet: the pack now, as the game's defaults, the player's changes on top. Off: run
+  // again when it is next turned on.
   void check(ge::console::Console& con);
 };
 

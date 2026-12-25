@@ -420,7 +420,8 @@ void liquid_lamps(const water::Body& body, const LiquidLook& look, std::vector<L
 void create_liquid(gpu::Device& device, gpu::PipelineSet& pipelines, Liquids& liquids,
                    const wgpu::BindGroupLayout& frame) {
   liquids.layout = make_layout(
-      device, "liquid", {Slot::uniform, Slot::storage_read, Slot::texture, Slot::texture_raw},
+      device, "liquid",
+      {Slot::uniform, Slot::storage_read, Slot::texture, Slot::texture_raw, Slot::texture},
       wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
   create_scene_copy(device, pipelines, liquids.scene, frame, "liquid.copy");
   {
@@ -464,14 +465,28 @@ void create_liquid(gpu::Device& device, gpu::PipelineSet& pipelines, Liquids& li
   liquids.indices = make_grid_indices(device, "liquid.indices", kLiquidGrid);
 }
 
+namespace {
+
+std::array<double, 4> box_of(const LiquidGpuBody& b) {
+  return {b.box[0], b.box[1], b.box[2], b.box[3]};
+}
+
+// Body `i`'s bindings, over the scene's copies as they are now (none before they are made).
+void bind_body(gpu::Device& device, Liquids& liquids, size_t i) {
+  Liquids::Slot& slot = liquids.bodies[i];
+  if (!liquids.scene.colour_view) return;
+  prepare_heat_cover(device, liquids.air, static_cast<int>(i), box_of(slot.staged));
+  slot.group = make_group(device, "liquid", liquids.layout,
+                          {slot.uniform, slot.ripples, liquids.scene.colour_view,
+                           liquids.scene.depth_view, liquids.air.pools[i].heat.CreateView()});
+}
+
+}  // namespace
+
 void create_liquid_targets(gpu::Device& device, Liquids& liquids, const FrameTargets& targets) {
   create_scene_copy_targets(device, liquids.scene, targets, "liquid.copy");
   create_lava_air_targets(device, liquids.air, targets, liquids.scene.depth_view);
-  for (Liquids::Slot& slot : liquids.bodies) {
-    slot.group = make_group(
-        device, "liquid", liquids.layout,
-        {slot.uniform, slot.ripples, liquids.scene.colour_view, liquids.scene.depth_view});
-  }
+  for (size_t i = 0; i < liquids.bodies.size(); ++i) bind_body(device, liquids, i);
 }
 
 int add_liquid_body(gpu::Device& device, Liquids& liquids, const water::Body& body,
@@ -484,12 +499,8 @@ int add_liquid_body(gpu::Device& device, Liquids& liquids, const water::Body& bo
   const int n = upload_ripples(device, slot, body, look, wind, toward, fetch);
   stage_body(slot, body, look, n);
   slot.lake = lake_of(device, liquids, look);
-  if (liquids.scene.colour_view) {
-    slot.group = make_group(
-        device, "liquid", liquids.layout,
-        {slot.uniform, slot.ripples, liquids.scene.colour_view, liquids.scene.depth_view});
-  }
   liquids.bodies.push_back(std::move(slot));
+  bind_body(device, liquids, liquids.bodies.size() - 1);
   return static_cast<int>(liquids.bodies.size()) - 1;
 }
 
@@ -499,6 +510,9 @@ void set_liquid_body(gpu::Device& device, Liquids& liquids, int index, const wat
   const int n = upload_ripples(device, slot, body, look, wind, toward, fetch);
   stage_body(slot, body, look, n);
   slot.lake = lake_of(device, liquids, look);
+  if (liquids.air.pools.size() > static_cast<size_t>(index))
+    liquids.air.pools[static_cast<size_t>(index)].heat_new =
+        true;  // its cells may be as wide again
 }
 
 void prepare_liquid(gpu::Device& device, Liquids& liquids, const FrameView& view) {
@@ -550,8 +564,13 @@ void prepare_liquid(gpu::Device& device, Liquids& liquids, const FrameView& view
     }
   }
   prepare_slime(device, liquids, view);
-  for (Liquids::Slot& slot : liquids.bodies) {
-    if (slot.lake >= 0) list_others(liquids, slot, view, cam);
+  for (size_t i = 0; i < liquids.bodies.size(); ++i) {
+    Liquids::Slot& slot = liquids.bodies[i];
+    if (slot.lake >= 0) {
+      list_others(liquids, slot, view, cam);
+      if (prepare_heat_cover(device, liquids.air, static_cast<int>(i), box_of(slot.staged)))
+        bind_body(device, liquids, i);
+    }
     device.queue.WriteBuffer(slot.uniform, 0, &slot.staged, sizeof slot.staged);
   }
   prepare_lava(device, liquids.lava, view, pools);
