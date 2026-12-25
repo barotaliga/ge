@@ -182,6 +182,36 @@ void rtcw_worn_smooth(mo::Model& m) {
   }
 }
 
+bool rtcw_worn_bare(mo::Model& m) {
+  constexpr uint8_t kGlows = 224;  // Quake's palette from here on is lit in the dark
+  constexpr float kLeap = 30;      // farther than any part of a gun moves
+  if (m.skins.empty() || m.frames.size() < 2) return false;
+  const mo::Skin& skin = m.skins[0];
+  if (skin.indices.size() < size_t(skin.width) * size_t(skin.height)) return false;
+  std::vector<uint32_t> kept;
+  for (size_t t = 0; t + 2 < m.indices.size(); t += 3) {
+    float u = 0, v = 0;
+    for (size_t k = 0; k < 3; ++k)
+      u += m.st[size_t{m.indices[t + k]} * 2] / 3, v += m.st[size_t{m.indices[t + k]} * 2 + 1] / 3;
+    const int x = std::clamp(int(u * float(skin.width)), 0, skin.width - 1);
+    const int y = std::clamp(int(v * float(skin.height)), 0, skin.height - 1);
+    float rests = 0, most = 0;  // how far ahead of the eye it is at rest, and at most
+    for (const mo::Frame& f : m.frames) {
+      float ahead = 0;
+      for (size_t k = 0; k < 3; ++k) ahead += f.positions[size_t{m.indices[t + k]} * 3] / 3;
+      if (&f == &m.frames[0]) rests = ahead;
+      most = std::max(most, ahead);
+    }
+    const bool lit = skin.indices[size_t(y) * size_t(skin.width) + size_t(x)] >= kGlows;
+    const bool flash = rests < 0 && most > 0 && (lit || most - rests > kLeap);
+    if (!flash) kept.insert(kept.end(), &m.indices[t], &m.indices[t] + 3);
+  }
+  if (kept.size() == m.indices.size()) return false;
+  m.indices = std::move(kept);
+  for (mo::Surface& s : m.surfaces) s.index_count = uint32_t(m.indices.size());
+  return true;
+}
+
 void rtcw_worn_grip(mo::Model& m, bool centred) {
   constexpr std::string_view kFlash = "tag_flash";
   if (m.frames.empty()) return;
@@ -588,8 +618,16 @@ void RtcwWornThings::read(const ThingsRead& level) {
         read_model(r, look.missile, t.missile);
       read_model(r, look.piece, t.piece);
       for (mo::Model& m : t.view.lod.levels) rtcw_worn_grip(m, false);
+      t.bare = t.view;
+      if (!t.bare.has() || !rtcw_worn_bare(t.bare.lod.levels[0]))
+        t.bare = {};
+      else  // kept on the GPU by itself: the view's own is there with its flash
+        t.bare.look = g3::model_look(
+            *r.scene, rtcw_worn_painted(t.bare.lod.levels[0].surfaces[0].materials[0]), theirs_,
+            t.bare.lod, nullptr);
       std::ranges::copy(look.light, std::begin(t.fires.light));
-      t.fires.steady = look.line == RtcwWornLine::kBeam;
+      t.fires.steady = look.steady || look.line == RtcwWornLine::kBeam;
+      t.fires.reach = look.reach;
       RtcwWornModel held;
       read_model(r, look.held, held);
       if (!held.has()) continue;

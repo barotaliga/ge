@@ -15,7 +15,8 @@
 //   game's own, whose packs lie over its: they are read from under them (`rtcw_guest_pictures`),
 //   and no material or picture this game read stands in for one of the same name.
 // - **What the shared effects show** (the modern look) stays theirs: a blast's fire, a round's
-//   hole, blood and the trails. The rest, which they are not told of, is the drawer's own.
+//   hole, blood and the trails, the fire at a muzzle, spent cases, the lightning and the rail. The
+//   rest, which they are not told of, is the drawer's own.
 //
 // ge:summary Quake III Arena's own drawer hosted for its items, weapons, missiles and hits here
 // ge:keywords rtcw classic-remix cr_items lend_things lent-hand lent-hits rtcwlender guest-pictures
@@ -79,6 +80,11 @@ class RtcwLender {
   bool strike(const RtcwScene& scene, const RtcwSceneHit& hit, const RtcwShared& shared);
   // Good until the next.
   const ThingsDrawn& draw(const ThingsFrame& f, int32_t time_ms);
+  // Where the weapon in the viewer's hands ended in its last frame.
+  ThingsMuzzle muzzle() const { return on_ ? things_->own_muzzle() : ThingsMuzzle{}; }
+  // The seconds from the clock its last frame was drawn by to that frame's own: added to where a
+  // mesh of it says its materials' clock starts.
+  float behind() const { return behind_; }
 
  private:
   int32_t number(std::string_view model) const;
@@ -92,6 +98,7 @@ class RtcwLender {
   FxFrame fx_;
   ge::classic::look::Picture picture_;
   ThingsDrawn drawn_;
+  float behind_ = 0;
   std::unordered_map<int32_t, int32_t> heard_, hears_;  // by entity: the telling last taken
   std::unordered_map<int32_t, int32_t> struck_ms_;      // by holder: when a bolt last struck
   std::unordered_map<int32_t, int32_t> railed_ms_;      // by holder: the shot last laid

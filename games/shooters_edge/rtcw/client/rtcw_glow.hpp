@@ -32,6 +32,7 @@ struct RtcwGlowEye {
   float at[3] = {};
   ge::gen3::FigureAxes axes{};  // forward, left, up
   float across = 1;             // half the view's width, one unit ahead
+  float seconds = 0;            // the materials' clock
 };
 
 // Whether the eye is on a thing at `at`: near it, and the nearer the less straight.

@@ -35,6 +35,8 @@ struct RtcwShared {
   bool blood = false;       // what a struck body spurts, and its stains
   bool shells = false;      // spent cases
   bool muzzles = false;     // the fire at the viewer's own muzzle
+  bool lent_fires = false;  // the same at the muzzle of an older game's weapon in his hands
+  bool arcs = false;        // an older game's lightning
 };
 
 struct RtcwEffects {

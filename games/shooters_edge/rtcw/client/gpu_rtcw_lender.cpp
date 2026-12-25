@@ -228,7 +228,13 @@ bool RtcwLender::line(const RtcwWornLineAsk& ask, bool own, const std::array<flo
   }
   if (!ask.firing) return true;
   hit.kind = LentHit::Kind::bolt;
+  // Its drawer lights the end where the bolt meets a wall, so it is told a little into one.
+  constexpr float kInto = 2;
+  Vec3f along = hit.end - hit.at;
+  ge::shooter::normalize(along);
+  if (!(hit.normal == Vec3f{})) hit.end = hit.end + along * kInto;
   fx_.lent_hits.push_back(hit);
+  hit.end = vec(end);
   int32_t& last = struck_ms_[ask.entity];
   if (now_ms - last < kStrikeMs && now_ms >= last) return true;
   last = now_ms;
@@ -289,6 +295,7 @@ const ThingsDrawn& RtcwLender::draw(const ThingsFrame& f, int32_t time_ms) {
   ThingsFrame theirs = f;
   ba::MaterialView eye = *f.eye;
   eye.seconds = static_cast<float>(time_ms) / kMs;
+  behind_ = f.eye->seconds - eye.seconds;
   theirs.eye = &eye;
   fx_.held = f.fx->held;
   theirs.fx = &fx_;
@@ -296,7 +303,7 @@ const ThingsDrawn& RtcwLender::draw(const ThingsFrame& f, int32_t time_ms) {
     picture_ = *f.picture;
     // The shared effects show none of these for a worn weapon, or this game said they do.
     auto& ce = picture_.ce;
-    ce.muzzles = ce.shells = ce.beams = ce.explosions = ce.hits = ce.decals = ce.blood = false;
+    ce.explosions = ce.hits = ce.decals = ce.blood = false;
     theirs.picture = &picture_;
   }
   drawn_ = things_->frame(theirs);
