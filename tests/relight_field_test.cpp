@@ -897,6 +897,16 @@ TEST(a_lamp_is_as_big_as_its_way_to_the_wall_and_shares_a_flames_hue) {
   CHECK(near(rl::find_fixtures(s)[0].radius, 1, 1e-5));
   s.lights[0].core = 0.6;
   CHECK(near(rl::find_fixtures(s)[0].radius, 0.6, 1e-5));
+  // A spot is a beam: a wide near limit makes it no bigger, in its highlight or on a grazed face.
+  b::Light beam = s.lights[0];
+  const double wide = rl::lamp_turn(beam, 0.01, 2);
+  beam.kind = b::LightKind::spot;
+  b::Scene lit = s;
+  lit.lights[0] = beam;
+  CHECK(near(rl::find_fixtures(lit)[0].radius, 0.15, 1e-6));
+  CHECK(rl::lamp_turn(beam, 0.01, 2) == (0.01 + beam.radius) / (2 + beam.radius));
+  beam.radius = 0.05;
+  CHECK(rl::lamp_turn(beam, 0.01, 2) < 0.5 * wide);
   // A plain lamp set into a flame, and one well beside it.
   b::Light plain = s.lights[0];
   for (double& c : plain.colour) c = 5;
