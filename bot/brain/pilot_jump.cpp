@@ -641,12 +641,25 @@ bool over_deep(const MoveWorld& world, Vec3f S, Vec3f T) {
 
 // STEPPED BACK to a jump's run-up point `P`: the view kept down the jump (`down`), the keys toward
 // the point under the view as it will be when they land (`runupkeys`; keys for a view not reached
-// yet walk the player off the wrong way, off a walkway's edge while the view turns).
-void step_back(const Pilot& p, const PilotSense& s, Vec3f P, float down, int msec, Want& w) {
+// yet walk the player off the wrong way, off a walkway's edge while the view turns). `careful`:
+// over a pit or lava, he comes to a stand there: near it the keys brake what he has on him, and are
+// let go of where he slides to it (boss1's ferry: he swayed 20 units either side of the point for
+// as long as he waited, and ran at the jump from the end of a sway).
+void step_back(const Pilot& p, const PilotSense& s, Vec3f P, float down, int msec, bool careful,
+               Want& w) {
   const float d = across(s.origin, P);
   w.yaw = unwrap(down, p.yaw);
-  const float go = d > 2 * p.set.look ? 1 : d / (2 * p.set.look);
-  const Vec3f to{(P.x - s.origin.x) / d, (P.y - s.origin.y) / d, 0};
+  float go = d > 2 * p.set.look ? 1 : d / (2 * p.set.look);
+  Vec3f to{(P.x - s.origin.x) / d, (P.y - s.origin.y) / d, 0};
+  if (careful && d < kFootNear) {
+    w.forward = w.side = 0;
+    const Vec3f rest = s.origin + s.velocity * kCoast_s;
+    if (across(rest, P) <= p.set.arrive) return;
+    constexpr float kGain = 4;  // the velocity that closes on it in a quarter second, 1/s
+    to = {(P.x - s.origin.x) * kGain - s.velocity.x, (P.y - s.origin.y) * kGain - s.velocity.y, 0};
+    const float wish = normalize(to);
+    go = wish > kStillKeys ? 1 : wish / kStillKeys;
+  }
   const float keys_view = p.set.runup_keys ? view_when_keys_land(p, w.yaw, msec) : down;
   const ViewAxes ax = angle_vectors({0, keys_view, 0});
   w.forward = dot(to, ax.forward) * go;
@@ -666,7 +679,7 @@ void await_platform(const Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float
   const float lat = (s.origin.x - S.x) * dir.y - (s.origin.y - S.y) * dir.x;
   const float off = lat < 0 ? -lat : lat;
   if (across(s.origin, P) > p.set.arrive || off > kOnLine * 0.75f)
-    step_back(p, s, P, down, msec, w);
+    step_back(p, s, P, down, msec, true, w);
 }
 
 // `flip`: a rocket jump played as the flip (nav.hpp `RocketJumpSpec::back`): the view turned round
@@ -1039,8 +1052,9 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     const float d = across(s.origin, P);
     p.shot_in_s = 1e9f;                        // lining up: no shot soon
     const float down = heading(dir.x, dir.y);  // the view down the jump
+    const bool careful = p.harm_jump || p.deep_jump;
     if (p.set.backstep && !flip && d > p.set.arrive) {
-      step_back(p, s, P, down, msec, w);
+      step_back(p, s, P, down, msec, careful, w);
     } else if (d > p.set.look * 0.25f) {
       // Slowing into the run-up point, so the run at the start is a run, not a turn.
       w.yaw = unwrap(yaw_at(s.origin, P), p.yaw);
@@ -1055,7 +1069,8 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     }
     because = "lining up behind the jump";
     const float off = wrap(p.yaw - down);
-    if (d <= 2 * p.set.arrive && speed < kSlow && off < kFacing && off > -kFacing) {
+    if (d <= 2 * p.set.arrive && speed < (careful ? kStillJump : kSlow) && off < kFacing &&
+        off > -kFacing) {
       if (p.jump_held) {
         because = kHeldTill;
         return false;

@@ -216,10 +216,12 @@ bool swings_hold(SeenBeams& seen, const BotView& s, int me, double t, sh::MoveCm
     cmd.buttons &= static_cast<uint8_t>(~sh::kButtonJump);
   };
   const auto floor_on = [&](Vec3f way) {
-    const Vec3f at = d.origin + way * (32 / kPace);
-    return sh::trace_move(s.sv, at, sh::kPlayerMins, sh::kPlayerMaxs, at - Vec3f{0, 0, kStepDown},
-                          sh::kTraceNoMonsters, me)
-               .fraction < 1;
+    // From a step over it: the hollow's rim beside him is floor too.
+    const Vec3f at = d.origin + way * (32 / kPace) + Vec3f{0, 0, kStepUp};
+    const sh::HullTrace tr =
+        sh::trace_move(s.sv, at, sh::kPlayerMins, sh::kPlayerMaxs,
+                       at - Vec3f{0, 0, kStepUp + kStepDown}, sh::kTraceNoMonsters, me);
+    return !tr.startsolid && tr.fraction < 1;
   };
   // Standing first (his run braked), then the eight ways a person's keys go, nearest his own first.
   double longest = walks_clear_for(seen, s, me, t, nullptr, {});
