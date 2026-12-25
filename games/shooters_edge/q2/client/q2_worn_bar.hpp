@@ -69,8 +69,9 @@ hud::Status worn_status(const server::Q2Server& sq, double t);
 hud::Status q2_joined_status(const DemoState& s, double t);
 
 // Quake II's 32 stats for the classic status `st` at time `t` s (`st.t`); `match` puts the
-// frags in.
-std::array<int16_t, hud::kLayoutStats> worn_stats(const hud::Status& st, bool match);
+// frags in, `blow` the bits of the blow just taken (Q2Bar::blow finds them). By the function Quake
+// II's own rules fill theirs with (q2/defs/q2_bar_stats.hpp).
+std::array<int16_t, hud::kLayoutStats> worn_stats(const hud::Status& st, bool match, int blow = 0);
 
 // The picture image `index` (1..) names, or "" (the stats' picture numbers index this list).
 std::string_view worn_image(int index);

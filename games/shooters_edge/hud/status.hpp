@@ -102,6 +102,13 @@ struct LentWeapons {
   std::array<int, 16> ammo{};
 };
 
+// What a blow took between two looks at a count (health, armour), for rules that tell of no blows;
+// 0 for none, and for the point at a time that anything over a full 100 wears off by itself.
+constexpr int blow_took(int before, int after) {
+  if (after >= before || (before > 100 && before - after == 1)) return 0;
+  return before - after;
+}
+
 struct Status {
   // In the order that packs it (the lint holds the padding).
   double t = 0;  // s, the client's clock
