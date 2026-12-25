@@ -157,11 +157,10 @@ def cuirass(p):
         c.add(np.maximum(np.hypot(f[:, 0] - s, f[:, 1]) - 0.62, np.maximum(np.abs(base - 1.6) - 0.5, -x)), BRASS, fine=True)
     for yy, zz in ((4, 119.6), (8.5, 121.2), (13, 122.6), (17, 122.8)):
         c.add(np.maximum(np.hypot(y - yy, z - zz) - 0.62, np.abs(base - 1.0) - 0.5), BRASS, fine=True)
-    # Gouges raked across the left breast.
-    for i in range(3):
-        g = Frame((15, 9.5 + i * 2.2, 131 - i * 0.7), x=(0, 0.42, 0.9), z=(1, 0, 0)).into(p)
-        w = 0.42 * (1 - (g[:, 0] / (7.5 - i)) ** 2)
-        c.carve(np.maximum(np.maximum(np.abs(g[:, 1]) - w, 0.25 - base), -x), IRON, fine=True)
+    # One old cut across the left breast, never beaten out.
+    g = Frame((15, 11.5, 130.0), x=(0, 0.80, 0.60), z=(1, 0, 0)).into(p)
+    cut = 0.45 * (1 - (g[:, 0] / 6.5) ** 2)
+    c.carve(np.maximum(np.maximum(np.abs(g[:, 1]) - cut, 0.25 - base), -x), IRON, fine=True)
     return c.done()
 
 

@@ -1,7 +1,7 @@
 # The warden's arms: the very pair the held weapons are held by (../../models/view/arm_sculpt.py and
 # hand_sculpt.py), so who sees him sees the arms he sees himself. The sackcloth sleeve, the laced
 # bracer with its iron splints and the glove with its studded knuckles are the same sculpts and the
-# same leather; only the hand's pose is his own, a fist closed round a grip.
+# same leather; only the pose is his own: a right fist round a grip, a left hand under a fore-end.
 #
 # The sculpts' frame is a right arm's: +Y down the arm, +Z its back, the thumb at -X. The figure is
 # built on its left side and mirrored, so here a left arm is that right one mirrored once.
@@ -19,11 +19,18 @@ import hand_pose as hp
 import hand_sculpt as hs
 from sdf import Clay, F, Frame, both, v
 
-HILT = 1.9  # the grip a fist is closed on, cm thick from its middle
 HAND = 1.34  # a figure is seen from across a hall, so his hands are larger than life
 STOUT = 1.36  # and his forearms stouter
-# The grip's middle in the hand's own frame: down the arm, out of its back, the thumb's way.
-GRIP = (7.0 * HAND, -(1.42 + HILT) * HAND, -0.70 * HAND)
+HILT = 1.9  # the grip his right fist is closed on, cm from its middle
+FORE = 2.35  # half the width of the fore-end that lies in his left
+PALM = 1.42  # how deep the palm's skin lies under the back of the hand
+# What he holds runs aslant across the palm, from the heel of the hand to the root of the forefinger,
+# as in any strong hold: square to it, the wrist would have to bend. Degrees, by his side.
+SLANT = {"r": 0.0, "l": 30.0}
+# Where it lies in the hand's own frame (down the arm, out of its back, the thumb's way): the grip's
+# middle in the right, the underside of the fore-end in the left.
+GRIP = {"r": (7.0 * HAND, -(PALM + HILT) * HAND, -0.70 * HAND), "l": (7.0 * HAND, -PALM * HAND, -0.70 * HAND)}
+THUMB = {"r": (26, 46, 70, 26, 34), "l": (40, 30, 60, 12, 14)}  # where the thumb is first looked for
 
 
 def into(frame, p, side):
@@ -38,16 +45,24 @@ def way(frame, n, side):
 
 
 @functools.lru_cache(None)
-def fist():
-    """The hand closed on an upright grip of its own."""
+def fist(side):
+    """The hand closed on what it holds: the right round an upright grip, the left under a fore-end,
+    the fingers up its far side and the thumb up the near one."""
     at = np.eye(4)[:3]
-    mid = np.array((-GRIP[2], GRIP[0], GRIP[1])) / HAND
+    g = np.array(GRIP[side]) / HAND
+    mid = np.array((-g[2], g[0], g[1]))
+    t = np.radians(SLANT[side])
 
     def gap(p):
-        return np.hypot(p[:, 1] - mid[1], p[:, 2] - mid[2]) - HILT
+        q = p - mid
+        across = q[:, 0] * np.sin(t) + q[:, 1] * np.cos(t)
+        if side == "r":
+            return np.hypot(across, q[:, 2]) - HILT
+        e = np.stack((np.abs(across) - FORE, np.maximum(q[:, 2], -9.0 - q[:, 2])), 1) + 1.0
+        return np.linalg.norm(np.maximum(e, 0), axis=1) + np.minimum(e.max(1), 0) - 1.0
 
     fingers = [hp.close(i, at, gap, 0.0) for i in range(4)]
-    thumb, _ = hp.place_thumb(at, gap, fingers, (26, 46, 70, 26, 34))
+    thumb, _ = hp.place_thumb(at, gap, fingers, THUMB[side])
     hold = hp.Hold(at, fingers, thumb)
     return hold, hs.shape(hold), functools.partial(hs.dress, hold)
 
@@ -83,7 +98,7 @@ class Arms:
 
     def glove(self, p, side):
         q = into(self.at_hand, p, side).astype(F) / HAND
-        hold, shape, _ = fist()
+        hold, shape, _ = fist("l" if side > 0 else "r")
         return shape(q) * HAND, np.minimum(hs._buckle(q), hs._studs(q, hold.studs)) < 0.05
 
     def folds(self, p, side):
@@ -107,7 +122,7 @@ class Arms:
             if piece == "arm":
                 out = out + self.fore.dress(r, m)[1]
             elif piece == "fist":
-                out = out + fist()[2](r, m)[1]
+                out = out + fist("l" if side > 0 else "r")[2](r, m)[1]
             else:
                 s = np.arctan2(r[:, 0], r[:, 2]) * arm_sculpt.ROUND
                 out = out + arm_sculpt._sleeve(r, r[:, 1], s, None)[1]
