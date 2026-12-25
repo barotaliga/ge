@@ -111,6 +111,7 @@ TEST(a_flash_parked_behind_the_eye_is_taken_off_and_the_gun_kept) {
   // The gun ahead of the eye, and a flash that leaps from behind it.
   m.st = {0.1f, 0.5f, 0.1f, 0.5f, 0.1f, 0.5f, 0.9f, 0.5f, 0.9f, 0.5f, 0.9f, 0.5f};
   m.indices = {0, 1, 2, 3, 4, 5};
+  m.source_vertex = {0, 1, 2, 3, 4, 5};
   m.surfaces.emplace_back().index_count = 6;
   m.frames.emplace_back().positions = {10,  0, 0, 12,  0, 0, 12,  1, 0,
                                        -50, 0, 0, -50, 1, 0, -50, 0, 1};
