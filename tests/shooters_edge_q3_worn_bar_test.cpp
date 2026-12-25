@@ -126,6 +126,9 @@ TEST(quake_iii_arenas_player_in_quake_iis_bar) {
   hud::Q3HudMemory memory;
   cl::Q3OverMemory kept;
   cl::q3_over_step(kept, *wear, me, memory, 1000, 1);
+  // The model each number is in the hand: the lender's own file.
+  CHECK(kept.status.lent.held[size_t(gc::kQ3PlasmaGun)] == "models/weapons/v_hyperb/tris.md2");
+  CHECK(kept.status.lent.held[0].empty());
   memory.pickup_item = item_named("item_health");
   memory.pickup_since = 1500;
   cl::q3_over_step(kept, *wear, me, memory, 1500, 1.5);

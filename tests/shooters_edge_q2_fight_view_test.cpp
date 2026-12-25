@@ -248,6 +248,24 @@ TEST(aimfix_turns_a_shot_from_the_gun_onto_the_point_the_eye_looks_at) {
             std::to_string(aimed.y) + " " + std::to_string(aimed.z));
 }
 
+// The gun is held on the side the player's `hand` says: 0 right of the eye, 1 left, 2 under it.
+TEST(a_shot_leaves_the_gun_on_the_side_the_hand_setting_says) {
+  const auto across = [](const char* hand) {
+    auto a = facing(200);
+    a->s().clients[0].userinfo = {{"hand", hand}};
+    give(*a, sv::SqWeapon::rocket_launcher, 5);
+    run(*a, 1, sh::kButtonAttack);
+    const float eye = static_cast<float>(a->s().players[0].move.origin[1]) * 0.125f;
+    for (const sv::Q2Missile& m : a->s().missiles)
+      if (m.live) return m.origin.y - eye;
+    CHECK_MSG(false, "no rocket in flight");
+    return 0.0f;
+  };
+  CHECK(across("0") == -8);  // facing +x, right is -y
+  CHECK(across("1") == 8);
+  CHECK(across("2") == 0);
+}
+
 // `sv_maxvelocity` holds a thrown thing's speed along each axis.
 TEST(sv_maxvelocity_holds_each_axis_of_a_thrown_things_speed) {
   auto a = arena();

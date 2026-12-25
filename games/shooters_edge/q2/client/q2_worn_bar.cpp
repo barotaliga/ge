@@ -270,7 +270,19 @@ hud::Status worn_status(const server::Q2Server& sq, double t) {
     for (int k = 0; k < server::sq_arsenal_size(b.worn); k++) {
       const server::SqAmmo rounds = server::kSqWeapons[size_t(first + k)].ammo;
       s.lent.ammo[size_t(k) + 1] = rounds == SqAmmo::none ? -1 : ammo(rounds);
+      s.lent.held[size_t(k) + 1] = server::kSqWeapons[size_t(first + k)].view_model;
       if (server::sq_holds(b, first + k)) s.lent.carried |= 1u << (k + 1);
+    }
+  } else if (sq.lent != nullptr) {  // a lender's, in the places of the game's own
+    s.lent.set = true;
+    const int places = std::min(server::kSqArenaFirst, int(s.lent.held.size()) - 1);
+    s.lent.in_hand = w < places ? w + 1 : 0;
+    for (int k = 0; k < places; k++) {
+      const server::SqWeaponRow& r = server::kSqWeapons[size_t(k)];
+      const server::SqLentArm* arm = server::sq_lent_arm(sq.lent, k);
+      s.lent.ammo[size_t(k) + 1] = r.ammo == SqAmmo::none ? -1 : ammo(r.ammo);
+      s.lent.held[size_t(k) + 1] = arm != nullptr ? arm->row->held : std::string_view(r.view_model);
+      if (server::sq_holds(b, k)) s.lent.carried |= 1u << (k + 1);
     }
   }
   const double now = sq.level_time;

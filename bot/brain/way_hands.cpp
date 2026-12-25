@@ -918,7 +918,7 @@ void way_blast_steps(WayThrough& w, const Fighter& f, const MapNav& nav,
 
 bool way_dry(const Fighter& f, const Stats& now) {
   for (const BotWeapon& bw : f.arsenal->weapons)
-    if (bw.ammo >= 0 && spends(f, now, bw)) return false;
+    if ((bw.ammo >= 0 || endless(bw)) && spends(f, now, bw)) return false;
   return true;
 }
 
@@ -940,7 +940,8 @@ void way_axe_place(const WayThrough& w, const Fighter& f, const NavGraph& g, con
 bool way_out_of_shot(const Fighter& f, const Stats& now, const WayStep& step) {
   if (step.button < 0 || step.node < 0 || f.bot.pilot.pilot.g == nullptr) return false;
   for (const BotWeapon& bw : f.arsenal->weapons)
-    if (bw.ammo >= 0 && bw.curve != WeaponCurve::lob && loaded(now, bw)) return false;
+    if ((bw.ammo >= 0 || endless(bw)) && bw.curve != WeaponCurve::lob && loaded(now, bw))
+      return false;
   const NavGraph& g = *f.bot.pilot.pilot.g;
   return dist(g.nodes[static_cast<size_t>(step.node)].origin,
               f.button_spots[static_cast<size_t>(step.button)].at) > kAxe;

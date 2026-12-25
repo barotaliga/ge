@@ -141,7 +141,10 @@ struct MaterialView {
   float eye[3] = {};
   float pitch = 0, yaw = 0, roll = 0;  // degrees
   float fov_x = 90, fov_y = 73.74f;    // degrees
-  float seconds = 0;                   // the materials' clock
+  // The picture moved up by this share of half its height, its lens the same: a view whose middle
+  // is over a status bar (0: none).
+  float shift_y = 0;
+  float seconds = 0;  // the materials' clock
   // The materials swapped now (a row twice: the first holds). A swap to or from a sky is not
   // drawn: the run keeps its own.
   std::span<const MaterialSwap> swaps;

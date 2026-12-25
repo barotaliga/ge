@@ -392,7 +392,8 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   }
   // The hand's flash lit (r_muzzleflash 1), its fire (r_muzzleflash_smoke) and cases (r_shells).
   cl::hand_fx(fx_state, set.fire, hand, picture.muzzle_flash == 1, view.time_s, drawn_t, fx,
-              &listen.sounds, cl::kMostListenSounds);
+              &listen.sounds, cl::kMostListenSounds,
+              view_settings.classic ? cl::held_name(set.names, hand) : std::string_view());
   cl::own_muzzle_fx(r.late.own_hand, cl::fx_of(adapter.game->id), cl::world_own_muzzle(world.get()),
                     view, fx_state, fx);
   overlay.begin(w, h);

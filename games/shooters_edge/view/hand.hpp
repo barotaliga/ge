@@ -247,7 +247,7 @@ struct HandInput {
   // The game sends the gun's own sway (`place.game_turn`, `place.game_shift_m`): ours, the lag
   // behind a turn and the swing across, is set aside so it is not swayed twice.
   bool game_sway = false;
-  // Quake's own view (not Quake II's or Quake III Arena's): in the classic look the weapon is
+  // The weapon is Quake's, whichever game's rules hold it: in the classic look it is
   // lifted along the world's up and keeps the world's roll (ViewSettings::classic_lift).
   bool quake = false;
   // The game's rules load its weapons: the `reload` clip is drawn at the share `reload` of its run

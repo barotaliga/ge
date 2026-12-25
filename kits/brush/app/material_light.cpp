@@ -165,13 +165,19 @@ std::vector<LightSurface> light_surfaces(const Map& map, const MaterialScene& sc
   return out;
 }
 
-void view_edges(const SceneEye& eye, float fov_x, float fov_y, float out[4][4]) {
+float edge_lean(int edge, float fov_x, float fov_y, float shift_y) {
   constexpr float kHalfDegree = 3.14159265358979323846f / 360.0f;
-  const float half[2] = {fov_x * kHalfDegree, fov_y * kHalfDegree};
+  const float half = (edge < 2 ? fov_x : fov_y) * kHalfDegree;
+  if (edge < 2 || shift_y == 0) return half;
+  return std::atan(std::tan(half) * (edge == 2 ? 1 + shift_y : 1 - shift_y));
+}
+
+void view_edges(const SceneEye& eye, float fov_x, float fov_y, float out[4][4], float shift_y) {
   const float* across[2] = {eye.left, eye.up};
   for (int e = 0; e < 4; ++e) {
-    const float lean = std::sin(half[e / 2]);
-    const float out_by = std::cos(half[e / 2]) * (e % 2 == 0 ? 1.0f : -1.0f);
+    const float half = edge_lean(e, fov_x, fov_y, shift_y);
+    const float lean = std::sin(half);
+    const float out_by = std::cos(half) * (e % 2 == 0 ? 1.0f : -1.0f);
     for (int k = 0; k < 3; ++k) out[e][k] = eye.ahead[k] * lean + across[e / 2][k] * out_by;
     out[e][3] = dot3(eye.at, out[e]);
   }

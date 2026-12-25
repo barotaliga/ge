@@ -191,7 +191,7 @@ void await_transfer(Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, 
   const float d = across(s.origin, P);
   if ((d > kThere || lat > kOnLine || lat < -kOnLine) && across({}, s.velocity) < kStep &&
       !coasts_to(s, P, d))
-    step_back(p, s, P, down, msec, w);
+    step_back(p, s, P, down, msec, false, w);
 }
 
 bool transfer_hop(Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b, int msec,

@@ -1404,9 +1404,11 @@ void hear_fx(FxFrame& fx, std::vector<DemoSound>& into, std::size_t most = SIZE_
 // The player's own hand this frame, in every mode (a map played here, a server joined, a demo):
 // its lit flash (`lit`: r_muzzleflash 1), its muzzle fire (`fire_held`, r_muzzleflash_smoke), its
 // spent cases (`held_cases`, r_shells) and their landings heard (`hear_fx` into `heard`, at most
-// `most` there; null: left in `fx` for the caller's own hearing).
+// `most` there; null: left in `fx` for the caller's own hearing). `model`: the weapon's own file in
+// the classic look, whose flash lights the room in its game's colour (`shot_colour`); empty: white.
 void hand_fx(FxState& s, HeldFire& f, const view::HandFrame& hand, bool lit, double now_s, double t,
-             FxFrame& fx, std::vector<DemoSound>* heard = nullptr, std::size_t most = SIZE_MAX);
+             FxFrame& fx, std::vector<DemoSound>* heard = nullptr, std::size_t most = SIZE_MAX,
+             std::string_view model = {});
 
 // THE MOMENT'S LIGHTS AS A FRAME DRAWS THEM: `lights` as they are, or copied into `keep` and
 // changed there: in the modern look (`modern`) a gun's flash (effects::kLightMuzzle) boosted by
