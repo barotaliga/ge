@@ -976,6 +976,7 @@ void RtcwThings::add_worn_item(const ThingsFrame& f, const RtcwWornModel& lies,
 void RtcwThings::add_missile(const ThingsFrame& f, const RtcwWornThing& worn,
                              const RtcwSceneModel& told) {
   const RtcwWornLook& look = *worn.look;
+  if (rtcw_shared_ball(look, effects_.shared)) return;
   RtcwSceneModel at = told;
   at.frame = at.before = 0;
   if (look.glows) {  // its square's front looks along the first axis
@@ -1297,7 +1298,7 @@ void RtcwThings::step_trails(const ThingsFrame& f, const RtcwScene& scene, const
   const auto wet = [this](const float(&at)[3]) {
     return (tracer_->contents(at) & gc::kRtcwMaskWater) != 0;
   };
-  rtcw_own_flights(scene.flights, effects_.shared, &flights_);
+  rtcw_own_flights(scene.flights, scene.worn, effects_.shared, &flights_);
   step_rtcw_trails(air_.trails, flights_, scene.time_ms, dice_, wet);
   for (RtcwWispBody& body : wisp_bodies_) {
     if (!body.mouth) continue;

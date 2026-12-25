@@ -178,14 +178,34 @@ void tell_hits(const RtcwScene& scene, const RtcwFxFrom& from, DemoFx& fx) {
   fx.game_flown = std::move(heard);
 }
 
+const RtcwWornLook* sent_by(const gc::RtcwWorn* wears, const RtcwSceneFlight& f) {
+  return f.worn == 0 ? nullptr : rtcw_worn_look(wears, f.worn);
+}
+
+// An older game's nail or ball of light, as its own game tells the shared effects of it.
+void tell_ball(const RtcwSceneFlight& f, RtcwWornBall ball, DemoFx& fx) {
+  Missile& m = fx.missiles.emplace_back();
+  m.entity = f.entity;
+  m.origin = vec(f.origin);
+  m.plasma = ball == RtcwWornBall::kPlasma;
+  m.bolt = m.plasma || ball == RtcwWornBall::kBolt;
+  m.bfg = ball == RtcwWornBall::kCannon || ball == RtcwWornBall::kGreatPlasma;
+  m.trail_only = m.plasma || ball == RtcwWornBall::kGreatPlasma;
+}
+
 void tell_flights(const RtcwScene& scene, DemoFx& fx) {
   for (const RtcwSceneFlight& f : scene.flights) {
+    if (const RtcwWornLook* look = sent_by(scene.worn, f);
+        look != nullptr && look->ball != RtcwWornBall::kNone) {
+      tell_ball(f, look->ball, fx);
+      continue;
+    }
     if (f.trail != RtcwTrailKind::kSmoke && f.trail != RtcwTrailKind::kRibbon) continue;
     Missile& m = fx.missiles.emplace_back();
     m.entity = f.entity;
     m.origin = vec(f.origin);
     m.rocket = true;
-    const RtcwWornLook* look = f.worn == 0 ? nullptr : rtcw_worn_look(scene.worn, f.worn);
+    const RtcwWornLook* look = sent_by(scene.worn, f);
     m.grenade = look != nullptr ? !look->bounce.empty() : f.trail == RtcwTrailKind::kRibbon;
   }
 }
@@ -267,13 +287,19 @@ void rtcw_effects_frame(const DemoState& s, DemoFx& fx) {
                 fx);
 }
 
-void rtcw_own_flights(std::span<const RtcwSceneFlight> all, const RtcwShared& shared,
-                      std::vector<RtcwSceneFlight>* own) {
+bool rtcw_shared_ball(const RtcwWornLook& look, const RtcwShared& shared) {
+  return shared.trails && (look.ball == RtcwWornBall::kBolt || look.ball == RtcwWornBall::kCannon);
+}
+
+void rtcw_own_flights(std::span<const RtcwSceneFlight> all, const gc::RtcwWorn* wears,
+                      const RtcwShared& shared, std::vector<RtcwSceneFlight>* own) {
   own->assign(all.begin(), all.end());
   for (RtcwSceneFlight& f : *own)
     if (f.worn != 0) f.trail = RtcwTrailKind::kNone;
   if (!shared.trails) return;
-  std::erase_if(*own, [](const RtcwSceneFlight& f) {
+  std::erase_if(*own, [&](const RtcwSceneFlight& f) {
+    const RtcwWornLook* look = sent_by(wears, f);
+    if (look != nullptr && rtcw_shared_ball(*look, shared)) return true;
     return f.trail == RtcwTrailKind::kSmoke || f.trail == RtcwTrailKind::kRibbon;
   });
 }

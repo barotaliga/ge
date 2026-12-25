@@ -441,7 +441,9 @@ const RtcwWornLook* worn_sender(const RtcwSceneIn& in, const RtcwEntityState& s)
 
 void add_worn_flight(Told& t, const RtcwWornLook& look) {
   constexpr float kLit = 200;
-  if (!look.smokes && look.shines[0] + look.shines[1] + look.shines[2] <= 0) return;
+  if (!look.smokes && look.ball == RtcwWornBall::kNone &&
+      look.shines[0] + look.shines[1] + look.shines[2] <= 0)
+    return;
   RtcwSceneFlight& f = t.out.flights.emplace_back();
   f.entity = t.s.number;
   f.worn = t.s.weapon;
