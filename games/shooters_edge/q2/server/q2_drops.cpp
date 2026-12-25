@@ -15,6 +15,7 @@
 
 #include "brush/trace.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_fight_kit.hpp"
 #include "shooters_edge/q2/server/q2_gz.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_powers.hpp"
@@ -297,7 +298,7 @@ void fight_touch_drops(Q2Server& s, int slot) {
     }
     d.live = false;
     p.taken.push_back(d.item);
-    sound(s, slot + 1, at, it.sound);
+    fight_taken_sound(s, slot, d.item);
     if (!power) fight_took(s, slot, d.item, grenades);
   }
 }

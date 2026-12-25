@@ -36,7 +36,7 @@ constexpr double kRiseSlack_s = 2;     // out of the water this long past the ri
 constexpr double kSurfaceRetry_s = 6;  // a rise given up is not tried again for this long
 constexpr float kSwim = 150;           // a swimmer gets on about this fast, units/s
 constexpr double kBreath_s = 12;       // drowning starts once the head has been under this long
-constexpr int kGaspShare = 3;          // of his health, one part of so many spent on a way worth it
+constexpr int kGaspShare = 2;          // of his health, one part of so many spent on a way worth it
 constexpr float kAirReach = 128;       // air up a gap this far to the side of the head is found too
 constexpr double kDiveMost_s = 8;      // no dive whose swim is longer than this
 constexpr double kDiveLate_s = 3;      // a dive this far behind its swim's time is given up
@@ -109,7 +109,8 @@ bool water_way(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, 
                ge::ai::Why* why, sh::Vec3f& way);
 
 // How long past `kBreath_s` a campaign's swimmer with `health` goes on without air, s: drowning
-// takes 2, 4, 6... a second, n (n + 1) in n seconds, and he spends a third of what he has.
+// takes 2, 4, 6... a second, n (n + 1) in n seconds, and he spends half of what he has (jail4's
+// pipe takes 17.4 s; a third let him go on for 17, and he turned back in it time after time).
 inline double gasp_s(float health) {
   int n = 0;
   while (static_cast<float>((n + 1) * (n + 2) * kGaspShare) <= health) n++;

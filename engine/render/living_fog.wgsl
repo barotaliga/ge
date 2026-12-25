@@ -294,7 +294,9 @@ fn light_froxel(id: vec3u, last: vec4f, due: bool) {
     guests *= info.sizes_c.z;
     var still = dot(lit, kLuma);
     if (!due) {
-      still = dot(last.rgb, kLuma) / (white_luminance() * max(dot(fa.tint.rgb, kLuma), 0.01));
+      let lamps = last.rgb - fog_sky(lobes, d) * max(last.a, 0.0) * fa.sky_tint.rgb;
+      still = max(dot(lamps, kLuma), 0.0) /
+              (white_luminance() * max(dot(fa.tint.rgb, kLuma), 0.01));
     }
     let more = 1.0 + info.sizes_c.w * 0.06 / (0.06 + still + dot(guests, kLuma));
     let white = white_luminance() * more;
@@ -303,7 +305,7 @@ fn light_froxel(id: vec3u, last: vec4f, due: bool) {
   }
   if (due) {
     let sky = fog_sky(lobes, d);
-    let live = (sky * open + lit) * fa.tint.rgb;
+    let live = sky * open * fa.sky_tint.rgb + lit * fa.tint.rgb;
     let flat_light = frame.flat_fog[0].rgb * white_luminance();
     var out = vec4f(min(mix(flat_light, live, fa.look.w), vec3f(30000.0)), open);
     if (last.a >= 0.0) {

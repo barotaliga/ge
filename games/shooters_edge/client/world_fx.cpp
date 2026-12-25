@@ -541,6 +541,8 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
     s.treads.clear();
     s.marked = nullptr;
     s.beams.clear();
+    s.lent_shots.clear();
+    s.lent_bolts.clear();
     s.game_fx.reset();
   }
   for (; s.explosions_seen < l.explosions.size(); s.explosions_seen++) {
@@ -559,11 +561,12 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
     const bool no_ball = says.no_ball;
     if (s.on.explosions) {
       burn_blast(l, s, l.explosions[s.explosions_seen], says, t, out);
-    } else if (l.arms_fx->classic_blast(s, code, l.explosions[s.explosions_seen], p, no_specks, t,
+    } else if (take_lent_blast(l, s, l.explosions[s.explosions_seen], out) ||
+               l.arms_fx->classic_blast(s, code, l.explosions[s.explosions_seen], p, no_specks, t,
                                         out)) {
-      // the game's own: its specks, its ball or burst and its light
+      // the lending game's, or the game's own: its specks, its ball or burst and its light
     } else if (no_specks || !throw_scripted(s, "explosion", p, kUpWay, 1, -1e9, t, out)) {
-      if (!no_specks) fx::explosion(p, s.seed++, s.palette, &out.births);
+      if (!no_specks) fx::explosion(p, s.seed++, first_shades(s), &out.births);
       s.lit.push_back({at, t, l.explosions[s.explosions_seen], no_ball});  // its light, its sprite
     }
     if (s.on.blood) blast_blood(l, s, l.explosions[s.explosions_seen], t, out);
@@ -605,7 +608,7 @@ void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& o
       for (const Warp& w : s.began) {
         double p[3];
         put(engine_point(w.at), p);
-        fx::teleport_splash(p, s.seed++, s.palette, &out.births);
+        fx::teleport_splash(p, s.seed++, first_shades(s), &out.births);
       }
     }
     s.leaving.clear();
@@ -648,10 +651,10 @@ void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& o
     for (const Warp& w : s.warps.live)
       if (w.arriving && own > 0 && w.entity == own) out.arrival_s = t - w.t0;
     if (out.arrival_s >= 0) {
-      if (s.palette.size() >= 768) {
+      if (const std::vector<uint8_t>& fog = first_shades(s); fog.size() >= 768) {
         const size_t i = size_t{14} * 3;
-        const double hi = std::max({s.palette[i], s.palette[i + 1], s.palette[i + 2], uint8_t{1}});
-        for (int k = 0; k < 3; ++k) out.arrival_tint[k] = s.palette[i + size_t(k)] / hi;
+        const double hi = std::max({fog[i], fog[i + 1], fog[i + 2], uint8_t{1}});
+        for (int k = 0; k < 3; ++k) out.arrival_tint[k] = fog[i + size_t(k)] / hi;
       } else {
         for (double& c : out.arrival_tint) c = 1;
       }
@@ -693,6 +696,9 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   out.game_bodies = l.game_bodies;
   out.own_entity = l.own;
   out.hand_tip_drawn = false;  // until the hand is drawn (hand_fx)
+  out.lent_hand = {};          // until it is lent (lent_hand.hpp)
+  out.lent_hits.clear();
+  out.whole = l.server != nullptr;
   // The local player as the world would place him: unseen in his own eyes, his shadow still his
   // (and his figure from behind). Drawn between frames with the rest, so his shadow lies under
   // the eye the picture is drawn from (present.cpp's, one server frame behind) and his limbs flow.
@@ -712,6 +718,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   out.body = l.body;
   if (l.body.on && out.has_self) out.models.push_back(own_body_figure(out.self, l.body));
   step_fx_effects(l, s, t, out);
+  step_lent_shots(l, s, t, out);
   step_fx_creatures(l, s, t, out);
   step_fx_fire(l, s, t, dt, out);
   step_fx_lights(l, s, t, dt, out);

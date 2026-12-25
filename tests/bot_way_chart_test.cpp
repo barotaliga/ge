@@ -139,6 +139,55 @@ TEST(a_field_back_on_before_a_stop_is_turned_off_again) {
   CHECK(!w->steps[0].ever);
 }
 
+// Waste 1's chart, met twice in its unit: a way out in the middle, and the next visit's after it.
+TEST(the_stops_past_this_visits_way_out_wait_for_the_next) {
+  auto nav = std::make_unique<sb::MapNav>();
+  row(*nav);
+  auto f = std::make_unique<sb::Fighter>();
+  auto w = std::make_unique<sb::WayThrough>();
+  w->steps = {step(sb::WayKind::trigger, {0, 0, 24}, 0), step(sb::WayKind::exit, {200, 0, 24}, 1),
+              step(sb::WayKind::trigger, {400, 0, 24}, 2)};
+  w->chart = {0, 1, 2};
+  sb::way_parts::reach_past(nav->graph, 0, {}, std::vector<int32_t>(3, -1), {}, w->search);
+  CHECK(sb::way_chart_step(*w, *f, 1) == 0);
+  CHECK(!sb::way_chart_over(*w));
+  w->steps[0].done = true;
+  CHECK(sb::way_chart_step(*w, *f, 1) == -1);
+  CHECK(sb::way_chart_over(*w));
+  // Left by it before: on to the next visit's.
+  w->steps[1].revisit = true;
+  CHECK(sb::way_chart_step(*w, *f, 1) == 2);
+  CHECK(!sb::way_chart_over(*w));
+}
+
+TEST(a_way_out_named_twice_is_the_way_on_for_two_visits) {
+  // jail2's to jail3: he comes back for the console, and leaves by it again, not for jail1.
+  auto nav = std::make_unique<sb::MapNav>();
+  row(*nav);
+  auto f = std::make_unique<sb::Fighter>();
+  std::vector<sb::ChartStop> stops(3);
+  stops[0].kind = stops[2].kind = sb::WayKind::exit;
+  stops[0].at = stops[2].at = {200, 0, 24};
+  stops[1].at = {400, 0, 24};
+  for (int times = 0; times <= 2; times++) {
+    auto w = std::make_unique<sb::WayThrough>();
+    w->steps = {step(sb::WayKind::exit, {0, 0, 24}, 0), step(sb::WayKind::exit, {200, 0, 24}, 1),
+                step(sb::WayKind::trigger, {400, 0, 24}, 2)};
+    w->steps[0].revisit = w->steps[1].revisit = true;
+    for (int k = 0; k < times; k++)
+      sb::way_parts::way_note_other_door({"jail3$b"}, "jail3$b", w->steps[1]);
+    CHECK(w->steps[1].left_by == times);
+    sb::way_chart_apply(*w, *f, *nav, stops);
+    CHECK(w->steps[0].revisit);
+    CHECK(w->steps[1].revisit == (times == 2));
+    CHECK(w->chart_out == (times == 0 ? 0 : times == 1 ? 2 : -1));
+    // The first time out at once; the second, what stands between the two names first.
+    sb::way_parts::reach_past(nav->graph, 0, {}, std::vector<int32_t>(3, -1), {}, w->search);
+    CHECK(sb::way_chart_step(*w, *f, 1) == (times == 0 ? -1 : 2));
+    CHECK(sb::way_chart_over(*w) == (times == 0));
+  }
+}
+
 TEST(a_way_out_the_plan_leaves_by_another_step_is_no_stop) {
   auto nav = std::make_unique<sb::MapNav>();
   row(*nav);

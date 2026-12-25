@@ -560,3 +560,18 @@ TEST(another_games_map_is_played_while_the_remix_is_on) {
   CHECK(!m.serve().rules.set.foreign && !told_remix());
   CHECK(m.serve().rules.set.game_type == ge::classic::kRtcwGameStopwatch);
 }
+
+TEST(who_joins_is_told_that_the_things_look_like_ours_only_when_it_is_set) {
+  const fs::path root = write_maps("ge_rtcw_match_looks");
+  for (const bool ours : {false, true}) {
+    gs::ServerConfig c = on(root);
+    if (ours) c.rules["cr_items_look"] = "se";
+    Match m(c);
+    if (m.game == nullptr) return;
+    std::string info;
+    m.serve().rules_info_pairs(info);
+    CHECK((info.find("\\cr_items_look\\se") != std::string::npos) == ours);
+    CHECK((info.find("\\cr_enabled\\1") != std::string::npos) == ours);
+    CHECK(!m.serve().rules.set.foreign);
+  }
+}

@@ -62,6 +62,7 @@
 #include "shooters_edge/classic/own_figure.hpp"
 #include "shooters_edge/classic/own_items.hpp"
 #include "shooters_edge/classic/own_weapons.hpp"
+#include "shooters_edge/client/both_palettes.hpp"
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -318,7 +319,11 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     const std::span<const uint8_t> other = game_palette(files, other_store, *from);
     if (other.size() >= 768) map_palette.assign(other.begin(), other.end());
   }
-  r->speck_palette = palette_copy;  // the classic specks' colours (classic_particles.hpp)
+  // The classic specks' colours (classic_particles.hpp). Their numbers are always Quake's, so
+  // with another paletted game's files open beside (classic remix) they are painted by Quake's.
+  r->speck_palette = read_both_palettes(files).first;
+  r->lent_specks = !r->speck_palette.empty();
+  if (!r->lent_specks) r->speck_palette = palette_copy;
   if (grey.empty() && game.game->palette_look) r->grade_palette = palette_copy;
   if (!r->grade_palette.empty())
     r->classic_grade =
@@ -413,6 +418,14 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
       make_things = fx_of(m->id).make_things;
     }
   }
+  // A game with none, its rules wearing another's (`cr_items`): that game's, lent to them.
+  const std::span<const std::string> listed = models.listed.empty() ? models.names : models.listed;
+  const GameAdapter* lender = &game;
+  for (const ClientModule* m : client_modules()) {
+    const FxModule& fx = fx_of(m->id);
+    if (make_things != nullptr || m->adapter == nullptr || fx.lends == nullptr) continue;
+    if (fx.lends(listed)) make_things = fx.lend_things, lender = &m->adapter();
+  }
   // A 46 map's come by its materials, made for the look the world is read in; one another game
   // plays has no classic picture (that game's figures are the engine's own to draw).
   const bool foreign = !map.from_game.empty();
@@ -431,7 +444,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (by_materials) source.picture_gamma = material_look.picture_gamma;
   if (!by_materials && make_things != nullptr)
     r->materials =
-        read_things_materials(files, map.name, picture.q3fx.flame_pace, material_look, game);
+        read_things_materials(files, map.name, picture.q3fx.flame_pace, material_look, *lender);
   // The 3D-card renderers' own mips beside the map's, for the classic look under `vid_ref gl`
   // alone: a second set of every texture, asked for again by `world_reads_differ`.
   {
@@ -537,8 +550,8 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
                              : living_skies(r->scene.map, pictures, map_palette);
   if (r->materials &&
       !read_materials_scene(*r->materials, files, r->scene.map, r->own, error, make_things,
-                            models.figures, models.listed.empty() ? models.names : models.listed,
-                            picture.ce.models ? &caches : nullptr, r->own_items, r->own_weapons)) {
+                            models.figures, listed, picture.ce.models ? &caches : nullptr,
+                            r->own_items, r->own_weapons)) {
     error = "the map " + map.name + " cannot be drawn by its materials: " + error;
     return nullptr;
   }

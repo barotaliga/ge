@@ -804,6 +804,7 @@ void run(gl::Lab& lab) {
     shooters_edge::look::Picture picture;
     picture.classic = classic;
     picture.all_figures = figure_of(lab.arg("figures"));
+    picture.own_things = lab.arg("items") == "se";
     ge::console::Console con;
     cl::add_rtcw_map_cvars(con.cvars(), picture.q3fx);
     cl::add_rtcw_blood_cvar(con.cvars(), picture.q3fx);
@@ -939,6 +940,7 @@ const gl::LabSpec kSpec{
          "half a second before the end a missile of this weapon number is sent off, or eight "
          "rounds"},
         {"wear", "", "whose weapons the players' fire as: q1, q2 or q3; empty: their own"},
+        {"items", "", "se: weapons and items look as Shooter's Edge's own (`cr_items se`)"},
         {"figures", "", "who every player is drawn as: q1, q2 or q3 (with --remix)"},
         {"map-of", "", "the game --map is of: q1, q2 or q3 (with --remix); empty: this one"},
         {"monsters", "", "whose monsters stand for the enemies: q1 or q2; empty: its own"},

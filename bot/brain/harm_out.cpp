@@ -66,7 +66,8 @@ float leaves_harm(const Pilot& p, sh::Vec3f at) {
   return -1;
 }
 
-// Whether his route goes through slime opened for wading, here or within a few legs.
+}  // namespace
+
 bool wades(const Pilot& p) {
   for (size_t k = p.k; k < p.route.size() && k <= p.k + kLegsOut; k++) {
     const auto n = static_cast<size_t>(p.route[k]);
@@ -74,8 +75,6 @@ bool wades(const Pilot& p) {
   }
   return false;
 }
-
-}  // namespace
 
 std::vector<int32_t> islets(const NavGraph& g, std::span<const int32_t> got_up) {
   std::vector<int32_t> out;
@@ -143,8 +142,8 @@ bool harm_out(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd) 
     return false;
   }
   if (leaping && f.shore < 0 && f.dive.empty()) return false;
-  // Slime to the ankles waded on purpose (nav_breakout.hpp `nav_wade`): his way goes on through it.
-  if (self.waterlevel <= 1 && wades(p)) {
+  // Slime to the waist waded on purpose (nav_breakout.hpp `nav_wade`): his way goes on through it.
+  if (self.waterlevel <= 2 && wades(p)) {
     f.shore = -1;
     f.harm_since = t;
     return false;

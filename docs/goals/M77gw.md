@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **Return to Castle Wolfenstein's enemies in Quake and Quake II** (`cr_monsters rtcw`): a campaign's monsters become its soldiers, undead and machines, each with its own health, weapons, figure, sounds and way of deciding
 Exit: e1m1 and Quake II's first level played through their own rules against its enemies, with pictures; the record filled by its module, each row held to the module's tables by a test
 Labs: `se-remix-campaign --monsters=rtcw`, `se-client --remix-monsters=1 --remix-game=rtcw`
@@ -23,6 +23,7 @@ of `cr_items` (M77gg).
 - **Drawn**: heads, hats and belts by the campaign's skin files, checked on Quake's e1m1 (`se-client`) and Quake II's
   demo1 (`se-q2-deaths --remix=<folder> --kinds=ai_soldier`: he hunts, fires, dies). Mended on the way: a joined
   figure's frames all fell in one group, so every borrowed player (`cr_player`) stood in his first pose.
-- **Open**: a lent monster dies by its animation only (no fallen body under `v_ragdoll 1`); the module's rows (M77gx):
-  until then no RtCW enemy stands in a player's window, and the labs use the
-  three of `labs/lent_monsters_sample.hpp`.
+- **With the module's own rows** (M77gx): all eleven figures open from the packs, and soldier, officer, elite guard, zombie,
+  armoured zombie, loper, venom gunner and super soldier were seen in Quake's e1m1 to e1m7 or Quake II's demo levels.
+- **Left out**: a lent monster dies by its animation only (no fallen body under `v_ragdoll 1`). The blackguard, the
+  sniper and the proto soldier stand for monsters the free episodes hardly have, so only their figures were checked.

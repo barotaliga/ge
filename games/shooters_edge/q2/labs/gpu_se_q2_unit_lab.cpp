@@ -349,6 +349,7 @@ void run(gl::Lab& lab) {
   opt.partners.assign(
       static_cast<size_t>(std::clamp(static_cast<int>(lab.arg_num("partners")), 0, 3)),
       ge::shooterbots::AimSkill::expert);
+  opt.from = lab.arg("from");
   opt.beside = !lab.arg("beside").empty();
   opt.share_heals = lab.arg("share") != "0";
   opt.unstick = lab.arg("unstick") != "0";
@@ -596,6 +597,10 @@ const gl::LabSpec kSpec{
       "with --game, arrival: the map entered with the gear a playthrough brings "
       "(arrival_gear.hpp: the earlier maps' pickups, less their monsters' cost and 20% more); "
       "new: a new game's"},
+     {"from", "",
+      "the map he comes to --first from, where the spot after its $ does not name it "
+      "(city2$city2NL: "
+      "city1), so that he does not go back to it"},
      {"beside", "",
       "any value: he plays as a person would and the partners are helpers beside him (a hosted "
       "game's `addbot helper`: leashed to him, the exit his); a table of how they kept to him"},

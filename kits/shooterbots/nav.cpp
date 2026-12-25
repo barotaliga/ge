@@ -35,6 +35,7 @@ constexpr float kNearestUp = 64;   // nav_nearest's reach up and down, units
 // round him, a fall through space's open shaft took the dish's top 2700 away at his height for
 // his place, and the route from it steered him off the ledge he was falling onto.
 constexpr float kNearestTopAcross = 256;
+constexpr float kNearestFlood = 64, kNearestFloodUp = 40;  // of risen water's top, units
 constexpr int32_t kSwimUnder = 2;  // and a swimmer's swim node looked for this many cells down
 constexpr float kGapUp = 24;  // a floor this near the straight line between two nodes bridges it
 // A jump may land this short of its target on the target's floor (a stair's tread), units.
@@ -1064,7 +1065,7 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
 constexpr float kDeadNode = 64 * 64;
 
 int32_t nav_nearest(const NavGraph& g, Vec3f p) {
-  if ((g.cols == 0 || g.rows == 0) && g.swim_first < 0) return -1;
+  if ((g.cols == 0 || g.rows == 0) && g.swim_first < 0 && g.flood_first < 0) return -1;
   const int32_t ci = static_cast<int32_t>((p.x - g.lo.x) / g.set.spacing);
   const int32_t cj = static_cast<int32_t>((p.y - g.lo.y) / g.set.spacing);
   int32_t best = -1;
@@ -1120,11 +1121,25 @@ int32_t nav_nearest(const NavGraph& g, Vec3f p) {
       if (n >= 0 && g.nodes[static_cast<size_t>(n)].links > 0) {
         const Vec3f d = g.nodes[static_cast<size_t>(n)].origin - p;
         const float dd = dot(d, d);
-        if (best < 0 || dd < best_d) best = n;
+        if (best < 0 || dd < best_d) {
+          best = n;
+          best_d = dd;
+        }
         break;
       }
     }
   }
+  // A swimmer at the top of risen water (waste3's pit: he knew of no node there, and hung at its
+  // edge). Their grid is coarse, so one within its cell's half diagonal and a bit is his.
+  if (g.flood_first >= 0)
+    for (size_t n = static_cast<size_t>(g.flood_first); n < g.nodes.size(); n++) {
+      const Vec3f d = g.nodes[n].origin - p;
+      if (std::fabs(d.z) > kNearestFloodUp || !g.nodes[n].swim) continue;
+      const float dd = dot(d, d);
+      if (dd > kNearestFlood * kNearestFlood || (best >= 0 && dd >= best_d)) continue;
+      best = static_cast<int32_t>(n);
+      best_d = dd;
+    }
   return best;
 }
 

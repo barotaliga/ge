@@ -66,13 +66,19 @@ HullTrace brushes_trace(const Solid& s, Vec3f start, Vec3f end, Vec3f lo, Vec3f 
 }
 
 // What is at `p` in a brush model of either family.
+Vec3f in_model(const Solid& s, Vec3f p) {
+  return turned(s.angles) ? to_model(p - s.origin, s.angles) : p - s.origin;
+}
+
+int32_t solid_bits(const Solid& s, Vec3f p) {
+  const Vec3f q = in_model(s, p);
+  const float at[3] = {q.x, q.y, q.z};
+  return s.tracer->contents(at, s.model);
+}
+
 int solid_contents(const Solid& s, Vec3f p) {
-  const Vec3f q = turned(s.angles) ? to_model(p - s.origin, s.angles) : p - s.origin;
-  if (s.kind == SolidKind::brushes) {
-    const float at[3] = {q.x, q.y, q.z};
-    return contents_number(s.tracer->contents(at, s.model));
-  }
-  return point_contents(s.point_hull, q);
+  if (s.kind == SolidKind::brushes) return contents_number(solid_bits(s, p));
+  return point_contents(s.point_hull, in_model(s, p));
 }
 
 }  // namespace
@@ -164,6 +170,15 @@ int brush_contents(const MoveWorld& world, Vec3f p) {
     if (first == kContentsEmpty) first = c;
   }
   return first;
+}
+
+int32_t brush_bits_at(const MoveWorld& world, Vec3f p) {
+  int32_t bits = 0;
+  for (int i = 0; i < world.count; i++) {
+    const Solid& s = world.solids[i];
+    if (s.kind == SolidKind::brushes) bits |= solid_bits(s, p);
+  }
+  return bits;
 }
 
 HullTrace point_trace(const MoveWorld& world, Vec3f start, Vec3f end) {

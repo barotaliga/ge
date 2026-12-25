@@ -650,6 +650,27 @@ void fight_sound(Q2Server& s, int ent, sh::Vec3f at, const char* sample, float v
 void fight_item_sound(Q2Server& s, int slot, const char* sample) {
   body_sound(s, slot, kItemChannel, sample);
 }
+void fight_taken_sound(Q2Server& s, int slot, int item) {
+  const SqItem& it = kSqItems[item];
+  const std::string_view name = it.classname;
+  const char* sample = it.sound;
+  if (s.players[slot].body.worn == SqArsenal::arena) {  // the sounds of what it looks like
+    if (it.kind == SqKind::armour)
+      sample = name == "item_armor_shard" ? "misc/ar1_pkup.wav" : "misc/ar2_pkup.wav";
+    else if (name == "item_quad")
+      sample = "items/quaddamage.wav";
+    else if (name == "item_invulnerability" || name == "item_enviro")
+      sample = "items/protect.wav";
+  } else if (s.players[slot].body.worn == SqArsenal::quake) {  // its powers', each its own
+    if (name == "item_quad")
+      sample = "items/damage.wav";
+    else if (name == "item_invulnerability")
+      sample = "items/protect.wav";
+    else if (name == "item_enviro")
+      sample = "items/suit.wav";
+  }
+  if (sample != nullptr) fight_item_sound(s, slot, sample);
+}
 void fight_flash(Q2Server& s, int slot, int value) {
   muzzle_flash(s, slot, unpack(s.players[slot].move.origin), value);
 }

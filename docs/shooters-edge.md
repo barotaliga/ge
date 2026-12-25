@@ -1304,7 +1304,7 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   idle frame the rest, its firing frames the shot, `profiles::held_frames`), and another game's
   model keeps its skin's own colours (each picture through its own palette). The ammunition and
   health boxes take the other game's models and pickup sounds too (the rules' settings
-  `arsenal_ammo<n>`, `arsenal_health<n>` and `arsenal_pickup`: a model drawn about its middle is
+  `arsenal_ammo<n>`, `arsenal_health<n>`, `arsenal_power<n>`, `arsenal_pickup` and `arsenal_back`: a model drawn about its middle is
   stood in the middle of the item's box and raised as far as that game's items stand over the
   floor), and the HUD is the other game's own bar, its program run over the played game's status
   (`client/remix_bar.hpp`). Rules that name their things in code (Quake II's) wear the other

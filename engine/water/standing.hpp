@@ -30,6 +30,7 @@
 // ge:test tests/water_standing_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -43,6 +44,11 @@ inline constexpr double kStandingStep = 1.0 / 120;  // s
 inline constexpr size_t kMaxStandingDrops = 768;    // the oldest go first
 inline constexpr size_t kMaxStandingCrowns = 24;    // the oldest go first
 inline constexpr size_t kMaxStandingBodies = 4;     // the nearest are met
+
+inline constexpr double kStandingCrownLife = 0.62;  // s
+// A shape's height by which way a place lies from its middle: straight pieces once round.
+inline constexpr int kStandingTurns = 256;
+using StandingTurns = std::array<float, kStandingTurns + 2>;
 
 struct StandingSettings {
   double cell = 0.019;   // m, wider on a sheet of more than kStandingCells of them
@@ -74,7 +80,7 @@ struct StandingCrown {
   double wide = 0.05, high = 0.1;  // m, at its start; its tallest
   double side = 1;                 // the face it stands on
   double born = 0;                 // on the water's clock, s
-  double turn = 0;                 // where its points stand
+  StandingTurns points{};          // its height round about, of `high` (crown_points)
 };
 
 struct StandingWater {
@@ -123,6 +129,9 @@ void splash_standing(StandingWater& w, const StandingSplash& splash);
 
 // `dt` s on, with the bodies about it.
 void step_standing(StandingWater& w, double dt, std::span<const StandingBody> bodies);
+
+// A crown's points, uneven, turned by `turned` rad.
+void crown_points(double turned, StandingTurns& out);
 
 // Four numbers a cell, row by row from the foot: the height (m along z), its slopes along x and y,
 // and how far that water leans in toward the body it closes on (0..1).

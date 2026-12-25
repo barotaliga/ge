@@ -40,6 +40,7 @@ inline constexpr float kUpdraftHeld = 6;  // and held within this of the link's 
 inline constexpr float kPlatformBrake = 120;  // faster than this on a moving platform: keys let go
 // A ladder is left for its top node once the feet are within this of the top node's height, units.
 inline constexpr float kLadderOver = 8;
+inline constexpr float kLadderFootNear = 20;  // down one: standing within this of its foot node
 constexpr float kLadderAgain = 64;       // this far back from the best height: a climb begun anew
 inline constexpr float kAtFloor = 2;     // an elevator this near a floor's stop stands at it, units
 inline constexpr float kSwimPitch = 70;  // a swimmer's view pitched at most this far, degrees
@@ -149,6 +150,13 @@ inline bool hops_gaps(const Pilot& p) { return p.set.jumper.gaps || p.set.jumper
 bool runs_past(const Pilot& p, const PilotSense& s, int32_t ent);
 
 // THE ROUTE FOLLOWED (pilot_route.cpp).
+// Where a push or a teleporter is walked into from its node `from`: that node, or the middle of a
+// draught too narrow for a node to stand in (`NavGraph::drafts`): hangar2's rises 24 wide through a
+// hole 40 wide, and at the hole's edge it only pressed him to the ceiling beside it.
+Vec3f draft_middle(const NavGraph& g, Vec3f from);
+// Where the drop from node `a` to node `b` is let go from when it goes through a hole too narrow
+// for a node (`NavGraph::slits`), while he, at `at`, is still over it; else node `b`.
+Vec3f slit_middle(const NavGraph& g, int32_t a, int32_t b, Vec3f at);
 bool reached(const Pilot& p, const PilotSense& s, int32_t n);
 bool passed(const Pilot& p, const PilotSense& s, size_t k);
 bool nearer_on(const Pilot& p, const PilotSense& s);

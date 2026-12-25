@@ -7,6 +7,7 @@
 // ge:keywords item-touch
 // ge:skill shooter
 // ge:test tests/shooters_edge_q2_server_test.cpp
+#include "shooters_edge/q2/server/q2_fight_kit.hpp"
 #include "shooters_edge/q2/server/q2_lent_arms.hpp"
 #include "shooters_edge/q2/server/q2_own_arms.hpp"
 #include "shooters_edge/q2/server/q2_server_internal.hpp"
@@ -612,6 +613,7 @@ void touch_items(Q2Server& s, int slot) {
     }
     if (coop && item.classname == "key_power_cube") p.body.cubes |= cube;
     p.taken.push_back(item.item);
+    fight_taken_sound(s, slot, item.item);
     fight_took(s, slot, item.item, grenades);
     if (stays && coop) item.coop_taken = true;
     if (stays) continue;

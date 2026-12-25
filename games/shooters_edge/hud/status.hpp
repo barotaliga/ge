@@ -92,11 +92,23 @@ struct KeyedWeapons {
   std::array<int, 32> ammo{};
 };
 
+// Another game's weapons the rules fire whole, by that game's own numbers from 1 (`cr_items`, where
+// the rules keep more of them than their own slots have places): bit k of `carried` is weapon k,
+// `ammo` its rounds (-1: it spends none). `in_hand` 0: none in hand.
+struct LentWeapons {
+  bool set = false;
+  uint32_t carried = 0;
+  int in_hand = 0;
+  std::array<int, 16> ammo{};
+};
+
 struct Status {
   // In the order that packs it (the lint holds the padding).
   double t = 0;  // s, the client's clock
   double hurt_at = -1e9;
-  int64_t hits = 0;  // the blows he dealt that the rules report, counted: the hit marker's
+  double picked_at_s = 0;    // when `picked_model` was taken; 0: never, or the client cannot tell
+  int64_t hits = 0;          // the blows he dealt that the rules report, counted: the hit marker's
+  std::string picked_model;  // the thing last picked up, by its model's name
   std::vector<FragRow> board;             // sorted best first; the HUD shows at most four
   std::array<double, kPowers> power_s{};  // s left of each powerup; 0: not held
   std::array<double, kGuns> picked_at{-1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9};
@@ -120,6 +132,7 @@ struct Status {
   std::array<int, kAmmoKinds> ammo{};
   GroupShow group;
   KeyedWeapons keyed;
+  LentWeapons lent;
   ArmourClass armour_class = ArmourClass::none;
   Weapon weapon = Weapon::shotgun;
   uint8_t owned = 0;  // bit (k - 1) for gun k: Weapon::shotgun is bit 0

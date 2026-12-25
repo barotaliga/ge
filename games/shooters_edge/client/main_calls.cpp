@@ -163,6 +163,7 @@ void let_go_files(MainRun& r) {
 void read_weapons(MainRun& r) {
   auto& in_hand = r.late.in_hand;
   r.late.weapons.clear();
+  r.late.weapon_names.clear();
   cl::held_read_again(r.late.own_held);
   in_hand = {};
   in_hand.hand.at_eye = r.late.weapons_at_eye =
@@ -477,7 +478,10 @@ bool remix_wear(MainRun& r, const cl::RemixSettings& asked, bool reopened, bool 
   if (starting || held() != held_before) {  // the gun in his hand stays there during a map
     in_hand = {};
     in_hand.hand.at_eye = r.late.weapons_at_eye =
-        cl::load_worn_held(adapter, remix, files, model_dirs, weapons);
+        cl::load_worn_held(adapter, remix, files, model_dirs, weapons, &r.late.weapon_names);
+    if (std::string why;
+        r.late.weapons_at_eye && !cl::load_worn_fire(r.late.held_fire, &why, r.late.weapon_names))
+      out::error("shooters_edge: " + why + "; next: fix the weapon's fire in its table");
     cl::held_read_again(r.late.own_held);
   }
   picture.all_figures = remix.figure != nullptr ? std::string(remix.figure->folder) : "";
@@ -544,6 +548,9 @@ void ready_fx(MainRun& r, cl::FxState& s) {
     s.palette.clear();
   }
   if (s.palette.empty()) s.palette = fx_palette;
+  // Each game's effects in its own colours while the remix's files hold two paletted games.
+  const cl::RemixFiles& remix = r.late.remix;
+  s.palettes = remix.from_files() ? cl::read_both_palettes(remix.files) : cl::BothPalettes{};
   s.book = &fx_book;
 }
 
@@ -581,8 +588,8 @@ HandSet hand_set(MainRun& r) {
   hand.ours = ours;
   hand.looks = own ? std::span<const view::WeaponLook* const>(late.own_held.looks)
                    : std::span<const view::WeaponLook* const>();
-  if (own) return {late.own_held.models, late.own_held.fire};
-  return {late.weapons, late.held_fire};
+  if (own) return {late.own_held.models, late.own_held.fire, {}};
+  return {late.weapons, late.held_fire, late.weapon_names};
 }
 
 void forget_seen(MainRun& r) {

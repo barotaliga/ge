@@ -287,15 +287,17 @@ fn held_white(d: HeldDraw) -> f32 {
 // The pixel in the held unit: the surface's colour times its light, or a glowing texel's own.
 // viewmodel::tone_held: past the knee the brightest channel eases toward `most` and every channel
 // (the highlight's too) is scaled with it, so a lamp beside the gun never washes it out to white.
-fn tone(s: ptr<function, Shade>, knee: f32, most: f32) {
+// Returns that scale.
+fn tone(s: ptr<function, Shade>, knee: f32, most: f32) -> f32 {
   let m = max((*s).diffuse.r, max((*s).diffuse.g, (*s).diffuse.b));
   if (!(most > knee) || !(m > knee)) {
-    return;
+    return 1.0;
   }
   let e = m - knee;
   let k = (knee + e / (1.0 + e / (most - knee))) / m;
   (*s).diffuse *= k;
   (*s).specular *= k;
+  return k;
 }
 
 // The skin at `uv` (0..1, wrapped) in its atlas rectangle `rect`: the texel it falls in, or
@@ -319,6 +321,10 @@ fn skin_texel(rect: vec4u, uv: vec2f, filtered: bool) -> vec4f {
   let e = textureLoad(atlas, o + p1, 0);
   return mix(mix(a, b, w.x), mix(c, e, w.x), w.y);
 }
+
+// Beside it `held_spark`: of that light, the lamps' highlights and the glow, which a cloaked gun
+// keeps; the room a metal mirrors all over is not among them.
+var<private> held_spark: vec3f;
 
 fn held_colour(in: VertexOut) -> vec3f {
   let d = draws[in.draw];
@@ -351,6 +357,7 @@ fn held_colour(in: VertexOut) -> vec3f {
     let c = skin_texel(m.rect, fract(in.attr.xy), (d.info.w & 16u) != 0u);
     base = srgb_decode(c.rgb);
     if (c.a > 0.75) {
+      held_spark = base;
       return base;
     }
     shine = clamp(c.a * (255.0 / 127.0), 0.0, 1.0);  // metal shines, wood only takes the light
@@ -413,17 +420,20 @@ fn held_colour(in: VertexOut) -> vec3f {
                        other, 16.0 * white);
   let nv = max(dot(n, v), 1e-4);
   let seen = skin_seen(occ, rough, nv, ray, face);
+  let lamps = s.specular;
   s.specular += lit / white * env_brdf(surface_f0(s.surface), rough, nv) * seen;
-  tone(&s, d.tone.x, d.tone.y);
+  let toned = tone(&s, d.tone.x, d.tone.y);
   var own = vec3f(0.0);
   if (textureNumLayers(maps) > 2u) {
     let glow = textureSampleGrad(maps, maps_sampler, in.attr.xy, 2, ux, uy).rgb;
     own = srgb_decode(glow) * bitcast<vec3f>(m.more.yzw);
   }
+  held_spark = lamps * toned + own;
   return base * (1.0 - feel.a) * s.diffuse + s.specular + own;
 #else
   s.diffuse = max(s.diffuse, vec3f(d.mix.w));
   tone(&s, d.tone.x, d.tone.y);
+  held_spark = s.specular * shine;
   return base * s.diffuse + s.specular * shine;
 #endif
 }
@@ -546,7 +556,10 @@ fn cloak_over(d: HeldDraw, in: VertexOut, normal: vec3f, own: vec3f, share: vec2
   round = room_along(room, linear_clamp, seen_at(d, in.view), to_world(d, ray), 0.2, round,
                      16.0 * white);
 #endif
-  let beside = cloak_behind(uv + 0.25 * across);
+  var beside = cloak_behind(uv + 0.25 * across);
+  // Held back near white: a lamp mirrored in small coils would be a scatter of sparks.
+  round /= 1.0 + dot(round, kLuma) / white;
+  beside /= 1.0 + 2.0 * dot(beside, kLuma) / white;
   // A thin line of light where the surface turns quickly from one pixel to the next: its outline
   // and its bevels, never a broad face that happens to be seen along itself.
   let face = normalize(in.normal);
@@ -561,9 +574,12 @@ fn cloak_over(d: HeldDraw, in: VertexOut, normal: vec3f, own: vec3f, share: vec2
   let phase = 1.6 * edge + 0.12 * (wave.x + wave.y) + 2.2 * h.z;
   let film = 0.5 + 0.5 * cos(2.0 * PI * (phase + vec3f(0.0, 0.33, 0.67)));
   let tint = mix(vec3f(0.8, 1.0, 1.15), 1.7 * film, 0.35);
-  let bright = smoothstep(0.5, 2.0, dot(own, kLuma) / white);
-  var glass = mix(through * (1.0 - 0.35 * edge * edge), own, kCloakOwn);
-  glass += own * ((kCloakBright - kCloakOwn) * bright);
+  let spark = min(held_spark * white, own);
+  let bright = smoothstep(0.5, 2.0, dot(spark, kLuma) / white);
+  // The rest of its light, the brightest held back: polished brass in a lit room would stay solid.
+  let body = (own - spark) / (1.0 + dot(own - spark, kLuma) / white);
+  var glass = mix(through * (1.0 - 0.35 * edge * edge), body + spark, kCloakOwn);
+  glass += spark * ((kCloakBright - kCloakOwn) * bright);
   glass += tint * (beside * (0.2 * pow(edge, 4.0)) + round * (0.05 * pow(edge, 3.0)) +
                    (0.7 * round + 0.6 * beside) * (line * lit * play));
   let mirrored = max(round, beside);

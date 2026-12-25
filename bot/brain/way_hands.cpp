@@ -318,6 +318,29 @@ void body_sways(Wedge& w, WayThrough& way, const Fighter& f, const ge::shooterbo
   }
 }
 
+// Under a roof too low to take a step up standing, a step there is a wall to him (Quake II's move
+// asks for a step's room over his whole box: hangar1's pipe, 2 units up at its mouth, held him
+// there for the rest of the map): still for kLowStill_s though he means to move, he goes on ducked.
+void under_low_roof(Wedge& w, const ge::shooterbots::BotView& s, int me, double t,
+                    sh::MoveCmd& cmd) {
+  constexpr float kStepUp = 18, kDuckedTop = 4;
+  constexpr double kLowStill_s = 0.6;
+  const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
+  if (dist(e.origin, w.low_at) > kStepUp) {
+    w.low_at = e.origin;
+    w.low_since = t;
+  }
+  if (t - w.low_since < kLowStill_s || (cmd.forward == 0 && cmd.side == 0) ||
+      (e.flags & sh::kFlagOnGround) == 0)
+    return;
+  const sh::Vec3f up{e.origin.x, e.origin.y, e.origin.z + kStepUp};
+  const auto roofed = [&](float top) {
+    const sh::Vec3f maxs{sh::kPlayerMaxs.x, sh::kPlayerMaxs.y, top};
+    return sh::trace_move(s.sv, up, sh::kPlayerMins, maxs, up, sh::kTraceNoMonsters, me).startsolid;
+  };
+  if (roofed(sh::kPlayerMaxs.z) && !roofed(kDuckedTop)) cmd.up = sh::quantize_axis(-320);
+}
+
 }  // namespace
 
 void long_pull(Wedge& w, int phase, sh::MoveCmd& cmd) {
@@ -338,6 +361,7 @@ void long_pull(Wedge& w, int phase, sh::MoveCmd& cmd) {
 void unwedge(Wedge& w, Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
              sh::MoveCmd& cmd, bool held, WayThrough* way) {
   const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
+  if (e.health > 0 && e.waterlevel < 2) under_low_roof(w, s, me, t, cmd);
   if (way != nullptr && !held && e.health > 0) body_sways(w, *way, f, s, me, t);
   if (held || e.health <= 0 || dist(e.origin, w.pinned_at) > kPinnedIn) {
     w.pinned_at = e.origin;
@@ -501,6 +525,12 @@ bool way_edge(const MapNav& nav, const Fighter& f, const ge::shooterbots::BotVie
 int way_ground_mover(const ge::shooterbots::BotView& s, int me) {
   const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
   if ((e.flags & sh::kFlagOnGround) == 0) return -1;
+  // The thing his box comes down on: a car's floor lies far below its box's top (lab's elevators).
+  const sh::Vec3f under{e.origin.x, e.origin.y, e.origin.z - kGroundMoverGap};
+  const sh::HullTrace down = sh::trace_move(s.sv, e.origin, sh::kPlayerMins, sh::kPlayerMaxs, under,
+                                            sh::kTraceNoMonsters, me);
+  if (down.ent > 0 && !down.startsolid) return down.ent;
+  // None met: one with no solid of its own, his feet at its box's top.
   const float feet = e.origin.z + sh::kPlayerMins.z;
   for (size_t k = 1; k < s.sv.edicts.size(); k++) {
     const sh::Edict& m = s.sv.edicts[k];
@@ -523,9 +553,24 @@ bool way_on_moving(const ge::shooterbots::BotView& s, int me) {
   return m.velocity.x != 0 || m.velocity.y != 0 || m.velocity.z != 0;
 }
 
+bool way_pinned_on_mover(const ge::shooterbots::BotView& s, int me) {
+  constexpr float kLiftBy = 2;
+  const int k = way_ground_mover(s, me);
+  if (k < 0) return false;
+  const sh::Edict& m = s.sv.edicts[static_cast<size_t>(k)];
+  const sh::Vec3f at = s.sv.edicts[static_cast<size_t>(me)].origin;
+  const auto room = [&](float x, float y) {
+    const sh::Vec3f p{x, y, at.z + kLiftBy};
+    return !sh::trace_move(s.sv, p, sh::kPlayerMins, sh::kPlayerMaxs, p, sh::kTraceNoMonsters, me)
+                .startsolid;
+  };
+  return !room(at.x, at.y) &&
+         room((m.absmin.x + m.absmax.x) * 0.5f, (m.absmin.y + m.absmax.y) * 0.5f);
+}
+
 bool way_hold_on_mover(const Fighter& f, const ge::shooterbots::BotView& s, int me,
                        sh::MoveCmd& cmd) {
-  if (f.objective >= 0 || !way_on_moving(s, me)) return false;
+  if ((f.objective >= 0 || !way_on_moving(s, me)) && !way_pinned_on_mover(s, me)) return false;
   const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
   const sh::Edict& m = s.sv.edicts[static_cast<size_t>(way_ground_mover(s, me))];
   const double dx = (m.absmin.x + m.absmax.x) * 0.5 - e.origin.x;
@@ -637,6 +682,22 @@ int32_t way_node_in(const sb::NavGraph& g, sh::Vec3f lo, sh::Vec3f hi) {
     }
   }
   return best;
+}
+
+bool way_lift_to_strip(const WayThrough& w, const ge::shooterbots::BotView& s, int me,
+                       int32_t goal) {
+  constexpr float kOverHead = 32;    // the top of his box over his origin, units
+  constexpr float kUnderFeet = -32;  // and what lies deeper than his soles
+  const int on = goal >= 0 ? way_ground_mover(s, me) : -1;
+  if (on <= 0) return false;
+  const sh::Edict& m = s.sv.edicts[static_cast<size_t>(on)];
+  const float z = s.sv.edicts[static_cast<size_t>(me)].origin.z;
+  return m.velocity.z == 0 && std::ranges::any_of(w.steps, [&](const WayStep& st) {
+           return !st.done && st.node == goal &&
+                  (st.kind == WayKind::exit || st.kind == WayKind::trigger) &&
+                  (st.lo.z > z + kOverHead || st.hi.z < z + kUnderFeet) && st.hi.x > m.absmin.x &&
+                  st.lo.x < m.absmax.x && st.hi.y > m.absmin.y && st.lo.y < m.absmax.y;
+         });
 }
 
 void way_note_closer(WayThrough& w, const ge::shooterbots::BotView& s, int e, const char* sf,

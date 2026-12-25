@@ -79,7 +79,8 @@ Muzzle muzzle_of(const Q2Server& s, const Q2Monster& m, const Attack& a, int n, 
   return {g.at > 0 ? gun_at(e, gc::q2_muzzle(g.at)) : eye(e, k), g.sends};
 }
 
-sh::Vec3f lob_aims_from(const Q2Server& s, const Q2Monster& m, sh::Vec3f from) {
+sh::Vec3f lob_aims_from([[maybe_unused]] const Q2Server& s, [[maybe_unused]] const Q2Monster& m,
+                        sh::Vec3f from) {
 #if SE_BUILT_Q1
   const Kind& k = kind(m);
   if (gc::q1_muzzle(k.classname).known) from.z = eye(s.entities[size_t(m.entity)], k).z;

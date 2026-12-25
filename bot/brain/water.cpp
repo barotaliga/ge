@@ -61,6 +61,14 @@ bool water_way(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, 
       f.surfacing = false;  // breathed: on as it was going
     } else {
       way = f.surface_at;
+      // Across first, at his own height, while a ceiling is over him: aimed at the top from beside
+      // the column he pressed up under its lip (the edge of jail4's round shaft).
+      constexpr float kClear = 32;
+      const sh::Vec3f up{body.origin.x, body.origin.y, body.origin.z + kClear};
+      if (f.breathe_until < 0 && sh::trace_move(s.sv, body.origin, sh::kPlayerMins, sh::kPlayerMaxs,
+                                                up, sh::kTraceNoMonsters, me)
+                                         .fraction < 1)
+        way.z = body.origin.z;
       if (why) {
         why->decide("air");
         why->choose(f.breathe_until < 0 ? "rise" : "breathe",

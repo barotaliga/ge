@@ -19,6 +19,7 @@ namespace ge::shooterbots::pilot_parts {
 
 namespace {
 
+constexpr double kScriptDone_s = 0.25;  // a scripted way's end counts as reached this long
 constexpr float kRideArrive = 2;       // a ride is over within this of the top node's height, units
 constexpr float kLaneSettle_s = 0.4f;  // a lane's offset follows the room ahead this fast, s
 constexpr float kLanded = 32;          // a jump has landed on its target within this, units
@@ -32,10 +33,31 @@ constexpr float kAboardGoal = 64;
 
 }  // namespace
 
+Vec3f draft_middle(const NavGraph& g, Vec3f from) {
+  for (const NavBox& d : g.drafts) {
+    if (!boxes_meet(from + kPlayerMins, from + kPlayerMaxs, d.mins, d.maxs)) continue;
+    return {(d.mins.x + d.maxs.x) * 0.5f, (d.mins.y + d.maxs.y) * 0.5f, from.z};
+  }
+  return from;
+}
+
+Vec3f slit_middle(const NavGraph& g, int32_t a, int32_t b, Vec3f at) {
+  constexpr float kIn = 40;  // this far under the rim he is in the hole, units
+  const Vec3f to = node(g, b).origin;
+  if (at.z < node(g, a).origin.z - kIn) return to;
+  for (const NavGraph::Slit& h : g.slits)
+    if (h.from == a && h.to == b) return {h.middle.x, h.middle.y, to.z};
+  return to;
+}
+
 bool reached(const Pilot& p, const PilotSense& s, int32_t n) {
   const NavNode& b = node(*p.g, n);
   if (pool_floor(b) && over_floor(p, s, b.origin.z))  // a pool's floor node, swum over
     return across(s.origin, b.origin) <= p.set.swim_arrive;
+  // The top of a platform that comes down into the water, to a swimmer: on it, never by its place
+  // with it gone (q2dm2's lift out of the quad's pool: he was "there", had been left without, and
+  // planned the same again at every command under it until he drowned).
+  if (b.stop >= 0 && !b.swim && s.waterlevel >= 2) return aboard(p, s, b.mover) && s.onground;
   if (b.swim || s.waterlevel >= 2) {  // a wet cell's centre, or any node to a swimmer: near it
     const Vec3f d = s.origin - b.origin;
     return dot(d, d) <= p.set.swim_arrive * p.set.swim_arrive;
@@ -87,9 +109,12 @@ bool passed(const Pilot& p, const PilotSense& s, size_t k) {
       if (d.x * d.x + d.y * d.y + d.z * d.z <= kPlatformAt * kPlatformAt) return true;
     }
   }
-  // A scripted way is passed when its keys say its last step is reached.
+  // A scripted way is passed when its keys say its last step is reached: just now, not the time he
+  // came this way before (city2's low gate, crawled through once: back at it later he took it for
+  // passed, and pushed at the roof standing for the rest of the map).
   if (l && l->kind == NavKind::script)
-    return p.script_from == a && p.script_to == b && p.script_done;
+    return p.script_from == a && p.script_to == b && p.script_done &&
+           p.clock_s - p.script_at < kScriptDone_s;
   if (l && flies(l->kind)) {
     // A jump lands where its flight ends, near the target but rarely on its point.
     const float dz = s.origin.z - node(g, b).origin.z;
@@ -204,7 +229,9 @@ Vec3f lane_target(Pilot& p, float dt, float t, Vec3f target) {
 Vec3f pursue(const Pilot& p, Vec3f at, float look) {
   const NavGraph& g = *p.g;
   if (const NavLink* now = link_of(g, p.route[p.k], p.route[p.k + 1]); now && now->teleport)
-    return node(g, p.route[p.k]).origin;
+    return draft_middle(g, node(g, p.route[p.k]).origin);
+  const Vec3f mouth = slit_middle(g, p.route[p.k], p.route[p.k + 1], at);
+  if (across(mouth, node(g, p.route[p.k + 1]).origin) > 0) return mouth;
   float f = 0;
   Vec3f a = node(g, p.route[p.k]).origin, b = node(g, p.route[p.k + 1]).origin;
   off_segment(at, a, b, &f);

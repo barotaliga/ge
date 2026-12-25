@@ -229,7 +229,7 @@ void way_fall_opens(WayThrough& w, const NavGraph& g, const BotView& s) {
   });
 }
 
-void way_trigger_sides(WayThrough& w, const NavGraph& g) {
+void way_trigger_sides(WayThrough& w, const NavGraph& g, const BotView& s) {
   for (WayStep& st : w.steps) {
     st.reached = st.node >= 0 && w.search.reached(st.node);
     if (st.kind != WayKind::trigger || st.done || st.doors.empty() || st.node < 0 || st.reached)
@@ -243,6 +243,9 @@ void way_trigger_sides(WayThrough& w, const NavGraph& g) {
       if (!w.search.reached(static_cast<int32_t>(n)) || o.x + 16 < st.lo.x || o.x - 16 > st.hi.x ||
           o.y + 16 < st.lo.y || o.y - 16 > st.hi.y || o.z + 32 < st.lo.z || o.z - 24 > st.hi.z)
         continue;
+      // Not in the door itself, which the first plan may take for open (waste3's key lock: he kept
+      // to a place in its doorway, and had no route there for the rest of the map).
+      if (way_parts::in_own_door(st, s, o)) continue;
       const sh::Vec3f d = o - mid;
       const float dd = d.x * d.x + d.y * d.y + d.z * d.z;
       if (best < 0 || dd < best_d) {
