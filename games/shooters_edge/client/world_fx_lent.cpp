@@ -128,12 +128,23 @@ bool take_lent_blast(const FxScene& l, FxState& s, const sh::Vec3f& at, const To
   return true;
 }
 
+bool lent_bolt(const FxScene& l, const FxState& s, const Effect& e, Effect& out) {
+  if (s.lent == nullptr || e.name != kHeldBeam) return false;
+  if (!lent_shooter(l, e.entity == l.own && l.own != 0)) return false;
+  out = e;
+  out.kind = EffectKind::beam;
+  out.code = kPlayerBolt;
+  out.name = {};
+  out.line = false;
+  return true;
+}
+
 bool take_lent_hit(const FxScene& l, FxState& s, const Effect& e, const sh::Vec3f& eye_map,
                    double t, FxFrame& out) {
   if (s.lent == nullptr) return false;
-  if (e.kind == EffectKind::beam || e.kind == EffectKind::named) {
-    const bool held = e.kind == EffectKind::beam ? e.code == kPlayerBolt : e.name == kHeldBeam;
-    if (!held || s.on.beams || !lent_shooter(l, e.entity == l.own && l.own != 0)) return false;
+  if (e.kind == EffectKind::beam) {
+    if (e.code != kPlayerBolt || s.on.beams || !lent_shooter(l, e.entity == l.own && l.own != 0))
+      return false;
     light_bolt(l, s, e, t, out);
     return true;
   }

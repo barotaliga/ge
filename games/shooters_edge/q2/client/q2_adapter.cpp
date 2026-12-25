@@ -316,8 +316,13 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
     const bool first_family = name.ends_with(".mdl");
     ge::viewmodel::HeldModel h =
         ge::classic::held_from_morph(m.morph, first_family ? classic : palette, 0);
-    if (!m.skins.empty() && m.skins[0].width > 0) h.skin.image = std::move(m.skins[0]);
-    h.skin.glow.clear();
+    const bool pictured = !m.skins.empty() && m.skins[0].width > 0;
+    if (pictured) h.skin.image = std::move(m.skins[0]);
+    // Quake's own skin keeps its texels that glow, and its lightning gun the arc across its prongs.
+    if (pictured || !first_family) h.skin.glow.clear();
+    if (const ge::classic::ClassicFire* fire = ge::classic::classic_fire_of(name);
+        first_family && fire != nullptr && fire->arc)
+      ge::classic::find_arc(h);
     // Quake II's own model opens on its raise, the gun turned down out of the picture, so the
     // front of that frame is not its barrel: the tip is found on the first frame of its idle run,
     // the gun level in the hand.
