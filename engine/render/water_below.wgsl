@@ -146,21 +146,9 @@ fn fs_below(in: VertexOut) -> BelowOut {
       tr = normalize(d - n * dot(d, n) + n * 0.02);
     }
     let heaven = clouded_sky(normalize(vec3f(tr.x, max(tr.y, 0.01), tr.z)));
-    if (body.view.y > 0.5) {
-      // The game's view up, its camera on the surface straight over the eye: what the bent ray
-      // meets, by the view's depth (`up_along`). A ray bent out nearer level than the view reaches
-      // is read at its rim along the same bearing (the walls at the waterline are much like those
-      // just over them), so the window's last ring is never a hole. Where the view up shows a sky
-      // face the sky itself is there, however roofed the pool as a whole.
-      var up_ray = tr;
-      let across = length(tr.xz);
-      if (across > kUpRim * max(tr.y, 0.0) && across > 1e-5) {
-        up_ray = vec3f(tr.x / across * kUpRimSin, kUpRimCos, tr.z / across * kUpRimSin);
-      }
-      let world = up_along(in.rel + vec3f(0.0, frame.eye.y - body.info.x, 0.0), up_ray);
-      let u = relit_fog(world.light, world.far, uv, dist);
-      above = mix(heaven, u.rgb, u.a);
-    } else {
+    // The game's pictures and the march stand in for one another by the pictures' share, which moves
+    // only while they come or go (render/water_views.hpp).
+    if (body.view.y < 1.0) {
       var hit = 0.0;
       let m = march_scene(in.rel, tr, max(0.02 * dist, 0.25), &hit);
       // Nearly level and found on no screen: the walls round the water, as a glance finds them
@@ -174,20 +162,29 @@ fn fs_below(in: VertexOut) -> BelowOut {
       let low = mix(walls, sky, open * smoothstep(0.05, 0.3, tr.y));
       above = mix(low, m.rgb, m.a);
     }
+    if (body.view.y > 0.0) {
+      // The game's view up, its camera on the surface straight over the eye: what the bent ray
+      // meets, by the view's depth (`up_along`). A ray bent out nearer level than the view reaches
+      // is read at its rim along the same bearing (the walls at the waterline are much like those
+      // just over them), so the window's last ring is never a hole. Where the view up shows a sky
+      // face the sky itself is there, however roofed the pool as a whole.
+      var up_ray = tr;
+      let across = length(tr.xz);
+      if (across > kUpRim * max(tr.y, 0.0) && across > 1e-5) {
+        up_ray = vec3f(tr.x / across * kUpRimSin, kUpRimCos, tr.z / across * kUpRimSin);
+      }
+      let world = up_along(in.rel + vec3f(0.0, frame.eye.y - body.info.x, 0.0), up_ray);
+      let u = relit_fog(world.light, world.far, uv, dist);
+      above = mix(above, mix(heaven, u.rgb, u.a), body.view.y);
+    }
   }
 
   // BACK DOWN: what the surface mirrors of the water below, fogged over its way through it.
   var below = vec3f(0.0);
   var veil = refl;
   let r = reflect(d, -n);
-  if (body.view.x > 1.5) {
-    var leg = 0.0;
-    let m = mirror_along(in.rel, normalize(vec3f(r.x, min(r.y, -0.01), r.z)), uv, dist, &leg);
-    let found = max(m.a, 0.0);
-    let through = exp(-body.c.rgb * leg);
-    below = m.rgb * found * through;
-    veil = refl * (1.0 - found * dot(through, vec3f(0.2126, 0.7152, 0.0722)));
-  } else {
+  let mirror = select(0.0, body.sun.w, body.view.x > 1.5);
+  if (mirror < 1.0) {
     var hit = 0.0;
     let m = march_scene(in.rel, r, max(0.02 * dist, 0.25), &hit);
     if (m.a > 0.0) {
@@ -195,6 +192,14 @@ fn fs_below(in: VertexOut) -> BelowOut {
       below = m.rgb * m.a * through;
       veil = refl * (1.0 - m.a * dot(through, vec3f(0.2126, 0.7152, 0.0722)));
     }
+  }
+  if (mirror > 0.0) {
+    var leg = 0.0;
+    let m = mirror_along(in.rel, normalize(vec3f(r.x, min(r.y, -0.01), r.z)), uv, dist, &leg);
+    let found = max(m.a, 0.0);
+    let through = exp(-body.c.rgb * leg);
+    below = mix(below, m.rgb * found * through, mirror);
+    veil = mix(veil, refl * (1.0 - found * dot(through, vec3f(0.2126, 0.7152, 0.0722))), mirror);
   }
   var out: BelowOut;
   out.colour = vec4f(above * (1.0 - refl3) * (kWaterEta.g * kWaterEta.g) + below * refl3, dist);

@@ -40,6 +40,7 @@ void midair_kill(A& q, int32_t targ, int32_t attacker, int32_t told, int32_t how
 // common_combat
 void score_death(A& q, int32_t targ, int32_t attacker);
 void damage(A& q, int32_t targ, int32_t inflictor, int32_t attacker, float points);
+bool boxes_meet(A& q, int32_t a, int32_t b);
 void telefrag(A& q, int32_t who);
 void radius_damage(A& q, int32_t inflictor, int32_t attacker, float points, int32_t ignore,
                    int32_t how);

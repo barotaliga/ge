@@ -13,6 +13,7 @@
 #include "shooter/body_boxes.hpp"
 #include "shooter/framemove.hpp"
 #include "shooter/physics.hpp"
+#include "shooter/teleport_hold.hpp"
 
 namespace ge::shooter {
 
@@ -147,14 +148,29 @@ void program_water_jump(const Server& sv, Edict& ed, MoveState& ms) {
   ms.velocity.y = ed.movedir.y;
 }
 
+// A touch of this command moved the living player and, by `fixangle`, turned his view: a
+// teleporter took him, and the way out he faces is held open. The time a multiplayer program writes
+// for its teleports is the move's water jump (no steering on the next command), which the hold
+// takes the place of.
+void hold_way_out(Server& sv, int slot) {
+  Edict& ed = ent(sv, slot + 1);
+  if (!ed.fixangle || ed.health <= 0 || sv.set.move.teleport_hold <= 0) return;
+  ClientSlot& c = sv.clients[static_cast<size_t>(slot)];
+  if (c.spectator) return;
+  c.tele_hold = hold_start(ed.angles.y, sv.set.move.teleport_hold);
+  if (!sv.set.program_jumps) ed.teleport_time = 0;
+}
+
 // One command piece of at most 50 ms: steps 1 to 7.
 void run_piece(Server& sv, int slot, const MoveCmd& in) {
   ClientSlot& c = sv.clients[static_cast<size_t>(slot)];
   const int e = slot + 1;
   sv.counts.commands++;
-  take_buttons(ent(sv, e), in);
+  MoveCmd cmd = clamp_pitch(sv, in);
+  if (ent(sv, e).health <= 0 || sv.set.move.teleport_hold <= 0) c.tele_hold = {};
+  if (sv.set.playermove == PlayerMove::arena) cmd = hold_command(c.tele_hold, cmd);
+  take_buttons(ent(sv, e), cmd);
 
-  const MoveCmd cmd = clamp_pitch(sv, in);
   if (sv.set.playermove == PlayerMove::original) {
     double dt = cmd.msec * 0.001;
     if (dt > kMaxCommandDt) dt = kMaxCommandDt;
@@ -234,6 +250,8 @@ void run_piece(Server& sv, int slot, const MoveCmd& in) {
     }
   }
 
+  hold_spend(c.tele_hold, cmd.msec);
+
   // Back into the fields (a program that jumps for itself keeps its own water jump's time).
   c.jump_held = ms.jump_held;
   c.ground_normal = ms.ground_normal;
@@ -258,6 +276,7 @@ void run_piece(Server& sv, int slot, const MoveCmd& in) {
   }
 
   if (ed.solid == kSolidNot) return;
+  const Vec3f stood = ed.origin;
   link_edict(sv, e, true);
   for (int i = 0; i < r.touches.count; i++) {
     const int t = ents[r.touches.ents[i]];
@@ -271,6 +290,7 @@ void run_piece(Server& sv, int slot, const MoveCmd& in) {
     sv.counts.player_touches++;
     call_program(sv, te.touch);
   }
+  if (length(ent(sv, e).origin - stood) > 0) hold_way_out(sv, slot);
 }
 
 void run_split(Server& sv, int slot, const MoveCmd& cmd) {

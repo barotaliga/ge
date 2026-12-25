@@ -107,7 +107,7 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
   if (body.view.x > 1.5) {
     var leg = 0.0;
     let m = mirror_along(in.rel, down, uv, dist, &leg);
-    seen = mix(walls, m.rgb, max(m.a, 0.0));
+    seen = mix(walls, m.rgb, max(m.a, 0.0) * body.sun.w);
   } else if (body.view.x > -0.5) {
     var hit = 0.0;
     let m = march_scene(in.rel, down, max(0.02 * dist, 0.25), &hit);
@@ -161,7 +161,7 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
     }
     let heaven = clouded_sky(normalize(vec3f(tout.x, max(tout.y, 0.01), tout.z)));
     let sky = mix(walls, heaven, open);
-    if (body.view.y > 0.5) {
+    if (body.view.y > 0.0) {
       // The game's view up, its camera on the top straight over the eye (water_below.wgsl's read).
       var up_ray = tout;
       let across = length(tout.xz);
@@ -181,7 +181,7 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
       // the screen instead, where the hole in the ceiling shows the room over the pool, never
       // smeared from the view's edge.
       let edge = min(min(raw.x, 1.0 - raw.x), min(raw.y, 1.0 - raw.y));
-      let held = select(0.0, smoothstep(0.0, 0.04, edge), c.w > 0.0);
+      let held = body.view.y * select(0.0, smoothstep(0.0, 0.04, edge), c.w > 0.0);
       if (held < 1.0) {
         var hit = 0.0;
         let m = march_scene(exit_rel, tout, 0.25, &hit);

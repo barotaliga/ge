@@ -143,6 +143,13 @@ constexpr Setting kSettings[] = {
      "0: the easy jump is off (the default); 0..1: that share of the best gain while forward and "
      "jump are held",
      GE_SETTING_FIELD(move.speedjump, float), true, "cl_speedjump speedjump"},
+    {"pm_teleporthold",
+     "How long after leaving a teleporter a player cannot steer back into it, in seconds, so "
+     "nobody can go through again and again and block it.",
+     0, 2, true, false, true,
+     "0: not held, as QuakeWorld was first made; 0..2: that many seconds (0.7 in our own Quake "
+     "rules)",
+     GE_SETTING_FIELD(move.teleport_hold, float)},
     {"sv_aimhelp_x",
      "How far sideways the aim help bends a granted player's missed shot onto a target, in units "
      "at the target.",
