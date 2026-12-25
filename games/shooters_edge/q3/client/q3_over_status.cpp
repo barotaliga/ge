@@ -53,7 +53,8 @@ int tier_holding(std::string_view id, int points) {
 }  // namespace
 
 bool q3_bar_over(const server::Q3Wear* wear) {
-  return wear != nullptr && wear->items != nullptr && (wear->id == "q1" || wear->id == "q2");
+  return wear != nullptr && wear->items != nullptr &&
+         (wear->id == "q1" || wear->id == "q2" || wear->id == "rtcw");
 }
 
 void q3_over_step(Q3OverMemory& kept, const server::Q3Wear& wear, const gc::Q3PlayerState& me,
@@ -142,6 +143,7 @@ void q3_over_clear(const server::Q3Wear& wear, hud::Q3HudInput& in) {
   in.on.ammo_warning = false;
   in.select_since = 0;
   in.pickup_since = 0;
+  if (wear.id == "rtcw") return;  // whose bar shows no powers: this game's own timers stay
   in.power_until[gc::kQ3PowerQuad] = 0;
   in.power_until[gc::kQ3PowerBattleSuit] = 0;
   if (wear.id == "q1") in.power_until[gc::kQ3PowerInvisibility] = 0;

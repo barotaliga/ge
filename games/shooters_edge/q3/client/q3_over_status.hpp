@@ -43,7 +43,8 @@ struct Q3OverMemory {
   int health = 0, armour = 0, pickup_since = 0;
 };
 
-// Whether the bar over `wear`'s things is their game's (Quake's or Quake II's).
+// Whether the bar over `wear`'s things is their game's (Quake's, Quake II's or Return to
+// Castle Wolfenstein's).
 bool q3_bar_over(const server::Q3Wear* wear);
 
 // `kept.status` for the player `me` at `time` ms, `t` s on the window's clock. `memory` as it has

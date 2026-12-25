@@ -80,6 +80,10 @@ int32_t hit_weapon(const Q3LentTable& table, const LentHit& hit, int32_t held) {
   return hit.own && held != 0 ? held : gc::kQ3Machinegun;
 }
 
+// A bolt shorter than this ended on something: the gun's reach, less how far the hand it is told
+// from may stand from the eye it was traced from.
+constexpr float kBoltFreeU = gc::kQ3LightningReach - 32;
+
 // What the lent weapons' shots left, started as the game's own events would start it, and listed.
 void add_hits(Q3LentState& s, const Q3LentTable& table, const FxFrame& fx, int32_t time_ms,
               const Vec3f& eye, Q3Scene& scene) {
@@ -90,7 +94,8 @@ void add_hits(Q3LentState& s, const Q3LentTable& table, const FxFrame& fx, int32
       scene.lines.push_back({.weapon = gc::kQ3LightningGun,
                              .owner = hit.own ? 0 : hit.entity,
                              .from = hit.at,
-                             .to = hit.end});
+                             .to = hit.end,
+                             .struck = ge::shooter::length(hit.end - hit.at) < kBoltFreeU});
       continue;
     }
     Q3EffectAsk ask;

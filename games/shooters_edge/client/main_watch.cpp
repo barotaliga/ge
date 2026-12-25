@@ -261,7 +261,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
                 : cl::PlaybackInput{{}, playback.pointer_x, playback.pointer_y, false};
   // Action replays for a person watching, none by itself under a menu, the scores or the live map.
   playback.replays.watched = bench.paced && !drawn_remote && !attract;
-  playback.replays.hold = !keys_free || live_map.fly.p > 0 || cl::scores_held(controls) ||
+  playback.replays.hold = !keys_free || live_map.fly.p < 1 || cl::scores_held(controls) ||
                           cl::team_scores_held(controls);
   const cl::TimedemoStep step =
       drawn_remote  ? (joined == decltype(joined)::new_level ? cl::TimedemoStep::new_level

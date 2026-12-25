@@ -188,6 +188,8 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
   const ge::brush::Map* map = l.map ? &l.map->bsp.map : nullptr;
   for (; s.effects_seen < l.effects.size(); s.effects_seen++) {
     const Effect* sent = &l.effects[s.effects_seen];
+    Effect bolt;
+    if (lent_bolt(l, s, *sent, bolt)) sent = &bolt;
     // A game whose own drawer hits its walls in the classic look (FxModule::shots_enhanced_only).
     // Another game's worn weapon's are the shared loop's in every look.
     const bool enhanced_only = l.game_fx->shots_enhanced_only && !sent->worn;
