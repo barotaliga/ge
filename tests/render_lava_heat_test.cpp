@@ -26,7 +26,7 @@ constexpr uint8_t kFloor = 6;  // 0.3 m over the melt
 TEST(heat_stops_at_a_floor_and_leans_in_a_little_at_its_edge) {
   // 20 by 5 cells of 0.1 m, the first five columns open.
   constexpr int nx = 20, nz = 5;
-  std::vector<uint8_t> tops(nx * nz, kFloor);
+  std::vector<uint8_t> tops(size_t{nx} * nz, kFloor);
   for (size_t k = 0; k < nz; ++k)
     for (size_t i = 0; i < 5; ++i) tops[k * nx + i] = r::kAirOpen;
   const std::vector<uint8_t> c = r::heat_cover(nx, nz, 0.1, 0.1, tops);
