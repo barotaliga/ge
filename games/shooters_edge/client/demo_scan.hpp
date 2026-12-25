@@ -6,7 +6,12 @@
 // death, its killer, the rocket's flight, the air, the gib, a telefrag and the stack are read; this
 // file turns each frame of a recording into its `MatchFrame` (every player's place and stats, the
 // missiles and grenades by their models) and the scan's kills into `DemoKill`s with the game's
-// weapons. A game that tells every death itself (DemoNotice) is believed instead.
+// weapons. A game that tells every death itself (DemoNotice) is believed for who and with what
+// (`MatchKill::told` its word for it; a `killer` equal to the victim: his own doing), the rest
+// read off the frames as in any other.
+//
+// AS IT COMES (`DemoScanner`): the scan a frame at a time, for a match still being received
+// (demo_replays.hpp); `scan_demo` runs it over a whole recording.
 //
 // EVERY FLIGHT, a kill's or not (`DemoScan::flights`): each rocket and grenade, with its shooter.
 //
@@ -17,7 +22,7 @@
 // ge:summary air, gib and stack, and its timeline's length
 // ge:keywords demo scan scan_demo kills frags death killer victim rocket flight airborne gib
 // ge:keywords stack armour health timeline length highlights events multiview demo-events
-// ge:keywords telefrag teleport flights grenades shooter positions
+// ge:keywords demo_scanner live as-it-comes telefrag teleport flights grenades shooter positions
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_demo_highlights_test.cpp
 #pragma once
@@ -39,9 +44,6 @@ namespace shooters_edge::client {
 // stack), in the game's own words.
 struct DemoKill : ge::shooter::MatchKill {
   hud::Weapon weapon = hud::Weapon::melee;  // the killer's weapon in hand
-  // The game's own word for it where it tells each death (DemoNotice::what); "" where the scan
-  // found the kill itself. With one, a `killer` equal to the victim is his own doing.
-  const char* told = "";
   // The victim's weapon in hand while last alive, and whether he owned the rocket launcher (the
   // hide: an owner killed with another weapon in hand drops no launcher; melee: unknown).
   hud::Weapon victim_weapon = hud::Weapon::melee;
@@ -53,12 +55,13 @@ struct DemoScan {
   int64_t frames = 0;
   int levels = 0;
   DemoFormat format = DemoFormat::single;
-  int tracked = 0;                    // the slot the view rides by default (client, multiview)
-  std::array<std::string, 32> names;  // each slot's last name
-  uint32_t players = 0;               // a bit a slot seen playing
-  std::vector<DemoKill> kills;        // in time order
-  int64_t deaths = 0, unmatched = 0;  // every death; those with no killer
-  int64_t rockets = 0;                // rockets followed
+  int tracked = 0;                       // the slot the view rides by default (client, multiview)
+  std::array<std::string, 32> names;     // each slot's last name
+  uint32_t players = 0;                  // a bit a slot seen playing
+  std::vector<DemoKill> kills;           // in time order
+  int64_t deaths = 0, unmatched = 0;     // every death; those with no killer
+  int64_t rockets = 0;                   // rockets followed
+  std::vector<ge::shooter::Hurt> hurts;  // who was hurt when, in time order
   std::vector<ge::shooter::Flight> flights;  // every rocket and grenade, in the order they landed
   std::string map;                           // the last level's map name
   std::array<int32_t, 32> frags{};           // each slot's frags at the end
@@ -72,6 +75,27 @@ struct DemoScan {
 int32_t demo_player_stat(const Demo& d, int slot, int stat);
 // The weapon an active-weapon stat names (melee: none of the guns).
 hud::Weapon weapon_in_hand(int32_t active);
+
+// The scan a frame at a time: `begin` on the demo as opened, `frame` after each frame read,
+// `finish` when no more will come. `out` holds what is known so far; a kill comes `kKillMatchS`
+// after its death, and the flights at the end.
+class DemoScanner {
+ public:
+  void begin(const Demo& d);
+  void frame(const Demo& d, double now, bool new_level, bool tracks = false);
+  void finish();
+  DemoScan out;
+
+ private:
+  void read_players(const Demo& d);
+  void read_shots(const DemoState& s);
+  void read_told(const DemoState& s);
+  void take_kills();
+
+  ge::shooter::MatchScan match_;
+  ge::shooter::MatchFrame frame_;
+  int64_t notices_read_ = 0;
+};
 
 // `opened` (a demo as `open_demo` left it, at its first frame) read to its end, every player's
 // track kept too when `tracks`. False with the reason and the next step when a frame does not
