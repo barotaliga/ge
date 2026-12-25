@@ -353,7 +353,8 @@ bool beam_across(std::span<const SeenBeam> beams, Vec3f a, Vec3f b) {
   const Vec3f least{std::fmin(a.x, b.x), std::fmin(a.y, b.y), std::fmin(a.z, b.z)},
       most{std::fmax(a.x, b.x), std::fmax(a.y, b.y), std::fmax(a.z, b.z)};
   for (const SeenBeam& beam : beams) {
-    if (beam.mild || !line_meets_box(beam.from, beam.to, least + lo, most + hi)) continue;
+    if (beam.mild || beam.swings || !line_meets_box(beam.from, beam.to, least + lo, most + hi))
+      continue;
     const Vec3f way = b - a;
     const int steps =
         1 + static_cast<int>(std::sqrt(way.x * way.x + way.y * way.y + way.z * way.z) / kStep);
@@ -380,13 +381,19 @@ void beams_note(SeenBeams& seen, const BotView& s, int me, double t, std::span<c
       seen.changes += now.mild ? 0 : 1;
       continue;
     }
-    if (!now.mild && !(same(it->from, now.from) && same(it->to, now.to))) seen.changes++;
+    const bool moved = same(it->from, now.from) && !same(it->to, now.to);
+    now.swings = !now.mild && swing_note(seen.swings, now.ent, now.from, now.to, t, moved);
+    // (A beam that swings shuts no way: only its first move changes any.)
+    if (!now.mild && (now.swings ? !it->swings : !(same(it->from, now.from) && !moved)))
+      seen.changes++;
     *it = now;
   }
   const auto gone = [&](const SeenBeam& b) {
     if (b.at >= t) return false;
     const bool over = t - b.at > kBeamKept_s || in_view(s, me, b);
     if (over && !b.mild) seen.changes++;
+    if (over && b.swings)
+      std::erase_if(seen.swings, [&](const SwingBeam& w) { return w.ent == b.ent; });
     return over;
   };
   seen.beams.erase(std::remove_if(seen.beams.begin(), seen.beams.end(), gone), seen.beams.end());
@@ -394,7 +401,8 @@ void beams_note(SeenBeams& seen, const BotView& s, int me, double t, std::span<c
 
 std::vector<int32_t> beam_links(const NavGraph& g, std::span<const SeenBeam> beams) {
   std::vector<int32_t> out;
-  if (std::all_of(beams.begin(), beams.end(), [](const SeenBeam& b) { return b.mild; })) return out;
+  if (std::all_of(beams.begin(), beams.end(), [](const SeenBeam& b) { return b.mild || b.swings; }))
+    return out;
   for (const NavNode& n : g.nodes)
     for (int32_t k = 0; k < n.links; k++) {
       const int32_t li = n.first_link + k;
@@ -431,6 +439,7 @@ bool beams_hold(SeenBeams& seen, const BotView& s, int me, bool walks, double t,
     cmd.side = static_cast<int16_t>(way.x * view.right.x + way.y * view.right.y);
     return true;
   }
+  if (walks && grounded && swings_hold(seen, s, me, t, cmd)) return true;
   const Vec3f run{d.velocity.x, d.velocity.y, 0};
   const sh::ViewAxes look = sh::angle_vectors({0, cmd.angles.y, 0});
   const auto press = [&](Vec3f way) {  // the keys along `way`, a whole key's length
@@ -633,7 +642,9 @@ bool beams_keep(const SeenBeams& seen, const BotView& s, int me, double t, const
   const sh::ViewAxes look = sh::angle_vectors({0, cmd.angles.y, 0});
   const Vec3f keys = by_keys(look, look.forward * static_cast<float>(cmd.forward) +
                                        look.right * static_cast<float>(cmd.side));
-  if (!leaps && !runs_into(seen.beams, s, me, d.origin, d.origin + keys * (kReach * kShort), true))
+  if (!leaps &&
+      !runs_into(seen.beams, s, me, d.origin, d.origin + keys * (kReach * kShort), true) &&
+      (!swing_meets(seen, s, me, t, cmd) || swing_meets(seen, s, me, t, his)))
     return false;
   cmd = his;
   return true;

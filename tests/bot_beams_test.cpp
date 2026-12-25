@@ -6,6 +6,7 @@
 // ge:skill shooterbots bots testing
 #include "bot/brain/beams.hpp"
 
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -371,4 +372,46 @@ TEST(one_that_only_stings_is_walked_through) {
   cmd.forward = 400;
   h.bench.ent(1).velocity = {300, 0, 0};
   CHECK(!sb::beams_hold(h.seen, sb::BotView(h.view), 1, true, 1, cmd));
+}
+
+// boss1's plate: a beam goes round it once in 3 s, a thousand health a touch.
+TEST(a_beam_that_swings_is_watched_for_a_round_and_gone_past_behind_it) {
+  Hall h;
+  const auto end_at = [](double t) {  // round a square 64 wide about (160, 0), a quarter each 0.8 s
+    const double round = std::fmod(t, 3.2) / 0.8;
+    const int side = static_cast<int>(round);
+    const float u = static_cast<float>(round - side) * 64 - 32;
+    const sh::Vec3f ends[4] = {{160 + u, 32, 0}, {192, -u, 0}, {160 - u, -32, 0}, {128, u, 0}};
+    return ends[side];
+  };
+  const auto light = [&](double t) {
+    sh::WorldEntity& w = h.view.world.entities[static_cast<size_t>(h.laser)];
+    w.origin = {160, 0, 400};
+    w.beam_end = end_at(t);
+  };
+  sh::Edict& he = h.bench.ent(1);
+  he.origin = {96, 0, 24};
+  he.flags |= sh::kFlagOnGround;
+  int waits = 0, goes = 0;
+  // He stands before it with his key held on: not a step until it has been round once; after that
+  // the beam is never less than half a round from the side he goes in by.
+  for (int i = 0; i < 70; i++) {
+    const double t = i * 0.1;
+    light(t);
+    h.note(t);
+    sh::MoveCmd cmd;
+    cmd.forward = 400;
+    const bool held = sb::beams_hold(h.seen, sb::BotView(h.view), 1, true, t, cmd);
+    if (held) {
+      CHECK(cmd.forward <= 0);
+      waits++;
+      continue;
+    }
+    if (i < 3) continue;  // not seen to move yet
+    CHECK_MSG(t > 3, "he went at " + std::to_string(t));
+    CHECK(end_at(t + 0.4).x > 128);  // well past the west side as he crosses it
+    goes++;
+  }
+  CHECK(waits > 30 && goes > 3);
+  CHECK(sb::beam_links(h.g, h.seen.beams).empty());  // it shuts no way
 }
