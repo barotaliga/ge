@@ -229,6 +229,8 @@ class Q3Things final : public WorldThings {
                 int torso_frame, float torso_back, Remembered& memory, int32_t now_ms);
   void add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
                       const gc::Q3AnimTable* table, const gc::Q3FigurePose& pose, float roll);
+  void draw_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
+                       const gc::Q3AnimTable* table, const gc::Q3FigurePose& pose, float roll);
   void add_worn_view(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
                      const Q3WornArm& worn);
   // `material` 0 or more: every surface drawn in it (an item coming back, as its hologram).
@@ -332,6 +334,7 @@ class Q3Things final : public WorldThings {
   // for his shots in the modern look (with_own_shots); `tip_drawn_`: a weapon of the game's own.
   Vec3f tip_{}, tip_now_{};
   bool tip_drawn_ = false, tip_drawn_now_ = false;
+  bool own_plain_ = false;  // his weapon stopped being built up: he fired
 };
 
 }  // namespace detail::q3_things

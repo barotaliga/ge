@@ -251,7 +251,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         if (monster_spit_hit(l, s, e, p, t, out)) break;
         // A round of the viewer's through a liquid's surface on its way.
         if (map != nullptr && sent != &struck && own_aim_at(l, eye_map, e.at))
-          shot_into_liquid(*map, eye_map, e.at, out);
+          shot_into_liquid(s, *map, eye_map, e.at, out);
         double normal[3], dir[3];
         if (s.on.hits) {
           // the game's own hit, in its own colour (a shield's sparks), else ours

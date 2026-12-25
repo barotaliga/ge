@@ -14,6 +14,10 @@ namespace shooters_edge::server {
 
 struct RtcwTesterLevel {
   std::string_view map, steps;
+  // Where he is put as it begins, "x y z", when the way there is too narrow for his way search.
+  std::string_view from = {};
+  // Nobody sees or hears him and he fights nobody: one alarm loses the level, and he cannot sneak.
+  bool unseen = false;
 };
 
 inline constexpr RtcwTesterLevel kRtcwTesterLevels[] = {
@@ -59,6 +63,30 @@ inline constexpr RtcwTesterLevel kRtcwTesterLevels[] = {
     {"boss1",
      "touch action1\ntouch enterbattle\ntouch phitcorner1\ntouch phitcorner2\n"
      "touch got_objective2\nleave\n"},
+    {"forest",
+     "touch action1\ntouch fighters\ntouch action2\ncalm\ntouch action3\ntouch action3b\n"
+     "touch action4\nwork t132\ntouch action5\ntouch got_objective1\n"
+     "touch weapon_snooperrifle\ntouch got_objective2\nleave\n",
+     "", true},
+    // He is set down past the crate behind the truck he starts in: a person squeezes by it.
+    {"rocket",
+     "work truckdoor_toggle\ntouch action1\ntouch action2b\ntouch action3\ntouch action5\n"
+     "touch action4\nwork train_button\ntouch action7\nwork e2_toggle_dwnbtn\n"
+     "stand -1640 1110 -360 stay 15\nwork t323\nride elevator2 to -1504 1088 330\n"
+     "touch action9a\ntouch action10\nwork abort_launch\nwork v2_door1_open\ntouch action11\n"
+     "touch action12\ntouch action13\ntouch action14\ntouch action16\ntouch action17\n"
+     "touch action18\ntouch action18a\ntouch action18b\ntouch action20\ntouch action21\n"
+     "leave\n",
+     "2719 -800 69"},
+    {"baseout",
+     "touch action1\ntouch action2\ntouch action4\ntouch action4b\ntouch action5\n"
+     "touch action6\ntouch action7\ntouch action8\ntouch action9a\n"
+     "work t438 from 230 2336 360\ntouch got_objective2\nleave\n"},
+    {"assault",
+     "touch action1\ntouch action2\ntouch action2a\ntouch action3\ntouch action4\n"
+     "work t163\nstand -1020 -80 504 stay 35\ntouch action4b\ntouch action5\nwork t194\nstand "
+     "-3640 5142 632 stay 30\nwork t193\n"
+     "work t198\nwork t196\ntouch action6\ntouch action7\nleave\n"},
     {"sfm",
      "touch action1\ntouch action2\ntouch action3\ntouch action4\nslay nazi1\nslay nazi2\n"
      "slay nazi3\nslay nazi4\nslay nazi5\nslay nazi21 from 1830 -1173 -104\nslay nazi6\n"
@@ -132,11 +160,11 @@ inline constexpr RtcwTesterLevel kRtcwTesterLevels[] = {
     {"end", "touch action1\nrush\ntouch rubblefall1\nloud\nslay heinrich\nleave\n"},
 };
 
-// The steps of `map`; the way out alone for one that is not here.
-constexpr std::string_view rtcw_tester_steps(std::string_view map) {
+// The level `map`; one that is not here is left by its best way out.
+constexpr RtcwTesterLevel rtcw_tester_level(std::string_view map) {
   for (const RtcwTesterLevel& l : kRtcwTesterLevels)
-    if (l.map == map) return l.steps;
-  return "leave";
+    if (l.map == map) return l;
+  return {map, "leave"};
 }
 
 }  // namespace shooters_edge::server

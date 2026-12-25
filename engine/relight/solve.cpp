@@ -803,9 +803,10 @@ double lamp_fall(const bake::Light& light, double dist) {
 
 double lamp_turn(const bake::Light& light, double off, double dist) {
   if (off <= 0) return 0;
-  // A quarter of the near limit (wgsl/relight_types.wgsl's relight_glow).
-  const double glow =
-      light.kind == bake::LightKind::sun ? 0.0 : std::max(light.radius, light.core) * 0.25;
+  // wgsl/relight_types.wgsl's relight_glow.
+  const double glow = light.kind == bake::LightKind::point
+                          ? std::max(light.radius, light.core) * 0.25
+                          : (light.kind == bake::LightKind::spot ? light.radius : 0.0);
   return (off + glow) / (dist + glow);
 }
 

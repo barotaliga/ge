@@ -31,8 +31,10 @@ void start_warp(WarpWatch& w, int entity, const sh::Vec3f& at, bool arriving, do
 
 void watch_warps(WarpWatch& w, std::span<const Body> now, double t, double dt,
                  std::vector<Warp>& began) {
-  std::erase_if(w.live,
-                [&](const Warp& v) { return t - v.t0 >= (v.arriving ? kArriveS : kLeaveS); });
+  std::erase_if(w.live, [&](const Warp& v) {
+    const double arrive = v.way == WarpWay::built ? kBuiltS : kArriveS;
+    return t - v.t0 >= (v.arriving ? arrive : kLeaveS);
+  });
   const float reach = kJumpUnits + kJumpUnitsPerS * float(std::max(dt, 0.0));
   const auto start = [&](int entity, const sh::Vec3f& at, bool arriving) {
     start_warp(w, entity, at, arriving, t, began);
@@ -54,15 +56,34 @@ void watch_warps(WarpWatch& w, std::span<const Body> now, double t, double dt,
   w.last = std::move(next);
 }
 
+bool teleported(const WarpWatch& w, const Warp& arrival) {
+  return arrival.arriving && std::ranges::any_of(w.live, [&](const Warp& v) {
+           return v.entity == arrival.entity && !v.arriving && v.t0 == arrival.t0;
+         });
+}
+
+const Warp* arrival_of(const WarpWatch& w, int entity) {
+  for (const Warp& v : w.live)
+    if (v.entity == entity && v.arriving) return &v;
+  return nullptr;
+}
+
+void set_way(WarpWatch& w, Warp& warp, WarpWay way) {
+  warp.way = way;
+  for (Warp& v : w.live)
+    if (v.entity == warp.entity && v.arriving == warp.arriving) v.way = way;
+}
+
 double warp_shown(const Warp& warp, double t) {
+  if (warp.way == WarpWay::water) return warp.arriving ? 1 : 0;
+  if (warp.way == WarpWay::built) return std::clamp((t - warp.t0) / kBuiltS, 0.0, 1.0);
   if (warp.arriving) return ease((t - warp.t0) / kArriveS);
   return 1 - ease((t - warp.t0) / kLeaveS);
 }
 
 double arrival_shown(const WarpWatch& w, int entity, double t) {
-  for (const Warp& v : w.live)
-    if (v.entity == entity && v.arriving) return warp_shown(v, t);
-  return 1;
+  const Warp* v = arrival_of(w, entity);
+  return v != nullptr ? warp_shown(*v, t) : 1;
 }
 
 }  // namespace shooters_edge::client

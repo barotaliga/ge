@@ -11,6 +11,7 @@
 #include <future>
 #include <optional>
 
+#include "render/assemble.hpp"
 #include "shooters_edge/q3/client/q3_own_items.hpp"
 
 namespace shooters_edge::client {
@@ -417,12 +418,33 @@ void Q3Things::add_held(const ThingsFrame& f, const Q3SceneFigure& fig,
   }
 }
 
-// The weapon the eye looks along: its hands' tag at the eye, turned as the view is and swayed
-// by the stride, the weapon on it with its barrel and, firing without pause, its flash. Seen
-// by the frame's own view alone, and not drawn in a frame that looks through a portal first.
+// His weapon with him as he arrives on a dry pad: built up from the grip to the muzzle
+// (FxFrame::held_built_s), whole at once when he fires.
 void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
                               const gc::Q3AnimTable* table, const gc::Q3FigurePose& pose,
                               float roll) {
+  const size_t first = list_.size();
+  draw_own_weapon(f, scene, fig, table, pose, roll);
+  const double age = f.classic || f.fx == nullptr ? -1 : f.fx->held_built_s;
+  own_plain_ = age >= 0 && (own_plain_ || fig.flash_ms >= 0);
+  if (age < 0 || own_plain_ || list_.size() == first) return;
+  constexpr float kBackM = -0.2f, kFrontM = 1.0f;  // the gun ahead of the eye
+  ge::render::MorphWarp warp = ge::render::assemble_held({}, age, kBackM, kFrontM, 1.37f);
+  const ge::shooter::ViewAxes view =
+      ge::shooter::angle_vectors({f.eye->pitch, f.eye->yaw, f.eye->roll});
+  warp.axis[0] = view.forward.x;
+  warp.axis[1] = view.forward.y;
+  warp.axis[2] = view.forward.z;
+  const float from[3] = {float(f.eye->eye[0]), float(f.eye->eye[1]), float(f.eye->eye[2])};
+  list_.warp(first, list_.size() - first, warp, from);
+}
+
+// The weapon the eye looks along: its hands' tag at the eye, turned as the view is and swayed
+// by the stride, the weapon on it with its barrel and, firing without pause, its flash. Seen
+// by the frame's own view alone, and not drawn in a frame that looks through a portal first.
+void Q3Things::draw_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
+                               const gc::Q3AnimTable* table, const gc::Q3FigurePose& pose,
+                               float roll) {
   if (fig.pose.dead || fig.weapon <= gc::kQ3WeaponNone ||
       fig.weapon >= gc::kQ3TeamArenaWeaponCount) {
     return;
@@ -477,8 +499,9 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
   }
   // Moved where the player moved it: r_viewmodel_x/y/z (the game's cheats cg_gunX/Y/Z spell
   // them), the shift his own shots start from (with_own_shots).
+  const float asked = lent_ ? q3_lent_fov(f.eye->fov_y) : f.eye->fov_x;
   const Vec3f eye = at_eye + gun_shift_ +
-                    view.up * (gc::q3_held_drop(f.eye->fov_x) +
+                    view.up * (gc::q3_held_drop(asked) +
                                gc::kQ3HeldLandShare *
                                    gc::q3_land_dip(fig.land_dip, scene.time_ms - fig.landed_ms));
   const mo::TagPose held =

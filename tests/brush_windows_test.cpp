@@ -3,7 +3,8 @@
 // ones beside them, and which of the map's see-through faces are still drawn once glass stands in.
 //
 // ge:summary Tests a map's windows: names, panes a brush model, the faces its glass takes
-// ge:keywords test window glass pane window_of plan_windows runs_left sheet_model
+// ge:keywords test teleporter portal near_portal window glass pane window_of
+// ge:keywords plan_windows runs_left sheet_model
 // ge:skill brush testing
 #include <array>
 #include <cmath>
@@ -16,6 +17,7 @@
 #include "brush/app/bsp_views.hpp"
 #include "brush/windows.hpp"
 #include "check.hpp"
+#include "core/math.hpp"
 
 namespace {
 
@@ -108,6 +110,94 @@ TEST(a_pane_is_planned_where_its_entity_stands_it) {
   CHECK(br::plan_windows(m, {}, {}, {}).empty());
 }
 
+// A teleporter stands as water with no window's row at all: its two faces as the map stores them
+// twice give one sheet a side, and one drawn as a mesh stays the map's.
+TEST(a_teleporters_face_is_planned_as_water_once) {
+  br::Map m;
+  br::Texture t;
+  t.name = "*teleport";
+  t.liquid = br::Liquid::teleport;
+  m.textures.push_back(t);
+  add_square(m, 0, 0, 0, 1);
+  add_square(m, 0, 0, 0, 1);  // the same seen from within: turned about
+  for (size_t v = 4; v < 8; ++v) m.vertices[v].nrm[1] = -1;
+  add_square(m, 0, 200, 0, 1);
+  for (br::Surface& s : m.surfaces) s.kind = br::SurfaceKind::liquid;
+  m.surfaces[2].kind = br::SurfaceKind::mesh;
+  // Open before the plane y = 0, the liquid behind it.
+  br::Leaf open, wet;
+  open.contents = -1, wet.contents = -3;
+  m.leaves = {open, wet};
+  br::Plane plane;
+  plane.n[1] = 1;
+  m.planes = {plane};
+  br::Node node;
+  node.child[0] = -1, node.child[1] = -2;
+  m.nodes = {node};
+  br::Model world;
+  world.surface_count = 3;
+  m.models = {world};
+  const br::WindowPlan plan = br::plan_windows(m, {}, {}, {});
+  CHECK(plan.portals == 1);
+  CHECK(plan.portals_left == 1);
+  CHECK(plan.faces == 0);
+  CHECK(plan.all_painted());
+  CHECK(plan.taken == (std::vector<uint8_t>{0, 0, 0}));
+  CHECK(plan.plan.sheets.size() == 1);
+  if (plan.plan.sheets.empty()) return;
+  CHECK(plan.plan.sheets[0].kind == ge::glass::Kind::portal);
+  CHECK(plan.plan.sheets[0].normal.z > 0.99);
+  const double u = br::kUnitM;
+  const double before[3] = {32 * u, 32 * u, 40 * u}, off[3] = {32 * u, 32 * u, 400 * u};
+  const br::PortalNear near = br::near_portal(plan.plan, before, 2);
+  CHECK(near.sheet == 0);
+  CHECK(std::abs(near.off - 40 * u) < 1e-6);
+  CHECK(br::near_portal(plan.plan, off, 2).sheet == -1);
+}
+
+// One drawn as an upright round mesh, wider at its foot, stands as a column of water: reached for
+// all round it, its way out away from its axis.
+TEST(a_round_teleporter_is_planned_as_a_column) {
+  br::Map m;
+  br::Texture t;
+  t.portal = true;
+  m.textures.push_back(t);
+  constexpr int kSides = 10;
+  for (int i = 0; i < kSides; ++i)
+    for (int top = 0; top < 2; ++top) {
+      const double a = 2 * ge::core::kPi * i / kSides, r = top != 0 ? 22 : 26;
+      br::Vertex v;
+      v.pos[0] = float(100 + r * std::cos(a));
+      v.pos[1] = float(200 + r * std::sin(a));
+      v.pos[2] = float(top * 118);
+      m.vertices.push_back(v);
+    }
+  for (uint32_t i = 0; i < kSides; ++i) {
+    const uint32_t a = i * 2, b = (i + 1) % kSides * 2;
+    for (const uint32_t v : {a, b, b + 1, a, b + 1, a + 1}) m.indices.push_back(v);
+  }
+  br::Surface s;
+  s.count = uint32_t(m.indices.size());
+  s.kind = br::SurfaceKind::mesh;
+  m.surfaces = {s};
+  br::Model world;
+  world.surface_count = 1;
+  m.models = {world};
+  const br::WindowPlan plan = br::plan_windows(m, {}, {}, {});
+  CHECK(plan.portals == 1 && plan.portals_left == 0);
+  CHECK(plan.plan.sheets.size() == 1 && plan.first_cluster.size() == 2);
+  if (plan.plan.sheets.empty()) return;
+  const double u = br::kUnitM;
+  const ge::glass::Sheet& c = plan.plan.sheets[0];
+  CHECK(std::abs(c.round[0] - 26 * u) < 0.02 && std::abs(c.round[1] - 22 * u) < 0.02);
+  CHECK(std::abs(c.half[1] - 59 * u) < 1e-4);
+  const double left[3] = {60 * u, 59 * u, 200 * u}, in[3] = {105 * u, 59 * u, 200 * u};
+  const br::PortalNear by = br::near_portal(plan.plan, left, 2);
+  CHECK(by.sheet == 0 && by.round && by.out[0] < -0.99);
+  CHECK(std::abs(by.off - 16 * u) < 0.03);
+  CHECK(br::near_portal(plan.plan, in, 2).out[0] > 0.99);
+}
+
 TEST(a_pane_away_from_its_place_is_drawn_as_the_map_draws_it) {
   using br::app::PaneState;
   br::app::Scene scene;
@@ -160,6 +250,34 @@ TEST(a_view_that_sees_a_face_with_corners_of_its_own_draws_them) {
 // A pane's mirror takes its edges from the map's bare triangles: the walls first, each brush
 // model's in a run of its own, no pane among them and no grate, whose holes show what stands behind
 // it.
+// A teleporter's volume at x under 0 and its room past it: each sees only its own faces by the
+// map's visibility, as maps with opaque teleporters are compiled.
+TEST(a_stand_inside_a_teleporter_sees_the_room_outside_it) {
+  br::Map m;
+  m.family = br::Family::v29;
+  m.models.resize(1);
+  m.surfaces.resize(2);
+  m.planes = {{{1, 0, 0}, 0}};
+  m.nodes = {{0, {-2, -3}}};
+  m.leaves.resize(3);
+  m.leaves[0].solid = true, m.leaves[0].contents = -2;
+  m.leaves[1].contents = -1, m.leaves[1].cluster = 0;
+  m.leaves[2].contents = -3, m.leaves[2].cluster = 1;
+  m.leaves[1].first_mark = 0, m.leaves[1].marks = 1;
+  m.leaves[2].first_mark = 1, m.leaves[2].marks = 1;
+  m.marks = {0, 1};
+  m.clusters = 2, m.row_bytes = 1;
+  m.pvs = {0b01, 0b10};
+  std::vector<uint8_t> seen;
+  const float inside[3] = {-12, 0, 0}, deep[3] = {-300, 0, 0}, room[3] = {12, 0, 0};
+  br::stand_sees(m, inside, &seen);
+  CHECK(seen == (std::vector<uint8_t>{1, 1}));
+  br::stand_sees(m, deep, &seen);
+  CHECK(seen == (std::vector<uint8_t>{0, 1}));
+  br::stand_sees(m, room, &seen);
+  CHECK(seen == (std::vector<uint8_t>{1, 0}));
+}
+
 TEST(a_rooms_shape_is_its_walls_then_each_models) {
   br::app::Scene scene;
   scene.map.models.resize(3);

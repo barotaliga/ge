@@ -112,14 +112,15 @@ std::string own_sky_name(const ba::Scene& scene) {
   return name;
 }
 
-// THE MAP'S WINDOWS by its own game's table (ClientModule::window_rows), planned as panes of glass.
+// THE MAP'S WINDOWS by its own game's table (ClientModule::window_rows), planned as panes of glass,
+// and its teleporters, planned as water (no table needed).
 ge::brush::WindowPlan read_windows(const ge::brush::Map& map,
                                    std::span<const ge::brush::MapPicture> pictures,
                                    std::span<const uint8_t> palette, const GameAdapter& game) {
   for (const ClientModule* m : client_modules())
     if (m->window_rows != nullptr && m->adapter != nullptr && m->adapter().game == game.game)
       return ge::brush::plan_windows(map, pictures, palette, m->window_rows());
-  return {};
+  return ge::brush::plan_windows(map, pictures, palette, {});
 }
 
 // THE SKY THE MAP STANDS UNDER in the modern look (brush/app/sky_moods.hpp): the mood of
