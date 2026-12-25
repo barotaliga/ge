@@ -117,6 +117,9 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   const std::string& attract() const { return attract_; }
   // The classic pictures (empty: the classic look is not offered).
   void set_art(ClassicArt art);
+  // Another game's own look worn over this game's pages (classic remix's `cr_menu`), or taken off
+  // (an empty one).
+  void wear(WornLook look) { worn_ = std::move(look); }
   // The menus' size the loaded game sets (ClassicArt::scale, kept across set_art).
   float& menu_scale() { return art_.scale; }
   const ClassicArt& art() const { return art_; }
@@ -215,7 +218,9 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // The look the menu draws in now.
   bool classic() const;
   // The game's own look is up (own_look.hpp): its pictures loaded and `menu_look` not `modern`.
-  bool own() const { return own_art_ != nullptr && look_ != "modern"; }
+  // Another game's worn over the pages (`wear`) is one; the game's own stands aside for it, and for
+  // another game's classic set (`ClassicArt::worn`).
+  bool own() const { return look_art() != nullptr && look_ != "modern"; }
   // The look draws its own mouse pointer over the page up (the window hides the system's).
   bool draws_pointer() const;
   // The glyph sheet the list pages are written in: the classic set's, the own look's, or null.
@@ -273,7 +278,13 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   ge::console::Console* con_ = nullptr;
   std::string look_ = "auto";
   ClassicArt art_;
-  std::shared_ptr<const void> own_art_;    // the game's own look's pictures; null: it has none
+  std::shared_ptr<const void> own_art_;  // the game's own look's pictures; null: it has none
+  WornLook worn_;                        // another game's look worn in its place
+  // The look the pages are drawn in while `own()`, and its pictures (null: none).
+  // HELP as the classic set's pictures, turned by the arrows: whatever look the pages wear.
+  bool help_pictures() const;
+  const OwnLook* look_up() const;
+  const void* look_art() const;
   bool in_level_ = false;                  // a level shows behind the menu (the last update's)
   float pointer_x_ = -1, pointer_y_ = -1;  // the mouse pointer, window px (the last update's)
   SavePictures save_pictures_;             // before `main_`, whose save rows point into it
