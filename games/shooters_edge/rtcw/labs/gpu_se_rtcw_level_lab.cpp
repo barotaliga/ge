@@ -707,7 +707,8 @@ void run(gl::Lab& lab) {
     for (const cl::RtcwWornLook& look : cl::rtcw_worn_looks(lab.arg("wear")))
       for (const std::string& file :
            {look.view, look.held, look.missile, look.icon, look.fire, look.again, look.hum,
-            look.flight, look.bounce, look.blast, look.piece}) {
+            look.flight, look.bounce, look.blast, look.piece, look.body, look.rest_hum, look.starts,
+            look.stops, look.empty}) {
         std::vector<uint8_t> store;
         const std::string of = file.substr(0, file.find(':'));
         if (!of.empty() && content::find_file(remix.files, of, store).empty() &&

@@ -57,9 +57,13 @@ TEST(a_health_box_is_worth_more_of_a_walk_the_weaker_he_is) {
   const double weak = m.worth(sb::ItemKind::health);
   m.now.health = 20;
   const double dying = m.worth(sb::ItemKind::health);
+  CHECK(m.worth(sb::ItemKind::health, 2) < dying / 5);  // a vial: a few steps
   CHECK(hurt > 0);
   CHECK(weak > hurt);
   CHECK(dying > weak);
+  m.now.armor = 150;
+  m.now.armortype = 0.6f;
+  CHECK(m.worth(sb::ItemKind::health) >= weak);  // armour over little health: weak all the same
 }
 
 TEST(a_gun_he_lacks_and_ammunition_he_is_short_of_are_worth_a_detour) {

@@ -49,6 +49,7 @@ struct Seen {
   int32_t sequence = 0;   // the ring's count last taken, a byte
   int32_t burned_ms = 0;  // when it last fired a flamethrower, or a worn beam
   int32_t hissed_ms = 0;  // when that beam was heard last
+  bool fires = false;     // a worn weapon, by the firing bit
   int32_t speaks_ms = 0;  // when a speaker sounds next on its own
 };
 
@@ -65,6 +66,8 @@ struct Happened {
 // What the hands play when the player's own machine works it out, and the shot it was for.
 struct HandsPlayed {
   int32_t anim = 0, shot_ms = 0;
+  // The change of weapons they are in: the hands' state (-1: none seen yet), since when, how long.
+  int32_t state = -1, change_from_ms = 0, change_for_ms = 0;
 };
 
 // The player run ahead of the snapshots: the eye is then the run ahead's, stepped at its pace.

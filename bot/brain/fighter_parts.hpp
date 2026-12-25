@@ -32,6 +32,11 @@ inline float strength(const Stats& st) { return st.health + protection(st.armort
 
 // WHAT AN ITEM IS WORTH AND WHICH ONE IS GONE FOR (fighter_items.cpp).
 double item_value(const ItemSpot& it, const Stats& st);
+// Whether a campaign's item lies there to be taken: believed there, and its model shown. (Not by
+// its solid: a view made of a game's rows or of the network's tells none.)
+bool item_lies(const BotView& s, const ItemSpot& it);
+// What part of a full health box's worth this one has, by what it heals (Quake II's vials).
+double health_part(const ItemSpot& it);
 bool door_shut(const ge::shooterbots::BotView& s, const ItemSpot& it);
 int32_t best_item(const Fighter& f, const ge::shooterbots::BotView& s, const Stats& st,
                   sh::Vec3f me, double t, bool heal, const sh::Vec3f* enemy, ge::ai::Why* why,

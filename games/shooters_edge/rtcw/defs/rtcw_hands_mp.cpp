@@ -560,6 +560,7 @@ void rtcw_hands_step_mp(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove&
   if (keep.venom_time > 0) keep.venom_time -= msec;
   h.cool(float(msec * 0.001));
   if (h.use_item()) return;
+  if (worn != nullptr) rtcw_worn_press(*m.worn, ps, keep, m.cmd.buttons);
   if (worn == nullptr && thrown(ps.weapon) && h.burn_fuse(msec)) return;
   bool delayed = false;
   if (ps.weapon_delay > 0) {

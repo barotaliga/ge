@@ -122,6 +122,10 @@ void way_wall_links(const NavGraph& g, const BotView& s, std::vector<int32_t>& s
         const bool past = in && (here > 0) != (there > 0);
         const bool before = there > 0 && there < c.speed * kPass_s && !(in && there >= here);
         if (!past && !before) continue;
+        const NavLink& l = g.links[static_cast<size_t>(li)];
+        // Ridden, it carries him along: onto it, off it and along its top are its rides.
+        if (l.kind == NavKind::ride && l.mover == m.ent) continue;
+        if (n.mover == m.ent || g.nodes[static_cast<size_t>(l.to)].mover == m.ent) continue;
         shut.push_back(li);
         from.push_back(static_cast<int32_t>(a));
       }

@@ -168,4 +168,14 @@ void RtcwGlowsDrawn::add(g3::MeshList& list, const RtcwGlowEye& eye, uint32_t gl
   put(finds_, glow_material);
 }
 
+RtcwGlowEye rtcw_glow_eye(const ge::brush::app::MaterialView& view) {
+  RtcwGlowEye eye;
+  std::copy_n(view.eye, 3, eye.at);
+  const float angles[3] = {view.pitch, view.yaw, view.roll};
+  eye.axes = ge::gen3::figure_axes(angles);
+  const double half = static_cast<double>(view.fov_x) * (3.14159265358979323846 / 360.0);
+  eye.across = static_cast<float>(ge::core::libm::sin(half) / ge::core::libm::cos(half));
+  return eye;
+}
+
 }  // namespace shooters_edge::client

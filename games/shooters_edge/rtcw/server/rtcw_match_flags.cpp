@@ -23,8 +23,14 @@ namespace {
 
 constexpr int32_t kTypeFlag = 21;  // multiplayer's own: its frame is the pole's movement
 constexpr int32_t kForPlaces = 1, kByHand = 2, kAxisAlone = 4, kAlliesAlone = 8;
-constexpr int32_t kMovesMs = 1000, kCountsMs = 5000, kSlipsMs = 2000;
+constexpr int32_t kMovesMs = 1000, kCountsMs = 5000;
 constexpr int32_t kHolds = 10;
+
+// How a flag is taken by hand: nobody's at the first press; a side's by one for each hold and one
+// more. Many hands in one frame are as good as one.
+sh::HeldPointRule rule_of(const RtcwFlag& f) {
+  return {.presses = f.side == 0 ? 1 : kHolds + 1, .gap_ms = 1, .slip_ms = 2000};
+}
 
 // What the pole shows, by the side (0 the Axis, 1 the Allies) it does it for.
 constexpr int32_t kBare = 0;
@@ -94,8 +100,6 @@ void change_hands(RtcwGameRules& r, RtcwFlag& f, int32_t slot) {
   if (!still) rtcw_tell_on(r, e, kRtcwSpEventSound, f.sound);
   r.campaign.things.push_back(
       {f.entity, RtcwEntityEvent::kTrigger, side == 0 ? "axis_capture" : "allied_capture"});
-  f.grip = side == 0 ? 0 : kHolds;
-  f.slips_ms = 0;
   f.settles_ms = r.game.level_time + kMovesMs;
   if (kind == 1 && !f.target.empty()) turn_places(r, f.target, team);
 }
@@ -106,7 +110,10 @@ bool rtcw_flag_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
   if (e.spawn != kRtcwSpawnTeamWOLFCheckpoint) return false;
   constexpr std::string_view kModel = "models/multiplayer/flagpole/flagpole.md3";
   RtcwEnt& ent = r.game.ents[size_t(e.number)];
-  RtcwFlag f{.entity = e.number, .spawnflags = e.spawnflags, .target = e.target};
+  RtcwFlag f;
+  f.entity = e.number;
+  f.spawnflags = e.spawnflags;
+  f.target = e.target;
   f.sound =
       rtcw_file_number(r, kRtcwSpTextSounds,
                        rtcw_sp_spawn_value(e.pairs, "noise", "sound/movers/doors/door6_open.wav"));
@@ -133,21 +140,12 @@ bool rtcw_flag_used(RtcwGameRules& r, int32_t entity, int32_t slot) {
     return false;
   RtcwFlag* f = flag_for(r, entity, slot);
   if (f == nullptr || !by_hand(*f)) return true;
-  if (f->side == 0) {
+  const int32_t team = r.seats[size_t(slot)].team;
+  if (sh::held_press(*f, rule_of(*f), team, r.game.level_time) == sh::HeldChange::taken) {
     change_hands(r, *f, slot);
     return true;
   }
-  const bool axis = r.seats[size_t(slot)].team == kRtcwTeamAxis;
-  if (f->gripped_ms != r.game.level_time) {  // many hands in one frame are as good as one
-    f->grip += axis ? -1 : 1;
-    if (f->grip < 0 || f->grip > kHolds) {
-      change_hands(r, *f, slot);
-      return true;
-    }
-    f->gripped_ms = r.game.level_time;
-    f->slips_ms = r.game.level_time + kSlipsMs;
-  }
-  const int32_t left = (axis ? f->grip : kHolds - f->grip) / 2 + 1;
+  const int32_t left = (kHolds - f->presses) / 2 + 1;
   r.out.push_back({slot, "cp \"Flag will be held in " + std::to_string(left) + " seconds!\n\""});
   return true;
 }
@@ -189,10 +187,7 @@ void rtcw_flags_frame(RtcwGameRules& r) {
         r.match.round.held[side] += e.s.frame == kRises[side] || e.s.frame == kFlies[side];
       f.counts_ms = now + kCountsMs;
     }
-    if (f.slips_ms != 0 && now >= f.slips_ms) {
-      f.slips_ms = 0;
-      f.grip = f.side == kRtcwTeamAxis ? 0 : kHolds;
-    }
+    sh::held_frame(f, rule_of(f), now);
     if (f.settles_ms == 0 || now < f.settles_ms) continue;
     f.settles_ms = 0;
     e.s.frame = at_rest(e.s.frame);

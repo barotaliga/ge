@@ -7,6 +7,7 @@
 // ge:test tests/shooters_edge_companion_test.cpp
 #include "bot/brain/way_through.hpp"
 
+#include "bot/brain/beams.hpp"
 #include "bot/brain/fighter_parts.hpp"
 #include "bot/brain/jam.hpp"
 #include "bot/brain/pilot_movers.hpp"
@@ -385,6 +386,13 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   for (const WayThrough::DraftRide& r : w.draft_rides)
     if (pressed[static_cast<size_t>(r.button)] != 0) w.hatch_shut.push_back(r.link);
   way_car_shut(w, f.bot.pilot.pilot);  // and an elevator's, away
+  // And what leads through a laser he knows of, the links put in since among it.
+  if (w.beams_known != f.beams.changes || w.beams_links != g.links.size()) {
+    w.beams_known = f.beams.changes;
+    w.beams_links = g.links.size();
+    w.beam_shut = beam_links(g, f.beams.beams);
+  }
+  w.hatch_shut.insert(w.hatch_shut.end(), w.beam_shut.begin(), w.beam_shut.end());
   way_raised_walls(w, f, g, s);
   way_parked_calls(w, g, s);
   const bool closed_now = way_closed_floors(w, nav, s);

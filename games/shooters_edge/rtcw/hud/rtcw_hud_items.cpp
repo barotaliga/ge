@@ -284,17 +284,18 @@ void draw_hint(const Draw& d) {
 struct ItemDraw {
   Kind kind;
   void (*draw)(const Draw&);
+  bool of_the_bar = false;  // what another game's bar shows in its place
 };
 constexpr std::array kItemDraws = std::to_array<ItemDraw>({
-    {Kind::kHealth, draw_health},
-    {Kind::kArmour, draw_armour},
-    {Kind::kAmmo, draw_carried},
-    {Kind::kClip, draw_clip},
-    {Kind::kWeaponIcon, draw_weapon},
-    {Kind::kAmmoIcon, draw_ammo_icon},
-    {Kind::kAmmoIconFlat, draw_ammo_icon},
+    {Kind::kHealth, draw_health, true},
+    {Kind::kArmour, draw_armour, true},
+    {Kind::kAmmo, draw_carried, true},
+    {Kind::kClip, draw_clip, true},
+    {Kind::kWeaponIcon, draw_weapon, true},
+    {Kind::kAmmoIcon, draw_ammo_icon, true},
+    {Kind::kAmmoIconFlat, draw_ammo_icon, true},
     {Kind::kStamina, draw_stamina},
-    {Kind::kHeat, draw_heat},
+    {Kind::kHeat, draw_heat, true},
     {Kind::kSteadiness, draw_steadiness},
     {Kind::kHeld, draw_held},
     {Kind::kHint, draw_hint},
@@ -321,8 +322,10 @@ std::string_view rtcw_hint_picture(RtcwHint hint) {
 
 void rtcw_hud_item(const RtcwHudInput& in, const RtcwHudItem& item, RtcwHudOps& out) {
   if (in.player == nullptr || in.memory == nullptr || !in.on.status) return;
+  if (!in.tires && item.number == int32_t(RtcwHudItemKind::kStamina)) return;
   for (const ItemDraw& d : kItemDraws) {
-    if (int32_t(d.kind) == item.number) d.draw({in, item, *in.player, *in.memory, out});
+    if (int32_t(d.kind) == item.number && !(in.over && d.of_the_bar))
+      d.draw({in, item, *in.player, *in.memory, out});
   }
 }
 

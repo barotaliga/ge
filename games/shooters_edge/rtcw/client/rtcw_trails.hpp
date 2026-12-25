@@ -61,6 +61,7 @@ struct RtcwSceneFlight {
   // Dynamite glows: counting down since `armed_ms`, or not yet armed at -1.
   bool charge = false;
   int32_t armed_ms = -1;
+  int32_t worn = 0;  // sent by another game's weapon worn over this one, whose trail is its own
 };
 
 // Sparks and blood are drawn as one picture along the whole ribbon, the others by their joints'

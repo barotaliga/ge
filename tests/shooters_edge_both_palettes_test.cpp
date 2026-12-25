@@ -1,6 +1,7 @@
 // The palettes of both paletted games (shooters_edge/client/both_palettes.hpp).
 //
-// ge:summary A remix's files give each game's sprites and specks their own palette; one game's none
+// ge:summary A remix's files give each game's sprites and specks their own palette
+// ge:summary one game's files give its own alone
 // ge:keywords both-palettes palette remix sprite test
 // ge:skill render classic
 #include "shooters_edge/client/both_palettes.hpp"
@@ -41,8 +42,9 @@ TEST(each_games_sprites_are_painted_by_its_own_palette) {
   CHECK(both.of_sprite("progs/s_explod.spr", played)[0] == 1);
   CHECK(both.of_sprite("sprites/s_explod.sp2", played)[0] == 2);
   CHECK(both.of_sprite("textures/glow", played)[0] == 9);
-  // One game's files: whatever is drawn is the played game's.
+  // One game's files: its own by its palette, the rest the played game's (which may have none).
   const cl::BothPalettes one = cl::read_both_palettes(files_of(false));
-  CHECK(one.first.empty() && one.second.empty());
-  CHECK(one.of_sprite("progs/s_explod.spr", played)[0] == 9);
+  CHECK(!one.first.empty() && one.second.empty());
+  CHECK(one.of_sprite("progs/s_explod.spr", played)[0] == 1);
+  CHECK(one.of_sprite("sprites/s_explod.sp2", played)[0] == 9);
 }

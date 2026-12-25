@@ -59,8 +59,10 @@ struct RtcwCue {
   std::string name;
   RtcwChannel channel = RtcwChannel::kAuto;
   RtcwCueFrom from = RtcwCueFrom::kEntity;
-  bool cuts = true;  // it ends what its channel plays (an echo doesn't)
-  float ahead = 64;  // how far from the ears kToward puts it
+  bool cuts = true;   // it ends what its channel plays (an echo doesn't)
+  float ahead = 64;   // how far from the ears kToward puts it
+  bool worn = false;  // out of the packs of the game whose weapon is worn
+  float after_s = 0;  // it starts so long after the event
 };
 
 struct RtcwCueShake {
@@ -123,6 +125,7 @@ struct RtcwWallHit {
   bool sparks = false;
   bool into_water = false;
   uint32_t roll = 0;
+  const RtcwWornLook* worn = nullptr;  // another game's weapon that sent it
 };
 void rtcw_wall_heard(const RtcwWallHit& hit, RtcwHeard& out);
 

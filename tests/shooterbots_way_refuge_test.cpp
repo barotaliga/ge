@@ -111,4 +111,7 @@ TEST(a_plan_goes_for_nothing_behind_the_wall_nor_steps_before_it) {
   CHECK((shut_of(50) == std::vector<int32_t>{0}));      // four seconds off node 0 yet
   CHECK((shut_of(100) == std::vector<int32_t>{0, 2}));  // two: not stepped before either
   CHECK(shut_of(0).empty());
+  // Its own top (fact1's ram, ridden to the way out) is no place it runs him down.
+  x.g.nodes[1].mover = x.wall;
+  CHECK((shut_of(100) == std::vector<int32_t>{2}));
 }

@@ -316,7 +316,7 @@ TEST(a_family_is_lit_as_suits_it) {
   };
   ge::classic::look::Picture picture;
   const LivingLook old = living_look(map_of(Family::v29, 29), picture);
-  CHECK(old.learn == 0 && old.mood == 0 && old.bright == 2 && old.dark == 0);
+  CHECK(old.learn == 0 && old.mood == 0 && old.bright == 1.2 && old.dark == 0);
   const LivingLook later = living_look(map_of(Family::v46, 46), picture);
   CHECK(later.learn > 0 && later.mood == 1 && later.bright == 2.6 && later.dark == 0.7);
   // Open ground painted dark takes far less of the sky, and is alike in the rest.

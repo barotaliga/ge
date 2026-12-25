@@ -417,6 +417,8 @@ struct NavGraph {
   // Which of them are off now, one for each (a field its name turned off: the way through sets it
   // as it sees one gone; shared by the bots of a match). Null: all of them stand for good.
   std::shared_ptr<std::vector<std::atomic<uint8_t>>> hurt_off;
+  // Where the lasers start that only sting (bot/brain/beams.hpp): walked through when need be.
+  std::vector<Vec3f> mild_beams;
 };
 
 // Whether link `l` from node `a` may wait for its mover, the time a route adds for one

@@ -70,6 +70,7 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
   for (size_t i = 1; i < s.map->entities.size(); i++) {
     const ge::brush::Entity& b = s.map->entities[i];
     Q2Entity e;
+    e.block = static_cast<int>(i);
     e.classname = b.get_any_case("classname");
     e.targetname = b.get_any_case("targetname");
     e.target = b.get_any_case("target");
@@ -154,6 +155,11 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
   // What a bot of the match reads it from: the rules themselves fall by the cvar.
   s.sv.set.move.gravity = static_cast<float>(s.cvars.find("sv_gravity")->number);
   q2_spawn_lines(s, inhibited);
+  // A lamp nothing switches only lit the map's bake: it takes no entity, or a big map's last ones
+  // would be numbered past what a client is ever sent (a wall there is solid and unseen).
+  std::erase_if(s.entities, [](const Q2Entity& e) {
+    return q2_same_name(e.classname, "light") && e.targetname.empty();
+  });
   map_spawn(s);
   monster_spawn(s);
   actor_spawn(s);  // an actor's own health (q2_actor.hpp)

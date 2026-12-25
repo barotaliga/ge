@@ -4,6 +4,7 @@
 #include "bot/q2/mirror.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
 #include "bot/brain/ctf_map.hpp"
@@ -108,6 +109,10 @@ void put(Q2ClientMirror& m, int e, const dc::DemoEntity& d) {
   x.size = x.maxs - x.mins;
   x.absmin = x.origin + x.mins;
   x.absmax = x.origin + x.maxs;
+  // A laser's beam, which he sees and keeps out of (bot/brain/beams.hpp).
+  sh::WorldEntity& row = m.s.world.entities[static_cast<size_t>(e)];
+  row.render_fx = d.render_fx;
+  row.beam_end = d.beam_end;
   if (e >= sv.num_edicts) sv.num_edicts = e + 1;
 }
 
@@ -172,9 +177,16 @@ void Q2Moves::watch(sh::Server& sv, int32_t frame, int me) {
       if (was.frame >= 0 && gap > 0 && gap <= kGapMost && was.modelindex == x.modelindex)
         v = (x.origin - was.origin) * static_cast<float>(1.0 / (kFrame_s * gap));
       if (dot(v, v) > kFastest * kFastest) v = {};
-      was = {frame, x.modelindex, x.origin, v};
+      sh::Vec3f turn;
+      if (was.frame >= 0 && gap > 0 && gap <= kGapMost && was.modelindex == x.modelindex &&
+          x.solid == sh::kSolidNot)
+        for (int k = 0; k < 3; k++)
+          turn[k] = std::remainder(x.angles[k] - was.angles[k], 360.f) /
+                    static_cast<float>(kFrame_s * gap);
+      was = {frame, x.modelindex, x.origin, v, x.angles, turn};
     }
     x.velocity = was.velocity;
+    x.avelocity = was.avelocity;
   }
 }
 

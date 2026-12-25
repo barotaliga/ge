@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "bot/brain/fighter.hpp"
@@ -38,6 +39,7 @@ struct Hall {
   ge::test::loop::Bench bench;
   View view{bench.sv};
   std::unique_ptr<sb::Fighter> f = std::make_unique<sb::Fighter>();
+  sb::BotArsenal arsenal = shooters_edge::bots::first_arsenal();
   int foe = 0;
   explicit Hall(bool pillar) {
     std::vector<sh::Brush> world{ge::test::loop::box({-1024, -1024, -64}, {1024, 1024, 0})};
@@ -54,7 +56,7 @@ struct Hall {
     c.visible = true;
     f->bot.senses.contacts.push_back(c);
     f->bot.target = foe;
-    f->arsenal = &shooters_edge::bots::first_arsenal();
+    f->arsenal = &arsenal;
   }
   void frame(int n) { view.world.entities[static_cast<size_t>(foe)].frame = n; }
   bool cover(double t, sh::MoveCmd& cmd) {
@@ -80,6 +82,23 @@ TEST(beside_a_pillar_he_stands_and_ducks_behind_it_until_the_bolt_is_over) {
   cmd = {};
   CHECK(h.cover(10.9, cmd));
   CHECK(!h.cover(11.3, cmd));  // over: the fight and the route have the feet again
+}
+
+TEST(he_stays_behind_it_for_as_long_as_that_monsters_fire_lasts) {
+  Hall h(true);
+  h.arsenal.dance = [](std::string_view model) {
+    sb::FoeDance d = shooters_edge::bots::first_arsenal().dance(model);
+    d.bolt_s = 2.5;
+    return d;
+  };
+  sh::MoveCmd cmd;
+  h.cover(10, cmd);
+  h.frame(kArmsUp);
+  h.cover(10.1, cmd);
+  h.cover(10.4, cmd);
+  h.f->bot.senses.contacts[0].visible = false;
+  CHECK(h.cover(12, cmd));  // a tank's gun is still sweeping
+  CHECK(!h.cover(12.8, cmd));
 }
 
 TEST(in_the_open_there_is_nothing_to_duck_behind) {

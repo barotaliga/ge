@@ -38,6 +38,7 @@
 #include "bot/brain/team.hpp"
 #include "bot/brain/watch.hpp"
 #include "bot/brain/water.hpp"
+#include "bot/brain/way_through.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "shooter/trace.hpp"
@@ -134,8 +135,6 @@ constexpr double kShortHold_s = 3;  // a short goal is given up after this
 constexpr double kSwimTurn = 180;
 constexpr double kSwimAbout = 360;
 constexpr float kSwimBand = 20;
-// The finger clicks while the view is within this many times the trigger's tolerance of him.
-constexpr float kClickWide = 2.5f;
 // A view set for a shot (a button, a doorway) is fired at once the hand is this near it, degrees.
 constexpr float kHandThere = 3;
 
@@ -804,22 +803,26 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
       // lift halfway up, again and again).
       const sh::Edict& ed = s.sv.edicts[static_cast<size_t>(me)];
       // (A ground the move does not name, as Quake II's rows keep it, is the pilot's word: on the
-      // ground in his ride, bunk1's sinking floor, walked off it as it started up.)
-      const bool carried = ed.groundentity > 0 && ed.groundentity < s.sv.num_edicts &&
-                           s.sv.edicts[static_cast<size_t>(ed.groundentity)].velocity.z > 0;
-      const bool riding =
-          f.bot.pilot.pilot.mode == sb::PilotMode::ride && self.waterlevel == 0 &&
-          (carried || (f.bot.pilot.pilot.set.under_plat && (ed.flags & sh::kFlagOnGround) != 0));
+      // ground in his ride, bunk1's sinking floor, walked off it as it started up; or, whatever the
+      // pilot does, the world's: lab's lift, whose sides he hopped against all the way up.)
+      const bool riding = self.waterlevel == 0 && f.bot.pilot.pilot.mode == sb::PilotMode::ride &&
+                          f.bot.pilot.pilot.set.under_plat && (ed.flags & sh::kFlagOnGround) != 0;
+      const auto carried = [&] {
+        const int on = ed.groundentity > 0 ? ed.groundentity : way_ground_mover(s, me);
+        return on > 0 && self.waterlevel == 0 &&
+               s.sv.edicts[static_cast<size_t>(on)].velocity.z > 0;
+      };
       // Nor halfway up a ladder, where no node is near either: walked to the nearest he pressed
       // back off the rungs, fell and climbed again for good (The Reckoning's xsewer1); nor in
       // flight over lava or slime (dm4's quad jump: walked at a node, it braked over the pit) or a
       // jump of the route's (e4m7's onto its slid-out bridge: turned back in the air into the
-      // pool).
-      const bool climbing = f.bot.pilot.pilot.climbing;
+      // pool); nor halfway along a crawl, no node under its roof (base1: a minute to and fro).
+      const bool climbing = f.bot.pilot.pilot.climbing || on_script(f.bot.pilot.pilot);
       const bool flying = (ed.flags & sh::kFlagOnGround) == 0 && self.waterlevel == 0 &&
                           (f.bot.pilot.pilot.airborne || sb::nav_harm_near(g, self.origin, 128));
       if (!escaping && !was_diving && !riding && !climbing && !flying &&
-          ((pool && (f.dry_pockets || swim)) || sb::nav_nearest(g, self.origin) < 0)) {
+          ((pool && (f.dry_pockets || swim)) || sb::nav_nearest(g, self.origin) < 0) &&
+          !carried()) {
         f.lost++;
         // The nearest few by distance; the first of them in a clear line is walked or swum at (out
         // of a pocket with water: the nearest nodes over water).
@@ -1003,7 +1006,8 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
   const bool weak = f.mode == FightMode::retreat
                         ? strong < std::fmin(below + (kStrongAgain - kRetreatBelow), 100.f)
                         : strong < below;
-  const int32_t run_for = c ? sb::heal_run(f, s, strong, self.origin, t) : (f.heal_item = -1);
+  const int32_t run_for =
+      c ? sb::heal_run(f, s, sb::heal_strength(st), self.origin, t) : (f.heal_item = -1);
   // (A campaign's run is that one alone: turning for an item farther off was half his retreats.)
   const int32_t heal_at = run_for >= 0 || !c || !weak || f.range_fall
                               ? run_for
@@ -1473,6 +1477,8 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
   f.bot.intercepts = leads ? 3 : 1;
   f.bot.target_arc = leads;
   f.bot.aim_dz = held ? held->aim_dz : 0;
+  f.bot.aim_up = sb::foe_middle(f, s);
+  f.bot.climb = sb::gun_climb(f, held, st, t);
   // A rocket near at hand is aimed at his middle for the direct blow; farther off at his feet,
   // where the blast reaches him whichever way he steps.
   if (held && held->bit == f.arsenal->launcher) {
@@ -1810,15 +1816,17 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
     const float off = view_off(f.bot, cmd);
     bool fire = !reacting && d <= held->range && off <= tol;
     // The finger clicks while the view is roughly on him (sweeping onto him), not only on him.
-    bool click = !reacting && d <= held->range && off <= tol * kClickWide;
+    const float wide = click_wide(*held, d, slack, tol);
+    bool click = !reacting && d <= held->range && off <= wide;
     f.stats.trigger_checks++;
     f.stats.trigger_far += d > held->range;
     f.stats.trigger_off += d <= held->range && off > tol;
-    finger_why = reacting                 ? FingerWhy::reacting
-                 : d > held->range        ? FingerWhy::far
-                 : off > tol * kClickWide ? FingerWhy::off
-                                          : FingerWhy::rhythm;
+    finger_why = reacting          ? FingerWhy::reacting
+                 : d > held->range ? FingerWhy::far
+                 : off > wide      ? FingerWhy::off
+                                   : FingerWhy::rhythm;
     if (fire && (mate_in_line(f, s, eye, at_of(c->seen)) ||
+                 burst_on_line(f, s, me, t, eye, at_of(c->seen)) ||
                  (held->blast && mate_near(f, s, at_of(c->seen), kBlastClear)))) {
       fire = click = false;
       finger_why = FingerWhy::mate;

@@ -56,7 +56,6 @@
 #include "render/viewmodel.hpp"
 #include "render/xray.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
-#include "shooters_edge/classic/app/classic_specks.hpp"
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -65,12 +64,14 @@
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/glass_edges.hpp"
 #include "shooters_edge/client/gpu_busy.hpp"
 #include "shooters_edge/client/held_light.hpp"
 #include "shooters_edge/client/hung_lamps.hpp"
 #include "shooters_edge/client/picture_files.hpp"
 #include "shooters_edge/client/room_ear.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
+#include "shooters_edge/client/speck_size.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw_internal.hpp"
 #include "shooters_edge/client/world_extras.hpp"
@@ -794,24 +795,16 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // flies every game's specks at their own size: grown with depth, its sparks read as blobs.
     const bool classic_specks = lk == look::Look::classic;
     if (classic_specks) {
-      const double forward[3] = {std::sin(view.heading) * std::cos(view.pitch),
-                                 std::sin(view.pitch),
-                                 std::cos(view.heading) * std::cos(view.pitch)};
-      const bool soft = f.picture->software();
-      const double focal_px = 0.5 * f.h / std::tan(0.5 * view.fov_y);
-      const double gl_share = f.picture->q2fx.part_scale > 0 ? f.picture->q2fx.part_scale / 2 : 1;
-      for (gr::Particle& q : f.lit_births) {
-        if (q.grow > 0) continue;  // a puff of smoke keeps its own
-        double depth = 0;
-        for (int k = 0; k < 3; ++k) depth += (q.p[k] - view.eye[k]) * forward[k];
-        const double units = depth / ge::brush::kUnitM;
-        const double scale =
-            soft ? ge::classic::classic_speck_scale(true, units, f.w, focal_px)
-            : quake_specks
-                ? ge::classic::quake_gl_dot_scale(units)
-                : ge::classic::classic_speck_scale(false, units, f.w, focal_px) * gl_share;
-        q.size *= static_cast<float>(scale);
-      }
+      const SpeckView sight{
+          .eye = {view.eye[0], view.eye[1], view.eye[2]},
+          .forward = {std::sin(view.heading) * std::cos(view.pitch), std::sin(view.pitch),
+                      std::cos(view.heading) * std::cos(view.pitch)},
+          .width_px = double(f.w),
+          .focal_px = 0.5 * f.h / std::tan(0.5 * view.fov_y),
+          .software = f.picture->software(),
+          .quake = quake_specks,
+          .gl_share = f.picture->q2fx.part_scale > 0 ? f.picture->q2fx.part_scale / 2 : 1};
+      size_classic_specks(f.lit_births, sight);
     }
     // Quake's specks opaque: the pool's square and sharp dot are drawn at 60 % of a speck.
     if (quake_specks)
@@ -863,8 +856,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     f.particles.settings.shape =
         quake_specks
             ? (f.picture->software() ? gr::ParticleShape::square : gr::ParticleShape::sharp_dot)
-        : !classic_specks || f.picture->q2fx.part_shape < 0
-            ? gr::ParticleShape::capsule
+        : !classic_specks ? gr::ParticleShape::capsule
+        : f.picture->q2fx.part_shape < 0  // Quake II's thrown in a game with none of its own
+            ? gr::ParticleShape::soft_dot
             : static_cast<gr::ParticleShape>(f.picture->q2fx.part_shape + 1);
     gr::prepare_particles(d, f.particles, dt, view, f.w, f.h);
     // The cloud noise a classic load left to its bake: the fireballs and the modern look's passes
@@ -1085,6 +1079,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                                    0.0f, 1.0f);
       extras_held_liquid(*f.extras, view.eye, lit, draw.liquid);
     }
+    // A classic gun as glass: its edges' lines are seen in the dark too (glass_edges.hpp).
+    if (held == &glass || ends_in_glass_edge(f.weapons[draw.model]))
+      draw.light.floor =
+          std::max(draw.light.floor, glass_edge_light(held->cloak, held->cloak_falter));
     gr::prepare_viewmodel(d, f.held, std::span<const gr::HeldDraw>(&draw, 1), view, f.w, f.h);
   } else {
     f.held_fresh = true;

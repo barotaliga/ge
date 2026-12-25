@@ -108,6 +108,26 @@ bool over_drop(const Server& sv, Vec3f from, Vec3f to, float drop, int me) {
   return !down.startsolid && down.fraction >= 1;
 }
 
+// Whether a jump pressed on a ledge comes down past it: as he runs now, or as his keys carry him
+// from the spot (`wx`, `wy`: the wish), with no floor within `drop` where it lands (mine's high
+// ledge: a hop at the turn, the keys on the old line, and he went over).
+bool hop_off_ledge(const Server& sv, const NavGraph& g, Vec3f origin, Vec3f velocity, float wx,
+                   float wy, float drop, int me) {
+  constexpr float kKeyed = 220;   // the pace the keys bring a hop from the spot to, units/s
+  constexpr float kGains = 1.2f;  // and what they add to a run in the air
+  if (g.move.gravity <= 0) return false;
+  const float up = kUpDown / 2;
+  const float air_s = kUpDown / g.move.gravity;
+  const float rise = up * up / (2 * g.move.gravity);
+  const Vec3f top{origin.x, origin.y, origin.z + rise};
+  const auto lands_out = [&](float vx, float vy) {
+    return over_drop(sv, top, {top.x + vx * air_s, top.y + vy * air_s, top.z}, drop + rise, me);
+  };
+  const float wish = std::sqrt(wx * wx + wy * wy);
+  return lands_out(velocity.x * kGains, velocity.y * kGains) ||
+         (wish > 0 && lands_out(wx / wish * kKeyed, wy / wish * kKeyed));
+}
+
 // Whether the player's box at `at` has the top of `m` within `down` under its feet, or up to a step
 // over them.
 bool over_top(const NavMover& m, Vec3f at, float down) {
@@ -279,6 +299,11 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
   const float rx = fy, ry = -fx;
   float wx = cmd.forward * fx + cmd.side * rx, wy = cmd.forward * fy + cmd.side * ry;
   const float want_x = wx, want_y = wy;
+  if (hand.drop > 0 && (cmd.buttons & kButtonJump) != 0 &&
+      hop_off_ledge(sv, g, origin, velocity, wx, wy, hand.drop, me)) {
+    cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~kButtonJump);
+    out.changed = true;
+  }
   // A step each way round: the wish's share along a way into the pit let go of.
   for (int k = 0; k < 8 && near; k++) {
     const double a = k * (core::kPi / 4);
@@ -433,7 +458,7 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
   if (out.ways == 0 && !out.run_in) return out;
   const int16_t f = quantize_axis(wx * fx + wy * fy), s = quantize_axis(wx * rx + wy * ry);
   const auto jump_off = static_cast<uint8_t>(cmd.buttons & ~kButtonJump);
-  out.changed = f != cmd.forward || s != cmd.side || jump_off != cmd.buttons;
+  out.changed = out.changed || f != cmd.forward || s != cmd.side || jump_off != cmd.buttons;
   cmd.forward = f;
   cmd.side = s;
   cmd.buttons = jump_off;

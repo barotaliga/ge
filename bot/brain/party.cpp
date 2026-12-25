@@ -611,11 +611,13 @@ void party_work_plan(PartyWork& w, Fighter& f, const MapNav& nav, const BotView&
 
 void party_work_command(PartyWork& w, Fighter& f, const MapNav& nav, const BotView& s, int me,
                         double t, const PartyOptions& opt, sh::MoveCmd& cmd) {
+  const sh::MoveCmd his = cmd;
   way_dive(w.way, nav, s, me, cmd);
   way_reach_in(w.way, nav, s, me, cmd);
   if (f.stepped_clear) {
     // Out of the way of a train first (mover_dodge.hpp): what he was at waits.
-  } else if (way_flood_out(w.way, nav, s, me, cmd) || way_touch(w.way, s, me, cmd)) {
+  } else if (way_flood_out(w.way, nav, s, me, cmd) || way_touch(w.way, s, me, cmd) ||
+             way_take(w.way, f, s, me, cmd)) {
     f.bot.yaw = cmd.angles.y;  // he turned to it: his keys follow his view
   } else if (!way_body(w.way.body, f, s, me, t, cmd)) {
     // A climber is held to the ladder by his pilot: a shove aside takes him off it.
@@ -627,6 +629,7 @@ void party_work_command(PartyWork& w, Fighter& f, const MapNav& nav, const BotVi
   if (party_give_way(nav, s, me, opt.humans, cmd)) w.gave_way++;
   if (exits_keep_off(f, s, me, cmd)) w.exits_turned++;
   party_clear_door(w.door, f, me, nav, s, cmd);
+  beams_keep(f.beams, s, me, t, his, cmd);
 }
 
 void party_round(PartyRound& r, const MapNav* nav, const BotView& s, std::span<const bool> bot,

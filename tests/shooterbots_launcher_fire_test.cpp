@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "bot/brain/buttons.hpp"
@@ -279,4 +280,44 @@ TEST(a_launcher_on_its_way_up_is_not_ready_for_a_rocket_jump) {
   CHECK(sb::weapon_rhythm(*f, st, guns[1], 11));  // a rocket gone: its refire
   CHECK(!sb::launcher_up(*f, st, 11.5));
   CHECK(sb::launcher_up(*f, st, 11.81));
+}
+
+TEST(a_gun_that_climbs_is_held_down_by_as_much_and_level_again_after_a_pause) {
+  sb::BotWeapon gun{.bit = 4, .number = 4, .name = "mg", .ammo = 2, .cost = 1};
+  gun.climb = 1.5f;
+  gun.climb_most = 9;
+  Room r(500);
+  r.st.ammo[2] = 50;
+  CHECK(sb::gun_climb(*r.f, &gun, r.st, 10) == 0);
+  r.st.ammo[2] = 47;
+  CHECK(sb::gun_climb(*r.f, &gun, r.st, 10.3) == 0);  // a match's machine gun does not climb
+  r.f->range_fall = true;
+  sb::gun_climb(*r.f, &gun, r.st, 10.3);
+  r.st.ammo[2] = 45;
+  CHECK(sb::gun_climb(*r.f, &gun, r.st, 10.5) == 3);
+  r.st.ammo[2] = 20;
+  CHECK(sb::gun_climb(*r.f, &gun, r.st, 10.6) == 13.5f);  // no further than the game takes it
+  CHECK(sb::gun_climb(*r.f, &gun, r.st, 11) == 0);
+}
+
+TEST(a_shotguns_click_waits_for_the_body_and_a_streams_does_not) {
+  sb::BotWeapon barrel = kGuns[0];
+  barrel.refire_s = 1;
+  sb::BotWeapon stream = barrel;
+  stream.refire_s = 0.1f;
+  const float near = sb::click_wide(barrel, 100, 0, 5), far = sb::click_wide(barrel, 800, 0, 5);
+  CHECK(far < near && far < 2);
+  CHECK(sb::click_wide(stream, 800, 0, 5) > 5);
+}
+
+TEST(a_boss_is_aimed_at_its_middle) {
+  Room r(500);
+  const int foe = r.bench.sv.num_edicts - 1;
+  r.f->bot.target = foe;
+  r.bench.ent(foe).modelindex = 1;
+  CHECK(sb::foe_middle(*r.f, sb::BotView(*r.view)) == 0);
+  r.arsenal.middle = [](std::string_view model) { return model == "ogre" ? 36.f : 0.f; };
+  CHECK(sb::foe_middle(*r.f, sb::BotView(*r.view)) == 36);
+  r.f->bot.target = 1;  // a player
+  CHECK(sb::foe_middle(*r.f, sb::BotView(*r.view)) == 0);
 }

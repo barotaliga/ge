@@ -326,7 +326,8 @@ void demo_fx_scene(const DemoState& s, const DemoFx& fx, const LoadedMap* map,
   // The recording's game's own effects (its arrivals, its tint); its flash bit no gun's where the
   // game's cases are its own (Quake II's bit 2).
   out.game_fx = &fx_of(s.module);
-  out.arms_fx = out.game_fx;
+  out.arms_fx = fx.game_wear.empty() ? out.game_fx : &fx_of(fx.game_wear);
+  out.q2_arms = fx.game_wear == "q2";
   out.flash_bit = !out.game_fx->own_cases;
   q2_stream_blend(s, out);
   out.effect_models = static_cast<int>(s.models.size());

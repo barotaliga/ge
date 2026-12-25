@@ -30,6 +30,11 @@ void rtcw_worn_carry(RtcwPlayerState& ps, int32_t weapon, RtcwRelease release, i
                      int32_t most);
 
 // `arm` in free hands: fired when the button is down.
+// A press made before the weapon is ready: Quake II's fires once it is, as in its own game; the
+// others' is lost unless the button is still down then. Once a step, before the clocks.
+void rtcw_worn_press(const RtcwWorn& worn, const RtcwPlayerState& ps, RtcwMoveKeep& keep,
+                     int32_t buttons);
+
 void rtcw_worn_trigger(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove& m,
                        const RtcwMoveRules& rules, const RtcwBodyAnim& anim,
                        const RtcwWornArm& arm);

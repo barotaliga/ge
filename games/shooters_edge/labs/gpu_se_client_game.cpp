@@ -924,6 +924,9 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       };
       const int alive_before = alive();
       const int fire_film = static_cast<int>(lab.arg_num("fire-film"));
+      // The film's side: a weapon lent by another game draws its own hits in the classic look
+      // alone.
+      const size_t film_side = lab.arg("film-look") == "classic" ? 0 : 1;
       std::vector<gl::Picture> shot_film;
       std::vector<std::string> shot_names;
       size_t cases_most = 0;  // the most spent cases out at once during the film (anyone's)
@@ -957,10 +960,10 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         t += 0.013;
         cl::frame_view(l, shown, 1, t, 0.013);
         if (fire_film > 0) {
-          // The enhanced look's switches, and its models: whose flash throws a case (a soldier's
+          // The film's look's switches, and its models: whose flash throws a case (a soldier's
           // gun, another player's shotgun) is read off the drawn model's kind.
-          fx_state.on = cl::fx_switches(looks[1]);
-          fx_state.models = &cl::world_models(*world[1]);
+          fx_state.on = cl::fx_switches(looks[film_side]);
+          fx_state.models = &cl::world_models(*world[film_side]);
         }
         cl::step_fx(l, shown, fx_state, t, 0.013, fx);
         if (warp || in_hand) hand = cl::step_held(l, shown, held, view_settings, weapons, t, 0.013);
@@ -968,14 +971,14 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         cl::watch_pickups(pickups, fx.models, l.server->models, cl::player_state(l).origin, t);
         cl::own_shots_muzzle(fx_state.own_shots, in_hand && hand.drawn, hand.muzzle_at);
         if (fire_film > 0 && in_hand) {  // the hand's lit flash, fire and cases, as the game's
-          cl::hand_fx(fx_state, held_fire, hand, looks[1].muzzle_flash == 1, t, t, fx);
+          cl::hand_fx(fx_state, held_fire, hand, looks[film_side].muzzle_flash == 1, t, t, fx);
         }
         if (fire_film > 0) cases_most = std::max(cases_most, fx_state.cases.about.size());
-        // --fire-film: the shot in the enhanced look, a frame every other host frame (1/38 s):
-        // the flash, the kick, a spent case thrown out and landing. The odd ones are kept: the
-        // muzzle's fire lives a frame or two and has no size yet on the shot's own. Every host
-        // frame is drawn, kept or not: a hit is in its own frame alone, and the drawer must be
-        // shown it to leave its mark.
+        // --fire-film: the shot in the enhanced look (or --film-look's), a frame every other host
+        // frame (1/38 s): the flash, the kick, a spent case thrown out and landing. The odd ones
+        // are kept: the muzzle's fire lives a frame or two and has no size yet on the shot's own.
+        // Every host frame is drawn, kept or not: a hit is in its own frame alone, and the drawer
+        // must be shown it to leave its mark.
         if (i < fire_film) {
           ge::render::FrameView on = cl::frame_view(l, shown, 0, t, 0);
           on.shift_y = 0;
@@ -991,8 +994,8 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
             on.time_s = time_s;
           }
           const auto drawn_from = std::chrono::steady_clock::now();
-          cl::draw_world(*device, *world[1], on, fx, in_hand && hand.drawn ? &hand : nullptr, 0.013,
-                         {}, out.view);
+          cl::draw_world(*device, *world[film_side], on, fx,
+                         in_hand && hand.drawn ? &hand : nullptr, 0.013, {}, out.view);
           if (i % 2 == 1) {
             const ge::gpu::Image fi = ge::gpu::read_now(*device, out);
             // The frame's cost, drawn and read back, over the film's second half (its wakes grown).
@@ -1030,16 +1033,18 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
           picks.push_back(shot_film[f]);
           pick_names.push_back(shot_names[f]);
         }
-        lab.shot({"shot-film-" + std::to_string(v),
-                  "THE SHOT FROM VIEW " + std::to_string(v),
-                  "The player holds attack " + std::to_string(fire) +
-                      " frames in the enhanced look, a frame every other host frame from the "
-                      "first: the flash, the kick and, from a gun that throws them, its spent "
-                      "cases out of the breech to the right, falling and lying on the floor.",
-                  "a case leaves the gun's right side as it fires, falls and comes to rest "
-                  "on the floor; none from a gun that throws none",
-                  {{"map", lab.arg("map")}, {"weapon", lab.arg("weapon")}}},
-                 es::sheet_of(picks, pick_names, 4), gl::Det::measured);
+        lab.shot(
+            {"shot-film-" + std::to_string(v),
+             "THE SHOT FROM VIEW " + std::to_string(v),
+             "The player holds attack " + std::to_string(fire) +
+                 (film_side == 0 ? " frames in the classic look" : " frames in the enhanced look") +
+                 ", a frame every other host frame from the "
+                 "first: the flash, the kick and, from a gun that throws them, its spent "
+                 "cases out of the breech to the right, falling and lying on the floor.",
+             "a case leaves the gun's right side as it fires, falls and comes to rest "
+             "on the floor; none from a gun that throws none",
+             {{"map", lab.arg("map")}, {"weapon", lab.arg("weapon")}}},
+            es::sheet_of(picks, pick_names, 4), gl::Det::measured);
         lab.attach("shot-film-" + std::to_string(v) + ".gif", gl::encode_gif_frames(shot_film, 3),
                    gl::Det::measured);
       }

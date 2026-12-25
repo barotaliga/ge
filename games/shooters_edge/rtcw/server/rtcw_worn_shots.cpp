@@ -174,6 +174,7 @@ void cut(RtcwGameRules& r, const Shot& s) {
   told.s.other_entity = met.entity;
   told.s.event_parm = gc::protocol::direction_index(normal);
   told.s.weapon = r.game.clients[size_t(s.slot)].weapon;
+  told.s.damage_flags = gc::kRtcwWornMissile;
   if (!body) {
     rtcw_break_harm(r, met.entity, s.slot, s.arm.damage, s.cause);
     return;

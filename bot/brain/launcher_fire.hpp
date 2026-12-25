@@ -98,6 +98,17 @@ bool blast_in_hand(const Fighter& f, const Stats& st, double t);
 // one blow's gun is taken up, and while a blast is in his hands the trigger is let go.
 void close_blow(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
                 ge::shooter::MoveCmd& cmd);
+// How far off him (degrees) the view may be for the finger to click gun `w` at range `d`: roughly
+// on him, swept onto him, for what fires again at once or bursts; on his body for one that hits at
+// once and is slow to fire again (a shotgun, a rail), whose every shot is waited for. `slack`: how
+// loose the hand's trigger is, `tol`: the trigger's own tolerance.
+float click_wide(const BotWeapon& w, float d, double slack, float tol);
+// How far over its origin the monster aimed at has its middle (`BotArsenal::middle`), units.
+float foe_middle(const Fighter& f, const ge::shooterbots::BotView& s);
+// How far the gun he fires has climbed (`BotWeapon::climb`), degrees the view is pulled down by:
+// against monsters only, as the game climbs it. By his ammunition: a round gone is one more in a
+// row, none for `kClimbOver_s` and it is level again.
+float gun_climb(Fighter& f, const BotWeapon* held, const Stats& st, double t);
 // 18b's ledger by range: with the one aimed at in sight (`c`), the finger pressing (or between
 // its clicks), held for the burst, or another weapon up, in the band of his range (kFingerBands).
 void finger_band(Fighter& f, const ge::shooterbots::BotView& s, int me,

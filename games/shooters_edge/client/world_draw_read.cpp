@@ -321,10 +321,12 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     if (other.size() >= 768) map_palette.assign(other.begin(), other.end());
   }
   // The classic specks' colours (classic_particles.hpp). Their numbers are always Quake's, so
-  // with another paletted game's files open beside (classic remix) they are painted by Quake's.
+  // with another game's files open beside (classic remix) they are painted by Quake's. A game of
+  // no palette with none of Quake's files has none of its specks.
   r->speck_palette = read_both_palettes(files).first;
   r->lent_specks = !r->speck_palette.empty();
-  if (!r->lent_specks) r->speck_palette = palette_copy;
+  if (!r->lent_specks && (grey.empty() || !content.palette.empty()))
+    r->speck_palette = palette_copy;
   if (grey.empty() && game.game->palette_look) r->grade_palette = palette_copy;
   if (!r->grade_palette.empty())
     r->classic_grade =

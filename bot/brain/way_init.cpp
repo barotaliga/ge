@@ -6,6 +6,7 @@
 // ge:keywords way_init steps locked doors gates plats bridges key-doors crossings exit button
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_companion_test.cpp
+#include "bot/brain/beams.hpp"
 #include "bot/brain/way_bosses.hpp"
 #include "bot/brain/way_exits.hpp"
 #include "bot/brain/way_gates.hpp"
@@ -56,19 +57,7 @@ bool laser_meets(const sb::EntityBlock& d, sh::Vec3f lo, sh::Vec3f hi) {
   const sh::Vec3f way = angle == -1   ? sh::Vec3f{0, 0, 1}
                         : angle == -2 ? sh::Vec3f{0, 0, -1}
                                       : sh::angle_vectors({0, angle, 0}).forward;
-  float in = 0, out = kBeam;
-  const float from[3] = {at.x, at.y, at.z}, dir[3] = {way.x, way.y, way.z};
-  const float a[3] = {lo.x, lo.y, lo.z}, b[3] = {hi.x, hi.y, hi.z};
-  for (int i = 0; i < 3; i++) {
-    if (std::fabs(dir[i]) < 1e-4f) {
-      if (from[i] < a[i] || from[i] > b[i]) return false;
-      continue;
-    }
-    const float u = (a[i] - from[i]) / dir[i], v = (b[i] - from[i]) / dir[i];
-    in = std::fmax(in, std::fmin(u, v));
-    out = std::fmin(out, std::fmax(u, v));
-  }
-  return in <= out;
+  return sb::line_meets_box(at, at + way * kBeam, lo, hi);
 }
 
 // Whether a thing lies where the map's text puts one, dropped to the floor under it: one left out
@@ -699,13 +688,20 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       }
       continue;
     } else if (std::strcmp(cn, "func_water") == 0 && name && brush) {
-      // Water that rises in its pit: no way across until it stands.
+      // Water that rises in its pit: no way across until it stands. Lava that sinks: no way over
+      // its bed until it lies at the bottom.
       const int e = edict_of(s, model);
       for (const MapNav::Flood& fl : nav.floods) {
         if (fl.ent != e) continue;
         w.locked.push_back(e);
-        w.locked_at.push_back(spawned_at(b));
-        w.locked_turns.push_back(fl.drawn_up ? kLockedOut : 0);
+        w.locked_at.push_back(spawned_at(b) - sh::Vec3f{0, 0, fl.sinks});
+        w.locked_turns.push_back(fl.sinks > 0  ? kLockedSunk
+                                 : fl.drawn_up ? kLockedOut
+                                               : uint8_t{0});
+        if (fl.sinks > 0) {
+          w.fields.push_back(e);
+          w.field_boxes.push_back(way_hurt_box(g, s.sv.edicts[static_cast<size_t>(e)]));
+        }
         for (const int32_t n : fl.nodes) w.node_door[static_cast<size_t>(n)] = e;
       }
       continue;
@@ -889,8 +885,8 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
           bridge = true;
           if (br.ramp) gates.push_back(e);  // at rest a wall or a hatch across his way too
           w.locked.push_back(e);
-          w.locked_at.push_back(br.spawn_angles);
-          w.locked_turns.push_back(1);
+          w.locked_at.push_back(br.lies ? sh::Vec3f{} : br.spawn_angles);
+          w.locked_turns.push_back(br.lies ? kLockedRest : uint8_t{1});
           for (const int32_t n : br.nodes) w.node_door[static_cast<size_t>(n)] = e;
         }
       // Any other is shut across the links through it till it turns (bunk1's hatch over the

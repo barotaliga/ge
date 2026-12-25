@@ -32,6 +32,7 @@ constexpr double kBoltPulseS = 0.05;
 constexpr int kPlayerBolt = 6;
 constexpr const char* kHeldBeam = "te_heatbeam";
 constexpr const char* kBigBurst = "te_bfg_bigexplosion";
+constexpr int kDropsPerCount = 20;  // a match's blood is told in twenties of drops
 
 const FxState::LentShot* shot_near(const FxState& s, const sh::Vec3f& at) {
   const FxState::LentShot* best = nullptr;
@@ -129,18 +130,22 @@ bool take_lent_hit(const FxScene& l, FxState& s, const Effect& e, const sh::Vec3
     return true;
   }
   const bool wall = e.kind == EffectKind::impact || e.kind == EffectKind::spike;
-  const bool blood = e.kind == EffectKind::blood && e.code != -1;
+  const bool blood = e.kind == EffectKind::blood;
   if (!(wall && !s.on.hits) && !(blood && !s.on.blood)) return false;
   // A missile's hit is known by the missile that was there, a round's by the aim it lies on.
   const bool missile = e.kind == EffectKind::spike;
   const FxState::LentShot* shot = missile || blood ? shot_near(s, e.at) : nullptr;
-  const bool own = own_aim_at(l, eye_map, e.at);
+  // A campaign's monster that draws the player's own blood is no shot of his.
+  const bool own =
+      blood && l.campaign ? own_shot_blood(l, eye_map, e.at) : own_aim_at(l, eye_map, e.at);
+  // A campaign's program throws its blood itself, and counts it in drops.
+  const int count = blood && e.code == -1 ? e.count / kDropsPerCount : e.count;
   if (shot == nullptr && (missile || !lent_shooter(l, own))) return false;
   out.lent_hits.push_back({.kind = blood ? LentHit::Kind::blood : LentHit::Kind::wall,
                            .model = shot != nullptr ? shot->model : 0,
                            .missile = missile,
                            .own = own,
-                           .count = std::max(1, e.count),
+                           .count = std::max(1, count),
                            .at = e.at,
                            .normal = wall ? normal_at(l, eye_map, e.at) : sh::Vec3f{}});
   return true;

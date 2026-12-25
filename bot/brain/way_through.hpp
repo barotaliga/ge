@@ -88,6 +88,7 @@ constexpr uint8_t kLockedShown = 5;     // `locked_turns`: a wall open while the
 constexpr uint8_t kLockedRest = 6;      // `locked_turns`: a ramp open while it lies where it rests
 constexpr uint8_t kLockedAway = 7;      // `locked_turns`: a floor open while it is where it rests
 constexpr uint8_t kLockedUnmet = 8;     // `locked_turns`: a wall put up as a floor, open once met
+constexpr uint8_t kLockedSunk = 9;      // `locked_turns`: a pool open once it is down at its bed
 constexpr uint8_t kLockedLit = 4;       // `locked_turns`: a lit bridge open once it is solid
 constexpr double kWayTour_s = 30;       // (`complete`) the tour worked out again this often, s
 constexpr int kWayTourMax = 96;         // and over the nearest this many stops at most
@@ -279,6 +280,9 @@ struct WayThrough {
   // The drops through a floor door (MapNav::hatches) shut now (it rests over its hole): their
   // links, and at the last plan.
   std::vector<int32_t> hatch_shut, hatch_shut_was;
+  std::vector<int32_t> beam_shut;  // the links through a laser (beams.hpp), among them
+  int32_t beams_known = 0;         // `SeenBeams::changes` they were found at
+  size_t beams_links = 0;          // and how many links the nav had
   // An elevator's boarding links away from its car (in hatch_shut), and those of them open on the
   // way back (a floor reached only by riding it, where he leaves it: `way_car_back`).
   std::vector<int32_t> car_shut, car_back;
@@ -693,6 +697,12 @@ bool way_edge(const MapNav& nav, const Fighter& f, const ge::shooterbots::BotVie
 constexpr float kTouchReach = 64;
 constexpr float kTouchNear = 96;
 bool way_touch(const WayThrough& w, const ge::shooterbots::BotView& s, int me, sh::MoveCmd& cmd);
+
+// The same for the item he fetches between fights (`tend_ent`, `arm_ent`), once he stands at the
+// node nearest it and fires at no one: a dead guard's drop lies between the nodes (mintro's, 62
+// units off: looked at for 25 s). True when the keys are taken.
+bool way_take(const WayThrough& w, const Fighter& f, const ge::shooterbots::BotView& s, int me,
+              sh::MoveCmd& cmd);
 // The time a monster's chase since `tick` (its last plan, -1: none) adds to its spent clock at
 // `t`: all of it when that plan chased `last` = `prey` under kWayPreyGap_s ago, else none. One he
 // turns to and from every plan (jail1's infantry behind the bars, an explore between) is chased

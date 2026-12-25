@@ -159,7 +159,13 @@ struct Q3EffectMeshes::Draw {
 
 void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
   // Blood switched off, or drawn by the shared effects (r_blood).
-  if (e.kind == Q3EffectKind::blood && (!on_.blood || shared_.blood)) return;
+  if (e.kind == Q3EffectKind::blood && (!on_.blood || shared_.blood || q3_worn_fx(d.scene.wear)))
+    return;
+  // Another game's weapon worn: its hits, blasts and lines are the shared effects', as its own.
+  const bool worn = q3_worn_fx(d.scene.wear, e.weapon);
+  if (worn && (e.kind == Q3EffectKind::burst || e.kind == Q3EffectKind::rail ||
+               e.kind == Q3EffectKind::tracer))
+    return;
   const float left = std::clamp(1.0f - e.age, 0.0f, 1.0f);
   const uint32_t roll = chance(e.at, e.weapon + 16 * int32_t(e.kind));
   const float turn = float(roll % 360u);
@@ -286,6 +292,7 @@ void Q3EffectMeshes::line(Draw& d, const Q3SceneLine& line, bool begins) {
     d.strips(line.from, line.to, kBoltHalf, 4, 1, mesh);
     return;
   }
+  if (q3_worn_fx(d.scene.wear, line.weapon)) return;  // the shared effects', as its own game's
   const Q3LineCut cut = q3_line_cut(world_.get(), d.scene, line);
   if (line.weapon == gc::kQ3Shotgun) {
     // A pellet counts on the frame its shot begins: what it leaves is kept here for its life.
@@ -394,6 +401,7 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
   for (size_t i = 0; i < scene.effects.size(); ++i) {
     const Q3SceneEffect& e = scene.effects[i];
     if (starts_[i] == 0 || e.mark == Q3Mark::none || !on_.marks) continue;
+    if (q3_worn_fx(scene.wear, e.weapon)) continue;  // its own game's, which leaves none
     if (shared_.scorches && e.kind == Q3EffectKind::burst && e.ball && q3_shared_shot(e.weapon))
       continue;  // the shared blast's scorch
     if (shared_.holes && e.kind == Q3EffectKind::burst && !q3_round_name(e.weapon).empty())

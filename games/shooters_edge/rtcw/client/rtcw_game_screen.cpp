@@ -30,6 +30,7 @@
 #include "shooters_edge/rtcw/hud/rtcw_hud_connection.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
+#include "vfs/search.hpp"
 
 namespace shooters_edge::client {
 
@@ -42,12 +43,38 @@ constexpr float kToldY = 360, kToldCell = 8;        // what a player will come b
 constexpr const char* kBorder = "gfx/2d/backtile";  // the tile round a smaller view
 constexpr float kBand = 36;  // a scene's black bands: 85 of 100 of the height is seen
 
+// The other games' packs mounted by themselves: some of their pictures have the names of this
+// game's. Null while none is open.
+std::shared_ptr<const RemixFiles> guests_alone(const RemixFiles& remix) {
+  auto out = std::make_shared<RemixFiles>();
+  out->state = remix.state;
+  out->played = remix.played;
+  out->arms = remix.arms;
+  std::string why;
+  const auto& from = remix.files.vfs.sources;
+  const size_t count = std::min(from.size(), remix.other_sources);
+  for (size_t i = 0; i < count; ++i) {
+    const ge::vfs::Source& src = from[i];
+    if (src.kind == ge::vfs::SourceKind::directory)
+      ge::vfs::add_directory(&out->files.vfs, src.path, src.game, &why);
+    else
+      ge::vfs::add_archive(&out->files.vfs, src.path, src.bytes, src.game, &why);
+  }
+  out->other_sources = out->files.vfs.sources.size();
+  return out->other_sources > 0 ? out : nullptr;
+}
+
+std::shared_ptr<const SearchPath> guest_files(const std::shared_ptr<const RemixFiles>& guests) {
+  return guests ? std::shared_ptr<const SearchPath>(guests, &guests->files) : nullptr;
+}
+
 }  // namespace
 
 RtcwGameScreen::RtcwGameScreen(const ClientModule& m, const ScreenSetup& setup)
     : GameScreen(m),
       pages(art, setup.binds, setup.console),
       match_pages(art, setup.console),
+      setup_(setup),
       files_(setup.files),
       shared_2d_(setup.shared_2d),
       binds_(setup.binds),
@@ -107,10 +134,52 @@ void RtcwGameScreen::pictures(const ClassicPictures& pics) {
 }
 
 void RtcwGameScreen::remix_reset(const RemixFiles& remix) {
-  worn_files_ = remix.state.on && !remix.files.vfs.sources.empty()
-                    ? std::make_shared<const SearchPath>(remix.files)
-                    : nullptr;
+  lent_.reset();  // it reads the old ones
+  guests_ = remix.state.on ? guests_alone(remix) : nullptr;
   opened_ = false;
+  lent_bar_ = {};
+  lent_art_ = {};
+  lent_pictures_ = {};
+  lent_read_ = false;
+  read_over();
+}
+
+// Quake III Arena's screen draws its own bar whole; the older games' are drawn by whoever draws
+// this one's (`worn_over`), off Quake's pictures here or Quake II's there.
+void RtcwGameScreen::read_over() {
+  worn_status_ = {};
+  worn_art_ = {};
+  over_ = {};
+  over_items_.clear();
+  if (!guests_ || guests_->arms == nullptr) return;
+  over_items_ = guests_->arms->items;
+  if (over_items_ == "q1") {
+    worn_art_ = load_classic_pictures(guests_->files, false).hud;
+    worn_art_.finish();
+  }
+  if (over_items_ != "q3") return;
+  for (const ClientModule* m : client_modules()) {
+    if (m->id != over_items_ || m->make_screen == nullptr) continue;
+    ScreenSetup setup = setup_;
+    setup.console = nullptr;
+    lent_ = m->make_screen(setup);
+    lent_->remix_reset(*guests_);
+  }
+}
+
+bool RtcwGameScreen::tell_over(const RtcwDemoView& view, double t) {
+  over_.status = nullptr;
+  if (view.worn == nullptr || over_items_ != ge::classic::rtcw_worn_id(*view.worn)) return false;
+  if (over_items_ == "q3" && !lent_) return false;
+  if (!worn_status_.step({.worn = view.worn,
+                          .release = view.release,
+                          .player = &view.player,
+                          .time_ms = view.time_ms,
+                          .taken_item = view.taken_item,
+                          .taken_since = view.hud.taken_since},
+                         t))
+    return false;
+  return true;
 }
 
 void RtcwGameScreen::open_files() {
@@ -118,7 +187,7 @@ void RtcwGameScreen::open_files() {
   opened_ = true;
   open_rtcw_hud_art(art, *files_, cache_);
   if (own_things_) art.open = rtcw_own_pictures(std::move(art.open));
-  if (worn_files_) art.open = rtcw_worn_pictures(worn_files_, std::move(art.open));
+  if (guests_) art.open = rtcw_worn_pictures(guest_files(guests_), std::move(art.open));
   auto files = std::make_shared<RtcwPlayFiles>();
   files->open = [from = *files_](const std::string& name, std::string& out) {
     std::vector<uint8_t> store;
@@ -126,7 +195,7 @@ void RtcwGameScreen::open_files() {
     out.assign(bytes.begin(), bytes.end());
     return !bytes.empty();
   };
-  files->has = [from = *files_, worn = worn_files_](const std::string& name) {
+  files->has = [from = *files_, worn = guest_files(guests_)](const std::string& name) {
     std::vector<uint8_t> store;
     return !find_file(from, name, store).empty() ||
            (worn && !find_file(*worn, name, store).empty());
@@ -141,14 +210,59 @@ void RtcwGameScreen::open_files() {
   rtcw_play_files(std::move(files));
 }
 
-const hud::RtcwLentMark* RtcwGameScreen::lent_mark(int32_t n) {
+const hud::RtcwLentMark* RtcwGameScreen::lent_mark(RtcwHudArt& into, int32_t n) {
   if (lent_marks_.empty() || n == 0) return nullptr;
   const ge::ui::Image& mark = lent_marks_.mark(n);
-  lent_.name = "lent-crosshair/" + std::to_string(n);  // no file: put in here
-  lent_.w = float(mark.width) / lent_marks_.density;
-  lent_.h = float(mark.height) / lent_marks_.density;
-  if (!art.pictures.contains(lent_.name)) art.pictures[lent_.name].image = mark;
-  return &lent_;
+  mark_.name = "lent-crosshair/" + std::to_string(n);  // no file: put in here
+  mark_.w = float(mark.width) / lent_marks_.density;
+  mark_.h = float(mark.height) / lent_marks_.density;
+  if (!into.pictures.contains(mark_.name)) into.pictures[mark_.name].image = mark;
+  return &mark_;
+}
+
+void RtcwGameScreen::aim(const ge::hud::CrosshairSettings* shown, RtcwHudArt& into,
+                         hud::RtcwHudInput& in) {
+  if (shown == nullptr) {
+    in.on.crosshair = 0;
+  } else {
+    in.on.crosshair_size = std::clamp(on.crosshair_size * float(shown->size), 1.0f, kHigh);
+    in.on.crosshair_alpha = float(shown->alpha);
+    in.on.crosshair_x = on.crosshair_x + float(shown->offset[0]);
+    in.on.crosshair_y = on.crosshair_y + float(shown->offset[1]);
+  }
+  in.mark = lent_mark(into, in.on.crosshair);
+}
+
+bool RtcwGameScreen::draw_listen(ge::ui::DrawList& dl, const server::RulesRunner* /*rules*/,
+                                 const SearchPath& files, const RemixFiles& remix,
+                                 const hud::Status& st, bool others,
+                                 const ge::hud::CrosshairSettings* crosshair,
+                                 std::string_view centre, double t, int width, int height) {
+  if (remix.worn == nullptr || remix.worn->items != module->id || remix.files.vfs.sources.empty())
+    return false;
+  if (!lent_read_) {
+    lent_read_ = true;
+    open_rtcw_hud_art(lent_art_, remix.files, cache_);
+    lent_pictures_ = load_classic_pictures(files, false).hud;
+  }
+  const int draw_2d = shared_2d_ != nullptr ? shared_2d_->draw2d : 2;
+  lent_bar_.step(st, remix.worn->held, centre, t);
+  hud::RtcwHudInput in;
+  in.player = &lent_bar_.player;
+  in.memory = &lent_bar_.memory;
+  in.worn = &lent_bar_.worn;
+  in.tires = false;
+  in.words = &lent_art_.words;
+  in.time = lent_bar_.time;
+  in.on = on;
+  in.on.draw_2d = on.draw_2d && draw_2d != 0;
+  in.on.status = on.status && draw_2d != 1;
+  aim(crosshair, lent_art_, in);
+  ops.clear();
+  hud::rtcw_hud_ops(lent_art_.file, in, ops);
+  if (hud::rtcw_hud_items_up(in)) rtcw_lent_extras(st, lent_pictures_, others, lent_art_, ops);
+  draw_rtcw_hud(dl, lent_art_, ops, width, height);
+  return true;
 }
 
 bool RtcwGameScreen::draw_loading(ge::ui::DrawList& dl, std::string_view game, std::string_view map,
@@ -250,6 +364,7 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
                                    const ge::hud::NetHistory* lag, int unanswered, double t,
                                    int width, int height, std::string_view /*centre*/,
                                    const ge::hud::CrosshairSettings* crosshair) {
+  over_.status = nullptr;
   const RtcwDemoView* view = rtcw_demo_view(ds);
   if (view == nullptr) return false;
   open_files();
@@ -290,15 +405,7 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   in.on.draw_2d = on.draw_2d && draw_2d != 0;
   in.on.status = on.status && draw_2d != 1;
   // The page of sides leaves the game a smaller picture, which has no mark.
-  if (crosshair == nullptr || match_pages.pages.sides_up()) {
-    in.on.crosshair = 0;
-  } else {
-    in.on.crosshair_size = std::clamp(on.crosshair_size * float(crosshair->size), 1.0f, kHigh);
-    in.on.crosshair_alpha = float(crosshair->alpha);
-    in.on.crosshair_x = on.crosshair_x + float(crosshair->offset[0]);
-    in.on.crosshair_y = on.crosshair_y + float(crosshair->offset[1]);
-  }
-  in.mark = lent_mark(in.on.crosshair);
+  aim(match_pages.pages.sides_up() ? nullptr : crosshair, art, in);
   const bool plays = view->release == ge::classic::RtcwRelease::kMulti && view->match.texts;
   if (plays) {
     const server::BspMap* world = shared_2d_ != nullptr ? shared_2d_->world : nullptr;
@@ -321,7 +428,12 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     memory.chosen = rtcw_play_weapon(view->release, memory.chosen);
   }
   hud::RtcwHudWorn worn;
-  if (rtcw_worn_told(*view, art.open != nullptr && worn_files_ != nullptr, &worn)) in.worn = &worn;
+  if (rtcw_worn_told(*view, art.open != nullptr && guests_ != nullptr, &worn)) in.worn = &worn;
+  // Not over a scene's camera or a briefing, nor over one who only watches.
+  in.over = tell_over(*view, t) && in.on.status && in.on.draw_2d && !view->camera && !view->waits &&
+            view->player.move_type != ge::classic::kRtcwMoveSpectator && !ds.intermission;
+  in.over_corners = over_items_ == "q1";
+  if (in.over && over_items_ != "q1") memory.taken.clear();  // its own bar names it
   if (view->camera)
     for (const float y : {0.0f, kHigh - kBand}) {
       hud::RtcwHudOp& band = ops.emplace_back();
@@ -333,6 +445,15 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   if (lag != nullptr && plays && !ds.intermission && in.on.draw_2d)
     draw_connection(*view, *lag, unanswered, t, width, height);
   draw_rtcw_hud(dl, art, ops, width, height);
+  if (in.over && lent_) {
+    lent_->draw_listen(dl, nullptr, guests_->files, *guests_, worn_status_.status,
+                       worn_status_.status.multiplayer, nullptr, "", t, width, height);
+  } else if (in.over) {
+    over_ = {.items = over_items_,
+             .status = &worn_status_.status,
+             .art = &worn_art_,
+             .match = worn_status_.status.multiplayer};
+  }
   draw_screen_graph(dl, graph_, shared_2d_, t, width, height, std::max(1, height / 480));
   return true;
 }

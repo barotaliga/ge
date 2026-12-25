@@ -28,7 +28,7 @@ struct View {
   explicit View(const sh::Server& server) : sv(server) {}
   const sh::Server& sv;
   sh::RulesWorld world;
-  std::vector<std::string> models{"", "rocket", "gib", "nail"}, sounds{""};
+  std::vector<std::string> models{"", "rocket", "gib", "nail", "barrel"}, sounds{""};
   std::string map_name = "test";
 };
 
@@ -55,6 +55,7 @@ struct Floor {
     arsenal.shot_room = [](std::string_view model) {
       return model == "rocket" ? 110.f : model == "nail" ? 28.f : 0.f;
     };
+    arsenal.burst_room = [](std::string_view model) { return model == "barrel" ? 190.f : 0.f; };
     f->arsenal = &arsenal;
     f->features.set(sb::Feature::shotdodge, true);
     f->bot.senses.set.view_height = 22;
@@ -99,6 +100,23 @@ TEST(a_rocket_in_view_is_stepped_out_of_after_a_moment_to_the_side_he_is_on) {
     Floor h;
     CHECK(h.fly({700, -10, 40}, {-600, 0, 0}, 0.5).side < 0);
   }
+}
+
+TEST(a_barrel_beside_him_is_left_while_a_monster_has_him_in_sight) {
+  const auto beside = [](bool campaign, bool seen, sh::Vec3f at) {
+    Floor h;
+    h.f->range_fall = campaign;
+    h.f->bot.target = 9;
+    sb::Contact k;
+    k.ent = 9, k.visible = seen;
+    h.f->bot.senses.contacts.push_back(k);
+    return h.fly(at, {}, 0.05, 4);
+  };
+  CHECK(beside(true, true, {60, 0, 24}).forward < 0);  // before him: he backs off
+  CHECK(beside(true, true, {0, 60, 24}).side > 0);     // at his left: he goes right
+  CHECK(beside(true, true, {250, 0, 24}).forward == 0);
+  CHECK(beside(true, false, {60, 0, 24}).forward == 0);  // no fight: his way may lead past it
+  CHECK(beside(false, true, {60, 0, 24}).forward == 0);
 }
 
 TEST(a_shot_that_misses_is_unseen_or_is_no_shot_moves_nobody) {
@@ -168,4 +186,13 @@ TEST(a_trap_s_nails_are_stepped_out_of_once_one_has_struck_him) {
   CHECK_MSG(steps(true, true), "he stands in the line of a trap that has just struck him");
   CHECK(!steps(true, false));  // nothing told him of it
   CHECK(!steps(false, true));  // a match: a player's nails are the fight's
+}
+
+TEST(a_shot_past_a_barrel_may_meet_it_beside_the_line_or_behind_the_target) {
+  const sh::Vec3f eye{0, 0, 22}, foe{200, 0, 0};
+  CHECK(sb::near_shot(eye, foe, {150, 30, 0}, 48));
+  CHECK(sb::near_shot(eye, foe, {300, 20, -10}, 48));  // a miss flies on into it
+  CHECK(!sb::near_shot(eye, foe, {150, 90, 0}, 48));
+  CHECK(!sb::near_shot(eye, foe, {-40, 0, 0}, 48));  // behind him
+  CHECK(!sb::near_shot(eye, eye, {10, 0, 0}, 48));
 }

@@ -27,10 +27,14 @@
 #include "gen3/lag_graph.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/game_screen.hpp"
+#include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hud_draw.hpp"
+#include "shooters_edge/rtcw/client/rtcw_lent_bar.hpp"
 #include "shooters_edge/rtcw/client/rtcw_match_screen.hpp"
 #include "shooters_edge/rtcw/client/rtcw_match_window.hpp"
 #include "shooters_edge/rtcw/client/rtcw_music.hpp"
+#include "shooters_edge/rtcw/client/rtcw_over_status.hpp"
 #include "shooters_edge/rtcw/client/rtcw_window_pages.hpp"
 
 namespace shooters_edge::client {
@@ -50,6 +54,13 @@ class RtcwGameScreen final : public GameScreen {
   bool draw_recorded(ge::ui::DrawList& dl, const DemoState& ds, const ge::hud::NetHistory* lag,
                      int unanswered, double t, int width, int height, std::string_view centre,
                      const ge::hud::CrosshairSettings* crosshair) override;
+  // The bar of the game whose things are worn, which stands in for this game's own numbers.
+  const WornOver* worn_over() const override { return over_.status != nullptr ? &over_ : nullptr; }
+  // This game's bar over the played game's player who wears its things (rtcw_lent_bar.hpp).
+  bool draw_listen(ge::ui::DrawList& dl, const server::RulesRunner* rules, const SearchPath& files,
+                   const RemixFiles& remix, const hud::Status& st, bool match,
+                   const ge::hud::CrosshairSettings* crosshair, std::string_view centre, double t,
+                   int width, int height) override;
   bool draw_loading(ge::ui::DrawList& dl, std::string_view game, std::string_view map, int width,
                     int height) override;
 
@@ -85,22 +96,40 @@ class RtcwGameScreen final : public GameScreen {
   void open_files();
   void tell_language_files() const;
   // The lent mark that crosshair setting `n` picks, its picture put among the HUD's; null: none.
-  const hud::RtcwLentMark* lent_mark(int32_t n);
+  const hud::RtcwLentMark* lent_mark(RtcwHudArt& into, int32_t n);
+  // The mark as the window's settings have it; `shown` null: none.
+  void aim(const ge::hud::CrosshairSettings* shown, RtcwHudArt& into, hud::RtcwHudInput& in);
   int32_t clock(const RtcwDemoView& view, double t);
   int32_t frames_a_second(double t);
   // A joined match's connection, watched each frame and drawn when asked for or when it is silent.
   void draw_connection(const RtcwDemoView& view, const ge::hud::NetHistory& net, int unanswered,
                        double t, int width, int height);
 
+  // What the player wears told to that game's bar; false: this game's own shows it.
+  bool tell_over(const RtcwDemoView& view, double t);
+  void read_over();
+
+  ScreenSetup setup_;
   const SearchPath* files_ = nullptr;
   const Screen2D* shared_2d_ = nullptr;
   const std::map<std::string, std::string>* binds_ = nullptr;
   ge::console::Console* console_ = nullptr;
-  std::shared_ptr<const SearchPath> worn_files_;  // null: no other game's are open
+  std::shared_ptr<const RemixFiles> guests_;  // the other games' files alone; null: none are open
+  RtcwOverStatus worn_status_;
+  hud::HudArt worn_art_;
+  WornOver over_;           // for the bars every window can draw; `status` null: none this frame
+  std::string over_items_;  // the game whose bar can be drawn; "": none
+  std::unique_ptr<GameScreen> lent_;  // a game's own screen that draws its bar itself
+  // This game's things lent to the one played: its HUD, read from its own packs, and the pictures
+  // of the played game's own things beside it.
+  RtcwLentBar lent_bar_;
+  RtcwHudArt lent_art_;
+  hud::HudArt lent_pictures_;
+  bool lent_read_ = false;
   std::filesystem::path cache_;
   bool own_things_ = false;    // the bar shows ours (rtcw_own_pictures.hpp)
   CrosshairMarks lent_marks_;  // another game's crosshairs; empty: the game's own
-  hud::RtcwLentMark lent_;     // the one of them drawn
+  hud::RtcwLentMark mark_;     // the one of them drawn
   bool opened_ = false, level_over_ = false;
   int32_t told_ms_ = 0;  // the newest snapshot's time, and the window's clock when it came
   double told_at_ = 0;

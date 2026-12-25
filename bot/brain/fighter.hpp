@@ -47,6 +47,7 @@
 
 #include "ai/keys.hpp"
 #include "ai/path.hpp"
+#include "bot/brain/beams.hpp"
 #include "bot/brain/bot.hpp"
 #include "bot/brain/bot_view.hpp"
 #include "bot/brain/companion.hpp"
@@ -751,6 +752,11 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   // Weapons judged for monsters at range (`weapon_score`'s `far`): the campaign's runners set it;
   // the matches keep the curves they were tuned on.
   bool range_fall = false;
+  // The rounds of the held gun fired in a row, its ammunition then and when the last went
+  // (`gun_climb`).
+  int climb_rounds = 0;
+  float climb_ammo = 0;
+  double climb_at = -10;
   // An item taken never comes back (a campaign), where a deathmatch's does after its time.
   bool items_once = false;
   // The health box a weak player breaks a campaign's fight off for (heal_run.hpp), or -1; since
@@ -759,6 +765,7 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   double heal_since = 0, heal_tired_until = -1;
   float lob_room = 160;     // a foe nearer than this gets no lob (`blast_rooms`)
   float blast_near = 160;   // and none nearer than this a blast
+  double burst_left = -1;   // when he last stepped out of a barrel's blast (`leave_burst`)
   bool foe_undead = false;  // only a blast puts his foe down (`undead_score`)
   // A fight that gets nowhere (`fight_nowhere`): the foe and his health at the last look, the
   // seconds one stood in sight since a shot last told, and when one was last seen.
@@ -819,6 +826,7 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   // +20 instead its flight landing in (`brinkfall`), +100 the keys changed).
   int32_t brink_note = -1;
   double brinked_at = -10;  // when the brink guard last changed the keys, `now`
+  SeenBeams beams;          // the lasers he knows of (beams.hpp)
   double lip_since = -1;    // (`thinfloor`) kept at a lip by the guard since then, `now` (-1: not)
   ge::shooter::Vec3f lip_from;              // and where it first held him
   std::vector<ge::shooter::Vec3f> lip_way;  // the way round the lip he goes (brink.hpp

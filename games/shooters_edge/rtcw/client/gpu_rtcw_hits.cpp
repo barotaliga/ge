@@ -123,7 +123,7 @@ void RtcwHitsDrawn::press(const RtcwMarkAsked& asked, const ge::brush::Map& map,
   marks_.push_back(std::move(mark));
 }
 
-void RtcwHitsDrawn::spend(std::span<const RtcwShooter> shooters, ge::brush::BrushTracer& tracer,
+void RtcwHitsDrawn::spend(std::span<const RtcwShooter> shooters, const RtcwTracer& tracer,
                           RtcwTrails& trails, int32_t now_ms, ge::core::Rng& dice) {
   const auto wet = [&](const float(&at)[3]) {
     return (tracer.contents(at) & gc::kRtcwMaskWater) != 0;
@@ -131,8 +131,9 @@ void RtcwHitsDrawn::spend(std::span<const RtcwShooter> shooters, ge::brush::Brus
   spend_rtcw_cases(hits_, trails, shooters, wet, now_ms, dice);
 }
 
-void RtcwHitsDrawn::step(const RtcwScene& scene, const ge::brush::Map& map,
-                         ge::brush::BrushTracer& tracer, std::span<const RtcwMuzzle> muzzles,
+void RtcwHitsDrawn::step(const RtcwScene& scene, std::span<const RtcwSceneHit> told,
+                         const ge::brush::Map& map, const RtcwTracer& tracer,
+                         std::span<const RtcwMuzzle> muzzles,
                          const std::function<bool(int32_t, RtcwHitBody*)>& body, RtcwTrails& trails,
                          ge::core::Rng& dice, const RtcwGlowEye& eye) {
   const bool single = hits_.release == gc::RtcwRelease::kSingle;
@@ -158,7 +159,7 @@ void RtcwHitsDrawn::step(const RtcwScene& scene, const ge::brush::Map& map,
 
   const int32_t now = scene.time_ms;
   if (now < hits_.now_ms) marks_.clear();
-  step_rtcw_hits(hits_, trails, scene.hits, world, now, dice);
+  step_rtcw_hits(hits_, trails, told, world, now, dice);
   step_rtcw_wrecks(hits_, trails, scene.wrecks, now, dice);
   for (const RtcwMarkAsked& asked : hits_.marks) press(asked, map, now);
   for (const RtcwEffectSound& heard : hits_.sounds) rtcw_say(heard);

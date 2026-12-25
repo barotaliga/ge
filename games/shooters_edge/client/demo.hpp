@@ -150,7 +150,8 @@ enum DemoStat : uint8_t {
 struct DemoEntity {
   sh::Vec3f origin, angles;  // units, degrees
   int model = 0, frame = 0, skin = 0, effects = 0;
-  int render_fx = 0;  // Quake II's render bits (q2_look.hpp); 0 elsewhere
+  int render_fx = 0;   // Quake II's render bits (q2_look.hpp); 0 elsewhere
+  sh::Vec3f beam_end;  // the far end of one with the beam bit (a laser), sent as its old origin
   // Quake II's other models (its second, third and fourth), drawn at its place on its frame; the
   // second 255 on a player (model 255): the weapon he carries, his skin's high byte its place
   // among the model list's carried names ("#...", from 1).

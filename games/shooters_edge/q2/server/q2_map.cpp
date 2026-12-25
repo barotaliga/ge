@@ -77,7 +77,6 @@ void map_spawn(Q2Server& s) {
   const size_t count = s.entities.size();
   for (size_t i = 0; i < count; i++) {
     Q2Entity& e = s.entities[i];
-    e.block = static_cast<int>(i) + 1;  // the world's block is the first
     if (e.gone || e.item >= 0) continue;
     const Class c = class_of(e);
     if (c != kNone)

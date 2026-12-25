@@ -23,11 +23,11 @@
 #include <vector>
 
 #include "brush/mark_cut.hpp"
-#include "brush/trace.hpp"
 #include "gen3/app/model_meshes.hpp"
 #include "shooters_edge/client/world_things.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/rtcw/client/rtcw_spent.hpp"
+#include "shooters_edge/rtcw/client/rtcw_tracer.hpp"
 
 namespace shooters_edge::client {
 
@@ -53,14 +53,14 @@ class RtcwHitsDrawn {
  public:
   void read(const ThingsRead& r);
   static ge::brush::app::MeshRoom room();
-  void step(const RtcwScene& scene, const ge::brush::Map& map, ge::brush::BrushTracer& tracer,
-            std::span<const RtcwMuzzle> muzzles,
+  void step(const RtcwScene& scene, std::span<const RtcwSceneHit> told, const ge::brush::Map& map,
+            const RtcwTracer& tracer, std::span<const RtcwMuzzle> muzzles,
             const std::function<bool(int32_t, RtcwHitBody*)>& body, RtcwTrails& trails,
             ge::core::Rng& dice, const RtcwGlowEye& eye);
   void press(const RtcwMarkAsked& asked, const ge::brush::Map& map, int32_t now_ms);
   // What those who fired throw out, after the step.
-  void spend(std::span<const RtcwShooter> shooters, ge::brush::BrushTracer& tracer,
-             RtcwTrails& trails, int32_t now_ms, ge::core::Rng& dice);
+  void spend(std::span<const RtcwShooter> shooters, const RtcwTracer& tracer, RtcwTrails& trails,
+             int32_t now_ms, ge::core::Rng& dice);
   std::span<const RtcwHits::Piece> pieces() const { return hits_.pieces; }
   // The marks lie under everything that shines or smokes: added before it.
   void add_marks(ge::gen3::MeshList& list, int32_t now_ms) const;

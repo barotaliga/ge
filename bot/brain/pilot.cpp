@@ -1772,7 +1772,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       // (`lipwalk`) Along a lip, and onto one, at a walk's pace: a run cuts a beam's corners and
       // falls off.
       const bool lip_walk = eased < 1;
-      w.forward *= eased * drop_pace(p, s, a, b);
+      w.forward *= eased * drop_pace(p, s, a, b) * drop_ahead(p, s, b, l2 ? after_next : -1);
       // Slowed for two reasons at once, or for one much, never under what moves a body from a
       // stand: the ground's friction holds a wish under some 60 units/s where it is (fact2's
       // ledge, a step back onto the line before a deep drop: he stood on it for five minutes).

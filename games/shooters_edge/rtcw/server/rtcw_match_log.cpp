@@ -7,9 +7,11 @@
 #include "shooters_edge/rtcw/server/rtcw_match_log.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <string>
 
 #include "gen3/text.hpp"
+#include "shooters_edge/classic/match_log.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
 
@@ -27,6 +29,8 @@ constexpr std::string_view kWaysToDie =
     "AIRSTRIKE SYRINGE AMMO ARTY WATER SLIME LAVA CRUSH TELEFRAG FALLING SUICIDE TARGET_LASER "
     "TRIGGER_HURT GRAPPLE EXPLOSIVE POISONGAS";
 
+constexpr std::string_view kNobody = "<world>";
+
 std::string way_to_die(int32_t cause) {
   static const std::vector<std::string_view> kWords = ge::gen3::split_words(kWaysToDie);
   if (cause < 0 || size_t(cause) >= kWords.size()) return "<bad obituary>";
@@ -36,42 +40,38 @@ std::string way_to_die(int32_t cause) {
 }  // namespace
 
 void rtcw_match_logs(RtcwGameRules& r, std::string_view line) {
-  constexpr size_t kMinuteWidth = 3;
   if (!r.set.keeps_log || r.game.single()) return;
-  const int32_t s = r.game.level_time / 1000;
-  const std::string minutes = std::to_string(s / 60);
-  r.match.log.append(kMinuteWidth - std::min(kMinuteWidth, minutes.size()), ' ').append(minutes);
-  r.match.log.append(s % 60 < 10 ? ":0" : ":").append(std::to_string(s % 60));
-  r.match.log.append(" ").append(line).append("\n");
+  gc::log_line(r.match.log, r.game.level_time, line);
 }
 
 void rtcw_match_logs_kill(RtcwGameRules& r, int32_t victim, int32_t killer, int32_t cause) {
   if (!r.set.keeps_log) return;
   const bool someone = size_t(killer) < r.seats.size();
-  std::string line = "Kill:";
-  for (const int32_t n : {killer, victim, cause}) line.append(" ").append(std::to_string(n));
-  line.append(": ").append(someone ? r.seats[size_t(killer)].name : "<world>");
-  line.append(" killed ").append(r.seats[size_t(victim)].name);
-  line.append(" by ").append(way_to_die(cause));
-  rtcw_match_logs(r, line);
+  rtcw_match_logs(r, gc::log_kill({.killer = killer,
+                                   .victim = victim,
+                                   .means = cause,
+                                   .killer_name = someone ? r.seats[size_t(killer)].name : kNobody,
+                                   .victim_name = r.seats[size_t(victim)].name,
+                                   .means_name = way_to_die(cause)}));
 }
 
 void rtcw_match_logs_end(RtcwGameRules& r, std::string_view why) {
   constexpr size_t kMostListed = 32;
-  constexpr int32_t kMostPing = 999, kTextSideScores = 6;
+  constexpr size_t kTextSideScores = 6;
+  constexpr int32_t kMostPing = 999;
   if (!r.set.keeps_log) return;
-  rtcw_match_logs(r, "Exit: " + std::string(why));
-  rtcw_match_logs(r, "red:" + r.texts[kTextSideScores] + "  blue:" + r.texts[kTextSideScores + 1]);
+  const auto score = [&](size_t side) {
+    return std::atoi(r.texts[kTextSideScores + side].c_str());
+  };
+  rtcw_match_logs(r, gc::log_over(why));
+  rtcw_match_logs(r, gc::log_side_scores(score(0), score(1)));
   std::vector<int> ranks = rtcw_match_ranks(r);
   ranks.resize(std::min(ranks.size(), kMostListed));
   for (const int slot : ranks) {
     const RtcwSeat& seat = r.seats[size_t(slot)];
     if (seat.team == kRtcwTeamSpectator || seat.state != RtcwSeatState::kPlaying) continue;
-    std::string line = "score: ";
-    line.append(std::to_string(r.game.clients[size_t(slot)].persistant[kRtcwKeptScore]));
-    line.append("  ping: ").append(std::to_string(std::min(seat.ping, kMostPing)));
-    line.append("  client: ").append(std::to_string(slot)).append(" ").append(seat.name);
-    rtcw_match_logs(r, line);
+    const int32_t points = r.game.clients[size_t(slot)].persistant[kRtcwKeptScore];
+    rtcw_match_logs(r, gc::log_score(points, std::min(seat.ping, kMostPing), slot, seat.name));
   }
 }
 

@@ -339,8 +339,10 @@ TEST(a_door_a_running_train_works_is_on_its_clock) {
   };
   constexpr const char* kRuns = "func_train target=c1 spawnflags=1";
   CHECK(works(kRuns, "wall") && works(kRuns, "arrives"));
-  CHECK(!works("func_train target=c1", "wall"));  // the train waits to be called
-  CHECK(!works(kRuns, "patrol"));                 // no train passes that corner
+  // fact1's rams: one no name calls runs from the start whatever its flags.
+  CHECK(works("func_train target=c1", "wall"));
+  CHECK(!works("func_train target=c1 targetname=t9", "wall"));  // the train waits to be called
+  CHECK(!works(kRuns, "patrol"));                               // no train passes that corner
 }
 
 TEST(a_button_whose_relays_reach_a_killbox_dooms_and_one_that_opens_a_door_does_not) {

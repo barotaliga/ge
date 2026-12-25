@@ -45,6 +45,11 @@ sh::Vec3f at_of(const ai::Memory& m) {
 // its up, the server's gravity).
 constexpr double kLobStep_s = 0.05;
 constexpr int kLobSteps = 50;  // the fuse's 2.5 s in steps
+// The finger clicks while the view is within this many times the trigger's tolerance of him.
+constexpr float kClickWide = 2.5f;
+constexpr float kSlowGun_s = 0.5f;     // a gun slower than this between shots is aimed shot by shot
+constexpr float kBody = 12;            // half a body's width, units
+constexpr double kClimbOver_s = 0.25;  // a gun not fired for this long is level again
 sh::Vec3f lob_impact(const ge::shooterbots::BotView& s, int me, sh::Vec3f from, sh::Vec3f angles) {
   const sh::ViewAxes ax = sh::angle_vectors(angles);
   const sb::Shot shot{600, true, 200, sb::kServerGravity};
@@ -405,6 +410,38 @@ void close_blow(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
     f.asked_weapon = gun;
     f.impulse_at = t;
   }
+}
+
+float click_wide(const BotWeapon& w, float d, double slack, float tol) {
+  if (w.shot_speed > 0 || w.stream || w.blast || w.ammo < 0 || w.refire_s < kSlowGun_s)
+    return tol * kClickWide;
+  const double body = ge::core::libm::atan2(std::fmin(w.width, kBody), std::fmax(d, 1.f));
+  return static_cast<float>(body * (180.0 / ge::core::kPi) + slack * 0.5);
+}
+
+float foe_middle(const Fighter& f, const sb::BotView& s) {
+  const int e = f.bot.target;
+  if (f.arsenal->middle == nullptr || e <= s.sv.set.maxclients || e >= s.sv.num_edicts) return 0;
+  const auto mi = static_cast<size_t>(s.sv.edicts[static_cast<size_t>(e)].modelindex);
+  return mi > 0 && mi < s.models.size() ? f.arsenal->middle(s.models[mi]) : 0;
+}
+
+float gun_climb(Fighter& f, const BotWeapon* held, const Stats& st, double t) {
+  if (!f.range_fall || held == nullptr || held->climb <= 0 || held->ammo < 0) {
+    f.climb_rounds = 0;
+    f.climb_ammo = 0;
+    return 0;
+  }
+  const float now = st.ammo[held->ammo];
+  if (now < f.climb_ammo) {
+    f.climb_rounds = std::min(held->climb_most,
+                              f.climb_rounds + static_cast<int>((f.climb_ammo - now) / held->cost));
+    f.climb_at = t;
+  } else if (t - f.climb_at > kClimbOver_s) {
+    f.climb_rounds = 0;
+  }
+  f.climb_ammo = now;
+  return held->climb * static_cast<float>(f.climb_rounds);
 }
 
 bool blast_in_hand(const Fighter& f, const Stats& st, double t) {

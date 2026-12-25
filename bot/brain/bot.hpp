@@ -157,6 +157,8 @@ struct Bot {
   double wanted[2] = {}, pressed[2] = {};  // the aim's last yaw and pitch, wanted and pressed
   float shot_speed = 0;                    // the held weapon's projectile, units/s; 0 a hitscan
   float aim_dz = 0;                        // the aim point over the target's middle, units
+  float aim_up = 0;  // his middle over his origin past a man's (a boss), units
+  float climb = 0;   // the held gun's climb now, pulled down by it, degrees
   // How the aim meets a projectile's target (intercept.hpp): the flight worked out this many
   // times (1: the plain distance over the speed), the target's own arc when he is in the air, and
   // the held weapon thrown as a grenade is (its pitch off the arc).

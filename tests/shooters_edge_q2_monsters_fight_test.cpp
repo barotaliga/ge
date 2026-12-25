@@ -344,11 +344,17 @@ TEST(a_berserker_has_two_blows_and_a_tank_three_volleys_by_range) {
     }
     if (name == "monster_tank") {
       CHECK(k.by_range && k.missile[0].shots == 3 && k.missile[1].shots == 3);
-      CHECK(k.missile[0].again_skill == 2 && k.missile[2].burst_min == 1.9f);
+      CHECK(k.missile[0].again_skill == 2 && k.missile[2].windup == 0.5f);
     }
     if (name == "monster_soldier_light") CHECK(k.missile[0].aim_h == 1000);
     if (name == "monster_soldier_ss") CHECK(k.missile[0].h == 300 && k.missile[0].aim_v == 500);
   }
+}
+
+TEST(a_tanks_gun_swings_across_its_front_and_back) {
+  namespace ro = gc::roster;
+  CHECK(ro::gun_swing(0) == 40 && ro::gun_swing(5) == 0 && ro::gun_swing(9) == -32);
+  CHECK(ro::gun_swing(10) == -24 && ro::gun_swing(13) == 0 && ro::gun_swing(18) == 40);
 }
 
 TEST(a_path_corner_holds_its_wait_fires_its_pathtarget_and_a_flagged_next_is_a_jump) {

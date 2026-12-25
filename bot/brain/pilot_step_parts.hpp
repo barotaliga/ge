@@ -252,6 +252,10 @@ bool deep_drop_here(const Pilot& p, const PilotSense& s);
 float drop_pace(const Pilot& p, const PilotSense& s, int32_t a, int32_t b);
 // Stepped back to a jump's run-up point `P`, `down` the way of the jump and of the view.
 void step_back(const Pilot& p, const PilotSense& s, Vec3f P, float down, int msec, Want& w);
+// The same for such a drop next on the route, from `b` to `c` (-1 none), once he is as near its
+// edge as a run needs to die down (fact1's: met at a full run, he flew over the ledge into the
+// lava).
+float drop_ahead(const Pilot& p, const PilotSense& s, int32_t b, int32_t c);
 // The wait for a moving platform the route jumps onto: at the jump's run-up, the view down it, so
 // that he goes when it stops (it stands there for a second or two).
 void await_platform(const Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, int msec,

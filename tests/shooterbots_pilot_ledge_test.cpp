@@ -98,6 +98,24 @@ TEST(a_run_off_a_dry_ledge_is_stopped_when_his_way_keeps_its_height) {
   CHECK(!guard.changed);
 }
 
+TEST(a_hop_that_would_come_down_past_a_ledge_is_not_pressed) {
+  Bench b;
+  b.start({box({-1024, -1024, -64}, {0, 1024, 0}), box({-1024, -1024, -256}, {1024, 1024, -192})});
+  const sb::NavGraph g = steps(0);
+  const auto hops = [&](float x, float run, float forward) {
+    sh::MoveCmd c;
+    c.forward = sh::quantize_axis(forward);
+    c.buttons = sh::kButtonJump;
+    static_cast<void>(sb::brink_guard(b.sv, g, -1, {x, 0, 24}, {run, 0, 0}, c, false, {},
+                                      {.late_s = 0.07f, .drop = 48}));
+    return (c.buttons & sh::kButtonJump) != 0;
+  };
+  CHECK_MSG(!hops(-60, 0, 320), "hopped off the ledge from a stand, the key toward it");
+  CHECK_MSG(!hops(-120, 200, 0), "hopped off the ledge at a run");
+  CHECK_MSG(hops(-60, 0, -320), "a hop away from the ledge was not pressed");
+  CHECK_MSG(hops(-500, 320, 320), "a hop far from the ledge was not pressed");
+}
+
 TEST(a_ledge_is_kept_only_as_far_down_as_the_way_goes) {
   const auto kept = [](const sb::NavGraph& g, sb::PilotMode mode, bool airborne) {
     sb::Pilot p;

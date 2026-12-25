@@ -186,6 +186,11 @@ long table split between fresh pairs of eyes), a clean-room reader where it says
 
 ## How a game's best parts reach every game
 
+**One path.** A game played as itself is a remix whose settings all name itself, run by the same code
+that lends its parts to the others ([`porting-games.md`](../porting-games.md) § Remix, which also
+lists what does not work that way yet). So a part is lifted by moving the one function, never by
+writing a borrower's version beside it.
+
 The point of porting many games into one shell is that each game's strengths become every game's,
 and none of its weaknesses do. Every port runs the same loop for every system:
 

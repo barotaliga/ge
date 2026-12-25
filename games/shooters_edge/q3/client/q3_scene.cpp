@@ -163,6 +163,13 @@ float held_reach(const Q3Scene& scene, bool& fire) {
     fire = lent->shot == ge::classic::LentShot::flame;
     return fire || lent->shot == ge::classic::LentShot::arc ? lent->reach : 0;
   }
+  // Another game's in the slot: its own beam's reach, or none (Quake II's chaingun).
+  if (scene.wear != nullptr && !scene.wear->by_row)
+    if (const profiles::WeaponRow* row = scene.wear->arm[size_t(gc::kQ3LightningGun)];
+        row != nullptr)
+      return row->fire == profiles::Fire::beam || row->fire == profiles::Fire::q3_lightning
+                 ? row->reach
+                 : 0;
   return gc::kQ3LightningReach;
 }
 

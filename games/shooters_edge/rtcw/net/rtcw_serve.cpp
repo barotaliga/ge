@@ -6,6 +6,7 @@
 // ge:skill net shooter gen3
 // ge:test tests/rtcw_serve_test.cpp
 #include "shooters_edge/rtcw/net/rtcw_serve.hpp"
+#include "shooters_edge/classic/match_log.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_arms.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_move.hpp"
 
@@ -42,8 +43,8 @@ void RtcwServe<R>::rules_start(bool restart, uint32_t seed, const std::string& s
     sv::rtcw_set_text(rules, kTextTrack, rules.level.music);
     sv::rtcw_set_text(rules, kTextPlace, rules.level.message);
   }
-  sv::rtcw_match_logs(rules, sv::kRtcwLogRule);
-  sv::rtcw_match_logs(rules, "InitGame: " + server_info);
+  sv::rtcw_match_logs(rules, gc::kLogRule);
+  sv::rtcw_match_logs(rules, gc::log_begins(server_info));
   if (!restart) return;
   // The players stay: they are told what the level said before and says no more or otherwise.
   for (size_t n = 0; n < std::min(before.size(), rules.texts.size()); ++n)
@@ -240,9 +241,17 @@ void RtcwServe<R>::rules_info_pairs(std::string& info) const {
   }
   if (sv::rtcw_match_asks_password(rules.set)) serve_pair(info, "g_needpass", "1");
   serve_pair(info, "gamename", "main");
-  // Another game's map: a client of ours opens that game's files for it (client/remix.hpp).
+  // Another game's map, or its things in a match: a client of ours opens that game's files for
+  // them (client/remix.hpp).
   const bool ours = rules.set.items_look == "se";
-  if (rules.set.foreign || ours) serve_pair(info, "cr_enabled", "1");
+  const bool match = !rules.game.single();
+  const bool worn = match && gc::rtcw_worn(rules.set.wear, R) != nullptr;
+  const bool moves = match && gc::rtcw_worn_move(rules.set.physics) != nullptr;
+  const bool shaped = match && ge::shooter::body_boxes(rules.set.body) != nullptr;
+  if (rules.set.foreign || ours || worn || moves || shaped) serve_pair(info, "cr_enabled", "1");
+  if (worn) serve_pair(info, "cr_items", rules.set.wear);
+  if (moves) serve_pair(info, "cr_physics", rules.set.physics);
+  if (shaped) serve_pair(info, "cr_player_collision", rules.set.body);
   if (ours) serve_pair(info, "cr_items_look", rules.set.items_look);
   serve_pair(info, "status", sv::phase_status(this->serve_phase()));
 }

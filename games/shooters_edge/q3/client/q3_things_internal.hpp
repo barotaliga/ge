@@ -41,6 +41,7 @@
 #include "shooters_edge/q3/client/q3_team_arena_looks.hpp"
 #include "shooters_edge/q3/client/q3_team_bases.hpp"
 #include "shooters_edge/q3/client/q3_thing_read.hpp"
+#include "shooters_edge/q3/client/q3_worn_effects.hpp"
 #include "shooters_edge/q3/client/q3_worn_figure.hpp"
 #include "shooters_edge/q3/client/q3_worn_things.hpp"
 #include "shooters_edge/q3/client/q3_wounds.hpp"
@@ -138,6 +139,25 @@ inline std::array<float, 3> flash_colour(int32_t weapon) {
   }
 }
 
+// The same while the slot holds one of Quake's or Quake II's (q3_worn_fx), as its own game lights
+// it: Quake's all alike.
+inline std::array<float, 3> flash_colour(const server::Q3Wear* wear, int32_t weapon) {
+  if (!q3_worn_fx(wear, weapon)) return flash_colour(weapon);
+  if (wear->id == "q1") return {1, 1, 1};
+  switch (weapon) {
+    case gc::kQ3GrenadeLauncher:
+      return {1, 0.5f, 0};
+    case gc::kQ3RocketLauncher:
+      return {1, 0.5f, 0.2f};
+    case gc::kQ3Railgun:
+      return {0.5f, 0.5f, 1};
+    case gc::kQ3Bfg:
+      return {0, 1, 0};
+    default:  // the blasters, the machinegun, the super shotgun, the chaingun
+      return {1, 1, 0};
+  }
+}
+
 inline float flicker(int32_t time_ms, int32_t entity) {
   uint32_t h = uint32_t(time_ms) * 2654435761u ^ uint32_t(entity) * 40503u;
   h ^= h >> 15;
@@ -220,6 +240,8 @@ class Q3Things final : public WorldThings {
   bool fits(const Size& more) const;
   void light(const Vec3f& at, float reach, float r, float g, float b);
   void collect_lights(const Q3Scene& scene, std::span<const size_t> order);
+  // What another game's worn weapons light (q3_worn_effects.hpp), off the shared effects.
+  void collect_worn_lights(const FxFrame& fx);
   void add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig);
   // `fig` drawn as another game's figure (cr_player), its frame picked by its clips.
   void add_worn_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
@@ -283,6 +305,7 @@ class Q3Things final : public WorldThings {
   ba::MeshRoom room_;
 
   Q3EffectMeshes effects_;
+  Q3WornEffects worn_effects_;  // another game's weapons' own, in the classic picture
   Q3TeamBases bases_;
   Q3TeamArenaLooks looks_;
   ca::Q3MeshList list_;

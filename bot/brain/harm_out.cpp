@@ -143,7 +143,10 @@ bool harm_out(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd) 
   }
   if (leaping && f.shore < 0 && f.dive.empty()) return false;
   // Slime to the waist waded on purpose (nav_breakout.hpp `nav_wade`): his way goes on through it.
-  if (self.waterlevel <= 2 && wades(p)) {
+  // Not where it ends: he does not wait in it (fact1's, at the foot of a bridge not yet let down,
+  // 160 health and armour gone in four seconds).
+  const bool there = p.mode == PilotMode::arrived || p.mode == PilotMode::idle;
+  if (self.waterlevel <= 2 && !there && wades(p)) {
     f.shore = -1;
     f.harm_since = t;
     return false;
