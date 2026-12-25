@@ -324,7 +324,7 @@ struct Water {
   wgpu::TextureView below_view, below_veil_view;
   std::array<WaterViews, kWaterViewSets> views;  // the game's (set_water_views)
   WaterViewPicker picker;                        // whose they are (pick_water_views)
-  wgpu::Texture blank_colour, blank_depth;  // 1 x 1 stand-ins where a game hands in none
+  wgpu::Texture blank_colour, blank_depth;       // 1 x 1 stand-ins where a game hands in none
   wgpu::TextureView blank_colour_view, blank_depth_view;
   // The room round the eye (render/room_probe.hpp; set_water_probe), else a 1-texel blank cube.
   wgpu::Texture probe_blank;

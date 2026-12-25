@@ -103,8 +103,7 @@ void choose_net(const Water& water, WaterViewPicker& picker, const double eye[3]
   int best = -1;
   double nearest = 1e300;
   const auto level = [&](int i) { return water.bodies[static_cast<size_t>(i)].staged.info[0]; };
-  const bool held =
-      picker.net_body >= 0 && picker.net_body < static_cast<int>(water.bodies.size());
+  const bool held = picker.net_body >= 0 && picker.net_body < static_cast<int>(water.bodies.size());
   for (size_t i = 0; eye_body >= 0 && i < water.bodies.size(); ++i) {
     const Water::Slot& slot = water.bodies[i];
     const int index = static_cast<int>(i);
@@ -188,7 +187,8 @@ void choose_water_views(WaterChoice& choice, std::span<const WaterFace> faces, d
     choice.sets = {};
     choice.bare.clear();
   }
-  // The levels worth a picture, the largest on the screen first, those with one ahead of their size.
+  // The levels worth a picture, the largest on the screen first, those with one ahead of their
+  // size.
   std::vector<const WaterFace*> want;
   for (const WaterFace& f : faces)
     if (f.shows && f.area >= kFirstArea) want.push_back(&f);
@@ -196,9 +196,8 @@ void choose_water_views(WaterChoice& choice, std::span<const WaterFace> faces, d
     const WaterChoice::Set* s = set_of(f.level);
     return f.area * (s && !s->leaving ? kHeld : 1.0);
   };
-  std::stable_sort(want.begin(), want.end(), [&](const WaterFace* a, const WaterFace* b) {
-    return weight(*a) > weight(*b);
-  });
+  std::stable_sort(want.begin(), want.end(),
+                   [&](const WaterFace* a, const WaterFace* b) { return weight(*a) > weight(*b); });
   const std::vector<const WaterFace*> showing = want;
   if (want.size() > 1) {
     want.resize(std::min(want.size(), size_t{kWaterViewSets}));
@@ -207,9 +206,8 @@ void choose_water_views(WaterChoice& choice, std::span<const WaterFace> faces, d
   }
   for (WaterChoice::Set& s : choice.sets) {
     if (s.pick.body < 0) continue;
-    const auto at = std::find_if(showing.begin(), showing.end(), [&](const WaterFace* f) {
-      return same_level(f->level, s.level);
-    });
+    const auto at = std::find_if(showing.begin(), showing.end(),
+                                 [&](const WaterFace* f) { return same_level(f->level, s.level); });
     if (at == showing.end()) {  // off the screen: nobody sees it go
       s = {};
       continue;
@@ -225,8 +223,8 @@ void choose_water_views(WaterChoice& choice, std::span<const WaterFace> faces, d
     const auto free = std::find_if(choice.sets.begin(), choice.sets.end(),
                                    [](const WaterChoice::Set& s) { return s.pick.body < 0; });
     if (free == choice.sets.end()) break;
-    const bool bare = std::any_of(
-        choice.bare.begin(), choice.bare.end(), [&](const WaterChoice::Bare& b) {
+    const bool bare =
+        std::any_of(choice.bare.begin(), choice.bare.end(), [&](const WaterChoice::Bare& b) {
           return same_level(b.level, f->level) && b.seconds > kBare;
         });
     free->level = f->level;
@@ -243,8 +241,7 @@ void choose_water_views(WaterChoice& choice, std::span<const WaterFace> faces, d
   choice.bare = std::move(still);
 }
 
-WaterPicks pick_water_views(gpu::Device& device, Water& water, const FrameView& view,
-                            int eye_in) {
+WaterPicks pick_water_views(gpu::Device& device, Water& water, const FrameView& view, int eye_in) {
   WaterViewPicker& picker = water.picker;
   if (!picker.on) create_answers(device, picker);
   const double dt = view.time_s - picker.last_s;
@@ -268,15 +265,14 @@ WaterPicks pick_water_views(gpu::Device& device, Water& water, const FrameView& 
     const float* on = slot.staged.box;
     const double box[4] = {on[0], on[1], on[2], on[3]};
     const double level = slot.staged.info[0];
-    b.area = side == Side::none ? 0
-                                : water_on_screen(cam, view.eye, box,
-                                                  side == Side::beneath ? slot.floor : level);
+    b.area = side == Side::none
+                 ? 0
+                 : water_on_screen(cam, view.eye, box, side == Side::beneath ? slot.floor : level);
     if (b.area < kFirstArea) {  // not asked about: when it is back in view nothing is known of it
       b.shows = WaterViewPicker::Shows::unknown;
       if (b.area <= 0) continue;
     }
-    const bool shows =
-        b.shows != WaterViewPicker::Shows::no || view.time_s - b.seen_s < kLastSeen;
+    const bool shows = b.shows != WaterViewPicker::Shows::no || view.time_s - b.seen_s < kLastSeen;
     if (!shows) continue;
     const double far = plan_distance(on, view.eye);
     const auto at = std::find_if(faces.begin(), faces.end(),

@@ -1,17 +1,18 @@
 // WHICH WATER GETS THE GAME'S PICTURES (docs/water.md § A game's own views). A game draws its world
 // again for a surface of water: a planar mirror and, for an eye under it, the view up through it
-// (`WaterViews`). Each costs a pass over the world, so only the surfaces that fill the view have them.
-// A map's water is seldom one box: a pool cut in rectangles round its pillars, a flooded tunnel that
-// opens into a pool a step higher, two pools seen through one door. So the choice is by WHAT IS SEEN,
-// never by which box the eye is in or near:
+// (`WaterViews`). Each costs a pass over the world, so only the surfaces that fill the view have
+// them. A map's water is seldom one box: a pool cut in rectangles round its pillars, a flooded
+// tunnel that opens into a pool a step higher, two pools seen through one door. So the choice is by
+// WHAT IS SEEN, never by which box the eye is in or near:
 //
-// - LEVELS, NOT BOXES. Bodies at one level are one surface: one plane mirrors them all, and the view
+// - LEVELS, NOT BOXES. Bodies at one level are one surface: one plane mirrors them all, and the
+// view
 //   up is shared by those that lie together (`kWaterJoin`).
 // - BY THE SHARE OF THE SCREEN their tops cover, as drawn on it, and only where the last frames
 //   proved that they show: each body's surface is drawn under an occlusion query, answered a few
-//   frames late (`ask_shows`). The roof of a flooded tunnel is a level like any other to its box and
-//   never shows a pixel, nor does a pool behind a wall: neither takes a picture from the surface that
-//   does, or costs one.
+//   frames late (`ask_shows`). The roof of a flooded tunnel is a level like any other to its box
+//   and never shows a pixel, nor does a pool behind a wall: neither takes a picture from the
+//   surface that does, or costs one.
 // - TWO AT ONCE (`kWaterViewSets`), the second only while it is worth its pass; a level keeps its
 //   picture until another is clearly larger.
 // - NEVER A JUMP. A surface that has been on the screen without its picture has it faded in over
@@ -20,10 +21,10 @@
 // THE NET OF LIGHT under an eye in the water is one level's too (`net_body`): the nearest whose
 // surface is open, dimmed to nothing before another's takes over (`net_share`).
 //
-// A game: `pick_water_views` once a frame with the frame's view, each pick's pictures drawn as for a
-// lone pool, handed in by `set_water_views(device, water, set, views)` when they are of another body
-// or made anew, and `set_water_up_view(water, matrix, set)`; then `prepare_water` with the same view
-// and eye. A game that never picks keeps the one set it hands in, whole.
+// A game: `pick_water_views` once a frame with the frame's view, each pick's pictures drawn as for
+// a lone pool, handed in by `set_water_views(device, water, set, views)` when they are of another
+// body or made anew, and `set_water_up_view(water, matrix, set)`; then `prepare_water` with the
+// same view and eye. A game that never picks keeps the one set it hands in, whole.
 //
 // ge:summary Which surfaces of water a game draws its mirror and view up for, by what is seen
 // ge:keywords render water water-views planar-mirror view-up joined-pools stepped-water flooded
@@ -55,8 +56,8 @@ inline constexpr double kWaterSameLevel = 0.01;  // m between two levels that ar
 // world drawn again reflected in the body's level (the screen's own uv; colour in rgb, alpha 0
 // where it shows the sky or nothing), with its depth (as the frame's view_proj mirrored writes it;
 // the distance to a mirrored point is the distance along the reflected ray), seen from over the
-// surface or, the eye under it, of the water below it; and THE VIEW UP (the eye under the body), the
-// world over the level drawn from the surface straight over the eye looking straight up, by
+// surface or, the eye under it, of the water below it; and THE VIEW UP (the eye under the body),
+// the world over the level drawn from the surface straight over the eye looking straight up, by
 // `up_view_proj` (relative to that point, world to clip), alpha 0 where it shows the sky, with its
 // depth (`up_depth`, the near plane kWaterUpNear m).
 struct WaterViews {
