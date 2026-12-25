@@ -14,3 +14,9 @@ detailed one, in a light map and a dark one, side by side with the solid gun, be
 Judge it on a polished metal too: all of a metal's light is the room it mirrors, so "keep the bright
 parts" by the finished colour kept a brass scope solid. Tell the lamps' highlights from the mirrored
 room before they are added up (`held_spark`).
+
+And before a wall DIMMER than the gun, on a NARROW ROUND part (a scope on q3dm6). Two faults looked the
+same there, a plain brown tube. A fixed share of the gun's light outshines a wall at 2% of white, so cap
+it by what is seen through it. And a bend toward the part's middle is a magnifier: it stretches one patch
+of wall over the whole tube. Bend outward. The second was found only by drawing each term of the glass by
+itself (the world behind, the gun's light, the lines) in one run: do that before tuning a number twice.
