@@ -11,6 +11,9 @@
 #include <string>
 
 #include "gen3/oob.hpp"
+#include "server/talk_debt.hpp"
+#include "shooter/places.hpp"
+#include "shooters_edge/classic/match_log.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_log.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
@@ -27,19 +30,22 @@ struct Manner {
   char colour = '2';
   std::string_view open = "", close = "";
   bool to_side = false;
-  bool places = false;           // says where the speaker is
-  std::string_view log = "say";  // the match's log's word for it
-  std::string_view after = "";   // whether the client puts the words in its own language
+  bool places = false;  // says where the speaker is
+  std::string (*log)(std::string_view name, std::string_view words) = gc::log_say;
+  std::string_view after = "";  // whether the client puts the words in its own language
 };
 constexpr Manner kToAll{.word = "chat", .after = " 0"};
-constexpr Manner kToWaiting{.word = "lchat", .log = "say_limbo"};
+std::string log_limbo(std::string_view name, std::string_view words) {
+  return std::string("say_limbo: ").append(name).append(": ").append(words);
+}
+constexpr Manner kToWaiting{.word = "lchat", .log = log_limbo};
 constexpr Manner kToSide{.word = "tchat",
                          .colour = '5',
                          .open = "(",
                          .close = ")",
                          .to_side = true,
                          .places = true,
-                         .log = "sayteam",
+                         .log = gc::log_say_side,
                          .after = " 1"};
 constexpr Manner kToOne{
     .word = "chat", .colour = '6', .open = "[", .close = "]", .places = true, .after = " 0"};
@@ -69,8 +75,7 @@ std::string speaker(const RtcwGameRules& r, int from, const Manner& how, bool pl
   const std::string name =
       std::string(how.open) + r.seats[size_t(from)].name + "^7" + std::string(how.close);
   const std::string place = placed ? rtcw_match_place_words(r, from) : std::string();
-  if (place.empty()) return name + ": ";
-  return (how.to_side ? "[lof]" : "") + name + " (" + place + "): ";
+  return (how.to_side && !place.empty() ? "[lof]" : "") + sh::placed_name(name, place) + ": ";
 }
 
 void hand(RtcwGameRules& r, int from, int to, const Manner& how, const std::string& before,
@@ -89,7 +94,7 @@ std::string cut(std::string words) {
 void speak(RtcwGameRules& r, int from, const Manner& how, std::string words) {
   words = cut(std::move(words));
   const std::string before = speaker(r, from, how, how.places);
-  rtcw_match_logs(r, std::string(how.log) + ": " + r.seats[size_t(from)].name + ": " + words);
+  rtcw_match_logs(r, how.log(r.seats[size_t(from)].name, words));
   if (r.set.keeps_talk) r.printed += before + words + "\n";
   for (int to = 0; to < int(r.seats.size()); ++to) {
     const bool own = r.seats[size_t(to)].team == r.seats[size_t(from)].team;
@@ -100,28 +105,30 @@ void speak(RtcwGameRules& r, int from, const Manner& how, std::string words) {
 // To one player and back to the speaker, who sees the line as it was heard.
 void whisper(RtcwGameRules& r, int from, int to, const std::string& words) {
   if (!here(r, to)) return;
-  rtcw_match_logs(r, "tell: " + r.seats[size_t(from)].name + " to " + r.seats[size_t(to)].name +
-                         ": " + cut(words));
+  rtcw_match_logs(
+      r, gc::log_say_to("tell", r.seats[size_t(from)].name, r.seats[size_t(to)].name, cut(words)));
   for (const int hears : {to, from}) {
     const bool own = r.seats[size_t(hears)].team == r.seats[size_t(from)].team;
     hand(r, from, hears, kToOne, speaker(r, from, kToOne, own), cut(words));
   }
 }
 
-// Whether `slot` may call out once more; each call weighs on it for a while.
+// Whether `slot` may call out once more; each call weighs on it for a while. It is heard while it
+// owes less than the most, however much the call adds: the limit is that and one call (and half a
+// millisecond less, since the level's clock counts whole ones).
 bool may_call(RtcwGameRules& r, int slot) {
-  constexpr int32_t kTooMuch = 30000, kShared = 34000;
-  RtcwMatchPlayer& f = r.match.players[size_t(slot)];
-  const int32_t now = r.game.level_time;
-  f.called_out = std::max(f.called_out - (now - f.called_out_at), 0);
-  f.called_out_at = now;
-  if (f.called_out >= kTooMuch) {
+  constexpr int32_t kSharedMs = 34000;
+  constexpr double kTooMuch = 30, kHalfMs = 0.0005;
+  const int32_t calls = r.set.voice_calls;
+  ge::server::TalkRule rule;
+  rule.prices.callout = calls == 0 ? 0 : double(kSharedMs / calls) / 1000;
+  rule.limit_s = kTooMuch + rule.prices.callout - kHalfMs;
+  if (!ge::server::talk_say(r.match.players[size_t(slot)].called_out, rule,
+                            ge::server::TalkKind::callout, double(r.game.level_time) / 1000)) {
     r.out.push_back({slot, "print \"^1Spam Protection^7: VoiceChat ignored\n\""});
     return false;
   }
-  if (r.set.voice_calls == 0) return false;
-  f.called_out += kShared / r.set.voice_calls;
-  return true;
+  return calls != 0;
 }
 
 void call_out(RtcwGameRules& r, int from, bool to_side, const std::string& what) {

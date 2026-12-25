@@ -254,11 +254,10 @@ bool rtcw_script_run(RtcwScript& s, int32_t time, Host& host, bool force) {
   const int32_t running = s.status.run.event;
   bool held = false;
   ge::gen3::script_run(
-      s.status.run, s.shape, time, [&](const ge::gen3::ScriptAction&, ge::gen3::ScriptRunner& r) {
+      s.status.run, s.shape, time,
+      [&](const ge::gen3::ScriptAction&, ge::gen3::ScriptRunner& r) {
         const RtcwScriptAction& step =
             s.events[static_cast<size_t>(r.event)].actions[static_cast<size_t>(r.action)];
-        if constexpr (requires { host.comes_to(s, step, time); })
-          if (r.changed_ms == time) host.comes_to(s, step, time);
         bool shared = false;
         const bool finished =
             rtcw_script_own(s, step, time, host, shared) || (!shared && host.act(s, step));
@@ -276,7 +275,14 @@ bool rtcw_script_run(RtcwScript& s, int32_t time, Host& host, bool force) {
           if (s.status.run.event == running) s.status.flags &= ~kRtcwScriptFirstCall;
         }
         return finished;
-      });
+      },
+      [&](const ge::gen3::ScriptEvent&, const ge::gen3::ScriptAction&) {
+        if constexpr (requires { host.comes_to(s, s.events[0].actions[0], time); }) {
+          const ge::gen3::ScriptRunner& at = s.status.run;
+          host.comes_to(s, s.events[size_t(at.event)].actions[size_t(at.action)], time);
+        }
+      },
+      !force);  // forced: an event's own start, whose first step has not been told
   return !held && s.status.run.event < 0;
 }
 

@@ -5,6 +5,7 @@
 // ge:skill shooter net
 // ge:test tests/rtcw_game_harm_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
+#include "shooters_edge/classic/match_log.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -121,7 +122,7 @@ void rtcw_set_text(RtcwGameRules& r, int32_t n, std::string text) {
   if (r.texts[size_t(n)] == text) return;
   const int32_t player = n - rtcw_player_text(r.set.release);
   if (player >= 0 && size_t(player) < r.seats.size() && !text.empty())
-    rtcw_match_logs(r, "ClientUserinfoChanged: " + std::to_string(player) + " " + text);
+    rtcw_match_logs(r, gc::log_known(player, text));
   r.texts[size_t(n)] = std::move(text);
   r.texts_changed.push_back(n);
 }

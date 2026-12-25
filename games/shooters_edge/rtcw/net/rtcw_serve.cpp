@@ -6,6 +6,7 @@
 // ge:skill net shooter gen3
 // ge:test tests/rtcw_serve_test.cpp
 #include "shooters_edge/rtcw/net/rtcw_serve.hpp"
+#include "shooters_edge/classic/match_log.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_arms.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_move.hpp"
 
@@ -42,8 +43,8 @@ void RtcwServe<R>::rules_start(bool restart, uint32_t seed, const std::string& s
     sv::rtcw_set_text(rules, kTextTrack, rules.level.music);
     sv::rtcw_set_text(rules, kTextPlace, rules.level.message);
   }
-  sv::rtcw_match_logs(rules, sv::kRtcwLogRule);
-  sv::rtcw_match_logs(rules, "InitGame: " + server_info);
+  sv::rtcw_match_logs(rules, gc::kLogRule);
+  sv::rtcw_match_logs(rules, gc::log_begins(server_info));
   if (!restart) return;
   // The players stay: they are told what the level said before and says no more or otherwise.
   for (size_t n = 0; n < std::min(before.size(), rules.texts.size()); ++n)
