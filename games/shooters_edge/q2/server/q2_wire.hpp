@@ -136,7 +136,7 @@ struct Q2WireOptions {
   // The viewer reads the hit report (temporary entity 128, `fight_dealt`): our own client does,
   // a stock client does not, so it is sent nothing of it.
   bool hit_reports = false;
-  // The viewer reads Quake's own looks (temporary entities 129 to 137: Quake's weapons fired by
+  // The viewer reads Quake's own looks (temporary entities 129 to 138: Quake's weapons fired by
   // Quake II's rules under classic remix, `q1_*`): our own client does, and draws them as Quake
   // draws them; a stock client is sent none of them.
   bool quake_looks = false;
@@ -144,6 +144,9 @@ struct Q2WireOptions {
 
 // The first of our own temporary entities that carry Quake's looks (q2_wire.cpp's table).
 inline constexpr int kQ2QuakeLookFirst = 129;
+// The word, to the same viewers, that the temporary entity after it is another game's shot
+// (classic/told_shot.hpp): how it ended (`ShotEnd`) and its weapon, a byte each.
+inline constexpr int kQ2ToldShot = 138;
 
 // The sky the map's world entity names (its `sky`, `skyaxis` and `skyrotate` keys) into `opt`.
 void q2_sky(const ge::brush::Map& map, Q2WireOptions& opt);

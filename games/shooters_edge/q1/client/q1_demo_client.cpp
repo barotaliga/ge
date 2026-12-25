@@ -861,6 +861,23 @@ bool read_client_messages(Demo& d, DemoMsg& m, std::string& error) {
           e.way = {x, y, static_cast<float>(m.i8()) / 127};
           e.count = m.u8();
           e.end = e.at;
+          e.told = ge::classic::told_shot(e.name);  // another game's shot: Quake's own of it
+          switch (e.told.end) {
+            case ge::classic::ShotEnd::wall:
+              e.kind = DemoEffectKind::gunshot, e.code = 2;
+              break;
+            case ge::classic::ShotEnd::flesh:
+              e.kind = DemoEffectKind::blood, e.code = 12;
+              break;
+            case ge::classic::ShotEnd::spark:
+              e.kind = DemoEffectKind::spike, e.code = 0;
+              break;
+            case ge::classic::ShotEnd::burst:
+              e.kind = DemoEffectKind::explosion, e.code = 3;
+              break;
+            case ge::classic::ShotEnd::none:
+              break;
+          }
         } else {
           e.end = point(m, w);
         }

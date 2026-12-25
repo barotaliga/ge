@@ -52,6 +52,19 @@ bool write_flash(Out& o, const NetEvent& e) {
 // A temporary entity for `e` onto `o`; false for a name the protocol has none for, and for
 // Quake's looks to a viewer that does not read them (`quake_looks` false).
 bool write_temp_entity(Out& o, const NetEvent& e, bool quake_looks) {
+  // Another game's shot: Quake II's own effect for it, behind the word of whose it was for a viewer
+  // that reads it.
+  if (const auto told = ge::classic::told_shot(e.text); told.end != ge::classic::ShotEnd::none) {
+    if (quake_looks) {
+      o.u8(kTempEntity);
+      o.u8(kQ2ToldShot);
+      o.u8(static_cast<uint32_t>(told.end));
+      o.u8(static_cast<uint32_t>(told.weapon));
+    }
+    NetEvent own = e;
+    own.text = ge::classic::q2_told_te(told);
+    return write_temp_entity(o, own, quake_looks);
+  }
   const TeName* row = nullptr;
   for (const TeName& t : kTeNames)
     if (e.text == t.name) row = &t;

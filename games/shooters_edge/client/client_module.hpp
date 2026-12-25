@@ -33,6 +33,7 @@
 #include "brush/windows.hpp"
 #include "shooter/places.hpp"
 #include "shooter/vec.hpp"
+#include "shooters_edge/classic/told_shot.hpp"
 #include "shooters_edge/client/caption_glyphs.hpp"
 #include "shooters_edge/client/signs.hpp"
 
@@ -214,6 +215,11 @@ struct ClientModule {
   // on a classic hit.
   void (*listen_blast)(Listen& l, std::string_view name, const ge::shooter::Vec3f& at) = nullptr;
   void (*listen_puff)(const server::NetEvent& ev, Effect& hit) = nullptr;
+  // Another game's shot told by name (classic/told_shot.hpp) under this one's rules: the event's
+  // name this game draws for it; and, asked of the game the weapon is of, the round it fires as
+  // the engine's strikes name it (Effect::round; empty: none).
+  const char* (*told_own)(const ge::classic::ToldShot& shot) = nullptr;
+  std::string_view (*told_round)(int32_t weapon) = nullptr;
   // A point effect of its own by its kind byte (its code on `e`, its sound); false: not its own.
   bool (*listen_point)(Listen& l, const server::NetEvent& ev, Effect& e) = nullptr;
   // Once a rules frame of its game: what its world throws (an item's glow, a pad's specks).

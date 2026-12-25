@@ -36,9 +36,10 @@ struct DemoFx {
   int levels = -1;                    // the level these are of (DemoState::levels)
   std::vector<sh::Vec3f> explosions;  // every one this level, in order
   std::vector<uint8_t>
-      explosion_codes;            // Quake II's: each one's kind byte (world_fx.hpp's FxScene)
-  std::vector<Effect> effects;    // every other temporary entity this level, in order
-  std::vector<Missile> missiles;  // in flight this frame
+      explosion_codes;  // Quake II's: each one's kind byte (world_fx.hpp's FxScene)
+  std::vector<ToldWord> explosion_told;  // another game's told blasts (FxScene's)
+  std::vector<Effect> effects;           // every other temporary entity this level, in order
+  std::vector<Missile> missiles;         // in flight this frame
   // A game's own blasts (ClientModule::effects_frame) taken up to this time on its scene's
   // clock (ms), so a scene shown over several frames gives each blast once.
   int32_t game_taken_ms = std::numeric_limits<int32_t>::min();

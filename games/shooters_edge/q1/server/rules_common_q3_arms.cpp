@@ -55,9 +55,10 @@ constexpr int kQ3Base = kStringCount + kQ2Strings;
 #endif
 
 constexpr const sh::HitRules& kHits = sh::kQ3Hits;
-constexpr float kIdle = 0.1f;    // a clock this far behind starts afresh
-constexpr int kMostShots = 2;    // shots a frame at most (the lightning gun's two beams)
-constexpr float kBoxReach = 64;  // a walk by middles asks this much wider than a blast's radius
+constexpr float kIdle = 0.1f;     // a clock this far behind starts afresh
+constexpr int kMostShots = 2;     // shots a frame at most (the lightning gun's two beams)
+constexpr float kFaceAhead = 32;  // units past a burst missile its wall is looked for
+constexpr float kBoxReach = 64;   // a walk by middles asks this much wider than a blast's radius
 // `g_q2_blow`: this set's push along the line, from under a blast, along a missile's flight.
 constexpr float kBlowShot = 2, kBlowBlast = 3, kBlowMissile = 4;
 
@@ -73,6 +74,13 @@ int arm_of(A& q, float w) {
   for (int a = gc::kQ3Gauntlet; a <= gc::kQ3Bfg; a++)
     if (q.is(fire, gc::kQ3ArmFireWords[a])) return a;
   return 0;
+}
+
+// Where a shot of weapon `a` ended, told by its own name, facing `off` what it struck.
+void tell(A& q, gc::ShotEnd end, int a, Vec3 at, Vec3 off) {
+  const char* name = gc::q3_shot_name(end, a);
+  if (name == nullptr) return;
+  q.pointparticles(q.particleeffectnum(q3s(q, idx(name))), at, off, 1);
 }
 
 bool spends(A& q, float w) { return !q.is(weapon_word(q, w, 1), "none"); }
@@ -166,7 +174,7 @@ Met line(A& q, Vec3 from, Vec3 to, int32_t ignore) {
 void mark(A& q, const Met& m, int32_t me, float points, int a, PelletsMet* met = nullptr) {
   if (!m.any) return;
   if (q.f(m.ent, q.L.f.takedamage) != 0) {
-    effect_impact(q, m.at, 1, 1);
+    tell(q, gc::ShotEnd::flesh, a, m.at, m.normal);
     if (met != nullptr)
       met->add(m.ent);
     else
@@ -177,7 +185,7 @@ void mark(A& q, const Met& m, int32_t me, float points, int a, PelletsMet* met =
 #if defined(SE_RULES_CAMPAIGN)
   sq_note_impact(q, me, m.at);  // Quake II's monsters may hear where it landed
 #endif
-  effect_impact(q, m.at, 1, 0);
+  tell(q, gc::ShotEnd::wall, a, m.at, m.normal);
 }
 
 // The rail: through up to four bodies to the first wall, each hit once, its line drawn.
@@ -191,7 +199,7 @@ void fire_rail(A& q, Vec3 muzzle, int a) {
     if (!m.any) break;
     last = m.at;
     if (q.f(m.ent, q.L.f.takedamage) == 0 || m.ent == q.world()) break;
-    effect_impact(q, m.at, 1, 1);
+    tell(q, gc::ShotEnd::flesh, a, m.at, m.normal);
     hit(q, m.ent, me, me, static_cast<float>(gc::q3_arm(a).damage), a, false, kBlowShot);
     ignore = m.ent;
     from = m.at;
@@ -279,8 +287,10 @@ bool fire(A& q, float w, int a) {
       const Vec3 end = muzzle + q.v_forward() * row.reach;
       const Met m = line(q, muzzle, end, me);
       effect_beam(q, muzzle, m.any ? m.at : end);
-      if (m.any && q.f(m.ent, q.L.f.takedamage) != 0)
+      if (m.any && q.f(m.ent, q.L.f.takedamage) != 0) {
+        tell(q, gc::ShotEnd::flesh, a, m.at, m.normal);
         hit(q, m.ent, me, me, points, a, false, kBlowShot);
+      }
       return true;
     }
     case gc::Q3Shot::rail:
@@ -294,7 +304,8 @@ bool fire(A& q, float w, int a) {
   }
 }
 
-// A missile's blast where it is: everything near but `spare`, its effect and sample, then gone.
+// A missile's blast where it is: everything near but `spare` (whom it struck; -1: its clock ran
+// out), its effect and sample, then gone.
 void burst(A& q, int32_t spare) {
   const int32_t me = q.self();
   const int a = static_cast<int>(q.f(me, f_q3_arm));
@@ -305,13 +316,13 @@ void burst(A& q, int32_t spare) {
   sq_note_impact(q, me, q.v(me, q.L.f.origin));  // Quake II's monsters may hear where it blew
 #endif
   const Vec3 at = q.v(me, q.L.f.origin);
-  if (a == gc::kQ3PlasmaGun) {
-    effect_head(q, kTeSpike);
-    write_vec(q, at);
-    effect_send(q, at, kMulticastPhs);
-  } else {
-    effect_explosion(q, at);
+  // It faces off the wall just ahead of it; gone off by its clock, up; on a body, nowhere.
+  Vec3 off{0, 0, 1};
+  if (spare >= 0) {
+    q.traceline(at, at + q.normalize(q.v(me, q.L.f.velocity)) * kFaceAhead, 1, me);
+    off = q.gf(q.L.g.trace_fraction) < 1 ? q.gv(q.L.g.trace_plane_normal) : Vec3{};
   }
+  tell(q, a == gc::kQ3PlasmaGun ? gc::ShotEnd::spark : gc::ShotEnd::burst, a, at, off);
   q.sound(me, kChanAuto,
           q3s(q, idx(a == gc::kQ3PlasmaGun ? gc::kQ3PlasmaHitSound : gc::kQ3BlastSound)), 1,
           kAttnNorm);
@@ -428,7 +439,7 @@ void q3_grenade_touch(A& q) {
 }
 
 // void() q3_missile_blast: a missile's time is up (a grenade's 2.5 s): its blast where it is.
-void q3_missile_blast(A& q) { burst(q, 0); }
+void q3_missile_blast(A& q) { burst(q, -1); }
 
 #else  // SE_BUILT_Q3
 

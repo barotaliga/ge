@@ -43,6 +43,7 @@
 #include <vector>
 
 #include "shooter/vec.hpp"
+#include "shooters_edge/client/told_shots.hpp"
 
 namespace shooters_edge::client {
 
@@ -102,6 +103,7 @@ struct Effect {
   // Of another game's weapon worn under this one's rules (Quake III Arena wearing Quake's or
   // Quake II's), told as that game tells it and drawn as its own in every look.
   bool worn = false;
+  ToldWord told;  // of another game's weapon that the rules told (told_shots.hpp)
 };
 
 inline constexpr double kPrintSpeed = 8;  // scr_printspeed's default, characters a second

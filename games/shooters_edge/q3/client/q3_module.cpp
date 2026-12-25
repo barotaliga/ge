@@ -79,6 +79,7 @@ const ClientModule q3_client_module{
     .demo_follow = &Q3DemoEyes::follow,
     .live_eye = &Q3DemoEyes::live_eye,
     .effects_frame = &q3_effects_frame,
+    .told_round = &q3_round_name,
     .adapter = &q3_adapter,
     .sky_rows = &q3_sky_rows,
     .window_rows = &q3_window_rows,

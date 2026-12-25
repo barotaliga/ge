@@ -39,6 +39,7 @@
 #include "shooters_edge/q2/client/q2_windows.hpp"
 #include "shooters_edge/q2/client/q2_worn_bar.hpp"
 #include "shooters_edge/q2/defs/q2_look.hpp"
+#include "shooters_edge/q2/defs/q2_told_shot.hpp"
 #include "shooters_edge/q2/net/q2_tv.hpp"
 #include "shooters_edge/q2/net/q2_tv_picture.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
@@ -226,6 +227,7 @@ const ClientModule q2_client_module{
     .listen_named = &q2_listen_named,
     .listen_blast = &q2_listen_blast,
     .listen_puff = &q2_listen_puff,
+    .told_own = &ge::classic::q2_told_te,
     .listen_point = &q2_listen_point,
     .listen_frame_fx = &q2_listen_frame_fx,
     .held = &q2_held,

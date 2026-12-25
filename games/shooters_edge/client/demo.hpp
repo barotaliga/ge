@@ -77,6 +77,7 @@
 #include "shooter/team_overlay.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/classic/locs.hpp"
+#include "shooters_edge/classic/told_shot.hpp"
 #include "shooters_edge/classic/weapon_predict.hpp"
 #include "shooters_edge/client/lerp_spans.hpp"
 #include "shooters_edge/net/voice_out.hpp"
@@ -341,6 +342,8 @@ struct DemoEffect {
   // Quake II: the gun's flash value a named flash is of (-1 none), and whether a monster's.
   int flash = -1;
   bool flash_monster = false;
+  // Another game's shot that this effect stands in for, `way` off the face it struck.
+  ge::classic::ToldShot told;
 };
 
 inline constexpr double kNeverFlashed = -1e9;
