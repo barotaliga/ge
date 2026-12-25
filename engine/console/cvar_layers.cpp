@@ -228,7 +228,7 @@ void Cvars::keep_defaults() {
   defaults_ = false;
   pack_.clear();
   for (auto& c : all_)
-    if (c->shipped && !c->retired) drop_leftover(scope_, c->name, *c->shipped);
+    if (c->shipped && !c->retired) drop_leftover(scope_, c->name, c->game_default());
 }
 
 // SCOPES (cvar.hpp).
