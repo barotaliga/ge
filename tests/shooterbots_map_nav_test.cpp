@@ -562,6 +562,50 @@ TEST(a_pit_of_slime_is_jumped_down_over_where_the_way_round_is_long_or_none) {
   CHECK(sb::nav_pit_jumps(world, sh::MoveSettings{}, sb::NavSettings{}, harm, g) == 0);
 }
 
+// The hollow boss1's floor plates lie in: its rim is lower than a step, and its foot too steep to
+// walk up. (Here a plain step, its walks up taken out of the graph west of `open_x`.)
+TEST(a_low_ledge_no_walk_gets_up_is_hopped_unless_a_walk_does_close_by) {
+  const std::vector<sh::Brush> brushes = {
+      block_of({-160, -256, -64}, {-128, 256, 256}, sh::kContentsSolid),
+      block_of({128, -256, -64}, {160, 256, 256}, sh::kContentsSolid),
+      block_of({-128, -256, -64}, {128, 256, 0}, sh::kContentsSolid),
+      block_of({-128, -256, -64}, {128, 0, 16}, sh::kContentsSolid)};
+  const sh::ModelData map = sh::build_brush_model(brushes);
+  const sh::BrushModel model = map.model();
+  sh::MoveWorld world;
+  sb::map_world(model, world);
+  const sb::NavSettings set;
+  const auto hops = [&](float open_x) {
+    sb::NavGraph g;
+    sb::build_nav(world, {}, sh::MoveSettings{}, set, g);
+    const auto high = [&](size_t n) { return g.nodes[n].origin.z > 30; };
+    std::vector<sb::NavLink> kept;
+    for (size_t n = 0; n < g.nodes.size(); n++) {
+      sb::NavNode& from = g.nodes[n];
+      const auto first = static_cast<int32_t>(kept.size());
+      for (int32_t k = 0; k < from.links; k++) {
+        sb::NavLink l = g.links[static_cast<size_t>(from.first_link) + static_cast<size_t>(k)];
+        const bool up = !high(n) && high(static_cast<size_t>(l.to));
+        if (up && from.origin.x < open_x) continue;
+        // Down it every way is a walk, as down a slope.
+        if (high(n) && !high(static_cast<size_t>(l.to))) l.kind = sb::NavKind::walk;
+        kept.push_back(l);
+      }
+      from.first_link = first;
+      from.links = static_cast<int32_t>(kept.size()) - first;
+    }
+    g.links = kept;
+    const int64_t made = sb::nav_step_hops(world, sh::MoveSettings{}, set, g);
+    ge::ai::Search search;
+    const int32_t low = sb::nav_nearest(g, {0, 200, 24}), top = sb::nav_nearest(g, {0, -200, 40});
+    CHECK_MSG(!sb::nav_route(g, low, top, search).nodes.empty(),
+              "no way up out of the hollow: read nav_step_hops.cpp");
+    return made;
+  };
+  CHECK(hops(1000) > 0);
+  CHECK(hops(64) == 0);  // a few strides east there is a way up on foot
+}
+
 // lab's alcoves, a switch in each, over the slime beside its bridge: a run's jump comes down 20
 // units past the node by their edge, between two, and the build kept none of them.
 TEST(a_jump_over_slime_that_lands_between_two_nodes_leads_to_the_floor_past_it) {
