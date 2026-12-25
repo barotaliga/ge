@@ -301,6 +301,7 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
     return t - b.t > std::max(fx::kExplosionLight, kSpriteFrames / kSpriteFps);
   });
   scripted_lights(s, t, out);
+  out.effect_models = l.effect_models;
   int sprite = 0;
   for (const Blast& b : s.lit) {
     double p[3];

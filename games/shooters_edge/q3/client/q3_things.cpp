@@ -99,6 +99,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   shared_ = q3_shared_fx(f.picture, f.classic);
   holograms_ = f.picture != nullptr && f.picture->ce.respawns && !f.classic;
   collect_lights(*scene, order_);
+  if (f.classic && q3_worn_fx(wear_)) collect_worn_lights(*f.fx);
   list_.lights = lights_;
   // In the modern look the fog brushes are the frame's area fog: no figure lays its own.
   list_.fogs = {};
@@ -131,6 +132,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   add_wounds(*scene);
   // What the frame's events left, after everything that stands in it.
   effects_.add(f, *scene, eyes_, list_, room_);
+  worn_effects_.add(f, wear_, eyes_, list_);
   // A figure gone from the match is forgotten after a while.
   if (memory_.size() > size_t{4} * kFigureRoom) {
     std::erase_if(memory_, [&](const auto& kept) {

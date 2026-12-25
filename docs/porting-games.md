@@ -182,7 +182,7 @@ Return to Castle Wolfenstein's, which is still being ported).
 | Music the game directs itself (calm, tense, a fight) | The game's own `GameScreen` answers `direct_music` each frame (`client/directed_music.hpp`): the file, whether it goes round, the restart count, two loudnesses; it is told the file's end. A game that says nothing plays its level's track (`demo_music`, `level_music`) | `rtcw/client/rtcw_music` | None in the original | None in the original | None in the original | Has it (`rtcw/client/rtcw_music`) |
 | Single player and multiplayer programs that share a folder but not their packs | Its load order gives each program's (`load_order_of(content, multiplayer)`); its network module answers `remote_multiplayer`, its recording reader sets `DemoState::multiplayer`; the window mounts the right packs | `rtcw/net/rtcw_remote` | None in the original | None in the original | None in the original | Has it; the multiplayer program's ranking of its packs is being put right (M77bh) |
 | Quality ladder | `r_quality 0` to `10`, 0 pixel-matched to the original, `vid_ref`, a pixel-match lab (§ The quality setting) | all three | Has it | Has it | Has it | Needs: 0 held to the original's frames on some of its maps, 1 to 10 unfinished (M77g) |
-| Remix | Every `cr_` part works both ways: the game's maps, weapons, items, figures, physics, announcer and bots offered to the others and theirs to it, reached by role through `defs/` (§ Remix) | `q1/`, `q2/`, `q3/` | Has it | Has it | Has it: items with their hit rules (M65t), weapons and figures both ways, its bots in the others (M93b, M93i) | Has it but for its bots (M77k): its weapons and items in Quake (M77gg), the others' weapons, items and movement in its rules and its window (M77gj, M77gl, M77gm, M77go) and their figures, maps and sounds (M77gn); its maps, soldier, movement, boxes and sounds in theirs (M77gi). Left: its bots in the others |
+| Remix | One path: the game itself is played through the code its borrowers use (§ Remix; what does not yet, in every game, is row M145's list there). Every `cr_` part works both ways: the game's maps, weapons, items, figures, physics, announcer and bots offered to the others and theirs to it, reached by role through `defs/` (§ Remix) | `q1/`, `q2/`, `q3/` | Has it | Has it | Has it: items with their hit rules (M65t), weapons and figures both ways, its bots in the others (M93b, M93i) | Has it but for its bots (M77k): its weapons and items in Quake (M77gg), the others' weapons, items and movement in its rules and its window (M77gj, M77gl, M77gm, M77go) and their figures, maps and sounds (M77gn); its maps, soldier, movement, boxes and sounds in theirs (M77gi). Left: its bots in the others |
 | The ledger | Four halves (client, client game and menus, rules, server), the reference's commit pinned in each, measured against the client players use today as well as the original | `q3` (halves), `q2` (modern reference) | Needs: the modern inventories folded in (the four halves are there: `q1-ledger-client`, `-cgame-menus`, `-server`, `-game`) | Needs: the client game's half named apart | Needs: the modern client's inventory | Has it, in five parts (the rules of each program apart), measured against the original |
 
 When a game's column says Missing or Needs, the cell is a debt on M93, never a second pattern: the
@@ -446,6 +446,43 @@ a feature lifted to the engine comes through the clean room), and the game's led
 it went: extended, lifted, mapped or not taken.
 
 ## Remix
+
+**ONE PATH: A GAME AT HOME IS ITS DEFAULT REMIX.** The remix code is how the classic games are
+played, not a feature beside them. A match is always a remix: for each part (weapons, items, shot
+effects, HUD, monsters, figures, sounds, movement, rules) a setting names the game the part comes
+from. A game played as itself is the remix whose every setting names itself; `cr_enabled 0`, or one
+game installed, means just that. There is no second, "at home" version of anything.
+
+- **One function per part and game.** What a game's weapon, item, shot, monster or readout does is
+  written once: its numbers and pure steps in the game's `defs/`, its drawing in the game's module
+  behind the module tables. The game calls it for itself exactly as another game does when it
+  borrows it. A mechanism two games share sits below both (§ The layers).
+- **The host asks for a part, never for a pairing.** Code named for two games ("Quake II's weapons in
+  Quake III Arena") holds only what stands between them: which of the host's slots a thing takes, the
+  ammunition that stands for its own, the wire's words. It holds no frames, timing, motion or look.
+- **What stays apart: each game's rules and movement.** They are that game's feel. They are parts a
+  setting picks whole, never blended and never merged into one with switches; a merge of code changes
+  no game's feel, and quality 0 stays pixel for pixel.
+- **Borrowed is held to home.** Every part has a test that runs it at home and borrowed and compares
+  the two: a weapon's frames and shots a second, an item's height, turn, bob, scale and glow. Any
+  difference is a bug or a line in the test that says why.
+- **A new game is built this way from its first file.** Its weapons and items are first played through
+  the calls a borrower uses; "remix" is then no step at the end, only the other names in the settings.
+- **How to tell.** If something works in a game and is missing or wrong where it is borrowed, there are
+  two versions of it. Do not mend the poorer one: make the borrower call the game's own and delete it.
+
+**What does not follow this yet** (row M145, `docs/goals/M145.md`, in this order; a merged part's line
+goes out with its pull request). Shared already: the numbers in `defs/`, most of the drawing, the
+pick-up path and the collision rules.
+
+| Part | The second versions today |
+| --- | --- |
+| Held weapons | Quake II's hand is stepped in four places: its own rules (`q2/server/q2_combat.cpp`), Quake's rules (`q1/server/rules_common_q2_arms.cpp`), Quake III Arena's window (`q3/server/q3_worn_arms.hpp`'s `q3_worn_view_frame`: no raise, no rests, no lowering, no blend between frames) and Return to Castle Wolfenstein's window. Quake's weapons have a second stepper in Quake III Arena too |
+| Items on the floor | How Quake's and Quake II's items turn, lie and glow is written in the shared window and again in Quake III Arena's drawer (`q3/client/q3_things_meshes.cpp`'s `add_item`); Return to Castle Wolfenstein has its own version each way |
+| Shot effects | What a borrowed weapon's shot leaves is worked out afterwards from the played game's events (in a campaign, from the player's aim) (`client/world_fx_lent.cpp`), where the lending game is told outright |
+| The HUD's readings | Each game's bar is filled by its own code at home and by another file when borrowed (`q3/client/q3_worn_bar.cpp`, `q3/client/q3_over_status.cpp`, `q2/client/q2_worn_bar.cpp`) |
+| Shots on the server | One file per pair of games: `q2/server/q2_quake_arms`, `q2/server/q2_arena_arms`, `q1/server/rules_common_q2_arms.cpp`, `rules_common_q3_arms.cpp`, `q3/server/q3_worn_arms.hpp` |
+| Monsters | Their minds are shared for the most part; their bodies, blows and deaths are written per host (`q1/server/rules_campaign_lent*`, `q2/server/q2_lent_monster*`) |
 
 Remix plays one game with another's maps, items, figures, movement or mod. So every piece of a
 game module is either **lifted a layer** (when it is truly shared) or **reachable through the

@@ -163,9 +163,9 @@ TEST(a_flag_held_with_the_use_key_goes_over_press_by_press) {
   press(1);
   CHECK(m.told(1, "Flag will be held in 5 seconds!"));
   press(1);  // twice in one frame counts once
-  CHECK(m.flag(0).grip == 1);
+  CHECK(m.flag(0).presses == 1);
   m.frames(2050);
-  CHECK(m.flag(0).grip == 0);  // let go for too long
+  CHECK(m.flag(0).presses == 0);  // let go for too long
   for (int n = 0; n < 10; ++n) {
     press(1);
     m.frames(50);

@@ -8,8 +8,8 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <limits>
 
+#include "shooter/places.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
 
@@ -56,8 +56,7 @@ std::string list_of(const RtcwGameRules& r, int32_t team, const std::vector<int>
 }
 
 void tell_sides(RtcwGameRules& r) {
-  if (r.game.level_time - r.match.sides_told_ms <= kToldEveryMs) return;
-  r.match.sides_told_ms = r.game.level_time;
+  if (!sh::side_list_due(r.match.sides_told_ms, r.game.level_time, kToldEveryMs)) return;
   const int seats = int(r.seats.size());
   for (int slot = 0; slot < seats; ++slot)
     if (on_side(r.seats[size_t(slot)]))
@@ -89,17 +88,13 @@ void rtcw_match_where_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
 }
 
 int32_t rtcw_match_place_of(const RtcwGameRules& r, int slot) {
-  const sh::Vec3f from = r.game.ents[size_t(slot)].r.origin;
-  float nearest = std::numeric_limits<float>::max();
-  int32_t found = 0, number = 0;
-  for (const RtcwNamedPlace& place : r.match.named) {
-    ++number;
-    const float away = sh::length(place.at - from);
-    if (away >= nearest || !rtcw_sees(r.game.sight, from, place.at)) continue;
-    nearest = away;
-    found = number;
-  }
-  return found;
+  const auto each = [&](const auto& visit) {
+    int32_t number = 0;
+    for (const RtcwNamedPlace& place : r.match.named) visit(++number, place.at);
+  };
+  return sh::nearest_place(
+      r.game.ents[size_t(slot)].r.origin, 0, each,
+      [&](sh::Vec3f from, sh::Vec3f at) { return rtcw_sees(r.game.sight, from, at); });
 }
 
 std::string rtcw_match_place_words(const RtcwGameRules& r, int slot) {

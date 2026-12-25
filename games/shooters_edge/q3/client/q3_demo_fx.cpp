@@ -75,7 +75,120 @@ bool q3_shared_muzzle(int32_t weapon) {
          !q3_hand_fires()[size_t(weapon)].empty();
 }
 
+bool q3_worn_fx(const server::Q3Wear* wear) {
+  return wear != nullptr && !wear->by_row && (wear->id == "q1" || wear->id == "q2");
+}
+
+bool q3_worn_fx(const server::Q3Wear* wear, int32_t weapon) {
+  return q3_worn_fx(wear) && weapon > gc::kQ3WeaponNone && weapon < gc::kQ3WeaponCount &&
+         wear->arm[size_t(weapon)] != nullptr;
+}
+
 namespace {
+
+// QUAKE'S AND QUAKE II'S WEAPONS WORN (q3_worn_fx), told as their own games tell them: Quake's by
+// its temporary entities, Quake II's by its (their kind bytes, with the specks of each hit).
+
+constexpr int kQ1PlayerBolt = 6;
+constexpr int kQ2Gunshot = 0, kQ2Pellet = 4;
+constexpr uint8_t kQ2RocketBlast = 7, kQ2GrenadeBlast = 8, kQ2BallBlast = 20, kQ2BigBlast = 21;
+constexpr int kQ2GunshotSpecks = 40, kQ2PelletSpecks = 20, kQ2BloodSpecks = 60;
+constexpr int kQ2BloodColour = 0xe8;
+
+// Who stands with his gun at `muzzle`: the weapon he holds, 0 with nobody near it.
+int32_t weapon_at(const Q3Scene& scene, const Vec3f& muzzle) {
+  int32_t held = 0;
+  float nearest = 96;  // units: a body's height and a step
+  for (const Q3SceneFigure& fig : scene.figures)
+    if (const float off = ge::shooter::length(fig.origin - muzzle); off < nearest)
+      held = fig.weapon, nearest = off;
+  return held;
+}
+
+// Whether the bolt `shot` is the blaster's, whose bolts alone leave specks behind them (the
+// hyperblaster's fly as the same ball): by the gun held where it was first seen.
+bool blasters_bolt(const Q3Scene& scene, const Q3SceneShot& shot, DemoFx& fx) {
+  constexpr int32_t kGoneMs = 500;  // an entity's number is another shot's after this long
+  const auto [it, fresh] = fx.game_bolts.try_emplace(shot.entity);
+  DemoFx::GameBolt& bolt = it->second;
+  const int32_t since = scene.time_ms - bolt.seen_ms;
+  if (fresh || since < 0 || since > kGoneMs)
+    bolt.streak = weapon_at(scene, shot.origin) == gc::kQ3Gauntlet;
+  bolt.seen_ms = scene.time_ms;
+  return bolt.streak;
+}
+
+Missile worn_missile(const Q3Scene& scene, const Q3SceneShot& shot, DemoFx& fx) {
+  Missile m;
+  m.worn = true;
+  m.entity = shot.entity;
+  m.origin = shot.origin;
+  m.yaw = shot.angles.y;
+  m.grenade = shot.weapon == gc::kQ3GrenadeLauncher;
+  m.rocket = m.grenade || shot.weapon == gc::kQ3RocketLauncher;
+  if (m.rocket || scene.wear->id != "q2") return m;  // else Quake's nail
+  m.bfg = shot.weapon == gc::kQ3Bfg;
+  m.bolt = !m.bfg;
+  m.streak = m.bolt && blasters_bolt(scene, shot, fx);
+  return m;
+}
+
+// A burst the scene shows, of a worn weapon.
+void worn_burst(const Q3Scene& scene, const Q3SceneEffect& e, DemoFx& fx) {
+  const bool q2 = scene.wear->id == "q2";
+  const auto blast = [&](uint8_t code) {
+    fx.explosions.push_back(e.at);
+    fx.explosion_codes.resize(fx.explosions.size());
+    fx.explosion_codes.back() = kWornBlast | code;
+  };
+  Effect hit;
+  hit.worn = true;
+  hit.at = e.at;
+  hit.end = e.from_muzzle ? e.to : e.at;
+  hit.way = e.facing;
+  switch (e.weapon) {
+    case gc::kQ3RocketLauncher:
+      return blast(q2 ? kQ2RocketBlast : 0);
+    case gc::kQ3GrenadeLauncher:
+      return blast(q2 ? kQ2GrenadeBlast : 0);
+    case gc::kQ3Bfg:
+      blast(kQ2BallBlast);
+      return blast(kQ2BigBlast);
+    case gc::kQ3Railgun:
+    case gc::kQ3LightningGun:
+      if (!e.from_muzzle) return;  // the line's own end: it leaves nothing more
+      break;                       // a round of the chaingun's or the shotgun's
+    case gc::kQ3PlasmaGun:
+      if (q2) {
+        hit.kind = EffectKind::named;
+        hit.name = "te_blaster";
+      } else {
+        hit.kind = EffectKind::spike;
+      }
+      fx.effects.push_back(hit);
+      return;
+    default:
+      break;
+  }
+  hit.kind = EffectKind::impact;
+  if (q2) {
+    const bool pellet = e.from_muzzle && weapon_at(scene, e.to) == gc::kQ3Shotgun;
+    hit.code = pellet ? kQ2Pellet : kQ2Gunshot;
+    hit.q2_specks = pellet ? kQ2PelletSpecks : kQ2GunshotSpecks;
+  }
+  fx.effects.push_back(hit);
+}
+
+// The blood of a body struck, as the worn game throws it.
+void worn_blood(const Q3Scene& scene, const Q3SceneEffect& e, Effect& blood) {
+  blood.worn = true;
+  if (scene.wear->id != "q2") return;
+  blood.code = 1;
+  blood.q2_specks = kQ2BloodSpecks;
+  blood.colour = kQ2BloodColour;
+  blood.way = e.from_muzzle ? e.to - e.at : e.facing;
+  ge::shooter::normalize(blood.way);
+}
 
 // The bubbles a shot or a missile leaves under water over `from` to `to`, one every `space` units:
 // sent as the line it went (the shared loop keeps the stretch of it under water).
@@ -153,6 +266,7 @@ void q3_pellet_rounds(const Q3Scene& scene, const Q3SceneEffect& spread, DemoFx&
 
 void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
   // The players for the warps (a corpse is a body of its own, past the clients' numbers).
+  fx.game_wear = q3_worn_fx(scene.wear) ? scene.wear->id : std::string_view{};
   fx.game_figures_on = true;
   fx.game_figures.clear();
   fx.game_own = 0;
@@ -163,6 +277,10 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
     if (fig.own) fx.game_own = fig.entity + 1;
   }
   for (const Q3SceneShot& shot : scene.shots) {
+    if (!shot.hook && q3_worn_fx(scene.wear, shot.weapon)) {
+      fx.missiles.push_back(worn_missile(scene, shot, fx));
+      continue;
+    }
     if (shot.hook || (!q3_shared_shot(shot.weapon) && !q3_shared_trail(shot.weapon))) continue;
     Missile m;
     m.entity = shot.entity;
@@ -185,6 +303,7 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
     }
     fx.missiles.push_back(m);
   }
+  if (fx.game_bolts.size() > 256) fx.game_bolts.clear();
   // Each missile's stretch since it was last seen (none the frame it is first seen, or when the
   // clock ran back): its bubbles where that was under water.
   for (const Q3SceneShot& shot : scene.shots) {
@@ -211,6 +330,20 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
       bubbles_along(e.to, e.at, kQ3ShotBubbleSpace, fx);
       newest = std::max(newest, e.born_ms);
     }
+    if (e.kind == Q3EffectKind::rail && q3_worn_fx(scene.wear, e.weapon)) {
+      if (scene.wear->id == "q2") {  // Quake's slot fires nails
+        Effect rail;
+        rail.worn = true;
+        rail.kind = EffectKind::named_trail;
+        rail.name = "te_railtrail";
+        rail.at = e.at;
+        rail.end = e.to;
+        rail.entity = e.owner + 1;
+        fx.effects.push_back(rail);
+      }
+      newest = std::max(newest, e.born_ms);
+      continue;
+    }
     if (e.kind == Q3EffectKind::rail) {
       Effect rail;
       rail.kind = EffectKind::named_trail;
@@ -228,6 +361,7 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
       Effect blood;
       blood.kind = EffectKind::blood;
       blood.at = e.at;
+      if (q3_worn_fx(scene.wear)) worn_blood(scene, e, blood);
       fx.effects.push_back(blood);
       newest = std::max(newest, e.born_ms);
       continue;
@@ -243,6 +377,11 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
       continue;
     }
     if (e.kind != Q3EffectKind::burst) continue;
+    if (q3_worn_fx(scene.wear, e.weapon)) {
+      worn_burst(scene, e, fx);
+      newest = std::max(newest, e.born_ms);
+      continue;
+    }
     if (e.ball && q3_shared_blast(e.weapon)) {  // a rocket's, a grenade's or the BFG's blast
       fx.explosions.push_back(e.at);
       fx.explosion_codes.resize(fx.explosions.size());
@@ -286,7 +425,8 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
     const float reach = body_reach(scene, line.from, line.to, line.owner);
     Effect beam;
     beam.kind = EffectKind::beam;
-    beam.code = 5;  // the arc gun's bolt
+    beam.worn = q3_worn_fx(scene.wear, line.weapon);
+    beam.code = beam.worn ? kQ1PlayerBolt : 5;  // the arc gun's bolt
     beam.entity = line.owner + 1;
     beam.line = true;
     beam.at = line.from;

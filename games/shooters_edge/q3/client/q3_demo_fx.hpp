@@ -40,6 +40,13 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx);
 // The client module's `effects_frame`: `s`'s scene when the frame is Quake III's.
 void q3_effects_frame(const DemoState& s, DemoFx& fx);
 
+// Whether `weapon` is one of Quake's or Quake II's worn in its slot (the server's `sv_wear`): its
+// shots, hits, blasts and lights are the shared effects' in every look, told as that game tells
+// them and drawn as its own, and the game's drawer leaves out its own of them all.
+bool q3_worn_fx(const server::Q3Wear* wear, int32_t weapon);
+// Whether any is: the blood such a match draws is that game's.
+bool q3_worn_fx(const server::Q3Wear* wear);
+
 // The shot and blast whose look the shared effects draw in place of the game's own under
 // `picture` (its enhanced switches in the modern look); all false in the classic look, and for a
 // world read for the classic look (`classic`) whatever look `picture` names now.

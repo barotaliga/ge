@@ -14,6 +14,8 @@
 #include "gen3/angles.hpp"
 #include "gen3/oob.hpp"
 #include "gen3/text.hpp"
+#include "server/play_caps.hpp"
+#include "shooters_edge/classic/match_log.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
@@ -156,7 +158,7 @@ void dress(RtcwGameRules& r, int slot, const RtcwSpot* spot,
   gc::rtcw_mp_outfit(ps, outfit);
   f.gun = outfit.gun;
   ps.powerups[gc::kRtcwPowerInvulnerable] = r.game.level_time + kGuardedMs;
-  f.idle_until = 0;  // counted afresh from its first command
+  f.idle.reset();  // counted afresh from its first command
   // What cheats made of the last body goes with it.
   r.campaign.marks[size_t(slot)].unharmed = r.campaign.marks[size_t(slot)].not_target = false;
   r.seats[size_t(slot)].tireless = false;
@@ -220,15 +222,14 @@ Asked read_side(const RtcwGameRules& r, int slot, std::string_view word) {
   return side;
 }
 
-// Whether `team` has more players than the other, `slot` aside.
-bool crowded(const RtcwGameRules& r, int slot, int32_t team) {
-  int32_t here = 0, there = 0;
-  for (int n = 0; n < int(r.seats.size()); ++n) {
-    const RtcwSeat& s = r.seats[size_t(n)];
-    if (n == slot || s.state == RtcwSeatState::kEmpty || !fights(s.team)) continue;
-    ++(s.team == team ? here : there);
-  }
-  return here > there;
+// Whether `rule` keeps `slot` off `team`. In a full match nobody changes sides: who asks for
+// one is counted where it is, and so watches.
+bool capped(const RtcwGameRules& r, const ge::server::CapRule& rule, int slot, int32_t team) {
+  if (!fights(team)) return false;
+  const int except = rule.players > 0 ? -1 : slot;
+  const int on[2] = {count_side(r, kRtcwTeamAxis, except), count_side(r, kRtcwTeamAllies, except)};
+  return ge::server::caps_refuse(rule, on, team == kRtcwTeamAxis ? 0 : 1, -1) !=
+         ge::server::CapWhy::none;
 }
 
 // Why `slot` may not change to `team` now, told to it; true when it may.
@@ -246,7 +247,7 @@ bool may_change(RtcwGameRules& r, int slot, int32_t team) {
     announce(r, slot, "You cannot switch during a match, please wait until the round ends.", false);
     return false;
   }
-  if (r.set.even_sides && fights(team) && crowded(r, slot, team)) {
+  if (r.set.even_sides && capped(r, {.lead = 1}, slot, team)) {
     announce(r, slot,
              team == kRtcwTeamAxis ? "The Axis has too many players."
                                    : "The Allies have too many players.",
@@ -269,8 +270,7 @@ void change_side(RtcwGameRules& r, int slot, std::string_view word) {
   RtcwSeat& seat = r.seats[size_t(slot)];
   RtcwMatchPlayer& f = fighter_of(r, slot);
   Asked asked = read_side(r, slot, word);
-  if (r.set.most_fighting > 0 &&
-      count_side(r, kRtcwTeamAxis, -1) + count_side(r, kRtcwTeamAllies, -1) >= r.set.most_fighting)
+  if (r.set.most_fighting > 0 && capped(r, {.players = r.set.most_fighting}, slot, asked.team))
     asked.team = kRtcwTeamSpectator;
   if (asked.team == seat.team && asked.team != kRtcwTeamSpectator) return;
   if (!may_change(r, slot, asked.team)) return;
@@ -428,7 +428,7 @@ void rtcw_match_connected(RtcwGameRules& r, int slot, bool first) {
   RtcwMatchPlayer& f = fighter_of(r, slot);
   if (first) f = {};
   f.connected_at = r.game.level_time;
-  rtcw_match_logs(r, "ClientConnect: " + std::to_string(slot));
+  rtcw_match_logs(r, gc::log_comes(slot));
 }
 
 void rtcw_match_carry_over(const RtcwMatch& from, RtcwMatch& to) {
@@ -453,7 +453,7 @@ void rtcw_match_begin(RtcwGameRules& r, int slot) {
   RtcwMatchPlayer& f = fighter_of(r, slot);
   f.entered_at = r.game.level_time;
   f.first_body = true;
-  rtcw_match_logs(r, "ClientBegin: " + std::to_string(slot));
+  rtcw_match_logs(r, gc::log_enters(slot));
   std::array<int32_t, gc::kRtcwListEntries> kept{};
   kept[kRtcwMpKeptSpawns] = state_of(r, slot).persistant[kRtcwMpKeptSpawns];
   kept[kRtcwMpKeptLives] = lives_at_first(r, seat.team);
@@ -674,7 +674,7 @@ void rtcw_match_frame(RtcwGameRules& r) {
 
 void rtcw_match_left(RtcwGameRules& r, int slot) {
   rtcw_match_complaints_dropped(r, slot);
-  rtcw_match_logs(r, "ClientDisconnect: " + std::to_string(slot));
+  rtcw_match_logs(r, gc::log_leaves(slot));
   const RtcwSeat& seat = r.seats[size_t(slot)];
   if (seat.state == RtcwSeatState::kPlaying && fights(seat.team) && !rtcw_match_in_limbo(r, slot))
     rtcw_match_let_go(r, slot);

@@ -20,11 +20,14 @@
 namespace shooters_edge::client {
 
 struct BothPalettes {
-  std::vector<uint8_t> first, second;  // Quake's, Quake II's; both empty: the files hold one game's
+  std::vector<uint8_t> first,
+      second;  // Quake's, Quake II's; empty: the files hold none of that game's
   // What the sprite `path` is painted by; `played`: the played game's.
   std::span<const uint8_t> of_sprite(std::string_view path, std::span<const uint8_t> played) const {
-    if (first.empty()) return played;
-    return path.ends_with(".sp2") ? second : path.ends_with(".spr") ? first : played;
+    const std::span<const uint8_t> own = path.ends_with(".sp2")   ? second
+                                         : path.ends_with(".spr") ? first
+                                                                  : played;
+    return own.empty() ? played : own;
   }
 };
 

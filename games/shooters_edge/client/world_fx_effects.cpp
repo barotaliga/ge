@@ -189,11 +189,13 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
   for (; s.effects_seen < l.effects.size(); s.effects_seen++) {
     const Effect* sent = &l.effects[s.effects_seen];
     // A game whose own drawer hits its walls in the classic look (FxModule::shots_enhanced_only).
-    if (l.game_fx->shots_enhanced_only && !s.on.hits &&
+    // Another game's worn weapon's are the shared loop's in every look.
+    const bool enhanced_only = l.game_fx->shots_enhanced_only && !sent->worn;
+    if (enhanced_only && !s.on.hits &&
         (sent->kind == EffectKind::impact || sent->kind == EffectKind::spike))
       continue;
-    if (l.game_fx->shots_enhanced_only && !s.on.blood && sent->kind == EffectKind::blood) continue;
-    if (l.game_fx->shots_enhanced_only && sent->flash >= 0) continue;  // its cases alone
+    if (enhanced_only && !s.on.blood && sent->kind == EffectKind::blood) continue;
+    if (enhanced_only && sent->flash >= 0) continue;  // its cases alone
     // A round sent as its line: where it struck (round_cut), or nothing. A trail sent as one (the
     // bubbles a shot leaves under water) is no round: its own branch cuts it (wet_cut).
     Effect cut;
@@ -244,7 +246,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
                      },
                      const_cast<void*>(static_cast<const void*>(&face)),
                      &on_face};
-    const FxModule& own = *l.arms_fx;
+    const FxModule& own = enhanced_only ? *l.game_fx : *l.arms_fx;
     switch (e.kind) {
       case EffectKind::impact:
       case EffectKind::spike: {
@@ -311,7 +313,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
       case EffectKind::beam: {
         if (take_lent_hit(l, s, e, eye_map, t, out)) break;
         // The game's own by its code (a laser, a heat beam under r_beams).
-        if (l.game_fx->beam(s, e, s.on.beams, t)) break;
+        if (!e.worn && l.game_fx->beam(s, e, s.on.beams, t)) break;
         double normal[3], dir[3];
         face(e.at, normal, dir);
         const ge::camera::Vec3 root = engine_point(e.at);

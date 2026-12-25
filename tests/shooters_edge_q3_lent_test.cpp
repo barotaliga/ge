@@ -10,6 +10,8 @@
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/world_things.hpp"
 #include "shooters_edge/q3/client/q3_lent_scene.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_held.hpp"
@@ -178,4 +180,35 @@ TEST(a_lent_weapon_is_not_lowered_by_a_wide_screen) {
   CHECK(gc::q3_held_drop(cl::q3_lent_fov(73.739795f)) > -1e-3f);
   // A player who asks for 110 across still sees the weapon lowered.
   CHECK(std::abs(gc::q3_held_drop(cl::q3_lent_fov(93.93f)) + 4.0f) < 0.01f);
+}
+
+// A campaign's program throws blood itself, in drops: on the player's aim it is his lent weapon's,
+// off it or on his own body it stays the played game's.
+TEST(a_campaigns_blood_is_the_lent_weapons_where_the_player_aims) {
+  struct Drawer : cl::WorldThings {
+    ge::brush::app::MeshRoom room() const override { return {}; }
+    cl::ThingsDrawn frame(const cl::ThingsFrame&) override { return {}; }
+    bool stood_in() const override { return false; }
+  } drawer;
+  cl::FxScene l;
+  l.campaign = true;
+  l.own = 1;
+  l.me.entity = 1;
+  l.bodies = {{1, {0, 0, 0}, true}};
+  cl::FxState s;
+  s.lent = &drawer;
+  cl::FxFrame out;
+  cl::Effect e;
+  e.kind = cl::EffectKind::blood;
+  e.code = -1;
+  e.count = 60;
+  e.at = {200, 0, 22};
+  CHECK(cl::take_lent_hit(l, s, e, {0, 0, 22}, 1, out));
+  CHECK(out.lent_hits.size() == 1 && out.lent_hits[0].kind == cl::LentHit::Kind::blood);
+  CHECK(out.lent_hits[0].own && out.lent_hits[0].count == 3 && out.lent_hits[0].entity == 0);
+  e.at = {0, 200, 22};  // a monster's shot elsewhere
+  CHECK(!cl::take_lent_hit(l, s, e, {0, 0, 22}, 1, out));
+  e.at = {10, 0, 10};  // the player's own body
+  CHECK(!cl::take_lent_hit(l, s, e, {0, 0, 22}, 1, out));
+  CHECK(out.lent_hits.size() == 1);
 }

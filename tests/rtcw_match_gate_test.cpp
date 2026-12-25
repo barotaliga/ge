@@ -186,6 +186,27 @@ TEST(with_the_sides_full_whoever_joins_watches) {
   CHECK(y.rules->seats[1].team == sv::kRtcwTeamSpectator);
 }
 
+TEST(in_a_full_match_who_asks_for_the_other_side_watches) {
+  Yard y;
+  y.rules->set.most_fighting = 2;
+  y.types(1, {"team", "r"});
+  CHECK(y.rules->seats[1].team == sv::kRtcwTeamSpectator);
+}
+
+TEST(sides_kept_even_take_nobody_who_would_put_one_two_ahead) {
+  Yard y("s", [](sv::RtcwRulesSettings& s) { s.even_sides = true; });
+  y.types(1, {"team", "r"});
+  CHECK(y.told(1, "The Axis has too many players."));
+  CHECK(y.rules->seats[1].team == sv::kRtcwTeamSpectator);
+  y.types(1, {"team", "b"});
+  CHECK(y.rules->seats[1].team == sv::kRtcwTeamAllies);
+}
+
+TEST(a_key_held_down_is_not_idling) {
+  Yard y("b", [](sv::RtcwRulesSettings& s) { s.idle_s = 3; });
+  CHECK(!y.holds(0, 6000, 127));
+}
+
 TEST(a_watcher_has_bare_hands_and_the_view_that_is_neither_side_s) {
   Yard y("s");
   const gc::RtcwPlayerState& ps = y.player(1);

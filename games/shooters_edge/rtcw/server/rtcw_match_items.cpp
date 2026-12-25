@@ -6,6 +6,7 @@
 // ge:skill shooter
 // ge:test tests/rtcw_match_items_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
+#include "shooters_edge/classic/match_log.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -225,8 +226,7 @@ void rtcw_match_let_go(RtcwGameRules& r, int32_t slot) {
 }
 
 bool rtcw_match_item_taken(RtcwGameRules& r, const RtcwItemOut& item, int32_t slot) {
-  rtcw_match_logs(r, "Item: " + std::to_string(slot) + " " +
-                         std::string(gc::rtcw_mp_items()[size_t(item.item)].class_name));
+  rtcw_match_logs(r, gc::log_item(slot, gc::rtcw_mp_items()[size_t(item.item)].class_name));
   if (gc::rtcw_mp_items()[size_t(item.item)].kind == gc::kRtcwItemTeam)
     return objective_taken(r, item, slot);
   giver_thanked(r, item, slot);

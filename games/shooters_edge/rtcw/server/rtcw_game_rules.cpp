@@ -6,6 +6,7 @@
 // ge:skill shooter net
 // ge:test tests/rtcw_serve_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/classic/match_log.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_opening.hpp"
 
@@ -706,8 +707,8 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
 }
 
 void rtcw_rules_end(RtcwGameRules& r) {
-  rtcw_match_logs(r, "ShutdownGame:");
-  rtcw_match_logs(r, kRtcwLogRule);
+  rtcw_match_logs(r, gc::log_ends());
+  rtcw_match_logs(r, gc::kLogRule);
   for (int slot = 0; slot < int(r.seats.size()); ++slot)
     if (r.game.ents.size() > size_t(slot) && r.game.ents[size_t(slot)].r.linked)
       g3::space_unlink(r.space, r.game.ents[size_t(slot)]);
