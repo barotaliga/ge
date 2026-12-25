@@ -149,6 +149,7 @@ bool read_shot(gl::Lab& lab, st::Shot& shot) {
   shot.fog.alpha = lab.arg_num("alpha");
   shot.fog.bias = lab.arg_num("bias");
   shot.fog.sky = lab.arg_num("sky-share");
+  shot.fog.overhead_m = lab.arg_num("overhead");
   shot.fog.banks = lab.arg_num("banks");
   std::fill_n(shot.fog.tint, 3, lab.arg_num("tint"));
   std::copy_n(rgb.begin(), 3, shot.fog.colour);
@@ -268,7 +269,8 @@ const gl::LabSpec kSpec{
      {"colour", "0.3,0.3,0.32", "FlatFog::colour, linear"},
      {"alpha", "1", "FlatFog::alpha"},
      {"bias", "0", "FlatFog::bias"},
-     {"sky-share", "0.5", "FlatFog::sky"},
+     {"sky-share", "0", "FlatFog::sky"},
+     {"overhead", "28", "FlatFog::overhead_m, how deep the fog lies between the eye and the sky"},
      {"tint", "0.6", "FlatFog::tint, grey"},
      {"banks", "0.35", "FlatFog::banks"},
      {"rocket", "-0.9,1.4,1.2", "where the rocket's light is, m; more threes, more rockets"},

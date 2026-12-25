@@ -66,6 +66,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   tip_ = tip_now_;
   tip_drawn_ = tip_drawn_now_;
   tip_drawn_now_ = false;
+  if (lent_) return lent_frame(f);
   const Q3Scene* scene = f.fx != nullptr ? f.fx->q3 : nullptr;
   if (scene == nullptr || f.map == nullptr || f.look == nullptr || f.eye == nullptr) return {};
   scene = with_own_shots(f, *scene);
@@ -146,12 +147,18 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   return {list_.placed(), lights_, casters_, touches_, strikes_, list_.casts};
 }
 
-const Q3Scene* Q3Things::with_own_shots(const ThingsFrame& f, const Q3Scene& scene) {
+Vec3f Q3Things::gun_shift_of(const ThingsFrame& f) const {
   const ge::shooter::ViewAxes view =
       ge::shooter::angle_vectors({f.eye->pitch, f.eye->yaw, f.eye->roll});
   double u[3] = {0, 0, 0};
   if (f.fx->held != nullptr) view::gun_shift_units(*f.fx->held, 1.0, u);
-  gun_shift_ = view.right * float(u[0]) + view.up * float(u[1]) + view.forward * float(u[2]);
+  return view.right * float(u[0]) + view.up * float(u[1]) + view.forward * float(u[2]);
+}
+
+const Q3Scene* Q3Things::with_own_shots(const ThingsFrame& f, const Q3Scene& scene) {
+  const ge::shooter::ViewAxes view =
+      ge::shooter::angle_vectors({f.eye->pitch, f.eye->yaw, f.eye->roll});
+  gun_shift_ = gun_shift_of(f);
   const Vec3f eye = {f.eye->eye[0], f.eye->eye[1], f.eye->eye[2]};
   if (f.fx->held != nullptr && !f.fx->held->classic && f.fx->held->shots) {
     // The modern look with r_viewmodel_shots: from the end of the weapon as drawn; another game's
@@ -180,6 +187,12 @@ const Q3Scene* Q3Things::with_own_shots(const ThingsFrame& f, const Q3Scene& sce
 }
 
 }  // namespace detail::q3_things
+
+std::unique_ptr<WorldThings> make_q3_lent_things(const ThingsRead& read) {
+  ThingsRead lent = read;
+  lent.lent = true;
+  return make_q3_things(lent);
+}
 
 std::unique_ptr<WorldThings> make_q3_things(const ThingsRead& read) {
   if (read.files == nullptr || read.scene == nullptr || read.book == nullptr ||

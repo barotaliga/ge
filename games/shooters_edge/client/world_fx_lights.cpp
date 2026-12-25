@@ -215,7 +215,7 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
   for (HeldBeam& b : s.beams)
     if (b.shot.end_s < 0 && turned_own(l, s, b)) turn_own(l, s, b, out);
   if (!l.beams.empty()) {
-    laser_beams(l.beams, s.seed++, s.palette, t, out.beams);  // seed: lasers only
+    laser_beams(l.beams, s.seed++, second_shades(s), t, out.beams);  // seed: lasers only
     for (HeldBeam& b : out.beams)  // a monster's out of the barrel its charge sat in
       if (b.laser) leave_barrel(s, b.shot.from, t, b.shot.from);
   }

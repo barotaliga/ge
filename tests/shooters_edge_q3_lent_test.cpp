@@ -1,0 +1,172 @@
+// Tests: Quake III Arena's things under another game's rules (`cr_items q3`): the models a list
+// names, the scene they are sorted into (an item, one that came back, one still away, a rocket in
+// flight, the weapon in hand) and the frames its hands stand on (q3/client/q3_lent_*.hpp).
+//
+// ge:summary Tests: Quake III's items, missiles and held weapon sorted out of another game's frame
+// ge:keywords test q3 lent-things q3_lent_table q3_lent_scene q3_lent_hands cr_items remix
+// ge:skill render shooter testing
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+#include "shooters_edge/q3/client/q3_lent_scene.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_items.hpp"
+
+namespace {
+
+namespace cl = shooters_edge::client;
+namespace gc = ge::classic;
+
+const std::vector<std::string> kNames = {
+    "",
+    "progs/player.mdl",
+    "models/powerups/health/medium_cross.md3",
+    "models/weapons2/rocketl/rocketl.md3",
+    "models/ammo/rocket/rocket.md3",
+};
+
+cl::Placed placed(int entity, int model, float x) {
+  cl::Placed p;
+  p.entity = entity;
+  p.modelindex = model;
+  p.origin = {x, 0, 0};
+  return p;
+}
+
+}  // namespace
+
+TEST(lent_names_are_known) {
+  const cl::Q3LentTable table = cl::q3_lent_table(kNames);
+  CHECK(table.any);
+  CHECK(table.rows.size() == kNames.size());
+  CHECK(table.rows[1].item == 0);
+  const auto items = gc::q3_items(true);
+  CHECK(items[size_t(table.rows[2].item)].class_name == "item_health");
+  CHECK(items[size_t(table.rows[3].item)].class_name == "weapon_rocketlauncher");
+  CHECK(table.rows[4].shot == int(gc::kQ3RocketLauncher));
+  CHECK(cl::q3_lent_weapon(kNames[3]) == int(gc::kQ3RocketLauncher));
+  const std::vector<std::string> quake = {"", "progs/player.mdl", "maps/b_bh25.bsp"};
+  CHECK(!cl::q3_lends(quake));
+  CHECK(!cl::q3_lent_table(quake).any);
+}
+
+TEST(lent_scene_sorts_a_frame) {
+  const cl::Q3LentTable table = cl::q3_lent_table(kNames);
+  cl::Q3LentState state;
+  cl::Q3Scene scene;
+  std::vector<size_t> holograms;
+  cl::FxFrame fx;
+  fx.whole = true;
+  fx.models = {placed(1, 1, 0), placed(7, 2, 64), placed(9, 4, 0)};
+  cl::q3_lent_scene(state, table, fx, 1000, {}, {}, scene, holograms);
+  CHECK(scene.items.size() == size_t(1));  // the health alone: the player is not a thing of its
+  CHECK(scene.items[0].entity == 7);
+  CHECK(scene.items[0].back_ms == -1);  // there from the start: it does not grow
+  CHECK(scene.shots.empty());           // a missile's way is known from its first move
+  CHECK(scene.figures.empty());
+
+  // The rocket moved 10 units in 10 ms; the health is away and shows as a hologram.
+  fx.models = {placed(9, 4, 10), placed(7, 2, 64)};
+  fx.models[1].holo_shell = 1;
+  cl::q3_lent_scene(state, table, fx, 1010, {}, {}, scene, holograms);
+  CHECK(scene.items.empty());
+  CHECK(holograms.size() == size_t(1));
+  CHECK(scene.shots.size() == size_t(1));
+  CHECK(scene.shots[0].weapon == int(gc::kQ3RocketLauncher));
+  CHECK(scene.shots[0].velocity.x == 1000.0f);
+  CHECK(!scene.shots[0].resting);
+
+  // Back after its time: it grows in from now.
+  cl::q3_lent_scene(state, table, fx, 2990, {}, {}, scene, holograms);
+  fx.models = {placed(7, 2, 64)};
+  cl::q3_lent_scene(state, table, fx, 3000, {}, {}, scene, holograms);
+  CHECK(scene.items[0].back_ms == 0);
+  cl::q3_lent_scene(state, table, fx, 3100, {}, {}, scene, holograms);
+  CHECK(scene.items[0].back_ms == 100);
+  // A frame that took a second leaves it as it stood: it was never gone.
+  cl::q3_lent_scene(state, table, fx, 4100, {}, {}, scene, holograms);
+  CHECK(scene.items[0].back_ms == 1100);
+}
+
+// What a lent weapon's shot left is Quake III Arena's own burst, with its light and its mark, for
+// as long as its own lasts.
+TEST(lent_blasts_are_its_own) {
+  const std::vector<std::string> names = {"", "models/ammo/rocket/rocket.md3"};
+  const cl::Q3LentTable table = cl::q3_lent_table(names);
+  cl::Q3LentState state;
+  cl::Q3Scene scene;
+  std::vector<size_t> holograms;
+  cl::FxFrame fx;
+  fx.lent_hits.push_back(
+      {.kind = cl::LentHit::Kind::blast, .model = 1, .at = {10, 20, 30}, .normal = {0, 0, 1}});
+  fx.lent_hits.push_back({.kind = cl::LentHit::Kind::bolt,
+                          .own = true,
+                          .entity = 1,
+                          .at = {0, 0, 0},
+                          .end = {9, 0, 0}});
+  cl::q3_lent_scene(state, table, fx, 1000, {}, {}, scene, holograms);
+  CHECK(scene.effects.size() == 1);
+  CHECK(scene.effects[0].weapon == gc::kQ3RocketLauncher && scene.effects[0].ball);
+  CHECK(scene.effects[0].fresh && scene.effects[0].facing.z == 1);
+  CHECK(scene.lights.size() == 1);
+  CHECK(scene.lines.size() == 1 && scene.lines[0].weapon == gc::kQ3LightningGun);
+  fx.lent_hits.clear();
+  cl::q3_lent_scene(state, table, fx, 1500, {}, {}, scene, holograms);
+  CHECK(scene.effects.size() == 1 && !scene.effects[0].fresh);
+  CHECK(scene.lines.empty());
+  cl::q3_lent_scene(state, table, fx, 2100, {}, {}, scene, holograms);
+  CHECK(scene.effects.empty());
+}
+
+TEST(lent_rail_has_its_core_and_its_strike) {
+  const cl::Q3LentTable table = cl::q3_lent_table(kNames);
+  cl::Q3LentState state;
+  cl::Q3Scene scene;
+  std::vector<size_t> holograms;
+  cl::FxFrame fx;
+  cl::LentHit rail{.kind = cl::LentHit::Kind::rail, .own = true, .entity = 1, .end = {90, 0, 0}};
+  rail.normal = {-1, 0, 0};
+  fx.lent_hits = {rail};
+  cl::q3_lent_scene(state, table, fx, 1000, {}, {}, scene, holograms);
+  CHECK(scene.effects.size() == 2);
+  CHECK(scene.effects[1].weapon == gc::kQ3Railgun && scene.effects[1].facing.x == -1);
+  CHECK(scene.effects[1].colour[2] == 1);  // blue, not the black no one would see
+  // Ended in the open: the core alone.
+  state = {};
+  fx.lent_hits[0].normal = {};
+  cl::q3_lent_scene(state, table, fx, 2000, {}, {}, scene, holograms);
+  CHECK(scene.effects.size() == 1);
+}
+
+TEST(lent_hand_is_the_viewers_own_figure) {
+  const cl::Q3LentTable table = cl::q3_lent_table(kNames);
+  cl::Q3LentState state;
+  cl::Q3Scene scene;
+  std::vector<size_t> holograms;
+  cl::FxFrame fx;
+  fx.lent_hand.model = kNames[3];
+  fx.lent_hand.drawn = true;
+  fx.lent_hand.velocity = {320, 0, 0};
+  cl::q3_lent_scene(state, table, fx, 1000, {0, 0, 24}, {0, 90, 0}, scene, holograms);
+  CHECK(scene.figures.size() == size_t(1));
+  CHECK(scene.figures[0].own);
+  CHECK(scene.figures[0].weapon == int(gc::kQ3RocketLauncher));
+  CHECK(!scene.figures[0].firing);
+  fx.lent_hand.shot_ms = 20;
+  fx.lent_hand.shot_stamp = 3;
+  cl::q3_lent_scene(state, table, fx, 1050, {0, 0, 24}, {0, 90, 0}, scene, holograms);
+  CHECK(scene.figures[0].firing);
+  CHECK(scene.figures[0].shot_stamp == 3);
+  CHECK(scene.figures[0].bob_cycle != 0);  // he runs: it sways
+
+  // The hands stand still, kick through their shot, and come to rest again.
+  cl::LentHand hand;
+  const cl::Q3LentHands still = cl::q3_lent_hands(hand);
+  hand.shot_ms = 100;
+  CHECK(cl::q3_lent_hands(hand).frame != still.frame);
+  hand.shot_ms = 5000;
+  CHECK(cl::q3_lent_hands(hand).frame == still.frame);
+  hand.lowered = 0.5f;
+  CHECK(cl::q3_lent_hands(hand).frame != still.frame);
+}

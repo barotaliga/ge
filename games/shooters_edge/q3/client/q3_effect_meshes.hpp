@@ -160,6 +160,10 @@ struct Q3FilmFrame {
 };
 Q3FilmFrame q3_rocket_film(int32_t age_ms);
 
+// `map`'s solids and liquids as brushes a trace sweeps, where it stores none (version 29); null: it
+// stores its own.
+std::unique_ptr<ge::brush::Map> q3_effect_solids(const ge::brush::Map& map);
+
 class Q3EffectMeshes {
  public:
   // At the world's read: the effects' models and materials join the read's scene.
@@ -266,8 +270,11 @@ class Q3EffectMeshes {
   std::array<Q3Thing, kQ3GibParts> gib_models_;
   std::array<bool, kQ3GibParts> has_gib_{};
   Q3ThingSize model_size_, gib_size_, room_;
-  std::unique_ptr<ge::brush::BrushTracer> world_;  // over `traced_`, the frames' own map
-  const ge::brush::Map* traced_ = nullptr;
+  // Where the map stores no brushes (Quake's, the things lent to it): its solids and liquids as
+  // brushes, for what bounces, is cut by a wall or bubbles under water; null: it has its own.
+  std::unique_ptr<ge::brush::Map> solids_;
+  std::unique_ptr<ge::brush::BrushTracer> world_;  // over `solids_`, else `traced_`
+  const ge::brush::Map* traced_ = nullptr;         // the frames' own map
   std::vector<Kept> kept_;
   std::vector<Q3Gib> gibs_;
   int32_t gib_serial_ = 0;                // the last thrown's

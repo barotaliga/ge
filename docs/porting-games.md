@@ -644,8 +644,9 @@ the skill's lessons before the first edit.
   rule that differs (Quake II's armour adding onto the worn one, Quake's replacing it) travels as
   one more word in the row the played rules already read (the armour's most, a box's amount, a
   weapon's carry limit for its ammunition).
-- Each part of a match is one `cr_` switch naming whose part it is, chosen apart from the others:
-  items never change the sounds (`cr_sounds` does), and the HUD follows the weapons in use.
+- Each part of a match is one `cr_` switch naming whose part it is, chosen apart from the others.
+  Items bring all of theirs: how they lie, turn and bob, the sounds of taking them and of their
+  coming back (unless `cr_sounds` names a game), and the HUD whole.
 - The `cr_` switches are the SERVER's (`kServer | kServerInfo`), only `cr_menu` and `cr_crosshair`
   the player's (the menu is drawn before any server; the crosshair is how one player sees), with
   `cr_hurt` and `cr_hitsound`: these four stay as he set them on any server and in any recording

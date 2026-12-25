@@ -573,8 +573,7 @@ TEST(classic_remix_is_one_page_of_the_cr_settings) {
   CHECK(w.con.cvars().find("cr_items")->value.empty());
 }
 
-// The figures may be any game's; the sounds are paired by table, so the shared row offers those
-// and a game that pairs Quake III Arena's too gives its own row the whole list.
+// The figures and the sounds may be any game's.
 TEST(classic_remix_offers_the_games_each_part_can_wear) {
   Menu m = sm::build_menu();
   const auto offers = [&](const char* id, const char* name) {
@@ -586,7 +585,7 @@ TEST(classic_remix_offers_the_games_each_part_can_wear) {
   CHECK(offers("cr_physics", "WOLFENSTEIN"));
   CHECK(offers("cr_sounds", "QUAKE II"));
   CHECK(offers("cr_sounds", "WOLFENSTEIN"));
-  CHECK(!offers("cr_sounds", "QUAKE III ARENA"));
+  CHECK(offers("cr_sounds", "QUAKE III ARENA"));
   for (const char* row : {"cr_menu", "cr_crosshair"})
     for (const char* game : {"QUAKE", "QUAKE II", "QUAKE III ARENA", "WOLFENSTEIN"})
       CHECK(offers(row, game));

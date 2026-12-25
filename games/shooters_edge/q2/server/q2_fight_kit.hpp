@@ -59,6 +59,9 @@ struct FightHitScope {
 void fight_sound(Q2Server& s, int ent, sh::Vec3f at, const char* sample, float volume = 1);
 // A sound on player `slot`'s item channel.
 void fight_item_sound(Q2Server& s, int slot, const char* sample);
+// The sound of player `slot` taking row `item`: its own, or Quake III Arena's where its things are
+// worn.
+void fight_taken_sound(Q2Server& s, int slot, int item);
 // Player `slot`'s muzzle flash `value` (q2_flash.hpp) at his origin.
 void fight_flash(Q2Server& s, int slot, int value);
 // Temp entity `name` drawn from `from` to `to`, entity `ent`'s (a beam).
