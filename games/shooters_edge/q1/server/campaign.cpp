@@ -77,6 +77,7 @@ void keep_episodes(Campaign& c, QcServer& s) {
 // players entered with the parms the change left them.
 bool start_level(Campaign& c, const std::string& name, const char* kind, bool join,
                  std::string& error) {
+  if (c.opt.leaving != nullptr && c.server) c.opt.leaving(c.opt.load_ctx);
   keep_settings(c);
   c.server = {};  // it points into the old map: it goes before the loader is asked again
   c.map = MapSpec{};
