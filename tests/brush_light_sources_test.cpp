@@ -210,6 +210,17 @@ TEST(sort_lights_sees_no_source_through_a_wall) {
   CHECK(sort_lights(open, lights, room_glows())[0].kind == LightSource::lamp);
 }
 
+TEST(an_aimed_light_is_never_moved) {
+  const Map m = room();
+  std::vector<LightAt> lights = {at(32, 32, 50, 7.5), at(-30, 32, 190, 7.5)};
+  for (LightAt& l : lights) l.aimed = true;
+  const std::vector<SourcedLight> s = sort_lights(m, lights, room_glows());
+  CHECK(s[0].kind == LightSource::fill && !s[0].handed);
+  CHECK(s[1].kind == LightSource::lamp && !s[1].handed);
+  for (size_t i = 0; i < 2; ++i)
+    for (int k = 0; k < 3; ++k) CHECK(s[i].at[k] == lights[i].pos[k]);
+}
+
 TEST(accent_lights_glow_in_their_colour_off_the_face) {
   const Map m = room();
   const std::vector<AccentLight> a = accent_lights(m, room_glows());

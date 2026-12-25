@@ -35,6 +35,10 @@ double number(const std::string& s, double fallback) {
 constexpr double kDeg = 3.14159265358979323846 / 180;
 // The distance, map units at a `wait` of 1, a falling light's value is matched at.
 constexpr double kMatchUnits = 128;
+constexpr double kMatchLeast = 16, kMatchMost = 512;  // units: a target's, for one of no fall-off
+constexpr double kFlame[3] = {1.0, 0.56, 0.24};       // a flame's hue
+constexpr double kMostLight = 255;                    // what a lightmap holds
+constexpr double kSpotSizeM = 0.1;                    // m: how big an aimed light is
 // A bake light's near limit (bake::Light::core) as a share of half its reach: 1 / sqrt(2) puts its
 // light at the wall it stands on at three times its light at half its reach, where the classic's
 // straight fall-off has two.
@@ -97,7 +101,22 @@ std::vector<LightEntity> light_entities(const Map& map) {
       // The value at kMatchUnits / wait units, matched there by an inverse square: the strength a
       // metre off, value / 128 times that distance squared, over the straight one's
       // (value / 256 times its half reach squared, value^3 kUnitM^2 / 1024).
-      const double at = kMatchUnits / (falloff == kNone ? 1 : wait);
+      double at = kMatchUnits / wait;
+      if (falloff == kNone) {
+        l.value = std::min(l.value, kMostLight);
+        at = kMatchUnits;
+        if (const auto t = named.find(e.get("target")); t != named.end()) {
+          double d2 = 0;
+          for (size_t k = 0; k < 3; ++k) d2 += (t->second[k] - o[k]) * (t->second[k] - o[k]);
+          at = std::clamp(std::sqrt(d2), kMatchLeast, kMatchMost);
+        }
+      }
+      l.match_m = at * kUnitM;
+      // Level as far as its match with no fall-off; one brighter than a lightmap holds is white
+      // that much farther out.
+      l.near_m = falloff == kNone
+                     ? l.match_m
+                     : l.match_m * kCoreOfHalf * std::sqrt(std::max(l.value / kMostLight, 1.0));
       l.gain = 8 * at * at / (l.value * l.value);
       if (falloff == kInverse2Eased) l.soft_m = at * kUnitM;
       // Its window (1.5 reaches) ends where it gives what a straight light's does at the end of
@@ -109,8 +128,7 @@ std::vector<LightEntity> light_entities(const Map& map) {
     l.large = l.flame && !l.torch && cls.find("large") != std::string::npos;
     l.globe = cls.find("globe") != std::string::npos;
     l.style = int(number(e.get("style"), 0));
-    static const double kFlame[3] = {1.0, 0.56, 0.24}, kBulb[3] = {1.0, 0.8, 0.58},
-                        kTube[3] = {0.86, 0.95, 1.0};
+    static const double kBulb[3] = {1.0, 0.8, 0.58}, kTube[3] = {0.86, 0.95, 1.0};
     const double* kind = l.flame ? kFlame : cls.find("fluoro") != std::string::npos ? kTube : kBulb;
     double c[3] = {kind[0], kind[1], kind[2]}, given[3];
     // `_color`: the map's own, 0..255 or 0..1.
@@ -136,13 +154,30 @@ std::vector<LightEntity> light_entities(const Map& map) {
     if (aimed) {
       const double cone = std::clamp(number(e.get("angle"), 40), 1.0, 179.0);
       double soft = number(e.get("_softangle"), 0);
-      if (!(soft > 0 && soft < cone)) soft = 0.75 * cone;
+      if (!(soft > 0 && soft < cone)) soft = 0;
       l.spot = true;
       for (int k = 0; k < 3; ++k) l.dir[k] = aim[k];
       l.cone_cos[0] = libm::cos(soft / 2 * kDeg);
       l.cone_cos[1] = libm::cos(cone / 2 * kDeg);
     }
     out.push_back(l);
+  }
+  // The pale ones of the flames burn as flames (lights.hpp).
+  const auto lies_by = [](const LightEntity& l, const LightEntity& o) {
+    double d2 = 0;
+    for (int k = 0; k < 3; ++k) d2 += (o.pos[k] - l.pos[k]) * (o.pos[k] - l.pos[k]);
+    return d2 < kByFlameM * kByFlameM;
+  };
+  const auto by_flame = [&](const LightEntity& l) {
+    if (l.flame || !l.spot) return l.flame;
+    return std::any_of(out.begin(), out.end(),
+                       [&](const LightEntity& o) { return o.flame && lies_by(l, o); });
+  };
+  const double luma = 0.2126 * kFlame[0] + 0.7152 * kFlame[1] + 0.0722 * kFlame[2];
+  for (LightEntity& l : out) {
+    const auto [least, most] = std::minmax({l.colour[0], l.colour[1], l.colour[2]});
+    if (most > 0 && 1 - least / most < kPaleTint && by_flame(l))
+      for (int k = 0; k < 3; ++k) l.colour[k] = kFlame[k] / luma;
   }
   return out;
 }
@@ -155,11 +190,13 @@ bake::Light bake_light_of(const LightEntity& l, double strength) {
   // a torch on a wall lights it about as brightly as the classic's straight fall-off does there
   // (half again its brightest) and not a white blot; the strength grows to keep the match at half
   // the reach.
-  b.core = half * kCoreOfHalf;
-  const double at1 = l.value / 256.0 * (half * half + b.core * b.core) * l.gain * strength;
+  b.core = l.near_m > 0 ? l.near_m : half * kCoreOfHalf;
+  const double match = l.match_m > 0 ? l.match_m : half, near = std::min(b.core, match);
+  const double at1 =
+      l.value / (l.match_m > 0 ? 128.0 : 256.0) * (match * match + near * near) * strength;
   for (int k = 0; k < 3; ++k) b.colour[k] = l.colour[k] * at1;
   b.reach = l.reach * 1.5;
-  b.radius = std::max(0.2, l.soft_m);
+  b.radius = std::max(l.spot ? kSpotSizeM : 0.2, l.soft_m);
   if (l.spot) {
     b.kind = bake::LightKind::spot;
     for (int k = 0; k < 3; ++k) b.dir[k] = l.dir[k];

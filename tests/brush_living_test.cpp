@@ -170,6 +170,42 @@ TEST(living_light_is_kept) {
   CHECK(!living_light(m, in, spec, nullptr, &store).kept);
 }
 
+// A lamp hung where the lightmap knew none counts as painted on the faces it sees near it, and on
+// no other: the wall behind one, and all that is far, keep the paint they had.
+TEST(living_hung_lamp_counts_as_painted) {
+  const Map m = fixture_map();
+  const MapScene w = map_scene(m, input_of(m).light, {.world_only = true});
+  const ge::bake::Bvh tree = ge::bake::build_bvh(w.scene);
+  const auto paint = map_mood(m, w);
+  size_t lit = 0, dark = 0;
+  for (size_t t = 0; t < w.surface.size(); t++) {
+    const Surface& s = m.surfaces[w.surface[t]];
+    double p[3], out[3];
+    float was[3], now[3];
+    middle_of(w, t, p);
+    if (!paint(uint32_t(t), p, was)) continue;
+    const Vertex& v = m.vertices[w.scene.indices[t * 3]];
+    to_engine(v.nrm, out);
+    for (const double side : {0.3, -0.3, kHungPoolM + 0.1}) {
+      ge::bake::Light l;
+      for (size_t k = 0; k < 3; k++) l.pos[k] = p[k] + out[k] / kUnitM * side;
+      l.colour[0] = l.colour[1] = l.colour[2] = 1;
+      l.core = 0.5;
+      const std::vector<ge::bake::Light> hung = {l};
+      CHECK(mood_with_hung(paint, w, tree, hung)(uint32_t(t), p, now));
+      if (side > kHungPoolM) {
+        CHECK(now[0] == was[0]);
+        dark++;
+      } else if (side > 0 && s.kind == SurfaceKind::planar) {
+        CHECK(now[0] > was[0] + 1);
+        lit++;
+      }
+    }
+  }
+  CHECK(lit > 0);
+  CHECK(dark > 0);
+}
+
 // A map met for the first time is lit roughly at once, by a light of far fewer tiles and about the
 // same brightness that is never kept; one whose light is kept has no use for it.
 TEST(living_light_drafts_a_new_map_first) {
