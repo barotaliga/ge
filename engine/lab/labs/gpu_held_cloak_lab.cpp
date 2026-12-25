@@ -140,7 +140,7 @@ void run(gl::Lab& lab) {
   auto shoot = [&](bool night, double time, std::span<const gr::HeldDraw> draws, bool dim = false) {
     gr::FrameView v = ls::view_at(ls::kCx, 1.6, ls::kCz, 0, -0.06, night, time);
     const std::span<const gr::LocalLight> lit(lamps.data(), night ? lamps.size() : 0);
-    for (size_t i = 0; i < 2; ++i) lamps[i].candela = dim ? 8 : 70;
+    for (size_t i = 0; i < 2; ++i) lamps[i].candela = dim ? 8.0f : 70.0f;
     if (night) v.lamp_lux = gr::lamp_lux_at(lamps, v.eye, v.time_s);
     gr::prepare_viewmodel(d, held, draws, v, w, h);
     return ls::draw(d, s, v, lit);
