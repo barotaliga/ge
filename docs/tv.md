@@ -1169,6 +1169,15 @@ Quake II sends means "the player's own"). An item under a walkway is dimmed with
 Quake, which Quake II's maps of floors over floors show more often. The fly works the
 same over it.
 
+**Every game's players.** Who stands where is one question asked of the shared state
+(`client/demo_players.hpp`), never of a model's number: a player shows when the frame has him, and
+the one whose recording it is stands under his own eye when the game sent him no entity of himself.
+A player whose model the map cannot draw (Quake III Arena's and Return to Castle Wolfenstein's come
+in parts) is a little person in his side's colour, turned his way, on his back when he is dead
+(`livemap/pawn.hpp`). A player's own recording holds only those he could be shown, so the others
+come and go; TV and a match recorded by its server have everyone. `shooters_edge_live_map_games_test`
+plays a sample recording of every game in the window's table and fails when its players do not show.
+
 ## Players through walls
 
 A match watched (on TV, in a recording played back, from a spectator's seat on a server, and in a

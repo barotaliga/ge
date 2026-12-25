@@ -25,8 +25,11 @@ struct Q3DemoScript {
   int first_message = 7;  // the first block's sequence
   int lose_every = 0;     // a message lost at every this many (0: none)
   int whole_every = 0;    // a snapshot from nothing at every this many (0: only the first)
+  bool seats = false;     // the two players named, one on each side of a team game
 };
 
 std::vector<uint8_t> write_q3_demo(const Q3DemoScript& script);
+// The game's sample (`ClientModule::sample_recording`): two players of a team game for a second.
+std::vector<uint8_t> q3_sample_recording();
 
 }  // namespace shooters_edge::client

@@ -53,6 +53,8 @@ player carries in the third person. The held weapon in the first person is its o
 4. Its server's model list and weapon index for carried weapons; the swap is shared.
 5. Every classic-enhance stage on its models (`models.hpp`), counted against the packs.
 6. Its gibs, filters and statics; the live map's icon for each of its items (`livemap/icons.hpp`).
+   Its players show there with nothing done here (a little person in his side's colour,
+   `livemap/pawn.hpp`) until the map can draw their model ([demos](demos.md) step 7).
 
 ## Brought and left behind
 

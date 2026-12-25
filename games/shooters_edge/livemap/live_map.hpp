@@ -15,7 +15,12 @@
 //   flame flickering through its frames, a rocket pointing where it flies, a grenade tumbling),
 //   only seen from the south from three quarters above, the way the items' icons are, larger than
 //   life; the powers glow under them;
-// - every player in his shirt and pants colours, dead ones dimmed, a quad or a shield as a glow
+// - every player the frame tells of, in any game, and the one whose eye it is (client/
+//   demo_players.hpp): one whose game names no model the map can draw is a plain little person in
+//   his side's colour (pawn.hpp), on his back when dead, so a new game's players show with no code
+//   of its own;
+// - a player with a model in his shirt and pants colours, dead ones dimmed, a quad or a shield as a
+// glow
 //   under him, his name under him on the full map; the player FOLLOWED in a faint blue glow off his
 //   own figure and named over the map ("Following <name>");
 // - rockets and grenades trailing smoke; an explosion only a short soft flash where it went off
@@ -137,9 +142,10 @@ struct LiveMap {
   std::vector<uint8_t> palette;
   struct Art {
     ModelArt art;
-    Mesh box;  // a small map's (the first family's boxes)
+    Mesh box;  // a small map's (the first family's boxes), or a pawn
     bool small_map = false;
-    float radius = 0;  // units: the farthest point of the first frame from the origin
+    bool pawn = false;  // the plain person in a side's colour
+    float radius = 0;   // units: the farthest point of the first frame from the origin
     bool ok = false;
   };
   std::map<std::string, int> model_of;
@@ -169,6 +175,7 @@ struct LiveMap {
   int64_t frames = 0;
   int drawn_this_frame = 0;
   int figures_drawn = 0;  // in all (a lab's count)
+  int players_shown = 0;  // on the last frame
   // What happens over time.
   struct Gone {
     bool present = true;
@@ -213,7 +220,8 @@ std::span<const uint8_t> recording_palette(const client::SearchPath& files,
                                            const client::DemoState& s, std::vector<uint8_t>& store);
 
 // The next slot to follow after `from` (each way by `dir`): a player playing (named, not a
-// spectator) in slot order, round the end; -1 when nobody plays.
+// spectator; client/demo_players.hpp's `can_follow`) in slot
+// order, round the end; -1 when nobody plays.
 int next_followed(const client::DemoState& s, int from, int dir);
 
 // The words over `s` that a spectator reads: "Following <name>".

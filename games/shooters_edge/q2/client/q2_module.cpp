@@ -23,6 +23,7 @@
 #include "shooters_edge/q2/client/q2_adapter.hpp"
 #include "shooters_edge/q2/client/q2_corpse_marks.hpp"
 #include "shooters_edge/q2/client/q2_cvars.hpp"
+#include "shooters_edge/q2/client/q2_demo.hpp"
 #include "shooters_edge/q2/client/q2_demo_convert.hpp"
 #include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
@@ -218,6 +219,8 @@ const ClientModule q2_client_module{
     .demo_begin = &demo_begin,
     .demo_next = &next_q2,
     .demo_words = "Quake II's recording (a block's length and the server data)",
+    .modelless_is_hidden = true,
+    .sample_recording = &q2_sample_recording,
     .demo_follow = &mvd2_follow,
     .broadcast_part = &broadcast_part,
     .live_eye = &q2_live_eye,

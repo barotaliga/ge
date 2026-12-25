@@ -23,7 +23,7 @@ const std::vector<ge::replay::HighlightKind>& demo_kinds();
 // Every highlight in a scanned demo, finished for `subject` (-1: everyone's).
 ge::replay::Highlights demo_highlights(const DemoScan& scan, int subject, int most = 0);
 
-// The text for a slot: its name, or "player n".
+// The text for a slot: its name in plain letters (no colour marks), or "player n".
 std::string player_name(const std::array<std::string, 32>& names, int slot);
 
 }  // namespace shooters_edge::client

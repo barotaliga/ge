@@ -20,6 +20,7 @@ using net::Q3EntityState;
 using net::Q3PlayerState;
 
 constexpr int kItems = 4, kFirstItem = 70, kOther = 1, kFirstRocket = 100;
+constexpr int kPlayers = 544;  // the first player's config string
 constexpr int kRocketEvery = 20, kRocketLife = 12;
 // Kinds and paths by their numbers on the wire (the rules name them).
 constexpr int kKindPlayer = 1, kKindItem = 2, kKindMissile = 3;
@@ -123,11 +124,15 @@ std::vector<uint8_t> write_q3_demo(const Q3DemoScript& s) {
   game.strings[net::kQ3CsServerInfo] =
       "\\sv_hostname\\a scripted server\\mapname\\" + s.map +
       (s.protocol != 0 ? "\\protocol\\" + std::to_string(s.protocol) : std::string()) +
-      "\\g_gametype\\0";
+      "\\g_gametype\\" + (s.seats ? "3" : "0");
   game.strings[net::kQ3CsSystemInfo] = "\\sv_serverid\\1234567\\sv_pure\\0";
   game.strings[3] = "The scripted arena";
   game.strings[32] = "models/items/one.md3";
   for (int i = 0; i < kItems; i++) game.baselines[size_t(kFirstItem) + size_t(i)] = item(i);
+  if (s.seats) {
+    game.strings[size_t(kPlayers)] = "n\\Runner\\t\\1\\model\\sarge";
+    game.strings[size_t(kPlayers) + 1] = "n\\Walker\\t\\2\\model\\visor";
+  }
   game.client = 0;
   game.checksum_feed = 0x51C0FFEE;
 
@@ -173,6 +178,13 @@ std::vector<uint8_t> write_q3_demo(const Q3DemoScript& s) {
   }
   q3_demo_end(file);
   return file;
+}
+
+std::vector<uint8_t> q3_sample_recording() {
+  Q3DemoScript s;
+  s.snapshots = 20;
+  s.seats = true;
+  return write_q3_demo(s);
 }
 
 }  // namespace shooters_edge::client

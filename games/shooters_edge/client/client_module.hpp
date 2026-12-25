@@ -187,6 +187,14 @@ struct ClientModule {
   // Its glyph sheet read off its packs (caption_glyphs.hpp), the demo video's corner written in it;
   // null: the engine's charset.
   CaptionGlyphsFn caption_glyphs = nullptr;
+  // WHO STANDS IN ITS FRAMES (demo_players.hpp): a player its frame gives no model is one it hides
+  // (Quake's, Quake II's). False, the default: its players carry no model and show all the same.
+  bool modelless_is_hidden = false;
+  // A SHORT MATCH OF ITS OWN, WRITTEN IN CODE, as its own recording's bytes: the recording player
+  // and at least one other in his sight, named, needing no pack. Every game has one: the checks
+  // that hold each ported game to what the shared client shows play it
+  // (tests/shooters_edge_live_map_games_test.cpp).
+  std::vector<uint8_t> (*sample_recording)() = nullptr;
   // A multiview recording's view moved to the player in `slot`; false with the reason.
   bool (*demo_follow)(Demo& d, int slot, std::string& error) = nullptr;
   // Its servers' own recordings of a match (`sv_autorecord`; demo_v2.hpp): the part of a broadcast

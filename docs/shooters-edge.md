@@ -1534,6 +1534,9 @@ clean room). The `port-game` skill walks these steps and routes each to the skil
    and a model's frame the morph plugin's (`kits/morph/overview_mesh.hpp`). The game brings
    only an adapter: its items and their respawn times, its players' colours, its demo's
    entities. A new map or model family adds its reader's overview call beside the others.
+   Its players show without one (`client/demo_players.hpp`, `livemap/pawn.hpp`), and its client
+   module's `sample_recording` proves it: `shooters_edge_live_map_games_test` fails for a game
+   without one, or whose players do not show ([demos](porting/demos.md) step 7).
 
 ## Licensing and the clean room
 
