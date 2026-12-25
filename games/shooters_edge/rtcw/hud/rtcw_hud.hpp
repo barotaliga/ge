@@ -197,12 +197,20 @@ struct RtcwHudWorn {
   std::string icon;     // the picture beside it; "": the held weapon's own
 };
 
+// Another game's crosshair in place of the game's own mark (classic remix's `cr_crosshair`): its
+// picture's name, and its size on the field as its own game draws it.
+struct RtcwLentMark {
+  std::string name;
+  float w = 0, h = 0;
+};
+
 struct RtcwHudInput {
   const ge::classic::RtcwPlayerState* player = nullptr;
   const RtcwHudMemory* memory = nullptr;
   const RtcwWords* words = nullptr;     // the packs' texts; none: their names are shown
   const RtcwMatchNow* match = nullptr;  // a multiplayer match's; none: the campaign's HUD
   const RtcwHudWorn* worn = nullptr;    // none: the hand holds its own
+  const RtcwLentMark* mark = nullptr;   // none: the game's own
   int32_t time = 0;                     // ms: the client's clock
   int32_t game_type = 2;                // 2 one player alone, 3 and up teams, 1 a duel
   bool camera = false;                  // a scene's camera is watched

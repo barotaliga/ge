@@ -82,6 +82,7 @@ void draw_crosshair(const RtcwHudInput& in, RtcwHudOps& out) {
   if (in.on.crosshair == 0 || ps.lean != 0 || in.paused) return;
   const RtcwTint tint = in.on.crosshair_health ? rtcw_crosshair_health(ps, in.on.crosshair_alpha)
                                                : RtcwTint{1, 1, 1, in.on.crosshair_alpha};
+  if (rtcw_put_lent_mark(in, tint, out)) return;
   std::string name = "gfx/2d/crosshair";
   name += char('a' + std::abs(in.on.crosshair) % 10);
   const float still = in.on.crosshair_size * kOwnSize;

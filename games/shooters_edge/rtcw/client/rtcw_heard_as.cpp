@@ -18,6 +18,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/remix_voice.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 
 namespace shooters_edge::client {
 
@@ -90,6 +91,21 @@ std::string_view step_as(std::string_view name, size_t game) {
   return game == 0 ? std::string_view() : kSteps[game - 1][n];
 }
 
+// The player's health and view, the blows he took and the hits he landed.
+void own_fight_told(const DemoState& s, const RtcwDemoView& v, VoiceStanding& out) {
+  constexpr float kFrom = 64;  // map units back along the blow: only its way is known
+  const RtcwOwnFight& f = v.fight;
+  out.health = v.player.stats[gc::kRtcwStatHealth];
+  out.dead = out.health <= 0;
+  out.eye = s.eye;
+  out.view_angles = s.angles;
+  out.hits = f.hits;
+  out.hurts = f.hurts;
+  out.blows = f.blows;
+  out.blow_cost = f.cost;
+  out.blow_from = s.eye - ge::shooter::Vec3f{f.way[0], f.way[1], f.way[2]} * kFrom;
+}
+
 }  // namespace
 
 std::string_view rtcw_heard_as(std::string_view name, std::string_view game) {
@@ -110,31 +126,30 @@ std::string_view rtcw_heard_as(std::string_view name, std::string_view game) {
 
 bool rtcw_voice_standing(const DemoState& s, VoiceStanding& out) {
   const RtcwDemoView* v = rtcw_demo_view(s);
-  if (v == nullptr || v->release != gc::RtcwRelease::kMulti || !v->match.texts) return false;
-  const hud::RtcwMatchTexts& t = *v->match.texts;
-  using Stage = hud::RtcwMatchStage;
+  if (v == nullptr) return false;
   out = {};
-  out.in_game = out.seen = true;
+  out.seen = true;
   out.level = s.levels;
   out.time_ms = v->time_ms;
+  own_fight_told(s, *v, out);
+  // The campaign is no match: nothing is announced and no medal given.
+  if (v->release != gc::RtcwRelease::kMulti || !v->match.texts) return true;
+  const hud::RtcwMatchTexts& t = *v->match.texts;
+  using Stage = hud::RtcwMatchStage;
+  out.in_game = true;
   out.played_ms = v->time_ms - t.begun;
   out.starts_ms = t.stage == Stage::counting ? t.counts_to : 0;
   out.warm_up = t.stage == Stage::counting || t.stage == Stage::warmup || t.stage == Stage::waiting;
   out.ending = t.stage == Stage::shown || s.intermission;
   out.teams = true;
   out.time_limit = int32_t(t.limit_minutes);
-  for (const hud::RtcwScoreRow& row : v->match.rows) {
-    if (row.client == v->player.client) {
-      out.score = row.score;
-    } else {
-      out.best_other = out.others ? std::max(out.best_other, row.score) : row.score;
-      out.others = true;
-    }
-  }
-  out.health = v->player.stats[gc::kRtcwStatHealth];
-  out.dead = out.health <= 0;
-  out.eye = s.eye;
-  out.view_angles = s.angles;
+  // A medal is given by the kill, and a match's points are given for much else. Nobody leads a
+  // match of two sides, so the others' are not told.
+  out.score = v->fight.kills;
+  out.melee = v->fight.weapon == gc::kRtcwWeaponKnife;
+  out.precise =
+      v->fight.weapon == gc::kRtcwWeaponMauser || v->fight.weapon == gc::kRtcwWeaponSniperrifle;
+  out.precise_rounds = v->fight.rounds;
   return true;
 }
 
