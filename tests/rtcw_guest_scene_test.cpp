@@ -18,20 +18,30 @@ TEST(a_line_is_told_once_and_stays_where_it_was) {
   gc::RtcwEntityState s;
   s.type = 40 + gc::kRtcwEventGuestLine;
   s.origin2[0] = 10, s.pos.base[0] = 500;
-  s.frame = 1;
+  s.number = 700, s.other_entity = 4, s.frame = 1;
   std::vector<cl::RtcwGuestLine> told;
   cl::rtcw_guest_line(s, &told);
-  CHECK(told.size() == 1 && told[0].bolt && told[0].from[0] == 10 && told[0].to[0] == 500);
+  CHECK(told.size() == 1 && told[0].strand == 1 && told[0].owner == 4 && told[0].from[0] == 10 && told[0].to[0] == 500);
   cl::RtcwWornLines lines;
   cl::rtcw_lay_guest_lines(lines, told, 1000);
   cl::rtcw_lay_guest_lines(lines, told, 1050);
-  CHECK(lines.streaks.size() == 1 && lines.streaks[0].made_ms == 1000);
+  CHECK(lines.strands.size() == 1 && lines.strands[0].made_ms == 1000);
   ge::core::Rng dice(1);
   const auto all = [](const auto&, const auto&) { return 1.0F; };
   cl::step_rtcw_worn_lines(lines, {}, 1050, dice, all);
-  CHECK(lines.ribbons.size() == 1 && lines.ribbons[0].look == cl::RtcwRibbonLook::kBolt);
-  cl::step_rtcw_worn_lines(lines, {}, 1200, dice, all);
-  CHECK(lines.ribbons.empty());
+  // 490 units in seventeen pieces of thirty, the last ending where the line does.
+  CHECK(lines.pieces.size() == 17 && lines.pieces[0].strand == 1 && lines.pieces[0].at[0] == 10);
+  CHECK(std::fabs(lines.pieces.back().at[0] - 470) < 0.01F);
+  told[0].entity = 701, told[0].to[0] = 100;  // its next takes the last one's place
+  cl::rtcw_lay_guest_lines(lines, told, 1100);
+  CHECK(lines.strands.size() == 1 && lines.strands[0].to[0] == 100);
+  cl::rtcw_lay_guest_lines(lines, told, 1300);  // still told, and out of sight
+  cl::step_rtcw_worn_lines(lines, {}, 1300, dice, all);
+  CHECK(lines.pieces.empty());
+  lines.strands.clear();
+  told[0].strand = 0;  // a rail is Quake II's own, thrown elsewhere
+  cl::rtcw_lay_guest_lines(lines, told, 1300);
+  CHECK(lines.strands.empty());
 }
 
 #if SE_BUILT_Q1 && SE_BUILT_Q2

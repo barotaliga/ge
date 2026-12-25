@@ -256,6 +256,12 @@ void tell_shots(const RtcwScene& scene, const RtcwFxFrom& from, DemoFx& fx) {
       fx.effects.push_back(flash);
     }
   }
+  constexpr int32_t kLines = 1 << 16;  // keys past every body's
+  for (const RtcwGuestLine& line : scene.guest_lines) {
+    if (line.strand != 0) continue;
+    counts[kLines + line.entity] = 1;
+    if (!fx.game_shots.contains(kLines + line.entity)) rtcw_tell_guest_rail(line, fx);
+  }
   fx.game_shots = std::move(counts);
 }
 
@@ -273,6 +279,7 @@ void rtcw_scene_fx(const RtcwScene& scene, const RtcwFxFrom& from, DemoFx& fx) {
   tell_flights(scene, fx);
   tell_hits(scene, from, fx);
   rtcw_tell_worn_arcs(scene, fx);
+  rtcw_tell_guest_arcs(scene, fx);
   tell_shots(scene, from, fx);
 }
 

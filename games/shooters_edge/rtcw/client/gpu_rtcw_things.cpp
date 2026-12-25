@@ -56,6 +56,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_armour.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_motion.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_casts.hpp"
 
 namespace shooters_edge::client {
 
@@ -1068,6 +1069,9 @@ void RtcwThings::step_lines(const RtcwScene& scene) {
            rtcw_worn_end(scene.worn, *ask.look) != nullptr;
   });
   rtcw_lay_guest_lines(lines_, scene.guest_lines, scene.time_ms);
+  if (effects_.shared.arcs)
+    std::erase_if(lines_.strands,
+                  [](const auto& s) { return gc::rtcw_guest(s.guest).game == "q1"; });
   step_rtcw_worn_lines(lines_, scene.bodies, scene.time_ms, dice_,
                        [this](const std::array<float, 3>& from, const std::array<float, 3>& to) {
                          constexpr float kPoint[3] = {0, 0, 0};
@@ -1620,6 +1624,10 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   hits_.set(effects_);
   trace_on(*f.map);
   fallen_.begin(f, *scene, *tracer_);
+  // A look that joined after the level was read is asked for at once: whoever has it is not drawn
+  // until it is read, so waiting until they are met would leave their place empty.
+  for (size_t row = 1; row < static_cast<size_t>(scene->looks); ++row)
+    stood_in_ = stood_in_ || row >= looks_.size() || looks_[row].empty();
   for (const RtcwSceneFigure& told : scene->figures) pose_figure(told, scene->time_ms);
   own_hand(f, *scene);
   step_models(*scene);
@@ -1684,11 +1692,17 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   list_.casts = false;
   constexpr float kBoltShine = 8;  // a bolt is its own light: all of its picture's colours
   for (const RtcwWornPiece& p : lines_.pieces) {
-    const auto of = std::ranges::find(worn_.all(), p.look, &RtcwWornThing::look);
-    if (of == worn_.all().end()) continue;
     RtcwSceneModel where;
     std::ranges::copy(p.at, std::begin(where.origin));
     where.axes = p.axes;
+    if (p.strand != 0) {
+      const bool lightning = gc::rtcw_guest(p.strand).game == "q1";  // a tongue is lit as a body is
+      if (const RtcwWornModel* strand = worn_.guest_strand(p.strand); strand != nullptr)
+        place_model(f, *strand, where, lightning ? kBoltShine : 0);
+      continue;
+    }
+    const auto of = std::ranges::find(worn_.all(), p.look, &RtcwWornThing::look);
+    if (of == worn_.all().end()) continue;
     place_model(f, of->piece, where, kBoltShine);
   }
   for (const RtcwLeftModel& m : left_.standing())

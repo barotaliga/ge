@@ -1032,6 +1032,7 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
   out->models.clear();
   out->brushes.clear();
   out->standins.clear();
+  out->looks = static_cast<int32_t>(book.figures.size());
   out->glows.clear();
   out->bodies.clear();
   out->lamps.clear();

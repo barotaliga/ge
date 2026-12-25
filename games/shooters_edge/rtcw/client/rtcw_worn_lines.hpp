@@ -11,6 +11,8 @@
 //   the server struck; it is drawn from the muzzle to there.
 // - **A beam** is laid in pieces of its game's model, each turned about the line anew every frame;
 //   where the packs lack the model (`has_piece` false), or its game has none, it is one ribbon.
+// - **A strand**, a guest monster's lightning or tongue, is laid in pieces too, the last one
+//   ending where the line does.
 // - **A streak** stays where it was shot, and thins out over 0.6 seconds.
 //
 // ge:summary A worn lightning gun's beam and a worn railgun's streak, ended at what they meet
@@ -50,6 +52,7 @@ struct RtcwWornLineAsk {
 
 struct RtcwWornPiece {
   const RtcwWornLook* look = nullptr;
+  int32_t strand = 0;  // instead: the guest whose lightning or tongue it is part of
   std::array<float, 3> at{};
   ge::gen3::FigureAxes axes{};
 };
@@ -58,13 +61,19 @@ struct RtcwWornLines {
   struct Streak {
     std::array<float, 3> from{}, to{};
     int32_t made_ms = 0;
-    bool bolt = false;  // a moment of lightning, gone sooner
+  };
+  // A guest monster's lightning or tongue (rtcw_guest_scene.hpp), gone sooner than a streak.
+  struct Strand {
+    int32_t owner = 0, guest = 0, entity = 0;
+    std::array<float, 3> from{}, to{};
+    int32_t made_ms = 0;
   };
   std::vector<RtcwWornLineAsk> asked;  // the frame's; the step empties it
   std::vector<RtcwRibbon> ribbons;     // these three too
   std::vector<RtcwWornPiece> pieces;
   std::vector<RtcwTrailLight> lights;
   std::vector<Streak> streaks;
+  std::vector<Strand> strands;
   std::unordered_map<int32_t, int32_t> shown;  // by entity: the shot whose streak was laid
   int32_t now_ms = 0;
 };

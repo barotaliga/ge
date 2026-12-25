@@ -59,6 +59,47 @@ RtcwRibbon::Joint joint(const V3& at, int32_t made_ms, int32_t for_ms, float wid
   return j;
 }
 
+// `what` laid from `from` along `way`, a piece every `apart`, each turned about the line anew.
+void lay_pieces(RtcwWornLines& lines, const RtcwWornPiece& what, const V3& from, const V3& way,
+                int pieces, float apart, ge::core::Rng& dice) {
+  // Any side of the line will do to start from.
+  const V3 side = std::fabs(way[2]) < 0.9f ? V3{0, 0, 1} : V3{1, 0, 0};
+  V3 left{side[1] * way[2] - side[2] * way[1], side[2] * way[0] - side[0] * way[2],
+          side[0] * way[1] - side[1] * way[0]};
+  const float wide = std::sqrt(left[0] * left[0] + left[1] * left[1] + left[2] * left[2]);
+  for (float& c : left) c /= wide;
+  const V3 up{way[1] * left[2] - way[2] * left[1], way[2] * left[0] - way[0] * left[2],
+              way[0] * left[1] - way[1] * left[0]};
+  for (int n = 0; n < pieces; ++n) {
+    const double turn = ge::core::range(dice, 0, 6.283185307179586);
+    const auto s = static_cast<float>(ge::core::libm::sin(turn));
+    const auto c = static_cast<float>(ge::core::libm::cos(turn));
+    RtcwWornPiece& p = lines.pieces.emplace_back(what);
+    p.at = toward(from, way, static_cast<float>(n) * apart);
+    for (size_t i = 0; i < 3; ++i) {
+      p.axes[0][i] = way[i];
+      p.axes[1][i] = left[i] * c + up[i] * s;
+      p.axes[2][i] = up[i] * c - left[i] * s;
+    }
+  }
+}
+
+// Both games' are laid of pieces this long, pushed together so that the last ends where it should.
+void lay_strand(RtcwWornLines& lines, const RtcwWornLines::Strand& s, ge::core::Rng& dice) {
+  constexpr float kLong = 30;
+  V3 way{};
+  float far = 0;
+  for (size_t i = 0; i < 3; ++i) way[i] = s.to[i] - s.from[i], far += way[i] * way[i];
+  far = std::sqrt(far);
+  if (far < 1) return;
+  for (float& c : way) c /= far;
+  const int pieces = static_cast<int>(std::ceil(far / kLong));
+  const float apart = pieces > 1 ? (far - kLong) / static_cast<float>(pieces - 1) : 0;
+  RtcwWornPiece what;
+  what.strand = s.guest;
+  lay_pieces(lines, what, s.from, way, pieces, apart, dice);
+}
+
 void lay_beam(RtcwWornLines& lines, const RtcwWornLineAsk& a, const V3& end, ge::core::Rng& dice) {
   V3 way{};
   float far = 0;
@@ -67,29 +108,10 @@ void lay_beam(RtcwWornLines& lines, const RtcwWornLineAsk& a, const V3& end, ge:
   if (far < 1) return;
   for (float& c : way) c /= far;
   if (a.has_piece && a.look->piece_long > 0) {
-    // Turned about the line: any side of it will do to start from.
-    const V3 side = std::fabs(way[2]) < 0.9f ? V3{0, 0, 1} : V3{1, 0, 0};
-    V3 left{side[1] * way[2] - side[2] * way[1], side[2] * way[0] - side[0] * way[2],
-            side[0] * way[1] - side[1] * way[0]};
-    const float wide = std::sqrt(left[0] * left[0] + left[1] * left[1] + left[2] * left[2]);
-    for (float& c : left) c /= wide;
-    const V3 up{way[1] * left[2] - way[2] * left[1], way[2] * left[0] - way[0] * left[2],
-                way[0] * left[1] - way[1] * left[0]};
-    const auto pieces = static_cast<int>(std::ceil(far / a.look->piece_long));
-    for (int n = 0; n < pieces; ++n) {
-      const float on = static_cast<float>(n) * a.look->piece_long;
-      const double turn = ge::core::range(dice, 0, 6.283185307179586);
-      const auto s = static_cast<float>(ge::core::libm::sin(turn));
-      const auto c = static_cast<float>(ge::core::libm::cos(turn));
-      RtcwWornPiece& p = lines.pieces.emplace_back();
-      p.look = a.look;
-      p.at = toward(a.muzzle, way, on);
-      for (size_t i = 0; i < 3; ++i) {
-        p.axes[0][i] = way[i];
-        p.axes[1][i] = left[i] * c + up[i] * s;
-        p.axes[2][i] = up[i] * c - left[i] * s;
-      }
-    }
+    RtcwWornPiece what;
+    what.look = a.look;
+    lay_pieces(lines, what, a.muzzle, way, static_cast<int>(std::ceil(far / a.look->piece_long)),
+               a.look->piece_long, dice);
   } else {
     constexpr float kWide = 16, kPicture = 45, kRuns = 0.004f;
     const float run = -static_cast<float>(lines.now_ms % 1000) * kRuns;
@@ -119,7 +141,8 @@ V3 rtcw_worn_line_end(const RtcwWornLineAsk& a, std::span<const RtcwSceneBox> bo
 
 void step_rtcw_worn_lines(RtcwWornLines& lines, std::span<const RtcwSceneBox> bodies,
                           int32_t now_ms, ge::core::Rng& dice, const RtcwWornSweep& sweep) {
-  if (now_ms < lines.now_ms) lines.streaks.clear(), lines.shown.clear();
+  if (now_ms < lines.now_ms)
+    lines.streaks.clear(), lines.strands.clear(), lines.shown.clear();
   lines.now_ms = now_ms;
   lines.ribbons.clear();
   lines.pieces.clear();
@@ -134,28 +157,22 @@ void step_rtcw_worn_lines(RtcwWornLines& lines, std::span<const RtcwSceneBox> bo
     const auto [was, fresh] = lines.shown.try_emplace(a.entity, a.shot_ms);
     if (!fresh && std::exchange(was->second, a.shot_ms) == a.shot_ms) continue;
     lines.streaks.push_back(
-        {a.muzzle, rtcw_worn_line_end(a, {}, sweep), now_ms, false});  // it goes through bodies
+        {a.muzzle, rtcw_worn_line_end(a, {}, sweep), now_ms});  // it goes through bodies
   }
   lines.asked.clear();
   std::erase_if(lines.streaks, [now_ms](const auto& s) { return now_ms - s.made_ms >= kStreakMs; });
+  // Kept past its sight for as long as its event may still be told, or it would be laid again.
+  constexpr int32_t kStrandMs = 200, kKeptMs = 1000;
+  std::erase_if(lines.strands, [now_ms](const RtcwWornLines::Strand& s) {
+    return now_ms - s.made_ms >= kKeptMs;
+  });
+  for (const RtcwWornLines::Strand& s : lines.strands)
+    if (now_ms - s.made_ms < kStrandMs) lay_strand(lines, s, dice);
   for (const RtcwWornLines::Streak& s : lines.streaks) {
     constexpr float kWide = 6, kPicture = 60;
     float far = 0;
     for (size_t i = 0; i < 3; ++i) far += (s.to[i] - s.from[i]) * (s.to[i] - s.from[i]);
     RtcwRibbon& r = lines.ribbons.emplace_back();
-    if (s.bolt) {  // as bright as a beam for a moment, then nothing
-      constexpr int32_t kBoltMs = 150;
-      constexpr float kBoltWide = 16, kBoltPicture = 45;
-      if (now_ms - s.made_ms >= kBoltMs) {
-        lines.ribbons.pop_back();
-        continue;
-      }
-      r.look = RtcwRibbonLook::kBolt;
-      r.joints = {joint(s.from, now_ms, 1, kBoltWide, 0),
-                  joint(s.to, now_ms, 1, kBoltWide, std::sqrt(far) / kBoltPicture)};
-      for (RtcwRibbon::Joint& j : r.joints) j.faded = j.strength;
-      continue;
-    }
     r.look = RtcwRibbonLook::kRail;
     r.joints = {joint(s.from, s.made_ms, kStreakMs, kWide, 0),
                 joint(s.to, s.made_ms, kStreakMs, kWide, std::sqrt(far) / kPicture)};

@@ -82,6 +82,7 @@ struct RtcwGuest {
   std::array<RtcwGuestRun, 6> falls;
   RtcwGuestRun rises;                    // up again, for one that gets up
   std::vector<std::string_view> pieces;  // the models it comes apart into, a head last
+  std::string_view strand;               // the model its lightning, or its tongue, is laid of
 };
 
 // The guest that stands for `character` holding `weapon` where the server's `sv_monsters` is

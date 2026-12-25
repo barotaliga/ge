@@ -74,7 +74,8 @@ void told_line(RtcwGameRules& r, const RtcwGuestShot& s, sh::Vec3f end) {
   RtcwEnt& told = rtcw_tell(r, end, gc::kRtcwEventGuestLine);
   for (int i = 0; i < 3; ++i) told.s.origin2[i] = s.from[i];
   told.s.other_entity = s.slot;
-  told.s.frame = s.what == What::kRail ? 0 : 1;
+  told.s.frame =
+      s.what == What::kRail ? 0 : r.campaign.guests[static_cast<size_t>(s.slot)].guest;
   told.r.sv_flags = kRtcwSvBroadcast;
 }
 

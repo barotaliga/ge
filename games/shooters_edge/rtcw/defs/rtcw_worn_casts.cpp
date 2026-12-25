@@ -178,6 +178,7 @@ void quakes_own([[maybe_unused]] RtcwGuest& g) {
   if (g.gibbed.empty()) g.gibbed = q1_gibs::kTornApart;
   for (int n = 0; n < 3; ++n) g.pieces.push_back(q1_gibs::piece_of(*own, n));
   g.pieces.push_back(own->head);
+  if (g.name == "monster_shambler") g.strand = "progs/bolt.mdl";
   if (g.name != "monster_zombie") return;
   // It has no death of its own: it goes down as it does in Quake and does not get up again.
   g.falls[0] = {162, 172};
@@ -219,6 +220,7 @@ RtcwGuest guest_of(std::string_view game, std::string_view name) {
     return g;
   }
   g.gibbed = q2_gibs::kTornApart;
+  if (name == "monster_parasite") g.strand = "models/monsters/parasite/segment/tris.md2";
   for (const q2_gibs::Line& l : q2_gibs::plan_of(q2_gibs::set_of(name)).lines)
     if (l.count > 0) g.pieces.emplace_back(q2_gibs::kPieceModels[l.piece]);
   return g;
