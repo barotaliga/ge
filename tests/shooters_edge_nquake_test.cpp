@@ -167,6 +167,7 @@ TEST(the_pack_turned_on_in_play_changes_the_defaults_alone) {
   CHECK(c.binds().get(con::BindMode::game, "w") == "+jump");
   CHECK(value("r_muzzleflash") == 0 && value("cl_maxfps") == 308);  // the pack's
   CHECK(c.cvars().find("r_muzzleflash")->is_default());
+  CHECK(c.cvars().find("r_muzzleflash")->shipped_by == "nQuake");
   CHECK(c.cvars().find("r_muzzleflash")->scoped.empty());
   const std::string saved = c.save_text();
   CHECK_MSG(saved.find("muzzleflash") == std::string::npos, saved);
@@ -175,6 +176,33 @@ TEST(the_pack_turned_on_in_play_changes_the_defaults_alone) {
   c.execute("r_muzzleflash 1");  // theirs from here on, though the game's own files said 1 too
   CHECK(value("r_muzzleflash") == 1);
   CHECK(c.save_text().find("r_muzzleflash") != std::string::npos);
+}
+
+// An older save kept nQuake's values as the player's (`seta id1:<name>`). With the pack off they
+// go; another value, and the same one chosen since (`set id1:<name>`), stay.
+TEST(what_an_older_save_kept_of_the_pack_goes_while_it_is_off) {
+  con::Console c;
+  player_console(c);
+  for (const char* name : {"r_muzzleflash", "v_bob", "cl_maxfps"})
+    c.cvars().add({.name = name, .fallback = "1", .flags = con::kArchive});
+  c.cvars().add_synonym("cl_muzzleflash", "r_muzzleflash");
+  c.cvars().set_scope("id1");
+  c.append("seta id1:r_muzzleflash 0", con::Source::local, {"config.cfg", 1});
+  c.append("set id1:cl_maxfps 308", con::Source::local, {"config.cfg", 2});
+  c.append("seta id1:v_bob 0.7", con::Source::local, {"config.cfg", 3});
+  (void)c.run();
+  const auto value = [&c](std::string_view name) { return c.cvars().find(name)->number; };
+  CHECK(value("r_muzzleflash") == 0 && value("cl_maxfps") == 308 && value("v_bob") == 0.7);
+  cl::NquakePreset p;
+  p.check(c);
+  CHECK(value("r_muzzleflash") == 1 && value("cl_maxfps") == 308 && value("v_bob") == 0.7);
+  c.append("seta id1:r_muzzleflash 0", con::Source::local, {"config.cfg", 1});
+  (void)c.run();
+  p.check(c);  // once a reading of the player's files, not once a frame
+  CHECK(value("r_muzzleflash") == 0);
+  p.under_player(c, {});
+  p.check(c);
+  CHECK(value("r_muzzleflash") == 1);
 }
 
 // Another game's settings run with Quake's setting held in the shared config: the pack stays out of
