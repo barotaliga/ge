@@ -75,9 +75,11 @@ Looks quake() {
   all.push_back(of_quake(Id::super_shotgun, "super shotgun", "progs/g_shot.mdl", "inv_sshotgun"));
   all.push_back(of_quake(Id::nailgun, "nailgun", "progs/g_nail.mdl", "inv_nailgun"));
   all.back().missile = "progs/spike.mdl";
+  all.back().ball = RtcwWornBall::kNail;
   all.back().walls = nail_ends();
   all.push_back(of_quake(Id::super_nailgun, "super nailgun", "progs/g_nail2.mdl", "inv_snailgun"));
   all.back().missile = "progs/s_spike.mdl";
+  all.back().ball = RtcwWornBall::kNail;
   all.back().walls = nail_ends();
   all.push_back(
       of_quake(Id::grenade_launcher, "grenade launcher", "progs/g_rock.mdl", "inv_rlaunch"));
@@ -232,6 +234,8 @@ Looks quake2() {
     l.held = "models/weapons/g_" + file;
     l.icon = std::string("pics/w_").append(row.icon).append(".pcx");
     l.missile = row.missile;
+    if (row.missile == kBolt) l.ball = RtcwWornBall::kBolt;
+    if (row.id == gc::Q2ArmId::bfg) l.ball = RtcwWornBall::kCannon;
     l.fire = sound(row.fire);
     l.hum = sound(row.hum);
     l.flight = sound(row.flight);
@@ -313,12 +317,14 @@ Looks arena() {
   all.back().hums_held = true;
   all.push_back(of_arena(gc::kQ3PlasmaGun, "plasma gun", "plasma", "plasma", kPale));
   all.back().missile = gc::kQ3PlasmaGlow;
+  all.back().ball = RtcwWornBall::kPlasma;
   all.back().glows = true;
   all.back().shines = kPale;
   all.back().flight = sound("weapons/plasma/lasfly.wav");
   all.back().walls = {sound(gc::kQ3PlasmaHitSound)};
   all.push_back(of_arena(gc::kQ3Bfg, "bfg10k", "bfg", "bfg", {1, 0.7f, 1}));
   all.back().missile = "models/weaphits/bfg.md3";
+  all.back().ball = RtcwWornBall::kGreatPlasma;
   all.back().shines = {1, 0.7f, 1};
   all.back().hum = sound("weapons/bfg/bfg_hum.wav");
   all.back().hums_held = true;

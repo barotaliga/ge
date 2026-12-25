@@ -274,6 +274,11 @@ struct RemixFiles {
   // True while the server reads the other game's files: wearing, or `cr_monsters` naming the other
   // game (its monsters' models and sounds).
   bool from_files() const { return wearing() || (!monsters.empty() && monsters != played); }
+  // Where a level's world and its models are read: the remix's `files` for another game's map
+  // (`theirs`) or while the server names models of another game's, else the game's `own`.
+  const SearchPath& level_from(const SearchPath& own, bool theirs) const {
+    return state.on && (theirs || from_files()) ? files : own;
+  }
   // True while a sound may be heard from the other game's files: wearing, or `cr_sounds` naming it.
   bool heard_from_files() const { return wearing() || (!heard.empty() && heard != played); }
   // How many of the first sources the game heard owns (DemoSounds::hear_as's `theirs`): the other

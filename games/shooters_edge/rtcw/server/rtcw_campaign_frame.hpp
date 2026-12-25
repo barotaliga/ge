@@ -267,33 +267,43 @@ struct RtcwCompany {
 
 // The older game's monster a character stands as (rtcw_campaign_guest.hpp; ms of level time).
 struct RtcwGuestNow {
-  ge::shooter::Vec3f aim;   // where its next shot goes, once taken
-  int32_t guest = 0;        // which (rtcw_worn_casts.hpp); 0: it is itself
-  int32_t attack = -1;      // the attack under way
-  int32_t began_at = 0;     // it began
-  int32_t loop_at = 0;      // the first shot of the loop it is in
-  int32_t loops = 0;        // how many it has been round again
-  int32_t shots = 0;        // gone in this loop
-  int32_t shots_all = 0;    // of so many
-  int32_t recovers_at = 0;  // its last shot is over; 0: not yet
-  int32_t asked_at = 0;     // it last asked itself whether to attack
-  int32_t ready_at = 0;     // it does not shoot again before
-  int32_t feels_at = 0;     // nor cry out again
-  int32_t flinched_at = 0;
-  int32_t flinches_till = 0;
-  int32_t flinch_first = 0, flinch_last = -1;  // the frames of it
-  int32_t falls = 0;                           // which of its deaths it dies
-  float gait = 0;                              // ms into its walk, run or stand
-  bool aimed = false;                          // `aim` is taken
-  bool landed = false;                         // a blow of this attack struck
-  bool leapt = false;                          // it is in the air
+  // The attack in hand, named as the older games' shared code names it (rtcw_guest_acts.hpp); its
+  // times are seconds of level time.
+  int32_t attack = -1;      // which; -1: none
+  int32_t burst_frame = 0;  // the step it is at
+  int32_t loops = 0;        // how many it has been round again; a shambler's claw
+  bool aimed = false;       // `aim_at` is taken
+  bool struck = false;      // a blow of it struck
+  bool leapt = false;       // it is in the air
+  double fire_at = 0, burst_until = 0, busy_until = 0;
+  double attack_finished = 0;  // it does not shoot again before
+  ge::shooter::Vec3f aim_at;
+
+  int32_t guest = 0;       // which (rtcw_worn_casts.hpp); 0: it is itself
+  int32_t thought_at = 0;  // ms: the last tenth of its attack
+  int32_t asked_at = 0;    // it last asked itself whether to attack
+  int32_t feels_at = 0;    // it does not cry out again before
+  float strides = 0;       // it goes at him this fast, units a second
+  // The run of frames it is in the middle of, an attack's or a flinch's; `last` under 0: none.
+  int32_t run_first = 0, run_last = -1, run_frame = 0;
+  int32_t held = -1;     // the frame it holds while its shots go
+  int32_t posed_at = 0;  // ms: the frame was last changed
+  int32_t falls = 0;     // which of its deaths it dies
+  bool bursts = false;   // it came apart, `fell_by` how hard by its game's own measure
+  int32_t fell_by = 0;
+  float gait = 0;  // ms into its walk, run or stand
 };
 
-// A guest's shot to be let go, for the game to do after each frame.
+// What a guest let go, for the game to do after each frame. The lines of one shot come one after
+// another.
 struct RtcwGuestShot {
+  enum class What : uint8_t { kRound, kRail, kStroke, kTongue, kSent };
+  What what = What::kRound;
   int32_t slot = 0;
-  int32_t attack = 0;
-  ge::shooter::Vec3f aim;
+  int32_t attack = 0;            // kSent: which sent it
+  int32_t damage = 0;            // a line's
+  float reach = 0;               // a line's; 0: as far as a round goes
+  ge::shooter::Vec3f from, way;  // kTongue: `way` is where it ends
 };
 
 // The door a character waits for (rtcw_campaign_doorway.hpp).

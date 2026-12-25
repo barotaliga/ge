@@ -439,6 +439,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
   std::vector<CacheSkins> cache_skins;  // asked of the cache together, after the list
   // The skins drawn from the game's pictures: the morph model and its pack's own skin.
   std::vector<std::pair<size_t, gr::MorphSkin>> stood_in;
+  std::vector<uint32_t> only_picture;  // those whose model has no skin of its own to go back to
   std::vector<gr::SpriteFrame>& frames = m.frames;
   const BothPalettes both = read_both_palettes(files);  // under a remix, each sprite in its own
   std::set<std::string> refused;
@@ -657,6 +658,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
         if (s == 0) k.glow_share = models::glow_colour(morphs.back().skin, k.glow_rgb);
         if (s < opened.skins.size() && opened.skins[s].width > 0) {
           stood_in.emplace_back(morphs.size() - 1, morphs.back().skin);
+          if (model.skins.empty()) only_picture.push_back(uint32_t(morphs.size() - 1));
           stand_in_skin(morphs.back().skin, opened.skins[s]);
           any_stand_in = true;
         }
@@ -755,8 +757,9 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
   m.own_sheets.push_back(own_picture);
   std::erase(m.own_sheets, ModelKind::kNone);
   if (!stood_in.empty()) {
-    // The game's pictures are drawn only when the atlas holds them all; else the packs' own.
-    if (!fit_atlas(morphs, m.own_sheets)) {
+    // The game's pictures are drawn only when the atlas holds them all; else the packs' own. A
+    // model with no other picture has its own made smaller first.
+    if (!fit_full_colour(morphs, m.own_sheets, only_picture)) {
       for (auto& [at, own] : stood_in) morphs[at].skin = std::move(own);
       ge::core::output::status("shooters_edge: the models' skin pictures do not fit the " +
                                std::to_string(gr::kMorphAtlasSize) +
@@ -785,7 +788,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
     }
   if (most_verts > 0) list_fallen_pool(morphs, most_verts, most_indices, m.fallen);
   // Ours halved once more is better than no model at all.
-  if (!fit_atlas(morphs, m.own_sheets, 2))
+  if (!fit_atlas(morphs, m.own_sheets, 2) && !fit_full_colour(morphs, m.own_sheets, only_picture))
     ge::core::output::status("shooters_edge: the models' skins do not fit the atlas");
   for (std::vector<ModelKind>* kinds : {&m.kinds, &m.figure_kinds})
     for (ModelKind& k : *kinds)

@@ -264,15 +264,15 @@ std::vector<std::string> type_answer(const Console& c, std::string_view name,
     return out;
   }
   if (const Cvar* v = c.cvars().find(n)) {
-    out.push_back(v->name + " is a setting: " + in_quotes(v->value) + " (default " +
-                  in_quotes(v->game_default()) + ").");
+    out.push_back(v->name + " is a setting: " + in_quotes(v->value) + " (" + default_text(*v) +
+                  ").");
     out.push_back(cat({"It takes ", range_text(*v), "."}));
     // Its values and what each does, the one it holds now marked (help's lines).
     std::vector<ValueEntry> values;
     if (parse_values(v->values, values))
       for (const ValueEntry& e : values)
-        out.push_back(
-            cat({pattern_fits(e.pattern, v->value) ? "> " : "  ", e.pattern, ": ", e.meaning}));
+        out.push_back(cat({pattern_fits(e.pattern, v->value) ? "> " : "  ", e.pattern, ": ",
+                           e.meaning, default_mark(*v, e)}));
     const std::vector<std::string> by = setters(c, v->name);
     if (!by.empty()) out.push_back("Set by " + listed(by) + ".");
     return out;

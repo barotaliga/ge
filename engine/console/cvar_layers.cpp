@@ -101,20 +101,22 @@ int Cvars::drop_layer(std::string_view layer) {
       rest.pop_back();
       const uint32_t revision = c->revision;
       std::map<std::string, std::string> scoped = std::move(c->scoped);  // the player's, kept
+      std::set<std::string> scoped_chosen = std::move(c->scoped_chosen);
       std::string common = std::move(c->common);
       *c = *was;
       c->scoped = std::move(scoped);
+      c->scoped_chosen = std::move(scoped_chosen);
       c->common = std::move(common);
       c->earlier = std::move(rest);
       if (keep) {
         store(*c, value);
         c->explicit_set = true;
         c->default_chosen = chosen || (c->value == c->fallback && c->fallback != fallback);
-        c->shipped.reset();
+        forget_shipped(*c);
         c->said = said;
       } else if (left_by_files(*c, player_value(*c, scope_))) {
         put_back(*c);
-        c->shipped.reset();
+        forget_shipped(*c);
       }
       c->revision = revision + 1;
       write_fields(*c);
@@ -143,19 +145,37 @@ const std::string& player_value(const Cvar& c, const std::string& scope) {
   return !c.implied_by.empty() ? c.below : c.has_latched ? c.latched : c.value;
 }
 
+namespace {
+
+// As numbers when both are, else to the letter: a name's capitals are the player's.
+bool same_text(std::string_view a, std::string_view b) {
+  double x = 0, y = 0;
+  return a == b || (parse_number(a, x) && parse_number(b, y) && x == y);
+}
+
+}  // namespace
+
 bool left_by_files(const Cvar& c, std::string_view value) {
-  // As numbers when both are, else to the letter: a name's capitals are the player's.
   const auto is = [value](const std::optional<std::string>& said) {
-    double x = 0, y = 0;
-    return said && (*said == value || (parse_number(*said, x) && parse_number(value, y) && x == y));
+    return said && same_text(*said, value);
   };
   return is(c.shipped) && !is(c.said);
+}
+
+void Cvars::forget_shipped(Cvar& c) {
+  c.shipped.reset();
+  c.shipped_by.clear();
+  c.shipped_under.clear();
 }
 
 void Cvars::mark_said(Cvar& c, std::string_view text) {
   if (applying_) return;  // a scope's own value, not the common one
   if (defaults_) {
+    const std::string under = c.own_default();
     c.shipped = std::string(text);
+    const bool pack = !pack_.empty() && !same_text(text, under);
+    c.shipped_by = pack ? pack_ : std::string();
+    c.shipped_under = pack ? under : std::string();
   } else if (config_ || noting_said_) {
     c.said = std::string(text);
   }
@@ -197,10 +217,18 @@ void Cvars::begin_defaults() {
       put_back(*c);
     else if (c->explicit_set && value == c->fallback && c->shipped.value_or(value) != value)
       c->default_chosen = true;  // the player's choice over that game's: said still
-    c->shipped.reset();
+    forget_shipped(*c);
     c->said.reset();
   }
   defaults_ = true;
+  pack_.clear();
+}
+
+void Cvars::keep_defaults() {
+  defaults_ = false;
+  pack_.clear();
+  for (auto& c : all_)
+    if (c->shipped && !c->retired) drop_leftover(scope_, c->name, c->game_default());
 }
 
 // SCOPES (cvar.hpp).
@@ -230,7 +258,7 @@ void Cvars::set_scope(std::string_view scope) {
 }
 
 SetResult Cvars::set_scoped(std::string_view scope, std::string_view name, std::string_view value,
-                            Source source) {
+                            Source source, bool chosen) {
   Cvar* c = find(name);
   if (c == nullptr) return SetResult::unknown;
   const std::string key = lower(scope);
@@ -239,7 +267,15 @@ SetResult Cvars::set_scoped(std::string_view scope, std::string_view name, std::
     c->unlisted = std::string(value);
     return SetResult::unlisted;
   }
+  if (!chosen && key == scope_ && c->shipped && same_text(*c->shipped, value)) {  // LEFTOVERS
+    unset_scoped(key, name);
+    return SetResult::same;
+  }
   if (c->scoped.empty()) c->common = c->value;
+  if (chosen)
+    c->scoped_chosen.insert(key);
+  else
+    c->scoped_chosen.erase(key);
   c->scoped[key] = std::string(value);
   if (key != scope_) return SetResult::changed;  // kept for when that game loads
   applying_ = true;
@@ -247,6 +283,16 @@ SetResult Cvars::set_scoped(std::string_view scope, std::string_view name, std::
   applying_ = false;
   c->scoped[key] = c->value;  // as stored: clamped, normalised
   return r;
+}
+
+bool Cvars::drop_leftover(std::string_view scope, std::string_view name, std::string_view value) {
+  const Cvar* c = find(name);
+  if (c == nullptr) return false;
+  const std::string key = lower(scope);
+  const auto it = c->scoped.find(key);
+  if (it == c->scoped.end() || c->scoped_chosen.count(key) != 0 || !same_text(it->second, value))
+    return false;
+  return unset_scoped(key, name);
 }
 
 bool Cvars::unset_scoped(std::string_view scope, std::string_view name) {

@@ -71,6 +71,26 @@ TEST(the_weapon_in_hand_shows_its_one_count) {
   CHECK(l.bar.memory.bar_since == 0);
 }
 
+TEST(weapons_told_by_number_need_no_slots) {
+  hud::Status st;
+  st.lent.set = true;
+  st.lent.carried = 1U << 2 | 1U << 5;
+  st.lent.in_hand = 5;
+  st.lent.held[2] = in_hand("knife");
+  st.lent.held[5] = in_hand("mp40");
+  st.lent.held[6] = in_hand("luger");  // known, not carried
+  st.lent.ammo[2] = -1;
+  st.lent.ammo[5] = 32;
+  cl::RtcwLentBar bar;
+  bar.step(st, {}, {}, 1);
+  CHECK(bar.player.weapon == gc::kRtcwWeaponMp40 && bar.worn.rounds == 32);
+  const auto has = [&](int32_t w) { return (bar.player.weapons[w / 32] >> w % 32 & 1) != 0; };
+  CHECK(has(gc::kRtcwWeaponKnife) && has(gc::kRtcwWeaponMp40) && !has(gc::kRtcwWeaponLuger));
+  st.lent.in_hand = 2;
+  bar.step(st, {}, {}, 2);
+  CHECK(bar.player.weapon == gc::kRtcwWeaponKnife && bar.worn.rounds == -1);
+}
+
 TEST(what_is_picked_up_is_named_and_the_centre_is_told) {
   Lent l;
   l.at(1);

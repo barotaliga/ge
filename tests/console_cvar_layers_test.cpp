@@ -10,6 +10,7 @@
 #include "console/catalog.hpp"
 #include "console/console.hpp"
 #include "console/cvar.hpp"
+#include "console/words.hpp"
 #include "temp_dir.hpp"
 
 using namespace ge::console;
@@ -237,8 +238,8 @@ TEST(a_games_own_value_stands_over_the_common_one_in_a_config_in_any_order) {
   CHECK(c.cvars().find("sensitivity")->value == "3");  // another game's: kept for it
   const std::string text = c.save_text();
   CHECK_MSG(text.find("\ngamma \"0.5\"") != std::string::npos, text);
-  CHECK(text.find("seta second:gamma \"0.9\"") != std::string::npos);
-  CHECK(text.find("seta first:sensitivity \"7\"") != std::string::npos);
+  CHECK(text.find("set second:gamma \"0.9\"") != std::string::npos);
+  CHECK(text.find("set first:sensitivity \"7\"") != std::string::npos);
   CHECK(c.save_text({.scopes = [](std::string_view s) {
            return s == "first";
          }}).find("second:gamma") == std::string::npos);
@@ -319,6 +320,73 @@ TEST(a_typed_value_replaces_the_loaded_games_own_however_it_is_typed) {
   CHECK(c.cvars().find("size")->value == "3" && c.cvars().find("size")->scoped.empty());
 }
 
+// A settings pack is a layer of defaults: the player's own stands over it by any name and through
+// a restart, and what an older save wrote of the pack's as the player's is dropped.
+TEST(a_settings_pack_is_a_layer_of_defaults_under_the_player) {
+  const auto start = [](Console& c, const std::string& saved, bool pack) {
+    c.cvars().add({.name = "flash",
+                   .fallback = "1",
+                   .flags = kArchive,
+                   .help = "The flash.",
+                   .values = "0: off; 1: on; 2: soft"});
+    c.cvars().set_scope("second");
+    c.cvars().set_layer("game:second");
+    c.cvars().add_synonym("cl_flash", "flash");
+    c.cvars().set_layer("engine");
+    c.cvars().begin_defaults();
+    if (pack) {
+      c.cvars().defaults_from("Pack");
+      c.append("cl_flash 0\n", Source::local, {"pack.cfg", 1});
+      c.run();
+    }
+    c.cvars().keep_defaults();
+    c.append(saved, Source::local, {"config.cfg", 1});
+    c.run();
+  };
+  const auto flash = [](Console& c) -> const Cvar& { return *c.cvars().find("flash"); };
+  Console c(false);
+  start(c, "", true);
+  CHECK(flash(c).value == "0" && flash(c).own_default() == "1" && flash(c).scoped.empty());
+  const auto first = [&flash](Console& on) { return cvar_answer(flash(on))[0]; };
+  CHECK_MSG(first(c) == "\"flash\" is \"0\" (Pack default, default \"1\")", first(c));
+  const std::vector<std::string> all = cvar_answer(flash(c));
+  CHECK(all[4] == "> 0: off (Pack default)" && all[5] == "  1: on (default)");
+  CHECK(all[6] == "  2: soft");
+  // Typed by either name, saved and read back, with the pack and without it.
+  for (const char* line : {"flash 1", "cl_flash 1", "game:flash 1"}) {
+    Console now(false);
+    start(now, "", true);
+    now.append(line, Source::local, {"console", 0});
+    now.run();
+    CHECK_MSG(first(now) == "\"flash\" is \"1\" (default, Pack default \"0\")", first(now));
+    for (const bool pack : {true, false}) {
+      Console later(false);
+      start(later, now.save_text({.setting_changes = true}), pack);
+      CHECK_MSG(flash(later).value == "1", line);
+    }
+  }
+  // The pack's own value typed for this game alone is a choice, kept over the common one.
+  c.execute("flash 2");
+  CHECK_MSG(first(c) == "\"flash\" is \"2\" (default \"1\", Pack default \"0\")", first(c));
+  c.execute("game:flash 0");
+  Console kept(false);
+  start(kept, c.save_text(), true);
+  CHECK(flash(kept).value == "0" && flash(kept).common == "2");
+
+  // An older save's line of the pack's value: no choice, with the pack on; with it off the program
+  // says what the pack would give.
+  const std::string old = "set flash \"1\"\nseta second:flash \"0\"\n";
+  Console on(false);
+  start(on, old, true);
+  CHECK(flash(on).value == "1" && flash(on).scoped.empty());
+  Console off(false);
+  start(off, old, false);
+  CHECK(flash(off).value == "0");
+  CHECK(!off.cvars().drop_leftover("second", "flash", "2"));
+  CHECK(off.cvars().drop_leftover("second", "cl_flash", "0"));
+  CHECK(flash(off).value == "1");
+}
+
 TEST(a_named_save_under_a_game_is_a_pair_and_exec_reads_both) {
   const std::filesystem::path dir =
       std::filesystem::temp_directory_path() / "ge_console_cvar_layers_pair_test";
@@ -344,7 +412,7 @@ TEST(a_named_save_under_a_game_is_a_pair_and_exec_reads_both) {
                 common.find("first:gamma") != std::string::npos &&
                 common.find("baseq2:gamma") == std::string::npos,
             common);
-  CHECK_MSG(own.find("seta baseq2:gamma \"0.9\"") != std::string::npos &&
+  CHECK_MSG(own.find("set baseq2:gamma \"0.9\"") != std::string::npos &&
                 own.find("seta gamma") == std::string::npos,
             own);
   Console d(false);

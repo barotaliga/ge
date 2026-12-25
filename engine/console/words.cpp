@@ -191,10 +191,28 @@ std::string related_line(std::string_view related) {
   return out;
 }
 
+// Whether a pattern is one value written out, not a range, a list or a stand-in.
+bool literal(std::string_view pattern) {
+  return pattern != "N" && pattern != "TEXT" && pattern.find("..") == std::string_view::npos &&
+         pattern.find(' ') == std::string_view::npos;
+}
+
+// The answer's words on the default: `default` alone when the value is it, else the default's
+// value; a pack's beside the setting's own, the one that stands first.
+std::string default_state(const Cvar& cvar) {
+  if (cvar.shipped_by.empty()) return cvar.is_default() ? "default" : default_text(cvar);
+  const std::string theirs = cvar.shipped_by + " default";
+  if (cvar.is_default()) return theirs + ", default \"" + cvar.own_default() + "\"";
+  if (cvar.value == cvar.own_default())
+    return "default, " + theirs + " \"" + cvar.game_default() + "\"";
+  return default_text(cvar);
+}
+
 // The answer's body after its first line: a blank line, the help, a blank line, the values (the
 // entry `current` fits first marked, when `mark`), and the related names after a blank line.
 void answer_body(std::vector<std::string>& out, std::string_view help, std::string_view values,
-                 std::string_view related, std::string_view current, bool mark, int detail) {
+                 std::string_view related, std::string_view current, bool mark, int detail,
+                 const Cvar* cvar = nullptr) {
   if (detail <= 0) return;
   if (!help.empty()) {
     out.emplace_back();
@@ -208,7 +226,8 @@ void answer_body(std::vector<std::string>& out, std::string_view help, std::stri
     for (const ValueEntry& e : entries) {
       const bool now = mark && !marked && pattern_fits(e.pattern, current);
       marked = marked || now;
-      out.push_back(std::string(now ? "> " : "  ") + e.pattern + ": " + e.meaning);
+      out.push_back(std::string(now ? "> " : "  ") + e.pattern + ": " + e.meaning +
+                    (cvar != nullptr ? default_mark(*cvar, e) : std::string()));
     }
   }
   if (const std::string line = related_line(related); !line.empty()) {
@@ -219,14 +238,26 @@ void answer_body(std::vector<std::string>& out, std::string_view help, std::stri
 
 }  // namespace
 
+std::string default_text(const Cvar& cvar) {
+  return "default \"" + cvar.own_default() + "\"" +
+         (cvar.shipped_by.empty()
+              ? std::string()
+              : ", " + cvar.shipped_by + " default \"" + cvar.game_default() + "\"");
+}
+
+std::string default_mark(const Cvar& cvar, const ValueEntry& entry) {
+  if (cvar.shipped_by.empty() || !literal(entry.pattern)) return "";
+  if (pattern_fits(entry.pattern, cvar.game_default())) return " (" + cvar.shipped_by + " default)";
+  const bool said = entry.meaning.find("the default)") != std::string::npos;
+  return !said && pattern_fits(entry.pattern, cvar.own_default()) ? " (default)" : "";
+}
+
 std::vector<std::string> cvar_answer(const Cvar& cvar, std::string_view shown_name, int detail) {
   const std::string name = shown_name.empty() ? cvar.name : std::string(shown_name);
   std::vector<std::string> out;
-  out.push_back("\"" + name + "\" is \"" + cvar.value + "\"" +
-                (cvar.is_default() ? std::string(" (default)")
-                                   : " (default \"" + cvar.game_default() + "\")") +
+  out.push_back("\"" + name + "\" is \"" + cvar.value + "\"" + " (" + default_state(cvar) + ")" +
                 (cvar.has_latched ? " (latched \"" + cvar.latched + "\")" : std::string()));
-  answer_body(out, cvar.help, cvar.values, cvar.related, cvar.value, true, detail);
+  answer_body(out, cvar.help, cvar.values, cvar.related, cvar.value, true, detail, &cvar);
   return out;
 }
 
@@ -320,10 +351,7 @@ std::string stated_default(std::string_view values) {
     std::string inside = e.meaning.substr(open + 1, at - open - 1);
     while (!inside.empty() && inside.back() == ' ') inside.pop_back();
     if (!inside.empty()) return inside;  // "(10 the default)"
-    const bool literal = e.pattern != "N" && e.pattern != "TEXT" &&
-                         e.pattern.find("..") == std::string::npos &&
-                         e.pattern.find(' ') == std::string::npos;
-    if (!literal) return "";
+    if (!literal(e.pattern)) return "";
     return e.pattern == "\"\"" ? "" : e.pattern;  // "1: normal (the default)"
   }
   return "";

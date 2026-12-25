@@ -131,8 +131,39 @@ TEST(a_rocket_in_flight_trails_over_the_stretch_it_flew_and_leaves_none_of_this_
   CHECK(told(fx, Left::kRocketTrail2) == 1);
   CHECK(std::abs(fx.effects.at(0).end.x - 50) < 0.01f && fx.effects.at(0).at.x == 100);
   std::vector<cl::RtcwSceneFlight> own;
-  cl::rtcw_own_flights(scene.flights, {}, &own);
+  cl::rtcw_own_flights(scene.flights, scene.worn, {}, &own);
   CHECK(own.size() == 1 && own.at(0).trail == cl::RtcwTrailKind::kNone);
+}
+
+TEST(a_bolt_is_a_ball_of_light_in_the_modern_look_and_its_own_picture_in_the_classic_one) {
+  cl::RtcwScene scene = scene_of("q2", "blaster");
+  if (scene.worn == nullptr) return;
+  cl::RtcwSceneFlight f;
+  f.entity = 80;
+  f.worn = scene.figures[0].weapon;
+  scene.flights = {f};
+  cl::DemoFx fx;
+  tell(scene, fx);
+  CHECK(fx.missiles.size() == 1 && fx.missiles.at(0).bolt && !fx.missiles.at(0).trail_only);
+  std::vector<cl::RtcwSceneFlight> own;
+  cl::rtcw_own_flights(scene.flights, scene.worn, {}, &own);
+  CHECK(own.size() == 1);
+  cl::rtcw_own_flights(scene.flights, scene.worn, {.trails = true}, &own);
+  CHECK(own.empty());  // nor its light: the shared ball brings one
+}
+
+TEST(a_plasma_ball_trails_with_the_shared_effects_and_keeps_its_own_games_light) {
+  cl::RtcwScene scene = scene_of("q3", "plasma gun");
+  if (scene.worn == nullptr) return;
+  cl::RtcwSceneFlight f;
+  f.worn = scene.figures[0].weapon;
+  scene.flights = {f};
+  cl::DemoFx fx;
+  tell(scene, fx);
+  CHECK(fx.missiles.size() == 1 && fx.missiles.at(0).plasma && fx.missiles.at(0).trail_only);
+  std::vector<cl::RtcwSceneFlight> own;
+  cl::rtcw_own_flights(scene.flights, scene.worn, {.trails = true}, &own);
+  CHECK(own.size() == 1);
 }
 
 TEST(a_railgun_lays_one_rail_a_shot) {

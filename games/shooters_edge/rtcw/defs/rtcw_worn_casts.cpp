@@ -1,27 +1,26 @@
 // Quake's and Quake II's monsters in the place of this game's enemies (rtcw_worn_casts.hpp).
 //
-// ge:summary Which older game's monster stands for which character, its row and how it decides
+// ge:summary Which older game's monster stands for which character, its row and Quake's choice
 // ge:keywords rtcw classic-remix sv_monsters worn-casts guest-table guest-attacks stand-in
 // ge:skill classic shooter
 // ge:test tests/rtcw_worn_casts_test.cpp
 #include "shooters_edge/rtcw/defs/rtcw_worn_casts.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <vector>
 
 #if SE_BUILT_Q1
+#include "shooters_edge/q1/defs/q1_monster_deaths.hpp"
 #include "shooters_edge/q1/defs/q1_monster_kinds.hpp"
 #include "shooters_edge/q1/defs/q1_monster_mind.hpp"
-#include "shooters_edge/q1/defs/q1_muzzles.hpp"
 #endif
 #if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_arms.hpp"
+#include "shooters_edge/q2/defs/q2_gib_rules.hpp"
 #include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/defs/q2_monster_mind.hpp"
 #include "shooters_edge/q2/defs/q2_monster_pain_rules.hpp"
 #include "shooters_edge/q2/defs/q2_monster_poses.hpp"
-#include "shooters_edge/q2/defs/q2_muzzles.hpp"
 #endif
 
 namespace ge::classic {
@@ -69,45 +68,32 @@ using Guests = std::vector<RtcwGuest>;
 
 namespace ro = roster;
 
-// What the rosters leave to their own games: what is heard and what flies, by the attack's number.
+// What the rosters leave to Quake II itself: what is heard and what flies, by the attack's number.
 struct Voiced {
   std::string_view guest, cry, shot, model;
   int32_t attack;
-  int32_t flash = 0;  // Quake II's place for the gun (q2_muzzles.hpp)
 };
 constexpr std::string_view kBolt = "models/objects/laser/tris.md2";
 constexpr std::string_view kGrenade = "models/objects/grenade/tris.md2";
 constexpr std::string_view kRocket = "models/objects/rocket/tris.md2";
 constexpr Voiced kVoiced[] = {
-    {"monster_army", "", "soldier/sattck1.wav", "", 2},
-    {"monster_enforcer", "", "enforcer/enfire.wav", "progs/laser.mdl", 2},
-    {"monster_hell_knight", "hknight/slash1.wav", "", "", 0},
-    {"monster_hell_knight", "", "hknight/attack1.wav", "progs/k_spike.mdl", 2},
-    {"monster_ogre", "ogre/ogsawatk.wav", "", "", 0},
-    {"monster_ogre", "", "weapons/grenade.wav", "progs/grenade.mdl", 2},
-    {"monster_zombie", "", "zombie/z_shot1.wav", "progs/zom_gib.mdl", 2},
-    {"monster_knight", "knight/sword1.wav", "", "", 0},
-    {"monster_demon1", "", "demon/dhit2.wav", "", 0},
-    {"monster_demon1", "demon/djump.wav", "", "", 2},
-    {"monster_shambler", "shambler/melee1.wav", "shambler/smack.wav", "", 0},
-    {"monster_shambler", "shambler/sattck1.wav", "shambler/sboom.wav", "", 2},
-    {"monster_soldier_light", "", "soldier/solatck2.wav", kBolt, 2, 39},
-    {"monster_soldier", "", "soldier/solatck1.wav", "", 2, 41},
-    {"monster_soldier_ss", "", "soldier/solatck3.wav", "", 2, 43},
+    {"monster_soldier_light", "", "soldier/solatck2.wav", kBolt, 2},
+    {"monster_soldier", "", "soldier/solatck1.wav", "", 2},
+    {"monster_soldier_ss", "", "soldier/solatck3.wav", "", 2},
     {"monster_infantry", "", "infantry/melee2.wav", "", 0},
-    {"monster_infantry", "infantry/infatck3.wav", "infantry/infatck1.wav", "", 2, 26},
-    {"monster_gunner", "gunner/gunatck1.wav", "gunner/gunatck2.wav", "", 2, 45},
-    {"monster_gunner", "", "gunner/gunatck3.wav", kGrenade, 3, 53},
+    {"monster_infantry", "infantry/infatck3.wav", "infantry/infatck1.wav", "", 2},
+    {"monster_gunner", "gunner/gunatck1.wav", "gunner/gunatck2.wav", "", 2},
+    {"monster_gunner", "", "gunner/gunatck3.wav", kGrenade, 3},
     {"monster_chick", "", "chick/chkatck3.wav", "", 0},
-    {"monster_chick", "chick/chkatck1.wav", "chick/chkatck2.wav", kRocket, 2, 57},
+    {"monster_chick", "chick/chkatck1.wav", "chick/chkatck2.wav", kRocket, 2},
     {"monster_parasite", "parasite/paratck1.wav", "", "", 2},
     {"monster_mutant", "", "mutant/mutatck2.wav", "", 0},
     {"monster_mutant", "mutant/mutsght1.wav", "", "", 2},
     {"monster_gladiator", "gladiator/melee1.wav", "gladiator/melee2.wav", "", 0},
-    {"monster_gladiator", "", "gladiator/railgun.wav", "", 2, 61},
-    {"monster_tank", "", "tank/tnkatck3.wav", kBolt, 2, 1},
-    {"monster_tank", "", "tank/tnkatck1.wav", kRocket, 3, 23},
-    {"monster_tank", "", "tank/tnkatk2a.wav", "", 4, 4},
+    {"monster_gladiator", "", "gladiator/railgun.wav", "", 2},
+    {"monster_tank", "", "tank/tnkatck3.wav", kBolt, 2},
+    {"monster_tank", "", "tank/tnkatck1.wav", kRocket, 3},
+    {"monster_tank", "", "tank/tnkatk2a.wav", "", 4},
 };
 
 constexpr std::string_view text(const char* t) { return t == nullptr ? "" : t; }
@@ -118,7 +104,6 @@ constexpr int32_t whole(float v) {  // the nearest, for what is never below 0
 constexpr int32_t ms(float seconds) { return whole(seconds * 1000); }
 
 constexpr int32_t kFrameMs = 100;
-constexpr float kFar = 8192;  // the rosters give a spread at this distance
 
 // It bursts, marks and kills as what this game's `weapon` sends does.
 void goes_as(RtcwCharge& c, int32_t weapon) {
@@ -163,72 +148,14 @@ RtcwCharge charge_of(const ro::Attack& a, bool quake) {
   return c;
 }
 
-// How what the rosters name strikes; what is not here does nothing of its own.
-struct Strikes {
-  ro::Fire fire;
-  RtcwGuestHit hit;
-};
-constexpr Strikes kStrikes[] = {
-    {ro::Fire::club, RtcwGuestHit::kBlow},    {ro::Fire::leap, RtcwGuestHit::kLeap},
-    {ro::Fire::bolt, RtcwGuestHit::kSent},    {ro::Fire::grenade, RtcwGuestHit::kSent},
-    {ro::Fire::rockets, RtcwGuestHit::kSent}, {ro::Fire::pellets, RtcwGuestHit::kLines},
-    {ro::Fire::burst, RtcwGuestHit::kLines},  {ro::Fire::guns, RtcwGuestHit::kLines},
-    {ro::Fire::rail, RtcwGuestHit::kLines},   {ro::Fire::zap, RtcwGuestHit::kLines},
-    {ro::Fire::drain, RtcwGuestHit::kLines},
-};
-
-// Its blows or shots in a loop of `loop` seconds.
-constexpr int32_t shots_in(float loop, float every) {
-  if (every <= 0) return 1;
-  constexpr float kBarely = 0.99f;  // what falls on the loop's end itself is not in it
-  return std::max(1, static_cast<int32_t>(loop / every + kBarely));
-}
-
 RtcwGuestAttack attack_of(const ro::Attack& a, bool quake) {
   RtcwGuestAttack to;
-  if (const auto* how = std::ranges::find(kStrikes, a.fire, &Strikes::fire);
-      how != std::end(kStrikes))
-    to.hit = how->hit;
-  if (to.hit == RtcwGuestHit::kNone) return to;
-  to.least = a.damage, to.most = std::max(a.damage, a.damage_max);
-  to.kick = a.kick;
-  to.lines = a.fire == ro::Fire::pellets ? a.count : 1;
-  to.aim_across = a.aim_h / kFar, to.aim_up = a.aim_v / kFar;
-  to.across = a.h / kFar, to.up = a.v / kFar;
-  to.windup_ms = ms(a.windup), to.recover_ms = ms(a.recover);
-  to.pierces = a.fire == ro::Fire::rail && !quake;
-  to.bolt = a.fire == ro::Fire::rail && quake;
-  if (a.every > 0) {
-    to.every_ms = ms(a.every);
-    to.shots_least = to.shots_most = a.shots > 0 ? a.shots : shots_in(a.loop, a.every);
-    to.loop_ms = ms(a.loop);
-    if (a.again_loop > 0) to.again_shots = shots_in(a.again_loop, a.every);
-  } else if (a.fire == ro::Fire::burst) {
-    to.every_ms = kFrameMs;
-    to.shots_least = whole(a.burst_min * 10), to.shots_most = whole(a.burst_max * 10);
-  }
-  if (a.fire == ro::Fire::drain) {
-    // its tongue: a bite each of its frames while it holds
-    constexpr float kTongue = 256;
-    constexpr int32_t kHolds = 10;
-    to.reach = kTongue;
-    to.bolt = true;
-    to.least = to.most = a.damage_max;
-    to.every_ms = kFrameMs;
-    to.shots_least = to.shots_most = kHolds;
-    to.muzzle = {kQ2ParasiteMouth.ahead, kQ2ParasiteMouth.right, kQ2ParasiteMouth.up};
-  }
-  to.again = a.again, to.again_most = a.again_max, to.again_skill = a.again_skill;
-  to.closest = a.closest;
-  to.lead_s = a.lead;
-  to.early_ms = ms(a.remember);
-  to.follow = a.follow;
-  if (to.hit == RtcwGuestHit::kSent) to.charge = charge_of(a, quake);
+  to.there = a.fire != ro::Fire::none;
+  constexpr ro::Fire kFlies[] = {ro::Fire::bolt, ro::Fire::grenade, ro::Fire::rockets};
+  if (std::ranges::find(kFlies, a.fire) == std::end(kFlies)) return to;
+  to.strike = a.damage;
+  to.charge = charge_of(a, quake);
   if (a.fire == ro::Fire::grenade) to.lift = kQ2GrenadeLift;  // both games throw them so
-  if (a.fire == ro::Fire::leap) {
-    to.charge.speed = a.speed;
-    to.lift = a.rise;
-  }
   return to;
 }
 
@@ -244,10 +171,14 @@ void quakes_own([[maybe_unused]] RtcwGuest& g) {
   if (own == nullptr) return;
   std::copy(own->sight.begin(), own->sight.end(), g.sights.begin());
   g.gibbed = own->gib_noise;
-  const Q1ShotPlace gun = q1_muzzle(g.name);
-  if (gun.known)
-    for (int32_t i = kRtcwGuestBlows; i < kRtcwGuestAttacks; ++i)
-      g.attacks[static_cast<size_t>(i)].muzzle = {gun.at.ahead, gun.at.right, gun.at.up};
+  for (RtcwGuestAttack& a : g.attacks)
+    if (a.strike > 0 || a.charge.speed > 0) a.model = own->thrown;
+  RtcwGuestAttack& runs_at_him = g.attacks[kRtcwGuestCharge];
+  runs_at_him.there = runs_at_him.runs[0].set();
+  if (g.gibbed.empty()) g.gibbed = q1_gibs::kTornApart;
+  for (int n = 0; n < 3; ++n) g.pieces.push_back(q1_gibs::piece_of(*own, n));
+  g.pieces.push_back(own->head);
+  if (g.name == "monster_shambler") g.strand = "progs/bolt.mdl";
   if (g.name != "monster_zombie") return;
   // It has no death of its own: it goes down as it does in Quake and does not get up again.
   g.falls[0] = {162, 172};
@@ -273,21 +204,25 @@ RtcwGuest guest_of(std::string_view game, std::string_view name) {
     if (v.guest != name) continue;
     RtcwGuestAttack& a = g.attacks[static_cast<size_t>(v.attack)];
     a.cry = v.cry, a.shot = v.shot, a.model = v.model;
-    if (v.flash == 0) continue;
-    const Q2Muzzle at = q2_muzzle(v.flash);
-    a.muzzle = {at.ahead, at.right, at.up};
   }
   for (const SqMonsterPoses& p : kSqMonsterPoses) {
     if (name != p.classname) continue;
     g.stand = run_of(p.stand), g.walks = run_of(p.walk), g.runs = run_of(p.run);
     for (size_t i = 0; i < g.attacks.size(); ++i) {
-      g.attacks[i].run = run_of(p.attack[i][0]);
+      g.attacks[i].runs = {run_of(p.attack[i][0]), run_of(p.attack[i][1])};
       g.attacks[i].held = p.hold[i];
     }
     for (size_t i = 0; i < g.flinches.size(); ++i) g.flinches[i] = run_of(p.pain[i]);
     for (size_t i = 0; i < g.falls.size(); ++i) g.falls[i] = run_of(p.death[i]);
   }
-  if (quake) quakes_own(g);
+  if (quake) {
+    quakes_own(g);
+    return g;
+  }
+  g.gibbed = q2_gibs::kTornApart;
+  if (name == "monster_parasite") g.strand = "models/monsters/parasite/segment/tris.md2";
+  for (const q2_gibs::Line& l : q2_gibs::plan_of(q2_gibs::set_of(name)).lines)
+    if (l.count > 0) g.pieces.emplace_back(q2_gibs::kPieceModels[l.piece]);
   return g;
 }
 
@@ -301,73 +236,36 @@ Guests all_guests() {
   return all;
 }
 
-const ro::Kind& kind_of(const RtcwGuest& g) {
-  return ro::kKinds[static_cast<size_t>(std::max(0, ro::kind_named(g.name, Q2Pack::base)))];
-}
-
-int32_t refire_ms(double roll) {
-  constexpr double kMostMs = q2_mind::kRefire * 1000;
-  return static_cast<int32_t>(roll * kMostMs);
-}
-
-// Quake II's choice.
-int32_t picks_q2(const RtcwGuest& g, const RtcwGuestView& v, core::Rng& dice, int32_t& wait_ms) {
-  const ro::Kind& k = kind_of(g);
-  const auto roll = [&dice] { return core::next(dice); };
-  const q2_mind::Range range = q2_mind::range_of(v.away);
-  const bool has_blow = g.attacks[0].hit != RtcwGuestHit::kNone;
-  if (range == q2_mind::Range::melee && has_blow) {
-    if (!v.faces || q2_mind::blow_skipped(k.test, v.skill, roll)) return -1;
-    return q2_mind::pick_blow(k, roll);
-  }
-  if (k.test == ro::Test::mutant)
-    return v.faces && q2_mind::leap_test(v.feet, v.top, v.his_feet, v.his_height, v.ground, roll)
-               ? kRtcwGuestBlows
-               : -1;
-  if (q2_mind::ranged_count(k) == 0 || !v.ready || !v.faces || range == q2_mind::Range::far)
-    return -1;
-  if (roll() >= q2_mind::attack_chance(k.test, false, range, v.skill)) return -1;
-  const int32_t pick = q2_mind::pick_ranged(k, v.away, roll);
-  const RtcwGuestAttack& a = g.attacks[static_cast<size_t>(pick)];
-  if (a.reach > 0 && v.away > a.reach) return -1;
-  wait_ms = refire_ms(roll());
-  return v.away < a.closest ? -1 : pick;
-}
-
 #endif  // SE_BUILT_Q2
 
 #if SE_BUILT_Q1 && SE_BUILT_Q2
 
-// Quake's.
 int32_t picks_q1(const RtcwGuest& g, const RtcwGuestView& v, core::Rng& dice, int32_t& wait_ms) {
   namespace mind = shooters_edge::server::q1_mind;
   const auto roll = [&dice] { return static_cast<float>(core::next(dice)); };
+  const mind::Test test = mind::test_of(g.name);
   const mind::Range range = mind::range_of(v.eyes);
-  switch (mind::test_of(g.name)) {
-    case mind::Test::fiend: {
-      if (range == mind::Range::melee) return 0;
-      const float rise = std::abs(v.his_feet - v.feet);
-      if (!v.ready || !mind::leaps(mind::kFiendLeap, rise, v.away)) return -1;
-      wait_ms = ms(mind::kFiendLeap.refire);
-      return kRtcwGuestBlows;
-    }
-    case mind::Test::knight:
-      return v.away <= mind::kKnightReach ? 0 : -1;
-    case mind::Test::death_knight:
-      if (v.away <= mind::kKnightReach) return 0;
-      break;
-    default:
-      break;
+  const bool swordsman = test == mind::Test::knight || test == mind::Test::death_knight;
+  if (swordsman && v.away <= mind::kKnightReach) return 0;
+  if (test == mind::Test::knight) return -1;
+  if (test == mind::Test::fiend) {
+    if (range == mind::Range::melee) return 0;
+    if (!v.ready || !mind::leaps(mind::kFiendLeap, v.rise, v.away)) return -1;
+    wait_ms = ms(mind::kFiendLeap.refire);
+    return kRtcwGuestBlows;
   }
-  const bool knight = mind::test_of(g.name) == mind::Test::death_knight;
+  if (swordsman && v.ready && v.away <= mind::kChargeReach && v.rise <= mind::kChargeRise) {
+    wait_ms = ms(mind::kChargeRefire);
+    return kRtcwGuestCharge;
+  }
   mind::Shot shot;
   shot.range = range;
-  shot.has_melee = !knight && g.attacks[0].hit != RtcwGuestHit::kNone;
-  shot.has_missile = g.attacks[kRtcwGuestBlows].hit != RtcwGuestHit::kNone;
-  shot.ready = v.ready && v.faces;
+  shot.has_melee = !swordsman && g.attacks[0].there;
+  shot.has_missile = g.attacks[kRtcwGuestBlows].there;
+  shot.ready = v.ready;
   const mind::Act act = mind::check_attack(shot, roll);
-  if (act == mind::Act::none) return -1;
   if (act == mind::Act::melee) return 0;
+  if (act == mind::Act::none) return -1;
   wait_ms = ms(mind::kRefire * roll());
   return kRtcwGuestBlows;
 }
@@ -436,40 +334,15 @@ int32_t rtcw_guest_for(std::string_view game, RtcwCastCharacter character, int32
   return 0;
 }
 
-int32_t rtcw_guest_picks(int32_t guest, const RtcwGuestView& view,
-                         [[maybe_unused]] ge::core::Rng& dice, [[maybe_unused]] int32_t& wait_ms) {
+int32_t rtcw_quake_guest_picks(int32_t guest, [[maybe_unused]] const RtcwGuestView& view,
+                               [[maybe_unused]] ge::core::Rng& dice,
+                               [[maybe_unused]] int32_t& wait_ms) {
   const RtcwGuest& g = rtcw_guest(guest);
-  if (g.health <= 0 || !view.clear) return -1;
+  if (g.health <= 0 || g.game != "q1") return -1;
 #if SE_BUILT_Q1 && SE_BUILT_Q2
-  if (g.game == "q1") return picks_q1(g, view, dice, wait_ms);
-#endif
-#if SE_BUILT_Q2
-  return picks_q2(g, view, dice, wait_ms);
+  return picks_q1(g, view, dice, wait_ms);
 #else
   return -1;
-#endif
-}
-
-bool rtcw_guest_goes_on(int32_t guest, int32_t attack, [[maybe_unused]] int32_t loops,
-                        [[maybe_unused]] const RtcwGuestView& view,
-                        [[maybe_unused]] ge::core::Rng& dice) {
-  const RtcwGuest& g = rtcw_guest(guest);
-  if (g.health <= 0 || attack < 0 || attack >= kRtcwGuestAttacks) return false;
-#if SE_BUILT_Q2
-  const ro::Kind& k = kind_of(g);
-  const bool blow = attack < kRtcwGuestBlows;
-  q2_mind::Loop now;
-  now.loops = loops;
-  now.skill = view.skill;
-  now.foe_alive = true;
-  now.blow = blow;
-  now.range = q2_mind::range_of(view.away);
-  now.mutant = k.test == ro::Test::mutant;
-  now.clear = view.clear;
-  const ro::Attack& a = blow ? k.melee[attack] : k.missile[attack - kRtcwGuestBlows];
-  return q2_mind::goes_on(a, now, [&dice] { return core::next(dice); });
-#else
-  return false;
 #endif
 }
 
@@ -494,7 +367,7 @@ const RtcwGuestAttack* rtcw_guest_sender(int32_t damage_flags) {
     return nullptr;
   const RtcwGuestAttack& a =
       rtcw_guest(place / kRtcwGuestAttacks).attacks[static_cast<size_t>(place % kRtcwGuestAttacks)];
-  return a.hit == RtcwGuestHit::kSent ? &a : nullptr;
+  return a.sends() ? &a : nullptr;
 }
 
 int32_t rtcw_guest_charge_number(const RtcwCharge* charge) {

@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <string_view>
 
+#include "shooters_edge/classic/lent_place.hpp"
 #include "shooters_edge/q1/defs/q1_monster_deaths.hpp"
 #include "shooters_edge/q1/defs/q1_monster_mind.hpp"
 #include "shooters_edge/q1/defs/q1_muzzles.hpp"
@@ -609,34 +610,28 @@ void swimmonster_start(A& q, int32_t mdl, float hp, Vec3 lo, Vec3 hi) {
   q.setorigin(me, q.v(me, q.L.f.origin));
 }
 
-// A monster of the other game's whose box does not fit where the map placed it (a bigger box than
-// the monster the map was made for: a gladiator in a knight's corner) is moved to the nearest spot
-// within 48 units where it does, a walker dropped to the floor again. When no spot fits (a niche a
-// door opens, made for a smaller monster) it takes the smaller monsters' box (a man's: 32 wide, 64
-// tall) where it stands, so it can walk out when the door opens, rather than stay stuck in the
-// wall. Only the map's brushes are asked, not the monsters beside it.
+// A monster of another game's whose box does not fit where the map placed it (a gladiator in a
+// knight's corner) is moved to the nearest spot where it does (classic/lent_place.hpp), a walker
+// dropped to the floor again; where none does it takes a man's box. Only the map's brushes are
+// asked, not the monsters beside it.
 void fit_where_placed(A& q, int32_t me, bool walker) {
-  const Vec3 at = q.v(me, q.L.f.origin), lo = q.v(me, q.L.f.mins), hi = q.v(me, q.L.f.maxs);
-  const auto fits = [&](Vec3 p) {
+  const Vec3 at = q.v(me, q.L.f.origin);
+  const auto clear_of = [&](Vec3 p, Vec3 lo, Vec3 hi) {
     q.tracebox(p, lo, hi, p, 1, me);
     return q.gf(q.L.g.trace_startsolid) == 0 && q.gf(q.L.g.trace_allsolid) == 0;
   };
-  if (fits(at)) return;
-  constexpr float kD = 0.70710678f;  // the diagonals' share of a step
-  constexpr float kWays[8][2] = {{1, 0},  {kD, kD},   {0, 1},  {-kD, kD},
-                                 {-1, 0}, {-kD, -kD}, {0, -1}, {kD, -kD}};
-  for (const float r : {8.0f, 16.0f, 24.0f, 32.0f, 40.0f, 48.0f})
-    for (const auto& w : kWays) {
-      const Vec3 p{at.x + w[0] * r, at.y + w[1] * r, at.z};
-      if (!fits(p)) continue;
-      q.setorigin(me, p);
-      if (walker) q.droptofloor();
-      return;
-    }
-  const Vec3 small_lo{-16, -16, -24}, small_hi{16, 16, 40};
-  q.tracebox(at, small_lo, small_hi, at, 1, me);
-  if (q.gf(q.L.g.trace_startsolid) == 0 && q.gf(q.L.g.trace_allsolid) == 0)
-    q.setsize(me, small_lo, small_hi);
+  const Vec3 lo = q.v(me, q.L.f.mins), hi = q.v(me, q.L.f.maxs);
+  if (clear_of(at, lo, hi)) return;
+  if (const auto p =
+          ge::classic::nearest_clear(at, [&](Vec3 by) { return clear_of(by, lo, hi); })) {
+    q.setorigin(me, *p);
+    if (walker) q.droptofloor();
+    return;
+  }
+  const auto& l = ge::classic::kManMins;
+  const auto& h = ge::classic::kManMaxs;
+  const Vec3 man_lo{l[0], l[1], l[2]}, man_hi{h[0], h[1], h[2]};
+  if (clear_of(at, man_lo, man_hi)) q.setsize(me, man_lo, man_hi);
 }
 
 // In deathmatch the map's monsters are not there: true when this one was removed.

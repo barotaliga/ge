@@ -320,7 +320,8 @@ std::string Console::save_text(const SaveScope& scope) const {
   for (const Cvar* v : cvars_.sorted())
     for (const auto& [game, value] : v->scoped)
       if ((v->flags & (kArchive | kCheat)) == kArchive && (!scope.scopes || scope.scopes(game)))
-        scoped += "seta " + game + ":" + v->name + " " + saved(value) + "\n";
+        scoped += (v->scoped_chosen.count(game) != 0 ? "set " : "seta ") + game + ":" + v->name +
+                  " " + saved(value) + "\n";
   // The subsystems' own lines last (SAVE PARTS), by the part's name.
   std::string parts;
   for (const auto& [name, text] : parts_)
@@ -341,8 +342,8 @@ void Console::add_save_part(std::string_view name, std::function<std::string()> 
 std::string describe(const Console& c, std::string_view name) {
   const std::string n = lower(name);
   if (const Cvar* v = c.cvars().find(n)) {
-    std::string s = v->name + " \"" + v->value + "\" (default \"" + v->game_default() + "\", " +
-                    range_text(*v) + ", flags " + flags_text(v->flags) + ")";
+    std::string s = v->name + " \"" + v->value + "\" (" + default_text(*v) + ", " + range_text(*v) +
+                    ", flags " + flags_text(v->flags) + ")";
     if (!v->help.empty()) s += ": " + v->help;
     if (!v->implied_by.empty()) {
       const Cvar* m = c.cvars().find(v->implied_by);

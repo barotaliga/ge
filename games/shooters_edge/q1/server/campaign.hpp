@@ -54,6 +54,8 @@ struct CampaignOptions {
   // Reads a map asked for while a level plays, kept for `load` to hand over (`load_ctx` too).
   // False with `error` refuses it: the level goes on. Null: a map that does not load ends the game.
   bool (*read_ahead)(void* ctx, const std::string& name, std::string& error) = nullptr;
+  // Called as a level is left for the next, its server still there (`load_ctx` too), or null.
+  void (*leaving)(void* ctx) = nullptr;
   bool registered = false;            // the content is the full game (the packs carry gfx/pop.lmp)
   std::vector<std::string> settings;  // console lines run before the first map (skill 2, coop 1)
   // Console lines run on every map's server after the settings it carried: the window's own that
