@@ -5,6 +5,7 @@
 // ge:skill net shooter
 // ge:test tests/rtcw_match_dedicated_test.cpp
 #include "shooters_edge/rtcw/net/rtcw_match_dedicated.hpp"
+#include "shooters_edge/classic/match_log.hpp"
 
 #include <algorithm>
 #include <memory>
@@ -551,8 +552,8 @@ gs::ServerGame made() {
   s.destroy = [](void* game) {
     Game& g = of(game);
     if (g.serve.running) {
-      sv::rtcw_match_logs(g.serve.rules, "ShutdownGame:");
-      sv::rtcw_match_logs(g.serve.rules, sv::kRtcwLogRule);
+      sv::rtcw_match_logs(g.serve.rules, gc::log_ends());
+      sv::rtcw_match_logs(g.serve.rules, gc::kLogRule);
       keep_log(g);
     }
     delete &g;

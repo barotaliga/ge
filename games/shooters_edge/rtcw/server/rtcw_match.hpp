@@ -25,11 +25,16 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "server/idle.hpp"
+#include "server/lives.hpp"
+#include "server/talk_debt.hpp"
 #include "shooter/antilag.hpp"
+#include "shooter/held_points.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_flames.hpp"
@@ -63,13 +68,12 @@ struct RtcwMatchPlayer {
   bool voted = false;         // in the vote that is, or was last, on
   int32_t complains_of = -1;  // the teammate it may complain of, until then (level ms)
   int32_t complains_until = 0;
-  int32_t complaints = 0;  // against it
-  // What it calls out (rtcw_match_talk.hpp): how much it called lately, as of when (level ms).
-  int32_t called_out = 0, called_out_at = 0;
+  int32_t complaints = 0;           // against it
+  ge::server::TalkDebt called_out;  // what it owes for its voice lines (rtcw_match_talk.hpp)
   // On the server's own machine, a bot among them: never asked for a password nor dropped for
-  // doing nothing; and the level ms it is dropped at if it still has (0: not yet counted).
-  bool at_home = false, idle_told = false;
-  int32_t idle_until = 0;
+  // doing nothing; and the watch kept on the others (none until a body's first command).
+  bool at_home = false;
+  std::optional<ge::server::IdleWatch> idle;
   int32_t place = 0;     // the named place it is near (rtcw_match_where.hpp), 0: none
   int32_t aimed_ms = 0;  // level ms its last command was made at, as it said
 };
@@ -88,18 +92,15 @@ struct RtcwNamedPlace {
   int32_t colour = 0;  // 1 to 7; 0: the line's own
 };
 
-// A flag on its pole (rtcw_match_flags.hpp).
-struct RtcwFlag {
+// A flag on its pole (rtcw_match_flags.hpp): a point its `side` holds, `presses` the other side's
+// hands on one taken with the use key.
+struct RtcwFlag : sh::HeldPoint {
   int32_t entity = 0;
-  int32_t side = 0;  // who has it; 0: nobody yet
   int32_t spawnflags = 0;
   int32_t sound = 0;       // the text of what it plays as it changes hands
   int32_t settles_ms = 0;  // level ms: it moves, and nobody takes it, until then; 0: at rest
   int32_t counts_ms = 0;   // level ms: its holders' time is next counted; 0: never
-  // One taken with the use key: how far it is the Allies' (0 none, 10 all), when a hand was last on
-  // it, and when what was won so far is lost again (level ms; 0: nothing to lose).
-  int32_t grip = 0, gripped_ms = -1, slips_ms = 0;
-  std::string target;  // the places to appear at that go with it
+  std::string target;      // the places to appear at that go with it
 };
 
 // How the round stands (rtcw_match_round.hpp).
@@ -181,7 +182,7 @@ struct RtcwMatch {
   RtcwVote vote;
   std::vector<RtcwNamedPlace> named;  // numbered from 1
   bool named_told = false;
-  std::vector<std::string> played;   // the ids of those who have had this round's lives
+  ge::server::LivesBook played;      // who has had this round's lives: one visit each, by id
   int32_t sides_told_ms = 0;         // level ms each side was last told of its own players
   int32_t count_ends_ms = 0;         // level ms the warmup's count runs out; 0: none runs
   std::array<int32_t, 2> wave_ms{};  // between each side's waves: the settings' or the map's

@@ -2,9 +2,10 @@
 //
 // While `RtcwRulesSettings::keeps_log` is on, what happens is added to `RtcwMatch::log`, a line
 // each behind the match's clock (`  3:07 Kill: 1 0 17: ...`); the host takes the text and keeps it
-// where its setting says. The lines are those such programs already read: a round's beginning and
-// end, who connects, begins, goes and is called what, kills with the weapon's word, things picked
-// up, what is said, and at the end why it ended, the sides' and everyone's scores.
+// where its setting says. The lines are the ones every classic game writes (classic/match_log.hpp):
+// a round's beginning and end, who connects, begins, goes and is called what, kills with the
+// weapon's word, things picked up, what is said, and at the end why it ended, the sides' and
+// everyone's scores.
 //
 // ge:summary Return to Castle Wolfenstein's match log: a line for each event, behind the clock
 // ge:keywords rtcw match log g_log kill-line statistics match-begins match-ends score exit
@@ -18,10 +19,6 @@
 namespace shooters_edge::server {
 
 struct RtcwGameRules;
-
-// What stands between two rounds.
-inline constexpr std::string_view kRtcwLogRule =
-    "------------------------------------------------------------";
 
 // One line of the log; nothing in single player, or while no log is kept.
 void rtcw_match_logs(RtcwGameRules& r, std::string_view line);
