@@ -1,8 +1,8 @@
 // WHAT THE SHOTS OF ANOTHER GAME'S WEAPONS DO TO THIS WORLD (rtcw_worn_shots.hpp): the lines they
 // ask for, what a round leaves and breaks, the blows to a body and the flight of what is sent. Each
 // game's shots (`q1/defs/q1_shots.hpp`, `q2/defs/q2_shots.hpp`, `q3/defs/q3_shots.hpp`) are fired
-// over a host made of this (`fire_quake`, `fire_quake2`, `fire_quake3`), so no shot is written
-// here.
+// over a host made of this (`rtcw_fire_quake`, `rtcw_fire_quake2`, `rtcw_fire_quake3`), so no shot
+// is written here.
 //
 // - **A line** stops at the first thing it meets, in a match where the shooter saw it.
 // - **A round lands** (`lands`): its mark, then a body takes the blow or what breaks is broken, and
@@ -10,7 +10,7 @@
 // - **The blows** of one shot to a body are gathered and dealt as one (`deal`).
 //
 // ge:summary Another game's shot in this game's world: lines, marks, breakage, blows and flights
-// ge:keywords rtcw classic-remix worn-shots RtcwWornShot shot-host one-path lands deal cut launch
+// ge:keywords rtcw classic-remix worn-shots shot-host one-path lands deal cut launch
 // ge:skill classic shooter
 // ge:test tests/rtcw_worn_shots_test.cpp
 #pragma once
