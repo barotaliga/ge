@@ -50,6 +50,7 @@ constexpr size_t kMostHeard = 8;      // the effects' own sounds a frame at most
 constexpr int kTearDrops = 4;         // the pellets' worth a tear past a body's first sprays
 constexpr double kClaimS = 0.3;       // a server's piece new this soon after a body it burst
 constexpr float kClaimU = 160;        // and this near it is that body's
+constexpr float kGoneU = 64;          // a body gone as a piece came this near was torn apart
 
 // A figure named for tearing that no body came of (FxState::claims): the game's own pieces are
 // what is left of it, so they are shown. Its place is kept, so pieces still to come are not taken
@@ -166,6 +167,7 @@ void claim_server_gibs(const FxScene& l, FxState& s, double t, FxFrame& out) {
     s.claimed.clear();
     s.claims.clear();
     s.torn_asked.clear();
+    s.shown.clear();
     return;
   }
   const WorldModels& wm = *s.models;
@@ -197,6 +199,24 @@ void claim_server_gibs(const FxScene& l, FxState& s, double t, FxFrame& out) {
     s.claims.push_back({m.origin, t, m.entity});
     s.claimed[m.entity] = {m.modelindex, m.entity};
   }
+  // Or its entity went as pieces came where it was.
+  const auto came_near = [&](sh::Vec3f at) {
+    return std::ranges::any_of(l.models, [&](const Placed& m) {
+      return bleeds(m) && first_seen(m) && !s.claimed.contains(m.entity) &&
+             sh::length(m.origin - at) <= kGoneU;
+    });
+  };
+  for (const Placed& m : l.models) s.shown.erase(m.entity);  // what is left of them went
+  for (const auto& [entity, was] : s.shown) {
+    if (fallen_of(wm.fallen.bodies, entity) < 0 && !killed_outright(wm, entity, 0)) continue;
+    if (!came_near(was.at)) continue;
+    out.burst_now.push_back(entity);
+    s.torn_asked.push_back(entity);
+    s.claims.push_back({was.at, t, entity});
+  }
+  s.shown.clear();
+  for (const Placed& m : l.models)
+    if (m.entity > 0 && !bleeds(m)) s.shown[m.entity] = {m.modelindex, m.origin};
   // The pieces new near one of those just now are the nearest one's.
   for (const Placed& m : l.models) {
     if (!bleeds(m) || !first_seen(m) || s.claimed.contains(m.entity)) continue;

@@ -26,6 +26,7 @@
 #include "shooters_edge/menu/demos_page.hpp"
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
+#include "shooters_edge/menu/own_look.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/q3/menu/q3_banner.hpp"
 #include "shooters_edge/q3/menu/q3_figures.hpp"
@@ -119,6 +120,32 @@ TEST(the_look_loads_through_the_menus_hooks_or_not_at_all) {
   const auto art = sm::load_q3_menu_art(find);
   CHECK(art != nullptr && art->words.spells("SINGLE PLAYER") && art->glow.ready());
   CHECK(art->banner.spells("GAME OPTIONS") && !art->flames.ready() && art->logo.empty());
+}
+
+// The look worn by another game's menu (`cr_menu q3`): the pages keep their rows and their focus
+// under one id the look knows nothing of, so none is laid out as a page of its own game's; the
+// root stays the root; a question in the lines of a box is asked in one.
+TEST(another_games_pages_are_laid_out_as_plain_ones) {
+  Menu m;
+  m.add_page("main").items = {{.id = "a", .text = "PLAY"}, {.id = "b", .text = "QUIT"}};
+  Page& quit = m.add_page("quit", "QUIT");
+  quit.items = {{.id = "ask", .text = "ARE YOU\n  SURE?", .kind = ItemKind::label},
+                {.id = "yes", .text = "YES"},
+                {.id = "no", .text = "NO"}};
+  Page& ask = m.add_page("new", "NEW GAME");
+  ask.items = {{.id = "ask", .text = "START\nAGAIN?", .kind = ItemKind::label},
+               {.id = "yes", .text = "YES"},
+               {.id = "no", .text = "NO"}};
+  CHECK(sm::worn_page(m).at_root() && sm::worn_page(m).top().id == "main");
+  m.open("new");
+  m.top().focus = 2;
+  const Menu worn = sm::worn_page(m);
+  CHECK(!worn.at_root() && worn.top().id == sm::kWornPage && worn.top().title == "NEW GAME");
+  CHECK(worn.top().items.size() == 3 && worn.top().focus == 2);
+  CHECK(worn.top().items[0].text == "START AGAIN?");
+  m.close();
+  m.open("quit");
+  CHECK(sm::worn_page(m).top().items[0].text == sm::kQuitQuestion);
 }
 
 TEST(the_root_is_a_centred_column_from_its_row) {

@@ -586,6 +586,9 @@ TEST(classic_remix_offers_the_games_each_part_can_wear) {
   CHECK(offers("cr_sounds", "QUAKE II"));
   CHECK(offers("cr_sounds", "WOLFENSTEIN"));
   CHECK(offers("cr_sounds", "QUAKE III ARENA"));
+  for (const char* row : {"cr_menu", "cr_crosshair"})
+    for (const char* game : {"QUAKE", "QUAKE II", "QUAKE III ARENA", "WOLFENSTEIN"})
+      CHECK(offers(row, game));
   CHECK(std::ranges::count(sm::remix_choices(), "q3", &sm::Choice::value) == 1);
 }
 

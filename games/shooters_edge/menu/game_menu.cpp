@@ -141,15 +141,45 @@ bool GameMenu::classic() const {
   return look_ == "classic" || look_ == "auto";
 }
 
+const OwnLook* GameMenu::look_up() const {
+  if (worn_) return worn_.look;
+  return art_.worn ? nullptr : game_table(*table_).look;
+}
+
+const void* GameMenu::look_art() const {
+  if (worn_) return worn_.art.get();
+  return art_.worn ? nullptr : own_art_.get();
+}
+
+ui::Menu worn_page(const ui::Menu& menu) {
+  ui::Menu out;
+  const ui::Page& up = menu.top();
+  if (menu.at_root()) {
+    out.add_page(up.id) = up;
+    return out;
+  }
+  out.add_page("main");
+  ui::Page& page = out.add_page(std::string(kWornPage), up.title);
+  page.items = up.items;
+  // A question broken into the lines of the played game's box fits no other look: asked in one.
+  for (ui::Item& it : page.items)
+    if (it.kind == ui::ItemKind::label && it.text.find('\n') != std::string::npos) {
+      if (up.id == "quit") it.text = kQuitQuestion;
+      std::ranges::replace(it.text, '\n', ' ');
+    }
+  out.open(kWornPage);
+  page.focus = up.focus;
+  return out;
+}
+
 const ClassicArt* GameMenu::list_art() const {
-  if (classic()) return &art_;
-  if (!own()) return nullptr;
-  const OwnLook* look = game_table(*table_).look;
-  return look != nullptr && look->lists != nullptr ? look->lists(own_art_.get()) : nullptr;
+  if (own())
+    if (const OwnLook* look = look_up(); look->lists != nullptr) return look->lists(look_art());
+  return classic() && !worn_ ? &art_ : nullptr;
 }
 
 void GameMenu::own_backdrop(ge::ui::DrawList& list, int width, int height) const {
-  if (classic() || in_level_) return;
+  if (!own() || in_level_) return;
   list.rect({0, 0, static_cast<float>(width), static_cast<float>(height)}, ge::ui::hex(0x000000));
 }
 

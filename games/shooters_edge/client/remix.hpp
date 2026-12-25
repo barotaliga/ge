@@ -112,6 +112,12 @@ inline RemixParts remix_parts(const RemixSettings& s) {
           s.bots,     s.collision, s.hurt,      s.hitsound};
 }
 
+// Whether `s` asks for a part that is the player's screen alone, whatever level is on it: the menu,
+// the crosshair, the blood on the view, the hit beep.
+inline bool asks_screen(const RemixSettings& s) {
+  return !s.menu.empty() || !s.crosshair.empty() || !s.hurt.empty() || !s.hitsound.empty();
+}
+
 // While a map is played only the parts that need no map started apply at once, the rest waiting
 // for the next map (`live_remix`, client/remix_live.hpp): the HUD and the held weapons switch when
 // the map's items do, not before. With no map in play (the title), or a map asked for this frame,
@@ -361,22 +367,28 @@ std::vector<std::string> remix_info_lines(const RemixFiles& r);
 RemixSettings remix_told(std::span<const std::pair<std::string, std::string>> info);
 // The window's choice between the two: while a server joined or a demo plays (`follow` at each
 // of its levels and when its info changes), the remix its server tells (a change during a level
-// too), with the player's own blood on the view and hit beep (`cr_hurt`, `cr_hitsound`: his alone,
-// no server tells them); else (`on` false) the player's own settings.
+// too), with the player's own screen (`asks_screen`: his alone, no server tells them, and worn
+// where the server tells no remix too); else (`on` false) the player's own settings.
 struct ServerRemix {
   mutable RemixSettings told;  // `of` sets the player's own parts in it
   bool on = false;
+  bool serves = false;  // the server itself plays remixed: its level is read from the other games
   std::vector<std::pair<std::string, std::string>> info;  // what `told` was read from
   void follow(const std::vector<std::pair<std::string, std::string>>& now) {
     told = remix_told(now);
+    serves = told.enabled;
     info = now;
     on = true;
   }
   const RemixSettings& of(const RemixSettings& own) const {
     if (!on) return own;
+    told.menu = own.menu, told.crosshair = own.crosshair;
     told.hurt = own.hurt, told.hitsound = own.hitsound;
+    told.enabled = serves || (own.enabled && asks_screen(own));
     return told;
   }
+  // Whether the level played is read with the other games' files, the remix being `open`.
+  bool level_remixed(bool open) const { return open && (!on || serves); }
 };
 
 // The entity text `text` of a map played on `played`'s rules with every monster made game `to`'s
@@ -450,6 +462,11 @@ std::string_view heard_game(const RemixSettings& s, const RemixState& state,
 // "" while off, for any other word, and while Quake III Arena is itself played.
 std::string_view voice_game(std::string_view asked, const RemixState& state,
                             std::string_view played);
+
+// The files of the other game `game` alone, from its own install: for what two games keep under one
+// name (a crosshair, a menu's letters), which `RemixFiles::files` answers with the played game's.
+// False when the remix is off or mounts no such game.
+bool lone_game_files(const RemixFiles& r, std::string_view game, SearchPath& out);
 
 // Opens the other game's files for `state` under the played game's install `basedir` (its game
 // folder `game`); closes them when it is off. False with the reason in the game's words when an

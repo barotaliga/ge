@@ -258,6 +258,27 @@ TEST(a_joined_servers_remix_leaves_the_players_own_map_as_it_was) {
   CHECK(told.on && told.of(own).items == "q3" && told.of(own).hitsound == "q3");
   told.follow({{"cr_enabled", "1"}, {"cr_items", "q3"}, {"cr_sounds", "q2"}});
   CHECK(told.of(own).sounds == "q2" && told.info.size() == 3);
+  CHECK(told.level_remixed(true) && !told.level_remixed(false));
+}
+
+// The player's screen is his alone: his menu, crosshair, blood and hit beep stay on it in a
+// recording (one playing behind the main menu too) or on a server that tells no remix, whose level
+// is read as the game's own.
+TEST(the_players_screen_stays_his_where_the_server_tells_no_remix) {
+  cl::RemixSettings own;
+  own.enabled = true;
+  own.items = "q2";
+  cl::ServerRemix told;
+  told.follow({{"hostname", "stock"}});
+  CHECK(!told.of(own).enabled && told.of(own).items.empty());  // nothing of the screen's asked
+  own.menu = "rtcw";
+  own.crosshair = "q3";
+  CHECK(told.of(own).enabled && told.of(own).menu == "rtcw" && told.of(own).crosshair == "q3");
+  CHECK(told.of(own).items.empty() && !told.level_remixed(true));
+  own.enabled = false;
+  CHECK(!told.of(own).enabled);
+  told.on = false;  // back in his own game
+  CHECK(told.of(own).items == "q2" && told.level_remixed(true));
 }
 
 TEST(a_games_own_server_is_told_the_physics_alone_and_only_when_they_change) {

@@ -1,0 +1,17 @@
+# The lamps the modern look hangs where a map has light and nothing that gives it: a round one for a
+# ceiling and an upright one for a wall, caged glass in black iron, each with a warm bulb and with a
+# cold tube. Seen from across a room and from under it. SPEC.md is what they must hold.
+# Built by `ge asset build lamps`.
+builder: build.py
+source: sculpt.py
+source: ../../kit/item_bake.py
+source: ../../kit/item_coat.py
+source: ../../kit/fittings.py
+source: ../../kit/sdf.py
+source: ../../kit/shapes.py
+source: ../../kit/charts.py
+source: ../../kit/mesh.py
+source: ../../kit/light.py
+source: ../../kit/palette.py
+source: ../../kit/png.py
+budget-kib: 4096

@@ -60,10 +60,8 @@ constexpr Choice kRulesets[] = {
     {"NONE", "default"}, {"SMACKDOWN", "smackdown"},     {"SMACKDRIVE", "smackdrive"},
     {"QCON", "qcon"},    {"THUNDERDOME", "thunderdome"}, {"MTFL", "mtfl"}};
 constexpr Choice kSides[] = {{"LEFT", "left"}, {"RIGHT", "right"}};
-// Whose a part of classic remix is (client/remix.hpp's cr_ settings): the played game's own, or
-// one game's by its id.
-constexpr Choice kRemixWhose[] = {{"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}};
-// Whose the monsters are (profiles/remix_monsters.hpp).
+// Whose a part of classic remix is (client/remix.hpp's cr_ settings) is the played game's own, or
+// one game's by its id. Whose the monsters are (profiles/remix_monsters.hpp).
 constexpr Choice kRemixMonsters[] = {{"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}};
 // Whose the items are: Shooter's Edge's own too, which need no second game.
 constexpr Choice kRemixItems[] = {{"OWN", ""},
@@ -72,8 +70,7 @@ constexpr Choice kRemixItems[] = {{"OWN", ""},
                                   {"QUAKE III ARENA", "q3"},
                                   {"WOLFENSTEIN", "rtcw"},
                                   {"SHOOTER'S EDGE", "se"}};
-// Whose the figures or the movement are: every game's is offered (a body needs none of its game's
-// content).
+// Whose the figures, the movement, the menu or the crosshair are: every game's is offered.
 constexpr Choice kRemixMoves[] = {{"OWN", ""},
                                   {"QUAKE", "q1"},
                                   {"QUAKE II", "q2"},
@@ -85,9 +82,6 @@ constexpr Choice kRemixSounds[] = {{"OWN", ""},
                                    {"QUAKE II", "q2"},
                                    {"QUAKE III ARENA", "q3"},
                                    {"WOLFENSTEIN", "rtcw"}};
-// Whose the crosshair is, a picture alone.
-constexpr Choice kRemixCrosshair[] = {
-    {"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}, {"QUAKE III ARENA", "q3"}};
 // The announcer and the awards: Quake III Arena's alone, or the played game's own.
 constexpr Choice kRemixVoice[] = {{"OWN", ""}, {"QUAKE III ARENA", "q3"}};
 
@@ -629,7 +623,7 @@ constexpr Entry kEntries[] = {
      .hint = "Whose pictures, titles and letters the menu is drawn in.",
      .needs = "cr_menu",
      .target = Target::client,
-     .choices = kRemixWhose},
+     .choices = kRemixMoves},
     {.page = "remix",
      .id = "cr_crosshair",
      .text = "CROSSHAIR",
@@ -637,7 +631,7 @@ constexpr Entry kEntries[] = {
      .hint = "Whose crosshairs are drawn, each at its own size.",
      .needs = "cr_crosshair",
      .target = Target::client,
-     .choices = kRemixCrosshair},
+     .choices = kRemixMoves},
     {.page = "remix",
      .id = "cr_over_mods",
      .text = "OVER MODS",
@@ -884,7 +878,7 @@ constexpr Entry kEntries[] = {
     {.page = "help", .id = "menu", .text = "ESCAPE  THIS MENU", .kind = ItemKind::label},
     {.page = "help", .id = "back", .text = "BACK", .kind = ItemKind::back},
 
-    {.page = "quit", .id = "ask", .text = "LEAVE SHOOTER'S EDGE?", .kind = ItemKind::label},
+    {.page = "quit", .id = "ask", .text = kQuitQuestion, .kind = ItemKind::label},
     {.page = "quit",
      .id = "yes",
      .text = "YES",
@@ -926,7 +920,7 @@ constexpr PageTitle kPages[] = {
 
 }  // namespace
 
-std::span<const Choice> remix_choices() { return kRemixCrosshair; }
+std::span<const Choice> remix_choices() { return kRemixMoves; }
 
 const MenuTable& classic_menu() {
   static const MenuTable table{kPages, kEntries, kEmptySlot};

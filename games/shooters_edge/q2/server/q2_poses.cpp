@@ -315,7 +315,7 @@ void pose_monster(Q2Server& s, Q2Monster& m) {
       int run = m.death_run >= 0 && m.death_run < n ? m.death_run : pick(m.entity, now, n);
       // A soldier's third death is its head shot's: the others are picked among the five left.
       const std::string_view name = gc::roster::looks_like(gc::roster::kKinds[m.kind]);
-      if (n == 6 && name.substr(0, 15) == "monster_soldier") {
+      if (m.death_run < 0 && n == 6 && name.substr(0, 15) == "monster_soldier") {
         run = pick(m.entity, now, 5);
         if (run >= 2) run++;
         // The Reckoning's laser guard never takes the first (it has no dying shots): the second,

@@ -16,6 +16,7 @@
 #include <span>
 #include <string>
 
+#include "brush/fittings.hpp"
 #include "core/libm/libm.hpp"
 
 namespace ge::brush {
@@ -85,6 +86,8 @@ std::vector<LightEntity> light_entities(const Map& map) {
     const int falloff = int(number(e.get("delay"), kLinear));
     if (falloff == kFloor || !e.get("_surface").empty()) continue;
     LightEntity l;
+    l.entity = size_t(&e - map.entities.data());
+    l.fitted = !e.get(kFittedKey).empty();
     const float f[3] = {float(o[0]), float(o[1]), float(o[2])};
     to_engine(f, l.pos);
     l.value = number(e.get("light"), 300);
@@ -101,7 +104,7 @@ std::vector<LightEntity> light_entities(const Map& map) {
       // its own (value / 2304 of 128): 1.5 reaches is sqrt(18) times the match's distance.
       l.reach = std::min(std::sqrt(18.0) * at * kUnitM / 1.5, 64.0);
     }
-    l.torch = cls.find("torch") != std::string::npos;
+    l.torch = cls.find("torch") != std::string::npos || e.get(kFittedKey) == kFittedTorch;
     l.flame = l.torch || cls.find("flame") != std::string::npos;
     l.large = l.flame && !l.torch && cls.find("large") != std::string::npos;
     l.globe = cls.find("globe") != std::string::npos;
