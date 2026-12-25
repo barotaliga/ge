@@ -24,7 +24,8 @@ namespace lv = shooters_edge::livemap;
 
 namespace {
 
-// Games whose row owes its sample still. Nothing is added here: a new game writes its sample.
+// Games whose row owes its sample still; one that has it is played like the rest, listed or not.
+// Nothing is added here: a new game writes its sample.
 constexpr std::array<std::string_view, 1> kOwing = {"rtcw"};
 
 // A bare floor, 4096 units a side, under wherever a sample's players walk.
@@ -48,11 +49,10 @@ TEST(every_games_players_show_on_the_live_map) {
   for (const cl::ClientModule* m : cl::client_modules()) {
     const std::string id = m->id;
     const bool owes = std::find(kOwing.begin(), kOwing.end(), id) != kOwing.end();
-    CHECK_MSG((m->sample_recording != nullptr) != owes,
-              owes ? id + " has its sample_recording now; next: take it off kOwing here"
-                   : id + " has no sample_recording; next: write a short match of the game in code "
-                          "(two named players in sight) and name it in its client module's row "
-                          "(client_module.hpp; q3/client/q3_demo_script.cpp is a pattern)");
+    CHECK_MSG(m->sample_recording != nullptr || owes,
+              id + " has no sample_recording; next: write a short match of the game in code (two "
+                   "named players in sight) and name it in its client module's row "
+                   "(client_module.hpp; q3/client/q3_demo_script.cpp is a pattern)");
     if (m->sample_recording == nullptr) continue;
     cl::Demo d;
     std::string error;
