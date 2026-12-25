@@ -488,18 +488,28 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   cl::overlay_frame(cl::game_hud(hud, *adapter.game), ds_read, places,
                     !drawn_remote || sn::remote_team_overlay_allowed(remote),
                     !drawn_remote || sn::remote_watching(remote));
+  // A game's own bar: its crosshair as on a map played here, moved up with the view while Quake's
+  // bar stands over its HUD (as of the last frame drawn), in the 480 lines it is placed by.
+  const ge::hud::CrosshairSettings* cross = cl::shown_crosshair(hud);
+  ge::hud::CrosshairSettings risen;
+  if (cross != nullptr && hud.layout.view_rise > 0 && h > 0) {
+    risen = *cross;
+    risen.offset[1] -= double(hud.layout.view_rise) * 480 / h;
+    cross = &risen;
+  }
   cl::GameScreen* own_bar = cl::draw_recorded_bar(  // its own bar, the centre in its letters
       game_cvars.screens, overlay, ds_read, drawn_remote ? sn::remote_net(remote) : nullptr,
       sn::remote_unanswered(remote), t, w, h,
-      t < hud.centre_until ? std::string_view(hud.centre) : std::string_view(),
-      cl::shown_crosshair(hud));  // a game's own bar: its crosshair as on a map played here
-  if (own_bar == nullptr) {       // the HUD as on a map played here (scr_draw2d, scr_timegraph)
+      t < hud.centre_until ? std::string_view(hud.centre) : std::string_view(), cross);
+  bool bars_drawn = own_bar == nullptr;  // the classic status bars, which the view stands over
+  if (own_bar == nullptr) {  // the HUD as on a map played here (scr_draw2d, scr_timegraph)
     playback.bar_bottom_px =
         cl::draw_status_2d(overlay, hud, hud_status, cl::hud_art_of(files, classic_art, free_art),
                            hud_look(), game_cvars.screen_2d, screen_graph, t, w, h);
     cl::draw_classic_centre(overlay, hud, con_view, con_look, game_cvars.screen_2d, t);
   } else {
-    cl::draw_status_over(overlay, hud, own_bar->worn_over(), game_cvars.screen_2d, w, h);
+    bars_drawn =
+        cl::draw_status_over(overlay, hud, own_bar->worn_over(), game_cvars.screen_2d, w, h);
     bar_chat_lines(*own_bar, hud_status);
   }
   cl::draw_watched_screens(overlay, ds, game_menu.art(), w, h, win.print_speed, controls,
@@ -586,10 +596,12 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   }
   // The hand's flash lit, its fire and cases, as on a map played here (r_muzzleflash...).
   cl::hand_fx(bench_fx_state, set.fire, hand, picture.muzzle_flash == 1, view.time_s, fx_t,
-              bench_fx);
+              bench_fx, nullptr, SIZE_MAX,
+              view_settings.classic ? cl::held_name(set.names, hand) : std::string_view());
   cl::own_muzzle_fx(r.late.own_hand, cl::fx_of(adapter.game->id), cl::world_own_muzzle(world.get()),
                     view, bench_fx_state, bench_fx);
-  view.shift_y = se::view_over_bars(hud, h);  // the view over the classic status bars
+  view.shift_y = bars_drawn ? se::view_over_bars(hud, h) : 0;  // the view over the classic bars
+  if (!bars_drawn) hud.layout.view_rise = 0;
   auto* gun =
       (watching && live_map.fly.p < 1) || demo_eyes.behind > 0 || own_behind > 0 ? nullptr : &hand;
   bench_fx.glass_guns = cl::glass_guns_now(r.late.glass_guns, world.get(), gun);

@@ -284,6 +284,8 @@ LightGrid floor_light_grid(const LightProbe& probe, const Map& map) {
     const float last = std::floor(world.maxs[k] / grid.cell[k]) * grid.cell[k];
     grid.count[k] = std::max(1, static_cast<int32_t>((last - grid.origin[k]) / grid.cell[k]) + 1);
   }
+  // A floor's byte of 128 draws its texture as painted, a grid's of 64: half of it, in two halves.
+  constexpr float kShare = 0.25f;
   constexpr size_t kPointBytes = 8;  // the light all round, the one-sided light, its way's angles
   const auto nx = static_cast<size_t>(grid.count[0]), ny = static_cast<size_t>(grid.count[1]);
   grid.points.assign(nx * ny * static_cast<size_t>(grid.count[2]) * kPointBytes, 0);
@@ -300,8 +302,8 @@ LightGrid floor_light_grid(const LightProbe& probe, const Map& map) {
         if (!light_below(probe, map, at, rgb)) continue;
         for (int k = 0; k < 3; ++k) {
           // Never none: a point that stores no light at all reads as one in a wall.
-          const float lit = std::clamp(rgb[k] * 255.0f, 1.0f, 255.0f);
-          point[k] = point[k + 3] = static_cast<uint8_t>(lit);
+          const float lit = std::clamp(rgb[k] * 255.0f * kShare, 1.0f, 255.0f);
+          point[k] = point[k + 3] = static_cast<uint8_t>(std::lround(lit));
         }
       }
   return grid;

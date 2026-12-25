@@ -249,6 +249,7 @@ const ClientModule q2_client_module{
     .demo_fires = &q2_demo_fires,
     .make_screen = &make_q2_screen,
     .joined_status = &joined_status,
+    .shot_colour = &server::sq_shot_colour,
     .add_cvars = &add_q2_cvars,
     .obituaries = &obituaries,
     .listen_recording = &q2_listen_recording,

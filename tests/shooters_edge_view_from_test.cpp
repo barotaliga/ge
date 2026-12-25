@@ -57,7 +57,7 @@ TEST(getpos_prints_setpos_the_labs_views_and_r_viewfrom) {
   const auto& out = con.output();
   CHECK(out.size() >= 3);
   const size_t n = out.size();
-  CHECK(out[n - 3] == "setpos 43.40 3.55 -8.60 // q1 dm6");
+  CHECK(out[n - 3] == "setpos 43.40 3.55 -8.60 -120.0 -30.0 // q1 dm6");
   CHECK(out[n - 2] == "--views=1736,-344,120,210,30");
   CHECK(out[n - 1].starts_with("r_viewfrom \"43.40 3.55 -8.60 -120.0 -30.0\""));
   // With a clipboard (the window's), the same three lines go onto it and it says so.
@@ -68,6 +68,7 @@ TEST(getpos_prints_setpos_the_labs_views_and_r_viewfrom) {
   };
   con.execute("getpos");
   con.run();
-  CHECK(copied.starts_with("setpos 43.40 3.55 -8.60 // q1 dm6\n--views=1736,-344,120,210,30\n"));
+  CHECK(copied.starts_with(
+      "setpos 43.40 3.55 -8.60 -120.0 -30.0 // q1 dm6\n--views=1736,-344,120,210,30\n"));
   CHECK(con.output().back() == "getpos: copied to the clipboard.");
 }

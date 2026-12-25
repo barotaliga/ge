@@ -417,6 +417,45 @@ TEST(a_quake_ii_recording_s_hand_holds_the_weapon_its_view_model_names) {
   CHECK(static_cast<int>(f.weapon) == row("models/weapons/v_shotg/tris.md2"));
 }
 
+// Quake's axe held under Quake II's rules is on the frame the rules send for its own model, and as
+// high as Quake holds it over its status bar.
+TEST(quake_s_weapon_under_quake_ii_s_rules_is_held_as_quake_holds_it) {
+  cl::DemoState s;
+  s.format = cl::DemoFormat::q2;
+  s.module = cl::client_module("q2");
+  s.models = {"", "maps/q2dm1.bsp", "progs/v_axe.mdl", "models/weapons/v_shotg/tris.md2"};
+  s.serverinfo = {{"cr_enabled", "1"}, {"cr_items", "q1"}};
+  const int axe = static_cast<int>(shooters_edge::server::SqWeapon::q1_axe);
+  for (int frame = 0; frame < 9; ++frame) CHECK(s.module->demo_frame(s, axe, frame, 9) == frame);
+  CHECK(s.module->demo_frame(s, axe, 40, 9) == 0);
+  shooters_edge::view::ViewSettings settings;
+  settings.classic = true;
+  const ge::render::FrameView frame;
+  const auto eye_up = [&](int model, double lift) {
+    settings.classic_lift = lift;
+    s.stats[cl::kStatHealth] = 100;
+    s.stats[cl::kStatWeapon] = model;
+    cl::HeldState held;
+    held.hand.at_eye = true;
+    const auto f = cl::step_demo_held(s, held, settings, {}, frame, 0, 0.013);
+    return f.placement.shift_m[1];
+  };
+  CHECK(eye_up(2, 2) > eye_up(2, 0));
+  CHECK(eye_up(3, 2) == eye_up(3, 0));
+}
+
+// Quake II's shots light the room in their own colours, whoever's rules the weapon is held under;
+// another game's weapon has none of its own.
+TEST(a_shot_lights_the_room_in_its_games_colour) {
+  float rgb[3] = {1, 1, 1};
+  CHECK(cl::shot_colour("models/weapons/v_shotg/tris.md2", rgb));
+  CHECK(rgb[0] == 1 && rgb[1] == 1 && rgb[2] == 0);
+  CHECK(cl::shot_colour("models/weapons/v_rail/tris.md2", rgb));
+  CHECK(rgb[0] == 0.5f && rgb[1] == 0.5f && rgb[2] == 1);
+  CHECK(!cl::shot_colour("progs/v_shot.mdl", rgb));
+  CHECK(!cl::shot_colour("", rgb));
+}
+
 // Quake's rules holding Quake II's shotgun raise it as a level begins (its pump worked); it is
 // drawn up already, and the next weapon taken up is raised.
 TEST(a_level_begins_with_the_weapon_up_not_raised) {

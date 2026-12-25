@@ -14,6 +14,11 @@
 
 namespace shooters_edge::client {
 
+std::string_view held_name(std::span<const std::string> names, const view::HandFrame& hand) {
+  const auto w = static_cast<size_t>(hand.weapon);
+  return hand.lit < 0 && w < names.size() ? std::string_view(names[w]) : std::string_view();
+}
+
 bool lend_hand(LentHandState& s, std::span<const std::string> names, const LentHolder& holder,
                const WorldDraw* world, const ge::render::FrameView& view, double t,
                view::HandFrame& hand, FxFrame& fx) {

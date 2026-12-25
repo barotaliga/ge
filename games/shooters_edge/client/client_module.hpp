@@ -312,6 +312,9 @@ struct ClientModule {
   // The HUD's status of the player on a server of its own joined (`s` the client's recording, read
   // as it comes) at time `t` s; false: not its server.
   bool (*joined_status)(const DemoState& s, double t, hud::Status& out) = nullptr;
+  // The colour its original lights the room with as the weapon in hand whose model is `model`
+  // fires, into `rgb`; false: not one of its weapons, or no light.
+  bool (*shot_colour)(std::string_view model, float rgb[3]) = nullptr;
   // ITS SETTINGS (cvar_layers.cpp's add_game_cvars): its own layer on the console while it is the
   // game loaded, over the session's values and the window's structs.
   void (*add_cvars)(ge::console::Console& c, GameCvarValues& v, const GameBindings& b) = nullptr;
@@ -365,6 +368,8 @@ struct ClientModule {
 
 // The first module's map_version line for these (""; none says the map differs).
 std::string map_version(std::string_view stated, std::span<const uint8_t> file, bool server);
+// The first module's shot_colour of the weapon in hand whose model is `model`; false: none's.
+bool shot_colour(std::string_view model, float rgb[3]);
 
 // `exts` with every module's recording extension after them: the names a match's file may not
 // take (match_name.hpp's free_match_file).
