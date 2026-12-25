@@ -15,10 +15,10 @@
 //   blown in as ash from ahead of him, each flake on a way of its own landing on his skin as it
 //   appears there (FxState::models), whole after kArriveS. The local player's own arrival throws
 //   no ash and keeps the weapon whole (`held_shown` 1); only his view's edges are touched
-//   (`arrival_s`, r_arrival). That is the enhanced warp (`FxSwitches::warps`: r_warps in the
-//   modern look); off, the original: the figure there or gone at once and the teleport's fog at
-//   each end (in a campaign the program's own; with the dust on, the program's fog at a player's
-//   warp is left out).
+//   (`arrival_s`, r_arrival). Out of a teleporter at a DRY end he is BUILT, feet first, of glowing
+//   flakes (render/assemble.hpp), a lamp in his middle, his own weapon too (`held_built_s`); by its
+//   WATER he only splashes (world_fx_portals.cpp). Off (`FxSwitches::warps`: r_warps,
+//   modern look), he is there or gone at once in the teleport's fog (a campaign's program's own).
 // - THE SCREEN'S BLEND: the liquid round the eye (the player's `waterlevel` and `watertype`), and
 //   a hit's flash, fading: in a campaign off the blows the program reported (Listen::blows: the
 //   blood red, what the armour took a duller amber), in a match off the health lost.
@@ -56,7 +56,7 @@
 // ge:keywords r_trails r_hits r_decals marks scorch bullet-hole burns mark_burns r_arrival
 // ge:keywords pointparticles trailparticles named-effect warp spawn-effect teleport-effect
 // ge:keywords respawn ghost materialize dematerialize player_dust dust ash held_shown
-// ge:keywords fx-scene fx_scene demo-effects load_effects particles-fx scripted-effects
+// ge:keywords built_warp building_light dry-pad fx_scene demo-effects load_effects particles-fx
 // ge:skill render shooter
 #pragma once
 
@@ -99,6 +99,7 @@
 #include "shooters_edge/app/muzzle.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
+#include "shooters_edge/client/both_palettes.hpp"
 #include "shooters_edge/client/chain.hpp"
 #include "shooters_edge/client/creature_fx.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -130,6 +131,7 @@ struct ThingsHead;
 // The enhanced effects asked for (all off: the classic effects).
 struct FxSwitches {
   bool muzzles = false, explosions = false, trails = false, beams = false, hits = false;
+  float flakes = 1;     // the share of its flakes a body built at a dry pad throws (r_particles)
   bool warps = false;   // r_warps: a player's teleport and spawn as dust (warps.hpp)
   double arrival = 0;   // r_arrival under r_warps: the own arrival's warp of the view, 0 none
   bool decals = false;  // r_decals: the marks the weapons leave (scorches, holes, the bolt's burns)
@@ -313,6 +315,22 @@ inline constexpr double kWetFlashS = 0.1;
 
 struct FxState {
   FxSwitches on;  // set by the caller each frame
+  // The world's things while another game lends them (world_lent, `cr_items`), set by the caller
+  // each frame; null: none. What their shots leave goes to them (world_fx_lent.cpp).
+  const WorldThings* lent = nullptr;
+  struct LentShot {
+    ge::shooter::Vec3f at{};
+    int model = 0;
+    int entity = 0;
+    ge::shooter::Vec3f way{};  // the way it last moved, unit; zero: not seen to move
+  };
+  struct LentBolt {
+    int entity = 0;
+    ge::shooter::Vec3f from{}, to{};
+    double until = 0;
+  };
+  std::vector<LentShot> lent_shots;  // the lent missiles in flight, as last seen
+  std::vector<LentBolt> lent_bolts;  // the lent bolts alight
   // The player's held-weapon settings (r_viewmodel_*: its place, sway and idle), set by the caller
   // each frame while the view is his own eyes; null: as the game draws it (a free view, a camera
   // behind him). His own shots are drawn from the gun he moved (own_shots.hpp).
@@ -328,6 +346,9 @@ struct FxState {
   double fired_s = -1e9;         // the held gun's last flash (barrel_wisp)
   std::vector<LitGlow> glows;    // the scripted effects' lights still fading
   std::vector<uint8_t> palette;  // the pack's (gfx/palette.lmp), set once: the classic specks'
+  // Quake's and Quake II's own while a remix opens both, else empty: each game's effects number
+  // their colours in its own palette (`first_shades`, `second_shades`). Set by the caller.
+  BothPalettes palettes;
   std::vector<ge::render::Blast> blasts;  // the enhanced explosions' and hits' puffs, live
   std::vector<ge::render::Blast> mains;   // the explosions' main balls, for their light
   std::vector<WetFlash> wet_flashes;      // the flashes of the blasts under water, a moment each
@@ -417,6 +438,16 @@ struct FxState {
     bool plasma = false;  // a ball of plasma: what it burns where it lands
   };
   std::unordered_map<int, Flight> flights, flights_next;
+  // What flew where a frame ago, for the teleporters' water (world_fx_portals.cpp; world m).
+  struct PortalWatch {
+    struct Flown {
+      double at[3] = {0, 0, 0}, step[3] = {0, 0, 0};  // its place, and its last way
+      double weight = 1;
+    };
+    std::unordered_map<int, Flown> flown, next;  // by entity
+    std::vector<int> gone;                       // scratch
+    double bolt_s = -1e9;                        // when a held bolt last struck it
+  } portals;
   std::unordered_map<int, Flight> flights_was;  // the frame before's (a nail's last place: blood)
   // Each bleeding piece (a gib, a head: its model's trail flag) as it was a frame ago: its place
   // (m), its model, and how far into the next step of its trail it had flown (m).
@@ -619,6 +650,52 @@ struct TrailLine {
   int gun_of = 0;
 };
 
+// WHAT STIRS THE TELEPORTERS' WATER this frame (client/world_fx_portals.cpp), world m: a shot's or
+// a missile's way (`weight` 1: a bullet), somebody gone into one or (`leaving`) come out of it, a
+// blast. For render/portal_water.hpp's calls.
+struct PortalShot {
+  double from[3] = {0, 0, 0}, to[3] = {0, 0, 0};
+  double weight = 1;
+};
+struct PortalCrossing {
+  double at[3] = {0, 0, 0}, way[3] = {0, 0, 0};  // the middle of them; m/s
+  bool leaving = false;
+};
+struct PortalEvents {
+  std::vector<PortalShot> shots;
+  std::vector<PortalCrossing> crossings;
+  std::vector<std::array<double, 3>> blasts;
+  void clear() { shots.clear(), crossings.clear(), blasts.clear(); }
+};
+
+// The weapon in the player's hand where another game lends it (`cr_items`, client/lent_hand.hpp),
+// for that game's things to draw as their own (WorldThings::draws_hand).
+struct LentHand {
+  std::string_view model;  // the weapon's model as the rules list it; empty: none lent
+  bool drawn = false;
+  float lowered = 0;       // how far put away, 0 up .. 1 out of view,
+  bool raising = false;    // and whether it is on its way up
+  int32_t shot_ms = -1;    // ms since its last shot (-1: none yet)
+  int32_t shot_stamp = 0;  // that shot's number
+  sh::Vec3f velocity{};    // the player's, units a second
+  bool on_ground = true;
+  bool quad = false, suit = false, unseen = false;  // the powers that show on it
+};
+
+// WHAT A LENT WEAPON'S SHOT LEFT WHERE IT STRUCK, for the game that lends it to draw as its own
+// (world_fx_lent.cpp): the played game's classic effect is not drawn for it. Map units.
+struct LentHit {
+  enum class Kind : uint8_t { blast, wall, blood, bolt, rail };
+  Kind kind = Kind::wall;
+  int model = 0;         // the missile that burst, in the rules' model list; 0: not known
+  bool missile = false;  // a missile's hit without a blast, not a round's
+  bool own = false;      // the player's own shot
+  int entity = 0;        // a bolt's holder (its hit on a wall too); 0: a round's or a missile's
+  int count = 1;         // the rounds that struck there
+  ge::shooter::Vec3f at{}, end{};  // a bolt's or a rail's root and end
+  ge::shooter::Vec3f normal{};     // the face struck; zero: none (a body, the open)
+};
+
 struct FxFrame {
   // The players seen through walls (xray.hpp's demo_xray): set only while the window watches (TV,
   // a recording, a spectator's seat), never for a player in a live match; null draws none.
@@ -626,6 +703,7 @@ struct FxFrame {
   effects::Particles births;
   std::vector<LiquidHit> liquid_hits;        // this frame's rounds into a liquid
   std::vector<RoundHit> strikes;             // this frame's rounds into anything solid
+  PortalEvents portals;                      // what stirs the teleporters' water
   std::vector<TrailPoint> trails;            // what is in flight this frame
   std::vector<TrailLine> trail_lines;        // the lines laid this frame
   std::vector<ge::render::Orb> orbs;         // the energy balls in the air
@@ -689,10 +767,16 @@ struct FxFrame {
   Placed self;
   // FxState::held as this frame had it (a game's own drawer places its own gun by it); null: none.
   const view::ViewSettings* held = nullptr;
+  LentHand lent_hand;
+  std::vector<LentHit> lent_hits;  // what lent weapons' shots left this frame
+  bool whole = false;  // `models` lists the whole level (a map played here), not what is in sight
   // The end of the weapon in hand as this frame drew it (map units; hand_fx): a game's own drawer
   // starts a held bolt and the player's shots there while the hand holds one of ours in its slot.
   bool hand_tip_drawn = false;
   ge::shooter::Vec3f hand_tip{};
+  // His own arrival at a teleport's dry far end: s into it (below 0: none). His weapon is built up
+  // in his hands with him, until he fires it or puts it away.
+  double held_built_s = -1;
   float held_shown = 1;      // the weapon in hand's warp: the local player's arrival
   bool rules_blend = false;  // the rules' own tint is what `blend` holds (above)
   // Whether the server allows see-through liquids (look.hpp's `watervis_allowed`; a demo always).
@@ -738,6 +822,12 @@ struct FxFrame {
 // figures; Quake II's tip down: WorldModels::alias_pitch_up).
 effects::Dust player_dust(const sh::Vec3f& origin, const sh::Vec3f& angles, int entity,
                           bool pitch_up = true);
+
+// The warp of a body `age_s` into being built at a teleport's dry far end, standing as `d` has it;
+// `flakes` the share of its flakes thrown.
+ge::render::MorphWarp built_warp(double age_s, const effects::Dust& d, float flakes);
+// The light of the pieces landing on `m` then, in his middle.
+void building_light(double age_s, const Placed& m, FxFrame& out);
 
 // One frame of a warp's ash on `d`, `was` to `age` s into it (`was` < 0: its first frame): blown
 // in to land on the body as it appears, or off it as the cut passes.
@@ -848,8 +938,8 @@ double wall_floor_under(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f
 // A round of the viewer's from `eye_map` to its hit `at` (map units) that went into a liquid on
 // its way: the place at the surface into `out.liquid_hits` for the world's liquids to ring or
 // crater (client/world_fx_shot.cpp); no drops are thrown up.
-void shot_into_liquid(const ge::brush::Map& map, const sh::Vec3f& eye_map, const sh::Vec3f& at,
-                      FxFrame& out);
+void shot_into_liquid(const FxState& s, const ge::brush::Map& map, const sh::Vec3f& eye_map,
+                      const sh::Vec3f& at, FxFrame& out);
 // A ROUND STRIKING THE MAP (r_hits, r_decals; client/world_fx_strikes.cpp): the line from `from`
 // to `at` (map units) met with the face it crosses there, as a strike into `out.strikes`: what it
 // throws under r_hits, its hole and the nail left in it under r_decals. A line that meets no face
@@ -858,6 +948,12 @@ void shot_into_liquid(const ge::brush::Map& map, const sh::Vec3f& eye_map, const
 // it while it cools.
 bool strike_map(const FxScene& l, FxState& s, const sh::Vec3f& from, const sh::Vec3f& at,
                 const ge::render::StrikeRound& round, double t, FxFrame& out);
+// THE TELEPORTERS' WATER (client/world_fx_portals.cpp). Whether one drawn as water stands within
+// `within` of `at` (world m).
+bool portal_near(const FxState& s, const double at[3], double within);
+// Whether who arrived at `at` (world m) looking along `yaw` (radians, the map's) came out of a
+// teleporter: a face within reach, or behind his back; `out` the crossing on it.
+bool came_through(const ge::glass::Plan& plan, const double at[3], double yaw, PortalCrossing& out);
 // A BLAST UNDER WATER (r_explosions): `normal` the surface it went off against or null, as its
 // globe of gas into `out.globes` and its flash; false in the air.
 bool blast_under_water(const FxScene& l, FxState& s, const ge::render::Blast& blast,
@@ -927,6 +1023,15 @@ bool own_body_hit(const FxScene& l, const sh::Vec3f& at);
 bool own_shot_blood(const FxScene& l, const sh::Vec3f& eye_map, const sh::Vec3f& at);
 // A shot's hit at `at` (map units) that lies on the viewer's own aim from `eye_map`: his round.
 bool own_aim_at(const FxScene& l, const sh::Vec3f& eye_map, const sh::Vec3f& at);
+// A blast at `at`, or an effect, that a lent weapon's shot left (world_fx_lent.cpp): handed to the
+// game that lends it in `out.lent_hits`. False: the played game's own to draw.
+bool take_lent_blast(const FxScene& l, const FxState& s, const sh::Vec3f& at, FxFrame& out);
+bool take_lent_hit(const FxScene& l, FxState& s, const Effect& e, const sh::Vec3f& eye_map,
+                   double t, FxFrame& out);
+// A lent weapon's rail along `e`, its strike with it: true when the lending game draws it.
+bool take_lent_rail(const FxScene& l, const FxState& s, const Effect& e, FxFrame& out);
+// The lent bolts alight handed over, and the lent missiles in flight kept for the next frame.
+void step_lent_shots(const FxScene& l, FxState& s, double t, FxFrame& out);
 // A DEAD BODY STRUCK: the rules let a round pass through a corpse (it is no longer solid), so the
 // wall behind it takes the hit; drawn, the round stops in the body. The first point (map units,
 // into `at`) where the line from `from` to `to` crosses the skin of a body `l.corpse_of` names,
@@ -1069,6 +1174,13 @@ enum class FlightStage : uint8_t {
   rocket,  // a rocket's or a grenade's stretch with the trails off: the game's own smoke
 };
 
+// A lent weapon's fire: its row of the classic fire table (`FxModule::own_hand_fires`'s names; ""
+// not this game's weapon) and the cases it throws (null: none).
+struct LentFire {
+  std::string_view fire;
+  const Ejection* cases = nullptr;
+};
+
 struct FxModule {
   const char* id;  // the game module's id ("q2"), its client module's (client_module.hpp)
   void (*named_fx)(FxState& s, const Effect& e, const double p[3], bool dust, double t,
@@ -1141,6 +1253,12 @@ struct FxModule {
   // and lights of its own frame as the classic picture's meshes, read with the world when it is
   // the game loaded. Null, or a null answer: nothing of its to draw there.
   std::unique_ptr<WorldThings> (*make_things)(const ThingsRead& read) = nullptr;
+  // ITS THINGS UNDER ANOTHER GAME'S RULES (`cr_items`): whether a model list names any of them, the
+  // things read for them (`ThingsRead::lent`), and how a weapon of its fires, by its model. Null:
+  // it lends plain models.
+  bool (*lends)(std::span<const std::string> models) = nullptr;
+  std::unique_ptr<WorldThings> (*lend_things)(const ThingsRead& read) = nullptr;
+  LentFire (*lent_fire)(std::string_view model) = nullptr;
   // The game played with no client module at all: a server's program is the whole of its rules.
   bool of_programs = false;
 };
@@ -1169,6 +1287,14 @@ void fx_scene(const Listen& l, const ViewState& v, FxScene& out);
 // The palette the effects' specks take their colours from: Quake's gfx/palette.lmp, else
 // Quake II's (the one pics/colormap.pcx carries); empty when the files hold neither.
 void read_fx_palette(const SearchPath& files, std::vector<uint8_t>& out);
+// The palette the colours of Quake's effects are numbered in, and of Quake II's: its own where a
+// remix opens both games, else the played game's.
+inline const std::vector<uint8_t>& first_shades(const FxState& s) {
+  return s.palettes.first.empty() ? s.palette : s.palettes.first;
+}
+inline const std::vector<uint8_t>& second_shades(const FxState& s) {
+  return s.palettes.second.empty() ? s.palette : s.palettes.second;
+}
 // Every `particles/*.fx` the files hold read into `book` in the files' order (a mod's after the
 // game's, so its effect of a name wins). A file that does not read is left out, its fault in
 // `faults` (file, line, the fix).
@@ -1243,6 +1369,9 @@ struct OwnHandFire {
   bool drawn = false;
 };
 struct ThingsMuzzle;
+// The muzzle the things drew a frame ago (kept while they hand none) as it stands for `eye` now.
+ge::render::MuzzlePose carry_muzzle(OwnHandFire& h, const ThingsMuzzle& muzzle,
+                                    const ge::camera::Pose& eye);
 // A shot new to the gun's muzzle this frame starts its fire there (`on` false, r_muzzleflash_smoke
 // 0: none), and every fire still burning rides the muzzle, staged into `out` at `now_s`. A game
 // with no gun of its own throws nothing.

@@ -75,6 +75,31 @@ sh::MoveCmd stand(int) { return {}; }
 
 }  // namespace
 
+TEST(a_player_s_run_is_read_off_two_frames_and_a_teleport_is_no_run) {
+  sh::Server sv;
+  sv.edicts.resize(8);
+  sv.num_edicts = 4;
+  sh::Edict& foe = sv.edicts[3];
+  foe.free = false;
+  foe.modelindex = 255;
+  cn::Q2Moves moves;
+  moves.clear(sv.edicts.size());
+  const auto at = [&](int32_t frame, sh::Vec3f origin) {
+    foe.origin = origin;
+    moves.watch(sv, frame, 0);
+    return foe.velocity;
+  };
+  CHECK(at(10, {100, 0, 24}).x == 0);  // seen once: at rest
+  const sh::Vec3f run = at(11, {130, 0, 24});
+  CHECK_MSG(std::fabs(run.x - 300) < 0.1f && run.y == 0,
+            "30 units in a server frame were not read as 300 units/s (Q2Moves::watch in "
+            "bot/q2/mirror.cpp): shots at him are not led");
+  CHECK(std::fabs(at(11, {130, 0, 24}).x - 300) < 0.1f);  // between frames the run is kept
+  CHECK(std::fabs(at(13, {190, 0, 24}).x - 300) < 0.1f);  // a frame lost: over the two
+  CHECK(at(14, {1900, 0, 24}).x == 0);                    // a teleporter
+  CHECK(at(30, {1930, 0, 24}).x == 0);                    // out of sight long: no run known
+}
+
 TEST(sebot_holds_quake_ii_beside_quakeworld) {
   const cn::SquadGame* q2 = cn::squad_game("q2");
   CHECK(q2 != nullptr && q2 == &cn::squad_q2() && q2->port == 27910);

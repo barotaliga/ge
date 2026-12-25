@@ -83,7 +83,12 @@ constexpr double kForgetFailed_s = 3;
 struct Breaking {
   int at = -1;
   double since = 0;
-  std::vector<int> left;
+  struct Left {
+    int thing;
+    bool body;
+    ge::shooter::Vec3f from;
+  };
+  std::vector<Left> left;  // shot at too long, and where he stood
 };
 
 // A bot of the party: the leader first, then his partners (UnitOptions::partners).
@@ -194,11 +199,14 @@ bool enter(OnMap& m, const sv::RulesRunner& r, const sv::MapSpec& map, const Uni
 // And a dead monster caught on the edge of the lift he rides, half over its shaft (bunk1's, by the
 // doorway halfway up: the lift met it and turned back each time, for good).
 // One shot at for kBreakGiveUp_s that still stands (a body some weapon will not mark) is let be
-// for good, and he steps round it (base2's by the trench, the second time through).
+// for good, and he steps round it (base2's by the trench, the second time through). A pane is let
+// be from there only: his eye saw it where his gun, held lower, met the sill, and kBreakAgain off
+// he shoots at it again (city2's low window by the pipes, given up on from the floor under it).
 constexpr float kBreakReach = 192;
 constexpr float kBodyReach = 80;
 constexpr float kBodyAhead = 32;
 constexpr double kBreakGiveUp_s = 5;
+constexpr float kBreakAgain = 64;
 constexpr float kOnLift = 8;  // his feet this near a lift's top: he rides it
 
 bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breaking& br, double now,
@@ -236,7 +244,11 @@ bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breakin
     const bool body = prisoner || (e.classname == "misc_deadsoldier" && e.box && !e.gone);
     // One only named (a crate a trigger blows up, base3's by its first hall) takes no blows.
     const bool named_only = (e.spawnflags & 1) == 0 && !e.targetname.empty();
-    if (std::find(br.left.begin(), br.left.end(), static_cast<int>(i)) != br.left.end()) continue;
+    if (std::any_of(br.left.begin(), br.left.end(), [&](const Breaking::Left& l) {
+          return l.thing == static_cast<int>(i) &&
+                 (l.body || sh::length(l.from - me) < kBreakAgain);
+        }))
+      continue;
     const bool stuck = caught(e);
     if (!body && !stuck &&
         (e.classname != "func_explosive" || e.gone || e.hidden || !e.solid || e.health <= 0 ||
@@ -273,7 +285,8 @@ bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breakin
     br.at = best;
     br.since = now;
   } else if (now - br.since > kBreakGiveUp_s) {
-    br.left.push_back(best);
+    const bool pane = q.entities[static_cast<size_t>(best)].classname == "func_explosive";
+    br.left.push_back({best, !pane, me});
     br.at = -1;
     return false;
   }
@@ -399,6 +412,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
     std::erase(been, opt.first.substr(d + 1));
     been.push_back(opt.first.substr(d + 1));
   }
+  if (!opt.from.empty()) been.push_back(opt.from);
   for (int mi = 0; mi < opt.maps; mi++) {
     OnMap m;
     UnitMap um;

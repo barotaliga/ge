@@ -98,6 +98,7 @@ class RtcwGameScreen final : public GameScreen {
   ge::console::Console* console_ = nullptr;
   std::shared_ptr<const SearchPath> worn_files_;  // null: no other game's are open
   std::filesystem::path cache_;
+  bool own_things_ = false;    // the bar shows ours (rtcw_own_pictures.hpp)
   CrosshairMarks lent_marks_;  // another game's crosshairs; empty: the game's own
   hud::RtcwLentMark lent_;     // the one of them drawn
   bool opened_ = false, level_over_ = false;

@@ -104,6 +104,7 @@ void check_water_jump(Mover& m, const ViewAxes& ax) {
   if (brush_contents(m.world, spot) != kContentsSolid) return;
   spot.z = s.origin.z + m.set.waterjump_open;
   if (brush_contents(m.world, spot) != kContentsEmpty) return;
+  if (m.set.waterjump_clear && brush_bits_at(m.world, spot) != 0) return;
   s.velocity = {flat.x * kWaterJumpOut, flat.y * kWaterJumpOut, m.set.waterjump};
   s.waterjump_time = kWaterJumpTime;
   s.jump_held = true;

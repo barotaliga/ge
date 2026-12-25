@@ -55,6 +55,7 @@
 #include "render/mirror.hpp"
 #include "render/orb.hpp"
 #include "render/particles.hpp"
+#include "render/portal_water.hpp"
 #include "render/post.hpp"
 #include "render/sky.hpp"
 #include "render/strands.hpp"
@@ -104,7 +105,8 @@ struct WorldDraw {
   // A world made in the classic look: its extras (the modern look's water, lava, slime and flames,
   // hidden in the classic look) are made at the first frame that draws one (make_extras_late).
   bool extras_later = false;
-  bool sky_rows = false;  // its game keeps a table of its maps' skies (ClientModule::sky_rows)
+  bool sky_rows = false;     // its game keeps a table of its maps' skies (ClientModule::sky_rows)
+  bool lent_specks = false;  // Quake's specks may fly in Quake II (WorldRead's)
   // A world made in the classic look: the modern frame's own passes that the classic frame never
   // runs (the cloud, the contact shade, the room probe, the far land) are made at the first frame
   // that asks for one (make_modern_late).
@@ -119,6 +121,9 @@ struct WorldDraw {
   bool orbs_later = false;    // nor the energy balls (world_draw_orbs.cpp)
   bool globes_later = false;  // nor the blasts under water (world_draw_orbs.cpp)
   bool cases_later = false;   // nor the guns' spent cases (world_draw_casings.cpp)
+  bool exits_read = false;    // `exits` holds this map's
+  bool portals_warm = false;  // the first frame of all has been asked for (warm_portals)
+  bool held_plain = false;    // his weapon stopped being built: he fired it or put it away
   // This frame's stops of the dear rows (look.hpp's Stops: each switch and its level as set) and
   // the switches as drawn, which the extras read.
   look::Stops stops;
@@ -252,11 +257,12 @@ struct WorldDraw {
   double trails_at = 0;
   // Each texture's colour, as the first round to strike it found it (world_draw_strikes.cpp).
   std::unordered_map<uint32_t, std::array<float, 3>> strike_walls;
-  gr::Haze haze;                    // the hot air behind a nail or a rocket (r_trails)
-  std::vector<Placed> stood;        // scratch: the models drawn and the player's own (r_living)
-  BehindSky behind_sky;             // Quake II's things its sky stands before
-  std::vector<Placed> lamp_models;  // scratch: the frame's models with the lamps hung
-  std::vector<Placed> kept_models;  // this frame's models less those the player hides
+  gr::Haze haze;                     // the hot air behind a nail or a rocket (r_trails)
+  std::vector<Placed> stood;         // scratch: the models drawn and the player's own (r_living)
+  BehindSky behind_sky;              // Quake II's things its sky stands before
+  std::vector<Placed> lamp_models;   // scratch: the frame's models with the lamps hung
+  std::vector<Placed> kept_models;   // this frame's models less those the player hides
+  std::vector<Placed> rules_models;  // the frame's models but those another game's things draw
   std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
   std::vector<float> casters;  // this frame's models as world triangles, for their shadows
   std::vector<ba::CasterBox> caster_boxes;  // and each one's box
@@ -284,7 +290,8 @@ struct WorldDraw {
   std::vector<gr::Blast> lit_puffs;
   std::vector<gr::MuzzleFire> lit_flames;
   WorldModels models;
-  std::vector<ba::Mover> movers;  // this frame's (place_brushes)
+  std::vector<ge::shooter::Vec3f> exits;  // WorldModels::exits
+  std::vector<ba::Mover> movers;          // this frame's (place_brushes)
   gr::HeldModels held;
   ge::viewmodel::Placement last_place;                 // the weapon's placement a frame ago
   std::vector<ge::viewmodel::PointLight> held_lights;  // the lights on it this frame
@@ -320,7 +327,8 @@ struct WorldDraw {
   // level first asked for makes the panes; `glass` then, with the figures its mirror shows.
   ge::brush::WindowPlan windows;
   std::unique_ptr<ba::BspGlass> glass;
-  int glass_level = 0;  // r_glass's level `glass` was made at
+  std::unique_ptr<gr::PortalWater> portals;  // the map's teleporters as water, made with `glass`
+  int glass_level = 0;                       // r_glass's level `glass` was made at
   gr::FrameGroup glass_figures_frame;
   WorldExtrasPtr extras;  // the modern look's water, liquids and flames (a map's only)
   // A 46 map's materials (world_materials.hpp): the classic picture, or the stages played over
@@ -336,6 +344,8 @@ struct WorldDraw {
   WorldReadPtr pending;
   int built = 0;
   int warm_cubes = -1;  // a warm-up frame's cube budget (warm_world); -1: a frame shown
+  const PortalEvents* warm_water =
+      nullptr;  // and what its teleporters' water is told (warm_portals)
   wgpu::TextureFormat format = wgpu::TextureFormat::Undefined;
   std::span<const ge::viewmodel::HeldModel> weapons;
   std::span<const ge::viewmodel::HeldModel> held_set;  // as given (world_held_set)
@@ -351,6 +361,7 @@ struct WorldRead {
   ba::Scene scene;
   ba::SkyPick own, classic, sky, night;  // WorldDraw's
   bool sky_rows = false;
+  bool lent_specks = false;       // both paletted games' files are open: the specks are Quake's
   ge::brush::WindowPlan windows;  // the map's, by its game's table (ClientModule::window_rows)
   double water_lit = 1;
   double top_y = 0;
@@ -546,10 +557,11 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
 }
 
 // The weapon's draw this frame: its model and placement, lit by the floor's light under the eye,
-// its own flash and the room's lights the gun sees (r_viewmodel_light; world_held.cpp).
+// its own flash and the room's lights the gun sees (r_viewmodel_light; world_held.cpp); built up in
+// his hands while he is (FxFrame::held_built_s).
 ge::render::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
-                               const ge::render::FrameView& view, bool engine_fire, float shown,
-                               std::span<const effects::Light> moment);
+                               const ge::render::FrameView& view, bool engine_fire,
+                               const FxFrame& fx, std::span<const effects::Light> moment);
 
 // The frame's hits handed to the strikes' pass and the pass made ready (world_draw_strikes.cpp).
 void prepare_world_strikes(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
@@ -585,9 +597,9 @@ void living_light_at(WorldDraw& f, const double at[3], const double* normal, flo
 // THE WINDOWS (r_glass, world_draw_glass.cpp). `make_world_glass`: the panes with the modern look's
 // other passes at a load. `take_world_glass`: before prepare_bsp and after set_movers, the panes
 // made or made again when r_glass's level changed, and which of the map's own see-through faces
-// they stand in for this frame.
+// they stand in for this frame, the teleporters' among them (`o`'s teleport_water, told here).
 void make_world_glass(ge::gpu::Device& d, WorldDraw& f);
-void take_world_glass(ge::gpu::Device& d, WorldDraw& f, const ba::Options& o);
+void take_world_glass(ge::gpu::Device& d, WorldDraw& f, ba::Options& o);
 // The panes for this frame's eye, after the frame's block is staged: `drawn` the models as placed,
 // `lights` the moment's. Whether a pane mirrors whoever stands before it (the player too).
 bool prepare_world_glass(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
@@ -595,6 +607,21 @@ bool prepare_world_glass(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
                          std::span<const Placed> drawn, std::span<const effects::Light> lights);
 // The rooms' faces due and the figures the mirror shows, before the world.
 void encode_world_glass(ge::gpu::Device& d, WorldDraw& f, wgpu::CommandEncoder& e);
+// THE TELEPORTERS' WATER: whether one drawn as water stands within `within` of `at` (world m); the
+// frame's step, after the glass's and the figures' boxes (`figures`, those within kPortalBodyM of
+// one); and its passes, over the world and its liquids and under the windows.
+inline constexpr double kPortalBodyM = 3.5;
+bool near_world_portal(const WorldDraw& f, const double at[3], double within);
+void prepare_world_portals(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
+                           const ge::render::FrameView& view);
+void encode_world_portals(WorldDraw& f, wgpu::CommandEncoder& e);
+// Drawn once offscreen before the map's first frame: a driver finishes a pass's pipelines and
+// clears its targets as it first runs them, some 10 ms of a frame when a teleporter came into view.
+// `view` is the first frame's; the eye is stood before a teleporter for it.
+void warm_portals(ge::gpu::Device& d, WorldDraw& f, ge::render::FrameView view);
+// Such a frame's passes: the rooms, the water and the panes.
+void encode_warm_water(ge::gpu::Device& d, WorldDraw& f, const ge::render::FrameView& view,
+                       wgpu::CommandEncoder& e);
 // The light at a point (engine metres), for the smoke there (world_draw.cpp).
 ge::render::BlastLight light_at(WorldDraw& f, const double e[3]);
 // Adds the moment's lights (a gun's flash, another blast) to a blast's smoke at `e` under the

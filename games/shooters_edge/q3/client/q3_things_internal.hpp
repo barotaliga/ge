@@ -32,6 +32,7 @@
 #include "shooters_edge/q3/client/q3_effect_meshes.hpp"
 #include "shooters_edge/q3/client/q3_fallen.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
+#include "shooters_edge/q3/client/q3_lent_scene.hpp"
 #include "shooters_edge/q3/client/q3_marks.hpp"
 #include "shooters_edge/q3/client/q3_model_meshes.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
@@ -192,14 +193,23 @@ class Q3Things final : public WorldThings {
   ThingsDrawn frame(const ThingsFrame& frame) override;
   bool stood_in() const override { return stood_in_; }
   ThingsMuzzle own_muzzle() const override { return own_muzzle_; }
-  const FallenBodies* fallen() const override { return &fallen_.bodies(); }
+  // Lent to another game's rules (q3_lent_scene.hpp), their dead are not ours to lay down.
+  const FallenBodies* fallen() const override { return lent_ ? nullptr : &fallen_.bodies(); }
+  bool draws_model(int modelindex) const override;
+  bool draws_hand(std::string_view model) const override;
+  bool draws_hits() const override { return lent_; }
+  bool draws_missile(int modelindex) const override;
   bool beam_muzzle(int entity, float at[3]) const override {
-    return effects_.muzzle_of(entity - 1, at);
+    return !lent_ && effects_.muzzle_of(entity - 1, at);
   }
   void list_models(std::vector<ThingRow>& out) const override;
   void list_skins(std::vector<ThingRow>& out) const override;
 
  private:
+  // The frame of things lent to another game's rules (q3_lent_things.cpp).
+  ThingsDrawn lent_frame(const ThingsFrame& f);
+  // The gun's shift where the player moved it (r_viewmodel_x/y/z), map units.
+  Vec3f gun_shift_of(const ThingsFrame& f) const;
   struct Shells {
     int32_t quad = -1, red_quad = -1, quad_weapon = -1, suit = -1, suit_weapon = -1, unseen = -1,
             regen = -1, hologram = -1;
@@ -219,6 +229,8 @@ class Q3Things final : public WorldThings {
                 int torso_frame, float torso_back, Remembered& memory, int32_t now_ms);
   void add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
                       const gc::Q3AnimTable* table, const gc::Q3FigurePose& pose, float roll);
+  void draw_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
+                       const gc::Q3AnimTable* table, const gc::Q3FigurePose& pose, float roll);
   void add_worn_view(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
                      const Q3WornArm& worn);
   // `material` 0 or more: every surface drawn in it (an item coming back, as its hologram).
@@ -302,8 +314,14 @@ class Q3Things final : public WorldThings {
   bool stood_in_ = false;
   int32_t before_ms_ = 0, now_ms_ = 0;  // the frame before this one's clock, and this one's
 
-  Q3Fallen fallen_;          // the dead as they fall (v_ragdoll)
-  Q3SharedFx shared_;        // what the shared effects light in place of ours this frame
+  bool lent_ = false;  // to another game's rules (ThingsRead::lent)
+  Q3LentTable lends_;
+  Q3LentState lent_state_;
+  Q3Scene lent_scene_;
+  std::vector<size_t> holograms_at_;  // the rows of the frame's models coming back
+  Q3LentHands lent_hands_;            // the hands' frames this frame, where no torso leads them
+  Q3Fallen fallen_;                   // the dead as they fall (v_ragdoll)
+  Q3SharedFx shared_;                 // what the shared effects light in place of ours this frame
   ThingsMuzzle own_muzzle_;  // the viewer's gun's muzzle the shared fire burns on (own_muzzle)
   // v_deathcam: where `entity`'s (0: the viewer's) head is: his fallen body's, else the
   // skull of the burst where he last stood. False: neither is drawn.
@@ -316,6 +334,7 @@ class Q3Things final : public WorldThings {
   // for his shots in the modern look (with_own_shots); `tip_drawn_`: a weapon of the game's own.
   Vec3f tip_{}, tip_now_{};
   bool tip_drawn_ = false, tip_drawn_now_ = false;
+  bool own_plain_ = false;  // his weapon stopped being built up: he fired
 };
 
 }  // namespace detail::q3_things

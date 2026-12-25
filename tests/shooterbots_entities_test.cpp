@@ -58,7 +58,7 @@ TEST(a_name_a_trains_path_fires_is_fired_and_one_nothing_names_is_not) {
             error);
   CHECK(sb::name_fired(blocks, "explo1"));
   CHECK(sb::name_fired(blocks, "fall2"));
-  CHECK(sb::name_fired(blocks, "gone"));
+  CHECK(!sb::name_fired(blocks, "gone"));  // taken away, not fired
   CHECK(!sb::name_fired(blocks, "lonely"));
   CHECK(!sb::name_fired(blocks, "dish1"));
   CHECK(!sb::name_fired(blocks, nullptr));

@@ -65,10 +65,10 @@ TEST(a_gap_over_his_head_but_not_his_shoulders_is_risen_up_from_its_middle) {
   CHECK(at.x >= 11 && at.x <= 45);
 }
 
-TEST(a_third_of_his_health_goes_on_a_swim_past_his_breath) {
-  CHECK(sb::gasp_s(100) == 5);
-  CHECK(sb::gasp_s(50) == 3);
-  CHECK(sb::gasp_s(5) == 0);
+TEST(half_of_his_health_goes_on_a_swim_past_his_breath) {
+  CHECK(sb::gasp_s(100) == 6);
+  CHECK(sb::gasp_s(50) == 4);
+  CHECK(sb::gasp_s(3) == 0);
 }
 
 TEST(the_air_ahead_on_a_flooded_way_is_timed) {

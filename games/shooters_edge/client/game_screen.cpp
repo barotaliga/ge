@@ -87,8 +87,12 @@ GameScreen* draw_recorded_bar(const GameScreens& screens, ge::ui::DrawList& dl, 
                               int height, std::string_view centre,
                               const ge::hud::CrosshairSettings* crosshair) {
   for (const auto& s : screens)
-    if (s->draw_recorded(dl, ds, lag, unanswered, t, width, height, centre, crosshair))
+    if (s->draw_recorded(dl, ds, lag, unanswered, t, width, height, centre, crosshair)) {
+      if (const WornOver* over = s->worn_over(); over != nullptr)
+        for (const auto& other : screens)
+          if (other->draw_over(dl, *over, width, height)) break;
       return s.get();
+    }
   return nullptr;
 }
 

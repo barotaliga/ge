@@ -52,6 +52,9 @@ struct UnitOptions {
   UnitMapLoader load = nullptr;
   void* load_ctx = nullptr;
   std::string first = "base1";
+  // The map he comes to the first one from, where the spot he arrives on does not name it
+  // (`city2$city2NL`: from city1): its way back is not his way out.
+  std::string from;
   gc::Q2Pack pack = gc::Q2Pack::base;  // the rules played: the base game's or a pack's
   int maps = 12;                       // at most this many maps entered
   double map_seconds = 600;            // a map's time before it is called unfinished, s

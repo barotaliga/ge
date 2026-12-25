@@ -25,7 +25,8 @@ bool parse_entity_text(const char* text, std::vector<EntityBlock>& blocks, std::
 // The value of `key` in block `b` (the first such pair), or nullptr when it has none.
 const char* block_value(const EntityBlock& b, const char* key);
 
-// Whether some block fires `name`: names it as its `target` or `killtarget`, or a train's
+// Whether some block fires `name`: names it as its `target` (a `killtarget` only takes it away:
+// strike's receptacle, gone once the marker lies in it, is walked into all the same), or a train's
 // `path_corner` names it as its `pathtarget` (fired when the train arrives there: space's dish
 // fires the trigger in its pit itself). False for no name.
 bool name_fired(const std::vector<EntityBlock>& blocks, const char* name);

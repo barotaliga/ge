@@ -11,8 +11,10 @@
 
 #include <bit>
 #include <cmath>
+
 #include <cstring>
 #include <numbers>
+#include "core/libm/libm.hpp"
 
 #include "prof/zones.hpp"
 #include "shooters_edge/classic/enhance/hologram.hpp"
@@ -367,10 +369,18 @@ void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
   }
   const Q3ItemClock clock = q3_item_clock(scene.time_ms, item.entity);
   const bool health = kind.kind == gc::kQ3ItemHealth;
-  const ge::shooter::ViewAxes turned =
-      ge::shooter::angle_vectors({0, health ? clock.turn_fast : clock.turn, 0});
+  // Another game's item turns as that game's do, or lies still, and never bobs.
+  const bool own_motion = worn != nullptr && worn->own_motion;
+  const float own_turn = worn != nullptr && worn->turns
+                             ? float(scene.time_ms % 3600) * 0.1f  // 100 degrees a second
+                             : item.angles.y;
+  const ge::shooter::ViewAxes turned = ge::shooter::angle_vectors({0,
+                                                                   own_motion ? own_turn
+                                                                   : health   ? clock.turn_fast
+                                                                              : clock.turn,
+                                                                   0});
   Vec3f at = item.origin;
-  at.z += clock.lift;
+  if (!own_motion) at.z += clock.lift;
   // One that came back for taking grows to its size over a second (not after its hologram).
   const float grown = !holograms_ && item.back_ms >= 0 && item.back_ms < kItemGrowMs
                           ? float(item.back_ms) / kItemGrowMs
@@ -392,6 +402,11 @@ void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
   on.place = place_of(at, turned, scale);
   on.lit_at = on.place.origin;
   on.material = material;
+  if (worn != nullptr && worn->glows) {  // its light's pulse
+    const double wave = ge::core::libm::sin(7 * 0.001 * double(scene.time_ms));
+    const auto lit = uint8_t(std::lround(255 * (1 + 0.1 * wave) / 1.1));
+    on.colour[0] = on.colour[1] = on.colour[2] = lit;
+  }
   const auto first = uint32_t(list_.size());
   ca::add_q3_model_by_eye(list_, f.map->light_grid, *f.look, on, eyes_);
   // It throws its shadow under the moving lights (the sphere or ring with it, mostly light, not);

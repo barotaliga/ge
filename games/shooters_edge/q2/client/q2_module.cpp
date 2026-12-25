@@ -71,6 +71,12 @@ bool q2_item_turns(std::string_view model) {
   return false;
 }
 
+// One of Quake II's items, by its model: every one glows where it lies.
+bool q2_item_glows(std::string_view model) {
+  return !model.empty() && std::any_of(std::begin(server::kSqItems), std::end(server::kSqItems),
+                                       [model](const auto& item) { return model == item.model; });
+}
+
 // A piece of flesh its bodies come apart into, by its model; its machines' metal is none.
 bool q2_bleeding_piece(std::string_view model) {
   return model.starts_with("models/objects/gekkgib/") ||
@@ -256,6 +262,7 @@ const ClientModule q2_client_module{
 #endif
     .q2_look_bits = true,
     .item_turns = &q2_item_turns,
+    .item_glows = &q2_item_glows,
     .bleeding_piece = &q2_bleeding_piece,
     .corpse_marks = &q2_corpse_marks,
     .dying_acts = kQ2DyingActs,

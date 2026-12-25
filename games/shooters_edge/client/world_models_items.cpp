@@ -108,9 +108,15 @@ bool own_item_kind(const ge::classic::OwnItems* set, std::string_view path,
   }
   k.frames = models::frame_groups(shape);
   k.skins = models::skin_groups(shape);
-  for (const ClientModule* cm : client_modules())  // a game's items that turn where they lie
-    k.q2_turns = k.q2_turns || (cm->item_turns != nullptr && cm->item_turns(path));
+  own_motion(k, path);
   return true;
+}
+
+void own_motion(ModelKind& k, std::string_view name) {
+  for (const ClientModule* m : client_modules()) {
+    k.q2_turns = k.q2_turns || (m->item_turns != nullptr && m->item_turns(name));
+    k.q2_glows = k.q2_glows || (m->item_glows != nullptr && m->item_glows(name));
+  }
 }
 
 uint32_t lamp_kinds(const ge::classic::OwnItems& set, std::vector<gr::MorphModel>& morphs,

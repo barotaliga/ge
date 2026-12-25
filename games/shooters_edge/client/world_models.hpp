@@ -89,6 +89,10 @@ struct OwnSheet;    // classic/own_weapons.hpp
 struct OwnWeapons;  // classic/own_weapons.hpp
 }  // namespace ge::classic
 
+namespace ge::glass {
+struct Plan;
+}
+
 namespace shooters_edge::client {
 
 struct Burning;  // client/burning.hpp: each body's burn, drawn on its skin
@@ -130,7 +134,8 @@ struct Placed {
   float shell_rgb[3] = {0, 0, 0};
   bool turns = false;  // it turns about its yaw on the picture's clock (the rules' world says so)
   // Rules not Quake II's wearing its items (classic remix): it turns as Quake II's own item of
-  // the same model does (`ModelKind::q2_turns`), since those rules have no word for the turn.
+  // the same model does (`ModelKind::q2_turns`) and glows as it does (`q2_glows`), since those
+  // rules have no word for either.
   bool turns_as_q2 = false;
   bool spinning = false;  // Quake II's spinning lights: upside down, 500 degrees a second
   bool bobs = false;      // Quake II's bob bit: rising and sinking 5 units
@@ -355,6 +360,7 @@ struct ModelKind {
   // brush item's own brightest face's, or what one of ours in its place takes; 0: the place's.
   float least_light = 0;
   bool q2_turns = false;  // one of Quake II's items that turn where they lie (sq_turns)
+  bool q2_glows = false;  // one of Quake II's items, whose light pulses where they lie
   // `worn` has its surface's pictures too (render/morph.hpp's MATERIAL): lit as what it is made of
   // where InPlace::relief says so, and then the whole picture is worn at every distance.
   bool worn_material = false;
@@ -463,6 +469,11 @@ struct WorldModels {
   std::vector<ModelKind> kinds;  // by modelindex
   // The dead a game's own things draw (WorldThings::fallen), as of the last frame; null: `fallen`.
   const FallenBodies* things_fallen = nullptr;
+  // The map's teleporters where they are drawn as standing water now (world_draw_glass.cpp), for
+  // the effects that stir it; null: they are not.
+  const ge::glass::Plan* portals = nullptr;
+  // Where the level's teleporters send (classic/teleporters.hpp's teleport_exits, map units).
+  std::span<const ge::shooter::Vec3f> exits;
   std::vector<Lamp> lamps;  // this frame's lamps a model is shaded by (model_lamps.hpp)
   // A vertex-animated model's pitch tips its nose up (Quake's entities), so it is drawn reversed;
   // false for a game whose every entity pitches nose-down (Quake II: GameAdapter::pitch_down).

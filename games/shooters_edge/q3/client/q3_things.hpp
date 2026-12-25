@@ -46,6 +46,9 @@ namespace shooters_edge::client {
 
 // Null when the files hold nothing of the game's to draw (no item's model reads).
 std::unique_ptr<WorldThings> make_q3_things(const ThingsRead& read);
+// The same for another game's rules, whose list (`read.models`) names some of them: the items lying
+// about, the missiles and the weapon in hand (q3_lent_scene.hpp).
+std::unique_ptr<WorldThings> make_q3_lent_things(const ThingsRead& read);
 
 // The clocks an item lying about is drawn by, at `time_ms` of the frame.
 struct Q3ItemClock {

@@ -27,7 +27,7 @@ const char* block_value(const EntityBlock& b, const char* key) {
 bool name_fired(const std::vector<EntityBlock>& blocks, const char* name) {
   if (!name) return false;
   for (const EntityBlock& d : blocks)
-    for (const char* key : {"target", "killtarget", "pathtarget"}) {
+    for (const char* key : {"target", "pathtarget"}) {
       const char* v = block_value(d, key);
       if (v && std::strcmp(v, name) == 0) return true;
     }

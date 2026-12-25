@@ -7,6 +7,7 @@
 // ge:summary Tests for the breakable that calms a current and the door a shot opens
 // ge:keywords test way_bosses way_calmed_push way_shot_door trigger_push killtarget hangar1
 // ge:keywords shot-door current way_shot_sees startsolid r2m5
+// ge:keywords way_blown_names way_blows_a_wall way_stops_push breakable-chain
 // ge:skill shooterbots testing
 #include <string>
 #include <vector>
@@ -119,4 +120,54 @@ TEST(a_shot_line_that_starts_inside_a_solid_does_not_see_its_target) {
   tr.startsolid = true;
   CHECK(!sb::way_shot_sees(tr, 371));
   CHECK(!sb::way_shot_sees(tr, 52));
+}
+
+// command's computer, cut down: the glass blows up the computer behind it, and that takes away
+// the wall `sf` marks, through a counter.
+std::string glass(const char* sf) {
+  return std::string(R"({
+"classname" "worldspawn"
+}
+{
+"classname" "func_explosive"
+"model" "*1"
+"target" "t1"
+}
+{
+"classname" "func_explosive"
+"model" "*2"
+"targetname" "t1"
+"target" "t2"
+}
+{
+"classname" "trigger_counter"
+"targetname" "t2"
+"target" "t3"
+}
+{
+"classname" "func_wall"
+"model" "*3"
+"targetname" "t3"
+"spawnflags" ")") +
+         sf + R"("
+}
+)";
+}
+
+TEST(a_pane_that_sets_off_the_thing_behind_it_and_a_wall_with_it_is_a_shot_button) {
+  const std::vector<sb::EntityBlock> stands = blocks_of(glass("0"));
+  CHECK(sb::way_blown_names(stands, "t1") == std::vector<std::string>{"t2"});
+  CHECK(sb::way_blown_names(stands, "t2").empty());  // a counter blows nothing up
+  CHECK(sb::way_blown_names(stands, nullptr).empty());
+  CHECK(sb::way_blows_a_wall(stands, "t1"));
+  CHECK(!sb::way_blows_a_wall(stands, "t2"));                 // no breakable of that name
+  CHECK(!sb::way_blows_a_wall(blocks_of(glass("1")), "t1"));  // a wall that comes when fired
+  CHECK(sb::way_blows_a_wall(blocks_of(glass("7")), "t1"));   // toggled, and there at first
+}
+
+TEST(a_button_that_takes_a_push_away_opens_the_way_through_it) {
+  const std::vector<sb::EntityBlock> blocks = blocks_of(duct("500"));
+  CHECK(sb::way_stops_push(blocks, "t6"));
+  CHECK(!sb::way_stops_push(blocks, "t5"));  // a speaker and a relay
+  CHECK(!sb::way_stops_push(blocks, nullptr));
 }

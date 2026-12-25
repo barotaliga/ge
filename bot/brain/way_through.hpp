@@ -148,6 +148,7 @@ struct WayStep {
   bool comes = false;       // a key not in the world yet (way_keys.hpp, way_key_bearers)
   bool revisit = false;     // an exit to a map he has played: taken last
   int been_at = -1;         // which of `WayThrough::been` it leads to, the last time he was there
+  int left_by = 0;          // an exit: the times he has left this map by it (`WayThrough::used`)
   bool sends_back = false;  // it opens something on another map (jail2's console, for jail3)
   bool leaves = false;      // a button that leads to a level change (base2's lift down to bunk1)
   bool drains = false;      // a button that moves water (it strands him in the pool): pressed last
@@ -266,6 +267,12 @@ struct WayThrough {
   // An elevator's boarding links away from its car (in hatch_shut), and those of them open on the
   // way back (a floor reached only by riding it, where he leaves it: `way_car_back`).
   std::vector<int32_t> car_shut, car_back;
+  // The rides up a draught a button takes away (`way_draft_rides`): shut once it is pressed.
+  struct DraftRide {
+    int32_t link = 0, from = 0;
+    int button = -1;  // of `Fighter::button_spots`
+  };
+  std::vector<DraftRide> draft_rides;
   // The links into an exit's box from outside it (way_exits.hpp): each with its from node and its
   // exit's step, shut to his routes while another step is his; and his step at the last rebuild.
   struct ExitLink {
@@ -322,6 +329,7 @@ struct WayThrough {
   // stands, 1 it bears him across, 2 it goes up or down (or he climbs a ladder).
   double ride_since = -1;
   int ride_leg = -1;
+  double under_since = -1;  // on a still lift to the strip he is after since (`way_lift_to_strip`)
   // Plats that wait for a trigger, and trains on a round with no end: shut until they first move.
   std::vector<int> plats;
   std::vector<uint8_t> link_shut;  // scratch: each link, shut now
@@ -334,6 +342,7 @@ struct WayThrough {
   // route led there at the last plan (for the log).
   std::vector<int> chart;
   int chart_at = -1;
+  int chart_out = -1;  // the stop that is this visit's way out, -1 when the chart names none
   bool chart_open = false;
   // Its stop without a route, and since when (`way_chart_wades`).
   int chart_held_at = -1;
@@ -341,6 +350,7 @@ struct WayThrough {
   // The stop a door was opened anew for with no way to it seen behind that door, and how often.
   int chart_blind = -1;
   int chart_blinds = 0;
+  double chart_shut_at = -1;  // its stops done and its way out not open yet, since; -1 not so
   std::vector<std::string>* log = nullptr;  // each change of plan said, when given
   double plan_at = -1, step_since = 0;
   double step_for = kWayGiveUp_s;  // how long the step he is on is given (its walk's worth more)
@@ -514,12 +524,20 @@ bool way_link_in_box(sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi, bool 
 // Read off the boxes: Quake II's rules leave the player's `groundentity` unset.
 constexpr float kGroundMoverGap = 2;  // its top this near his feet, units
 int way_ground_mover(const ge::shooterbots::BotView& s, int me);
+// Whether he stands, at `goal`, on a mover at rest under the strip of a step not done (an exit or a
+// trigger) that lies over his head in the mover's shaft, or under his feet: only riding it takes
+// him there.
+bool way_lift_to_strip(const WayThrough& w, const ge::shooterbots::BotView& s, int me,
+                       int32_t goal);
 // Whether player `me` of `s` stands on a mover that is moving (a lift on its way).
 bool way_on_moving(const ge::shooterbots::BotView& s, int me);
+// Whether the mover under him cannot lift him where he stands, but could from its middle.
+bool way_pinned_on_mover(const ge::shooterbots::BotView& s, int me);
 // With nothing to go to (`f.objective` none) on a moving mover, the keys take him to its middle
 // and hold him there till it stops: boss1's first lift, its button pressed from on it, rose with
 // him roaming on it, his box over its edge caught the ledge's lip, and the lift went back down.
-// True when it set the keys.
+// So does one pinned under a ledge of the shaft (`way_pinned_on_mover`), whatever he goes to: lab's
+// second elevator stood under him in mid-shaft for the rest of the map. True when it set the keys.
 constexpr float kHoldMiddle = 16;  // within this of a mover's middle he stands still, units
 constexpr float kHoldKey = 200;    // and is walked there at this key, units/s
 bool way_hold_on_mover(const Fighter& f, const ge::shooterbots::BotView& s, int me,
@@ -592,6 +610,8 @@ struct Wedge {
   int body = -1;                         // the body he is up against, no fight of his (-1: none)
   double body_since = 0, body_seen = 0;  // since when, and last
   sh::Vec3f body_at;                     // and where he stood as he came up against it
+  sh::Vec3f low_at;                      // where he last moved a step from (`under_low_roof`)
+  double low_since = 0;                  // and since when he has not
   sh::Vec3f pinned_at;                   // where no key has moved him from at all
   double pinned_since = 0;               // since when
   // The time of the commands held back for one long one (`long_pull`), ms, and how many.

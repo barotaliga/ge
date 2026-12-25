@@ -181,10 +181,14 @@ int push(Q2Server& s, Q2Entity& e, sh::Vec3f move, sh::Vec3f turn, bool stop_typ
     e.angles = from_angles;
     return -2 - m.entity;
   }
-  for (int i = 0; i < sh::kMaxClients; i++)
-    if (moved[i])
-      s.players[i].pushed =
-          s.players[i].pushed + (unpack(s.players[i].move.origin) - unpack(before[i]));
+  for (int i = 0; i < sh::kMaxClients; i++) {
+    if (!moved[i]) continue;
+    Q2Player& p = s.players[i];
+    p.pushed = p.pushed + (unpack(p.move.origin) - unpack(before[i]));
+    // The wire's eighths may leave him a hair inside the brush that swung him: his next move
+    // starts by finding the nearest eighth that is clear.
+    p.changed = true;
+  }
   push_things(s, e, move, from, from_angles);
   return -1;
 }

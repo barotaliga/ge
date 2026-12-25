@@ -7,6 +7,7 @@
 // ge:keywords killing-box trigger-hurt crusher killtarget shy_of_tips corner-tip catwalk
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_way_gates_test.cpp
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -120,6 +121,23 @@ bool hurt_gate(std::span<const EntityBlock> blocks, const EntityBlock& b) {
   for (const EntityBlock& d : blocks)
     if (named(d, "killtarget") || (turns_off && named(d, "target"))) return true;
   return false;
+}
+
+int64_t drop_covered_wheels(std::vector<HurtBox>& boxes, const ge::shooter::MoveWorld& w) {
+  constexpr float kFlush = 4;  // a floor this little under the wheel's top still covers it, units
+  const auto covered = [&](const HurtBox& b) {
+    if (!b.wheel) return false;
+    // Over its middle and half way out to each corner.
+    const Vec3f mid = (b.mins + b.maxs) * 0.5f, half = (b.maxs - b.mins) * 0.25f;
+    static constexpr float kAt[5][2] = {{0, 0}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+    return std::all_of(std::begin(kAt), std::end(kAt), [&](const float* at) {
+      const Vec3f feet{mid.x + at[0] * half.x, mid.y + at[1] * half.y, b.maxs.z};
+      const ge::shooter::HullTrace d = ge::shooter::player_trace(w, feet + Vec3f{0, 0, 24 + kFlush},
+                                                                 feet + Vec3f{0, 0, 24 - kFlush});
+      return !d.startsolid && d.fraction < 1;
+    });
+  };
+  return static_cast<int64_t>(std::erase_if(boxes, covered));
 }
 
 int64_t mark_hurt_harm(const NavGraph& g, const std::vector<HurtBox>& boxes,

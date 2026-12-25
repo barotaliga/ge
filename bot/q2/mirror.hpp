@@ -30,6 +30,8 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -41,6 +43,24 @@
 #include "shooters_edge/q2/net/q2_predict.hpp"
 
 namespace shooters_edge::net {
+
+// How every entity but the client's own moves: the protocol sends no velocity, so it is worked out
+// as an eye would from where the last two frames show it. A lift riding (he keeps to its middle,
+// `way_hold_on_mover`), a player running (a shot is led by it). Out of sight for a few frames, or
+// gone further than any run or fall carries (a teleporter, a slot another took), it starts from
+// rest.
+struct Q2Moves {
+  struct Seen {
+    int32_t frame = -1;  // the last server frame it was sent in
+    int modelindex = 0;
+    sh::Vec3f origin, velocity;
+  };
+  std::vector<Seen> seen;  // by entity
+  void clear(size_t entities) { seen.assign(entities, {}); }
+  // The entities of `sv` as server frame `frame` left them, player `me` (from 0) left out: their
+  // velocities filled in.
+  void watch(sh::Server& sv, int32_t frame, int me);
+};
 
 // The squad's mirror (bot/squad/squad_client.hpp) of client `c` (read into `*c->cfg.into`), which
 // must outlive it, as must the map it is started on.
@@ -58,6 +78,7 @@ struct Q2ClientMirror : SquadMirror {
   std::vector<int> mover_ents;    // each one's entity number
   Q2Predict ahead;
   double last_now = -1;
+  Q2Moves moves;
   std::array<sh::Vec3f, 2> ctf_bases{};  // capture the flag's bases, red's then blue's
   bool have_ctf_bases = false;
 

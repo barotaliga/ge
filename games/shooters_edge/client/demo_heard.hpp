@@ -57,7 +57,7 @@ class DemoHearing {
   // `theirs` its own sources (classic remix's `cr_sounds` as the server tells it, DemoSounds::
   // hear_as; "" each as named).
   void level(const DemoState& s, const SearchPath& files, const ge::brush::Map* map,
-             std::string_view heard = {}, size_t theirs = 0);
+             std::string_view heard = {}, size_t theirs = 0, size_t things = 0);
   // The game the level is heard as (`level`'s), for a change of it during the level.
   const std::string& heard() const { return heard_; }
   // One drawn frame: what `h` gathered played, its ended lines appended to `lines` (a line's

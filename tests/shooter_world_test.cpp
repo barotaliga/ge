@@ -109,6 +109,7 @@ struct Brushes {
     w.models[0].push_back(wbox(-512, -512, -16, 512, 512, 0, sh::kSqSolid));
     w.models[0].push_back(wbox(256, -512, 0, 272, 512, 256, sh::kSqSolid));
     w.models[0].push_back(wbox(-512, -512, 0, -128, 512, 64, sh::kSqWater));
+    w.models[0].push_back(wbox(-128, -512, 0, -120, 512, 256, sh::kSqPlayerClip));
     std::vector<uint8_t> bytes;
     std::string error;
     CHECK_MSG(br::write_brush_world(w, &bytes, &error), error);
@@ -153,6 +154,10 @@ TEST(brushes_free_box_contents_and_point_trace) {
   CHECK(sh::water_contents(b.world, {-300, 0, 10}) == sh::kContentsWater);
   CHECK(sh::water_contents(b.world, {0, 0, 10}) == sh::kContentsEmpty);
   CHECK(sh::brush_contents(b.world, {0, 0, -1}) == sh::kContentsSolid);
+  // A player clip over the pool's rim: no contents of its own, but its bit is there to be read.
+  CHECK(sh::brush_contents(b.world, {-124, 0, 100}) == sh::kContentsEmpty);
+  CHECK(sh::brush_bits_at(b.world, {-124, 0, 100}) == sh::kSqPlayerClip);
+  CHECK(sh::brush_bits_at(b.world, {0, 0, 100}) == 0);
   const sh::HullTrace p = sh::point_trace(b.world, {0, 0, 100}, {400, 0, 100});
   CHECK(p.fraction < 1 && p.plane.normal.x == -1);
   CHECK(p.endpos.x < 256 && p.endpos.x > 255.9f);

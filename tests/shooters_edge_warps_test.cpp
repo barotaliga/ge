@@ -4,7 +4,7 @@
 // 0 to 1 arriving and 1 to 0 leaving, and the warps end on time.
 //
 // ge:summary Tests who warped: arrivals, departures, respawns, the shown share and the ends
-// ge:keywords test warps watch_warps warp_shown arrival_shown spawn respawn teleport
+// ge:keywords test teleported warps watch_warps warp_shown arrival_shown spawn respawn teleport
 // ge:skill shooter testing
 #include <vector>
 
@@ -51,6 +51,7 @@ TEST(a_teleport_leaves_and_arrives_and_a_respawn_only_arrives) {
     }
   }
   CHECK(left == 1 && arrived == 2);
+  for (const cl::Warp& v : began) CHECK(cl::teleported(w, v) == (v.arriving && v.entity == 3));
   for (const cl::Warp& v : w.live) {
     const double start = cl::warp_shown(v, 1), mid = cl::warp_shown(v, 1 + 0.2);
     CHECK(v.arriving ? start == 0 && mid > 0 : start == 1 && mid < 1);
@@ -58,4 +59,25 @@ TEST(a_teleport_leaves_and_arrives_and_a_respawn_only_arrives) {
   began.clear();
   cl::watch_warps(w, bodies, 1 + cl::kLeaveS + 0.01, 0.016, began);
   for (const cl::Warp& v : w.live) CHECK(v.arriving);
+}
+
+// One built up at a dry far end is whole after kBuiltS; one through the water is there, or gone,
+// at once.
+TEST(the_way_a_player_came_sets_how_long_he_takes) {
+  cl::WarpWatch w;
+  std::vector<cl::Warp> began;
+  std::vector<cl::Body> bodies = {{3, {0, 0, 0}, true}};
+  cl::watch_warps(w, bodies, 0, 0.016, began);
+  began.clear();
+  bodies[0].origin = {800, 0, 0};
+  cl::watch_warps(w, bodies, 1, 0.016, began);
+  for (cl::Warp& v : began) cl::set_way(w, v, v.arriving ? cl::WarpWay::built : cl::WarpWay::water);
+  const cl::Warp* in = cl::arrival_of(w, 3);
+  CHECK(in != nullptr && in->way == cl::WarpWay::built);
+  for (const cl::Warp& v : w.live)
+    if (!v.arriving) CHECK(cl::warp_shown(v, 1) == 0);
+  cl::watch_warps(w, bodies, 1 + cl::kArriveS + 0.1, 0.016, began);
+  CHECK(cl::arrival_shown(w, 3, 1 + cl::kArriveS + 0.1) < 1);
+  cl::watch_warps(w, bodies, 1 + cl::kBuiltS + 0.01, 0.016, began);
+  CHECK(cl::arrival_of(w, 3) == nullptr);
 }

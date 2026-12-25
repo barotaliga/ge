@@ -152,6 +152,10 @@ TEST(a_gun_lies_larger_on_its_side_and_other_items_stand) {
   CHECK(book.models[size_t(s.models[0].instead)] == "models/weapons2/luger/luger.md3");
   CHECK(std::fabs(s.models[0].instead_axes[2][2]) < 0.01f);
   CHECK(s.models[1].instead == 0);
+  // Ours in its place keeps its own size and way up, and neither of them flies.
+  CHECK(length(s.models[0].upright[0]) > 0.99f && length(s.models[0].upright[0]) < 1.01f);
+  CHECK(s.models[0].upright[2][2] > 0.99f);
+  CHECK(!s.models[0].flies && !s.models[1].flies);
 }
 
 TEST(a_gun_is_told_the_stand_named_after_it_and_the_tag_of_its_word) {
@@ -200,6 +204,9 @@ TEST(what_is_thrown_points_the_way_it_flies) {
   if (s.models.empty()) return;
   CHECK(s.models[0].axes[0][1] > 0.999f);
   CHECK(name_of(book, s.models[0]) == "models/ammo/rocket/rocket.md3");
+  CHECK(s.models[0].flies);
+  rocket.weapon = gc::kRtcwWeaponGrenadeSmoke;  // no thing of ours takes a smoke's place
+  for (const cl::RtcwSceneModel& m : drawn(book, {rocket}).models) CHECK(!m.flies);
 }
 
 TEST(what_is_solid_and_upright_is_a_body_but_not_the_viewer) {

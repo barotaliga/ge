@@ -52,6 +52,13 @@ sh::Vec3f spot_of(const Fighter& f, const WayStep& st) {
 constexpr int kBlindTries = 3;
 constexpr double kHeldUp_s = 10;  // a stop without a route this long looks for slime to wade
 
+// Whether stop `k` of the chart is the way out of this visit (an exit named again further on is
+// not yet).
+bool chart_way_out(const WayThrough& w, size_t k) {
+  const WayStep& st = w.steps[static_cast<size_t>(w.chart[k])];
+  return way_exit(st) && !st.revisit && static_cast<int>(k) >= w.chart_out;
+}
+
 }  // namespace
 
 std::vector<ChartStop> way_chart_read(std::string_view text, std::vector<std::string>& faults) {
@@ -88,7 +95,7 @@ void way_chart_apply(WayThrough& w, const Fighter& f, const MapNav& nav,
                      const std::vector<ChartStop>& stops) {
   const sb::NavGraph& g = nav.graph;
   w.chart.clear();
-  w.chart_at = -1;
+  w.chart_at = w.chart_out = -1;
   for (const ChartStop& stop : stops) {
     int best = -1;
     float best_d = kStopNear;
@@ -131,6 +138,21 @@ void way_chart_apply(WayThrough& w, const Fighter& f, const MapNav& nav,
     }
     w.chart.push_back(best);
   }
+  // THE CHARTED WAY OUT of this visit: the first the chart names that he has not left by yet (a hub
+  // names one for each time he comes through it, in order, the same one twice when he is to leave
+  // by it twice: jail2's to jail3, before and after its console). It is the way on, whatever map it
+  // leads to, and every other exit a way back, taken last: waste3's is to waste1, which he has
+  // played, and he went back to waste2 for that.
+  for (auto at = w.chart.begin(); at != w.chart.end() && w.chart_out < 0; ++at) {
+    const WayStep& st = w.steps[static_cast<size_t>(*at)];
+    if (st.kind == WayKind::exit && std::count(w.chart.begin(), at + 1, *at) > st.left_by)
+      w.chart_out = static_cast<int>(at - w.chart.begin());
+  }
+  if (w.chart_out < 0) return;
+  const int out = w.chart[static_cast<size_t>(w.chart_out)];
+  for (size_t k = 0; k < w.steps.size(); k++)
+    if (w.steps[k].kind == WayKind::exit) w.steps[k].revisit = static_cast<int>(k) != out;
+  w.steps[static_cast<size_t>(out)].been_at = -1;
 }
 
 void way_chart_load(WayThrough& w, const Fighter& f, const MapNav& nav, const std::string& game,
@@ -150,6 +172,15 @@ void way_chart_load(WayThrough& w, const Fighter& f, const MapNav& nav, const st
   for (const std::string& fault : faults) w.log->push_back(said + fault);
 }
 
+bool way_chart_over(const WayThrough& w) {
+  for (size_t k = 0; k < w.chart.size(); k++) {
+    const WayStep& st = w.steps[static_cast<size_t>(w.chart[k])];
+    if (chart_way_out(w, k)) return true;
+    if (!st.done && !st.ever && !way_exit(st)) return false;
+  }
+  return false;
+}
+
 int way_chart_step(WayThrough& w, const Fighter& f, double t,
                    const std::function<bool(int, int32_t)>& leads,
                    const std::function<bool(int, int32_t)>& on) {
@@ -163,6 +194,9 @@ int way_chart_step(WayThrough& w, const Fighter& f, double t,
   };
   for (size_t k = 0; k < w.chart.size(); k++) {
     WayStep& st = w.steps[static_cast<size_t>(w.chart[k])];
+    // The stops past this visit's way out are the next visit's (way_chart_apply made it the way
+    // on).
+    if (st.kind == WayKind::exit && chart_way_out(w, k)) break;
     if (st.done || st.ever || way_exit(st)) continue;
     // One pressed before is no stop when the way on past it is open (e4m5: out of the pool by the
     // way out he went back the length of the map for the button of a door long behind him).
@@ -180,6 +214,10 @@ int way_chart_step(WayThrough& w, const Fighter& f, double t,
     w.chart_at = static_cast<int>(k);
     w.chart_open = open;
     if (!open) {
+      // Shut by nothing but the bodies he goes round (`bodies_held`), with no way round them, the
+      // way is theirs after all: tried again, shoved and shot through (lab's prisoner in the only
+      // corridor to the blue lock: he took the exit back for want of anything else to do).
+      w.bodies.clear();
       // The way there shut again since (e4m2's doorway, shot open once in passing long before he
       // had both keys; jail4's field before the data disc, on again as he fought across its
       // plate): the last such door before it is opened anew, when the way there is behind it

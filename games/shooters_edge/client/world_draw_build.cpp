@@ -122,6 +122,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     f.layout = gr::frame_layout(d);
     f.classic_grade = read.classic_grade.get();
     f.speck_palette = std::move(read.speck_palette);
+    f.lent_specks = read.lent_specks;
     f.gamma = f.picture->gamma;
     f.grade_software = f.picture->software();
     if (f.pictured) return;  // the materials' picture: none of the modern frame's passes
@@ -346,6 +347,7 @@ void set_world_frame_gen(WindowFrameGen* fg) { g_frame_gen = fg; }
 void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFrame& fx,
                 const shooters_edge::view::HandFrame* held, double dt,
                 const ge::ui::DrawList& overlay, const wgpu::TextureView& target) {
+  if (!std::exchange(f.portals_warm, true)) warm_portals(d, f, view);
   // vid_framegen: the frame drawn into a shared image, then the frame made between it and the last
   // one (or it) shown in `target`. A warm-up frame (no target) shows nothing.
   if (g_frame_gen == nullptr || !target) {
