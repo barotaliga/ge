@@ -208,8 +208,12 @@ bool RtcwLender::line(const RtcwWornLineAsk& ask, bool own, const std::array<flo
   constexpr int32_t kNewMs = 200;    // a shot older than this left its streak unseen
   constexpr int32_t kStrikeMs = 50;  // between two marks of one bolt
   if (!on_ || !things_->draws_hits() || ask.look->line == RtcwWornLine::kNone) return false;
-  LentHit hit{
-      .own = own, .entity = ask.entity, .at = vec(ask.muzzle), .end = vec(end), .normal = vec(off)};
+  LentHit hit{.weapon = ask.look->hand.id,
+              .own = own,
+              .entity = ask.entity,
+              .at = vec(ask.muzzle),
+              .end = vec(end),
+              .normal = vec(off)};
   if (ask.look->line == RtcwWornLine::kRail) {
     if (ask.shot_ms < 0 || now_ms < ask.shot_ms || now_ms - ask.shot_ms > kNewMs) return true;
     if (std::exchange(railed_ms_[ask.entity], ask.shot_ms) == ask.shot_ms) return true;
@@ -235,33 +239,43 @@ bool RtcwLender::line(const RtcwWornLineAsk& ask, bool own, const std::array<flo
   return true;
 }
 
+RtcwLentEnd rtcw_lent_end(const RtcwSceneHit& hit, const RtcwWornLook& look,
+                          const RtcwShared& shared) {
+  using Kind = LentHit::Kind;
+  RtcwLentEnd end;
+  end.hit = {.weapon = look.hand.id, .at = vec(hit.at), .normal = vec(hit.way)};
+  const auto add = [&end](Kind kind) { end.kinds[end.count++] = kind; };
+  const bool bleeds = hit.body >= 0 && !shared.blood;
+  if (hit.worn != 0 && look.missile.empty()) {  // a cut
+    if (bleeds) add(Kind::blood);
+  } else if (hit.worn != 0) {
+    end.shared = look.smokes && shared.explosions;
+    add(Kind::blast);
+    if (bleeds) add(Kind::blood);
+  } else if (hit.kind == RtcwHitKind::kInBody) {
+    end.shared = shared.blood;
+    if (look.line != RtcwWornLine::kRail) add(Kind::blood);
+  } else if (look.line == RtcwWornLine::kNone) {
+    end.shared = shared.hits;
+    add(Kind::wall);
+  }
+  if (end.count > 0) end.hit.kind = end.kinds[0];
+  return end;
+}
+
 bool RtcwLender::strike(const RtcwScene& scene, const RtcwSceneHit& hit, const RtcwShared& shared) {
   const RtcwWornLook* look = on_ ? rtcw_struck_by(scene, hit) : nullptr;
   if (look == nullptr) return false;
-  LentHit out{.model = 0, .own = false, .at = vec(hit.at), .normal = vec(hit.way)};
-  const bool body = hit.body >= 0, line = look->line != RtcwWornLine::kNone;
-  std::array<LentHit::Kind, 2> kinds{};
-  size_t count = 0;
-  if (hit.worn != 0 && look->missile.empty()) {  // a cut
-    if (body && !shared.blood) kinds[count++] = LentHit::Kind::blood;
-  } else if (hit.worn != 0) {
-    if (look->smokes && shared.explosions) return false;  // the shared fire's
-    out.model = number(look->missile);
-    kinds[count++] = LentHit::Kind::blast;
-    if (body && !shared.blood) kinds[count++] = LentHit::Kind::blood;
-  } else if (hit.kind == RtcwHitKind::kInBody) {
-    if (shared.blood) return false;
-    if (look->line != RtcwWornLine::kRail) kinds[count++] = LentHit::Kind::blood;
-  } else if (!line) {
-    if (shared.hits) return false;
-    kinds[count++] = LentHit::Kind::wall;
-  }
+  const RtcwLentEnd end = rtcw_lent_end(hit, *look, shared);
+  if (end.shared) return false;
+  LentHit out = end.hit;
+  if (out.kind == LentHit::Kind::blast) out.model = number(look->missile);
   for (const RtcwSceneFigure& f : scene.figures)
     out.own = out.own || (f.own && f.entity == hit.shooter);
   hears_[hit.entity] = hit.turn;
   if (const auto was = heard_.find(hit.entity); was != heard_.end() && was->second == hit.turn)
     return true;
-  for (const LentHit::Kind kind : std::span(kinds).first(count)) {
+  for (const LentHit::Kind kind : std::span(end.kinds).first(end.count)) {
     out.kind = kind;
     fx_.lent_hits.push_back(out);
   }

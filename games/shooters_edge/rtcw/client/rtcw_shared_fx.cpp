@@ -34,6 +34,7 @@ struct Gun {
   Cases cases = Cases::kBrass;
 };
 constexpr std::string_view kHaze = "v_nail", kTube = "v_rocket";
+constexpr std::string_view kRound = "round.bullet";
 // A round's: a breath of smoke about the gun's own flash. The silenced ones leave none.
 constexpr std::array kGuns = std::to_array<Gun>({
     {gc::kRtcwWeaponLuger, kHaze, Cases::kPistol},
@@ -104,7 +105,7 @@ Tells tells(const RtcwSceneHit& hit) {
 void tell_wall(const RtcwScene& scene, const RtcwSceneHit& hit, DemoFx& fx) {
   Effect round;
   round.kind = EffectKind::impact;
-  round.round = "round.bullet";
+  round.round = kRound;
   round.at = vec(hit.at);
   round.way = vec(hit.way);
   const int32_t from = hit.off >= 0 ? hit.off : hit.shooter;
@@ -282,6 +283,10 @@ std::span<const std::string_view> rtcw_hand_fires() {
 bool rtcw_shared_muzzle(int32_t weapon) {
   return weapon > 0 && static_cast<size_t>(weapon) < kWeapons &&
          !rtcw_hand_fires()[static_cast<size_t>(weapon)].empty();
+}
+
+std::string_view rtcw_round_name(int32_t weapon) {
+  return rtcw_hand_cases(weapon) != nullptr ? kRound : std::string_view{};
 }
 
 const Ejection* rtcw_flash_case(int flash, bool /*monster*/) {

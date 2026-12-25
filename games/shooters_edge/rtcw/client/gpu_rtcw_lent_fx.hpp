@@ -37,6 +37,11 @@
 
 namespace shooters_edge::client {
 
+// What a lent hit is to this game's own hits: by the weapon the rules told, or, where they told
+// none (another program's server, a recording of one), by its missile's model (`rocket_model`)
+// and, of the viewer's own, the weapon in hand (`held`).
+RtcwHitKind rtcw_lent_kind(const LentHit& hit, bool rocket_model, int32_t held);
+
 class RtcwLentFx {
  public:
   // The viewer's gun this frame.
