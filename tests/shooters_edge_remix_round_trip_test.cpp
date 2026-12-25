@@ -166,10 +166,13 @@ void same(const Played& first, const Played& now, const std::string& what) {
     const auto at = in.find(name);
     return at == in.end() ? std::string() : at->second;
   };
-  for (const auto& [name, value] : all)
-    CHECK_MSG(of(first.settings, name) == of(now.settings, name),
-              what + ": " + name + " is \"" + of(now.settings, name) + "\", was \"" +
-                  of(first.settings, name) + "\"");
+  for (const auto& [name, value] : all) {
+    const std::string was = of(first.settings, name), is = of(now.settings, name);
+    std::string line = what;
+    line.append(": ").append(name).append(" is \"").append(is).append("\", was \"");
+    line.append(was).append("\"");
+    CHECK_MSG(was == is, line);
+  }
   CHECK_MSG(first.info == now.info, what + ": " + now.info);
   CHECK_MSG(first.models == now.models, what + ": other models, " +
                                             std::to_string(now.models.size()) + ", were " +
@@ -197,9 +200,10 @@ void round_trips(cl::Listen& l, std::string_view played) {
         for (const Part& part : kParts)
           if (part.value != stays.value) s.*part.value = back;
         next_map(l, r, s, played, lent);
-        same(first, played_now(l),
-             std::string(played) + ", " + lent + "'s parts then \"" + back + "\" beside " +
-                 stays.name);
+        std::string what(played);
+        what.append(", ").append(lent).append("'s parts then \"").append(back);
+        what.append("\" beside ").append(stays.name);
+        same(first, played_now(l), what);
       }
     }
   }

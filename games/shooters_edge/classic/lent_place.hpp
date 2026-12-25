@@ -21,7 +21,8 @@
 
 namespace ge::classic {
 
-inline constexpr float kPlaceUp = 32, kPlaceOut = 48, kPlaceStep = 8;
+inline constexpr float kPlaceStep = 8;
+inline constexpr int kPlaceUp = 4, kPlaceOut = 6;  // the most steps up and out
 inline constexpr float kManMins[3] = {-16, -16, -24}, kManMaxs[3] = {16, 16, 40};
 
 // `Vec` has floats x, y and z (up); `clear(Vec)` says whether the box fits there. None when no
@@ -33,15 +34,17 @@ std::optional<Vec> nearest_clear(const Vec& at, const Clear& clear) {
     p.x += x, p.y += y, p.z += up;
     return p;
   };
-  for (float up = 0; up <= kPlaceUp; up += kPlaceStep)
-    if (const Vec p = by(0, 0, up); clear(p)) return p;
+  for (int up = 0; up <= kPlaceUp; up++)
+    if (const Vec p = by(0, 0, static_cast<float>(up) * kPlaceStep); clear(p)) return p;
   constexpr float kD = 0.70710678f;  // the diagonals' share of a step
   constexpr float kWays[8][2] = {{1, 0},  {kD, kD},   {0, 1},  {-kD, kD},
                                  {-1, 0}, {-kD, -kD}, {0, -1}, {kD, -kD}};
-  for (float out = kPlaceStep; out <= kPlaceOut; out += kPlaceStep)
+  for (int step = 1; step <= kPlaceOut; step++) {
+    const float out = static_cast<float>(step) * kPlaceStep;
     for (const auto& w : kWays)
       for (const float up : {0.0f, kPlaceStep, 3 * kPlaceStep})
         if (const Vec p = by(w[0] * out, w[1] * out, up); clear(p)) return p;
+  }
   return std::nullopt;
 }
 
