@@ -5,6 +5,8 @@
 // ge:skill shooter held-weapons
 #include "shooters_edge/client/held_cloak.hpp"
 
+#include <cmath>
+
 #include "check.hpp"
 #include "shooters_edge/client/demo.hpp"
 
@@ -35,7 +37,7 @@ struct Watch {
   }
   view::HandFrame run(bool ring, double seconds) {
     view::HandFrame f;
-    for (double done = 0; done < seconds - 1e-9; done += kStep) f = step(ring);
+    for (int left = int(std::ceil(seconds / kStep - 1e-6)); left > 0; --left) f = step(ring);
     return f;
   }
 };

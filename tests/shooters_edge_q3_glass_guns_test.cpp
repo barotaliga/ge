@@ -110,8 +110,9 @@ TEST(a_sharp_edge_gets_a_rounded_strip_over_it_and_a_shallow_one_none) {
   // The ridge looks out between the two sides and lies just over the edge; all wound outward.
   const auto& p = sharp.frames[0].positions;
   const auto& n = sharp.frames[0].normals;
-  CHECK(near(n[8 * 3], 0.38268, 1e-3) && near(n[8 * 3 + 1], 0.92388, 1e-3));
-  CHECK(p[8 * 3 + 1] > 0 && p[8 * 3 + 1] < 0.001f);
+  constexpr size_t kRidge = 24;  // the ninth corner
+  CHECK(near(n[kRidge], 0.38268, 1e-3) && near(n[kRidge + 1], 0.92388, 1e-3));
+  CHECK(p[kRidge + 1] > 0 && p[kRidge + 1] < 0.001f);
   for (size_t t = 6; t < sharp.indices.size(); t += 3) {
     ge::shooter::Vec3f c[3];
     for (size_t k = 0; k < 3; ++k) {

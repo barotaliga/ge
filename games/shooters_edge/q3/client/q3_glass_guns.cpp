@@ -92,7 +92,7 @@ bool join_gun(const cc::SearchPath& files, std::string_view name,
 void q3_edge_strips(ge::viewmodel::HeldModel& gun) {
   if (gun.frames.empty()) return;
   const std::vector<float>& rest = gun.frames[0].positions;
-  const auto at = [](const std::vector<float>& v, uint32_t i) {
+  const auto at = [](const std::vector<float>& v, size_t i) {
     return sh::Vec3f{v[i * 3], v[i * 3 + 1], v[i * 3 + 2]};
   };
   // The corners that stand in one place are one, however many skins or smooth groups meet there.
@@ -178,7 +178,7 @@ void q3_edge_strips(ge::viewmodel::HeldModel& gun) {
 bool q3_glass_guns(const cc::SearchPath& files, std::vector<ge::viewmodel::HeldModel>& out) {
   out.clear();
   const cc::MaterialSet materials = cc::open_materials(files);
-  std::vector<ge::viewmodel::HeldModel> guns(size_t(gc::kQ3TeamArenaWeaponCount));
+  std::vector<ge::viewmodel::HeldModel> guns(static_cast<size_t>(gc::kQ3TeamArenaWeaponCount));
   bool any = false;
   const auto table = gc::q3_items(true);
   for (int32_t w = gc::kQ3Gauntlet; w < gc::kQ3TeamArenaWeaponCount; ++w) {
