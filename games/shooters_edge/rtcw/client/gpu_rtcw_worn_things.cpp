@@ -27,6 +27,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/models.hpp"
+#include "shooters_edge/classic/enhance/weapons.hpp"
 #include "shooters_edge/classic/figure_art.hpp"
 #include "shooters_edge/classic/held_parts.hpp"
 #include "shooters_edge/client/client_module.hpp"
@@ -183,31 +184,14 @@ void rtcw_worn_smooth(mo::Model& m) {
 }
 
 bool rtcw_worn_bare(mo::Model& m) {
-  constexpr uint8_t kGlows = 224;  // Quake's palette from here on is lit in the dark
-  constexpr float kLeap = 30;      // farther than any part of a gun moves
-  if (m.skins.empty() || m.frames.size() < 2) return false;
-  const mo::Skin& skin = m.skins[0];
-  if (skin.indices.size() < size_t(skin.width) * size_t(skin.height)) return false;
-  std::vector<uint32_t> kept;
-  for (size_t t = 0; t + 2 < m.indices.size(); t += 3) {
-    float u = 0, v = 0;
-    for (size_t k = 0; k < 3; ++k)
-      u += m.st[size_t{m.indices[t + k]} * 2] / 3, v += m.st[size_t{m.indices[t + k]} * 2 + 1] / 3;
-    const int x = std::clamp(int(u * float(skin.width)), 0, skin.width - 1);
-    const int y = std::clamp(int(v * float(skin.height)), 0, skin.height - 1);
-    float rests = 0, most = 0;  // how far ahead of the eye it is at rest, and at most
-    for (const mo::Frame& f : m.frames) {
-      float ahead = 0;
-      for (size_t k = 0; k < 3; ++k) ahead += f.positions[size_t{m.indices[t + k]} * 3] / 3;
-      if (&f == &m.frames[0]) rests = ahead;
-      most = std::max(most, ahead);
-    }
-    const bool lit = skin.indices[size_t(y) * size_t(skin.width) + size_t(x)] >= kGlows;
-    const bool flash = rests < 0 && most > 0 && (lit || most - rests > kLeap);
-    if (!flash) kept.insert(kept.end(), &m.indices[t], &m.indices[t] + 3);
-  }
-  if (kept.size() == m.indices.size()) return false;
-  m.indices = std::move(kept);
+  // Which triangles are the flash is told as for that game's own held weapons; its colours do not
+  // matter to it.
+  const std::vector<uint8_t> flash = gc::held_from_morph(m, {}).flame;
+  size_t kept = 0;
+  for (size_t t = 0; t < flash.size(); ++t)
+    if (flash[t] == 0) std::copy_n(&m.indices[t * 3], 3, &m.indices[3 * kept++]);
+  if (kept == flash.size()) return false;
+  m.indices.resize(kept * 3);
   for (mo::Surface& s : m.surfaces) s.index_count = uint32_t(m.indices.size());
   return true;
 }
