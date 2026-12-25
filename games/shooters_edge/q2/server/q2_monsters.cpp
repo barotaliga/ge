@@ -42,7 +42,10 @@ void think(Q2Server& s, Q2Monster& m) {
   if (!k.flies && !k.swims) targets_monster_touch(s, m);
   map_monster_touch(s, m.entity);
   fall(s, m);
-  if (lent_down(s, m)) return;   // a lent one that will get up again
+  if (lent_down(s, m)) return;  // a lent one that will get up again
+#if SE_BUILT_Q1
+  if (quake_down(s, m)) return;  // knocked down, to get up again
+#endif
   if (m.leaping) return;         // in the air
   if (gz_jumping(s, m)) return;  // a ledge jump in the air
   if (m.duck_frame >= 0) {       // a dodge's duck: nothing else
@@ -239,6 +242,16 @@ void lie(Q2Server& s, Q2Monster& m) {
   gib_monster(s, m, 500);
 }
 
+// Whether a blow that left dead `m` at `health` tears it apart: at its gib health or under, or as
+// Quake says of its own.
+bool tears(const Q2Monster& m, int health) {
+  bool torn = health <= kind(m).gib;
+#if SE_BUILT_Q1
+  quake_torn(m.kind, health, torn);
+#endif
+  return torn;
+}
+
 void die(Q2Server& s, Q2Monster& m, int attacker, int damage) {
   Q2Entity& e = body(s, m);
   const Kind& k = kind(m);
@@ -255,11 +268,13 @@ void die(Q2Server& s, Q2Monster& m, int attacker, int damage) {
   if (!k.good && attacker >= 0 && attacker < sh::kMaxClients && s.cvars.find("coop")->on() &&
       !s.cvars.find("deathmatch")->on())
     s.players[attacker].frags += 1;
-  const DeathChoice dc = monster_death(pain_class(k), damage, s.rng);
+  const gc::q2_death::DeathChoice dc = monster_death(pain_class(k), damage, s.rng);
   m.death_run = dc.run;
-  if (named(m, "misc_insane"))  // a prisoner dies with a man's cry, one of four, close by
+  // Torn apart by this blow: the gibs' cry alone, not its own.
+  const bool torn = tears(m, e.health) && (k.end == End::corpse || k.end == End::crash);
+  if (!torn && named(m, "misc_insane"))  // a prisoner dies with a man's cry, one of four, close by
     sound(s, m.entity, kInsaneDeaths[std::min(3, static_cast<int>(random01(s) * 4))], 2);
-  else if (!lent_kind(m.kind))
+  else if (!torn && !lent_kind(m.kind))
     sound(s, m.entity, dc.sound != nullptr ? dc.sound : k.death, dc.everywhere ? 0.0f : 1.0f);
   if (m.patient >= 0) {  // a medic's patient is free for another
     s.monsters[size_t(m.patient)].claimed = false;
@@ -287,7 +302,7 @@ void die(Q2Server& s, Q2Monster& m, int attacker, int damage) {
     case End::corpse:
       break;
   }
-  if (e.health <= k.gib) {
+  if (torn) {
     e.gone = true;
     gib_monster(s, m, damage);
   }
@@ -301,6 +316,9 @@ void die(Q2Server& s, Q2Monster& m, int attacker, int damage) {
 void lay_down(Q2Server& s, Q2Monster& m, int was) {
   const auto& p = m.pose;
   if (!m.falling) return;
+#if SE_BUILT_Q1
+  quake_falls(s, m);
+#endif
   if (p.act == gc::SqMonsterPose::Act::death && (p.frame < p.span.last || p.frame != was)) return;
   m.falling = false;
   Q2Entity& e = body(s, m);

@@ -39,6 +39,9 @@ namespace ge::classic {
 // most).
 enum class LentShot : uint8_t { blade, rounds, grenade, rocket, arc, flame };
 
+// A grenade is thrown up so fast unless its row says otherwise, units a second.
+inline constexpr float kLentRise = 200;
+
 struct LentArm {
   std::string_view name;
   LentShot shot = LentShot::blade;
@@ -52,7 +55,8 @@ struct LentArm {
   float damage = 0;            // each round's, the blade's, a rocket's hit, a touch of the arc
   float spread = 0;            // rounds: how far aside at most, a share of the way flown
   float reach = 0;             // units: a blade's, a round's, the arc's
-  float speed = 0;             // units a second: a grenade's, a rocket's
+  float speed = 0;             // units a second along the aim: a grenade's, a rocket's
+  float rise = kLentRise;      // units a second up besides: a grenade's
   float life_s = 0;   // how long it flies; a grenade's fuse; a blade's, from the swing to its hit
   float splash = 0;   // a blast's points at its middle; an arc's, a cell let go under water
   int32_t holds = 0;  // ammunition that comes with one found

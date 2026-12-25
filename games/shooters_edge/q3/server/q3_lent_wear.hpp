@@ -34,8 +34,6 @@ const Q3Wear* q3_lent_wear(std::string_view items);
 // The lent thing in weapon `weapon`'s slot of `wear`; null for another wear or the game's own.
 const ge::classic::LentArm* q3_lent_arm(const Q3Wear* wear, int weapon);
 
-// A lent weapon that hurts later than it fires: a blade swung, a nozzle opened.
-void q3_lent_swing(Q3Game& g, Q3Ent& e, int weapon);
 // A player's turn: the cut of a blade swung lands.
 void q3_lent_turn(Q3Game& g, Q3Ent& e);
 // A game frame: the fire flies on.

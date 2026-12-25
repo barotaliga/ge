@@ -25,6 +25,7 @@
 #include "core/libm/libm.hpp"
 #include "core/num.hpp"
 #include "shooter/aim_help.hpp"
+#include "shooters_edge/classic/lent_shots.hpp"
 #include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/q2/defs/q2_monster_mind.hpp"
 #include "shooters_edge/q2/server/q2_arena_arms.hpp"
@@ -229,7 +230,8 @@ float machinegun_climb(const Q2Server& s, int slot);
 void offer_dodge(Q2Server& s, int slot, sh::Vec3f start, sh::Vec3f forward, float speed);
 void launch(Q2Server& s, int slot, SqShot kind, sh::Vec3f origin, sh::Vec3f start,
             const sh::ViewAxes& ax, int damage, int quad, int weapon,
-            float speed = gc::kQ2GrenadeSpeed, double fuse = gc::kQ2GrenadeFuse, int splash = 0);
+            float speed = gc::kQ2GrenadeSpeed, double fuse = gc::kQ2GrenadeFuse, int splash = 0,
+            const gc::LentThrow<sh::Vec3f>* lent = nullptr);
 void throw_grenade(Q2Server& s, int slot, float speed, double fuse);
 void weapon_kick(Q2Server& s, int slot, int w, sh::Vec3f forward);
 void fire(Q2Server& s, int slot, int shots);

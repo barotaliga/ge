@@ -8,8 +8,9 @@
 // keeps its height and spits at the player, and near him slides square to him by its own test,
 // waiting a flat 2 s after each spit and crying without the flinch at a small blow. Quake II's
 // guard hears where a shot lands and steps aside round what blocks its way to where it last saw the
-// player; Quake II's soldier and tank take their pains by Quake II's table, and the soldier fires
-// as it falls in its first death and its corpse is torn apart by more blows. The big and late
+// player; Quake II's soldier and tank take their pains by Quake II's table; the soldier falls by
+// one of its own deaths, fires as it falls in the first, and its corpse is torn apart by more
+// blows; a tank leaves metal, a flyer blasts at once, a hover where it lands. The big and late
 // kinds:
 // each counts at spawn and hurts a player in front of it, the giant takes half of a blast, and a
 // spawn bursts when it dies. The bosses: the lava boss rises when used, throws, and falls to three
@@ -28,8 +29,28 @@
 
 #include "check.hpp"
 #include "shooters_edge_campaign_fixture.hpp"
+#if SE_BUILT_Q2
+#include "shooters_edge/q2/defs/q2_poses.hpp"
+#endif
 
 using namespace campfix;
+
+#if SE_BUILT_Q2  // Quake II's parts remixed in
+namespace {
+// Quake II's pieces lying about: how many show `models/objects/gibs/<name>`.
+int pieces(Game& g, const std::string& name) {
+  int n = 0;
+  for (int e = 2; e < g.s().sv.num_edicts; e++) {
+    const sh::Edict& ed = g.ed(e);
+    if (!ed.free && ed.modelindex > 0 &&
+        g.s().models[static_cast<size_t>(ed.modelindex)] ==
+            "models/objects/gibs/" + name + "/tris.md2")
+      n++;
+  }
+  return n;
+}
+}  // namespace
+#endif
 
 TEST(monsters_count_at_spawn) {
   Game g(R"({
@@ -201,11 +222,12 @@ TEST(a_q2_soldier_and_tank_take_their_pains_by_quake_iis_table) {
 #endif
 
 #if SE_BUILT_Q2  // Quake II's parts remixed in
-// Quake II's soldier (classic remix) killed facing the player: as it falls through its first death
-// it fires its shotgun at him twice, at the frames Quake II's soldier does (it has not fired
-// before); its second death fires nothing.
-TEST(a_q2_soldier_fires_as_it_falls_in_its_first_death) {
-  for (const bool first : {true, false}) {
+// Quake II's soldier (classic remix) killed facing the player falls by any of its five deaths, as
+// Quake II picks them (never the third, a head shot's): in the first it fires its shotgun at him
+// twice, at the frames Quake II's soldier does (it has not fired before); in the others nothing.
+TEST(a_q2_soldier_falls_by_quake_iis_deaths_and_fires_in_the_first) {
+  int seen = 0, fired = 0;
+  for (int drawn = 1; drawn <= 12; drawn++) {  // another draw of the game's each time
     Game g(R"({
 "classname" "monster_soldier"
 "origin" "-100 0 24"
@@ -215,30 +237,32 @@ TEST(a_q2_soldier_fires_as_it_falls_in_its_first_death) {
     const int soldier = g.find("monster_soldier");
     CHECK(soldier > 0);
     CHECK_MSG(g.frame(), g.error);
+    for (int i = 0; i < drawn; i++) ge::core::int_in(*g.s().q.vm.rng, 0, 1);
     CHECK(g.field(1, g.f().health) == 100);
-    // The death it falls through chosen: its first alone, or its second in the first's place.
-    const pg::Def* d1 = pg::find_field(mod(), "fr_death");
-    const pg::Def* d2 = pg::find_field(mod(), "fr_death2");
-    CHECK(d1 != nullptr && d2 != nullptr);
-    if (d1 == nullptr || d2 == nullptr) return;
-    if (!first)
-      for (int k = 0; k < 3; k++) g.set(soldier, d1->offset + k, g.field(soldier, d2->offset + k));
-    g.set(soldier, d2->offset + 2, 0);
     CHECK_MSG(g.hit(soldier, 1, 35), g.error);
     CHECK(g.field(soldier, g.f().health) <= 0);
-    CHECK(g.named(soldier, "fr_now_x") == (first ? 272 : 308));
+    const float run = g.named(soldier, "fr_now_x");
+    const auto& deaths = ge::classic::sq_monster_poses("monster_soldier")->death;
+    int which = -1;
+    for (int k = 0; k < 6; k++)
+      if (run == static_cast<float>(deaths[k].first)) which = k;
+    CHECK_MSG(which >= 0 && which != 2, std::to_string(run));
+    seen |= 1 << (which < 0 ? 0 : which);
     for (int i = 0; i < kFrames * 4; i++) CHECK_MSG(g.frame(), g.error);
-    CHECK_MSG((g.field(1, g.f().health) < 100) == first,
-              std::to_string(first) + " " + std::to_string(g.field(1, g.f().health)));
+    CHECK_MSG((g.field(1, g.f().health) < 100) == (which == 0),
+              std::to_string(which) + " " + std::to_string(g.field(1, g.f().health)));
+    if (which == 0) fired++;
     CHECK(g.s().q.faults == 0);
   }
+  CHECK_MSG(fired > 0 && (seen & (seen - 1)) != 0, std::to_string(seen));  // more than one death
 }
 #endif
 
 #if SE_BUILT_Q2  // Quake II's parts remixed in
 // Quake II's soldier (classic remix) killed short of its gib health: its corpse lies in Quake
 // II's corpse box, still solid when its fall is over, and takes blows until its health is at its
-// gib health (-30) or under, when it is torn apart (its head left, no longer solid).
+// gib health (-30) or under, when it is torn apart into Quake II's own pieces, none of the body
+// left.
 TEST(a_q2_soldier_s_corpse_is_torn_apart_by_more_blows) {
   Game g(R"({
 "classname" "monster_soldier"
@@ -262,10 +286,44 @@ TEST(a_q2_soldier_s_corpse_is_torn_apart_by_more_blows) {
   CHECK(g.field(soldier, g.f().modelindex) == model);
   CHECK(g.field(soldier, g.f().solid) == 2);
   CHECK_MSG(g.hit(soldier, 1, 10), g.error);  // -35: torn apart
-  CHECK(g.field(soldier, g.f().modelindex) != model);
   CHECK(g.field(soldier, g.f().solid) == 0);
   CHECK(g.field(soldier, g.f().takedamage) == 0);
+  CHECK(pieces(g, "sm_meat") == 3 && pieces(g, "chest") == 1 && pieces(g, "head2") == 1);
+  CHECK(pieces(g, "bone") == 0);            // as Quake II's soldiers: three meats, a chest, a head
   CHECK(g.global("killed_monsters") == 1);  // counted once
+  CHECK(g.s().q.faults == 0);
+}
+
+// Quake II's machines and fliers end in Quake's campaign as in their own game: a tank blown apart
+// is metal and a gear, a flyer blasts where it is with nothing left, a hover falls and blasts
+// where it lands.
+TEST(a_q2_tank_flyer_and_hover_end_as_in_their_own_game) {
+  Game g(R"({
+"classname" "monster_tank"
+"origin" "-100 200 24"
+}
+{
+"classname" "monster_flyer"
+"origin" "-100 -100 80"
+}
+{
+"classname" "monster_hover"
+"origin" "-100 0 80"
+}
+)");
+  const int tank = g.find("monster_tank"), flyer = g.find("monster_flyer"),
+            hover = g.find("monster_hover");
+  CHECK(tank > 0 && flyer > 0 && hover > 0);
+  CHECK_MSG(g.frame(), g.error);
+  CHECK_MSG(g.hit(tank, 1, 2000), g.error);
+  CHECK(pieces(g, "sm_metal") == 4 && pieces(g, "gear") == 1 && pieces(g, "chest") == 1);
+  CHECK_MSG(g.hit(flyer, 1, g.field(flyer, g.f().health) + 1), g.error);
+  CHECK(g.field(flyer, g.f().modelindex) == 0 && g.field(flyer, g.f().solid) == 0);
+  CHECK(pieces(g, "sm_metal") == 4);  // no pieces of the flyer's
+  CHECK_MSG(g.hit(hover, 1, g.field(hover, g.f().health) + 1), g.error);
+  CHECK(g.field(hover, g.f().modelindex) != 0);  // falling still
+  for (int i = 0; i < kFrames * 3; i++) CHECK_MSG(g.frame(), g.error);
+  CHECK(g.find("monster_hover") == 0 && g.find("monster_flyer") == 0);
   CHECK(g.s().q.faults == 0);
 }
 #endif
@@ -408,8 +466,11 @@ TEST(a_ghoul_shrugs_off_small_hits_and_is_knocked_down_by_big_ones) {
   CHECK(g.field(ghoul, g.f().health) == 60);
   CHECK(g.field(ghoul, g.f().takedamage) != 0);
   CHECK(g.entity_of(ghoul, g.f().enemy) == 1);
-  // A blow of 40 at once: down, not dead.
+  // A blow of 40 at once: down, not dead. It falls for a second, then stops nothing and takes no
+  // blow, lying in its own frame.
   CHECK(g.hit(ghoul, 1, 40));
+  for (int i = 0; i < kFrames * 6 / 5; i++) CHECK_MSG(g.frame(180), g.error);
+  CHECK(g.field(ghoul, g.f().frame) == 172);
   CHECK(g.field(ghoul, g.f().takedamage) == 0);
   CHECK(g.global("killed_monsters") == 0);
   // It gets up again whole.
@@ -439,6 +500,7 @@ TEST(a_ghoul_hit_again_on_its_heels_goes_down) {
     CHECK(g.field(ghoul, g.f().takedamage) != 0);
     for (int i = 0; i < static_cast<int>(kFrames * wait_s); i++) CHECK_MSG(g.frame(180), g.error);
     CHECK(g.hit(ghoul, 1, 20));
+    for (int i = 0; i < kFrames * 6 / 5; i++) CHECK_MSG(g.frame(180), g.error);
     CHECK(g.s().q.faults == 0);
     return g.field(ghoul, g.f().takedamage) == 0;
   };

@@ -68,12 +68,15 @@ float distance_to(A& q, int32_t e);
 bool clear_to(A& q, int32_t foe);
 bool shot_at(A& q, int32_t foe);
 float points(A& q, const gc::roster::Attack& a);
-void begin_loop(A& q, const gc::roster::Attack& a, bool first);
-Vec3 gun_at(A& q, int run, Fire fire, int n);
-int32_t missile(A& q, Vec3 from, int model, float speed, float dmg, float lob);
-int32_t grenade(A& q, Vec3 from, float speed, float dmg);
-void shoot(A& q, int run, const gc::roster::Attack& a, bool blow);
+Vec3 gun_at(A& q, int run, Fire fire, int n, int barrel = 0);
+// Missile `g` made a grenade: it bounces, and bursts for `dmg` on a body or 2.5 s on.
+constexpr float kLobUp = 200;  // u/s a lob is thrown up by
+int32_t lobbed(A& q, int32_t g, float dmg);
+// One shot of `a` outside an attack (a duck's, the run's); and attack `slot` begun.
+void shoot_once(A& q, const gc::roster::Attack& a);
 void start_attack(A& q, int slot);
+// One frame of the duck `d` it is in; false once it is over.
+bool duck_on(A& q, const gc::roster::Duck& d);
 const gc::roster::Duck* duck_row(int run);
 bool soldier(int run);
 void duck_box(A& q, int run, bool low);

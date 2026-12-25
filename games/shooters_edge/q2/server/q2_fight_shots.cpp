@@ -134,9 +134,10 @@ void offer_dodge(Q2Server& s, int slot, sh::Vec3f start, sh::Vec3f forward, floa
   monster_dodge(s, l.mover, slot, sh::length(l.end - start), speed, l.end);
 }
 
-// What missile `m` is when `a`, one of ours or lent, fired it: its speed, life, hit and blast; a
+// What missile `m` is when `a`, one of ours, fired it: its speed, life, hit and blast; a
 // grenade keeps the lift and the scatter the game threw it with.
-void own_flight(const Q2Server& s, Q2Missile& m, const auto& a, const sh::ViewAxes& ax, int quad) {
+void own_flight(const Q2Server& s, Q2Missile& m, const gc::OwnArm& a, const sh::ViewAxes& ax,
+                int quad) {
   const bool lofted = grenade(m.kind);
   if (m.kind != SqShot::hand_grenade) {  // a throw of the hand keeps its strength and its fuse
     m.velocity =
@@ -151,9 +152,10 @@ void own_flight(const Q2Server& s, Q2Missile& m, const auto& a, const sh::ViewAx
 
 // A missile from `start` along the axes; the hand grenade's `speed` and `fuse` are its throw's.
 // The phalanx's `splash` is its ball's own (the first ball's ×4 under the quad, the second's not).
+// `lent`: a lent weapon's throw, which says all of its flight and its blast.
 void launch(Q2Server& s, int slot, SqShot kind, sh::Vec3f origin, sh::Vec3f start,
             const sh::ViewAxes& ax, int damage, int quad, int weapon, float speed, double fuse,
-            int splash) {
+            int splash, const gc::LentThrow<sh::Vec3f>* lent) {
   const Line reach = shoot_line(s, origin, start, 1u << slot);
   Q2Missile* m = new_missile(s);
   if (m == nullptr) return;
@@ -213,7 +215,14 @@ void launch(Q2Server& s, int slot, SqShot kind, sh::Vec3f origin, sh::Vec3f star
   }
   if (const gc::OwnArm* a = s.worn_ours ? sq_own_arm(weapon) : nullptr)
     own_flight(s, *m, *a, ax, quad);
-  if (const SqLentArm* a = sq_lent_arm(s.lent, weapon)) own_flight(s, *m, *a->row, ax, quad);
+  if (lent != nullptr) {  // the quad does not widen it
+    m->velocity = lent->velocity;
+    m->dies_at = s.level_time + static_cast<double>(lent->life_s);
+    m->radius_damage = static_cast<int>(lent->blast) * quad;
+    // What strikes a body is the grenade's own blast.
+    m->damage = lent->falls ? m->radius_damage : static_cast<int>(lent->hit) * quad;
+    m->radius = lent->reach;
+  }
   // The aim help's lead (a thrown grenade falls; the rest fly straight).
   const float fall = grenade(kind) ? float(s.cvars.find("sv_gravity")->number) : 0.0f;
   m->velocity = led_velocity(s, slot, weapon, start, m->velocity, fall, ax.forward);

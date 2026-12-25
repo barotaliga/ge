@@ -75,7 +75,8 @@ namespace shooters_edge::server::rules::campaign {
   X(sq_kind, kTypeFloat)        \
   X(sq_slot, kTypeFloat)        \
   X(sq_next, kTypeFloat)        \
-  X(sq_every, kTypeFloat)       \
+  X(sq_marks, kTypeFloat)       \
+  X(sq_aim, kTypeVector)        \
   X(sq_end, kTypeFloat)         \
   X(sq_loops, kTypeFloat)       \
   X(sq_rest, kTypeFloat)        \
@@ -100,6 +101,7 @@ namespace shooters_edge::server::rules::campaign {
   X(sq_impact, kTypeFloat)      \
   X(sq_impact_at, kTypeVector)  \
   X(sq_health, kTypeFloat)      \
+  X(sq_falls_until, kTypeFloat) \
   X(lent, kTypeString)          \
   X(was, kTypeString)           \
   X(lent_kind, kTypeFloat)      \
@@ -426,6 +428,8 @@ bool no_monsters_here(A& q);
 void aim_along(A& q, Vec3 dir);
 int32_t monster_missile(A& q, int32_t mdl, float spd, float points, float lob);
 int32_t monster_missile_from(A& q, Vec3 from, int32_t mdl, float spd, float points, float lob);
+// The same along v_forward.
+int32_t monster_missile_along(A& q, Vec3 from, int32_t mdl, float spd, float points, float lob);
 Vec3 weapon_at(A& q, float ahead, float right, float up);
 Vec3 q1_weapon_at(A& q, std::string_view kind, int n = 0);
 void flinch(A& q, Fn again, float steps);
@@ -455,7 +459,11 @@ void sq_offer_dodge(A& q, int32_t missile);
 void sq_note_impact(A& q, int32_t by, Vec3 at);
 bool sq_busy(A& q);
 void sq_dying_shot(A& q);
-void sq_corpse(A& q);
+void sq_dies(A& q);
+void sq_lies(A& q);
+bool sq_crashes(A& q);
+void sq_tear_apart(A& q);
+void corpse_fall(A& q);
 void corpse_hit(A& q);
 void tear_apart(A& q);
 // campaign_lent: a monster another game's module lends (classic/lent_monsters.hpp), run by the

@@ -137,7 +137,8 @@ bool monster_damage(Q2Server& s, int e, int attacker, int damage, sh::Vec3f dir,
     return true;
   }
   if (ent.gone || m.waiting || damage <= 0) return false;
-  if (gz_untouchable(s, m)) return true;  // a wall turret still in its wall
+  if (m.down_step > 0 && !ent.box) return true;  // lying, to get up again: no blow finds it
+  if (gz_untouchable(s, m)) return true;         // a wall turret still in its wall
   if (m.dead && k.end != End::corpse && k.end != End::crash) return true;  // a dying boss
   // A player's blow on a monster that has not yet noticed anyone: twice its points (not a blast's).
   if (!splash && !m.dead && m.enemy == -1 && hunted(s, attacker)) damage *= 2;
@@ -169,7 +170,7 @@ bool monster_damage(Q2Server& s, int e, int attacker, int damage, sh::Vec3f dir,
     m.on_ground = false;
   }
   if (m.dead) {  // a corpse thrown apart
-    if (ent.health <= k.gib) {
+    if (tears(m, ent.health)) {
       ent.gone = true;
       gib_monster(s, m, damage);
     }
@@ -192,6 +193,7 @@ bool monster_damage(Q2Server& s, int e, int attacker, int damage, sh::Vec3f dir,
   const bool waiting = s.level_time + 0.001 < m.pain_at + kPainEvery;
 #if SE_BUILT_Q1
   if (q1_mind::runs(k.model)) {  // Quake's kinds: Quake's pains (q1_monster_mind.hpp)
+    if (quake_knocked(s, m, damage)) return true;
     quake_pain(s, m, e, static_cast<float>(ent.health), float(damage), waiting);
     return true;
   }

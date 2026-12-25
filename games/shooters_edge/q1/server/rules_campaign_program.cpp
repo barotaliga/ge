@@ -63,7 +63,7 @@ constexpr auto kStrings = [] {
   for (const char* s : kOwnStrings) a[n++] = s;
 #if SE_BUILT_Q2
   for (int k = 0; k < cp::kSqRunCount; k++)
-    for (int w = 0; w < cp::kSqWords; w++) a[n++] = cp::sq_word(k, w);
+    for (const char* s : cp::sq_words(k)) a[n++] = s;
   for (const char* s : cp::kSqShared) a[n++] = s;
 #endif
 #if SE_BUILT_Q2

@@ -11,10 +11,12 @@
 
 #include "shooters_edge/q1/defs/q1_monster_mind.hpp"
 #include "shooters_edge/q1/server/rules_campaign_decl.hpp"
+#include "shooters_edge/q1/server/rules_campaign_q1_acts.hpp"
 
 namespace shooters_edge::server::rules::campaign {
 
 namespace gc = ge::classic;
+using gc::q1_acts::Slot;
 
 namespace {
 
@@ -26,21 +28,7 @@ int32_t enemy(A& q) { return q.i(q.self(), q.L.f.enemy); }
 
 // THE LEAPER (monster_demon1): 300 health, claws, and a leap that strikes on contact. Two claws as
 // it closes in, 10-15 each.
-void demon_claw(A& q) {
-  think_again(q, fn_demon_claw);
-  anim_tick(q);
-  ai_charge(q, 8);
-  if ((anim_step(q) == 3) | (anim_step(q) == 6)) {
-    const bool near = enemy_distance(q) <= 80;
-    const bool seen = can_see(q, enemy(q));  // asked either way
-    if (near & seen) {
-      q.sound(q.self(), kChanWeapon, q.s(s_demon_dhit2_wav), 1, kAttnNorm);
-      q.set_i(enemy(q), f_deathtype, q.s(s_eviscerated));
-      damage(q, enemy(q), q.self(), q.self(), 10 + 5 * q.random());
-    }
-  }
-  if (anim_step(q) >= 8) monster_run(q);
-}
+void demon_claw(A& q) { attack_step(q, fn_demon_claw, "monster_demon1", Slot::melee); }
 
 void demon_melee(A& q) {
   anim_begin(q, q.v(q.self(), f_fr_melee));
@@ -48,17 +36,7 @@ void demon_melee(A& q) {
 }
 
 // In the air: the first thing that takes damage it meets at speed takes 40-50.
-void demon_leap_touch(A& q) {
-  const int32_t me = q.self();
-  const int32_t other = q.other();
-  const bool hurts = q.f(other, q.L.f.takedamage) != 0;
-  const bool fast = q.vlen(q.v(me, q.L.f.velocity)) > 400;
-  if (hurts & fast) {
-    q.set_i(other, f_deathtype, q.s(s_eviscerated));
-    damage(q, other, me, me, 40 + 10 * q.random());
-    q.set_i(q.self(), q.L.f.touch, q.fn(fn_noop));
-  }
-}
+void demon_leap_touch(A& q) { leap_strikes(q, "monster_demon1", s_eviscerated); }
 
 void demon_leap_step(A& q) {
   think_again(q, fn_demon_leap_step);
@@ -74,8 +52,7 @@ namespace {
 
 // 600 forward, 250 up.
 void demon_leap(A& q) {
-  leap_off(q, 600, 250, fn_demon_leap_touch);
-  q.sound(q.self(), kChanVoice, q.s(s_demon_djump_wav), 1, kAttnNorm);
+  leap_at(q, "monster_demon1", fn_demon_leap_touch);
   anim_begin(q, q.v(q.self(), f_fr_leap));
   demon_leap_step(q);
 }
@@ -127,27 +104,7 @@ void monster_demon1(A& q) {
 
 // THE GIANT (monster_shambler): 600 health, claws, lightning; blasts do it half. A swipe (3
 // randoms x 20) or, one time in three, the two-handed smash (x 40), closing in.
-void shambler_claw(A& q) {
-  think_again(q, fn_shambler_claw);
-  anim_tick(q);
-  ai_charge(q, 6);
-  if (anim_step(q) == 1) {
-    if (q.random() < 0.33f) {
-      q.set_f(q.self(), f_claw_factor, 40);  // the smash
-      q.sound(q.self(), kChanWeapon, q.s(s_shambler_melee2_wav), 1, kAttnNorm);
-    } else {
-      q.set_f(q.self(), f_claw_factor, 20);
-      q.sound(q.self(), kChanWeapon, q.s(s_shambler_melee1_wav), 1, kAttnNorm);
-    }
-  }
-  if (anim_step(q) == 5) {
-    const bool near = enemy_distance(q) <= 100;
-    const bool seen = can_see(q, enemy(q));  // asked either way
-    if (near & seen) q.sound(q.self(), kChanVoice, q.s(s_shambler_smack_wav), 1, kAttnNorm);
-    melee_blow_n(q, 3, q.f(q.self(), f_claw_factor));
-  }
-  if (anim_step(q) >= 9) monster_run(q);
-}
+void shambler_claw(A& q) { attack_step(q, fn_shambler_claw, "monster_shambler", Slot::melee); }
 
 void shambler_melee(A& q) {
   anim_begin(q, q.v(q.self(), f_fr_melee));
@@ -155,25 +112,7 @@ void shambler_melee(A& q) {
 }
 
 // The bolt: three strokes along the line to the enemy's eye, 10 each on what they reach.
-void shambler_bolt(A& q) {
-  think_again(q, fn_shambler_bolt);
-  anim_tick(q);
-  face_enemy(q);
-  const int32_t me = q.self();
-  if (anim_step(q) == 1) q.sound(me, kChanWeapon, q.s(s_shambler_sattck1_wav), 1, kAttnNorm);
-  if ((anim_step(q) >= 4) & (anim_step(q) <= 6)) {
-    const Vec3 from = q1_weapon_at(q, "monster_shambler");
-    const Vec3 dir = q.normalize(enemy_origin(q) + q.v(enemy(q), q.L.f.view_ofs) - from);
-    q.traceline(from, from + dir * 600, 1, me);
-    effect_beam(q, from, q.gv(q.L.g.trace_endpos));
-    q.traceline(from, from + dir * 600, 0, me);
-    if (on(q.f(q.gi(q.L.g.trace_ent), q.L.f.takedamage))) {
-      q.set_i(q.gi(q.L.g.trace_ent), f_deathtype, q.s(s_struck_by_lightning));
-      damage(q, q.gi(q.L.g.trace_ent), me, me, 10);
-    }
-  }
-  if (anim_step(q) >= 9) monster_run(q);
-}
+void shambler_bolt(A& q) { attack_step(q, fn_shambler_bolt, "monster_shambler", Slot::missile); }
 
 void shambler_missile(A& q) {
   anim_begin(q, q.v(q.self(), f_fr_missile));
@@ -228,29 +167,15 @@ void caster_ball_home(A& q) {
     q.remove(me);
     return;
   }
-  q.set_v(me, q.L.f.velocity,
-          q.normalize(enemy_origin(q) + Vec3{0, 0, 10} - q.v(me, q.L.f.origin)) * 400);
+  q.set_v(
+      me, q.L.f.velocity,
+      q.normalize(enemy_origin(q) + Vec3{0, 0, gc::q1_acts::kBallAimsUp} - q.v(me, q.L.f.origin)) *
+          gc::q1_acts::kBall.speed);
   q.set_v(me, q.L.f.angles, q.vectoangles(q.v(me, q.L.f.velocity)));
-  q.set_f(me, q.L.f.nextthink, q.time() + 0.2f);
+  q.set_f(me, q.L.f.nextthink, q.time() + gc::q1_acts::kBall.turns);
 }
 
-void caster_cast(A& q) {
-  think_again(q, fn_caster_cast);
-  anim_tick(q);
-  face_enemy(q);
-  if (anim_step(q) == 1) q.sound(q.self(), kChanVoice, q.s(s_shalrath_attack_wav), 1, kAttnNorm);
-  if (anim_step(q) == 6) {
-    q.sound(q.self(), kChanWeapon, q.s(s_shalrath_attack2_wav), 1, kAttnNorm);
-    const int32_t m = monster_missile_from(q, q1_weapon_at(q, "monster_shalrath"),
-                                           q.s(s_v_spike_mdl), 400, 110, 0);
-    q.set_i(m, q.L.f.enemy, enemy(q));
-    q.set_i(m, q.L.f.touch, q.fn(fn_caster_ball_touch));
-    q.set_i(m, q.L.f.think, q.fn(fn_caster_ball_home));
-    q.set_f(m, q.L.f.nextthink, q.time() + 0.1f);
-    q.set_f(m, f_attack_finished, q.time() + 20);
-  }
-  if (anim_step(q) >= 9) monster_run(q);
-}
+void caster_cast(A& q) { attack_step(q, fn_caster_cast, "monster_shalrath", Slot::missile); }
 
 void caster_missile(A& q) {
   anim_begin(q, q.v(q.self(), f_fr_missile));
@@ -281,21 +206,7 @@ void monster_shalrath(A& q) {
 
 // THE TROOPER (monster_enforcer): 80 health, laser bolts. Aiming, two bolts (600, 15 each) a step
 // apart, recovering.
-void enforcer_fire(A& q) {
-  think_again(q, fn_enforcer_fire);
-  const float e = q.f(q.self(), q.L.f.effects);
-  q.set_f(q.self(), q.L.f.effects, e - band(e, kEfMuzzleflash));
-  anim_tick(q);
-  face_enemy(q);
-  if ((anim_step(q) == 4) | (anim_step(q) == 6)) {
-    q.sound(q.self(), kChanWeapon, q.s(s_enforcer_enfire_wav), 1, kAttnNorm);
-    q.set_f(q.self(), q.L.f.effects, bor(q.f(q.self(), q.L.f.effects), kEfMuzzleflash));
-    const int32_t m =
-        monster_missile_from(q, q1_weapon_at(q, "monster_enforcer"), q.s(s_laser_mdl), 600, 15, 0);
-    q.set_i(m, f_deathtype, q.s(s_lasered));
-  }
-  if (anim_step(q) >= 9) monster_run(q);
-}
+void enforcer_fire(A& q) { attack_step(q, fn_enforcer_fire, "monster_enforcer", Slot::missile); }
 
 void enforcer_missile(A& q) {
   anim_begin(q, q.v(q.self(), f_fr_missile));
@@ -334,10 +245,11 @@ void tarbaby_touch(A& q) {
   const int32_t other = q.other();
   const bool hurts = q.f(other, q.L.f.takedamage) != 0;
   const bool not_owner = other != q.i(me, q.L.f.owner);
-  const bool fast = q.vlen(q.v(me, q.L.f.velocity)) > 400;
+  const gc::q1_acts::Leap l = gc::q1_acts::leap_of("monster_tarbaby");
+  const bool fast = q.vlen(q.v(me, q.L.f.velocity)) > l.fast;
   if (hurts & not_owner & fast) {
     q.set_i(other, f_deathtype, q.s(s_slimed));
-    damage(q, other, me, me, 10 + 10 * q.random());
+    damage(q, other, me, me, l.hit + l.hit_more * q.random());
     q.sound(q.self(), kChanWeapon, q.s(s_blob_hit1_wav), 1, kAttnNorm);
   } else if (q.f(other, q.L.f.solid) == kSolidBsp) {
     q.sound(me, kChanWeapon, q.s(s_blob_land1_wav), 1, kAttnNorm);
@@ -369,7 +281,7 @@ void tarbaby_bounce(A& q) {
 namespace {
 
 void tarbaby_jump(A& q) {
-  leap_off(q, 600, 200, fn_tarbaby_touch);
+  leap_at(q, "monster_tarbaby", fn_tarbaby_touch);
   anim_begin(q, q.v(q.self(), f_fr_leap));
   tarbaby_bounce(q);
 }
@@ -409,14 +321,7 @@ void monster_tarbaby(A& q) {
 
 // THE HEAVY SWORDSMAN (monster_hell_knight): 250 health, a sword, a charge, magic bolts. Six steps
 // of the sword, closing in, landing on the third and the fifth.
-void hknight_swing(A& q) {
-  think_again(q, fn_hknight_swing);
-  anim_tick(q);
-  ai_charge(q, 10);
-  if (anim_step(q) == 1) q.sound(q.self(), kChanWeapon, q.s(s_hknight_slash1_wav), 1, kAttnNorm);
-  if ((anim_step(q) == 3) | (anim_step(q) == 5)) melee_blow(q, 3);
-  if (anim_step(q) >= 6) monster_run(q);
-}
+void hknight_swing(A& q) { attack_step(q, fn_hknight_swing, "monster_hell_knight", Slot::melee); }
 
 void hknight_melee(A& q) {
   anim_begin(q, q.v(q.self(), f_fr_melee));
@@ -425,32 +330,11 @@ void hknight_melee(A& q) {
 
 // The charge: a dozen steps at speed, the blade landing whenever it reaches.
 void hknight_charge(A& q) {
-  think_again(q, fn_hknight_charge);
-  anim_tick(q);
-  ai_charge(q, 20);
-  if ((anim_step(q) >= 4) & (anim_step(q) <= 10)) melee_blow(q, 2);
-  if (anim_step(q) >= 12) monster_run(q);
+  attack_step(q, fn_hknight_charge, "monster_hell_knight", Slot::charge);
 }
 
 // A fan of six slow bolts (300, 9 each) across its enemy.
-void hknight_cast(A& q) {
-  think_again(q, fn_hknight_cast);
-  anim_tick(q);
-  face_enemy(q);
-  if (anim_step(q) == 1) q.sound(q.self(), kChanVoice, q.s(s_hknight_attack1_wav), 1, kAttnNorm);
-  if (anim_step(q) == 4) {
-    const Vec3 from = q1_weapon_at(q, "monster_hell_knight");
-    for (int k = 0; k < 6; k++) {  // -2.5 to 2.5 a step of 1, as the QC counts it
-      const float i = static_cast<float>(k) - 2.5f;
-      const int32_t m = monster_missile_from(q, from, q.s(s_k_spike_mdl), 300, 9, 0);
-      const Vec3 fan = q.v_right() * i * 0.1f * 300;
-      q.set_v(m, q.L.f.velocity, q.normalize(q.v(m, q.L.f.velocity) + fan) * 300);
-      q.set_v(m, q.L.f.angles, q.vectoangles(q.v(m, q.L.f.velocity)));
-      q.set_i(m, f_deathtype, q.s(s_burned_by_magic));
-    }
-  }
-  if (anim_step(q) >= 8) monster_run(q);
-}
+void hknight_cast(A& q) { attack_step(q, fn_hknight_cast, "monster_hell_knight", Slot::missile); }
 
 void hknight_missile(A& q) {
   anim_begin(q, q.v(q.self(), f_fr_missile));

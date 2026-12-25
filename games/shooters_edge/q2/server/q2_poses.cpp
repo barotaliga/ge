@@ -10,10 +10,15 @@
 #include <cstdint>
 #include <string_view>
 
+#include "shooters_edge/q2/defs/q2_monster_deaths.hpp"
 #include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/defs/q2_monster_poses.hpp"
 #include "shooters_edge/q2/server/q2_lent_monsters.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
+
+#if SE_BUILT_Q1
+#include "shooters_edge/q1/defs/q1_monster_mind.hpp"
+#endif
 
 namespace shooters_edge::server {
 
@@ -297,6 +302,15 @@ void pose_monster(Q2Server& s, Q2Monster& m) {
   sh::Vec3f moved = e.origin - p.last;
   moved.z = 0;
   p.last = e.origin;
+#if SE_BUILT_Q1
+  if (m.down_step > 0) {  // knocked down: its own run, held while it lies
+    p.act = Act::pain;
+    p.span = {static_cast<int16_t>(q1_mind::down_frame(1)),
+              static_cast<int16_t>(q1_mind::down_frame(q1_mind::kKnockdown.over - 1))};
+    p.frame = q1_mind::down_frame(m.down_step);
+    return;
+  }
+#endif
   if (lent_kind(m.kind)) {
     lent_pose(s, m, sh::dot(moved, moved) > 0.25f);
     return;
@@ -316,20 +330,10 @@ void pose_monster(Q2Server& s, Q2Monster& m) {
     if (p.act != Act::death) {
       const int n = count(t->death, 6);
       if (n == 0) return;  // none: it keeps its frame (a flier's crash)
-      int run = m.death_run >= 0 && m.death_run < n ? m.death_run : pick(m.entity, now, n);
-      // A soldier's third death is its head shot's: the others are picked among the five left.
-      const std::string_view name = gc::roster::looks_like(monster_kind(m.kind));
-      if (m.death_run < 0 && n == 6 && name.substr(0, 15) == "monster_soldier") {
-        run = pick(m.entity, now, 5);
-        if (run >= 2) run++;
-        // The Reckoning's laser guard never takes the first (it has no dying shots): the second,
-        // fourth, fifth or sixth.
-        if (monster_kind(m.kind).classname == std::string_view("monster_soldier_lasergun")) {
-          constexpr int kLaserDeaths[4] = {1, 3, 4, 5};
-          run = kLaserDeaths[pick(m.entity, now, 4)];
-        }
-        if (m.head_shot) run = 2;
-      }
+      const gc::roster::Kind& kind = monster_kind(m.kind);
+      const int run =
+          gc::q2_death::fallen_run(kind.classname, gc::roster::looks_like(kind), m.death_run, n,
+                                   m.head_shot, [&](int of) { return pick(m.entity, now, of); });
       begin(Act::death, t->death[run]);
     } else if (p.frame < p.span.last) {
       p.frame++;
