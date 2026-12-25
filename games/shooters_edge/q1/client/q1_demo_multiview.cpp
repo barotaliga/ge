@@ -86,7 +86,8 @@ DemoRead next_multiview(Demo& d, std::string& error) {
             ": the file is damaged";
         return DemoRead::error;
       }
-      if (d.pending == 0) return DemoRead::end;  // cut short inside a record
+      // Cut short inside a record; a live broadcast's rest is still to come.
+      if (d.pending == 0 || d.growing) return DemoRead::end;
       d.pending = 0;
       d.pos = b.size();
       return DemoRead::frame;

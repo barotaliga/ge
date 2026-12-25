@@ -490,6 +490,16 @@ bool program_input(TvProgram& p, const Timedemo& t, const PlaybackInput& in, int
   return was_open || p.open;
 }
 
+void program_replays(TvProgram& p, const Timedemo& t, DemoPlayback& playback, double now_s) {
+  DemoReplays& r = playback.replays;
+  if (replay_on(r)) {
+    if (r.on_air) p.replay_live = true;
+    return;
+  }
+  if (std::exchange(p.replay_live, false) && p.want < 0) program_go_live(p);
+  r.on_air = program_listed(p) && program_live(p, t, now_s);
+}
+
 void program_draw(gu::DrawList& overlay, const TvProgram& p, const Timedemo& t, int w, int h,
                   double now_s) {
   if (nothing(p)) return;
