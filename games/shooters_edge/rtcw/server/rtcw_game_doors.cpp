@@ -296,6 +296,11 @@ void rtcw_doors_finish(RtcwDoors& doors, RtcwEnt* ents,
       other.lead = lead.entity;
       other.next = lead.next;
       lead.next = other.entity;
+      // The team answers to its name once: a sliding part gives the lead its own. A pair that kept
+      // both would open for the first and turn back at once for the second.
+      if (other.name.empty()) continue;
+      lead.name = other.name;
+      if (!other.swings) other.name.clear();
     }
   }
   // Keys: a door named by anything but an AI door trigger or an invisible user is locked to it.

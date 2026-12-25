@@ -6,7 +6,8 @@
 //   door's open place is its shut place moved along its angle by its size less the lip; a
 //   swinging door turns `degrees` (90) about its axis (yaw, or roll or pitch by flag) in
 //   `speed` ms. Start-open swaps a sliding door's places; toggle doors wait in both places for a
-//   use. Doors sharing a `team` move as one, led by the first. A door that nothing names keeps no
+//   use. Doors sharing a `team` move as one, led by the first, which takes the sliding parts' name,
+//   so that whoever calls the name sets the team off once. A door that nothing names keeps no
 //   key; one named by anything but an AI door trigger or an invisible user is locked to that
 //   (only its named users open it); `key -1` is locked for good.
 // - **Use** (`rtcw_door_use`): a character's move touched a door, or the player used one. A door
@@ -90,7 +91,7 @@ struct RtcwDoorPart {
   int32_t harm = 0;          // what it takes from who stops it
   int32_t noise = 0;         // the family its noises come from; 0 none, kRtcwDoorClicks a button
   bool starts_open = false;  // its two places, and with them its noises, are swapped
-  std::string name, team;
+  std::string name, team;    // `name`: what it is called by once the teams are chained
 };
 
 inline constexpr int32_t kRtcwDoorClicks = -1;

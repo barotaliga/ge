@@ -67,7 +67,7 @@ void way_fall_opens(WayThrough& w, const NavGraph& g, const BotView& s);
 
 // A trigger reaching across the doors it opens is walked into on his side of them (a node in its
 // box he reaches), not at the node first chosen beyond them.
-void way_trigger_sides(WayThrough& w, const NavGraph& g);
+void way_trigger_sides(WayThrough& w, const NavGraph& g, const BotView& s);
 
 // A shot button whose node he does not reach (the one nearest it that sees it, in a room he has
 // not got into) is shot from the nearest node he reaches that sees it within kShotFrom (bunk1's

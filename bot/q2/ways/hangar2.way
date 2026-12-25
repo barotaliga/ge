@@ -1,3 +1,13 @@
-# hangar2: the buttons, keys and triggers that open the way, in order, and the way out.
-button 1024 -1718 -1296  # opens the door at 1052 -1617 -1412, starts the platform at 1024 -1328 -1400
-exit -292 800 -620       # to hangar1
+# hangar2 (Inner Hangar): the buttons, keys and triggers that open the way, in order, and the way out.
+button 1536 1246 -484   # up the fan's draught: shuts the fan off
+go 1545 1024 -936       # down its shaft
+button 1346 672 -934    # opens the hatches in the floor
+go 1440 673 -1084       # down through one
+button 1024 -1718 -1296 # opens the door at 1052 -1617 -1412, starts the platform at 1024 -1328 -1400
+button 1686 -1328 -1296 # opens the door at 1340 -1112 -1220
+go 336 -1328 -1112      # up the lift, along to the slot over the two cogs, down over them
+button 1344 -2176 -1508 # in the cellar under the bay: shuts the bay's floor
+button 1014 -2560 -1472 # brings the ladder up and opens the hatch over it
+trigger 1034 -2176 -104 # the lever: opens the bay's doors
+button 992 -3296 -72    # the lift up
+exit 992 -3228 192      # to the launch command

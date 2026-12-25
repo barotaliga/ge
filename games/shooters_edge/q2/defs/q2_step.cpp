@@ -38,8 +38,13 @@ Q2Trace trace(void* ctx, Vec3f start, Vec3f mins, Vec3f maxs, Vec3f end) {
   return out;
 }
 
+// The map's own bits at a point, all of them: a water jump needs nothing at all over the bank. A
+// hull map's number is put as the bit it stands for.
 int32_t contents(void* ctx, Vec3f p) {
-  switch (sh::water_contents(*static_cast<const sh::MoveWorld*>(ctx), p)) {
+  const sh::MoveWorld& world = *static_cast<const sh::MoveWorld*>(ctx);
+  if (world.count > 0 && world.solids[0].kind == sh::SolidKind::brushes)
+    return sh::brush_bits_at(world, p);
+  switch (sh::water_contents(world, p)) {
     case sh::kContentsWater:
       return sh::kSqWater;
     case sh::kContentsSlime:
@@ -113,6 +118,7 @@ void q2_plays(sh::MoveSettings& set) {
   // The packed move reads his middle just under his origin, and climbs a bank 20 over its own.
   set.water_waist = -1;
   set.waterjump_open = 20;
+  set.waterjump_clear = true;
   set.waterjump = 350;
   // With no air acceleration set the air gives the whole wish, a little at a time.
   set.air_accel = 1;

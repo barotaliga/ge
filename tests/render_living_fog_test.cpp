@@ -83,6 +83,8 @@ struct World {
   r::Fog fog;
   r::LivingFog living;
   r::FrameRecorder rec;
+  double pitch = 0;      // what column looks at
+  double sky_share = 0;  // FlatFog::sky
 };
 
 void make(ge::gpu::Device& d, World& w) {
@@ -123,10 +125,11 @@ std::vector<float> column(ge::gpu::Device& d, World& w, double x, double z, bool
   v.eye[1] = 3;
   v.eye[2] = z;
   v.heading = back ? 3.14159265 : 0;
+  v.pitch = w.pitch;
   v.flat_fog.density = 0.05;
   v.flat_fog.live = 1;
   v.flat_fog.banks = 0;
-  v.flat_fog.sky = 0.5;
+  v.flat_fog.sky = w.sky_share;
   for (int f = 0; f < 2; f++) {
     v.frame = static_cast<uint64_t>(f);
     w.rec.begin_frame(d);
@@ -181,11 +184,34 @@ TEST(the_fog_has_the_light_of_the_lamp_it_can_see) {
   fire.pos[0] = 0;
   CHECK(sum(column(d, w, 0, 6, false, 1, {fire}), far) > 0.3 * sum(to, far));
   CHECK(sum(column(d, w, 0, 6, false), far) < 0.002 * sum(to, far));
-  // Under the sky: the sky's light, and its share over the sky at the horizon.
+  // Under the sky: the sky's light, over the sky's horizon as over the farthest walls.
   const std::vector<float> yard = column(d, w, 15, 6, false);
   CHECK(sum(yard, far) > 100 * sum(dark, far));
   CHECK(yard[far * 4 + 2] > yard[far * 4]);  // blue
-  CHECK(yard[24 * 4 + 3] > 0.5 && yard[24 * 4 + 3] <= 1);
+  CHECK(yard[24 * 4 + 3] > 0.97 && yard[24 * 4 + 3] <= 1);
+  CHECK(d.errors.load() == 0);
+}
+
+// A ray that climbs leaves the fog: the sky is lost at the horizon and shows overhead, through as
+// much fog as lies there, or as much as the level asks for.
+TEST(the_fog_lies_over_the_sky_thinner_with_the_height) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  World w;
+  make(d, w);
+  const auto veil = [&](double pitch) {
+    w.pitch = pitch;
+    return double{column(d, w, 15, 6, false)[24 * 4 + 3]};
+  };
+  const double low = veil(0.1);
+  const double half = veil(0.6);
+  const double high = veil(1.5);
+  CHECK(low > 0.95);
+  CHECK(low > half && half > high);
+  CHECK(std::fabs(high - (1 - std::exp(-0.05 * 28 * 0.05 * 28))) < 0.03);
+  w.sky_share = 0.999;
+  CHECK(veil(1.5) > high);
   CHECK(d.errors.load() == 0);
 }
 

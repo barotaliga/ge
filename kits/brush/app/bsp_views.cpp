@@ -15,6 +15,7 @@
 #include "brush/app/bsp_draw_internal.hpp"
 #include "brush/app/bsp_living.hpp"
 #include "brush/app/face_reach.hpp"
+#include "brush/windows.hpp"
 
 namespace ge::brush::app {
 
@@ -335,8 +336,8 @@ void share_of_view(const BspDraw& draw, BspShare& share, const double eye[3],
     const Map& m = draw.scene->map;
     // The eye in the file's units (brush/map.hpp's `to_engine`, undone).
     const float at[3] = {float(eye[0] / kUnitM), float(eye[2] / kUnitM), float(eye[1] / kUnitM)};
-    std::vector<uint8_t> seen(m.surfaces.size(), 1);
-    if (!m.leaves.empty()) potentially_visible(m, leaf_at(m, at), &seen);
+    std::vector<uint8_t> seen;
+    stand_sees(m, at, &seen);
     share.faces.clear();
     for (uint32_t i = 0; i < c.chunks; ++i)
       if (c.world[i] == 0 ? share.models : c.surface[i] < seen.size() && seen[c.surface[i]] != 0)

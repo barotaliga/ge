@@ -50,6 +50,7 @@ constexpr double kSearchWiden = 0.16;
 // Whether this renderer draws kind `k`'s faces (v2 leaves the liquids to the engine's passes
 // unless their warped faces are asked for, and draws those that stand, which no pool covers).
 inline bool drawn_here(const Options& o, Kind k) {
+  if (k == kTele && o.teleport_water && o.mode == Mode::v2) return false;
   const Kind liquid = fall_of(k);
   const bool pools = o.mode == Mode::v2 &&
                      ((liquid == kWater && !o.warped_water) ||

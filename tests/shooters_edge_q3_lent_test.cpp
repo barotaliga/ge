@@ -5,12 +5,14 @@
 // ge:summary Tests: Quake III's items, missiles and held weapon sorted out of another game's frame
 // ge:keywords test q3 lent-things q3_lent_table q3_lent_scene q3_lent_hands cr_items remix
 // ge:skill render shooter testing
+#include <cmath>
 #include <string>
 #include <vector>
 
 #include "check.hpp"
 #include "shooters_edge/q3/client/q3_lent_scene.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_held.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 
 namespace {
@@ -169,4 +171,11 @@ TEST(lent_hand_is_the_viewers_own_figure) {
   CHECK(cl::q3_lent_hands(hand).frame == still.frame);
   hand.lowered = 0.5f;
   CHECK(cl::q3_lent_hands(hand).frame != still.frame);
+}
+
+TEST(a_lent_weapon_is_not_lowered_by_a_wide_screen) {
+  // A height of 73.74 degrees is 90 across at 4:3, whatever a wide screen shows beside it.
+  CHECK(gc::q3_held_drop(cl::q3_lent_fov(73.739795f)) > -1e-3f);
+  // A player who asks for 110 across still sees the weapon lowered.
+  CHECK(std::abs(gc::q3_held_drop(cl::q3_lent_fov(93.93f)) + 4.0f) < 0.01f);
 }

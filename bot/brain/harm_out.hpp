@@ -32,6 +32,10 @@ int32_t dry_shore(const NavGraph& g,
                   const std::function<bool(ge::shooter::Vec3f, ge::shooter::Vec3f)>& clear,
                   ge::shooter::Vec3f at, std::span<const int32_t> failed = {});
 
+// Whether the route `p` is on goes through slime opened for wading (`nav_wade`), here or within a
+// few legs: walked through on his feet, not swum out of.
+bool wades(const Pilot& p);
+
 // The keys (and with no route the view) that take him out; true when it has them.
 bool harm_out(Fighter& f, const BotView& s, int me, double t, ge::shooter::MoveCmd& cmd);
 

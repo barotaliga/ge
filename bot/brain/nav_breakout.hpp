@@ -71,9 +71,10 @@ NavBreakout nav_break_out(const MoveWorld& world, const MoveSettings& move, cons
 // Adds `extra` to the graph, every existing link left at its index (above).
 void nav_append_links(NavGraph& g, std::span<const NavExtraLink> extra);
 
-// WADING: slime to the ankles takes four points a second, and a person boxed in by it walks through
-// (e2m7: down among the sunk steps of a slime pit, whose button lies across it). The walks and
-// drops from a clean floor down into `shallow` harm, read before `nav_close_harm` cuts them.
+// WADING: slime to the ankles takes four points a second, to the waist twice that, and a person
+// boxed in by it walks through (e2m7: down among the sunk steps of a slime pit, whose button lies
+// across it). The walks and drops from a clean floor down into `shallow` harm, read before
+// `nav_close_harm` cuts them.
 std::vector<NavExtraLink> nav_wade_links(const NavGraph& g, std::span<const uint8_t> harm,
                                          std::span<const uint8_t> shallow);
 // Opens them: when one leaves a `reached` node, the shallow nodes' harm is taken off the graph

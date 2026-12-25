@@ -157,6 +157,27 @@ void read_inventory(const dc::DemoState& st, sh::PlayerNumbers& n) {
 
 }  // namespace
 
+void Q2Moves::watch(sh::Server& sv, int32_t frame, int me) {
+  constexpr double kFrame_s = 0.1;  // the server's frame
+  constexpr int32_t kGapMost = 3;   // frames out of sight he still ties the two places over
+  constexpr float kFastest = 2000;  // units/s
+  if (frame < 0) return;
+  for (int e = 1; e < sv.num_edicts; e++) {
+    sh::Edict& x = sv.edicts[static_cast<size_t>(e)];
+    if (x.free || e == me + 1) continue;
+    Seen& was = seen[static_cast<size_t>(e)];
+    const int32_t gap = frame - was.frame;
+    if (gap != 0 || was.modelindex != x.modelindex) {
+      sh::Vec3f v;
+      if (was.frame >= 0 && gap > 0 && gap <= kGapMost && was.modelindex == x.modelindex)
+        v = (x.origin - was.origin) * static_cast<float>(1.0 / (kFrame_s * gap));
+      if (dot(v, v) > kFastest * kFastest) v = {};
+      was = {frame, x.modelindex, x.origin, v};
+    }
+    x.velocity = was.velocity;
+  }
+}
+
 int q2_row_of_view_model(const std::string& model) {
   for (int w = 0; w < sv2::kSqWeaponCount; w++)
     if (model == sv2::kSqWeapons[w].view_model) return w;
@@ -217,6 +238,7 @@ bool Q2ClientMirror::start(const SquadMap& sm, std::string& error) {
   s.sv.world_trace = &mover_trace;
   s.world.max_clients = set.maxclients;
   s.world.entities.assign(s.sv.edicts.size(), sh::WorldEntity{});
+  moves.clear(s.sv.edicts.size());
   q2_predict_map(ahead, map);
   last_now = -1;
   return true;
@@ -292,6 +314,8 @@ void Q2ClientMirror::update() {
       x.v_angle = {p.angles.x * 3, p.angles.y, p.angles.z};
     }
   }
+
+  moves.watch(s.sv, d.last_frame, me);
 
   // The client's own player, run ahead to now.
   if (me >= 0 && me < sv.set.maxclients && !sv.edicts[static_cast<size_t>(me) + 1].free) {

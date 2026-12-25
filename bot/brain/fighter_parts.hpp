@@ -17,6 +17,7 @@
 #include "ai/why.hpp"
 #include "bot/brain/brink.hpp"
 #include "bot/brain/fighter.hpp"
+#include "bot/brain/pilot_parts.hpp"
 #include "bot/brain/pilot_rim.hpp"
 #include "shooter/trace.hpp"
 
@@ -121,9 +122,13 @@ inline BrinkHand brink_hand(const Fighter& f, int flags, sh::Vec3f at) {
   if ((flags & sh::kFlagOnGround) == 0) return {};
   const Pilot& p = f.bot.pilot.pilot;
   const bool walks = p.mode == PilotMode::walk && p.g != nullptr && p.k + 1 < p.route.size();
+  const NavLink* on = p.g != nullptr && p.k + 1 < p.route.size()
+                          ? pilot_parts::link_of(*p.g, p.route[p.k], p.route[p.k + 1])
+                          : nullptr;
   BrinkHand hand{.late_s = f.features[Feature::jumpbrink] ? 0.07f : 0.f,
                  .thin_run = f.features[Feature::thinfloor] ? 170.f : 0.f,
                  .drop = f.features[Feature::ledgestop] ? pilot_parts::kept_ledge(p, at) : 0.f,
+                 .board = on != nullptr ? on->mover : -1,
                  .step_to = walks && f.features[Feature::thinfloor]
                                 ? &p.g->nodes[static_cast<size_t>(p.route[p.k + 1])].origin
                                 : nullptr};

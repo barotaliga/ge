@@ -26,11 +26,15 @@ fn gather_main(@builtin(global_invocation_id) id: vec3u) {
   let slices = fa.grid.z;
   let uv = (vec2f(id.xy) + 0.5) / vec2f(fa.volume.xy);
   let d = view_ray(frame, uv);
-  let sky = min(fog_sky(lobes, d) * fa.tint.rgb, vec3f(30000.0));
+  let sky = min(fog_sky(lobes, d) * fa.sky_tint.rgb, vec3f(30000.0));
   var light = vec3f(0.0);
   var over = vec3f(0.0);  // the same for a ray that ends in the sky
   var out_there = 0.0;    // how far such a ray has come out under the sky,
   var above = 0.0;        // and past it
+  var veiled = 0.0;       // how much of the sky it hides so far,
+  var sky_depth = 0.0;    // by the law's exponent, thickness and all,
+  var sky_plain = 0.0;    // and of an even fog
+  let up = max(d.y, 0.0);
   var hidden = 0.0;
   var depth = 0.0;      // the law's exponent so far, thickness and all
   var plain = 0.0;      // the same of an even fog
@@ -55,14 +59,28 @@ fn gather_main(@builtin(global_invocation_id) id: vec3u) {
     let open = smooth01(m.a * 8.0);
     out_there = max(out_there, open);
     above = max(above, out_there * (1.0 - open));
-    over += mix(lit, sky, above * fa.look.w) * share;
+    // The last slice holds all the fog behind it too.
+    let far = select(fa.look.x * s * s, 1e6, z + 1u == slices);
+    let through = max(fa.law.x * path_up(far, up) - fa.law.y, 0.0);
+    let more = max(through * through - sky_plain, 1e-6);
+    sky_plain += more;
+    let part = exp(-sky_depth) * (1.0 - exp(-more * a));
+    sky_depth += more * a;
+    over += mix(lit, sky, above * fa.look.w) * part;
+    veiled += part;
     hidden += share;
     textureStore(volume_out, vec3u(id.xy, fa.volume.z + z),
                  vec4f(light / max(hidden, 1e-9), depth / plain));
   }
-  // Over the sky the fog lies thick at the horizon and thin overhead, `FlatFog::sky` between.
-  let up = max(d.y, 0.0);
-  let clear = pow(1.0 - min(frame.flat_fog[1].x, 0.999), depth / plain / (0.2 + 2.2 * up));
+  // A level that asks for more over its sky than its fog lays there gets it, most at the horizon.
+  let asked = 1.0 - pow(1.0 - min(frame.flat_fog[1].x, 0.999), depth / plain / (0.2 + 2.2 * up));
   textureStore(volume_out, vec3u(id.xy, fa.volume.z + slices),
-               vec4f(over / max(hidden, 1e-9) / sky_lift(), 1.0 - clear));
+               vec4f(over / max(veiled, 1e-9) / sky_lift(), max(fa.law.z * veiled, asked)));
+}
+
+// The metres of whole fog in the first `dist` m of a ray that climbs `up` a metre (0: level or
+// down): it thins with the height over the eye, e times in FlatFog::overhead_m.
+fn path_up(dist: f32, up: f32) -> f32 {
+  let climb = dist * up / fa.nudge.w;
+  return select(dist * (1.0 - exp(-climb)) / max(climb, 1e-6), dist, climb < 1e-3);
 }

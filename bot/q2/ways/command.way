@@ -1,4 +1,8 @@
-# command: the buttons, keys and triggers that open the way, in order, and the way out.
-trigger 308 960 516   # opens the door at 0 0 0
-button 1024 -1788 40  # opens the door at 1024 -1696 -128
-exit 1044 -1692 -196  # to hangar2
+# command (Launch Command): the buttons, keys and triggers that open the way, in order, and the way out.
+go 1184 4 280          # the valve of the second coolant chamber
+go -1184 4 280         # the valve of the first
+trigger -308 960 516   # the third chamber's two wheels
+trigger 308 960 516    # with all three dry the core blows up and its door opens
+button 129 -1248 320   # the glass of the first launch computer: shot, it goes up
+button 512 -1248 320   # the second's: with both gone the force field across the way on goes out
+exit 0 1632 328        # to the outlands

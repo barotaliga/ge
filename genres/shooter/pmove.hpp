@@ -129,6 +129,9 @@ struct MoveSettings {
   // of the origin at `waterjump_lip` up and open at `waterjump_open` up (24, 8, 32; Quake II's
   // 30, 4, 20: a lip more than 20 over a chest-deep swimmer's origin is no way out there).
   float waterjump_reach = 24, waterjump_lip = 8, waterjump_open = 32;
+  // Open means nothing at all there (Quake II): a leaf that holds only a player clip refuses the
+  // climb too, as over the rim of command's coolant pools.
+  bool waterjump_clear = false;
   // Where the water levels are read over the origin (`water_level`): the second at `water_waist`
   // (the box's middle, 4; Quake II's -1, Quake III's 1), the third at `water_eyes` (22; Quake
   // III's 26). Quake II's swimmer floats five units higher than Quake's, and its water jump onto a

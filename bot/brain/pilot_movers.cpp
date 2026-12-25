@@ -84,6 +84,14 @@ void see_movers(Pilot& p, const PilotSense& s) {
       slot->moved_at = p.clock_s;
       slot->up = now.absmin.z > slot->z;
     }
+    const Vec3f went = now.absmin - slot->at;
+    if (slot->ent != now.ent || dot(went, went) > 0) {
+      const float took = static_cast<float>(p.clock_s - slot->at_s);
+      constexpr float kAFrame = 0.5f;  // a step longer ago than this tells no speed
+      slot->vel = slot->ent == now.ent && took > 0 && took < kAFrame ? went * (1 / took) : Vec3f{};
+      slot->at = now.absmin;
+      slot->at_s = p.clock_s;
+    }
     slot->ent = now.ent;
     slot->z = now.absmin.z;
   }
@@ -366,6 +374,7 @@ static std::optional<bool> lands_in_step(const Pilot& p, const PilotSense& s, co
 }
 
 bool jump_out_of_step(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b) {
+  if (const auto there = passing_in_step(p, s, l, a, b)) return !*there;
   return !lands_in_step(p, s, l, a, b).value_or(true);
 }
 
@@ -504,6 +513,9 @@ bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t
     // A MOVING PLATFORM: a ride is never waited for (it carries him); onto it, the spot on its top
     // he steps to must be under its top now (it moves on under him); off it, it stands at the stop.
     if (l.kind == NavKind::ride || l.stop < 0) return false;
+    // (From the floor he stands at its run-up's start till then, `jump_out_of_step`; on a platform
+    // of his own he only keeps his feet.)
+    if (const auto there = passing_in_step(p, s, l, a, b)) return !*there && transfer(*p.g, l, a);
     const NavNode& nb = node(*p.g, b);
     // Onto it, it waits at the stop of the node stepped to, as a step off it does: at another
     // stop the node's spot may lie under its top too, and the ride planned from it starts from
@@ -1130,7 +1142,9 @@ int32_t climbs_from(const Pilot& p, const PilotSense& s) {
   constexpr float kOnRungs = 40;  // this near the climb's line across, units
   if (p.ladder_from < 0 || p.ladder_to < 0 || s.onground || s.waterlevel >= 2) return -1;
   const Vec3f foot = node(*p.g, p.ladder_from).origin, top = node(*p.g, p.ladder_to).origin;
-  const bool between = s.origin.z > foot.z && s.origin.z < top.z - kLadderOver;
+  // (Climbing down, `foot` is the ledge he left and `top` the floor he goes to.)
+  const bool between = foot.z > top.z ? s.origin.z < foot.z && s.origin.z > top.z + kLadderOver
+                                      : s.origin.z > foot.z && s.origin.z < top.z - kLadderOver;
   return between && std::min(across(s.origin, foot), across(s.origin, top)) < kOnRungs
              ? p.ladder_from
              : -1;

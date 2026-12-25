@@ -89,6 +89,10 @@ struct OwnSheet;    // classic/own_weapons.hpp
 struct OwnWeapons;  // classic/own_weapons.hpp
 }  // namespace ge::classic
 
+namespace ge::glass {
+struct Plan;
+}
+
 namespace shooters_edge::client {
 
 struct Burning;  // client/burning.hpp: each body's burn, drawn on its skin
@@ -465,6 +469,11 @@ struct WorldModels {
   std::vector<ModelKind> kinds;  // by modelindex
   // The dead a game's own things draw (WorldThings::fallen), as of the last frame; null: `fallen`.
   const FallenBodies* things_fallen = nullptr;
+  // The map's teleporters where they are drawn as standing water now (world_draw_glass.cpp), for
+  // the effects that stir it; null: they are not.
+  const ge::glass::Plan* portals = nullptr;
+  // Where the level's teleporters send (classic/teleporters.hpp's teleport_exits, map units).
+  std::span<const ge::shooter::Vec3f> exits;
   std::vector<Lamp> lamps;  // this frame's lamps a model is shaded by (model_lamps.hpp)
   // A vertex-animated model's pitch tips its nose up (Quake's entities), so it is drawn reversed;
   // false for a game whose every entity pitches nose-down (Quake II: GameAdapter::pitch_down).

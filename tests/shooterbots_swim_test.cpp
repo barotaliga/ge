@@ -3,18 +3,23 @@
 // on the ledge's node; a point in the solid ground or in the dry air
 // above the ledge is in no wet cell; and the field is the same twice. A Quake II swimmer climbs a
 // bank 16 over the water (it floats higher, and rises to the surface first); read at Quake's water
-// heights, it never does.
+// heights, it never does. Water that runs up a well is no way down it.
 //
 // ge:summary Tests: the swim field over a pool: every wet cell leads out, the way ends at the exit
-// ge:keywords test swim water pool build_swim swim_next swim_wet flow-field exit
+// ge:keywords test swim water pool build_swim swim_next swim_wet flow-field exit current well
 // ge:skill shooter testing
 #include <algorithm>
 #include <string>
+#include <vector>
 
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/swim.hpp"
 #include "bot/runs/pilot_run.hpp"
+#include "brush/read.hpp"
+#include "brush/trace.hpp"
+#include "brush/write.hpp"
 #include "check.hpp"
+#include "shooter/brush_contents.hpp"
 #include "shooter/brush_hull.hpp"
 
 namespace sh = ge::shooter;
@@ -494,4 +499,45 @@ TEST(a_bobbing_swimmer_under_a_bank_is_not_out_of_the_water) {
             "bobbing under a node counts as standing on it (swim.cpp stands_out)");
   const Pool low(8);
   CHECK(sb::swim_out_time(low.world, set, {260, 0, -60}, {170, 0, 24}, 3) > 0);
+}
+
+TEST(a_well_that_runs_up_is_swum_up_and_across_but_not_down) {
+  // city1's: he swam at its top with the down key held till the map's time was out.
+  namespace br = ge::brush;
+  const auto solid = [](float x0, float x1, float z0, float z1, int32_t contents) {
+    const float lo[3] = {x0, -48, z0}, hi[3] = {x1, 48, z1};
+    return br::box_brush(lo, hi, contents, "world/floor");
+  };
+  const auto links = [&](int32_t runs) {
+    br::BrushWorld w;
+    w.models.resize(1);
+    w.models[0].push_back(solid(-64, 64, -272, -256, sh::kSqSolid));
+    w.models[0].push_back(solid(-64, 64, -256, 0, sh::kSqWater | runs));
+    std::vector<uint8_t> bytes;
+    std::string error;
+    br::Map map;
+    CHECK_MSG(br::write_brush_world(w, &bytes, &error), error);
+    CHECK_MSG(br::read_bsp(bytes, &map, &error), error);
+    br::BrushTracer tracer(map);
+    sh::MoveWorld world;
+    world.solids[0] = sh::brushes_solid(tracer, 0, {}, {-64, -48, -272}, {64, 48, 0});
+    world.count = 1;
+    sb::NavGraph g;
+    g.lo = {-64, -48, -272};
+    g.hi = {64, 48, 64};
+    sb::nav_add_swim(world, g, {});
+    struct {
+      int up = 0, down = 0, level = 0;
+    } n;
+    for (const sb::NavNode& a : g.nodes)
+      for (int32_t k = a.first_link; k < a.first_link + a.links; k++) {
+        const size_t to = static_cast<size_t>(g.links[static_cast<size_t>(k)].to);
+        const float z = g.nodes[to].origin.z - a.origin.z;
+        (z > 0 ? n.up : z < 0 ? n.down : n.level)++;
+      }
+    return n;
+  };
+  const auto still = links(0), rising = links(sh::kSqCurrentUp);
+  CHECK(still.up > 0 && still.down == still.up && still.level > 0);
+  CHECK(rising.down == 0 && rising.up == still.up && rising.level == still.level);
 }
