@@ -75,7 +75,7 @@ int64_t mark_dead_pits(const NavGraph& g, const std::vector<uint8_t>& trap,
     for (size_t at = 0; at < all.size() && dead; at++) {
       const NavNode& a = g.nodes[static_cast<size_t>(all[at])];
       for (int32_t k = 0; k < a.links && dead; k++) {
-        const NavLink& l = g.links[static_cast<size_t>(a.first_link + k)];
+        const NavLink& l = g.links[static_cast<size_t>(a.first_link) + static_cast<size_t>(k)];
         const size_t to = static_cast<size_t>(l.to);
         if (harm[to] != 0 || pit[to] != 0 || seen[to] == mark) continue;  // no way out there either
         seen[to] = mark;
@@ -94,7 +94,8 @@ int64_t mark_dead_pits(const NavGraph& g, const std::vector<uint8_t>& trap,
     const NavNode& a = g.nodes[n];
     if (pit[n] != 0) continue;
     for (int32_t k = 0; k < a.links; k++) {
-      const size_t to = static_cast<size_t>(g.links[static_cast<size_t>(a.first_link + k)].to);
+      const size_t to = static_cast<size_t>(
+          g.links[static_cast<size_t>(a.first_link) + static_cast<size_t>(k)].to);
       if (pit[to] == 0) continue;
       if (a.origin.z - g.nodes[to].origin.z >= kDeepFall) {
         fallen[to] = 1;
@@ -112,7 +113,8 @@ int64_t mark_dead_pits(const NavGraph& g, const std::vector<uint8_t>& trap,
         if (pit[n] == 0) continue;
         const NavNode& a = g.nodes[n];
         for (int32_t k = 0; k < a.links; k++) {
-          const size_t to = static_cast<size_t>(g.links[static_cast<size_t>(a.first_link + k)].to);
+          const size_t to = static_cast<size_t>(
+              g.links[static_cast<size_t>(a.first_link) + static_cast<size_t>(k)].to);
           if (pit[to] == 0 || (of[n] == from) == (of[to] == from)) continue;
           of[n] = of[to] = value;
           more = true;
