@@ -1284,6 +1284,7 @@ void nav_add_links(NavGraph& g, std::span<const NavExtraLink> extra) {
       l.lead = e.lead;
       l.combo = e.combo;
       l.updraft = e.updraft;
+      l.deadly = e.deadly;
       l.mover = e.mover;
       l.script = e.script;
       l.teleport = e.teleport;

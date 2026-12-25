@@ -8,6 +8,7 @@
 
 #include "bot/brain/dodge.hpp"
 #include "bot/brain/launcher_fire.hpp"
+#include "bot/brain/way_through.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/prng.hpp"
@@ -319,14 +320,19 @@ void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double
         }
       }
       // ONE HE CANNOT PUT DOWN (BotArsenal::blast_only without a blast in hand: a zombie he only
-      // knocks down to rise again): no fight to stand in, the feet keep the route. Standing to it
-      // held him in e1m3's corridors for minutes.
-      if (in_sight && routing && f.arsenal->blast_only != nullptr &&
-          f.bot.target > s.sv.set.maxclients && f.bot.target < s.sv.num_edicts) {
+      // knocks down to rise again; or any with nothing left but the axe): no fight to stand in, the
+      // feet keep the route. Standing to it held him in e1m3's corridors for minutes, and round
+      // e2m2's shambler, his guns empty, until it had killed him.
+      if (in_sight && routing && f.bot.target > s.sv.set.maxclients &&
+          f.bot.target < s.sv.num_edicts) {
         const sh::Edict& foe = s.sv.edicts[static_cast<size_t>(f.bot.target)];
-        if (foe.modelindex > 0 && static_cast<size_t>(foe.modelindex) < s.models.size() &&
+        const Stats st = read_stats(s, me, *f.arsenal);
+        const bool only_knocked =
+            f.arsenal->blast_only != nullptr && foe.modelindex > 0 &&
+            static_cast<size_t>(foe.modelindex) < s.models.size() &&
             f.arsenal->blast_only(s.models[static_cast<size_t>(foe.modelindex)]) &&
-            !sb::can_blast(read_stats(s, me, *f.arsenal))) {
+            !sb::can_blast(st);
+        if (only_knocked || (f.range_fall && !axing && sb::way_dry(f, st))) {
           cmd.forward = route_f;
           cmd.side = route_s;
           f.press_note = "past";

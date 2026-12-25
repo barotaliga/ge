@@ -44,6 +44,8 @@ constexpr float kNoWay = 0.05f;   // barrels all round him pull this little to o
 constexpr double kFaced_s = 1;    // a monster out of sight for less than this still fights him, s
 constexpr double kLeft_s = 0.15;  // so long after a step out of a barrel's blast he is leaving it
 constexpr float kBurstBeside = 48;  // a shot passing this near a barrel may meet it, units
+constexpr float kStepRun = 240;     // a step aside gains this much a second, its start counted
+constexpr float kSpare = 16;        // and gets him this much past the shot's room, units
 constexpr double kDeg = 180.0 / ge::core::kPi;
 
 float flat(sh::Vec3f v) { return std::sqrt(v.x * v.x + v.y * v.y); }
@@ -122,6 +124,45 @@ void run_along(sh::MoveCmd& cmd, double way) {
   const auto left = static_cast<float>(ge::core::libm::sin(rel));
   cmd.forward = static_cast<int16_t>(std::fabs(ahead) < kAcross ? 0 : ahead > 0 ? 400 : -400);
   cmd.side = static_cast<int16_t>(std::fabs(left) < kAcross ? 0 : left > 0 ? -400 : 400);
+}
+
+// The way (degrees) he steps out of `next`'s room: of those with floor on them that get him clear
+// before it passes, the one nearest the way his keys go already (e1m7's Chthon throws at him as
+// long as he is in sight: each ball stepped back from square to its line, he went to and fro on one
+// ledge until two met him); when none does in time, square off its line on the side it passes him,
+// else the other. False when he is walled in.
+bool step_way(const BotView& s, int me, const SeenShot& next, const ShotPass& pass,
+              const sh::MoveCmd& cmd, float& way) {
+  constexpr int kWays = 16;
+  const sh::Vec3f self = s.world.entities[static_cast<size_t>(me)].origin;
+  const auto clear = [&](double w) {
+    return dodge_clear(s.sv, self, static_cast<float>(w + 90), 1, me);
+  };
+  const double line = ge::core::libm::atan2(next.course.y, next.course.x) * kDeg;
+  const double side = next.course.x * pass.off.y - next.course.y * pass.off.x < 0 ? -90 : 90;
+  if (cmd.forward != 0 || cmd.side != 0) {
+    const double go = cmd.angles.y - ge::core::libm::atan2(static_cast<double>(cmd.side),
+                                                           static_cast<double>(cmd.forward)) *
+                                         kDeg;
+    // From his own way outward, a step to each side in turn.
+    for (int i = 0; i < kWays; i++) {
+      const int turn = i % 2 == 0 ? i / 2 : -(i + 1) / 2;
+      const double w = go + turn * (360.0 / kWays);
+      const sh::Vec3f run{static_cast<float>(ge::core::libm::cos(w / kDeg)) * kStepRun,
+                          static_cast<float>(ge::core::libm::sin(w / kDeg)) * kStepRun, 0};
+      const ShotPass p = shot_pass(next.at, next.course, self, run);
+      if (p.in_s >= 0 && flat(p.off) < next.room + kSpare) continue;
+      if (!clear(w)) continue;
+      way = static_cast<float>(w);
+      return true;
+    }
+  }
+  for (const double w : {line + side, line - side})
+    if (clear(w)) {
+      way = static_cast<float>(w);
+      return true;
+    }
+  return false;
 }
 
 // THE GRENADE AT HIS FEET: one come to rest within its blast of him is run from, his own as much
@@ -242,28 +283,21 @@ bool shot_dodge(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd
       continue;
     // Where he is going without it: once he steps aside the step is held until it has gone by.
     const ShotPass p =
-        shot_pass(w.at, w.course, self.origin, w.side != 0 ? sh::Vec3f{} : self.velocity);
+        shot_pass(w.at, w.course, self.origin, w.aside ? sh::Vec3f{} : self.velocity);
     const double over = w.at.z + w.course.z * p.in_s - self.origin.z;
     if (p.in_s < 0 || p.in_s > kAhead_s || flat(p.off) > w.room || std::fabs(over) > kOver)
       continue;
     if (next == nullptr || p.in_s < pass.in_s) next = &w, pass = p;
   }
   if (next == nullptr) return leave_lying(f, s, me, t, cmd) || leave_burst(f, s, me, t, cmd);
-  // Off its line: across its course, on the side he passes it already.
-  const double line = ge::core::libm::atan2(next->course.y, next->course.x) * kDeg;
-  if (next->side == 0)
-    next->side = next->course.x * pass.off.y - next->course.y * pass.off.x < 0 ? -1 : 1;
-  for (int i = 0; i < 2; i++) {
-    const float way = static_cast<float>(line + 90.0 * next->side);
-    if (dodge_clear(s.sv, self.origin, way + 90, 1, me)) {
-      run_along(cmd, way);
-      f.stats.shots_dodged += !next->stepped;
-      next->stepped = true;
-      return true;
-    }
-    next->side = -next->side;
-  }
-  return false;
+  if ((!next->aside || !dodge_clear(s.sv, self.origin, next->way + 90, 1, me)) &&
+      !step_way(s, me, *next, pass, cmd, next->way))
+    return false;
+  next->aside = true;
+  run_along(cmd, next->way);
+  f.stats.shots_dodged += !next->stepped;
+  next->stepped = true;
+  return true;
 }
 
 }  // namespace ge::shooterbots

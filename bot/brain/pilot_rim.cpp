@@ -142,7 +142,26 @@ bool walks_at_body(Pilot& p, bool no_room) {
   return p.clock_s - p.body_from_s > kBodyWait;
 }
 
+Vec3f slid_with(const Pilot& p, Vec3f at, Vec3f target) {
+  constexpr float kBorne = 36;   // units
+  constexpr float kAhead = 256;  // units: as far on as he looks along his way
+  constexpr float kLevel = 18;   // units: a step
+  if (!p.floor_slides() || p.g == nullptr) return target;
+  Vec3f to = target;
+  for (size_t i = p.k + 1; i < p.route.size(); i++) {
+    const Vec3f n = node(*p.g, p.route[i]).origin;
+    if (std::fabs(n.z - target.z) > kLevel || across(n, target) > kAhead) break;
+    to = n;
+  }
+  const float n = std::sqrt(p.floor_goes.x * p.floor_goes.x + p.floor_goes.y * p.floor_goes.y);
+  const Vec3f way{p.floor_goes.x / n, p.floor_goes.y / n, 0};
+  // Never back against the way it goes, or he comes off the wall before he is over.
+  const float on = std::max(kBorne, (at.x - to.x) * way.x + (at.y - to.y) * way.y);
+  return {to.x + way.x * on, to.y + way.y * on, target.z};
+}
+
 float eased_pace(const Pilot& p, const PilotSense& s, const NavLink& l, const NavLink* l2) {
+  if (p.floor_slides()) return 1;
   if (!s.onground)
     return p.set.fall_walk > 0 && p.clock_s - p.ledge_s < kLedgeAir_s ? p.set.fall_walk : 1.f;
   for (int32_t n = 0; p.set.fall_walk > 0 && n < std::min(p.falls, kFellKept); n++)
