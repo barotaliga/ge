@@ -94,6 +94,7 @@ sb::SoloReport play(sl::SoloQ2& game, const char* steps) {
   CHECK_MSG(sb::solo_plan(steps, &plan, &error), error);
   sb::SoloRules rules;
   rules.trail = true;
+  rules.trail_every = 0;  // every turn, so the last is where he left
   rules.played_s = 90;
   return sb::solo_run(game.host(), plan, rules);
 }
