@@ -9,7 +9,7 @@
 //   twice as fine; one the packs lack is a square.
 //
 // ge:summary The HUD's weapon, box and health pictures opened as our own things
-// ge:keywords rtcw rtcw_own_pictures own-icons weapon-wheel iconw_ _select cr_items pickup-icon
+// ge:keywords rtcw rtcw_own_pictures own-icons weapon-wheel iconw_ cr_items pickup-icon
 // ge:skill classic ui
 // ge:test tests/rtcw_own_things_test.cpp
 #pragma once

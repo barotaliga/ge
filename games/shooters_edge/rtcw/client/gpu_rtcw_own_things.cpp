@@ -135,7 +135,8 @@ void join_surfaces(mo::Model& body, std::vector<float> normals, const std::strin
   pose.packed_normals.clear();
   for (auto at = normals.cbegin(); at != normals.cend(); at += 3)
     pose.packed_normals.push_back(mo::pack_normal(&*at));
-  mo::Surface joined{.name = "own"};
+  mo::Surface joined;
+  joined.name = "own";
   joined.materials.push_back(material);
   joined.index_count = static_cast<uint32_t>(body.indices.size());
   joined.vertex_count = body.vertex_count();
