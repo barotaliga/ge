@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "shooters_edge/q1/defs/q1_monster_attacks.hpp"
+#include "shooters_edge/q1/defs/q1_monster_deaths.hpp"
 #include "shooters_edge/q1/defs/q1_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_fight_internal.hpp"
 #include "shooters_edge/q2/server/q2_lent_monsters.hpp"
@@ -63,6 +64,13 @@ constexpr gc::LentAttack flown(const q1_acts::Thrown& t) {
 constexpr gc::LentAttack kFlown[] = {flown(q1_acts::kLaser),   flown(q1_acts::kSpit),
                                      flown(q1_acts::kMagic),   flown(q1_acts::kFlesh),
                                      flown(q1_acts::kGrenade), flown(q1_acts::kBall)};
+
+// The row of Quake's roster kind `k` is, or null.
+const gc::Q1MonsterKind* quake_row(int k) {
+  if (!q1_mind::runs(monster_kind(k).model)) return nullptr;
+  const std::string_view name = monster_kind(k).classname;
+  return gc::q1_monster(name == "monster_ogre_marksman" ? "monster_ogre" : name);
+}
 
 }  // namespace
 
@@ -224,13 +232,88 @@ void quake_landed(Q2Server& s, Q2Monster& m) {
   detail::q2_lent::lent_say(s, m, leap_of(m).lands, detail::q2_lent::kBody);
 }
 
+// Thrown apart as Quake throws them: its own pieces and its head, which bounce and lie, the head
+// for good; the body's own speed no part of theirs. False: not one of Quake's.
+bool quake_apart(Q2Server& s, const Q2Monster& m) {
+  namespace gibs = gc::q1_gibs;
+  const gc::Q1MonsterKind* k = quake_row(m.kind);
+  if (k == nullptr) return false;
+  const Q2Entity& e = s.entities[size_t(m.entity)];
+  const auto roll = [&s] { return static_cast<float>(random01(s)); };
+  const float health = std::max(static_cast<float>(e.health), gibs::kLeastHealth);
+  const auto put = [&](std::string_view model, bool head) {
+    Q2Gib g;
+    g.live = g.metal = true;  // every one of Quake's pieces bounces
+    g.model =
+        static_cast<int>(std::find(s.models.begin(), s.models.end(), model) - s.models.begin());
+    g.origin = e.origin - sh::Vec3f{0, 0, head ? gibs::kHeadDrop : 0.0f};
+    g.velocity = gibs::speed_of(health, roll);
+    g.spin = head ? gibs::head_spin(roll) : gibs::spin_of(roll);
+    g.dies_at = head ? 1e9 : s.level_time + 10 + double(roll() * 10);
+    gibs_put(s, g);
+  };
+  const auto pieces = [&] {
+    for (int n = 0; n < 3; n++) put(gibs::piece_of(*k, n), false);
+  };
+  sound(s, m.entity, k->gib_noise.empty() ? gibs::kTornApart.data() : k->gib_noise.data(), 1.0f);
+  if (k->gib_first) pieces();
+  put(k->head, true);
+  if (!k->gib_first) pieces();
+  return true;
+}
+
+// Dead `kind`: whether a blow that left it at `health` tears it apart (Quake's: below its gib
+// health, not at it).
+bool quake_torn(int kind, int health, bool& torn) {
+  const gc::Q1MonsterKind* k = quake_row(kind);
+  if (k != nullptr) torn = gc::q1_gibs::torn(*k, static_cast<float>(health));
+  return k != nullptr;
+}
+
+// A falling body's step: Quake's bodies stop nothing once a few frames down (each kind's
+// `death_solid`), and no blow finds them again.
+void quake_falls(Q2Server& s, const Q2Monster& m) {
+  const gc::Q1MonsterKind* k = quake_row(m.kind);
+  if (k == nullptr) return;
+  if (static_cast<float>(m.pose.frame - m.pose.span.first) > k->death_solid) body(s, m).box = false;
+}
+
+bool quake_knocked(Q2Server& s, Q2Monster& m, int damage) {
+  if (!q1_mind::gets_up(kind(m).classname)) return false;
+  body(s, m).health = kind(m).health;  // given back, whatever it took
+  if (m.down_step > 0) return true;
+  const bool reels = s.level_time + 0.001 < m.pain_at + kPainEvery;
+  if (!q1_mind::knocked_down(static_cast<float>(damage), reels, s.level_time, m.stagger_until))
+    return false;
+  if (!reels) sound(s, m.entity, kind(m).pain);
+  m.down_step = 1;
+  m.run_shoot = -1;
+  m.pain_hold = 0;
+  m.busy_until = m.burst_until = std::min(m.burst_until, s.level_time);
+  return true;
+}
+
+bool quake_down(Q2Server& s, Q2Monster& m) {
+  if (m.down_step == 0) return false;
+  Q2Entity& e = body(s, m);
+  const int at = m.down_step + 1;
+  if (at == q1_mind::kKnockdown.soft_from) {
+    sound(s, m.entity, "zombie/z_fall.wav");
+    e.box = false;
+  } else if (at == q1_mind::rises_at()) {
+    if (sweep(s, m, e.origin, e.origin).start_solid) return true;  // no room yet: it lies on
+    e.health = kind(m).health;
+    e.box = true;
+    sound(s, m.entity, "zombie/z_idle.wav", 2);
+  }
+  m.down_step = at >= q1_mind::kKnockdown.over ? 0 : at;
+  return m.down_step > 0;
+}
+
 }  // namespace monster_ai
 
 void quake_precache(Q2Server& s, int k) {
-  if (!q1_mind::runs(monster_kind(k).model)) return;
-  std::string_view name = monster_kind(k).classname;
-  if (name == "monster_ogre_marksman") name = "monster_ogre";
-  const gc::Q1MonsterKind* row = gc::q1_monster(name);
+  const gc::Q1MonsterKind* row = quake_row(k);
   if (row == nullptr) return;
   const auto add = [](std::vector<std::string>& list, std::string_view word) {
     if (!word.empty() && std::find(list.begin(), list.end(), word) == list.end())
@@ -238,6 +321,11 @@ void quake_precache(Q2Server& s, int k) {
   };
   for (const std::string_view w : row->sounds) add(s.sounds, w);
   add(s.models, row->thrown);
+  if (row->gib > gc::kQ1NeverGibbed) {
+    add(s.models, row->head);
+    for (int n = 0; n < 3; n++) add(s.models, gc::q1_gibs::piece_of(*row, n));
+    add(s.sounds, row->gib_noise.empty() ? gc::q1_gibs::kTornApart : row->gib_noise);
+  }
   if (row->thrown == q1_acts::kGrenade.model || row->thrown == q1_acts::kBall.model)
     add(s.sounds, kBoom);
   if (row->thrown == q1_acts::kGrenade.model)

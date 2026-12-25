@@ -173,12 +173,12 @@ TEST(metal_bounces_before_it_rests) {
 }
 
 TEST(each_monster_names_its_pieces) {
-  CHECK(sv::sq_gib_set("monster_infantry") == sv::SqGibSet::flesh);
-  CHECK(sv::sq_gib_set("monster_soldier_ss") == sv::SqGibSet::soldier);
-  CHECK(sv::sq_gib_set("monster_flipper") == sv::SqGibSet::small);
-  CHECK(sv::sq_gib_set("monster_tank_commander") == sv::SqGibSet::tank);
-  CHECK(sv::sq_gib_set("monster_makron") == sv::SqGibSet::makron);
-  CHECK(sv::sq_gib_set("monster_supertank") == sv::SqGibSet::wreck);
+  CHECK(ge::classic::q2_gibs::set_of("monster_infantry") == sv::SqGibSet::flesh);
+  CHECK(ge::classic::q2_gibs::set_of("monster_soldier_ss") == sv::SqGibSet::soldier);
+  CHECK(ge::classic::q2_gibs::set_of("monster_flipper") == sv::SqGibSet::small);
+  CHECK(ge::classic::q2_gibs::set_of("monster_tank_commander") == sv::SqGibSet::tank);
+  CHECK(ge::classic::q2_gibs::set_of("monster_makron") == sv::SqGibSet::makron);
+  CHECK(ge::classic::q2_gibs::set_of("monster_supertank") == sv::SqGibSet::wreck);
 }
 
 TEST(god_mode_wears_a_white_shell) {

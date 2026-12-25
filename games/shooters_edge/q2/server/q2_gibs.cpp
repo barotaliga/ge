@@ -17,13 +17,9 @@ namespace shooters_edge::server {
 
 namespace {
 
-// The pieces, by their place in `Q2Server::gib_models`.
-enum Piece : uint8_t { kMeat, kBone, kChest, kMetal, kGear, kHead, kSkull };
-constexpr const char* kPieceModels[kSqGibModels] = {
-    "models/objects/gibs/sm_meat/tris.md2", "models/objects/gibs/bone/tris.md2",
-    "models/objects/gibs/chest/tris.md2",   "models/objects/gibs/sm_metal/tris.md2",
-    "models/objects/gibs/gear/tris.md2",    "models/objects/gibs/head2/tris.md2",
-    "models/objects/gibs/skull/tris.md2"};
+namespace gibs = ge::classic::q2_gibs;  // the pieces and their throw, as any rules throw them
+using gibs::kPieceModels;
+static_assert(gibs::kPieces == kSqGibModels);
 
 constexpr int32_t kWorldMask = sh::kSqSolid | sh::kSqWindow;
 constexpr int kGibEffect = 2;  // the gib bit: a client draws a blood trail behind it
@@ -32,55 +28,12 @@ float uniform(Q2Server& s, float lo, float hi) {
   return static_cast<float>(ge::core::range(s.rng, lo, hi));
 }
 
-// The random throw a blow of `damage` gives: across ±100, up 200..300, × 0.7 under 50, else × 1.2.
-sh::Vec3f throw_of(Q2Server& s, int damage) {
-  const sh::Vec3f v{uniform(s, -100, 100), uniform(s, -100, 100), uniform(s, 200, 300)};
-  return v * (damage < 50 ? 0.7f : 1.2f);
-}
-
-// One piece of `t` (model piece `piece`), a head spinning about its yaw alone.
-void piece(Q2Server& s, const SqGibThrow& t, int which, bool metal, bool head) {
-  Q2Gib& g = s.gibs[s.next_gib];
-  s.next_gib = (s.next_gib + 1) % kQ2Gibs;
-  g = Q2Gib{};
-  g.live = true;
-  g.model = s.gib_models[which];
-  g.metal = metal;
-  const sh::Vec3f mid = (t.lo + t.hi) * 0.5f, half = (t.hi - t.lo) * 0.5f;
-  g.origin =
-      head ? mid
-           : sh::Vec3f{mid.x + uniform(s, -half.x, half.x), mid.y + uniform(s, -half.y, half.y),
-                       mid.z + uniform(s, -half.z, half.z)};
-  sh::Vec3f v = t.velocity + throw_of(s, t.damage) * (metal ? 1.0f : 0.5f);
-  v.x = std::clamp(v.x, -300.0f, 300.0f);
-  v.y = std::clamp(v.y, -300.0f, 300.0f);
-  v.z = std::clamp(v.z, 200.0f, 500.0f);
-  g.velocity = v;
-  g.spin = head ? sh::Vec3f{0, uniform(s, -600, 600), 0}
-                : sh::Vec3f{uniform(s, 0, 600), uniform(s, 0, 600), uniform(s, 0, 600)};
-  g.dies_at = s.level_time + double(uniform(s, 10, 20));
-}
-
-void pieces(Q2Server& s, const SqGibThrow& t, int which, int count, bool metal) {
-  for (int k = 0; k < count; k++) piece(s, t, which, metal, false);
+// The server's random numbers as the shared throw draws them.
+auto draws(Q2Server& s) {
+  return [&s](float lo, float hi) { return uniform(s, lo, hi); };
 }
 
 }  // namespace
-
-SqGibSet sq_gib_set(std::string_view classname) {
-  if (classname == "monster_soldier" || classname == "monster_soldier_light" ||
-      classname == "monster_soldier_ss")
-    return SqGibSet::soldier;
-  if (classname == "monster_flipper" || classname == "monster_hover") return SqGibSet::small;
-  if (classname == "monster_tank" || classname == "monster_tank_commander" ||
-      classname == "monster_commander_body")
-    return SqGibSet::tank;
-  if (classname == "monster_makron") return SqGibSet::makron;
-  if (classname == "monster_supertank" || classname == "monster_boss2" ||
-      classname == "monster_jorg" || classname == "monster_carrier")
-    return SqGibSet::wreck;
-  return SqGibSet::flesh;
-}
 
 void gibs_precache(Q2Server& s) {
   for (int k = 0; k < kSqGibModels; k++) {
@@ -94,46 +47,24 @@ void gibs_precache(Q2Server& s) {
   }
 }
 
-void gibs_throw(Q2Server& s, const SqGibThrow& in) {
-  SqGibThrow t = in;
-  switch (t.set) {
-    case SqGibSet::player:
-      pieces(s, t, kMeat, 4, false);
-      return;
-    case SqGibSet::corpse:
-      pieces(s, t, kMeat, 4, false);
-      piece(s, t, kHead, false, true);
-      return;
-    case SqGibSet::flesh:
-      pieces(s, t, kBone, 2, false);
-      pieces(s, t, kMeat, 4, false);
-      piece(s, t, kHead, false, true);
-      return;
-    case SqGibSet::soldier:
-      pieces(s, t, kMeat, 3, false);
-      pieces(s, t, kChest, 1, false);
-      piece(s, t, kHead, false, true);
-      return;
-    case SqGibSet::small:
-      pieces(s, t, kBone, 2, false);
-      pieces(s, t, kMeat, 2, false);
-      piece(s, t, kMeat, false, true);
-      return;
-    case SqGibSet::tank:
-    case SqGibSet::makron:
-      pieces(s, t, kMeat, 1, false);
-      pieces(s, t, kMetal, 4, true);
-      if (t.set == SqGibSet::tank) pieces(s, t, kChest, 1, true);
-      piece(s, t, kGear, true, true);
-      return;
-    case SqGibSet::wreck:
-      t.damage = 500;
-      pieces(s, t, kMeat, 4, false);
-      pieces(s, t, kMetal, 8, true);
-      pieces(s, t, kChest, 1, true);
-      piece(s, t, kGear, true, true);
-      return;
-  }
+void gibs_put(Q2Server& s, const Q2Gib& g) {
+  s.gibs[s.next_gib] = g;
+  s.next_gib = (s.next_gib + 1) % kQ2Gibs;
+}
+
+void gibs_throw(Q2Server& s, const SqGibThrow& t) {
+  gibs::apart(t.set, {t.lo, t.hi, t.velocity, t.damage}, draws(s),
+              [&s](gibs::Piece piece, const gibs::Line& line, const gibs::Thrown& from) {
+                Q2Gib g;
+                g.live = true;
+                g.model = s.gib_models[piece];
+                g.metal = line.metal;
+                g.origin = from.origin;
+                g.velocity = from.velocity;
+                g.spin = from.spin;
+                g.dies_at = s.level_time + double(from.lasts);
+                gibs_put(s, g);
+              });
 }
 
 void gibs_frame(Q2Server& s) {
@@ -235,12 +166,12 @@ void gibs_debris(Q2Server& s, int model, sh::Vec3f at, sh::Vec3f velocity, float
 }
 
 sh::Vec3f gibs_head_throw(Q2Server& s, sh::Vec3f velocity, int damage) {
-  return velocity + throw_of(s, damage);
+  return velocity + gibs::throw_of(damage, draws(s));
 }
 
 void gibs_player_head(const Q2Server& s, int slot, int& model, int& skin) {
   const bool skull = s.players[slot].skull;
-  model = s.gib_models[skull ? kSkull : kHead];
+  model = s.gib_models[skull ? gibs::kSkull : gibs::kHead];
   skin = skull ? 0 : 1;
 }
 

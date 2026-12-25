@@ -6,12 +6,13 @@
 // leap, whom they turn on when another monster hurts them, and the chase: with its foe out of sight
 // it goes to where it last saw him, then follows the players' trail (8 marks the frame drops,
 // `sq_trail_frame`), toward a goal of its own (`sq_goal`, a mark the campaign's step heads for
-// round what blocks it). The campaign's states carry the rest (pain and death, campaign_ai.cpp). An
-// attack is the roster's: a wind-up, shots on a loop `every` s apart, another loop at its odds
-// while the enemy is in sight, then the recovery; the shots are the campaign's own kinds of harm
-// (bolts, pellets, bullets, blows, grenades, rockets, a rail, a drain, a zap, a leap). A medic
-// raises the dead it finds while it hunts; a power screen is armour that takes a third of each blow
-// until it has taken 100 (from any side: the campaign's harm has no front).
+// round what blocks it). The campaign's states carry the rest (pain; death is
+// campaign_q2_deaths.cpp's). An attack is the roster's: a wind-up, shots on a loop `every` s apart,
+// another loop at its odds while the enemy is in sight, then the recovery; the shots are the
+// campaign's own kinds of harm (bolts, pellets, bullets, blows, grenades, rockets, a rail, a drain,
+// a zap, a leap). A medic raises the dead it finds while it hunts; a power screen is armour that
+// takes a third of each blow until it has taken 100 (from any side: the campaign's harm has no
+// front).
 //
 // ge:summary Quake II's monsters run by the classic campaign: roster numbers, frames, attacks
 // ge:keywords campaign cr_monsters remix q2-monsters monster-swap attack-loop roster
@@ -496,20 +497,6 @@ void sq_run_shoot(A& q) {
   if (next < 0) think_again(q, fn_monster_run);
 }
 
-// Quake II's monster dead but not torn apart: a corpse in the kind's corpse box that shots still
-// meet (solid, its fall never makes it not), each blow on it taken by `corpse_hit` until it is
-// torn apart at its gib health. Called as it starts to fall (monster_die).
-void sq_corpse(A& q) {
-  const int32_t me = q.self();
-  const gc::roster::Kind& k = kind_of(run_of(q, me));
-  float lo[3] = {k.mins.x, k.mins.y, k.mins.z}, hi[3] = {k.maxs.x, k.maxs.y, k.maxs.z};
-  gc::q2_mind::corpse_box(kSqRuns[run_of(q, me)].classname, lo, hi);
-  q.set_f(me, q.L.f.takedamage, kDamageYes);
-  q.set_i(me, f_th_hurt, q.fn(fn_corpse_hit));
-  q.set_f(me, q.L.f.solid, kSolidBbox);
-  q.setsize(me, {lo[0], lo[1], lo[2]}, {hi[0], hi[1], hi[2]});
-}
-
 // What goes before Quake II's monster's run: a duck it is in, or its shot on the run. True when one
 // took the frame.
 bool sq_busy(A& q) {
@@ -566,7 +553,6 @@ void sq_offer_dodge(A& /*q*/, int32_t /*missile*/) {}
 void sq_note_impact(A& /*q*/, int32_t /*by*/, Vec3 /*at*/) {}
 bool sq_busy(A& /*q*/) { return false; }
 void sq_dying_shot(A& /*q*/) {}
-void sq_corpse(A& /*q*/) {}
 
 #endif  // SE_BUILT_Q2
 

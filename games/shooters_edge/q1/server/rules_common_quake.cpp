@@ -20,11 +20,14 @@
 #include <algorithm>
 #include <cstdint>
 
+#include "shooters_edge/q1/defs/q1_monster_deaths.hpp"
 #include "shooters_edge/q1/server/rules_variant.hpp"
 
 namespace shooters_edge::server::rules::SE_RULES_NS {
 
 namespace {
+
+namespace gibs = ge::classic::q1_gibs;
 
 // The player model's frames by their sequences (measured: the model's frame names in order).
 constexpr float kAxPain = 29, kPain = 35, kAxDeath = 41, kNailAtt = 103, kLightAtt = 105,
@@ -50,34 +53,20 @@ bool any_button(A& q, int32_t e) {
   return (q.f(e, q.L.f.button0) != 0) | (q.f(e, q.L.f.button1) != 0) | (q.f(e, q.L.f.button2) != 0);
 }
 
-Vec3 scaled(float k, Vec3 v) { return {k * v.x, k * v.y, k * v.z}; }
-
-// A piece's speed from the health the body died on: up to 100 each way across and 200 to 300 up,
-// times 0.7 above -50, 2 down to -200, 10 below.
-Vec3 piece_velocity(A& q, float dm) {
-  const float c1 = crandom(q) * 100;
-  const float c2 = crandom(q) * 100;
-  const float up = 200 + q.random() * 100;
-  const Vec3 v{c1, c2, up};
-  if (dm > -50) return scaled(0.7f, v);
-  if (dm > -200) return scaled(2, v);
-  return scaled(10, v);
+// The program's random numbers and vectors as the shared throw (q1/defs/q1_monster_deaths.hpp)
+// draws and gives them.
+auto roll_of(A& q) {
+  return [&q] { return q.random(); };
 }
-
-Vec3 spin(A& q) {
-  const float a = q.random() * 600;
-  const float b = q.random() * 600;
-  const float c = q.random() * 600;
-  return {a, b, c};
-}
+Vec3 own(ge::shooter::Vec3f v) { return {v.x, v.y, v.z}; }
 
 void throw_piece(A& q, int32_t mdl, float dm) {
   const int32_t g = q.spawn();
   q.set_i(g, q.L.f.classname, q.s(s_gib));
   q.set_f(g, q.L.f.movetype, kMovetypeBounce);
   q.set_f(g, q.L.f.solid, kSolidNot);
-  q.set_v(g, q.L.f.velocity, piece_velocity(q, dm));
-  q.set_v(g, q.L.f.avelocity, spin(q));
+  q.set_v(g, q.L.f.velocity, own(gibs::speed_of(dm, roll_of(q))));
+  q.set_v(g, q.L.f.avelocity, own(gibs::spin_of(roll_of(q))));
   q.setmodel(g, mdl);
   q.setsize(g, {0, 0, 0}, {0, 0, 0});
   q.setorigin(g, q.v(q.self(), q.L.f.origin));
@@ -94,11 +83,11 @@ void become_head(A& q, float dm) {
   q.set_f(me, q.L.f.movetype, kMovetypeBounce);
   q.set_v(me, q.L.f.view_ofs, {0, 0, 8});
   q.setsize(me, {-16, -16, 0}, {16, 16, 56});
-  q.set_v(me, q.L.f.velocity, piece_velocity(q, dm));
-  q.set_v(me, q.L.f.origin, q.v(me, q.L.f.origin) - Vec3{0, 0, 24});
+  q.set_v(me, q.L.f.velocity, own(gibs::speed_of(dm, roll_of(q))));
+  q.set_v(me, q.L.f.origin, q.v(me, q.L.f.origin) - Vec3{0, 0, gibs::kHeadDrop});
   const float flags = q.f(me, q.L.f.flags);
   q.set_f(me, q.L.f.flags, flags - band(flags, kFlOnground));
-  q.set_v(me, q.L.f.avelocity, {0, crandom(q) * 600, 0});
+  q.set_v(me, q.L.f.avelocity, own(gibs::head_spin(roll_of(q))));
 }
 
 // Five bubbles from the drowned, one each tenth of a second while the body is under.

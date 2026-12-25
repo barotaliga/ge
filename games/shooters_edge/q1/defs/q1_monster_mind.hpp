@@ -27,6 +27,7 @@
 // ge:summary Quake's monsters' decisions as any rules run them: ranges, sight, attacks, leaps
 // ge:keywords q1 monster-mind monster-ai cr_monsters remix real-ai check-attack attack-chance
 // ge:keywords sight in-front infighting dog-leap fiend-leap knight-charge q1_check_attack pain
+// ge:keywords zombie knockdown gets-up ghoul
 // ge:keywords pain-wait flinch shambler-shrug scrag-slide flyer slide strafe scrag_check
 // ge:skill shooter progs
 // ge:test tests/shooters_edge_q1_monster_mind_test.cpp
@@ -173,6 +174,35 @@ bool shrugs(std::string_view classname, float health, Roll&& roll) {
   const bool shrug = roll() < kShamblerShrug;  // drawn either way
   return strong && shrug;
 }
+
+// THE GHOUL'S KNOCKDOWN. A hit short of its whole health is given back; one of 25 at once knocks it
+// down, and so does any it feels (9 and up) while still on its heels from the last (3 s), once that
+// one's pain is over. Down, step by step (0.1 s each, from 1): it falls, from the tenth stops
+// nothing and takes no blow, lies five seconds, gets up whole and hunts again.
+struct Knockdown {
+  float big = 25, felt = 9, stagger_s = 3;
+  int soft_from = 10, lies_at = 11, lies_for = 50, over = 80;
+  int first_frame = 162;
+};
+inline constexpr Knockdown kKnockdown;
+constexpr bool gets_up(std::string_view classname) { return classname == "monster_zombie"; }
+// A blow of `taken` it lives through; `reels`: its last pain is not over. `stagger_until` is kept.
+template <class Time>
+constexpr bool knocked_down(float taken, bool reels, Time now, Time& stagger_until) {
+  const Knockdown& d = kKnockdown;
+  const bool falls = taken >= d.big || (taken >= d.felt && !reels && now < stagger_until);
+  if (taken >= d.felt) stagger_until = falls ? Time{0} : now + static_cast<Time>(d.stagger_s);
+  return falls;
+}
+constexpr int rises_at() { return kKnockdown.lies_at + kKnockdown.lies_for; }
+constexpr bool lies_soft(int at) { return at >= kKnockdown.soft_from && at < rises_at(); }
+constexpr int down_frame(int at) {
+  const Knockdown& d = kKnockdown;
+  const int shown = at <= d.lies_at ? at : at < rises_at() ? d.lies_at : at - d.lies_for + 1;
+  return d.first_frame + shown - 1;
+}
+static_assert(down_frame(1) == 162 && down_frame(11) == 172 && down_frame(60) == 172);
+static_assert(down_frame(rises_at()) == 173 && down_frame(kKnockdown.over - 1) == 191);
 
 // Whether a monster of this model is one of Quake's (a remix's roster mixes both games' kinds).
 constexpr bool runs(std::string_view model) { return model.starts_with("progs/"); }

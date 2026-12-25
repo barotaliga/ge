@@ -145,10 +145,13 @@ Q2Entity& body(Q2Server& s, const Q2Monster& m) { return s.entities[size_t(m.ent
 
 // Monster `m` thrown apart by a blow of `damage`: its pieces by its kind (q2_gibs.hpp).
 void gib_monster(Q2Server& s, const Q2Monster& m, int damage) {
+#if SE_BUILT_Q1
+  if (quake_apart(s, m)) return;  // Quake's kinds: as Quake throws them
+#endif
   const Q2Entity& e = s.entities[size_t(m.entity)];
   fight_gib(s, map_row(m.entity), e.origin,
             {e.origin + e.mins, e.origin + e.maxs, m.velocity, damage,
-             sq_gib_set(looks_like(monster_kind(m.kind)))});
+             ge::classic::q2_gibs::set_of(looks_like(monster_kind(m.kind)))});
 }
 bool afloat(const Kind& k) { return k.flies || k.swims; }
 

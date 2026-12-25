@@ -346,9 +346,6 @@ void monster_ogre_marksman(A& q) { monster_ogre(q); }
 // THE GHOUL (monster_zombie): 60 health that every hit short of a big one gives back.
 namespace {
 constexpr float kGhoulHealth = gc::q1_monster("monster_zombie")->health;
-constexpr float kGhoulKnockdown = 25;  // a single hit this big knocks it down
-constexpr float kGhoulFelt = 9;        // and one under this it does not even feel
-constexpr float kGhoulStagger_s = 3;   // hit again this soon after it reeled, any hit does
 }  // namespace
 
 // Thrown flesh: 600 at the enemy, 200 up, 10 on what it hits.
@@ -359,22 +356,34 @@ void ghoul_missile(A& q) {
   ghoul_throw(q);
 }
 
-// Down: not solid to shots for five seconds, then up again with full health.
+// Down, one step of it (q1_mind::kKnockdown); with no room to stand up it lies on.
 void ghoul_down(A& q) {
   think_again(q, fn_ghoul_down);
-  anim_tick(q);
-  if (anim_step(q) == 50) {
-    const int32_t me = q.self();
-    q.set_f(me, q.L.f.solid, kSolidSlidebox);
-    q.set_f(me, q.L.f.takedamage, kDamageAim);
-    Vec3 a = q.v(me, q.L.f.angles);
-    a.z = 0;
-    q.set_v(me, q.L.f.angles, a);
-    q.setorigin(me, q.v(me, q.L.f.origin) + Vec3{0, 0, 16});
+  const int32_t me = q.self();
+  const int at = static_cast<int>(q.f(me, f_anim_step)) + 1;
+  q.set_f(me, f_anim_step, static_cast<float>(at));
+  if (at >= q1_mind::kKnockdown.over) {
+    monster_run(q);
+    return;
+  }
+  if (at == q1_mind::kKnockdown.soft_from) {
+    q.sound(me, kChanVoice, q.s(s_zombie_z_fall_wav), 1, kAttnNorm);
+    q.set_f(me, q.L.f.solid, kSolidNot);
+    q.set_f(me, q.L.f.takedamage, kDamageNo);
+  } else if (at == q1_mind::rises_at()) {
     q.set_f(me, q.L.f.health, kGhoulHealth);
+    q.set_f(me, q.L.f.solid, kSolidSlidebox);
+    q.setorigin(me, q.v(me, q.L.f.origin));
+    if (!on(q.walkmove(0, 0))) {
+      q.set_f(me, q.L.f.solid, kSolidNot);
+      q.setorigin(me, q.v(me, q.L.f.origin));
+      q.set_f(me, f_anim_step, static_cast<float>(q1_mind::kKnockdown.lies_at));
+      return;
+    }
+    q.set_f(me, q.L.f.takedamage, kDamageAim);
     q.sound(me, kChanVoice, q.s(s_zombie_z_idle_wav), 1, kAttnIdle);
   }
-  if (anim_step(q) >= 55) monster_run(q);
+  q.set_f(me, q.L.f.frame, static_cast<float>(q1_mind::down_frame(at)));
 }
 
 // A hit it lives through is shrugged off (its health back), unless it is big enough to knock it
@@ -383,22 +392,14 @@ void ghoul_hurt(A& q) {
   const int32_t me = q.self();
   const float taken = kGhoulHealth - q.f(me, q.L.f.health);
   q.set_f(me, q.L.f.health, kGhoulHealth);
-  // Reeling from a hit, the next ones only keep it on its heels; the first after that, while it is,
-  // puts it down however small (an axe's second round does).
-  const bool reels = q.time() < q.f(me, f_pain_finished);
-  const bool falls = taken >= kGhoulKnockdown ||
-                     (taken >= kGhoulFelt && !reels && q.time() < q.f(me, f_stagger_until));
-  if (taken >= kGhoulFelt) q.set_f(me, f_stagger_until, falls ? 0 : q.time() + kGhoulStagger_s);
+  if (q.i(me, q.L.f.think) == q.fn(fn_ghoul_down)) return;  // on its way down or up
+  float until = q.f(me, f_stagger_until);
+  const bool falls =
+      q1_mind::knocked_down(taken, q.time() < q.f(me, f_pain_finished), q.time(), until);
+  q.set_f(me, f_stagger_until, until);
   monster_hurt(q);
   if (!falls) return;
-  q.sound(q.self(), kChanVoice, q.s(s_zombie_z_fall_wav), 1, kAttnNorm);
-  q.set_f(q.self(), q.L.f.solid, kSolidNot);
-  q.set_f(q.self(), q.L.f.takedamage, kDamageNo);
-  Vec3 a = q.v(q.self(), q.L.f.angles);
-  a.z = 90;
-  q.set_v(q.self(), q.L.f.angles, a);
-  q.setorigin(q.self(), q.v(q.self(), q.L.f.origin) - Vec3{0, 0, 16});
-  anim_begin(q, q.v(q.self(), f_fr_pain));
+  anim_begin(q, {});
   ghoul_down(q);
 }
 

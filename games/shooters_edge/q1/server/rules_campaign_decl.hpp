@@ -101,6 +101,7 @@ namespace shooters_edge::server::rules::campaign {
   X(sq_impact, kTypeFloat)      \
   X(sq_impact_at, kTypeVector)  \
   X(sq_health, kTypeFloat)      \
+  X(sq_falls_until, kTypeFloat) \
   X(lent, kTypeString)          \
   X(was, kTypeString)           \
   X(lent_kind, kTypeFloat)      \
@@ -458,7 +459,11 @@ void sq_offer_dodge(A& q, int32_t missile);
 void sq_note_impact(A& q, int32_t by, Vec3 at);
 bool sq_busy(A& q);
 void sq_dying_shot(A& q);
-void sq_corpse(A& q);
+void sq_dies(A& q);
+void sq_lies(A& q);
+bool sq_crashes(A& q);
+void sq_tear_apart(A& q);
+void corpse_fall(A& q);
 void corpse_hit(A& q);
 void tear_apart(A& q);
 // campaign_lent: a monster another game's module lends (classic/lent_monsters.hpp), run by the

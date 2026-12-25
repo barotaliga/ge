@@ -166,7 +166,7 @@ bool step(H& h, std::string_view kind, Slot slot, int n) {
     h.charge(6);  // a swipe or, one time in three, the two-handed smash
     if (n == 1) {
       const bool smash = h.roll() < 0.33f;
-      h.set_claw(smash ? 40 : 20);
+      h.set_claw(smash ? 40.0f : 20.0f);
       h.say(Voice::weapon, smash ? "shambler/melee2.wav" : "shambler/melee1.wav");
     }
     if (n == 5) {

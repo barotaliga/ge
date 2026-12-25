@@ -12,6 +12,7 @@
 #include <string_view>
 
 #include "core/prng.hpp"
+#include "shooters_edge/q2/defs/q2_monster_deaths.hpp"
 #include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/defs/q2_monster_pain_rules.hpp"
 #include "shooters_edge/q2/server/q2_poses.hpp"
@@ -34,15 +35,8 @@ const char* pain_class(const gc::roster::Kind& k);
 gc::PainChoice monster_pain(std::string_view classname, int damage, int skill, float up, int frame,
                             int first, bool act_pain, bool waiting, ge::core::Rng& rng);
 
-// A death as data: the run (its index into the kind's death runs) and the cry.
-struct DeathChoice {
-  int run = -1;  // -1: the kind's poses pick
-  const char* sound = nullptr;
-  bool everywhere = false;
-};
-
 // The death of kind `classname` by a blow of `damage`, or {-1, null} for a kind not listed.
-DeathChoice monster_death(std::string_view classname, int damage, ge::core::Rng& rng);
+gc::q2_death::DeathChoice monster_death(std::string_view classname, int damage, ge::core::Rng& rng);
 
 // The prisoner's (misc_insane's) cries: his four deaths, and his pains two a band of health
 // (under 25, 50, 75, else 100).

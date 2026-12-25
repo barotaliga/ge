@@ -600,6 +600,52 @@ TEST(a_walking_tank_steps_whatever_g_monsterfootsteps_says) {
   for (const std::string& name : steps) CHECK_MSG(name == "tank/step.wav", name);
 }
 
+#if SE_BUILT_Q1  // Quake's monsters
+// Quake's zombie: a hit gives its health back, a big one knocks it down for five seconds, and only
+// a blow of its whole health at once ends it, in pieces.
+TEST(a_classic_zombie_gets_up_again_under_q2_rules) {
+  auto h = open_hall({monster("monster_zombie", "-300 0 24", "180")});
+  h->p().health = 100000;
+  run(*h, 2);
+  h->m().enemy = 0;  // aware of him: these rules double a blow on one that isn't
+  CHECK(sv::map_damage(h->s(), h->m().entity, 0, 20));
+  CHECK(h->e().health == 60 && h->m().down_step == 0);
+  CHECK(sv::map_damage(h->s(), h->m().entity, 0, 40));
+  CHECK(h->m().down_step > 0 && h->e().box);
+  run(*h, 12 * kSecond / 10);
+  CHECK_MSG(h->m().pose.frame == 172 && !h->e().box, std::to_string(h->m().pose.frame));
+  CHECK(sv::map_damage(h->s(), h->m().entity, 0, 200));  // lying: nothing finds it
+  CHECK(!h->m().dead);
+  run(*h, 7 * kSecond);
+  CHECK(h->m().down_step == 0 && h->e().box && h->e().health == 60);
+  CHECK(sv::map_damage(h->s(), h->m().entity, 0, 60));
+  CHECK(h->m().dead && h->e().gone);
+}
+
+// Quake's rifleman killed under Quake II's rules ends as at home: a hard blow leaves his own head
+// and three of Quake's pieces, none of Quake II's; a soft one a body that stops no shot once down.
+TEST(a_classic_rifleman_ends_as_in_his_own_game_under_q2_rules) {
+  for (const bool hard : {true, false}) {
+    auto h = open_hall({monster("monster_army", "-300 0 24", "180")});
+    run(*h, 2);
+    CHECK(sv::map_damage(h->s(), h->m().entity, 0, hard ? 90 : 31));
+    CHECK(h->m().dead && h->e().gone == hard);
+    int pieces = 0, heads = 0, others = 0;
+    for (const sv::Q2Gib& g : h->s().gibs) {
+      if (!g.live) continue;
+      const std::string& model = h->s().models[size_t(g.model)];
+      (model.starts_with("progs/gib") ? pieces : model == "progs/h_guard.mdl" ? heads : others)++;
+    }
+    CHECK_MSG(pieces == (hard ? 3 : 0) && heads == (hard ? 1 : 0) && others == 0,
+              std::to_string(pieces) + " " + std::to_string(heads) + " " + std::to_string(others));
+    if (hard) continue;
+    CHECK(h->e().box);  // as he starts to fall
+    run(*h, 2 * kSecond);
+    CHECK(!h->e().box && !h->e().gone);
+  }
+}
+#endif
+
 // A quad shotgun up close throws a soldier apart: each pellet that lands after the one that killed
 // him goes into the body, well past where it bursts. Without the quad he falls whole.
 TEST(a_quad_shotgun_throws_a_soldier_apart_and_a_plain_one_leaves_his_body) {

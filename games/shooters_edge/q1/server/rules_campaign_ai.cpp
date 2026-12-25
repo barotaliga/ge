@@ -19,11 +19,14 @@
 #include <cstdint>
 #include <string_view>
 
+#include "shooters_edge/q1/defs/q1_monster_deaths.hpp"
 #include "shooters_edge/q1/defs/q1_monster_mind.hpp"
 #include "shooters_edge/q1/defs/q1_muzzles.hpp"
 #include "shooters_edge/q1/server/rules_campaign_decl.hpp"
 
 namespace shooters_edge::server::rules::campaign {
+
+namespace gibs = ge::classic::q1_gibs;
 
 namespace {
 
@@ -105,28 +108,12 @@ void ai_run(A& q, float dist) {
   q.movetogoal(dist);
 }
 
-// A piece's speed from the health its body died on (`dm`, below zero): up to 100 each way across
-// and 200 to 300 up, times 0.7 above -50, 2 down to -200, 10 below that (a body torn apart).
-Vec3 gib_velocity(A& q, float dm) {
-  const float c1 = crandom(q) * 100;
-  Vec3 v = fv(c1, {1, 0, 0});
-  const float c2 = crandom(q) * 100;
-  v = v + fv(c2, {0, 1, 0});
-  const float up = 200 + q.random() * 100;
-  v = v + fv(up, {0, 0, 1});
-  if (dm > -50) return v * 0.7f;
-  if (dm > -200) return v * 2;
-  return v * 10;
+// The program's random numbers and vectors as the shared throw (q1/defs/q1_monster_deaths.hpp)
+// draws and gives them.
+auto roll_of(A& q) {
+  return [&q] { return q.random(); };
 }
-
-Vec3 spin(A& q) {
-  const float a = q.random() * 600;
-  Vec3 v = fv(a, {1, 0, 0});
-  const float b = q.random() * 600;
-  v = v + fv(b, {0, 1, 0});
-  const float c = q.random() * 600;
-  return v + fv(c, {0, 0, 1});
-}
+Vec3 own(ge::shooter::Vec3f v) { return {v.x, v.y, v.z}; }
 
 void throw_gib(A& q, int32_t mdl, float dm) {
   throw_gib_at(q, mdl, q.v(q.self(), q.L.f.origin), dm);
@@ -157,12 +144,11 @@ void become_head(A& q, int32_t mdl) {
   q.set_f(me, q.L.f.solid, kSolidNot);
   q.set_v(me, q.L.f.view_ofs, {0, 0, 8});
   q.setsize(me, {-16, -16, 0}, {16, 16, 56});
-  q.set_v(me, q.L.f.velocity, gib_velocity(q, q.f(me, q.L.f.health)));
-  q.setorigin(me, q.v(me, q.L.f.origin) - Vec3{0, 0, 24});
+  q.set_v(me, q.L.f.velocity, own(gibs::speed_of(q.f(me, q.L.f.health), roll_of(q))));
+  q.setorigin(me, q.v(me, q.L.f.origin) - Vec3{0, 0, gibs::kHeadDrop});
   const float flags = q.f(me, q.L.f.flags);
   q.set_f(me, q.L.f.flags, flags - band(flags, kFlOnground));
-  const float c = crandom(q) * 600;
-  q.set_v(me, q.L.f.avelocity, fv(c, {0, 1, 0}));
+  q.set_v(me, q.L.f.avelocity, own(gibs::head_spin(roll_of(q))));
 }
 
 void set_think(A& q, int32_t e, Fn fn, float at) {
@@ -447,8 +433,8 @@ void throw_gib_at(A& q, int32_t mdl, Vec3 org, float dm) {
   q.set_i(g, q.L.f.classname, q.s(s_gib));
   q.set_f(g, q.L.f.movetype, kMovetypeBounce);
   q.set_f(g, q.L.f.solid, kSolidNot);
-  q.set_v(g, q.L.f.velocity, gib_velocity(q, dm));
-  q.set_v(g, q.L.f.avelocity, spin(q));
+  q.set_v(g, q.L.f.velocity, own(gibs::speed_of(dm, roll_of(q))));
+  q.set_v(g, q.L.f.avelocity, own(gibs::spin_of(roll_of(q))));
   q.setmodel(g, mdl);
   q.setsize(g, {0, 0, 0}, {0, 0, 0});
   q.setorigin(g, org);
@@ -463,6 +449,7 @@ void corpse_fall(A& q) {
   anim_tick(q);
   const int32_t me = q.self();
   if (sq_runs(q, me)) sq_dying_shot(q);  // a Quake II soldier fires as it falls
+  const bool falls_on = sq_runs(q, me) && sq_crashes(q);
   const bool kept = q.i(me, f_th_hurt) == q.fn(fn_corpse_hit);  // a corpse shots still meet
   if (!kept & (q.f(me, f_anim_step) > q.f(me, f_death_solid))) q.set_f(me, q.L.f.solid, kSolidNot);
   if ((q.f(me, f_anim_step) == 3) & (q.f(me, f_drop_ammo) != 0)) {
@@ -472,13 +459,21 @@ void corpse_fall(A& q) {
     if (drop == kDropRockets) q.set_f(me, q.L.f.ammo_rockets, 2);
     backpack_drop(q);
   }
-  if (q.f(q.self(), q.L.f.frame) >= q.v(q.self(), f_fr_now).y) return;
+  if (falls_on) return;
+  if (q.f(q.self(), q.L.f.frame) >= q.v(q.self(), f_fr_now).y) {
+    if (sq_runs(q, me)) sq_lies(q);
+    return;
+  }
   set_think(q, q.self(), fn_corpse_fall, q.time() + 0.1f);
 }
 
 // The body torn apart: the gib's cry, its pieces thrown and its head left where it stood.
 void tear_apart(A& q) {
   const int32_t me = q.self();
+  if (sq_runs(q, me)) {
+    sq_tear_apart(q);
+    return;
+  }
   if (!q.is(q.i(me, f_gib_noise), ""))
     q.sound(me, kChanVoice, q.i(me, f_gib_noise), 1, kAttnNorm);
   else
@@ -505,16 +500,21 @@ void monster_die(A& q) {
   q.set_ge(g_activator, q.i(q.self(), q.L.f.enemy));
   use_targets(q);
   const int32_t me = q.self();
-  if (q.f(me, q.L.f.health) < -99) q.set_f(me, q.L.f.health, -99);
+  const bool q2 = sq_runs(q, me);
+  if (!q2 && q.f(me, q.L.f.health) < gibs::kLeastHealth)
+    q.set_f(me, q.L.f.health, gibs::kLeastHealth);
   q.set_f(me, q.L.f.deadflag, kDeadDead);
   q.set_f(me, q.L.f.takedamage, kDamageNo);
   const float flags = q.f(me, q.L.f.flags);
   q.set_f(me, q.L.f.flags, flags - band(flags, kFlMonster));
   set_think(q, me, fn_noop, -1);
-  // Quake II's kinds gib at their gib health or under, and keep a corpse that takes blows.
-  const bool q2 = sq_runs(q, me), lent = lent_runs(q, me);
+  if (q2) {  // Quake II's kinds end as they do in their own game
+    sq_dies(q);
+    return;
+  }
+  const bool lent = lent_runs(q, me);  // these gib at their gib health or under
   const float hp = q.f(me, q.L.f.health), gib = q.f(me, f_gib_health);
-  if (q2 || lent ? hp <= gib : hp < gib) {
+  if (lent ? hp <= gib : hp < gib) {
     tear_apart(q);
     return;
   }
@@ -535,7 +535,6 @@ void monster_die(A& q) {
     anim_begin(q, q.v(me, f_fr_death2));
   else
     anim_begin(q, q.v(me, f_fr_death));
-  if (q2) sq_corpse(q);
   corpse_fall(q);
 }
 

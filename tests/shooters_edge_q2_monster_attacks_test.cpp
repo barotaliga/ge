@@ -9,6 +9,7 @@
 // ge:test tests/shooters_edge_q2_monster_attacks_test.cpp
 #include "check.hpp"
 
+#include <cmath>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -46,7 +47,7 @@ struct World {
   acts::Q2Assault m{};
 
   void note(std::string_view what) {
-    said.push_back(std::string(what) + "@" + std::to_string(static_cast<int>(t * 10 + 0.5)));
+    said.push_back(std::string(what) + "@" + std::to_string(std::lround(t * 10)));
   }
 
   const gc::roster::Kind& kind() const { return k; }

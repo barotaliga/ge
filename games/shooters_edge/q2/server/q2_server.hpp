@@ -229,6 +229,10 @@ struct Q2Monster {  // NOLINT(clang-analyzer-optin.performance.Padding): few, by
   gc::LentLife lent;
   sh::Vec3f lent_spot;
   int lent_down = 0;
+  // One of Quake's knocked down (q1_monster_mind.hpp, `kKnockdown`): the step of it (0 up), and
+  // till when any hit it feels does it.
+  int down_step = 0;
+  double stagger_until = 0;
   std::string item;  // dropped at death
   // The full game's (q2-monsters-full.md):
   int loops = 0;       // the attack's loops after its first

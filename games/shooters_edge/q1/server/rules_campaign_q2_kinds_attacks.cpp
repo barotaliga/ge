@@ -191,13 +191,12 @@ void spawn(A& q, int run) {
   q.set_self(self);
   const gc::roster::Kind& k = kind_of(run);
   for (int w = kSqSight; w < kSqWords; w++) q.precache_sound(word(q, run, w));
-  for (int w = kSqLaser; w <= kSqHead; w++) q.precache_model(shared(q, w));
+  for (int w = kSqLaser; w < kSqTorn; w++) q.precache_model(shared(q, w));
+  q.precache_sound(shared(q, kSqTorn));
   q.precache_model(word(q, run, kSqModel));
   const int32_t me = q.self();
   q.set_f(me, f_sq_kind, static_cast<float>(run));
   q.set_i(me, q.L.f.noise, word(q, run, kSqSight));
-  q.set_i(me, q.L.f.noise1, word(q, run, kSqDeath));
-  q.set_i(me, f_head_model, shared(q, kSqHead));
   q.set_f(me, f_gib_health, k.gib == gc::roster::kNoGib ? -100000 : static_cast<float>(k.gib));
   q.set_f(me, f_walk_step, k.walk * 0.1f);
   q.set_f(me, f_run_step, k.run * 0.1f);
@@ -216,10 +215,7 @@ void spawn(A& q, int run) {
     q.set_v(me, f_fr_walk, frames_of(p->walk.none() ? p->run : p->walk));
     q.set_v(me, f_fr_run, frames_of(p->run.none() ? p->walk : p->run));
     q.set_v(me, f_fr_pain, frames_of(p->pain[0]));
-    q.set_v(me, f_fr_death, frames_of(p->death[0]));
-    q.set_v(me, f_fr_death2, frames_of(p->death[1]));
   }
-  q.set_f(me, f_death_solid, 2);
   const Vec3 lo{k.mins.x, k.mins.y, k.mins.z}, hi{k.maxs.x, k.maxs.y, k.maxs.z};
   const auto hp = static_cast<float>(k.health);
   if (k.flies)
@@ -245,11 +241,10 @@ void raise(A& q, int32_t c) {
   q.set_f(c, q.L.f.takedamage, kDamageAim);
   q.set_f(c, q.L.f.solid, kSolidSlidebox);
   q.set_i(c, f_th_hurt, q.fn(fn_monster_hurt));  // its corpse's blows done with
-  {
-    const gc::roster::Kind& k = kind_of(run_of(q, c));
-    q.setsize(c, {k.mins.x, k.mins.y, k.mins.z}, {k.maxs.x, k.maxs.y, k.maxs.z});
-  }
-  q.set_f(c, q.L.f.flags, bor(q.f(c, q.L.f.flags), kFlMonster));
+  const gc::roster::Kind& k = kind_of(run_of(q, c));
+  q.setsize(c, {k.mins.x, k.mins.y, k.mins.z}, {k.maxs.x, k.maxs.y, k.maxs.z});
+  const int moves = kFlMonster + (k.flies ? kFlFly : 0) + (k.swims ? kFlSwim : 0);
+  q.set_f(c, q.L.f.flags, bor(q.f(c, q.L.f.flags), static_cast<float>(moves)));
   q.set_f(c, q.L.f.frame, q.v(c, f_fr_stand).x);
   q.setorigin(c, q.v(c, q.L.f.origin));
   q.add_to(q.L.g.total_monsters, 1);
