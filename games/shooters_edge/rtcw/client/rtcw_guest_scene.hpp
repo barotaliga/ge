@@ -3,7 +3,7 @@
 // and where each one's model stands. No GPU here and no files.
 //
 //   if (const int32_t guest = rtcw_told_guest(entity)) ...       // a body that is one
-//   rtcw_guest_line(entity, &scene.guest_lines);                 // a rail or a bolt it fired
+//   rtcw_guest_line(entity, &scene.guest_lines);                 // a rail, its lightning or tongue
 //   RtcwGuestPaces paces;
 //   RtcwSceneModel m = paces.place(figure, now_ms);              // its model, between two frames
 //
@@ -44,7 +44,8 @@ class RtcwGuestPaces {
   std::unordered_map<int32_t, Pace> paces_;
 };
 
-// The lines told this frame among those the worn weapons draw: each is laid once.
+// The lightning and tongues told this frame, among the lines the worn weapons draw: each is laid
+// once, in the place of its owner's last. A rail is thrown as Quake II's own (rtcw_worn_fx.hpp).
 void rtcw_lay_guest_lines(RtcwWornLines& lines, const std::vector<RtcwGuestLine>& told,
                           int32_t now_ms);
 

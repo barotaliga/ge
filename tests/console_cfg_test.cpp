@@ -259,7 +259,7 @@ TEST(a_setting_no_game_has_drops_out_of_the_next_save) {
   c.cvars().set_scope("");
   const std::string saved = c.save_text();
   CHECK_MSG(saved.starts_with(kSavedHeader), saved);
-  CHECK_MSG(saved.find("\nseta id1:r_bloom \"0.25\"\n") != std::string::npos, saved);
+  CHECK_MSG(saved.find("\nset id1:r_bloom \"0.25\"\n") != std::string::npos, saved);
   CHECK_MSG(saved.find("\nr_bloom \"0.5\"\n") != std::string::npos, saved);
   CHECK_MSG(saved.find("\nseta cl_bob \"1\"\n") != std::string::npos, saved);
   CHECK_MSG(saved.find("\nseta my_counter \"3\"\n") != std::string::npos, saved);
@@ -586,7 +586,7 @@ TEST(a_games_own_files_leave_nothing_by_its_own_spelling_either) {
   s.loaded.clear();
   s.load("second", "s_volume 0.2\n");
   CHECK_MSG(s.value("snd_vol") == "0.4", s.value("snd_vol"));
-  CHECK_MSG(s.saves("seta second:snd_vol \"0.4\""), s.c.save_text());
+  CHECK_MSG(s.saves("set second:snd_vol \"0.4\""), s.c.save_text());
 }
 
 // The player's choice of the registered default over the game's own is saved, and stays whichever

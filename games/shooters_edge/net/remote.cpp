@@ -575,6 +575,7 @@ void remote_teleporters(Remote& r, const ge::brush::Map* level) {
   else
     r.tele = {};
   r.tele_guess = {};
+  r.tele_hold = {};
   for (const NetModule* m : net_modules()) m->remote_teleporters(r, level);
 }
 

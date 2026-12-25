@@ -20,6 +20,7 @@
 #include <utility>
 
 #include "core/libm/libm.hpp"
+#include "shooters_edge/rtcw/client/rtcw_guest_gibs.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hit_scene.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hung.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
@@ -175,6 +176,20 @@ void part_company(Scene& s, const RtcwHitBody& body, Make make, const V3& blow) 
     Piece& p = launch(s, body, make, at, rate);
     p.piece = s.whole(3);
     bony(s, make, p);
+  }
+}
+
+// One of the older games' monsters: into its own game's pieces, by that game's rule. They bounce,
+// lie and are gone; they make no sound.
+void guest_apart(Scene& s, const RtcwHitBody& body, int32_t hard) {
+  const auto vec = [](const float(&v)[3]) { return ge::shooter::Vec3f{v[0], v[1], v[2]}; };
+  for (const RtcwGuestGib& g : rtcw_guest_gibs(body.guest, vec(body.origin), hard, s.dice)) {
+    Piece& p = launch(s, body, Make::kFlesh, {g.at.x, g.at.y, g.at.z}, {g.way.x, g.way.y, g.way.z});
+    p.guest = body.guest, p.piece = g.piece;
+    p.until_ms = s.now + static_cast<int32_t>(g.lasts_s * 1000);
+    p.turning[0] = g.spin.x, p.turning[1] = g.spin.y, p.turning[2] = g.spin.z;
+    p.keeps = 0.5f;
+    p.lands = RtcwLanding::kSilent;
   }
 }
 
@@ -380,6 +395,7 @@ void blow_apart(Scene& s, const RtcwSceneHit& hit) {
   if (!s.hits.effects.blood) return;
   RtcwHitBody body;
   if (!s.world.body || !s.world.body(hit.body, &body)) return;
+  if (body.guest != 0) return guest_apart(s, body, hit.hard);
   part_company(s, body, make_of(body.character), of(hit.way));
   if (body.hat && !body.bare && !body.torn) throw_hat(s, body, {0, 0, 1});
   stains_about(s, of(hit.at));
