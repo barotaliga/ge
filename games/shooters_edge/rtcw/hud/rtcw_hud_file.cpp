@@ -81,6 +81,9 @@ bool read_rtcw_hud(const gn::ScriptOpen& open, RtcwHudFile& out, std::string* wh
                      [](const gn::Menu& m) { return !m.items.empty(); });
 }
 
+// Where the tall bars at both edges stand, and how much higher another game's bar has them.
+static constexpr float kBarEdge = 30, kLift = 180;
+
 void rtcw_hud_ops(const RtcwHudFile& file, const RtcwHudInput& given, RtcwHudOps& out) {
   RtcwHudInput in = given;
   if (!in.width)
@@ -108,7 +111,18 @@ void rtcw_hud_ops(const RtcwHudFile& file, const RtcwHudInput& given, RtcwHudOps
       gn::draw_menu(menu, frame, {}, pieces);
       const size_t first = out.size();
       for (const gn::MenuPiece& piece : pieces) put_piece(in, piece, out);
-      for (size_t i = first; i < out.size(); ++i) out[i].side = side_of(menu);
+      for (size_t i = first; i < out.size(); ++i) {
+        out[i].side = side_of(menu);
+        // The tall bars at both edges stand clear of what fills the corners.
+        const RtcwRect& at = out[i].at;
+        if (in.over && in.over_corners && (at.x + at.w < kBarEdge || at.x > kFieldWide - kBarEdge))
+          out[i].at.y -= kLift;
+      }
+      // And the breath's frame goes with it where nobody tires.
+      if (!in.tires)
+        out.erase(std::remove_if(out.begin() + ptrdiff_t(first), out.end(),
+                                 [](const RtcwHudOp& op) { return op.at.x + op.at.w < kBarEdge; }),
+                  out.end());
     }
   }
   if (match)

@@ -423,4 +423,11 @@ void rtcw_held_pieces(const RtcwHeldModel& held, const RtcwHeldClock& clock,
     out->pieces.push_back({&held.flash, "flash", {}, out->muzzle});
 }
 
+float rtcw_held_lowered(const RtcwHeldTold& told, int32_t now_ms) {
+  if (told.change_for_ms <= 0) return 0;
+  const float done =
+      std::clamp(float(now_ms - told.change_from_ms) / float(told.change_for_ms), 0.0f, 1.0f);
+  return told.raising ? 1 - done : done;
+}
+
 }  // namespace shooters_edge::client

@@ -41,6 +41,7 @@
 #include <cstdint>
 #include <deque>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -62,6 +63,7 @@ namespace shooters_edge::client {
 struct RtcwWornModel {
   ge::gen3::LodModel lod;  // no levels: its game has none, or the packs lack it
   ge::gen3::ModelLook look;
+  bool glows = false;  // as an item, its light swells and sinks
   bool has() const { return !lod.levels.empty(); }
 };
 
@@ -115,6 +117,7 @@ class RtcwWornThings {
   std::map<std::pair<std::string, int>, RtcwWornModel> guests_;    // so too
   std::map<std::string, ge::assets::Image, std::less<>> painted_;  // by material's key
   ge::brush::app::PictureSource source_;
+  ge::brush::app::PictureSource theirs_;  // where a name is both games', the worn one's
 };
 
 // The materials worn things are drawn with: those of the scripts of the game under this one, then
@@ -123,8 +126,27 @@ class RtcwWornThings {
 ge::brush::MaterialBook rtcw_worn_materials(const SearchPath& files,
                                             const ge::brush::MaterialBook& book);
 
+// This game's things under another game's rules: its campaign's scripts, then `book`'s. Its packs
+// for matches lie over the campaign's there and name some materials again, by pictures no pack has.
+ge::brush::MaterialBook rtcw_campaign_materials(const SearchPath& files,
+                                                const ge::brush::MaterialBook& book);
+
 // `m` made ready for a hand: its middle at the hand when `centred`, a `tag_flash` at its far end
 // when it has none.
 void rtcw_worn_grip(ge::morph::Model& m, bool centred);
+// The model's picture `which`: inside it through its game's palette, or the file it names.
+bool rtcw_worn_picture(const SearchPath& files, const ge::morph::Model& m, ge::assets::Image& out,
+                       size_t which = 0);
+// A sprite's picture, open where it holds its palette's last colour.
+std::optional<ge::assets::Image> rtcw_worn_clear_picture(const SearchPath& files,
+                                                         const std::string& name);
+// Quake keeps a picture whose sides are no power of two at the next one up, each texel the nearest
+// (Quake II at the one below, as the scene does on its own).
+void rtcw_worn_powers(ge::assets::Image& picture);
+// The model material `name` over the picture of that name, kept in its own detail: these pictures
+// are a tenth of this game's, and its texture setting would halve them.
+ge::brush::MaterialBook rtcw_worn_painted(const std::string& name);
+// Its normals worked out again from its faces: the older files keep them too roughly for a light.
+void rtcw_worn_smooth(ge::morph::Model& m);
 
 }  // namespace shooters_edge::client

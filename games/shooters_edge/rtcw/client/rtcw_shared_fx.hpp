@@ -40,6 +40,9 @@ struct Picture;
 
 namespace shooters_edge::client {
 
+// The code of Quake II's largest gun's blast among this game's own (RtcwHitKind and one more).
+inline constexpr int32_t kRtcwGreatPlasma = 100;
+
 struct RtcwFxFrom {
   ge::classic::RtcwRelease release = ge::classic::RtcwRelease::kSingle;
   std::span<const RtcwSceneHeld> held;  // by the release's weapon numbers
@@ -58,6 +61,8 @@ void rtcw_own_flights(std::span<const RtcwSceneFlight> all, const RtcwShared& sh
 // table (FxModule::own_hand_fires), burning about its own flash; "": none.
 std::span<const std::string_view> rtcw_hand_fires();
 bool rtcw_shared_muzzle(int32_t weapon);
+// The cases a shot of that weapon throws; null: none (a blade, a tube).
+const Ejection* rtcw_hand_cases(int32_t weapon);
 // How the cases of an Effect::flash leave (FxModule::flash_case).
 const Ejection* rtcw_flash_case(int flash, bool monster);
 

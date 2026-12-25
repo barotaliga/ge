@@ -48,16 +48,6 @@ float into_box(const V3& from, const V3& to, const RtcwSceneBox& box) {
   return inside || enters >= leaves ? 1 : enters;
 }
 
-V3 end_of(const RtcwWornLineAsk& a, std::span<const RtcwSceneBox> bodies,
-          const RtcwWornSweep& sweep) {
-  const V3 far = toward(a.eye, g3::figure_axes(a.angles)[0], a.reach);
-  float part = sweep(a.eye, far);
-  for (const RtcwSceneBox& box : bodies) part = std::min(part, into_box(a.eye, far, box));
-  V3 end{};
-  for (size_t i = 0; i < 3; ++i) end[i] = a.eye[i] + (far[i] - a.eye[i]) * part;
-  return end;
-}
-
 RtcwRibbon::Joint joint(const V3& at, int32_t made_ms, int32_t for_ms, float wide, float along) {
   RtcwRibbon::Joint j;
   std::ranges::copy(at, std::begin(j.at));
@@ -117,6 +107,16 @@ void lay_beam(RtcwWornLines& lines, const RtcwWornLineAsk& a, const V3& end, ge:
 
 }  // namespace
 
+V3 rtcw_worn_line_end(const RtcwWornLineAsk& a, std::span<const RtcwSceneBox> bodies,
+                      const RtcwWornSweep& sweep) {
+  const V3 far = toward(a.eye, g3::figure_axes(a.angles)[0], a.reach);
+  float part = sweep(a.eye, far);
+  for (const RtcwSceneBox& box : bodies) part = std::min(part, into_box(a.eye, far, box));
+  V3 end{};
+  for (size_t i = 0; i < 3; ++i) end[i] = a.eye[i] + (far[i] - a.eye[i]) * part;
+  return end;
+}
+
 void step_rtcw_worn_lines(RtcwWornLines& lines, std::span<const RtcwSceneBox> bodies,
                           int32_t now_ms, ge::core::Rng& dice, const RtcwWornSweep& sweep) {
   if (now_ms < lines.now_ms) lines.streaks.clear(), lines.shown.clear();
@@ -127,14 +127,14 @@ void step_rtcw_worn_lines(RtcwWornLines& lines, std::span<const RtcwSceneBox> bo
   for (const RtcwWornLineAsk& a : lines.asked) {
     if (a.look == nullptr || a.reach <= 0) continue;
     if (a.look->line == RtcwWornLine::kBeam && a.firing)
-      lay_beam(lines, a, end_of(a, bodies, sweep), dice);
+      lay_beam(lines, a, rtcw_worn_line_end(a, bodies, sweep), dice);
     if (a.look->line != RtcwWornLine::kRail || a.shot_ms < 0 || now_ms < a.shot_ms ||
         now_ms - a.shot_ms > kNewMs)
       continue;
     const auto [was, fresh] = lines.shown.try_emplace(a.entity, a.shot_ms);
     if (!fresh && std::exchange(was->second, a.shot_ms) == a.shot_ms) continue;
     lines.streaks.push_back(
-        {a.muzzle, end_of(a, {}, sweep), now_ms, false});  // it goes through bodies
+        {a.muzzle, rtcw_worn_line_end(a, {}, sweep), now_ms, false});  // it goes through bodies
   }
   lines.asked.clear();
   std::erase_if(lines.streaks, [now_ms](const auto& s) { return now_ms - s.made_ms >= kStreakMs; });

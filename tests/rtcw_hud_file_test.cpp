@@ -8,6 +8,7 @@
 
 #include <cmath>
 #include <string>
+#include <utility>
 
 #include "check.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
@@ -126,4 +127,23 @@ TEST(a_hud_that_does_not_read_says_why) {
   Game g;
   CHECK(!g.read("{ menuDef { rect one } }"));
   CHECK(!g.why.empty());
+}
+
+TEST(a_bar_at_the_edge_leaves_the_corners_to_another_games_bar) {
+  Game g;
+  CHECK(g.read(R"({ menuDef { name "left" visible 1 rect 4 390 12 80
+    itemDef { rect 0 0 12 80 visible 1 style 1 backcolor .1 .2 .3 .4 }
+    itemDef { rect 60 0 12 80 visible 1 style 1 backcolor .1 .2 .3 .4 } } })"));
+  const auto tops = [&g] {
+    hud::RtcwHudOps ops = g.ops();
+    std::erase_if(ops, [](const RtcwHudOp& op) { return op.kind != Kind::fill; });
+    return ops.size() < 2 ? std::pair(0.0F, 0.0F) : std::pair(ops[0].at.y, ops[1].at.y);
+  };
+  CHECK(tops() == std::pair(390.0F, 390.0F));
+  g.in.over = true;
+  CHECK(tops() == std::pair(390.0F, 390.0F));
+  g.in.over_corners = true;
+  CHECK(tops().first < 300 && tops().second == 390);
+  g.in.tires = false;  // only the other one is left
+  CHECK(tops() == std::pair(0.0F, 0.0F));
 }

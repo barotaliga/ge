@@ -121,7 +121,8 @@ struct RtcwMoveKeep {
   int32_t sprint_exert_time = 0;  // ms: when sprinting last tired the player
   int32_t jump_time = 0;          // ms: when the last jump went
   int32_t weapon_anim_timer = 0;
-  int32_t released_fire = 0;   // the fire button has come up since the last shot
+  int32_t released_fire = 0;   // 1: the fire button has come up since the last shot; 2: and gone
+                               // down again before the weapon was ready (rtcw_worn_press)
   float aim_spread_float = 0;  // the spread before it is rounded for the client
   int32_t last_fire_time = 0;
   int32_t quick_grenade_time = 0;

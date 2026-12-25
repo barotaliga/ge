@@ -73,6 +73,11 @@ struct RtcwWornLines {
 using RtcwWornSweep =
     std::function<float(const std::array<float, 3>&, const std::array<float, 3>&)>;
 
+// Where a line looked along `ask` ends: at the reach, or the first wall or body on the way.
+std::array<float, 3> rtcw_worn_line_end(const RtcwWornLineAsk& ask,
+                                        std::span<const RtcwSceneBox> bodies,
+                                        const RtcwWornSweep& sweep);
+
 // `bodies` are those of `rtcw_scene`; the one the eye stands in stops nothing.
 void step_rtcw_worn_lines(RtcwWornLines& lines, std::span<const RtcwSceneBox> bodies,
                           int32_t now_ms, ge::core::Rng& dice, const RtcwWornSweep& sweep);

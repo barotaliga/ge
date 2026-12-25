@@ -82,7 +82,7 @@ bool rtcw_hud_choosing_held(const RtcwHudInput& in) {
 }
 
 void rtcw_hud_bars(const RtcwHudInput& in, RtcwHudOps& out) {
-  draw_weapons(in, out);
+  if (!in.over) draw_weapons(in, out);  // its own weapons, which no other bar names
   const float fresh = rtcw_hud_fresh(in.time, in.memory->held_bar_since, kBarMs);
   if (fresh > 0) draw_held_items(in, fresh, out);
 }

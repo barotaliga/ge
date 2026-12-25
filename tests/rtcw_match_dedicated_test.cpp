@@ -23,6 +23,7 @@
 #include "net/address.hpp"
 #include "net/transport.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_arms.hpp"
 #include "shooters_edge/rtcw/net/rtcw_match_dedicated.hpp"
 #include "shooters_edge/rtcw/net/rtcw_server_game.hpp"
 #include "temp_dir.hpp"
@@ -573,5 +574,21 @@ TEST(who_joins_is_told_that_the_things_look_like_ours_only_when_it_is_set) {
     CHECK((info.find("\\cr_items_look\\se") != std::string::npos) == ours);
     CHECK((info.find("\\cr_enabled\\1") != std::string::npos) == ours);
     CHECK(!m.serve().rules.set.foreign);
+  }
+}
+
+TEST(who_joins_is_told_whose_things_a_match_is_played_with) {
+  const fs::path root = write_maps("ge_rtcw_match_worn");
+  for (const char* name : {"sv_wear", "cr_items"}) {
+    gs::ServerConfig c = on(root);
+    c.rules[name] = "q3";
+    Match m(c);
+    if (m.game == nullptr) return;
+    if (ge::classic::rtcw_worn("q3", ge::classic::RtcwRelease::kMulti) == nullptr) return;
+    CHECK_MSG(m.serve().rules.set.wear == "q3", name);
+    std::string info;
+    m.serve().rules_info_pairs(info);
+    CHECK(info.find("\\cr_enabled\\1") != std::string::npos);
+    CHECK_MSG(info.find("\\cr_items\\q3") != std::string::npos, info);
   }
 }

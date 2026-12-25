@@ -35,14 +35,17 @@
 #include <utility>
 #include <vector>
 
+#include "audio/wav.hpp"
 #include "gen3/screen_parts.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
 #include "shooters_edge/client/drawn_sounds.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_surface_words.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
+#include "vfs/search.hpp"
 
 namespace shooters_edge::client {
 
@@ -80,6 +83,21 @@ std::optional<ge::ui::Image> as_ui(std::optional<ge::assets::Image> pic) {
 struct ConsolePictures {
   ge::assets::Image smoke, logo;
 };
+
+// A worn weapon's sound comes out of its own game's packs, whichever pack the name is found in
+// first; any other by the packs' own order.
+bool open_heard(const GameAdapter& self, const SearchPath& files, const std::string& name,
+                ge::audio::Pcm& out, std::string& error) {
+  const std::string_view worn = rtcw_guest_sound_file(name);
+  if (worn.empty()) return parts::open_sound(self, files, name, out, error);
+  const std::string path = std::string("sound/").append(worn);
+  const std::optional<ge::vfs::FileRef> theirs =
+      ge::vfs::find_below(files.vfs, path, files.guest_sources);
+  if (!theirs) return parts::open_sound(self, files, std::string(worn), out, error);
+  std::vector<uint8_t> bytes;
+  return ge::vfs::read(files.vfs, *theirs, &bytes, &error) &&
+         ge::audio::read_wav(bytes, path, &out, &error);
+}
 
 ClassicPictures console_pictures(const GameAdapter&, const SearchPath& files, bool enhance,
                                  const std::filesystem::path& cache_root) {
@@ -162,7 +180,7 @@ const GameAdapter kAdapter{.game = profiles::find_game("rtcw"),
                            .map_textures = parts::map_textures,
                            .material_options = material_options,
                            .open_model = parts::open_model,
-                           .open_sound = parts::open_sound,
+                           .open_sound = open_heard,
                            .pictures = console_pictures,
                            .find_config = parts::find_config,
                            .open_locations = parts::open_locations,

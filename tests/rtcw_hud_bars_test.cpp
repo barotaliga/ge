@@ -22,6 +22,7 @@ struct Choice {
   gc::RtcwPlayerState ps;
   hud::RtcwHudMemory m;
   hud::RtcwHudOps ops;
+  bool over = false;  // another game's bar is worn
 
   Choice() { ps.stats[gc::kRtcwStatHealth] = 100; }
   void carry(int32_t held, int32_t uses) {
@@ -30,7 +31,7 @@ struct Choice {
   }
   const hud::RtcwHudOps& at(int32_t time) {
     hud::RtcwHudInput in;
-    in.player = &ps, in.memory = &m, in.time = time;
+    in.player = &ps, in.memory = &m, in.time = time, in.over = over;
     ops.clear();
     hud::rtcw_hud_over(in, ops);
     return ops;
@@ -52,6 +53,9 @@ TEST(the_weapon_bar_stands_a_while_after_its_key_and_fades) {
   CHECK(up[0].tint.a == 1);
   CHECK(std::abs(c.at(6300).at(0).tint.a - 0.5F) < 0.001F);
   CHECK(c.at(6400).empty());
+  c.over = true;  // these are not the weapons he holds then
+  CHECK(c.at(5100).empty());
+  c.over = false;
   c.ps.stats[gc::kRtcwStatHealth] = 0;
   CHECK(c.at(5100).empty());
 }

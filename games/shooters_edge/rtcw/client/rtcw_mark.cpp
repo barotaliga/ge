@@ -33,6 +33,26 @@ float dot(const float (&a)[3], const std::array<float, 3>& b) {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
+// The way a flat face faces: as its map stores it, else off the first of its triangles that has
+// one (counter-clockwise from in front).
+std::array<float, 3> faces_to(const gb::Map& map, const gb::Surface& s) {
+  std::array<float, 3> n{s.normal[0], s.normal[1], s.normal[2]};
+  for (uint32_t i = s.first; n == std::array<float, 3>{} && i + 2 < s.first + s.count; i += 3) {
+    const float(&a)[3] = map.vertices[map.indices[i]].pos;
+    const float(&b)[3] = map.vertices[map.indices[i + 1]].pos;
+    const float(&c)[3] = map.vertices[map.indices[i + 2]].pos;
+    std::array<float, 3> across{};
+    for (size_t k = 0; k < 3; ++k) {
+      const size_t l = (k + 1) % 3, m = (k + 2) % 3;
+      across[k] = (b[l] - a[l]) * (c[m] - a[m]) - (b[m] - a[m]) * (c[l] - a[l]);
+    }
+    const float far = std::hypot(across[0], across[1], across[2]);
+    constexpr float kSliver = 1e-3f;
+    if (far > kSliver) n = {across[0] / far, across[1] / far, across[2] / far};
+  }
+  return n;
+}
+
 // The planes of the flat faces near enough, each once.
 std::vector<Face> faces_by(const gb::Map& map, const float (&at)[3], float half) {
   float lo[3], hi[3];
@@ -47,8 +67,7 @@ std::vector<Face> faces_by(const gb::Map& map, const float (&at)[3], float half)
     for (uint32_t m = leaf.first_mark; m < leaf.first_mark + leaf.marks; ++m) {
       const gb::Surface& s = map.surfaces[map.marks[m]];
       if (s.kind != gb::SurfaceKind::planar || s.count == 0) continue;
-      Face face;
-      std::copy_n(s.normal, 3, face.n.begin());
+      Face face{.n = faces_to(map, s)};
       face.d = dot(map.vertices[map.indices[s.first]].pos, face.n);
       if (std::abs(dot(at, face.n) - face.d) > half) continue;
       const bool known = std::any_of(out.begin(), out.end(), [&face](const Face& o) {

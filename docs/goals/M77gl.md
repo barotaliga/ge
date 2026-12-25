@@ -13,8 +13,7 @@ stands for clip and reserve are `rtcw_worn_pictures.*`. A worn missile is marked
 - With the packs closed (`cr_enabled 0`) on a server that has them worn, this game's own guns and sounds
   stand in; with nothing worn nothing is read or drawn otherwise.
 - The campaign's characters keep their own weapons, and so does a player at a mounted gun.
-- Where this game's packs hold a file of the same name (some of Quake II's launcher sounds), its own is
-  heard; its own bursts, smoke, marks and lightning picture stand in for the other game's.
+- A file both games have by the same name is read from the worn game's packs (M144a).
 - `cr_items` reaches a server hosted from the window through the rows of `profiles/remix_arsenal.hpp`
   (`kRemixArms`), which come with the row for the shared side; `sv_wear` set on a dedicated server needs none.
 - Seen on the maps in the labs. In the window itself a campaign level was started and its status bar read;

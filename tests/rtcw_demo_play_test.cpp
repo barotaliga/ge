@@ -488,6 +488,9 @@ TEST(a_player_who_wears_another_games_weapon_is_heard_and_told_with_it) {
   const std::string id(games.back());
   const std::string& fire =
       cl::rtcw_worn_look(gc::rtcw_worn(id, Release::kSingle), gc::kRtcwWeaponMp40)->fire;
+  // Any of its shots: a gun has several, one picked each time, and they lie in one folder.
+  const std::string shots =
+      "worn:" + fire.substr(fire.find('/') + 1, fire.rfind('/') - fire.find('/'));
   for (const bool there : {true, false}) {  // its packs open, or not
     auto files = std::make_shared<cl::RtcwPlayFiles>();
     files->has = [there](const std::string&) { return there; };
@@ -503,7 +506,7 @@ TEST(a_player_who_wears_another_games_weapon_is_heard_and_told_with_it) {
     Watch w(std::move(t.file));
     w.next();
     CHECK(w.next().worn == gc::rtcw_worn(id, Release::kSingle));
-    CHECK_MSG(heard(w.demo.state, fire.substr(fire.find('/') + 1)) == int32_t(there), fire);
+    CHECK_MSG(heard(w.demo.state, shots) == int32_t(there), shots);
   }
   cl::rtcw_play_files(nullptr);
 }

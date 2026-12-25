@@ -172,7 +172,8 @@ int32_t flight_sound(DemoState& s, const Play& p, const Entity& e) {
   constexpr int32_t kUnarmed = 4;  // added to the side of a stick only laid down
   // What an older game's monster sends flies without a sound.
   if (gc::rtcw_guest_sender(e.damage_flags) != nullptr) return 0;
-  if (const RtcwWornLook* worn = worn_by(p, e)) return listed_sound(s, worn->flight);
+  if (const RtcwWornLook* worn = worn_by(p, e))
+    return listed_sound(s, rtcw_guest_sound(worn->flight));
   const int32_t weapon = weapon_of(p.release, e.weapon);
   std::string_view name = rtcw_weapon_sounds(weapon).flight;
   if (p.release == gc::RtcwRelease::kMulti && weapon == gc::kRtcwWeaponDynamite &&
@@ -402,6 +403,29 @@ int32_t hands_play(const Play& p, const Player& ps, HandsPlayed& was) {
   return was.anim;
 }
 
+// Whether the hands are putting a weapon away or taking one out, and since when: a change is timed
+// from where it is first seen. One already under way when the level opens is not shown.
+void change_told(const Play& p, const Player& ps, int32_t now_ms, HandsPlayed& was,
+                 RtcwHeldTold& told) {
+  const int32_t state = ps.weapon_state;
+  const bool single = p.release == gc::RtcwRelease::kSingle;
+  const bool raising =
+      single ? state == gc::kRtcwSpHandsRaising || state == gc::kRtcwSpHandsRaisingToReload
+             : state == gc::kRtcwMpHandsRaising;
+  const bool dropping =
+      single ? state == gc::kRtcwSpHandsDropping || state == gc::kRtcwSpHandsDroppingToReload
+             : state == gc::kRtcwMpHandsDropping;
+  const int32_t before = std::exchange(was.state, state);
+  if (before != state || now_ms < was.change_from_ms) {
+    was.change_from_ms = now_ms;
+    was.change_for_ms = before < 0 ? 0 : ps.weapon_time;
+  }
+  if ((!raising && !dropping) || was.change_for_ms <= 0) return;
+  told.change_from_ms = was.change_from_ms;
+  told.change_for_ms = was.change_for_ms;
+  told.raising = raising;
+}
+
 // The weapon in the player's hand, for the frame's things to draw.
 RtcwHeldTold hand_of(const Play& p, const RtcwDemoView& v, HandsPlayed& played) {
   const Player& ps = v.player;
@@ -425,6 +449,12 @@ RtcwHeldTold hand_of(const Play& p, const RtcwDemoView& v, HandsPlayed& played) 
   told.second_pistol = p.second_pistol;
   std::copy_n(ps.origin, 3, told.lit_at);
   rtcw_reload_told(p.release, ps, told);
+  change_told(p, ps, v.time_ms, played, told);
+  std::copy_n(ps.velocity, 3, told.velocity);
+  told.grounded = ps.ground_entity != gc::kRtcwEntityNone;
+  told.quad = ps.powerups[gc::kRtcwPowerQuad] != 0;
+  told.suit = ps.powerups[gc::kRtcwPowerBattlesuit] != 0;
+  told.unseen = ps.powerups[gc::kRtcwPowerInvis] != 0;
   told.sway = v.sway;
   return told;
 }
@@ -493,7 +523,22 @@ int32_t lasting_sound(DemoState& s, Play& p, const Entity& e) {
 int32_t worn_hum(DemoState& s, const Play& p, const Entity& e) {
   const RtcwWornLook* worn = e.type == gc::kRtcwTypePlayer ? worn_by(p, e) : nullptr;
   if (worn == nullptr || (e.flags & gc::kRtcwFlagDead) != 0) return 0;
-  return worn->hums_held || (e.flags & kFiringBit) != 0 ? listed_sound(s, worn->hum) : 0;
+  const bool hums = worn->hums_held || (e.flags & kFiringBit) != 0;
+  return listed_sound(s, rtcw_guest_sound(hums ? worn->hum : worn->rest_hum));
+}
+
+// A worn weapon whose fire is begun or let go: barrels that turn up and run down.
+void worn_turns_heard(DemoState& s, Play& p, const Entity& e, const float (&at)[3]) {
+  const RtcwWornLook* worn = e.type == gc::kRtcwTypePlayer ? worn_by(p, e) : nullptr;
+  Seen& was = p.seen[size_t(e.number)];
+  const bool fires = worn != nullptr && (e.flags & kFiringBit) != 0;
+  if (std::exchange(was.fires, fires) == fires || worn == nullptr) return;
+  const std::string file = rtcw_guest_sound(fires ? worn->starts : worn->stops);
+  if (file.empty()) return;
+  Happened h;
+  h.who = &e;
+  std::copy_n(at, 3, h.at);
+  start_sound(s, p, file, RtcwChannel::kAuto, RtcwCueFrom::kEntity, h);
 }
 
 // Which game's weapons are worn, off the server's words, and whether they can be heard.
@@ -504,8 +549,9 @@ void worn_told(Play& p) {
   p.worn = worn;
   p.worn_files = p.files.get();
   p.worn_heard = worn != nullptr && p.files && p.files->has &&
-                 std::ranges::all_of(rtcw_worn_looks(gc::rtcw_worn_id(*worn)),
-                                     [&p](const auto& l) { return p.files->has(l.fire); });
+                 std::ranges::all_of(rtcw_worn_looks(gc::rtcw_worn_id(*worn)), [&p](const auto& l) {
+                   return l.fire.empty() || p.files->has(l.fire);
+                 });
 }
 
 // Everything that lasts, as it reaches the eye: a voice a recording, on the slots past the
@@ -527,10 +573,12 @@ void loops_heard(DemoState& s, Play& p, const RtcwDemoView& v) {
     }
   }
   for (const Entity& e : v.entities) {
-    const int32_t hum = worn_hum(s, p, e);
-    if (hum == 0) continue;
+    if (e.type != gc::kRtcwTypePlayer) continue;
     float at[3], turn[3];
     place_at(e, v.time_ms, at, turn);
+    worn_turns_heard(s, p, e, at);
+    const int32_t hum = worn_hum(s, p, e);
+    if (hum == 0) continue;
     loops.push_back({.sound = hum, .at = {at[0], at[1], at[2]}});
   }
   for (const RtcwGunLoop& l : p.gun_voices.loops)
@@ -850,6 +898,11 @@ void rtcw_switch_heard(DemoState& s, const RtcwSwitch& change) {
   sound.entity = s.player;
   sound.channel = int(RtcwChannel::kWeapon);
   sound.name = kSounds[size_t(change.sound)];
+  // Of the games worn, only Quake III Arena's players hear their own change.
+  if (const RtcwDemoView* v = rtcw_demo_view(s); v != nullptr && v->worn != nullptr) {
+    if (gc::rtcw_worn_id(*v->worn) != "q3") return;
+    sound.name = "worn:weapons/change.wav";
+  }
   sound.attenuation = 0;
   sound.origin = s.eye;
   s.started.push_back(sound);

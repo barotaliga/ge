@@ -140,6 +140,23 @@ TEST(a_worn_knife_takes_no_rounds_and_a_worn_grenade_is_never_held_lit) {
 #endif
 
 #if SE_BUILT_Q2
+TEST(a_press_too_early_waits_for_quake_twos_weapon) {
+  for (const auto release : {kSingle, kMulti}) {
+    const bool single = release == kSingle;
+    const int32_t weapon = single ? int32_t{gc::kRtcwWeaponMauser} : gc::kRtcwMpWeaponMauser;
+    Hands h("q2", release, weapon);
+    h.ps.ammo_clip[single ? gc::rtcw_sp_clip_slot(weapon) : gc::rtcw_mp_weapon(weapon).clip_of] =
+        10;
+    CHECK(h.shots(50) == 1);
+    h.m.cmd.buttons = 0;
+    CHECK(h.shots(100) == 0);
+    h.m.cmd.buttons = gc::kRtcwButtonAttack;
+    CHECK(h.shots(100) == 0);  // too early
+    h.m.cmd.buttons = 0;
+    CHECK(h.shots(3000) == 1);  // and there it goes, once
+  }
+}
+
 TEST(quake_twos_numbers_differ_between_the_campaign_and_a_match) {
   const gc::RtcwWorn* alone = gc::rtcw_worn("q2", kSingle);
   const gc::RtcwWorn* match = gc::rtcw_worn("q2", kMulti);
