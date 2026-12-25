@@ -308,7 +308,8 @@ fn fs_sheet(in: SheetOut) -> Out {
   // THE SURFACE'S LEAN, along the front's frame.
   var slope = f.yz * free;
   let calm = 1.0 / (1.0 + 4.0 * dot(slope, slope));
-  slope += ripples_about(p, in.place, t) * look.more.y * calm;
+  let small = ripples_about(p, in.place, t) * look.more.y * calm;
+  slope += small;
   // The water clings to its frame: it curls up toward it over the last centimetres.
   let e = to_frame(p, in.place);
   let cling = exp(-max(e, vec2f(0.0)) / 0.012);
@@ -320,23 +321,32 @@ fn fs_sheet(in: SheetOut) -> Out {
     n = -n;  // the far side of an arm
   }
   let cosine = max(abs(facing), 0.03);
+  // WHAT THE ROOMS ARE READ BY is calmer: ripples this short fold a wall into rings like a plank's,
+  // the more the more it is seen aslant, where they stand closer behind one another.
+  let square = abs(dot(n0, v));
+  let read = slope - small * (1.0 - 0.45 * square);
+  var n_read = normalize(n0 - (across * read.x + s.up.xyz * read.y) * p.hold.z);
+  n_read = select(n_read, -n_read, dot(n_read, v) < 0.0);
 
   // THE MIRROR, looked up from where the flat sheet lies under this pixel.
   let under = select(dot(s.middle.xyz - frame.eye.xyz, n0) / min(dot(in.rel, n0), -1e-3), 1.0, bent);
   let flat_rel = in.rel * under;
   let at = in.rel + frame.eye.xyz;
   let w = stood(s, at);
-  var r = reflect(-v, n);
+  var r = reflect(-v, n_read);
   let out_of = select(n0, n, in.stands > 0.05);
   r = normalize(r + out_of * max(0.04 - dot(r, out_of), 0.0));
   let texel = settings.pixel * settings.size * 0.6366;
-  let slope_px = length(fwidth(n)) * settings.size * 0.6366;
+  let slope_px = length(fwidth(n_read)) * settings.size * 0.6366;
   let level = clamp(log2(max(max(texel, slope_px), 1.0)), 0.0, settings.levels);
   let axis = dot(vec4f(flat_rel, 1.0), view_axis());
   var shown = room_met(s, w, flat_rel, r, in.position.xy, level, false);
   // Whoever stands before it is the clearest thing in this mirror: they waver by the long waves more
   // than by the small ones, and show stronger than the walls round them.
-  let long_lean = (f.yz * free * 0.6 + (slope - f.yz * free) * 0.22) * p.hold.z;
+  // The image of the eye's own body stands as far behind the sheet as the eye is before it, so it
+  // wavers less the nearer they are (with_figures looks 2.5 m on).
+  let stirs = square * min(0.5 + 0.2 * far, 1.0);
+  let long_lean = (f.yz * free * 0.6 + (slope - f.yz * free) * 0.22) * p.hold.z * stirs;
   // A round mirror squeezes a face to a sliver: whoever looks into a column meets nearly a flat one.
   let who_n = select(n0, normalize(mix(n0, s.normal.xyz, 0.85)), bent);
   let smooth_n = normalize(who_n - across * long_lean.x - s.up.xyz * long_lean.y);
@@ -347,7 +357,7 @@ fn fs_sheet(in: SheetOut) -> Out {
   let mirror = mix(bare, max(bare, look.figure.x), who.a);
 
   // THE VIEW THROUGH: a ray bent in, and out again by a face that waves as this one does.
-  let into = refract(-v, n, 1.0 / 1.333);
+  let into = refract(-v, n_read, 1.0 / 1.333);
   // A column bends the view as a rod of water does, a little: that much of its roundness is told.
   let plain = refract(-v, select(n0, normalize(mix(n0, s.normal.xyz, 0.5)), bent), 1.0 / 1.333);
   let slab = select(s.middle.w, 0.7 * s.middle.w * abs(dot(n0, v)), bent);

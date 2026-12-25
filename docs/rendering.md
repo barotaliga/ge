@@ -2705,7 +2705,9 @@ teleporter leads.
   before the water falls back to the pixel's own.
 - **The mirror** is a teleporter's, not a pond's: it gives back a third of the room straight on
   (`PortalLook::mirror`) where bare water gives a fiftieth, and two thirds of whoever stands before it
-  (`mirror_who`), who is also looked up by a calmer surface than the walls are. So a player sees himself.
+  (`mirror_who`), who is also looked up by a calmer surface than the walls are, the calmer
+  the nearer and the more aslant. So a player sees himself. The rooms, mirrored and seen through, are read
+  without part of the short ripples (`n_read`), or a wall seen aslant folds into rings; glints keep them all.
 - **Its depth** is false and deeper than the frame (`PortalLook::deep`): twelve steps through a small
   repeating volume of threads (`portal_threads`), carried round one slow whirl. The whirl's coordinates are the
   angle and the logarithm of the distance, so it falls inward for ever and never winds up; whole numbers of
