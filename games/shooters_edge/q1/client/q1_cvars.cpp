@@ -115,9 +115,8 @@ void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b)
                             "bundle, lie under your own.",
                     .kind = con::CvarKind::boolean,
                     .values = "0: the game's own (the default); 1: nQuake's, loaded at once when "
-                              "turned on and before your own config at every start. Turning it "
-                              "off keeps the settings it made; its binds and aliases go at the "
-                              "next start"},
+                              "turned on. They only change the defaults: what you set yourself "
+                              "stays on top. Turned off, they are gone at the next start"},
                    b.nquake);
   // Its players write the glyph escapes in echo and chat (console/markup.hpp: ^ before a letter
   // for the second set, $0..$9 the gold digits, $x20 a space), as nQuake's welcome and help do:

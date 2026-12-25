@@ -206,6 +206,45 @@ TEST(living_hung_lamp_counts_as_painted) {
   CHECK(dark > 0);
 }
 
+// A strong light aimed at a wall a step away lights it softly and no brighter than kBeamMost; one
+// that points down a room, a panel's and a bulb are left as the map has them.
+TEST(living_aimed_light_close_to_a_wall_is_eased) {
+  ge::bake::Scene s;
+  s.positions = {-9, -9, 0, 9, -9, 0, 0, 9, 0};
+  s.indices = {0, 1, 2};
+  s.tri_material = {0};
+  s.tri_chart = {ge::bake::kNoChart};
+  s.materials.push_back({});
+  const ge::bake::Bvh tree = ge::bake::build_bvh(s);
+  const auto aimed = [](double off, double value) {
+    ge::bake::Light l;
+    l.kind = ge::bake::LightKind::spot;
+    l.pos[2] = off;
+    l.dir[0] = l.dir[1] = 0;
+    l.dir[2] = -1;
+    l.core = 9;
+    l.reach = 38;
+    l.colour[0] = l.colour[1] = l.colour[2] = value;
+    l.cone_cos[0] = l.cone_cos[1] = 0.94;
+    return l;
+  };
+  std::vector<ge::bake::Light> l = {aimed(0.8, 900), aimed(1.75, 900), aimed(4, 900),
+                                    aimed(0.8, 20),  aimed(0.8, 900),  aimed(0.8, 900)};
+  l[4].cone_cos[0] = 1, l[4].cone_cos[1] = 0;
+  l[5].kind = ge::bake::LightKind::point;
+  ease_near_beams(tree, l);
+  const auto gives = [&l](size_t i, double d) {
+    return l[i].colour[0] * ge::relight::lamp_fall(l[i], d);
+  };
+  CHECK(std::fabs(gives(0, 0.8) - kBeamMost) < 1e-4);
+  CHECK(l[0].cone_cos[0] > 0.999 && l[0].cone_cos[1] < 0.2);
+  CHECK(l[1].colour[0] < 900 && l[1].colour[0] > l[0].colour[0]);  // between the two
+  CHECK(l[1].cone_cos[1] < 0.94 && l[1].cone_cos[1] > l[0].cone_cos[1]);
+  CHECK(l[2].colour[0] == 900 && l[2].cone_cos[1] == 0.94);
+  CHECK(l[3].colour[0] == 20 && l[3].cone_cos[1] < 0.2);  // a dim one only opens
+  CHECK(l[4].colour[0] == 900 && l[5].colour[0] == 900);
+}
+
 // A map met for the first time is lit roughly at once, by a light of far fewer tiles and about the
 // same brightness that is never kept; one whose light is kept has no use for it.
 TEST(living_light_drafts_a_new_map_first) {
