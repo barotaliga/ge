@@ -123,6 +123,9 @@ struct WayStep {
   // And the monsters whose death fires one of those names (a `deathtarget`: biggun's boss, whose
   // death wakes the strip that opens the way north): any of them dead wakes it too.
   std::vector<int> gate_dead;
+  // What the relays among them wait before they fire, and when it is live by that (-1: not woken).
+  float gate_delay_s = 0;
+  double gate_live_at = -1;
   bool unshut = false;        // a button whose door starts open and has not been shut yet
   bool reached = false;       // a trigger with doors: the last plan's search reached its node
   bool repeats = false;       // a trigger_multiple: it fires each time he walks in

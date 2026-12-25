@@ -61,7 +61,10 @@ void way_gate_names(WayStep& st, const char* name, const std::vector<EntityBlock
       if (!bt || !bn || st.gate[k] != bt) continue;
       bool known = false;
       for (const std::string& gn : st.gate) known = known || gn == bn;
-      if (!known) st.gate.emplace_back(bn);
+      if (known) continue;
+      st.gate.emplace_back(bn);
+      const char* wait = block_value(by, "delay");
+      if (wait != nullptr) st.gate_delay_s += static_cast<float>(std::atof(wait));
     }
   // A monster whose death fires one of the names (biggun's boss: its death wakes the strip by the
   // only door north), found by its spot among the monsters standing at the start.
@@ -77,10 +80,21 @@ void way_gate_names(WayStep& st, const char* name, const std::vector<EntityBlock
     const int best = way_monster_near(s, at, kSpawnNear);
     if (best >= 0) st.gate_dead.push_back(best);
   }
+  // One a flag of the unit wakes is tried: what was done on another map may have set it, and no
+  // sight tells (city3's barrier, down again once he comes back with both of city2's things).
+  for (const EntityBlock& by : blocks) {
+    const char* cn = block_value(by, "classname");
+    const char* bt = block_value(by, "target");
+    if (cn != nullptr && bt != nullptr && std::strcmp(cn, "target_crosslevel_target") == 0 &&
+        std::find(st.gate.begin(), st.gate.end(), bt) != st.gate.end()) {
+      st.gate.clear();
+      return;
+    }
+  }
   st.left_until = kWayForever;
 }
 
-void way_wake_gates(WayThrough& w, const BotView& s) {
+void way_wake_gates(WayThrough& w, const BotView& s, double t) {
   for (WayStep& st : w.steps) {
     if (st.gate.empty()) continue;
     bool live = false;
@@ -90,10 +104,13 @@ void way_wake_gates(WayThrough& w, const BotView& s) {
       const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
       live = live || d.free || d.health <= 0;
     }
-    if (live) {
-      st.gate.clear();
-      st.left_until = -1;
-    }
+    if (!live) continue;
+    // Fired through a relay that waits, it is dead a while yet: city3's laser strip, crossed a
+    // second too soon, was never gone back to.
+    if (st.gate_live_at < 0) st.gate_live_at = t + static_cast<double>(st.gate_delay_s);
+    if (t < st.gate_live_at) continue;
+    st.gate.clear();
+    st.left_until = -1;
   }
 }
 

@@ -170,9 +170,10 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     }
   }
   // Met on the move, between two looks at the plan: fallen through at a thousand units a second,
-  // e3m5's over its pit was gone back up for, time after time, to the end.
+  // e3m5's over its pit was gone back up for, time after time, to the end. (One not live yet does
+  // nothing for whoever is in it.)
   for (WayStep& st : w.steps)
-    if (!st.done && (st.kind == WayKind::trigger || st.kind == WayKind::secret))
+    if (!st.done && st.gate.empty() && (st.kind == WayKind::trigger || st.kind == WayKind::secret))
       st.passed = st.passed || touches(self, st.lo, st.hi);
   if (way_fall_back(w, f, nav, s, me, t)) return;
   if (way_rift_turned(w, s)) w.plan_at = -1;
@@ -356,7 +357,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       w.crawl_out_at = t;
     }
   }
-  way_wake_gates(w, s);
+  way_wake_gates(w, s, t);
   // A waiting plat, or a train on its round, once on its way runs for good: never locked again
   // (where it stood is put out of reach). A train may not stand at its first corner yet when the
   // map starts: not in the first plans.

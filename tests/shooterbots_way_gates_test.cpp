@@ -100,7 +100,7 @@ TEST(a_trigger_armed_by_a_monsters_death_waits_while_it_lives) {
   sb::way_gate_names(st, "t93", blocks, s);
   CHECK(st.gate_dead.size() == 1 && st.gate_dead[0] == kBoss);
   w.steps.push_back(st);
-  sb::way_wake_gates(w, s);
+  sb::way_wake_gates(w, s, 0);
   CHECK(!w.steps[0].gate.empty());
   CHECK(w.steps[0].left_until >= sb::kWayForever);
 }
@@ -116,9 +116,53 @@ TEST(a_trigger_armed_by_a_monsters_death_wakes_once_it_dies) {
   sb::way_gate_names(st, "t93", blocks, s);
   w.steps.push_back(st);
   r->sv.edicts[kBoss].health = -40;  // killed
-  sb::way_wake_gates(w, s);
+  sb::way_wake_gates(w, s, 0);
   CHECK(w.steps[0].gate.empty());
   CHECK(w.steps[0].left_until < 0);
+}
+
+// city3's laser strip: the trigger before it fires it through a relay that waits two seconds.
+TEST(a_trigger_fired_through_a_relay_that_waits_wakes_only_after_the_wait) {
+  auto r = with_boss();
+  const sb::BotView s(*r);
+  const std::vector<sb::EntityBlock> blocks = blocks_of(R"({
+"classname" "trigger_key"
+"targetname" "t163"
+"target" "t257"
+"delay" "2"
+}
+)");
+  sb::WayThrough w;
+  sb::WayStep first, strip;
+  first.kind = strip.kind = sb::WayKind::trigger;
+  first.target = "t163";
+  strip.target = "pg2";
+  sb::way_gate_names(strip, "t257", blocks, s);
+  w.steps = {first, strip};
+  w.steps[0].done = true;
+  sb::way_wake_gates(w, s, 10);
+  sb::way_wake_gates(w, s, 11.5);
+  CHECK(!w.steps[1].gate.empty());
+  CHECK(w.steps[1].left_until >= sb::kWayForever);
+  sb::way_wake_gates(w, s, 12);
+  CHECK(w.steps[1].gate.empty());
+  CHECK(w.steps[1].left_until < 0);
+}
+
+// city3's barrier: the trigger that lowers it is woken by the unit's flags, set on other maps.
+TEST(a_trigger_the_units_flags_wake_is_tried_at_once) {
+  auto r = with_boss();
+  const sb::BotView s(*r);
+  const std::vector<sb::EntityBlock> blocks = blocks_of(R"({
+"classname" "target_crosslevel_target"
+"target" "t156"
+}
+)");
+  sb::WayStep st;
+  st.kind = sb::WayKind::trigger;
+  sb::way_gate_names(st, "t156", blocks, s);
+  CHECK(st.gate.empty());
+  CHECK(st.left_until < sb::kWayForever);
 }
 
 // ware1's warehouse door (its trigger begins inside the door's box and lies behind it): who stands
