@@ -2,7 +2,7 @@
 title: Know which weapon fired before you call its hit missing
 date: 2026-12-25
 scope: games/shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp
-concepts: [rtcw, weapon, recipe, cr_items, missing-effect]
+concepts: [rtcw, weapon, recipe, classic-remix, missing-effect]
 ---
 
 In Return to Castle Wolfenstein `weapon <n>` takes the game's own weapon number (`rtcw_sp_weapons.hpp`),
