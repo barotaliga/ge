@@ -312,17 +312,6 @@ TEST(a_run_off_a_step_whose_flight_lands_in_the_lava_is_braked_in_time) {
   CHECK(sb::fall_into_harm(b.sv, top, {360, 0, 0}, 80, -1));
 }
 
-// mine4's first pit: a small step down, then the rim, and a dry floor at the bottom with no way
-// out.
-TEST(a_run_off_a_step_and_on_over_a_deep_rim_is_braked_when_his_way_keeps_its_height) {
-  Bench b;
-  stair(b, 40);
-  const sb::NavGraph g = graph({{-600, 0, 24}}, {});
-  const sh::Vec3f top{-8, 0, 24};
-  CHECK(sb::fall_into_harm(b.sv, top, {360, 0, 0}, 80, -1, nullptr, 100));
-  CHECK(!sb::fall_into_harm(b.sv, top, {-360, 0, 0}, 80, -1, nullptr, 100));
-}
-
 TEST(lava_far_down_a_pit_is_seen_from_the_lip) {
   // Lava 400 under the walkway and its bed 700 (mintro's): a run at the lip is braked all the same.
   Bench b;
@@ -480,7 +469,8 @@ TEST(on_a_lid_over_a_trench_the_way_starts_at_the_floor_beside_it) {
   g.nodes[1].origin.z = -7.9f;
   g.nodes[0].origin.y = -240;
   g.nodes[2].origin.y = 400;
-  CHECK(sb::pilot_parts::off_lid(g, 1, {8, -8, 24}, lid) == 0);
+  CHECK(sb::pilot_parts::off_lid(g, 1, {8, -8, 24}, lid) == 1);
+  CHECK(sb::pilot_parts::off_lid(g, 1, {8, -8, 24}, open, true) == 0);
   g.nodes[0].origin.z = g.nodes[2].origin.z = 100;  // no floor at his height
   CHECK(sb::pilot_parts::off_lid(g, 1, {8, -8, 24}, lid) == 1);
 }

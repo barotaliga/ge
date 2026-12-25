@@ -390,7 +390,7 @@ TEST(a_ladder_higher_than_its_floor_is_climbed_over_its_top) {
   p.route = {0, 1};
   p.mode = sb::PilotMode::walk;
   float z = 24;
-  for (; z < 248; z += 2) {
+  for (int k = 0; k < 112; k++, z += 2) {
     s.origin = {16, 0, z};
     s.velocity = {0, 0, 154};
     s.onground = z < 25;

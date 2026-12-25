@@ -194,15 +194,16 @@ Vec3f mid_floor(const Pilot& p, const MoveWorld& world, Vec3f from, Vec3f aim) {
   return {aim.x + rx * off, aim.y + ry * off, aim.z};
 }
 
-int32_t off_lid(const NavGraph& g, int32_t from, Vec3f at, const ClearWay& clear) {
-  constexpr float kUnderLid = 24;  // the node this far under him or more, over a step up, units
-  constexpr float kAside = 256;    // the floor beside it looked for this far across, units (cool1's
-                                   // grate is 488 by 220)
+int32_t off_lid(const NavGraph& g, int32_t from, Vec3f at, const ClearWay& clear, bool door) {
+  // The node this far under him or more, units: over a step up under a door known to be there.
+  const float kUnderLid = door ? 24.f : 32.f;
+  // The floor beside it looked for this far across, units (cool1's grate is 488 by 220).
+  const float kAside = door ? 256.f : 128.f;
   if (from < 0) return from;
   const NavNode& n = node(g, from);
   if (n.swim || at.z - n.origin.z < kUnderLid) return from;
   // Off a ledge's edge the fall to it is open: that node is where he goes.
-  if (clear({n.origin.x, n.origin.y, at.z}, n.origin)) return from;
+  if (!door && clear({n.origin.x, n.origin.y, at.z}, n.origin)) return from;
   const Vec3f up{0, 0, kStepHeight};
   int32_t best = from;
   float best_d = kAside;

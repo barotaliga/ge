@@ -1183,10 +1183,13 @@ TEST(up_on_a_raised_lift_he_steps_off_its_open_side_to_the_floor_his_route_follo
   s.onground = true;
   std::vector<sb::NavMover> movers = {up};
   s.movers = movers;
-  // mine4's: still going up, he stands where he is.
+  // mine4's, 244 up: still going up, he stands where he is. Not on a low one (e4m8's stair).
   p.set.lip_walk = 0.5f;
   p.mode = sb::PilotMode::walk;
   p.belt_from = {0, 0, 150};
+  g.movers[0].travel.z = 128;
+  CHECK(!pp::lifted_off_his_way(p, s, 1.f / 72));
+  g.movers[0].travel.z = 244;
   CHECK(pp::lifted_off_his_way(p, s, 1.f / 72));
   p.belt_from = s.origin;  // it has stopped
   CHECK(!pp::lifted_off_his_way(p, s, 1.f / 72));

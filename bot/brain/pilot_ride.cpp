@@ -31,13 +31,15 @@ bool off_top(Vec3f at, Vec3f lo, Vec3f hi) {
 
 bool lifted_off_his_way(const Pilot& p, const PilotSense& s, float dt) {
   constexpr float kRising = 20;  // going up this fast, units/s
+  constexpr float kHurts = 200;  // a ride this high: a step off its top hurts, units
   if (p.set.lip_walk <= 0 || p.mode != PilotMode::walk || !s.onground || s.waterlevel >= 2 ||
       dt <= 0 || p.k + 1 >= p.route.size() || (s.origin.z - p.belt_from.z) / dt < kRising ||
       s.origin.z - node(*p.g, p.route[p.k + 1]).origin.z <= kStepHeight)
     return false;
   return std::ranges::any_of(s.movers, [&](const NavMover& m) {
     const NavMover* rest = mover_of(p.g->movers, m.ent);
-    return rest != nullptr && ridden(*rest) && !moving_platform(*rest) && aboard(p, s, m.ent) &&
+    return rest != nullptr && ridden(*rest) && !moving_platform(*rest) &&
+           std::abs(rest->travel.z) >= kHurts && aboard(p, s, m.ent) &&
            m.absmin.z - rest->absmin.z > kStepHeight;
   });
 }

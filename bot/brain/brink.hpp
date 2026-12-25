@@ -40,10 +40,9 @@ bool over_harm(const Server& sv, Vec3f from, Vec3f to, int me, const NavGraph* g
 // stair's step is climbed, a floor lands it), comes with its feet into lava or slime within
 // `ground` units run on the floor (any flight between not counted; at least `kLandRun` after a
 // landing) or a second.
-// `g`: its `hurt_boxes` too, as `over_harm`. `drop`: a fall further than this under him, too (0:
-// not asked).
+// `g`: its `hurt_boxes` too, as `over_harm`.
 bool fall_into_harm(const Server& sv, Vec3f origin, Vec3f velocity, float ground, int me,
-                    const NavGraph* g = nullptr, float drop = 0);
+                    const NavGraph* g = nullptr);
 
 // What the guard found and did on one command.
 struct BrinkGuard {
