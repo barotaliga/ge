@@ -333,7 +333,7 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
   if (f.map == nullptr || f.look == nullptr) return;
   // The read's map is gone with the read: lines are cut by the map the frames are drawn from.
   if (f.map != traced_) {
-    world_ = std::make_unique<ge::brush::BrushTracer>(*f.map);
+    world_ = std::make_unique<ge::brush::BrushTracer>(solids_ ? *solids_ : *f.map);
     traced_ = f.map;
   }
   on_ = f.picture != nullptr ? f.picture->q3fx : ge::classic::Q3FxSwitches{};

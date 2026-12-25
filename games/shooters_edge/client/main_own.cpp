@@ -348,6 +348,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   view.frame = static_cast<uint64_t>(presented);
   fx_state.models = world ? &cl::world_models(*world) : nullptr;
   ready_fx(fx_state);
+  fx_state.lent = cl::world_lent(world.get());
   fx_state.on = cl::fx_switches(picture);  // the enhanced weapon effects, by their switches
   fx_state.held = behind > 0 ? nullptr : &view_settings;  // his shots from his moved gun
   cl::step_fx(listen, shown, fx_state, drawn_t, drawn_dt, fx);
@@ -382,7 +383,13 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   view_settings.classic = ge::classic::look::look_of(picture) == ge::classic::look::Look::classic;
   view_settings.classic_lift = shooters_edge::view::classic_gun_lift(hud.viewsize);
   auto hand = cl::step_held(listen, shown, in_hand, view_settings, set.models, drawn_t, drawn_dt);
-  if (listen.server != nullptr) cl::quick_hand(controls.quick, hand);
+  if (listen.server != nullptr) {
+    cl::quick_hand(controls.quick, hand);
+    const cl::PlayerState me = cl::player_state(listen);
+    const shooters_edge::hud::Status status = cl::status_of(listen, t);
+    cl::lend_hand(r.late.lent_hand, set.names, {me.velocity, me.on_ground, &status}, world.get(),
+                  view, drawn_t, hand, fx);
+  }
   // The hand's flash lit (r_muzzleflash 1), its fire (r_muzzleflash_smoke) and cases (r_shells).
   cl::hand_fx(fx_state, set.fire, hand, picture.muzzle_flash == 1, view.time_s, drawn_t, fx,
               &listen.sounds, cl::kMostListenSounds);
@@ -392,6 +399,12 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   voice.draw_hurt(overlay, w, h);  // cr_hurt's blood on the view, under the HUD (remix_hurt.hpp)
   if (listen.campaign.end == cl::LevelEnd::none) {
     se::Status hud_status = cl::status_of(listen, t);
+    if (listen.server != nullptr) {  // the thing just taken, for a HUD that shows it
+      const cl::PlayerState me = cl::player_state(listen);
+      cl::watch_pickups(r.late.pickups, fx.models, listen.server->models, me.origin, t);
+      hud_status.picked_model = r.late.pickups.model;
+      hud_status.picked_at_s = r.late.pickups.at_s;
+    }
     cl::team_frame(console, chat, hud_status, listen.map ? listen.map->name : "", listen.bonuses);
     cl::hurt_frame(chat, hud, int64_t(listen.blows.size()),
                    listen.blows.empty() ? ge::shooter::Vec3f{} : listen.blows.back().from);

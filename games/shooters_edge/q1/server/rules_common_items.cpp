@@ -360,9 +360,11 @@ void power_start(A& q, int32_t mdl, int32_t snd, float bit, int32_t setting) {
   const int32_t me = q.self();
   q.set_f(me, q.L.f.items, bit);
   q.set_i(me, q.L.f.touch, q.fn(fn_power_touch));
-  if (bit == kItQuad) {
+  // Another classic game's (classic remix) casts no light where it lies.
+  const bool dressed = !q.is(q.cvar_string(q.s(s_arsenal_back)), "");
+  if ((bit == kItQuad) & !dressed) {
     q.set_f(me, q.L.f.effects, kEfDimlight | kEfBlue);
-  } else if (bit == kItInvulnerability) {
+  } else if ((bit == kItInvulnerability) & !dressed) {
     q.set_f(me, q.L.f.effects, kEfDimlight | kEfRed);
   }
   dressed_start(q, setting, mdl, snd, {-16, -16, -24}, {16, 16, 32}, 60);
@@ -385,6 +387,13 @@ void clear_bit(A& q, int32_t e, int field, float bit) {
   q.set_f(e, field, v - band(v, bit));
 }
 
+// The sound of an item coming back: the rules' own, or the game's whose things are worn (classic
+// remix, `arsenal_back`).
+int32_t back_sound(A& q) {
+  const int32_t own = q.cvar_string(q.s(s_arsenal_back));
+  return q.is(own, "") ? q.s(s_itembk2_wav) : own;
+}
+
 }  // namespace
 
 // void() item_return: shown again after its respawn time.
@@ -393,7 +402,7 @@ void item_return(A& q) {
   q.set_f(me, q.L.f.solid, kSolidTrigger);
   q.setmodel(me, q.i(me, q.L.f.model));
   q.setorigin(q.self(), q.v(q.self(), q.L.f.origin));
-  q.sound(q.self(), kChanVoice, q.s(s_itembk2_wav), 1, kAttnNorm);
+  q.sound(q.self(), kChanVoice, back_sound(q), 1, kAttnNorm);
 }
 
 // void() health_decay: the big box's extra a point a second, then it comes back after its wait.
@@ -903,6 +912,9 @@ void power_frame(A& q) {
     q.set_f(me, q.L.f.effects, bor(bor(q.f(me, q.L.f.effects), kEfDimlight), kEfRed));
 }
 
-void item_precache(A& q) { q.precache_sound(q.s(s_itembk2_wav)); }
+void item_precache(A& q) {
+  const int32_t back = back_sound(q);
+  q.precache_sound(back == q.s(s_itembk2_wav) ? back : q.strzone(back));
+}
 
 }  // namespace shooters_edge::server::rules::SE_RULES_NS

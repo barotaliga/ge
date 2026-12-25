@@ -7,6 +7,7 @@
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/world_models.hpp"
 
+#include "shooters_edge/client/both_palettes.hpp"
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/fallen_figures.hpp"
 #include "shooters_edge/client/own_skeleton.hpp"
@@ -439,6 +440,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
   // The skins drawn from the game's pictures: the morph model and its pack's own skin.
   std::vector<std::pair<size_t, gr::MorphSkin>> stood_in;
   std::vector<gr::SpriteFrame>& frames = m.frames;
+  const BothPalettes both = read_both_palettes(files);  // under a remix, each sprite in its own
   std::set<std::string> refused;
   // The server's list, then the effects' own models (kEffectModels), then the visible weapons'.
   std::vector<std::string> names(load.names.begin(), load.names.end());
@@ -636,8 +638,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       k.frames = models::frame_groups(model);
       k.skins = models::skin_groups(model);
       k.spin = (model.flags & kSpin) != 0;
-      for (const ClientModule* cm : client_modules())  // a game's items that turn where they lie
-        k.q2_turns = k.q2_turns || (cm->item_turns != nullptr && cm->item_turns(name));
+      own_motion(k, name);
       k.flags = model.flags;
       for (const ClientModule* cm : client_modules())  // its own rules' rows say it with a look bit
         if (cm != rules && cm->bleeding_piece != nullptr && cm->bleeding_piece(name))
@@ -707,7 +708,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       k.first = uint32_t(frames.size());
       k.frames = models::sprite_groups(sprite);
       k.facing = models::facing_of(sprite.facing);
-      for (gr::SpriteFrame& f : models::sprite_frames_of(sprite, palette))
+      for (gr::SpriteFrame& f : models::sprite_frames_of(sprite, both.of_sprite(name, palette)))
         frames.push_back(std::move(f));
       // A flare's or a bubble's made frame, drawn in its place when its switch is on.
       if (k.effect == "flare" || k.effect == "bubbles") {

@@ -279,6 +279,12 @@ void keep_overlays_only(Hud& hud) {
       L[i].content.on = false;
 }
 
+void keep_bars_only(Hud& hud) {
+  gh::Layout& L = hud.layout;
+  for (size_t i = frags; i < L.size(); ++i) L[i].content.on = false;
+  if (const int cross = L.find("crosshair"); cross >= 0) L[size_t(cross)].content.on = false;
+}
+
 void set_roster(Hud& hud, std::span<const std::string> names, std::span<const std::string> teams,
                 int me, bool teamplay) {
   for (size_t i = 0; i < hud.names.size(); ++i) {

@@ -95,6 +95,15 @@ struct ScreenSetup {
   ge::console::Console* console = nullptr;                    // its commands' console
 };
 
+// Another game's bar over a screen's own HUD: the rules played wear the things of the game `items`
+// (its module's id) and the bar that shows them is that game's, over the player's `status`.
+struct WornOver {
+  std::string_view items;
+  const hud::Status* status = nullptr;
+  const hud::HudArt* art = nullptr;  // the classic bar's pictures, from the remix's files
+  bool match = true;                 // more than one player: the frags are shown
+};
+
 class GameScreen {
  public:
   explicit GameScreen(const ClientModule& m) : module(&m) {}
@@ -160,6 +169,15 @@ class GameScreen {
                              const ge::hud::CrosshairSettings* crosshair = nullptr) {
     (void)dl, (void)ds, (void)lag, (void)unanswered, (void)t, (void)width, (void)height,
         (void)centre, (void)crosshair;
+    return false;
+  }
+  // After `draw_recorded` drew this screen's HUD: the bar of another game it left the room for;
+  // null: its own is drawn whole.
+  virtual const WornOver* worn_over() const { return nullptr; }
+  // This game's own bar over another game's player who wears its things; false: `over` is not of
+  // this game's, or its bar is the classic one every window draws.
+  virtual bool draw_over(ge::ui::DrawList& dl, const WornOver& over, int width, int height) {
+    (void)dl, (void)over, (void)width, (void)height;
     return false;
   }
   // The listen server's own bar under `rules` (or its bar over the classic status `st` while the

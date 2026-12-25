@@ -287,6 +287,16 @@ gr::MirrorKeep mirror_size(const ba::Options& o) {
   return o.raytrace >= 2 ? gr::MirrorKeep::full : gr::MirrorKeep::half;
 }
 
+// `models` but those the lent things draw, in `kept` where there are any.
+std::span<const Placed> own_models(const WorldMaterials& w, std::span<const Placed> models,
+                                   std::vector<Placed>& kept) {
+  const auto lent = [&w](const Placed& p) { return materials_draw_model(w, p.modelindex); };
+  if (std::none_of(models.begin(), models.end(), lent)) return models;
+  kept.clear();
+  std::remove_copy_if(models.begin(), models.end(), std::back_inserter(kept), lent);
+  return kept;
+}
+
 }  // namespace
 
 void world_sun(const WorldDraw& f, gr::FrameView view, double out[3]) {
@@ -300,6 +310,14 @@ bool world_wants_figures(const WorldDraw& f) {
 
 ThingsMuzzle world_own_muzzle(const WorldDraw* w) {
   return w != nullptr && w->materials ? materials_own_muzzle(*w->materials) : ThingsMuzzle{};
+}
+
+const WorldThings* world_lent(const WorldDraw* w) {
+  return w != nullptr && w->materials ? materials_lent(*w->materials) : nullptr;
+}
+
+bool world_draws_hand(const WorldDraw* w, std::string_view model) {
+  return w != nullptr && w->materials && materials_draw_hand(*w->materials, model);
 }
 
 void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFrame& fx,
@@ -532,6 +550,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                       {f.picture->gib_filter, f.picture->dead_body_filter, !f.picture->draw_flame},
                       look::drawn_models(*f.picture, with_fallen), f.kept_models)
                 : with_fallen;
+  // What another game lends the rules (`cr_items`) its own things draw.
+  if (f.materials) drawn = own_models(*f.materials, drawn, f.rules_models);
   drawn = f.behind_sky.models(view, drawn);
   if (o.living)  // r_lamps: the lamps hung for the map's unseen lights
     drawn = with_lamps(f.scene.map, f.lamps, f.models.lamp_kinds, f.models.alias_pitch_up, view,
@@ -725,10 +745,12 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // The smoke lit as the room round it is: a puff (a particle that spreads) shines the light
     // where it was born, the blasts' and the flames' smoke the light where they are.
     f.lit_births.assign(fx.births.begin(), fx.births.end());
-    // Quake's classic look (not a 46 map's, not Quake II's): the effects' specks stepped by the
-    // classic rules, each frame's handed to the pool as opaque squares that live that frame alone
-    // (app/classic_particles.hpp); every other look flies them as thrown.
-    const bool quake_specks = lk == look::Look::classic && f.picture->q2fx.part_shape < 0 &&
+    // Quake's classic look (not a 46 map's, nor Quake II's unless Quake's things are lent there):
+    // the effects' specks stepped by the classic rules, each frame's handed to the pool as opaque
+    // squares that live that frame alone (app/classic_particles.hpp); every other look flies them
+    // as thrown.
+    const bool quake_specks = lk == look::Look::classic &&
+                              (f.picture->q2fx.part_shape < 0 || f.lent_specks) &&
                               f.speck_palette.size() >= 768;
     if (quake_specks) {
       // Under vid_ref gl in the palette the 3D-card renderer uploaded (raised to its gamma).
@@ -1027,7 +1049,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       held = &glass;
     }
   }
-  const bool weapon = f.has_held && held != nullptr && held->drawn;
+  const bool lent = f.materials && !fx.lent_hand.model.empty() &&
+                    materials_draw_hand(*f.materials, fx.lent_hand.model);
+  const bool weapon = f.has_held && held != nullptr && held->drawn && !lent;
   if (weapon) {
     // The engine's fire burns in place of the file's flash, and its arc across a lightning gun's
     // prongs in place of the file's.

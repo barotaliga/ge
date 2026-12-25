@@ -505,6 +505,19 @@ bool materials_beam_muzzle(const WorldMaterials& w, int entity, float at[3]) {
   return w.read->things != nullptr && w.read->things->beam_muzzle(entity, at);
 }
 
+bool materials_draw_model(const WorldMaterials& w, int modelindex) {
+  return w.read->things != nullptr && w.read->things->draws_model(modelindex);
+}
+
+const WorldThings* materials_lent(const WorldMaterials& w) {
+  const WorldThings* things = w.read->things.get();
+  return things != nullptr && things->draws_hits() ? things : nullptr;
+}
+
+bool materials_draw_hand(const WorldMaterials& w, std::string_view model) {
+  return w.read->things != nullptr && w.read->things->draws_hand(model);
+}
+
 const FallenBodies* materials_fallen(const WorldMaterials& w) {
   return w.read->things != nullptr ? w.read->things->fallen() : nullptr;
 }

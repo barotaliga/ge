@@ -100,6 +100,7 @@
 #include "shooters_edge/client/install_search.hpp"
 #include "shooters_edge/client/installs.hpp"
 #include "shooters_edge/client/late_start.hpp"
+#include "shooters_edge/client/lent_hand.hpp"
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/listen_sound.hpp"
 #include "shooters_edge/client/lobby_console.hpp"
@@ -108,6 +109,7 @@
 #include "shooters_edge/client/menu_sound.hpp"
 #include "shooters_edge/client/own_held.hpp"
 #include "shooters_edge/client/own_sounds.hpp"
+#include "shooters_edge/client/pickup_watch.hpp"
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/place_seen.hpp"
 #include "shooters_edge/client/present.hpp"
@@ -370,6 +372,9 @@ struct MainLate {
   GlassGuns glass_guns;         // the guns the game draws itself, for an unseen player's glass
   std::vector<std::string> model_dirs;
   HeldFire held_fire;
+  std::vector<std::string> weapon_names;  // `weapons`' models (remix.hpp's load_worn_held)
+  LentHandState lent_hand;
+  PickupWatch pickups;
   OwnHandFire own_hand;        // the fire on a gun the game draws itself (Quake III's)
   bool world_current = false;  // the world is the server's map's (not the last map's)
   HeldState in_hand;
@@ -640,6 +645,7 @@ LoadWindow window_at(MainRun& r, double t);
 struct HandSet {
   std::span<const ge::viewmodel::HeldModel> models;
   HeldFire& fire;
+  std::span<const std::string> names;  // each one's model, where the set is a game's own
 };
 HandSet hand_set(MainRun& r);
 

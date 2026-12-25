@@ -16,6 +16,7 @@
 #include "shooter/brush_contents.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/profiles/thing_labels.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
@@ -49,7 +50,11 @@ constexpr std::string_view kImages[] = {"",
                                         "w_railgun",
                                         "p_quad",
                                         "p_invulnerability",
-                                        "p_envirosuit"};
+                                        "p_envirosuit",
+                                        "w_blaster",
+                                        "w_hyperblaster",
+                                        "w_bfg",
+                                        "a_cells"};
 enum Image : uint8_t {
   kNone,
   kHealth,
@@ -65,6 +70,11 @@ enum Image : uint8_t {
   kQuad = kGunFirst + hud::kGuns,
   kInvulnerable,
   kSuit,
+  kBlaster,
+  kHyperblaster,
+  kBfg,
+  kCells,
+  kPicked,  // the thing last picked up, by its own icon
 };
 constexpr std::string_view kGunNames[hud::kGuns] = {
     "Shotgun",          "Super Shotgun",   "Machinegun", "Chaingun",
@@ -72,6 +82,11 @@ constexpr std::string_view kGunNames[hud::kGuns] = {
 constexpr int kItemNames = 1056;  // the item name strings' first index
 constexpr double kPickupS = 3.0;  // how long a pickup shows
 constexpr double kBlowS = 0.1;    // how long the blow just taken lights its field
+
+// Quake II's nine by the numbers they have in Quake III Arena's rules (`hud::Status::lent`, none
+// first): the ammunition's icon each shows.
+constexpr int16_t kLentAmmo[] = {kNone,    kNone,    kBullets, kShells, kGrenades,
+                                 kRockets, kBullets, kSlugs,   kCells,  kCells};
 
 int16_t clamp16(int v) { return static_cast<int16_t>(std::clamp(v, -32768, 32767)); }
 
@@ -249,6 +264,16 @@ hud::Status worn_status(const server::Q2Server& sq, double t) {
     s.keyed.carried |= 1u << (k + 1);
     if (have < 0 || have >= server::sq_own_cost(k, b.ours)) s.keyed.ready |= 1u << (k + 1);
   }
+  if (b.worn != server::SqArsenal::own) {
+    const int first = server::sq_arsenal_first(b.worn);
+    s.lent.set = true;
+    s.lent.in_hand = w >= first && w < first + server::sq_arsenal_size(b.worn) ? w - first + 1 : 0;
+    for (int k = 0; k < server::sq_arsenal_size(b.worn); k++) {
+      const server::SqAmmo rounds = server::kSqWeapons[size_t(first + k)].ammo;
+      s.lent.ammo[size_t(k) + 1] = rounds == SqAmmo::none ? -1 : ammo(rounds);
+      if (server::sq_holds(b, first + k)) s.lent.carried |= 1u << (k + 1);
+    }
+  }
   const double now = sq.level_time;
   const auto left = [now](double until) { return until > now ? until - now : 0.0; };
   s.power_s[size_t(hud::Power::damage)] = left(p.quad_until);
@@ -258,13 +283,25 @@ hud::Status worn_status(const server::Q2Server& sq, double t) {
   return s;
 }
 
+namespace {
+
+// The name and the picture of what he took last; none for a thing of another game's.
+profiles::ThingLabel picked_label(const hud::Status& st) {
+  const profiles::ThingLabel label = profiles::thing_label(st.picked_model, 0);
+  return label.icon.starts_with("pics/") ? label : profiles::ThingLabel{};
+}
+
+}  // namespace
+
 std::array<int16_t, hud::kLayoutStats> worn_stats(const hud::Status& st, bool match) {
   std::array<int16_t, hud::kLayoutStats> s{};
   s[0] = kHealth;
   s[1] = clamp16(st.health);
-  if (const int16_t icon = ammo_icon(st.weapon); icon != kNone) {
+  const auto lent = static_cast<size_t>(std::max(st.lent.in_hand, 0));
+  const bool nine = st.lent.set && lent < std::size(kLentAmmo);
+  if (const int16_t icon = nine ? kLentAmmo[lent] : ammo_icon(st.weapon); icon != kNone) {
     s[2] = icon;
-    s[3] = clamp16(st.ammo_for(st.weapon));
+    s[3] = clamp16(nine ? st.lent.ammo[lent] : st.ammo_for(st.weapon));
   }
   if (st.armour > 0 && st.armour_class != hud::ArmourClass::none) {
     s[4] = static_cast<int16_t>(kJacket + static_cast<int>(st.armour_class) - 1);
@@ -278,6 +315,11 @@ std::array<int16_t, hud::kLayoutStats> worn_stats(const hud::Status& st, bool ma
   if (latest >= 0) {
     s[7] = static_cast<int16_t>(kGunFirst + latest);
     s[8] = static_cast<int16_t>(kItemNames + latest);
+  }
+  // Anything else he took, by its own name and icon.
+  if (st.picked_at_s > 0 && st.t - st.picked_at_s < kPickupS && !picked_label(st).name.empty()) {
+    s[7] = kPicked;
+    s[8] = static_cast<int16_t>(kItemNames + hud::kGuns);
   }
   constexpr std::pair<hud::Power, int16_t> kPowers[] = {
       {hud::Power::damage, kQuad}, {hud::Power::shield, kInvulnerable}, {hud::Power::suit, kSuit}};
@@ -311,7 +353,16 @@ void run_worn_bar(Q2Bar& bar, const hud::Status& st, bool match, int64_t frame, 
   in.height = height / scale;
   in.frame = frame;
   in.self = 0;
-  in.string = [](const void*, int index) -> std::string_view {
+  const profiles::ThingLabel picked = picked_label(st);
+  in.ctx = &picked;
+  in.string = [](const void* context, int index) -> std::string_view {
+    const auto& taken = *static_cast<const profiles::ThingLabel*>(context);
+    if (index == hud::kLayoutImages + kPicked) {
+      std::string_view icon = taken.icon;
+      icon.remove_prefix(std::min(icon.size(), std::string_view("pics/").size()));
+      return icon.substr(0, icon.rfind('.'));
+    }
+    if (index == kItemNames + hud::kGuns) return taken.name;
     if (index >= hud::kLayoutImages && index < hud::kLayoutImages + 256)
       return worn_image(index - hud::kLayoutImages);
     if (index >= kItemNames && index < kItemNames + hud::kGuns)
