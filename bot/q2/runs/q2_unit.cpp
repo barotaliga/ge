@@ -82,7 +82,7 @@ constexpr double kForgetFailed_s = 3;
 // has given up on.
 struct Breaking {
   int at = -1;
-  double since = 0;
+  double since = 0, last = -1e9;  // when he began on it, and when he last was at it
   std::vector<int> left;
 };
 
@@ -199,7 +199,16 @@ constexpr float kBreakReach = 192;
 constexpr float kBodyReach = 80;
 constexpr float kBodyAhead = 32;
 constexpr double kBreakGiveUp_s = 5;
-constexpr float kOnLift = 8;  // his feet this near a lift's top: he rides it
+constexpr double kBreakGap_s = 0.5;  // off it for longer he begins anew
+constexpr float kOnLift = 8;         // his feet this near a lift's top: he rides it
+
+// Whether the weapon in the player's hand bursts where it lands.
+bool throws_blasts(const sv::Q2Server& q, int slot) {
+  const int w = q.players[static_cast<size_t>(slot)].hand.weapon;
+  return w == int(sv::SqWeapon::hand_grenade) || w == int(sv::SqWeapon::grenade_launcher) ||
+         w == int(sv::SqWeapon::rocket_launcher) || w == int(sv::SqWeapon::phalanx) ||
+         w == int(sv::SqWeapon::bfg);
+}
 
 bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breaking& br, double now,
                sh::MoveCmd& cmd) {
@@ -243,8 +252,12 @@ bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breakin
          e.health >= sb::kToughPane || named_only))
       continue;
     const sh::Vec3f lo = e.origin + e.mins, hi = e.origin + e.maxs;
-    if (body && (!moving || box_hi.x <= lo.x || box_lo.x >= hi.x || box_hi.y <= lo.y ||
-                 box_lo.y >= hi.y || box_hi.z <= lo.z || box_lo.z >= hi.z))
+    // (One he is at stays his over the commands his keys are up for: he took his launcher out
+    // again.)
+    const bool at_it = static_cast<int>(i) == br.at && now - br.last < kBreakGap_s;
+    if (body && !at_it &&
+        (!moving || box_hi.x <= lo.x || box_lo.x >= hi.x || box_hi.y <= lo.y || box_lo.y >= hi.y ||
+         box_hi.z <= lo.z || box_lo.z >= hi.z))
       continue;  // not in the way he means to go
     // Its nearest point to his eye, kept 4 units inside its edges so the line meets its face.
     const auto in = [](float v, float a, float b) {
@@ -265,11 +278,8 @@ bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breakin
     nearest = d;
     aim = p;
   }
-  if (best < 0) {
-    br.at = -1;
-    return false;
-  }
-  if (best != br.at) {
+  if (best < 0) return false;
+  if (best != br.at || now - br.last > kBreakGap_s) {
     br.at = best;
     br.since = now;
   } else if (now - br.since > kBreakGiveUp_s) {
@@ -277,10 +287,18 @@ bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breakin
     br.at = -1;
     return false;
   }
+  br.last = now;
   float yaw = 0, pitch = 0;
   sh::aim_angles(eye, aim, yaw, pitch);
   cmd.angles = {pitch, yaw, 0};
   cmd.forward = cmd.side = 0;
+  // Not with a launcher in hand: its blast this near throws him off what he stands on (mine4's
+  // ledge over the lava, a dead soldier lying on it). The first weapon, which he always has.
+  if (throws_blasts(q, ent - 1)) {
+    cmd.impulse = 1;
+    cmd.buttons &= ~sh::kButtonAttack;
+    return true;
+  }
   cmd.buttons |= sh::kButtonAttack;
   return true;
 }

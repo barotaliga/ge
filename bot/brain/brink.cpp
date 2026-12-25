@@ -161,7 +161,7 @@ bool over_harm(const Server& sv, Vec3f from, Vec3f to, int me, const NavGraph* g
 }
 
 bool fall_into_harm(const Server& sv, Vec3f origin, Vec3f velocity, float ground, int me,
-                    const NavGraph* g) {
+                    const NavGraph* g, float drop) {
   // A lighter gravity's fall lasts longer, by the root of it (space's, an eighth: over the edge at
   // a run he was still in the air after the usual second, and nothing had held him).
   const float gravity = g != nullptr && g->move.gravity > 0 ? g->move.gravity : kGravity;
@@ -203,7 +203,7 @@ bool fall_into_harm(const Server& sv, Vec3f origin, Vec3f velocity, float ground
     const HullTrace d = trace_move(sv, p, kPlayerMins, kPlayerMaxs, {p.x, p.y, p.z + v.z * kFly_dt},
                                    kTraceNoMonsters, me);
     p = d.endpos;
-    if (harm_at(sv, g, p)) return true;
+    if (harm_at(sv, g, p) || (drop > 0 && p.z < origin.z - drop)) return true;
     if (d.fraction < 1 && d.plane.normal.z >= kFloorZ) {
       if (flew && ground < kLandRun) ground = kLandRun;
       flew = false;
@@ -335,7 +335,8 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
       const Vec3f half{(origin.x + to.x) / 2, (origin.y + to.y) / 2, origin.z};
       out.run_in = over_harm(sv, origin, half, me, &g) && !nav_on_mover_top(movers, half);
     }
-    if (!out.run_in && fly && fall_into_harm(sv, origin, velocity, ahead, me, &g))
+    if (!out.run_in && (fly || hand.drop > 0) &&
+        fall_into_harm(sv, origin, velocity, ahead, me, &g, hand.drop))
       out.run_in = out.fall_in = true;
     if (out.run_in) {
       const float along = wx * vx + wy * vy;

@@ -99,6 +99,10 @@ struct Want {
 // sent it up again, and he circled on it over nodes 128 under him for nine minutes.)
 size_t off_raised_lift(const Pilot& p, const PilotSense& s);
 
+// (pilot_ride.cpp) Going up on a lift he did not ask for, his way on under him (mine4: a fall down
+// its shaft started it, he walked on along the floor's route up there and off into the lava): he
+// stands still till it stops. A campaign's.
+bool lifted_off_his_way(const Pilot& p, const PilotSense& s, float dt);
 // (pilot_ride.cpp) Carried on `l`'s mover toward its top node `B`: the keys that keep him on it,
 // into `w`; what for (null: he stands still).
 const char* ride_along(const Pilot& p, const PilotSense& s, const NavLink& l, Vec3f B, Want& w);

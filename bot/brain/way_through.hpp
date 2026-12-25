@@ -403,6 +403,15 @@ struct WayThrough {
     double tick = 0, quiet_since = 0, since = 0, again = 0;
     int32_t place = -1;  // the node he steps back to; -1: not stepping back
   } back;
+  std::vector<int32_t>
+      parked;  // the crates resting against a lift's only button (way_parked_calls)
+  // The monster he shoots before a jump over a pit that kills (way_fallback.hpp `way_shoot_first`):
+  // its health when last seen to fall and since when, and until when none is waited for.
+  struct ShootFirst {
+    int ent = -1;
+    float health = 0;
+    double since = 0, again = 0;
+  } shoot_first;
   int tend_ent = -1;  // and the one he takes between fights (way_tend.hpp), since its last plan
   double tend_tick = 0;
   // The last one gone to and when, and how often he fell off the way to each: twice, and it is

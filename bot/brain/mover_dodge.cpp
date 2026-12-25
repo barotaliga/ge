@@ -254,8 +254,13 @@ bool mover_dodge(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cm
   const Pilot& p = f.bot.pilot.pilot;
   if (!f.features[Feature::moverdodge] || p.g == nullptr || p.crushing) return false;
   const sh::Edict& self = s.sv.edicts[static_cast<size_t>(me)];
-  if ((self.flags & sh::kFlagOnGround) == 0 || self.waterlevel > 1 || p.mode == PilotMode::ride ||
-      p.mode == PilotMode::jump || p.mode == PilotMode::air)
+  if (self.waterlevel > 1 || p.mode == PilotMode::ride) return false;
+  // Off his feet he is let fly, unless he is on his way out of a lane: a dip or a sill in it lifts
+  // him for a moment (mine4's passage, half in it he was turned back up the hall by his own way
+  // and the driller had him).
+  if (((self.flags & sh::kFlagOnGround) == 0 || p.mode == PilotMode::jump ||
+       p.mode == PilotMode::air) &&
+      t >= f.lane_until)
     return false;
   // How long he runs before something stops him, a monster too (e1m6: the slab came up behind him
   // while he pressed on into an ogre in the passage, and it crushed him from 72 health).

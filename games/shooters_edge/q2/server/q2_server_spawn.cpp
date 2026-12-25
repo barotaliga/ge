@@ -466,7 +466,6 @@ bool left_out(const Q2Server& s, int flags) {
          (k >= 2 && (flags & 0x400) != 0);
 }
 
-constexpr float kItemHalf = 15;            // an item's box, ±15 each way
 constexpr int kItemTargetsUsed = 0x10000;  // spawnflags: its first touch has fired its targets
 
 // The first entity of the map (in its order) with this `team`, of any kind.
@@ -501,7 +500,8 @@ void show_item(Q2Server& s, size_t i) {
 // Item `i` dropped up to `reach` units down onto the floor; removed, and said, if it starts in a
 // solid. Whether it found a floor.
 bool drop_item(Q2Server& s, size_t i, float reach) {
-  const sh::Vec3f mins{-kItemHalf, -kItemHalf, -kItemHalf}, maxs{kItemHalf, kItemHalf, kItemHalf};
+  const sh::Vec3f mins{-kSqItemHalf, -kSqItemHalf, -kSqItemHalf},
+      maxs{kSqItemHalf, kSqItemHalf, kSqItemHalf};
   Q2Entity& e = s.entities[i];
   const ge::classic::Q2Trace t =
       map_trace(s, e.origin, mins, maxs, e.origin - sh::Vec3f{0, 0, reach},
@@ -565,9 +565,9 @@ void touch_items(Q2Server& s, int slot) {
   for (size_t i = 0; i < s.entities.size(); i++) {
     Q2Entity& e = s.entities[i];
     if (e.item < 0 || e.hidden || e.gone || (e.spawnflags & 2) != 0) continue;  // NO_TOUCH
-    if (lo.x > e.origin.x + kItemHalf || hi.x < e.origin.x - kItemHalf ||
-        lo.y > e.origin.y + kItemHalf || hi.y < e.origin.y - kItemHalf ||
-        lo.z > e.origin.z + kItemHalf || hi.z < e.origin.z - kItemHalf)
+    if (lo.x > e.origin.x + kSqItemReach || hi.x < e.origin.x - kSqItemReach ||
+        lo.y > e.origin.y + kSqItemReach || hi.y < e.origin.y - kSqItemReach ||
+        lo.z > e.origin.z + kSqItemReach || hi.z < e.origin.z - kSqItemReach)
       continue;
     // The first touch by a player fires the item's targets and message, taken or not, once.
     if ((e.spawnflags & kItemTargetsUsed) == 0) {

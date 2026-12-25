@@ -665,6 +665,7 @@ bool way_closed_floors(WayThrough& w, const MapNav& nav, const ge::shooterbots::
   w.closed_from.clear();
   constexpr float kLeafSide = 14;
   constexpr float kStepOver = 18 + 1 - 24;  // a step above his feet, a door's box being 1 wider
+  constexpr float kClimb = 64;  // up more than a jump and nearly straight: a ladder's climb
   // Inside a leaf thicker than a person (e1m6's block pushed into the side room it empties), not
   // only across its middle.
   const auto within = [](sh::Vec3f at, sh::Vec3f lo, sh::Vec3f hi) {
@@ -693,6 +694,10 @@ bool way_closed_floors(WayThrough& w, const MapNav& nav, const ge::shooterbots::
           // Sunk to where he steps over it, it is no wall (e3m2's, down to a floor's height
           // before the plat behind it: he stood on the plat to the end).
           if (!c.flat && d.absmax.z <= std::max(n.origin.z, to.z) + kStepOver) continue;
+          // Nor is a ladder that slid up into place a wall across the climb it gives (ware1's, out
+          // of the pit under the train: climbed once, then left out, he stood below to the end).
+          const float across = dist({to.x, to.y, 0}, {n.origin.x, n.origin.y, 0});
+          if (l.mover == c.door && to.z - n.origin.z > kClimb && across < kClimb) continue;
           if (c.flat ? !way_through_floor(n.origin, to, d.absmin, d.absmax)
                      : !way_parts::crosses(n.origin, to, d.absmin, d.absmax) &&
                            !within(to, d.absmin - side, d.absmax + side))

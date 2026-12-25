@@ -162,6 +162,17 @@ TEST(what_fills_a_hall_is_run_ahead_of_and_left_by_the_passage) {
   CHECK(me.origin.y > 100);  // in the passage
 }
 
+// mine4's passage dips at its mouth: off his feet for a moment there, he keeps on out of the lane.
+TEST(off_his_feet_on_the_way_out_he_keeps_on) {
+  Floor x;
+  x.bench.sv.edicts[1].flags &= ~sh::kFlagOnGround;
+  sh::MoveCmd cmd;
+  CHECK(!x.step({200, 10, 32}, {-300, 0, 0}, cmd));  // a jump of his own is let fly
+  x.f->lane_until = 1;
+  CHECK(x.step({200, 10, 32}, {-300, 0, 0}, cmd));
+  CHECK(cmd.forward != 0 || cmd.side != 0);
+}
+
 // The sill is stepped over: read as a wall, he ran on past the passage to the hall's end.
 TEST(a_passage_with_a_sill_across_it_is_a_way_out) {
   for (const float start : {230.f, 250.f, 270.f})

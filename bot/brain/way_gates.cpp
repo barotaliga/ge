@@ -8,6 +8,7 @@
 #include "bot/brain/way_gates.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -748,6 +749,64 @@ void way_raised_walls(WayThrough& w, Fighter& f, const NavGraph& g, const BotVie
       if (st.button >= 0) f.button_spots[static_cast<size_t>(st.button)].doors.push_back(e);
     }
     return true;
+  });
+}
+
+bool way_call_blocked(const NavMover::Call& c, sh::Vec3f lo, sh::Vec3f hi) {
+  constexpr float kIn = 2;  // a box that only brushes him is no wall (an edict's is a unit wider)
+  constexpr float kHalf = 16;  // half a player's width
+  const sh::Vec3f mid = (c.lo + c.hi) * 0.5f, half = (c.hi - c.lo) * 0.5f;
+  const float deep = std::fabs(c.into.x) * half.x + std::fabs(c.into.y) * half.y;
+  const sh::Vec3f stood = mid - c.into * (deep + kHalf);
+  const sh::Vec3f along{c.into.y, -c.into.x, 0};
+  const float wide = std::fabs(along.x) * half.x + std::fabs(along.y) * half.y;
+  // Before its middle and before either end of it.
+  return std::ranges::all_of(std::array{-wide, 0.f, wide}, [&](float side) {
+    const sh::Vec3f at = stood + along * side;
+    return at.x + kHalf > lo.x + kIn && at.x - kHalf < hi.x - kIn && at.y + kHalf > lo.y + kIn &&
+           at.y - kHalf < hi.y - kIn && mid.z > lo.z - kHalf && mid.z < hi.z + kHalf;
+  });
+}
+
+void way_parked_calls(WayThrough& w, const NavGraph& g, const BotView& s) {
+  w.parked.clear();
+  for (const NavMover& m : g.movers) {
+    for (const NavMover::Call& c : m.calls) {
+      if (!c.beside) continue;
+      // Another button that sends the car the same way from there will do.
+      if (std::ranges::any_of(m.calls, [&](const NavMover::Call& o) {
+            return &o != &c && o.stop == c.stop && o.up == c.up;
+          }))
+        continue;
+      for (size_t k = 0; k < w.locked.size(); k++) {
+        const int32_t e = w.locked[k];
+        const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
+        if (e == m.ent || d.free || d.modelindex <= 0 || way_parts::locked_moved(w, s, k) ||
+            !way_call_blocked(c, d.absmin, d.absmax))
+          continue;
+        w.parked.push_back(e);
+        for (size_t a = 0; a < g.nodes.size(); a++) {
+          const NavNode& n = g.nodes[a];
+          if (n.mover != m.ent || n.stop != c.stop) continue;
+          for (int32_t li = n.first_link; li < n.first_link + n.links; li++) {
+            const NavLink& l = g.links[static_cast<size_t>(li)];
+            const NavNode& to = g.nodes[static_cast<size_t>(l.to)];
+            if (to.mover != m.ent || to.stop < 0 || to.stop == c.stop || c.up != (to.stop > c.stop))
+              continue;
+            const bool known = std::ranges::any_of(w.crossings, [&](const WayThrough::Crossing& x) {
+              return x.link == li && x.door == e;
+            });
+            if (!known) w.crossings.push_back({li, static_cast<int32_t>(a), e});
+          }
+        }
+      }
+    }
+  }
+}
+
+bool way_unparks(const WayThrough& w, const WayStep& st) {
+  return std::ranges::any_of(st.doors, [&](int d) {
+    return std::ranges::find(w.parked, static_cast<int32_t>(d)) != w.parked.end();
   });
 }
 

@@ -29,6 +29,7 @@ namespace {
 constexpr sh::Vec3f kDuckMins{-16, -16, -24}, kDuckMaxs{16, 16, 4};
 constexpr float kCrawlCell = 16;    // the crawl's grid, units
 constexpr int kCrawlCells = 1500;   // cells one crawl visits at most
+constexpr float kCrawlDrop = 224;   // a fall out of its end that costs him next to nothing, units
 constexpr float kCrawlSpeed = 100;  // ducked, units/s (the move's own crawl, less a little)
 
 }  // namespace
@@ -59,7 +60,8 @@ sh::HullTrace crawl_trace(const sh::MoveWorld& w, sh::Vec3f a, sh::Vec3f b, sh::
 
 namespace {
 
-// A crawl's step from `o` to the cell at (x, y): up a step, across ducked, down onto a floor.
+// A crawl's step from `o` to the cell at (x, y): up a step, across ducked, down onto a floor, a
+// fall away too where the duct ends high in a wall (ware1's, a flap over the hall with the cubes).
 bool crawl_step(const sh::MoveWorld& w, sh::Vec3f o, float x, float y, sh::Vec3f& to) {
   o.z += 0.25f;  // off the floor it stands on (a box touching a brush starts in it)
   // Straight across first (a roof that slopes down takes no step up), then up a step and across.
@@ -74,7 +76,7 @@ bool crawl_step(const sh::MoveWorld& w, sh::Vec3f o, float x, float y, sh::Vec3f
     const sh::HullTrace across = crawl_trace(w, u, {x, y, u.z}, kDuckMins, kDuckMaxs);
     if (across.startsolid || across.fraction < 1) continue;
     const sh::HullTrace down =
-        crawl_trace(w, across.endpos, {x, y, u.z - 64}, kDuckMins, kDuckMaxs);
+        crawl_trace(w, across.endpos, {x, y, u.z - kCrawlDrop}, kDuckMins, kDuckMaxs);
     if (down.startsolid || down.fraction >= 1 || down.plane.normal.z < 0.7f) continue;
     to = down.endpos;
     return true;
