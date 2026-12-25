@@ -277,7 +277,7 @@ bool Console::call_func(std::string_view name, const std::vector<std::string>& a
       }
       Entry e = std::move(buffer_.front());
       buffer_.pop_front();
-      dispatch(e);
+      run_entry(e);
       if (waiting_) {
         why = key + " has a wait or a sleep in it, and a function runs all at once";
         ok = false;
