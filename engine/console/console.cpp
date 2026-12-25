@@ -278,7 +278,8 @@ std::string Console::without_gone_settings(std::string_view text, const Origin& 
     at = end + 1;
     std::vector<std::string> w = tokenize(line);
     const bool seta = w.size() >= 2 && lower(w[0]) == "seta";
-    // A default the player chose (Cvar::default_chosen) is the only `set` a save writes.
+    // A save writes `set` for a default the player chose (Cvar::default_chosen) and for a game's own
+    // value he chose (cvar.hpp LEFTOVERS).
     const bool chosen = w.size() == 3 && w[0] == "set";
     if (chosen)
       if (Cvar* c = cvars_.find(w[1]); c != nullptr) c->default_chosen = true;

@@ -143,7 +143,7 @@ std::string range_words(const con::Cvar& v) {
 
 std::string row_text(const con::Cvar& v) {
   return v.name + " = \"" + v.value + "\"" +
-         (v.is_default() ? "" : "  (default \"" + v.game_default() + "\")") +
+         (v.is_default() && v.shipped_by.empty() ? "" : "  (" + con::default_text(v) + ")") +
          (v.help.empty() ? "" : "  " + v.help) + "\n";
 }
 
