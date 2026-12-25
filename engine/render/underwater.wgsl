@@ -15,7 +15,8 @@ struct Under {
   veil: vec4f,  // the veil's colour at the surface (white = a white face in daylight)
   look: vec4f,  // magnify, warp (of the height), warp rate (Hz), Snell's window on (1)
   tint: vec4f,  // rgb, mix
-  fog: vec4f,   // the fog's scale, the eye's adaptation (the veil's luma it lifts to; 0 off)
+  fog: vec4f,   // the fog's scale, the eye's adaptation (the veil's luma it lifts to; 0 off),
+                // the water its light came through over the depth at the eye (m)
   surface: vec4f,  // the surface at the eye (m), its slope dx, dz, 1 when the eye is under it
   motes: vec4f,    // the specks' share of cells, their radius (m), the lens plate's height (m)
   lit: vec4f,      // the room's share of the light, the caustics, the shafts, the tops
@@ -325,7 +326,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   let dist = scene_distance(uv);
 
   // The light down here: the day's, dimmed over the water above the eye.
-  let eye_depth = max(level - lens.y, 0.0);
+  let eye_depth = max(level - lens.y + under.fog.z, 0.0);
   let sun = sun_light(frame.eye.y, frame.eye.xz);
   let day = sun * max(frame.sun.y, 0.0) + sky_irradiance(vec3f(0.0, 1.0, 0.0));
   // Under a lit room the light in the water is the room's, the window's world among it.

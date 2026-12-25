@@ -741,9 +741,8 @@ takes over (`net_body`). When any of these hung on the nearest body, dm3's tunne
 green to dark blue between two steps, its pool's surface from flat to a mirror with it. A
 body beside the eye counts from nothing at its level to whole as far under it as the eye is beside it,
 so a shaft that falls from a high pool past a low one's surface (e1m4) takes the low water in softly.
-And some water has no surface at all (the few steps under a wall between two pools, a pipe's bend): no
-body is handed to the engine for it, and it was drawn dry. There the game says `kEyeInWater`, and the eye
-is in the nearest body whose water reaches as deep.
+An eye in water that no body stands for (a map may flood a place with no surface over it) is handed in as
+`kEyeInWater`: it is in the nearest body whose water reaches as deep, never in the air.
 
 Under a lit room (the "pool" look: `ambient`) the water's light is that of the surfaces round
 the eye, in a third of the water's hue, and the eye adapts to it (at most three times, and no more

@@ -11,5 +11,6 @@ nearness: the light in the water, the net of light, the mirror. Find it by views
 nearest "surface" and it never shows a pixel, so rank surfaces by what an occlusion query says is
 drawn, never by the box.
 
-Walk the way between two pools end to end, not only their middles: the leaves under a wall belong to no
-body, and the water vanished there for a few steps (`kEyeInWater`).
+Walk the way between two pools end to end, and stage the eye where a player can be: `se-client --views`
+takes the player's origin and the eye is 22 units higher, so a view set just under a passage's roof looks
+out of the wall, dry or flatly tinted, which is no fault.
