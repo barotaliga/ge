@@ -32,6 +32,8 @@ bool loaded(const Stats& st, const BotWeapon& w) {
   return (st.items & w.bit) != 0 && ammo_of(st, w.ammo) >= w.cost;
 }
 
+bool endless(const BotWeapon& w) { return w.ammo < 0 && w.curve != WeaponCurve::blade; }
+
 NetArms net_arms(const Stats& st) {
   NetArms a;
   a.known = true;

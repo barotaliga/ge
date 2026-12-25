@@ -6,6 +6,7 @@
 // ge:skill shooterbots bots testing
 #include "bot/brain/beams.hpp"
 
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -371,4 +372,47 @@ TEST(one_that_only_stings_is_walked_through) {
   cmd.forward = 400;
   h.bench.ent(1).velocity = {300, 0, 0};
   CHECK(!sb::beams_hold(h.seen, sb::BotView(h.view), 1, true, 1, cmd));
+}
+
+// boss1's plate: a beam goes round it once in 3 s, a thousand health a touch.
+TEST(a_beam_that_swings_is_watched_for_a_round_and_gone_past_behind_it) {
+  Hall h;
+  const auto end_at = [](double t) {  // round a square 64 wide about (160, 0), a quarter each 0.8 s
+    const double round = std::fmod(t, 3.2) / 0.8;
+    const int side = static_cast<int>(round);
+    const float u = static_cast<float>(round - side) * 64 - 32;
+    const sh::Vec3f ends[4] = {{160 + u, 32, 0}, {192, -u, 0}, {160 - u, -32, 0}, {128, u, 0}};
+    return ends[side];
+  };
+  const auto light = [&](double t) {
+    sh::WorldEntity& w = h.view.world.entities[static_cast<size_t>(h.laser)];
+    w.origin = {160, 0, 400};
+    w.beam_end = end_at(t);
+  };
+  sh::Edict& he = h.bench.ent(1);
+  he.origin = {96, 0, 24};
+  he.flags |= sh::kFlagOnGround;
+  int waits = 0, goes = 0;
+  // He watched it go round from where he came in sight of it. Then, before it with his key held on,
+  // he goes only while the beam is well past the side he goes in by.
+  for (int i = 0; i < 70; i++) {
+    const double t = i * 0.1;
+    light(t);
+    h.note(t);
+    if (t < 3.5) continue;
+    sh::MoveCmd cmd;
+    cmd.forward = 400;
+    const bool held = sb::beams_hold(h.seen, sb::BotView(h.view), 1, true, t, cmd);
+    if (held) {
+      CHECK(cmd.forward <= 0);
+      waits++;
+      continue;
+    }
+    // Not on the west side in front of him as he crosses it.
+    const sh::Vec3f there = end_at(t + 0.25);
+    CHECK_MSG(there.x > 128 || std::fabs(there.y) > 24, "he went at " + std::to_string(t));
+    goes++;
+  }
+  CHECK(waits > 10 && goes > 3);
+  CHECK(sb::beam_links(h.g, h.seen.beams).empty());  // it shuts no way
 }

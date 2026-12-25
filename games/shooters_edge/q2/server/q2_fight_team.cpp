@@ -71,6 +71,10 @@ float fight_fov(const Q2Server& s, int slot) {
   return fov < 1 ? 1 : fov > 160 ? 160 : fov;
 }
 
+int fight_hand(const Q2Server& s, int slot) {
+  return static_cast<int>(std::strtol(info(s, slot, "hand").c_str(), nullptr, 10));
+}
+
 void fight_bury(Q2Server& s, int slot) {
   const Q2Player& p = s.players[slot];
   if (p.alive || p.gibbed || p.died_at <= 0) return;
