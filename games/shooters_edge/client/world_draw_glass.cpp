@@ -63,10 +63,11 @@ int level_of(const WorldDraw& f) {
   return f.picture != nullptr ? int(std::lround(std::clamp(f.picture->glass, 1.0, 3.0))) : 0;
 }
 
-// warm_portals: how far off a teleporter its eye stands, and the frames it takes: a kept room's six
-// faces, one a frame, then its softening.
+// warm_portals: how far off a teleporter its eye stands, the time between its frames, and the
+// frames a face takes past its stands' own: the first splash, and the water once more with it in
+// the air.
 constexpr double kWarmEyeM = 1.5, kWarmStepS = 0.03;
-constexpr int kWarmPortalFrames = 8;
+constexpr uint32_t kWarmFrames = 2;
 
 // A blast beside a teleporter's water pushes the whole of it in.
 constexpr double kBlastM = 2.5, kBlastPush = 3.2, kBlastWide = 0.4;
@@ -175,27 +176,47 @@ void encode_world_portals(WorldDraw& f, wgpu::CommandEncoder& e) {
 void warm_portals(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view) {
   if (!f.portals || f.portals->pools.empty()) return;
   GE_ZONE("load.portals");
-  const ge::glass::Sheet& s = f.glass->windows.plan.sheets[f.portals->pools.front().front];
-  const double off = std::max(s.round[0], s.round[1]) + kWarmEyeM;
-  const ge::core::Vec3 &m = s.middle, &n = s.normal;
-  view.eye[0] = m.x + n.x * off, view.eye[1] = m.y + n.y * off, view.eye[2] = m.z + n.z * off;
-  view.heading = std::atan2(-n.x, -n.z);
-  view.pitch = -std::atan2(n.y, std::hypot(n.x, n.z));
+  const ba::BspGlass* const made = f.glass.get();
+  gr::Glass& glass = f.glass->glass;
+  // Every teleporter's faces, as far as there are rooms to keep what they mirror.
+  std::vector<uint32_t> faces;
+  uint32_t stands = 0;
+  for (const gr::PortalWater::Pool& p : f.portals->pools)
+    for (const int face : {int(p.front), p.back}) {
+      if (face < 0 || stands >= glass.settings.rooms) continue;
+      faces.push_back(uint32_t(face));
+      stands += f.glass->windows.plan.sheets[size_t(face)].stands;
+    }
   PortalEvents told;
-  PortalCrossing c;  // somebody comes out of it: its drops are drawn too
-  c.at[0] = m.x, c.at[1] = m.y, c.at[2] = m.z;
-  c.way[0] = 5 * n.x, c.way[1] = 5 * n.y, c.way[2] = 5 * n.z;
-  c.leaving = true;
-  told.crossings.push_back(c);
   const int cubes = std::exchange(f.warm_cubes, 0);
+  const int one_by_one = std::exchange(glass.settings.faces_a_frame, 6);
   f.warm_water = &told;
-  for (int i = 0; i < kWarmPortalFrames; ++i) {
-    draw_world(d, f, view, FxFrame{}, nullptr, 0, ge::ui::DrawList{}, {});
-    if (f.models.portals == nullptr) break;  // not drawn as water in this look
-    told.clear();
+  for (const uint32_t face : faces) {
+    const ge::glass::Sheet& s = f.glass->windows.plan.sheets[face];
+    const double off = std::max(s.round[0], s.round[1]) + kWarmEyeM;
+    const ge::core::Vec3 &m = s.middle, &n = s.normal;
+    view.eye[0] = m.x + n.x * off, view.eye[1] = m.y + n.y * off, view.eye[2] = m.z + n.z * off;
+    view.heading = std::atan2(-n.x, -n.z);
+    view.pitch = -std::atan2(n.y, std::hypot(n.x, n.z));
+    PortalCrossing c;  // somebody comes out of it: its drops are drawn too
+    c.at[0] = m.x, c.at[1] = m.y, c.at[2] = m.z;
+    c.way[0] = 5 * n.x, c.way[1] = 5 * n.y, c.way[2] = 5 * n.z;
+    c.leaving = true;
+    told.crossings.push_back(c);
+    const uint32_t frames = s.stands + kWarmFrames;
+    for (uint32_t i = 0; i < frames && f.glass.get() == made; ++i) {
+      draw_world(d, f, view, FxFrame{}, nullptr, 0, ge::ui::DrawList{}, {});
+      told.clear();
+    }
+    // Not drawn as water in this look, or the panes were made anew at another level.
+    if (f.models.portals == nullptr || f.glass.get() != made) break;
   }
   f.warm_water = nullptr;
   f.warm_cubes = cubes;
+  if (f.glass.get() != made) return;
+  glass.settings.faces_a_frame = one_by_one;
+  // Rooms never looked at again are kept as the first frame that wants them sees them.
+  if (glass.settings.refresh_frames <= 0) std::ranges::fill(glass.kept, gr::Glass::Kept{});
   gr::set_portals(*f.portals, f.glass->windows.plan);  // the splash forgotten: lying still
 }
 
@@ -255,7 +276,9 @@ bool prepare_world_glass(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
       const ge::camera::Vec3 at = engine_point(p.origin);
       bodies.push_back({at.x, at.y, at.z});
     }
-  const bool own = fx.has_self && f.picture->draw_entities && !f.from_above;
+  // A warm-up asks for the figures' mirror too, so its pictures are there before anybody looks.
+  const bool own =
+      f.warm_water != nullptr || (fx.has_self && f.picture->draw_entities && !f.from_above);
   ba::prepare_bsp_glass(d, f.bsp, *f.glass, view, f.staged,
                         std::span<const gr::GlassLamp>(lamps.data(), lit), bodies, own);
   return f.glass->glass.mirror.on;
