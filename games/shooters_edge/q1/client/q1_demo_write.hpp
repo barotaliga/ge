@@ -92,6 +92,8 @@ struct MatchScript {
   std::vector<std::pair<int, std::string>> printed;
 };
 std::vector<uint8_t> write_multiview_match(const MatchScript& script);
+// The game's sample (`ClientModule::sample_recording`): two players walking for a second.
+std::vector<uint8_t> q1_sample_recording();
 // The highlight finder's match: 30 s at 20 frames a second on `map` (laid out in the fixture
 // halls' rooms), four players, slot 0 the one to watch. At 5 s one rocket kills two (slots 1 and
 // 2); at 10 s a rocket flies 1019 units to kill slot 3; at 15 s slot 1 is gibbed in mid-jump by a

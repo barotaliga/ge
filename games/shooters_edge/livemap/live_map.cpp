@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <set>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -23,6 +24,8 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_highlights.hpp"
+#include "shooters_edge/client/demo_players.hpp"
+#include "shooters_edge/livemap/pawn.hpp"
 #include "ui/font.hpp"
 #include "ui/paint.hpp"
 
@@ -156,6 +159,22 @@ int art_of(LiveMap& lm, const std::string& name, const std::string& look = "") {
   return id;
 }
 
+// The pawn's entry in `colour`, built the first time it is asked for.
+int pawn_of(LiveMap& lm, uint32_t colour) {
+  const std::string key = "#pawn/" + std::to_string(colour);
+  if (const auto found = lm.model_of.find(key); found != lm.model_of.end()) return found->second;
+  auto a = std::make_unique<LiveMap::Art>();
+  a->box = pawn_mesh(colour);
+  a->pawn = a->ok = true;
+  for (size_t i = 0; i + 2 < a->box.pos.size(); i += 3)
+    a->radius =
+        std::max(a->radius, float(std::hypot(a->box.pos[i], a->box.pos[i + 1], a->box.pos[i + 2])));
+  const int id = int(lm.models.size());
+  lm.models.push_back(std::move(a));
+  lm.model_of[key] = id;
+  return id;
+}
+
 // The atlas's cell holding `key`, drawn now when it holds none and the frame's budget allows;
 // -1 when it waits.
 int figure_cell(LiveMap& lm, const FigureKey& key) {
@@ -167,7 +186,8 @@ int figure_cell(LiveMap& lm, const FigureKey& key) {
   const LiveMap::Art& a = *lm.models[size_t(key.model)];
   // The figure at the key's size: its radius fits the cell's middle.
   const double ppu = (double(key.size) - 4) / (2.0 * a.radius);
-  const Mesh mesh = a.small_map ? a.box : art_mesh(a.art, key.frame, key.skin, key.top, key.bottom);
+  const Mesh mesh =
+      a.small_map || a.pawn ? a.box : art_mesh(a.art, key.frame, key.skin, key.top, key.bottom);
   if (mesh.idx.empty()) return -1;
   const ui::Image img = draw_figure(mesh, key.size, double(key.yaw) * 360.0 / kYawSteps,
                                     double(key.pitch) * 360.0 / kYawSteps,
@@ -349,8 +369,9 @@ Figure figure_of(LiveMap& lm, const Place& pl, const cl::DemoEntity& e, int art,
   size = std::clamp((size + 3) / 4 * 4, 12, kCell);
   FigureKey key;
   key.model = art;
-  key.frame = a.small_map ? 0 : frame_index(a.art, e.frame, now);
-  key.skin = a.small_map ? 0 : e.skin;
+  const bool one_shape = a.small_map || a.pawn;
+  key.frame = one_shape ? 0 : frame_index(a.art, e.frame, now);
+  key.skin = one_shape ? 0 : e.skin;
   key.top = top;
   key.bottom = bottom;
   key.yaw = int(std::lround(frac(yaw / 360.0) * kYawSteps)) % kYawSteps;
@@ -458,12 +479,31 @@ bool from_q2(const cl::DemoState& s) {
   return s.format == cl::DemoFormat::q2 || s.format == cl::DemoFormat::q2_multiview;
 }
 
-bool playing(const cl::DemoState& s, int slot) {
-  if (slot < 0 || slot >= 32) return false;
-  if (s.players.size() > size_t(slot))
-    return !s.names[size_t(slot)].empty() && !s.spectator[size_t(slot)] &&
-           s.players[size_t(slot)].model > 0;
-  return false;
+// Each slot's side as a colour for its pawn: a side the games name (red, blue, axis, allies), else
+// the pants' colour where the game has a palette, else one of four by the team's place among the
+// frame's teams; no team, a pale neutral.
+uint32_t pawn_colour(const LiveMap& lm, const cl::DemoState& s, int slot) {
+  const std::string& team = s.teams[size_t(slot)];
+  if (const uint32_t named = side_colour(team); named != kNoSide) return named;
+  if (lm.palette.size() >= 768) {
+    const ui::Color c = team_colour(lm.palette, s.bottom[size_t(slot)]);
+    const auto byte = [](float v) { return uint32_t(std::lround(v * 255)); };
+    return byte(c.r) << 16 | byte(c.g) << 8 | byte(c.b);
+  }
+  if (team.empty()) return kNoSide;
+  std::set<std::string> before;  // the teams named earlier in the alphabet
+  for (const std::string& t : s.teams)
+    if (!t.empty() && t < team) before.insert(t);
+  return kSideColours[before.size() % kSideColours.size()];
+}
+
+// The colour a player's name takes: his pants' where the game has a palette, else his side's.
+ui::Color player_colour(const LiveMap& lm, const cl::DemoState& s, int slot) {
+  if (lm.palette.size() >= 768) return team_colour(lm.palette, s.bottom[size_t(slot)]);
+  ui::Color c = rgb(pawn_colour(lm, s, slot));
+  // Lifted toward white so it reads on the floors.
+  c.r = 0.35f + 0.65f * c.r, c.g = 0.35f + 0.65f * c.g, c.b = 0.35f + 0.65f * c.b;
+  return c;
 }
 
 }  // namespace
@@ -596,7 +636,7 @@ int next_followed(const cl::DemoState& s, int from, int dir) {
   dir = dir < 0 ? -1 : 1;
   for (int i = 1; i <= 32; ++i) {
     const int slot = ((from < 0 ? (dir > 0 ? -1 : 0) : from) + dir * i + 64) % 32;
-    if (playing(s, slot)) return slot;
+    if (cl::can_follow(s, slot)) return slot;
   }
   return -1;
 }
@@ -611,6 +651,7 @@ void draw_live_map(LiveMap& lm, const cl::DemoState& s, const LiveView& v, ui::D
   const Plate& p = *lm.plate;
   ++lm.frames;
   lm.drawn_this_frame = 0;
+  lm.players_shown = 0;
   const double now = v.now_s;
   // A seek back: what was running is forgotten.
   if (lm.last_now >= 0 && now < lm.last_now - 0.5) {
@@ -733,32 +774,38 @@ void draw_live_map(LiveMap& lm, const cl::DemoState& s, const LiveView& v, ui::D
   // The players.
   int followed = -1;
   for (int slot = 0; slot < 32; ++slot) {
-    if (!playing(s, slot)) continue;
-    const cl::DemoEntity& e = s.players[size_t(slot)];
-    const std::string& name = s.models[size_t(std::min<int>(e.model, int(s.models.size()) - 1))];
-    if (name.empty()) continue;
-    // Quake II's players wear their look (its model 255, "the client's own"); Quake's
-    // wear their shirt and pants on the player's skin.
+    cl::DemoEntity e;
+    if (!cl::player_stands(s, slot, e)) continue;
+    // The game's own model where it names one the map can draw. Quake II's players wear their look
+    // (its model 255, "the client's own"); Quake's wear their shirt and pants on the player's skin.
+    const std::string name =
+        e.model > 0 && !s.models.empty()
+            ? s.models[size_t(std::min<int>(e.model, int(s.models.size()) - 1))]
+            : std::string();
     const bool q2 = from_q2(s);
-    const int art = art_of(lm, name, q2 ? s.looks[size_t(slot)] : std::string());
-    const bool colours = !q2 && name.find("player") != std::string::npos;
-    Figure f = figure_of(lm, pl, e, art, e.angles.y, 0, colours ? s.top[size_t(slot)] : -1,
-                         colours ? s.bottom[size_t(slot)] : -1, v, now, true);
+    int art = name.empty() ? -1 : art_of(lm, name, q2 ? s.looks[size_t(slot)] : std::string());
+    // Else a plain person in his side's colour, on his back when dead: no game's player is missing.
+    const bool pawn = art < 0 || !lm.models[size_t(art)]->ok;
+    if (pawn) art = pawn_of(lm, pawn_colour(lm, s, slot));
+    const bool colours = !pawn && !q2 && name.find("player") != std::string::npos;
+    Figure f = figure_of(lm, pl, e, art, e.angles.y, pawn && e.dead ? 90 : 0,
+                         colours ? s.top[size_t(slot)] : -1, colours ? s.bottom[size_t(slot)] : -1,
+                         v, now, true);
     f.slot = slot;
     f.opacity = e.dead ? 0.6f : 1;
-    if ((e.effects & kQuadGlow) != 0 && (e.effects & kShieldGlow) != 0) {
+    // A player without a model is of a game whose effect bits mean other things: no glow.
+    const int effects = e.model > 0 ? e.effects : 0;
+    if ((effects & kQuadGlow) != 0 && (effects & kShieldGlow) != 0) {
       f.glow = 0xd060ff;
       f.glow_a = 0.8f;
-    } else if ((e.effects & kQuadGlow) != 0) {
+    } else if ((effects & kQuadGlow) != 0) {
       f.glow = 0x4f8cff;
       f.glow_a = 0.8f;
-    } else if ((e.effects & kShieldGlow) != 0) {
+    } else if ((effects & kShieldGlow) != 0) {
       f.glow = 0xff4b4b;
       f.glow_a = 0.8f;
     }
-    if (f.size == 0) {  // no model: a dot in his colour
-      f.size = int(std::max(6.0, double(v.min_figure_px) * 0.5));
-    }
+    ++lm.players_shown;
     if (slot == v.follow) followed = int(figures.size());
     figures.push_back(f);
   }
@@ -848,8 +895,8 @@ void draw_live_map(LiveMap& lm, const cl::DemoState& s, const LiveView& v, ui::D
     if (f.cell >= 0) {
       draw_figure_box(dl, lm, f);
       if (f.covered) dotted_edge(dl, lm, f);  // under a bridge or a ledge, seen through
-    } else if (f.slot >= 0) {
-      const ui::Color c = team_colour(lm.palette, s.bottom[size_t(f.slot)]);
+    } else if (f.slot >= 0) {  // his figure waits for the next frame's budget: a dot meanwhile
+      const ui::Color c = player_colour(lm, s, f.slot);
       dl.rect({f.at.x - 3, f.at.y - 3, 6, 6}, {c.r, c.g, c.b, f.opacity}, 3);
     }
   }
@@ -860,7 +907,7 @@ void draw_live_map(LiveMap& lm, const cl::DemoState& s, const LiveView& v, ui::D
       const float size = std::clamp(float(f.size) * 0.3f, 10.0f, 15.0f);
       const std::string who = cl::player_name(s.names, f.slot);
       const float y = f.at.y + float(f.size) * 0.42f + size;
-      const ui::Color c = team_colour(lm.palette, s.bottom[size_t(f.slot)]);
+      const ui::Color c = player_colour(lm, s, f.slot);
       dl.text(ui::ui_font(), size, f.at.x + 1, y + 1, who, {0, 0, 0, 0.75f * f.opacity},
               ui::Align::center);
       dl.text(ui::ui_font(), size, f.at.x, y, who, {c.r, c.g, c.b, f.opacity}, ui::Align::center);
@@ -885,7 +932,7 @@ void draw_live_map(LiveMap& lm, const cl::DemoState& s, const LiveView& v, ui::D
     ++it;
   }
   // Following <name>, over the map.
-  if (v.follow >= 0 && playing(s, v.follow)) {
+  if (v.follow >= 0 && cl::can_follow(s, v.follow)) {
     const std::string text = following_text(s, v.follow);
     const ui::Rect& top = v.place.w > 0 ? v.area : pl.r;  // zoomed: over the screen, not the map
     const float size = std::clamp(top.h * 0.035f, 11.0f, 28.0f);

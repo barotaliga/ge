@@ -7,8 +7,8 @@
 //
 // With `--game` (`<basedir>/<game>`: the packs) and `--demo` (any recording the window plays) it is
 // that match on its own map; without, a small map compiled from a plan and a made-up moment on it
-// (three players with no models, so dots; a rocket's trail, an explosion, an item taken and its
-// timer), so it runs on any machine and its pictures feed the digest.
+// (three players with no models, so little people in their colours; a rocket's trail, an explosion,
+// an item taken and its timer), so it runs on any machine and its pictures feed the digest.
 //
 // ge:summary Lab: the live map of a recording, whole screen and in the corner, at chosen times
 // ge:keywords lab se-live-map live-map overview tv spectate demo figures follow corner-map
@@ -234,6 +234,7 @@ void run(gl::Lab& lab) {
       v.area = {0, 0, float(w), float(h) - hud_band};
       v.fill = true;
       v.names = true;
+      v.min_figure_px = std::max(18.0f, float(h) * 0.035f);  // as the window's whole screen
       v.links = lab.arg_num("links") != 0;
       v.timers = lab.arg_num("timers") != 0;  // demo_map_timers, off in the game by default
       v.follow = follow;
