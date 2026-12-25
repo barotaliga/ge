@@ -546,4 +546,23 @@ std::vector<Vec3f> way_round_lip(const Server& sv, const NavGraph& g, int me, Ve
   return way;
 }
 
+bool ramp_held(const Server& sv, const NavGraph& g, int me, Vec3f origin, MoveCmd& cmd) {
+  constexpr float kSteep = 0.9f;    // a floor's normal, up: less is steep
+  constexpr float kRampHarm = 160;  // harm this near under him, units
+  constexpr double kUpRamp = 200;
+  if (cmd.forward != 0 || cmd.side != 0 || !nav_harm_near(g, origin, kRampHarm)) return false;
+  const HullTrace tr = trace_move(sv, origin, kPlayerMins, kPlayerMaxs,
+                                  {origin.x, origin.y, origin.z - 4}, kTraceNoMonsters, me);
+  if (tr.fraction >= 1 || tr.startsolid || tr.plane.normal.z >= kSteep) return false;
+  const double yaw = cmd.angles.y * (core::kPi / 180.0);
+  const double c = core::libm::cos(yaw), n = core::libm::sin(yaw);
+  const double nx = tr.plane.normal.x, ny = tr.plane.normal.y;
+  const double len = std::sqrt(nx * nx + ny * ny);
+  if (!(len > 0)) return false;
+  const double ux = -nx / len, uy = -ny / len;
+  cmd.forward = static_cast<int16_t>(kUpRamp * (ux * c + uy * n));
+  cmd.side = static_cast<int16_t>(kUpRamp * (ux * n - uy * c));
+  return true;
+}
+
 }  // namespace ge::shooterbots

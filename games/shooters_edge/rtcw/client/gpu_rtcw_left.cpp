@@ -87,9 +87,10 @@ ba::PictureSource painted(ge::assets::Image image) {
   };
 }
 
-// `m` in one piece, wearing `image` under `name`.
+// `m` in one piece, wearing `image` under `name`; a solid shape shows its near side alone, or a
+// fading one would show itself twice.
 void dress(const ThingsRead& r, mo::Model&& m, const std::string& name, ge::assets::Image image,
-           bool lit, RtcwWornModel& out) {
+           bool lit, bool both_sides, RtcwWornModel& out) {
   mo::Surface whole;
   whole.name = "left";
   whole.materials = {name};
@@ -97,8 +98,9 @@ void dress(const ThingsRead& r, mo::Model&& m, const std::string& name, ge::asse
   whole.index_count = static_cast<uint32_t>(m.indices.size());
   m.surfaces = {whole};
   out.lod.levels = {std::move(m)};
-  out.look = g3::model_look(*r.scene, see_through(name, lit ? "lightingdiffuse" : "entity", true),
-                            painted(std::move(image)), out.lod, nullptr);
+  out.look =
+      g3::model_look(*r.scene, see_through(name, lit ? "lightingdiffuse" : "entity", both_sides),
+                     painted(std::move(image)), out.lod, nullptr);
 }
 
 std::string left_name(int kind, int picture) {
@@ -158,7 +160,7 @@ void RtcwLeftDrawn::read_model(const ThingsRead& r, int kind) {
     ge::assets::Image image;
     if (!rtcw_worn_picture(*r.files, m, image, skin)) continue;
     const int at = static_cast<int>(skin);
-    dress(r, mo::Model(m), left_name(kind, at), std::move(image), lit, models_[{kind, at}]);
+    dress(r, mo::Model(m), left_name(kind, at), std::move(image), lit, false, models_[{kind, at}]);
   }
 }
 
@@ -202,7 +204,7 @@ void RtcwLeftDrawn::read_sprite(const ThingsRead& r, int kind) {
     m.st = {0, 0, 1, 0, 1, 1, 0, 1};
     m.indices = {0, 1, 2, 0, 2, 3};
     const int at = static_cast<int>(n);
-    dress(r, std::move(m), left_name(kind, at), std::move(image), false, models_[{kind, at}]);
+    dress(r, std::move(m), left_name(kind, at), std::move(image), false, true, models_[{kind, at}]);
   }
 }
 

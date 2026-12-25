@@ -73,19 +73,23 @@ void RtcwHeldThings::read(const RtcwWornThings& worn) {
 
 // It is one model: its frames say what the hands do, and its shots leave its far end.
 void RtcwHeldThings::put_worn(const RtcwWornThing& worn, const RtcwHeldTold& told,
-                              const ge::morph::TagPose& at, int32_t now_ms) {
+                              const ge::morph::TagPose& at, int32_t now_ms, bool between,
+                              bool bare) {
+  // A flash parked behind the eye would sweep through the hand between two frames.
+  between = between && (bare || !worn.bare.has());
   const RtcwWornLook& look = *worn.look;
+  const ge::gen3::LodModel& model = (bare && worn.bare.has() ? worn.bare : worn.view).lod;
   const int32_t since = told.shot_at_ms > 0 ? now_ms - told.shot_at_ms : -1;
   const RtcwHeldPiece piece{
-      .model = &worn.view.lod,
+      .model = &model,
       .part = "gun",
       .frames = rtcw_worn_hand_frames(
-          look.hand, told, now_ms, static_cast<int>(worn.view.lod.levels[0].frames.size()), hand_),
+          look.hand, told, now_ms, static_cast<int>(model.levels[0].frames.size()), hand_, between),
       .at = at};
   ge::morph::TagPose tip;
   pose_.muzzle = pose_.brass = at;
-  if (ge::morph::tag_between(worn.view.lod.levels[0], "tag_flash", piece.frames.from,
-                             piece.frames.to, piece.frames.part, &tip))
+  if (ge::morph::tag_between(model.levels[0], "tag_flash", piece.frames.from, piece.frames.to,
+                             piece.frames.part, &tip))
     pose_.muzzle = ge::morph::hung_on(at, tip);
   pose_.pieces.assign(1, piece);
   constexpr int32_t kFlashMs = 30;  // as long as this game's own
@@ -103,7 +107,7 @@ void RtcwHeldThings::put_worn(const RtcwWornThing& worn, const RtcwHeldTold& tol
 }
 
 bool RtcwHeldThings::step(const RtcwHeldTold& told, const ThingsFrame& f, int32_t now_ms,
-                          const RtcwWornThing* worn) {
+                          const RtcwWornThing* worn, bool bare) {
   drawn_ = false;
   worn_ = nullptr;
   if (told.weapon <= 0 || size_t(told.weapon) >= weapons_.size()) return false;
@@ -133,7 +137,8 @@ bool RtcwHeldThings::step(const RtcwHeldTold& told, const ThingsFrame& f, int32_
     sway.offset[2] += float(set->gun_units[1]);
   }
   if (worn != nullptr && worn->view.has()) {
-    put_worn(*worn, told, rtcw_held_place(told.weapon, sway), now_ms);
+    put_worn(*worn, told, rtcw_held_place(told.weapon, sway), now_ms, set == nullptr || set->lerp,
+             bare);
     drawn_ = true;
     return true;
   }
@@ -161,7 +166,9 @@ void RtcwHeldThings::add(const RtcwHeldTold& told, const ThingsFrame& f, g3::Mes
     if (worn_ == nullptr)
       on.look = &look->second;
     else
-      on.look = p.model == &worn_->flash.lod ? &worn_->flash.look : &worn_->view.look;
+      on.look = p.model == &worn_->flash.lod  ? &worn_->flash.look
+                : p.model == &worn_->bare.lod ? &worn_->bare.look
+                                              : &worn_->view.look;
     on.before = p.frames.from;
     on.frame = p.frames.to;
     on.back = 1 - p.frames.part;

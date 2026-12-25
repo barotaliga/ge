@@ -100,17 +100,6 @@ std::vector<float> times_to(const MapNav& nav, const std::vector<int>& ents, flo
   return time;
 }
 
-// Whether a player at `o` stands on level floor (a buttress's steep face over e3m3's lava holds
-// nodes too, and he slid off it as he aimed), and not on one of the `doors` the button moves
-// (train's ramp: it threw him off).
-bool level_footing(const ge::shooterbots::BotView& s, sh::Vec3f o, const std::vector<int>& doors) {
-  constexpr float kLevelZ = 0.9f;  // the floor's normal, up
-  const sh::HullTrace tr = sh::trace_move(s.sv, o, sh::kPlayerMins, sh::kPlayerMaxs,
-                                          {o.x, o.y, o.z - 20}, sh::kTraceNoMonsters, -1);
-  return tr.fraction < 1 && !tr.startsolid && tr.plane.normal.z >= kLevelZ &&
-         std::find(doors.begin(), doors.end(), tr.ent) == doors.end();
-}
-
 }  // namespace
 
 void way_shot_in_time(Fighter& f, const MapNav& nav, const ge::shooterbots::BotView& s) {

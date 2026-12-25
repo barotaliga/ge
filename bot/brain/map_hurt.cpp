@@ -109,13 +109,22 @@ bool hurt_gate(std::span<const EntityBlock> blocks, const EntityBlock& b) {
   const char* name = block_value(b, "targetname");
   const char* dmg = block_value(b, "dmg");
   const char* sf = block_value(b, "spawnflags");
-  if (!cn || std::strcmp(cn, "trigger_hurt") != 0 || !name || !name[0] || !dmg ||
-      std::atof(dmg) < kHurtKills || (sf && (std::atoi(sf) & 1) != 0))
+  if (!cn || std::strcmp(cn, "trigger_hurt") != 0 || !name || !name[0] ||
+      (sf && (std::atoi(sf) & 1) != 0))
     return false;
+  const auto kills = [](const char* v) { return v != nullptr && std::atof(v) >= kHurtKills; };
   const auto named = [&](const EntityBlock& d, const char* key) {
     const char* v = block_value(d, key);
     return v != nullptr && std::strcmp(v, name) == 0;
   };
+  // One that only stings kills all the same where a killing beam goes by its name: the two are one
+  // guard, off together (boss1's north button: its field's `dmg` was left out).
+  if (!kills(dmg) && std::none_of(blocks.begin(), blocks.end(), [&](const EntityBlock& d) {
+        const char* dc = block_value(d, "classname");
+        return dc != nullptr && std::strcmp(dc, "target_laser") == 0 && named(d, "targetname") &&
+               kills(block_value(d, "dmg"));
+      }))
+    return false;
   // One that its name turns on and off (flag 2) is as good as taken away by what fires it.
   const bool turns_off = sf != nullptr && (std::atoi(sf) & 2) != 0;
   for (const EntityBlock& d : blocks)

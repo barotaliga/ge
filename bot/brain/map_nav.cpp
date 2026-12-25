@@ -987,15 +987,16 @@ std::vector<sb::HurtBox> hurt_boxes(const ge::shooter::MapSpec& spec,
   for (const sb::EntityBlock& b : blocks) {
     const char* cn = sb::block_value(b, "classname");
     if (!cn || std::strcmp(cn, "trigger_hurt") != 0) continue;
+    const bool gate = sb::hurt_gate(blocks, b);
     const char* dmg = sb::block_value(b, "dmg");
-    if (!dmg || std::atof(dmg) < sb::kHurtKills) continue;
+    if (!gate && (!dmg || std::atof(dmg) < sb::kHurtKills)) continue;
     const char* sf = sb::block_value(b, "spawnflags");
     if (sf && (std::atoi(sf) & 1) && sb::block_value(b, "targetname")) continue;
     const char* model = sb::block_value(b, "model");
     if (!model || model[0] != '*' || std::atoi(model + 1) <= 0) continue;
     const ModelBox box = model_box(spec, std::atoi(model + 1));
     // One something removes is the way through's to shut while it stands, the lip guard's too.
-    if (box.ok) (sb::hurt_gate(blocks, b) ? gates : out).push_back({box.mins, box.maxs});
+    if (box.ok) (gate ? gates : out).push_back({box.mins, box.maxs});
   }
   // (`hurtbox`) A wheel that turns from the start (a `func_rotating` on, flag 1) is no floor: it
   // throws whoever stands on it (rboss's grinders, turning over the strips in their pits). A node
@@ -1612,10 +1613,11 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   {
     std::vector<uint8_t> risk(graph.nodes.size(), 0);
     for (size_t n = 0; n < risk.size(); n++)
-      risk[n] =
-          (n < out.harm.size() && out.harm[n]) || (n < out.trap.size() && out.trap[n]) ? 1 : 0;
-    out.hardened =
-        sb::nav_harden_jumps(out.world, out.move, graph, risk, 0.9f, 2, 192, 48, out.movers);
+      risk[n] = n < out.harm.size() && out.harm[n]   ? sb::kNavDeadly
+                : n < out.trap.size() && out.trap[n] ? uint8_t{1}
+                                                     : uint8_t{0};
+    out.hardened = sb::nav_harden_jumps(out.world, out.move, graph, risk, 0.9f, set.harm_jump_s,
+                                        192, 48, out.movers);
   }
   sb::nav_mark_tight_jumps(out.world, graph);
   sb::nav_cut_shafts(out.world, out.move, graph, out.movers);

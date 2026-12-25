@@ -71,6 +71,7 @@ struct RtcwWornModel {
 struct RtcwWornThing {
   const RtcwWornLook* look = nullptr;
   RtcwWornModel view, missile, piece;
+  RtcwWornModel bare;   // `view` without the flash its file parks behind the eye; none: it has none
   RtcwWornModel flash;  // at the muzzle of `view` as it fires, where its game keeps one apart
   ge::classic::RtcwHeldWeapon held;
   RtcwWornModel lies;   // as an item
@@ -120,6 +121,10 @@ class RtcwWornThings {
   ge::brush::app::PictureSource source_;
   ge::brush::app::PictureSource theirs_;  // where a name is both games', the worn one's
 };
+
+// `m` without its own flash: glowing triangles behind the eye while it rests and ahead of it as it
+// fires. False: it has none.
+bool rtcw_worn_bare(ge::morph::Model& m);
 
 // The materials worn things are drawn with: those of the scripts of the game under this one, then
 // `book`'s. The two games name some scripts and some materials alike, and this one's of those are

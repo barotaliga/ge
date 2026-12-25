@@ -8,6 +8,7 @@
 
 #include "bot/brain/fighter_parts.hpp"
 #include "bot/brain/heal_run.hpp"
+#include "bot/brain/way_gates.hpp"
 #include "bot/brain/way_parts.hpp"
 
 namespace ge::shooterbots {
@@ -89,6 +90,9 @@ int32_t way_tend(WayThrough& w, const Fighter& f, const BotView& s, const Stats&
     const double worth = way_tend_worth(it, now) * (it.ent == was ? kKept : 1);
     const double walk = w.search.cost(it.node);
     if (worth <= 0 || walk >= worth * best_part) continue;
+    // Nothing he could do without is worth a leap over lava (e3m3's cells, up past its lava).
+    if (const NavGraph* g = f.bot.pilot.pilot.g; g != nullptr && way_leaps_harm(w, *g, it.node))
+      continue;
     best = &it;
     best_part = walk / worth;
   }

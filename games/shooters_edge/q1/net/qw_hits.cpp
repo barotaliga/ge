@@ -217,10 +217,16 @@ void hits_frame(HitBook& b, const server::QcServer& s) {
               const int64_t m = static_cast<int64_t>(std::lround(blow / (each * scale)));
               return m > 0 ? m : 1;
             };
-            if (held == kScatter) count(at, HitWeapon::scatter).hit += many(kPellet);
-            if (held == kDouble) count(at, HitWeapon::dbl).hit += many(kPellet);
+            // (Its hits prove a shot here too, all its pellets with it.)
+            const auto landed = [&](HitWeapon hw, int64_t of_shot, float each) {
+              HitCount& c = count(at, hw);
+              c.hit += many(each);
+              while (c.fired < c.hit) c.fired += of_shot;
+            };
+            if (held == kScatter) landed(HitWeapon::scatter, 6, kPellet);
+            if (held == kDouble) landed(HitWeapon::dbl, 14, kPellet);
             if (held == kScatter || held == kDouble) b.pellets_at[state].hit += many(kPellet);
-            if (held == kArc) count(at, HitWeapon::arc).hit += many(kBeam);
+            if (held == kArc) landed(HitWeapon::arc, 1, kBeam);
           } else if (struck[static_cast<size_t>(from)] != 2) {
             const uint8_t was = struck[static_cast<size_t>(from)];
             if (k == kRocket) {

@@ -922,8 +922,22 @@ bool way_dry(const Fighter& f, const Stats& now) {
   return true;
 }
 
+constexpr float kAxe = 96;  // units: a thing to shoot this near is hit with the axe
+
+void way_axe_place(const WayThrough& w, const Fighter& f, const NavGraph& g, const Stats& now,
+                   WayStep& step) {
+  if (step.button < 0 || !way_dry(f, now)) return;
+  const sh::Vec3f at = f.button_spots[static_cast<size_t>(step.button)].at;
+  float best = kAxe;
+  for (size_t n = 0; n < g.nodes.size(); n++) {
+    const float d = dist(g.nodes[n].origin, at);
+    if (d >= best || g.nodes[n].mover >= 0 || !w.search.reached(static_cast<int32_t>(n))) continue;
+    best = d;
+    step.node = static_cast<int32_t>(n);
+  }
+}
+
 bool way_out_of_shot(const Fighter& f, const Stats& now, const WayStep& step) {
-  constexpr float kAxe = 96;  // units: a thing to shoot this near is hit with the axe
   if (step.button < 0 || step.node < 0 || f.bot.pilot.pilot.g == nullptr) return false;
   for (const BotWeapon& bw : f.arsenal->weapons)
     if (bw.ammo >= 0 && bw.curve != WeaponCurve::lob && loaded(now, bw)) return false;

@@ -24,6 +24,7 @@
 #include "bot/brain/water.hpp"
 #include "bot/brain/way_keys.hpp"
 #include "bot/brain/way_parts.hpp"
+#include "bot/brain/way_through.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "shooter/trace.hpp"
@@ -169,6 +170,7 @@ constexpr float kPressNear = 40;    // and a touch button's middle this near one
 constexpr size_t kShotNear = 8;     // the nearest kept wherever they stand
 constexpr size_t kShotPlaces = 40;  // and with the ones apart, at most
 constexpr float kShotApart = 112;   // how far apart, units
+
 // Every node that would do is kept in `press_nodes`, nearest first: the nearest may stand on a
 // ledge the rest of the map never reaches (e1m1's pool button, nearest from a sill above it).
 int32_t button_node(const sb::NavGraph& g, const ge::shooterbots::BotView& s, const ButtonSpot& b,
@@ -191,6 +193,16 @@ int32_t button_node(const sb::NavGraph& g, const ge::shooterbots::BotView& s, co
     }
     std::stable_sort(near.begin(), near.end(),
                      [](const auto& x, const auto& y) { return x.first < y.first; });
+    // None steep to shoot from while a level one sees it: he slides off it as he aims (e3m3's, down
+    // a buttress into the lava, three runs of three).
+    if (b.shoot) {
+      const auto level = [&](const auto& x) {
+        const sh::Vec3f o = g.nodes[static_cast<size_t>(x.second)].origin;
+        return level_footing(s, o, b.doors) && sees(s, {o.x, o.y, o.z + 22}, b);
+      };
+      if (std::any_of(near.begin(), near.end(), level))
+        std::erase_if(near, [&](const auto& x) { return !level(x); });
+    }
     // After every other: a node nothing leads off (in the button's own niche: no way leads to it
     // either), and one where a body stands clear over or under a button pressed by touch (mine4's,
     // that turns the beams off, in a desk whose top is a floor too). One pushed down is stood on.
@@ -313,6 +325,25 @@ float box_dist(sh::Vec3f p, sh::Vec3f lo, sh::Vec3f hi) {
 }
 
 }  // namespace
+
+bool level_footing(const ge::shooterbots::BotView& s, sh::Vec3f o, const std::vector<int>& doors) {
+  constexpr float kLevelZ = 0.9f;  // the floor's normal, up
+  const sh::HullTrace tr = sh::trace_move(s.sv, o, sh::kPlayerMins, sh::kPlayerMaxs,
+                                          {o.x, o.y, o.z - 20}, sh::kTraceNoMonsters, -1);
+  if (tr.fraction >= 1 || tr.startsolid || tr.plane.normal.z < kLevelZ ||
+      std::find(doors.begin(), doors.end(), tr.ent) != doors.end())
+    return false;
+  // Nor at a lip: floor under him a shuffle to every side (a wall there does as well).
+  constexpr float kShuffle = 12, kStep = 18;
+  constexpr float kSides[4][2] = {{kShuffle, 0}, {-kShuffle, 0}, {0, kShuffle}, {0, -kShuffle}};
+  for (const auto& side : kSides) {
+    const sh::Vec3f at{o.x + side[0], o.y + side[1], o.z + 1};
+    const sh::HullTrace down = sh::trace_move(s.sv, at, sh::kPlayerMins, sh::kPlayerMaxs,
+                                              {at.x, at.y, o.z - kStep}, sh::kTraceNoMonsters, -1);
+    if (!down.startsolid && down.fraction >= 1) return false;
+  }
+  return true;
+}
 
 sh::Vec3f door_fired_move(const ge::shooterbots::EntityBlock& d, sh::Vec3f lo, sh::Vec3f hi) {
   const char* av = sb::block_value(d, "angle");
@@ -1016,13 +1047,18 @@ void button_poke_cmd(Fighter& f, const ge::shooterbots::BotView& s, int me, doub
     float dy = yaw - cmd.angles.y;
     while (dy > 180) dy -= 360;
     while (dy < -180) dy += 360;
-    const float dp = pitch - cmd.angles.x;
+    // One right over him is as far up as the view goes.
+    constexpr float kUp = -70;
+    const float dp = std::fmax(pitch, kUp) - std::fmax(cmd.angles.x, kUp);
     return dy * dy + dp * dp <= kPokeOn * kPokeOn;
   };
   if (by_look) {
     // (`pokelook`) The view is the step's, on the look: the trigger only once it is there.
     if (b.shoot && f.features[sb::Feature::pokestand] && flat < 250) {
       cmd.forward = 0;
+      // With the axe alone he goes up to it.
+      constexpr double kSwing = 32;
+      if (flat > kSwing && way_dry(f, read_stats(s, me, *f.arsenal))) cmd.forward = 200;
       cmd.side = 0;
       cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonJump);
     } else if (flat < 200 && !b.shoot && f.features[sb::Feature::pressface] &&

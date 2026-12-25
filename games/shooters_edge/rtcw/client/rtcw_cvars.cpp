@@ -19,6 +19,7 @@
 #include "shooters_edge/classic/target_words.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/client/gen3_join_cvars.hpp"
+#include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_map.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effects.hpp"
@@ -49,6 +50,11 @@ void add_rtcw_cvars(ge::console::Console& c, GameCvarValues& values, const GameB
   if (b.light_intensity != nullptr)
     ge::classic::bind_gen3_texture_light(c.cvars(), *b.light_intensity);
   ge::classic::add_classic_mode_settings(c, {.table = kModes});
+  // Its own HUD while it is loaded, and Quake's status bar over Quake's things (`cr_items`), as at
+  // home (the shell's own is the corners).
+  if (c.cvars().find("hud_style") != nullptr)
+    hud::add_game_look(c.cvars(), "Return to Castle Wolfenstein", true);
+  if (b.sbar_fill != nullptr) *b.sbar_fill = 0;  // Quake's tiles beside its status bar set aside
   add_gen3_join_cvars(c);
   net::add_rtcw_list_cvars(c.cvars());
   add_rtcw_hand_words(c);

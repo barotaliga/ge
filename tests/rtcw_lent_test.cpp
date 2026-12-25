@@ -117,7 +117,9 @@ TEST(the_grenade_and_the_rocket_burst_by_the_games_tables) {
   near("grenade's pace", g.refire_s, seconds(hand.ready_ms + hand.next_shot_ms));
   near("grenade's fuse", g.life_s, seconds(4000 - hand.ready_ms));  // lit as the hand came up
   near("grenade's blast", g.splash, gc::rtcw_sp_load(stick, false).blast);
-  near("grenade's throw", g.speed, 600);  // three quarters of the hardest, 800
+  // Three quarters of the hardest, 800, a fifth of it up.
+  near("grenade's throw", std::hypot(g.speed, g.rise), 600);
+  near("grenade's rise", g.rise, g.speed / 5);
   const gc::LentArm& p = arm("panzerfaust");
   const gc::RtcwCharge& rocket = *gc::rtcw_sp_charge(gc::kRtcwWeaponPanzerfaust);
   const gc::RtcwLoad load = gc::rtcw_sp_load(rocket, false);

@@ -20,7 +20,9 @@
 namespace shooters_edge::client {
 
 // `arm` in the hand at `now_ms`, once a drawn frame; its view model has `frames` frames.
+// `between`: drawn between its frames.
 ge::morph::FramePair rtcw_worn_hand_frames(const WornArm& arm, const RtcwHeldTold& told,
-                                           int32_t now_ms, int frames, WornHand& hand);
+                                           int32_t now_ms, int frames, WornHand& hand,
+                                           bool between = true);
 
 }  // namespace shooters_edge::client

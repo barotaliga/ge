@@ -92,6 +92,9 @@ struct NavSettings {
   // Floors in a corridor narrower than the grid get nodes (`nav_add_squeezes`). Off by default:
   // the campaign's maps turn it on, where a way out missed seals a bot in its room.
   bool squeeze = false;
+  // What a jump over lava or slime costs a route on top of its time, s (`nav_harden_jumps`): a way
+  // round this much longer is walked instead.
+  float harm_jump_s = 2;
   // The floors of slots no column's box fits get nodes (nav_columns.hpp's pockets: boss2's escape
   // pods). Off by default: both games' campaigns turn it on, apart from the squeezes (Quake II's
   // campaign keeps those off).
@@ -273,8 +276,9 @@ struct NavLink {
       false;         // into a trap's line of fire or onto a crusher's plate (`NavJumper::snare_s`)
   bool gap = false;  // a jump over a gap at a hopper's speed (`speed` past a run's; nav_gaps.hpp)
   bool tight =
-      false;         // a jump over a pit a few units from a wall or a miss (`nav_mark_tight_jumps`)
-  bool hot = false;  // a blast jump the server's hot file recorded (`NavJumper::hot`)
+      false;  // a jump over a pit a few units from a wall or a miss (`nav_mark_tight_jumps`)
+  bool deadly = false;  // a leap over lava or slime (`nav_harden_jumps`)
+  bool hot = false;     // a blast jump the server's hot file recorded (`NavJumper::hot`)
   // A climb up a ladder (a game's, unproven: the move it is proven on has no ladders): faced at
   // `face` (degrees, into the ladder), forward held with the view up, until over its top.
   bool ladder = false;
@@ -494,6 +498,7 @@ struct NavExtraLink {
   bool ladder = false;    // a climb up a ladder (NavLink::ladder)
   float face = 0;         // and the heading into its face (NavLink::face)
   int32_t stop = -1;      // a moving platform's stop it is for (NavLink::stop)
+  bool deadly = false;    // over lava or slime (NavLink::deadly)
 };
 
 // THE ROCKET JUMP, as the baseline mod makes it (games/shooters_edge/rules: common_weapons.cpp's
@@ -804,13 +809,15 @@ int64_t nav_cut_shafts(const MoveWorld& world, const MoveSettings& move, NavGrap
                        std::span<const NavMover> movers);
 
 // RISKY JUMPS (`nav_harden_jumps`): a jump over a floor that harms (lava, slime: the nodes `harm`
-// marks, one byte a node, in a grid column under the jump's line and below both its ends), or
-// landing within `beside` of one lower than its target (an edge over it: the jumper's momentum
-// carries him on past where the proof stood), is one a miss of kills. Each jump of them is flown
-// again at a point `overshoot` past its target (the momentum a landing keeps): one whose flight
-// ends in the harm or well below its target is removed; each running jump left is proven again
-// from `slow` of its speed (late hands arrive slower than the proof ran; 0: none is kept), removed
-// when it no longer lands; every one left (blast jumps too) costs `risk_s` more.
+// marks, one byte a node: `kNavDeadly` where a miss burns, 1 where it only traps him, in a grid
+// column under the jump's line and below both its ends), or landing within `beside` of one lower
+// than its target (an edge over it: the jumper's momentum carries him on past where the proof
+// stood), is one a miss of kills. Each jump of them is flown again at a point `overshoot` past its
+// target (the momentum a landing keeps): one whose flight ends in the harm or well below its target
+// is removed; each running jump left is proven again from `slow` of its speed (late hands arrive
+// slower than the proof ran; 0: none is kept), removed when it no longer lands; every one left
+// (blast jumps too) costs `risk_s` more.
+constexpr uint8_t kNavDeadly = 2;
 struct NavHardenCounts {
   int64_t over = 0, removed = 0, proofs = 0;
 };

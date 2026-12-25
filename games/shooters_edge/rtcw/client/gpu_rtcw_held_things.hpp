@@ -45,7 +45,7 @@ class RtcwHeldThings {
   // False when nothing is in the hand to see.
   // `worn`: another game's view model drawn in this one's place, at the same spot (null: none).
   bool step(const RtcwHeldTold& told, const ThingsFrame& f, int32_t now_ms,
-            const RtcwWornThing* worn = nullptr);
+            const RtcwWornThing* worn = nullptr, bool bare = false);
   void add(const RtcwHeldTold& told, const ThingsFrame& f, ge::gen3::MeshList& list) const;
   bool drawn() const { return drawn_; }  // by the last `step`
   const RtcwHeldPose& pose() const { return pose_; }
@@ -59,7 +59,7 @@ class RtcwHeldThings {
   };
 
   void put_worn(const RtcwWornThing& worn, const RtcwHeldTold& told, const ge::morph::TagPose& at,
-                int32_t now_ms);
+                int32_t now_ms, bool between, bool bare);
 
   std::vector<Weapon> weapons_;  // by weapon; one with no model has no looks
   ge::brush::app::MeshRoom room_;

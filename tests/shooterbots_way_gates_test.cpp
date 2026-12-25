@@ -27,6 +27,8 @@
 #include "check.hpp"
 #include "shooter/rules_world.hpp"
 #include "shooter/server.hpp"
+#include "shooter_loop_bench.hpp"
+#include "shooters_edge/q1/bots/q1_arsenal.hpp"
 
 namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;
@@ -576,12 +578,26 @@ TEST(a_killing_field_something_removes_is_a_gate_and_one_nothing_removes_is_not)
 "classname" "trigger_relay"
 "killtarget" "sting"
 }
+{
+"classname" "trigger_hurt"
+"targetname" "guard"
+}
+{
+"classname" "target_laser"
+"targetname" "guard"
+"dmg" "1000"
+}
+{
+"classname" "trigger_relay"
+"killtarget" "guard"
+}
 )");
   CHECK(sb::hurt_gate(blocks, blocks[1]));
   CHECK(!sb::hurt_gate(blocks, blocks[3]));  // nothing removes it: the nav's harm
   CHECK(!sb::hurt_gate(blocks, blocks[4]));  // starts off
   CHECK(!sb::hurt_gate(blocks, blocks[6]));  // does not kill
   CHECK(!sb::hurt_gate(blocks, blocks[2]));  // not a field
+  CHECK(sb::hurt_gate(blocks, blocks[8]));   // stings, with a killing beam of its name
 }
 
 // mine4's way on, cut down: a button whose relay turns on a laser that burns through the thick wall
@@ -736,4 +752,79 @@ TEST(a_door_fired_moves_by_its_size_less_its_lip_and_the_other_way_when_it_start
   CHECK(along.y == 112 && along.x > -0.01f && along.x < 0.01f && along.z == 0);
   const sh::Vec3f lift = sb::door_fired_move(blocks[1], {0, 0, -304}, {128, 128, 8});
   CHECK(lift.z == 304);
+}
+
+// With no gun loaded, a button only a shot opens is gone up to, for the axe; one no floor is near
+// keeps its place.
+TEST(a_button_to_shoot_is_gone_up_to_with_the_axe_alone) {
+  sb::NavGraph g;
+  g.nodes.resize(3);
+  g.nodes[0].origin = {-300, 0, 24};
+  g.nodes[1].origin = {-60, 0, 24};
+  g.nodes[2].origin = {-30, 0, 24};
+  sb::WayThrough w;
+  w.search.reset(3);
+  w.search.seed(0);
+  w.search.reach(1, 1, 0);  // and no way to node 2
+  auto f = std::make_unique<sb::Fighter>();
+  const sb::BotArsenal arsenal = shooters_edge::bots::first_arsenal();
+  f->arsenal = &arsenal;
+  f->button_spots.resize(1);
+  f->button_spots[0].at = {0, 0, 40};
+  sb::WayStep st;
+  st.button = 0;
+  st.node = 0;
+  sb::Stats now;
+  now.arsenal = &arsenal;
+  CHECK(sb::way_dry(*f, now));
+  sb::way_axe_place(w, *f, g, now, st);
+  CHECK(st.node == 1);
+  CHECK(!sb::way_out_of_shot(*f, now, st));
+  f->button_spots[0].at.z = 300;  // high over the floor
+  st.node = 0;
+  sb::way_axe_place(w, *f, g, now, st);
+  CHECK(st.node == 0);
+}
+
+// e3m3's buttress over the lava: nodes stand on its steep face, and he slides off as he aims.
+TEST(a_steep_face_is_no_level_footing) {
+  ge::test::loop::Bench bench;
+  sh::Brush steep;
+  const auto plane = [&](sh::Vec3f n, float d) {
+    sh::Plane p;
+    p.normal = n;
+    p.dist = d;
+    steep.planes.push_back(p);
+  };
+  plane({-0.6f, 0, 0.8f}, 0);  // 37 degrees, up along +x
+  plane({1, 0, 0}, 512), plane({-1, 0, 0}, 0), plane({0, 1, 0}, 128), plane({0, -1, 0}, 128);
+  plane({0, 0, -1}, 64);
+  bench.start({ge::test::loop::box({-512, -128, -64}, {0, 128, 0}), steep});
+  Rules r;
+  r.sv = bench.sv;
+  const sb::BotView s(r);
+  CHECK(sb::level_footing(s, {-200, 0, 24}, {}));
+  CHECK(!sb::level_footing(s, {200, 0, 24 + 150 + 13}, {}));
+  // Nor is a floor's lip, over which a shuffle takes him.
+  CHECK(sb::level_footing(s, {-512, 0, 24}, {}));
+  CHECK(!sb::level_footing(s, {-520, 0, 24}, {}));
+}
+
+TEST(a_way_that_leaps_over_lava_is_told_from_one_that_walks) {
+  sb::NavGraph g;
+  g.nodes.resize(3);
+  g.links.resize(2);
+  g.nodes[0].links = 2;
+  g.links[0].to = 1;
+  g.links[0].kind = sb::NavKind::jump;
+  g.links[0].deadly = true;
+  g.links[1].to = 2;
+  sb::WayThrough w;
+  w.search.reset(3);
+  w.search.seed(0);
+  w.search.reach(1, 1, 0);
+  w.search.reach(2, 1, 0);
+  CHECK(sb::way_leaps_harm(w, g, 1));
+  CHECK(!sb::way_leaps_harm(w, g, 2) && !sb::way_leaps_harm(w, g, 0));
+  CHECK(!sb::way_leaps_harm(w, g, -1));
 }
