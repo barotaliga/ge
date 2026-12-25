@@ -191,44 +191,6 @@ void lengthen(g3::FigureAxes& axes, const float (&by)[3]) {
     for (float& c : axes[i]) c *= by[i];
 }
 
-// The turn of a thing that flies along `along` (up when it is at rest), rolled `degrees` about it.
-g3::FigureAxes flying(const float (&along)[3], float degrees) {
-  float f[3] = {along[0], along[1], along[2]};
-  const float square = f[0] * f[0] + f[1] * f[1] + f[2] * f[2];
-  if (square > 0) {
-    const float by = 1.0f / static_cast<float>(std::sqrt(static_cast<double>(square)));
-    for (float& c : f) c *= by;
-  } else {
-    f[2] = 1;
-  }
-  // Any direction across the flight to start from: the world axis least along it.
-  size_t least = 0;
-  for (size_t i = 1; i < 3; ++i)
-    if (f[i] * f[i] < f[least] * f[least]) least = i;
-  float side[3] = {};
-  side[least] = 1;
-  const float along_it = f[least];
-  float length = 0;
-  for (size_t i = 0; i < 3; ++i) {
-    side[i] -= along_it * f[i];
-    length += side[i] * side[i];
-  }
-  length = static_cast<float>(std::sqrt(static_cast<double>(length)));
-  for (float& c : side) c /= length;
-  const float up[3] = {f[1] * side[2] - f[2] * side[1], f[2] * side[0] - f[0] * side[2],
-                       f[0] * side[1] - f[1] * side[0]};
-  const double turn = static_cast<double>(degrees) * (3.14159265358979323846 / 180.0);
-  const auto s = static_cast<float>(ge::core::libm::sin(turn));
-  const auto c = static_cast<float>(ge::core::libm::cos(turn));
-  g3::FigureAxes out{};
-  for (size_t i = 0; i < 3; ++i) {
-    out[0][i] = f[i];
-    out[1][i] = c * side[i] + s * up[i];
-    out[2][i] = c * up[i] - s * side[i];
-  }
-  return out;
-}
-
 // One entity on the frame.
 struct Told {
   const RtcwSceneBook& book;
@@ -345,8 +307,10 @@ RtcwSceneWornItem worn_lying(const Told& t) {
   RtcwSceneWornItem out;
   const gc::RtcwWornItem* row = gc::rtcw_worn_item(t.in.worn, t.s.model);
   if (row == nullptr || row->gift == gc::RtcwWornGift::kPack) return out;
-  constexpr int32_t kRoundMs = 2048;
-  const float round = static_cast<float>(t.in.time_ms % kRoundMs) * 360.0f / kRoundMs;
+  // The older games' things take their time.
+  const int32_t round_ms = gc::rtcw_worn_id(*t.in.worn) == "q3" ? 2048 : 3600;
+  const float round =
+      static_cast<float>(t.in.time_ms % round_ms) * 360.0f / static_cast<float>(round_ms);
   const float angles[3] = {0, row->turns ? round : t.angles[1], 0};
   out.item = t.s.model;
   out.lift = row->lift;
@@ -485,6 +449,7 @@ void add_worn_flight(Told& t, const RtcwWornLook& look) {
   if (!look.smokes && look.shines[0] + look.shines[1] + look.shines[2] <= 0) return;
   RtcwSceneFlight& f = t.out.flights.emplace_back();
   f.entity = t.s.number;
+  f.worn = t.s.weapon;
   f.path = path_of(t.s.pos);
   if (look.smokes) f.trail = RtcwTrailKind::kSmoke;
   std::ranges::copy(look.shines, std::begin(f.light));
@@ -583,7 +548,7 @@ void add_missile(Told& t) {
   const bool still = t.s.pos.kind == gc::kRtcwTrStationary;
   const float roll = static_cast<float>((still ? t.s.time : t.in.time_ms / 4) % 360);
   const size_t before = t.out.models.size();
-  add_model(t, model, flying(t.s.pos.delta, roll), false, false);
+  add_model(t, model, rtcw_flying_axes(t.s.pos.delta, roll), false, false);
   if (t.out.models.size() == before) return;
   if (worn != nullptr) t.out.models.back().worn = t.s.weapon;
   const int32_t smoke = t.book.release == RtcwRelease::kSingle
@@ -793,6 +758,7 @@ void add_hit(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityS
     case kMissileMiss:
       if (event == kMissileHit) h.body = s.other_entity;
       if (const RtcwWornLook* worn = own ? nullptr : worn_sender(in, s); worn != nullptr) {
+        h.worn = s.weapon;
         h.kind = !worn->blast.empty() && worn->smokes
                      ? worn->bounce.empty() ? RtcwHitKind::kRocket : RtcwHitKind::kGrenade
                      : RtcwHitKind::kBlade;
@@ -869,6 +835,54 @@ int32_t from_wire(int32_t type) {
 }
 
 }  // namespace
+
+g3::FigureAxes rtcw_flying_axes(const float (&along)[3], float degrees) {
+  float f[3] = {along[0], along[1], along[2]};
+  const float square = f[0] * f[0] + f[1] * f[1] + f[2] * f[2];
+  if (square > 0) {
+    const float by = 1.0f / static_cast<float>(std::sqrt(static_cast<double>(square)));
+    for (float& c : f) c *= by;
+  } else {
+    f[2] = 1;
+  }
+  // Any direction across the flight to start from: the world axis least along it.
+  size_t least = 0;
+  for (size_t i = 1; i < 3; ++i)
+    if (f[i] * f[i] < f[least] * f[least]) least = i;
+  float side[3] = {};
+  side[least] = 1;
+  const float along_it = f[least];
+  float length = 0;
+  for (size_t i = 0; i < 3; ++i) {
+    side[i] -= along_it * f[i];
+    length += side[i] * side[i];
+  }
+  length = static_cast<float>(std::sqrt(static_cast<double>(length)));
+  for (float& c : side) c /= length;
+  const float up[3] = {f[1] * side[2] - f[2] * side[1], f[2] * side[0] - f[0] * side[2],
+                       f[0] * side[1] - f[1] * side[0]};
+  const double turn = static_cast<double>(degrees) * (3.14159265358979323846 / 180.0);
+  const auto s = static_cast<float>(ge::core::libm::sin(turn));
+  const auto c = static_cast<float>(ge::core::libm::cos(turn));
+  g3::FigureAxes out{};
+  for (size_t i = 0; i < 3; ++i) {
+    out[0][i] = f[i];
+    out[1][i] = c * side[i] + s * up[i];
+    out[2][i] = c * up[i] - s * side[i];
+  }
+  return out;
+}
+
+const RtcwWornLook* rtcw_struck_by(const RtcwScene& scene, const RtcwSceneHit& hit) {
+  constexpr int32_t kAtAStand = 0x40;  // the flag of one at a mounted gun, which stays itself
+  if (scene.worn == nullptr) return nullptr;
+  if (hit.worn != 0) return rtcw_worn_look(scene.worn, hit.worn);
+  if (hit.kind != RtcwHitKind::kRound && hit.kind != RtcwHitKind::kInBody) return nullptr;
+  const auto who = std::ranges::find(scene.figures, hit.shooter, &RtcwSceneFigure::entity);
+  const bool theirs =
+      who != scene.figures.end() && who->character == 0 && (who->flags & kAtAStand) == 0;
+  return theirs ? rtcw_worn_look(scene.worn, who->weapon) : nullptr;
+}
 
 RtcwSceneBook rtcw_scene_book(std::span<const std::string> texts, RtcwRelease release,
                               int32_t brush_models) {

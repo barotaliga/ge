@@ -73,19 +73,21 @@ void RtcwHeldThings::read(const RtcwWornThings& worn) {
 // It is one model: its frames say what the hands do, and its shots leave its far end.
 void RtcwHeldThings::put_worn(const RtcwWornThing& worn, const RtcwHeldTold& told,
                               const ge::morph::TagPose& at, int32_t now_ms) {
-  constexpr int32_t kFrameMs = 100;
   const RtcwWornLook& look = *worn.look;
   const int32_t since = told.shot_at_ms > 0 ? now_ms - told.shot_at_ms : -1;
   const int32_t last = static_cast<int32_t>(worn.view.lod.levels[0].frames.size()) - 1;
-  const auto frame = [&](int32_t later) {
-    return std::min(last, rtcw_worn_view_frame(look, now_ms + later,
-                                               since < 0 ? since : since + later, told.firing));
-  };
-  const int32_t into = (look.loops ? now_ms : std::max(since, 0)) % kFrameMs;
+  const RtcwWornFrames run =
+      rtcw_worn_hand_frames(look,
+                            {.now_ms = now_ms,
+                             .since_ms = since,
+                             .firing = told.firing,
+                             .raising = told.raising,
+                             .lowering = !told.raising && told.change_for_ms > 0,
+                             .change_from_ms = told.change_from_ms,
+                             .change_for_ms = told.change_for_ms},
+                            hand_, dice_);
   RtcwHeldPiece piece{.model = &worn.view.lod, .part = "gun", .frames = {}, .at = at};
-  piece.frames = {.from = frame(0),
-                  .to = frame(kFrameMs),
-                  .part = static_cast<float>(into) / static_cast<float>(kFrameMs)};
+  piece.frames = {.from = std::min(run.from, last), .to = std::min(run.to, last), .part = run.part};
   ge::morph::TagPose tip;
   pose_.muzzle = pose_.brass = at;
   if (ge::morph::tag_between(worn.view.lod.levels[0], "tag_flash", piece.frames.from,

@@ -37,6 +37,11 @@ class RtcwHeldThings {
   void read(const ThingsRead& r);
   void read(const RtcwWornThings& worn);  // after the first: room for the others' models
   ge::brush::app::MeshRoom room() const { return room_; }
+  // Whether the packs open hold a model of `weapon` for the hand.
+  bool has(int32_t weapon) const {
+    const auto n = static_cast<size_t>(weapon);
+    return weapon > 0 && n < weapons_.size() && !weapons_[n].looks.empty();
+  }
   // False when nothing is in the hand to see.
   // `worn`: another game's view model drawn in this one's place, at the same spot (null: none).
   bool step(const RtcwHeldTold& told, const ThingsFrame& f, int32_t now_ms,
@@ -63,6 +68,7 @@ class RtcwHeldThings {
   RtcwHeldPose pose_;
   ge::core::Rng dice_ = ge::core::make_rng(7);
   bool drawn_ = false;
+  RtcwWornHand hand_;                    // another game's view model's frames
   const RtcwWornThing* worn_ = nullptr;  // drawn by the last `step` in the weapon's place
 };
 

@@ -638,7 +638,12 @@ void rtcw_match_over(const RtcwHudInput& in, RtcwHudOps& out) {
     against(Side::left, out, [&] { draw_follow(in, out); });
     draw_warmup(in, out);
     if (in.on.notices) draw_notices(in, list, out);
-    if (in.on.compass) draw_compass(in, out);
+    if (in.on.compass) {
+      const size_t first = out.size();
+      draw_compass(in, out);
+      if (in.over)
+        for (size_t n = first; n < out.size(); ++n) out[n].at.y -= kRtcwOverLift;
+    }
     draw_objective(in, out);
     against(Side::left, out, [&] { draw_clock(in, out); });
     if (in.on.watcher_help) draw_watcher_help(in, out);

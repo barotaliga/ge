@@ -272,6 +272,14 @@ void worn_beam_told(const Play& p, Seen& was, RtcwSoundAsk& ask) {
   if (ask.hisses) was.hissed_ms = p.time_ms;
 }
 
+// The worn weapon that a round in a wall came from.
+const RtcwWornLook* round_from(const DemoState& s, const Play& p, const Entity& hit) {
+  const RtcwDemoView* v = rtcw_demo_view(s);
+  if (v == nullptr || p.worn == nullptr) return nullptr;
+  const auto who = std::ranges::find(v->entities, hit.other_entity, &Entity::number);
+  return who != v->entities.end() ? worn_by(p, *who) : nullptr;
+}
+
 void event_heard(DemoState& s, Play& p, const Happened& h) {
   const Entity& e = *h.who;
   Seen& was = p.seen[size_t(e.number)];
@@ -283,7 +291,8 @@ void event_heard(DemoState& s, Play& p, const Happened& h) {
     rtcw_wall_heard({.weapon = weapon,
                      .distance = distance_of(s, h),
                      .sparks = roll / 32 % kOneIn == 0,
-                     .roll = roll},
+                     .roll = roll,
+                     .worn = round_from(s, p, e)},
                     heard);
   } else {
     RtcwSoundAsk ask;
@@ -314,7 +323,8 @@ void event_heard(DemoState& s, Play& p, const Happened& h) {
     was.burned_ms = p.time_ms;
   for (const RtcwCue& c : heard.cues) {
     const RtcwChannel channel = c.cuts ? c.channel : RtcwChannel::kAuto;
-    start_sound(s, p, c.name, channel, c.from, h, c.ahead);
+    start_sound(s, p, c.worn ? rtcw_guest_sound(c.name) : c.name, channel, c.from, h, c.ahead);
+    if (c.after_s > 0 && !s.started.empty()) s.started.back().delay = c.after_s;
   }
   for (const RtcwCueShake& k : heard.shakes)
     rtcw_eye_shake(p.eye, k.strength, k.for_ms, h.at, k.radius, p.time_ms);

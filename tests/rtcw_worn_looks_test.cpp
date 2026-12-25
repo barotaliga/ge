@@ -53,7 +53,9 @@ TEST(every_arm_of_every_game_has_a_look_in_both_releases) {
         const std::string at = std::string(id) + " " + std::to_string(w);
         CHECK_MSG((arm == nullptr) == (look == nullptr), at);
         if (look == nullptr || arm == nullptr) continue;
-        CHECK_MSG(!look->view.empty() && look->fire.starts_with("sound/"), at);
+        // A gauntlet is heard running, and as it strikes a body.
+        const std::string& heard = look->fire.empty() ? look->hum : look->fire;
+        CHECK_MSG(!look->view.empty() && heard.starts_with("sound/"), at);
         CHECK_MSG(look->fire.find("sound/", 1) == std::string::npos, at);
         CHECK_MSG(look->icon.empty() == (arm->cost == 0 && id == "q1"), at);
         // What flies is seen, and only a line strikes with no missile.
@@ -144,4 +146,35 @@ TEST(a_marked_missile_is_told_as_the_other_games_and_no_other_is) {
     cl::rtcw_scene(book, in, &out);
     CHECK(out.models.size() == 2 && out.models.at(1).worn == 0);
   }
+}
+
+TEST(a_hand_comes_up_idles_and_goes_down_by_its_games_frames) {
+  cl::RtcwWornLook look;
+  look.first = 4, look.last = 6, look.rest = 7;  // 0-3 up, 4-6 a shot, 7-9 idle, 10-13 down
+  look.up_last = 3, look.idle_last = 9, look.down_last = 13;
+  cl::RtcwWornHand hand;
+  ge::core::Rng dice{1};
+  const auto at = [&](cl::RtcwWornHandNow now) {
+    return cl::rtcw_worn_hand_frames(look, now, hand, dice);
+  };
+  CHECK(at({.now_ms = 5000}).from == look.rest);  // held from the start: nothing comes up
+  CHECK(at({.now_ms = 5100, .lowering = true, .change_from_ms = 5100, .change_for_ms = 200}).from ==
+        look.idle_last);
+  CHECK(at({.now_ms = 5250, .lowering = true, .change_from_ms = 5100, .change_for_ms = 200}).to ==
+        look.down_last);
+  const cl::RtcwWornFrames up =
+      at({.now_ms = 6050, .raising = true, .change_from_ms = 6000, .change_for_ms = 250});
+  CHECK(up.from == 0 && up.to == 1);
+  CHECK(at({.now_ms = 6350}).to == look.rest);  // it ends after the change itself has
+  CHECK(at({.now_ms = 6500}).from >= look.rest);
+  const int32_t shot = at({.now_ms = 6550, .since_ms = 50, .firing = true}).from;
+  CHECK(shot >= look.first && shot <= look.last);
+}
+
+TEST(a_worn_sound_is_told_as_the_other_games) {
+  const std::string told = cl::rtcw_guest_sound("sound/weapons/change.wav");
+  CHECK(told != "weapons/change.wav");
+  CHECK(cl::rtcw_guest_sound_file(told) == "weapons/change.wav");
+  CHECK(cl::rtcw_guest_sound("").empty());
+  CHECK(cl::rtcw_guest_sound_file("weapons/change.wav").empty());
 }

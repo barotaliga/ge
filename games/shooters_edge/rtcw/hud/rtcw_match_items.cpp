@@ -111,7 +111,7 @@ void draw_health(const RtcwHudInput& in, const RtcwHudItem& item, RtcwHudOps& ou
   const gc::RtcwPlayerState& ps = *in.player;
   const RtcwTint tint = faded(item.tint, in.on.alpha);
   const float x = item.at.x, y = item.at.y;
-  put_digits(out, x, y, item.scale, health_of(in), tint);
+  if (!in.over) put_digits(out, x, y, item.scale, health_of(in), tint);
   if (const int32_t lives = ps.persistant[kKeptLives]; lives >= 0) {
     put_picture(out, {x + kHelmet.x, y + kHelmet.y, kHelmet.w, kHelmet.h},
                 ps.persistant[kKeptSide] == kRtcwAllies ? "AlliedHelmet" : "AxisHelmet",
@@ -193,12 +193,13 @@ void draw_charge(const RtcwHudInput& in, const RtcwHudItem& item, RtcwHudOps& ou
 struct ItemDraw {
   int32_t number;
   void (*draw)(const RtcwHudInput&, const RtcwHudItem&, RtcwHudOps&);
+  bool of_the_bar = false;  // what another game's bar shows in its place
 };
 constexpr std::array kItemDraws = std::to_array<ItemDraw>({
     {int32_t(Kind::kHealth), draw_health},
-    {int32_t(Kind::kAmmo), draw_carried},
-    {int32_t(Kind::kClip), draw_clip},
-    {int32_t(Kind::kWeaponIcon), draw_weapon},
+    {int32_t(Kind::kAmmo), draw_carried, true},
+    {int32_t(Kind::kClip), draw_clip, true},
+    {int32_t(Kind::kWeaponIcon), draw_weapon, true},
     {int32_t(Kind::kStamina), draw_stamina},
     {int32_t(Kind::kHeat), rtcw_hud_item},
     {int32_t(Kind::kSteadiness), rtcw_hud_item},
@@ -211,7 +212,7 @@ constexpr std::array kItemDraws = std::to_array<ItemDraw>({
 void rtcw_match_item(const RtcwHudInput& in, const RtcwHudItem& item, RtcwHudOps& out) {
   if (!in.on.status) return;
   for (const ItemDraw& d : kItemDraws)
-    if (d.number == item.number) d.draw(in, item, out);
+    if (d.number == item.number && !(in.over && d.of_the_bar)) d.draw(in, item, out);
 }
 
 float rtcw_match_value(const RtcwHudInput& in, int32_t number, bool share) {
