@@ -165,6 +165,16 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
                     "default)",
           .related = "r_viewmodel r_viewmodel_x r_viewmodel_y r_viewmodel_z vid_classic"},
          &out.shots);
+  c.bind({.name = "r_viewmodel_cloak",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Whether the weapon in your hands turns to clear glass while nobody can see "
+                  "you: Quake's ring, Quake III's invisibility. It flickers before the power "
+                  "runs out.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: solid all the time; 1: glass while you are unseen (the default)",
+          .related = "r_viewmodel r_viewmodel_alpha vid_classic"},
+         &out.cloak);
   c.bind({.name = "r_viewmodel_switch",
           .fallback = "0.2",
           .flags = con::kArchive,

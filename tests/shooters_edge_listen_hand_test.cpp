@@ -515,6 +515,38 @@ TEST(r_viewmodellastfired_keeps_a_recording_s_last_fired_weapon_while_another_is
   CHECK(cl::bonus_lines("bfx\n") == 0 && cl::bonus_lines("say bf\n") == 0);
 }
 
+// Our own rules name no item constants: the ring, the suit and the keys are read by the bits every
+// Quake program shares, and the ring turns the weapon in hand to glass.
+TEST(the_ring_the_suit_and_the_keys_are_seen_in_a_game_played_here) {
+  namespace hud = shooters_edge::hud;
+  cl::Listen l;
+  if (!start(l)) return;
+  for (int i = 0; i < 80; i++) cl::listen_frame(l, {});
+  CHECK(!cl::status_of(l, 1.0).powered(hud::Power::cloak));
+  const float now = static_cast<float>(l.server->sv.time);
+  const float items = cl::field_named(l, 1, "items");
+  set_field(l, 1, "items",
+            items + 131072 + 524288 + 2097152);  // the silver key, the ring, the suit
+  set_field(l, 1, "invisible_finished", now + 30);
+  set_field(l, 1, "suit_finished", now + 20);
+  cl::listen_frame(l, {});
+  const hud::Status s = cl::status_of(l, 1.0);
+  const auto left = [&](hud::Power p) { return s.power_s[static_cast<size_t>(p)]; };
+  CHECK(s.key_silver && !s.key_gold);
+  CHECK(left(hud::Power::cloak) > 29 && left(hud::Power::cloak) <= 30);
+  CHECK(left(hud::Power::suit) > 19 && left(hud::Power::suit) <= 20);
+  const shooters_edge::view::ViewSettings settings;
+  cl::HeldState h;
+  cl::ViewState v;
+  shooters_edge::view::HandFrame f;
+  for (int i = 0; i < 60; i++) {
+    cl::listen_frame(l, {});
+    cl::frame_view(l, v, 1, 1 + i / 60.0, 1 / 60.0);
+    f = cl::step_held(l, v, h, settings, {}, 1 + i / 60.0, 1 / 60.0);
+  }
+  CHECK(f.cloak == 1);
+}
+
 TEST(the_hud_counts_down_the_quad_and_the_shield_and_drops_them_when_they_run_out) {
   cl::Listen l;
   if (!start(l)) return;

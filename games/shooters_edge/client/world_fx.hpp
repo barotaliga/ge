@@ -774,6 +774,10 @@ struct FxFrame {
   // starts a held bolt and the player's shots there while the hand holds one of ours in its slot.
   bool hand_tip_drawn = false;
   ge::shooter::Vec3f hand_tip{};
+  // The guns, a bit a weapon number, the world holds as glass while the player is unseen
+  // (own_held.hpp's `glass_guns_now`): a game's own drawer leaves the one in his hands out and says
+  // where it would have stood (WorldThings::glass_gun). 0: it draws its own.
+  uint32_t glass_guns = 0;
   // His own arrival at a teleport's dry far end: s into it (below 0: none). His weapon is built up
   // in his hands with him, until he fires it or puts it away.
   double held_built_s = -1;

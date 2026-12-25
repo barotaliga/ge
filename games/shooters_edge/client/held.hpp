@@ -32,6 +32,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_eyes.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/held_cloak.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/model_lerp.hpp"
 #include "shooters_edge/client/present.hpp"
@@ -105,6 +106,7 @@ struct HeldState {
   // (r_viewmodel_lastfired: shown while the player idles; -1 none).
   bool recording = false;
   int last_fired = -1, last_fired_player = -1;
+  HeldCloak cloak;  // glass while the player is unseen (held_cloak.hpp)
 };
 
 // The held weapons the window draws into `out`. With a classic game's folder open (`files`), only

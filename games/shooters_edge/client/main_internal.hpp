@@ -369,6 +369,7 @@ struct MainLate {
   std::vector<ge::viewmodel::HeldModel> weapons;
   bool weapons_at_eye = false;  // `weapons` is a classic game's own (held.hpp's load_held_set)
   OwnHeld own_held;             // ours in their place (cr_items se: own_held.hpp)
+  GlassGuns glass_guns;         // the guns the game draws itself, for an unseen player's glass
   std::vector<std::string> model_dirs;
   HeldFire held_fire;
   std::vector<std::string> weapon_names;  // `weapons`' models (remix.hpp's load_worn_held)

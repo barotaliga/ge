@@ -715,7 +715,10 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         body.ammo[static_cast<int>(row.ammo)] = 200;
       l.rules->client_command(0, std::string("use ") + row.name);
     } else {
-      cl::set_field_named(l, 1, "items", 1 + 2 + 4 + 8 + 16 + 32 + 64 + 4096);
+      // The powers `--fields` gave him kept.
+      const int worn = static_cast<int>(cl::field_named(l, 1, "items")) & (15 << 19);
+      cl::set_field_named(l, 1, "items",
+                          static_cast<float>(worn + 1 + 2 + 4 + 8 + 16 + 32 + 64 + 4096));
       for (const char* ammo : {"ammo_shells", "ammo_nails", "ammo_rockets", "ammo_cells"})
         cl::set_field_named(l, 1, ammo, 100);
     }

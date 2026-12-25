@@ -19,8 +19,10 @@ bool lend_hand(LentHandState& s, std::span<const std::string> names, const LentH
                view::HandFrame& hand, FxFrame& fx) {
   fx.lent_hand = {};
   const auto w = static_cast<size_t>(hand.weapon);
-  // A ghost (the quick weapon's preview) is the shared drawer's.
-  if (w >= names.size() || hand.opacity < 1 || !world_draws_hand(world, names[w])) return false;
+  // A ghost (the quick weapon's preview) is the shared drawer's, and so is a weapon turned to glass
+  // while the player is unseen (held_cloak.hpp).
+  if (w >= names.size() || hand.opacity < 1 || hand.cloak > 0 || !world_draws_hand(world, names[w]))
+    return false;
   LentHand& lent = fx.lent_hand;
   lent.model = names[w];
   lent.drawn = hand.drawn;

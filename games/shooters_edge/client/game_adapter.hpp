@@ -182,6 +182,10 @@ struct GameAdapter {
   // is missing or does not read.
   bool (*held_weapons)(const GameAdapter& self, const SearchPath& files,
                        std::vector<ge::viewmodel::HeldModel>& out, std::string& why) = nullptr;
+  // The guns a game draws in its player's hands itself (it has no `held_weapons`), as held models
+  // by its weapon numbers, for the glass one turns to while he is unseen (own_held.hpp's
+  // GlassGuns). False when the files hold none; null: a game that has no such guns.
+  bool (*glass_guns)(const SearchPath& files, std::vector<ge::viewmodel::HeldModel>& out) = nullptr;
   // The game's own crosshair marks the files hold, in its own order, for another game to draw in
   // its place (classic remix's cr_crosshair); false when they hold none.
   bool (*crosshairs)(const GameAdapter& self, const SearchPath& files,

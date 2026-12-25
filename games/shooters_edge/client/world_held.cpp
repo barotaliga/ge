@@ -298,6 +298,8 @@ gr::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
   g.hide_flame = !h.flashing || engine_fire;  // the engine's muzzle fire burns in its place
   g.hide_hands = !h.hands;
   g.opacity = h.opacity;
+  g.cloak = h.cloak;
+  g.cloak_falter = h.cloak_falter;
   vm::Probe probe;
   float rgb[3];
   const float at[3] = {static_cast<float>(view.eye[0] / ge::brush::kUnitM),

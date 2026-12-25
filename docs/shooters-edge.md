@@ -382,7 +382,8 @@ sparks, no smoke (`app/muzzle.hpp`; `r_muzzleflash_smoke 0` leaves the light alo
 `r_viewmodel_fov`, `r_viewmodel_x`, `r_viewmodel_y`, `r_viewmodel_z`, `r_viewmodel_sway`, `r_viewmodel_center` (1 by
 default: centred under the crosshair; 0 to the right; -1 to the left, mirrored) and `r_viewmodel_hands` (0: the weapon
 without its hands), `r_viewmodel_reload` (1: a set with reload animations plays one once the weapon has
-been still after firing; seen only, a shot ends it) in the console); the HUD (`hud_style
+been still after firing; seen only, a shot ends it) and `r_viewmodel_cloak` (1: clear glass while
+the player is unseen, `client/held_cloak.hpp`) in the console); the HUD (`hud_style
 classic|modern|compact|arena|tactical|minimal`, the classic status bar by default; `hud_sbar 0`
 its pieces without the panels, `hud_vitals left|right` the side health and armour stand on in every other look, `hud_guns
 ammo|pairs|row`, `hud_guns_all`, `hud_ammo_all`; the weapon in hand raised over the classic bars

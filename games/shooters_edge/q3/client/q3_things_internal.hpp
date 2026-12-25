@@ -32,6 +32,7 @@
 #include "shooters_edge/q3/client/q3_effect_meshes.hpp"
 #include "shooters_edge/q3/client/q3_fallen.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
+#include "shooters_edge/q3/client/q3_glass_guns.hpp"
 #include "shooters_edge/q3/client/q3_lent_scene.hpp"
 #include "shooters_edge/q3/client/q3_marks.hpp"
 #include "shooters_edge/q3/client/q3_model_meshes.hpp"
@@ -193,6 +194,7 @@ class Q3Things final : public WorldThings {
   ThingsDrawn frame(const ThingsFrame& frame) override;
   bool stood_in() const override { return stood_in_; }
   ThingsMuzzle own_muzzle() const override { return own_muzzle_; }
+  ThingsGun glass_gun() const override { return glass_gun_; }
   // Lent to another game's rules (q3_lent_scene.hpp), their dead are not ours to lay down.
   const FallenBodies* fallen() const override { return lent_ ? nullptr : &fallen_.bodies(); }
   bool draws_model(int modelindex) const override;
@@ -323,6 +325,7 @@ class Q3Things final : public WorldThings {
   Q3Fallen fallen_;                   // the dead as they fall (v_ragdoll)
   Q3SharedFx shared_;                 // what the shared effects light in place of ours this frame
   ThingsMuzzle own_muzzle_;  // the viewer's gun's muzzle the shared fire burns on (own_muzzle)
+  ThingsGun glass_gun_;      // the viewer's gun left out for the glass (glass_gun)
   // v_deathcam: where `entity`'s (0: the viewer's) head is: his fallen body's, else the
   // skull of the burst where he last stood. False: neither is drawn.
   bool head_of(int entity, ThingsHead& out) const;

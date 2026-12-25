@@ -6,6 +6,7 @@
 // ge:keywords test brush light-probe light_below make_light_probe lightmap floor fixture
 // ge:keywords lightmap_at light_point
 // ge:skill brush testing
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -92,6 +93,37 @@ TEST(a_map_with_no_lightmaps_gives_an_empty_probe) {
   float rgb[3];
   const float p[3] = {0, 0, 0};
   CHECK(!br::light_below(probe, map, p, rgb));
+}
+
+// Ground with no lightmap (46: a terrain) is lit by its corners' colours, blended where the point
+// stands; a face its compiler left white, or one that light passes through, is no floor.
+TEST(a_floor_lit_by_its_vertices_gives_their_light) {
+  std::vector<uint8_t> bytes;
+  std::string error;
+  br::Map map;
+  CHECK(br::write_bsp(br::sample_fixture(), br::Family::v46, &bytes, &error));
+  CHECK(br::read_bsp(bytes, &map, &error));
+  for (br::Surface& s : map.surfaces) s.lightmap = -1;
+  map.vertex_rgba.assign(map.vertices.size() * 4, 255);
+  const br::FixtureRoom room = br::sample_fixture().rooms[0];
+  const float p[3] = {0.5f * float(room.min[0] + room.max[0]) + 8,
+                      0.5f * float(room.min[1] + room.max[1]), float(room.min[2]) + 40};
+  float rgb[3];
+  CHECK(!br::light_below(br::make_light_probe(map), map, p, rgb));  // all white: never lit
+  // Red grows with x over the room, green is the same everywhere, blue is none.
+  const float from = float(room.min[0]), across = float(room.max[0] - room.min[0]);
+  for (size_t v = 0; v < map.vertices.size(); ++v) {
+    const float t = std::clamp((map.vertices[v].pos[0] - from) / across, 0.0f, 1.0f);
+    map.vertex_rgba[v * 4] = uint8_t(std::lround(200 * t));
+    map.vertex_rgba[v * 4 + 1] = 51;
+    map.vertex_rgba[v * 4 + 2] = 0;
+  }
+  CHECK(br::light_below(br::make_light_probe(map), map, p, rgb));
+  CHECK(std::fabs(rgb[0] - 200.0f / 255 * (p[0] - from) / across) < 0.01f);
+  CHECK(std::fabs(rgb[1] - 0.2f) < 0.001f);
+  CHECK(rgb[2] < 0.001f);
+  for (br::Texture& t : map.textures) t.clear = true;
+  CHECK(!br::light_below(br::make_light_probe(map), map, p, rgb));
 }
 
 TEST(a_faces_own_lightmap_is_read_where_it_is_asked) {
