@@ -9,6 +9,7 @@
 #include "gen3/aas_route.hpp"
 #include "gen3/angles.hpp"
 #include "gen3/bot_seen_route.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_think.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_block.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_run.hpp"
@@ -81,12 +82,13 @@ RtcwRunHost run_host(RunWorld& w, int32_t depth) {
 // The blocked look over the level: the character's bot map for route times to its goal, the
 // level's characters and entities as blockers, and the script's ear.
 struct BlockWorld {
-  const RtcwGame* game;
+  RtcwGame* game;
   RtcwCampaign* c;
   RtcwBotWorld* bots;
   int32_t goal_area;
   int32_t slot;
   RtcwBlockedEar ear;
+  RtcwCastEar bodies{};  // the frame's bodies, for the fight's questions; it calls nobody
 };
 
 int32_t block_travel(void* ctx, sh::Vec3f from) {
@@ -130,13 +132,30 @@ bool block_heard(void* ctx, int32_t entity) {
   return w.ear.heard(w.ear.ctx, w.slot, entity);
 }
 
+// The character looking, as its fight asks after it.
+RtcwThinker fighter(const BlockWorld& w) {
+  const auto cast = static_cast<size_t>(w.c->cast_in[static_cast<size_t>(w.slot)]);
+  return {*w.game, *w.c, w.c->casts[cast], w.slot, w.bodies};
+}
+
+// Whether the character looking may step to `at`: anywhere, unless it can hit its enemy now (kept
+// for the frame), and then only where it still could.
+bool block_hits(void* ctx, sh::Vec3f at) {
+  const RtcwThinker t = fighter(*static_cast<const BlockWorld*>(ctx));
+  const int32_t enemy = t.mood().enemy;
+  return enemy < 0 || !rtcw_campaign_can_hit(t, enemy) ||
+         rtcw_campaign_hits_from(t, enemy, at, t.ps().stand_view_height);
+}
+
 // The search of the character in `entity` for somewhere to step aside to: with no goal, or a
 // follower's on towards its leader.
-bool search_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity, RtcwAside to,
-                  sh::Vec3f& at) {
+bool search_aside(RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatchBody> bodies,
+                  int32_t entity, RtcwAside to, sh::Vec3f& at) {
   RunWorld run{&game, {}, 0};
   BlockWorld block{&game, &c, nullptr, 0, entity, {}};
+  block.bodies.bodies = bodies;
   RtcwBlockHost host;
+  host.ctx = &block;
   host.run = run_host(run, c.depths[static_cast<size_t>(entity)]);
   RtcwAvoidAsk ask;
   ask.ps = game.clients[static_cast<size_t>(entity)];
@@ -154,16 +173,16 @@ bool search_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity, RtcwAsi
     if (block.bots->aas != nullptr)
       block.goal_area = rtcw_cast_goal_area(*block.bots->aas, &c.moves[static_cast<size_t>(leader)],
                                             game.level_time, ask.goal);
-    host.ctx = &block;
     host.travel = block_travel;
   }
+  if (cast >= 0) host.hits = block_hits;
   return rtcw_cast_avoid(c.blocks[static_cast<size_t>(entity)], c.block_shared, ask, host, c.rng,
                          at);
 }
 
 bool block_ask(void* ctx, int32_t entity, sh::Vec3f& at) {
   const auto& w = *static_cast<const BlockWorld*>(ctx);
-  return search_aside(*w.game, *w.c, entity, RtcwAside::kOnWay, at);
+  return search_aside(*w.game, *w.c, w.bodies.bodies, entity, RtcwAside::kOnWay, at);
 }
 
 }  // namespace
@@ -280,18 +299,25 @@ RtcwSightWorld rtcw_campaign_sight(const RtcwGame& game) {
   return w;
 }
 
-void rtcw_campaign_look_blocked(const RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
+void rtcw_campaign_look_blocked(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
                                 int32_t slot, const RtcwHandsOf& of, const RtcwMoveGoal& goal,
-                                bool on_obstacle, RtcwBlockedEar ear) {
+                                bool on_obstacle, std::span<const RtcwWatchBody> bodies,
+                                RtcwBlockedEar ear) {
   RtcwBotWorld& bots = c.worlds[static_cast<size_t>(cast.world)];
   if (game.space == nullptr || bots.lib == nullptr) return;
   ge::gen3::BotHands& hands = bots.lib->hands[static_cast<size_t>(slot)];
   const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
   RunWorld run{&game, of, ps.weapon};
   BlockWorld w{&game, &c, &bots, goal.area, slot, ear};
-  const RtcwBlockHost host{&w,           run_host(run, c.depths[static_cast<size_t>(slot)]),
-                           block_travel, block_blocker,
-                           block_ask,    block_heard};
+  w.bodies.bodies = bodies;
+  RtcwBlockHost host;
+  host.ctx = &w;
+  host.run = run_host(run, c.depths[static_cast<size_t>(slot)]);
+  host.hits = block_hits;
+  host.travel = block_travel;
+  host.blocker = block_blocker;
+  host.ask = block_ask;
+  host.heard = block_heard;
   RtcwBlockNow now;
   now.ps = ps;
   now.cmd = rtcw_cast_command(hands, of);
@@ -313,13 +339,15 @@ void rtcw_campaign_look_blocked(const RtcwGame& game, RtcwCampaign& c, const Rtc
   c.drives[static_cast<size_t>(slot)].ideal = ge::gen3::to_angles(dir);
 }
 
-bool rtcw_campaign_way_off(const RtcwGame& game, RtcwCampaign& c, int32_t slot, sh::Vec3f& at) {
-  return game.space != nullptr && search_aside(game, c, slot, RtcwAside::kAnywhere, at);
+bool rtcw_campaign_way_off(RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatchBody> bodies,
+                           int32_t slot, sh::Vec3f& at) {
+  return game.space != nullptr && search_aside(game, c, bodies, slot, RtcwAside::kAnywhere, at);
 }
 
-bool rtcw_campaign_ask_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity, RtcwAside to) {
+bool rtcw_campaign_ask_aside(RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatchBody> bodies,
+                             int32_t entity, RtcwAside to) {
   RtcwBlock& b = c.blocks[static_cast<size_t>(entity)];
-  if (game.space == nullptr || !search_aside(game, c, entity, to, b.aside_at)) return false;
+  if (game.space == nullptr || !search_aside(game, c, bodies, entity, to, b.aside_at)) return false;
   b.aside_until = game.level_time + kRtcwAsideMs;
   return true;
 }

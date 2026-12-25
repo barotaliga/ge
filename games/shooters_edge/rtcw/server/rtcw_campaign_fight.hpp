@@ -26,7 +26,7 @@
 //
 // - **Rolls** out of its enemy's aim: rtcw_campaign_roll.hpp.
 //
-// Not yet: the monsters' own moves.
+// - **The monsters' own attacks**: rtcw_campaign_blows.hpp.
 //
 // ge:summary Return to Castle Wolfenstein's character fight over the game: start, stand, chase
 // ge:keywords rtcw cast battle battle-start battle-chase attack reload weapon-choice trigger

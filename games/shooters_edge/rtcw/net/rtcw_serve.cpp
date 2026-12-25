@@ -273,6 +273,7 @@ void RtcwServe<R>::rules_system_pairs(std::string& info) const {
   }
   // What the notebook's reports and marks go by.
   if constexpr (R == RtcwRelease::kSingle) {
+    serve_pair(info, "g_enableBreath", rules.set.breath);
     constexpr int kObjectivesShown = 8;
     if (const std::string episode = sv::rtcw_episode(rules); !episode.empty())
       serve_pair(info, "g_episode", episode);

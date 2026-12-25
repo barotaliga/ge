@@ -183,11 +183,11 @@ void add_match(con::Cvars& v, RtcwRulesSettings& set) {
   v.add({.name = "g_enableBreath",
          .fallback = "1",
          .flags = con::kServer | con::kServerInfo,
-         .help = "Whose breath is seen in the cold.",
+         .help = kRtcwBreathHelp,
          .kind = con::CvarKind::integer,
          .min = 0,
          .max = 2,
-         .values = "0: no one's; 1: those whose map says it is cold (the default); 2: everyone's"});
+         .values = kRtcwBreathValues});
   v.bind({.name = "g_knifeonly",
           .fallback = "0",
           .flags = con::kServer,

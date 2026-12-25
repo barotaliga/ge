@@ -99,6 +99,10 @@ inline constexpr const char* kRtcwMonstersHelp =
 inline constexpr const char* kRtcwMonstersValues =
     "empty: this game's own (the default); q1: Quake's; q2: Quake II's";
 
+// The setting `g_enableBreath`, in both the campaign and the match.
+inline constexpr const char* kRtcwBreathHelp = "Whose breath is seen in the cold.";
+inline constexpr const char* kRtcwBreathValues =
+    "0: no one's; 1: those whose map says it is cold (the default); 2: everyone's";
 // The settings `sv_physics` and `sv_body` (rtcw_worn_move.hpp), in both as well.
 inline constexpr const char* kRtcwPhysicsHelp =
     "Whose physics the players run, jump and collide by, at once: another classic game's or this "
@@ -127,6 +131,7 @@ struct RtcwRulesSettings {
   std::string items_look;  // "se": the players see Shooter's Edge's own things; empty: the game's
   // The campaign: whose monsters stand in for its enemies ("q1", "q2"; empty: none do).
   std::string monsters;
+  std::string breath = "1";  // the campaign: `g_enableBreath`, told to the player
   bool cheats = false;  // the player may type them (rtcw_game_cheats.hpp)
   // Multiplayer: the map is another game's (rtcw_foreign_map.hpp), which the sides fight over for
   // kills alone, and does what no map of this game's does (rtcw_foreign_parts.hpp).
