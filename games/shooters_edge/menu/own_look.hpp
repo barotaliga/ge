@@ -7,13 +7,17 @@
 // and SELECT GAME by the look itself when it has a hook for them (`servers`, `games`); the gallery
 // keeps the engine's view.
 //
+// Under classic remix another game's look may be worn over the pages (`WornLook` below).
+//
 // ge:summary The hooks of a game module's own menu look: load its pictures, draw a page
 // ge:keywords menu own-look hooks load draw menu_look game-module pictures pointer hit
+// ge:keywords worn-look worn_page cr_menu remix
 // ge:skill ui
 // ge:test tests/shooters_edge_q3_look_test.cpp
 #pragma once
 
 #include <memory>
+#include <string_view>
 #include <vector>
 
 #include "shooters_edge/menu/classic_art.hpp"
@@ -68,5 +72,21 @@ struct OwnLook {
   void (*pointer)(const void* art, ge::ui::DrawList& list, float x, float y,
                   const OwnLookFrame& frame) = nullptr;
 };
+
+// ANOTHER GAME'S LOOK WORN OVER THE PLAYED GAME'S PAGES (classic remix's `cr_menu`,
+// client/remix_pictures.hpp): the look and what its `load` read from its own game's files. A look
+// has places of its own for its own game's pages, which it knows by their ids; a worn look is
+// handed each page past the root under the id `kWornPage`, so it lays them all out by their rows
+// alone.
+struct WornLook {
+  const OwnLook* look = nullptr;
+  std::shared_ptr<const void> art;
+  explicit operator bool() const { return look != nullptr && art != nullptr; }
+};
+inline constexpr std::string_view kWornPage = "worn";
+
+// The page up in `menu` as a worn look is handed it: the root as it is, any other page over the
+// root as `kWornPage`, its title, its rows and its focus kept.
+ge::ui::Menu worn_page(const ge::ui::Menu& menu);
 
 }  // namespace shooters_edge::menu

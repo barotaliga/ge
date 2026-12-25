@@ -647,7 +647,9 @@ the skill's lessons before the first edit.
 - Each part of a match is one `cr_` switch naming whose part it is, chosen apart from the others:
   items never change the sounds (`cr_sounds` does), and the HUD follows the weapons in use.
 - The `cr_` switches are the SERVER's (`kServer | kServerInfo`), only `cr_menu` and `cr_crosshair`
-  the player's (the menu is drawn before any server; the crosshair is how one player sees). The
+  the player's (the menu is drawn before any server; the crosshair is how one player sees), with
+  `cr_hurt` and `cr_hitsound`: these four stay as he set them on any server and in any recording
+  (`ServerRemix::of`), a stock one whose level is read as the game's own too. The
   host tells its remix in the server info (`cr_enabled 1` and each part naming another game:
   `client/remix.hpp`'s `remix_info_lines`); our client joining, or playing a demo, reads it back
   (`remix_told`) and opens the same remix, its map, figures and sounds read from it, whatever the

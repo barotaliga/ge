@@ -15,6 +15,7 @@
 #include "gen3/oob.hpp"
 #include "gen3/path.hpp"
 #include "shooters_edge/classic/protocol/directions.hpp"
+#include "shooters_edge/rtcw/client/rtcw_guest_scene.hpp"
 #include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_fire.hpp"
@@ -24,6 +25,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_casts.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_items.hpp"
 
 namespace shooters_edge::client {
@@ -296,8 +298,8 @@ void add_haunt(const Told& t, const RtcwSceneFigure& f) {
 float flames_on(const gc::RtcwEntityState& s, RtcwSceneFigure& f, int32_t now) {
   constexpr float kOverMs = 1500;
   constexpr int32_t kLongLit = 1000;
-  if (f.character == static_cast<int32_t>(gc::RtcwCastCharacter::kZombie) && s.frame == 1 &&
-      s.time2 == 0) {
+  if (f.guest == 0 && f.character == static_cast<int32_t>(gc::RtcwCastCharacter::kZombie) &&
+      s.frame == 1 && s.time2 == 0) {
     f.fire_from_ms = now - kLongLit;
     return 1;
   }
@@ -313,6 +315,8 @@ void add_figure(Told& t) {
   f.look = t.book.look_of[static_cast<size_t>(t.s.client)];
   if (f.look <= 0) return;
   static_cast<gc::RtcwFigureTold&>(f) = gc::rtcw_figure_told(t.s, t.origin, t.angles, t.in.wire);
+  if (t.book.release == RtcwRelease::kSingle) f.guest = rtcw_told_guest(t.s);
+  f.guest_frame = f.guest != 0 ? t.s.frame : 0;
   f.damage = t.s.damage_flags;
   f.large = t.s.density != 0;
   f.own = t.s.number == t.in.own_client;
@@ -329,8 +333,10 @@ void add_figure(Told& t) {
   f.alight = flames_on(t.s, f, t.in.time_ms);
   f.carries =
       t.book.release == gc::RtcwRelease::kMulti && (t.s.powerups & kRtcwDocumentsMark.effect) != 0;
-  breathe_fire(t, f);
-  add_haunt(t, f);
+  if (f.guest == 0) {
+    breathe_fire(t, f);
+    add_haunt(t, f);
+  }
   t.out.figures.push_back(f);
 }
 
@@ -538,9 +544,26 @@ int32_t rocket_of(RtcwRelease release) {
                                          : gc::kRtcwMpWeaponPanzerfaust;
 }
 
+// A monster's own: one that is thrown leaves nothing behind it, one that bursts smoke.
+void add_guest_flight(Told& t, const gc::RtcwGuestAttack& sent) {
+  if (sent.charge.thrown || sent.charge.blast <= 0) return;
+  constexpr float kLit = 200;
+  RtcwSceneFlight& f = t.out.flights.emplace_back();
+  f.entity = t.s.number;
+  f.path = path_of(t.s.pos);
+  f.trail = RtcwTrailKind::kSmoke;
+  f.light[0] = 0.75f, f.light[1] = 0.3f;
+  f.reach = kLit;
+  std::copy_n(t.origin, 3, f.origin);
+}
+
 void add_missile(Told& t) {
+  const gc::RtcwGuestAttack* sent =
+      t.type == Type::kMissile ? gc::rtcw_guest_sender(t.s.damage_flags) : nullptr;
   const RtcwWornLook* worn = t.type == Type::kMissile ? worn_sender(t.in, t.s) : nullptr;
-  if (worn != nullptr)
+  if (sent != nullptr)
+    add_guest_flight(t, *sent);
+  else if (worn != nullptr)
     add_worn_flight(t, *worn);
   else
     add_flight(t);
@@ -559,7 +582,9 @@ void add_missile(Told& t) {
   const float roll = static_cast<float>((still ? t.s.time : t.in.time_ms / 4) % 360);
   const size_t before = t.out.models.size();
   add_model(t, model, flying(t.s.pos.delta, roll), false, false);
-  if (worn != nullptr && t.out.models.size() > before) t.out.models.back().worn = t.s.weapon;
+  if (t.out.models.size() == before) return;
+  if (worn != nullptr) t.out.models.back().worn = t.s.weapon;
+  if (sent != nullptr) t.out.models.back().guest_shot = t.s.damage_flags;
 }
 
 void add_mover(Told& t) {
@@ -1003,8 +1028,10 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
   out->fumes.clear();
   out->haunts.clear();
   out->gates.clear();
+  out->guest_lines.clear();
   for (const RtcwEntityState& s : in.entities) {
     add_hit(book, in, s, *out);
+    if (book.release == RtcwRelease::kSingle) rtcw_guest_line(s, &out->guest_lines);
     if ((s.flags & gc::kRtcwFlagNoDraw) != 0) continue;
     const int32_t type = type_of(book, in, s);
     if (type < 0 || type >= kTypes) continue;
