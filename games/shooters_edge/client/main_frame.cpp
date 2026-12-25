@@ -455,7 +455,9 @@ FrameEnd main_frame(MainRun& r) {
   const bool live_before = bench.active;
   const bool game_coming = !r.folder_ask.empty() || r.copy_in.running();
   if (std::string why;
-      !game_coming && !cl::tv_watch_feed(tv_watch, bench, now / 1000, why) && !end_bench(why, t))
+      !game_coming &&
+      !cl::tv_watch_feed(tv_watch, cl::watched_demo(playback, bench), now / 1000, why) &&
+      !end_bench(why, t))
     return exit_with(1);
   // The broadcast came in: it takes the screen from a menu the game opened at its start.
   if (!live_before && bench.active && tv_watch.on) game_menu.hide();

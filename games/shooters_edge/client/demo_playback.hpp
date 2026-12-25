@@ -34,6 +34,9 @@
 // printed | | | `cam_autotrack 0|1`, `autotrack` | a multiview demo's view follows the hottest
 // player | | | `cam_hightrack 0|1` | it follows the player with the most frags |
 //
+// ACTION REPLAYS (demo_replays.hpp; `demo_replays`, `demo_replay`, `demo_replay_skip`): S skips the
+// one on, R shows the last moment again; on a live broadcast B, or `demo_live`, goes back to live.
+//
 // AUTOTRACK (`cam_autotrack 1`; `autotrack` turns it on or off): the view cuts to the hottest
 // player by armour, weapons, powerups, frags and his kill streak (demo_autotrack.hpp), the plan
 // worked out over the whole demo the first time it is asked for. `cam_hightrack 1` follows the top
@@ -75,6 +78,7 @@
 #include "shooters_edge/client/demo_autotrack.hpp"
 #include "shooters_edge/client/demo_keys.hpp"
 #include "shooters_edge/client/demo_record.hpp"
+#include "shooters_edge/client/demo_replays.hpp"
 #include "shooters_edge/client/demo_scan.hpp"
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/record_cvars.hpp"
@@ -146,6 +150,7 @@ struct DemoPlayback : ge::shooter::DemoTransport {
   int hightrack = 0;    // `cam_hightrack`: the view follows the top fragger
   AutotrackPlan plan;   // autotrack's, worked out the first time it is on
   int plan_state = 0;   // 0 not tried, 1 made, -1 refused (the reason said once)
+  DemoReplays replays;  // the action replays, and a broadcast's way back (demo_replays.hpp)
   bool jumped = false;  // a jump was made this step: the window clears the notify lines
   // The player's f_demomatchstart, run on `hooks` when the recording's match starts (its
   // `DemoState::match_starts` grows).
@@ -226,15 +231,18 @@ inline bool remake_asked(DemoPlayback& p, bool& asked) {
 // One frame of playback: the keys and the pointer read (on a `w` x `h` px target), a seek, skip or
 // jump asked carried out, then the demo moved on by `wall_dt_s` at the speed (none while paused).
 // `now_s` is the app's clock. Lines for the console in `say`.
-// A stream watched live (TV): the watched player's choices a played demo makes too (the player
-// asked for by name, cam_autotrack, cam_hightrack), the third person's zoom (`zoom`, as
-// zoom_third_person), the stream moved on by `wall_dt_s` and the watched player's record
-// (demo_status) gathered.
-TimedemoStep live_step(DemoPlayback& p, Timedemo& t, double wall_dt_s, int zoom,
-                       std::vector<std::string>& say, std::string& error);
 TimedemoStep playback_step(DemoPlayback& p, Timedemo& t, const PlaybackInput& in, int w, int h,
                            double wall_dt_s, double now_s, std::vector<std::string>& say,
                            std::string& error);
+
+// Their parts, a broadcast's step's too (demo_replays.hpp's `watch_live_step`): the keys, the
+// pointer and the bar read into `p`'s asks (`live`: the bar has its live button, B goes back to
+// live); the view on the player autotrack or the top fragger is at; and the watched player's record
+// (`demo_status`) moved on a frame.
+void playback_controls(DemoPlayback& p, const PlaybackInput& in, int w, int h, double length_s,
+                       double now_s, bool live);
+void playback_follow(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say);
+void playback_record(DemoPlayback& p, const Demo& d);
 
 // The play bar into `overlay` when it shows, and the demo clock when it is on.
 void playback_draw(ge::ui::DrawList& overlay, const DemoPlayback& p, const Timedemo& t, int w,

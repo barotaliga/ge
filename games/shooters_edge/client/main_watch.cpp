@@ -254,21 +254,24 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
       to >= 0)
     bench.demo.track = playback.track = to;  // the live map's Space (livemap/watch.hpp)
   playback.rate = drawn_remote ? 1 : slm::watch_fly_step(live_map, wall);  // the map's fly (M)
+  const cl::PlaybackInput keys =
+      keys_free ? cl::PlaybackInput{input.pressed, input.pointer_x * px_per_unit,
+                                    input.pointer_y * px_per_unit,
+                                    (input.pointer_buttons & 1u) != 0, zoom}
+                : cl::PlaybackInput{{}, playback.pointer_x, playback.pointer_y, false};
+  // Action replays for a person watching, none by itself under a menu, the scores or the live map.
+  playback.replays.watched = bench.paced && !drawn_remote && !attract;
+  playback.replays.hold = !keys_free || live_map.fly.p > 0 || cl::scores_held(controls) ||
+                          cl::team_scores_held(controls);
   const cl::TimedemoStep step =
-      drawn_remote ? (joined == decltype(joined)::new_level ? cl::TimedemoStep::new_level
-                                                            : cl::TimedemoStep::frame)
-      : tv_watch.on
-          ? cl::tv_live_hold(tv_watch.live, tv_watch.client.watch,  // watched as a demo is
-                             cl::live_step(playback, bench, wall, zoom, said, error), bench)
-      : bench.paced
-          ? cl::playback_step(
-                playback, bench,
-                keys_free ? cl::PlaybackInput{input.pressed, input.pointer_x * px_per_unit,
-                                              input.pointer_y * px_per_unit,
-                                              (input.pointer_buttons & 1u) != 0, zoom}
-                          : cl::PlaybackInput{{}, playback.pointer_x, playback.pointer_y, false},
-                w, h, cl::held_dt(playback, cl::busy(demo_load), !world, wall), t, said, error)
-          : cl::timedemo_step(bench, error);
+      drawn_remote  ? (joined == decltype(joined)::new_level ? cl::TimedemoStep::new_level
+                                                             : cl::TimedemoStep::frame)
+      : tv_watch.on ? cl::watch_live_step(playback, bench, tv_watch.live, tv_watch.client.watch,
+                                          keys, w, h, wall, t, said, error)  // as a demo is
+      : bench.paced ? cl::playback_step(playback, bench, keys, w, h,
+                                        cl::held_dt(playback, cl::busy(demo_load), !world, wall), t,
+                                        said, error)
+                    : cl::timedemo_step(bench, error);
   for (const std::string& line : said) console.print(line);
   if (std::exchange(playback.jumped, false)) con_view.clear_notify();  // as a jump does
   // A paced demo is drawn between its frames (demo_lerp.hpp), so it moves smoothly.

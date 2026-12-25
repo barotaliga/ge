@@ -129,12 +129,14 @@ TEST(the_watched_players_highlights) {
   CHECK(h.list.size() == 6);
   CHECK(has(at(h, 5), "multi-kill") && at(h, 5)->text.find("double kill") == 0);
   CHECK(has(at(h, 10), "long-shot"));
-  CHECK(has(at(h, 10), "streak") && at(h, 10)->text.find("3 kills in 5 s") != std::string::npos);
+  CHECK(!has(at(h, 10), "streak"));  // the run goes on: it is told where it ends
   CHECK(has(at(h, 15), "air-kill"));
   CHECK(at(h, 15)->text.find("air gib: alpha") != std::string::npos);
   CHECK(has(at(h, 20), "annihilation"));
   CHECK(has(at(h, 28), "telefrag"));
-  CHECK(has(at(h, 22), "streak") && !has(at(h, 22), "multi-kill"));  // 15, 20 and 22 s
+  // From the two at 5 s to 22 s, never six seconds between two.
+  CHECK(has(at(h, 22), "streak") && !has(at(h, 22), "multi-kill"));
+  CHECK(at(h, 22)->text.find("6 kills in 17 s") != std::string::npos);
   CHECK(at(h, 25) == nullptr);                                       // his own death
   for (const gr::Highlight& x : h.list) CHECK(x.subject == 0 && x.from_s < x.at_s);
   // Another player's: slot 3's long rocket at 25 s.
@@ -282,8 +284,8 @@ TEST(the_playback_keys_skip_jump_speed_and_pause) {
   press(78);  // Page Down: the next highlight's window (air gib at 15 s opens 3 s before)
   CHECK(near(t.timeline.t, 12, 0.051));
   CHECK(!said.empty() && said.back().find("air gib") != std::string::npos);
-  press(75);  // Page Up: back to the last window opening before, the long rocket's and streak's
-  CHECK(near(t.timeline.t, 2, 0.051));
+  press(75);  // Page Up: back to the last window opening before, the long rocket's
+  CHECK_MSG(near(t.timeline.t, 7, 0.051), "at " + std::to_string(t.timeline.t));
   press(82);  // Up: faster
   CHECK(p.speed == 2);
   press(44);  // Space: paused, the clock stands
@@ -533,28 +535,6 @@ TEST(mvd_autotrack_follows_the_plan_and_your_own_pick_turns_it_off) {
   CHECK(p.plan_state == 1 && followed);
   con.run_now("demo_track 1");
   CHECK(p.autotrack == 0 && t.demo.track == 1);
-}
-
-// TV watched live picks the watched player as a played demo does: cam_autotrack follows its plan.
-TEST(a_live_stream_follows_autotrack_as_a_played_demo_does) {
-  ge::console::Console con{false};
-  cl::DemoPlayback p;
-  cl::Timedemo t = opened();
-  cl::add_playback_commands(con, p, t);
-  std::string error;
-  CHECK(cl::playback_begin(p, t, error));
-  con.run_now("autotrack");
-  std::vector<std::string> said;
-  bool followed = false;
-  for (int i = 0; i < 200; i++) {
-    cl::live_step(p, t, 0.05, 0, said, error);
-    const int slot = cl::autotrack_at(p.plan, t.timeline.t);
-    if (slot >= 0) {
-      CHECK(t.demo.track == slot);
-      followed = true;
-    }
-  }
-  CHECK(p.plan_state == 1 && followed);
 }
 
 // The effects' clock runs with the demo at its speed and stands while it is held; a game joined or

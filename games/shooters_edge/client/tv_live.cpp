@@ -61,6 +61,8 @@ TvLiveTake tv_live_take(TvLive& live, const ge::tv::Watch& watch, Timedemo& t, s
   t.demo.growing = true;
   t.start = t.demo;
   t.active = true;
+  static int64_t opened = 0;  // told apart by whoever watches it (demo_replays.hpp)
+  live.opened = ++opened;
   live.open = true;
   return TvLiveTake::opened;
 }
