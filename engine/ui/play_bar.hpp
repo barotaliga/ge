@@ -12,6 +12,9 @@
 // press on the button toggles play). So a test and a lab drive it with numbers and draw it with the
 // CPU raster.
 //
+// A LIVE broadcast's bar has one button more, at the row's right end (`play_bar_add_live`): red and
+// reading LIVE while the picture is live, else BACK TO LIVE; a press on it answers `live`.
+//
 // SIZES scale with the target's height (720 px is 1), so the bar reads the same in a lab's small
 // picture and on a 4K display.
 //
@@ -19,7 +22,7 @@
 // ge:keywords ui play-bar seek-bar scrubber timeline progress playhead markers highlights tooltip
 // ge:keywords clock play pause speed drag seek video-player draw_play_bar play_bar_layout
 // ge:keywords play_bar_time play_bar_marker_at play_bar_pointer play_clock demo replay
-// ge:keywords play_percent progress-percent
+// ge:keywords play_percent progress-percent live back-to-live play_bar_add_live
 // ge:skill ui replay
 // ge:test tests/ui_play_bar_test.cpp
 #pragma once
@@ -50,6 +53,7 @@ struct PlayBarView {
   std::string title;     // at the right of the row under the track
   bool clock = true;     // "1:02 / 4:10" after the button
   bool percent = false;  // "25%": the share played, after the clock
+  bool at_live = false;  // the picture is live (a bar with the live button)
 };
 
 struct PlayBarLayout {
@@ -57,6 +61,7 @@ struct PlayBarLayout {
   Rect track;   // the track itself
   Rect hit;     // where a press grabs the track (taller than it)
   Rect button;  // play / pause
+  Rect live;    // the live button; no width: the bar is a recording's
   float scale = 1;
   float text_y = 0;  // the row under the track's baseline
 };
@@ -64,6 +69,9 @@ struct PlayBarLayout {
 // Where the bar sits on a `width` x `height` target: at the bottom, or `bottom_px` above it (over
 // a HUD that keeps the bottom of the screen).
 PlayBarLayout play_bar_layout(int width, int height, float bottom_px = 0);
+
+// The live button given its place in `l`, for a live broadcast's bar.
+void play_bar_add_live(PlayBarLayout& l);
 
 // The time under `x` px on the track, held inside 0..length.
 double play_bar_time(const PlayBarLayout& l, float x, double length_s);
@@ -95,6 +103,7 @@ enum class PlayBarAct : uint8_t {
   drag,    // a drag is under way: draw `at_s` as the playhead, seek on release
   seek,    // the drag ended: seek to `at_s`
   toggle,  // the button was pressed: play or pause
+  live,    // the live button was pressed: back to live
 };
 // This frame's pointer (`x`, `y` px, the left button `down`) against the bar.
 PlayBarAct play_bar_pointer(PlayBarPointer& p, const PlayBarLayout& l, double length_s, float x,

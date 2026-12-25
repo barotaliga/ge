@@ -66,6 +66,10 @@ struct ViewerAsks {
   double skip_s{0};    // + on, - back
   int hops{0};         // + on, - back, a highlight each
   double seek_s{-1};   // -1: none
+  // The action replays' alone (live_view.hpp), taken before `plan_step`, which drops them.
+  bool live{false};    // back to live
+  bool replay{false};  // the last moment again
+  bool leave{false};   // the action replay on, skipped
 };
 
 struct ViewerFace {

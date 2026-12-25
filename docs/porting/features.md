@@ -76,6 +76,7 @@ one game had and another did not is on in its own game and off in the others
 | The live map (`demo_map_timers`) | `engine/overview/`, `livemap/live_map.hpp`, `kits/brush/app/overview_floors.hpp`, `kits/morph/overview_mesh.hpp` | items and respawn times, players' colours, a demo's entities; its module's `sample_recording`, which proves its players show (`client/demo_players.hpp`) | every game | on TV and demos |
 | Kill highlights on the seek bar | `engine/replay/highlights.hpp`, `client/demo_highlights.hpp`, `demo_scan.hpp` | every player's stats in its multiview | both | on |
 | Autotrack | `client/demo_autotrack.hpp` | the same stats | both | on in multiview |
+| Action replays (`demo_replays`), a live match rewound | `engine/replay/live_view.hpp`, `moment_feed.hpp`, `action_replay.hpp` | moments from the match's state, when each began, two weights a kind, a live recording it can seek (`demos.md` § Action replays and autotrack) | none yet (M146) | on |
 | The hub's radar | `engine/replay/radar.hpp`, `client/demo_radar.hpp` | its multiview read | both | on |
 | Following the top player as a spectator | `q1/net/qw_follow.hpp` | its spectator commands | first | a command |
 | A demo as a video, captions | `engine/capture/`, `client/demo_video.hpp`, `demo_caption.hpp` | its recording | both | a command |

@@ -116,3 +116,33 @@ TEST(bad_kinds_are_named) {
   CHECK(gr::kinds_problem(std::vector<gr::HighlightKind>{{"a", "", 0, 1, 1, 0}}).find("scale") !=
         std::string::npos);
 }
+
+TEST(a_moment_opens_before_its_story_and_a_merged_one_keeps_every_beat) {
+  gr::Highlight thrown = gr::highlight_at(20, 1, 1, "air");
+  thrown.kind = "big";
+  thrown.since_s = 17;  // the shot that threw him up
+  gr::Highlight next = gr::highlight_at(20.5, 1, 1, "double");
+  next.kind = "double";
+  next.beats = {19, 20.5};
+  const gr::Highlights h = gr::finish_highlights({thrown, next}, kKinds, 60, {});
+  CHECK(h.list.size() == 1);
+  CHECK(h.list[0].from_s == 15 && h.list[0].to_s == 22.5);
+  CHECK((h.list[0].beats == std::vector<double>{19, 20, 20.5}));
+}
+
+TEST(a_kind_is_worth_one_thing_to_a_replay_and_another_to_the_camera) {
+  std::vector<gr::HighlightKind> kinds = kKinds;
+  kinds[0].track = 0.5;  // seen again rather than followed
+  kinds[1].replay = 0;   // followed, never replayed by itself
+  kinds[1].grow_s = 6;
+  gr::Highlight gib = gr::highlight_at(10, 1, 1, "gib"), run = gr::highlight_at(12, 5, 2, "run");
+  gib.kind = "big";
+  run.kind = "double";
+  const std::vector<gr::Highlight> l = gr::finish_highlights({gib, run}, kinds, 60, {}).list;
+  CHECK(l[0].replay_worth == 2 && l[0].track_worth == 1);
+  CHECK(l[1].replay_worth == 0 && l[1].track_worth == 5);
+  CHECK(gr::track_pull(l, 8.5).subject == 1);     // the gib's window, 8 to 11
+  CHECK(gr::track_pull(l, 8.5, 1).subject == 2);  // a second ahead the run opens, worth more
+  CHECK(gr::track_pull(l, 17).subject == 2);      // it may still grow
+  CHECK(gr::track_pull(l, 18.5).subject == -1);
+}

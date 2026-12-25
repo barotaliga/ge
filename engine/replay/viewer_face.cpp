@@ -155,6 +155,9 @@ double pointer_frame(ViewerFace& face, const ui::PlayBarLayout& layout, double l
     case ui::PlayBarAct::seek:
       face.asks.seek_s = face.pointer.at_s;
       return -1;
+    case ui::PlayBarAct::live:
+      face.asks.live = true;
+      return -1;
     case ui::PlayBarAct::drag:
       return face.pointer.at_s;
     case ui::PlayBarAct::none:

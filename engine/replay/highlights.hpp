@@ -12,12 +12,13 @@
 //
 // THE ENGINE'S HALF is what every game would otherwise write again (`finish_highlights`):
 //   - a highlight of a kind with no `HighlightKind` is refused and counted (`unruled`);
-//   - each is scored `weight * scale` and given its window, `lead_s` before and `hold_s` after its
-//     time, held inside the run (0..length);
+//   - each is scored `weight * scale` and given its window, `lead_s` before its story began (its
+//     `since_s`: the shot that threw a victim up, a run's first kill; its own time when the rule
+//     names none) to `hold_s` after its time, held inside the run (0..length);
 //   - with `subject` set, only that subject's highlights are kept (-1: everyone's);
 //   - highlights of one subject whose times lie within `merge_s` of each other are ONE moment: a
 //     two-kill shot that was also a mid-air kill is one marker reading "double kill + air kill",
-//     its kinds best first, its score their sum, its window theirs together;
+//     its kinds best first, its score their sum, its window and its beats theirs together;
 //   - with `most` set, only the best `most` are kept (ties: the earlier);
 //   - the list is in time order.
 // The same events and rules always give the same list.
@@ -30,7 +31,8 @@
 // ge:keywords replay highlight highlights moment moments rule rules event events finder find
 // ge:keywords highlight-kind highlight-rule finish_highlights run_highlight_rules next_highlight
 // ge:keywords highlight_marks highlight_at merge window lead hold score subject markers
-// ge:keywords play-bar demo
+// ge:keywords play-bar demo since beats story grow
+// ge:keywords autotrack track_pull camera weight
 // ge:skill replay
 // ge:test tests/replay_highlights_test.cpp
 #pragma once
@@ -51,9 +53,14 @@ struct HighlightKind {
   std::string kind;     // the rule's name, `mark_kind_ok`
   std::string label;    // what a marker says ("double kill")
   uint32_t rgba = ~0u;  // the marker's colour, 0xRRGGBBAA
-  double lead_s = 3;    // the window opens this long before the moment
+  double lead_s = 3;    // the window opens this long before the moment's story began
   double hold_s = 2;    // and closes this long after it
   double scale = 1;     // a highlight's score is its weight times this
+  double grow_s = 0;    // a live moment may still grow this long after its time (a run of kills)
+  // What the kind is worth to the two that choose by moments, times its score: to be shown again
+  // (action replays, live_view.hpp; 0: never by itself), and to have the camera on (`track_pull`).
+  double replay = 1;
+  double track = 1;
 };
 
 struct Highlight {
@@ -62,10 +69,16 @@ struct Highlight {
   double weight = 1;
   int32_t subject = -1;  // whose moment (a player's slot); -1 nobody's in particular
   std::string text;      // what happened, for a list or a tooltip ("rocket, 1240 units")
+  double since_s = -1;   // when its story began, s; -1: at `at_s`
+  // The instants inside it worth slowing down for (each kill of a run), s; empty: `at_s` alone.
+  // Finished: never empty, in time order.
+  std::vector<double> beats;
   // Set by `finish_highlights`:
   std::vector<std::string> kinds;
   double from_s = 0, to_s = 0;  // the window
   double score = 0;
+  double replay_worth = 0, track_worth = 0;  // the score by each of its kinds' two weights
+  double until_s = 0;                        // the camera is wanted till here: it may still grow
 };
 
 // What a rule adds for a moment (its kind is set from the rule's).
@@ -125,6 +138,16 @@ const HighlightKind* kind_of(std::span<const HighlightKind> kinds, const std::st
 // before it (dir < 0), one opening within `slop_s` of `t_s` skipped so that a press after a jump
 // to a window's opening goes on to the next; -1 when none. A player seeks to its `from_s`.
 int next_highlight(std::span<const Highlight> list, double t_s, int dir, double slop_s = 0.5);
+
+// Who the camera is wanted on at `t_s`: the subject of the moment under way, or opening within
+// `ahead_s`, that is worth most to have it on. A recording's moments are known before they open, so
+// `ahead_s` puts the camera there in time; a live match's are known as they build. A game adds
+// `pull` to what its own choice of camera says for that player. `subject` -1: nobody.
+struct TrackPull {
+  int32_t subject = -1;
+  double pull = 0;
+};
+TrackPull track_pull(std::span<const Highlight> list, double t_s, double ahead_s = 0);
 
 // The highlights as the director's marks at `hz` steps a second: each at its moment, its kind the
 // best one, its weight its score.
