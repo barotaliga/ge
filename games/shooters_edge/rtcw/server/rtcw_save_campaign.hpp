@@ -41,8 +41,8 @@ RTCW_SAVED(RtcwMood, enemy, last_enemy, attack_count, pause_until, hold_fire_unt
            query_count_until, query_lock_at, heard_at, impact_at);
 RTCW_SAVED(RtcwPace, scale, walk, speed);
 RTCW_SAVED(RtcwCastDrive, view, ideal, pace, hands);
-RTCW_SAVED(RtcwCastThink, func, changed_at, follow, reach, slow, is_goto, asked_until, stride,
-           stride_frame, pace, view_locked, lock, place);
+RTCW_SAVED(RtcwCastThink, func, changed_at, follow, reach, slow, is_goto, asked_until, after,
+           stride, stride_frame, pace, view_locked, lock, place);
 RTCW_SAVED(RtcwCastMove, ms, went, has_went, blocked, area, area_at);
 RTCW_SAVED(RtcwBlock, steer_until, steer_yaw, search_after, aside_until, aside_at, keeps_place);
 RTCW_SAVED(RtcwIdle, yaw, yaw_left, next_look_at, no_head_look, inspect, on_way, route_at,
@@ -83,6 +83,7 @@ RTCW_SAVED(RtcwScene::Setting, name, value);
 RTCW_SAVED(RtcwScene::Hanging, entity, on, tag);
 RTCW_SAVED(RtcwScene, loops, hangings, words, music, settings, fade, stats);
 RTCW_SAVED(RtcwLuggage, map, weapon, weapons, ammo, clips, stats, kept, powerups, holdable);
+RTCW_SAVED(RtcwBarred, entity, areas);
 RTCW_SAVED(RtcwStrike, slot, target, damage, reach, cause, way, at, normal, thrown);
 
 // The bot map and its route cache are the level's; the searches' buffers start over each search.
@@ -105,6 +106,6 @@ RTCW_SAVED(RtcwCampaign, mission, scripts, script_of, number_of, entity_scripts,
            dodged_at, waking, own_moves, guards, cries, marks, company, doorways, dismounting,
            guests, heinrich, spirits_at, guarded_at, flushed_at, kicked_at, spot_asked_at,
            block_shared, player_buttons, cast_commands, cast_fresh, uses, alerts, presses, calls,
-           things, orders, drops, bursts, scene, strikes, guest_shots);
+           things, orders, drops, bursts, scene, strikes, guest_shots, barred);
 
 }  // namespace shooters_edge::server

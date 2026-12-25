@@ -22,8 +22,8 @@
 // - **A spot to attack from** (`rtcw_campaign_to_attack_spot`): chasing with a gun, it looks every
 //   half a second to a second for a place within 512 that hits its enemy, one character a frame,
 //   and goes there for up to 2 seconds; having been there it does not look for 12.
-//
-// Not yet: diving and rolling into cover, and following a leader.
+// - **Diving in**: shot at on its way, one whose figure can throws itself the last stretch
+//   (rtcw_campaign_roll.hpp).
 //
 // ge:summary Return to Castle Wolfenstein's characters taking cover, hunting and lying in ambush
 // ge:keywords rtcw cast take-cover hide hiding-place hunt ambush attack-spot campaign-frame

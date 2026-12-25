@@ -182,7 +182,8 @@ void give_room(const RtcwThinker& t) {
   constexpr int32_t kRestMs = 500, kSpreadMs = 300;
   if (aside_until(t) >= t.now() - kRestMs + ge::core::int_in(t.c.rng, 0, kSpreadMs - 1)) return;
   if (sh::length(t.seen(t.mood().enemy).direct_pos - t.origin()) >= kNear) return;
-  const bool found = rtcw_campaign_ask_aside(t.game, t.c, t.slot, RtcwAside::kAnywhere);
+  const bool found =
+      rtcw_campaign_ask_aside(t.game, t.c, t.ear.bodies, t.slot, RtcwAside::kAnywhere);
   t.c.blocks[t.at()].aside_until = found ? t.now() + kRestMs : t.now() - 1;
 }
 
@@ -317,18 +318,21 @@ bool no_way(const RtcwThinker& t) {
 // What its next steps bring: in reach of a blow it strikes, about to come into sight it rises,
 // hurries and aims.
 void foresee(const RtcwThinker& t) {
-  constexpr int32_t kAheadMs = 1500, kBlowAheadMs = 500;
+  constexpr int32_t kBlowAheadMs = 500;
   constexpr float kTactical = 0.1F, kUpright = 120, kAimsOver = 140, kHurry = 1.2F;
   const bool blow = t.arms().weapon == gc::kRtcwWeaponGauntlet;
   const int32_t enemy = t.mood().enemy;
   const RtcwPredict next =
-      rtcw_campaign_carry_on(t.game, t.c, t.slot, blow ? kBlowAheadMs : kAheadMs, enemy);
+      rtcw_campaign_carry_on(t.game, t.c, t.slot, blow ? kBlowAheadMs : kRtcwEvadesAheadMs, enemy);
   if (blow) {
     if (next.stop != RtcwRunStop::kReached) return;
     rtcw_campaign_aim(t);
     t.fight().attacks = true;
     return;
   }
+  if (rtcw_campaign_rolls_in(t, next) ||
+      rtcw_campaign_tumbles(t, next, t.seen(enemy).seen_pos) != RtcwTumble::kNo)
+    return;
   if (t.marked(gc::kRtcwCastWalksForward) || aside_until(t) >= t.now() ||
       t.attribute(A::kTactical) <= kTactical || enemy_away(t, enemy) >= weapon_range(t, enemy) ||
       !seen_at(t, next.end))

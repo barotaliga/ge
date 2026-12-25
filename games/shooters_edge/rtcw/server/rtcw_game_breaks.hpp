@@ -19,7 +19,7 @@
 // blast). Doors are left in `RtcwBreaks::doors` for the rules to open; anything else named is
 // counted.
 //
-// Not yet: the way a character's path is freed where one stood, and the crosshair's hint over it.
+// While one stands no character's route goes through it (rtcw_campaign_barred.hpp).
 //
 // ge:summary Return to Castle Wolfenstein's breakable brushes and what a thing names: health, what
 // ge:summary hurts them, breaking, their own blast

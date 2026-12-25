@@ -24,6 +24,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_move_noise.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_barred.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_guest.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
@@ -808,6 +809,7 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
       r.campaign.player_buttons = r.seats[0].last.buttons;
       r.campaign.cast_commands[0] = r.seats[0].last;
     }
+    rtcw_campaign_bar_ground(r);
     rtcw_campaign_frame(r.game, r.campaign);
     press_uses(r);
     land_strikes(r);
