@@ -17,7 +17,8 @@ namespace {
 constexpr int32_t kLava = 8, kSlime = 16, kWater = 32;  // what a point holds (map_contents)
 constexpr int32_t kLiquids = kWater | kSlime | kLava;
 
-// Whether map entity `e` takes harm and is no monster: a button or a door with health, a pane.
+}  // namespace
+
 bool breaks(const Q2Server& s, int e) {
   return e >= 0 && monster_index(s, e) < 0 && s.entities[static_cast<size_t>(e)].health > 0;
 }
@@ -25,8 +26,6 @@ bool breaks(const Q2Server& s, int e) {
 const char* blood_of(const Q2Server& s, int monster) {
   return monster_green(s, monster) ? "te_greenblood" : gc::kQ2HitBlood;  // the gekk's is green
 }
-
-}  // namespace
 
 // What a round of `slot`'s weapon leaves: a lent one's hit by its own name, else `own`.
 void PlayerRounds::leave(gc::ShotEnd end, const char* own, const Line& l) {

@@ -19,6 +19,11 @@ using Barrel = gc::Q2Barrel<sh::Vec3f>;
 
 inline Axes axes_of(const sh::ViewAxes& a) { return {a.forward, a.right, a.up}; }
 
+// Whether map entity `e` takes harm and is no monster: a button or a door with health, a pane.
+bool breaks(const Q2Server& s, int e);
+// The effect a monster's blood is drawn as.
+const char* blood_of(const Q2Server& s, int monster);
+
 // What every round of this world shares: `skip` and `skip_entity` are who fires it.
 struct RoundWorld {
   Q2Server& s;

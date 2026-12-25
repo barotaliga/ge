@@ -16,6 +16,7 @@
 #include <iterator>
 #include <string_view>
 
+#include "shooters_edge/classic/lent_shots.hpp"
 #include "shooters_edge/q1/defs/q1_arms.hpp"
 #include "shooters_edge/q1/defs/q1_shots.hpp"
 #include "shooters_edge/q1/server/rules_variant.hpp"
@@ -185,6 +186,7 @@ namespace {
 // The words of a weapon's row that name its hits (profiles/arsenal.hpp's `weapon_text`).
 constexpr float kFaceAhead = 32;  // units past a burst missile its wall is looked for
 constexpr float kToldWall = 19, kToldFlesh = 20, kToldBurst = 21;
+constexpr float kRiseWord = 22;  // a grenade's rise, none: the usual
 
 // The named effect weapon `w`'s row tells its hits of `end` by; 0: they are told as Quake's own.
 float told_by_row(A& q, float w, float end) {
@@ -775,6 +777,74 @@ float body_weapon_of(A& q, int32_t fire) {
 
 namespace {
 
+// Weapon `w`'s row as the shared shots read it (classic/lent_shots.hpp).
+gc::LentArm row_arm(A& q, float w) {
+  using gc::LentShot;
+  const std::string_view fire = q.text(weapon_word(q, w, 0));
+  gc::LentArm a;
+  a.shot = fire == "pellets"   ? LentShot::rounds
+           : fire == "grenade" ? LentShot::grenade
+           : fire == "rocket"  ? LentShot::rocket
+           : fire == "beam"    ? LentShot::arc
+                               : LentShot::blade;
+  a.cost = static_cast<int32_t>(weapon_number(q, w, 2));
+  a.count = static_cast<int32_t>(weapon_number(q, w, 4));
+  a.damage = weapon_number(q, w, 5);
+  a.spread = weapon_number(q, w, 6);
+  a.reach = a.speed = weapon_number(q, w, 7);
+  a.life_s = weapon_number(q, w, 8);
+  a.splash = weapon_number(q, w, 9);
+  if (const float rise = weapon_number(q, w, kRiseWord); rise != 0) a.rise = rise;
+  return a;
+}
+
+// These rules' world as a host of a shot its row says whole, weapon `w`'s.
+struct RowShots : Shots {
+  float w = 0;
+
+  Vec3 eye() const { return q.v(me, q.L.f.origin) + q.v(me, q.L.f.view_ofs); }
+  static Vec3 end(const Met& m) { return m.end; }
+  void lands(gc::LentShot kind, const Met&, bool harmed) {
+    if (kind == gc::LentShot::arc && !harmed) return;
+    if (kind == gc::LentShot::blade && !harmed) weapon_sound(q, me, w, 13);
+    line_ended(q, w, kind == gc::LentShot::rounds ? 1.0f : 3.0f, harmed);
+  }
+  void blow(gc::LentShot kind, int32_t body, const Met&, Vec3, float points) {
+    const bool cut = kind == gc::LentShot::blade;
+    q.set_i(body, f_deathtype,
+            q.s(cut                         ? s_cut_down
+                : kind == gc::LentShot::arc ? s_shafted
+                                            : s_shot));
+    damage(q, body, me, me, cut && q.deathmatch() == 4 ? 75.0f : points);  // mode 4's blade
+  }
+  void bolt(Vec3 from, Vec3 to) { effect_beam(q, from, to); }
+  void swings(float after) { q.set_f(me, f_blade_at, q.time() + after); }
+  void throws(gc::LentShot kind, const gc::LentThrow<Vec3>& t) {
+    const bool lobbed = kind == gc::LentShot::grenade;
+    const int32_t m = lobbed ? fire_grenade(q, w) : fire_rocket(q, w);
+    q.set_v(m, q.L.f.velocity, t.velocity);
+    q.set_v(m, q.L.f.angles, q.vectoangles(t.velocity));
+  }
+  void burns() {}  // the flamethrower's frame is its own (rules_common_flames.cpp)
+  bool wet() const { return q.f(me, q.L.f.waterlevel) > 1; }
+  bool under() const { return q.f(me, q.L.f.waterlevel) > 2; }
+  int empties() {
+    const float all = ammo_for(q, w);
+    ammo_spend(q, w, all);
+    return static_cast<int>(all);
+  }
+  void discharge(float points) {
+    // Deathmatch 4: one time in two it kills the firer outright (the draw made either way).
+    const bool dm4 = q.deathmatch() == 4;
+    const bool half = q.random() < 0.5f;
+    q.set_i(me, f_deathtype, q.s(s_discharged));
+    if (dm4 & half)
+      damage(q, me, me, me, 4000);
+    else
+      radius_damage(q, me, me, points, q.world(), q.s(s_electrocuted));
+  }
+};
+
 // A WEAPON FIRED BY ITS ROW UNDER QUAKE'S RULES (`arsenal_by_row`: profiles/own_remix.hpp's lines):
 // what the row alone does not say. A blade lands its row's `life` after the swing; a nail or a beam
 // held keeps its pace whatever the steps' length, as Quake's own do.
@@ -784,7 +854,8 @@ void row_between_shots(A& q) {
     q.set_f(me, f_blade_at, 0);
     if (q.f(me, q.L.f.deadflag) == kDeadNo) {
       q.makevectors(q.v(me, q.L.f.v_angle));
-      fire_blade(q, kWBlade);
+      RowShots host{{q}, kWBlade};
+      gc::lent_cut(host, row_arm(q, kWBlade), host.eye(), aim_of(q));
     }
   }
   if (q.f(me, q.L.f.button0) == 0) {
@@ -842,13 +913,11 @@ void weapon_frame(A& q) {
   if (quake_rules(q)) quake_quad_heard(q);
   const int32_t fire = weapon_word(q, w, 0);
   quake_fire_frames(q, body_weapon_of(q, fire), quake_rules(q));  // the body's shot, by its way
-  if (q.is(fire, "melee")) {
-    const float lands = by_row ? weapon_number(q, w, 8) : 0;
-    if (lands > 0) {
-      q.set_f(me, f_blade_at, q.time() + lands);
-    } else {
-      fire_blade(q, w);
-    }
+  if (by_row && !q.is(fire, "spike")) {
+    RowShots host{{q}, w};
+    gc::lent_shoot(host, row_arm(q, w), host.eye(), aim_of(q));
+  } else if (q.is(fire, "melee")) {
+    fire_blade(q, w);
   } else if (q.is(fire, "pellets")) {
     const float n = weapon_number(q, w, 4);
     const float points = weapon_number(q, w, 5);
