@@ -132,6 +132,24 @@ TEST(a_file_written_after_the_mount_is_added_over_everything) {
   CHECK(error.find("nothere.pcx") != std::string::npos);
 }
 
+// Two search paths over one game hold its archives once, and an archive replaced on disk is the new
+// one to the next mount while the first keeps what it opened.
+TEST(search_paths_over_the_same_archives_share_their_bytes) {
+  const fs::path root = fixture();
+  const vfs::SearchPath one = mounted(root);
+  {
+    const vfs::SearchPath two = mounted(root);
+    const auto a = vfs::view(one, *vfs::find(one, "gfx/palette.lmp"));
+    const auto b = vfs::view(two, *vfs::find(two, "gfx/palette.lmp"));
+    CHECK(!a.empty());
+    CHECK(a.data() == b.data());
+  }
+  put_pak(root / "new.pak", {{"e.txt", text("replaced")}, {"n.txt", text("new")}});
+  fs::rename(root / "new.pak", root / "base" / "pak10.pak");
+  CHECK(contents(mounted(root), "e.txt") == "replaced");
+  CHECK(contents(one, "e.txt") == "pak10");
+}
+
 TEST(each_name_is_won_by_the_last_source_mounted) {
   const fs::path root = fixture();
   const vfs::SearchPath sp = mounted(root);
@@ -483,7 +501,7 @@ TEST(a_deflated_entry_is_handed_out_as_its_stream) {
   vfs::SearchPath sp;
   vfs::Source& z = sp.sources.emplace_back();
   z.kind = vfs::SourceKind::zip;
-  z.bytes = {1, 2, 3, 4, 5, 6, 7, 8};
+  z.bytes = ge::core::FileBytes(std::vector<uint8_t>{1, 2, 3, 4, 5, 6, 7, 8});
   z.zip.entries.push_back(
       {.name = "a.txt", .method = 8, .crc = 0, .packed = 4, .size = 9, .data = 2});
   z.zip.entries.push_back(

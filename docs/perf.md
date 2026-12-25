@@ -1634,3 +1634,22 @@ container, a build running beside:
 | The steps, a body before it | 31 | 5 | 25 | 25 |
 
 The surface stays within 5 mm of the old one (0.3 mm RMS) where it stands out up to 0.7 m.
+
+## A remix's archives
+
+2026-12-25. A remix opens the other games' installs beside the played one, some of them several times
+over (their things, one picture, a map looked for), and every search path held its archives' bytes
+itself. An archive on disk is now one read-only copy however many search paths mount it, mapped on
+Linux and the Apple systems so that only the pages read come off the disk (`engine/core/shared_file.hpp`,
+`add_archive_file`). Quake on dm6 in the window, `cr_items q3`, four games installed (1.4 GB of
+archives), release build in the container, three runs of each build alternated, the import done:
+
+| What | Before | After |
+| --- | --- | --- |
+| Peak resident memory over a minute's play with the crosshair and the menu changed to other games' | 5.5 GB | 2.6 GB |
+| Peak up to the map played | 3.8 to 4.2 GB | 2.1 to 2.5 GB (no remix: 2.1 GB) |
+| The played game loaded to the remix ready | 1.0 s | 0.04 s |
+| The remix ready to the map's load begun | 0.8 s | 0.08 s |
+
+The after figures count 0.37 GB of mapped pages, which the system takes back when memory is short.
+Windows refuses to replace a mapped file, so there an archive is read whole, once.
