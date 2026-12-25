@@ -136,7 +136,7 @@ TEST(the_preset_runs_under_the_player_s_files_or_over_once_turned_on) {
     p.on = false;
     p.check(c);
     p.on = true;
-    p.check(c);  // off and on again: laid again
+    p.check(c);                  // off and on again: laid again
     CHECK(sensitivity(c) == 5);  // laid again, under the player's own
   }
   ge::test::clear_dir(dir);

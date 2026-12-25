@@ -30,7 +30,7 @@
 
 namespace shooters_edge::client {
 
-inline constexpr float kLampGlow = 1.2f;  // a lit glass, in whites: its own colour shows
+inline constexpr float kLampGlow = 1.2f;          // a lit glass, in whites: its own colour shows
 inline constexpr const char* kLampSet = "lamps";  // content/models/lamps/
 inline constexpr size_t kLampKinds = 5;  // a ceiling's and a wall's, each warm or cold; a torch
 inline constexpr double kLampFarM = 6;   // from here the kind's far model, a fifth of its triangles
