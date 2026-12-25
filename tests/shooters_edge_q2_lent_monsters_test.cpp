@@ -179,6 +179,13 @@ TEST(each_strike_of_a_lent_row_hurts_him_and_is_told_as_its_row_says) {
   }
 }
 
+TEST(a_burst_without_harm_is_a_gesture_and_no_blast) {
+  auto h = open_hall({lent("gesture", "-540 0 24", "180")});
+  run(*h, kSecond * 5);
+  CHECK(said(*h, "g/raises.wav") && !said(*h, "g/blast.wav"));
+  CHECK(h->points() == 100);
+}
+
 TEST(a_death_by_a_lent_attack_reads_as_its_row_says) {
   // Alone he only "died"; with others there the words are told.
   auto h = open_hall({lent("ai_soldier", "-300 0 24", "180")}, "coop 1");

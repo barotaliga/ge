@@ -102,6 +102,20 @@ TEST(each_strike_of_a_lent_row_hurts_him) {
   }
 }
 
+TEST(a_burst_without_harm_is_a_gesture_and_no_blast) {
+  Game g = game(lent("gesture", "-360 0 24", "\"angle\" \"180\"\n"));
+  bool raised = false, burst = false;
+  for (int i = 0; i < kFrames * 5; i++) {
+    CHECK_MSG(g.frame(0), g.error);
+    for (const auto& heard : g.s().sv.sounds) {
+      raised = raised || std::string(heard.sample) == "g/raises.wav";
+      burst = burst || std::string(heard.sample) == "g/blast.wav";
+    }
+  }
+  CHECK(raised && !burst);
+  CHECK(g.field(1, g.f().health) == 100);
+}
+
 TEST(a_killed_zombie_lies_gets_up_whole_and_dies_the_next_time) {
   Game g = game(lent("ai_zombie", "-100 200 24", "\"angle\" \"0\"\n"));
   const int e = g.find("monster_lent");

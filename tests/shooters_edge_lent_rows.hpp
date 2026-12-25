@@ -93,6 +93,15 @@ inline const gc::LentMonsters& rows() {
     hard.struck = takes_no_blast;
     hard.side = 1;
     all.push_back(hard);
+    static constexpr gc::LentAttack kGesture{.strike = gc::LentStrike::burst,
+                                             .run = 3,
+                                             .fire_sound = "g/raises.wav",
+                                             .blast_sound = "g/blast.wav"};
+    gc::LentMonster calm = soldier;  // his one attack harms nobody
+    calm.name = "gesture";
+    calm.attacks = {&kGesture, 1};
+    calm.mind = only_strikes;
+    all.push_back(calm);
     lent.kinds = all;
   }
   return lent;

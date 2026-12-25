@@ -239,6 +239,7 @@ void lent_strikes(Q2Server& s, Q2Monster& m, const LentAttack& a, float spread, 
       m.struck = false;
       return;
     case LentStrike::burst: {
+      if (gc::lent_gesture(a)) return;
       const int all = static_cast<int>((a.splash > 0 ? a.splash : lent_points(s, a)) * harm);
       lent_say(s, m, a.blast_sound, kBody);
       fight::effect(s, "te_explosion", e.origin);

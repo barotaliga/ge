@@ -131,6 +131,7 @@ void lent_strikes(A& q, const gc::LentMonster& /*k*/, const LentAttack& a, float
       leap_off(q, a.speed, a.rise, fn_lent_leap_touch);
       break;
     case LentStrike::burst:
+      if (gc::lent_gesture(a)) break;
       radius_damage(q, me, me, (a.splash > 0 ? a.splash : points_of(q, a)) * harm, me,
                     q.s(s_blown_apart));
       lent_say(q, me, kChanBody, a.blast_sound);

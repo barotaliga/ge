@@ -60,7 +60,8 @@ struct LentRun {
 // `grenade`, `rocket`: a missile whose blast is `splash`. `spirit`: a missile that turns after its
 // foe. `bolt`: a straight missile that hurts what it meets. `arc`: harm along a line of sight held
 // on him within `reach`. `flame`: a stream that sets alight what stands in it. `leap`: a jump at
-// him that hurts what it lands on. `burst`: a blast round itself.
+// him that hurts what it lands on. `burst`: a blast round itself; with no harm of either kind a
+// mere gesture, its run and sounds and no blast (a shield raised; `lent_gesture`).
 enum class LentStrike : uint8_t {
   blow,
   rounds,
@@ -102,6 +103,11 @@ struct LentAttack {
   std::string_view blast_sound = {};
   std::string_view death = {};  // how a death by it reads, after the victim's name
 };
+
+// A strike of no harm at all: the monster plays its run and its sounds, and nothing bursts.
+inline bool lent_gesture(const LentAttack& a) {
+  return a.damage <= 0 && a.damage_most <= 0 && a.splash <= 0;
+}
 
 // WHAT IT KNOWS as it decides.
 struct LentSense {
