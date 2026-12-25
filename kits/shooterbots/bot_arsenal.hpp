@@ -190,6 +190,9 @@ const BotWeapon* weapon_row(const BotArsenal& a, int32_t bit);
 float ammo_of(const Stats& st, int ammo);
 // Carried and with a shot's ammunition.
 bool loaded(const Stats& st, const BotWeapon& w);
+
+// Whether it is a gun that spends nothing (Quake II's blaster), so never empty; not a blade.
+bool endless(const BotWeapon& w);
 // The farthest any weapon carried and loaded fires (`BotWeapon::range`; 0 none): a blade's alone
 // is a reach of 72 units (`outreach`).
 float loaded_reach(const Stats& st);

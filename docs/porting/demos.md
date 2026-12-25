@@ -19,7 +19,7 @@ with sound. Each game's format is its own; what a player DOES with a demo is the
 | Engine | `engine/overview/` | The map from above for the live map (`features.md`) |
 | Engine | `engine/vfs/zstd.hpp` | Recordings packed as they are written |
 | Shooter kit | `genres/shooter/demo_transport.hpp` | What a player does with a demo in any shooter: `demo_speed`, `demo_seek`, `demo_skip`, `demo_next`, `demo_bar`, `demo_lerp`, `demo_snapshots` |
-| Shell | `games/shooters_edge/client/demo_playback.hpp`, `demo_scan.hpp`, `demo_highlights.hpp`, `demo_autotrack.hpp`, `demo_lerp.hpp`, `demo_eyes.hpp`, `demo_free_look.hpp` | Watched like a video with highlight markers; kills scanned; multi-kills and air shots; autotrack; frames interpolated; the classic eye; SHIFT's free look |
+| Shell | `games/shooters_edge/client/demo_playback.hpp`, `demo_scan.hpp`, `demo_highlights.hpp`, `demo_autotrack.hpp`, `demo_replays.hpp`, `live_scan.hpp`, `demo_lerp.hpp`, `demo_eyes.hpp`, `demo_free_look.hpp` | Watched like a video with highlight markers; kills scanned; multi-kills and air shots; action replays; autotrack; frames interpolated; the classic eye; SHIFT's free look |
 | Shell | `games/shooters_edge/client/demo_convert.hpp` (each game's pairs from its row's `convert_stream`), `demo_v2.hpp`, `demo_pack.hpp`, `demo_dzip.hpp` | Conversion as a stream; the client recording for the oldest clients; recordings packed in replay file v2 and back exactly; dzip archives |
 | Shell | `games/shooters_edge/client/demo_video.hpp`, `demo_caption.hpp`, `demo_voice.hpp`, `demo_sound.hpp`, `timedemo.hpp` | A demo as a video with captions, voices and sounds; the demo benchmark |
 | Shell | `games/shooters_edge/client/recording_tv.hpp`, `tv_live.hpp`, `listen_record.hpp` | A recording still being written broadcast in one-second blocks; a live broadcast played as a growing demo; `record` on the listen game |
@@ -97,8 +97,34 @@ right at the start, since each is hard to add under a finished scan:
     go through `press_live_key`, words through `add_live_words`, and it draws `draw_replay_tag` with
     the player's name and the moment's kinds.
 
+WHAT IS SHARED, SO A GAME WRITES NONE OF IT:
+
+| File | What |
+| --- | --- |
+| `genres/shooter/match_scan.hpp` | A game's frames into kills: deaths and the frags that match them (or the deaths a game tells), missiles followed, who was in the air, the blast that threw him and the shot it came from, who was hurt and when |
+| `genres/shooter/match_highlights.hpp` | The rules and their two weights: multi kills, long rockets, air kills from the launching shot, annihilated stacks, telefrags, hot streaks (three kills, each within 6 s of the last); which moments are big enough to replay by themselves (`kReplayLeast`: four hot kills, an air gib, a double kill)) |
+| `genres/shooter/autotrack.hpp` | Whom the camera is on: a player's kit and fight, and the pull of his moments |
+| `games/shooters_edge/client/demo_scan.hpp` | A recording's frames handed to the scan, whatever game made it |
+| `games/shooters_edge/client/live_scan.hpp` | The same over a broadcast's newest bytes, by its own reader, with the live autotrack |
+| `games/shooters_edge/client/demo_replays.hpp` | The hands: the seek, the pace, the camera and its return, in a recording and a broadcast; another player's eye where a broadcast is written out as one player's |
+
+A game's row is the facts its reader sets on each frame:
+
+| Fact | Quake, QuakeWorld | Quake II | Quake III Arena | Next |
+| --- | --- | --- | --- | --- |
+| Who killed whom | the dead bit and the frags | the same, from every player's state in the view (`q2_demo_mvd2.cpp`, message 125) | the game's own death notices (`q3_demo_play.cpp`, `take_notice`) | either |
+| Missiles in flight | the entity's model name | the entity's model name | `DemoEntity::shot`, set from the missile's weapon | `DemoEntity::shot` |
+| Gibbed | the player's gib bit | the state's type 3 | the gib event (`DemoEntity::gib`) | `DemoEntity::gib` |
+| The player whose recording it is | among the players | among the players | sent no entity of: `DemoState::own_at` | the same |
+| Another player's eye, live | every player is in the stream | made again from the blocks received | made again from the blocks received | `ClientModule::live_eye` |
+
+A recording that holds one player's view (a client recording) replays only what he did himself.
+
 A game's test plays a short match with one launched kill and one hot streak: both are found, the
-replay opens before the shot, and the picture comes back to where it left.
+replay opens before the shot, and the picture comes back to where it left
+(`tests/shooters_edge_replay_watch.hpp` drives it; `tests/shooters_edge_demo_replays_test.cpp`,
+`shooters_edge_q2_replays_test.cpp` and `shooters_edge_q3_replays_test.cpp` are the pattern). The
+`se-replays` lab films a real recording as a watcher sees it.
 
 ## Brought and left behind
 
@@ -123,14 +149,11 @@ replay opens before the shot, and the picture comes back to where it left.
 - Quake III Arena's recordings play through the shared transport (`se-q3-demo`) but are not yet
   drawn by the window (its maps and models first), packed, converted or broadcast.
 
-- Action replays: the engine's half is built; no game carries out the plan yet (M146), and
-  autotrack does not ask `track_pull`.
-
 ## Labs and tests
 
 `se-demo`, `se-demos`, `se-demo-convert`, `se-demo-pack`, `se-demo-eyes`, `se-demo-smooth`,
 `se-record`, `se-q2-record`, `se-tv`, `se-tv-node`, `se-tv-netgame`, `se-q2-tv`, `se-q3-tv`,
-`se-demo-video`, `se-highlights`, `se-timedemo`, `hub-radar`, `se-live-map`, `se-q3-demo`;
+`se-demo-video`, `se-highlights`, `se-replays`, `se-timedemo`, `hub-radar`, `se-live-map`, `se-q3-demo`;
 `tests/shooters_edge_demo_mvd2_test.cpp`, `tests/shooters_edge_q3_demo_test.cpp`.
 
 ## Lessons

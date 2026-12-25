@@ -133,6 +133,11 @@ struct NavBridge {
 int64_t nav_floor_gone(const MoveWorld& world, const ge::shooter::MoveSettings& move,
                        const NavSettings& set, std::vector<NavBridge>& bridges, NavGraph& g);
 
+// (nav_step_hops.cpp) Adds to `g` a hop up each low rise that is walked down and not up again: a
+// ledge with a foot too steep to stand on. How many it added.
+int64_t nav_step_hops(const MoveWorld& world, const ge::shooter::MoveSettings& move,
+                      const NavSettings& set, NavGraph& g);
+
 // (nav_pit_jumps.cpp) Adds to `g` the running jumps down over slime or lava longer than the build's
 // `NavSettings::reach`, where the way round takes seconds more or there is none; `harm` marks the
 // floors in it (one byte a node). How many it added.

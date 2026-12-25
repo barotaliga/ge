@@ -132,10 +132,12 @@ struct Live {
 
 // What the node sent since the last paint taken in, and the blocks it completed unpacked. False
 // with the page's line in `line` and the detail in `error` when the broadcast cannot go on.
-bool pump(Live& live, cl::Timedemo& t, std::string& line, std::string& error) {
+bool pump(Live& live, cl::DemoPlayback& playback, cl::Timedemo& t, std::string& line,
+          std::string& error) {
   std::vector<uint8_t> msg;
   while (ge::web::ws_take(live.socket, msg)) ge::tv::watch_receive(live.watch, msg);
-  if (cl::tv_live_take(live.live, live.watch, t, line, error) == cl::TvLiveTake::failed) {
+  if (cl::tv_live_take(live.live, live.watch, cl::watched_demo(playback, t), line, error) ==
+      cl::TvLiveTake::failed) {
     if (line.rfind("This broadcast cannot", 0) == 0) line += " Open it in the game below.";
     return false;
   }
@@ -203,6 +205,7 @@ int main(int argc, char** argv) {
   t.active = t.paced = t.smooth = true;
   cl::DemoPlayback playback;
   playback.speed = args.speed;
+  playback.replays.watched = true;
   if (!live && !cl::playback_begin(playback, t, error))
     std::fprintf(stderr, "shooters_edge_viewer: no highlights: %s\n", error.c_str());
 
@@ -260,7 +263,7 @@ int main(int argc, char** argv) {
     last_ms = now_ms;
     if (live) {
       std::string line;
-      if (!pump(broadcast, t, line, error)) return fail(line, error);
+      if (!pump(broadcast, playback, t, line, error)) return fail(line, error);
       const cl::ProgramNews news = cl::program_step(program, broadcast.watch, t, playback,
                                                     now_ms / 1000.0, to_node, line, error);
       if (news == cl::ProgramNews::loading) ge::web::say(line);
@@ -292,6 +295,7 @@ int main(int argc, char** argv) {
     // A node's stream runs on the node's clock; a playlist's recording is a demo played.
     const bool listed = cl::program_listed(program);
     const bool stream = live && !listed;
+    cl::take_skip_key(playback, keys);  // before the playlist shuffles on it
     const bool list_keys =
         listed && cl::program_input(program, t, {keys, page.x, page.y, page.button},
                                     static_cast<int>(w), static_cast<int>(h), now_ms / 1000.0);
@@ -302,10 +306,13 @@ int main(int argc, char** argv) {
       t.demo.track = playback.track = to;  // the map's Space: the next player
     playback.rate = shooters_edge::livemap::watch_fly_step(live_map, dt);  // held, then caught up
     const cl::PlaybackInput in{keys, page.x, page.y, page.button};
+    playback.replays.hold = list_keys || live_map.fly.p > 0;
+    const int iw = static_cast<int>(w), ih = static_cast<int>(h);
     cl::TimedemoStep st =
-        stream ? cl::playdemo_step(t, dt, playback.rate, error)
-               : cl::playback_step(playback, t, in, static_cast<int>(w), static_cast<int>(h), dt,
-                                   now_ms / 1000.0, lines, error);
+        stream ? cl::watch_live_step(playback, t, broadcast.live, broadcast.watch, in, iw, ih, dt,
+                                     now_ms / 1000.0, lines, error)
+               : cl::playback_step(playback, t, in, iw, ih, dt, now_ms / 1000.0, lines, error);
+    if (listed) cl::program_replays(program, t, playback, now_ms / 1000.0);
     for (const std::string& l : lines) std::fprintf(stderr, "%s\n", l.c_str());
     if (listed && (st == cl::TimedemoStep::error || st == cl::TimedemoStep::end)) {
       // A recording that stops part way is left as one that ended: the next one follows.
@@ -376,16 +383,14 @@ int main(int argc, char** argv) {
     fx_state.on = shooters_edge::livemap::watch_fx(live_map, cl::fx_switches(look));
     fx_state.models = &cl::world_models(*world);
     cl::demo_fx_scene(s, demo_fx, map.get(), view, scene);
-    cl::step_fx(scene, fx_state, t.clock, dt, fx);
+    cl::step_fx(scene, fx_state, t.clock, cl::playback_fx_step(playback, !stream, dt), fx);
     const wgpu::TextureView target = surface.acquire(*device);
     if (!target) continue;
     ge::ui::DrawList overlay;
     overlay.begin(static_cast<int>(w), static_cast<int>(h));
     shooters_edge::livemap::watch_frame(live_map, files, map->file, s, overlay, static_cast<int>(w),
                                         static_cast<int>(h), playback.bar_bottom_px);
-    if (!stream)
-      cl::playback_draw(overlay, playback, t, static_cast<int>(w), static_cast<int>(h),
-                        now_ms / 1000.0);
+    cl::playback_draw(overlay, playback, t, iw, ih, now_ms / 1000.0);
     if (listed)
       cl::program_draw(overlay, program, t, static_cast<int>(w), static_cast<int>(h),
                        now_ms / 1000.0);

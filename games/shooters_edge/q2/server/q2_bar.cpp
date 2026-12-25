@@ -8,7 +8,6 @@
 #include "shooters_edge/q2/server/q2_screens.hpp"
 
 #include <algorithm>
-#include <cstdlib>
 #include <iterator>
 #include <span>
 #include <string>
@@ -316,13 +315,6 @@ int ammo_number(SqAmmo a, gc::Q2Pack pack) {
   return a == SqAmmo::none ? 0 : sq_number_of(kAmmoClass[static_cast<int>(a)], pack);
 }
 
-// Player `slot`'s `hand` setting: 0 right, 1 left, 2 centre.
-int hand_of(const Q2Server& s, int slot) {
-  for (const auto& [k, v] : s.clients[slot].userinfo)
-    if (k == "hand") return std::atoi(v.c_str());
-  return 0;
-}
-
 }  // namespace
 
 int sq_numbers(gc::Q2Pack pack) { return static_cast<int>(numbered(pack).size()); }
@@ -463,7 +455,7 @@ void bar_rows(Q2Server& s) {
     if (p.help_unread >= 1 && flash_on) {
       st[11] = static_cast<int16_t>(image(s, "i_help"));
     } else if (p.help_unread == 0 && (gun == nullptr ? 2 : gun->number) != 2 &&
-               (hand_of(s, i) == 2 || fight_fov(s, i) > 91)) {
+               (fight_hand(s, i) == 2 || fight_fov(s, i) > 91)) {
       st[11] = picture(s, sq_weapon_number(p.hand.weapon, pack));
     }
     // A screen over the bar; the scoreboard always while dead or between levels in deathmatch.
