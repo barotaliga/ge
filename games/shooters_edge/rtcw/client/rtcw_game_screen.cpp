@@ -93,6 +93,7 @@ void RtcwGameScreen::set_aside() {
   pages.close();
   match_pages.close();
   art = {};
+  lent_marks_ = {};
   on = {};
   view_share = 100;
 }
@@ -100,6 +101,7 @@ void RtcwGameScreen::set_aside() {
 void RtcwGameScreen::pictures(const ClassicPictures& pics) {
   cache_ = pics.enhanced ? pics.cache : std::filesystem::path{};
   own_things_ = pics.own_things;
+  lent_marks_ = pics.crosshair;
   opened_ = false;  // the files are another game's, or their pictures are
   tell_language_files();
 }
@@ -137,6 +139,16 @@ void RtcwGameScreen::open_files() {
   pages.read(files->open);
   match_pages.read(files->open);
   rtcw_play_files(std::move(files));
+}
+
+const hud::RtcwLentMark* RtcwGameScreen::lent_mark(int32_t n) {
+  if (lent_marks_.empty() || n == 0) return nullptr;
+  const ge::ui::Image& mark = lent_marks_.mark(n);
+  lent_.name = "lent-crosshair/" + std::to_string(n);  // no file: put in here
+  lent_.w = float(mark.width) / lent_marks_.density;
+  lent_.h = float(mark.height) / lent_marks_.density;
+  if (!art.pictures.contains(lent_.name)) art.pictures[lent_.name].image = mark;
+  return &lent_;
 }
 
 bool RtcwGameScreen::draw_loading(ge::ui::DrawList& dl, std::string_view game, std::string_view map,
@@ -286,6 +298,7 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     in.on.crosshair_x = on.crosshair_x + float(crosshair->offset[0]);
     in.on.crosshair_y = on.crosshair_y + float(crosshair->offset[1]);
   }
+  in.mark = lent_mark(in.on.crosshair);
   const bool plays = view->release == ge::classic::RtcwRelease::kMulti && view->match.texts;
   if (plays) {
     const server::BspMap* world = shared_2d_ != nullptr ? shared_2d_->world : nullptr;

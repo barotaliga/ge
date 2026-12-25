@@ -50,6 +50,7 @@
 #include "shooters_edge/rtcw/client/rtcw_frame_fog.hpp"
 #include "shooters_edge/rtcw/client/rtcw_grounds.hpp"
 #include "shooters_edge/rtcw/client/rtcw_music.hpp"
+#include "shooters_edge/rtcw/client/rtcw_own_fight.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/rtcw/client/rtcw_select.hpp"
 #include "shooters_edge/rtcw/client/rtcw_sound_scripts.hpp"
@@ -121,6 +122,7 @@ struct RtcwDemoView final : DemoModuleView {
   int32_t taken_item = 0;            // the row of what `hud.taken` names
   RtcwMusicTold music;
   RtcwPagesTold pages;
+  RtcwOwnFight fight;                      // as the snapshots tell it, never run ahead
   std::shared_ptr<const RtcwPlayMap> map;  // null: none read yet
   ge::classic::RtcwFogFade fade;           // the fog as the server's words turn it
   ge::brush::app::FrameFog fog;            // as it stands at `time_ms`

@@ -81,7 +81,7 @@ uint32_t draw(RtcwBodyAnims& anims) {
 }
 
 int32_t played(RtcwBodyAnims& anims, int32_t slot, const gc::RtcwAnimPlayed& p) {
-  if (p.command != nullptr && !p.command->sound.empty())
+  if (p.command != nullptr && !p.command->sound.empty() && !anims.hushed[static_cast<size_t>(slot)])
     anims.sounds.push_back({slot, p.command->sound});
   return p.ms;
 }

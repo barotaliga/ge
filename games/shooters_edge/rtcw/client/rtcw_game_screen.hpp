@@ -5,7 +5,8 @@
 // - The packs' HUD file, fonts, texts and sound scripts are read once for the game's files, and
 //   again when they change; the texts and scripts are handed to every playback (`rtcw_play_files`).
 // - The crosshair's size, place and colour come from the shared crosshair settings: a size of 1 is
-//   the game's own 24 units.
+//   the game's own 24 units. Another game's marks (`cr_crosshair`) stand in for the game's ten, the
+//   one its own setting (`cg_drawCrosshair`) numbers, for as long as the window hands them over.
 // - Over a level that is played, not watched, its pages open (rtcw_window_pages.hpp), and the word
 //   `notebook` opens the player's; a recording's level begins with nobody asked.
 // - The music is what the server directs (rtcw_music.hpp), its fades those of every sound.
@@ -24,6 +25,7 @@
 #include <string_view>
 
 #include "gen3/lag_graph.hpp"
+#include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/game_screen.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hud_draw.hpp"
 #include "shooters_edge/rtcw/client/rtcw_match_screen.hpp"
@@ -82,6 +84,8 @@ class RtcwGameScreen final : public GameScreen {
  private:
   void open_files();
   void tell_language_files() const;
+  // The lent mark that crosshair setting `n` picks, its picture put among the HUD's; null: none.
+  const hud::RtcwLentMark* lent_mark(int32_t n);
   int32_t clock(const RtcwDemoView& view, double t);
   int32_t frames_a_second(double t);
   // A joined match's connection, watched each frame and drawn when asked for or when it is silent.
@@ -94,7 +98,9 @@ class RtcwGameScreen final : public GameScreen {
   ge::console::Console* console_ = nullptr;
   std::shared_ptr<const SearchPath> worn_files_;  // null: no other game's are open
   std::filesystem::path cache_;
-  bool own_things_ = false;  // the bar shows ours (rtcw_own_pictures.hpp)
+  bool own_things_ = false;    // the bar shows ours (rtcw_own_pictures.hpp)
+  CrosshairMarks lent_marks_;  // another game's crosshairs; empty: the game's own
+  hud::RtcwLentMark lent_;     // the one of them drawn
   bool opened_ = false, level_over_ = false;
   int32_t told_ms_ = 0;  // the newest snapshot's time, and the window's clock when it came
   double told_at_ = 0;

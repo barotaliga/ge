@@ -128,7 +128,8 @@ struct Staged {
   size_t lead_in = kLeadIn;
   bool signs = false;  // over everyone's head, each its own
   int carrying = 0, charged = 0;
-  std::string wear;  // whose weapons the players' fire as
+  std::string wear;      // whose weapons the players' fire as
+  std::string monsters;  // whose monsters stand for the campaign's enemies
   int fallen = 0;
   const shooters_edge::net::RtcwServeLevel* other = nullptr;  // another game's map, as it is played
   const std::vector<uint8_t>* file = nullptr;                 // and as its own game ships it
@@ -409,6 +410,7 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
     r.set.max_clients = 8;
   }
   r.set.wear = out.staged.wear;
+  r.set.monsters = out.staged.monsters;
   if (!sv::rtcw_rules_start(r, ground.entity_text, sv::rtcw_brush_collide(*out.tracer), kStartMs,
                             1)) {
     out.fault = r.fault;
@@ -662,7 +664,7 @@ std::vector<Eye> eyes_of(const Level& level, int most, int first, float far, flo
 
 // The game `--remix` holds: the one whose map it is, whose weapons are worn, or whose figure.
 std::string other_game(gl::Lab& lab) {
-  for (const char* by : {"map-of", "wear", "figures"})
+  for (const char* by : {"map-of", "wear", "figures", "monsters"})
     if (!lab.arg(by).empty()) return lab.arg(by);
   return {};
 }
@@ -744,7 +746,8 @@ void run(gl::Lab& lab) {
             int(lab.arg_num("calling")), lab.arg_num("stands") != 0, int32_t(lab.arg_num("holds")),
             std::max(kLeadIn, size_t(lab.arg_num("lead-in") * 1000) / size_t(kStepMs)),
             lab.arg_num("signs") != 0, int(lab.arg_num("carrying")), int(lab.arg_num("charged")),
-            lab.arg("wear"), int(lab.arg_num("fallen")), other.get(), theirs ? &file : nullptr});
+            lab.arg("wear"), lab.arg("monsters"), int(lab.arg_num("fallen")), other.get(),
+            theirs ? &file : nullptr});
   const auto back = std::min(size_t(std::max(lab.arg_num("back"), 0.0) * 1000) / size_t(kStepMs),
                              std::max(level.scenes.size(), size_t(1)) - 1);
   level.scenes.resize(level.scenes.size() - back);
@@ -940,7 +943,9 @@ const gl::LabSpec kSpec{
         {"items", "", "se: weapons and items look as Shooter's Edge's own (`cr_items se`)"},
         {"figures", "", "who every player is drawn as: q1, q2 or q3 (with --remix)"},
         {"map-of", "", "the game --map is of: q1, q2 or q3 (with --remix); empty: this one"},
-        {"remix", "", "the install of --wear's or --figures' game; empty: not in the picture"},
+        {"monsters", "", "whose monsters stand for the enemies: q1 or q2; empty: its own"},
+        {"remix", "",
+         "the install of --wear's, --figures' or --monsters' game; empty: not in the picture"},
         {"at-body", "0",
          "N: that is done to another body, client N or after, from close by; the bodies looked at "
          "begin there too"},

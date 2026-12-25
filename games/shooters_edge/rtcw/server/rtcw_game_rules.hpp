@@ -92,6 +92,13 @@ inline constexpr const char* kRtcwWearHelp =
 inline constexpr const char* kRtcwWearValues =
     "empty: this game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III Arena's";
 
+// The setting `sv_monsters` (rtcw_campaign_guest.hpp), the campaign's alone.
+inline constexpr const char* kRtcwMonstersHelp =
+    "Whose monsters stand in the place of the campaign's enemies, from the next level on: another "
+    "classic game's, each with its own health, attacks and voice.";
+inline constexpr const char* kRtcwMonstersValues =
+    "empty: this game's own (the default); q1: Quake's; q2: Quake II's";
+
 // The settings `sv_physics` and `sv_body` (rtcw_worn_move.hpp), in both as well.
 inline constexpr const char* kRtcwPhysicsHelp =
     "Whose physics the players run, jump and collide by, at once: another classic game's or this "
@@ -118,7 +125,9 @@ struct RtcwRulesSettings {
   // Whose movement the players have, and whose box (rtcw_worn_move.hpp): named the same way.
   std::string physics, body;
   std::string items_look;  // "se": the players see Shooter's Edge's own things; empty: the game's
-  bool cheats = false;     // the player may type them (rtcw_game_cheats.hpp)
+  // The campaign: whose monsters stand in for its enemies ("q1", "q2"; empty: none do).
+  std::string monsters;
+  bool cheats = false;  // the player may type them (rtcw_game_cheats.hpp)
   // Multiplayer: the map is another game's (rtcw_foreign_map.hpp), which the sides fight over for
   // kills alone, and does what no map of this game's does (rtcw_foreign_parts.hpp).
   bool foreign = false;

@@ -118,6 +118,15 @@ struct RtcwSceneFigure : ge::classic::RtcwFigureTold {
   bool burning = false;
   bool large = false;
   bool own = false;  // the viewer's body, drawn only in mirrors
+  // An older game's monster in his place (rtcw_guest_scene.hpp), and the frame it is in; 0:
+  // himself.
+  int32_t guest = 0, guest_frame = 0;
+};
+
+// What such a monster fired that strikes at once: a rail, or a bolt of lightning.
+struct RtcwGuestLine {
+  std::array<float, 3> from{}, to{};
+  bool bolt = false;
 };
 
 // A fighter plane's own: its propeller turns, and its two guns flame.
@@ -153,6 +162,7 @@ struct RtcwSceneModel {
   bool casts = false;      // at cg_shadows 2; what flies, moves or breaks does not
   int32_t gunner = -1;     // a match's mounted gun: who is at it
   RtcwSceneWornItem lies;  // drawn so where the packs of the game worn are open
+  int32_t guest_shot = 0;  // sent by a guest monster: the mark it carries (rtcw_worn_casts.hpp)
   int32_t worn = 0;        // sent by another game's weapon worn over this one; 0: by none
   RtcwSceneStand stand;
   // Drawn in its place where the game's packs lack `model`: most guns have none made to lie about.
@@ -206,6 +216,7 @@ struct RtcwScene : GameScene {
   bool night = false;  // through the night scope (rtcw_night.hpp); left as it is too
   RtcwHead head;       // the player's own; `rtcw_scene` leaves it as it is
   const ge::classic::RtcwWorn* worn = nullptr;  // the other game whose weapons players hold
+  std::vector<RtcwGuestLine> guest_lines;       // the older games' monsters'
   std::vector<RtcwSign> signs;  // over players' heads; `rtcw_scene` leaves them as they are
 };
 
