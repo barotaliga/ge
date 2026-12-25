@@ -439,6 +439,21 @@ TEST(a_turntable_spins_from_the_start_carries_its_rider_round_and_stops_when_use
   CHECK(table.angles.y == stopped);
 }
 
+// lab's saw: its box is as wide every way as it turns, and he died walking past, a stride off it.
+TEST(a_turning_blade_cuts_by_its_touch_and_not_beside_it) {
+  auto h = open_hall();
+  run(*h, 40);
+  sv::Q2Entity& table = h->e("func_rotating");
+  table.spawnflags |= 16;  // hurts whoever touches it
+  table.dmg = 60;
+  place(*h, 255, -145, 25);  // off its corners, inside the cube they sweep
+  frames(*h, 10);
+  CHECK_MSG(h->p().health == 100, std::to_string(h->p().health));
+  place(*h, 244, -200, 25);
+  frames(*h, 4);
+  CHECK_MSG(h->p().health < 100, std::to_string(h->p().health));
+}
+
 // One of Quake's maps under these rules (classic remix) brings its own teleporters: the player
 // comes out 27 over the far end's marker, turned its way and leaving at 300 units/s, with no hold.
 TEST(on_one_of_quakes_maps_its_teleporters_take_the_player_as_quake_does) {

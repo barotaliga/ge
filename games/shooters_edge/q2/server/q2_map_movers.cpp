@@ -42,8 +42,6 @@ void step_move(Q2Server& s, Q2Entity& e) {
 
 // ---- The push ----
 
-// Whether a box at `at` is inside mover `e`'s own brushes where it now stands (its box alone is far
-// larger than a turned or an L-shaped mover: a thing beside a fan is not in the fan).
 bool in_mover(const Q2Server& s, const Q2Entity& e, sh::Vec3f at, sh::Vec3f mins, sh::Vec3f maxs) {
   if (!brush(e) || e.modelindex <= 0) return true;  // a model's box is all it has
   sh::Vec3f p = at - e.origin;
