@@ -1,13 +1,17 @@
 # What warden.glb was built from (engine/assets/manifest.hpp). Written by `ge asset build warden`; never edit it by hand.
-builder build.py 92934b78d4f7d5e6
-source body.py d796b260f0fb8ed7
-source rig.py 91238197b683b272
+builder build.py c2d1cc0e50b7e310
+source body.py cadc307063077c1b
+source arms.py 0f89f4da3ae1d698
+source rig.py 015c505817287c04
 source moves.py 488dd3bd831b9800
-source paint.py e798dfec379b4d5e
+source paint.py 9e9fe99484bf3ccd
 source ../../kit/sdf.py 6525a75c3e9e816e
 source ../../kit/shapes.py 0832f279f9678260
 source ../../kit/charts.py 665e4ed99ad5e4f8
 source ../../kit/mesh.py eff53b678b3eb1e4
 source ../../kit/light.py 804cb4f3052d66af
 source ../../kit/palette.py fc00f33c2f814f2b
-blender 5.2.2 LTS
+source ../../models/view/hand_pose.py 4ddb467455325f4f
+source ../../models/view/hand_sculpt.py 45c074deb042ae0e
+source ../../models/view/arm_sculpt.py e52396846d47a663
+blender 5.2.2

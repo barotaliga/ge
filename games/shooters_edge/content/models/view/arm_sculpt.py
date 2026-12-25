@@ -24,11 +24,11 @@ CLOTH = v(0.205, 0.165, 0.112)
 SHADE = v(0.060, 0.046, 0.030)
 CORD = v(0.150, 0.105, 0.060)
 RUST = v(0.085, 0.032, 0.012)
-ROUND = 3.5
+ROUND = 4.6
 THICK = 0.42  # the bracer's leather over the form
-SPLINTS = (-4.9, -2.45, 0.0, 2.45, 4.9)  # where the splints lie, cm round from the back
-BUCKLED = -7.6  # and the buckles, on the thumb's side
-LACED = 11.6  # and the lacing's slit, on the inside
+SPLINTS = (-6.3, -3.15, 0.0, 3.15, 6.3)  # where the splints lie, cm round from the back
+BUCKLED = -9.9  # and the buckles, on the thumb's side
+LACED = 15.2  # and the lacing's slit, on the inside
 
 
 def _ways(p, half_x, half_z):
@@ -54,12 +54,12 @@ class Fore:
         self.straps = (self.lo + 2.9, self.hi - 2.7)
 
     def bounds(self):
-        return np.array((-6.2, -4.0, -6.0)), np.array((6.2, self.long + 0.6, 6.0))
+        return np.array((-8.4, -4.0, -8.0)), np.array((8.4, self.long + 0.6, 8.0))
 
     def _form(self, p):
         t = np.array((-3, 0, 5, 12, 20, 27, 30)) * self.long / 27
-        half_x = np.interp(p[:, 1], t, (3.6, 4.3, 4.5, 4.0, 3.35, 3.05, 3.0)).astype(F)
-        half_z = np.interp(p[:, 1], t, (3.5, 4.1, 4.1, 3.55, 2.85, 2.55, 2.5)).astype(F)
+        half_x = np.interp(p[:, 1], t, (5.2, 6.1, 6.6, 6.0, 4.8, 4.0, 3.85)).astype(F)
+        half_z = np.interp(p[:, 1], t, (5.0, 5.8, 6.0, 5.2, 4.0, 3.35, 3.2)).astype(F)
         return _ways(p, half_x, half_z)
 
     def pieces(self, p):
@@ -84,10 +84,10 @@ class Fore:
         # Iron along the back, a rivet at each end.
         iron = np.full(len(p), 99, dtype=F)
         for at in SPLINTS:
-            end = half - 0.95 - 0.10 * abs(at)
+            end = half - 0.95 - 0.08 * abs(at)
             x = (s - at) * wide
-            q = np.maximum(np.abs(x) - 0.58, np.abs(y - mid) - end)
-            iron = np.minimum(iron, sdf.slab(q, h - THICK - 0.10 + 0.05 * x * x, 0.20, 0.08))
+            q = np.maximum(np.abs(x) - 0.84, np.abs(y - mid) - end)
+            iron = np.minimum(iron, sdf.slab(q, h - THICK - 0.10 + 0.04 * x * x, 0.20, 0.08))
             for e in (mid - end + 0.55, mid + end - 0.55):
                 rivet = np.sqrt(x * x + (y - e) ** 2 + (2.0 * (h - THICK - 0.28)) ** 2) - 0.27
                 iron = np.minimum(iron, rivet * 0.7)
@@ -156,7 +156,7 @@ class Fore:
 
     def _half(self, y):
         t = np.array((-3, 0, 5, 12, 20, 27, 30)) * self.long / 27
-        return np.interp(y, t, (3.55, 4.2, 4.3, 3.78, 3.1, 2.8, 2.75))
+        return np.interp(y, t, (5.1, 5.95, 6.3, 5.6, 4.4, 3.7, 3.55))
 
     def shape(self, p):
         return self.pieces(p)[0].min(0)
@@ -220,10 +220,10 @@ class Upper:
         self.long = long
 
     def bounds(self):
-        return np.array((-6.6, -2.2, -6.6)), np.array((6.6, self.long + 4.4, 6.6))
+        return np.array((-9.6, -2.2, -9.6)), np.array((9.6, self.long + 4.4, 9.6))
 
     def _form(self, p):
-        r = np.interp(p[:, 1], (0, self.long / 2, self.long), (4.9, 4.7, 4.25)).astype(F)
+        r = np.interp(p[:, 1], (0, self.long / 2, self.long), (7.4, 7.6, 6.2)).astype(F)
         return _ways(p, r, r * 0.95)
 
     def shape(self, p):
@@ -253,7 +253,7 @@ def tube(form, sides):
     rows, walls = [], []
     for y, wall in [(y, form.plain) for y in outer] + \
                    [(y, lambda p, deep=deep: form.inner(p, deep)) for y, deep in inner]:
-        r = np.full(sides + 1, 8.0)
+        r = np.full(sides + 1, 11.0)
         for _ in range(60):
             r = np.maximum(r - 0.8 * wall(out * r[:, None] + (0, y, 0)), 0.05)
         rows.append(out * r[:, None] + (0, y, 0))

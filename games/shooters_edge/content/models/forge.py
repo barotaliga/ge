@@ -590,7 +590,9 @@ class Forge:
                (it waits in the hand's sleeve and stays where it is put, inside)
         turn   the hand's own turn while it brings it, for the arm's ease (rad)
         seat   a spare's place when it is in, from its place at rest
-        slips  how much further in a spare goes once it is home, out of sight (`seat` in the port)
+        slips  how much further in it goes once it is home, out of sight (`seat` in the port). A part
+               with `takes` stands out by `seat` while it is held, and `slips` is the way back
+        wide   the hand looks for its hold from every side, not only near `at` and `turn`
         like   the part before this one it is held as (one more of the same)
 
         `at` and `turn` are where to start looking: the hand closes on the part there as it can

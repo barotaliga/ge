@@ -9,6 +9,7 @@
 import numpy as np
 
 import body
+from arms import GRIP
 from sdf import smooth, unit
 
 MIRROR = np.array([1, -1, 1], dtype=np.float64)
@@ -61,18 +62,14 @@ def weights(part, p):
         return {part.name: one}
     if part.name == "helm":
         return {"head": one}
-    if part.name == "cowl":
+    if part.name == "pelt":
         up = smooth(149, 157, z)
-        return {"chest": 1 - up * 0.8, "neck": up * 0.8}
-    if part.name in ("cuirass", "strap"):
+        return {"chest": 1 - up * 0.5, "neck": up * 0.5}
+    if part.name == "cuirass":
         up = smooth(106, 121, z)
         return {"chest": up, "spine": 1 - up}
-    if part.name == "pauldron_left":
-        neck = smooth(17, 13, y) * smooth(146, 150, z)
-        return {"pauld_l": 1 - neck, "chest": neck}
-    if part.name == "mantle":
-        neck = smooth(-22, -9, y)
-        return {"pauld_r": 1 - neck, "chest": neck}
+    if part.name.startswith("pauldron"):
+        return {"pauld_" + side: one}
     if part.name in ("arm_left", "arm_right"):
         return {"fore_l" if part.name == "arm_left" else "fore_r": one}
     if part.name.startswith("fist"):
@@ -176,7 +173,8 @@ def hand_bind(side):
     return r
 
 
-GRIP_AT = np.array([body.GRIP * body.HAND + 0.6, 0.0, 0.0])
+# Where a grip lies in that frame, whose y is out of the back of the left hand and the palm of the right.
+GRIP_AT = {"l": np.array(GRIP), "r": np.array(GRIP) * (1, -1, 1)}
 
 
 def two_bone(a, goal, l1, l2, pole):
@@ -262,7 +260,7 @@ def solve(q):
             if k > 0:
                 r0, p0 = turn(*q["g" + side + "_" + w][3:]), np.asarray(q["g" + side + "_" + w][:3])
                 hr = m[w][:3, :3] @ r0
-                spots.append((m[w] @ np.append(p0, 1))[:3] - hr @ GRIP_AT)
+                spots.append((m[w] @ np.append(p0, 1))[:3] - hr @ GRIP_AT[side])
                 turns.append(hr)
                 ks.append(k)
         rest = max(0.0, 1 - sum(ks))
@@ -299,7 +297,7 @@ def solve(q):
         rw = hr @ r0.T
         spot = (m["hand_r"] @ np.append(joint("hand_r"), 1))[:3]
         r = blend([m[w][:3, :3], rw], [1 - clutch, clutch])
-        m[w] = mat(r, (1 - clutch) * m[w][:3, 3] + clutch * (spot + hr @ GRIP_AT - rw @ p0))
+        m[w] = mat(r, (1 - clutch) * m[w][:3, 3] + clutch * (spot + hr @ GRIP_AT["r"] - rw @ p0))
     # The legs.
     swing = {}
     for side in "lr":

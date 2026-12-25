@@ -2,7 +2,7 @@
 title: Close the hand on the weapon's own surface, and look at it in clay first
 date: 2026-12-25
 scope: games/shooters_edge/content/models/view
-concepts: [hand, glove, fingers, trigger, grip, elbow, sculpt, bake]
+concepts: [hand, glove, warden, fingers, trigger, grip, elbow, sculpt, bake]
 ---
 
 Fingers curled by numbers floated off some grips and sank into others. Pressing the palm on the parts and bending each
@@ -17,3 +17,8 @@ its edges and let the bake carry the rest.
 A hand that reopens needs its fingers sculpted apart (a slit between them), or dark slivers show where they part, and
 its bone weights shared out along the skin, or the web of the thumb folds. A clip kept as few poses blends in straight
 lines, so a part that jumps or shrinks between two of them never shows where the builder put it: carry it, never swap it.
+What a hand fetches from deep in a weapon cannot be held there: five reloads had an open hand beside the shell until
+the part stood 4 cm out while it was held. The printed "off by" found all five: read it for every weapon.
+The warden's right hand has its y axis turned round: a hand put on it like the left one lies inside the gun. And his
+body has a ceiling of about 10,900 vertices: with every weapon in the lab the morph buffer passes 128 MiB and all
+players vanish with no error on the page (read the lab's GPU errors).

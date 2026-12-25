@@ -113,7 +113,8 @@ def hold(kit):
     # A slug laid in the gap from the left, over the rail, and let down between the two.
     forge.Forge(kit, "slugs").reload(rest, [
         {"part": "slug", "takes": True, "at": (-0.030, 0.284, AXIS_Z + 0.020), "way": (-0.050, 0.0, 0.070),
-         "turn": (0.35, 0.31, 0.0)}], tilt=((0.0, -0.02, -0.03), (0.10, 0.22, 0.0)))
+         "turn": (0.35, 0.31, 0.0), "seat": (-0.012, 0, 0.034), "slips": (0.012, 0, -0.034)}],
+        tilt=((0.0, -0.02, -0.03), (0.10, 0.22, 0.0)))
 
 
 if __name__ == "__main__":

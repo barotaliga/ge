@@ -1,20 +1,20 @@
 # What armory.glb was built from (engine/assets/manifest.hpp). Written by `ge asset build armory`; never edit it by hand.
 builder build.py 8beef5f0050e5418
 source ../items/build.py 9d7914b09291f7d3
-source ../view/weapon_kit.py 261a39e5866fb2af
+source ../view/weapon_kit.py 8a6c7aabafece8e4
 source ../view/jpeg_full.py f8a6cf3068425e91
 source ../forge.py cb09bb6bde284abb
 source ../rounds.py 163b6b7f454f2dff
-source ../view/mine_launcher/build.py a188bbd308924c53
+source ../view/mine_launcher/build.py 9a0400896dd2d9ab
 source ../view/planted_charge/build.py 2eb916199403cc30
-source ../view/ricochet_gun/build.py 64857813bc3bb1bc
-source ../view/pulse_cannon/build.py dbb3f3b4b4981a8f
-source ../view/heavy_pistol/build.py bab4585ee1407ac3
-source ../view/submachine_gun/build.py 161a8a064e51fb33
-source ../view/silent_gun/build.py ad9fb84f6832e1a3
-source ../view/automatic_rifle/build.py 82d505b1fb33aeef
-source ../view/scoped_rifle/build.py 024aa734adc8a21c
-source ../view/night_rifle/build.py b7fff190f6eaa417
-source ../view/flamethrower/build.py 842d38f8c757ce11
+source ../view/ricochet_gun/build.py b5689444b4408c16
+source ../view/pulse_cannon/build.py ecfd28f5a0320a04
+source ../view/heavy_pistol/build.py 6006322280e5e407
+source ../view/submachine_gun/build.py eebe835756c5deb7
+source ../view/silent_gun/build.py 9f5ae24a14bb781b
+source ../view/automatic_rifle/build.py da073e52cc2b2c0f
+source ../view/scoped_rifle/build.py c40d228d897f41e2
+source ../view/night_rifle/build.py 622de5d39d05fecf
+source ../view/flamethrower/build.py 1ac5610e2e2aa833
 source ../view/iron_grenade/build.py 72d559fb7db2db51
 blender 5.2.2

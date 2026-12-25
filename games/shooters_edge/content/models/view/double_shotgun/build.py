@@ -83,7 +83,8 @@ def hold(kit):
     # Broken open, the spent pair drawn out, a fresh pair pushed home.
     forge.Forge(kit, "shells").reload((0, 0.205, BORE_Z - 0.032), [
         {"part": "loads", "takes": True, "at": (0.000, 0.036, BORE_Z + 0.004),
-         "way": (-0.055, -0.045, 0.000), "turn": (0.35, 0.31, 0.0)}],
+         "way": (-0.055, -0.045, 0.000), "turn": (0.35, 0.31, 0.0),
+         "seat": (0, -0.040, 0), "slips": (0, 0.040, 0), "wide": True}],
         tilt=((0.01, 0.055, -0.015), (0.20, 0.10, 0.0)),
         opens={"barrels": ((0, 0, 0), (-0.52, 0, 0))}, far=(-0.17, 0.02, -0.34))
 

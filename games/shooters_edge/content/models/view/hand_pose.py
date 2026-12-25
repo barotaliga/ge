@@ -14,20 +14,20 @@ import math
 
 import numpy as np
 
-# A grown man's, in a glove: where each finger leaves the hand, its three bones, its thickness at the
-# knuckle, the two joints and the tip.
-KNUCKLE = np.array([(-2.60, 8.85, 0.10), (-0.40, 9.15, 0.32), (1.62, 8.60, 0.16), (3.36, 7.70, -0.22)])
-ROOT = np.array([(-1.45, 1.7, -0.05), (-0.45, 1.6, 0.12), (0.62, 1.5, 0.08), (1.50, 1.4, -0.15)])
-BONES = ((4.55, 2.75, 1.75), (5.00, 3.15, 1.85), (4.70, 2.95, 1.80), (3.75, 2.25, 1.65))
-THICK = ((1.05, 0.96, 0.87, 0.78), (1.07, 0.98, 0.89, 0.80), (1.02, 0.93, 0.85, 0.76),
-         (0.92, 0.83, 0.76, 0.68))
+# A fighter's, in a thick glove: a palm as broad as it is long, short heavy fingers. Where each finger
+# leaves the hand, its three bones, its thickness at the knuckle, the two joints and the tip.
+KNUCKLE = np.array([(-3.25, 8.45, 0.10), (-0.62, 8.75, 0.36), (1.88, 8.25, 0.18), (4.12, 7.35, -0.26)])
+ROOT = np.array([(-1.85, 1.7, -0.05), (-0.58, 1.6, 0.14), (0.80, 1.5, 0.10), (1.95, 1.4, -0.17)])
+BONES = ((3.95, 2.45, 1.45), (4.30, 2.70, 1.50), (4.05, 2.55, 1.45), (3.35, 2.05, 1.35))
+THICK = ((1.36, 1.28, 1.19, 1.08), (1.40, 1.32, 1.23, 1.12), (1.34, 1.26, 1.17, 1.07),
+         (1.22, 1.13, 1.05, 0.96))
 SPLAY = (4.0, 0.5, -3.0, -7.0)  # deg toward the thumb, open
 BEND = ((-8, 92), (0, 108), (0, 72))  # deg, each joint's range
 # As a fist closes the joints turn together, in these shares.
 SHARE = (1.0, 1.05, 0.62)
-THUMB_AT = np.array((-1.95, 2.0, -0.75))
-THUMB = (4.55, 3.35, 2.05)
-THUMB_THICK = (1.55, 1.24, 1.08, 0.86)
+THUMB_AT = np.array((-2.40, 2.0, -0.85))
+THUMB = (4.35, 2.95, 1.80)
+THUMB_THICK = (1.95, 1.62, 1.45, 1.22)
 PRESS = 0.22  # how deep leather and flesh give under a hold, cm
 
 
@@ -87,12 +87,12 @@ def outward(at, p):
 
 
 # The palm's beads that press on a handle: under the four knuckles, the heel, the ball of the thumb.
-PALM = np.array([(-2.3, 7.3, -0.15), (-0.4, 7.4, -0.05), (1.3, 7.0, -0.1), (2.8, 6.2, -0.3),
-                 (-0.9, 5.2, -0.10), (1.0, 5.0, -0.05), (2.6, 3.6, -0.55), (2.2, 2.4, -0.5)])
-PALM_R = np.array((1.12, 1.15, 1.12, 1.08, 1.0, 1.05, 1.5, 1.5))
+PALM = np.array([(-2.9, 7.0, -0.15), (-0.5, 7.1, -0.05), (1.7, 6.7, -0.1), (3.5, 5.9, -0.3),
+                 (-1.1, 5.0, -0.10), (1.3, 4.8, -0.05), (3.1, 3.5, -0.60), (2.7, 2.4, -0.55)])
+PALM_R = np.array((1.42, 1.45, 1.42, 1.36, 1.28, 1.32, 1.80, 1.80))
 
 
-def press_palm(at, gap, y=7.2):
+def press_palm(at, gap, y=7.0):
     """`at` moved along the palm's own normal until the palm lies on the weapon, `PRESS` deep."""
     at = at.copy()
     n = at[:, 2]

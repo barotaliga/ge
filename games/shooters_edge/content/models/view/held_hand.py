@@ -74,7 +74,7 @@ def _placed(arm, turned, oblique, slide=None):
     at = np.zeros((3, 4))
     at[:, :3] = r
     # The handle crosses under the knuckles; its middle lies between the second and third fingers.
-    where = np.array((0.62, 7.3, -1.15 - arm["grip_r"] * CM))
+    where = np.array((0.70, 7.0, -1.42 - arm["grip_r"] * CM))
     if slide is None:
         slide = HIGH[arm["grip"]]
     at[:, 3] = c * CM + a * slide - r @ where
@@ -135,7 +135,7 @@ def close_on(arm, tree):
 
 
 # The trigger's front from a pistol grip's `centre` (forge.grip hangs both), and half a finger, cm.
-TRIGGER = (0.25, 7.85, 5.35)
+TRIGGER = (0.25, 8.10, 5.35)
 
 
 def leather():

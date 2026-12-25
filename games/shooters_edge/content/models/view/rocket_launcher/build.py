@@ -108,7 +108,7 @@ def hold(kit):
     # The door let down, a rocket laid in through it.
     forge.Forge(kit, "rockets").reload((0, 0.215, -0.044), [
         {"part": "spare", "at": (-0.076, 0.150, TUBE_Z - 0.006), "way": (-0.080, 0.0, -0.010),
-         "seat": (-0.020, 0.0, 0.0)}],
+         "seat": (-0.062, 0.0, 0.0), "slips": (0.042, 0.0, 0.0)}],
         tilt=((0.03, -0.02, -0.03), (0.10, 0.26, -0.04)),
         opens={"door": ((0, 0, 0), (0, -2.0, 0))}, far=(-0.24, 0.10, -0.34))
 

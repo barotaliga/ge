@@ -1,11 +1,12 @@
 # The hand itself: a man's hand in a worn leather glove, sculpted as signed distances round the bones
 # hand_pose.py stands (cm, the hand's own frame), and what each point of its leather looks like.
 #
-# The shapes are a hand's: a palm thick at the thumb's root and the heel and hollow between, knuckles
+# The shapes are a fighter's hand's: a broad palm thick at the thumb's root and the heel and hollow between, knuckles
 # that stand up as the fist closes, fingers that thin from joint to joint with soft pads on the
 # inside, skin stretched between thumb and palm. The glove is a tight one of brown leather: seams
 # along the fingers, a patch sewn over the palm and the fork of the thumb, three rows of stitches on
-# the back, a strap at the wrist, folds where it bends.
+# the back, a guard of hard leather with iron studs over the knuckles, a strap at the wrist, folds
+# where it bends.
 #
 # ge:summary The held weapons' hand in a leather glove, sculpted round posed bones: shape and leather
 # ge:keywords hand glove leather sculpt sdf fingers knuckles palm seam stitch crease builder numpy
@@ -23,7 +24,7 @@ def _bone(p, a, b, ra, rb, axes, flat=0.92):
     l = float(np.linalg.norm(b - a))
     t = np.clip(q[:, 1] / l, 0, 1)
     y = q[:, 1] - t * l
-    r = ra + (rb - ra) * t
+    r = (ra + (rb - ra) * t) * (1 - 0.07 * np.sin(np.pi * t))  # leaner between its joints
     k = np.sqrt((q[:, 0]) ** 2 + (q[:, 2] / flat) ** 2 + y * y)
     return (k - r) * 0.96
 
@@ -58,8 +59,8 @@ def _digit(p, c, pads, is_thumb=False):
         bend = c.bends[k]
         half = ax[k - 1] + ax[k]
         up = half[:, 2] / np.linalg.norm(half[:, 2])
-        at = j[k] + up * r[k] * (0.13 + 0.0012 * bend)
-        d = join(d, sdf.ball(p, at, r[k] * 0.80), 0.45)
+        at = j[k] + up * r[k] * (0.20 + 0.0012 * bend)
+        d = join(d, sdf.ball(p, at, r[k] * 0.83), 0.35)
     return d
 
 
@@ -69,32 +70,32 @@ def shape(hold):
 
     fingers, th = hold.fingers, hold.thumb
 
-    def f(p):
+    def flesh(p):
         p = p.astype(F)
         # The palm: four long bones side by side, thin between, thick at the heel.
         palm = None
         for i in range(4):
             a, b = hp.ROOT[i], hp.KNUCKLE[i]
-            d = limb(p, a + (0, 0, -0.10), b + (0, -0.35, -0.22), 1.28, 1.02)
+            d = limb(p, a + (0, 0, -0.10), b + (0, -0.35, -0.24), 1.60, 1.34)
             palm = d if palm is None else join(palm, d, 0.9)
-        palm = join(palm, limb(p, (-0.9, 1.3, -0.25), (1.0, 1.2, -0.25), 1.35, 1.35), 0.8)
+        palm = join(palm, limb(p, (-1.2, 1.3, -0.25), (1.3, 1.2, -0.25), 1.72, 1.72), 0.8)
         # The heel of the hand on the little finger's side, and the pad under the knuckles.
-        palm = join(palm, egg(p, (2.15, 3.5, -0.75), (1.35, 2.5, 1.15)), 0.7)
-        palm = join(palm, limb(p, (-2.2, 7.6, -0.62), (2.7, 6.7, -0.75), 0.78, 0.74), 0.7)
+        palm = join(palm, egg(p, (2.70, 3.5, -0.90), (1.70, 2.7, 1.45)), 0.7)
+        palm = join(palm, limb(p, (-2.75, 7.2, -0.72), (3.35, 6.3, -0.86), 1.00, 0.95), 0.7)
         # The wrist, wider than it is thick, its end a ball in the arm's bracer: it turns there.
-        q = p * np.array((0.80, 1, 1.06), dtype=F)
+        q = p * np.array((0.63, 1, 0.84), dtype=F)
         wrist = limb(q, (0.05, 2.0, -0.15), (0.0, -0.2, 0.0), 1.95, 1.90) * 0.95
         palm = join(palm, wrist, 1.1)
         # The thumb's root: the long bone in its ball of muscle.
         j = th.joints
         ball_mid = j[0] * 0.42 + j[1] * 0.58
-        root = limb(p, j[0], j[1], 1.42, 1.12)
+        root = limb(p, j[0], j[1], 1.86, 1.52)
         inner = ball_mid + th.axes[0] @ np.array((0.35, -0.2, -0.45))
-        root = join(root, limb(p, (-0.75, 2.4, -0.85), inner, 1.15, 1.10), 0.8)
+        root = join(root, limb(p, (-0.95, 2.4, -1.0), inner, 1.50, 1.42), 0.8)
         palm = join(palm, root, 0.7)
         # The skin between the thumb and the palm: a web, hollow at its free edge.
         k1, k0 = hp.KNUCKLE[0], hp.ROOT[0]
-        for t, r in ((0.50, 0.92), (0.72, 0.74), (0.88, 0.60)):
+        for t, r in ((0.50, 1.18), (0.72, 0.98), (0.88, 0.80)):
             a = j[0] * (1 - t) + j[1] * t
             b = k0 * (1 - t * 0.86) + k1 * t * 0.86 + (0, 0, -0.25)
             palm = join(palm, limb(p, a, b, r, r), 0.9)
@@ -103,10 +104,10 @@ def shape(hold):
         for i, c in enumerate(fingers):
             r = c.thick[0]
             up = smooth(10, 70, np.float32(c.bends[0]))
-            head = hp.KNUCKLE[i] + np.array((0, -0.05, 0.10 + 0.16 * up))
+            head = hp.KNUCKLE[i] + np.array((0, -0.05, 0.14 + 0.22 * up))
             digits[i] = join(digits[i], egg(p, head, (r * 0.86, r * 1.05, r * 0.92)), 0.25)
             # the web at its root
-            tendon = limb(p, hp.ROOT[i] + (0, 2.2, 0.62), head + (0, -0.6, 0.30), 0.42, 0.50)
+            tendon = limb(p, hp.ROOT[i] + (0, 2.2, 0.85), head + (0, -0.6, 0.42), 0.52, 0.66)
             palm = join(palm, tendon, 0.8)
         # Fingers that lie against each other stay two: a slit between them, for they part when the
         # hand lets go (hand_carry.py).
@@ -119,6 +120,18 @@ def shape(hold):
             row = np.minimum(row, x)
         d = join(palm, row, 0.42)
         d = join(d, lone[4], 0.45)
+        # A guard of hard leather over the knuckles.
+        return join(d, both(d - GUARD, _guarded(p), 0.12), 0.05)
+
+    # Its iron studs, one behind each knuckle, stand on it.
+    at = np.array([(k[0], k[1] - 0.95, 5.0) for k in hp.KNUCKLE])
+    for _ in range(60):
+        at[:, 2] -= 0.7 * flesh(at)
+    hold.studs = at
+
+    def f(p):
+        p = p.astype(F)
+        d = join(flesh(p), _studs(p, hold.studs), 0.03)
         # The strap that shuts the glove, drawn tight round the wrist, and its buckle on the back.
         q = p[:, 1] - STRAP
         d = join(d, both(d - 0.17, np.abs(q) - 0.62, 0.16), 0.06)
@@ -128,8 +141,21 @@ def shape(hold):
 
 
 SLIT = 0.14  # cm
+GUARD = 0.22  # how thick the knuckles' guard is, cm
 STRAP = 1.55  # cm from the wrist's joint to the strap's middle
-BUCKLE = (0.35, STRAP, 1.98)
+BUCKLE = (0.35, STRAP, 2.46)
+
+
+def _guarded(p):
+    """How far a point is from the knuckles' guard, seen from over the back of the hand (cm)."""
+    import hand_pose as hp
+
+    line = np.interp(p[:, 0], hp.KNUCKLE[:, 0], hp.KNUCKLE[:, 1]).astype(F) - 0.95
+    return np.maximum(np.maximum(np.abs(p[:, 1] - line) - 0.98, np.abs(p[:, 0] - 0.45) - 4.25), 0.35 - p[:, 2])
+
+
+def _studs(p, at):
+    return np.min([egg(p, a, (0.50, 0.50, 0.42)) for a in at], 0)
 
 
 def _buckle(p):
@@ -234,8 +260,8 @@ def dress(hold, p, n):
     web = (j[1] * 1.05 + hp.KNUCKLE[0] * 0.62 + hp.ROOT[0] * 0.38) / 2
 
     def forked(q):
-        return join(sdf.ball(q, web, 0.5 * np.linalg.norm(j[1] - hp.KNUCKLE[0]) + 0.75),
-                    sdf.ball(q, (0.2, 4.6, -2.9), 3.1), 0.8)
+        return join(sdf.ball(q, web, 0.5 * np.linalg.norm(j[1] - hp.KNUCKLE[0]) + 1.05),
+                    sdf.ball(q, (0.2, 4.5, -3.4), 3.7), 0.8)
 
     fork = forked(p) + 3.0 * (on_digit & (own < 4))
     patch = smooth(0.03, -0.03, fork)
@@ -258,8 +284,15 @@ def dress(hold, p, n):
     high += body * (1 - wrist) * 0.055 * (loose - 0.5) * 2
     # The knuckles are rubbed pale, and the heel of the hand.
     for i in range(4):
-        rub += body * 0.85 * _hill(length(p - (hp.KNUCKLE[i] + (0, 0, 0.75)).astype(F)), 0.95) + \
-            on_digit * 0.35 * _hill(length(p - (hp.KNUCKLE[i] + (0, 0, 0.75)).astype(F)), 0.95)
+        rub += body * 0.85 * _hill(length(p - (hp.KNUCKLE[i] + (0, 0, 0.98)).astype(F)), 1.20) + \
+            on_digit * 0.35 * _hill(length(p - (hp.KNUCKLE[i] + (0, 0, 0.98)).astype(F)), 1.20)
+    # The guard, its edge sewn down, worn pale on its corners.
+    rim = _guarded(p)
+    guard = (rim < 0.05) & (n[:, 2] > -0.2)
+    high[guard] *= 0.25
+    thread = np.where(guard, _hill(rim + 0.24, 0.05) * _stitches(p[:, 0]), thread)
+    dark = np.where(guard, 0.45 * _hill(rim + 0.24, 0.10), dark + 0.5 * _hill(rim - 0.08, 0.08) * (n[:, 2] > 0))
+    rub = np.where(guard, 0.75 * _hill(rim, 0.13), rub)
     # The hide's own grain: pebbles and pores.
     grain = sdf.noise(p, 0.13, 5)
     high += 0.012 * (grain - 0.5)
@@ -269,12 +302,12 @@ def dress(hold, p, n):
     high[strap] *= 0.3
     thread = np.where(strap, _hill(edge, 0.05) * _stitches(np.arctan2(p[:, 0], p[:, 2]) * 2.4), thread)
     dark = np.where(strap, 0.45 * _hill(edge, 0.10) + 0.5 * _hill(np.abs(p[:, 1] - STRAP) - 0.62, 0.06), dark)
-    metal = (_buckle(p) < 0.045).astype(F)
+    metal = (np.minimum(_buckle(p), _studs(p, hold.studs)) < 0.045).astype(F)
 
     blot = sdf.cloud(p, 1.6, 41, 4)
     fleck = sdf.cloud(p, 0.22, 43, 3)
     base = HIDE * (0.70 + 0.60 * blot)[:, None]
-    base = np.where(((patch > 0.5) | strap)[:, None], PATCH * (0.70 + 0.60 * blot)[:, None], base)
+    base = np.where(((patch > 0.5) | strap | guard)[:, None], PATCH * (0.70 + 0.60 * blot)[:, None], base)
     rub = np.clip(rub, 0, 1) * smooth(0.30, 0.62, 0.55 * blot + 0.45 * fleck + 0.22 * np.clip(rub, 0, 1))
     rub = np.where(strap, 0.25 * smooth(0.55, 0.7, fleck), rub * (1 - 0.35 * patch))
     rgb = base + (RUBBED - base) * (0.70 * rub)[:, None]
@@ -293,7 +326,7 @@ def dress(hold, p, n):
 
 def bounds(hold):
     pts = np.concatenate([c.joints for c in hold.fingers] +
-                         [hold.thumb.joints, np.array([(-3, -1.4, -2.6), (3, 0, 2.6)])])
-    return pts.min(0) - 1.6, pts.max(0) + 1.6
+                         [hold.thumb.joints, np.array([(-3.4, -1.6, -3.0), (3.4, 0, 3.0)])])
+    return pts.min(0) - 2.1, pts.max(0) + 2.1
 
 

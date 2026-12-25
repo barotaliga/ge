@@ -155,8 +155,9 @@ hides them.
   `arm_sculpt.py` (the bracer and the sleeve, each in its own bone's frame; the game draws them as
   tubes with rings where an edge is) and `held_hand.py` (where they stand, the 1,900-triangle game
   mesh of a hand, and the bake of the fine sculpts onto it), and `hand_carry.py` (what the left hand
-  brings in a reload: the grasp, the finger bones, the part carried). A change there owes a bake of
-  every weapon. In the centred view the forearm shows more than the hand: look at both.
+  brings in a reload: the grasp, the finger bones, the part carried). A change to the first four owes a
+  bake of every weapon AND of the warden, whose arms are the same sculpts (`players/warden/arms.py`).
+  They are a warrior's: broad palm, short thick fingers, heavy forearm; never slimmer. In the centred view the forearm shows more than the hand: look at both.
 - **The arm** is three rigid nodes, `hand_<s>_upper` under a `torso`, `_fore` under it, and
   `hand_<s>` under that. They join at the SHOULDER (fixed from the eye: `kShoulderM`), the ELBOW
   and the WRIST, each with a rounded cap.
@@ -217,8 +218,9 @@ between, and the hand plays `fire` from its start on each shot.
 - **A hand off its grip is seen from every side**: look at each trip from the eye (a still at the
   hand's nearest point), not only the hold. The hand closes on what it brings by itself
   (`hand_carry._Grasp`): a trip's `at` and `turn` say from which side it comes, and the build prints how
-  far it moved from there and how far off the grasp is (over about 3: look; a wrong side is the
-  usual reason, so change `turn`). Alike parts share one grasp (`"like": "spare0"`). And `kit.carried` bakes the hand and the spares away from the weapon, or they
+  far it moved from there and how far off the grasp is (over about 3: look). A wrong side is one
+  reason: change `turn`, or say `"wide": True` and it looks from every side. A part too deep in the weapon
+  is the other: `seat` stands it out while it is held and `slips` takes it the same way back. Alike parts share one grasp (`"like": "spare0"`). And `kit.carried` bakes the hand and the spares away from the weapon, or they
   wear the shade of what they lay against at rest.
 - **An arm that lets go is spared by the kit** (`_spare_arm`): while a hand holds an anchor away from
   the weapon, the kit turns that hand frame by frame, smoothed, until its arm is in range. If the

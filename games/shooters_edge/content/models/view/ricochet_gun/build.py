@@ -71,7 +71,7 @@ def parts(kit):
 
 
 def hold(kit):
-    kit.hand("r", centre=(0, -0.058, -0.072), axis=(0, 0.30, 1), knuckles=(1, 0.35, 0),
+    kit.hand("r", centre=(0, -0.059, -0.0745), axis=(0, 0.30, 1), knuckles=(1, 0.35, 0),
              grip_r=0.018, grip="pistol")
     rest = (0, 0.250, BORE_Z - 0.124)
     kit.anchor("support", rest)

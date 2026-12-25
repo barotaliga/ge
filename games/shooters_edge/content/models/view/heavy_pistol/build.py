@@ -116,7 +116,8 @@ def hold(kit):
     at = (-0.010, 0.112 + y * c - z * d, -0.010 + y * d + z * c)
     rounds.smith(kit, "heavy").reload(rest, [
         {"part": "rounds", "takes": True, "at": at, "way": (-0.012, -0.090, 0.0),
-         "turn": (0.35, 0.31, 0.0)}], tilt=((0.02, 0.02, 0.05), (0.36, 0.30, 0.0)),
+         "turn": (0.35, 0.31, 0.0), "seat": (0, -0.042, 0), "slips": (0, 0.042, 0), "wide": True}],
+        tilt=((0.02, 0.02, 0.05), (0.36, 0.30, 0.0)),
         opens={"barrel": ((0, 0, 0), (down, 0, 0))})
 
 

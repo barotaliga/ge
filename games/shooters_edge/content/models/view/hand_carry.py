@@ -90,9 +90,10 @@ class _Grasp:
     """The hand closed on a part: `move` (4 x 4, cm, the hand's frame as the builder named it to
     where it holds best), the fingers and the thumb."""
 
-    def __init__(self, part, weapon, strain):
-        """`strain(r, d)`: how hard the arm finds the hand moved so."""
-        self.part, self.weapon, self.strain = part, weapon, strain
+    def __init__(self, part, weapon, strain, wide=False):
+        """`strain(r, d)`: how hard the arm finds the hand moved so. `wide`: any side of the part
+        will do, not only the one the builder turned the hand to."""
+        self.part, self.weapon, self.strain, self.stay = part, weapon, strain, 0.15 if wide else 1.0
         rng = np.random.default_rng(5)
         self.thumbs = [hp.thumb(*x) for x in
                        np.array((34, 48, 55, 18, 26)) + rng.normal(size=(90, 5)) * (16, 18, 16, 14, 16)]
@@ -105,10 +106,11 @@ class _Grasp:
         mid = BOX[0] + (at.mean(0) if len(at) else part.n / 2) * CELL
         starts = [np.zeros(6)]
         for pocket in ((-0.9, 11.0, -3.6), (0.0, 9.0, -3.2), (0.4, 7.6, -2.6)):
-            for roll in (-30.0, 0.0, 30.0):
-                x = np.array((0, 0, 0, 0, roll, 0), float)
+            for tip, roll in [(a, b) for a in ((-50.0, 0.0, 50.0) if wide else (0.0,))
+                              for b in ((-90.0, -45.0, 0.0, 45.0, 90.0) if wide else (-30.0, 0.0, 30.0))]:
+                x = np.array((0, 0, 0, tip, roll, 0), float)
                 r, d = self._move(x)
-                x[:3] = np.clip(mid - r @ np.array(pocket) - d, -5, 5)
+                x[:3] = np.clip(mid - r @ np.array(pocket) - d, -5, 5) if not wide else mid - r @ np.array(pocket) - d
                 starts.append(x)
         tried = [hp.search(self._cost, x, (1.2, 1.2, 1.2, 10, 10, 10), rng, 2, 10) for x in starts]
         tried.sort(key=lambda t: t[1])
@@ -160,7 +162,7 @@ class _Grasp:
         r, d = self._move(x)
         gap, free = self._gap(r, d), self._gap(r, d, self.weapon)
         fingers, th = self._close(x)
-        cost = 0.012 * (x[:3] ** 2).sum() + 0.0006 * (x[3:] ** 2).sum() + 0.12 * self.strain(r, d)
+        cost = self.stay * (0.012 * (x[:3] ** 2).sum() + 0.0006 * (x[3:] ** 2).sum()) + 0.12 * self.strain(r, d)
         cost += 9.0 * (np.minimum(gap(hp.PALM) - hp.PALM_R + hp.PRESS, 0) ** 2).sum()
         cost += CLEAR * (np.minimum(free(hp.PALM) - hp.PALM_R + 0.2, 0) ** 2).sum()
         ways = []
@@ -350,7 +352,7 @@ class Reload:
                     h = moved(r, d)
                     return kit.strain(arm, tilt @ h) + kit.strain(arm, tilt @ way @ h)
 
-                grasp = done[g] = _Grasp(part, rest, strain)
+                grasp = done[g] = _Grasp(part, rest, strain, trip.get("wide", False))
                 hand = hand @ back @ grasp.move @ back.inverted()
                 print("held-hand: the left hand closes on %s: moved (%.1f, %.1f, %.1f) cm, turned "
                       "(%.0f, %.0f, %.0f) deg, off by %.2f" % (g, *grasp.x, grasp.cost))
@@ -408,7 +410,10 @@ class Reload:
             by = worlds["body"] @ self.body.inverted() @ self.path(t) @ w["hand"].inverted() @ w["part"]
             along = hand @ w["hand"].inverted() @ w["part"]
             if trip.get("takes"):
-                if trip["grab"] <= t <= trip["go"]:
+                if "slips" in trip:  # it stands out of its place once the weapon is open, to be held
+                    rise = _smooth(t, 0.16, trip["grab"]) - _smooth(t, trip["home"], trip["home"] + SLIP)
+                    worlds[g] = worlds[w["on"]] @ Matrix.Translation(Vector(trip["slips"]) * (1 - rise)) @ w["seat"]
+                if trip["grab"] <= t <= (trip["home"] if "slips" in trip else trip["go"]):
                     off = _smooth(t, trip["pull"], trip["out"]) * (1 - _smooth(t, trip["near"], trip["home"]))
                     worlds[g] = _mix(by, along, off)
             elif t >= trip["back"]:
