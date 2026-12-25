@@ -246,18 +246,18 @@ fn shade_water_lit(n: vec3f, rel: vec3f, xz: vec2f, position: vec3f, level: f32,
   // it, else the sky (kept over the horizon).
   let r0 = reflect(-v, n);
   let r = normalize(vec3f(r0.x, max(r0.y, 0.01), r0.z));
-  var mirrored = mirror;
-  if (mirror.a <= 0.0) {
-    mirrored = reflected_scene(rel, normalize(vec3f(r0.x, max(r0.y, 0.002), r0.z)),
-                               max(0.02 * dist, 0.25));
+  var met = vec4f(0.0);
+  if (mirror.a < 1.0) {
+    met = reflected_scene(rel, normalize(vec3f(r0.x, max(r0.y, 0.002), r0.z)),
+                          max(0.02 * dist, 0.25));
   }
   let room = white_luminance() * room_share;
   var walls = room * kRoomAlbedo;
-  if (mirrored.a < 0.99 && open < 0.5) {
+  if (max(met.a, mirror.a) < 0.99 && open < 0.5) {
     // Under a roof what the march missed is still the room: what a glance finds of it.
     walls = glance_room(rel, r, cos_v, walls);
   }
-  let sky = mix(mix(walls, clouded_sky(r), open), mirrored.rgb, mirrored.a);
+  let sky = mix(mix(mix(walls, clouded_sky(r), open), met.rgb, met.a), mirror.rgb, mirror.a);
 
   // Into the water: the scene behind the surface, bent by the normal.
   let size = vec2i(frame.size.xy);
