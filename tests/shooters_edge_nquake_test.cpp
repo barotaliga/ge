@@ -101,7 +101,7 @@ TEST(cfg_nquake_is_the_last_line_of_the_player_s_files_that_sets_it) {
 }
 
 // Before the player's files when they hold it on (their settings then win); turned on later, the
-// pack laid over the settings as they stand, once, and again only after it was turned off.
+// pack laid under the settings they changed, once, and again only after it was turned off.
 TEST(the_preset_runs_under_the_player_s_files_or_over_once_turned_on) {
   const fs::path dir = fs::temp_directory_path() / "ge_nquake_preset_test";
   ge::test::clear_dir(dir);
@@ -137,9 +137,44 @@ TEST(the_preset_runs_under_the_player_s_files_or_over_once_turned_on) {
     p.check(c);
     p.on = true;
     p.check(c);  // off and on again: laid again
-    CHECK(sensitivity(c) == 7.4);
+    CHECK(sensitivity(c) == 5);  // laid again, under the player's own
   }
   ge::test::clear_dir(dir);
+}
+
+// Turned on while playing, the pack is a baseline: its values are the game's defaults, by its own
+// names too, nothing of it is saved as the player's, and what they changed before or after stands.
+TEST(the_pack_turned_on_in_play_changes_the_defaults_alone) {
+  con::Console c;
+  player_console(c);
+  for (const char* name : {"r_muzzleflash", "v_bob", "cl_maxfps"})
+    c.cvars().add({.name = name, .fallback = "1", .flags = con::kArchive});
+  c.cvars().add_synonym("cl_muzzleflash", "r_muzzleflash");
+  c.cvars().add_synonym("cl_bob", "v_bob");
+  c.cvars().set_scope("id1");
+  c.cvars().begin_defaults();
+  c.append("cl_maxfps 72", con::Source::local, {"default.cfg", 1});
+  c.append("shipped_one 4", con::Source::local, {"default.cfg", 2});
+  (void)c.run();
+  c.cvars().keep_defaults();
+  c.binds().keep_defaults();
+  c.execute("sensitivity 5; v_bob 0.5; bind w +jump");
+  cl::NquakePreset p;
+  p.on = true;
+  p.check(c);
+  const auto value = [&c](std::string_view name) { return c.cvars().find(name)->number; };
+  CHECK(sensitivity(c) == 5 && value("v_bob") == 0.5);  // theirs, over the pack's
+  CHECK(c.binds().get(con::BindMode::game, "w") == "+jump");
+  CHECK(value("r_muzzleflash") == 0 && value("cl_maxfps") == 308);  // the pack's
+  CHECK(c.cvars().find("r_muzzleflash")->is_default());
+  CHECK(c.cvars().find("r_muzzleflash")->scoped.empty());
+  const std::string saved = c.save_text();
+  CHECK_MSG(saved.find("muzzleflash") == std::string::npos, saved);
+  CHECK(saved.find("maxfps") == std::string::npos && saved.find("+forward") == std::string::npos);
+  CHECK(saved.find("sensitivity") != std::string::npos);
+  c.execute("r_muzzleflash 1");  // theirs from here on, though the game's own files said 1 too
+  CHECK(value("r_muzzleflash") == 1);
+  CHECK(c.save_text().find("r_muzzleflash") != std::string::npos);
 }
 
 // Another game's settings run with Quake's setting held in the shared config: the pack stays out of

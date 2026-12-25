@@ -446,6 +446,22 @@ bool run_game_settings(con::Console& c, const std::string& basedir, const std::s
   return ran;
 }
 
+void lay_as_defaults(con::Console& c, const std::function<void()>& run) {
+  std::vector<std::pair<std::string, std::string>> shipped;  // what default.cfg gave
+  for (const con::Cvar* v : c.cvars().sorted())
+    if (v->shipped) shipped.emplace_back(v->name, *v->shipped);
+  const std::vector<con::BindChange> keys = c.binds().changes();
+  c.cvars().begin_defaults();
+  const std::vector<std::pair<std::string, std::string>> chosen = player_settings(c.cvars());
+  for (const auto& [name, value] : shipped)
+    c.cvars().set(name, value, con::Source::local, /*create=*/true);
+  run();
+  c.cvars().keep_defaults();
+  put_player_settings(c.cvars(), chosen);
+  c.binds().keep_defaults();
+  c.binds().apply(keys);
+}
+
 void run_global_settings(con::Console& c, const std::string& basedir, const std::string& game,
                          const SeriesConfig& series) {
   const ge::classic::ClassicModeQuiet same_size;  // the window keeps its size (video_modes.hpp)
