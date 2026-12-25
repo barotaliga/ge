@@ -157,22 +157,27 @@ std::vector<std::string> own_server_changes(const RemixFiles& r,
   return {"set sv_physics \"" + std::string(now) + "\""};
 }
 
-void listen_remix(Listen& l) {
-  if (l.rules == nullptr || l.server == nullptr) return;
+std::vector<std::string> listen_remix_moves(Listen& l) {
   std::vector<std::string> has = listen_remix_lines(l);
-  if (has == l.remix_on) return;
+  if (has == l.remix_on || l.server == nullptr) return {};
   const auto value_of = [&](const std::string& name) {
     if (const auto kept = l.before_remix.find(name); kept != l.before_remix.end())
       return kept->second;
     const ge::console::Cvar* v = l.server->cvars.find(name);
     return v != nullptr ? v->fallback : std::string();
   };
-  const std::vector<std::string> lines = changed_lines(l.remix_on, has, l.opt.console, value_of);
+  std::vector<std::string> lines = changed_lines(l.remix_on, has, l.opt.console, value_of);
   for (const std::string& name : settings_first_set(l.remix_on, has))  // to go back to
     if (const ge::console::Cvar* v = l.server->cvars.find(name); v != nullptr)
       l.before_remix[name] = v->value;
-  for (const std::string& line : lines) l.rules->console(line);
   l.remix_on = std::move(has);
+  return lines;
+}
+
+void listen_remix(Listen& l) {
+  if (l.rules == nullptr || l.server == nullptr || listen_remix_lines(l) == l.remix_on) return;
+  const std::vector<std::string> lines = listen_remix_moves(l);
+  for (const std::string& line : lines) l.rules->console(line);
   if (l.host == nullptr) return;
   // The match's next maps start with these too, and it goes on with everyone in it.
   for (const std::string& line : lines) {

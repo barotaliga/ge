@@ -92,6 +92,10 @@ std::vector<std::string> listen_remix_lines(const Listen& l);
 // (remix.hpp's `own_server_remix`).
 std::vector<std::string> own_server_changes(const RemixFiles& r, const profiles::RemixPhysics* had);
 
+// The lines that take the server played from the remix it has to the one the options now hold, a
+// setting no longer worn put back as it was; the options' remix is what it has from here on.
+std::vector<std::string> listen_remix_moves(Listen& l);
+
 // The match or campaign played given the remix its options now hold, as far as it has changed since
 // the map started or the last call; the match keeps it for its next maps.
 void listen_remix(Listen& l);
